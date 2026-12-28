@@ -29,6 +29,9 @@ test("the parts weigh the same, but one longer file", () => {
     ["a", "d", "new"],
     ["b", "c", "e"],
   ]);
+  // (one that keeps several cores busy leaves the others to the other machine)
+  const flight = "tests/verify/flight-explore.test.ts";
+  expect(deal([flight, "a", "b", "c"], { [flight]: 5, a: 5, b: 5, c: 5 }, 2)).toEqual([[flight], ["a", "b", "c"]]);
 });
 
 test("on a machine the longest file starts first, alone; the short ones go by batches; none is lost", () => {

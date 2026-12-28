@@ -30,9 +30,12 @@ export const testFiles = (root = ROOT) =>
     .filter((f) => !/(^|\/)(node_modules|remote-results|_site)\//.test(f))
     .sort();
 
+/** Files that run several processes of their own: what they take from a machine, in times their duration. */
+export const HEAVY: Record<string, number> = { "tests/verify/flight-explore.test.ts": 3 };
+
 /** The files dealt in `n` parts: the longest first, each to the part with the least to do; a part's own, the longest first. */
 export function deal(files: string[], times: Record<string, number>, n: number): string[][] {
-  const of = (f: string) => times[f] ?? UNKNOWN;
+  const of = (f: string) => (times[f] ?? UNKNOWN) * (HEAVY[f] ?? 1);
   const parts = Array.from({ length: n }, () => ({ files: [] as string[], s: 0 }));
   for (const f of [...files].sort((a, b) => of(b) - of(a) || (a < b ? -1 : 1))) {
     const p = parts.reduce((least, x) => (x.s < least.s ? x : least));
@@ -47,7 +50,9 @@ export const ALONE = 20;
 
 /**
  * Files whose tests do not know each other: their long tests are run apart, side by side. A file enters here once its pieces have passed
- * alone (`bun scripts/test-parts.ts --pieces <file>`): some explorers judge at the end what their first tests walked, and stay whole.
+ * alone (`bun scripts/test-parts.ts --pieces <file>`): some explorers judge at the end what their first tests walked, and stay whole —
+ * drone-explore, its last test the coverage of its machine: cut, it failed on the CI's trial of 28 Dec 2026 (run 52352942678), where the
+ * others explored the same states and transitions as whole.
  */
 export const APART = new Set<string>([
   "tests/a320-approach-join.test.ts",
@@ -57,7 +62,7 @@ export const APART = new Set<string>([
   "tests/shuttle-docking.test.ts",
   "tests/shuttle-return.test.ts",
   "tests/shuttle-school.test.ts",
-  "tests/verify/drone-explore.test.ts",
+
   "tests/verify/flight-orders-explore.test.ts",
   "tests/verify/heli-explore.test.ts",
   "tests/verify/orbiter-explore.test.ts",
