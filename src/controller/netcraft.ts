@@ -445,6 +445,18 @@ function netOwnState(this: CameraController): NetOwnState | null {
   };
 }
 
+/**
+ * Our craft on the ground, as the room is told: the gear touching, the craft set down (parked: no gear contact then), or within 3 m of it (`h`
+ * [m]). A drone, a helicopter: what touches, itself — they fly there: a drone's race at 1.5 m was told on the ground, and one hovering under
+ * 3 m told its place twice a second, as a craft parked (28 Dec 2026, net-follow).
+ */
+export function onGround(c: CameraController, h: number | undefined): boolean {
+  if (c.flownDrone()) return !!c.droneRun?.flight.onGround;
+  const H = c.flownHeli();
+  if (H) return H.onGround;
+  return (c.gearLast?.contact ?? 0) > 0 || !!c.landed || (h ?? 99) < 3;
+}
+
 /** (DS11) A drone's airframe from its sample's index (an index this page does not know: the 5″'s). */
 export function droneAirframeOf(D: DroneVisual | undefined): Airframe {
   return AIRFRAME_PRESETS[D?.preset ?? 0] ?? FPV5_FREESTYLE;

@@ -178,7 +178,8 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
   {
     // (28 Dec 2026, docs/PLAN-RESEAU-APPAREILS.md A4, A5)
     file: "room-heli-explore.test.ts",
-    title: "Les hélicoptères en salle : la patrouille derrière un autre, sa vue suivie, son sauvetage montré, les départs (RHELI-1…6)",
+    title:
+      "Les hélicoptères en salle : la patrouille derrière un autre, sa vue suivie, son sauvetage montré, les départs, nos alarmes tues sur son vol (RHELI-1…7)",
     lot: "A5",
     guards: [
       "src/ui/netsession.ts",

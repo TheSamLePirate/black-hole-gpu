@@ -34,6 +34,7 @@ import {
   netFrame,
   type NetShip,
   netStateHome,
+  onGround,
   quatAxes,
 } from "../controller/netcraft";
 import { netDock } from "../controller/docking";
@@ -195,9 +196,6 @@ export interface NetSessionDeps {
 }
 
 const clamp = (x: number, a: number, b: number) => Math.min(Math.max(x, a), b);
-
-/** On the ground: the gear touching, the craft set down (parked: no gear contact then), or within 3 m of it. */
-const onGround = (c: CameraController, h: number | undefined) => (c.gearLast?.contact ?? 0) > 0 || !!c.landed || (h ?? 99) < 3;
 
 export class NetSession {
   private crewSent = -Infinity;
@@ -1118,7 +1116,8 @@ export class NetSession {
       .sort((p, q) => p.dist - q.dist)[0];
     sound.othersFrame(loud ? { at: loud.rel as [number, number, number], throttle: loud.thrust.throttle, air: loud.thrust.air } : null);
     // (DS11: another's drone heard — the nearest spinning within 300 m: its rotors' voices from its sample, at its place)
-    const buzz = this.ships
+    // (the one followed too: we are with it)
+    const buzz = all
       .filter((s) => !s.ghost && s.id === "drone" && s.drone && s.dist < 300 && s.state.flags & F_ARMED)
       .sort((p, q) => p.dist - q.dist)[0];
     sound.otherDroneFrame(buzz?.drone ? { at: buzz.rel as [number, number, number], rotors: otherDroneVoice(buzz.drone) } : null);
@@ -2216,6 +2215,7 @@ export class NetSession {
     this.followThrust = null;
     this.followed = null;
     c.puppet = null;
+    c.followsOther = false;
     this.spaceBoard = false;
     this.handedOver = false;
     if (c.netDocked) c.netUndock();
@@ -2335,13 +2335,17 @@ export class NetSession {
     this.followThrust = null;
     this.followed = null;
     this.d.camera.puppet = null;
+    this.d.camera.followsOther = false;
   }
 
   /** The followed craft as ours this frame: his kind, his pose (the puppet's), his surfaces and flame, his figures. */
   private puppetFrame(sh: NetShip | null, st: CraftState | null) {
     const c = this.d.camera;
     if (!this.follow || !st) {
-      if (this.follow && !st) c.puppet = null;
+      if (this.follow && !st) {
+        c.puppet = null;
+        c.followsOther = false;
+      }
       this.followJet = null;
       this.followThrust = null;
       this.followed = null;
@@ -2357,6 +2361,7 @@ export class NetSession {
       }
     }
     const ground = (st.flags & 1) !== 0;
+    c.followsOther = true;
     c.puppet = () => {
       const P = c.netPlaceBeside(st, 0);
       return P && { ...P, ground };

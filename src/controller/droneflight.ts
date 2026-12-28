@@ -421,7 +421,8 @@ declare module "../controls" {
 
 /** The drone is the craft flown (its run kept, the pilot at its sticks). */
 function flownDrone(this: CameraController): boolean {
-  return !!this.droneRun && fleet.active === "drone";
+  // (another player's drone followed — controls.ts puppet —: his is seen, ours not flown: neither its OSD nor its rotors)
+  return !!this.droneRun && fleet.active === "drone" && !this.puppet;
 }
 
 /** The drone's switches and its relaunch, from the keys (F, U, ⇧X — main.ts) and the other entries (drone/api.ts: __bh.drone,
@@ -615,7 +616,7 @@ function droneRelaunch(this: CameraController): string {
 
 /** The drone's run while it is the craft flown (a drone left — parked — answers none of the pilot's entries, views or lens). */
 function flownRun(c: CameraController): DroneRun | null {
-  return c.droneRun && fleet.active === "drone" ? c.droneRun : null;
+  return c.flownDrone() ? (c.droneRun ?? null) : null;
 }
 
 /** How far from the camera a drone left is taken back where it stands [m]; farther, it is set down anew before the camera. */
