@@ -23835,3 +23835,26 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
     faisaient quatre ;
   - le banc ([tests/e2e/lib/crew.ts](tests/e2e/lib/crew.ts)) n'accepte plus la réponse de l'ordre d'avant pour celle d'un appui perdu.
 - **État de preuve** : [tests/crew-press.test.ts](tests/crew-press.test.ts), 4 tests ; l'ancien comportement remis, deux échouent.
+
+### 2026-12-28 19:39 UTC — Ordinateur de bord Linux (OBC-23 à OBC-26) : le même ordinateur dans les neuf appareils (`feat/unkernel-0.3`)
+
+- **Contribution à la destination** (§19 expérience complète) : un joueur retrouve l'ordinateur de bord dans chaque appareil, avec ses chiffres, ses ordres et ses écrans ; un appareil nouveau ne compile pas sans le sien ([src/obc/craft.ts](src/obc/craft.ts), `Record<VesselId, …>`).
+- **Réalisé** :
+  - Télémétrie et ordres propres à chaque appareil ; un ordre est un outil de TARS avec un nombre borné, jamais une bascule. Les programmes du F-35 appelaient des outils qui n'existent pas : réparés, et chaque appel écrit dans l'invité est comparé aux vrais outils.
+  - ⌫ coupe les ordres des programmes, et les commandes `bh` et `tars` du shell, jusqu'à ce que le pilote revienne au terminal.
+  - Écrans : page OBC des onze écrans de la navette, des trois du H145, du navigateur de l'EC130, console à la taille de chacun. Programmes `obc-craft`, `obc-craft-tui`, `obc-craft-fb`, qui suivent l'appareil.
+  - Chiffres frais dans l'invité : une lecture simple d'un fichier de l'hôte avait jusqu'à 1 s de retard ; les programmes lisent maintenant en direct (`O_DIRECT`). Compté dans le vrai noyau : 7 versions en 7 s avant, 29 après.
+  - Dépenses (décision de Sam) : `ai` et `tars` du shell dépensent la clé OpenRouter du joueur dans l'heure de TARS, un seul compteur
+    ([src/obc/ai-credit.ts](src/obc/ai-credit.ts)) ; `ai` met de côté le coût maximal avant de partir, un prix inconnu est refusé ;
+    `spawn_agents` fermé à l'invité, les sous-agents d'un réveil de TARS arrêtés au même plafond.
+  - Démarrage et arrêt depuis Crew (décision de Sam) : le droit reste ; le pilote lit aussitôt qui, et la taille du premier téléchargement.
+  - Pupitre série du joueur ([src/obc/serial.ts](src/obc/serial.ts)) : un clic, le choix du navigateur, puis `obc-craft panel` ; éteint par défaut.
+- **Défauts trouvés et corrigés** :
+  - page plus vieille que le site : elle le dit et demande de recharger, avant tout téléchargement ;
+  - « pilote automatique » et « armer » répondaient oui quand l'appareil avait refusé ; la charge ressentie valait 1 g en orbite ; un joueur à pied était dit spectateur ;
+  - un démarrage raté, demandé par Crew, était répondu « démarré » ;
+  - console de la navette : une ligne et trois ordres coupés au bord, vitesse au sol en orbite (7 276 m/s) à côté de 7,70 km/s sur l'image ;
+  - (les workers refusés sur la page isolée et les droits de l'invité et de Crew : entrée du même jour sur `fix/obc-droits`).
+- **Preuves** : e2e `obc-crafts` (vrai noyau) trois passages verts de suite sur kerr-mini (6/6 chacun ; le dernier, 73 vérifications, sur `b9a1eac75`) ; régressions des postes sur kerr-mini : `heli` 6/6, `heli-ec130` 6/6, `shuttle-systems` 5/5, `shuttle-levers` 5/5, `shuttle-computers` 4/4 (les deux d'hélicoptère avant les retouches d'écran) ; explorateur `obc-explore` (OBC-1…6, neuf appareils, témoins positifs) 21/21 à profondeur 2, et OBC-7 (le crédit : 1 000 états, trois défauts injectés vus) ; banc de mutation `obc` pas mené à terme : arrêté à 29 mutants sur 47 (il est réservé à la CI de nuit), dix survivants d'alors, des témoins ajoutés depuis pour ce qu'un ordre accepté fait, non rejoués ; `obc-guard`, `obc-serial`, `obc-crew`, `obc-credit`, contrat de télémétrie. Captures regardées ([planche](docs/progress/linux-obc/crafts-obc23-26.jpg)).
+- **Limites** : le retour de la navette (`entry`, `auto_home`) est éprouvé une fois, pas dans toutes les suites d'ordres (son calcul prend des secondes) ; le port série est éprouvé avec un faux Arduino, pas un vrai ; coût par image non mesuré ; le tour de TARS demandé par un programme peut dépasser le plafond du prix d'une étape, comme ses réveils ; la commande `ai` tapée par le pilote lui-même est plafonnée aussi (rien ne la distingue d'un programme).
+- **Suite** : passer l'identifiant de l'appareil à la vue OBC de Crew (une ligne de `src/crew/views.ts`).
