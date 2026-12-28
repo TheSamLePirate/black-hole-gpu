@@ -174,21 +174,12 @@ export const PROOF_MAP: ProofEntry[] = [
     why: "the film's clock (the game held, stepped by 1/fps): only through the Studio e2e",
     next: "the recording explorer's film steps",
   },
-
-  {
-    prefix: "src/sim.ts",
-    kind: "debt",
-    by: [],
-    since: "2026-12-09",
-    why: "the simulation's step: through the explorers' worlds only indirectly",
-    next: "a unit test of its step",
-  },
 ];
 
 /** The files in debt, at most (a ratchet: it may go down, never up — tests/verify-proof-map.test.ts). 9 Dec 2026: 8, then 6
  *  (clock.ts and capsule-triangle.ts given their unit tests the same day); 13 Dec 2026: 5 (telescope/controller.ts covered by
  *  tests/telescope-deepsky.test.ts). */
-export const DEBT_FILES = 3;
+export const DEBT_FILES = 2;
 
 /** The entry a file falls in: the longest prefix it starts with. */
 export function entryOf(file: string, map: readonly ProofEntry[] = PROOF_MAP): ProofEntry | null {

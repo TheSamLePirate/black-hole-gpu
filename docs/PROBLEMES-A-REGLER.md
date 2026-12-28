@@ -3,7 +3,14 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
-## En suivant l'appareil d'un autre au ras de la mer, des plaques noires et blanches sur l'eau (relevé le 28 décembre 2026, e2e `net-follow`, ce Mac)
+## ~~En suivant l'appareil d'un autre au ras de la mer, des plaques noires et blanches sur l'eau~~ (relevé le 28 décembre 2026, e2e `net-follow`, ce Mac) — cause trouvée et corrigée le jour même (`fix/mer-suivi`)
+
+- **Cause** : l'appareil suivi était placé pour le début de l'image, puis l'horloge avançait et l'image était dessinée pour sa fin. La Terre
+  avait alors avancé sur son orbite : l'œil était dessiné à 417 m de sa place à 60 images/s, à 1,25 km à 20 (mesuré par
+  `tests/puppet-clock.test.ts`), donc parfois sous la mer. Lu dans la page pour ce même drone : de 45 à 214 m sous l'eau.
+- **Correctif** : `puppetStep` (`src/controls.ts`) place l'appareil pour l'instant dessiné et y met l'horloge, comme un vol. L'œil lu est alors à
+  3,4–3,5 m au-dessus de l'eau. Avant, après : [mer-suivi.jpg](progress/reseau-appareils/mer-suivi.jpg). La même règle place l'épave d'une éjection
+  et la caméra de celui qui nous abat. Ce qui suit est le relevé d'origine.
 
 - **Vu** : large des calanques (43,12° N, 5,40° E), 21 juin 2026, 9 h UTC, vent nul, raster. Vue autour d'un drone à 3,3 m au-dessus de la mer,
   l'œil 0,5 m plus haut, à 1,6 m de lui (lacet 150°, tangage 18°) : l'eau proche est grise, avec des plaques noires à bord granuleux et, plus

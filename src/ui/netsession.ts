@@ -2385,14 +2385,15 @@ export class NetSession {
     // (our last flight's report off the screen: not a word on his)
     if (!c.followsOther) c.onFlightReport?.(null);
     c.followsOther = true;
+    // (called at the next frame, for the instant it is drawn: his place read then, not a frame's flight behind the others')
+    const slot = this.follow.slot;
     c.puppet = () => {
-      const P = c.netPlaceBeside(st, 0);
+      const P = c.netPlaceBeside(this.net?.remotes.shown(slot, c.nowTime() * M_SECONDS) ?? st, 0);
       return P && { ...P, ground };
     };
     this.followJet = sh?.jet ?? null;
     this.followThrust = sh?.thrust ?? null;
     this.followed = sh && sh.id === fleet.active ? sh : null;
-    const slot = this.follow.slot;
     const T = this.tel.get(slot);
     if (T) {
       if (kind) fleet.fuel[kind] = T.fuel ?? fleet.fuel[kind];

@@ -23954,3 +23954,19 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : les interrupteurs et les aiguilles de ces postes restent aux positions du nôtre ou d'origine ; pas rejoué sur kerr-mini. Les plaques
   noires sur la mer n'apparaissent qu'en suivant un autre, pas avec notre drone : noté dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
 - **Suite** : aucune dans ce plan.
+
+### 2026-12-28 22:20 UTC — En suivant un autre joueur, l'image est dessinée depuis la bonne place (`fix/mer-suivi`, §19)
+
+- **Contribution à la destination** (§19, confort de la caméra ; la vue possède sa pose finale) : la pose de la vue et l'horloge de l'image vont
+  ensemble pour tout appareil placé, comme pour un appareil volé.
+- **Vu en jeu** : des plaques noires et blanches sur la mer, un ciel gris sans nuages, au siège ou autour de l'appareil d'un autre joueur.
+- **Cause** : l'appareil suivi était placé pour le début de l'image et dessiné pour sa fin. La Terre avance de quelque 500 m sur son orbite entre
+  les deux : l'œil était à 417 m de sa place à 60 images/s, à 1,25 km à 20.
+- **Réalisé** : [src/controls.ts](src/controls.ts) `puppetStep(dt)` place l'appareil pour l'instant dessiné et y met l'horloge ; l'échantillon de
+  l'autre joueur est relu à cet instant ([src/net/remote.ts](src/net/remote.ts) `shown`). L'épave d'une éjection, l'évacuation de la navette et
+  la caméra de celui qui nous abat passent par la même règle.
+- **Preuves** : `tests/puppet-clock.test.ts` (à 60 et à 20 images/s, moins de 0,1 m ; témoin : l'ancien placement, plus de 300 m ; en pause, rien ne
+  bouge) ; e2e `net-follow` 5/5 sur le M1 Max : l'œil dessiné à 3,43–3,54 m de l'eau, l'ancien placement remis dans la même page entre 45 et
+  214 m dessous ([avant, après](docs/progress/reseau-appareils/mer-suivi.jpg)).
+- **Limites** : pas rejoué sur kerr-mini ; coût non mesuré (aucune passe ajoutée).
+- **Suite** : la navette quittée puis reprise.
