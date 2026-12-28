@@ -14,6 +14,7 @@ import { STUDIO_RASTER_MAX_PIXELS } from "../../src/studio/tiers";
 //   PROMO_NIGHT_STILLS="-12,2,9,20": no film — a still at each time of the count, to compose. PROMO_NIGHT_WX='{"wx1Cover":40}',
 //   PROMO_NIGHT_DATE: another sky, for the stills. PROMO_NIGHT=nuit-2: some of the shots alone.
 // Output: remote-results/promo-atlantis-nuit[-stills]. Done when: each shot on its moment of the count, no setting drifted, no page error.
+// Duration: at most 20 min — a budget, never timed.
 
 const R = promoRender();
 const STILLS = (process.env.PROMO_NIGHT_STILLS ?? "").split(",").filter(Boolean).map(Number);

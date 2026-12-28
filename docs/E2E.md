@@ -179,12 +179,24 @@ The run is in the foreground. For anything over a minute, an agent should start 
 and wait to be notified, rather than block on it. **Keep the whole output in a file and grep it**
 (`bun run e2e x > remote-results/x.log 2>&1`, then `grep -nE "\(fail\)|^ *[0-9]+ (pass|fail)|error:"`): never pipe it into
 `tail` — 677 runs of the history ended with no verdict that way. Prefer `bun run e2e` to a bare `E2E=1 bun test`: only
-the former records telemetry and reports (§4, *Every test is recorded*).
+the former records telemetry and reports (§4, *Every test is recorded*) and the run's verdict.
+
+**The journal of verdicts** (28 Dec 2026): each run leaves one line per file for good in `~/.kerr-lab/e2e-verdicts.jsonl` — commit, machine, wall
+time, the first failure and its reason.
+
+```bash
+bun scripts/e2e-verdicts.ts                   # the last 30 days: the red ones, the unstable ones, the hours by file
+bun scripts/e2e-verdicts.ts --fetch landing   # one file's history, kerr-mini's journal brought first
+bun scripts/e2e-verdicts.ts --triage docs/progress/verification/tri-e2e.md   # every file by what is known of it
+```
+
+A measure or a film (`tests/e2e/probes/`, `scripts/media/`) says its time in its header (`// Duration: ~4 min`, or a budget: `at most 10 min`);
+`tests/e2e-honesty.test.ts` holds it, and a run past twice that time says so.
 
 ### On kerr-mini
 
 ```bash
-bun run e2e --remote <names…>                 # = bun scripts/remote.ts run -- E2E=1 bun test <files> --timeout 600000
+bun run e2e --remote <names…>                 # = bun scripts/remote.ts run -- E2E=1 bun scripts/e2e.ts <files> (its verdict kept there)
 bun run e2e --remote --detach <names…>        # queued; returns the job id
 bun run e2e --remote --headless <names…>      # no window there (only if the user asks: full screen is the lab's choice)
 bun run e2e --remote --name nightly           # every e2e there, its job named

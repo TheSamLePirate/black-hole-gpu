@@ -1,3 +1,4 @@
+// Duration: at most 10 min — a budget, never timed.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";

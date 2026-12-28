@@ -6,6 +6,7 @@ import { App, E2E, stopServer } from "../lib/app";
 // the strait — clouds, the sea, the scenery —; the image, then all the work, then each kind alone (2 the ground's
 // march, 3 its heights read, 4 its shadows, 5 the clouds, 6 the air, 7 the sea, 8 the scenery, 9 the main loop).
 // E2E_SHOTS=<dir>: the views.
+// Duration: at most 10 min — a budget, never timed.
 
 const KINDS = [
   "image",

@@ -7,6 +7,7 @@ import { App, E2E, stopServer } from "../lib/app";
 // probe-perf. ~3 min on kerr-mini. Learnt: which view misses the machine's target (kerr-mini 30, floor 24; the M1 Max 60), and at what
 // image. What each costs with the governor stopped: shuttle-orbit-cost, shuttle-deck-cost, launch-fx-cost.
 // (RATE_QUALITY=game: the Game quality, where the machine's measured profile applies; none: what a new player starts in)
+// Duration: ~3 min (median of 2 runs that passed, Oct.–Dec. 2026).
 const ONLY = process.env.RATE_ONLY;
 const QUALITY = process.env.RATE_QUALITY;
 const outside = (yaw: number, pitch: number, dist: number) =>

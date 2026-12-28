@@ -3,6 +3,7 @@
 // every 15 s the GPU passes that ran, the console's warnings and errors (a pipeline that failed to compile says why there),
 // the kernel variants' state and the passes' own switches. Not a pass/fail test: what a new pass that never shows needs.
 // RD_WEATHER (cloudy), RD_ROUNDS (4).
+// Duration: at most 10 min — a budget, never timed.
 import { afterAll, test } from "bun:test";
 import { App, E2E, stopServer } from "../lib/app";
 

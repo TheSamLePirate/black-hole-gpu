@@ -25,10 +25,10 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 16:20 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 17:10 UTC)
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
-le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
+le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
 
 **[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Lumière du jour refaite (B11 à B13) : image plus claire, horizon et nuages sans voile rose, heure bleue. Villes : fenêtres visibles à plus d'un kilomètre, enduits par quartier, rues qui ne sont plus vertes, immeubles reposés au sol, arbres lointains ronds (B5, B9, B14). Rivages et postes de pilotage repris (B6, B7). Coût des passes inchangé sur le mini, vues fixes. Autres prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). Vol continu et M1 Max à vérifier.
 
@@ -365,6 +365,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 17:10 UTC — Vérifications plus rapides, lots 3, 6 et 8 : trois explorateurs de plus, la mutation du changement, le journal des e2e
+
+- Contribution à la destination : la preuve reste au rythme du développement, et le premier poste de temps des sessions (e2e, films, mesures : 32 %) devient lisible.
+- Réalisé : instantanés pour `vessel`, `launchpad` et `shuttle-arm` ; `bun scripts/mutate.ts --base <rév>` juge les seuls mutants des lignes changées ; journal permanent des
+  verdicts e2e (`scripts/lib/e2e-journal.ts`, `bun scripts/e2e-verdicts.ts`) et liste de tri des 804 fichiers ([tri-e2e.md](docs/progress/verification/tri-e2e.md)) ; une durée écrite
+  dans les 35 mesures et films qui n'en avaient pas, exigée par une garde ; les e2e de `probes/` et `scripts/media/` ne s'annoncent plus « unknown ».
+- Preuves : empreintes des trois explorateurs identiques au rejeu intégral (mesuré) ; mutation par changement : témoin positif et négatif sur `soho` ; journal : `a11y` passé et
+  noté sur le M1 Max et sur kerr-mini, tests unitaires sur la vraie sortie de Bun. Non vérifié : `--each` depuis ce changement, le PC Windows (retiré).
+- Limites : `fleet` et `shuttle-dock` refusés (un état de module non nommé), le vol et le combat attendent ; les verdicts d'avant aujourd'hui viennent des conversations, sans commit.
+- Suite : lot 4, découper les tests les plus longs. Le tri des e2e attend l'avis de Sam.
 
 ### 2026-12-28 16:20 UTC — La CI prouve à la place du Mac ; un plancher par domaine de mutation (§8, §19)
 
