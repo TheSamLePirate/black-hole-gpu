@@ -85,6 +85,8 @@ export interface ExecCtx {
   from?: number;
   who?: string;
   lever?: LeverGuard;
+  /** the pilot told at once, before an act that takes its time: its success is not said again */
+  tell?(s: string): void;
   /** how long an exercise's scene may take to stand [ms] (a test's: shorter) */
   patience?: number;
 }
@@ -137,14 +139,24 @@ export const RUN: Record<Act, Run> = {
   "cfg.flaps": (a, x) => x.tool("controls", { flaps: a.pos }),
   "cfg.brake": (a, x) => x.tool("controls", { airBrake: a.on }),
   "cfg.sas": (a, x) => x.tool("controls", { sas: a.on }),
+  // (Sam, 28 Dec 2026: the right stays; the pilot is told who, and what it fetches, before it starts)
   "cfg.obc": async (a, x) => {
-    if (a.action === "boot") {
-      await obc.boot();
-      return "OBC booted";
-    }
+    const off = !["ready", "booting"].includes(obc.status().phase);
+    const who = x.who ?? "Crew";
     if (a.action === "stop") {
+      if (!off) x.tell?.(tf("{0} stops the on-board computer", who));
       await obc.stop();
       return "OBC stopped";
+    }
+    if (off) {
+      const mb = Math.round(obc.download() / 1e6);
+      x.tell?.(mb ? tf("{0} starts the on-board computer (download: about {1} MB)", who, mb) : tf("{0} starts the on-board computer", who));
+    }
+    if (a.action === "boot") {
+      const st = await obc.boot();
+      return st.phase === "ready"
+        ? "OBC booted"
+        : { ok: false, note: `OBC${x.lang === "fr" ? " : pas démarré" : ": not started"}${st.lastError ? ` — ${st.lastError}` : ""}` };
     }
     const sc = typeof a.script === "string" ? a.script.slice(0, 32) : "diag";
     // (a program of the catalogue alone: runtime.ts)
@@ -640,6 +652,7 @@ export class CrewExec {
     const fam = ACTS[p.cmd.act].fam;
     if (!this.d.families().includes(fam))
       return answer(false, say("Indisponible sur cet appareil ou dans ce mode", "Unavailable on this craft or in this mode"));
+    let told = false;
     const ctx: ExecCtx = {
       camera: this.d.camera,
       from,
@@ -647,6 +660,10 @@ export class CrewExec {
       lever: this.lever,
       ...(this.d.wheel ? { wheel: this.d.wheel } : {}),
       ...(this.d.spaceOrder ? { spaceOrder: this.d.spaceOrder } : {}),
+      tell: (s) => {
+        told = true;
+        this.d.toast(s);
+      },
       lang,
       ...(this.d.patience !== undefined ? { patience: this.d.patience } : {}),
       tool: async (name, args) => {
@@ -674,7 +691,7 @@ export class CrewExec {
       }
       const who = this.d.nameOf(from);
       const what = tr(sayOf(p.cmd.act, p.cmd.args, unitsFor(this.d.settings)));
-      this.d.toast(ok ? tf("{0} (crew): {1}", who, what) : tf("{0} (crew): {1} — refused: {2}", who, what, msg));
+      if (!ok || !told) this.d.toast(ok ? tf("{0} (crew): {1}", who, what) : tf("{0} (crew): {1} — refused: {2}", who, what, msg));
       answer(ok, msg, data);
     };
     const turn = this.queue.then(run, run);

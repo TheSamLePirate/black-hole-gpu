@@ -491,8 +491,9 @@ function a320AppStep(c: CameraController, F: Fmgc, i: FmgcIn, onWheels: boolean)
   else if (lever === 3 && out < ILS.faf && i.ias < 181) want = 4;
   if (want !== lever) c.airFlight.cfg.flaps = want / 4;
   if (!c.gearDown && (F.vert.startsWith("G/S") || out < 12_000) && i.ias < 230) c.gearDown = true;
-  // (and as a crew does with the gear: the autobrake LO — MED on a runway under 2 500 m — (the ground spoilers deploy by themselves on
-  // the wheels, the levers at idle: piloting.ts). Before 26 Nov 2026 none: the A320's autoland rolled from 1.7 km in at Le Bourget
+  // (and as a crew does with the gear: the ground spoilers armed — src/a320/spoilers.ts —, the autobrake LO — MED on a runway under
+  // 2 500 m. Before 26 Nov 2026 none: the A320's autoland rolled from 1.7 km in at Le Bourget
   // without braking — Sam)
+  if (c.gearDown && c.a320Splr === "off") c.a320Splr = "auto";
   if (c.gearDown && c.a320 && !c.a320.autobrake) c.a320.autobrake = A.rwy.len < 2500 ? 2 : 1;
 }

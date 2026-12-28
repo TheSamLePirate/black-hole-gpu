@@ -25,17 +25,19 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:05 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:53 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
-pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320, et l'École de chaque appareil ; suivent les dernières preuves (L6).
+pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320 (ses spoilers sol s'arment pour de vrai), et l'École de chaque appareil ; suivent les dernières preuves (L6).
 Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
-catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; suivent la
-télémétrie, les écrans et les programmes de chaque appareil. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
+catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; le
+même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
-allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé. Reste : écouter
+allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. Reste : la mer à plaques noires vue en suivant un drone au ras de l'eau, le drone retenu par une porte, écouter
 les sons, mesurer le coût en images par seconde.
+
+**Calculs du processeur (28 déc.)** — la forêt d'Edmunds se place hors de l'image : pire image de 161 à 89 ms sur le mini ; à l'arrivée à Nice, le tracé de l'eau prend 0,7 s au lieu de 5,2, à résultat identique. En vol, la cadence ne change pas.
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
 le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
@@ -79,6 +81,10 @@ les reflets du Soleil sur les coques sont continus ; aluminium, acier et or ont 
 Ses rayons (la couronne) ne se voient plus qu'à l'éclipse. [Planche](docs/progress/soleil-2026-12-28/planche.png). Coût sur ce Mac : +0,4 ms en orbite, +0,2 ms en vol. À voir encore : les autres machines, la sortie HDR.
 
 **Sol proche (28 déc., Mac mini M1)** — le sol au ras de l'horizon n'est plus en dalles et murets : ses sommets sont placés par un sinus exact. [Avant et après](docs/progress/sol-dalles-2026-12-28/avant-apres.jpg).
+
+**Forêt d'Edmunds (28 déc., Mac mini M1, branche `perf/calculs-cpu`)** — voler au-dessus ne fige plus l'image : les arbres sont placés hors de l'image, et ce sont les mêmes. Pire image d'un vol : 161 → 89 ms. [Avant et après](docs/progress/edmunds-foret-worker-2026-12-28/avant-apres.jpg).
+
+**Calculs de la Terre (28 déc., Mac mini M1, branche `perf/calculs-cpu`)** — l'eau des tuiles se calcule sept fois plus vite à l'arrivée à Nice (5,2 → 0,7 s dans le worker des tuiles), à résultat identique. En vol, la cadence ne change pas.
 
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
@@ -375,6 +381,27 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 21:45 UTC — Quatre calculs de la Terre allégés, à résultat identique (§8)
+
+- Contribution à la destination : préparation des données plus rapide (§8). Demande de Sam, après la forêt d'Edmunds.
+- Trouvé par le profil d'un vol à Nice, la page et ses workers : l'eau des tuiles prenait 5,2 s sur les 14,2 s de travail du worker des tuiles, dans la minute qui suit le placement.
+- Réalisé : `water-mask.ts` lit chaque segment sur ses seules lignes ; `roofs.ts` `apexDistance` ne recherche plus chaque pan dans une liste ; `bridge-notable.ts` `nearEndOf` calcule ses cosinus une fois ;
+  `physics.ts` `blackbodyXYZ` garde sa dernière température.
+- Preuves : `tests/earth-cpu-same.test.ts` et `tests/water-mask.test.ts` comparent au bit près avec l'ancien calcul, témoin compris. Hors du jeu, sur 500 vraies tuiles et 2 500 masques : 0 différence, 4,3 → 1,7 s, la pire 115 → 13 ms.
+  Dans le jeu, un passage par version : `waterMask` 5,2 → 0,7 s à l'arrivée, 0,56 → 0,33 s sur 20 s de vol. [Profils](docs/progress/terre-calculs-2026-12-28/nice.json).
+- Limites : aucun gain de cadence (929 et 927 images en 20 s). Le worker des tuiles entier passe de 14,2 à 6,9 s, mais l'eau n'en explique que 4,4 ; le reste peut venir de la charge de la machine. Temps jusqu'au monde complet non mesuré ; M1 Max et PC non plus. Mesures faites avant la fusion d'`origin/main`, non refaites depuis.
+- Suite : le fil principal n'a plus de gros poste isolé ; le HUD et l'encodage de l'image en sont les premiers.
+
+### 2026-12-28 20:51 UTC — La forêt d'Edmunds placée hors de l'image ; le bruit du relief sans tableaux (§8, §19)
+
+- Contribution à la destination : régularité de l'image (§8) et préparation des données hors de l'image. Demande de Sam, après l'étude de Blood et du WebAssembly : le TypeScript corrigé donnait l'essentiel du gain.
+- Réalisé : `gnoise` (`src/terrain.ts`) ne crée plus une vingtaine de tableaux par appel. Le placement est sorti du moteur de rendu (`src/edmunds-placement.ts`, `src/vegetation/edmunds-species.ts`) et tourne dans le worker de calcul.
+  `src/off-frame-patch.ts` garde l'ancienne forêt dessinée jusqu'à la nouvelle, un placement à la fois.
+- Preuves : `tests/terrain-noise.test.ts` (le bruit, au bit près, contre l'ancienne version) ; `tests/off-frame-patch.test.ts` (l'ordonnancement ; le vrai worker rend les arbres de la page, au bit près ; il se construit en un seul fichier).
+  Mesuré sur Mac mini M1, e2e `edmunds-cost`, deux vols de 25 s par version, dans l'ordre ancien, nouveau, nouveau, ancien : images de plus de 100 ms 7 → 0 par vol, pire image 161 → 89 ms, médiane inchangée. [Chiffres](docs/progress/edmunds-foret-worker-2026-12-28/vol.json).
+- Limites : le placement prend encore 48 à 74 ms dans le worker, contre 119 à 140 ms avant sur la page. La vue reste lourde pour le GPU de cette machine (81 ms par image) : cela n'a pas changé. La couche lointaine n'a pas été reconstruite pendant ces vols. M1 Max et PC non mesurés.
+- Suite : mesurer le planificateur de trajectoires, seul autre calcul long que le joueur attend.
 
 ### 2026-12-28 18:45 UTC — Vérifications plus rapides, lot 4 : les machines de la CI bien remplies
 
@@ -23940,6 +23967,18 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : coût en images par seconde non mesuré ; pas essayé sur un iPad ni un vrai téléphone.
 - **Suite** : L6, la fin des preuves et le bilan.
 
+### 2026-12-28 21:20 UTC — A320 : les spoilers sol s'arment vraiment (`fix/a320-spoilers`, §19)
+
+- **Contribution à la destination** : l'expérience complète (§19), un cockpit dont chaque levier agit. Demande de Sam du 28 déc.
+- **Avant** : le levier « armés » ne tenait pas une image en vol, et les spoilers sortaient à tout toucher, armés ou non.
+- **Réalisé** : la règle du FCOM dans [src/a320/spoilers.ts](src/a320/spoilers.ts) — manettes au ralenti, roues au sol, ils sortent s'ils sont
+  armés (au-dessus de 72 kt) ou avec les inverseurs, sinon ils restent rentrés et l'autofrein n'agit pas. Le levier du poste, la roue,
+  l'assistant visuel, la console Crew et TARS arment le même état (`a320Splr`) ; l'approche automatique, le décollage facile et le niveau
+  assisté l'arment seuls, et le retirent à la fin du roulage. Le mémo de l'ECAM dit vrai.
+- **Preuves** : la règle dans tous ses états, avec l'ancienne règle pour témoin (`tests/a320-spoilers.test.ts`) ; un décollage interrompu volé
+  trois fois sur le vrai contrôleur (`tests/a320-performance.test.ts`) ; les 198 tests de l'A320 verts, atterrissages automatiques compris.
+- **Changement voulu pour le joueur** : au niveau réaliste, un atterrissage à la main sans armer ni inverser roule plus long, comme en vrai.
+
 ### 2026-12-28 21:10 UTC — Le poste de pilotage d'un autre joueur : ses écrans disent qu'ils ne sont pas reçus (`fix/ecrans-suivi`, §19)
 
 - **Contribution à la destination** (§19, fraîcheur et lisibilité des instruments) : un écran montre une information vraie, ou dit qu'il n'en a pas.
@@ -23970,3 +24009,42 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   214 m dessous ([avant, après](docs/progress/reseau-appareils/mer-suivi.jpg)).
 - **Limites** : pas rejoué sur kerr-mini ; coût non mesuré (aucune passe ajoutée).
 - **Suite** : la navette quittée puis reprise.
+### 2026-12-28 19:39 UTC — Ordinateur de bord Linux (OBC-23 à OBC-26) : le même ordinateur dans les neuf appareils (`feat/unkernel-0.3`)
+
+- **Contribution à la destination** (§19 expérience complète) : un joueur retrouve l'ordinateur de bord dans chaque appareil, avec ses chiffres, ses ordres et ses écrans ; un appareil nouveau ne compile pas sans le sien ([src/obc/craft.ts](src/obc/craft.ts), `Record<VesselId, …>`).
+- **Réalisé** :
+  - Télémétrie et ordres propres à chaque appareil ; un ordre est un outil de TARS avec un nombre borné, jamais une bascule. Les programmes du F-35 appelaient des outils qui n'existent pas : réparés, et chaque appel écrit dans l'invité est comparé aux vrais outils.
+  - ⌫ coupe les ordres des programmes, et les commandes `bh` et `tars` du shell, jusqu'à ce que le pilote revienne au terminal.
+  - Écrans : page OBC des onze écrans de la navette, des trois du H145, du navigateur de l'EC130, console à la taille de chacun. Programmes `obc-craft`, `obc-craft-tui`, `obc-craft-fb`, qui suivent l'appareil.
+  - Chiffres frais dans l'invité : une lecture simple d'un fichier de l'hôte avait jusqu'à 1 s de retard ; les programmes lisent maintenant en direct (`O_DIRECT`). Compté dans le vrai noyau : 7 versions en 7 s avant, 29 après.
+  - Dépenses (décision de Sam) : `ai` et `tars` du shell dépensent la clé OpenRouter du joueur dans l'heure de TARS, un seul compteur
+    ([src/obc/ai-credit.ts](src/obc/ai-credit.ts)) ; `ai` met de côté le coût maximal avant de partir, un prix inconnu est refusé ;
+    `spawn_agents` fermé à l'invité, les sous-agents d'un réveil de TARS arrêtés au même plafond.
+  - Démarrage et arrêt depuis Crew (décision de Sam) : le droit reste ; le pilote lit aussitôt qui, et la taille du premier téléchargement.
+  - Pupitre série du joueur ([src/obc/serial.ts](src/obc/serial.ts)) : un clic, le choix du navigateur, puis `obc-craft panel` ; éteint par défaut.
+- **Défauts trouvés et corrigés** :
+  - page plus vieille que le site : elle le dit et demande de recharger, avant tout téléchargement ;
+  - « pilote automatique » et « armer » répondaient oui quand l'appareil avait refusé ; la charge ressentie valait 1 g en orbite ; un joueur à pied était dit spectateur ;
+  - un démarrage raté, demandé par Crew, était répondu « démarré » ;
+  - console de la navette : une ligne et trois ordres coupés au bord, vitesse au sol en orbite (7 276 m/s) à côté de 7,70 km/s sur l'image ;
+  - (les workers refusés sur la page isolée et les droits de l'invité et de Crew : entrée du même jour sur `fix/obc-droits`).
+- **Preuves** : e2e `obc-crafts` (vrai noyau) trois passages verts de suite sur kerr-mini (6/6 chacun ; le dernier, 73 vérifications, sur `b9a1eac75`) ; régressions des postes sur kerr-mini : `heli` 6/6, `heli-ec130` 6/6, `shuttle-systems` 5/5, `shuttle-levers` 5/5, `shuttle-computers` 4/4 (les deux d'hélicoptère avant les retouches d'écran) ; explorateur `obc-explore` (OBC-1…6, neuf appareils, témoins positifs) 21/21 à profondeur 2, et OBC-7 (le crédit : 1 000 états, trois défauts injectés vus) ; banc de mutation `obc` pas mené à terme : arrêté à 29 mutants sur 47 (il est réservé à la CI de nuit), dix survivants d'alors, des témoins ajoutés depuis pour ce qu'un ordre accepté fait, non rejoués ; `obc-guard`, `obc-serial`, `obc-crew`, `obc-credit`, contrat de télémétrie. Captures regardées ([planche](docs/progress/linux-obc/crafts-obc23-26.jpg)).
+- **Limites** : le retour de la navette (`entry`, `auto_home`) est éprouvé une fois, pas dans toutes les suites d'ordres (son calcul prend des secondes) ; le port série est éprouvé avec un faux Arduino, pas un vrai ; coût par image non mesuré ; le tour de TARS demandé par un programme peut dépasser le plafond du prix d'une étape, comme ses réveils ; la commande `ai` tapée par le pilote lui-même est plafonnée aussi (rien ne la distingue d'un programme).
+- **Suite** : passer l'identifiant de l'appareil à la vue OBC de Crew (une ligne de `src/crew/views.ts`).
+
+### 2026-12-28 21:13 UTC — Ordinateur de bord Linux : la matrice relue case par case, et ce qu'elle a montré (`feat/unkernel-0.3`)
+
+- **Contribution à la destination** (§19 expérience complète) : chaque case de la matrice ([PLAN-LINUX-OBC §8.2](docs/PLAN-LINUX-OBC.md)) nomme sa preuve.
+- **Défauts trouvés et corrigés** :
+  - passager ou suiveur d'un autre joueur, pilote éjecté : l'ordinateur acceptait les ordres, répondait oui et armait l'autopilote de
+    l'appareil laissé derrière ; il lit (`passenger`), ne commande plus et ne donne aucun chiffre propre à notre appareil ;
+  - un programme défaisait ⌫ tout seul : en demandant à l’écran où est le curseur (`ESC[6n`), il recevait une réponse prise pour une frappe
+    du pilote ; seule sa main rend maintenant les commandes ;
+  - écrans de cabine (Ranger, Lander, Endurance) : texte minuscule et touches sans rapport avec le vaisseau ; ordres et image, à la taille
+    de l’écran ; sur la tablette de l’A320, deux boutons sortaient du panneau ;
+  - Houston annonçait « Décollage. Vous êtes dégagés. » à un appareil placé en orbite ou en l'air ; TARS et la musique s'y trompaient
+    aussi. Une seule règle, `liftedOff` ([src/game/phase.ts](src/game/phase.ts)) : la hauteur à la première image du vol.
+- **Preuves** : `obc-explore` 24/24 (passager, pause, appareil sans ordinateur, ce qu'un ordre accepté fait) ; `capcom` et `score`,
+  l'ancienne règle remise les fait échouer ; sur kerr-mini, le grand `obc` 8/8 (170 vérifications) et `obc-crafts` 9/9 (100
+  vérifications), avec le Lander, l'Endurance et la tablette de l'A320, tous deux sur `e6259c9de` (ensuite, les chiffres du passager).
+- **Limites** : la mutation `obc` se lit dans la CI de nuit ; l'erreur d'un disque plein n'a pas de test ; coût par image non mesuré.

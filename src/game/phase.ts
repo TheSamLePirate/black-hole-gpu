@@ -39,6 +39,13 @@ export interface PhaseInput {
   status: string | null;
 }
 
+/** Just off the ground: the height over it at the first frame flown [m], a second of real time's climb at the most. */
+const LEFT_GROUND_M = 200;
+/** Whether a craft that was landed and now flies went up by itself: put in the air or on orbit from the ground, it is found far above it
+ *  (the Shuttle placed on orbit was told « Lift-off. You're clear. », 28 Dec 2026). `height`: over the ground [m], none known: far;
+ *  `warp`: the flight's seconds in one of the wall. */
+export const liftedOff = (height: number | null | undefined, warp = 1): boolean => (height ?? Infinity) < LEFT_GROUND_M * Math.max(warp, 1);
+
 export function phaseOf(x: PhaseInput): FlightPhase {
   const none = { control: null, stage: null, detail: "" };
   if (x.offline) return { mode: "offline", ...none };

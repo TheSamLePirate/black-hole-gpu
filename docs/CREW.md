@@ -469,8 +469,8 @@ Décision de Sam : « tout sauf le manche ». Sous le panneau d'autopilote, un b
   au-dessus de 128 m/s, et dite refusée) ;
 - **sur l'A320** : les crans **IDLE, CL, FLX/MCT, TOGA**.
 
-**Le pylône de l'A320** (28 déc. 2026, vue Systèmes, `src/net/crewcmd-a320.ts`, bloc `a32`) : volets 0, 1, 2, 3, FULL, aérofreins, autofrein (MAX au sol seulement, comme au cockpit), frein de parc, inverseurs. Chaque bouton est allumé comme le levier du pilote.
-Pas d'armement des spoilers sol : le jeu les sort seul au toucher et ne garde aucun levier armé en vol.
+**Le pylône de l'A320** (28 déc. 2026, vue Systèmes, `src/net/crewcmd-a320.ts`, bloc `a32`) : volets 0, 1, 2, 3, FULL, aérofreins, spoilers sol armés ou non, autofrein (MAX au sol seulement, comme au cockpit), frein de parc, inverseurs. Chaque bouton est allumé comme le levier du pilote.
+Les spoilers sol armés sortent au toucher, manettes au ralenti ; sans armement, seulement avec les inverseurs (`src/a320/spoilers.ts`).
 
 Bouger la manette coupe l'A/THR, comme la main du pilote. Le train, les volets et l'aérofrein étaient déjà sur la tablette. Il n'y a
 pas de trims : les commandes de vol électriques des deux avions trimment seules.

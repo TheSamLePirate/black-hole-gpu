@@ -11,11 +11,18 @@
 // client's pid and a random nonce (`rs-<pid>-<nonce>-<seq>`, `py-…`, `js-…`), so two processes never mint the same one.
 
 import type { MemoryFs, Vsock, VsockConnection, VsockListener } from "unkernel/web";
-import { handleBhRpc, handleBhRpcMaybeSync, type BhRpcRequest } from "./bh-rpc";
+import type { GuestCredit } from "./ai-credit";
+import { type BhRpcRequest, type BhRpcResponse, handleBhRpcMaybeSync } from "./bh-rpc";
+import type { craftSheet } from "./craft";
 import { formatTauText, parseObcCommand } from "./protocol";
 import type { ObcCommand, ObcCommandResult, ObcStatus, ObcTelemetry } from "./types";
 
 export const OBC_VSOCK_PORT = 4747;
+
+/** `/obc/telemetry.json`'s constant size [bytes]: its text padded with spaces (the longest, a helicopter's, is under 3 100). */
+export const TELEMETRY_BYTES = 4096;
+/** … and `/obc/tau`'s, its lines then a blank one */
+export const TAU_BYTES = 256;
 
 /** The keyed RPC directory inside the `/obc` mount (guest path `/obc/rpc`). */
 export const OBC_RPC_DIR = "/rpc";
@@ -93,7 +100,24 @@ export interface ObcHostAdapter {
   /** Sample the live avionics telemetry snapshot from the simulator. */
   sampleTelemetry(): ObcTelemetry;
   /** Execute a validated command from the Linux OBC on the simulator. */
-  executeCommand(cmd: ObcCommand): ObcCommandResult;
+  executeCommand(cmd: ObcCommand): ObcCommandResult | Promise<ObcCommandResult>;
+  /** The flown craft as its programs read it (`/obc/craft.json`): its name, its programs, its orders. */
+  craft?(): ReturnType<typeof craftSheet>;
+  /** Why the guest may change nothing now (the pilot took the controls), or null (authority.ts). */
+  guestRefusal?(): string | null;
+  /** Backspace: the guest's commands cut; whether it was using them. */
+  pilotTakes?(): boolean;
+  /** The pilot turned to the computer again. */
+  pilotGives?(): void;
+  /** What its programs may spend of the player's OpenRouter credit; none: his key is not used for them. */
+  credit?: GuestCredit;
+}
+
+/** Whether a request of the guest only reads: let through whoever has the controls. */
+export function rpcReads(r: BhRpcRequest): boolean {
+  if (r.op === "mcdu") return (r.action ?? "screen") === "screen";
+  if (r.op === "tool") return r.name === "obc";
+  return r.op === "ls" || r.op === "get" || r.op === "tools" || r.op === "search" || r.op === "catalog";
 }
 
 export interface ObcMountHandle {
@@ -118,7 +142,14 @@ export function wireObcMountFs(
     mem.writeFile(tmp, content, { mode });
     mem.rename(tmp, path);
   };
+  // (a file read again and again: written over in place, its size never changing, one page — a read of it is one answer of the host's,
+  // never half of two. The guest keeps a name and a page it read for a second — unkernel's mounts, metatimeout=1000 —: its programs read
+  // it past that copy (O_DIRECT: telemetry.rs, obc.py, obc.mjs), which a file renamed into place would not allow. Measured in the real
+  // kernel, 28 Dec 2026: one new telemetry a second seen by a plain read, the four written by a direct one)
+  const liveWrite = (path: string, content: string, bytes: number) =>
+    mem.writeFile(path, `${content.padEnd(bytes - 1, " ")}\n`, { mode: 0o444 });
   let lastStatusJson = "";
+  let lastCraftJson = "";
   let lastTauText = "";
   let lastTelSig = "";
   let lastTelWriteMs = 0;
@@ -133,8 +164,12 @@ export function wireObcMountFs(
       if (force || telSig !== lastTelSig || now - lastTelWriteMs >= 1000) {
         lastTelSig = telSig;
         lastTelWriteMs = now;
-        const telPadded = telRaw.length < 2047 ? `${telRaw}${" ".repeat(2047 - telRaw.length)}\n` : `${telRaw}\n`;
-        atomicWrite("/telemetry.json", telPadded);
+        liveWrite("/telemetry.json", telRaw, TELEMETRY_BYTES);
+      }
+      const craftJson = adapter.craft ? `${JSON.stringify(adapter.craft())}\n` : "";
+      if (craftJson && craftJson !== lastCraftJson) {
+        lastCraftJson = craftJson;
+        atomicWrite("/craft.json", craftJson);
       }
       const tauTxt = formatTauText({
         dtau_dt: t.dtau_dt,
@@ -146,7 +181,7 @@ export function wireObcMountFs(
       });
       if (tauTxt !== lastTauText) {
         lastTauText = tauTxt;
-        atomicWrite("/tau", tauTxt);
+        liveWrite("/tau", tauTxt, TAU_BYTES);
       }
       const stJson = `${JSON.stringify(getStatus())}\n`;
       if (stJson !== lastStatusJson) {
@@ -158,7 +193,18 @@ export function wireObcMountFs(
     }
   };
   refreshLiveFiles(true);
-  const refreshTimer = setInterval(() => refreshLiveFiles(false), 250);
+  // (four times a second; fifteen while a program draws its picture — an instrument to be flown by; 0.6 ms each on the M1 Max)
+  let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  const again = () => {
+    refreshTimer = setTimeout(
+      () => {
+        refreshLiveFiles(false);
+        again();
+      },
+      getStatus().fbActive ? 66 : 250,
+    );
+  };
+  again();
   mem.writeFile("/cmd", "", { mode: 0o666 });
   mem.writeFile("/last_result.json", '{"ok":true,"msg":"ready"}\n', { mode: 0o444 });
   mem.writeFile("/rpc_req", "", { mode: 0o666 });
@@ -236,7 +282,7 @@ export function wireObcMountFs(
     }
     // A keyed request is answered under its file's id, whatever its body says.
     if (fileId !== null) parsed.id = fileId;
-    const maybe = handleBhRpcMaybeSync(parsed);
+    const maybe = guestRpc(parsed, adapter);
     if (maybe && typeof (maybe as Promise<unknown>).then === "function") {
       void (maybe as Promise<unknown>).then(
         (res) => {
@@ -326,19 +372,23 @@ export function wireObcMountFs(
     if (!raw) return;
     handling = true;
     try {
-      let lastRes: ObcCommandResult = { ok: false, msg: "empty" };
+      // (line after line; an order that takes time — one of the game's tools — holds the next ones back)
+      let last: ObcCommandResult | Promise<ObcCommandResult> = { ok: false, msg: "empty" };
+      const run = (s: string): ObcCommandResult | Promise<ObcCommandResult> => {
+        const parsed = parseObcCommand(s);
+        if (!parsed) return { ok: false, msg: "invalid command" };
+        const r = adapter.executeCommand(parsed);
+        onCommandHandled();
+        return r;
+      };
       for (const line of raw.split(/\r?\n/)) {
         const s = line.trim();
-        if (!s) continue;
-        const parsed = parseObcCommand(s);
-        if (!parsed) {
-          lastRes = { ok: false, msg: "invalid command" };
-        } else {
-          lastRes = adapter.executeCommand(parsed);
-          onCommandHandled();
-        }
+        if (s) last = last instanceof Promise ? last.then(() => run(s)) : run(s);
       }
-      mem.writeFile("/last_result.json", `${JSON.stringify(lastRes)}\n`, { mode: 0o444 });
+      const says = (r: ObcCommandResult) => mem.writeFile("/last_result.json", `${JSON.stringify(r)}\n`, { mode: 0o444 });
+      if (last instanceof Promise)
+        void last.then(says, (e) => says({ ok: false, msg: e instanceof Error ? e.message : String(e) })).catch(() => {});
+      else says(last);
       mem.writeFile("/cmd", "", { mode: 0o666 });
     } finally {
       handling = false;
@@ -346,7 +396,7 @@ export function wireObcMountFs(
   });
   return {
     dispose() {
-      clearInterval(refreshTimer);
+      if (refreshTimer) clearTimeout(refreshTimer);
       clearInterval(sweepTimer);
       unsubChange();
     },
@@ -442,7 +492,22 @@ export function startObcVsockServer(vsock: Vsock, adapter: ObcHostAdapter, onCom
   };
 }
 
-const BH_RPC_OPS = new Set(["ls", "get", "set", "call", "tools", "tool", "search", "eval", "mcdu", "catalog"]);
+/** One request of the guest on `__bh`: refused while the pilot has taken the controls, unless it only reads; `order` the craft's. */
+export function guestRpc(r: BhRpcRequest, adapter: ObcHostAdapter): BhRpcResponse | Promise<BhRpcResponse> {
+  if (r.op === "craft") return { id: r.id, ok: true, result: adapter.craft?.() ?? null };
+  if (r.op === "order") {
+    const cmd = parseObcCommand({ kind: "order", id: r.name, ...(r.value === undefined || r.value === null ? {} : { value: r.value }) });
+    if (!cmd) return { id: r.id, ok: false, error: "order requires a name, and a number or nothing" };
+    const done = (x: ObcCommandResult): BhRpcResponse =>
+      x.ok ? { id: r.id, ok: true, result: x.msg } : { id: r.id, ok: false, error: x.msg };
+    const x = adapter.executeCommand(cmd);
+    return x instanceof Promise ? x.then(done) : done(x);
+  }
+  const why = rpcReads(r) ? null : (adapter.guestRefusal?.() ?? null);
+  return why ? { id: r.id, ok: false, error: why } : handleBhRpcMaybeSync(r);
+}
+
+const BH_RPC_OPS = new Set(["ls", "get", "set", "call", "tools", "tool", "search", "eval", "mcdu", "catalog", "craft", "order"]);
 
 async function handleVsockRpc(line: string, adapter: ObcHostAdapter, onCommandHandled: () => void): Promise<Record<string, unknown>> {
   let msg: unknown;
@@ -463,13 +528,13 @@ async function handleVsockRpc(line: string, adapter: ObcHostAdapter, onCommandHa
     return { ok: true, pong: true, t: Date.now() };
   }
   if (BH_RPC_OPS.has(op)) {
-    const res = await handleBhRpc(o as unknown as BhRpcRequest);
+    const res = await guestRpc(o as unknown as BhRpcRequest, adapter);
     onCommandHandled();
     return res as unknown as Record<string, unknown>;
   }
   const parsed = parseObcCommand(op === "cmd" && o.cmd !== undefined ? o.cmd : o);
   if (!parsed) return { ok: false, msg: "invalid command" };
-  const res = adapter.executeCommand(parsed);
+  const res = await adapter.executeCommand(parsed);
   onCommandHandled();
   return { ...res };
 }

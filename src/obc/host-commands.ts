@@ -14,9 +14,10 @@ import { openRouterKey, TEXT_MODEL } from "../ai/openrouter";
 import { parseOrders } from "../ai/offline-orders";
 import { runOrders } from "../ai/tars-agent";
 import type { Tool } from "../ai/agent";
-import { guestTools, handleBhRpc } from "./bh-rpc";
-import type { ObcHostAdapter } from "./bridge";
+import { type BhRpcRequest, guestTools, redactString } from "./bh-rpc";
+import { guestRpc, type ObcHostAdapter } from "./bridge";
 import { isBlockedHost } from "../util/ip-guard";
+import type { GuestCredit } from "./ai-credit";
 import type { ObcKernelTelemetry, ObcStatus, ObcWarmupState } from "./types";
 
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
@@ -35,6 +36,8 @@ export interface ResolvedAiProvider {
   apiKey: string;
   model: string;
   endpoint: string;
+  /** the player's key: its cost is his, within his hour's budget (ai-credit.ts); else the guest's own */
+  player?: boolean;
 }
 
 /** The page's origin (the browser), or null (tests, workers without one). */
@@ -110,6 +113,7 @@ export function resolveAiProvider(
       apiKey: orKey,
       model: modelOverride || env.AI_MODEL || TEXT_MODEL,
       endpoint: "https://openrouter.ai/api/v1/chat/completions",
+      player: orKey === simOpenRouterKey?.trim(),
     };
   }
   if (anthKey) {
@@ -175,12 +179,48 @@ function getLiveBh(): Record<string, unknown> | null {
   return g.__bh ?? null;
 }
 
-/** Stream an OpenAI-compatible (OpenRouter / OpenAI) or Anthropic SSE/JSON completion straight to stdout. */
-async function streamLlmReply(
+type LlmMessages = Array<{ role: "system" | "user" | "assistant"; content: string }>;
+interface LlmOpts {
+  stream: boolean;
+  signal: AbortSignal;
+  fetchFn: FetchLike;
+  onToken: (delta: string) => Promise<void>;
+  /** the answer's length at most (the player's key: what his hour pays for) */
+  maxTokens?: number;
+  /** the model took the request: it costs */
+  onTaken?: () => void;
+  /** what it cost [USD], as OpenRouter says */
+  onCost?: (usd: number) => void;
+}
+
+/** The player's key asked for a program: what the hour has left looked at before, what it cost counted after. */
+async function askWithin(
+  credit: GuestCredit | undefined,
   provider: ResolvedAiProvider,
-  messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
-  opts: { stream: boolean; signal: AbortSignal; fetchFn: FetchLike; onToken: (delta: string) => Promise<void> },
+  messages: LlmMessages,
+  opts: LlmOpts,
 ): Promise<string> {
+  if (!provider.player) return streamLlmReply(provider, messages, opts);
+  if (!credit) throw new Error("the player's key is not used here");
+  const call = credit.open(provider.model, new TextEncoder().encode(JSON.stringify(messages)).length);
+  if ("refused" in call) throw new Error(call.refused);
+  let cost: number | null = null;
+  let taken = false;
+  try {
+    return await streamLlmReply(provider, messages, {
+      ...opts,
+      maxTokens: call.maxTokens,
+      onTaken: () => (taken = true),
+      onCost: (usd) => (cost = usd),
+    });
+  } finally {
+    // (refused, or never reached: nothing; cut by the program — a request already gone may cost —: the most it could)
+    call.close(cost ?? (taken || opts.signal.aborted ? null : 0));
+  }
+}
+
+/** Stream an OpenAI-compatible (OpenRouter / OpenAI) or Anthropic SSE/JSON completion straight to stdout. */
+async function streamLlmReply(provider: ResolvedAiProvider, messages: LlmMessages, opts: LlmOpts): Promise<string> {
   if (provider.kind === "anthropic") {
     const sys = messages
       .filter((m) => m.role === "system")
@@ -267,14 +307,21 @@ async function streamLlmReply(
       model: provider.model,
       messages,
       stream: opts.stream,
+      ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {}),
+      ...(provider.kind === "openrouter" ? { usage: { include: true } } : {}),
     }),
   });
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
-    throw new Error(`${provider.kind} HTTP ${res.status}: ${errText.slice(0, 240)}`);
+    throw new Error(`${provider.kind} HTTP ${res.status}: ${redactString(errText).slice(0, 240)}`);
   }
+  opts.onTaken?.();
+  const costOf = (u: { cost?: unknown } | null | undefined) => {
+    if (typeof u?.cost === "number") opts.onCost?.(u.cost);
+  };
   if (!opts.stream || !res.body || !(res.headers.get("content-type") ?? "").includes("text/event-stream")) {
-    const j = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    const j = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; usage?: { cost?: number } };
+    costOf(j.usage);
     const text = j.choices?.[0]?.message?.content ?? "";
     if (text) await opts.onToken(text);
     return text;
@@ -296,7 +343,8 @@ async function streamLlmReply(
           const raw = line.slice(5).trim();
           if (raw && raw !== "[DONE]") {
             try {
-              const ev = JSON.parse(raw) as { choices?: Array<{ delta?: { content?: string } }> };
+              const ev = JSON.parse(raw) as { choices?: Array<{ delta?: { content?: string } }>; usage?: { cost?: number } };
+              costOf(ev.usage);
               const delta = ev.choices?.[0]?.delta?.content;
               if (delta) {
                 full += delta;
@@ -321,6 +369,8 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
   const fetchFn = deps.fetchFn ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
 
   // ── 1. bh-host: Native V8-speed universal __bh & TARS CLI (< 3 ms, zero Node.js) ──
+  // (the same door as the files' and the socket's: after Backspace it reads, it commands nothing — authority.ts)
+  const handleBhRpc = async (r: BhRpcRequest) => guestRpc(r, deps.adapter);
   const bhHost: HostCommand = async (ctx) => {
     const rawFlag = ctx.args.includes("--raw");
     const jsonFlag = ctx.args.includes("--json");
@@ -570,7 +620,7 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
     const tarsObj = bh?.tars as
       | {
           agent?: {
-            ask: (q: string, o?: { sentence?: (s: string) => void; guest?: boolean }) => Promise<string | null>;
+            ask: (q: string, o?: { sentence?: (s: string) => void; guest?: { left: () => number } }) => Promise<string | null>;
             failure?: string | null;
           };
           tools?: () => Tool[];
@@ -608,12 +658,23 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
       return 1;
     }
 
-    // 1. Prefer live simulator TARS agent when attached & OpenRouter is configured
-    if (tarsObj?.agent && openRouterKey.get()) {
+    // (what TARS does for a program is that program's doing: nothing once the pilot has taken the controls)
+    const cut = deps.adapter.guestRefusal?.() ?? null;
+    if (cut) {
+      await writeOut(ctx.stderr, `tars: refused — ${cut}\n`);
+      return 1;
+    }
+
+    // 1. Prefer live simulator TARS agent when attached & OpenRouter is configured, while the hour's budget has something left
+    // (an order he knows without a model is still carried out below)
+    const left = () => deps.adapter.credit?.left() ?? 0;
+    const online = !!tarsObj?.agent && !!openRouterKey.get();
+    const spentOut = online && left() <= 0;
+    if (tarsObj?.agent && online && !spentOut) {
       let streamed = false;
       const reply = await tarsObj.agent.ask(prompt, {
         // (a program's words as well as the pilot's: what only he may ask is refused)
-        guest: true,
+        guest: { left },
         sentence: (s) => {
           streamed = true;
           void writeOut(ctx.stdout, `${s} `);
@@ -641,6 +702,10 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
       return done.every((d) => d.ok) ? 0 : 1;
     }
 
+    if (spentOut) {
+      await writeOut(ctx.stderr, `tars: ${deps.adapter.credit?.spentOut() ?? "the player's key is not used here"}\n`);
+      return 1;
+    }
     await writeOut(
       ctx.stderr,
       "TARS is offline (no OpenRouter key configured) and prompt did not match an offline flight order.\n" +
@@ -675,7 +740,8 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
 Credentials auto-detected (in order):
   1. OPENROUTER_API_KEY env or Simulator Settings › TARS OpenRouter key
   2. ANTHROPIC_API_KEY env (direct browser access)
-  3. OPENAI_API_KEY env\n`,
+  3. OPENAI_API_KEY env
+With the simulator's key: within the hour's budget shared with TARS (Settings › TARS › TARS's budget per hour).\n`,
         );
         return 0;
       } else if ((a === "-m" || a === "--model") && ctx.args[i + 1]) {
@@ -723,7 +789,8 @@ Credentials auto-detected (in order):
     if (joined || piped) {
       const userContent = joined && piped ? `${joined}\n\n\`\`\`\n${piped}\n\`\`\`` : joined || piped;
       try {
-        await streamLlmReply(
+        await askWithin(
+          deps.adapter.credit,
           provider,
           [
             { role: "system", content: buildSystem() },
@@ -774,7 +841,8 @@ Credentials auto-detected (in order):
           } else if (line) {
             history.push({ role: "user", content: line });
             try {
-              const reply = await streamLlmReply(provider, [{ role: "system", content: buildSystem() }, ...history.slice(-16)], {
+              const asked: LlmMessages = [{ role: "system", content: buildSystem() }, ...history.slice(-16)];
+              const reply = await askWithin(deps.adapter.credit, provider, asked, {
                 stream,
                 signal: ctx.signal,
                 fetchFn,

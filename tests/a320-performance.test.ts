@@ -139,7 +139,7 @@ describe("A320 performance", () => {
     c.a320!.autobrake = 2;
     fly(60, () => (c.airFlight.last?.speed ?? 0) > 120 * KT);
     c.pilot.throttle = 0;
-    c.groundSpoilers = true;
+    c.a320Splr = "armed";
     fly(1.5);
     const v0 = c.airFlight.last?.speed ?? 0;
     fly(4);
@@ -157,5 +157,37 @@ describe("A320 performance", () => {
     expect(med).toBeGreaterThan(2.4);
     expect(med).toBeLessThan(3.8);
     expect(dist).toBeLessThan(1100);
+  }, 120_000);
+
+  test("its ground spoilers: armed, or with the reversers — else in, and no autobrake (FCOM DSC-27-10-20)", () => {
+    // (the levers to idle at 100 kt on the runway, two seconds later: the panels [deg], the autobrake at work)
+    const roll = (arm: "off" | "armed" | "auto", reverse: boolean) => {
+      const g = ourGroundPose("earth", 34.905, -117.884, 0);
+      const { c, fly } = flight({ ...g, landed: g.landed }, false, "a320");
+      c.s.flightMode = "plane";
+      c.pilot.throttle = 1;
+      fly(1 / 30, () => false);
+      c.a320!.autobrake = 2;
+      c.a320Splr = arm;
+      fly(40, () => (c.airFlight.last?.speed ?? 0) > 100 * KT);
+      const rolling = Math.max(...c.a320!.spoilers);
+      c.pilot.throttle = 0;
+      if (reverse) c.a320ReverseToggle();
+      fly(2);
+      const r = { rolling, out: Math.min(...c.a320!.spoilers), brakes: c.a320!.abActive, arm: c.a320Splr };
+      resetFlights();
+      return r;
+    };
+    const [none, armed, rev] = [roll("off", false), roll("armed", false), roll("off", true)];
+    console.log(`  ${JSON.stringify({ none, armed, rev })}`);
+    expect(none.out).toBeLessThan(1);
+    expect(none.brakes).toBeFalse();
+    for (const r of [armed, rev]) {
+      // (a few degrees at most while it rolls: the roll spoilers keeping its wings level)
+      expect(r.rolling).toBeLessThan(10);
+      expect(r.out).toBeGreaterThan(45);
+      expect(r.brakes).toBeTrue();
+    }
+    expect(armed.arm).toBe("armed");
   }, 120_000);
 });

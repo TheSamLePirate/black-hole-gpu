@@ -48,9 +48,11 @@ beforeAll(() => {
       return Promise.resolve(this);
     }
   };
-  const g = globalThis as { document?: { fonts?: { add(f: unknown): void } } };
+  const g = globalThis as { document?: { fonts?: { add(f: unknown): void }; documentElement?: { lang?: string } } };
   g.document ??= {};
   g.document.fonts ??= { add() {} };
+  // (src/i18n.ts tells the page its language)
+  g.document.documentElement ??= {};
 });
 
 const CELLS: Record<string, [number, number, number, number]> = { PFD1: [0, 0, 0.25, 0.25], ND1: [0.25, 0.5, 0.25, 0.25] };

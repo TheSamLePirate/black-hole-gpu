@@ -367,3 +367,51 @@ test("mask readers share the same layer for one payload only, even when the tile
   expect(maskLayer(b, "waterway")!.feature(0).properties.class).toBe("stream");
   expect(maskLayer(a, "waterway")!.feature(0).properties.class).toBe("river");
 });
+
+test("(28 Dec 2026) the lakes' fill, each edge read over its own rows, is the plain even-odd one's to the bit — one ring left out is seen", () => {
+  // (the plain fill it replaced: every edge asked at each of the 1 024 sample rows)
+  const plain = (rings: [number, number][][], sub = { k: 0, x: 0, y: 0 }) => {
+    const k = (256 * 2 ** sub.k) / 4096;
+    const hits = new Uint16Array(256 * 256);
+    const R = rings.map((r) => r.map(([x, y]) => [(x * k - sub.x * 256) * 4, (y * k - sub.y * 256) * 4] as const));
+    for (let sy = 0; sy < 1024; sy++) {
+      const cy = sy + 0.5;
+      const xs: number[] = [];
+      for (const r of R)
+        for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+          const [ax, ay] = r[j]!,
+            [bx, by] = r[i]!;
+          if (ay > cy !== by > cy) xs.push(ax + ((cy - ay) * (bx - ax)) / (by - ay));
+        }
+      xs.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < xs.length; i += 2)
+        for (let sx = Math.max(Math.ceil(xs[i]! - 0.5), 0); sx <= Math.min(Math.floor(xs[i + 1]! - 0.5), 1023); sx++)
+          hits[(sy >> 2) * 256 + (sx >> 2)]!++;
+    }
+    return Float32Array.from(hits, (h) => Math.min(h / 16, 1));
+  };
+  let s = 28;
+  const rnd = () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  const differ = (a: Float32Array, b: Float32Array) => a.filter((v, i) => v !== b[i]).length;
+  const subs = [undefined, { k: 1, x: 1, y: 0 }, { k: 2, x: 1, y: 2 }];
+  let seen = 0;
+  for (let n = 0; n < 24; n++) {
+    // (a jagged shore that crosses itself and the tile's edges, its islands; the last ones of many crossings a row)
+    const blob = (cx: number, cy: number, r: number, m: number): [number, number][] =>
+      Array.from({ length: m }, (_, i) => {
+        const a = (2 * Math.PI * i) / m,
+          q = r * (0.35 + rnd());
+        return [Math.round(cx + q * Math.cos(a)), Math.round(cy + q * Math.sin(a))];
+      });
+    const rings = [blob(4096 * rnd(), 4096 * rnd(), 900 + 2600 * rnd(), n < 18 ? 12 + n * 6 : 900), blob(2048, 2048, 500, 30)];
+    const t = tile({ water: [{ type: 3, cls: "lake", rings }] });
+    const sub = subs[n % 3];
+    const got = waterMask(t, 10, sub)!;
+    expect(differ(got, plain(rings, sub))).toBe(0);
+    if (differ(got, plain(rings.slice(0, 1), sub))) seen++;
+  }
+  expect(seen).toBeGreaterThan(12);
+});

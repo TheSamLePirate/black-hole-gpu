@@ -525,7 +525,7 @@ export class CraftFeed {
               reverse: camera.a320Reverse && onGround && camera.pilot.throttle <= 0.01 ? 1 : 0,
               flapLever: Math.round((camera.airFlight.cfg.flaps ?? 0) * 4),
               speedBrake: camera.airBrake,
-              spoilersArmed: !!camera.groundSpoilers,
+              spoilersArmed: camera.a320Splr !== "off",
               parkBrake: camera.a320Park,
               // (the buses: the systems', once they run)
               powered: camera.a320Sys ? undefined : true,

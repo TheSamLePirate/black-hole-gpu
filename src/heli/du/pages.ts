@@ -1,7 +1,7 @@
 // The H145's displays' own state (docs/PLAN-NAVETTE-HELICOPTERES.md, H4): each one's page, its range, its brightness, its options, and what
 // its bezel's keys do now — drawn beside them (index.ts), pressed (src/heli/deckgame.ts). The two touch navigators' pages the same. Pure.
 
-export const PAGES = ["FND", "NAVD", "VMS", "DMAP"] as const;
+export const PAGES = ["FND", "NAVD", "VMS", "DMAP", "OBC"] as const;
 export type Page = (typeof PAGES)[number];
 export interface Mfd {
   on: boolean;
@@ -20,7 +20,8 @@ const mfd = (page: Page): Mfd => ({ on: true, page, range: 8, north: false, terr
 /** a navigator's: its map, its flight plan, its radio */
 export const NAV_PAGES = ["MAP", "PLAN", "COM"] as const;
 export interface Gtn {
-  page: (typeof NAV_PAGES)[number];
+  /** (the EC130's own has one more: the Linux on-board computer's) */
+  page: (typeof NAV_PAGES)[number] | "OBC";
   range: number;
   /** its frequencies [MHz], active and standby */
   com: [number, number];
@@ -40,14 +41,23 @@ export const freshPages = (): HeliPages => ({
 });
 
 /** what a key asks of the game (deckgame.ts) */
-export type KeyAsk = "std" | "baro+" | "baro-" | "mode" | "ap" | "hover" | "plan" | "takeoff" | "land" | null;
+export type KeyAsk = "std" | "baro+" | "baro-" | "mode" | "ap" | "hover" | "plan" | "takeoff" | "land" | ObcKey | null;
+/** … of the Linux on-board computer (docs/PLAN-LINUX-OBC.md, lot OBC-24): started, its console of the craft, its picture */
+export type ObcKey = "obc:boot" | "obc:tui" | "obc:fb";
 export interface Key {
   /** its label, its lit state */
   text: string;
   on?: boolean;
   do(m: Mfd): KeyAsk | void;
 }
-const page = (p: Page, m: Mfd): Key => ({ text: p, on: m.page === p, do: (x) => void (x.page = p) });
+const page = (p: Page, m: Mfd): Key => ({
+  text: p,
+  on: m.page === p,
+  do: (x) => {
+    x.page = p;
+    return p === "OBC" ? "obc:boot" : null;
+  },
+});
 const ranged = (d: 1 | -1): Key => ({ text: d > 0 ? "RNG +" : "RNG -", do: (m) => void (m.range = rangeStep(m.range, d)) });
 const flag = (text: string, k: "north" | "terrain" | "traffic" | "fields", m: Mfd): Key => ({
   text,
@@ -72,6 +82,8 @@ export function keysOf(m: Mfd): Record<string, Key> {
       B5: ask("LAND", "land"),
     });
     K.B6 = ask("FPLN", "plan");
+  } else if (m.page === "OBC") {
+    Object.assign(K, { B1: ask("ORDERS", "obc:tui"), B3: ask("PICTURE", "obc:fb") });
   } else if (m.page !== "VMS") {
     Object.assign(K, { L1: ranged(1), L2: ranged(-1), L3: flag("N UP", "north", m) });
     Object.assign(K, { R1: flag("TERR", "terrain", m), R2: flag("TFC", "traffic", m), R3: flag("APT", "fields", m) });

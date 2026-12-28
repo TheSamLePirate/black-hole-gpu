@@ -214,7 +214,13 @@ direct.
   pour se taire.
 - **Le budget** : le coût de chaque tour est compté sur l'heure glissante. Au plafond (`tarsBudget`,
   0,05 $/h par défaut), ou moins de 20 s après le précédent, ses réveils attendent. Ce que le joueur
-  demande n'est jamais refusé, mais compté.
+  demande n'est jamais refusé, mais compté. Les sous-agents d'un réveil s'arrêtent au même plafond
+  (`TarsAgent.canSpend`).
+- **Le même compteur pour l'ordinateur de bord** (décision de Sam, 28 déc. 2026, `src/obc/ai-credit.ts`) :
+  les commandes `ai` et `tars` de son shell dépensent la clé du joueur. `ai` met de côté le coût maximal de
+  l'appel avant de partir (`Budget.hold`), puis paie son coût réel ; un modèle dont le prix est inconnu est
+  refusé. `tars` regarde ce qui reste avant chaque pas, comme un réveil. Au plafond : refus dit dans le
+  terminal, et au joueur une fois par heure. `bh tool spawn_agents` est refusé à l'invité.
 - Les règles sont gardées dans `kerr.tars.triggers`.
 
 ## Les sous-agents (`subagents.ts`)

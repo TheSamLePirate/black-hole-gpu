@@ -66,42 +66,12 @@ export function waterMask(
     const k = (TILE * 2 ** sub.k) / water.extent;
     const ox = sub.x * TILE,
       oy = sub.y * TILE;
-    const S = TILE * SS;
     const hits = new Uint16Array(TILE * TILE);
     for (let f = 0; f < water.length; f++) {
       const ft = water.feature(f);
       const cls = String(ft.properties.class ?? "");
       if (ft.type !== 3 || (sea ? !SEA_CLASSES.has(cls) : WATER_SKIP.has(cls))) continue;
-      // (its rings — the outer and its holes: even-odd —, in samples)
-      const rings = ft.loadGeometry().map((r) => r.map((p) => [(p.x * k - ox) * SS, (p.y * k - oy) * SS] as [number, number]));
-      let y0 = S,
-        y1 = -1;
-      for (const r of rings)
-        for (const [, y] of r) {
-          y0 = Math.min(y0, Math.floor(y));
-          y1 = Math.max(y1, Math.ceil(y));
-        }
-      y0 = Math.max(y0, 0);
-      y1 = Math.min(y1, S - 1);
-      const xs: number[] = [];
-      for (let sy = y0; sy <= y1; sy++) {
-        const cy = sy + 0.5;
-        xs.length = 0;
-        for (const r of rings)
-          for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-            const [ax, ay] = r[j]!,
-              [bx, by] = r[i]!;
-            if (ay > cy !== by > cy) xs.push(ax + ((cy - ay) * (bx - ax)) / (by - ay));
-          }
-        if (xs.length < 2) continue;
-        xs.sort((a, b) => a - b);
-        const row = Math.floor(sy / SS) * TILE;
-        for (let i = 0; i + 1 < xs.length; i += 2) {
-          const sa = Math.max(Math.ceil(xs[i]! - 0.5), 0),
-            sb = Math.min(Math.floor(xs[i + 1]! - 0.5), S - 1);
-          for (let sx = sa; sx <= sb; sx++) hits[row + (sx >> 2)]!++;
-        }
-      }
+      fillRings(ft.loadGeometry(), k, ox, oy, hits);
     }
     for (let i = 0; i < m.length; i++) m[i] = Math.min(hits[i]! / (SS * SS), 1);
   }
@@ -189,6 +159,82 @@ export function bridgeMask(
     }
   }
   return any ? m : null;
+}
+
+/** the polygons' samples a side, and `fillRings`'s tables: each sample row's crossings, kept in one array (a row's from rowAt[row]) */
+const S = TILE * SS;
+const rowAt = new Int32Array(S + 1);
+const rowFill = new Int32Array(S);
+let crossings = new Float64Array(4096);
+
+/**
+ * A polygon's samples counted into its texels: its rings (the outer and its holes: even-odd), scaled by `k` and moved by (−ox, −oy) into
+ * texels, then into samples. Each edge is visited over the rows it crosses alone (28 Dec 2026 — every edge was read again for each of the 1 024 rows: over
+ * a quarter of the tiles' decoding on arriving at Nice).
+ */
+function fillRings(rings: { x: number; y: number }[][], k: number, ox: number, oy: number, hits: Uint16Array) {
+  // (twice over the edges: each row's crossings counted, then written in the row's place)
+  rowAt.fill(0);
+  let total = 0;
+  for (let write = 0; write < 2; write++) {
+    for (const r of rings)
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const ay = (r[j]!.y * k - oy) * SS,
+          by = (r[i]!.y * k - oy) * SS;
+        if (ay === by) continue;
+        const from = Math.max(Math.ceil(Math.min(ay, by) - 0.5), 0),
+          to = Math.min(Math.ceil(Math.max(ay, by) - 0.5), S);
+        if (!write) {
+          for (let sy = from; sy < to; sy++) rowAt[sy + 1]!++;
+          continue;
+        }
+        const ax = (r[j]!.x * k - ox) * SS,
+          bx = (r[i]!.x * k - ox) * SS;
+        for (let sy = from; sy < to; sy++) crossings[rowFill[sy]!++] = ax + ((sy + 0.5 - ay) * (bx - ax)) / (by - ay);
+      }
+    if (write) break;
+    for (let sy = 0; sy < S; sy++) {
+      rowFill[sy] = total;
+      total += rowAt[sy + 1]!;
+      rowAt[sy + 1] = total;
+    }
+    if (total > crossings.length) crossings = new Float64Array(2 * total);
+  }
+  for (let sy = 0; sy < S; sy++) {
+    const a = rowAt[sy]!,
+      b = rowAt[sy + 1]!;
+    if (b - a < 2) continue;
+    sortSpan(crossings, a, b);
+    const row = (sy >> 2) * TILE;
+    for (let i = a; i + 1 < b; i += 2) {
+      const sa = Math.max(Math.ceil(crossings[i]! - 0.5), 0),
+        sb = Math.min(Math.floor(crossings[i + 1]! - 0.5), S - 1);
+      if (sa > sb) continue;
+      // (four samples a texel along the row, its first and last texels in part)
+      const ta = sa >> 2,
+        tb = sb >> 2;
+      if (ta === tb) hits[row + ta]! += sb - sa + 1;
+      else {
+        hits[row + ta]! += 4 - (sa & 3);
+        for (let t = ta + 1; t < tb; t++) hits[row + t]! += 4;
+        hits[row + tb]! += (sb & 3) + 1;
+      }
+    }
+  }
+}
+
+/** v[a … b) in rising order, in place: by insertion for the few crossings a row has */
+function sortSpan(v: Float64Array, a: number, b: number) {
+  if (b - a > 32) {
+    v.subarray(a, b).sort();
+    return;
+  }
+  for (let i = a + 1; i < b; i++) {
+    const x = v[i]!;
+    let j = i - 1;
+    for (; j >= a && v[j]! > x; j--) v[j + 1] = v[j]!;
+    v[j + 1] = x;
+  }
 }
 
 /** a segment drawn into the coverage: each texel within half + 1 of it, its cover by the distance × share, the greater kept — or, `cut`,

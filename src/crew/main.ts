@@ -675,7 +675,10 @@ function controls() {
           ["½", "a32.speedBrake", { pos: 0.5 }, () => A()?.brake === 0.5],
           [L("Pleins", "Full"), "a32.speedBrake", { pos: 1 }, () => A()?.brake === 1],
         ]),
-        // (no ground spoilers' arming: the game puts them out by itself at the touchdown, and holds no such lever in the air)
+        actGroup(L("Spoilers sol", "Ground spoilers"), [
+          [L("Armés", "Armed"), "a32.spoilers", { arm: true }, () => A()?.armed === true],
+          [L("Non", "Off"), "a32.spoilers", { arm: false }, () => A()?.armed === false],
+        ]),
         actGroup(
           L("Autofrein", "Autobrake"),
           A320_AUTOBRAKE.map((n, k) => [n, "a32.autobrake", { at: k }, () => A()?.auto === k]),
