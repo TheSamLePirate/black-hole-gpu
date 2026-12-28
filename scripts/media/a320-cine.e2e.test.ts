@@ -4,6 +4,7 @@ import { App, E2E, stopServer } from "../../tests/e2e/lib/app";
 // PLAN-A320 A13 (part B): the A320 lined up at Le Bourget seen from its own cameras — along the left wing, the passenger
 // at his window, the main gear from under the belly, the fin's top —; its wings bent by their load (src/a320/flex.ts —
 // the tip's rise forced: on the ground's droop, level flight's shape, a 2.5 g pull's), from the wing and from the nose.
+// Duration: ~2 min (median of 2 runs that passed, Oct.–Dec. 2026).
 
 const shots = process.env.E2E_SHOTS;
 const shot = (app: App, name: string) => (shots ? app.shot(`${shots}/${name}.png`) : Promise.resolve());

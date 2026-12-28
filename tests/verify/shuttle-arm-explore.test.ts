@@ -6,7 +6,7 @@ import { armReach } from "../../src/shuttle/arm";
 import { endOf, readyArm } from "../../src/shuttle/armdrive";
 import { ALOFT, BERTHED, gripOf, onPin } from "../../src/shuttle/payload";
 import { type ArmBefore, armBefore, armViolations } from "../../src/verify/arm-invariants";
-import { resetFlights } from "../helpers/flight";
+import { HELD, resetFlights } from "../helpers/flight";
 import { shuttleByHubble } from "../helpers/hubble";
 import { explore, type ExploreAction } from "./explorer";
 
@@ -157,6 +157,7 @@ describe("N11 — the Shuttle's robot arm, on the real controller", () => {
         key,
         check: (w) => [...w.seen, ...armViolations(w.c)],
         settle: (w) => w.fly(0.2),
+        held: HELD,
         depth: DEPTH,
       });
       console.log(`  ${name}: ${r.states} states, ${r.transitions} transitions, ${(r.ms / 1000).toFixed(1)} s`);

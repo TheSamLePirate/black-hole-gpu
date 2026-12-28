@@ -9,6 +9,7 @@ import { App, E2E, stopServer } from "../../tests/e2e/lib/app";
 // smoke trailing —, explodes there on both (where he says it ended), his smoke rising; hidden then on Ana's, the
 // kill cam on Ana after; Ben in the air again 6 s after the crash, 5 000 m up. Then his AI wingman, shot down so:
 // out of control to its crash too, seen from both. (NET_SHOTS=<dir>: both views.)
+// Duration: at most 20 min — a budget, never timed.
 
 describe.skipIf(!E2E)("a player shot down: out of control to the crash, seen from both", () => {
   let a: App;

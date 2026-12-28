@@ -16,8 +16,14 @@
 // (E2E_REPORT_ROOT to choose; E2E_TELEMETRY=0: none) — its line "e2e reports: <root>" says where.
 //
 // (it replaces `E2E=1 bun test tests/e2e …`, whose tests/e2e filter added to a file named after it: every e2e ran)
-import { existsSync, readdirSync } from "node:fs";
+//
+// Every run's verdict is kept for good (scripts/lib/e2e-journal.ts, read by `bun scripts/e2e-verdicts.ts`): file, commit, machine, time,
+// the first failure and its reason.
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { reportRoot } from "../tests/e2e/lib/telemetry";
+import { budgetOf, note, shortName, verdictsOf, whereNow } from "./lib/e2e-journal";
 import { shellJoin } from "./lib/shell";
 
 /** the variables a remote run carries to the machine's command (the dashboard's ENV_ALLOWED, the promo films' PROMO_*) — not this
@@ -96,10 +102,9 @@ console.error(
 );
 
 if (remote) {
-  // (on the mini, this same script: --each's summary is written there and brought back with the artifacts)
-  const there = each
-    ? ["bun", "scripts/e2e.ts", "--each", ...chosen, ...testArgs]
-    : ["bun", "test", ...PRELOAD, ...targets, "--timeout", "600000", ...testArgs];
+  // (on the mini, this same script: --each's summary is written there and brought back with the artifacts, and the verdicts go to the
+  // journal there)
+  const there = ["bun", "scripts/e2e.ts", ...(each ? ["--each"] : []), ...chosen, ...testArgs];
   // (the test's own variables carried there, quoted — the dashboard's UPDATE, a promo film's PROMO_*: before 3 Dec 2026 none reached
   // the mini, the dashboard's « UPDATE » there a no-op)
   const carried = Object.entries(process.env)
@@ -115,13 +120,67 @@ if (remote) {
   process.exit(await p.exited);
 }
 
-if (!each) {
-  const p = Bun.spawn(["bun", "test", ...PRELOAD, ...targets, "--timeout", "600000", ...testArgs], {
-    stdio: ["inherit", "inherit", "inherit"],
-    env: { ...process.env, E2E: "1", E2E_REPORT_ROOT: reportRoot() },
-  });
-  process.exit(await p.exited);
+const here = whereNow();
+
+/** One `bun test` on these files: its output streamed and kept, its verdicts written to the journal. */
+async function runTests(files: string[], env: Record<string, string> = {}): Promise<{ code: number; out: string }> {
+  const run = `${new Date().toISOString().slice(0, 19)}-${process.pid}`;
+  const at = Date.now();
+  const dir = mkdtempSync(join(tmpdir(), "e2e-junit-"));
+  const xml = join(dir, "junit.xml");
+  const p = Bun.spawn(
+    ["bun", "test", ...PRELOAD, ...files, "--timeout", "600000", "--reporter=junit", `--reporter-outfile=${xml}`, ...testArgs],
+    {
+      stdout: "pipe",
+      stderr: "pipe",
+      env: {
+        ...process.env,
+        ...(process.stdout.isTTY ? { FORCE_COLOR: "1" } : {}),
+        E2E: "1",
+        E2E_REPORT_ROOT: reportRoot(),
+        E2E_RUN: run,
+        ...env,
+      },
+    },
+  );
+  let out = "";
+  // (each file's wall time, from its header line to the next one's: bun's own times leave out the page's boot, most of a short e2e)
+  const started: { file: string; at: number }[] = [];
+  const pump = async (s: ReadableStream<Uint8Array>, to: NodeJS.WriteStream) => {
+    const text = new TextDecoder();
+    for await (const chunk of s as unknown as AsyncIterable<Uint8Array>) {
+      const txt = text.decode(chunk, { stream: true });
+      out += txt;
+      for (const m of txt.matchAll(/^(\S+\.e2e\.test\.ts):$/gm)) started.push({ file: shortName(m[1]!), at: Date.now() });
+      to.write(txt);
+    }
+  };
+  const said = Promise.all([pump(p.stdout, process.stdout), pump(p.stderr, process.stderr)]);
+  const code = await p.exited;
+  const ended = Date.now();
+  // (a Chrome left behind holds the pipes open: its end is not waited for)
+  await Promise.race([said, Bun.sleep(3000)]);
+  const verdicts = verdictsOf(existsSync(xml) ? readFileSync(xml, "utf8") : "", files, out);
+  // (bun's list of the failures names the files a second time: the first one counts)
+  const first = started.filter((x, i) => started.findIndex((y) => y.file === x.file) === i);
+  for (const [i, x] of first.entries()) {
+    const c = verdicts[x.file];
+    if (c) c.s = Math.round(((first[i + 1]?.at ?? ended) - x.at) / 1000);
+  }
+  note(Object.entries(verdicts).map(([file, c]) => ({ run, file, at, ...here, ...c })));
+  rmSync(dir, { recursive: true, force: true });
+  for (const f of files) {
+    const s = verdicts[shortName(f)]?.s ?? 0;
+    const max = budgetOf(readFileSync(f, "utf8"));
+    if (max && s > 2 * max)
+      console.error(`e2e: ${shortName(f)} took ${Math.round(s / 60)} min, its header says ${Math.round(max / 60)} at most`);
+  }
+  // (what was streamed is out before the process ends)
+  await new Promise((ok) => process.stdout.write("", ok));
+  return { code, out };
 }
+
+if (!each) process.exit((await runTests(targets)).code);
 
 // --each: a bun test per file, its output streamed, its counts and wall time kept — the campaign's table
 interface Row {
@@ -137,24 +196,10 @@ const rows: Row[] = [];
 const t0 = Date.now();
 for (const file of targets) {
   const t = Date.now();
-  const p = Bun.spawn(["bun", "test", ...PRELOAD, file, "--timeout", "600000", ...testArgs], {
-    stdout: "pipe",
-    stderr: "pipe",
-    env: { ...process.env, E2E: "1", E2E_REPORT_ROOT: reportRoot(), E2E_FILE: file.slice(DIR.length + 1) },
-  });
-  let out = "";
-  const pump = async (s: ReadableStream<Uint8Array>, to: NodeJS.WriteStream) => {
-    for await (const chunk of s as unknown as AsyncIterable<Uint8Array>) {
-      const txt = new TextDecoder().decode(chunk);
-      out += txt;
-      to.write(txt);
-    }
-  };
-  await Promise.all([pump(p.stdout, process.stdout), pump(p.stderr, process.stderr)]);
-  const code = await p.exited;
+  const { code, out } = await runTests([file], { E2E_FILE: basename(file) });
   const n = (k: string) => Number(out.match(new RegExp(`^\\s*(\\d+) ${k}$`, "m"))?.[1] ?? 0);
   rows.push({
-    file: file.slice(DIR.length + 1),
+    file: basename(file),
     code,
     pass: n("pass"),
     fail: n("fail"),

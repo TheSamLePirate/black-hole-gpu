@@ -1,7 +1,7 @@
 # Plan — des vérifications rapides, et une CI verte
 
 **État (28 décembre 2026)** : ouvert à la demande de Sam (« ça prend beaucoup de temps, et assez souvent il y a des problèmes de CI »).
-Lots 1 et 2 faits le même jour, puis les décisions de Sam (§5) : D1, D2 et D4 en place, D3 et D5 refusées. Restent les lots 3, 4, 6 et 8. Le code fait foi.
+Lots 1, 2, 3 (en partie), 6 et 8 faits le même jour ; décisions de Sam (§5) : D1, D2 et D4 en place, D3 et D5 refusées. Restent le lot 4 et les suites du §4. Le code fait foi.
 
 Ce plan ne retire aucune preuve : il les rend moins chères et dit leur résultat plus tôt. Le processus reste
 [VERIFICATION-FORMELLE.md](VERIFICATION-FORMELLE.md), les explorateurs ceux de [PLAN-VERIFICATION-REELLE.md](PLAN-VERIFICATION-REELLE.md).
@@ -105,17 +105,35 @@ Le monde est noté au bout de chaque chemin et remis avant chaque action, au lie
 
 Une autre charge tournait pendant la fin du premier rejeu (574 s), qui en est un peu gonflé.
 
-**Non activé, et pourquoi** : le vol, le combat et l'amarrage atteignent les mêmes états abstraits, mais leurs mondes diffèrent (systèmes de l'A320 dans un module,
+**Lot 3 — trois explorateurs de plus** (`vessel`, `launchpad`, `shuttle-arm`), chacun avec la même empreinte que le rejeu intégral. Sur `shuttle-arm`,
+seul mesuré dans des conditions voisines : 221 s au lieu de 399 (M1 Max chargé, un ordre de grandeur). `fleet` et `shuttle-dock` ont été refusés :
+le contrôle intégré a arrêté le premier ; pour le second, l'empreinte d'un de ses trois espaces diffère (62 états au lieu de 64), à cause d'un état de module
+non nommé. **Le moteur du jeu lui-même n'a plus de réserve** : profilé, le vol simulé est plat, 8 % au plus à prendre dans les éphémérides, déjà mémorisées.
+
+**Lot 6 — la mutation des lignes changées** (`bun scripts/mutate.ts --base origin/main`) : seuls les mutants posés sur les lignes du lot sont jugés, dans tous
+les domaines ; code de sortie 1 si l'un survit, aucun score écrit. Témoins sur `soho/visit.ts` : une ligne à survivant connu sort en 1, une ligne
+prouvée en 0, en une minute à elles deux. Un domaine aux preuves longues reste long : 6 min pour un seul mutant de `bailout`, dont 200 s à vérifier l'arbre intact.
+La nuit juge toujours tout.
+
+**Lot 8 — le journal des verdicts e2e** (`scripts/lib/e2e-journal.ts`, lu par `bun scripts/e2e-verdicts.ts`)
+
+- Chaque lancement laisse une ligne par fichier, gardée pour de bon : commit, machine, durée, premier test en échec et sa raison. Le début est écrit
+  par le test lui-même, le verdict par `bun run e2e`. Un lancement direct ou coupé reste donc visible, sans verdict. kerr-mini tient le sien (`--fetch`).
+- `--triage` écrit la liste de tri : [tri-e2e.md](progress/verification/tri-e2e.md), 804 fichiers, dont 478 endormis (342 jamais vus au-delà de leurs trois
+  premiers jours, 136 sans lancement retrouvé) et 34 dont le dernier verdict connu est rouge. **Rien n'est supprimé : Sam choisit.**
+- Les 35 mesures et films qui ne disaient pas leur durée la disent ; une garde l'exige. Un e2e qui dépasse deux fois la durée écrite le signale.
+- Trouvé en l'essayant : les e2e de `probes/` et de `scripts/media/` s'annonçaient tous « unknown » au moniteur et au bandeau. Corrigé.
+
+**Encore refusés pour les instantanés, et pourquoi** : le vol, le combat et l'amarrage atteignent les mêmes états abstraits, mais leurs mondes diffèrent (systèmes de l'A320 dans un module,
 hauteurs de la loi de vol, historique du trafic). Il faut d'abord nommer ces variables dans `held`, le mode jumeau à l'appui.
 
 ## 4. La suite, par gain attendu
 
 | Lot | Contenu | Gain | Risque |
 |---|---|---|---|
-| 3 | **Instantanés pour le vol, l'amarrage, les ordres, le combat** : nommer l'état de module, mode jumeau vert, puis activer | Prototype : ×2 à ×6 sur ces fichiers, mais inexact ; à remesurer | Un état oublié : le contrôle d'une transition sur 50 |
+| 3, suite | **Instantanés pour le vol, l'amarrage, les ordres, le combat, la flotte** : nommer l'état de module, mode jumeau vert, puis activer | Prototype : ×2 à ×6 sur ces fichiers, mais inexact ; à remesurer | Un état oublié : le contrôle d'une transition sur 50 |
 | 4 | **Découper les fichiers de plus de 300 s** (`launchpad`, `aar-law` et sa grille de 42 vols, `a320-approach-join`) | Borne de la CI ; estimé vers 8 à 10 min | Faible |
-| 6 | **Mutation par changement** : les mutants des lignes changées, verdicts gardés, le reste par semaine ; scores de la nuit rapportés | D'heures à minutes (estimé) | Valider le mode `covered` domaine par domaine |
-| 8 | **Un journal des verdicts e2e** (fichier, commit, machine, durée, cause), puis le tri des 477 fichiers jamais vus relancés ; un budget de minutes écrit pour chaque A/B et chaque film | Le premier poste de temps (32 %) devient pilotable | Trier n'est pas supprimer : Sam voit la liste |
+| 8, suite | **Le tri lui-même**, une fois la liste vue par Sam | Moins d'e2e à tenir | Trier n'est pas supprimer |
 
 ## 5. Décisions de Sam (28 décembre 2026)
 

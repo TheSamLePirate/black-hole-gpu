@@ -6,6 +6,7 @@ import { App, E2E, stopServer } from "../../tests/e2e/lib/app";
 // drawn on the canvas (the fallback), his failure's checklist ticked and its action given (the demo pilot answers);
 // following Brand (the Lander descending on the Moon) the ground view; following Romilly (the Endurance by Gargantua)
 // the hole's map and the ground station's link cut. (E2E_SHOTS=<dir>: the views.) ~1 min.
+// Duration: at most 20 min — a budget, never timed.
 
 describe.skipIf(!E2E)("the crew demo room's spacecraft, without WebGPU (K7)", () => {
   let app: App;

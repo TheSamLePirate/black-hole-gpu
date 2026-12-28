@@ -12,7 +12,7 @@ import { toPad } from "../../src/launch/sites";
 import { M_METRES } from "../../src/system/solar";
 import { M_SECONDS } from "../../src/units";
 import { padViolations } from "../../src/verify/pad-invariants";
-import { flight, resetFlights, type Run } from "../helpers/flight";
+import { flight, HELD, resetFlights, type Run } from "../helpers/flight";
 import { ourGroundPose } from "../../src/game/place";
 import { overGround } from "../../src/game/tools";
 import { explore, type ExploreAction } from "./explorer";
@@ -140,6 +140,7 @@ describe("N5 — the launch pads, on the real controller", () => {
       // (as the page draws it: at the next frame, no time passed)
       check: ({ c }) => (c.padStep(0), padViolations(c)),
       settle: (w) => pass(w, 3),
+      held: HELD,
       depth: DEPTH,
     });
     console.log(`  depth ${DEPTH}: ${r.states} states, ${r.transitions} transitions, ${(r.ms / 1000).toFixed(1)} s`);

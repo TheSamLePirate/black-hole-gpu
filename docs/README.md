@@ -104,6 +104,7 @@ Anglais et français (`.fr.md`) quand les deux existent. Ils décrivent les touc
 | [E2E.md](E2E.md) | Le guide des e2e : le labo, lancer, écrire, les règles, la procédure de campagne, le dépannage, le tableau de bord |
 | [E2E-VOLS.md](E2E-VOLS.md) | Les e2e qui volent : placer un appareil, temps (gel, pas, pause, accélération), attentes (compilation, tuiles), autopilotes, poussée, train ; les échecs fréquents relevés dans l'historique et leurs causes |
 | [E2E-CATALOGUE.md](E2E-CATALOGUE.md) | Chaque fichier e2e : ce qu'il prouve, sa durée |
+| [progress/verification/tri-e2e.md](progress/verification/tri-e2e.md) | Chaque fichier e2e par ce qu'on sait de lui : vert, rouge, jamais relancé (`bun scripts/e2e-verdicts.ts --triage`) |
 | [BH-API.md](BH-API.md) | (voir 2.3) |
 | [REMOTE-TESTS.md](REMOTE-TESTS.md) | kerr-mini et louis-pc : `scripts/remote.ts`, files d'attente, résultats |
 | [CLOUD-GPU.md](CLOUD-GPU.md) | Le jeu sur un NVIDIA L4 de Google Cloud, joué depuis le Mac par Moonlight/Sunshine (`scripts/cloud-gpu.ts`) : machine vWS, pilote GRID, Xorg sans écran, sécurité, ce qui a été vu (21 déc. 2026) |

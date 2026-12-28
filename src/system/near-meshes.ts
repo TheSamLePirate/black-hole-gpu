@@ -215,6 +215,50 @@ export function nearCellRecords(buf: ArrayBuffer, grounds: ArrayLike<number>): F
   return rec;
 }
 
+/**
+ * Where a cell's records are cut into the region's blocks: block b holds those from cuts[b] to cuts[b + 1], a leaf's never across two.
+ * The shader reads a leaf's straight through (trace.wgsl buildingFaceAt, nearMirror) and a cell's blocks are not neighbours once cells
+ * have come and gone: a leaf across two of them took its walls' or its roof's colour from another cell's numbers — a building glowing
+ * green, magenta, yellow or blue by day (PROBLEMES BAT-EMISSIF, 28 Dec 2026: 4 leaves of 72 388 over Toulouse). A leaf longer than a
+ * block, in `long`, is drawn without its record.
+ */
+export function recordCuts(buf: ArrayBuffer): { cuts: number[]; long: Set<number> } {
+  const h = readMeshHeader(buf)!;
+  const rec = meshViews(buf, h).records;
+  const cuts = [0],
+    long = new Set<number>();
+  for (let r = 0; r < h.buildings; r++) {
+    const b = readMeshBuilding(buf, r);
+    let o = b.firstRecord;
+    for (let l = 0; l < b.records && o < h.records; l++) {
+      const end = o + 4 + Math.round(rec[4 * o + 2]!) + ((Math.floor(rec[4 * (o + 2) + 3]!) >> 14) & 15);
+      if (end - cuts[cuts.length - 1]! > NEAR_REC_BLOCK && o > cuts[cuts.length - 1]!) cuts.push(o);
+      if (end - o > NEAR_REC_BLOCK) long.add(o);
+      while (end - cuts[cuts.length - 1]! > NEAR_REC_BLOCK) cuts.push(cuts[cuts.length - 1]! + NEAR_REC_BLOCK);
+      o = end;
+    }
+  }
+  while (h.records - cuts[cuts.length - 1]! > NEAR_REC_BLOCK) cuts.push(cuts[cuts.length - 1]! + NEAR_REC_BLOCK);
+  if (h.records > 0) cuts.push(h.records);
+  return { cuts, long };
+}
+/** the block of a cell's record o (its place among the cell's blocks) */
+export function blockOfRecord(cuts: readonly number[], o: number): number {
+  let lo = 0,
+    hi = cuts.length - 2;
+  while (lo < hi) {
+    const m = (lo + hi + 1) >> 1;
+    if (cuts[m]! <= o) lo = m;
+    else hi = m - 1;
+  }
+  return lo;
+}
+/** a cell's record o in the region's records, through its blocks */
+export function placeOfRecord(cuts: readonly number[], blocks: readonly number[], o: number): number {
+  const b = blockOfRecord(cuts, o);
+  return blocks[b]! * NEAR_REC_BLOCK + o - cuts[b]!;
+}
+
 /** (PLAN-GIS-VIEWER-AAA G5) a building's tint: its walls' and its roof's colours replaced (linear rgb 0…1; one alone: the other kept),
  *  for the J8 cell's generation it was chosen on (another generation: not drawn — its rank may name another building) */
 export interface BuildingTint {
@@ -403,6 +447,8 @@ interface Resident {
   source?: number;
   recs?: Float32Array;
   spans?: ReturnType<typeof buildingSpans>;
+  /** its records' cuts into its blocks (recordCuts) */
+  cuts?: readonly number[];
 }
 
 /** each building's box in its cell's frame (min east, min north, max east, max north; NaN: no vertex) — its ground's samples */
@@ -475,6 +521,7 @@ export function nearCellArrays(
   }
   const at = (i: number) => vertBlocks[Math.floor(i / NEAR_VERT_BLOCK)]! * NEAR_VERT_BLOCK + (i % NEAR_VERT_BLOCK);
   const tris = new Uint32Array(h.triangles * 4);
+  const plan = recBlocks ? recordCuts(buf) : null;
   for (let t = 0; t < h.triangles; t++) {
     tris[4 * t] = at(v.indices[3 * t]!);
     tris[4 * t + 1] = at(v.indices[3 * t + 1]!);
@@ -482,7 +529,7 @@ export function nearCellArrays(
     if (hiddenVert?.[v.indices[3 * t]!]) tris[4 * t + 1] = tris[4 * t + 2] = tris[4 * t]!;
     // (its leaf's record in the region's records — through the cell's record blocks; none without them)
     const tg = v.tags[t]!;
-    tris[4 * t + 3] = recBlocks ? recBlocks[Math.floor(tg / NEAR_REC_BLOCK)]! * NEAR_REC_BLOCK + (tg % NEAR_REC_BLOCK) : NO_RECORD;
+    tris[4 * t + 3] = plan && !plan.long.has(tg) ? placeOfRecord(plan.cuts, recBlocks!, tg) : NO_RECORD;
   }
   return { pos, tris, grounds };
 }
@@ -787,7 +834,8 @@ export class NearMeshes {
     const vert = this.vertPool.alloc(Math.ceil(h.vertices / NEAR_VERT_BLOCK));
     const tri = vert ? this.triPool.alloc(Math.ceil(h.triangles / NEAR_TRI_BLOCK)) : null;
     // (lot 2b: its records' blocks in the region — none there: drawn without them)
-    const rec = vert && tri && this.layout && this.recPool ? this.recPool.alloc(Math.ceil(h.records / NEAR_REC_BLOCK)) : [];
+    const { cuts } = recordCuts(c.buf);
+    const rec = vert && tri && this.layout && this.recPool ? this.recPool.alloc(cuts.length - 1) : [];
     const slot = vert && tri && rec ? this.freeSlots.pop() : undefined;
     if (!vert || !tri || !rec || slot === undefined) {
       if (vert) this.vertPool.release(vert);
@@ -828,6 +876,7 @@ export class NearMeshes {
       source: h.source,
       recs: records,
       spans: buildingSpans(c.buf, records),
+      cuts,
     };
     this.writeFrame(r);
     this.raster.nearUpload(vert, arrays.pos, tri, arrays.tris, slot);
@@ -835,9 +884,7 @@ export class NearMeshes {
     const L = this.layout;
     if (rec.length && L && this.writeRegion) {
       for (let b = 0; b < rec.length; b++) {
-        const lo = b * NEAR_REC_BLOCK,
-          cnt = Math.min(NEAR_REC_BLOCK, h.records - lo);
-        this.writeRegion(L.records + rec[b]! * NEAR_REC_BLOCK, records.subarray(lo * 4, (lo + cnt) * 4));
+        this.writeRegion(L.records + rec[b]! * NEAR_REC_BLOCK, records.subarray(cuts[b]! * 4, cuts[b + 1]! * 4));
       }
       this.counts.records += h.records;
       r.records = h.records;
@@ -846,12 +893,7 @@ export class NearMeshes {
       for (const v4 of touched) this.writeTable(v4, rec, slot);
       // (25 Nov 2026: its index for the water's mirror — its leaves binned, their records' places in the scenery buffer)
       const base = L.base + L.records;
-      const idx = cellMirrorIndex(
-        c.buf,
-        records,
-        (o) => base + rec[Math.floor(o / NEAR_REC_BLOCK)]! * NEAR_REC_BLOCK + (o % NEAR_REC_BLOCK),
-        masked,
-      );
+      const idx = cellMirrorIndex(c.buf, records, (o) => base + placeOfRecord(cuts, rec, o), masked);
       const at = idx && this.mirrorPool ? this.mirrorPool.alloc(idx.length / 4) : null;
       if (idx && at !== null) {
         this.writeRegion(L.index + at, idx);
@@ -1015,8 +1057,8 @@ export class NearMeshes {
     const block = Math.floor(t / NEAR_REC_BLOCK);
     for (const r of this.residents.values()) {
       const i = r.rec.indexOf(block);
-      if (i < 0 || !r.spans) continue;
-      const o = i * NEAR_REC_BLOCK + (t % NEAR_REC_BLOCK);
+      if (i < 0 || !r.spans || !r.cuts) continue;
+      const o = r.cuts[i]! + (t % NEAR_REC_BLOCK);
       const { firsts, spans } = r.spans;
       for (let k = 0; k < firsts.length; k++)
         if (o >= firsts[k]! && o < firsts[k]! + spans[k]!)
@@ -1068,7 +1110,7 @@ export class NearMeshes {
   /** a building's records written with its tint (none: as put) — false: not drawn (no records, another generation) */
   private writeTint(r: Resident, rank: number, t: BuildingTint): boolean {
     const L = this.layout;
-    if (!L || !this.writeRegion || !r.recs || !r.spans || !r.rec.length || rank >= r.spans.firsts.length) return false;
+    if (!L || !this.writeRegion || !r.recs || !r.spans || !r.cuts || !r.rec.length || rank >= r.spans.firsts.length) return false;
     const stale = t.generation !== undefined && t.generation !== r.generation;
     const first = r.spans.firsts[rank]!,
       span = r.spans.spans[rank]!;
@@ -1076,9 +1118,8 @@ export class NearMeshes {
     const v = r.recs.slice(4 * first, 4 * (first + span));
     if (!stale) for (const [at, c] of tintedVec4s(r.recs, first, r.spans.leaves[rank]!, t)) v.set(c, 4 * (at - first));
     for (let o = first; o < first + span; ) {
-      const b = Math.floor(o / NEAR_REC_BLOCK);
-      const end = Math.min(first + span, (b + 1) * NEAR_REC_BLOCK);
-      this.writeRegion(L.records + r.rec[b]! * NEAR_REC_BLOCK + (o % NEAR_REC_BLOCK), v.subarray(4 * (o - first), 4 * (end - first)));
+      const end = Math.min(first + span, r.cuts[blockOfRecord(r.cuts, o) + 1]!);
+      this.writeRegion(L.records + placeOfRecord(r.cuts, r.rec, o), v.subarray(4 * (o - first), 4 * (end - first)));
       o = end;
     }
     return !stale && !!(t.wall || t.roof);

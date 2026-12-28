@@ -16,6 +16,7 @@ import { promoDir, promoKernels, promoLabel, promoRender, promoTimeout } from ".
 //   PROMO_SHUTTLE=pas bun run e2e scripts/media/promo-shuttle          a test's film (720p, scale 0.5)
 //   PROMO_HDR=1 PROMO_RES=1080 PROMO_SCALE=1 …                         the real one (kerr-mini)
 // Done when: each shot on its moment (the flight's own state read at each cut), no setting drifted, no craft lost, no page error.
+// Duration: ~14 min (median of 1 run that passed, Oct.–Dec. 2026).
 
 const R = promoRender();
 const LIMIT = promoTimeout(7_200_000);
