@@ -24170,3 +24170,12 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   l'inclinaison, noté « à vérifier » dans les entrées des lots 1 à 5, est le bon ; connexion, voyants, pages, interrupteur et actions marchent.
   Intensité et seuils des pastilles : rien de signalé, valeurs gardées.
 - **Limites** : pages des modes, manche par inclinaison et sons pas encore essayés avec la carte ; coût sur machine calme non mesuré.
+
+### 2026-12-28 23:33 UTC — Le pupitre Circuit Playground : amarrer à la main montre le port (`feat/pupitre-cpx`)
+
+- **Contribution à la destination** (§19 : instruments) : la page du moment suit ce que fait le joueur, pas seulement ce que fait l'autopilote.
+- **Défaut corrigé** ([sense.ts](src/pupitre/sense.ts)) : la page « port » ne venait que si l'autopilote amarrait ; à la main, jamais. Elle vient à
+  moins de 200 m du port.
+- **Preuves** : [tests/pupitre-sense.test.ts](tests/pupitre-sense.test.ts), le Ranger devant l'ISS sur le vrai contrôleur : poussé à droite puis en
+  haut par ses propulseurs, le voyant du port part à gauche puis en bas.
+- **Limites** : l'essai e2e `pupitre-modes` (amarrage à la main, combat, sauvetage, marche) est écrit, pas encore passé.
