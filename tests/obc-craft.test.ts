@@ -121,6 +121,18 @@ describe("each craft's on-board computer", () => {
       }
   });
 
+  test("each order is read whole on its craft's display: its words and its bounds (craft_tui.rs: 50 columns kept for the figures)", () => {
+    for (const [v, C] of Object.entries(OBC_CRAFT)) {
+      const cols = "term" in C.screen ? C.screen.term?.[0] : undefined;
+      if (!cols) continue;
+      const room = cols - (cols < 76 ? 4 : 54);
+      for (const o of Object.values(C.orders)) {
+        const said = `${o.says}${o.value ? `  ${o.value.min}…${o.value.max} ${o.value.unit}`.trimEnd() : ""}`;
+        expect({ v, said, fits: said.length <= room }).toEqual({ v, said, fits: true });
+      }
+    }
+  });
+
   test("the sheet a program reads: its orders, their bounds, no tool's name", () => {
     const s = craftSheet("drone");
     expect(s).toMatchObject({ name: "Drone", block: "drone", stick: false });

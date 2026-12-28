@@ -80,7 +80,7 @@ const SHUTTLE: Record<string, ObcOrder> = {
   dap_inertial: o("Orbital autopilot: INRTL", "controls", { orbitalDap: "inrtl" }),
   dap_lvlh: o("Orbital autopilot: LVLH", "controls", { orbitalDap: "lvlh" }),
   dap_free: o("Orbital autopilot: FREE", "controls", { orbitalDap: "free" }),
-  speedbrake: o("Speed brake (-1: computers)", "controls", {}, { arg: "speedBrakeThrottle", min: -1, max: 1, unit: "" }),
+  speedbrake: o("Speed brake (-1: auto)", "controls", {}, { arg: "speedBrakeThrottle", min: -1, max: 1, unit: "" }),
   gear_down: o("Gear down", "controls", { gear: true }),
   chute: o("Drag chute", "controls", { dragChute: true }),
 };
