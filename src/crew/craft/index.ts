@@ -13,6 +13,8 @@ export const PARTS: Record<PartId, Load> = {
   shuttle: () => import("./shuttle"),
   drone: () => import("./drone"),
   foot: () => import("./foot"),
+  // (every craft's: its exercises)
+  school: () => import("./school"),
 };
 
 export class CraftParts {

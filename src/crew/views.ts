@@ -69,10 +69,11 @@ const VIEW_WORDS: Record<CrewView, [string, string]> = {
   arm: ["Bras", "Arm"],
   osd: ["OSD", "OSD"],
   walk: ["À pied", "On foot"],
+  school: ["École", "School"],
   v3d: ["Vue 3D", "3D view"],
 };
 /** those a craft's own part draws (craft/): none without it */
-const OWN_VIEWS: ReadonlySet<CrewView> = new Set(["hover", "launch", "entry", "arm", "osd", "walk"]);
+const OWN_VIEWS: ReadonlySet<CrewView> = new Set(["hover", "launch", "entry", "arm", "osd", "walk", "school"]);
 /** a view's name in the console's language */
 export const viewName = (v: CrewView) => L(...VIEW_WORDS[v]);
 const wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;

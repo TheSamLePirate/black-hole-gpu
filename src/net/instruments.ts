@@ -5,6 +5,7 @@ import type { MapApproach } from "../world/approach-draw";
 import type { ObcCrewSnapshot } from "../obc/types";
 import { type InstrumentDrx, type InstrumentFoot, readDrx, readFoot } from "./instruments-drone";
 import { type InstrumentGuide, readGuide } from "./instruments-guide";
+import { type InstrumentExo, readExo } from "./instruments-school";
 import { type InstrumentHeli, readHeli } from "./instruments-heli";
 import { type InstrumentShuttle, readShuttle } from "./instruments-shuttle";
 import { list, obj, one, str } from "./instruments-shape";
@@ -234,6 +235,8 @@ export interface InstrumentSnapshot extends InstrumentSpace {
   foot?: InstrumentFoot | null;
   /** the autopilot at work as the pilot's own card shows it — its phase, its figures, its graph (null: none; absent: an older pilot) */
   guide?: InstrumentGuide | null;
+  /** the exercise under way — a lesson, a challenge, a mission, a rescue, a race (null: none; absent: an older pilot) */
+  exo?: InstrumentExo | null;
   /** the F-35's weapons (the crew's backseater — PLAN-CREW-ACTIONS A5): a fight running, the weapon chosen, the stores
    *  left, the radar's mode, its lock's name */
   arms?: { live: boolean; sel: string; stores: Record<string, number>; mode: string; lock: string } | null;
@@ -800,6 +803,7 @@ export function readInstruments(x: unknown): InstrumentSnapshot | null {
     ...(x.drx !== undefined ? { drx: readDrx(x.drx) } : {}),
     ...(x.foot !== undefined ? { foot: readFoot(x.foot) } : {}),
     ...(x.guide !== undefined ? { guide: x.guide === null ? null : readGuide(x.guide) } : {}),
+    ...(x.exo !== undefined ? { exo: readExo(x.exo) } : {}),
     ...(record(x.obc)
       ? {
           obc: {

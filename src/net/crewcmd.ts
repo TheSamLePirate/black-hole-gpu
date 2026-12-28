@@ -6,6 +6,7 @@
 // the catalogue below with its arguments' schema (the game tools' own checker), checked again where it runs.
 import { HELI_ACTS } from "./crewcmd-heli";
 import { LOCAL_ACTS } from "./crewcmd-local";
+import { SCHOOL_ACTS } from "./crewcmd-school";
 import { STS_ACTS } from "./crewcmd-shuttle";
 import { checkArgs, type Args, type Param } from "../ai/tool-schema";
 import { type Units, unitsOf } from "../ui/unitsys";
@@ -786,6 +787,8 @@ export const ACTS = {
   ...STS_ACTS,
   // (a drone's, a pilot on foot's: crewcmd-local.ts)
   ...LOCAL_ACTS,
+  // (the exercises, of any craft: crewcmd-school.ts)
+  ...SCHOOL_ACTS,
 } satisfies Record<string, ActSpec>;
 export type Act = keyof typeof ACTS;
 

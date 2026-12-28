@@ -90,7 +90,7 @@ test("each craft its line: its kind's console, its views once each, its tiles", 
     expect(C?.profile).toBe(kind(id));
     expect(new Set(C!.views).size).toBe(C!.views.length);
     expect(C!.tiles.length).toBeGreaterThanOrEqual(6);
-    for (const v of ["globe", "telemetry", "command", "obc"] as const) expect(C!.views).toContain(v);
+    for (const v of ["school", "globe", "telemetry", "command", "obc"] as const) expect(C!.views).toContain(v);
   }
   expect(Object.keys(CRAFT_CONSOLES).sort()).toEqual([...IDS].sort());
   // (the witness: a craft the table does not know has no line, and falls back on its kind's)
@@ -113,6 +113,7 @@ const foreign = (panel: typeof panelOf, s: InstrumentSnapshot) => {
   return craftViews(p, s.craft).filter((v: CrewView) => {
     const k = panel(p, v, s);
     // (« craft »: the part's own, under the views its line gives it and no other)
+    if (v === "school") return k !== "craft";
     if (k === "craft") return !consoleOf(s.craft?.id)?.own?.includes(v);
     return k !== null && !(OWN[p].includes(k) && !(k === "jet" && p === "space" && s.craft?.id !== "ranger"));
   });

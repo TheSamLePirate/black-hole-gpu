@@ -44,6 +44,8 @@ import { obc } from "../obc/runtime";
 import { readResult, REFUSED, saidIn } from "./crew-answer";
 import { crewHeli, HELI_RUN } from "./crew-exec-heli";
 import { crewDrone, LOCAL_RUN } from "./crew-exec-local";
+import { otherCraft, SCHOOL_RUN } from "./crew-exec-school";
+import { crewSchool } from "./crew-school";
 import { crewShuttle, STS_RUN } from "./crew-exec-shuttle";
 
 export interface CrewExecDeps {
@@ -61,6 +63,8 @@ export interface CrewExecDeps {
   spaceOrder?(slot: number, order: "come" | "hold" | "dock"): string;
   /** (W10) the wheel the pilot would open now (main.ts wheelItems): its functions run for the crew as from the wheel */
   wheel?(): WheelItem[];
+  /** how long an exercise's scene may take to stand [ms] (a test's: shorter) */
+  patience?: number;
 }
 
 /** what an act does aboard: the game tool and its arguments, or the controller's own call; its words back */
@@ -78,6 +82,8 @@ export interface ExecCtx {
   from?: number;
   who?: string;
   lever?: LeverGuard;
+  /** how long an exercise's scene may take to stand [ms] (a test's: shorter) */
+  patience?: number;
 }
 type Run = (a: Args, x: ExecCtx) => unknown | Promise<unknown>;
 
@@ -118,6 +124,8 @@ export const RUN: Record<Act, Run> = {
   ...STS_RUN,
   // (a drone's, a pilot on foot's: crew-exec-local.ts)
   ...LOCAL_RUN,
+  // (the exercises, of any craft: crew-exec-school.ts)
+  ...SCHOOL_RUN,
   "cfg.ack": (_a, x) => x.tool("flight_action", { action: "acknowledge" }),
   // (the controls tool for its switches alone)
   "cfg.gear": (a, x) => x.tool("controls", { gear: a.down }),
@@ -406,9 +414,14 @@ export const RUN: Record<Act, Run> = {
     } catch {
       return { ok: false, note: x.lang === "fr" ? "Arguments illisibles" : "Unreadable arguments" };
     }
-    return x.tool(name, args);
+    // (a spacecraft's exercise begun as a tool: in its own craft only, as from the School view)
+    const other = (name === "lesson" || name === "mission") && typeof args.id === "string" && LAUNCHES.has(String(args.action));
+    const no = other ? otherCraft(String(args.id), x.lang) : null;
+    return no ? { ok: false, note: no } : x.tool(name, args);
   },
 };
+/** a lesson's, a mission's actions that set the flight up anew */
+const LAUNCHES = new Set(["guided", "demo", "try", "fly"]);
 
 /** The wheel's function at a place (« 3/1 »: its fourth sector's second — from 0), or null. */
 export function wheelAt(items: WheelItem[], path: string): WheelItem | null {
@@ -543,6 +556,10 @@ export class CrewExec {
     else if (what === "heli") net.event({ kind: "crew-told", to: from, what, data: crewHeli(this.d.camera) });
     else if (what === "shuttle") net.event({ kind: "crew-told", to: from, what, data: crewShuttle(this.d.camera) });
     else if (what === "drone") net.event({ kind: "crew-told", to: from, what, data: crewDrone(this.d.camera) });
+    // (an exercises' list — « school:mission » —; why each alert is on and what to do)
+    else if (what.startsWith("school:"))
+      net.event({ kind: "crew-told", to: from, what, data: crewSchool(this.d.camera, what.slice(7) as SchoolList) });
+    else if (what === "alerts") net.event({ kind: "crew-told", to: from, what, data: crewAlertHelp(this.d.camera) });
     else if (what === "fleet") net.event({ kind: "crew-fleet", to: from, list: crewFleet(this.d.camera) });
     else net.event({ kind: "crew-tools", to: from, list: crewTools(this.d.tools()) });
   }
@@ -619,6 +636,7 @@ export class CrewExec {
       ...(this.d.wheel ? { wheel: this.d.wheel } : {}),
       ...(this.d.spaceOrder ? { spaceOrder: this.d.spaceOrder } : {}),
       lang,
+      ...(this.d.patience !== undefined ? { patience: this.d.patience } : {}),
       tool: async (name, args) => {
         const tool = this.d.tools().find((x) => x.name === name);
         if (!tool) throw new Error(`no tool ${name}`);

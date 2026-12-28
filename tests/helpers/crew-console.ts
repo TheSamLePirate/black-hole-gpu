@@ -23,7 +23,7 @@ export function sent(c: CameraController): InstrumentSnapshot {
 }
 
 /** Ann's console and the pilot's executor; `host`: the game's handles the tools need (the drone's, the helicopter's) */
-export function console_(c: CameraController, host: Record<string, unknown> = {}) {
+export function console_(c: CameraController, host: Record<string, unknown> = {}, o: { patience?: number } = {}) {
   const tools = gameTools({
     ...{ settings: c.s, camera: c, tools: {}, log: () => [], autoWhy: () => "" },
     ...{ pilotAuto: () => "", pilotHold: () => {}, releaseControls: () => void c.releaseFlight(), key: () => {} },
@@ -49,6 +49,7 @@ export function console_(c: CameraController, host: Record<string, unknown> = {}
   const exec = new CrewExec({
     ...{ camera: c, settings: c.s, tools: () => tools as never, toast: () => {}, nameOf: () => "Ann" },
     families: () => crewFamilies(c),
+    ...o,
   });
   let n = 0;
   const order = async (act: string, args: Record<string, unknown> = {}, lang = "en") => {

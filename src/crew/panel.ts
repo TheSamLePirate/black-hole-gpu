@@ -17,6 +17,8 @@ export function panelOf(
 ): PanelKind | null {
   const fam = s?.caps?.fam ?? [];
   if (view === "command" || view === "obc") return null;
+  // (the exercises: of every craft, a part of its own — craft/school.ts)
+  if (view === "school") return "craft";
   // (a craft with a part of its own — craft/ —: its panel, under the views it has one for)
   if (profile && consoleFor(profile, s?.craft?.id).own?.includes(view)) return "craft";
   if (profile === "jet") {

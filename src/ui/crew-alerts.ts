@@ -3,7 +3,7 @@
 // whichever the pilot plays in; why one is on and what to do, asked by a console that touches it. In the simulator only.
 import type { CameraController } from "../controls";
 import type { InstrumentAlert } from "../net/instruments";
-import type { RangerStatus } from "../game/status";
+import { type RangerStatus, rangerStatus } from "../game/status";
 import { translateTo } from "../i18n";
 import type { Info } from "./flighthud";
 import { type Alert, alertsOf } from "./hud/alerts";
@@ -35,8 +35,10 @@ export const crewAlerts = (c: CameraController, i: Info, status: RangerStatus | 
     .slice(0, 8)
     .map((a) => ({ id: a.id, lv: a.level === "warning" ? "warning" : "caution", ...bothWords(a.text) }));
 
-/** Why an alert is on and what to do, in a console's language (null: it is out). */
-export function alertHelp(c: CameraController, i: Info, status: RangerStatus | null, id: string) {
-  const a = alertsNow(c, i, status).find((x) => x.id === id);
-  return a ? { id, why: bothWords(a.why), todo: bothWords(a.todo) } : null;
+/** Why each alert is on and what to do, asked by a console that touches one. */
+export function crewAlertHelp(c: CameraController) {
+  const i = c.flightInfo();
+  return alertsNow(c, i, rangerStatus(c.s, c, i, c.nowTime()))
+    .slice(0, 16)
+    .map((a) => ({ id: a.id, why: bothWords(a.why), todo: bothWords(a.todo) }));
 }

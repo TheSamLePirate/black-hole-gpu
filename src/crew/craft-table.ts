@@ -9,7 +9,7 @@ import type { CrewView, TileKey } from "./profile";
 export type CrewProfile = "jet" | "space" | "heli" | "drone" | "foot";
 
 /** the parts of the console loaded with a craft (craft/index.ts) */
-export type PartId = "heli" | "shuttle" | "drone" | "foot";
+export type PartId = "heli" | "shuttle" | "drone" | "foot" | "school";
 
 export interface CraftConsole {
   profile: CrewProfile;
@@ -40,6 +40,7 @@ const JET: CraftConsole = {
     "dash",
     "plan",
     "schematic",
+    "school",
     "telemetry",
     "obc",
   ],
@@ -47,7 +48,7 @@ const JET: CraftConsole = {
 };
 const SPACE_VIEWS: readonly CrewView[] = [
   ...(["sdash", "guide", "orbit", "system", "navball", "dock", "budget", "eecom", "timeline", "rel", "ground"] as const),
-  ...(["globe", "telemetry", "command", "obc"] as const),
+  ...(["school", "globe", "telemetry", "command", "obc"] as const),
 ];
 const SPACE: CraftConsole = {
   profile: "space",
@@ -62,7 +63,7 @@ const HELI: CraftConsole = {
   profile: "heli",
   part: "heli",
   own: ["pfd", "hover", "nd", "map", "schematic", "plan"],
-  views: ["pfd", "hover", "nd", "map", "schematic", "plan", "globe", "telemetry", "command", "obc"],
+  views: ["pfd", "hover", "nd", "map", "schematic", "plan", "school", "globe", "telemetry", "command", "obc"],
   tiles: ["agl", "speed", "gs", "vz", "torque", "nr", "fuel", "alt"],
 };
 
@@ -75,7 +76,7 @@ export const PLAIN: Record<CrewProfile, CraftConsole> = {
     profile: "drone",
     part: "drone",
     own: ["osd", "schematic", "pfd", "map"],
-    views: ["osd", "schematic", "pfd", "map", "nd", "globe", "telemetry", "command", "obc"],
+    views: ["osd", "schematic", "pfd", "map", "nd", "school", "globe", "telemetry", "command", "obc"],
     tiles: ["agl", "gs", "vz", "pack", "home", "armed", "alt"],
   },
   // (out of his craft: where he is, where it is, back aboard)
@@ -108,7 +109,7 @@ export const CRAFT_CONSOLES: Record<VesselId, CraftConsole> = {
     own: ["launch", "arm", "eecom", "entry"],
     views: [
       ...(["sdash", "launch", "guide", "orbit", "system", "navball", "dock", "arm", "eecom", "entry", "pfd", "nd", "map"] as const),
-      ...(["budget", "timeline", "ground", "rel", "globe", "telemetry", "command", "obc"] as const),
+      ...(["budget", "timeline", "ground", "rel", "school", "globe", "telemetry", "command", "obc"] as const),
     ],
     strips: { climb: ["clock", "alt", "speed", "vz", "g", "ap", "tank", "link"], air: IN_AIR },
   },

@@ -377,6 +377,10 @@ const NOTES: Record<CrewView, [string, string]> = {
     "Le compte, le pas de tir, la montée et les abandons encore possibles",
     "The count, the pad, the climb and the aborts still possible",
   ],
+  school: [
+    "L’exercice en cours : ce qui est demandé, les objectifs, le temps · ceux de cet appareil, à lancer d’ici",
+    "The exercise under way: what is asked, its objectives, its time · this craft’s own, begun from here",
+  ],
   entry: ["La désorbitation, la rentrée, l’énergie jusqu’à la piste", "The deorbit, the entry, the energy down to the runway"],
   arm: ["Le bras dans la soute, Hubble, la télévision", "The arm in the bay, Hubble, the television"],
   osd: [
@@ -726,6 +730,8 @@ function controls() {
 }
 function setView(view: CrewView) {
   views.setView(view);
+  if (view === "school") void parts.want("school");
+  partHere();
   // (CK1 — this post's view on this tablet, for its return)
   if (profile) store.set(`kerr.crew.view.${profile}.${station.id}`, view);
   deck.show(view === "command");
@@ -760,6 +766,7 @@ function setView(view: CrewView) {
     "arm",
     "osd",
     "walk",
+    "school",
     "command",
   ].includes(view);
   if (view === "system") views.map3d.ahead = 0;
@@ -806,6 +813,7 @@ const ICONS: Record<CrewView, string> = {
   entry: '<path d="M3 5c6 1 12 5 16 13"/><path d="M19 12v6h-6"/><path d="M3 21h18"/>',
   arm: '<path d="M4 20l4-8 7-4 5 3"/><circle cx="8" cy="12" r="1.6"/><circle cx="15" cy="8" r="1.6"/><path d="M20 11l1 3M20 11l-3 1"/>',
   osd: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 14l5-1.5M21 11l-5 1.5M10.5 12h3"/>',
+  school: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V17c3.5 2.6 8.5 2.6 12 0v-5.5M22 9v6"/>',
   walk: '<circle cx="13" cy="4" r="2"/><path d="M12 8l-2 6 4 3v5M10 14l-3 7M12 8l4 3 3-1M12 8l-4 2v3"/>',
   command: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3v5.8M12 15.2V21M3 12h5.8M15.2 12H21"/>',
 };
@@ -831,6 +839,8 @@ function syncBadge() {
 let profile: CrewProfile | null = null;
 /** the part of the console the craft followed has of its own (craft-table.ts; null: none) */
 let partId: PartId | null = null;
+/** the part the view shown is drawn by: the exercises' own, else the craft's */
+const partNow = (): PartId | null => (views.view === "school" ? "school" : partId);
 /** the craft followed (its own views and tiles — AUDIT-CREW priority 4: the Lander's descent, the Endurance's ring) */
 let craftKey = "";
 const SHARED_VIEWS: ReadonlySet<CrewView> = new Set(["globe", "map", "nd", "telemetry", "command", "obc"]);
@@ -954,15 +964,48 @@ function tiles(own: ReturnType<typeof model.own>) {
     e.dataset.state = state;
   }
 }
+/** the alert touched: why it is on, what to do — the words of the pilot's own page (ui/hud/alerts.ts), asked of his game */
+let asked: string | null = null;
+function alertHelp() {
+  const box = $("alert-help");
+  const lit = !!asked && !!snapNow()?.alerts?.some((a) => a.id === asked);
+  if (!lit) asked = null;
+  box.hidden = !lit;
+  for (const b of $("alerts").querySelectorAll<HTMLElement>("[data-alert]"))
+    b.setAttribute("aria-expanded", String(b.dataset.alert === asked));
+  if (!lit) return;
+  const h = host.told<{ id: string; why: { fr: string; en: string }; todo: { fr: string; en: string } }[]>("alerts", 2000);
+  const x = Array.isArray(h) ? h.find((a) => a.id === asked) : undefined;
+  const key = JSON.stringify([lang(), asked, x]);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.replaceChildren(
+    ...(x
+      ? [el("b", L("Pourquoi", "Why")), el("span", Lp(x.why)), el("b", L("À faire", "To do")), el("span", Lp(x.todo))]
+      : [el("span", L("En attente du pilote…", "Waiting for the pilot…"))]),
+  );
+}
 /** the annunciator: the warnings red and blinking, the cautions amber */
 let alertKey = "";
 function alerts(own: ReturnType<typeof model.own>) {
   const list = own && own.age < 3 ? alertsShown(own.snapshot) : [];
   const key = JSON.stringify([lang(), list]);
+  alertHelp();
   if (key === alertKey) return;
   alertKey = key;
   $("alerts").replaceChildren(
-    ...list.map((a) => el("span", a.text, `alert${a.red ? " warning" : ""}`)),
+    ...list.map((a) => {
+      const cls = `alert${a.red ? " warning" : ""}`;
+      // (one of the pilot's own: touched, why it is on and what to do)
+      if (!a.id) return el("span", a.text, cls);
+      const b = button(a.text, () => {
+        asked = asked === a.id ? null : a.id;
+        alertHelp();
+      });
+      b.className = cls;
+      b.dataset.alert = a.id;
+      return b;
+    }),
     ...(list.length ? [actButton(L("Acquitter", "Silence"), "cfg.ack", {}, "ack-alarm")] : []),
   );
   syncActs();
@@ -1052,7 +1095,7 @@ function holdButton(text: string, act: Act, args: () => Args, id: string, ms = 6
       setTimeout(() => b.classList.remove("armed"), 1500);
     }
   });
-  b.title = L("Maintenir pour tirer", "Hold to fire");
+  b.title = L("Maintenir l’appui", "Press and hold");
   return b;
 }
 
@@ -1188,8 +1231,8 @@ net.on("event", ({ from, ev }) => {
 const parts = new CraftParts(partHere, () => siteChanged(location.href.split("#")[0]!, ownScript()));
 const ownScript = () => document.querySelector<HTMLScriptElement>("script[type=module][src]")?.getAttribute("src") ?? undefined;
 function partHere() {
-  views.part = parts.get(partId);
-  const s = parts.state(partId);
+  views.part = parts.get(partNow());
+  const s = parts.state(partNow());
   const box = $("part-state");
   box.hidden = s !== "offline" && s !== "outdated";
   views.partSays = box.hidden ? "" : " ";
@@ -1203,7 +1246,7 @@ function partHere() {
       ),
       s === "outdated"
         ? button(L("Recharger", "Reload"), again, "part-reload")
-        : button(L("Réessayer", "Try again"), () => partId && void parts.want(partId), "part-retry"),
+        : button(L("Réessayer", "Try again"), () => void parts.want(partNow()!), "part-retry"),
     );
   delete mcp.dataset.sig;
   syncMcpKind();
@@ -1216,7 +1259,10 @@ function again() {
   } catch {}
   location.reload();
 }
-addEventListener("online", () => partId && parts.state(partId) === "offline" && void parts.want(partId));
+addEventListener("online", () => {
+  const p = partNow();
+  if (p && parts.state(p) === "offline") void parts.want(p);
+});
 function syncMcpKind() {
   // (the craft's own, by the view — panel.ts)
   const kind = panelOf(profile, views.view, snapNow());

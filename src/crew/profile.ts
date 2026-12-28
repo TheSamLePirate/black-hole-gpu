@@ -38,6 +38,7 @@ export type CrewView =
   | "arm"
   | "osd"
   | "walk"
+  | "school"
   | "v3d";
 
 /** The craft's profile: its line of the table (craft-table.ts), else its own word of its kind (a newer pilot's craft), else the
