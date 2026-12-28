@@ -28,9 +28,20 @@ Chaque vignette montre 40 × 40 pixels de l'image, sans lissage.
 - Le test entier : 13 échecs sur 14 avec l'ancien code, aucun avec le nouveau. Après, deux vues au sol ont été repassées à part : le premier passage les avait arrêtées sur un seuil de vitesse trop serré.
 - Observé une fois : rond aussi avec un champ de 5° et de 2°, et à 1° et 0,2° au-dessus de la mer.
 
+## Coût par image
+
+Mac mini Apple M1, 1920 × 1080, contre `66c4c6487`, sonde `sun-cost`. Les deux versions sont ouvertes ensemble et dessinent à tour de rôle ; deux passages, versions échangées, ôtent le biais de la page.
+
+| Version | Orbite | Vol |
+|---|---:|---:|
+| Contrôle réservé aux abords du disque | +1,4 ms | +0,9 ms |
+| Boucle d'origine rétablie (retenue) | **+0,4 ms** | **+0,2 ms** |
+
+La toute première version (`ffeb9c756`) n'a été mesurée que dans un ordre : +5,0 et +3,6 ms, biais compris.
+
 ## Non vérifié
 
-Le coût en temps d'image, le M1 Max, kerr-mini, le PC, la sortie HDR.
+Le M1 Max, le PC, la sortie HDR.
 
 ## Vu, non corrigé
 

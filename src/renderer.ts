@@ -3525,7 +3525,7 @@ export class Renderer {
       mipLevelCount: bloomLevels - 1,
       usage,
     });
-    const resolveBuf = d.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const resolveBuf = d.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     const shipRect = d.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     const ao = this.gtaoBound
       ? d.createTexture({
@@ -5660,7 +5660,7 @@ export class Renderer {
         ? // (never past this frame's own samples: the scene invalidated between its trace and here — a cut's exposure, tiles landing —,
           // they are still this camera's. All taken as stale, the occlusion depth kept the view's before: after a cut, a launch tower
           // half hidden for an image by the ground that had stood there — 27 Dec 2026)
-          // (y: this frame's stamp in the offset's high bits — a disc's old pixels told from its own: post.wgsl discLeft)
+          // (y: this frame's stamp in the offset's high bits — a disc's old pixels told from its own: post.wgsl resolve)
           [
             this.lastBlock | view | (t.width << 16),
             this.lastOffset[0]! | ((this.frameStamp & 0xffffff) << 8),
@@ -5681,9 +5681,12 @@ export class Renderer {
         this.rasterDetailNow && !this.costViewMode ? 1 : 0,
         // (w: the horizon's fixes — docs/progress/HORIZON-FLICKER.md: 1 the raster's ground never rebuilt from the tracer's
         // samples, 2 its history longer where it barely moves; switches for comparisons)
-        (this.horizonKeep ? 1 : 0) + (this.horizonFarAlpha ? 2 : 0),
+        // (4: a raster's marks in the image this frame — the ground's, a world's —)
+        (this.horizonKeep ? 1 : 0) + (this.horizonFarAlpha ? 2 : 0) + (this.rasterPrimaryOn || this.bodyRasterNow ? 4 : 0),
       ]),
     );
+    // (the sky's discs' rectangles drawn this frame: post.wgsl nearDisc)
+    this.device.queue.writeBuffer(t.resolveBuf, 32, t === this.live ? this.discBoxes : new Uint32Array(8));
     if (s.polarization) {
       const { cs, gw, gh } = this.polCells(s, t);
       this.device.queue.writeBuffer(t.polGridBuf, 0, new Uint32Array([cs, gw, gh, t.width]));
@@ -9096,6 +9099,10 @@ export class Renderer {
       }
     }
     this.discsDrawn = discs.length;
+    if (t === this.live) {
+      this.discBoxes.fill(0);
+      discs.slice(0, 2).forEach((r, i) => this.discBoxes.set([r[0], r[1], r[0] + r[2], r[1] + (r[3] & 0xffff)], 4 * i));
+    }
     const pass = enc.beginComputePass(timed ? this.prof.timed(label, timed) : this.prof.pass(label));
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, hint ? this.hintBindFor(t, hint) : t.traceBind);
@@ -13818,6 +13825,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   starsRasterNow = false;
   /** the discs drawn in the last frame (tests) */
   discsDrawn = 0;
+  /** their rectangles [x0, y0, x1, y1], two at most (skyDiscs: the Sun, the Moon) */
+  private readonly discBoxes = new Uint32Array(8);
   /** the body held still in the view (main.ts: the telescope locked on it, stabilised; null: none): its disc, wide, drawn a
    *  2 × 2 block's pixel a frame (discRects) */
   discsStill: string | null = null;

@@ -56,7 +56,7 @@ les secours prennent le H145, pour son treuil. Les deux hélicoptères partagent
 les reflets du Soleil sur les coques sont continus ; aluminium, acier et or ont leurs couleurs mesurées. Les rebonds colorés dans les creux se voient à peine. [Planche](docs/progress/materiaux-2026-12-27/planche.jpg).
 
 **Soleil (28 déc., ce Mac M1, branche `agx-materiaux`)** — rond partout : vu du sol, en vol, d'une orbite, de la Lune et de Mars à Neptune. Avant : carré dans l'espace, barres et cadre en vol.
-Ses rayons (la couronne) ne se voient plus qu'à l'éclipse. [Planche](docs/progress/soleil-2026-12-28/planche.png). À voir encore : les autres machines, la sortie HDR, le coût.
+Ses rayons (la couronne) ne se voient plus qu'à l'éclipse. [Planche](docs/progress/soleil-2026-12-28/planche.png). Coût sur ce Mac : +0,4 ms en orbite, +0,2 ms en vol. À voir encore : les autres machines, la sortie HDR.
 
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
@@ -354,6 +354,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-28 01:16 UTC — Le coût du Soleil mesuré, puis réduit (§8)
+
+- Contribution à la destination : un correctif d'image dont le coût est connu et tenu (§8).
+- Réalisé : `post.wgsl` ne cherche la lumière d'un disque qu'à côté du Soleil et de la Lune (`nearDisc`, leurs rectangles dans `Resolve.discs`) ; la boucle de `temporal` est celle d'avant le lot. Sonde
+  `probes/sun-cost` ; les deux pages alternées sont partagées avec `water-cost` (`tests/e2e/lib/held-pages.ts`).
+- Preuves, mesurées (Mac mini M1, 1920 × 1080, contre `66c4c6487`, versions échangées pour ôter le biais de page) : orbite **+0,4 ms**, vol **+0,2 ms** par image. Première version allégée : +1,4 et +0,9.
+  Version commitée en `ffeb9c756` : +5,0 et +3,6 dans un seul ordre, biais compris. Image revérifiée : `sun-disc` 14 sur 14, aucun éclair.
+- Limites : le biais de page vaut 2,5 à 3,5 ms, bien plus que l'écart mesuré ; M1 Max et PC non mesurés.
+- Suite : fusion avec `origin/main`.
+
 ### 2026-12-27 23:24 UTC — Le Soleil rond, sans barres ni rayons, sur Terre et dans l'espace (§8, §19)
 
 - Contribution à la destination : stabilité et justesse de l'image (§19) ; défaut ancien signalé par Sam.
@@ -364,7 +374,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   - **Reconstruction et historique** (`post.wgsl`) : la lumière du disque d'une image passée n'est ni gardée ni prise pour voisine (`discLeft`, `discBody`).
   - **Couronne** : dessinée seulement quand un astre cache le disque (`solar.ts` `coronaShown`, `starShare`) ; la totalité garde la sienne.
 - Preuves : sonde `probes/sun-disc`, A/B contre `66c4c6487` sur ce Mac (Apple M1, profil neutre) : chiffres et images dans [soleil-2026-12-28](docs/progress/soleil-2026-12-28/README.md). Test unitaire de la règle de la couronne.
-- Limites : autres machines, sortie HDR et coût **non vérifiés** ici. Une petite lune ou planète de quelques pixels peut encore paraître en carré quand la vue bouge.
+- Limites : autres machines et sortie HDR **non vérifiées** ici (coût : l'entrée suivante). Une petite lune ou planète de quelques pixels peut encore paraître en carré quand la vue bouge.
 - Suite : décider avec Sam de la fusion avec `origin/main` ; étendre le dessin propre aux petites lunes.
 
 ### 2026-12-27 21:22 UTC — AgX raccordé dans le jeu ; piste qui renvoie les phares, reflets, creux et métaux (§8, §19)
