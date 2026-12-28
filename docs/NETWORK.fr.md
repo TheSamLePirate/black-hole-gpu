@@ -106,9 +106,19 @@ de la salle, 3 min) :
   une place ;
 - quel que soit l'écart, chaque page dessine l'autre là où il est à 2–5 cm près (9 cm au plus).
 
-Pas encore : le train et les feux du Ranger
-d'un autre (une uniforme de l'engin piloté), les engins des joueurs partis gardés dans le monde de la salle
-(R7).
+**La navette dans une salle** ([PLAN-RESEAU-APPAREILS](PLAN-RESEAU-APPAREILS.md) A1, A2, 28 déc. 2026) :
+- les autres voient sa soute, son train, ses élevons, son volet et son aérofrein, son parachute, son antenne et son anneau
+  d'amarrage, son bras et ce que porte sa soute, chaque moteur pour lui-même (une poussée orbitale allume deux flammes, pas sept),
+  son réservoir et ses propulseurs tant qu'elle les a ;
+- **une navette par pas de tir** : 39A pris, la vôtre se tient sur 39B ; les deux pris, on vous dit par qui ; deux navettes posées
+  sur le même pas avant de se rencontrer : la dernière arrivée change de pas, sauf si son compte est en cours ;
+- **tous voient un lancement** : les tours et les bras tels que son pilote les a, le compte dans l'étiquette de son nom
+  (`T−00:40`), l'eau, les moteurs, la fumée, les propulseurs puis le réservoir qui tombent, le son après le temps qu'il met à venir ;
+- **Auprès** d'une navette sur son pas vous pose au pied du pas, à un demi-kilomètre au sud, face à elle (dans une navette : l'autre
+  pas) ; pendant sa montée, non : une fois en orbite ;
+- rien ne s'amarre à son anneau à travers des portes fermées : le pilote le sait, le pilote automatique d'amarrage aussi.
+
+Pas encore : le train du Ranger d'un autre (une uniforme de l'engin piloté).
 
 ## Les matchs (R3)
 

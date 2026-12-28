@@ -11526,6 +11526,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** (a measure's lever) not drawn */
   launchFxOff = false;
   launchFxRenderer: LaunchFxRenderer | null = null;
+  /** the player whose launch's flames are the effects' (its slot), not its craft's jets */
+  private launchFlamesOf: number | null = null;
   /** the light the meter exposes for with a launch in view [lux] (src/launch/fx.ts flameExposure), as last drawn */
   private launchFire = 0;
   /** A pad's floodlights as the image shows them (0 … 1): drawn as a picture exposed for them has them, and dimmer as the exposure closes
@@ -11542,7 +11544,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   private encodeLaunchFx(enc: GPUCommandEncoder, t: Target, s: Settings) {
     const F = this.launchFx;
     const eye = F && this.othersEye(s);
-    this.ship.launchFlames = !!F && !this.launchFxOff && !!this.launchFxRenderer?.ready;
+    const shown = !!F && !this.launchFxOff && !!this.launchFxRenderer?.ready;
+    this.ship.launchFlames = shown && F.of == null;
+    this.launchFlamesOf = shown ? (F.of ?? null) : null;
     this.launchFire = 0;
     if (!F || !eye || this.launchFxOff || !(this.luxUnit > 0)) return;
     const R = (this.launchFxRenderer ??= new LaunchFxRenderer(this.device));
@@ -11600,8 +11604,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     jet?: F35Pose;
     /** a helicopter's blades, its doors */
     heli?: import("./heli/pose").HeliPose;
-    hung?: import("./heli/hung").Hung[];
-    thrust?: { throttle: number; boost: number; air: number };
+    /** a Space Shuttle's rig, its chute (shuttle/shown.ts) */
+    shuttle?: import("./shuttle/pose").ShuttlePose;
+    hung?: (import("./heli/hung").Hung | import("./shuttle/shown").CraftPart)[];
+    thrust?: ShipInstance["thrust"];
   }[] = [];
 
   /** The A320's ground vehicles as instances: placed in its frame, turned about its up axis — on its pose from the
@@ -11639,7 +11645,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     return this.hungOn(s, G, P.S as unknown as [Vec3, Vec3, Vec3], P.t as Vec3);
   }
   /** (a helicopter's, the flown one's or another player's: `S`, `t` its pose from the camera) */
-  private hungOn(s: Settings, G: readonly import("./heli/hung").Hung[], S: [Vec3, Vec3, Vec3], at: Vec3): ShipInstance[] {
+  private hungOn(s: Settings, G: readonly import("./shuttle/shown").CraftPart[], S: [Vec3, Vec3, Vec3], at: Vec3): ShipInstance[] {
     const on = (v: readonly number[], r: number) => S[r]![0]! * v[0]! + S[r]![1]! * v[1]! + S[r]![2]! * v[2]!;
     const pixel = (2 * Math.tan((s.fov * Math.PI) / 360)) / Math.max(this.live?.height ?? 1080, 1);
     return G.filter((v) => this.ship.has(v.id)).map((v) => {
@@ -11679,6 +11685,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           shadow: Math.hypot(...o.rel) < vesselHulls[o.id].radius + vesselHulls[s.vessel].radius + 60,
           jet: o.jet,
           heli: o.heli,
+          shuttle: o.shuttle,
           thrust: o.thrust,
           far: true,
         }));
@@ -11705,8 +11712,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         this.netShipsCam.push({ slot: o.slot, at: t, dist: Math.hypot(...t) });
         const S = [0, 1, 2].map((k) => [a[0][k]!, a[1][k]!, a[2][k]!]) as [Vec3, Vec3, Vec3];
         const shadow = sep < vesselHulls[o.id].radius + vesselHulls[s.vessel].radius + 60;
-        const own = { id: o.mesh ?? o.id, S, t, shadow, jet: o.jet, heli: o.heli, thrust: o.thrust, far: true };
-        return o.hung ? [own, ...this.hungOn(s, o.hung, S, t).map((x) => ({ ...x, shadow: x.shadow && shadow }))] : [own];
+        const L = o.slot === this.launchFlamesOf ? o.thrust?.levels : undefined;
+        const thrust = L ? { ...o.thrust!, levels: L.map((x, k) => (k < L.length - 5 ? x : 0)) } : o.thrust;
+        const own = { id: o.mesh ?? o.id, S, t, shadow, jet: o.jet, heli: o.heli, shuttle: o.shuttle, thrust, far: true };
+        // (hidden behind what stands nearer, as the craft it hangs from)
+        return o.hung ? [own, ...this.hungOn(s, o.hung, S, t).map((x) => ({ ...x, shadow: x.shadow && shadow, far: true }))] : [own];
       });
   }
 

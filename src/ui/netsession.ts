@@ -36,6 +36,10 @@ import {
   quatAxes,
 } from "../controller/netcraft";
 import { netDock } from "../controller/docking";
+import { armShown, shuttleShown } from "../controller/shuttlenet";
+import { besidePad, padClock, padKey, padTold, padYield, readPadTold } from "../controller/padroom";
+import { padFrames } from "../controller/launchpad";
+import { type ArmShown, readArmShown } from "../shuttle/shown";
 import { F_ARMED } from "../net/proto";
 import { droneMesh } from "../drone/model";
 import { bankAccel, formationBank } from "../game/formation";
@@ -289,6 +293,11 @@ export class NetSession {
   near = new Map<number, { range: number; closing: number }>();
   private nearPrev = new Map<number, { d: number; at: number }>();
   private proxAt = new Map<number, number>();
+  /** (A1) the others' Shuttles' arms and what their bays carry, as last said; ours last told */
+  arms = new Map<number, ArmShown>();
+  private armSent = { key: "", at: -Infinity };
+  /** (A2) our launch pad as last told */
+  private padSent = { key: "", at: -Infinity };
   /** the orders we gave, their answers (slot → what was said back) */
   orderAnswers = new Map<number, { o: SpaceOrder; yes: boolean }>();
   /** the name tags this frame */
@@ -397,6 +406,8 @@ export class NetSession {
             : tf("{0}'s {1}", this.nameOf(sh.slot), VESSELS[sh.id].name),
           kind: sh.id,
           used: new Set([...this.links.values()].filter((l) => l.host === sh.slot).map((l) => l.port)),
+          // (known of a page that tells it: an older one's, open)
+          shut: sh.id === "shuttle" && (sh.state.vis.shuttle?.bay ?? 1) < 0.95,
           pose: (t: number) => {
             const st = this.net?.remotes.track(sh.slot)?.raw(t * M_SECONDS);
             return st ? netDockPose(st, t) : null;
@@ -467,6 +478,10 @@ export class NetSession {
       this.tel.clear();
       this.handed.clear();
       this.spaceTel.clear();
+      this.arms.clear();
+      this.armSent = { key: "", at: -Infinity };
+      this.d.camera.pads.room.clear();
+      this.padSent = { key: "", at: -Infinity };
       this.orderAnswers.clear();
       this.slotDevice.clear();
       this.slotCut.clear();
@@ -488,6 +503,11 @@ export class NetSession {
     }
     const c = this.d.camera;
     const now = performance.now() / 1000;
+    // (A2: two Shuttles met on one launch pad: the later comer's to the other)
+    c.pads.room.me = net.room.slot;
+    c.pads.room.nameOf = (slot) => this.nameOf(slot);
+    const yielded = this.follow ? null : padYield(c);
+    if (yielded) this.d.toast(yielded);
     // (our co-op role's progress told to the room — N5)
     c.onMissionProgress ??= (p) => this.coopProgress(p);
     // (TARS's "join <name>" on a room player: his wing — controller/copilot.ts)
@@ -790,6 +810,16 @@ export class NetSession {
           const T = spaceTelOf((ev as unknown as { v?: unknown }).v);
           if (T) this.spaceTel.set(from, T);
           else this.spaceTel.delete(from);
+        } else if (e.kind === "sts") {
+          // (A1: another's Shuttle's arm, what its bay carries; null: stowed, nothing aboard)
+          const A = readArmShown((ev as unknown as { v?: unknown }).v);
+          if (A) this.arms.set(from, A);
+          else this.arms.delete(from);
+        } else if (e.kind === "pad") {
+          // (A2: another's Shuttle on its launch pad, its towers, its count; null: none)
+          const v = (ev as unknown as { v?: unknown }).v;
+          const P = v === null ? null : readPadTold(v);
+          if (P || v === null) this.d.camera.pads.room.hear(from, P);
         } else if (e.kind === "sorder" && e.to === net.room?.slot) {
           // (another pilot's order to our spacecraft — N1: proposed, ours to accept)
           const o = (ev as unknown as { o?: unknown }).o;
@@ -1018,6 +1048,7 @@ export class NetSession {
       dt,
       Infinity,
       attached,
+      this.arms,
     );
     // the others on foot: in the home frame, the renderer brings them onto its camera
     R.netWalkers = states
@@ -1041,7 +1072,8 @@ export class NetSession {
         }));
     // (another's engine heard — N6: the nearest firing within 3 km, at its place)
     const loud = this.ships
-      .filter((s) => !s.ghost && s.id !== "drone" && s.dist < 3000 && s.thrust.throttle > 0.05)
+      // (a Shuttle's launch has its own sound — controller/launchcine.ts)
+      .filter((s) => !s.ghost && s.id !== "drone" && !s.state.vis.shuttle?.tank && s.dist < 3000 && s.thrust.throttle > 0.05)
       .sort((p, q) => p.dist - q.dist)[0];
     sound.othersFrame(loud ? { at: loud.rel as [number, number, number], throttle: loud.thrust.throttle, air: loud.thrust.air } : null);
     // (DS11: another's drone heard — the nearest spinning within 300 m: its rotors' voices from its sample, at its place)
@@ -1071,6 +1103,7 @@ export class NetSession {
         axesHome: s.axesHome,
         jet: s.jet,
         heli: s.heli,
+        shuttle: s.shuttle,
         hung: s.hung,
         thrust: s.thrust,
       }));
@@ -1148,6 +1181,8 @@ export class NetSession {
         ghost: s.ghost,
         kind: [
           VESSELS[s.id].name,
+          // (A2: its countdown)
+          ...[s.id === "shuttle" ? padClock(c, s.slot) : null].filter((x): x is string => !!x),
           ...[...this.aboard].filter(([, q]) => q === s.slot).map(([p]) => tf("{0} aboard", members.get(p)?.name ?? `#${p}`)),
         ].join(" · "),
       };
@@ -1349,6 +1384,7 @@ export class NetSession {
         cl: L?.out.cl ?? 0,
         mach: L?.out.mach ?? 0,
         ...(dn ? { drone: dn.drone } : {}),
+        ...(fleet.active === "shuttle" ? { shuttle: shuttleShown(c, this.d.renderer.shuttlePose ?? null) } : {}),
         ...(hl
           ? {
               ...{ throttle: hl.blades.collective, fan: Math.min(hl.nr, 1), pitch: hl.blades.fore, roll: -hl.blades.left },
@@ -1374,6 +1410,21 @@ export class NetSession {
           tau: Math.round(c.netClockRate() * 1e4) / 1e4,
         },
       });
+    }
+    // (A2: our Shuttle's launch pad — its towers, its count —: at once when it changes, else every 5 s; left: said once)
+    const pad = padTold(c);
+    const pk = padKey(pad);
+    if (pk !== this.padSent.key || (pad && now - this.padSent.at > 5)) {
+      this.padSent = { key: pk, at: now };
+      net.event({ kind: "pad", v: pad });
+    }
+    // (A1: our Shuttle's arm and what its bay carries: four times a second while they move, else every 5 s — a newcomer's —; stowed
+    // again, or another craft taken: said once)
+    const arm = fleet.active === "shuttle" ? armShown(c) : null;
+    const armKey = arm ? JSON.stringify(arm) : "";
+    if (armKey !== this.armSent.key ? now - this.armSent.at > 0.25 : arm && now - this.armSent.at > 5) {
+      this.armSent = { key: armKey, at: now };
+      net.event({ kind: "sts", v: arm });
     }
     // (our spacecraft for the room's fleet — N1: once a second)
     if (now - this.stelAt > 1) {
@@ -1930,6 +1981,8 @@ export class NetSession {
       this.tel.delete(slot);
       this.handed.delete(slot);
       if (slot !== mine) this.spaceTel.delete(slot);
+      this.arms.delete(slot);
+      if (slot !== mine) this.d.camera.pads.room.drop(slot);
       this.orderAnswers.delete(slot);
     };
     for (const [slot, device] of this.slotDevice) if (here.get(slot) !== device) drop(slot);
@@ -2435,6 +2488,22 @@ export class NetSession {
     if (!o.state) return tf("{0} has no craft on our worlds now", o.name);
     const c = this.d.camera;
     const s = o.state;
+    // (his Shuttle on its pad: we watch from its foot — or stand on the other pad, in a Shuttle of ours —; climbing: not there)
+    const shuttle = netFrame.ships.find((x) => x.slot === slot && !x.ghost);
+    const by = shuttle ? besidePad(shuttle, padFrames(), this.net.room?.slot ?? 0) : null;
+    if (by === "climbing") return tf("{0}'s Shuttle is climbing to orbit: go beside it once it is there", o.name);
+    if (by && fleet.active === "shuttle") return c.padPlace(by.pad);
+    if (by) {
+      const said = tf("At the foot of {0}'s launch pad — {1} from the Shuttle", o.name, unitsFor(this.d.settings).fLen(by.away));
+      this.d.tools.parkAt("earth", by.lat, by.lon, 0, said);
+      c.pilot.auto = "none";
+      c.gearInit = true;
+      c.gearDown = true;
+      c.gearExt = 1;
+      c.pilot.throttle = 0;
+      this.prev = null;
+      return said;
+    }
     // (clear of both wingspans: the other's half, ours, a margin)
     const g = gap ?? halfOf(kindOf(s.kind) ?? "f35") + halfOf(fleet.active) + 8;
     const place = c.netPlaceBeside(s, g);

@@ -73,7 +73,7 @@ function spin(q: Q, w: V3, dt: number): Q {
 
 function mixVisual(a: Visual, b: Visual, u: number): Visual {
   const o = { ...a };
-  for (const k of Object.keys(a) as (keyof Visual)[]) if (k !== "drone" && k !== "heli") o[k] = lerp(a[k], b[k], u);
+  for (const k of Object.keys(a) as (keyof Visual)[]) if (k !== "drone" && k !== "heli" && k !== "shuttle") o[k] = lerp(a[k], b[k], u);
   // (DS11: a drone's rotors, props and wash eased as the rest; its airframe the latest's)
   const A = a.drone,
     B = b.drone;
@@ -93,6 +93,25 @@ function mixVisual(a: Visual, b: Visual, u: number): Visual {
       G && G.load === H.load
         ? { ...H, floats: lerp(G.floats, H.floats, u), to: G.to.map((x, i) => lerp(x, H.to[i]!, u)) as [number, number, number] }
         : H;
+  // (A1: the Space Shuttle's bay, surfaces, engines and chute eased along; what hangs under it, its latest)
+  const S = a.shuttle,
+    T = b.shuttle;
+  if (T)
+    o.shuttle = !S
+      ? T
+      : {
+          ...T,
+          ...{ bay: lerp(S.bay, T.bay, u), flap: lerp(S.flap, T.flap, u), srb: lerp(S.srb, T.srb, u) },
+          elevon: [lerp(S.elevon[0], T.elevon[0], u), lerp(S.elevon[1], T.elevon[1], u)],
+          main: S.main.map((x, i) => lerp(x, T.main[i]!, u)) as [number, number, number],
+          chute:
+            S.chute && T.chute
+              ? {
+                  ...{ open: lerp(S.chute.open, T.chute.open, u), out: lerp(S.chute.out, T.chute.out, u) },
+                  away: lerp(S.chute.away, T.chute.away, u),
+                }
+              : T.chute,
+        };
   return o;
 }
 

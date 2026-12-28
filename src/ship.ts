@@ -446,8 +446,9 @@ export interface ShipInstance {
   /** mirrored in the sea (a ship: always; else the view's sea.flown) */
   mirror?: boolean;
   /** another's engines (docs/PLAN-RESEAU.md R1): its main jets drawn as the flown craft's are — throttle 0–1,
-   *  the afterburner's factor (1: dry), the air about it 0–1 */
-  thrust?: { throttle: number; boost: number; air: number };
+   *  the afterburner's factor (1: dry), the air about it 0–1; `levels`: each jet's own (a Space Shuttle's: its orbital engines are not
+   *  its climb's) */
+  thrust?: { throttle: number; boost: number; air: number; levels?: number[] };
   /** a missile (src/game/missile-models.ts): its four control fins' deflections [rad] — ship.wgsl finPos —, and its motor
    *  burning: the plume's level 0–1 and the air about it 0–1 (thinner, longer high up) */
   fins?: number[];
@@ -3420,18 +3421,26 @@ export class ShipRenderer {
           torque: [0, 0, 0],
           time,
           air,
+          levels: r.thrust.levels,
         });
         if (level <= 0) return;
         const jet = r.id === "f35" || r.id === "a320";
         const J = jet && r.exit ? { ...J0, p: r.exit.p, d: r.exit.d } : J0;
         const ab = jet ? Math.min(Math.max((r.thrust.boost - 1) / 0.5, 0), 1) : 0;
-        const len = jet ? 2.5 + 8 * ab : (4 + 20 * level) * (1 - 0.45 * air) * V.flame;
+        const len = jet
+          ? 2.5 + 8 * ab
+          : J.len
+            ? J.len * (0.3 + 0.7 * Math.min(level, 1)) * (1 + 0.6 * (1 - air))
+            : (4 + 20 * level) * (1 - 0.45 * air) * V.flame;
         const toCam = (q: V3): V3 => [dot(r.R[0]!, q), dot(r.R[1]!, q), dot(r.R[2]!, q)];
         const pc = toCam(J.p);
         const p = back([pc[0] + r.t[0] - t0[0], pc[1] + r.t[1] - t0[1], pc[2] + r.t[2] - t0[2]]);
         const d = back(toCam(J.d));
         const u = back(toCam(J.u));
-        out.set([...p, level, ...d, jet ? 2 : 0, J.half[0], J.half[1], len, (i * 0.618 + n * 0.37) % 1, ...u, ab], n * JET_FLOATS);
+        out.set(
+          [...p, level, ...d, jet ? 2 : J.solid ? 3 : 0, J.half[0], J.half[1], len, (i * 0.618 + n * 0.37) % 1, ...u, ab],
+          n * JET_FLOATS,
+        );
         const spread = 0.16 * (1 - air) + 0.03 * air;
         const o = sub(this.camShip, p);
         const sAx = dot(o, d);
