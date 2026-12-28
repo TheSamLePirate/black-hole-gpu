@@ -24055,3 +24055,12 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   déjà rouge sur `main`, sont notés dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md). Coût en images par seconde non mesuré ; pas essayé sur un iPad ni un
   vrai téléphone.
 - **Suite** : plus de lot ouvert dans ce plan. Le bouton des spoilers sol de l'A320 est revenu avec leur armement (`a8e35cc03`).
+
+### 2026-12-28 21:59 UTC — Ordinateur de bord : `tars` du shell n'interroge plus le modèle (`fix/tars-shell`)
+
+- **Contribution à la destination** (§19 expérience complète) : la dépense d'un programme tient dans l'heure de TARS (décision de Sam, 28 déc.).
+- **Défaut** : une question `tars` coupait la précédente, et l'appel coupé n'était pas compté : 51 requêtes parties, 0 $ compté.
+- **Corrigé** : `tars` exécute les ordres simples, sans modèle ; une question est renvoyée à la console de TARS, en clair. Elle reviendra
+  avec son coût réservé d'avance.
+- **Preuves** : [tests/obc-credit.test.ts](tests/obc-credit.test.ts), le vrai agent et un faux service : l'ancien code fait partir les
+  requêtes, le nouveau aucune ; `ai` tué pendant sa réponse était déjà compté à son maximum, un test le tient. Aucun appel payant réel.
