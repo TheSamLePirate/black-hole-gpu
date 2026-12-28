@@ -1380,6 +1380,22 @@ const ROOMS_DOMAIN: Domain = {
   ],
 };
 
+/** (docs/PLAN-RESEAU-APPAREILS.md A2) the launch pads in a room: who stands where, who gives way, what another's Shuttle lets go. */
+const PADROOM_DOMAIN: Domain = {
+  id: "padroom",
+  text: "the launch pads in a room: controller/padroom.ts (readPadTold, RoomPads.hear, at, count, step, padFree, padYield, padClock, standsAt, besidePad)",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/padroom.test.ts"],
+    ["bun", "test", "tests/verify/room-pads-explore.test.ts", "-t", "her whole launch|both stood on"],
+  ],
+  mutants: (read) =>
+    [
+      ...["readPadTold", "RoomPads.hear", "RoomPads.at", "RoomPads.count", "RoomPads.step", "padFree", "padYield", "padClock"],
+      ...["standsAt", "besidePad"],
+    ].flatMap((f) => stepMutants(read, "src/controller/padroom.ts", f, { flips: false })),
+};
+
 const PCD_DOMAIN: Domain = {
   id: "pcd",
   text: "the F-35's panoramic display: f35/pcd.ts show, keyList, press (the pages, their keys, the portals)",
@@ -1833,6 +1849,7 @@ export const DOMAINS: Domain[] = [
   COMBAT_DOMAIN,
   SESSION_DOMAIN,
   ROOMS_DOMAIN,
+  PADROOM_DOMAIN,
   PCD_DOMAIN,
   CAMERA_RELEASE_DOMAIN,
   CRAFT_GUARDS_DOMAIN,

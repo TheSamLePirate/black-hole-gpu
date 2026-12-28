@@ -58,6 +58,7 @@ import { at } from "../shuttle/systems";
 import { launchBang } from "./launchcine";
 import { engineLevels } from "./launchfx";
 import { padAround } from "./launchpad";
+import { lent } from "./padroom";
 import { bodyView } from "./netcraft";
 
 /** the Earth's equatorial radius: the heights an orbit is told by [m]; its μ */
@@ -89,6 +90,8 @@ export interface Loose {
   /** its mass over its drag area [kg/m²] */
   ballistic: number;
   t: number;
+  /** another player's Shuttle's: its slot (controller/padroom.ts) */
+  by?: number;
   fresh?: boolean;
   /** its separation motors: where they are and which way they burn, on its own axes */
   kick?: { at: Vec3[]; dir: Vec3 };
@@ -770,17 +773,21 @@ function ascentDrop(this: CameraController, id: Loose["id"]) {
   const p = place(this);
   const pose = this.activePoseNow();
   if (!p || !pose) return;
-  const ax = pose.ax as [Vec3, Vec3, Vec3];
+  dropParts(this, id, p.x, p.v, pose.ax as [Vec3, Vec3, Vec3]);
+}
+/** A part let go from a Shuttle at `x`, `v` about the Earth's centre (inertial [m, m/s]), its axes `ax`; `by`: another player's, by slot. */
+function dropParts(c: CameraController, id: Loose["id"], x: Vec3, v: Vec3, ax: [Vec3, Vec3, Vec3], by?: number) {
   const home = (l: readonly number[]): Vec3 => plus(plus(mul(ax[0], l[0]!), ax[1], l[1]!), ax[2], l[2]!);
   for (const q of STACK) {
     if (q.id !== id) continue;
     const own = (l: Vec3) => q.axes.map((a) => dot(l, a as Vec3)) as Vec3;
     // (a booster: out to its side, under and behind; the tank: down, turning slowly)
     const away = id === "shuttle-srb" ? home([Math.sign(q.at[0]) * 9, -7, -4]) : home([0, -1.5, 0]);
-    this.loose.push({
+    c.loose.push({
       id,
-      x: plus(p.x, home(q.at)),
-      v: plus(p.v, away),
+      ...(by === undefined ? {} : { by }),
+      x: plus(x, home(q.at)),
+      v: plus(v, away),
       axes: q.axes.map(home) as Loose["axes"],
       w: id === "shuttle-srb" ? home([0.06, 0.02 * Math.sign(q.at[0]), 0]) : home([-0.03, 0, 0.004]),
       ballistic: id === "shuttle-srb" ? 9000 : 700,
@@ -791,6 +798,9 @@ function ascentDrop(this: CameraController, id: Loose["id"]) {
     });
   }
 }
+
+lent.parts = dropParts;
+lent.bang = launchBang;
 
 /** The pieces let go, on their way: gravity, the air. `dt`: the scene's seconds. */
 function ascentLoose(this: CameraController, dt: number) {

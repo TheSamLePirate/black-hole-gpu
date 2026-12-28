@@ -8,6 +8,8 @@ import type { V3 } from "./layout";
 /** what the controller hands the renderer: the effects, the view's place and axes in the pad's frame */
 export interface LaunchFxFrame {
   fx: LaunchFx;
+  /** another player's launch: its slot (none, null: ours) — its flames are these, not its jets' */
+  of?: number | null;
   /** the view's place [m], the camera's axes, in the pad's frame */
   at: V3;
   right: V3;
