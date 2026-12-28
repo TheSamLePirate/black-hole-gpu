@@ -1,6 +1,7 @@
 // The player's serial panel on the on-board computer (src/obc/serial.ts, docs/PLAN-LINUX-OBC.md OBC-26): off by default, opened by his
 // click and the browser's chooser alone, one port, closed with the machine — and out of the reach of the guest, TARS, Crew and `__bh`.
 import { afterEach, expect, test } from "bun:test";
+import { pupitreApi } from "../src/pupitre/page";
 import { readFileSync } from "node:fs";
 import { gameTools } from "../src/ai/game-tools";
 import { handleBhRpc, RPC_ROOTS } from "../src/obc/bh-rpc";
@@ -73,5 +74,25 @@ test("nobody else can: no tool of TARS's, no root of the guest's, no word of `__
   const callers = [...new Bun.Glob("{src,server}/**/*.ts").scanSync(root), "server.ts"].filter((f) =>
     /PlayerSerial|requestPort|runtime\.serial|obc\.serial/.test(readFileSync(`${root}/${f}`, "utf8")),
   );
-  expect(callers.sort()).toEqual(["src/obc/runtime.ts", "src/obc/serial.ts", "src/ui/obc-manager.ts"]);
+  // (and the game's own panel, the Circuit Playground: its port asked for in one place, by one button — the next test)
+  expect(callers.sort()).toEqual([
+    "src/obc/runtime.ts",
+    "src/obc/serial.ts",
+    "src/pupitre/host.ts",
+    "src/pupitre/web-serial.ts",
+    "src/ui/obc-manager.ts",
+  ]);
+});
+
+test("the game's own panel neither: its port opened by its screen's button alone; one port, one owner", async () => {
+  // biome-ignore lint/suspicious/noExplicitAny: the tools' schemas alone are read
+  const panel = gameTools({ log: () => [] } as any).find((t) => t.name === "panel")!;
+  expect((panel.params!.action as unknown as { enum: string[] }).enum).toEqual(["status", "pages", "page", "test"]);
+  expect(RPC_ROOTS.has("pupitre")).toBe(false);
+  expect(Object.keys(pupitreApi({} as never)).sort()).toEqual(["page", "pages", "status", "test"]);
+  const root = `${import.meta.dir}/..`;
+  const callers = [...new Bun.Glob("{src,server}/**/*.ts").scanSync(root)].filter((f) =>
+    /\bP\.connect\(|pupitre\.connect\(/.test(readFileSync(`${root}/${f}`, "utf8")),
+  );
+  expect(callers).toEqual(["src/ui/settings/pupitre.ts"]);
 });

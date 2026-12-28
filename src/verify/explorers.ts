@@ -409,6 +409,26 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     ],
   },
   {
+    // (28 Dec 2026, docs/PLAN-PUPITRE-CPX.md)
+    file: "pupitre-explore.test.ts",
+    title:
+      "Le pupitre Circuit Playground : la carte branchée, débranchée, muette, bavarde, ses lignes fausses, la page cachée ou bloquée, " +
+      "l'interrupteur, l'alarme, ⌫, un autre appareil : aucun ordre sans doigt ni ordre qui reste, rien de périmé, trois éclats par seconde au plus (CPX-1…7)",
+    lot: "CPX-1",
+    guards: [
+      "src/pupitre/host.ts",
+      "src/pupitre/link.ts",
+      "src/pupitre/pupitre.ts",
+      "src/pupitre/protocol.ts",
+      "src/pupitre/board.ts",
+      "src/pupitre/web-serial.ts",
+      "src/pupitre/flash-guard.ts",
+      "src/pupitre/modes.ts",
+      "src/pupitre/crafts.ts",
+      "src/pupitre/draw.ts",
+    ],
+  },
+  {
     // (28 Dec 2026, docs/PLAN-LINUX-OBC.md OBC-23)
     file: "obc-explore.test.ts",
     title:

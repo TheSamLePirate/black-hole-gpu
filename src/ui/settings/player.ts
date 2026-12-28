@@ -31,7 +31,9 @@ import {
 } from "./menu";
 import { COSTS_MEASURED, SETTING_COSTS } from "./costs";
 import { droneRatesFigure, droneThrottleFigure } from "./drone-curve";
+import type { PupitreHost } from "../../pupitre/host";
 import { droneProfilesScreen } from "./drone-profiles";
+import { pupitreScreen, T as PUPITRE } from "./pupitre";
 import type { DroneApi } from "../../drone/api";
 import type { OfflineHost, OfflineTab } from "./offline";
 import { costDots, costShare, formatValue, numberAt, sameValue, sliderPercent, stepNumber } from "./values";
@@ -129,6 +131,8 @@ export interface PlayerDeps {
   offline?: OfflineTab;
   /** (DS6) the drone's handle (`__bh.drone`): its profiles and Betaflight's diff, a screen of the controls */
   drone?: () => DroneApi | null;
+  /** the Circuit Playground panel (src/pupitre): its screen of the controls */
+  pupitre?: PupitreHost;
   toast(text: string): void;
 }
 
@@ -403,6 +407,20 @@ export class PlayerSettings {
         };
         screen("keys", T.keys, T.keysHint, () => this.leaveFor(this.d.controls));
         screen("pads", T.pads, T.padsHint, () => this.leaveFor(this.d.pads));
+        const pupitre = this.d.pupitre;
+        if (pupitre)
+          screen("pupitre", PUPITRE.title, PUPITRE.hint, () =>
+            this.router?.push(
+              pupitreScreen(pupitre, {
+                toast: (s) => this.d.toast(s),
+                prompts: () =>
+                  this.prompts([
+                    ["confirm", T.change],
+                    ["back", T.back],
+                  ]),
+              }),
+            ),
+          );
         if (this.d.connectController) screen("usb", T.usb, T.usbHint, () => this.d.connectController?.());
         const drone = this.d.drone?.();
         if (drone)

@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 22:20 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 22:44 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -36,6 +36,8 @@ même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et l
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. la vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
+
+**Pupitre Circuit Playground (28 déc., lot 1)** — la petite carte USB de Sam porte un programme du jeu : cinquante pages de voyants, cinq par appareil, qui répondent aux doigts, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md), [plan](docs/PLAN-PUPITRE-CPX.md)). Éteint par défaut. Suite : les pages propres à chaque mode, l'inclinaison, les sons.
 
 **Calculs du processeur (28 déc.)** — la forêt d'Edmunds se place hors de l'image : pire image de 161 à 89 ms sur le mini ; à l'arrivée à Nice, le tracé de l'eau prend 0,7 s au lieu de 5,2, à résultat identique. En vol, la cadence ne change pas.
 
@@ -24108,3 +24110,21 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   aucun avec les nouvelles, ni sur un écran de 390 × 844 ; captures [avant](docs/progress/crew/demande-a-bord-avant.jpg) et [après](docs/progress/crew/demande-a-bord-apres.jpg).
   Refus : test sur le vrai contrôleur près de Gargantua (`tests/verify/activities-explore.test.ts`).
 - **Limites** : le refus n'a pas été joué dans la page.
+
+### 2026-12-28 22:37 UTC — Le pupitre Circuit Playground, lot 1 : la carte, le protocole, cinquante pages (`feat/pupitre-cpx`)
+
+- **Contribution à la destination** (§19 expérience complète : commandes, instruments) : la petite carte ronde de Sam devient un poste de
+  pilotage ; les mêmes actions, refus et chiffres que le reste du jeu, par le chemin des touches et des outils de TARS.
+- **Fait** :
+  - programme de la carte et sa construction, deux fois le même fichier de 45 Ko ([devices/circuit-playground](devices/circuit-playground/build.sh)) ;
+  - cinq pages par appareil, dix jeux de pages, et une ligne par mode ([crafts.ts](src/pupitre/crafts.ts), [modes.ts](src/pupitre/modes.ts)) : un
+    appareil ou un mode ajouté sans la sienne ne compile pas ;
+  - carte dessinée et cliquable dans Paramètres › Commandes, sans matériel ; `__bh.pupitre` et l'outil `panel` de TARS, sans droit d'ouvrir le port ;
+  - mode d'emploi [PUPITRE-CPX](docs/PUPITRE-CPX.md), planche animée `docs/progress/pupitre-cpx/planche.html`.
+- **Défauts vus par les preuves, corrigés** : l'horizon penchait du mauvais côté ; page cachée, la carte passait du noir à l'ambre en
+  boucle ; un clic plus court qu'un battement se perdait sur la carte dessinée.
+- **Preuves** : le code de la carte compilé sur l'ordinateur et son jumeau donnent les mêmes lignes et les mêmes couleurs sur 12 000 pas ;
+  `pupitre-explore` (CPX-1 à 7), 829 états, cinq défauts injectés vus ; e2e `pupitre` avec une fausse carte.
+- **Limites** : jamais essayé sur la vraie carte (sauvegarde de son programme d'abord, puis double appui de Sam sur RESET) ; sens de
+  l'accéléromètre et seuils des pastilles à vérifier dessus ; coût par image non mesuré sur machine calme.
+- **Suite** : l'essai avec Sam, puis les visuels et les événements propres à chaque mode (lots 2 à 4), le manche par inclinaison et les sons (lot 5).

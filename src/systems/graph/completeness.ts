@@ -379,6 +379,7 @@ export const INPUT_LISTENER_OWNERS: Record<string, PillarOwner> = {
   "src/ui/map3d/map3d.ts": "maps-wheels-graph",
   "src/ui/settings/player.ts": "settings-graph",
   "src/ui/settings/offline.ts": "settings-graph",
+  "src/ui/settings/pupitre.ts": "settings-graph",
 };
 
 /** Explicit 1-to-1 ownership of EVERY file in `src/` registering an `onEscape(...)` handler (AST-extracted). */

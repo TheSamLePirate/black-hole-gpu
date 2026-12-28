@@ -84,6 +84,12 @@ export const PROOF_MAP: ProofEntry[] = [
   { prefix: "src/eclipse/", kind: "e2e", by: ["eclipses", "lunar-eclipse-ring"], why: "the eclipses found and shown" },
   { prefix: "src/world/", kind: "e2e", by: ["airport-lights", "j7-approach-ground"], why: "the runways and fields drawn" },
   { prefix: "src/obc/", kind: "e2e", by: ["obc"], why: "the on-board computer's console" },
+  {
+    prefix: "src/pupitre/",
+    kind: "e2e",
+    by: ["pupitre"],
+    why: "the Circuit Playground panel in the page: its state read, its orders asked",
+  },
 
   {
     prefix: "src/obc/disk",

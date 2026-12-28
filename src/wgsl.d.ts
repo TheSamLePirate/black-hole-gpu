@@ -6,6 +6,10 @@ declare module "*.webp" {
   const url: string;
   export default url;
 }
+declare module "*.uf2" {
+  const url: string;
+  export default url;
+}
 declare module "*.bin" {
   const url: string;
   export default url;
