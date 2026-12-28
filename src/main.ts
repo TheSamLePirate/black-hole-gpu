@@ -331,7 +331,7 @@ import { fleet, fleetSpinStart, fleetStart } from "./fleet";
 import { recorder } from "./game/recorder";
 import { shownSpeed } from "./ui/hud/model";
 import { CockpitScreens, tabAt } from "./ui/cockpitscreens";
-import { isAircraft, isHeli, isLocalFlyer, isSpacecraft, type SpacecraftId, VESSEL_IDS, VESSELS } from "./vessels";
+import { isAircraft, isHeli, isLocalFlyer, isSpacecraft, type SpacecraftId, type VesselId, VESSEL_IDS, VESSELS } from "./vessels";
 import type { HeliAction } from "./controller/heliflight";
 import { FlightHud, flightAlerts } from "./ui/flighthud";
 import { AUTO_NAMES, type Auto, type Hold } from "./pilot";
@@ -5894,7 +5894,12 @@ async function main() {
     else if (v === "h145") heliDecks.h145.pages.mfd[1].page = "OBC";
     else heliDecks.ec130.pages.gtn[0].page = "OBC";
     if (settings.shipMount !== "cockpit" && settings.shipMount !== "cabin") setMount("cockpit");
-    return v === "shuttle" ? "the Shuttle's display C2" : v === "h145" ? "the H145's middle display" : "the EC130's navigator";
+    const at: Partial<Record<VesselId, string>> = {
+      shuttle: "the Shuttle's display C2",
+      h145: "the H145's middle display",
+      ec130: "the EC130's navigator",
+    };
+    return at[v] ?? null;
   });
   /** Where the pointer is on a deck's display that shows the computer: its name, its place 0…1 on the computer's surface. */
   const obcOnDeck = (nx: number, ny: number): { name: string; u: number; v: number } | null => {
