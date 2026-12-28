@@ -5,7 +5,7 @@ import type { Args } from "../ai/tool-schema";
 import type { CameraController } from "../controls";
 import type { HELI_ACTS } from "../net/crewcmd-heli";
 import { heliTaskBests } from "../controller/helitask";
-import { translateTo } from "../i18n";
+import { bothWords } from "./crew-alerts";
 import { nameOf } from "../heli/deck";
 import { HELI_TASKS } from "../heli/tasks";
 import { hasSwitch, sayOf, SWITCH_IDS, SWITCHES } from "../heli/systems";
@@ -136,7 +136,7 @@ export const HELI_RUN: Record<keyof typeof HELI_ACTS, (a: Args, x: ExecCtx) => u
 export function crewHeli(c: CameraController) {
   const S = c.flownHeli() && c.heliRun?.sys;
   const bests = heliTaskBests();
-  const both = (s: string) => ({ fr: translateTo(s, "fr"), en: translateTo(s, "en") });
+  const both = bothWords;
   return {
     switches: S
       ? SWITCH_IDS.filter((id) => hasSwitch(S, id)).map((id) => {

@@ -335,6 +335,8 @@ Un verrou GPU laissé par un job mort est repris tout seul. Un job ne meurt pas 
   --frozen-lockfile` quand `bun.lock` change.
 - **Le job** : détaché sur le mini (il survit à la coupure ssh), sous `caffeinate` (le mini et son écran
   restent éveillés), dans son propre groupe de processus (`cancel` arrête aussi son serveur et ses Chrome).
+- **La file** : premier envoyé, premier servi (`scripts/lib/gpu-queue.ts`, depuis le 28 déc. 2026 ; avant, le hasard choisissait, et un job
+  d’une minute a attendu 30 min). Une session lancée sur la machine elle-même passe par `~/.kerr-lab/chrome.lock` et s’intercale.
 - **Le verrou GPU** : `~/kerr-runner/gpu.lock`, un job navigateur à la fois — deux rendus sur un GPU se
   partagent ses images, et les mesures avec.
 - **Le plein écran** : `E2E_HEADED=1` → `tests/e2e/lib/cdp.ts` lance Chrome en `--kiosk` (pas `--app=` :

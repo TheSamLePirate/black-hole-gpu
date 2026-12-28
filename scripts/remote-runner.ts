@@ -40,6 +40,7 @@ import {
 } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { firstWaiting } from "./lib/gpu-queue";
 import { misfits, readManifest, type Wanted } from "./lib/manifest";
 import { alive, killTree, WINDOWS } from "./lib/procs";
 import {
@@ -296,8 +297,25 @@ function startTask(id: string) {
   if (!st("/Run", "/TN", tn)) fail("schtasks /Run failed");
 }
 
+/** The jobs waiting for the GPU before this one: first sent, first run. (Until 28 Dec 2026 each worker tried the lock on its own beat, and
+ *  chance chose: a one-minute job waited 30 min, three times the same evening.) */
+const sentBefore = (id: string) => {
+  const metas = readdirSync(RUNS).flatMap((other) => {
+    try {
+      return [readMeta(other)];
+    } catch {
+      return []; // (being sent, or cleaned)
+    }
+  });
+  return firstWaiting(metas, alive) !== id;
+};
+
 async function takeGpu(id: string) {
   for (;;) {
+    if (sentBefore(id)) {
+      await Bun.sleep(1000);
+      continue;
+    }
     try {
       mkdirSync(LOCK);
       writeFileSync(join(LOCK, "owner"), JSON.stringify({ id, pid: process.pid }));

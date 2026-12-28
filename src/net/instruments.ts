@@ -3,7 +3,12 @@
 // Version 1 grows only by optional blocks: an older console ignores them, a newer one shows what an older pilot sends.
 import type { MapApproach } from "../world/approach-draw";
 import type { ObcCrewSnapshot } from "../obc/types";
+import { type InstrumentDrx, type InstrumentFoot, readDrx, readFoot } from "./instruments-drone";
+import { type InstrumentGuide, readGuide } from "./instruments-guide";
+import { type InstrumentExo, readExo } from "./instruments-school";
+import { type InstrumentA320, readA320 } from "./instruments-a320";
 import { type InstrumentHeli, readHeli } from "./instruments-heli";
+import { type InstrumentShuttle, readShuttle } from "./instruments-shuttle";
 import { list, obj, one, str } from "./instruments-shape";
 import { type InstrumentSpace, readSpace } from "./instruments-space";
 import { type PicBlock, readPicBlock } from "./picture";
@@ -223,6 +228,18 @@ export interface InstrumentSnapshot extends InstrumentSpace {
   alerts?: InstrumentAlert[];
   /** the flown helicopter's (absent: another craft) */
   heli?: InstrumentHeli | null;
+  /** the flown Space Shuttle's (absent: another craft) */
+  sts?: InstrumentShuttle | null;
+  /** the flown drone beyond its OSD (absent: another craft) */
+  drx?: InstrumentDrx | null;
+  /** the pilot on foot, out of his craft (absent: aboard) */
+  foot?: InstrumentFoot | null;
+  /** the autopilot at work as the pilot's own card shows it — its phase, its figures, its graph (null: none; absent: an older pilot) */
+  guide?: InstrumentGuide | null;
+  /** the exercise under way — a lesson, a challenge, a mission, a rescue, a race (null: none; absent: an older pilot) */
+  exo?: InstrumentExo | null;
+  /** the A320's pedestal: its levers (absent: another craft) */
+  a32?: InstrumentA320 | null;
   /** the F-35's weapons (the crew's backseater — PLAN-CREW-ACTIONS A5): a fight running, the weapon chosen, the stores
    *  left, the radar's mode, its lock's name */
   arms?: { live: boolean; sel: string; stores: Record<string, number>; mode: string; lock: string } | null;
@@ -785,6 +802,12 @@ export function readInstruments(x: unknown): InstrumentSnapshot | null {
       : [],
     ...(Array.isArray(x.alerts) ? { alerts: readAlerts(x.alerts) } : {}),
     ...(x.heli !== undefined ? { heli: readHeli(x.heli) } : {}),
+    ...(x.sts !== undefined ? { sts: readShuttle(x.sts) } : {}),
+    ...(x.drx !== undefined ? { drx: readDrx(x.drx) } : {}),
+    ...(x.foot !== undefined ? { foot: readFoot(x.foot) } : {}),
+    ...(x.guide !== undefined ? { guide: x.guide === null ? null : readGuide(x.guide) } : {}),
+    ...(x.exo !== undefined ? { exo: readExo(x.exo) } : {}),
+    ...(x.a32 !== undefined ? { a32: readA320(x.a32) } : {}),
     ...(record(x.obc)
       ? {
           obc: {

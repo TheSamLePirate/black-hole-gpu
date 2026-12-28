@@ -81,9 +81,15 @@ describe.skipIf(!E2E)("the spacecraft's crew orders (K6)", () => {
     })()`);
     expect(docked).toBe(true);
     await app.waitFor(crew("__crew.actions.can('space').ok"), 10_000);
-    await app.js(`(${doc(`querySelector('#fc-keep')`)}.closest('details').open = true, true)`);
-    await click("#fc-keep");
-    const keep = await lastBoard();
+    // (the link closed by the block above comes back, its board emptied: the order given once its answer can be read)
+    let keep = undefined as unknown as { ok: boolean; what: string; msg: string };
+    for (let i = 0; i < 6 && !keep; i++) {
+      await takesOrders("#fc-keep");
+      await app.js(`(${doc(`querySelector('#fc-keep')`)}.closest('details').open = true, true)`);
+      await click("#fc-keep");
+      await app.waitOptional(`!!${crew("__crew.actions.board[0]")}`, 4000);
+      keep = await lastBoard();
+    }
     console.log(`  keep docked: ${JSON.stringify(keep)}`);
     expect(keep.ok).toBe(false);
     expect(keep.msg).toMatch(/Désamarrer d'abord/);

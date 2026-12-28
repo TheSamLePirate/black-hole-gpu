@@ -520,6 +520,27 @@ const CREW_DOMAIN: Domain = {
   mutants: (read) => ["handle", "approachAnswer"].flatMap((f) => stepMutants(read, "src/ui/crew-exec.ts", f)),
 };
 
+/** Every craft at the crew's (PLAN-CREW-TOUS-APPAREILS L6): what judges an order done, which panel, a press on a slow page. */
+const CREW_CRAFT_DOMAIN: Domain = {
+  id: "crew-craft",
+  text:
+    "every craft at the crew's: ui/crew-exec-shuttle.ts dapLit (a « ✓ » judged by the autopilot's lamps), crew/panel.ts panelOf, " +
+    "crew/press.ts stepWhileHeld",
+  threshold: 0.9,
+  verify: [
+    [
+      ...["bun", "test", "tests/crew-press.test.ts", "tests/crew-post.test.ts", "tests/crew-coverage.test.ts"],
+      "tests/crew-shuttle.test.ts",
+    ],
+    ["bun", "test", "tests/verify/crew-craft-explore.test.ts"],
+  ],
+  mutants: (read) => [
+    ...stepMutants(read, "src/ui/crew-exec-shuttle.ts", "dapLit"),
+    ...stepMutants(read, "src/crew/panel.ts", "panelOf"),
+    ...stepMutants(read, "src/crew/press.ts", "stepWhileHeld", { continuous: /REPEAT\.late/ }),
+  ],
+};
+
 const ACTIVITIES_DOMAIN: Domain = {
   id: "activities",
   text: "the activities' one authority: controller/activity.ts (takeActivity, leaveActivities, the compositions), course.ts lessonFlying",
@@ -1856,6 +1877,7 @@ export const DOMAINS: Domain[] = [
   FLEET_DOMAIN,
   FORMATION_DOMAIN,
   CREW_DOMAIN,
+  CREW_CRAFT_DOMAIN,
   ACTIVITIES_DOMAIN,
   EVA_DOMAIN,
   PROTECTIONS_DOMAIN,

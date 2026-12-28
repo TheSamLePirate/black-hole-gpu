@@ -28,6 +28,7 @@ const KIND: Record<Exclude<CrewProfile, "jet">, () => string> = {
   space: () => L("VAISSEAU", "SPACECRAFT"),
   heli: () => L("HÉLICOPTÈRE", "HELICOPTER"),
   drone: () => "DRONE",
+  foot: () => L("À PIED", "ON FOOT"),
 };
 
 /** The badge's line: a jet's tactical console, a spacecraft's station and where it is, a helicopter's or a drone's station. */

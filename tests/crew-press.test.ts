@@ -50,7 +50,8 @@ test("held, it repeats: after a while, then at its pace, until let go; on a slow
   const b = button();
   const n: number[] = [];
   stepWhileHeld(b, (k) => n.push(k), P.T);
-  send(b, "pointerdown");
+  // (the press kept from the page: no text selected, no focus moved)
+  expect(send(b, "pointerdown")).toBeFalse();
   P.pass(REPEAT.first - 1);
   expect(n).toEqual([0]);
   P.pass(1 + 3 * REPEAT.next);
@@ -148,4 +149,22 @@ test("a touch that is no control's — the map dragged — puts nothing off", ()
   );
   send(root, "pointerdown");
   expect(gate.holds()).toBeFalse();
+});
+
+test("a second finger, a release never given: one repeat runs, not two; each press counts from its own start", () => {
+  const P = page();
+  const b = button();
+  const got: number[] = [];
+  stepWhileHeld(b, (n) => void got.push(n), P.T);
+  send(b, "pointerdown");
+  P.pass(REPEAT.first + 2 * REPEAT.next);
+  expect(got).toEqual([0, 1, 2, 3]);
+  // (pressed again, the first release lost)
+  got.length = 0;
+  send(b, "pointerdown");
+  P.pass(REPEAT.first + 2 * REPEAT.next);
+  expect(got).toEqual([0, 1, 2, 3]);
+  send(b, "pointerup");
+  P.pass(5000);
+  expect(got).toEqual([0, 1, 2, 3]);
 });

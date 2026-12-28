@@ -22,10 +22,7 @@ export const REPEAT = { first: 400, next: 140, late: 90 };
 export function stepWhileHeld(b: HTMLElement, step: (n: number) => void, T: Timers = PAGE): void {
   let timer: unknown;
   let n = 0;
-  const stop = () => {
-    T.drop(timer);
-    timer = undefined;
-  };
+  const stop = () => T.drop(timer);
   const wait = (ms: number, looked = false) => {
     const due = T.now() + ms;
     timer = T.after(() => {
