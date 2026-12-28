@@ -164,6 +164,13 @@ test("a pilot on foot: his own place, his craft's way from there; back aboard at
   expect(s.foot!.dist!).toBeGreaterThan(5);
   expect(s.foot!.no.fr).toMatch(/3 m/);
   expect(wordsOf(s, "fr", part, "walk").join(" ")).toMatch(/3 m/);
+  // (his craft behind him: he walked the way he looks, away from its door)
+  const w = c.netOwnWalker()!;
+  const far = c.character.accessDistance();
+  c.character.move(1, 0, 2, true);
+  for (let i = 0; i < 240; i++) c.character.step(1 / 120, 0, null);
+  expect(c.character.accessDistance() > far ? Math.abs(s.foot!.rel!) > 90 : Math.abs(s.foot!.rel!) < 90).toBe(true);
+  expect(Math.hypot(...w.fwd)).toBeCloseTo(1, 6);
   await no("foot.board");
   expect(c.character.active).toBe(true);
   const tile = tileValue("door", { snapshot: s, metrics: s.metrics, age: 0 } as never, unitsOf("metric"), "");

@@ -104,7 +104,7 @@ describe.skipIf(!E2E)("crew — a drone, a pilot on foot", () => {
     await app.step("à pied");
     await app.js(`(__bh.settings.vessel = "ranger", __bh.touch?.(), 1)`);
     await app.waitFor(`__bh.fleet.active === "ranger"`, 60_000);
-    await app.js(`__bh.game.land?.("Kennedy Space Center") ?? null`);
+    await app.js(`(__bh.game.lineUp("Edwards"), 1)`);
     await app.waitFor(`!!(__bh.camera.ourLanded || __bh.camera.landed)`, 60_000);
     await Bun.sleep(1500);
     const why = await app.js<string | null>(`__bh.camera.character.disembark()`);

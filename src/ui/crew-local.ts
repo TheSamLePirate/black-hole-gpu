@@ -43,7 +43,7 @@ export function droneExtra(c: CameraController): InstrumentDrx | null {
     rpm: s.motorsRpm.map(Math.round),
     hits: s.hits.count,
     ...{ mass: s.tuning.massG, loop: r(s.tuning.loopKhz), drawn: r(s.battery.usedMah / Math.max(1, s.battery.capacityMah), 3) },
-    ...{ pending: s.tuningPending, radio: !!c.droneRun?.radio.radio },
+    ...{ pending: s.tuningPending, radio: !!c.droneRun?.radioOwns?.length },
     race:
       R && course
         ? { id: R.course, title: course.title, best: some(R.best, 2), last: some(R.last, 2), delta: some(R.delta, 2), demo: R.demo }
@@ -79,7 +79,7 @@ export function footSnapshot(c: CameraController, t: number, full: InstrumentSna
     ...{ up: r(ch.height()), vz: r(ch.vertical), air: !ch.grounded },
     craft: VESSELS[fleet.active].name.slice(0, 32),
     dist: some(Number.isFinite(dist) ? dist : way?.d),
-    rel: way && way.d > 2 ? r((((((way.b - heading) * D) % 360) + 540) % 360) - 180, 0) : null,
+    rel: way && way.d > 2 ? r((((((way.az - heading) * D) % 360) + 540) % 360) - 180, 0) : null,
     no: dist <= 3 ? { fr: "", en: "" } : bothWords("Come closer to the vessel's hatch (3 m)."),
   };
   return {

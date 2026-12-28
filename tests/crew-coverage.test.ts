@@ -104,7 +104,8 @@ const OWN: Record<CrewProfile, PanelKind[]> = {
   jet: ["jet", "a320", "jsys", "arms"],
   space: ["space", "jet", "craft"],
   heli: ["craft"],
-  drone: [],
+  drone: ["craft"],
+  foot: ["craft"],
 };
 /** a panel under a view that is another craft's */
 const foreign = (panel: typeof panelOf, s: InstrumentSnapshot) => {
