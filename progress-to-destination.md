@@ -25,14 +25,15 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 19:09 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 19:13 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 et L2) ; les hélicoptères
 s'y commandent, sauf le manche (décollage, trajet, treuil, crochet, turbines, secours, leçons) ; suivent la navette, les drones, à pied et spectateur, l'École.
 Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; suivent la
-télémétrie, les écrans et les programmes de chaque appareil. Réseau : navette, hélicoptères et drone vus comme ils sont, en cours. Coût en images par seconde non mesuré.
+télémétrie, les écrans et les programmes de chaque appareil. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
+A1 et A2) : la navette d'un autre joueur est vue comme elle est, et son lancement aussi ; une navette par pas de tir ; suivent les hélicoptères, le secours, le drone et les modes de salle. Coût en images par seconde non mesuré.
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
 le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
@@ -23791,22 +23792,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves** : [remote-send.test.ts](tests/remote-send.test.ts) (neuf processus dont un tué en tenant le verrou ; un fichier absent, une autre version, vus ; le même arbre, rien) ; un envoi réel au mini.
 - **Limites** : la comparaison porte sur la présence et la taille, pas sur le contenu. Le PC Windows, retiré, ne l'a pas.
 
-### 2026-12-28 19:15 UTC — En salle, la navette vue comme elle est, et son lancement (A1, A2, `feat/reseau-appareils`, §19)
-
-- **Contribution à la destination** : l'expérience complète à plusieurs (§19), demandée par Sam le 28 décembre (« assure toi que tout fonctionne bien avec le réseau […] AAA »).
-- **Réalisé** ([plan et matrice](docs/PLAN-RESEAU-APPAREILS.md), [référence](docs/NETWORK.md)) :
-  - la navette d'un autre joueur a sa soute, son train, ses gouvernes, son parachute, son bras et ce qu'il tient ; chaque moteur a sa flamme (une poussée orbitale allumait aussi les trois moteurs
-    principaux et les boosters) ; l'échantillon reste à 104 octets et à la version 2 du protocole ([src/shuttle/shown.ts](src/shuttle/shown.ts)) ;
-  - deux navettes ne se tiennent plus sur le même pas : la dernière arrivée passe sur l'autre ; tours, compte à rebours dans l'étiquette, eau, moteurs, fumée, son et largages d'un lancement se voient
-    chez les autres ([src/controller/padroom.ts](src/controller/padroom.ts)) ;
-  - « à côté » d'une navette sur son pas mène au pied du pas ; pendant la montée, un refus qui dit pourquoi ; soute fermée, son port d'amarrage est fermé ;
-  - un second joueur pour les e2e sans second Chrome : le vrai contrôleur et la vraie session réseau, volés par Bun ([tests/e2e/lib/peer.ts](tests/e2e/lib/peer.ts)).
-- **Preuves** : explorateur `room-pads-explore` (invariants RPAD-1 à 6, 27 états ; domaine de mutation `padroom`, 23 mutants vus sur 23) ; tests du protocole, page ancienne et page nouvelle dans les
-  deux sens ; e2e sur kerr-mini le 28 décembre : `net-launch` 5/5, `net-shuttle` 4/4, `net-dock` 6/6, `net-space` 3/3, `net-flight` 6/6, captures regardées.
-- **Limites** : le son d'un lancement est prouvé allumé et au bon instant, pas écouté à l'oreille ; coût en images par seconde non mesuré ; `proto.ts` est dans l'image du serveur de salles, sa mise en
-  ligne le redéploie et coupe un instant les salles ouvertes.
-- **Suite** : A3 et A4, les hélicoptères vus de nuit, entendus, et leur sauvetage vu par la salle.
-
 ### 2026-12-28 19:00 UTC — Ordinateur de bord Linux : des droits de trop retirés (`fix/obc-droits`)
 
 - **Contribution à la destination** (§19 expérience complète) : jouer à plusieurs et installer un programme dans le Linux du jeu sans donner la main sur ce qui est au joueur.
@@ -23851,3 +23836,19 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
     faisaient quatre ;
   - le banc ([tests/e2e/lib/crew.ts](tests/e2e/lib/crew.ts)) n'accepte plus la réponse de l'ordre d'avant pour celle d'un appui perdu.
 - **État de preuve** : [tests/crew-press.test.ts](tests/crew-press.test.ts), 4 tests ; l'ancien comportement remis, deux échouent.
+
+### 2026-12-28 19:15 UTC — En salle, la navette vue comme elle est, et son lancement (A1, A2, `feat/reseau-appareils`, §19)
+
+- **Contribution à la destination** : l'expérience complète à plusieurs (§19), demandée par Sam le 28 décembre (« assure toi que tout fonctionne bien avec le réseau […] AAA »).
+- **Réalisé** ([plan et matrice](docs/PLAN-RESEAU-APPAREILS.md), [référence](docs/NETWORK.md)) :
+  - la navette d'un autre joueur a sa soute, son train, ses gouvernes, son parachute, son bras et ce qu'il tient ; chaque moteur a sa flamme (une poussée orbitale allumait aussi les trois moteurs
+    principaux et les boosters) ; l'échantillon reste à 104 octets et à la version 2 du protocole ([src/shuttle/shown.ts](src/shuttle/shown.ts)) ;
+  - deux navettes ne se tiennent plus sur le même pas : la dernière arrivée passe sur l'autre ; tours, compte à rebours dans l'étiquette, eau, moteurs, fumée, son et largages d'un lancement se voient
+    chez les autres ([src/controller/padroom.ts](src/controller/padroom.ts)) ;
+  - « à côté » d'une navette sur son pas mène au pied du pas ; pendant la montée, un refus qui dit pourquoi ; soute fermée, son port d'amarrage est fermé ;
+  - un second joueur pour les e2e sans second Chrome : le vrai contrôleur et la vraie session réseau, volés par Bun ([tests/e2e/lib/peer.ts](tests/e2e/lib/peer.ts)).
+- **Preuves** : explorateur `room-pads-explore` (invariants RPAD-1 à 6, 27 états ; domaine de mutation `padroom`, 23 mutants vus sur 23) ; tests du protocole, page ancienne et page nouvelle dans les
+  deux sens ; e2e sur kerr-mini le 28 décembre : `net-launch` 5/5, `net-shuttle` 4/4, `net-dock` 6/6, `net-space` 3/3, `net-flight` 6/6, captures regardées.
+- **Limites** : le son d'un lancement est prouvé allumé et au bon instant, pas écouté à l'oreille ; coût en images par seconde non mesuré ; `proto.ts` est dans l'image du serveur de salles, sa mise en
+  ligne le redéploie et coupe un instant les salles ouvertes.
+- **Suite** : A3 et A4, les hélicoptères vus de nuit, entendus, et leur sauvetage vu par la salle.
