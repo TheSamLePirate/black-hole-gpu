@@ -434,7 +434,7 @@ function advanceMethod(this: CameraController, dt: number, time?: number): boole
     if (left > 0) this.ejectFrame(left);
     if (this.voyage) {
       // (carried: placed by voyageStep below)
-    } else if (!this.puppetStep()) this.flyShip(dt, pad);
+    } else if (!this.puppetStep(dt)) this.flyShip(dt, pad);
     else {
       // (a fight's clock and world run on while a puppet — the kill cam's wait)
       if (this.combat) this.combatStep(dt);
