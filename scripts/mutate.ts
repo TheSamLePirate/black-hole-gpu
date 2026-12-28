@@ -543,14 +543,14 @@ const CREW_CRAFT_DOMAIN: Domain = {
 
 const ACTIVITIES_DOMAIN: Domain = {
   id: "activities",
-  text: "the activities' one authority: controller/activity.ts (takeActivity, leaveActivities, the compositions), course.ts lessonFlying",
+  text: "the activities' one authority: controller/activity.ts (takeActivity, activitiesLeft, leaveActivities, the compositions), course.ts lessonFlying",
   threshold: 0.9,
   verify: [
     // (the explorer's own runs — not its witnesses, which want a cause —, then the graph's references)
-    ["bun", "test", "tests/verify/activities-explore.test.ts", "-t", "begun in every order|the starts reach|compositions by design"],
+    ["bun", "test", "tests/verify/activities-explore.test.ts", "-t", "begun in every order|the starts reach|compositions by design|left for the airliner"],
   ],
   mutants: (read) => [
-    ...["partOf", "activityComposed", "takeActivity", "leaveActivities"].flatMap((f) => stepMutants(read, "src/controller/activity.ts", f)),
+    ...["partOf", "activityComposed", "takeActivity", "activitiesLeft", "leaveActivities"].flatMap((f) => stepMutants(read, "src/controller/activity.ts", f)),
     ...stepMutants(read, "src/controller/course.ts", "lessonFlying"),
   ],
 };
