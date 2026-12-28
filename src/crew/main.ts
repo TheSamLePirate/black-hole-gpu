@@ -2232,6 +2232,8 @@ function syncMcp() {
   syncLever();
   if (mcp.dataset.kind === "a320") return syncFcu();
   if (mcp.dataset.kind === "jsys") return syncJsys();
+  // (a craft's own panel keeps itself — craft/ —: its selectors are not an aeroplane's)
+  if (mcp.dataset.kind === "craft") return;
   const u = unitsOf(views.units);
   const agl = mcp.querySelector<HTMLInputElement>(".mcp-agl");
   if (agl && agl.dataset.sys !== u.sys && document.activeElement !== agl) {

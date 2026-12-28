@@ -2067,6 +2067,7 @@ body[data-profile="jet"] .profile-badge {
 }
 .heli-knobs {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  flex-basis: 640px;
 }
 .knob-free {
   min-height: 36px;
