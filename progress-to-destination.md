@@ -23939,3 +23939,15 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   Commande peut envoyer, toutes acceptées par le vérificateur du pilote.
 - **Limites** : coût en images par seconde non mesuré ; pas essayé sur un iPad ni un vrai téléphone.
 - **Suite** : L6, la fin des preuves et le bilan.
+
+### 2026-12-28 21:20 UTC — A320 : les spoilers sol s'arment vraiment (`fix/a320-spoilers`, §19)
+
+- **Contribution à la destination** : l'expérience complète (§19), un cockpit dont chaque levier agit. Demande de Sam du 28 déc.
+- **Avant** : le levier « armés » ne tenait pas une image en vol, et les spoilers sortaient à tout toucher, armés ou non.
+- **Réalisé** : la règle du FCOM dans [src/a320/spoilers.ts](src/a320/spoilers.ts) — manettes au ralenti, roues au sol, ils sortent s'ils sont
+  armés (au-dessus de 72 kt) ou avec les inverseurs, sinon ils restent rentrés et l'autofrein n'agit pas. Le levier du poste, la roue,
+  l'assistant visuel, la console Crew et TARS arment le même état (`a320Splr`) ; l'approche automatique, le décollage facile et le niveau
+  assisté l'arment seuls, et le retirent à la fin du roulage. Le mémo de l'ECAM dit vrai.
+- **Preuves** : la règle dans tous ses états, avec l'ancienne règle pour témoin (`tests/a320-spoilers.test.ts`) ; un décollage interrompu volé
+  trois fois sur le vrai contrôleur (`tests/a320-performance.test.ts`) ; les 198 tests de l'A320 verts, atterrissages automatiques compris.
+- **Changement voulu pour le joueur** : au niveau réaliste, un atterrissage à la main sans armer ni inverser roule plus long, comme en vrai.
