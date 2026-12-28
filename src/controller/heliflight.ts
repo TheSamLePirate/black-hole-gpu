@@ -563,7 +563,8 @@ function goOn(c: CameraController, R: HeliRun, sec: number) {
     }
     const G = F.geodeticAt([wing.east, wing.north, 0]);
     Object.assign(p, { lat: G.lat, lon: G.lon });
-    wingSet(F, go.at, wing, F.floorAt(wing.east, wing.north), go.at.phase !== "climb" || F.sensed().radar > 8, sec);
+    wingSet(F, go.at, wing, F.floorAt(wing.east, wing.north), go.at.phase !== "climb" || F.sensed().radar > 8, sec, !p.wing.begun);
+    p.wing.begun = true;
   } else if (p.ship) {
     const deck = shipSpot(c, p.ship);
     if (!deck) {

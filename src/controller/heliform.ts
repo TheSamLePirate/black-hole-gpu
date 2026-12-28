@@ -22,6 +22,8 @@ export interface HeliWing {
   at: { right: number; back: number; up: number };
   /** null: not there any more, or landed */
   lead(): HeliLead | null;
+  /** its first step done: until then his velocity is taken up from its own, not from a stop — it braked and fell 60 m behind (28 Dec 2026) */
+  begun?: boolean;
 }
 /** the fastest it holds with him, itself at the most [m/s]; his changes of velocity taken no faster [m/s²]; no lower than this over the ground
  *  there [m]; its nose his way within [m] */
@@ -62,10 +64,11 @@ export type WingNow = ReturnType<typeof wingAt>;
 
 /** The flight set to follow him this step: the velocity it is told from — his, whole —, how fast it may close in — as much as leaves it its own
  *  fastest: across his way it cuts the corner —, the height over the ground there. `up`: it is clear of the ground. */
-export function wingSet(F: HeliFlight, G: Go, N: WingNow, there: number | null, up: boolean, dt: number) {
+export function wingSet(F: HeliFlight, G: Go, N: WingNow, there: number | null, up: boolean, dt: number, first = false) {
   const s = Math.hypot(N.v[0], N.v[1]);
   const k = up ? Math.min(1, (WING.self - 6) / Math.max(s, 1)) : 0;
-  const was = [F.ref[0]!, F.ref[1]!] as const;
+  const from = first && up ? F.state.v : F.ref;
+  const was = [from[0]!, from[1]!] as const;
   const to = [N.v[0] * k - was[0], N.v[1] * k - was[1]] as const;
   const e = Math.min(1, (WING.eases * dt) / Math.max(Math.hypot(...to), 1e-6));
   const r = [was[0] + to[0] * e, was[1] + to[1] * e] as const;

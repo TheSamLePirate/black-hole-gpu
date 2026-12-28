@@ -54,7 +54,8 @@ function begin(kind: "h145" | "ec130", back = 2000) {
   expect(api.air({ lat: AT.lat - back / 111_000, lon: AT.lon, h: GROUND + 150, hdg: 0, speed: 30 })).toBeNull();
   const L = new Lead();
   const W = { slot: 3, pos: 2, at: heliSlot(2, 24), lead: L.now };
-  run.c.heliGo([{ lat: 0, lon: 0, name: "Ana", wing: W }]);
+  const join = () => run.c.heliGo([{ lat: 0, lon: 0, name: "Ana", wing: { ...W, begun: false } }]);
+  join();
   /** flown so long; the farthest off its place, over the last `last` seconds [m] */
   const fly = (s: number, last = s) => {
     let far = 0;
@@ -70,7 +71,7 @@ function begin(kind: "h145" | "ec130", back = 2000) {
     }
     return far;
   };
-  return { run, api, L, fly, on: () => !!run.c.heliRun?.go };
+  return { run, api, L, fly, join, on: () => !!run.c.heliRun?.go };
 }
 
 describe("the place and the way to it", () => {
@@ -149,6 +150,17 @@ describe("a helicopter in formation", () => {
       expect(seen.climb).toBeLessThan(12);
       expect(seen.hover).toBeLessThan(5);
     }, 60_000);
+  test("begun beside him, at his speed: no braking first, its place taken from there", () => {
+    const w = begin("ec130", 30);
+    w.L.h = GROUND + 150;
+    w.L.speed = 40;
+    w.api.air({ lat: AT.lat, lon: AT.lon + 0.00022, h: GROUND + 150, hdg: 0, speed: 40 });
+    w.join();
+    const seen = [w.fly(30), w.fly(20)];
+    console.log(`beside him: ${seen.map((x) => x.toFixed(1))} m off its place at most`);
+    expect(seen[0]).toBeLessThan(35);
+    expect(seen[1]).toBeLessThan(4);
+  }, 60_000);
   test("its leader lost: let go, flying on; the hand on the stick lets go too", () => {
     const w = begin("h145", 200);
     w.L.speed = 40;

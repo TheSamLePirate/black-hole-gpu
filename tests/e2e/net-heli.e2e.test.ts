@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { ourGroundPose } from "../../src/game/place";
+import { taskTold } from "../../src/controller/helinet";
 import { type HeliApi, heliApi } from "../../src/heli/api";
 import { setGroundRelief } from "../../src/system/our-surface";
 import { App, E2E, stopServer } from "./lib/app";
@@ -174,8 +175,12 @@ describe.skipIf(!E2E)("a helicopter seen by another player", () => {
     console.log(`  ${said}`);
     // (from the west, her beam ahead and down onto the hiker; Ben across, facing her)
     await hoverAna(HIKER, 0, -40, 30, 90);
-    ana.look.searchWay = [0, -0.6, 0.8];
-    ana.set(() => her.search(true));
+    ana.set((run) => {
+      const down = taskTold(run.c)!.things[0]!.h + 1 - her.state()!.h;
+      const l = Math.hypot(down, 40);
+      ana.look.searchWay = [0, down / l, 40 / l];
+      return her.search(true);
+    });
     await b.waitFor(toldOf(), 15_000);
     await hoverBen(HIKER, -12, 40, 30, 270);
     await viewPast(b, ana.slot, 16, 22, 10);

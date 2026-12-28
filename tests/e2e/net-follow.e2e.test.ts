@@ -74,7 +74,11 @@ describe.skipIf(!E2E)("on another player's wing, and in their view", () => {
     const said = await b.js<string>(`__bh.net.session.formation(${ana.slot})`);
     console.log(`  ${said}`);
     expect(await b.js<number | null>(`__bh.net.session.formSlot()`)).toBe(ana.slot);
-    await b.waitFor(`((d) => d > 25 && d < 60)(__bh.net.session.ships.find((x) => x.slot === ${ana.slot})?.dist ?? -1)`, 90_000);
+    // (from her side: never far while it takes its place)
+    const far = await b.js<number>(`(async () => { const t = __bh.net.net.roomNow(); let far = 0; while (__bh.net.net.roomNow() < t + 25) {
+      far = Math.max(far, __bh.net.session.ships.find((x) => x.slot === ${ana.slot})?.dist ?? 999); await new Promise((r) => setTimeout(r, 200)); } return far; })()`);
+    console.log(`  taking its place: ${far.toFixed(0)} m from her at most`);
+    expect(far).toBeLessThan(60);
     await around(25, 12, 26);
     await settled();
     const d: number[] = [];
@@ -137,6 +141,8 @@ describe.skipIf(!E2E)("on another player's wing, and in their view", () => {
     await b.js(`(() => { __bh.net.session.setFollow(${ana.slot}); return 1; })()`);
     await b.waitFor(`__bh.fleet.active === "shuttle" && (__bh.net.session.followed?.shuttle?.bay ?? 0) > 0.98`, 90_000);
     await b.waitFor(`!!__bh.renderer.ship.meshes.shuttle`, 60_000);
+    // (her arm and what it holds are told every five seconds)
+    await b.waitFor(`(__bh.renderer.heliHung ?? []).some((h) => h.id === "hubble")`, 15_000);
     await around(200, 35, 45);
     await settled();
     const S = await b.js<{ bay: number; hung: string[]; same: boolean }>(
