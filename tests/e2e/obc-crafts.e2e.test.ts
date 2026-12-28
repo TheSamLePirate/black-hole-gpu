@@ -6,7 +6,7 @@ import { App, E2E, stopServer } from "./lib/app";
 // real kernel, booted once, reads and commands the Space Shuttle, the H145, the EC130 and the drone by its own program (obc-craft), and
 // shows its console and its picture on their displays.
 //   1 the release: a page older than the site says « reload », before anything is fetched; as it is, it starts. What only the pilot may ask is
-//     refused to a program in the real page;
+//     refused to a program in the real page, and the player's OpenRouter credit past his hour's budget;
 //   2 the Shuttle on orbit: its figures, its autopilot, its doors; Backspace cuts the programs, a key in the terminal gives them back;
 //   3 the H145, 4 the EC130: a height held on the computer's order; the computer's page on their display;
 //   5 the player's own panel on a serial port: connected by a real click, told the flight, its order flown;
@@ -105,7 +105,19 @@ describe.skipIf(!E2E)("the on-board computer in every craft", () => {
       expect(await sh(cmd, false), cmd).toMatch(why);
     expect(await app.js<unknown>("typeof __bh.settings.tarsWake")).toBe("boolean");
     expect((await app.js<{ phase: string }>("__bh.obc.status()")).phase).toBe("ready");
-    await app.stepDone("rechargez, puis démarré ; cinq refus");
+    // (the player's credit: a key that is not one, the hour's budget at nothing, then a model whose price is not known — refused before a
+    // request leaves, the player told)
+    await app.js(`(localStorage.setItem("kerr.openrouter.key", "sk-or-e2e-0123456789"), __bh.settings.tarsBudget = 0, 1)`);
+    try {
+      expect(await sh("ai hello", false)).toContain("0.00 $");
+      expect(await app.js<string>("document.body.innerText")).toContain("Modèle refusé aux programmes de l'ordinateur de bord");
+      await app.js("(__bh.settings.tarsBudget = 1, 1)");
+      expect(await sh("ai -m openai/gpt-99 hello", false)).toContain("n'est pas connu");
+      expect(await app.js<number>(`performance.getEntriesByType("resource").filter((e) => /openrouter\\.ai/.test(e.name)).length`)).toBe(0);
+    } finally {
+      await app.js(`(localStorage.removeItem("kerr.openrouter.key"), __bh.settings.tarsBudget = 0.05, 1)`);
+    }
+    await app.stepDone("rechargez, puis démarré ; sept refus");
   }, 120_000);
 
   test("the Space Shuttle: read, commanded, cut by Backspace, shown on its display", async () => {

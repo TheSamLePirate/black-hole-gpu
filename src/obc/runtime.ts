@@ -322,7 +322,8 @@ export class ObcRuntime {
       vessel: t.vessel_id,
       body: t.body,
       altMsl: t.position.altitude_msl_m,
-      tasMps: t.flight.true_airspeed_mps,
+      // (on orbit the speed along it, as the pictures of the guest and the game's own instruments: not the one over the turning ground)
+      tasMps: t.position.altitude_msl_m > 120_000 && t.orbit ? t.orbit.speed_mps : t.flight.true_airspeed_mps,
     };
   }
 

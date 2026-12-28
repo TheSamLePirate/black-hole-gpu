@@ -40,6 +40,14 @@ fn clock(s: f64) -> String {
     format!("{sign}{:02}:{:02}:{:02}", a / 3600, a / 60 % 60, a % 60)
 }
 
+/// The number an order takes, after its words.
+fn range(o: &Order) -> String {
+    o.value.as_ref().map_or_else(String::new, |v| format!("  {}…{} {}", v.min, v.max, v.unit).trim_end().to_owned())
+}
+fn label(o: &Order) -> String {
+    format!("{}{}", o.says, range(o))
+}
+
 /// What every craft has.
 fn common(t: &Telemetry, u: UnitSys) -> Vec<Figure> {
     let high = t.position.altitude_msl_m > 100_000.0;
@@ -51,10 +59,13 @@ fn common(t: &Telemetry, u: UnitSys) -> Vec<Figure> {
     vec![
         ("POSITION", format!("{:.4}° {:.4}°", t.position.lat_deg, t.position.lon_deg), Mark::Plain),
         ("ALTITUDE", alt, Mark::Plain),
-        ("ATTITUDE", format!("HDG {:03.0}°  PITCH {:+.1}°  ROLL {:+.1}°", t.heading_wrapped(), t.attitude.pitch_deg, t.attitude.roll_deg), Mark::Plain),
+        ("ATTITUDE", format!("HDG {:03.0}° PITCH {:+.1}° ROLL {:+.1}°", t.heading_wrapped(), t.attitude.pitch_deg, t.attitude.roll_deg), Mark::Plain),
         (
             "SPEED",
-            format!("{}  V/S {}  M{:.2}", u.f_spd(t.flight.true_airspeed_mps), u.f_vs(t.flight.vertical_speed_mps), t.flight.mach),
+            t.orbital_speed().map_or_else(
+                || format!("{}  V/S {}  M{:.2}", u.f_spd(t.flight.true_airspeed_mps), u.f_vs(t.flight.vertical_speed_mps), t.flight.mach),
+                |v| format!("{:.3} km/s in orbit  V/S {}", v * 1e-3, u.f_vs(t.flight.vertical_speed_mps)),
+            ),
             Mark::Plain,
         ),
         ("LOAD", format!("{:+.2} G  {}", t.flight.g_load, if t.flight.on_ground { "ON THE GROUND" } else { "" }), Mark::Plain),
@@ -82,9 +93,10 @@ fn shuttle(s: &Shuttle, u: UnitSys) -> Vec<Figure> {
     }
     out.push((
         "OMS",
-        format!("{:.0} m/s  L {:.0} %  R {:.0} %  RCS fwd {:.0} %", s.oms_dv_mps, s.oms_left_frac * 100.0, s.oms_right_frac * 100.0, s.rcs_fwd_frac * 100.0),
+        format!("{:.0} m/s  L {:.0} %  R {:.0} %", s.oms_dv_mps, s.oms_left_frac * 100.0, s.oms_right_frac * 100.0),
         warn(s.oms_dv_mps < 100.0, Mark::Caution),
     ));
+    out.push(("RCS FORWARD", format!("{:.0} %", s.rcs_fwd_frac * 100.0), warn(s.rcs_fwd_frac < 0.1, Mark::Caution)));
     out.push(("DAP", s.dap.to_uppercase(), Mark::Plain));
     out.push(("BAY DOORS", if s.bay_doors_open { "OPEN".into() } else { "CLOSED".into() }, Mark::Plain));
     out.push(("ARM", or_none(s.arm.as_ref()), Mark::Plain));
@@ -390,9 +402,12 @@ impl TuiApp for CraftTuiApp {
                 .constraints([Constraint::Length(want.min(rows[0].height * 3 / 5)), Constraint::Min(5)])
                 .split(rows[0])
         } else {
+            // (the orders whole, the figures the rest: 50 columns at least)
+            let longest = self.sheet.orders.iter().map(|o| label(o).chars().count()).max().unwrap_or(0);
+            let orders = u16::try_from(longest).unwrap_or(u16::MAX).saturating_add(4).clamp(30, frame.area().width.saturating_sub(50).max(30));
             Layout::default()
                 .direction(Direction::Horizontal)
-                .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
+                .constraints([Constraint::Min(46), Constraint::Length(orders)])
                 .split(rows[0])
         };
 
@@ -416,8 +431,7 @@ impl TuiApp for CraftTuiApp {
             .orders
             .iter()
             .map(|o| {
-                let n = o.value.as_ref().map_or_else(String::new, |v| format!("  {}…{} {}", v.min, v.max, v.unit));
-                ListItem::new(Line::from(vec![Span::raw(o.says.clone()), Span::styled(n, Style::default().fg(C_DIM))]))
+                ListItem::new(Line::from(vec![Span::raw(o.says.clone()), Span::styled(range(o), Style::default().fg(C_DIM))]))
             })
             .collect();
         let list = List::new(items)
@@ -516,6 +530,7 @@ pub fn cli(args: &[String]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use obc_core::{Attitude, Orbit, Position};
     use crate::render_snapshot;
     use crossterm::event::KeyModifiers;
 
@@ -548,6 +563,24 @@ mod tests {
             let s = render_snapshot(&mut a, c, r);
             assert!(at(&s, " ORDERS") > at(&s, "OBC-CRAFT-TUI"), "{s}");
             assert!(s.contains("[q] Quit"), "{s}");
+        }
+    }
+
+    #[test]
+    fn the_shuttle_s_display_cuts_neither_its_figures_nor_its_orders() {
+        let mut a = CraftTuiApp::offline();
+        a.sheet.orders[0].says = "Abort: back to the launch site".into();
+        let t = Telemetry {
+            shuttle: Some(Shuttle { fuel_cells_kw: 14.3, reactants_days: 14.3, rcs_fwd_frac: 1.0, oms_dv_mps: 375.0, ..Shuttle::default() }),
+            orbit: Some(Orbit { speed_mps: 7700.0, ..Orbit::default() }),
+            position: Position { altitude_msl_m: 340_000.0, ..Position::default() },
+            attitude: Attitude { heading_deg: 62.0, pitch_deg: -12.3, roll_deg: -123.4 },
+            ..Telemetry::default()
+        };
+        a.bus = AvionicsBus::holding(t);
+        let s = render_snapshot(&mut a, 84, 36);
+        for w in ["Abort: back to the launch site", "14.3 days of reactants", "ROLL -123.4°", "7.700 km/s in orbit", "RCS FORWARD"] {
+            assert!(s.contains(w), "{w}\n{s}");
         }
     }
 

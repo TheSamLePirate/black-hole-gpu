@@ -360,6 +360,12 @@ impl Telemetry {
         serde_json::from_str::<Self>(trimmed).unwrap_or_else(|_| prev.clone())
     }
 
+    /// The speed along the orbit [m/s], once above the air; `None` below, where the airspeed is the one to show.
+    #[must_use]
+    pub fn orbital_speed(&self) -> Option<f64> {
+        self.orbit.as_ref().filter(|_| self.position.altitude_msl_m > 120_000.0).map(|o| o.speed_mps)
+    }
+
     /// True if the craft flies in the air only (F-35, A320, helicopters, the drone).
     #[must_use]
     pub fn is_aircraft(&self) -> bool {

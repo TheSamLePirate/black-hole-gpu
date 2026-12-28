@@ -246,6 +246,12 @@ fn unwrap_rpc_result(res: Option<Value>) -> Result<Value, String> {
 }
 
 impl AvionicsBus {
+    /// A bus that already holds figures: kept until a newer telemetry is read.
+    #[must_use]
+    pub const fn holding(last_tel: Telemetry) -> Self {
+        Self { last_tel }
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self {

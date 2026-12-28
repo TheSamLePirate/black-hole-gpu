@@ -62,7 +62,7 @@ const without = (all: Record<string, ObcOrder>, ...drop: string[]) =>
 
 const SHUTTLE: Record<string, ObcOrder> = {
   count: o("Start the count", "launch_pad", { action: "start" }, { arg: "from", min: 31, max: 540, unit: "s" }),
-  count_station: o("The count, on the station's window", "launch_pad", { action: "station" }),
+  count_station: o("Count on the station's window", "launch_pad", { action: "station" }),
   count_hold: o("Hold the count", "launch_pad", { action: "hold" }),
   count_resume: o("Resume the count", "launch_pad", { action: "resume" }),
   recycle: o("Recycle the count", "launch_pad", { action: "recycle" }),
@@ -80,12 +80,7 @@ const SHUTTLE: Record<string, ObcOrder> = {
   dap_inertial: o("Orbital autopilot: INRTL", "controls", { orbitalDap: "inrtl" }),
   dap_lvlh: o("Orbital autopilot: LVLH", "controls", { orbitalDap: "lvlh" }),
   dap_free: o("Orbital autopilot: FREE", "controls", { orbitalDap: "free" }),
-  speedbrake: o(
-    "Speed brake and throttle lever (-1: the computers')",
-    "controls",
-    {},
-    { arg: "speedBrakeThrottle", min: -1, max: 1, unit: "" },
-  ),
+  speedbrake: o("Speed brake (-1: computers)", "controls", {}, { arg: "speedBrakeThrottle", min: -1, max: 1, unit: "" }),
   gear_down: o("Gear down", "controls", { gear: true }),
   chute: o("Drag chute", "controls", { dragChute: true }),
 };

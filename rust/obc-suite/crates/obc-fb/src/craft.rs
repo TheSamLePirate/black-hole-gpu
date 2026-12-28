@@ -206,11 +206,7 @@ pub fn render_shuttle(fb: &mut Framebuffer, t: &Telemetry, s: &Shuttle, trail: &
 
 /// The Shuttle's speed: over the ground in the air, on its orbit out of it.
 fn shown_speed(t: &Telemetry) -> f64 {
-    if t.position.altitude_msl_m > 120_000.0 {
-        t.orbit.as_ref().map_or(t.flight.true_airspeed_mps, |o| o.speed_mps)
-    } else {
-        t.flight.true_airspeed_mps
-    }
+    t.orbital_speed().unwrap_or(t.flight.true_airspeed_mps)
 }
 
 pub fn render_helicopter(fb: &mut Framebuffer, t: &Telemetry, he: &Helicopter, u: UnitSys, scratch: &mut String) {
