@@ -26,6 +26,7 @@ import { timeBetween } from "./orbitmath";
 import { drawNavball } from "./draw/navball";
 import { drawBudget, drawDock, drawEecom, drawGround, drawRelativity, drawTimeline } from "./draw/spaceviews";
 import { drawDescent } from "./draw/descent";
+import { drawGuide } from "./draw/guide";
 import { defaultMapState, drawSystemMap } from "./draw/system";
 import { SystemRenderer } from "./sys3d/gpu";
 import { drawAirStatus, drawSpaceStatus } from "./draw/spacestat";
@@ -62,8 +63,14 @@ const VIEW_WORDS: Record<CrewView, [string, string]> = {
   obc: ["OBC Linux", "Linux OBC"],
   command: ["Commande", "Command"],
   hover: ["Stationnaire", "Hover"],
+  guide: ["Pilote auto", "Autopilot"],
+  launch: ["Lancement", "Launch"],
+  entry: ["Rentrée", "Entry"],
+  arm: ["Bras", "Arm"],
   v3d: ["Vue 3D", "3D view"],
 };
+/** those a craft's own part draws (craft/): none without it */
+const OWN_VIEWS: ReadonlySet<CrewView> = new Set(["hover", "launch", "entry", "arm"]);
 /** a view's name in the console's language */
 export const viewName = (v: CrewView) => L(...VIEW_WORDS[v]);
 const wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
@@ -277,7 +284,7 @@ export class CrewViews {
         if (this.pinch > 0 && d > 0) this.zoomBy(d / this.pinch);
         this.pinch = d;
       } else if (this.view === "telemetry") this.scrub(e.clientX);
-      else if (this.view === "schematic" || this.view === "plan") this.scrollBy(-dy);
+      else if (this.long) this.scrollBy(-dy);
       else if (this.view === "map") this.panPx(dx, dy);
       else if (this.view === "v3d") {
         this.cam3d.yaw -= dx * 0.008;
@@ -377,7 +384,7 @@ export class CrewViews {
       "wheel",
       (e) => {
         e.preventDefault();
-        if (this.view === "schematic" || this.view === "plan") this.scrollBy(e.deltaY);
+        if (this.long) this.scrollBy(e.deltaY);
         else if (this.scoped()) {
           // (the scopes by the game's own steps — PLAN-RADAR-AAA P11 —: a notch a step, 50 px a notch)
           this.wheelAcc += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
@@ -427,7 +434,21 @@ export class CrewViews {
     this.request();
     this.onInspect();
   }
+  /** where a view longer than its room stands */
+  private scrollMark() {
+    const ch = this.contentHeight();
+    if (ch <= this.H) return;
+    const th = Math.max(30, (this.H * this.H) / ch);
+    this.pen.round(this.W - 5, (this.scroll / (ch - this.H)) * (this.H - th), 3, th, 2);
+    this.pen.fill("#3fd8ff55");
+  }
+  /** whether the view is longer than its room: a drag, a wheel scrolls it */
+  private get long() {
+    return this.view === "schematic" || this.view === "plan" || !!this.part?.tall?.[this.view];
+  }
   private contentHeight() {
+    const tall = this.part?.tall?.[this.view];
+    if (tall) return Math.max(this.H, tall(this.W - 16, this.scene(false)) + 16);
     if (this.view === "schematic") return Math.max(this.H, systemsHeight(this.pen, this.W - 16, this.scene(false)) + 16);
     if (this.view === "plan") return planHeight(this.scene(false), this.W - 16, this.H - 16) + 16;
     return this.H;
@@ -487,7 +508,7 @@ export class CrewViews {
     else if (this.view === "globe") this.zoom = clamp(this.zoom * k, 0.7, 40);
     else if (this.view === "system") this.map3d.cam.zoom = clamp(this.map3d.cam.zoom * k, 0.02, 5000);
     else if (this.view === "v3d") this.cam3d.zoom = clamp(this.cam3d.zoom * k, 0.2, 8);
-    else if (this.view === "schematic" || this.view === "plan") this.scrollBy(k > 1 ? -120 : 120);
+    else if (this.long) this.scrollBy(k > 1 ? -120 : 120);
     this.request();
   }
   request() {
@@ -573,11 +594,18 @@ export class CrewViews {
     const own = sc.part?.views?.[this.view];
     if (own) {
       p.panel(r);
-      own(p, r, sc);
+      const h = this.contentHeight() - 16;
+      this.scroll = clamp(this.scroll, 0, Math.max(0, h + 16 - this.H));
+      p.c.save();
+      p.clip(r);
+      p.c.translate(0, -this.scroll);
+      own(p, { ...r, h }, sc);
+      p.c.restore();
+      this.scrollMark();
       return animate || blink;
     }
     // (a view of its own part, not here yet: said, never an empty screen)
-    if (this.view === "hover") {
+    if (OWN_VIEWS.has(this.view)) {
       p.text(this.partSays || L("Chargement de la vue…", "Loading the view…"), r.x + r.w / 2, r.y + r.h / 2, {
         col: C.dim,
         size: 13,
@@ -595,6 +623,10 @@ export class CrewViews {
       case "air":
         this.air(r, sc);
         animate = true;
+        break;
+      case "guide":
+        p.panel(r);
+        drawGuide(p, r, sc);
         break;
       case "orbit":
         this.orbitPicks = drawOrbit(p, r, sc, false, this.nodeDrag);
@@ -714,12 +746,7 @@ export class CrewViews {
         break;
       }
     }
-    if (this.contentHeight() > this.H && (this.view === "schematic" || this.view === "plan")) {
-      const ch = this.contentHeight(),
-        th = Math.max(30, (this.H * this.H) / ch);
-      p.round(this.W - 5, (this.scroll / (ch - this.H)) * (this.H - th), 3, th, 2);
-      p.fill("#3fd8ff55");
-    }
+    if (this.view === "schematic" || this.view === "plan") this.scrollMark();
     // the place a menu was opened for
     if (this.marker && (this.view === "map" || this.view === "nd")) {
       const [x, y] = this.marker;

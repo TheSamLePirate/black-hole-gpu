@@ -55,3 +55,69 @@ export function lamp(p: Pen, x: number, y: number, w: number, on: boolean, text:
 }
 
 export type Card = { title: string; h: number; draw: (r: Rect) => void };
+
+/** a card of a page: how high it needs to be, how many columns it takes */
+export type PageCard = Card & { span?: number };
+/** Where a page's cards go in a width — rows of the columns it has, each as high as its highest — and how high they stand in all; higher
+ *  (`fill`), its rows share what is left. */
+export function flow(w: number, cards: readonly PageCard[], fill = 0): { at: Rect[]; h: number } {
+  const gap = 10;
+  const cols = w > 1000 ? 4 : w > 640 ? 3 : w > 420 ? 2 : 1;
+  const cw = (w - gap * (cols + 1)) / cols;
+  const rows: { from: number; to: number; h: number }[] = [];
+  const place: { col: number; span: number; row: number }[] = [];
+  let col = cols;
+  cards.forEach((c, i) => {
+    const span = Math.min(c.span ?? 1, cols);
+    if (col + span > cols) {
+      rows.push({ from: i, to: i, h: 0 });
+      col = 0;
+    }
+    const row = rows.at(-1)!;
+    row.to = i;
+    row.h = Math.max(row.h, c.h);
+    place.push({ col, span, row: rows.length - 1 });
+    col += span;
+  });
+  const need = rows.reduce((a, q) => a + q.h + gap, gap);
+  const more = Math.max(0, fill - need) / Math.max(1, rows.length);
+  // (a last row not full: its last card takes what is left of it)
+  const ends = rows.map((q) => q.to);
+  const y: number[] = [];
+  let at = gap;
+  for (const q of rows) {
+    y.push(at);
+    at += q.h + more + gap;
+  }
+  return {
+    at: place.map((q, i) => {
+      const span = ends.includes(i) ? cols - q.col : q.span;
+      return { x: gap + q.col * (cw + gap), y: y[q.row]!, w: span * cw + (span - 1) * gap, h: rows[q.row]!.h + more };
+    }),
+    h: Math.max(at, fill),
+  };
+}
+/** a page of cards drawn in r */
+export function drawPage(p: Pen, r: Rect, cards: readonly PageCard[]) {
+  const F = flow(r.w, cards, r.h);
+  cards.forEach((c, i) => {
+    const a = F.at[i]!;
+    const q = { x: r.x + a.x, y: r.y + a.y, w: a.w, h: a.h };
+    p.panel(q, c.title, 10);
+    p.c.save();
+    p.clip(q);
+    c.draw({ x: q.x + 12, y: q.y + 28, w: q.w - 24, h: q.h - 38 });
+    p.c.restore();
+  });
+}
+/** rows of a name and its figure, down a card */
+export function rowsOf(p: Pen, r: Rect, rows: readonly (readonly [string, string, string?] | null | false)[], step = 20) {
+  let y = r.y + 10;
+  for (const a of rows) {
+    if (!a) continue;
+    if (y > r.y + r.h + 4) return;
+    p.text(a[0], r.x, y, { col: C.dim, size: 11 });
+    p.text(a[1], r.x + r.w, y, { col: a[2] ?? C.text, size: 12, align: "right", weight: 700 });
+    y += step;
+  }
+}

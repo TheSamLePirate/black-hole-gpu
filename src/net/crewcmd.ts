@@ -5,6 +5,7 @@
 // The sender is the server's stamp (`from`), its role the room's roster's: neither can be forged. Every act is in
 // the catalogue below with its arguments' schema (the game tools' own checker), checked again where it runs.
 import { HELI_ACTS } from "./crewcmd-heli";
+import { STS_ACTS } from "./crewcmd-shuttle";
 import { checkArgs, type Args, type Param } from "../ai/tool-schema";
 import { type Units, unitsOf } from "../ui/unitsys";
 
@@ -780,6 +781,8 @@ export const ACTS = {
   },
   // (a helicopter's: crewcmd-heli.ts)
   ...HELI_ACTS,
+  // (the Space Shuttle's: crewcmd-shuttle.ts)
+  ...STS_ACTS,
 } satisfies Record<string, ActSpec>;
 export type Act = keyof typeof ACTS;
 

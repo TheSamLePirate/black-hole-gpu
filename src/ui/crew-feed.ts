@@ -8,7 +8,9 @@ import type { RangerStatus } from "../game/status";
 import type { Info } from "./flighthud";
 import { crewSpace } from "./crew-space";
 import { crewAlerts } from "./crew-alerts";
+import { guideOf } from "./crew-guide";
 import { heliInstrument } from "./crew-heli";
+import { shuttleInstrument } from "./crew-shuttle";
 import { shownSpeed } from "./hud/model";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
 import { cartToGeodetic, flatteningOf } from "../system/ellipsoid";
@@ -356,6 +358,7 @@ export function fitSnapshot(s: InstrumentSnapshot, max = 16_384 - 600): { data: 
   const cut: string[] = [];
   const steps: [string, (d: InstrumentSnapshot) => InstrumentSnapshot][] = [
     ["traffic/2", (d) => (d.traffic ? { ...d, traffic: d.traffic.slice(0, Math.ceil(d.traffic.length / 2)) } : d)],
+    ["guide.graph", (d) => (d.guide?.graph ? { ...d, guide: { ...d.guide, graph: null } } : d)],
     ["bodies", (d) => ({ ...d, bodies: undefined })],
     ["traj", (d) => ({ ...d, traj: undefined })],
     ["others", (d) => ({ ...d, others: undefined })],
@@ -603,6 +606,9 @@ export function crewSnapshot(
     alerts: crewAlerts(c, i, status, !own),
     // (a helicopter's own — net/instruments-heli.ts)
     ...(H ? { heli: H } : {}),
+    // (the Shuttle's own — net/instruments-shuttle.ts —; the autopilot's card, of any craft — net/instruments-guide.ts)
+    ...(i.vessel === "shuttle" ? { sts: shuttleInstrument(c) } : {}),
+    guide: guideOf(i.hub),
     ...(obc.status().phase !== "off" ? { obc: obc.crewSnapshot() } : {}),
     caps: { on: c.s.netCrewActions !== false, fam: crewFamilies(c), hold: true, aboard },
     sun: sunOver(body, t),

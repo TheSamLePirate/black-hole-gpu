@@ -24,6 +24,7 @@ import { alertsShown } from "./alerts";
 import { panelOf } from "./panel";
 import { CraftParts, siteChanged } from "./craft/index";
 import type { PanelHost } from "./craft/host";
+import { consoleFor, type PartId } from "./craft-table";
 import { craftTiles, craftViews, type CrewProfile, profileOf, type TileKey, viewIn } from "./profile";
 import { type FlightPhase, phaseOf, phaseView, postViews } from "./post";
 import { tileValue } from "./tile-value";
@@ -365,6 +366,16 @@ const NOTES: Record<CrewView, [string, string]> = {
     "La dérive au sol, ce qui pend dessous, la hauteur et le câble · le nez de l’appareil en haut",
     "The drift over the ground, what hangs below, the height and the cable · the craft's nose up",
   ],
+  guide: [
+    "Ce que fait le pilote automatique : sa phase, ses chiffres, la trajectoire idéale et la vraie",
+    "What the autopilot does: its phase, its figures, the best path and the one flown",
+  ],
+  launch: [
+    "Le compte, le pas de tir, la montée et les abandons encore possibles",
+    "The count, the pad, the climb and the aborts still possible",
+  ],
+  entry: ["La désorbitation, la rentrée, l’énergie jusqu’à la piste", "The deorbit, the entry, the energy down to the runway"],
+  arm: ["Le bras dans la soute, Hubble, la télévision", "The arm in the bay, Hubble, the television"],
   radar: [
     "Pincer pour la portée · toucher un contact, ou un terrain (son approche)",
     "Pinch for the range · tap a contact, or an airfield (its approach)",
@@ -735,6 +746,10 @@ function setView(view: CrewView) {
     "ground",
     "descent",
     "hover",
+    "guide",
+    "launch",
+    "entry",
+    "arm",
     "command",
   ].includes(view);
   if (view === "system") views.map3d.ahead = 0;
@@ -776,6 +791,10 @@ const ICONS: Record<CrewView, string> = {
   obc: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5l3 2.5-3 2.5M12 14.5h5"/>',
   hover:
     '<path d="M4 5h16M12 5v3"/><rect x="7.5" y="8" width="9" height="5" rx="2.5"/><path d="M12 13v5"/><circle cx="12" cy="20" r="1.6"/>',
+  guide: '<path d="M4 20V4M4 20h16"/><path d="M5 18c5 0 5-11 14-12"/><circle cx="13" cy="10.5" r="1.8"/>',
+  launch: '<path d="M12 2c3 3 3 9 1.5 13h-3C9 11 9 5 12 2z"/><path d="M9.5 12L7 16v3l3.5-3M14.5 12l2.5 4v3l-3.5-3"/><path d="M12 18v4"/>',
+  entry: '<path d="M3 5c6 1 12 5 16 13"/><path d="M19 12v6h-6"/><path d="M3 21h18"/>',
+  arm: '<path d="M4 20l4-8 7-4 5 3"/><circle cx="8" cy="12" r="1.6"/><circle cx="15" cy="8" r="1.6"/><path d="M20 11l1 3M20 11l-3 1"/>',
   command: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3v5.8M12 15.2V21M3 12h5.8M15.2 12H21"/>',
 };
 /** the header's badge: the profile and the craft followed (F-35 · TACTIQUE, VAISSEAU · ENDURANCE) */
@@ -798,6 +817,8 @@ function syncBadge() {
 }
 /** the console's profile now (PLAN-VAISSEAUX K2 — profile.ts): the craft followed's — its views, its tiles, its theme */
 let profile: CrewProfile | null = null;
+/** the part of the console the craft followed has of its own (craft-table.ts; null: none) */
+let partId: PartId | null = null;
 /** the craft followed (its own views and tiles — AUDIT-CREW priority 4: the Lander's descent, the Endurance's ring) */
 let craftKey = "";
 const SHARED_VIEWS: ReadonlySet<CrewView> = new Set(["globe", "map", "nd", "telemetry", "command", "obc"]);
@@ -812,8 +833,9 @@ function setProfile(p: CrewProfile) {
   profile = p;
   craftKey = key;
   document.body.dataset.profile = p;
+  partId = consoleFor(p, craft?.id).part ?? null;
   partHere();
-  void parts.want(p);
+  if (partId) void parts.want(partId);
   deck.setPlane(p === "jet");
   syncBadge();
   $("views").replaceChildren();
@@ -1159,8 +1181,8 @@ net.on("event", ({ from, ev }) => {
 const parts = new CraftParts(partHere, () => siteChanged(location.href.split("#")[0]!, ownScript()));
 const ownScript = () => document.querySelector<HTMLScriptElement>("script[type=module][src]")?.getAttribute("src") ?? undefined;
 function partHere() {
-  views.part = parts.get(profile);
-  const s = parts.state(profile);
+  views.part = parts.get(partId);
+  const s = parts.state(partId);
   const box = $("part-state");
   box.hidden = s !== "offline" && s !== "outdated";
   views.partSays = box.hidden ? "" : " ";
@@ -1174,7 +1196,7 @@ function partHere() {
       ),
       s === "outdated"
         ? button(L("Recharger", "Reload"), again, "part-reload")
-        : button(L("Réessayer", "Try again"), () => profile && void parts.want(profile), "part-retry"),
+        : button(L("Réessayer", "Try again"), () => partId && void parts.want(partId), "part-retry"),
     );
   delete mcp.dataset.sig;
   syncMcpKind();
@@ -1187,7 +1209,7 @@ function again() {
   } catch {}
   location.reload();
 }
-addEventListener("online", () => profile && parts.state(profile) === "offline" && void parts.want(profile));
+addEventListener("online", () => partId && parts.state(partId) === "offline" && void parts.want(partId));
 function syncMcpKind() {
   // (the craft's own, by the view — panel.ts)
   const kind = panelOf(profile, views.view, snapNow());
@@ -1208,7 +1230,9 @@ function syncMcpKind() {
   }
   // (the spacecraft's panel rebuilt for another station or craft — its pops' order, the Endurance's ring)
   const sig =
-    kind === "space" ? `space:${station.id}:${snapNow()?.craft?.id ?? ""}:${!!snapNow()?.craft?.ring}:${!!snapNow()?.desc}` : kind;
+    kind === "space"
+      ? `space:${station.id}:${snapNow()?.craft?.id ?? ""}:${!!snapNow()?.craft?.ring}:${!!snapNow()?.desc}:${!!views.part}`
+      : kind;
   if ((mcp.dataset.sig ?? mcp.dataset.kind) === sig && mcp.childElementCount) return;
   // (its kind said plainly — "arms", "space", "jet" —, its signature beside it)
   if (kind === "jsys") buildJsys();
@@ -2098,6 +2122,8 @@ function buildFc() {
   // (a Lander low over a ground: its descent first, whatever the station)
   const desc = !!snapNow()?.desc && snapNow()?.craft?.id === "lander";
   const sw = el("div", "", "mcp-sw");
+  // (the craft's own first of all: the Shuttle's « by itself »)
+  for (const b of Object.values(views.part?.pops?.(host) ?? {})) sw.append(b);
   const keys = (desc ? ["descent", ...order[station.id].filter((k) => k !== "descent")] : order[station.id]).filter((k) => pops[k]);
   keys.forEach((k, i) => {
     if (i === 0) pops[k]!.classList.add("featured");
@@ -2232,6 +2258,8 @@ function syncMcp() {
   syncLever();
   if (mcp.dataset.kind === "a320") return syncFcu();
   if (mcp.dataset.kind === "jsys") return syncJsys();
+  // (a craft's own panel keeps itself — craft/ —: its selectors are not an aeroplane's)
+  if (mcp.dataset.kind === "craft") return;
   const u = unitsOf(views.units);
   const agl = mcp.querySelector<HTMLInputElement>(".mcp-agl");
   if (agl && agl.dataset.sys !== u.sys && document.activeElement !== agl) {

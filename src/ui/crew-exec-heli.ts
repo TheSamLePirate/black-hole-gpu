@@ -62,18 +62,14 @@ export const HELI_RUN: Record<keyof typeof HELI_ACTS, (a: Args, x: ExecCtx) => u
     if (a.to === "stop") return ask(x, { action: "ap", release: true }, (h) => !h.go && !h.tour && !h.ap);
     return ask(x, { action: a.to }, (h) => !!h.go);
   },
-  "heli.go": (a, x) =>
-    ask(
-      x,
-      { action: "go", lat: a.lat, lon: a.lon, land: a.land === true, ...(a.name ? { name: a.name } : {}) },
-      (h) =>
-        !!h.go &&
-        !!h.to?.some(
-          (p) =>
-            Math.abs(p.lat - Number(a.lat)) < 0.01 &&
-            Math.abs(p.lon - Number(a.lon)) < 0.01 / Math.max(0.05, Math.cos((p.lat * Math.PI) / 180)),
-        ),
-    ),
+  "heli.go": async (a, x) => {
+    const cos = Math.max(0.05, Math.cos((Number(a.lat) * Math.PI) / 180));
+    const there = (h: Heli) =>
+      !!h.go && !!h.to?.some((p) => Math.abs(p.lat - Number(a.lat)) < 0.01 && Math.abs(p.lon - Number(a.lon)) < 0.01 / cos);
+    const r = await ask(x, { action: "go", lat: a.lat, lon: a.lon, land: a.land === true, ...(a.name ? { name: a.name } : {}) }, there);
+    // (its place is in the order's own words already)
+    return there(x.camera.heliNow()!) ? (x.lang === "fr" ? "En route" : "On its way") : r;
+  },
   "heli.tour": (a, x) => {
     if (a.off) return ask(x, { action: "tour", release: true }, (h) => !h.tour);
     const { off: _off, ...rest } = a;
@@ -120,8 +116,18 @@ export const HELI_RUN: Record<keyof typeof HELI_ACTS, (a: Args, x: ExecCtx) => u
   },
   "heli.switch": (a, x) =>
     ask(x, { action: "switch", id: a.id, at: a.at }, (_h, c) => near(c.heliRun?.sys.sw[a.id as "battery"], Number(a.at), 1e-6)),
-  "heli.task": (a, x) => ask(x, { action: "task", task: a.id }, (h) => h.task?.id === a.id),
-  "heli.taskStop": (_a, x) => ask(x, { action: "task_stop" }, (h) => !h.task),
+  // (the exercises' words are pairs, not the dictionaries': said in the console's language here)
+  "heli.task": async (a, x) => {
+    const r = await ask(x, { action: "task", task: a.id }, (h) => h.task?.id === a.id);
+    const T = x.camera.heliNow()?.task?.id === a.id ? HELI_TASKS.find((q) => q.id === a.id) : null;
+    return T ? `${T.title[x.lang]} — ${T.steps[0]!.say[x.lang]}` : r;
+  },
+  "heli.taskStop": async (_a, x) => {
+    const was = x.camera.heliNow()?.task?.id;
+    const r = await ask(x, { action: "task_stop" }, (h) => !h.task);
+    const T = was && !x.camera.heliNow()?.task ? HELI_TASKS.find((q) => q.id === was) : null;
+    return T ? T.title[x.lang] : r;
+  },
   "heli.relaunch": (_a, x) => ask(x, { action: "relaunch" }, (h) => !h.lost),
   "heli.release": (_a, x) => x.tool("flight_action", { action: "release" }),
 };

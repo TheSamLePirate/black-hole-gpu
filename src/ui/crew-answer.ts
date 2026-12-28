@@ -1,5 +1,20 @@
 // An answer of the game's read for the crew (out of ui/crew-exec.ts as it was): its words, whether it says no, its figures.
 
+import { type Lang, translateTo } from "../i18n";
+
+/** an answer of the game's in a console's language: a phrase it knows, else its parts — « Attitude held — the stick asks… » is two */
+export function saidIn(msg: string, to: Lang): string {
+  const whole = translateTo(msg, to);
+  if (whole !== msg) return whole;
+  for (const by of [" — ", ". ", " · "])
+    if (msg.includes(by))
+      return msg
+        .split(by)
+        .map((x) => translateTo(x, to))
+        .join(by);
+  return msg;
+}
+
 /** a tool's result, unwrapped from what the game said meanwhile: its value, the game's lines */
 function unwrap(r: unknown): { v: unknown; said: string[] } {
   if (r && typeof r === "object" && "result" in r && "game" in r) {

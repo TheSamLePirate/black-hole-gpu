@@ -3,7 +3,9 @@
 // Version 1 grows only by optional blocks: an older console ignores them, a newer one shows what an older pilot sends.
 import type { MapApproach } from "../world/approach-draw";
 import type { ObcCrewSnapshot } from "../obc/types";
+import { type InstrumentGuide, readGuide } from "./instruments-guide";
 import { type InstrumentHeli, readHeli } from "./instruments-heli";
+import { type InstrumentShuttle, readShuttle } from "./instruments-shuttle";
 import { list, obj, one, str } from "./instruments-shape";
 import { type InstrumentSpace, readSpace } from "./instruments-space";
 import { type PicBlock, readPicBlock } from "./picture";
@@ -223,6 +225,10 @@ export interface InstrumentSnapshot extends InstrumentSpace {
   alerts?: InstrumentAlert[];
   /** the flown helicopter's (absent: another craft) */
   heli?: InstrumentHeli | null;
+  /** the flown Space Shuttle's (absent: another craft) */
+  sts?: InstrumentShuttle | null;
+  /** the autopilot at work as the pilot's own card shows it — its phase, its figures, its graph (null: none; absent: an older pilot) */
+  guide?: InstrumentGuide | null;
   /** the F-35's weapons (the crew's backseater — PLAN-CREW-ACTIONS A5): a fight running, the weapon chosen, the stores
    *  left, the radar's mode, its lock's name */
   arms?: { live: boolean; sel: string; stores: Record<string, number>; mode: string; lock: string } | null;
@@ -785,6 +791,8 @@ export function readInstruments(x: unknown): InstrumentSnapshot | null {
       : [],
     ...(Array.isArray(x.alerts) ? { alerts: readAlerts(x.alerts) } : {}),
     ...(x.heli !== undefined ? { heli: readHeli(x.heli) } : {}),
+    ...(x.sts !== undefined ? { sts: readShuttle(x.sts) } : {}),
+    ...(x.guide !== undefined ? { guide: x.guide === null ? null : readGuide(x.guide) } : {}),
     ...(record(x.obc)
       ? {
           obc: {

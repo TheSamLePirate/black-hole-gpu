@@ -13,7 +13,9 @@ export function cellColour(v: number): string {
   return C.green;
 }
 
-/** why it will not arm, in words (drone/fc/arming.ts ARMING_DISABLED: the firmware's flags) */
+/** the firmware's short names of its flags (drone/fc/arming.ts ARMING_DISABLED_NAMES), as its long ones */
+const SHORT: Record<string, string> = { RXLOSS: "RX_FAILSAFE", BOOTGRACE: "BOOT_GRACE_TIME", ARMSWITCH: "ARM_SWITCH" };
+/** why it will not arm, in words (ARMING_DISABLED: the firmware's flags) */
 const WHY: Record<string, [string, string]> = {
   RX_FAILSAFE: ["liaison radio perdue", "radio link lost"],
   NOT_DISARMED: ["interrupteur d’armement déjà mis à l’allumage", "arm switch already on at power-up"],
@@ -23,7 +25,10 @@ const WHY: Record<string, [string, string]> = {
   CRASHFLIP: ["mode retournement", "crash-flip mode"],
   ARM_SWITCH: ["interrupteur d’armement à remettre à zéro", "arm switch to be reset"],
 };
-export const armingWhy = (k: string) => (WHY[k] ? L(...WHY[k]) : k.replaceAll("_", " ").toLowerCase());
+export const armingWhy = (k: string) => {
+  const w = WHY[SHORT[k] ?? k];
+  return w ? L(...w) : k.replaceAll("_", " ").toLowerCase();
+};
 
 /** The time armed as m:ss. */
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;

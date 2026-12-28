@@ -8,8 +8,14 @@ import type { CrewView, TileKey } from "./profile";
 /** The consoles' kinds: an aeroplane's tactical one, a spacecraft's flight computer, a helicopter's, a drone's. */
 export type CrewProfile = "jet" | "space" | "heli" | "drone";
 
+/** the parts of the console loaded with a craft (craft/index.ts) */
+export type PartId = "heli" | "shuttle";
+
 export interface CraftConsole {
   profile: CrewProfile;
+  /** its own part, and the views under which stands that part's panel of orders (else: its profile's) */
+  part?: PartId;
+  own?: readonly CrewView[];
   /** its views, in their order: the first opened when nothing else says */
   views: readonly CrewView[];
   tiles: readonly TileKey[];
@@ -17,11 +23,27 @@ export interface CraftConsole {
 
 const JET: CraftConsole = {
   profile: "jet",
-  views: ["air", "command", "pfd", "nd", "approach", "v3d", "radar", "map", "globe", "dash", "plan", "schematic", "telemetry", "obc"],
+  views: [
+    "air",
+    "command",
+    "pfd",
+    "nd",
+    "approach",
+    "guide",
+    "v3d",
+    "radar",
+    "map",
+    "globe",
+    "dash",
+    "plan",
+    "schematic",
+    "telemetry",
+    "obc",
+  ],
   tiles: ["alt", "speed", "vz", "mach", "g", "hdg", "fuel", "agl"],
 };
 const SPACE_VIEWS: readonly CrewView[] = [
-  ...(["sdash", "orbit", "system", "navball", "dock", "budget", "eecom", "timeline", "rel", "ground"] as const),
+  ...(["sdash", "guide", "orbit", "system", "navball", "dock", "budget", "eecom", "timeline", "rel", "ground"] as const),
   ...(["globe", "telemetry", "command", "obc"] as const),
 ];
 const SPACE: CraftConsole = {
@@ -34,6 +56,8 @@ const after = (v: CrewView, ...more: CrewView[]): CrewView[] => SPACE_VIEWS.flat
 // (a helicopter's: no orbit, no radar, no instrument approach — the game gives it none)
 const HELI: CraftConsole = {
   profile: "heli",
+  part: "heli",
+  own: ["pfd", "hover", "nd", "map", "schematic", "plan"],
   views: ["pfd", "hover", "nd", "map", "schematic", "plan", "globe", "telemetry", "command", "obc"],
   tiles: ["agl", "speed", "gs", "vz", "torque", "nr", "fuel", "alt"],
 };
@@ -64,11 +88,22 @@ export const CRAFT_CONSOLES: Record<VesselId, CraftConsole> = {
   // (it never lands: no descent; its ring's turn)
   endurance: { ...SPACE, tiles: ["dv", "prop", "pe", "ap", "period", "ring", "dtau", "link"] },
   // (it glides: no powered descent)
-  shuttle: { ...SPACE, views: after("ground", "pfd", "nd", "map") },
+  shuttle: {
+    ...SPACE,
+    part: "shuttle",
+    own: ["launch", "arm", "eecom", "entry"],
+    views: [
+      ...(["sdash", "launch", "guide", "orbit", "system", "navball", "dock", "arm", "eecom", "entry", "pfd", "nd", "map"] as const),
+      ...(["budget", "timeline", "ground", "rel", "globe", "telemetry", "command", "obc"] as const),
+    ],
+  },
   h145: HELI,
   ec130: HELI,
   drone: PLAIN.drone,
 };
+
+/** The console of the craft followed: its own line, else its kind's plain one. */
+export const consoleFor = (p: CrewProfile, id: string | null | undefined): CraftConsole => consoleOf(id) ?? PLAIN[p];
 
 /** A craft's console, by its id (null: not one of ours). */
 export const consoleOf = (id: string | null | undefined): CraftConsole | null =>

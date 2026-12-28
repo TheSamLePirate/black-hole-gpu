@@ -37,8 +37,12 @@ export interface CraftPart {
   /** its Systems view's cards, its flight display's annunciator */
   cards?(p: Pen, sc: Scene): Card[];
   fma?(sc: Scene): [string, string, string][];
+  /** how high a view of its own needs to be for a width: it scrolls when that is more than its room */
+  tall?: Partial<Record<CrewView, (w: number, sc: Scene) => number>>;
   /** its own views, drawn */
   views?: Partial<Record<CrewView, (p: Pen, r: Rect, sc: Scene) => void>>;
+  /** boxes of its own put first in the flight computer (a spacecraft's): by their name */
+  pops?(h: PanelHost): Record<string, HTMLElement>;
   /** its panel of orders under a view (null: none there), and what it changes by itself (4 Hz); its signature: built again when it changes */
   panel?(h: PanelHost, view: CrewView): { sig: string; build(): HTMLElement[]; sync?(): void } | null;
 }

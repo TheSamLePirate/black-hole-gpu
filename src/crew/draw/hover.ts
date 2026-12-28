@@ -14,6 +14,12 @@ export const byNose = (e: number, n: number, heading: number): [number, number] 
   e * Math.sin(heading) + n * Math.cos(heading),
 ];
 
+/** a speed over the ground in the hover: its tenth, under ten */
+const slow = (sc: Scene, v: number) => {
+  const x = sc.u.spd(v);
+  return x < 10 ? `${fmt(x, 1)} ${sc.u.fSpd(0).split(" ").at(-1)}` : sc.u.fSpd(v);
+};
+
 function disc(p: Pen, q: Rect, title: string, rings: number, unit: (k: number) => string) {
   p.panel(q, title, 11);
   const cx = q.x + q.w / 2,
@@ -33,7 +39,7 @@ function disc(p: Pen, q: Rect, title: string, rings: number, unit: (k: number) =
 function drift(p: Pen, q: Rect, sc: Scene, X: InstrumentHeli) {
   const v = Math.hypot(X.ahead, X.right);
   const most = scaleFor(v * 1.05, [2, 5, 10, 20, 50, 100]);
-  const { cx, cy, R } = disc(p, q, L("DÉRIVE AU SOL", "DRIFT"), 2, (k) => sc.u.fSpd((most * k) / 2));
+  const { cx, cy, R } = disc(p, q, L("DÉRIVE AU SOL", "DRIFT"), 2, (k) => slow(sc, (most * k) / 2));
   const wind = sc.snap?.flight?.wind;
   const hdg = sc.s.hdg;
   if (wind && wind.spd > 0.5 && Number.isFinite(hdg)) {
@@ -56,7 +62,7 @@ function drift(p: Pen, q: Rect, sc: Scene, X: InstrumentHeli) {
     p.circle(x, y, 5);
     p.fill(C.magenta);
   }
-  const held = X.holds?.place ? L("PLACE TENUE", "PLACE HELD") : sc.u.fSpd(v);
+  const held = X.holds?.place ? L("PLACE TENUE", "PLACE HELD") : slow(sc, v);
   p.text(held, q.x + q.w - 12, q.y + q.h - 10, { col: X.holds?.place ? C.green : C.white, size: 13, align: "right", weight: 700 });
   // (its parts, sideways and ahead: what the winchman calls)
   const say = (x: number, a: string, b: string) => (Math.abs(x) < 0.15 ? "" : `${x > 0 ? a : b} ${fmt(Math.abs(sc.u.spd(x)), 1)}`);
@@ -83,7 +89,7 @@ function under(p: Pen, q: Rect, sc: Scene, X: InstrumentHeli) {
     : [];
   const far = Math.max(at ? Math.hypot(...at) : 0, ...lying.map((o) => Math.hypot(...o.at)).filter((d) => d < 100), 4);
   const most = scaleFor(far * 1.05, [5, 10, 20, 50, 100]);
-  const { cx, cy, R } = disc(p, q, L("SOUS L’APPAREIL", "BELOW"), 2, (k) => sc.u.fLen((most * k) / 2, 0));
+  const { cx, cy, R } = disc(p, q, L("SOUS L’APPAREIL", "BELOW"), 2, (k) => sc.u.fLen((most * k) / 2, most < 10 ? 1 : 0));
   p.c.save();
   p.c.translate(cx, cy);
   p.craft("heli", Math.min(26, R * 0.32), "#5f7886", "#000");

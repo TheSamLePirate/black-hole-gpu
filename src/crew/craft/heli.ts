@@ -282,9 +282,16 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
   const sw = h("div", "mcp-sw");
   const steady = host.act(L("STABILISER", "STEADY"), "heli.fly", { to: "recover" }, "heli-recover");
   steady.classList.add("mcp-ga");
-  sw.append(steady, ...order.map((k) => boxes[k]!), host.act(L("Tout relâcher", "Release all"), "heli.release", {}, "heli-release"));
+  // (« hold all » beside it where the selectors stand)
+  const flown = view !== "schematic" && view !== "plan";
+  sw.append(
+    steady,
+    ...(flown ? [all] : []),
+    ...order.map((k) => boxes[k]!),
+    host.act(L("Tout relâcher", "Release all"), "heli.release", {}, "heli-release"),
+  );
   // (the selectors where its flight is watched; its machine's and its plan's views keep their room)
-  return view === "schematic" || view === "plan" ? [sw] : [sw, row, all];
+  return flown ? [sw, row] : [sw];
 }
 
 function sync(host: PanelHost) {

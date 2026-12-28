@@ -100,21 +100,35 @@ test("each craft its line: its kind's console, its views once each, its tiles", 
 });
 
 /** the panels that are a kind of craft's own */
-const OWN: Record<CrewProfile, PanelKind[]> = { jet: ["jet", "a320", "jsys", "arms"], space: ["space", "jet"], heli: ["craft"], drone: [] };
+const OWN: Record<CrewProfile, PanelKind[]> = {
+  jet: ["jet", "a320", "jsys", "arms"],
+  space: ["space", "jet", "craft"],
+  heli: ["craft"],
+  drone: [],
+};
 /** a panel under a view that is another craft's */
 const foreign = (panel: typeof panelOf, s: InstrumentSnapshot) => {
   const p = profileOf(s);
   return craftViews(p, s.craft).filter((v: CrewView) => {
     const k = panel(p, v, s);
+    // (« craft »: the part's own, under the views its line gives it and no other)
+    if (k === "craft") return !consoleOf(s.craft?.id)?.own?.includes(v);
     return k !== null && !(OWN[p].includes(k) && !(k === "jet" && p === "space" && s.craft?.id !== "ranger"));
   });
 };
 test("a view that is a craft's own part has that part to draw it", async () => {
   // (the views main.ts's switch does not draw: craft/)
-  const parted: [CrewProfile, CrewView][] = [["heli", "hover"]];
-  for (const [p, v] of parted) {
-    expect(IDS.some((id) => CRAFT_CONSOLES[id].profile === p && CRAFT_CONSOLES[id].views.includes(v))).toBe(true);
-    expect((await PARTS[p]!()).part.views?.[v]).toBeFunction();
+  const parted: CrewView[] = ["hover", "launch", "entry", "arm"];
+  for (const v of parted) expect(IDS.some((id) => CRAFT_CONSOLES[id].views.includes(v))).toBe(true);
+  for (const id of IDS) {
+    const c = CRAFT_CONSOLES[id];
+    const part = c.part ? (await PARTS[c.part]()).part : null;
+    for (const v of c.views.filter((x) => parted.includes(x))) expect(part?.views?.[v]).toBeFunction();
+    // (a view said to have the part's own panel: the part has one there; it is one of the craft's views)
+    for (const v of c.own ?? []) {
+      expect(c.views).toContain(v);
+      expect(part?.panel?.({ snap: () => null } as never, v)).toBeTruthy();
+    }
   }
 });
 /** the console before 28 Dec 2026: anything that is not a spacecraft alone is an aeroplane */

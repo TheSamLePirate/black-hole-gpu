@@ -778,12 +778,19 @@ dialog input {
 #notice:empty {
   display: none;
 }
-/* (a phone: over the tabs, never over the tiles nor the view's title) */
-@media (max-width: 700px) {
+/* (never over the tiles nor the view's title: over the tabs; on a tablet in the header's room) */
+@media (max-width: 999px) {
   #notice {
     top: auto;
     bottom: calc(150px + var(--safe-b));
     width: max-content;
+  }
+}
+@media (min-width: 1000px) {
+  #notice {
+    top: 8px;
+    left: 57%;
+    max-width: 400px;
   }
 }
 [hidden] {
@@ -833,7 +840,7 @@ dialog input {
 /* ---- desktop: the views as a rail, the crew beside */
 @media (min-width: 1100px) {
   body {
-    grid-template-areas: "head head" "alerts alerts" "nav main" "nav radio";
+    grid-template-areas: "head head" "nav alerts" "nav main" "nav radio";
     grid-template-columns: 92px minmax(0, 1fr);
   }
   #views {
@@ -993,7 +1000,7 @@ dialog input {
 @media (max-height: 520px) and (orientation: landscape) {
   body {
     min-height: 300px;
-    grid-template-areas: "head head head" "alerts alerts alerts" "nav main radio";
+    grid-template-areas: "head head head" "nav alerts radio" "nav main radio";
     grid-template-columns: 74px minmax(0, 1fr) 168px;
     grid-template-rows: auto auto minmax(0, 1fr);
   }
@@ -2067,6 +2074,7 @@ body[data-profile="jet"] .profile-badge {
 }
 .heli-knobs {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  flex-basis: 640px;
 }
 .knob-free {
   min-height: 36px;

@@ -39,10 +39,19 @@ describe.skipIf(!E2E)("crew — a helicopter worked from the console", () => {
     expect(r.ok).toBe(true);
   };
   const of = (group: string, k: number) => `#mcp [aria-label="${group}"] button:nth-of-type(${k})`;
-  const air = async (h: number, speed: number) => {
-    const at = await app.js<{ lat: number; lon: number }>(`(({ lat, lon }) => ({ lat, lon }))(${now})`);
-    expect(await app.js<string | null>(`__bh.heli.air({ lat: ${at.lat}, lon: ${at.lon}, h: ${h}, hdg: 90, speed: ${speed} })`)).toBeNull();
+  /** in the air `up` over the ground here (asked over the ellipsoid: the sea's height apart, set right by its own height) */
+  const air = async (up: number, speed: number) => {
+    const at = await app.js<{ lat: number; lon: number; g: number }>(
+      `(() => { const h = ${now}; return { lat: h.lat, lon: h.lon, g: __bh.camera.geoNow().alt - h.agl }; })()`,
+    );
+    let h = at.g + up;
+    for (let k = 0; k < 2; k++) {
+      expect(await app.js<string | null>(`__bh.heli.air({ lat: ${at.lat}, lon: ${at.lon}, h: ${h}, hdg: 90, speed: ${speed} })`)).toBeNull();
+      await Bun.sleep(150);
+      h += up - (await app.js<number>(`${now}.agl`));
+    }
     await app.waitFor(own("!s.heli.onGround"), 15_000);
+    console.log(`  à ${(await app.js<number>(`${now}.agl`)).toFixed(0)} m du sol`);
   };
 
   beforeAll(async () => {
@@ -70,7 +79,17 @@ describe.skipIf(!E2E)("crew — a helicopter worked from the console", () => {
   test("on the ground: taken off by itself, steadied; an exercise shown", async () => {
     await app.step("au sol");
     await view("pfd");
-    await order("#heli-takeoff");
+    // (the ground under it still loading: the game says so, and the console with it)
+    const until = Date.now() + 60_000;
+    for (;;) {
+      await crew.openPop("#heli-takeoff");
+      const r = await crew.order("#heli-takeoff");
+      console.log(`  ${r.ok ? "✓" : "✗"} ${r.what} — ${r.msg}`);
+      if (r.ok) break;
+      expect(r.msg).toMatch(/attend que le sol/);
+      expect(Date.now()).toBeLessThan(until);
+      await Bun.sleep(1500);
+    }
     await app.waitFor(`!${now}.onGround && ${now}.agl > 5`, 40_000);
     await shot("1-decolle");
     await order("#heli-recover");
@@ -93,6 +112,9 @@ describe.skipIf(!E2E)("crew — a helicopter worked from the console", () => {
     await order(of("Projecteur", 1));
     await order(of("Portes", 1));
     await app.waitFor(own("s.heli.search && s.heli.doors > 0.5"), 15_000);
+    // (the hook: still, under 15 m — its refusal higher in the game's own words)
+    expect((await order("#heli-hook-crate", false)).msg).toMatch(/sous 15 m/);
+    await air(10, 0);
     await order("#heli-hook-crate");
     await app.waitFor(own(`s.heli.line?.from === "hook"`), 8000);
     await Bun.sleep(700);
@@ -154,6 +176,7 @@ describe.skipIf(!E2E)("crew — a helicopter worked from the console", () => {
     await order(`#${id}`);
     await app.waitFor(own(`s.heli.task && "heli-task-" + s.heli.task.id === ${JSON.stringify(id)}`), 15_000);
     await view("hover");
+    expect(await crew.js<string>(`document.querySelector("#views .active").dataset.view`)).toBe("hover");
     await shot("7-exercice");
     await order("#heli-task-stop");
   }, 180_000);
