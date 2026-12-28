@@ -7,11 +7,13 @@
 //   bun scripts/test-parts.ts 3/8 --list       its files only
 //   bun scripts/test-parts.ts 1/4 --explorers  the explorers alone (.github/workflows/proofs.yml)
 //   TESTS_LATER='["x-explore.test.ts"]' …      those explorers left out: the change does not touch them (scripts/gate.ts)
-//   bun scripts/test-parts.ts --learn <dir>    the times read again from a run's junit files (its artifacts: `gh run download`)
+//   bun scripts/test-parts.ts --learn          the times read again from main's last green runs (gh); or from their folders, named
+//   bun scripts/test-parts.ts --pieces <file>  its long tests run apart, to see whether they stand alone (APART)
 //
 // The files are Bun's (every *.test.ts of the tree), each in exactly one part (tests/test-parts.test.ts); a file with no known
 // time counts for `UNKNOWN`, so a new test needs nothing written here.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpus, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EXPLORERS } from "../src/verify/explorers";
 
@@ -28,9 +30,12 @@ export const testFiles = (root = ROOT) =>
     .filter((f) => !/(^|\/)(node_modules|remote-results|_site)\//.test(f))
     .sort();
 
+/** Files that run several processes of their own: what they take from a machine, in times their duration. */
+export const HEAVY: Record<string, number> = { "tests/verify/flight-explore.test.ts": 3 };
+
 /** The files dealt in `n` parts: the longest first, each to the part with the least to do; a part's own, the longest first. */
 export function deal(files: string[], times: Record<string, number>, n: number): string[][] {
-  const of = (f: string) => times[f] ?? UNKNOWN;
+  const of = (f: string) => (times[f] ?? UNKNOWN) * (HEAVY[f] ?? 1);
   const parts = Array.from({ length: n }, () => ({ files: [] as string[], s: 0 }));
   for (const f of [...files].sort((a, b) => of(b) - of(a) || (a < b ? -1 : 1))) {
     const p = parts.reduce((least, x) => (x.s < least.s ? x : least));
@@ -38,6 +43,122 @@ export function deal(files: string[], times: Record<string, number>, n: number):
     p.s += of(f);
   }
   return parts.map((p) => p.files);
+}
+
+/** [s]: a file this long is run by itself; the shorter ones by batches of about as much */
+export const ALONE = 20;
+
+/**
+ * Files whose tests do not know each other: their long tests are run apart, side by side. A file enters here once its pieces have passed
+ * alone (`bun scripts/test-parts.ts --pieces <file>`).
+ */
+export const APART = new Set<string>([
+  "tests/a320-approach-join.test.ts",
+  "tests/a320-published-arrival.test.ts",
+  "tests/entry.test.ts",
+  "tests/shuttle-auto.test.ts",
+  "tests/shuttle-docking.test.ts",
+  "tests/shuttle-return.test.ts",
+  "tests/shuttle-school.test.ts",
+
+  "tests/verify/drone-explore.test.ts",
+  "tests/verify/flight-orders-explore.test.ts",
+  "tests/verify/heli-explore.test.ts",
+  "tests/verify/orbiter-explore.test.ts",
+  "tests/verify/shuttle-arm-explore.test.ts",
+  "tests/verify/shuttle-dock-explore.test.ts",
+]);
+
+/**
+ * Long tests that a later one of their file judges: never run apart from it. drone-explore's coverage reads the steps DSIM-1…5 walked —
+ * cut from them, it failed on the CI's trial of 28 Dec 2026 (run 52352942678); every other file explored the same states as whole.
+ */
+export const TOGETHER: Record<string, RegExp> = { "tests/verify/drone-explore.test.ts": /^DSIM-1…5/ };
+
+/** What a worker runs: files, or one file's tests picked by name (`-t`). */
+export interface Run {
+  files: string[];
+  only?: string;
+  /** [s], as far as known */
+  s: number;
+}
+
+const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+
+/**
+ * A file's long tests each in its run, then all the others — those not known yet among them: the last run takes whatever the first do not
+ * name, so a test added or renamed is never lost. Two tests of one name go together.
+ */
+export function pieces(file: string, tests: Record<string, number>, whole: number): Run[] {
+  const long = Object.entries(tests)
+    .filter(([name]) => !TOGETHER[file]?.test(name))
+    .sort((a, b) => b[1] - a[1]);
+  if (!long.length) return [{ files: [file], s: whole }];
+  const rest = Math.max(1, whole - long.reduce((s, [, t]) => s + t, 0));
+  return [
+    ...long.map(([name, s]) => ({ files: [file], only: `(?:^| )${literal(name)}$`, s })),
+    { files: [file], only: `^(?!(?:.* )?(?:${long.map(([name]) => literal(name)).join("|")})$)`, s: rest },
+  ];
+}
+
+/**
+ * A machine's part as the runs its workers take one after the other, the longest first. Bun's own --parallel starts the files by name:
+ * the longest of all, `verify/shuttle-…`, began last and ended alone — 16 min on that machine, 7 to 12 on the seven others (28 Dec 2026).
+ */
+export function runsOf(files: string[], times: Record<string, number>, tests: Record<string, Record<string, number>> = {}): Run[] {
+  const of = (f: string) => times[f] ?? UNKNOWN;
+  const sorted = [...files].sort((a, b) => of(b) - of(a) || (a < b ? -1 : 1));
+  const out: Run[] = sorted.filter((f) => of(f) >= ALONE).flatMap((f) => pieces(f, APART.has(f) ? (tests[f] ?? {}) : {}, of(f)));
+  let batch: Run | null = null;
+  for (const f of sorted.filter((x) => of(x) < ALONE)) {
+    if (!batch || batch.s + of(f) > ALONE) out.push((batch = { files: [], s: 0 }));
+    batch.files.push(f);
+    batch.s += of(f);
+  }
+  return out.sort((a, b) => b.s - a.s);
+}
+
+/** The runs done by `workers` at a time, in their order; the output of each said whole at its end. Those that failed. */
+export async function runAll(
+  runs: Pick<Run, "files" | "only">[],
+  flags: string[],
+  workers: number,
+  cwd = ROOT,
+): Promise<Pick<Run, "files" | "only">[]> {
+  const failed: Pick<Run, "files" | "only">[] = [];
+  let next = 0;
+  let done = 0;
+  const worker = async () => {
+    while (next < runs.length) {
+      const i = next++;
+      const t0 = performance.now();
+      // (each file in its own world, as under --parallel: --parallel=1 is that, one at a time; its own report)
+      const own = flags.map((a) =>
+        a === "--parallel" ? "--parallel=1" : a.startsWith("--reporter-outfile=") ? a.replace(/(\.xml)?$/, `-${i + 1}.xml`) : a,
+      );
+      // (« ./ »: a path, not a filter — a filter would take every file whose name contains it)
+      const { files, only } = runs[i]!;
+      const p = Bun.spawn(["bun", "test", ...own, ...(only ? ["-t", only] : []), ...files.map((f) => `./${f}`)], {
+        cwd,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      const [out, err, exit] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+      // (a test of that name no longer there: it is in the file's last run, under its new one)
+      const gone = !!only && /matched 0 tests/.test(out + err) && !/^\(fail\)|^# Unhandled/m.test(out + err);
+      const code = gone ? 0 : exit;
+      if (code) failed.push(runs[i]!);
+      const what = (files.length === 1 ? files[0] : `${files.length} files from ${files[0]}`) + (only ? ` -t '${only}'` : "");
+      console.log(
+        `\n──── ${++done}/${runs.length} ${code ? "✗" : "✓"} ${what}, ${((performance.now() - t0) / 1000).toFixed(0)} s\n${out}${err}`,
+      );
+      if (code) for (const l of new Set(`${out}\n${err}`.match(/^\(fail\) .*$/gm) ?? [])) said.push(l);
+    }
+  };
+  const said: string[] = [];
+  await Promise.all(Array.from({ length: Math.min(workers, runs.length) }, worker));
+  if (failed.length)
+    console.log(`\n${failed.length} of ${runs.length} runs failed:\n${said.join("\n") || failed.flatMap((r) => r.files).join("\n")}`);
+  return failed;
 }
 
 const EXPLORER_FILES = new Set(EXPLORERS.map((e) => `tests/verify/${e.file}`));
@@ -52,18 +173,57 @@ export function chosen(files: string[], o: { explorers?: boolean; later?: string
 export const knownTimes = (): Record<string, number> =>
   existsSync(join(ROOT, TIMES)) ? (JSON.parse(readFileSync(join(ROOT, TIMES), "utf8")).seconds as Record<string, number>) : {};
 
+/** The long tests of the files run apart (APART), by name [s], the last time the CI's reports were read. */
+export const longTests = (): Record<string, Record<string, number>> =>
+  existsSync(join(ROOT, TIMES)) ? (JSON.parse(readFileSync(join(ROOT, TIMES), "utf8")).tests ?? {}) : {};
+
 /** The seconds of the longest test of each file, the last time the CI's reports were read. */
 export const longestTests = (): Record<string, number> =>
   existsSync(join(ROOT, TIMES)) ? ((JSON.parse(readFileSync(join(ROOT, TIMES), "utf8")).longest ?? {}) as Record<string, number>) : {};
 
-/** The seconds of each file in a junit report: its tests' (a suite's own time is 0 in a `--parallel` run, but its first level's). */
-export function junitTimes(xml: string, join = (a: number, b: number) => a + b): Record<string, number> {
-  const out: Record<string, number> = {};
+const plain = (s: string) =>
+  s.replace(/&(lt|gt|quot|apos|amp);/g, (_, e: string) => ({ lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" })[e]!);
+
+/** A junit report's tests: the seconds of each, by file and by name (two of one name together), added to `into`. */
+export function testTimes(xml: string, into: Record<string, Record<string, number>> = {}): Record<string, Record<string, number>> {
   for (const [, attrs] of xml.matchAll(/<testcase\b([^>]*)>/g)) {
-    const file = / file="([^"]*)"/.exec(attrs!)?.[1];
-    if (file) out[file] = join(out[file] ?? 0, Number(/ time="([^"]*)"/.exec(attrs!)?.[1] ?? 0));
+    const a = (k: string) => plain(new RegExp(` ${k}="([^"]*)"`).exec(attrs!)?.[1] ?? "");
+    if (!a("file")) continue;
+    const by = (into[a("file")] ??= {});
+    by[a("name")] = (by[a("name")] ?? 0) + Number(a("time") || 0);
   }
-  return out;
+  return into;
+}
+
+/** The reports of main's last green runs, brought by gh: the proofs first (every explorer), then the site's (its times win). */
+function lastRuns(): string[] {
+  const gh = (...args: string[]) => {
+    const p = Bun.spawnSync(["gh", ...args], { cwd: ROOT, stdout: "pipe", stderr: "inherit" });
+    if (p.exitCode) throw new Error(`gh ${args.join(" ")}: exit ${p.exitCode}`);
+    return p.stdout.toString().trim();
+  };
+  return ["proofs.yml", "pages.yml"].flatMap((w) => {
+    const id = gh(
+      "run",
+      "list",
+      "--workflow",
+      w,
+      "--branch",
+      "main",
+      "--status",
+      "success",
+      "--limit",
+      "1",
+      "--json",
+      "databaseId",
+      "-q",
+      ".[0].databaseId",
+    );
+    if (!id) return [];
+    const dir = mkdtempSync(join(tmpdir(), "junit-"));
+    gh("run", "download", id, "-p", "junit-*", "-D", dir);
+    return [dir];
+  });
 }
 
 if (import.meta.main) {
@@ -71,34 +231,57 @@ if (import.meta.main) {
   const explorers = given.includes("--explorers");
   const rest = given.filter((a) => a !== "--explorers");
   if (first === "--learn") {
-    const dir = resolve(rest[0]!);
+    const dirs = rest.length ? rest.map((d) => resolve(d)) : lastRuns();
     // (a run no longer proves every explorer — scripts/gate.ts —: the times it does not have are kept, for the files that still exist)
     const here = new Set(testFiles());
-    const still = (r: Record<string, number>) => Object.fromEntries(Object.entries(r).filter(([f]) => here.has(f)));
+    const still = <T>(r: Record<string, T>) => Object.fromEntries(Object.entries(r).filter(([f]) => here.has(f)));
     const seconds = still(knownTimes());
     const longest = still(longestTests());
+    const tests = still(longTests());
     let read = 0;
-    for (const f of new Bun.Glob("**/*.xml").scanSync({ cwd: dir })) {
-      const xml = readFileSync(join(dir, f), "utf8");
-      const most = junitTimes(xml, Math.max);
-      for (const [file, s] of Object.entries(junitTimes(xml))) {
-        delete seconds[file];
-        delete longest[file];
+    for (const dir of dirs) {
+      // (one run's reports put together first: a file's tests may be in several)
+      const run: Record<string, Record<string, number>> = {};
+      for (const f of new Bun.Glob("**/*.xml").scanSync({ cwd: dir })) testTimes(readFileSync(join(dir, f), "utf8"), run);
+      for (const [file, by] of Object.entries(run)) {
+        if (!here.has(file)) continue;
+        for (const r of [seconds, longest, tests]) delete r[file];
+        const s = Object.values(by).reduce((x, y) => x + y, 0);
         if (s < KEPT) continue;
         seconds[file] = Math.round(s);
-        longest[file] = Math.round(most[file]!);
+        longest[file] = Math.round(Math.max(...Object.values(by)));
+        const long = Object.entries(by).filter(([, t]) => t >= ALONE);
+        if (APART.has(file) && long.length) tests[file] = Object.fromEntries(long.map(([name, t]) => [name, Math.round(t)]));
         read++;
       }
     }
-    if (!read) throw new Error(`no junit file with a time in ${dir}`);
+    if (!read) throw new Error(`no junit file with a time in ${dirs.join(", ")}`);
     const byTime = (r: Record<string, number>) => Object.fromEntries(Object.entries(r).sort((a, b) => b[1] - a[1]));
     const sorted = byTime(seconds);
     writeFileSync(
       join(ROOT, TIMES),
-      `${JSON.stringify({ note: "scripts/test-parts.ts --learn", date: new Date().toISOString(), seconds: sorted, longest: byTime(longest) }, null, 1)}\n`,
+      `${JSON.stringify({ note: "scripts/test-parts.ts --learn", date: new Date().toISOString(), seconds: sorted, longest: byTime(longest), tests }, null, 1)}\n`,
     );
     console.log(`${Object.keys(sorted).length} files of ${KEPT} s and more → ${TIMES}`);
     process.exit(0);
+  }
+  if (first === "--pieces") {
+    // (a file tried apart, before it enters APART: --pieces <file> <its long tests' shortest time, 20 s by default>)
+    const file = rest[0]!;
+    const xml = join(mkdtempSync(join(tmpdir(), "pieces-")), "whole.xml");
+    const known = longTests()[file];
+    if (!known) {
+      console.log(`${file}: its tests timed first, whole`);
+      await runAll([{ files: [file] }], ["--parallel", "--timeout", "1800000", "--reporter=junit", `--reporter-outfile=${xml}`], 1);
+    }
+    const by = known ?? testTimes(readFileSync(xml.replace(".xml", "-1.xml"), "utf8"))[file] ?? {};
+    const long = Object.fromEntries(Object.entries(by).filter(([, t]) => t >= Number(rest[1] ?? ALONE)));
+    const runs = pieces(
+      file,
+      long,
+      Object.values(by).reduce((x, y) => x + y, 0),
+    );
+    process.exit((await runAll(runs, ["--parallel", "--timeout", "1800000"], 4)).length ? 1 : 0);
   }
   const [k, n] = (first ?? "").split("/").map(Number) as [number, number];
   if (!(k >= 1 && k <= n)) throw new Error("bun scripts/test-parts.ts <k>/<n> [bun test's flags]");
@@ -112,7 +295,6 @@ if (import.meta.main) {
     for (const f of files) console.log(`  ${f}`);
     process.exit(0);
   }
-  // (« ./ »: a path, not a filter — a filter would take every file whose name contains it)
-  const p = Bun.spawn(["bun", "test", ...rest, ...files.map((f) => `./${f}`)], { cwd: ROOT, stdio: ["inherit", "inherit", "inherit"] });
-  process.exit(await p.exited);
+  const failed = await runAll(runsOf(files, times, longTests()), rest, cpus().length);
+  process.exitCode = failed.length ? 1 : 0;
 }
