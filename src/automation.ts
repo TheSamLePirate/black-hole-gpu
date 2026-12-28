@@ -1988,7 +1988,7 @@ export function installBh(c: BhContext) {
         openConsole: () => obc.openConsole(),
         closeConsole: () => obc.closeConsole(),
         toggleConsole: () => obc.toggleConsole(),
-        runScript: (name: string) => obc.runScript(name),
+        runScript: (name: string) => obc.runScript(name, "pilot"),
         installToolchain: (profile: Parameters<typeof obc.installToolchain>[0]) => obc.installToolchain(profile),
         setWispUrl: (url: string) => obc.setWispUrl(url),
         testWisp: (url?: string) => obc.testWisp(url),

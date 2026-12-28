@@ -578,8 +578,8 @@ export class ObcMachineManager {
     toolsTop.append(
       mkBtn(t("Install All Core (7)"), () => void this.runtime.installToolchain("all"), { cls: "on", testid: "obc-mgr-install-all" }),
       mkBtn("+Rust (rustc+cargo)", () => void this.runtime.installToolchain("rust"), { testid: "obc-mgr-install-rust" }),
-      mkBtn(tf("Run {0}", "obc-diag"), () => void this.runtime.runScript("diag"), { testid: "obc-mgr-run-diag" }),
-      mkBtn(tf("Open {0}", "bh-tui"), () => void this.runtime.runScript("bh-tui"), { testid: "obc-mgr-run-bhtui" }),
+      mkBtn(tf("Run {0}", "obc-diag"), () => void this.runtime.runScript("diag", "pilot"), { testid: "obc-mgr-run-diag" }),
+      mkBtn(tf("Open {0}", "bh-tui"), () => void this.runtime.runScript("bh-tui", "pilot"), { testid: "obc-mgr-run-bhtui" }),
     );
     this.toolGridEl = document.createElement("div");
     this.toolGridEl.className = "obc-tool-grid";

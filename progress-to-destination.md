@@ -23787,3 +23787,15 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   envoyé avant d'être jouée ([manifest.ts](scripts/lib/manifest.ts)) ; un écart fait refaire l'envoi.
 - **Preuves** : [remote-send.test.ts](tests/remote-send.test.ts) (neuf processus dont un tué en tenant le verrou ; un fichier absent, une autre version, vus ; le même arbre, rien) ; un envoi réel au mini.
 - **Limites** : la comparaison porte sur la présence et la taille, pas sur le contenu. Le PC Windows, retiré, ne l'a pas.
+
+### 2026-12-28 19:00 UTC — Ordinateur de bord Linux : des droits de trop retirés (`fix/obc-droits`)
+
+- **Contribution à la destination** (§19 expérience complète) : jouer à plusieurs et installer un programme dans le Linux du jeu sans donner la main sur ce qui est au joueur.
+- **Réalisé** :
+  - par Crew (`cfg.obc`) et le canal `kerr-obc`, seulement les programmes du catalogue ; avant, jusqu'à 32 caractères de commande libre dans la machine du pilote ;
+  - le code invité n'atteint plus, par aucun objet, la mémoire de TARS, le réseau, les sources ni les parties sauvegardées ; il n'écrit plus les réglages de TARS et du réseau, n'ouvre et ne quitte plus une salle ([src/obc/bh-rpc.ts](src/obc/bh-rpc.ts) `PILOT_ONLY`) ;
+  - TARS, après avoir lu un texte venu d'ailleurs (une salle, une carte), ne lance plus de commande du shell ;
+  - page isolée sur GitHub Pages : Chrome refusait tous ses workers, l'en-tête est ajouté à leurs scripts ([src/sw.ts](src/sw.ts)).
+- **Preuves** : [tests/obc-guard.test.ts](tests/obc-guard.test.ts) avec les vrais outils du jeu, chaque outil gardé doit y avoir sa ligne ; six de ses tests échouent sur le code d'avant ; e2e sur le M1 Max : `coi-workers` 3/3, témoin compris, `obc-disk` 4/4 (45 vérifications), `obc` 8/8 (170 vérifications).
+- **Limites** : l'invité peut encore changer les autres réglages du jeu et piloter l'appareil du joueur, c'est voulu ; l'arrêt de ses ordres par ⌫ arrive avec OBC-23.
+- **Suite** : OBC-23 à OBC-26.
