@@ -181,7 +181,9 @@ function orderOf(craft: string, k: SchoolList, x: SchoolItem, how?: (typeof SCHO
   if (craft === "drone") return k === "race" ? ["dr.race", { id: x.id }] : ["dr.lesson", { id: x.id }];
   return ["school.start", { list: k, id: x.id, name: Lp(x.l).slice(0, 80), confirm: true, ...(how ? { how } : {}) }];
 }
-let boxes: { k: SchoolList; box: HTMLElement; sig: string }[] = [];
+let boxes: { k: SchoolList; box: HTMLElement; pop: HTMLElement; sig: string }[] = [];
+/** the exercise under way last seen: a new one closes the list it was begun from, it is what is looked at now */
+let under = "";
 let craftNow = "";
 let shown = new Shown();
 
@@ -196,7 +198,11 @@ function row(host: PanelHost, k: SchoolList, x: SchoolItem): HTMLElement {
     const [act, args] = orderOf(craftNow, k, x, how);
     const b = host.hold(text, act, () => args, `school-${k}-${x.id.replace(/[^\w-]/g, "_")}${how ? `-${how}` : ""}`);
     if (x.lock) b.dataset.held = Lp(x.lock);
-    host.lit(b, () => host.snap()?.exo?.id === x.id && !host.snap()?.exo?.over);
+    // (a lesson's way: the one it was begun by, not its three)
+    host.lit(b, () => {
+      const X = host.snap()?.exo;
+      return X?.id === x.id && !X.over && (!how || !X.how || X.how === how);
+    });
     ways.append(b);
   };
   if (k === "lesson" && craftNow !== "h145" && craftNow !== "ec130" && craftNow !== "drone") {
@@ -217,7 +223,6 @@ function build(host: PanelHost): HTMLElement[] {
   sw.append(shown.while(() => !!host.snap()?.exo, leave));
   for (const k of schoolLists(craftNow)) {
     const box = h("div", "school-list pop-wide");
-    boxes.push({ k, box, sig: "" });
     const pop = host.pop(LIST_WORDS[k](), [
       h(
         "p",
@@ -230,6 +235,7 @@ function build(host: PanelHost): HTMLElement[] {
       box,
     ]);
     pop.dataset.list = k;
+    boxes.push({ k, box, pop, sig: "" });
     sw.append(pop);
   }
   return [sw];
@@ -241,6 +247,10 @@ function sync(host: PanelHost) {
     had.clear();
   }
   shown.sync();
+  const X = host.snap()?.exo;
+  const now = X && !X.over ? X.id : "";
+  if (now && now !== under) for (const b of boxes) (b.pop as HTMLDetailsElement).open = false;
+  under = now;
   for (const b of boxes) {
     const t = host.told<SchoolItem[]>(`school:${b.k}`, 8000);
     if (Array.isArray(t)) had.set(b.k, t);

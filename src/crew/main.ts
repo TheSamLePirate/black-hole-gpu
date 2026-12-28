@@ -2036,6 +2036,14 @@ function placePop(d: HTMLDetailsElement) {
 function moreBelow(box: HTMLElement) {
   box.toggleAttribute("data-more", box.scrollHeight - box.clientHeight - box.scrollTop > 12);
 }
+/** the view's controls longer than their row: their end faded until it is seen */
+function moreAside() {
+  const bar = $("view-controls");
+  bar.toggleAttribute("data-more", bar.scrollWidth - bar.clientWidth - bar.scrollLeft > 12);
+}
+$("view-controls").addEventListener("scroll", moreAside, { passive: true });
+new ResizeObserver(moreAside).observe($("view-controls"));
+new MutationObserver(moreAside).observe($("view-controls"), { childList: true });
 // (the tablet turned, the panel grown by a line: the open box follows)
 new ResizeObserver(() => openPops().forEach(placePop)).observe(mcp);
 addEventListener("resize", () => openPops().forEach(placePop));
@@ -2551,7 +2559,8 @@ function phaseStep(s: Parameters<typeof phaseOf>[0]) {
   lastPhase = ph;
   const v = phaseView(station.id, ph);
   const have = [...$("views").querySelectorAll<HTMLElement>("button[data-view]")].map((b) => b.dataset.view);
-  if (!first && autoView && v && have.includes(v) && views.view !== v) setView(v);
+  // (an exercise read, begun, left in the School view: its phases do not take the crew out of it)
+  if (!first && autoView && v && have.includes(v) && views.view !== v && views.view !== "school") setView(v);
   autoButton();
 }
 /** (CK1) the AUTO chip at the views' end: the view following the phase, or the crew's alone */

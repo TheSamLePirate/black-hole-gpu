@@ -102,7 +102,7 @@ export function tileValue(k: TileKey, own: CrewOwn, u: ReturnType<typeof unitsOf
       case "dv": {
         const dv = snap?.budget?.dv;
         // (a big one in km/s: the tile is narrow)
-        text = dv === null ? "∞" : dv !== undefined && dv >= 100_000 ? fmt0(dv / 1000, 1) : fmt0(dv);
+        text = dv === null ? "∞" : dv !== undefined && dv >= 100_000 ? fmt0(dv / 1000, dv < 1e7 ? 1 : 0) : fmt0(dv);
         if (dv != null && dv >= 100_000) unit = "km/s";
         state = dv != null && dv < 200 ? "warn" : "";
         break;

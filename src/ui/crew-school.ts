@@ -50,6 +50,7 @@ const near = (g: Goal[]) => {
 };
 const EMPTY: Omit<InstrumentExo, "kind" | "id" | "title"> = {
   by: "",
+  how: "",
   step: 0,
   steps: 0,
   say: NONE,
@@ -92,6 +93,7 @@ export function exerciseNow(c: CameraController): InstrumentExo | null {
     return {
       ...EMPTY,
       ...{ kind: "lesson", id: L.id, title: said(l?.title ?? L.id), step: S.length ? at + 1 : 0, steps: S.length },
+      how: L.mode,
       by: S[at]?.who === "you" || L.mode === "try" ? "you" : "tars",
       say: said(L.said || S[at]?.name, 200),
       ...{
@@ -196,6 +198,7 @@ export function exerciseNow(c: CameraController): InstrumentExo | null {
     const s = S[O.step];
     return {
       ...EMPTY,
+      how: O.mode,
       ...{ kind: "lesson", id: O.lesson.id, title: said(O.lesson.title), step: Math.min(O.step + 1, S.length), steps: S.length },
       ...{ by: s?.who === "tars" && O.mode !== "try" ? "tars" : "you", say: said(s?.say, 200), over: O.done },
       goals: near(

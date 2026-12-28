@@ -71,6 +71,9 @@ describe.skipIf(!E2E)("crew — the exercises of each craft", () => {
     expect(await app.js<string>(`__bh.camera.spaceCourse?.lesson.id`)).toBe(id.replace(/^school-lesson-/, "").replace(/-guided$/, ""));
     await app.waitFor(own("s.exo?.kind === 'lesson' && s.exo.steps > 1"), 8000);
     await Bun.sleep(1200);
+    // (its own way alone lit; the list it came from closed)
+    expect(await crew.js<number>(`document.querySelectorAll('#mcp .school-ways [aria-pressed="true"]').length`)).toBe(1);
+    expect(await crew.js<number>(`document.querySelectorAll('#mcp details[open]').length`)).toBe(0);
     await shot("2-ranger-lecon");
     await hold("#school-leave");
     expect(await app.js<boolean>(`!__bh.camera.spaceCourse`)).toBeTrue();

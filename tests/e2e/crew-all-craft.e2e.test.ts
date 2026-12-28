@@ -109,7 +109,9 @@ describe.skipIf(!E2E)("crew — every craft its console", () => {
     await app.waitFor(own(`s.craft?.id === "drone" && !!s.drone`), 20_000);
     await app.waitFor(crew.w(`document.body.dataset.profile === "drone"`), 5000);
     expect(await alerts()).not.toMatch(/PULL/);
-    expect(await panel()).toBe("");
+    // (its own panel — L4 —, never a spacecraft's nor an aeroplane's)
+    await app.waitFor(crew.w(`!!__crew.views.part`), 8000);
+    expect(await panel()).toBe("craft");
     await show("schematic", "7-drone");
     await show("pfd", "8-drone-pfd");
   }, 120_000);

@@ -143,7 +143,7 @@ describe.skipIf(!E2E)("an A320 engine fire handled from a crew tablet", () => {
   }, 360_000);
 
   test("its pedestal: the speed brake, the ground spoilers, the autobrake from the tablet, lit as the pilot's", async () => {
-    const at = (group: string, k: number) => `#mcp [aria-label="${group}"] button:nth-of-type(${k})`;
+    const at = (group: string, k: number) => `#view-controls [aria-label="${group}"] button:nth-of-type(${k})`;
     const lit = (sel: string) => F.w(`document.querySelector('${sel}')?.getAttribute("aria-pressed") === "true"`);
     const c = "__bh.camera";
     for (const [group, k, so] of [

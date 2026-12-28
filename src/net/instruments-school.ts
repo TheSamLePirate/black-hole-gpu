@@ -12,6 +12,8 @@ export const readExo = maybe({
   title: both(80),
   /** who flies this step (none: the pilot, as always) */
   by: one("", "you", "tars"),
+  /** how a lesson was begun (none: another exercise, or a lesson with one way) */
+  how: one("", "guided", "demo", "try"),
   step: int(0, 99),
   steps: int(0, 99),
   /** what is asked now */
