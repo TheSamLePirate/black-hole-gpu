@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 22:20 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 22:44 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -36,6 +36,8 @@ même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et l
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. la vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
+
+**Pupitre Circuit Playground (28 déc., lots 1 à 4)** — la petite carte USB de Sam porte un programme du jeu, essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode et vingt-trois événements, qui répondent aux doigts, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md), [plan](docs/PLAN-PUPITRE-CPX.md)). Éteint par défaut. Suite : l'inclinaison, les sons.
 
 **Calculs du processeur (28 déc.)** — la forêt d'Edmunds se place hors de l'image : pire image de 161 à 89 ms sur le mini ; à l'arrivée à Nice, le tracé de l'eau prend 0,7 s au lieu de 5,2, à résultat identique. En vol, la cadence ne change pas.
 
@@ -381,6 +383,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 22:45 UTC — Edmunds : plus d'arbres en retard en vol rapide (§8, §19)
+
+- Contribution à la destination : rien ne manque à l'image quand la préparation sort de l'image. Vérification demandée par la session qui coordonne.
+- Trouvé : depuis que les arbres sont placés hors de l'image, la zone suivante arrivait trop tard en vol rapide. À 300 m/s et 70 m du sol, l'ancienne restait dessinée jusqu'à 260 m de son centre, contre 222 m avant.
+- Réalisé : `src/off-frame-patch.ts` demande la zone suivante plus tôt, selon la vitesse et la durée des derniers placements.
+- Preuves : `tests/off-frame-patch.test.ts` vole à 60, 150, 300 et 600 m/s, avec le défaut remis comme témoin. Dans le jeu, Mac mini M1, un vol par vitesse : 205, 203 et 220 m au pire à 60, 150 et 300 m/s.
+- Limites : à 300 m/s, 2 images sur 564 dépassent encore 210 m (10 sur 500 quand l'image plaçait les arbres). Le bord de la forêt avance toujours par pas d'environ 200 m, comme avant : ce défaut est ancien et reste ouvert.
 
 ### 2026-12-28 21:45 UTC — Quatre calculs de la Terre allégés, à résultat identique (§8)
 
