@@ -374,6 +374,7 @@ export const A320_ROOT_OWNERS: Record<string, PillarOwner> = {
   "fadec.ts": "a320-avionics-graph",
   "failures.ts": "a320-avionics-graph",
   "fbw.ts": "a320-avionics-graph",
+  "spoilers.ts": "a320-avionics-graph",
   "fcs.ts": "a320-avionics-graph",
   "fdm-data.ts": "a320-avionics-graph",
   "flex.ts": "a320-avionics-graph",
