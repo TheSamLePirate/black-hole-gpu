@@ -12316,9 +12316,16 @@ struct RwyPave {
   lamps: vec3f,
   paved: f32,
   at: vec2f,
+  town: f32, // the share of a town's light the ground here keeps (runwayDark)
+}
+// No street lamp stands in a runway's strip: the night's map (~500 m a texel) is at its brightest there, of the runway's own
+// lights, and the service road along the Shuttle Landing Facility shone as a big town's avenue under the orbiter (28 Dec 2026).
+// a, c: the point along and across the runway, L its length [m]: 0 within 150 m of its axis and 60 m of its ends, 1 thirty metres out
+fn runwayDark(a: f32, c: f32, L: f32) -> f32 {
+  return smoothstep(0.0, 30.0, max(abs(c) - 150.0, max(-a, a - L) - 60.0));
 }
 fn runwayPave(hit: vec3f, gq: vec3f, q: vec3f, rd: vec3f, Ls: vec3f, fx: vec3f, fy: vec3f, A0: vec3f, nIn: vec3f) -> RwyPave {
-  var o = RwyPave(A0, nIn, vec3f(0.0), 0.0, vec2f(0.0));
+  var o = RwyPave(A0, nIn, vec3f(0.0), 0.0, vec2f(0.0), 1.0);
   // (the geoid under the point, read when an approach's lights want it — once)
   var gN = 1e9;
   for (var k = 0u; k < rwyCount(); k++) {
@@ -12329,6 +12336,7 @@ fn runwayPave(hit: vec3f, gq: vec3f, q: vec3f, rd: vec3f, Ls: vec3f, fx: vec3f, 
     let rc = dot(rel, P.runways[3u + 4u * k].xyz);
     let L = P.runways[1u + 4u * k].w;
     let hw = P.runways[2u + 4u * k].w;
+    o.town = min(o.town, runwayDark(ra, rc, L));
     // (the strip and its shoulders; beyond its ends, out to 1 km and 25 m wide, the approach lights alone —
     // lit only: the markings reckoned over those fields cost the final's view 10 %)
     // (the strip, its shoulders and the taxiway left of it — A2)
@@ -12547,6 +12555,7 @@ fn earthGround(q: vec3f, rd: vec3f, Ls: vec3f, E: vec3f, fx: vec3f, fy: vec3f, h
   // and ripples on it — PLAN-PLUIE P4)
   var rwyPaved = 0.0;
   var rwyAt = vec2f(0.0);
+  var town = 1.0;
   if (HAS_RWY && RWY_HIT.w > 0.5) {
     let rp = runwayPave(RWY_HIT.xyz, gq, q, rd, Ls, fx, fy, A, n);
     A = rp.A;
@@ -12554,6 +12563,7 @@ fn earthGround(q: vec3f, rd: vec3f, Ls: vec3f, E: vec3f, fx: vec3f, fy: vec3f, h
     rwyLamps = rp.lamps;
     rwyPaved = rp.paved;
     rwyAt = rp.at;
+    town = rp.town;
   }
   // (the rain — PLAN-PLUIE P4 —: the ground wet, darker — the soil's pores and the asphalt's filled with water
   // —, and a sheen of the sky, strong at a grazing view; on the paving, water lying in its hollows and the
@@ -12707,7 +12717,7 @@ fn earthGround(q: vec3f, rd: vec3f, Ls: vec3f, E: vec3f, fx: vec3f, fy: vec3f, h
     col = mix(col, seaShade(q, V, Ls, Eg, sky, col, footSea, calm, mirror), ocean);
   }
   // the cities at night (sodium's orange, whiter at their hearts), fading into the twilight
-  let lights = tileNightLights(textureSampleGrad(earthNight, bgSamp, eCube(gq), eCube(fx), eCube(fy)).r, img);
+  let lights = town * tileNightLights(textureSampleGrad(earthNight, bgSamp, eCube(gq), eCube(fx), eCube(fy)).r, img);
   let lamp = max(lights - 0.07, 0.0) / 0.93;
   let dark = 1.0 - smoothstep(-0.12, 0.06, mu0);
   if (lamp > 0.0 && dark > 0.0) {
@@ -18168,6 +18178,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   var rwyLamps = vec3f(0.0);
   var rwyPaved = 0.0;
   var rwyAt = vec2f(0.0);
+  var town = 1.0;
   if (LITE_TILES != 2u && !mesh && !isTree && rwyCount() > 0u) {
     let rp = runwayPave(dirW * tM, gq, q, rd, Ls, fx, fy, A, n);
     A = rp.A;
@@ -18175,6 +18186,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
     rwyLamps = rp.lamps;
     rwyPaved = rp.paved;
     rwyAt = rp.at;
+    town = rp.town;
   }
   // (Q3 — a building's own material: its leaf in the visibility — terrainRasterLeaf: its own triangles', its oriented box's —,
   // its face found there — buildingFaceAt —, the traced pipeline's look on it — buildingLook, roofLook: its walls' material,
@@ -18412,7 +18424,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
     }
   }
   return LiteMat(A, n, ng, bldE, rwyLamps, glass, bldS, bldAO, wetS, ripple, img.o, rwyPaved, sv.cover, sv.kind,
-    tileNightLights(textureSampleGrad(earthNight, bgSamp, eCube(gq), eCube(fx), eCube(fy)).r, img), select(0u, surface.cover, surface.w > 0.5));
+    town * tileNightLights(textureSampleGrad(earthNight, bgSamp, eCube(gq), eCube(fx), eCube(fy)).r, img), select(0u, surface.cover, surface.w > 0.5));
 }
 // (its light: the Sun's through its shadows, the sky's, the bounce, the moon, the specular, the wet's sheen, the night's lights)
 fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: vec3f, Ls: vec3f, Lp: vec3f, Li: vec3f, E: vec3f,

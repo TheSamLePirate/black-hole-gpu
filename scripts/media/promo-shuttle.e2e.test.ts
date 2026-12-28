@@ -285,9 +285,10 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         shots: [rdvCam("beside", 8, "beside it as it turns over, the Earth's edge behind")],
       },
       {
-        to: [`c.dockAuto?.rdv?.phase === "flip" && c.dockAuto.rdv.turned > 0.9`, 900],
-        // (the sunlit clouds fill the frame behind it: burnt at 1.6)
-        ev: 0.2,
+        // (its belly to the station, in the Sun: at 0.9 it still showed its open bay, dark — the caption says its shield; 28 Dec 2026)
+        to: [`c.dockAuto?.rdv?.phase === "flip" && c.dockAuto.rdv.turned > 2.6`, 900],
+        // (the sunlit clouds fill the frame behind it; its tiles black, not grey)
+        ev: 0,
         shots: [rdvCam("window", 10, "the flip: its tiles shown to the station")],
       },
       {

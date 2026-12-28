@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 01:15 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 03:35 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -352,6 +352,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 03:35 UTC — La nuit, plus de lumière de ville dans la bande d'une piste (§7)
+
+- **Vu en refaisant le film ATLANTIS** : sous le parachute de la navette, une bande blanche brûlée courait le long de la piste de Kennedy. C'est la
+  route de service d'OpenStreetMap, éclairée comme une avenue : la carte de nuit (~500 m par texel) y est au plus clair, des feux de la piste elle-même.
+- **Fait** : `runwayDark` (`trace.wgsl`), 0 à moins de 150 m de l'axe et de 60 m des bouts, entière 30 m plus loin ; pour le raster et le sol tracé, sur
+  toutes les pistes. Le tri des tuiles nues (`lite-tiles.ts`) va aussi loin.
+- **Preuve** : test unitaire (`runway-parity`), 119 shaders compilés, e2e `shuttle-night` (finale et toucher) : la bande est noire, regardée en image.
+  Cet e2e reprend sa vue si l'attente du décor la lui a rendue. **Non mesuré** : le coût (une comparaison par piste).
+- **Reste** : les plans de nuit du film refilmés, puis le montage.
 
 ### 2026-12-28 01:15 UTC — 60 images/s près de l'ISS et de Hubble : la règle « machine chaude » se trompait (§8)
 
