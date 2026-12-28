@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:42 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:51 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -36,6 +36,8 @@ télémétrie, les écrans et les programmes de chaque appareil. Réseau ([PLAN-
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé. Reste : écouter
 les sons, mesurer le coût en images par seconde.
+
+**Calculs du processeur (28 déc.)** — la forêt d'Edmunds se place hors de l'image : pire image de 161 à 89 ms sur le mini ; à l'arrivée à Nice, le tracé de l'eau prend 0,7 s au lieu de 5,2, à résultat identique. En vol, la cadence ne change pas.
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
 le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
@@ -79,6 +81,10 @@ les reflets du Soleil sur les coques sont continus ; aluminium, acier et or ont 
 Ses rayons (la couronne) ne se voient plus qu'à l'éclipse. [Planche](docs/progress/soleil-2026-12-28/planche.png). Coût sur ce Mac : +0,4 ms en orbite, +0,2 ms en vol. À voir encore : les autres machines, la sortie HDR.
 
 **Sol proche (28 déc., Mac mini M1)** — le sol au ras de l'horizon n'est plus en dalles et murets : ses sommets sont placés par un sinus exact. [Avant et après](docs/progress/sol-dalles-2026-12-28/avant-apres.jpg).
+
+**Forêt d'Edmunds (28 déc., Mac mini M1, branche `perf/calculs-cpu`)** — voler au-dessus ne fige plus l'image : les arbres sont placés hors de l'image, et ce sont les mêmes. Pire image d'un vol : 161 → 89 ms. [Avant et après](docs/progress/edmunds-foret-worker-2026-12-28/avant-apres.jpg).
+
+**Calculs de la Terre (28 déc., Mac mini M1, branche `perf/calculs-cpu`)** — l'eau des tuiles se calcule sept fois plus vite à l'arrivée à Nice (5,2 → 0,7 s dans le worker des tuiles), à résultat identique. En vol, la cadence ne change pas.
 
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
@@ -375,6 +381,27 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 21:45 UTC — Quatre calculs de la Terre allégés, à résultat identique (§8)
+
+- Contribution à la destination : préparation des données plus rapide (§8). Demande de Sam, après la forêt d'Edmunds.
+- Trouvé par le profil d'un vol à Nice, la page et ses workers : l'eau des tuiles prenait 5,2 s sur les 14,2 s de travail du worker des tuiles, dans la minute qui suit le placement.
+- Réalisé : `water-mask.ts` lit chaque segment sur ses seules lignes ; `roofs.ts` `apexDistance` ne recherche plus chaque pan dans une liste ; `bridge-notable.ts` `nearEndOf` calcule ses cosinus une fois ;
+  `physics.ts` `blackbodyXYZ` garde sa dernière température.
+- Preuves : `tests/earth-cpu-same.test.ts` et `tests/water-mask.test.ts` comparent au bit près avec l'ancien calcul, témoin compris. Hors du jeu, sur 500 vraies tuiles et 2 500 masques : 0 différence, 4,3 → 1,7 s, la pire 115 → 13 ms.
+  Dans le jeu, un passage par version : `waterMask` 5,2 → 0,7 s à l'arrivée, 0,56 → 0,33 s sur 20 s de vol. [Profils](docs/progress/terre-calculs-2026-12-28/nice.json).
+- Limites : aucun gain de cadence (929 et 927 images en 20 s). Le worker des tuiles entier passe de 14,2 à 6,9 s, mais l'eau n'en explique que 4,4 ; le reste peut venir de la charge de la machine. Temps jusqu'au monde complet non mesuré ; M1 Max et PC non plus. Mesures faites avant la fusion d'`origin/main`, non refaites depuis.
+- Suite : le fil principal n'a plus de gros poste isolé ; le HUD et l'encodage de l'image en sont les premiers.
+
+### 2026-12-28 20:51 UTC — La forêt d'Edmunds placée hors de l'image ; le bruit du relief sans tableaux (§8, §19)
+
+- Contribution à la destination : régularité de l'image (§8) et préparation des données hors de l'image. Demande de Sam, après l'étude de Blood et du WebAssembly : le TypeScript corrigé donnait l'essentiel du gain.
+- Réalisé : `gnoise` (`src/terrain.ts`) ne crée plus une vingtaine de tableaux par appel. Le placement est sorti du moteur de rendu (`src/edmunds-placement.ts`, `src/vegetation/edmunds-species.ts`) et tourne dans le worker de calcul.
+  `src/off-frame-patch.ts` garde l'ancienne forêt dessinée jusqu'à la nouvelle, un placement à la fois.
+- Preuves : `tests/terrain-noise.test.ts` (le bruit, au bit près, contre l'ancienne version) ; `tests/off-frame-patch.test.ts` (l'ordonnancement ; le vrai worker rend les arbres de la page, au bit près ; il se construit en un seul fichier).
+  Mesuré sur Mac mini M1, e2e `edmunds-cost`, deux vols de 25 s par version, dans l'ordre ancien, nouveau, nouveau, ancien : images de plus de 100 ms 7 → 0 par vol, pire image 161 → 89 ms, médiane inchangée. [Chiffres](docs/progress/edmunds-foret-worker-2026-12-28/vol.json).
+- Limites : le placement prend encore 48 à 74 ms dans le worker, contre 119 à 140 ms avant sur la page. La vue reste lourde pour le GPU de cette machine (81 ms par image) : cela n'a pas changé. La couche lointaine n'a pas été reconstruite pendant ces vols. M1 Max et PC non mesurés.
+- Suite : mesurer le planificateur de trajectoires, seul autre calcul long que le joueur attend.
 
 ### 2026-12-28 18:45 UTC — Vérifications plus rapides, lot 4 : les machines de la CI bien remplies
 

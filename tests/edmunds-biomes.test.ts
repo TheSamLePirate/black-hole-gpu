@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { BRANDS_CAMP_H, BRANDS_CAMP_LAT, BRANDS_CAMP_LON, BRANDS_CAMP_Q, buildBrandsCampMesh } from "../src/camp";
-import { placeEdmundsTrees } from "../src/edmunds-forest";
+import { placeEdmundsTrees } from "../src/edmunds-placement";
 import { buildEdmundsPropsMesh, EDMUNDS_POIS, GLIDE_OFF_M, GLIDE_RAD_M, GLIDE_SPEED, GLIDER_KIND, WOLF_SITE_Q } from "../src/edmunds-props";
 import { sitesOf } from "../src/game/sites";
 import { planetFrame, toGlobal, toLocal } from "../src/landing";
