@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { placeEdmundsTrees } from "../src/edmunds-forest";
+import { placeEdmundsTrees } from "../src/edmunds-placement";
 import {
   buildMipChain,
   decodeEdmundsFlora,

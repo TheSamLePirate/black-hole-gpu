@@ -7,6 +7,8 @@ import { type SeaPhysics, type SeaSystem, seaCascades } from "../sea/spectrum";
 import { impulseArrays, type NoteJob, renderNotes } from "../audio/music/instruments";
 import { MeshoptSimplifier } from "meshoptimizer/simplifier";
 import { buildLods } from "../ship-lod";
+import { type EdmundsForestConfig, placeEdmundsFarTrees, placeEdmundsTrees } from "../edmunds-placement";
+import type { Vec3 } from "../physics";
 
 export type CpuRequest =
   | { id: number; job: "bvh"; pos: Float32Array; tri: Uint32Array }
@@ -14,7 +16,9 @@ export type CpuRequest =
   | { id: number; job: "mips"; blob: Blob; size: number }
   | { id: number; job: "notes"; sampleRate: number; jobs: NoteJob[]; fresh?: boolean }
   | { id: number; job: "ir"; sampleRate: number; secs: number; bright: number }
-  | { id: number; job: "lod"; verts: Float32Array; idx: Uint32Array; solid: number };
+  | { id: number; job: "lod"; verts: Float32Array; idx: Uint32Array; solid: number }
+  | { id: number; job: "edmundsTrees"; cam: Vec3; mR: number; cfg: EdmundsForestConfig }
+  | { id: number; job: "edmundsFarTrees"; cam: Vec3; mR: number; cfg: EdmundsForestConfig };
 
 const g = globalThis as unknown as { onmessage: unknown; postMessage(v: unknown, t?: Transferable[]): void };
 g.onmessage = async (e: MessageEvent<CpuRequest>) => {
@@ -62,6 +66,22 @@ g.onmessage = async (e: MessageEvent<CpuRequest>) => {
         { id: q.id, levels },
         levels.map((l) => l.idx.buffer),
       );
+      return;
+    }
+    if (q.job === "edmundsTrees") {
+      // (Edmunds' forest, near then far: each rebuild held an image of the flight over it)
+      const t0 = performance.now();
+      const patch = placeEdmundsTrees(q.cam, q.mR, q.cfg);
+      g.postMessage(
+        { id: q.id, patch, ms: performance.now() - t0 },
+        patch.byModel.map((a) => a.buffer),
+      );
+      return;
+    }
+    if (q.job === "edmundsFarTrees") {
+      const t0 = performance.now();
+      const patch = placeEdmundsFarTrees(q.cam, q.mR, q.cfg);
+      g.postMessage({ id: q.id, patch, ms: performance.now() - t0 }, [patch.instances.buffer]);
       return;
     }
     if (q.job === "bvh") {

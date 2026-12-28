@@ -4,6 +4,15 @@ import { type BVHParts, TriBVH } from "./collide";
 import { type SeaCascades, type SeaPhysics, type SeaSystem, seaCascades } from "../sea/spectrum";
 import type { NoteJob } from "../audio/music/instruments";
 import type { LodLevel } from "../ship-lod";
+import {
+  type EdmundsForestConfig,
+  type FarTreePlacement,
+  placeEdmundsFarTrees,
+  placeEdmundsTrees,
+  type TreePlacement,
+} from "../edmunds-placement";
+import type { Vec3 } from "../physics";
+import type { Placed } from "../off-frame-patch";
 
 let worker: Worker | null = null;
 let failed = false;
@@ -71,6 +80,22 @@ export async function seaCascadesOff(systems: readonly SeaSystem[], seed: number
   const s = await ask<SeaCascades>(w, { job: "sea", systems: [...systems], seed, phys });
   return s ?? seaCascades(systems, seed, phys);
 }
+
+/** Edmunds' forest around a camera (edmunds-placement.ts), placed off the page's thread when it can be: its patch, its CPU time [ms]. */
+async function placedOff<T>(job: string, cam: Vec3, mR: number, cfg: EdmundsForestConfig, here: () => T): Promise<Placed<T>> {
+  const w = the();
+  const r = w && (await ask<Placed<T>>(w, { job, cam: [...cam], mR, cfg: { ...cfg } }));
+  if (r) return { patch: r.patch, ms: r.ms };
+  const t0 = performance.now();
+  const patch = here();
+  return { patch, ms: performance.now() - t0 };
+}
+/** the near 3D flora (placeEdmundsTrees) */
+export const edmundsTreesOff = (cam: Vec3, mR: number, cfg: EdmundsForestConfig): Promise<Placed<TreePlacement>> =>
+  placedOff("edmundsTrees", cam, mR, cfg, () => placeEdmundsTrees(cam, mR, cfg));
+/** the far impostors (placeEdmundsFarTrees) */
+export const edmundsFarTreesOff = (cam: Vec3, mR: number, cfg: EdmundsForestConfig): Promise<Placed<FarTreePlacement>> =>
+  placedOff("edmundsFarTrees", cam, mR, cfg, () => placeEdmundsFarTrees(cam, mR, cfg));
 
 /** Whether the CPU worker is there (made on first ask): the music renders its notes there, else on the page as before. */
 export function cpuWorkerAvailable(): boolean {

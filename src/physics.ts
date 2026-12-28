@@ -242,7 +242,17 @@ export function planck(lnm: number, T: number): number {
   return (2 * H_PLANCK * C_LIGHT * C_LIGHT) / (l ** 5 * Math.expm1(x));
 }
 
+let lastT = Number.NaN;
+let lastXYZ: Vec3 = [0, 0, 0];
+/** A black body's XYZ (its spectrum summed over 471 wavelengths; the last temperature's kept: each frame asks the Sun's again). */
 export function blackbodyXYZ(T: number): Vec3 {
+  if (T !== lastT) {
+    lastXYZ = blackbodySum(T);
+    lastT = T;
+  }
+  return [...lastXYZ];
+}
+function blackbodySum(T: number): Vec3 {
   let X = 0,
     Y = 0,
     Z = 0;

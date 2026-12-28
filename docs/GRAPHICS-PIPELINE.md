@@ -18,6 +18,18 @@ compilation) met ce fichier à jour dans le même lot — règle dans [CLAUDE.md
 Machines : **ce Mac** = MacBook Pro M1 Max ; **kerr-mini** = Mac mini M1 (écran 50 Hz) ; **kerr-pc** = RTX 5070 Ti,
 Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
 
+### L'eau des tuiles décodée plus vite (28 décembre 2026, demande de Sam) — code, mesuré sur Mac mini M1
+
+Aucune passe, donnée ni image changée : `water-mask.ts` remplit les plans d'eau en lisant chaque segment sur ses seules lignes, plus sur les 1 024 (`fillRings`). Même couverture au bit près sur 500 vraies tuiles.
+Dans `tile-decode-worker`, pendant les 60 s qui suivent un placement à Nice : `waterMask` 5,2 → 0,7 s, appels compris (un passage par version, contre `8b42df7b4` ; [profils](progress/terre-calculs-2026-12-28/nice.json)).
+
+### La forêt d'Edmunds placée hors de l'image (28 décembre 2026, demande de Sam) — code, à-coup mesuré sur Mac mini M1
+
+Aucune passe, cible ni pipeline changé. Les arbres proches et les imposteurs lointains (`src/edmunds-placement.ts`) sont placés par le worker de calcul (`cpu-worker.ts`, tâches `edmundsTrees` et `edmundsFarTrees`), plus par l'image.
+- **Quand** : tous les 210 m (proches) ou 3 200 m (lointains), ou quand un réglage de la forêt change. Un seul placement de chaque sorte en cours ; l'ancienne forêt reste dessinée jusqu'à ce que la nouvelle soit envoyée au GPU (`src/off-frame-patch.ts`).
+- **Qui attend** : `edmundsForest.preparing` reste vrai pendant un placement. Les films et les e2e le lisaient déjà.
+- **Mesuré** (e2e `edmunds-cost`, vol de 25 s, deux passages par version, contre `8b42df7b4`) : image à chaque reconstruction 136–161 → 50–75 ms ; images de plus de 100 ms 7 → 0 par vol ; rafraîchissement médian inchangé (16 ms).
+
 ### Les sommets du sol placés par un sinus exact (28 décembre 2026, demande de Sam) — code, cause mesurée sur Mac mini M1, coût non mesuré
 
 `terrain-raster.ts` `terrainPoint` : les écarts d'angle d'un nœud à l'ancre de sa fenêtre passent par `sinSmall` (série), pas par `sin()`. Celui du M1 se trompe jusqu'à 1,9e-7 près de 0, 1,2 m au sol : au niveau 0 (nœuds à
@@ -3091,7 +3103,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-28T12:45:10Z sur `53c7f9b71` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-28T21:45:45Z sur `8b42df7b4` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **180 sites de création de pipeline** (123 rendu, 57 calcul, dont 136 asynchrones) et 71 `createShaderModule` dans 54 fichiers ; **70 programmes WGSL** (33 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **82 libellés de passes** du profileur GPU (+ 20 sites à libellé dynamique).
 
@@ -3178,15 +3190,15 @@ _Généré le 2026-12-28T12:45:10Z sur `53c7f9b71` (arbre de travail). Ne pas é
 | `src/crew/sys3d/gpu.ts:161` | render | — | `vd`, `fd` |
 | `src/edmunds-clouds.ts:63` | compute async | `edmunds clouds march` | `marchCs` |
 | `src/edmunds-clouds.ts:68` | render async | `edmunds clouds composite` | `compVs`, `compFs` |
-| `src/edmunds-forest.ts:707` | render async | `edmunds 3d forest` | `vs`, `fs` |
-| `src/edmunds-forest.ts:715` | render async | `edmunds far forest impostors` | `vsFar`, `fsFar` |
-| `src/edmunds-forest.ts:743` | render async | `edmunds atmospheric particles` | `vsPart`, `fsPart` |
-| `src/edmunds-forest.ts:751` | render async | `edmunds atmospheric particles (motion)` | `vsPart`, `fsPartMotion` |
-| `src/edmunds-forest.ts:763` | render async | `edmunds avian flocks` | `vsBird`, `fsBird` |
-| `src/edmunds-forest.ts:771` | render async | `edmunds avian flocks (motion)` | `vsBird`, `fsBirdMotion` |
-| `src/edmunds-forest.ts:783` | render async | `edmunds forest sun shadow` | `vsSun`, `fsSun` |
-| `src/edmunds-forest.ts:797` | render async | `edmunds mesh sun shadow` | `vsMeshSun` |
-| `src/edmunds-forest.ts:823` | render async | `edmunds ground shadows` | `vsGroundSh`, `fsGroundSh` |
+| `src/edmunds-forest.ts:243` | render async | `edmunds 3d forest` | `vs`, `fs` |
+| `src/edmunds-forest.ts:251` | render async | `edmunds far forest impostors` | `vsFar`, `fsFar` |
+| `src/edmunds-forest.ts:279` | render async | `edmunds atmospheric particles` | `vsPart`, `fsPart` |
+| `src/edmunds-forest.ts:287` | render async | `edmunds atmospheric particles (motion)` | `vsPart`, `fsPartMotion` |
+| `src/edmunds-forest.ts:299` | render async | `edmunds avian flocks` | `vsBird`, `fsBird` |
+| `src/edmunds-forest.ts:307` | render async | `edmunds avian flocks (motion)` | `vsBird`, `fsBirdMotion` |
+| `src/edmunds-forest.ts:319` | render async | `edmunds forest sun shadow` | `vsSun`, `fsSun` |
+| `src/edmunds-forest.ts:333` | render async | `edmunds mesh sun shadow` | `vsMeshSun` |
+| `src/edmunds-forest.ts:359` | render async | `edmunds ground shadows` | `vsGroundSh`, `fsGroundSh` |
 | `src/edmunds-props.ts:1039` | render async | — | — |
 | `src/edmunds-props.ts:1039` | render async | `edmunds props vbuf` | — |
 | `src/endurance.ts:162` | render | — | `vs`, `fs` |
@@ -3542,11 +3554,11 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | render pass | `src/crew/sys3d/gpu.ts:255` |
 | edmunds clouds march | `src/edmunds-clouds.ts:170` |
 | render pass | `src/edmunds-clouds.ts:190` |
-| render pass | `src/edmunds-forest.ts:959` |
-| edmunds forest shadow map | `src/edmunds-forest.ts:1383` |
-| render pass | `src/edmunds-forest.ts:1427` |
-| render pass | `src/edmunds-forest.ts:1506` |
-| render pass | `src/edmunds-forest.ts:1560` |
+| render pass | `src/edmunds-forest.ts:495` |
+| edmunds forest shadow map | `src/edmunds-forest.ts:898` |
+| render pass | `src/edmunds-forest.ts:942` |
+| render pass | `src/edmunds-forest.ts:1021` |
+| render pass | `src/edmunds-forest.ts:1075` |
 | edmunds props | `src/edmunds-props.ts:1197` |
 | endurance | `src/endurance.ts:342` |
 | endurance composite | `src/endurance.ts:369` |

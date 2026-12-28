@@ -510,15 +510,19 @@ export function apexDistance(sides: Side[], sloped: Side[], box: Obb): number {
   if (!sloped.length) return 0;
   const vx = -box.uy,
     vy = box.ux;
+  // (which sides are sloped, told once: read some 1 800 times a roof)
+  const n = sides.length;
+  const isSloped = sides.map((s) => sloped.includes(s));
   const f = (u: number, v: number) => {
     const x = box.cx + u * box.ux + v * vx,
       y = box.cy + u * box.uy + v * vy;
     let m = Infinity,
       inside = Infinity;
-    for (const s of sides) {
+    for (let i = 0; i < n; i++) {
+      const s = sides[i]!;
       const d = s.q - x * s.nx - y * s.ny;
       inside = Math.min(inside, d);
-      if (sloped.includes(s)) m = Math.min(m, d);
+      if (isSloped[i]) m = Math.min(m, d);
     }
     // (outside the footprint: the more outside, the less — still concave)
     return inside < 0 ? inside * 1e3 : m;
