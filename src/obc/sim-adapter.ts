@@ -180,7 +180,9 @@ export function createSimObcAdapter(d: SimObcDeps): ObcHostAdapter {
       const attObj = att as { heading?: number; pitch?: number; bank?: number } | null;
       const activity = activityOf(camera);
       // (the craft's own block; and what a helicopter's or a drone's own flight says better than the camera's)
-      const { blocks, own: O } = camera.piloting ? own.sample(vesselId) : { blocks: NO_BLOCKS, own: {} as OwnFlight };
+      // (carried in a craft he does not fly: his own one's figures would be false — its place and speed alone are told)
+      const flies = camera.piloting && !camera.puppet;
+      const { blocks, own: O } = flies ? own.sample(vesselId) : { blocks: NO_BLOCKS, own: {} as OwnFlight };
       const onGround = Boolean(O.onGround ?? af?.onGround ?? (info?.surface as { landed?: boolean } | undefined)?.landed);
       const seaH = O.position ? O.position.h - (body === "earth" ? geoidDeg(O.position.lat, O.position.lon) : 0) : 0;
 

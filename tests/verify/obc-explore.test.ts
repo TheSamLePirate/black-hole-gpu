@@ -28,7 +28,7 @@ import { WORLDS } from "./flight-world";
 //   OBC-1:CUT — after Backspace every command of the guest is refused and moves nothing, until the pilot turns to it again;
 //   OBC-2:RELEASE — Backspace leaves nothing flying the craft that the computer had engaged, its stick at rest;
 //   OBC-3:OWN — no craft flown, or one another flies: every command refused, said why, nothing moved;
-//   OBC-4:TELEMETRY — the flown craft's own block and no other, every figure finite, within the file's size;
+//   OBC-4:TELEMETRY — the flown craft's own block and no other (none in a craft another flies), every figure finite, within the file's size;
 //   OBC-5:AGAIN — an order given twice is still on: never the toggle of the keys;
 //   OBC-6:ANSWER — each command is answered, in words;
 //   OBC-7:CREDIT — the player's OpenRouter credit (the last part below: its programs, TARS, the hour): no program's call leaves unless the
@@ -239,7 +239,7 @@ const check = (v: VesselId) => (w: W, step: string, b?: unknown) => {
     const S = w.run.c.computerStick;
     if (S.vessel || S.pitch || S.roll || S.yaw) bad("OBC-2:RELEASE", "its stick held");
   }
-  for (const h of telemetryHoles(w.obc.sampleTelemetry(), v, w.run.c.piloting)) bad("OBC-4:TELEMETRY", h);
+  for (const h of telemetryHoles(w.obc.sampleTelemetry(), v, w.run.c.piloting && !w.run.c.puppet)) bad("OBC-4:TELEMETRY", h);
   return out;
 };
 
@@ -428,8 +428,10 @@ describe("the on-board computer at each craft's controls", () => {
         const r = await w.obc.executeCommand({ kind: "order", id, ...(o.value ? { value: o.value.max } : {}) });
         expect({ v, id, ok: r.ok, why: r.msg.includes("does not fly this craft") }).toEqual({ v, id, ok: false, why: true });
       }
-      expect({ v, moved: moved(w) }).toEqual({ v, moved: before });
+      const T = w.obc.sampleTelemetry();
+      expect({ v, own: CRAFT_BLOCKS.filter((b) => T[b] !== null) }).toEqual({ v, own: [] });
       w.run.c.puppet = null;
+      expect({ v, moved: moved(w) }).toEqual({ v, moved: before });
       expect(w.obc.sampleTelemetry()).toMatchObject({ activity: "flight", commands: true });
     }
   });
