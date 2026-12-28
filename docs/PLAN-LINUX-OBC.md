@@ -246,6 +246,11 @@ vrai noyau ; écrans d'avant ce plan : e2e `obc`. `craft-tui` et `craft-fb` sont
 | EC130 | ✅ `helicopter` | ✅ 20 | ✅ les mêmes | ✅ son navigateur, page OBC |
 | Drone | ✅ `drone` | ✅ 14 | ✅ les mêmes | sans objet : le pilote est au sol, la console et Crew servent de station |
 
+**Fraîcheur des chiffres.** La page écrit `/obc/telemetry.json` quatre fois par seconde, quinze quand un programme dessine sur `/dev/fb0`.
+Unkernel 0.3.0 garde une seconde la copie d'un fichier lu normalement : les trois bibliothèques (Rust, Python, Node) lisent donc sans
+cache (`O_DIRECT`), et le fichier est réécrit sur place. Mesuré dans le vrai noyau le 28 déc. 2026 (M1 Max) : 7 versions vues en 7 s par
+une lecture ordinaire, 29 par une lecture directe. Un `cat` dans un terminal peut donc montrer un chiffre vieux d'une seconde.
+
 | Mode | Ce que fait l'ordinateur |
 |---|---|
 | Vol, au sol, en mission, en salle réseau | tout : il lit et commande l'appareil du joueur, jamais celui d'un autre |
