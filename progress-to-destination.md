@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 17:50 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 18:45 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lot L1) ; suivent les ordres des hélicoptères, la navette, les drones, à pied et spectateur.
@@ -370,6 +370,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 18:45 UTC — Vérifications plus rapides, lot 4 : les machines de la CI bien remplies
+
+- Contribution à la destination : moins d'attente entre un changement et sa mise en ligne, sans une preuve de moins.
+- Réalisé : `scripts/test-parts.ts` lance les fichiers du plus long au plus court (Bun les prenait par ordre alphabétique) et coupe treize fichiers longs par test ; un test
+  ajouté ou renommé reste toujours pris par le dernier lancement ; `flight-explore` pèse ses quatre processus ; `--learn` relit seul les durées des derniers runs verts.
+- Preuves : deux essais sur la CI, toute la suite et tous les explorateurs. Le premier rouge (run 52352942678 : le dernier test de `drone-explore` juge le parcours des premiers, qui
+  restent désormais avec lui), le second vert (52356681435). Les 77 explorations ont les mêmes états et transitions que le run « Proofs » 52349507368, où les fichiers sont entiers.
+- Mesuré, tous les explorateurs retenus : la machine la plus lente a mis 11 min 17 au second essai, où `drone-explore` était entier (636 s), contre 11 min 05 avant (run 52353370654) ;
+  la moyenne des huit, 7 min 47 contre 8 min 51. Simulé après la coupe de ce fichier : 404 à 461 s par machine ; à lire sur le premier run de `main`.
+- Suite : les instantanés du vol et du combat ; le tri des e2e attend l'avis de Sam.
 
 ### 2026-12-28 17:30 UTC — Les bâtiments fluo : cause trouvée, corrigée (§7, §19)
 

@@ -52,6 +52,12 @@ test("on a machine the longest file starts first, alone; the short ones go by ba
     else expect(own[0]!.only).toBeUndefined();
   }
   expect([...APART].filter((f) => !files.includes(f))).toEqual([]);
+  // (a test judged by a later one stays with it, in the run that names none)
+  const cut = pieces("tests/verify/drone-explore.test.ts", { "DSIM-1…5, over every order": 200, "DSIM-3D alone": 300 }, 550);
+  expect(cut.map((r) => [r.only!.includes("DSIM-1"), r.s])).toEqual([
+    [false, 300],
+    [false, 250],
+  ]);
   expect(runsOf([], {})).toEqual([]);
 });
 

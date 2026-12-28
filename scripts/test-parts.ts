@@ -50,9 +50,7 @@ export const ALONE = 20;
 
 /**
  * Files whose tests do not know each other: their long tests are run apart, side by side. A file enters here once its pieces have passed
- * alone (`bun scripts/test-parts.ts --pieces <file>`): some explorers judge at the end what their first tests walked, and stay whole —
- * drone-explore, its last test the coverage of its machine: cut, it failed on the CI's trial of 28 Dec 2026 (run 52352942678), where the
- * others explored the same states and transitions as whole.
+ * alone (`bun scripts/test-parts.ts --pieces <file>`).
  */
 export const APART = new Set<string>([
   "tests/a320-approach-join.test.ts",
@@ -63,12 +61,19 @@ export const APART = new Set<string>([
   "tests/shuttle-return.test.ts",
   "tests/shuttle-school.test.ts",
 
+  "tests/verify/drone-explore.test.ts",
   "tests/verify/flight-orders-explore.test.ts",
   "tests/verify/heli-explore.test.ts",
   "tests/verify/orbiter-explore.test.ts",
   "tests/verify/shuttle-arm-explore.test.ts",
   "tests/verify/shuttle-dock-explore.test.ts",
 ]);
+
+/**
+ * Long tests that a later one of their file judges: never run apart from it. drone-explore's coverage reads the steps DSIM-1…5 walked —
+ * cut from them, it failed on the CI's trial of 28 Dec 2026 (run 52352942678); every other file explored the same states as whole.
+ */
+export const TOGETHER: Record<string, RegExp> = { "tests/verify/drone-explore.test.ts": /^DSIM-1…5/ };
 
 /** What a worker runs: files, or one file's tests picked by name (`-t`). */
 export interface Run {
@@ -85,7 +90,9 @@ const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
  * name, so a test added or renamed is never lost. Two tests of one name go together.
  */
 export function pieces(file: string, tests: Record<string, number>, whole: number): Run[] {
-  const long = Object.entries(tests).sort((a, b) => b[1] - a[1]);
+  const long = Object.entries(tests)
+    .filter(([name]) => !TOGETHER[file]?.test(name))
+    .sort((a, b) => b[1] - a[1]);
   if (!long.length) return [{ files: [file], s: whole }];
   const rest = Math.max(1, whole - long.reduce((s, [, t]) => s + t, 0));
   return [

@@ -130,7 +130,10 @@ La nuit juge toujours tout.
   finissaient seuls : 16 min sur une machine, 7 à 12 sur les sept autres.
 - Chaque machine lance maintenant ses fichiers du plus long au plus court, quatre à la fois, chacun dans son processus ; les courts vont par lots.
 - Treize fichiers longs sont coupés par test (`APART`), sans être réécrits : chaque test long part seul, et un dernier lancement prend tous ceux que les
-  autres ne nomment pas. Un test ajouté ou renommé n'est donc jamais perdu.
+  autres ne nomment pas. Un test ajouté ou renommé n'est donc jamais perdu. Un test que juge un autre reste avec lui (`TOGETHER` : la couverture de
+  `drone-explore`, vue rouge au premier essai). Les 77 explorations ont les mêmes états et transitions que les fichiers entiers.
+- Mesuré, tous les explorateurs retenus : 7 min 47 en moyenne par machine au lieu de 8 min 51 ; la plus lente ne gagnait rien (11 min 17, `drone-explore`
+  entier) ; coupé depuis, 404 à 461 s par machine en simulation.
 - `bun scripts/test-parts.ts --learn` relit les durées des derniers runs verts, seul ; le hook le demande quand la table a plus de dix jours.
 
 **Encore refusés pour les instantanés, et pourquoi** : le vol, le combat et l'amarrage atteignent les mêmes états abstraits, mais leurs mondes diffèrent (systèmes de l'A320 dans un module,
