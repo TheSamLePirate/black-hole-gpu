@@ -23895,3 +23895,22 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   appareil » en hélicoptère et en drone, et les hélices d'un drone suivi, non vérifiés en jeu ; une navette laissée puis reprise repart avec sa
   soute et ses systèmes à zéro ; pas de secours à deux équipages.
 - **Suite** : aucun lot ouvert dans ce plan.
+
+### 2026-12-28 20:55 UTC — En suivant un autre joueur, plus aucune alarme de notre appareil (`fix/alarmes-suivi`, §19)
+
+- **Contribution à la destination** (§19, lisibilité des instruments) : ce qui s'allume en regardant un autre joueur parle de lui, ou se tait.
+- **Réalisé** :
+  - le HUD, le son, les voix, le TCAS et l'alerte missile n'annoncent plus nos systèmes sur le vol d'un autre, quel que soit l'appareil
+    ([src/controls.ts](src/controls.ts) `followsOther`) ; vu par le coordinateur : « MASTER CAUTION · REACTANTS 1 % · 15.4 DAYS » sur sa navette ;
+  - les réactifs d'une navette neuve sont lus dans ses réservoirs avant son premier pas, au lieu de 30 kWh par défaut ; le Ranger, le Lander
+    et l'Endurance étaient justes ;
+  - l'écran de vol de notre drone ne s'affiche plus sur celui d'un autre, dont les rotors s'entendent ;
+  - un drone et un hélicoptère au ras du sol ne sont plus annoncés « posés » à la salle : tout ce qui volait sous 3 m l'était, donc un drone
+    pendant toute une course ([src/controller/netcraft.ts](src/controller/netcraft.ts) `onGround`).
+- **Preuves** : [tests/follow-alarms.test.ts](tests/follow-alarms.test.ts) (les quatre vaisseaux, le F-35, le drone) et
+  [tests/net-ground.test.ts](tests/net-ground.test.ts), chaque règle retirée fait échouer un test ; RHELI-7 dans `room-heli-explore` et une
+  condition « je suis un autre » dans `sound-explore`, avec leurs témoins ; e2e `net-follow` 5/5 sur le M1 Max, captures regardées, dont
+  « Revenir à mon appareil » en hélicoptère (repris à 49 m) et en drone (0 m) ; `check:tests` et `check:proofs` verts.
+- **Limites** : pas rejoué sur kerr-mini ; les écrans de bord de l'A320 et de la navette suivis montrent encore les nôtres ; une mer à plaques
+  noires vue à 3 m de haut, notée dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+- **Suite** : écouter les sons, mesurer le coût en images par seconde.

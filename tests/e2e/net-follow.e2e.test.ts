@@ -222,7 +222,14 @@ describe.skipIf(!E2E)("on another player's wing, and in their view", () => {
       const S = await b.js<{ rotors: number[]; mesh: string; osd: boolean }>(
         `(() => { const F = __bh.net.session.followed; return { rotors: F.drone.rotors, mesh: F.mesh, osd: !!__bh.camera.droneOsdState() }; })()`,
       );
-      console.log(`  ${JSON.stringify(S)}; hers ${d.state()!.agl?.toFixed(2)} m up`);
+      const heard = await b.js<{ on: boolean; level: number; alt: number }>(
+        `({ on: !!__bh.sound?.running, level: __bh.sound?.otherDroneLevel ?? -1, alt: __bh.camera.geoNow().alt })`,
+      );
+      console.log(
+        `  ${JSON.stringify(S)}; hers ${d.state()!.agl?.toFixed(2)} m up, ${heard.alt.toFixed(2)} m over his sea; ` +
+          `her rotors' tone ${heard.level.toFixed(2)}${heard.on ? "" : " (the page's sound not running: not judged)"}`,
+      );
+      if (heard.on) expect(heard.level).toBeGreaterThan(0);
       expect(S.osd).toBe(false);
       expect(S.mesh).toBe("drone:fpv5-freestyle");
       for (const r of S.rotors) expect(r).toBeGreaterThan(0.5);

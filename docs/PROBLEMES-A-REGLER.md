@@ -3,6 +3,16 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## À 3 m au-dessus de la mer, des plaques noires et blanches sur l'eau (relevé le 28 décembre 2026, e2e `net-follow`, ce Mac)
+
+- **Vu** : large des calanques (43,12° N, 5,40° E), 21 juin 2026, 9 h UTC, vent nul, raster. Vue autour d'un drone à 3,3 m au-dessus de la mer,
+  l'œil 0,5 m plus haut, à 1,6 m de lui (lacet 150°, tangage 18°) : l'eau proche est grise, avec des plaques noires à bord granuleux et, plus
+  loin, des plaques blanches ; image : [mer-noire-a-3m.jpg](progress/reseau-appareils/mer-noire-a-3m.jpg).
+- **Quand** : sur les deux derniers passages de `net-follow` sur trois ; le premier montrait la même eau grise, sans plaques.
+- **Au même endroit**, en regardant vers l'horizon depuis un drone posé sur l'eau, la mer proche est grise aussi, sans plaques ; à 300 m, elle
+  est normale.
+- **Cause** : inconnue, non cherchée. Sans rapport avec le réseau à première vue : seule la hauteur de l'œil est inhabituelle.
+
 ## Un drone appuyé contre le montant d'une porte y reste, manette à zéro (relevé le 28 décembre 2026, e2e `drone-room`, ce Mac)
 
 - **Vu** : course de drones au Bourget, porte de départ. Le 5″ (`fpv5-freestyle`, mode angle, vent nul, dégâts coupés) touche le montant
