@@ -4,9 +4,11 @@
 //
 //   prepare <id>          (stdin: the tree's files, NUL-separated) base pruned to them, bun install if
 //                         bun.lock changed, then base cloned into runs/<id> (APFS clones: free, and a
-//                         job writing a file — a golden, a shot — touches only its own copy)
+//                         job writing a file — a golden, a shot — touches only its own copy); first, the
+//                         disk short: the oldest fetched runs removed (lib/run-prune.ts)
 //   start <id> <job>      the job (base64 JSON: cmd, gpu, headed, hold) queued, its worker detached
 //   follow <id> [--from n] its log streamed until it ends; exits with the job's code
+//   state <id>            queued | running | done; fetched <id>: its results brought back (remote.ts fetch)
 //   status | cancel <id> | clean [--keep n]
 //
 // A job's folder, runs/<id>/.job/: meta.json (its state, times, exit code), log, artifacts/ (every file
@@ -32,15 +34,19 @@ import {
   readFileSync,
   readSync,
   renameSync,
+  rmdirSync,
   rmSync,
   statSync,
+  statfsSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
   writeSync,
 } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { alive, killTree, WINDOWS } from "./lib/procs";
+import { FREE_FLOOR, pruneRuns, type RunState } from "./lib/run-prune";
 import {
   COOL_MAX_MS,
   cool,
@@ -87,6 +93,8 @@ interface Meta extends Job {
   /** the job's process group (its zsh, and the server and Chrome it starts); on Windows its shell's pid, the tree's root */
   pgid?: number;
   error?: string;
+  /** when remote.ts brought its results back, the job over [ms] — it may then go when the disk is short */
+  fetched?: number;
 }
 
 const jobDir = (id: string) => join(RUNS, id, ".job");
@@ -196,6 +204,7 @@ async function prepare(id: string) {
     // (a file deleted here since the last sync goes there too)
     for (const f of walk(BASE)) if (!keep.has(f)) rmSync(join(BASE, f), { force: true });
   }
+  makeRoom();
   const lock = readFileSync(join(BASE, "bun.lock"));
   const hash = createHash("sha256").update(lock).digest("hex");
   const stamp = join(DIR, "bun.lock.sha256");
@@ -466,7 +475,10 @@ function status() {
     m = settle(m);
     const took = m.ended && m.started ? fmt(m.ended - m.started) : m.started ? `${fmt(Date.now() - m.started)}…` : "";
     const flags = [m.gpu && "gpu", m.headed && "headed"].filter(Boolean).join(",");
-    console.log(`${`${id}  ${m.state.padEnd(7)} ${m.exit ?? ""}`.padEnd(48)}${took.padEnd(8)} ${flags.padEnd(10)} ${m.cmd.slice(0, 90)}`);
+    const kept = m.state === "done" && !m.fetched ? "  (not fetched)" : "";
+    console.log(
+      `${`${id}  ${m.state.padEnd(7)} ${m.exit ?? ""}`.padEnd(48)}${took.padEnd(8)} ${flags.padEnd(10)} ${m.cmd.slice(0, 90)}${kept}`,
+    );
   }
 }
 
@@ -483,6 +495,48 @@ function cancel(id: string) {
   console.log(`${id} cancelled`);
 }
 
+/** A run's folder gone — its link to the base's node_modules first, alone: never what it points to (a junction on Windows). */
+function removeRun(id: string) {
+  const link = join(RUNS, id, "node_modules");
+  try {
+    if (WINDOWS) rmdirSync(link);
+    else unlinkSync(link);
+  } catch {}
+  rmSync(join(RUNS, id), { recursive: true, force: true });
+}
+
+/** The disk short before a run: the oldest runs already fetched go (lib/run-prune.ts). */
+function makeRoom() {
+  if (!existsSync(RUNS)) return;
+  const runs = readdirSync(RUNS).map((id): RunState => {
+    try {
+      const { state, fetched } = readMeta(id);
+      return { id, state, fetched };
+    } catch {
+      return { id };
+    }
+  });
+  const free = () => {
+    const s = statfsSync(DIR);
+    return s.bavail * s.bsize;
+  };
+  const floor = Number(process.env.KERR_RUNS_FREE_GB || Number.NaN) * 1e9;
+  pruneRuns({
+    runs,
+    free,
+    remove: removeRun,
+    say: (s) => console.error(`remote-runner: ${s}`),
+    floor: Number.isFinite(floor) ? floor : FREE_FLOOR,
+  });
+}
+
+/** Its results brought back (remote.ts, a copy begun once the job was done). */
+function markFetched(id: string) {
+  const m = readMeta(id);
+  if (m.state !== "done") fail(`${id} is ${m.state}: not fetched whole`);
+  writeMeta({ ...m, fetched: Date.now() });
+}
+
 function clean(keep: number) {
   if (!existsSync(RUNS)) return;
   const ids = readdirSync(RUNS).sort();
@@ -490,7 +544,7 @@ function clean(keep: number) {
     try {
       if (readMeta(id).state !== "done") continue;
     } catch {}
-    rmSync(join(RUNS, id), { recursive: true, force: true });
+    removeRun(id);
     console.log(`removed ${id}`);
   }
 }
@@ -502,6 +556,8 @@ else if (cmd === "start") start(a ?? fail("start <id> <job>"), b ?? fail("start 
 else if (cmd === "worker") await worker(a!);
 else if (cmd === "follow") await follow(a ?? fail("follow <id>"), b === "--from" ? Number(c) : 0);
 else if (cmd === "status") status();
+else if (cmd === "state") console.log(settle(readMeta(a ?? fail("state <id>"))).state);
+else if (cmd === "fetched") markFetched(a ?? fail("fetched <id>"));
 else if (cmd === "cancel") cancel(a ?? fail("cancel <id>"));
 else if (cmd === "clean") clean(a === "--keep" ? Number(b) : 10);
 else fail(`unknown command ${cmd ?? ""}`);
