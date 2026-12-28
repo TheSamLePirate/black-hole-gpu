@@ -409,6 +409,13 @@ export class CameraController {
   undocking = false;
   /** the touch screen's flight controls (ui/touchflight.ts), −1…1: read with the keys (`climb`: a helicopter's lever, sprung) */
   readonly touchInput: { pitch: number; yaw: number; roll: number; climb?: number } = { pitch: 0, yaw: 0, roll: 0 };
+  /** the stick as a program of the on-board computer holds it (obc/sim-adapter.ts), on that craft alone, for the time it asked */
+  readonly computerStick: { vessel: VesselId | null; pitch: number; yaw: number; roll: number } = {
+    vessel: null,
+    pitch: 0,
+    yaw: 0,
+    roll: 0,
+  };
   /** Pilot messages (autopilot engaged, impossible manoeuvre…) for the app to show. */
   onPilotMessage?: (text: string) => void;
   /** a click in the F-35's cockpit (ndc): on its panoramic display, a touch — true: taken (main.ts) */

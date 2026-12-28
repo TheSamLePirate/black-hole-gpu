@@ -2,6 +2,8 @@
 // pilot turned it to (pages.ts), its keys' labels beside them; the standby instrument; the two touch navigators.
 
 import { type Ctx, DisplaySet, type DuDisplay } from "../../a320/du/set";
+import { drawObcSurface } from "../../obc/fb-renderer";
+import { obc } from "../../obc/runtime";
 import type { HeliDuData } from "./data";
 import { box, C, text, W } from "./draw";
 import { drawFnd } from "./fnd";
@@ -35,6 +37,9 @@ export function drawKeys(x: Ctx, m: Mfd) {
   }
 }
 
+/** the Linux on-board computer's page on a tall display [px]: between its keys' rows (main.ts gives the pointer there) */
+export const OBC_ON_MFD = { x: 8, y: 56, w: W - 16, h: 916 } as const;
+
 class MfdDisplay implements DuDisplay<HeliDuData> {
   hz = 20;
   constructor(private k: 0 | 1 | 2) {}
@@ -51,7 +56,11 @@ class MfdDisplay implements DuDisplay<HeliDuData> {
     x.clip();
     if (m.page === "FND") drawFnd(x, d);
     else if (m.page === "VMS") drawVms(x, d);
-    else drawMapPage(x, d, m, m.page === "DMAP");
+    else if (m.page === "OBC") {
+      box(x, 0, 0, W, 1024, "#04090d");
+      const { x: l, y, w, h } = OBC_ON_MFD;
+      drawObcSurface(x, obc.drawSource(), l, y, w, h, "a320", { footer: true, hint: "ORDERS · PICTURE" });
+    } else drawMapPage(x, d, m, m.page === "DMAP");
     drawKeys(x, m);
     x.restore();
     if (m.bright < 1) {

@@ -1064,6 +1064,10 @@ function pilotInput(this: CameraController, pad: ReturnType<GamepadInput["poll"]
   // down (not Ctrl: Ctrl+W closes the tab), arrows too
   const k = (c: string) => (this.codes.has(c) ? 1 : 0);
   const i: PilotInput = { pitch: 0, yaw: 0, roll: 0, tx: 0, ty: 0, tz: 0, throttle: 0 };
+  // (a program of the on-board computer at the stick: wherever the eye is; the arm's hand, when it is held, is the pilot's alone)
+  const O = this.computerStick;
+  const computer = O.vessel === fleet.active && !this.arm.hands;
+  if (computer) [i.pitch, i.yaw, i.roll] = [O.pitch, O.yaw, O.roll];
   // (outside, free — or about the cabin: the keys move the camera; the ship flies on as it was)
   // (the spectator away: the keys move it; the ship flies on as it was — its autopilots, its holds)
   if (this.outsideView() === "free" || this.spectator) return i;
@@ -1111,6 +1115,11 @@ function pilotInput(this: CameraController, pad: ReturnType<GamepadInput["poll"]
   const up = (modGate(this, "up", !!upMod) ? 1 : 0) || (arrows && this.keys.has("ArrowUp") ? 1 : 0);
   const down = (modGate(this, "down", !!downMod) ? 1 : 0) || (arrows && this.keys.has("ArrowDown") ? 1 : 0);
   i.throttle = up - down;
+  if (computer) {
+    i.pitch = clamp(i.pitch + O.pitch, -1, 1);
+    i.yaw = clamp(i.yaw + O.yaw, -1, 1);
+    i.roll = clamp(i.roll + O.roll, -1, 1);
+  }
   const t = this.touchInput;
   i.pitch = clamp(i.pitch + t.pitch, -1, 1);
   i.yaw = clamp(i.yaw + t.yaw, -1, 1);

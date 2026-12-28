@@ -3,7 +3,7 @@
 // guarded tomorrow without its line here fails this test.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { gameTools } from "../src/ai/game-tools";
-import { handleBhRpc } from "../src/obc/bh-rpc";
+import { guestRefusal, handleBhRpc } from "../src/obc/bh-rpc";
 import { ObcRuntime } from "../src/obc/runtime";
 
 type Args = Record<string, unknown>;
@@ -88,6 +88,11 @@ for (const [name, { no, yes }] of Object.entries(CALLS))
     expect(r).toMatchObject({ ok: true });
     expect(ran).toEqual([name]);
   });
+
+test("TARS's sub-agents — several models asked at once with the pilot's key — are not a program's to run by the tool", () => {
+  const spawn = real.find((t) => t.name === "spawn_agents")!;
+  expect(guestRefusal(spawn, { tasks: [] })).toContain("the pilot's credit");
+});
 
 test("the pilot's settings are not written from the guest either, by any road to them; the others are", async () => {
   for (const path of ["settings.tarsWake", "settings.tarsBudget", "settings.netCrewActions", "camera.s.tarsWake"])

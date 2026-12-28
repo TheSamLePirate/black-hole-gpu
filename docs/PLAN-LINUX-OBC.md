@@ -152,7 +152,7 @@ L'image `alpine.erofs` (4,05 Mo) est servie localement (`/obc/alpine.erofs`) et 
 * **Développement local (`server/wisp-relay.ts`) :** relais Wisp v1 intégré à `server.ts` sur `/__wisp` (actif en dev uniquement, protection `foreignOrigin(req)`, quotas de connexions/flux). `apk add python3` et `curl` fonctionnent immédiatement sans configuration.
 * **Production / Portainer :** URL Wisp personnalisable dans les réglages et dans la barre de la console OBC (sauvegardée via `src/util/storage.ts`), ex. `wss://wisp.domaine.fr/`.
 * **Sécurité du relais (revue du 24 nov. 2026, dev et prod) :** adresses vérifiées numériquement sur leur forme canonique (`src/util/ip-guard.ts` : littéraux IPv6 longs, IPv4 mappées, NAT64, formes numériques IPv4 héritées, et chaque adresse résolue ; le relais résout lui-même puis se connecte au littéral vérifié), ports de destination sur liste blanche (`WISP_TCP_PORTS` = 80, 443, 9418 ; `WISP_UDP_PORTS` = 53 ; 25/465/587/2525 toujours refusés), `Origin` autorisée exigée, plafonds de débit par IP et global, crédits Wisp `CONTINUE` respectés (un seul gestionnaire `drain` par flux, file bornée, client qui ignore ses crédits fermé en `THROTTLED`), socket UDP connectée à sa seule destination, en-têtes `X-Real-IP` crus seulement d'un proxy de confiance (`TRUSTED_PROXIES`). Détails et variables : [DEPLOY.md](DEPLOY.md) ; preuves : `tests/obc-wisp-security.test.ts`.
-* **Privilèges de l'invité (revue du 24 nov. 2026) :** tout code de l'invité (y compris un script d'installation `npm`/`pip`) peut parler au pont `__bh` et aux commandes hôte ; il n'a donc pas les droits de la page. `src/obc/bh-rpc.ts` ne suit que les racines de `RPC_ROOTS` (liste explicite : `renderer`, `gpu`, `obc`, `net`, `pwa`, `snapshot`, `render`, `video`… exclus), refuse `__proto__`/`constructor`/`prototype`, les clés au nom de secret et tout objet de page (Window, Document, nœuds DOM, EventTarget, Storage, objets GPU/WebGL/Canvas, `fetch`/`eval`/`Function`/minuteries) ; les valeurs entrantes perdent leurs clés `__proto__`, les résultats masquent les clés API du joueur. `hfetch` : HTTPS public seulement, `credentials: "omit"`, jamais l'origine de la page (ses routes de dev `/__snapshot`, `/__deepgram`) ni un hôte privé, l'URL finale revérifiée après redirection. Limite connue : la commande `ai` utilise toujours la clé OpenRouter du joueur sans la révéler (dépense possible par un code invité). Preuves : `tests/obc-rpc.test.ts`, `tests/obc-perf.test.ts`.
+* **Privilèges de l'invité (revue du 24 nov. 2026) :** tout code de l'invité (y compris un script d'installation `npm`/`pip`) peut parler au pont `__bh` et aux commandes hôte ; il n'a donc pas les droits de la page. `src/obc/bh-rpc.ts` ne suit que les racines de `RPC_ROOTS` (liste explicite : `renderer`, `gpu`, `obc`, `net`, `pwa`, `snapshot`, `render`, `video`… exclus), refuse `__proto__`/`constructor`/`prototype`, les clés au nom de secret et tout objet de page (Window, Document, nœuds DOM, EventTarget, Storage, objets GPU/WebGL/Canvas, `fetch`/`eval`/`Function`/minuteries) ; les valeurs entrantes perdent leurs clés `__proto__`, les résultats masquent les clés API du joueur. `hfetch` : HTTPS public seulement, `credentials: "omit"`, jamais l'origine de la page (ses routes de dev `/__snapshot`, `/__deepgram`) ni un hôte privé, l'URL finale revérifiée après redirection. Les commandes `ai` et `tars` utilisent la clé OpenRouter du joueur sans la révéler, dans la limite horaire de TARS (`tarsBudget`, un seul compteur : `src/obc/ai-credit.ts`, décision de Sam du 28 déc. 2026). Preuves : `tests/obc-rpc.test.ts`, `tests/obc-perf.test.ts`, `tests/obc-credit.test.ts`, `obc-explore` OBC-7.
 * **Images et dépendances épinglées (24 nov. 2026) :** `@xterm/xterm`, `@xterm/addon-fit`, `@xterm/addon-image` et `unkernel` en versions exactes dans `package.json` ; `debian.erofs` (hors Git) téléchargé depuis la release de la version épinglée d'unkernel (`scripts/obc-distro.ts`, `UNKERNEL_RELEASE`) puis vérifié (taille + SHA-256) contre `assets/obc/distros.json` par `build-pages.ts` (échec du build sinon) et par la route de dev `/obc/debian.erofs`. Monter unkernel : changer `UNKERNEL_RELEASE` et `UNKERNEL_LINUX` (`src/obc/release.ts`), `distros.json` et `alpine.erofs` (depuis la release) et la version de `package.json` ensemble, puis passer `obc-disk` (le vrai disque d'un joueur de la 0.2.0 : `tests/fixtures/obc/`).
 * **Code chargé à l'ouverture (28 déc. 2026) :** le SDK d'unkernel et le terminal étaient dans le paquet principal du jeu, donc payés par chaque joueur. Ils sont maintenant deux modules (`obc/kernel.js` 1,23 Mo, `obc/term.js` 0,41 Mo ; 421 et 110 Ko compressés) chargés par `src/obc/load-kernel.ts` quand le joueur ouvre l'ordinateur.
 * **Outils de TARS demandés par l'invité (28 déc. 2026) :** `guestRefusal` (`src/obc/bh-rpc.ts`) refuse ce que TARS refuse déjà quand aucun pilote ne parle (`game-tools.ts` `GUARDED` : partie chargée ou effacée, mémoire, salle rejointe, source téléchargée…) et tout changement de la machine elle-même (outil `obc` : lecture seule depuis l'invité). Avant, `bh tool obc action=config` ou une chaîne `bh.tars.tools()[n].run(…)` passait. Preuve : `tests/obc-rpc.test.ts`.
@@ -213,8 +213,8 @@ Version : `0.3.0-261211-8c60aa6`, la dernière publiée (npm `latest` et GitHub 
 | Mémoire d'échange compressée (`zram`, `zswap`) | **adoptée**, éteinte par défaut | au choix ; e2e `obc-disk` (`/proc/swaps`) |
 | Instantané validé (`snapshot({ commit })`) et terminaux repris (`attach`) | **adoptée** | suspendre puis reprendre garde les programmes ; e2e `obc-disk` |
 | Plusieurs processeurs, raison d'une limite (`cpuLimit`) | **adoptée** | page isolée seulement ; e2e `obc-disk` (4 processeurs) |
-| Erreur d'écriture du disque signalée (`onDiskError`) | **adoptée** | dite au joueur, notée au journal |
-| Port série du navigateur (`/dev/ttyACM0`) | **à adopter** (OBC-26) | un pupitre maison nourri par la télémétrie ; seulement par un clic du joueur et l'accord du navigateur |
+| Erreur d'écriture du disque signalée (`onDiskError`) | **adoptée** | dite au joueur, notée au journal ; sans test (il faudrait un disque plein) |
+| Port série du navigateur (`/dev/ttyACM0`) | **adoptée**, éteinte par défaut | un pupitre maison (Arduino, ESP32) : `obc-craft panel` lui dit le vol dix fois par seconde et lui obéit ; ouvert par un clic du joueur dans le gestionnaire puis par le choix du navigateur, rien d'autre (`serial.ts`, `tests/obc-serial.test.ts`, e2e `obc-crafts`) |
 | Noyaux séparés 1 ou n processeurs | écartée | un seul fichier fait les deux ; deux de plus pèseraient sur le site (plafond 900 Mo) |
 | USB, HID | écartée, décision de Sam du 28 déc. 2026 | donnerait à du code téléchargé la main sur les appareils du joueur ; les manettes passent déjà par le jeu |
 | Bluetooth | écartée, décision de Sam du 28 déc. 2026 | même risque, aucun usage de jeu |
@@ -231,26 +231,35 @@ Version : `0.3.0-261211-8c60aa6`, la dernière publiée (npm `latest` et GitHub 
 ### 8.2 Appareil × ordinateur de bord
 
 La source est `src/obc/craft.ts` : une ligne par appareil, exigée par le type `VesselId` (un appareil nouveau ne compile pas sans la
-sienne). La console, Crew, TARS, `__bh.obc` et la salle réseau servent tous les appareils par le même chemin. **État au 28 déc. :**
-✅ en place avant ce plan, ◐ à faire dans le lot indiqué.
+sienne). La console, Crew, TARS, `__bh.obc` et la salle réseau servent tous les appareils par le même chemin. Télémétrie et ordres :
+l'explorateur `obc-explore` sur le vrai code des neuf appareils (OBC-1…6), pour chaque ligne ; programmes et écrans : la preuve est nommée
+dans la dernière colonne, dans la vraie page avec le vrai noyau. `craft-tui` et `craft-fb` sont un seul programme chacun, qui suit l'appareil piloté.
 
-| Appareil | Télémétrie propre | Ordres propres | Programmes | Écran du poste |
-|---|---|---|---|---|
-| Ranger, Lander | ◐ OBC-23 `space` | ◐ OBC-23 | ✅ `mission-tui`, `radar-fb` | ✅ page OBC des écrans de cabine |
-| Endurance | ◐ OBC-23 `space` (anneau) | ◐ OBC-23, sans atterrissage | ✅ les mêmes | ✅ page OBC |
-| Navette spatiale | ◐ OBC-23 `shuttle` (compte, montée, OMS, soute, piles) | ◐ OBC-23 | ◐ OBC-25 `shuttle-tui`, `shuttle-fb` | ◐ OBC-24, un des onze écrans |
-| F-35B/C | ◐ OBC-23 `jet` | ◐ OBC-23 (radar et armes réparés) | ✅ `f35-tui`, `f35-fb` | ✅ portail OBC |
-| A320 | ◐ OBC-23 `airliner` (FCU, FMA) | ◐ OBC-23 | ✅ `a320-tui`, `a320-fb` | ✅ LECAM, MCDU, tablette |
-| H145 | ◐ OBC-23 `helicopter` | ◐ OBC-23 | ◐ OBC-25 `heli-tui`, `heli-fb` | ◐ OBC-24, ses trois écrans |
-| EC130 | ◐ OBC-23 `helicopter` | ◐ OBC-23 | ◐ OBC-25 les mêmes | ◐ OBC-24, son navigateur |
-| Drone | ◐ OBC-23 `drone` | ◐ OBC-23 | ◐ OBC-25 `drone-tui`, `drone-fb` | sans objet : le pilote est au sol, la console et Crew servent de station |
+| Appareil | Télémétrie propre | Ordres propres | Programmes | Écran du poste | Preuve de l'écran |
+|---|---|---|---|---|---|
+| Ranger | ✅ `space` | ✅ 11 | ✅ `mission-tui`, `radar-fb`, `craft-tui`, `craft-fb` | ✅ page OBC des écrans de cabine | e2e `obc` (« 3D Ranger cockpit ») |
+| Lander | ✅ `space` | ✅ 11 | ✅ les mêmes | ✅ page OBC des écrans de cabine | e2e `obc-crafts` (« the lander ») |
+| Endurance | ✅ `space` (anneau) | ✅ 8, sans atterrissage | ✅ les mêmes | ✅ page OBC | e2e `obc-crafts` (« the endurance ») |
+| Navette spatiale | ✅ `shuttle` (compte, montée, OMS, soute, piles) | ✅ 22 | ✅ `craft-tui`, `craft-fb` | ✅ chacun de ses onze écrans, menu principal → OBC | e2e `obc-crafts` (« the Space Shuttle ») |
+| F-35B/C | ✅ `jet` | ✅ 25 (radar et armes réparés) | ✅ `f35-tui`, `f35-fb` | ✅ portail OBC | e2e `obc` (« controls F-35 ») |
+| A320 | ✅ `airliner` (FCU, FMA) | ✅ 13 | ✅ `a320-tui`, `a320-fb` | ✅ LECAM, MCDU, tablette | e2e `obc` (« controls A320 » : LECAM et MCDU), `obc-crafts` (« the A320's tablet ») |
+| H145 | ✅ `helicopter` | ✅ 25 | ✅ `craft-tui`, `craft-fb` | ✅ ses trois écrans, touche OBC | e2e `obc-crafts` (« the h145 ») |
+| EC130 | ✅ `helicopter` | ✅ 20 | ✅ les mêmes | ✅ son navigateur, page OBC | e2e `obc-crafts` (« the ec130 ») |
+| Drone | ✅ `drone` | ✅ 14 | ✅ les mêmes | sans objet : le pilote est au sol, la console et Crew servent de station | e2e `obc-crafts` (« the drone ») |
 
-| Mode | Ce que fait l'ordinateur |
-|---|---|
-| Vol, au sol, en mission, en salle réseau | tout : il lit et commande l'appareil du joueur, jamais celui d'un autre |
-| Compte à rebours et montée de la navette | il lit le compte et la montée ; il peut lancer, retenir ou abandonner (OBC-23) |
-| À pied, vue libre, spectateur | il lit (`activity`), et refuse les ordres de vol en disant pourquoi (OBC-23) |
-| Pause | la machine continue, `frozen` est vrai, le temps du jeu ne passe pas |
+**Fraîcheur des chiffres.** La page écrit `/obc/telemetry.json` quatre fois par seconde, quinze quand un programme dessine sur `/dev/fb0`.
+Unkernel 0.3.0 garde une seconde la copie d'un fichier lu normalement : les trois bibliothèques (Rust, Python, Node) lisent donc sans
+cache (`O_DIRECT`), et le fichier est réécrit sur place. Mesuré dans le vrai noyau le 28 déc. 2026 (M1 Max) : 7 versions vues en 7 s par
+une lecture ordinaire, 29 par une lecture directe. Un `cat` dans un terminal peut donc montrer un chiffre vieux d'une seconde.
+
+| Mode | Ce que fait l'ordinateur | Preuve |
+|---|---|---|
+| Vol, au sol, en mission, en salle réseau | tout : il lit et commande l'appareil du joueur, jamais celui d'un autre | `obc-explore` OBC-1…6 (vol, sol) ; une mission et une salle passent par le même contrôleur, sans e2e à part |
+| Passager ou suiveur d'un autre joueur, pilote éjecté | il lit (`passenger`) et refuse les ordres ; avant le 28 déc. au soir, il répondait oui et armait l'autopilote de l'appareil laissé derrière | `obc-explore` OBC-3 (« rides », « aboard another player's craft ») |
+| Compte à rebours et montée de la navette | il lit le compte et la montée ; il peut lancer, retenir ou abandonner | `obc-explore` (le compte lancé, retenu, repris) ; l'abandon : l'outil de TARS, `launchpad-explore` |
+| À pied, vue libre, spectateur | il lit (`activity`), et refuse les ordres de vol en disant pourquoi | `obc-explore` OBC-3 |
+| Après ⌫ | il lit, et refuse tout ordre jusqu'à ce que le pilote tape dans son terminal ou lance un programme ; un programme lancé par TARS ou par Crew ne les lui rend pas, ni la réponse automatique de l'écran à un programme (`ESC[6n`) : seule sa main, une touche ou un collage | `obc-explore` OBC-1, OBC-2 ; `tests/obc-guard.test.ts`, `tests/obc-crew.test.ts` ; e2e `obc-crafts` |
+| Pause | la machine continue, `frozen` est vrai, le temps du jeu ne passe pas | `obc-explore` (« the game paused ») |
 
 ### 8.3 Lots
 
@@ -260,7 +269,10 @@ sienne). La console, Crew, TARS, `__bh.obc` et la salle réseau servent tous les
   programmes du F-35 réparés (ils appelaient des outils qui n'existent pas).
 * **OBC-24** : l'écran de l'ordinateur dans les postes de la navette, du H145 et de l'EC130.
 * **OBC-25** : les programmes de la navette, des hélicoptères et du drone ; le kit du pilote.
-* **OBC-26** : le port série par un clic du joueur ; les boutons de Crew propres à l'appareil.
+* **OBC-26** : le port série par un clic du joueur ; les boutons de Crew propres à l'appareil, qui ne lancent plus que des programmes du
+  catalogue (avant : jusqu'à 32 caractères de commande libre dans la machine du pilote, `tests/obc-crew.test.ts`). Un équipier garde le
+  droit de démarrer et d'arrêter l'ordinateur ; le pilote lit aussitôt qui le fait et la taille du premier téléchargement (décision de
+  Sam, 28 déc. 2026). Les programmes de l'invité dépensent la clé OpenRouter du joueur dans l'heure de TARS (OBC-7).
 
 ### 8.4 Mise en ligne et retour en arrière (OBC-22)
 
@@ -270,6 +282,8 @@ hors dépôt pour le retour en arrière) :
 | Cas | Ce que voit le joueur | Son disque |
 |---|---|---|
 | Page de la 0.2.0 restée ouverte, nouveau noyau en ligne | le démarrage échoue (« kwtty: the kernel exited ») jusqu'au rechargement de la page | pas touché |
+| Page de la 0.3.0 ou d'après restée ouverte, version suivante en ligne (OBC-23) | « Une nouvelle version du jeu est en ligne : rechargez la page », avant tout téléchargement (`sameRelease`, e2e `obc-crafts`) | pas touché |
+| Page isolée (plusieurs processeurs) sur GitHub Pages | avant : **aucun worker ne démarrait** dans la page, ceux du jeu compris ; corrigé dans `sw.ts` et `server.ts` (`coiCarried`, e2e `coi-workers`) | déplacé comme ailleurs |
 | Page nouvelle, ancien noyau en cache | impossible : l'adresse du noyau et des images porte la version | — |
 | Retour de `main` à la 0.2.0, disque déjà déplacé | l'ordinateur marche avec un disque neuf en mémoire ; rien de ce qu'il y écrit n'est gardé | entier en OPFS, refusé et laissé intact par la 0.2.0 |
 | Puis la 0.3.0 remise | tout revient | retrouvé entier, sommes de contrôle justes |

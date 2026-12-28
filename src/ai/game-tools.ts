@@ -5240,7 +5240,11 @@ export function gameTools(h: GameHost): Tool[] {
         diskGiB: { type: "number", minimum: 4, maximum: 32, integer: true, description: "config: the saved disk's size (4, 8, 16, 32)" },
         swap: { type: "string", enum: ["off", "zram", "zswap"], description: "config: compressed swap" },
         wispMode: { type: "string", enum: ["auto", "prod", "local", "custom", "off"] },
-        cockpit: { type: "string", enum: ["ranger", "f35", "a320"] },
+        cockpit: {
+          type: "string",
+          enum: ["craft", "ranger", "lander", "endurance", "shuttle", "f35", "a320", "h145", "ec130"],
+          description: "route_cockpit: the cockpit whose display shows the computer (craft, the default: the one flown)",
+        },
       },
       required: ["action"],
       run: async (a) => {
@@ -5292,8 +5296,7 @@ export function gameTools(h: GameHost): Tool[] {
           case "probe":
             return await obc.probeGuest();
           case "route_cockpit": {
-            const c = a.cockpit === "f35" || a.cockpit === "a320" ? a.cockpit : "ranger";
-            return obc.routeToCockpit(c);
+            return obc.routeToCockpit((a.cockpit as Parameters<typeof obc.routeToCockpit>[0] | undefined) ?? "craft");
           }
           case "logs":
             return { logs: obc.getLogs() };

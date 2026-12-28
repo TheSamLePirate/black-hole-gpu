@@ -508,7 +508,8 @@ dernier. La page illustrée viendra à l'étape N14 du [plan](PLAN-NAVETTE-HELIC
   veut dire : cette source ne donne rien, choisissez-en une autre (panneaux F6 et F8).
 - **La visée** : **DCLT** retire des chiffres, un cran à la fois ; **TEST** montre sa mire.
 - **Les écrans** ont six touches sous leur dalle : la première remonte au menu, les suivantes ouvrent les pages (vol, orbite, OMS/MPS,
-  hydraulique, gouvernes, calculateurs). **Les claviers** parlent aux calculateurs : `SPEC 50 PRO` montre la situation horizontale, `SPEC 78 PRO` les
+  hydraulique, gouvernes, calculateurs, et **OBC**, l'ordinateur de bord Linux : sa console de la navette, son image ; ⌫ coupe ses ordres).
+  **Les claviers** parlent aux calculateurs : `SPEC 50 PRO` montre la situation horizontale, `SPEC 78 PRO` les
   systèmes, `RESUME` revient à la page du vol.
 
 ![La finale vue du siège, le vecteur vitesse et le guidage dans la visée](progress/navette/n7-finale.jpg)

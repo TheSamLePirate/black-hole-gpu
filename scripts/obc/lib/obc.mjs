@@ -5,6 +5,23 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 
+/** The file as the simulator has it now. A plain read is given the copy Linux kept, up to a second old: O_DIRECT asks the host. */
+export function readLive(path) {
+  if (fs.constants.O_DIRECT) {
+    try {
+      const fd = fs.openSync(path, fs.constants.O_RDONLY | fs.constants.O_DIRECT);
+      try {
+        const page = Buffer.alloc(4096);
+        if (fs.readSync(fd, page, 0, 4096, 0) === 4096) return page.toString("utf8");
+      } finally {
+        fs.closeSync(fd);
+      }
+    } catch {
+      // (another file system: read plainly)
+    }
+  }
+  return fs.readFileSync(path, "utf8");
+}
 export const TELEMETRY_PATH = "/obc/telemetry.json";
 export const TAU_PATH = "/obc/tau";
 export const CMD_PATH = "/obc/cmd";
@@ -29,6 +46,35 @@ export const TELEMETRY_FIELDS = Object.freeze([
   "orbit.altitude_m", "systems.throttle", "systems.fuel_frac", "systems.fuel_kg", "systems.gear", "systems.flaps",
   "systems.sas", "systems.autopilot", "systems.hold", "systems.rcs_mode", "nav.target", "nav.runway.ident",
   "nav.runway.name", "nav.runway.dist_m", "nav.runway.loc_deg", "nav.runway.gs_deg", "nav.runway.elev_m",
+  // each craft's own block: null for the others
+  "activity", "commands", "space.battery_frac", "space.battery_kw", "space.oxygen_h", "space.scrubber_days",
+  "space.crew", "space.engine_health", "space.thruster_health", "space.failures", "space.docked_to",
+  "space.ring_rpm", "space.ring_g", "shuttle.phase", "shuttle.clock_s", "shuttle.count_running",
+  "shuttle.count_held", "shuttle.next_event", "shuttle.next_event_s", "shuttle.stage", "shuttle.engine_power_pct",
+  "shuttle.tank_frac", "shuttle.cutoff_s", "shuttle.engines_out", "shuttle.abort", "shuttle.ascent_apoapsis_m",
+  "shuttle.ascent_periapsis_m", "shuttle.oms_dv_mps", "shuttle.oms_left_frac", "shuttle.oms_right_frac",
+  "shuttle.rcs_fwd_frac", "shuttle.dap", "shuttle.bay_doors_open", "shuttle.arm", "shuttle.drag_chute",
+  "shuttle.speed_brake_frac", "shuttle.computers_fly", "shuttle.fuel_cells_kw", "shuttle.reactants_days",
+  "shuttle.hydraulics", "shuttle.lights", "shuttle.plan", "shuttle.plan_stage", "jet.variant", "jet.thrust_n",
+  "jet.afterburner", "jet.fuel_flow_kgps", "jet.bingo_kg", "jet.g_limit", "jet.stovl", "jet.ap_alt_m",
+  "jet.ap_heading_deg", "jet.ap_speed_mps", "jet.nav_lateral", "jet.nav_vertical", "jet.radar_mode", "jet.lock",
+  "jet.weapon", "jet.armed", "jet.stores", "jet.damage", "airliner.ap", "airliner.autothrust",
+  "airliner.speed_mps", "airliner.mach", "airliner.speed_managed", "airliner.heading_deg",
+  "airliner.heading_managed", "airliner.altitude_m", "airliner.vertical_mps", "airliner.fma_thrust",
+  "airliner.fma_vertical", "airliner.fma_vertical_armed", "airliner.fma_lateral", "airliner.fma_lateral_armed",
+  "airliner.flight_phase", "airliner.flap_lever", "airliner.speed_brake_frac", "airliner.parking_brake",
+  "helicopter.mode", "helicopter.hold_place", "helicopter.hold_height", "helicopter.hold_heading",
+  "helicopter.rotor_frac", "helicopter.torque_1", "helicopter.torque_2", "helicopter.torque_over",
+  "helicopter.engines_running", "helicopter.engines", "helicopter.radio_altitude_m", "helicopter.ahead_mps",
+  "helicopter.right_mps", "helicopter.vortex_ring", "helicopter.mass_kg", "helicopter.ap_heading_deg",
+  "helicopter.ap_airspeed_mps", "helicopter.ap_altitude_m", "helicopter.ap_climb_mps", "helicopter.ap_height_m",
+  "helicopter.going_to", "helicopter.going_phase", "helicopter.going_m", "helicopter.load", "helicopter.load_from",
+  "helicopter.load_pull_n", "helicopter.cable_m", "helicopter.doors", "helicopter.searchlight",
+  "helicopter.floats", "helicopter.lamps", "helicopter.lost", "helicopter.task", "drone.airframe", "drone.armed",
+  "drone.mode", "drone.flying", "drone.arming_disabled", "drone.battery_v", "drone.cell_v", "drone.used_mah",
+  "drone.capacity_mah", "drone.armed_s", "drone.motor_1_rpm", "drone.motor_2_rpm", "drone.motor_3_rpm",
+  "drone.motor_4_rpm", "drone.worst_prop", "drone.strikes", "drone.height_over_home_m", "drone.home_m",
+  "drone.home_bearing_deg", "drone.altitude_hold", "drone.gimbal_deg", "drone.photo", "drone.race", "drone.lesson",
 ]);
 
 /**
@@ -90,7 +136,7 @@ export class AvionicsBus {
   }
 
   read() {
-    const raw = JSON.parse(fs.readFileSync(TELEMETRY_PATH, "utf8"));
+    const raw = JSON.parse(readLive(TELEMETRY_PATH));
     this._last = raw;
     return raw;
   }
@@ -133,6 +179,16 @@ export class AvionicsBus {
 
   setAutopilot(mode) {
     return this.send({ kind: "autopilot", mode: String(mode) });
+  }
+
+  /** The craft flown now: its name, its orders with their numbers' bounds (/obc/craft.json). */
+  craft() {
+    return JSON.parse(fs.readFileSync("/obc/craft.json", "utf8"));
+  }
+
+  /** One of the craft's own orders: { ok: true, result } what the game answers, or { ok: false, error } why not. */
+  order(name, value) {
+    return this.bhRpc({ op: "order", name: String(name), ...(value === undefined ? {} : { value: Number(value) }) });
   }
 
   setHold(mode) {

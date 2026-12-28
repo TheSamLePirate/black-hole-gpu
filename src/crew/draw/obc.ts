@@ -2,6 +2,7 @@
 // Zero xterm.js dependency: pure 2D canvas rendering so crew/ stays well under its 375 KB bundle budget.
 
 import type { ObcCrewSnapshot } from "../../obc/types";
+import { consoleOf, type CrewProfile } from "../craft-table";
 import { L } from "../lang";
 import { C, type Pen, type Rect } from "./kit";
 
@@ -12,8 +13,28 @@ export interface CrewObcAction {
   script?: string;
 }
 
-/** Render the Linux OBC screen inside the Crew console canvas, returning clickable quick-action buttons. */
-export function drawObcView(p: Pen, r: Rect, snap: ObcCrewSnapshot | null): CrewObcAction[] {
+type Button = { id: string; fr: string; en: string };
+const CONSOLE: Button = { id: "craft-tui", fr: "Ordres", en: "Orders" };
+const PICTURE: Button = { id: "craft-fb", fr: "Image", en: "Picture" };
+const FIELDS: Button = { id: "airports", fr: "Aéroports", en: "Airports" };
+/** Each kind of craft's programs (scripts-catalog.ts ids: the pilot's machine runs no other for Crew): what is of use aboard it. */
+export const OBC_BUTTONS: Record<CrewProfile, readonly Button[]> = {
+  space: [
+    CONSOLE,
+    PICTURE,
+    { id: "orbit", fr: "Orbite", en: "Orbit" },
+    { id: "reentry", fr: "Rentrée", en: "Reentry" },
+    { id: "solar", fr: "Solaire", en: "Solar" },
+  ],
+  jet: [CONSOLE, PICTURE, { id: "ils", fr: "ILS", en: "ILS" }, FIELDS, { id: "pfd-fb", fr: "Horizon", en: "PFD" }],
+  heli: [CONSOLE, PICTURE, FIELDS, { id: "pfd-fb", fr: "Horizon", en: "PFD" }],
+  drone: [CONSOLE, PICTURE],
+  // (on foot the computer reads, it commands nothing — obc/authority.ts)
+  foot: [FIELDS, { id: "solar", fr: "Solaire", en: "Solar" }, { id: "top", fr: "Machine", en: "Machine" }],
+};
+
+/** Render the Linux OBC screen inside the Crew console canvas, returning clickable quick-action buttons: the flown craft's (`vessel`). */
+export function drawObcView(p: Pen, r: Rect, snap: ObcCrewSnapshot | null, vessel: string | null = null): CrewObcAction[] {
   const actions: CrewObcAction[] = [];
   const pad = 10;
   const headH = 34;
@@ -85,11 +106,7 @@ export function drawObcView(p: Pen, r: Rect, snap: ObcCrewSnapshot | null): Crew
   p.seg(r.x, fy, r.x + r.w, fy, "#1b5568", 1);
   const defs: { label: string; kind: "boot" | "script"; script?: string }[] = [
     { label: phase === "off" ? L("Démarrer", "Boot") : "Diag", kind: phase === "off" ? "boot" : "script", script: "diag" },
-    { label: L("Orbite", "Orbit"), kind: "script", script: "orbit" },
-    { label: L("Rentrée", "Reentry"), kind: "script", script: "reentry" },
-    { label: "ILS", kind: "script", script: "ils" },
-    { label: L("Solaire", "Solar"), kind: "script", script: "solar" },
-    { label: "FB0", kind: "script", script: "fb-demo" },
+    ...OBC_BUTTONS[consoleOf(vessel)?.profile ?? "space"].map((b) => ({ label: L(b.fr, b.en), kind: "script" as const, script: b.id })),
   ];
   const gap = 6;
   const bwBtn = Math.floor((r.w - pad * 2 - gap * (defs.length - 1)) / defs.length);

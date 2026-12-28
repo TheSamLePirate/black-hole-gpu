@@ -5114,9 +5114,8 @@ export const SCHEMA: ControlDef[] = [
     step: 0.01,
     unit: "$",
     effect: "none",
-    enabled: (s) => s.tarsOnline && s.tarsWake,
-    help: "What his own initiatives (reflexes, rules) may cost in an hour through your key; at the ceiling he waits for the hour to roll on. What you ask him is always answered. 0.05 $ ≈ 300 wakings with GLM-5.3 Flash.",
-    keywords: "tars budget cost limit hour reflexes",
+    help: "What his own initiatives (reflexes, rules) and the on-board computer's programs (ai, tars) may cost in an hour through your key, together; at the ceiling he waits for the hour to roll on and those programs are refused. What you ask him is always answered. 0.05 $ ≈ 300 wakings with GLM-5.3 Flash.",
+    keywords: "tars budget cost limit hour reflexes linux on-board computer obc ai programs",
   },
   {
     key: "tarsHonesty",

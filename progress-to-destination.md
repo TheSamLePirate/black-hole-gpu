@@ -25,14 +25,14 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:52 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:53 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
 pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320 (ses spoilers sol s'arment pour de vrai), et l'École de chaque appareil ; suivent les dernières preuves (L6).
 Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
-catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; suivent la
-télémétrie, les écrans et les programmes de chaque appareil. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
+catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; le
+même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. Reste : la mer à plaques noires vue en suivant un drone au ras de l'eau, le drone retenu par une porte, écouter
 les sons, mesurer le coût en images par seconde.
@@ -23993,3 +23993,43 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : les interrupteurs et les aiguilles de ces postes restent aux positions du nôtre ou d'origine ; pas rejoué sur kerr-mini. Les plaques
   noires sur la mer n'apparaissent qu'en suivant un autre, pas avec notre drone : noté dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
 - **Suite** : aucune dans ce plan.
+
+### 2026-12-28 19:39 UTC — Ordinateur de bord Linux (OBC-23 à OBC-26) : le même ordinateur dans les neuf appareils (`feat/unkernel-0.3`)
+
+- **Contribution à la destination** (§19 expérience complète) : un joueur retrouve l'ordinateur de bord dans chaque appareil, avec ses chiffres, ses ordres et ses écrans ; un appareil nouveau ne compile pas sans le sien ([src/obc/craft.ts](src/obc/craft.ts), `Record<VesselId, …>`).
+- **Réalisé** :
+  - Télémétrie et ordres propres à chaque appareil ; un ordre est un outil de TARS avec un nombre borné, jamais une bascule. Les programmes du F-35 appelaient des outils qui n'existent pas : réparés, et chaque appel écrit dans l'invité est comparé aux vrais outils.
+  - ⌫ coupe les ordres des programmes, et les commandes `bh` et `tars` du shell, jusqu'à ce que le pilote revienne au terminal.
+  - Écrans : page OBC des onze écrans de la navette, des trois du H145, du navigateur de l'EC130, console à la taille de chacun. Programmes `obc-craft`, `obc-craft-tui`, `obc-craft-fb`, qui suivent l'appareil.
+  - Chiffres frais dans l'invité : une lecture simple d'un fichier de l'hôte avait jusqu'à 1 s de retard ; les programmes lisent maintenant en direct (`O_DIRECT`). Compté dans le vrai noyau : 7 versions en 7 s avant, 29 après.
+  - Dépenses (décision de Sam) : `ai` et `tars` du shell dépensent la clé OpenRouter du joueur dans l'heure de TARS, un seul compteur
+    ([src/obc/ai-credit.ts](src/obc/ai-credit.ts)) ; `ai` met de côté le coût maximal avant de partir, un prix inconnu est refusé ;
+    `spawn_agents` fermé à l'invité, les sous-agents d'un réveil de TARS arrêtés au même plafond.
+  - Démarrage et arrêt depuis Crew (décision de Sam) : le droit reste ; le pilote lit aussitôt qui, et la taille du premier téléchargement.
+  - Pupitre série du joueur ([src/obc/serial.ts](src/obc/serial.ts)) : un clic, le choix du navigateur, puis `obc-craft panel` ; éteint par défaut.
+- **Défauts trouvés et corrigés** :
+  - page plus vieille que le site : elle le dit et demande de recharger, avant tout téléchargement ;
+  - « pilote automatique » et « armer » répondaient oui quand l'appareil avait refusé ; la charge ressentie valait 1 g en orbite ; un joueur à pied était dit spectateur ;
+  - un démarrage raté, demandé par Crew, était répondu « démarré » ;
+  - console de la navette : une ligne et trois ordres coupés au bord, vitesse au sol en orbite (7 276 m/s) à côté de 7,70 km/s sur l'image ;
+  - (les workers refusés sur la page isolée et les droits de l'invité et de Crew : entrée du même jour sur `fix/obc-droits`).
+- **Preuves** : e2e `obc-crafts` (vrai noyau) trois passages verts de suite sur kerr-mini (6/6 chacun ; le dernier, 73 vérifications, sur `b9a1eac75`) ; régressions des postes sur kerr-mini : `heli` 6/6, `heli-ec130` 6/6, `shuttle-systems` 5/5, `shuttle-levers` 5/5, `shuttle-computers` 4/4 (les deux d'hélicoptère avant les retouches d'écran) ; explorateur `obc-explore` (OBC-1…6, neuf appareils, témoins positifs) 21/21 à profondeur 2, et OBC-7 (le crédit : 1 000 états, trois défauts injectés vus) ; banc de mutation `obc` pas mené à terme : arrêté à 29 mutants sur 47 (il est réservé à la CI de nuit), dix survivants d'alors, des témoins ajoutés depuis pour ce qu'un ordre accepté fait, non rejoués ; `obc-guard`, `obc-serial`, `obc-crew`, `obc-credit`, contrat de télémétrie. Captures regardées ([planche](docs/progress/linux-obc/crafts-obc23-26.jpg)).
+- **Limites** : le retour de la navette (`entry`, `auto_home`) est éprouvé une fois, pas dans toutes les suites d'ordres (son calcul prend des secondes) ; le port série est éprouvé avec un faux Arduino, pas un vrai ; coût par image non mesuré ; le tour de TARS demandé par un programme peut dépasser le plafond du prix d'une étape, comme ses réveils ; la commande `ai` tapée par le pilote lui-même est plafonnée aussi (rien ne la distingue d'un programme).
+- **Suite** : passer l'identifiant de l'appareil à la vue OBC de Crew (une ligne de `src/crew/views.ts`).
+
+### 2026-12-28 21:13 UTC — Ordinateur de bord Linux : la matrice relue case par case, et ce qu'elle a montré (`feat/unkernel-0.3`)
+
+- **Contribution à la destination** (§19 expérience complète) : chaque case de la matrice ([PLAN-LINUX-OBC §8.2](docs/PLAN-LINUX-OBC.md)) nomme sa preuve.
+- **Défauts trouvés et corrigés** :
+  - passager ou suiveur d'un autre joueur, pilote éjecté : l'ordinateur acceptait les ordres, répondait oui et armait l'autopilote de
+    l'appareil laissé derrière ; il lit (`passenger`), ne commande plus et ne donne aucun chiffre propre à notre appareil ;
+  - un programme défaisait ⌫ tout seul : en demandant à l’écran où est le curseur (`ESC[6n`), il recevait une réponse prise pour une frappe
+    du pilote ; seule sa main rend maintenant les commandes ;
+  - écrans de cabine (Ranger, Lander, Endurance) : texte minuscule et touches sans rapport avec le vaisseau ; ordres et image, à la taille
+    de l’écran ; sur la tablette de l’A320, deux boutons sortaient du panneau ;
+  - Houston annonçait « Décollage. Vous êtes dégagés. » à un appareil placé en orbite ou en l'air ; TARS et la musique s'y trompaient
+    aussi. Une seule règle, `liftedOff` ([src/game/phase.ts](src/game/phase.ts)) : la hauteur à la première image du vol.
+- **Preuves** : `obc-explore` 24/24 (passager, pause, appareil sans ordinateur, ce qu'un ordre accepté fait) ; `capcom` et `score`,
+  l'ancienne règle remise les fait échouer ; sur kerr-mini, le grand `obc` 8/8 (170 vérifications) et `obc-crafts` 9/9 (100
+  vérifications), avec le Lander, l'Endurance et la tablette de l'A320, tous deux sur `e6259c9de` (ensuite, les chiffres du passager).
+- **Limites** : la mutation `obc` se lit dans la CI de nuit ; l'erreur d'un disque plein n'a pas de test ; coût par image non mesuré.

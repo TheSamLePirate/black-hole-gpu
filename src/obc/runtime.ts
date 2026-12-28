@@ -9,21 +9,26 @@
 //   - Wisp v1 connectivity tester & persistent user configuration
 
 import type { DisplayMode, WorkerKernel, KernelSnapshot, Pty, SoundChunk } from "unkernel/web";
+import type { VesselId } from "../vessels";
+import { t } from "../i18n";
 import { store } from "../util/storage";
 import { startObcVsockServer, wireObcMountFs, type ObcHostAdapter, type ObcMountHandle, type ObcVsockHandle } from "./bridge";
 import { type FbFrameSource, FbPuller } from "./fb-pull";
 import { type AttachedDisk, attachDisk, forgetDisk } from "./disk";
-import { distroUrl } from "./distro-url";
+import { craftOf, craftSheet } from "./craft";
+import { distroUrl, sameRelease } from "./distro-url";
 import type { ObcDrawSource } from "./fb-renderer";
 import { createObcHostCommands } from "./host-commands";
 import { kernelLoaded, type KernelModule, loadKernelModule } from "./load-kernel";
-import { emptyTelemetry, normalizeWispUrl } from "./protocol";
-import { UNKERNEL_LINUX, UNKERNEL_RELEASE } from "./release";
+import { emptyTelemetry, normalizeWispUrl, parseObcCommand } from "./protocol";
+import { distroSize, KERNEL_SIZE, UNKERNEL_LINUX, UNKERNEL_RELEASE } from "./release";
 import { findObcScript, loadProjectScripts, OBC_SCRIPTS } from "./scripts-catalog";
+import { PlayerSerial, SERIAL_PORTS } from "./serial";
 import { TermBuffer } from "./term-buffer";
 import {
   DEFAULT_OBC_CONFIG,
   OBC_DISK_OPTIONS,
+  type ObcCommandResult,
   type ObcConfig,
   type ObcCpuCount,
   type ObcCrewSnapshot,
@@ -48,6 +53,8 @@ import {
 
 const WISP_STORAGE_KEY = "kerr.obc.wisp";
 const CFG_STORAGE_KEY = "kerr.obc.cfg";
+/** the last release and system this browser started: nothing more to fetch for them */
+const FETCHED_KEY = "kerr.obc.fetched";
 export const DEFAULT_PROD_WISP_URL = "wss://code.samlepirate.org/";
 const FB_POLL_MS = 33; // up to 30 Hz smooth real-time framebuffer updates while /dev/fb0 is open
 
@@ -315,7 +322,8 @@ export class ObcRuntime {
       vessel: t.vessel_id,
       body: t.body,
       altMsl: t.position.altitude_msl_m,
-      tasMps: t.flight.true_airspeed_mps,
+      // (on orbit the speed along it, as the pictures of the guest and the game's own instruments: not the one over the turning ground)
+      tasMps: t.position.altitude_msl_m > 120_000 && t.orbit ? t.orbit.speed_mps : t.flight.true_airspeed_mps,
     };
   }
 
@@ -466,6 +474,22 @@ export class ObcRuntime {
     };
   }
 
+  /** Backspace (main.ts releaseControls): the guest's commands cut; whether it was using them. */
+  pilotTakes(): boolean {
+    return this.adapter.pilotTakes?.() ?? false;
+  }
+
+  /** The flown craft as the guest reads it (`/obc/craft.json`). */
+  craft(): ReturnType<typeof craftSheet> {
+    return this.adapter.craft?.() ?? craftSheet(this.adapter.sampleTelemetry().vessel_id);
+  }
+
+  /** An order of the flown craft, given as a program of the guest gives it (bridge.ts): refused as it would be. */
+  async order(id: string, value?: number): Promise<ObcCommandResult> {
+    const cmd = parseObcCommand({ kind: "order", id, ...(value === undefined ? {} : { value }) });
+    return cmd ? await this.adapter.executeCommand(cmd) : { ok: false, msg: "invalid order" };
+  }
+
   telemetry(): ObcTelemetry {
     return this.adapter.sampleTelemetry();
   }
@@ -522,6 +546,13 @@ export class ObcRuntime {
     this.vm.evdev.wheel(deltaY > 0 ? -1 : 1);
   }
 
+  /** What a start would fetch [bytes], 0 once this browser has started this release's: the kernel and the system chosen. */
+  download(): number {
+    return store.get(FETCHED_KEY) === `${UNKERNEL_RELEASE}/${this.config.distro}`
+      ? 0
+      : KERNEL_SIZE + (distroSize(this.config.distro === "debian" ? "debian" : "alpine") ?? 0);
+  }
+
   /** Lazy-boot the embedded Linux kernel inside its dedicated Web Worker. Safe to call repeatedly. */
   async boot(restore?: SavedMachine): Promise<ObcStatus> {
     if (this.phase === "ready" && this.vm && !restore) return this.status();
@@ -558,13 +589,17 @@ export class ObcRuntime {
     this.emitState();
 
     try {
+      const base = new URL("./", location.href);
+      // (a page left open while the site changed: its code and the new kernel do not start together — said before anything is fetched
+      // or the disk touched, not « the kernel exited »)
+      if (!(await sameRelease(base)))
+        throw new Error(t("A new version of the game is online: reload the page to start the on-board computer"));
       const mod = await loadKernelModule();
       const support = await mod.checkSupport();
       if (!support.ok) {
         throw new Error(`Browser missing JSPI/WASM support: ${support.problems.join("; ")}`);
       }
 
-      const base = new URL("./", location.href);
       const loadRustBinary = async (): Promise<Uint8Array | null> => {
         try {
           const r = await fetch(new URL("obc/obc-rs", base).toString());
@@ -626,6 +661,7 @@ export class ObcRuntime {
 
       // (its release in its address: kept by the browser's cache from one start to the next, a new one asked for afresh)
       const kernelUrl = new URL(`obc/unkernel.wasm?v=${UNKERNEL_RELEASE}`, base).toString();
+
       const distro = await distroUrl(cfg.distro === "debian" ? "debian" : "alpine", base);
       let lastPct = -1;
 
@@ -646,6 +682,8 @@ export class ObcRuntime {
               ...(cfg.swap === "zswap" ? (this.disk.backend === "memory" ? { zram: true } : { zswap: true }) : {}),
             }),
         jit: cfg.jit,
+        // (/dev/ttyACM0, nothing on it until the player connects his panel: serial.ts)
+        serial: SERIAL_PORTS,
         shm: cfg.shm,
         profile: cfg.profile,
         consoleSize: { cols: this.termCols, rows: this.termRows },
@@ -703,6 +741,7 @@ export class ObcRuntime {
 
       this.bootMs = Math.round(performance.now() - t0);
       this.phase = "ready";
+      store.set(FETCHED_KEY, `${UNKERNEL_RELEASE}/${cfg.distro}`);
       this.disk.started();
       this.startCrewBroadcastLoop();
       this.emitState();
@@ -777,6 +816,7 @@ export class ObcRuntime {
    */
   async suspend(): Promise<{ ok: boolean; mode?: "snapshot" | "hibernate"; msg: string }> {
     if (this.phase !== "ready" || !this.vm) return { ok: false, msg: "OBC not running" };
+    await this.serial.disconnect().catch(() => {});
     const vm = this.vm;
     const tabs = [...this.ptyTabs.values()].map((x) => ({
       id: x.id,
@@ -820,6 +860,12 @@ export class ObcRuntime {
       return { ok: true, mode: "hibernate", msg: `VM hibernated: its disk is kept, its programs are not (${why})` };
     }
   }
+
+  /** The player's serial panel: for the manager's button alone (serial.ts) — no `__bh`, tool, guest or room reaches it. */
+  readonly serial = new PlayerSerial(
+    () => (this.phase === "ready" ? (this.vm?.serial ?? null) : null),
+    async (port) => (await loadKernelModule()).webSerialBackend(port),
+  );
 
   /** Resume a previously suspended or hibernated VM. */
   async resume(): Promise<ObcStatus> {
@@ -1056,8 +1102,15 @@ export class ObcRuntime {
     }
   }
 
-  write(input: string) {
+  /**
+   * What goes to the terminal. `by` the pilot — a key, a paste —: the computer has his leave to command again (authority.ts). By the
+   * terminal itself — its answer to a program that asks where the cursor is (`ESC[6n`, a shell does at each prompt), a mouse report, a
+   * wheel —: that leave unchanged, or a program would undo Backspace by asking (found 28 Dec 2026, e2e `obc-crafts`).
+   */
+  write(input: string, by: "pilot" | "terminal" = "pilot") {
+    if (by === "pilot") this.pilotTypes();
     if (this.phase !== "ready" || !this.vm) {
+      if (by === "terminal") return;
       void this.boot().then(() => {
         if (this.vm && this.phase === "ready") this.vm.write(input);
       });
@@ -1476,19 +1529,43 @@ export class ObcRuntime {
   }
 
   /** 1-click route Linux OBC onto a 3D cockpit display (Ranger MFD, F-35 PCD, or A320 MCDU+LECAM). */
-  routeToCockpit(target: "ranger" | "f35" | "a320"): { ok: boolean; msg: string } {
+  /** A key of a cockpit's display on its computer page: the machine started, the flown craft's console, its picture (craft.ts). */
+  cockpitKey(what: "boot" | "tui" | "fb") {
+    const C = craftOf(this.adapter.sampleTelemetry().vessel_id);
+    // (the terminal as that display reads it; the page's console, when open, has its own size — and takes it again when it opens)
+    if (C && "at" in C.screen && C.screen.term && !this.status().consoleOpen) this.resize(...C.screen.term);
+    if (what !== "boot") return void this.runScript(what === "tui" ? (C?.tui ?? "craft-tui") : (C?.fb ?? "craft-fb"), "pilot");
+    if (this.phase === "suspended") void this.resume();
+    else if (this.phase !== "ready") void this.boot();
+  }
+
+  private cockpitRouter: ((vessel: VesselId) => string | null) | null = null;
+  /** The page's own way to a deck's display (main.ts: the Shuttle's, the helicopters'): where it is shown, or null: no such craft flown. */
+  setCockpitRouter(fn: (vessel: VesselId) => string | null) {
+    this.cockpitRouter = fn;
+  }
+
+  /** The computer put on a display of a craft's cockpit; "craft": the one flown. */
+  routeToCockpit(to: VesselId | "craft"): { ok: boolean; msg: string } {
+    const target = to === "craft" ? (this.adapter.sampleTelemetry().vessel_id as VesselId) : to;
+    const C = craftOf(target);
+    if (C && "none" in C.screen) return { ok: false, msg: C.screen.none };
+    if (target === "shuttle" || target === "h145" || target === "ec130") {
+      const at = this.cockpitRouter?.(target);
+      return at ? { ok: true, msg: `Routed OBC to ${at}` } : { ok: false, msg: `Take the ${C!.name} first` };
+    }
     const bh = (globalThis as unknown as { __bh?: Record<string, unknown> }).__bh;
     if (!bh) return { ok: false, msg: "Simulator __bh unavailable" };
     try {
       const settings = bh.settings as { shipMount?: string; cockpitPages?: string } | undefined;
       const refresh = bh.refresh as (() => void) | undefined;
-      if (target === "ranger") {
+      if (target === "ranger" || target === "lander" || target === "endurance") {
         const screens = bh.cockpitScreens as { setPage?: (i: number, p: string) => void; pagesSetting?: () => string } | undefined;
         screens?.setPage?.(2, "obc");
         if (settings && screens?.pagesSetting) settings.cockpitPages = screens.pagesSetting();
         if (settings) settings.shipMount = "cockpit";
         refresh?.();
-        return { ok: true, msg: "Routed OBC to Ranger MFD slot 2" };
+        return { ok: true, msg: `Routed OBC to ${C?.name} MFD slot 2` };
       }
       if (target === "f35") {
         const pcdWrap = bh.pcd as { pcd?: { halves: string[]; show: (half: number, page: string) => void } } | undefined;
@@ -1518,8 +1595,9 @@ export class ObcRuntime {
   }
 
   /**
-   * A program started in the terminal. `by` the pilot — his console, his displays — or TARS, whatever was asked. By anyone else — Crew's
-   * console, a player of the room —: a program of the catalogue alone, never a command of theirs in the pilot's machine.
+   * A program started in the terminal. `by` the pilot — his console, his displays —: the computer has his leave to command again
+   * (authority.ts). By TARS: whatever he was asked, that leave unchanged. By anyone else — Crew's console, a player of the room —: a
+   * program of the catalogue alone, never a command of theirs in the pilot's machine.
    */
   async runScript(idOrName: string, by: "pilot" | "tars" | "crew" = "crew"): Promise<{ ok: boolean; script: string }> {
     const meta = findObcScript(idOrName);
@@ -1528,6 +1606,7 @@ export class ObcRuntime {
     if (!cmd) return { ok: false, script: "" };
     const st = await this.boot();
     if (st.phase !== "ready" || !this.vm) return { ok: false, script: cmd };
+    if (by === "pilot") this.adapter.pilotGives?.();
     this.activeScript = meta?.name ?? cmd.split(/\s+/)[0] ?? cmd;
     // Send Ctrl+C first and clear any stuck terminal mouse/alt-screen modes in xterm before launching `cmd`.
     this.pushOutput(
@@ -1681,7 +1760,11 @@ export class ObcRuntime {
     return tabs;
   }
 
-  async openTab(opts: { title?: string; cmd?: string; cwd?: string } = {}): Promise<ObcTerminalTabInfo | null> {
+  /** (`by`: runScript's) */
+  async openTab(
+    opts: { title?: string; cmd?: string; cwd?: string } = {},
+    by: "pilot" | "tars" = "tars",
+  ): Promise<ObcTerminalTabInfo | null> {
     if (this.phase !== "ready" || !this.vm) {
       const st = await this.boot();
       if (st.phase !== "ready" || !this.vm) return null;
@@ -1705,6 +1788,7 @@ export class ObcRuntime {
 
       // Kick off requested command inside the fresh login shell (keeping the shell alive if it finishes)
       if (cmd) {
+        if (by === "pilot") this.adapter.pilotGives?.();
         void pty.write(`cd /home/pilot 2>/dev/null; ${cmd}\n`);
       } else {
         void pty.write("cd /home/pilot 2>/dev/null\n");
@@ -1812,13 +1896,19 @@ export class ObcRuntime {
     return true;
   }
 
-  writeTab(id: string, input: string) {
+  /** The pilot at the terminal, by his own hand: the computer's programs may command again. */
+  pilotTypes() {
+    this.adapter.pilotGives?.();
+  }
+
+  writeTab(id: string, input: string, by: "pilot" | "terminal" = "pilot") {
     if (id === "main") {
-      this.write(input);
+      this.write(input, by);
       return;
     }
     const tab = this.ptyTabs.get(id);
     if (!tab || !tab.running) return;
+    if (by === "pilot") this.pilotTypes();
     void tab.pty.write(input).catch(() => {});
   }
 
