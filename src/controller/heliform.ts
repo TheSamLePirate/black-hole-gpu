@@ -23,9 +23,9 @@ export interface HeliWing {
   /** null: not there any more, or landed */
   lead(): HeliLead | null;
 }
-/** the fastest it holds with him, itself at the most [m/s]; his velocity taken whole within, not at all beyond [m]; no lower than this over
- *  the ground there [m] */
-export const WING = { most: 66, self: 72, within: 400, from: 1200, low: 12 } as const;
+/** the fastest it holds with him, itself at the most [m/s]; his changes of velocity taken no faster [m/s²]; no lower than this over the ground
+ *  there [m]; its nose his way within [m] */
+export const WING = { most: 66, self: 72, eases: 5, low: 12, near: 60 } as const;
 /** left behind [m] */
 export const WING_LOST = 12_000;
 
@@ -60,14 +60,19 @@ export function wingAt(F: HeliFlight, W: HeliWing, L: HeliLead) {
 }
 export type WingNow = ReturnType<typeof wingAt>;
 
-/** How much of his velocity it takes with it, that far from its place. */
-export const wingShare = (d: number) => clamp((WING.from - d) / (WING.from - WING.within), 0, 1);
-
-/** The flight set to follow him this step: the velocity it is told from, how fast it may close in, the height over the ground there. */
-export function wingSet(F: HeliFlight, G: Go, N: WingNow, there: number | null) {
-  const k = wingShare(Math.hypot(N.east, N.north));
-  F.follow = [N.v[0] * k, N.v[1] * k, 0];
-  G.speed = Math.max(WING.self - Math.hypot(F.follow[0], F.follow[1]), 6);
+/** The flight set to follow him this step: the velocity it is told from — his, whole —, how fast it may close in — as much as leaves it its own
+ *  fastest: across his way it cuts the corner —, the height over the ground there. `up`: it is clear of the ground. */
+export function wingSet(F: HeliFlight, G: Go, N: WingNow, there: number | null, up: boolean, dt: number) {
+  const s = Math.hypot(N.v[0], N.v[1]);
+  const k = up ? Math.min(1, (WING.self - 6) / Math.max(s, 1)) : 0;
+  const was = [F.ref[0]!, F.ref[1]!] as const;
+  const to = [N.v[0] * k - was[0], N.v[1] * k - was[1]] as const;
+  const e = Math.min(1, (WING.eases * dt) / Math.max(Math.hypot(...to), 1e-6));
+  const r = [was[0] + to[0] * e, was[1] + to[1] * e] as const;
+  F.follow = [r[0], r[1], 0];
+  const d = Math.max(Math.hypot(N.east, N.north), 1e-3);
+  const along = (r[0] * N.east + r[1] * N.north) / d;
+  G.speed = Math.max(Math.sqrt(Math.max(along ** 2 + WING.self ** 2 - r[0] ** 2 - r[1] ** 2, 0)) - along, 4);
   G.hover = Math.max(N.height - (there ?? N.height - WING.low), WING.low);
   // (never there for good: he goes on)
   if (G.phase !== "climb" && G.phase !== "cruise") G.phase = "slow";
@@ -79,7 +84,7 @@ export function wingGuide(F: HeliFlight, g: Guide, N: WingNow): Guide {
   const s = Math.hypot(ve, vn);
   return {
     ...g,
-    heading: d < 60 ? N.way : s > 6 ? Math.atan2(ve, vn) : g.heading,
-    climb: clamp(g.climb + N.v[2] * wingShare(d), -7, 8),
+    heading: d < WING.near ? N.way : s > 6 ? Math.atan2(ve, vn) : g.heading,
+    climb: clamp(g.climb + (d < 400 ? N.v[2] : 0), -7, 8),
   };
 }

@@ -2468,7 +2468,8 @@ export class NetSession {
   /** (a helicopter's is its flight to a place that goes with him — controller/heliform.ts) */
   private placeOn(): { slot: number; pos: number } | null {
     const c = this.d.camera;
-    return c.form ?? (isHeli(fleet.active) ? (c.heliRun?.go?.to[0]?.wing ?? null) : null);
+    const on = c.form ?? (isHeli(fleet.active) ? c.heliRun?.go?.to[0]?.wing : null);
+    return on ? { slot: on.slot, pos: on.pos ?? 0 } : null;
   }
 
   /** A helicopter flying itself on his wing (A5): joined from where it is; from too far, beside him first. */

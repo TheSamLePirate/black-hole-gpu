@@ -61,6 +61,8 @@ describe("the Shuttle handed over", () => {
     ] as const) {
       resetFlights();
       const his = flight(orbit(), false, "ranger");
+      // (his world's own Shuttle, coasting somewhere, as every page's)
+      fleet.setFree("shuttle", his.c.activePoseNow()!, his.c.nowTime());
       const other = client("Ben");
       await other.create("HELM2", 0);
       const bs = pilotSession(his, other);

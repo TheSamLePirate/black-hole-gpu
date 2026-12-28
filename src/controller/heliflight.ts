@@ -492,7 +492,7 @@ function heliApSay(this: CameraController): string {
   const V = unitsFor(this.s);
   const { go, tour } = this.heliRun!;
   if (tour) return tourSay(this, tour);
-  if (go?.to[0]!.wing) return tf("In formation on {0}", go.to[0]!.name);
+  if (go?.to[0]?.wing) return tf("In formation on {0}", go.to[0].name);
   if (go) return tf(go.to[0]!.land ? "Flying to {0}, to land there" : "Flying to {0}", go.to[0]!.name);
   const say = [
     U.hdg !== null && tf("heading {0}°", Math.round((U.hdg * DEG + 360) % 360)),
@@ -562,7 +562,7 @@ function goOn(c: CameraController, R: HeliRun, sec: number) {
     }
     const G = F.geodeticAt([wing.east, wing.north, 0]);
     Object.assign(p, { lat: G.lat, lon: G.lon });
-    wingSet(F, go.at, wing, F.floorAt(wing.east, wing.north));
+    wingSet(F, go.at, wing, F.floorAt(wing.east, wing.north), go.at.phase !== "climb" || F.sensed().radar > 8, sec);
   } else if (p.ship) {
     const deck = shipSpot(c, p.ship);
     if (!deck) {

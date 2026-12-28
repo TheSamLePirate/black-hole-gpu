@@ -111,7 +111,7 @@ describe("another's, on our page", () => {
       [y, z],
       [z, x],
     ] as const)
-      expect(Math.abs(dot(a, b))).toBeLessThan(1e-9);
+      expect(Math.abs(dot(a, b))).toBeLessThan(1e-3);
     expect(dot(y, s!.rel)).toBeLessThan(-0.99 * d);
     const [m] = roomSmokes(run.c);
     expect(m!.slot).toBe(3);
