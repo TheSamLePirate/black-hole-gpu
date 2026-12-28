@@ -156,6 +156,26 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     guards: ["src/ui/netsession.ts", "src/net/", "server/", "src/controller/docking.ts"],
   },
   {
+    // (28 Dec 2026, docs/PLAN-RESEAU-APPAREILS.md A2)
+    file: "room-pads-explore.test.ts",
+    title:
+      "Les pas de tir en salle : une navette par pas, les tours de l'autre comme il les a, sa montée, ses largages, sa page ancienne, " +
+      "les départs (RPAD-1…6)",
+    lot: "A2",
+    guards: [
+      "src/ui/netsession.ts",
+      "src/net/",
+      "server/",
+      "src/controller/padroom.ts",
+      "src/controller/shuttlenet.ts",
+      "src/controller/netcraft.ts",
+      "src/controller/launchpad.ts",
+      "src/controller/launchfx.ts",
+      "src/shuttle/shown.ts",
+      "src/verify/padroom-invariants.ts",
+    ],
+  },
+  {
     file: "settings-parity.test.ts",
     title: "Les 405 réglages à leurs bornes : ce que l'UI règle, TARS le règle, et seulement cela (PAR-1…4)",
     lot: "V9",

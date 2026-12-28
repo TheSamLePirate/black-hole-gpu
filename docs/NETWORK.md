@@ -100,8 +100,19 @@ on kerr-mini, both on the autopilot's 3000 m, 090°, 220 m/s, logs side by side 
   out) — as two real jets on their autopilots would: they hold the air's speed and a heading, not a place;
 - whatever the gap, each page draws the other where he is to 2–5 cm (at most 9 cm).
 
-Not yet: another's Ranger gear and lights (a
-uniform of the flown craft's), the crafts of the players gone kept in the room's world (R7).
+**The Space Shuttle in a room** ([PLAN-RESEAU-APPAREILS](PLAN-RESEAU-APPAREILS.md) A1, A2, 28 Dec 2026):
+- the others see its payload bay, its gear, its elevons, its body flap and its speed brake, its chute, its antenna and its docking ring,
+  its robot arm and what its bay carries, each of its engines by itself (an orbital burn lights two flames, not seven), its tank and its
+  boosters while it has them;
+- **one Shuttle a launch pad**: 39A taken, yours stands on 39B — both taken, you are told by whom; two that stood on one pad before they
+  met: the later comer is moved, unless its count is running;
+- **a launch is seen by all**: the towers and the arms as its pilot has them, the count in his name's tag (`T−00:40`), the water, the
+  engines, the smoke, the boosters then the tank falling away, the sound after the way it has to come;
+- **Beside** a Shuttle on its pad puts you at the pad's foot, half a kilometre south, facing it (a Shuttle of yours: the other pad);
+  while it climbs: not there, once in orbit;
+- nothing docks to its ring through doors that are shut: the pilot is told, the docking autopilot too.
+
+Not yet: another's Ranger gear (a uniform of the flown craft's).
 
 ## Matches (R3)
 
@@ -383,7 +394,9 @@ messages behind the wormhole.
   another, `?prodnet` the production one from localhost).
 - **The protocol** (`src/net/proto.ts`): JSON for the room's business, 104-byte binary samples for the
   craft (float64 position, velocity, attitude, spin, acceleration, what the craft shows: throttle,
-  afterburner, gear, flaps, STOVL, the flight controls' commands, α, CL, Mach).
+  afterburner, gear, flaps, STOVL, the flight controls' commands, α, CL, Mach). The drone, the helicopters and the Space Shuttle have a
+  block of their own in the bytes their kind has no use for: a page or a server from before still reads the rest as it did. What
+  changes slowly is an event said again every 5 s — the Shuttle's arm (`sts`), its launch pad (`pad`) —, so a newcomer has it too.
 - **The input boundary** (`src/net/inbound.ts`, since 13 Nov 2026 — PLAN-RESEAU-DURCISSEMENT RD1): what another member
   sends is data, never trusted. Each relayed event is read before the game sees it — its envelope (an object, a short
   kind, a `to` slot) and, for the kinds the game keeps and reads every frame (`match`, `matchEnd`, `cs`, `dock`, `tel`,
@@ -430,7 +443,8 @@ late (95 %: 27 ms), the others shown 60–75 ms late, the two pages' clocks with
 
 ## Tests
 
-End to end too: `tests/e2e/net-fleet`, `net-share`, `net-crew`, `net-board`, `net-coop`, `net-time` (spacecraft
+End to end too: `tests/e2e/net-launch` and `net-shuttle` (the Space Shuttle seen by another: its launch, its bay, its docking — one page, the
+other player flown in Bun by `tests/e2e/lib/peer.ts`), `tests/e2e/net-fleet`, `net-share`, `net-crew`, `net-board`, `net-coop`, `net-time` (spacecraft
 together, PLAN-VAISSEAUX N1–N6), `tests/e2e/net-gargantua` (by Gargantua, through the wormhole), `tests/e2e/net-dock` (docking together, contacts, the persistent world), `tests/e2e/net-space` (in orbit together, the room's warp, targets), `tests/e2e/net-walk` (on foot together, a passenger's ride), `tests/e2e/net-moon` (on foot on the Moon, Beside on foot), `tests/e2e/net-formation` (two Macs in formation, the drift), `tests/e2e/net-formation-ap` (the formation's autopilot: rejoin, turn, speed-up, let go, from afar), `tests/e2e/net-flight` (two F-35s: seen 8 km off, on the radar, the direct link, Beside —
 formation, the same gap seen by both —, the afterburner seen). Unit: `tests/net-server-defence.test.ts` (the server's own defences: rooms per address, a flood, identity, roles,
 passwords, expiry), `tests/net-inbound.test.ts` (the input boundary: each kind read, the game's own shapes taken and malformed ones

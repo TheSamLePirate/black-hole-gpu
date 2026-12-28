@@ -111,6 +111,13 @@ export default {
   "Booster ignition — and lift-off": "Allumage des propulseurs — et décollage",
 
   "No such launch pad: {0}": "Pas de tir inconnu : {0}",
+  // (in a room: src/controller/padroom.ts)
+  "Both launch pads are taken: {0}, {1}": "Les deux pas de tir sont pris : {0}, {1}",
+  "{0} is on that pad: yours is {1}": "{0} est sur ce pas de tir : le vôtre est {1}",
+  held: "arrêté",
+  "{0}'s Shuttle is climbing to orbit: go beside it once it is there": "La navette de {0} monte en orbite : rejoignez-la quand elle y sera",
+  "At the foot of {0}'s launch pad — {1} from the Shuttle": "Au pied du pas de tir de {0} — à {1} de la navette",
+  "{0}: the payload bay doors are shut — ask for them to be opened": "{0} : les portes de la soute sont fermées — demandez qu'on les ouvre",
   "Launch pad: the Space Shuttle's — choose it first": "Pas de tir : il est à la navette spatiale — choisissez-la d'abord",
   "Launch pad: unknown order {0}": "Pas de tir : ordre inconnu {0}",
   "Launch pad: the count is running — hold it first": "Pas de tir : le compte est en cours — arrêtez-le d'abord",
