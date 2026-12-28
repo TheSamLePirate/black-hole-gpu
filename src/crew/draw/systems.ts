@@ -5,64 +5,67 @@ import { C, clamp, D, deg360, dur, fmt, type Pen, TAU, type Rect } from "./kit";
 import type { Scene } from "./scene";
 import { drawAar } from "./aar";
 import { drawDrone } from "./drone";
+import { arc, bar, type Card, lamp, ok } from "./gauges";
+import { heliCards } from "./heli";
+import { alertsShown } from "../alerts";
 import { L } from "../lang";
 
-const ok = (x: number | null | undefined): x is number => typeof x === "number" && Number.isFinite(x);
-
-function arc(
-  p: Pen,
-  cx: number,
-  cy: number,
-  R: number,
-  v: number | null,
-  lo: number,
-  hi: number,
-  bands: [number, number, string][],
-  col = C.white,
-) {
-  const a0 = Math.PI * 0.75,
-    a1 = Math.PI * 2.25;
-  const at = (x: number) => a0 + ((clamp(x, lo, hi) - lo) / (hi - lo)) * (a1 - a0);
-  p.c.beginPath();
-  p.c.arc(cx, cy, R, a0, a1);
-  p.stroke("#1d3340", R * 0.16);
-  for (const [b0, b1, bc] of bands) {
-    p.c.beginPath();
-    p.c.arc(cx, cy, R, at(b0), at(b1));
-    p.stroke(bc, R * 0.16);
-  }
-  if (ok(v)) {
-    p.c.beginPath();
-    p.c.arc(cx, cy, R * 0.82, a0, at(v));
-    p.glow(col, R * 0.07, 0.2);
-    const a = at(v);
-    p.seg(cx, cy, cx + Math.cos(a) * R * 0.92, cy + Math.sin(a) * R * 0.92, col, 2.5);
-  }
-  p.circle(cx, cy, 4);
-  p.fill(C.white);
+/** The cards of the craft followed: a helicopter's, a drone's its own; an aeroplane's else. */
+function cardsOf(p: Pen, sc: Scene): Card[] {
+  if (sc.snap?.heli) return [...heliCards(p, sc, sc.snap.heli), alertCard(p, sc)];
+  const drone = sc.snap?.drone;
+  // (DS11: the drone flown — its OSD's, for the crew)
+  if (drone) return [{ title: "DRONE", h: 190, draw: (q) => drawDrone(p, { ...q, y: q.y + 14 }, drone, sc.u) }, alertCard(p, sc)];
+  return planeCards(p, sc);
 }
 
-function bar(p: Pen, x: number, y: number, w: number, h: number, f: number | null, col: string, label: string, value: string) {
-  p.text(label, x, y - 5, { col: C.dim, size: 10, weight: 600 });
-  p.text(value, x + w, y - 5, { col: C.text, size: 10, align: "right", weight: 700 });
-  p.round(x, y, w, h, h / 2);
-  p.fill("#14242e");
-  if (ok(f) && f > 0) {
-    p.round(x, y, Math.max(h, w * clamp(f, 0, 1)), h, h / 2);
-    p.fill(col);
-  }
+/** the alerts and the next event */
+function alertCard(p: Pen, sc: Scene): Card {
+  const snap = sc.snap,
+    f = snap?.flight;
+  const list = alertsShown(snap);
+  return {
+    title: L("ALERTES · ÉVÉNEMENTS", "ALERTS · EVENTS"),
+    h: 190,
+    draw: (q) => {
+      if (!list.length)
+        p.text(L("AUCUNE ALERTE", "NO ALERT"), q.x + q.w / 2, q.y + 70, { col: C.green, size: 13, align: "center", weight: 700 });
+      const gw = (q.w - 34) / 2;
+      list.slice(0, 8).forEach(({ text, red }, i) => {
+        const blink = red && Math.floor(sc.now * 2.5) % 2 === 0;
+        lamp(
+          p,
+          q.x + 14 + (i % 2) * (gw + 6),
+          q.y + 34 + Math.floor(i / 2) * 28,
+          gw,
+          !blink || !red,
+          text.slice(0, Math.floor(gw / 6.4)),
+          red ? C.red : C.amber,
+        );
+      });
+      const next = snap?.next;
+      if (next) {
+        const name =
+          { impact: "IMPACT", exit: L("SORTIE SOI", "SOI EXIT"), enter: L("ENTRÉE SOI", "SOI ENTRY"), mouth: L("BOUCHE", "MOUTH") }[
+            next.kind
+          ] ?? next.kind.toUpperCase();
+        p.text(`${name} ${next.name} · ${dur(next.in)}`, q.x + 14, q.y + q.h - 14, {
+          col: next.kind === "impact" ? C.red : C.cyan,
+          size: 11,
+          weight: 700,
+        });
+      }
+      if (ok(f?.terrain) && f!.terrain! < 60)
+        p.text(`${L("SOL DANS", "GROUND IN")} ${dur(f!.terrain!)}`, q.x + 14, q.y + q.h - 32, {
+          col: f!.terrain! < 15 ? C.red : C.amber,
+          size: 11,
+          weight: 700,
+        });
+    },
+  };
 }
 
-function lamp(p: Pen, x: number, y: number, w: number, on: boolean, text: string, col = C.green) {
-  p.round(x, y, w, 22, 4);
-  p.fill(on ? `${col}26` : "#0c161d");
-  p.stroke(on ? col : "#22333d", 1.2);
-  p.text(text, x + w / 2, y + 15, { col: on ? col : "#4c616c", size: 10, align: "center", weight: 700 });
-}
-
-type Card = { title: string; h: number; draw: (r: Rect) => void };
-
-export function drawSystems(p: Pen, r: Rect, sc: Scene) {
+function planeCards(p: Pen, sc: Scene): Card[] {
   const snap = sc.snap,
     sys = snap?.sys,
     f = snap?.flight,
@@ -187,9 +190,6 @@ export function drawSystems(p: Pen, r: Rect, sc: Scene) {
   const aar = snap?.aar;
   if (aar)
     cards.push({ title: L("RAVITAILLEMENT EN VOL", "AIR REFUELLING"), h: 190, draw: (q) => drawAar(p, { ...q, y: q.y + 14 }, aar, u) });
-  // (DS11: the drone flown — its OSD's, for the crew)
-  const drone = snap?.drone;
-  if (drone) cards.push({ title: "DRONE", h: 190, draw: (q) => drawDrone(p, { ...q, y: q.y + 14 }, drone, u) });
   // the configuration
   cards.push({
     title: "CONFIGURATION",
@@ -428,40 +428,7 @@ export function drawSystems(p: Pen, r: Rect, sc: Scene) {
         row(q.y + 156, "→ Ap / Pe", `${dur(orb.tAp)} / ${dur(orb.tPe)}`);
       },
     });
-  // the alerts and the next event
-  const warn = snap?.warn ?? [];
-  cards.push({
-    title: L("ALERTES · ÉVÉNEMENTS", "ALERTS · EVENTS"),
-    h: 190,
-    draw: (q) => {
-      if (!warn.length)
-        p.text(L("AUCUNE ALERTE", "NO ALERT"), q.x + q.w / 2, q.y + 70, { col: C.green, size: 13, align: "center", weight: 700 });
-      const gw = (q.w - 34) / 2;
-      warn.slice(0, 8).forEach((w, i) => {
-        const red = /PULL|FLY|STALL|G-LOC|MISSILE|OVER|IMPACT|FAIL|BREAKAWAY/.test(w);
-        const blink = red && Math.floor(sc.now * 2.5) % 2 === 0;
-        lamp(p, q.x + 14 + (i % 2) * (gw + 6), q.y + 34 + Math.floor(i / 2) * 28, gw, !blink || !red, w, red ? C.red : C.amber);
-      });
-      const next = snap?.next;
-      if (next) {
-        const name =
-          { impact: "IMPACT", exit: L("SORTIE SOI", "SOI EXIT"), enter: L("ENTRÉE SOI", "SOI ENTRY"), mouth: L("BOUCHE", "MOUTH") }[
-            next.kind
-          ] ?? next.kind.toUpperCase();
-        p.text(`${name} ${next.name} · ${dur(next.in)}`, q.x + 14, q.y + q.h - 14, {
-          col: next.kind === "impact" ? C.red : C.cyan,
-          size: 11,
-          weight: 700,
-        });
-      }
-      if (ok(f?.terrain) && f!.terrain! < 60)
-        p.text(`${L("SOL DANS", "GROUND IN")} ${dur(f!.terrain!)}`, q.x + 14, q.y + q.h - 32, {
-          col: f!.terrain! < 15 ? C.red : C.amber,
-          size: 11,
-          weight: 700,
-        });
-    },
-  });
+  cards.push(alertCard(p, sc));
   // the A320's hydraulics and buses (its SD's HYD and ELEC pages: the three systems' pressures — 3 000 psi —, the AC and DC buses)
   if (A3?.hyd.length)
     cards.push({
@@ -497,6 +464,11 @@ export function drawSystems(p: Pen, r: Rect, sc: Scene) {
         });
       },
     });
+  return cards;
+}
+
+export function drawSystems(p: Pen, r: Rect, sc: Scene) {
+  const cards = cardsOf(p, sc);
   // the layout: columns to the width, the cards' heights shared out to fill the height when they fit
   const cols = r.w > 1000 ? 4 : r.w > 640 ? 3 : r.w > 380 ? 2 : 1;
   const gap = 10;
@@ -516,7 +488,8 @@ export function drawSystems(p: Pen, r: Rect, sc: Scene) {
 }
 
 /** the synoptic's own height for a width (its canvas scrolls when the cards do not fit) */
-export function systemsHeight(w: number, n = 8) {
+export function systemsHeight(p: Pen, w: number, sc: Scene) {
+  const n = cardsOf(p, sc).length;
   const cols = w > 1000 ? 4 : w > 640 ? 3 : w > 380 ? 2 : 1;
   return Math.ceil(n / cols) * 190 + (Math.ceil(n / cols) + 1) * 10;
 }

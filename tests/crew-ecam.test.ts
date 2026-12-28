@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { ECAM_PROPS, ecamAction } from "../src/a320/ecam-acts";
 import { ecamDo, ecamRows, jsysState } from "../src/controller/jsys-acts";
 import { ourGroundPose } from "../src/game/place";
@@ -12,6 +12,8 @@ import { flight, resetFlights } from "./helpers/flight";
 // into the overhead's switch (a320/ecam-acts.ts); the A320's engine fire handled line by line on its real systems (the fire's module,
 // the ECAM) through the crew's path (controller/jsys-acts.ts); the snapshot's block checked; the order read as untrusted.
 
+// (its real A320 flown for seconds: 1 to 2 s alone, over bun's 5 s when three sessions share the machine — 28 Dec 2026)
+setDefaultTimeout(60_000);
 afterEach(resetFlights);
 
 const R = (t: string, c = "c") => ({ t, c });

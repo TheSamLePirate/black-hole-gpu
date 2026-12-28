@@ -25,7 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 17:10 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 17:50 UTC)
+
+**Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
+pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lot L1) ; suivent les ordres des hélicoptères, la navette, les drones, à pied et spectateur.
+Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; suivent la
+télémétrie, les écrans et les programmes de chaque appareil. Réseau : navette, hélicoptères et drone vus comme ils sont, en cours. Coût en images par seconde non mesuré.
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
 le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
@@ -23726,6 +23731,29 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves mesurées** (M1 Max WebGPU, `edmunds-perf-clouds.e2e.test.ts`, `20261214-165904-MacBook-Pro-de-olivier`) :
   - `check-wgsl` **101/101**, E2E **2/2 PASS (17 assertions, 0 erreur GPU)** : montée surface → 21,1 km à **13,4 ms moy (~75 fps)** / max **92,3 ms**, croisière 2 km (4 849 m) à **12,0 ms moy (~83 fps)** / max **82,7 ms**, sliders en direct `1 427 → 12 000` arbres 3D + `12 000` impostors.
 
+
+### 2026-12-28 16:58 UTC — Crew, tous les appareils, L1 : chaque appareil a sa console (`feat/crew-tous-appareils`, §19)
+
+- **Contribution à la destination** : l'expérience complète (§19), la console équipage juste pour chaque appareil du jeu, demandée
+  par Sam le 28 décembre (« toutes les fonctionnalités pour tous les appareils, tous les modes de vol »).
+- **Réalisé** ([plan](docs/PLAN-CREW-TOUS-APPAREILS.md), [référence](docs/CREW.md)) :
+  - une table unique, [src/crew/craft-table.ts](src/crew/craft-table.ts) : la sorte de console, les vues et les tuiles de chaque
+    appareil ; un appareil sans sa ligne ne compile pas ; deux consoles nouvelles, hélicoptère et drone ;
+  - le panneau d'ordres est celui de l'appareil ([src/crew/panel.ts](src/crew/panel.ts)) : la navette en montée n'a plus celui du
+    F-35, un avion au sol n'a plus l'ordinateur d'un vaisseau ;
+  - des mesures justes : la vitesse d'un hélicoptère (427 m/s affichés pour 45), l'altitude au-dessus de la mer, la vitesse au sol
+    d'un vaisseau posé, la trajectoire d'un hélicoptère (un « IMPACT » à 12 s venait de sa chute libre) ;
+  - les alarmes du HUD du pilote, dans la langue de la console ; plus de « PULL UP » pour un appareil posé sur ses patins ;
+  - les machines d'un hélicoptère (rotor, couple, turbines, huiles, hydraulique, électricité, treuil), nouvelle vue Systèmes ;
+  - les treize pannes sont ordonnables (sept, celles de la navette, étaient montrées mais refusées) ; six outils du jeu ouverts en plus.
+- **État de preuve** : vérifié sur les vrais contrôleurs ([tests/crew-coverage.test.ts](tests/crew-coverage.test.ts), témoins
+  positif et négatif) et par l'e2e réel `crew-all-craft` (680c15c3a, MacBook Pro M1 Max, 28 déc. 17:21 UTC :
+  5 tests sur 5, 20 vérifications ; H145 à 45,0 m/s chez le pilote et 45 sur la tablette, un moteur perdu annoncé en ambre, EC130, drone,
+  F-35 au sol, la check-list de la navette menée jusqu'à la pompe B, tablette et téléphone ; captures regardées).
+- **Limites** : un hélicoptère et un drone n'ont pas encore leurs panneaux d'ordres (L2, L4), la navette n'a pas ses vues de
+  lancement ni de rentrée (L3) ; à pied et en spectateur, rien n'est envoyé (L4). Coût en images par seconde non mesuré : l'instantané
+  gagne environ 1 Ko à 4 Hz sur un hélicoptère.
+- **Suite** : L2, les ordres et les vues des hélicoptères.
 
 ### 2026-12-28 17:20 UTC — Ordinateur de bord Linux (OBC-22) : Unkernel 0.3.0, disque en OPFS, droits de l'invité resserrés (`feat/unkernel-0.3`)
 

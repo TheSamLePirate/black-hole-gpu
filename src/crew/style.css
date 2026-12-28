@@ -897,6 +897,11 @@ dialog input {
   }
   .pilot-pick {
     flex: 1 1 auto;
+    min-width: 104px;
+  }
+  /* (open to the crew's orders, the usual: said on a wider screen only — it lay over the pilot's name; a lock is said everywhere) */
+  .act-state[data-state="actions"] {
+    display: none;
   }
   .head-actions {
     gap: 4px;
@@ -1927,6 +1932,29 @@ body[data-profile="space"] {
     radial-gradient(900px 500px at 110% 110%, #121c36 0%, transparent 55%),
     #04070f;
 }
+/* a helicopter's: a rescue's amber on slate; a drone's: its goggles' green-blue (docs/PLAN-CREW-TOUS-APPAREILS.md L1) */
+body[data-profile="heli"] {
+  --accent: #ffb454;
+  --line: #3a3020;
+  --line2: #57472c;
+  --glass: #14100add;
+  --glass2: #1d170e;
+  background:
+    radial-gradient(1200px 600px at 20% -10%, #2b1f0c 0%, transparent 60%),
+    radial-gradient(900px 500px at 110% 110%, #0f1c26 0%, transparent 55%),
+    #080705;
+}
+body[data-profile="drone"] {
+  --accent: #4fe3c1;
+  --line: #1b3a37;
+  --line2: #285650;
+  --glass: #081412dd;
+  --glass2: #0c1d1a;
+  background:
+    radial-gradient(1200px 600px at 20% -10%, #0c2a26 0%, transparent 60%),
+    radial-gradient(900px 500px at 110% 110%, #0d1a2a 0%, transparent 55%),
+    #040808;
+}
 .profile-badge {
   font: 700 10px/1 var(--mono);
   letter-spacing: 0.12em;
@@ -1971,12 +1999,23 @@ body[data-profile="jet"] .profile-badge {
   color: var(--accent);
   border-color: var(--accent);
 }
+.fc-pop #fc-sys {
+  grid-column: 1 / -1;
+}
+/* (a step: its box and its words one finger's target) */
 .fc-step {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  margin: 4px 0;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.fc-pop .fc-step input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
 }
 
 /* the game's commands (PLAN-GUERRE-AAA W10: « tout sauf le manche ») — each tool's form from its schema */

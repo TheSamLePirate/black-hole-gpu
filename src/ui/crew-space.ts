@@ -17,7 +17,7 @@ import { SOLAR_BODIES, solarBody, solarState } from "../system/solar";
 import { jwstTrack } from "../system/jwst";
 import { sohoTrack } from "../system/soho";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
-import { isAircraft, isSpacecraft, VESSELS, type VesselId } from "../vessels";
+import { isAircraft, isDroneCraft, isHeli, isLocalFlyer, isSpacecraft, VESSELS, type VesselId } from "../vessels";
 import type { Info } from "./flighthud";
 import { LPD } from "../controller/lowthrust";
 
@@ -120,7 +120,7 @@ export function crewSpace(
   const out: InstrumentSpace = {
     craft: {
       id,
-      kind: isAircraft(id) ? "jet" : "spacecraft",
+      kind: isAircraft(id) ? "jet" : isHeli(id) ? "heli" : isDroneCraft(id) ? "drone" : "spacecraft",
       name: V.name,
       lands: V.lands,
       ring: !!V.ring,
@@ -128,6 +128,8 @@ export function crewSpace(
       ...(status ? { status: status.status, where: status.soi } : {}),
     },
   };
+  // (a helicopter, a drone: no orbit, no burn, no port — the clocks and the link alone)
+  const flyer = isLocalFlyer(id);
   const tm = t / M_SECONDS;
   const body = status?.soi ?? i.ref ?? "";
   const B = solarBody(body);
@@ -142,7 +144,7 @@ export function crewSpace(
       soi: Math.round((status?.soiKm ?? Number.POSITIVE_INFINITY) as number),
     };
   }
-  if (heavy && i.region !== "hole") {
+  if (heavy && i.region !== "hole" && !flyer) {
     out.traj = {
       free: trajSegments(i.ourFree, t, 96),
       plan: trajSegments(i.ourPlan, t, 72),
@@ -204,12 +206,12 @@ export function crewSpace(
     role: n.role ?? "",
   }));
   out.burn = i.plan?.burning && nodes[0] ? { left: r1(Math.hypot(...nodes[0].dv) * C_MPS) } : null;
-  {
-    const dv = isSpacecraft(id) ? c.fcBudget().dv : Number.NaN;
-    const prop = isSpacecraft(id) ? (c.propellantOf(id)?.share ?? null) : null;
+  if (isSpacecraft(id)) {
+    const dv = c.fcBudget().dv;
+    const prop = c.propellantOf(id)?.share ?? null;
     out.budget = { dv: Number.isFinite(dv) ? Math.round(dv) : null, prop: prop === null ? null : r3(prop) };
   }
-  const tg = status?.target;
+  const tg = flyer ? null : status?.target;
   // (a station's, a craft's place for the map — a body's is in its bodies)
   const tp = tg && !solarBody(tg.id) && out.state && i.targetPos ? i.targetPos : null;
   const tb = tp ? bodyAt(out.state!.body, tm).pos : null;
@@ -306,10 +308,18 @@ export function crewSpace(
   } else out.dock = null;
   // the powered descent: a craft that lands, near a solid ground (landed, in its air, suborbital, or under 60 km)
   const st = status?.status ?? "";
-  if (V.lands && status && i.surface && (st === "landed" || st === "flight" || st === "suborbital" || status.altKm < 60)) {
+  // (its speeds the ground's, not the free fall's: 382 m/s was said of a craft standing at Edwards, 28 Dec 2026; the Shuttle glides)
+  if (
+    V.lands &&
+    isSpacecraft(id) &&
+    id !== "shuttle" &&
+    status &&
+    i.surface &&
+    (st === "landed" || st === "flight" || st === "suborbital" || status.altKm < 60)
+  ) {
     const agl = Number.isFinite(i.surface.alt) ? i.surface.alt : null;
     const vz = Number.isFinite(status.vVert) ? status.vVert : 0;
-    const vh = Math.sqrt(Math.max(0, status.speed * status.speed - vz * vz));
+    const vh = Number.isFinite(i.surface.vHor) ? i.surface.vHor : Math.sqrt(Math.max(0, status.speed * status.speed - vz * vz));
     const lp = i.lpd;
     out.desc = {
       agl: agl === null ? null : r1(agl),

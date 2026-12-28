@@ -170,6 +170,38 @@ export class Pen {
     c.lineWidth = 1;
     c.stroke();
   }
+  /** the craft followed or another's, as what it is seen from above: an aeroplane, a helicopter, a drone, its nose up (its console's kind) */
+  craft(kind: string | undefined, size: number, col: string, outline = "#03070a") {
+    const s = size / 10;
+    if (kind === "heli") {
+      this.circle(0, -1 * s, 8.5 * s);
+      this.stroke(col, 1.4);
+      for (const a of [0.6, 0.6 + Math.PI / 2]) {
+        const [x, y] = [Math.cos(a) * 8.5 * s, Math.sin(a) * 8.5 * s];
+        this.seg(-x, -1 * s - y, x, -1 * s + y, col, 1.2);
+      }
+      this.round(-2.2 * s, -6 * s, 4.4 * s, 9 * s, 2.2 * s);
+      this.fill(col);
+      this.stroke(outline, 1);
+      this.round(-0.7 * s, 3 * s, 1.4 * s, 8 * s, 0.6 * s);
+      this.fill(col);
+      this.seg(-2.6 * s, 10.4 * s, 2.6 * s, 10.4 * s, col, 1.6);
+    } else if (kind === "drone") {
+      for (const [x, y] of [
+        [-6, -6],
+        [6, -6],
+        [-6, 6],
+        [6, 6],
+      ] as const) {
+        this.seg(0, 0, x * s, y * s, col, 1.8);
+        this.circle(x * s, y * s, 3.4 * s);
+        this.stroke(col, 1.4);
+      }
+      this.round(-1.8 * s, -4.5 * s, 3.6 * s, 8 * s, 1.4 * s);
+      this.fill(col);
+      this.stroke(outline, 1);
+    } else this.aircraft(size, col, outline);
+  }
   /** a waypoint's star (the plan's magenta four-pointed one) */
   star(x: number, y: number, r: number, col: string, filled = false) {
     const c = this.c;
