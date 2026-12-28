@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { ourOrbitPose } from "../../src/game/place";
 import { App, E2E, stopServer } from "./lib/app";
 import { type Peer, simPeer } from "./lib/peer";
+import { viewPast } from "./lib/view";
 
 // What a room flies together with the Shuttle and the helicopters (docs/PLAN-RESEAU-APPAREILS.md A6): one page, Ben's; Ana is the game's own
 // controller and network session flown in Bun (lib/peer.ts). « A visit to the Shuttle » proposed by Ana aboard hers: Ben takes the Ranger, is put
@@ -56,6 +57,7 @@ describe.skipIf(!E2E)("a room's exercises with the Shuttle and the helicopters",
     await b.waitFor(`__bh.camera.spaceMission?.M.id === "coop:coop-shuttle:ranger"`, 30_000);
     await b.waitFor(`((d) => d > 100 && d < 220)(__bh.net.session.ships.find((x) => x.slot === ${ana.slot})?.dist ?? 0)`, 30_000);
     expect(await b.js<string>(`String(__bh.settings.target)`)).toBe(`net:${ana.slot}`);
+    await viewPast(b, ana.slot, 40);
     await settled();
     await shot("1-visite");
     expect(ana.errors).toEqual([]);

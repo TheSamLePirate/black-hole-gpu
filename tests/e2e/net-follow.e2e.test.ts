@@ -7,6 +7,7 @@ import { hang, HOOK } from "../../src/heli/line";
 import { setGroundRelief } from "../../src/system/our-surface";
 import { App, E2E, stopServer } from "./lib/app";
 import { type Peer, simPeer } from "./lib/peer";
+import { viewAround } from "./lib/view";
 
 // Flying with another player, and watching them (docs/PLAN-RESEAU-APPAREILS.md A5): one page, Ben's; Ana is the game's own controller and
 // network session flown in Bun (lib/peer.ts). Ben's EC130 flies itself on the wing of her H145, over the sea off the calanques: beside her first,
@@ -25,9 +26,7 @@ describe.skipIf(!E2E)("on another player's wing, and in their view", () => {
   let her: HeliApi;
   const shot = (name: string) => b.snap(`${OUT}/${name}.png`);
   const settled = () => b.settled(60_000).catch((e) => console.log("  ", String(e).slice(0, 200)));
-  const around = (yaw: number, pitch: number, dist: number) =>
-    b.js(`(() => { __bh.settings.shipMount = "around"; __bh.refresh();
-      Object.assign(__bh.camera.outside, { yaw: ${yaw}, pitch: ${pitch}, dist: ${dist} }); return 1; })()`);
+  const around = (yaw: number, pitch: number, dist: number) => viewAround(b, yaw, pitch, dist);
   const off = () => b.js<number>(`__bh.net.session.ships.find((x) => x.slot === ${ana.slot})?.dist ?? -1`);
   const join = async () => {
     await b.js(`(() => { __bh.net.join("${ana.code}"); return 1; })()`);

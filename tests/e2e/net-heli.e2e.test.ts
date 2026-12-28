@@ -5,6 +5,7 @@ import { type HeliApi, heliApi } from "../../src/heli/api";
 import { setGroundRelief } from "../../src/system/our-surface";
 import { App, E2E, stopServer } from "./lib/app";
 import { type Peer, simPeer } from "./lib/peer";
+import { viewAround } from "./lib/view";
 
 // A helicopter and its rescue seen and heard by another player of the room (docs/PLAN-RESEAU-APPAREILS.md A3, A4): one page, Ben's; Ana is the
 // game's own controller and network session flown in Bun (lib/peer.ts), over the ground Ben's page has there. By night over the calanques, her
@@ -27,9 +28,7 @@ describe.skipIf(!E2E)("a helicopter seen by another player", () => {
   let her: HeliApi;
   const shot = (name: string) => b.snap(`${OUT}/${name}.png`);
   const settled = () => b.settled(90_000).catch((e) => console.log("  ", String(e).slice(0, 200)));
-  const around = (yaw: number, pitch: number, dist: number) =>
-    b.js(`(() => { __bh.settings.shipMount = "around"; __bh.refresh();
-      Object.assign(__bh.camera.outside, { yaw: ${yaw}, pitch: ${pitch}, dist: ${dist} }); return 1; })()`);
+  const around = (yaw: number, pitch: number, dist: number) => viewAround(b, yaw, pitch, dist);
   const off = (at: At, north: number, east: number): At => ({
     lat: at.lat + north / 111_000,
     lon: at.lon + east / (111_000 * Math.cos((at.lat * Math.PI) / 180)),
