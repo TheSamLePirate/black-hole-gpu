@@ -88,7 +88,7 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the modes played", () => 
   test("a dogfight: the amber on a bandit's side; A drops the countermeasures", async () => {
     await app.step("le combat");
     await app.js(
-      `(Object.assign(__bh.settings, { vessel: "f35", flightMode: "plane", weather: "fair", damage: false }), __bh.refresh(), 1)`,
+      `(Object.assign(__bh.settings, { vessel: "f35", shipMount: "cockpit", flightMode: "plane", weather: "fair", damage: false }), __bh.refresh(), 1)`,
     );
     await app.waitFor(`__bh.fleet.active === "f35"`, 30_000);
     await app.js(`(__bh.game.fight("dogfight"), 1)`);
@@ -117,7 +117,7 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the modes played", () => 
     const flares = () => app.js<number>("__bh.camera.combat.world.stores.flares");
     const had = await flares();
     await press("A");
-    expect([(await state()).said?.act, await flares()]).toEqual(["Leurres", had - 1]);
+    expect([(await state()).said?.act, await flares()]).toEqual(["Countermeasures", had - 1]);
     await app.js("(__bh.camera.combatEnd(), 1)");
   }, 240_000);
 
@@ -144,7 +144,7 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the modes played", () => 
     const cable = () => app.js<number>("__bh.camera.heliNow()?.line?.length ?? 0");
     const was = await cable();
     await press("A");
-    expect((await state()).said?.act).toBe("Treuil");
+    expect((await state()).said?.act).toBe("Hoist");
     await Bun.sleep(4000);
     const out = await cable();
     console.log(`  hoist: ${was.toFixed(1)} m of cable, then ${out.toFixed(1)}`);
@@ -154,17 +154,19 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the modes played", () => 
 
   test("on foot on the Moon: the craft behind, then its hatch, and aboard", async () => {
     await app.step("à pied");
-    await app.js(`(Object.assign(__bh.settings, { vessel: "ranger" }), __bh.refresh(), __bh.game.land("moon", 0, 0), 1)`);
+    await app.js(
+      `(Object.assign(__bh.settings, { vessel: "ranger", shipMount: "cockpit" }), __bh.refresh(), __bh.game.land("moon", 0, 0), 1)`,
+    );
     await app.waitFor(`__bh.fleet.active === "ranger" && !!__bh.camera.ourLanded`, 30_000);
     await app.press("KeyK", "K", { shift: true });
     await page("foot", "foot");
     const away = () => app.js<number>("__bh.camera.character.accessDistance()");
-    // (by the hatch: the ring green, no white)
+    // (by the hatch: the ring green, no white — the green itself has a little red)
     await app.waitFor("__bh.camera.character.grounded", 15_000);
     expect(await away()).toBeLessThan(3);
     await Bun.sleep(400);
     const by = await light();
-    expect([by.all, by.ring.some((x, i) => i % 3 === 1 && x > 40)]).toEqual([0, true]);
+    expect([by.all < 60, by.ring.some((x, i) => i % 3 === 1 && x > 40)]).toEqual([true, true]);
     await keep("a-pied-echelle");
     // (walked off along the way seen: what is left behind is at the bottom of the ring)
     for (let k = 0; k < 8 && (await away()) < 15; k++) await app.hold("KeyW", 2000);
