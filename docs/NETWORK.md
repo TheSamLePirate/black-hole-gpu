@@ -61,7 +61,8 @@ loaded only then.
   the F-35's radar in their colour with their track and their height against ours.
 - **Shown now**: carried from their last sample by their motion (velocity, acceleration, spin), a
   disagreement taken in smoothly — a wingman 25 m off flies 25 m off (a fifth of a second's delay would put
-  him 50 m behind at 250 m/s).
+  him 50 m behind at 250 m/s). Put elsewhere — another craft taken, a gap his speed does not account for —, he stands at
+  the one place, then at the other: never drawn sliding between them (`placed`, `src/net/remote.ts`).
 - **Beside** (the room panel, each other pilot): your craft put off his right wing at his speed, his heading
   and his height — in formation; on the ground, parked beside him. `__bh.net.teleport(slot, gap?)`.
 - **A wingman by the wheel**: Tab held › *Flight* › *Ana's wingman* (each pilot of the room flying in the Earth's

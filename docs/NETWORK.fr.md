@@ -65,7 +65,8 @@ reste entier : rien ne se connecte tant que le joueur ne demande pas une salle, 
   leur hauteur par rapport à la nôtre.
 - **Affichés au présent** : prolongés depuis leur dernier échantillon par leur mouvement (vitesse,
   accélération, rotation), un désaccord résorbé en douceur — un ailier à 25 m vole à 25 m (un cinquième de
-  seconde de retard le mettrait 50 m en arrière à 250 m/s).
+  seconde de retard le mettrait 50 m en arrière à 250 m/s). Placé ailleurs — un autre appareil pris, un écart que sa
+  vitesse n'explique pas —, il se tient au premier endroit, puis à l'autre : jamais dessiné en train de glisser entre les deux.
 - **À côté** (le panneau de la salle, pour chaque autre pilote) : votre engin placé à sa droite, à sa vitesse,
   son cap et son altitude — en patrouille ; au sol, garé à côté de lui. `__bh.net.teleport(slot, écart?)`.
 - **Formation** (le panneau de la salle, pour chaque autre pilote en vol dans l'air de la Terre ; à nouveau :
