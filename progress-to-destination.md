@@ -23788,3 +23788,19 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   envoyé avant d'être jouée ([manifest.ts](scripts/lib/manifest.ts)) ; un écart fait refaire l'envoi.
 - **Preuves** : [remote-send.test.ts](tests/remote-send.test.ts) (neuf processus dont un tué en tenant le verrou ; un fichier absent, une autre version, vus ; le même arbre, rien) ; un envoi réel au mini.
 - **Limites** : la comparaison porte sur la présence et la taille, pas sur le contenu. Le PC Windows, retiré, ne l'a pas.
+
+### 2026-12-28 19:15 UTC — En salle, la navette vue comme elle est, et son lancement (A1, A2, `feat/reseau-appareils`, §19)
+
+- **Contribution à la destination** : l'expérience complète à plusieurs (§19), demandée par Sam le 28 décembre (« assure toi que tout fonctionne bien avec le réseau […] AAA »).
+- **Réalisé** ([plan et matrice](docs/PLAN-RESEAU-APPAREILS.md), [référence](docs/NETWORK.md)) :
+  - la navette d'un autre joueur a sa soute, son train, ses gouvernes, son parachute, son bras et ce qu'il tient ; chaque moteur a sa flamme (une poussée orbitale allumait aussi les trois moteurs
+    principaux et les boosters) ; l'échantillon reste à 104 octets et à la version 2 du protocole ([src/shuttle/shown.ts](src/shuttle/shown.ts)) ;
+  - deux navettes ne se tiennent plus sur le même pas : la dernière arrivée passe sur l'autre ; tours, compte à rebours dans l'étiquette, eau, moteurs, fumée, son et largages d'un lancement se voient
+    chez les autres ([src/controller/padroom.ts](src/controller/padroom.ts)) ;
+  - « à côté » d'une navette sur son pas mène au pied du pas ; pendant la montée, un refus qui dit pourquoi ; soute fermée, son port d'amarrage est fermé ;
+  - un second joueur pour les e2e sans second Chrome : le vrai contrôleur et la vraie session réseau, volés par Bun ([tests/e2e/lib/peer.ts](tests/e2e/lib/peer.ts)).
+- **Preuves** : explorateur `room-pads-explore` (invariants RPAD-1 à 6, 27 états ; domaine de mutation `padroom`, 23 mutants vus sur 23) ; tests du protocole, page ancienne et page nouvelle dans les
+  deux sens ; e2e sur kerr-mini le 28 décembre : `net-launch` 5/5, `net-shuttle` 4/4, `net-dock` 6/6, `net-space` 3/3, `net-flight` 6/6, captures regardées.
+- **Limites** : le son d'un lancement est prouvé allumé et au bon instant, pas écouté à l'oreille ; coût en images par seconde non mesuré ; `proto.ts` est dans l'image du serveur de salles, sa mise en
+  ligne le redéploie et coupe un instant les salles ouvertes.
+- **Suite** : A3 et A4, les hélicoptères vus de nuit, entendus, et leur sauvetage vu par la salle.
