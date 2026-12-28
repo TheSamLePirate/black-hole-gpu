@@ -23939,3 +23939,25 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   Commande peut envoyer, toutes acceptées par le vérificateur du pilote.
 - **Limites** : coût en images par seconde non mesuré ; pas essayé sur un iPad ni un vrai téléphone.
 - **Suite** : L6, la fin des preuves et le bilan.
+
+### 2026-12-28 21:45 UTC — Crew, tous les appareils, L6 : finitions, trois défauts du jeu, fin du plan (`feat/crew-tous-appareils`, §19)
+
+- **Contribution à la destination** (§19, parcours complets) : un exercice commencé depuis n'importe quel appareil se vole vraiment, et finit
+  avec son appareil ; la console le dit dans sa langue.
+- **Réalisé** ([plan](docs/PLAN-CREW-TOUS-APPAREILS.md)) :
+  - un défi, une mission, un combat, une qualification ou une figure finit quand on prend un autre appareil, et le jeu le dit ; reprendre un
+    ailier de la flotte en plein combat ne l'arrête pas ([src/controller/activity.ts](src/controller/activity.ts) `activitiesLeft`) ;
+  - un défi, une mission ou une leçon lancés depuis un autre appareil : le F-35 est pris avant d'être placé. Il partait sur la piste la plus
+    proche et le défi était perdu ([src/game/tools.ts](src/game/tools.ts) `placeAt`) ;
+  - à pied, l'altitude est au-dessus de la mer ([src/controller/character.ts](src/controller/character.ts) `place`) ;
+  - console : le nom de l'exercice dans l'avis, plus de carte « Temps » vide, le résultat d'un défi dans la langue de la console.
+- **Mesuré** (e2e `crew-school`, M1 Max) : défi Mach Loop lancé depuis le H145, à 92,1 km de son départ et perdu avant, à 0,0 km et en cours
+  après. À pied à Edwards : 699 m dans le jeu et sur la console (667 avant).
+- **Preuves** : invariant ACT-3 dans `activities-explore`, son témoin rend l'ancien comportement et trouve la mission, le combat et la
+  qualification qui continuaient ; le défi lancé depuis l'A320 échoue sans le correctif ; `tests/character.test.ts`, `tests/crew-school.test.ts`.
+  e2e : `crew-school` 4/4 sur le M1 Max ; `crew-aar`, `crew-en`, `crew-flood`, `crew-approach`, `crew-shuttle`, `crew-local` verts sur kerr-mini
+  (`5a28013a1`, avant le correctif du placement).
+- **Limites** : un défi lancé depuis Gargantua reste perdu ; l'armement des spoilers sol de l'A320 et l'essai `f35-challenges`, déjà rouge sur
+  `main`, sont notés dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md). Coût en images par seconde non mesuré ; pas essayé sur un iPad ni un
+  vrai téléphone.
+- **Suite** : plus de lot ouvert dans ce plan ; remettre le bouton des spoilers sol quand l'armement marchera dans le jeu.
