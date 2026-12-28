@@ -1901,13 +1901,24 @@ const PUPITRE_DOMAIN: Domain = {
   text: "the Circuit Playground panel (src/pupitre): link.ts (hear, fingers, letGo, disarm, take, listen, show, bye), pupitre.ts (gesture, adjust, repeat, do, answer), flash-guard.ts pass, host.ts (drop, tick, rest), modes.ts modeOf",
   threshold: 0.9,
   covered: true,
-  verify: [["bun", "test", "--bail", "tests/pupitre.test.ts", "tests/pupitre-board.test.ts", "tests/verify/pupitre-explore.test.ts"]],
+  verify: [
+    [
+      "bun",
+      "test",
+      "--bail",
+      "tests/pupitre.test.ts",
+      "tests/pupitre-board.test.ts",
+      "tests/pupitre-sense.test.ts",
+      "tests/verify/pupitre-explore.test.ts",
+    ],
+  ],
   mutants: (read) => [
     ...["hear", "fingers", "letGo", "disarm", "take", "listen", "show", "bye"].flatMap((f) => stepMutants(read, "src/pupitre/link.ts", f)),
     ...["gesture", "adjust", "repeat", "do", "answer"].flatMap((f) => stepMutants(read, "src/pupitre/pupitre.ts", f)),
     ...stepMutants(read, "src/pupitre/flash-guard.ts", "pass", { flips: false }),
     ...["drop", "tick", "rest"].flatMap((f) => stepMutants(read, "src/pupitre/host.ts", f)),
     ...stepMutants(read, "src/pupitre/modes.ts", "modeOf"),
+    ...stepMutants(read, "src/pupitre/events.ts", "eventsBetween"),
   ],
 };
 

@@ -1381,7 +1381,7 @@ player's click alone, on its screen in Settings › Controls: no verb here does 
 
 - `status()` → `{ supported, phase, board, error, state, reads, lines }` — `supported`: this browser has serial ports; `phase`: `off` ·
   `opening` · `greeting` · `live` · `silent` (mute for two seconds: all it held let go) · `foreign` (not our program); `board`:
-  `{ version, id }`; `state`: `{ page, auto, mode, watching, said }`, null with no board — `auto`: the game chooses the page, `watching`:
+  `{ version, id }`; `state`: `{ page, auto, mode, watching, said }`, null with no board, and `event`, what just happened while it shows (`src/pupitre/events.ts`) — `auto`: the game chooses the page, `watching`:
   the switch lets nothing command the craft, `said`: the last action `{ act, how }`, `how` `asked` · `taken` · `refused` · `watching` —;
   `reads`: its contacts and sensors now; `lines`: `{ heard, false, sent, dropped }`; `costMs`: what one of its twenty beats a second takes of the page.
 - `pages()` → the pages of the moment: `{ id, name, does }`, `does` what A asks there.

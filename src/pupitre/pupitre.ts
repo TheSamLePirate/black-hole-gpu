@@ -6,6 +6,7 @@
 import type { VesselId } from "../vessels";
 import { CRAFT_PAGES, type CraftLine } from "./crafts";
 import { beat, C, Paint, type Rgb } from "./draw";
+import { EVENTS, type EventId, eventsBetween, rank } from "./events";
 import { FlashGuard } from "./flash-guard";
 import type { BoardLink, Gesture, LinkConfig } from "./link";
 import { MODE_LINES, pagesNow } from "./modes";
@@ -47,12 +48,14 @@ export interface PupitreState {
   mode: View["mode"];
   /** the switch: nothing commands the craft */
   watching: boolean;
+  /** what just happened, shown for a moment (events.ts) */
+  event: EventId | null;
   said: { act: string; how: "asked" | "taken" | "refused" | "watching" } | null;
 }
 
 /** the flown craft's own pads: only in a mode that flies it — in a menu, on foot, they do nothing */
 const padsNow = (v: View): CraftLine["pads"] | null =>
-  MODE_LINES[v.mode].craft && Object.hasOwn(CRAFT_PAGES, v.t.vessel_id) ? CRAFT_PAGES[v.t.vessel_id as VesselId].pads : null;
+  !MODE_LINES[v.mode].own && Object.hasOwn(CRAFT_PAGES, v.t.vessel_id) ? CRAFT_PAGES[v.t.vessel_id as VesselId].pads : null;
 
 export class Pupitre {
   readonly links = new Set<BoardLink>();
@@ -69,6 +72,8 @@ export class Pupitre {
   private repeatAt = 0;
   private lastVessel = "";
   private said: PupitreState["said"] = null;
+  private was: View | null = null;
+  private event: { id: EventId; at: number } | null = null;
   private last: { v: View; page: Page } | null = null;
 
   constructor(private d: PupitreDeps) {}
@@ -194,6 +199,16 @@ export class Pupitre {
       p.all([0, 0, 0], 0.85 * (1 - turned / PAGE_S) + 0.1);
       for (let i = 0; i < n; i++) p.mix(9 - ((i + 1) % 10), i === at ? C.blue : C.dim, 1 - turned / PAGE_S);
     }
+    // (what just happened, for a moment)
+    for (const id of this.was ? eventsBetween(this.was, v) : [])
+      if (!this.event || rank(id) >= rank(this.event.id) || s - this.event.at > EVENTS[this.event.id].s) this.event = { id, at: s };
+    this.was = v;
+    const E = this.event;
+    if (E) {
+      const k = (s - E.at) / EVENTS[E.id].s;
+      if (k >= 1 || k < 0) this.event = null;
+      else EVENTS[E.id].draw(p, k);
+    }
     const P = this.pulse;
     if (P) {
       const dt = s - P.at;
@@ -228,6 +243,7 @@ export class Pupitre {
       auto: this.now(v).auto,
       mode: v.mode,
       watching: [...this.links].every((l) => l.state?.left ?? true),
+      event: this.event?.id ?? null,
       said: this.said,
     };
   }

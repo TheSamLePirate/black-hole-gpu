@@ -12,6 +12,30 @@ export type PupitreMode =
   | ("ground" | "takeoff" | "cruise" | "approach" | "combat" | "refuel" | "aerobatics")
   | ("docking" | "launch" | "entry" | "rescue" | "race" | "school" | "challenge" | "blackhole");
 
+/** What a mode alone knows, read only in it (sense.ts): directions clockwise from the nose or the way the view looks [°], places right and up of
+ *  where the craft should be [m]. */
+export interface Extras {
+  /** a mission, a lesson, a challenge, a rescue, a race: its steps done, how it ended */
+  goal: { step: number; steps: number; state: "on" | "won" | "lost" } | null;
+  /** the race's lap against the best [s]: behind is more */
+  delta: number | null;
+  /** the radars and the missiles on us */
+  threats: readonly { deg: number; mode: "launch" | "track" | "search" }[];
+  /** the basket seen from the probe */
+  basket: { right: number; up: number; ahead: number; contact: boolean; given: number } | null;
+  /** the port seen from our own ring */
+  port: { right: number; up: number; range: number; closing: number; angle: number; docked: boolean } | null;
+  /** on foot: the way to the craft, its door within reach */
+  craft: { deg: number; m: number; reach: boolean } | null;
+  /** the figure flown, its marks out of twenty once done */
+  figure: { on: boolean; mark: number | null } | null;
+  /** the players of the room, us included */
+  players: number;
+}
+export const NO_EXTRAS: Extras = {
+  ...{ goal: null, delta: null, threats: [], basket: null, port: null, craft: null, figure: null, players: 0 },
+};
+
 export interface View {
   /** the time of the drawing [s], a clock of the wall's */
   now: number;
@@ -25,6 +49,7 @@ export interface View {
   airBrake: number;
   mount: string;
   law: string;
+  x: Extras;
 }
 
 /** What a contact asks for: a key's action, one of the game's tools (TARS's, checked alike), a cockpit's switch — nothing of its own. */

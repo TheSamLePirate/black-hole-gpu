@@ -247,7 +247,7 @@ describe("the grammar", () => {
     // (the mode changes, the page follows; the player's own choice does not move)
     w.mode = "combat";
     await w.run(100);
-    expect(w.host.status().state!.page).toBe("combat");
+    expect(w.host.status().state!.page).toBe("threats");
     expect(w.asked).toEqual([]);
   });
 

@@ -24095,3 +24095,18 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : jamais essayé sur la vraie carte (sauvegarde de son programme d'abord, puis double appui de Sam sur RESET) ; sens de
   l'accéléromètre et seuils des pastilles à vérifier dessus ; coût par image non mesuré sur machine calme.
 - **Suite** : l'essai avec Sam, puis les visuels et les événements propres à chaque mode (lots 2 à 4), le manche par inclinaison et les sons (lot 5).
+
+### 2026-12-28 22:47 UTC — Le pupitre Circuit Playground : sur la vraie carte, et une page par mode (`feat/pupitre-cpx`, lots 2 à 4)
+
+- **Contribution à la destination** (§19 : commandes, instruments, lisibilité) : chaque mode du jeu a son affichage sur la carte, tiré des
+  figures du jeu et non d'un second calcul.
+- **Fait** :
+  - carte de Sam : contenu d'origine gardé et relu (524 288 octets), puis notre programme ; elle répond, 130 lignes reçues, aucune fausse ;
+  - pages propres aux modes ([moments.ts](src/pupitre/moments.ts)) : menaces, panier, port d'amarrage, figure, leçon, objectifs, sauvetage, course,
+    temps ralenti, chemin de l'appareil à pied, joueurs de la salle ;
+  - vingt-trois événements brefs ([events.ts](src/pupitre/events.ts)), lus entre deux relevés ; planche `planche-modes.html`.
+- **Preuves** : `pupitre-sense` sur le vrai contrôleur (neuf appareils ; ravitaillement, voltige, défi, leçon, course) et chaque ordre accepté
+  par le vrai outil ; chaque événement vu seul entre ses deux relevés ; explorateur étendu à un combat.
+- **Limites** : le combat, l'amarrage, le sauvetage et la marche ne sont éprouvés qu'avec des chiffres de démonstration ; sens de l'inclinaison
+  et pastilles à confirmer par Sam ; coût sur machine calme non mesuré.
+- **Suite** : lot 5, manche par inclinaison et sons.

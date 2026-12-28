@@ -49,7 +49,12 @@ qu'elle tenait.
 ## 4. Les pages
 
 Cinq par appareil, dessinées avec des chiffres de démonstration : [planche animée](progress/pupitre-cpx/planche.html). Le jeu met en avant
-celle qui convient au moment : la finale en approche, le câble en sauvetage, la phase de vol au lancement de la navette.
+celle qui convient au moment : la finale en approche, la phase de vol au lancement de la navette.
+
+Certains modes ont la leur, avant celles de l'appareil : les **menaces** en combat (de l'ambre du côté d'où elles viennent, battant pour un missile),
+le **panier** en ravitaillement et le **port** à l'amarrage (ramener le point au centre), la figure, la leçon, les objectifs, le sauvetage, la course,
+le temps ralenti près de Gargantua, le chemin de l'appareil à pied. Et vingt-trois événements passent un instant par-dessus : train sorti, posé,
+étage largué, arrimé, étape franchie, touché, réussi… Toutes sur la [planche des modes](progress/pupitre-cpx/planche-modes.html).
 
 ## 5. Si quelque chose ne va pas
 
@@ -70,6 +75,7 @@ celle qui convient au moment : la finale en approche, le câble en sauvetage, la
 | `src/pupitre/board.ts` | le jumeau de `panel.h` : la carte dessinée, la fausse carte des tests |
 | `src/pupitre/protocol.ts`, `link.ts`, `web-serial.ts` | les lignes, une carte sur un port, le port du navigateur |
 | `src/pupitre/crafts.ts`, `modes.ts`, `draw.ts` | **les pages** : une ligne de table par appareil et par mode, dessinée par une fonction pure |
+| `src/pupitre/moments.ts`, `events.ts` | les pages propres à un mode ; ce qui vient de se passer, lu entre deux relevés |
 | `src/pupitre/pupitre.ts`, `flash-guard.ts` | la grammaire des gestes, la réponse du jeu, la limite des éclats |
 | `src/pupitre/host.ts`, `page.ts`, `sense.ts` | le pupitre dans la page : ses cartes, ce qu'il demande, ce qu'il lit |
 
