@@ -213,7 +213,7 @@ Version : `0.3.0-261211-8c60aa6`, la dernière publiée (npm `latest` et GitHub 
 | Mémoire d'échange compressée (`zram`, `zswap`) | **adoptée**, éteinte par défaut | au choix ; e2e `obc-disk` (`/proc/swaps`) |
 | Instantané validé (`snapshot({ commit })`) et terminaux repris (`attach`) | **adoptée** | suspendre puis reprendre garde les programmes ; e2e `obc-disk` |
 | Plusieurs processeurs, raison d'une limite (`cpuLimit`) | **adoptée** | page isolée seulement ; e2e `obc-disk` (4 processeurs) |
-| Erreur d'écriture du disque signalée (`onDiskError`) | **adoptée** | dite au joueur, notée au journal |
+| Erreur d'écriture du disque signalée (`onDiskError`) | **adoptée** | dite au joueur, notée au journal ; sans test (il faudrait un disque plein) |
 | Port série du navigateur (`/dev/ttyACM0`) | **adoptée**, éteinte par défaut | un pupitre maison (Arduino, ESP32) : `obc-craft panel` lui dit le vol dix fois par seconde et lui obéit ; ouvert par un clic du joueur dans le gestionnaire puis par le choix du navigateur, rien d'autre (`serial.ts`, `tests/obc-serial.test.ts`, e2e `obc-crafts`) |
 | Noyaux séparés 1 ou n processeurs | écartée | un seul fichier fait les deux ; deux de plus pèseraient sur le site (plafond 900 Mo) |
 | USB, HID | écartée, décision de Sam du 28 déc. 2026 | donnerait à du code téléchargé la main sur les appareils du joueur ; les manettes passent déjà par le jeu |
@@ -232,32 +232,34 @@ Version : `0.3.0-261211-8c60aa6`, la dernière publiée (npm `latest` et GitHub 
 
 La source est `src/obc/craft.ts` : une ligne par appareil, exigée par le type `VesselId` (un appareil nouveau ne compile pas sans la
 sienne). La console, Crew, TARS, `__bh.obc` et la salle réseau servent tous les appareils par le même chemin. Télémétrie et ordres :
-l'explorateur `obc-explore` sur le vrai code des neuf appareils (OBC-1…6) ; programmes et écrans nouveaux : e2e `obc-crafts`, avec le
-vrai noyau ; écrans d'avant ce plan : e2e `obc`. `craft-tui` et `craft-fb` sont un seul programme chacun, qui suit l'appareil piloté.
+l'explorateur `obc-explore` sur le vrai code des neuf appareils (OBC-1…6), pour chaque ligne ; programmes et écrans : la preuve est nommée
+dans la dernière colonne, dans la vraie page avec le vrai noyau. `craft-tui` et `craft-fb` sont un seul programme chacun, qui suit l'appareil piloté.
 
-| Appareil | Télémétrie propre | Ordres propres | Programmes | Écran du poste |
-|---|---|---|---|---|
-| Ranger, Lander | ✅ `space` | ✅ 11 | ✅ `mission-tui`, `radar-fb`, `craft-tui`, `craft-fb` | ✅ page OBC des écrans de cabine |
-| Endurance | ✅ `space` (anneau) | ✅ 8, sans atterrissage | ✅ les mêmes | ✅ page OBC |
-| Navette spatiale | ✅ `shuttle` (compte, montée, OMS, soute, piles) | ✅ 22 | ✅ `craft-tui`, `craft-fb` | ✅ chacun de ses onze écrans, menu principal → OBC |
-| F-35B/C | ✅ `jet` | ✅ 25 (radar et armes réparés) | ✅ `f35-tui`, `f35-fb` | ✅ portail OBC |
-| A320 | ✅ `airliner` (FCU, FMA) | ✅ 13 | ✅ `a320-tui`, `a320-fb` | ✅ LECAM, MCDU, tablette |
-| H145 | ✅ `helicopter` | ✅ 25 | ✅ `craft-tui`, `craft-fb` | ✅ ses trois écrans, touche OBC |
-| EC130 | ✅ `helicopter` | ✅ 20 | ✅ les mêmes | ✅ son navigateur, page OBC |
-| Drone | ✅ `drone` | ✅ 14 | ✅ les mêmes | sans objet : le pilote est au sol, la console et Crew servent de station |
+| Appareil | Télémétrie propre | Ordres propres | Programmes | Écran du poste | Preuve de l'écran |
+|---|---|---|---|---|---|
+| Ranger | ✅ `space` | ✅ 11 | ✅ `mission-tui`, `radar-fb`, `craft-tui`, `craft-fb` | ✅ page OBC des écrans de cabine | e2e `obc` (« 3D Ranger cockpit ») |
+| Lander | ✅ `space` | ✅ 11 | ✅ les mêmes | ✅ page OBC des écrans de cabine | e2e `obc-crafts` (« the lander ») |
+| Endurance | ✅ `space` (anneau) | ✅ 8, sans atterrissage | ✅ les mêmes | ✅ page OBC | e2e `obc-crafts` (« the endurance ») |
+| Navette spatiale | ✅ `shuttle` (compte, montée, OMS, soute, piles) | ✅ 22 | ✅ `craft-tui`, `craft-fb` | ✅ chacun de ses onze écrans, menu principal → OBC | e2e `obc-crafts` (« the Space Shuttle ») |
+| F-35B/C | ✅ `jet` | ✅ 25 (radar et armes réparés) | ✅ `f35-tui`, `f35-fb` | ✅ portail OBC | e2e `obc` (« controls F-35 ») |
+| A320 | ✅ `airliner` (FCU, FMA) | ✅ 13 | ✅ `a320-tui`, `a320-fb` | ✅ LECAM, MCDU, tablette | e2e `obc` (« controls A320 » : LECAM et MCDU), `obc-crafts` (« the A320's tablet ») |
+| H145 | ✅ `helicopter` | ✅ 25 | ✅ `craft-tui`, `craft-fb` | ✅ ses trois écrans, touche OBC | e2e `obc-crafts` (« the h145 ») |
+| EC130 | ✅ `helicopter` | ✅ 20 | ✅ les mêmes | ✅ son navigateur, page OBC | e2e `obc-crafts` (« the ec130 ») |
+| Drone | ✅ `drone` | ✅ 14 | ✅ les mêmes | sans objet : le pilote est au sol, la console et Crew servent de station | e2e `obc-crafts` (« the drone ») |
 
 **Fraîcheur des chiffres.** La page écrit `/obc/telemetry.json` quatre fois par seconde, quinze quand un programme dessine sur `/dev/fb0`.
 Unkernel 0.3.0 garde une seconde la copie d'un fichier lu normalement : les trois bibliothèques (Rust, Python, Node) lisent donc sans
 cache (`O_DIRECT`), et le fichier est réécrit sur place. Mesuré dans le vrai noyau le 28 déc. 2026 (M1 Max) : 7 versions vues en 7 s par
 une lecture ordinaire, 29 par une lecture directe. Un `cat` dans un terminal peut donc montrer un chiffre vieux d'une seconde.
 
-| Mode | Ce que fait l'ordinateur |
-|---|---|
-| Vol, au sol, en mission, en salle réseau | tout : il lit et commande l'appareil du joueur, jamais celui d'un autre |
-| Compte à rebours et montée de la navette | il lit le compte et la montée ; il peut lancer, retenir ou abandonner |
-| À pied, vue libre, spectateur | il lit (`activity`), et refuse les ordres de vol en disant pourquoi (OBC-3) |
-| Après ⌫ | il lit, et refuse tout ordre jusqu'à ce que le pilote tape dans son terminal ou lance un programme (OBC-1, OBC-2) ; un programme lancé par TARS ou par Crew ne les lui rend pas |
-| Pause | la machine continue, `frozen` est vrai, le temps du jeu ne passe pas |
+| Mode | Ce que fait l'ordinateur | Preuve |
+|---|---|---|
+| Vol, au sol, en mission, en salle réseau | tout : il lit et commande l'appareil du joueur, jamais celui d'un autre | `obc-explore` OBC-1…6 (vol, sol) ; une mission et une salle passent par le même contrôleur, sans e2e à part |
+| Passager ou suiveur d'un autre joueur, pilote éjecté | il lit (`passenger`) et refuse les ordres ; avant le 28 déc. au soir, il répondait oui et armait l'autopilote de l'appareil laissé derrière | `obc-explore` OBC-3 (« rides », « aboard another player's craft ») |
+| Compte à rebours et montée de la navette | il lit le compte et la montée ; il peut lancer, retenir ou abandonner | `obc-explore` (le compte lancé, retenu, repris) ; l'abandon : l'outil de TARS, `launchpad-explore` |
+| À pied, vue libre, spectateur | il lit (`activity`), et refuse les ordres de vol en disant pourquoi | `obc-explore` OBC-3 |
+| Après ⌫ | il lit, et refuse tout ordre jusqu'à ce que le pilote tape dans son terminal ou lance un programme ; un programme lancé par TARS ou par Crew ne les lui rend pas | `obc-explore` OBC-1, OBC-2 ; `tests/obc-guard.test.ts` ; e2e `obc-crafts` |
+| Pause | la machine continue, `frozen` est vrai, le temps du jeu ne passe pas | `obc-explore` (« the game paused ») |
 
 ### 8.3 Lots
 

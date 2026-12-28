@@ -11,7 +11,8 @@ import { App, E2E, stopServer } from "./lib/app";
 //   3 the H145, 4 the EC130: a height held on the computer's order; the computer's page on their display;
 //   5 the player's own panel on a serial port: connected by a real click, told the flight, its order flown;
 //   6 the Lander, 7 the Endurance on orbit: their own figures, an attitude held on the computer's order, its page drawn in their cabin;
-//   8 the drone: refused while it powers up, then armed from Linux; no cockpit, said so.
+//   8 the A320's tablet: its computer's keys, clicked, start a program and put the page on the lower ECAM;
+//   9 the drone: refused while it powers up, then armed from Linux; no cockpit, said so.
 // Learned when it passes: a player finds the same computer in every craft. Failing: the step names the craft.
 // Shots in remote-results/obc-crafts/. Duration: ~2 min on this Mac.
 const OUT = "remote-results/obc-crafts";
@@ -64,7 +65,17 @@ describe.skipIf(!E2E)("the on-board computer in every craft", () => {
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
     app = await App.boot({ hash: "scene=game:interstellar", lang: "fr", width: 1440, height: 810, tiles: true });
-    app.steps(["la version, les refus", "la navette", "le H145", "l'EC130", "le pupitre série", "le Lander", "l'Endurance", "le drone"]);
+    app.steps([
+      "la version, les refus",
+      "la navette",
+      "le H145",
+      "l'EC130",
+      "le pupitre série",
+      "le Lander",
+      "l'Endurance",
+      "la tablette de l'A320",
+      "le drone",
+    ]);
     await app.waitFor("__bh.camera.piloting", 60_000);
   }, 300_000);
   afterAll(() => {
@@ -249,6 +260,23 @@ describe.skipIf(!E2E)("the on-board computer in every craft", () => {
       await app.js(`(__bh.obc.write("\\n"), 1)`);
       await app.stepDone("lu, commandé, coupé, à l'écran");
     }, 180_000);
+
+  test("the A320's tablet: a real click starts a program, another puts the computer on the lower ECAM", async () => {
+    await app.step("la tablette de l'A320");
+    await app.js(`(() => { Object.assign(__bh.settings, { vessel: "a320", a320Start: "ready" }); __bh.refresh(); __bh.game.lineUp("Paris – Le Bourget");
+      __bh.settings.shipMount = "cockpit"; __bh.refresh(); return 1; })()`);
+    await app.waitFor(`__bh.fleet.active === "a320" && !!__bh.renderer.ship.deckMats`, 60_000);
+    await app.press("KeyM");
+    await app.click("[data-testid=tablet-systems]");
+    await app.waitFor(`!!document.querySelector("[data-testid=a320-obc-ils]")`, 10_000);
+    await app.click("[data-testid=a320-obc-ils]");
+    await app.waitFor(`__bh.obc.status().activeScript === "ils"`, 10_000);
+    await app.click("[data-testid=a320-obc-lecam]");
+    await app.waitFor(`__bh.camera.a320Props["ecam/sd-page"] === "obcPage"`, 10_000);
+    await app.shot(`${OUT}/a320-tablet.png`);
+    await app.press("KeyM");
+    await app.stepDone("programme lancé, page sur l'ECAM");
+  }, 120_000);
 
   test("the drone: armed from Linux; no cockpit, said so", async () => {
     await app.step("le drone");
