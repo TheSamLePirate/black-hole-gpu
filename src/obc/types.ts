@@ -15,6 +15,13 @@ export type ObcCpuCount = 1 | 2 | 4;
 
 export type ObcWispMode = "auto" | "prod" | "local" | "custom" | "off";
 
+/** Swap: none; zram, a compressed disk in memory; zswap, the same in front of a file on the saved disk. */
+export type ObcSwap = "off" | "zram" | "zswap";
+
+export type ObcDiskSize = 4 | 8 | 16 | 32;
+
+export const OBC_DISK_OPTIONS: readonly ObcDiskSize[] = [4, 8, 16, 32];
+
 export const OBC_MEMORY_OPTIONS: readonly ObcMemoryMiB[] = [512, 1024, 2048, 4096];
 
 export const OBC_CPU_OPTIONS: readonly ObcCpuCount[] = [1, 2, 4];
@@ -37,8 +44,12 @@ export interface ObcConfig {
   shm: boolean;
   /** Enable Unkernel guest CPU sampler (`vm.profile()`) */
   profile: boolean;
-  /** Persist /data overlay (and /home/pilot) in IndexedDB */
+  /** Keep the /data disk (and /home/pilot) from one start to the next: OPFS, else IndexedDB */
   persistData: boolean;
+  /** The saved disk's size [GiB]: grown to it, never shrunk (it takes in the browser only what is written) */
+  diskGiB: ObcDiskSize;
+  /** Swap, for programs larger than the memory */
+  swap: ObcSwap;
   /** Wisp v1 relay selection mode */
   wispMode: ObcWispMode;
   /** Subtle CRT scanlines & cockpit phosphor glow FX */
@@ -67,6 +78,8 @@ export const DEFAULT_OBC_CONFIG: ObcConfig = {
   shm: false,
   profile: false,
   persistData: true,
+  diskGiB: 4,
+  swap: "off",
   wispMode: "auto",
   crtFx: true,
   soundEnabled: false,
@@ -236,6 +249,10 @@ export interface ObcStatus {
   fbHeight: number;
   fbFps: number;
   hasSnapshot: boolean;
+  /** the unkernel release it runs */
+  release: string;
+  /** where its saved disk is, while it runs; why it is not saved, or not where it should be */
+  disk: { backend: "opfs" | "idb" | "memory" | null; notice: string | null };
   wispUrl: string;
   netEnabled: boolean;
   lastError: string | null;
@@ -272,6 +289,8 @@ export interface ObcKernelTelemetry {
   transport: string;
   crossOriginIsolated: boolean;
   cpuBlocker: string | null;
+  /** why it runs on fewer CPUs than asked for (unkernel's own reason); null: as asked */
+  cpuLimit: string | null;
   activeWispUrl: string;
   switches: number;
   idles: number;
@@ -285,10 +304,16 @@ export interface ObcKernelTelemetry {
   shm: { open: number; reads: number; writes: number; bytesRead: number; bytesWritten: number } | null;
 }
 
-/** Persistent /data IndexedDB & browser storage summary. */
+/** The saved /data disk & the browser's storage. */
 export interface ObcDiskInfo {
   persistData: boolean;
-  idbBlocks: number | null;
+  /** where it is: OPFS, IndexedDB, in memory only; null: none yet */
+  backend: "opfs" | "idb" | "memory" | null;
+  notice: string | null;
+  /** what it takes in the browser [bytes] */
+  savedBytes: number | null;
+  /** the copy left in IndexedDB by its move to OPFS, until the new one has been started from again [bytes] */
+  oldCopyBytes: number | null;
   storageUsageBytes: number | null;
   storageQuotaBytes: number | null;
   lastSyncAt: number | null;

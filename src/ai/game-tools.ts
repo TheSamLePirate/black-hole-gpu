@@ -5221,6 +5221,8 @@ export function gameTools(h: GameHost): Tool[] {
         crtFx: { type: "boolean" },
         memoryMiB: { type: "number", minimum: 512, maximum: 4096, integer: true },
         cpus: { type: "number", minimum: 1, maximum: 4, integer: true },
+        diskGiB: { type: "number", minimum: 4, maximum: 32, integer: true, description: "config: the saved disk's size (4, 8, 16, 32)" },
+        swap: { type: "string", enum: ["off", "zram", "zswap"], description: "config: compressed swap" },
         wispMode: { type: "string", enum: ["auto", "prod", "local", "custom", "off"] },
         cockpit: { type: "string", enum: ["ranger", "f35", "a320"] },
       },
@@ -5301,6 +5303,8 @@ export function gameTools(h: GameHost): Tool[] {
                 ? { memoryMiB: a.memoryMiB }
                 : {}),
               ...(a.cpus === 1 || a.cpus === 2 || a.cpus === 4 ? { cpus: a.cpus } : {}),
+              ...(a.diskGiB === 4 || a.diskGiB === 8 || a.diskGiB === 16 || a.diskGiB === 32 ? { diskGiB: a.diskGiB } : {}),
+              ...(a.swap === "off" || a.swap === "zram" || a.swap === "zswap" ? { swap: a.swap } : {}),
               ...(a.wispMode === "auto" ||
               a.wispMode === "prod" ||
               a.wispMode === "local" ||
@@ -5343,6 +5347,8 @@ const GUARDED: Record<string, (a: Args) => boolean> = {
   saves: (a) => a.action === "delete" || a.action === "load" || a.action === "import",
   // (a URL fetched, a source dropped: never on the word of a layer's name or a KML's description)
   gis: (a) => a.action === "add" || a.action === "remove",
+  // (the on-board computer's machine: its network relay, its memory, its disk — the pilot's own words only)
+  obc: (a) => a.action === "config",
   memory: () => true,
   schedule: () => true,
   cancel_schedule: () => true,

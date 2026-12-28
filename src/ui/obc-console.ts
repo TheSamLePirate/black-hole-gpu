@@ -9,6 +9,7 @@
 //   - Live VM Snapshot Suspend & Resume
 
 import "@xterm/xterm/css/xterm.css";
+import { loadTermModule } from "../obc/load-kernel";
 import "./obc-console.css";
 import { t, tf } from "../i18n";
 import { drawObcSurface } from "../obc/fb-renderer";
@@ -966,11 +967,7 @@ export class ObcConsoleOverlay {
     if (this.xtermMods) return this.xtermMods;
     if (this.xtermModsLoading) return this.xtermModsLoading;
     this.xtermModsLoading = (async () => {
-      const [{ Terminal }, { FitAddon }, { ImageAddon }] = await Promise.all([
-        import("@xterm/xterm"),
-        import("@xterm/addon-fit"),
-        import("@xterm/addon-image"),
-      ]);
+      const { Terminal, FitAddon, ImageAddon } = await loadTermModule();
       this.xtermMods = { Terminal, FitAddon, ImageAddon };
       return this.xtermMods;
     })();

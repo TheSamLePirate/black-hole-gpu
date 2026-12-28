@@ -75,7 +75,7 @@ refuses another `basisu` version).
   sample from the game's server (samlepirate.org) when its own origin answers 404 — the same build's file by its hashed name,
   served there to other origins (`deploy/nginx.conf`); the server's image takes it back from main's build (the server job).
   **Since 27 Dec 2026** (944 MB with the Space Shuttle, 871 without it) the on-board computer's Debian image too
-  (`obc/debian.erofs`, 72.6 MB): `src/obc/distro-url.ts`, `tests/obc-distro-url.test.ts`; Alpine, the default, stays.
+  (`obc/debian.erofs`, 77.8 MB since unkernel 0.3.0): `src/obc/distro-url.ts`, `tests/obc-distro-url.test.ts`; Alpine, the default, stays.
   The Service Worker does not keep that copy (`src/pwa/rules.ts`: another origin's file passes); offline on the Pages site
   the sample rests on the GIS project's own copy (not checked). Witness: `tests/gis-samples-offpages.test.ts`.
 
