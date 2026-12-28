@@ -12,6 +12,7 @@ import { t, tf } from "../i18n";
 import { lostOf, round } from "../shuttle/aborts";
 import { radarHolds } from "../shuttle/radios";
 import { armJettison, freeOnShip } from "./arm";
+import { alignInfo, alignWatch, skyFor } from "./startrack";
 import { place } from "./ascent";
 import { BACKUP, disengage, engage, feeds, giveCrt, loadDps, PRIMARIES, RECOVER_S, statusMatrix, works } from "../shuttle/computers";
 import {
@@ -87,6 +88,10 @@ export class Orbiter {
   heard = true;
   /** the seconds it has stood still on its wheels */
   still = 0;
+  /** « set the inertial units right by the stars » asked, until it is done (startrack.ts) */
+  aligning = false;
+  /** the attitude it turns to for that (the ship's left, up and nose in the fixed stars' frame); null: the stars as they pass */
+  toStars: Vec3[] | null = null;
   /** its machinery as it is heard (controller/shuttlenoise.ts) */
   readonly ear = new ShuttleEar();
   /** the engines the systems have shut down already told */
@@ -243,6 +248,7 @@ function orbiterStep(this: CameraController, S: SystemsState, sec: number) {
   const rang: string[] = [];
   const nav = heard(this, h);
   const radio = { up: skyward(this), target: radarTarget(this) };
+  const stars = phase === "orbit" ? skyFor(this) : undefined;
   const touched = X.voice.touch;
   let out = { power: O.power, effects: O.effects };
   for (let k = 0; k < n; k++) {
@@ -257,6 +263,7 @@ function orbiterStep(this: CameraController, S: SystemsState, sec: number) {
       spend: this.s.spaceConsumables !== false,
       nav,
       radio,
+      stars,
     });
     rang.push(...out.effects.rang);
   }
@@ -279,6 +286,7 @@ function orbiterStep(this: CameraController, S: SystemsState, sec: number) {
       if (f.kind !== "gpcSet") this.onPilotMessage?.(tf("{0}: set aside, its switches made", t(CHECKLISTS[f.kind].title)));
     }
   if (auto) engineer(this, X, phase);
+  alignWatch(this, auto && config === "orbit");
   // ---- the generic figures (the HUD, the tablet, the crew's consoles): the reactants' energy, the oxygen
   S.battery = Math.min(...[sum(X.h2) / REACTANT.h2, sum(X.o2) / REACTANT.o2]);
   S.o2 = sum(X.o2);
@@ -500,6 +508,7 @@ function orbiterInfo(this: CameraController) {
     smoke: X.bays.map((b) => Math.round(b.smoke * 100) / 100),
     doors: { ...X.doors },
     navigation: navigationInfo(O),
+    alignment: alignInfo(O),
     radio: { ...X.voice, dish: X.ku.gone ? "gone" : X.doors.ku > 0.98 ? (radarHolds(X.ku, radioWorld(X, P)) ? "holds" : "out") : "in" },
     pipesKg: Math.round(X.pipes.lo2 + X.pipes.lh2),
     computers: computersInfo(O),

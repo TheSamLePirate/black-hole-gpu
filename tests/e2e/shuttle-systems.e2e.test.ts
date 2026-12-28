@@ -29,7 +29,14 @@ describe.skipIf(!E2E)("the Shuttle's systems", () => {
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
     app = await App.boot({ hash: "scene=game:artemis", lang: "fr", width: 1440, height: 810, tiles: true });
-    app.steps(["la navette en orbite", "un APU démarré à la souris", "une pile en panne", "les pages des systèmes", "en vol plané"]);
+    app.steps([
+      "la navette en orbite",
+      "un APU démarré à la souris",
+      "une pile en panne",
+      "les pages des systèmes",
+      "recalée sur les étoiles",
+      "en vol plané",
+    ]);
     await app.step("la navette en orbite");
     await app.waitFor("__bh.camera.piloting", 30_000);
     await app.js(
@@ -130,6 +137,28 @@ describe.skipIf(!E2E)("the Shuttle's systems", () => {
     expect(app.cdp.errors).toEqual([]);
     await app.stepDone("sept pages");
   }, 60_000);
+
+  test("its inertial units set right by the stars, from the wheel's order; the four pages of N34 as drawn", async () => {
+    await app.step("recalée sur les étoiles");
+    const { displays } = deckHand(app, OUT);
+    await app.js(`(() => { const p = __bh.shuttleDeck.pages; for (const k of ["L1", "L2", "C1", "C3", "C4", "R2", "A6"]) p.mdu[k] = { show: "dps", menu: "dps" };
+      ["21", "22", "94", "169"].forEach((s, i) => { p.key(i + 1, "SPEC"); for (const c of s) p.key(i + 1, c); p.key(i + 1, "PRO"); });
+      p.key(3, "ITEM"); for (const c of "18-1200") p.key(3, c); p.key(3, "EXEC"); return 1; })()`);
+    expect(await app.js<string[]>(`__bh.shuttleDeck.pages.dps.map((d) => d.page + d.message)`)).toEqual(["imu", "trk", "pdrs", "rms"]);
+    expect(await app.js<number>(`__bh.game.arm().opr.end[0]`)).toBe(-1200);
+    const said = await app.js<{ said: string; looking: boolean }>(`__bh.game.stars(true)`);
+    expect(said.said).toMatch(/se tourne vers deux étoiles/);
+    // (the ship turns there on its thrusters, a minute or two; stepped, not waited)
+    const turned = await app.js<{ turning: number; table: string[] }>(`(async () => { __bh.freeze(true); const A = () => __bh.game.stars();
+      for (let i = 0; i < 400 * 30 && !A().turning; i++) { __bh.step(1 / 30); if (i % 90 === 89) await new Promise((r) => requestAnimationFrame(r)); }
+      const a = A(); __bh.freeze(false); return a; })()`);
+    expect(turned.turning).toBeGreaterThan(0);
+    expect(turned.table.length).toBeGreaterThanOrEqual(2);
+    await Bun.sleep(900);
+    await displays("3-pages-c");
+    expect(app.cdp.errors).toEqual([]);
+    await app.stepDone(turned.table.join(", "));
+  }, 90_000);
 
   test("in the glide: three systems at once; two lost, the surfaces weaker, the alert said", async () => {
     await app.step("en vol plané");

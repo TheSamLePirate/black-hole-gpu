@@ -1175,7 +1175,8 @@ automatic mode the profile's budget unless `realtimeBudget` was changed by hand)
 `cadence` (24 Dec 2026 — `src/quality/cadence.ts`): the « Auto » frame rate cap of a class capped at 60 (the M1 Max) turned to a steady
 30 while the chip is too hot to follow: `eased` (the 30 in force), `times` (how many times this session), `forS` (seconds in the cadence
 in force), `holdS` (how long the 30 is held before 60 is tried: 90 s, doubled up to 600 s while the tries fail within a minute),
-`slowness` (the fixed upsampling pass over its best time: 1 the chip at full speed, 1.15 the threshold, null unknown). The player's own
+`slowness` (the fixed upsampling pass over its best time: 1 the chip at full speed, 1.15 the threshold, null unknown — read only once the image is late and while the pass runs (28 Dec 2026): a cool chip slows its
+clock by itself under a light view). The player's own
 30, 60 or 120 wins over it.
 *Used in:* `machine.e2e.test.ts`.
 
@@ -1754,9 +1755,13 @@ Each action answers what the game says (in the player's language); « No helicop
 
 | Member | Returns | What |
 |---|---|---|
-| `__bh.heli.state()` | object \| null | Null without it. `lat`, `lon` [°], `h` [m over the ellipsoid], `agl` and `radar` [m, its skids over the ground]; `heading`, `pitch` (nose up +), `bank` (right side down +) [°]; over the ground `ahead`, `right`, `climb` [m/s], through the air `air` [m/s]; `mode` (`gtc`, `att`, `sas`, `off`), `holds` {`place`, `height`, `heading`}; `blades` (its controls as they are: collective 0…1, fore, left, pedal −1…1); `nr` (the rotor's speed, 1: 100 %), `torque` (each engine's, 1: 100 %), `over` (over the limit it is given: past 1, too much), `ring` (how deep in its own vortex ring 0…1), `stall`; `engines` [bool, bool], `fuel`, `mass` [kg]; `onGround`, `lost` (`ground`, `rotor`, `tail`, `hull` — null), `touch` (its hardest touch of the ground [m/s]); `doors` (front, sliding, rear — left, right —, 0…1); (H3) `ap` — what its autopilot holds, null: nothing —: `hdg` [°], `ias` [m/s], `alt` [m over the sea], `vs` [m/s], `crht` [m over the ground], each null when not; `go` — where it flies itself, null: nowhere —: `name`, `land`, `phase` (`climb`, `cruise`, `slow`, `over`, `down`, `done`), `dist` [m], `left` (the places left) |
+| `__bh.heli.state()` | object \| null | Null without it. `lat`, `lon` [°], `h` [m over the ellipsoid], `agl` and `radar` [m, its skids over the ground]; `heading`, `pitch` (nose up +), `bank` (right side down +) [°]; over the ground `ahead`, `right`, `climb` [m/s], through the air `air` [m/s]; `mode` (`gtc`, `att`, `sas`, `off`), `holds` {`place`, `height`, `heading`}; `blades` (its controls as they are: collective 0…1, fore, left, pedal −1…1); `nr` (the rotor's speed, 1: 100 %), `torque` (each engine's, 1: 100 %), `over` (over the limit it is given: past 1, too much), `ring` (how deep in its own vortex ring 0…1), `stall`; `engines` [bool, bool], `fuel`, `mass` [kg]; `onGround`, `lost` (`ground`, `rotor`, `tail`, `hull` — null), `touch` (its hardest touch of the ground [m/s]); `doors` (front, sliding, rear — left, right —, 0…1); (H3) `ap` — what its autopilot holds, null: nothing —: `hdg` [°], `ias` [m/s], `alt` [m over the sea], `vs` [m/s], `crht` [m over the ground], each null when not; `go` — where it flies itself, null: nowhere —: `name`, `land`, `phase` (`climb`, `cruise`, `slow`, `over`, `down`, `done`), `dist` [m], `left` (the places left); (H9) `tour` — the turn round a place, null: none —: `name`, `r`, `dist` [m]; `guard` (its protections asked), `shield` (they clear the ground ahead now), `fall` (`glide`, `flare`, `down`: flown down by itself without engines; null) |
+| `__bh.heli.recover()` | string | (H9) Steadied from any attitude: level, stopped, its place held; the key T |
+| `__bh.heli.home()` · `field()` | string | (H9) It flies itself back where it took off (its ship, wherever that is), or to the nearest airfield within 300 km, and lands |
+| `__bh.heli.tour(ask?)` | string | (H9) Round a place, on and on: `{ lat?, lon?, name?, r?, dir?, facing?, over? }` — none: beside it, or before its nose when `facing` —, `r` 30…5 000 m (400; 60 facing), `dir` 1 clockwise or −1, `over` the ground [m, 25 at least]. Null: let go. A hand on a stick takes it back |
+| `__bh.heli.protect(on?)` | string | (H9) Its protections (`settings.heliProtect`), flipped when omitted: with the hands-on hover the ground, trees and buildings ahead cleared; with no engine turning, its autorotation flown to the clearest strip in reach |
 | `__bh.heli.fly(kind?)` | string \| null | `"h145"` or `"ec130"` (omitted: the one flown, else the H145). Taken: on the nearest airfield's runway, its rotor turning; from one helicopter to the other, where the first one is, on the ground or in the air. Null: done; else why not |
-| `__bh.heli.mode(m?)` | string | Its flying aid; the next one when omitted |
+| `__bh.heli.mode(m?)` | string | Its flying aid, kept for the next flights (`settings.heliAssist`); the next one when omitted |
 | `__bh.heli.modes()` | `{ id, name, says }[]` | The four, in the player's language |
 | `__bh.heli.doors(open?)` | string | Its sliding doors; flipped when omitted; under 31 m/s only |
 | `__bh.heli.engine(n, on?)` | string | Engine 1 or 2 (the EC130 has 1 only) running or shut down; flipped when omitted |
@@ -2288,7 +2293,7 @@ flown Shuttle on `pad`, `"lc39a"` by default or `"lc39b"`, standing on its tank 
 `rss-open|rss-close`, `arm-retract|arm-extend`, `hood-retract|hood-extend`, `all-clear|all-close`; `lights-on|off|auto`. `said` is what the
 order answers, a refusal included. `pose`: each moving part from 0 (against the vehicle) to 1 (clear). The main engines light at T−6.6 s; a
 `hold` after that shuts them down (`held: "cutoff"`: only `recycle` or a new `start`). `station` binds the launch for the ISS (`src/launch/window.ts`):
-the count held at T−9 min (`held: "window"`), the time run on by itself — the hub's warp, `autoWarp` on — until the Earth's turn brings the pad into the
+the count held at T−9 min — or `from` seconds before (N37: « by itself » takes 155) — (`held: "window"`), the time run on by itself — the hub's warp, `autoWarp` on — until the Earth's turn brings the pad into the
 station's orbit plane, then the count on; `window` `{ in, ahead }`: seconds to that lift-off, the station ahead of the pad then [°], else null. The climb then goes into
 the station's own plane, 50 to 200 km under it (`ascent.to: "iss"`), and once round (`__bh.camera.toStation` meanwhile) the whole rendezvous and the docking follow. At T−0 the boosters light, the posts let go and the
 ascent begins (`src/controller/ascent.ts`): `on` null, `ascent` `{ t, stage: "boosters"|"engines"|"coast", auto, power, tank, left, altKm,
@@ -2331,6 +2336,15 @@ The Shuttle's five computers (`src/shuttle/computers.ts`, since 26 Dec 2026), an
 `__bh.camera.systemsFail("gpc")`, of the four together `"gpcSet"`; a display given: `__bh.camera.orbiterCrt(gpc, crt)`. The same by the button on each hand controller,
 panel F6's switch, the failure's checklist, TARS (`set_controls` `backupComputer`). *Used in:* `shuttle-computers.e2e.test.ts`.
 
+| `__bh.game.auto(plan?)` | `{ said, now, plans }` | (N35) The Space Shuttle flown whole by itself (`src/controller/shuttleauto.ts`): `orbit`, `iss`, `hubble`, `letgo`, `home`; the same again, or null: let go — the stage under way ends, no other begins. `now`: `plan`, `name`, `stage`, `say`, `n` (stages seen), null when none; `plans`: those possible from here |
+### `__bh.game.stars(align?)` → `{ said, misalignment, looking, turning, since, trackers, table }`
+
+The Shuttle's inertial units and its star trackers, on orbit (`src/controller/startrack.ts`, `src/shuttle/alignment.ts`, since 27 Dec 2026). `true`: the ship turns to
+two bright stars by itself, then its platforms are turned onto them, a minute; `false` lets that go; without it, how they stand: `misalignment` the worst unit's
+error [°], `looking` whether the order is under way, `turning` the seconds left of the platforms' turn, `since` the last alignment's age [s] (null: none), each
+tracker's `mode`, `star`, `status` (`"DOOR"`, `"NO PWR"`, `"BRITE"`, `"NO STAR"`, `"ok"`), the stars kept in the `table`. The same: the wheel (« Systems »), the pages
+SPEC 21 and SPEC 22, `__bh.camera.orbiterInfo().alignment`, TARS (`set_controls` `alignStars`). *Used in:* `shuttle-systems.e2e.test.ts`.
+
 ### `__bh.game.sight(at?)` → `{ said, on, mount }`
 
 The Shuttle's optical alignment sight (COAS, `src/shuttle/sight.ts`, since 26 Dec 2026): the eye brought behind it and its reticle lit — `"aft"` (the default),
@@ -2348,13 +2362,15 @@ stops it (a measure's lever), `__bh.renderer.shuttleTv.scene` what its cameras h
 (`turn("mode" | "control" | "timer", place, now)`, `value(now)`), run by the launch until the crew takes it; `__bh.camera.orbiter.liftoff` [s], null when the
 flight began in orbit: the mission's clock then shows Greenwich's. *Used in:* `shuttle-arm.e2e.test.ts`, `shuttle-docking.e2e.test.ts`.
 
-### `__bh.game.arm(what?, joint?)` → `{ said, power, brakes, out, cradle, stowed, mode, joint, joints, end, snare, load, latch, task, stop, hands, approach, kept, bay, pin, hubble, next }`
+### `__bh.game.arm(what?, joint?)` → `{ said, power, brakes, out, cradle, stowed, mode, joint, joints, end, por, opr, snare, load, latch, task, stop, hands, approach, kept, leaving, bay, pin, hubble, next }`
 
 The Shuttle's robot arm and Hubble (`src/controller/arm.ts`, `src/shuttle/armdrive.ts`, since 26 Dec 2026). An order: `deploy`, `stow`, `approach` (the ship
-brought under Hubble), `grapple`, `raise`, `release`, `berth`, `hands` (the thruster keys to the arm), `snare`, `brakes`, `power`, `halt`; or its hand's
+brought under Hubble), `leave` (backed 40 m away from it, let go), `grapple`, `raise`, `release`, `berth`, `hands` (the thruster keys to the arm), `snare`, `brakes`, `power`, `halt`; or its hand's
 axes, `ship`, `end`, `joint` (with `joint` 0–5: shoulder yaw and pitch, elbow, wrist pitch, yaw, roll). Without one, its state alone. `load` `"none" | "free" |
 "arm" | "berth"`; `joints` [°]; `pin` `{ across, along, askew }` [m, °] of the snare off Hubble's pin; `hubble` `{ range, v }` [m, m/s]; `next` the order that
 comes next; `stop` why it stands. `__bh.camera.arm.state` is the arm itself, `__bh.camera.armFit("free" | "berth" | "none", [x, y, z])` puts Hubble there (a test's).
+Its end sent to the crew's own point: `arm([x, y, z, pitch, yaw, roll])` — inches in the orbiter's axes, degrees, as `por` reads it now and SPEC 94 shows it —, or
+`arm("point")` for the one typed there (`opr` `{ end, check }`).
 The same orders: its card, panel A8, the wheel, TARS's `robot_arm`.
 
 ```js
@@ -3023,6 +3039,7 @@ aircraft fly: [VOL-AVIONS.md](VOL-AVIONS.md); recipes: [E2E-VOLS.md](E2E-VOLS.md
 | `shuttle` / `shuttleBay` | — (shuttle.e2e) | `ShuttleFlight` (`src/shuttle/flight.ts`) / boolean | the Space Shuttle's (since 25 Dec 2026): `brake` 0…1 and `flap` [rad] where their actuators are, `chute` (`"stowed" \| "mortar" \| "reefed" \| "full" \| "gone"`), `chuteT` [s in it], `canopy` 0…1, `trail` (what is drawn); the payload bay doors asked open (63 s to move) |
 | `shuttleBaySet(open?)` / `shuttleChuteToggle()` | — (shuttle-commands.test) | `→ string` (what is said) | the wheel's, the P key's and TARS's own commands (`controller/shuttle.ts`): the doors, toggled without `open` — refused in the air and on the ground, shut by the air —; the chute fired (main wheels down, 60 to 230 kt), let go once out |
 | `shuttlePropInfo()` | — (shuttle.e2e, « propulsion ») | `→ { kg, share, dv, engines, arm, thrust, dap, mode, noYaw, valves, firing, oms } \| null` | the Shuttle's propulsion now (PLAN-NAVETTE N4, `controller/shuttleprop.ts`; null: another craft): each tank `omsL omsR rcsF rcsL rcsR` [kg] and its share, the Δv its chosen engines have left [m/s], the thrusters firing by NASA's names (`"F1U"`, `"L4L"`), the two orbital engines lit 0/1, the valves moved off their flight places. Its real engines are the crew engine's (`settings.engine = "crew"`) |
+| `shuttleFwd("arm" \| "dump" \| "off")` | — (shuttle-prop-flight.test, shuttle-dock-explore) | `→ string` | (N36) the forward module's propellant burnt before the entry through its four yaw jets, both sides at once (items 35 to 37 of DEORB MNVR): armed, begun, stopped; never docked, in the air, nor within 300 m of the station. `shuttleProp.fwd` `{ arm, dump }` |
 | `shuttleEngines(e)` / `shuttleArm(side, on)` / `shuttleValve(id, open)` / `shuttleDap(b)` / `shuttleNoYaw(off)` | — (shuttle-prop-flight.test) | `→ string` (what is said) | its commands, the same for its panels, its wheel and TARS: a burn's engines `"both" \| "left" \| "right" \| "rcs"`; one armed; a valve (`VALVES` of `src/shuttle/propulsion.ts`: `"rcs/mfold-left-rcs-valve-1"`, `"oms/helium-left-oms-valve-A"`…); a button of the orbital autopilot (`auto inrtl lvlh free a b pri alt vern lowz highz normz`, `x-norm`, `x-pulse`…, `roll-disc`, `roll-pulse`…); the entry's yaw jets shut |
 | `orbiterInfo()` | — (shuttle-systems.e2e) | `→ { phase, engineer, kW, daysLeft, mainVolts, acVolts, cells, apus, hydraulics, surfaces, freon, waterKg, ammoniaKg, cabin, smoke, doors, lights, alarm, moved } \| null` | the Shuttle's systems now (since 26 Dec 2026, PLAN-NAVETTE N10, `controller/orbiter.ts`, `src/shuttle/systems.ts`; null: another craft): its phase (`pad ascent orbit entry ground`), its three cells, its three auxiliary power units (`speed` %, `fuel` %, `water` %, `oilF`, `psi`), how many hydraulic systems are under pressure, the caution and warning `lights` on (`"freon-loop"`, `"hyd-press"`…), whether the master `alarm` waits for its button, the switches `moved` off their places. The state itself: `orbiter.state` |
 | `orbiterSwitch(id, value)` / `orbiterDischarge(bay)` / `orbiterSilence()` | — (shuttle-systems.e2e) | `→ string` (what is said) | one of its switches (`SWITCHES` of `src/shuttle/systems.ts`, the deck's properties without `fdm/jsbsim/systems/`: `"apu/apu/apu-operate"`, `"electrical/fc[1]/reactant-valve-status"`, `"electrical/bus/tie-switch"`), the same as its panel's and TARS's; an avionics bay's bottle (1…3, armed first); the master alarm's button. The flight engineer (`settings.shuttleEngineer`, on) sets them at each phase. A failure now: `systemsFail("fuelCell" \| "apu" \| "freon" \| "cabinLeak" \| "avFire" \| "bus" \| "scrubber")`, ended by `systemsFix(kind)` or by the switches themselves |

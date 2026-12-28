@@ -11,6 +11,7 @@ import { type Trim, trimHeli } from "../src/heli/trim";
 const FAR = Number.POSITIVE_INFINITY;
 const ONE = [true, false] as const;
 const L = EC130.limits;
+const LET_GO = { roll: 0, pitch: 0, yaw: 0, lever: 0, climb: 0 };
 const at = (h: number, ahead: number, o: { climb?: number; height?: number; on?: boolean } = {}, from?: Trim | null) =>
   trimHeli(
     {
@@ -100,7 +101,6 @@ describe("one physics, two hands", () => {
 });
 
 describe("the EC130 flown by its laws", () => {
-  const LET_GO = { roll: 0, pitch: 0, yaw: 0, lever: 0, climb: 0 };
   const flown = () => {
     const F = new HeliFlight({ lat: 0.8, lon: 0.1, heading: 1 }, () => 0, {}, EC130);
     F.placeAir({ lat: 0.8, lon: 0.1, heading: 1, h: 60 }, 0);
@@ -139,6 +139,31 @@ describe("the EC130 flown by its laws", () => {
     expect(F.out!.nr).toBeWithin(L.nrOffMin, L.nrOffMax);
     expect(F.sensed().climb).toBeLessThan(-6);
   });
+});
+
+// (27 Dec 2026, its panel's e2e: 3 400 m, its height held 50 m higher — the lever kept up on a rotor at 90 %, the warning on for half a minute
+//  and no climb to show for it)
+test("a climb its engine cannot give: the lever waits for the rotor, on both, high, heavy, slow; no warning, and the height is reached", () => {
+  for (const [K, h, v, load, s] of [
+    [EC130, 3400, 45, 260, 60],
+    [EC130, 3400, 2, 260, 75],
+    [EC130, 2000, 33, 700, 60],
+    [H145, 4500, 2, 260, 60],
+  ] as const) {
+    const F = new HeliFlight({ lat: 0.8, lon: 0.1, heading: 1 }, () => 0, {}, K);
+    F.load = load;
+    expect(F.placeAir({ lat: 0.8, lon: 0.1, heading: 1, h }, v)).toBe(true);
+    F.afcs.up.alt = 300;
+    let least = 9,
+      up = 0;
+    for (let k = 0; k < 30 * s; k++) {
+      F.advance(1 / 30, LET_GO);
+      least = Math.min(least, F.sensed().nr);
+      if (!up && F.sensed().height > 290) up = k / 30;
+    }
+    expect(least).toBeGreaterThan(K.limits.nrMin);
+    expect(up).toBeWithin(30, s);
+  }
 });
 
 /** The lines that ask for the H145 by its name with no word of the EC130 near: what the second helicopter would silently go without (27 Dec

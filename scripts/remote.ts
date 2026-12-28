@@ -59,7 +59,12 @@ const RUNNER = `${H.bun} ${DIR}/${WIN ? "bin" : "base"}/scripts/remote-runner.ts
 
 // (ssh never waits for ever: a Mac asleep or off the network fails in seconds, a link gone quiet in a minute —
 // a run once hung 20 minutes on a name that no longer resolved)
-const SSH = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4"];
+// (its own connection each time, whatever ~/.ssh/config shares: a shared master kept a finished command's pipe open, and the launch hung
+// after « not pulled », nothing started and nothing said — 27 Dec 2026, twice in a row)
+const SSH = [
+  ...["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4"],
+  ...["-o", "ControlMaster=no", "-o", "ControlPath=none"],
+];
 // (its address as last seen — remote-results/.host-ip, written by `doctor` and every reachable run: used when
 // its .local name no longer resolves, the Bonjour name being the first thing to go)
 const IP_FILE = HOST === "kerr-mini" ? `${RESULTS}/.host-ip` : `${RESULTS}/.host-ip-${HOST}`;

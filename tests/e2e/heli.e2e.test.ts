@@ -132,7 +132,11 @@ describe.skipIf(!E2E)("the H145", () => {
   test("flies ahead, turns, comes back to a hover, sets down", async () => {
     await app.step("en avant, en virage");
     const from = await app.js<{ lat: number; lon: number; h: number }>("(({ lat, lon, h }) => ({ lat, lon, h }))(__bh.camera.heliNow())");
+    // (over the trees first, as a pilot would: the hover is a few metres over the runway)
+    await hold(LEVER_UP, 5);
+    await app.waitFor("__bh.camera.heliNow().holds.height", 20_000);
     const h0 = (await now()).agl;
+    expect(h0).toBeGreaterThan(25);
     await hold(AHEAD, 12);
     const a = await now();
     expect(a.ahead).toBeGreaterThan(30);

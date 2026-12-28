@@ -88,6 +88,11 @@ function fakePage(o: { blackAt?: number; driftAt?: number; drawMs?: () => number
         const cw = Math.round(size[0]! * r);
         return { s: { ...settings }, canvas: [cw, Math.round(size[1]! * r)], scale, hdr: settings.hdr === "on" } as T;
       }
+      // (the exposure found at a cut: at the meter's reading at once)
+      if (expr.includes("settleExposure")) {
+        log.push("exposed");
+        return 0 as T;
+      }
       // (a sound the page has none of: no tape — the film without its sound, said)
       if (expr.includes("__bh.film.audio()")) return null as T;
       // (RM12: the game's environment and the machine's profile, as the classifier has them)

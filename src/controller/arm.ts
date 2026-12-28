@@ -12,8 +12,9 @@ import { t, tf } from "../i18n";
 import type { MountPose } from "../mounts";
 import type { PilotInput } from "../pilot";
 import type { Renderer } from "../renderer";
-import { ARM, add, type ArmPose, cross, dot, type Joints, len, type M3, spin, type V3 } from "../shuttle/arm";
+import { ARM, add, type ArmPose, cross, dot, type Joints, len, type M3, porOf, spin, type V3 } from "../shuttle/arm";
 import {
+  atPin,
   type ArmEvent,
   type ArmHand,
   type ArmMode,
@@ -23,6 +24,7 @@ import {
   type ArmWorld,
   bayFree,
   beginTask,
+  checkEnd,
   endOf,
   haltArm,
   IDLE,
@@ -32,6 +34,7 @@ import {
   readyArm,
   stowed,
   taskRefused,
+  typeEnd,
 } from "../shuttle/armdrive";
 import { ALOFT, BERTH, HUBBLE, middleOf, onPin, pinOff, type Placed } from "../shuttle/payload";
 import { CCTV, type CctvScene, type CctvSource } from "../shuttle/cctv";
@@ -73,6 +76,8 @@ export class ShuttleArm {
   pushing: [boolean, boolean, boolean] = [false, false, false];
   /** brought there: kept there until the arm has it */
   kept = false;
+  /** the other way: backed away from Hubble let go, by the same thrusters */
+  leaving = false;
   /** the bay's doors, as far as they are; null: a new flight's, where they are asked */
   bay: number | null = null;
   /** what the aft station's two monitors show (src/shuttle/cctv.ts) */
@@ -85,6 +90,7 @@ export const ARM_ORDERS = [
   "deploy",
   "stow",
   "approach",
+  "leave",
   "grapple",
   "raise",
   "release",
@@ -94,6 +100,7 @@ export const ARM_ORDERS = [
   "brakes",
   "power",
   "halt",
+  "point",
 ] as const;
 export type ArmOrder = (typeof ARM_ORDERS)[number];
 
@@ -104,6 +111,7 @@ const ORDERS: Record<ArmTask, () => string> = {
   release: () => t("Arm: its snare opens, then it backs away"),
   raise: () => t("Arm: Hubble unlatched, then raised over the bay"),
   berth: () => t("Arm: Hubble laid back on its berth"),
+  opr: () => t("Arm: to the crew's end point"),
 };
 /** why it does not: the refusals of taskRefused, what stops it on its way */
 const WHY: Record<string, () => string> = {
@@ -115,10 +123,14 @@ const WHY: Record<string, () => string> = {
   stowed: () => t("it is stowed already"),
   holding: () => t("it holds Hubble"),
   nothing: () => t("nothing to take"),
+  opening: () => t("its snare is opening"),
+  close: () => t("its hand is still at Hubble's pin: « Release Hubble » backs it away"),
+  moving: () => t("it is moving: wait for its end"),
   far: () => t("Hubble is out of its reach: bring the ship nearer"),
   empty: () => t("it holds nothing"),
   latching: () => t("Hubble's latches are still closing"),
   there: () => t("Hubble is up there already"),
+  noend: () => t("no end point: type it on SPEC 94 (ITEM 18 to 23)"),
   reach: () => t("it reaches no further that way"),
   limit: () => t("a joint is at its end"),
   cabin: () => t("too near the cabin"),
@@ -286,8 +298,10 @@ function armSaid(c: CameraController, e: ArmEvent) {
 
 /** how far from where the arm takes it the ship stops [m]; its fastest on the way [m/s]; its thrusters' dead band [m/s] */
 const TAKE = { near: 0.15, v: 0.35, band: 0.02, fine: 0.006 } as const;
+/** where Hubble is left, over the bay [m] */
+const AWAY: V3 = [ALOFT.at[0], ALOFT.at[1] + 46, ALOFT.at[2]];
 function approachOff(A: ShuttleArm) {
-  A.approach = A.kept = false;
+  A.approach = A.kept = A.leaving = false;
   A.pushing = [false, false, false];
 }
 /** The ship brought under Hubble, its bay to it, until its pin is where the arm takes it: its thrusters' pulses, as the crew would. */
@@ -302,9 +316,11 @@ function armGuide(c: CameraController, inp: PilotInput, sec: number) {
   if (A.state.load === "arm" || A.state.snareWant === 1) return off();
   if (!p || len(p.at) > 300) return off(t("Approach stopped: Hubble is not in reach"));
   if ([inp.tx, inp.ty, inp.tz, inp.throttle].some((x) => x !== 0)) return off(t("Approach stopped: by hand"));
-  const e = add(p.at, ALOFT.at, -1);
+  const e = add(p.at, A.leaving ? AWAY : ALOFT.at, -1);
   const far = len(e);
-  if (!A.kept && far < TAKE.near && len(p.v) < TAKE.band) {
+  // (backed away: Hubble over the bay, far enough for the ship to turn)
+  if (A.leaving && p.at[1] > AWAY[1] - 6) return off(t("Hubble left behind: the ship may turn"));
+  if (!A.leaving && !A.kept && far < TAKE.near && len(p.v) < TAKE.band) {
     A.kept = true;
     c.onPilotMessage?.(t("Hubble in the arm's reach: the ship keeps it there"));
   }
@@ -332,7 +348,11 @@ function armOrder(this: CameraController, o: ArmOrder): string {
   const A = this.arm;
   const S = A.state;
   if (S.gone) return t("Arm: jettisoned");
+  // (the crew's own order while the Shuttle flies a plan by itself: the plan let go, or it would undo it)
+  if (this.shuttleAuto && !this.shuttleAuto.giving) this.shuttleAutoSet(null);
   switch (o) {
+    case "point":
+      return this.armGo();
     case "halt":
       haltArm(S);
       approachOff(A);
@@ -360,6 +380,21 @@ function armOrder(this: CameraController, o: ArmOrder): string {
       haltArm(S);
       S.snareWant = S.snareWant ? 0 : 1;
       return S.snareWant ? t("Arm: snare closing") : t("Arm: snare opening");
+    case "leave": {
+      if (A.leaving) {
+        approachOff(A);
+        return t("Approach stopped");
+      }
+      const p = S.load === "free" ? freeOnShip(this) : null;
+      if (!p || len(p.at) > 250) return t("Backing away: from Hubble let go, within 250 m");
+      if (S.task) return tf("Arm: {0}", armWhy("moving"));
+      if (atPin(S, p)) return tf("Arm: {0}", armWhy("close"));
+      approachOff(A);
+      this.shuttleProp.dap.lvlh = true;
+      this.pilot.setHold("none");
+      A.approach = A.leaving = true;
+      return t("The ship backs away from Hubble on its thrusters");
+    }
     case "approach": {
       if (A.approach) {
         approachOff(A);
@@ -367,6 +402,7 @@ function armOrder(this: CameraController, o: ArmOrder): string {
       }
       const p = S.load === "free" ? freeOnShip(this) : null;
       if (!p || len(p.at) > 250) return t("Approach: Hubble must be let go, within 250 m");
+      if (atPin(S, p)) return tf("Arm: {0}", armWhy("close"));
       this.shuttleProp.dap.lvlh = true;
       this.pilot.setHold("none");
       A.approach = true;
@@ -393,7 +429,9 @@ function armRelease(this: CameraController): boolean {
   return ran;
 }
 /** the panel's drive selections (A8): four automatic sequences, then by hand */
-const AUTO: Record<number, ArmTask> = { 2: "grapple", 3: "raise", 4: "berth", 5: "stow" };
+const AUTO: Record<number, Exclude<ArmTask, "opr">> = { 2: "grapple", 3: "raise", 4: "berth", 5: "stow" };
+/** … and the crew's own end point, « OPR CMD » */
+const OPR_CMD = 1;
 const DRIVE: Record<number, ArmMode> = { 6: "ship", 7: "end", 8: "ship", 9: "ship", 10: "joint", 11: "joint" };
 /** One of the switches of its panel moved, by its name there: what is said, if anything is. */
 function armSwitch(this: CameraController, id: string, v: number): string | null {
@@ -448,13 +486,51 @@ function armSwitch(this: CameraController, id: string, v: number): string | null
       return A.ready ? this.armSwitch("drive", A.ready) : null;
     case "drive": {
       const auto = AUTO[v];
-      A.ready = auto ? v : 0;
+      A.ready = auto || v === OPR_CMD ? v : 0;
+      if (v === OPR_CMD) return this.armGo();
       if (auto) return this.armOrder(auto);
       const mode = DRIVE[v];
       return mode ? this.armSetMode(mode) : null;
     }
   }
   return null;
+}
+
+/** The arm sent to the crew's own end point (« OPR CMD », PROCEED): the six figures given — X, Y, Z [in], pitch, yaw, roll [°] —, or those typed on
+ *  SPEC 94. What is said. */
+function armGo(this: CameraController, end?: readonly number[]): string {
+  if (fleet.active !== "shuttle") return t("Arm: the Space Shuttle's");
+  const S = this.arm.state;
+  if (S.gone) return t("Arm: jettisoned");
+  if (this.landed || this.rolling || this.pads.on || this.ascent) return t("Arm: in orbit only");
+  if (end) {
+    if (end.length !== 6 || !end.every(Number.isFinite)) return tf("Arm: {0}", armWhy("noend"));
+    S.opr = { end: [...end], check: "" };
+  }
+  const w = armWorld(this);
+  if (S.opr && !checkEnd(S, w) && !taskRefused(S, "opr", w)) return t("Arm: something stands at that end point");
+  const no = beginTask(S, "opr", w);
+  if (no) return tf("Arm: {0}", armWhy(no));
+  this.arm.hands = false;
+  return ORDERS.opr();
+}
+/** An item of SPEC 94 typed: whether the game does it. */
+function armItem(this: CameraController, n: number, v?: number): boolean {
+  if (fleet.active !== "shuttle" || this.arm.state.gone) return false;
+  const S = this.arm.state;
+  if (n === 5 || n === 6) {
+    if (S.power !== (n === 5)) this.armOrder("power");
+    return true;
+  }
+  if (n >= 18 && n <= 23 && v !== undefined) {
+    typeEnd(S, n - 18, v);
+    return true;
+  }
+  if (n === 25 && S.opr) {
+    checkEnd(S, armWorld(this));
+    return true;
+  }
+  return false;
 }
 
 /** Its hand's mode: the ship's axes, its end's own, one joint. */
@@ -513,6 +589,9 @@ function armInfo(this: CameraController) {
     joint: S.joint,
     joints: [...S.q] as Joints,
     end: { at: e.at, dir: e.dir },
+    // (as its crew reads it — SPEC 94 —: X, Y, Z [in], pitch, yaw, roll [°]; the end point typed there)
+    por: porOf(e).map((x) => Math.round(x * 10) / 10),
+    opr: S.opr ? { end: [...S.opr.end], check: S.opr.check } : null,
     snare: S.snare,
     load: S.load,
     latch: S.latch,
@@ -521,6 +600,7 @@ function armInfo(this: CameraController) {
     hands: A.hands,
     approach: A.approach,
     kept: A.kept,
+    leaving: A.leaving,
     bay: w.bay,
     pin: off,
     /** Hubble's middle from the bay's [m], its way against the ship [m/s] */
@@ -648,6 +728,8 @@ export const pinAhead = onPin;
 declare module "../controls" {
   interface CameraController {
     armFly: typeof armFly;
+    armGo: typeof armGo;
+    armItem: typeof armItem;
     armHand: typeof armHand;
     armOrder: typeof armOrder;
     armSetMode: typeof armSetMode;
@@ -660,5 +742,8 @@ declare module "../controls" {
   }
 }
 export function installArm(C: { prototype: CameraController }) {
-  Object.assign(C.prototype, { armFly, armHand, armOrder, armSetMode, armSwitch, armFit, armRelease, armInfo, armShips, tvSelect });
+  Object.assign(C.prototype, {
+    ...{ armFly, armHand, armOrder, armSetMode, armSwitch, armFit, armRelease, armInfo, armShips, tvSelect },
+    ...{ armGo, armItem },
+  });
 }

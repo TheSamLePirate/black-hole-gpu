@@ -81,7 +81,7 @@ export function padViolations(c: CameraController): { id: string; why: string }[
   if (W && !(P.on && n)) say("PAD-11", "a window with no count on a pad");
   if (n?.held === "window") {
     if (!W) say("PAD-11", "the count waits for no window");
-    if (n.t !== n.events[0]!.at) say("PAD-11", `the count waits at ${n.t} s`);
+    if (W && n.t !== -W.from) say("PAD-11", `the count waits at ${n.t} s`);
     if (W && (W.t - c.nowTime()) * M_SECONDS > 8 * 86_400) say("PAD-11", "a window over a week away");
   }
   if (W && n?.running && Math.abs((W.t - c.nowTime()) * M_SECONDS + n.t) > WINDOW_OPEN + 60)

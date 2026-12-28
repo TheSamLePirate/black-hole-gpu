@@ -6,7 +6,7 @@ Pages on 2026-11-10: below.)
 Nothing calls into the server — it fetches its updates itself.
 
 ```
-push main             ─► pages.yml: snapshot (both heads) ─► main ∥ preview (each verified, built) ─► site (assembled)
+push main             ─► pages.yml: snapshot ─► main (checked, built) ∥ tests (8 machines) ─► site (assembled)
                          ─► deploy (GitHub Pages)
 push main             ─► pages.yml "server": that artifact, /test/ removed, in deploy/Dockerfile (nginx)
                            → ghcr.io/thesamlepirate/black-hole-gpu:<main sha⁷>-<run>.<attempt>
@@ -35,6 +35,9 @@ Portainer (stack "kerr", from the `deploy` branch, polling) ─► new commit �
   naming its branch in `pages.yml` again. The machinery below (side-by-side verification, binaries left to main's
   copy) stays for that day.
 
+- **main's unit tests on eight machines** (27 Dec 2026): the job « tests » runs an eighth of the suite on each
+  (`scripts/test-parts.ts`, the files dealt by their time — docs/E2E.md), beside « main », which checks the types, the style, the
+  sizes, the shaders and builds. `site` waits for both: nothing is published before every test has passed.
 - **Both revisions side by side**: a `snapshot` job reads the heads of main and of the preview branch, then the
   jobs `main` and `preview` verify and build each exact revision in parallel — types, `bunx biome ci .`,
   `scripts/check-repo-size.ts --base HEAD^1`, the shaders (`check-wgsl.ts`), the forests' tracer

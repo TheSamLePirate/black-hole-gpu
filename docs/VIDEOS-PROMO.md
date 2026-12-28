@@ -740,3 +740,68 @@ Profils `warmSea@30.0` et `inversion@30.0` publiés. **PROMO_WAIT=0** pour cet a
 encore manquantes ; ce n’est ni le final de 76 s ni une validation finale de qualité. Les arcs sont partiels sur les images
 examinées et les expositions des mirages restent à juger au rythme normal. L’avertissement de `git pull` du clone distant
 n’a pas empêché l’envoi par rsync ni l’exécution du code courant ; aucun stash ni changement du clone distant effectué.
+
+## 14. « ATLANTIS », le documentaire de la navette (27 décembre 2026)
+
+`scripts/media/promo-shuttle.e2e.test.ts` (outil média) filme six chapitres, chacun dans son dossier ; `this-is-earth-montage.ts --film atlantis`
+les monte (31 plans, titres, légendes, musique, radio, cartons, générique) ; `montage-sound.ts` fait la bande-son. Les caméras sont celles du jeu
+(lancement, rendez-vous, sièges, vue de dehors) et ses autopilotes volent en temps réel. Entre deux plans, le vol continue sans être filmé.
+
+| Chapitre (`PROMO_SHUTTLE=`) | Ce qu'on y voit |
+|---|---|
+| `pas` | le pas 39A à l'aube, le poste, l'allumage, le décollage, la plage, Mach 1 |
+| `montee` | les boosters, l'horizon courbe, l'extinction, le réservoir |
+| `hubble` | le bras prend Hubble et le pose dans la soute |
+| `iss` | le retournement, le contact, la station |
+| `rentree` | le plasma, le plané |
+| `piste` | l'approche, le toucher, le parachute, le poste qui s'éteint |
+
+```sh
+# un essai (720p, échelle 0,5), puis le vrai rendu, sur kerr-mini
+bun scripts/remote.ts run --detach --name atl-pas -- E2E=1 PROMO_SHUTTLE=pas PROMO_HDR=1 \
+  bun test --preload ./tests/e2e/lib/preload.ts scripts/media/promo-shuttle.e2e.test.ts --timeout 7200000
+#   … le même avec PROMO_RES=1080 PROMO_SCALE=1
+# le montage : la clé des voix d'abord (.env, DEEPGRAM_API_KEY ; sans elle, les voix du Mac), la musique rendue par render-music.ts
+bun scripts/media/this-is-earth-montage.ts --film atlantis --music <musique> --out <sortie> <dossier>…
+```
+
+- **`PROMO_SHOTS=pas-5,pas-6`** : certains plans seulement, sous leur propre nom ; le temps des autres se joue sans être filmé. Au montage, un plan est pris
+  dans le **premier** dossier qui le contient : mettre le dossier du plan refait avant l'ancien.
+- **L'allumage et le décollage se filment sept minutes plus tard** que les plans du pas quand ils sont demandés seuls (`pas-5` à `pas-8`) : au premier rayon
+  la pile est rouge vif, quelques minutes après elle est dorée.
+- **L'exposition suit l'horloge du film** (`tests/e2e/lib/film-exposure.ts`, pour tous les films promo) : elle glisse d'image en image vers la mesure, et chaque coupe,
+  celles des caméras du jeu comprises (`camera.cineCam`), trouve la sienne avant de garder sa première image. **`steady: true`** sur un acte la verrouille là où la
+  coupe l'a trouvée : les feux de piste qui défilent, un corps blanc qui tourne au soleil.
+- **Les images isolées mal dessinées** (une ou deux, un ciel resté sur la vue d'avant) sont trouvées par `scripts/media/film-mend.ts` et remplacées par leur
+  voisine au montage (`mend: true` sur le film). `bun scripts/media/film-mend.ts <film.mp4>…` en donne la liste : le lancer sur chaque rendu.
+- **`head`, `odd` dans la liste des plans** (`ATLANTIS_CUT`) : les secondes coupées au début d'un plan, et ses images à remplacer que le détecteur ne voit pas (un
+  petit objet qui clignote, de fines rayures). Elles sont propres à un rendu : les revoir quand un plan est refilmé.
+- **`bun scripts/media/film-jumps.ts <dossier d'un chapitre>…`** (28 déc. 2026) : chaque plan lu image par image — sa lumière au début et à la fin, et toute image
+  qui change bien plus que ses voisines : un changement de caméra du réalisateur du jeu au milieu d'un plan, une caméra qui saute, une lumière qui bat, un début
+  encore flou. Regarder ce qu'il liste : une coupe voulue et un défaut s'y lisent pareil. À passer sur chaque rendu, avec `film-mend.ts`.
+- **`TIE_ONLY=none`** : les cartons et la bande-son seuls, en moins d'une minute, pour vérifier le son sans encoder l'image.
+
+Pièges vus :
+
+- **Relire à une image par seconde ne suffit pas** : la chute de lumière de l'arrondi (8 images) et cinq images à moitié dessinées avaient passé une relecture
+  complète. Passer `film-mend.ts`, puis regarder chaque coupe image par image.
+- **L'exposition avançait par marches** : le jeu la fait glisser sur l'horloge de la page, et une image de film prend 0,5 à 2 s. Il croyait la vue immobile, tenait
+  l'exposition jusqu'à un cran d'écart, puis sautait d'un coup. Les films rendus avant le 27 décembre l'ont.
+- **Le ciel à moitié dessiné, la vue d'avant dans l'image : corrigés le 27 décembre** après le rendu du film. Deux causes : les rayons du ciel qui tombaient sur la ligne
+  d'horizon y prenaient la couleur du sol, et une image changée en cours de route gardait la profondeur de la vue d'avant ([HORIZON-FLICKER](progress/HORIZON-FLICKER.md)).
+  Vérifié au nouveau rendu du 28 décembre : `film-mend.ts` n'a plus rien trouvé (sauf une image de tête, coupée au montage), et `odd` est vide.
+- **Le Soleil clignotait** dans la soute avant l'amarrage : absent de 18 images de 144, nommées au montage (`odd`). Corrigé le 27 décembre : il a son propre dessin en orbite
+  et sur les autres mondes aussi.
+- **Le son s'arrêtait avec la dernière phrase de la radio** : le compresseur de ffmpeg finit avec sa plus courte entrée. Le premier montage perdait ainsi ses
+  25 dernières secondes. Corrigé dans `layRadio` (`tests/e2e/lib/radio-voices.ts`), avec son test. Un film à radio monté avant le 27 décembre peut
+  avoir ce défaut : comparer la durée du son à celle de l'image.
+- **À l'échelle 0,5, les étincelles sous les tuyères étaient blanches et sans halo** : corrigé le 27 décembre, elles sont orange à toute échelle.
+
+**La deuxième version (28 décembre 2026)**, avec le jeu du jour : les 31 plans rendus de nouveau, l'ordre, les titres, la musique et la radio gardés. La relecture
+image par image a trouvé cinq défauts que la première version avait déjà, trois dans le jeu et deux dans le film :
+
+- dans le jeu : la route de service qui brillait le long de la piste la nuit, la lueur du plasma qui battait dans le poste, la caméra de l'hélicoptère qui sautait
+  autour de la navette à T + 17,8 s (journal du 28 décembre) ;
+- dans le film : `montee-2` coupé en deux par le réalisateur du jeu (filmé maintenant de T + 290 à 297 s, une seule caméra), `rentree-3` à l'aube brûlée (vue
+  maintenant du côté de l'aube, qui éclaire la navette) ;
+- et mieux posés : `iss-2` montre le bouclier au soleil, `pas-6` garde le lever de soleil 1,5 s de plus, chaque plan perd ses trois premières images (`head`).

@@ -283,3 +283,59 @@ test("an order never half done: the stop, the hand on a braked arm, the snare wi
   expect(g.c.armOrder("approach")).toBe("Approach: Hubble must be let go, within 250 m");
   expect(g.c.arm.approach).toBe(false);
 }, 30_000);
+
+test("Hubble let go by hand: nothing else while the snare opens, nor with the hand at its pin; « release » backs it off, then the ship may leave", () => {
+  const f = shuttleByHubble();
+  const { c } = f;
+  const S = () => c.arm.state;
+  c.armFit("free");
+  f.step(1 / 30);
+  c.armOrder("grapple");
+  f.until(() => S().load === "arm" && !S().task, 200);
+  expect(c.armOrder("snare")).toBe("Arm: snare opening");
+  expect(c.armOrder("berth")).toBe("Arm: its snare is opening");
+  expect(S().task).toBeNull();
+  f.until(() => S().load === "free", 30);
+  f.step(1 / 30);
+  for (const o of ["leave", "approach"] as const) expect(c.armOrder(o)).toMatch(/its hand is still at Hubble's pin/);
+  expect([c.arm.approach, c.arm.leaving]).toEqual([false, false]);
+  c.armOrder("release");
+  expect(S().task?.id).toBe("release");
+  // (the arm on its way: the ship waits)
+  expect(c.armOrder("leave")).toBe("Arm: it is moving: wait for its end");
+  f.until(() => !S().task, 60);
+  c.shuttleProp.dap.lvlh = false;
+  c.pilot.setHold("prograde");
+  expect(c.armOrder("leave")).toMatch(/backs away/);
+  expect([c.arm.approach, c.arm.leaving, c.shuttleProp.dap.lvlh, c.pilot.hold]).toEqual([true, true, true, "none"]);
+  f.until(() => c.arm.pushing.some(Boolean), 20);
+  expect(c.armOrder("leave")).toBe("Approach stopped");
+  expect([c.arm.approach, c.arm.leaving, c.arm.pushing.some(Boolean)]).toEqual([false, false, false]);
+  // (an approach under way, then « leave »: the other way at once, its pushes begun afresh)
+  c.armOrder("approach");
+  c.arm.pushing = [true, true, true];
+  c.armOrder("leave");
+  expect([c.arm.leaving, c.arm.pushing]).toEqual([true, [false, false, false]]);
+  c.armOrder("halt");
+  // (too far off; the arm jettisoned; in the air)
+  c.arm.free!.X = c.arm.free!.X.map((x, i) => x + (i === 1 ? 1000 / M_METRES : 0)) as [number, number, number];
+  f.step(1 / 30);
+  expect(c.armOrder("leave")).toMatch(/within 250 m/);
+  S().gone = true;
+  expect(c.armOrder("leave")).toBe("Arm: jettisoned");
+  c.airFlight.last = { out: { q: 900 } } as never;
+  expect(c.armOrder("leave")).toBe("Arm: in orbit only");
+}, 30_000);
+
+test("an order of the crew's on the arm lets the flight by itself go; its own does not", () => {
+  const f = shuttleByHubble();
+  f.step(1 / 30);
+  f.c.shuttleAutoSet("hubble");
+  expect(f.c.shuttleAuto).not.toBeNull();
+  f.c.shuttleAuto!.giving = true;
+  f.c.armOrder("power");
+  expect(f.c.shuttleAuto).not.toBeNull();
+  f.c.shuttleAuto!.giving = false;
+  f.c.armOrder("power");
+  expect(f.c.shuttleAuto).toBeNull();
+}, 30_000);

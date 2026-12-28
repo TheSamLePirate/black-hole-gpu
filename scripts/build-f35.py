@@ -407,6 +407,31 @@ for f in bm.faces:
     c = f.calc_center_median()
     if -11.3 < c.y < -6.9 and abs(c.x) < 0.95 and c.z > 3.45:
         f[pl] = P_ARCH
+# (the lift fan's well ends under the skin all round — its doors', the body's —: the body falls away 40 cm at its sides, and a rim level
+# with the spine stood out of the shoulders behind the canopy, a black ear on either side; Sam, 28 Dec 2026)
+R_FAN = 1.15
+SEG = 40
+skin_bvh = BVHTree.FromBMesh(bm)
+def skin_at(x, y, up):
+    """the skin's height over (up) or under the well at (x, y) [model units]"""
+    p, _, _, _ = skin_bvh.ray_cast(Vector((x, y, 8.0 if up else -4.0)), Vector((0, 0, -1.0 if up else 1.0)))
+    return p.z
+WELL = []
+for k in range(SEG):
+    a = 2 * math.pi * k / SEG
+    # (the lowest of the skin over it, the highest under it, a little inside and outside its wall: its wall is drawn on both faces)
+    at = [(FAN[0] + r * math.cos(a + d), FAN[1] + r * math.sin(a + d)) for r in (R_FAN - 0.05, R_FAN, R_FAN + 0.05) for d in (-0.08, 0, 0.08)]
+    # (in front, under the canopy's rear, the skin is open: a ray falls through to the belly — none there)
+    over = [z for z in (skin_at(x, y, True) for x, y in at) if z > 2.5]
+    WELL.append((max(0.45, max(skin_at(x, y, False) for x, y in at) + 0.06), min([3.95, *over]) - 0.06 if len(over) == len(at) else None))
+# (there, as low as the nearest of the rim either side)
+known = [k for k in range(SEG) if WELL[k][1] is not None]
+WELL = [(z0, z1 if z1 is not None else WELL[min(known, key=lambda j: min(abs(j - k), SEG - abs(j - k)))][1]) for k, (z0, z1) in enumerate(WELL)]
+log("  the well's rim", [round(z, 2) for _, z in WELL], "its foot", [round(z, 2) for z, _ in WELL])
+# (under the two auxiliary inlets, the doors open, one saw the ground through the hull: a floor under both, clear of the skin at its corners)
+INLET = (-1.0, 1.0, -3.74, -2.2)
+INLET_Z = min(z for z in (skin_at(x, y, True) for x in (-1.0, -0.5, 0, 0.5, 1.0) for y in (-3.74, -3.0, -2.2)) if z > 2.0) - 0.06
+log("  the inlets' floor", round(INLET_Z, 2))
 emit(bm, [s.material.name for s in o.material_slots], None)
 bm.free()
 
@@ -417,17 +442,19 @@ def add_tris(tris, normals, pid, mat=35):
     N = np.array(normals, np.float64).reshape(-1, 3, 3)
     n = len(P)
     corners.append((to_ship(P), dir_to_ship(N), np.zeros((n, 3, 2)), np.full(n, mat), np.full(n, pid)))
-R_FAN = 1.15
 well_t, well_n = [], []
-SEG = 40
 for k in range(SEG):
     a0, a1 = 2 * math.pi * k / SEG, 2 * math.pi * (k + 1) / SEG
     p = [(FAN[0] + R_FAN * math.cos(a), FAN[1] + R_FAN * math.sin(a)) for a in (a0, a1)]
     nn = [(-math.cos(a), -math.sin(a), 0) for a in (a0, a1)]
-    z0, z1 = 0.45, 3.95
-    q = [(p[0][0], p[0][1], z0), (p[1][0], p[1][1], z0), (p[1][0], p[1][1], z1), (p[0][0], p[0][1], z1)]
+    (z0, z1), (y0, y1) = WELL[k], WELL[(k + 1) % SEG]
+    q = [(p[0][0], p[0][1], z0), (p[1][0], p[1][1], y0), (p[1][0], p[1][1], y1), (p[0][0], p[0][1], z1)]
     well_t += [q[0], q[2], q[1], q[0], q[3], q[2]]
     well_n += [nn[0], nn[1], nn[1], nn[0], nn[0], nn[1]]
+x0, x1, y0, y1 = INLET
+q = [(x0, y0, INLET_Z), (x1, y0, INLET_Z), (x1, y1, INLET_Z), (x0, y1, INLET_Z)]
+well_t += [q[0], q[1], q[2], q[0], q[2], q[3]]
+well_n += [(0, 0, 1)] * 6
 P_WELL = part("lift fan well")
 add_tris(well_t, well_n, P_WELL)
 for stage, z, turn in ((1, 3.05, 1), (2, 2.55, -1)):

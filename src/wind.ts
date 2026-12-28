@@ -58,6 +58,18 @@ export function windFrom(lat: number, lon: number, days: number): number {
   return ((270 + 70 * s) * Math.PI) / 180;
 }
 
+/** The mean wind alone, no turbulence, no gust — east, north [m/s] — at a height h [m] above the ground, a place [°], day `days`. */
+export function steadyWind(w: WindSpec, h: number, lat: number, lon: number, days: number): [number, number] {
+  if (!(h < 30e3)) return [0, 0];
+  const [U, to] = [steadySpeed(w, h), steadyTo(w, lat, lon, days)];
+  return [U * Math.sin(to), U * Math.cos(to)];
+}
+/** (the shear: the lowest 300 m's growth beyond the boundary layer's own — the final's) */
+const steadySpeed = (w: WindSpec, h: number) => meanWind(w.u10, h) + w.shear * Math.min(Math.max(h, 0) / 300, 1);
+/** (blowing from `from`: towards the opposite way [rad]) */
+const steadyTo = (w: WindSpec, lat: number, lon: number, days: number) =>
+  (w.from === null ? windFrom(lat, lon, days) : (w.from * Math.PI) / 180) + Math.PI;
+
 /** The Dryden model's intensities [m/s] and scales [m] at a height [m] for a wind at 6 m (20 ft) [m/s]
  *  (level: the turbulence aloft — none, light, moderate, severe). */
 export function dryden(h: number, w6: number, level: WindLevel) {
@@ -118,11 +130,8 @@ export class Weather {
       this.turb = [0, 0, 0];
       return [0, 0, 0];
     }
-    // (the shear: the lowest 300 m's growth beyond the boundary layer's own — the final's)
-    const U = meanWind(w.u10, h) + w.shear * Math.min(Math.max(h, 0) / 300, 1);
-    const from = w.from === null ? windFrom(lat, lon, days) : (w.from * Math.PI) / 180;
-    // (blowing from `from`: towards the opposite way)
-    const to = from + Math.PI;
+    const U = steadySpeed(w, h);
+    const to = steadyTo(w, lat, lon, days);
     const ax: V3 = [Math.sin(to), Math.cos(to), 0];
     const cr: V3 = [Math.cos(to), -Math.sin(to), 0];
     // the turbulence: each component a first-order filter of white noise over its scale, as flown through

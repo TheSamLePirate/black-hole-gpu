@@ -826,6 +826,30 @@ export function diskShare(rs: number, rm: number, d: number): number {
   return Math.min(Math.max(1 - a / (Math.PI * rs * rs), 0), 1);
 }
 
+/** How much of the Sun's corona is seen, 0 … 1, for the share of its disk uncovered: a millionth of the disk's light, it is lost in the glare
+ *  of the eye or the lens while any arc of the disk shows — only an eclipse's totality, a world's limb over the Sun, bring it out: whole
+ *  from a last bead (a five-hundredth of the disk), none from a thirtieth. */
+export function coronaShown(share: number): number {
+  const x = Math.min(Math.max((share - 0.002) / 0.031, 0), 1);
+  return 1 - x * x * (3 - 2 * x);
+}
+/** The share of a star's disk (its place from the eye, its radius) that the worlds before it leave uncovered: the one that hides most. */
+export function starShare(star: Vec3, radius: number, worlds: { pos: Vec3; radius: number }[]): number {
+  const ds = Math.hypot(...star);
+  let share = 1;
+  for (const w of worlds) {
+    const dw = Math.hypot(...w.pos);
+    if (dw >= ds) continue;
+    const rs = Math.asin(Math.min(radius / ds, 1)),
+      rw = Math.asin(Math.min(w.radius / dw, 1));
+    const [a, b] = [star, w.pos];
+    const c = Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
+    const d = Math.atan2(c, dot(a, b));
+    share = Math.min(share, diskShare(rs, rw, d));
+  }
+  return share;
+}
+
 /** The share of the Sun's disk the Moon leaves uncovered, seen from a place of the home frame at t (the light's delays in). */
 export function sunShare(obs: Vec3, t: number): number {
   const S = seenFrom("sun", t, obs).pos,

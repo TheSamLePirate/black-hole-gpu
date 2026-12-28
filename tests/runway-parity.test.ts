@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { geodeticNormal, geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
 import { gradeAt, levelOver } from "../src/game/runway-grade";
 import { EARTH_RUNWAYS, gradedGrounds, runwayFrame, runwayGrade, runwayWeight, setWorldRunways } from "../src/game/sites";
+import { liteTilesShader } from "../src/system/lite-tiles";
 
 // CPU boundary cases in physical WGS84 metres. GPU numerical parity runs in ellipsoid.e2e.test.ts.
 
@@ -249,4 +251,33 @@ test("a made-up airfield (no world runway's flag) keeps its level over the map's
   expect(g.level).toBeGreaterThan(0.5);
   expect(g.past).toBe(0);
   expect(levelOver(g, -1)).toBe(g.level);
+});
+
+test("no town's light in a runway's strip: dark beside it and at its ends, whole 180 m out, its tiles sorted that far", () => {
+  const wgsl = readFileSync(new URL("../src/shaders/trace.wgsl", import.meta.url), "utf8");
+  const body = wgsl.match(/fn runwayDark\(a: f32, c: f32, L: f32\) -> f32 \{\s*return ([^;]+);/)![1]!;
+  const smoothstep = (a: number, b: number, x: number) => {
+    const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
+    return t * t * (3 - 2 * t);
+  };
+  const dark = new Function("smoothstep", "abs", "max", `return (a, c, L) => ${body}`)(smoothstep, Math.abs, Math.max) as (
+    a: number,
+    c: number,
+    L: number,
+  ) => number;
+  // (the Shuttle Landing Facility: 4 572 m; its service road runs ~100 m west of the axis)
+  for (const c of [-150, -100, 0, 100, 150]) expect(dark(2000, c, 4572)).toBe(0);
+  expect(dark(-50, 0, 4572)).toBe(0);
+  for (const [a, c] of [
+    [2000, 180],
+    [2000, -180],
+    [-90, 0],
+    [4662, 0],
+    [2000, 900],
+  ] as const)
+    expect(dark(a, c, 4572)).toBe(1);
+  // (both the traced ground's and the raster's town light take it)
+  expect(wgsl.match(/town \* tileNightLights\(/g)?.length).toBe(2);
+  // (a tile the bare ground's kernel shades knows no runway: sorted out of it as far as the strip's dark reaches)
+  expect(liteTilesShader(0, 0)).toContain("rc <= max(along.w + 60.0, 180.0) + margin && rc >= -210.0 - margin");
 });

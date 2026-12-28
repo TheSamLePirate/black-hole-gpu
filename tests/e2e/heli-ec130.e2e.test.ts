@@ -17,13 +17,16 @@ describe.skipIf(!E2E)("the EC130", () => {
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
     app = await App.boot({ width: 1600, height: 900, hash: "scene=game:interstellar", tiles: true });
-    app.steps(["vu de dehors", "le poste", "les commandes", "sans moteur", "au sol, la nuit"]);
+    app.steps(["vu de dehors", "le poste", "les commandes", "sans moteur", "l'un pour l'autre en vol", "au sol, la nuit"]);
     await app.waitFor("__bh.camera.piloting", 60_000);
   }, 300_000);
   afterAll(() => {
     app?.close();
     stopServer();
   });
+  // (nobody at its sticks: north-west, away from the massif, over every summit on its way for ten minutes, its height held)
+  const HIGH = "__bh.heli.air({ lat: 45.905, lon: 6.86, h: 3400, hdg: 330, speed: 45 }), __bh.heli.ap({ alt: 3400 })";
+  const whole = async () => expect(await app.js<string | null>("__bh.camera.heliNow().lost")).toBeNull();
   const look = async (yaw: number, pitch: number, fov: number) => {
     await app.js(
       `(Object.assign(__bh.settings, { shipMount: "cockpit", shipLookYaw: ${yaw}, shipLookPitch: ${pitch} }), __bh.camera.setFov(${fov}), 1)`,
@@ -79,7 +82,7 @@ describe.skipIf(!E2E)("the EC130", () => {
     await app.waitFor("(window.__why = __bh.heli.fly('ec130')) === null || (console.log(window.__why), false)", 60_000);
     await app.js(`(Object.assign(__bh.settings, { weather: "fair", wind: 0, shipMount: "around" }), __bh.refresh(), 1)`);
     await app.waitFor("!!__bh.camera.flownHeli() && !!__bh.renderer.ship.meshes.ec130", 60_000);
-    await app.js(`(__bh.game.setDate("2026-07-10T09:30:00Z"), __bh.heli.air({ lat: 45.905, lon: 6.86, h: 2600, hdg: 150, speed: 48 }), 1)`);
+    await app.js(`(__bh.game.setDate("2026-07-10T09:30:00Z"), ${HIGH}, 1)`);
     for (let k = 0; k < 6; k++) await Bun.sleep(1000);
     for (const [name, yaw, pitch, dist] of [
       ["left", 140, 8, 13],
@@ -97,11 +100,13 @@ describe.skipIf(!E2E)("the EC130", () => {
     await app.shot(`${OUT}/title.png`);
     await app.js(`(document.body.classList.remove("hide-ui"), 1)`);
     expect(await app.js<string>("__bh.camera.heliNow().machine")).toBe("ec130");
+    await whole();
     await app.stepDone("5 vues");
   }, 240_000);
 
   test("its panel, its needles, its displays", async () => {
     await app.step("le poste");
+    await app.js(`(${HIGH}, 1)`);
     await look(8, -6, 70);
     await app.waitFor("!!__bh.renderer.ship.deckMats && !!__bh.renderer.heliDu && !!__bh.heliDeck.seen", 60_000);
     await Bun.sleep(1500);
@@ -128,13 +133,14 @@ describe.skipIf(!E2E)("the EC130", () => {
       );
       await Bun.write(`${OUT}/du-${n}.png`, Buffer.from(url.split(",")[1]!, "base64"));
     }
+    await whole();
     await app.stepDone("6 vues, 7 écrans");
   }, 240_000);
 
   test("its controls, under the pointer", async () => {
     await app.step("les commandes");
     // (nobody at its sticks: high over the valley, or it meets the mountain before the last click)
-    const high = "(__bh.heli.air({ lat: 45.92, lon: 6.86, h: 3200, hdg: 60, speed: 35 }), __bh.heli.ap({ alt: 3200 }), 1)";
+    const high = `(${HIGH}, 1)`;
     await app.js(high);
     // (the switches' unit)
     const dome = await sys<number>("sw.cabinLights");
@@ -168,6 +174,7 @@ describe.skipIf(!E2E)("the EC130", () => {
     await click("HDGSelector");
     await app.waitFor("(__bh.camera.heliNow().ap?.hdg ?? null) !== null", 5000);
     await app.js("(__bh.heli.apOff(), 1)");
+    await whole();
     await app.stepDone("boutons, pages, code, disjoncteur, cap");
     expect(app.cdp.errors).toEqual([]);
   }, 300_000);
@@ -179,6 +186,7 @@ describe.skipIf(!E2E)("the EC130", () => {
     await Bun.sleep(2500);
     // (its start selector is behind a guard: it must be opened)
     await click("switchguard");
+    await app.waitFor("Number(__bh.heliDeck.props['heli/start-guard']) > 0.5", 5000);
     await click("startselector");
     expect(await sys<number>("sw.engine1")).toBe(0);
     expect(await app.js<boolean>("__bh.camera.heliNow().engines[0]")).toBe(false);
@@ -190,8 +198,32 @@ describe.skipIf(!E2E)("the EC130", () => {
     expect(s.climb).toBeLessThan(-3);
     expect(s.nr).toBeGreaterThan(0.75);
     expect(await prop("heli/warn/GEN")).toBe(1);
+    await whole();
     await app.stepDone(`${s.climb.toFixed(1)} m/s, rotor à ${(100 * s.nr).toFixed(0)} %`);
   }, 240_000);
+
+  test("from one helicopter to the other in flight: in its place, as it flew", async () => {
+    await app.step("l'un pour l'autre en vol");
+    type S = { machine: string; h: number; ahead: number; lat: number; lon: number; onGround: boolean; lost: string | null };
+    const now = () => app.js<S>("__bh.camera.heliNow()");
+    await app.js(`(${HIGH}, Object.assign(__bh.settings, { shipMount: "around" }), 1)`);
+    for (const to of ["h145", "ec130"]) {
+      const a = await now();
+      expect(await app.js<string | null>(`__bh.heli.fly("${to}")`)).toBeNull();
+      const b = await now();
+      expect([b.machine, b.onGround, b.lost]).toEqual([to, false, null]);
+      expect(Math.abs(b.h - a.h)).toBeLessThan(15);
+      expect(Math.hypot(b.lat - a.lat, (b.lon - a.lon) * 0.7) * 111_000).toBeLessThan(60);
+      expect(b.ahead).toBeGreaterThan(0.7 * a.ahead);
+      await app.waitFor(`!!__bh.renderer.ship.meshes.${to}`, 30_000);
+      await Bun.sleep(1500);
+      await app.shot(`${OUT}/relay-${to}.png`);
+      expect(await app.js<string>("__bh.settings.vessel")).toBe(to);
+      expect(await app.js<boolean>("document.body.innerText.includes('waits for the ground')")).toBe(false);
+    }
+    await whole();
+    await app.stepDone("place, hauteur et vitesse gardées");
+  }, 120_000);
 
   test("on the ground, up, down by itself; by night", async () => {
     await app.step("au sol, la nuit");
@@ -224,6 +256,7 @@ describe.skipIf(!E2E)("the EC130", () => {
     await Bun.sleep(3000);
     await app.shot(`${OUT}/night.png`);
     expect(await prop("heli/light")).toBeGreaterThan(0.3);
+    await whole();
     await app.stepDone(`posé à ${b.touch.toFixed(2)} m/s`);
     expect(app.cdp.errors).toEqual([]);
   }, 300_000);

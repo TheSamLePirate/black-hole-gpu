@@ -206,3 +206,66 @@ test("given and received: its tanks lose and gain their shares, none past full, 
   expect(propLeft(fleet.shuttle)).toBe(0);
   fleet.shuttle = fullTanks();
 });
+
+test("the forward module emptied before the entry (ITEM 35 to 37): both sides at once, nothing turned nor pushed, its centre aft, ended dry", () => {
+  const { c, run, rates, speed, kg, msgs } = orbiter();
+  run(2);
+  const v = speed(),
+    com = fleet.massProps("shuttle").com[2],
+    full = kg();
+  expect(c.shuttleFwd("dump")).toMatch(/arm it first/);
+  expect(c.shuttleFwd("arm")).toMatch(/armed/);
+  expect(c.shuttleFwd("dump")).toMatch(/both sides at once/);
+  run(10);
+  // (four primaries: 5.6 kg a second)
+  expect(full.rcsF - kg().rcsF).toBeWithin(54, 60);
+  expect([kg().rcsL, kg().rcsR, kg().omsL]).toEqual([full.rcsL, full.rcsR, full.omsL]);
+  expect(Math.max(...rates().map(Math.abs))).toBeLessThan(0.02);
+  expect(c.shuttleProp.levels.filter((x) => x === 1).length).toBe(4);
+  expect(c.pilot.fired.rcs).toBe(1);
+  // (a manifold shut on the left: its pair stands, or it would turn)
+  c.shuttleValve("rcs/mfold-fwd-rcs-valve-1", false);
+  run(1);
+  expect(c.shuttleProp.levels.filter((x) => x === 1).length).toBe(2);
+  c.shuttleValve("rcs/mfold-fwd-rcs-valve-1", true);
+  run(1);
+  expect(c.shuttleFwd("off")).toMatch(/ended, 1?0?\d+ kg left/);
+  const left = kg().rcsF;
+  run(3);
+  expect(left - kg().rcsF).toBeLessThan(0.5);
+  c.shuttleFwd("arm");
+  c.shuttleFwd("dump");
+  run(200);
+  expect(kg().rcsF).toBeLessThan(1);
+  expect(c.shuttleProp.fwd).toEqual({ arm: false, dump: false });
+  expect(msgs.some((m) => /^Forward RCS dump: ended, [01] kg left/.test(m))).toBe(true);
+  // (a tonne gone from the nose: its centre of gravity some twenty centimetres aft)
+  expect(com - fleet.massProps("shuttle").com[2]).toBeWithin(0.15, 0.3);
+  expect(Math.abs(speed() - v)).toBeLessThan(1);
+  // (armed again: not; the propellant without limit: nothing to empty; held by the station: not)
+  const h = orbiter();
+  h.c.shuttleFwd("arm");
+  h.c.shuttleFwd("dump");
+  expect(h.c.shuttleFwd("arm")).toMatch(/off/);
+  expect(h.c.shuttleProp.fwd).toEqual({ arm: false, dump: false });
+  h.c.shuttleFwd("arm");
+  h.c.s.spaceInfinitePropellant = true;
+  expect(h.c.shuttleFwd("dump")).toMatch(/without limit/);
+  h.c.s.spaceInfinitePropellant = false;
+  fleet.links.push({ a: "iss", pa: 0, b: "shuttle", pb: 0 } as never);
+  expect(h.c.shuttleFwd("dump")).toMatch(/not while docked/);
+  fleet.links.length = 0;
+  // (⌫ stops it; not in the air, nor for another craft)
+  const g = orbiter();
+  g.c.shuttleFwd("arm");
+  g.c.shuttleFwd("dump");
+  expect(g.c.releaseFlight()).toContain("the forward RCS dump");
+  // (at the station's door: its jets would blow at it; held by it: not at all)
+  g.c.dockInfo = { range: 120 } as never;
+  expect(g.c.shuttleFwd("arm")).toMatch(/too near/);
+  g.c.dockInfo = null;
+  g.c.airFlight.last = { out: { q: 900 } } as never;
+  expect(g.c.shuttleFwd("arm")).toMatch(/before the entry interface/);
+  fleet.active = "ranger";
+  expect(g.c.shuttleFwd("arm")).toMatch(/Space Shuttle's/);
+}, 30_000);

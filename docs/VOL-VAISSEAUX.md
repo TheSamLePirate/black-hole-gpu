@@ -347,7 +347,7 @@ peu (orbite plus courte, plus rapide). D'où le rendez-vous planifié : un trans
   il reste sur l'axe quand la tête bouge. Distance = taille ÷ (angle × 0,01745) : les 109 m de la station couvrent 10° à 620 m. Un seul
   instrument pour deux places : l'interrupteur du panneau O19 l'amène à l'arrière, celui du panneau O1 à la vitre avant, dans l'axe du
   nez. Sur l'instrument : deux boutons pour la lumière, la glace pour le filtre de jour (`src/shuttle/sight.ts`).
-- **⇧8 — maintien à poste** : tenu immobile par rapport à la cible (à moins de 5 km).
+- **⇧8 — maintien à poste** : tenu immobile par rapport à la cible (à moins de 5 km). Amarré, il désamarre et recule de 30 m droit dans l'axe du port : 10 cm/s au départ, puis plus vite ; la navette tourne avec la station pendant ce temps.
 
 ![L'amarrage automatique à l'ISS : les 200 derniers mètres](progress/134_autodock.jpg)
 
@@ -407,6 +407,24 @@ toucher : « Touchdown … · X m/s down ».
 **Erreurs** : partir trop près ou trop bas (sous énergie : remise de gaz) — le plané **ne remet pas de poussée**, seule
 la remise de gaz vole aux moteurs ; le train oublié ; l'Endurance (pas de bouclier : elle brûle).
 
+### La navette, en un choix
+
+*(Volé par `tests/shuttle-auto.test.ts` et `tests/e2e/shuttle-auto.e2e.test.ts`.)*
+
+**Tab › Tout automatique** : elle fait tout le vol, étape par étape. Un bandeau en bas à gauche dit laquelle.
+
+| Choix | D'où | Ce qu'elle fait |
+|---|---|---|
+| **Jusqu'en orbite** | au sol | le pas 39A, le compte depuis T−2 min 35, la montée, l'orbite arrondie |
+| **Jusqu'à l'ISS** | au sol ou en orbite | l'attente de la fenêtre, le compte repris à T−2 min 35 et le décollage s'il le faut, le rendez-vous, l'amarrage |
+| **Hubble en soute** | Hubble à moins de 250 m | l'approche, la saisie, le berceau |
+| **Relâcher Hubble** | Hubble tenu ou en soute | il est levé, lâché ; la navette recule de 40 m et range son bras |
+| **Rentrer et se poser** | en orbite, ou en plané | Hubble relâché ou désamarrage s'il le faut, le bras rangé, la rentrée, la piste, l'arrêt |
+
+- **Arrêter** (le bandeau) : plus d'étape suivante ; celle en cours se termine. **⌫** : tout s'arrête, vous avez les commandes.
+- Prendre le bras en main, ou reprendre la montée ou le plané, l'arrête aussi.
+- Elle se pose sur la première piste possible, parfois Baïkonour. Pour en choisir une : l'ordinateur de vol, onglet **ATTERRIR**, avant de partir.
+
 ## Leçon 8 ter — La navette en orbite : tourner, pousser, choisir ses moteurs
 
 *(Volée par `tests/shuttle-prop-flight.test.ts` ; les panneaux à la souris et les panaches par `shuttle.e2e`, partie « propulsion ».)*
@@ -421,7 +439,7 @@ la remise de gaz vole aux moteurs ; le train oublié ; l'Endurance (pas de boucl
 
 **Au clavier** : comme les autres vaisseaux. **1 à 7** : les tenues. **Z** allume les moteurs, **X** les coupe. ⇧9 : translation.
 
-**Roue du vaisseau › Propulsion** : les moteurs qui poussent (les deux, un seul, les quatre propulseurs arrière), la rotation lente, les verniers, la
+**Roue du vaisseau › Navette › Propulsion** : les moteurs qui poussent (les deux, un seul, les quatre propulseurs arrière), la rotation lente, les verniers, la
 tenue sur l'horizon.
 
 **Dans le poste**
@@ -432,6 +450,10 @@ tenue sur l'horizon.
   boire une nacelle dans l'autre, ou les propulseurs dans les réservoirs des moteurs.
 - **Clavier** : `SPEC 23 PRO` montre les réservoirs, les vannes et les propulseurs qui tirent ; `RESUME` revient. Pendant l'attente de la désorbitation,
   `ITEM 2 EXEC` choisit le moteur gauche (1 : les deux, 3 : le droit, 4 : les propulseurs arrière).
+
+**Alléger le nez avant la rentrée** : roue › Navette › Propulsion › **Vider les propulseurs avant** (ou, sur la page DEORB MNVR, ITEM 35, 36, puis 37 pour arrêter).
+Les quatre propulseurs de lacet du nez brûlent des deux côtés à la fois : la navette ne bouge pas. Trois minutes pour une tonne ; le centre de gravité recule
+d'une vingtaine de centimètres. Les vrais équipages ne le font que si le centrage le demande. Impossible amarrée ou dans l'air.
 
 **Attention à la rentrée** : de Mach 25 à Mach 1, **seuls les propulseurs arrière tiennent le lacet**. Vides, la navette part en dérapage et se brise. Il en
 reste d'habitude 20 à 30 % à l'arrêt ; ne les gaspillez pas en orbite. **NO Y JET** (panneau de gauche) les coupe : à ne pas toucher au-dessus de Mach 3,5.
@@ -562,6 +584,10 @@ poste, à la souris, par `shuttle-computers.e2e`.)*
 **Où croit-elle être ?** Trois **centrales à inertie** (panneau O14 à O16) gardent sa position, et dérivent. En descendant, trois aides les corrigent : les
 **satellites**, les trois **TACAN** sous 44 km, puis le **guidage micro-ondes** (MLS) dans l'axe de la piste. Tout allumé, l'erreur est de quelques mètres.
 
+- **En orbite, les étoiles** remettent les centrales d'aplomb : deux **viseurs** dans le nez, l'un vers la gauche, l'autre vers le haut. Roue → **Systèmes → Recaler
+  sur les étoiles** : la navette se tourne d'elle-même vers deux étoiles brillantes, les garde douze secondes, puis les centrales se recalent en une minute. Une
+  main sur le manche ou ⌫ annule. Le mécanicien de bord le fait tout seul, sans tourner, dès qu'une centrale a dérivé de 0,05°. À la main : `SPEC 22 PRO`,
+  `ITEM 3 EXEC` et `ITEM 4 EXEC` lancent les viseurs ; deux étoiles dans la table, « ALIGN ENA » s'allume ; `SPEC 21 PRO`, `ITEM 16 EXEC`.
 - **Aides coupées** (panneaux O7 et O8) : l'erreur grandit, et l'autopilote vole juste… vers le mauvais endroit : la navette se pose à côté de la piste. La page
   **HORIZ SIT** (`SPEC 50 PRO`) montre ce que chaque aide corrige.
 - **Le canal du MLS** est celui de la piste : le mécanicien de bord le règle en rentrée. Un mauvais canal, et il se tait.
@@ -667,6 +693,7 @@ referment sur une goupille de Hubble. Le bras ne va pas chercher loin : c'est **
 | **Poser en soute** | Hubble descend sur son berceau ; trois verrous se ferment | ≈ 1 min 45 |
 | **Lever Hubble** | les verrous s'ouvrent, Hubble remonte | ≈ 1 min 35 |
 | **Lâcher Hubble** | le collet s'ouvre, le bras recule | ≈ 1 min 15 |
+| **S'éloigner de Hubble** | la navette recule de 40 m sur ses petits propulseurs : assez pour tourner sans le toucher | ≈ 2 min |
 | **Ranger le bras** | il se recouche, ses verrous se ferment, il se replie | ≈ 1 min 30 |
 
 **Hubble se cogne.** Lâché, il a sa masse et sa forme : si la navette le touche, il s'éloigne et se met à tourner, et un message donne la vitesse du choc. Un Hubble
@@ -688,7 +715,7 @@ bas. Un clic sur l'écran passe à la caméra suivante : A et D aux coins avant 
 navette choisit : à l'approche de la station, l'axe du port et la soute. Les boutons à droite de l'écran : marche, réticule, luminosité, contraste.
 
 **Les chiffres orange** : la distance du radar (milliers de pieds) et sa vitesse (pieds par seconde) entre les fenêtres, antenne Ku sortie ; la place de la main,
-ses angles ou une articulation au-dessus du panneau A8 (bouton « PARAMETER ») ; l'heure et le chronomètre à droite.
+ses angles ou une articulation au-dessus du panneau A8 (bouton « PARAMETER », les chiffres du bras sur les pages `SPEC 94` et `SPEC 169`) ; l'heure et le chronomètre à droite.
 
 **Erreurs courantes** :
 - « Hubble est hors de portée » : approchez d'abord la navette ;
@@ -774,7 +801,7 @@ lâche avant la fin du compte, même ses moteurs à fond. Autour d'elle, quatre 
 - la **coiffe d'évent**, sur la pointe du réservoir : relevée à T−2 min 30 ;
 - le **bras d'évent d'hydrogène** : il tombe au décollage.
 
-**Y aller** : la scène « Kennedy : la navette sur le pas de tir 39A » de l'écran-titre, ou, la navette choisie, **roue du vaisseau › Pas de tir**.
+**Y aller** : la scène « Kennedy : la navette sur le pas de tir 39A » de l'écran-titre, ou, la navette choisie, **roue du vaisseau › Navette › Pas de tir**.
 Deux pas : **39A** et **39B**.
 
 **La carte du pas** montre l'horloge, la prochaine étape, et les touches :
@@ -1120,7 +1147,17 @@ son plan ; le Lander à 500 km, 25° devant ; le Ranger amarré au port avant de
   son berceau, ce que le bras ne doit pas toucher), `controller/arm.ts` (le vol). Vitesses du manuel, le tiers en charge. Il garde 12 cm avec la cabine, les
   portes, la dérive, les moteurs et les panneaux solaires de Hubble. Hubble lâché suit sa propre orbite ; tenu ou posé, ses 11 110 kg et ses inerties
   sont dans le vol. **Simplifié** : bras rigide (le vrai oscille de quelques centimètres), pas de choc si l'on pousse la navette dans Hubble, pas de réchauffeurs ni de largage
-  d'urgence, pas de page SPEC 94.
+  d'urgence.
+- **Les pages SPEC 94 et 169, « OPR CMD »** (N34, 27 déc. 2026 ; `shuttle/du/rms.ts`, d'après le manuel d'équipage 2.22 et la PDRS Operations Checklist) : la
+  main du bras lue comme l'équipage la lit, X, Y, Z en pouces dans les axes de l'orbiteur, puis tangage, lacet, roulis. Un point d'arrivée tapé (`ITEM 18 -1200`,
+  jusqu'à 23), vérifié (`ITEM 25`), puis « AU POINT TAPÉ » (carte, roue, sélecteur OPR CMD du panneau A8, `__bh.game.arm([…])`, TARS). Les angles sont ceux
+  de la NASA, à un degré et demi près sur quatre positions publiées. **Limite** : l'épaule du modèle est debout, la vraie penche de 19,5° vers l'extérieur ; loin
+  du repos, les positions en pouces ne sont donc pas toutes celles des tables de la NASA.
+- **Les centrales inertielles et les viseurs d'étoiles** (N34 ; `shuttle/alignment.ts`, `controller/startrack.ts`, `shuttle/du/align.ts` : SPEC 21 et 22, manuel
+  2.13) : trois centrales qui dérivent chacune à leur façon (0,012 à 0,02° par heure, **estimé**), les cent étoiles les plus brillantes du ciel du jeu, un champ
+  de 10°, un obturateur devant le Soleil (30°), la Lune et la Terre (12°), une table de trois étoiles d'une heure au plus. Deux étoiles à plus de 35° l'une de
+  l'autre recalent les centrales choisies à 0,006°. Au-delà de 1,4° d'écart, les viseurs ne trouvent plus rien : l'ordre commence alors au viseur de l'équipage.
+  La dérive des centrales grossit celle de la position. **Simplifié** : pas de recalage d'une centrale sur une autre, pas de calibrage du viseur COAS.
 
 ### 1.1 Moteur et ergols
 

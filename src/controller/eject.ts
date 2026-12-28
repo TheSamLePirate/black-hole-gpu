@@ -17,10 +17,12 @@ import { cartToGeodetic, geodeticNormal, WGS84_A, WGS84_F } from "../system/elli
 import { geoidN } from "../system/geoid-grid";
 import { BAILOUT, onShip } from "../shuttle/bailout";
 import { heightOverGround } from "../system/our-surface";
-import { solarBody } from "../system/solar";
+import { daysOf, solarBody } from "../system/solar";
 import { M_METRES } from "../units";
 import type { CameraController } from "../controls";
 import type { Vec3 } from "../math/vec3";
+import { weatherHere, type WeatherState } from "../weather";
+import { steadyWind } from "../wind";
 import { isOpenSea } from "./aborts";
 import { bailFrame, type Bailing, bailOut } from "./bailout";
 import { earthView } from "./netcraft";
@@ -139,8 +141,25 @@ function eject(this: CameraController): string | null {
   return null;
 }
 
-/** The environment the pilot falls through: the vertical (WGS84), the ground's and the sea's heights, the air. */
-export function fallAir() {
+/** The game's mean wind where someone falls, on the Earth's own axes [m/s]: under a canopy he drifts with it — the turbulence, the gusts are
+ *  a craft's flown through the air, not his. The weather read once for the frame, where the first is. */
+function fallWind(c: CameraController, height: (p: Vec3) => number): ((p: Vec3) => Vec3) | undefined {
+  const s = c.s;
+  if (!(s.wind > 0 || s.weather !== "fair")) return undefined;
+  const days = daysOf(c.nowTime());
+  let wx: WeatherState | null = null;
+  return (p) => {
+    const g = cartToGeodetic(WGS84_A, WGS84_F, p);
+    const [lat, lon] = [(g.lat * 180) / Math.PI, (g.lon * 180) / Math.PI];
+    wx ??= weatherHere(s, { body: "earth", lat, lon }, days, c.weatherReal, frameNow() / 1000);
+    const [e, n] = steadyWind(wx.wind, Math.max(height(p), 0), lat, lon, days);
+    const [sa, ca, so, co] = [Math.sin(g.lat), Math.cos(g.lat), Math.sin(g.lon), Math.cos(g.lon)];
+    return [-so * e - sa * co * n, co * e - sa * so * n, ca * n];
+  };
+}
+
+/** The environment the pilot falls through: the vertical (WGS84), the ground's and the sea's heights, the air — its wind, the game's. */
+export function fallAir(c?: CameraController) {
   const atm = solarBody("earth")!.atmosphere;
   const geo = (p: Vec3) => cartToGeodetic(WGS84_A, WGS84_F, p);
   const height = (p: Vec3) => heightOverGround("earth", [p[0] / M_METRES, p[1] / M_METRES, p[2] / M_METRES] as Vec3);
@@ -153,6 +172,7 @@ export function fallAir() {
       return g.h - geoidN(g.lat, g.lon);
     },
     rho: (alt: number) => airAt(atm, Math.max(alt, 0)).rho,
+    wind: c && fallWind(c, height),
     // (the sea under it: the ground there no higher than the sea's surface)
     water: (p: Vec3) => {
       const g = geo(p);
@@ -183,7 +203,7 @@ function ejectFrame(this: CameraController, dt: number) {
 /** The F-35's: its pilot's sequence, the wreck. */
 function ejectFall(c: CameraController, R: EjectRun, dt: number) {
   R.t += dt;
-  const env = fallAir();
+  const env = fallAir(c);
   const entered: EjectPhase[] = ejectStep(R.E, dt, env);
   // (its controls still cut)
   c.pilot.throttle = c.pilot.engineNow = 0;

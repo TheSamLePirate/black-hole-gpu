@@ -84,7 +84,7 @@ export function bailOut(c: CameraController): string | null {
 export function bailFrame(c: CameraController, R: EjectRun, dt: number) {
   const B = R.bail!;
   const { G } = B;
-  const env = fallAir();
+  const env = fallAir(c);
   const E = R.E;
   const under = E.mainAt !== null && E.landedAt === null && E.t - E.mainAt > FAST.after && env.height(E.p) > FAST.above;
   const step = dt * (under ? FAST.k : 1);

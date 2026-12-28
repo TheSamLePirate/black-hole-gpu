@@ -1,5 +1,12 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
+import { fallAir } from "../src/controller/eject";
 import { chuteRate, EJECT, ejectStep, startEject } from "../src/game/eject";
+import { geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
+import { daysOf } from "../src/system/solar";
+import { meanWindSpeed, windFrom } from "../src/wind";
+import { overPlace, resetFlights } from "./helpers/flight";
+
+afterAll(resetFlights);
 
 // The F-35's ejection (docs/PLAN-GUERRE-AAA.md, W5): the US16E's sequence — the canopy, the rocket, the drogue, the main canopy held
 // back above 4 500 m —, the descent at some 7 m/s, the landing on the ground or the sea; the seat falling on its own.
@@ -124,4 +131,26 @@ describe("the sequence", () => {
     expect(top).toBeGreaterThan(45);
     expect(filled).toBeTrue();
   });
+});
+
+test("the game's wind carries him under his canopy: as strong as a craft's mean wind there, level, downwind; a calm: none", () => {
+  const { c, s } = overPlace("earth", 48.7, 2.3, 1, false, "f35");
+  Object.assign(s, { weather: "fair", wind: 2 });
+  const D = Math.PI / 180;
+  const p = geodeticToCart(WGS84_A, WGS84_F, 48.7 * D, 2.3 * D, 900) as V3;
+  const env = fallAir(c);
+  const w = env.wind!(p);
+  const h = env.height(p);
+  expect(Math.hypot(...w)).toBeCloseTo(meanWindSpeed(2, h), 6);
+  const n = env.normal(p);
+  expect(Math.abs(w[0] * n[0] + w[1] * n[1] + w[2] * n[2])).toBeLessThan(1e-9);
+  // (from the way the wind blows from: the angle of what it pushes to, from the north)
+  const east = [-Math.sin(2.3 * D), Math.cos(2.3 * D), 0];
+  const north = [n[1] * east[2]! - n[2] * east[1]!, n[2] * east[0]! - n[0] * east[2]!, n[0] * east[1]! - n[1] * east[0]!];
+  const on = (a: number[]) => w[0] * a[0]! + w[1] * a[1]! + w[2] * a[2]!;
+  const from = windFrom(48.7, 2.3, daysOf(c.nowTime()));
+  expect(Math.cos(Math.atan2(on(east), on(north)) - from)).toBeCloseTo(-1, 6);
+  s.wind = 0;
+  expect(fallAir(c).wind).toBeUndefined();
+  expect(fallAir().wind).toBeUndefined();
 });

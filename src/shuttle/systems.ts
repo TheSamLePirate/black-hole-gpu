@@ -8,12 +8,14 @@
 // crew's hand, the checklist's action, the flight engineer who sets them phase by phase (`engineer`) — moves the same. Pure: a state and a
 // step in, what it does to the flight out. Units: the manual's (volts, kW, psi, °F, pounds an hour), masses in kg, times in seconds.
 
+import { type AlignIn, type AlignState, checkAlign, freshAlign, stepAlign, worstOf } from "./alignment";
 import { FLOOD_SWITCHES } from "./baylights";
 import {
   BACKUP,
   breakGpc,
   breakSet,
   checkDps,
+  commander,
   type Dps,
   type DpsWorld,
   engage,
@@ -24,11 +26,13 @@ import {
   secure,
   stepDps,
   stringsAlive,
+  works,
 } from "./computers";
 
 import {
   attitudeKnown,
   freshNav,
+  imuWorks,
   NAV_SWITCHES,
   type NavIn,
   navLoads,
@@ -330,6 +334,8 @@ export interface OrbiterState {
   /** the five computers (computers.ts); the navigation (navigation.ts) */
   dps: Dps;
   nav: NavState;
+  /** its inertial units' alignment, its star trackers (alignment.ts) — none in a flight saved before N34 */
+  align?: AlignState;
   /** the dish on its boom (radios.ts); who carries the voice; Houston hears it */
   ku: KuState;
   voice: { s: boolean; uhf: boolean; ku: boolean; touch: boolean };
@@ -365,6 +371,7 @@ export function freshOrbiter(): OrbiterState {
     doors: { left: 0, right: 0, leftLatch: 0, rightLatch: 0, centre: 1, y: 0, z: 0, ku: 0 },
     dps: freshDps(),
     nav: freshNav(),
+    align: freshAlign(),
     ku: freshKu(),
     voice: { s: true, uhf: true, ku: false, touch: true },
     pipes: { lo2: 0, lh2: 0, psi: 0, dump: 0 },
@@ -614,6 +621,8 @@ export interface OrbiterIn {
   spend: boolean;
   /** what its receivers have about it (none given: nothing, still) */
   nav?: Pick<NavIn, "mach" | "blackout" | "runway">;
+  /** its attitude against the stars, what blinds its trackers (none given: nothing to see) */
+  stars?: Pick<AlignIn, "axes" | "stars" | "bright">;
   /** where its antennas look, what its radar could hold (none given: nose to the horizon, nothing) */
   radio?: Pick<RadioIn, "up" | "target">;
 }
@@ -1073,10 +1082,17 @@ export function stepOrbiter(S: OrbiterState, i: OrbiterIn): { power: Power; effe
   if (S.ku.gone) S.doors.ku = 0;
   S.voice = { s: sBand(R, ears), uhf: uhf(R, ears), ku: kuVoice(S.ku, R, ears), touch: inTouch(S.ku, R, ears) };
   stepDps(S.dps, dpsWorld(S, P), dt);
+  const imus = imusAt(S, P);
+  stepAlign((S.align ??= freshAlign()), {
+    ...{ dt, imus, doors: [S.doors.y, S.doors.z], power: P.main.some((v) => v > 24) },
+    orbit: phase === "orbit" && works(S.dps, dpsWorld(S, P), commander(S.dps, 0)),
+    ...(i.stars ?? { axes: STILL, stars: [], bright: [] }),
+  });
   stepNav(S.nav, navWorld(S, P), {
     dt,
     h: i.h,
     known: phase === "orbit" || phase === "pad" || phase === "ground",
+    askew: worstOf(S.align, imus),
     ...(i.nav ?? { mach: 0, blackout: false, runway: null }),
   });
 
@@ -1087,6 +1103,14 @@ export function stepOrbiter(S: OrbiterState, i: OrbiterIn): { power: Power; effe
   S.heard = S.heard.filter((k) => now.includes(k));
   return { power: P, effects: { ...effectsNow(S, P), safed: faults.filter((f) => safed(S, P, f)), rang } };
 }
+
+const STILL = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+] as const;
+/** The inertial units at work. */
+export const imusAt = (S: OrbiterState, P: Power) => [1, 2, 3].map((k) => imuWorks(navWorld(S, P), k)) as [boolean, boolean, boolean];
 
 /** `kg` taken from the tanks — those given, or all —, alike from those left. */
 function draw(tanks: number[], kg: number, from: readonly number[] = tanks.keys().toArray()) {
@@ -1200,8 +1224,10 @@ export function checkOrbiter(x: unknown): x is OrbiterState {
         : typeof b === "number"
           ? typeof a === "number" && Number.isFinite(a)
           : typeof a === typeof b;
-  const { sw, phase, lit, heard, ...rest } = freshOrbiter();
+  const { sw, phase, lit, heard, align, ...rest } = freshOrbiter();
   if (!like(S, rest)) return false;
+  // (since N34: an older flight's units are as new)
+  if (S.align !== undefined && !checkAlign(S.align)) return false;
   if (!(S.phase === null || S.phase in CONFIG)) return false;
   if (![S.lit, S.heard].every((l) => Array.isArray(l) && l.length < 40 && l.every((k) => typeof k === "string" && k.length < 40)))
     return false;

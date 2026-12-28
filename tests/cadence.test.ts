@@ -73,6 +73,24 @@ test("a light view whose chip slows down by itself keeps its 60", () => {
   expect(c.times).toBe(0);
 });
 
+test("a light view, its chip slowed down by itself, then a heavy one on it, cool: the clock comes back, or is not read: 60 kept", () => {
+  // (the Shuttle in orbit, then by the station; the fixed pass still timed — its clock up again within a second —, or run no more)
+  for (const after of [(s: number) => 0.86 * (s < 1 ? 1.4 : 1.02), () => null]) {
+    const c = new HeatCadence();
+    let t = fly(c, 0, 5, () => COOL);
+    t = fly(c, t, 60, () => ({ imageMs: 11, clockMs: 0.86 * 1.4 }));
+    const from = t;
+    fly(c, t, 120, (now) => ({ imageMs: 20, clockMs: after((now - from) / 1000) }));
+    expect(c.times).toBe(0);
+  }
+  // (positive witness: the clock still down a while after, the image late: the heat)
+  const c = new HeatCadence();
+  let t = fly(c, 0, 5, () => COOL);
+  t = fly(c, t, 60, () => ({ imageMs: 11, clockMs: 0.86 * 1.4 }));
+  fly(c, t, 10, () => ({ imageMs: 20, clockMs: 0.86 * 1.4 }));
+  expect(c.times).toBe(1);
+});
+
 test("a game begun on a hot machine, or without the fixed pass: 30 once the image is past it anyway", () => {
   for (const clockMs of [2.6, null]) {
     const c = new HeatCadence();

@@ -456,6 +456,7 @@ export class HeliFlight {
       torque: o ? Math.max(o.torque[0], o.torque[1]) / most : 0,
       nr: o?.nr ?? 1,
       onGround: this.onGround,
+      power: s.fuel > 0 && s.engines.some(Boolean),
     };
   }
 

@@ -213,7 +213,7 @@ d'implémenté). Abandonné : PLAN-ELECTRON (pas de fichier). Les autres sont te
 | Une touche ou une commande | le manuel joueur (EN et FR), [HOTAS.md](HOTAS.md) si la manette est concernée |
 | Un nouveau fichier e2e | son commentaire d'en-tête (`Duration:`, `Done when:`, et `// Earth data: network` s'il mesure les téléchargements — J8-T), une ligne dans [E2E-CATALOGUE.md](E2E-CATALOGUE.md) |
 | Le harnais e2e (`tests/e2e/lib`, `scripts/e2e.ts`, `remote.ts`) — dont les données Terre sur disque (`lib/earth-cache.ts`, `earth-sync`, `scripts/play-cached.ts` qui les sert à un Chrome de jeu, `scripts/earth-peer.ts` + `lib/earth-peers.ts` qui les partagent entre les Macs) | [E2E.md](E2E.md), [REMOTE-TESTS.md](REMOTE-TESTS.md), les skills `.claude/skills/*` |
-| Les films (`lib/director.ts` `recordPromo`, `lib/page-film.ts`, `lib/promo-settings.ts`, `src/hdr10.ts`, la vue « Promo films » du tableau de bord) | [VIDEOS-PROMO.md](VIDEOS-PROMO.md), [E2E.md](E2E.md) §8, [PLAN-VIDEOS-PROMO.md](PLAN-VIDEOS-PROMO.md) |
+| Les films (`lib/director.ts` `recordPromo`, `lib/film-exposure.ts`, `lib/page-film.ts`, `scripts/media/film-mend.ts`, `montage-sound.ts`, `lib/promo-settings.ts`, `src/hdr10.ts`, la vue « Promo films » du tableau de bord) | [VIDEOS-PROMO.md](VIDEOS-PROMO.md), [E2E.md](E2E.md) §8, [PLAN-VIDEOS-PROMO.md](PLAN-VIDEOS-PROMO.md) |
 | Une leçon d'e2e (un échec compris) | [E2E-VOLS.md](E2E-VOLS.md) §6 (le tableau des échecs) ou [E2E.md](E2E.md) §7 |
 | Une fonction accessible à TARS | [TARS.md](TARS.md), `tests/tars-tools.test.ts` |
 | Un problème constaté non corrigé | [PROBLEMES-A-REGLER.md](PROBLEMES-A-REGLER.md) |

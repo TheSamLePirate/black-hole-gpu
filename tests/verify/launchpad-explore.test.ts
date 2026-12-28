@@ -310,7 +310,7 @@ describe("N5 — the launch pads, on the real controller", () => {
     // (bound for the station: its window lost, met by a count that has gone on without it, its wait elsewhere than at the start; the
     // rendezvous asked for on the ground; a plane not the station's)
     expect(seen(({ c }) => (c.padDo("station"), void (c.pads.window = null)))).toContain("PAD-11");
-    expect(seen(({ c }) => void (c.pads.window = { t: c.nowTime(), ahead: 10 }))).toContain("PAD-11");
+    expect(seen(({ c }) => void (c.pads.window = { t: c.nowTime(), ahead: 10, from: 540 }))).toContain("PAD-11");
     expect(seen(({ c }) => (c.padDo("station"), void (c.pads.count = { ...c.pads.count!, t: -300 })))).toContain("PAD-11");
     expect(
       seen(({ c }) => (c.padDo("station"), void (c.pads.count = { ...c.pads.count!, running: true, held: null }))).filter(

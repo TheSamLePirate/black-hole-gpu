@@ -1,0 +1,128 @@
+{
+ "day": "2027-10-31",
+ "alignments": [
+  {
+   "date": "2027-02-10",
+   "iso": "2027-02-10T17:03:09.037Z",
+   "ms": 1802278989037,
+   "dAz": -0.13035714560356837,
+   "dAzPerDay": 0.4617520391236667
+  },
+  {
+   "date": "2027-10-31",
+   "iso": "2027-10-31T16:32:52.791Z",
+   "ms": 1825000372791,
+   "dAz": -0.023017231871733657,
+   "dAzPerDay": -0.4565339534311761
+  }
+ ],
+ "eye": {
+  "lat": 43.28398,
+  "lon": 5.37131,
+  "h": 162
+ },
+ "peak": {
+  "lat": 42.51889,
+  "lon": 2.45667,
+  "h": 2784.66
+ },
+ "air": {
+  "pMsl": 102200,
+  "tGround": 8,
+  "rh": 0.4246061698708948
+ },
+ "seen": {
+  "az": 251.34679636178168,
+  "distKm": 252.8012102225368,
+  "geoAlt": -0.5390523036404576,
+  "appAlt": -0.308162884472568,
+  "liftM": 1018.7389201428904,
+  "k": 0.20311509568104674,
+  "seaGeoAlt": -0.40818582871254316,
+  "seaAppAlt": -0.3628136032024702,
+  "marginArcmin": 3.279043123794131,
+  "marginGeoArcmin": -7.851988495674869,
+  "aboveM": 241.1306374022921
+ },
+ "pitch": -0.008162884472568022,
+ "fov": 2,
+ "geoidN": 49.527528516992,
+ "box": {
+  "x0": 622,
+  "x1": 658,
+  "y0": 470,
+  "y1": 487
+ },
+ "lift": {
+  "page": 1018.9142314859146,
+  "cpu": 1018.7389201428904,
+  "distKm": 252.8012102225368
+ },
+ "seq": [
+  {
+   "offset": 0.9,
+   "iso": "2027-10-31T16:26:19.858Z",
+   "sunAz": 250.20524709735548,
+   "file": "remote-results/canigou-marseille/descente-+0.90.png",
+   "box": 0.03066846846846847
+  },
+  {
+   "offset": 0.5,
+   "iso": "2027-10-31T16:29:07.228Z",
+   "sunAz": 250.68261296355644,
+   "file": "remote-results/canigou-marseille/descente-+0.50.png",
+   "box": 0.03153153153153153
+  },
+  {
+   "offset": 0.25,
+   "iso": "2027-10-31T16:30:56.610Z",
+   "sunAz": 250.99383701098273,
+   "file": "remote-results/canigou-marseille/descente-+0.25.png",
+   "box": 0.03153153153153153
+  },
+  {
+   "offset": 0,
+   "iso": "2027-10-31T16:32:52.791Z",
+   "sunAz": 251.32377912990995,
+   "file": "remote-results/canigou-marseille/descente-+0.00.png",
+   "box": 27.54982432432432
+  },
+  {
+   "offset": -0.15,
+   "iso": "2027-10-31T16:38:23.926Z",
+   "sunAz": 252.26080816374235,
+   "file": "remote-results/canigou-marseille/descente--0.15.png",
+   "box": 0.03153153153153153
+  },
+  {
+   "offset": -0.35,
+   "iso": "2027-10-31T16:39:33.037Z",
+   "sunAz": 252.4557794153368,
+   "file": "remote-results/canigou-marseille/descente--0.35.png",
+   "box": 0.03153153153153153
+  }
+ ],
+ "wit": {
+  "releve": {
+   "file": "remote-results/canigou-marseille/temoin-releve.png",
+   "box": 27.45725075075075,
+   "lift": "162.0"
+  },
+  "sans-relevement": {
+   "file": "remote-results/canigou-marseille/temoin-sans-relevement.png",
+   "box": 28.906281381381376,
+   "lift": ""
+  },
+  "sans-refraction": {
+   "file": "remote-results/canigou-marseille/temoin-sans-refraction.png",
+   "box": 0.03153153153153153,
+   "lift": ""
+  },
+  "releve-2": {
+   "file": "remote-results/canigou-marseille/temoin-releve-2.png",
+   "box": 27.364771771771803,
+   "lift": "162.0"
+  }
+ },
+ "gpuErrors": 0
+}

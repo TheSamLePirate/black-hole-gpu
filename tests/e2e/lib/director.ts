@@ -26,6 +26,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../../../src/system/ellipsoid";
 import { SDR_WHITE_NITS, x265Hdr10Params } from "../../../src/hdr10";
+import { EXPOSURE_BACK, EXPOSURE_SETTLE, exposureStep } from "./film-exposure";
 import { mixRadio, type RadioLine } from "./radio-voices";
 
 /** What the director needs of the page: its JS, and its DevTools for the film (optional). */
@@ -654,6 +655,8 @@ export class Director {
     /** each converged frame's render (`spp`) [ms] */
     stillMs: number[];
     newShot: boolean;
+    /** the game's own camera of the last frame (camera.cineCam: the launch's, the station's; null: none; undefined: no frame yet) */
+    cam: string | null | undefined;
     /** the frames drawn again for coming out black */
     blackRetries: number[];
     /** the frames of a « poi » shot where the craft and the place lay too far apart: the look held the craft first */
@@ -1496,6 +1499,7 @@ export class Director {
       gaveUp: null,
       renderMs: [],
       newShot: true,
+      cam: undefined,
       blackRetries: [],
       craftFirst: [],
     };
@@ -1734,6 +1738,8 @@ export class Director {
    * scene's exposure — Miller's sea burnt white after the dark hot spot (kerr-mini, 3 Dec 2026). Frames drawn, none captured,
    * until it holds within a fiftieth of a stop twice, 8 s at most (said if not).
    */
+  /** the exposure locked where each cut finds it, as an operator locks it over passing lights (false: it follows the meter) */
+  steady = false;
   async exposed(capS = 8) {
     // (a scene on a fixed exposure — the hole's — has no meter to wait for)
     if (!(await this.page.js<boolean>(`!!__bh.settings.autoExposure`))) return;
@@ -1741,8 +1747,7 @@ export class Director {
     let gap = Number.NaN;
     let calm = 0;
     while (now() - t0 < capS && calm < 2) {
-      gap = await this.page.js<number>(`(() => { const r = __bh.renderer; __bh.film.converge(1); r.settleExposure?.();
-        return r.exposureGap ?? 0; })()`);
+      gap = await this.page.js<number>(EXPOSURE_SETTLE);
       calm = Number.isFinite(gap) && Math.abs(gap) < 0.02 ? calm + 1 : 0;
       await Bun.sleep(60);
     }
@@ -1889,17 +1894,33 @@ export class Director {
       const t1 = now();
       while ((await this.page.js<number>(`__bh.renderer.completedFrames`)) < c0 + 2 && now() - t1 < 30) await sleep(15);
     }
+    // (the new view's exposure found before its first step: the frame kept is a step's own — one drawn again over a still scene had part of
+    // its sky left out, « ATLANTIS », 27 Dec 2026)
+    if (P.newShot) await this.exposed();
     P.newShot = false;
     await this.animate(true);
     const t0 = now();
     // (its step the shot's 1/fps — RM12: the game's rate measured at each shot —, the film's time moved by it)
-    const r = await this.page.js<{ before: number }>(`__bh.film.frame({ dt: ${1 / P.o.fps} })`);
-    P.stepT += 1 / P.o.fps;
-    // (its frame done on the GPU — counted by the renderer —, at most 60 s: a frame never drawn said, the film stopped)
-    while ((await this.page.js<number>(`__bh.renderer.completedFrames`)) <= r.before) {
-      if (now() - t0 > 60) throw new Error(`frame ${P.frames}: not drawn in 60 s`);
-      await sleep(15);
+    const step = async (take: boolean) => {
+      const r = await this.page.js<{ before: number }>(
+        `(() => { ${exposureStep(1 / P.o.fps, this.steady)} return __bh.film.frame({ dt: ${1 / P.o.fps}${take ? "" : ", take: false"} }); })()`,
+      );
+      P.stepT += 1 / P.o.fps;
+      // (its frame done on the GPU — counted by the renderer —, at most 60 s: a frame never drawn said, the film stopped)
+      while ((await this.page.js<number>(`__bh.renderer.completedFrames`)) <= r.before) {
+        if (now() - t0 > 60) throw new Error(`frame ${P.frames}: not drawn in 60 s`);
+        await sleep(15);
+      }
+    };
+    await step(true);
+    // (the game's own cameras cut within a shot, known once the step is drawn: its exposure found, then one more step, the frame kept — its
+    // sound the first's; at the last view's exposure the launch's beach opened black, its smoke red)
+    const cam = await this.page.js<string | null>(`__bh.camera?.cineCam ?? null`);
+    if (P.cam !== undefined && cam !== P.cam) {
+      await this.exposed();
+      await step(false);
     }
+    P.cam = cam;
     // (a traced scene's frame rendered to convergence, shown for the capture — `PromoOptions.spp`)
     if (P.o.spp > 0) {
       const st = await this.page.js<{ ms: number; spp: number }>(`__bh.film.still({ spp: ${P.o.spp}, capS: ${STILL_CAP_S} })`);
@@ -2140,7 +2161,7 @@ export class Director {
       }
     }
     await this.page
-      .js(`(() => { __bh.film.stop(); const p = window.__filmPromo; if (p) Object.assign(__bh.settings, p); window.__filmPromo = null;
+      .js(`(() => { __bh.film.stop(); ${EXPOSURE_BACK} const p = window.__filmPromo; if (p) Object.assign(__bh.settings, p); window.__filmPromo = null;
         __bh.forceScale?.(null); document.body.classList.remove("hide-ui", "film-clean", "film-cockpit"); __bh.refresh(); return true; })()`)
       .catch(() => {});
     await this.page.cdp?.send("Emulation.clearDeviceMetricsOverride").catch(() => {});

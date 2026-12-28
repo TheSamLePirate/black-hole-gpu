@@ -11,7 +11,7 @@ import type { GamepadInput } from "../gamepad";
 import { AFCS_MODES, type AfcsMode, ASKED, levelPitch, noUpper, vertical } from "../heli/afcs";
 import { HeliFlight, type HeliLoss, standing } from "../heli/flight";
 import { hang, HOIST, HOOK, lean, type LoadKind, LOADS } from "../heli/line";
-import { GO, GO_TOPS, type Go, goStep, newGo } from "../heli/nav";
+import { GO, GO_TOPS, type Go, goStep, newGo, type StripPlan } from "../heli/nav";
 import { geoidN } from "../system/geoid";
 import { unitsFor } from "../ui/unitsys";
 import {
@@ -63,6 +63,7 @@ import { weatherHere } from "../weather";
 import type { CameraController } from "../controls";
 import type { Anchor, Placement } from "../drone/flight";
 import { deckOf, secOf, shipPose } from "./carriers";
+import { type HeliTour, helpOn, shielding, shieldOn, stripOn, tourOn, tourSay } from "./heliaids";
 import { heliTaskStep } from "./helitask";
 import { DRONE_WORLD, droneAround, droneHeading, type DroneViewState, earthGround, easeHeading, placementAhead } from "./droneflight";
 import { clamp } from "./util";
@@ -116,6 +117,13 @@ export interface HeliRun {
   running: number;
   /** where it flies itself: the places left, its way there now (heli/nav.ts); null: nowhere */
   go: { to: HeliPlace[]; at: Go } | null;
+  /** the place it goes round (controller/heliaids.ts); null: none */
+  tour: HeliTour | null;
+  /** what stands about it while it looks for a strip: squares of tops in one of its frames (heliaids.ts standsAbout), its way down to it, how
+   *  many were tried */
+  stands: { from: Anchor | null; at: Map<number, Float32Array>; plan: StripPlan | null; tried: number };
+  /** its help as the setting had it last (heliaids.ts helpOn) */
+  assist?: AfcsMode;
   /** what it set down or dropped, lying where it is [rad, m over the ellipsoid]; the hoist's cable cut */
   lying: HeliLoad[];
   cut: boolean;
@@ -273,7 +281,7 @@ function heliStart(this: CameraController): string | null {
     const g = other.geodetic(),
       S = other.sensed(),
       up = !other.onGround;
-    this.heliSet({ lat: g.lat, lon: g.lon, heading: S.heading });
+    this.heliSet({ lat: g.lat, lon: g.lon, heading: S.heading }, up);
     if (up) this.heliAir({ lat: g.lat * DEG, lon: g.lon * DEG, h: g.h, hdg: S.heading * DEG, speed: Math.max(S.ahead, 0) });
     return taken(this, nav.t);
   }
@@ -297,8 +305,8 @@ function taken(c: CameraController, tt: number): null {
 }
 const sub3 = (a: ArrayLike<number>, b: ArrayLike<number>): Vec3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
 
-/** On the ground at a place, its rotor turning, its doors shut. */
-function heliSet(this: CameraController, place: Placement) {
+/** On the ground at a place, its rotor turning, its doors shut. (`aloft`: put in the air next — no ground waited for.) */
+function heliSet(this: CameraController, place: Placement, aloft = false) {
   const R = this.heliRun;
   const was = !!R?.flight.lost;
   if (R) R.flight.place(place);
@@ -311,16 +319,20 @@ function heliSet(this: CameraController, place: Placement) {
     flight,
     sys,
     view: viewOf(flight),
-    home: place,
+    // (taken over in the air: set down again where the one before took off — not on whatever lies under it)
+    home: aloft ? (R?.home ?? place) : place,
     doors: [0, 0, 0, 0, 0, 0],
     asked: [0, 0, 0, 0, 0, 0],
     said: null,
     running: 0,
     go: null,
+    tour: null,
+    stands: { from: null, at: new Map(), plan: null, tried: 0 },
+    assist: R && R.flight === flight ? R.assist : undefined,
     lying: R?.lying ?? [],
     cut: false,
     search: R?.search ?? false,
-    ship: null,
+    ship: aloft ? (R?.ship ?? null) : null,
     about: { list: [], at: [0, 0, 0], in: 0, far: { list: [], in: 0, anchor: null } },
     swelling: false,
     told: { twigs: false },
@@ -329,6 +341,7 @@ function heliSet(this: CameraController, place: Placement) {
   this.airFlight.failure = null;
   this.pilot.throttle = 0;
   if (was) this.onCraftBack?.();
+  if (aloft) return;
   flight.awaitGround(GROUND_WAIT);
   if (flight.wait > 0) this.onPilotMessage?.(t("The helicopter waits for the ground to load"));
   if (!(flight.wait > 0)) overSea(this);
@@ -355,7 +368,7 @@ function heliAir(this: CameraController, at: { lat: number; lon: number; h: numb
   if (was) this.onCraftBack?.();
   this.heliRun!.view = viewOf(F);
   this.heliRun!.said = null;
-  this.heliRun!.go = null;
+  this.heliRun!.go = this.heliRun!.tour = null;
   this.heliRun!.swelling = this.heliRun!.told.twigs = false;
   this.heliRun!.about.in = this.heliRun!.about.far.in = 0;
   // (balanced on both its engines: their switches with them)
@@ -409,7 +422,7 @@ function heliLeave(this: CameraController) {
   if (!F) return;
   const g = F.geodetic();
   const [f] = F.localAxes();
-  this.heliRun!.go = null;
+  this.heliRun!.go = this.heliRun!.tour = null;
   if (this.heliTask) this.heliTaskStop();
   F.place({ lat: g.lat, lon: g.lon, heading: Math.atan2(f[0], f[1]) });
 }
@@ -458,8 +471,8 @@ function heliApOff(this: CameraController): boolean {
 /** Its flight to a place let go; whether there was one. */
 function heliGoOff(this: CameraController): boolean {
   const R = this.heliRun;
-  if (!R?.go) return false;
-  R.go = null;
+  if (!R || (!R.go && !R.tour)) return false;
+  R.go = R.tour = null;
   const A = R.flight.afcs;
   A.guide = null;
   R.flight.follow = null;
@@ -474,7 +487,8 @@ function heliApSay(this: CameraController): string {
   if (!F) return t("No helicopter flown");
   const U = F.afcs.up;
   const V = unitsFor(this.s);
-  const go = this.heliRun!.go;
+  const { go, tour } = this.heliRun!;
+  if (tour) return tourSay(this, tour);
   if (go) return tf(go.to[0]!.land ? "Flying to {0}, to land there" : "Flying to {0}", go.to[0]!.name);
   const say = [
     U.hdg !== null && tf("heading {0}°", Math.round((U.hdg * DEG + 360) % 360)),
@@ -518,6 +532,7 @@ function heliGo(this: CameraController, places: HeliPlace[] | null, land = false
   if (R.sys.failed.autopilot) return t("Its autopilot computers have failed: damped at the best");
   if (F.afcs.mode !== "gtc") this.heliMode("gtc");
   F.afcs.up = noUpper();
+  R.tour = null;
   R.go = {
     to: [...to],
     at: newGo({ land: !!to[0]!.land, hover: to[0]!.hover ?? 12, through: to.length > 1, heading: places ? null : S.heading }),
@@ -666,7 +681,8 @@ function heliMode(this: CameraController, to?: AfcsMode): string {
       place: null,
       height: null,
     });
-    Object.assign(A, { iPitch: S.pitch - levelPitch(S.air), iBank: S.bank });
+    // (the trim it had learnt, not the dive nor the turn it is taken over in: a nose 27° down kept for its level flight, 27 Dec 2026)
+    Object.assign(A, { iPitch: clamp(S.pitch - levelPitch(S.air), -0.08, 0.08), iBank: clamp(S.bank, -0.08, 0.08) });
   }
   return `${t(HELI_MODES[next].name)} — ${t(HELI_MODES[next].says)}`;
 }
@@ -788,13 +804,23 @@ export type HeliAction =
   | "hoist"
   | "search"
   | "floats"
-  | "ship";
+  | "ship"
+  | "recover"
+  | "home"
+  | "field"
+  | "tour"
+  | "guard";
 /** Its switches, from the keys, the wheel, `__bh` and TARS: what to say. */
 function heliSystem(this: CameraController, what: HeliAction): string {
   const R = this.heliRun;
   const F = this.flownHeli();
   if (!R || !F) return t("No helicopter flown");
-  if (what === "mode") return this.heliMode();
+  if (what === "mode") return this.heliHelp();
+  if (what === "recover") return this.heliRecover();
+  if (what === "home") return this.heliHome();
+  if (what === "field") return this.heliField();
+  if (what === "tour") return this.heliTour();
+  if (what === "guard") return this.heliGuard();
   if (what === "ap") return this.heliAp();
   // (one key each: a load taken, then let go; the cable out, stopped on its way, reeled in)
   if (what === "hook") return this.heliLine(F.line && F.line.at !== HOIST.at && !F.line.free ? "drop" : "hook");
@@ -906,7 +932,7 @@ function systemsOn(c: CameraController, R: HeliRun, sec: number, drank: number) 
     c.onPilotMessage?.(t("Its autopilot computers have failed: damped at the best"));
   }
   // (nothing turns the rotor: its way let go, the rest is the pilot's)
-  if (R.go && !s.engines.some(Boolean)) {
+  if ((R.go || R.tour) && !s.engines.some(Boolean)) {
     c.heliGoOff();
     c.onPilotMessage?.(F.K.engines > 1 ? t("Autopilot off — both engines out") : t("Autopilot off — engine out"));
   }
@@ -997,15 +1023,19 @@ function heliStep(this: CameraController, dt: number, pad: ReturnType<GamepadInp
   const inp = this.pilotInput(pad);
   if (Object.values(inp).some((x) => x !== 0)) this.activity = performance.now();
   // (the lever its control system's own: the hands-on hover's, its autopilot's in « att » — taken back, it is where the blades are)
-  const gtc = F.afcs.mode === "gtc" || !!R.go || vertical(F.afcs);
+  const gtc = F.afcs.mode === "gtc" || !!R.go || !!F.afcs.fall || vertical(F.afcs);
   // (the lever: the keys move it — with the hands-on hover they ask a climb, let go the height is held)
   if (s.animate) this.pilot.throttle = gtc ? F.blades.collective : clamp(this.pilot.throttle + inp.throttle * 0.45 * dt, 0, 1);
   windOf(this, F, sec);
   // (a controller's own lever — a HOTAS's —: with the hands-on hover its middle holds the height, over it climbs, under it comes down)
   const own = gtc && this.leverWas !== null ? this.leverWas * 2 - 1 : 0;
   const lever = Math.abs(own) > LEVER_DEAD ? (own - Math.sign(own) * LEVER_DEAD) / (1 - LEVER_DEAD) : 0;
+  helpOn(this, R);
   goOn(this, R, sec);
-  const guided = !!R.go;
+  tourOn(R);
+  shieldOn(this, R, () => aboutNow(R, sec));
+  stripOn(R);
+  const guided = !!(R.go || R.tour);
   const fuel = F.state.fuel;
   const waited = F.wait > 0;
   F.advance(sec, {
@@ -1017,7 +1047,7 @@ function heliStep(this: CameraController, dt: number, pad: ReturnType<GamepadInp
   heliTaskStep(this, R, sec);
   if (sec > 0) systemsOn(this, R, sec, Math.max(fuel - F.state.fuel, 0));
   // (the hand on a stick: the controls back)
-  if (guided && R.go && !F.afcs.guide && sec > 0) {
+  if (guided && (R.go || R.tour) && !F.afcs.guide && sec > 0) {
     this.heliGoOff();
     this.onPilotMessage?.(t("Autopilot off — the stick"));
   }
@@ -1164,6 +1194,10 @@ function heliNow(this: CameraController) {
     doors: [...(this.heliRun?.doors ?? [])],
     ap: apNow(F),
     go: goNow(this.heliRun!),
+    tour: tourNow(this.heliRun!),
+    to: placesNow(this.heliRun!),
+    // (its protections: on, acting now; its autorotation flown by itself — heli/afcs.ts)
+    ...{ guard: this.s.heliProtect !== false, shield: shielding(this.heliRun!), fall: F.afcs.fall },
     search: this.heliRun!.search,
     task: this.heliTaskState(),
     trouble: troubleNow(this.heliRun!.sys),
@@ -1197,6 +1231,13 @@ const apNow = (F: HeliFlight) => {
     alt: U.alt === null ? null : U.alt + F.anchor.h - geoidHere(F),
   };
 };
+/** where it flies itself, for its map [°]: the places left, or the one it goes round; null: nowhere */
+const placesNow = (R: HeliRun) => {
+  const p = R.go?.to ?? (R.tour ? [R.tour] : null);
+  return p?.map((x, k) => ({ lat: x.lat * DEG, lon: x.lon * DEG, name: x.name, active: k === 0 })) ?? null;
+};
+const tourNow = (R: HeliRun) =>
+  R.tour && { name: R.tour.name, r: R.tour.at.r, facing: R.tour.at.facing, dist: Math.hypot(...R.flight.offsetTo(R.tour.lat, R.tour.lon)) };
 const goNow = (R: HeliRun) => {
   if (!R.go) return null;
   const p = R.go.to[0]!;

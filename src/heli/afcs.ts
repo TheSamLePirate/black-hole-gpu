@@ -52,6 +52,8 @@ export interface Sensed {
   /** the rotor's speed [share] */
   nr: number;
   onGround: boolean;
+  /** an engine at least gives its power (not said: one does) */
+  power?: boolean;
 }
 export interface Blades {
   collective: number;
@@ -76,10 +78,23 @@ export interface Guide {
   heading: number;
   climb: number;
 }
+/** What its protections ask of a flight in the pilot's hands (heli/nav.ts `keepClear`): no less climb than this, no more speed over the
+ *  ground [m/s] */
+export interface Shield {
+  climb: number;
+  speed: number;
+}
 export interface AfcsState {
   mode: AfcsMode;
   up: Upper;
   guide: Guide | null;
+  /** its protections (null: none asks anything now) */
+  shield: Shield | null;
+  /** it comes down by itself when no engine gives anything (« gtc », « att »): its autorotation; how far that is */
+  saves: boolean;
+  /** where it turns to for that, its stick let go: the heading of the clearest strip (heli/nav.ts clearStrip) [rad]; null: straight on */
+  strip: number | null;
+  fall: "glide" | "flare" | "down" | null;
   /** the integrators: the stick's trims, the pedals', the lever's */
   fore: number;
   left: number;
@@ -105,7 +120,7 @@ export interface AfcsState {
   iBank: number;
 }
 export const freshAfcs = (mode: AfcsMode = "gtc"): AfcsState => ({
-  ...{ up: noUpper(), guide: null },
+  ...{ up: noUpper(), guide: null, shield: null, saves: false, strip: null, fall: null },
   ...{ mode, fore: 0, left: 0, pedal: 0.3, lever: 0, trimPitch: 0.06, heading: null, course: null },
   ...{ ahead: 0, right: 0, place: null, height: null, stopped: false, iPitch: 0, iBank: -0.06, was: null, gather: 0 },
 });
@@ -163,6 +178,8 @@ function groundTrack(A: AfcsState, i: Sensed, u: Sticks, dt: number, fast: numbe
     }
     // (an airspeed held: the ground's the wind's doing)
     if (A.up.ias !== null) A.ahead = i.ahead;
+    // (no faster than what is ahead lets it climb over)
+    if (A.shield) A.ahead = Math.min(A.ahead, Math.max(A.shield.speed, 0));
     // (never asked far from what it does: the stick let go keeps the speed it has, not the one it was running after)
     A.ahead = clamp(A.ahead, i.ahead - 6, i.ahead + 6);
     // (aside: as fast as the stick leans, let go it stops)
@@ -216,6 +233,44 @@ function groundTrack(A: AfcsState, i: Sensed, u: Sticks, dt: number, fast: numbe
   return { pitch, bank, banks };
 }
 
+/** The autorotation it flies by itself: its airspeed down [m/s]; how high over the ground it flares [m], its nose up at the most, for each metre a
+ *  second of its way [rad]; the sink it then wants, at the touch and for each metre left [m/s]; the lever's answer to what is missing of it; how
+ *  far its tail reaches behind its skids, and over them, the sink seen coming [m, m, s]. (Sought by trials, 110 of them flown down whole by
+ *  both, from 60 to 520 m, in the wind, on a slope: tests/heli-aids.test.ts.) */
+export const FALL = {
+  speed: 33,
+  flare: 33,
+  nose: 0.285,
+  hold: 0.093,
+  touch: 0.94,
+  sink: 0.77,
+  gain: 5.9,
+  tail: 7.6,
+  off: 0.06,
+  soon: 0.44,
+} as const;
+/** No engine gives anything: the lever down for the rotor's turns, the nose for the speed; near the ground the speed turned into the rotor's
+ *  turns, the lever on them last. The stick still turns it, on the way down. */
+function fallen(A: AfcsState, i: Sensed, u: Sticks, dt: number) {
+  A.guide = null;
+  A.up = noUpper();
+  A.place = null;
+  A.height = null;
+  const h = i.radar;
+  if (h > FALL.flare && (A.fall === null || A.fall === "glide")) {
+    A.fall = "glide";
+    A.lever = clamp(A.lever + clamp(4 * (i.nr - 1), -1, 0.3) * dt, 0, 0.35);
+    const own = A.strip !== null && Math.abs(u.roll) <= STILL ? clamp(1.1 * wrap(A.strip - i.heading), -0.5, 0.5) : 0;
+    return { pitch: clamp(0.02 * (i.air - FALL.speed), -clamp((h - 30) / 250, 0.05, 0.35), 0.2), bank: u.roll * 0.5 + own, lever: A.lever };
+  }
+  A.fall = h > 6 ? "flare" : "down";
+  const more = -FALL.touch - FALL.sink * Math.max(h, 0) - i.climb;
+  A.lever = i.onGround ? Math.max(A.lever - 0.4 * dt, 0) : clamp(A.lever + clamp(FALL.gain * more, -1, 2.5) * dt, 0, 1);
+  // (its tail kept off the ground it comes to)
+  const most = clamp((h + FALL.soon * Math.min(i.climb, 0) + FALL.off) / FALL.tail, 0.02, FALL.nose);
+  return { pitch: clamp(FALL.hold * i.ahead, 0.02, most), bank: clamp(-0.08 * i.right, -0.12, 0.12), lever: A.lever };
+}
+
 /** « gtc », its lever: the climb asked, let go the height held — or the guide's climb, the upper modes' height, climb, radio height. */
 function height(A: AfcsState, i: Sensed, u: Sticks, dt: number): number {
   const U = A.up,
@@ -232,8 +287,14 @@ function height(A: AfcsState, i: Sensed, u: Sticks, dt: number): number {
   // (a climb held never into the ground: 15 m over it, it levels off)
   else if (U.vs !== null) vs = Math.max(U.vs, clamp(0.4 * (15 - i.radar), -ASKED.sink, 2));
   else if (A.height !== null) vs = clamp(0.8 * (A.height - i.height), -3, 3);
-  else vs = Math.max(u.climb * (u.climb > 0 ? ASKED.climb : ASKED.sink), sink);
-  const ev = vs - i.climb;
+  // (up near the ground: slower too — let go at a height, it stops within a metre of it)
+  else if (u.climb > 0) vs = u.climb * Math.min(ASKED.climb, 2 + 0.5 * Math.max(i.radar, 0));
+  else vs = Math.max(u.climb * ASKED.sink, sink);
+  // (its protections: the ground ahead cleared, whatever is held or asked; the height held taken again once over it)
+  if (!W && A.shield && !i.onGround) vs = Math.max(vs, A.shield.climb);
+  // (more climb than its engines can give is not asked of the blades: their pitch raised on a rotor slowing down keeps it slow, and climbs
+  //  no better — the lever waits for the turns to come back)
+  const ev = (vs - i.climb) * (vs > i.climb ? clamp((i.nr - 0.972) / 0.02, 0, 1) : 1);
   const rest = i.onGround && (W ? W.climb : upper ? vs : u.climb) <= STILL;
   // (on its skids with nothing asked: the lever down; asked up: it comes up as the lever does)
   if (rest) A.lever = Math.max(A.lever - 0.35 * dt, 0);
@@ -257,7 +318,13 @@ export function stepAfcs(A: AfcsState, i: Sensed, u: Sticks, dt: number): Blades
   if (A.mode === "sas") {
     rollRate = u.roll * ASKED.rollRate;
     pitchRate = -u.pitch * ASKED.pitchRate;
+  } else if (A.saves && i.power === false && (!i.onGround || A.fall)) {
+    const F = fallen(A, i, u, dt);
+    ({ pitch, bank, lever } = F);
+    rollRate = clamp(2.6 * (bank - i.bank), -1.1, 1.1);
+    pitchRate = clamp(-2.2 * (pitch - i.pitch), -0.7, 0.7);
   } else {
+    if (A.fall) Object.assign(A, { fall: null, ahead: i.ahead, right: i.right, height: null, place: null, was: null });
     hands(A, u);
     const track = A.mode === "gtc" || !!A.guide;
     // (« att »: the axes an upper mode does not hold are the sticks' own)
@@ -296,7 +363,7 @@ export function stepAfcs(A: AfcsState, i: Sensed, u: Sticks, dt: number): Blades
     A.pedal = clamp(A.pedal + 1.3 * er * dt, -1, 1);
   }
   const over = Math.max(0, i.torque - 1);
-  const governed = A.mode === "gtc" || !!A.guide || vertical(A);
+  const governed = !A.fall && (A.mode === "gtc" || !!A.guide || vertical(A));
   const slow = governed ? Math.max(0, 0.985 - i.nr) : 0;
   if (governed) A.lever = Math.max(A.lever - (1.2 * over + 5 * slow) * dt, 0);
   // (the lever raised faster than the engines answer: held back as the rotor slows)

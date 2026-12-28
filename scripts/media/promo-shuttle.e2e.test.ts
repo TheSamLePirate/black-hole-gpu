@@ -115,6 +115,8 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
     js?: string;
     /** the exposure over the light meter's [EV]: a white orbiter in a black field (0) */
     ev?: number;
+    /** the exposure locked where its first frame finds it: lights passing under the eye, a white body turning in the Sun */
+    steady?: boolean;
     shots: Shot[];
     /** (in this order: `to` waited for, `js` run, `seen` asked, the shots) what must hold as the act begins, on its film's first frame */
     seen?: string;
@@ -158,13 +160,8 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         frame += n;
       }
       await D.program(a.shots);
-      // (each act, each of the launch's own cuts: its exposure found before its first frame is kept)
-      let cam: string | null | undefined;
-      await D.roll(length(a.shots), async () => {
-        const on = await app.js<string | null>("__bh.camera.cineCam ?? null");
-        if (on !== cam) await D.exposed();
-        cam = on;
-      });
+      D.steady = !!a.steady;
+      await D.roll(length(a.shots));
     }
     const out = await D.stop();
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
@@ -212,9 +209,11 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         to: [count(-12), 90],
         shots: [launchCam(12.4, "the water, the sparks, the three engines, the lean")],
       },
-      { shots: [launchCam(17, "the lift-off, the tower cleared, the roll")], seen: `!!c.ascentNow()` },
-      { to: [T(27), 30], shots: [launchCam(6, "from the beach, the sound late")] },
-      { to: [T(43), 30], shots: [launchCam(7, "Mach 1, the ring of vapour")] },
+      { shots: [launchCam(18.5, "the lift-off, the tower cleared, the roll")], seen: `!!c.ascentNow()` },
+      // (the beach's camera comes on at T + 28 s — launch/cameras.ts LAUNCH_CUTS)
+      { to: [T(28.1), 30], shots: [launchCam(6, "from the beach, the sound late")] },
+      // (its lit side in the first Sun: burnt white at the meter's own, the tank's nose a flat red; -0.8 to -2.9 tried, 27 Dec 2026)
+      { to: [T(43), 30], ev: -1.4, shots: [launchCam(7, "Mach 1, the ring of vapour")] },
     ]);
   });
 
@@ -229,7 +228,8 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
     await scene(PAD, "2011-07-08T15:29:00Z", ["shuttle-tank", "shuttle-srb", "lc39-base"], `__bh.game.pad("start", { from: 31 })`);
     return film("montee", [
       { to: [T(117), 200], shots: [launchCam(8, "two minutes: the boosters pushed aside")], seen: `c.ascentNow().stage === "boosters"` },
-      { to: [T(300), 220], ev: 0.5, shots: [launchCam(7, "the bent horizon, the clear flame")] },
+      // (the launch's director keeps this camera from T + 286 to T + 302 s — launch/cameras.ts CLIMBING —: no cut within the shot)
+      { to: [T(290), 220], ev: 0.5, shots: [launchCam(7, "the bent horizon, the clear flame")] },
       { to: [`c.ascentNow()?.stage === "coast"`, 300], ev: 0.9, shots: [launchCam(6, "the cut-off")] },
       {
         to: [`!c.ascentNow() || c.loose?.some?.((x) => x.id === "tank")`, 120],
@@ -249,7 +249,12 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         shots: [around([-128, -146], [26, 18], [46, 40], 6, "the arm unfolded, Hubble coming")],
       },
       { to: [`c.arm.kept`, 400], js: `__bh.game.arm("grapple")`, shots: [] },
-      { to: [`c.arm.state.task?.leg === 2`, 200], ev: 0.4, shots: [mount("armEnd", 7, "the hand's camera: the pin and its target")] },
+      {
+        to: [`c.arm.state.task?.leg === 2`, 200],
+        ev: 0.4,
+        steady: true,
+        shots: [mount("armEnd", 7, "the hand's camera: the pin and its target")],
+      },
       { to: [`c.arm.state.load === "arm" && !c.arm.state.task`, 200], js: `__bh.game.arm("berth")`, shots: [] },
       {
         ev: 1.2,
@@ -282,9 +287,10 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         shots: [rdvCam("beside", 8, "beside it as it turns over, the Earth's edge behind")],
       },
       {
-        to: [`c.dockAuto?.rdv?.phase === "flip" && c.dockAuto.rdv.turned > 0.9`, 900],
-        // (the sunlit clouds fill the frame behind it: burnt at 1.6)
-        ev: 0.2,
+        // (its belly to the station, in the Sun: at 0.9 it still showed its open bay, dark — the caption says its shield; 28 Dec 2026)
+        to: [`c.dockAuto?.rdv?.phase === "flip" && c.dockAuto.rdv.turned > 2.6`, 900],
+        // (the sunlit clouds fill the frame behind it; its tiles black, not grey)
+        ev: 0,
         shots: [rdvCam("window", 10, "the flip: its tiles shown to the station")],
       },
       {
@@ -327,7 +333,14 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         shots: [seat([20, 2], [8, 5], [66, 54], 8, "the plasma at the windows")],
       },
       { to: [mach(20), 900], js: real, ev: 1.3, shots: [around([24, 56], [6, 12], [66, 48], 8, "the glow over the night side")] },
-      { to: [mach(3), 2500], js: real, ev: -0.3, shots: [around([165, 140], [4, 10], [70, 55], 6, "a glider, one approach")] },
+      {
+        to: [mach(3), 2500],
+        js: real,
+        // (from the dawn's side, lit by it, Florida under: from the other the horizon burnt white and the orbiter was black)
+        ev: -0.4,
+        steady: true,
+        shots: [around([222, 182], [8, 8], [52, 42], 6, "a glider, one approach")],
+      },
     ]);
   });
 
@@ -342,6 +355,7 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
       {
         to: [`c.entryRun?.app?.agl < 15`, 90],
         ev: 1.4,
+        steady: true,
         shots: [around([26, 48], [5, 6], [62, 54], 6, "the flare in the xenon lights, the touch")],
       },
       { to: [`/reefed|full/.test(c.shuttle.chute)`, 40], ev: 1.9, shots: [around([30, 52], [6, 9], [96, 116], 8, "the chute")] },

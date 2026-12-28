@@ -15,6 +15,11 @@
 //   bun scripts/mutate.ts --domain drone --shard 2/5    one mutant in 5, from the 2nd: its verdicts in remote-results/mutation/,
 //                                              no score (the nightly's jobs: a domain too long for one — `shards`)
 //   bun scripts/mutate.ts --merge <dir>        those domains' parts put together: every mutant judged once, or no score
+//   bun scripts/mutate.ts --domain heli --survivors     after tests were ADDED: the last score's survivors alone judged again, the
+//                                              score made of both (refused when src/ moved since, or a test lost a line)
+//
+// A domain marked `covered` runs, on each mutant, only the tests that go through its line, the quickest first (27 Dec 2026,
+// docs/VERIFICATION-FORMELLE.md §4): read once on the tree unmutated, line by line, a long file split test by test.
 //
 // Writes docs/progress/verification/mutation-<domain>.json (date, commit, mutants, killed, score, threshold, survivors), which
 // `bun run check:proofs` shows. Exit 1 when a full domain is under its threshold, or the copy's own verification fails unmutated.
@@ -60,6 +65,9 @@ export interface Domain {
   shards?: number;
   /** the verification that must fail on a mutant: each command run in the copy, killed at the first that fails */
   verify: string[][];
+  /** each mutant judged by the only tests that go through its line (`unitsOf`). Not for a domain whose tests read the code as text
+   *  or run it in another process, where no line is counted: marked once its verdicts were found the same both ways */
+  covered?: boolean;
   /** the mutants shown equivalent — no behaviour of the game changes —, each with its reason (a text the mutant's id contains →
    *  why): not run, not counted, listed with the score. Kept short: each entry is a claim a reader checks against the code. */
   equivalent?: Record<string, string>;
@@ -1514,16 +1522,18 @@ const HELI_DOMAIN: Domain = {
     "lamps), heli/deck.ts and heli/deck130.ts (their cockpits' controls), heli/du/pages.ts (its displays' keys), heli/line.ts (what hangs), heli/world.ts (what it " +
     "stands on and strikes), heli/tasks.ts TaskRun and controller/helitask.ts (its lessons, its rescues)",
   threshold: 0.9,
+  shards: 3,
   equivalent: {
-    "comparison-flipped:controller/heliflight.ts:394":
+    "comparison-flipped:controller/heliflight.ts:396":
       "a strictness flip against a continuous height (3 m over the ground): only an exact tie differs",
-    "comparison-flipped:controller/heliflight.ts:843": "a door is asked open or shut, 1 or 0: never the half it is compared with",
+    "comparison-flipped:controller/heliflight.ts:845": "a door is asked open or shut, 1 or 0: never the half it is compared with",
+    "guard-disabled:heli/nav.ts:86:":
+      "nothing stands there: −∞ carried on, the highest of the way and of −∞ is the way, no rise over it to slow down for",
   },
-  shards: 4,
-  // (the quick ones first, each stopping at its first failure: a killed mutant costs seconds, only a survivor meets them all)
+  covered: true,
   verify: [
     ["bun", "test", "--bail", ...["laws", "deck", "line", "systems", "game", "world"].map((f) => `tests/heli-${f}.test.ts`)],
-    ["bun", "test", "--bail", ...["failures", "ec130-deck", "ec130", "flight"].map((f) => `tests/heli-${f}.test.ts`)],
+    ["bun", "test", "--bail", ...["orders", "failures", "ec130-deck", "ec130", "flight"].map((f) => `tests/heli-${f}.test.ts`)],
     ["bun", "test", "--bail", ...["places", "nav", "tasks"].map((f) => `tests/heli-${f}.test.ts`)],
     ["env", "HELI_DEPTH=3", "bun", "test", "--bail", "tests/verify/heli-explore.test.ts"],
   ],
@@ -1570,6 +1580,32 @@ const HELI_DOMAIN: Domain = {
       stepMutants(read, "src/heli/flight.ts", `HeliFlight.${f}`, { continuous: /./ }),
     ),
     ...stepMutants(read, "src/heli/afcs.ts", "stepAfcs", { continuous: /./ }),
+  ],
+};
+
+/** What makes the helicopters easy (docs/PLAN-NAVETTE-HELICOPTERES.md H9, 27 Dec 2026). */
+const HELI_AIDS_DOMAIN: Domain = {
+  id: "heli-aids",
+  text:
+    "the helicopters' aids: controller/heliaids.ts (heliRecover, heliHome, heliField, heliTour, tourOn, stripOn, shieldOn, heliHelp, helpOn, " +
+    "heliGuard), heli/nav.ts (keepClear, tourStep, glidesTo, stripCost, clearStrip), heli/afcs.ts fallen (its autorotation flown by itself)",
+  threshold: 0.9,
+  equivalent: {
+    "shieldOn:v < KEEP.from": "keepClear asks nothing under that speed either: the guard only spares it the look at the ground",
+  },
+  covered: true,
+  verify: [
+    ["bun", "test", "--bail", "tests/heli-aids.test.ts"],
+    ["env", "HELI_DEPTH=3", "bun", "test", "--bail", "tests/verify/heli-explore.test.ts", "-t", "HELI-17"],
+  ],
+  mutants: (read) => [
+    ...["heliRecover", "heliHome", "heliField", "heliTour", "tourOn", "stripOn", "shieldOn", "heliHelp", "helpOn", "heliGuard"].flatMap(
+      (f) => stepMutants(read, "src/controller/heliaids.ts", f, { continuous: /./ }),
+    ),
+    ...["keepClear", "tourStep", "glidesTo", "stripCost", "clearStrip"].flatMap((f) =>
+      stepMutants(read, "src/heli/nav.ts", f, { continuous: /./ }),
+    ),
+    ...stepMutants(read, "src/heli/afcs.ts", "fallen", { continuous: /./ }),
   ],
 };
 
@@ -1655,9 +1691,10 @@ const ORBITER_DOMAIN: Domain = {
 // (26 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N12: the docking to the station)
 const SHUTTLE_DOCK_DOMAIN: Domain = {
   id: "shuttle-dock",
-  text: "the Shuttle's docking: shuttle/rendezvous.ts (rdvStart, rdvStep, rdvAttitude, roundRadius, pulsing), shuttle/rdv-cameras.ts rdvCut, shuttle/baylights.ts bayLamps, docking-guidance.ts (nominalDockClosing, dockContactIn), controller/docking.ts shuttleRendezvous",
+  text: "the Shuttle's docking: shuttle/rendezvous.ts (rdvStart, rdvStep, rdvAttitude, roundRadius, pulsing), shuttle/rdv-cameras.ts rdvCut, shuttle/baylights.ts bayLamps, docking-guidance.ts (nominalDockClosing, dockContactIn), controller/docking.ts shuttleRendezvous; controller/shuttleprop.ts (shuttleFwd, fwdNo)",
   threshold: 0.9,
   verify: [
+    ["bun", "test", "tests/shuttle-prop-flight.test.ts"],
     ["bun", "test", "tests/shuttle-docking.test.ts"],
     ["env", "DOCK_DEPTH=2", "bun", "test", "tests/verify/shuttle-dock-explore.test.ts"],
   ],
@@ -1670,6 +1707,8 @@ const SHUTTLE_DOCK_DOMAIN: Domain = {
     ...stepMutants(read, "src/shuttle/baylights.ts", "bayLamps"),
     ...["nominalDockClosing", "dockContactIn"].flatMap((f) => stepMutants(read, "src/docking-guidance.ts", f)),
     ...stepMutants(read, "src/controller/docking.ts", "shuttleRendezvous", { flips: false, words: /^this\.onPilotMessage/ }),
+    // (N36: its forward thrusters emptied)
+    ...["shuttleFwd", "fwdNo"].flatMap((f) => stepMutants(read, "src/controller/shuttleprop.ts", f, { flips: false })),
   ],
 };
 
@@ -1692,6 +1731,23 @@ const SHUTTLE_ARM_DOMAIN: Domain = {
       stepMutants(read, "src/controller/arm.ts", f, { flips: false, words: /^(c|this)\.onPilotMessage/ }),
     ),
   ],
+};
+
+// (27 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N35: the Shuttle flown whole by itself)
+const SHUTTLE_AUTO_DOMAIN: Domain = {
+  id: "shuttle-auto",
+  text: "the Shuttle by itself: controller/shuttleauto.ts (climbs, armDoes, takes, leaves, stageOf, autoPlans, shuttleAutoSet, shuttleAutoStep, shuttleAutoNow)",
+  threshold: 0.9,
+  covered: true,
+  verify: [
+    ["bun", "test", "--bail", "tests/shuttle-auto-stages.test.ts"],
+    ["bun", "test", "--bail", "tests/shuttle-auto.test.ts"],
+  ],
+  mutants: (read) =>
+    ["climbs", "armDoes", "takes", "leaves", "stageOf", "autoPlans", "shuttleAutoSet", "shuttleAutoStep", "shuttleAutoNow"].flatMap((f) =>
+      // (metres and seconds: only an exact tie would tell a strict comparison from another)
+      stepMutants(read, "src/controller/shuttleauto.ts", f, { continuous: /off\(|range|idle/ }),
+    ),
 };
 
 // (25 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N6b: the ascent flown whole, on the real controller)
@@ -1748,11 +1804,13 @@ export const DOMAINS: Domain[] = [
   ORBITER_DOMAIN,
   SHUTTLE_DOCK_DOMAIN,
   SHUTTLE_ARM_DOMAIN,
+  SHUTTLE_AUTO_DOMAIN,
   ASCENT_DOMAIN,
   SOUND_DOMAIN,
   SCANNER_DOMAIN,
   SOHO_DOMAIN,
   HELI_DOMAIN,
+  HELI_AIDS_DOMAIN,
   GUIDANCE_DOMAIN,
   ESCAPE_DOMAIN,
   MISSIONS_DOMAIN,
@@ -1807,16 +1865,20 @@ function makeCopy(): string {
   return dir;
 }
 
-async function runVerify(dir: string, cmds: string[][], timeoutMs: number): Promise<{ ok: boolean; failed: string; ms: number }> {
+async function runVerify(
+  dir: string,
+  cmds: string[][],
+  timeoutMs: number | number[],
+): Promise<{ ok: boolean; failed: string; ms: number }> {
   const t0 = performance.now();
-  for (const cmd of cmds) {
+  for (const [k, cmd] of cmds.entries()) {
     const p = Bun.spawn(cmd, {
       cwd: dir,
       stdout: "pipe",
       stderr: "pipe",
       env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1", EXPLORE_BAIL: "1" },
     });
-    const timer = setTimeout(() => p.kill(), timeoutMs);
+    const timer = setTimeout(() => p.kill(), typeof timeoutMs === "number" ? timeoutMs : timeoutMs[k]);
     const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
     clearTimeout(timer);
     if (code !== 0) {
@@ -1825,6 +1887,107 @@ async function runVerify(dir: string, cmds: string[][], timeoutMs: number): Prom
     }
   }
   return { ok: true, failed: "", ms: performance.now() - t0 };
+}
+
+/** A piece of a domain's verification — a test file, or one long test of it —, its time and the lines it goes through (file →
+ *  line → times). */
+export interface Unit {
+  cmd: string[];
+  ms: number;
+  lines: Map<string, Map<number, number>>;
+}
+
+/** lcov's lines, by file. */
+export function linesOf(lcov: string): Unit["lines"] {
+  const files: Unit["lines"] = new Map();
+  let at: Map<number, number> = new Map();
+  for (const l of lcov.split("\n")) {
+    if (l.startsWith("SF:")) files.set(l.slice(3), (at = files.get(l.slice(3)) ?? new Map()));
+    else if (l.startsWith("DA:")) {
+      const [line, n] = l.slice(3).split(",").map(Number) as [number, number];
+      at.set(line, Math.max(at.get(line) ?? 0, n));
+    }
+  }
+  return files;
+}
+
+/** Whether a unit may see a mutant written on lines `from`…`to` of `file`: it loads the file, and goes through one of those lines —
+ *  or none of them is counted, and nothing is left out on a doubt. */
+export function goesThrough(u: Pick<Unit, "lines">, file: string, from: number, to: number): boolean {
+  const f = u.lines.get(file);
+  if (!f) return false;
+  let counted = false;
+  for (let l = from; l <= to; l++) {
+    const n = f.get(l);
+    if (n) return true;
+    if (n === 0) counted = true;
+  }
+  return !counted;
+}
+
+/** A verification's commands, one test file each (the flags and the environment kept). */
+export const perFile = (verify: string[][]) =>
+  verify.flatMap((cmd) => {
+    const files = cmd.filter((a) => a.endsWith(".test.ts"));
+    return files.length < 2 ? [cmd] : files.map((f) => cmd.filter((a) => a === f || !a.endsWith(".test.ts")));
+  });
+
+/** One file's command split: each of its long tests alone, the others together. Every test is in one piece, whatever is added to
+ *  the file later — the last is « none of those ». */
+export function perTest(cmd: string[], tests: { name: string; ms: number }[], long = 4000): string[][] {
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const alone = tests.filter((t) => t.ms >= long && !tests.some((o) => o !== t && o.name.includes(t.name)));
+  if (!alone.length || tests.length < 2 || cmd.includes("-t")) return [cmd];
+  const rest = alone.length < tests.length ? [[...cmd, "-t", `^(?!.*(?:${alone.map((t) => esc(t.name)).join("|")}))`]] : [];
+  return [...alone.map((t) => [...cmd, "-t", esc(t.name)]), ...rest];
+}
+
+const unxml = (s: string) =>
+  s
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&amp;/g, "&");
+
+/** The verification run once on the tree unmutated, a piece at a time in each copy: its units, the quickest first. */
+async function unitsOf(dirs: string[], verify: string[][]): Promise<{ units: Unit[]; failed: string }> {
+  let failed = "";
+  const run = async (cmds: string[][]) => {
+    const out: { unit: Unit; tests: { name: string; ms: number }[] }[] = [];
+    let next = 0;
+    await Promise.all(
+      dirs.map(async (dir) => {
+        while (next < cmds.length && !failed) {
+          const cmd = cmds[next++]!;
+          const cov = mkdtempSync(join(tmpdir(), "kerr-cover-"));
+          const at = cmd.indexOf("test") + 1;
+          const flags = ["--coverage", "--coverage-reporter=lcov", `--coverage-dir=${cov}`, "--reporter=junit"];
+          const r = await runVerify(
+            dir,
+            [[...cmd.slice(0, at), ...flags, `--reporter-outfile=${cov}/junit.xml`, ...cmd.slice(at)]],
+            600_000,
+          );
+          if (!r.ok) failed ||= r.failed;
+          else {
+            const read = (f: string) => require("node:fs").readFileSync(join(cov, f), "utf8") as string;
+            const tests = [...read("junit.xml").matchAll(/<testcase ([^>]*)>/g)].map(([, a]) => ({
+              name: unxml(/(?:^| )name="([^"]*)"/.exec(a!)?.[1] ?? ""),
+              ms: 1000 * Number(/ time="([^"]*)"/.exec(a!)?.[1] ?? 0),
+            }));
+            out.push({ unit: { cmd, ms: r.ms, lines: linesOf(read("lcov.info")) }, tests });
+          }
+          rmSync(cov, { recursive: true, force: true });
+        }
+      }),
+    );
+    return out;
+  };
+  const whole = await run(perFile(verify));
+  const split = whole.map((w) => ({ w, cmds: perTest(w.unit.cmd, w.tests) }));
+  const pieces = failed ? [] : await run(split.filter((s) => s.cmds.length > 1).flatMap((s) => s.cmds));
+  const units = [...split.filter((s) => s.cmds.length < 2).map((s) => s.w.unit), ...pieces.map((p) => p.unit)];
+  return { units: units.sort((a, b) => a.ms - b.ms), failed };
 }
 
 /** The mutants of shard `i` of `n` (from 1), by their place in the domain's list: one in n, so a slow function's are spread. */
@@ -1855,6 +2018,23 @@ export function mergeParts(count: number, parts: Part[]): { survived: number[]; 
   if ([...seen.keys()].some((k) => k >= count)) wrong.push("mutants the domain does not have");
   if (new Set(parts.map((p) => p.commit)).size > 1) wrong.push("parts of several commits");
   return { survived: parts.flatMap((p) => p.survived).sort((a, b) => a - b), wrong };
+}
+
+/** The survivors of a domain's last score, if the mutants it killed are still killed: src/ the same, its tests only added to. */
+async function lastScore(d: Domain, ms: Mutant[]): Promise<{ last?: Set<string>; why?: string }> {
+  const at = join(ROOT, `docs/progress/verification/mutation-${d.id}.json`);
+  if (!existsSync(at)) return { why: "it has none" };
+  const r = JSON.parse(require("node:fs").readFileSync(at, "utf8")) as { commit: string; mutants: number; survivors: { id: string }[] };
+  if (r.mutants !== ms.length) return { why: `${r.mutants} mutants then, ${ms.length} now` };
+  const tests = d.verify.flat().filter((a) => a.endsWith(".test.ts"));
+  const stat = await Bun.$`git -C ${ROOT} diff --numstat ${r.commit} -- src ${tests}`.nothrow().quiet();
+  if (stat.exitCode) return { why: `its commit ${r.commit} is not here` };
+  for (const l of stat.stdout.toString().trim().split("\n").filter(Boolean)) {
+    const [, removed, file] = l.split("\t") as [string, string, string];
+    if (file.startsWith("src/")) return { why: `${file} changed since ${r.commit}` };
+    if (removed !== "0") return { why: `${file} lost ${removed} line(s) since ${r.commit}: a mutant it killed may live` };
+  }
+  return { last: new Set(r.survivors.map((s) => s.id)) };
 }
 
 /** A domain's score said; a whole run's written (docs/progress/verification/mutation-<id>.json). False: under its threshold. */
@@ -1906,6 +2086,16 @@ function conclude(
   return score >= d.threshold;
 }
 
+// (its usage, nothing run: « --help » used to start the whole campaign)
+if (import.meta.main && process.argv.includes("--help")) {
+  console.log(
+    (await Bun.file(import.meta.path).text())
+      .split("\n")
+      .filter((l) => l.startsWith("//   bun "))
+      .join("\n"),
+  );
+  process.exit(0);
+}
 if (import.meta.main && process.argv.includes("--ids")) {
   // (the nightly CI's matrix, as JSON — .github/workflows/mutation.yml)
   console.log(JSON.stringify(nightlyJobs()));
@@ -1958,6 +2148,22 @@ if (import.meta.main) {
         bad = true;
       continue;
     }
+    // (--survivors: the killed stay killed — the same code, the same tests and more —, only the others are judged again)
+    const whole = ms;
+    const again = process.argv.includes("--survivors");
+    if (again) {
+      const { last, why } = await lastScore(d, whole);
+      if (!last) {
+        console.log(`  ✗ ${d.id}: not from its last score — ${why}`);
+        bad = true;
+        continue;
+      }
+      ms = ms.filter((m) => last.has(m.id));
+      if (!ms.length) {
+        console.log(`  ${d.id}: its last score has no survivor`);
+        continue;
+      }
+    }
     // (its mutants' places in the whole list, kept for the merge)
     const places = shardOf(ms.length, shard, shards);
     ms = places.map((k) => ms[k]!);
@@ -1973,14 +2179,26 @@ if (import.meta.main) {
     for (const w of dirs) for (const [f, text] of snapshot) writeFileSync(join(w, f), text);
     const dir = dirs[0]!;
     try {
-      const base = await runVerify(dir, d.verify, 600_000);
+      const t0 = performance.now();
+      const cover = d.covered ? await unitsOf(dirs, d.verify) : null;
+      const base = cover ? { ok: !cover.failed, failed: cover.failed } : await runVerify(dir, d.verify, 600_000);
       if (!base.ok) {
         console.log(`  ✗ the verification fails on the tree unmutated — no score: ${base.failed}`);
         bad = true;
         continue;
       }
-      console.log(`  unmutated: verification passes (${(base.ms / 1000).toFixed(1)} s); ${jobs} at once`);
-      const timeout = Math.max(60_000, base.ms * 4);
+      const baseMs = performance.now() - t0;
+      console.log(
+        `  unmutated: verification passes (${(baseMs / 1000).toFixed(1)} s${cover ? `, ${cover.units.length} pieces, their lines read` : ""}); ${jobs} at once`,
+      );
+      const timeout = Math.max(60_000, baseMs * 4);
+      const judges = (m: Mutant): { cmds: string[][]; limits: number | number[] } => {
+        if (!cover) return { cmds: d.verify, limits: timeout };
+        const to = m.line + m.before.split("\n").length - 1;
+        const us = cover.units.filter((u) => goesThrough(u, m.file, m.line, to));
+        // (a mutant that loops for ever is stopped at its own test's time, not the whole verification's: 8 min, 27 Dec 2026)
+        return { cmds: us.map((u) => u.cmd), limits: us.map((u) => 20_000 + 5 * u.ms) };
+      };
       const survivors: Mutant[] = [];
       let next = 0;
       let done = 0;
@@ -1992,10 +2210,12 @@ if (import.meta.main) {
           // (the mutant where it was made, or the run is wrong — never a mutant at the wrong place counted)
           if (text.slice(m.start, m.end) !== m.before) throw new Error(`${m.id}: its text moved — the snapshot is not the mutants'`);
           writeFileSync(path, text.slice(0, m.start) + m.after + text.slice(m.end));
-          const r = await runVerify(wdir, d.verify, timeout);
+          const by = judges(m);
+          const r = await runVerify(wdir, by.cmds, by.limits);
           writeFileSync(path, text);
           if (r.ok) survivors.push(m);
-          console.log(`  [${++done}/${ms.length}] ${r.ok ? "SURVIVED" : "killed  "} ${m.id}${r.ok ? "" : `   (${r.failed.slice(0, 90)})`}`);
+          const why = r.ok ? (by.cmds.length ? "" : "   (no test goes through it)") : `   (${r.failed.slice(0, 90)})`;
+          console.log(`  [${++done}/${ms.length}] ${r.ok ? "SURVIVED" : "killed  "} ${m.id}${why}`);
         }
       };
       await Promise.all(dirs.map(worker));
@@ -2007,7 +2227,8 @@ if (import.meta.main) {
         console.log(
           `  part ${shard}/${shards}: ${survivors.length} of ${ms.length} survived — the score, all the parts together (--merge)`,
         );
-      } else if (!conclude(d, ms, survivors, equivalent, ms.length < all || !!only, { commit, dirty })) bad = true;
+      } else if (!conclude(d, again ? whole : ms, survivors, equivalent, (!again && ms.length < all) || !!only, { commit, dirty }))
+        bad = true;
     } finally {
       if (process.argv.includes("--keep")) console.log(`  copies kept: ${dirs.join(" ")}`);
       else for (const x of dirs) rmSync(x, { recursive: true, force: true });

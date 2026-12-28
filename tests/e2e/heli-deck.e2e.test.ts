@@ -23,6 +23,10 @@ describe.skipIf(!E2E)("the H145's cockpit", () => {
     app?.close();
     stopServer();
   });
+  // (nobody at its sticks: north-west, away from the massif, over every summit on its way for ten minutes, its height held — at 2 600 m it
+  // met the mountain as soon as the machine was slow: seen by Sam, 27 Dec 2026)
+  const HIGH = "__bh.heli.air({ lat: 45.905, lon: 6.86, h: 3400, hdg: 330, speed: 45 }), __bh.heli.ap({ alt: 3400 })";
+  const whole = async () => expect(await app.js<string | null>("__bh.camera.heliNow().lost")).toBeNull();
   /** the seat's look [°]: right, up; its field */
   const look = async (yaw: number, pitch: number, fov: number) => {
     await app.js(
@@ -53,18 +57,22 @@ describe.skipIf(!E2E)("the H145's cockpit", () => {
       return best;
     })()`);
   };
+  /** (the page's own frames, not a time: a slow one under load missed the pointer) */
+  const frames = () =>
+    app.js("new Promise((done) => { let n = 4; const f = () => (--n ? requestAnimationFrame(f) : done(1)); requestAnimationFrame(f); })");
   const point = async (object: string, dx = 0, dy = 0) => {
     const p = await place(object);
     expect(p, `${object} not in view`).not.toBeNull();
     await app.mouse("move", p!.x + dx, p!.y + dy);
-    await Bun.sleep(150);
+    await frames();
     return { x: p!.x + dx, y: p!.y + dy };
   };
   const click = async (object: string, dx = 0, dy = 0) => {
     const p = await point(object, dx, dy);
     await app.mouse("down", p.x, p.y);
     await app.mouse("up", p.x, p.y);
-    await Bun.sleep(350);
+    await frames();
+    await Bun.sleep(150);
   };
   const sys = <T>(js: string) => app.js<T>(`__bh.camera.heliRun.sys.${js}`);
 
@@ -74,7 +82,7 @@ describe.skipIf(!E2E)("the H145's cockpit", () => {
     await app.waitFor("(window.__why = __bh.heli.fly()) === null || (console.log(window.__why), false)", 60_000);
     await app.js(`(Object.assign(__bh.settings, { weather: "fair", wind: 0, shipMount: "cockpit" }), __bh.refresh(), 1)`);
     await app.waitFor("!!__bh.camera.flownHeli() && !!__bh.renderer.ship.deckMats && !!__bh.renderer.heliDu", 60_000);
-    await app.js(`(__bh.game.setDate("2026-07-10T09:30:00Z"), __bh.heli.air({ lat: 45.905, lon: 6.86, h: 2600, hdg: 150, speed: 48 }), 1)`);
+    await app.js(`(__bh.game.setDate("2026-07-10T09:30:00Z"), ${HIGH}, 1)`);
     // (its flight settled: nine seconds of it)
     for (let k = 0; k < 9; k++) await Bun.sleep(1000);
     for (const [name, y, p, f] of [
@@ -96,6 +104,7 @@ describe.skipIf(!E2E)("the H145's cockpit", () => {
           const url = await app.js<string>("window.__du");
           await Bun.write(`${OUT}/du-${n}.png`, Buffer.from(url.split(",")[1]!, "base64"));
         });
+    await whole();
     await app.stepDone("5 vues, 6 écrans");
   }, 240_000);
 
@@ -121,7 +130,7 @@ describe.skipIf(!E2E)("the H145's cockpit", () => {
     // (lit again on its starter: some ten seconds)
     await app.waitFor("__bh.camera.heliNow().engines[0]", 30_000);
     // (nobody at its sticks all that while: up again, clear of the relief)
-    await app.js(`(__bh.heli.air({ lat: 45.905, lon: 6.86, h: 2600, hdg: 330, speed: 45 }), 1)`);
+    await app.js(`(${HIGH}, 1)`);
     // (the console: a figure turned on the autopilot's panel, pushed: held; a navigator's glass: its radio)
     const p = await point("hdg");
     for (let k = 0; k < 5; k++) await app.mouse("wheel", p.x, p.y, { deltaY: -100 });
@@ -138,6 +147,7 @@ describe.skipIf(!E2E)("the H145's cockpit", () => {
     const light = await sys<number>("sw.cabinLights");
     await click("paxl.sw");
     expect(await sys<number>("sw.cabinLights")).toBe(1 - light);
+    await whole();
     await app.stepDone("page, moteur, cap tenu, plafonnier");
     expect(app.cdp.errors).toEqual([]);
   }, 240_000);
@@ -145,7 +155,7 @@ describe.skipIf(!E2E)("the H145's cockpit", () => {
   test("without current: the standby instrument alone; the control system lets go", async () => {
     await app.step("sans courant");
     await look(-20, -20, 46);
-    await app.js(`(__bh.heli.air({ lat: 45.905, lon: 6.86, h: 2600, hdg: 330, speed: 45 }), 1)`);
+    await app.js(`(${HIGH}, 1)`);
     await app.js(`(["battery", "generator1", "generator2"].forEach((k) => __bh.heli.switch(k, 0)), 1)`);
     await app.waitFor("__bh.camera.heliNow().mode === 'off'", 20_000);
     await Bun.sleep(700);
@@ -156,9 +166,8 @@ describe.skipIf(!E2E)("the H145's cockpit", () => {
     expect(lit[0]).toBe(0);
     expect(lit[1]).toBe(0);
     expect(lit[2]).toBeGreaterThan(1000);
-    await app.js(
-      `(["battery", "generator1", "generator2"].forEach((k) => __bh.heli.switch(k, 1)), __bh.heli.mode("gtc"), __bh.heli.air({ lat: 45.905, lon: 6.86, h: 2600, hdg: 330, speed: 45 }), 1)`,
-    );
+    await app.js(`(["battery", "generator1", "generator2"].forEach((k) => __bh.heli.switch(k, 1)), __bh.heli.mode("gtc"), ${HIGH}, 1)`);
+    await whole();
     await app.stepDone("un seul instrument allumé");
   }, 120_000);
 
@@ -171,6 +180,7 @@ describe.skipIf(!E2E)("the H145's cockpit", () => {
     await look(-45, 62, 62);
     await app.shot(`${OUT}/night-overhead.png`);
     expect(await app.js<number>("__bh.heliDeck.props['heli/light']")).toBeGreaterThan(0.3);
+    await whole();
     await app.stepDone("légendes allumées");
     expect(app.cdp.errors).toEqual([]);
   }, 120_000);

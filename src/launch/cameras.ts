@@ -83,9 +83,11 @@ const air =
   (s, age) => {
     const c = on(s, MIDDLE);
     const up = upAt(c);
-    // (its way over the ground: the nose's own, else its belly's — climbing straight up)
-    const n = add(s.ax[2]!, up, -dot(s.ax[2]!, up));
-    const ahead = unit(len(n) > 0.15 ? n : add(s.ax[1]!, up, -dot(s.ax[1]!, up)));
+    // (its way over the ground: the nose's own, its belly's climbing straight up; from the one to the other little by little as it leans
+    // over — at one stroke, the camera leapt round the vehicle eight tenths of a second into its shot: ATLANTIS, 28 Dec 2026)
+    const flat = (a: V3) => add(a, up, -dot(a, up));
+    const nose = flat(s.ax[2]!);
+    const ahead = unit(mix(unit(flat(s.ax[1]!)), unit(nose), ease((len(nose) - 0.1) / 0.4)));
     const right = cross(ahead, up);
     const y = (yaw + drift * age) * D,
       p = pitch * D;

@@ -808,7 +808,15 @@ already going (they end on their own; their logs stay in `remote-results/dash/`)
   plain test on the real code too; the bench says whether it does.
 - The mutation bench (`scripts/mutate.ts`) snapshots each file when it makes the mutants. Before 8 Dec 2026 it re-read the
   file at each mutant, so an edit during a run shifted the later mutants of that file: 9 false survivors.
-- **The CI runs the unit suite in four parts** (`--shard=1/4`…), one after the other. A `--parallel` worker keeps memory from
+- **The CI runs the unit suite on eight machines** (27 Dec 2026, the job « tests » of `pages.yml`): `bun scripts/test-parts.ts k/8`
+  deals the files by their time (`docs/progress/verification/test-times.json`; a file not in it counts half a second, so a new
+  test needs nothing). On one machine, 173 min of tests took 56 min before each deployment; on eight, 14 min for the slowest
+  (run 52148266666, 17 min from the push to the site). When the parts drift apart, read the
+  times again from a run: `gh run download <run> -p 'junit-*' -D <dir>` then `bun scripts/test-parts.ts --learn <dir>`.
+- **The aircraft's explorer runs in four processes** (`tests/verify/flight-explore-parts.ts`): its worlds, its flights to their end
+  and its probes do not know each other. 141 s on the M1 Max alone, 775 s before among the others, the same edges and causes. In one
+  process it was cut at its 30 min on a slow runner on 27 Dec 2026 (run 52132394882), nothing found.
+- **Before that, the CI ran the suite in four parts** (`--shard=1/4`…), one after the other. A `--parallel` worker keeps memory from
   file to file: with four workers the whole suite peaks at 17.4 GB on the M1 Max (14.3 GB before the sound's lot), and the runner
   killed it twice on 23 Dec 2026 (exit 143, « worker crashed: SIGKILL », no failed test). In four parts, new workers each: 9.4 GB,
   the same 5 324 tests, 37 min instead of 31. A `Bun.gc(true)` between files changed nothing.

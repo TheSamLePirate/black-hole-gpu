@@ -91,6 +91,7 @@ describe("taken", () => {
     api.fly("h145");
     // (its ground in: nothing said of waiting for it)
     expect(run.msgs).not.toContain(t("The helicopter waits for the ground to load"));
+    const home = api.state()!;
     api.air({ lat: EDWARDS.lat + 0.004, lon: EDWARDS.lon, h: 1500, hdg: 90, speed: 45 });
     run.fly(0.5);
     const a = api.state()!;
@@ -102,9 +103,11 @@ describe("taken", () => {
     expect(Math.abs(b.heading - a.heading)).toBeLessThan(1);
     expect(Math.hypot(b.lat - a.lat, b.lon - a.lon) * 111_000).toBeLessThan(5);
     expect(viewOff(run)).toBeLessThan(1.6);
-    // (on the ground: on the ground)
+    // (set down again where the first one took off, not under where they changed; on the ground: on the ground)
     api.relaunch();
     const g = api.state()!;
+    expect(g.onGround).toBe(true);
+    expect(Math.hypot(g.lat - home.lat, g.lon - home.lon) * 111_000).toBeLessThan(2);
     expect(api.fly("h145")).toBeNull();
     const h = api.state()!;
     expect([h.machine, h.onGround]).toEqual(["h145", true]);

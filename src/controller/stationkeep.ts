@@ -24,8 +24,9 @@ export const KEEP = { reach: 5000, away: 30, vmax: 1, brake: 0.02, warp: 10, max
 
 declare module "../controls" {
   interface CameraController {
-    /** station keeping: what it holds against, the held offset on the target's LVLH axes (radial, along, across) [m] */
-    keepRun?: { target: DockTarget; title: string; frame: "body" | "lvlh"; at: Vec3 } | null;
+    /** station keeping: what it holds against, the held offset on the target's LVLH axes (radial, along, across) [m];
+     *  `out`: backing off after an undocking, along this way of the same axes */
+    keepRun?: { target: DockTarget; title: string; frame: "body" | "lvlh"; at: Vec3; out?: Vec3 } | null;
     /** an undocking's backing off asked: the held point that far further out [m] */
     keepAway?: number;
     keepWant: typeof keepWant;
@@ -35,6 +36,17 @@ declare module "../controls" {
     rendezvousStart: typeof rendezvousStart;
     inApproachEllipsoid: typeof inApproachEllipsoid;
   }
+}
+
+/** Backing off after an undocking: `gap` what is left to the held point, `out` the port's way, both on the same axes. Off slowly — a
+ *  tenth of a metre a second at the port, faster as it clears —, its line held: the velocity asked [m/s]. Pure. */
+export function backOff(gap: Vec3, out: Vec3): Vec3 {
+  const left = dot3(gap, out);
+  const side = lin(gap, 1, out, -left);
+  const gone = Math.max(KEEP.away - left, 0);
+  const along = left > 0 ? Math.min(keepSpeed(left), 0.1 + 0.08 * gone) : 0.1 * left;
+  const s = Math.hypot(...side);
+  return lin(out, along, side, s > 0 ? Math.min(0.3 * s, 0.2) / s : 0);
 }
 
 /** The target's orbital frame (radial out, along the track, across — the orbit's normal) about its sphere's body, and
@@ -115,6 +127,8 @@ function keepKey(this: CameraController): string {
   if ((this.docked || fleet.links.some((l) => l.a === me || l.b === me)) && !this.netDocked) {
     this.undock();
     this.keepAway = KEEP.away;
+    // (the Shuttle: turning with the station as it leaves)
+    this.shuttleProp.dap.lvlh = true;
     this.keepRun = null;
     if (this.pilot.auto !== "keep") this.pilot.setAuto("keep");
     return tf("Undocked — backing off {0} m, then holding", KEEP.away);
@@ -205,15 +219,17 @@ function keepWant(
     const frame = (Math.hypot(...g0.om) / M_SECONDS) * (180 / Math.PI) < KEEP_SPIN_MAX ? "body" : "lvlh";
     const F = keepFrame(frame, g0, ourState(nav.ref, t0));
     let rho = lin(sub3(nav.X, g0.tgt.X), M_METRES, nav.X, 0);
-    // (after an undocking: the held point further out along the line from the target's centre)
+    // (after an undocking: the held point straight out along the port's axis — on the line from the target's centre, the Shuttle, its
+    // own middle 32 m under its ring, slid 35° aside and wedged its ring in the station's: 27 Dec 2026)
+    const off = this.keepAway;
     if (this.keepAway) {
-      const rl = Math.hypot(...rho);
-      if (rl > 0) rho = lin(rho, (rl + this.keepAway) / rl, rho, 0);
+      rho = lin(rho, 1, g0.a, this.keepAway);
       this.keepAway = 0;
     }
     const title =
       g0.target === "iss" ? "ISS" : isNetTarget(g0.target) ? BODY_NAMES[g0.target as Body] : VESSELS[g0.target as VesselId].name;
     this.keepRun = { target: g0.target, title, frame, at: [dot3(rho, F.ax[0]), dot3(rho, F.ax[1]), dot3(rho, F.ax[2])] };
+    if (off) this.keepRun.out = [dot3(g0.a, F.ax[0]), dot3(g0.a, F.ax[1]), dot3(g0.a, F.ax[2])];
     this.onPilotMessage?.(tf("Station keeping · {0} · {1} m", title, Math.round(Math.hypot(...rho))));
   }
   const K = this.keepRun;
@@ -227,7 +243,12 @@ function keepWant(
   const gap = lin(sub3(P, nav.X), M_METRES, P, 0);
   const d = Math.hypot(...gap);
   const sp = keepSpeed(d);
-  const want: Vec3 = d > 1e-6 ? lin(gap, sp / d, gap, 0) : [0, 0, 0];
+  if (K.out && d < 1) K.out = undefined;
+  const want: Vec3 = K.out
+    ? backOff(gap, lin(lin(F.ax[0], K.out[0], F.ax[1], K.out[1]), 1, F.ax[2], K.out[2]))
+    : d > 1e-6
+      ? lin(gap, sp / d, gap, 0)
+      : [0, 0, 0];
   const ff = lin(sub3(gravityHome(g.tgt.X, t0).acc, gravityHome(nav.X, t0).acc), 1, cross(F.w, cross(F.w, rhoA)), 1);
   this.hubNote = { off: d, drift: Math.hypot(...sub3(nav.V, Vp)) * C_MPS, name: K.title };
   // (the warp no higher than ×10: the thrusters' corrections follow)

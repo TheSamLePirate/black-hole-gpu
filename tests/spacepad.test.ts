@@ -161,6 +161,28 @@ test("the spacecraft's wheel: its eleven sectors; the nine holds; each craft its
   expect(said).toEqual(["hold:normal", "assist:beginner", "vessel:lander"]);
 });
 
+test("the Shuttle's wheel: its whole flights first, its own three under one, few enough to read", () => {
+  const said: string[] = [];
+  const acts = new Proxy({} as SpaceWheelActions, { get: (_, k) => (x: unknown) => void said.push(`${String(k)}:${String(x)}`) });
+  const prop = { engines: "both", dap: { set: "A", jets: "pri" }, mode: "lvlh", fwd: false };
+  const now = { plan: "home", say: "The entry" };
+  const shuttle = { bay: false, brake: false, chute: false, prop, pad: { on: null }, arm: { stowed: true, out: 0 } } as never as object;
+  const at = (itself: unknown) => spaceWheel(state({ vessel: "shuttle", shuttle: { ...shuttle, itself } as never }), acts);
+  const R = at({ plans: ["iss", "home"], now: null });
+  expect(labels(R).slice(0, 2)).toEqual(["All by itself", "SAS"]);
+  expect(R.length).toBeLessThanOrEqual(13);
+  expect(labels(sub(R, "Shuttle"))).toEqual(["Propulsion", "Launch pad", "Robot arm"]);
+  expect(labels(sub(R, "All by itself"))).toEqual(["To the ISS", "Home, on a runway"]);
+  sub(R, "All by itself")[1]!.run!();
+  sub(sub(R, "Shuttle"), "Propulsion").find((x) => x.label.en === "Empty the forward thrusters")!.run!();
+  const on = at({ plans: ["home"], now });
+  expect([on[0]!.on, labels(sub(on, "All by itself"))]).toEqual([true, ["Home, on a runway", "Stop"]]);
+  sub(on, "All by itself")[1]!.run!();
+  expect(said).toEqual(["itself:home", "shuttleFwd:true", "itself:null"]);
+  // (nothing it could fly by itself: no sector)
+  expect(labels(at({ plans: [], now: null }))[0]).toBe("SAS");
+});
+
 test("the HOTAS's 6-DOF: a standard pad's docking layout; a throttle's rocker the RCS's forward–back", () => {
   const dev = (o: Partial<DeviceSnapshot>): DeviceSnapshot => ({
     model: "045e:0b13",

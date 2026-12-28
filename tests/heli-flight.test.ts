@@ -35,9 +35,16 @@ describe("the hands-on hover (« gtc »)", () => {
   });
   test("the lever up: it climbs; let go: its place, its height and its heading are held within 0.6 m and 2°", () => {
     fly(3);
-    fly(4, { climb: 1 });
-    expect(up()).toBeGreaterThan(8);
+    // (off the ground gently, then faster: let go, it stops within a metre and a half; its rotor never slowed)
+    let least = 9;
+    fly(4, { climb: 1 }, () => {
+      least = Math.min(least, F.out!.nr);
+    });
+    expect(up()).toBeGreaterThan(4.5);
+    expect(least).toBeGreaterThan(0.975);
+    const at = up();
     fly(9);
+    expect(up() - at).toBeWithin(0, 1.8);
     const a = F.sensed();
     expect([!!F.afcs.place, F.afcs.height !== null, F.afcs.heading !== null]).toEqual([true, true, true]);
     fly(20, {}, () => {

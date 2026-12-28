@@ -351,6 +351,7 @@ export const CONTROLS_CLASS_INTERNAL: Record<string, PillarOwner> = {
   entryResume: "sim-graph",
   heightGoal: "sim-graph",
   toStation: "sim-graph",
+  shuttleAuto: "sim-graph",
   onceHome: "sim-graph",
   runwayCache: "sim-graph",
   manualFix: "sim-graph",
@@ -401,6 +402,7 @@ export const UI_ROOT_OWNERS: Record<string, PillarOwner> = {
   "characterhud.ts": "ui-graph",
   "padcard.ts": "ui-graph",
   "armcard.ts": "ui-graph",
+  "autostrip.ts": "ui-graph",
   "charts-page.ts": "ui-graph",
   "clock.ts": "ui-graph",
   "cockpit-tip.ts": "ui-graph",
@@ -514,6 +516,7 @@ export const UI_ROOT_OWNERS: Record<string, PillarOwner> = {
   "weather-section.ts": "ui-graph",
   "weatherpanel.ts": "settings-graph",
   "wheel.ts": "maps-wheels-graph",
+  "heliwheel.ts": "maps-wheels-graph",
 };
 
 export const GAME_FILE_OWNERS: Record<string, PillarOwner> = {

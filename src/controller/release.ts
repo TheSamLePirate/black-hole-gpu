@@ -11,6 +11,7 @@ import { fleet } from "../fleet";
 import { t } from "../i18n";
 import { lessonFlying } from "./course";
 import { releaseGuidance } from "./guidance";
+import { alignRelease } from "./startrack";
 import { isAircraft } from "../vessels";
 
 declare module "../controls" {
@@ -28,6 +29,9 @@ function clearAircraftModes(this: CameraController): void {
   releaseGuidance(this);
   // (a lesson TARS flies ends with the jet left — ejected from, or another craft taken: V10's explorer found it flying on)
   if (lessonFlying(this)) this.courseOff();
+  // (the Shuttle's flight by itself: its plan ends with it left, or a new flight)
+  this.shuttleAuto = null;
+  this.shuttleProp.fwd = { arm: false, dump: false };
   this.a320To = null;
   this.a320Taxi = null;
   this.tank320 = null;
@@ -118,8 +122,18 @@ function releaseFlight(this: CameraController): string[] {
     this.padCount("hold");
     let_.push(t("the countdown"));
   }
+  // (the Shuttle flown whole by itself — controller/shuttleauto.ts —: its plan, before what it had engaged)
+  if (this.shuttleAuto) {
+    this.shuttleAuto = null;
+    let_.push(t("the whole flight by itself"));
+  }
+  if (this.shuttleProp.fwd.dump) {
+    this.shuttleFwd("off");
+    let_.push(t("the forward RCS dump"));
+  }
   // (the Shuttle's arm — controller/arm.ts —: its sequence, the approach to Hubble; what it holds stays held)
   if (this.armRelease()) let_.push(t("the robot arm"));
+  if (alignRelease(this)) let_.push(t("the star trackers' order"));
   if (this.spaceRecover) {
     this.spaceRecover = null;
     let_.push(t("recovery"));
