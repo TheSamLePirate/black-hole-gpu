@@ -8,12 +8,23 @@ import { WGS84_A, WGS84_F, geodeticNormal, geodeticToCart } from "../../../src/s
 import { type AirState, airProfile, apparentElevation, profileFor } from "../../../src/system/refraction-layered";
 import { liftOf } from "../../../src/system/refraction-lift";
 import { geoidDeg } from "../../../src/system/geoid-grid";
-import { loadHeights } from "../../../src/system/heights-file";
+import type { HeightMap } from "../../../src/system/heights-file";
+import { gunzipSync } from "node:zlib";
+import { readFileSync } from "node:fs";
 
-const GEOID = await loadHeights(
-  "geoid",
-  async () => new Response(await Bun.file(new URL("../../../assets/earth/geoid-egm2008-15.bin", import.meta.url)).arrayBuffer()),
-);
+// (lu d'un trait, sans `await` au niveau du module : sous `bun test --parallel`, le mode de la CI, un module qui attend est lu par
+// son test avant d'être fini — « Cannot access 'GARDE' before initialization », main rouge le 28 déc. 2026, vert sans --parallel.
+// Le même décodage que heights-file.ts loadHeights.)
+const GEOID: HeightMap = (() => {
+  const b = new Uint8Array(gunzipSync(readFileSync(new URL("../../../assets/earth/geoid-egm2008-15.bin", import.meta.url))));
+  const [magic, W, H] = new Uint32Array(b.buffer, 0, 3) as unknown as [number, number, number];
+  if (magic !== 0x31564c45) throw new Error("geoid : en-tête inattendu");
+  const n = W * H;
+  const map = new Int16Array(n);
+  for (let y = 0; y < H; y++)
+    for (let x = 0, o = y * W, v = 0; x < W; x++, o++) map[o] = v = v + (((b[16 + o]! | (b[16 + n + o]! << 8)) << 16) >> 16);
+  return { map, W, H };
+})();
 
 const D = Math.PI / 180;
 export interface Place {

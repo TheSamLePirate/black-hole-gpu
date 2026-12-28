@@ -63,10 +63,15 @@ async function binaries() {
   }
   return { out, lfs };
 }
-/** an LFS pointer's object size [bytes] (its "size" line) */
-async function lfsSize(sha: string) {
-  const m = /^size (\d+)$/m.exec(git("cat-file", "-p", sha));
-  return m ? Number(m[1]) : 0;
+/** the LFS pointers' object sizes [bytes] (their "size" lines), read by one git: one a pointer took 73 s for 2 000 of them beside
+ *  the pre-push's other checks (28 Dec 2026) */
+function lfsSizes(shas: string[]): number {
+  if (!shas.length) return 0;
+  const r = Bun.spawnSync(["git", "cat-file", "--batch"], { stdin: new TextEncoder().encode(`${shas.join("\n")}\n`) });
+  if (!r.success) throw new Error(`git cat-file --batch: ${r.stderr.toString()}`);
+  const sizes = [...r.stdout.toString().matchAll(/^size (\d+)$/gm)];
+  if (sizes.length !== shas.length) throw new Error(`git cat-file --batch: ${sizes.length} sizes for ${shas.length} LFS pointers`);
+  return sizes.reduce((a, m) => a + Number(m[1]), 0);
 }
 
 const head = await tree("HEAD");
@@ -80,8 +85,7 @@ if (total > MAX_TOTAL_MB * MB) {
   fail(`the tracked binaries exceed ${MAX_TOTAL_MB} MB — see docs/ASSETS.md`);
   failed = true;
 } else if (total > WARN_TOTAL_MB * MB) warn(`the tracked binaries pass ${WARN_TOTAL_MB} MB — see docs/ASSETS.md`);
-let lfsTotal = 0;
-for (const [path, b] of head) if (lfs.has(path)) lfsTotal += await lfsSize(b.sha);
+const lfsTotal = lfsSizes([...head].filter(([path]) => lfs.has(path)).map(([, b]) => b.sha));
 console.log(`check-repo-size: ${lfs.size} file(s) under Git LFS, ${mb(lfsTotal)} of objects`);
 if (lfsTotal > WARN_LFS_MB * MB) warn(`the LFS objects pass ${WARN_LFS_MB} MB — GitHub's LFS quotas, see docs/ASSETS.md`);
 

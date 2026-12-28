@@ -2,22 +2,23 @@
 // compiled by Chrome's WebGPU, the binaries' budget — run on the EXACT revision being pushed, not on the working
 // tree. Several sessions share this checkout: another session's unfinished file must neither fail nor pass a push
 // that does not contain it. Each pushed commit is checked out alone (a detached worktree in the temporary
-// directory, LFS left as pointers: none of these checks reads a binary's bytes), the checkout's node_modules lent.
+// directory, its LFS binaries cloned from the checkout's own store), the checkout's node_modules lent.
 //
 //   git push                                   (.githooks/pre-push runs it: git config core.hooksPath — bun run hooks)
 //   bun scripts/pre-push.ts --rev <sha>        (by hand: one revision, against origin/main)
 //   KERR_SKIP_CHECKS=1 git push                (an emergency: said aloud, the CI still judges)
 //   KERR_SKIP_PROOFS=1 git push                (the proofs' freshness only: an emergency, said aloud — the CI runs them)
 //
-// The unit tests are left to the CI (≈ 8 min on its runner, ≈ 35 min here); this gate is the ≈ 30 s that keeps the
-// CI from going red on format or types (36 red runs in a row, 4–8 November). Exit 1 on any failure, every failing
-// check's whole output printed. Since 9 Dec 2026 it also holds CLAUDE.md's « check:impact before the commit »: the explorers
+// The whole suite is left to the CI; the guards and the tests nearest to the change run here since 28 Dec 2026 (scripts/push-tests.ts:
+// half of the CI's 232 red runs of the six weeks before were a guard or Biome). Exit 1 on any failure, every failing check's whole
+// output printed, and their names on the last line. Since 9 Dec 2026 it also holds CLAUDE.md's « check:impact before the commit »: the explorers
 // the pushed commits touch must be proved on exactly that code (their inputs' digest in explore-last.json, passing —
 // scripts/explore.ts --fresh, ≈ 0.2 s) — and the proofs' map must hold (scripts/proof-map.ts --check).
 import { $ } from "bun";
-import { existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { LAB_DIR } from "./lib/chrome-lock";
 
 const ZERO = /^0+$/;
 /** the checkout this script lives in: its node_modules are lent to the revision's worktree */
@@ -85,6 +86,43 @@ async function run(c: Check, cwd: string) {
  * import attributes) and failed every push with parse errors (10 Nov) — and a pre-push hook must not run downloaded code */
 const BIN = (tool: string) => join(HOME, "node_modules", ".bin", tool);
 
+/** The revision's LFS binaries put in its worktree, cloned from the checkout's store (no byte copied on APFS): the tests read them. */
+function lendBinaries(wt: string): { lent: number; missing: string[] } {
+  // (Bun.spawnSync: Bun.$'s buffered commands sometimes never end beside other processes)
+  const git = (...args: string[]) => {
+    const r = Bun.spawnSync(["git", ...args], { cwd: wt });
+    if (!r.success) throw new Error(`git ${args.join(" ")}: ${r.stderr.toString()}`);
+    return r.stdout.toString();
+  };
+  const store = join(git("rev-parse", "--path-format=absolute", "--git-common-dir").trim(), "lfs", "objects");
+  const missing: string[] = [];
+  let lent = 0;
+  for (const line of git("lfs", "ls-files", "--long").split("\n")) {
+    const m = /^([0-9a-f]{64}) [*-] (.+)$/.exec(line);
+    if (!m) continue;
+    const from = join(store, m[1]!.slice(0, 2), m[1]!.slice(2, 4), m[1]!);
+    if (!existsSync(from)) missing.push(m[2]!);
+    else {
+      copyFileSync(from, join(wt, m[2]!), constants.COPYFILE_FICLONE);
+      lent++;
+    }
+  }
+  return { lent, missing };
+}
+
+/** what tsc knew after the last push that passed (tsconfig.json: incremental — it re-checks what changed, 5 to 15 s for 30; the CI
+ *  starts from nothing): lent to the worktree, kept again when it passes */
+const TSC = join(LAB_DIR, "pre-push.tsbuildinfo");
+const keepTsc = (wt: string) => {
+  if (!existsSync(join(wt, ".tsbuildinfo"))) return;
+  mkdirSync(LAB_DIR, { recursive: true });
+  copyFileSync(join(wt, ".tsbuildinfo"), `${TSC}.${process.pid}`);
+  renameSync(`${TSC}.${process.pid}`, TSC);
+};
+
+/** the checks that failed: their names, for the hook's last line */
+const refusedBy: string[] = [];
+
 async function checkRevision(sha: string, base: string | undefined): Promise<boolean> {
   for (const tool of ["biome", "tsc"])
     if (!existsSync(BIN(tool))) {
@@ -104,6 +142,12 @@ async function checkRevision(sha: string, base: string | undefined): Promise<boo
     const results = [first];
     if (first.code === 0) {
       const sizeArgs = base ? ["--base", base] : [];
+      const lent = lendBinaries(wt);
+      if (existsSync(TSC)) copyFileSync(TSC, join(wt, ".tsbuildinfo"));
+      if (lent.missing.length)
+        console.log(
+          `pre-push: ! ${lent.missing.length} LFS binaries not in this checkout (git lfs pull): ${lent.missing.slice(0, 3).join(", ")}…`,
+        );
       results.push(
         ...(await Promise.all([
           run({ name: "tsc", cmd: [BIN("tsc"), "--noEmit"] }, wt),
@@ -123,15 +167,21 @@ async function checkRevision(sha: string, base: string | undefined): Promise<boo
           ...(existsSync(join(wt, "scripts/proof-map.ts"))
             ? [run({ name: "proof-map", cmd: ["bun", "scripts/proof-map.ts", "--check"] }, wt)]
             : []),
+          // (the CI's most frequent reds: its guards, and the unit tests nearest to the change, in its own mode)
+          ...(existsSync(join(wt, "scripts/push-tests.ts"))
+            ? [run({ name: "tests", cmd: ["bun", "scripts/push-tests.ts", ...(base ? ["--base", base] : ["--guards"])] }, wt)]
+            : []),
         ])),
       );
     }
+    if (results.some((r) => r.name === "tsc" && r.code === 0)) keepTsc(wt);
     let ok = true;
     for (const r of results) {
       const verdict = r.code === 0 ? "✓" : "✗";
       console.log(`pre-push: ${verdict} ${r.name} (${r.s.toFixed(1)} s)`);
       if (r.code !== 0) {
         ok = false;
+        refusedBy.push(r.name);
         console.log(`----- ${r.name} on ${short}: whole output -----\n${r.out.trimEnd()}\n----- end of ${r.name} -----`);
       }
       // (check-wgsl passes without a WebGPU adapter: say it, nothing was compiled — QA-26)
@@ -162,9 +212,10 @@ async function main() {
   if (!revs.length) return 0;
   let ok = true;
   for (const r of revs) ok = (await checkRevision(r.sha, r.base)) && ok;
+  // (one line, the last: 60 of 91 refusals were read through `tail`, the failing check cut off, the push run again to see it)
   if (!ok)
     console.log(
-      "pre-push: push refused. Fix and commit, then push again (bunx biome check --write . formats; KERR_SKIP_CHECKS=1 only in an emergency).",
+      `pre-push: PUSH REFUSED by ${refusedBy.join(", ") || "a missing tool"} — its output is above, between ----- lines (Biome: bunx biome check --write .; KERR_SKIP_CHECKS=1 only in an emergency)`,
     );
   return ok ? 0 : 1;
 }

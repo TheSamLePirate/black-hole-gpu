@@ -18,9 +18,18 @@ const FILE = new URL("./kernel-budget.json", import.meta.url).pathname;
 const MARGIN = 1.1;
 
 const src = tracerSource();
+// (each kernel's model made once: its size, then each guard's copies — 92 s of this file's 93 were the same models made again)
+const models = new Map<string, InlineModel>();
+const modelOf = (source: string, p: (typeof PROFILES)[number], entry: (typeof PROFILES)[number]["entries"][number]) => {
+  if (source !== src) return new InlineModel(source, profileConstants(p, entry));
+  const id = `${p.id} ${entry} ${!!p.quality}`;
+  let m = models.get(id);
+  if (!m) models.set(id, (m = new InlineModel(src, profileConstants(p, entry))));
+  return m;
+};
 const sizes = PROFILES.flatMap((p) =>
   p.entries.map((entry) => {
-    const m = new InlineModel(src, profileConstants(p, entry));
+    const m = modelOf(src, p, entry);
     return { id: `${p.id} ${entry}`, inlined: m.size(tracerEntryPoint(entry)).inlined };
   }),
 );
@@ -52,7 +61,7 @@ const copiesOf = (source: string, fn: string, only?: string) =>
     p.entries
       .filter((e) => !only || e === "main")
       .map((entry) => {
-        const m = new InlineModel(source, profileConstants(p, entry));
+        const m = modelOf(source, p, entry);
         return { id: `${p.id} ${entry}`, copies: m.multipliers(tracerEntryPoint(entry)).find((x) => x.name === fn)?.copies ?? 0 };
       }),
   );
@@ -87,7 +96,7 @@ const copiesIn = (source: string, fn: string, ids: string[], entries: string[]) 
     p.entries
       .filter((e) => entries.includes(e))
       .map((entry) => {
-        const m = new InlineModel(source, profileConstants(p, entry));
+        const m = modelOf(source, p, entry);
         return { id: `${p.id} ${entry}`, copies: m.multipliers(tracerEntryPoint(entry)).find((x) => x.name === fn)?.copies ?? 0 };
       }),
   );

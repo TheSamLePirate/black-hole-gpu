@@ -28,6 +28,8 @@
     "check:impact": "bun scripts/explore.ts --impact",
     "check:forest": "bun scripts/check-forest.ts",
     "check:push": "bun scripts/pre-push.ts --rev HEAD",
+    "check:tests": "bun scripts/push-tests.ts --base origin/main",
+    "check:guards": "bun scripts/push-tests.ts --guards",
     "hooks": "git config core.hooksPath \"$(git rev-parse --show-toplevel)/.githooks\"",
     "check:size": "bun scripts/check-repo-size.ts --base origin/main",
     "e2e": "bun scripts/e2e.ts",

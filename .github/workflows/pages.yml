@@ -225,17 +225,35 @@ jobs:
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-      - name: Verify and build the exact main revision
+      # (a step a check, so that the run's page names the one that failed: until 28 Dec 2026 they were one step, « Verify and build »,
+      # 216 of 232 red runs under the same name. The cheapest and the most frequent red first.)
+      - name: Install
+        if: steps.built.outputs.cache-hit != 'true'
+        run: bun install --frozen-lockfile
+      - name: Format and lint (Biome)
+        if: steps.built.outputs.cache-hit != 'true'
+        run: bunx biome ci .
+      - name: Guards (inventories, dictionaries, catalogues)
+        if: steps.built.outputs.cache-hit != 'true'
+        run: bun scripts/push-tests.ts --guards
+      - name: Types
+        if: steps.built.outputs.cache-hit != 'true'
+        run: bun run typecheck
+      - name: Binaries' budget
+        if: steps.built.outputs.cache-hit != 'true'
+        run: bun scripts/check-repo-size.ts --base HEAD^1
+      - name: Shaders compiled by Chrome
+        if: steps.built.outputs.cache-hit != 'true'
+        run: bun scripts/check-wgsl.ts
+      - name: The forests' tracer against its twin
+        if: steps.built.outputs.cache-hit != 'true'
+        run: bun scripts/check-forest.ts --rays 2000
+      - name: A320 systems CPU budget, alone on its machine
+        if: steps.built.outputs.cache-hit != 'true'
+        run: A320_SYSTEMS_PERF=1 bun test tests/a320-systems.test.ts -t "6 000 frames"
+      - name: Build the site
         if: steps.built.outputs.cache-hit != 'true'
         run: |
-          bun install --frozen-lockfile
-          bun run typecheck
-          bunx biome ci .
-          bun scripts/check-repo-size.ts --base HEAD^1
-          bun scripts/check-wgsl.ts
-          bun scripts/check-forest.ts --rays 2000
-          # (a CPU budget, measured alone on its machine)
-          A320_SYSTEMS_PERF=1 bun test tests/a320-systems.test.ts -t "6 000 frames"
           bun run build:pages
           tar -cf site-main.tar -C _site .
       # (the built site opened in a browser before it ships — audit QA-02: none was. A gate up to the renderer made — the shaders
