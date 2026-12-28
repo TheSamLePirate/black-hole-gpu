@@ -1391,7 +1391,7 @@ player's click alone, on its screen in Settings › Controls: no verb here does 
 Settings: `pupitre` (a board already allowed taken up by itself, off), `pupitreBright` (1…100 %, 16), `pupitreAutoLight`, `pupitreTilt` (the board
 tilted flies while a finger is on A7, off), `pupitreSound` (off). `state.stick`: `{ pitch, roll }` while it flies, else null.
 
-*Used in:* `tests/e2e/pupitre.e2e.test.ts`.
+*Used in:* `tests/e2e/pupitre.e2e.test.ts`, `tests/e2e/pupitre-modes.e2e.test.ts`.
 
 ### `__bh.lighthouses` → object
 
