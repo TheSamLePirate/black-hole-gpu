@@ -8,7 +8,7 @@ import { checkArgs, type Args, type Param } from "../ai/tool-schema";
 import { type Units, unitsOf } from "../ui/unitsys";
 
 /** the families a pilot opens (the instruments' `caps`): what can be done now, on this craft, in this mode */
-export const FAMILIES = ["nav", "config", "jet", "space", "weapons", "game"] as const;
+export const FAMILIES = ["nav", "config", "jet", "space", "weapons", "game", "heli", "drone", "shuttle"] as const;
 export type Family = (typeof FAMILIES)[number];
 
 /** an act's words, its figures in the units of who reads them (the pilot's settings, the console's switch) */
@@ -65,6 +65,14 @@ export const SYS_NAMES: Record<string, { fr: string; en: string }> = {
   bus: { fr: "court-circuit du bus", en: "bus short" },
   o2Leak: { fr: "fuite d'oxygène", en: "oxygen leak" },
   scrubber: { fr: "épurateur", en: "scrubber" },
+  // (the Space Shuttle's — until 28 Dec 2026 shown on the console and refused by the acts' schema)
+  fuelCell: { fr: "pile à combustible", en: "fuel cell" },
+  apu: { fr: "APU", en: "APU" },
+  freon: { fr: "pompe de fréon", en: "Freon pump" },
+  cabinLeak: { fr: "fuite de la cabine", en: "cabin leak" },
+  avFire: { fr: "feu avionique", en: "avionics fire" },
+  gpc: { fr: "calculateur", en: "computer" },
+  gpcSet: { fr: "calculateurs primaires", en: "primary computers" },
 };
 export const HOLD_FR: Record<string, string> = {
   prograde: "prograde",
@@ -185,11 +193,19 @@ export const CREW_TOOLS = [
   "plan_mission",
   // (H7: a winchman aboard — the hoist, the hook, the searchlight, the floats, its autopilot, its exercises; never its sticks)
   "helicopter",
+  // (a drone's switches and races, the Shuttle's pad, its flights by itself, its arm, its televisions, the school — never a stick)
+  "drone",
+  "launch_pad",
+  "shuttle_by_itself",
+  "robot_arm",
+  "shuttle_television",
+  "lesson",
 ] as const;
 
 /** The catalogue: every act a crew may ask. Nothing here flies the craft by hand. */
 export const ACTS = {
-  "cfg.ack": { fam: "config", say: () => ({ fr: "alarme acquittée", en: "master caution silenced" }) },
+  // (every craft has alarms: the helicopter's, the drone's too)
+  "cfg.ack": { fam: "game", say: () => ({ fr: "alarme acquittée", en: "master caution silenced" }) },
   // the configuration: what a copilot sets on the pilot's call
   "cfg.gear": {
     fam: "config",
@@ -653,7 +669,7 @@ export const ACTS = {
   "sys.step": {
     fam: "space",
     params: {
-      kind: { type: "string", enum: ["engine", "rcsStuck", "gyro", "bus", "o2Leak", "scrubber"] },
+      kind: { type: "string", enum: Object.keys(SYS_NAMES) },
       step: { type: "number", minimum: 0, maximum: 11, integer: true },
       on: { type: "boolean" },
     },
@@ -665,7 +681,7 @@ export const ACTS = {
   },
   "sys.fix": {
     fam: "space",
-    params: { kind: { type: "string", enum: ["engine", "rcsStuck", "gyro", "bus", "o2Leak", "scrubber"] } },
+    params: { kind: { type: "string", enum: Object.keys(SYS_NAMES) } },
     required: ["kind"],
     say: (a) => ({
       fr: `action de panne : ${SYS_NAMES[String(a.kind)]?.fr ?? a.kind}`,

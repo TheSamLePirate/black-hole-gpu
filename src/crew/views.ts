@@ -424,16 +424,7 @@ export class CrewViews {
     this.onInspect();
   }
   private contentHeight() {
-    if (this.view === "schematic")
-      return Math.max(
-        this.H,
-        systemsHeight(
-          this.W - 16,
-          (this.model.own()?.snapshot?.aar ? 9 : 8) +
-            (this.model.own()?.snapshot?.drone ? 1 : 0) +
-            (this.model.own()?.snapshot?.jsys?.a320 ? 2 : 0),
-        ) + 16,
-      );
+    if (this.view === "schematic") return Math.max(this.H, systemsHeight(this.pen, this.W - 16, this.scene(false)) + 16);
     if (this.view === "plan") return planHeight(this.scene(false), this.W - 16, this.H - 16) + 16;
     return this.H;
   }
@@ -570,7 +561,7 @@ export class CrewViews {
     }
     let animate = this.easing;
     const p = this.pen;
-    const blink = !!sc.snap?.warn?.length;
+    const blink = !!(sc.snap?.warn?.length || sc.snap?.alerts?.length);
     switch (this.view) {
       case "dash":
         this.dash(r, sc);

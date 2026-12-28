@@ -69,6 +69,14 @@ export class CommandDeck {
   wheel: WheelNode[] | null = null;
   fleet: FleetRow[] | null = null;
   settings: SettingRow[] | null = null;
+  /** the pages open to the craft followed: the fleet's and the aircraft's an aeroplane's alone (docs/PLAN-CREW-TOUS-APPAREILS.md L1) */
+  private plane = true;
+  setPlane(on: boolean) {
+    if (on === this.plane) return;
+    this.plane = on;
+    if (!on && (this.tab === "fleet" || this.tab === "aircraft")) this.setTab("wheel");
+    else this.renderTabs();
+  }
   /** the wheel's menu opened (its places from the root) */
   path: number[] = [];
   private of: number | null = null;
@@ -141,12 +149,14 @@ export class CommandDeck {
       ["tools", L("Outils", "Tools")],
     ];
     this.tabs.replaceChildren(
-      ...items.map(([k, t]) => {
-        const b = btn(t, "cmd-tab", () => this.setTab(k));
-        b.dataset.tab = k;
-        b.setAttribute("aria-pressed", String(this.tab === k));
-        return b;
-      }),
+      ...items
+        .filter(([k]) => this.plane || (k !== "fleet" && k !== "aircraft"))
+        .map(([k, t]) => {
+          const b = btn(t, "cmd-tab", () => this.setTab(k));
+          b.dataset.tab = k;
+          b.setAttribute("aria-pressed", String(this.tab === k));
+          return b;
+        }),
     );
   }
 

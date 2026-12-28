@@ -459,6 +459,8 @@ export const DOMAIN_MODULE_OWNERS: Record<string, PillarOwner> = {
   "src/net/graph/verify.ts": "net-graph",
   "src/net/inbound.ts": "net-graph",
   "src/net/index.ts": "net-graph",
+  "src/net/instruments-heli.ts": "net-graph",
+  "src/net/instruments-shape.ts": "net-graph",
   "src/net/instruments-space.ts": "net-graph",
   "src/net/instruments.ts": "net-graph",
   "src/net/lever-guard.ts": "net-graph",

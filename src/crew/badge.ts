@@ -24,6 +24,12 @@ export function stationWhere(
           : L("sol", "ground");
 }
 
+const KIND: Record<Exclude<CrewProfile, "jet">, () => string> = {
+  space: () => L("VAISSEAU", "SPACECRAFT"),
+  heli: () => L("HÉLICOPTÈRE", "HELICOPTER"),
+  drone: () => "DRONE",
+};
+
 /** The badge's line: a jet's tactical console, a spacecraft's station and where it is, none else. */
 export function profileBadge(
   profile: CrewProfile | null,
@@ -35,7 +41,7 @@ export function profileBadge(
 ): string {
   return profile === "jet"
     ? `${craftName ?? "F-35"} · ${call || L("TACTIQUE", "TACTICAL")}${phase ? ` · ${phase.name}${phase.auto ? "" : ` (${L("MANUEL", "MANUAL")})`}` : ""}`.toUpperCase()
-    : profile === "space"
-      ? `${L("VAISSEAU", "SPACECRAFT")} · ${craftName ?? ""} — ${call} · ${where}`.toUpperCase()
+    : profile
+      ? `${KIND[profile]()} · ${craftName ?? ""} — ${call} · ${where}`.toUpperCase()
       : "";
 }

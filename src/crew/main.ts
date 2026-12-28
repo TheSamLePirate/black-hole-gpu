@@ -20,6 +20,8 @@ import { sensorWords } from "./draw/lvlh";
 import { bodyName } from "./draw/orbit";
 import { linkFor, Outbox, type Station, type StationId, STATIONS, stationOf } from "./station";
 import { checklistOf } from "./checklists";
+import { alertsShown } from "./alerts";
+import { panelOf } from "./panel";
 import { craftTiles, craftViews, type CrewProfile, profileOf, type TileKey, viewIn } from "./profile";
 import { type FlightPhase, phaseOf, phaseView, postViews } from "./post";
 import { tileValue } from "./tile-value";
@@ -619,6 +621,9 @@ function controls() {
     );
     clear.dataset.act = "nav.clear";
     bar.append(add, cruise, actButton(L("Procédures", "Procedures"), "nav.procedures", {}, "plan-procedures"), clear);
+  } else if (v === "schematic" && profile !== "jet") {
+    // (a helicopter, a drone: no gear, no flap, no brake of an aeroplane's)
+    bar.append(actButton(L("Acquitter l’alarme", "Silence the alarm"), "cfg.ack", {}, "ack-systems"));
   } else if (v === "schematic") {
     // the configuration (PLAN-CREW-ACTIONS A1): what a copilot sets — every switch lit as the pilot's craft is
     const sys = () => snapNow()?.sys;
@@ -723,12 +728,12 @@ function setView(view: CrewView) {
     "rel",
     "ground",
     "descent",
+    "command",
   ].includes(view);
   if (view === "system") views.map3d.ahead = 0;
   // (the spacecraft's flight computer under every view of its console — K6: each station acts from its own)
   // (the aircraft's MCP or FCU under its flight views — CK2: the ND and the approach too, where the copilot sets the plan's guidance and arms
   // the approach)
-  mcp.hidden = profile !== "space" && !["pfd", "dash", "radar", "air", "nd", "approach", "schematic"].includes(view);
   syncMcpKind();
   $("views").querySelector<HTMLElement>(`[data-view=${view}]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   controls();
@@ -793,6 +798,7 @@ function setProfile(p: CrewProfile) {
   profile = p;
   craftKey = key;
   document.body.dataset.profile = p;
+  deck.setPlane(p === "jet");
   syncBadge();
   $("views").replaceChildren();
   // (CK1 — an aircraft: the post's own views, in its order)
@@ -861,6 +867,12 @@ const TILES: Record<TileKey, { name: () => string; unit: (u: ReturnType<typeof u
   link: { name: () => L("Liaison", "Link"), unit: () => "" },
   hs: { name: () => L("Vitesse horiz.", "Horiz. speed"), unit: (u) => u.spdName.toLowerCase() },
   ring: { name: () => L("Anneau", "Ring"), unit: () => L("tr/min", "rpm") },
+  gs: { name: () => L("Vitesse sol", "Ground speed"), unit: (u) => u.spdName.toLowerCase() },
+  torque: { name: () => L("Couple", "Torque"), unit: () => "%" },
+  nr: { name: () => "Rotor", unit: () => "%" },
+  pack: { name: () => L("Batterie", "Battery"), unit: () => "%" },
+  home: { name: () => L("Décollage", "Home"), unit: () => "" },
+  armed: { name: () => "Mode", unit: () => "" },
 };
 function tiles(own: ReturnType<typeof model.own>) {
   const box = $("metrics");
@@ -888,12 +900,12 @@ function tiles(own: ReturnType<typeof model.own>) {
 /** the annunciator: the warnings red and blinking, the cautions amber */
 let alertKey = "";
 function alerts(own: ReturnType<typeof model.own>) {
-  const list = own && own.age < 3 ? (own.snapshot?.warn ?? []) : [];
-  const key = list.join("|");
+  const list = own && own.age < 3 ? alertsShown(own.snapshot) : [];
+  const key = JSON.stringify([lang(), list]);
   if (key === alertKey) return;
   alertKey = key;
   $("alerts").replaceChildren(
-    ...list.map((w) => el("span", w, `alert${/PULL|FLY|STALL|G-LOC|MISSILE|OVER|IMPACT|FAIL|BREAKAWAY/.test(w) ? " warning" : ""}`)),
+    ...list.map((a) => el("span", a.text, `alert${a.red ? " warning" : ""}`)),
     ...(list.length ? [actButton(L("Acquitter", "Silence"), "cfg.ack", {}, "ack-alarm")] : []),
   );
   syncActs();
@@ -1098,20 +1110,10 @@ function selector(key: "alt" | "hdg" | "spd", title: string) {
 }
 /** the MCP's kind follows the pilot's craft: an aircraft's autopilot, or a spacecraft's flight computer */
 function syncMcpKind() {
-  const fam = snapNow()?.caps?.fam ?? [];
-  // (the radar's: the weapons' panel, in the F-35 only)
-  if (views.view === "radar" || views.view === "air") mcp.hidden = !fam.includes("weapons");
-  if (mcp.hidden) return;
-  const kind =
-    views.view === "schematic" && !(fam.includes("space") && !fam.includes("jet"))
-      ? "jsys"
-      : views.view === "radar" || views.view === "air"
-        ? "arms"
-        : fam.includes("space") && !fam.includes("jet")
-          ? "space"
-          : snapNow()?.fcu
-            ? "a320"
-            : "jet";
+  // (the craft's own, by the view — panel.ts)
+  const kind = panelOf(profile, views.view, snapNow());
+  mcp.hidden = !kind;
+  if (!kind) return;
   // (the spacecraft's panel rebuilt for another station or craft — its pops' order, the Endurance's ring)
   const sig =
     kind === "space" ? `space:${station.id}:${snapNow()?.craft?.id ?? ""}:${!!snapNow()?.craft?.ring}:${!!snapNow()?.desc}` : kind;
@@ -2227,7 +2229,7 @@ function syncMessages() {
         `Liaison coupée (trou de ver) · ${outbox.waiting.length} message(s) enregistré(s)`,
         `Link cut (wormhole) · ${outbox.waiting.length} message(s) recorded`,
       )
-    : station.place === "ground" && link.delay > 0
+    : station.place === "ground" && link.delay >= 0.5
       ? L(
           `Délai lumière ${dur(link.delay)} aller · ${dur(2 * link.delay)} aller-retour`,
           `Light delay ${dur(link.delay)} one way · ${dur(2 * link.delay)} round trip`,
@@ -2350,7 +2352,7 @@ function refresh() {
           : own.age > 3
             ? L(`Position ancienne · ${Math.round(own.age)} s`, `Old position · ${Math.round(own.age)} s`)
             : own.snapshot
-              ? model.selected !== null && model.linkOf(model.selected).delay > 0
+              ? model.selected !== null && model.linkOf(model.selected).delay >= 0.5
                 ? L(
                     `Mesures du pilote · différées de ${dur(model.linkOf(model.selected).delay)} (lumière)`,
                     `The pilot's measures · ${dur(model.linkOf(model.selected).delay)} late (light)`,

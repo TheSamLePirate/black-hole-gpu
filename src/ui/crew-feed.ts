@@ -7,6 +7,8 @@ import type { DroneOsdState } from "./drone-osd";
 import type { RangerStatus } from "../game/status";
 import type { Info } from "./flighthud";
 import { crewSpace } from "./crew-space";
+import { crewAlerts } from "./crew-alerts";
+import { heliInstrument } from "./crew-heli";
 import { shownSpeed } from "./hud/model";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
 import { cartToGeodetic, flatteningOf } from "../system/ellipsoid";
@@ -17,7 +19,7 @@ import type { Family } from "../net/crewcmd";
 import { fleet } from "../fleet";
 import { sayResolved } from "../controller/approach";
 import { unitsFor } from "./unitsys";
-import { VESSELS } from "../vessels";
+import { isAircraft, isDroneCraft, isHeli, isLocalFlyer, isSpacecraft, VESSELS, type VesselId } from "../vessels";
 import { cruiseBurn } from "../f35/cruise";
 import { CARRIER } from "../game/carrier";
 import { enuAt } from "../controller/traffic";
@@ -53,7 +55,7 @@ const D = Math.PI / 180;
 
 /**
  * The crew's families open now (net/crewcmd.ts): the flight plan over the Earth; the configuration on a craft that
- * flies; the jet's autopilot in plane mode in the air, the spacecraft's out of it; the weapons in the F-35.
+ * flies; an aircraft's autopilot, a spacecraft's computer, a helicopter's, a drone's; the weapons in the F-35.
  */
 /** the point under the Sun on the body's own axes [°] (a direction: the globe's light, not a place on its figure) */
 function sunOver(body: string, t: number): InstrumentSnapshot["sun"] {
@@ -81,12 +83,23 @@ function armsOf(c: CameraController): NonNullable<InstrumentSnapshot["arms"]> {
 
 export function crewFamilies(c: CameraController): Family[] {
   const A = c.airInfo();
+  const id = fleet.active as VesselId;
   const out: Family[] = [];
-  if (c.geoNow()) out.push("nav");
-  if (VESSELS[fleet.active].flies) out.push("config");
-  if (A.inAir && A.mode === "plane") out.push("jet");
-  else if (!A.inAir || A.mode === "rocket") out.push("space");
-  if (fleet.active === "f35") out.push("weapons");
+  // (the flight plan: over the Earth, those that fly one — a drone has none)
+  if (c.geoNow() && !isDroneCraft(id)) out.push("nav");
+  if (VESSELS[id].flies) out.push("config");
+  // (an aeroplane's autopilot, on the ground too: its selectors are set there, and what it cannot do yet it says itself — before
+  // 28 Dec 2026 a parked F-35 opened a spacecraft's computer)
+  if (isAircraft(id)) out.push("jet");
+  if (isSpacecraft(id)) {
+    out.push("space");
+    // (the Ranger flying on its wings: its holds as an aeroplane's beside its computer — the Shuttle glides under its own)
+    if (id === "ranger" && A.inAir && A.mode === "plane") out.push("jet");
+  }
+  if (isHeli(id)) out.push("heli");
+  if (isDroneCraft(id)) out.push("drone");
+  if (id === "shuttle") out.push("shuttle");
+  if (id === "f35") out.push("weapons");
   // (the game's own actions — W10, « tout sauf le manche » —: open always, each tool saying itself what it cannot do now)
   out.push("game");
   return out;
@@ -97,8 +110,13 @@ const fin = (x: number | null | undefined) => (typeof x === "number" && Number.i
 function warnings(i: Info, status: RangerStatus | null, fuelKg: number | null, bingo: number | null): string[] {
   const w: string[] = [];
   const A = i.air;
+  // (a helicopter, a drone: their own alerts alone — ui/crew-alerts.ts —; before 28 Dec 2026 one standing on its skids was told
+  // « PULL UP »)
+  if (isLocalFlyer(i.vessel)) return w;
+  const down = !!(i.landed || i.surface?.landed);
   if (i.gcas?.flyUp) w.push("FLY UP");
-  if (Number.isFinite(i.terrainAhead) && i.terrainAhead < 12) w.push("PULL UP");
+  // (the Shuttle's final is flown at the ground, 20° down: no such call in it)
+  if (!down && i.vessel !== "shuttle" && Number.isFinite(i.terrainAhead) && i.terrainAhead < 12) w.push("PULL UP");
   else if (i.gcas?.near) w.push("TERRAIN");
   if (i.body.gloc) w.push("G-LOC");
   if (i.combat?.radar.missiles.some((m) => m.red)) w.push("MISSILE");
@@ -379,12 +397,16 @@ export function crewSnapshot(
   const b = solarBody(body);
   const path = i.ourPlan ?? i.ourFree;
   const ahead: InstrumentSnapshot["ahead"] = [];
-  const flying = !!(i.air?.inAir && i.air.mode !== "rocket" && g);
+  // (a helicopter, a drone under way too: its free fall, drawn before 28 Dec 2026, ended in an « IMPACT » 12 s ahead)
+  const local = isLocalFlyer(i.vessel);
+  const flying = local ? !!g && g.gs > 2 : !!(i.air?.inAir && i.air.mode !== "rocket" && g);
   if (flying && g) {
     // an aircraft's path ahead: its turn now carried on (the rate its bank gives at its speed), its climb, 3 minutes —
     // over the WGS84 ellipsoid a step at a time (the free-fall path is not what a wing flies)
     const bank = (c.attitudeNow() as { velBank?: number; bank?: number }).velBank ?? (c.attitudeNow() as { bank?: number }).bank ?? 0;
-    const rate = Math.max(-0.2, Math.min(0.2, (9.80665 * Math.tan(bank)) / Math.max(g.gs, 30)));
+    // (slow or hovering, a helicopter's bank is its way sideways, not a turn)
+    const turns = !local || (isHeli(i.vessel) && g.gs > 20);
+    const rate = turns ? Math.max(-0.2, Math.min(0.2, (9.80665 * Math.tan(bank)) / Math.max(g.gs, 30))) : 0;
     let lat = g.lat,
       lon = g.lon,
       trk = g.track;
@@ -396,7 +418,7 @@ export function crewSnapshot(
       lon = q.lon;
       ahead.push({ lat: r5(lat), lon: r5(lon), t: k * dt, h: g.alt + g.vs * k * dt });
     }
-  } else if (path && b) {
+  } else if (path && b && !local) {
     const step = Math.max(1, Math.ceil(path.pts.length / 48));
     for (let j = 0; j < path.pts.length; j += step) {
       if (path.refs[j] !== body) continue;
@@ -413,6 +435,8 @@ export function crewSnapshot(
   }
   const A = i.air;
   const att = c.attitudeNow() as { pitch?: number; bank?: number; heading?: number };
+  // (a helicopter, a drone: drawn on the maps as its nose points — it flies sideways, and at rest its track is noise)
+  if (geo && isLocalFlyer(i.vessel) && att.heading !== undefined) geo.heading = att.heading;
   const av = i.avionics;
   const m = i.jet?.modes ?? null;
   const N = c.nav;
@@ -427,7 +451,11 @@ export function crewSnapshot(
   const aroundOf = (a: { traffic: NonNullable<InstrumentSnapshot["traffic"]>; zones: NonNullable<InstrumentSnapshot["zones"]> }) =>
     pics.pic ? { traffic: a.traffic.filter((x) => x.id.startsWith("m:")), zones: a.zones } : a;
   const bingo = av ? fin(av.bingo) : null;
-  const fuelKg = av ? av.fuel : (i.engine.jet?.kg ?? null);
+  // (a helicopter: its own figures — its status's speed is the free fall's, 427 m/s inertial for 45 flown, 28 Dec 2026)
+  const H = isHeli(i.vessel) ? heliInstrument(c) : null;
+  const own = isLocalFlyer(i.vessel);
+  const fuelKg = av ? av.fuel : H ? H.fuelKg : (i.engine.jet?.kg ?? null);
+  const warn = warnings(i, status, fuelKg, bingo);
   // the plan's rest, from the active point on (the F-35's cruise model; the leg flown at its flow now)
   let fuelToGo: number | null = null,
     timeToGo: number | null = null;
@@ -446,11 +474,13 @@ export function crewSnapshot(
     geo,
     ahead,
     metrics: {
-      ...(status ? { alt: status.altKm * 1000, vz: status.vVert } : {}),
-      speed: shownSpeed(i).v * C_MPS,
-      ...(A ? { g: A.g, q: A.q, mach: A.mach, heat: A.heat } : {}),
-      throttle: i.throttle,
-      ...(i.engine.fuel ? { fuel: i.engine.fuel.fraction } : {}),
+      // (over the Earth the height is the altimeter's, over the sea — CLAUDE.md « The Earth is WGS84 »; the status's is over the
+      // ellipsoid, 47 m more at Paris: until 28 Dec 2026 the crew's altitude was that far from the one the pilot read and selected)
+      ...(status ? { alt: g && status.soi === "earth" ? g.alt : status.altKm * 1000, vz: status.vVert } : {}),
+      ...(own && g ? { alt: g.alt, vz: H ? H.climb : g.vs, speed: H ? Math.max(0, H.air) : g.gs } : { speed: shownSpeed(i).v * C_MPS }),
+      ...(A && !own ? { g: A.g, q: A.q, mach: A.mach, heat: A.heat } : {}),
+      ...(own ? {} : { throttle: i.throttle }),
+      ...(H ? { fuel: H.fuelKg / H.fuelFull } : i.engine.fuel && !isDroneCraft(i.vessel) ? { fuel: i.engine.fuel.fraction } : {}),
       tau: c.netClockRate(),
     },
     flight:
@@ -472,17 +502,19 @@ export function crewSnapshot(
                   ...(A.stallA !== null ? { stallAoa: A.stallA } : {}),
                 }
               : {}),
-            ...(i.surface && Number.isFinite(i.surface.alt) ? { agl: i.surface.alt } : {}),
+            ...(H ? (H.agl === null ? {} : { agl: H.agl }) : i.surface && Number.isFinite(i.surface.alt) ? { agl: i.surface.alt } : {}),
             ...(A?.wind ? { wind: { spd: A.wind.speed, from: A.wind.from * D } } : {}),
-            ...(Number.isFinite(i.terrainAhead) ? { terrain: i.terrainAhead } : {}),
+            ...(H ? { tas: Math.max(0, H.air) } : {}),
+            ...(Number.isFinite(i.terrainAhead) && !own ? { terrain: i.terrainAhead } : {}),
           }
         : null,
     auto: {
-      mode: A?.mode ?? "",
-      assist: av ? c.assistLevel() : i.assist ? "assisted" : "",
-      alt: m?.alt ?? null,
-      hdg: m?.hdg ?? null,
-      spd: m?.spd ?? null,
+      mode: own ? "" : (A?.mode ?? ""),
+      assist: av ? c.assistLevel() : i.assist && !own ? "assisted" : "",
+      // (a helicopter's own autopilot's: the tapes' and the compass's marks)
+      alt: H ? (H.ap?.alt ?? null) : (m?.alt ?? null),
+      hdg: H ? (H.ap?.hdg == null ? null : H.ap.hdg * D) : (m?.hdg ?? null),
+      spd: H ? (H.ap?.ias ?? null) : (m?.spd ?? null),
       ab: !!m?.ab,
       lnav: N.on.l,
       vnav: N.on.v,
@@ -515,13 +547,13 @@ export function crewSnapshot(
           }
         : null,
     sys: {
-      engine: av ? "F135" : i.engine.kind,
+      engine: av ? "F135" : H ? "heli" : i.engine.kind,
       spool: av ? av.spool : null,
       thrust: av ? av.thrustKn : null,
       ab: av ? av.ab : null,
       flow: av ? av.flow : null,
       fuelKg: av ? (av.infiniteFuel ? av.full : av.fuel) : fuelKg,
-      fuelFull: av ? av.full : (i.engine.jet?.full ?? null),
+      fuelFull: av ? av.full : H ? H.fuelFull : (i.engine.jet?.full ?? null),
       gear: i.gear.ext,
       gearDown: i.gear.down,
       flaps: i.gear.flaps,
@@ -551,22 +583,26 @@ export function crewSnapshot(
           }
         : null,
     }))(c.approachSel, c.approachLast),
-    orbit: status?.orbit
-      ? {
-          pe: status.orbit.peKm,
-          ap: status.orbit.apKm,
-          inc: status.orbit.incDeg,
-          ecc: status.orbit.ecc,
-          period: fin(status.orbit.period),
-          tPe: fin(status.orbit.tPe),
-          tAp: fin(status.orbit.tAp),
-          radius: status.orbit.radiusKm,
-          ...(Number.isFinite(status.orbit.aKm) ? { a: status.orbit.aKm } : {}),
-        }
-      : null,
-    next: status?.next ? { kind: status.next.kind, name: status.next.name, in: status.next.inS, body: status.next.body } : null,
+    orbit:
+      status?.orbit && !own
+        ? {
+            pe: status.orbit.peKm,
+            ap: status.orbit.apKm,
+            inc: status.orbit.incDeg,
+            ecc: status.orbit.ecc,
+            period: fin(status.orbit.period),
+            tPe: fin(status.orbit.tPe),
+            tAp: fin(status.orbit.tAp),
+            radius: status.orbit.radiusKm,
+            ...(Number.isFinite(status.orbit.aKm) ? { a: status.orbit.aKm } : {}),
+          }
+        : null,
+    next: status?.next && !own ? { kind: status.next.kind, name: status.next.name, in: status.next.inS, body: status.next.body } : null,
     msn: i.msn ? { name: i.msn.name, brg: i.msn.brg * D, dist: i.msn.dist, dz: i.msn.dz } : null,
-    warn: warnings(i, status, fuelKg, bingo),
+    warn,
+    alerts: crewAlerts(c, i, status, !own),
+    // (a helicopter's own — net/instruments-heli.ts)
+    ...(H ? { heli: H } : {}),
     ...(obc.status().phase !== "off" ? { obc: obc.crewSnapshot() } : {}),
     caps: { on: c.s.netCrewActions !== false, fam: crewFamilies(c), hold: true, aboard },
     sun: sunOver(body, t),

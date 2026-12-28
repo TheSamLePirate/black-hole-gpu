@@ -3,6 +3,8 @@
 // Version 1 grows only by optional blocks: an older console ignores them, a newer one shows what an older pilot sends.
 import type { MapApproach } from "../world/approach-draw";
 import type { ObcCrewSnapshot } from "../obc/types";
+import { type InstrumentHeli, readHeli } from "./instruments-heli";
+import { list, obj, one, str } from "./instruments-shape";
 import { type InstrumentSpace, readSpace } from "./instruments-space";
 import { type PicBlock, readPicBlock } from "./picture";
 export const INSTRUMENT_KEYS = ["alt", "speed", "vz", "g", "q", "mach", "heat", "throttle", "fuel", "tau"] as const;
@@ -217,6 +219,10 @@ export interface InstrumentSnapshot extends InstrumentSpace {
   msn?: { name: string; brg: number; dist: number; dz: number } | null;
   /** the alerts lit (STALL, GEAR, PULL UP, BINGO…) */
   warn?: string[];
+  /** the alerts the pilot's HUD lights (ui/hud/alerts.ts), the gravest first, in both languages: absent from an older pilot */
+  alerts?: InstrumentAlert[];
+  /** the flown helicopter's (absent: another craft) */
+  heli?: InstrumentHeli | null;
   /** the F-35's weapons (the crew's backseater — PLAN-CREW-ACTIONS A5): a fight running, the weapon chosen, the stores
    *  left, the radar's mode, its lock's name */
   arms?: { live: boolean; sel: string; stores: Record<string, number>; mode: string; lock: string } | null;
@@ -252,6 +258,14 @@ export interface InstrumentSnapshot extends InstrumentSpace {
   /** embedded Linux OBC state mirror (lightweight terminal tail & status) */
   obc?: ObcCrewSnapshot | null;
 }
+
+export interface InstrumentAlert {
+  id: string;
+  lv: "caution" | "warning";
+  fr: string;
+  en: string;
+}
+const readAlerts = list(obj({ id: str(24), lv: one("caution", "warning"), fr: str(72), en: str(72) }), 8);
 
 /** What the FCU shows and the FMA says (the crew's FCU, its PFD's head): the windows (dashed: managed), the lamps, the modes. */
 export interface FcuState {
@@ -769,6 +783,8 @@ export function readInstruments(x: unknown): InstrumentSnapshot | null {
           .map((w) => label(w, 16))
           .filter(Boolean)
       : [],
+    ...(Array.isArray(x.alerts) ? { alerts: readAlerts(x.alerts) } : {}),
+    ...(x.heli !== undefined ? { heli: readHeli(x.heli) } : {}),
     ...(record(x.obc)
       ? {
           obc: {
