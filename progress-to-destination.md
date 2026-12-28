@@ -384,6 +384,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-28 22:45 UTC — Edmunds : plus d'arbres en retard en vol rapide (§8, §19)
+
+- Contribution à la destination : rien ne manque à l'image quand la préparation sort de l'image. Vérification demandée par la session qui coordonne.
+- Trouvé : depuis que les arbres sont placés hors de l'image, la zone suivante arrivait trop tard en vol rapide. À 300 m/s et 70 m du sol, l'ancienne restait dessinée jusqu'à 260 m de son centre, contre 222 m avant.
+- Réalisé : `src/off-frame-patch.ts` demande la zone suivante plus tôt, selon la vitesse et la durée des derniers placements.
+- Preuves : `tests/off-frame-patch.test.ts` vole à 60, 150, 300 et 600 m/s, avec le défaut remis comme témoin. Dans le jeu, Mac mini M1, un vol par vitesse : 205, 203 et 220 m au pire à 60, 150 et 300 m/s.
+- Limites : à 300 m/s, 2 images sur 564 dépassent encore 210 m (10 sur 500 quand l'image plaçait les arbres). Le bord de la forêt avance toujours par pas d'environ 200 m, comme avant : ce défaut est ancien et reste ouvert.
+
 ### 2026-12-28 21:45 UTC — Quatre calculs de la Terre allégés, à résultat identique (§8)
 
 - Contribution à la destination : préparation des données plus rapide (§8). Demande de Sam, après la forêt d'Edmunds.

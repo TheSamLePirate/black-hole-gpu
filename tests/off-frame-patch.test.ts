@@ -16,7 +16,8 @@ const turn = () => new Promise<void>((r) => setTimeout(r, 0));
 function bench() {
   const asks: { name: string; answer: (ok?: boolean) => Promise<void> }[] = [];
   const p = new OffFramePatch<string>(210);
-  const frame = (m: number, sig = "a", alt = 100) =>
+  // (`now` held: a camera with no speed, asked for at 210 m sharp)
+  const frame = (m: number, sig = "a", alt = 100, now = 0) =>
     p.update(
       cam(m, alt),
       MR,
@@ -33,6 +34,7 @@ function bench() {
             },
           });
         }),
+      now,
     )?.patch ?? null;
   return { p, asks, frame };
 }
@@ -70,6 +72,35 @@ test("a setting changed asks at once; climbing over the same ground does not", a
   expect(asks.length).toBe(1);
   frame(0, "b");
   expect(asks.map((a) => a.name)).toEqual(["0a", "0b"]);
+});
+
+test("a fast camera asks ahead: the next patch is in place by 210 m whatever the speed; on a held clock (the witness) it comes late", async () => {
+  // (a frame each 16 ms, each making back 8 to 10 frames later — 150 ms, the worker's on a Mac mini M1)
+  const fly = async (mps: number, clock = true) => {
+    const { p, asks, frame } = bench();
+    frame(0);
+    await asks[0]!.answer();
+    let worst = 0;
+    let due = Number.POSITIVE_INFINITY;
+    let seen = 1;
+    // (held 20 frames first: one making timed, as when a place is reached)
+    for (let k = 1; k < 1500; k++) {
+      const m = Math.max(0, k - 20) * 0.016 * mps;
+      if (k === 2) frame(m, "b", 100, clock ? k * 16 : 0);
+      if (k === due) await asks.at(-1)!.answer();
+      frame(m, k < 2 ? "a" : "b", 100, clock ? k * 16 : 0);
+      if (asks.length > seen) {
+        seen = asks.length;
+        due = k + 8 + (seen % 3);
+      }
+      worst = Math.max(worst, m - Number.parseFloat(p.patch!));
+    }
+    return { worst, asked: asks.length };
+  };
+  for (const v of [60, 150, 300, 600]) expect((await fly(v)).worst).toBeLessThan(210 + 0.016 * v);
+  expect((await fly(300, false)).worst).toBeGreaterThan(240);
+  // (standing still, or drifting, nothing more is asked)
+  expect((await fly(0)).asked).toBe(2);
 });
 
 test("cleared: the patch goes, and the answer still on its way is dropped, even once another is asked", async () => {
