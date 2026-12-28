@@ -127,3 +127,6 @@ assets/free__la_tour_eiffel/
 docs/progress/verification/settings-parity.json
 # throwaway debug scripts at the root
 /zz-*.ts
+
+# tsc incrémental (tsconfig.json)
+.tsbuildinfo

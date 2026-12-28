@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 const ROOT = resolve(import.meta.dir, "..");
 const TIMES = "docs/progress/verification/test-times.json";
 /** seconds: a file whose time is not known — its imports, mostly */
-const UNKNOWN = 0.5;
+export const UNKNOWN = 0.5;
 /** seconds: under it, a file's time is not worth a line */
 const KEPT = 2;
 

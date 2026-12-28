@@ -8,9 +8,11 @@ import { deal, junitTimes, knownTimes, testFiles } from "../scripts/test-parts";
 const yml = readFileSync(join(import.meta.dir, "../.github/workflows/pages.yml"), "utf8");
 const matrix = JSON.parse(/part: (\[[^\]]*\])/.exec(yml)![1]!) as number[];
 
-test("every test file of the repository is in one part, and one only; the workflow runs every part", async () => {
+test("every test file of the repository is in one part, and one only; the workflow runs every part", () => {
   const files = testFiles();
-  const tracked = (await Bun.$`git -C ${join(import.meta.dir, "..")} ls-files`.quiet().text())
+  // (never Bun.$ here: beside other processes its buffered command sometimes never ends — 30 s, then red, twice on 28 Dec 2026)
+  const tracked = Bun.spawnSync(["git", "ls-files"], { cwd: join(import.meta.dir, "..") })
+    .stdout.toString()
     .split("\n")
     .filter((f) => /[._](test|spec)\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$/.test(f) && existsSync(join(import.meta.dir, "..", f)));
   expect(tracked.filter((f) => !files.includes(f))).toEqual([]);

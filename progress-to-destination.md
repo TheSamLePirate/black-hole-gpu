@@ -366,9 +366,9 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 ### 2026-12-28 15:40 UTC — « Beauté à budget constant » intégrée à `main` (§8, §19)
 
 - Contribution : les quatre séries du [plan](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md) rejoignent les tons, les matériaux et le Soleil rond d'`agx-materiaux`.
-- Réalisé : fusion d'`origin/main` (31 commits) dans `beaute-budget-constant`. Conflits dans la documentation et les relevés seulement ; annexe du pipeline régénérée,
+- Réalisé : fusion d'`origin/main` (jusqu'à 5a78f6f4b) dans `beaute-budget-constant`. Conflits dans la documentation et les relevés seulement ; annexe du pipeline régénérée,
   journal remis dans l'ordre des dates, explorateur `keys-explore` refait sur le code fusionné.
-- Preuves (kerr-mini M1, code fusionné) : `bun run check`, @@UNIT@@, e2e `beauty-views` (trois vues), `sun-disc`, `buildings`, `cockpit-labels` réussis.
+- Preuves (kerr-mini M1, code fusionné) : `bun run check`, 6 059 tests unitaires (cinq rouges au premier passage : deux attendaient encore la recette 5 des cellules, corrigés ici ; trois venaient de `main`, corrigés par 5a78f6f4b ; les cinq repassés verts), e2e `beauty-views` (trois vues), `sun-disc`, `buildings`, `cockpit-labels` réussis.
 - Limites : coût des passes non comparé de nouveau après la fusion. Vol continu, M1 Max et HDR toujours à faire. `luxembourg` échoue à l'étape de l'hiver, comme avant ce chantier.
 - Suite : un vol continu mesuré sur les deux machines.
 
