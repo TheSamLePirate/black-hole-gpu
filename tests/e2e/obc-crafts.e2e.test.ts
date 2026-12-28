@@ -10,7 +10,8 @@ import { App, E2E, stopServer } from "./lib/app";
 //   2 the Shuttle on orbit: its figures, its autopilot, its doors; Backspace cuts the programs, a key in the terminal gives them back;
 //   3 the H145, 4 the EC130: a height held on the computer's order; the computer's page on their display;
 //   5 the player's own panel on a serial port: connected by a real click, told the flight, its order flown;
-//   6 the drone: refused while it powers up, then armed from Linux; no cockpit, said so.
+//   6 the Lander, 7 the Endurance on orbit: their own figures, an attitude held on the computer's order, its page drawn in their cabin;
+//   8 the drone: refused while it powers up, then armed from Linux; no cockpit, said so.
 // Learned when it passes: a player finds the same computer in every craft. Failing: the step names the craft.
 // Shots in remote-results/obc-crafts/. Duration: ~2 min on this Mac.
 const OUT = "remote-results/obc-crafts";
@@ -63,7 +64,7 @@ describe.skipIf(!E2E)("the on-board computer in every craft", () => {
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
     app = await App.boot({ hash: "scene=game:interstellar", lang: "fr", width: 1440, height: 810, tiles: true });
-    app.steps(["la version, les refus", "la navette", "le H145", "l'EC130", "le pupitre série", "le drone"]);
+    app.steps(["la version, les refus", "la navette", "le H145", "l'EC130", "le pupitre série", "le Lander", "l'Endurance", "le drone"]);
     await app.waitFor("__bh.camera.piloting", 60_000);
   }, 300_000);
   afterAll(() => {
@@ -124,6 +125,10 @@ describe.skipIf(!E2E)("the on-board computer in every craft", () => {
     await app.step("la navette");
     await app.js(`(Object.assign(__bh.settings, { vessel: "shuttle", cabinLight: 1, shipMount: "cockpit" }), __bh.refresh(), 1)`);
     await app.waitFor(`__bh.fleet.active === "shuttle" && !!__bh.renderer.ship.deckMats && !!__bh.renderer.shuttleDu`, 90_000);
+    // (put on orbit from the ground: no « Lift-off. You're clear. » from Houston — heard before 28 Dec 2026)
+    await app.js(
+      `(() => { const V = __bh.voice, real = V.say; window.__radio = []; V.say = function (l) { window.__radio.push(String(l.id)); return real.call(this, l); }; return 1; })()`,
+    );
     await app.js(
       `(() => { __bh.game.setDate("2026-06-21T17:00:00Z"); __bh.game.orbit("earth", { altKm: 340, inc: 28.5, nu: 0 }); __bh.refresh(); return 1; })()`,
     );
@@ -136,6 +141,7 @@ describe.skipIf(!E2E)("the on-board computer in every craft", () => {
     await sh("obc-craft do bay_open");
     expect(await app.js<boolean>("__bh.camera.shuttleBay")).toBe(true);
     await screens("shuttle", seat(0, -22, 50), 'shuttleDu.canvasOf("C2")');
+    expect(await app.js<string[]>("window.__radio")).not.toContain("liftoff");
     // (the pilot's Backspace, on the keyboard: the programs' orders refused, their reading not)
     await app.press("Backspace");
     expect(await sh("obc-craft do bay_close", false)).toContain("Backspace");
@@ -208,6 +214,41 @@ describe.skipIf(!E2E)("the on-board computer in every craft", () => {
     await app.js("(__bh.obc.closeConsole(), 1)");
     await app.stepDone("un clic, un ordre");
   }, 90_000);
+
+  for (const [v, title] of [
+    ["lander", "le Lander"],
+    ["endurance", "l'Endurance"],
+  ] as const)
+    test(`the ${v}: read, an attitude held on the computer's order, its page in the cabin`, async () => {
+      await app.step(title);
+      await app.js(`(__bh.obc.closeConsole(), Object.assign(__bh.settings, { vessel: "${v}", shipMount: "cockpit" }), __bh.refresh(), 1)`);
+      await app.waitFor(`__bh.fleet.active === "${v}"`, 60_000);
+      await app.js(`(__bh.game.orbit("earth", { altKm: 400, inc: 28.5, nu: 0 }), __bh.refresh(), 1)`);
+      await app.waitFor("Math.abs(__bh.camera.geoNow().alt - 400000) < 25000", 15_000);
+      const t = await guest();
+      expect([t.vessel_id, t.vessel_kind, t.activity, t.commands]).toEqual([v, "spacecraft", "flight", true]);
+      expect([!!t.space, t.shuttle, t.helicopter]).toEqual([true, null, null]);
+      await sh("obc-craft do prograde");
+      expect(await app.js<string>("__bh.camera.pilot.hold")).toBe("prograde");
+      const at = await app.js<{ ok: boolean; msg: string }>(`__bh.obc.routeToCockpit("craft")`);
+      expect(at.ok, at.msg).toBe(true);
+      await app.js(`(__bh.obc.cockpitKey("tui"), 1)`);
+      await app.waitFor(`/ORDERS/i.test(__bh.obc.readScreen().join("\\n"))`, 15_000);
+      // (its page drawn on the cabin's third display: its touch keys are there, and work)
+      await app.waitFor(`__bh.cockpitScreens.actAt(2, 0.12, 0.97)?.kind === "obc"`, 15_000);
+      await Bun.sleep(1200);
+      await app.shot(`${OUT}/${v}-console.png`);
+      const url = await app.js<string>(`(async () => { const c = new OffscreenCanvas(512, 512);
+        c.getContext("2d").drawImage(__bh.cockpitScreens.canvas, 1024, 0, 512, 512, 0, 0, 512, 512); const b = await c.convertToBlob();
+        return new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }); })()`);
+      await Bun.write(`${OUT}/${v}-console-display.png`, Buffer.from(url.split(",")[1]!, "base64"));
+      await app.js(`(__bh.obc.write("q"), 1)`);
+      await app.press("Backspace");
+      expect(await app.js<string>("__bh.camera.pilot.hold")).toBe("none");
+      expect(await sh("obc-craft do prograde", false)).toContain("Backspace");
+      await app.js(`(__bh.obc.write("\\n"), 1)`);
+      await app.stepDone("lu, commandé, coupé, à l'écran");
+    }, 180_000);
 
   test("the drone: armed from Linux; no cockpit, said so", async () => {
     await app.step("le drone");

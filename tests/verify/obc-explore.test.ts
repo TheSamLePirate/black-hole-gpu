@@ -2,6 +2,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { type GameHost, gameTools } from "../../src/ai/game-tools";
 import type { CameraController } from "../../src/controls";
 import { droneApi } from "../../src/drone/api";
+import { fleet } from "../../src/fleet";
 import { heliApi } from "../../src/heli/api";
 import { Budget } from "../../src/ai/budget";
 import { AGENT_MODELS, openRouterKey } from "../../src/ai/openrouter";
@@ -26,7 +27,7 @@ import { WORLDS } from "./flight-world";
 // a program started), the craft left and taken back. In every order up to the depth, judged by:
 //   OBC-1:CUT — after Backspace every command of the guest is refused and moves nothing, until the pilot turns to it again;
 //   OBC-2:RELEASE — Backspace leaves nothing flying the craft that the computer had engaged, its stick at rest;
-//   OBC-3:OWN — no craft flown: every command refused, said why, nothing moved;
+//   OBC-3:OWN — no craft flown, or one another flies: every command refused, said why, nothing moved;
 //   OBC-4:TELEMETRY — the flown craft's own block and no other, every figure finite, within the file's size;
 //   OBC-5:AGAIN — an order given twice is still on: never the toggle of the keys;
 //   OBC-6:ANSWER — each command is answered, in words;
@@ -189,6 +190,8 @@ function actions(v: VesselId): ExploreAction<W>[] {
     }),
     pilot("leaves", (w) => w.run.c.setPilot(false)),
     pilot("takes-back", (w) => w.run.c.setPilot(true)),
+    pilot("rides", (w) => void (w.run.c.puppet = () => null)),
+    pilot("gets-off", (w) => void (w.run.c.puppet = null)),
   ];
 }
 
@@ -249,8 +252,8 @@ const ask = (v: VesselId, broken?: Broken, depth = DEPTH, acts = walked(v)) =>
     setup: () => world(v, broken),
     actions: acts,
     depth,
-    key: (w) => `${w.cut ? "cut" : "his"}|${w.run.c.piloting}|${moved(w).replace(/\|\d+$/, "")}`,
-    before: (w): Before => ({ moved: moved(w), cut: w.cut, flown: w.run.c.piloting }),
+    key: (w) => `${w.cut ? "cut" : "his"}|${w.run.c.piloting}${w.run.c.puppet ? "+rides" : ""}|${moved(w).replace(/\|\d+$/, "")}`,
+    before: (w): Before => ({ moved: moved(w), cut: w.cut, flown: w.run.c.piloting && !w.run.c.puppet }),
     check: check(v),
     settle: (w) => w.run.fly(0.1),
   });
@@ -327,6 +330,26 @@ describe("the on-board computer at each craft's controls", () => {
     }
   });
 
+  test("a craft without an on-board computer: every command refused, by its name, nothing moved", async () => {
+    const w = world("ranger");
+    const before = moved(w);
+    const own = fleet.active;
+    fleet.active = "raft" as VesselId;
+    try {
+      for (const x of [
+        { kind: "order", id: "hover" },
+        { kind: "autopilot", mode: "hover" },
+        { kind: "throttle", value: 0.7 },
+        { kind: "stick", pitch: 0.4 },
+        { kind: "gear", down: true },
+      ] as ObcCommand[])
+        expect(await w.obc.executeCommand(x)).toEqual({ ok: false, msg: "no on-board computer for raft" });
+    } finally {
+      fleet.active = own;
+    }
+    expect(moved(w)).toBe(before);
+  });
+
   test("OBC-5: an order given twice is still on", async () => {
     for (const [v, x] of [
       ["ranger", { kind: "order", id: "hover" }],
@@ -392,6 +415,38 @@ describe("the on-board computer at each craft's controls", () => {
       expect([r.ok, r.msg.includes(as === "foot" ? "on foot" : "spectator")]).toEqual([false, true]);
       expect(moved(w)).toBe(before);
       w.run.c.character.stop();
+    }
+  });
+
+  test("aboard another player's craft, or his own abandoned: it reads, and arms nothing of his for when he has it back", async () => {
+    for (const v of ["f35", "a320", "h145", "ranger", "shuttle"] as VesselId[]) {
+      const w = world(v);
+      const before = moved(w);
+      w.run.c.puppet = () => null;
+      expect(w.obc.sampleTelemetry()).toMatchObject({ activity: "passenger", commands: false });
+      for (const [id, o] of Object.entries(OBC_CRAFT[v].orders).slice(0, 6)) {
+        const r = await w.obc.executeCommand({ kind: "order", id, ...(o.value ? { value: o.value.max } : {}) });
+        expect({ v, id, ok: r.ok, why: r.msg.includes("does not fly this craft") }).toEqual({ v, id, ok: false, why: true });
+      }
+      expect({ v, moved: moved(w) }).toEqual({ v, moved: before });
+      w.run.c.puppet = null;
+      expect(w.obc.sampleTelemetry()).toMatchObject({ activity: "flight", commands: true });
+    }
+  });
+
+  test("the game paused: said so, no step of it passes, its clock stands; the computer still answers", async () => {
+    const w = world("ranger");
+    const s = w.run.s;
+    const was = s.animate;
+    expect(w.obc.sampleTelemetry()).toMatchObject({ frozen: false, sim_dt: 1 / 60 });
+    s.animate = false;
+    try {
+      const a = w.obc.sampleTelemetry();
+      expect(a).toMatchObject({ frozen: true, sim_dt: 0, commands: true });
+      expect(w.obc.sampleTelemetry().sim_time_s).toBe(a.sim_time_s);
+      expect((await w.obc.executeCommand({ kind: "ping" })).ok).toBe(true);
+    } finally {
+      s.animate = was;
     }
   });
 

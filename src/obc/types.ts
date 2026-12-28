@@ -124,8 +124,9 @@ export interface ObcTelemetry {
   vessel_id: string;
   /** Its kind; "free": none flown (the free camera, on foot) */
   vessel_kind: "spacecraft" | "aircraft" | "helicopter" | "drone" | "free";
-  /** What the player does: flies it, looks round freely, walks, watches it fly on (the computer then reads, it commands nothing) */
-  activity: "flight" | "free" | "foot" | "spectator";
+  /** What the player does: flies it, looks round freely, walks, watches it fly on, is carried in one he does not fly — another player's he
+   *  rides or follows, his own abandoned — (the computer then reads, it commands nothing) */
+  activity: "flight" | "free" | "foot" | "spectator" | "passenger";
   /** The computer's flight commands taken; false: cut by the pilot (Backspace) until he gives them back, or no craft flown */
   commands: boolean;
   /** Reference celestial body ("earth", "moon", "gargantua", "miller", etc.) */

@@ -14431,6 +14431,7 @@ async function main() {
                 stage: ph?.stage ?? null,
                 mode: ph?.mode ?? null,
                 callsign: VESSELS[fleet.active].callsign ?? VESSELS[fleet.active].name,
+                height: info.surface?.alt ?? null,
                 orbit: status.orbit ? { apKm: status.orbit.apKm, peKm: status.orbit.peKm } : null,
                 entry: camera.entryRun?.phase ?? null,
                 site: camera.entryRun?.site?.name ?? null,
@@ -14468,6 +14469,7 @@ async function main() {
             docking: !!camera.dockAuto || (!!info.dock && !info.dock.docked && info.dock.range < 300),
             inAir: !!A?.inAir,
             airspeed: A?.inAir ? A.speed : 0,
+            warp: settings.timeSpeed * Msec,
             nearWorld: soiR !== undefined && Number.isFinite(status.altKm) && status.altKm < (7 * soiR * M_METRES) / 1e3,
           };
           const moment = score.moment(scoreIn);

@@ -274,7 +274,7 @@ pub struct Telemetry {
     pub vessel_id: String,
     /// "spacecraft", "aircraft", "helicopter", "drone", or "free": none flown.
     pub vessel_kind: String,
-    /// "flight", "free" (looking round), "foot", "spectator".
+    /// "flight", "free" (looking round), "foot", "spectator", "passenger" (a craft he does not fly).
     pub activity: String,
     /// False: the computer's flight commands are refused (cut by the pilot, or no craft flown).
     pub commands: bool,

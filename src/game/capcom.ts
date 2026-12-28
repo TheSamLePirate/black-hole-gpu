@@ -8,6 +8,7 @@
 
 import { t, tf } from "../i18n";
 import type { VoiceLine } from "../audio/voice";
+import { liftedOff } from "./phase";
 
 export interface CapcomInput {
   /** the Space Shuttle climbing on its stack: its lift-off is called by its own launch (controller/ascent.ts) */
@@ -23,6 +24,8 @@ export interface CapcomInput {
   mode: string | null;
   /** the craft's name (the callsign) */
   callsign: string;
+  /** over the ground [m], null: far from any */
+  height: number | null;
   /** the orbit's figures when in orbit [km] */
   orbit: { apKm: number; peKm: number } | null;
   /** the entry autopilot's phase (plan, wait, burn, entry, glide), null: none; its site */
@@ -130,7 +133,8 @@ export class Capcom {
     if (i.stopped) this.rolling = false;
     if (p.mode === "landed" && i.mode === "flight" && i.stage !== "ground") {
       // (an entry's autopilot on: put there by a jump to its glide, not flown off)
-      if (!i.launch && !this.rolling && !i.entry) houston("liftoff", tf("{0}, Houston. Lift-off. You're clear.", cs));
+      if (!i.launch && !this.rolling && !i.entry && liftedOff(i.height, i.warp))
+        houston("liftoff", tf("{0}, Houston. Lift-off. You're clear.", cs));
       this.wheelsSaid = false;
       this.finalSaid = false;
     }

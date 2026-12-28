@@ -161,7 +161,7 @@ describe("who has the controls", () => {
   });
   test("it commands the craft flown, no other: on foot, watching, looking round, it reads", () => {
     const a = new ObcAuthority();
-    for (const x of ["free", "foot", "spectator"] as const) {
+    for (const x of ["free", "foot", "spectator", "passenger"] as const) {
       expect(a.refusal(x)).toContain("commands nothing");
       expect(a.refusal(x, false)).toBeNull();
     }

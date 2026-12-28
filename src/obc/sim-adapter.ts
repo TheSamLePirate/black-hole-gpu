@@ -41,10 +41,13 @@ export interface SimObcDeps {
 }
 
 /** What the player does now, for the computer: it commands a craft he flies, no other. */
-export function activityOf(c: Pick<CameraController, "piloting" | "spectating" | "character">): Activity {
+export function activityOf(c: Pick<CameraController, "piloting" | "spectating" | "character" | "puppet">): Activity {
   // (on foot first: the walker's own eye is a spectator's to the camera)
   if (c.character.active) return "foot";
   if (c.spectating) return "spectator";
+  // (carried where another flies — a room's player ridden or followed —, or his own craft left to fall: an order would arm his own
+  // autopilots for the moment he has it back)
+  if (c.piloting && c.puppet) return "passenger";
   return c.piloting ? "flight" : "free";
 }
 

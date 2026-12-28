@@ -12,6 +12,7 @@ const NOT_FLYING: Record<Exclude<Activity, "flight">, string> = {
   free: "no craft is flown: the computer reads, it commands nothing",
   foot: "the pilot is on foot: the computer reads, it commands nothing",
   spectator: "the pilot is a spectator: the computer reads, it commands nothing",
+  passenger: "the pilot does not fly this craft (another player's, or abandoned): the computer reads, it commands nothing",
 };
 
 export class ObcAuthority {

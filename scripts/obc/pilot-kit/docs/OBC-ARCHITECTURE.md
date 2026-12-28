@@ -143,7 +143,7 @@ The browser runs Linux `aarch64` inside a dedicated Web Worker (`Unkernel`) and 
 
 - `vessel_id`: `"ranger"`, `"lander"`, `"endurance"`, `"shuttle"`, `"f35"`, `"a320"`, `"h145"`, `"ec130"`, `"drone"`.
 - `vessel_kind`: `"spacecraft"`, `"aircraft"`, `"helicopter"`, `"drone"`, or `"free"`: none flown.
-- `activity`: `"flight"`, `"free"` (looking round), `"foot"`, `"spectator"`. Only in `"flight"` are commands taken.
+- `activity`: `"flight"`, `"free"` (looking round), `"foot"`, `"spectator"`, `"passenger"` (a craft he does not fly: another player's, or his own abandoned). Only in `"flight"` are commands taken.
 - `commands`: `false` when commands are refused — nobody flies, or the pilot pressed **Backspace** (he has the controls; they come back when he types in the terminal or starts a program). Reading never stops.
 - **The craft's own block** — exactly one is not `null`:
 
