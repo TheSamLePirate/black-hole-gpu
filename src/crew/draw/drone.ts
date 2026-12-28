@@ -54,11 +54,10 @@ export function drawDrone(p: Pen, r: Rect, d: InstrumentDrone, u: Units) {
     p.text(v, x + w, y, { col: c, size: 12, align: "right", weight: 700 });
   };
   const cell = d.voltage / Math.max(1, d.cells);
-  row(
-    L("BATTERIE", "BATTERY"),
-    `${fmt(d.voltage, 1)} V · ${fmt(cell, 2)} V/${d.cells}S${d.pct !== null ? ` · ${fmt(d.pct)} %` : ""}`,
-    cellColour(cell),
-  );
+  // (a narrow card: the cell's volts and what is left, the pack's volts are the OSD's)
+  const each = `${fmt(cell, 2)} V/${d.cells}S${d.pct !== null ? ` · ${fmt(d.pct)} %` : ""}`;
+  const whole = `${fmt(d.voltage, 1)} V · ${each}`;
+  row(L("BATTERIE", "BATTERY"), p.width(whole, 12) + p.width(L("BATTERIE", "BATTERY"), 10) + 10 <= w ? whole : each, cellColour(cell));
   row(L("CONSOMMÉ", "DRAWN"), `${fmt(d.usedMah)} mAh`);
   row(L("HAUTEUR · VITESSE", "HEIGHT · SPEED"), `${u.fLen(d.heightM, 1)} · ${u.fSpd(d.groundMs)}`);
   row(L("ARMÉ DEPUIS", "ARMED FOR"), clock(d.armedS));

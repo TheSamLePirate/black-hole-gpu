@@ -72,6 +72,35 @@ export class Shown {
   }
 }
 
+/** What the pilot's game tells when asked — its switches, its exercises —: one craft's, never shown for another. Asked again when older than
+ *  `every`, at once when the craft followed changes; an answer to what was asked under the craft left is not the new one's. */
+export class ToldDesk {
+  private has = new Map<string, { key: string; data: unknown }>();
+  private asked = new Map<string, { key: string; at: number }>();
+  /** the asks not answered yet, in their order: under which pilot's craft each was made */
+  private waits = new Map<string, string[]>();
+  constructor(
+    private ask: (to: number, what: string) => void,
+    private now: () => number = Date.now,
+  ) {}
+  get(to: number, craft: string, what: string, every: number): unknown {
+    const key = `${to}:${craft}`;
+    const last = this.asked.get(what);
+    if (!last || last.key !== key || this.now() - last.at > every) {
+      this.asked.set(what, { key, at: this.now() });
+      // (an answer lost: the oldest forgotten)
+      this.waits.set(what, [...(this.waits.get(what) ?? []), key].slice(-3));
+      this.ask(to, what);
+    }
+    const t = this.has.get(what);
+    return t?.key === key ? t.data : null;
+  }
+  heard(from: number, what: string, data: unknown) {
+    const key = this.waits.get(what)?.shift();
+    if (key?.startsWith(`${from}:`)) this.has.set(what, { key, data });
+  }
+}
+
 export interface Knob {
   el: HTMLElement;
   sync(): void;

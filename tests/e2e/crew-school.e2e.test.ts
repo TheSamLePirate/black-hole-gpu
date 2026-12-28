@@ -53,6 +53,7 @@ describe.skipIf(!E2E)("crew — the exercises of each craft", () => {
 
   test("the Ranger's: its lists, a locked chapter, a lesson begun and left, a challenge", async () => {
     await app.step("le Ranger");
+    await app.waitFor(crew.w(`document.body.dataset.profile === "space"`), 15_000);
     await school();
     await app.waitFor(crew.w(`document.querySelectorAll('#mcp [data-list="mission"] .school-item').length > 3`), 15_000);
     const n = { lesson: await rows("lesson"), challenge: await rows("challenge"), mission: await rows("mission") };
@@ -87,7 +88,10 @@ describe.skipIf(!E2E)("crew — the exercises of each craft", () => {
     await app.step("le F-35");
     await app.js(`(__bh.settings.vessel = "f35", 1)`);
     await app.waitFor(`__bh.fleet.active === "f35"`, 30_000);
-    await app.waitFor(own("s.craft?.id === 'f35'"), 15_000);
+    // (the console's own strip, not only the figures: a view pressed while it changes is the old one's)
+    await app.waitFor(crew.w(`document.body.dataset.profile === "jet"`), 15_000);
+    // (the School open on the Ranger stays open on the F-35, with the F-35's lists)
+    expect(await crew.js<string>(`document.querySelector("#views .active").dataset.view`)).toBe("school");
     await school();
     await app.waitFor(crew.w(`!!document.getElementById('school-challenge-machloop')`), 15_000);
     await hold("#school-challenge-machloop");

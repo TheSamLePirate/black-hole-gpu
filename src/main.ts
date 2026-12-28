@@ -14603,6 +14603,9 @@ async function main() {
         tablet.setVisible(false);
         windowFrame.hidden = true;
         alarms.noFlight();
+        // (our pilot on foot: his crew's console told where he is)
+        if (camera.character.active && camera.piloting && !camera.cinematic && !renderer.offlineActive)
+          netSession.onFoot(() => camera.flightInfo());
         // (SOHO's launch, in its visit: heard from where its eye stands — controller/soho-pad.ts)
         const launch = sohoSound();
         audio.update(dt, {

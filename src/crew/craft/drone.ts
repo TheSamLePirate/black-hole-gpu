@@ -113,7 +113,7 @@ function cards(p: Pen, sc: Scene): PageCard[] {
     X = sc.snap?.drx;
   if (!d) return [];
   const out: PageCard[] = [
-    { title: "DRONE", h: 190, draw: (r) => drawDrone(p, { x: r.x - 12, y: r.y - 14, w: r.w + 24, h: r.h + 20 }, d, sc.u) },
+    { title: "DRONE", h: 190, draw: (r) => drawDrone(p, { x: r.x - 12, y: r.y - 4, w: r.w + 24, h: r.h + 10 }, d, sc.u) },
   ];
   if (!X) return out;
   out.push(

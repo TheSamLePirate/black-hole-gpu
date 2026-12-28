@@ -9,7 +9,7 @@ import { fit, lines } from "../draw/guide";
 import { C, fmt, type Pen, type Rect } from "../draw/kit";
 import type { Scene } from "../draw/scene";
 import { L, Lp } from "../lang";
-import { type CraftPart, h, type PanelHost } from "./host";
+import { type CraftPart, h, type PanelHost, Shown } from "./host";
 
 const LIST_WORDS: Record<SchoolList, () => string> = {
   lesson: () => L("Leçons", "Lessons"),
@@ -183,6 +183,7 @@ function orderOf(craft: string, k: SchoolList, x: SchoolItem, how?: (typeof SCHO
 }
 let boxes: { k: SchoolList; box: HTMLElement; sig: string }[] = [];
 let craftNow = "";
+let shown = new Shown();
 
 function row(host: PanelHost, k: SchoolList, x: SchoolItem): HTMLElement {
   const e = h("div", "school-item");
@@ -212,7 +213,8 @@ function build(host: PanelHost): HTMLElement[] {
   const sw = h("div", "mcp-sw");
   const leave = host.hold(L("QUITTER L’EXERCICE", "LEAVE THE EXERCISE"), "school.leave", () => ({ confirm: true }), "school-leave");
   leave.classList.add("mcp-ga");
-  sw.append(leave);
+  shown = new Shown();
+  sw.append(shown.while(() => !!host.snap()?.exo, leave));
   for (const k of schoolLists(craftNow)) {
     const box = h("div", "school-list pop-wide");
     boxes.push({ k, box, sig: "" });
@@ -238,6 +240,7 @@ function sync(host: PanelHost) {
     of = craft;
     had.clear();
   }
+  shown.sync();
   for (const b of boxes) {
     const t = host.told<SchoolItem[]>(`school:${b.k}`, 8000);
     if (Array.isArray(t)) had.set(b.k, t);

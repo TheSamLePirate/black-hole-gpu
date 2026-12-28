@@ -23,6 +23,13 @@ const words = (s: string | null | undefined, n = 72) => {
   return { fr: w.fr.slice(0, n), en: w.en.slice(0, n) };
 };
 const MODES = Object.keys(ABORT_NAMES);
+/** why its count is held (launch/sequence.ts holdCount: a word of the code's) */
+const HELD_BY: Record<string, { fr: string; en: string }> = {
+  asked: { fr: "à la demande de l’équipage", en: "asked by the crew" },
+  window: { fr: "jusqu’à la fenêtre vers l’ISS", en: "until the window to the ISS" },
+  cutoff: { fr: "moteurs coupés : remettre le compte au début", en: "engines shut down: recycle the count" },
+};
+const heldBy = (k: string | null) => (k ? (HELD_BY[k] ?? words(k)) : NONE);
 
 export function shuttleInstrument(c: CameraController): InstrumentShuttle | null {
   const O = fleet.active === "shuttle" ? c.orbiterInfo() : null;
@@ -46,7 +53,7 @@ export function shuttleInstrument(c: CameraController): InstrumentShuttle | null
     pad: pad.on
       ? {
           n: pad.on === "lc39b" ? 2 : 1,
-          ...{ t: some(pad.t, 1), running: pad.running, held: words(pad.held) },
+          ...{ t: some(pad.t, 1), running: pad.running, held: heldBy(pad.held) },
           window: pad.window && { in: r(pad.window.in, 0), ahead: r(pad.window.ahead) },
           next: pad.next && { say: words(pad.next.say), in: r(pad.next.in, 0) },
           ...{ lights: pad.lights, lit: pad.lit, moving: pad.moving },

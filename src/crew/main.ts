@@ -24,7 +24,7 @@ import { checklistOf } from "./checklists";
 import { alertsShown } from "./alerts";
 import { panelOf } from "./panel";
 import { CraftParts, siteChanged } from "./craft/index";
-import type { PanelHost } from "./craft/host";
+import { type PanelHost, ToldDesk } from "./craft/host";
 import { consoleFor, type PartId } from "./craft-table";
 import { craftTiles, craftViews, type CrewProfile, profileOf, stripOf, type TileKey, viewIn } from "./profile";
 import { type FlightPhase, phaseOf, phaseView, postViews } from "./post";
@@ -873,7 +873,8 @@ function syncBadge() {
     c?.name,
     station.call,
     where,
-    profile === "jet" && lastPhase ? { name: PHASE_NAME[lastPhase](), auto: autoView } : undefined,
+    // (a phase of the craft told, never the one left)
+    profile === "jet" && lastPhase && c ? { name: PHASE_NAME[lastPhase](), auto: autoView } : undefined,
   );
   $("profile-badge").classList.toggle("cut", link.cut);
 }
@@ -893,7 +894,7 @@ function partNow(): PartId | null {
 }
 /** the craft followed (its own views and tiles — AUDIT-CREW priority 4: the Lander's descent, the Endurance's ring) */
 let craftKey = "";
-const SHARED_VIEWS: ReadonlySet<CrewView> = new Set(["globe", "map", "nd", "telemetry", "command", "obc"]);
+const SHARED_VIEWS: ReadonlySet<CrewView> = new Set(["globe", "map", "nd", "school", "telemetry", "command", "obc"]);
 function setProfile(p: CrewProfile) {
   const craft = snapNow()?.craft;
   const key = `${craft?.id ?? ""}:${!!craft?.lands}:${!!craft?.ring}`;
@@ -1253,8 +1254,7 @@ function selector(key: "alt" | "hdg" | "spd", title: string) {
 }
 /** the MCP's kind follows the pilot's craft: an aircraft's autopilot, or a spacecraft's flight computer */
 /** what the craft's own parts are given (craft/host.ts): this console's one way of ordering, its pilot's figures */
-const told = new Map<string, { of: number; data: unknown; at: number }>();
-const toldAsked = new Map<string, number>();
+const told = new ToldDesk((to, what) => void net.event({ kind: "crew-tools-ask", to, what }));
 const host: PanelHost = {
   snap: () => snapNow() ?? null,
   units: () => unitsOf(views.units),
@@ -1268,19 +1268,13 @@ const host: PanelHost = {
   told: <T>(what: string, every = 4000) => {
     const to = model.selected;
     if (to === null || !net.room) return null;
-    const now = Date.now();
-    if (now - (toldAsked.get(what) ?? 0) > every) {
-      toldAsked.set(what, now);
-      net.event({ kind: "crew-tools-ask", to, what });
-    }
-    const t = told.get(what);
-    return t && t.of === to ? (t.data as T) : null;
+    return told.get(to, snapNow()?.craft?.id ?? "", what, every) as T | null;
   },
 };
 net.on("event", ({ from, ev }) => {
   const e = ev as { kind: string; to?: unknown; what?: unknown; data?: unknown };
   if (e.kind !== "crew-told" || e.to !== net.room?.slot || from !== model.selected || typeof e.what !== "string") return;
-  told.set(e.what, { of: from, data: e.data, at: Date.now() });
+  told.heard(from, e.what, e.data);
 });
 /** the craft's own parts (craft/index.ts), fetched when one is followed; what stands in their way said over the view */
 const parts = new CraftParts(partHere, () => siteChanged(location.href.split("#")[0]!, ownScript()));
