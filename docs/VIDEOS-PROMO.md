@@ -776,6 +776,9 @@ bun scripts/media/this-is-earth-montage.ts --film atlantis --music <musique> --o
   voisine au montage (`mend: true` sur le film). `bun scripts/media/film-mend.ts <film.mp4>…` en donne la liste : le lancer sur chaque rendu.
 - **`head`, `odd` dans la liste des plans** (`ATLANTIS_CUT`) : les secondes coupées au début d'un plan, et ses images à remplacer que le détecteur ne voit pas (un
   petit objet qui clignote, de fines rayures). Elles sont propres à un rendu : les revoir quand un plan est refilmé.
+- **`bun scripts/media/film-jumps.ts <dossier d'un chapitre>…`** (28 déc. 2026) : chaque plan lu image par image — sa lumière au début et à la fin, et toute image
+  qui change bien plus que ses voisines : un changement de caméra du réalisateur du jeu au milieu d'un plan, une caméra qui saute, une lumière qui bat, un début
+  encore flou. Regarder ce qu'il liste : une coupe voulue et un défaut s'y lisent pareil. À passer sur chaque rendu, avec `film-mend.ts`.
 - **`TIE_ONLY=none`** : les cartons et la bande-son seuls, en moins d'une minute, pour vérifier le son sans encoder l'image.
 
 Pièges vus :
@@ -786,10 +789,19 @@ Pièges vus :
   l'exposition jusqu'à un cran d'écart, puis sautait d'un coup. Les films rendus avant le 27 décembre l'ont.
 - **Le ciel à moitié dessiné, la vue d'avant dans l'image : corrigés le 27 décembre** après le rendu du film. Deux causes : les rayons du ciel qui tombaient sur la ligne
   d'horizon y prenaient la couleur du sol, et une image changée en cours de route gardait la profondeur de la vue d'avant ([HORIZON-FLICKER](progress/HORIZON-FLICKER.md)).
-  Le film n'a pas été refait : `mend` et `odd` restent utiles pour ce rendu, un nouveau rendu dira s'ils le sont encore.
+  Vérifié au nouveau rendu du 28 décembre : `film-mend.ts` n'a plus rien trouvé (sauf une image de tête, coupée au montage), et `odd` est vide.
 - **Le Soleil clignotait** dans la soute avant l'amarrage : absent de 18 images de 144, nommées au montage (`odd`). Corrigé le 27 décembre : il a son propre dessin en orbite
   et sur les autres mondes aussi.
 - **Le son s'arrêtait avec la dernière phrase de la radio** : le compresseur de ffmpeg finit avec sa plus courte entrée. Le premier montage perdait ainsi ses
   25 dernières secondes. Corrigé dans `layRadio` (`tests/e2e/lib/radio-voices.ts`), avec son test. Un film à radio monté avant le 27 décembre peut
   avoir ce défaut : comparer la durée du son à celle de l'image.
 - **À l'échelle 0,5, les étincelles sous les tuyères étaient blanches et sans halo** : corrigé le 27 décembre, elles sont orange à toute échelle.
+
+**La deuxième version (28 décembre 2026)**, avec le jeu du jour : les 31 plans rendus de nouveau, l'ordre, les titres, la musique et la radio gardés. La relecture
+image par image a trouvé cinq défauts que la première version avait déjà, trois dans le jeu et deux dans le film :
+
+- dans le jeu : la route de service qui brillait le long de la piste la nuit, la lueur du plasma qui battait dans le poste, la caméra de l'hélicoptère qui sautait
+  autour de la navette à T + 17,8 s (journal du 28 décembre) ;
+- dans le film : `montee-2` coupé en deux par le réalisateur du jeu (filmé maintenant de T + 290 à 297 s, une seule caméra), `rentree-3` à l'aube brûlée (vue
+  maintenant du côté de l'aube, qui éclaire la navette) ;
+- et mieux posés : `iss-2` montre le bouclier au soleil, `pas-6` garde le lever de soleil 1,5 s de plus, chaque plan perd ses trois premières images (`head`).

@@ -32,6 +32,11 @@ describe.skipIf(!E2E)("the Shuttle's night landing", () => {
     await look(mount, o);
     await app.js(`(__bh.freeze(false), 1)`);
     await Bun.sleep(1400);
+    // (chosen while the game still showed the cockpit for a world on its way, the view goes back to the one before it: asked again)
+    if ((await app.js<string>(`__bh.settings.shipMount`)) !== mount) {
+      await look(mount, o);
+      await Bun.sleep(1400);
+    }
     await app.shot(`${OUT}/${name}.png`);
     await app.js(`(__bh.freeze(true), 1)`);
   };
@@ -86,6 +91,8 @@ describe.skipIf(!E2E)("the Shuttle's night landing", () => {
     const lit = await app.js<number[]>(`__bh.renderer.runwayFlood.onCraft`);
     expect(Math.min(...lit)).toBeGreaterThan(0.5);
     await shot("6-parachute", { yaw: 60, pitch: 6, dist: 90 });
+    // (the strip either side black: no town's light on the service road beside the runway — trace.wgsl runwayDark)
+    await shot("6b-bande-de-piste", { yaw: 45, pitch: 9, dist: 110 });
     await shot("7-devant", { yaw: 180, pitch: 6, dist: 60 });
     const T = await app.js<{ sink: number; across: number }>(`__bh.camera.entryLog.summary().touchdown`);
     expect(T.sink).toBeLessThan(2);

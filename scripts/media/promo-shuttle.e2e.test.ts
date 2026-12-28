@@ -209,8 +209,9 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         to: [count(-12), 90],
         shots: [launchCam(12.4, "the water, the sparks, the three engines, the lean")],
       },
-      { shots: [launchCam(17, "the lift-off, the tower cleared, the roll")], seen: `!!c.ascentNow()` },
-      { to: [T(27), 30], shots: [launchCam(6, "from the beach, the sound late")] },
+      { shots: [launchCam(18.5, "the lift-off, the tower cleared, the roll")], seen: `!!c.ascentNow()` },
+      // (the beach's camera comes on at T + 28 s — launch/cameras.ts LAUNCH_CUTS)
+      { to: [T(28.1), 30], shots: [launchCam(6, "from the beach, the sound late")] },
       // (its lit side in the first Sun: burnt white at the meter's own, the tank's nose a flat red; -0.8 to -2.9 tried, 27 Dec 2026)
       { to: [T(43), 30], ev: -1.4, shots: [launchCam(7, "Mach 1, the ring of vapour")] },
     ]);
@@ -227,7 +228,8 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
     await scene(PAD, "2011-07-08T15:29:00Z", ["shuttle-tank", "shuttle-srb", "lc39-base"], `__bh.game.pad("start", { from: 31 })`);
     return film("montee", [
       { to: [T(117), 200], shots: [launchCam(8, "two minutes: the boosters pushed aside")], seen: `c.ascentNow().stage === "boosters"` },
-      { to: [T(300), 220], ev: 0.5, shots: [launchCam(7, "the bent horizon, the clear flame")] },
+      // (the launch's director keeps this camera from T + 286 to T + 302 s — launch/cameras.ts CLIMBING —: no cut within the shot)
+      { to: [T(290), 220], ev: 0.5, shots: [launchCam(7, "the bent horizon, the clear flame")] },
       { to: [`c.ascentNow()?.stage === "coast"`, 300], ev: 0.9, shots: [launchCam(6, "the cut-off")] },
       {
         to: [`!c.ascentNow() || c.loose?.some?.((x) => x.id === "tank")`, 120],
@@ -285,9 +287,10 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         shots: [rdvCam("beside", 8, "beside it as it turns over, the Earth's edge behind")],
       },
       {
-        to: [`c.dockAuto?.rdv?.phase === "flip" && c.dockAuto.rdv.turned > 0.9`, 900],
-        // (the sunlit clouds fill the frame behind it: burnt at 1.6)
-        ev: 0.2,
+        // (its belly to the station, in the Sun: at 0.9 it still showed its open bay, dark — the caption says its shield; 28 Dec 2026)
+        to: [`c.dockAuto?.rdv?.phase === "flip" && c.dockAuto.rdv.turned > 2.6`, 900],
+        // (the sunlit clouds fill the frame behind it; its tiles black, not grey)
+        ev: 0,
         shots: [rdvCam("window", 10, "the flip: its tiles shown to the station")],
       },
       {
@@ -333,9 +336,10 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
       {
         to: [mach(3), 2500],
         js: real,
-        ev: -0.3,
+        // (from the dawn's side, lit by it, Florida under: from the other the horizon burnt white and the orbiter was black)
+        ev: -0.4,
         steady: true,
-        shots: [around([165, 140], [4, 10], [70, 55], 6, "a glider, one approach")],
+        shots: [around([222, 182], [8, 8], [52, 42], 6, "a glider, one approach")],
       },
     ]);
   });

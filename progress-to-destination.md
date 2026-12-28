@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 01:15 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 12:44 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -57,10 +57,10 @@ et l'atterrissage sans moteurs volé par l'appareil lui-même.
 ligne dupliquée ; son poste est à gauche : sept cadrans à aiguilles, tableau d'alarmes, VEMD, navigateur, radio, transpondeur, disjoncteurs, 122 commandes. L'école se vole avec lui ;
 les secours prennent le H145, pour son treuil. Les deux hélicoptères partagent leurs programmes graphiques et leurs outils de fabrication. Au frais, ils coûtent comme l'A320 : 8 à 9,5 ms par image (M1 Max).
 
-**Image (27 déc. au soir, ce Mac M1, branche `agx-materiaux`)** — les nuits HDR ont le même noir que les nuits SDR (AgX raccordé, choix de Sam) ; la peinture de piste brille dans les phares ;
+**Image (27 déc. au soir, Mac mini M1)** — les nuits HDR ont le même noir que les nuits SDR (AgX raccordé, choix de Sam) ; la peinture de piste brille dans les phares ;
 les reflets du Soleil sur les coques sont continus ; aluminium, acier et or ont leurs couleurs mesurées. Les rebonds colorés dans les creux se voient à peine. [Planche](docs/progress/materiaux-2026-12-27/planche.jpg).
 
-**Soleil (28 déc., ce Mac M1, branche `agx-materiaux`)** — rond partout : vu du sol, en vol, d'une orbite, de la Lune et de Mars à Neptune. Avant : carré dans l'espace, barres et cadre en vol.
+**Soleil (28 déc., Mac mini M1)** — rond partout : vu du sol, en vol, d'une orbite, de la Lune et de Mars à Neptune. Avant : carré dans l'espace, barres et cadre en vol.
 Ses rayons (la couronne) ne se voient plus qu'à l'éclipse. [Planche](docs/progress/soleil-2026-12-28/planche.png). Coût sur ce Mac : +0,4 ms en orbite, +0,2 ms en vol. À voir encore : les autres machines, la sortie HDR.
 
 **Sol proche (28 déc., Mac mini M1)** — le sol au ras de l'horizon n'est plus en dalles et murets : ses sommets sont placés par un sinus exact. [Avant et après](docs/progress/sol-dalles-2026-12-28/avant-apres.jpg).
@@ -360,6 +360,51 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 12:44 UTC — `agx-materiaux` intégrée à `main` : tons, matériaux, Soleil rond, sol lisse (§8, §19)
+
+- Contribution à la destination : les cinq lots d'image de la branche rejoignent le jeu commun, avec les corrections de nuit, de plasma et de caméra faites pendant le film ATLANTIS.
+- Réalisé : seconde fusion avec `origin/main` (`e9c926fe6`) ; trois conflits, tous dans la documentation, les deux versions gardées. `trace.wgsl` et `ship.wgsl` fusionnés sans conflit.
+- Preuves : Biome, types, shaders compilés, inventaire des preuves, tests unitaires. Chrome, sur la première fusion (`53c7f9b71`) : quatre vues du Soleil sans éclair, vol en F-35, éclipse de Burgos avec sa couronne.
+  Chrome, sur la seconde : `shuttle-night`, 4 sur 4, la bande de piste noire la nuit.
+- Tests unitaires joués en trois groupes : sept échecs dus à l'ordre des fichiers ou à la charge du Mac (`localStorage` figé, géoïde déjà chargé, délai de 30 s) ; ces fichiers passent joués seuls. À isoler un jour.
+- Limites : les vues du Soleil n'ont pas été refaites après la seconde fusion ; M1 Max, PC, iPad et sortie HDR restent à voir.
+
+### 2026-12-28 05:35 UTC — « ATLANTIS », deuxième version, avec le jeu du jour (§19)
+
+- **Fait** : les 31 plans rendus de nouveau sur kerr-mini (1080p24 HDR10), remontés avec la même musique et la même radio ; le nouvel outil
+  `scripts/media/film-jumps.ts` lit chaque plan image par image et a fait voir cinq défauts que la première version avait déjà : trois dans le jeu (entrées de 03:35,
+  03:55 et 04:45), deux dans le film (`montee-2`, `rentree-3`). [VIDEOS-PROMO §14](docs/VIDEOS-PROMO.md).
+- **Preuve** : `film-mend` et `film-jumps` passés sur chaque rendu, chaque début et chaque jointure regardés ; son et image à la même longueur.
+- **Reste** : l'avis de Sam ; la mise en ligne, seulement s'il la veut (le site Pages approche de sa limite de taille). Les fichiers sont sur ce Mac, hors du dépôt.
+
+### 2026-12-28 04:45 UTC — Le décollage vu de l'hélicoptère : la caméra ne saute plus autour de la navette (§19)
+
+- **Vu en refaisant le film ATLANTIS**, et déjà dans l'ancien : à T + 17,8 s, la caméra du réalisateur tournait d'un coup autour de la navette, dès que
+  le nez penchait de 9° (« devant » passait du ventre au nez en une image).
+- **Fait** (`src/launch/cameras.ts` `air`) : le passage se fait peu à peu, de 6° à 30° d'inclinaison.
+- **Preuve** : `tests/launch-cine.test.ts` (l'ancien code y échoue : 45° en une image ; maintenant moins de 1,5°) ; le décollage refilmé en 720p sur ce Mac :
+  aucun saut entre les changements de caméra voulus.
+
+### 2026-12-28 03:55 UTC — La rentrée vue du poste de pilotage : le plasma respire au lieu de battre (§19)
+
+- **Vu en refaisant le film ATLANTIS** : la lueur du plasma devant le pare-brise faisait monter ou tomber la lumière de toute l'image d'un tiers en une
+  ou deux images. Pénible, et mauvais pour les personnes photosensibles, dans le jeu comme dans le film.
+- **Fait** (`ship.wgsl` `shuttleShock`, la lumière du poste) : des bouffées quatre fois plus lentes et moins contrastées, la même lumière moyenne.
+- **Preuve** : `tests/plasma-gust.test.ts` lit la ligne du shader et la joue une minute : le plus grand saut en deux images passe de 53 % à 13 % du
+  maximum (témoin : l'ancienne ligne échoue) ; le plan `rentree-1` refilmé en 720p sur ce Mac n'a plus aucun saut, dix avant. Même coût de calcul (les
+  mêmes lectures de bruit), non mesuré.
+- **Film** : l'aube de `rentree-3` n'est plus brûlée (vue de l'autre côté, la navette éclairée par elle) ; `montee-2` filmé sans changement de caméra au milieu.
+
+### 2026-12-28 03:35 UTC — La nuit, plus de lumière de ville dans la bande d'une piste (§7)
+
+- **Vu en refaisant le film ATLANTIS** : sous le parachute de la navette, une bande blanche brûlée courait le long de la piste de Kennedy. C'est la
+  route de service d'OpenStreetMap, éclairée comme une avenue : la carte de nuit (~500 m par texel) y est au plus clair, des feux de la piste elle-même.
+- **Fait** : `runwayDark` (`trace.wgsl`), 0 à moins de 150 m de l'axe et de 60 m des bouts, entière 30 m plus loin ; pour le raster et le sol tracé, sur
+  toutes les pistes. Le tri des tuiles nues (`lite-tiles.ts`) va aussi loin.
+- **Preuve** : test unitaire (`runway-parity`), 119 shaders compilés, e2e `shuttle-night` (finale et toucher) : la bande est noire, regardée en image.
+  Cet e2e reprend sa vue si l'attente du décor la lui a rendue. **Non mesuré** : le coût (une comparaison par piste).
+- **Reste** : les plans de nuit du film refilmés, puis le montage.
 
 ### 2026-12-28 01:18 UTC — Le sol proche en dalles : le sinus du GPU remplacé (§7, §19)
 

@@ -79,6 +79,22 @@ describe("the launch's cameras", () => {
       expect(seen ? "" : `${id} at ${t}`).toBe("");
     }
   });
+  test("one flying with it never leaps round it, the roll not over as it leans: from the belly's way to the nose's little by little", () => {
+    // (28 Dec 2026: at T + 17.8 s the helicopter's camera turned by the whole difference between two frames)
+    const eyeOf = (t: number) => {
+      const lean = 0.06 * (t - 16),
+        roll = ((60 - 6 * (t - 16)) * Math.PI) / 180;
+      const nose: V3 = [Math.sin(lean), 0, Math.cos(lean)];
+      const top: V3 = [Math.cos(lean) * Math.cos(roll), Math.sin(roll), -Math.sin(lean) * Math.cos(roll)];
+      const left: V3 = [top[1] * nose[2] - top[2] * nose[1], top[2] * nose[0] - top[0] * nose[2], top[0] * nose[1] - top[1] * nose[0]];
+      const p = launchPose("helicopter", scene(t, { ax: [left, top, nose] }), t - 17);
+      return p.eye.map((x, i) => (x - p.aim[i]!) / Math.hypot(...p.eye.map((y, k) => y - p.aim[k]!)));
+    };
+    for (let t = 17; t < 28; t += 1 / 24) {
+      const turned = (Math.acos(Math.min(dot(eyeOf(t), eyeOf(t + 1 / 24)), 1)) * 180) / Math.PI;
+      expect(turned).toBeLessThan(1.5);
+    }
+  });
   test("one flying in a closed layer of clouds sees nothing: the beach's instead, until it is out of it; the others as they were", () => {
     const at = (t: number, decks: [number, number][]) => launchCut(scene(t, { ...climb(t), decks })).id;
     const h = launchPose("helicopter", scene(20, climb(20)), 3).eye[2];

@@ -49,7 +49,7 @@ var<workgroup> some: atomic<u32>;
 var<workgroup> more: atomic<u32>;
 ${TILE_ROWS_WGSL}
 // Whether a runway's code may do something at this point (hit: from the camera, the body's axes [m]) — trace.wgsl runwayPave's two
-// fields, taken wider: its strip, shoulders and taxiway; past its ends its approach lights', which the ray may cross before the ground.
+// fields, taken wider: its strip, shoulders and taxiway, the 180 m either side without a town's light (runwayDark); past its ends its approach lights', which the ray may cross before the ground.
 fn onRunway(hit: vec3f, margin: f32) -> bool {
   let n = min(u32(P[${runways}].x), 4u);
   for (var k = 0u; k < n; k++) {
@@ -61,7 +61,7 @@ fn onRunway(hit: vec3f, margin: f32) -> bool {
     let ce = dot(P[at + 4u].xyz, across.xyz);
     let ra = ae + dot(hit, along.xyz);
     let rc = ce + dot(hit, across.xyz);
-    if (ra >= -120.0 - margin && ra <= L + 120.0 + margin && rc <= along.w + 60.0 + margin && rc >= -210.0 - margin) { return true; }
+    if (ra >= -120.0 - margin && ra <= L + 120.0 + margin && rc <= max(along.w + 60.0, 180.0) + margin && rc >= -210.0 - margin) { return true; }
     // (the segment from the eye to the ground, seen from above, through the lights' field: the share of it in each of its two spans)
     let da = select(ra - ae, 1e-3, abs(ra - ae) < 1e-3);
     let dc = select(rc - ce, 1e-3, abs(rc - ce) < 1e-3);
