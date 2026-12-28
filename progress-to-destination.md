@@ -379,7 +379,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : deux essais sur la CI, toute la suite et tous les explorateurs. Le premier rouge (run 52352942678 : le dernier test de `drone-explore` juge le parcours des premiers, qui
   restent désormais avec lui), le second vert (52356681435). Les 77 explorations ont les mêmes états et transitions que le run « Proofs » 52349507368, où les fichiers sont entiers.
 - Mesuré, tous les explorateurs retenus : la machine la plus lente a mis 11 min 17 au second essai, où `drone-explore` était entier (636 s), contre 11 min 05 avant (run 52353370654) ;
-  la moyenne des huit, 7 min 47 contre 8 min 51. Simulé après la coupe de ce fichier : 404 à 461 s par machine ; à lire sur le premier run de `main`.
+  la moyenne des huit, 7 min 47 contre 8 min 51. Ce fichier coupé, sur `main` (`eadcfca2d`) : « Proofs » 8 min 12 (run précédent : 10 min 51) ; du push au site en ligne, 8 min 58,
+  7 explorateurs retenus (10 min 29 au push `22429969c`, 3 retenus). Un seul run de chaque : les machines de la CI varient.
 - Suite : les instantanés du vol et du combat ; le tri des e2e attend l'avis de Sam.
 
 ### 2026-12-28 17:30 UTC — Les bâtiments fluo : cause trouvée, corrigée (§7, §19)
@@ -23778,6 +23779,15 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves** (M1 Max, `obc-disk` 4/4 en 62 s, 45 assertions) : le vrai disque d'un joueur de la 0.2.0 retrouvé entier et déplacé ; second onglet en mémoire, disque intact ; terminal repris ; 4 processeurs et `zram`. Le grand e2e `obc` passe aussi (8/8, 170 vérifications, 1 169 s sur un Mac partagé) : Alpine et Debian, paquets installés par le réseau, `/dev/fb0`, postes du Ranger, du F-35 et de l'A320. Retour à la 0.2.0 essayé avec son vrai code : le disque déplacé est refusé, laissé entier, et retrouvé par la 0.3.0.
 - **Limites** : aucun gain de vitesse n'est affirmé (machine partagée par trois sessions, non mesuré). Son de l'invité non vérifié à l'oreille.
 - **Suite** : OBC-23, la télémétrie et les ordres propres à chaque appareil ([PLAN-LINUX-OBC §8](docs/PLAN-LINUX-OBC.md)).
+
+### 2026-12-28 18:46 UTC — Envoi des tests au Mac mini : un seul arbre à la fois, et vérifié
+
+- **Contribution à la destination** : des preuves qui portent sur le code qu'elles disent prouver.
+- **Réalisé** : trois sessions envoyaient en même temps ; le verrou, un dossier signé un instant après sa création, était cru abandonné et effacé. Un e2e a tourné sur le code d'une
+  autre branche, un autre a montré une page blanche (vue par Sam). Le verrou est maintenant tenu par le noyau ([held-lock.ts](scripts/lib/held-lock.ts)), et la copie du run est comparée à l'arbre
+  envoyé avant d'être jouée ([manifest.ts](scripts/lib/manifest.ts)) ; un écart fait refaire l'envoi.
+- **Preuves** : [remote-send.test.ts](tests/remote-send.test.ts) (neuf processus dont un tué en tenant le verrou ; un fichier absent, une autre version, vus ; le même arbre, rien) ; un envoi réel au mini.
+- **Limites** : la comparaison porte sur la présence et la taille, pas sur le contenu. Le PC Windows, retiré, ne l'a pas.
 
 ### 2026-12-28 18:35 UTC — Crew, tous les appareils, L2 : les hélicoptères se travaillent depuis la console (`feat/crew-tous-appareils`, §19)
 
