@@ -166,10 +166,9 @@ describe.skipIf(!E2E)("crew — every craft its console", () => {
     await app.waitFor(`!__bh.camera.spectating`, 10_000);
     await app.js(`(__bh.settings.ship = false, __bh.touch(), 1)`);
     const say = `document.getElementById("freshness").textContent`;
-    await Bun.sleep(6000);
-    console.log(
-      `  ${await crew.js<string>(say)} — ${await app.js<string>(`JSON.stringify({ ship: __bh.settings.ship, piloting: __bh.camera.piloting, spectating: __bh.camera.spectating, hidden: document.hidden })`)}`,
-    );
+    await app.waitFor(`!__bh.camera.piloting`, 5000);
+    // (his last figures: said old within some seconds, never live for ever — src/crew/model.ts, 28 Dec 2026)
+    await app.waitFor(crew.w(`!/direct|différées/.test(${say})`), 10_000);
     await app.waitFor(crew.w(`/appareil laissé|appareil quitté|n’envoie rien/.test(${say})`), 25_000);
     console.log(`  ${await crew.js<string>(say)}`);
     await app.shot(`${OUT}/10b-sans-appareil.png`);
