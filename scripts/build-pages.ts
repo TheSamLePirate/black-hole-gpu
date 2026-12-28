@@ -50,6 +50,9 @@ await $`mkdir -p _site/lighthouses && cp -R assets/lighthouses/v1 _site/lighthou
 await $`cp vendor/basis/basis_transcoder.wasm _site/basis_transcoder.wasm`;
 // Embedded Linux OBC assets (docs/PLAN-LINUX-OBC.md): kernel WASM, Alpine & Debian EROFS distros, and project scripts
 await $`mkdir -p _site/obc/scripts/lib _site/obc/pilot-kit`;
+// (its code — unkernel's SDK; the terminal —, fetched when the player opens it: src/obc/load-kernel.ts; under obc/, out of the precache)
+await $`bun build ./src/obc/kernel-module.ts --outfile _site/obc/kernel.js --minify --target browser`;
+await $`bun build ./src/obc/term-module.ts --outfile _site/obc/term.js --minify --target browser`;
 await $`cp node_modules/unkernel/dist/unkernel.wasm _site/obc/unkernel.wasm`;
 await $`cp assets/obc/alpine.erofs assets/obc/distros.json assets/obc/obc-rs _site/obc/`;
 {

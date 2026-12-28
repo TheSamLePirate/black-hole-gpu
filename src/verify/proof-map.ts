@@ -84,6 +84,18 @@ export const PROOF_MAP: ProofEntry[] = [
   { prefix: "src/eclipse/", kind: "e2e", by: ["eclipses", "lunar-eclipse-ring"], why: "the eclipses found and shown" },
   { prefix: "src/world/", kind: "e2e", by: ["airport-lights", "j7-approach-ground"], why: "the runways and fields drawn" },
   { prefix: "src/obc/", kind: "e2e", by: ["obc"], why: "the on-board computer's console" },
+  {
+    prefix: "src/obc/disk",
+    kind: "e2e",
+    by: ["obc-disk", "tests/obc-disk-plan.test.ts"],
+    why: "a real player's 0.2.0 disk found whole, moved to OPFS, its old copy cleared at the second start; one tab; a cut-off copy",
+  },
+  {
+    prefix: "src/obc/kernel-module.ts",
+    kind: "e2e",
+    by: ["obc-disk"],
+    why: "the kernel's module fetched when the computer opens, and as the worker that moves the disk",
+  },
   { prefix: "src/ai/", kind: "e2e", by: ["tars", "tars-agent"], why: "TARS's commands and tool groups, in the page" },
   {
     prefix: "src/bench/",
