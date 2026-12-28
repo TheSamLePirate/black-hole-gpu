@@ -24074,6 +24074,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - un défi, un combat, une figure, une leçon ou une mission du F-35 demandés là où il ne peut pas être pris (côté Gargantua, navette en
     montée) sont refusés avec la raison, le vol en cours intact ([src/ui/airmission.ts](src/ui/airmission.ts) `takeF35`).
 - **Preuves** : e2e `crew-posts` 5/5 (M1 Max), trois avis et une alerte à la fois : 4 recouvrements avec les anciennes positions (le témoin),
-  aucun avec les nouvelles ; captures [avant](docs/progress/crew/demande-a-bord-avant.jpg) et [après](docs/progress/crew/demande-a-bord-apres.jpg).
+  aucun avec les nouvelles, ni sur un écran de 390 × 844 ; captures [avant](docs/progress/crew/demande-a-bord-avant.jpg) et [après](docs/progress/crew/demande-a-bord-apres.jpg).
   Refus : test sur le vrai contrôleur près de Gargantua (`tests/verify/activities-explore.test.ts`).
-- **Limites** : la carte n'a pas été regardée sur un petit écran ; le refus n'a pas été joué dans la page.
+- **Limites** : le refus n'a pas été joué dans la page.
