@@ -58,6 +58,8 @@ les reflets du Soleil sur les coques sont continus ; aluminium, acier et or ont 
 **Soleil (28 déc., ce Mac M1, branche `agx-materiaux`)** — rond partout : vu du sol, en vol, d'une orbite, de la Lune et de Mars à Neptune. Avant : carré dans l'espace, barres et cadre en vol.
 Ses rayons (la couronne) ne se voient plus qu'à l'éclipse. [Planche](docs/progress/soleil-2026-12-28/planche.png). Coût sur ce Mac : +0,4 ms en orbite, +0,2 ms en vol. À voir encore : les autres machines, la sortie HDR.
 
+**Sol proche (28 déc., Mac mini M1)** — le sol au ras de l'horizon n'est plus en dalles et murets : ses sommets sont placés par un sinus exact. [Avant et après](docs/progress/sol-dalles-2026-12-28/avant-apres.jpg).
+
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
 son poste de pilotage a son propre programme et n'envoie que ce que le champ contient.
@@ -353,6 +355,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 01:18 UTC — Le sol proche en dalles : le sinus du GPU remplacé (§7, §19)
+
+- Contribution à la destination : la surface dessinée est celle des données, sur chaque machine (§7).
+- Constat (Sam, sur le Mac mini) : à hauteur d'homme, le sol en dalles carrées séparées de murets. Données, cache et tri des blocs hors de cause ; le tracé par rayons montrait des collines lisses.
+- Cause, mesurée (Apple M1, macOS 27.2, Chrome 159) : `sin()` d'un angle proche de 0 se trompe jusqu'à 1,9e-7, soit 1,2 m au sol, l'écart entre deux nœuds du niveau le plus fin. 193 sinus distincts pour 257 nœuds.
+- Réalisé : `terrain-raster.ts` `sinSmall` (série, exacte en float32 jusqu'à un quart de radian) dans `terrainPoint`. Test `terrain-small-sine` : chaque nœud à un millième près, avec un sinus grossier pour témoin.
+- Preuves : [avant et après](docs/progress/sol-dalles-2026-12-28/avant-apres.jpg), Sahara libyen, 23,656° N, 17,968° E ; plus aucune marche dans la vue des normales.
+- Limites : une seule vue regardée ; M1 Max, PC et iPad non vérifiés ; coût non mesuré. `terrain-cache.ts` et `earth-horizons.ts` appellent encore `sin()` sur de petits angles (hauteurs lues jusqu'à 1,2 m à côté).
 
 ### 2026-12-28 01:16 UTC — Le coût du Soleil mesuré, puis réduit (§8)
 

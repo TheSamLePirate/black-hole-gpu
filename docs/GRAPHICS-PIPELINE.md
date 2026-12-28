@@ -18,6 +18,11 @@ compilation) met ce fichier à jour dans le même lot — règle dans [CLAUDE.md
 Machines : **ce Mac** = MacBook Pro M1 Max ; **kerr-mini** = Mac mini M1 (écran 50 Hz) ; **kerr-pc** = RTX 5070 Ti,
 Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
 
+### Les sommets du sol placés par un sinus exact (28 décembre 2026, demande de Sam) — code, cause mesurée sur Mac mini M1, coût non mesuré
+
+`terrain-raster.ts` `terrainPoint` : les écarts d'angle d'un nœud à l'ancre de sa fenêtre passent par `sinSmall` (série), pas par `sin()`. Celui du M1 se trompe jusqu'à 1,9e-7 près de 0, 1,2 m au sol : au niveau 0 (nœuds à
+1,2 m) des nœuds tombaient l'un sur l'autre, et le sol devenait des dalles et des murets. Aucune passe ni table changée. Garde : `tests/terrain-small-sine.test.ts`.
+
 ### Le Soleil et son dessin propre, partout (28 décembre 2026, demande de Sam) — code, image et coût mesurés sur ce Mac (Apple M1)
 
 Aucune passe, cible ni pipeline ajouté. Les « couches de disque » (`renderer.discRects`, `trace.wgsl main` `wid.z ≥ 1`, quatre rayons par pixel) existaient au-dessus du raster de la Terre ; elles servent maintenant dès que
@@ -3086,7 +3091,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-28T01:17:48Z sur `ffeb9c756` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-28T01:19:29Z sur `a38712800` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **180 sites de création de pipeline** (123 rendu, 57 calcul, dont 136 asynchrones) et 71 `createShaderModule` dans 54 fichiers ; **70 programmes WGSL** (33 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **82 libellés de passes** du profileur GPU (+ 20 sites à libellé dynamique).
 
@@ -3308,15 +3313,15 @@ _Généré le 2026-12-28T01:17:48Z sur `ffeb9c756` (arbre de travail). Ne pas é
 | `src/system/stage0.ts:361` | compute async | `stage 0 over` | `stage0Over` |
 | `src/system/terrain-cache.ts:300` | compute async | — | `main` |
 | `src/system/terrain-cache.ts:301` | compute async | — | — |
-| `src/system/terrain-raster.ts:946` | render async | — | `terrainSunVs` |
-| `src/system/terrain-raster.ts:977` | render async | — | `terrainVs` |
-| `src/system/terrain-raster.ts:1010` | render async | — | `farVs`, `farFs` |
-| `src/system/terrain-raster.ts:1142` | render async | — | `screenVs`, `inspectFs` |
-| `src/system/terrain-raster.ts:1164` | render async | `sea surface` | `seaVs`, `seaFs` |
-| `src/system/terrain-raster.ts:1172` | compute async | `sea surface resolve` | `seaResolve` |
-| `src/system/terrain-raster.ts:1645` | render async | `eots thermal ground` | `thermalVs`, `thermalFs` |
-| `src/system/terrain-raster.ts:1723` | compute async | `stage 0 wire prep` | `wirePrep` |
-| `src/system/terrain-raster.ts:1728` | render async | `stage 0 wire` | `wireVs`, `wireFs` |
+| `src/system/terrain-raster.ts:954` | render async | — | `terrainSunVs` |
+| `src/system/terrain-raster.ts:985` | render async | — | `terrainVs` |
+| `src/system/terrain-raster.ts:1018` | render async | — | `farVs`, `farFs` |
+| `src/system/terrain-raster.ts:1150` | render async | — | `screenVs`, `inspectFs` |
+| `src/system/terrain-raster.ts:1172` | render async | `sea surface` | `seaVs`, `seaFs` |
+| `src/system/terrain-raster.ts:1180` | compute async | `sea surface resolve` | `seaResolve` |
+| `src/system/terrain-raster.ts:1653` | render async | `eots thermal ground` | `thermalVs`, `thermalFs` |
+| `src/system/terrain-raster.ts:1731` | compute async | `stage 0 wire prep` | `wirePrep` |
+| `src/system/terrain-raster.ts:1736` | render async | `stage 0 wire` | `wireVs`, `wireFs` |
 | `src/system/thermal-view.ts:295` | render async | `eots target mesh` | `meshVs`, `meshFs` |
 | `src/system/thermal-view.ts:319` | render async | `eots hot spots` | `hotVs`, `hotFs` |
 | `src/system/thermal-view.ts:355` | render async | `eots composite` | `fullVs`, `compositeFs` |
@@ -3350,8 +3355,8 @@ _Généré le 2026-12-28T01:17:48Z sur `ffeb9c756` (arbre de travail). Ne pas é
 | `src/shaders/scanner.wgsl` | 854 | scan (c) |
 | `src/shaders/character.wgsl` | 717 | 22 entrées : avatarVs, shadowVs, fs, screenVs, groundShadow, skinVs, skinShadowVs, skinFs, grassLight, grassTrample, grassBlades, grassClamp, grassVs, grassFs, stonesGrow, stonesClamp, stoneVs, stoneFs, coverGrow, coverClamp, coverVs, coverFs |
 | `src/shaders/map.wgsl` | 630 | bodyVs (v), bodyFs (f), skyVs (v), skyFs (f), bodyDepthFs (f), lineVs (v), lineFs (f), planiVs (v), planiFs (f), markVs (v), markFs (f) |
+| `src/system/terrain-raster.ts:193` | 500 | terrainVs (v), terrainSunVs (v), terrainFs (f), thermalVs (v), thermalFs (f), ringFs (f), farVs (v), farFs (f), wirePrep (c), wireVs (v), wireFs (f), screenVs (v), inspectFs (f) |
 | `src/shaders/soho.wgsl` | 492 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
-| `src/system/terrain-raster.ts:193` | 492 | terrainVs (v), terrainSunVs (v), terrainFs (f), thermalVs (v), thermalFs (f), ringFs (f), farVs (v), farFs (f), wirePrep (c), wireVs (v), wireFs (f), screenVs (v), inspectFs (f) |
 | `src/shaders/forest.wgsl` | 422 |  |
 | `src/shaders/stage0.wgsl` | 409 | stage0 (c), stage0Over (c) |
 | `src/shaders/edmunds-clouds.wgsl` | 391 | marchCs (c), compVs (v), compFs (f) |
@@ -3490,13 +3495,13 @@ _Généré le 2026-12-28T01:17:48Z sur `ffeb9c756` (arbre de travail). Ne pas é
 | `ship: into the scene` | `src/ship.ts:5190` | 1 |
 | `studio accumulate` | `src/studio/accumulate.ts:132` | 1 |
 | `studio accumulate: resolve` | `src/studio/accumulate.ts:153` | 1 |
-| `terrain raster visibility` | `src/system/terrain-raster.ts:1471` | 1 |
-| `body raster visibility` | `src/system/terrain-raster.ts:1532` | 1 |
-| `stage 0 wire prep` | `src/system/terrain-raster.ts:1891` | 1 |
-| `stage 0 wire` | `src/system/terrain-raster.ts:1902` | 1 |
-| `terrain from the Sun` | `src/system/terrain-raster.ts:1979` | 1 |
-| `body from the Sun` | `src/system/terrain-raster.ts:2042` | 1 |
-| `terrain raster inspector` | `src/system/terrain-raster.ts:2095` | 1 |
+| `terrain raster visibility` | `src/system/terrain-raster.ts:1479` | 1 |
+| `body raster visibility` | `src/system/terrain-raster.ts:1540` | 1 |
+| `stage 0 wire prep` | `src/system/terrain-raster.ts:1899` | 1 |
+| `stage 0 wire` | `src/system/terrain-raster.ts:1910` | 1 |
+| `terrain from the Sun` | `src/system/terrain-raster.ts:1987` | 1 |
+| `body from the Sun` | `src/system/terrain-raster.ts:2050` | 1 |
+| `terrain raster inspector` | `src/system/terrain-raster.ts:2103` | 1 |
 
 Libellés dynamiques (calculés à l'exécution) :
 
@@ -3581,7 +3586,7 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | horizon mips | `src/system/horizon-maps.ts:783` |
 | render pass | `src/system/scenery-raster.ts:2747` |
 | terrain cache fade | `src/system/terrain-cache.ts:482` |
-| compute pass | `src/system/terrain-raster.ts:1298` |
+| compute pass | `src/system/terrain-raster.ts:1306` |
 | eots thermal | `src/system/thermal-view.ts:476` |
 | eots inset | `src/system/thermal-view.ts:712` |
 | warp grid | `src/system/warp-grid.ts:164` |

@@ -327,6 +327,13 @@ fn terrainNormal(vertex: vec3f, graded: bool) -> vec3f {
   return normalize(up - gx * east - gy * north);
 }
 // A grid vertex's point, camera-relative on the Earth's axes [m]
+// (the sine of a small angle, exact in float32 — under a quarter of a radian: a grid's half —: the M1's own is off by 1.9e-7 near zero
+// whatever the angle, 1.2 m on the ground, a node of the finest level: nodes fell on one another, the ground drawn as slabs and low walls —
+// measured 28 Dec 2026, macOS 27.2, Chrome 159)
+fn sinSmall(x: vec2f) -> vec2f {
+  let q = x * x;
+  return x * (1.0 - q / 6.0 * (1.0 - q / 20.0 * (1.0 - q / 42.0)));
+}
 // Whether a grid vertex stands on a runway's graded ground (its geodetic up — the window's reference turned —: runwayGrade's)
 fn vertexGraded(ij: vec2f) -> bool {
   let d = (ij - vec2f(f32(GRID_N - 1u) * 0.5)) / u.figure.w;
@@ -341,17 +348,18 @@ fn terrainPoint(vertex: vec3f, graded: bool) -> vec3f {
   let ij = vertex.xy;
   let d = (ij - vec2f(f32(GRID_N - 1u) * 0.5)) / u.figure.w;
   // Exact trigonometric sums, with cos(d)-1 evaluated without cancellation.
-  let halfSin = sin(d * 0.5);
+  let halfSin = sinSmall(d * 0.5);
+  let sd = sinSmall(d);
   let cm = -2.0 * halfSin.y * halfSin.y;
-  let ds = u.reference.z * cm + u.reference.w * sin(d.y);
-  let dc = u.reference.w * cm - u.reference.z * sin(d.y);
+  let ds = u.reference.z * cm + u.reference.w * sd.y;
+  let dc = u.reference.w * cm - u.reference.z * sd.y;
   let sa = u.reference.z + ds;
   let ca = u.reference.w + dc;
   let root = sqrt(1.0 - u.figure.y * sa * sa);
   let dn = u.figure.x * u.figure.y * ds * (sa + u.reference.z) / (root * (u.figure.z + root));
   let dr = dn * ca + u.figure.x * dc;
   let x = dr * cos(d.x) - 2.0 * u.figure.x * u.reference.w * halfSin.x * halfSin.x;
-  let y = (u.figure.x + dn) * ca * sin(d.x);
+  let y = (u.figure.x + dn) * ca * sd.x;
   let z = (1.0 - u.figure.y) * (dn * sa + u.figure.x * ds);
   let cl = u.reference.x * cos(d.x) - u.reference.y * sin(d.x);
   let sl = u.reference.y * cos(d.x) + u.reference.x * sin(d.x);
