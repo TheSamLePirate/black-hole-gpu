@@ -44,6 +44,8 @@ interface W {
   ran: number;
   /** cut by the pilot, by the test's own count */
   cut: boolean;
+  /** what the ship said for it */
+  aloud: object[];
 }
 
 function start(v: VesselId): Run {
@@ -92,14 +94,14 @@ function worldOn(v: VesselId, begin: () => Run, broken?: Broken): W {
       c.gearDown = on;
     },
   } as unknown as GameHost;
-  const w: W = { run, obc: null as never, said: null, ran: 0, cut: false };
+  const w: W = { run, obc: null as never, said: null, ran: 0, cut: false, aloud: [] };
   const tools = gameTools(host).map((t) => ({ ...t, run: (a: never, s: AbortSignal) => (w.ran++, t.run(a, s)) }));
   const obc = createSimObcAdapter({
     camera: c,
     sim: { time: 0 } as never,
     settings: run.s,
     tools: { status: () => ({ soi: "earth", altKm: 1, orbit: null, speed: 0, target: null }) } as never,
-    voice: { say: () => {} } as never,
+    voice: { say: (x: object) => w.aloud.push(x) } as never,
     isFrozen: () => false,
     lastDt: () => 1 / 60,
     gameTools: () => tools,
@@ -349,6 +351,15 @@ describe("the on-board computer at each craft's controls", () => {
     const a = g(w);
     expect(a).toBeGreaterThan(0.01);
     expect(a).toBeLessThan(20);
+  });
+
+  test("a program's words are said aloud, once, after Backspace too: they command nothing", async () => {
+    const w = world("h145");
+    w.obc.pilotTakes?.();
+    const before = moved(w);
+    expect(await w.obc.executeCommand({ kind: "say", text: "Bonjour" })).toMatchObject({ ok: true });
+    expect(w.aloud).toEqual([{ text: "Bonjour", speaker: "tars", priority: 2 }]);
+    expect(moved(w)).toBe(before);
   });
 
   test("an autopilot the aircraft refuses is answered no, with its words", async () => {
