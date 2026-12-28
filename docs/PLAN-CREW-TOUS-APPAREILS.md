@@ -108,3 +108,4 @@ de la salle entré comme spectateur ne vole rien, la console ne le suit pas. Un 
   (un mode « ✓ » que la démonstration reprenait aussitôt). Tous corrigés. 1 600 appuis en 17 s.
   La vue Commande est prouvée par `tests/crew-command.test.ts` : 874 valeurs envoyées par ses pages, toutes acceptées par le vérificateur du
   pilote. Deux dettes de la carte des preuves en moins (`crew/command.ts`, `crew/commands.ts`).
+  Banc de mutation `crew-craft` : 23 sur 24 (95,8 %).
