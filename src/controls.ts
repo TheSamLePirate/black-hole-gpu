@@ -680,6 +680,8 @@ export class CameraController {
     if (!P) return false;
     // (his craft's kind ours: the switch flyShip makes, made here — the puppet placed over it at once)
     if (this.s.vessel !== fleet.active) this.switchVessel(this.s.vessel);
+    // (ours is not flown: its docking aid is not his)
+    this.dockInfo = this.dockedView = null;
     // (set down nowhere of ours: where he is — the landed state the switch may have left dropped; landed as his is)
     if (this.ourLanded) this.setOurLanded(null);
     this.landed = !!P.ground;

@@ -14,7 +14,7 @@ import { type NetSessionT, page, pilotSession, startRooms, until } from "./room-
 // Two helicopters in a room, through the REAL room server (docs/PLAN-RESEAU-APPAREILS.md A4, A5): the pilot's game — its real NetSession on an
 // H145's own controller, over Edwards — and Ana, a player without a screen (src/net/bot.ts) in an H145 on a circle at 35 m/s, whose rescue is told
 // as a page tells it. Ours on her wing, let go by the hand, sent elsewhere, following her view, back, in a jet; her rescue told, over; she
-// leaves; we leave — in every order up to the depth —, judged after a moment flown by src/verify/roomheli-invariants.ts RHELI-1…5. Then the
+// leaves; we leave — in every order up to the depth —, judged after a moment flown by src/verify/roomheli-invariants.ts RHELI-1…6. Then the
 // witnesses.
 
 setDefaultTimeout(600_000);
@@ -222,6 +222,35 @@ describe("A4, A5 — two helicopters in a room, through the real server", () => 
       expect(ids()).toEqual(["RHELI-5:TOLD"]);
       c.heliRun!.lying = [];
       expect(ids()).toEqual([]);
+      // RHELI-6: the docking aid of the craft flown before — gone at the next frame
+      c.dockInfo = { title: "Ana's Space Shuttle", range: 0.01 } as never;
+      expect(ids()).toEqual(["RHELI-6:DOCK"]);
+      frame(w);
+      expect(ids()).toEqual([]);
+    } finally {
+      teardown(w);
+    }
+  });
+
+  test("a co-op mission won by our role, the last one: its report is the one left on the screen, after our role's own", async () => {
+    const w = await setup();
+    try {
+      const c = w.run.c;
+      const shown: string[] = [];
+      c.onFlightReport = (r) => void (r && shown.push(r.title));
+      const role = (slot: number, ended: boolean) => ({ slot, i: ended ? 2 : 1, n: 2, ended, ok: ended });
+      const roles = new Map([
+        ["shuttle", role(w.slot, true)],
+        ["ranger", role(w.pilot.room!.slot, false)],
+      ]);
+      w.ns.coop = { id: "coop-shuttle", roles, mine: "ranger", told: false };
+      frames(w, 2);
+      expect(shown).toEqual([]);
+      c.onMissionProgress!({ id: "coop:coop-shuttle:ranger", i: 2, n: 2, ended: true, ok: true });
+      c.onFlightReport({ title: "Mission · Ranger" } as never);
+      frames(w, 2);
+      expect(shown).toHaveLength(2);
+      expect(shown[1]).toContain("Co-op");
     } finally {
       teardown(w);
     }

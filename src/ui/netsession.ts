@@ -1065,6 +1065,7 @@ export class NetSession {
     for (const [g, l] of this.links) if (!there(g) || !there(l.host)) this.links.delete(g);
     c.netHosting = [...this.links.values()].some((l) => l.host === net.room!.slot);
     this.coopNearStep();
+    this.coopCheck();
     // (held to the craft of a player gone: let go — before 9 Dec 2026 carried 3 s on his last samples, the link already dropped,
     // and a link to a craft away dropped while held to it; V8's RDOCK-1/2)
     const ND = c.netDocked;
@@ -1637,7 +1638,7 @@ export class NetSession {
     const r = C.roles.get(C.mine)!;
     Object.assign(r, { i: p.i, n: p.n, ended: p.ended, ok: p.ok });
     this.net?.event({ kind: "coopst", id: C.id, role: C.mine, i: p.i, ended: p.ended, ok: p.ok });
-    this.coopCheck();
+    // (the mission judged by the session's next frame: our role's own report comes right after this, and took its place)
   }
 
   /** The co-op mission won or lost: said once, its report (every role's line) — shared as any. */

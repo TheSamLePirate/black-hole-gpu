@@ -5,7 +5,8 @@
 //                     it would let go, and nothing else flying it at once;
 //   RHELI-3:STANDS    what another's rescue stands about us is what he told, each at a finite place;
 //   RHELI-4:FOLLOWED  the craft shown as followed is the one followed, of the kind we show, its pilot in our room — else none;
-//   RHELI-5:TOLD      what we tell of our rescue is read whole by the others' pages.
+//   RHELI-5:TOLD      what we tell of our rescue is read whole by the others' pages;
+//   RHELI-6:DOCK      a helicopter flown has no docking aid: the last craft's gone with it.
 import type { CameraController } from "../controls";
 import { WING_LOST } from "../controller/heliform";
 import { readTaskTold, taskTold } from "../controller/helinet";
@@ -44,6 +45,8 @@ export function heliRoomViolations(c: CameraController, seen: HeliRoomSeen): { i
   const H = seen.followed;
   if (H && (H.slot !== seen.follow || !seen.others.includes(H.slot) || H.id !== fleet.active))
     say("RHELI-4:FOLLOWED", `slot ${H.slot}'s ${H.id} shown, ${seen.follow} followed in a ${fleet.active}`);
+  if (F && (c.dockInfo || c.dockedView))
+    say("RHELI-6:DOCK", `the docking aid of ${c.dockInfo?.title ?? "a station"} over a ${fleet.active}`);
   const mine = taskTold(c);
   if (mine && JSON.stringify(readTaskTold(JSON.parse(JSON.stringify(mine)))) !== JSON.stringify(mine))
     say("RHELI-5:TOLD", `our ${mine.id} not read whole`);
