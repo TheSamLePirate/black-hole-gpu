@@ -40,8 +40,13 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the page", () => {
   });
 
   test("nothing without a board; a click on its screen asks for one", async () => {
-    app.step(0);
-    expect(await app.js(`[${P}.status().phase, ${P}.status().state, ${P}.test(), __cpx.asked()]`)).toEqual(["off", null, false, 0]);
+    app.step("la carte demandée d'un clic");
+    expect(await app.js<unknown>(`[${P}.status().phase, ${P}.status().state, ${P}.test(), __cpx.asked()]`)).toEqual([
+      "off",
+      null,
+      false,
+      0,
+    ]);
     const open = async (id: string) => {
       await app.waitFor(`!!document.querySelector("[data-testid=${id}]")`, 5_000);
       await Bun.sleep(350);
@@ -58,19 +63,21 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the page", () => {
     await open("pupitre-connect");
     await app.waitFor(`${P}.status().phase === "live"`, 5_000);
     expect(
-      await app.js(`[__cpx.asked(), ${P}.status().board.version, document.querySelector("[data-testid=pupitre-status]").dataset.phase]`),
+      await app.js<unknown>(
+        `[__cpx.asked(), ${P}.status().board.version, document.querySelector("[data-testid=pupitre-status]").dataset.phase]`,
+      ),
     ).toEqual([1, "1.0.0", "live"]);
     await app.shot(`${OUT}/connected.png`);
   }, 40_000);
 
   test("each craft's pages on the board drawn, turned by a click; the game asked nothing", async () => {
-    app.step(1);
+    app.step("l'écran, les appareils");
     const text = (id: string) => app.js<string>(`document.querySelector("[data-testid=${id}]").textContent`);
     const ids = await app.js<string[]>(
       `[...document.querySelector("[data-testid=pupitre-show]").options].map((o) => o.value).filter(Boolean)`,
     );
     expect(ids.length).toBe(10);
-    const before = await app.js(`JSON.stringify([__bh.camera.pilot.sas, __bh.camera.pilot.throttle, __bh.camera.gearDown])`);
+    const before = await app.js<string>(`JSON.stringify([__bh.camera.pilot.sas, __bh.camera.pilot.throttle, __bh.camera.gearDown])`);
     const pages = new Set<string>();
     for (const id of ids) {
       await app.js(
@@ -89,13 +96,11 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the page", () => {
     await Bun.sleep(900);
     await app.shot(`${OUT}/drone.png`);
     expect(pages.size).toBe(10);
-    expect(await app.js(`JSON.stringify([__bh.camera.pilot.sas, __bh.camera.pilot.throttle, __bh.camera.gearDown])`)).toBe(
-      before as string,
-    );
+    expect(await app.js<unknown>(`JSON.stringify([__bh.camera.pilot.sas, __bh.camera.pilot.throttle, __bh.camera.gearDown])`)).toBe(before);
   }, 40_000);
 
   test("in flight, the board's hand is the keys'", async () => {
-    app.step(2);
+    app.step("en vol");
     // (the panel's screen, the settings, the pause: back one at a time)
     for (const id of ["pupitre", "settings", "pause"]) {
       await app.press("Escape");
@@ -103,7 +108,7 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the page", () => {
       await Bun.sleep(350);
     }
     await app.waitFor(`${P}.status().state?.mode === "cruise"`, 5_000);
-    expect(await app.js(`${P}.status().phase`)).toBe("live");
+    expect(await app.js<unknown>(`${P}.status().phase`)).toBe("live");
     await app.js(`(${P}.page("attitude"), 1)`);
     const sas = () => app.js<boolean>("__bh.camera.pilot.sas");
     const s0 = await sas();
@@ -126,12 +131,12 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the page", () => {
     expect(ring[4 * 3]!).toBeGreaterThan(ring[0]! + 60);
     await app.js(`(__bh.camera.pilot.hold = "prograde", __bh.camera.pilot.throttle = 0, 1)`);
     await press("A", 750);
-    expect(await app.js(`__bh.camera.pilot.hold`)).toBe("none");
+    expect(await app.js<unknown>(`__bh.camera.pilot.hold`)).toBe("none");
     await app.shot(`${OUT}/flight.png`);
   }, 40_000);
 
   test("the cable out under a finger, then back", async () => {
-    app.step(3);
+    app.step("le câble");
     const T = () => app.js<number>("__bh.camera.pilot.throttle");
     await app.js(`(${P}.page("thrust"), __cpx.finger("A6", true), 1)`);
     await Bun.sleep(700);

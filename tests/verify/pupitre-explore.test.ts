@@ -34,10 +34,6 @@ interface World {
   armed: Set<string>;
 }
 
-const down = (x: World) => {
-  const f = x.w.board.fingers;
-  return `${f.buttons}/${f.touch}`;
-};
 const disarm = (x: World) => x.armed.clear();
 
 /** the time run on, everything judged at each instant */

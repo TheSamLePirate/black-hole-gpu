@@ -90,7 +90,6 @@ export const PROOF_MAP: ProofEntry[] = [
     by: ["pupitre"],
     why: "the Circuit Playground panel in the page: its state read, its orders asked",
   },
-  { prefix: "src/ui/settings/pupitre.ts", kind: "e2e", by: ["pupitre"], why: "the panel's screen, its board drawn and clicked" },
 
   {
     prefix: "src/obc/disk",
