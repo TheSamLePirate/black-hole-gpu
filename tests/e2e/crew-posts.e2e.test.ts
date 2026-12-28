@@ -88,6 +88,21 @@ describe.skipIf(!E2E)("crew — the stations", () => {
     expect(before.over.length).toBeGreaterThan(0);
     expect(now).toMatchObject({ over: [], toasts: 3 });
     expect(now.warns).toBeGreaterThan(0);
+    // (on a small screen: the card whole in it, its two answers under a finger, the same order below it)
+    await app.cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await Bun.sleep(300);
+    const small = await stacked();
+    await app.snap(`${shots}/crew-ask-petit-ecran.png`);
+    const card = await app.js<{ inside: boolean; reach: boolean[] }>(`(() => {
+      const c = document.querySelector('[data-testid="net-crew-aboard"]'), b = c.getBoundingClientRect();
+      const reach = ["yes", "no"].map((k) => { const e = c.querySelector('[data-testid$="-' + k + '"]'), r = e.getBoundingClientRect();
+        return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === e; });
+      return { inside: b.left >= 12 && b.top >= 0 && b.right <= innerWidth - 12 && b.bottom <= innerHeight, reach };
+    })()`);
+    await app.cdp.send("Emulation.clearDeviceMetricsOverride");
+    console.log(`  petit écran : ${JSON.stringify({ ...small, ...card })}`);
+    expect(small).toMatchObject({ over: [], toasts: 3 });
+    expect(card).toEqual({ inside: true, reach: [true, true] });
     await app.click('[data-testid="net-crew-aboard-yes"]');
     await app.waitFor(cp.w(`__crew.model.aboardWith(${sa})`), 10_000);
     expect(await cp.js<{ delay: number }>(`__crew.model.linkOf(${sa})`)).toMatchObject({ delay: 0 });
