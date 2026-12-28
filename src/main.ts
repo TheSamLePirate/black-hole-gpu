@@ -5520,7 +5520,7 @@ async function main() {
             });
             panel.toast("Linux OBC");
           } else if (a.op === "script" && a.script) {
-            void obc.runScript(a.script);
+            void obc.runScript(a.script, "pilot");
             cockpitScreenCapture.attach({
               id: `cabin:slot${slot}:obc`,
               label: `${settings.vessel.toUpperCase()} OBC #${slot + 1}`,

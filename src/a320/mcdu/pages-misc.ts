@@ -281,19 +281,19 @@ const obcPage: Page = {
     const k = `${side}${n}`;
     if (k === "L1") {
       if (obc.status().phase === "off") void obc.boot();
-      else void obc.runScript("diag");
+      else void obc.runScript("diag", "pilot");
       return true;
     }
     if (k === "R1") {
-      void obc.runScript("orbit");
+      void obc.runScript("orbit", "pilot");
       return true;
     }
     if (k === "L2") {
-      void obc.runScript("ils");
+      void obc.runScript("ils", "pilot");
       return true;
     }
     if (k === "R2") {
-      void obc.runScript("fb-demo");
+      void obc.runScript("fb-demo", "pilot");
       return true;
     }
     if (k === "L3") {
@@ -303,7 +303,7 @@ const obcPage: Page = {
       return true;
     }
     if (k === "R3") {
-      void obc.runScript("fb-demo");
+      void obc.runScript("fb-demo", "pilot");
       m.host.setSdPage?.("obcPage");
       return true;
     }

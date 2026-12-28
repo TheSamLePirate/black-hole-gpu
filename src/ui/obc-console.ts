@@ -321,7 +321,7 @@ export class ObcConsoleOverlay {
           mkBtn(
             s.label,
             () => {
-              void this.runtime.runScript(s.id);
+              void this.runtime.runScript(s.id, "pilot");
               this.focusActiveInput();
             },
             {
@@ -912,7 +912,7 @@ export class ObcConsoleOverlay {
     if (res.ok) {
       void this.refreshEditorFiles();
       if (runAfter) {
-        await this.runtime.runScript(path);
+        await this.runtime.runScript(path, "pilot");
       }
     }
   }

@@ -41,7 +41,7 @@ import {
   type ZoneTile,
   tileKind,
 } from "./pwa/rules";
-import { COI_COOKIE, coiWanted, withCoi } from "./obc/isolation";
+import { COI_COOKIE, coiCarried, coiWanted, withCoi } from "./obc/isolation";
 import { decodeRelief, encodeRelief, isReliefGrid, RELIEF_CODEC } from "./pwa/relief-codec";
 import {
   OVERTURE_BUCKET,
@@ -578,10 +578,10 @@ self.addEventListener("fetch", (ev) => {
 async function cacheFirst(request: Request, name: string): Promise<Response> {
   const cache = await caches.open(name);
   const hit = await cache.match(request);
-  if (hit) return hit;
+  if (hit) return withCoiHeaders(request, hit);
   const res = await fetch(request);
   if (res.ok) void cache.put(request, res.clone());
-  return res;
+  return withCoiHeaders(request, res);
 }
 
 /**
@@ -591,7 +591,8 @@ async function cacheFirst(request: Request, name: string): Promise<Response> {
  * cannot read the cookie (no cookieStore: Firefox, Safari), the server's answer as it is (nginx decides by the cookie).
  */
 async function withCoiHeaders(request: Request, res: Response): Promise<Response> {
-  if (request.mode !== "navigate" || !isAppPage(request.url, ROOT)) return res;
+  // (the page, and its workers' scripts: without the header on them an isolated page has no worker at all)
+  if (!coiCarried(request, isAppPage(request.url, ROOT), new URL(request.url).origin === self.location.origin)) return res;
   if (res.status === 0 || res.type === "opaque" || res.redirected) return res;
   const store = (self as unknown as { cookieStore?: { get(name: string): Promise<{ value?: string } | null> } }).cookieStore;
   if (!store) return res;

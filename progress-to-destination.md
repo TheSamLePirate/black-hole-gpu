@@ -25,11 +25,13 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 18:45 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 19:09 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
-pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lot L1) ; suivent les ordres des hélicoptères, la navette, les drones, à pied et spectateur.
-Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; suivent la
+pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 et L2) ; les hélicoptères
+s'y commandent, sauf le manche (décollage, trajet, treuil, crochet, turbines, secours, leçons) ; suivent la navette, les drones, à pied et spectateur, l'École.
+Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
+catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; suivent la
 télémétrie, les écrans et les programmes de chaque appareil. Réseau : navette, hélicoptères et drone vus comme ils sont, en cours. Coût en images par seconde non mesuré.
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
@@ -23788,6 +23790,18 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   envoyé avant d'être jouée ([manifest.ts](scripts/lib/manifest.ts)) ; un écart fait refaire l'envoi.
 - **Preuves** : [remote-send.test.ts](tests/remote-send.test.ts) (neuf processus dont un tué en tenant le verrou ; un fichier absent, une autre version, vus ; le même arbre, rien) ; un envoi réel au mini.
 - **Limites** : la comparaison porte sur la présence et la taille, pas sur le contenu. Le PC Windows, retiré, ne l'a pas.
+
+### 2026-12-28 19:00 UTC — Ordinateur de bord Linux : des droits de trop retirés (`fix/obc-droits`)
+
+- **Contribution à la destination** (§19 expérience complète) : jouer à plusieurs et installer un programme dans le Linux du jeu sans donner la main sur ce qui est au joueur.
+- **Réalisé** :
+  - par Crew (`cfg.obc`) et le canal `kerr-obc`, seulement les programmes du catalogue ; avant, jusqu'à 32 caractères de commande libre dans la machine du pilote ;
+  - le code invité n'atteint plus, par aucun objet, la mémoire de TARS, le réseau, les sources ni les parties sauvegardées ; il n'écrit plus les réglages de TARS et du réseau, n'ouvre et ne quitte plus une salle ([src/obc/bh-rpc.ts](src/obc/bh-rpc.ts) `PILOT_ONLY`) ;
+  - TARS, après avoir lu un texte venu d'ailleurs (une salle, une carte), ne lance plus de commande du shell ;
+  - page isolée sur GitHub Pages : Chrome refusait tous ses workers, l'en-tête est ajouté à leurs scripts ([src/sw.ts](src/sw.ts)).
+- **Preuves** : [tests/obc-guard.test.ts](tests/obc-guard.test.ts) avec les vrais outils du jeu, chaque outil gardé doit y avoir sa ligne ; six de ses tests échouent sur le code d'avant ; e2e sur le M1 Max : `coi-workers` 3/3, témoin compris, `obc-disk` 4/4 (45 vérifications), `obc` 8/8 (170 vérifications).
+- **Limites** : l'invité peut encore changer les autres réglages du jeu et piloter l'appareil du joueur, c'est voulu ; l'arrêt de ses ordres par ⌫ arrive avec OBC-23.
+- **Suite** : OBC-23 à OBC-26.
 
 ### 2026-12-28 18:35 UTC — Crew, tous les appareils, L2 : les hélicoptères se travaillent depuis la console (`feat/crew-tous-appareils`, §19)
 

@@ -38,6 +38,13 @@ export const COI_HEADERS: readonly [string, string][] = [
   ["Cross-Origin-Embedder-Policy", "credentialless"],
 ];
 
+/**
+ * Whether a request's answer carries the isolation: the page's own document, and the scripts its workers start from — an isolated
+ * page's worker whose script comes without the header is refused by the browser (seen in Chrome: tests/e2e/coi-workers.e2e.test.ts).
+ */
+export const coiCarried = (r: { mode?: string; destination?: string }, ownPage: boolean, ownOrigin: boolean): boolean =>
+  (r.mode === "navigate" && ownPage) || (ownOrigin && (r.destination === "worker" || r.destination === "sharedworker"));
+
 /** A page's response with its isolation headers set (`on`) or removed — the rest as it was. */
 export function withCoi(res: Response, on: boolean): Response {
   const has = res.headers.has("cross-origin-opener-policy") || res.headers.has("cross-origin-embedder-policy");

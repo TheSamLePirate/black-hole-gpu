@@ -137,7 +137,7 @@ export const RUN: Record<Act, Run> = {
   "cfg.flaps": (a, x) => x.tool("controls", { flaps: a.pos }),
   "cfg.brake": (a, x) => x.tool("controls", { airBrake: a.on }),
   "cfg.sas": (a, x) => x.tool("controls", { sas: a.on }),
-  "cfg.obc": async (a) => {
+  "cfg.obc": async (a, x) => {
     if (a.action === "boot") {
       await obc.boot();
       return "OBC booted";
@@ -147,7 +147,9 @@ export const RUN: Record<Act, Run> = {
       return "OBC stopped";
     }
     const sc = typeof a.script === "string" ? a.script.slice(0, 32) : "diag";
-    await obc.runScript(sc);
+    // (a program of the catalogue alone: runtime.ts)
+    if (!(await obc.runScript(sc, "crew")).ok)
+      return { ok: false, note: x.lang === "fr" ? `OBC : « ${sc} » n'a pas été lancé` : `OBC: "${sc}" was not started` };
     return `OBC ${sc}`;
   },
   // (the flight plan: its tool's operations; a point changed in place by the controller's own)
