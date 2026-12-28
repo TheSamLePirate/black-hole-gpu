@@ -3,7 +3,7 @@
 // screen knows what is being tried. Read from the test file itself (its describe, its tests in order, the -t filter
 // applied); shown by the recorder (telemetry.ts: a page attached, each test begun); see-through to the pointer (the
 // clicks' elementFromPoint pass through it) and hidden for every screenshot (cdp.ts). docs/E2E.md.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename } from "node:path";
 import { SHOW } from "./cdp";
@@ -66,13 +66,17 @@ function filter(): RegExp | null {
   return filterRead;
 }
 
+/** Where an e2e file is, by its name alone: the tests, the measures, the films (28 Dec 2026: the last two all said « unknown »). */
+export const E2E_DIRS = ["tests/e2e", "tests/e2e/probes", "scripts/media"] as const;
+const placeOf = (name: string) => E2E_DIRS.map((d) => `${d}/${name}`).find((p) => existsSync(p)) ?? `tests/e2e/${name}`;
+
 /** A test file's describe, its tests (in order, the filter applied) and its header comment. */
 export function fileInfo(path: string): FileInfo {
   const hit = cache.get(path);
   if (hit) return hit;
   let src = "";
   try {
-    src = readFileSync(path.includes("/") ? path : `tests/e2e/${path}`, "utf8");
+    src = readFileSync(path.includes("/") ? path : placeOf(path), "utf8");
   } catch {}
   const str = (q: string) => String.raw`${q}((?:\\.|(?!${q})[^\\])*)${q}`;
   const title = `(?:${str('"')}|${str("'")}|${str("`")})`;

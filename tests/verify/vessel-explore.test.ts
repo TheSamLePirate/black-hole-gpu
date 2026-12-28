@@ -5,7 +5,7 @@ import { isPlane, VESSELS as CRAFT } from "../../src/vessels";
 import type { Auto, Hold } from "../../src/pilot";
 import { M_METRES } from "../../src/units";
 import type { VesselId } from "../../src/vessels";
-import { overPlace, resetFlights, type Run, TRANQUILITY } from "../helpers/flight";
+import { HELD, overPlace, resetFlights, type Run, TRANQUILITY } from "../helpers/flight";
 import { type ExploreAction, explore } from "./explorer";
 
 // The spacecraft — the Ranger, the Lander, the Endurance — over the REAL controller (docs/PLAN-VERIFICATION-REELLE.md V6; CLAUDE.md:
@@ -187,6 +187,7 @@ const spec = (world: (typeof WORLDS)[number], depth: number) => ({
     return { run, start: fleet.active as VesselId };
   },
   teardown: () => resetFlights(),
+  held: HELD,
   actions: ACTIONS,
   key: (w: W) => JSON.stringify({ v: fleet.active, on: vesselOn(w.run) }),
   before: (w: W): Before => ({

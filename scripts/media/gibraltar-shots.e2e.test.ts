@@ -7,6 +7,7 @@ import { App, E2E, stopServer } from "../../tests/e2e/lib/app";
 // pilot does it (Tab, =, Enter), the head locked on it for the shot (⇧L: the zoom follows the missile's target, the
 // hit, the fall, the crash), let go once down — ahead again —, then the next: a drone (AIM-120), an airliner (AIM-9X),
 // a frigate (JSM). Between them a glance at the hills. (E2E_SHOTS=<dir>: the views.)
+// Duration: at most 20 min — a budget, never timed.
 
 /** A point `km` along 245° from the start (2.5 km off Punta Carnero). */
 const START = { lat: 36.056, lon: -5.415 };

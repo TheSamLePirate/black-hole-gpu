@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { distances, GUARDS, importsOf, pick } from "../scripts/push-tests";
+import { onlyTimedOut, distances, GUARDS, importsOf, pick } from "../scripts/push-tests";
 import { testFiles } from "../scripts/test-parts";
 
 // The tests a push runs before the CI (scripts/push-tests.ts): the nearest to the change first, what the budget leaves out named; and
@@ -48,4 +48,16 @@ test("no module a test imports awaits at its top level", () => {
   expect(seen.size).toBeGreaterThan(2000);
   const own = new Set(tests);
   expect([...seen].filter((f) => /\.tsx?$/.test(f) && !own.has(f) && AWAITS.test(readFileSync(join(ROOT, f), "utf8"))).sort()).toEqual([]);
+});
+
+test("a failure that is only a time limit is tried again; any other one is not", () => {
+  const late = "tests/a.test.ts:\n(fail) slow [60001.00ms]\n  ^ this test timed out after 60000ms.\n";
+  const wrong = "tests/b.test.ts:\nerror: expect(received).toBe(expected)\n(fail) wrong [1.00ms]\n";
+  expect(onlyTimedOut(late)).toEqual(["tests/a.test.ts"]);
+  expect(onlyTimedOut(`${late}\n1 tests failed:\n(fail) slow [60001.00ms]\n`)).toEqual(["tests/a.test.ts"]);
+  expect(onlyTimedOut(late + wrong)).toBeNull();
+  expect(onlyTimedOut(wrong)).toBeNull();
+  expect(onlyTimedOut(`${late}tests/c.test.ts:\n# Unhandled error between tests\n`)).toBeNull();
+  // (a run that broke without a word: never taken for a time limit)
+  expect(onlyTimedOut("")).toBeNull();
 });

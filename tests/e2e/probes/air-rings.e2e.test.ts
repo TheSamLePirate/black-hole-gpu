@@ -4,6 +4,7 @@ import { App, E2E, stopServer } from "../lib/app";
 // probe — the air over the ground from high up: the aerial table (32 slices) against each pixel's own march, the same held image. Seen at 45 km at
 // dawn (the Shuttle's climb, 27 Dec 2026): blue rings on the sea, one a slice. For each place: both pictures, their mean and worst difference
 // (of 255), the rings' depth down the image's middle column. AR_AT=lat,lon,alt km,date|… overrides the places.
+// Duration: at most 10 min — a budget, never timed.
 const OUT = "remote-results/air-rings";
 const PLACES = (
   process.env.AR_AT ?? "28.9,-79.4,45,2026-06-21T10:35:00Z|28.9,-79.4,12,2026-06-21T14:00:00Z|45.9,6.8,5,2026-07-10T10:00:00Z"
