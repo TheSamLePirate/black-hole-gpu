@@ -1398,6 +1398,20 @@ const PADROOM_DOMAIN: Domain = {
     ].flatMap((f) => stepMutants(read, "src/controller/padroom.ts", f, { flips: false })),
 };
 
+const ROOMHELI_DOMAIN: Domain = {
+  id: "roomheli",
+  text: "the helicopters in a room: controller/heliform.ts (heliSlot, wingAt, wingSet, wingGuide), controller/helinet.ts (readTaskTold, RoomTasks.hear)",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/helinet.test.ts", "tests/heli-form.test.ts"],
+    ["bun", "test", "tests/verify/room-heli-explore.test.ts", "-t", "on her wing in real time|witnesses"],
+  ],
+  mutants: (read) => [
+    ...["heliSlot", "wingAt", "wingSet", "wingGuide"].flatMap((f) => stepMutants(read, "src/controller/heliform.ts", f, { flips: false })),
+    ...["readTaskTold", "RoomTasks.hear"].flatMap((f) => stepMutants(read, "src/controller/helinet.ts", f, { flips: false })),
+  ],
+};
+
 const PCD_DOMAIN: Domain = {
   id: "pcd",
   text: "the F-35's panoramic display: f35/pcd.ts show, keyList, press (the pages, their keys, the portals)",
@@ -1852,6 +1866,7 @@ export const DOMAINS: Domain[] = [
   SESSION_DOMAIN,
   ROOMS_DOMAIN,
   PADROOM_DOMAIN,
+  ROOMHELI_DOMAIN,
   PCD_DOMAIN,
   CAMERA_RELEASE_DOMAIN,
   CRAFT_GUARDS_DOMAIN,

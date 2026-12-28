@@ -147,6 +147,7 @@ export const CONTROLLER_OWNERSHIP: Record<string, PillarOwner> = {
   "motion.ts": "sim-graph",
   "netcraft.ts": "net-graph",
   // (PLAN-RESEAU-APPAREILS: the launch pads in a room, the Shuttle as the others see it)
+  "heliform.ts": "net-graph",
   "helinet.ts": "net-graph",
   "netlamps.ts": "net-graph",
   "padroom.ts": "net-graph",
