@@ -20,7 +20,7 @@ import { ourGroundPose } from "../../src/game/place";
 import { add, scale } from "../../src/math/vec3";
 import { setPlatforms } from "../../src/system/our-surface";
 import type { Plane, TrafficFeed } from "../../src/traffic/feed";
-import { C_MPS, M_METRES } from "../../src/units";
+import { C_MPS, M_METRES, M_SECONDS } from "../../src/units";
 import { flight, resetFlights, type Run } from "../helpers/flight";
 import type { ExploreAction } from "./explorer";
 
@@ -556,7 +556,9 @@ function roomOf(run: Run): NetSessionT | null {
   } finally {
     for (const k of stood) delete G[k];
   }
-  const t0 = c.nowTime();
+  // (in seconds, as main.ts gives it — in M until 28 Dec 2026: Bob, his speed told, stood all but still where he began)
+  const sceneTime = () => c.nowTime() * M_SECONDS;
+  const t0 = sceneTime();
   const q = axesQuat(own.fwd, own.up, own.right);
   const fwd = own.v.map((x) => x / (Math.hypot(...own.v) || 1));
   const bob = (t: number) => ({
@@ -587,7 +589,7 @@ function roomOf(run: Run): NetSessionT | null {
     clock: { synced: true },
   };
   const deps = { camera: c, settings: c.s, panel: { net }, tools: { placings: 0 }, renderer: {}, toast: () => {} };
-  const ns = new NetSession({ ...deps, jetIn: () => null, sceneTime: () => c.nowTime(), onCollide: () => {} } as never);
+  const ns = new NetSession({ ...deps, jetIn: () => null, sceneTime, onCollide: () => {} } as never);
   rooms.set(run, ns);
   return ns;
 }
