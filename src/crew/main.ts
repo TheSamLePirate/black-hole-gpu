@@ -33,6 +33,7 @@ import { profileBadge, stationWhere } from "./badge";
 import { CrewCommands } from "./commands";
 import { CommandDeck } from "./command";
 import { CrewActions, type Done } from "./actions";
+import { A320_AUTOBRAKE, A320_FLAPS } from "../net/crewcmd-a320";
 import { ACTS, type Act, AUTOS, autoWords, HOLDS, holdWords, MANEUVERS, maneuverWords } from "../net/crewcmd";
 import type { Args } from "../ai/tool-schema";
 import { applyStatic, L, lang, locale, Lp, onLang, setLang } from "./lang";
@@ -660,6 +661,40 @@ function controls() {
         [L("Rentré", "Up"), "cfg.gear", { down: false }, () => sys()?.gearDown === false],
         [L("Sorti", "Down"), "cfg.gear", { down: true }, () => !!sys()?.gearDown],
       ]),
+    );
+    // (the A320's pedestal: its own notches — crewcmd-a320.ts)
+    const A = () => snapNow()?.a32;
+    if (snapNow()?.craft?.id === "a320") {
+      bar.append(
+        actGroup(
+          L("Volets", "Flaps"),
+          A320_FLAPS.map((n, k) => [n, "a32.flaps", { lever: k }, () => A()?.flaps === k]),
+        ),
+        actGroup(L("Aérofreins", "Speed brake"), [
+          ["0", "a32.speedBrake", { pos: 0 }, () => A()?.brake === 0],
+          ["½", "a32.speedBrake", { pos: 0.5 }, () => A()?.brake === 0.5],
+          [L("Pleins", "Full"), "a32.speedBrake", { pos: 1 }, () => A()?.brake === 1],
+        ]),
+        actGroup(L("Spoilers sol", "Ground spoilers"), [
+          [L("Armés", "Armed"), "a32.spoilers", { arm: true }, () => A()?.armed === true],
+          [L("Non", "Off"), "a32.spoilers", { arm: false }, () => A()?.armed === false],
+        ]),
+        actGroup(
+          L("Autofrein", "Autobrake"),
+          A320_AUTOBRAKE.map((n, k) => [n, "a32.autobrake", { at: k }, () => A()?.auto === k]),
+        ),
+        actGroup(L("Frein de parc", "Parking brake"), [
+          [L("Serré", "Set"), "a32.park", { on: true }, () => A()?.park === true],
+          [L("Non", "Off"), "a32.park", { on: false }, () => A()?.park === false],
+        ]),
+        actGroup(L("Inverseurs", "Reversers"), [
+          [L("Déployés", "Out"), "a32.reverse", { on: true }, () => A()?.reverse === true],
+          [L("Rentrés", "In"), "a32.reverse", { on: false }, () => A()?.reverse === false],
+        ]),
+      );
+      return void noteOf(v);
+    }
+    bar.append(
       actGroup(L("Volets", "Flaps"), [
         ["0", "cfg.flaps", { pos: 0 }, () => (sys()?.flaps ?? -1) === 0],
         ["½", "cfg.flaps", { pos: 0.5 }, () => sys()?.flaps === 0.5],
@@ -727,6 +762,9 @@ function controls() {
   // (out of a craft at rest: its pilot on foot, the console following him — back aboard from there: craft/foot.ts)
   if (v === "map" && (profile === "jet" || profile === "heli" || profile === "space"))
     bar.append(actButton(L("Sortir à pied", "Go out on foot"), "foot.out", {}, "foot-out"));
+  noteOf(v);
+}
+function noteOf(v: CrewView) {
   $("view-note").textContent = L(...NOTES[v]);
   // (the coastlines' source: where they are drawn)
   $("map-credit").hidden = v !== "map" && v !== "globe";
@@ -1992,6 +2030,12 @@ function placePop(d: HTMLDetailsElement) {
   box.style.top = "auto";
   box.style.bottom = `${Math.round(innerHeight - top + 6)}px`;
   box.style.maxHeight = `${Math.max(180, Math.round(top - 64))}px`;
+  moreBelow(box);
+  box.onscroll = () => moreBelow(box);
+}
+/** a box longer than its room says so at its foot, until its end is seen */
+function moreBelow(box: HTMLElement) {
+  box.toggleAttribute("data-more", box.scrollHeight - box.clientHeight - box.scrollTop > 12);
 }
 // (the tablet turned, the panel grown by a line: the open box follows)
 new ResizeObserver(() => openPops().forEach(placePop)).observe(mcp);

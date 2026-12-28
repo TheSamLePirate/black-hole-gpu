@@ -46,6 +46,7 @@ import { crewHeli, HELI_RUN } from "./crew-exec-heli";
 import { crewDrone, LOCAL_RUN } from "./crew-exec-local";
 import { otherCraft, SCHOOL_RUN } from "./crew-exec-school";
 import { crewSchool } from "./crew-school";
+import { A320_RUN } from "./crew-a320";
 import { crewAlertHelp } from "./crew-alerts";
 import type { SchoolList } from "../net/crewcmd-school";
 import { crewShuttle, STS_RUN } from "./crew-exec-shuttle";
@@ -128,6 +129,8 @@ export const RUN: Record<Act, Run> = {
   ...LOCAL_RUN,
   // (the exercises, of any craft: crew-exec-school.ts)
   ...SCHOOL_RUN,
+  // (the A320's pedestal: crew-a320.ts)
+  ...A320_RUN,
   "cfg.ack": (_a, x) => x.tool("flight_action", { action: "acknowledge" }),
   // (the controls tool for its switches alone)
   "cfg.gear": (a, x) => x.tool("controls", { gear: a.down }),
@@ -395,7 +398,9 @@ export const RUN: Record<Act, Run> = {
   // (an aircraft's setting — W10 —: the F-35's, the A320's, the flight's — through the settings' own tool, its value checked there)
   "set.aircraft": async (a, x) => {
     const key = String(a.key);
-    if (!crewSetting(key)) return { ok: false, note: x.lang === "fr" ? "Pas un réglage d'avion" : "Not an aircraft's setting" };
+    if (!crewSetting(key)) return { ok: false, note: x.lang === "fr" ? "Pas un réglage d'appareil" : "Not a craft's setting" };
+    if (!crewSetting(key, fleet.active))
+      return { ok: false, note: x.lang === "fr" ? "Le réglage d'un autre appareil" : "Another craft's setting" };
     const r = (await x.tool("set_settings", { changes: [{ key, value: String(a.value) }] })) as {
       errors?: string[];
       set?: Record<string, unknown>;
@@ -496,9 +501,9 @@ export function crewFleet(c: CameraController) {
 
 /** The aircraft's settings as the console is told them (`crew-settings`): each its key, words in both languages, group, type, value,
  *  range or choices. */
-export function crewSettings(s: Settings) {
+export function crewSettings(s: Settings, craft: string = fleet.active) {
   const fr = (en: string) => FRENCH.get(en) ?? en;
-  return SCHEMA.filter((d) => crewSetting(d.key) && d.type !== "color").map((d) => {
+  return SCHEMA.filter((d) => crewSetting(d.key, craft) && d.type !== "color").map((d) => {
     const D = describe(d, s) as ReturnType<typeof describe> & { options?: { value: unknown; label: string }[] };
     return {
       key: d.key,

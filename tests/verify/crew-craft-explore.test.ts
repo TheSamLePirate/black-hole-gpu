@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { heliApi } from "../../src/heli/api";
 import { droneApi } from "../../src/drone/api";
+import { DRONE_COURSES } from "../../src/drone/courses";
 import { PARTS } from "../../src/crew/craft";
 import { consoleOf, type PartId } from "../../src/crew/craft-table";
 import type { CraftPart } from "../../src/crew/craft/host";
@@ -21,6 +22,7 @@ import { buttonsOf, type Pressed } from "../helpers/crew-panel";
 import { launched } from "../helpers/climb";
 import { flight, HELD, resetFlights, type Run } from "../helpers/flight";
 import { shuttleByHubble } from "../helpers/hubble";
+import { advanceFrameClock } from "../../src/frameclock";
 import { type ExploreAction, type ExploreSpec, exploreAsync } from "./explorer";
 
 // Every button of every craft's own panels (docs/PLAN-CREW-TOUS-APPAREILS.md L6), pressed on the REAL code: the console's parts
@@ -69,22 +71,49 @@ const heli = (id: "h145" | "ec130", up: boolean) => () => {
   }
   return { ...run, host: { heli: api } };
 };
-const drone = (preset?: "photo-250") => () => {
+const drone = (preset?: "photo-250", then?: (api: ReturnType<typeof droneApi>) => void) => () => {
   const run = ground();
   if (preset) run.c.s.dronePreset = preset;
   const api = droneApi(run.c);
   api.fly();
   run.fly(5.5);
+  then?.(api);
+  run.fly(1);
   return { ...run, host: { drone: api } };
+};
+const paced = (s: number, step: (dt: number) => void) => {
+  for (let i = 0; i < Math.round(s * 30); i++) step(1 / 30);
 };
 const SCENES: readonly Scene[] = [
   { id: "h145-ground", part: "heli", setup: heli("h145", false) },
   { id: "h145-hover", part: "heli", setup: heli("h145", true) },
   { id: "ec130-ground", part: "heli", setup: heli("ec130", false) },
-  { id: "shuttle-hubble", part: "shuttle", setup: () => shuttleByHubble() as never },
-  { id: "shuttle-pad", part: "shuttle", setup: () => launched() as never },
+  {
+    id: "shuttle-hubble",
+    part: "shuttle",
+    setup: () => {
+      const { c, step } = shuttleByHubble();
+      return { c, fly: (s) => paced(s, step) };
+    },
+  },
+  {
+    id: "shuttle-pad",
+    part: "shuttle",
+    setup: () => {
+      const run = launched();
+      const step = (dt: number) => {
+        advanceFrameClock(1000 * dt);
+        run.fly(dt);
+        run.c.padStep(dt);
+        run.c.ascentLoose(dt);
+      };
+      return { ...run, fly: (s) => paced(s, step) };
+    },
+  },
   { id: "drone-fpv", part: "drone", setup: drone() },
   { id: "drone-photo", part: "drone", setup: drone("photo-250") },
+  { id: "drone-race", part: "drone", setup: drone(undefined, (d) => void d.race(DRONE_COURSES[0]!.id)) },
+  { id: "drone-lesson", part: "drone", setup: drone(undefined, (d) => void d.lesson("hover")) },
 ];
 const parts = new Map<PartId, CraftPart>();
 for (const p of Object.keys(PARTS) as PartId[]) parts.set(p, (await PARTS[p]()).part);
@@ -97,11 +126,15 @@ const buttons = (S: Scene, w: { c: Run["c"]; snap: InstrumentSnapshot }) =>
 /** the world of a scene: its craft, its console's executor, its buttons */
 async function world(S: Scene): Promise<W> {
   const run = S.setup();
+  // (its systems at work: the flight engineer's first round done)
+  run.fly(1);
   const k = console_(run.c, run.host ?? {}, { patience: 0, rush: true });
   const w: W = { c: run.c, fly: run.fly, order: k.order, ack: null, buttons: new Map(), snap: sent(run.c) };
   for (const b of buttons(S, w)) w.buttons.set(b.id, b);
   return w;
 }
+/** the orders answered « ✓ » and refused, by scene: a scene that only refuses proves nothing */
+const said = { ok: new Set<string>(), no: new Map<string, string>() };
 /** what one button's order must leave (mutants: the witnesses') */
 type Judge = { dead?: (b: Pressed, c: Run["c"]) => string | null };
 const deadOf = (b: Pressed, c: Run["c"]): string | null => {
@@ -129,6 +162,8 @@ function spec(S: Scene, ids: readonly string[], J: Judge = {}): Omit<ExploreSpec
           w.ack = null;
           craft.was = fleet.active;
           if (b) w.ack = await w.order(b.act, b.args);
+          if (w.ack?.ok) said.ok.add(id);
+          else said.no.set(id, w.ack?.msg ?? "");
         },
       }),
     ),
@@ -184,9 +219,15 @@ describe("every button of every craft's own panels, pressed", () => {
       const ids = [...w.buttons.keys()];
       setGroundRelief("earth", null);
       resetFlights();
-      expect(ids.length).toBeGreaterThan(15);
-      console.log(`  ${S.id}: ${ids.length} buttons`);
-      ok(await exploreAsync({ ...spec(S, ids), depth: DEPTH }));
+      expect(ids.length).toBeGreaterThan(10);
+      said.ok.clear();
+      said.no.clear();
+      const r = await exploreAsync({ ...spec(S, ids), depth: DEPTH });
+      console.log(`  ${S.id}: ${ids.length} buttons, ${said.ok.size} done`);
+      if (process.env.EXPLORE_SAID) for (const [id, msg] of said.no) console.log(`    refused ${id}: ${msg}`);
+      ok(r);
+      // (most do what they say in the state they are drawn in)
+      expect(said.ok.size).toBeGreaterThan(ids.length * 0.75);
     });
 });
 

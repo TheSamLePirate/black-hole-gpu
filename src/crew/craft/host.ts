@@ -59,6 +59,19 @@ export const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text 
   return e;
 };
 
+/** What has a use only now and then — a count without a pad, a race to leave when none is flown —: shown while it has, hidden otherwise. */
+export class Shown {
+  private list: [HTMLElement, () => boolean][] = [];
+  while<E extends HTMLElement>(on: () => boolean, e: E): E {
+    this.list.push([e, on]);
+    e.hidden = !on();
+    return e;
+  }
+  sync() {
+    for (const [e, on] of this.list) if (e.hidden === on()) e.hidden = !on();
+  }
+}
+
 export interface Knob {
   el: HTMLElement;
   sync(): void;

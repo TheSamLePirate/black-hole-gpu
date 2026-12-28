@@ -17,6 +17,7 @@ class El {
   className = "";
   id = "";
   title = "";
+  hidden = false;
   constructor(readonly tag: string) {}
   append(...a: unknown[]) {
     for (const x of a) if (x instanceof El) this.children.push(x);
@@ -95,10 +96,18 @@ export function buttonsOf(
       };
       const P = part.panel?.(host, view);
       if (!P) continue;
-      P.build();
+      const made = P.build() as unknown as El[];
       P.sync?.();
+      // (those a finger can reach: put in the panel, not hidden)
+      const reached: El[] = [];
+      const walk = (e: El) => {
+        if (e.hidden) return;
+        reached.push(e);
+        e.children.forEach(walk);
+      };
+      made.forEach(walk);
       // (the same order under two views: one button)
-      for (const p of mine.values()) if (!seen.has(p.id)) seen.add(p.id), out.push(p);
+      for (const p of reached.flatMap((e) => mine.get(e) ?? [])) if (!seen.has(p.id)) seen.add(p.id), out.push(p);
       for (const e of Object.values(part.pops?.(host) ?? {})) void e;
     }
   } finally {

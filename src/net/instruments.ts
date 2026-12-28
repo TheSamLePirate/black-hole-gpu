@@ -6,6 +6,7 @@ import type { ObcCrewSnapshot } from "../obc/types";
 import { type InstrumentDrx, type InstrumentFoot, readDrx, readFoot } from "./instruments-drone";
 import { type InstrumentGuide, readGuide } from "./instruments-guide";
 import { type InstrumentExo, readExo } from "./instruments-school";
+import { type InstrumentA320, readA320 } from "./instruments-a320";
 import { type InstrumentHeli, readHeli } from "./instruments-heli";
 import { type InstrumentShuttle, readShuttle } from "./instruments-shuttle";
 import { list, obj, one, str } from "./instruments-shape";
@@ -237,6 +238,8 @@ export interface InstrumentSnapshot extends InstrumentSpace {
   guide?: InstrumentGuide | null;
   /** the exercise under way — a lesson, a challenge, a mission, a rescue, a race (null: none; absent: an older pilot) */
   exo?: InstrumentExo | null;
+  /** the A320's pedestal: its levers (absent: another craft) */
+  a32?: InstrumentA320 | null;
   /** the F-35's weapons (the crew's backseater — PLAN-CREW-ACTIONS A5): a fight running, the weapon chosen, the stores
    *  left, the radar's mode, its lock's name */
   arms?: { live: boolean; sel: string; stores: Record<string, number>; mode: string; lock: string } | null;
@@ -804,6 +807,7 @@ export function readInstruments(x: unknown): InstrumentSnapshot | null {
     ...(x.foot !== undefined ? { foot: readFoot(x.foot) } : {}),
     ...(x.guide !== undefined ? { guide: x.guide === null ? null : readGuide(x.guide) } : {}),
     ...(x.exo !== undefined ? { exo: readExo(x.exo) } : {}),
+    ...(x.a32 !== undefined ? { a32: readA320(x.a32) } : {}),
     ...(record(x.obc)
       ? {
           obc: {

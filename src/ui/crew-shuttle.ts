@@ -85,7 +85,14 @@ export function shuttleInstrument(c: CameraController): InstrumentShuttle | null
     lever: F.byHand ? r(F.lever, 2) : null,
     arm: {
       ...{ out: r(A.out, 2), stowed: A.stowed, gone: !!S.gone, power: A.power, brakes: A.brakes },
-      ...{ q: A.joints.map((x) => r(x)), por: [...A.por], load: A.load, latch: r(A.latch, 2), snare: r(A.snare, 2) },
+      ...{
+        q: A.joints.map((x) => r(x)),
+        por: [...A.por],
+        load: A.load,
+        latch: r(A.latch, 2),
+        snare: r(A.snare, 2),
+        shut: S.snareWant === 1,
+      },
       ...{ task: A.task ?? "", next: A.next ?? "", stop: A.stop ? words(armWhy(A.stop)) : NONE },
       ...{ hands: A.hands, near: !!A.approach, kept: A.kept, away: A.leaving },
       hub: A.hubble && { d: r(A.hubble.range), v: r(A.hubble.v, 2) },

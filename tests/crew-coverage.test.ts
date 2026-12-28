@@ -259,6 +259,6 @@ test("the Shuttle: under Hubble, on its pad, climbing on its boosters — never 
 });
 
 test("the families the pilot opens are the schema's, each craft its own", () => {
-  const seen = new Set(["nav", "config", "jet", "space", "weapons", "game", "heli", "drone", "shuttle"]);
+  const seen = new Set(["nav", "config", "jet", "space", "weapons", "game", "heli", "drone", "shuttle", "a320"]);
   expect(new Set<string>(FAMILIES)).toEqual(seen);
 });

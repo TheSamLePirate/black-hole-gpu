@@ -7,7 +7,7 @@ import { fit, lines } from "../draw/guide";
 import { C, clamp, D, fmt, type Pen, type Rect } from "../draw/kit";
 import type { Scene } from "../draw/scene";
 import { L, Lp } from "../lang";
-import { type CraftPart, h, type PanelHost } from "./host";
+import { type CraftPart, h, type PanelHost, Shown } from "./host";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -247,6 +247,7 @@ interface Told {
 }
 let list: HTMLElement | null = null;
 let listed = "";
+let shown = new Shown();
 
 function build(host: PanelHost, view: string): HTMLElement[] {
   const d = () => host.snap()?.drone ?? null;
@@ -279,13 +280,18 @@ function build(host: PanelHost, view: string): HTMLElement[] {
     ([0, -30, -60, -90] as const).map((deg) => [`${deg}°`, "dr.gimbal", { deg }, () => Math.abs((X()?.photo?.tilt ?? 999) - deg) < 2]),
   );
   list = h("div", "heli-tasks pop-wide");
-  const school = host.pop(L("Courses · leçons", "Races · lessons"), [
-    host.act(L("Quitter la course", "Leave the race"), "dr.raceStop", {}, "dr-race-stop"),
-    host.act(L("Quitter la leçon", "Leave the lesson"), "dr.lessonStop", {}, "dr-lesson-stop"),
-    host.group(L("Démonstration", "Demonstration"), [
-      [L("Oui", "On"), "dr.demo", { on: true }, () => X()?.race?.demo === true],
-      [L("Non", "Off"), "dr.demo", { on: false }, () => !X()?.race?.demo],
-    ]),
+  shown = new Shown();
+  const racing = () => !!X()?.race;
+  const school = host.pop(photo ? L("Courses", "Races") : L("Courses · leçons", "Races · lessons"), [
+    shown.while(racing, host.act(L("Quitter la course", "Leave the race"), "dr.raceStop", {}, "dr-race-stop")),
+    shown.while(() => !!X()?.lesson, host.act(L("Quitter la leçon", "Leave the lesson"), "dr.lessonStop", {}, "dr-lesson-stop")),
+    shown.while(
+      racing,
+      host.group(L("Démonstration", "Demonstration"), [
+        [L("Oui", "On"), "dr.demo", { on: true }, () => X()?.race?.demo === true],
+        [L("Non", "Off"), "dr.demo", { on: false }, () => !X()?.race?.demo],
+      ]),
+    ),
     list,
   ]);
   if (view === "osd") school.classList.add("featured");
@@ -301,7 +307,9 @@ function build(host: PanelHost, view: string): HTMLElement[] {
   return [row];
 }
 function sync(host: PanelHost) {
+  shown.sync();
   const t = host.told<Told>("drone", 6000);
+  const photo = !!host.snap()?.drx?.photo;
   const key = t ? JSON.stringify(t) : "";
   if (!list || key === listed) return;
   listed = key;
@@ -322,14 +330,19 @@ function sync(host: PanelHost) {
         () => X()?.race?.id === r.id,
       ),
     ),
-    h("span", "seg-title", L("Leçons", "Lessons")),
-    ...t.lessons.map((l) =>
-      item(
-        host.act(Lp(l.l), "dr.lesson", { id: l.id }, `dr-lesson-${l.id}`),
-        `${Lp(l.about)}${l.best !== null ? ` · ${l.best}/100` : ""}`,
-        () => X()?.lesson?.id === l.id,
-      ),
-    ),
+    // (the lessons fly a racing drone)
+    ...(photo
+      ? []
+      : [
+          h("span", "seg-title", L("Leçons", "Lessons")),
+          ...t.lessons.map((l) =>
+            item(
+              host.act(Lp(l.l), "dr.lesson", { id: l.id }, `dr-lesson-${l.id}`),
+              `${Lp(l.about)}${l.best !== null ? ` · ${l.best}/100` : ""}`,
+              () => X()?.lesson?.id === l.id,
+            ),
+          ),
+        ]),
   );
 }
 

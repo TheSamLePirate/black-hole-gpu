@@ -10,7 +10,7 @@ import { type CrewLang, setLang } from "../../src/crew/lang";
 import type { CrewView } from "../../src/crew/profile";
 import { unitsOf } from "../../src/crew/units";
 import { rangerStatus } from "../../src/game/status";
-import type { CrewAck } from "../../src/net/crewcmd";
+import { type CrewAck, CrewGate } from "../../src/net/crewcmd";
 import { type InstrumentSnapshot, readInstruments } from "../../src/net/instruments";
 import { CrewExec } from "../../src/ui/crew-exec";
 import { crewFamilies, crewSnapshot, fitSnapshot } from "../../src/ui/crew-feed";
@@ -59,7 +59,10 @@ export function console_(
   const order = async (act: string, args: Record<string, unknown> = {}, lang = "en") => {
     // (at a person's pace: four a second — net/crewcmd.ts)
     if (!rush) await Bun.sleep(255);
-    await exec.handle(net as never, 2, { kind: "crew-cmd", v: 1, id: `o${n++}`, to: 0, act, args, lang });
+    // (an explorer's: no wait, its pace's count new at each order — refused « too many », nothing would be tried — and one name for all,
+    //  a world put back answering as the first)
+    else (exec as unknown as { gate: CrewGate }).gate = new CrewGate(4);
+    await exec.handle(net as never, 2, { kind: "crew-cmd", v: 1, id: rush ? "o" : `o${n++}`, to: 0, act, args, lang });
     return acks.at(-1)!;
   };
   return {

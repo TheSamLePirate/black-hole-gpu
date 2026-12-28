@@ -113,7 +113,7 @@ describe.skipIf(!E2E)("crew — the Space Shuttle worked from the console", () =
   test("on its pad: the count held and resumed, the lift-off, the climb", async () => {
     await app.step("le lancement");
     await view("launch");
-    await order("#sts-pad-39a");
+    await hold("#sts-pad-39a");
     await app.waitFor(own("s.sts.pad?.n === 1"), 30_000);
     await Bun.sleep(1500);
     await shot("6-pas-de-tir");

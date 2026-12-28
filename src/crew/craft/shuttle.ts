@@ -12,7 +12,7 @@ import { armCards, armWord, entryCards, launchCards, systemCards } from "../draw
 import { alertsShown } from "../alerts";
 import { L, Lp } from "../lang";
 import type { CrewView } from "../profile";
-import { type CraftPart, h, type PanelHost } from "./host";
+import { type CraftPart, h, type PanelHost, Shown } from "./host";
 
 const pages: Partial<Record<CrewView, (p: Pen, sc: Scene) => PageCard[]>> = {
   launch: (p, sc) => (sc.snap?.sts ? launchCards(p, sc, sc.snap.sts) : []),
@@ -75,17 +75,24 @@ function itself(host: PanelHost): HTMLElement {
   return box;
 }
 
+let shown = new Shown();
+
 function build(host: PanelHost, view: CrewView): HTMLElement[] {
   const X = () => host.snap()?.sts ?? null;
+  shown = new Shown();
+  // (its pad's towers, its count, its climb: while it stands there, while it climbs)
+  const onPad = () => !!X()?.pad;
+  const rising = () => onPad() || !!X()?.asc;
   const title = (text: string) => h("span", "seg-title pop-wide", text);
   const two = (t: string, on: [string, Act, Args, () => boolean], off: [string, Act, Args, () => boolean]) => host.group(t, [on, off]);
   // ---- its pad and its count
   const pad = host.pop(L("Pas de tir", "Launch pad"), [
-    host.act(L("Poser sur 39A", "Set on 39A"), "sts.pad", { do: "place", pad: "lc39a" }, "sts-pad-39a"),
-    host.act(L("Poser sur 39B", "Set on 39B"), "sts.pad", { do: "place", pad: "lc39b" }, "sts-pad-39b"),
-    title(L("Tours et bras", "Towers and arms")),
-    host.act(L("Tout écarter", "All clear"), "sts.pad", { do: "all-clear" }, "sts-pad-clear"),
-    host.act(L("Tout refermer", "All closed"), "sts.pad", { do: "all-close" }, "sts-pad-close"),
+    // (held: the flight under way ends there)
+    host.hold(L("Poser sur 39A", "Set on 39A"), "sts.pad", () => ({ do: "place", pad: "lc39a" }), "sts-pad-39a"),
+    host.hold(L("Poser sur 39B", "Set on 39B"), "sts.pad", () => ({ do: "place", pad: "lc39b" }), "sts-pad-39b"),
+    shown.while(onPad, title(L("Tours et bras", "Towers and arms"))),
+    shown.while(onPad, host.act(L("Tout écarter", "All clear"), "sts.pad", { do: "all-clear" }, "sts-pad-clear")),
+    shown.while(onPad, host.act(L("Tout refermer", "All closed"), "sts.pad", { do: "all-close" }, "sts-pad-close")),
     ...(
       [
         ["rss-open", L("Tour ↤", "Tower ↤")],
@@ -98,13 +105,16 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
     ).map(([k, text]) => {
       const b = host.act(text, "sts.pad", { do: k }, `sts-pad-${k}`);
       b.title = Lp(STS_PAD[k]!);
-      return b;
+      return shown.while(onPad, b);
     }),
-    host.group(L("Projecteurs", "Floodlights"), [
-      ["Auto", "sts.pad", { do: "lights-auto" }, () => X()?.pad?.lights === "auto"],
-      [L("Oui", "On"), "sts.pad", { do: "lights-on" }, () => X()?.pad?.lights === "on"],
-      [L("Non", "Off"), "sts.pad", { do: "lights-off" }, () => X()?.pad?.lights === "off"],
-    ]),
+    shown.while(
+      onPad,
+      host.group(L("Projecteurs", "Floodlights"), [
+        ["Auto", "sts.pad", { do: "lights-auto" }, () => X()?.pad?.lights === "auto"],
+        [L("Oui", "On"), "sts.pad", { do: "lights-on" }, () => X()?.pad?.lights === "on"],
+        [L("Non", "Off"), "sts.pad", { do: "lights-off" }, () => X()?.pad?.lights === "off"],
+      ]),
+    ),
   ]);
   const count = host.pop(L("Compte", "Count"), [
     host.act("T−9:00", "sts.pad", { do: "start", from: 540 }, "sts-count-540"),
@@ -116,6 +126,7 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
     host.act(L("Remettre au début", "Recycle"), "sts.pad", { do: "recycle" }, "sts-count-recycle"),
   ]);
   host.lit(count.querySelector("summary")!, () => X()?.pad?.running === true);
+  shown.while(onPad, count);
   // ---- its climb
   // (built for each box that has it: one element stands in one place)
   const lever = () => [
@@ -130,6 +141,8 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
     host.hold(L("Panne d’un moteur (exercice)", "Lose an engine (training)"), "sts.climb", () => ({ do: "engineOut" }), "sts-climb-out"),
     ...lever(),
   ]);
+  shown.while(rising, climb);
+  const bail = host.hold(L("Évacuer l’équipage", "Crew bails out"), "sts.bail", () => ({ confirm: true }), "sts-bail");
   const aborts = host.pop(L("Abandon", "Abort"), [
     ...(["rtls", "tal", "aoa", "ato"] as const).map((k) => {
       const b = host.hold(k.toUpperCase(), "sts.abort", () => ({ mode: k }), `sts-abort-${k}`);
@@ -141,8 +154,8 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
       const say = Lp(STS_ABORTS[k]!);
       return h("p", "muted small pop-wide", say[0]!.toUpperCase() + say.slice(1));
     }),
-    host.hold(L("Évacuer l’équipage", "Crew bails out"), "sts.bail", () => ({ confirm: true }), "sts-bail"),
   ]);
+  shown.while(rising, aborts);
   // ---- its propulsion, its orbital autopilot
   const D = (b: string, text: string, on: () => boolean): [string, Act, Args, () => boolean] => [text, "sts.dap", { b }, on];
   const P = () => X()?.prop;
@@ -206,7 +219,9 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
       on === undefined ? { do: k } : { do: k, on },
       `sts-rms-${k}${on === false ? "-off" : ""}`,
     );
-    if (on === undefined) host.lit(b, () => X()?.arm?.task === k || X()?.arm?.next === k);
+    // (the ship itself moved: near Hubble, away from it — no sequence of the arm's)
+    const under = () => (k === "approach" ? X()?.arm?.near && !X()?.arm?.away : k === "leave" ? X()?.arm?.away : false) === true;
+    if (on === undefined && k !== "halt") host.lit(b, () => X()?.arm?.task === k || X()?.arm?.next === k || under());
     return b;
   };
   const A = () => X()?.arm;
@@ -221,7 +236,7 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
       [
         ["power", L("Alimentation", "Power"), () => A()?.power === true],
         ["brakes", L("Freins", "Brakes"), () => A()?.brakes === true],
-        ["snare", L("Collet fermé", "Snare shut"), () => (A()?.snare ?? 0) > 0.5],
+        ["snare", L("Collet fermé", "Snare shut"), () => A()?.shut === true],
         ["hands", L("Aux mains du pilote", "In the pilot’s hands"), () => A()?.hands === true],
       ] as const
     ).map(([k, t, on]) =>
@@ -334,7 +349,7 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
   ]);
   const boxes: Partial<Record<CrewView, HTMLElement[]>> = {
     launch: [pad, count, climb, aborts],
-    entry: [brake, chute, prop, aborts],
+    entry: [brake, chute, bail, prop],
     arm: [arm, byHand, tv, bay],
     eecom: [apu, power, safe, prop, dap, bay],
   };
@@ -402,7 +417,14 @@ export const part: CraftPart = {
   pops: (host) => ({ self: itself(host) }),
   panel(host, view) {
     if (!pages[view]) return null;
-    return { sig: `shuttle:${view}`, build: () => build(host, view), sync: () => void (view === "eecom" && host.told("shuttle", 3000)) };
+    return {
+      sig: `shuttle:${view}`,
+      build: () => build(host, view),
+      sync: () => {
+        shown.sync();
+        if (view === "eecom") host.told("shuttle", 3000);
+      },
+    };
   },
 };
 function page(p: Pen, r: Rect, sc: Scene, f: (p: Pen, sc: Scene) => PageCard[]) {

@@ -214,7 +214,8 @@ describe.skipIf(!E2E)("the crew console's two profiles (K2)", () => {
     expect(views[0]).toBe("pfd");
     expect(views).toContain("air");
     expect(views).not.toContain("orbit");
-    expect(await app.js<string>(`document.getElementById("profile-badge").textContent`)).toMatch(/^F-35 · CDR-2 · /);
+    // (its flight phase read from the first figures: said at the next beat, a quarter of a second)
+    await app.waitFor(`/^F-35 · CDR-2 · ./.test(document.getElementById("profile-badge").textContent)`, 3000);
     await app.click("[data-view=air]");
     await app.waitFor(`document.getElementById("view-title").textContent === "Mission aérienne"`, 5000);
     await Bun.sleep(800);

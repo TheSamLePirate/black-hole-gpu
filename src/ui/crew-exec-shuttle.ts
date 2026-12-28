@@ -8,6 +8,7 @@ import type { AbortMode } from "../shuttle/aborts";
 import type { ArmOrder } from "../controller/arm";
 import { bailOut } from "../controller/bailout";
 import { fleet } from "../fleet";
+import { t } from "../i18n";
 import type { PadDo } from "../controller/launchpad";
 import { sightLook } from "../controller/rdvcine";
 import { type AutoPlan, autoName } from "../controller/shuttleauto";
@@ -49,8 +50,6 @@ function padDone(c: CameraController, k: string, a: Args): boolean {
       return n.t !== null && !n.running;
     case "resume":
       return n.running;
-    case "recycle":
-      return !n.running && n.t !== null;
     case "all-clear":
       return all(1);
     case "all-close":
@@ -96,11 +95,13 @@ export const STS_RUN: Record<keyof typeof STS_ACTS, Run> = {
   }),
   "sts.pad": only((a, c) => {
     const k = String(a.do);
+    if (k !== "place" && !c.pads.on) return { ok: false, note: "The Shuttle is not on a launch pad" };
+    const counted = c.padNow().t !== null;
     const said = c.padDo(k as PadDo, {
       ...(a.pad ? { pad: String(a.pad) } : {}),
       ...(a.from !== undefined ? { from: Number(a.from) } : {}),
     });
-    return judge(padDone(c, k, a), said);
+    return judge(k === "recycle" ? counted && c.padNow().t === null : padDone(c, k, a), said);
   }),
   "sts.climb": only((a, c) => {
     const A = c.ascent;
@@ -165,7 +166,8 @@ export const STS_RUN: Record<keyof typeof STS_ACTS, Run> = {
     }
     if (k === "halt") {
       const said = c.armOrder("halt");
-      return judge(!c.arm.state.task && !c.arm.approach, said);
+      // (on its pad, on the ground: the arm has none to stop)
+      return judge(!c.arm.state.task && !c.arm.approach && said === t("Arm: stopped"), said);
     }
     const end = ["x", "y", "z", "rp", "ry", "rr"].map((i) => a[i]);
     if (k === "point" && end.some((v) => typeof v !== "number"))

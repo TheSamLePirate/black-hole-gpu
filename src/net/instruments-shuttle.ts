@@ -105,6 +105,8 @@ export const readShuttle = maybe(
         load: one("none", "free", "arm", "berth"),
         latch: num(0, 1),
         snare: num(0, 1),
+        /** its snare asked shut (it takes its time) */
+        shut: flag,
         task: str(12),
         next: str(12),
         stop: both(72),

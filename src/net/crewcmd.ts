@@ -7,12 +7,13 @@
 import { HELI_ACTS } from "./crewcmd-heli";
 import { LOCAL_ACTS } from "./crewcmd-local";
 import { SCHOOL_ACTS } from "./crewcmd-school";
+import { A320_ACTS } from "./crewcmd-a320";
 import { STS_ACTS } from "./crewcmd-shuttle";
 import { checkArgs, type Args, type Param } from "../ai/tool-schema";
 import { type Units, unitsOf } from "../ui/unitsys";
 
 /** the families a pilot opens (the instruments' `caps`): what can be done now, on this craft, in this mode */
-export const FAMILIES = ["nav", "config", "jet", "space", "weapons", "game", "heli", "drone", "shuttle"] as const;
+export const FAMILIES = ["nav", "config", "jet", "space", "weapons", "game", "heli", "drone", "shuttle", "a320"] as const;
 export type Family = (typeof FAMILIES)[number];
 
 /** an act's words, its figures in the units of who reads them (the pilot's settings, the console's switch) */
@@ -789,11 +790,25 @@ export const ACTS = {
   ...LOCAL_ACTS,
   // (the exercises, of any craft: crewcmd-school.ts)
   ...SCHOOL_ACTS,
+  // (the A320's pedestal: crewcmd-a320.ts)
+  ...A320_ACTS,
 } satisfies Record<string, ActSpec>;
 export type Act = keyof typeof ACTS;
 
-/** An aircraft's setting a crew may change (« set.aircraft »): the F-35's, the A320's, the wingmen's count, the formation's shape. */
-export const crewSetting = (key: string) => /^(f35|a320)[A-Z]/.test(key) || key === "wingmen" || key === "formShape";
+/** Each craft's own settings, those a crew of it may change (« set.aircraft »): its help, its law, its options — never another craft's. */
+const OWN_SETTINGS: Record<string, RegExp> = {
+  f35: /^(f35[A-Z]|wingmen$|formShape$)/,
+  a320: /^(a320[A-Z]|wingmen$|formShape$)/,
+  h145: /^heli[A-Z]/,
+  ec130: /^heli[A-Z]/,
+  drone: /^drone[A-Z]/,
+  shuttle: /^(shuttle|space)[A-Z]/,
+  ranger: /^space[A-Z]/,
+  lander: /^space[A-Z]/,
+  endurance: /^(space|endurance)[A-Z]/,
+};
+export const crewSetting = (key: string, craft?: string) =>
+  craft === undefined ? Object.values(OWN_SETTINGS).some((r) => r.test(key)) : !!OWN_SETTINGS[craft]?.test(key);
 
 /** A function of the pilot's wheel as the console is told it (`crew-wheel`): its label, its hint, its key, lit, runnable, its own wheel. */
 export interface WheelNode {

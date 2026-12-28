@@ -809,12 +809,12 @@ dialog input {
 #notice:empty {
   display: none;
 }
-/* (never over the tiles nor the view's title: over the tabs; on a tablet in the header's room) */
+/* (never over the tiles, the view's title, a selector nor a tab: over the header, where nothing is read in flight) */
 @media (max-width: 999px) {
   #notice {
-    top: auto;
-    bottom: calc(172px + var(--safe-b));
+    top: calc(6px + env(safe-area-inset-top, 0px));
     width: max-content;
+    background: #0f2b36;
   }
 }
 @media (min-width: 1000px) {
@@ -866,6 +866,21 @@ dialog input {
 }
 .pan-controls > div p {
   grid-column: 1 / -1;
+}
+/* (more below: said — main.ts moreBelow) */
+.pan-controls > div[data-more]::after {
+  content: "⌄";
+  position: sticky;
+  bottom: -12px;
+  grid-column: 1 / -1;
+  height: 34px;
+  margin: -42px -12px -12px;
+  padding-top: 8px;
+  text-align: center;
+  font: 800 18px/1 var(--mono);
+  color: var(--accent);
+  background: linear-gradient(transparent, #0b1720 70%);
+  pointer-events: none;
 }
 
 /* ---- desktop: the views as a rail, the crew beside */
