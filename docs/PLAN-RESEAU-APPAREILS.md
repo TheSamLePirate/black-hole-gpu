@@ -44,7 +44,8 @@ Chaque case dit ce que **les autres joueurs** voient ou ce que le pilote peut fa
    bloc nouveau prend les octets que cet appareil n'emploie pas. Les événements nouveaux sont ignorés par qui ne les connaît pas.
 2. **Ce qui change à chaque image va dans l'échantillon ; l'état lent, dans un événement** redit de temps en temps, donc
    retrouvé par un arrivant ou après une coupure.
-3. **Une donnée reçue est lue avant d'être crue** : chaque événement nouveau a son lecteur dans `src/net/inbound.ts`.
+3. **Une donnée reçue est lue avant d'être crue** : chaque événement nouveau a son lecteur (`readArmShown`, `readPadTold`…), dans son
+   propre module et non dans `src/net/inbound.ts`, qui est dans l'image du serveur : il tirerait le jeu avec lui.
 4. **Le même code dessine le nôtre et celui des autres** (`gearOf`, `padParts`, `LaunchFx`) : pas de second modèle.
 
 ## 3. Les lots, du plus gênant au moins gênant
