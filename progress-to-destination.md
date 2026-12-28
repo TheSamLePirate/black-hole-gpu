@@ -23968,7 +23968,7 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Contribution à la destination** (§19 expérience complète) : chaque case de la matrice ([PLAN-LINUX-OBC §8.2](docs/PLAN-LINUX-OBC.md)) nomme sa preuve.
 - **Défauts trouvés et corrigés** :
   - passager ou suiveur d'un autre joueur, pilote éjecté : l'ordinateur acceptait les ordres, répondait oui et armait l'autopilote de
-    l'appareil laissé derrière ; il lit (`passenger`) et ne commande plus ;
+    l'appareil laissé derrière ; il lit (`passenger`), ne commande plus et ne donne aucun chiffre propre à notre appareil ;
   - un programme défaisait ⌫ tout seul : en demandant à l’écran où est le curseur (`ESC[6n`), il recevait une réponse prise pour une frappe
     du pilote ; seule sa main rend maintenant les commandes ;
   - écrans de cabine (Ranger, Lander, Endurance) : texte minuscule et touches sans rapport avec le vaisseau ; ordres et image, à la taille
@@ -23976,6 +23976,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - Houston annonçait « Décollage. Vous êtes dégagés. » à un appareil placé en orbite ou en l'air ; TARS et la musique s'y trompaient
     aussi. Une seule règle, `liftedOff` ([src/game/phase.ts](src/game/phase.ts)) : la hauteur à la première image du vol.
 - **Preuves** : `obc-explore` 24/24 (passager, pause, appareil sans ordinateur, ce qu'un ordre accepté fait) ; `capcom` et `score`,
-  l'ancienne règle remise les fait échouer ; sur kerr-mini, le grand `obc` 8/8 (170 vérifications, 495 s, `86ba4753b`) et `obc-crafts`
-  9/9 (100 vérifications, `d0fbab80f`), avec le Lander, l'Endurance et la tablette de l'A320.
+  l'ancienne règle remise les fait échouer ; sur kerr-mini, le grand `obc` 8/8 (170 vérifications) et `obc-crafts` 9/9 (100
+  vérifications), avec le Lander, l'Endurance et la tablette de l'A320, tous deux sur `e6259c9de` (ensuite, les chiffres du passager).
 - **Limites** : la mutation `obc` se lit dans la CI de nuit ; l'erreur d'un disque plein n'a pas de test ; coût par image non mesuré.
