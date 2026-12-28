@@ -165,7 +165,7 @@ const EDMUNDS_DOC_CUT: Cut = [
 const ATLANTIS_CUT: Cut = [
   { name: "pas-1", title: "KENNEDY, PAS DE TIR 39A", line: "Floride — un peu avant l’aube" },
   { name: "pas-2", title: "ATLANTIS", line: "L’une des cinq navettes qui ont volé dans l’espace, de 1981 à 2011" },
-  { name: "pas-3", title: "LE BRAS DE L’ÉQUIPAGE", line: "La dernière passerelle avant l’espace", head: 1 / 24 },
+  { name: "pas-3", title: "LE BRAS DE L’ÉQUIPAGE", line: "La dernière passerelle avant l’espace" },
   { name: "pas-4", title: "À BORD", line: "Cinq calculateurs, plus de deux mille commandes et affichages", next: "fade", head: 10 / 24 },
   {
     name: "pas-5",
@@ -185,28 +185,21 @@ const ATLANTIS_CUT: Cut = [
   { name: "montee-4", title: "LE RÉSERVOIR", line: "La seule grande pièce qui ne revient jamais", next: "fadeblack" },
   { name: "hubble-1", title: "HUBBLE", line: "Mission STS-125, mai 2009 — la cinquième et dernière visite" },
   { name: "hubble-2", title: "LE BRAS ROBOTIQUE", line: "Quinze mètres, six articulations", next: "cut" },
-  { name: "hubble-3", title: "", line: "", next: "cut", head: 1 / 24 },
+  { name: "hubble-3", title: "", line: "", next: "cut" },
   { name: "hubble-4", title: "ONZE TONNES", line: "Déposées dans la soute, au centimètre près" },
   { name: "hubble-5", title: "", line: "", next: "cut" },
   { name: "hubble-6", title: "CINQ SORTIES DANS L’ESPACE", line: "Pour le réparer, une dernière fois", next: "fadeblack" },
   { name: "iss-1", title: "LA STATION SPATIALE", line: "Mission STS-135, juillet 2011 — le dernier vol d’une navette" },
   { name: "iss-2", title: "LE RETOURNEMENT", line: "Elle montre son bouclier : l’équipage de la station le photographie" },
   { name: "iss-3", title: "", line: "", next: "cut" },
-  // (the Sun left out of 18 frames of 144 over the bay)
-  {
-    name: "iss-4",
-    title: "",
-    line: "",
-    next: "cut",
-    odd: [611, 619, 627, 628, 644, 647, 679, 699, 700, 703, 704, 708, 727, 728, 731, 732, 733, 741],
-  },
+  { name: "iss-4", title: "", line: "", next: "cut" },
   { name: "iss-5", title: "LE CONTACT", line: "Trois centimètres par seconde" },
   { name: "iss-6", title: "AMARRÉE", line: "Deux vaisseaux, une seule orbite", next: "fadeblack" },
   { name: "rentree-1", title: "LA RENTRÉE", line: "Jusqu’à 1 650 °C sur le nez et les bords d’attaque" },
   { name: "rentree-2", title: "", line: "", next: "fade" },
-  { name: "rentree-3", title: "UN PLANEUR", line: "Sans moteur : une seule approche", next: "fade", head: 1 / 24 },
+  { name: "rentree-3", title: "UN PLANEUR", line: "Sans moteur : une seule approche", next: "fade" },
   { name: "piste-1", title: "KENNEDY", line: "21 juillet 2011, avant l’aube", next: "cut" },
-  { name: "piste-2", title: "", line: "", next: "cut", head: 1 / 24 },
+  { name: "piste-2", title: "", line: "", next: "cut" },
   { name: "piste-3", title: "", line: "", next: "fade" },
   { name: "piste-4", title: "ROUES ARRÊTÉES", line: "Après 135 vols, trente ans de navettes s’achèvent" },
   { name: "piste-5", title: "", line: "" },
@@ -217,6 +210,8 @@ type Film = {
   cut: Cut;
   /** its shots' odd frames — one or two badly drawn, alone (film-mend.ts) — shown as the frame before them */
   mend?: boolean;
+  /** the seconds cut from each shot's start where it says none: a new view's first two frames are still coming sharp */
+  head?: number;
   title: string;
   out: string;
   credits: string[];
@@ -305,6 +300,7 @@ const FILMS: Record<string, Film> = {
 FILMS.atlantis = {
   cut: ATLANTIS_CUT,
   mend: true,
+  head: 3 / 24,
   title: "ATLANTIS",
   out: "atlantis",
   credS: 7.5,
@@ -369,7 +365,12 @@ const where = CUT.map((c) => {
   const s = srcs.findIndex((s) => s.shots.some((x) => x.name === c.name));
   if (s < 0) throw Error(`shot ${c.name} in no source`);
   const sh = srcs[s].shots.find((x) => x.name === c.name)!;
-  return { src: s, a: sh.frames[0] - 1 + Math.round((c.head ?? 0) * FPS), b: sh.frames[2] - 1 - Math.round((c.tail ?? 0) * FPS), ...c };
+  return {
+    src: s,
+    a: sh.frames[0] - 1 + Math.round((c.head ?? FILM.head ?? 0) * FPS),
+    b: sh.frames[2] - 1 - Math.round((c.tail ?? 0) * FPS),
+    ...c,
+  };
 });
 if (FILM.mend)
   await Promise.all(
