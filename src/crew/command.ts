@@ -14,6 +14,7 @@ import type { NetClient } from "../net/client";
 import type { WheelNode } from "../net/crewcmd";
 import type { CrewActions, Done } from "./actions";
 import type { CrewCommands } from "./commands";
+import { fmt } from "./draw/kit";
 import { L, lang } from "./lang";
 import type { CrewModel } from "./model";
 
@@ -45,6 +46,9 @@ interface SettingRow {
   value: unknown;
   min?: number;
   max?: number;
+  step?: number;
+  /** its unit, as the settings' panel writes it */
+  u?: string;
   options?: { v: unknown; l: { fr: string; en: string } }[];
 }
 
@@ -388,10 +392,12 @@ export class CommandDeck {
           r.type = "range";
           r.min = String(s.min ?? 0);
           r.max = String(s.max ?? 1);
-          r.step = String(((s.max ?? 1) - (s.min ?? 0)) / 100);
+          r.step = String(s.step ?? ((s.max ?? 1) - (s.min ?? 0)) / 100);
           r.value = String(s.value);
-          const out = h("b", "cmd-set-val", String(Math.round(Number(s.value) * 100) / 100));
-          r.oninput = () => (out.textContent = String(Math.round(Number(r.value) * 100) / 100));
+          const digits = s.step ? (String(s.step).split(".")[1]?.length ?? 0) : 2;
+          const said = (v: unknown) => `${fmt(Number(v), digits)}${s.u ? ` ${s.u}` : ""}`;
+          const out = h("b", "cmd-set-val", said(s.value));
+          r.oninput = () => (out.textContent = said(r.value));
           r.onchange = () => set(Number(r.value), out);
           row.append(r, out);
         }

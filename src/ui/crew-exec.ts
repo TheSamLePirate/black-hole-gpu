@@ -513,7 +513,10 @@ export function crewSettings(s: Settings, craft: string = fleet.active) {
       g: { fr: fr(d.group), en: d.group },
       type: D.type,
       value: D.value,
+      // (its unit, its notches: the slider's)
       ...("min" in D ? { min: D.min, max: D.max } : {}),
+      ...("step" in d && d.step ? { step: d.step } : {}),
+      ...("unit" in D && D.unit ? { u: D.unit } : {}),
       ...(D.options ? { options: D.options.map((o) => ({ v: o.value, l: { fr: fr(o.label), en: o.label } })) } : {}),
     };
   });

@@ -8,7 +8,8 @@ import { unitsOf } from "../../src/crew/units";
 import type { Act } from "../../src/net/crewcmd";
 import type { InstrumentSnapshot } from "../../src/net/instruments";
 
-class El {
+/** An element of a page that is not there: its children, its fields, its handlers — nothing drawn. */
+export class El {
   children: El[] = [];
   dataset: Record<string, string> = {};
   style = { setProperty() {} };
@@ -18,6 +19,12 @@ class El {
   id = "";
   title = "";
   hidden = false;
+  /** a field's: its text, its list's own first when none is chosen */
+  value = "";
+  onclick: (() => void) | null = null;
+  onchange: (() => void) | null = null;
+  oninput: (() => void) | null = null;
+  offsetWidth = 0;
   constructor(readonly tag: string) {}
   append(...a: unknown[]) {
     for (const x of a) if (x instanceof El) this.children.push(x);
@@ -29,6 +36,13 @@ class El {
     this.children = [];
     this.append(...a);
   }
+  get firstChild(): El | null {
+    return this.children[0] ?? null;
+  }
+  /** this one and all under it */
+  all(): El[] {
+    return [this, ...this.children.flatMap((c) => c.all())];
+  }
   addEventListener() {}
   setAttribute() {}
   removeAttribute() {}
@@ -38,6 +52,17 @@ class El {
       if (x) return x;
     }
     return null;
+  }
+}
+/** what builds itself with a page, built with none */
+export function withPage<T>(f: () => T): T {
+  const g = globalThis as { document?: unknown };
+  const was = g.document;
+  g.document = { createElement: (t: string) => new El(t) };
+  try {
+    return f();
+  } finally {
+    g.document = was;
   }
 }
 export interface Pressed {
