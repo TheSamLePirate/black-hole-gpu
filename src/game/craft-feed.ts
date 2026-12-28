@@ -104,6 +104,13 @@ export class CraftFeed {
   /** the launch's camera last fed (camera.cineCam) */
   private cineCam: string | null = null;
   /** the Shuttle's displays, made at its deck's first draw */
+  /** whose displays the atlas holds: one for every cabin (ship.ts updateDu) — another craft's come on it, all its pictures drawn again; the last
+   *  one's stayed on those not due yet, a Shuttle's pages in an H145 (28 Dec 2026) */
+  private atlasBy: object | null = null;
+  private atlasOf(set: { stale(): void }) {
+    if (this.atlasBy !== set) set.stale();
+    this.atlasBy = set;
+  }
   private shuttleDu: ShuttleDu | null = null;
   private heliDu: HeliDu | HeliDu130 | null = null;
   /** the A320's display units, made at the deck's first draw */
@@ -289,14 +296,17 @@ export class CraftFeed {
           const ctl = this.d.heliDeckCtl();
           const hc = renderer.heliDeck && ctl ? ctl.control(ctl.focus) : null;
           renderer.ship.deckHover = hc && mesh ? hc.objects.map((o) => mesh.objects.indexOf(o)).filter((k) => k >= 0) : null;
-          if (renderer.heliDeck && mesh && renderer.ship.deckMats) {
+          // (another player's: the control's places as built, the displays saying they are not received)
+          const words = netSession.displaysWords();
+          if ((renderer.heliDeck || (inside && words)) && mesh && renderer.ship.deckMats) {
             const Screens = deck instanceof Deck130 ? HeliDu130 : HeliDu;
             if (this.heliDu && (this.heliDu.atlas !== renderer.ship.duAtlas || !(this.heliDu instanceof Screens))) this.heliDu = null;
             this.heliDu ??= renderer.heliDu = new Screens(mesh.screens, renderer.ship.duAtlas);
             const at = performance.now() / 1000;
-            const data = heliDuData(camera, deck.pages, dateOf(sim.time), at);
+            const data = words ? null : heliDuData(camera, deck.pages, dateOf(sim.time), at);
             if (deck instanceof Deck130) deck.seen = data;
-            renderer.ship.updateDu(this.heliDu.frame(at, data as Data130 | null));
+            this.atlasOf(this.heliDu);
+            renderer.ship.updateDu(words ? this.heliDu.tell(words) : this.heliDu.frame(at, data as Data130 | null));
           }
         }
         // (the Shuttle's: its elevons, its rudder opened as the speed brake, its gear, its payload bay — src/shuttle/pose.ts)
@@ -373,7 +383,9 @@ export class CraftFeed {
               brakeCmd: camera.airBrake,
               orbit: O && Number.isFinite(O.apKm) ? { ha: O.apKm / 1.852, hp: O.peKm / 1.852 } : null,
             });
-            renderer.ship.updateDu(this.shuttleDu.frame(performance.now() / 1000, data));
+            const words = netSession.displaysWords();
+            this.atlasOf(this.shuttleDu);
+            renderer.ship.updateDu(words ? this.shuttleDu.tell(words) : this.shuttleDu.frame(performance.now() / 1000, data));
             // (its television: the aft station's two monitors — src/shuttle/cctv.ts)
             const { TV1, TV2 } = deckMesh.screens;
             const P = renderer.shuttleDeck;
@@ -535,7 +547,13 @@ export class CraftFeed {
                   ? ({ ...film.du, deck: film.deck ?? deckProps } as unknown as DuData)
                   : null
                 : (this.duIn = duData(camera, settings, deckProps, dateOf(sim.time)));
-              renderer.ship.updateDu(this.duSet.frame(performance.now() / 1000, du, film ? Number.POSITIVE_INFINITY : undefined));
+              this.atlasOf(this.duSet);
+              const words = film ? null : netSession.displaysWords();
+              renderer.ship.updateDu(
+                words
+                  ? this.duSet.tell(words)
+                  : this.duSet.frame(performance.now() / 1000, du, film ? Number.POSITIVE_INFINITY : undefined),
+              );
             }
             // (a checklist's item shown: a ring over its control — ui/a320page.ts)
             const mk = renderer.a320Deck && deckMarker.at ? renderer.ship.cabinProject(deckMarker.at) : null;

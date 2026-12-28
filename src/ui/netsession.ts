@@ -353,6 +353,11 @@ export class NetSession {
     door: Vec3 | null;
     fwd: Vec3;
   } | null = null;
+  /** What the displays of the followed craft's cockpit say: they are not sent — what the room is told is its pose, its rig, its engine —;
+   *  null: nobody followed, ours are ours. */
+  displaysWords(): readonly string[] | null {
+    return this.follow && this.d.camera.followsOther ? [t("NOT RECEIVED"), tf("{0}'s displays", this.nameOf(this.follow.slot))] : null;
+  }
   /** the followed craft's pose and engines this frame (main.ts: the renderer's flown craft's) */
   followJet: NetShip["jet"] | null = null;
   followThrust: NetShip["thrust"] | null = null;
@@ -2361,6 +2366,8 @@ export class NetSession {
       }
     }
     const ground = (st.flags & 1) !== 0;
+    // (our last flight's report off the screen: not a word on his)
+    if (!c.followsOther) c.onFlightReport?.(null);
     c.followsOther = true;
     c.puppet = () => {
       const P = c.netPlaceBeside(st, 0);

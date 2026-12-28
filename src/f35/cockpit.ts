@@ -170,7 +170,7 @@ export function pcdData(
         }
       : null,
     // (W13d — the radar warning: the fight's radars lighting us; the attack, asked by its page; the datalink's picture)
-    rwr: c.combat?.last ? rwrScan(c.combat.world.targets, c.combat.world.missiles, c.combat.last, fr.h) : null,
+    rwr: c.combat?.last && !c.followsOther ? rwrScan(c.combat.world.targets, c.combat.world.missiles, c.combat.last, fr.h) : null,
     attack: () => attackData(c),
     link: (c.picture?.tracks ?? [])
       .filter((T) => T.sensors & SENSOR.DATALINK && T.kind !== "missile" && T.kind !== "flare" && T.kind !== "chaff" && T.side !== "dead")
@@ -264,9 +264,11 @@ export function pcdData(
     ],
     tasked: c.assignedToMe ? { name: c.assignedToMe.name, by: c.assignedToMe.by, lat: c.assignedToMe.lat, lon: c.assignedToMe.lon } : null,
     // (the weapons, SMS: a fight running, the weapon chosen, the stores left)
-    arms: c.combat
-      ? { live: c.combat.status === "run", sel: c.combat.weapon, stores: { ...c.combat.world.stores }, gunFull: GUN.rounds }
-      : null,
+    // (another player's jet followed: our weapons are not his, his are not told)
+    arms:
+      c.combat && !c.followsOther
+        ? { live: c.combat.status === "run", sel: c.combat.weapon, stores: { ...c.combat.world.stores }, gunFull: GUN.rounds }
+        : null,
     route: c.nav.route.wps.length
       ? {
           wps: c.nav.route.wps,

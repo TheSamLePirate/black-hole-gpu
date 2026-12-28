@@ -228,7 +228,8 @@ Measured on kerr-mini (`tests/e2e/net-spectate`): the followed craft within 1–
 
 **No alarm of yours on his flight** (28 Dec 2026): his systems and his damage are not sent, and yours are not his. While he is
 followed the HUD, the sound, TARS, the TCAS and the missile warning keep quiet; only his radio heights are called. A followed drone's OSD
-is not shown, its rotors are heard.
+is not shown, its rotors are heard. The displays of his A320, his Shuttle or his helicopter are not sent: they say so (« NOT RECEIVED »). His
+F-35 shows what its pose tells and the fuel he sends; neither our weapons nor our fight.
 
 Not yet: the spectator's free-fall prediction ("IMPACT …") is his own craft's (no lift), not the pilot's;
 the instruments' route and autopilot modes are the pilot's own only on his screen.

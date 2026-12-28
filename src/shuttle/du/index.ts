@@ -57,6 +57,10 @@ const KNOBS = ["L1", "L2", "C1", "C2", "C3", "C4", "C5", "R1", "R2", "A6", "R11"
 const HUD_CELL: [number, number, number, number] = [0.75, 0.5, 0.25, 0.25];
 
 export class ShuttleDu extends DisplaySet<MedsData> {
+  // (its head-up glass, its counters' windows: dark)
+  protected override wordsAt(name: string) {
+    return name === "HUD" || name === "WIN" ? null : super.wordsAt(name);
+  }
   /** `strips`: the counters' windows in their cell, « WIN » */
   constructor(cells: Record<string, [number, number, number, number]>, strips: Strips, atlas: number) {
     super(

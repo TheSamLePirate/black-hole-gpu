@@ -23914,3 +23914,17 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : pas rejoué sur kerr-mini ; les écrans de bord de l'A320 et de la navette suivis montrent encore les nôtres ; une mer à plaques
   noires vue à 3 m de haut, notée dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
 - **Suite** : écouter les sons, mesurer le coût en images par seconde.
+
+### 2026-12-28 21:10 UTC — Le poste de pilotage d'un autre joueur : ses écrans disent qu'ils ne sont pas reçus (`fix/ecrans-suivi`, §19)
+
+- **Contribution à la destination** (§19, fraîcheur et lisibilité des instruments) : un écran montre une information vraie, ou dit qu'il n'en a pas.
+- **Vu en jeu** : assis dans l'A320, la navette ou le F-35 d'un autre, on lisait les chiffres du nôtre ; dans son H145, les pages de la navette
+  suivie juste avant ; et le bilan de notre dernier atterrissage restait sur sa navette en orbite.
+- **Réalisé** : les écrans de l'A320, de la navette, du H145 et de l'EC130 affichent « NON REÇU » et le nom du pilote
+  ([src/a320/du/set.ts](src/a320/du/set.ts) `tell`) ; l'image commune à toutes les cabines est refaite quand l'appareil change ; nos armes, notre
+  combat et notre bilan quittent son vol. Aucun trafic réseau ajouté.
+- **Preuves** : test unitaire du jeu d'écrans, e2e `net-cockpit` 6/6 sur le M1 Max, captures regardées
+  ([planche](docs/progress/reseau-appareils/postes-suivis.jpg)).
+- **Limites** : les interrupteurs et les aiguilles de ces postes restent aux positions du nôtre ou d'origine ; pas rejoué sur kerr-mini. Les plaques
+  noires sur la mer n'apparaissent qu'en suivant un autre, pas avec notre drone : noté dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+- **Suite** : aucune dans ce plan.
