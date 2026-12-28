@@ -9,6 +9,7 @@ import { App, E2E, stopServer } from "../lib/app";
 // strait below, clouds —, at ×4 then ×6; each pair A/B alternated 3 times, 3 s each, the interval between frames
 // done kept (the GPU's time per frame while it limits: renderer.lastGpuMs counts a queued frame's wait), the
 // medians compared. First the Alps as ever.
+// Duration: ~4 min (median of 4 runs that passed, Oct.–Dec. 2026).
 
 type Pair = { name: string; a: string; b: string };
 const sk = (part: string) => ({

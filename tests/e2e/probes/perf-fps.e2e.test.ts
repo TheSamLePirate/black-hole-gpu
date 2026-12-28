@@ -5,6 +5,7 @@
 // pipeline at ×2 … ×8 and auto; the raster pipeline, its sky at ×2/×4/×6, its surfaces shaded every pixel, one in two, one in
 // four) the images finished per second, the browser's frames per second, the GPU's mean time and the 95th percentile of the
 // frames' intervals. Not a pass/fail test: remote-results/perf-fps.json. PERF_PLACES, PERF_SECONDS (8), PERF_CONFIGS (all).
+// Duration: ~8 min (median of 1 run that passed, Oct.–Dec. 2026).
 import { afterAll, beforeAll, test } from "bun:test";
 import { App, E2E, stopServer } from "../lib/app";
 

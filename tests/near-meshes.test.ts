@@ -11,6 +11,8 @@ import {
   NO_RECORD,
   nearCellArrays,
   nearCellRecords,
+  placeOfRecord,
+  recordCuts,
   nearRegionLayout,
   NearMeshes,
 } from "../src/system/near-meshes";
@@ -270,4 +272,63 @@ test("a cell put on a coarse relief is put again once the relief under it is the
   ground = 77;
   frames(100);
   expect(uploads.length).toBe(3);
+});
+
+test("a leaf's record is never across two blocks: read straight through, its own whatever the blocks (BAT-EMISSIF)", () => {
+  // (600 buildings of a leaf each, 3 to 40 edges: some twelve blocks' worth of records)
+  const n = 600;
+  const leaves = Array.from({ length: n }, (_, k) => {
+    const edges = 3 + ((k * 7919) % 38);
+    return [0, 12, edges, 1, 9, 9, 9, 9, 0.5, 0.4, 0.3, 0, ...Array.from({ length: 4 * edges }, (_, i) => 300 + k + i), 0.3, 0.2, 0.1, 10];
+  });
+  const buf = encodeMeshCell(
+    { source: CellSource.BdTopo, z: 15, x: 1, y: 2, flags: 0, generation: 7, originLat: 43, originLon: 6 },
+    leaves.map((leaf, k) => ({ leaves: [leaf], parts: [{ leaf: 0, ...square(20 * k, -3, 12) }], flags: 0, foot: 0 })),
+  );
+  const rec = nearCellRecords(buf, new Float32Array(n));
+  const { cuts, long } = recordCuts(buf);
+  expect(long.size).toBe(0);
+  expect(cuts[0]).toBe(0);
+  expect(cuts.at(-1)).toBe(rec.length / 4);
+  const N = cuts.length - 1;
+  expect(N).toBeGreaterThan(8);
+  // (its blocks as a pool that has served leaves them: none next to the one before)
+  const blocks = Array.from({ length: N }, (_, b) => 2 * (N - b));
+  const read = (put: (o: number) => number) => {
+    const pool = new Float32Array(4 * (2 * N + 2) * NEAR_REC_BLOCK).fill(777);
+    for (let o = 0; o < rec.length / 4; o++) pool.set(rec.subarray(4 * o, 4 * o + 4), 4 * put(o));
+    let broken = 0,
+      o = 0;
+    for (const leaf of leaves) {
+      const len = leaf.length / 4;
+      const got = pool.subarray(4 * put(o), 4 * (put(o) + len));
+      if (!rec.subarray(4 * o, 4 * (o + len)).every((x, i) => x === got[i])) broken++;
+      o += len;
+    }
+    return broken;
+  };
+  expect(read((o) => placeOfRecord(cuts, blocks, o))).toBe(0);
+  // (the witness: cut every 1024 as it was)
+  expect(read((o) => blocks[Math.floor(o / NEAR_REC_BLOCK)]! * NEAR_REC_BLOCK + (o % NEAR_REC_BLOCK))).toBeGreaterThan(5);
+  // (the triangles name those places)
+  const a = nearCellArrays(
+    buf,
+    Array.from({ length: 64 }, (_, i) => i),
+    () => 0,
+    blocks,
+  )!;
+  const second = leaves[0]!.length / 4;
+  expect(a.tris[4 * 1 + 3]).toBe(placeOfRecord(cuts, blocks, second));
+});
+
+test("a leaf longer than a block is drawn without its record", () => {
+  const edges = 1100;
+  const leaf = [0, 12, edges, 1, 9, 9, 9, 9, 0.5, 0.4, 0.3, 0, ...new Array(4 * edges).fill(5), 0.3, 0.2, 0.1, 10];
+  const buf = encodeMeshCell({ source: CellSource.BdTopo, z: 15, x: 1, y: 2, flags: 0, generation: 7, originLat: 43, originLon: 6 }, [
+    { leaves: [leaf], parts: [{ leaf: 0, ...square(0, -3, 12) }], flags: 0, foot: 0 },
+  ]);
+  const { cuts, long } = recordCuts(buf);
+  expect([...long]).toEqual([0]);
+  expect(cuts).toEqual([0, 1024, edges + 4]);
+  expect(nearCellArrays(buf, [0], () => 0, [4, 2])!.tris[3]).toBe(NO_RECORD);
 });

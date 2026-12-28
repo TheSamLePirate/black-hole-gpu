@@ -275,6 +275,9 @@ hors dépôt pour le retour en arrière) :
 | Puis la 0.3.0 remise | tout revient | retrouvé entier, sommes de contrôle justes |
 | Image Debian du serveur du jeu pas encore à jour | Debian refusée avec la raison ; Alpine marche | pas touché |
 
+Le site GitHub Pages grossit de 3,88 Mo (mesuré le 28 déc. sur les fichiers qui changent, avant et après) : noyau +3,18 Mo, SDK et
+terminal à part +1,63 Mo, paquet principal −0,93 Mo. Debian n'y est pas.
+
 L'image Debian (77,8 Mo) est construite et livrée par la CI avec le site (`pages.yml`, image Docker du serveur du jeu) : aucune action à
 la main. Le relais Wisp ne change pas.
 

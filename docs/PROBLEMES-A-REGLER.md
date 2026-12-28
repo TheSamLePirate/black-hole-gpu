@@ -3,6 +3,17 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## De jour, une ville vue du ciel scintille légèrement, image fixe (relevé le 28 décembre 2026, e2e `city-flicker`, kerr-mini M1)
+
+**Mesuré** (Paris à 400 m, monde figé, 24 captures, hors des zones du viseur) : un pixel varie en moyenne de 0,99 à 1,05 % avant le chantier beauté (`5a78f6f4b`),
+de 1,30 à 1,39 % après (`b799d8fda`). Pixels au-delà de 5 % : 0,8 à 1,2 %, puis 2,5 à 3,0 %.
+
+**Cause de la hausse** (établie, une variante par changement retiré) : le relèvement de jour de +0,8 EV (B11), qui éclaircit un bruit déjà présent. Sans lui, 1,05 %.
+Les fenêtres lointaines, les vitres et les arbres n'y sont pour rien. **L'origine du bruit lui-même n'est pas cherchée.**
+
+**Piste** : trouver ce bruit et le réduire à sa source, en gardant la lumière. À défaut, baisser `DAY_RAISE_SDR` (`space-eye.ts`). Corriger aussi la sonde : son chiffre brut
+compte un instrument du viseur apparu après la première capture. Reporté par décision de Sam, 28 décembre.
+
 ## Petites lunes en carré, vitesse fausse d'une caméra libre, orbite de Mars noire (relevé le 28 décembre 2026, sonde `sun-disc`, ce Mac M1)
 
 - **Observé** : une lune ou une planète de quelques pixels, prise par les rayons espacés du ciel, peut paraître en carré clair d'environ 17 px quand la vue bouge (à 60 000 km, près de Neptune). Piste : lui donner
@@ -425,7 +436,27 @@ en orbite basse.*
 Cause **supposée, non vérifiée** : le maillage raster de la Terre de loin, peu de tuiles grossières, dont le bord dessine un polygone ;
 ou l'horizon du raster. Piste : la même vue en `earthPipeline` tracé contre raster, le contour des tuiles affiché (`debug`).
 
-## Bâtiments émissifs : certains bâtiments, par moments, brillent en magenta, vert ou bleu (relevé par Sam le 3 décembre 2026, au Luxembourg et ailleurs ; capturé par l'e2e `luxembourg-ellx`, ce Mac)
+## ~~Bâtiments émissifs : certains bâtiments, par moments, brillent en magenta, vert ou bleu~~ (relevé par Sam le 3 décembre 2026, au Luxembourg et ailleurs) — cause trouvée et corrigée le 28 décembre 2026
+
+**Cause** (établie, `near-meshes.ts`) : les données des bâtiments proches sont rangées par blocs de 1 024 lignes. Tant que rien n'est parti, les blocs d'une cellule se suivent. Après
+quelques kilomètres, ils sont éparpillés. L'ombrage lit pourtant un bâtiment d'une traite (`buildingFaceAt`). Celui qui était à cheval sur deux blocs prenait pour couleur les
+coordonnées d'un autre bâtiment : (−307, 322, 0) au lieu d'un toit. D'où une teinte vive au hasard, un cœur blanc, et un défaut qui va et vient avec les chargements.
+
+**Preuve** (kerr-mini M1, e2e `building-records`, une ville traversée par pas de 600 m) : bâtiments cassés prédits par le calcul, puis
+[photographiés à l'endroit prévu](progress/batiments/batiments-emissifs-toulouse-2026-12-28.jpg). Pans cassés, dont ceux aux couleurs impossibles, sur le même trajet :
+
+| Ville | Pans | Avant | Après |
+|---|---|---|---|
+| Toulouse | 37 315 | 10, dont 7 | 0 |
+| Paris | 84 709 | 11, dont 6 | 0 |
+| Luxembourg-Ville | 2 639 | 5, dont 2 | 0 |
+
+**Correction** : `recordCuts` ne coupe plus jamais un pan de bâtiment entre deux blocs. Deux blocs de plus sur 392. Le [test unitaire](../tests/near-meshes.test.ts) garde
+l'ancien découpage comme témoin. Le vol de Toulouse qui montrait la tache quatre fois sur quatre est
+propre, à la même cadence (44,5 images/s). Non refait : le film `studio-rv8`.
+
+Le relevé d'origine reste ci-dessous.
+
 
 **Référence : `BAT-EMISSIF`.** Sam le voit en jeu, au Luxembourg comme ailleurs : des bâtiments isolés, pas toujours les mêmes,
 apparaissent un moment comme des sources de lumière de couleur vive (magenta, vert ou bleu), puis redeviennent normaux. Le défaut

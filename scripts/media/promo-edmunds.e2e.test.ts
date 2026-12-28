@@ -29,6 +29,7 @@ const LIMIT = promoTimeout(7_200_000);
 // chapters, `FILM` below — the world; noon under K2; life; the deserts; fire and ice; the sky changes; the golden hour; the endless
 // dusk and the night —, montage --film edmunds-doc (docs/VIDEOS-PROMO.md: its two parts, this Mac and kerr-mini).
 // Duration (the 17 shots of 20 Dec): ~1 h 20 at 1080p24 HDR10 on the M1 Max (2 500 frames, ~1.5 s each — not measured before the first final).
+// Duration: ~40 min (median of 10 runs that passed, Oct.–Dec. 2026).
 
 const MR = 6371e3;
 const D2R = Math.PI / 180;

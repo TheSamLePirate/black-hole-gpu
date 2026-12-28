@@ -25,12 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 16:20 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 17:10 UTC)
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
-le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
+le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
 
-**[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Lumière du jour refaite (B11 à B13) : image plus claire, horizon et nuages sans voile rose, heure bleue. Villes : fenêtres visibles à plus d'un kilomètre, enduits par quartier, rues qui ne sont plus vertes, immeubles reposés au sol, arbres lointains ronds (B5, B9, B14). Rivages et postes de pilotage repris (B6, B7). Coût des passes inchangé sur le mini, vues fixes. Autres prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). Vol continu et M1 Max à vérifier.
+**[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Lumière du jour refaite (B11 à B13) : image plus claire, horizon et nuages sans voile rose, heure bleue. Villes : fenêtres visibles à plus d'un kilomètre, enduits par quartier, rues qui ne sont plus vertes, immeubles reposés au sol, arbres lointains ronds (B5, B9, B14). Rivages et postes de pilotage repris (B6, B7). Coût des passes et cadence en vol inchangés sur le mini ; un bruit existant plus visible de jour, dû à l'image plus claire. Autres prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). M1 Max à vérifier.
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -366,6 +366,38 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-28 17:30 UTC — Les bâtiments fluo : cause trouvée, corrigée (§7, §19)
+
+- Contribution : un défaut visible en vol dans toutes les villes, ouvert depuis le 3 décembre, disparaît, à la même cadence.
+- Réalisé : `near-meshes.ts` `recordCuts` et `placeOfRecord`. Les données d'un pan de bâtiment ne sont plus coupées entre deux blocs éloignés ; l'ombrage y lisait les coordonnées
+  d'un autre bâtiment comme une couleur. Mêmes fonctions pour les triangles, le miroir de l'eau, les teintes du SIG et la désignation d'un bâtiment.
+- Preuves (kerr-mini M1) : e2e `building-records`, nouveau, en échec sur l'ancien code (10 pans cassés, 7 fluo) et réussi sur le nouveau (0) ; de même à Paris (11, puis 0) et à
+  Luxembourg-Ville (5, puis 0). Test unitaire avec témoin. Vol de Toulouse refait, sans tache, 44,5 images/s. `gis-buildings` et `j8-near-cells` réussis. `luxembourg-ellx` est instable dans les deux versions
+  (nouveau code 1 réussite sur 4, ancien 2 sur 3) : il attend 60 s des orthophotos que le serveur du Luxembourg refuse par moments.
+- Limites : le film `studio-rv8` de Paris, où la tache avait été vue, n'est pas refilmé.
+- Suite : `main`, si Sam le demande.
+
+### 2026-12-28 17:10 UTC — Vérifications plus rapides, lots 3, 6 et 8 : trois explorateurs de plus, la mutation du changement, le journal des e2e
+
+- Contribution à la destination : la preuve reste au rythme du développement, et le premier poste de temps des sessions (e2e, films, mesures : 32 %) devient lisible.
+- Réalisé : instantanés pour `vessel`, `launchpad` et `shuttle-arm` ; `bun scripts/mutate.ts --base <rév>` juge les seuls mutants des lignes changées ; journal permanent des
+  verdicts e2e (`scripts/lib/e2e-journal.ts`, `bun scripts/e2e-verdicts.ts`) et liste de tri des 804 fichiers ([tri-e2e.md](docs/progress/verification/tri-e2e.md)) ; une durée écrite
+  dans les 35 mesures et films qui n'en avaient pas, exigée par une garde ; les e2e de `probes/` et `scripts/media/` ne s'annoncent plus « unknown ».
+- Preuves : empreintes des trois explorateurs identiques au rejeu intégral (mesuré) ; mutation par changement : témoin positif et négatif sur `soho` ; journal : `a11y` passé et
+  noté sur le M1 Max et sur kerr-mini, tests unitaires sur la vraie sortie de Bun. Non vérifié : `--each` depuis ce changement, le PC Windows (retiré).
+- Limites : `fleet` et `shuttle-dock` refusés (un état de module non nommé), le vol et le combat attendent ; les verdicts d'avant aujourd'hui viennent des conversations, sans commit.
+- Suite : lot 4, découper les tests les plus longs. Le tri des e2e attend l'avis de Sam.
+
+### 2026-12-28 17:00 UTC — Le chantier beauté en vol continu : même cadence, un bruit plus visible (§8, §19)
+
+- Contribution : la cadence du chantier jugée en vol réel, et non plus sur des vues fixes.
+- Réalisé : aucun changement de code. Huit vols de 70 s sur kerr-mini M1 (J0 et Toulouse à 300 m), 5a78f6f4b contre b799d8fda, A B B A ; scintillement de Paris figé, avec quatre variantes.
+- Preuves : cadence et GPU dans l'écart entre deux vols d'une même version ([mesures](docs/progress/reglages-machines/temps-image.md)). Scintillement moyen de 1,05 à 1,39 %, entièrement dû au
+  relèvement de jour de +0,8 EV (B11), qui éclaircit un bruit déjà présent ([mesures](docs/progress/reglages-machines/qualite-image.md)).
+- Limites : cadence non bornée et sans fenêtre, donc pas un jugement du palier. Échelle interne de 0,6 dans les deux versions. M1 Max et HDR non mesurés. Vu dans les deux versions : une tache vert
+  fluo en plein jour près de Blagnac, cause non établie. La sonde `city-flicker` compte un instrument du viseur dans sa bande.
+- Suite : scintillement reporté (décision de Sam), noté dans PROBLEMES-A-REGLER ; puis les bâtiments fluo.
+
 ### 2026-12-28 16:20 UTC — La CI prouve à la place du Mac ; un plancher par domaine de mutation (§8, §19)
 
 - Contribution à la destination : un lot n'attend plus ses preuves sur le Mac, et la mise en ligne n'attend plus celles qu'il ne touche pas. Décisions de
@@ -395,6 +427,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites : le vol, le combat et l'amarrage gardent le rejeu, leur état de module n'est pas encore nommé. Aucun e2e ni aucune mutation
   lancés dans ce lot. Le gain sur la durée de la CI se lira sur ses prochains runs.
 - Suite : lots 3 à 8 du plan ; cinq décisions attendent Sam (§5 du plan).
+
 
 ### 2026-12-28 15:40 UTC — « Beauté à budget constant » intégrée à `main` (§8, §19)
 
@@ -23696,13 +23729,13 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 
 ### 2026-12-28 17:20 UTC — Ordinateur de bord Linux (OBC-22) : Unkernel 0.3.0, disque en OPFS, droits de l'invité resserrés (`feat/unkernel-0.3`)
 
-- **Contribution à la destination** (§18 bibliothèques, §19 expérience) : la dépendance à jour, 1,6 Mo de code en moins dans le paquet que chaque joueur charge, un disque du joueur qui ne se perd pas.
+- **Contribution à la destination** (§18 bibliothèques, §19 expérience) : la dépendance à jour, 0,93 Mo de code en moins dans le paquet que chaque joueur charge (13,10 → 12,17 Mo, minifié), un disque du joueur qui ne se perd pas.
 - **Réalisé** :
   - `unkernel` 0.2.0 → `0.3.0-261211-8c60aa6` (Linux 7.3.8), la dernière publiée ; images Alpine et Debian de la même release, tailles et SHA-256 dans [assets/obc/distros.json](assets/obc/distros.json).
   - Le SDK et le terminal sortent du paquet principal : `obc/kernel.js` et `obc/term.js`, chargés à l'ouverture ([src/obc/load-kernel.ts](src/obc/load-kernel.ts)).
   - Disque du joueur gardé en OPFS : copié une fois depuis IndexedDB, l'ancienne copie effacée au deuxième démarrage réussi ; un seul onglet l'écrit ([src/obc/disk-plan.ts](src/obc/disk-plan.ts), [src/obc/disk.ts](src/obc/disk.ts)). Taille et mémoire d'échange au choix.
   - Suspendre puis reprendre garde les programmes des terminaux. À 2 048 Mio sur une page non isolée, l'instantané ne pouvait pas être transmis et la machine repartait de zéro : 2 032 Mio désormais.
   - Le code invité ne peut plus changer sa propre machine, ni appeler ce que TARS réserve au pilote ([src/obc/bh-rpc.ts](src/obc/bh-rpc.ts) `guestRefusal`).
-- **Preuves** (M1 Max, `obc-disk` 4/4 en 62 s, 45 assertions) : le vrai disque d'un joueur de la 0.2.0 retrouvé entier et déplacé ; second onglet en mémoire, disque intact ; terminal repris ; 4 processeurs et `zram`. Le résultat du grand e2e `obc` est dans l'entrée suivante.
+- **Preuves** (M1 Max, `obc-disk` 4/4 en 62 s, 45 assertions) : le vrai disque d'un joueur de la 0.2.0 retrouvé entier et déplacé ; second onglet en mémoire, disque intact ; terminal repris ; 4 processeurs et `zram`. Le grand e2e `obc` passe aussi (8/8, 170 vérifications, 1 169 s sur un Mac partagé) : Alpine et Debian, paquets installés par le réseau, `/dev/fb0`, postes du Ranger, du F-35 et de l'A320. Retour à la 0.2.0 essayé avec son vrai code : le disque déplacé est refusé, laissé entier, et retrouvé par la 0.3.0.
 - **Limites** : aucun gain de vitesse n'est affirmé (machine partagée par trois sessions, non mesuré). Son de l'invité non vérifié à l'oreille.
 - **Suite** : OBC-23, la télémétrie et les ordres propres à chaque appareil ([PLAN-LINUX-OBC §8](docs/PLAN-LINUX-OBC.md)).

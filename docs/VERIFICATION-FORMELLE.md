@@ -293,6 +293,7 @@ bun scripts/mutate.ts --domain kernel-keys     # les clés atteignables et le pr
 bun scripts/mutate.ts --domain sound           # une seule sortie, muet, alarmes nommées : 185 mutants ; score dans mutation-sound.json (23 déc.)
 bun scripts/mutate.ts --domain heli --survivors --jobs 7    # les hélicoptères : 822 mutants ; les survivants seuls après des tests ajoutés
 bun test tests/ui-graph-measured.test.ts       # le graphe de l'interface tenu aux mesures de ui-explore (V5d) — < 1 s
+bun scripts/mutate.ts --base origin/main       # les mutants des lignes changées par le lot, dans tous les domaines ; 1 si l'un survit
 bun scripts/mutate.ts --list                   # les mutants seulement
 # Les contrats e2e, chaque nuit sur kerr-mini après J0 (scripts/nightly-bench.ts) ; leurs nuits ramenées ici :
 bun scripts/nightly-bench.ts fetch             # → docs/progress/verification/nightly-contracts.jsonl, remote-results/nightly-mini/

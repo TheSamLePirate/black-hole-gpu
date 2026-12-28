@@ -12,6 +12,7 @@ import { App, E2E, stopServer } from "../lib/app";
 //   AB=<name> (ABS below) or "name;js A;js B" — each scene measured A, B, A, B (REPS=2 pairs), the switch put back to A after.
 // E2E_SHOTS=<dir>: each scene's image (and its B's; COST=1,9,… its cost views — renderer.costView; 14, 15 their raw
 // counts read back and printed: renderer.costStats), perf.json.
+// Duration: at most 10 min — a budget, never timed.
 
 const FLIGHT: Record<string, string> = {
   "flight: Tarifa, cockpit": `__bh.game.setDate("2026-07-10T10:00:00Z"); __bh.game.set("weather", "cloudy"); __bh.game.set("earthClouds", 0.3);
