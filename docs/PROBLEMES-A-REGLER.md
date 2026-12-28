@@ -30,12 +30,11 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** (lue dans le code) : l'essai appelle `camera.aarBegin(…)`. Depuis V4, c'est `tankerStart`, le seul appelant dans le jeu, qui coupe
   les autres guidages (`src/controller/aar.ts:155`). Un joueur ne peut donc pas voir ce défaut ; l'essai est à écrire par `tankerStart`.
 
-## Lancer un défi du F-35 depuis Gargantua (relevé le 28 décembre 2026, session Crew, lu dans le code)
+## ~~Lancer un défi du F-35 depuis Gargantua (relevé le 28 décembre 2026, session Crew)~~ — réglé le 28 décembre : refusé avec sa raison (`src/ui/airmission.ts` `takeF35`)
 
-- **Constat** : `switchVessel` refuse le F-35 du côté de Gargantua. Le défi place donc l'appareil piloté près de la Terre, puis le F-35 est
-  pris à l'image suivante et aligné sur une piste : le défi est perdu. Depuis un autre appareil près de la Terre, c'est corrigé
-  (`src/game/tools.ts` `placeAt`). Non essayé dans le jeu.
-- **Piste** : traverser d'abord, prendre le F-35, puis le placer ; décider ce que devient le vaisseau laissé.
+- **Constat d'origine** : `switchVessel` refuse le F-35 du côté de Gargantua ; le défi plaçait l'appareil piloté près de la Terre, puis le F-35
+  était aligné sur une piste et le défi perdu. Un défi, un combat, une figure, une leçon, une mission ou un match refuse désormais avant de
+  toucher au vol en cours, et dit pourquoi. Traverser d'abord reste au joueur.
 
 ## En suivant l'appareil d'un autre au ras de la mer, des plaques noires et blanches sur l'eau (relevé le 28 décembre 2026, e2e `net-follow`, ce Mac)
 

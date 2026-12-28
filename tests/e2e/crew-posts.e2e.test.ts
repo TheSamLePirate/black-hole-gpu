@@ -56,6 +56,38 @@ describe.skipIf(!E2E)("crew — the stations", () => {
     const ask = await app.js<string>(`document.querySelector('[data-testid="net-crew-aboard"] p').textContent`);
     console.log(`  Ana's card: ${ask}`);
     expect(ask).toMatch(/Doyle/);
+    // (nothing of the game's over the card, nor the card over it: three toasts at once, a warning — they hid who asked, 28 Dec 2026)
+    const stacked = () =>
+      app.js<{ over: string[]; toasts: number; warns: number }>(`(async () => {
+      for (const s of ["Premier avis du jeu", "Deuxième avis, plus long que le premier, pour la largeur", "Troisième avis"]) __bh.camera.onPilotMessage(s);
+      const w = document.createElement("div");
+      w.className = "al-caution"; w.textContent = "e2e";
+      document.querySelector(".fl-warn").append(w);
+      await new Promise((r) => setTimeout(r, 350));
+      const box = (e) => e.getBoundingClientRect();
+      const shown = (q) => [...document.querySelectorAll(q)].filter((e) => box(e).width && box(e).height);
+      const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      const card = document.querySelector('[data-testid="net-crew-aboard"]');
+      const T = shown(".sp-toast"), W = shown(".fl-warn > *"), over = [];
+      for (const e of [...T, ...W]) if (hit(box(e), box(card))) over.push("carte / " + e.textContent);
+      for (const e of T) for (const f of W) if (hit(box(e), box(f))) over.push(e.textContent + " / " + f.textContent);
+      const r = { over, toasts: T.length, warns: W.length };
+      w.remove();
+      return r;
+    })()`);
+    // (the witness: the places they had — the check sees the toasts and the warning over the card)
+    await app.js(`(() => { const s = document.createElement("style"); s.id = "avant";
+      s.textContent = "body:has(> .netask):not(:has(.k-modal)) .sp-toasts.sp-toasts { top: calc(var(--tb-bottom, 52px) + 14px) !important; } .fl-warn.fl-warn { top: 15vh; }";
+      document.head.append(s); return 1; })()`);
+    const before = await stacked();
+    await app.snap(`${shots}/crew-ask-avant.png`);
+    await app.js(`(document.getElementById("avant").remove(), 1)`);
+    const now = await stacked();
+    await app.snap(`${shots}/crew-ask-apres.png`);
+    console.log(`  la carte et les avis : avant ${JSON.stringify(before)} · après ${JSON.stringify(now)}`);
+    expect(before.over.length).toBeGreaterThan(0);
+    expect(now).toMatchObject({ over: [], toasts: 3 });
+    expect(now.warns).toBeGreaterThan(0);
     await app.click('[data-testid="net-crew-aboard-yes"]');
     await app.waitFor(cp.w(`__crew.model.aboardWith(${sa})`), 10_000);
     expect(await cp.js<{ delay: number }>(`__crew.model.linkOf(${sa})`)).toMatchObject({ delay: 0 });

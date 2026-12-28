@@ -17,6 +17,19 @@ import type { WeatherPreset } from "../weather";
 import { button, el as h, modal } from "./kit";
 import { geoidDeg } from "../system/geoid-grid";
 
+/** An exercise the craft flown cannot leave for: its words are the answer (main.ts placeShip, the Challenges panel). */
+export class CraftRefused extends Error {}
+
+/** The F-35 taken for what is flown in it, before anything under way is touched. Not taken — on Gargantua's side the other craft stay
+ *  near the Earth, a Shuttle climbing keeps its crew —: refused, and why; begun all the same, it was lost at once on a runway
+ *  (28 Dec 2026). */
+export function takeF35(C: CameraController, T: GameTools) {
+  if (fleet.active === "f35") return;
+  const why = C.switchVessel("f35");
+  if (why) throw new CraftRefused(tf("Flown in the F-35, which cannot be taken here: {0}", why));
+  T.set("vessel", "f35");
+}
+
 export interface MissionHost {
   tools: GameTools;
   camera: CameraController;
@@ -34,7 +47,7 @@ const R_EARTH = 6_371_008.8;
 export function flyMission(host: MissionHost, spec: MissionSpec, o: { lead?: boolean; side?: number; role?: number } = {}): string {
   const T = host.tools;
   const C = host.camera;
-  if (fleet.active !== "f35") T.set("vessel", "f35");
+  takeF35(C, T);
   C.nav.on = { l: false, v: false };
   C.challengeAbort();
   if (C.mission) C.missionAbort();

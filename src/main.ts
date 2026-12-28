@@ -229,7 +229,7 @@ import { CREW_VOICES, ROLE_VOICE, roleOfLine } from "./game/radio";
 import { threatRole } from "./game/threats";
 import { findRunway, runwayOf } from "./controller/ils";
 import { MissionMap } from "./ui/missionmap";
-import { briefMission, debriefMission, flyMission, MissionHud } from "./ui/airmission";
+import { briefMission, CraftRefused, debriefMission, flyMission, MissionHud, takeF35 } from "./ui/airmission";
 import { AIR_MISSIONS } from "./game/airmissions";
 import { checkMission, type MissionSpec } from "./game/mission";
 import { ChallengePanel, type ChallengeHost, flyChallenge, flyFight, flyFigure } from "./ui/challengepanel";
@@ -8364,6 +8364,7 @@ async function main() {
       const guided = how === "guided";
       const demo = how === true || guided;
       const mode = guided ? "guided" : how ? "demo" : "try";
+      takeF35(camera, tools);
       // (a lesson begun from a paused game — the pause menu's, the instructor's Explain —: flown at once)
       if (pauseMenu?.isOpen) pauseMenu.close();
       session.paused = false;
@@ -8379,7 +8380,6 @@ async function main() {
       camera.gunTrigger = false;
       // (each placing below in flight with its engine running — flyAt leaves the throttle where it was: at idle after
       // the last lesson's landing, the jet slowing from the start)
-      if (fleet.active !== "f35") tools.set("vessel", "f35");
       if (camera.mission) camera.missionAbort();
       if (camera.combat) camera.combatEnd();
       camera.ilsOff();
@@ -8643,8 +8643,7 @@ async function main() {
       sceneView = id;
       const c = v.challengeId ? CHALLENGES.find((d) => d.id === v.challengeId) : undefined;
       if (c) {
-        placeShip(() => (flyChallenge(challengeHost, c), ""));
-        return tf("{0}: started", tr(c.title));
+        return placeShip(() => (flyChallenge(challengeHost, c), tf("{0}: started", tr(c.title))));
       }
       return airMissions.fly(id);
     },
@@ -8804,7 +8803,15 @@ async function main() {
       settings.animate = true;
       onSettingsChange(["animate"]);
     }
-    const note = f();
+    let note: string;
+    try {
+      note = f();
+    } catch (e) {
+      // (refused: said — nothing placed, the flight goes on)
+      if (!(e instanceof CraftRefused)) throw e;
+      note = e.message;
+      panel.toast(note);
+    }
     refreshGui();
     touch();
     return note;
@@ -11497,12 +11504,11 @@ async function main() {
         const c = CHALLENGES.find((d) => d.id === id);
         const f = SCENARIOS.find((d) => d.id === id);
         if (!c && !f) throw new Error(`no challenge or fight "${id}" — f35 challenges lists them`);
-        placeShip(() => {
+        return placeShip(() => {
           if (c) flyChallenge(challengeHost, c);
           else flyFight(challengeHost, f!);
-          return "";
+          return `${tr((c ?? f)!.title)}: started`;
         });
-        return `${tr((c ?? f)!.title)}: started`;
       },
       figures: () => {
         const B = aeroBests();
@@ -11513,13 +11519,12 @@ async function main() {
       },
       figure: (id, mode) => {
         if (id !== "box" && !FIGURE_ORDER.includes(id as FigureId)) throw new Error(`no figure "${id}" — f35 figures lists them`);
-        placeShip(() => {
+        return placeShip(() => {
           flyFigure(challengeHost, id as FigureId | "box", mode === "watch" ? "demo" : "judge");
-          return "";
+          return id === "box"
+            ? "the aerobatic box: armed — five figures"
+            : `${t(FIGURES[id as FigureId].name)}: ${mode === "watch" ? "flown by the autopilot" : "armed for the player"}`;
         });
-        return id === "box"
-          ? "the aerobatic box: armed — five figures"
-          : `${t(FIGURES[id as FigureId].name)}: ${mode === "watch" ? "flown by the autopilot" : "armed for the player"}`;
       },
       abort: () => {
         if (camera.aero) {

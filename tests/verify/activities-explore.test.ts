@@ -5,11 +5,15 @@ import { fleet } from "../../src/fleet";
 import { CHALLENGES } from "../../src/game/challenges";
 import { SCENARIOS } from "../../src/game/scenarios";
 import { type GameContext, GameTools } from "../../src/game/tools";
-import { t } from "../../src/i18n";
-import { type ChallengeHost, flyChallenge } from "../../src/ui/challengepanel";
+import { t, tf } from "../../src/i18n";
+import { CraftRefused, flyMission } from "../../src/ui/airmission";
+import { type ChallengeHost, flyChallenge, flyFight, flyFigure } from "../../src/ui/challengepanel";
 import { flightViolations } from "../../src/verify/flight-invariants";
 import { flightKey } from "../../src/verify/flight-state";
-import type { Run } from "../helpers/flight";
+import { AIR_MISSIONS } from "../../src/game/airmissions";
+import { defaultSettings, presets } from "../../src/settings";
+import { VESSELS } from "../../src/vessels";
+import { type Run, resetFlights } from "../helpers/flight";
 import { type ExploreAction, type ExploreSpec, explore } from "./explorer";
 import { FLIGHT_ACTIONS, teardownWorld, WORLDS } from "./flight-world";
 
@@ -293,6 +297,32 @@ describe("V10 — the activities, explored on the real controller", () => {
     } finally {
       leaveActivities(r.c);
       teardownWorld(r);
+    }
+  });
+  test("what is flown in the F-35, asked for on Gargantua's side: refused in words, the flight as it was", () => {
+    const c = new CameraController(
+      {} as HTMLCanvasElement,
+      { ...defaultSettings(), ...presets["Gargantua: the Ranger by the Endurance"] },
+      () => {},
+      true,
+    );
+    fleet.active = c.s.vessel = "ranger";
+    const placed: string[] = [];
+    const tools = { set: () => placed.push("set"), flyAt: () => placed.push("flyAt"), glideTo: () => placed.push("glideTo") };
+    const host = { tools, camera: c, toast: () => {} } as unknown as ChallengeHost;
+    try {
+      for (const ask of [
+        () => flyChallenge(host, CHALLENGES[0]!),
+        () => flyFight(host, SCENARIOS[0]!),
+        () => flyFigure(host, "loop", "judge"),
+        () => void flyMission(host, AIR_MISSIONS[0]!.make()),
+      ]) {
+        expect(ask).toThrow(CraftRefused);
+        expect(ask).toThrow(tf("{0}: not on this side of the wormhole", VESSELS.f35.name));
+      }
+      expect([fleet.active as string, c.s.vessel as string, placed, activeOf({ c } as Run)]).toEqual(["ranger", "ranger", [], []]);
+    } finally {
+      resetFlights();
     }
   });
   test("witness ACT-2: the figure's end let go — the pause's « leave » leaves it flying", () =>

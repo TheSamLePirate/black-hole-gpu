@@ -857,9 +857,9 @@ body.piloting #hint { display: none; }
 .fl-craftmenu .fl-menu-i { grid-template-columns: 92px 1fr; }
 .fl-menu .fl-ahead { margin-top: 3px; border-top: 1px solid rgba(160, 210, 255, 0.08); border-radius: 0 0 5px 5px; }
 
-/* ---- warnings: caution banners above the centre */
+/* ---- warnings: caution banners above the centre (--ask-low: under a question of the room and the toasts below it, ui/netask.ts) */
 .fl-warn {
-  position: absolute; top: 15vh; left: 50%; transform: translateX(-50%);
+  position: absolute; top: max(15vh, var(--ask-low, 0px)); left: 50%; transform: translateX(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none;
   font: 700 13px var(--hud-font); letter-spacing: 0.22em; text-transform: uppercase;
 }
@@ -2821,18 +2821,18 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 .dosd-tl { left: 5vw; top: calc(var(--tb-bottom, 52px) + 4vh); }
 /* (its centre column — the mode, then the warning — in the picture's upper third, below the game's toasts: three at most under the
    top bar, they hid the mode and « PROP BROKEN ×4 » in drone-crash's shots) */
-.dosd-tm { left: 50%; transform: translateX(-50%); top: max(30vh, calc(var(--tb-bottom, 52px) + 150px)); }
+.dosd-tm { left: 50%; transform: translateX(-50%); top: max(30vh, calc(var(--tb-bottom, 52px) + 150px), var(--ask-low, 0px)); }
 .dosd-tr { right: 5vw; top: calc(var(--tb-bottom, 52px) + 4vh); text-align: right; }
 /* (the bottom corners over the data's credits — they stand at the bottom right, three lines —; the e2e drone-model saw the speed under them) */
 .dosd-bl { left: 5vw; bottom: calc(6vh + 72px); }
 .dosd-br { right: 5vw; bottom: calc(6vh + 72px); text-align: right; }
 body.topbar-hidden .dosd-tl, body.topbar-hidden .dosd-tr { top: 4vh; }
-body.topbar-hidden .dosd-tm { top: max(30vh, 150px); }
+body.topbar-hidden .dosd-tm { top: max(30vh, 150px, var(--ask-low, 0px)); }
 .dosd-cross { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0.9; }
 .dosd-horizon { position: absolute; left: 30%; width: 40%; top: 50%; height: 0; border-top: 2px dashed rgba(244, 246, 248, 0.85); filter: drop-shadow(0 0 1px #000); }
 /* (the warning under the mode, out of the middle — in the chase views the drone stands below the middle, the e2e saw it covered) */
-.dosd-warn { position: absolute; left: 50%; top: calc(max(30vh, calc(var(--tb-bottom, 52px) + 150px)) + 2.2em); transform: translateX(-50%); white-space: nowrap; }
-body.topbar-hidden .dosd-warn { top: calc(max(30vh, 150px) + 2.2em); }
+.dosd-warn { position: absolute; left: 50%; top: calc(max(30vh, calc(var(--tb-bottom, 52px) + 150px), var(--ask-low, 0px)) + 2.2em); transform: translateX(-50%); white-space: nowrap; }
+body.topbar-hidden .dosd-warn { top: calc(max(30vh, 150px, var(--ask-low, 0px)) + 2.2em); }
 .dosd-warn.alarm { animation: dosd-blink 1s steps(1) infinite; }
 /* (DS10: the race's timing, top middle under the bar — its clock large, its line under) */
 /* (DS10b, 11 Dec 2026: low in the middle, above the way home — at the top the pilot's messages, the lessons' steps, covered it) */

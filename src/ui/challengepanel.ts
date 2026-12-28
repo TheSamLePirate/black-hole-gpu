@@ -18,7 +18,7 @@ import { t, tf, tr } from "../i18n";
 import { VESSELS } from "../vessels";
 import { button, el as h, modal } from "./kit";
 import { AIR_MISSIONS } from "../game/airmissions";
-import { briefMission, flyMission } from "./airmission";
+import { briefMission, flyMission, takeF35 } from "./airmission";
 import type { MissionSpec } from "../game/mission";
 import { dropMission, myMissions } from "./missioneditor";
 import { droneLessons } from "../controller/dronelesson";
@@ -402,7 +402,7 @@ export class ChallengePanel {
 export function flyFight(host: ChallengeHost, d: Scenario) {
   const T = host.tools;
   const C = host.camera;
-  if (fleet.active !== "f35") T.set("vessel", "f35");
+  takeF35(C, T);
   C.nav.on = { l: false, v: false };
   C.challengeAbort();
   const D = Math.PI / 180;
@@ -423,7 +423,7 @@ const AERO_SPOT = { lat: 35.05, lon: -117.75, hdg: 90 };
 export function flyFigure(host: ChallengeHost, id: FigureId | "box", mode: "demo" | "judge") {
   const T = host.tools;
   const C = host.camera;
-  if (fleet.active !== "f35") T.set("vessel", "f35");
+  takeF35(C, T);
   C.nav.on = { l: false, v: false };
   if (C.combat) C.combatEnd();
   C.challengeAbort();
@@ -444,7 +444,7 @@ export function flyFigure(host: ChallengeHost, id: FigureId | "box", mode: "demo
 export function flyChallenge(host: ChallengeHost, d: ChallengeDef) {
   const T = host.tools;
   const C = host.camera;
-  if (fleet.active !== "f35") T.set("vessel", "f35");
+  takeF35(C, T);
   C.nav.on = { l: false, v: false };
   if (C.combat) C.combatEnd();
   const s = d.start;
