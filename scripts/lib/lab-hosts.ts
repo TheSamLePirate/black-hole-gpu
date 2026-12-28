@@ -14,6 +14,7 @@
 export const RUNNER_FILES = [
   "scripts/remote-runner.ts",
   "scripts/lib/manifest.ts",
+  "scripts/lib/gpu-queue.ts",
   "scripts/lib/procs.ts",
   "scripts/lib/thermal.ts",
   "scripts/lib/win-heat.ts",

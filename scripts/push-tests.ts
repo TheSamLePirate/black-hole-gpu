@@ -29,6 +29,7 @@ export const GUARDS = [
   "tests/knobs.test.ts",
   "tests/mutate.test.ts",
   "tests/netmatch-classes.test.ts",
+  "tests/win-heat.test.ts",
   "tests/pre-push.test.ts",
   "tests/push-tests.test.ts",
   "tests/rooms-deploy.test.ts",
