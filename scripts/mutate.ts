@@ -1256,9 +1256,9 @@ const DRONENET_DOMAIN: Domain = {
     "the crew's drone block (net/instruments.ts, ui/crew-feed.ts, crew/draw/drone.ts); with drone-explore's DSIM-7",
   threshold: 0.9,
   verify: [
-    // (the blocks' reading is one function for every craft: the helicopter's and the Shuttle's own tests)
+    // (the blocks' reading is one function for every craft: the helicopter's, the Shuttle's and the lights' own tests)
     ["bun", "test", "tests/dronesim-net.test.ts", "tests/dronesim-crew.test.ts", "tests/net-core.test.ts", "tests/heli-net.test.ts"],
-    ["bun", "test", "tests/shuttle-net.test.ts"],
+    ["bun", "test", "tests/shuttle-net.test.ts", "tests/netlamps.test.ts"],
     ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DSIM-7"],
     // (droneRaceStart's guards and its set-down — DS10a's own witnesses —; a race begun ending a lesson — DS10b's)
     ["bun", "test", "tests/dronesim-race-game.test.ts", "-t", "no drone flown|begun: the drone set down|the controller's own guards"],

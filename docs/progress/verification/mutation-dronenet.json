@@ -1,17 +1,17 @@
 {
  "domain": "dronenet",
- "text": "the drone in the room (PLAN-DRONE-SIM-AAA DS11): its block on the wire (net/proto.ts — its airframe, rotors, props, wash), read between samples (net/remote.ts), what the flown drone sends (controller/droneflight.ts droneNetOf), another's drone's model and voice (controller/netcraft.ts), a room's drone race (game/match.ts — its course, lanes, results confirmed; the lane at the start), the crew's drone block (net/instruments.ts, ui/crew-feed.ts, crew/draw/drone.ts); with drone-explore's DSIM-7",
- "date": "2026-12-28T20:31:59.045Z",
- "commit": "faa662ed1",
- "dirty": true,
+ "text": "the drone in the room (PLAN-DRONE-SIM-AAA DS11): its block on the wire (net/visuals.ts — its airframe, rotors, props, wash), read between samples (its mix), what the flown drone sends (controller/droneflight.ts droneNetOf), another's drone's model and voice (controller/netcraft.ts), a room's drone race (game/match.ts — its course, lanes, results confirmed; the lane at the start), the crew's drone block (net/instruments.ts, ui/crew-feed.ts, crew/draw/drone.ts); with drone-explore's DSIM-7",
+ "date": "2026-12-28T20:39:32.657Z",
+ "commit": "108fd298e",
+ "dirty": false,
  "host": "MacBook-Pro-de-olivier",
- "mutants": 68,
+ "mutants": 69,
  "killed": 68,
- "score": 1,
+ "score": 0.9855,
  "threshold": 0.9,
  "verify": [
   "bun test tests/dronesim-net.test.ts tests/dronesim-crew.test.ts tests/net-core.test.ts tests/heli-net.test.ts",
-  "bun test tests/shuttle-net.test.ts",
+  "bun test tests/shuttle-net.test.ts tests/netlamps.test.ts",
   "bun test tests/verify/drone-explore.test.ts -t DSIM-7",
   "bun test tests/dronesim-race-game.test.ts -t no drone flown|begun: the drone set down|the controller's own guards",
   "bun test tests/dronesim-lesson-game.test.ts -t a race begun or the drone left ends it"
@@ -24,5 +24,14 @@
    "why": "a total exactly 0.01 s off its laps' sum, confirmed or not: a time told to the hundredth (its laps summed in floats) never sits on that edge"
   }
  ],
- "survivors": []
+ "survivors": [
+  {
+   "id": "comparison-flipped:net/visuals.ts:155:mix:n > 1e-3",
+   "file": "src/net/visuals.ts",
+   "line": 155,
+   "op": "comparison-flipped",
+   "before": ">",
+   "after": ">="
+  }
+ ]
 }

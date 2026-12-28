@@ -23868,3 +23868,28 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : pas rejoué sur kerr-mini avec le correctif. Constaté au passage, non corrigé : manette à zéro, un drone appuyé contre un
   montant y reste collé à 2 m du sol.
 - **Suite** : aucune.
+
+### 2026-12-28 20:36 UTC — Réseau : la navette et les hélicoptères au complet dans une salle, A3 à A6 (`feat/reseau-a3a4`)
+
+- **Contribution à la destination** (§19 expérience complète) : jouer à plusieurs avec chaque appareil comme avec le F-35 ou le Ranger.
+- **Réalisé** ([plan et matrice](docs/PLAN-RESEAU-APPAREILS.md), [référence](docs/NETWORK.fr.md)) :
+  - A3 : le rotor d'un autre s'entend à sa place, à moins de 4 km ; ses feux et son projecteur se voient ; chaque appareil a sa propre
+    surface radar ([src/controller/netlamps.ts](src/controller/netlamps.ts)) ;
+  - A4 : le secours d'un joueur est vu de toute la salle, la personne, le radeau, la fumée, la lampe et l'aire ; il est redit à un
+    arrivant ([src/controller/helinet.ts](src/controller/helinet.ts)) ;
+  - A5 : la patrouille d'hélicoptères ([src/controller/heliform.ts](src/controller/heliform.ts)), l'appareil suivi montré avec sa soute, son
+    bras, sa charge et ses feux, la navette passée à un autre avec ses systèmes, « à côté » et « revenir » pour l'hélicoptère et le drone ;
+  - A6 : les exercices d'hélicoptère et l'atterrissage de la navette proposés à la salle et classés, la mission à deux « Une visite à la
+    navette ».
+- **Défauts trouvés par les e2e et corrigés** : la page a sa propre copie du protocole (`net.js`) et n'y voyait pas les blocs visuels, un test
+  la construit désormais ([tests/net-module.test.ts](tests/net-module.test.ts)) ; la lampe du secours ne clignotait pas aux dates d'avant l'heure
+  zéro ; un hélicoptère qui prenait sa place freinait d'abord ; l'aide à l'amarrage du vaisseau quitté restait affichée dans un hélicoptère
+  (RHELI-6) ; le bilan de la mission à deux était remplacé par celui du rôle. L'explorateur a trouvé une patrouille acceptée pendant qu'on
+  suivait la vue d'un autre : refusée.
+- **État de preuve** : e2e réels sur le M1 Max, captures regardées : `net-heli` 4/4, `net-follow` 3/3, `net-modes` 4/4, `net-shuttle` 4/4,
+  `net-launch` 5/5 ; sur kerr-mini : `net-heli` 4/4, `net-follow` 3/3, `net-modes` 4/4 ; `room-heli-explore` 26 états, 0 cause, RHELI-1 à 6 avec leurs témoins ; mutation
+  `roomheli` 16 sur 16 ; `check:tests` et `check:proofs` verts. [Planche](docs/progress/reseau-appareils/a3-a6.jpg).
+- **Limites** : sons vérifiés par leur niveau et leur place, pas écoutés à l'oreille ; coût en images par seconde non mesuré ; « revenir à mon
+  appareil » en hélicoptère et en drone, et les hélices d'un drone suivi, non vérifiés en jeu ; une navette laissée puis reprise repart avec sa
+  soute et ses systèmes à zéro ; pas de secours à deux équipages.
+- **Suite** : aucun lot ouvert dans ce plan.
