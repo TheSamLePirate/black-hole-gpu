@@ -117,7 +117,8 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
   ]);
   host.lit(count.querySelector("summary")!, () => X()?.pad?.running === true);
   // ---- its climb
-  const lever = [
+  // (built for each box that has it: one element stands in one place)
+  const lever = () => [
     title(L("Levier SPD BK / THROT", "SPD BK / THROT lever")),
     ...[0, 0.25, 0.5, 0.75, 1].map((v) => host.act(`${v * 100} %`, "sts.lever", { at: v }, `sts-lever-${v * 100}`)),
     host.act(L("Aux calculateurs", "Computers’"), "sts.lever", {}, "sts-lever-auto"),
@@ -127,7 +128,7 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
     host.hold(L("Larguer les boosters", "Boosters off"), "sts.climb", () => ({ do: "srb" }), "sts-climb-srb"),
     host.hold(L("Larguer le réservoir", "Tank off"), "sts.climb", () => ({ do: "tank" }), "sts-climb-tank"),
     host.hold(L("Panne d’un moteur (exercice)", "Lose an engine (training)"), "sts.climb", () => ({ do: "engineOut" }), "sts-climb-out"),
-    ...lever,
+    ...lever(),
   ]);
   const aborts = host.pop(L("Abandon", "Abort"), [
     ...(["rtls", "tal", "aoa", "ato"] as const).map((k) => {
@@ -136,7 +137,10 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
       host.lit(b, () => X()?.asc?.abort === k);
       return b;
     }),
-    h("p", "muted small pop-wide", (["rtls", "tal", "aoa", "ato"] as const).map((k) => Lp(STS_ABORTS[k]!)).join(" · ")),
+    ...(["rtls", "tal", "aoa", "ato"] as const).map((k) => {
+      const say = Lp(STS_ABORTS[k]!);
+      return h("p", "muted small pop-wide", say[0]!.toUpperCase() + say.slice(1));
+    }),
     host.hold(L("Évacuer l’équipage", "Crew bails out"), "sts.bail", () => ({ confirm: true }), "sts-bail"),
   ]);
   // ---- its propulsion, its orbital autopilot
@@ -193,7 +197,7 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
     [L("Fermées", "Shut"), "sts.bay", { open: false }, () => X()?.bay === false],
   );
   const chute = host.hold(L("Parachute", "Chute"), "sts.chute", () => ({}), "sts-chute");
-  const brake = host.pop(L("Aérofreins", "Speed brake"), lever);
+  const brake = host.pop(L("Aérofreins", "Speed brake"), lever());
   // ---- its arm
   const rms = (k: string, on?: boolean) => {
     const b = host.act(

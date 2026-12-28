@@ -2,15 +2,27 @@
 
 import { type Lang, translateTo } from "../i18n";
 
+/** the answers' own words the dictionaries do not have, or have for something else (« Arm » there: to arm) */
+const OURS: readonly { fr: string; en: string }[] = [
+  { fr: "Déjà fait", en: "Already so" },
+  { fr: "Bras", en: "Arm" },
+  { fr: "Tout automatique", en: "By itself" },
+  { fr: "Commandes relâchées", en: "controls released" },
+];
+const one = (s: string, to: Lang) => {
+  const o = OURS.find((x) => x.en === s || x.fr === s);
+  return o ? o[to] : translateTo(s, to);
+};
+
 /** an answer of the game's in a console's language: a phrase it knows, else its parts — « Attitude held — the stick asks… » is two */
 export function saidIn(msg: string, to: Lang): string {
-  const whole = translateTo(msg, to);
+  const whole = one(msg, to);
   if (whole !== msg) return whole;
   for (const by of [" — ", ". ", " · ", ": "])
     if (msg.includes(by))
       return msg
         .split(by)
-        .map((x) => translateTo(x, to))
+        .map((x) => one(x, to))
         .join(by);
   return msg;
 }

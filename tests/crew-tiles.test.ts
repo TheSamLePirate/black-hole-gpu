@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { setLang } from "../src/crew/lang";
+import { craftTiles, stripOf } from "../src/crew/profile";
 import { type CrewOwn, tileValue } from "../src/crew/tile-value";
 import { unitsOf } from "../src/ui/unitsys";
 
@@ -47,4 +48,22 @@ test("the orbit: landed, an escape, an impact coming named in its title", () => 
   setLang("fr");
   expect(tileValue("pe", own({ snapshot: { craft: { status: "landed" } } }), U, "km").text).toBe("posé");
   setLang("en");
+});
+
+test("a spacecraft's strip follows its flight: the climb's own figures, the air's, else its orbit's", () => {
+  const craft = { id: "shuttle", kind: "spacecraft", status: "free" } as never;
+  const climb = { craft, sts: { asc: { t: 32, g: 1.7, tank: 0.93 } }, flight: { nz: 0 } } as never;
+  expect(stripOf(climb)).toBe("climb");
+  expect(craftTiles("space", craft, "climb")).toContain("clock");
+  const c = own({ snapshot: climb });
+  // (28 Dec 2026: « 0,0 g » shown for the 1.7 g of its climb)
+  expect(tileValue("g", c, U, "g").text).toMatch(/^1[.,]7$/);
+  expect(tileValue("clock", c, U, "").text).toBe("T+0:32");
+  expect(tileValue("tank", c, U, "%").text).toBe("93");
+  expect(stripOf({ craft, sts: null, flight: { tas: 180 } } as never)).toBe("air");
+  // (at rest on its runway, in orbit: its own line)
+  expect(stripOf({ craft: { id: "shuttle", status: "landed" }, sts: null, flight: { tas: 180 } } as never)).toBeNull();
+  expect(craftTiles("space", craft, stripOf({ craft, sts: null, flight: {} } as never))).toContain("pe");
+  // (a craft without strips of its own keeps its line)
+  expect(craftTiles("jet", { id: "f35" }, "air")).toEqual(craftTiles("jet", { id: "f35" }));
 });

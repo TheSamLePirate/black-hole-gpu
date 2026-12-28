@@ -4,6 +4,7 @@
 import type { InstrumentShuttle } from "../../net/instruments-shuttle";
 import { STS_ABORTS, STS_PLANS, camName } from "../../net/crewcmd-shuttle";
 import { ARM, armPose, type Joints, type V3 } from "../../shuttle/arm";
+import { clockOf } from "../clock";
 import { L, Lp } from "../lang";
 import { bar, lamp, ok, type PageCard, rowsOf } from "./gauges";
 import { drawGraph, lines } from "./guide";
@@ -11,14 +12,6 @@ import { C, clamp, dur, fmt, type Pen, type Rect } from "./kit";
 import type { Scene } from "./scene";
 import { far } from "./spacestat";
 
-/** a launch's clock: T−3:12, T+0:45 */
-export const clockOf = (t: number) => {
-  const a = Math.abs(t);
-  const h = Math.floor(a / 3600);
-  const m = Math.floor((a % 3600) / 60);
-  const s = String(Math.floor(a % 60)).padStart(2, "0");
-  return `T${t < 0 ? "−" : "+"}${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${s}`;
-};
 const pct = (x: number) => `${fmt(x * 100)} %`;
 const NONE = () => L("AUCUN", "NONE");
 

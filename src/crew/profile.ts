@@ -2,7 +2,7 @@
 // spacecraft's, a helicopter's, a drone's — its views in their order, its strip's tiles, its theme: each craft's line in craft-table.ts.
 // Pure: the snapshot in, the profile out.
 import type { InstrumentSnapshot } from "../net/instruments";
-import { consoleOf, type CrewProfile, PLAIN } from "./craft-table";
+import { consoleOf, type CrewProfile, PLAIN, type Strip } from "./craft-table";
 
 export type { CrewProfile } from "./craft-table";
 
@@ -80,7 +80,9 @@ export type TileKey =
   | "pack"
   | "home"
   | "armed"
-  | "door";
+  | "door"
+  | "clock"
+  | "tank";
 
 export const PROFILE_TILES = Object.fromEntries(Object.entries(PLAIN).map(([k, c]) => [k, [...c.tiles]])) as Record<CrewProfile, TileKey[]>;
 
@@ -91,5 +93,11 @@ type Craft = { id?: string; lands?: boolean; ring?: boolean } | null | undefined
 
 /** The views of the craft followed: its line of the table (craft-table.ts), else its profile's. */
 export const craftViews = (p: CrewProfile, c: Craft): CrewView[] => [...(consoleOf(c?.id)?.views ?? PROFILE_VIEWS[p])];
-/** The strip's tiles of the craft followed. */
-export const craftTiles = (p: CrewProfile, c: Craft): TileKey[] => [...(consoleOf(c?.id)?.tiles ?? PROFILE_TILES[p])];
+/** Where the flight is, for its strip: climbing to orbit, in the air (its speed through it known), else as its craft's line says. */
+export const stripOf = (s: Pick<InstrumentSnapshot, "sts" | "flight" | "craft"> | null | undefined): Strip | null =>
+  s?.sts?.asc ? "climb" : s?.craft?.status !== "landed" && (s?.flight?.tas ?? 0) > 20 ? "air" : null;
+/** The strip's tiles of the craft followed, where its flight is. */
+export const craftTiles = (p: CrewProfile, c: Craft, at: Strip | null = null): TileKey[] => {
+  const line = consoleOf(c?.id);
+  return [...((at && line?.strips?.[at]) || line?.tiles || PROFILE_TILES[p])];
+};

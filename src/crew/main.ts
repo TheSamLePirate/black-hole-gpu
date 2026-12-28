@@ -25,7 +25,7 @@ import { panelOf } from "./panel";
 import { CraftParts, siteChanged } from "./craft/index";
 import type { PanelHost } from "./craft/host";
 import { consoleFor, type PartId } from "./craft-table";
-import { craftTiles, craftViews, type CrewProfile, profileOf, type TileKey, viewIn } from "./profile";
+import { craftTiles, craftViews, type CrewProfile, profileOf, stripOf, type TileKey, viewIn } from "./profile";
 import { type FlightPhase, phaseOf, phaseView, postViews } from "./post";
 import { tileValue } from "./tile-value";
 import { profileBadge, stationWhere } from "./badge";
@@ -921,18 +921,24 @@ const TILES: Record<TileKey, { name: () => string; unit: (u: ReturnType<typeof u
   home: { name: () => L("Décollage", "Home"), unit: () => "" },
   armed: { name: () => "Mode", unit: () => "" },
   door: { name: () => L("Son appareil", "His craft"), unit: () => "" },
+  clock: { name: () => L("Temps de vol", "Flight time"), unit: () => "" },
+  tank: { name: () => L("Réservoir", "Tank"), unit: () => "%" },
 };
 function tiles(own: ReturnType<typeof model.own>) {
   const box = $("metrics");
   const u = unitsOf(views.units);
-  const keys = craftTiles(profile ?? "jet", snapNow()?.craft);
-  if (!box.childElementCount)
+  const keys = craftTiles(profile ?? "jet", snapNow()?.craft, stripOf(snapNow()));
+  // (another phase, another strip: climbing, in the air, in orbit)
+  if (box.dataset.keys !== keys.join() || !box.childElementCount) {
+    box.dataset.keys = keys.join();
+    box.replaceChildren();
     for (const k of keys) {
       const e = el("div", "", "metric");
       e.dataset.key = k;
       e.append(el("small", TILES[k].name()), el("strong", "—"), el("em", ""));
       box.append(e);
     }
+  }
   for (const k of keys) {
     const e = box.querySelector<HTMLElement>(`[data-key=${k}]`)!;
     const v = tileValue(k, own, u, TILES[k].unit(u));
@@ -1931,19 +1937,25 @@ function fcPop(title: string, body: HTMLElement[]) {
 /** the panel's boxes: one open at a time, over its buttons — never on them: on a phone an open one hid its neighbours (28 Dec 2026) —;
  *  a touch of the view or of the tabs folds it */
 const openPops = () => document.querySelectorAll<HTMLDetailsElement>("details.pan-controls[open]");
+function placePop(d: HTMLDetailsElement) {
+  const box = d.querySelector<HTMLElement>(":scope > div");
+  if (!box || !mcp.contains(d)) return;
+  // (over the panel's first line)
+  const top = mcp.getBoundingClientRect().top;
+  box.style.top = "auto";
+  box.style.bottom = `${Math.round(innerHeight - top + 6)}px`;
+  box.style.maxHeight = `${Math.max(180, Math.round(top - 64))}px`;
+}
+// (the tablet turned, the panel grown by a line: the open box follows)
+new ResizeObserver(() => openPops().forEach(placePop)).observe(mcp);
+addEventListener("resize", () => openPops().forEach(placePop));
 document.addEventListener(
   "toggle",
   (e) => {
     const d = e.target;
     if (!(d instanceof HTMLDetailsElement) || !d.open || !d.matches(".pan-controls")) return;
     for (const o of openPops()) if (o !== d && !o.contains(d)) o.open = false;
-    const box = d.querySelector<HTMLElement>(":scope > div");
-    if (!box || !mcp.contains(d)) return;
-    // (over the panel's first line)
-    const top = mcp.getBoundingClientRect().top;
-    box.style.top = "auto";
-    box.style.bottom = `${Math.round(innerHeight - top + 6)}px`;
-    box.style.maxHeight = `${Math.max(180, Math.round(top - 64))}px`;
+    placePop(d);
   },
   true,
 );

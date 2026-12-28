@@ -4,6 +4,7 @@
 
 import type { unitsOf } from "../ui/unitsys";
 import { armingWhy } from "./draw/drone";
+import { clockOf } from "./clock";
 import { dur } from "./draw/kit";
 import { eventName } from "./draw/spacestat";
 import { L, locale } from "./lang";
@@ -57,10 +58,13 @@ export function tileValue(k: TileKey, own: CrewOwn, u: ReturnType<typeof unitsOf
         text = fmt0(m.mach, 2);
         state = m.mach !== undefined && m.mach > 1 ? "warn" : "";
         break;
-      case "g":
-        text = fmt0(f?.nz ?? m.g, 1);
-        state = f?.gMax && Math.abs(f.nz ?? m.g ?? 0) > f.gMax * 0.9 ? "alarm" : Math.abs(f?.nz ?? m.g ?? 1) > 5 ? "warn" : "";
+      case "g": {
+        // (climbing to orbit: the climb's own — its flight in the air is not worked out there, 0 shown for 1.7 g, 28 Dec 2026)
+        const load = snap?.sts?.asc?.g ?? f?.nz ?? m.g;
+        text = fmt0(load, 1);
+        state = f?.gMax && Math.abs(load ?? 0) > f.gMax * 0.9 ? "alarm" : Math.abs(load ?? 1) > 5 ? "warn" : "";
         break;
+      }
       case "hdg": {
         const h = f?.hdg ?? own?.geo?.heading;
         text = h === undefined ? "—" : String(Math.round(((((h * 180) / Math.PI) % 360) + 360) % 360) % 360).padStart(3, "0");
@@ -127,7 +131,11 @@ export function tileValue(k: TileKey, own: CrewOwn, u: ReturnType<typeof unitsOf
         if (snap?.orbit && snap.orbit.ecc >= 1) unit = "";
         break;
       case "period":
-        text = dur(snap?.orbit?.period ?? null);
+        {
+          // (short, as the next event: « 29 min 56 » ran out of its tile)
+          const T = snap?.orbit?.period ?? null;
+          text = T !== null && T >= 600 && T < 3600 ? `${Math.round(T / 60)} min` : dur(T);
+        }
         break;
       case "next":
         // (short: the tile is narrow — 15 min, not 14 min 57)
@@ -169,6 +177,15 @@ export function tileValue(k: TileKey, own: CrewOwn, u: ReturnType<typeof unitsOf
         const m0 = snap?.drone?.homeM;
         text = m0 == null ? "—" : u.fLen(m0, 0);
         unit = "";
+        break;
+      }
+      case "clock":
+        text = snap?.sts?.asc ? clockOf(snap.sts.asc.t) : "—";
+        break;
+      case "tank": {
+        const left = snap?.sts?.asc?.tank;
+        text = fmt0(left === undefined ? null : left * 100);
+        state = left === undefined ? "" : left < 0.05 ? "warn" : "ok";
         break;
       }
       case "door": {

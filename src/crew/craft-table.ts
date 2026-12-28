@@ -19,7 +19,10 @@ export interface CraftConsole {
   /** its views, in their order: the first opened when nothing else says */
   views: readonly CrewView[];
   tiles: readonly TileKey[];
+  /** the strip's tiles where its flight asks for others: climbing to orbit, in the air (a spacecraft's: an orbit's figures say nothing there) */
+  strips?: Partial<Record<Strip, readonly TileKey[]>>;
 }
+export type Strip = "climb" | "air";
 
 const JET: CraftConsole = {
   profile: "jet",
@@ -53,6 +56,7 @@ const SPACE: CraftConsole = {
 };
 /** a spacecraft's views with others put after one of them */
 const after = (v: CrewView, ...more: CrewView[]): CrewView[] => SPACE_VIEWS.flatMap((x) => (x === v ? [x, ...more] : [x]));
+const IN_AIR: readonly TileKey[] = ["alt", "agl", "speed", "vz", "mach", "g", "hdg", "prop", "link"];
 // (a helicopter's: no orbit, no radar, no instrument approach — the game gives it none)
 const HELI: CraftConsole = {
   profile: "heli",
@@ -88,7 +92,7 @@ export const CRAFT_CONSOLES: Record<VesselId, CraftConsole> = {
   f35: JET,
   a320: JET,
   // (it flies in the air as an aeroplane: its flight's instruments beside its orbit's)
-  ranger: { ...SPACE, views: after("ground", "descent", "pfd", "nd", "approach", "map", "plan") },
+  ranger: { ...SPACE, views: after("ground", "descent", "pfd", "nd", "approach", "map", "plan"), strips: { air: IN_AIR } },
   // (its descent first after the dashboard — AUDIT-CREW priority 4: its height, its rates, its hover, its landing point)
   lander: {
     ...SPACE,
@@ -106,6 +110,7 @@ export const CRAFT_CONSOLES: Record<VesselId, CraftConsole> = {
       ...(["sdash", "launch", "guide", "orbit", "system", "navball", "dock", "arm", "eecom", "entry", "pfd", "nd", "map"] as const),
       ...(["budget", "timeline", "ground", "rel", "globe", "telemetry", "command", "obc"] as const),
     ],
+    strips: { climb: ["clock", "alt", "speed", "vz", "g", "ap", "tank", "link"], air: IN_AIR },
   },
   h145: HELI,
   ec130: HELI,
