@@ -738,7 +738,11 @@ function talk(bypass: boolean): Talk {
   };
   w.tars = obcTars(or);
   w.still = async () => {
-    for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
+    // (each program under way has its request gone, and no other: a loaded machine takes more turns to get there; never: judged as it is)
+    for (let i = 0, calm = 0; i < 2000 && calm < 4; i++) {
+      await new Promise((r) => setImmediate(r));
+      calm = w.programs.length === w.gone.length && w.tars.agent.busy === w.gone.some((x) => x.tars) ? calm + 1 : 0;
+    }
   };
   w.ask = async (name) => {
     setBh(w.tars.bh);

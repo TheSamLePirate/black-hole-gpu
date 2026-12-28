@@ -24161,7 +24161,7 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   4 Kio au plus par question ; refus pendant que TARS répond ; le pilote qui parle coupe le tour d'un programme ; pas de sous-agents.
 - **Trouvé en le faisant** : ce tour aurait emporté la mémoire de TARS (ce qu'il sait du joueur) vers un programme qui a le réseau, et se
   serait présenté comme la parole du pilote. Rien de la mémoire ne part, et une seule ligne du tour y entre.
-- **Preuves** : `obc-explore` OBC-7 (1655 états : questions, `ai`, reprises, coupures, programmes tués, heures), le contournement du 28 déc. en
+- **Preuves** : `obc-explore` OBC-7 (1 711 états : questions, `ai`, reprises, coupures, programmes tués, heures), le contournement du 28 déc. en
   témoin positif ; [tests/obc-credit.test.ts](tests/obc-credit.test.ts). Aucun appel payant réel : le service est joué.
 - **Limites** : pas essayé avec le vrai modèle. La réserve compte un jeton par octet : avec un modèle cher (Sonnet) et 0,05 $ par heure, une
   question est refusée, en clair.
