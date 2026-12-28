@@ -48,9 +48,11 @@ beforeAll(() => {
       return Promise.resolve(this);
     }
   };
-  const g = globalThis as { document?: { fonts?: { add(f: unknown): void } } };
+  const g = globalThis as { document?: { fonts?: { add(f: unknown): void }; documentElement?: { lang?: string } } };
   g.document ??= {};
   g.document.fonts ??= { add() {} };
+  // (src/i18n.ts tells the page its language)
+  g.document.documentElement ??= {};
 });
 
 const CELLS: Record<string, [number, number, number, number]> = { PFD1: [0, 0, 0.25, 0.25], ND1: [0.25, 0.5, 0.25, 0.25] };
@@ -66,6 +68,39 @@ test("at 2048² (lightCockpitScreens): the cells halved at the same places, each
   expect(u.find((x) => x.name === "PFD1")?.cell).toEqual([0, 0, 512, 512]);
   expect(u.find((x) => x.name === "ND1")?.cell).toEqual([512, 1024, 512, 512]);
   for (const x of u) expect(x.small?.canvas.width).toBe(512);
+});
+
+test("another player's cockpit: every display dark with the words, once; then its own pictures again; another craft's atlas: all again", async () => {
+  const { DisplaySet } = await import("../src/a320/du/set");
+  let drawn = 0;
+  const one = () => ({ hz: 10, ready: () => true, draw: () => void drawn++ });
+  class Three extends DisplaySet<object> {
+    protected override wordsAt(name: string) {
+      return name === "GLASS" ? null : super.wordsAt(name);
+    }
+  }
+  const C = { A: [0, 0, 0.25, 0.25], B: [0.25, 0, 0.25, 0.25], GLASS: [0.5, 0, 0.25, 0.25] } as Record<
+    string,
+    [number, number, number, number]
+  >;
+  const s = new Three(C, { A: one, B: one, GLASS: one }, 4096, Promise.resolve(), () => true, "test");
+  await Promise.resolve();
+  expect(s.frame(1, {}).length).toBe(3);
+  expect(drawn).toBe(3);
+  // (told: the three at once, whatever their rates, no picture of ours drawn; not again while the words are the same)
+  expect(s.tell(["NOT RECEIVED", "Ana's displays"]).length).toBe(3);
+  expect(s.tell(["NOT RECEIVED", "Ana's displays"])).toEqual([]);
+  expect(s.tell(["NOT RECEIVED", "Ben's displays"]).length).toBe(3);
+  expect(drawn).toBe(3);
+  // (ours again: at once, not a period later)
+  expect(s.frame(1.001, {}).length).toBe(3);
+  expect(drawn).toBe(6);
+  // (another craft's displays came on the atlas between: all drawn again — told or ours)
+  s.stale();
+  expect(s.frame(1.003, {}).length).toBe(3);
+  s.tell(["x"]);
+  s.stale();
+  expect(s.tell(["x"]).length).toBe(3);
 });
 
 test("at 4096² (the standard): the cells and the canvases as before, nothing reduced (negative)", async () => {

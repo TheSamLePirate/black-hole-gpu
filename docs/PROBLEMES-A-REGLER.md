@@ -3,7 +3,7 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
-## A320 : les spoilers sol « armés » en vol se désarment aussitôt (relevé le 28 décembre 2026, session Crew)
+## ~~A320 : les spoilers sol « armés » en vol se désarment aussitôt (relevé le 28 décembre 2026, session Crew)~~ — réglé le 28 décembre (`a8e35cc03`, `src/a320/spoilers.ts`), le bouton de Crew remis
 
 - **Vu** : l'ordre « spoilers sol armés » de la console Crew ne tenait pas ; l'essai de l'A320 lit le bouton désarmé une demi-seconde après. Le
   bouton a été retiré de Crew : il mentait. Les autres commandes restent : le levier du cockpit (`src/a320/deckgame.ts:307`), la roue et le
@@ -37,15 +37,19 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   (`src/game/tools.ts` `placeAt`). Non essayé dans le jeu.
 - **Piste** : traverser d'abord, prendre le F-35, puis le placer ; décider ce que devient le vaisseau laissé.
 
-## À 3 m au-dessus de la mer, des plaques noires et blanches sur l'eau (relevé le 28 décembre 2026, e2e `net-follow`, ce Mac)
+## En suivant l'appareil d'un autre au ras de la mer, des plaques noires et blanches sur l'eau (relevé le 28 décembre 2026, e2e `net-follow`, ce Mac)
 
 - **Vu** : large des calanques (43,12° N, 5,40° E), 21 juin 2026, 9 h UTC, vent nul, raster. Vue autour d'un drone à 3,3 m au-dessus de la mer,
   l'œil 0,5 m plus haut, à 1,6 m de lui (lacet 150°, tangage 18°) : l'eau proche est grise, avec des plaques noires à bord granuleux et, plus
-  loin, des plaques blanches ; image : [mer-noire-a-3m.jpg](progress/reseau-appareils/mer-noire-a-3m.jpg).
+  loin, des plaques blanches ; image : [mer-noire-a-3m.jpg](progress/reseau-appareils/mer-noire-a-3m.jpg), dernière case. Aussi depuis les
+  sièges d'un A320 et d'un F-35 suivis, posés au même point (e2e `net-cockpit`, premier passage).
+- **Pas avec le nôtre** : notre drone, tenu au même point et à la même hauteur (3,32 m), n'en montre pas, ni sans salle dans quatre
+  directions, ni dans une salle à nous (les quatre premières cases). Seule la vue d'un appareil suivi les montre.
 - **Quand** : sur les deux derniers passages de `net-follow` sur trois ; le premier montrait la même eau grise, sans plaques.
 - **Au même endroit**, en regardant vers l'horizon depuis un drone posé sur l'eau, la mer proche est grise aussi, sans plaques ; à 300 m, elle
   est normale.
-- **Cause** : inconnue, non cherchée. Sans rapport avec le réseau à première vue : seule la hauteur de l'œil est inhabituelle.
+- **Cause** : inconnue, non cherchée. Piste : ce que la vue d'un appareil suivi (`puppetStep`) change pour la mer ou l'air proches ; le ciel y
+  est aussi plus gris qu'avec le nôtre.
 
 ## Un drone appuyé contre le montant d'une porte y reste, manette à zéro (relevé le 28 décembre 2026, e2e `drone-room`, ce Mac)
 
@@ -60,7 +64,11 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   en marche : une partie de ce comportement peut être fidèle. La posture exacte n'a pas été reproduite sans navigateur.
 - **À faire** : la reproduire depuis cette pose, puis lire la poussée et le frottement de chaque sphère de contact
   (`src/drone/flight.ts` `collide`) avant de toucher à la physique.
-- **Sans effet sur la course** : ⇧X relance ; le pilote de test de `drone-room` ne s'y appuie plus.
+- **Revu le 28 décembre 2026 à 21:22 UTC** (`e1bff9d7d`, même test, la machine chargée par d'autres contrôles) : au 2ᵉ tour, le drone de Ben
+  reste à 2,5 m du sol à la porte n° 4 sur au moins quatre relevés de suite, un toutes les 20 s, puis retombe. Contact avec la porte supposé, pas
+  lu dans l'état du vol.
+- **Dans la course** : ⇧X relance, mais depuis le premier tour. Le pilote de test de `drone-room` ne s'appuie plus au montant de départ ; il
+  peut encore toucher une autre porte.
 
 ## De jour, une ville vue du ciel scintille légèrement, image fixe (relevé le 28 décembre 2026, e2e `city-flicker`, kerr-mini M1)
 

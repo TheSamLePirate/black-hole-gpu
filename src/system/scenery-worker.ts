@@ -134,7 +134,7 @@ import { buildContinuousPierMesh, buildContinuousRailMesh, buildContinuousSliceM
 import { BRIDGE_SHARE, selectBridgeLOD } from "./bridge-lod";
 import { clipNotables, doublesNotable, NOTABLE_BRIDGES, notableEndJoin } from "./bridge-catalogue";
 import { LUX_SURVEYED, SURVEYED_IDS } from "./bridge-survey-lux";
-import { type NotableBridge, notableDeckAxis, notableParts } from "./bridge-notable";
+import { nearEndOf, type NotableBridge, notableDeckAxis, notableParts } from "./bridge-notable";
 import { type NotableMesh, parseNotableMeshes, placeNotableMesh } from "./notable-mesh";
 import {
   ALEXANDRE_III,
@@ -156,6 +156,7 @@ export const NOTABLE_REACH_M = 45_000;
  *  three and, PLAN-LUXEMBOURG-AAA LU-V V2, the survey's other structures (bridge-survey-lux.ts) — those drawn from their mesh alone */
 const SURVEYED_NOTABLES = SURVEYED_IDS;
 const NOTABLES: readonly NotableBridge[] = [...NOTABLE_BRIDGES, ...LUX_SURVEYED];
+const NEAR_NOTABLE_END = nearEndOf(NOTABLES);
 /** the surveyed meshes' asset, fetched once a worker (null: it failed — the parametric parts drawn instead) */
 let notableMeshes: { url: string; got: Promise<Map<string, NotableMesh> | null> } | null = null;
 function surveyedMeshes(url: string, errors: string[]): Promise<Map<string, NotableMesh> | null> {
@@ -1036,10 +1037,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
    *  where no data deck does (notableLinks) */
   const linkLines: { line: { lat: number; lon: number }[]; width: number; layer: number; kind: number }[] = [];
   /** whether a place [°] lies within 40 m of a famous bridge's end (the catalogue's, built or not: the roads are read before) */
-  const nearNotableEnd = (g: { lat: number; lon: number }, within = 40) =>
-    NOTABLES.some((nb) =>
-      nb.ends.some((e) => Math.hypot((g.lat - e.lat) * 111_132, (g.lon - e.lon) * 111_320 * Math.cos(e.lat * D)) < within),
-    );
+  const nearNotableEnd = NEAR_NOTABLE_END;
   // (20 Dec 2026) the roads on the ground about the famous bridges' ends (450 m): the pieces a link's line is carried on through
   // (chainOnward) when its own piece stops before its grade reaches the ground — the Pont Rouge's west end
   const linkPool: { line: { lat: number; lon: number }[]; kind: number }[] = [];

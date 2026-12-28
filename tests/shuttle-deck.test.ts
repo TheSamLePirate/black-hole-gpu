@@ -827,6 +827,21 @@ describe("its displays", () => {
     expect(m.edge("X9", 2)).toBe(false);
   });
 
+  test("the on-board computer from the main menu of every display: started, its orders, its picture", () => {
+    const m = new MedsPages();
+    const asked: string[] = [];
+    m.obc = (w) => void asked.push(w);
+    for (const name of Object.keys(m.mdu)) {
+      m.edge(name, 1);
+      expect(m.edge(name, 5)).toBe(true);
+      expect([m.mdu[name]!.show, MENUS.main.keys[4]]).toEqual(["obc", "OBC|LINUX"]);
+      expect([m.edge(name, 2), m.edge(name, 3), m.edge(name, 4)]).toEqual([true, true, false]);
+      expect(asked.splice(0)).toEqual(["boot", "tui", "fb"]);
+      expect(m.edge(name, 1)).toBe(true);
+      expect([m.edge(name, 2), m.mdu[name]!.show, asked.length]).toEqual([true, "pfd", 0]);
+    }
+  });
+
   test("the keyboards: SPEC 50 PRO, SPEC 78 PRO, RESUME; what is not known refused; the pad bounded", () => {
     const m = new MedsPages();
     const type = (idp: number, ...k: string[]) => k.forEach((x) => m.key(idp, x));

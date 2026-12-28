@@ -100,7 +100,10 @@ Vue **poste** (touche **V** jusqu'au cockpit). Le pilote est à droite. Tout se 
 la position de chaque commande s'affichent sous le pointeur.
 
 - **Les trois écrans.** Devant le pilote la page de vol **FND** ; au milieu la page appareil **VMS** ; devant le copilote la carte **NAVD**.
-  Les touches du haut changent la page : FND, NAVD, VMS, DMAP. Les touches au bord d'un écran font ce qui est écrit à côté.
+  Les touches du haut changent la page : FND, NAVD, VMS, DMAP, OBC. Les touches au bord d'un écran font ce qui est écrit à côté.
+- **L'ordinateur de bord Linux** : la page **OBC** d'un des trois écrans le démarre, montre la console de l'hélicoptère (ses chiffres, ses
+  ordres) et son image. Il donne des ordres (cap, vitesse, altitude, décollage, treuil…), jamais le manche. ⌫ coupe ses commandes jusqu'à ce
+  que vous lanciez un programme ou tapiez dans son terminal.
 - **La page de vol.** En haut, ce qui tient chaque axe : levier, roulis, tangage — en vert ce que l'autopilote tient (`GTC.H` : stationnaire). À
   gauche, le **premier limiteur (FLI)** : à 10, un moteur est à sa limite, et le nom de celle-ci est écrit dessous (`TRQ` couple, `TOT` température,
   `N1`). Sous lui, la vitesse du rotor : verte entre 94 et 108 %.
@@ -186,7 +189,7 @@ l'autre garde la place et la vitesse.
    dessus, le tableau d'alarmes (vingt-cinq voyants) et le compte-tours du rotor : l'aiguille dans le vert.
 4. **Le VEMD**, les deux écrans du milieu. Celui du haut montre la première limite (`TRQ` couple, `T4` chaleur, `N1`) : à 10, c'est la limite de décollage ; dans le jaune, cinq
    minutes au plus. Celui du bas change de page : l'appareil (carburant, courant, huile), le moteur, le poids — et la masse avec laquelle il peut tenir le stationnaire ici.
-5. **La console** : le navigateur (carte, plan de vol, fréquences), la radio, le transpondeur — quatre chiffres de 0 à 7, tapés l'un après l'autre —, les touches des systèmes,
+5. **La console** : le navigateur (carte, plan de vol, fréquences, et la page **OBC**, l'ordinateur de bord Linux), la radio, le transpondeur — quatre chiffres de 0 à 7, tapés l'un après l'autre —, les touches des systèmes,
    vertes quand elles sont en marche, puis les disjoncteurs. Un disjoncteur tiré éteint vraiment ce qu'il alimente.
 6. **Arrêter tout, au sol** : le sélecteur de démarrage sur `OFF`, puis le frein du rotor. Il s'arrête en moins de vingt secondes. En vol, le frein refuse.
 7. **Ce qu'il n'a pas** : un treuil. Un secours vous met donc aux commandes du H145. Il a un crochet (1 500 kg, et 3 050 kg en tout avec une charge), des flotteurs et un projecteur, aux mêmes touches.

@@ -18,6 +18,7 @@ const ALLOWED_AUTOPILOTS = new Set([
   "entry",
   "burns",
   "keep",
+  "ap",
   "ils",
   "hold",
   "tf",
@@ -142,6 +143,13 @@ export function parseObcCommand(raw: unknown): ObcCommand | null {
       if (v === null) return null;
       return { kind: "flaps", value: clamp(v, 0, 1) };
     }
+    case "order": {
+      const id = typeof o.id === "string" ? o.id.trim() : "";
+      if (!/^[a-z][a-z0-9_]{0,31}$/.test(id)) return null;
+      if (o.value === undefined || o.value === null) return { kind: "order", id };
+      const v = fin(o.value);
+      return v === null ? null : { kind: "order", id, value: v };
+    }
     case "say": {
       const text = typeof o.text === "string" ? o.text.trim().slice(0, 220) : "";
       if (!text) return null;
@@ -195,6 +203,8 @@ export function emptyTelemetry(): ObcTelemetry {
     proper_time_s: 0,
     vessel_id: "ranger",
     vessel_kind: "spacecraft",
+    activity: "free",
+    commands: false,
     body: "earth",
     units: "metric",
     position: {
@@ -231,5 +241,6 @@ export function emptyTelemetry(): ObcTelemetry {
       rcs_mode: "rotate",
     },
     nav: { target: null, runway: null },
+    ...{ space: null, shuttle: null, jet: null, airliner: null, helicopter: null, drone: null },
   };
 }

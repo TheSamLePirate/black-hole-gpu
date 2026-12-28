@@ -12,6 +12,7 @@ export function a320Pedestal(c: CameraController): InstrumentA320 | null {
   return {
     flaps: Math.round((c.airFlight.cfg.flaps ?? 0) * 4),
     brake: Math.min(Math.max(c.airBrake, 0), 1),
+    armed: c.a320Splr !== "off",
     auto: c.a320?.autobrake ?? 0,
     park: !!c.a320Park,
     reverse: (c.a320Reverse ?? 0) > 0,
@@ -34,6 +35,10 @@ export const A320_RUN: Record<keyof typeof A320_ACTS, (a: Args, x: ExecCtx) => u
   "a32.speedBrake": only((a, c) => {
     c.airBrake = Number(a.pos);
     return "✓";
+  }),
+  "a32.spoilers": only(async (a, c, x) => {
+    await x.tool("controls", { groundSpoilers: a.arm });
+    return judge((c.a320Splr !== "off") === a.arm, "");
   }),
   "a32.autobrake": only(async (a, c, x) => {
     const said = (fr: string, en: string) => (x.lang === "fr" ? fr : en);

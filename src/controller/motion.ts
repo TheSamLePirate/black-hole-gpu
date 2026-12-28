@@ -827,7 +827,8 @@ function flyHome(this: CameraController, p: ReturnType<typeof repPose>, vRep: Ve
           this.rolling = { body: ground };
           if (!rebound) this.rollSince = t;
           // (the ground spoilers out at the touchdown itself — the lift dumped before any bounce)
-          if (this.pilot.throttle <= 0) this.groundSpoilers = true;
+          // (the A320's: armed, or its reversers — src/a320/spoilers.ts)
+          if (this.pilot.throttle <= 0 && (fleet.active !== "a320" || this.a320Splr !== "off")) this.groundSpoilers = true;
         } else if (tippedOver(gdef, axes[1], n)) {
           touched = { speed: Math.hypot(...vr) * C_MPS, wheels: true, gear: "tipped" };
           V = gv;

@@ -23,7 +23,8 @@ export interface DeckGame {
     gearDown: boolean;
     pilot: { throttle: number };
     airBrake: number;
-    groundSpoilers: boolean;
+    /** its ground spoilers' arming (src/a320/spoilers.ts) */
+    a320Splr: import("./spoilers").SplrArm;
     a320Reverse: number;
     a320Park: boolean;
     a320: A320Fcs | null;
@@ -304,8 +305,8 @@ export function deckChanged(g: DeckGame, P: Props, prop: string, v: number | str
       C.airBrake = Math.min(Math.max(n, 0), 1);
       return true;
     case "controls/flight/speedbrake-arm":
-      C.groundSpoilers = n > 0.5;
-      g.toast(C.groundSpoilers ? t("Ground spoilers armed") : t("Ground spoilers disarmed"));
+      C.a320Splr = n > 0.5 ? "armed" : "off";
+      g.toast(C.a320Splr !== "off" ? t("Ground spoilers armed") : t("Ground spoilers disarmed"));
       return true;
     case "controls/gear/brake-parking":
       C.a320Park = n > 0.5;
@@ -370,7 +371,7 @@ export function deckSync(g: DeckGame, P: Props) {
   }
   // (V1: wheel / keyboard / TARS -> 3D cockpit bidirectional sync for levers & switches)
   P["controls/flight/speedbrake"] = C.airBrake;
-  P["controls/flight/speedbrake-arm"] = C.groundSpoilers ? 1 : 0;
+  P["controls/flight/speedbrake-arm"] = C.a320Splr !== "off" ? 1 : 0;
   P["controls/gear/brake-parking"] = C.a320Park ? 1 : 0;
   P["controls/gear/gear-down"] = C.gearDown ? 1 : 0;
   P["controls/engines/engine/reverser"] = C.a320Reverse;
@@ -511,7 +512,7 @@ export function deckTip(c: DeckControl, wired: boolean, g?: DeckGame | null): { 
   if (calls.includes("systems.Autobrake.arm_autobrake"))
     return { name, state: ["OFF", "LO", "MED", "MAX"][C.a320?.autobrake ?? 0] ?? "OFF", key: "⇧B" };
   if (props.includes("controls/gear/brake-parking")) return { name, state: onOff(C.a320Park), key: null };
-  if (props.includes("controls/flight/speedbrake-arm")) return { name, state: C.groundSpoilers ? t("ARMED") : t("OFF"), key: null };
+  if (props.includes("controls/flight/speedbrake-arm")) return { name, state: C.a320Splr !== "off" ? t("ARMED") : t("OFF"), key: null };
   if (props.includes("controls/flight/speedbrake")) return { name, state: `${Math.round(C.airBrake * 100)}%`, key: "⇧P" };
   return { name, state: "", key: null };
 }

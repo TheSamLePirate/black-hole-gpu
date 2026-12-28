@@ -2,7 +2,7 @@
 // monuments' KMZ (src/gis/samples.ts, docs/ASSETS.md) —: the game's server has the same pinned image and serves it, by ranges, to
 // other origins (deploy/nginx.conf).
 import { SAMPLES_SERVER } from "../gis/samples";
-import { distroSize, UNKERNEL_RELEASE } from "./release";
+import { ALPINE_SHA, distroSize, UNKERNEL_RELEASE } from "./release";
 
 export type ObcDistro = "alpine" | "debian";
 
@@ -29,4 +29,17 @@ export async function distroUrl(distro: ObcDistro, base: string | URL, ask: type
   if (size > 0 && size !== distroSize(distro))
     throw new Error(`the server's ${distro} image is another release's (${size} bytes): try again later, or use Alpine`);
   return far;
+}
+
+/** Whether the site's kernel and images are still this page's release. Offline, or a site that does not say: taken as ours. */
+export async function sameRelease(base: string | URL, ask: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const r = await ask(new URL("obc/distros.json", base).toString(), { cache: "no-store" });
+    if (!r.ok) return true;
+    const d = (await r.json()) as { distros?: { name?: string; sha256?: string }[] };
+    const sha = d.distros?.find((x) => x.name === "alpine")?.sha256;
+    return !sha || sha === ALPINE_SHA;
+  } catch {
+    return true;
+  }
 }

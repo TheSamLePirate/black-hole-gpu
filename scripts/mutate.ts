@@ -1866,7 +1866,37 @@ const BAILOUT_DOMAIN: Domain = {
   ],
 };
 
+// (28 Dec 2026, docs/PLAN-LINUX-OBC.md OBC-23: the Linux on-board computer at each craft's controls)
+const OBC_DOMAIN: Domain = {
+  id: "obc",
+  text: "the on-board computer's commands: obc/authority.ts (take, give, refusal), obc/craft.ts (orderCall, modeCall), obc/sim-adapter.ts (activityOf, apFlies, executeCommand, pilotTakes), obc/bh-rpc.ts guestRefusal, obc/ai-credit.ts (open, spentOut), obc/host-commands.ts askWithin",
+  threshold: 0.9,
+  covered: true,
+  verify: [
+    [
+      "bun",
+      "test",
+      "--bail",
+      "tests/obc-craft.test.ts",
+      "tests/obc-rpc.test.ts",
+      "tests/obc-guest-calls.test.ts",
+      "tests/obc-guard.test.ts",
+      "tests/obc-credit.test.ts",
+    ],
+    ["env", "OBC_DEPTH=2", "bun", "test", "--bail", "tests/verify/obc-explore.test.ts"],
+  ],
+  mutants: (read) => [
+    ...["take", "give", "refusal"].flatMap((f) => stepMutants(read, "src/obc/authority.ts", f)),
+    ...["orderCall", "modeCall"].flatMap((f) => stepMutants(read, "src/obc/craft.ts", f)),
+    ...["activityOf", "executeCommand", "pilotTakes"].flatMap((f) => stepMutants(read, "src/obc/sim-adapter.ts", f)),
+    ...stepMutants(read, "src/obc/bh-rpc.ts", "guestRefusal"),
+    ...["open", "spentOut"].flatMap((f) => stepMutants(read, "src/obc/ai-credit.ts", f)),
+    ...stepMutants(read, "src/obc/host-commands.ts", "askWithin"),
+  ],
+};
+
 export const DOMAINS: Domain[] = [
+  OBC_DOMAIN,
   BAILOUT_DOMAIN,
   LAUNCHPAD_DOMAIN,
   ORBITER_DOMAIN,
@@ -1932,7 +1962,7 @@ function makeCopy(): string {
   for (const p of ["src", "server", "tests", "scripts", "data", "package.json", "tsconfig.json", "bunfig.toml", "index.html"])
     if (existsSync(join(ROOT, p))) cpSync(join(ROOT, p), join(dir, p), { recursive: true });
   // (docs linked too: TARS's knowledge imports its pages — src/ai/knowledge.ts —, and the crew's domain builds his tools)
-  for (const p of ["node_modules", "assets", "docs"]) if (existsSync(join(ROOT, p))) symlinkSync(join(ROOT, p), join(dir, p));
+  for (const p of ["node_modules", "assets", "docs", "rust"]) if (existsSync(join(ROOT, p))) symlinkSync(join(ROOT, p), join(dir, p));
   return dir;
 }
 

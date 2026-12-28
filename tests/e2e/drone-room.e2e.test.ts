@@ -203,7 +203,8 @@ test.skipIf(!E2E)(
         ["Ana", a],
         ["Ben", B],
       ] as const) {
-        await p.waitOptional(`(__bh.touch(), __bh.renderer.netOthers.some((x) => x.id === "drone"))`, 15_000);
+        // (first where its pilot's jet stood, then on the line: a moment for the placing to come through the room)
+        await p.waitOptional(`(__bh.touch(), __bh.renderer.netOthers.some((x) => x.id === "drone" && Math.hypot(...x.rel) < 4))`, 5_000);
         const o = await other(p);
         check(
           !!o && o.mesh === "drone:fpv5-freestyle" && o.d > 1 && o.d < 4,
@@ -249,6 +250,7 @@ test.skipIf(!E2E)(
       await a.step("5 · les trois tours");
       const t0 = Date.now();
       let midShot = false;
+      let waitFrom = [t0, t0];
       for (;;) {
         const r = await Promise.all([race(a), race(B)]);
         if (r.every((x) => x?.status === "done")) break;
@@ -258,8 +260,10 @@ test.skipIf(!E2E)(
           await a.shot(`${OUT}/fpv-lap2.png`);
           await mount(a, "chase");
         }
-        // (neither through the start gate in a minute: said at once, not nine minutes on)
-        const waits = r.some((x) => x?.status === "wait") && Date.now() - t0 > 60_000;
+        // (a minute on end before the start gate: said at once, not nine minutes on — a race relaunched after a post struck waits there
+        // again, and has its own minute)
+        waitFrom = waitFrom.map((at, i) => (r[i]?.status === "wait" ? at : Date.now()));
+        const waits = waitFrom.some((at) => Date.now() - at > 60_000);
         if (waits || Date.now() - t0 > 560_000) {
           for (const p of [a, B])
             console.log(

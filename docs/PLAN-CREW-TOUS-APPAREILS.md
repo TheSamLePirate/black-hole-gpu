@@ -113,5 +113,6 @@ de la salle entré comme spectateur ne vole rien, la console ne le suit pas. Un 
   défi dans la langue de la console. Trois défauts du jeu trouvés par la console et réglés : un défi, une mission ou un combat continuait
   dans l'appareil suivant (ACT-3) ; un défi, une mission ou une leçon lancés depuis un autre appareil posaient le F-35 sur une piste (mesuré :
   92 km du départ, 0,0 après) ; à pied, l'altitude était donnée sur l'ellipsoïde (667 m pour 699 à Edwards).
-  Reste noté, pas réglé ici ([PROBLEMES-A-REGLER](PROBLEMES-A-REGLER.md)) : l'armement des spoilers sol de l'A320, un défi lancé depuis
-  Gargantua, le slalom de l'essai `f35-challenges`.
+  Reste noté, pas réglé ici ([PROBLEMES-A-REGLER](PROBLEMES-A-REGLER.md)) : un défi lancé depuis Gargantua, et deux essais
+  déjà rouges sur `main` (`f35-challenges`, `flight-transitions-fuzz`). L'armement des spoilers sol de l'A320, noté puis réparé le même
+  jour côté jeu, a rendu son bouton à la console.

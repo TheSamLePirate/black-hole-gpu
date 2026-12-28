@@ -19,27 +19,53 @@ function pcg(v: number): number {
 }
 const hash3u = (x: number, y: number, z: number) => pcg((x ^ pcg((y ^ pcg(z)) >>> 0)) >>> 0);
 
-/** Gradient noise (the tracer's gnoise). */
+/** `pcg` on signed 32-bit integers: the same bits, without the unsigned results JS engines keep as floats. */
+function pcgBits(v: number): number {
+  const s = (Math.imul(v, 747796405) + 2891336453) | 0;
+  const w = Math.imul((s >>> ((s >>> 28) + 4)) ^ s, 277803737);
+  return (w >>> 22) ^ w;
+}
+const fade5 = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
+/** a lattice corner's gradient (its hash's three 10-bit fields) along the offset (x, y, z) from it */
+const gradDot = (h: number, x: number, y: number, z: number) =>
+  (((h & 0x3ff) * 2) / 1023 - 1) * x + ((((h >>> 10) & 0x3ff) * 2) / 1023 - 1) * y + ((((h >>> 20) & 0x3ff) * 2) / 1023 - 1) * z;
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Gradient noise (the tracer's gnoise). No allocation: some twenty small arrays a call were most of Edmunds' forest's placement
+ *  (28 Dec 2026); the same result to the bit (tests/terrain-noise.test.ts). */
 export function gnoise(p: V3): number {
-  const i = [Math.floor(p[0]), Math.floor(p[1]), Math.floor(p[2])];
-  const f = [p[0] - i[0]!, p[1] - i[1]!, p[2] - i[2]!];
-  const u = f.map((x) => x * x * x * (x * (x * 6 - 15) + 10));
-  const n: number[] = [];
-  for (let c = 0; c < 8; c++) {
-    const o = [c & 1, (c >> 1) & 1, (c >> 2) & 1];
-    const h = hash3u((i[0]! + o[0]!) >>> 0, (i[1]! + o[1]!) >>> 0, (i[2]! + o[2]!) >>> 0);
-    const g = [h & 0x3ff, (h >>> 10) & 0x3ff, (h >>> 20) & 0x3ff].map((k) => (k * 2) / 1023 - 1);
-    n.push(g[0]! * (f[0]! - o[0]!) + g[1]! * (f[1]! - o[1]!) + g[2]! * (f[2]! - o[2]!));
-  }
-  const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-  return (
-    1.6 *
-    mix(
-      mix(mix(n[0]!, n[1]!, u[0]!), mix(n[2]!, n[3]!, u[0]!), u[1]!),
-      mix(mix(n[4]!, n[5]!, u[0]!), mix(n[6]!, n[7]!, u[0]!), u[1]!),
-      u[2]!,
-    )
+  const x0 = Math.floor(p[0]),
+    y0 = Math.floor(p[1]),
+    z0 = Math.floor(p[2]);
+  const x = p[0] - x0,
+    y = p[1] - y0,
+    z = p[2] - z0;
+  const x1 = x - 1,
+    y1 = y - 1,
+    z1 = z - 1;
+  const i = x0 | 0,
+    j = y0 | 0,
+    k = z0 | 0;
+  // (the corners' hashes share their z, then their y: hash3u(x, y, z) = pcg(x ^ pcg(y ^ pcg(z))))
+  const h0 = pcgBits(k),
+    h1 = pcgBits(k + 1);
+  const h00 = pcgBits(j ^ h0),
+    h10 = pcgBits((j + 1) ^ h0),
+    h01 = pcgBits(j ^ h1),
+    h11 = pcgBits((j + 1) ^ h1);
+  const u = fade5(x),
+    v = fade5(y);
+  const near = mix(
+    mix(gradDot(pcgBits(i ^ h00), x, y, z), gradDot(pcgBits((i + 1) ^ h00), x1, y, z), u),
+    mix(gradDot(pcgBits(i ^ h10), x, y1, z), gradDot(pcgBits((i + 1) ^ h10), x1, y1, z), u),
+    v,
   );
+  const far = mix(
+    mix(gradDot(pcgBits(i ^ h01), x, y, z1), gradDot(pcgBits((i + 1) ^ h01), x1, y, z1), u),
+    mix(gradDot(pcgBits(i ^ h11), x, y1, z1), gradDot(pcgBits((i + 1) ^ h11), x1, y1, z1), u),
+    v,
+  );
+  return 1.6 * mix(near, far, fade5(z));
 }
 
 function tfbm(p0: V3, oct: number): number {

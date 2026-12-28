@@ -59,6 +59,9 @@ export type { DuPart } from "./set";
 
 /** The A320's displays, by the deck's cells; its texts' slots — the FCU's windows, the radios, the clock — a cell of their own. */
 export class DuSet extends DisplaySet<DuData> {
+  protected override wordsAt(name: string) {
+    return name === "TEXTS" ? null : super.wordsAt(name);
+  }
   constructor(
     cells: Record<string, [number, number, number, number]>,
     texts: DeckText[] = [],

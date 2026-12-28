@@ -1,0 +1,5 @@
+#!/bin/sh
+# obc-craft-fb: the flown craft's own picture on /dev/fb0 (Shuttle, helicopter, drone; else the PFD). [--seconds 60]
+if [ -x /obc/bin/obc-rs ]; then exec /obc/bin/obc-rs obc-craft-fb "$@"; fi
+echo "obc-craft-fb needs /obc/bin/obc-rs: restart the on-board computer" >&2
+exit 1

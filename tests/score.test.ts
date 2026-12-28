@@ -26,13 +26,17 @@ test("silence in orbit, cruising, landed; the lift-off's piece for its minute an
   const s = new ScoreDirector();
   expect(s.moment(base)).toBeNull();
   expect(s.moment({ ...base, now: -60, mode: "landed", stage: "ground" })).toBeNull();
-  expect(s.moment({ ...base, now: 1, mode: "flight", stage: "air" })).toBe("liftoff");
+  expect(s.moment({ ...base, now: 1, mode: "flight", stage: "air", agl: 3 })).toBe("liftoff");
   expect(s.moment({ ...base, now: 1 + LIFTOFF_S - 1, stage: "air" })).toBe("liftoff");
   // (down, its wheels skipping: no lift-off; flown off again a minute later: one)
   const k = new ScoreDirector();
-  const at = (now: number, mode: "flight" | "landed") => k.moment({ ...base, now, mode, stage: mode === "flight" ? "air" : "ground" });
+  const at = (now: number, mode: "flight" | "landed", agl = 3) =>
+    k.moment({ ...base, now, mode, agl, stage: mode === "flight" ? "air" : "ground" });
   expect([at(0, "flight"), at(1, "landed"), at(1.4, "flight"), at(1.8, "landed"), at(2.5, "flight")]).not.toContain("liftoff");
   expect([at(3, "landed"), at(60, "landed"), at(61, "flight")]).toContain("liftoff");
+  // (put on orbit or in the air from the ground: none, for the music and for TARS's word)
+  for (const [i, agl] of [Infinity, 340_000, 1000].entries())
+    expect([at(200 + 100 * i, "landed"), at(260 + 100 * i, "landed"), at(261 + 100 * i, "flight", agl)]).not.toContain("liftoff");
   expect(s.moment({ ...base, now: 1 + LIFTOFF_S + 1, stage: "orbit" })).toBeNull();
   // (not in the free camera, the menus)
   expect(s.moment({ ...base, mode: "free" })).toBeNull();

@@ -409,6 +409,13 @@ export class CameraController {
   undocking = false;
   /** the touch screen's flight controls (ui/touchflight.ts), −1…1: read with the keys (`climb`: a helicopter's lever, sprung) */
   readonly touchInput: { pitch: number; yaw: number; roll: number; climb?: number } = { pitch: 0, yaw: 0, roll: 0 };
+  /** the stick as a program of the on-board computer holds it (obc/sim-adapter.ts), on that craft alone, for the time it asked */
+  readonly computerStick: { vessel: VesselId | null; pitch: number; yaw: number; roll: number } = {
+    vessel: null,
+    pitch: 0,
+    yaw: 0,
+    roll: 0,
+  };
   /** Pilot messages (autopilot engaged, impossible manoeuvre…) for the app to show. */
   onPilotMessage?: (text: string) => void;
   /** a click in the F-35's cockpit (ndc): on its panoramic display, a touch — true: taken (main.ts) */
@@ -1392,6 +1399,8 @@ export class CameraController {
   a320Reverse = 0;
   /** the A320's parking brake (its deck's handle — src/a320/deckgame.ts) */
   a320Park = false;
+  /** the A320's ground spoilers' arming (src/a320/spoilers.ts); `groundSpoilers` below: whether they are out */
+  a320Splr: import("./a320/spoilers").SplrArm = "off";
   /** the Shuttle's payload bay doors asked open (src/shuttle/pose.ts moves them, 63 s) */
   shuttleBay = false;
   /** its speed brake, body flap and drag chute (src/shuttle/flight.ts) — a new flight's, afresh */
