@@ -48,7 +48,7 @@ const near = (g: Goal[]) => {
   const from = Math.max(0, Math.min(at - 4, g.length - 12));
   return g.slice(from, from + 12);
 };
-const EMPTY = {
+const EMPTY: Omit<InstrumentExo, "kind" | "id" | "title"> = {
   by: "",
   step: 0,
   steps: 0,
@@ -60,7 +60,7 @@ const EMPTY = {
   over: false,
   result: NONE,
   marks: null,
-} as const;
+};
 const some = (x: number | null | undefined, d = 1) => (typeof x === "number" && Number.isFinite(x) ? Number(x.toFixed(d)) : null);
 
 /** The exercise under way (null: none): one at a time in the game, a part of another (a mission's fight, a lesson's figure) as its whole. */
@@ -145,7 +145,8 @@ export function exerciseNow(c: CameraController): InstrumentExo | null {
   const A = c.aero ?? c.aeroPending;
   if (A) {
     const f = FIGURES[A.id as FigureId];
-    const marks = c.aero?.result?.marks ?? null;
+    // (a figure is marked out of 20)
+    const marks = c.aero?.result ? c.aero.result.score * 5 : null;
     return {
       ...EMPTY,
       ...{ kind: "figure", id: A.id, title: f ? said(f.name) : { fr: "Programme de voltige", en: "Aerobatic box" } },
@@ -305,7 +306,7 @@ export function crewSchool(c: CameraController, list: SchoolList): SchoolItem[] 
   if (fleet.active === "f35") {
     if (list === "lesson") {
       const A = aeroBests();
-      return LESSONS.map((x) => words(x.id, x.title, x.summary, A[x.id] !== undefined ? { best: `${Math.round(A[x.id]!)}/100` } : {}));
+      return LESSONS.map((x) => words(x.id, x.title, x.summary, A[x.id] !== undefined ? { best: `${A[x.id]!.toFixed(1)}/20` } : {}));
     }
     if (list === "challenge") {
       const B = challengeBests();

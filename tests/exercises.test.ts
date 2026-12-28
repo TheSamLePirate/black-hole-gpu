@@ -25,11 +25,11 @@ function school(done = 99) {
       tryIt: (id: string) => air(id, "try"),
       guided: (id: string) => air(id, "guided"),
       open: () => {},
-    }),
-    missions: withSpaceMissions(
-      { mission: go("mission"), challenge: go("challenge"), done: () => done },
-      { list: () => AIR_MISSIONS.map((d) => ({ id: d.id, title: d.make().title, mine: false })), fly: (x) => air(String(x)) },
-    ),
+    } as never),
+    missions: withSpaceMissions({ mission: go("mission"), challenge: go("challenge"), done: () => done }, {
+      list: () => AIR_MISSIONS.map((d) => ({ id: d.id, title: d.make().title, mine: false })),
+      fly: (x: string | object) => air(String(x)),
+    } as never),
     log: () => [],
   } as never);
   const run = async (name: string, args: Record<string, unknown>) => {

@@ -6,7 +6,7 @@ import { C, dur, fmt, type Pen, type Rect } from "./kit";
 import type { Scene } from "./scene";
 import { bodyName } from "./names";
 import { drawKerrOrbit, onHoleSide } from "./kerr";
-import { L, lang } from "../lang";
+import { L } from "../lang";
 
 const km = (x: number) => (Math.abs(x) >= 1e6 ? `${fmt(x / 1e6, 2)} Mkm` : `${fmt(x)} km`);
 

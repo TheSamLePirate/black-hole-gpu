@@ -46,6 +46,8 @@ import { crewHeli, HELI_RUN } from "./crew-exec-heli";
 import { crewDrone, LOCAL_RUN } from "./crew-exec-local";
 import { otherCraft, SCHOOL_RUN } from "./crew-exec-school";
 import { crewSchool } from "./crew-school";
+import { crewAlertHelp } from "./crew-alerts";
+import type { SchoolList } from "../net/crewcmd-school";
 import { crewShuttle, STS_RUN } from "./crew-exec-shuttle";
 
 export interface CrewExecDeps {

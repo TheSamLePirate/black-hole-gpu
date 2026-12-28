@@ -296,7 +296,7 @@ export interface GameHost {
   /** the missions (PLAN-AVIATION-AAA P1–P3 — ui/airmission.ts, ui/missioneditor.ts): listed, one flown (its id or
    *  its spec), the one flown, given up, its map, the editor, a mission kept, its link */
   missions?: {
-    list(): { id: string; title: string; mine: boolean }[];
+    list(): { id: string; title: string; mine: boolean; craft?: string }[];
     spec(id: string): MissionSpec;
     fly(x: string | MissionSpec): string;
     state(): object | null;
@@ -308,7 +308,7 @@ export interface GameHost {
   };
   /** the flight school (A4 — ui/instructor.ts): its lessons, one demonstrated or tried, its page opened */
   lessons?: {
-    list(): { id: string; title: string }[];
+    list(): { id: string; title: string; craft?: string }[];
     demo(id: string): string;
     tryIt(id: string): string;
     guided(id: string): string;

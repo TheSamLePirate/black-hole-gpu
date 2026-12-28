@@ -23,7 +23,11 @@ export function sent(c: CameraController): InstrumentSnapshot {
 }
 
 /** Ann's console and the pilot's executor; `host`: the game's handles the tools need (the drone's, the helicopter's) */
-export function console_(c: CameraController, host: Record<string, unknown> = {}, o: { patience?: number } = {}) {
+export function console_(
+  c: CameraController,
+  host: Record<string, unknown> = {},
+  { rush, ...o }: { patience?: number; rush?: boolean } = {},
+) {
   const tools = gameTools({
     ...{ settings: c.s, camera: c, tools: {}, log: () => [], autoWhy: () => "" },
     ...{ pilotAuto: () => "", pilotHold: () => {}, releaseControls: () => void c.releaseFlight(), key: () => {} },
@@ -54,7 +58,7 @@ export function console_(c: CameraController, host: Record<string, unknown> = {}
   let n = 0;
   const order = async (act: string, args: Record<string, unknown> = {}, lang = "en") => {
     // (at a person's pace: four a second — net/crewcmd.ts)
-    await Bun.sleep(255);
+    if (!rush) await Bun.sleep(255);
     await exec.handle(net as never, 2, { kind: "crew-cmd", v: 1, id: `o${n++}`, to: 0, act, args, lang });
     return acks.at(-1)!;
   };

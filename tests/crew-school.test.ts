@@ -109,7 +109,7 @@ test("an F-35's challenge and a spacecraft's lesson begin by the game's tools, c
       ...{ list: () => [], demo: String, open: () => {} },
       ...{ tryIt: () => "it did not begin", guided: (id: string) => (asked.push(id), c.courseStart(id as never, "guided"), id) },
     }),
-    missions: withSpaceMissions({ mission: String, challenge: String, done: () => 0 }, { list: () => [], fly: String }),
+    missions: withSpaceMissions({ mission: String, challenge: String, done: () => 0 }, { list: () => [], fly: String } as never),
   };
   const K = console_(c, host, { patience: 300 });
   const id = CHALLENGES[0]!.id;

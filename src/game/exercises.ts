@@ -2,6 +2,7 @@
 // chapters, each opened by the one before —, their challenges, listed and begun by the same two tools as the F-35's lessons and missions
 // (ai/game-tools.ts `lesson`, `mission`): TARS and a crew's console have what the menus have. The page gives how each is set up; the
 // refusals are said here, the menus' own. Every exercise of the game's tables is in, a new one by itself (tests/exercises.test.ts).
+import type { GameHost } from "../ai/game-tools";
 import type { VesselId } from "../vessels";
 import { t, tf } from "../i18n";
 import { SPACE_CHALLENGES, type SpaceChallengeId } from "./spacechallenges";
@@ -9,16 +10,8 @@ import { SPACE_LESSONS, type SpaceLessonId } from "./spacecourse";
 import { chapterOpen, SPACE_MISSIONS, type SpaceMissionId } from "./spacemissions";
 
 export type LessonMode = "guided" | "demo" | "try";
-interface Lessons {
-  list(): { id: string; title: string; craft?: string }[];
-  demo(id: string): string;
-  tryIt(id: string): string;
-  guided(id: string): string;
-}
-interface Missions {
-  list(): { id: string; title: string; mine: boolean; craft?: string }[];
-  fly(x: string | object): string;
-}
+type Lessons = NonNullable<GameHost["lessons"]>;
+type Missions = NonNullable<GameHost["missions"]>;
 
 /** The craft a spacecraft's exercise is flown in (null: not one of theirs). */
 export function exerciseCraft(id: string): VesselId | null {
@@ -27,7 +20,7 @@ export function exerciseCraft(id: string): VesselId | null {
 }
 
 /** The school's lessons, the space school's after them. */
-export function withSpaceLessons<T extends Lessons>(place: (id: SpaceLessonId, mode: LessonMode) => string, air: T): T {
+export function withSpaceLessons(place: (id: SpaceLessonId, mode: LessonMode) => string, air: Lessons): Lessons {
   const either = (mode: LessonMode, other: (id: string) => string) => (id: string) => {
     const L = SPACE_LESSONS.find((x) => x.id === id);
     return L ? place(L.id, mode) : other(id);
@@ -42,10 +35,10 @@ export function withSpaceLessons<T extends Lessons>(place: (id: SpaceLessonId, m
 }
 
 /** The missions, the spacecraft's after them, then their challenges; `done`: the campaign's chapters flown. */
-export function withSpaceMissions<T extends Missions>(
+export function withSpaceMissions(
   go: { mission(id: SpaceMissionId): string; challenge(id: SpaceChallengeId): string; done(): number },
-  air: T,
-): T {
+  air: Missions,
+): Missions {
   return {
     ...air,
     list: () => [
@@ -53,7 +46,7 @@ export function withSpaceMissions<T extends Missions>(
       ...SPACE_MISSIONS.map((M) => ({ id: M.id, title: t(M.title), mine: false, craft: M.start.vessel })),
       ...SPACE_CHALLENGES.map((C) => ({ id: C.id, title: tf("Challenge: {0}", t(C.title)), mine: false, craft: C.start.vessel })),
     ],
-    fly: (x: string | object) => {
+    fly: (x) => {
       const M = SPACE_MISSIONS.find((q) => q.id === x);
       if (M) {
         // (the menu's rule: a locked chapter does not begin)
