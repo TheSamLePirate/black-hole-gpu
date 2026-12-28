@@ -380,6 +380,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-28 23:07 UTC — Tuiles : la lecture des coordonnées ne fait plus échouer l'optimiseur de Chrome en boucle (§8)
+
+- Contribution à la destination : préparation des tuiles régulière (§8). Trouvé en vérifiant à Nice le nouveau calcul de l'eau, déjà en ligne.
+- Trouvé : sous le profileur, deux arrivées à Nice de la version en ligne ont occupé le worker des tuiles 53 et 57 s, au lieu de 7. Le temps y est dans `readSVarint` et `loadGeometry`, les bibliothèques qui lisent les tuiles, pas dans `fillRings` (0,1 et 0,3 s).
+  Chrome optimise `readSVarint` pour des entiers, l'abandonne, puis la réoptimise de la même façon : 5 807 à 6 512 abandons par arrivée normale. L'ancien calcul de l'eau en fait autant (5 680).
+- Réalisé : `src/system/tile-reader.ts` lit ces nombres en entiers ; les cinq lecteurs de tuiles du jeu l'utilisent.
+- Preuves : `tests/tile-reader.test.ts` compare au bit près avec la bibliothèque, jusqu'à 41 bits et sur deux vraies tuiles, témoin compris. Dans le jeu, une arrivée : 5 abandons au lieu de 6 512.
+  Hors du jeu, 969 tuiles autour de Nice, 9 690 masques : aucun écart entre l'ancien et le nouveau calcul de l'eau, 3 ms au pire contre 30.
+- Limites : le lien entre ces abandons et le blocage de 53 s est probable, pas prouvé. Le blocage n'a été vu que sous le profileur, jamais dans une arrivée jouée normalement (une seule mesurée avant correction, monde complet en 38 s).
+- Suite : répéter les arrivées avec et sans la correction.
+
 ### 2026-12-28 22:45 UTC — Edmunds : plus d'arbres en retard en vol rapide (§8, §19)
 
 - Contribution à la destination : rien ne manque à l'image quand la préparation sort de l'image. Vérification demandée par la session qui coordonne.
