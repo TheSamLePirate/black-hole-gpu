@@ -23852,3 +23852,19 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : le son d'un lancement est prouvé allumé et au bon instant, pas écouté à l'oreille ; coût en images par seconde non mesuré ; `proto.ts` est dans l'image du serveur de salles, sa mise en
   ligne le redéploie et coupe un instant les salles ouvertes.
 - **Suite** : A3 et A4, les hélicoptères vus de nuit, entendus, et leur sauvetage vu par la salle.
+
+### 2026-12-28 20:55 UTC — En salle, un joueur placé ailleurs y apparaît au lieu d'y glisser (`fix/drone-room`, §19)
+
+- **Contribution à la destination** (§19 expérience complète) : ce que les autres voient est ce qui s'est passé.
+- **Réalisé** : un joueur qui prend un autre appareil, ou qui se place à moins d'un kilomètre, était vu glisser d'un endroit à l'autre (jusqu'à
+  70 m en une fraction de seconde) ; il reste maintenant à sa place, puis se tient à la nouvelle ([src/net/remote.ts](src/net/remote.ts)
+  `placed`). Le défaut est antérieur à A1 et A2.
+- **Trouvé avec** : l'e2e `drone-room`, rouge sur les deux Mac. Son second échec, inexpliqué depuis le 11 décembre, venait du pilote de test,
+  appuyé contre le montant de la première porte ; il se met maintenant dans l'axe avant de la passer.
+- **Preuves** : [tests/net-core.test.ts](tests/net-core.test.ts) et [tests/dronesim-net.test.ts](tests/dronesim-net.test.ts), qui échouent avec
+  l'ancienne règle comme avec une règle trop large ; mutation `dronenet` 68 sur 68 (65 sur 68 avant : les tests de l'hélicoptère et de la
+  navette manquaient au domaine) ; `drone-room` 1/1 sur le M1 Max, trois tours chacun, résultats confirmés ; `check:tests` et
+  `check:proofs` verts.
+- **Limites** : pas rejoué sur kerr-mini avec le correctif. Constaté au passage, non corrigé : manette à zéro, un drone appuyé contre un
+  montant y reste collé à 2 m du sol.
+- **Suite** : aucune.

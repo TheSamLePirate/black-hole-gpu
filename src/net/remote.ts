@@ -135,6 +135,18 @@ interface TrackEnv {
   pert?: ((body: number, p: V3, t: number) => V3) | null;
 }
 
+/**
+ * Between these two samples the player was put elsewhere, not flown there: another frame or body, another craft taken (the drone from the
+ * seat of a parked jet), or a gap his two velocities do not account for — past 30 m and what 200 m/s² would add, so a loss of samples in a
+ * hard turn stays a flight. Nothing is drawn between the two places: he stays at the first, then stands at the second. Before 28 Dec 2026
+ * only a jump of a kilometre was: a drone set down on its race's line slid 70 m to it on the others' pages.
+ */
+export function placed(a: CraftSample, b: CraftSample): boolean {
+  if (a.frame !== b.frame || a.body !== b.body || a.kind !== b.kind) return true;
+  const h = b.t - a.t;
+  return Math.hypot(...[0, 1, 2].map((k) => b.p[k]! - a.p[k]! - ((a.v[k]! + b.v[k]!) / 2) * h)) > 30 + 100 * h * h;
+}
+
 /** One craft's samples and their reading. */
 export class RemoteTrack {
   readonly samples: CraftSample[] = [];
@@ -168,10 +180,10 @@ export class RemoteTrack {
     } else S.push(s);
     // (2 s of history are enough to read behind — of real time: the room's warp stretches them)
     while (S.length > 2 && S[0]!.t < s.t - 2 * Math.max(1, this.env.pace)) S.shift();
-    // the shown position measured against the new truth: the gap taken in smoothly from here (not across a change
-    // of frame: a craft gone out of the air, into another's sphere)
+    // the shown position measured against the new truth: the gap taken in smoothly from here (not across a placing, or a
+    // change of frame: a craft gone out of the air, into another's sphere)
     const prev = S.length > 1 ? S[S.length - 2]! : null;
-    if (prev && (prev.frame !== s.frame || prev.body !== s.body)) {
+    if (prev && placed(prev, s)) {
       this.corr = [0, 0, 0];
       this.qCorr = ID;
     } else if (this.last) {
@@ -205,8 +217,8 @@ export class RemoteTrack {
     while (i > 0 && S[i]!.t > t) i--;
     const a = S[i]!;
     const b0 = S[i + 1];
-    // (between two samples of different frames — out of the air, another's sphere —: no curve across them)
-    const b = b0 && b0.frame === a.frame && b0.body === a.body ? b0 : undefined;
+    // (between two samples of different frames — out of the air, another's sphere —, or across a placing: no curve)
+    const b = b0 && !placed(a, b0) ? b0 : undefined;
     const P = Math.max(1, this.env.pace);
     // a coasting craft (no thrust, out of the air): carried along its orbit — exact at any warp
     // (one left in the world by one away: along its orbit whatever it was doing when he left)

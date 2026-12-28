@@ -155,11 +155,18 @@ describe("the drone in the room (DS11)", () => {
     mid.health.forEach((x) => expect(Math.abs(x - 0.5)).toBeLessThan(1e-9));
     expect(Math.abs(mid.wash - 0.5)).toBeLessThan(1e-9);
     expect(mid.preset).toBe(1);
-    // (a block only in the later sample — a drone just taken —: its; an aeroplane's: its surfaces eased, no block)
+    // (a block only in the later sample: its; a drone just taken from a jet: the jet till the drone's own sample, no mix of the two; an
+    // aeroplane's: its surfaces eased, no block)
     const late = new RemoteTrack(4);
-    late.push(sample({ t: 0, kind: 3, vis: { ...emptyVisual(), throttle: 0.2 } }));
+    late.push(sample({ t: 0, vis: { ...emptyVisual(), throttle: 0.2 } }));
     late.push(sample({ t: 0.1, vis: { ...emptyVisual(), throttle: 0.6, drone: block({ preset: 2 }) } }));
     expect(late.at(0.05)!.vis.drone).toEqual(block({ preset: 2 }));
+    const taken = new RemoteTrack(6);
+    taken.push(sample({ t: 0, kind: 3, vis: { ...emptyVisual(), throttle: 0.2 } }));
+    const drone = sample({ t: 0.1, vis: { ...emptyVisual(), throttle: 0.6, drone: block({ preset: 2 }) } });
+    taken.push(drone);
+    expect([taken.at(0.05)!.kind, taken.at(0.05)!.vis.drone]).toEqual([3, undefined]);
+    expect([taken.at(0.1)!.kind, taken.at(0.1)!.vis.drone]).toEqual([drone.kind, block({ preset: 2 })]);
     const jet = new RemoteTrack(5);
     jet.push(sample({ t: 0, kind: 3, vis: { ...emptyVisual(), throttle: 0.2, gear: 1 } }));
     jet.push(sample({ t: 0.1, kind: 3, vis: { ...emptyVisual(), throttle: 0.6, gear: 0 } }));
