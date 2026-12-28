@@ -149,6 +149,43 @@ export function plan(changed: string[], root = ROOT, budget = BUDGET) {
   return { guards: GUARDS.filter((f) => files.includes(f)), ...pick(far, tests, knownTimes(), budget) };
 }
 
+/** The files whose only failures are time limits; null as soon as one failure is something else (or nothing says what failed). */
+export function onlyTimedOut(output: string): string[] | null {
+  const files = new Set<string>();
+  let file = "";
+  const lines = output.split("\n");
+  for (const [i, l] of lines.entries()) {
+    // (bun says the failures a second time at the end; a broken import is no time limit)
+    if (/^\d+ tests? failed:$/.test(l.trim())) break;
+    if (/^# Unhandled error/.test(l)) return null;
+    file = /^(\S+\.test\.ts):$/.exec(l)?.[1] ?? file;
+    if (!/^\(fail\) /.test(l)) continue;
+    if (!/timed out after/.test(lines[i + 1] ?? "")) return null;
+    files.add(file);
+  }
+  return files.size ? [...files] : null;
+}
+
+/** `bun test` on these files, its output shown and kept. */
+async function runFiles(files: string[], workers: number): Promise<{ code: number; out: string }> {
+  const run = Bun.spawn(["bun", "test", `--parallel=${workers}`, "--timeout", "120000", "--only-failures", ...files.map((f) => `./${f}`)], {
+    cwd: ROOT,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, E2E: "" },
+  });
+  let out = "";
+  const pump = async (from: ReadableStream<Uint8Array>, to: NodeJS.WriteStream) => {
+    const text = new TextDecoder();
+    for await (const c of from as unknown as AsyncIterable<Uint8Array>) {
+      const t = text.decode(c, { stream: true });
+      out += t;
+      to.write(t);
+    }
+  };
+  await Promise.all([pump(run.stdout, process.stdout), pump(run.stderr, process.stderr)]);
+  return { code: await run.exited, out };
+}
+
 if (import.meta.main) {
   dropGitEnv();
   const args = process.argv.slice(2);
@@ -168,9 +205,12 @@ if (import.meta.main) {
   }
   // (half the cores: other sessions work on this machine)
   const workers = process.env.CI ? cpus().length : Math.max(2, cpus().length >> 1);
-  const run = Bun.spawn(
-    ["bun", "test", `--parallel=${workers}`, "--timeout", "120000", "--only-failures", ...[...p.guards, ...p.kept].map((f) => `./${f}`)],
-    { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, E2E: "" } },
-  );
-  process.exit(await run.exited);
+  let r = await runFiles([...p.guards, ...p.kept], workers);
+  // (a time limit met on a Mac that other sessions load says nothing of the code: those files once more, one at a time — they must pass)
+  const late = r.code ? onlyTimedOut(r.out) : null;
+  if (late) {
+    console.log(`push-tests: only time limits, no defect found — ${late.join(", ")} again, one at a time`);
+    r = await runFiles(late, 1);
+  }
+  process.exitCode = r.code;
 }

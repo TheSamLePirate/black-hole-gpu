@@ -5,6 +5,7 @@ import { App, E2E, stopServer } from "../../tests/e2e/lib/app";
 // bar's video row — an orbit's draft of one second, played in the preview (its length read back from the file), its
 // progress shown meanwhile; TARS's video tool: the shots (the director's refused without a ship flown), a live
 // draft; the render dialog built in the interface's language; no console error.
+// Duration: at most 20 min — a budget, never timed.
 
 describe.skipIf(!E2E)("the photo mode's films", () => {
   let app: App;

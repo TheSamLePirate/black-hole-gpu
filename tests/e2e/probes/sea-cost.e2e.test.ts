@@ -4,6 +4,7 @@ import { App, E2E, stopServer } from "../lib/app";
 // The sea's GPU cost (docs/PLAN-AVIATION-AAA.md, M1 — its criterion): over the Alps first (the image as ever),
 // then a force 5 at 60 m, flying: the FFT's own pass and the trace's, with the FFT and with the twelve trains
 // (the setting off), each its kernel compiled first; the GPU's timestamps (renderer.prof).
+// Duration: ~1 min (median of 1 run that passed, Oct.–Dec. 2026).
 
 const D = Math.PI / 180;
 

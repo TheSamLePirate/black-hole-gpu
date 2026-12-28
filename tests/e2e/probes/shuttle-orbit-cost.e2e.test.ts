@@ -5,6 +5,7 @@ import { App, E2E, stopServer } from "../lib/app";
 // view twice in a palindrome, the player's own settings but the governor's (its block held at 2, its resolution whole: left to it, the same view read 11 then 27 ms), no frame cap — the Shuttle alone, by the station, with Hubble, seen from outside
 // and from the aft station, against the Ranger's in the same places; the entry's gas with and without. Class: probe-perf. ~4 min on the
 // M1 Max. Learnt: which view is over its budget, and what in it.
+// Duration: ~4 min (median of 2 runs that passed, Oct.–Dec. 2026).
 const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0;
 const ONLY = process.env.ORBIT_ONLY;
 

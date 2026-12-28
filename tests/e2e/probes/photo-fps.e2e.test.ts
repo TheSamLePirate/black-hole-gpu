@@ -3,6 +3,7 @@ import { App, E2E, stopServer } from "../lib/app";
 
 // The photo mode left by its own button (no Escape on a tablet), its bar hidden and brought back; the frame
 // rate shown when asked (Settings › Render).
+// Duration: ~1 min (median of 2 runs that passed, Oct.–Dec. 2026).
 
 describe.skipIf(!E2E)("photo mode, frame rate", () => {
   let app: App;

@@ -125,7 +125,9 @@ Sondes : [beauty-views](../tests/e2e/probes/beauty-views.e2e.test.ts), [beauty-c
 matériau du sol au niveau de la référence, à 0,1 ms près, et 0,5 ms de moins à Paris et à Toulouse sur le matériau. Un seul passage du lot final.
 
 Reste visible : ombres noires des rues, présentes dans la photo elle-même, et salins d'Hyères dessinés en vaguelettes grises.
-Non fait : M1 Max, écran HDR, vol continu, pluie.
+**Vol continu, 28 déc. (kerr-mini M1)** : même cadence qu'avant le chantier, sur J0 et à Toulouse. Le scintillement moyen de Paris figé passe de 1,05 à 1,39 %. Il vient
+entièrement du relèvement de jour de B11, qui éclaircit un bruit déjà présent. Les façades et les arbres n'y ajoutent rien.
+Non fait : M1 Max, écran HDR, pluie.
 
 ## Liste initiale des pistes
 

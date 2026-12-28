@@ -2,12 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  changedLines,
   DOMAINS,
   goesThrough,
   leastOf,
   linesOf,
   mergeParts,
   nightlyJobs,
+  onChanged,
   type Part,
   perFile,
   perTest,
@@ -172,6 +174,29 @@ describe("the nightly's shards", () => {
     expect(mergeParts(5, [a, b, b]).wrong).toEqual(["mutants judged by two parts"]);
     expect(mergeParts(4, [a, b]).wrong).toEqual(["mutants the domain does not have"]);
     expect(mergeParts(5, [a, { ...b, commit: "c" }]).wrong).toEqual(["parts of several commits"]);
+  });
+});
+
+describe("a lot's own mutants (--base): those on the lines it changes", () => {
+  const lines = changedLines(
+    "--- a/src/x.ts\n+++ b/src/x.ts\n@@ -3 +3,2 @@ f\n-a\n+b\n+c\n@@ -9,2 +10,0 @@\n-d\n-e\n--- a/src/y.ts\n+++ b/src/y.ts\n@@ -1 +1 @@\n",
+  );
+  test("the diff read: lines added, rewritten, taken out, file by file", () => {
+    expect([...lines]).toEqual([
+      [
+        "src/x.ts",
+        [
+          [3, 4],
+          [10, 10],
+        ],
+      ],
+      ["src/y.ts", [[1, 1]]],
+    ]);
+  });
+  test("a mutant of several lines counts for each; one beside, or in another file, does not", () => {
+    const m = (file: string, line: number, before = "x") => onChanged({ file, line, before }, lines);
+    expect([m("src/x.ts", 4), m("src/x.ts", 1, "a\nb\nc"), m("src/x.ts", 10)]).toEqual([true, true, true]);
+    expect([m("src/x.ts", 2), m("src/x.ts", 5), m("src/z.ts", 3)]).toEqual([false, false, false]);
   });
 });
 
