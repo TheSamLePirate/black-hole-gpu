@@ -294,5 +294,5 @@ describe("the drone's lessons in the game (DS10b)", () => {
     expect(run.c.switchVessel("f35")).toBeFalsy();
     expect(run.c.droneLesson ?? null).toBeNull();
     expect(run.c.droneRace ?? null).toBeNull();
-  }, 30_000);
+  }, 60_000);
 });

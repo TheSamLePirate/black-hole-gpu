@@ -60,7 +60,7 @@ for (const [name, o] of Object.entries(HANDOVERS))
       expect(chute).toBe(1);
       expect(c.shuttle.chute).toBe("gone");
       expect(c.ourLanded).toBeTruthy();
-    }, 150_000);
+    }, 180_000);
 
 test("the strip on ground 33 m under it to 580 m of its threshold: the flare flown over the runway's level, the gear whole", () => {
   // (White Sands, 26 Dec 2026: the profile read over the ground under the craft from 1.5 km out, the flare 33 m low, down before the strip)
@@ -90,4 +90,4 @@ test("the strip on ground 33 m under it to 580 m of its threshold: the flare flo
     resetFlights();
   }
   setGroundHeights("earth", null);
-}, 150_000);
+}, 180_000);

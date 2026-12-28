@@ -47,7 +47,7 @@ jobs:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
-      - run: bun scripts/test-parts.ts ${{ matrix.part }}/4 --explorers --parallel --timeout 30000 --reporter=junit --reporter-outfile=junit-${{ matrix.part }}.xml
+      - run: bun scripts/test-parts.ts ${{ matrix.part }}/4 --explorers --parallel --timeout 120000 --reporter=junit --reporter-outfile=junit-${{ matrix.part }}.xml
       - if: always()
         uses: actions/upload-artifact@v4
         with:

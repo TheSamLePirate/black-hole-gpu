@@ -17,7 +17,7 @@ import { explore, type ExploreAction } from "./explorer";
 // thrusters' modes, the docking's cameras, another craft —, from the last metre, from the axis and from under the station, judged by
 // src/verify/rdv-invariants.ts DCK-1…7. Then its witnesses.
 
-setDefaultTimeout(800_000);
+setDefaultTimeout(1_080_000);
 const DEPTH = Number(process.env.DOCK_DEPTH ?? 3);
 afterAll(() => {
   fleetStart(0, "ranger");

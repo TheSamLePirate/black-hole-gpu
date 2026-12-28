@@ -254,4 +254,4 @@ test("an orbit's energy over three days in the predictor: its mean size kept to 
     return s / n;
   };
   expect(Math.abs(mean(2) - mean(0)) * M_METRES).toBeLessThan(15);
-}, 30_000);
+}, 60_000);

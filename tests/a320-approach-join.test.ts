@@ -73,7 +73,7 @@ if (process.env.ONLY)
   test.only("one", () => {
     const [n, a, x, h, r] = JSON.parse(process.env.ONLY!);
     flown(n, a, x, h, r);
-  }, 900_000);
+  }, 1_080_000);
 
 for (const [high, h] of [
   ["high", 3000],
@@ -90,4 +90,4 @@ for (const [high, h] of [
       expect(r.L!.touch!.along).toBeLessThan(1000);
       expect(r.L!.score).toBeGreaterThan(14);
     }
-  }, 900_000);
+  }, 1_080_000);

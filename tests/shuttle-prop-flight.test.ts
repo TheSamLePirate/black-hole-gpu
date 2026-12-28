@@ -268,4 +268,4 @@ test("the forward module emptied before the entry (ITEM 35 to 37): both sides at
   expect(g.c.shuttleFwd("arm")).toMatch(/before the entry interface/);
   fleet.active = "ranger";
   expect(g.c.shuttleFwd("arm")).toMatch(/Space Shuttle's/);
-}, 30_000);
+}, 120_000);

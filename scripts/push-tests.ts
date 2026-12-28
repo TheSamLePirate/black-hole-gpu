@@ -33,6 +33,7 @@ export const GUARDS = [
   "tests/rooms-deploy.test.ts",
   "tests/tars-tools.test.ts",
   "tests/test-parts.test.ts",
+  "tests/test-limits.test.ts",
   "tests/title-credits.test.ts",
   "tests/verify-register.test.ts",
   "tests/e2e-banner-guard.test.ts",
@@ -168,7 +169,7 @@ if (import.meta.main) {
   // (half the cores: other sessions work on this machine)
   const workers = process.env.CI ? cpus().length : Math.max(2, cpus().length >> 1);
   const run = Bun.spawn(
-    ["bun", "test", `--parallel=${workers}`, "--timeout", "30000", "--only-failures", ...[...p.guards, ...p.kept].map((f) => `./${f}`)],
+    ["bun", "test", `--parallel=${workers}`, "--timeout", "120000", "--only-failures", ...[...p.guards, ...p.kept].map((f) => `./${f}`)],
     { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, E2E: "" } },
   );
   process.exit(await run.exited);

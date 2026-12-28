@@ -48,7 +48,7 @@ jobs:
   # The unit suite, in parts of equal time (scripts/test-parts.ts, the times of docs/progress/verification/test-times.json), one a
   # machine: 27 Dec 2026, on one alone 173 min of tests took 56 min before each deployment, its explorers waiting for each other.
   # (a worker keeps memory from file to file: a part is an eighth of the suite, under the quarter the runner is known to hold —
-  # 23 Dec 2026, docs/E2E.md; a test's own budget 30 s, not bun's 5: the long flights' of 4–5 s alone took 6–10 s, the cores shared)
+  # 23 Dec 2026, docs/E2E.md; a test's limit 120 s, not bun's 5: a guard against a hang, never a budget — scripts/test-limits.ts)
   # (the explorers this push does not touch are left to proofs.yml — scripts/gate.ts, Sam's D1 of 28 Dec 2026)
   tests:
     name: tests (${{ matrix.part }})
@@ -89,7 +89,7 @@ jobs:
       # (no list — a pull request, no earlier deployment, the job « gate » failed —: every explorer is run here)
       - env:
           TESTS_LATER: ${{ needs.gate.outputs.later }}
-        run: bun scripts/test-parts.ts ${{ matrix.part }}/8 --parallel --timeout 30000 --reporter=junit --reporter-outfile=junit-${{ matrix.part }}.xml
+        run: bun scripts/test-parts.ts ${{ matrix.part }}/8 --parallel --timeout 120000 --reporter=junit --reporter-outfile=junit-${{ matrix.part }}.xml
       - if: always()
         uses: actions/upload-artifact@v4
         with:

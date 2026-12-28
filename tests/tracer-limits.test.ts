@@ -26,7 +26,7 @@ test("at every device's limits, no cut binding is still read", () => {
       expect(left, `${tex} sampled textures, ${sto} storage buffers`).toEqual([]);
     }
   // (40 compositions of the 1 MB tracer: ~8 s here)
-}, 60_000);
+}, 120_000);
 
 test("WebGPU's default limits (16 textures, 8 storage buffers) cut the sea's FFT — and its mirrored sky with it", () => {
   const code = stripComments(composeTracer(trace, forest, { maxSampledTexturesPerShaderStage: 16, maxStorageBuffersPerShaderStage: 8 }));

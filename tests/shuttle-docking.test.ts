@@ -105,7 +105,7 @@ test("from under the station: turned over, round to the axis, docked at 3 cm/s, 
   // (forty minutes of the station's time, nine of the player's)
   expect(R.scene / 60).toBeLessThan(45);
   expect(R.wall / 60).toBeLessThan(10);
-}, 120_000);
+}, 420_000);
 
 test("undocked: straight out along the port's axis, its ring clear of the station's, to 30 m", () => {
   const f = shuttleByIss([90, 0, 0]);
@@ -133,7 +133,7 @@ test("undocked: straight out along the port's axis, its ring clear of the statio
   expect(k / 30).toBeLessThan(150);
   expect(aside).toBeLessThan(0.15);
   expect(turned).toBeLessThan(1);
-}, 60_000);
+}, 420_000);
 
 test("the whole rendezvous: from its orbit 340 km up to the latches, on its own engines", () => {
   const f = shuttleByIss([0, 0, 0], 100);
@@ -161,7 +161,7 @@ test("the whole rendezvous: from its orbit 340 km up to the latches, on its own 
   expect(fleet.shuttle.kg.omsL).toBeLessThan(5200);
   expect(fleet.shuttle.kg.omsL).toBeGreaterThan(4000);
   expect(Math.min(...left())).toBeGreaterThan(300);
-}, 120_000);
+}, 420_000);
 
 test("on its way round, what the panel and the axis' own laws read of it: its step's time, its warp, what it asks", () => {
   const f = shuttleByIss([0, 0, 186]);
@@ -220,7 +220,7 @@ test("begun over the station: round it, never through, then on as from under it"
   expect(asked).toBeLessThan(frames / 6);
   expect(R.docked).toBe(true);
   expect(R.seen.slice(0, 2)).toEqual(["UNDER THE STATION", "PITCH MANEUVER"]);
-}, 120_000);
+}, 420_000);
 
 test("begun on the axis, sixty metres out: straight in, no thruster towards the station", () => {
   const f = shuttleByIss([0, 0, 0], 60);
@@ -240,7 +240,7 @@ test("begun on the axis, sixty metres out: straight in, no thruster towards the 
   for (let i = 0; i < 60; i++) f.step(1 / 30);
   expect(f.c.docked).toBe(false);
   expect(f.c.dockInfo!.closing).toBeLessThan(-0.03);
-}, 120_000);
+}, 420_000);
 
 test("by hand from the aft station: its translation keys, the way the eye looks, to the latches", () => {
   const f = shuttleByIss([0.6, -0.5, 0], 12);
@@ -299,7 +299,7 @@ test("by hand from the aft station: its translation keys, the way the eye looks,
   expect(last.lateral).toBeLessThan(0.15);
   expect(last.angle).toBeLessThan(0.5);
   expect(Math.min(...left())).toBeGreaterThan(900);
-}, 60_000);
+}, 420_000);
 
 test("nothing latches through shut doors: it bounces, and says why", () => {
   const f = shuttleByIss([0, 0, 0], 0.4);
@@ -314,7 +314,7 @@ test("nothing latches through shut doors: it bounces, and says why", () => {
   for (let k = 0; k < 30 * 30 && !f.msgs.some((m) => /Bounced/.test(m)); k++) f.step(1 / 30);
   expect(f.c.docked).toBe(false);
   expect(f.msgs.find((m) => /Bounced/.test(m))).toMatch(/doors are shut/);
-}, 60_000);
+}, 420_000);
 
 test("the latches keep the roll it comes with: a port on its back, its nose's way", () => {
   const host = { name: "", centre: [0, 0, 0] as V3, axis: [1, 0, 0] as V3 };

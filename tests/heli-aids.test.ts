@@ -17,7 +17,7 @@ import { flight, resetFlights } from "./helpers/flight";
 // H9 (docs/PLAN-NAVETTE-HELICOPTERES.md): what makes the helicopters easy. Their laws alone — the ground ahead cleared, the turn round a place, the
 // clearest strip, the autorotation flown whole —, then the orders in the game (controller/heliaids.ts): steadied, home, the nearest airfield,
 // round a place, the protections, the help kept from one flight to the next.
-setDefaultTimeout(60_000);
+setDefaultTimeout(120_000);
 const D = 180 / Math.PI;
 const M = 6_371_000;
 const LET_GO: Sticks = { roll: 0, pitch: 0, yaw: 0, lever: 0, climb: 0 };

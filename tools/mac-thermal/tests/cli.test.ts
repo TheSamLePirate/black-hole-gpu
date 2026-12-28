@@ -1,6 +1,6 @@
 import { test, expect, afterAll, setDefaultTimeout } from "bun:test";
 // (four bun starts in a row: more than 5 s on a loaded Mac)
-setDefaultTimeout(30_000);
+setDefaultTimeout(60_000);
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";

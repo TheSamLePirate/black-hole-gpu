@@ -51,7 +51,7 @@ Portainer (stack "kerr", from the `deploy` branch, polling) ─► new commit �
   the run) and left out, the site deploying with main alone.
 - **main's build cached by its commit**: once verified, main's build is saved in the Actions cache as
   `site-main-<sha>`; a run whose main is unchanged — a preview push — restores it and verifies the preview alone.
-- **The unit tests in parallel**: `bun test --parallel --timeout 30000` (a worker a core: four on the runner),
+- **The unit tests in parallel**: `bun test --parallel --timeout 120000` (a worker a core: four on the runner),
   a test's budget 30 s rather than bun's 5 — the long flights' tests of 4–5 s alone took 6–10 s with the cores
   shared. Their JUnit report is kept as an artifact (`junit`, `junit-preview`). Measured on the runner
   (2026-10-17): the tests 343 s for the preview and 468 s for main (554 s one file at a time); a run with both

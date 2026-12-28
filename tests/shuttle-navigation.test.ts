@@ -148,11 +148,11 @@ describe("the glide on them", () => {
     expect(N.error.level).toBeLessThan(6);
     expect(N.probes).toEqual([1, 1]);
     expect(N.airData).toBe("left");
-  }, 60_000);
+  }, 120_000);
   test("none of them, 300 m wrong: flown as true to its own reckoning, down beside the runway", () => {
     const { c } = flown({ ...NO_GPS, ...NO_TACAN, ...NO_MLS }, [260, 150, 0]);
     const A = c.entryRun?.app ?? c.entryLog!.summary().touchdown!;
     expect(Math.abs(A.across)).toBeGreaterThan(150);
     expect(c.orbiterInfo()!.navigation).toMatchObject({ gps: false, tacan: [], mls: [] });
-  }, 60_000);
+  }, 120_000);
 });

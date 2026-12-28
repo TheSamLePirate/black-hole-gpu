@@ -132,7 +132,7 @@ describe("the catapult", () => {
     expect(lowest).toBeGreaterThan(10);
     expect(g.alt).toBeGreaterThan(60);
     expect(g.vs).toBeGreaterThan(3);
-  }, 60_000);
+  }, 120_000);
 });
 
 describe("the recovery on the wires", () => {

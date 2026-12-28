@@ -52,12 +52,16 @@ export function chosen(files: string[], o: { explorers?: boolean; later?: string
 export const knownTimes = (): Record<string, number> =>
   existsSync(join(ROOT, TIMES)) ? (JSON.parse(readFileSync(join(ROOT, TIMES), "utf8")).seconds as Record<string, number>) : {};
 
+/** The seconds of the longest test of each file, the last time the CI's reports were read. */
+export const longestTests = (): Record<string, number> =>
+  existsSync(join(ROOT, TIMES)) ? ((JSON.parse(readFileSync(join(ROOT, TIMES), "utf8")).longest ?? {}) as Record<string, number>) : {};
+
 /** The seconds of each file in a junit report: its tests' (a suite's own time is 0 in a `--parallel` run, but its first level's). */
-export function junitTimes(xml: string): Record<string, number> {
+export function junitTimes(xml: string, join = (a: number, b: number) => a + b): Record<string, number> {
   const out: Record<string, number> = {};
   for (const [, attrs] of xml.matchAll(/<testcase\b([^>]*)>/g)) {
     const file = / file="([^"]*)"/.exec(attrs!)?.[1];
-    if (file) out[file] = (out[file] ?? 0) + Number(/ time="([^"]*)"/.exec(attrs!)?.[1] ?? 0);
+    if (file) out[file] = join(out[file] ?? 0, Number(/ time="([^"]*)"/.exec(attrs!)?.[1] ?? 0));
   }
   return out;
 }
@@ -68,14 +72,30 @@ if (import.meta.main) {
   const rest = given.filter((a) => a !== "--explorers");
   if (first === "--learn") {
     const dir = resolve(rest[0]!);
-    const seconds: Record<string, number> = {};
-    for (const f of new Bun.Glob("**/*.xml").scanSync({ cwd: dir }))
-      for (const [file, s] of Object.entries(junitTimes(readFileSync(join(dir, f), "utf8")))) if (s >= KEPT) seconds[file] = Math.round(s);
-    const sorted = Object.fromEntries(Object.entries(seconds).sort((a, b) => b[1] - a[1]));
-    if (!Object.keys(sorted).length) throw new Error(`no junit file with a time in ${dir}`);
+    // (a run no longer proves every explorer — scripts/gate.ts —: the times it does not have are kept, for the files that still exist)
+    const here = new Set(testFiles());
+    const still = (r: Record<string, number>) => Object.fromEntries(Object.entries(r).filter(([f]) => here.has(f)));
+    const seconds = still(knownTimes());
+    const longest = still(longestTests());
+    let read = 0;
+    for (const f of new Bun.Glob("**/*.xml").scanSync({ cwd: dir })) {
+      const xml = readFileSync(join(dir, f), "utf8");
+      const most = junitTimes(xml, Math.max);
+      for (const [file, s] of Object.entries(junitTimes(xml))) {
+        delete seconds[file];
+        delete longest[file];
+        if (s < KEPT) continue;
+        seconds[file] = Math.round(s);
+        longest[file] = Math.round(most[file]!);
+        read++;
+      }
+    }
+    if (!read) throw new Error(`no junit file with a time in ${dir}`);
+    const byTime = (r: Record<string, number>) => Object.fromEntries(Object.entries(r).sort((a, b) => b[1] - a[1]));
+    const sorted = byTime(seconds);
     writeFileSync(
       join(ROOT, TIMES),
-      `${JSON.stringify({ note: "scripts/test-parts.ts --learn", date: new Date().toISOString(), seconds: sorted }, null, 1)}\n`,
+      `${JSON.stringify({ note: "scripts/test-parts.ts --learn", date: new Date().toISOString(), seconds: sorted, longest: byTime(longest) }, null, 1)}\n`,
     );
     console.log(`${Object.keys(sorted).length} files of ${KEPT} s and more → ${TIMES}`);
     process.exit(0);

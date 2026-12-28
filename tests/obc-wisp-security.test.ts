@@ -371,7 +371,7 @@ test("a client flooding past its credits while the upstream does not read is clo
   r.end();
   for (const s of held) s.destroy();
   sink.close();
-}, 15_000);
+}, 60_000);
 
 test("a client honouring its credits uploads everything through a slow reader, never throttled", async () => {
   const TOTAL_PACKETS = 160; // 10 MiB in 64 KiB packets, > the queue cap: only the credits keep it bounded
@@ -417,7 +417,7 @@ test("a client honouring its credits uploads everything through a slow reader, n
   expect(maxQueued).toBeLessThanOrEqual(WISP_LIMITS.maxStreamQueueBytes);
   r.end();
   slow.close();
-}, 20_000);
+}, 60_000);
 
 // ── 4b. UDP: connected to its destination, inbound bounded ──
 
@@ -474,4 +474,4 @@ test("UDP: the destination's datagrams come back, a stranger's never; inbound pa
   r.end();
   stranger.close();
   dest.close();
-}, 15_000);
+}, 60_000);

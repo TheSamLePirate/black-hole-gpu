@@ -156,7 +156,7 @@ describe("entries", () => {
       expect(law.guid.reversals).toBeWithin(2, 9);
       // (the drag held on its reference from the pull-out's end to the hand-over)
       for (const p of log.filter((p) => p.ve < 6800 && p.ve > 1000)) expect(Math.abs(p.drag / p.dref - 1)).toBeLessThan(0.35);
-    }, 20_000);
+    }, 60_000);
   test("the negative witness: its sides never changed, the entry ends far aside", () => {
     const aim = runway(7900e3, 0);
     const law = new ShuttleEntryLaw();
@@ -172,7 +172,7 @@ describe("entries", () => {
     const p = earth.carry(aim.p, r.t);
     const d = R * Math.acos((p[0] * r.end.x[0] + p[1] * r.end.x[1] + p[2] * r.end.x[2]) / (Math.hypot(...p) * Math.hypot(...r.end.x)));
     expect(d).toBeGreaterThan(400e3);
-  }, 20_000);
+  }, 60_000);
 });
 
 describe("the deorbit planned with its own entry", () => {

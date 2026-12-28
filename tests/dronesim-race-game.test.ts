@@ -208,7 +208,7 @@ describe("a drone race in the game (DS10)", () => {
     expect(let_).toContain("the demonstration");
     expect(d.state()!.race!.demo).toBe(false);
     expect(d.state()!.race!.status).toBe("run");
-  }, 30_000);
+  }, 60_000);
 
   test("the controller's own guards: no drone, no race; the demonstration asked twice is the same; let go when off, nothing moves", () => {
     const { run, d } = taken();
@@ -247,7 +247,7 @@ describe("a drone race in the game (DS10)", () => {
     expect(d.race(null)).toMatch(/race left/i);
     expect(run.c.pilot.throttle).toBeCloseTo(held, 9);
     expect(droneExtraSolids.has(F)).toBe(false);
-  }, 30_000);
+  }, 60_000);
 
   test("a stick touched: this frame's radio throttle already the demonstration's, not the keys' nothing", () => {
     const { run, d } = taken();
@@ -263,7 +263,7 @@ describe("a drone race in the game (DS10)", () => {
     const R = run.c.droneRun!;
     expect(R.radio.throttle).toBeCloseTo(2 * run.c.pilot.throttle - 1, 6);
     expect(R.radio.throttle).toBeGreaterThan(-0.7);
-  }, 30_000);
+  }, 60_000);
 
   test("the demonstration arms from any throttle the player left: its own sticks centred, its throttle down", () => {
     const { run, d } = taken();
@@ -277,7 +277,7 @@ describe("a drone race in the game (DS10)", () => {
     d.demo(true);
     run.fly(8, () => d.state()!.armed);
     expect(d.state()!.armed).toBe(true);
-  }, 30_000);
+  }, 60_000);
 
   test("its gates not on the ground yet: not ready, the demonstration waits armed — no gate flown at a guessed height", () => {
     const C = courseById("bourget")!;
@@ -299,7 +299,7 @@ describe("a drone race in the game (DS10)", () => {
     hide = false;
     run.fly(0.2);
     expect(d.state()!.race!.ready).toBe(true);
-  }, 30_000);
+  }, 60_000);
 
   test("the race's objects about the view: its gates — the next lit, each mesh made once —, its ghost while it runs; none without a race", () => {
     const { run, d } = taken();

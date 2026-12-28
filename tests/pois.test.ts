@@ -137,4 +137,4 @@ test("geocode: Nominatim only when asked, failures not kept, one request a secon
   } finally {
     globalThis.fetch = real;
   }
-}, 15000);
+}, 60_000);

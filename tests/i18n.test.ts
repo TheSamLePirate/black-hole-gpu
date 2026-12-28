@@ -34,7 +34,7 @@ test("the dictionaries agree where they share an English text", async () => {
 
 test("every t() / tf() / tr() call reaches the i18n module's (no local t hiding it)", () => {
   expect(shadowedCalls()).toEqual([]);
-}, 30_000);
+}, 60_000);
 
 test("the pilot's messages and a loss's cause in his language: none written as a bare literal (audit FX-18)", async () => {
   const bare: string[] = [];
