@@ -23,7 +23,7 @@ import { explore, type ExploreAction } from "./explorer";
 // right after each order and after the pad has moved (PAD-6, the view about it, on its own). Then its witnesses: each invariant sees the defect injected for it.
 
 // (depth 4: 766 states, 240 s alone, 390 beside seven others — 26 Dec 2026, the window to the station added)
-setDefaultTimeout(1_920_000);
+setDefaultTimeout(2_520_000);
 const DEPTH = Number(process.env.PAD_DEPTH ?? 4);
 afterAll(resetFlights);
 
