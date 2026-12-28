@@ -2637,10 +2637,11 @@ fn shuttleShock(q: vec3f, u: vec3f, tm: f32) -> vec3f {
     // (over the wing and the body: nothing but what left the edges)
     let veil = exp(-pow((e - 0.12 * past) / (0.55 + 0.1 * past), 2.0));
     a = a * smoothstep(0.0, 0.8, e) * exp(-pow(off / 0.45, 2.0)) + veil * exp(-past / 7.0) * (0.16 + 0.75 * nz * nz) * smoothstep(-13.5, -8.0, z) * 0.8;
-    // (round the nose the hottest of it is swept up before the windshield, in gusts: what the crew sees)
+    // (round the nose the hottest of it is swept up before the windshield, in gusts: what the crew sees — a glow that swells and
+    // sinks, not one that beats: the whole deck's light went up and down by a third within two frames — 28 Dec 2026, tests/plasma-gust.test.ts)
     let bow = exp(-pow((e - 0.5 - 0.1 * past) / (0.9 + 0.12 * past), 2.0)) * smoothstep(12.0, 17.5, z);
-    let gust = vnoise(vec3f(p.x * 0.8 + 7.0, past * 0.22 - tm * 6.0, tm * 1.3)) * 0.65 + vnoise(vec3f(p.x * 2.1, past * 0.5 - tm * 13.0, 4.0)) * 0.35;
-    wash = bow * exp(-past / 9.0) * (0.07 + 14.0 * pow(gust, 5.0)) * (0.35 + 2.4 * S.re3.x);
+    let gust = vnoise(vec3f(p.x * 0.8 + 7.0, past * 0.22 - tm * 1.5, tm * 0.4)) * 0.65 + vnoise(vec3f(p.x * 2.1, past * 0.5 - tm * 3.0, 4.0)) * 0.35;
+    wash = bow * exp(-past / 9.0) * (0.07 + 4.6 * pow(gust, 3.0)) * (0.35 + 2.4 * S.re3.x);
   }
   let c = mix(S.re2.rgb * vec3f(1.0, 0.8, 0.72), vec3f(1.0, 0.74, 0.5), clamp(hot * 0.7, 0.0, 0.85));
   return (c * a + vec3f(1.0, 0.36, 0.13) * wash) * (lev * lev * 3.4);
@@ -3223,7 +3224,7 @@ fn cabinShade(in: VOut, front: bool, glassPass: bool) -> vec4f {
   }
   // re-entry: the plasma's light through the windows, flickering
   let pl = S.re0.w;
-  if (pl > 0.0) { cl += kd * S.re2.rgb * (pl * pl * 2.4 * sky * ao * (0.85 + 0.15 * sin(S.re5.w * 23.0 + in.p.x))); }
+  if (pl > 0.0) { cl += kd * S.re2.rgb * (pl * pl * 2.4 * sky * ao * (0.92 + 0.08 * sin(S.re5.w * 7.0 + in.p.x))); }
   let o = col * S.light.x + (emit * 2.0 + cl) * S.jet.y;
   return vec4f(o / (1.0 + dot(o, vec3f(0.2126, 0.7152, 0.0722))), select(1.0, 0.9995, S.pcd1.z > 0.5 && part == 68u));
 }

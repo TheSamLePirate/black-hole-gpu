@@ -227,7 +227,8 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
     await scene(PAD, "2011-07-08T15:29:00Z", ["shuttle-tank", "shuttle-srb", "lc39-base"], `__bh.game.pad("start", { from: 31 })`);
     return film("montee", [
       { to: [T(117), 200], shots: [launchCam(8, "two minutes: the boosters pushed aside")], seen: `c.ascentNow().stage === "boosters"` },
-      { to: [T(300), 220], ev: 0.5, shots: [launchCam(7, "the bent horizon, the clear flame")] },
+      // (the launch's director keeps this camera from T + 286 to T + 302 s — launch/cameras.ts CLIMBING —: no cut within the shot)
+      { to: [T(290), 220], ev: 0.5, shots: [launchCam(7, "the bent horizon, the clear flame")] },
       { to: [`c.ascentNow()?.stage === "coast"`, 300], ev: 0.9, shots: [launchCam(6, "the cut-off")] },
       {
         to: [`!c.ascentNow() || c.loose?.some?.((x) => x.id === "tank")`, 120],
@@ -334,9 +335,10 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
       {
         to: [mach(3), 2500],
         js: real,
-        ev: -0.3,
+        // (from the dawn's side, lit by it, Florida under: from the other the horizon burnt white and the orbiter was black)
+        ev: -0.4,
         steady: true,
-        shots: [around([165, 140], [4, 10], [70, 55], 6, "a glider, one approach")],
+        shots: [around([222, 182], [8, 8], [52, 42], 6, "a glider, one approach")],
       },
     ]);
   });

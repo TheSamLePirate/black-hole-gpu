@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 03:35 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 03:55 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -352,6 +352,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 03:55 UTC — La rentrée vue du poste de pilotage : le plasma respire au lieu de battre (§19)
+
+- **Vu en refaisant le film ATLANTIS** : la lueur du plasma devant le pare-brise faisait monter ou tomber la lumière de toute l'image d'un tiers en une
+  ou deux images. Pénible, et mauvais pour les personnes photosensibles, dans le jeu comme dans le film.
+- **Fait** (`ship.wgsl` `shuttleShock`, la lumière du poste) : des bouffées quatre fois plus lentes et moins contrastées, la même lumière moyenne.
+- **Preuve** : `tests/plasma-gust.test.ts` lit la ligne du shader et la joue une minute : le plus grand saut en deux images passe de 53 % à 13 % du
+  maximum (témoin : l'ancienne ligne échoue) ; le plan `rentree-1` refilmé en 720p sur ce Mac n'a plus aucun saut, dix avant. Même coût de calcul (les
+  mêmes lectures de bruit), non mesuré.
+- **Film** : l'aube de `rentree-3` n'est plus brûlée (vue de l'autre côté, la navette éclairée par elle) ; `montee-2` filmé sans changement de caméra au milieu.
 
 ### 2026-12-28 03:35 UTC — La nuit, plus de lumière de ville dans la bande d'une piste (§7)
 
