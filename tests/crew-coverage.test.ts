@@ -262,3 +262,61 @@ test("the families the pilot opens are the schema's, each craft its own", () => 
   const seen = new Set(["nav", "config", "jet", "space", "weapons", "game", "heli", "drone", "shuttle", "a320"]);
   expect(new Set<string>(FAMILIES)).toEqual(seen);
 });
+
+test("the panel under each view of each craft, exactly: none missing, none another's", () => {
+  // (what stands under every view not named here; "" none)
+  const of = (id: string, fam: string[], view: CrewView, fcu = false) => {
+    const c = consoleOf(id)!;
+    return panelOf(c.profile, view, { craft: { id }, caps: { fam }, ...(fcu ? { fcu: {} } : {}) } as never) ?? "";
+  };
+  const table: [string, string[], boolean, Partial<Record<CrewView, PanelKind | "">>, PanelKind | ""][] = [
+    [
+      "f35",
+      ["jet", "weapons"],
+      false,
+      {
+        ...{ air: "arms", radar: "arms", schematic: "jsys", school: "craft" },
+        ...{ pfd: "jet", dash: "jet", nd: "jet", approach: "jet", guide: "jet" },
+      },
+      "",
+    ],
+    [
+      "a320",
+      ["jet"],
+      true,
+      { schematic: "jsys", school: "craft", pfd: "a320", dash: "a320", nd: "a320", approach: "a320", guide: "a320" },
+      "",
+    ],
+    ["ranger", ["space"], false, { school: "craft", command: "", obc: "" }, "space"],
+    // (on its wings: an aeroplane's holds under its flight's views)
+    [
+      "ranger",
+      ["space", "jet"],
+      false,
+      { school: "craft", command: "", obc: "", pfd: "jet", nd: "jet", approach: "jet", guide: "jet" },
+      "space",
+    ],
+    ["lander", ["space"], false, { school: "craft", command: "", obc: "" }, "space"],
+    ["endurance", ["space"], false, { school: "craft", command: "", obc: "" }, "space"],
+    [
+      "shuttle",
+      ["space"],
+      false,
+      { school: "craft", command: "", obc: "", launch: "craft", arm: "craft", eecom: "craft", entry: "craft" },
+      "space",
+    ],
+    ...(["h145", "ec130"] as const).map((id): (typeof table)[number] => [
+      id,
+      ["heli"],
+      false,
+      { school: "craft", pfd: "craft", hover: "craft", nd: "craft", map: "craft", schematic: "craft", plan: "craft" },
+      "",
+    ]),
+    ["drone", ["drone"], false, { school: "craft", osd: "craft", schematic: "craft", pfd: "craft", map: "craft" }, ""],
+  ];
+  for (const [id, fam, fcu, named, other] of table)
+    for (const view of consoleOf(id)!.views) expect([id, fam, view, of(id, fam, view, fcu)]).toEqual([id, fam, view, named[view] ?? other]);
+  // (every craft of the table of consoles is judged here)
+  expect(new Set(table.map(([id]) => id))).toEqual(new Set(Object.keys(CRAFT_CONSOLES)));
+  expect(panelOf(null, "pfd", null)).toBeNull();
+});
