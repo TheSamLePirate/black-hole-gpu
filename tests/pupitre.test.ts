@@ -8,6 +8,7 @@ import { ANGLE, C, Paint } from "../src/pupitre/draw";
 import { FlashGuard } from "../src/pupitre/flash-guard";
 import { MODE_LINES, type ModeInput, modeOf, pagesNow } from "../src/pupitre/modes";
 import { darkRing } from "../src/pupitre/protocol";
+import { Reading } from "../src/pupitre/sense";
 import type { Act, PupitreMode } from "../src/pupitre/view";
 import { IN_USE } from "../src/pupitre/web-serial";
 import type { VesselId } from "../src/vessels";
@@ -162,6 +163,29 @@ describe("the mode read", () => {
     for (const [x, m] of cases) expect([JSON.stringify(x), say(x)]).toEqual([JSON.stringify(x), m]);
     // (every mode has a way to be)
     expect(new Set([...cases.map((c) => c[1]), "cruise"])).toEqual(new Set(MODES));
+  });
+});
+
+describe("the figures read", () => {
+  test("whole five times a second, the attitude in between; at every beat while an answer is waited for", () => {
+    let whole = 0;
+    let own = true;
+    const R = new Reading(
+      (now) => (whole++, demoView("f35", now)),
+      () => (own ? { heading_deg: 1, pitch_deg: 2, roll_deg: 3 } : null),
+    );
+    const beats = (from: number, n: number) => {
+      whole = 0;
+      for (let i = 0; i < n; i++) R.view(from + i * 0.05);
+      return whole;
+    };
+    expect(beats(10, 20)).toBe(5);
+    expect(R.view(10.96).t.attitude).toEqual({ heading_deg: 1, pitch_deg: 2, roll_deg: 3 });
+    R.asked(12);
+    expect(beats(12, 20)).toBe(20);
+    // (a craft whose attitude is its own flight's)
+    own = false;
+    expect(beats(20, 20)).toBe(10);
   });
 });
 

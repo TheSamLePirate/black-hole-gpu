@@ -244,6 +244,9 @@
 }
 
 /* the Circuit Playground panel's screen (ui/settings/pupitre.ts): the board drawn, its lights glowing */
+.cpx-page [hidden] { display: none; }
+.cpx-page a.tt-act { text-decoration: none; }
+.cpx-page a.tt-act small { display: block; overflow: visible; white-space: normal; -webkit-line-clamp: none; line-clamp: none; }
 .cpx-side { align-items: center; max-width: 460px; gap: 8px; }
 .cpx-status { margin: 0; font: 600 13px var(--m-f-text); color: var(--m-dim); text-align: center; }
 .cpx-status[data-phase="live"] { color: #6fe39a; }

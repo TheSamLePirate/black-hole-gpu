@@ -9,6 +9,35 @@ import { isAircraft } from "../vessels";
 import { modeOf } from "./modes";
 import type { View } from "./view";
 
+/** the whole of the figures, this often [s]; an attitude read by itself between two (a horizon at twenty a second); a craft whose attitude is
+ *  its own flight's — a helicopter, a drone —, twice as often */
+export const WHOLE_S = 0.2;
+export const WHOLE_OWN_S = 0.1;
+/** The figures read no oftener than they need: whole now and then — at once while an answer is waited for —, the attitude in between. */
+export class Reading {
+  private last: View | null = null;
+  private at = Number.NEGATIVE_INFINITY;
+  private eager = Number.NEGATIVE_INFINITY;
+  constructor(
+    private whole: (now: number) => View,
+    /** null: only the whole reading knows it */
+    private attitude: () => ObcTelemetry["attitude"] | null,
+  ) {}
+  /** something was asked: its effect is looked for at every beat, a second */
+  asked(now: number) {
+    this.eager = now + 1;
+  }
+  view(now: number): View {
+    const a = this.last && now >= this.eager ? this.attitude() : null;
+    if (!this.last || now < this.eager || now - this.at >= (a ? WHOLE_S : WHOLE_OWN_S) - 0.01 || now < this.at) {
+      this.at = now;
+      this.last = this.whole(now);
+      return this.last;
+    }
+    return { ...this.last, now, t: a ? { ...this.last.t, attitude: a } : this.last.t };
+  }
+}
+
 /** what the page alone knows */
 export interface PageState {
   title: boolean;

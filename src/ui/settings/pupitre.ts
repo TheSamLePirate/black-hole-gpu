@@ -173,7 +173,7 @@ export function pupitreScreen(P: PupitreHost, host: { toast(text: string): void;
   return {
     id: "settings:pupitre",
     build: () => {
-      const page = h("div", { class: "tt-page pls-page", "data-testid": "pupitre" });
+      const page = h("div", { class: "tt-page pls-page cpx-page", "data-testid": "pupitre" });
       const list = h("nav", { class: "pls-list", "aria-label": tr(T.title) });
       const help = el("p", "pls-help", tr(T.hint));
       const status = h("p", { class: "cpx-status", "data-testid": "pupitre-status", role: "status" });

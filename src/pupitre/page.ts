@@ -3,11 +3,14 @@
 import type { Tool } from "../ai/agent";
 import { checkArgs } from "../ai/tool-schema";
 import type { CameraController } from "../controls";
+import { fleet } from "../fleet";
 import type { KeyAction } from "../input/keymap";
+import { radAttitudeToDeg } from "../obc/sim-adapter";
 import type { ObcTelemetry } from "../obc/types";
 import type { Settings } from "../settings";
+import { isLocalFlyer } from "../vessels";
 import { PupitreHost } from "./host";
-import { type PageState, senseView } from "./sense";
+import { type PageState, Reading, senseView } from "./sense";
 import type { Do, View } from "./view";
 
 export interface PupitrePageDeps {
@@ -57,9 +60,16 @@ export function askGame(d: PupitrePageDeps, what: Do, v: View): string | null {
 
 export function makePupitre(d: PupitrePageDeps): PupitreHost {
   const S = d.settings;
+  const reading = new Reading(
+    (now) => senseView(d.camera, S, d.telemetry(), d.page(), now),
+    () => (d.camera.piloting && !isLocalFlyer(fleet.active) ? radAttitudeToDeg(d.camera.attitudeNow()) : null),
+  );
   return new PupitreHost({
-    view: (now) => senseView(d.camera, S, d.telemetry(), d.page(), now),
-    ask: (what, v) => askGame(d, what, v),
+    view: (now) => reading.view(now),
+    ask: (what, v) => {
+      reading.asked(v.now);
+      return askGame(d, what, v);
+    },
     config: () => ({ on: S.pupitre, bright: Math.round(S.pupitreBright * 2.55), autoLight: S.pupitreAutoLight, tilt: false }),
     onBright: (x) => d.setBright(Math.min(Math.max(S.pupitreBright + Math.sign(x) * 4, 1), 100)),
     hidden: () => document.hidden,
