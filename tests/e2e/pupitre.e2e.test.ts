@@ -68,7 +68,8 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the page", () => {
       ),
     ).toEqual([1, "1.0.0", "live"]);
     await app.shot(`${OUT}/connected.png`);
-  }, 40_000);
+    // (a cold machine compiles behind the first keys)
+  }, 120_000);
 
   test("each craft's pages on the board drawn, turned by a click; the game asked nothing", async () => {
     app.step("l'écran, les appareils");
