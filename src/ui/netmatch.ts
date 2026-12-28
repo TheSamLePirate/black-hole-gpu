@@ -43,6 +43,7 @@ import { SCENARIOS } from "../game/scenarios";
 import { DRONE_COURSES } from "../drone/courses";
 import { t, tf, tr } from "../i18n";
 import { VESSELS } from "../vessels";
+import { CraftRefused, takeF35 } from "./airmission";
 import { button, el as h } from "./kit";
 import type { NetPanel } from "./netpanel";
 import type { NetSession } from "./netsession";
@@ -512,7 +513,12 @@ export class NetMatch {
       this.flash(t("GO"), 1500);
       return;
     }
-    if (fleet.active !== "f35") T.set("vessel", "f35");
+    try {
+      takeF35(C, T);
+    } catch (e) {
+      if (!(e instanceof CraftRefused)) throw e;
+      return this.d.toast(e.message);
+    }
     C.nav.on = { l: false, v: false };
     C.challengeAbort();
     if (C.combat) C.combatEnd();

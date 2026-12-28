@@ -24055,3 +24055,16 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   déjà rouge sur `main`, sont notés dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md). Coût en images par seconde non mesuré ; pas essayé sur un iPad ni un
   vrai téléphone.
 - **Suite** : plus de lot ouvert dans ce plan. Le bouton des spoilers sol de l'A320 est revenu avec leur armement (`a8e35cc03`).
+
+### 2026-12-28 22:15 UTC — Crew, deux finitions : la demande « à bord » se lit, un défi impossible se refuse (`feat/crew-tous-appareils`, §19)
+
+- **Contribution à la destination** (§19, lisibilité) : une question posée au pilote n'est plus cachée par le jeu, et ne cache plus les alertes.
+- **Réalisé** :
+  - pendant qu'une question de la salle attend, les avis se rangent sous sa carte, puis les alertes de vol et l'écran du drone sous les avis
+    ([src/ui/netask.ts](src/ui/netask.ts), [src/ui/netask.css](src/ui/netask.css)) ;
+  - un défi, un combat, une figure, une leçon ou une mission du F-35 demandés là où il ne peut pas être pris (côté Gargantua, navette en
+    montée) sont refusés avec la raison, le vol en cours intact ([src/ui/airmission.ts](src/ui/airmission.ts) `takeF35`).
+- **Preuves** : e2e `crew-posts` 5/5 (M1 Max), trois avis et une alerte à la fois : 4 recouvrements avec les anciennes positions (le témoin),
+  aucun avec les nouvelles ; captures [avant](docs/progress/crew/demande-a-bord-avant.jpg) et [après](docs/progress/crew/demande-a-bord-apres.jpg).
+  Refus : test sur le vrai contrôleur près de Gargantua (`tests/verify/activities-explore.test.ts`).
+- **Limites** : la carte n'a pas été regardée sur un petit écran ; le refus n'a pas été joué dans la page.
