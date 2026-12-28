@@ -99,6 +99,28 @@ export const RPC_ROOTS: ReadonlySet<string> = new Set([
  *  room. Every other one it may, as the pilot's own scripts do. */
 const PILOT_SETTINGS = /^(tars|net)/i;
 
+/**
+ * What stays the pilot's by whatever road a program reaches it — a root it may read holds the camera, which holds others: compared by
+ * identity, not by its path. His multiplayer panel and its client, this computer, his GIS sources; TARS's memory, his agent, tools,
+ * console and paid voice; a saved game loaded, deleted, brought in or sent out. (The tools' own list of the same: game-tools.ts GUARDED.)
+ */
+const PILOT_ONLY = [
+  ...["net", "net.net", "netLight", "obc", "gis", "pwa"],
+  ...["tars.agent", "tars.memory", "tars.tools", "tars.panel", "tars.voiceSynth", "tars.voiceSay"],
+  ...["game.load", "game.deleteSave", "game.importSave", "game.exportSave"],
+].map((p) => p.split("."));
+function pilotOnly(v: unknown): boolean {
+  if (v === null || (typeof v !== "object" && typeof v !== "function")) return false;
+  const root = getBhRoot();
+  return PILOT_ONLY.some((path) => {
+    try {
+      return v === path.reduce<unknown>((o, k) => (o as Record<string, unknown> | null | undefined)?.[k], root);
+    } catch {
+      return false;
+    }
+  });
+}
+
 /** Keys never followed nor assigned: prototype pollution, the Function constructor, legacy accessors. */
 const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
   "__proto__",
@@ -163,6 +185,7 @@ function isPageFunction(v: unknown): boolean {
 export function pageObjectTag(v: unknown): string | null {
   if (v === null || (typeof v !== "object" && typeof v !== "function")) return null;
   if (v === globalThis) return "Window";
+  if (pilotOnly(v)) return "the pilot's own";
   if (typeof v === "function") return isPageFunction(v) ? `native ${(v as { name?: string }).name || "function"}` : null;
   if (typeof EventTarget !== "undefined" && v instanceof EventTarget) return ctorName(v) || "EventTarget";
   if (typeof Storage !== "undefined" && v instanceof Storage) return "Storage";
@@ -193,6 +216,7 @@ export function rpcStep(root: unknown, holder: unknown, key: string, path: strin
   if ((key === "tools" || key === "agent") && holder === (root as { tars?: unknown } | null)?.tars)
     throw new RpcDenied(`tars.${key} is not reachable from the OBC: "bh tool <name>", "tars <question>"`);
   const v = (holder as Record<string, unknown>)[key];
+  if (pilotOnly(v)) throw new RpcDenied(`"${path}" is the pilot's own: refused from the on-board computer`);
   const tag = pageObjectTag(v);
   if (tag) throw new RpcDenied(`"${path}" is a page object (${tag}), not reachable from the OBC`);
   return v;
