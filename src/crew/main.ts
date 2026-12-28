@@ -902,6 +902,8 @@ function setProfile(p: CrewProfile) {
   if (p === profile && key === craftKey) return;
   // (another kind of craft: a view of every craft's — the map, the globe… — is kept, not one that says another thing on each)
   const moved = profile !== null && p !== profile;
+  // (from a craft followed, not from the page just opened)
+  const from = !craftKey.startsWith(":") && craftKey !== "" && craftKey !== "#";
   // (what was said of the craft left: gone with it)
   notice("");
   profile = p;
@@ -927,13 +929,15 @@ function setProfile(p: CrewProfile) {
   const stored = store.get(`kerr.crew.view.${p}.${station.id}`) as CrewView | null;
   // (the view kept when the other profile has it — the globe, the telemetry —, else the station's, the profile's first)
   const keep =
-    stored && list.includes(stored)
-      ? stored
-      : list.includes(views.view) && (!moved || SHARED_VIEWS.has(views.view))
-        ? views.view
-        : p === "space" && list.includes(station.view)
-          ? station.view
-          : viewIn(p, views.view);
+    moved && from && SHARED_VIEWS.has(views.view) && list.includes(views.view)
+      ? views.view
+      : stored && list.includes(stored)
+        ? stored
+        : list.includes(views.view) && (!moved || SHARED_VIEWS.has(views.view))
+          ? views.view
+          : p === "space" && list.includes(station.view)
+            ? station.view
+            : viewIn(p, views.view);
   setView(list.includes(keep) ? keep : list[0]!);
   delete mcp.dataset.sig;
   autoButton();

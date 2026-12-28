@@ -15,11 +15,13 @@ const stateOf = (c: CameraController) => {
   const s = droneApi(c).state();
   return s?.flown ? s : null;
 };
-const ask = async (x: ExecCtx, args: Args, done: (d: Drone, c: CameraController) => boolean) => {
+/** `say`: what is said when it is done, in the console's language — the game's own line is in the pilot's, a title in it untranslatable */
+const ask = async (x: ExecCtx, args: Args, done: (d: Drone, c: CameraController) => boolean, say?: { fr: string; en: string }) => {
   const r = await x.tool("drone", args);
   const d = stateOf(x.camera);
-  return d && done(d, x.camera) ? r : { ok: false, note: readResult(r).line };
+  return d && done(d, x.camera) ? (say?.[x.lang] ?? r) : { ok: false, note: readResult(r).line };
 };
+const DONE = { fr: "✓", en: "✓" };
 /** its arm switch as asked: Betaflight arms at its next loop, or says why not at once */
 const willArm = (c: CameraController) => {
   const R = c.droneRun;
@@ -36,13 +38,24 @@ export const LOCAL_RUN: Record<keyof typeof LOCAL_ACTS, (a: Args, x: ExecCtx) =>
           ok: false,
           note: x.lang === "fr" ? "La démonstration tient le mode : l’arrêter d’abord" : "The demonstration holds the mode: stop it first",
         }
-      : ask(x, { action: "mode", mode: a.mode }, (d) => (d.photo ? d.photo.mode : d.mode) === a.mode),
+      : ask(x, { action: "mode", mode: a.mode }, (d) => (d.photo ? d.photo.mode : d.mode) === a.mode, DONE),
   "dr.hold": (a, x) => ask(x, { action: "althold", on: a.on }, (d) => d.altHold?.switch === a.on),
   "dr.turtle": (a, x) => ask(x, { action: "turtle", on: a.on }, (_d, c) => !!c.droneRun?.radio.switches.crashflip === a.on),
   "dr.gimbal": (a, x) => ask(x, { action: "gimbal", deg: a.deg }, (d) => !!d.photo && Math.abs(d.photo.gimbalDeg - Number(a.deg)) < 1),
   "dr.relaunch": (_a, x) => ask(x, { action: "relaunch" }, (d) => !d.armed && d.battery.usedMah < 1),
-  "dr.race": (a, x) => ask(x, { action: "race", course: a.id }, (d) => d.race?.course === a.id),
-  "dr.raceStop": (_a, x) => ask(x, { action: "race_stop" }, (d) => !d.race),
+  "dr.race": (a, x) => {
+    const R = DRONE_COURSES.find((q) => q.id === a.id);
+    return ask(
+      x,
+      { action: "race", course: a.id },
+      (d) => d.race?.course === a.id,
+      R && {
+        fr: `${R.title.fr}, ${R.laps} tours — la porte de départ lance le chrono`,
+        en: `${R.title.en}, ${R.laps} laps — the start gate starts the clock`,
+      },
+    );
+  },
+  "dr.raceStop": (_a, x) => ask(x, { action: "race_stop" }, (d) => !d.race, DONE),
   "dr.demo": (a, x) => ask(x, { action: "demo", on: a.on }, (d) => d.race?.demo === a.on),
   "dr.lesson": async (a, x) => {
     const r = await ask(x, { action: "lesson", lesson: a.id }, (d) => d.lesson?.id === a.id);
@@ -50,7 +63,7 @@ export const LOCAL_RUN: Record<keyof typeof LOCAL_ACTS, (a: Args, x: ExecCtx) =>
     const L = stateOf(x.camera)?.lesson?.id === a.id ? DRONE_LESSONS.find((q) => q.id === a.id) : null;
     return L ? `${L.title[x.lang]} — ${L.steps[0]!.say[x.lang]}` : r;
   },
-  "dr.lessonStop": (_a, x) => ask(x, { action: "lesson_stop" }, (d) => !d.lesson),
+  "dr.lessonStop": (_a, x) => ask(x, { action: "lesson_stop" }, (d) => !d.lesson, DONE),
   "foot.out": (_a, x) => out(x),
   "foot.board": (_a, x) => {
     const w = x.camera.character;
