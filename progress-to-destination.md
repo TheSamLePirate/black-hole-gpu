@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 19:13 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 20:42 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 et L2) ; les hélicoptères
@@ -33,7 +33,9 @@ s'y commandent, sauf le manche (décollage, trajet, treuil, crochet, turbines, s
 Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; suivent la
 télémétrie, les écrans et les programmes de chaque appareil. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
-A1 et A2) : la navette d'un autre joueur est vue comme elle est, et son lancement aussi ; une navette par pas de tir ; suivent les hélicoptères, le secours, le drone et les modes de salle. Coût en images par seconde non mesuré.
+A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
+allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs. Reste : écouter
+les sons, mesurer le coût en images par seconde.
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
 le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).

@@ -14,7 +14,7 @@ import { App, E2E, stopServer } from "./lib/app";
 //     height, the right stick a PD to a point before each gate, then past it), each judged on its own page; each result sent,
 //     confirmed by the other (its laps the course's, their sum the total), the ranking the same on both pages, the match over.
 // Steps: 1 boot, the room · 2 the race started · 3 set down, seen · 4 armed, heard · 5 the laps · 6 the results.
-// Shots `match-panel`, `lanes`, `seen`, `away`, `fpv-lap2`, `ranking` in remote-results/drone-room/. Duration: ~6 min on this Mac (Le Bourget from the e2e cache; the laps ~3 min, both pages
+// Shots `match-panel`, `lanes`, `seen`, `away`, `fpv-lap2`, `ranking` in remote-results/drone-room/. Duration: ~11 min on this Mac (Le Bourget from the e2e cache; the laps ~6 min, both pages
 // at once). Done when: the steps' checks said and none failed.
 afterAll(stopServer);
 
