@@ -1,9 +1,9 @@
 {
  "domain": "roomheli",
  "text": "the helicopters in a room: controller/heliform.ts (heliSlot, wingAt, wingSet, wingGuide), controller/helinet.ts (readTaskTold, RoomTasks.hear)",
- "date": "2026-12-28T19:25:11.659Z",
- "commit": "d3106609f",
- "dirty": true,
+ "date": "2026-12-28T19:53:03.836Z",
+ "commit": "25dae82c0",
+ "dirty": false,
  "host": "MacBook-Pro-de-olivier",
  "mutants": 16,
  "killed": 16,

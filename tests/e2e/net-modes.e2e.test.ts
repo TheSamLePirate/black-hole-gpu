@@ -59,8 +59,7 @@ describe.skipIf(!E2E)("a room's exercises with the Shuttle and the helicopters",
     expect(await b.js<string>(`String(__bh.settings.target)`)).toBe(`net:${ana.slot}`);
     await viewPast(b, ana.slot, 40);
     await settled();
-    // (the camera on its way there: carried over a few seconds from where the placing left it)
-    await Bun.sleep(3000);
+
     await shot("1-visite");
     expect(ana.errors).toEqual([]);
   }, 200_000);
