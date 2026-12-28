@@ -27,6 +27,7 @@ Dans `tile-decode-worker`, pendant les 60 s qui suivent un placement à Nice : `
 
 Aucune passe, cible ni pipeline changé. Les arbres proches et les imposteurs lointains (`src/edmunds-placement.ts`) sont placés par le worker de calcul (`cpu-worker.ts`, tâches `edmundsTrees` et `edmundsFarTrees`), plus par l'image.
 - **Quand** : tous les 210 m (proches) ou 3 200 m (lointains), ou quand un réglage de la forêt change. Un seul placement de chaque sorte en cours ; l'ancienne forêt reste dessinée jusqu'à ce que la nouvelle soit envoyée au GPU (`src/off-frame-patch.ts`).
+- **En vol rapide** : la demande part plus tôt, de ce que la caméra parcourt pendant un placement. Sans cela, à 300 m/s, la zone suivante n'arrivait qu'à 260 m : le dernier rang d'arbres manquait 50 m de plus. Mesuré à 70 m du sol, Mac mini M1, distance la plus grande au centre de la zone dessinée, à 60, 150 et 300 m/s : 221, 237, 260 m avant cette correction ; 205, 203, 220 m après ; 211, 218, 222 m quand l'image plaçait les arbres.
 - **Qui attend** : `edmundsForest.preparing` reste vrai pendant un placement. Les films et les e2e le lisaient déjà.
 - **Mesuré** (e2e `edmunds-cost`, vol de 25 s, deux passages par version, contre `8b42df7b4`) : image à chaque reconstruction 136–161 → 50–75 ms ; images de plus de 100 ms 7 → 0 par vol ; rafraîchissement médian inchangé (16 ms).
 
@@ -3185,7 +3186,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-28T21:48:08Z sur `8f9bfa17d` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-28T22:43:08Z sur `ddb0b9e55` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **180 sites de création de pipeline** (123 rendu, 57 calcul, dont 136 asynchrones) et 71 `createShaderModule` dans 54 fichiers ; **70 programmes WGSL** (33 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **82 libellés de passes** du profileur GPU (+ 20 sites à libellé dynamique).
 
