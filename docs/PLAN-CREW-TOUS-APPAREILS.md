@@ -1,7 +1,7 @@
 # Plan — Crew pour tous les appareils, dans tous les modes de vol
 
 Date : **28 décembre 2026**. Branche `feat/crew-tous-appareils`, depuis `df547e3f7`. Mode de travail : **normal**.
-**État : L1 et L2 en ligne ; L3, L4, L5 écrits ; L6 en cours (journal en §6).**
+**État : L1 et L2 en ligne ; L3, L4, L5 faits ; L6 en cours (journal en §6).**
 
 ## 1. La demande de Sam
 
@@ -98,7 +98,7 @@ de la salle entré comme spectateur ne vole rien, la console ne le suit pas. Un 
   Preuves : `tests/crew-heli.test.ts` (10), e2e `crew-heli` (5 sur 5) et `crew-parts` (3 sur 3). Les captures ont montré quatre défauts,
   corrigés : « NAV » et « recherche en carré » dits d'un projecteur allumé, une alarme qui décalait les vues sous le doigt, une boîte
   ouverte qui cachait ses voisines au téléphone, des réponses du jeu restées en anglais.
-- **28 déc. 2026, L3, L4, L5 écrits.** Navette : lancement, rentrée, bras, orbiteur. Drones : OSD, armement, modes, caméra, courses et leçons.
+- **28 déc. 2026, L3, L4, L5 faits.** Navette : lancement, rentrée, bras, orbiteur. Drones : OSD, armement, modes, caméra, courses et leçons.
   À pied : où est le pilote, où est son appareil, monter et descendre. École de chaque appareil, leviers de l'A320, réglages de chaque appareil.
   Trouvé en chemin, par les captures ou par l'explorateur, et corrigé : à pied, le jeu n'envoyait rien à la console ; l'École gardait
   jusqu'à 8 s les listes de l'appareil quitté ; un mot anglais (« asked ») sous le compte suspendu ; des boutons sans objet.

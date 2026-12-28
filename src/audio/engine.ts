@@ -255,10 +255,11 @@ export class SoundEngine {
   /** the panners that stay: their model changed with the headphones */
   private panners = new Set<PannerNode>();
   /** when each continuous voice was last asked for [the audio clock, s]: see settle() */
-  private fed: Record<"update" | "other" | "otherDrone" | "traffic" | "gun" | "static", number> = {
+  private fed: Record<"update" | "other" | "otherDrone" | "otherHeli" | "traffic" | "gun" | "static", number> = {
     update: 0,
     other: 0,
     otherDrone: 0,
+    otherHeli: 0,
     traffic: 0,
     gun: 0,
     static: 0,
@@ -1154,9 +1155,8 @@ export class SoundEngine {
    * whine, the turbines'.
    */
   private heliV: ReturnType<SoundEngine["buildHeli"]> | null = null;
-  private buildHeli() {
+  private buildHeli(g = this.group("heli", this.busses.engine), out: AudioNode = g.out) {
     const ctx = this.ctx!;
-    const g = this.group("heli", this.busses.engine);
     const gain = (v: number, to: AudioNode) => {
       const n = ctx.createGain();
       n.gain.value = v;
@@ -1179,11 +1179,11 @@ export class SoundEngine {
     const pulse = ctx.createOscillator();
     pulse.setPeriodicWave(ctx.createPeriodicWave(re, im));
     pulse.frequency.value = 32;
-    const beat = gain(0, g.out);
+    const beat = gain(0, out);
     pulse.connect(filter("lowpass", 190, 0.7, beat));
-    const slap = gain(0, g.out);
+    const slap = gain(0, out);
     pulse.connect(filter("bandpass", 420, 0.6, slap));
-    const wash = gain(0, g.out);
+    const wash = gain(0, out);
     // (the breath: its level swung by the beat)
     const breath = gain(0.6, wash);
     const swing = ctx.createGain();
@@ -1201,16 +1201,68 @@ export class SoundEngine {
       o.start();
       return o;
     };
-    const fan = gain(0, g.out);
+    const fan = gain(0, out);
     const fanBP = filter("lowpass", 1900, 0.5, fan);
     const fanOsc = [tone("sawtooth", 600, fanBP, 0.5), tone("sawtooth", 606, fanBP, 0.4)];
-    const turbine = gain(0, g.out);
+    const turbine = gain(0, out);
     const turbBP = filter("bandpass", 3000, 1.6, turbine);
     // (two engines never quite in step)
     const turbOsc = [tone("triangle", 3000, turbBP, 0.6), tone("triangle", 3037, turbBP, 0.6)];
     this.loop(this.white, 1.1).connect(gain(0.12, turbBP));
     g.detune.push(pulse.detune, ...fanOsc.map((o) => o.detune), ...turbOsc.map((o) => o.detune));
     return { g, pulse, beat, slap, wash, washBP, fan, fanOsc, turbine, turbBP, turbOsc };
+  }
+  /** A helicopter's voice this frame, `on` its loudness (0: let down), heard from its seats (`inside`) or not. */
+  private voiceHeli(HV: ReturnType<SoundEngine["buildHeli"]>, hv: HeliVoice | null, on: number, inside: boolean) {
+    const set = (p: AudioParam, v: number, tau: number) => this.put(p, v, tau);
+    // (from the seats: the hull and the headset between — the beat felt, the whines dulled)
+    const k = inside ? 0.55 : 1;
+    if (hv) {
+      if (hv.beatHz > 0.5) set(HV.pulse.frequency, hv.beatHz, 0.05);
+      HV.fanOsc.forEach((o, i) => set(o.frequency, Math.max(hv.fanHz, 20) * (1 + 0.01 * i), 0.05));
+      HV.turbOsc.forEach((o, i) => set(o.frequency, hv.turbineHz * (1 + 0.012 * i), 0.3));
+      set(HV.turbBP.frequency, hv.turbineHz, 0.3);
+      set(HV.washBP.frequency, 340 + 260 * hv.wash, 0.2);
+    }
+    set(HV.beat.gain, on * 0.5 * (inside ? 0.8 : 1) * (hv?.beat ?? 0), 0.08);
+    set(HV.slap.gain, on * 0.45 * k * (hv?.slap ?? 0), 0.06);
+    set(HV.wash.gain, on * 0.5 * k * (hv?.wash ?? 0), 0.1);
+    set(HV.fan.gain, on * 0.05 * k * (hv?.fan ?? 0), 0.1);
+    set(HV.turbine.gain, on * 0.05 * (inside ? 0.5 : 1) * (hv?.turbine ?? 0), 0.25);
+  }
+
+  /** (PLAN-RESEAU-APPAREILS A3) another player's helicopter: the flown one's voice again, at its place, its high notes dulled by the way */
+  private otherHeli: { voice: ReturnType<SoundEngine["buildHeli"]>; p: PannerNode; air: BiquadFilterNode } | null = null;
+  /** how loud another's helicopter is given now (its beat's level, 0…: the e2e's, the tests') */
+  otherHeliLevel = 0;
+  /** Another's helicopter heard this frame (null: none turning near): its place in the camera's frame [m: x right, y up, z into the view],
+   *  its voice (controller/netcraft.ts otherHeliVoice), how fast it goes away [m/s] (its Doppler). */
+  otherHeliFrame(o: { at: [number, number, number]; voice: HeliVoice; vr: number } | null) {
+    this.tape?.rec("otherHeliFrame", [o]);
+    this.otherHeliSet(o);
+  }
+  private otherHeliSet(asked: { at: [number, number, number]; voice: HeliVoice; vr: number } | null) {
+    const o = this.enabled ? asked : null;
+    this.otherHeliLevel = o?.voice.beat ?? 0;
+    if (!this.running || !this.ctx) return;
+    const ctx = this.ctx;
+    if (!this.otherHeli) {
+      if (!o) return;
+      const g = this.group("other-heli", this.busses.worldIn);
+      const p = this.panner({ refDistance: 25 });
+      const air = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 8000, Q: 0.5 });
+      air.connect(p).connect(g.out);
+      this.otherHeli = { voice: this.buildHeli(g, air), p, air };
+    }
+    const V = this.otherHeli;
+    const t = ctx.currentTime;
+    if (o) this.fed.otherHeli = t;
+    if (!V.voice.g.hear(!!o, t)) return;
+    this.voiceHeli(V.voice, o?.voice ?? null, o ? 1 : 0, false);
+    if (!o) return;
+    this.place(V.p, [o.at[0], o.at[1], -o.at[2]], 0.05);
+    this.put(V.air.frequency, 900 + 9000 * Math.exp(-Math.hypot(...o.at) / 600), 0.2);
+    for (const d of V.voice.g.detune) this.put(d, 1200 * Math.log2(340 / Math.max(340 + o.vr, 100)), 0.1);
   }
 
   /** (DS9, DS11) A drone's four rotors' voices into a node. */
@@ -2101,21 +2153,7 @@ export class SoundEngine {
     const HV = this.heliV;
     if (HV?.g.hear(!!hv && live > 0, t)) {
       shift(HV.g);
-      const on = hv ? live : 0;
-      // (from the seats: the hull and the headset between — the beat felt, the whines dulled)
-      const k = s.inside ? 0.55 : 1;
-      if (hv) {
-        if (hv.beatHz > 0.5) set(HV.pulse.frequency, hv.beatHz, 0.05);
-        HV.fanOsc.forEach((o, i) => set(o.frequency, Math.max(hv.fanHz, 20) * (1 + 0.01 * i), 0.05));
-        HV.turbOsc.forEach((o, i) => set(o.frequency, hv.turbineHz * (1 + 0.012 * i), 0.3));
-        set(HV.turbBP.frequency, hv.turbineHz, 0.3);
-        set(HV.washBP.frequency, 340 + 260 * hv.wash, 0.2);
-      }
-      set(HV.beat.gain, on * 0.5 * (s.inside ? 0.8 : 1) * (hv?.beat ?? 0), 0.08);
-      set(HV.slap.gain, on * 0.45 * k * (hv?.slap ?? 0), 0.06);
-      set(HV.wash.gain, on * 0.5 * k * (hv?.wash ?? 0), 0.1);
-      set(HV.fan.gain, on * 0.05 * k * (hv?.fan ?? 0), 0.1);
-      set(HV.turbine.gain, on * 0.05 * (s.inside ? 0.5 : 1) * (hv?.turbine ?? 0), 0.25);
+      this.voiceHeli(HV, hv, hv ? live : 0, !!s.inside);
     }
     // main engine: granular (its worklet's controls), else the filtered noises
     const th = clamp(jet || s.drone || hv ? 0 : s.throttle) * live;
@@ -2358,6 +2396,7 @@ export class SoundEngine {
     const stale = (k: keyof typeof this.fed) => t - this.fed[k] > STALE_S;
     if (this.other && stale("other")) this.othersSet(null);
     if (this.otherDrone && stale("otherDrone")) this.otherDroneSet(null);
+    if (this.otherHeli && stale("otherHeli")) this.otherHeliSet(null);
     if (this.jets.length && stale("traffic")) this.trafficSet([]);
     if (this.gun && stale("gun")) this.gunSet(false);
     if (this.hissStatic > 0 && stale("static")) this.radioNoise(0);

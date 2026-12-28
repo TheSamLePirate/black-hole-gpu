@@ -53,6 +53,7 @@ const SOFT_EVENTS = new Set([
   "stel",
   "sts",
   "pad",
+  "htk",
   "wng",
   "instruments",
   "fml",

@@ -13,6 +13,8 @@ export interface CoopRole {
   brief: string;
   start: SpaceStart;
   objectives: SpaceObjective[];
+  /** put on the port's axis of another role's craft, so far out [m], once its pilot is there: his target */
+  near?: { role: string; m: number };
 }
 
 export interface CoopMission {
@@ -74,6 +76,35 @@ export const COOP_MISSIONS: CoopMission[] = [
         objectives: [
           { text: "Within a kilometre of the Endurance", done: { targetBelow: 1000 } },
           { text: "Docked to the Endurance", done: { docked: true } },
+        ],
+      },
+    ],
+  },
+  {
+    id: "coop-shuttle",
+    title: "A visit to the Shuttle",
+    brief: "340 km up: the Space Shuttle opens its payload bay and holds still; the Ranger docks to the ring inside.",
+    timeS: 2400,
+    roles: [
+      {
+        id: "shuttle",
+        title: "Space Shuttle — the port",
+        brief: "Open the payload bay — the docking ring is in it —, then hold still while the Ranger comes.",
+        start: { vessel: "shuttle", preset: "Earth: the Space Shuttle, 340 km up" },
+        objectives: [
+          { text: "The payload bay open", done: { bay: "open" } },
+          { text: "The Ranger docked to the ring", done: { docked: true } },
+        ],
+      },
+      {
+        id: "ranger",
+        title: "Ranger — the visitor",
+        brief: "From 150 m off, down into the open bay: slowly, onto the ring.",
+        start: { vessel: "ranger", orbit: { body: "earth", altKm: 340, inc: 28 } },
+        near: { role: "shuttle", m: 150 },
+        objectives: [
+          { text: "Within 40 m of the Shuttle", done: { targetBelow: 40 } },
+          { text: "Docked to the Shuttle", done: { docked: true } },
         ],
       },
     ],

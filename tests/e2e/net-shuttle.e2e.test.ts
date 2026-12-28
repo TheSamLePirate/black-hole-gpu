@@ -5,6 +5,7 @@ import { NetClient } from "../../src/net/client";
 import { GEARS } from "../../src/gear";
 import { App, E2E, stopServer } from "./lib/app";
 import { type Peer, simPeer } from "./lib/peer";
+import { viewAround, viewPast } from "./lib/view";
 import { axesQuat, kindIndex } from "../../src/controller/netcraft";
 import { emptyVisual, type ShuttleVisual } from "../../src/net/proto";
 import { ourState } from "../../src/system/our-side";
@@ -23,9 +24,7 @@ describe.skipIf(!E2E)("the Shuttle seen by another player", () => {
   let ana: Peer;
   const shot = (name: string) => b.snap(`${OUT}/${name}.png`);
   const settled = () => b.settled(60_000).catch((e) => console.log("  ", String(e).slice(0, 200)));
-  const around = (yaw: number, pitch: number, dist: number) =>
-    b.js(`(() => { __bh.settings.shipMount = "around"; __bh.refresh();
-      Object.assign(__bh.camera.outside, { yaw: ${yaw}, pitch: ${pitch}, dist: ${dist} }); return 1; })()`);
+  const around = (yaw: number, pitch: number, dist: number) => viewAround(b, yaw, pitch, dist);
   const her = () => `__bh.net.session.ships.find((x) => x.slot === ${ana.slot})`;
   const seen = () =>
     b.js<{
@@ -87,11 +86,7 @@ describe.skipIf(!E2E)("the Shuttle seen by another player", () => {
     console.log(`  ${await b.js<string>(`__bh.net.session.placeAtPort(${ana.slot}, 34, 0)`)}`);
     await b.waitFor(`__bh.net.session.arms.get(${ana.slot})?.load === "berth" && ${bay(true)}`, 60_000);
     // (seen from beyond him, a little aside: both in the picture)
-    await b.js(`(() => {
-      const s = ${her()}, ax = __bh.camera.activePoseNow().ax, l = Math.hypot(...s.relHome), D = 180 / Math.PI;
-      const e = ax.map((a) => -(a[0] * s.relHome[0] + a[1] * s.relHome[1] + a[2] * s.relHome[2]) / l);
-      __bh.settings.shipMount = "around"; __bh.refresh();
-      Object.assign(__bh.camera.outside, { yaw: Math.atan2(e[0], -e[2]) * D + 24, pitch: Math.asin(e[1]) * D + 14, dist: 34 }); return 1; })()`);
+    await viewPast(b, ana.slot, 34);
     await settled();
     await shot("1-orbite");
     const S = await seen();

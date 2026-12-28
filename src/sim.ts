@@ -244,8 +244,9 @@ export class Simulation {
     // a fight's aircraft (controller/combat.ts); a spectator out (its view not the craft's): the Earth's traffic about it, the fight's
     // aircraft, missiles and ground units, and the air fleet — all placed from the view (Sam, 1 Dec 2026: every view shows every detail)
     r.combatOthers = c.spectating
-      ? [...earthOthers(), ...c.combatShips(vc), ...c.wingShips(vc), ...c.ejectShips(vc), ...c.tank320Ships(vc)]
+      ? [...earthOthers(), ...c.combatShips(vc), ...c.wingShips(vc), ...c.ejectShips(vc), ...c.tank320Ships(vc), ...c.roomTaskShips(vc)]
       : [
+          ...c.roomTaskShips(),
           ...c.padShips(),
           ...c.ascentShips(),
           ...c.armShips(),
@@ -271,7 +272,7 @@ export class Simulation {
     const gv = c.spectating ? vc : c;
     r.combatGlares = [
       ...[...c.combatGlares(gv), ...c.damageGlares(gv), ...c.ejectGlares(gv), ...c.padGlares(flood)],
-      ...[...(rwy?.glares ?? []), ...c.heliTaskGlares(gv)],
+      ...[...(rwy?.glares ?? []), ...c.heliTaskGlares(gv), ...c.roomTaskGlares(gv)],
     ];
     // (the fight's heat for the EOTS's thermal view — W13b —: asked only while it runs)
     r.eotsHeat = r.eots ? c.combatHeat(gv) : [];

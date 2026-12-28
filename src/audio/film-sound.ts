@@ -20,6 +20,7 @@ export type TapeMethod =
   | "trafficFrame"
   | "othersFrame"
   | "otherDroneFrame"
+  | "otherHeliFrame"
   | "combatFrame"
   | "combatCue"
   | "boomAt"
@@ -29,7 +30,15 @@ export type TapeMethod =
   | "play";
 
 /** the continuous calls — one state a frame: the last kept */
-const CONTINUOUS = new Set<TapeMethod>(["update", "craftFrame", "trafficFrame", "othersFrame", "otherDroneFrame", "combatFrame"]);
+const CONTINUOUS = new Set<TapeMethod>([
+  "update",
+  "craftFrame",
+  "trafficFrame",
+  "othersFrame",
+  "otherDroneFrame",
+  "otherHeliFrame",
+  "combatFrame",
+]);
 /** the game's own sounds among the cues (engine.ts `play`): the rest — the flight computer's beeps, the interface's clicks — out; « boom »
  *  taped as the `boomAt` it calls (taped twice, it boomed twice) */
 export const FILM_CUES = new Set(["transonic", "crash", "dock", "undock"]);
@@ -179,6 +188,8 @@ function replay(e: SoundEngine, r: TapeRec) {
       return e.othersFrame(a[0]);
     case "otherDroneFrame":
       return e.otherDroneFrame(a[0]);
+    case "otherHeliFrame":
+      return e.otherHeliFrame(a[0]);
     case "combatFrame":
       return e.combatFrame(a[0]);
     case "combatCue":

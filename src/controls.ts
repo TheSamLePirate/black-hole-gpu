@@ -50,6 +50,7 @@ import { installDroneFlight } from "./controller/droneflight";
 import { installHeliAids } from "./controller/heliaids";
 import { installHeliFlight } from "./controller/heliflight";
 import { installDroneLesson } from "./controller/dronelesson";
+import { installHeliNet, RoomTasks } from "./controller/helinet";
 import { installHeliTask } from "./controller/helitask";
 import { installDroneRace } from "./controller/dronerace";
 import { installDocking, type NetDocked } from "./controller/docking";
@@ -679,6 +680,8 @@ export class CameraController {
     if (!P) return false;
     // (his craft's kind ours: the switch flyShip makes, made here — the puppet placed over it at once)
     if (this.s.vessel !== fleet.active) this.switchVessel(this.s.vessel);
+    // (ours is not flown: its docking aid is not his)
+    this.dockInfo = this.dockedView = null;
     // (set down nowhere of ours: where he is — the landed state the switch may have left dropped; landed as his is)
     if (this.ourLanded) this.setOurLanded(null);
     this.landed = !!P.ground;
@@ -1402,6 +1405,8 @@ export class CameraController {
   armCams: { armEnd: MountPose; armElbow: MountPose } | null = null;
   /** the launch pads: their towers and arms, their countdown (controller/launchpad.ts) */
   pads = new Pads();
+  /** the others' helicopters' rescues, as they tell them (controller/helinet.ts) */
+  roomTasks = new RoomTasks();
   /** the docking to the station filmed (controller/rdvcine.ts): the phase on, since when */
   rdvCine = new RdvCine();
   /** the Shuttle's ascent under way, the pieces of its stack let go (controller/ascent.ts) */
@@ -1958,6 +1963,7 @@ installDroneFlight(CameraController);
 installHeliFlight(CameraController);
 installHeliAids(CameraController);
 installHeliTask(CameraController);
+installHeliNet(CameraController);
 installDroneRace(CameraController);
 installDroneLesson(CameraController);
 installDocking(CameraController);

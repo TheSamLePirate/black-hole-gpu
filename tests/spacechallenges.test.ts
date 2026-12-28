@@ -7,7 +7,7 @@ import { keepBest, medalOf, scoreText, SPACE_CHALLENGES, type SpaceBest } from "
 const C = (id: string) => SPACE_CHALLENGES.find((x) => x.id === id)!;
 
 test("seven challenges; the medals by their marks; the results in their units; the best kept, a record only when better", () => {
-  expect(SPACE_CHALLENGES.length).toBe(7);
+  expect(SPACE_CHALLENGES.length).toBe(8);
   const d = C("dock-clock");
   expect(medalOf(d, 100)).toBe("gold");
   expect(medalOf(d, 150)).toBe("silver");
