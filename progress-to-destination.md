@@ -379,7 +379,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : deux essais sur la CI, toute la suite et tous les explorateurs. Le premier rouge (run 52352942678 : le dernier test de `drone-explore` juge le parcours des premiers, qui
   restent désormais avec lui), le second vert (52356681435). Les 77 explorations ont les mêmes états et transitions que le run « Proofs » 52349507368, où les fichiers sont entiers.
 - Mesuré, tous les explorateurs retenus : la machine la plus lente a mis 11 min 17 au second essai, où `drone-explore` était entier (636 s), contre 11 min 05 avant (run 52353370654) ;
-  la moyenne des huit, 7 min 47 contre 8 min 51. Simulé après la coupe de ce fichier : 404 à 461 s par machine ; à lire sur le premier run de `main`.
+  la moyenne des huit, 7 min 47 contre 8 min 51. Ce fichier coupé, sur `main` (`eadcfca2d`) : « Proofs » 8 min 12 (run précédent : 10 min 51) ; du push au site en ligne, 8 min 58,
+  7 explorateurs retenus (10 min 29 au push `22429969c`, 3 retenus). Un seul run de chaque : les machines de la CI varient.
 - Suite : les instantanés du vol et du combat ; le tri des e2e attend l'avis de Sam.
 
 ### 2026-12-28 17:30 UTC — Les bâtiments fluo : cause trouvée, corrigée (§7, §19)
