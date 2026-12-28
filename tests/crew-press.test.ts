@@ -150,3 +150,21 @@ test("a touch that is no control's — the map dragged — puts nothing off", ()
   send(root, "pointerdown");
   expect(gate.holds()).toBeFalse();
 });
+
+test("a second finger, a release never given: one repeat runs, not two; each press counts from its own start", () => {
+  const P = page();
+  const b = button();
+  const got: number[] = [];
+  stepWhileHeld(b, (n) => void got.push(n), P.T);
+  send(b, "pointerdown");
+  P.pass(REPEAT.first + 2 * REPEAT.next);
+  expect(got).toEqual([0, 1, 2, 3]);
+  // (pressed again, the first release lost)
+  got.length = 0;
+  send(b, "pointerdown");
+  P.pass(REPEAT.first + 2 * REPEAT.next);
+  expect(got).toEqual([0, 1, 2, 3]);
+  send(b, "pointerup");
+  P.pass(5000);
+  expect(got).toEqual([0, 1, 2, 3]);
+});

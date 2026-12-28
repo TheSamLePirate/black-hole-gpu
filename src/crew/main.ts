@@ -894,10 +894,11 @@ function partNow(): PartId | null {
 }
 /** the craft followed (its own views and tiles — AUDIT-CREW priority 4: the Lander's descent, the Endurance's ring) */
 let craftKey = "";
+const keyOf = (c: { id?: string; lands?: boolean; ring?: boolean } | null | undefined) => `${c?.id ?? ""}:${!!c?.lands}:${!!c?.ring}`;
 const SHARED_VIEWS: ReadonlySet<CrewView> = new Set(["globe", "map", "nd", "school", "telemetry", "command", "obc"]);
 function setProfile(p: CrewProfile) {
   const craft = snapNow()?.craft;
-  const key = `${craft?.id ?? ""}:${!!craft?.lands}:${!!craft?.ring}`;
+  const key = keyOf(craft);
   if (p === profile && key === craftKey) return;
   // (another kind of craft: a view of every craft's — the map, the globe… — is kept, not one that says another thing on each)
   const moved = profile !== null && p !== profile;
@@ -3214,6 +3215,11 @@ addEventListener("pagehide", () => {
 setInterval(() => {
   if (!document.hidden) refresh();
 }, 250);
+// (another craft in the pilot's figures: its console at once, not at the next beat — a tab touched meanwhile was the craft left's, its view
+// lost when the strip changed; seen by the e2e, 28 Dec 2026)
+net.on("event", ({ from, ev }) => {
+  if (ev.kind === "instruments" && from === model.selected && keyOf(snapNow()?.craft) !== craftKey) refresh();
+});
 // ---- the console's language (docs/CREW.md): chosen in its header or its lobby, the browser's by default; every text
 // redrawn at once — the page's own, the views' names, the tiles, the panels, the MCP, the journal
 const langButton = $("lang-button"),
