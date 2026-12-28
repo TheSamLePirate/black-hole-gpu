@@ -18,7 +18,7 @@ The browser runs Linux `aarch64` inside a dedicated Web Worker (`Unkernel`) and 
 
 | Path | Mode | Direction | Description |
 |---|---|---|---|
-| `/obc/telemetry.json` | `0444` | Host → Guest | Live `ObcTelemetry` v1 JSON refreshed at **4 Hz (250 ms)**, atomic rename, fixed 4096-byte space-padded |
+| `/obc/telemetry.json` | `0444` | Host → Guest | Live `ObcTelemetry` v1 JSON refreshed at **4 Hz (250 ms)**, 15 Hz while a program draws on `/dev/fb0`; written over in place, one page: read it with `O_DIRECT` in a loop (a plain read may be 1 s old), fixed 4096-byte space-padded |
 | `/obc/craft.json` | `0444` | Host → Guest | The craft flown now: its name, its telemetry block, its programs, **its orders** (each with its number's bounds) |
 | `/obc/tau` (`/dev/tau`) | `0444` | Host → Guest | Relativistic time dilation `key=value` (`dtau_dt`, `proper_time_s`, `sim_time_s`, `warp`, `frozen`, `body`) |
 | `/obc/status.json` | `0444` | Host → Guest | OBC runtime status (`phase`, `distro`, `memoryMiB`, `fbActive`, `fbWidth`, `fbHeight`, `fbFps`, `wispUrl`, `commandsHandled`) |

@@ -88,10 +88,7 @@ export function wrong(c: Call): string | null {
   return null;
 }
 
-const files = [
-  ...new Bun.Glob("rust/obc-suite/crates/**/*.rs").scanSync(root),
-  ...new Bun.Glob("scripts/obc/**/*").scanSync(root),
-].sort();
+const files = [...new Bun.Glob("rust/obc-suite/crates/**/*.rs").scanSync(root), ...new Bun.Glob("scripts/obc/**/*").scanSync(root)].sort();
 const calls = files.flatMap((f) => callsOf(f, readFileSync(`${root}/${f}`, "utf8")));
 
 test("every tool, mode and order the guest's programs name is the game's, its arguments too", () => {

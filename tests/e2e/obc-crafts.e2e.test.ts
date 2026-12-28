@@ -87,6 +87,14 @@ describe.skipIf(!E2E)("the on-board computer in every craft", () => {
     expect(await fetched()).toEqual([]);
     await app.js("(window.fetch = window.__realFetch, 1)");
     expect((await app.js<{ phase: string }>("__bh.obc.boot()")).phase).toBe("ready");
+    // (the figures as they are now, not the copy Linux keeps for a second: four telemetries a second reach a program that asks — one before)
+    const from = performance.now();
+    const versions = Number(
+      await sh(`for i in $(seq 1 20); do obc-craft json | grep -o '"wall_ms": *[0-9.]*'; sleep 0.05; done | sort -u | wc -l`),
+    );
+    const ms = Math.round(performance.now() - from);
+    console.log(`  telemetry: ${versions} versions in ${ms} ms`);
+    expect((1000 * versions) / ms).toBeGreaterThan(2);
     for (const [cmd, why] of [
       ["bh tool memory action=clear", /pilot/],
       ["bh tool room action=create name=x", /pilot/],
@@ -179,9 +187,7 @@ describe.skipIf(!E2E)("the on-board computer in every craft", () => {
     expect(await app.js<number>("window.__panel.baud")).toBe(115200);
     await app.js(`(window.__panel.send("do hdg 300\\nformat c:\\ndo warp_nine\\n"), 1)`);
     await app.waitFor("/OK /.test(window.__panel.got) && /NO /.test(window.__panel.got)", 10_000);
-    console.log(
     console.log(`  the panel read: ${await app.js<string>("(window.__panel.got.match(/(OK|NO) [^\\r\\n]+/g) ?? []).join(' | ')")}`);
-    );
     await app.waitFor("__bh.obc.telemetry().helicopter?.ap_heading_deg === 300", 5_000);
     await app.shot(`${OUT}/panel.png`);
     // (let go: the program ends, the port is closed)

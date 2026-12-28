@@ -36,6 +36,22 @@ _RPC_NONCE = os.urandom(4).hex()
 _RPC_SEQ = 0
 
 
+def read_live(path: str) -> str:
+    """The file as the simulator has it now. A plain read is given the copy Linux kept, up to a second old: O_DIRECT asks the host."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECT)
+        try:
+            with mmap.mmap(-1, 4096) as page:
+                if os.readv(fd, [page]) == 4096:
+                    return page[:].decode("utf-8")
+        finally:
+            os.close(fd)
+    except (OSError, AttributeError, ValueError):
+        pass
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
+
+
 def next_rpc_id() -> str:
     """A request id unique across processes: py-<pid>-<nonce>-<seq> (a safe file name)."""
     global _RPC_SEQ
@@ -227,9 +243,7 @@ class AvionicsBus:
         if resp and isinstance(resp.get("telemetry"), dict):
             self._last = State(resp["telemetry"])
             return self._last
-        with open(TELEMETRY_PATH, "r", encoding="utf-8") as f:
-            raw = json.load(f)
-        self._last = State(raw)
+        self._last = State(json.loads(read_live(TELEMETRY_PATH)))
         return self._last
 
     @property

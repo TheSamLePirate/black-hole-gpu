@@ -20,6 +20,8 @@ export const OBC_VSOCK_PORT = 4747;
 
 /** `/obc/telemetry.json`'s constant size [bytes]: its text padded with spaces (the longest, a helicopter's, is under 3 100). */
 export const TELEMETRY_BYTES = 4096;
+/** … and `/obc/tau`'s, its lines then a blank one */
+export const TAU_BYTES = 256;
 
 /** The keyed RPC directory inside the `/obc` mount (guest path `/obc/rpc`). */
 export const OBC_RPC_DIR = "/rpc";
@@ -137,6 +139,12 @@ export function wireObcMountFs(
     mem.writeFile(tmp, content, { mode });
     mem.rename(tmp, path);
   };
+  // (a file read again and again: written over in place, its size never changing, one page — a read of it is one answer of the host's,
+  // never half of two. The guest keeps a name and a page it read for a second — unkernel's mounts, metatimeout=1000 —: its programs read
+  // it past that copy (O_DIRECT: telemetry.rs, obc.py, obc.mjs), which a file renamed into place would not allow. Measured in the real
+  // kernel, 28 Dec 2026: one new telemetry a second seen by a plain read, the four written by a direct one)
+  const liveWrite = (path: string, content: string, bytes: number) =>
+    mem.writeFile(path, `${content.padEnd(bytes - 1, " ")}\n`, { mode: 0o444 });
   let lastStatusJson = "";
   let lastCraftJson = "";
   let lastTauText = "";
@@ -153,7 +161,7 @@ export function wireObcMountFs(
       if (force || telSig !== lastTelSig || now - lastTelWriteMs >= 1000) {
         lastTelSig = telSig;
         lastTelWriteMs = now;
-        atomicWrite("/telemetry.json", `${telRaw.padEnd(TELEMETRY_BYTES - 1, " ")}\n`);
+        liveWrite("/telemetry.json", telRaw, TELEMETRY_BYTES);
       }
       const craftJson = adapter.craft ? `${JSON.stringify(adapter.craft())}\n` : "";
       if (craftJson && craftJson !== lastCraftJson) {
@@ -170,7 +178,7 @@ export function wireObcMountFs(
       });
       if (tauTxt !== lastTauText) {
         lastTauText = tauTxt;
-        atomicWrite("/tau", tauTxt);
+        liveWrite("/tau", tauTxt, TAU_BYTES);
       }
       const stJson = `${JSON.stringify(getStatus())}\n`;
       if (stJson !== lastStatusJson) {
@@ -182,7 +190,18 @@ export function wireObcMountFs(
     }
   };
   refreshLiveFiles(true);
-  const refreshTimer = setInterval(() => refreshLiveFiles(false), 250);
+  // (four times a second; fifteen while a program draws its picture — an instrument to be flown by; 0.6 ms each on the M1 Max)
+  let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  const again = () => {
+    refreshTimer = setTimeout(
+      () => {
+        refreshLiveFiles(false);
+        again();
+      },
+      getStatus().fbActive ? 66 : 250,
+    );
+  };
+  again();
   mem.writeFile("/cmd", "", { mode: 0o666 });
   mem.writeFile("/last_result.json", '{"ok":true,"msg":"ready"}\n', { mode: 0o444 });
   mem.writeFile("/rpc_req", "", { mode: 0o666 });
@@ -374,7 +393,7 @@ export function wireObcMountFs(
   });
   return {
     dispose() {
-      clearInterval(refreshTimer);
+      if (refreshTimer) clearTimeout(refreshTimer);
       clearInterval(sweepTimer);
       unsubChange();
     },

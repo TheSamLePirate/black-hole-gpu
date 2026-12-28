@@ -329,11 +329,31 @@ impl Default for Telemetry {
     }
 }
 
+/// The host's file is one page, written over in place four times a second and more (src/obc/bridge.ts).
+#[cfg(target_os = "linux")]
+#[repr(align(4096))]
+struct LivePage([u8; 4096]);
+
+/// The file as the host has it now. A plain read is given the page the kernel kept, for a second (the mount's metatimeout=1000):
+/// `O_DIRECT` asks the host. `None` where it cannot (another file system, a file of another size): read plainly then.
+#[cfg(target_os = "linux")]
+fn read_live(path: &Path) -> Option<String> {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut page = LivePage([0; 4096]);
+    let n = fs::OpenOptions::new().read(true).custom_flags(libc::O_DIRECT).open(path).ok()?.read(&mut page.0).ok()?;
+    (n == page.0.len()).then(|| String::from_utf8(page.0.to_vec()).ok())?
+}
+#[cfg(not(target_os = "linux"))]
+const fn read_live(_path: &Path) -> Option<String> {
+    None
+}
+
 impl Telemetry {
     /// Read and parse `/obc/telemetry.json`, falling back to `prev` on transient 9p read races.
     #[must_use]
     pub fn read_or_keep(path: impl AsRef<Path>, prev: &Self) -> Self {
-        let Ok(raw) = fs::read_to_string(path) else {
+        let Some(raw) = read_live(path.as_ref()).or_else(|| fs::read_to_string(path).ok()) else {
             return prev.clone();
         };
         let trimmed = raw.trim_end_matches(['\0', ' ', '\n', '\r', '\t']);

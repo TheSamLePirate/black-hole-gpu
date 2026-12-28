@@ -5,6 +5,23 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 
+/** The file as the simulator has it now. A plain read is given the copy Linux kept, up to a second old: O_DIRECT asks the host. */
+export function readLive(path) {
+  if (fs.constants.O_DIRECT) {
+    try {
+      const fd = fs.openSync(path, fs.constants.O_RDONLY | fs.constants.O_DIRECT);
+      try {
+        const page = Buffer.alloc(4096);
+        if (fs.readSync(fd, page, 0, 4096, 0) === 4096) return page.toString("utf8");
+      } finally {
+        fs.closeSync(fd);
+      }
+    } catch {
+      // (another file system: read plainly)
+    }
+  }
+  return fs.readFileSync(path, "utf8");
+}
 export const TELEMETRY_PATH = "/obc/telemetry.json";
 export const TAU_PATH = "/obc/tau";
 export const CMD_PATH = "/obc/cmd";
@@ -119,7 +136,7 @@ export class AvionicsBus {
   }
 
   read() {
-    const raw = JSON.parse(fs.readFileSync(TELEMETRY_PATH, "utf8"));
+    const raw = JSON.parse(readLive(TELEMETRY_PATH));
     this._last = raw;
     return raw;
   }

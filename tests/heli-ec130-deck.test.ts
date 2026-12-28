@@ -274,11 +274,12 @@ describe("its keys", () => {
     expect(said.at(-1)).toBe(t("Course needle: the flight plan"));
     // (the on-board computer's page: nothing started by the knob passing over it, its programs by the two keys, which are the map's again after)
     const words = said.length;
-    while (deck.pages.gtn[0].page !== "OBC") deck.changed("heli/gps/large", 1);
-    expect(said.length).toBe(words);
+    // (its knob's own count, a notch more each time: PLAN → COM → OBC)
+    for (const n of [2, 3]) deck.changed("heli/gps/large", n);
+    expect([deck.pages.gtn[0].page as string, said.length]).toEqual(["OBC", words]);
     for (const k of ["cdi", "range"]) deck.call({ fn: "heli.gps", args: [k] });
     expect(said.slice(words)).toEqual(["obc tui", "obc fb"]);
-    deck.changed("heli/gps/large", 1);
+    deck.changed("heli/gps/large", 4);
     expect<string>(deck.pages.gtn[0].page).toBe("MAP");
     deck.call({ fn: "heli.gps", args: ["range"] });
     expect(said.length).toBe(words + 2);

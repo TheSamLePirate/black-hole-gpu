@@ -1812,7 +1812,15 @@ const OBC_DOMAIN: Domain = {
   threshold: 0.9,
   covered: true,
   verify: [
-    ["bun", "test", "--bail", "tests/obc-craft.test.ts", "tests/obc-rpc.test.ts", "tests/obc-guest-calls.test.ts", "tests/obc-guard.test.ts"],
+    [
+      "bun",
+      "test",
+      "--bail",
+      "tests/obc-craft.test.ts",
+      "tests/obc-rpc.test.ts",
+      "tests/obc-guest-calls.test.ts",
+      "tests/obc-guard.test.ts",
+    ],
     ["env", "OBC_DEPTH=2", "bun", "test", "--bail", "tests/verify/obc-explore.test.ts"],
   ],
   mutants: (read) => [
