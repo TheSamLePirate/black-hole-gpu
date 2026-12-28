@@ -79,6 +79,8 @@ describe("the wheel and the aircraft's settings for the crew (W10)", () => {
     expect(keys("ranger")).toContain("spaceAssist");
     expect(keys("shuttle")).toContain("shuttleEngineer");
     expect(crewSetting("f35Variant", "a320")).toBeFalse();
+    // (where the Endurance orbits: a place given to it, never the crew's)
+    expect(keys("endurance").filter((k) => /Orbit|Phase|Incl|Node|Size/.test(k))).toEqual([]);
     // (a craft not known here: none)
     expect(crewSetting("f35Variant", "x-wing")).toBeFalse();
   });

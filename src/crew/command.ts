@@ -6,7 +6,8 @@
 //   Flotte   — the air fleet live (`crew-fleet`, every second): a card each — type, callsign, role, order, height, speed, distance, damage,
 //              an engine burning —, its orders (formation, hold, orbit where it is, land, home, sent away, taken over), craft added, a real
 //              flight taken (the tool « fleet »).
-//   Avion    — the aircraft's settings (`crew-settings`): the F-35's, the A320's, the flight's — switches, choices, ranges (« set.aircraft »).
+//   Réglages — the settings of the craft flown (`crew-settings`), an aeroplane's, a helicopter's, a drone's, a spacecraft's — switches,
+//              choices, ranges (« set.aircraft »).
 //   Outils   — any tool of the game a crew may run, its form from its schema (./commands.ts).
 import type { Units } from "../ui/unitsys";
 import type { NetClient } from "../net/client";
@@ -69,13 +70,23 @@ export class CommandDeck {
   wheel: WheelNode[] | null = null;
   fleet: FleetRow[] | null = null;
   settings: SettingRow[] | null = null;
-  /** the pages open to the craft followed: the fleet's and the aircraft's an aeroplane's alone (docs/PLAN-CREW-TOUS-APPAREILS.md L1) */
+  /** the pages open to the craft followed: the fleet's an aeroplane's alone (docs/PLAN-CREW-TOUS-APPAREILS.md L1), the settings any
+   *  craft's — none to a pilot on foot */
   private plane = true;
-  setPlane(on: boolean) {
-    if (on === this.plane) return;
-    this.plane = on;
-    if (!on && (this.tab === "fleet" || this.tab === "aircraft")) this.setTab("wheel");
-    else this.renderTabs();
+  private craft = "";
+  private open = (k: Tab) => (k === "fleet" ? this.plane : k === "aircraft" ? this.craft !== "walker" : true);
+  setCraft(plane: boolean, craft: string) {
+    if (plane === this.plane && craft === this.craft) return;
+    this.plane = plane;
+    // (another craft: the settings told were the last one's)
+    if (craft !== this.craft) {
+      this.settings = null;
+      this.asked.aircraft = 0;
+    }
+    this.craft = craft;
+    if (!this.open(this.tab)) return this.setTab("wheel");
+    this.renderTabs();
+    this.render();
   }
   /** the wheel's menu opened (its places from the root) */
   path: number[] = [];
@@ -145,12 +156,12 @@ export class CommandDeck {
     const items: [Tab, string][] = [
       ["wheel", L("Roue", "Wheel")],
       ["fleet", L("Flotte", "Fleet")],
-      ["aircraft", L("Avion", "Aircraft")],
+      ["aircraft", L("Réglages", "Settings")],
       ["tools", L("Outils", "Tools")],
     ];
     this.tabs.replaceChildren(
       ...items
-        .filter(([k]) => this.plane || (k !== "fleet" && k !== "aircraft"))
+        .filter(([k]) => this.open(k))
         .map(([k, t]) => {
           const b = btn(t, "cmd-tab", () => this.setTab(k));
           b.dataset.tab = k;

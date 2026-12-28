@@ -805,7 +805,8 @@ const OWN_SETTINGS: Record<string, RegExp> = {
   shuttle: /^(shuttle|space)[A-Z]/,
   ranger: /^space[A-Z]/,
   lander: /^space[A-Z]/,
-  endurance: /^(space|endurance)[A-Z]/,
+  // (its ring, its lights; where it orbits is a place given to it, never a crew's)
+  endurance: /^(space[A-Z]|enduranceSpin$|enduranceLight$)/,
 };
 export const crewSetting = (key: string, craft?: string) =>
   craft === undefined ? Object.values(OWN_SETTINGS).some((r) => r.test(key)) : !!OWN_SETTINGS[craft]?.test(key);

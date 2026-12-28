@@ -23835,3 +23835,23 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
     faisaient quatre ;
   - le banc ([tests/e2e/lib/crew.ts](tests/e2e/lib/crew.ts)) n'accepte plus la réponse de l'ordre d'avant pour celle d'un appui perdu.
 - **État de preuve** : [tests/crew-press.test.ts](tests/crew-press.test.ts), 4 tests ; l'ancien comportement remis, deux échouent.
+
+### 2026-12-28 19:25 UTC — Crew, tous les appareils, L3, L4, L5 : navette, drones, pilote à pied, École (`feat/crew-tous-appareils`, §19)
+
+- **Contribution à la destination** : l'expérience complète (§19) ; chaque appareil du jeu se lit et se commande depuis la console, tout sauf
+  le manche.
+- **Réalisé** ([plan](docs/PLAN-CREW-TOUS-APPAREILS.md), [référence](docs/CREW.md)) :
+  - la navette : lancement (compte, tours, montée, abandons), rentrée, bras et télévision, orbiteur
+    ([src/crew/craft/shuttle.ts](src/crew/craft/shuttle.ts)) ;
+  - les drones de course et photo, leur OSD, leurs courses et leçons ([src/crew/craft/drone.ts](src/crew/craft/drone.ts)) ;
+  - le pilote à pied : sa place, son appareil, monter et descendre ; le jeu n'envoyait rien dans ce cas, il envoie désormais, et ne calcule
+    ses mesures que s'il les envoie ([src/ui/netsession.ts](src/ui/netsession.ts) `onFoot`) ;
+  - l'École : l'exercice en cours, et les leçons, défis et missions de l'appareil piloté, lancés par les outils du jeu
+    ([src/game/exercises.ts](src/game/exercises.ts)) ; TARS a les mêmes ;
+  - les leviers de l'A320, les réglages de chaque appareil, une alarme touchée dit pourquoi et quoi faire ;
+  - le départ de la console allégé : les vues des vaisseaux et la carte du système sont chargées à la demande.
+- **Preuves en cours** : `crew-craft-explore` presse chaque bouton de ces panneaux sur le vrai contrôleur, témoins compris. Son premier
+  passage vert ne prouvait rien (ordres refusés pour cadence) ; réparé, il a trouvé dix défauts, corrigés.
+- **Limites** : coût en images par seconde non mesuré ; pas essayé sur un iPad ni un vrai téléphone ; banc de mutation du domaine
+  `crew-craft` pas encore passé.
+- **Suite** : L6, la fin des preuves et le bilan.

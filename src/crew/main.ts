@@ -910,7 +910,7 @@ function setProfile(p: CrewProfile) {
   partHere();
   if (p === "space") void parts.want("space");
   if (partId) void parts.want(partId);
-  deck.setPlane(p === "jet");
+  deck.setCraft(p === "jet", craft?.id ?? "");
   syncBadge();
   $("views").replaceChildren();
   // (CK1 — an aircraft: the post's own views, in its order)
@@ -2576,6 +2576,8 @@ function autoButton() {
   b.setAttribute("aria-pressed", String(autoView));
 }
 
+/** since when the pilot followed has sent nothing [ms] (a room just joined: his first figures are on their way) */
+let silentFrom = 0;
 function refresh() {
   // (an alarm waits for no finger, but one on it)
   if (press.holds()) return void (press.within($("alerts")) || alerts(model.own()));
@@ -2622,16 +2624,28 @@ function refresh() {
   syncSys();
   syncFleet();
   const followed = room?.members.find((m) => m.slot === model.selected);
+  if (own || !followed) silentFrom = Date.now();
   $("pilot-dot").style.background = followed?.colour ?? "#4d606b";
   $("freshness").textContent =
     net.status === "offline"
       ? L("Connexion interrompue", "Connection lost")
       : !own
-        ? L("En attente de données", "Waiting for data")
+        ? // (nobody to follow, or a pilot whose game has nothing to send)
+          !followed || Date.now() - silentFrom < 4000
+          ? L("En attente de données", "Waiting for data")
+          : L(
+              `${followed.name} n’envoie rien : pas d’appareil piloté, ou jeu en pause`,
+              `Nothing from ${followed.name}: no craft flown, or the game paused`,
+            )
         : model.selected !== null && model.linkOf(model.selected).cut
           ? L("Liaison coupée — derrière le trou de ver : son dernier mot", "Link cut — behind the wormhole: its last word")
           : own.age > 3
-            ? L(`Position ancienne · ${Math.round(own.age)} s`, `Old position · ${Math.round(own.age)} s`)
+            ? own.age > 12
+              ? L(
+                  `Rien depuis ${dur(own.age)} : appareil quitté, ou jeu en pause`,
+                  `Nothing for ${dur(own.age)}: the craft left, or the game paused`,
+                )
+              : L(`Position ancienne · ${Math.round(own.age)} s`, `Old position · ${Math.round(own.age)} s`)
             : own.snapshot
               ? model.selected !== null && model.linkOf(model.selected).delay >= 0.5
                 ? L(

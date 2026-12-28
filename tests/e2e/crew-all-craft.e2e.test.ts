@@ -149,6 +149,27 @@ describe.skipIf(!E2E)("crew — every craft its console", () => {
     await app.waitFor(own("s.sysx.failures.length === 0"), 8000);
   }, 180_000);
 
+  test("the pilot a spectator of his own craft: still told; no craft flown any more: said in words", async () => {
+    await app.step("spectateur");
+    await app.js(`(document.querySelector('#crew-frame').blur(), document.body.focus(), 1)`);
+    await app.press("F3");
+    await app.waitFor(`__bh.camera.spectating`, 10_000);
+    const t0 = await app.js<number>(own("s.t"));
+    await app.waitFor(own(`s.t > ${t0} && s.craft?.id === "shuttle"`), 8000);
+    await Bun.sleep(3500);
+    // (live: neither old nor silent)
+    expect(await crew.js<boolean>(`document.getElementById("freshness").classList.contains("stale")`)).toBeFalse();
+    await app.press("F1");
+    await app.waitFor(`!__bh.camera.spectating`, 10_000);
+    await app.js(`(__bh.camera.setPilot(false), 1)`);
+    const say = `document.getElementById("freshness").textContent`;
+    await app.waitFor(crew.w(`/appareil quitté|n’envoie rien/.test(${say})`), 25_000);
+    console.log(`  ${await crew.js<string>(say)}`);
+    await app.shot(`${OUT}/10b-sans-appareil.png`);
+    await app.js(`(__bh.camera.setPilot(true), 1)`);
+    await app.waitFor(crew.w(`!document.getElementById("freshness").classList.contains("stale")`), 15_000);
+  }, 90_000);
+
   test("on a phone: the H145's console fits, nothing past its width", async () => {
     await app.step("téléphone");
     await app.js(

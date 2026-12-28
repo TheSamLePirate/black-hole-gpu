@@ -363,6 +363,15 @@ salle (« Brand · FIDO ») et la console vaisseau s'ouvre sur la vue de son pos
 
 Preuve : `tests/crew-press.test.ts`, les deux défauts injectés.
 
+Trois autres règles des panneaux (`src/crew/craft/host.ts`) :
+
+- **un bouton sans objet n'est pas montré** (`Shown`) : pas de compte à rebours sans pas de tir, rien à quitter sans course ni exercice ;
+- **ce que le jeu du pilote dit sur demande est à un seul appareil** (`ToldDesk`) : au changement d'appareil, les listes de l'ancien
+  disparaissent et une réponse tardive n'est pas prise pour la sienne (`tests/crew-told.test.ts`) ;
+- **une boîte qui défile le montre** par un « ⌄ » en bas.
+
+L'explorateur `tests/verify/crew-craft-explore.test.ts` presse chaque bouton de ces panneaux sur le vrai contrôleur.
+
 ## Les postes d'un avion : plusieurs tablettes, un cockpit (CK1, 2 déc. 2026)
 
 Sur un avion (le profil « jet »), chaque console choisit son **poste** dans l'accueil, comme sur un vaisseau : **Copilote** (pilote 2),
@@ -457,6 +466,9 @@ Décision de Sam : « tout sauf le manche ». Sous le panneau d'autopilote, un b
 - **sur le F-35** : glissière, pas de −5 % et +5 %, **PC** (postcombustion, manette pleine) et **STOVL** (la conversion, refusée
   au-dessus de 128 m/s, et dite refusée) ;
 - **sur l'A320** : les crans **IDLE, CL, FLX/MCT, TOGA**.
+
+**Le pylône de l'A320** (28 déc. 2026, vue Systèmes, `src/net/crewcmd-a320.ts`, bloc `a32`) : volets 0, 1, 2, 3, FULL, aérofreins, spoilers
+sol armés, autofrein (MAX au sol seulement, comme au cockpit), frein de parc, inverseurs. Chaque bouton est allumé comme le levier du pilote.
 
 Bouger la manette coupe l'A/THR, comme la main du pilote. Le train, les volets et l'aérofrein étaient déjà sur la tablette. Il n'y a
 pas de trims : les commandes de vol électriques des deux avions trimment seules.
@@ -620,7 +632,7 @@ L'interface d'automatisation est `window.__crew`, indépendante de `__bh` :
 | `setView(view)` | `dash`, `pfd`, `nd`, `map`, `globe`, `radar`, `schematic` (systèmes), `plan`, `telemetry` |
 | `lang()`, `setLang("fr" \| "en")` | la langue de la console |
 
-## La vue « Commande » : la roue, la flotte, l'avion, les outils (W10, 2 déc. 2026)
+## La vue « Commande » : la roue, la flotte, les réglages, les outils (W10, 2 déc. 2026)
 
 Décision de Sam : « Crew doit être capable de tout faire, sauf le manche », « dans Crew, chaque fonction de la roue, réglage avions,
 flotte, dans des super UI AAA » (suite : [PLAN-CREW-COCKPIT.md](PLAN-CREW-COCKPIT.md)). La vue **Commande** (profil avion, deuxième
@@ -631,14 +643,14 @@ console seule) :
 |---|---|---|
 | **Roue** | la roue que le pilote ouvrirait maintenant (`crew-wheel`, 2 s) : ses secteurs en tuiles, un sous-menu ouvert sur place (fil d'Ariane), « ENGAGÉ » allumé, sa touche | `wheel.run` `{ path, label }` : la fonction à sa place, son libellé vérifié — la roue a changé entre-temps : refusé, jamais une autre fonction |
 | **Flotte** | la flotte aérienne en direct (`crew-fleet`, 1 s) : une carte par appareil — type (A320 TANKER, type réel d'un vol pris), indicatif, rôle, ordre, altitude, vitesse, distance, barre de dégâts, feu moteur | `tool.run` `fleet` : formation, attente, orbite ici, atterrir, RTB, incarner, retirer ; ajouter un A320 ou un F-35, prendre un vol réel par son indicatif |
-| **Avion** | les réglages d'avion (`crew-settings`, 3 s) : F-35, A320, ailiers, formation — par groupe, interrupteurs, choix, curseurs | `set.aircraft` `{ key, value }` (clé gardée par `crewSetting`, valeur vérifiée par le schéma des réglages) |
+| **Réglages** | les réglages de l'appareil piloté, eux seuls (`crew-settings`, 3 s) : F-35, A320, hélicoptère, drone, vaisseau — par groupe, interrupteurs, choix, curseurs | `set.aircraft` `{ key, value }` (clé gardée par `crewSetting(key, appareil)`, celle d'un autre appareil refusée, valeur vérifiée par le schéma des réglages) |
 | **Outils** | les 25 outils du jeu ouverts à l'équipage (`crew-tools`) : le formulaire de chacun tiré de son schéma | `tool.run` `{ name, args }` (arguments JSON, vérifiés par le schéma de l'outil) |
 
 Les outils ouverts (`CREW_TOOLS`) : flotte, patrouille, trafic, armes, PCD, missions, porte-avions, approches, autopilote et modes
 (dont les tuyaux du ravitailleur A320 : `jet_mode` `hoses`/`receivers`), plan de vol, actions de vol (dont l'extincteur et
 l'éjection, celle-ci seulement avec `confirm: true`), cibles et manœuvres, l'hélicoptère (`helicopter` : treuil, crochet, projecteur,
 flotteurs, autopilote, exercices), le drone (`drone`), la navette (`launch_pad`, `shuttle_by_itself`, `robot_arm`,
-`shuttle_television`), l'école de vol (`lesson`). Les pages Flotte et Avion n'existent que pour un avion. Jamais : manche, manette, touches libres, appareil, temps,
+`shuttle_television`), l'école de vol (`lesson`). La page Flotte n'existe que pour un avion ; la page Réglages manque seulement à un pilote à pied. Jamais : manche, manette, touches libres, appareil, temps,
 sauvegardes, réglages autres que ceux de l'avion (`NEVER`). Chaque réponse s'affiche sur le bouton (vert/rouge), dans un toast de la
 vue et au journal de bord. Tests : `tests/crew-game-tools.test.ts`, `tests/crew-actions.test.ts` ; e2e `war-net`.
 
