@@ -23970,3 +23970,18 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   214 m dessous ([avant, après](docs/progress/reseau-appareils/mer-suivi.jpg)).
 - **Limites** : pas rejoué sur kerr-mini ; coût non mesuré (aucune passe ajoutée).
 - **Suite** : la navette quittée puis reprise.
+
+### 2026-12-28 22:40 UTC — La navette laissée dans une salle se reprend comme elle était (`fix/navette-reprise`, §19)
+
+- **Contribution à la destination** (§19, sauvegardes et transitions) : revenir à son appareil rend son état, pas seulement sa place.
+- **Avant** : « Reprendre mon engin » replaçait la navette sur son orbite, mais soute fermée, bras rangé, réservoirs pleins et systèmes neufs.
+- **Réalisé** : [src/ui/netsession.ts](src/ui/netsession.ts) `keepShuttle` garde l'état propre de la navette (`captureShuttle`) dans le
+  navigateur, par salle, toutes les 5 s et en quittant la salle ; `resume` le rend après le placement (`restoreShuttle`), une fois contrôlé. Les huit
+  dernières salles. Aucun trafic réseau, serveur inchangé.
+- **Preuves** : `tests/net-helm.test.ts` (rendue à l'identique ; gardée pour une autre salle, effacée ou illisible : une navette neuve, sans erreur ;
+  rien gardé en suivant un autre ou dans un autre appareil) ; e2e `net-shuttle` 5/5 sur le M1 Max : soute ouverte, Hubble sur son berceau, bras
+  et réservoirs à l'identique ([capture](docs/progress/reseau-appareils/navette-reprise.jpg)). Avec ce lot et le précédent : `net-cockpit` 6/6,
+  `shuttle-bailout` 4/4 sur le M1 Max ; `war-eject` et `net-battle` 6/6 sur kerr-mini.
+- **Limites** : depuis un autre navigateur, elle revient fermée et pleine ; après une coupure nette, l'état a jusqu'à 5 s de retard ; ses systèmes
+  ne consomment rien pendant l'absence.
+- **Suite** : aucune dans ce plan.

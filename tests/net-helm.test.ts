@@ -9,7 +9,7 @@ import type { NetEvent } from "../src/net/proto";
 import { setGroundRelief } from "../src/system/our-surface";
 import { M_SECONDS } from "../src/units";
 import { flight, resetFlights } from "./helpers/flight";
-import { pilotSession, startRooms, until } from "./verify/room-world";
+import { page, pilotSession, startRooms, until } from "./verify/room-world";
 
 // PLAN-RESEAU-APPAREILS A5, on the real room server and the real session: the Space Shuttle handed over with all that is hers — her bay open,
 // her arm out with Hubble on its berth, her tanks —, in one event the server lets through; an older page's, without it, still taken. What a
@@ -87,6 +87,96 @@ describe("the Shuttle handed over", () => {
       expect(his.c.shuttleBay).toBe(all);
       other.close();
     }
+  });
+});
+
+describe("the Shuttle left in a room, taken back", () => {
+  /** a browser's storage stood in for */
+  const G = globalThis as { localStorage?: unknown };
+  const had = G.localStorage;
+  const kept = new Map<string, string>();
+  beforeEach(() => {
+    kept.clear();
+    G.localStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+  });
+  afterEach(() => {
+    G.localStorage = had;
+  });
+  const KEY = "net.shuttles";
+
+  /** her bay open, her arm out, Hubble berthed, two fifths of her tanks, told to the room; left; a flight anew elsewhere; back in the room */
+  const back = async (between: (code: string) => void = () => {}) => {
+    const run = flight(orbit(), false, "shuttle");
+    const { c } = run;
+    const net = client("Ana");
+    const { code } = await net.create("KEPT", c.nowTime() * M_SECONDS);
+    const ns = pilotSession(run, net);
+    c.shuttleBay = true;
+    Object.assign(c.arm.state, { out: 1, q: [-60, 70, -65, 10, 20, 0], load: "berth" });
+    for (const k of Object.keys(fleet.shuttle.kg) as (keyof typeof fleet.shuttle.kg)[]) fleet.shuttle.kg[k] *= 0.4;
+    const left = { kg: { ...fleet.shuttle.kg }, systems: structuredClone(c.orbiter.state) };
+    // (told to the room, and kept with it)
+    let told: Parameters<typeof net.sendCraft>[0] | null = null;
+    net.sendCraft = (s) => void (told = s);
+    (ns as unknown as { lastSend: number }).lastSend = -Infinity;
+    page(() => ns.frame(1 / 60));
+    expect(told).not.toBeNull();
+    expect(kept.has(KEY)).toBe(true);
+    // (as the panel's « Leave the room » does)
+    ns.keepShuttle();
+    between(code);
+    // (the game's placing: a flight begun anew — what emptied her)
+    const D = (ns as unknown as { d: { tools: unknown }; timedRoom: string }).d;
+    D.tools = { placings: 0, set: () => {}, placeAt: () => c.newFlight() };
+    (ns as unknown as { timedRoom: string }).timedRoom = code;
+    expect(await until(() => net.clock.synced, 3000)).toBe(true);
+    net.mine = { ...told!, slot: net.room!.slot, seq: 1, t: c.nowTime() * M_SECONDS };
+    const said = ns.resume();
+    net.close();
+    return { c, said, left };
+  };
+
+  test("her bay, her arm and what it holds, her tanks, her systems as she was left", async () => {
+    const { c, said, left } = await back();
+    expect(said).toBe("Back to your craft");
+    expect(c.shuttleBay).toBe(true);
+    expect(c.arm.state.load).toBe("berth");
+    expect(c.arm.state.q[1]).toBe(70);
+    expect(fleet.shuttle.kg).toEqual(left.kg);
+    expect(c.orbiter.state).toEqual(left.systems);
+  });
+
+  test("kept for another room, or unreadable: a flight's own beginning, no error", async () => {
+    for (const spoil of [
+      () => kept.clear(),
+      (code: string) => kept.set(KEY, (kept.get(KEY) ?? "").replaceAll(code, "OTHER")),
+      () => kept.set(KEY, "{"),
+      () => kept.set(KEY, (kept.get(KEY) ?? "").replace('"engines":"both"', '"engines":"none"')),
+    ]) {
+      const { c, said } = await back(spoil);
+      expect(said).toBe("Back to your craft");
+      expect([c.shuttleBay, c.arm.state.load as string]).toEqual([false, "none"]);
+    }
+  });
+
+  test("another craft flown, or another player followed: nothing kept; eight rooms' at most", async () => {
+    const run = flight(orbit(), false, "shuttle");
+    const net = client("Ana");
+    await net.create("KEPT", 0);
+    const ns = pilotSession(run, net);
+    ns.follow = { slot: 5, why: "spectate" };
+    kept.clear();
+    ns.keepShuttle();
+    expect(kept.size).toBe(0);
+    ns.follow = null;
+    fleet.active = "ranger";
+    ns.keepShuttle();
+    expect(kept.size).toBe(0);
+    fleet.active = "shuttle";
+    kept.set(KEY, JSON.stringify(Object.fromEntries([...Array(10)].map((_, k) => [`R${k}`, { at: k, own: null }]))));
+    ns.keepShuttle();
+    expect(Object.keys(JSON.parse(kept.get(KEY)!))).toEqual([net.room!.code, "R9", "R8", "R7", "R6", "R5", "R4", "R3"]);
+    net.close();
   });
 });
 

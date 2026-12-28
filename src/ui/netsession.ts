@@ -123,6 +123,14 @@ const ACCESS: Record<VesselId, number> = {
 
 /** (A3) how far another's helicopter is heard [m] */
 const HELI_HEARD_M = 4000;
+
+/** our Space Shuttle's own state as we left it, by room (keepShuttle; util/storage.ts) */
+const SHUTTLES_KEY = "net.shuttles";
+interface KeptShuttle {
+  /** when [ms] */
+  at: number;
+  own: ReturnType<typeof captureShuttle>;
+}
 /** how large each craft is on a radar [m²] (ESTIMATED: its size's order — the F-35 made not to be seen, the drone a kilogram of plastic) */
 export const RCS: Record<VesselId, number> = {
   ...{ f35: 0.005, a320: 40, shuttle: 20, ranger: 20, lander: 20, endurance: 200 },
@@ -1470,6 +1478,7 @@ export class NetSession {
       },
     });
     this.sent++;
+    if (now - this.keptAt > 5) this.keepShuttle(now);
     // (our instruments' figures for those who follow us: 4 times a second)
     if (now - this.telAt > 0.25) {
       this.telAt = now;
@@ -1992,6 +2001,20 @@ export class NetSession {
   /** the craft of those away (R7): their pseudo-slots' names and colours */
   awayNames = new Map<number, { name: string; colour: string }>();
 
+  /** when our Shuttle's own state was last kept [s] */
+  private keptAt = -Infinity;
+  /** Our Space Shuttle's own state kept on this machine for the room — its bay, its arm and what it holds, its systems, its tanks: the
+   *  room's world keeps its sample alone, and « Back to my craft » gave it back shut and full —: every five seconds told, and on leaving
+   *  (ui/netpanel.ts). The last eight rooms'. */
+  keepShuttle(now = performance.now() / 1000) {
+    const code = this.net?.room?.code;
+    if (!code || this.net!.room!.role !== "pilot" || this.follow || !this.d.settings.ship || fleet.active !== "shuttle") return;
+    this.keptAt = now;
+    const rooms = Object.entries(store.getJSON<Record<string, KeptShuttle>>(SHUTTLES_KEY, {})).filter(([k]) => k !== code);
+    rooms.sort(([, p], [, q]) => q.at - p.at);
+    store.setJSON(SHUTTLES_KEY, Object.fromEntries([[code, { at: Date.now(), own: captureShuttle(this.d.camera) }], ...rooms.slice(0, 7)]));
+  }
+
   /**
    * Back to our craft as we left it in this room (R7): its kind, its place — parked where it stood, or on its orbit
    * carried on to now. Says what it did.
@@ -2023,6 +2046,9 @@ export class NetSession {
     c.gearExt = c.gearDown ? 1 : 0;
     // (a helicopter in the air: its lever where its own balance put it)
     if (!isHeli(id)) c.pilot.throttle = 0;
+    // (the Shuttle's own, after the placing, which begins a flight anew; none kept — another machine's —: as a flight begins it)
+    const own = id === "shuttle" ? store.getJSON<Record<string, KeptShuttle>>(SHUTTLES_KEY, {})[net.room.code]?.own : undefined;
+    if (own && checkShuttle(own)) restoreShuttle(c, own);
     net.mine = null;
     this.prev = null;
     return t("Back to your craft");
