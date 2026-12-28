@@ -7,10 +7,12 @@
 
 export type V3 = [number, number, number];
 
-/** The craft flown: the console's profile (K2) — a jet's or a spacecraft's. */
+/** What the craft flown is: the console's profile when it does not know its id (an older console reads the last two as a spacecraft). */
+export type CraftKind = "jet" | "spacecraft" | "heli" | "drone";
+/** The craft flown: the console's profile (K2). */
 export interface InstrumentCraft {
   id: string;
-  kind: "jet" | "spacecraft";
+  kind: CraftKind;
   name: string;
   /** it lands (its descent's views), it has a ring (the Endurance) */
   lands: boolean;
@@ -242,7 +244,7 @@ export function readSpace(x: Record<string, unknown>): InstrumentSpace {
   if (record(c))
     out.craft = {
       id: label(c.id, 16),
-      kind: c.kind === "jet" ? "jet" : "spacecraft",
+      kind: c.kind === "jet" || c.kind === "heli" || c.kind === "drone" ? c.kind : "spacecraft",
       name: label(c.name),
       lands: c.lands === true,
       ring: c.ring === true,

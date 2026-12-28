@@ -30,3 +30,11 @@ test("the badge: a jet's tactical console, a spacecraft's station, nothing for t
   expect(profileBadge("jet", "F-35B", "WSO", "", { name: "COMBAT", auto: true })).toBe("F-35B · WSO · COMBAT");
   expect(profileBadge("jet", "F-35B", "LEAD", "", { name: "CRUISE", auto: false })).toBe("F-35B · LEAD · CRUISE (MANUAL)");
 });
+
+test("a helicopter's, a drone's badge: its kind, its name once, the station — nothing to agree to", () => {
+  setLang("fr");
+  expect(profileBadge("heli", "H145", "ING", "sol")).toBe("HÉLICOPTÈRE · H145 — ING");
+  expect(profileBadge("drone", "Drone", "CDR-2", "sol")).toBe("DRONE — CDR-2");
+  setLang("en");
+  expect(profileBadge("heli", "EC130", "NAV", "ground")).toBe("HELICOPTER · EC130 — NAV");
+});

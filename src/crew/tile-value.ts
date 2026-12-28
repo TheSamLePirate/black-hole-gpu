@@ -78,7 +78,12 @@ export function tileValue(k: TileKey, own: CrewOwn, u: ReturnType<typeof unitsOf
       case "agl": {
         // (a spacecraft's descent block first — the flight's radio altimeter else)
         const h = snap?.desc?.agl ?? f?.agl;
-        text = snap?.craft?.status === "landed" ? L("posé", "landed") : h != null && h < 30_000 ? fmt0(u.alt(h)) : "—";
+        if (snap?.craft?.status === "landed") {
+          text = L("posé", "landed");
+          unit = "";
+          break;
+        }
+        text = h != null && h < 30_000 ? fmt0(u.alt(h)) : "—";
         state = h != null && h < 150 && (m.vz ?? 0) < -3 ? "warn" : "";
         break;
       }
@@ -134,6 +139,44 @@ export function tileValue(k: TileKey, own: CrewOwn, u: ReturnType<typeof unitsOf
         text = fmt0(snap?.time?.dtau, 4);
         state = snap?.time && snap.time.dtau < 0.99 ? "warn" : "";
         break;
+      case "gs":
+        text = fmt0(f?.gs !== undefined ? u.spd(f.gs) : undefined, (f?.gs ?? 99) < 10 ? 1 : 0);
+        break;
+      case "torque": {
+        const h = snap?.heli;
+        const t = h ? Math.max(0, ...h.torque) : null;
+        text = fmt0(t === null ? null : t * 100);
+        state = !h || t === null ? "" : h.over > 1 ? "alarm" : t > 0.9 ? "warn" : "ok";
+        break;
+      }
+      case "nr": {
+        const n = snap?.heli?.nr;
+        text = fmt0(n !== undefined ? n * 100 : undefined);
+        // (at rest on the ground, slow is as it should be)
+        state = n === undefined || snap?.heli?.onGround ? "" : n < 0.95 || n > 1.09 ? "alarm" : "ok";
+        break;
+      }
+      case "pack": {
+        const d = snap?.drone;
+        const cell = d ? d.voltage / Math.max(1, d.cells) : null;
+        text = d ? (d.pct !== null ? fmt0(d.pct) : fmt0(cell, 2)) : "—";
+        unit = d && d.pct === null ? L("V/élément", "V/cell") : "%";
+        state = cell === null ? "" : cell < 3.3 || (d?.pct ?? 100) < 10 ? "alarm" : cell < 3.5 || (d?.pct ?? 100) < 25 ? "warn" : "ok";
+        break;
+      }
+      case "home": {
+        const m0 = snap?.drone?.homeM;
+        text = m0 == null ? "—" : u.fLen(m0, 0);
+        unit = "";
+        break;
+      }
+      case "armed": {
+        const d = snap?.drone;
+        text = !d ? "—" : d.armed ? d.mode : L("désarmé", "disarmed");
+        title = d && !d.armed && d.why.length ? d.why.join(" · ") : "";
+        state = !d ? "" : d.armed ? "ok" : "warn";
+        break;
+      }
       case "link":
         text = snap?.link ? (snap.link.cut ? L("coupée", "cut") : dur(snap.link.light)) : "—";
         unit = snap?.link && !snap.link.cut ? L("lumière", "light") : "";

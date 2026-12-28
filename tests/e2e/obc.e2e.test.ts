@@ -127,7 +127,8 @@ describe.skipIf(!E2E)("Linux OBC AAA (Unkernel aarch64, Wisp, Snapshot, Editor, 
     expect(st.arch).toBe("aarch64");
     expect(st.worker).toBe(true);
     expect(st.distro).toBe("alpine-3.24");
-    expect(st.memoryMiB).toBe(2048);
+    // (2 GiB; 2032 MiB on a page that is not isolated: runtime.ts guestMemoryMiB)
+    expect([2032, 2048]).toContain(st.memoryMiB);
     metrics.bootMs = st.bootMs;
     metrics.alpineMemoryMiB = st.memoryMiB;
 
@@ -912,7 +913,7 @@ describe.skipIf(!E2E)("Linux OBC AAA (Unkernel aarch64, Wisp, Snapshot, Editor, 
     const debSt = await app.js<{ phase: string; bootMs: number; distro: string; memoryMiB: number }>(`__bh.obc.switchDistro("debian")`);
     expect(debSt.phase).toBe("ready");
     expect(debSt.distro).toBe("debian-13");
-    expect(debSt.memoryMiB).toBe(2048);
+    expect([2032, 2048]).toContain(debSt.memoryMiB);
     metrics.debianBootMs = debSt.bootMs;
     metrics.debianMemoryMiB = debSt.memoryMiB;
 
@@ -970,7 +971,7 @@ describe.skipIf(!E2E)("Linux OBC AAA (Unkernel aarch64, Wisp, Snapshot, Editor, 
     const st4g = await app.js<{ phase: string; memoryMiB: number; distro: string }>(`__bh.obc.reboot()`);
     expect(st4g.phase).toBe("ready");
     expect(st4g.distro).toBe("debian-13");
-    expect(st4g.memoryMiB).toBeGreaterThanOrEqual(2048);
+    expect(st4g.memoryMiB).toBeGreaterThanOrEqual(2032);
     metrics.ram4gAllocatedMiB = st4g.memoryMiB;
 
     // Restore default config (alpine, 2048 MiB) & cleanly stop OBC worker before exit

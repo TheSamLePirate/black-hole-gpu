@@ -1,6 +1,6 @@
 # Unkernel Linux 7.x `aarch64` Specifics & System Administration
 
-This Linux OBC runs on **Unkernel** — a real Linux 7.3.4+ `aarch64` kernel compiled to WebAssembly with an aarch64 JIT running inside a browser Web Worker. Most standard Linux commands work identically to a physical ARM64 machine, with a handful of important specifics documented below.
+This Linux OBC runs on **Unkernel** — a real Linux 7.3.8 `aarch64` kernel (unkernel 0.3.0) compiled to WebAssembly with an aarch64 JIT running inside a browser Web Worker. Most standard Linux commands work identically to a physical ARM64 machine, with a handful of important specifics documented below.
 
 ---
 
@@ -35,8 +35,8 @@ fi
 | Mount / Dir | Backing Store | Survives Reboot? | Notes |
 |---|---|---|---|
 | `/` | EROFS image + tmpfs/overlay | Root packages persist only if written to `/data` or overlay | Fast read-only base OS |
-| `/home/pilot` | Persistent `/data` (IndexedDB) | **YES** (when `persistData` enabled) | Put all user scripts, Rust/Python/Node projects, and configs here |
-| `/data` | IndexedDB block device | **YES** | Persistent storage partition |
+| `/home/pilot` | Persistent `/data` (the browser's private file system, else IndexedDB) | **YES** (when `persistData` enabled) | Put all user scripts, Rust/Python/Node projects, and configs here |
+| `/data` | Block device kept by the browser, 4–32 GiB | **YES** | Persistent storage partition; run `sync` after an important write. A second browser tab of the game works in memory only |
 | `/obc` | Live 9p Host `MemoryFs` | Refreshed from host every boot | Read-only `/obc/bin`, `/obc/scripts`, `/obc/lib`, `/obc/pilot-kit`; live `/obc/telemetry.json`, `/obc/cmd`, `/obc/rpc_req` |
 | `/tmp` | `tmpfs` (RAM) | No | Fast scratch space (counts against VM RAM!) |
 
@@ -45,7 +45,8 @@ fi
 ## 3. Memory Budgets (512 MiB · 1 GiB · 2 GiB default · 4 GiB)
 
 Check live memory anytime with `free -m` or `cat /obc/status.json`.
-- Default RAM is **2048 MiB** (user can pick 512 / 1024 / 2048 / 4096 MiB in HUD Options).
+- Default RAM is **2 GiB** (user can pick 512 / 1024 / 2048 / 4096 MiB in HUD Options; 2032 MiB on a page that is not cross-origin isolated, so the machine can be suspended).
+- **Swap** is the user's choice (none by default, `zram`, `zswap`): check `cat /proc/swaps`.
 - **Node.js heap cap**: `/etc/profile.d/obc.sh` automatically sets `NODE_OPTIONS="--max-old-space-size=..."` scaled to VM RAM so V8 never OOMs.
 - **Rust / Cargo compilation inside the guest**:
   - Always set **`CARGO_BUILD_JOBS=1`** (or `2` on 4 GiB) and **`CARGO_INCREMENTAL=0`** when compiling crates in the VM to keep peak LLVM RAM well under 800 MiB.

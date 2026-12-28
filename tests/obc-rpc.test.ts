@@ -308,3 +308,48 @@ test("RPC never returns secrets: secret-named fields redacted and unreachable, k
   const ls = (await handleBhRpc({ op: "ls", path: "settings" })).result as { name: string }[];
   expect(ls.map((e) => e.name)).not.toContain("openrouterApiKey");
 });
+
+// (whatever runs in the guest speaks here: a package's install script as well as the pilot)
+test("a guest's tool calls: its own machine is not its to change, nor what only the pilot may ask — by any path", async () => {
+  installMockBh();
+  const ran: string[] = [];
+  const tool = (name: string, guarded?: (a: Record<string, unknown>) => boolean) => ({
+    name,
+    description: name,
+    params: { action: { type: "string" } },
+    required: ["action"],
+    ...(guarded ? { guarded } : {}),
+    run: (a: Record<string, unknown>) => {
+      ran.push(`${name}:${a.action}`);
+      return "done";
+    },
+  });
+  (g.__bh as Record<string, unknown>).tars = {
+    tools: () => [tool("obc"), tool("saves", (a) => a.action === "load"), tool("autopilot")],
+    agent: { ask: async () => "yes" },
+  };
+  const ask = (name: string, action: string) => handleBhRpc({ op: "tool", name, toolArgs: { action } });
+  for (const [n, a] of [
+    ["obc", "config"],
+    ["obc", "exec"],
+    ["obc", "stop"],
+    ["saves", "load"],
+  ] as const)
+    expect((await ask(n, a)).ok, `${n} ${a}`).toBe(false);
+  for (const expr of [
+    'bh.tars.tools()[0].run({"action":"config"})',
+    'bh.tars["tools"]()[0].run({"action":"config"})',
+    'bh.tars.agent.ask("x")',
+  ])
+    expect((await handleBhRpc({ op: "eval", expr })).ok, expr).toBe(false);
+  expect((await handleBhRpc({ op: "call", path: "tars.agent.ask", args: ["x"] })).ok).toBe(false);
+  expect(ran).toEqual([]);
+  // (what it may: reading its machine, flying)
+  for (const [n, a] of [
+    ["obc", "status"],
+    ["saves", "list"],
+    ["autopilot", "hover"],
+  ] as const)
+    expect((await ask(n, a)).ok, `${n} ${a}`).toBe(true);
+  expect(ran).toEqual(["obc:status", "saves:list", "autopilot:hover"]);
+});

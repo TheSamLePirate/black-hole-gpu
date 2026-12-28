@@ -82,7 +82,7 @@ function rig(lock = false) {
     tools: () => [tool as never],
     toast: () => {},
     nameOf: () => "Ben",
-    families: () => ["config"] as never,
+    families: () => ["config", "game"] as never,
   });
   return { exec, net: net as never, sent };
 }
