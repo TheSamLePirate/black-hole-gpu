@@ -252,7 +252,11 @@ export class CraftFeed {
         // (its beams on the world, by night: craft-beams.ts)
         {
           const lit =
-            settings.landingLights || (isHeli(settings.vessel) && !!camera.heliRun?.search) || !!renderer.a320Pose?.props["deck/taxi"];
+            settings.landingLights ||
+            (isHeli(settings.vessel) && !!camera.heliRun?.search) ||
+            !!renderer.a320Pose?.props["deck/taxi"] ||
+            // (or another player's near)
+            renderer.netOthers.some((o) => o.lamps?.some((l) => l.reach));
           const g = lit ? renderer.viewGeo : null;
           renderer.craftNight = g ? sunLevel(camera, { lat: g.lat, lon: g.lon }) : 0;
         }

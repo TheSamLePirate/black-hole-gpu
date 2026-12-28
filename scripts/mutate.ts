@@ -1250,8 +1250,8 @@ const LESSON_DOMAIN: Domain = {
 const DRONENET_DOMAIN: Domain = {
   id: "dronenet",
   text:
-    "the drone in the room (PLAN-DRONE-SIM-AAA DS11): its block on the wire (net/proto.ts — its airframe, rotors, props, wash), read " +
-    "between samples (net/remote.ts), what the flown drone sends (controller/droneflight.ts droneNetOf), another's drone's model and " +
+    "the drone in the room (PLAN-DRONE-SIM-AAA DS11): its block on the wire (net/visuals.ts — its airframe, rotors, props, wash), read " +
+    "between samples (its mix), what the flown drone sends (controller/droneflight.ts droneNetOf), another's drone's model and " +
     "voice (controller/netcraft.ts), a room's drone race (game/match.ts — its course, lanes, results confirmed; the lane at the start), " +
     "the crew's drone block (net/instruments.ts, ui/crew-feed.ts, crew/draw/drone.ts); with drone-explore's DSIM-7",
   threshold: 0.9,
@@ -1269,9 +1269,9 @@ const DRONENET_DOMAIN: Domain = {
   },
   mutants: (read) =>
     numbered([
-      ...stepMutants(read, "src/net/proto.ts", "encodeDrone"),
-      ...stepMutants(read, "src/net/proto.ts", "readDrone"),
-      ...stepMutants(read, "src/net/remote.ts", "mixVisual"),
+      ...stepMutants(read, "src/net/visuals.ts", "encodeDrone"),
+      ...stepMutants(read, "src/net/visuals.ts", "readDrone"),
+      ...stepMutants(read, "src/net/visuals.ts", "mix"),
       ...stepMutants(read, "src/controller/droneflight.ts", "droneNetOf"),
       ...stepMutants(read, "src/controller/droneflight.ts", "droneNet"),
       ...stepMutants(read, "src/controller/netcraft.ts", "droneAirframeOf"),
