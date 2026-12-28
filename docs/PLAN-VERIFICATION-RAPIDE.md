@@ -1,7 +1,7 @@
 # Plan — des vérifications rapides, et une CI verte
 
 **État (28 décembre 2026)** : ouvert à la demande de Sam (« ça prend beaucoup de temps, et assez souvent il y a des problèmes de CI »).
-Lots 1, 2, 3 (en partie), 6 et 8 faits le même jour ; décisions de Sam (§5) : D1, D2 et D4 en place, D3 et D5 refusées. Restent le lot 4 et les suites du §4. Le code fait foi.
+Lots 1, 2, 3 (en partie), 4, 6 et 8 faits le même jour ; décisions de Sam (§5) : D1, D2 et D4 en place, D3 et D5 refusées. Restent les suites du §4. Le code fait foi.
 
 Ce plan ne retire aucune preuve : il les rend moins chères et dit leur résultat plus tôt. Le processus reste
 [VERIFICATION-FORMELLE.md](VERIFICATION-FORMELLE.md), les explorateurs ceux de [PLAN-VERIFICATION-REELLE.md](PLAN-VERIFICATION-REELLE.md).
@@ -124,6 +124,15 @@ La nuit juge toujours tout.
 - Les 35 mesures et films qui ne disaient pas leur durée la disent ; une garde l'exige. Un e2e qui dépasse deux fois la durée écrite le signale.
 - Trouvé en l'essayant : les e2e de `probes/` et de `scripts/media/` s'annonçaient tous « unknown » au moniteur et au bandeau. Corrigé.
 
+**Lot 4 — les machines de la CI bien remplies** (`scripts/test-parts.ts`)
+
+- La cause n'était pas la taille des fichiers : Bun les lance **par ordre alphabétique**. Les plus longs, `verify/shuttle-…`, partaient en dernier et
+  finissaient seuls : 16 min sur une machine, 7 à 12 sur les sept autres.
+- Chaque machine lance maintenant ses fichiers du plus long au plus court, quatre à la fois, chacun dans son processus ; les courts vont par lots.
+- Treize fichiers longs sont coupés par test (`APART`), sans être réécrits : chaque test long part seul, et un dernier lancement prend tous ceux que les
+  autres ne nomment pas. Un test ajouté ou renommé n'est donc jamais perdu.
+- `bun scripts/test-parts.ts --learn` relit les durées des derniers runs verts, seul ; le hook le demande quand la table a plus de dix jours.
+
 **Encore refusés pour les instantanés, et pourquoi** : le vol, le combat et l'amarrage atteignent les mêmes états abstraits, mais leurs mondes diffèrent (systèmes de l'A320 dans un module,
 hauteurs de la loi de vol, historique du trafic). Il faut d'abord nommer ces variables dans `held`, le mode jumeau à l'appui.
 
@@ -132,7 +141,7 @@ hauteurs de la loi de vol, historique du trafic). Il faut d'abord nommer ces var
 | Lot | Contenu | Gain | Risque |
 |---|---|---|---|
 | 3, suite | **Instantanés pour le vol, l'amarrage, les ordres, le combat, la flotte** : nommer l'état de module, mode jumeau vert, puis activer | Prototype : ×2 à ×6 sur ces fichiers, mais inexact ; à remesurer | Un état oublié : le contrôle d'une transition sur 50 |
-| 4 | **Découper les fichiers de plus de 300 s** (`launchpad`, `aar-law` et sa grille de 42 vols, `a320-approach-join`) | Borne de la CI ; estimé vers 8 à 10 min | Faible |
+
 | 8, suite | **Le tri lui-même**, une fois la liste vue par Sam | Moins d'e2e à tenir | Trier n'est pas supprimer |
 
 ## 5. Décisions de Sam (28 décembre 2026)
