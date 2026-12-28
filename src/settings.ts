@@ -584,6 +584,8 @@ export interface Settings extends DroneTuning {
   spaceAutoProtect: boolean; // a spacecraft's protections act in the realistic level too (the ground: the hover; the keep-out sphere: station keeping)
   spaceFailures: "off" | "rare" | "realistic" | "hard"; // a spacecraft's failures drawn: none · rare · realistic · hard (off for a beginner)
   spaceConsumables: boolean; // a spacecraft's electricity, oxygen and scrubbers counted
+  heliAssist: "gtc" | "att" | "sas" | "off"; // a helicopter's help, kept from one flight to the next: the hover held hands off · its attitude held · its turns damped · bare (heli/afcs.ts)
+  heliProtect: boolean; // a helicopter's protections: the ground ahead cleared by itself, its autorotation flown when no engine turns (controller/heliaids.ts)
   shuttleEngineer: boolean; // the Space Shuttle's systems' switches set phase by phase by a flight engineer (off: the crew's own)
   gyroscopes: boolean; // near the hole, the ship's axes carried as gyroscopes (Fermi–Walker: gyro.ts), else fixed on the distant stars
   wind: 0 | 1 | 2 | 3; // the wind and its turbulence: calm, light, moderate, strong (wind.ts) — the fair weather's
@@ -1062,6 +1064,8 @@ export function defaultSettings(): Settings {
     spaceAutoProtect: true,
     spaceFailures: "off",
     spaceConsumables: true,
+    heliAssist: "gtc",
+    heliProtect: true,
     shuttleEngineer: true,
     gyroscopes: true,
     wind: 1,
@@ -2686,6 +2690,8 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   spaceAutoProtect: "pref",
   spaceFailures: "pref",
   spaceConsumables: "pref",
+  heliAssist: "pref",
+  heliProtect: "pref",
   shuttleEngineer: "pref",
   gyroscopes: "pref",
   wind: "pref",

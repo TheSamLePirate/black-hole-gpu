@@ -13,7 +13,7 @@ import { explore, type ExploreAction } from "./explorer";
 // The Shuttle's robot arm on the REAL controller (docs/PLAN-NAVETTE-HELICOPTERES.md N11): every sequence of what its card, its panel (A8), the
 // wheel, __bh and TARS ask of it — its sequences, the ship brought to Hubble, the snare, the brakes, the power, the arm in hand and its
 // keys, the payload bay's doors, everything let go, another craft —, Hubble beside, held, berthed, or none and the arm in its cradles;
-// judged by src/verify/arm-invariants.ts ARM-1…7 at every frame flown. Then its witnesses.
+// judged by src/verify/arm-invariants.ts ARM-1…8 at every frame flown. Then its witnesses.
 
 setDefaultTimeout(400_000);
 const DEPTH = Number(process.env.ARM_DEPTH ?? 3);
@@ -38,6 +38,8 @@ const by = (start: "beside" | "held" | "berthed" | "stowed" | "empty") => (): Wo
       for (let i = 0; i < sec / dt - 1e-6; i++) {
         const before: ArmBefore = armBefore(c);
         f.step(dt);
+        // (« home » told as far as its entry: the deorbit is another explorer's, and a day of flight)
+        if (c.shuttleAuto?.stage === "entry") c.releaseFlight();
         for (const v of armViolations(c, before)) if (!w.seen.some((x) => x.id === v.id)) w.seen.push(v);
         if (until?.()) return;
       }
@@ -79,11 +81,30 @@ const ACTIONS: ExploreAction<World>[] = [
       c.armSwitch("direct-drive-switch", c.arm.direct ? 0 : 1);
     },
   },
+  // (SPEC 94: a point a metre and a half higher typed; « point » flies there)
+  {
+    id: "spec94",
+    run: ({ c }) => {
+      const I = c.armInfo();
+      if (I) c.armItem(20, Math.round(I.por[2]! - 60));
+    },
+  },
   { id: "a8:rollin", run: ({ c }) => void c.armSwitch("mpm-deploy-switch", 0) },
   keys("keys:down", ["KeyK", "KeyN"]),
   keys("keys:up", ["KeyI", "KeyQ"]),
   { id: "bay", run: ({ c }) => void c.shuttleBaySet(!c.shuttleBay) },
-  { id: "backspace", run: ({ c }) => void c.releaseFlight() },
+  {
+    id: "backspace",
+    run: (w) => {
+      w.c.releaseFlight();
+      if (w.c.shuttleAuto) w.seen.push({ id: "ARM-8", why: "⌫, still flying itself" });
+    },
+  },
+  // (N35: the whole of it by itself, begun by one hand or another, let go)
+  { id: "auto:hubble", run: ({ c }) => void c.shuttleAutoSet("hubble") },
+  { id: "auto:letgo", run: ({ c }) => void c.shuttleAutoSet("letgo") },
+  { id: "auto:home", run: ({ c }) => void c.shuttleAutoSet("home") },
+  { id: "auto:stop", run: ({ c }) => void c.shuttleAutoSet(null) },
   { id: "switch", run: ({ c }) => void c.switchVessel(fleet.active === "shuttle" ? "ranger" : "shuttle") },
   { id: "wait:6", run: (w) => w.fly(6) },
   { id: "wait:120", run: (w) => w.fly(120, undefined, 0.4) },
@@ -114,6 +135,9 @@ const key = ({ c }: World) => {
     A.approach ? (A.kept ? "kept" : "approach") : "",
     `bay${c.shuttleBay ? 1 : 0}${at(A.bay ?? 1)}`,
     S.stop ?? "",
+    S.opr ? "typed" : "",
+    c.shuttleAuto ? `${c.shuttleAuto.plan}:${c.shuttleAuto.stage}` : "",
+    A.leaving ? "leaving" : "",
   ].join("|");
 };
 
@@ -125,7 +149,7 @@ describe("N11 — the Shuttle's robot arm, on the real controller", () => {
     ["the arm in its cradles", "stowed", ["deploy:", "bay00"]],
     ["the arm over an empty bay", "empty", ["stow:"]],
   ] as const)
-    test(`every sequence of orders keeps ARM-1…7: ${name}`, () => {
+    test(`every sequence of orders keeps ARM-1…8: ${name}`, () => {
       const r = explore<World>({
         setup: by(start),
         teardown: resetFlights,
@@ -164,6 +188,7 @@ describe("N11 — the Shuttle's robot arm, on the real controller", () => {
       };
     };
     expect([...seen()]).toEqual([]);
+    see("ARM-8", set(c, "shuttleAuto", { plan: "home", stage: "entry", say: "", n: 1, idle: 0, tries: 4 }));
     see("ARM-1", set(S, "q", [0, 150, 0, 0, 0, 0]));
     see("ARM-1", set(S, "cradle", 1.2));
     // (Hubble swung through the cabin)

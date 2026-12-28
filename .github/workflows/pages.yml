@@ -7,8 +7,9 @@ name: Deploy to GitHub Pages
 #
 # Every publishing branch carries this workflow so each deployment preserves all previews.
 #
-# The three revisions are verified side by side, their unit tests' files in parallel (a worker a core); a main
-# revision already verified and built is not verified again (its build kept by its commit).
+# The revisions are verified side by side. main's unit tests run on eight machines (the job « tests », a worker a core), beside
+# its checks and its build (« main »): the site is assembled once both have passed. A main revision already built is not built
+# again (its build kept by its commit).
 
 on:
   push:
@@ -44,7 +45,55 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # a pull request: types, lint, shaders, unit tests and the production build
+  # The unit suite, in parts of equal time (scripts/test-parts.ts, the times of docs/progress/verification/test-times.json), one a
+  # machine: 27 Dec 2026, on one alone 173 min of tests took 56 min before each deployment, its explorers waiting for each other.
+  # (a worker keeps memory from file to file: a part is an eighth of the suite, under the quarter the runner is known to hold —
+  # 23 Dec 2026, docs/E2E.md; a test's own budget 30 s, not bun's 5: the long flights' of 4–5 s alone took 6–10 s, the cores shared)
+  tests:
+    name: tests (${{ matrix.part }})
+    needs: snapshot
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.snapshot.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      # (a failure does not stop the others: one run says everything that is broken)
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # (main's exact revision; a pull request's merge)
+          ref: ${{ needs.snapshot.outputs.main || github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git lfs ls-files --long | cut -d' ' -f1 | sort > .lfs-ids
+      - uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-ids') }}
+          restore-keys: lfs-
+      - run: git lfs pull
+      - uses: oven-sh/setup-bun@v2
+        with:
+          # (the Bun of .bun-version — tests/bun-version.test.ts)
+          bun-version: 1.3.14
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/test-parts.ts ${{ matrix.part }}/8 --parallel --timeout 30000 --reporter=junit --reporter-outfile=junit-${{ matrix.part }}.xml
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-${{ matrix.part }}
+          path: junit-*.xml
+          if-no-files-found: ignore
+
+  # a pull request: types, lint, shaders and the production build (its unit tests: « tests »)
   verify:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -81,16 +130,8 @@ jobs:
       # against its TypeScript twin — both exit 0 without an adapter)
       - run: bun scripts/check-wgsl.ts
       - run: bun scripts/check-forest.ts --rays 2000
-      # (in four parts, one after the other, new workers each time: a worker keeps memory from file to file, and the whole suite at
-      # once passed the runner's — killed without a failed test, twice on 23 Dec 2026; measured, docs/E2E.md)
-      - run: for k in 1 2 3 4; do bun test --parallel --shard=$k/4 --timeout 30000 --reporter=junit --reporter-outfile=junit-$k.xml || exit 1; done
-      - name: A320 systems CPU budget after the parallel suite
+      - name: A320 systems CPU budget, alone on its machine
         run: A320_SYSTEMS_PERF=1 bun test tests/a320-systems.test.ts -t "6 000 frames"
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: junit
-          path: junit-*.xml
       - run: bun run build:pages
 
   # a push (or a manual run): the site assembled from both branches' heads, each verified exactly as
@@ -143,8 +184,8 @@ jobs:
           echo "test=$test_sha" >> "$GITHUB_OUTPUT"
           echo "ineptie=$ineptie_sha" >> "$GITHUB_OUTPUT"
 
-  # the exact main revision verified and built → the root. A revision verified and built before — a preview
-  # push, main unchanged — is not verified again: its build is kept by its commit (saved only once verified).
+  # the exact main revision checked and built → the root, its unit tests beside it (« tests »). A revision built before — a run
+  # started again, main unchanged — is not built again: its build is kept by its commit; its tests are run all the same.
   main:
     needs: snapshot
     runs-on: ubuntu-latest
@@ -186,19 +227,14 @@ jobs:
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - name: Verify and build the exact main revision
         if: steps.built.outputs.cache-hit != 'true'
-        # (the size and forest checks where the revision has them: a branch from before them builds without;
-        # the unit tests' files in parallel, a worker a core — a test's own budget 30 s, not bun's 5: the long
-        # flights' of 4–5 s alone took 6–10 s with the cores shared)
         run: |
           bun install --frozen-lockfile
           bun run typecheck
           bunx biome ci .
-          if [ -f scripts/check-repo-size.ts ]; then bun scripts/check-repo-size.ts --base HEAD^1; fi
+          bun scripts/check-repo-size.ts --base HEAD^1
           bun scripts/check-wgsl.ts
-          if [ -f scripts/check-forest.ts ]; then bun scripts/check-forest.ts --rays 2000; fi
-          # (in four parts, new workers each: the whole suite at once passed the runner's memory — 23 Dec 2026, see « verify »)
-          for k in 1 2 3 4; do bun test --parallel --shard=$k/4 --timeout 30000 --reporter=junit --reporter-outfile=junit-$k.xml || exit 1; done
-          # Measure the CPU budget after the parallel workers have finished.
+          bun scripts/check-forest.ts --rays 2000
+          # (a CPU budget, measured alone on its machine)
           A320_SYSTEMS_PERF=1 bun test tests/a320-systems.test.ts -t "6 000 frames"
           bun run build:pages
           tar -cf site-main.tar -C _site .
@@ -208,12 +244,6 @@ jobs:
       - if: steps.built.outputs.cache-hit != 'true'
         timeout-minutes: 6
         run: bun scripts/site-smoke.ts _site --timeout 240 --until renderer
-      - if: always() && steps.built.outputs.cache-hit != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: junit
-          path: junit-*.xml
-          if-no-files-found: ignore
       - if: steps.built.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
@@ -277,7 +307,7 @@ jobs:
           if [ -f scripts/check-repo-size.ts ]; then bun scripts/check-repo-size.ts --base HEAD^1; fi
           bun scripts/check-wgsl.ts
           if [ -f scripts/check-forest.ts ]; then bun scripts/check-forest.ts --rays 2000; fi
-          # (in four parts, new workers each: the whole suite at once passed the runner's memory — 23 Dec 2026, see « verify »)
+          # (in four parts, new workers each: the whole suite at once passed the runner's memory — 23 Dec 2026, see « tests »)
           for k in 1 2 3 4; do bun test --parallel --shard=$k/4 --timeout 30000 --reporter=junit --reporter-outfile=junit-$k.xml || exit 1; done
           # Measure the CPU budget after the parallel workers have finished.
           A320_SYSTEMS_PERF=1 bun test tests/a320-systems.test.ts -t "6 000 frames"
@@ -383,10 +413,10 @@ jobs:
 
   # The builds assembled: main at the root, both previews beside it.
   site:
-    needs: [snapshot, main, preview, ineptie]
+    needs: [snapshot, tests, main, preview, ineptie]
     # (main alone decides: a preview that fails its verification, or does not fit, is left out — never main's
     # deployment stopped by a side branch: audit 2026-11-10, QA-04)
-    if: always() && needs.main.result == 'success'
+    if: always() && needs.main.result == 'success' && needs.tests.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read

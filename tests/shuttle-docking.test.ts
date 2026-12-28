@@ -107,6 +107,34 @@ test("from under the station: turned over, round to the axis, docked at 3 cm/s, 
   expect(R.wall / 60).toBeLessThan(10);
 }, 120_000);
 
+test("undocked: straight out along the port's axis, its ring clear of the station's, to 30 m", () => {
+  const f = shuttleByIss([90, 0, 0]);
+  expect(f.dock(500).docked).toBe(true);
+  for (let i = 0; i < 60; i++) f.step(1 / 30);
+  expect(f.c.keepKey()).toMatch(/backing off 30 m/);
+  let aside = 0,
+    turned = 0,
+    k = 0;
+  for (; k < 30 * 200 && !(f.c.dockGeometry()!.range > 28); k++) {
+    f.step(1 / 30);
+    const g = f.c.dockGeometry()!;
+    if (g.range < 6) aside = Math.max(aside, g.lateral);
+    turned = Math.max(turned, g.angle);
+    if (process.env.TRACE && k % 60 === 0)
+      console.log(
+        k / 30,
+        g.range.toFixed(2),
+        g.lateral.toFixed(2),
+        g.angle.toFixed(2),
+        f.c.pilot.fired.force?.map((x) => x.toFixed(2)),
+        f.c.shuttleDapMode(),
+      );
+  }
+  expect(k / 30).toBeLessThan(150);
+  expect(aside).toBeLessThan(0.15);
+  expect(turned).toBeLessThan(1);
+}, 60_000);
+
 test("the whole rendezvous: from its orbit 340 km up to the latches, on its own engines", () => {
   const f = shuttleByIss([0, 0, 0], 100);
   const starts = fleetStart(f.t0, "shuttle");

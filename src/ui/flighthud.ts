@@ -24,7 +24,7 @@ import type { Settings, Target } from "../settings";
 import type { CameraController } from "../controls";
 import { AUTO_NAMES, HOLD_NAMES, type Auto, type Hold } from "../pilot";
 import { MOUNT_KEYS, MOUNTS, mountKeys, type Mount } from "../mounts";
-import { isAircraft, isSpacecraft, VESSEL_IDS, VESSELS, type VesselId } from "../vessels";
+import { isAircraft, isHeli, isSpacecraft, VESSEL_IDS, VESSELS, type VesselId } from "../vessels";
 import { DRONE_PRESET_IDS, type DronePresetId, presetOf } from "../drone/tuning";
 import { DRONE_PRESET_TEXT } from "./schema";
 import { fleet } from "../fleet";
@@ -1991,7 +1991,8 @@ export class FlightHud {
     this.root.classList.toggle("deck-shuttle", this.view === "bare" && this.s.vessel === "shuttle");
     // (the craft flown: the F-35's HUD without the rocket's panels — the target among the planets, the orbit's
     // potential, the attitude ball and its holds —: flighthud.css)
-    const jet = isAircraft(info.vessel) ? "jet" : "";
+    // (a helicopter: the same, its own figures on the symbology — hud/helihud.ts)
+    const jet = isAircraft(info.vessel) || isHeli(info.vessel) ? "jet" : "";
     // (the Ranger's nose radar on in the air — PLAN-RADAR-AAA, RD4's leftover —: its scope where the orbit's panel
     // stood, out of the space HUD: symbology.ts)
     const nose = !jet && info.radar?.name === "NOSE" && this.kind !== "space" && this.s.f35Radar !== false ? "nose" : "";
@@ -2000,6 +2001,7 @@ export class FlightHud {
       // (the key hints stand above the radar scope: menus.css)
       document.body.classList.toggle("jet-hud", !!(jet || nose));
     }
+    this.root.classList.toggle("heli", isHeli(info.vessel));
     this.lastTime = time;
     if (!this.start) this.start = { t: time, tau: info.properTime };
     this.record(info, time);
@@ -2008,7 +2010,7 @@ export class FlightHud {
     const local = this.ground.localPlace();
     if (local && !this.wasLocalGround) this.setMapTab("map");
     // (the F-35 in the air: the tactical map taken once by itself — the pilot's own choice kept after)
-    if (info.vessel === "f35" && !this.tacAuto && this.act.jetMap?.()) {
+    if ((info.vessel === "f35" || isHeli(info.vessel)) && !this.tacAuto && this.act.jetMap?.()) {
       this.tacAuto = true;
       if (this.mapTab !== "tac") this.setMapTab("tac");
     }

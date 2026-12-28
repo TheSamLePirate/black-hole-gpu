@@ -5,7 +5,7 @@
 // rolled level, the nose to a gentle climb, a safe speed —, the holds then left on.
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import { fleet } from "../fleet";
-import { isAircraft, isSpacecraft } from "../vessels";
+import { isAircraft, isHeli, isSpacecraft } from "../vessels";
 import { t } from "../i18n";
 import type { PilotInput } from "../pilot";
 import type { Settings } from "../settings";
@@ -54,6 +54,8 @@ function recoverStart(this: CameraController): string {
   // (spacecraft use spaceRecoverStart even in atmosphere; the A320 Airbus FBW protections, never F-35 jetModes: the arbiter's
   // table, controller/guidance.ts)
   if (isSpacecraft(fleet.active)) return this.spaceRecoverStart();
+  // (a helicopter: back to a still hover — controller/heliaids.ts)
+  if (isHeli(fleet.active)) return this.heliRecover();
   // (the flown drone: its own flight modes on its radio — Acro, Angle, Horizon —, no recovery of the aircraft's)
   if (!isAircraft(fleet.active)) return t("The drone flies by its radio's modes (Angle levels it): no stable-flight recovery");
   const no = this.guidanceRefusal("recover");

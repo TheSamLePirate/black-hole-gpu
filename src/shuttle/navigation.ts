@@ -81,6 +81,8 @@ export interface NavIn {
   blackout: boolean;
   /** its place known otherwise: on orbit, its state vector sent up by Houston; standing on the ground */
   known: boolean;
+  /** how far askew its inertial units are [°]: a tenth of a degree doubles their drift (none said: true) */
+  askew?: number;
   /** the runway it goes to: along and across its axis from the threshold, its length [m], the way it is landed [°]; null: none */
   runway: { along: number; across: number; len: number; hdg: number } | null;
 }
@@ -187,8 +189,9 @@ export function stepNav(N: NavState, W: NavWorld, i: NavIn) {
   const level = mls ? [0, MLS.tau] : N.gps ? [GPS.level, GPS.tau] : tacan ? [TACAN.level, TACAN.tau] : null;
   const airUp = i.mach < AIR.mach && ([0, 1] as const).some((s) => probeReads(N, W, s));
   const up = mls ? [0, MLS.tau] : N.gps ? [GPS.up, GPS.tau] : airUp ? [AIR.up, AIR.tau] : null;
+  const drift = 1 + Math.min((i.askew ?? 0) / 0.1, 9);
   const step = (a: 0 | 1 | 2, size: number, to: readonly number[] | null) => {
-    if (!to || size < to[0]!) return Math.min(Math.max(E[a] + DRIFT[a] * dt, -WORST), WORST);
+    if (!to || size < to[0]!) return Math.min(Math.max(E[a] + DRIFT[a] * drift * dt, -WORST), WORST);
     const want = size > 0 ? (E[a] / size) * to[0]! : 0;
     return want + (E[a] - want) * Math.exp(-dt / to[1]!);
   };

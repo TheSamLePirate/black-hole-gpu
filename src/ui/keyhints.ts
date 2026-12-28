@@ -116,8 +116,9 @@ const HINTS = {
     ],
     [`${key("KeyA", "A")} ${key("KeyD", "D")}`, { fr: "tourner sur place", en: "turn on the spot" }],
     [`${key("KeyU", "U")} · F7`, { fr: "décoller · se poser tout seul", en: "take off · land by itself" }],
-    [key("Quote", "'"), { fr: "pilote auto : cap, vitesse, altitude", en: "autopilot: heading, speed, height" }],
-    [`⇧${key("KeyM", "M")}`, { fr: "suivre le plan de vol", en: "fly the flight plan" }],
+    [key("KeyT", "T"), { fr: "stabiliser : à plat, arrêté, tenu", en: "steady: level, stopped, held" }],
+    ["Tab", { fr: "la roue : tout ce qu'il sait faire", en: "the wheel: everything it can do" }],
+    [`${key("Quote", "'")} · ⇧${key("KeyM", "M")}`, { fr: "pilote auto · plan de vol", en: "autopilot · flight plan" }],
     [key("KeyF", "F"), { fr: "aide au pilotage : quatre niveaux", en: "flying aid: four levels" }],
     [`⇧${key("KeyB", "B")} · ⇧${key("KeyF", "F")}`, { fr: "portes coulissantes · projecteur", en: "sliding doors · searchlight" }],
     hoist

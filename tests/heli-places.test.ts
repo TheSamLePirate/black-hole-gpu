@@ -108,8 +108,24 @@ describe("over the land", () => {
     expect([S.lost, S.on]).toEqual([null, "ground"]);
     expect(low).toBeLessThan(1);
   });
-  test("flown into a wall: lost, and what it struck is said", () => {
+  test("its protections on, a wall ahead: over it by itself, untouched", () => {
     const { run, api } = taken(LAND, () => GROUND);
+    build(there, [[-60, 10, 60, 30, 0, 60]]);
+    api.air({ lat: there.lat - 300 / M, lon: there.lon, h: GROUND + 30, hdg: 0, speed: 30 });
+    let acted = false,
+      most = 0;
+    until(run, 25, () => {
+      const N = api.state()!;
+      acted ||= N.shield;
+      most = Math.max(most, N.h - GROUND);
+      return !!N.lost || N.lat > there.lat + 80 / M;
+    });
+    expect([api.state()!.lost, acted]).toEqual([null, true]);
+    expect(most).toBeGreaterThan(62);
+  });
+  test("flown into a wall, its protections off: lost, and what it struck is said", () => {
+    const { run, api } = taken(LAND, () => GROUND);
+    run.s.heliProtect = false;
     build(there, [[-60, 10, 60, 30, 0, 60]]);
     api.air({ lat: there.lat - 200 / M, lon: there.lon, h: GROUND + 30, hdg: 0, speed: 30 });
     until(run, 20, () => !!api.state()!.lost);

@@ -24,6 +24,7 @@ import type { PilotInput } from "../pilot";
 import type { VesselId } from "../vessels";
 import type { CameraController } from "../controls";
 import { orbiterSafe, REACTANT_KWH } from "./orbiter";
+import { starSteer } from "./startrack";
 
 /** The systems' figures for the HUD and the tablet. */
 export interface SystemsInfo {
@@ -109,6 +110,7 @@ function systemsStep(this: CameraController, inp: PilotInput, dt: number) {
     if (consumables && !S.failures.some((q) => q.kind === "scrubber" && !q.fixed)) S.scrub = Math.max(0, S.scrub - sec / 86400);
     this.orbiterStep(S, sec);
     this.armFly(inp, sec);
+    if (sec > 0) starSteer(this, inp);
   }
   if (f) this.onPilotMessage?.(tf("Master caution: {0} — its checklist on the HUD and the tablet (Systems)", t(CHECKLISTS[f.kind].title)));
   const e = effectsOf(S);

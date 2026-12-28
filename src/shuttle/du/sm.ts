@@ -5,7 +5,7 @@
 
 import { APU, at, COOL, CRYO, cryoPress, freonFlow, HYD, type OrbiterState, type Power, smokeLights, waterFlow } from "../systems";
 
-export type SmPage = "sm" | "sm2" | "env" | "elec" | "cryo" | "apu" | "therm";
+export type SmPage = "sm" | "sm2" | "env" | "elec" | "cryo" | "apu" | "therm" | "pdrs" | "rms";
 export type Put = (c: number, r: number, s: string, bright?: boolean) => void;
 export const SM_TITLE: Record<SmPage, [string, string]> = {
   sm: ["2011/   /078", "SM SYS SUMM 1"],
@@ -15,6 +15,9 @@ export const SM_TITLE: Record<SmPage, [string, string]> = {
   cryo: ["2011/068/", "CRYO SYSTEM"],
   apu: ["2011/086/", "APU/HYD"],
   therm: ["2011/088/", "APU/ENVIRON THERM"],
+  // (the robot arm's: rms.ts)
+  pdrs: ["2011/094/", "PDRS CONTROL"],
+  rms: ["2011/   /169", "PDRS STATUS"],
 };
 
 const U = [0, 1, 2] as const;

@@ -46,6 +46,8 @@ import { G_PER_M, planVoyage } from "./camera/voyage";
 import { analyse as analyseCam, CamProbe, type CamAnalyseOptions } from "./camera/metrics";
 import { CharacterHud } from "./ui/characterhud";
 import { ArmCard } from "./ui/armcard";
+import { AutoStrip } from "./ui/autostrip";
+import { autoPlans } from "./controller/shuttleauto";
 import { PadCard } from "./ui/padcard";
 import { FootHud, type CompassMark } from "./ui/foothud";
 import { DroneOsd } from "./ui/drone-osd";
@@ -118,6 +120,7 @@ import { DeckPicker } from "./a320/deckpick";
 import { type DeckGame, deckCall, deckChanged, deckTip, deckWired } from "./a320/deckgame";
 import { lostOf } from "./shuttle/aborts";
 import { giveCrt } from "./shuttle/computers";
+import { alignItem } from "./controller/startrack";
 import { HeliDeck, type HeliDeckHost, heliTip } from "./heli/deck";
 import { Deck130, tip130 } from "./heli/deck130";
 import { ShuttleDeck } from "./shuttle/deck";
@@ -150,6 +153,8 @@ import { AIRPORT_MODE_LABEL } from "./ui/camerapanel";
 import { AirportUi } from "./ui/airportui";
 import { AirportAtc, type AtcLine, towerName } from "./traffic/atc";
 import { a320Wheel } from "./ui/a320wheel";
+import { heliWheel } from "./ui/heliwheel";
+import { heliTasks } from "./controller/helitask";
 import { VisualAssistDeck } from "./ui/visual-assist";
 import type { VisualAssistSnapshot } from "./ui/visual-assist-pure";
 import type { ZoneSources } from "./system/zones";
@@ -973,6 +978,7 @@ async function main() {
     (text) => panel.toast(text),
     (m) => setMount(m),
   );
+  const autoStrip = new AutoStrip(camera, (text) => panel.toast(text));
   const sceneryHitboxes = new SceneryHitboxes();
   /** the take recorder (take.ts): the replay's take, rendered afterwards as a video */
   const take = new Take();
@@ -3944,6 +3950,11 @@ async function main() {
   const coarse = matchMedia("(pointer: coarse)");
   const touchFlight = new TouchFlight({
     input: camera.touchInput,
+    // (a helicopter: the stick tilts it, the side buttons turn it; its lever sprung while its control system holds the height)
+    heli: () => {
+      const F = camera.flownHeli();
+      return F ? { sprung: F.afcs.mode === "gtc" } : null;
+    },
     throttle: () => camera.pilot.throttle,
     setThrottle: (t) => {
       if (camera.pilot.auto !== "none") pilotAuto(camera.pilot.auto); // taking the throttle ends the autopilot
@@ -4118,7 +4129,9 @@ async function main() {
     // (the tactical map — ui/jetmap.ts, PLAN-RADAR-AAA RD15: the craft over the Earth in its air, its trace, its path
     // ahead, its plan, the airfields, the picture)
     jetMap: () => {
-      if (!camera.piloting || !camera.airFlight.inAir) return null;
+      // (a helicopter: on the ground too — it goes where its map says)
+      const heli = camera.piloting ? camera.heliNow() : null;
+      if (!camera.piloting || !(camera.airFlight.inAir || heli)) return null;
       const g = camera.geoNow();
       if (!g) return null;
       const att = camera.attitudeNow() as { heading?: number };
@@ -4139,7 +4152,8 @@ async function main() {
         trailT: camera.trailT,
         // (W13e — the team and their targets: the map's lines, its track cards' buttons)
         team: camera.teamMembers().map((m) => ({ id: m.id, name: m.name, target: m.target?.target ?? null })),
-        route: N.route.wps.map((p, k) => ({ lat: p.lat, lon: p.lon, name: p.name, active: k === active })),
+        // (a helicopter flying itself: the place it goes to, or round)
+        route: heli?.to ?? N.route.wps.map((p, k) => ({ lat: p.lat, lon: p.lon, name: p.name, active: k === active })),
         // (the A320's taxi route left — controller/a320taxi.ts)
         taxi: camera.a320Taxi?.route?.pts.slice(camera.a320Taxi.cue?.i ?? 0),
         // (the approach engaged or chosen — PLAN-APPROCHES AP4; drawn as the player's setting asks, AP8)
@@ -5156,7 +5170,7 @@ async function main() {
       panel.toast(camera.pilot.precision ? t("Precision controls") : t("Normal controls"));
     },
     // (DS13: T on the drone its ALT HOLD switch — Betaflight's; the stability assist a spacecraft's)
-    sas: () => droneKey("althold") || pilotSas(),
+    sas: () => droneKey("althold") || heliKey("recover") || pilotSas(),
     roll: () => (jetOnly() ? undefined : pilotRoll()),
     resetShipView: () => {
       panel.toast(camera.resetShipView()); // (the camera back to the attach points)
@@ -5739,6 +5753,7 @@ async function main() {
       dump: () => panel.toast(camera.orbiterDump()),
       backup: (on) => panel.toast(camera.orbiterBackup(on)),
       give: (gpc, crt) => giveCrt(camera.orbiter.state.dps, gpc, crt),
+      align: (page, n, v) => alignItem(camera.orbiter.state, page, n, v),
       bayAt: () => renderer.shuttlePose?.bay ?? (camera.shuttleBay ? 1 : 0),
       burning: () => !!camera.ascent && camera.ascent.cut === null,
       locked: (k) => typeof camera.ascent?.held[k] === "number",
@@ -5755,6 +5770,7 @@ async function main() {
       arm: (side) => camera.shuttleProp.arm[side],
       setArm: (side, on) => panel.toast(camera.shuttleArm(side, on)),
       setEngines: (e) => panel.toast(camera.shuttleEngines(e)),
+      fwd: (o) => panel.toast(camera.shuttleFwd(o)),
       noYaw: () => camera.shuttleProp.noYaw,
       setNoYaw: (off) => panel.toast(camera.shuttleNoYaw(off)),
       dap: () => camera.shuttleProp.dap,
@@ -5769,6 +5785,7 @@ async function main() {
         const said = camera.armSwitch(id, v);
         if (said) panel.toast(said);
       },
+      item: (n, v) => camera.armItem(n, v),
     },
     tv: { source: (m) => camera.arm.tv[m], select: (m, s) => void camera.tvSelect(m + 1, s) },
     sight: { state: () => camera.arm.sight, look: (at) => sightKey(at) },
@@ -6590,11 +6607,20 @@ async function main() {
                 brake: camera.airBrake > 0,
                 chute: camera.shuttle.chute !== "stowed" && camera.shuttle.chute !== "gone",
                 ...(camera.shuttleReal()
-                  ? { prop: { engines: camera.shuttleProp.engines, dap: camera.shuttleProp.dap, mode: camera.shuttleDapMode() } }
+                  ? {
+                      prop: {
+                        engines: camera.shuttleProp.engines,
+                        dap: camera.shuttleProp.dap,
+                        mode: camera.shuttleDapMode(),
+                        fwd: camera.shuttleProp.fwd.dump,
+                      },
+                    }
                   : {}),
                 pad: camera.padNow(),
                 bail: !camera.ejection && !bailRefused(camera),
                 arm: camera.armInfo(),
+                itself: { plans: autoPlans(camera), now: camera.shuttleAutoNow() },
+                aligning: camera.orbiter.phase === "orbit" ? camera.orbiter.aligning || !!camera.orbiter.state.align?.turning : undefined,
               }
             : null,
         navLights: settings.navLights,
@@ -6646,10 +6672,16 @@ async function main() {
               : keyActions.airBrake(new KeyboardEvent("keydown")),
         shuttleEngines: (e) => say(camera.shuttleEngines(e)),
         shuttleDap: (b) => say(camera.shuttleDap(b)),
+        shuttleFwd: (on) => {
+          if (on && !camera.shuttleProp.fwd.arm) camera.shuttleFwd("arm");
+          say(camera.shuttleFwd(on ? "dump" : "off"));
+        },
         pad: (what, o) => say(camera.padDo(what, o)),
         bail: () => say(camera.eject()),
         arm: (what) => say(camera.armOrder(what)),
+        itself: (p) => say(camera.shuttleAutoSet(p)),
         armView: (m) => setMount(m),
+        align: () => say(camera.orbiterAlign()),
         systems: () => {
           if (!flightHud.mapView) flightHud.toggleMapView();
           tablet.setPage("systems");
@@ -6697,6 +6729,59 @@ async function main() {
         missionMap: () => missionMap.open(),
         ilsToggle: () => panel.toast(camera.ilsRun || camera.a320App ? (camera.ilsOff(), t("ILS approach off")) : camera.ilsStart()),
         hub: () => flightHub.open(),
+      },
+    );
+  };
+  /** The helicopters' wheel (PLAN-NAVETTE-HELICOPTERES H9 — ui/heliwheel.ts): each item the controller's own order, said. */
+  const heliWheelNow = (): WheelItem[] => {
+    const N = camera.heliNow();
+    if (!N) return spaceWheelNow();
+    const say = (m: string | null | undefined) => void (m && panel.toast(m));
+    const U = unitsFor(settings);
+    const g = camera.geoNow();
+    return heliWheel(
+      {
+        ...{ onGround: N.onGround, lost: !!N.lost, heading: N.heading, air: N.air, agl: N.agl, alt: g?.alt ?? N.h },
+        ...{ ap: N.ap, go: N.go, tour: !!N.tour, mode: N.mode, guard: N.guard },
+        ...{ plan: camera.nav.route.wps.length > 0, ship: !!camera.carriers?.length, armed: N.armed, floats: N.floats > 0 },
+        ...{ hoist: !!camera.flownHeli()?.K.hoist, line: N.line && { from: N.line.from, out: N.line.length > 1 }, search: N.search },
+        ...{ doors: N.doors[2]! > 0.5, engines: N.engines, landingLights: settings.landingLights },
+        failures: camera.heliRun ? Object.values(camera.heliRun.sys.failed).filter(Boolean).length : 0,
+        ...{ task: N.task && N.task.state === "flown" ? N.task.id : null, tasks: heliTasks() },
+        vessels: (["h145", "ec130", "f35", "a320", "drone"] as const).map((id) => ({ id, name: VESSELS[id].name })),
+        ...{ vessel: fleet.active, mapOpen: flightHud.mapView, room: !!netPanel.net?.room },
+        ...{ spd: U.fSpd, len: U.fAlt },
+      },
+      {
+        system: (a) => say(camera.heliSystem(a)),
+        ap: (ask) => say(camera.heliAp(ask)),
+        apOff: () => (camera.heliApOff(), say(t("Autopilot off"))),
+        tour: (o) => say(camera.heliTour(o)),
+        help: (m) => say(camera.heliHelp(m)),
+        line: (a, kind) => say(camera.heliLine(a, kind)),
+        arm: (on) => say(camera.heliSwitch("floats", on ? 1 : 0)),
+        lights: () => {
+          settings.landingLights = !settings.landingLights;
+          onSettingsChange(["landingLights"]);
+          refreshGui();
+        },
+        ack: () => void alarms.silence(),
+        task: (id) => (id ? heliTaskGo(id) : say(camera.heliTaskStop())),
+        challenges: () => challengePanel.open(),
+        vessel: (id) => {
+          settings.vessel = id;
+          refreshGui();
+          scheduleUrlSave();
+        },
+        map: () => flightHud.toggleMapView(),
+        route: () => routePanel.open(),
+        place: () => placePanel.open(),
+        hub: () => flightHub.open(),
+        hudKind: () => keyActions.hudKind(new KeyboardEvent("keydown")),
+        nextView: () => keyActions.mount(new KeyboardEvent("keydown")),
+        photo: openPhoto,
+        replay: (trailer) => replayOpen(trailer),
+        roomFleet: () => netPanel.openTab("fleet"),
       },
     );
   };
@@ -7196,6 +7281,7 @@ async function main() {
     if (flying() && fleet.active === "f35")
       return [...fireItems(), ...jetWheel(), fleetSector(), interceptSector(), pcdSector(), ejectSector()];
     if (flying() && fleet.active === "a320") return [...fireItems(), ...a320WheelNow(), fleetSector(), interceptSector(), tankerSector()];
+    if (flying() && isHeli(fleet.active)) return heliWheelNow();
     if (flying()) return spaceWheelNow();
     return [
       { label: { fr: "Vue", en: "View" }, key: "V", run: () => nextView(1) },
@@ -8146,7 +8232,9 @@ async function main() {
   const missionPlan = new MissionPlanPanel({ camera, toast: (s) => panel.toast(s), planner: () => openMissions() });
   /** ⇧O: the F-35's — or a craft flown as a plane in the air — flight plan; a spacecraft's mission plan */
   const openPlan = () =>
-    isAircraft(fleet.active) || (camera.jetFigures() && camera.airFlight.inAir) ? routePanel.open() : missionPlan.open();
+    isAircraft(fleet.active) || isHeli(fleet.active) || (camera.jetFigures() && camera.airFlight.inAir)
+      ? routePanel.open()
+      : missionPlan.open();
   // a flight prepared (ui/flighthub.ts): the F-35 at an airfield, its hour, its weather, its fuel, its plan
   const hubHost: HubHost = {
     tools,
@@ -13347,6 +13435,7 @@ async function main() {
       characterHud.update(now);
       padCard.update(now);
       armCard.update(now);
+      autoStrip.update(now);
       footHud.show(camera.character.active && !flightHud.mapView);
       footHud.update(now);
       sceneryHitboxes.update(

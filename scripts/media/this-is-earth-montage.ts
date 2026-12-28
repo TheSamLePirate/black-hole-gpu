@@ -10,6 +10,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { $ } from "bun";
 import { x265Hdr10Params } from "../../src/hdr10";
+import { mendFilter, oddFramesOf } from "./film-mend";
 import { type FilmSound, filmSound } from "./montage-sound";
 
 const args = process.argv.slice(2);
@@ -44,6 +45,8 @@ type Cut = {
   head?: number;
   capIn?: number;
   hold?: number;
+  /** its film's frames (from 1) shown as the one before: what film-mend.ts does not see — a sky in fine stripes, the Sun gone */
+  odd?: number[];
 }[];
 const EARTH_CUT: Cut = [
   { name: "alpes", title: "MASSIF DU MONT-BLANC", line: "France · Italie — l’aube sur la mer de nuages" },
@@ -162,11 +165,19 @@ const EDMUNDS_DOC_CUT: Cut = [
 const ATLANTIS_CUT: Cut = [
   { name: "pas-1", title: "KENNEDY, PAS DE TIR 39A", line: "Floride — un peu avant l’aube" },
   { name: "pas-2", title: "ATLANTIS", line: "L’une des cinq navettes qui ont volé dans l’espace, de 1981 à 2011" },
-  { name: "pas-3", title: "LE BRAS DE L’ÉQUIPAGE", line: "La dernière passerelle avant l’espace" },
-  { name: "pas-4", title: "À BORD", line: "Cinq calculateurs, et plus de mille interrupteurs", next: "fade" },
-  { name: "pas-5", title: "T – 6 SECONDES", line: "Les trois moteurs s’allument l’un après l’autre", next: "cut", capIn: 6.2 },
+  { name: "pas-3", title: "LE BRAS DE L’ÉQUIPAGE", line: "La dernière passerelle avant l’espace", head: 1 / 24 },
+  { name: "pas-4", title: "À BORD", line: "Cinq calculateurs, plus de deux mille commandes et affichages", next: "fade", head: 10 / 24 },
+  {
+    name: "pas-5",
+    title: "T – 6 SECONDES",
+    line: "Les trois moteurs s’allument l’un après l’autre",
+    next: "cut",
+    capIn: 5.3,
+    head: 22 / 24,
+    odd: [142],
+  },
   { name: "pas-6", title: "DÉCOLLAGE", line: "Deux mille tonnes quittent le sol", next: "cut", capIn: 2.2 },
-  { name: "pas-7", title: "", line: "", next: "cut" },
+  { name: "pas-7", title: "", line: "", next: "cut", head: 13 / 24 },
   { name: "pas-8", title: "MACH 1", line: "L’air se condense autour du réservoir", next: "fadeblack", capIn: 1.4 },
   { name: "montee-1", title: "DEUX MINUTES", line: "45 km d’altitude — les boosters ont brûlé mille tonnes de poudre", next: "cut" },
   { name: "montee-2", title: "", line: "" },
@@ -174,21 +185,28 @@ const ATLANTIS_CUT: Cut = [
   { name: "montee-4", title: "LE RÉSERVOIR", line: "La seule grande pièce qui ne revient jamais", next: "fadeblack" },
   { name: "hubble-1", title: "HUBBLE", line: "Mission STS-125, mai 2009 — la cinquième et dernière visite" },
   { name: "hubble-2", title: "LE BRAS ROBOTIQUE", line: "Quinze mètres, six articulations", next: "cut" },
-  { name: "hubble-3", title: "", line: "", next: "cut" },
+  { name: "hubble-3", title: "", line: "", next: "cut", head: 1 / 24 },
   { name: "hubble-4", title: "ONZE TONNES", line: "Déposées dans la soute, au centimètre près" },
   { name: "hubble-5", title: "", line: "", next: "cut" },
   { name: "hubble-6", title: "CINQ SORTIES DANS L’ESPACE", line: "Pour le réparer, une dernière fois", next: "fadeblack" },
   { name: "iss-1", title: "LA STATION SPATIALE", line: "Mission STS-135, juillet 2011 — le dernier vol d’une navette" },
   { name: "iss-2", title: "LE RETOURNEMENT", line: "Elle montre son bouclier : l’équipage de la station le photographie" },
   { name: "iss-3", title: "", line: "", next: "cut" },
-  { name: "iss-4", title: "", line: "", next: "cut" },
+  // (the Sun left out of 18 frames of 144 over the bay)
+  {
+    name: "iss-4",
+    title: "",
+    line: "",
+    next: "cut",
+    odd: [611, 619, 627, 628, 644, 647, 679, 699, 700, 703, 704, 708, 727, 728, 731, 732, 733, 741],
+  },
   { name: "iss-5", title: "LE CONTACT", line: "Trois centimètres par seconde" },
   { name: "iss-6", title: "AMARRÉE", line: "Deux vaisseaux, une seule orbite", next: "fadeblack" },
   { name: "rentree-1", title: "LA RENTRÉE", line: "Jusqu’à 1 650 °C sur le nez et les bords d’attaque" },
   { name: "rentree-2", title: "", line: "", next: "fade" },
-  { name: "rentree-3", title: "UN PLANEUR", line: "Sans moteur : une seule approche", next: "fade" },
+  { name: "rentree-3", title: "UN PLANEUR", line: "Sans moteur : une seule approche", next: "fade", head: 1 / 24 },
   { name: "piste-1", title: "KENNEDY", line: "21 juillet 2011, avant l’aube", next: "cut" },
-  { name: "piste-2", title: "", line: "", next: "cut" },
+  { name: "piste-2", title: "", line: "", next: "cut", head: 1 / 24 },
   { name: "piste-3", title: "", line: "", next: "fade" },
   { name: "piste-4", title: "ROUES ARRÊTÉES", line: "Après 135 vols, trente ans de navettes s’achèvent" },
   { name: "piste-5", title: "", line: "" },
@@ -197,9 +215,13 @@ type Film = {
   /** its sound: the game's under each shot, the music, the radio (none: a silent master, as the first films) */
   sound?: FilmSound;
   cut: Cut;
+  /** its shots' odd frames — one or two badly drawn, alone (film-mend.ts) — shown as the frame before them */
+  mend?: boolean;
   title: string;
   out: string;
   credits: string[];
+  /** how long its credits stay [s] (4.5) */
+  credS?: number;
   capY: number;
   /** a card after the last shot, before « Do you KERR ? » (big line, small line) */
   end?: [string, string];
@@ -282,8 +304,10 @@ const FILMS: Record<string, Film> = {
 };
 FILMS.atlantis = {
   cut: ATLANTIS_CUT,
+  mend: true,
   title: "ATLANTIS",
   out: "atlantis",
+  credS: 7.5,
   capY: 0,
   end: ["135 VOLS · 355 PERSONNES", "À la mémoire des équipages de Challenger et de Columbia"],
   titleSize: 120,
@@ -294,7 +318,7 @@ FILMS.atlantis = {
       { theme: "event-horizon", from: "hubble-1", to: "hubble-6", db: -7, fadeIn: 2, fadeOut: 3 },
       { theme: "docking", from: "iss-1", to: "iss-6", db: -8, fadeIn: 2, fadeOut: 3 },
       { theme: "endurance", from: "rentree-1", to: "piste-1", db: -10, at: 20, fadeIn: 3, fadeOut: 4 },
-      { theme: "orbit-drift", from: "piste-3", to: "piste-5", db: -6, fadeIn: 3, fadeOut: 14 },
+      { theme: "orbit-drift", from: "piste-3", to: "piste-5", db: -6, fadeIn: 3, fadeOut: 18 },
     ],
     radio: [
       { shot: "pas-4", at: 1.2, id: "capcom", text: "Atlantis, close and lock your visors. Have a great flight." },
@@ -330,7 +354,7 @@ const CAP_IN = 0.9; // a caption's appearance after its shot's start [s] (a shot
 const CAP_S = 3.6; // its length [s]
 
 // (the shots: which source film holds each, its frames — shots.json's first…last, 1-based)
-type Src = { dir: string; shots: { name: string; frames: number[] }[]; peak: number };
+type Src = { dir: string; shots: { name: string; frames: number[] }[]; peak: number; mend: string };
 const srcs: Src[] = [];
 /** a source's SDR film: an HDR film's preview, or the film itself */
 const sdrFile = (dir: string) => (existsSync(join(dir, "film-sdr-apercu.mp4")) ? "film-sdr-apercu.mp4" : "film.mp4");
@@ -339,7 +363,7 @@ for (const dir of SOURCES) {
   const cuts = await Bun.file(join(dir, "cuts.json")).json();
   for (const f of SDR_ONLY ? [sdrFile(dir)] : ["film-hdr.mp4", "film-sdr-apercu.mp4"])
     if (!existsSync(join(dir, f))) throw Error(`${dir}: ${f} missing`);
-  srcs.push({ dir, shots, peak: cuts.render?.hdr?.peakNits ?? 1000 });
+  srcs.push({ dir, shots, peak: cuts.render?.hdr?.peakNits ?? 1000, mend: "" });
 }
 const where = CUT.map((c) => {
   const s = srcs.findIndex((s) => s.shots.some((x) => x.name === c.name));
@@ -347,6 +371,15 @@ const where = CUT.map((c) => {
   const sh = srcs[s].shots.find((x) => x.name === c.name)!;
   return { src: s, a: sh.frames[0] - 1 + Math.round((c.head ?? 0) * FPS), b: sh.frames[2] - 1 - Math.round((c.tail ?? 0) * FPS), ...c };
 });
+if (FILM.mend)
+  await Promise.all(
+    srcs.map(async (s, i) => {
+      const said = where.filter((w) => w.src === i).flatMap((w) => w.odd ?? []);
+      const odd = [...new Set([...(await oddFramesOf(join(s.dir, sdrFile(s.dir)))), ...said.map((n) => n - 1)])].sort((a, b) => a - b);
+      s.mend = mendFilter(odd, FPS);
+      if (odd.length) console.log(`${s.dir.split("/").slice(-3)[0]}: frames mended ${odd.map((n) => n + 1).join(", ")}`);
+    }),
+  );
 
 // (the cards: a caption a shot; the title; the closing two. ImageMagick called with an argument array, not Bun's shell: its
 // escaping repeated part of a string holding an accented capital — « CCÉVENNES », « SAINT-JEAN-DE-VALSAINT-JEAN-DE-VALÉRISCL »)
@@ -486,7 +519,7 @@ const END_AT = showEnd + TAIL;
 const KERR_AT = FILM.end ? END_AT + END_S + 0.6 : showEnd + TAIL;
 const KERR_S = 4.2;
 const CRED_AT = KERR_AT + KERR_S + 0.3;
-const CRED_S = 4.5;
+const CRED_S = FILM.credS ?? 4.5;
 const TOTAL = CRED_AT + CRED_S + 0.5;
 const TITLE_AT = HEAD + 0.6;
 const TITLE_S = 4.2;
@@ -535,10 +568,11 @@ async function master(kind: "hdr" | "sdr") {
   for (const c of cards) inputs.push("-loop", "1", "-framerate", String(FPS), "-t", String(c.s), "-i", join(OUT, "cards", c.png));
   const g: string[] = [];
   // (each source split into its shots)
-  for (const [si] of srcs.entries()) {
+  for (const [si, s] of srcs.entries()) {
     const mine = where.map((w, i) => ({ w, i })).filter((x) => x.w.src === si);
+    if (!mine.length) continue;
     g.push(
-      `[${si}:v]format=${pix}${SDR_ONLY ? ",scale=1920:1080:flags=lanczos,setsar=1" : ""},split=${mine.length}${mine.map((x) => `[r${x.i}]`).join("")}`,
+      `[${si}:v]${s.mend ? `${s.mend},` : ""}format=${pix}${SDR_ONLY ? ",scale=1920:1080:flags=lanczos,setsar=1" : ""},split=${mine.length}${mine.map((x) => `[r${x.i}]`).join("")}`,
     );
     for (const { w, i } of mine)
       g.push(
@@ -566,7 +600,9 @@ async function master(kind: "hdr" | "sdr") {
     );
     g.push(`[v${k}][c${k}]overlay=eof_action=pass:format=auto[v${k + 1}]`);
   }
-  g.push(`[v${cards.length}]format=${pix},trim=duration=${TOTAL.toFixed(4)}[out]`);
+  g.push(
+    `[v${cards.length}]format=${pix}${kind === "sdr" ? ",setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709" : ""},trim=duration=${TOTAL.toFixed(4)}[out]`,
+  );
   const graph = join(OUT, `${kind}.filter`);
   await Bun.write(graph, g.join(";\n"));
   const out = join(OUT, kind === "hdr" ? `${FILM.out}-hdr10.mp4` : `${FILM.out}-sdr.mp4`);
@@ -617,8 +653,8 @@ async function master(kind: "hdr" | "sdr") {
   return out;
 }
 const which = SDR_ONLY ? "sdr" : process.env.TIE_ONLY;
-if (!which || which === "sdr") await master("sdr");
-if (!which || which === "hdr") await master("hdr");
+// (both at once: each spends most of its time laying the cards over, on one core — TIE_ONLY=none: the cards and the sound alone)
+await Promise.all((["sdr", "hdr"] as const).filter((k) => !which || which === k).map(master));
 await Bun.write(
   join(OUT, "chapitres.txt"),
   `${CUT.map((c, i) => (c.title ? `${new Date(starts[i] * 1000).toISOString().slice(14, 19)}  ${c.title} — ${c.line}\n` : "")).join("")}${FILM.end ? `${new Date(END_AT * 1000).toISOString().slice(14, 19)}  ${FILM.end.join(" — ")}\n` : ""}${new Date(KERR_AT * 1000).toISOString().slice(14, 19)}  Do you KERR ?\n`,

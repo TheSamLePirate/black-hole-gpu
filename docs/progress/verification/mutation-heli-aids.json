@@ -1,0 +1,42 @@
+{
+ "domain": "heli-aids",
+ "text": "the helicopters' aids: controller/heliaids.ts (heliRecover, heliHome, heliField, heliTour, tourOn, stripOn, shieldOn, heliHelp, helpOn, heliGuard), heli/nav.ts (keepClear, tourStep, glidesTo, stripCost, clearStrip), heli/afcs.ts fallen (its autorotation flown by itself)",
+ "date": "2026-12-27T20:12:13.687Z",
+ "commit": "da4f62a1c",
+ "dirty": false,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 77,
+ "killed": 75,
+ "score": 0.974,
+ "threshold": 0.9,
+ "verify": [
+  "bun test --bail tests/heli-aids.test.ts",
+  "env HELI_DEPTH=3 bun test --bail tests/verify/heli-explore.test.ts -t HELI-17"
+ ],
+ "equivalent": [
+  {
+   "id": "guard-disabled:controller/heliaids.ts:232:shieldOn:v < KEEP.from",
+   "file": "src/controller/heliaids.ts",
+   "line": 232,
+   "why": "keepClear asks nothing under that speed either: the guard only spares it the look at the ground"
+  }
+ ],
+ "survivors": [
+  {
+   "id": "guard-disabled:controller/heliaids.ts:251:heliHelp:!R || !this.flownHeli()",
+   "file": "src/controller/heliaids.ts",
+   "line": 251,
+   "op": "guard-disabled",
+   "before": "!R || !this.flownHeli()",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/afcs.ts:255:fallen:A.guide = null;",
+   "file": "src/heli/afcs.ts",
+   "line": 255,
+   "op": "statement-removed",
+   "before": "A.guide = null;",
+   "after": ";"
+  }
+ ]
+}

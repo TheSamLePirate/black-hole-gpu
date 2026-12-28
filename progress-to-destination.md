@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 10:30 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 01:15 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -38,7 +38,11 @@ qui bougent, projecteurs de nuit, compte à rebours ; le pas coûte 1,4 à 3,3 m
 boosters largués à 2 min, extinction à 8 min 25, réservoir largué, orbite à 3 km près. **Le décollage a son feu, sa fumée et son eau** : nuage volumique, colonne
 qui dérive au vent, flammes qui éclairent la fumée, le pas et la mer, de jour comme de nuit, pour 1,0 à 3,5 ms de GPU (M1 Max). **Il se regarde comme à la télévision** : vingt caméras sur l'horloge, le son en retard de son trajet,
 les anneaux de vapeur à Mach 1, les nuages éclairés par les flammes. **Un moteur perdu ne perd plus la navette** : retour à Kennedy avec demi-tour moteurs
-allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul tour de la Terre pour rentrer à White Sands, ou orbite basse, au choix du guidage ou de l'équipage ; ce retour se vole aussi à la main, sur l'anneau, jusqu'à la piste. **Deux non plus** : elle plane vers une piste de la côte, ou ses sept occupants sautent en parachute. Ses écrans suivent chaque phase, du compte à l'arrêt. **Elle s'amarre à l'ISS** : le tour complet sous la station, le contact à 3 cm/s, en automatique, à la main ou filmé. **Son bras prend Hubble** et le pose dans la soute, en automatique ou à la main. Sa mécanique s'entend, sa rentrée rougeoie au nez et aux bords d'attaque. **Elle s'apprend en cinq leçons et se joue en cinq missions. Elle part de Kennedy, s'amarre à l'ISS et rentre se poser, en un seul vol.** Vue de dehors, elle ne coûte pas plus que l'A320. Plus aucun fichier GPL v3. Plan : [navette puis hélicoptères](docs/PLAN-NAVETTE-HELICOPTERES.md).
+allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul tour de la Terre pour rentrer à White Sands, ou orbite basse, au choix du guidage ou de l'équipage ; ce retour se vole aussi à la main, sur l'anneau, jusqu'à la piste. **Deux non plus** : elle plane vers une piste de la côte, ou ses sept occupants sautent en parachute. Ses écrans suivent chaque phase, du compte à l'arrêt. **Elle fait tout en un choix** (roue › Tout automatique) : en orbite, à l'ISS, Hubble, retour sur une piste. **Elle s'amarre à l'ISS** : le tour complet sous la station, le contact à 3 cm/s, en automatique, à la main ou filmé. **Son bras prend Hubble** et le pose dans la soute, en automatique ou à la main. Sa mécanique s'entend, sa rentrée rougeoie au nez et aux bords d'attaque. **Elle s'apprend en cinq leçons et se joue en cinq missions. Elle part de Kennedy, s'amarre à l'ISS et rentre se poser, en un seul vol.** Vue de dehors, elle ne coûte pas plus que l'A320. Plus aucun fichier GPL v3. Plan : [navette puis hélicoptères](docs/PLAN-NAVETTE-HELICOPTERES.md).
+
+**« ATLANTIS », le film (27 déc.)** — le documentaire de la navette est monté : 4 min 08, 31 plans, du pas de tir à l'arrêt, en HDR10 et en SDR, avec sa musique, sa radio et ses chiffres
+sourcés à la NASA. L'exposition d'un film suit maintenant le temps du film, et les images mal dessinées sont trouvées et remplacées au montage. Deux défauts du jeu vus au passage et non
+corrigés alors (ils le sont depuis 15:40 UTC, après le rendu) : le Soleil qui clignote dans la soute près de l'ISS, le ciel à moitié dessiné sur quelques images du lancement à l'aube. Mode d'emploi : [VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §14.
 
 **Hélicoptère H145 (27 déc.)** — son poste est complet : trois écrans, deux navigateurs tactiles, 182 commandes qui agissent, le relief coloré par la hauteur ; il
 décolle, suit un plan de vol au-dessus du relief et se pose tout seul. Il se pilote : physique du rotor tenue aux chiffres d'Airbus et de l'EASA, quatre
@@ -46,11 +50,12 @@ niveaux d'aide, stationnaire tenu à moins de 60 cm dans le jeu, croisière, vir
 alertes. **Il travaille (H5)** : caisse au crochet, sauveteur au treuil, douze pannes, un projecteur qui éclaire le vrai sol la nuit, comme désormais les phares de l'A320 et du F-35.
 Cours : [VOL-HELICOPTERES](docs/VOL-HELICOPTERES.md). **Il se pose partout (H6)** : toits, pont d'un porte-avions en route, eau avec ses flotteurs ; arbres, murs et navires cassent son rotor.
 **Il a son école et ses secours (H7)** : cinq leçons, puis un alpiniste sur la Mer de Glace, un naufragé au large de Porquerolles, une randonneuse de nuit dans les calanques,
-treuillés et ramenés, notés sur 100.
+treuillés et ramenés, notés sur 100. **Il est facile (H9)** : une roue à lui, T pour le stabiliser, retour, aérodrome et tour d'un lieu en un choix, le relief évité tout seul,
+et l'atterrissage sans moteurs volé par l'appareil lui-même.
 
-**Hélicoptère EC130 (27 déc., H8 ; mode speed depuis 12:50 UTC, décision de Sam)** — le second hélicoptère, de tourisme, à une turbine et un rotor qui tourne dans l'autre sens. Il vole sur la physique du H145, sans une
+**Hélicoptère EC130 (27 déc., H8 ; mode speed depuis 11:50 UTC, décision de Sam)** — le second hélicoptère, de tourisme, à une turbine et un rotor qui tourne dans l'autre sens. Il vole sur la physique du H145, sans une
 ligne dupliquée ; son poste est à gauche : sept cadrans à aiguilles, tableau d'alarmes, VEMD, navigateur, radio, transpondeur, disjoncteurs, 122 commandes. L'école se vole avec lui ;
-les secours prennent le H145, pour son treuil. Les deux hélicoptères partagent leurs programmes graphiques et leurs outils de fabrication. Coût lu à chaud seulement.
+les secours prennent le H145, pour son treuil. Les deux hélicoptères partagent leurs programmes graphiques et leurs outils de fabrication. Au frais, ils coûtent comme l'A320 : 8 à 9,5 ms par image (M1 Max).
 
 **Image (27 déc. au soir, ce Mac M1, branche `agx-materiaux`)** — les nuits HDR ont le même noir que les nuits SDR (AgX raccordé, choix de Sam) ; la peinture de piste brille dans les phares ;
 les reflets du Soleil sur les coques sont continus ; aluminium, acier et or ont leurs couleurs mesurées. Les rebonds colorés dans les creux se voient à peine. [Planche](docs/progress/materiaux-2026-12-27/planche.jpg).
@@ -375,6 +380,36 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites : le biais de page vaut 2,5 à 3,5 ms, bien plus que l'écart mesuré ; M1 Max et PC non mesurés.
 - Suite : fusion avec `origin/main`.
 
+### 2026-12-28 01:15 UTC — 60 images/s près de l'ISS et de Hubble : la règle « machine chaude » se trompait (§8)
+
+- Contribution à la destination : les 60 images/s du M1 Max (§8), pour tout le jeu.
+- Diagnostic : la règle du 24 décembre (30 images régulières quand la puce ralentit) lit la vitesse de la puce sur une passe fixe. Or une puce froide ralentit d'elle-même
+  quand la vue est légère, et cette mesure restait en mémoire quand la passe ne tournait plus : la première vue plus lourde passait à 30 images/s pour 90 s au moins.
+- Réalisé : `src/quality/cadence.ts` relit la vitesse de la puce à partir du moment où l'image est en retard, et oublie une mesure de plus de 1,5 s.
+- Preuves (mesuré, M1 Max, `probes/shuttle-rate`) : ISS au poste arrière et Hubble 30 → 60 images/s, ISS dehors 56 → 60, orbite 60 ; `tests/cadence.test.ts` (l'ancien
+  code échoue ; les vols du 24 décembre et une puce qui chauffe passent toujours à 30).
+- Limites / transitions restantes : le pas de tir est à 50 images/s à froid, 30 une fois la puce vraiment chaude ; la navette et le pas n'y pèsent que 2,2 ms sur 25,4, le décor
+  5,7, le sol et la mer l'essentiel : c'est le chantier du sol (§8), pas celui de la navette. kerr-mini non remesuré (la règle ne vaut que pour une limite à 60).
+
+### 2026-12-28 00:05 UTC — F-35 : le puits de la soufflante ne sort plus du fuselage ; plan navette et hélicoptères terminé (§19)
+
+- Contribution à la destination : des appareils justes de près (§19).
+- Diagnostic (défaut vu par Sam) : derrière la verrière, un volet noir dressé. Le puits de la soufflante, un cylindre au niveau du dos, dépassait de 45 cm là où le
+  fuselage descend. Portes ouvertes, on voyait aussi le sol à travers l'avion par les deux entrées d'air auxiliaires.
+- Réalisé : `scripts/build-f35.py` (le bord du puits suit la peau, un fond sous les entrées d'air), `assets/f35/f35.bin` reconstruit ; le reste du modèle est identique
+  au bit près, hors les pistes du train (bruit d'arrondi).
+- Preuves : `tests/f35-hull.test.ts` (l'ancien modèle échoue de 45 cm) ; vu dans le jeu, portes fermées et ouvertes (M1 Max, `docs/progress/f35/puits-soufflante.jpg`).
+- Aussi : le bras de la navette, mutation 161/169 (95,3 %) ; [PLAN-NAVETTE-HELICOPTERES](docs/PLAN-NAVETTE-HELICOPTERES.md) clos, ses limites en tête.
+
+### 2026-12-27 23:45 UTC — Correctif urgent : la vue « autour » d'un appareil plantait la page près du sol (§19)
+
+- Contribution à la destination : un jeu qui ne s'arrête pas.
+- Diagnostic : N37 (`c50fbfb5b`, en ligne) plaçait l'œil au-dessus du sol en demandant la pose de l'appareil, qui demande elle-même la place de la vue : un appel sans
+  fin dès que rien ne secoue la vue (F-35, vol calme, vol tenu). Vu en regardant le F-35 ; les e2e de la navette ne le voyaient pas, son vol secoue la vue.
+- Réalisé : `src/controller/piloting.ts` `eyeOverGround` lit la pose dessinée à l'image d'avant.
+- Preuves : `tests/view-over-ground.test.ts`, cinq appareils (Ranger, Lander, navette, F-35, A320), qui plantent tous avec l'ancien code ; vu dans le jeu avec le F-35 (M1 Max).
+- Limites / transitions restantes : poussé avec `KERR_SKIP_PROOFS=1` pour ne pas laisser le défaut en ligne ; les explorateurs touchés passent dans la CI et ici juste après.
+
 ### 2026-12-27 23:24 UTC — Le Soleil rond, sans barres ni rayons, sur Terre et dans l'espace (§8, §19)
 
 - Contribution à la destination : stabilité et justesse de l'image (§19) ; défaut ancien signalé par Sam.
@@ -387,6 +422,36 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : sonde `probes/sun-disc`, A/B contre `66c4c6487` sur ce Mac (Apple M1, profil neutre) : chiffres et images dans [soleil-2026-12-28](docs/progress/soleil-2026-12-28/README.md). Test unitaire de la règle de la couronne.
 - Limites : autres machines et sortie HDR **non vérifiées** ici (coût : l'entrée suivante). Une petite lune ou planète de quelques pixels peut encore paraître en carré quand la vue bouge.
 - Suite : décider avec Sam de la fusion avec `origin/main` ; étendre le dessin propre aux petites lunes.
+
+### 2026-12-27 22:55 UTC — Du pas de tir à l'ISS et retour, regardé en deux choix : trois défauts que les tests sans image ne voyaient pas (N37) (§7, §19)
+
+- Contribution à la destination : le parcours complet (§19) joué et regardé d'un bout à l'autre, sans une touche entre deux choix.
+- Réalisé : nouvel e2e `shuttle-auto-flight` (une image par étape). Il a trouvé, puis vu corrigés :
+  - la navette désamarrée partait en biais et se coinçait contre la station : elle recule droit dans l'axe du port, doucement puis plus vite, en tournant avec
+    la station (`src/controller/stationkeep.ts` `backOff`, `src/controller/shuttleprop.ts` `shuttleRound`) — 13 cm d'écart au lieu de 1 m ;
+  - l'atterrissage se voyait de sous la piste, à l'envers : la vue gardait l'angle de la fin de la montée, 140 m sous le ventre. Une vue « autour » ne passe plus
+    jamais sous le sol, pour tous les appareils (`src/controller/piloting.ts` `eyeOverGround`, à 2,5 m au moins) ; dans l'air ou au sol, elle ne vise plus un objet de
+    l'espace (`awayFromAir`) ; et la caméra revient d'elle-même derrière la navette au début du retour ;
+  - neuf minutes de compte à attendre : le programme le reprend à T−2 min 35 sur la fenêtre (`src/controller/launchpad.ts`, `padDo("station", { from })`) — décollage
+    à 3 min 18 du choix au lieu de 9 min 43.
+- Aussi : `--help` de `scripts/mutate.ts` et de `scripts/explore.ts` dit l'usage au lieu de tout lancer.
+- Preuves : `tests/shuttle-docking.test.ts` (recul dans l'axe), `tests/shuttle-auto.test.ts` (les deux choix, compte, recul, caméra), `tests/shuttle-mission.test.ts` (compte
+  repris à 155 s), PAD-11 ; e2e `shuttle-auto-flight` sur le M1 Max.
+- Limites / transitions restantes : vus d'orbite la nuit, les petits nuages font un grain gris (`docs/PROBLEMES-A-REGLER.md`) ; elle se pose sur la première piste possible.
+- Suite : les domaines de mutation encore sous 90 % (appareils, combat, salons).
+
+### 2026-12-27 21:45 UTC — Le bras et Hubble : la main dégagée avant tout mouvement ; la CI de N35 réparée (§7, §19)
+
+- Contribution à la destination : une mécanique qui tient quand le joueur et le programme se passent la main (§19) ; `main` déployable.
+- Diagnostic : la CI de N35 (`723a07b62`) a échoué sur `shuttle-arm-explore`, rien n'a été mis en ligne. Deux causes : Hubble pris puis relâché par le joueur, le programme
+  « Hubble en soute » partait pendant que les câbles de la main s'ouvraient encore et poussait le bras 20 cm dans le télescope (ARM-2) ; un parcours de l'explorateur
+  volait toute la rentrée (445 s, au-delà de sa limite).
+- Réalisé : `src/shuttle/armdrive.ts` (`atPin` ; prise, pose et mise en place refusées tant que la main s'ouvre ; « relâcher » recule la main d'un Hubble déjà libre),
+  `src/controller/arm.ts` (ni approche ni départ la main sur l'ergot, avec la raison dite), `src/controller/shuttleauto.ts` (`clears` : le programme attend puis dégage la main).
+  Les quatre jets de la vidange avant sont maintenant dessinés et s'entendent : ils ne l'étaient pas, leurs poussées s'annulant (`src/controller/shuttleprop.ts`).
+- Preuves : `tests/shuttle-auto.test.ts` (le passage de main rejoué), `tests/shuttle-auto-stages.test.ts`, `shuttle-arm-explore` ; e2e `shuttle-auto` 3 sur 3 (M1 Max), les
+  jets vus sur l'image.
+- Suite : les domaines de mutation encore sous 90 % (appareils, combat, salons).
 
 ### 2026-12-27 21:22 UTC — AgX raccordé dans le jeu ; piste qui renvoie les phares, reflets, creux et métaux (§8, §19)
 
@@ -412,6 +477,31 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Décision de Sam (27 déc.) : l'or du JWST reste à sa couleur mesurée.
 - Suite : le regard de Sam sur un écran HDR.
 
+### 2026-12-27 21:15 UTC — La vidange des propulseurs avant, la roue de la navette allégée (N36) (§7, §19)
+
+- Contribution à la destination : un poste dont les commandes agissent, une physique de masse à sa place, une interface lisible (§19).
+- Réalisé : `src/controller/shuttleprop.ts` (`shuttleFwd`, lignes 35 à 37 de la page DEORB MNVR), `src/fleet.ts` (le réservoir avant pèse à sa vraie place),
+  la roue (Propulsion, Pas de tir et Bras robotique sous « Navette » : 13 secteurs au lieu de 15 en orbite), TARS `forwardDump`, FR et EN.
+- Preuves : `tests/shuttle-prop-flight.test.ts` (5,6 kg/s, aucun mouvement, centre de gravité 15 à 30 cm en arrière, arrêt à sec), `tests/shuttle-deck.test.ts`,
+  `tests/spacepad.test.ts`, DCK-9 dans `shuttle-dock-explore` avec son témoin. Source : manuel d'équipage de la NASA (OI-28), chapitre des propulseurs.
+- Limites / transitions restantes : le mécanicien de bord ne vide pas de lui-même, le manuel ne le demande que si le centrage l'exige.
+- Suite : les domaines de mutation encore sous 90 % (appareils, combat, salons).
+
+### 2026-12-27 20:20 UTC — La navette, tout automatique en un choix (N35) (§7, §19)
+
+- Contribution à la destination : l'expérience complète (§19) — la mission la plus longue du jeu accessible sans rien savoir du pilotage — par les mêmes
+  ordres que l'équipage, `__bh` et TARS : aucune loi de vol nouvelle, un enchaîneur qui lit l'état du vol.
+- Réalisé : `src/controller/shuttleauto.ts` (cinq programmes : en orbite, à l'ISS, Hubble en soute, Hubble relâché, retour et atterrissage), la roue (« Tout
+  automatique », premier secteur), un bandeau (`src/ui/autostrip.ts`), l'ordre « s'éloigner de Hubble » du bras (`src/controller/arm.ts`), `__bh.game.auto`,
+  TARS `shuttle_by_itself`, FR et EN.
+- Preuves : `tests/shuttle-auto.test.ts` sur le vrai contrôleur : d'une piste d'Edwards aux crochets de l'ISS, puis de l'ISS à l'arrêt sur une piste, en deux
+  choix ; Hubble pris, relâché, laissé à plus de 35 m, la rentrée engagée. `tests/shuttle-auto-stages.test.ts` (chaque étape, chaque refus), ARM-8 dans
+  `shuttle-arm-explore` avec son témoin, domaine de mutation `shuttle-auto` (score : `docs/progress/verification/mutation-shuttle-auto.json`). Ces preuves ont trouvé deux défauts, corrigés :
+  un rebond sur la piste pris pour une reprise en main, un ordre du joueur au bras défait par le programme ; e2e `shuttle-auto` 2 sur 2 dans le jeu (M1 Max).
+- Limites / transitions restantes : le programme « à l'ISS » est volé en test, pas filmé de bout en bout dans le jeu par cet enchaîneur ; il se pose sur la première piste
+  possible, pas toujours en Amérique ; la roue de la navette a quinze secteurs, c'est beaucoup.
+- Suite : la vidange des propulseurs avant, le bras qui fléchit, les domaines de mutation encore sous 90 % (appareils, combat, salons, gardes).
+
 ### 2026-12-27 20:13 UTC — Courbe de tons : deux candidates à l'essai, Sam choisit (§8, §19)
 
 - Contribution à la destination : une même image sur un écran SDR et sur un écran HDR (§19) ; idée venue de la lecture de Filament (GT7).
@@ -424,6 +514,50 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   `scripts/media/hdr-grade.ts` défait `hdrMap` : si l'HDR change, il ne vaut plus que pour les films déjà tournés.
 - Suite : le choix de Sam ; au lot suivant, la courbe retenue devient celle du jeu, l'autre et le levier partent.
 
+### 2026-12-27 19:55 UTC — Les hélicoptères faciles à piloter (H9) ; la navette se recale sur les étoiles (N34) (§7, §19)
+
+- Contribution à la destination : l'expérience complète (§19) — un appareil difficile que chacun peut piloter — et des lois de vol à leur place :
+  le contrôleur décide, l'affichage et la roue lisent.
+- Réalisé :
+  - **H9** (`src/controller/heliaids.ts`, `src/heli/{nav,afcs}.ts`, `src/ui/heliwheel.ts`, `src/ui/hud/helihud.ts`) : une roue et un affichage à eux ; T
+    stabilise ; retour au départ, aérodrome le plus proche, tour d'un lieu ; relief, arbres et bâtiments dégagés pendant qu'on pilote ; autorotation volée
+    et posée toute seule vers la bande la plus dégagée à portée ; carte tactique ; deux réglages (`heliAssist`, `heliProtect`) ; `__bh.heli`, TARS, FR et EN.
+  - **Deux défauts d'avant corrigés** : repasser en stationnaire tenu en plein piqué gardait le nez en bas jusqu'au sol ; sur un écran tactile, le levier ne
+    faisait ni monter ni descendre un hélicoptère. Sur tablette, la carte et les crédits couvraient aussi le levier et un bouton, pour tous les appareils.
+  - **N34** (`src/shuttle/alignment.ts`, `src/controller/startrack.ts`, `src/shuttle/du/{align,rms}.ts`) : la plate-forme dérive et se recale sur deux
+    étoiles ; le bras va au point tapé ; le vent porte les parachutes ; quatre pages de calculateur (SPEC 21, 22, 94, 169).
+- Preuves : `tests/heli-*.test.ts` ; HELI-17 (226 états, 1 365 transitions) et ses deux témoins ; domaine de mutation `heli-aids`, 75 défauts semés sur 77 vus (97,4 % ;
+  `docs/progress/verification/`) ; e2e `heli-aids` 4 sur 4 dans le jeu à Kennedy (M1 Max) : moteurs coupés à 330 m au-dessus des bois, revenu seul se poser sur la piste ou le
+  long d'elle à 1,2–1,5 m/s, quatre fois sur quatre. Autorotation tirée au sort : 36 cas sur 36 posés entiers.
+- Limites / transitions restantes : moteurs coupés sans vitesse entre 20 et 150 m, l'appareil est perdu (zone interdite des vrais) ; dans un bois sans clairière à portée,
+  il finit dans les arbres. La recherche de terrain lit les arbres par morceaux (tout d'un coup : 21 ms sur M1 Max dans un bois ; par morceaux : non mesuré). iPad réel : non essayé, l'écran
+  tactile est émulé par Chrome.
+- Suite : les mêmes entrées en un choix pour la navette (du pas de tir à l'orbite, à l'ISS, retour et atterrissage).
+
+### 2026-12-27 17:40 UTC — Les preuves plus vite : la CI sur huit machines, le grand explorateur du vol en quatre processus, le banc de mutation par lignes
+
+- Contribution à la destination : la méthode (VERIFICATION-FORMELLE), pas le rendu : les mêmes preuves, moins d'attente avant chaque mise
+  en ligne.
+- Réalisé :
+  - **CI** (`.github/workflows/pages.yml`, `scripts/test-parts.ts`) : les tests unitaires, 173 min de travail sur une seule machine à
+    4 cœurs, partagés en huit parts de même durée, une par machine ; le site attend les huit et la construction.
+  - **`flight-explore`** (`tests/verify/flight-explore-parts.ts`) : ses mondes, ses vols jusqu'au bout et ses sondes répartis entre
+    quatre processus, leurs causes et leurs arêtes réunies puis jugées comme avant.
+  - **Banc de mutation** (`scripts/mutate.ts`, domaine `heli`) : un mutant ne lance que les tests qui passent par sa ligne, les plus
+    courts d'abord ; `--survivors` ne rejuge que les survivants après des tests ajoutés.
+  - 34 tests des petits ordres des hélicoptères (`tests/heli-orders.test.ts`), écrits sur les survivants du banc.
+- Preuves : `flight-explore` seul sur le M1 Max : 141 s, contre 775 s parmi les autres au dernier passage ; 598/598 arêtes, 689 pas distincts,
+  aucune cause nouvelle, comme avant. Banc : partie 1 de `heli`, 206 verdicts sur 206 identiques à l'ancien, 20 min au lieu de 25, dont
+  8 passées sur un mutant qui boucle sans fin (arrêté depuis au temps de son test). Le run 52132394882 avait échoué sur les 30 min de
+  `flight-explore`, rien trouvé.
+- Score de `heli` (18:58 à Paris) : **771 défauts vus sur 822, 93,8 %** (seuil 90 % ; 76,2 % au dernier score complet, sur 345 mutants d'un code
+  plus ancien). Les parties 1 à 3 viennent de l'ancien banc ; leurs survivants et la partie 4 rejugés par le nouveau, les nouveaux
+  tests compris : 323 mutants en 25 min 34, pendant que `flight-explore` passait deux fois à côté.
+- Limites : les autres domaines du banc gardent l'ancienne manière.
+- CI mesurée (run 52148266666, `317da47d2`) : **17 min 04 de l'envoi au site publié** (les tests 7 à 14 min selon la machine), contre
+  65 min pour le run 52120260015 une fois sorti de la file ; les 1 725 fichiers de tests passés, chacun une fois. Les durées des fichiers reprises de ce run.
+- Suite : marquer `covered` les autres domaines longs du banc, leurs verdicts comparés d'abord.
+
 ### 2026-12-27 17:14 UTC — « Atlantis, la nuit » : un film du lancement vu de la mer (§19)
 
 - Contribution à la destination : l’expérience montrée (§19) — le lancement de nuit, ses reflets et ses nuages éclairés, en film ; trois limites du rendu relevées.
@@ -435,14 +569,53 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   4,19 Mpx, les ombres plus grises en HDR qu’en SDR (carnet `qualite-image`).
 - Suite : la même vue peut servir au film documentaire « ATLANTIS ».
 
-### 2026-12-27 12:40 UTC — D'un hélicoptère à l'autre en vol, pour de vrai ; l'exposition des lancements ; les pilotes du H145 (§7, §19)
+### 2026-12-27 15:40 UTC — Le Soleil d'une orbite, l'horizon qui clignote, la première image d'une coupe ; les hélicoptères au frais (§7, §8, §19)
+
+- **Contribution à la destination** : une image stable d'un instant à l'autre (§7, §19) ; les deux hélicoptères mesurés dans les règles (§8).
+- **Réalisé** — les défauts que le film de la navette avait montrés, et ce que les essais ont trouvé en chemin :
+  - **Le Soleil manquait sur une partie des images en orbite et sur la Lune** : le ciel y est tracé un rayon tous les 4 à 8 pixels, le disque passe entre deux. Il a son propre dessin
+    dès que les rayons sont espacés (`renderer.ts` `dispatchTrace`, `sparseDiscs` ; `main.ts` `skyDiscsNow`), comme près du sol.
+  - **Une bande sombre clignotait au-dessus de l'horizon** : un rayon du ciel tombé sur la mer lointaine colorait seize rangées de ciel (`trace.wgsl` `main`, `post.wgsl` `resolve`).
+  - **La première image après une coupe cachait des objets derrière le sol de la vue d'avant** : ce que l'image en cours vient de tracer n'est plus jamais compté comme périmé
+    (`writeResolve`). C'est aussi la cause, restée inconnue depuis octobre, des pixels « périmés » de l'horizon ([HORIZON-FLICKER](docs/progress/HORIZON-FLICKER.md)).
+  - **Les étincelles sous les tuyères sont orange avec leur halo** à toute échelle de rendu ; à celle par défaut (0,75) elles étaient blanches.
+  - **Hélicoptères** : en montée haute ou lourde, le pilote automatique tirait le levier plus que la turbine ne donne : le rotor de l'EC130 restait à 90 %, alarme allumée, plus de 30 s.
+    Le levier attend maintenant les tours (`afcs.ts`). Le décollage est progressif : touche lâchée, l'appareil s'arrête à un mètre et demi au plus, deux avant.
+- **Preuves** (M1 Max) : sonde `shuttle-sun`, avec son témoin : Soleil absent de 16 à 24 images sur 48 sans la correction, d'aucune avec, taille constante à 20 % près, en orbite et sur la Lune ;
+  sonde `sky-horizon` : 19 images sur 64 touchées avant, 0 après ; part d'image fausse après une coupe 2,2 % → 0,4 %. Coût mesuré du Soleil : 0 en orbite, +0,07 ms sur la Lune. Hélicoptères :
+  aucune alarme de rotor de 500 à 4 500 m, 2 à 45 m/s, deux masses (`heli-ec130.test.ts`) ; e2e `heli-ec130` 6 sur 6, `heli` 6 sur 6, `heli-work` 3 sur 3 ; coût au frais 8,0 à 9,5 ms par image
+  contre 8,9 à 10,2 pour l'A320. Planche : [n33](docs/progress/navette/n33-ciel-soleil-etincelles.jpg).
+- **Limites** : le film « ATLANTIS » garde ces défauts, masqués au montage ; il n'a pas été refait. Coût de la correction de l'horizon non mesuré. Rien de ce lot n'a été mesuré sur kerr-mini.
+- **Suite** : le banc de mutation des hélicoptères en entier.
+
+### 2026-12-27 14:00 UTC — « ATLANTIS », le documentaire de la navette ; l'exposition des films sur leur propre horloge (§19)
+
+- Contribution à la destination : la navette montrée d'un bout à l'autre, du pas de tir à l'arrêt, par les caméras et les autopilotes du jeu ; un outil de film qui voit ses propres
+  défauts.
+- Réalisé : le film monté en HDR10 et en SDR, 4 min 08, 31 plans, six chapitres (`scripts/media/promo-shuttle.e2e.test.ts`, `this-is-earth-montage.ts --film atlantis`, `montage-sound.ts`).
+  Allumage, décollage, plage, Mach 1, main du bras, plané et arrondi refilmés. Chaque légende a sa source NASA ([plan](docs/PLAN-VIDEOS-PROMO.md)) ; une seule corrigée.
+  **L'exposition d'un film suit désormais le temps du film** (`tests/e2e/lib/film-exposure.ts`) : le jeu la règle sur l'horloge de la page, croyait la vue immobile entre deux images et
+  sautait d'un cran d'un coup. **Les images isolées mal dessinées sont trouvées et remplacées** (`scripts/media/film-mend.ts`). Le son d'un film à radio ne s'arrête plus avec la
+  dernière phrase (`layRadio`). `scripts/remote.ts` ouvre sa propre connexion : deux envois étaient restés bloqués sans un mot.
+- Preuves : chaque image du film monté passée au détecteur, chaque coupe relue avec ses voisines, puis une image par seconde ; son mesuré à −16,8 LUFS, crête −1,3 dBFS, jusqu'au générique. Tests : `film-mend`, `radio-voices`, `director-promo` (témoins positifs et négatifs). Rendus lus dans `cuts.json`
+  ([films-rendus](docs/progress/reglages-machines/films-rendus.md)). [Planche](docs/progress/promo/atlantis-2026-12-27.jpg).
+- Limites : **deux défauts du jeu vus au passage, non corrigés**. Dans la soute avant l'amarrage, le Soleil manque sur 18 images de 144 (remplacées au montage). Au lancement à l'aube, en 1080p, quelques images ont la moitié haute du ciel non redessinée, toujours les mêmes ; cause non trouvée, et le jeu peut l'avoir. À l'échelle de rendu
+  0,5, les étincelles sous les tuyères n'ont ni halo ni couleur. Les films rendus avant ce jour gardent les marches d'exposition. La dernière version du réalisateur (un pas de plus à la
+  coupe des caméras du jeu) est testée sur sa page simulée, pas encore en rendu.
+- Suite : la réponse de Sam sur le film, et sur sa mise en ligne (les MP4 ne sont pas dans le dépôt).
+
+### 2026-12-27 12:20 UTC — D'un hélicoptère à l'autre en vol, pour de vrai ; l'exposition des lancements ; les pilotes du H145 (§7, §19)
+
 
 - Contribution à la destination : un changement d'appareil sans rupture, une exposition juste dès la première image d'une caméra, un appareil habité vu de dehors.
 - Réalisé : `controller/fleet.ts` — l'EC130 prend la place du H145 en l'air (le changement posait d'abord l'ancien au sol : ce que l'entrée de 10:30 disait fait ne l'était pas) ;
   `launch/fx.ts flameGive` et `cineCam` — à l'aube un lancement ne brûle plus au blanc, et chaque caméra de lancement ou d'amarrage a son exposition dès la coupe ; deux pilotes dans le H145,
   ses sondes de nez et deux butées de vitre ne flottent plus vues du siège ; banc de mutation « heli » réordonné et partagé en quatre la nuit.
-- Preuves : HELI-16:PLACE et son témoin, `tests/heli-game.test.ts`, `tests/launch-fx.test.ts` ; e2e `heli`, `heli-deck`, `heli-work` réussis avant le passage en mode speed (12:50 UTC), pas depuis.
-- Limites : le correctif du changement d'appareil n'est pas encore revu dans le jeu (gros e2e de fin) ; score de mutation « heli » non refait en entier.
+- Preuves : HELI-16:PLACE et son témoin, `tests/heli-game.test.ts`, `tests/launch-fx.test.ts` ; e2e `heli`, `heli-deck`, `heli-work` réussis avant le passage en mode speed (11:50 UTC), pas depuis.
+- Gros e2e de fin (12:35–13:45 UTC, M1 Max ralenti par un encodage vidéo) : `heli` 6/6, `heli-deck` 4/4, `heli-work` 3/3, `heli-rescue` 4/4, `heli-places` 3/3, `heli-night` 3/3, `heli-ec130` 5/6 — la
+  sixième, l'appareil lancé sans pilote vers la montagne par l'essai lui-même, corrigée sans être rejouée. Il a trouvé un défaut du jeu : après un échange en vol, ⇧X posait l'appareil sous le point de l'échange et
+  non là où il avait décollé ; corrigé, prouvé par `tests/heli-game.test.ts` et revu dans le jeu.
+- Limites : score de mutation « heli » non refait en entier ; coût des deux appareils non mesuré au frais.
 - Suite : banc de mutation, gros e2e des deux hélicoptères, coût au frais. Le film ATLANTIS est fini par une autre session, sur kerr-mini.
 
 ### 2026-12-27 10:30 UTC — L'EC130 (H8), sur les mêmes modules que le H145 (§7, §19)

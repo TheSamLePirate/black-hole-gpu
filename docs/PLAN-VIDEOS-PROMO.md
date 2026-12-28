@@ -565,7 +565,7 @@ leur source NASA, et le film est montré à Sam.
 **L'angle** : un seul orbiteur, celui que le jeu dessine. Atlantis a réparé Hubble une dernière fois (STS-125, mai 2009) et a volé la toute dernière
 mission des navettes (STS-135, juillet 2011), du pas 39A à l'ISS, avec un retour de nuit à Kennedy. Le film suit STS-135 dans l'ordre et s'arrête à mi-chemin sur Hubble.
 Environ 3 min, 26 plans, légendes en français (le lieu ou l'instant, puis ce qu'on regarde), le son du jeu, la radio de Houston, une musique sobre. Outils :
-`scripts/media/promo-shuttle.e2e.test.ts` à écrire (`PROMO_SHUTTLE=<plans>`, chaque plan dans son dossier), `this-is-earth-montage.ts --film atlantis`.
+`scripts/media/promo-shuttle.e2e.test.ts` (écrit depuis : `PROMO_SHUTTLE=<chapitres>`, un dossier par chapitre), `this-is-earth-montage.ts --film atlantis`.
 
 | # | Plan | Durée | Caméra | Légende |
 |---|---|---|---|---|
@@ -602,3 +602,26 @@ Puis le générique et « Do you KERR ? ».
 [Atlantis en chiffres](https://www.nasa.gov/topics/shuttle_station/features/135numbers.html), [déroulé d'un lancement](https://spaceflight.nasa.gov/shuttle/reference/basics/launch.html)
 (séparation vers 45 km, extinction à 8 min 30), [STS-125](https://www.nasa.gov/history/15-years-ago-sts-125-the-final-hubble-servicing-mission/). À vérifier avant le montage :
 l'heure locale du toucher, l'altitude de l'orbite, la distance du retournement, Mach 25, « il observe toujours », les 14 vies perdues (Challenger, Columbia).
+
+### Fait (27 déc. 2026) — le film monté
+
+Six chapitres et 31 plans au lieu de 26 : le lancement à l'aube et la montée de jour, Hubble, l'ISS, la rentrée, la piste. Le mode d'emploi, `PROMO_SHOTS` et
+les pièges sont dans [VIDEOS-PROMO](VIDEOS-PROMO.md) §14, les temps de rendu dans [films-rendus](progress/reglages-machines/films-rendus.md).
+Écarts avec le découpage : les portes de soute qui s'ouvrent, Hubble lâché et la traînée au-dessus du Golfe ne sont pas filmés.
+Les MP4 ne sont pas dans le dépôt : à Sam de dire s'ils vont sur le site.
+
+**Ce que chaque légende affirme, et sa source** (relu le 27 déc.) :
+
+| À l'écran | Source NASA |
+|---|---|
+| 135 vols, 355 personnes ; 21 juillet 2011, avant l'aube (toucher à 5 h 57, heure de Floride) | [STS-135 en chiffres](https://www.nasa.gov/topics/shuttle_station/features/135numbers_prt.htm), [STS-135](https://www.nasa.gov/mission/sts-135/) |
+| Cinq calculateurs, plus de deux mille commandes et affichages (2 020) | [avionique de l'orbiteur](https://spaceflight.nasa.gov/shuttle/reference/shutref/orbiter/avionics/) |
+| Deux mille tonnes au décollage (4,5 millions de livres) ; près de 28 000 km/h ; huit minutes et demie | [The Space Shuttle](https://www.nasa.gov/reference/the-space-shuttle/), [Wings in Orbit, ch. 3](https://www.nasa.gov/wp-content/uploads/2023/04/wings-ch3a-pgs53-73.pdf) |
+| 45 km à la séparation, mille tonnes de poudre (2 × 1,1 million de livres) | [les boosters](https://www.nasa.gov/space-shuttle-recordation/srb/) |
+| Le réservoir, seule grande pièce qui ne revient jamais | [le réservoir externe](https://www.nasa.gov/space-shuttle-recordation/external-tank/) |
+| Le bras : quinze mètres (50 pieds 3 pouces), six articulations | [le bras de la navette](https://spaceflight.nasa.gov/shuttle/reference/shutref/orbiter/cw/pdrs.html) |
+| Hubble : onze tonnes (24 000 livres au lancement ; 12,2 t après cette visite) | [Hubble by the Numbers](https://science.nasa.gov/mission/hubble/overview/hubble-by-the-numbers/) |
+| STS-125, mai 2009, cinquième et dernière visite, cinq sorties | [Servicing Mission 4](https://science.nasa.gov/mission/hubble/observatory/missions-to-hubble/servicing-mission-4/) |
+| Le retournement, photographié par la station | [Endeavour's Rendezvous Pitch Maneuver](https://www.nasa.gov/image-article/endeavours-rendezvous-pitch-maneuver/) |
+| Trois centimètres par seconde au contact (0,1 pied/s visé ; 0,107 mesuré sur STS-71) | [STS-71](https://www.nasa.gov/mission/sts-71/), [dossier STS-120](https://www.nasa.gov/wp-content/uploads/2023/05/192719main-sts120-presskit.pdf) |
+| Jusqu'à 1 650 °C sur le nez et les bords d'attaque (3 000 °F ; la NASA arrondit aussi à 1 600 °C) | [Wings in Orbit, ch. 3](https://www.nasa.gov/wp-content/uploads/2023/04/wings-ch3a-pgs53-73.pdf) |

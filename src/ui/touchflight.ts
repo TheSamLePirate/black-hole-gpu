@@ -8,7 +8,9 @@
 import { el as h } from "./kit";
 export interface TouchFlightDeps {
   /** the fingers' commands, read each frame by the flight computer (−1…1) */
-  input: { pitch: number; yaw: number; roll: number };
+  input: { pitch: number; yaw: number; roll: number; climb?: number };
+  /** a helicopter flown: whether its lever comes back to its middle, let go — a climb asked, not a setting —; null: another craft */
+  heli?(): { sprung: boolean } | null;
   throttle(): number;
   setThrottle(t: number): void;
 }
@@ -44,12 +46,14 @@ export class TouchFlight {
       b.setAttribute("aria-label", v < 0 ? "Roll left" : "Roll right");
       const off = () => {
         if (this.d.input.roll === v) this.d.input.roll = 0;
+        // (a helicopter's: its nose turned on the spot)
+        if (this.d.heli?.() && this.d.input.yaw === v) this.d.input.yaw = 0;
         b.classList.remove("on");
       };
       b.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         b.setPointerCapture(e.pointerId);
-        this.d.input.roll = v;
+        this.d.input[this.d.heli?.() ? "yaw" : "roll"] = v;
         b.classList.add("on");
       });
       b.addEventListener("pointerup", off);
@@ -79,13 +83,13 @@ export class TouchFlight {
       this.knob.style.transform = `translate(${x}px, ${y}px)`;
       // (pulled back, the nose up; to the right, yaw right)
       this.d.input.pitch = shape(y / R);
-      this.d.input.yaw = shape(x / R);
+      this.d.input[this.d.heli?.() ? "roll" : "yaw"] = shape(x / R);
     };
     const end = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
       id = -1;
       this.knob.style.transform = "";
-      this.d.input.pitch = this.d.input.yaw = 0;
+      this.d.input.pitch = this.d.input[this.d.heli?.() ? "roll" : "yaw"] = 0;
       s.classList.remove("on");
     };
     s.addEventListener("pointerdown", (e) => {
@@ -108,6 +112,10 @@ export class TouchFlight {
       if (e.pointerId !== id) return;
       const r = t.getBoundingClientRect();
       const v = Math.max(0, Math.min(1, 1 - (e.clientY - r.top - 8) / (r.height - 16)));
+      if (this.d.heli?.()?.sprung) {
+        this.d.input.climb = shape(2 * v - 1);
+        return this.update(true, true);
+      }
       // (the ends snap: full, cut)
       this.d.setThrottle(v > 0.97 ? 1 : v < 0.03 ? 0 : v);
       this.update(true, true);
@@ -123,7 +131,9 @@ export class TouchFlight {
     const end = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
       id = -1;
+      this.d.input.climb = 0;
       t.classList.remove("on");
+      this.update(this.shown, true);
     };
     t.addEventListener("pointerup", end);
     t.addEventListener("pointercancel", end);
@@ -134,17 +144,20 @@ export class TouchFlight {
     if (show !== this.shown) {
       this.shown = show;
       this.el.hidden = !show;
+      // (style.css: the map lifted over the lever)
+      document.body.classList.toggle("touch-flight", show);
       if (!show) {
         const i = this.d.input;
-        i.pitch = i.yaw = i.roll = 0;
+        i.pitch = i.yaw = i.roll = i.climb = 0;
         this.knob.style.transform = "";
       }
     }
     if (!show) return;
-    const v = this.d.throttle();
+    const climb = this.d.heli?.()?.sprung ? (this.d.input.climb ?? 0) : null;
+    const v = climb === null ? this.d.throttle() : (climb + 1) / 2;
     if (!force && v === this.lastThr) return;
     this.lastThr = v;
     this.fill.style.height = `${(v * 100).toFixed(1)}%`;
-    this.thrLabel.textContent = `${Math.round(v * 100)}%`;
+    this.thrLabel.textContent = climb === null ? `${Math.round(v * 100)}%` : climb > 0 ? "▲" : climb < 0 ? "▼" : "■";
   }
 }

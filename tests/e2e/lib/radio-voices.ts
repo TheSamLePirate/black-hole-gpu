@@ -141,6 +141,29 @@ export async function radioLine(ff: string, l: RadioLine, dir: string, k: number
   return { file: out, seconds: d + 0.24, voice: v.kind === "aura" ? v.model : `say:${v.voice}` };
 }
 
+/** Lines already made laid over a film's sound, ducked under them: as long as that sound (the voices' key padded: the compressor ends with
+ *  its shortest input, and a film lost its sound after the last line said — « ATLANTIS », 25 s of it, 27 Dec 2026). */
+export function layRadio(ff: string, wav: string, lines: readonly { file: string; at: number }[], out: string) {
+  const delays = lines.map((l, j) => `[${j + 1}]adelay=${Math.round(l.at * 1000)}:all=1[r${j}]`).join(";");
+  const bus = `${lines.map((_, j) => `[r${j}]`).join("")}amix=inputs=${lines.length}:normalize=0:duration=longest,aformat=channel_layouts=stereo,volume=1.4,asplit=2[rs][rm];[rs]apad[rk]`;
+  const r = Bun.spawnSync([
+    ff,
+    "-y",
+    "-loglevel",
+    "error",
+    "-i",
+    wav,
+    ...lines.flatMap((l) => ["-i", l.file]),
+    "-filter_complex",
+    `${delays};${bus};[0]aformat=channel_layouts=stereo[g];[g][rk]sidechaincompress=threshold=0.03:ratio=5:attack=30:release=500[gd];` +
+      "[gd][rm]amix=inputs=2:normalize=0:duration=first",
+    "-ar",
+    "48000",
+    out,
+  ]);
+  return r.exitCode === 0 ? null : r.stderr.toString().slice(0, 300);
+}
+
 /** The film's sound with its radio: each line said, scheduled at its frame, mixed over the game's (ducked under the voices). The WAV
  *  written and what was said, at what time, by which voice. */
 export async function mixRadio(
@@ -166,27 +189,14 @@ export async function mixRadio(
   writeFileSync(join(dir, "radio.json"), `${JSON.stringify({ fps, lines, said }, null, 1)}\n`);
   if (!plan.length) return { wav, said };
   const out = join(dir, "film-radio.wav");
-  const ins = plan.flatMap((p) => ["-i", made[p.i]!.file]);
-  const delays = plan.map((p, j) => `[${j + 1}]adelay=${Math.round(p.at * 1000)}:all=1[r${j}]`).join(";");
-  // (the key padded: the compressor stops with its shorter input — a film's sound ended with its last line, 27 Dec 2026)
-  const bus = `${plan.map((_, j) => `[r${j}]`).join("")}amix=inputs=${plan.length}:normalize=0:duration=longest,aformat=channel_layouts=stereo,volume=1.4,asplit=2[rq][rm];[rq]apad[rk]`;
-  const r = Bun.spawnSync([
+  const lost = layRadio(
     ff,
-    "-y",
-    "-loglevel",
-    "error",
-    "-i",
     wav,
-    ...ins,
-    "-filter_complex",
-    `${delays};${bus};[0]aformat=channel_layouts=stereo[g];[g][rk]sidechaincompress=threshold=0.03:ratio=5:attack=30:release=500[gd];` +
-      "[gd][rm]amix=inputs=2:normalize=0:duration=first",
-    "-ar",
-    "48000",
+    plan.map((p) => ({ file: made[p.i]!.file, at: p.at })),
     out,
-  ]);
-  if (r.exitCode !== 0) {
-    log(`🎬 ⚠ the radio not mixed: ${r.stderr.toString().slice(0, 300)}`);
+  );
+  if (lost != null) {
+    log(`🎬 ⚠ the radio not mixed: ${lost}`);
     return { wav, said };
   }
   log(`🎬 radio: ${said.length} of ${lines.length} lines said (${[...new Set(said.map((s) => s.voice))].join(", ")})`);

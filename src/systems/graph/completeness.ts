@@ -107,7 +107,13 @@ export const CONTROLLER_OWNERSHIP: Record<string, PillarOwner> = {
   "damage.ts": "war-graph",
   "deckland.ts": "maneuvers-graph",
   "droneflight.ts": "sim-graph",
+  // (N34: the Shuttle's platform set on the stars)
+  "startrack.ts": "sim-graph",
+  // (N35: its whole flights by themselves)
+  "shuttleauto.ts": "sim-graph",
   "heliflight.ts": "sim-graph",
+  // (H9: what makes the helicopters easy)
+  "heliaids.ts": "sim-graph",
   // (H7: the helicopters' lessons and rescues)
   "helitask.ts": "sim-graph",
   // (DS10: the drone's races and lessons — their judge, their ghost, their marks)

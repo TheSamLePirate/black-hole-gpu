@@ -1,5 +1,22 @@
 import { expect, test } from "bun:test";
-import { ARM, add, armPose, armReach, dot, inLimits, type Joints, len, PLACES, shoulderAt } from "../src/shuttle/arm";
+import {
+  ARM,
+  add,
+  armPose,
+  armReach,
+  dot,
+  endAt,
+  inLimits,
+  type Joints,
+  jointsRead,
+  len,
+  PLACES,
+  porAngles,
+  porOf,
+  shoulderAt,
+  spin,
+  type V3,
+} from "../src/shuttle/arm";
 import {
   type ArmEvent,
   type ArmHand,
@@ -9,6 +26,7 @@ import {
   type ArmWorld,
   bayFree,
   beginTask,
+  checkEnd,
   endHolding,
   endOf,
   IDLE,
@@ -18,6 +36,7 @@ import {
   readyArm,
   stowed,
   taskRefused,
+  typeEnd,
 } from "../src/shuttle/armdrive";
 import { ALOFT, BERTHED, clearance, gripOf, heldBy, nearCradle, onPin, pinOff, type Placed } from "../src/shuttle/payload";
 
@@ -87,6 +106,69 @@ test("its joints from its end: exact, wherever it reaches", () => {
   expect(n).toBeGreaterThan(2500);
   // (out of reach: said)
   expect(armReach({ at: [2.7, 25, 8], dir: [0, 1, 0], up: [0, 0, 1] }, PLACES.above)).toBeNull();
+});
+
+test("its end as the crew reads it: NASA's own angles from NASA's own joints; the six figures there and back", () => {
+  // (the PDRS Operations Checklist: shoulder yaw, pitch, elbow, wrist pitch, yaw, roll → pitch, yaw, roll. The real shoulder leans 19.5° out
+  //  on its pedestal, the model's stands upright: leant here as the real one, its roll counted from there)
+  const LEAN = 19.5;
+  for (const [joints, read] of [
+    [
+      [0, 25, -25, 5, 0, 0],
+      [5, 2, 0],
+    ],
+    [
+      [-13, 42, -23, -20, 4, 0],
+      [2, 351, 0],
+    ],
+    [
+      [29.2, 27.6, -35.5, -39.9, -4.7, 37.2],
+      [309, 0, 52],
+    ],
+    [
+      [39, 6.1, -36.6, -47.6, -114, 13.5],
+      [51, 324, 121],
+    ],
+  ] as const) {
+    const P = armPose(jointsRead([...joints]));
+    const out = (v: V3) => spin(v, [0, 0, 1], (-LEAN * Math.PI) / 180);
+    const [p, y, r] = porAngles({ dir: out(P.dir), up: out(P.up) });
+    const off = [p - read[0], y - read[1], r - LEAN - read[2]].map((x) => Math.abs(x - 360 * Math.round(x / 360)));
+    expect([joints, Math.max(...off) < 1.6]).toEqual([joints, true]);
+  }
+  expect(porOf(armPose([0, 0, 0, 0, 0, 0])).map((x) => Math.round(x))).toEqual([-1282, -108, -445, 0, 0, 0]);
+  for (const q of [PLACES.above, [20, 80, -60, -20, 10, 30], [-70, 40, -90, 30, -50, -120]] as Joints[]) {
+    const P = armPose(q);
+    const B = endAt(porOf(P));
+    expect(len(add(B.at, P.at, -1))).toBeLessThan(1e-9);
+    expect(Math.min(dot(B.dir, P.dir), dot(B.up, P.up))).toBeGreaterThan(1 - 1e-9);
+  }
+});
+
+test("the crew's own end point: typed figure by figure, checked, flown to; refused with none, out of reach, in the cabin", () => {
+  const A = readyArm("none");
+  A.q = [...PLACES.above];
+  const w = world();
+  expect(taskRefused(A, "opr", w)).toBe("noend");
+  // (one figure typed: the others are where the arm is; its check asked again after each)
+  const at = porOf(endOf(A));
+  typeEnd(A, 0, Math.round(at[0] + 60));
+  typeEnd(A, 2, Math.round(at[2] - 60));
+  expect(A.opr!.end.map((x, k) => (k === 2 || k === 0 ? 0 : Math.abs(x - at[k]!) < 0.06))).toEqual([0, true, 0, true, true, true]);
+  expect(A.opr!.check).toBe("");
+  expect(checkEnd(A, w)).toBe(true);
+  expect(A.opr!.check).toBe("GOOD");
+  const R = run(A, "opr", w);
+  expect(R.seen).toEqual(["done"]);
+  porOf(endOf(A)).forEach((x, k) => expect(Math.abs(x - A.opr!.end[k]!)).toBeLessThan(0.5));
+  expect(R.t).toBeLessThan(120);
+  // (farther than it is long; through the cabin)
+  typeEnd(A, 2, -2000);
+  expect([checkEnd(A, w), A.opr!.check, taskRefused(A, "opr", w)]).toEqual([false, "FAIL", "reach"]);
+  // (off its cradles only)
+  const B = newArm("none");
+  typeEnd(B, 0, -1200);
+  expect(taskRefused(B, "opr", w)).not.toBeNull();
 });
 
 test("held as it was taken: the grip there and back", () => {

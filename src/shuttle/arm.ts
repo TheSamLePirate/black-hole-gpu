@@ -32,6 +32,7 @@ export const ARM = {
 export const SNARE = { off: 0.1, deep: 0.1, askew: 15, seconds: 3, rigid: 12 } as const;
 
 const D = Math.PI / 180;
+const IN = 0.0254;
 export const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 export const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -146,3 +147,38 @@ export const PLACES = {
   above: [0, 25, -25, 5, 0, 0] as Joints,
   up: [-80, 80, -120, 0, 0, 0] as Joints,
 } as const;
+
+// ---- what its crew reads of it (the PDRS Operations Checklist): inches in the orbiter's axes, pitch then yaw then roll. The angles are NASA's own —
+// four of its positions give them back to the degree, its shoulder leant out as the real one is (tests/shuttle-arm.test.ts) —; the places are told
+// from the arm's own rest: this model's shoulder stands upright, its links are the model's.
+/** what the crew reads with every joint at zero, its pedestals out [in] */
+const ZERO: V3 = [-1282, -108, -445];
+const AT0 = armPose([0, 0, 0, 0, 0, 0]).at;
+
+/** Pitch, yaw, roll [°, 0…360] of an end: its way raised from straight aft, turned to the left, then rolled. */
+export function porAngles(e: Pick<End, "dir" | "up">): V3 {
+  const P = Math.atan2(e.dir[1], -e.dir[2]),
+    Y = Math.asin(Math.min(Math.max(e.dir[0], -1), 1));
+  const u: V3 = [0, Math.cos(P), Math.sin(P)];
+  const R = Math.atan2(dot(cross(u, e.up), e.dir), dot(u, e.up));
+  return [P, Y, R].map((x) => ((x / D + 360) % 360) + 0) as V3;
+}
+/** The point the arm is flown by (« POR »): X, Y, Z [in], pitch, yaw, roll [°]. */
+export const porOf = (e: End): [...V3, ...V3] => [
+  ZERO[0] + (e.at[2] - AT0[2]) / IN,
+  ZERO[1] - (e.at[0] - AT0[0]) / IN,
+  ZERO[2] - (e.at[1] - AT0[1]) / IN,
+  ...porAngles(e),
+];
+/** The end those six figures ask for. */
+export function endAt(v: readonly number[]): End {
+  const [P, Y, R] = [v[3]! * D, v[4]! * D, v[5]! * D];
+  const dir: V3 = [Math.sin(Y), Math.cos(Y) * Math.sin(P), -Math.cos(Y) * Math.cos(P)];
+  return {
+    at: [AT0[0] - (v[1]! - ZERO[1]) * IN, AT0[1] - (v[2]! - ZERO[2]) * IN, AT0[2] + (v[0]! - ZERO[0]) * IN],
+    dir,
+    up: spin([0, Math.cos(P), Math.sin(P)], dir, R),
+  };
+}
+/** The joints as the crew reads them: the shoulder's and the wrist's yaws to the left. */
+export const jointsRead = (q: Readonly<Joints>): Joints => [-q[0] + 0, q[1], q[2], q[3], -q[4] + 0, q[5]];

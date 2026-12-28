@@ -212,6 +212,16 @@ export function parseLcov(text: string): Record<string, { lf: number; lh: number
   return out;
 }
 
+// (its usage, nothing run: « --help » used to start every explorer)
+if (import.meta.main && process.argv.includes("--help")) {
+  console.log(
+    (await Bun.file(import.meta.path).text())
+      .split("\n")
+      .filter((l) => /^\/\/ {3}(bun|…) /.test(l))
+      .join("\n"),
+  );
+  process.exit(0);
+}
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const flag = (k: string) => args.includes(k);

@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { KEEP, keepSpeed, lvlhFrame } from "../src/controller/stationkeep";
+import { backOff, KEEP, keepSpeed, lvlhFrame } from "../src/controller/stationkeep";
 import { translateKeys } from "../src/controller/spaceassist";
 import { CameraController } from "../src/controls";
 import { fleet, fleetSpinStart, fleetStart } from "../src/fleet";
@@ -82,6 +82,17 @@ test("station keeping: a 0.3 m/s drift caught, the craft brought back and held w
   expect(Math.abs(g.range - r0)).toBeLessThan(2);
 }, 180_000);
 
+test("backing off: slow at the port, faster as it clears, its line held, stopped at the held point", () => {
+  const out = [0, 0, 1] as [number, number, number];
+  expect(backOff([0, 0, 30], out)[2]).toBeCloseTo(0.1, 6);
+  expect(backOff([0, 0, 25], out)[2]).toBeCloseTo(0.5, 6);
+  expect(backOff([0, 0, 12], out)[2]).toBeCloseTo(keepSpeed(12), 6);
+  // (past it: back; aside: brought onto the line, 0.2 m/s at the most, whatever is left)
+  expect(backOff([0, 0, -1], out)[2]).toBeCloseTo(-0.1, 6);
+  expect(backOff([0.2, 0, 30], out)).toEqual([expect.closeTo(0.06, 6), 0, expect.closeTo(0.1, 6)]);
+  expect(backOff([0, -9, 30], out)[1]).toBeCloseTo(-0.2, 6);
+});
+
 test("docked: ⇧8 undocks, backs off 30 m, then holds", () => {
   const { c, fly, msgs, s } = nearEndurance(15, 0);
   s.target = "endurance";
@@ -91,7 +102,14 @@ test("docked: ⇧8 undocks, backs off 30 m, then holds", () => {
   fly(1);
   const r0 = c.dockGeometry()?.range ?? 0;
   expect(c.keepKey()).toMatch(/backing off 30 m/);
-  fly(300);
+  // (straight out of its port: its ring clear of the other's all the way)
+  let aside = 0;
+  fly(300, () => {
+    const g = c.dockGeometry()!;
+    if (g.range < 8) aside = Math.max(aside, g.lateral);
+    return false;
+  });
+  expect(aside).toBeLessThan(0.15);
   const g = c.dockGeometry()!;
   console.log(`  docked (${r0.toFixed(1)} m port to port) → backed off: ${g.range.toFixed(1)} m, ${Math.hypot(...g.vrel).toFixed(3)} m/s`);
   expect(c.pilot.auto).toBe("keep");

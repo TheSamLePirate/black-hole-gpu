@@ -117,9 +117,28 @@ bun scripts/jitter-lab.ts --tiles --clean --seconds 8 --segments noShakes \
 
 ## Left to do
 
-- **Why those pixels count as stale on some frames.** Their stamp falls behind `validFrom`, intermittently. The fix makes it
-  harmless, but the cause (shadeLite's stamp against the frame's, or a frame without shadeLite) is unknown.
+- ~~Why those pixels count as stale on some frames.~~ Found on 27/12/2026, below.
 - The far ground's own vertical aliasing (the texture at a grazing angle): a footprint filtered along the vertical (anisotropic
   in the rows), more than the history.
 - The sky's reconstruction just over the skyline: one ray a block at the image's offset. Per-block offsets (Halton or STBN, the
   audit's R3) would break the coherence everywhere.
+
+## 27/12/2026: the sky's side of it, and the stale stamps explained
+
+Seen again in the Shuttle's film (« the half-drawn sky » before a launch). Probe: `tests/e2e/probes/sky-horizon.e2e.test.ts`, the launch pad
+from a held camera, 64 images, each row's mean against the 64 images' median. This Mac, 1800 × 1169.
+
+| the 28 rows of sky over the horizon | render scale 0.75 (the default) | 0.5 |
+|---|---|---|
+| before: images off by more than 3/255 | **19 of 64**, 14.6 at the most | 14 of 64, 12.1 |
+| after | none over 3.2 | none over 2.8 |
+
+**The sky took the ground's colour.** The frame's rays are one a block of 16 × 16, on the same rows for the whole image. The frame whose row falls on
+the horizon's own line, past what the raster covers, its rays meet the far ground. They were kept as sky samples, and `resolve` spread them
+over the sixteen rows of sky above. `trace.wgsl main` now marks such a ray's pixel as the ground's (`RASTER_MARK`): its own colour alone. The
+blocks' corners in `resolve` leave the ground out at every block size, not at 16 only.
+
+**The stale stamps.** `invalidate()` may come between a frame's trace and its reconstruction (a cut's exposure, tiles landing). `validFrom`
+is then the next frame's, and all this frame has just drawn counts as old. `resolve` is now told `min(validFrom, frameStamp)`: a frame's
+own samples are always its camera's. The same fault showed after a camera cut: the occlusion depth found no fresh corner, kept the view's before,
+and a launch tower stood half hidden for one image. The image's share unlike the settled one goes from 2.2 % to 0.4–0.5 %.

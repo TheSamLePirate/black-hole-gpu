@@ -2,6 +2,8 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { captureCraft, checkCraft, restoreCraft } from "../../src/controller/craftsave";
 import type { CameraController } from "../../src/controls";
 import { ourOrbitPose } from "../../src/game/place";
+import { alignItem } from "../../src/controller/startrack";
+import { freshAlign, sizeOf } from "../../src/shuttle/alignment";
 import { APU, type OrbiterState } from "../../src/shuttle/systems";
 import { type OrbiterSeen, orbiterViolations } from "../../src/verify/orbiter-invariants";
 import { flight, resetFlights } from "../helpers/flight";
@@ -161,6 +163,45 @@ const panelsKey = (w: World) => {
   const S = w.c.orbiter.state;
   return `${key(w)}${JSON.stringify([S.nav.probes.map((x) => round(x, 0.5)), S.nav.gps, S.nav.tacan, S.ku.gone, S.ku.track, round(S.ku.off, 5), S.voice, S.tripped, S.he.map((x) => round(x, 400)), round(S.doors.ku, 0.5)])}`;
 };
+/** an item typed on SPEC 21 or SPEC 22 */
+const item = (page: "imu" | "trk", n: number, v?: number): ExploreAction<World> => ({
+  id: `${page}:${n}${v === undefined ? "" : `=${v}`}`,
+  run: (w) => {
+    alignItem(w.c.orbiter.state, page, n, v);
+    w.seen.nominal = false;
+    step(w, 1);
+  },
+});
+/** the inertial units and the star trackers (N34): the order, their two pages, their switches, what moves under them. Two bright stars are
+ *  put before them: the ship stands still here, the controller's step alone is run. */
+const STARS: ExploreAction<World>[] = [
+  { id: "align", run: (w) => (w.c.orbiterAlign(), step(w, 1)) },
+  {
+    id: "sky",
+    run: (w) => {
+      // (two sightings kept, as the trackers leave them)
+      (w.c.orbiter.state.align ??= freshAlign()).table = [
+        { id: 1, age: 0, err: 0.01 },
+        { id: 5, age: 0, err: 0.01 },
+      ];
+      step(w, 1);
+    },
+  },
+  ...[10, 16, 17].map((n) => item("imu", n)),
+  ...[1, 3, 4, 7, 9, 15, 20].map((n) => item("trk", n)),
+  item("trk", 11, 3),
+  turn("mechanical/star-tracker-y-switch", 1, -1),
+  turn("navigation/imu1-switch", 1, 0),
+  { id: "backspace", run: (w) => void w.c.releaseFlight() },
+  { id: "wait:70", run: (w) => step(w, 10, 7) },
+  { id: "wait:1h", run: (w) => step(w, 60, 60) },
+  { id: "wait:1d", run: (w) => step(w, 3600, 24) },
+  ...ACTIONS.filter((a) => ["fail:bus", "engineer", "save-load"].includes(a.id)),
+];
+const starsKey = (w: World) => {
+  const A = w.c.orbiter.state.align;
+  return `${key(w)}${JSON.stringify(A && [A.units, A.turning > 0, A.table.map((s) => s.id), A.trackers.map((T) => [T.mode, T.id, T.want, T.open, T.status]), A.off.map((o) => round(sizeOf(o), 0.02))])}${w.c.orbiter.aligning}${!!w.c.orbiter.toStars}`;
+};
 /** the time an entry has, or an orbit */
 const WAITS: Record<"orbit" | "entry", ExploreAction<World>[]> = {
   orbit: [
@@ -235,6 +276,24 @@ describe("the panels of its navigation, its radios, its payload, every sequence"
     });
 });
 
+test(`its inertial units and its star trackers, every sequence: ${DEPTH} actions deep`, () => {
+  const r = explore<World>({
+    setup: begin("orbit"),
+    actions: STARS,
+    key: starsKey,
+    before: (w) => structuredClone(w.c.orbiter.state),
+    check: (w, _action, before) => orbiterViolations(w.c.orbiter, { ...w.seen, before: (before as OrbiterState) ?? null }),
+    settle: (w) => step(w, 1),
+    depth: DEPTH,
+  });
+  console.log(`  stars: ${r.states} states, ${r.transitions} transitions, ${(r.ms / 1000).toFixed(1)} s`);
+  expect(r.thrown).toEqual([]);
+  expect(r.counterexamples.slice(0, 5)).toEqual([]);
+  expect(r.states).toBeGreaterThan(300);
+  const all = [...r.reached.keys()];
+  expect(all.some((k) => k.endsWith("truetrue"))).toBe(true);
+});
+
 describe("its witnesses: each defect injected is seen", () => {
   const seenBy = (id: string, spoil: (w: World) => void, where: "orbit" | "entry" = "orbit") =>
     test(id, () => {
@@ -271,6 +330,14 @@ describe("its witnesses: each defect injected is seen", () => {
     w.c.orbiter.state.pipes.lo2 = 100;
   });
   seenBy("ORB-12", (w) => void ((w.seen.before = structuredClone(w.c.orbiter.state)).ku.gone = true));
+  seenBy("ORB-13", (w) => void (w.c.orbiter.toStars = [[1, 0, 0]]));
+  seenBy("ORB-13", (w) => {
+    const A = (w.c.orbiter.state.align ??= freshAlign());
+    A.off[1] = [0.2, 0, 0];
+    w.seen.before = structuredClone(w.c.orbiter.state);
+    A.off[1] = [0, 0, 0];
+  });
+  seenBy("ORB-13", (w) => void ((w.c.orbiter.state.align ??= freshAlign()).table = [1, 1].map((id) => ({ id, age: 0, err: 0 }))));
   seenBy("ORB-10", (w) => void (w.c.orbiter.effects.strings[1] = false));
   seenBy("ORB-10", (w) => void (w.c.orbiter.effects.fly = false));
   seenBy("ORB-10", (w) => void (w.c.orbiter.state.dps.gpcs[0]!.halt = true), "entry");

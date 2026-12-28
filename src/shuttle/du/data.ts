@@ -17,9 +17,13 @@ import { enginePower, lostOf } from "../aborts";
 import { type Engines, gaugeOf, RCS, type TankId, TANKS, valveOpen } from "../propulsion";
 import { feeds, statusMatrix, stringsAlive } from "../computers";
 import { airDataFrom, radarAlt } from "../navigation";
-import { dpsWorld, navWorld, type OrbiterState, type Power } from "../systems";
+import { dpsWorld, imusAt, navWorld, type OrbiterState, type Power } from "../systems";
 import type { ClimbData } from "./climb";
+import { freshAlign, type Star } from "../alignment";
+import { spin } from "../arm";
 import type { ArmState } from "../armdrive";
+import type { AlignData } from "./align";
+import { CATALOGUE } from "../../controller/startrack";
 import { middleOf } from "../payload";
 import { freeOnShip } from "../../controller/arm";
 import type { RelData } from "./relnav";
@@ -77,6 +81,8 @@ export interface MedsData {
   tanks: Record<TankId, ReturnType<typeof gaugeOf>>;
   pc: [number, number];
   engines: Engines;
+  /** the forward module emptied: armed, under way */
+  fwd: { arm: boolean; dump: boolean };
   firing: string[];
   manifolds: Record<"fwd" | "left" | "right", boolean[]>;
   throttle: number;
@@ -120,6 +126,8 @@ export interface MedsData {
   /** the seconds since its lift-off (null: begun in orbit) */
   met: number | null;
   arm: ArmState;
+  /** its inertial units, its star trackers (SPEC 21 and 22) */
+  align: AlignData;
   accel: number;
   /** its computers (computers.ts): the one that feeds each display processor's page, the systems' ones' (null: none, crossed out); a flight
    *  computer at work; the fault summary's line */
@@ -158,6 +166,29 @@ export function attitudeFrom(
     yaw: Math.atan2(-R[0]![2]!, R[2]![2]!) * D,
   };
 }
+/** The units' and the trackers' figures: each platform stands its own way in space, so that no two gimbals lock together. */
+export function alignData(
+  S: OrbiterState,
+  P: Power,
+  M: readonly (readonly number[])[],
+  stars: readonly Star[],
+  sight: AlignData["sight"],
+): AlignData {
+  const angles = SKEWED.map((ref) => {
+    const a = attitudeFrom(ref, M);
+    return [a.roll, a.pitch, a.yaw] as V3;
+  }) as unknown as AlignData["angles"];
+  const { y, z } = S.doors;
+  return {
+    ...{ state: S.align ?? freshAlign(), imus: imusAt(S, P), angles, acc: [-0.01, 0.01, -0.02] },
+    ...{ stars, doors: [y > 0.98, z > 0.98], sight },
+  };
+}
+const turned = (deg: number, axis: V3): [V3, V3, V3] => {
+  const a = (deg * Math.PI) / 180;
+  return [spin([1, 0, 0], axis, a), spin([0, 1, 0], axis, a), spin([0, 0, 1], axis, a)];
+};
+const SKEWED = [turned(0, [0, 0, 1]), turned(35, [0.6, 0, 0.8]), turned(-48, [0, 0.8, 0.6])] as const;
 const STARS = [
   [1, 0, 0],
   [0, 1, 0],
@@ -355,6 +386,7 @@ export function medsData(
     radar: radarData(c, rel),
     met: c.orbiter.liftoff === null ? null : t - c.orbiter.liftoff,
     arm: c.arm.state,
+    align: alignData(X, c.orbiter.power, M, CATALOGUE, c.arm.sight.on ? c.arm.sight.mount : "off"),
     accel: kept.accel * FT,
     date,
     t,
@@ -392,6 +424,7 @@ export function medsData(
     tanks: Object.fromEntries(TANKS.map((k) => [k, gaugeOf(fleet.shuttle, prop.valves, k)])) as MedsData["tanks"],
     pc: [prop.levels[0]! * 104, prop.levels[1]! * 104],
     engines: prop.engines,
+    fwd: { ...prop.fwd },
     firing: RCS.filter((_, i) => prop.levels[2 + i]! > 0.001).map((j) => j.id),
     manifolds: Object.fromEntries(
       (["fwd", "left", "right"] as const).map((m) => [

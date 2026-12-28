@@ -11,11 +11,13 @@ import {
   armTowards,
   dot,
   type End,
+  endAt,
   inLimits,
   type Joints,
   len,
   type M3,
   PLACES,
+  porOf,
   SNARE,
   spin,
   type V3,
@@ -23,7 +25,7 @@ import {
 import { ALOFT, BERTHED, clearance, gripOf, heldBy, nearCradle, onPin, pinOff, type Placed } from "./payload";
 
 export type ArmMode = "ship" | "end" | "joint";
-export type ArmTask = "deploy" | "stow" | "grapple" | "release" | "raise" | "berth";
+export type ArmTask = "deploy" | "stow" | "grapple" | "release" | "raise" | "berth" | "opr";
 export type LoadAt = "berth" | "arm" | "free" | "none";
 
 export interface ArmState {
@@ -59,6 +61,8 @@ export interface ArmState {
   freed: number;
   /** cut off its pedestals, for good */
   gone?: boolean;
+  /** the crew's own end point (SPEC 94, « OPR CMD »): X, Y, Z [in], pitch, yaw, roll [°]; what its check said */
+  opr?: { end: number[]; check: "" | "GOOD" | "FAIL" };
 }
 /** moved again this long, what stopped it is forgotten [s]: pushed on against it, it is said once */
 const FREED = 0.5;
@@ -145,7 +149,8 @@ type Leg =
   | { do: "wake" | "out" | "in" | "unlatch" | "latch" | "snare" | "open" | "free" | "fix" }
   | { to: Joints }
   | { by: Where; off: number }
-  | { line: Where; off: number; share: number };
+  | { line: Where; off: number; share: number }
+  | { end: "opr" };
 /** short of the pin, before it goes straight onto it [m] */
 const OFF = 1.8;
 const berthed = () => BERTHED;
@@ -163,10 +168,16 @@ const LEGS: Record<ArmTask, readonly Leg[]> = {
     { line: berthed, off: 0, share: 0.25 },
     { do: "fix" },
   ],
+  opr: [{ end: "opr" }],
 };
 /** just off its berth */
 const lifted: Placed = { at: add(BERTHED.at, [0, 1, 0], 1.2), axes: BERTHED.axes };
 
+/** Its hand still at the pin of Hubble let go — closer than its own backing away leaves it —: nothing may move about it but that. */
+export function atPin(A: ArmState, free: Placed | null | undefined): boolean {
+  if (A.load !== "free" || !free || A.out < 1 || A.cradle < 1) return false;
+  return len(add(endOf(A).at, onPin(free, 0).at, -1)) < 1.2;
+}
 /** Why a sequence cannot begin; null: it can. */
 export function taskRefused(A: ArmState, id: ArmTask, w: ArmWorld): string | null {
   if (w.bay < 1) return "bay";
@@ -181,7 +192,13 @@ export function taskRefused(A: ArmState, id: ArmTask, w: ArmWorld): string | nul
     const p = loadPlace(A, w.free);
     return p && armReach(onPin(p, OFF), A.q) ? null : "far";
   }
+  if (id === "opr") return !A.opr ? "noend" : armReach(endAt(A.opr.end), A.q) ? null : "reach";
+  // (its snare opened by hand: the hand backed away, as at the end of a release)
+  if (id === "release" && atPin(A, w.free)) return null;
   if (A.load !== "arm") return "empty";
+  // (a snare on its way open lets go of Hubble in the middle of the way: ARM-2's explorer, 27 Dec 2026; one still drawing it tight
+  // may be told what comes next: the arm waits for it — the school's lesson does)
+  if (id !== "release" && A.snareWant === 0) return "opening";
   return id === "raise" && A.latch < 1 && len(add(loadPlace(A)!.at, ALOFT.at, -1)) < 0.05 ? "there" : null;
 }
 /** A sequence begun (null: it can), or why not. */
@@ -190,11 +207,28 @@ export function beginTask(A: ArmState, id: ArmTask, w: ArmWorld): string | null 
   if (no) return no;
   // (Hubble let go over the bay, not on its berth: only its latches hold it there)
   if (id === "release" && A.latch < 1 && A.latchWant === 1) return "latching";
-  A.task = { id, leg: 0 };
+  // (its hand at the pin already: straight onto it, not round by its rest)
+  A.task = { id, leg: id === "grapple" && atPin(A, w.free) ? 2 : 0 };
   A.power = true;
   A.brakes = false;
   A.stop = null;
   return null;
+}
+/** The end point the crew types: one of its six figures, the others where the arm is (« ITEM 18 » to 23); its check, « ITEM 25 »: whether
+ *  the arm reaches it with nothing in the way there. */
+export function typeEnd(A: ArmState, k: number, v: number) {
+  const end = A.opr?.end ?? porOf(endOf(A)).map((x) => Math.round(x * 10) / 10);
+  end[k] = v;
+  A.opr = { end, check: "" };
+}
+export function checkEnd(A: ArmState, w: ArmWorld): boolean {
+  if (!A.opr) return false;
+  const e = endAt(A.opr.end);
+  const q = armReach(e, A.q);
+  const held = A.load === "arm" && A.grip ? heldBy(e, A.grip) : null;
+  const good = !!q && clearance(q, held, A.load === "arm" ? null : loadPlace(A, w.free)).gap >= KEEP;
+  A.opr.check = good ? "GOOD" : "FAIL";
+  return good;
 }
 export function haltArm(A: ArmState) {
   A.task = null;
@@ -438,17 +472,20 @@ function taskStep(A: ArmState, w: ArmWorld, dt: number, ev: ArmEvent[]) {
     return;
   }
   // (a straight way of its end, its turn with it: the joints as it needs them)
-  const goal = leg.line(A, w);
-  if (!goal) return haltArm(A);
+  const own = "end" in leg;
+  const goal = own ? null : leg.line(A, w);
+  if (own ? !A.opr : !goal) return haltArm(A);
   const e = endOf(A);
-  const g = A.load === "arm" && A.grip ? endHolding(goal, A.grip) : onPin(goal, leg.off);
+  const off = own ? 0 : leg.off;
+  const g = own ? endAt(A.opr!.end) : A.load === "arm" && A.grip ? endHolding(goal!, A.grip) : onPin(goal!, off);
   const d = add(g.at, e.at, -1);
   const far = len(d);
   const { axis, angle } = between(e, g);
   // (Hubble let go moves a little: near enough for the next leg — for the snare, half of what it takes)
-  if (A.load === "free" && far < (leg.off ? 0.1 : SNARE.off / 2) && angle < SNARE.askew / 3) return next();
-  const speed = ARM.speed * leg.share * load,
-    rate = ARM.turn * leg.share * load;
+  if (!own && A.load === "free" && far < (off ? 0.1 : SNARE.off / 2) && angle < SNARE.askew / 3) return next();
+  const share = own ? 0.5 : leg.share;
+  const speed = ARM.speed * share * load,
+    rate = ARM.turn * share * load;
   // (slowed near its end)
   const v = Math.min(speed, 0.02 + 0.35 * far);
   const time = Math.max(far / v, angle / rate);

@@ -135,6 +135,15 @@ test("the wait let go (⌫): the tower, the arms, the warp and the words at its 
   expect(Math.abs((w.t - c.nowTime()) * M_SECONDS + c.pads.count!.t)).toBeLessThan(1);
   expect(s.timeSpeed * M_SECONDS).toBeCloseTo(1, 6);
   expect(said.filter((m) => m.startsWith(SHUTTLE_COUNT[0]!.say!)).length).toBe(1);
+  // (taken up later — « by itself » —: held there, on the window all the same, its arms clear by then, without the nine minutes' words)
+  c.padDo("recycle");
+  expect(c.padDo("station", { from: 155 })).toMatch(/the count held at T−02:35/);
+  expect([c.pads.count!.t, c.pads.window!.from]).toEqual([-155, 155]);
+  until(() => !!c.pads.count?.running, 300);
+  expect(Math.abs((c.pads.window!.t - c.nowTime()) * M_SECONDS + c.pads.count!.t)).toBeLessThan(1);
+  expect(c.pads.count!.t).toBeWithin(-156, -140);
+  expect(S.goal).toMatchObject({ rss: 1, oaa: 1 });
+  expect(said.filter((m) => m.startsWith(SHUTTLE_COUNT[0]!.say!)).length).toBe(1);
   // (a pilot with the warp in hand: the hub leaves it alone, at the wait and at its end)
   c.padDo("recycle");
   s.autoWarp = false;

@@ -500,8 +500,9 @@ export class LaunchFxRenderer {
         rp.setBindGroup(0, bind(p.sea, { 0: this.uni, 10: this.vol[0], 13: this.clamp, 17: V.depth, 24: a, 25: c0, 26: c1, 27: water }));
         rp.draw(3);
       }
-      // (the shown image's size: the streaks' own)
-      if (sparks && (targets.length === 1 || i === targets.length - 1)) {
+      // (over both images: the glow is made from the render's — on the shown one alone, at a render scale under 1, white streaks with no
+      // halo and none of its orange, 27 Dec 2026)
+      if (sparks) {
         rp.setPipeline(p.spark);
         rp.setBindGroup(0, bind(p.spark, { 0: this.uni, 16: V.sh, 17: V.depth, 22: S.dist, 24: a }));
         rp.draw(4, sparks === ICE ? ICE : sparks, 0, sparks === ICE ? SPARKS : 0);

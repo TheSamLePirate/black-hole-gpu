@@ -12,7 +12,7 @@ import { GEARS, gearByItself, stepGear } from "../gear";
 import { basis, blToCartesian, cameraFrame, setHolePose, setHomePose, setRepPose, yawPitchRoll } from "../camera";
 import { TUNING } from "../game/tuning";
 import { isco, type Vec3 } from "../physics";
-import { BODY_NAMES, type Body, isCraft, onOurSide } from "../targeting";
+import { BODY_NAMES, type Body, bodyDistance, isCraft, onOurSide } from "../targeting";
 import { AIR_WARP } from "../flightair";
 import { brakingAccels } from "../descent";
 import { attitudeFor, CAPSULE, EntryGuidance, heightOf, type EntryCraft, type EntryResult, type EntryState } from "../entry";
@@ -59,6 +59,7 @@ import {
   groundVelocity,
   solidBody,
   toBodyFixed,
+  heightOverGround,
 } from "../system/our-surface";
 import { daysOf, solarBody, spinVector } from "../system/solar";
 import { C_MPS, M_METRES } from "../units";
@@ -626,6 +627,52 @@ function outsideView(this: CameraController): OutsideView | null {
   return this.s.ship ? (m?.outside ?? null) : null;
 }
 
+/** the eye of a view about a craft stays this high over the ground [m] */
+const EYE_OVER = 2.5;
+/** The eye about a craft near a body's ground, on the craft's axes [m]: never under it — swung up round `centre`, its distance kept. The Shuttle's
+ *  view, left under its belly by the climb, stood 100 m under the runway it landed on (27 Dec 2026). Elsewhere: as given. */
+export function eyeOverGround(c: CameraController, eye: Vec3, centre: Vec3): Vec3 {
+  const cam = cameraFrame(c.s);
+  const nav = c.lastPose ? c.ourNav(cam) : null;
+  if (!nav || nav.ref === "sun" || !solidBody(nav.ref)) return eye;
+  const B = ourState(nav.ref, nav.t);
+  const r = sub3(nav.X, B.pos);
+  const l = Math.hypot(...r);
+  const R = solarBody(nav.ref)?.radius ?? 0;
+  const d = Math.hypot(...sub3(eye, centre));
+  // (the highest ground, and the Earth's flattening, under 30 km from its mean sphere)
+  if (!R || (l - R) * M_METRES > 30e3 + d) return eye;
+  // (the craft's axes from the pose drawn last: `activePoseNow` asks for the view's place, which asks for this eye — without end, the
+  // F-35's view about it crashed the page, 27 Dec 2026)
+  const w = mouth(c.s).w;
+  const ax = c
+    .shipAxesLocal({ right: cam.right, up: cam.up, fwd: cam.fwd }, c.drawnMatrix())
+    .map((a) => unitV(repToHomeVec(w, cam.ell, cam.n, a))) as [Vec3, Vec3, Vec3];
+  const u: Vec3 = [dot3(ax[0], r) / l, dot3(ax[1], r) / l, dot3(ax[2], r) / l];
+  let e = eye;
+  for (let k = 0; k < 3; k++) {
+    const X = lin(lin(nav.X, 1, ax[0], e[0] / M_METRES), 1, lin(ax[1], e[1] / M_METRES, ax[2], e[2] / M_METRES), 1);
+    const h = heightOverGround(nav.ref, toBodyFixed(nav.ref, X, nav.t));
+    if (!(h < EYE_OVER - 0.01)) return e;
+    const off = sub3(e, centre);
+    const z = dot3(off, u);
+    let flat = lin(off, 1, u, -z);
+    // (straight under it: out behind its tail)
+    if (Math.hypot(...flat) < 1e-3 * d) flat = lin([0, 0, -1], 1, u, u[2]);
+    const up = clamp(z + EYE_OVER - h, -d, 0.999 * d);
+    e = lin(lin(centre, 1, u, up), 1, flat, Math.sqrt(d * d - up * up) / Math.hypot(...flat));
+  }
+  return e;
+}
+
+/** A view about a craft in the air or on the ground, locked on something in space: its line runs through the ground — the station the Shuttle
+ *  had left stood under the horizon, and the whole landing was seen from under the runway, upside down (27 Dec 2026). The lock waits. */
+function awayFromAir(c: CameraController, cam: ReturnType<typeof cameraFrame>): boolean {
+  if (c.outsideView() !== "around" || c.pads.on) return false;
+  if (!((c.airFlight.last?.out.q ?? 0) > 5 || c.ourLanded || c.landed || c.rolling)) return false;
+  return bodyDistance(c.s, cam, c.s.target, c.nowTime()) * M_METRES > 100e3;
+}
+
 /**
  * The ship's views locked on the target (lookAt): on its mounts the look turns to it (eased; the drag
  * sets where it sits in the view), outside the views read its direction (mountTarget). The telescope's a
@@ -641,7 +688,7 @@ function aimShipViews(this: CameraController, dt: number, settled = false) {
   if (!s.lookAt || !this.piloting || this.cinematic) return;
   const cam = cameraFrame(s);
   const a = this.aim(cam);
-  if (!a) return;
+  if (!a || awayFromAir(this, cam)) return;
   const c: Vec3 = [dot3(a.look, cam.right), dot3(a.look, cam.up), dot3(a.look, cam.fwd)];
   this.shipAim = normalize(lin(lin(S[0], c[0], S[1], c[1]), 1, S[2], c[2]));
   if (this.outsideView()) return;
@@ -735,7 +782,7 @@ function mountTarget(this: CameraController): MountPose {
     const yaw = (y0 + o.yaw) * d,
       pitch = clamp(p0 + o.pitch, -88, 88) * d;
     const dir: Vec3 = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
-    return { eye: lin(c, 1, dir, o.dist), aim: c };
+    return { eye: eyeOverGround(this, lin(c, 1, dir, o.dist), c), aim: c };
   }
   if (v === "free") {
     // (locked on the target: aimed at it, the drag an offset)
@@ -1066,6 +1113,7 @@ function pilotInput(this: CameraController, pad: ReturnType<GamepadInput["poll"]
   i.pitch = clamp(i.pitch + t.pitch, -1, 1);
   i.yaw = clamp(i.yaw + t.yaw, -1, 1);
   i.roll = clamp(i.roll + t.roll, -1, 1);
+  i.throttle = clamp(i.throttle + (t.climb ?? 0), -1, 1);
   const J = this.jetPadOut;
   if (J) {
     // the F-35's pad (input/jetpad.ts): the left stick pitch and roll, the bumpers the rudder, the triggers the
@@ -1174,7 +1222,11 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   this.railsCap = Infinity;
   const inp = this.pilotInput(pad);
   // (the Shuttle's hand controllers switched off, all three: nothing of the stick)
-  if (fleet.active === "shuttle") this.shuttleHands(inp);
+  if (fleet.active === "shuttle") {
+    this.shuttleHands(inp);
+    // (its whole flight by itself: the next order)
+    this.shuttleAutoStep(dt);
+  }
   // (the A320's assistance and its easy take-off, through its own controls — controller/a320assist.ts)
   if (fleet.active === "a320") this.a320AssistStep(inp, dt);
   // (G-LOC — the F-35's G effects on —: the pilot out, his hands off the controls; his law flies on)

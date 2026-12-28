@@ -1,4 +1,5 @@
 import type { CameraController } from "../controls";
+import type { TourAsk } from "../controller/heliaids";
 import { HELI_MODES, type HeliAsk } from "../controller/heliflight";
 import { heliTasks } from "../controller/helitask";
 import { type HeliTaskId, heliTaskOf } from "./tasks";
@@ -75,6 +76,16 @@ export interface HeliApi {
   /** the lessons and the rescues (heli/tasks.ts): what they are, their best marks; one begun — taken to its start, its hour —, let go (null) */
   tasks(): ReturnType<typeof heliTasks>;
   task(id: HeliTaskId | null): string;
+  /** steadied: from any attitude, level, slowed to a still hover where it can stop, 30 m up at the least */
+  recover(): string;
+  /** it flies itself back where it took off (its ship included), to the nearest airfield, and lands */
+  home(): string;
+  field(): string;
+  /** round a place, on and on: `lat`, `lon` [°] (none: beside it), `r` how far [m], `dir` 1 clockwise, −1 not, `facing` its nose to it, slowly,
+   *  `over` how high over the ground there [m]; null: let go */
+  tour(ask?: TourAsk | null): string;
+  /** its protections on or off (flipped when not given): the ground ahead cleared, its autorotation flown by itself */
+  protect(on?: boolean): string;
   /** set down again where it took off — on its ship, where that now is —, both engines running */
   relaunch(): string;
   /** in the air at a place [°], `h` over the ellipsoid [m], heading [°], speed ahead [m/s] (null: done; else why it cannot) */
@@ -98,7 +109,7 @@ export function heliApi(c: CameraController, taken: () => void = () => {}, hour:
     },
     mode(m) {
       if (m !== undefined && !AFCS_MODES.includes(m)) return tf("No such mode: {0}", String(m));
-      return c.heliMode(m);
+      return c.heliHelp(m);
     },
     doors(open) {
       const R = c.flownHeli() ? c.heliRun! : null;
@@ -165,6 +176,11 @@ export function heliApi(c: CameraController, taken: () => void = () => {}, hour:
       if (X?.start && c.flownHeli()) hour(X.start.date);
       return c.heliTaskStart(id);
     },
+    recover: () => c.heliSystem("recover"),
+    home: () => c.heliSystem("home"),
+    field: () => c.heliSystem("field"),
+    tour: (ask = {}) => (ask !== null ? c.heliTour(ask) : c.heliRun?.tour || !c.flownHeli() ? c.heliTour() : t("Autopilot off")),
+    protect: (on) => (c.flownHeli() ? c.heliGuard(on) : t("No helicopter flown")),
     relaunch: () => c.heliSystem("relaunch"),
     air: (at) => (c.flownHeli() ? c.heliAir(at) : t("No helicopter flown")),
     modes: () => AFCS_MODES.map((id) => ({ id, name: t(HELI_MODES[id].name), says: t(HELI_MODES[id].says) })),
