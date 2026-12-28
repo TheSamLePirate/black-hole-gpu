@@ -93,7 +93,7 @@ export function demoView(craft: DemoCraft, now: number, mode: PupitreMode = "cru
   if (heli)
     t.helicopter = {
       ...{ mode: "gtc", hold_place: false, hold_height: true, hold_heading: true, rotor_frac: 1, torque_1: wave(now, 8, 0.4, 1.02) },
-      ...{ torque_2: vessel === "h145" ? wave(now + 1, 8, 0.4, 0.98) : null, torque_over: 0, engines_running: 1, engines: 1 },
+      ...{ torque_2: vessel === "ec130" ? null : wave(now + 1, 8, 0.4, 0.98), torque_over: 0, engines_running: 1, engines: 1 },
       ...{ radio_altitude_m: wave(now, 12, 3, 200), ahead_mps: wave(now, 9, -3, 8), right_mps: wave(now, 6, -5, 5), vortex_ring: 0 },
       ...{ mass_kg: 3000, ap_heading_deg: null, ap_airspeed_mps: null, ap_altitude_m: null, ap_climb_mps: null, ap_height_m: null },
       ...{ going_to: null, going_phase: null, going_m: null, load: "crate", load_from: "hook", load_pull_n: wave(now, 5, 4000, 8200) },
