@@ -41,6 +41,8 @@ import { M_SECONDS } from "../units";
 import { unitsFor } from "./unitsys";
 import { LPD } from "../controller/lowthrust";
 import { obc } from "../obc/runtime";
+import { readResult, REFUSED } from "./crew-answer";
+import { crewHeli, HELI_RUN } from "./crew-exec-heli";
 
 export interface CrewExecDeps {
   camera: CameraController;
@@ -107,7 +109,9 @@ function approachAnswer(r: unknown, C: CameraController) {
   return C.ilsRun || C.a320App || /coming|arrivent/.test(said) ? r : { ok: false, note: said };
 }
 
-const RUN: Record<Act, Run> = {
+export const RUN: Record<Act, Run> = {
+  // (a helicopter's: crew-exec-heli.ts)
+  ...HELI_RUN,
   "cfg.ack": (_a, x) => x.tool("flight_action", { action: "acknowledge" }),
   // (the controls tool for its switches alone)
   "cfg.gear": (a, x) => x.tool("controls", { gear: a.down }),
@@ -515,44 +519,6 @@ export function crewTools(tools: Tool[]): CrewTool[] {
     }));
 }
 
-/** a tool's result, unwrapped from what the game said meanwhile: its value, the game's lines */
-function unwrap(r: unknown): { v: unknown; said: string[] } {
-  if (r && typeof r === "object" && "result" in r && "game" in r) {
-    const o = r as { result: unknown; game: unknown };
-    return { v: o.result, said: Array.isArray(o.game) ? o.game.filter((x): x is string => typeof x === "string") : [] };
-  }
-  return { v: r, said: [] };
-}
-/** a result as a short line (its own words when it says something), whether it says no (ok: false), its figures */
-function readResult(r: unknown): { line: string; refused: boolean; data: Record<string, string | number | boolean> } {
-  const { v, said } = unwrap(r);
-  const data: Record<string, string | number | boolean> = {};
-  let line = "",
-    refused = false;
-  if (typeof v === "string") line = v;
-  else if (v && typeof v === "object" && !Array.isArray(v)) {
-    const o = v as Record<string, unknown>;
-    if (o.ok === false) refused = true;
-    for (const k of ["note", "said", "result", "message", "msg", "status"]) if (!line && typeof o[k] === "string") line = o[k] as string;
-    for (const [k, x] of Object.entries(o)) {
-      if (Object.keys(data).length >= 10) break;
-      if (typeof x === "number" || typeof x === "boolean" || (typeof x === "string" && x.length <= 120)) data[k] = x;
-      else if (Array.isArray(x)) {
-        data[`${k}N`] = x.length;
-        // (a manoeuvre's first burn: when and how much)
-        const f = x[0] as Record<string, unknown> | undefined;
-        if (f && typeof f.dvMs === "number")
-          data[`${k}1`] = `${Math.round(f.dvMs)} m/s${typeof f.inS === "number" ? ` dans ${Math.round(f.inS)} s` : ""}`;
-      }
-    }
-  }
-  if (!line && said.length) line = said.at(-1)!;
-  return { line: line.slice(0, 160), refused, data };
-}
-/** the tools' refusals come back as words, not throws: the usual ones read as a refusal */
-const REFUSED =
-  /^(no |not |orders to the fleet|nothing to fix|the checklist first|cannot|can't|unknown|only |the jet's systems: in|the autopilot's holds: in|in the air|nav: (no|in the air)|out of|nothing |the radar: in|stt: no)/i;
-
 export class CrewExec {
   private gate = new CrewGate(4);
   /** (CK1) the crew's orders carried out one at a time: the last one's turn */
@@ -568,6 +534,7 @@ export class CrewExec {
     if (m?.role !== "instruments" && !this.d.aboard?.(from)) return;
     if (what === "wheel") net.event({ kind: "crew-wheel", to: from, tree: wheelTree(this.d.wheel?.() ?? []) });
     else if (what === "settings") net.event({ kind: "crew-settings", to: from, list: crewSettings(this.d.settings) });
+    else if (what === "heli") net.event({ kind: "crew-told", to: from, what, data: crewHeli(this.d.camera) });
     else if (what === "fleet") net.event({ kind: "crew-fleet", to: from, list: crewFleet(this.d.camera) });
     else net.event({ kind: "crew-tools", to: from, list: crewTools(this.d.tools()) });
   }

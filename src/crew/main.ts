@@ -22,6 +22,8 @@ import { linkFor, Outbox, type Station, type StationId, STATIONS, stationOf } fr
 import { checklistOf } from "./checklists";
 import { alertsShown } from "./alerts";
 import { panelOf } from "./panel";
+import { CraftParts, siteChanged } from "./craft/index";
+import type { CraftPart, PanelHost } from "./craft/host";
 import { craftTiles, craftViews, type CrewProfile, profileOf, type TileKey, viewIn } from "./profile";
 import { type FlightPhase, phaseOf, phaseView, postViews } from "./post";
 import { tileValue } from "./tile-value";
@@ -359,6 +361,10 @@ const NOTES: Record<CrewView, [string, string]> = {
   ],
   map: ["Glisser pour déplacer · pincer pour zoomer · toucher un joueur", "Drag to move · pinch to zoom · tap a player"],
   globe: ["Glisser pour tourner · pincer pour zoomer", "Drag to turn · pinch to zoom"],
+  hover: [
+    "La dérive au sol, ce qui pend dessous, la hauteur et le câble · le nez de l’appareil en haut",
+    "The drift over the ground, what hangs below, the height and the cable · the craft's nose up",
+  ],
   radar: [
     "Pincer pour la portée · toucher un contact, ou un terrain (son approche)",
     "Pinch for the range · tap a contact, or an airfield (its approach)",
@@ -728,6 +734,7 @@ function setView(view: CrewView) {
     "rel",
     "ground",
     "descent",
+    "hover",
     "command",
   ].includes(view);
   if (view === "system") views.map3d.ahead = 0;
@@ -767,6 +774,8 @@ const ICONS: Record<CrewView, string> = {
   plan: '<path d="M3 18l5-6 4 3 4-7 5 4"/><circle cx="8" cy="12" r="1.5"/><circle cx="16" cy="8" r="1.5"/>',
   telemetry: '<path d="M3 17l4-5 4 3 4-8 6 6"/><path d="M3 21h18"/>',
   obc: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5l3 2.5-3 2.5M12 14.5h5"/>',
+  hover:
+    '<path d="M4 5h16M12 5v3"/><rect x="7.5" y="8" width="9" height="5" rx="2.5"/><path d="M12 13v5"/><circle cx="12" cy="20" r="1.6"/>',
   command: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3v5.8M12 15.2V21M3 12h5.8M15.2 12H21"/>',
 };
 /** the header's badge: the profile and the craft followed (F-35 · TACTIQUE, VAISSEAU · ENDURANCE) */
@@ -801,6 +810,8 @@ function setProfile(p: CrewProfile) {
   profile = p;
   craftKey = key;
   document.body.dataset.profile = p;
+  partHere();
+  void parts.want(p);
   deck.setPlane(p === "jet");
   syncBadge();
   $("views").replaceChildren();
@@ -1112,11 +1123,87 @@ function selector(key: "alt" | "hdg" | "spd", title: string) {
   return box;
 }
 /** the MCP's kind follows the pilot's craft: an aircraft's autopilot, or a spacecraft's flight computer */
+/** what the craft's own parts are given (craft/host.ts): this console's one way of ordering, its pilot's figures */
+const told = new Map<string, { of: number; data: unknown; at: number }>();
+const toldAsked = new Map<string, number>();
+const host: PanelHost = {
+  snap: () => snapNow() ?? null,
+  units: () => unitsOf(views.units),
+  station: () => station.id,
+  act: (text, act, args = {}, id, done) => actButton(text, act, args, id, (ok) => done?.(ok)),
+  hold: (text, act, args, id) => holdButton(text, act, args, id),
+  group: (title, items) => actGroup(title, items),
+  pop: (title, body) => fcPop(title, body),
+  lit: (b, on) => void pressedOf.set(b, on),
+  send: (act, args, from = null) => void fire(from, act, args),
+  told: <T>(what: string, every = 4000) => {
+    const to = model.selected;
+    if (to === null || !net.room) return null;
+    const now = Date.now();
+    if (now - (toldAsked.get(what) ?? 0) > every) {
+      toldAsked.set(what, now);
+      net.event({ kind: "crew-tools-ask", to, what });
+    }
+    const t = told.get(what);
+    return t && t.of === to ? (t.data as T) : null;
+  },
+};
+net.on("event", ({ from, ev }) => {
+  const e = ev as { kind: string; to?: unknown; what?: unknown; data?: unknown };
+  if (e.kind !== "crew-told" || e.to !== net.room?.slot || from !== model.selected || typeof e.what !== "string") return;
+  told.set(e.what, { of: from, data: e.data, at: Date.now() });
+});
+/** the craft's own parts (craft/index.ts), fetched when one is followed; what stands in their way said over the view */
+const parts = new CraftParts(partHere, () => siteChanged(location.href.split("#")[0]!, ownScript()));
+const ownScript = () => document.querySelector<HTMLScriptElement>("script[type=module][src]")?.getAttribute("src") ?? undefined;
+function partHere() {
+  views.part = parts.get(profile);
+  const s = parts.state(profile);
+  const box = $("part-state");
+  box.hidden = s !== "offline" && s !== "outdated";
+  views.partSays = box.hidden ? "" : " ";
+  if (!box.hidden)
+    box.replaceChildren(
+      el(
+        "p",
+        s === "outdated"
+          ? L("La console a été mise à jour. Rechargez-la pour cet appareil.", "The console was updated. Reload it for this craft.")
+          : L("Pas de réseau : les vues de cet appareil manquent encore.", "No network: this craft's views are still missing."),
+      ),
+      s === "outdated"
+        ? button(L("Recharger", "Reload"), again, "part-reload")
+        : button(L("Réessayer", "Try again"), () => profile && void parts.want(profile), "part-retry"),
+    );
+  delete mcp.dataset.sig;
+  syncMcpKind();
+  views.request();
+}
+/** the page loaded anew, back in its room by itself (its code in the address; a password asked again) */
+function again() {
+  try {
+    sessionStorage.setItem("kerr.crew.again", net.room?.code ?? "");
+  } catch {}
+  location.reload();
+}
+addEventListener("online", () => profile && parts.state(profile) === "offline" && void parts.want(profile));
 function syncMcpKind() {
   // (the craft's own, by the view — panel.ts)
   const kind = panelOf(profile, views.view, snapNow());
-  mcp.hidden = !kind;
-  if (!kind) return;
+  const own = kind === "craft" ? (views.part?.panel?.(host, views.view) ?? null) : null;
+  mcp.hidden = !kind || (kind === "craft" && !own);
+  if (mcp.hidden) return;
+  if (own) {
+    // (a craft's own panel — craft/ —: built for its view, its station; then kept with its pilot's figures)
+    const sig = `${own.sig}:${station.id}:${lang()}`;
+    if (mcp.dataset.sig !== sig) {
+      mcp.dataset.kind = "craft";
+      mcp.dataset.sig = sig;
+      mcp.replaceChildren(...own.build());
+      syncActs();
+    }
+    own.sync?.();
+    return;
+  }
   // (the spacecraft's panel rebuilt for another station or craft — its pops' order, the Endurance's ring)
   const sig =
     kind === "space" ? `space:${station.id}:${snapNow()?.craft?.id ?? ""}:${!!snapNow()?.craft?.ring}:${!!snapNow()?.desc}` : kind;
@@ -2771,22 +2858,41 @@ views.onGround = (at, x, y) => {
   const p = { lat: Math.round(at.lat * 1e5) / 1e5, lon: Math.round(at.lon * 1e5) / 1e5 };
   views.marker = [x, y];
   views.request();
+  // (a helicopter: it goes there by itself, lands there, goes round it — its autopilot's own flight)
+  const heli = profile === "heli";
   menu(x, y, L("Point choisi", "Point chosen"), `${where(p)} · ${fromCraft(p)}`, [
-    chainButton(
-      L("Direct ici", "Direct here"),
-      () =>
-        route.length >= 2
-          ? [
-              ["nav.add", { ...p, index: active }],
-              ["nav.direct", { index: active }],
-            ]
-          : [
-              ...(route.length === 0 && own?.geo ? ([["nav.add", { lat: own.geo.lat, lon: own.geo.lon }]] as [Act, Args][]) : []),
-              ["nav.add", p],
-              ["nav.direct", { index: Math.max(1, route.length) }],
-            ],
-      "ctx-direct-here",
-    ),
+    ...(heli
+      ? [
+          actButton(L("Y aller", "Go there"), "heli.go", p, "ctx-heli-go", (ok) => ok && closeMenu()),
+          actButton(L("S’y poser", "Land there"), "heli.go", { ...p, land: true }, "ctx-heli-land", (ok) => ok && closeMenu()),
+          actButton(
+            L("Tourner autour, 400 m", "Go round it, 400 m"),
+            "heli.tour",
+            { ...p, r: 400 },
+            "ctx-heli-tour",
+            (ok) => ok && closeMenu(),
+          ),
+        ]
+      : []),
+    ...(heli
+      ? []
+      : [
+          chainButton(
+            L("Direct ici", "Direct here"),
+            () =>
+              route.length >= 2
+                ? [
+                    ["nav.add", { ...p, index: active }],
+                    ["nav.direct", { index: active }],
+                  ]
+                : [
+                    ...(route.length === 0 && own?.geo ? ([["nav.add", { lat: own.geo.lat, lon: own.geo.lon }]] as [Act, Args][]) : []),
+                    ["nav.add", p],
+                    ["nav.direct", { index: Math.max(1, route.length) }],
+                  ],
+            "ctx-direct-here",
+          ),
+        ]),
     actButton(L("Ajouter à la fin du plan", "Add at the plan's end"), "nav.add", p, "ctx-append", (ok) => ok && closeMenu()),
     // (CK4: a fleet member sent there — its goto, then an orbit over it)
     ...fleetNow().map((m) =>
@@ -2993,3 +3099,13 @@ setProfile("jet");
 setView("air");
 refresh();
 showLobby();
+// (reloaded by its own button for a newer console: back in the room it was in)
+try {
+  const back = sessionStorage.getItem("kerr.crew.again");
+  sessionStorage.removeItem("kerr.crew.again");
+  if (back && normCode(initialParams.get("join") ?? "") === back) void join(back, name.value);
+} catch {}
+// (in a room and idle: the other crafts' parts fetched, for a craft changed later, a link lost, a site updated meanwhile)
+net.on("room", () => {
+  if (net.room) (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 3000)))(() => void parts.all());
+});

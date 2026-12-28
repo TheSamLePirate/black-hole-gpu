@@ -6,13 +6,14 @@ import type { Scene } from "./scene";
 import { drawAar } from "./aar";
 import { drawDrone } from "./drone";
 import { arc, bar, type Card, lamp, ok } from "./gauges";
-import { heliCards } from "./heli";
 import { alertsShown } from "../alerts";
 import { L } from "../lang";
 
 /** The cards of the craft followed: a helicopter's, a drone's its own; an aeroplane's else. */
 function cardsOf(p: Pen, sc: Scene): Card[] {
-  if (sc.snap?.heli) return [...heliCards(p, sc, sc.snap.heli), alertCard(p, sc)];
+  // (a helicopter's: its own part of the console — craft/)
+  if (sc.part?.cards) return [...sc.part.cards(p, sc), alertCard(p, sc)];
+  if (sc.snap?.heli) return [alertCard(p, sc)];
   const drone = sc.snap?.drone;
   // (DS11: the drone flown — its OSD's, for the crew)
   if (drone) return [{ title: "DRONE", h: 190, draw: (q) => drawDrone(p, { ...q, y: q.y + 14 }, drone, sc.u) }, alertCard(p, sc)];

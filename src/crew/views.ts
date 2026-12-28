@@ -11,11 +11,12 @@ import { Smoother, targets, type Scene } from "./draw/scene";
 import { drawPfd } from "./draw/pfd";
 import { drawApproachView } from "./draw/approach";
 import { drawNd } from "./draw/nd";
-import { drawGeo } from "./draw/geo";
+import { drawGeo, wantLand } from "./draw/geo";
 import { wgs84Direct } from "../system/ellipsoid";
 import { mercX, mercY, Tiles, unMercX, unMercY } from "./draw/tiles";
 import { EarthGlobe } from "./draw/earth";
 import { drawRadar } from "./draw/radar";
+import type { CraftPart } from "./craft/host";
 import { drawSystems, systemsHeight } from "./draw/systems";
 import { drawPlan, planHeight } from "./draw/plan";
 import { drawChart } from "./draw/chart";
@@ -59,6 +60,7 @@ const VIEW_WORDS: Record<CrewView, [string, string]> = {
   telemetry: ["Télémétrie", "Telemetry"],
   obc: ["OBC Linux", "Linux OBC"],
   command: ["Commande", "Command"],
+  hover: ["Stationnaire", "Hover"],
   v3d: ["Vue 3D", "3D view"],
 };
 /** a view's name in the console's language */
@@ -196,6 +198,7 @@ export class CrewViews {
     this.pen = new Pen(this.ctx);
     this.resize = new ResizeObserver(() => this.request());
     this.tiles.onLoad = () => this.request();
+    wantLand(() => this.request());
     this.resize.observe(canvas);
     if (typeof BroadcastChannel !== "undefined") {
       try {
@@ -529,9 +532,13 @@ export class CrewViews {
       zones: this.model.zones(),
       now: performance.now() / 1000,
       stale: !own || own.age > 3,
+      part: this.part,
     };
   }
   private easing = false;
+  /** the followed craft's own part of the console (main.ts: null until it is loaded) */
+  part: CraftPart | null = null;
+  partSays = "";
   /** a frame; true: draw the next one too (an easing, a sweep, a blink) */
   draw(): boolean {
     const c = this.ctx,
@@ -562,6 +569,21 @@ export class CrewViews {
     let animate = this.easing;
     const p = this.pen;
     const blink = !!(sc.snap?.warn?.length || sc.snap?.alerts?.length);
+    const own = sc.part?.views?.[this.view];
+    if (own) {
+      p.panel(r);
+      own(p, r, sc);
+      return animate || blink;
+    }
+    // (a view of its own part, not here yet: said, never an empty screen)
+    if (this.view === "hover") {
+      p.text(this.partSays || L("Chargement de la vue…", "Loading the view…"), r.x + r.w / 2, r.y + r.h / 2, {
+        col: C.dim,
+        size: 13,
+        align: "center",
+      });
+      return animate;
+    }
     switch (this.view) {
       case "dash":
         this.dash(r, sc);
@@ -631,6 +653,7 @@ export class CrewViews {
       }
       case "map":
       case "globe":
+        wantLand(() => this.request());
         drawGeo(p, r, sc, {
           globe: this.view === "globe",
           lat: this.lat,

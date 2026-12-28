@@ -75,6 +75,16 @@ export class CrewFrame {
     await this.app.waitFor(`!${this.w("__crew.actions.busy")}`, 8000);
     return this.app.js<{ ok: boolean; what: string; msg: string }>(this.w("__crew.actions.board[0]"));
   }
+  /** a button that must be held, held `ms`; its answer waited for, as order() */
+  async held(selector: string, ms = 900) {
+    const { x, y } = await this.hit(selector);
+    await this.app.mouse("move", x, y);
+    await this.app.mouse("down", x, y);
+    await Bun.sleep(ms);
+    await this.app.mouse("up", x, y);
+    await this.app.waitFor(`!${this.w("__crew.actions.busy")}`, 8000);
+    return this.app.js<{ ok: boolean; what: string; msg: string }>(this.w("__crew.actions.board[0]"));
+  }
   /** a popover (<details>) of the console opened by its summary, if closed */
   async openPop(inside: string) {
     const open = await this.app.js<boolean>(this.d(`querySelector(${JSON.stringify(inside)})?.closest('details')?.open ?? true`));

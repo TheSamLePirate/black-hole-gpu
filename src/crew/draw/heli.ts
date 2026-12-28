@@ -259,8 +259,10 @@ export function heliFma(sc: Scene, h: InstrumentHeli): [string, string, string][
     H = h.holds;
   const own = h.go || h.tour || h.search;
   const on = (t: string | null): [string, string] => (t ? [t, C.green] : ["—", C.dim]);
+  // (the stick let go at its speed keeps it: the pilot's own display says so, ui/hud/helihud.ts)
+  const moving = h.mode === "gtc" && !h.onGround && !own && Math.hypot(h.ahead, h.right) > 5;
   return [
-    [L("VIT", "SPD"), ...on(ok(A?.ias) ? `IAS ${fmt(u.spd(A!.ias!))}` : null)],
+    [L("VIT", "SPD"), ...on(ok(A?.ias) ? `IAS ${fmt(u.spd(A!.ias!))}` : moving ? L("TENUE", "HELD") : null)],
     [
       "LAT",
       ...(own

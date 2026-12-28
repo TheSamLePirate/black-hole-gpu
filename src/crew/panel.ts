@@ -4,7 +4,7 @@
 import type { InstrumentSnapshot } from "../net/instruments";
 import type { CrewProfile, CrewView } from "./profile";
 
-export type PanelKind = "jet" | "a320" | "jsys" | "arms" | "space";
+export type PanelKind = "jet" | "a320" | "jsys" | "arms" | "space" | "craft";
 
 /** the views an aeroplane's autopilot is flown from */
 const FLOWN: readonly CrewView[] = ["pfd", "dash", "nd", "approach"];
@@ -24,5 +24,6 @@ export function panelOf(
   }
   // (a Ranger flying on its wings: an aeroplane's holds under its flight's views)
   if (profile === "space") return fam.includes("jet") && FLOWN.includes(view) ? "jet" : "space";
-  return null;
+  // (a craft with a part of its own — craft/ —: its panel, where that part has one)
+  return profile === "heli" ? "craft" : null;
 }
