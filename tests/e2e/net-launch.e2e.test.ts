@@ -131,9 +131,19 @@ describe.skipIf(!E2E)("a launch seen by another player", () => {
     console.log(`  ${no}`);
     expect(no).toContain("climbing");
     expect(await b.js<boolean>(`!!__bh.camera.ourLanded`)).toBe(true);
-    await view(14, -14, 24);
-    await b.waitFor(`(__bh.camera.pads.room.count(__bh.camera, ${ana.slot}) ?? -99) >= 35`, 60_000);
+    // (from his cockpit, his eyes on her: a chase view would stand under the ground to look so high)
+    const fov = await b.js<number>(`__bh.settings.fov`);
+    await b.js(`(() => { Object.assign(__bh.settings, { shipMount: "cockpit", fov: 40 }); __bh.refresh(); return 1; })()`);
+    await b.waitFor(`(__bh.camera.pads.room.count(__bh.camera, ${ana.slot}) ?? -99) >= 22`, 60_000);
+    const look = await b.js<{ yaw: number; pitch: number }>(`(() => {
+      const r = __bh.net.session.ships.find((x) => x.slot === ${ana.slot}).radar, D = 180 / Math.PI;
+      const at = { yaw: Math.atan2(r.x, r.y) * D, pitch: Math.atan2(r.dz, Math.hypot(r.x, r.y)) * D - 4 };
+      Object.assign(__bh.settings, { shipLookYaw: at.yaw, shipLookPitch: at.pitch }); return at; })()`);
+    await Bun.sleep(500);
     await shot("8-montee");
+    console.log(`  seen ${look.yaw.toFixed(0)}° aside, ${look.pitch.toFixed(0)}° up`);
+    expect(look.pitch).toBeGreaterThan(15);
+    await b.js(`(() => { Object.assign(__bh.settings, { shipLookYaw: 0, shipLookPitch: 0, fov: ${fov} }); return 1; })()`);
     const S = await seen();
     console.log(`    ${JSON.stringify(S)}`);
     expect([S.of, S.boosters]).toEqual([ana.slot, true]);
