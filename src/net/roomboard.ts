@@ -7,7 +7,12 @@ import { SPACE_CHALLENGES } from "../game/spacechallenges";
 import { SPACE_LESSONS } from "../game/spacecourse";
 import { SPACE_MISSIONS } from "../game/spacemissions";
 import { COOP_MISSIONS } from "../game/coopmissions";
-import { t, tf } from "../i18n";
+import { HELI_TASKS, type HeliTaskId } from "../heli/tasks";
+import { t, tf, tr } from "../i18n";
+
+/** A helicopter's exercise as a room challenge's name (A6), and back; null: not one. */
+export const heliChallenge = (id: HeliTaskId) => `heli-${id}`;
+export const heliOfChallenge = (id: string): HeliTaskId | null => HELI_TASKS.find((x) => heliChallenge(x.id) === id)?.id ?? null;
 
 export interface RoomResult {
   slot: number;
@@ -59,6 +64,8 @@ export function refTitle(r: Pick<RoomResult, "ref" | "title">): string {
   if (!r.ref) return r.title;
   const [kind, id] = r.ref.split(":") as [string, string];
   if (kind === "challenge") {
+    const H = HELI_TASKS.find((x) => heliChallenge(x.id) === id);
+    if (H) return tf("Helicopter · {0}", tr(H.title));
     const C = SPACE_CHALLENGES.find((x) => x.id === id);
     if (C) return tf("Challenge · {0}", t(C.title));
   } else if (kind === "mission") {

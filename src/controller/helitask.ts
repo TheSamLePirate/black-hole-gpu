@@ -21,6 +21,8 @@ declare module "../controls" {
     /** the lesson or the rescue flown (null: none) */
     heliTask?: HeliTaskFlown | null;
     heliTaskStart: typeof heliTaskStart;
+    /** an exercise flown to its end: its marks out of 100 (the room's board: ui/netsession.ts) */
+    onHeliTaskDone?: (id: HeliTask["id"], title: string, marks: number) => void;
     heliTaskStop: typeof heliTaskStop;
     heliTaskState: typeof heliTaskState;
     heliTaskCue: typeof heliTaskCue;
@@ -246,6 +248,7 @@ function say(c: CameraController, X: HeliTaskFlown, e: TaskEvent) {
     store.set(BEST_KEY, JSON.stringify(best));
   }
   c.onPilotMessage?.(tf("{0}: {1}/100", tr(X.task.title), e.marks) + (isBest ? ` · ${t("best")}` : ""));
+  c.onHeliTaskDone?.(X.task.id, tr(X.task.title), e.marks);
 }
 
 /** What the HUD, `__bh` and TARS read of it; null: none. */

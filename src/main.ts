@@ -266,6 +266,7 @@ import { MenuPad } from "./ui/padnav";
 import { spaceWheel } from "./ui/spacewheel";
 import { SPACE_LESSONS, type SpaceLessonId, type SpaceStart } from "./game/spacecourse";
 import { SPACE_CHALLENGES, type SpaceChallengeId } from "./game/spacechallenges";
+import { heliChallenge, heliOfChallenge, refTitle } from "./net/roomboard";
 import { SPACE_MISSIONS, type SpaceMission, type SpaceMissionId, spaceMissionFromHash, spaceMissionToHash } from "./game/spacemissions";
 import { spaceChallengePanel } from "./ui/spacechallenges";
 import { type SpaceMissionHost, spaceMissionPanel } from "./ui/spacemissions";
@@ -6759,6 +6760,7 @@ async function main() {
         apOff: () => (camera.heliApOff(), say(t("Autopilot off"))),
         tour: (o) => say(camera.heliTour(o)),
         wing: (slot) => say(netSession.formation(slot)),
+        propose: (id) => say(netSession.proposeChallenge(heliChallenge(id))),
         help: (m) => say(camera.heliHelp(m)),
         line: (a, kind) => say(camera.heliLine(a, kind)),
         arm: (on) => say(camera.heliSwitch("floats", on ? 1 : 0)),
@@ -8639,7 +8641,13 @@ async function main() {
       return R ? spaceMissionPlace(R) : t("No such mission");
     },
     // (a room challenge accepted — PLAN-VAISSEAUX N4: its start set up here)
-    spaceChallenge: (id) => spaceChallengePlace(id as SpaceChallengeId),
+    // (or a helicopter's exercise)
+    spaceChallenge: (id) => {
+      const task = heliOfChallenge(id);
+      if (!task) return spaceChallengePlace(id as SpaceChallengeId);
+      heliTaskGo(task);
+      return refTitle({ ref: `challenge:${id}`, title: id });
+    },
     // (another's order, his request — PLAN-VAISSEAUX N: a card to accept or refuse)
     ask: (text, answer, testid) => netAsk(text, answer, testid),
     // (the crew's orders: through the game's tools, called directly — docs/PLAN-CREW-ACTIONS.md)

@@ -92,6 +92,17 @@ test("its autopilot from the wheel: each axis held as it is, moved from what is 
   expect(does(held, "Autopilot", "Height", "Hold the height")).toBe('ap {"alt":350}');
   expect(does(held, "Autopilot", "Let all go")).toBe("apOff");
   expect(at(heliWheel(held, acts), "Autopilot").on).toBe(true);
+  // (in a room: another's wing, an exercise proposed to all; alone: neither)
+  const room = state({ room: true, wings: [{ slot: 3, name: "Ana", on: true }] });
+  expect(at(heliWheel(room, acts), "Fly itself", "Ana's wingman").on).toBe(true);
+  does(room, "Fly itself", "Ana's wingman");
+  expect(said).toEqual(["wing 3"]);
+  const all = (it: WheelItem[]): WheelItem[] => it.flatMap((x) => [x, ...all(x.sub ?? [])]);
+  const offer = all(heliWheel(room, acts)).find((x) => x.label.en === "Propose to the room")!;
+  said.length = 0;
+  offer.sub![1]!.run!();
+  expect(said).toEqual(['propose "sea"']);
+  expect(all(heliWheel(state(), acts)).some((x) => x.label.en === "Propose to the room" || x.label.en.includes("wingman"))).toBe(false);
   expect(at(heliWheel(state(), acts), "Autopilot").on).toBe(false);
 });
 

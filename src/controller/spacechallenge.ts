@@ -37,6 +37,8 @@ interface SpaceChalRun {
   gMax: number;
   held: number;
   body: string;
+  /** its landing's mark out of 20, once graded (controller/motion.ts) */
+  mark?: number;
 }
 
 const KEY = "kerr.space.bests";
@@ -131,11 +133,13 @@ function spaceChallengeFrame(this: CameraController, dt: number, st: RangerStatu
         ? R.t
         : C.metric === "dv"
           ? (this.spent - R.spent0) * C_MPS
-          : C.metric === "gmax"
-            ? R.gMax
-            : C.site && F.lat != null && F.lon != null
-              ? arcM(R.body, { lat: F.lat, lon: F.lon }, C.site)
-              : Number.NaN;
+          : C.metric === "landing"
+            ? 20 - (R.mark ?? 0)
+            : C.metric === "gmax"
+              ? R.gMax
+              : C.site && F.lat != null && F.lon != null
+                ? arcM(R.body, { lat: F.lat, lon: F.lon }, C.site)
+                : Number.NaN;
     end(Number.isFinite(score) ? score : null);
   } else if (R.t > C.max) end(null);
 }

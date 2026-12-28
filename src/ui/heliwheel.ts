@@ -59,6 +59,7 @@ export interface HeliWheelActions {
   apOff(): void;
   tour(o?: TourAsk): void;
   wing?(slot: number): void;
+  propose?(id: HeliTaskId): void;
   help(m: AfcsMode): void;
   line(a: LineAction, kind?: "crate" | "bucket"): void;
   arm(on: boolean): void;
@@ -333,6 +334,18 @@ export function heliWheel(S: HeliWheelState, A: HeliWheelActions): WheelItem[] {
               .map((x) => ({ label: both(x.title), on: S.task === x.id, run: () => A.task(x.id) })),
           }),
         ),
+        ...(S.room
+          ? [
+              {
+                label: { fr: "Proposer à la salle", en: "Propose to the room" },
+                hint: {
+                  fr: "Chacun vole le même exercice, la meilleure note en tête",
+                  en: "Each flies the same exercise, the best mark first",
+                },
+                sub: S.tasks.map((x) => ({ label: both(x.title), run: () => A.propose?.(x.id) })),
+              } satisfies WheelItem,
+            ]
+          : []),
         { label: { fr: "Tous les défis", en: "All the challenges" }, run: A.challenges },
       ],
     },

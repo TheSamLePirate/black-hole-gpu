@@ -69,7 +69,8 @@ import { checkMission, type MissionSpec } from "../game/mission";
 import type { MissionShared } from "../controller/mission";
 import { FLEET_MAX, type RemoteWing, visRead, wingsOut } from "../controller/wingmen";
 import { type RadioRole, SHARED_ROLES } from "../game/radio";
-import { type RoomResult, refTitle, resultOf, resultText } from "../net/roomboard";
+import { heliChallenge, type RoomResult, refTitle, resultOf, resultText } from "../net/roomboard";
+import type { HeliTaskId } from "../heli/tasks";
 import { COOP_MISSIONS, coopVerdict, type RoleState } from "../game/coopmissions";
 import type { FlightReport } from "../game/report";
 import { amountOf, amountText, giveAmount, isShareWhat, roomFor, type ShareWhat } from "../net/spaceshare";
@@ -540,6 +541,7 @@ export class NetSession {
     if (yielded) this.d.toast(yielded);
     // (our co-op role's progress told to the room — N5)
     c.onMissionProgress ??= (p) => this.coopProgress(p);
+    c.onHeliTaskDone ??= (id, title, marks) => this.shareHeliTask(id, title, marks);
     // (TARS's "join <name>" on a room player: his wing — controller/copilot.ts)
     c.netFormation ??= (name) => {
       const n = name.trim().toLowerCase();
@@ -1061,6 +1063,8 @@ export class NetSession {
     // (a craft there: a player's in the room, or one the world keeps of a player away — its slot from 200, R7 —, docked to)
     const there = (slot: number) => net.room!.members.some((m) => m.slot === slot) || this.awayNames.has(slot);
     for (const [g, l] of this.links) if (!there(g) || !there(l.host)) this.links.delete(g);
+    c.netHosting = [...this.links.values()].some((l) => l.host === net.room!.slot);
+    this.coopNearStep();
     // (held to the craft of a player gone: let go — before 9 Dec 2026 carried 3 s on his last samples, the link already dropped,
     // and a link to a craft away dropped while held to it; V8's RDOCK-1/2)
     const ND = c.netDocked;
@@ -1600,10 +1604,29 @@ export class NetSession {
     if (r.slot !== null && r.slot !== net.room.slot) return tf("The role {0} is taken", this.roleTitle(roleId));
     r.slot = net.room.slot;
     C.mine = roleId;
+    this.coopNear = COOP_MISSIONS.find((m) => m.id === C.id)?.roles.find((x) => x.id === roleId)?.near ?? null;
     net.event({ kind: "coop-in", id: C.id, role: roleId });
     const said = this.d.coopStart!(C.id, roleId);
     if (tell) this.d.toast(said);
     return tf("Your role: {0}", this.roleTitle(roleId));
+  }
+
+  /** our role's place by another's craft, not taken yet (A6) */
+  private coopNear: { role: string; m: number } | null = null;
+  /** Our role begun and his pilot there in the craft of his own: put on its port's axis, it our target. */
+  private coopNearStep() {
+    const N = this.coopNear;
+    const C = this.coop;
+    if (!N) return;
+    if (!C?.mine) return void (this.coopNear = null);
+    const M = COOP_MISSIONS.find((m) => m.id === C.id);
+    const slot = C.roles.get(N.role)?.slot ?? null;
+    const his = M?.roles.find((r) => r.id === N.role)?.start.vessel;
+    if (slot === null || this.d.camera.spaceMission?.M.id !== `coop:${C.id}:${C.mine}`) return;
+    if (!this.ships.some((s) => s.slot === slot && s.id === his && !s.ghost)) return;
+    this.coopNear = null;
+    this.d.toast(this.placeAtPort(slot, N.m));
+    this.target(slot);
   }
 
   /** Our role's progress (the mission controller's): ours updated, told to the room. */
@@ -1681,6 +1704,15 @@ export class NetSession {
     if (!R) return;
     this.addResult(R);
     net.event({ kind: "rpt", r: v });
+  }
+
+  /** A helicopter's exercise flown to its end (A6): its marks on the room's board, by its own mark out of 20. */
+  private shareHeliTask(id: HeliTaskId, title: string, marks: number) {
+    const score = Math.round(marks * 2) / 10;
+    this.shareReport({
+      ...{ kind: "challenge", ref: `challenge:${heliChallenge(id)}`, title, score, lines: [] },
+      letter: score >= 17 ? "A" : score >= 14 ? "B" : score >= 10 ? "C" : score >= 6 ? "D" : "F",
+    });
   }
 
   /** A challenge proposed to the room (N4): begun here, offered to each pilot. What to say. */

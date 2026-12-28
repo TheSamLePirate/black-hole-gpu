@@ -243,6 +243,22 @@ export default {
   "{0} flies too fast for a helicopter: {1} at the most": "{0} vole trop vite pour un hélicoptère : {1} au plus",
   "Off {0}'s right side — {1} m": "À droite de {0} — {1} m",
   "On the ground under {0}": "Au sol sous {0}",
+  "Helicopter · {0}": "Hélicoptère · {0}",
+  "The Shuttle's one landing": "Le seul atterrissage de la navette",
+  "25 km up, 80 km from Edwards, no engine: down on the runway in one try — the best graded landing wins.":
+    "À 25 km d'altitude et 80 km d'Edwards, sans moteur : posée sur la piste en un seul essai — le mieux noté gagne.",
+  "A visit to the Shuttle": "Une visite à la navette",
+  "340 km up: the Space Shuttle opens its payload bay and holds still; the Ranger docks to the ring inside.":
+    "À 340 km : la navette spatiale ouvre sa soute et se tient immobile ; le Ranger s'amarre à l'anneau qui s'y trouve.",
+  "Space Shuttle — the port": "Navette spatiale — le port",
+  "Open the payload bay — the docking ring is in it —, then hold still while the Ranger comes.":
+    "Ouvrez la soute — l'anneau d'amarrage s'y trouve —, puis restez immobile pendant que le Ranger vient.",
+  "The payload bay open": "La soute ouverte",
+  "The Ranger docked to the ring": "Le Ranger amarré à l'anneau",
+  "Ranger — the visitor": "Ranger — le visiteur",
+  "From 150 m off, down into the open bay: slowly, onto the ring.": "De 150 m, descendez vers la soute ouverte : doucement, sur l'anneau.",
+  "Within 40 m of the Shuttle": "À moins de 40 m de la navette",
+  "Docked to the Shuttle": "Amarré à la navette",
   "off {0}'s right wing": "à droite de {0}",
   "off {0}'s left wing": "à gauche de {0}",
   "Formation {0} — {1} m": "Formation {0} — {1} m",
