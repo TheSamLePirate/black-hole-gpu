@@ -243,8 +243,9 @@ describe.skipIf(!E2E)("the on-board computer in every craft", () => {
       expect(await app.js<string>("__bh.camera.pilot.hold")).toBe("prograde");
       const at = await app.js<{ ok: boolean; msg: string }>(`__bh.obc.routeToCockpit("craft")`);
       expect(at.ok, at.msg).toBe(true);
+      // (a spacecraft's console is its mission's: the orbit drawn, its elements)
       await app.js(`(__bh.obc.cockpitKey("tui"), 1)`);
-      await app.waitFor(`/ORDERS/i.test(__bh.obc.readScreen().join("\\n"))`, 15_000);
+      await app.waitFor(`/OBC-MISSION-TUI/.test(__bh.obc.readScreen().join("\\n"))`, 15_000);
       // (its page drawn on the cabin's third display: its touch keys are there, and work)
       await app.waitFor(`__bh.cockpitScreens.actAt(2, 0.12, 0.97)?.kind === "obc"`, 15_000);
       await Bun.sleep(1200);
@@ -270,7 +271,7 @@ describe.skipIf(!E2E)("the on-board computer in every craft", () => {
     await app.click("[data-testid=tablet-systems]");
     await app.waitFor(`!!document.querySelector("[data-testid=a320-obc-ils]")`, 10_000);
     await app.click("[data-testid=a320-obc-ils]");
-    await app.waitFor(`__bh.obc.status().activeScript === "ils"`, 10_000);
+    await app.waitFor(`__bh.obc.status().activeScript === "obc-ils"`, 10_000);
     await app.click("[data-testid=a320-obc-lecam]");
     await app.waitFor(`__bh.camera.a320Props["ecam/sd-page"] === "obcPage"`, 10_000);
     await app.shot(`${OUT}/a320-tablet.png`);
