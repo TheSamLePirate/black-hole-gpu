@@ -24,6 +24,12 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   se termine bien : seul le petit pilote écrit dans l'essai (maintiens de cap et d'altitude, 30° d'inclinaison) est en cause à première vue.
 - **Piste** : comparer son rayon de virage et sa tenue de cap à celles d'octobre avant de retoucher le seuil.
 
+## `flight-transitions-fuzz` : le premier cas appelle une fonction interne (relevé le 28 décembre 2026, kerr-mini)
+
+- **Vu** : cas 1, « l'ILS engagé, puis le ravitaillement » : l'ILS est encore là quand l'essai l'attend coupé. Les trois autres cas passent.
+- **Cause** (lue dans le code) : l'essai appelle `camera.aarBegin(…)`. Depuis V4, c'est `tankerStart`, le seul appelant dans le jeu, qui coupe
+  les autres guidages (`src/controller/aar.ts:155`). Un joueur ne peut donc pas voir ce défaut ; l'essai est à écrire par `tankerStart`.
+
 ## Lancer un défi du F-35 depuis Gargantua (relevé le 28 décembre 2026, session Crew, lu dans le code)
 
 - **Constat** : `switchVessel` refuse le F-35 du côté de Gargantua. Le défi place donc l'appareil piloté près de la Terre, puis le F-35 est
