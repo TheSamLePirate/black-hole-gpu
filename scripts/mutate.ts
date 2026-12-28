@@ -1895,7 +1895,7 @@ function makeCopy(): string {
   for (const p of ["src", "server", "tests", "scripts", "data", "package.json", "tsconfig.json", "bunfig.toml", "index.html"])
     if (existsSync(join(ROOT, p))) cpSync(join(ROOT, p), join(dir, p), { recursive: true });
   // (docs linked too: TARS's knowledge imports its pages — src/ai/knowledge.ts —, and the crew's domain builds his tools)
-  for (const p of ["node_modules", "assets", "docs"]) if (existsSync(join(ROOT, p))) symlinkSync(join(ROOT, p), join(dir, p));
+  for (const p of ["node_modules", "assets", "docs", "rust"]) if (existsSync(join(ROOT, p))) symlinkSync(join(ROOT, p), join(dir, p));
   return dir;
 }
 
