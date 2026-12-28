@@ -60,6 +60,8 @@ export class SteadyList {
   /** `items`: their keys ("": a word said for want of any, no place kept); `whole`: another list altogether when it changes */
   set(items: [string, HTMLElement][], whole = "") {
     this.want = items;
+    // (a caller that keeps its elements: one that had left is pressed again once back)
+    for (const [, el] of items) el.inert = false;
     const other = whole !== this.whole;
     this.whole = whole;
     if (other || !this.open()) return this.plain();

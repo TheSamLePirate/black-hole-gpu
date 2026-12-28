@@ -210,3 +210,28 @@ test("a list open under the finger keeps its places; closed, it is as given", ()
   S.set(items("y", "x"), "sensors");
   expect(shown()).toBe("(z) y x");
 });
+
+test("a line that left an open list and comes back, the same element: pressed again — in place, or once the list is closed", () => {
+  let open = true;
+  let seen: HTMLElement[] = [];
+  const box = { replaceChildren: (...e: HTMLElement[]) => void (seen = e) } as unknown as HTMLElement;
+  const S = new SteadyList(
+    box,
+    () => 0,
+    () => open,
+  );
+  const [a, b] = ["a", "b"].map((id) => ({ id, inert: false }) as HTMLElement) as [HTMLElement, HTMLElement];
+  const all: [string, HTMLElement][] = [
+    ["a", a],
+    ["b", b],
+  ];
+  S.set(all);
+  S.set([["b", b]]);
+  expect([a.inert, b.inert]).toEqual([true, false]);
+  S.set(all);
+  expect([seen, a.inert]).toEqual([[a, b], false]);
+  S.set([["b", b]]);
+  open = false;
+  S.set(all);
+  expect([seen, a.inert]).toEqual([[a, b], false]);
+});
