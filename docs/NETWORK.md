@@ -309,7 +309,8 @@ Decided (PLAN-VAISSEAUX N6): one room clock, no pace following the proper time �
   masses). (The mid-air collisions of the fights stay in the Earth's air.)
 - **The persistent world**: the room keeps each one's craft as he left it — parked where it stood, or on its
   orbit (carried on by Kepler): the others see it ("Ana (away)"), target it, dock to it. Back in the room,
-  **Back to my craft** (the room panel) puts you on it where it is now. A craft left flying in the air is not shown to
+  **Back to my craft** (the room panel) puts you on it where it is now; a Space Shuttle with her bay, her arm and what it holds, her tanks and
+  her systems as you left them (kept by your browser, for the last eight rooms: from another device she comes back shut and full). A craft left flying in the air is not shown to
   the others (it would hang there frozen — audit NET-18, 13 Nov 2026); its pilot still gets it back. The world keeps those it
   serves: a device with no craft left — a crew console, a spectator — is forgotten ten minutes after it left, and a room remembers
   64 devices at most, the oldest seen let go first (audit NET-17, 13 Nov 2026: every one stayed for ever).

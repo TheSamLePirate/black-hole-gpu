@@ -12,7 +12,8 @@ import { ourState } from "../../src/system/our-side";
 
 // The Space Shuttle as another player of the room sees it (docs/PLAN-RESEAU-APPAREILS.md A1, A2): one page, Ben's; Ana is the game's own
 // controller and network session flown in Bun (lib/peer.ts). In orbit, her bay open, her arm out, Hubble on its berth; an orbital burn — its two
-// engines alone, not the three main ones —; her bay shut: Ben's Ranger does not latch onto her ring through the doors, opened it does. Then on
+// engines alone, not the three main ones —; her bay shut: Ben's Ranger does not latch onto her ring through the doors, opened it does. Ben's own
+// Shuttle left in the room and taken back by « Back to my craft »: her bay, her arm, Hubble, her tanks as he left them. Then Ana's on
 // Edwards' runway: her gear out, her elevons, her chute — her samples made here, as her page makes them (tests/shuttle-net.test.ts).
 // Asserts: on Ben's page her bay, her arm's joints, Hubble, her flames engine by engine, the docking refused then made, her wheels and her chute; no
 // error on either side. The pictures (NET_SHUTTLE_OUT, remote-results/net-shuttle) are to be looked at. Duration: ~3 min.
@@ -44,7 +45,7 @@ describe.skipIf(!E2E)("the Shuttle seen by another player", () => {
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
     b = await App.boot({ width: 1440, height: 810, tiles: true, hash: "scene=game:artemis" });
-    b.steps(["la soute, le bras, Hubble", "la poussée", "l'arrimage", "sur la piste"]);
+    b.steps(["la soute, le bras, Hubble", "la poussée", "l'arrimage", "sa navette reprise", "sur la piste"]);
     await b.waitFor("__bh.camera.piloting", 120_000);
     // (by day over the Atlantic, 500 km up)
     await b.js(
@@ -141,6 +142,44 @@ describe.skipIf(!E2E)("the Shuttle seen by another player", () => {
     await b.js(`(() => { __bh.camera.undock(); return 1; })()`);
     expect(ana.errors).toEqual([]);
   }, 330_000);
+
+  test("Ben's own Shuttle left in the room, taken back: her bay open, her arm and Hubble, her tanks as he left them", async () => {
+    await b.step("sa navette reprise");
+    await b.js(`(() => { __bh.settings.vessel = "shuttle"; __bh.refresh(); return 1; })()`);
+    await b.waitFor(`__bh.fleet.active === "shuttle" && !!__bh.renderer.ship.meshes.shuttle`, 60_000);
+    await b.js(`(() => { const c = __bh.camera; c.shuttleBaySet(true); Object.assign(c.arm.state, { out: 1, q: [-60, 70, -65, 10, 20, 0], load: "berth" });
+      for (const k in __bh.fleet.shuttle.kg) __bh.fleet.shuttle.kg[k] *= 0.4; return 1; })()`);
+    const own = () =>
+      b.js<{ bay: boolean; load: string; shoulder: number; oms: number }>(`(() => { const c = __bh.camera;
+        return { bay: c.shuttleBay, load: c.arm.state.load, shoulder: Math.round(c.arm.state.q[1]), oms: Math.round(__bh.fleet.shuttle.kg.omsL) }; })()`);
+    // (a sample of her told)
+    await Bun.sleep(2500);
+    const left = await own();
+    await b.js(`(() => { __bh.net.leave(); __bh.settings.vessel = "ranger"; __bh.refresh(); return 1; })()`);
+    await b.waitFor(`__bh.fleet.active === "ranger"`, 30_000);
+    // (a flight begun anew meanwhile, as any scene's or placing's)
+    await b.js(`(() => { __bh.camera.newFlight(); return 1; })()`);
+    const between = await own();
+    await b.js(`(() => { __bh.net.join("${ana.code}"); return 1; })()`);
+    await b.waitFor(`__bh.net.net?.room?.code === "${ana.code}" && __bh.net.net.clock.synced && !!__bh.net.net.mine`, 20_000);
+    await b.waitFor(`__bh.net.session.timedRoom === "${ana.code}"`, 10_000);
+    const said = await b.js<string>(`__bh.net.session.resume()`);
+    await b.waitFor(`__bh.fleet.active === "shuttle"`, 20_000);
+    console.log(`  at once: ${JSON.stringify(await own())}`);
+    await b.waitFor(`(__bh.renderer.shuttlePose?.bay ?? 0) > 0.98`, 90_000);
+    await around(200, 35, 45);
+    await settled();
+    await shot("5-reprise");
+    const now = await own();
+    console.log(`  « ${said} »: left ${JSON.stringify(left)}, a flight anew ${JSON.stringify(between)}, back ${JSON.stringify(now)}`);
+    expect(left).toMatchObject({ bay: true, load: "berth", shoulder: 70 });
+    expect(between).toMatchObject({ bay: false, load: "none" });
+    expect({ ...now, oms: 0 }).toEqual({ ...left, oms: 0 });
+    expect(Math.abs(now.oms - left.oms)).toBeLessThan(50);
+    await b.js(`(() => { __bh.settings.vessel = "ranger"; __bh.refresh(); return 1; })()`);
+    await b.waitFor(`__bh.fleet.active === "ranger"`, 30_000);
+    expect(ana.errors).toEqual([]);
+  }, 300_000);
 
   test("on Edwards' runway: her gear, her elevons, her chute", async () => {
     await b.step("sur la piste");

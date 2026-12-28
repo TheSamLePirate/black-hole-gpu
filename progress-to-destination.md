@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:58 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 22:20 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -34,7 +34,7 @@ Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, le
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; le
 même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
-allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. Reste : la mer à plaques noires vue en suivant un drone au ras de l'eau, le drone retenu par une porte, écouter
+allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. la vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
 
 **Calculs du processeur (28 déc.)** — la forêt d'Edmunds se place hors de l'image : pire image de 161 à 89 ms sur le mini ; à l'arrivée à Nice, le tracé de l'eau prend 0,7 s au lieu de 5,2, à résultat identique. En vol, la cadence ne change pas.
@@ -23992,6 +23992,37 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   ([planche](docs/progress/reseau-appareils/postes-suivis.jpg)).
 - **Limites** : les interrupteurs et les aiguilles de ces postes restent aux positions du nôtre ou d'origine ; pas rejoué sur kerr-mini. Les plaques
   noires sur la mer n'apparaissent qu'en suivant un autre, pas avec notre drone : noté dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+- **Suite** : aucune dans ce plan.
+
+### 2026-12-28 22:20 UTC — En suivant un autre joueur, l'image est dessinée depuis la bonne place (`fix/mer-suivi`, §19)
+
+- **Contribution à la destination** (§19, confort de la caméra ; la vue possède sa pose finale) : la pose de la vue et l'horloge de l'image vont
+  ensemble pour tout appareil placé, comme pour un appareil volé.
+- **Vu en jeu** : des plaques noires et blanches sur la mer, un ciel gris sans nuages, au siège ou autour de l'appareil d'un autre joueur.
+- **Cause** : l'appareil suivi était placé pour le début de l'image et dessiné pour sa fin. La Terre avance de quelque 500 m sur son orbite entre
+  les deux : l'œil était à 417 m de sa place à 60 images/s, à 1,25 km à 20.
+- **Réalisé** : [src/controls.ts](src/controls.ts) `puppetStep(dt)` place l'appareil pour l'instant dessiné et y met l'horloge ; l'échantillon de
+  l'autre joueur est relu à cet instant ([src/net/remote.ts](src/net/remote.ts) `shown`). L'épave d'une éjection, l'évacuation de la navette et
+  la caméra de celui qui nous abat passent par la même règle.
+- **Preuves** : `tests/puppet-clock.test.ts` (à 60 et à 20 images/s, moins de 0,1 m ; témoin : l'ancien placement, plus de 300 m ; en pause, rien ne
+  bouge) ; e2e `net-follow` 5/5 sur le M1 Max : l'œil dessiné à 3,43–3,54 m de l'eau, l'ancien placement remis dans la même page entre 45 et
+  214 m dessous ([avant, après](docs/progress/reseau-appareils/mer-suivi.jpg)).
+- **Limites** : pas rejoué sur kerr-mini ; coût non mesuré (aucune passe ajoutée).
+- **Suite** : la navette quittée puis reprise.
+
+### 2026-12-28 22:40 UTC — La navette laissée dans une salle se reprend comme elle était (`fix/navette-reprise`, §19)
+
+- **Contribution à la destination** (§19, sauvegardes et transitions) : revenir à son appareil rend son état, pas seulement sa place.
+- **Avant** : « Reprendre mon engin » replaçait la navette sur son orbite, mais soute fermée, bras rangé, réservoirs pleins et systèmes neufs.
+- **Réalisé** : [src/ui/netsession.ts](src/ui/netsession.ts) `keepShuttle` garde l'état propre de la navette (`captureShuttle`) dans le
+  navigateur, par salle, toutes les 5 s et en quittant la salle ; `resume` le rend après le placement (`restoreShuttle`), une fois contrôlé. Les huit
+  dernières salles. Aucun trafic réseau, serveur inchangé.
+- **Preuves** : `tests/net-helm.test.ts` (rendue à l'identique ; gardée pour une autre salle, effacée ou illisible : une navette neuve, sans erreur ;
+  rien gardé en suivant un autre ou dans un autre appareil) ; e2e `net-shuttle` 5/5 sur le M1 Max : soute ouverte, Hubble sur son berceau, bras
+  et réservoirs à l'identique ([capture](docs/progress/reseau-appareils/navette-reprise.jpg)). Avec ce lot et le précédent : `net-cockpit` 6/6,
+  `shuttle-bailout` 4/4 sur le M1 Max ; `war-eject` et `net-battle` 6/6 sur kerr-mini.
+- **Limites** : depuis un autre navigateur, elle revient fermée et pleine ; après une coupure nette, l'état a jusqu'à 5 s de retard ; ses systèmes
+  ne consomment rien pendant l'absence.
 - **Suite** : aucune dans ce plan.
 
 ### 2026-12-28 19:39 UTC — Ordinateur de bord Linux (OBC-23 à OBC-26) : le même ordinateur dans les neuf appareils (`feat/unkernel-0.3`)

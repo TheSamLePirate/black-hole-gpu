@@ -240,6 +240,7 @@ export class NetPanel {
 
   leave() {
     const code = this.net?.room?.code;
+    this.session?.keepShuttle();
     this.net?.close();
     this.net = null;
     this.refresh();
