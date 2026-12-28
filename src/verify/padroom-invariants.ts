@@ -61,7 +61,8 @@ export function padRoomViolations(c: CameraController, seen: RoomSeen): { id: st
     const s = netFrame.ships.find((x) => x.slot === L.slot);
     if (!s || !R.told.has(L.slot) || !s.state.vis.shuttle?.tank) say("RPAD-5:LAUNCH", `slot ${L.slot}'s launch played, not under way`);
     if (![...L.at, ...L.ax.flat(), ...L.level, L.mach].every(Number.isFinite)) say("RPAD-5:LAUNCH", `slot ${L.slot}'s launch nowhere`);
-    if (L.level.length !== 5 || L.level.some((x) => x < 0 || x > 1.0001)) say("RPAD-5:LAUNCH", `engines at ${L.level}`);
+    // (the main engines at 104.5 % of their rated thrust, 109 in an abort)
+    if (L.level.length !== 5 || L.level.some((x) => x < 0 || x > 1.1)) say("RPAD-5:LAUNCH", `engines at ${L.level}`);
     if (c.ascent || (P.count?.running && P.count.t > -20)) say("RPAD-5:LAUNCH", "another's launch played over ours");
   }
   const mine = padTold(c);
