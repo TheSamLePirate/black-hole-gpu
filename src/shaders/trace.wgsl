@@ -10603,20 +10603,35 @@ fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: v
     let deep = Ein * wq[1] / PI;
     water = mix(under, deep, b);
     // (its weight first: no bed seen, nothing of it worked out)
-    let bedW = b * smoothstep(0.6, 1.0, SEA_DEPTH_W) * smoothstep(0.05, 0.12, luminance(under) * PI / max(luminance(Ein), 1e-6));
+    // (seen by its brightness, or — B6 — by a lagoon's colour, green and blue well over red, from a third of it: the aerial surveys, their
+    // tone curve the fields', hold a beach's turquoise at 0.03 and the open sea at 0.01)
+    let photo = under * PI / max(Ein, vec3f(1e-6));
+    let photoY = luminance(photo);
+    // (its blue too: a salt pan's, a pond's green is not a lagoon)
+    let clear = smoothstep(0.1, 0.32, (photo.g - photo.r) / max(photo.g + photo.r, 1e-4)) * smoothstep(0.5, 0.8, photo.b / max(photo.g, 1e-4));
+    let bedW = b * smoothstep(0.6, 1.0, SEA_DEPTH_W) * max(smoothstep(0.05, 0.12, photoY), clear * smoothstep(0.014, 0.034, photoY));
     if (!WATER_OPEN && SEA_DEPTH_W > 0.0 && SEA_DEPTH < 60.0 && (TUNE_GSKIP & 1024u) == 0u && bedW > 0.0) {
-      let u = dot(SEA_D, P.sea[0].xyz) + P.sea[2].x;
-      let c = dot(SEA_D, P.sea[1].xyz) + P.sea[2].y;
-      let anchor = vec3i(i32(P.sea[2].z) * 32, i32(P.sea[2].w) * 32, 17);
-      let patchy = smoothstep(0.45, 0.7, noise01(anchor, vec3f(u, c, 0.0) / 40.0) * 0.7 + noise01(anchor + vec3i(0, 0, 2), vec3f(u, c, 0.0) / 9.0) * 0.3);
-      let bed = mix(vec3f(0.42, 0.38, 0.28), vec3f(0.07, 0.09, 0.05), patchy * smoothstep(1.5, 6.0, SEA_DEPTH));
       // (the paths in the water: refracted — Snell, n 1.33 —, down from the Sun and the sky, up to the eye)
       let cv = sqrt(max(1.0 - (1.0 - nv * nv) / 1.77, 0.05));
       let cs = sqrt(max(1.0 - (1.0 - nl * nl) / 1.77, 0.3));
       let Kd = wq[0];
+      // (B6 — PLAN-BEAUTE-BUDGET-CONSTANT, 28 Dec 2026 —: what lies on the bed read in the photograph, no longer drawn from a noise: its
+      // albedo set between what sand and weed would give under this depth seen from straight above — the photograph's own view)
+      let gain = mix(1.7, 1.0, smoothstep(0.035, 0.11, photoY));
+      let sand = vec3f(0.42, 0.38, 0.28);
+      let weed = vec3f(0.07, 0.09, 0.05);
+      let T0 = exp(-Kd * SEA_DEPTH * 2.2);
+      let lw = luminance(wq[1] * (1.0 - T0) + weed * T0);
+      let ls = luminance(wq[1] * (1.0 - T0) + sand * T0);
+      let bed = mix(weed, sand, clamp((photoY * gain - lw) / max(ls - lw, 0.02), 0.0, 1.0));
       let T = exp(-Kd * SEA_DEPTH * (1.0 / cv + 1.0 / cs));
       let Tv = exp(-Kd * SEA_DEPTH * 2.0 / cv);
-      let shallow = deep * (1.0 - Tv) + bed / PI * Ein * T;
+      // (and where its own colour is a lagoon's — green and blue well over red: no foam, no glint, no silt —, that colour: the coarse
+      // bathymetry gave one flat green where the photograph has the channels, the reefs and the sandbanks; more of the water's own as the
+      // eye leaves the vertical, its path longer)
+      // (faded over the bathymetry's 14 to 50 m: its 60 m line cut the lagoon of Bora Bora along a curve)
+      let lean = exp(-Kd * min(SEA_DEPTH, 8.0) * (1.0 / cv - 1.0));
+      let shallow = mix(deep * (1.0 - Tv) + bed / PI * Ein * T, mix(deep, under * gain, lean), 0.8 * clear * smoothstep(50.0, 14.0, SEA_DEPTH));
       // (with confidence alone: along the bathymetry's rim its few valid texels averaged to a metre or so — the bed's sand
       // through a few centimetres of water, a white line round the data's edge; and where the photograph sees a bed — its
       // albedo under the water over ~0.05–0.12: a reef's, a lagoon's sand —: the coarse bathymetry's shoals — a harbour filled
@@ -11458,16 +11473,31 @@ fn buildingLook(hit:SceneryHit,p:vec3f,ray:vec3f,alb:ptr<function,vec3f>,n:ptr<f
       // The same roller blind occludes the near pane and its filtered night image.
       let drop=select(0.0,max(0.0,u2f(pcg(hsh^0x738bdu))-0.54)*hs,!shop && floorI>0.0);
       let clearTop=select(0.86,0.82,shop)*hs-drop;
+      let enamel=select(vec3f(0.04,0.075,0.068),vec3f(0.088,0.042,0.035),(id&8u)!=0u);
       if(near<1.0 && p.z>base+0.5){
-        *alb*=1.0-0.22*(1.0-near);
+        let far=1.0-near;
         // (each bay's window lit or dark — the same draw as near, its pane box-filtered over the pixel's footprint: the same mean
         // — while a bay spans a pixel and more; past that the mean)
         let wuF=select(0.26,0.12,shop);
         let cov=boxCover(u*bw,wuF*bw,(1.0-wuF)*bw,foot)*boxCover(v*hs,select(0.28,0.08,shop)*hs,clearTop,foot);
         let cellE=select(0.0,intensity*cov,occupied);
-        WS_E+=mix(vec3f(1.0,0.8,0.52)*0.0257*share,lamp*cellE,smoothstep(1.0,2.0,min(bw,hs)/foot))*(1.0-near);
+        let cellW=smoothstep(1.0,2.0,min(bw,hs)/foot);
+        WS_E+=mix(vec3f(1.0,0.8,0.52)*0.0257*share,lamp*cellE,cellW)*far;
+        // B5. By day too: the same pane's dark glass (a drawn curtain or a lowered blind paler), the pale band under the sill, the
+        // iron and the ledge of a tall block's two continuous balconies, each box-filtered — the storeys and the bays read to a
+        // kilometre instead of a blank wall past 200 m —, their mean beyond, the same as before.
+        let tone=0.055+0.16*select(0.0,1.0,(hsh&7u)<2u)*warmth;
+        let glass=mix(vec3f(0.8,0.95,1.15)*tone,enamel*0.7,select(0.0,0.35,shop));
+        var wallFar=mix(*alb*1.03,glass,0.86*cov);
+        if(storeys>=5u && (floorI==2.0 || floorI==5.0)){
+          wallFar*=1.0-0.5*boxCover(v*hs,0.23*hs,0.45*hs,foot);
+          wallFar+=0.05*boxCover(v*hs,0.18*hs,0.23*hs,foot);
+        }
+        *alb=mix(*alb,mix(*alb*0.78,wallFar,cellW),far);
+        WS_S=0.05*cov*cellW*far;
       }
       if(near<=0.0){return;}
+      let farS=WS_S;
       // Metres in a bay. Keep the extra trim inside the near footprint.
       let x=abs(u-0.5)*bw;
       let y=v*hs;
@@ -11478,7 +11508,6 @@ fn buildingLook(hit:SceneryHit,p:vec3f,ray:vec3f,alb:ptr<function,vec3f>,n:ptr<f
       let side=halfW-x;
       let edge=min(side,min(y-sill,lintel-y));
       let trim=select(vec3f(0.53,0.49,0.405),vec3f(0.47,0.425,0.34),wallMat==1u);
-      let enamel=select(vec3f(0.04,0.075,0.068),vec3f(0.088,0.042,0.035),(id&8u)!=0u);
       let sash=select(vec3f(0.53,0.51,0.44),enamel,shop || door || (id&16u)!=0u);
       // Painted shopfronts have a continuous fascia, a projecting head and a stone base.
       if(shop && !door && y>0.08 && y<hs-0.09){
@@ -11519,7 +11548,7 @@ fn buildingLook(hit:SceneryHit,p:vec3f,ray:vec3f,alb:ptr<function,vec3f>,n:ptr<f
         *alb=mix(*alb,recess*(0.62+0.38*smoothstep(0.075,0.24,min(side,lintel-y))),near);
         WS_AO*=1.0-0.22*near;
         if(!panel){
-          WS_S=0.055*near*glazing*reveal*(1.0-0.7*blind);
+          WS_S=farS+0.055*near*glazing*reveal*(1.0-0.7*blind);
           if(occupied){WS_E+=lamp*intensity*near*glazing*reveal*(1.0-blind)*(1.0-0.51*curtain);}
         }
       }else if(edge > -0.10){
@@ -17783,7 +17812,7 @@ fn farWallAlbedo(m: u32) -> vec3f {
     case 1u: { return mix(vec3f(0.5, 0.44, 0.33), vec3f(0.4, 0.37, 0.31), s); }
     case 2u: { return mix(vec3f(0.34, 0.23, 0.13), vec3f(0.28, 0.21, 0.15), s); }
     case 3u: { return mix(vec3f(0.34, 0.33, 0.31), vec3f(0.26, 0.26, 0.25), s); }
-    case 4u: { return mix(vec3f(0.45, 0.165, 0.098), vec3f(0.36, 0.18, 0.12), s); }
+    case 4u: { return mix(vec3f(0.4, 0.185, 0.12), vec3f(0.34, 0.19, 0.14), s); }
     case 6u: { return mix(vec3f(0.34, 0.2, 0.1), vec3f(0.22, 0.145, 0.09), s); }
     case 7u: { return mix(vec3f(0.06, 0.08, 0.1), vec3f(0.08, 0.09, 0.09), s); }
     default: {

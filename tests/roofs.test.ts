@@ -182,7 +182,17 @@ describe("meshes", () => {
       const bottom = buildingBottom(0, low, 3);
       const mesh = partMeshes(a, plans, bottom, low);
       expect(mesh.reduce((area, m) => area + projected(m, true), 0)).toBeCloseTo(84 * (low ? 2 : 1), 4);
-      const leaves = buildingLeaves({ plans, a, region: "france-north", seed: 0.3, floor: low, bottom, mesh, stacks: () => false });
+      const leaves = buildingLeaves({
+        plans,
+        a,
+        region: "france-north",
+        seed: 0.3,
+        at: [48.85, 2.35],
+        floor: low,
+        bottom,
+        mesh,
+        stacks: () => false,
+      });
       const buf = encodeMeshCell({ source: CellSource.BdTopo, z: 15, x: 1, y: 2, flags: 0, generation: 1, originLat: 43, originLon: 5 }, [
         { leaves: leaves.prims.map((p) => p.data), parts: mesh.map((m, leaf) => ({ leaf, ...m })), flags: 0, foot: 100 },
       ]);
@@ -350,6 +360,7 @@ test("secondary materials tint the same geometry deterministically and explicit 
       a: { wallMat: WallMaterial.Stone, wallCode, roofCode, colour, roofColour: colour },
       region: "france-north",
       seed: 0.36,
+      at: [48.85, 2.35],
       floor: 0,
       bottom: -2,
       mesh: [],

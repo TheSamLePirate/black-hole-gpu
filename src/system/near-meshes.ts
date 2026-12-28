@@ -3,8 +3,8 @@
 // (cell-workers.ts meshPool), the nearest first (building-layer.ts cellPriority); each cell's vertices and triangles put into a GPU
 // reserve by blocks (scenery-raster.ts nearInit: NEAR_VERT_BLOCK vertices, NEAR_TRI_BLOCK triangles), its frame in the scene's
 // written (building-layer.ts cellFrameInScene), each building set on the relief drawn — the lowest of five samples under its
-// footprint (its corners and centre: the renderer's groundBare), once, when its cell becomes resident (the format's heights are over
-// the building's foot, its walls from SKIRT_M under it). Drawn by SceneryRaster (nearCellVs → meshFs: the building mesh's code).
+// footprint (its corners and centre: the renderer's groundBare) — when its cell becomes resident, and again where the relief near the
+// eye has come finer (settle) — (the format's heights are over the building's foot, its walls from SKIRT_M under it). Drawn by SceneryRaster (nearCellVs → meshFs: the building mesh's code).
 // The far layer leaves those cells to it (building-far.ts setHidden). First step of lot (2): the triangles drawn with the generic near
 // material (no leaf); the records (rasterBuilding's exact faces and windows) next — lot (2b); the contacts and shadows lot (3); the
 // near scene without buildings lot (4). A lever (renderer.nearCellsOn), off until those are in.
@@ -382,6 +382,8 @@ export function contactIn(C: CellContact, east: number, north: number, hM: numbe
 interface Resident {
   x: number;
   y: number;
+  /** its buildings' boxes and the ground each was put on, when [ms], its origin: to see the relief come finer under them (settle) */
+  set?: { boxes: Float32Array; grounds: Float32Array; t: number; origin: { lat: number; lon: number } };
   slot: number;
   vert: number[];
   tri: number[];
@@ -485,6 +487,36 @@ export function nearCellArrays(
   return { pos, tris, grounds };
 }
 
+/** the buildings whose ground is looked at again (settle): a few of those about the eye — the survey's fine relief is there alone —, one
+ *  cell each SETTLE_MS, a cell put again SETTLE_AGAIN_MS apart at least */
+const MARKS = 10;
+const SETTLE_NEAR_M = 500;
+const SETTLE_MS = 150;
+const SETTLE_AGAIN_MS = 4000;
+/** two of them moved by this much [m], the cell put again; in a fast flight (over SETTLE_FAST m/s) by the second alone */
+const SETTLE_M = 0.6;
+const SETTLE_FAST_M = 2.5;
+const SETTLE_FAST = 60;
+/** a building's ground: the lowest of its box's corners and centre on the relief drawn — no wall standing over a slope's foot */
+function groundUnder(g: (lat: number, lon: number) => number, origin: { lat: number; lon: number }, b: ArrayLike<number>, at: number) {
+  const x0 = b[at]!,
+    y0 = b[at + 1]!,
+    x1 = b[at + 2]!,
+    y1 = b[at + 3]!;
+  let lo = Infinity;
+  for (const [e, n] of [
+    [x0, y0],
+    [x1, y0],
+    [x0, y1],
+    [x1, y1],
+    [(x0 + x1) / 2, (y0 + y1) / 2],
+  ] as const) {
+    const p = fromCell(origin, e, n);
+    lo = Math.min(lo, g(p.lat, p.lon));
+  }
+  return lo;
+}
+
 export class NearMeshes {
   private vertPool: BlockPool;
   private triPool: BlockPool;
@@ -502,7 +534,18 @@ export class NearMeshes {
   private frame: ReturnType<typeof sceneryFrame> | null = null;
   private unlisten: (() => void) | null = null;
   private initing = false;
-  readonly counts = { handed: 0, put: 0, evicted: 0, refused: 0, empty: 0, buildings: 0, triangles: 0, records: 0, groundMs: 0 };
+  readonly counts = {
+    handed: 0,
+    put: 0,
+    evicted: 0,
+    refused: 0,
+    empty: 0,
+    buildings: 0,
+    triangles: 0,
+    records: 0,
+    groundMs: 0,
+    settled: 0,
+  };
   /** the ground as drawn at a place [°] → its height over the ellipsoid [m] (the renderer's: groundBare) */
   groundAt: ((lat: number, lon: number) => number) | null = null;
   /** lot (2b): the scenery buffer's region (its first vec4, its bytes — scenery.ts region) and how to write into it [vec4 from its
@@ -598,7 +641,12 @@ export class NearMeshes {
     this.raster.nearOn = !!this.frame;
     // (the region there: the cells put before it — drawn without their records — let go once, put again with them)
     if (!this.layout && this.regionReady()) for (const key of [...this.residents.keys()]) this.evict(key);
+    this.putClock = now;
     this.pump();
+    if (now - this.settledAt > SETTLE_MS) {
+      this.settledAt = now;
+      if (eye) this.settle(eye, now);
+    }
     if (!eye) return;
     const w = this.wantedAt;
     const cosL = Math.cos((eye.lat * Math.PI) / 180);
@@ -607,6 +655,49 @@ export class NearMeshes {
       this.wantedAt = { lat: eye.lat, lon: eye.lon, heading: eye.heading, t: now };
       this.want(eye);
     }
+  }
+
+  /** the resident cells whose ground has moved, asked again: drawn as they are until put anew */
+  private loose = new Set<string>();
+  private settledAt = 0;
+  /** the last update's clock [ms] */
+  private putClock = 0;
+  private settleNext = 0;
+  /**
+   * The buildings kept on the ground. A cell's were set on the relief as it was when the cell came in, once: Paris's, prepared and in at
+   * once, before its survey — on the coarse relief, which holds the roofs —, and they hung three metres over the boulevard Haussmann once
+   * the street came down under them (28 Dec 2026). One cell a call, in turn: a few of its buildings' ground read again, and the cell put
+   * again where it moved.
+   */
+  private settle(eye: EyeState, now: number) {
+    const g = this.groundAt;
+    if (!g || this.job || !this.residents.size) return;
+    const list = [...this.residents.entries()];
+    const turn = this.settleNext++;
+    const [key, r] = list[turn % list.length]!;
+    const was = r.set;
+    if (!was || r.slot < 0 || this.loose.has(key) || !this.wanted.has(key) || now - was.t < SETTLE_AGAIN_MS) return;
+    const at = toCell(was.origin, eye.lat, eye.lon);
+    const near: number[] = [];
+    for (let i = 0; i < was.grounds.length; i++) {
+      const dx = was.boxes[4 * i]! - at.east,
+        dy = was.boxes[4 * i + 1]! - at.north;
+      if (dx * dx + dy * dy < SETTLE_NEAR_M * SETTLE_NEAR_M) near.push(i);
+    }
+    const n = Math.min(MARKS, near.length),
+      tol = eye.speed > SETTLE_FAST ? SETTLE_FAST_M : SETTLE_M;
+    let moved = 0;
+    for (let k = 0; k < n; k++) {
+      // (others at each turn)
+      const i = near[Math.floor(((k + ((turn * 0.618) % 1)) * near.length) / n)]!;
+      if (Math.abs(groundUnder(g, was.origin, was.boxes, 4 * i) - was.grounds[i]!) > tol) moved++;
+    }
+    if (moved < Math.min(2, n) || n === 0) return;
+    this.loose.add(key);
+    this.counts.settled++;
+    this.cells().forget(r.x, r.y);
+    // (asked again with the rest at once: the pool drops what a want leaves out)
+    this.wantedAt = null;
   }
 
   private want(eye: EyeState) {
@@ -625,7 +716,7 @@ export class NearMeshes {
         if (d > NEAR_MESH_REACH_M) continue;
         const want = { x, y, priority: priority as CellWant["priority"], d };
         this.wanted.set(cellKey(x, y), want);
-        if (!this.residents.has(cellKey(x, y))) list.push(want);
+        if (!this.residents.has(cellKey(x, y)) || this.loose.has(cellKey(x, y))) list.push(want);
       }
     this.cells().want(list);
     for (const [key, r] of this.residents)
@@ -636,7 +727,7 @@ export class NearMeshes {
   private put(c: CellPrepared) {
     this.counts.handed++;
     const key = cellKey(c.x, c.y);
-    if (this.residents.has(key) || this.queue.some((q) => q.x === c.x && q.y === c.y)) return;
+    if ((this.residents.has(key) && !this.loose.has(key)) || this.queue.some((q) => q.x === c.x && q.y === c.y)) return;
     this.queue.push(c);
   }
   private queue: CellPrepared[] = [];
@@ -652,7 +743,7 @@ export class NearMeshes {
         if (!c) return;
         const key = cellKey(c.x, c.y);
         const h = readMeshHeader(c.buf);
-        if (!this.frame || !h || !this.wanted.has(key) || this.residents.has(key)) {
+        if (!this.frame || !h || !this.wanted.has(key) || (this.residents.has(key) && !this.loose.has(key))) {
           if (!this.residents.has(key)) this.cells().forget(c.x, c.y);
           continue;
         }
@@ -667,28 +758,15 @@ export class NearMeshes {
       const s0 = performance.now();
       const g = this.groundAt;
       const origin = { lat: J.h.originLat, lon: J.h.originLon };
-      // (each building's ground: the lowest of its box's corners and centre on the relief drawn — no wall standing over a slope's
-      // foot —; without the relief, its source's foot)
+      // (each building's ground on the relief drawn — groundUnder —; without the relief, its source's foot)
       while (J.rank < J.h.buildings && performance.now() - t0 < NEAR_PUT_MS) {
         const r = J.rank++;
-        const [minE, minN, maxE, maxN] = J.boxes.subarray(4 * r, 4 * r + 4) as unknown as number[];
-        if (!g || !Number.isFinite(minE!)) {
+        if (!g || !Number.isFinite(J.boxes[4 * r]!)) {
           const foot = readMeshBuilding(J.c.buf, r).foot;
           J.grounds[r] = Number.isFinite(foot) ? foot : 0;
           continue;
         }
-        let lo = Infinity;
-        for (const [e, n] of [
-          [minE!, minN!],
-          [maxE!, minN!],
-          [minE!, maxN!],
-          [maxE!, maxN!],
-          [(minE! + maxE!) / 2, (minN! + maxN!) / 2],
-        ] as const) {
-          const p = fromCell(origin, e, n);
-          lo = Math.min(lo, g(p.lat, p.lon));
-        }
-        J.grounds[r] = lo;
+        J.grounds[r] = groundUnder(g, origin, J.boxes, 4 * r);
       }
       J.ms += performance.now() - s0;
       if (J.rank < J.h.buildings) return;
@@ -700,6 +778,8 @@ export class NearMeshes {
   /** a cell whose ground is in: into the reserve's blocks (none free: refused, asked again when next wanted) */
   private finish(c: CellPrepared, h: MeshCellHeader, grounds: Float32Array, boxes: Float32Array) {
     const key = cellKey(c.x, c.y);
+    // (put again on a finer relief — settle —: its old place given back in the same frame, no image without it)
+    if (this.loose.delete(key) && this.residents.has(key) && this.frame && this.wanted.has(key)) this.evict(key);
     if (!this.frame || !this.wanted.has(key) || this.residents.has(key)) {
       if (!this.residents.has(key)) this.cells().forget(c.x, c.y);
       return;
@@ -734,6 +814,7 @@ export class NearMeshes {
     const r: Resident = {
       x: c.x,
       y: c.y,
+      set: this.groundAt ? { boxes, grounds, t: this.putClock, origin: { lat: h.originLat, lon: h.originLon } } : undefined,
       slot,
       vert,
       tri,
@@ -830,6 +911,7 @@ export class NearMeshes {
 
   private evict(key: string) {
     const r = this.residents.get(key);
+    this.loose.delete(key);
     if (!r) return;
     if (r.tri.length) {
       this.raster.nearClear(r.tri);

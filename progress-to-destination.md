@@ -25,9 +25,9 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 00:06 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 15:00 UTC)
 
-**[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Lumière du jour refaite (B11 à B13) : image plus claire, horizon et nuages sans voile rose, heure bleue. Cinq autres prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). E2E ciblés réussis sur le mini partagé. Effets modérés ; cadence et vol à vérifier.
+**[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Lumière du jour refaite (B11 à B13) : image plus claire, horizon et nuages sans voile rose, heure bleue. Villes : fenêtres visibles à plus d'un kilomètre, enduits par quartier, rues qui ne sont plus vertes, immeubles reposés au sol, arbres lointains ronds (B5, B9, B14). Rivages et postes de pilotage repris (B6, B7). Coût des passes inchangé sur le mini, vues fixes. Autres prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). Vol continu et M1 Max à vérifier.
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -352,6 +352,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 15:00 UTC — Façades, rivages, postes, silhouettes, couleurs de la photo (B5, B6, B7, B9, B14, §§7, 8 et 19)
+
+- Contribution : des villes et des côtes nettement plus lisibles à basse altitude, sans passe, texture ni liaison nouvelle. Le couchant doré est gardé (choix de Sam).
+- Réalisé : façades filtrées au lieu d'être effacées au loin (`trace.wgsl` `buildingLook`) et enduits par quartier (`roofs.ts`) ; couleurs de l'orthophoto calées sur les seuls
+  feuillages (`tile-decode.ts`) ; bâtiments proches reposés quand le relief se précise (`near-meshes.ts` `settle`) ; fond marin lu dans la photo (`seaShade`) ; creux et usure
+  des quatre postes (`ship.wgsl`) ; arbres lointains au contour de leur houppier (`scenery-raster.ts`), ce qui ferme la partie « losanges » de `KLAX-ARBRES-HERBE`.
+- Preuves (kerr-mini M1) : [planche](docs/progress/beaute-budget-constant/facades-rivages-postes-2026-12-28.jpg), `beauty-views` et `beauty-cockpits`, 120 shaders sur 120, 379 tests unitaires. `check:impact` : aucun explorateur ne garde ces fichiers.
+  Coût mesuré sur cinq vues, au niveau de la référence. E2E réussis : `buildings`, `j8-near-cells`, `city-shadows`, `cockpit-labels`, `forest-impostors`. `ortho` a échoué une fois
+  (niveau 16 au lieu de 17, 1 636 tuiles à télécharger) puis réussi. `luxembourg` échoue à l'étape de l'hiver (« Timeout waiting for forest-summer », 23 orthophotos en attente),
+  **à l'identique sur ec51421ce** : non lié à ce lot, non corrigé.
+- Limites : les cellules de bâtiments préparées sont refaites une fois (`MESH_RECIPE` 6), zones hors ligne comprises, durée non mesurée. Décodage d'une orthophoto 20 % plus long, dans son worker.
+  États-Unis non repris. Effet modeste dans la navette et les hélicoptères. Non vu : M1 Max, HDR, vol continu, pluie, KLAX.
+- Suite : un vol continu mesuré sur les deux machines, puis la fusion d'`agx-materiaux` si Sam la demande.
 
 ### 2026-12-28 00:06 UTC — La lumière du jour : exposition, ozone, balance des blancs (B11 à B13, §§7, 8 et 19)
 

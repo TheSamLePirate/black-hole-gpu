@@ -1,7 +1,7 @@
 // The raster's tree proxies (system/scenery-raster.ts) hold the shapes they stand for: a point of the unit sphere, the
 // unit cone or the unit cylinder is never outside its proxy — a proxy too narrow would lose a tree's edge.
 import { expect, test } from "bun:test";
-import { sceneryRasterMeshes } from "../src/system/scenery-raster";
+import { fanReach, sceneryRasterMeshes } from "../src/system/scenery-raster";
 
 type V = [number, number, number];
 /** the proxy's faces (part p) as outward planes; true when every point is inside all of them */
@@ -71,6 +71,31 @@ test("the lighter proxies (20 faces near, octahedra and 4-sided pyramids far) ho
   expect(holds(nearCone!, 1, cone)).toBeGreaterThanOrEqual(0);
   expect(holds(farRound!, 0, sphere)).toBeGreaterThanOrEqual(0);
   expect(holds(farCone!, 1, cone)).toBeGreaterThanOrEqual(0);
+});
+
+test("the far crowns the eye sees are of the crown's own size (B9: no lozenge of ground about them)", () => {
+  const [, , farRound, , fan, cone] = sceneryRasterMeshes();
+  // (the area seen, its triangles projected on the plane across the view: the fan's once, a solid's twice — front and back)
+  const area = (m: Float32Array, at: (i: number) => [number, number]) => {
+    let a = 0;
+    for (let i = 0; i < m.length; i += 12) {
+      const [p, q, r] = [at(i), at(i + 4), at(i + 8)];
+      a += Math.abs((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])) / 2;
+    }
+    return a;
+  };
+  const polar =
+    (m: Float32Array) =>
+    (i: number): [number, number] => [m[i + 1]! * Math.cos(m[i]!), m[i + 1]! * Math.sin(m[i]!)];
+  expect(area(fan!, polar(fan!)) / Math.PI).toBeCloseTo(1, 5);
+  expect(fanReach(8)).toBeLessThan(1.06);
+  // (the witness: the octahedron it replaces, seen from above)
+  expect(area(farRound!, (i) => [farRound![i]!, farRound![i + 1]!]) / 2 / Math.PI).toBeGreaterThan(1.8);
+  // (the cone's outline: two of its base's corners square to the eye's bearing)
+  const side = [...Array(cone!.length / 4).keys()]
+    .filter((k) => cone![4 * k + 1]! > 0)
+    .map((k) => Math.abs(Math.sin(cone![4 * k]!)) * cone![4 * k + 1]!);
+  expect(Math.max(...side)).toBeCloseTo(1.03, 5);
 });
 
 test("a far facade keeps the source's colour when a cell changes slot or crosses a 25 m boundary", async () => {

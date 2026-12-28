@@ -2,7 +2,7 @@
 
 27 décembre 2026 · Mode normal · Branche `beaute-budget-constant` · Base `66c4c6487`
 
-**Prototypes B1, B3, B4, B8, B10 et B11 à B13 (lumière du jour), B2 retiré, 28 décembre 2026.** Essais sur le Mac mini partagé.
+**Prototypes B1, B3 à B14, B2 retiré, 28 décembre 2026.** Essais sur le Mac mini partagé.
 Les comparaisons restent exploratoires. Le coût soutenu et le bénéfice en mouvement restent à établir.
 
 ## Objectif et décision de livraison
@@ -89,7 +89,7 @@ Constat sur les captures : à midi en été, l'image était grise et l'horizon m
   horizontale. Il forme maintenant une couche de 10 à 40 km. Ses trois coefficients viennent d'une
   [intégration spectrale](../tests/earth-air-spectral.test.ts) (0,040 / 0,025 / 0 au zénith). L'ancien rouge, pris à 680 nm, rendait un Soleil à 5°
   35 % trop rouge. Les trois coefficients de Rayleigh suivent le même calcul. Effets visibles : horizon de midi bleu clair, ciel bleu profond après le coucher, bande bleue du limbe vu de l'orbite.
-  Conséquence à juger par Sam : un Soleil à 5° est doré et non plus orange. Essayé et retiré : des aérosols dépendant de la couleur
+  Conséquence : un Soleil à 5° est doré et non plus orange. **Sam garde le doré (28 déc.).** Essayé et retiré : des aérosols dépendant de la couleur
   (loi d'Ångström), sans effet visible à cette épaisseur.
 - **B13, balance des blancs** — un nuage de midi avait 18 % de rouge de plus que de vert. Le profil Caméra ramène 60 % de l'écart vers le
   blanc D55, de jour seulement. Le profil Neutre (science, photo) reste physique.
@@ -99,13 +99,33 @@ Coût sur kerr-mini M1, A B B A, trois vues, avant les derniers coefficients : a
 18,4 et 18,6 ms contre 18,7 et 18,9, `display` 44,0 et 44,4 contre 44,4 et 44,4. Une hausse de l'ordre de 1 à 2 % ne peut pas être exclue.
 Non fait : M1 Max, écran HDR, vol continu, météo pluvieuse, éclipses.
 
-### Points à résoudre pour la suite
+## Quatrième série — façades, rivages, postes, silhouettes (B5, B6, B7, B9, B14)
 
-Les façades **B5** disposent déjà de palettes régionales. Une variation par quartier doit être commune
-aux deux préparateurs de `buildingLeaves` et tenir compte des cellules hors ligne (`MESH_RECIPE`).
-Pour **B6**, la profondeur et le Kd490 sont connus, la géologie ne se déduit pas de la turbidité.
-Les atlas source de **B7** et les maillages avant simplification de **B9** doivent être disponibles
-pour comparer leurs variantes à format constant. Aucun de ces quatre lots n’est livré.
+Demande de Sam du 28 décembre. Aucune passe, texture ou liaison ajoutée. Détail technique dans [GRAPHICS-PIPELINE](GRAPHICS-PIPELINE.md).
+
+- **B5, façades** — les murs devenaient lisses dès quelques centaines de mètres. Fenêtres, devantures et balcons se voient
+  maintenant à plus d'un kilomètre, filtrés à la taille du pixel. Les enduits varient par quartier, sans couture entre tuiles.
+  Paris garde ses crèmes et ses gris.
+- **B14, photo aérienne** — trouvé en regardant B5 : le calage des couleurs, fait sur des champs et des forêts, verdissait tout. Les rues
+  de Paris et la promenade de Nice ressemblaient à des pelouses, les plages perdaient leur turquoise. Il ne s'applique plus
+  qu'aux feuillages. Les États-Unis passent par une autre table, inchangée.
+- **Bâtiments flottants** — boulevard Haussmann, des immeubles restaient trois mètres au-dessus de la rue, posés avant l'arrivée du relief fin.
+  Ils sont maintenant reposés quand le sol se précise près de l'œil.
+- **B6, rivages** — sable et herbiers viennent de la photo aérienne, non plus d'un bruit. Lagon de Bora Bora continu, baie de Porquerolles claire.
+- **B7, postes de pilotage** — creux plus profonds, arêtes usées, poussière dans les angles, pour les quatre postes modélisés.
+  Les atlas sources manquent, l'effet se calcule donc dans l'ombrage à partir de l'occlusion existante.
+- **B9, silhouettes** — l'écart entre les maillages simplifiés des appareils et leur courbe a été calculé : moins de 4 mm sur la plupart des facettes,
+  30 à 120 mm au pire, soit moins d'un pixel aux distances habituelles. Refaire leur simplification n'aurait rien montré. Le vrai défaut de silhouette
+  était celui des arbres lointains, dont le volume découpait des losanges d'herbe sur les façades. Ils ont maintenant un contour à la taille
+  de leur houppier. Une première version les découpait au pixel et coûtait 0,7 à 1,3 ms. Elle est retirée.
+
+Sondes : [beauty-views](../tests/e2e/probes/beauty-views.e2e.test.ts), [beauty-cockpits](../tests/e2e/probes/beauty-cockpits.e2e.test.ts).
+
+[Planche avant/après](progress/beaute-budget-constant/facades-rivages-postes-2026-12-28.jpg). Coût sur kerr-mini M1, cinq vues de villes et de côtes : visibilité et
+matériau du sol au niveau de la référence, à 0,1 ms près, et 0,5 ms de moins à Paris et à Toulouse sur le matériau. Un seul passage du lot final.
+
+Reste visible : ombres noires des rues, présentes dans la photo elle-même, et salins d'Hyères dessinés en vaguelettes grises.
+Non fait : M1 Max, écran HDR, vol continu, pluie.
 
 ## Liste initiale des pistes
 
