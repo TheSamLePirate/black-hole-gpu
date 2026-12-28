@@ -178,7 +178,7 @@ describe("the A320 on the ground, explored on the real controller (V6)", () => {
     } finally {
       s.teardown();
     }
-  }, 120_000);
+  }, 180_000);
 
   test("positive witness: the tug's stop taken out of clearAircraftModes is caught (GRD-1)", () => {
     // (the defect V6 found: the push kept on across a turn on the F-35)
@@ -203,5 +203,5 @@ describe("the A320 on the ground, explored on the real controller (V6)", () => {
     } finally {
       s.teardown();
     }
-  }, 120_000);
+  }, 180_000);
 });

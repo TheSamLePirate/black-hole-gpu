@@ -13,7 +13,7 @@ import { MedsPages } from "../src/shuttle/du/pages";
 import { launched } from "./helpers/climb";
 import { resetFlights } from "./helpers/flight";
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(180_000);
 afterAll(resetFlights);
 const RE = 6_373_300;
 

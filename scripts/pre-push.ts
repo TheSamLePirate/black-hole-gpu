@@ -7,18 +7,18 @@
 //   git push                                   (.githooks/pre-push runs it: git config core.hooksPath — bun run hooks)
 //   bun scripts/pre-push.ts --rev <sha>        (by hand: one revision, against origin/main)
 //   KERR_SKIP_CHECKS=1 git push                (an emergency: said aloud, the CI still judges)
-//   KERR_SKIP_PROOFS=1 git push                (the proofs' freshness only: an emergency, said aloud — the CI runs them)
 //
 // The whole suite is left to the CI; the guards and the tests nearest to the change run here since 28 Dec 2026 (scripts/push-tests.ts:
 // half of the CI's 232 red runs of the six weeks before were a guard or Biome). Exit 1 on any failure, every failing check's whole
-// output printed, and their names on the last line. Since 9 Dec 2026 it also holds CLAUDE.md's « check:impact before the commit »: the explorers
-// the pushed commits touch must be proved on exactly that code (their inputs' digest in explore-last.json, passing —
-// scripts/explore.ts --fresh, ≈ 0.2 s) — and the proofs' map must hold (scripts/proof-map.ts --check).
+// output printed, and their names on the last line. The explorers are proved by
+// the CI since 28 Dec 2026 (Sam: docs/PLAN-VERIFICATION-RAPIDE.md D4), no longer asked of this machine: those the site will wait for are
+// named (scripts/gate.ts), and what is red on main said. The proofs' map must hold (scripts/proof-map.ts --check).
 import { $ } from "bun";
 import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { LAB_DIR } from "./lib/chrome-lock";
+import { dropGitEnv } from "./lib/git-env";
 
 const ZERO = /^0+$/;
 /** the checkout this script lives in: its node_modules are lent to the revision's worktree */
@@ -160,12 +160,13 @@ async function checkRevision(sha: string, base: string | undefined): Promise<boo
           ...(existsSync(join(wt, "scripts/check-repo-size.ts"))
             ? [run({ name: "check-repo-size", cmd: ["bun", "scripts/check-repo-size.ts", ...sizeArgs] }, wt)]
             : []),
-          // (the behaviour's proofs held on this revision: the explorers its commits touch, proved on its very code)
-          ...(existsSync(join(wt, "scripts/explore.ts")) && process.env.KERR_SKIP_PROOFS !== "1"
-            ? [run({ name: "proofs-fresh", cmd: ["bun", "scripts/explore.ts", "--fresh", ...(base ? ["--base", base] : [])] }, wt)]
-            : []),
+
           ...(existsSync(join(wt, "scripts/proof-map.ts"))
             ? [run({ name: "proof-map", cmd: ["bun", "scripts/proof-map.ts", "--check"] }, wt)]
+            : []),
+          // (the explorers the site will wait for: said, proved by the CI and no longer here — Sam, 28 Dec 2026)
+          ...(base && existsSync(join(wt, "scripts/gate.ts"))
+            ? [run({ name: "gate", cmd: ["bun", "scripts/gate.ts", "--base", base] }, wt)]
             : []),
           // (the CI's most frequent reds: its guards, and the unit tests nearest to the change, in its own mode)
           ...(existsSync(join(wt, "scripts/push-tests.ts"))
@@ -187,6 +188,7 @@ async function checkRevision(sha: string, base: string | undefined): Promise<boo
       // (check-wgsl passes without a WebGPU adapter: say it, nothing was compiled — QA-26)
       if (r.name === "check-wgsl" && r.code === 0 && !/shaders compile/.test(r.out))
         console.log(`pre-push: ! check-wgsl compiled nothing (no WebGPU adapter?):\n${r.out.trimEnd()}`);
+      if (r.name === "gate" && r.code === 0) for (const l of r.out.trim().split("\n")) console.log(`pre-push:   ${l.trim()}`);
       if (r.name === "check-repo-size") for (const l of r.out.split("\n")) if (/^!|✗/.test(l)) console.log(`pre-push:   ${l}`);
     }
     if (first.code !== 0) console.log("pre-push: tsc, check-wgsl and check-repo-size not run (Biome failed first)");
@@ -198,7 +200,43 @@ async function checkRevision(sha: string, base: string | undefined): Promise<boo
   }
 }
 
+export interface MainRun {
+  workflowName: string;
+  conclusion: string;
+  url: string;
+  displayTitle: string;
+  createdAt: string;
+}
+
+/** What main's last finished runs say, a line for each workflow left red (newest first; none: green, or nobody to ask). Said, never a
+ *  refusal: the push may be the repair. Two red runs in three (149 of 232, 14 Nov to 28 Dec 2026) were pushes over a main already red,
+ *  unseen. */
+export function redRuns(runs: MainRun[], now = Date.now()): string[] {
+  const what: Record<string, string> = {
+    "Deploy to GitHub Pages": "MAIN IS RED on the CI: nothing goes online until it is repaired, before any other push",
+    Proofs: "THE PROOFS ARE RED on main: an explorer the site did not wait for found a defect",
+    "Mutation bench": "the mutation bench fell under a floor, or judged nothing (bun scripts/mutate.ts --fetch)",
+  };
+  return Object.entries(what).flatMap(([name, said]) => {
+    // (a run cancelled by the next push judged nothing)
+    const run = runs.find((r) => r.workflowName === name && r.conclusion !== "cancelled");
+    if (run?.conclusion !== "failure") return [];
+    const min = Math.round((now - Date.parse(run.createdAt)) / 60_000);
+    const age = min < 120 ? `${min} min` : `${Math.round(min / 60)} h`;
+    return [`pre-push: ! ${said} — ${age} ago, « ${run.displayTitle.slice(0, 80)} »: gh run view --log-failed ${run.url.split("/").pop()}`];
+  });
+}
+
+function mainRuns(): MainRun[] {
+  const fields = "workflowName,conclusion,url,displayTitle,createdAt";
+  const cmd = ["gh", "run", "list", "--branch", "main", "--status", "completed", "--limit", "80", "--json", fields];
+  const r = Bun.spawnSync(cmd, { cwd: HOME, timeout: 6000, stderr: "ignore" });
+  return r.success ? (JSON.parse(r.stdout.toString()) as MainRun[]) : [];
+}
+
 async function main() {
+  // (before anything else is started: git's own view of the pushed repository is not the checks')
+  dropGitEnv();
   if (process.env.KERR_SKIP_CHECKS === "1") {
     console.log("pre-push: KERR_SKIP_CHECKS=1 — checks skipped; the CI will judge this push (no push on a red CI)");
     return 0;
@@ -212,6 +250,11 @@ async function main() {
   if (!revs.length) return 0;
   let ok = true;
   for (const r of revs) ok = (await checkRevision(r.sha, r.base)) && ok;
+  try {
+    for (const red of redRuns(mainRuns())) console.log(red);
+  } catch {
+    // (gh absent: nothing to say)
+  }
   // (one line, the last: 60 of 91 refusals were read through `tail`, the failing check cut off, the push run again to see it)
   if (!ok)
     console.log(

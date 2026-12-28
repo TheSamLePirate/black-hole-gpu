@@ -242,7 +242,7 @@ test("tiles that will not load keep the ground: a runway's the same, no terrace 
   const h = off.map((q) => ground(q, 1));
   for (let k = 1; k < h.length; k++) expect(Math.abs(h[k]! - h[k - 1]!)).toBeLessThan(15);
   // (every wanted tile filled from the map: 3 s here, over the 5 s default on GitHub's runner)
-}, 30_000);
+}, 120_000);
 
 test("the imagery: every level; EOX's colours brought into the Blue Marble's; finer nights from z 8's lights", async () => {
   const { IMG_Z1, ZG1, GIBS_Z1, eoxColour, EOX_FIT, nightOf, eoxUrl } = await import("../src/system/earth-tiles");

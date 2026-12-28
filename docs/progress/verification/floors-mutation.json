@@ -1,0 +1,168 @@
+{
+ "note": "scripts/mutate.ts: raised by --fetch, lowered only by hand, with `why`",
+ "floors": {
+  "a320-phases": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "aar-law": {
+   "score": 0.366,
+   "from": "run 52284179675",
+   "why": "premier plancher, 28 déc. 2026 : jamais atteint 90 %"
+  },
+  "activities": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "ascent": {
+   "score": 0.7037,
+   "from": "run 52284179675",
+   "why": "premier plancher, 28 déc. 2026"
+  },
+  "bailout": {
+   "score": 0.9655,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "camera-release": {
+   "score": 0.9167,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "combat": {
+   "score": 0.4783,
+   "from": "run 52284179675",
+   "why": "premier plancher, 28 déc. 2026"
+  },
+  "craft-guards": {
+   "score": 0.8667,
+   "from": "run 52284179675",
+   "why": "premier plancher, 28 déc. 2026 : deux mutants neufs survivent"
+  },
+  "crew": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "drone": {
+   "score": 0.9725,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "dronenet": {
+   "score": 0.9697,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "escape": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "eva": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "fleet": {
+   "score": 0.9074,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "formation": {
+   "score": 0.9189,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "guidance": {
+   "score": 0.9322,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "heli": {
+   "score": 0.9306,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "heli-aids": {
+   "score": 0.974,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "input": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "kernel-keys": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "launchpad": {
+   "score": 0.9292,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "lesson": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "missions": {
+   "score": 0.9936,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "modes": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "mounts": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "orbiter": {
+   "score": 0.8365,
+   "from": "run 52093039979",
+   "why": "premier plancher : le dernier score jugé, la nuit du 27 déc. 2026"
+  },
+  "pcd": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "protections": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "race": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "rooms": {
+   "score": 0.8718,
+   "from": "run 52284179675",
+   "why": "premier plancher, 28 déc. 2026"
+  },
+  "scanner": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "session": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "shuttle-arm": {
+   "score": 0.9527,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "shuttle-auto": {
+   "score": 0.9895,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "shuttle-dock": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "soho": {
+   "score": 0.9172,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "sound": {
+   "score": 0.9801,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "track": {
+   "score": 1,
+   "from": "run 52284179675, e9c926fe6"
+  },
+  "vessels": {
+   "score": 0.2222,
+   "from": "run 52284179675",
+   "why": "premier plancher, 28 déc. 2026 : 24 tués, le code ajouté depuis n'a pas son test"
+  }
+ }
+}

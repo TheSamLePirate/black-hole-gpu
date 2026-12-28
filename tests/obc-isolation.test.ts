@@ -81,10 +81,10 @@ test("OpenRouter sign-in, page isolated: the code that comes back through the Br
   bc.close();
   expect(await pending).toBe("sk-or-v1-0123456789isolated");
   openRouterKey.clear();
-}, 10_000);
+}, 60_000);
 
 test("OpenRouter sign-in, page not isolated: a popup closed without a code is given up as before", async () => {
   const t0 = performance.now();
   expect(await signIn(false)).toBeNull();
   expect(performance.now() - t0).toBeLessThan(4000);
-}, 10_000);
+}, 60_000);

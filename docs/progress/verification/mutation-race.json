@@ -1,12 +1,12 @@
 {
  "domain": "race",
  "text": "the drone's races (PLAN-DRONE-SIM-AAA DS10): drone/race.ts — the gates on the WGS84 ellipsoid, crossed forwards inside their frame, in order, the laps, the clock to the hundredth, the ghost's tape, the local board —, drone/racepilot.ts — the demonstration flying the sticks —, drone/courses.ts, the gates' solids, controller/dronerace.ts — the race in the game —, the OSD's timing, ⌫ and __bh's race; its own domain (drone-explore's DS10 part), the drone domain's verification too slow for its three hundred mutants",
- "date": "2026-12-11T12:11:00.571Z",
- "commit": "10ad458ad",
+ "date": "2026-12-28T11:54:01.696Z",
+ "commit": "e9c926f",
  "dirty": false,
- "host": "MacBook-Pro-de-olivier",
- "mutants": 260,
- "killed": 260,
+ "host": "runnervmee2he",
+ "mutants": 263,
+ "killed": 263,
  "score": 1,
  "threshold": 0.9,
  "verify": [
@@ -17,39 +17,39 @@
  ],
  "equivalent": [
   {
-   "id": "comparison-flipped:drone/race.ts:301:decodeTape:i < bin.length",
+   "id": "comparison-flipped:drone/race.ts:306:decodeTape:i < bin.length",
    "file": "src/drone/race.ts",
-   "line": 301,
+   "line": 306,
    "why": "a typed array's write past its end is dropped, `charCodeAt` past the text's NaN: the same bytes"
   },
   {
-   "id": "sign-flipped:drone/gate-model.ts:85:gateColliders:G.c[k]! + G.r[k]! * x + G.u[k]! * y + G.",
+   "id": "sign-flipped:drone/gate-model.ts:101:gateColliders:G.c[k]! + G.r[k]! * x + G.u[k]! * y + G.",
    "file": "src/drone/gate-model.ts",
-   "line": 85,
+   "line": 101,
    "why": "the gate's points are symmetric — its posts and bars at ±x, at y = 0, its bars' faces at ±z —: a term turned gives the same solids, an outline's corners in another order"
   },
   {
-   "id": "sign-flipped:drone/gate-model.ts:85:gateColliders:G.c[k]! + G.r[k]! * x + G.u[k]! * y",
+   "id": "sign-flipped:drone/gate-model.ts:101:gateColliders:G.c[k]! + G.r[k]! * x + G.u[k]! * y",
    "file": "src/drone/gate-model.ts",
-   "line": 85,
+   "line": 101,
    "why": "the gate's points are symmetric — its posts and bars at ±x, at y = 0, its bars' faces at ±z —: a term turned gives the same solids, an outline's corners in another order"
   },
   {
-   "id": "sign-flipped:drone/gate-model.ts:85:gateColliders:G.c[k]! + G.r[k]! * x",
+   "id": "sign-flipped:drone/gate-model.ts:101:gateColliders:G.c[k]! + G.r[k]! * x",
    "file": "src/drone/gate-model.ts",
-   "line": 85,
+   "line": 101,
    "why": "the gate's points are symmetric — its posts and bars at ±x, at y = 0, its bars' faces at ±z —: a term turned gives the same solids, an outline's corners in another order"
   },
   {
-   "id": "sign-flipped:drone/gate-model.ts:95:gateColliders:c[2] + sy * (G.h / 2 + t / 2)",
+   "id": "sign-flipped:drone/gate-model.ts:111:gateColliders:c[2] + sy * (G.h / 2 + t / 2)",
    "file": "src/drone/gate-model.ts",
-   "line": 95,
+   "line": 111,
    "why": "its two bars, at sy = ±1: turned, the same two in the other order"
   },
   {
-   "id": "guard-disabled:controller/dronerace.ts:234:droneRaceStep:!droneExtraSolids.has(D.flight)",
+   "id": "guard-disabled:controller/dronerace.ts:250:droneRaceStep:!droneExtraSolids.has(D.flight)",
    "file": "src/controller/dronerace.ts",
-   "line": 234,
+   "line": 250,
    "why": "the gates' solids set again each frame: the same function, set again"
   }
  ],

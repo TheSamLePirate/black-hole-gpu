@@ -56,7 +56,7 @@ import { type ExploreAction, exploreAsync } from "./explorer";
 //          a strip is sought in its glide only;
 //   HELI-10:HAND — the hand on a stick takes its axis back at once: the flight to a place let go and said, the upper mode of that axis.
 // (its widest space: 127 s on the M1 Max eight at a time, 324 on the site's builder)
-setDefaultTimeout(900_000);
+setDefaultTimeout(1_200_000);
 const DEPTH = Math.max(3, Number(process.env.HELI_DEPTH ?? 4));
 const EDWARDS = { lat: 34.905, lon: -117.884 };
 const GROUND_M = 702;

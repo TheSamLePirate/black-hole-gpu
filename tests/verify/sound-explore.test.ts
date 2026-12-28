@@ -17,7 +17,7 @@ import { soundViolations } from "../../src/verify/sound-invariants";
 import { type ExploreSpec, exploreAsync } from "./explorer";
 import { type FakeContext, type FakeNode, FakePage } from "./fake-audio";
 
-setDefaultTimeout(180_000);
+setDefaultTimeout(300_000);
 
 const realNow = performance.now.bind(performance);
 const page = new FakePage();

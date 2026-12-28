@@ -1,15 +1,16 @@
 {
  "domain": "shuttle-dock",
- "text": "the Shuttle's docking: shuttle/rendezvous.ts (rdvStart, rdvStep, rdvAttitude, roundRadius, pulsing), shuttle/rdv-cameras.ts rdvCut, shuttle/baylights.ts bayLamps, docking-guidance.ts (nominalDockClosing, dockContactIn), controller/docking.ts shuttleRendezvous",
- "date": "2026-12-26T04:59:56.561Z",
- "commit": "85e49e0a0",
+ "text": "the Shuttle's docking: shuttle/rendezvous.ts (rdvStart, rdvStep, rdvAttitude, roundRadius, pulsing), shuttle/rdv-cameras.ts rdvCut, shuttle/baylights.ts bayLamps, docking-guidance.ts (nominalDockClosing, dockContactIn), controller/docking.ts shuttleRendezvous; controller/shuttleprop.ts (shuttleFwd, fwdNo)",
+ "date": "2026-12-28T11:49:10.754Z",
+ "commit": "e9c926f",
  "dirty": false,
- "host": "MacBook-Pro-de-olivier",
- "mutants": 44,
- "killed": 44,
+ "host": "runnervmee2he",
+ "mutants": 60,
+ "killed": 60,
  "score": 1,
  "threshold": 0.9,
  "verify": [
+  "bun test tests/shuttle-prop-flight.test.ts",
   "bun test tests/shuttle-docking.test.ts",
   "env DOCK_DEPTH=2 bun test tests/verify/shuttle-dock-explore.test.ts"
  ],

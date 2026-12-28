@@ -6,22 +6,25 @@
 //   bun scripts/push-tests.ts --base origin/main     the guards, and the tests the commits since then (and the working tree) touch
 //   bun scripts/push-tests.ts --guards               the guards alone (the CI's first step)
 //   … --list                                         what would run, nothing run
-//   … --budget <s>                                   the touched tests' share, in the CI's seconds (default 240: ≈ 20 s here)
+//   … --budget <s>                                   the touched tests' share, in the CI's seconds (default 120)
 //
 // What is touched: a test file changed; then those whose imports reach a changed file, the nearest first. The budget cuts the list —
-// said, never silent —: the whole suite stays the CI's, the explorers' proofs `bun run check:impact`'s.
+// said, never silent —: the whole suite and the explorers stay the CI's (scripts/gate.ts); `bun run check:impact` runs those here.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { cpus } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
+import { dropGitEnv } from "./lib/git-env";
 import { knownTimes, testFiles, UNKNOWN } from "./test-parts";
 
 const ROOT = resolve(import.meta.dir, "..");
-const BUDGET = 240;
+const BUDGET = 120;
 
 /** The guards: what they read is the repository's text, so any change may break them. */
 export const GUARDS = [
   "tests/bun-version.test.ts",
   "tests/flight-clock.test.ts",
+  "tests/gate.test.ts",
+  "tests/git-env.test.ts",
   "tests/i18n.test.ts",
   "tests/knobs.test.ts",
   "tests/mutate.test.ts",
@@ -30,6 +33,7 @@ export const GUARDS = [
   "tests/rooms-deploy.test.ts",
   "tests/tars-tools.test.ts",
   "tests/test-parts.test.ts",
+  "tests/test-limits.test.ts",
   "tests/title-credits.test.ts",
   "tests/verify-register.test.ts",
   "tests/e2e-banner-guard.test.ts",
@@ -130,8 +134,8 @@ const changedSince = (base: string, root: string) => [
 /** What a push runs: the guards, and the touched tests within the budget. */
 export function plan(changed: string[], root = ROOT, budget = BUDGET) {
   const files = testFiles(root);
-  // (an explorer is proved by `check:impact`, its result held by the pre-push's own check; an e2e file changed is loaded — it skips
-  // without E2E=1 —, one only touched is not: its import says nothing its own test does not)
+  // (an explorer is proved by the CI, or here by `check:impact`; an e2e file changed is loaded — it skips without E2E=1 —, one only
+  // touched is not: its import says nothing its own test does not)
   const own = (f: string) => !/-explore\.test\.ts$/.test(f) && !GUARDS.includes(f);
   const e2e = (f: string) => /\.e2e\.test\.ts$/.test(f);
   const memo = new Map<string, string[]>();
@@ -145,7 +149,45 @@ export function plan(changed: string[], root = ROOT, budget = BUDGET) {
   return { guards: GUARDS.filter((f) => files.includes(f)), ...pick(far, tests, knownTimes(), budget) };
 }
 
+/** The files whose only failures are time limits; null as soon as one failure is something else (or nothing says what failed). */
+export function onlyTimedOut(output: string): string[] | null {
+  const files = new Set<string>();
+  let file = "";
+  const lines = output.split("\n");
+  for (const [i, l] of lines.entries()) {
+    // (bun says the failures a second time at the end; a broken import is no time limit)
+    if (/^\d+ tests? failed:$/.test(l.trim())) break;
+    if (/^# Unhandled error/.test(l)) return null;
+    file = /^(\S+\.test\.ts):$/.exec(l)?.[1] ?? file;
+    if (!/^\(fail\) /.test(l)) continue;
+    if (!/timed out after/.test(lines[i + 1] ?? "")) return null;
+    files.add(file);
+  }
+  return files.size ? [...files] : null;
+}
+
+/** `bun test` on these files, its output shown and kept. */
+async function runFiles(files: string[], workers: number): Promise<{ code: number; out: string }> {
+  const run = Bun.spawn(["bun", "test", `--parallel=${workers}`, "--timeout", "120000", "--only-failures", ...files.map((f) => `./${f}`)], {
+    cwd: ROOT,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, E2E: "" },
+  });
+  let out = "";
+  const pump = async (from: ReadableStream<Uint8Array>, to: NodeJS.WriteStream) => {
+    const text = new TextDecoder();
+    for await (const c of from as unknown as AsyncIterable<Uint8Array>) {
+      const t = text.decode(c, { stream: true });
+      out += t;
+      to.write(t);
+    }
+  };
+  await Promise.all([pump(run.stdout, process.stdout), pump(run.stderr, process.stderr)]);
+  return { code: await run.exited, out };
+}
+
 if (import.meta.main) {
+  dropGitEnv();
   const args = process.argv.slice(2);
   const after = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
   const base = after("--base");
@@ -163,9 +205,12 @@ if (import.meta.main) {
   }
   // (half the cores: other sessions work on this machine)
   const workers = process.env.CI ? cpus().length : Math.max(2, cpus().length >> 1);
-  const run = Bun.spawn(
-    ["bun", "test", `--parallel=${workers}`, "--timeout", "30000", "--only-failures", ...[...p.guards, ...p.kept].map((f) => `./${f}`)],
-    { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, E2E: "" } },
-  );
-  process.exit(await run.exited);
+  let r = await runFiles([...p.guards, ...p.kept], workers);
+  // (a time limit met on a Mac that other sessions load says nothing of the code: those files once more, one at a time — they must pass)
+  const late = r.code ? onlyTimedOut(r.out) : null;
+  if (late) {
+    console.log(`push-tests: only time limits, no defect found — ${late.join(", ")} again, one at a time`);
+    r = await runFiles(late, 1);
+  }
+  process.exitCode = r.code;
 }

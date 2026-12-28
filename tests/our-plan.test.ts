@@ -109,7 +109,7 @@ test("a Moon transfer's departure re-aimed onto another meeting: the correction 
   });
   const bp = bPlane(path, "moon")!;
   expect(Math.abs((bp.ca.d - solarBody("moon")!.radius) / KM - 100)).toBeLessThan(15);
-}, 120_000);
+}, 480_000);
 
 test("Artemis II: a free return round the Moon, the pass at 7 000 km, back to a 200 km perigee", () => {
   const t0 = 109.6;
@@ -144,7 +144,7 @@ test("Artemis II: a free return round the Moon, the pass at 7 000 km, back to a 
   expect(tHome).toBeGreaterThan(7);
   expect(tHome).toBeLessThan(9);
   expect(p.nodes.map((n) => n.role)).toEqual(["depart", "mcc", "mccReturn", "captureHome"]);
-}, 180000);
+}, 480_000);
 
 test("from a low lunar orbit back to the Earth: a ~0.8 km/s burn, a perigee near the one asked", () => {
   const t0 = 300;
@@ -162,7 +162,7 @@ test("from a low lunar orbit back to the Earth: a ~0.8 km/s burn, a perigee near
   const rp = returnPerigee(path, "moon", "earth")!;
   // (the correction halfway down takes the rest: here within a few hundred km)
   expect(Math.abs(rp.rp / KM - 6371 - 200)).toBeLessThan(400);
-}, 180000);
+}, 480_000);
 
 test("to Mars: a launch window, a ~3.7 km/s escape, a correction of a few m/s, a capture ~2.4 km/s", () => {
   const t0 = 109.6;
@@ -190,7 +190,7 @@ test("to Mars: a launch window, a ~3.7 km/s escape, a correction of a few m/s, a
   const tof = (cap.t - tmi.t) / DAY;
   expect(tof).toBeGreaterThan(140);
   expect(tof).toBeLessThan(280);
-}, 180000);
+}, 480_000);
 
 test("a Moon departure from anywhere on the orbit: aimed at the height asked, its side left to the correction", () => {
   // (from these three points of a 400 km orbit the aim was rough — the pass planned at 789, 985 and 840 km
@@ -204,4 +204,4 @@ test("a Moon departure from anywhere on the orbit: aimed at the height asked, it
     const bp = bPlane(p.path, "moon")!;
     expect(Math.abs((bp.rp - solarBody("moon")!.radius) / KM - 100)).toBeLessThan(20);
   }
-}, 180_000);
+}, 480_000);

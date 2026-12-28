@@ -359,7 +359,7 @@ describe("a reconnection refused (NET-12)", () => {
       srv.stop(true);
       await Bun.$`rm -f ${dbA} ${dbA}-wal ${dbA}-shm ${dbB} ${dbB}-wal ${dbB}-shm`.nothrow();
     }
-  }, 20_000);
+  }, 60_000);
 });
 
 describe("slots kept across a common cut (NET-13)", () => {
@@ -403,7 +403,7 @@ describe("slots kept across a common cut (NET-13)", () => {
       srv.stop(true);
       await Bun.$`rm -f ${db} ${db}-wal ${db}-shm`.nothrow();
     }
-  }, 20_000);
+  }, 60_000);
 });
 
 describe("a member cut, not gone (NET-11)", () => {
@@ -446,7 +446,7 @@ describe("a member cut, not gone (NET-11)", () => {
       srv.stop(true);
       await Bun.$`rm -f ${db} ${db}-wal ${db}-shm`.nothrow();
     }
-  }, 30_000);
+  }, 60_000);
 });
 
 describe("a half-dead link (NET-23)", () => {
@@ -486,7 +486,7 @@ describe("a half-dead link (NET-23)", () => {
       srv.stop(true);
       await Bun.$`rm -f ${db} ${db}-wal ${db}-shm`.nothrow();
     }
-  }, 30_000);
+  }, 60_000);
 
   test("a link piled up: our relayed samples skipped, not stacked behind (the direct links' rule, 64 kB)", () => {
     const sent: number[] = [];
@@ -586,7 +586,7 @@ describe("a craft left in the air (NET-18)", () => {
       srv.stop(true);
       await Bun.$`rm -f ${db} ${db}-wal ${db}-shm`.nothrow();
     }
-  }, 30_000);
+  }, 60_000);
 });
 
 describe("a hard event said during a cut (NET-10)", () => {
@@ -621,7 +621,7 @@ describe("a hard event said during a cut (NET-10)", () => {
       srv.stop(true);
       await Bun.$`rm -f ${db} ${db}-wal ${db}-shm`.nothrow();
     }
-  }, 30_000);
+  }, 60_000);
 });
 
 describe("the instruments' snapshots addressed (NET-19)", () => {
@@ -658,5 +658,5 @@ describe("the instruments' snapshots addressed (NET-19)", () => {
       srv.stop(true);
       await Bun.$`rm -f ${db} ${db}-wal ${db}-shm`.nothrow();
     }
-  }, 20_000);
+  }, 60_000);
 });

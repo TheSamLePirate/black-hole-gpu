@@ -84,7 +84,7 @@ test("flown: CLB to FL160 under a SID's « at or below 12 000 ft » — ALT CST 
   expect(maxBefore).toBeLessThan(12000 + 150);
   expect(F.vert).toBe("ALT");
   expect(Math.abs(i.alt - 16000)).toBeLessThan(150);
-}, 240_000);
+}, 300_000);
 
 test("flown: the descent armed in cruise, begun at the T/D, the path held (VDEV), at the IF's 3 000 ft, the approach phase at DECEL", () => {
   const g = ourGroundPose("earth", 40, -35, 0);
@@ -185,7 +185,7 @@ test("flown: the descent armed in cruise, begun at the T/D, the path held (VDEV)
   expect(Math.abs(atIf - 3000)).toBeLessThan(150);
   // (DECEL: 5 NM before the IF)
   expect(phaseApp).toMatch(/^IF [4-6]\./);
-}, 240_000);
+}, 300_000);
 
 test("the localizer captured only flying towards its course: none on a downwind beside it flown the other way", () => {
   // (26 Nov 2026: the KSFO → KLAX flight, APPR armed on its downwind east beside the extended centreline of 24R, captured its

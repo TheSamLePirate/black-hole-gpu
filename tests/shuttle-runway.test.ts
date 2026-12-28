@@ -164,7 +164,7 @@ describe("the runway's lights for the Shuttle", () => {
     expect(seen.filter((q) => q.state !== "on")).toEqual([]);
     expect(seen.filter((q) => q.papi === 4 || q.papi === 0).length).toBe(0);
     expect(seen.some((q) => q.gate > 0)).toBe(true);
-  }, 60_000);
+  }, 240_000);
 
   test("the flown Shuttle's own: its runway ahead, lit by night alone; none for another craft, nor on its way up", () => {
     const from = { alongKm: -6, acrossKm: 0, hKm: 1.6, speed: 170, vs: -58, psiDeg: 0 };

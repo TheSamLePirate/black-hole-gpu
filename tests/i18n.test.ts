@@ -34,7 +34,17 @@ test("the dictionaries agree where they share an English text", async () => {
 
 test("every t() / tf() / tr() call reaches the i18n module's (no local t hiding it)", () => {
   expect(shadowedCalls()).toEqual([]);
-}, 30_000);
+}, 60_000);
+
+test("a local t hiding the i18n module's is seen, wherever it is declared; the module's own never is", () => {
+  const seen = (body: string) => shadowedCalls(new Map([["src/x.ts", `import { t, tf } from "./i18n";\n${body}`]]));
+  expect(seen(`export const a = () => t("Land");`)).toEqual([]);
+  expect(seen(`export const a = (t: number) => t("Land");`)).toEqual(["src/x.ts:2"]);
+  expect(seen(`export function a() { for (const [t] of []) { tf("{0} m", 1); t(name); } }`)).toEqual(["src/x.ts:2"]);
+  expect(seen(`export function a() { { const { t } = o; } return t("Land"); }`)).toEqual([]);
+  // (no import at all: a literal given to a t of its own)
+  expect(shadowedCalls(new Map([["src/y.ts", `const t = (s: string) => s;\nt("Land");`]]))).toEqual(["src/y.ts:2"]);
+});
 
 test("the pilot's messages and a loss's cause in his language: none written as a bare literal (audit FX-18)", async () => {
   const bare: string[] = [];

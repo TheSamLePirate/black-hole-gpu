@@ -16,6 +16,7 @@
 // without the preload (`E2E=1 bun test …`: the remote jobs, the A/B) is live too, lightly (lib/live-preload.ts,
 // bunfig.toml): its file, its test, its time, a picture on demand — its page otherwise untouched.
 import { type BannerProgress, bannerRef, fileInfo, showBanner } from "./banner";
+import { note, shortName, whereNow } from "../../../scripts/lib/e2e-journal";
 import { type EmitKind, emitter } from "./emit";
 
 /** no progress declared yet (each use spreads it with its own `done` list) */
@@ -193,6 +194,17 @@ class Recorder {
     if (this.file !== this.saidFile) {
       this.saidFile = this.file;
       this.say("suite", { title: I.suite, tests: I.tests, estimateS: this.prog?.estimateS ?? null });
+      // (the journal of the verdicts: this file was run, whatever launched it — its verdict comes from scripts/e2e.ts, the same E2E_RUN)
+      if (process.env.E2E === "1")
+        note([
+          {
+            run: process.env.E2E_RUN ?? `alone-${process.pid}-${Date.now()}`,
+            file: shortName(this.file),
+            at: Date.now(),
+            ...whereNow(),
+            v: "begun",
+          },
+        ]);
     }
     this.say("test_started", { title: this.k === 0 ? null : (I.tests[this.k - 1] ?? null), reportDir: this.dir || null });
   }

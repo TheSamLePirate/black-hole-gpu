@@ -37,7 +37,10 @@ Portainer (stack "kerr", from the `deploy` branch, polling) ─► new commit �
 
 - **main's unit tests on eight machines** (27 Dec 2026): the job « tests » runs an eighth of the suite on each
   (`scripts/test-parts.ts`, the files dealt by their time — docs/E2E.md), beside « main », which checks the types, the style, the
-  sizes, the shaders and builds. `site` waits for both: nothing is published before every test has passed.
+  sizes, the shaders and builds. `site` waits for both: nothing is published
+  before the unit tests and the explorers the change touches have passed (the job « gate », `scripts/gate.ts`: touched since the last
+  revision deployed). Every explorer is proved beside, on main, by the workflow « Proofs » (`proofs.yml`), which holds nothing back
+  (Sam, 28 Dec 2026).
 - **Both revisions side by side**: a `snapshot` job reads the heads of main and of the preview branch, then the
   jobs `main` and `preview` verify and build each exact revision in parallel — types, `bunx biome ci .`,
   `scripts/check-repo-size.ts --base HEAD^1`, the shaders (`check-wgsl.ts`), the forests' tracer
@@ -48,7 +51,7 @@ Portainer (stack "kerr", from the `deploy` branch, polling) ─► new commit �
   the run) and left out, the site deploying with main alone.
 - **main's build cached by its commit**: once verified, main's build is saved in the Actions cache as
   `site-main-<sha>`; a run whose main is unchanged — a preview push — restores it and verifies the preview alone.
-- **The unit tests in parallel**: `bun test --parallel --timeout 30000` (a worker a core: four on the runner),
+- **The unit tests in parallel**: `bun test --parallel --timeout 120000` (a worker a core: four on the runner),
   a test's budget 30 s rather than bun's 5 — the long flights' tests of 4–5 s alone took 6–10 s with the cores
   shared. Their JUnit report is kept as an artifact (`junit`, `junit-preview`). Measured on the runner
   (2026-10-17): the tests 343 s for the preview and 468 s for main (554 s one file at a time); a run with both
@@ -60,10 +63,12 @@ Portainer (stack "kerr", from the `deploy` branch, polling) ─► new commit �
 - **Before a push** (since 2026-11-10, audit QA-01): the versioned hook `.githooks/pre-push` (installed once per
   checkout by `bun run hooks`: `core.hooksPath`, absolute, so every worktree runs it) keeps Git LFS's upload, then
   runs `scripts/pre-push.ts` on the exact revision pushed — checked out alone in a temporary worktree, never the
-  shared working tree — : `biome ci`, then `tsc`, `check-wgsl` and `check-repo-size` side by side. ≈ 25 s on the
-  M1 Max (measured 2026-11-10: 24.1 s on `f7e87ab5`). A failure refuses the push with each failing check's whole
-  output. `bun run check:push` runs it on HEAD; `KERR_SKIP_CHECKS=1 git push` skips it in an emergency (the CI
-  still judges). The unit tests stay with the CI.
+  shared working tree — : `biome ci`, then `tsc` (incremental), `check-wgsl` (skipped when this Chrome already compiled the very same
+  shaders), `check-repo-size`, the proofs' map and, since 2026-12-28, the guards and the unit tests nearest to the change
+  (`scripts/push-tests.ts`, in the CI's `--parallel` mode), side by side. ≈ 26 s on the M1 Max once warm, ≈ 42 s cold (measured
+  2026-12-28). A failure refuses the push with each failing check's whole output, their names on the last line; a main already red
+  on the CI is said there too. `bun run check:push` runs it on HEAD; `KERR_SKIP_CHECKS=1 git push` skips it in an emergency (the CI
+  still judges). The whole unit suite stays with the CI ([PLAN-VERIFICATION-RAPIDE.md](PLAN-VERIFICATION-RAPIDE.md)).
 - **The binaries' guard** (`scripts/check-repo-size.ts`): each binary blob a commit adds or rewrites fails past
   8 MB, a warning when they come to 20 MB together; the binaries Git tracks warn past 650 MB and fail past
   700 MB in all (560 / 600 until 15 Nov 2026, raised by Sam, audit QA-03); the LFS objects warn past 800 MB. Its budgets are raised in that file, in the change that

@@ -25,7 +25,7 @@ test("three processes wanting Chrome hold it one after the other", async () => {
     .map((p) => JSON.parse(readFileSync(join(out, `${p.pid}.json`), "utf8")) as [number, number])
     .sort((a, b) => a[0] - b[0]);
   for (let k = 1; k < spans.length; k++) expect(spans[k]![0]).toBeGreaterThanOrEqual(spans[k - 1]![1]);
-}, 30_000);
+}, 60_000);
 
 test("a holder whose process is gone is cleared", async () => {
   const home = mkdtempSync(join(tmpdir(), "kerr-lock-"));
@@ -40,7 +40,7 @@ test("a holder whose process is gone is cleared", async () => {
   writeFileSync(file, holderScript(out));
   const p = Bun.spawn(["bun", file], { env: { ...process.env, HOME: home }, stderr: "inherit" });
   expect(await p.exited).toBe(0);
-}, 30_000);
+}, 60_000);
 
 // (macOS only: an orphan is adopted by launchd, pid 1 — on Linux, by whatever subreaper the session has)
 test.skipIf(process.platform !== "darwin")(

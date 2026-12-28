@@ -1,13 +1,13 @@
 {
  "domain": "ascent",
  "text": "the Shuttle's ascent: controller/ascent.ts (ignition, planeOf, ascentStart, ascentBurnt, ascentDrop, checkAscent, ascentLook, ascentOut, ascentAbort), shuttle/stack.ts (stackPush, stackPieces); its aborts (N6f): controller/aborts.ts (acrossTo, beginAbort, returnStep, abortRefused)",
- "date": "2026-12-26T12:05:32.233Z",
- "commit": "eca712387",
+ "date": "2026-12-28T15:25:03.710Z",
+ "commit": "e9c926f",
  "dirty": false,
- "host": "MacBook-Pro-de-olivier",
- "mutants": 119,
- "killed": 108,
- "score": 0.9076,
+ "host": "runnervmee2he",
+ "mutants": 162,
+ "killed": 114,
+ "score": 0.7037,
  "threshold": 0.9,
  "verify": [
   "bun test tests/shuttle-aborts.test.ts",
@@ -17,84 +17,380 @@
  "equivalent": [],
  "survivors": [
   {
-   "id": "comparison-flipped:controller/ascent.ts:189:ignition:s <= 0",
+   "id": "comparison-flipped:controller/ascent.ts:214:ignition:s <= 0",
    "file": "src/controller/ascent.ts",
-   "line": 189,
+   "line": 214,
    "op": "comparison-flipped",
    "before": "<=",
    "after": "<"
   },
   {
-   "id": "guard-disabled:controller/ascent.ts:276:ascentStart:!p || !pose",
+   "id": "guard-disabled:controller/ascent.ts:305:ascentStart:!p || !pose",
    "file": "src/controller/ascent.ts",
-   "line": 276,
+   "line": 305,
    "op": "guard-disabled",
    "before": "!p || !pose",
    "after": "false"
   },
   {
-   "id": "statement-removed:controller/ascent.ts:579:ascentBurnt:this.toStation = !!on;",
+   "id": "statement-removed:controller/ascent.ts:313:ascentStart:this.orbiter.liftoff = this.time * secon",
    "file": "src/controller/ascent.ts",
-   "line": 579,
+   "line": 313,
+   "op": "statement-removed",
+   "before": "this.orbiter.liftoff = this.time * secondsPerM(this.s) - 0.3;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:703:ascentBurnt:A.sep = null;",
+   "file": "src/controller/ascent.ts",
+   "line": 703,
+   "op": "statement-removed",
+   "before": "A.sep = null;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/ascent.ts:707:ascentBurnt:A.cut !== null",
+   "file": "src/controller/ascent.ts",
+   "line": 707,
+   "op": "guard-disabled",
+   "before": "A.cut !== null",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:708:ascentBurnt:fallShort(A);",
+   "file": "src/controller/ascent.ts",
+   "line": 708,
+   "op": "statement-removed",
+   "before": "fallShort(A);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:709:ascentBurnt:A.cut = A.t;",
+   "file": "src/controller/ascent.ts",
+   "line": 709,
+   "op": "statement-removed",
+   "before": "A.cut = A.t;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:716:ascentBurnt:A.sep = null;",
+   "file": "src/controller/ascent.ts",
+   "line": 716,
+   "op": "statement-removed",
+   "before": "A.sep = null;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:727:ascentBurnt:say(\n        this,\n        A,\n        \"g",
+   "file": "src/controller/ascent.ts",
+   "line": 727,
+   "op": "statement-removed",
+   "before": "say(\n        this,\n        A,\n        \"glide\",\n        near ? tf(\"you are gliding to {0}\", near.name.split(\",\")[0]!) : t(\"no runway within your glide: prepare t",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/ascent.ts:741:ascentBurnt:site && A.abort?.mode === \"aoa\"",
+   "file": "src/controller/ascent.ts",
+   "line": 741,
+   "op": "guard-disabled",
+   "before": "site && A.abort?.mode === \"aoa\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:742:ascentBurnt:this.onceHome = auto ? site : null;",
+   "file": "src/controller/ascent.ts",
+   "line": 742,
+   "op": "statement-removed",
+   "before": "this.onceHome = auto ? site : null;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:743:ascentBurnt:this.entrySite = site;",
+   "file": "src/controller/ascent.ts",
+   "line": 743,
+   "op": "statement-removed",
+   "before": "this.entrySite = site;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/ascent.ts:744:ascentBurnt:auto",
+   "file": "src/controller/ascent.ts",
+   "line": 744,
+   "op": "guard-disabled",
+   "before": "auto",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:745:ascentBurnt:this.heightGoal = { body: \"earth\", altKm",
+   "file": "src/controller/ascent.ts",
+   "line": 745,
+   "op": "statement-removed",
+   "before": "this.heightGoal = { body: \"earth\", altKm };",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:746:ascentBurnt:this.pilot.setAuto(\"circularize\");",
+   "file": "src/controller/ascent.ts",
+   "line": 746,
+   "op": "statement-removed",
+   "before": "this.pilot.setAuto(\"circularize\");",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:756:ascentBurnt:this.toStation = !!on;",
+   "file": "src/controller/ascent.ts",
+   "line": 756,
    "op": "statement-removed",
    "before": "this.toStation = !!on;",
    "after": ";"
   },
   {
-   "id": "guard-disabled:controller/ascent.ts:595:ascentDrop:!p || !pose",
+   "id": "guard-disabled:controller/ascent.ts:772:ascentDrop:!p || !pose",
    "file": "src/controller/ascent.ts",
-   "line": 595,
+   "line": 772,
    "op": "guard-disabled",
    "before": "!p || !pose",
    "after": "false"
   },
   {
-   "id": "comparison-flipped:controller/ascent.ts:836:checkAscent:Math.abs(Math.hypot(...v) - 1) < 1e-3",
+   "id": "comparison-flipped:controller/ascent.ts:1027:checkAscent:Math.abs(Math.hypot(...v) - 1) < 1e-3",
    "file": "src/controller/ascent.ts",
-   "line": 836,
+   "line": 1027,
    "op": "comparison-flipped",
    "before": "<",
    "after": "<="
   },
   {
-   "id": "comparison-flipped:controller/aborts.ts:82:acrossTo:Math.abs(b.aside) < Math.abs(a.aside)",
+   "id": "guard-disabled:controller/ascent.ts:543:ascentLook:A.abort?.mode === \"contingency\"",
+   "file": "src/controller/ascent.ts",
+   "line": 543,
+   "op": "guard-disabled",
+   "before": "A.abort?.mode === \"contingency\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:545:ascentLook:A.able = lookAhead(A, p, s, prop);",
+   "file": "src/controller/ascent.ts",
+   "line": 545,
+   "op": "statement-removed",
+   "before": "A.able = lookAhead(A, p, s, prop);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:546:ascentLook:A.next = A.t + 2;",
+   "file": "src/controller/ascent.ts",
+   "line": 546,
+   "op": "statement-removed",
+   "before": "A.next = A.t + 2;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/ascent.ts:548:ascentLook:on",
+   "file": "src/controller/ascent.ts",
+   "line": 548,
+   "op": "guard-disabled",
+   "before": "on",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:548:ascentLook:c.onPilotMessage?.(c.ascentAbort(on));",
+   "file": "src/controller/ascent.ts",
+   "line": 548,
+   "op": "statement-removed",
+   "before": "c.onPilotMessage?.(c.ascentAbort(on));",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/ascent.ts:563:ascentLook:!A.said.has(\"press1\")",
+   "file": "src/controller/ascent.ts",
+   "line": 563,
+   "op": "guard-disabled",
+   "before": "!A.said.has(\"press1\")",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/ascent.ts:565:ascentLook:one.tal",
+   "file": "src/controller/ascent.ts",
+   "line": 565,
+   "op": "guard-disabled",
+   "before": "one.tal",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:565:ascentLook:say(c, A, \"tal1\", t(\"single engine acros",
+   "file": "src/controller/ascent.ts",
+   "line": 565,
+   "op": "statement-removed",
+   "before": "say(c, A, \"tal1\", t(\"single engine across the Atlantic: one alone would do\"));",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/ascent.ts:566:ascentLook:one.meco",
+   "file": "src/controller/ascent.ts",
+   "line": 566,
+   "op": "guard-disabled",
+   "before": "one.meco",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:566:ascentLook:say(c, A, \"press1\", t(\"single engine pre",
+   "file": "src/controller/ascent.ts",
+   "line": 566,
+   "op": "statement-removed",
+   "before": "say(c, A, \"press1\", t(\"single engine press to MECO: one alone would do\"));",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:570:ascentLook:A.chosen = true;",
+   "file": "src/controller/ascent.ts",
+   "line": 570,
+   "op": "statement-removed",
+   "before": "A.chosen = true;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/ascent.ts:574:ascentLook:best === now",
+   "file": "src/controller/ascent.ts",
+   "line": 574,
+   "op": "guard-disabled",
+   "before": "best === now",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:575:ascentLook:say(c, A, \"alone\", now === \"meco\" ? t(\"t",
+   "file": "src/controller/ascent.ts",
+   "line": 575,
+   "op": "statement-removed",
+   "before": "say(c, A, \"alone\", now === \"meco\" ? t(\"the last engine takes you to your orbit\") : t(\"the last engine takes you there\"));",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/ascent.ts:599:ascentOut:A.out2",
+   "file": "src/controller/ascent.ts",
+   "line": 599,
+   "op": "guard-disabled",
+   "before": "A.out2",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:601:ascentOut:A.cut = A.t;",
+   "file": "src/controller/ascent.ts",
+   "line": 601,
+   "op": "statement-removed",
+   "before": "A.cut = A.t;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:602:ascentOut:say(this, A, \"meco\", t(\"the last engine ",
+   "file": "src/controller/ascent.ts",
+   "line": 602,
+   "op": "statement-removed",
+   "before": "say(this, A, \"meco\", t(\"the last engine lost\"));",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/ascent.ts:603:ascentOut:fleet.stack?.boost === null",
+   "file": "src/controller/ascent.ts",
+   "line": 603,
+   "op": "guard-disabled",
+   "before": "fleet.stack?.boost === null",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:603:ascentOut:fallShort(A);",
+   "file": "src/controller/ascent.ts",
+   "line": 603,
+   "op": "statement-removed",
+   "before": "fallShort(A);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:609:ascentOut:A.chosen = false;",
+   "file": "src/controller/ascent.ts",
+   "line": 609,
+   "op": "statement-removed",
+   "before": "A.chosen = false;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:610:ascentOut:say(this, A, \"out2\", t(\"a second engine ",
+   "file": "src/controller/ascent.ts",
+   "line": 610,
+   "op": "statement-removed",
+   "before": "say(this, A, \"out2\", t(\"a second engine out: one left, at 109 percent\"));",
+   "after": ";"
+  },
+  {
+   "id": "comparison-flipped:controller/aborts.ts:108:acrossTo:Math.abs(b.aside) < Math.abs(a.aside)",
    "file": "src/controller/aborts.ts",
-   "line": 82,
+   "line": 108,
    "op": "comparison-flipped",
    "before": "<",
    "after": "<="
   },
   {
-   "id": "statement-removed:controller/aborts.ts:134:beginAbort:A.lift = 0;",
+   "id": "statement-removed:controller/aborts.ts:220:beginAbort:A.lift = 0;",
    "file": "src/controller/aborts.ts",
-   "line": 134,
+   "line": 220,
    "op": "statement-removed",
    "before": "A.lift = 0;",
    "after": ";"
   },
   {
-   "id": "comparison-flipped:controller/aborts.ts:160:returnStep:A.t >= A.next",
+   "id": "comparison-flipped:controller/aborts.ts:246:returnStep:A.t >= A.next",
    "file": "src/controller/aborts.ts",
-   "line": 160,
+   "line": 246,
    "op": "comparison-flipped",
    "before": ">=",
    "after": ">"
   },
   {
-   "id": "comparison-flipped:controller/aborts.ts:162:returnStep:g.left > 15",
+   "id": "comparison-flipped:controller/aborts.ts:248:returnStep:g.left > 15",
    "file": "src/controller/aborts.ts",
-   "line": 162,
+   "line": 248,
    "op": "comparison-flipped",
    "before": ">",
    "after": ">="
   },
   {
-   "id": "comparison-flipped:controller/aborts.ts:164:returnStep:prop - MASS.left - g.burnt < RTLS.left +",
+   "id": "comparison-flipped:controller/aborts.ts:250:returnStep:prop - MASS.left - g.burnt < RTLS.left +",
    "file": "src/controller/aborts.ts",
-   "line": 164,
+   "line": 250,
    "op": "comparison-flipped",
    "before": "<",
    "after": "<="
+  },
+  {
+   "id": "statement-removed:controller/aborts.ts:251:returnStep:A.next = A.t + 2;",
+   "file": "src/controller/aborts.ts",
+   "line": 251,
+   "op": "statement-removed",
+   "before": "A.next = A.t + 2;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/aborts.ts:263:returnStep:B.down ||= (back(H.d) + o.s.vt - o.groun",
+   "file": "src/controller/aborts.ts",
+   "line": 263,
+   "op": "statement-removed",
+   "before": "B.down ||= (back(H.d) + o.s.vt - o.ground) / Math.max(acc, 1) < Math.abs(down - th) / RTLS.down + RTLS.settle;",
+   "after": ";"
+  },
+  {
+   "id": "comparison-flipped:controller/aborts.ts:263:returnStep:(back(H.d) + o.s.vt - o.ground) / Math.m",
+   "file": "src/controller/aborts.ts",
+   "line": 263,
+   "op": "comparison-flipped",
+   "before": "<",
+   "after": "<="
+  },
+  {
+   "id": "guard-disabled:controller/aborts.ts:324:abortRefused:A.abort?.mode === \"contingency\" && !A.ab",
+   "file": "src/controller/aborts.ts",
+   "line": 324,
+   "op": "guard-disabled",
+   "before": "A.abort?.mode === \"contingency\" && !A.able?.[mode]",
+   "after": "false"
   },
   {
    "id": "comparison-flipped:shuttle/stack.ts:116:stackPush:F > 0",

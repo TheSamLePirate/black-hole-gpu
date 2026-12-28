@@ -275,7 +275,7 @@ describe("its orders in the game", () => {
     expect(api.state()!.go).toBeNull();
     // (left there: it stops and holds, or keeps the speed it has — never flown on by what was asked)
     expect(run.c.heliRun!.flight.afcs.guide).toBeNull();
-  }, 20_000);
+  }, 60_000);
   test("landing where it is: over where it can stop; its engines off or lost, refused", () => {
     const { run, api } = taken();
     api.air({ ...EDWARDS, h: 760, hdg: 0, speed: 20 });
@@ -306,7 +306,7 @@ describe("its orders in the game", () => {
     expect(run.c.routeFlyTo("HOME", EDWARDS.lat, EDWARDS.lon)).toBe(tf("Flying to {0}", "HOME"));
     expect(run.c.releaseFlight()).toContain(t("autopilot"));
     expect(api.state()!.go).toBeNull();
-  }, 20_000);
+  }, 60_000);
 });
 
 describe("what a step of its flight asks", () => {

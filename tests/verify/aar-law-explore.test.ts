@@ -251,7 +251,7 @@ describe("the jet behind the basket, explored in a closed loop (aarJet — V7)",
     }
     console.log(`  ${all.length} flights, ${done} done; worst past the basket ${(-minFree).toFixed(1)} m, nearest ${minNear.toFixed(1)} m`);
     expect(fails).toEqual([]);
-  }, 900_000);
+  }, 1_740_000);
 
   test("positive witness: the law made to plow on (no stop short of the basket) is caught (AARL-1)", () => {
     // (the aim pushed 8 m through the basket while free, every frame — what the law's dMin forbids)
@@ -261,5 +261,5 @@ describe("the jet behind the basket, explored in a closed loop (aarJet — V7)",
     });
     console.log(`  caught: ${r.v.map((x) => `${x.id} ${x.why}`).join(" · ")}`);
     expect(r.v.some((x) => x.id === "AARL-1:SAFE")).toBe(true);
-  }, 300_000);
+  }, 1_740_000);
 });

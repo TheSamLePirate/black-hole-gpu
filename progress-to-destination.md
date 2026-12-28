@@ -25,7 +25,10 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 15:00 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 17:10 UTC)
+
+**Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
+le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
 
 **[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Lumière du jour refaite (B11 à B13) : image plus claire, horizon et nuages sans voile rose, heure bleue. Villes : fenêtres visibles à plus d'un kilomètre, enduits par quartier, rues qui ne sont plus vertes, immeubles reposés au sol, arbres lointains ronds (B5, B9, B14). Rivages et postes de pilotage repris (B6, B7). Coût des passes et cadence en vol inchangés sur le mini ; un bruit existant plus visible de jour, dû à l'image plus claire. Autres prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). M1 Max à vérifier.
 
@@ -374,6 +377,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites : le film `studio-rv8` de Paris, où la tache avait été vue, n'est pas refilmé.
 - Suite : `main`, si Sam le demande.
 
+### 2026-12-28 17:10 UTC — Vérifications plus rapides, lots 3, 6 et 8 : trois explorateurs de plus, la mutation du changement, le journal des e2e
+
+- Contribution à la destination : la preuve reste au rythme du développement, et le premier poste de temps des sessions (e2e, films, mesures : 32 %) devient lisible.
+- Réalisé : instantanés pour `vessel`, `launchpad` et `shuttle-arm` ; `bun scripts/mutate.ts --base <rév>` juge les seuls mutants des lignes changées ; journal permanent des
+  verdicts e2e (`scripts/lib/e2e-journal.ts`, `bun scripts/e2e-verdicts.ts`) et liste de tri des 804 fichiers ([tri-e2e.md](docs/progress/verification/tri-e2e.md)) ; une durée écrite
+  dans les 35 mesures et films qui n'en avaient pas, exigée par une garde ; les e2e de `probes/` et `scripts/media/` ne s'annoncent plus « unknown ».
+- Preuves : empreintes des trois explorateurs identiques au rejeu intégral (mesuré) ; mutation par changement : témoin positif et négatif sur `soho` ; journal : `a11y` passé et
+  noté sur le M1 Max et sur kerr-mini, tests unitaires sur la vraie sortie de Bun. Non vérifié : `--each` depuis ce changement, le PC Windows (retiré).
+- Limites : `fleet` et `shuttle-dock` refusés (un état de module non nommé), le vol et le combat attendent ; les verdicts d'avant aujourd'hui viennent des conversations, sans commit.
+- Suite : lot 4, découper les tests les plus longs. Le tri des e2e attend l'avis de Sam.
+
 ### 2026-12-28 17:00 UTC — Le chantier beauté en vol continu : même cadence, un bruit plus visible (§8, §19)
 
 - Contribution : la cadence du chantier jugée en vol réel, et non plus sur des vues fixes.
@@ -383,6 +397,37 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites : cadence non bornée et sans fenêtre, donc pas un jugement du palier. Échelle interne de 0,6 dans les deux versions. M1 Max et HDR non mesurés. Vu dans les deux versions : une tache vert
   fluo en plein jour près de Blagnac, cause non établie. La sonde `city-flicker` compte un instrument du viseur dans sa bande.
 - Suite : scintillement reporté (décision de Sam), noté dans PROBLEMES-A-REGLER ; puis les bâtiments fluo.
+
+### 2026-12-28 16:20 UTC — La CI prouve à la place du Mac ; un plancher par domaine de mutation (§8, §19)
+
+- Contribution à la destination : un lot n'attend plus ses preuves sur le Mac, et la mise en ligne n'attend plus celles qu'il ne touche pas. Décisions de
+  Sam du jour ([PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md) §5) : D1, D2 et D4 oui, D3 (fumée e2e) et D5 (serveur 1) non.
+- Réalisé : `scripts/gate.ts` et le job « gate » de `pages.yml` ; le workflow « Proofs », tous les explorateurs sur `main` ; le pre-push ne demande plus
+  `check:impact`, il nomme les explorateurs que le site attendra et dit si le site, les preuves ou la mutation sont rouges ; `floors-mutation.json` et
+  `mutate.ts --fetch`, les scores de la nuit du 28 ramenés (38 domaines sur 39) ; dix jobs de mutation à la fois au plus.
+- Réparé : `orbiter` n'était plus jugé par le banc, et son ancien score passait pour celui de la nuit.
+- Preuves : `tests/gate.test.ts`, `tests/mutate.test.ts`, `tests/pre-push.test.ts` ; `orbiter-explore` à la profondeur 2, 25 sur 25.
+- Limites : les nouveaux workflows ne se vérifient qu'une fois poussés. Aucune mutation relancée : le plancher d'`orbiter` (83,7 %) est celui du 27 déc.
+- Suite : lots 3, 4, 6 et 8 du plan.
+
+### 2026-12-28 16:10 UTC — Des vérifications plus rapides, `main` réparé (§8, §19)
+
+- Contribution à la destination : les preuves restent entières et coûtent moins de temps ; un défaut est vu avant le push plutôt que 20 min après. À
+  la demande de Sam. Le constat chiffré, les causes et la suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
+- Réalisé, lot 1 (`5a78f6f4b`) : `main` était rouge depuis 14:10 UTC (un `await` au niveau d'un module, vert seul, rouge sous `--parallel`), réparé, et
+  une garde l'interdit. `scripts/push-tests.ts` passe les gardes et les tests proches du changement dans le mode de la CI. Accélérés : budgets des
+  noyaux, poids du dépôt, shaders inchangés, `tsc`. La CI a une étape par contrôle.
+- Réalisé, lot 2 : `tests/verify/snapshot.ts`, les explorateurs peuvent remettre leur monde en place au lieu de le refaire ; activé pour
+  `orbiter-explore` seulement. Le hook dit si `main` est déjà rouge.
+- Preuves : mesuré (M1 Max) — le hook à chaud 79 → 26 s, tests compris ; `kernel-budget` 93,5 → 5,6 s, mêmes 299 tests. Rejoué sur l'historique : 41 des
+  93 runs qui ont introduit un test rouge auraient été arrêtés. `orbiter-explore` à sa vraie profondeur : 106 400 transitions, empreinte
+  identique au rejeu intégral, l'espace le plus long 574 → 134 s. Témoins positif et négatif :
+  `tests/verify-snapshot.test.ts`, `tests/push-tests.test.ts`, et le défaut du jour remis en place, refusé. `check:explore` complet : 44 fichiers, 286 tests, 0 échec (14 min).
+  Le serveur 1 essayé pour ces calculs, à la question de Sam : une machine de CI sur huit, 99 °C en charge (§5 du plan, D5).
+- Limites : le vol, le combat et l'amarrage gardent le rejeu, leur état de module n'est pas encore nommé. Aucun e2e ni aucune mutation
+  lancés dans ce lot. Le gain sur la durée de la CI se lira sur ses prochains runs.
+- Suite : lots 3 à 8 du plan ; cinq décisions attendent Sam (§5 du plan).
+
 
 ### 2026-12-28 15:40 UTC — « Beauté à budget constant » intégrée à `main` (§8, §19)
 

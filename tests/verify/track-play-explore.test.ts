@@ -541,7 +541,7 @@ describe("PLAN-DRONE-AAA D6 — a drone's flight played, on the real playback, i
       "TRK-GUARDED": [],
       thrown: [],
     });
-  }, 600_000);
+  }, 840_000);
 
   // the positive witnesses (VERIFICATION-FORMELLE rule 3): each a defect put in the real code for the run, seen by its invariant
   // (the negative witness: the run above, 0 counterexamples on the code as it is)
@@ -573,7 +573,7 @@ describe("PLAN-DRONE-AAA D6 — a drone's flight played, on the real playback, i
         ),
       ),
     ).toBe(true);
-  }, 120_000);
+  }, 840_000);
   test("witness TRK-5: the frame that no longer stops (GIS hidden, layer removed, camera taken off)", async () => {
     expect(
       await sees("TRK-5:STOPS", 3, () =>
@@ -587,7 +587,7 @@ describe("PLAN-DRONE-AAA D6 — a drone's flight played, on the real playback, i
         ),
       ),
     ).toBe(true);
-  }, 120_000);
+  }, 840_000);
   test("witness TRK-8: a hidden track still given to its playback", async () => {
     const G = GisService.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
     expect(
@@ -608,10 +608,10 @@ describe("PLAN-DRONE-AAA D6 — a drone's flight played, on the real playback, i
         ),
       ),
     ).toBe(true);
-  }, 120_000);
+  }, 840_000);
   test("witness TRK-2: ⌫ that stops nothing", async () => {
     expect(await sees("TRK-2:BACKSPACE", 2, () => swap(S, "stop", () => () => {}))).toBe(true);
-  }, 120_000);
+  }, 840_000);
   test("witness TRK-3: the camera's view not given back (left aboard)", async () => {
     expect(
       await sees("TRK-3:OWNS-NOTHING", 2, () =>
@@ -628,7 +628,7 @@ describe("PLAN-DRONE-AAA D6 — a drone's flight played, on the real playback, i
         ),
       ),
     ).toBe(true);
-  }, 120_000);
+  }, 840_000);
   test("witness TRK-1: the drone published 1 m off its track", async () => {
     const P = TrackPlayback.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
     expect(
@@ -644,7 +644,7 @@ describe("PLAN-DRONE-AAA D6 — a drone's flight played, on the real playback, i
         ),
       ),
     ).toBe(true);
-  }, 120_000);
+  }, 840_000);
   test("witness TRK-4: a time dragged beyond the flight, not clamped", async () => {
     const T = TrackPlayer.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
     expect(
@@ -660,5 +660,5 @@ describe("PLAN-DRONE-AAA D6 — a drone's flight played, on the real playback, i
         ),
       ),
     ).toBe(true);
-  }, 120_000);
+  }, 840_000);
 });

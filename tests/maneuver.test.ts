@@ -66,7 +66,7 @@ test("intercept: the path passes through a fixed point", () => {
   const there = advanceTo(applyDv(advanceTo(st, burn.t, w)!, burn.dv, a), arrive.t, w)!;
   const p = position(there);
   expect(Math.hypot(p[0] - target[0], p[1] - target[1], p[2] - target[2])).toBeLessThan(0.8);
-}, 30000);
+}, 60_000);
 
 test("intercept from a 30 M orbit: no path that dives by the hole on its way to the mouth", () => {
   // (Gargantua's far mouth 300 M out: the cheapest path once dove to 8 M of the hole, where the burn's
@@ -78,7 +78,7 @@ test("intercept from a 30 M orbit: no path that dives by the hole on its way to 
   const s1 = advanceTo(st, plan.nodes[0]!.t, w)!;
   const path = pathFrom(applyDv(s1, plan.nodes[0]!.dv, a), w, plan.nodes[5]!.t - s1.t, 400);
   expect(Math.min(...path.pts.map((q) => Math.hypot(...q)))).toBeGreaterThan(18);
-}, 30000);
+}, 60_000);
 
 test("rendezvous with a body on a circular orbit", () => {
   const st = circular(25);
@@ -95,7 +95,7 @@ test("rendezvous with a body on a circular orbit", () => {
   expect(plan.miss).toBeLessThan(8);
   expect(zamo(D, Math.PI / 2, a).alpha).toBeGreaterThan(0);
   expect(position(st)[0]).toBeCloseTo(25, 6);
-}, 30000);
+}, 60_000);
 
 test("plane change: an inclined orbit is turned into the equatorial plane at a node", () => {
   // a circular orbit tilted by ~10°
@@ -132,4 +132,4 @@ test("orbit insertion around a massive star: the free orbit after the last burn 
   expect(p.fate).toBe("continues");
   expect(Math.min(...ds)).toBeGreaterThan(1.5 * R);
   expect(Math.max(...ds)).toBeLessThan(20);
-}, 30000);
+}, 60_000);

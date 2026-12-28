@@ -1,0 +1,794 @@
+{
+ "domain": "aar-law",
+ "text": "the refuelling's law in a closed loop: controller/aar.ts aarJet (a law: bounds taken away, terms turned; no strictness flip)",
+ "date": "2026-12-28T15:25:32.300Z",
+ "commit": "e9c926f",
+ "dirty": false,
+ "host": "runnervmee2he",
+ "mutants": 153,
+ "killed": 56,
+ "score": 0.366,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/aar-law-explore.test.ts -t every case of the grid"
+ ],
+ "equivalent": [],
+ "survivors": [
+  {
+   "id": "guard-disabled:controller/aar.ts:282:aarJet:!T",
+   "file": "src/controller/aar.ts",
+   "line": 282,
+   "op": "guard-disabled",
+   "before": "!T",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:283:aarJet:fleet.active !== \"f35\"",
+   "file": "src/controller/aar.ts",
+   "line": 283,
+   "op": "guard-disabled",
+   "before": "fleet.active !== \"f35\"",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:285:aarJet:!P",
+   "file": "src/controller/aar.ts",
+   "line": 285,
+   "op": "guard-disabled",
+   "before": "!P",
+   "after": "false"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:296:aarJet:Math.min(1, moved / 0.3)",
+   "file": "src/controller/aar.ts",
+   "line": 296,
+   "op": "bound-removed",
+   "before": "Math.min(1, moved / 0.3)",
+   "after": "(1)"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:299:aarJet:A.lastDt = dt;",
+   "file": "src/controller/aar.ts",
+   "line": 299,
+   "op": "statement-removed",
+   "before": "A.lastDt = dt;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:302:aarJet:A.probe = clamp(A.probe + ((A.leftAt ===",
+   "file": "src/controller/aar.ts",
+   "line": 302,
+   "op": "statement-removed",
+   "before": "A.probe = clamp(A.probe + ((A.leftAt === null ? 1 : -1) * dt) / AAR.probeTime, 0, 1);",
+   "after": ";"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:302:aarJet:clamp(A.probe + ((A.leftAt === null ? 1 ",
+   "file": "src/controller/aar.ts",
+   "line": 302,
+   "op": "bound-removed",
+   "before": "clamp(A.probe + ((A.leftAt === null ? 1 : -1) * dt) / AAR.probeTime, 0, 1)",
+   "after": "(A.probe + ((A.leftAt === null ? 1 : -1) * dt) / AAR.probeTime)"
+  },
+  {
+   "id": "sign-flipped:controller/aar.ts:302:aarJet:A.probe + ((A.leftAt === null ? 1 : -1) ",
+   "file": "src/controller/aar.ts",
+   "line": 302,
+   "op": "sign-flipped",
+   "before": "+",
+   "after": "-"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:310:aarJet:A.t = 0;",
+   "file": "src/controller/aar.ts",
+   "line": 310,
+   "op": "statement-removed",
+   "before": "A.t = 0;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:311:aarJet:A.d = Math.max(g.along, AAR.astern);",
+   "file": "src/controller/aar.ts",
+   "line": 311,
+   "op": "statement-removed",
+   "before": "A.d = Math.max(g.along, AAR.astern);",
+   "after": ";"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:311:aarJet:Math.max(g.along, AAR.astern)",
+   "file": "src/controller/aar.ts",
+   "line": 311,
+   "op": "bound-removed",
+   "before": "Math.max(g.along, AAR.astern)",
+   "after": "(g.along)"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:312:aarJet:A.mem = { iA: 0, iU: 0 };",
+   "file": "src/controller/aar.ts",
+   "line": 312,
+   "op": "statement-removed",
+   "before": "A.mem = { iA: 0, iU: 0 };",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:313:aarJet:this.icpt",
+   "file": "src/controller/aar.ts",
+   "line": 313,
+   "op": "guard-disabled",
+   "before": "this.icpt",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:313:aarJet:this.icptOff();",
+   "file": "src/controller/aar.ts",
+   "line": 313,
+   "op": "statement-removed",
+   "before": "this.icptOff();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:314:aarJet:this.onPilotMessage?.(\n        tf(\"Refue",
+   "file": "src/controller/aar.ts",
+   "line": 314,
+   "op": "statement-removed",
+   "before": "this.onPilotMessage?.(\n        tf(\"Refuelling: behind {0}'s {1} — {2}\", A.name, A.side === \"left\" ? t(\"left hose\") : t(\"right hose\"), modeName(A.mode)),\n      )",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:323:aarJet:e === \"toofast\" || e === \"rim\" || e === ",
+   "file": "src/controller/aar.ts",
+   "line": 323,
+   "op": "guard-disabled",
+   "before": "e === \"toofast\" || e === \"rim\" || e === \"missed\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:323:aarJet:A.retryAt = A.t + 4;",
+   "file": "src/controller/aar.ts",
+   "line": 323,
+   "op": "statement-removed",
+   "before": "A.retryAt = A.t + 4;",
+   "after": ";"
+  },
+  {
+   "id": "sign-flipped:controller/aar.ts:323:aarJet:A.t + 4",
+   "file": "src/controller/aar.ts",
+   "line": 323,
+   "op": "sign-flipped",
+   "before": "+",
+   "after": "-"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:324:aarJet:e === \"breakaway\"",
+   "file": "src/controller/aar.ts",
+   "line": 324,
+   "op": "guard-disabled",
+   "before": "e === \"breakaway\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:324:aarJet:A.retryAt = A.t + AAR.backTime + 2;",
+   "file": "src/controller/aar.ts",
+   "line": 324,
+   "op": "statement-removed",
+   "before": "A.retryAt = A.t + AAR.backTime + 2;",
+   "after": ";"
+  },
+  {
+   "id": "sign-flipped:controller/aar.ts:324:aarJet:A.t + AAR.backTime + 2",
+   "file": "src/controller/aar.ts",
+   "line": 324,
+   "op": "sign-flipped",
+   "before": "+",
+   "after": "-"
+  },
+  {
+   "id": "sign-flipped:controller/aar.ts:324:aarJet:A.t + AAR.backTime",
+   "file": "src/controller/aar.ts",
+   "line": 324,
+   "op": "sign-flipped",
+   "before": "+",
+   "after": "-"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:325:aarJet:e === \"depart\"",
+   "file": "src/controller/aar.ts",
+   "line": 325,
+   "op": "guard-disabled",
+   "before": "e === \"depart\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:325:aarJet:A.leftAt = A.t;",
+   "file": "src/controller/aar.ts",
+   "line": 325,
+   "op": "statement-removed",
+   "before": "A.leftAt = A.t;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:328:aarJet:A.offLine = curGap.off;",
+   "file": "src/controller/aar.ts",
+   "line": 328,
+   "op": "statement-removed",
+   "before": "A.offLine = curGap.off;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:333:aarJet:S.phase === \"contact\"",
+   "file": "src/controller/aar.ts",
+   "line": 333,
+   "op": "guard-disabled",
+   "before": "S.phase === \"contact\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:333:aarJet:A.basketRate = [0, 0, 0];",
+   "file": "src/controller/aar.ts",
+   "line": 333,
+   "op": "statement-removed",
+   "before": "A.basketRate = [0, 0, 0];",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:340:aarJet:Math.abs(tb) > 2 * (Math.PI / 180) && !A",
+   "file": "src/controller/aar.ts",
+   "line": 340,
+   "op": "guard-disabled",
+   "before": "Math.abs(tb) > 2 * (Math.PI / 180) && !A.turning",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:341:aarJet:A.turning = true;",
+   "file": "src/controller/aar.ts",
+   "line": 341,
+   "op": "statement-removed",
+   "before": "A.turning = true;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:342:aarJet:call(this, A, tb < 0 ? t(\"turning left\")",
+   "file": "src/controller/aar.ts",
+   "line": 342,
+   "op": "statement-removed",
+   "before": "call(this, A, tb < 0 ? t(\"turning left\") : t(\"turning right\"));",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:343:aarJet:Math.abs(tb) < 1 * (Math.PI / 180) && A.",
+   "file": "src/controller/aar.ts",
+   "line": 343,
+   "op": "guard-disabled",
+   "before": "Math.abs(tb) < 1 * (Math.PI / 180) && A.turning",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:344:aarJet:A.turning = false;",
+   "file": "src/controller/aar.ts",
+   "line": 344,
+   "op": "statement-removed",
+   "before": "A.turning = false;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:345:aarJet:call(this, A, t(\"rolling out\"));",
+   "file": "src/controller/aar.ts",
+   "line": 345,
+   "op": "statement-removed",
+   "before": "call(this, A, t(\"rolling out\"));",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:348:aarJet:S.given > was && !A.practice",
+   "file": "src/controller/aar.ts",
+   "line": 348,
+   "op": "guard-disabled",
+   "before": "S.given > was && !A.practice",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:350:aarJet:fleet.fuel.f35 = Math.min(full, (fleet.f",
+   "file": "src/controller/aar.ts",
+   "line": 350,
+   "op": "statement-removed",
+   "before": "fleet.fuel.f35 = Math.min(full, (fleet.fuel.f35 ?? full) + (S.given - was));",
+   "after": ";"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:350:aarJet:Math.min(full, (fleet.fuel.f35 ?? full) ",
+   "file": "src/controller/aar.ts",
+   "line": 350,
+   "op": "bound-removed",
+   "before": "Math.min(full, (fleet.fuel.f35 ?? full) + (S.given - was))",
+   "after": "(full)"
+  },
+  {
+   "id": "sign-flipped:controller/aar.ts:350:aarJet:(fleet.fuel.f35 ?? full) + (S.given - wa",
+   "file": "src/controller/aar.ts",
+   "line": 350,
+   "op": "sign-flipped",
+   "before": "+",
+   "after": "-"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:353:aarJet:A.leftAt !== null && A.t - A.leftAt > AA",
+   "file": "src/controller/aar.ts",
+   "line": 353,
+   "op": "guard-disabled",
+   "before": "A.leftAt !== null && A.t - A.leftAt > AAR.probeTime + 4",
+   "after": "false"
+  },
+  {
+   "id": "sign-flipped:controller/aar.ts:353:aarJet:AAR.probeTime + 4",
+   "file": "src/controller/aar.ts",
+   "line": 353,
+   "op": "sign-flipped",
+   "before": "+",
+   "after": "-"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:357:aarJet:this.aarOff(msg);",
+   "file": "src/controller/aar.ts",
+   "line": 357,
+   "op": "statement-removed",
+   "before": "this.aarOff(msg);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:361:aarJet:m.icpt = `AAR ${annunciator(S, A)}`;",
+   "file": "src/controller/aar.ts",
+   "line": 361,
+   "op": "statement-removed",
+   "before": "m.icpt = `AAR ${annunciator(S, A)}`;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:362:aarJet:m.formDist = Math.max(0, gapOf(tip, S.ba",
+   "file": "src/controller/aar.ts",
+   "line": 362,
+   "op": "statement-removed",
+   "before": "m.formDist = Math.max(0, gapOf(tip, S.basket).along);",
+   "after": ";"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:362:aarJet:Math.max(0, gapOf(tip, S.basket).along)",
+   "file": "src/controller/aar.ts",
+   "line": 362,
+   "op": "bound-removed",
+   "before": "Math.max(0, gapOf(tip, S.basket).along)",
+   "after": "(0)"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:364:aarJet:this.airBrake > 0 && A.stage === \"hose\" ",
+   "file": "src/controller/aar.ts",
+   "line": 364,
+   "op": "guard-disabled",
+   "before": "this.airBrake > 0 && A.stage === \"hose\" && S.phase !== \"breakaway\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:364:aarJet:this.airBrake = 0;",
+   "file": "src/controller/aar.ts",
+   "line": 364,
+   "op": "statement-removed",
+   "before": "this.airBrake = 0;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:371:aarJet:Math.abs(inp.pitch) > 0.5 || Math.abs(in",
+   "file": "src/controller/aar.ts",
+   "line": 371,
+   "op": "guard-disabled",
+   "before": "Math.abs(inp.pitch) > 0.5 || Math.abs(inp.roll) > 0.5",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:373:aarJet:this.onPilotMessage?.(t(\"Refuelling: man",
+   "file": "src/controller/aar.ts",
+   "line": 373,
+   "op": "statement-removed",
+   "before": "this.onPilotMessage?.(t(\"Refuelling: manual — the stick\"));",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:376:aarJet:inp.throttle !== 0",
+   "file": "src/controller/aar.ts",
+   "line": 376,
+   "op": "guard-disabled",
+   "before": "inp.throttle !== 0",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:378:aarJet:this.onPilotMessage?.(t(\"Refuelling: ass",
+   "file": "src/controller/aar.ts",
+   "line": 378,
+   "op": "statement-removed",
+   "before": "this.onPilotMessage?.(t(\"Refuelling: assisted — the throttle is yours\"));",
+   "after": ";"
+  },
+  {
+   "id": "sign-flipped:controller/aar.ts:383:aarJet:Math.sqrt(2 * AIM_STOP * Math.abs(want -",
+   "file": "src/controller/aar.ts",
+   "line": 383,
+   "op": "sign-flipped",
+   "before": "+",
+   "after": "-"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:384:aarJet:clamp(want - A.d, -rate * dt, rate * dt)",
+   "file": "src/controller/aar.ts",
+   "line": 384,
+   "op": "bound-removed",
+   "before": "clamp(want - A.d, -rate * dt, rate * dt)",
+   "after": "(want - A.d)"
+  },
+  {
+   "id": "sign-flipped:controller/aar.ts:393:aarJet:AAR.astern + 0.05",
+   "file": "src/controller/aar.ts",
+   "line": 393,
+   "op": "sign-flipped",
+   "before": "+",
+   "after": "-"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:394:aarJet:!A.arrived",
+   "file": "src/controller/aar.ts",
+   "line": 394,
+   "op": "guard-disabled",
+   "before": "!A.arrived",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:394:aarJet:A.d = Math.max(AAR.astern, A.d - 3 * dt)",
+   "file": "src/controller/aar.ts",
+   "line": 394,
+   "op": "statement-removed",
+   "before": "A.d = Math.max(AAR.astern, A.d - 3 * dt);",
+   "after": ";"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:394:aarJet:Math.max(AAR.astern, A.d - 3 * dt)",
+   "file": "src/controller/aar.ts",
+   "line": 394,
+   "op": "bound-removed",
+   "before": "Math.max(AAR.astern, A.d - 3 * dt)",
+   "after": "(AAR.astern)"
+  },
+  {
+   "id": "sign-flipped:controller/aar.ts:396:aarJet:AAR.whip + 1",
+   "file": "src/controller/aar.ts",
+   "line": 396,
+   "op": "sign-flipped",
+   "before": "+",
+   "after": "-"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:402:aarJet:S.phase === \"breakaway\"",
+   "file": "src/controller/aar.ts",
+   "line": 402,
+   "op": "guard-disabled",
+   "before": "S.phase === \"breakaway\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:402:aarJet:A.d = Math.max(A.d, AAR.backOff + 3);",
+   "file": "src/controller/aar.ts",
+   "line": 402,
+   "op": "statement-removed",
+   "before": "A.d = Math.max(A.d, AAR.backOff + 3);",
+   "after": ";"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:402:aarJet:Math.max(A.d, AAR.backOff + 3)",
+   "file": "src/controller/aar.ts",
+   "line": 402,
+   "op": "bound-removed",
+   "before": "Math.max(A.d, AAR.backOff + 3)",
+   "after": "(A.d)"
+  },
+  {
+   "id": "sign-flipped:controller/aar.ts:402:aarJet:AAR.backOff + 3",
+   "file": "src/controller/aar.ts",
+   "line": 402,
+   "op": "sign-flipped",
+   "before": "+",
+   "after": "-"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:404:aarJet:A.nudge[0] = clamp(A.nudge[0] + inp.roll",
+   "file": "src/controller/aar.ts",
+   "line": 404,
+   "op": "statement-removed",
+   "before": "A.nudge[0] = clamp(A.nudge[0] + inp.roll * 0.8 * dt, -2, 2) * (inp.roll === 0 ? 1 - Math.min(0.4 * dt, 1) : 1);",
+   "after": ";"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:404:aarJet:clamp(A.nudge[0] + inp.roll * 0.8 * dt, ",
+   "file": "src/controller/aar.ts",
+   "line": 404,
+   "op": "bound-removed",
+   "before": "clamp(A.nudge[0] + inp.roll * 0.8 * dt, -2, 2)",
+   "after": "(A.nudge[0] + inp.roll * 0.8 * dt)"
+  },
+  {
+   "id": "sign-flipped:controller/aar.ts:404:aarJet:A.nudge[0] + inp.roll * 0.8 * dt",
+   "file": "src/controller/aar.ts",
+   "line": 404,
+   "op": "sign-flipped",
+   "before": "+",
+   "after": "-"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:404:aarJet:Math.min(0.4 * dt, 1)",
+   "file": "src/controller/aar.ts",
+   "line": 404,
+   "op": "bound-removed",
+   "before": "Math.min(0.4 * dt, 1)",
+   "after": "(0.4 * dt)"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:405:aarJet:A.nudge[1] = clamp(A.nudge[1] + inp.pitc",
+   "file": "src/controller/aar.ts",
+   "line": 405,
+   "op": "statement-removed",
+   "before": "A.nudge[1] = clamp(A.nudge[1] + inp.pitch * 0.6 * dt, -2, 2) * (inp.pitch === 0 ? 1 - Math.min(0.4 * dt, 1) : 1);",
+   "after": ";"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:405:aarJet:clamp(A.nudge[1] + inp.pitch * 0.6 * dt,",
+   "file": "src/controller/aar.ts",
+   "line": 405,
+   "op": "bound-removed",
+   "before": "clamp(A.nudge[1] + inp.pitch * 0.6 * dt, -2, 2)",
+   "after": "(A.nudge[1] + inp.pitch * 0.6 * dt)"
+  },
+  {
+   "id": "sign-flipped:controller/aar.ts:405:aarJet:A.nudge[1] + inp.pitch * 0.6 * dt",
+   "file": "src/controller/aar.ts",
+   "line": 405,
+   "op": "sign-flipped",
+   "before": "+",
+   "after": "-"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:405:aarJet:Math.min(0.4 * dt, 1)",
+   "file": "src/controller/aar.ts",
+   "line": 405,
+   "op": "bound-removed",
+   "before": "Math.min(0.4 * dt, 1)",
+   "after": "(0.4 * dt)"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:415:aarJet:Math.max(dot(pf, T.f), 0.3)",
+   "file": "src/controller/aar.ts",
+   "line": 415,
+   "op": "bound-removed",
+   "before": "Math.max(dot(pf, T.f), 0.3)",
+   "after": "(dot(pf, T.f))"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:416:aarJet:Math.max(dot(pf, T.f), 0.3)",
+   "file": "src/controller/aar.ts",
+   "line": 416,
+   "op": "bound-removed",
+   "before": "Math.max(dot(pf, T.f), 0.3)",
+   "after": "(dot(pf, T.f))"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:417:aarJet:Math.min(1, dt / 4)",
+   "file": "src/controller/aar.ts",
+   "line": 417,
+   "op": "bound-removed",
+   "before": "Math.min(1, dt / 4)",
+   "after": "(1)"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:418:aarJet:Math.min(1, dt / 4)",
+   "file": "src/controller/aar.ts",
+   "line": 418,
+   "op": "bound-removed",
+   "before": "Math.min(1, dt / 4)",
+   "after": "(1)"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:432:aarJet:Math.abs(A.d) < 12 && S.phase === \"aster",
+   "file": "src/controller/aar.ts",
+   "line": 432,
+   "op": "guard-disabled",
+   "before": "Math.abs(A.d) < 12 && S.phase === \"astern\" && Math.abs(onLine) < 3 && Math.abs(vzRel) < 1",
+   "after": "false"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:433:aarJet:clamp(A.trim[0] + K.kT * off[0]! * dt, -",
+   "file": "src/controller/aar.ts",
+   "line": 433,
+   "op": "bound-removed",
+   "before": "clamp(A.trim[0] + K.kT * off[0]! * dt, -0.8, 0.8)",
+   "after": "(A.trim[0] + K.kT * off[0]! * dt)"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:434:aarJet:A.trim[1] = clamp(A.trim[1] + K.kT * off",
+   "file": "src/controller/aar.ts",
+   "line": 434,
+   "op": "statement-removed",
+   "before": "A.trim[1] = clamp(A.trim[1] + K.kT * off[2]! * dt, -0.8, 0.8);",
+   "after": ";"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:434:aarJet:clamp(A.trim[1] + K.kT * off[2]! * dt, -",
+   "file": "src/controller/aar.ts",
+   "line": 434,
+   "op": "bound-removed",
+   "before": "clamp(A.trim[1] + K.kT * off[2]! * dt, -0.8, 0.8)",
+   "after": "(A.trim[1] + K.kT * off[2]! * dt)"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:441:aarJet:L.aLat = bankAccel(formationBank(L.p, T.",
+   "file": "src/controller/aar.ts",
+   "line": 441,
+   "op": "statement-removed",
+   "before": "L.aLat = bankAccel(formationBank(L.p, T.u, T.r));",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/aar.ts:452:aarJet:A.lastSlot && dt > 0",
+   "file": "src/controller/aar.ts",
+   "line": 452,
+   "op": "guard-disabled",
+   "before": "A.lastSlot && dt > 0",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:454:aarJet:A.slotRate = A.slotRate ? A.slotRate.map",
+   "file": "src/controller/aar.ts",
+   "line": 454,
+   "op": "statement-removed",
+   "before": "A.slotRate = A.slotRate ? A.slotRate.map((x, k) => x + (r[k]! - x) * Math.min(1, dt / 0.5)) : r;",
+   "after": ";"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:454:aarJet:Math.min(1, dt / 0.5)",
+   "file": "src/controller/aar.ts",
+   "line": 454,
+   "op": "bound-removed",
+   "before": "Math.min(1, dt / 0.5)",
+   "after": "(1)"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:456:aarJet:A.lastSlot = pod;",
+   "file": "src/controller/aar.ts",
+   "line": 456,
+   "op": "statement-removed",
+   "before": "A.lastSlot = pod;",
+   "after": ";"
+  },
+  {
+   "id": "sign-flipped:controller/aar.ts:463:aarJet:slot.right + clamp(lead[0]!, -2, 2) * (1",
+   "file": "src/controller/aar.ts",
+   "line": 463,
+   "op": "sign-flipped",
+   "before": "+",
+   "after": "-"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:463:aarJet:clamp(lead[0]!, -2, 2)",
+   "file": "src/controller/aar.ts",
+   "line": 463,
+   "op": "bound-removed",
+   "before": "clamp(lead[0]!, -2, 2)",
+   "after": "(lead[0]!)"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:478:aarJet:clamp(lead[1]!, -2, 2)",
+   "file": "src/controller/aar.ts",
+   "line": 478,
+   "op": "bound-removed",
+   "before": "clamp(lead[1]!, -2, 2)",
+   "after": "(lead[1]!)"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:480:aarJet:clamp(K.wU * (F.up - K.kDz * (vzRel - vT",
+   "file": "src/controller/aar.ts",
+   "line": 480,
+   "op": "bound-removed",
+   "before": "clamp(K.wU * (F.up - K.kDz * (vzRel - vTgtU)) + vTgtU, -K.vU, K.vU)",
+   "after": "(K.wU * (F.up - K.kDz * (vzRel - vTgtU)) + vTgtU)"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:481:aarJet:clamp(Math.asin(clamp(vs / Math.max(f.V,",
+   "file": "src/controller/aar.ts",
+   "line": 481,
+   "op": "bound-removed",
+   "before": "clamp(Math.asin(clamp(vs / Math.max(f.V, 30), -1, 1)), -JET.gammaMax, JET.gammaMax)",
+   "after": "(Math.asin(clamp(vs / Math.max(f.V, 30), -1, 1)))"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:481:aarJet:clamp(vs / Math.max(f.V, 30), -1, 1)",
+   "file": "src/controller/aar.ts",
+   "line": 481,
+   "op": "bound-removed",
+   "before": "clamp(vs / Math.max(f.V, 30), -1, 1)",
+   "after": "(vs / Math.max(f.V, 30))"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:481:aarJet:Math.max(f.V, 30)",
+   "file": "src/controller/aar.ts",
+   "line": 481,
+   "op": "bound-removed",
+   "before": "Math.max(f.V, 30)",
+   "after": "(f.V)"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:484:aarJet:clamp(K.kA * F.along, -vMax, vMax)",
+   "file": "src/controller/aar.ts",
+   "line": 484,
+   "op": "bound-removed",
+   "before": "clamp(K.kA * F.along, -vMax, vMax)",
+   "after": "(K.kA * F.along)"
+  },
+  {
+   "id": "bound-removed:controller/aar.ts:485:aarJet:clamp((A.thrI ?? this.pilot.throttle) + ",
+   "file": "src/controller/aar.ts",
+   "line": 485,
+   "op": "bound-removed",
+   "before": "clamp((A.thrI ?? this.pilot.throttle) + K.kTi * ev * dt, 0.05, 0.98)",
+   "after": "((A.thrI ?? this.pilot.throttle) + K.kTi * ev * dt)"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:487:aarJet:acc = 0;",
+   "file": "src/controller/aar.ts",
+   "line": 487,
+   "op": "statement-removed",
+   "before": "acc = 0;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:488:aarJet:spd = f.V;",
+   "file": "src/controller/aar.ts",
+   "line": 488,
+   "op": "statement-removed",
+   "before": "spd = f.V;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:490:aarJet:A.thrI = undefined;",
+   "file": "src/controller/aar.ts",
+   "line": 490,
+   "op": "statement-removed",
+   "before": "A.thrI = undefined;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:491:aarJet:this.airBrake = brake;",
+   "file": "src/controller/aar.ts",
+   "line": 491,
+   "op": "statement-removed",
+   "before": "this.airBrake = brake;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:492:aarJet:m.alt = Math.round(f.h);",
+   "file": "src/controller/aar.ts",
+   "line": 492,
+   "op": "statement-removed",
+   "before": "m.alt = Math.round(f.h);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:493:aarJet:m.hdg = Number.isFinite(f.hdg) ? f.hdg :",
+   "file": "src/controller/aar.ts",
+   "line": 493,
+   "op": "statement-removed",
+   "before": "m.hdg = Number.isFinite(f.hdg) ? f.hdg : null;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/aar.ts:494:aarJet:m.spd = spd;",
+   "file": "src/controller/aar.ts",
+   "line": 494,
+   "op": "statement-removed",
+   "before": "m.spd = spd;",
+   "after": ";"
+  }
+ ]
+}

@@ -1,13 +1,13 @@
 {
  "domain": "launchpad",
  "text": "the launch pads: launch/sequence.ts (movePad, startCount, stepCount), controller/launchpad.ts (padStep, padSend, padCount, padSave, padRestore, checkPad, windowStep, padWindow), launch/window.ts",
- "date": "2026-12-26T09:06:15.032Z",
- "commit": "23de17abc",
- "dirty": true,
- "host": "MacBook-Pro-de-olivier",
- "mutants": 112,
- "killed": 104,
- "score": 0.9286,
+ "date": "2026-12-28T12:20:15.004Z",
+ "commit": "e9c926f",
+ "dirty": false,
+ "host": "runnervmee2he",
+ "mutants": 113,
+ "killed": 105,
+ "score": 0.9292,
  "threshold": 0.9,
  "verify": [
   "bun test tests/launch.test.ts",
@@ -26,57 +26,57 @@
    "after": "<"
   },
   {
-   "id": "guard-disabled:controller/launchpad.ts:571:padCount:!w",
+   "id": "guard-disabled:controller/launchpad.ts:575:padCount:!w",
    "file": "src/controller/launchpad.ts",
-   "line": 571,
+   "line": 575,
    "op": "guard-disabled",
    "before": "!w",
    "after": "false"
   },
   {
-   "id": "comparison-flipped:controller/launchpad.ts:587:padCount:P.count.t > IGNITION",
+   "id": "comparison-flipped:controller/launchpad.ts:592:padCount:P.count.t > IGNITION",
    "file": "src/controller/launchpad.ts",
-   "line": 587,
+   "line": 592,
    "op": "comparison-flipped",
    "before": ">",
    "after": ">="
   },
   {
-   "id": "comparison-flipped:controller/launchpad.ts:600:padCount:Math.abs((P.window.t - this.nowTime()) *",
+   "id": "comparison-flipped:controller/launchpad.ts:605:padCount:Math.abs((P.window.t - this.nowTime()) *",
    "file": "src/controller/launchpad.ts",
-   "line": 600,
+   "line": 605,
    "op": "comparison-flipped",
    "before": ">",
    "after": ">="
   },
   {
-   "id": "guard-disabled:controller/launchpad.ts:448:windowStep:c.s.autoWarp",
+   "id": "guard-disabled:controller/launchpad.ts:450:windowStep:c.s.autoWarp",
    "file": "src/controller/launchpad.ts",
-   "line": 448,
+   "line": 450,
    "op": "guard-disabled",
    "before": "c.s.autoWarp",
    "after": "false"
   },
   {
-   "id": "statement-removed:controller/launchpad.ts:448:windowStep:c.giveBackWarp(1 / M_SECONDS);",
+   "id": "statement-removed:controller/launchpad.ts:450:windowStep:c.giveBackWarp(1 / M_SECONDS);",
    "file": "src/controller/launchpad.ts",
-   "line": 448,
+   "line": 450,
    "op": "statement-removed",
    "before": "c.giveBackWarp(1 / M_SECONDS);",
    "after": ";"
   },
   {
-   "id": "guard-disabled:controller/launchpad.ts:453:windowStep:!P.window",
+   "id": "guard-disabled:controller/launchpad.ts:456:windowStep:!P.window",
    "file": "src/controller/launchpad.ts",
-   "line": 453,
+   "line": 456,
    "op": "guard-disabled",
    "before": "!P.window",
    "after": "false"
   },
   {
-   "id": "statement-removed:controller/launchpad.ts:453:windowStep:P.count = holdCount(P.count!);",
+   "id": "statement-removed:controller/launchpad.ts:456:windowStep:P.count = holdCount(P.count!);",
    "file": "src/controller/launchpad.ts",
-   "line": 453,
+   "line": 456,
    "op": "statement-removed",
    "before": "P.count = holdCount(P.count!);",
    "after": ";"

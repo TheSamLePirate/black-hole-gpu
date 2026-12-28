@@ -1,13 +1,13 @@
 {
  "domain": "bailout",
  "text": "the Shuttle's crew bailing out: shuttle/bailout.ts (glideStep, onShip, startJump), controller/bailout.ts (bailRefused, bailOut, bailFrame, bailWatch), game/eject.ts (ejectStep); two engines lost: controller/aborts.ts (gliding, openSea, loftStep)",
- "date": "2026-12-26T21:15:51.512Z",
- "commit": "6a85afc1b",
- "dirty": true,
- "host": "MacBook-Pro-de-olivier",
+ "date": "2026-12-28T11:48:14.803Z",
+ "commit": "e9c926f",
+ "dirty": false,
+ "host": "runnervmee2he",
  "mutants": 116,
- "killed": 110,
- "score": 0.9483,
+ "killed": 112,
+ "score": 0.9655,
  "threshold": 0.9,
  "verify": [
   "bun test tests/shuttle-bailout.test.ts",
@@ -54,22 +54,6 @@
    "op": "guard-disabled",
    "before": "E.bail",
    "after": "false"
-  },
-  {
-   "id": "guard-disabled:game/eject.ts:168:ejectStep:E.t - E.mainAt! >= EJECT.fill",
-   "file": "src/game/eject.ts",
-   "line": 168,
-   "op": "guard-disabled",
-   "before": "E.t - E.mainAt! >= EJECT.fill",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:game/eject.ts:168:ejectStep:enter(\"chute\");",
-   "file": "src/game/eject.ts",
-   "line": 168,
-   "op": "statement-removed",
-   "before": "enter(\"chute\");",
-   "after": ";"
   },
   {
    "id": "statement-removed:game/eject.ts:205:ejectStep:E.up = unit(add(mul(E.up, 1 - k), mul(U,",

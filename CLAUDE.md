@@ -88,7 +88,8 @@ tout le système sans régression silencieuse :
      passe ceux dont le code a changé depuis leur preuve. Le résultat de chaque fichier est gardé dans
      `docs/progress/verification/explore-last.json`, avec l'**empreinte** des fichiers qu'il lit (ses gardes, ses aides) :
      une preuve vaut pour ce code exact, et le tableau de bord dit laquelle est à refaire.
-  2. **Le banc de mutation** (`bun scripts/mutate.ts --domain <d>`, seuil 90 %, la nuit en CI, un job par domaine) : il
+  2. **Le banc de mutation** (`bun scripts/mutate.ts --domain <d>`, but 90 %, la nuit en CI ; un domaine ne descend jamais
+     sous son meilleur score, `floors-mutation.json`, décision de Sam du 28 déc. ; `--fetch` ramène la nuit et relève les planchers) : il
      prouve les preuves. Chaque mutant est un défaut plausible écrit dans une copie du code, et l'explorateur du domaine
      doit le voir. **Chaque explorateur a son domaine**, ou sa raison écrite (`NO_MUTATION`, `tests/mutate.test.ts`).
   3. **Les e2e `contract`** de la vraie page : `ui-explore`, `ui-walk`, `settings-parity`, `topbar-map`, `topbar-states`,
@@ -100,9 +101,10 @@ tout le système sans régression silencieuse :
   un explorateur, un test unitaire, un e2e, des données ou l'inventaire, ou il est une **dette datée** (sa raison, la preuve
   à écrire), tenue au cliquet. Un fichier nouveau sans preuve fait échouer `--check` (pre-push).
 - **Fini, pour un lot qui touche `src/`** :
-  - `bun scripts/proof-impact.ts` dit quoi prouver ; `bun run check:impact` doit passer avant le commit ;
-  - **le pre-push refuse** un push dont les explorateurs touchés ne sont pas prouvés sur ce code exact (`explore.ts
-    --fresh`, les empreintes) ; `KERR_SKIP_PROOFS=1` le contourne, à dire dans le commit et le journal ;
+  - `bun scripts/proof-impact.ts` dit quoi prouver ; **la CI fait foi** (décision de Sam, 28 déc. 2026) : `check:impact` en local est
+    facultatif, utile pour voir un défaut plus tôt ou écrire une preuve ;
+  - **la mise en ligne attend** les tests unitaires et les explorateurs que le changement touche (`scripts/gate.ts` : leurs vrais imports
+    et leurs gardes) ; les autres sont prouvés à côté (workflow « Proofs »). Le pre-push dit si l'un des deux est rouge : le réparer d'abord ;
   - un défaut trouvé devient un invariant, avec son témoin positif (le défaut injecté est vu) et son témoin négatif ;
   - un défaut gardé pour plus tard entre dans une ligne de base datée et motivée, tenue au cliquet (il peut disparaître,
     aucun autre ne peut apparaître) ;
@@ -122,6 +124,9 @@ tout le système sans régression silencieuse :
   - les e2e contrats et leur dernière nuit sur kerr-mini.
 - **Autres commandes** : pour une refonte de l'UI ou d'un parcours, `bun run e2e ui-graph-census`, `ui-walk` et
   `settings-parity` (headless sur ce Mac).
+- **Tester comme la CI** (28 déc. 2026, [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md)) : `bun run check:tests` passe les gardes et
+  les tests proches du changement en ≈ 15 s, dans le mode de la CI (`--parallel`) ; un test vert sans lui peut être rouge en ligne. Le pre-push le
+  relance, nomme le contrôle fautif sur sa dernière ligne et dit si `main` est déjà rouge : **réparer `main` passe avant tout autre push**.
 - **Discipline des tests & E2E** : classer chaque E2E (`gate`, `contract`, `journey`, `probe-perf`, `tool-media`),
   séparer les outils vidéo/campagnes des tests de régression, et ne conserver que des tests à valeur diagnostique claire
   (ce qu'on apprend quand il passe et quand il échoue).

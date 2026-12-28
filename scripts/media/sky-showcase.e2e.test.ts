@@ -5,6 +5,7 @@
 // rainbow-<n>.png); remote-results/sky-showcase.json: each view's GPU time. RAINBOW_AT: the places' longitude offsets [°];
 // RAINBOW_KIND: the weather's kind (rain); RAINBOW_DEBUG=1: all the rain in the sun (TUNE_GSKIP 262144 — the arcs whole). A
 // rainbow needs a shower in the direct Sun: a storm's deck with a low base shades its own rain at a low Sun (none seen there).
+// Duration: ~1 min (median of 1 run that passed, Oct.–Dec. 2026).
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { App, E2E, stopServer } from "../../tests/e2e/lib/app";
 

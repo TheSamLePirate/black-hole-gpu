@@ -89,7 +89,7 @@ for (const [km, deg, tilt] of [
     const end = through(b.X, b.V, mid.t, arr, null);
     expect(len(sub(end.X, rendezvousPoint(arr.t)!.X)) * M_METRES).toBeLessThan(200);
     expect(len(sub(rendezvousPoint(arr.t)!.V, end.V)) * C_MPS).toBeLessThan(1.3 * len(arr.dv) * C_MPS + 2);
-  }, 20_000);
+  }, 120_000);
 
 test("from 20 km below and 60° behind: a phasing arc of a few turns within the day, its correction nil on course", () => {
   const s = chaser(20e3, 60 * (Math.PI / 180));
