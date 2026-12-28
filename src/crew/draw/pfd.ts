@@ -4,7 +4,6 @@ import { C, clamp, D, deg360, fmt, MONO, type Pen, wrapPi, type Rect } from "./k
 import type { Scene } from "./scene";
 import { aarColour, aarPhaseName, drawAar } from "./aar";
 import { cellColour } from "./drone";
-import { heliFma } from "./heli";
 import { L } from "../lang";
 
 const ok = Number.isFinite;
@@ -35,7 +34,8 @@ function fma(p: Pen, r: Rect, sc: Scene) {
   // (a helicopter's, a drone's: their own modes — docs/PLAN-CREW-TOUS-APPAREILS.md L1)
   const H = sc.snap?.heli,
     Dr = sc.snap?.drone;
-  if (H) cells.push(...heliFma(sc, H));
+  if (sc.part?.fma) cells.push(...sc.part.fma(sc));
+  else if (H) cells.push(["AFCS", H.mode.toUpperCase(), C.cyan]);
   else if (Dr) {
     const cell = Dr.voltage / Math.max(1, Dr.cells);
     cells.push(
@@ -228,7 +228,7 @@ function attitude(p: Pen, r: Rect, sc: Scene) {
   if (ok(s.agl) && s.agl < 760) {
     const col = s.agl < 60 ? C.amber : C.green;
     p.text(`${fmt(sc.u.alt(s.agl))}`, cx, r.y + r.h - 16, { col, size: 18, align: "center", weight: 700, bg: "#000a" });
-    p.text("RA", cx + 46, r.y + r.h - 16, { col: C.dim, size: 10 });
+    p.text("RA", cx, r.y + r.h - 32, { col: C.dim, size: 10, align: "center", bg: "#000a" });
   }
   // the load and the incidence
   const fs = 11;

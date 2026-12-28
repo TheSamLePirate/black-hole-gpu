@@ -1,0 +1,130 @@
+// What a craft's own part of the console is given and gives (docs/PLAN-CREW-TOUS-APPAREILS.md L2): its views drawn, its panel of orders. A
+// part is loaded when its craft is followed (craft/index.ts): the console opens as light for a craft it does not show. Types and the small
+// controls the parts share; the orders themselves are main.ts's (`act`: busy, answered, refused, locked — one way for every craft).
+import type { Args } from "../../ai/tool-schema";
+import type { Act } from "../../net/crewcmd";
+import type { InstrumentSnapshot } from "../../net/instruments";
+import type { Units } from "../../ui/unitsys";
+import type { Card } from "../draw/gauges";
+import type { Pen, Rect } from "../draw/kit";
+import type { Scene } from "../draw/scene";
+import { L } from "../lang";
+import { stepWhileHeld } from "../press";
+import type { CrewView } from "../profile";
+import type { StationId } from "../station";
+
+export interface PanelHost {
+  /** the pilot's instruments now (null: none), the console's units, its station */
+  snap(): InstrumentSnapshot | null;
+  units(): Units;
+  station(): StationId;
+  /** an ordering button: its act, its arguments when pressed, its id */
+  act(text: string, act: Act, args?: Args | (() => Args), id?: string, done?: (ok: boolean) => void): HTMLButtonElement;
+  /** one that must be held (a cut, a shot) */
+  hold(text: string, act: Act, args: () => Args, id: string): HTMLButtonElement;
+  /** a group of them, the one that is so lit from the pilot's figures */
+  group(title: string, items: [string, Act, Args, () => boolean][]): HTMLElement;
+  /** a folded box */
+  pop(title: string, body: HTMLElement[]): HTMLElement;
+  /** a button lit while `on` */
+  lit(b: HTMLElement, on: () => boolean): void;
+  /** an order given without a button of its own */
+  send(act: Act, args: Args, from?: HTMLElement | null): void;
+  /** what the pilot's game tells when asked (ui/crew-exec.ts tools): the last told, asked again when older than `every` ms */
+  told<T>(what: string, every?: number): T | null;
+}
+
+export interface CraftPart {
+  /** its Systems view's cards, its flight display's annunciator */
+  cards?(p: Pen, sc: Scene): Card[];
+  fma?(sc: Scene): [string, string, string][];
+  /** its own views, drawn */
+  views?: Partial<Record<CrewView, (p: Pen, r: Rect, sc: Scene) => void>>;
+  /** its panel of orders under a view (null: none there), and what it changes by itself (4 Hz); its signature: built again when it changes */
+  panel?(h: PanelHost, view: CrewView): { sig: string; build(): HTMLElement[]; sync?(): void } | null;
+}
+
+export const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+};
+
+export interface Knob {
+  el: HTMLElement;
+  sync(): void;
+}
+/** A selector: − and + (held: again and again, faster), its value — turned: white until sent, the finger at rest 0.4 s —, held by the pilot's
+ *  autopilot: lit —, touched when lit: let go. */
+export function knob(
+  host: PanelHost,
+  o: {
+    id: string;
+    title: string;
+    act: Act;
+    /** the value held (null: none), the one it starts from */
+    held(): number | null;
+    now(): number;
+    step(): number;
+    lo: number;
+    hi: number;
+    wrap?: number;
+    show(v: number): string;
+    args(v: number): Args;
+    free(): Args;
+  },
+): Knob {
+  const box = h("div", "knob");
+  const out = h("button", "knob-value knob-free", "—");
+  out.type = "button";
+  out.dataset.act = o.act;
+  out.id = `${o.id}-free`;
+  let want: number | null = null;
+  let at = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const sync = () => {
+    const held = o.held();
+    const turning = want !== null && performance.now() - at < 2500;
+    const v = turning ? want! : (held ?? o.now());
+    out.textContent = Number.isFinite(v) ? o.show(v) : "—";
+    out.dataset.state = turning ? "turning" : held !== null ? "selected" : "";
+    out.setAttribute("aria-label", held !== null ? `${o.title} : ${L("lâcher", "let go")}` : o.title);
+  };
+  const turn = (dir: number, fast: boolean) => {
+    let v = (want ?? o.held() ?? o.now()) + dir * o.step() * (fast ? 10 : 1);
+    if (!Number.isFinite(v)) return;
+    v = o.wrap ? ((v % o.wrap) + o.wrap) % o.wrap : Math.min(o.hi, Math.max(o.lo, v));
+    // (on the step's own marks: 90, 100, 110 — not 87, 97)
+    want = Math.round(v / o.step()) * o.step();
+    if (!o.wrap) want = Math.min(o.hi, Math.max(o.lo, want));
+    at = performance.now();
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (want !== null) host.send(o.act, o.args(want), out);
+      setTimeout(() => (want = null), 1500);
+    }, 400);
+    sync();
+  };
+  const btn = (dir: number, text: string, label: string) => {
+    const b = h("button", "knob-step", text);
+    b.type = "button";
+    b.dataset.act = o.act;
+    b.id = `${o.id}-${dir > 0 ? "inc" : "dec"}`;
+    b.setAttribute("aria-label", `${o.title} ${label}`);
+    stepWhileHeld(b, (n) => turn(dir, n > 8));
+    b.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      turn(dir, e.shiftKey);
+    });
+    return b;
+  };
+  out.addEventListener("click", () => {
+    if (o.held() !== null) host.send(o.act, o.free(), out);
+    else host.send(o.act, o.args(o.now()), out);
+  });
+  box.append(h("span", "knob-title", o.title), btn(-1, "−", L("moins", "down")), out, btn(1, "+", L("plus", "up")));
+  sync();
+  return { el: box, sync };
+}

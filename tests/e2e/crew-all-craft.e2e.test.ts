@@ -65,8 +65,9 @@ describe.skipIf(!E2E)("crew — every craft its console", () => {
     expect(v).not.toContain("radar");
     await Bun.sleep(600);
     expect(await alerts()).toBe("");
-    expect(await panel()).toBe("");
     await show("schematic", "1-h145-sol");
+    // (its own panel, no aeroplane's: tests/e2e/crew-heli.e2e.test.ts presses it)
+    expect(await panel()).toBe("craft");
 
     await app.step("H145 en vol");
     const at = await app.js<{ lat: number; lon: number }>(`(({ lat, lon }) => ({ lat, lon }))(__bh.camera.heliNow())`);
@@ -83,7 +84,8 @@ describe.skipIf(!E2E)("crew — every craft its console", () => {
     expect(await app.js<unknown>(own("s.next ?? null"))).toBeNull();
     await show("schematic", "2-h145-machine");
     await show("pfd", "3-h145-pfd");
-    expect(await panel()).toBe("");
+    expect(await panel()).toBe("craft");
+    expect(await crew.js<boolean>(`!document.querySelector("#mcp-ath, #jet-gear")`)).toBe(true);
     await show("nd", "4-h145-nd");
 
     await app.step("un moteur perdu");

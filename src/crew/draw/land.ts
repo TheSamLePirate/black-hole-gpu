@@ -51,4 +51,6 @@ function stitch(lines: number[][][]): Ring[] {
   });
 }
 
-export const LAND = stitch(coastlines as number[][][]);
+/** the lines as they came, and the land they close */
+export const COAST = coastlines as number[][][];
+export const LAND = stitch(COAST);

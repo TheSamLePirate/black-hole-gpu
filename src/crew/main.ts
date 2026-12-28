@@ -10,9 +10,10 @@ import { isCode, normCode } from "../net/proto";
 import { serverUrl } from "../net/load";
 import { store } from "../util/storage";
 import { CrewModel, METRICS, relative, valueText } from "./model";
-import { unitsOf } from "../ui/unitsys";
+import { unitsOf } from "./units";
 import { wgs84Inverse } from "../system/ellipsoid";
 import { CrewRadio } from "./radio";
+import { PressGate, stepWhileHeld } from "./press";
 import { bindTalk } from "./ptt";
 import { CrewViews, viewName, type CrewView } from "./views";
 import { dur } from "./draw/kit";
@@ -22,6 +23,8 @@ import { linkFor, Outbox, type Station, type StationId, STATIONS, stationOf } fr
 import { checklistOf } from "./checklists";
 import { alertsShown } from "./alerts";
 import { panelOf } from "./panel";
+import { CraftParts, siteChanged } from "./craft/index";
+import type { PanelHost } from "./craft/host";
 import { craftTiles, craftViews, type CrewProfile, profileOf, type TileKey, viewIn } from "./profile";
 import { type FlightPhase, phaseOf, phaseView, postViews } from "./post";
 import { tileValue } from "./tile-value";
@@ -34,6 +37,8 @@ import type { Args } from "../ai/tool-schema";
 import { applyStatic, L, lang, locale, Lp, onLang, setLang } from "./lang";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+/** nothing is drawn again under a finger: put off until its click is given (press.ts) */
+const press = new PressGate(() => refresh(), document);
 const button = (text: string, action: () => void, id?: string) => {
   const b = document.createElement("button");
   b.type = "button";
@@ -359,6 +364,10 @@ const NOTES: Record<CrewView, [string, string]> = {
   ],
   map: ["Glisser pour déplacer · pincer pour zoomer · toucher un joueur", "Drag to move · pinch to zoom · tap a player"],
   globe: ["Glisser pour tourner · pincer pour zoomer", "Drag to turn · pinch to zoom"],
+  hover: [
+    "La dérive au sol, ce qui pend dessous, la hauteur et le câble · le nez de l’appareil en haut",
+    "The drift over the ground, what hangs below, the height and the cable · the craft's nose up",
+  ],
   radar: [
     "Pincer pour la portée · toucher un contact, ou un terrain (son approche)",
     "Pinch for the range · tap a contact, or an airfield (its approach)",
@@ -622,8 +631,7 @@ function controls() {
     clear.dataset.act = "nav.clear";
     bar.append(add, cruise, actButton(L("Procédures", "Procedures"), "nav.procedures", {}, "plan-procedures"), clear);
   } else if (v === "schematic" && profile !== "jet") {
-    // (a helicopter, a drone: no gear, no flap, no brake of an aeroplane's)
-    bar.append(actButton(L("Acquitter l’alarme", "Silence the alarm"), "cfg.ack", {}, "ack-systems"));
+    // (a helicopter, a drone: no gear, no flap, no brake of an aeroplane's — an alarm is silenced where it shows, over the views)
   } else if (v === "schematic") {
     // the configuration (PLAN-CREW-ACTIONS A1): what a copilot sets — every switch lit as the pilot's craft is
     const sys = () => snapNow()?.sys;
@@ -645,7 +653,6 @@ function controls() {
         ["Off", "cfg.sas", { on: false }, () => snapNow()?.auto?.sas === false],
         ["On", "cfg.sas", { on: true }, () => !!snapNow()?.auto?.sas],
       ]),
-      actButton(L("Acquitter l’alarme", "Silence the alarm"), "cfg.ack", {}, "ack-systems"),
     );
   } else if (v === "telemetry") {
     bar.append(
@@ -698,6 +705,8 @@ function controls() {
     bar.append(pause, cursor, button("CSV", download));
   }
   $("view-note").textContent = L(...NOTES[v]);
+  // (the coastlines' source: where they are drawn)
+  $("map-credit").hidden = v !== "map" && v !== "globe";
 }
 function setView(view: CrewView) {
   views.setView(view);
@@ -728,6 +737,7 @@ function setView(view: CrewView) {
     "rel",
     "ground",
     "descent",
+    "hover",
     "command",
   ].includes(view);
   if (view === "system") views.map3d.ahead = 0;
@@ -767,6 +777,8 @@ const ICONS: Record<CrewView, string> = {
   plan: '<path d="M3 18l5-6 4 3 4-7 5 4"/><circle cx="8" cy="12" r="1.5"/><circle cx="16" cy="8" r="1.5"/>',
   telemetry: '<path d="M3 17l4-5 4 3 4-8 6 6"/><path d="M3 21h18"/>',
   obc: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5l3 2.5-3 2.5M12 14.5h5"/>',
+  hover:
+    '<path d="M4 5h16M12 5v3"/><rect x="7.5" y="8" width="9" height="5" rx="2.5"/><path d="M12 13v5"/><circle cx="12" cy="20" r="1.6"/>',
   command: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3v5.8M12 15.2V21M3 12h5.8M15.2 12H21"/>',
 };
 /** the header's badge: the profile and the craft followed (F-35 · TACTIQUE, VAISSEAU · ENDURANCE) */
@@ -798,9 +810,13 @@ function setProfile(p: CrewProfile) {
   if (p === profile && key === craftKey) return;
   // (another kind of craft: a view of every craft's — the map, the globe… — is kept, not one that says another thing on each)
   const moved = profile !== null && p !== profile;
+  // (what was said of the craft left: gone with it)
+  notice("");
   profile = p;
   craftKey = key;
   document.body.dataset.profile = p;
+  partHere();
+  void parts.want(p);
   deck.setPlane(p === "jet");
   syncBadge();
   $("views").replaceChildren();
@@ -1082,19 +1098,7 @@ function selector(key: "alt" | "hdg" | "spd", title: string) {
     b.type = "button";
     b.dataset.act = "ap.set";
     b.setAttribute("aria-label", label);
-    let timer: ReturnType<typeof setInterval> | undefined;
-    let n = 0;
-    const stop = () => {
-      clearInterval(timer);
-      timer = undefined;
-    };
-    b.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      n = 0;
-      turn(dir, false);
-      timer = setInterval(() => turn(dir, ++n > 8), 140);
-    });
-    for (const ev of ["pointerup", "pointercancel", "pointerleave", "blur"]) b.addEventListener(ev, stop);
+    stepWhileHeld(b, (n) => turn(dir, n > 8));
     b.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
@@ -1112,11 +1116,87 @@ function selector(key: "alt" | "hdg" | "spd", title: string) {
   return box;
 }
 /** the MCP's kind follows the pilot's craft: an aircraft's autopilot, or a spacecraft's flight computer */
+/** what the craft's own parts are given (craft/host.ts): this console's one way of ordering, its pilot's figures */
+const told = new Map<string, { of: number; data: unknown; at: number }>();
+const toldAsked = new Map<string, number>();
+const host: PanelHost = {
+  snap: () => snapNow() ?? null,
+  units: () => unitsOf(views.units),
+  station: () => station.id,
+  act: (text, act, args = {}, id, done) => actButton(text, act, args, id, (ok) => done?.(ok)),
+  hold: (text, act, args, id) => holdButton(text, act, args, id),
+  group: (title, items) => actGroup(title, items),
+  pop: (title, body) => fcPop(title, body),
+  lit: (b, on) => void pressedOf.set(b, on),
+  send: (act, args, from = null) => void fire(from, act, args),
+  told: <T>(what: string, every = 4000) => {
+    const to = model.selected;
+    if (to === null || !net.room) return null;
+    const now = Date.now();
+    if (now - (toldAsked.get(what) ?? 0) > every) {
+      toldAsked.set(what, now);
+      net.event({ kind: "crew-tools-ask", to, what });
+    }
+    const t = told.get(what);
+    return t && t.of === to ? (t.data as T) : null;
+  },
+};
+net.on("event", ({ from, ev }) => {
+  const e = ev as { kind: string; to?: unknown; what?: unknown; data?: unknown };
+  if (e.kind !== "crew-told" || e.to !== net.room?.slot || from !== model.selected || typeof e.what !== "string") return;
+  told.set(e.what, { of: from, data: e.data, at: Date.now() });
+});
+/** the craft's own parts (craft/index.ts), fetched when one is followed; what stands in their way said over the view */
+const parts = new CraftParts(partHere, () => siteChanged(location.href.split("#")[0]!, ownScript()));
+const ownScript = () => document.querySelector<HTMLScriptElement>("script[type=module][src]")?.getAttribute("src") ?? undefined;
+function partHere() {
+  views.part = parts.get(profile);
+  const s = parts.state(profile);
+  const box = $("part-state");
+  box.hidden = s !== "offline" && s !== "outdated";
+  views.partSays = box.hidden ? "" : " ";
+  if (!box.hidden)
+    box.replaceChildren(
+      el(
+        "p",
+        s === "outdated"
+          ? L("La console a été mise à jour. Rechargez-la pour cet appareil.", "The console was updated. Reload it for this craft.")
+          : L("Pas de réseau : les vues de cet appareil manquent encore.", "No network: this craft's views are still missing."),
+      ),
+      s === "outdated"
+        ? button(L("Recharger", "Reload"), again, "part-reload")
+        : button(L("Réessayer", "Try again"), () => profile && void parts.want(profile), "part-retry"),
+    );
+  delete mcp.dataset.sig;
+  syncMcpKind();
+  views.request();
+}
+/** the page loaded anew, back in its room by itself (its code in the address; a password asked again) */
+function again() {
+  try {
+    sessionStorage.setItem("kerr.crew.again", net.room?.code ?? "");
+  } catch {}
+  location.reload();
+}
+addEventListener("online", () => profile && parts.state(profile) === "offline" && void parts.want(profile));
 function syncMcpKind() {
   // (the craft's own, by the view — panel.ts)
   const kind = panelOf(profile, views.view, snapNow());
-  mcp.hidden = !kind;
-  if (!kind) return;
+  const own = kind === "craft" ? (views.part?.panel?.(host, views.view) ?? null) : null;
+  mcp.hidden = !kind || (kind === "craft" && !own);
+  if (!kind || mcp.hidden) return;
+  if (own) {
+    // (a craft's own panel — craft/ —: built for its view, its station; then kept with its pilot's figures)
+    const sig = `${own.sig}:${station.id}:${lang()}`;
+    if (mcp.dataset.sig !== sig) {
+      mcp.dataset.kind = "craft";
+      mcp.dataset.sig = sig;
+      mcp.replaceChildren(...own.build());
+      syncActs();
+    }
+    own.sync?.();
+    return;
+  }
   // (the spacecraft's panel rebuilt for another station or craft — its pops' order, the Endurance's ring)
   const sig =
     kind === "space" ? `space:${station.id}:${snapNow()?.craft?.id ?? ""}:${!!snapNow()?.craft?.ring}:${!!snapNow()?.desc}` : kind;
@@ -1553,16 +1633,7 @@ function buildFcu(app: HTMLElement, go: HTMLElement, rel: HTMLElement) {
       b.dataset.act = "ap.fcu";
       b.id = `fcu-${key}-${dir > 0 ? "inc" : "dec"}`;
       b.setAttribute("aria-label", `${key.toUpperCase()} ${dir > 0 ? "+" : "−"}`);
-      let timer: ReturnType<typeof setInterval> | undefined;
-      let n = 0;
-      const stop = () => clearInterval(timer);
-      b.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        n = 0;
-        step(dir);
-        timer = setInterval(() => step(dir * (++n > 8 ? 10 : 1)), 140);
-      });
-      for (const ev of ["pointerup", "pointercancel", "pointerleave", "blur"]) b.addEventListener(ev, stop);
+      stepWhileHeld(b, (n) => step(dir * (n > 8 ? 10 : 1)));
       b.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -1805,6 +1876,29 @@ function fcPop(title: string, body: HTMLElement[]) {
   d.append(box);
   return d;
 }
+/** the panel's boxes: one open at a time, over its buttons — never on them: on a phone an open one hid its neighbours (28 Dec 2026) —;
+ *  a touch of the view or of the tabs folds it */
+const openPops = () => document.querySelectorAll<HTMLDetailsElement>("details.pan-controls[open]");
+document.addEventListener(
+  "toggle",
+  (e) => {
+    const d = e.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.open || !d.matches(".pan-controls")) return;
+    for (const o of openPops()) if (o !== d && !o.contains(d)) o.open = false;
+    const box = d.querySelector<HTMLElement>(":scope > div");
+    if (!box || !mcp.contains(d)) return;
+    // (over the panel's first line)
+    const top = mcp.getBoundingClientRect().top;
+    box.style.top = "auto";
+    box.style.bottom = `${Math.round(innerHeight - top + 6)}px`;
+    box.style.maxHeight = `${Math.max(180, Math.round(top - 64))}px`;
+  },
+  true,
+);
+document.addEventListener("pointerdown", (e) => {
+  const at = e.target as Element | null;
+  if (at?.closest(".stage, #views")) for (const o of openPops()) if (!o.contains(at)) o.open = false;
+});
 /** a manoeuvre's or a mission's figures back from the pilot's game, in a small card */
 function fcCard(card: HTMLElement, r: { ok: boolean; msg: string; data?: Record<string, string | number | boolean> }) {
   const d = r.data ?? {};
@@ -2143,6 +2237,8 @@ function syncMcp() {
   syncLever();
   if (mcp.dataset.kind === "a320") return syncFcu();
   if (mcp.dataset.kind === "jsys") return syncJsys();
+  // (a craft's own panel keeps itself — craft/ —: its selectors are not an aeroplane's)
+  if (mcp.dataset.kind === "craft") return;
   const u = unitsOf(views.units);
   const agl = mcp.querySelector<HTMLInputElement>(".mcp-agl");
   if (agl && agl.dataset.sys !== u.sys && document.activeElement !== agl) {
@@ -2330,6 +2426,8 @@ function autoButton() {
 }
 
 function refresh() {
+  // (an alarm waits for no finger, but one on it)
+  if (press.holds()) return void (press.within($("alerts")) || alerts(model.own()));
   deck.sync();
   const room = net.room,
     crafts = model.crafts(),
@@ -2771,22 +2869,41 @@ views.onGround = (at, x, y) => {
   const p = { lat: Math.round(at.lat * 1e5) / 1e5, lon: Math.round(at.lon * 1e5) / 1e5 };
   views.marker = [x, y];
   views.request();
+  // (a helicopter: it goes there by itself, lands there, goes round it — its autopilot's own flight)
+  const heli = profile === "heli";
   menu(x, y, L("Point choisi", "Point chosen"), `${where(p)} · ${fromCraft(p)}`, [
-    chainButton(
-      L("Direct ici", "Direct here"),
-      () =>
-        route.length >= 2
-          ? [
-              ["nav.add", { ...p, index: active }],
-              ["nav.direct", { index: active }],
-            ]
-          : [
-              ...(route.length === 0 && own?.geo ? ([["nav.add", { lat: own.geo.lat, lon: own.geo.lon }]] as [Act, Args][]) : []),
-              ["nav.add", p],
-              ["nav.direct", { index: Math.max(1, route.length) }],
-            ],
-      "ctx-direct-here",
-    ),
+    ...(heli
+      ? [
+          actButton(L("Y aller", "Go there"), "heli.go", p, "ctx-heli-go", (ok) => ok && closeMenu()),
+          actButton(L("S’y poser", "Land there"), "heli.go", { ...p, land: true }, "ctx-heli-land", (ok) => ok && closeMenu()),
+          actButton(
+            L("Tourner autour, 400 m", "Go round it, 400 m"),
+            "heli.tour",
+            { ...p, r: 400 },
+            "ctx-heli-tour",
+            (ok) => ok && closeMenu(),
+          ),
+        ]
+      : []),
+    ...(heli
+      ? []
+      : [
+          chainButton(
+            L("Direct ici", "Direct here"),
+            () =>
+              route.length >= 2
+                ? [
+                    ["nav.add", { ...p, index: active }],
+                    ["nav.direct", { index: active }],
+                  ]
+                : [
+                    ...(route.length === 0 && own?.geo ? ([["nav.add", { lat: own.geo.lat, lon: own.geo.lon }]] as [Act, Args][]) : []),
+                    ["nav.add", p],
+                    ["nav.direct", { index: Math.max(1, route.length) }],
+                  ],
+            "ctx-direct-here",
+          ),
+        ]),
     actButton(L("Ajouter à la fin du plan", "Add at the plan's end"), "nav.add", p, "ctx-append", (ok) => ok && closeMenu()),
     // (CK4: a fleet member sent there — its goto, then an orbit over it)
     ...fleetNow().map((m) =>
@@ -2993,3 +3110,13 @@ setProfile("jet");
 setView("air");
 refresh();
 showLobby();
+// (reloaded by its own button for a newer console: back in the room it was in)
+try {
+  const back = sessionStorage.getItem("kerr.crew.again");
+  sessionStorage.removeItem("kerr.crew.again");
+  if (back && normCode(initialParams.get("join") ?? "") === back) void join(back, name.value);
+} catch {}
+// (in a room and idle: the other crafts' parts fetched, for a craft changed later, a link lost, a site updated meanwhile)
+net.on("room", () => {
+  if (net.room) (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 3000)))(() => void parts.all());
+});

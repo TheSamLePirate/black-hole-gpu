@@ -4,8 +4,11 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { alertsShown } from "../src/crew/alerts";
 import { CHECKLISTS_EN, CHECKLISTS_FR } from "../src/crew/checklists";
+import { part as heliPart } from "../src/crew/craft/heli";
+import { PARTS } from "../src/crew/craft/index";
 import { CRAFT_CONSOLES, consoleOf, type CrewProfile } from "../src/crew/craft-table";
 import { Pen } from "../src/crew/draw/kit";
+import { drawHover } from "../src/crew/draw/hover";
 import { drawPfd } from "../src/crew/draw/pfd";
 import { type Scene, targets } from "../src/crew/draw/scene";
 import { drawSystems } from "../src/crew/draw/systems";
@@ -70,10 +73,11 @@ function words(s: InstrumentSnapshot, l: CrewLang, draw: (p: Pen, r: { x: number
     },
     set: (t, k, v) => ((t[k as string] = v), true),
   });
+  const part = profileOf(s) === "heli" ? heliPart : null;
   const own = { snapshot: s, metrics: s.metrics, geo: s.geo, kind: s.craft?.id ?? "", age: 0, sample: { frame: 0 } };
   const sc = {
     ...{ own, crafts: [], snap: s, s: targets(own as never), u: unitsOf("metric"), history: [], contacts: [] },
-    ...{ trails: 0, zones: [], now: 0, stale: false },
+    ...{ trails: 0, zones: [], now: 0, stale: false, part },
   } as unknown as Scene;
   draw(new Pen(ctx as never), { x: 0, y: 0, w: 1100, h: 1400 }, sc);
   return out;
@@ -96,7 +100,7 @@ test("each craft its line: its kind's console, its views once each, its tiles", 
 });
 
 /** the panels that are a kind of craft's own */
-const OWN: Record<CrewProfile, PanelKind[]> = { jet: ["jet", "a320", "jsys", "arms"], space: ["space", "jet"], heli: [], drone: [] };
+const OWN: Record<CrewProfile, PanelKind[]> = { jet: ["jet", "a320", "jsys", "arms"], space: ["space", "jet"], heli: ["craft"], drone: [] };
 /** a panel under a view that is another craft's */
 const foreign = (panel: typeof panelOf, s: InstrumentSnapshot) => {
   const p = profileOf(s);
@@ -105,6 +109,14 @@ const foreign = (panel: typeof panelOf, s: InstrumentSnapshot) => {
     return k !== null && !(OWN[p].includes(k) && !(k === "jet" && p === "space" && s.craft?.id !== "ranger"));
   });
 };
+test("a view that is a craft's own part has that part to draw it", async () => {
+  // (the views main.ts's switch does not draw: craft/)
+  const parted: [CrewProfile, CrewView][] = [["heli", "hover"]];
+  for (const [p, v] of parted) {
+    expect(IDS.some((id) => CRAFT_CONSOLES[id].profile === p && CRAFT_CONSOLES[id].views.includes(v))).toBe(true);
+    expect((await PARTS[p]!()).part.views?.[v]).toBeFunction();
+  }
+});
 /** the console before 28 Dec 2026: anything that is not a spacecraft alone is an aeroplane */
 const before: typeof panelOf = (_p, _v, s) => (s?.caps?.fam.includes("space") && !s.caps.fam.includes("jet") ? "space" : "jet");
 
@@ -160,6 +172,8 @@ for (const k of ["h145", "ec130"] as const)
         expect(w).not.toMatch(/undefined|NaN|F135|TRAIN|GEAR (UP|DOWN)|STOVL|LNAV|A\/THR/);
         expect(w).toContain(l === "fr" ? "VIT" : "SPD");
       }
+    expect(words(s, "fr", drawHover).join("|")).toMatch(/DÉRIVE AU SOL.*SOUS L’APPAREIL.*HAUTEUR/);
+    expect(words(s, "en", drawHover).join("|")).not.toMatch(/undefined|NaN|DÉRIVE/);
     expect(words(s, "fr", drawSystems)).toContain("COUPLE");
     expect(words(s, "en", drawSystems)).toContain("TORQUE");
     for (const id of k === "h145" ? (["engine1", "engine2"] as const) : (["engine1"] as const)) api.fail(id);

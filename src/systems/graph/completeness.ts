@@ -342,6 +342,7 @@ export const INPUT_LISTENER_OWNERS: Record<string, PillarOwner> = {
   // (17 Dec 2026: the loads debugger's window keeps the game's keys while it has the focus — Escape let through to the stack)
   "src/ui/loads-debug.ts": "ui-graph",
   "src/controls.ts": "camera-graph",
+  "src/crew/craft/host.ts": "net-graph",
   "src/crew/views.ts": "net-graph",
   "src/crew/main.ts": "net-graph",
   "src/crew/ptt.ts": "net-graph",
@@ -458,6 +459,7 @@ export const DOMAIN_MODULE_OWNERS: Record<string, PillarOwner> = {
   "src/net/client.ts": "net-graph",
   "src/net/clock.ts": "net-graph",
   "src/net/crewcmd.ts": "net-graph",
+  "src/net/crewcmd-heli.ts": "net-graph",
   "src/net/graph/verify.ts": "net-graph",
   "src/net/inbound.ts": "net-graph",
   "src/net/index.ts": "net-graph",
@@ -496,6 +498,7 @@ export const A320_AND_CREW_SUBDIRS: Record<string, PillarOwner> = {
   "a320/mcdu": "a320-avionics-graph",
   "a320/sound": "a320-avionics-graph",
   "a320/systems": "a320-avionics-graph",
+  "crew/craft": "net-graph",
   "crew/draw": "net-graph",
   "crew/sys3d": "net-graph",
 };

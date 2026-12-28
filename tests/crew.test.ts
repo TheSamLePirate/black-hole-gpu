@@ -1,3 +1,4 @@
+import { CraftParts, PARTS, siteChanged } from "../src/crew/craft/index";
 import { expect, test } from "bun:test";
 import { TalkGate } from "../src/crew/ptt";
 import { readInstruments } from "../src/net/instruments";
@@ -112,19 +113,39 @@ test("geographic fallback respects WGS84 at Paris and the poles and rejects iner
   expect(relative(a, craft({ ...b.sample, body: 1 }))).toBeNull();
 });
 
-test("crew build stays independent: one small JS, no shader files, workers, images or simulator engine (the globe's WebGPU inline)", async () => {
+/** what a script asks at its start: itself and all it imports at once (never what it imports when asked: `import()`) */
+async function start(outputs: Bun.BuildArtifact[], entry: Bun.BuildArtifact) {
+  const by = new Map(outputs.map((o) => [o.path.split("/").at(-1)!, o]));
+  const seen = new Set<Bun.BuildArtifact>();
+  const go = async (o: Bun.BuildArtifact) => {
+    if (seen.has(o)) return;
+    seen.add(o);
+    for (const m of (await o.text()).matchAll(/(?:from|import)\s*"\.\/([^"]+\.js)"/g)) if (by.has(m[1]!)) await go(by.get(m[1]!)!);
+  };
+  await go(entry);
+  return [...seen];
+}
+
+test("crew build stays independent: a small start, each craft's part apart, no shader files, workers, images or simulator engine", async () => {
+  // (as the site builds it — scripts/build-pages.ts: its line for the console, read here)
+  const line = (await Bun.file("scripts/build-pages.ts").text()).split("\n").find((l) => l.includes("./crew/index.html"))!;
+  expect(line).toContain("--minify");
+  expect(line).toContain("--splitting");
   const build = await Bun.build({
     entrypoints: ["./crew/index.html"],
     outdir: "/tmp/kerr-crew-build-test",
     target: "browser",
     minify: true,
+    splitting: true,
   });
   expect(build.success).toBe(true);
   expect(build.outputs.every((o) => /\.(html|js|css)$/.test(o.path))).toBe(true);
   const scripts = build.outputs.filter((o) => o.path.endsWith(".js"));
-  expect(scripts).toHaveLength(1);
-  // (its budget: the instruments, the actions, the globe's renderer, the coasts — 197 KB minified; the spacecraft
-  // console, its 3D map, its views and stations (PLAN-VAISSEAUX K2–K5) — 257 KB on 2026-10-18, ~70 KB gzipped; the
+  const page = await build.outputs.find((o) => o.path.endsWith(".html"))!.text();
+  const src = /<script[^>]+src="\.\/([^"]+\.js)"/.exec(page)![1]!;
+  const first = await start(scripts, scripts.find((o) => o.path.endsWith(`/${src}`))!);
+  // (its budget, what the console asks to open: the instruments, the actions, the globe's renderer, the coasts — 197 KB minified; the
+  // spacecraft console, its 3D map, its views and stations (PLAN-VAISSEAUX K2–K5) — 257 KB on 2026-10-18, ~70 KB gzipped; the
   // tactical picture (PLAN-RADAR-AAA: the common symbology, the world's airfields, the compact picture's decoder and
   // the track store) — 326 KB on 2026-10-21; Lagrange L1–L5, 3D Richardson Halo loops & JWST — 366 KB on 2026-11-22;
   // 371.2 KB before and 374.2 KB after the console took the game's own pairs and orbits on 2026-11-24 — the barycentre,
@@ -133,10 +154,58 @@ test("crew build stays independent: one small JS, no shader files, workers, imag
   // être capable de tout faire, sauf le manche » (PLAN-GUERRE-AAA W10; PLAN-CREW-COCKPIT will grow it): 4.6 KB of margin;
   // 396.4 KB on 2026-12-02 with PLAN-CREW-COCKPIT CK1–CK2 — the aircraft's posts and phases, the A320's whole FCU and its FMA —:
   // 5.6 KB of margin; 403.4 KB with CK3 — the aircraft's systems, the A320's ECAM and its actions, the damage. PLAN-CREW-COCKPIT grows it
-  // through CK7 (the A320's cockpit on tablets): the ceiling set for the plan, each lot's size said here)
-  expect(scripts[0]!.size).toBeLessThan(440_000);
-  // (WebGPU only for the globe's photographed Earth, its shader inline — asked once the globe is shown: the e2e counts it)
-  expect(await scripts[0]!.text()).not.toMatch(/audio-worklet|basis_transcoder|\.wgsl|ktx2|scenery-worker|plan-worker/);
+  // through CK7 (the A320's cockpit on tablets): the ceiling set for the plan, each lot's size said here; since 28 Dec 2026
+  // (PLAN-CREW-TOUS-APPAREILS) a craft's own part is apart, asked when that craft is followed: the ceiling is the start's)
+  const size = first.reduce((a, o) => a + o.size, 0);
+  const apart = scripts.filter((o) => !first.includes(o));
+  console.log(`  the console's start: ${size} bytes in ${first.length} script(s); apart: ${apart.map((o) => o.size).join(", ")}`);
+  expect(size).toBeLessThan(440_000);
+  // (one part a craft that has one, the world's outlines: each a tenth of the start at most)
+  expect(apart.length).toBeGreaterThan(Object.keys(PARTS).length);
+  for (const o of apart) expect(o.size).toBeLessThan(45_000);
+  // (their addresses beside the page's: under GitHub Pages' folder as at the root)
+  for (const o of scripts) {
+    const t = await o.text();
+    for (const m of t.matchAll(/import\("([^"]+)"\)/g)) expect(m[1]).toMatch(/^\.\/[\w-]+\.js$/);
+    // (WebGPU only for the globe's photographed Earth, its shader inline — asked once the globe is shown: the e2e counts it)
+    expect(t).not.toMatch(/audio-worklet|basis_transcoder|\.wgsl|ktx2|scenery-worker|plan-worker/);
+  }
+});
+
+test("a craft's part: fetched once, asked again after a failure; the site updated, the network out — told apart", async () => {
+  const seen: string[] = [];
+  let up = false,
+    calls = 0;
+  let newer: boolean | null = null;
+  const P = new CraftParts(
+    (p) => seen.push(`${p}:${P.state(p)}`),
+    async () => newer,
+    {
+      heli: async () => {
+        calls++;
+        if (!up) throw new TypeError("Failed to fetch dynamically imported module");
+        return { part: {} };
+      },
+    },
+  );
+  expect(P.state("jet")).toBe("none");
+  await P.want("heli");
+  expect(P.state("heli")).toBe("offline");
+  expect(P.get("heli")).toBeNull();
+  newer = true;
+  await P.want("heli");
+  expect(P.state("heli")).toBe("outdated");
+  up = true;
+  await Promise.all([P.want("heli"), P.want("heli")]);
+  expect(P.get("heli")).not.toBeNull();
+  await P.all();
+  expect(calls).toBe(3);
+  expect(seen).toEqual(["heli:offline", "heli:outdated", "heli:ready"]);
+  const site = (body: string, ok = true) => (async () => ({ ok, text: async () => body })) as unknown as typeof fetch;
+  expect(await siteChanged("/crew/", "./a.js", site('<script src="./a.js">'))).toBe(false);
+  expect(await siteChanged("/crew/", "./a.js", site('<script src="./b.js">'))).toBe(true);
+  expect(await siteChanged("/crew/", "./a.js", site("", false))).toBeNull();
+  expect(await siteChanged("/crew/", "./a.js", (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch)).toBeNull();
 });
 
 test("instruments v1 grows by optional blocks: flight, autopilot, plan, systems, alerts, traffic and zones bounded", () => {

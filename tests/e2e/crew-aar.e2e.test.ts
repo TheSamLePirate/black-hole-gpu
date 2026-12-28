@@ -46,9 +46,9 @@ describe.skipIf(!E2E)("crew — air refuelling", () => {
     // (the block at the console: the rendezvous, TEXACO, its mode)
     await app.waitFor(`${crew.w("__crew.model.own()?.snapshot?.aar?.tanker")} === "TEXACO 11"`, 5000);
     expect((await aar())!.mode).toBe("auto");
-    // (the tanker in the console's traffic, its airframe named, its speed carried)
+    // (the tanker in the console's traffic, its airframe named — an A320 of the fleet since PLAN-GUERRE-AAA W8 —, its speed carried)
     await app.waitFor(
-      `${crew.w("__crew.model.contacts().some((c) => c.name === 'TEXACO 11' && c.type === 'A330 MRTT' && c.spd > 100)")}`,
+      `${crew.w("__crew.model.contacts().some((c) => c.name === 'TEXACO 11' && c.type === 'A320 TANKER' && c.spd > 100)")}`,
       8000,
     );
   }, 60_000);
