@@ -134,6 +134,20 @@ describe("the panel on the real controller", () => {
     drawn(v);
   }, 60_000);
 
+  test("the board tilted flies the craft: the stick's own way, the bank it asks", () => {
+    const run = start("f35");
+    const bank = () => (run.c.attitudeNow()!.bank * 180) / Math.PI;
+    const was = bank();
+    run.c.padControls.panel = () => ({ pitch: 0, roll: 0.6 });
+    // (the page's frame reads the player's hands before it flies: controller/lens.ts)
+    run.c.padControls.read();
+    run.fly(1.5);
+    const right = bank() - was;
+    run.c.padControls.panel = null;
+    run.c.padControls.read();
+    expect(right).toBeGreaterThan(8);
+  }, 30_000);
+
   test("everything a contact asks of a tool is a tool the game has, its arguments taken", () => {
     const tools = gameTools({ log: () => [] } as unknown as GameHost);
     const check = (a: Act, v: View) => {

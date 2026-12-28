@@ -6,7 +6,7 @@ import { App, E2E, stopServer } from "./lib/app";
 //   1 without a board nothing runs; the browser is asked for a port by a real click alone, on the panel's screen (Settings › Controls);
 //   2 that screen: the board drawn, its lights lit; each craft's pages looked at, turned by a real click on B, nothing asked of the game;
 //   3 in flight (the Ranger): A puts the SAS on and off as T does, the switch on « I watch » stops it, A5 A6 set the throttle, a long A lets
-//     the hold go as Backspace; the picture on the board follows the figures;
+//     the hold go as Backspace; tilted under a finger on A7, it is a stick; the picture on the board follows the figures;
 //   4 the cable out with a finger on it: the throttle stops there; back: taken up again by itself, its setting on.
 // It passes: a player's hand on the board commands the craft by the keys' own ways, and nothing else does. It fails: the panel is cut from
 // the game, or commands it without a hand.
@@ -136,6 +136,17 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the page", () => {
     // (at rest: while an answer is waited for, every beat reads the whole)
     await Bun.sleep(4000);
     console.log(`panel: ${(await app.js<number>(`${P}.status().costMs`)).toFixed(3)} ms a beat, twenty a second`);
+    // (the board tilted, its option on: a stick among the player's own, only under the finger)
+    const roll = () => app.js<number>("__bh.camera.padControls.last?.commands.axes.roll ?? 0");
+    await app.js(`(__bh.game.set("pupitreTilt", true), __cpx.finger("A7", true), 1)`);
+    await Bun.sleep(300);
+    await app.js("(__cpx.board.fingers.ax = -45, 1)");
+    await Bun.sleep(300);
+    expect(await roll()).toBeGreaterThan(0.4);
+    await app.js(`(__cpx.finger("A7", false), 1)`);
+    await Bun.sleep(250);
+    expect(await roll()).toBe(0);
+    await app.js(`(__bh.game.set("pupitreTilt", false), (__cpx.board.fingers.ax = 0), 1)`);
     await app.shot(`${OUT}/flight.png`);
   }, 40_000);
 

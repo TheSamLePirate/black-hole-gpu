@@ -35,12 +35,19 @@ Il faut **Chrome ou Edge sur un ordinateur** (Safari, Firefox et l'iPad n'ont pa
 | **Interrupteur à droite** | « je pilote » |
 | **A1 à A4** | les commandes de l'appareil : train, volets, phares, aérofrein… (l'écran des Paramètres les nomme) |
 | **A5, A6** | moins, plus de ce que la page montre ; maintenus, ils répètent. Sans valeur à régler : la force des voyants |
-| **A7** | réservé au manche par inclinaison |
+| **A7** tenue | piloter en penchant la carte, si l'option est allumée (ci-dessous) |
 
 - Un éclat **blanc** près du doigt : la carte a senti le geste. **Vert** : le jeu l'a pris. **Ambre**, deux battements : refusé.
 - **Rouge** : une alarme, et rien d'autre. Quatre voyants seulement : la page reste lisible sur les autres.
 - Aucun voyant ne clignote plus de trois fois par seconde.
 - Aucun tir depuis la carte : la page de combat ne lance que les leurres.
+
+**Piloter en penchant la carte** (Paramètres › Commandes, éteint au départ) : interrupteur à droite, un doigt **reste** sur A7. La position de la
+carte à cet instant est le milieu, sur la table ou dans la main. Côté droit vers le bas : virer à droite ; côté USB vers le haut : cabrer. Le doigt
+levé, la carte débranchée, ⌫ ou un autre appareil : plus aucun ordre. Pas pour les drones, qui ont leurs propres manches.
+
+**Les sons** (éteints au départ) : la carte dit d'un bip court une action prise, d'un plus grave un refus, et marque l'alarme nouvelle, le poser,
+l'amarrage, l'étape franchie.
 
 **Sans le jeu**, la carte reste jolie et utile : **B** change de scène (anneau, respiration, **niveau à bulle**, lampe), **A** change de
 couleur. Si le jeu se tait deux secondes, elle le montre en ambre puis revient à ses scènes. Débranchée ou muette, le jeu lâche tout ce
@@ -76,12 +83,13 @@ le temps ralenti près de Gargantua, le chemin de l'appareil à pied. Et vingt-t
 | `src/pupitre/protocol.ts`, `link.ts`, `web-serial.ts` | les lignes, une carte sur un port, le port du navigateur |
 | `src/pupitre/crafts.ts`, `modes.ts`, `draw.ts` | **les pages** : une ligne de table par appareil et par mode, dessinée par une fonction pure |
 | `src/pupitre/moments.ts`, `events.ts` | les pages propres à un mode ; ce qui vient de se passer, lu entre deux relevés |
+| `src/pupitre/stick.ts`, `sounds.ts` | la carte penchée ; ses quelques sons |
 | `src/pupitre/pupitre.ts`, `flash-guard.ts` | la grammaire des gestes, la réponse du jeu, la limite des éclats |
 | `src/pupitre/host.ts`, `page.ts`, `sense.ts` | le pupitre dans la page : ses cartes, ce qu'il demande, ce qu'il lit |
 
 Ajouter un appareil ou un mode sans sa ligne ne compile pas. Une page ne demande jamais de reprogrammer la carte. Toucher à `panel.h` : changer
 son jumeau, lancer `build.sh`, puis `bun test tests/pupitre`. Preuves : `tests/pupitre*.test.ts`, `tests/verify/pupitre-explore.test.ts`
-(CPX-1 à 7), e2e `pupitre`. Planche : `bun scripts/pupitre-plate.ts`.
+(CPX-1 à 8), e2e `pupitre`. Planche : `bun scripts/pupitre-plate.ts`.
 
 **Licences** des morceaux du programme : cœur Arduino SAMD d'Adafruit (LGPL 2.1 ou plus), bibliothèques Adafruit NeoPixel (LGPL 3) et Adafruit
 FreeTouch (MIT). Les sources et la construction sont ici.

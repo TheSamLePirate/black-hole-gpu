@@ -1,6 +1,6 @@
 # Le pupitre Circuit Playground : un petit poste de pilotage sur la carte de Sam
 
-*28 décembre 2026. État : lots 1 à 4 faits (programme sur la carte de Sam, protocole, carte virtuelle, cinq pages par appareil, les pages des modes et vingt-trois événements) ; reste le lot 5 (inclinaison, sons, réglages après l'essai de Sam). Mode d'emploi : [PUPITRE-CPX](PUPITRE-CPX.md). Mode de travail : lots courts, chacun publié seul.*
+*28 décembre 2026. État : les cinq lots sont écrits (programme sur la carte de Sam, protocole, carte virtuelle, cinq pages par appareil, les pages des modes, vingt-trois événements, inclinaison et sons) ; reste ce que dira l'essai de Sam. Mode d'emploi : [PUPITRE-CPX](PUPITRE-CPX.md). Mode de travail : lots courts, chacun publié seul.*
 
 Demandes de Sam, mot pour mot : « on fait un super programme pour Adafruit circuit playground express super intégré au jeu » et « Chaque
 appareil et chaque mode doit avoir plein de visuels interactifs sur le adafruit ».

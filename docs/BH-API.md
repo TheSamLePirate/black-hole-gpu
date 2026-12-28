@@ -1388,7 +1388,8 @@ player's click alone, on its screen in Settings › Controls: no verb here does 
 - `page(id | null)` → puts one on; null: the game's choice again. False: no such page now.
 - `test()` → its lights tried for five seconds; false with no board.
 
-Settings: `pupitre` (a board already allowed taken up by itself, off), `pupitreBright` (1…100 %, 16), `pupitreAutoLight`.
+Settings: `pupitre` (a board already allowed taken up by itself, off), `pupitreBright` (1…100 %, 16), `pupitreAutoLight`, `pupitreTilt` (the board
+tilted flies while a finger is on A7, off), `pupitreSound` (off). `state.stick`: `{ pitch, roll }` while it flies, else null.
 
 *Used in:* `tests/e2e/pupitre.e2e.test.ts`.
 

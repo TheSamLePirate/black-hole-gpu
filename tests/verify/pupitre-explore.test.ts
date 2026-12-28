@@ -9,7 +9,8 @@
 //   CPX-4  nothing stale shown: the page silent two seconds, the board shows its own lights; else what the game drew;
 //   CPX-5  no light flashes more than three times a second, as the game draws and as the board shows;
 //   CPX-6  an alarm not acknowledged: A acknowledges it, and does nothing else;
-//   CPX-7  no board: no timer, no figure read.
+//   CPX-7  no board: no timer, no figure read;
+//   CPX-8  the board tilted flies only under a finger put down on A7 since, the switch letting it, on a live board.
 // Positive witnesses: the same explorer sees each defect put in on purpose.
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { BoardLink } from "../../src/pupitre/link";
@@ -52,6 +53,9 @@ async function run(x: World, ms: number) {
       if (phase !== "live") x.bad.push({ id: "CPX-1", why: `${a.what} asked by a board ${phase}` });
       if (w.board.fingers.left && !a.safe) x.bad.push({ id: "CPX-2", why: `${a.what} asked, the switch on « I watch »` });
     }
+    const stick = w.host.stick();
+    if (stick && (!x.armed.has("A7") || phase !== "live"))
+      x.bad.push({ id: "CPX-8", why: `a stick with no finger on A7 since (${phase})` });
     const B = w.board.board;
     // (a silence and a frame, the board's own pace over it)
     if (B.link === "live" && w.t - x.spoke > SILENCE_MS + 100 && !w.board.frozen)
@@ -214,6 +218,15 @@ const ACTIONS: ExploreSpec<World>["actions"] = [
     },
   },
   {
+    id: "A7 left down",
+    run: async (x) => {
+      finger(x, "A7", true);
+      await run(x, 100);
+      Object.assign(x.w.board.fingers, { ax: x.w.board.fingers.ax > 0 ? -50 : 50, ay: 30 });
+      await run(x, 200);
+    },
+  },
+  {
     id: "A left down",
     run: async (x) => {
       finger(x, "A", true);
@@ -234,6 +247,7 @@ const ACTIONS: ExploreSpec<World>["actions"] = [
       // (the hand moves it; the board says so within an instant — what was asked before it was)
       x.w.board.fingers.left = !x.w.board.fingers.left;
       const n = x.w.asked.length;
+      x.armed.delete("A7");
       await x.w.run(50);
       x.w.asked.length = n;
       await run(x, 50);
@@ -289,6 +303,7 @@ const ACTIONS: ExploreSpec<World>["actions"] = [
 const spec: ExploreSpec<World> = {
   setup: async () => {
     const w = new PanelWorld();
+    w.tilt = true;
     const x: World = { w, bad: [], drawn: [], shown: [], spoke: w.t, armed: new Set() };
     // (from a board there, as from none: « let-go » and « unplug » are the first step to the other)
     await w.host.connect();
@@ -364,6 +379,7 @@ describe("the witnesses: each defect is seen", () => {
       () => swap(BoardLink.prototype as never as { listen: () => void }, "listen", () => {}),
     ],
     ["a finger still counted after Backspace", ["A6 left down", "Backspace"], "CPX-1", () => swap(BoardLink.prototype, "disarm", () => {})],
+    ["the tilt still flown after Backspace", ["A7 left down", "Backspace"], "CPX-8", () => swap(BoardLink.prototype, "disarm", () => {})],
     [
       "the switch not read",
       ["switch", "tap A1"],

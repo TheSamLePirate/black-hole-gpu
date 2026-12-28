@@ -24141,3 +24141,14 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : le combat, l'amarrage, le sauvetage et la marche ne sont éprouvés qu'avec des chiffres de démonstration ; sens de l'inclinaison
   et pastilles à confirmer par Sam ; coût sur machine calme non mesuré.
 - **Suite** : lot 5, manche par inclinaison et sons.
+
+### 2026-12-28 23:02 UTC — Le pupitre Circuit Playground, lot 5 : la carte penchée est un manche, ses sons (`feat/pupitre-cpx`)
+
+- **Contribution à la destination** (§19 : commandes) : un axe de plus dans le chemin commun des manettes, sans chemin de vol à part.
+- **Fait** : [stick.ts](src/pupitre/stick.ts), un doigt sur A7 et l'interrupteur à droite, la position au toucher prise pour milieu, zone morte et
+  courbe ; ajouté aux axes du joueur dans `PadControls` ; jamais pour les drones. Sons brefs de la carte. Les deux réglages sont éteints au départ.
+- **Défaut vu par l'explorateur, corrigé** : après ⌫ ou un changement d'appareil, le dernier ordre de la carte durait jusqu'à un battement.
+- **Preuves** : CPX-8 dans `pupitre-explore`, son défaut injecté vu ; huit façons d'arrêter le manche ; le vrai F-35 s'incline du côté demandé ;
+  e2e `pupitre`.
+- **Limites** : le sens de l'accéléromètre de la vraie carte attend la réponse de Sam ; les sons ne sont pas encore écoutés.
+- **Suite** : ce que Sam dira de l'essai.
