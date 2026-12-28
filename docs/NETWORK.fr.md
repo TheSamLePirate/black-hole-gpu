@@ -324,7 +324,9 @@ date en salle.
   leurs masses). (Les collisions en vol des combats restent dans l'air terrestre.)
 - **Le monde persistant** : la salle garde l'engin de chacun tel qu'il l'a laissé — garé là où il était, ou
   sur son orbite (porté par Kepler) : les autres le voient (« Ana (absent) »), le ciblent, s'y amarrent. De
-  retour dans la salle, **Reprendre mon engin** (le panneau de la salle) vous remet dessus, là où il est. Un engin
+  retour dans la salle, **Reprendre mon engin** (le panneau de la salle) vous remet dessus, là où il est ; une navette, avec sa soute, son
+  bras et ce qu'il tient, ses réservoirs et ses systèmes comme vous les avez laissés (gardés par votre navigateur, pour les huit dernières
+  salles : depuis un autre appareil, elle revient fermée et pleine). Un engin
   laissé en vol dans l'air n'est pas montré aux autres (il y resterait figé — audit NET-18, 13 nov. 2026) ; son pilote le
   reprend toujours.
   Le monde garde ceux qu'il sert : un appareil sans engin laissé — une console d'équipage, un spectateur — est oublié dix minutes après

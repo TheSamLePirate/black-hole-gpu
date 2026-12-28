@@ -16,6 +16,7 @@ import type { WeatherState } from "./weather";
 import type { FlightReport } from "./game/report";
 import { Weather } from "./wind";
 import type { Vec3 } from "./physics";
+import { timeRate } from "./clock";
 import type { Settings } from "./settings";
 import type { Body, Quat } from "./targeting";
 import { AirFlight } from "./flightair";
@@ -685,10 +686,20 @@ export class CameraController {
    *  about him — no alarm of ours on his flight. (An ejection's wreck, a crew's bail-out are puppets too: our own.) */
   followsOther = false;
 
-  /** The puppet's pose this frame set as the flown craft's (through the view's mount, as placeAt does); false: none. */
-  puppetStep(): boolean {
-    const P = this.puppet?.();
-    if (!P) return false;
+  /** The puppet's pose this frame set as the flown craft's (through the view's mount, as placeAt does); false: none. `dt`: the frame's
+   *  seconds — placed for the instant the frame is drawn, its end, this controller's clock there too as a flight's (shipClock). Placed for
+   *  its start until 28 Dec 2026, the Earth had moved on along its orbit by the time it was drawn: the eye 417 m off its place at 60
+   *  images/s, 1.25 km at 20 — under the sea, or far over it. */
+  puppetStep(dt = 0): boolean {
+    if (!this.puppet) return false;
+    const before = this.shipTime;
+    if (dt > 0 && this.s.animate && timeRate(this.s) > 0 && Number.isFinite(this.time))
+      this.shipTime = Number.isFinite(this.frameEnd) ? this.frameEnd : this.time + timeRate(this.s) * dt;
+    const P = this.puppet();
+    if (!P) {
+      this.shipTime = before;
+      return false;
+    }
     // (his craft's kind ours: the switch flyShip makes, made here — the puppet placed over it at once)
     if (this.s.vessel !== fleet.active) this.switchVessel(this.s.vessel);
     // (ours is not flown: its docking aid is not his)

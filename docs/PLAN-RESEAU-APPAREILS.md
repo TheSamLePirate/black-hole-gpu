@@ -35,7 +35,7 @@ Chaque case dit ce que **les autres joueurs** voient ou ce que le pilote peut fa
 | Voix | OK (indépendante de l'appareil, `net-voice`) | OK | OK |
 | Reprise après coupure | OK : l'état lent (bras, pas de tir) est redit toutes les 5 s | OK ; le secours est redit toutes les 5 s | OK |
 | Monde gardé | OK (échantillon, soute et train compris) | OK posé ; laissé en vol : non montré (règle NET-18) | OK posé ; idem |
-| « Revenir à mon appareil » | OK pour sa place ; sa soute et ses systèmes repartent de zéro (limite du monde gardé : il ne garde que l'échantillon) | OK depuis A5 : repris en vol à 49 m de là où il était (e2e `net-follow`) | OK depuis A5 : reposé où il était (e2e `net-follow`) |
+| « Revenir à mon appareil » | OK : sa place, et depuis le 28 déc. sa soute, son bras, ce qu'il tient, ses réservoirs et ses systèmes, gardés par le navigateur pour les huit dernières salles (`tests/net-helm.test.ts`, e2e `net-shuttle`) ; depuis un autre appareil, ils repartent de zéro | OK depuis A5 : repris en vol à 49 m de là où il était (e2e `net-follow`) | OK depuis A5 : reposé où il était (e2e `net-follow`) |
 | Alarmes en suivant un autre | OK : aucune des nôtres sur son vol (`tests/follow-alarms.test.ts`, RHELI-7, SND-4 ; e2e `net-follow`) | OK, idem | OK, idem |
 | Ses écrans de bord, vus de son siège | OK : ils ne sont pas envoyés, et le disent (« NON REÇU ») ; ni nos chiffres, ni les pages de l'appareil d'avant (e2e `net-cockpit`) | OK, idem, H145 et EC130 | s.o. |
 | « Au sol » dit à la salle | OK : roues, ou moins de 3 m | OK : ses patins, et non plus « moins de 3 m » (`tests/net-ground.test.ts`) | OK, idem : en course à 1,5 m, il était dit posé |

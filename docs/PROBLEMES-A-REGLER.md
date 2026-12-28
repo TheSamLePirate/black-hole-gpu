@@ -36,7 +36,14 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   était aligné sur une piste et le défi perdu. Un défi, un combat, une figure, une leçon, une mission ou un match refuse désormais avant de
   toucher au vol en cours, et dit pourquoi. Traverser d'abord reste au joueur.
 
-## En suivant l'appareil d'un autre au ras de la mer, des plaques noires et blanches sur l'eau (relevé le 28 décembre 2026, e2e `net-follow`, ce Mac)
+## ~~En suivant l'appareil d'un autre au ras de la mer, des plaques noires et blanches sur l'eau~~ (relevé le 28 décembre 2026, e2e `net-follow`, ce Mac) — cause trouvée et corrigée le jour même (`fix/mer-suivi`)
+
+- **Cause** : l'appareil suivi était placé pour le début de l'image, puis l'horloge avançait et l'image était dessinée pour sa fin. La Terre
+  avait alors avancé sur son orbite : l'œil était dessiné à 417 m de sa place à 60 images/s, à 1,25 km à 20 (mesuré par
+  `tests/puppet-clock.test.ts`), donc parfois sous la mer. Lu dans la page pour ce même drone : de 45 à 214 m sous l'eau.
+- **Correctif** : `puppetStep` (`src/controls.ts`) place l'appareil pour l'instant dessiné et y met l'horloge, comme un vol. L'œil lu est alors à
+  3,4–3,5 m au-dessus de l'eau. Avant, après : [mer-suivi.jpg](progress/reseau-appareils/mer-suivi.jpg). La même règle place l'épave d'une éjection
+  et la caméra de celui qui nous abat. Ce qui suit est le relevé d'origine.
 
 - **Vu** : large des calanques (43,12° N, 5,40° E), 21 juin 2026, 9 h UTC, vent nul, raster. Vue autour d'un drone à 3,3 m au-dessus de la mer,
   l'œil 0,5 m plus haut, à 1,6 m de lui (lacet 150°, tangage 18°) : l'eau proche est grise, avec des plaques noires à bord granuleux et, plus
@@ -47,7 +54,7 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Quand** : sur les deux derniers passages de `net-follow` sur trois ; le premier montrait la même eau grise, sans plaques.
 - **Au même endroit**, en regardant vers l'horizon depuis un drone posé sur l'eau, la mer proche est grise aussi, sans plaques ; à 300 m, elle
   est normale.
-- **Cause** : inconnue, non cherchée. Piste : ce que la vue d'un appareil suivi (`puppetStep`) change pour la mer ou l'air proches ; le ciel y
+- **Cause, supposée alors** : ce que la vue d'un appareil suivi (`puppetStep`) change pour la mer ou l'air proches ; le ciel y
   est aussi plus gris qu'avec le nôtre.
 
 ## Un drone appuyé contre le montant d'une porte y reste, manette à zéro (relevé le 28 décembre 2026, e2e `drone-room`, ce Mac)
