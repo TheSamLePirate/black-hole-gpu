@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 03:55 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 04:45 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -352,6 +352,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 04:45 UTC — Le décollage vu de l'hélicoptère : la caméra ne saute plus autour de la navette (§19)
+
+- **Vu en refaisant le film ATLANTIS**, et déjà dans l'ancien : à T + 17,8 s, la caméra du réalisateur tournait d'un coup autour de la navette, dès que
+  le nez penchait de 9° (« devant » passait du ventre au nez en une image).
+- **Fait** (`src/launch/cameras.ts` `air`) : le passage se fait peu à peu, de 6° à 30° d'inclinaison.
+- **Preuve** : `tests/launch-cine.test.ts` (l'ancien code y échoue : 45° en une image ; maintenant moins de 1,5°) ; le décollage refilmé en 720p sur ce Mac :
+  aucun saut entre les changements de caméra voulus.
 
 ### 2026-12-28 03:55 UTC — La rentrée vue du poste de pilotage : le plasma respire au lieu de battre (§19)
 

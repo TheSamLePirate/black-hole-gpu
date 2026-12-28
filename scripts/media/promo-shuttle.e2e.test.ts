@@ -209,8 +209,9 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         to: [count(-12), 90],
         shots: [launchCam(12.4, "the water, the sparks, the three engines, the lean")],
       },
-      { shots: [launchCam(17, "the lift-off, the tower cleared, the roll")], seen: `!!c.ascentNow()` },
-      { to: [T(27), 30], shots: [launchCam(6, "from the beach, the sound late")] },
+      { shots: [launchCam(18.5, "the lift-off, the tower cleared, the roll")], seen: `!!c.ascentNow()` },
+      // (the beach's camera comes on at T + 28 s — launch/cameras.ts LAUNCH_CUTS)
+      { to: [T(28.1), 30], shots: [launchCam(6, "from the beach, the sound late")] },
       // (its lit side in the first Sun: burnt white at the meter's own, the tank's nose a flat red; -0.8 to -2.9 tried, 27 Dec 2026)
       { to: [T(43), 30], ev: -1.4, shots: [launchCam(7, "Mach 1, the ring of vapour")] },
     ]);
