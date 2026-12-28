@@ -8,7 +8,7 @@ import { LED_X, LED_Y } from "../../pupitre/board";
 import { CRAFT_PAGES } from "../../pupitre/crafts";
 import type { DemoCraft } from "../../pupitre/demo";
 import type { PanelPhase, PupitreHost, VirtualBoard } from "../../pupitre/host";
-import { CONTACTS, type Contact } from "../../pupitre/link";
+import type { Contact } from "../../pupitre/link";
 import { BOARD_VERSION, LEDS } from "../../pupitre/protocol";
 import type { VesselId } from "../../vessels";
 import { el, h } from "../kit";
@@ -166,8 +166,6 @@ export function drawBoard(finger?: (c: Contact, down: boolean) => void, flip?: (
   };
 }
 
-const bitOf = (c: Contact) => CONTACTS.indexOf(c);
-
 export function pupitreScreen(P: PupitreHost, host: { toast(text: string): void; prompts(): HTMLElement }): MenuScreen {
   let V: VirtualBoard | null = null;
   let raf = 0;
@@ -221,13 +219,7 @@ export function pupitreScreen(P: PupitreHost, host: { toast(text: string): void;
         program,
       );
       const drawn = drawBoard(
-        (c, down) => {
-          const f = V?.fingers;
-          if (!f) return;
-          const i = bitOf(c);
-          if (i < 2) f.buttons = down ? f.buttons | (1 << i) : f.buttons & ~(1 << i);
-          else f.touch = down ? f.touch | (1 << (i - 2)) : f.touch & ~(1 << (i - 2));
-        },
+        (c, down) => V?.finger(c, down),
         () => {
           if (V) V.fingers.left = !V.fingers.left;
         },

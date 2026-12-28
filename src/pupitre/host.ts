@@ -4,7 +4,7 @@
 import { AT_REST, Board, type Fingers } from "./board";
 import { type DemoCraft, demoView } from "./demo";
 import { C, Paint } from "./draw";
-import { BoardLink, type LinkConfig, type PanelPort } from "./link";
+import { BoardLink, type Contact, CONTACTS, type LinkConfig, type PanelPort } from "./link";
 import { Pupitre, type PupitreDeps, type PupitreState } from "./pupitre";
 import { ADAFRUIT, IN_USE, openPort, pageSerial, type SerialLike, type SerialPortLike, taken } from "./web-serial";
 
@@ -50,9 +50,28 @@ export class VirtualBoard {
     this.board.port(true, now);
   }
   private now: number;
+  /** lifted before the board had seen them down: a click is shorter than one of its beats */
+  private lifting = new Set<Contact>();
+  private unseen = new Set<Contact>();
+  finger(c: Contact, down: boolean) {
+    if (!down && this.unseen.has(c)) return void this.lifting.add(c);
+    if (down) this.unseen.add(c);
+    this.lifting.delete(c);
+    this.put(c, down);
+  }
+  private put(c: Contact, down: boolean) {
+    const f = this.fingers;
+    const i = CONTACTS.indexOf(c);
+    const set = (bits: number, b: number) => (down ? bits | b : bits & ~b);
+    if (i < 2) f.buttons = set(f.buttons, 1 << i);
+    else f.touch = set(f.touch, 1 << (i - 2));
+  }
   step(now: number) {
     this.now = now;
     this.board.step(now, this.fingers);
+    this.unseen.clear();
+    for (const c of this.lifting) this.put(c, false);
+    this.lifting.clear();
     // (what it sent is heard, and may be answered at once)
     for (let i = 0; this.queue && i < 4; i++) {
       const q = this.queue;

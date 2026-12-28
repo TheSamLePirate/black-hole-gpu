@@ -299,6 +299,32 @@ describe("the grammar", () => {
   });
 });
 
+describe("the board drawn in the settings", () => {
+  test("a click shorter than a beat is one press; its cable is its own, gone with the screen", async () => {
+    const w = new PanelWorld();
+    const V = w.host.openVirtual();
+    await w.run(1200);
+    expect([V.link.phase, w.host.status().phase, w.host.status().state!.page]).toEqual(["live", "off", "horizon"]);
+    V.finger("B", true);
+    V.finger("B", false);
+    await w.run(300);
+    expect(w.host.status().state!.page).toBe("thrust");
+    V.finger("A", true);
+    V.finger("A", false);
+    await w.run(300);
+    expect(w.names()).toEqual(["jetSystem:athr"]);
+    // (a craft looked at: its figures invented, the game asked nothing)
+    w.host.show("h145");
+    await w.run(200);
+    V.finger("A", true);
+    V.finger("A", false);
+    await w.run(300);
+    expect([w.names().length, w.host.status().state!.said!.how, w.host.pages().length]).toEqual([1, "taken", 5]);
+    w.host.closeVirtual();
+    expect([w.timers, w.host.drawn]).toEqual([0, false]);
+  });
+});
+
 describe("the port", () => {
   test("nothing runs without a board: no timer, no figure read; a click opens it, the player lets it go", async () => {
     const w = new PanelWorld();
