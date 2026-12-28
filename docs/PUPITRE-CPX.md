@@ -93,3 +93,10 @@ son jumeau, lancer `build.sh`, puis `bun test tests/pupitre`. Preuves : `tests/p
 
 **Licences** des morceaux du programme : cœur Arduino SAMD d'Adafruit (LGPL 2.1 ou plus), bibliothèques Adafruit NeoPixel (LGPL 3) et Adafruit
 FreeTouch (MIT). Les sources et la construction sont ici.
+
+## Essayé sur la vraie carte
+
+- **28 décembre 2026, vers 23 h 50 (heure de Paris)**, M1 Max, la carte de Sam, avec le premier lot du jeu (`25d4b6baf`). Sam : « 1 : ok c'est
+  le bon coté / 2 : tout marche bien ». Le **sens de l'inclinaison** est donc le bon, et la connexion, les voyants, les pages, l'interrupteur
+  et les actions marchent avec le jeu. Rien de signalé sur l'intensité ni sur les pastilles : les valeurs d'origine sont gardées.
+- **Pas encore essayés avec la carte** : les pages propres aux modes, piloter en penchant la carte, ses sons.

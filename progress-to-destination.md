@@ -24152,3 +24152,11 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   e2e `pupitre`.
 - **Limites** : le sens de l'accéléromètre de la vraie carte attend la réponse de Sam ; les sons ne sont pas encore écoutés.
 - **Suite** : ce que Sam dira de l'essai.
+
+### 2026-12-28 23:14 UTC — Le pupitre Circuit Playground essayé par Sam sur sa carte (`feat/pupitre-cpx`)
+
+- **Contribution à la destination** (§19 : commandes, instruments) : le pupitre est confirmé par un joueur, sur le vrai matériel.
+- **Observé** (28 déc., vers 22:50 UTC, M1 Max, le lot 1, `25d4b6baf`) : Sam, « 1 : ok c'est le bon coté / 2 : tout marche bien ». Le sens de
+  l'inclinaison, noté « à vérifier » dans les entrées des lots 1 à 5, est le bon ; connexion, voyants, pages, interrupteur et actions marchent.
+  Intensité et seuils des pastilles : rien de signalé, valeurs gardées.
+- **Limites** : pages des modes, manche par inclinaison et sons pas encore essayés avec la carte ; coût sur machine calme non mesuré.
