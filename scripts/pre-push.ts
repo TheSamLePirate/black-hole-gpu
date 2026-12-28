@@ -19,6 +19,7 @@ import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { LAB_DIR } from "./lib/chrome-lock";
+import { dropGitEnv } from "./lib/git-env";
 
 const ZERO = /^0+$/;
 /** the checkout this script lives in: its node_modules are lent to the revision's worktree */
@@ -235,6 +236,8 @@ function lastRun() {
 }
 
 async function main() {
+  // (before anything else is started: git's own view of the pushed repository is not the checks')
+  dropGitEnv();
   if (process.env.KERR_SKIP_CHECKS === "1") {
     console.log("pre-push: KERR_SKIP_CHECKS=1 — checks skipped; the CI will judge this push (no push on a red CI)");
     return 0;

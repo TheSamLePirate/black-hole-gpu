@@ -79,6 +79,8 @@ ni une mise en ligne. Leur verdict n'est enregistré nulle part.
   du format Biome. Les autres venaient des explorateurs, de tests longs ou de la machine de la CI.
 - **La table des durées** (`test-times.json`) doit suivre les tests neufs : `shuttle-auto` (375 s en CI) n'y était pas, il a pesé 125 s dans un hook et
   déséquilibré les huit machines. Relue le 28 déc. (`bun scripts/test-parts.ts --learn <dossier>`) ; à automatiser avec le lot 4.
+- **Un défaut du lot lui-même, corrigé** : lancés par un push depuis un worktree, les tests héritaient du `GIT_DIR` de git, et le `git init` d'un test a
+  passé le vrai dépôt en `core.bare = true` pendant quelques minutes. Rétabli, rien de perdu ; `scripts/lib/git-env.ts` et son témoin l'empêchent.
 - Témoins : le défaut du 28 déc. remis en place est refusé ; le bon commit passe.
 
 **Lot 2 — les explorateurs remettent leur monde en place** (`tests/verify/snapshot.ts`, option `held` d'un explorateur)

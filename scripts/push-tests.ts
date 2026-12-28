@@ -13,6 +13,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { cpus } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
+import { dropGitEnv } from "./lib/git-env";
 import { knownTimes, testFiles, UNKNOWN } from "./test-parts";
 
 const ROOT = resolve(import.meta.dir, "..");
@@ -22,6 +23,7 @@ const BUDGET = 120;
 export const GUARDS = [
   "tests/bun-version.test.ts",
   "tests/flight-clock.test.ts",
+  "tests/git-env.test.ts",
   "tests/i18n.test.ts",
   "tests/knobs.test.ts",
   "tests/mutate.test.ts",
@@ -146,6 +148,7 @@ export function plan(changed: string[], root = ROOT, budget = BUDGET) {
 }
 
 if (import.meta.main) {
+  dropGitEnv();
   const args = process.argv.slice(2);
   const after = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
   const base = after("--base");
