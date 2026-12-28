@@ -2667,7 +2667,10 @@ function refresh() {
                     `The pilot's measures · ${dur(model.linkOf(model.selected).delay)} late (light)`,
                   )
                 : L("Mesures du pilote · direct", "The pilot's measures · live")
-              : L("Position reçue · mesures détaillées indisponibles", "Position received · detailed measures unavailable");
+              : L(
+                  "Position seule · appareil laissé par son pilote, ou film en cours",
+                  "Position only · the craft left by its pilot, or a film running",
+                );
   $("freshness").classList.toggle("stale", net.status === "offline" || (!!own && own.age > 3));
   const rk = JSON.stringify(room?.members);
   if (rk !== rosterKey) {

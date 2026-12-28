@@ -165,11 +165,11 @@ describe.skipIf(!E2E)("crew — every craft its console", () => {
     await app.waitFor(`!__bh.camera.spectating`, 10_000);
     await app.js(`(__bh.camera.setPilot(false), 1)`);
     const say = `document.getElementById("freshness").textContent`;
-    await app.waitFor(crew.w(`/appareil quitté|n’envoie rien/.test(${say})`), 25_000);
+    await app.waitFor(crew.w(`/appareil laissé|appareil quitté|n’envoie rien/.test(${say})`), 25_000);
     console.log(`  ${await crew.js<string>(say)}`);
     await app.shot(`${OUT}/10b-sans-appareil.png`);
     await app.js(`(__bh.camera.setPilot(true), 1)`);
-    await app.waitFor(crew.w(`!document.getElementById("freshness").classList.contains("stale")`), 15_000);
+    await app.waitFor(crew.w(`/direct|différées/.test(${say})`), 15_000);
   }, 90_000);
 
   test("on a phone: the H145's console fits, nothing past its width", async () => {
