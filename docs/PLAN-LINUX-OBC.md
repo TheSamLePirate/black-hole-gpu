@@ -284,3 +284,10 @@ la main. Le relais Wisp ne change pas.
 Ce que le code invité ne peut plus faire (`tests/obc-rpc.test.ts`, « a guest's tool calls ») : changer la configuration, le relais, la
 mémoire ou le disque de sa machine, l'arrêter, y exécuter une commande par l'outil `obc` ; charger ou effacer une partie, toucher à la
 mémoire de TARS, rejoindre une salle, ajouter une source, programmer un réveil ; atteindre `tars.tools` ou `tars.agent` par une chaîne.
+Depuis le 28 déc. au soir (`fix/obc-droits`, `tests/obc-guard.test.ts`) : atteindre par n'importe quel objet la mémoire de TARS, le
+réseau, les sources ou les parties (`bh.tars.memory.add`, `bh.game.deleteSave` passaient) ; écrire les réglages `tars*` et `net*` ; ouvrir ou
+quitter une salle. Un autre joueur, par Crew, ne lance que les programmes du catalogue ; TARS, après avoir lu un texte venu d'ailleurs,
+ne lance plus de commande.
+
+Une page isolée (plusieurs processeurs) servie par GitHub Pages n'avait plus aucun worker, ceux du jeu compris : le Service Worker ajoute
+maintenant l'en-tête à leurs scripts (`coiCarried`, e2e `coi-workers`).

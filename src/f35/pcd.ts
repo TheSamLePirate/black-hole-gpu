@@ -1327,21 +1327,21 @@ export class Pcd {
               const cur = obc.status();
               if (cur.phase === "off") void obc.boot();
               else if (cur.phase === "suspended" || cur.hasSnapshot) void obc.resume();
-              else void obc.runScript("diag");
+              else void obc.runScript("diag", "pilot");
               return "OBC DIAG";
             },
           },
           {
             label: "ORB",
             act: () => {
-              void obc.runScript("orbit");
+              void obc.runScript("orbit", "pilot");
               return "OBC ORBIT";
             },
           },
           {
             label: "ILS",
             act: () => {
-              void obc.runScript("ils");
+              void obc.runScript("ils", "pilot");
               return "OBC ILS";
             },
           },
@@ -1349,7 +1349,7 @@ export class Pcd {
             label: "FB0",
             on: st.fbActive,
             act: () => {
-              void obc.runScript("fb-demo");
+              void obc.runScript("fb-demo", "pilot");
               return "OBC FB0";
             },
           },

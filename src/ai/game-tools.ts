@@ -50,6 +50,7 @@ import type { FlightReport } from "../game/report";
 import type { LogEvent } from "../game/log";
 import type { TarsMemory } from "./memory";
 import { obc } from "../obc/runtime";
+import { findObcScript } from "../obc/scripts-catalog";
 import type { Tool } from "./agent";
 import type { Args } from "./tool-schema";
 import { SITES, type Site } from "../game/sites";
@@ -5250,7 +5251,7 @@ export function gameTools(h: GameHost): Tool[] {
             return "OBC HUD console closed";
           case "script": {
             const name = String(a.script ?? "diag");
-            return await obc.runScript(name);
+            return await obc.runScript(name, "tars");
           }
           case "exec": {
             const cmd = String(a.command ?? "").trim();
@@ -5348,7 +5349,10 @@ const GUARDED: Record<string, (a: Args) => boolean> = {
   // (a URL fetched, a source dropped: never on the word of a layer's name or a KML's description)
   gis: (a) => a.action === "add" || a.action === "remove",
   // (the on-board computer's machine: its network relay, its memory, its disk — the pilot's own words only)
-  obc: (a) => a.action === "config",
+  // (… and a command of its shell: a room's chat, a layer's name read this turn never becomes one)
+  obc: (a) =>
+    ["config", "exec", "open_tab", "install"].includes(String(a.action)) ||
+    (a.action === "script" && !findObcScript(String(a.script ?? "diag"))),
   memory: () => true,
   schedule: () => true,
   cancel_schedule: () => true,

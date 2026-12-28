@@ -23767,3 +23767,15 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves** (M1 Max, `obc-disk` 4/4 en 62 s, 45 assertions) : le vrai disque d'un joueur de la 0.2.0 retrouvé entier et déplacé ; second onglet en mémoire, disque intact ; terminal repris ; 4 processeurs et `zram`. Le grand e2e `obc` passe aussi (8/8, 170 vérifications, 1 169 s sur un Mac partagé) : Alpine et Debian, paquets installés par le réseau, `/dev/fb0`, postes du Ranger, du F-35 et de l'A320. Retour à la 0.2.0 essayé avec son vrai code : le disque déplacé est refusé, laissé entier, et retrouvé par la 0.3.0.
 - **Limites** : aucun gain de vitesse n'est affirmé (machine partagée par trois sessions, non mesuré). Son de l'invité non vérifié à l'oreille.
 - **Suite** : OBC-23, la télémétrie et les ordres propres à chaque appareil ([PLAN-LINUX-OBC §8](docs/PLAN-LINUX-OBC.md)).
+
+### 2026-12-28 19:00 UTC — Ordinateur de bord Linux : des droits de trop retirés (`fix/obc-droits`)
+
+- **Contribution à la destination** (§19 expérience complète) : jouer à plusieurs et installer un programme dans le Linux du jeu sans donner la main sur ce qui est au joueur.
+- **Réalisé** :
+  - par Crew (`cfg.obc`) et le canal `kerr-obc`, seulement les programmes du catalogue ; avant, jusqu'à 32 caractères de commande libre dans la machine du pilote ;
+  - le code invité n'atteint plus, par aucun objet, la mémoire de TARS, le réseau, les sources ni les parties sauvegardées ; il n'écrit plus les réglages de TARS et du réseau, n'ouvre et ne quitte plus une salle ([src/obc/bh-rpc.ts](src/obc/bh-rpc.ts) `PILOT_ONLY`) ;
+  - TARS, après avoir lu un texte venu d'ailleurs (une salle, une carte), ne lance plus de commande du shell ;
+  - page isolée sur GitHub Pages : Chrome refusait tous ses workers, l'en-tête est ajouté à leurs scripts ([src/sw.ts](src/sw.ts)).
+- **Preuves** : [tests/obc-guard.test.ts](tests/obc-guard.test.ts) avec les vrais outils du jeu, chaque outil gardé doit y avoir sa ligne ; `coi-workers` 3/3 dans Chrome, témoin compris.
+- **Limites** : l'invité peut encore changer les autres réglages du jeu et piloter l'appareil du joueur, c'est voulu ; l'arrêt de ses ordres par ⌫ arrive avec OBC-23.
+- **Suite** : OBC-23 à OBC-26.

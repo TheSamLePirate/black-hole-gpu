@@ -1517,8 +1517,13 @@ export class ObcRuntime {
     }
   }
 
-  async runScript(idOrName: string): Promise<{ ok: boolean; script: string }> {
+  /**
+   * A program started in the terminal. `by` the pilot — his console, his displays — or TARS, whatever was asked. By anyone else — Crew's
+   * console, a player of the room —: a program of the catalogue alone, never a command of theirs in the pilot's machine.
+   */
+  async runScript(idOrName: string, by: "pilot" | "tars" | "crew" = "crew"): Promise<{ ok: boolean; script: string }> {
     const meta = findObcScript(idOrName);
+    if (!meta && by === "crew") return { ok: false, script: "" };
     const cmd = meta ? meta.cmd : idOrName.trim();
     if (!cmd) return { ok: false, script: "" };
     const st = await this.boot();
@@ -1876,8 +1881,6 @@ export class ObcRuntime {
           this.broadcastCrewSnapshot();
         } else if (msg.kind === "obc-boot") {
           void this.boot();
-        } else if (msg.kind === "obc-input" && typeof msg.text === "string") {
-          this.write(msg.text);
         } else if (msg.kind === "obc-script" && typeof msg.script === "string") {
           void this.runScript(msg.script);
         }

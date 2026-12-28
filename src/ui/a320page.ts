@@ -206,14 +206,14 @@ export class A320Page {
       button({
         label: t("ILS Guide"),
         testid: "a320-obc-ils",
-        onClick: () => void obc.runScript("ils"),
+        onClick: () => void obc.runScript("ils", "pilot"),
       }),
       button({
         label: t("FB0 Demo"),
         testid: "a320-obc-fb",
         onClick: () => {
           this.d.setSdPage?.("obcPage");
-          void obc.runScript("fb-demo");
+          void obc.runScript("fb-demo", "pilot");
         },
       }),
     );
