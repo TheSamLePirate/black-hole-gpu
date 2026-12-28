@@ -25,11 +25,11 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:05 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:42 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
-pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320, et l'École de chaque appareil ; suivent les dernières preuves (L6).
+pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320 (ses spoilers sol s'arment pour de vrai), et l'École de chaque appareil ; suivent les dernières preuves (L6).
 Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; suivent la
 télémétrie, les écrans et les programmes de chaque appareil. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
