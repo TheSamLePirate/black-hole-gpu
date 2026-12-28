@@ -292,6 +292,11 @@ export const PLAYER_MENU: PlayerGroup[] = [
   { tab: "controls", title: { fr: "Manettes réseau", en: "Network controllers" }, keys: ["flypad"] },
   {
     tab: "controls",
+    title: { fr: "Circuit Playground", en: "Circuit Playground" },
+    keys: ["pupitre", "pupitreBright", "pupitreAutoLight"],
+  },
+  {
+    tab: "controls",
     title: { fr: "Drone", en: "Drone" },
     keys: ["dronePreset", "droneStickMode", "droneThrottle", "droneProps3d", "droneMap", "droneMapRange"],
   },

@@ -187,6 +187,8 @@ export interface GameHost {
   loads?: Pick<import("../load/loads-summary").LoadsAction, "summary" | "notice" | "stopCalibration">;
   /** PLAN-PHARES-AAA — the lighthouses (world/lighthouses/api.ts): the same as __bh.lighthouses */
   lighthouses?: import("../world/lighthouses/api").LighthouseApi;
+  /** the Circuit Playground panel (src/pupitre): the same as __bh.pupitre */
+  pupitre?: import("../pupitre/page").PupitreApi;
   /** SOHO's visit (soho/api.ts): the same as __bh.soho.tour and the page's */
   soho?: import("../soho/api").SohoApi;
   /** PLAN-SCANNER-AAA — the scanner (main.ts scannerApi): the same verbs as ⇧@, its wheel and __bh.scanner */
@@ -5101,6 +5103,37 @@ export function gameTools(h: GameHost): Tool[] {
         }
         const why = await L.look(a.id);
         return why ? { error: why } : { looking: a.id };
+      }),
+    },
+    {
+      // (docs/PLAN-PUPITRE-CPX.md: the same verbs as __bh.pupitre; never its port — the player's click alone opens it)
+      name: "panel",
+      description:
+        "The player's Circuit Playground Express panel (Adafruit): a round USB board whose ten lights show the flight and whose buttons command it. status: connected or not, the page shown, its last action asked, taken or refused, its buttons and light sensor; pages: the pages of the moment and what its A button does on each; page: puts one on (id; none: the game's own choice again); test: tries its lights for five seconds. Connecting it is the player's: Settings › Controls › Circuit Playground, « Connect the board ».",
+      params: {
+        action: { type: "string", enum: ["status", "pages", "page", "test"] },
+        id: { type: "string", maxLength: 24, description: "page: its id, from pages" },
+      },
+      required: ["action"],
+      run: act((a) => {
+        const P = h.pupitre;
+        if (!P) throw new Error("no panel in this page");
+        if (a.action === "status") return P.status();
+        if (a.action === "pages") return P.pages();
+        const off = () => new Error("no panel connected: Settings › Controls › Circuit Playground, « Connect the board »");
+        if (a.action === "test") {
+          if (!P.test()) throw off();
+          return "its lights are being tried";
+        }
+        if (P.status().state === null) throw off();
+        const id = typeof a.id === "string" && a.id ? a.id : null;
+        if (!P.page(id))
+          throw new Error(
+            `no page « ${id} » now: ${P.pages()
+              .map((p) => p.id)
+              .join(", ")}`,
+          );
+        return id ? `page ${id}` : "the game chooses the page";
       }),
     },
     {

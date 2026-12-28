@@ -61,6 +61,9 @@ export class PlayerSerial {
       if ((e as Error)?.name === "NotFoundError") return { ok: false, msg: "No port chosen" };
       return { ok: false, msg: e instanceof Error ? e.message : String(e) };
     }
+    // (one owner at a time: the port the game's own panel reads — src/pupitre/web-serial.ts — is not given to the guest)
+    if ((port as { readable?: unknown }).readable)
+      return { ok: false, msg: "This port is the game's panel: disconnect it in Settings › Controls first" };
     const b = await this.backend(port);
     // (the machine stopped while the chooser was open)
     const s = this.slots();

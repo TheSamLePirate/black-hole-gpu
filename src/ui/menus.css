@@ -240,7 +240,35 @@
 @media (max-width: 760px) {
   .pls-body { grid-template-columns: 1fr; }
   .pls-explain { display: none; }
+  .pls-explain.cpx-side { display: flex; }
 }
+
+/* the Circuit Playground panel's screen (ui/settings/pupitre.ts): the board drawn, its lights glowing */
+.cpx-side { align-items: center; max-width: 460px; gap: 8px; }
+.cpx-status { margin: 0; font: 600 13px var(--m-f-text); color: var(--m-dim); text-align: center; }
+.cpx-status[data-phase="live"] { color: #6fe39a; }
+.cpx-status:is([data-phase="silent"], [data-phase="foreign"]) { color: var(--m-amber); }
+.cpx { width: min(100%, 340px); touch-action: none; user-select: none; -webkit-user-select: none; }
+.cpx-pcb { fill: #10141c; stroke: #2a3344; stroke-width: 2; }
+.cpx-core { fill: #161c27; stroke: #232c3b; }
+.cpx-usb { fill: #8c96a6; }
+.cpx-led { --led: rgb(0 0 0); fill: var(--led); stroke: rgba(255, 255, 255, 0.28); stroke-width: 0.8; filter: drop-shadow(0 0 5px var(--led)) drop-shadow(0 0 9px var(--led)); pointer-events: none; }
+.cpx-touch, .cpx-switch { cursor: pointer; outline: none; }
+.cpx-button { fill: #2b3445; stroke: #5b6880; }
+.cpx-pad { fill: #a8843a; stroke: #e0bd6a; }
+.cpx-touch:is(:hover, :focus-visible) circle { stroke: var(--m-amber); stroke-width: 2.4; }
+.cpx-touch.is-down circle { fill: #f5ead2; }
+.cpx-label { font: 700 8.5px var(--m-f-value); text-anchor: middle; fill: #f4f6fa; pointer-events: none; }
+.cpx-touch.is-down .cpx-label { fill: #10141c; }
+.cpx-slot { fill: #05070b; stroke: #5b6880; }
+.cpx-knob { fill: #d7deea; transition: x 120ms; }
+.cpx-switch:focus-visible .cpx-slot { stroke: var(--m-amber); }
+.cpx-now { margin: 0; font: 600 14px var(--m-f-value); color: var(--m-ink); text-align: center; }
+.cpx-legend { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; font: 400 13px / 1.45 var(--m-f-text); color: var(--m-dim); }
+.cpx-legend dt { font-weight: 700; color: var(--m-ink); }
+.cpx-legend dd { margin: 0; }
+.cpx-show { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; font: 500 14px var(--m-f-text); color: var(--m-ink); }
+.pls-select { max-width: 60%; padding: 6px 10px; border-radius: 4px; border: 1px solid var(--m-hint); background: #10141c; color: var(--m-ink); font: 500 13.5px var(--m-f-text); }
 
 /* ---------------------------------------------------------------- the way into the game (PLAN-TITRE-AAA E10)
    The menu slides out, the black comes in (400 ms); a scene loading screen while its tracer compiles; the black

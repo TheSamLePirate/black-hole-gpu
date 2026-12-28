@@ -53,12 +53,13 @@ export const TOOL_GROUPS = {
       "kerr_bench",
       "loads",
       "lighthouses",
+      "panel",
       "launch_pad",
       "robot_arm",
       "shuttle_television",
     ],
     about:
-      "on foot (the explorer), the offline zones, the network room and its fleet, missions (listed, created, flown), the real weather anywhere at any date, the machine sheet a volunteer sends us, the Kerr Bench (the machine measured, its settings applied or removed), what the game is loading or compiling and the shader preparation (stopped on demand), the world's lighthouses (their lights, a card, found by name, looked at from the sea), the Space Shuttle's launch pads (its countdown, their towers and arms), its robot arm (Hubble approached, grappled, berthed, released)",
+      "on foot (the explorer), the offline zones, the network room and its fleet, missions (listed, created, flown), the real weather anywhere at any date, the machine sheet a volunteer sends us, the Kerr Bench (the machine measured, its settings applied or removed), what the game is loading or compiling and the shader preparation (stopped on demand), the world's lighthouses (their lights, a card, found by name, looked at from the sea), the player's Circuit Playground panel (its state, its pages, its lights tried), the Space Shuttle's launch pads (its countdown, their towers and arms), its robot arm (Hubble approached, grappled, berthed, released)",
   },
 } as const;
 export type ToolGroup = keyof typeof TOOL_GROUPS;
