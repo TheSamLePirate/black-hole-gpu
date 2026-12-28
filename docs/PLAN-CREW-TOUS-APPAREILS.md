@@ -92,3 +92,7 @@ La première marque est l'état du 28 décembre à `df547e3f7` ; après « → �
   trouvé un défaut que rien ne voyait : la check-list se reconstruisait à chaque coche et l'appui suivant se perdait ; corrigé.
   Vu sur les captures, à reprendre : la tenue de vitesse du H145 manque au bandeau des modes, « RA » passe sous le « 20 » au téléphone (L2) ;
   une distance interplanétaire touche son libellé dans l'ordinateur de vol (L3).
+- **28 déc. 2026, L2 fait** (jusqu'à a321eef23). Les hélicoptères ont leurs ordres, leur vue Stationnaire et leur part de console chargée à part.
+  Preuves : `tests/crew-heli.test.ts` (10), e2e `crew-heli` (5 sur 5) et `crew-parts` (3 sur 3). Les captures ont montré quatre défauts,
+  corrigés : « NAV » et « recherche en carré » dits d'un projecteur allumé, une alarme qui décalait les vues sous le doigt, une boîte
+  ouverte qui cachait ses voisines au téléphone, des réponses du jeu restées en anglais.

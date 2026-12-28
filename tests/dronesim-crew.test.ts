@@ -2,9 +2,10 @@
 // not, its mode in Betaflight's words, its pack, its height and speed, its time armed, its props, its way home, its race), read
 // bounded; built from the flown drone in the crew's snapshot, none for another craft; drawn as a card of the systems' view.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { cellColour, drawDrone } from "../src/crew/draw/drone";
+import { armingWhy, cellColour, drawDrone } from "../src/crew/draw/drone";
 import { C, Pen } from "../src/crew/draw/kit";
 import { droneApi } from "../src/drone/api";
+import { ARMING_DISABLED, ARMING_DISABLED_NAMES } from "../src/drone/fc/arming";
 import { ourGroundPose } from "../src/game/place";
 import { type InstrumentDrone, readInstruments } from "../src/net/instruments";
 import { setGroundRelief } from "../src/system/our-surface";
@@ -198,7 +199,10 @@ describe("the drone at the crew (DS11)", () => {
     const said = R.words.map((w) => w.s);
     expect(said).toContain("DISARMED");
     expect(said).toContain("ANGL");
-    expect(said.some((s) => s.startsWith("BOOTGRACE THROTTLE"))).toBe(true);
+    // (in words, never the firmware's flag: « BOOT_GRACE_TIME » before 28 Dec 2026)
+    expect(said.some((s) => s.startsWith("starting up"))).toBe(true);
+    expect(said.some((s) => /BOOT|GRACE/.test(s))).toBe(false);
+    for (const k of [...Object.keys(ARMING_DISABLED), ...Object.values(ARMING_DISABLED_NAMES)]) expect(armingWhy(k)).toMatch(/ /);
     expect(said.some((s) => /^16\.4 V · 4\.10 V\/4S$/.test(s))).toBe(true);
     expect(R.words.find((w) => w.s.includes("V/4S"))!.col).toBe(C.green);
     // (armed, low: amber; to land now: red; the props a dot each — green, amber, red)

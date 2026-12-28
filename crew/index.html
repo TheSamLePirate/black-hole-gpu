@@ -34,13 +34,14 @@
         </div>
         <div class="stage">
           <canvas id="instruments" tabindex="0" role="img" aria-label="Instruments du pilote suivi" data-en-aria-label="The followed pilot's instruments"></canvas>
+          <div id="part-state" class="part-state" role="status" hidden></div>
           <div class="zoom">
             <button id="zoom-out" type="button" aria-label="Dézoomer" data-en-aria-label="Zoom out">−</button>
             <button id="zoom-in" type="button" aria-label="Zoomer" data-en-aria-label="Zoom in">+</button>
           </div>
         </div>
         <div id="mcp" class="mcp" aria-label="Pilote automatique (MCP)" data-en-aria-label="Autopilot (MCP)" hidden></div>
-        <div class="view-foot"><span id="view-note">Toucher un panneau pour l’ouvrir</span><span>Made with Natural Earth</span></div>
+        <div class="view-foot"><span id="view-note">Toucher un panneau pour l’ouvrir</span><span id="map-credit" hidden>Made with Natural Earth</span></div>
       </section>
       <aside id="crew-panel" aria-label="Équipage et radio" data-en-aria-label="Crew and radio">
         <div class="aside-head"><h2 data-en="Crew">Équipage</h2><button id="close-crew" type="button" aria-label="Fermer l’équipage" data-en-aria-label="Close the crew panel" data-en="Close">Fermer</button></div>
@@ -71,7 +72,7 @@
       <div class="radio-tools">
         <button id="listen" class="chip" type="button" aria-pressed="false" data-en="Listen">Écouter</button>
         <button id="microphone" class="chip" type="button" aria-pressed="false" data-en="Turn the mic on">Activer le micro</button>
-        <label class="talk-mode"><input id="toggle-talk" type="checkbox" /> <span class="long" data-en="Tap to talk">Toucher pour parler</span><span class="short" data-en="Toggle">Bascule</span></label>
+        <label class="talk-mode"><input id="toggle-talk" type="checkbox" /> <span class="long" data-en="Tap to talk">Toucher pour parler</span><span class="short" data-en="Tap">Toucher</span></label>
       </div>
       <button id="talk" class="talk" type="button" aria-pressed="false" disabled><span class="talk-dot"></span><span id="talk-label" data-en="Hold to talk">Maintenir pour parler</span></button>
       <p id="radio-status" role="status" data-en="Listen to the room, then turn your microphone on to talk.">Écoutez la salle, puis activez votre microphone pour parler.</p>

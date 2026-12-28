@@ -1,8 +1,10 @@
 // A helicopter's instruments (docs/PLAN-CREW-TOUS-APPAREILS.md L1–L2): what its pilot's own screens show — its rotor, its torque, its
 // control system's way and what it holds, where it flies itself, what hangs from it, its systems, its exercise — declared once
 // (instruments-shape.ts), filled by ui/crew-heli.ts, drawn by the crew's console. SI; angles in degrees.
-import { flag, int, list, maybe, num, type Of, one, opt, str } from "./instruments-shape";
+import { flag, int, list, maybe, num, obj, type Of, one, opt, str } from "./instruments-shape";
 
+/** a text in both languages */
+const both = (n: number) => obj({ fr: str(n), en: str(n) });
 /** a place it flies to, or something about it: its name, its place [°], how far [m] */
 const place = maybe({ name: str(32), lat: num(-90, 90), lon: num(-180, 180), dist: opt(0, 1e6) }, "lat", "lon");
 
@@ -66,10 +68,10 @@ export const readHeli = maybe(
     /** the lesson or the rescue flown: its id, its step, how far its place is, how long, the one looked for, its marks once done */
     task: maybe({
       id: str(16),
-      title: str(48),
+      title: both(60),
       step: int(0, 32),
       steps: int(0, 32),
-      say: str(140),
+      say: both(160),
       state: str(12),
       time: num(0, 1e6),
       dist: opt(0, 1e6),

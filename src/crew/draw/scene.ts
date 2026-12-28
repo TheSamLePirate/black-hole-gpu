@@ -2,6 +2,7 @@
 import type { Units } from "../../ui/unitsys";
 import type { Contact, CrewCraft, HistoryPoint } from "../model";
 import type { InstrumentSnapshot, InstrumentZone } from "../../net/instruments";
+import type { CraftPart } from "../craft/host";
 import { wrapPi } from "./kit";
 
 /** the eased figures: their latest received values approached over ~0.15 s, so 4 Hz looks continuous */
@@ -122,4 +123,6 @@ export interface Scene {
   /** seconds, for the animations (the sweep, the blinking) */
   now: number;
   stale: boolean;
+  /** the craft's own part of the console, once loaded (craft/index.ts) */
+  part?: CraftPart | null;
 }

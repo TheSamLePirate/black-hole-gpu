@@ -34,7 +34,7 @@ const after = (v: CrewView, ...more: CrewView[]): CrewView[] => SPACE_VIEWS.flat
 // (a helicopter's: no orbit, no radar, no instrument approach — the game gives it none)
 const HELI: CraftConsole = {
   profile: "heli",
-  views: ["pfd", "nd", "map", "schematic", "plan", "globe", "telemetry", "command", "obc"],
+  views: ["pfd", "hover", "nd", "map", "schematic", "plan", "globe", "telemetry", "command", "obc"],
   tiles: ["agl", "speed", "gs", "vz", "torque", "nr", "fuel", "alt"],
 };
 

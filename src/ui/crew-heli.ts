@@ -55,7 +55,10 @@ export function heliInstrument(c: CameraController): InstrumentHeli | null {
     lying: N.lying.slice(0, 6).map(place),
     ...{ search: N.search, doors: r(N.doors[2] ?? 0, 2), armed: N.armed, floats: r(N.floats, 2) },
     task: X && {
-      ...{ id: X.id, title: X.title, step: X.step, steps: X.steps, say: X.say.slice(0, 140), state: X.state, time: Math.round(X.time) },
+      ...{ id: X.id, step: X.step, steps: X.steps, state: X.state, time: Math.round(X.time) },
+      // (in both languages: the console's may not be the pilot's)
+      title: c.heliTask!.task.title,
+      say: c.heliTask!.task.steps[c.heliTask!.run.step]?.say ?? { fr: "", en: "" },
       ...{ dist: X.dist === null ? null : Math.round(X.dist), person: X.person ?? "", marks: X.marks },
     },
     sys: {

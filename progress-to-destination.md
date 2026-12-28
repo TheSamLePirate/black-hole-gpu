@@ -25,11 +25,13 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 18:45 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 19:09 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
-pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lot L1) ; suivent les ordres des hélicoptères, la navette, les drones, à pied et spectateur.
-Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; suivent la
+pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 et L2) ; les hélicoptères
+s'y commandent, sauf le manche (décollage, trajet, treuil, crochet, turbines, secours, leçons) ; suivent la navette, les drones, à pied et spectateur, l'École.
+Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
+catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; suivent la
 télémétrie, les écrans et les programmes de chaque appareil. Réseau : navette, hélicoptères et drone vus comme ils sont, en cours. Coût en images par seconde non mesuré.
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
@@ -23804,3 +23806,48 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : le son d'un lancement est prouvé allumé et au bon instant, pas écouté à l'oreille ; coût en images par seconde non mesuré ; `proto.ts` est dans l'image du serveur de salles, sa mise en
   ligne le redéploie et coupe un instant les salles ouvertes.
 - **Suite** : A3 et A4, les hélicoptères vus de nuit, entendus, et leur sauvetage vu par la salle.
+
+### 2026-12-28 19:00 UTC — Ordinateur de bord Linux : des droits de trop retirés (`fix/obc-droits`)
+
+- **Contribution à la destination** (§19 expérience complète) : jouer à plusieurs et installer un programme dans le Linux du jeu sans donner la main sur ce qui est au joueur.
+- **Réalisé** :
+  - par Crew (`cfg.obc`) et le canal `kerr-obc`, seulement les programmes du catalogue ; avant, jusqu'à 32 caractères de commande libre dans la machine du pilote ;
+  - le code invité n'atteint plus, par aucun objet, la mémoire de TARS, le réseau, les sources ni les parties sauvegardées ; il n'écrit plus les réglages de TARS et du réseau, n'ouvre et ne quitte plus une salle ([src/obc/bh-rpc.ts](src/obc/bh-rpc.ts) `PILOT_ONLY`) ;
+  - TARS, après avoir lu un texte venu d'ailleurs (une salle, une carte), ne lance plus de commande du shell ;
+  - page isolée sur GitHub Pages : Chrome refusait tous ses workers, l'en-tête est ajouté à leurs scripts ([src/sw.ts](src/sw.ts)).
+- **Preuves** : [tests/obc-guard.test.ts](tests/obc-guard.test.ts) avec les vrais outils du jeu, chaque outil gardé doit y avoir sa ligne ; six de ses tests échouent sur le code d'avant ; e2e sur le M1 Max : `coi-workers` 3/3, témoin compris, `obc-disk` 4/4 (45 vérifications), `obc` 8/8 (170 vérifications).
+- **Limites** : l'invité peut encore changer les autres réglages du jeu et piloter l'appareil du joueur, c'est voulu ; l'arrêt de ses ordres par ⌫ arrive avec OBC-23.
+- **Suite** : OBC-23 à OBC-26.
+
+### 2026-12-28 18:35 UTC — Crew, tous les appareils, L2 : les hélicoptères se travaillent depuis la console (`feat/crew-tous-appareils`, §19)
+
+- **Contribution à la destination** : l'expérience complète (§19) ; un treuilliste ou un copilote fait tout ce que la roue et TARS font,
+  sauf le manche et le levier.
+- **Réalisé** ([plan](docs/PLAN-CREW-TOUS-APPAREILS.md), [référence](docs/CREW.md)) :
+  - dix-sept ordres d'hélicoptère ([src/net/crewcmd-heli.ts](src/net/crewcmd-heli.ts)) : voler tout seul, pilote automatique axe par axe, aide,
+    protections, treuil, crochet, projecteur, portes, flotteurs, turbines, feu, chaque interrupteur, secours et leçons ; un point touché
+    sur la carte : y aller, s'y poser, tourner autour ;
+  - un ordre n'est « ✓ » que si l'hélicoptère le fait vraiment ([src/ui/crew-exec-heli.ts](src/ui/crew-exec-heli.ts)) ; sinon, la raison du
+    jeu, dans la langue de la console ;
+  - une vue nouvelle, Stationnaire : dérive au sol, charge vue de dessus et de profil, câble ;
+  - ce qui ne sert qu'à un appareil est chargé avec lui ([src/crew/craft/index.ts](src/crew/craft/index.ts), `--splitting` dans
+    `scripts/build-pages.ts`), gardé d'avance au repos ; une part absente est dite, avec un bouton ; le plafond du départ (440 000 octets)
+    n'est pas relevé ;
+  - vus sur les captures et corrigés : une alarme ne déplace plus la colonne des vues, une seule boîte ouverte à la fois et au-dessus du
+    panneau, le refus d'armer d'un drone en mots, les distances entre planètes en unités astronomiques, l'avis d'un téléphone sous la vue.
+- **État de preuve** : vérifié sur le vrai contrôleur (`tests/crew-heli.test.ts`, témoin compris) ; e2e réels `crew-heli` (5 sur 5, vrais
+  boutons, tablette et téléphone) et `crew-parts` (3 sur 3 : racine et sous-dossier avec les en-têtes du site, réseau coupé, site mis à
+  jour pendant qu'une tablette est ouverte), MacBook Pro M1 Max, commit a321eef23 ; captures regardées.
+- **Limites** : coût en images par seconde non mesuré ; pas essayé sur un iPad ni un vrai téléphone.
+- **Suite** : L3, la navette.
+
+### 2026-12-28 18:37 UTC — Crew : un appui, un ordre, même sur une page lente (`fix/crew-press`)
+
+- **Contribution à la destination** (§19 expérience, réponse des commandes) : deux défauts d'une tablette lente corrigés, présents depuis
+  CK2 et CK3 (2 déc.), vus par `crew-fcu-plan` et `crew-ecam-fire` sur kerr-mini.
+- **Réalisé** ([src/crew/press.ts](src/crew/press.ts)) :
+  - la console ne se redessine plus sous le doigt : le bouton « FAIRE » de l'ECAM était remplacé pendant l'appui, et l'ordre perdu ;
+  - un bouton tenu répète après 0,4 s, et une répétition en retard laisse d'abord lire le relâchement : trois crans d'altitude en
+    faisaient quatre ;
+  - le banc ([tests/e2e/lib/crew.ts](tests/e2e/lib/crew.ts)) n'accepte plus la réponse de l'ordre d'avant pour celle d'un appui perdu.
+- **État de preuve** : [tests/crew-press.test.ts](tests/crew-press.test.ts), 4 tests ; l'ancien comportement remis, deux échouent.
