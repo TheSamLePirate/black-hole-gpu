@@ -6,7 +6,8 @@ import type { NetClient } from "../net/client";
 import { type Act, ACTS, type Family, readCrewAck, sayOf } from "../net/crewcmd";
 import type { Args } from "../ai/tool-schema";
 import type { CrewModel } from "./model";
-import { type Units, unitsOf } from "../ui/unitsys";
+import type { Units } from "../ui/unitsys";
+import { unitsOf } from "./units";
 import { L, lang, Lp } from "./lang";
 
 export interface Done {

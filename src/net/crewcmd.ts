@@ -4,6 +4,7 @@
 //   crew-ack { v: 1, id, to: the sender's slot, act, ok, msg } — from the pilot, heard by every screen
 // The sender is the server's stamp (`from`), its role the room's roster's: neither can be forged. Every act is in
 // the catalogue below with its arguments' schema (the game tools' own checker), checked again where it runs.
+import { HELI_ACTS } from "./crewcmd-heli";
 import { checkArgs, type Args, type Param } from "../ai/tool-schema";
 import { type Units, unitsOf } from "../ui/unitsys";
 
@@ -777,6 +778,8 @@ export const ACTS = {
       return { fr: t, en: t };
     },
   },
+  // (a helicopter's: crewcmd-heli.ts)
+  ...HELI_ACTS,
 } satisfies Record<string, ActSpec>;
 export type Act = keyof typeof ACTS;
 

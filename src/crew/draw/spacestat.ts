@@ -89,6 +89,12 @@ function bar(p: Pen, x: number, y: number, w: number, share: number | null, warn
   p.fill(s < alarm ? C.red : s < warn ? C.amber : C.green);
 }
 
+/** the astronomical unit [m] */
+const AU = 149_597_870_700;
+/** a distance in words: metres, kilometres, then astronomical units between the planets (as the pilot's own HUD writes it) */
+export const far = (d: number, digits = 1) =>
+  d >= AU / 10 ? `${fmt(d / AU, 3)} ${L("ua", "AU")}` : d >= 10_000 ? `${fmt(d / 1000, digits)} km` : `${fmt(d)} m`;
+
 export function drawSpaceStatus(p: Pen, r: Rect, sc: Scene) {
   p.panel(r, L("ORDINATEUR DE VOL", "FLIGHT COMPUTER"));
   const s = sc.snap;
@@ -131,9 +137,9 @@ export function drawSpaceStatus(p: Pen, r: Rect, sc: Scene) {
   const T = s.target;
   if (T) {
     head(`${L("CIBLE", "TARGET")} · ${T.name.toUpperCase()}`);
-    line("Distance", T.dist >= 10_000 ? `${fmt(T.dist / 1000, 1)} km` : `${fmt(T.dist)} m`);
+    line("Distance", far(T.dist));
     line(L("Rapprochement", "Closing"), `${fmt(T.rate, 2)} m/s`, T.rate < 0 ? C.dim : C.text);
-    if (Number.isFinite(T.caIn)) line(L("Approche minimale", "Closest approach"), `${fmt(T.ca / 1000, 2)} km · ${dur(T.caIn)}`);
+    if (Number.isFinite(T.caIn)) line(L("Approche minimale", "Closest approach"), `${far(T.ca, 2)} · ${dur(T.caIn)}`);
   }
   const Y = s.sysx;
   if (Y) {

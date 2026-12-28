@@ -5,14 +5,26 @@
 // covering one another.
 import { drawFields } from "../../world/runwaydraw";
 import { fieldShown, fieldsNearCached } from "../../world/runways";
-import coastlines from "../coastlines.json";
 import { C, D, fmt, Labels, missileCue, type Pen, ramp, SIDE, trailDots, unitSymbol, type Point, type Rect } from "./kit";
-import { LAND } from "./land";
 import { mercX, mercY, metresPerPx, night, TILE_CREDIT, type Tiles } from "./tiles";
 import { EARTH_CREDIT, type EarthGlobe } from "./earth";
 import type { Scene } from "./scene";
 
-const COAST = coastlines as number[][][];
+// (the world's outlines, 40 KB: apart from the console's start, asked as soon as it runs — a map drawn before they come has none yet)
+let world: typeof import("./land") | null = null;
+let asked = Number.NEGATIVE_INFINITY;
+/** the outlines fetched (again, 5 s after a failure); `then`: drawn anew once they are here */
+export function wantLand(then: () => void) {
+  if (world || performance.now() - asked < 5000) return;
+  asked = performance.now();
+  import("./land").then(
+    (m) => {
+      world = m;
+      then();
+    },
+    () => {},
+  );
+}
 
 export interface GeoView {
   globe: boolean;
@@ -136,7 +148,7 @@ export function drawGeo(p: Pen, r: Rect, sc: Scene, v: GeoView) {
       c.fillRect(r.x, r.y, W, H);
     }
     c.beginPath();
-    for (const ring of LAND) {
+    for (const ring of world?.LAND ?? []) {
       if (v.globe) {
         ring.pts.forEach(([lo, la], i) => {
           const q = proj(la, lo);
@@ -175,7 +187,7 @@ export function drawGeo(p: Pen, r: Rect, sc: Scene, v: GeoView) {
       night(c, r);
     } else {
       c.beginPath();
-      for (const line of COAST) {
+      for (const line of world?.COAST ?? []) {
         let prev: Point | null = null;
         for (const q of line) {
           const s = at(q[1]!, q[0]!);
