@@ -2,7 +2,6 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { type GameHost, gameTools } from "../../src/ai/game-tools";
 import type { CameraController } from "../../src/controls";
 import { droneApi } from "../../src/drone/api";
-import { fleet } from "../../src/fleet";
 import { heliApi } from "../../src/heli/api";
 import { TELEMETRY_BYTES, type ObcHostAdapter } from "../../src/obc/bridge";
 import { CRAFT_BLOCKS, OBC_CRAFT } from "../../src/obc/craft";
@@ -11,7 +10,7 @@ import type { ObcCommand, ObcCommandResult, ObcTelemetry } from "../../src/obc/t
 import { setGroundRelief } from "../../src/system/our-surface";
 import { guidanceOn, holdsOn } from "../../src/verify/flight-state";
 import type { VesselId } from "../../src/vessels";
-import { ourGroundPose } from "../../src/game/place";
+import { ourGroundPose, ourOrbitPose } from "../../src/game/place";
 import { flight, overPlace, resetFlights, type Run, TRANQUILITY } from "../helpers/flight";
 import { type ExploreAction, exploreAsync } from "./explorer";
 import { WORLDS } from "./flight-world";
@@ -52,13 +51,16 @@ function start(v: VesselId): Run {
   if (v === "ranger" || v === "lander") return overPlace("moon", TRANQUILITY.lat, TRANQUILITY.lon, 2, true, v);
   if (v === "endurance") return overPlace("moon", TRANQUILITY.lat, TRANQUILITY.lon, 60, false, v);
   if (v === "shuttle") {
-    const run = overPlace("moon", TRANQUILITY.lat, TRANQUILITY.lon, 60, false, "ranger");
-    run.c.switchVessel("shuttle");
-    return run;
+    const P = ourOrbitPose({ body: "earth", altKm: 340, inc: 28 } as never, 0);
+    return flight({ X: P.X, fwd: P.fwd, up: P.up, vel: P.vel } as never, false, "shuttle");
   }
   if (v === "f35" || v === "a320") {
     const run = WORLDS[0]!.setup();
-    if (v === "a320") run.c.switchVessel("a320");
+    // (six seconds in the air: before the fifth its autopilot refuses)
+    if (v === "a320") {
+      run.c.switchVessel("a320");
+      run.fly(6);
+    }
     return run;
   }
   setGroundRelief("earth", () => GROUND_M);
@@ -127,7 +129,19 @@ const moved = (w: W) => {
   const c = w.run.c;
   const S = c.computerStick;
   const D = c.droneRun?.radio.switches;
-  return [engaged(c).join("+"), c.pilot.throttle, c.gearDown, c.airFlight.cfg.flaps, c.pilot.sas, S.pitch, S.roll, S.yaw, c.shuttleBay, D?.arm, w.ran].join("|");
+  return [
+    engaged(c).join("+"),
+    c.pilot.throttle,
+    c.gearDown,
+    c.airFlight.cfg.flaps,
+    c.pilot.sas,
+    S.pitch,
+    S.roll,
+    S.yaw,
+    c.shuttleBay,
+    D?.arm,
+    w.ran,
+  ].join("|");
 };
 
 const guest = (id: string, ...cmds: ObcCommand[]): ExploreAction<W> => ({
@@ -258,9 +272,22 @@ describe("the on-board computer at each craft's controls", () => {
     }
   });
 
+  test("an autopilot the aircraft refuses is answered no, with its words", async () => {
+    const w = world("a320");
+    w.run.c.a320FmgcIn = null;
+    const r = await w.obc.executeCommand({ kind: "order", id: "ap_on" });
+    expect(r.ok).toBe(false);
+    expect(r.msg).toContain("AP off");
+  });
+
   test("witnesses: each rule broken is seen", async () => {
     const seen = async (v: VesselId, broken: Broken, acts: string[]) => {
-      const r = await ask(v, broken, 3, actions(v).filter((a) => acts.includes(a.id)));
+      const r = await ask(
+        v,
+        broken,
+        3,
+        actions(v).filter((a) => acts.includes(a.id)),
+      );
       return new Set(r.counterexamples.map((x) => x.invariant.split(":")[0]));
     };
     const B = ["guest:hover", "guest:throttle", "guest:stick", "pilot:backspace", "pilot:leaves"];
@@ -272,9 +299,23 @@ describe("the on-board computer at each craft's controls", () => {
     // (an answer without a word)
     expect(await seen("ranger", (o) => ({ ...o, executeCommand: () => ({ ok: false, msg: "" }) }), B)).toContain("OBC-6");
     // (another craft's figures; a figure that is none)
-    const tel = (f: (t: ObcTelemetry) => ObcTelemetry): Broken => (o) => ({ ...o, sampleTelemetry: () => f(o.sampleTelemetry()) });
-    expect(await seen("h145", tel((t) => ({ ...t, helicopter: null })), B)).toContain("OBC-4");
-    expect(await seen("ranger", tel((t) => ({ ...t, warp: Number.NaN })), B)).toContain("OBC-4");
+    const tel =
+      (f: (t: ObcTelemetry) => ObcTelemetry): Broken =>
+      (o) => ({ ...o, sampleTelemetry: () => f(o.sampleTelemetry()) });
+    expect(
+      await seen(
+        "h145",
+        tel((t) => ({ ...t, helicopter: null })),
+        B,
+      ),
+    ).toContain("OBC-4");
+    expect(
+      await seen(
+        "ranger",
+        tel((t) => ({ ...t, warp: Number.NaN })),
+        B,
+      ),
+    ).toContain("OBC-4");
     // (its stick held through Backspace)
     const held: Broken = (o) => ({ ...o, pilotTakes: () => true });
     expect(await seen("ranger", held, ["guest:stick", "pilot:backspace"])).toContain("OBC-2");

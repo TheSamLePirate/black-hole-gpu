@@ -52,6 +52,7 @@ const flown = (air = true) => {
     touched: () => glass,
     silence: () => void said.push("silence"),
     say: (w) => void said.push(w),
+    obc: (w) => void said.push(`obc ${w}`),
   });
   deck.load(mesh);
   const ctl = new DeckControls(mesh, deck.props, {
@@ -271,6 +272,16 @@ describe("its keys", () => {
     expect(deck.pages.gps.needle).toBe("OBS");
     deck.call({ fn: "heli.gps", args: ["cdi"] });
     expect(said.at(-1)).toBe(t("Course needle: the flight plan"));
+    // (the on-board computer's page: nothing started by the knob passing over it, its programs by the two keys, which are the map's again after)
+    const words = said.length;
+    while (deck.pages.gtn[0].page !== "OBC") deck.changed("heli/gps/large", 1);
+    expect(said.length).toBe(words);
+    for (const k of ["cdi", "range"]) deck.call({ fn: "heli.gps", args: [k] });
+    expect(said.slice(words)).toEqual(["obc tui", "obc fb"]);
+    deck.changed("heli/gps/large", 1);
+    expect(deck.pages.gtn[0].page).toBe("MAP");
+    deck.call({ fn: "heli.gps", args: ["range"] });
+    expect(said.length).toBe(words + 2);
     expect(deck.call({ fn: "heli.nothing", args: [] })).toBe(false);
   });
 });

@@ -363,6 +363,25 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     ],
   },
   {
+    // (28 Dec 2026, docs/PLAN-LINUX-OBC.md OBC-23)
+    file: "obc-explore.test.ts",
+    title:
+      "L'ordinateur de bord Linux aux commandes de chacun des neuf appareils : chaque ordre, le manche, la manette, ⌫ qui coupe tout, " +
+      "l'appareil quitté puis repris, ses chiffres (OBC-1…6)",
+    lot: "OBC-23",
+    guards: [
+      "src/obc/craft.ts",
+      "src/obc/craft-telemetry.ts",
+      "src/obc/authority.ts",
+      "src/obc/sim-adapter.ts",
+      "src/obc/protocol.ts",
+      "src/obc/bh-rpc.ts",
+      "src/ai/game-tools.ts",
+      "src/controller/release.ts",
+      "src/controller/piloting.ts",
+    ],
+  },
+  {
     // (25 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N5)
     file: "launchpad-explore.test.ts",
     title:

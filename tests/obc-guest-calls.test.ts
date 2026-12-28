@@ -77,8 +77,8 @@ export function wrong(c: Call): string | null {
   const t = TOOLS.get(c.name);
   if (!t) return `${c.at}: no tool "${c.name}"`;
   for (const [k, v] of c.args ?? []) {
-    const p = t.params[k] as { type: string; enum?: readonly string[]; minimum?: number; maximum?: number } | undefined;
-    if (!p) return `${c.at}: ${c.name} takes no "${k}" (${Object.keys(t.params).join(", ")})`;
+    const p = t.params?.[k] as { type: string; enum?: readonly string[]; minimum?: number; maximum?: number } | undefined;
+    if (!p) return `${c.at}: ${c.name} takes no "${k}" (${Object.keys(t.params ?? {}).join(", ")})`;
     if (v === null) continue;
     if (p.enum && !p.enum.includes(v)) return `${c.at}: ${c.name} ${k}="${v}" is none of ${p.enum.join(", ")}`;
     if (p.type === "number" && !(Number(v) >= (p.minimum ?? -Infinity) && Number(v) <= (p.maximum ?? Infinity)))

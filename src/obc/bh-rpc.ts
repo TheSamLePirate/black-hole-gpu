@@ -95,6 +95,10 @@ export const RPC_ROOTS: ReadonlySet<string> = new Set([
 // net, netLight — the player's multiplayer identity —; pwa; snapshot, render, video, captureScenes — dev POSTs and heavy
 // captures —; boot, resize.)
 
+/** The settings the guest never writes: TARS's (his ear, his model, his hourly budget — game-tools.ts GUARDED) and the player's part in a
+ *  room. Every other one it may, as the pilot's own scripts do. */
+const PILOT_SETTINGS = /^(tars|net)/i;
+
 /** Keys never followed nor assigned: prototype pollution, the Function constructor, legacy accessors. */
 const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
   "__proto__",
@@ -253,6 +257,8 @@ function getBhRoot(): Record<string, unknown> | null {
   return g.__bh ?? null;
 }
 
+/** What the guest may ask of a room: reading it, flying beside one of its players. */
+const GUEST_ROOM_ACTIONS: ReadonlySet<string> = new Set(["status", "fleet", "beside", "formation"]);
 /** What the guest may ask of the tool that drives its own host: reading it. */
 const GUEST_OBC_ACTIONS: ReadonlySet<string> = new Set(["status", "stats", "screen", "list_tabs", "disk_info"]);
 
@@ -263,7 +269,13 @@ const GUEST_OBC_ACTIONS: ReadonlySet<string> = new Set(["status", "stats", "scre
 export function guestRefusal(tool: Tool, args: Args): string | null {
   if (tool.name === "obc" && !GUEST_OBC_ACTIONS.has(String(args.action ?? "")))
     return `the on-board computer's own machine is the pilot's to change: "obc" only reads from here (${[...GUEST_OBC_ACTIONS].join(", ")})`;
-  if (tool.guarded?.(args)) return `"${tool.name}" with these arguments is the pilot's own to ask: refused from the on-board computer`;
+  // (a room opened, made or left: the player's flight shown to others is his own to decide, as the `net` root left out)
+  if (tool.name === "room" && !GUEST_ROOM_ACTIONS.has(String(args.action ?? "")))
+    return `a room is the pilot's to open, join or leave: "room" from here: ${[...GUEST_ROOM_ACTIONS].join(", ")}`;
+  const keys =
+    tool.name === "set_settings" && Array.isArray(args.changes) ? (args.changes as { key?: unknown }[]).map((c) => String(c?.key)) : [];
+  if (tool.guarded?.(args) || keys.some((k) => PILOT_SETTINGS.test(k)))
+    return `"${tool.name}" with these arguments is the pilot's own to ask: refused from the on-board computer`;
   return null;
 }
 
@@ -411,6 +423,9 @@ function assignGuarded(root: Record<string, unknown>, parent: Record<string, unk
   if (!parent || !key || parent === root) throw new RpcDenied(`cannot assign to __bh root ("${path}")`);
   if (FORBIDDEN_KEYS.has(key) || isSecretKey(key)) throw new RpcDenied(`"${key}" cannot be assigned from the OBC`);
   if (pageObjectTag(parent)) throw new RpcDenied(`cannot assign onto a page object ("${path}")`);
+  // (by whatever path the settings were reached: the same object is held by the camera, the menus…)
+  if (parent === root.settings && PILOT_SETTINGS.test(key))
+    throw new RpcDenied(`"${key}" is the pilot's own to set: refused from the on-board computer`);
   parent[key] = sanitizeIncoming(value);
 }
 

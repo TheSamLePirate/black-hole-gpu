@@ -105,6 +105,8 @@ export default {
   "+ {0}: its old copy, cleared at a next start": "+ {0} : son ancienne copie, effacée à un prochain démarrage",
   "Another tab runs the on-board computer with the saved disk: this one works in memory, nothing is saved":
     "Un autre onglet utilise l'ordinateur de bord et son disque : celui-ci travaille en mémoire, rien n'est gardé",
+  "A new version of the game is online: reload the page to start the on-board computer":
+    "Une nouvelle version du jeu est en ligne : rechargez la page pour démarrer l'ordinateur de bord",
   "This browser no longer gives access to the saved disk: working in memory, nothing is saved":
     "Ce navigateur ne donne plus accès au disque gardé : travail en mémoire, rien n'est gardé",
   "The saved disk could not be moved to faster storage: it stays where it was":

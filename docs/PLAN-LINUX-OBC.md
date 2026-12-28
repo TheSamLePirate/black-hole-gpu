@@ -270,6 +270,8 @@ hors dépôt pour le retour en arrière) :
 | Cas | Ce que voit le joueur | Son disque |
 |---|---|---|
 | Page de la 0.2.0 restée ouverte, nouveau noyau en ligne | le démarrage échoue (« kwtty: the kernel exited ») jusqu'au rechargement de la page | pas touché |
+| Page de la 0.3.0 ou d'après restée ouverte, version suivante en ligne (OBC-23) | « Une nouvelle version du jeu est en ligne : rechargez la page », avant tout téléchargement (`sameRelease`, e2e `obc-crafts`) | pas touché |
+| Page isolée (plusieurs processeurs) sur GitHub Pages | avant : **aucun worker ne démarrait** dans la page, ceux du jeu compris ; corrigé dans `sw.ts` et `server.ts` (`coiCarried`, e2e `coi-workers`) | déplacé comme ailleurs |
 | Page nouvelle, ancien noyau en cache | impossible : l'adresse du noyau et des images porte la version | — |
 | Retour de `main` à la 0.2.0, disque déjà déplacé | l'ordinateur marche avec un disque neuf en mémoire ; rien de ce qu'il y écrit n'est gardé | entier en OPFS, refusé et laissé intact par la 0.2.0 |
 | Puis la 0.3.0 remise | tout revient | retrouvé entier, sommes de contrôle justes |
@@ -284,3 +286,5 @@ la main. Le relais Wisp ne change pas.
 Ce que le code invité ne peut plus faire (`tests/obc-rpc.test.ts`, « a guest's tool calls ») : changer la configuration, le relais, la
 mémoire ou le disque de sa machine, l'arrêter, y exécuter une commande par l'outil `obc` ; charger ou effacer une partie, toucher à la
 mémoire de TARS, rejoindre une salle, ajouter une source, programmer un réveil ; atteindre `tars.tools` ou `tars.agent` par une chaîne.
+Depuis OBC-23 : ouvrir ou quitter une salle, et écrire les réglages de TARS ou du réseau (`tars*`, `net*`) par quelque chemin que ce soit.
+`tests/obc-guard.test.ts` éprouve chaque appel réservé avec les vrais outils du jeu, et échoue si un outil gardé n'y a pas sa ligne.

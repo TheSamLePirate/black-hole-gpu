@@ -82,13 +82,27 @@ function withCoiHeaders(req: Request, res: Response): Response {
   return withCoi(res, coiWanted(req.headers.get("cookie"), coiForce));
 }
 
+/** The routes of the scripts, each answered with the isolation's headers when a worker starts from it (its page isolated: coiCarried). */
+type Handler = (req: Bun.BunRequest, srv: Bun.Server<unknown>) => Response | undefined | Promise<Response | undefined>;
+type Route = Handler | Response | Bun.HTMLBundle | Partial<Record<"GET" | "POST" | "PUT" | "DELETE" | "OPTIONS" | "HEAD", Handler>>;
+function withWorkerCoi(routes: Record<string, Route>): Record<string, Route> {
+  const out = { ...routes };
+  for (const [path, h] of Object.entries(out))
+    if (path.endsWith(".js") && typeof h === "function")
+      out[path] = async (req, srv) => {
+        const res = await h(req, srv);
+        return res && req.headers.get("sec-fetch-dest") === "worker" ? withCoiHeaders(req, res) : res;
+      };
+  return out;
+}
+
 // (the HTML bundles fetched from this server itself, at its own address — not at the request's host: behind a proxy
 // (tailscale serve, https://<machine>.ts.net:8443 → here) that host is the proxy's TLS port, fetched in clear text it
 // answered « Client sent an HTTP request to an HTTPS server » — the iPad on the tailnet, 9 Dec 2026)
 const self = (path: string) => new URL(path, `http://127.0.0.1:${server.port}`);
 const server = Bun.serve({
   port,
-  routes: {
+  routes: withWorkerCoi({
     "/__app": index,
     "/__crew": crew,
     "/": async (req: Request): Promise<Response> => {
@@ -433,7 +447,7 @@ const server = Bun.serve({
         return dev ? new Response(file) : new Response("disabled", { status: 404 });
       },
     },
-  },
+  }),
   development: dev && { hmr: true, console: true },
   websocket: {
     // the page's side opened: Deepgram's opened with the key, what came before it queued

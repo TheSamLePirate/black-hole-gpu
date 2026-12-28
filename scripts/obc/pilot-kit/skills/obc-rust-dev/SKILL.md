@@ -29,7 +29,7 @@ export CARGO_INCREMENTAL=0
 1. **Zero per-frame allocations** in `/dev/fb0` loops (`Vec<u32>` backbuffer allocated once, `FBIOGET_VSCREENINFO` + `libc::mmap`, RAII `munmap` in `Drop`).
 2. **Safe `unsafe` boundaries**: Isolate `ioctl`, `mmap`, `munmap`, `termios`, and `poll` into a single small module with explicit `// SAFETY:` comments and RAII guards.
 3. **Ratatui TUIs**: Follow the Elm/TEA pattern (`tick`, `on_key`, `draw`), implement `Viewport::Fixed(100×26)` fallback when `crossterm::terminal::size()` returns `< 40×12`, and add a `TestBackend` snapshot unit test (`cargo test`).
-4. **Telemetry & RPC robustness**: Deserialize `/obc/telemetry.json` with `#[serde(default)]` and `.trim()` (fixed 2048-byte space-padded 9p file). Match exact RPC keys (`"result"`, `"toolArgs"`, `"kind"`).
+4. **Telemetry & RPC robustness**: Deserialize `/obc/telemetry.json` with `#[serde(default)]` and `.trim()` (fixed 4096-byte space-padded 9p file). Match exact RPC keys (`"result"`, `"toolArgs"`, `"kind"`).
 5. **Lint & test before installing**:
    ```sh
    CARGO_BUILD_JOBS=1 cargo test

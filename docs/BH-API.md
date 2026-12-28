@@ -4380,7 +4380,7 @@ source readiness, pan metres and last CPU draw time. `interface({mapZoom:18})` o
 
 ## Linux On-Board Computer (`__bh.obc`)
 
-### `__bh.obc` → `{ status, boot, stop, reboot, suspend, resume, resetDataDisk, getConfig, setConfig, switchDistro, exec, write, readScreen, telemetry, openConsole, closeConsole, toggleConsole, runScript, installToolchain, setWispUrl, testWisp, listFiles, readGuestFile, writeGuestFile, captureFbDataUrl, scripts, resize, kernelStats, syncDisk, diskInfo, probeGuest, killProcess, routeToCockpit, screenCapture, releaseScreenCapture, getLogs, clearLogs, getProfile, listTabs, activeTabId, openTab, switchTab, closeTab, writeTab, resizeTab, warmupState, hostCommands }`
+### `__bh.obc` → `{ status, boot, stop, reboot, suspend, resume, resetDataDisk, getConfig, setConfig, switchDistro, exec, write, readScreen, telemetry, openConsole, closeConsole, toggleConsole, runScript, installToolchain, setWispUrl, testWisp, listFiles, readGuestFile, writeGuestFile, captureFbDataUrl, scripts, resize, kernelStats, syncDisk, diskInfo, probeGuest, killProcess, routeToCockpit, cockpitKey, craft, order, screenCapture, releaseScreenCapture, getLogs, clearLogs, getProfile, listTabs, activeTabId, openTab, switchTab, closeTab, writeTab, resizeTab, warmupState, hostCommands }`
 
 Embedded Linux On-Board Computer powered by Unkernel (Linux 7.x WASM + `kwemu` aarch64 JIT + Alpine 3.24 / Debian 13 in a dedicated Web Worker — see [PLAN-LINUX-OBC.md](PLAN-LINUX-OBC.md)). Lazy-booted on demand with zero startup cost.
 
@@ -4396,7 +4396,7 @@ Embedded Linux On-Board Computer powered by Unkernel (Linux 7.x WASM + `kwemu` a
 - `readScreen()` — return the current 100×26 ANSI terminal mirror lines (plain text).
 - `telemetry()` — return the exact live `ObcTelemetry` snapshot exposed to Linux at `/obc/telemetry.json` and `AF_VSOCK:4747`.
 - `openConsole()` / `closeConsole()` / `toggleConsole()` — control the draggable & resizable in-game `xterm.js` + `/dev/fb0` + Linux Machine Manager + Script Editor HUD console overlay (`Ctrl+\`, `Ctrl+²`, `F11`).
-- `runScript(name)` — run a built-in avionics script (`"diag"`, `"orbit"`, `"reentry"`, `"ils"`, `"solar"`, `"fdr"`, `"fuel"`, `"nav"`, `"kerr"`, `"auto"`, `"top"`, `"mission-tui"`, `"fmc-tui"`, `"fb-demo"`, `"pfd-fb"`, `"radar-fb"`, `"kerr-fb"`, `"bh-tui"`, `"f35-tui"`, `"f35-fb"`, `"a320-tui"`, `"a320-fb"`, `"ils-fb"`).
+- `runScript(name)` — run a built-in avionics script (`"diag"`, `"orbit"`, `"reentry"`, `"ils"`, `"solar"`, `"fdr"`, `"fuel"`, `"nav"`, `"kerr"`, `"auto"`, `"top"`, `"mission-tui"`, `"fmc-tui"`, `"fb-demo"`, `"pfd-fb"`, `"radar-fb"`, `"kerr-fb"`, `"bh-tui"`, `"f35-tui"`, `"f35-fb"`, `"a320-tui"`, `"a320-fb"`, `"ils-fb"`, `"craft"`, `"craft-tui"`, `"craft-fb"`: the flown craft's, whichever it is).
 - `installToolchain(profile)` — install `"python"` (Python 3 + pip), `"node"` (Node.js + npm), `"bun"` (Bun + bunx), `"rust"` (rustc + cargo), `"pi"` (`@earendil-works/pi-coding-agent`), `"claude"` (Claude Code), `"full"` (Python + Node + Bun), or `"all"` on both Alpine & Debian over Wisp and persist in IndexedDB `/data`.
 - `setWispUrl(url)` / `testWisp(url?)` — configure/persist a custom Wisp v1 WebSocket proxy URL (empty uses local dev `/__wisp`) and test the live Wisp v1 handshake latency.
 - `listFiles(dir?)` / `readGuestFile(path)` / `writeGuestFile(path, content)` — list, read, and save executable pilot scripts in `/home/pilot/*`.
@@ -4405,7 +4405,14 @@ Embedded Linux On-Board Computer powered by Unkernel (Linux 7.x WASM + `kwemu` a
 - `kernelStats()` — return live Unkernel VM hardware & I/O counters (`uptimeMs`, `cpus`, `jit`, `block`, `net`, `vsock`, `display`, `sound`, `shm`, `cmdline`, `memory64`, `crossOriginIsolated`, `cpuLimit`: why fewer CPUs than asked).
 - `syncDisk()` / `diskInfo()` — flush the guest's filesystems to the saved `/data` disk (`vm.sync()`), and where that disk is: `backend`, `savedBytes`, `oldCopyBytes` (the IndexedDB copy still kept after its move to OPFS), the browser's storage quota.
 - `probeGuest()` / `killProcess(pid, signal?)` — inspect live guest OS RAM, uptime, mounts (`df`), processes (`ps`), and installed toolchains, or send `SIGTERM`/`SIGKILL` to a process (PID > 1).
-- `routeToCockpit(target)` — 1-click route Linux OBC onto `"ranger"` (MFD slot 2), `"f35"` (PCD), or `"a320"` (Captain MCDU + Lower ECAM).
+- `routeToCockpit(target?)` — put the computer on a display of a craft's cockpit: `"craft"` (the default: the one flown), `"ranger"` /
+  `"lander"` / `"endurance"` (MFD slot 2), `"shuttle"` (display C2), `"f35"` (PCD), `"a320"` (Captain MCDU + Lower ECAM), `"h145"` (its
+  middle display), `"ec130"` (its navigator). `{ ok, msg }`; the Shuttle and the helicopters must be flown, a drone has no cockpit: said so.
+- `cockpitKey("boot" | "tui" | "fb")` — a key of a cockpit display's computer page: started (or resumed), the flown craft's console, its picture.
+- `craft()` — the flown craft as the guest reads it (`/obc/craft.json`, `src/obc/craft.ts`): its name, kind, programs, and orders
+  (`id`, `says`, and `value: { min, max, unit }` for those that take a number); `null` without one.
+- `order(id, value?)` — an order of the flown craft, as a program of the guest gives it (`obc-craft do <id> [number]`): resolves to
+  `{ ok, msg }`. Refused with no craft flown, on foot, spectating, and after Backspace until the pilot types in the terminal or starts a program.
 - `screenCapture()` — the 3D cockpit screen that holds the keyboard and mouse now (`src/obc/screen-capture.ts`), or `null`:
   `{ id, label, kind: "obc" | "mcdu", side?, slot? }` (ids `"f35:pcd:obc"`, `"a320:lecam:obc"`, `"a320:mcdu<side>"` — or
   `"a320:mcdu<side>:obc"` on its OBC page, of kind `"obc"` —, `"cabin:slot<n>:obc"` for a Ranger/Lander/Endurance MFD). A captured OBC whose Linux is not ready yet (no `/dev/fb0` drawn either) does not take the keys:

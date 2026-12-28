@@ -42,6 +42,10 @@ export function activityOf(c: Pick<CameraController, "piloting" | "spectating" |
   return c.piloting ? "flight" : "free";
 }
 
+/** Whether the aircraft's autopilot flies it, or will at the end of its automatic take-off. */
+const apFlies = (c: CameraController): boolean =>
+  fleet.active === "a320" ? !!c.a320Fmgc?.ap : !!c.rwyRun || c.jetModes.alt !== null || c.jetModes.hdg !== null;
+
 const R2D = 180 / Math.PI;
 const fin = (x: unknown, d = 0): number => (typeof x === "number" && Number.isFinite(x) ? x : d);
 
@@ -89,7 +93,8 @@ export function createSimObcAdapter(d: SimObcDeps): ObcHostAdapter {
     if (why) return { ok: false, msg: why };
     try {
       const r = await tool.run(chk.args, new AbortController().signal);
-      return { ok: true, msg: answerOf(r) };
+      // (an autopilot asked for that the aircraft refused — too low, just off the ground —: its words, and no for an answer)
+      return { ok: !(call.tool === "jet_autopilot" && call.args?.ap === true && !apFlies(d.camera)), msg: answerOf(r) };
     } catch (e) {
       return { ok: false, msg: e instanceof Error ? e.message : String(e) };
     }

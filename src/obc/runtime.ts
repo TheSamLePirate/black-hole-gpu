@@ -10,12 +10,13 @@
 
 import type { DisplayMode, WorkerKernel, KernelSnapshot, Pty, SoundChunk } from "unkernel/web";
 import type { VesselId } from "../vessels";
+import { t } from "../i18n";
 import { store } from "../util/storage";
 import { startObcVsockServer, wireObcMountFs, type ObcHostAdapter, type ObcMountHandle, type ObcVsockHandle } from "./bridge";
 import { type FbFrameSource, FbPuller } from "./fb-pull";
 import { type AttachedDisk, attachDisk, forgetDisk } from "./disk";
 import { craftOf, craftSheet } from "./craft";
-import { distroUrl } from "./distro-url";
+import { distroUrl, sameRelease } from "./distro-url";
 import type { ObcDrawSource } from "./fb-renderer";
 import { createObcHostCommands } from "./host-commands";
 import { kernelLoaded, type KernelModule, loadKernelModule } from "./load-kernel";
@@ -577,13 +578,17 @@ export class ObcRuntime {
     this.emitState();
 
     try {
+      const base = new URL("./", location.href);
+      // (a page left open while the site changed: its code and the new kernel do not start together — said before anything is fetched
+      // or the disk touched, not « the kernel exited »)
+      if (!(await sameRelease(base)))
+        throw new Error(t("A new version of the game is online: reload the page to start the on-board computer"));
       const mod = await loadKernelModule();
       const support = await mod.checkSupport();
       if (!support.ok) {
         throw new Error(`Browser missing JSPI/WASM support: ${support.problems.join("; ")}`);
       }
 
-      const base = new URL("./", location.href);
       const loadRustBinary = async (): Promise<Uint8Array | null> => {
         try {
           const r = await fetch(new URL("obc/obc-rs", base).toString());
@@ -645,6 +650,7 @@ export class ObcRuntime {
 
       // (its release in its address: kept by the browser's cache from one start to the next, a new one asked for afresh)
       const kernelUrl = new URL(`obc/unkernel.wasm?v=${UNKERNEL_RELEASE}`, base).toString();
+
       const distro = await distroUrl(cfg.distro === "debian" ? "debian" : "alpine", base);
       let lastPct = -1;
 

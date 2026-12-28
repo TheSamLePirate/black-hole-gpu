@@ -205,7 +205,7 @@ function drawGps(x: Ctx, d: Data130) {
   line(x, C.line, 3, L, 0, L, GH);
   if (g.page === "OBC") {
     const { x: l, y, w, h } = OBC_ON_GPS;
-    drawObcSurface(x, obc.drawSource(), l, y, w, h, "a320");
+    drawObcSurface(x, obc.drawSource(), l, y, w, h, "a320", { hint: "CDI: ORDERS · RNG: PICTURE" });
     return;
   }
   if (g.page === "MAP") {

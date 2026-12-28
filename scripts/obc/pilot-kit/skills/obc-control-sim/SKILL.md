@@ -33,5 +33,5 @@ Use this skill whenever asked to fly a craft, set up a mission or approach, insp
 ## Verification Discipline
 - Always verify state transitions by reading back `/obc/telemetry.json` or `bh get ...` (remember: `__bh.camera.attitudeNow()` is in **radians**, while `/obc/telemetry.json` is in **degrees**!).
 - Never confuse WGS84 ellipsoid height, MSL altitude, and AGL (`height_over_ground_m`).
-- What only the pilot may ask is refused from here: a saved game loaded or deleted, a room joined, TARS's memory, a source downloaded, the settings of this very machine (tool `obc`).
+- What only the pilot may ask is refused from here: a saved game loaded or deleted, a room opened, joined or left, TARS's memory and settings, a source downloaded, the settings of this very machine (tool `obc`).
 - When switching cockpits or camera mounts (`bh set settings.shipMount '"cockpit"'`), call `bh call refresh '[]'` so the renderer applies immediately.
