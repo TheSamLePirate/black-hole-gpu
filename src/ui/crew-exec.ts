@@ -41,7 +41,7 @@ import { M_SECONDS } from "../units";
 import { unitsFor } from "./unitsys";
 import { LPD } from "../controller/lowthrust";
 import { obc } from "../obc/runtime";
-import { readResult, REFUSED } from "./crew-answer";
+import { readResult, REFUSED, saidIn } from "./crew-answer";
 import { crewHeli, HELI_RUN } from "./crew-exec-heli";
 
 export interface CrewExecDeps {
@@ -585,7 +585,7 @@ export class CrewExec {
           to: from,
           act,
           ok,
-          msg: translateTo(msg, lang).slice(0, 200),
+          msg: saidIn(msg, lang).slice(0, 200),
           what,
           ...(data ? { data } : {}),
           ...(p.ok ? { args } : {}),

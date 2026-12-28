@@ -163,10 +163,8 @@ export function heliCards(p: Pen, sc: Scene, h: InstrumentHeli): Card[] {
           ? `→ ${h.go.name || L("point", "point")} · ${u.fDist(h.go.dist)}${h.go.land ? L(" · se pose", " · lands") : ""}`
           : h.tour
             ? `↻ ${h.tour.name || L("point", "point")} · ${u.fDist(h.tour.r)}`
-            : h.search
-              ? L("RECHERCHE EN CARRÉ", "SQUARE SEARCH")
-              : L("AUCUNE DESTINATION", "NO DESTINATION");
-        p.text(t.slice(0, 44), q.x + 14, q.y + 140, { col: h.go || h.tour || h.search ? C.magenta : C.dim, size: 11, weight: 700 });
+            : L("AUCUNE DESTINATION", "NO DESTINATION");
+        p.text(t.slice(0, 44), q.x + 14, q.y + 140, { col: h.go || h.tour ? C.magenta : C.dim, size: 11, weight: 700 });
       },
     },
     {
@@ -257,7 +255,8 @@ export function heliFma(sc: Scene, h: InstrumentHeli): [string, string, string][
   const u = sc.u,
     A = h.ap,
     H = h.holds;
-  const own = h.go || h.tour || h.search;
+  // (flown somewhere by itself; `search` is its light — « NAV » was said of it before 28 Dec 2026)
+  const own = h.go || h.tour;
   const on = (t: string | null): [string, string] => (t ? [t, C.green] : ["—", C.dim]);
   // (the stick let go at its speed keeps it: the pilot's own display says so, ui/hud/helihud.ts)
   const moving = h.mode === "gtc" && !h.onGround && !own && Math.hypot(h.ahead, h.right) > 5;
