@@ -142,20 +142,22 @@ describe.skipIf(!E2E)("an A320 engine fire handled from a crew tablet", () => {
     await app.stepDone("STATUS affiché");
   }, 360_000);
 
-  test("its pedestal: the speed brake, the ground spoilers, the autobrake from the tablet, lit as the pilot's", async () => {
+  test("its pedestal: the speed brake, the autobrake from the tablet, lit as the pilot's", async () => {
     const at = (group: string, k: number) => `#view-controls [aria-label="${group}"] button:nth-of-type(${k})`;
     const lit = (sel: string) => F.w(`document.querySelector('${sel}')?.getAttribute("aria-pressed") === "true"`);
     const c = "__bh.camera";
     for (const [group, k, so] of [
       ["Aérofreins", 2, `${c}.airBrake === 0.5`],
       ["Aérofreins", 1, `${c}.airBrake === 0`],
-      ["Spoilers sol", 1, `${c}.groundSpoilers === true`],
       ["Autofrein", 3, `${c}.a320.autobrake === 2`],
     ] as const) {
       const r = await F.order(at(group, k));
       console.log(`  ${r.ok ? "✓" : "✗"} ${r.what} — ${r.msg}`);
       expect([group, k, r.ok, await app.js<boolean>(so)]).toEqual([group, k, true, true]);
       await app.waitFor(lit(at(group, k)), 8000);
+      // (held by the game, not only written: still so a second later)
+      await Bun.sleep(1000);
+      expect([group, k, await app.js<boolean>(so)]).toEqual([group, k, true]);
     }
     // (MAX: the rejected take-off's — refused in the air, in words)
     const max = await F.order(at("Autofrein", 4));

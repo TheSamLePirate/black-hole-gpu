@@ -363,9 +363,11 @@ salle (« Brand · FIDO ») et la console vaisseau s'ouvre sur la vue de son pos
 
 Preuve : `tests/crew-press.test.ts`, les deux défauts injectés.
 
-Trois autres règles des panneaux (`src/crew/craft/host.ts`) :
+Quatre autres règles des panneaux (`src/crew/craft/host.ts`) :
 
 - **un bouton sans objet n'est pas montré** (`Shown`) : pas de compte à rebours sans pas de tir, rien à quitter sans course ni exercice ;
+- **un menu de la carte n'offre que ce que l'appareil peut recevoir** : un hélicoptère qui touche un aérodrome ou un navire peut y aller, un
+  avion y choisit une approche, un drone n'a pas de plan de vol ;
 - **ce que le jeu du pilote dit sur demande est à un seul appareil** (`ToldDesk`) : au changement d'appareil, les listes de l'ancien
   disparaissent et une réponse tardive n'est pas prise pour la sienne (`tests/crew-told.test.ts`) ;
 - **une boîte qui défile le montre** par un « ⌄ » en bas.
@@ -467,8 +469,8 @@ Décision de Sam : « tout sauf le manche ». Sous le panneau d'autopilote, un b
   au-dessus de 128 m/s, et dite refusée) ;
 - **sur l'A320** : les crans **IDLE, CL, FLX/MCT, TOGA**.
 
-**Le pylône de l'A320** (28 déc. 2026, vue Systèmes, `src/net/crewcmd-a320.ts`, bloc `a32`) : volets 0, 1, 2, 3, FULL, aérofreins, spoilers
-sol armés, autofrein (MAX au sol seulement, comme au cockpit), frein de parc, inverseurs. Chaque bouton est allumé comme le levier du pilote.
+**Le pylône de l'A320** (28 déc. 2026, vue Systèmes, `src/net/crewcmd-a320.ts`, bloc `a32`) : volets 0, 1, 2, 3, FULL, aérofreins, autofrein (MAX au sol seulement, comme au cockpit), frein de parc, inverseurs. Chaque bouton est allumé comme le levier du pilote.
+Pas d'armement des spoilers sol : le jeu les sort seul au toucher et ne garde aucun levier armé en vol.
 
 Bouger la manette coupe l'A/THR, comme la main du pilote. Le train, les volets et l'aérofrein étaient déjà sur la tablette. Il n'y a
 pas de trims : les commandes de vol électriques des deux avions trimment seules.

@@ -675,10 +675,7 @@ function controls() {
           ["½", "a32.speedBrake", { pos: 0.5 }, () => A()?.brake === 0.5],
           [L("Pleins", "Full"), "a32.speedBrake", { pos: 1 }, () => A()?.brake === 1],
         ]),
-        actGroup(L("Spoilers sol", "Ground spoilers"), [
-          [L("Armés", "Armed"), "a32.spoilers", { arm: true }, () => A()?.armed === true],
-          [L("Non", "Off"), "a32.spoilers", { arm: false }, () => A()?.armed === false],
-        ]),
+        // (no ground spoilers' arming: the game puts them out by itself at the touchdown, and holds no such lever in the air)
         actGroup(
           L("Autofrein", "Autobrake"),
           A320_AUTOBRAKE.map((n, k) => [n, "a32.autobrake", { at: k }, () => A()?.auto === k]),
@@ -914,12 +911,17 @@ function setProfile(p: CrewProfile) {
   if (p === "space") void parts.want("space");
   if (partId) void parts.want(partId);
   deck.setCraft(p === "jet", craft?.id ?? "");
+  views.approaches = p === "jet" || p === "space";
   syncBadge();
   $("views").replaceChildren();
   // (CK1 — an aircraft: the post's own views, in its order)
   const list = p === "jet" ? postViews(station.id, craftViews(p, craft)) : craftViews(p, craft);
   for (const view of list) {
-    const b = button("", () => setView(view));
+    const b = button("", () => {
+      // (the craft just changed: its own strip first — a view it has not is not opened)
+      syncCraft();
+      if ($("views").querySelector(`[data-view=${view}]`)) setView(view);
+    });
     b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[view]}</svg><span>${viewName(view)}</span>`;
     b.dataset.view = view;
     $("views").append(b);
@@ -3028,6 +3030,11 @@ const fleetButton = (text: string, args: Record<string, unknown>, id?: string) =
       fleetAsked = 0;
     }
   });
+/** whether the pilot's craft takes this order at all (its families told): one it never takes is not offered in a menu */
+const takes = (act: Act) => {
+  const fam = snapNow()?.caps?.fam;
+  return !fam || fam.includes(ACTS[act].fam);
+};
 views.onGround = (at, x, y) => {
   const snap = snapNow();
   // (the Ground view of a spacecraft: the landing point designated where the finger touched — the LPD)
@@ -3054,6 +3061,7 @@ views.onGround = (at, x, y) => {
   views.request();
   // (a helicopter: it goes there by itself, lands there, goes round it — its autopilot's own flight)
   const heli = profile === "heli";
+  const plans = takes("nav.add");
   menu(x, y, L("Point choisi", "Point chosen"), `${where(p)} · ${fromCraft(p)}`, [
     ...(heli
       ? [
@@ -3068,7 +3076,8 @@ views.onGround = (at, x, y) => {
           ),
         ]
       : []),
-    ...(heli
+    // (a drone, a pilot on foot: no flight plan — the place and its distance alone)
+    ...(heli || !plans
       ? []
       : [
           chainButton(
@@ -3087,7 +3096,9 @@ views.onGround = (at, x, y) => {
             "ctx-direct-here",
           ),
         ]),
-    actButton(L("Ajouter à la fin du plan", "Add at the plan's end"), "nav.add", p, "ctx-append", (ok) => ok && closeMenu()),
+    ...(plans
+      ? [actButton(L("Ajouter à la fin du plan", "Add at the plan's end"), "nav.add", p, "ctx-append", (ok) => ok && closeMenu())]
+      : []),
     // (CK4: a fleet member sent there — its goto, then an orbit over it)
     ...fleetNow().map((m) =>
       fleetButton(
@@ -3191,11 +3202,14 @@ views.onContact = (id, x = stage.clientWidth / 2, y = stage.clientHeight / 2) =>
   menu(x, y, name, info, [
     ...fleetItems,
     // (designated to the pilot: selected on all his screens — PLAN-RADAR-AAA RD9)
-    ...(sp
+    ...(profile === "heli" && !air && t && Number.isFinite(t.lat) && Number.isFinite(t.lon)
+      ? [actButton(L("Y aller", "Go there"), "heli.go", { lat: t.lat, lon: t.lon }, "ctx-heli-go", (ok) => ok && closeMenu())]
+      : []),
+    ...(sp || !takes("wp.designate")
       ? []
       : [actButton(L("Désigner au pilote", "Designate to the pilot"), "wp.designate", { id }, "ctx-designate", (ok) => ok && closeMenu())]),
-    actButton(L("Cibler", "Target"), "nav.target", { name, id }, "ctx-target", (ok) => ok && closeMenu()),
-    ...(air
+    ...(takes("nav.target") ? [actButton(L("Cibler", "Target"), "nav.target", { name, id }, "ctx-target", (ok) => ok && closeMenu())] : []),
+    ...(air && takes("ap.traffic")
       ? [
           actButton(
             L("Intercepter", "Intercept"),
@@ -3211,7 +3225,9 @@ views.onContact = (id, x = stage.clientWidth / 2, y = stage.clientHeight / 2) =>
             "ctx-join",
             (ok) => ok && closeMenu(),
           ),
-          actButton(L("Verrouiller", "Lock"), "wp.lock", { target: name, id }, "ctx-lock", (ok) => ok && closeMenu()),
+          ...(takes("wp.lock")
+            ? [actButton(L("Verrouiller", "Lock"), "wp.lock", { target: name, id }, "ctx-lock", (ok) => ok && closeMenu())]
+            : []),
         ]
       : []),
   ]);
@@ -3234,9 +3250,8 @@ setInterval(() => {
 }, 250);
 // (another craft in the pilot's figures: its console at once, not at the next beat — a tab touched meanwhile was the craft left's, its view
 // lost when the strip changed; seen by the e2e, 28 Dec 2026)
-net.on("event", ({ from, ev }) => {
-  if (ev.kind === "instruments" && from === model.selected && keyOf(snapNow()?.craft) !== craftKey) refresh();
-});
+const syncCraft = () => void (craftKey !== "#" && keyOf(snapNow()?.craft) !== craftKey && refresh());
+net.on("event", ({ ev }) => void (ev.kind === "instruments" && syncCraft()));
 // ---- the console's language (docs/CREW.md): chosen in its header or its lobby, the browser's by default; every text
 // redrawn at once — the page's own, the views' names, the tiles, the panels, the MCP, the journal
 const langButton = $("lang-button"),
@@ -3286,7 +3301,7 @@ Object.assign(window, {
     commands,
     deck,
     join,
-    setView,
+    setView: (v: CrewView) => (syncCraft(), setView(v)),
     lang,
     setLang,
     // (CK1 — the post, the flight's phase seen, whether the view follows it)

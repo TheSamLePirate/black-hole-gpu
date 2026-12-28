@@ -362,7 +362,11 @@ export class CrewViews {
         if (row) this.onWp(row.wp!, x, y);
         else if (near?.slot !== undefined) this.onSelect(near.slot);
         else if (near?.contact) this.onContact(near.contact, x, y);
-        else if (near?.field)
+        else if (near?.field && !this.approaches) {
+          // (a craft that flies no approach — a helicopter's —: the field is a place to go to)
+          const at = this.unproject?.(near.point[0], near.point[1]);
+          if (at) this.onGround(at, x, y);
+        } else if (near?.field)
           this.onApproach({
             field: near.field,
             ...(near.approach ? { approach: near.approach } : {}),
@@ -565,6 +569,8 @@ export class CrewViews {
   private easing = false;
   /** the followed craft's own part of the console (main.ts: null until it is loaded) */
   part: CraftPart | null = null;
+  /** an airfield touched is an approach to select (an aeroplane's, a craft that glides) */
+  approaches = true;
   /** a spacecraft's views (craft/space.ts; null: not here) */
   space: SpaceViews | null = null;
   /** the system's map (craft/sysmap.ts; null: not here) */

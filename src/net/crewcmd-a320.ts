@@ -1,5 +1,5 @@
 // The A320's levers of the centre pedestal at the crew's (docs/PLAN-CREW-TOUS-APPAREILS.md L5): what its first officer sets on the captain's
-// call — the flaps by their five notches, the speed brake, the ground spoilers armed, the autobrake, the parking brake, the reversers —, the
+// call — the flaps by their five notches, the speed brake, the autobrake, the parking brake, the reversers —, the
 // cockpit's own levers (src/a320/deckgame.ts, its wheel). Its thrust levers are the CK5's (« fly.lever »), its FCU the CK2's (« ap.fcu »).
 import type { ActSpec } from "./crewcmd";
 
@@ -22,12 +22,6 @@ export const A320_ACTS = {
       Number(a.pos) === 0
         ? W("aérofreins rentrés", "speed brake in")
         : W(`aérofreins ${Math.round(Number(a.pos) * 100)} %`, `speed brake ${Math.round(Number(a.pos) * 100)} %`),
-  },
-  "a32.spoilers": {
-    fam: "a320",
-    params: { arm: BOOL },
-    required: ["arm"],
-    say: (a) => (a.arm ? W("spoilers sol armés", "ground spoilers armed") : W("spoilers sol désarmés", "ground spoilers disarmed")),
   },
   "a32.autobrake": {
     fam: "a320",
