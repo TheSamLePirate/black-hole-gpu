@@ -106,3 +106,5 @@ de la salle entré comme spectateur ne vole rien, la console ne le suit pas. Un 
   sur le vrai contrôleur (neuf scènes). Son premier passage vert ne prouvait rien : les ordres partaient trop vite et étaient refusés. Il dit
   désormais combien sont faits, et exige les trois quarts. Réparé, il a trouvé dix défauts ; les drones pressés deux fois de suite, un de plus
   (un mode « ✓ » que la démonstration reprenait aussitôt). Tous corrigés. 1 600 appuis en 17 s.
+  La vue Commande est prouvée par `tests/crew-command.test.ts` : 874 valeurs envoyées par ses pages, toutes acceptées par le vérificateur du
+  pilote. Deux dettes de la carte des preuves en moins (`crew/command.ts`, `crew/commands.ts`).

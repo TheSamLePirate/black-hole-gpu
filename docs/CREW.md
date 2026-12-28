@@ -663,7 +663,8 @@ alarmes) ; `bun run e2e crew-all-craft` les fait défiler dans une vraie salle, 
 téléphone. `bun test tests/crew-heli.test.ts` donne les ordres d'un hélicoptère au vrai contrôleur et juge leur effet ; `bun run e2e crew-heli`
 les passe avec les vrais boutons ; `bun run e2e crew-parts` sert la console comme le site (racine, sous-dossier, réseau coupé, site mis
 à jour pendant qu'elle est ouverte). Navette : `tests/crew-shuttle.test.ts` et `crew-shuttle` ; drones et à pied :
-`tests/crew-local.test.ts` et `crew-local` ; École : `tests/crew-school.test.ts`, `tests/exercises.test.ts` et `crew-school`. `bun test tests/crew-actions.test.ts` vérifie le contrat des ordres, la cadence, qu'aucun acte ne pilote, les
+`tests/crew-local.test.ts` et `crew-local` ; École : `tests/crew-school.test.ts`, `tests/exercises.test.ts` et `crew-school` ; vue Commande : `tests/crew-command.test.ts`, chaque valeur
+que ses formulaires et ses réglages peuvent envoyer, contre le vérificateur du pilote. `bun test tests/crew-actions.test.ts` vérifie le contrat des ordres, la cadence, qu'aucun acte ne pilote, les
 refus de l'exécuteur et le problème direct de WGS84. `bun run e2e crew-actions` (ou sur le mini :
 `bun scripts/remote.ts run -- E2E=1 bun test tests/e2e/crew-actions.e2e.test.ts --timeout 600000`) pilote le vrai
 simulateur depuis la console dans un cadre de la même page : configuration, verrou, plan de vol, MCP, ordinateur
