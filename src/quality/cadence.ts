@@ -6,6 +6,9 @@
 // The game cannot read the chip's temperature. It reads its clock instead: a pass whose work never changes from one image to the next
 // (post.wgsl taau, over the canvas) takes longer only when the chip slows down — 1.17 ms at full speed, 1.29 to 1.42 as the cut begins,
 // 3.52 in it (24 Dec 2026, four flights) —, where the image's own time also grows with what is in view.
+// Under a light view, at 60 too, a cool chip slows its clock by itself (40 to 70 % of it with the Shuttle in orbit, 28 Dec 2026): the pass
+// says something only once the image is late — read afresh from there — and only while it runs: at the canvas's own size it does not, and
+// its last time, kept, passed for heat at the first heavy view — a cool M1 Max held at 30 by the station, Hubble and the launch pad.
 // At 30 the chip slows its clock by itself, having less to do: the pass says nothing of the heat then. So the return is a try, after a
 // hold; a try that fails at once makes the next hold twice as long.
 //
@@ -36,6 +39,8 @@ export const CADENCE = {
   /** the fixed pass's times averaged (the browser rounds each to 0.1 ms), and how many before they count */
   window: 16,
   least: 8,
+  /** a time of it older than this says nothing any more [ms] (one image in eight is timed: 270 ms at 30) */
+  staleMs: 1500,
 } as const;
 
 export interface CadenceFrame {
@@ -63,6 +68,8 @@ export class HeatCadence {
   private image = 0;
   private samples: number[] = [];
   private key = "";
+  private timedAt = -Infinity;
+  private late = false;
   private best = new Map<string, number>();
   private slowSince: number | null = null;
   private stuckSince: number | null = null;
@@ -105,6 +112,10 @@ export class HeatCadence {
       return CADENCE.full;
     }
     if (f.imageMs !== null) this.image = this.image ? 0.9 * this.image + 0.1 * f.imageMs : f.imageMs;
+    // (late from now on: the clock of a chip that had little to do is not this one's)
+    const late = this.image > (1000 / CADENCE.full) * CADENCE.late;
+    if ((late && !this.late) || f.now - this.timedAt > CADENCE.staleMs) this.samples = [];
+    this.late = late;
     if (f.clock) {
       if (f.clock.key !== this.key) {
         this.key = f.clock.key;
@@ -112,10 +123,11 @@ export class HeatCadence {
         this.slowSince = null;
       }
       this.samples.push(f.clock.ms);
+      this.timedAt = f.now;
       if (this.samples.length > CADENCE.window) this.samples.shift();
       if (this.samples.length >= CADENCE.least) this.best.set(this.key, Math.min(this.best.get(this.key) ?? Infinity, this.mean()));
     }
-    const slow = (this.slowness ?? 1) > CADENCE.slowClock && this.image > (1000 / CADENCE.full) * CADENCE.late;
+    const slow = (this.slowness ?? 1) > CADENCE.slowClock && late;
     this.slowSince = slow ? (this.slowSince ?? f.now) : null;
     this.stuckSince = this.image > CADENCE.stuckMs ? (this.stuckSince ?? f.now) : null;
     const sure =

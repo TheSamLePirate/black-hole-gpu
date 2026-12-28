@@ -1175,7 +1175,8 @@ automatic mode the profile's budget unless `realtimeBudget` was changed by hand)
 `cadence` (24 Dec 2026 — `src/quality/cadence.ts`): the « Auto » frame rate cap of a class capped at 60 (the M1 Max) turned to a steady
 30 while the chip is too hot to follow: `eased` (the 30 in force), `times` (how many times this session), `forS` (seconds in the cadence
 in force), `holdS` (how long the 30 is held before 60 is tried: 90 s, doubled up to 600 s while the tries fail within a minute),
-`slowness` (the fixed upsampling pass over its best time: 1 the chip at full speed, 1.15 the threshold, null unknown). The player's own
+`slowness` (the fixed upsampling pass over its best time: 1 the chip at full speed, 1.15 the threshold, null unknown — read only once the image is late and while the pass runs (28 Dec 2026): a cool chip slows its
+clock by itself under a light view). The player's own
 30, 60 or 120 wins over it.
 *Used in:* `machine.e2e.test.ts`.
 

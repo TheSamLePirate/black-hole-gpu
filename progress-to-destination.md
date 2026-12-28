@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 00:05 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 01:15 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -352,6 +352,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 01:15 UTC — 60 images/s près de l'ISS et de Hubble : la règle « machine chaude » se trompait (§8)
+
+- Contribution à la destination : les 60 images/s du M1 Max (§8), pour tout le jeu.
+- Diagnostic : la règle du 24 décembre (30 images régulières quand la puce ralentit) lit la vitesse de la puce sur une passe fixe. Or une puce froide ralentit d'elle-même
+  quand la vue est légère, et cette mesure restait en mémoire quand la passe ne tournait plus : la première vue plus lourde passait à 30 images/s pour 90 s au moins.
+- Réalisé : `src/quality/cadence.ts` relit la vitesse de la puce à partir du moment où l'image est en retard, et oublie une mesure de plus de 1,5 s.
+- Preuves (mesuré, M1 Max, `probes/shuttle-rate`) : ISS au poste arrière et Hubble 30 → 60 images/s, ISS dehors 56 → 60, orbite 60 ; `tests/cadence.test.ts` (l'ancien
+  code échoue ; les vols du 24 décembre et une puce qui chauffe passent toujours à 30).
+- Limites / transitions restantes : le pas de tir est à 50 images/s à froid, 30 une fois la puce vraiment chaude ; la navette et le pas n'y pèsent que 2,2 ms sur 25,4, le décor
+  5,7, le sol et la mer l'essentiel : c'est le chantier du sol (§8), pas celui de la navette. kerr-mini non remesuré (la règle ne vaut que pour une limite à 60).
 
 ### 2026-12-28 00:05 UTC — F-35 : le puits de la soufflante ne sort plus du fuselage ; plan navette et hélicoptères terminé (§19)
 
