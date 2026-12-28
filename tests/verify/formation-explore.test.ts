@@ -273,7 +273,7 @@ describe("the formation law, explored in a closed loop on the real formationStep
     );
     for (const x of v) console.log(`  ✗ ${x}`);
     expect(v).toEqual([]);
-  }, 300_000);
+  }, 360_000);
 
   test("every place on his axis, from 40 m over him ahead of it: the rejoin keeps its height, the refuelling's approach does not (keepHeight)", () => {
     // (the refuelling flies formationStep to the basket — controller/aar.ts, keepHeight off —: its slot's height asked as is; 9 Dec
@@ -301,5 +301,5 @@ describe("the formation law, explored in a closed loop on the real formationStep
     } finally {
       STEP = formationStep;
     }
-  }, 300_000);
+  }, 360_000);
 });

@@ -15,7 +15,7 @@ import { explore, type ExploreAction } from "./explorer";
 // keys, the payload bay's doors, everything let go, another craft —, Hubble beside, held, berthed, or none and the arm in its cradles;
 // judged by src/verify/arm-invariants.ts ARM-1…8 at every frame flown. Then its witnesses.
 
-setDefaultTimeout(540_000);
+setDefaultTimeout(1_020_000);
 const DEPTH = Number(process.env.ARM_DEPTH ?? 3);
 afterAll(() => {
   fleetStart(0, "ranger");

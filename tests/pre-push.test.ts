@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parsePushLines, redRuns, revisionsToCheck } from "../scripts/pre-push";
+import { parsePushLines, redRuns, staleTimes, revisionsToCheck } from "../scripts/pre-push";
 
 // The pre-push gate (audit 2026-11-10, QA-01) reads git's pre-push lines: each pushed revision checked once, a
 // deletion skipped, a new branch's binaries counted from origin/main.
@@ -55,4 +55,10 @@ test("a workflow left red on main is said, with its age and its run; a green one
   expect(said[0]).toEndWith("--log-failed 2");
   expect(redRuns([run("Proofs", "failure", 0, "08:00")], now)[0]).toContain("THE PROOFS ARE RED");
   expect(redRuns([], now)).toEqual([]);
+});
+
+test("the tests' times said old past ten days, not before", () => {
+  const now = Date.parse("2026-12-28T12:00:00Z");
+  expect(staleTimes("2026-12-18T11:00:00Z", now)).toBeNull();
+  expect(staleTimes("2026-12-16T12:00:00Z", now)).toContain("12 days ago");
 });
