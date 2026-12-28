@@ -22,6 +22,8 @@ export interface Peer {
   set<T>(f: (run: Run) => T): T;
   /** until a condition of its own, `ms` at most (else thrown) */
   until(what: string, f: (run: Run) => boolean, ms: number): Promise<void>;
+  /** where its searchlight looks, on its craft's axes: left, up, ahead */
+  look: { searchWay: [number, number, number] };
   /** its frames' errors */
   errors: string[];
   close(): void;
@@ -59,6 +61,9 @@ export async function simPeer(o: {
   Object.defineProperty(R, "shipThrust", {
     get: () => ({ throttle: run.c.pilot.engineNow ?? run.c.pilot.throttle, boost: 1, force: [0, 0, 0], torque: [0, 0, 0] }),
   });
+  // (a helicopter's searchlight: ahead and down, as a page turns it — its renderer's)
+  const look = { searchWay: [0, -0.35, 0.94] as [number, number, number] };
+  Object.defineProperty(R, "searchWay", { get: () => look.searchWay });
   const errors: string[] = [];
   let last = performance.now();
   const timer = setInterval(() => {
@@ -77,7 +82,7 @@ export async function simPeer(o: {
     }
   }, 15);
   return {
-    ...{ run, net, ns, code, slot: net.room!.slot, errors },
+    ...{ run, net, ns, code, slot: net.room!.slot, errors, look },
     set: (f) => f(run),
     until: async (what, f, ms) => {
       const from = Date.now();

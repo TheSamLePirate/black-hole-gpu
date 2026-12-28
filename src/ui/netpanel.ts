@@ -452,6 +452,13 @@ export class NetPanel {
     return said;
   }
 
+  /** The same exercise proposed to every pilot of the room (TARS's). */
+  challenge(id: string) {
+    const said = this.session?.proposeChallenge(id) ?? t("Not in a room");
+    this.host.toast(said);
+    return said;
+  }
+
   /** Formation flight on another's craft (ui/netsession.ts formation), said. */
   formation(slot: number, o?: { side?: "right" | "left"; gap?: number; back?: number; up?: number }) {
     const said = this.session?.formation(slot, o) ?? t("Not in a room");

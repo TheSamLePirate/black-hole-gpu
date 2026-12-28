@@ -99,7 +99,7 @@ import { MAX_PHOTOS } from "./gis/lines-pass";
 import { photoFrame } from "./gis/photo";
 import { PhotoView } from "./ui/photo-view";
 import { gisTileRules } from "./gis/sw-rules";
-import { activeGisBody, bodyView as bodyViewOf, movingAt } from "./controller/netcraft";
+import { activeGisBody, bodyView as bodyViewOf, droneAirframeOf, movingAt } from "./controller/netcraft";
 import { runwaysHeldFor } from "./world/runways3d";
 import { azAltAt } from "./eclipse/earth-moon";
 import { LiveCapture } from "./ui/livecapture";
@@ -266,6 +266,7 @@ import { MenuPad } from "./ui/padnav";
 import { spaceWheel } from "./ui/spacewheel";
 import { SPACE_LESSONS, type SpaceLessonId, type SpaceStart } from "./game/spacecourse";
 import { SPACE_CHALLENGES, type SpaceChallengeId } from "./game/spacechallenges";
+import { heliChallenge, heliOfChallenge, refTitle } from "./net/roomboard";
 import { SPACE_MISSIONS, type SpaceMission, type SpaceMissionId, spaceMissionFromHash, spaceMissionToHash } from "./game/spacemissions";
 import { spaceChallengePanel } from "./ui/spacechallenges";
 import { type SpaceMissionHost, spaceMissionPanel } from "./ui/spacemissions";
@@ -6750,6 +6751,7 @@ async function main() {
         ...{ task: N.task && N.task.state === "flown" ? N.task.id : null, tasks: heliTasks() },
         vessels: (["h145", "ec130", "f35", "a320", "drone"] as const).map((id) => ({ id, name: VESSELS[id].name })),
         ...{ vessel: fleet.active, mapOpen: flightHud.mapView, room: !!netPanel.net?.room },
+        wings: netSession.leaders().map((p) => ({ ...p, on: netSession.formSlot() === p.slot })),
         ...{ spd: U.fSpd, len: U.fAlt },
       },
       {
@@ -6757,6 +6759,8 @@ async function main() {
         ap: (ask) => say(camera.heliAp(ask)),
         apOff: () => (camera.heliApOff(), say(t("Autopilot off"))),
         tour: (o) => say(camera.heliTour(o)),
+        wing: (slot) => say(netSession.formation(slot)),
+        propose: (id) => say(netSession.proposeChallenge(heliChallenge(id))),
         help: (m) => say(camera.heliHelp(m)),
         line: (a, kind) => say(camera.heliLine(a, kind)),
         arm: (on) => say(camera.heliSwitch("floats", on ? 1 : 0)),
@@ -8637,7 +8641,13 @@ async function main() {
       return R ? spaceMissionPlace(R) : t("No such mission");
     },
     // (a room challenge accepted — PLAN-VAISSEAUX N4: its start set up here)
-    spaceChallenge: (id) => spaceChallengePlace(id as SpaceChallengeId),
+    // (or a helicopter's exercise)
+    spaceChallenge: (id) => {
+      const task = heliOfChallenge(id);
+      if (!task) return spaceChallengePlace(id as SpaceChallengeId);
+      heliTaskGo(task);
+      return refTitle({ ref: `challenge:${id}`, title: id });
+    },
     // (another's order, his request — PLAN-VAISSEAUX N: a card to accept or refuse)
     ask: (text, answer, testid) => netAsk(text, answer, testid),
     // (the crew's orders: through the game's tools, called directly — docs/PLAN-CREW-ACTIONS.md)
@@ -11808,6 +11818,9 @@ async function main() {
       const placed = tools.placings;
       setTimeout(() => {
         if (tools.placings !== placed) return;
+        // (a helicopter, a drone set down again by its pilot — ⇧X, an exercise begun anew —: where they put it)
+        const heli = camera.flownHeli();
+        if (heli && !heli.lost) return;
         try {
           tools.lineUp();
           camera.airFlight.reset(fleet.active);
@@ -14201,7 +14214,8 @@ async function main() {
     if (flightHud.visible !== hudVisible) flightHud.show(hudVisible);
     droneOsd.show(droneFlown && !flightHud.mapView);
     // (DS7: the drone drawn as the one flown — its preset's model)
-    const droneAf = camera.droneRun?.flight.af;
+    const his = netSession.followed?.drone;
+    const droneAf = his ? droneAirframeOf(his) : camera.droneRun?.flight.af;
     if (droneAf) renderer.ship.setDroneAirframe(droneAf);
     if (droneOsd.shown) {
       const st = camera.droneOsdState();

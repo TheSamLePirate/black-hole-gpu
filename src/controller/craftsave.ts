@@ -78,6 +78,19 @@ const kgMap = (x: unknown) =>
   !Array.isArray(x) &&
   Object.entries(x as Record<string, unknown>).every(([k, v]) => VESSEL_IDS.includes(k as VesselId) && num(v) && v >= 0);
 
+type ShuttleSave = NonNullable<CraftSave["shuttle"]>;
+/** The flown Shuttle's own: its tanks, its valves, its engines, its autopilot, its systems, its bay, its arm. */
+export const captureShuttle = (c: CameraController): ShuttleSave => ({
+  kg: { ...fleet.shuttle.kg },
+  valves: { ...c.shuttleProp.valves },
+  engines: c.shuttleProp.engines,
+  arm: [c.shuttleProp.arm.left, c.shuttleProp.arm.right],
+  dap: structuredClone(c.shuttleProp.dap),
+  systems: structuredClone(c.orbiter.state),
+  bay: c.shuttleBay,
+  rms: structuredClone({ state: c.arm.state, free: c.arm.free }),
+});
+
 /** The craft's state now. */
 export function captureCraft(c: CameraController): CraftSave {
   const j = c.jetModes;
@@ -99,25 +112,12 @@ export function captureCraft(c: CameraController): CraftSave {
     skin: { ...c.airFlight.skin },
     approach: { ...c.approachSel },
     ...(a320State(c) ? { a320: a320State(c)! } : {}),
-    ...(fleet.active === "shuttle"
-      ? {
-          shuttle: {
-            kg: { ...fleet.shuttle.kg },
-            valves: { ...c.shuttleProp.valves },
-            engines: c.shuttleProp.engines,
-            arm: [c.shuttleProp.arm.left, c.shuttleProp.arm.right],
-            dap: structuredClone(c.shuttleProp.dap),
-            systems: structuredClone(c.orbiter.state),
-            bay: c.shuttleBay,
-            rms: structuredClone({ state: c.arm.state, free: c.arm.free }),
-          },
-        }
-      : {}),
+    ...(fleet.active === "shuttle" ? { shuttle: captureShuttle(c) } : {}),
   };
 }
 
 /** The Shuttle's propulsion read from a save: its tanks within their loads, its valves its own, its autopilot's buttons known. */
-function checkShuttle(x: NonNullable<CraftSave["shuttle"]>): boolean {
+export function checkShuttle(x: ShuttleSave): boolean {
   if (!x || typeof x !== "object" || !x.kg || !x.valves || !x.dap) return false;
   if (!TANKS.every((k) => num(x.kg[k]) && x.kg[k]! >= 0 && x.kg[k]! <= LOADS[k] + 1e-6)) return false;
   if (!Object.entries(x.valves).every(([k, v]) => VALVES.includes(k) && (v === 0 || v === 1))) return false;
@@ -177,6 +177,24 @@ export function checkCraft(x: unknown): CraftSave | null {
   return b;
 }
 
+/** The Shuttle's own as saved, or as another player hands it over; none: full, as a flight sets them. */
+export function restoreShuttle(c: CameraController, b?: ShuttleSave) {
+  fleet.shuttle = fullTanks();
+  const P = (c.shuttleProp = new ShuttleProp());
+  c.orbiter = new Orbiter();
+  if (b?.systems) c.orbiter.state = structuredClone(b.systems);
+  c.shuttleBay = b?.bay ?? false;
+  c.arm = new ShuttleArm();
+  if (b?.rms) Object.assign(c.arm, structuredClone(b.rms));
+  if (!b) return;
+  for (const k of TANKS) fleet.shuttle.kg[k] = b.kg[k]!;
+  P.valves = { ...b.valves };
+  P.inter = P.valves["rcs/crossfeed-left-rcs-valve-12"] === 1 && P.valves["rcs/tank-left-rcs-valve-12"] === 0;
+  P.engines = b.engines;
+  P.arm = { left: b.arm[0], right: b.arm[1] };
+  P.dap = { ...newDap(), ...structuredClone(b.dap) };
+}
+
 /** The craft as saved — after the load's new flight and its placing (which reset all of it). */
 export function restoreCraft(c: CameraController, b: CraftSave) {
   // (on its launch pad: set on it first — a placing, which resets the rest)
@@ -213,22 +231,7 @@ export function restoreCraft(c: CameraController, b: CraftSave) {
   c.approachGen++;
   // (the A320's systems from their saved state at their next creation — newFlight dropped them)
   c.a320StartLoad = b.a320 ?? null;
-  // (the Shuttle's tanks, valves, engines and autopilot; none saved: full, as the flight sets them)
-  fleet.shuttle = fullTanks();
-  const P = (c.shuttleProp = new ShuttleProp());
-  c.orbiter = new Orbiter();
-  if (b.shuttle?.systems) c.orbiter.state = structuredClone(b.shuttle.systems);
-  c.shuttleBay = b.shuttle?.bay ?? false;
-  c.arm = new ShuttleArm();
-  if (b.shuttle?.rms) Object.assign(c.arm, structuredClone(b.shuttle.rms));
-  if (b.shuttle) {
-    for (const k of TANKS) fleet.shuttle.kg[k] = b.shuttle.kg[k]!;
-    P.valves = { ...b.shuttle.valves };
-    P.inter = P.valves["rcs/crossfeed-left-rcs-valve-12"] === 1 && P.valves["rcs/tank-left-rcs-valve-12"] === 0;
-    P.engines = b.shuttle.engines;
-    P.arm = { left: b.shuttle.arm[0], right: b.shuttle.arm[1] };
-    P.dap = { ...newDap(), ...structuredClone(b.shuttle.dap) };
-  }
+  restoreShuttle(c, b.shuttle);
 }
 
 /** A craft's own configuration, kept for it while another is flown (audit FX-14: one set of gear, flaps, brakes, air brake

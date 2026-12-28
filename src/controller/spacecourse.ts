@@ -149,7 +149,8 @@ export function fixOf(c: CameraController, st: RangerStatus | null): Omit<SpaceF
     sas: P.sas,
     rcs: c.rcsMode ?? "rotate",
     auto: P.auto,
-    docked: !!c.docked || fleet.links.length > 0,
+    // (another player's craft docked to ours, or ours to theirs, too)
+    docked: !!c.docked || fleet.links.length > 0 || !!c.netDocked || !!c.netHosting,
     landed: !!(c.ourLanded || c.rolling),
     targetM: st?.target ? st.target.distKm * 1000 : null,
     nodes: c.plan.nodes.length,

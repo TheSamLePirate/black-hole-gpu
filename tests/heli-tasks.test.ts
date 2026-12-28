@@ -157,6 +157,8 @@ describe("the lessons, flown", () => {
     expect(heliTasks()[0]!.best).toBe(T().marks);
   });
   test("out, round and stop, by its autopilot", () => {
+    const told: unknown[] = [];
+    run.c.onHeliTaskDone = (...a) => told.push(a);
     begin("circuit");
     api.takeoff();
     until(30, () => step() === 2);
@@ -170,6 +172,8 @@ describe("the lessons, flown", () => {
       until(150, () => (land ? T().state !== "flown" : step() > k + (k === 2 ? 1 : 0)));
     }
     done(50);
+    // (its end told once, with its marks: the room's board)
+    expect(told).toEqual([["circuit", T().title, T().marks]]);
   });
   test("on the H: its pad stands there, its landing marked", () => {
     begin("pad");

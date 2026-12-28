@@ -176,6 +176,24 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     ],
   },
   {
+    // (28 Dec 2026, docs/PLAN-RESEAU-APPAREILS.md A4, A5)
+    file: "room-heli-explore.test.ts",
+    title: "Les hélicoptères en salle : la patrouille derrière un autre, sa vue suivie, son sauvetage montré, les départs (RHELI-1…6)",
+    lot: "A5",
+    guards: [
+      "src/ui/netsession.ts",
+      "src/net/",
+      "server/",
+      "src/heli/",
+      "src/controller/heliform.ts",
+      "src/controller/heliflight.ts",
+      "src/controller/helinet.ts",
+      "src/controller/helitask.ts",
+      "src/controller/netcraft.ts",
+      "src/verify/roomheli-invariants.ts",
+    ],
+  },
+  {
     file: "settings-parity.test.ts",
     title: "Les 405 réglages à leurs bornes : ce que l'UI règle, TARS le règle, et seulement cela (PAR-1…4)",
     lot: "V9",

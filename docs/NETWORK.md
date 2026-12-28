@@ -113,6 +113,22 @@ on kerr-mini, both on the autopilot's 3000 m, 090°, 220 m/s, logs side by side 
   while it climbs: not there, once in orbit;
 - nothing docks to its ring through doors that are shut: the pilot is told, the docking autopilot too.
 
+**Helicopters and drones in a room** (A3–A6, 28 Dec 2026):
+- **heard and seen by night**: another's rotor and turbines within 4 km, at their place, their pitch by the way it goes; every craft's own
+  lights — navigation, strobes, beacons, landing lights, a helicopter's searchlight — as their pilot has them, points of light within
+  15 km, their beams on the ground within 2.5 km;
+- **a rescue is seen by all**: the one waiting, their raft, the orange smoke, the lamp in the dark, the painted pad, the loads left on the
+  ground; the exercise's name in the pilot's tag; told again to who comes later;
+- **a helicopter on another's wing**: *Fly itself › Ana's wingman* on its wheel, or Formation in the room panel. It joins from up to 10 km,
+  keeps the first free place a rotor clear, stops with who it follows; up to 66 m/s, beyond you are told; the hand on the stick lets
+  go. Held within 2 m in a cruise, 5 m in a turn at 2°/s (`tests/heli-form.test.ts`, no wind). A drone, the Shuttle: refused, with why;
+- **Beside** in a helicopter: hovering or flying at their side, its lever where it balances; in a drone: set down on the ground there;
+- **Follow** shows the other's craft as they have it: a rotor turning, what hangs, a Shuttle's bay, arm and tank, their lights;
+- **a helicopter's exercise proposed to the room**: *School › Propose to the room* on its wheel, TARS's `room challenge`; the best mark
+  first on the Results tab. **The Shuttle's one landing** is a challenge too: 25 km up, 80 km from Edwards, the best graded landing wins;
+- **A visit to the Shuttle**, a co-op mission: one opens the payload bay and holds still, the other, put 150 m out in a Ranger, docks;
+- the Shuttle's controls handed over with its bay, its arm and what it holds, its tanks and its systems as they are.
+
 Not yet: another's Ranger gear (a uniform of the flown craft's).
 
 ## Matches (R3)
@@ -444,7 +460,8 @@ late (95 %: 27 ms), the others shown 60–75 ms late, the two pages' clocks with
 
 ## Tests
 
-End to end too: `tests/e2e/net-launch` and `net-shuttle` (the Space Shuttle seen by another: its launch, its bay, its docking — one page, the
+End to end too: `tests/e2e/net-heli` (a helicopter by night, its rescue), `net-follow` (on another's wing, in their view), `net-modes` (the
+exercises, the visit to the Shuttle), `tests/e2e/net-launch` and `net-shuttle` (the Space Shuttle seen by another: its launch, its bay, its docking — one page, the
 other player flown in Bun by `tests/e2e/lib/peer.ts`), `tests/e2e/net-fleet`, `net-share`, `net-crew`, `net-board`, `net-coop`, `net-time` (spacecraft
 together, PLAN-VAISSEAUX N1–N6), `tests/e2e/net-gargantua` (by Gargantua, through the wormhole), `tests/e2e/net-dock` (docking together, contacts, the persistent world), `tests/e2e/net-space` (in orbit together, the room's warp, targets), `tests/e2e/net-walk` (on foot together, a passenger's ride), `tests/e2e/net-moon` (on foot on the Moon, Beside on foot), `tests/e2e/net-formation` (two Macs in formation, the drift), `tests/e2e/net-formation-ap` (the formation's autopilot: rejoin, turn, speed-up, let go, from afar), `tests/e2e/net-flight` (two F-35s: seen 8 km off, on the radar, the direct link, Beside —
 formation, the same gap seen by both —, the afterburner seen). Unit: `tests/net-server-defence.test.ts` (the server's own defences: rooms per address, a flood, identity, roles,

@@ -1,6 +1,7 @@
 // PLAN-RESEAU-APPAREILS A1: the Space Shuttle in the room — its block on the wire (its bay, its surfaces, its stack, each engine, its
 // chute), an older page's sample read by this one and this one's read by an older page: neither says something false —, eased between
 // samples, drawn (its rig, its flames, what hangs under it), its arm's event read.
+import "../src/net/visuals";
 import { describe, expect, test } from "bun:test";
 import { type CraftSample, decodeCraft, emptyVisual, encodeCraft, SHUTTLE, SHUTTLE_ELEVON, type ShuttleVisual } from "../src/net/proto";
 import { RemoteTrack } from "../src/net/remote";

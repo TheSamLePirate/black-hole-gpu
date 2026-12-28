@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 19:13 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 20:42 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 et L2) ; les hélicoptères
@@ -33,7 +33,9 @@ s'y commandent, sauf le manche (décollage, trajet, treuil, crochet, turbines, s
 Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; suivent la
 télémétrie, les écrans et les programmes de chaque appareil. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
-A1 et A2) : la navette d'un autre joueur est vue comme elle est, et son lancement aussi ; une navette par pas de tir ; suivent les hélicoptères, le secours, le drone et les modes de salle. Coût en images par seconde non mesuré.
+A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
+allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs. Reste : écouter
+les sons, mesurer le coût en images par seconde.
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
 le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
@@ -23868,3 +23870,28 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : pas rejoué sur kerr-mini avec le correctif. Constaté au passage, non corrigé : manette à zéro, un drone appuyé contre un
   montant y reste collé à 2 m du sol.
 - **Suite** : aucune.
+
+### 2026-12-28 20:36 UTC — Réseau : la navette et les hélicoptères au complet dans une salle, A3 à A6 (`feat/reseau-a3a4`)
+
+- **Contribution à la destination** (§19 expérience complète) : jouer à plusieurs avec chaque appareil comme avec le F-35 ou le Ranger.
+- **Réalisé** ([plan et matrice](docs/PLAN-RESEAU-APPAREILS.md), [référence](docs/NETWORK.fr.md)) :
+  - A3 : le rotor d'un autre s'entend à sa place, à moins de 4 km ; ses feux et son projecteur se voient ; chaque appareil a sa propre
+    surface radar ([src/controller/netlamps.ts](src/controller/netlamps.ts)) ;
+  - A4 : le secours d'un joueur est vu de toute la salle, la personne, le radeau, la fumée, la lampe et l'aire ; il est redit à un
+    arrivant ([src/controller/helinet.ts](src/controller/helinet.ts)) ;
+  - A5 : la patrouille d'hélicoptères ([src/controller/heliform.ts](src/controller/heliform.ts)), l'appareil suivi montré avec sa soute, son
+    bras, sa charge et ses feux, la navette passée à un autre avec ses systèmes, « à côté » et « revenir » pour l'hélicoptère et le drone ;
+  - A6 : les exercices d'hélicoptère et l'atterrissage de la navette proposés à la salle et classés, la mission à deux « Une visite à la
+    navette ».
+- **Défauts trouvés par les e2e et corrigés** : la page a sa propre copie du protocole (`net.js`) et n'y voyait pas les blocs visuels, un test
+  la construit désormais ([tests/net-module.test.ts](tests/net-module.test.ts)) ; la lampe du secours ne clignotait pas aux dates d'avant l'heure
+  zéro ; un hélicoptère qui prenait sa place freinait d'abord ; l'aide à l'amarrage du vaisseau quitté restait affichée dans un hélicoptère
+  (RHELI-6) ; le bilan de la mission à deux était remplacé par celui du rôle. L'explorateur a trouvé une patrouille acceptée pendant qu'on
+  suivait la vue d'un autre : refusée.
+- **État de preuve** : e2e réels sur le M1 Max, captures regardées : `net-heli` 4/4, `net-follow` 3/3, `net-modes` 4/4, `net-shuttle` 4/4,
+  `net-launch` 5/5 ; sur kerr-mini : `net-heli` 4/4, `net-follow` 3/3, `net-modes` 4/4 ; `room-heli-explore` 26 états, 0 cause, RHELI-1 à 6 avec leurs témoins ; mutation
+  `roomheli` 16 sur 16 ; `check:tests` et `check:proofs` verts. [Planche](docs/progress/reseau-appareils/a3-a6.jpg).
+- **Limites** : sons vérifiés par leur niveau et leur place, pas écoutés à l'oreille ; coût en images par seconde non mesuré ; « revenir à mon
+  appareil » en hélicoptère et en drone, et les hélices d'un drone suivi, non vérifiés en jeu ; une navette laissée puis reprise repart avec sa
+  soute et ses systèmes à zéro ; pas de secours à deux équipages.
+- **Suite** : aucun lot ouvert dans ce plan.

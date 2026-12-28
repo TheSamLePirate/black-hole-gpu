@@ -44,6 +44,7 @@ import type { Settings } from "../settings";
 import type { Simulation } from "../sim";
 import type { CockpitScreens } from "../ui/cockpitscreens";
 import { alertsOf } from "../ui/hud/alerts";
+import { F_LIGHTS } from "../net/proto";
 import type { NetSession } from "../ui/netsession";
 import type { TaxiGuide } from "../ui/taxiguide";
 import { M_SECONDS } from "../units";
@@ -252,23 +253,39 @@ export class CraftFeed {
         // (its beams on the world, by night: craft-beams.ts)
         {
           const lit =
-            settings.landingLights || (isHeli(settings.vessel) && !!camera.heliRun?.search) || !!renderer.a320Pose?.props["deck/taxi"];
+            settings.landingLights ||
+            (isHeli(settings.vessel) && !!camera.heliRun?.search) ||
+            !!renderer.a320Pose?.props["deck/taxi"] ||
+            // (or another player's near)
+            renderer.netOthers.some((o) => o.lamps?.some((l) => l.reach));
           const g = lit ? renderer.viewGeo : null;
           renderer.craftNight = g ? sunLevel(camera, { lat: g.lat, lon: g.lon }) : 0;
         }
+        // (another player followed: what hangs from his craft — a Shuttle's tank and boosters, its Hubble —, his lights)
+        {
+          const F = netSession.followed;
+          const L = F?.state.vis.lamps;
+          renderer.heliHung = F?.hung ?? null;
+          renderer.followLamps = F
+            ? { navLights: (F.state.flags & F_LIGHTS) !== 0, strobeLights: !!L?.strobes, landingLights: !!L?.landing }
+            : null;
+        }
         // (a helicopter's: its blades, its doors — src/heli/pose.ts)
         if (isHeli(settings.vessel)) {
-          renderer.heliPose = camera.heliPoseNow();
-          const R = camera.flownHeli() ? camera.heliRun! : null;
+          // (another player followed: his, as the room shows it — ui/netsession.ts)
+          const F = netSession.followed;
+          renderer.heliPose = F?.heli ?? camera.heliPoseNow();
+          const R = camera.flownHeli() && !F ? camera.heliRun! : null;
           // (its searchlight: on what hangs, if something does)
           renderer.heliSearch = R?.search ? { at: hungWay(R) } : null;
-          renderer.heliHung = camera.flownHeli() ? hungNow(camera.heliRun, heliTaskThings(camera.heliTask)) : null;
+          if (R) renderer.heliHung = hungNow(R, heliTaskThings(camera.heliTask));
+          if (F?.state.vis.lamps?.search) renderer.heliSearch = { at: F.state.vis.lamps.search };
           // (its cockpit, from inside: its rig, the control under the pointer, its displays — src/heli/deck.ts, src/heli/du)
           const inside = settings.shipMount === "cockpit" || settings.shipMount === "cabin";
           const mesh = renderer.ship.deckOf(settings.vessel);
           const deck = this.d.heliDeck();
           if (mesh) deck.load(mesh);
-          renderer.heliDeck = inside && camera.flownHeli() ? deck.step() : null;
+          renderer.heliDeck = inside && R ? deck.step() : null;
           const ctl = this.d.heliDeckCtl();
           const hc = renderer.heliDeck && ctl ? ctl.control(ctl.focus) : null;
           renderer.ship.deckHover = hc && mesh ? hc.objects.map((o) => mesh.objects.indexOf(o)).filter((k) => k >= 0) : null;
@@ -314,6 +331,7 @@ export class CraftFeed {
             onGround: !!camera.gearLast && camera.gearLast.contact > 0,
           });
           renderer.shuttlePose.chute = camera.shuttle.trail;
+          if (netSession.followed?.shuttle) renderer.shuttlePose = netSession.followed.shuttle;
           // (its flight deck, from inside — src/shuttle/deck.ts)
           const inside = settings.shipMount === "cockpit" || settings.shipMount === "cabin";
           const deckMesh = renderer.ship.deckOf("shuttle");

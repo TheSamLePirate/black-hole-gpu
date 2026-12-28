@@ -106,6 +106,35 @@ test("the room's board (N4): results checked; each pilot's best per thing flown;
   expect(refTitle({ ref: "mission:coop-moon", title: "x" })).toBe("Co-op · The Moon together");
 });
 
+test("a helicopter's exercise on the board (A6): each name back to its exercise, by its mark; the Shuttle's landing by the marks lost", async () => {
+  const { HELI_TASKS } = await import("../src/heli/tasks");
+  const { board, heliChallenge, heliOfChallenge, refTitle, resultOf } = await import("../src/net/roomboard");
+  for (const x of HELI_TASKS) {
+    const ref = `challenge:${heliChallenge(x.id)}`;
+    expect(heliOfChallenge(heliChallenge(x.id))).toBe(x.id);
+    expect(refTitle({ ref, title: "?" })).toBe(`Helicopter · ${x.title.en}`);
+    const heard = resultOf({ kind: "challenge", ref, title: x.title.en, score: 18.4, letter: "A" }, 2, "Ana", 1);
+    expect(heard?.ref).toBe(ref);
+  }
+  for (const id of ["dock-clock", "heli-", "heli-war"]) expect(heliOfChallenge(id)).toBeNull();
+  const R = (slot: number, score: number) =>
+    resultOf({ kind: "challenge", ref: "challenge:heli-sea", title: "x", score, letter: "B" }, slot, `P${slot}`, slot)!;
+  expect(board([R(0, 12), R(1, 18.4), R(2, 15)])[0]!.rows.map((r) => r.slot)).toEqual([1, 2, 0]);
+  const { SPACE_CHALLENGES, medalOf, scoreText } = await import("../src/game/spacechallenges");
+  const G = SPACE_CHALLENGES.find((x) => x.id === "shuttle-glide")!;
+  expect([scoreText(G, 1.8), medalOf(G, 1.8), medalOf(G, 12)]).toEqual(["18.2/20", "gold", null]);
+});
+
+test("a visit to the Shuttle (A6): the Ranger's start by hers; docked counts on both sides", async () => {
+  const { COOP_MISSIONS, roleMission } = await import("../src/game/coopmissions");
+  const M = COOP_MISSIONS.find((m) => m.id === "coop-shuttle")!;
+  for (const R of M.roles) {
+    expect(roleMission(M, R.id)!.objectives.length).toBe(2);
+    if (R.near) expect(M.roles.some((x) => x.id === R.near!.role && x.id !== R.id)).toBe(true);
+  }
+  expect(M.roles.filter((r) => r.near).map((r) => r.id)).toEqual(["ranger"]);
+});
+
 test("co-op missions (N5): each role a mission of its own; won when every role is done, lost when one ends short", async () => {
   const { COOP_MISSIONS, coopVerdict, freeRoles, roleMission } = await import("../src/game/coopmissions");
   const M = COOP_MISSIONS.find((m) => m.id === "coop-moon")!;
