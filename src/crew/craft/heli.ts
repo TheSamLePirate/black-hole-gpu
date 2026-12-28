@@ -278,6 +278,7 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
     host.act(L("Reposer au départ", "Set down at the start"), "heli.relaunch", {}, "heli-relaunch"),
     tasks,
   ]);
+  shown.closes(school, () => X()?.task?.id ?? "");
   const boxes: Record<string, HTMLElement> = { itself, pilot, help, work, machine, school };
   const first = FIRST[view] ?? "itself";
   const order = [first, ...["itself", "pilot", "work", "machine", "help", "school"].filter((k) => k !== first)];

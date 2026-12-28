@@ -2133,6 +2133,11 @@ body[data-profile="jet"] .profile-badge {
   background: none;
   padding: 0;
 }
+/* (its use gone while its list is open: in its place, no press — craft/host.ts Shown) */
+.mcp [inert],
+#contact-list [inert] {
+  opacity: 0.35;
+}
 .heli-switches,
 .heli-tasks {
   display: grid;
