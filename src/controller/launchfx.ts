@@ -18,6 +18,8 @@ import { toBodyFixed } from "../system/our-surface";
 import { ignition, place } from "./ascent";
 import { padFrames, padLeanNow } from "./launchpad";
 import { earthView } from "./netcraft";
+import { type LaunchSource, roomLaunch } from "./padroom";
+import { type PadCue, SHUTTLE_COUNT } from "../launch/sequence";
 
 /** the effects seen from this far at most [m]: a trail stands over the horizon a hundred kilometres off */
 const SEEN = 160_000;
@@ -26,6 +28,8 @@ const SEEN = 160_000;
 export interface PadFx {
   site: LaunchSiteId;
   fx: LaunchFx;
+  /** another player's launch (controller/padroom.ts): its slot; null: ours */
+  of: number | null;
 }
 
 /** How hard the three main engines and the two boosters burn (0…1): on the pad by the count, climbing by the ascent. */
@@ -83,6 +87,19 @@ export function launchVehicle(c: CameraController, F: PadFrame): { at: V3; ax: r
   };
 }
 
+/** The launch seen and heard: ours from twenty seconds before it, else another player's under way, else ours waiting on its pad. */
+export function launchSource(c: CameraController): LaunchSource | null {
+  const n = c.pads.count;
+  const busy = !!c.ascent || (!!n?.running && n.t > -20);
+  const theirs = busy ? null : roomLaunch(c, frameOf);
+  if (theirs) return theirs;
+  const F = launchFrame(c);
+  const V = F && (c.pads.on || c.ascent) ? launchVehicle(c, F) : null;
+  if (!F || !V) return null;
+  const mach = c.ascent ? (c.airFlight.last?.out.mach ?? 0) : 0;
+  return { slot: null, F, standing: !!c.pads.on, t: c.ascent?.t ?? n?.t ?? null, level: engineLevels(c), at: V.at, ax: V.ax, mach };
+}
+
 /** An eye standing about the pad (Pads.eye), on the climbing craft's axes: what it looks at — the craft, or a place there. */
 export function launchEye(c: CameraController): { eye: V3; aim: V3; up: V3 } | null {
   const e = c.pads.eye;
@@ -95,10 +112,7 @@ export function launchEye(c: CameraController): { eye: V3; aim: V3; up: V3 } | n
 }
 
 /** The nozzles about the pad. */
-function flames(c: CameraController, F: PadFrame, level: readonly number[]): Flame[] {
-  const V = launchVehicle(c, F);
-  if (!V) return [];
-  const { at, ax } = V;
+function flames(c: CameraController, { F, at, ax, level, slot }: LaunchSource): Flame[] {
   const on = (l: readonly number[]): V3 => [0, 1, 2].map((k) => ax[0]![k]! * l[0]! + ax[1]![k]! * l[1]! + ax[2]![k]! * l[2]!) as V3;
   const engines: Flame[] = PLUMES.slice(-5).map((J, i) => {
     const o = on(J.p);
@@ -110,12 +124,13 @@ function flames(c: CameraController, F: PadFrame, level: readonly number[]): Fla
       kind: i < 3 ? "ssme" : "srb",
     };
   });
-  return [...engines, ...kicks(c, F, at)];
+  return [...engines, ...kicks(c, F, at, slot)];
 }
 
 /** The separation motors of the boosters just let go, about the pad: `at`, where the vehicle is there. */
-function kicks(c: CameraController, F: PadFrame, at: V3): Flame[] {
-  const L = c.loose.filter((q) => q.kick && q.t < KICK_SEEN);
+function kicks(c: CameraController, F: PadFrame, at: V3, slot: number | null): Flame[] {
+  const L = c.loose.filter((q) => q.kick && q.t < KICK_SEEN && (q.by ?? null) === slot);
+  if (slot !== null) return theirKicks(c, F, L);
   const p = L.length ? place(c) : null;
   if (!p) return [];
   const A = bodyAxes(solarBody("earth")!, p.nav.t);
@@ -135,17 +150,29 @@ function kicks(c: CameraController, F: PadFrame, at: V3): Flame[] {
   });
 }
 
+/** (another player's: from the pieces' own places about the Earth) */
+function theirKicks(c: CameraController, F: PadFrame, L: CameraController["loose"]): Flame[] {
+  const A = bodyAxes(solarBody("earth")!, c.nowTime());
+  const fixed = (v: readonly number[]) => [0, 1, 2].map((k) => v[0]! * A[k]![0]! + v[1]! * A[k]![1]! + v[2]! * A[k]![2]!);
+  return L.flatMap((q) => {
+    const home = (l: readonly number[]) => [0, 1, 2].map((k) => q.axes[0][k]! * l[0]! + q.axes[1][k]! * l[1]! + q.axes[2][k]! * l[2]!);
+    const dir = dirToPad(F, fixed(home(q.kick!.dir)));
+    return q.kick!.at.map((l): Flame => {
+      const h = home(l);
+      return { at: toPad(F, fixed(q.x.map((x, k) => x + h[k]!))), dir, r: 0.45, level: kickAt(q.t), kind: "sep", age: q.t };
+    });
+  });
+}
+
 /** Where the Shuttle gathers cloud at the speed of sound: the tank's shoulder, then the orbiter's body and wings (ship frame [m]). */
 const SHOULDERS = [
   // (the tank's axis: 5.3 m under the orbiter's origin)
   { p: [0, -5.3, 28], r0: 4, r1: 15, length: 13 },
   { p: [0, -3, 5], r0: 9, r1: 23, length: 16 },
 ] as const;
-function collars(c: CameraController, F: PadFrame, air: number): Collar[] {
-  const m = c.ascent ? (c.airFlight.last?.out.mach ?? 0) : 0;
-  const level = vapourAt(m, air);
-  const V = level > 0 ? launchVehicle(c, F) : null;
-  if (!V) return [];
+function collars(V: LaunchSource, air: number): Collar[] {
+  const level = vapourAt(V.mach, air);
+  if (!(level > 0)) return [];
   const on = (l: readonly number[]) => [0, 1, 2].map((k) => V.ax[0]![k]! * l[0]! + V.ax[1]![k]! * l[1]! + V.ax[2]![k]! * l[2]!);
   const dir = on([0, 0, -1]) as V3;
   return SHOULDERS.map(({ p, r0, r1, length }) => {
@@ -157,38 +184,46 @@ function collars(c: CameraController, F: PadFrame, air: number): Collar[] {
 /** `dt` seconds of the scene's clock for the effects of the launch about its pad. */
 export function stepLaunchFx(c: CameraController, dt: number) {
   const P = c.pads;
-  const site = P.on ?? (c.ascent ? P.flown : (P.fx?.site ?? null));
+  const V = launchSource(c);
+  const site = V?.F.site.id ?? P.fx?.site ?? null;
   if (!site) return;
   const n = P.count;
-  const level = engineLevels(c);
-  const busy = !!c.ascent || (!!n?.running && n.t > -20);
+  const theirs = V !== null && V.slot !== null;
+  const busy = theirs || !!c.ascent || (!!n?.running && n.t > -20);
   if (!busy && (!P.fx || P.fx.fx.still)) {
     P.fx = null;
     return;
   }
   const F = frameOf(site);
-  if (P.fx?.site !== site) P.fx = { site, fx: new LaunchFx(LC39_FLOW, (e, no) => padGround(e, no, 40)?.u ?? F.site.ground - F.site.deck) };
+  // (what is left of a launch from the other pad goes with the next one's beginning)
+  if (P.fx?.site !== site)
+    P.fx = { site, of: null, fx: new LaunchFx(LC39_FLOW, (e, no) => padGround(e, no, 40)?.u ?? F.site.ground - F.site.deck) };
+  P.fx.of = V?.slot ?? null;
   const W = c.weatherNow?.wind;
   const from = (((W?.from ?? 120) + 180) * Math.PI) / 180;
   const w10 = Math.max(W?.u10 ?? 4, 1.5);
-  const f = c.ascent || P.on ? flames(c, F, level) : [];
+  const f = V ? flames(c, V) : [];
   const h = f[0]?.at[2] ?? 0;
   const air = Math.min(airPressure(airAt(solarBody("earth")!.atmosphere, Math.max(h + F.site.deck, 0))) / 101_325, 1);
   P.fx.fx.step(
     {
       t: Math.max(P.fx.fx.t, 0) + dt,
-      standing: !!P.on,
+      standing: !!V?.standing,
       // (the water runs until the vehicle is well clear)
-      deluge: (!!n?.running && n.cues.has("deluge")) || (!!c.ascent && c.ascent.t < 22),
-      sparks: !!n?.running && n.cues.has("sparks") && n.t < -5.2,
+      deluge: theirs
+        ? V.t !== null && V.t > cueAt("deluge") && V.t < 22
+        : (!!n?.running && n.cues.has("deluge")) || (!!c.ascent && c.ascent.t < 22),
+      sparks: theirs ? V.t !== null && V.t > cueAt("sparks") && V.t < -5.2 : !!n?.running && n.cues.has("sparks") && n.t < -5.2,
       flames: f,
       wind: [Math.sin(from) * w10, Math.cos(from) * w10, 0],
       air,
-      collars: collars(c, F, air),
+      collars: V ? collars(V, air) : [],
     },
     dt,
   );
 }
+
+const cueAt = (cue: PadCue) => SHUTTLE_COUNT.find((e) => e.cue === cue)!.at;
 
 /** The effects and the view's place about them, for the renderer; null: none, or too far. */
 export function launchFxFrame(c: CameraController, view: CameraController = c): LaunchFxFrame | null {
@@ -201,5 +236,5 @@ export function launchFxFrame(c: CameraController, view: CameraController = c): 
   if (Math.hypot(...at) > SEEN) return null;
   const axis = (e: V3) => E.toCam(E.toHome(dirToEarth(F, e)));
   const [e, no, u] = [axis([1, 0, 0]), axis([0, 1, 0]), axis([0, 0, 1])];
-  return { fx: P.fx, at, sea: -F.site.deck, right: [e[0], no[0], u[0]], up: [e[1], no[1], u[1]], fwd: [e[2], no[2], u[2]] };
+  return { fx: P.fx, of: P.of, at, sea: -F.site.deck, right: [e[0], no[0], u[0]], up: [e[1], no[1], u[1]], fwd: [e[2], no[2], u[2]] };
 }

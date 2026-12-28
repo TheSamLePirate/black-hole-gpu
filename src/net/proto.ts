@@ -134,6 +134,8 @@ export const WALKER = 4;
 export const DRONE = 6;
 /** (PLAN-NAVETTE-HELICOPTERES H2) a helicopter: in its surfaces' bytes its rotor's speed (`fan`, over its rated one), its blades' collective
  *  (`throttle`), its cyclic and its pedals (`pitch`, `roll`, `yaw`), its sliding doors (`stovl`) — controller/netcraft.ts poses it */
+/** (PLAN-RESEAU-APPAREILS A1) the Space Shuttle: its block (`Visual.shuttle`) in the bytes it has no use for */
+export const SHUTTLE = 7;
 export const H145 = 8;
 /** (H8) … the EC130, the same bytes */
 export const EC130 = 9;
@@ -176,6 +178,34 @@ export interface HeliVisual {
 }
 export const HELI_LOADS = ["crate", "bucket", "rescuer", "survivor", "hook"] as const;
 
+/**
+ * (PLAN-RESEAU-APPAREILS A1) What the Space Shuttle shows besides its pose, its gear and its speed brake: its payload bay, its elevons and
+ * its body flap where their actuators have them, what still hangs under it, how hard each engine of the climb burns, its drag chute. None in
+ * a page's sample from before 28 Dec 2026: nothing is known of these, its gear and its speed brake are.
+ */
+export interface ShuttleVisual {
+  /** the payload bay's doors open 0–1 */
+  bay: number;
+  /** the elevons left, right, over 34° (trailing edge down +); the body flap over 0.4 rad (down +) */
+  elevon: [number, number];
+  flap: number;
+  /** its tank, its two boosters still under it */
+  tank: boolean;
+  boosters: boolean;
+  /** the three main engines (upper, left, right), the boosters, 0–1 */
+  main: [number, number, number];
+  srb: number;
+  /** its Ku-band antenna, its docking ring, its air data probes out; its arm, its antenna cut away for good */
+  ku: boolean;
+  ring: boolean;
+  probes: [boolean, boolean];
+  gone: { arm: boolean; ku: boolean };
+  /** its drag chute: how open, how far out its lines 0–1, how far behind it was left [m]; null: none seen */
+  chute: { open: number; out: number; away: number } | null;
+}
+export const SHUTTLE_ELEVON = 34;
+export const SHUTTLE_FLAP = 0.4;
+
 /** what a craft shows besides its pose (enough to pose an F-35 and draw its plume and its vapour) */
 export interface Visual {
   /** throttle 0–1, boost (afterburner) 0–2.5 */
@@ -204,6 +234,8 @@ export interface Visual {
   drone?: DroneVisual;
   /** (H7) a helicopter's — its kind H145 —: what hangs under it, its floats */
   heli?: HeliVisual;
+  /** (A1) the Space Shuttle's — its kind SHUTTLE —; none: an older page's sample */
+  shuttle?: ShuttleVisual;
 }
 
 export interface CraftSample {
@@ -274,6 +306,7 @@ export function encodeCraft(s: CraftSample): ArrayBuffer {
   d.setUint8(102, u8(V.comp, 510));
   if (s.kind === DRONE) encodeDrone(d, V.drone);
   if (rotary(s.kind)) encodeHeli(d, V.heli);
+  if (s.kind === SHUTTLE && V.shuttle) encodeShuttle(d, V.shuttle);
   return b;
 }
 
@@ -293,6 +326,45 @@ function readHeli(d: DataView): HeliVisual {
     load: HELI_LOADS[(f & 7) - 1] ?? null,
     ...{ hoist: (f & 8) !== 0, free: (f & 16) !== 0, down: (f & 32) !== 0, floats: d.getUint8(87) / 255 },
     to: [0, 1, 2].map((k) => d.getInt16(94 + 2 * k, true) / 100) as [number, number, number],
+  };
+}
+
+/** (A1) The Space Shuttle's block: 103 its mark — an older page leaves 0 there, and its bytes are then read as they always were —; 87 its
+ *  bay, 89 its flags, 90, 91, 98 its main engines, 99 its boosters, 92, 93 its elevons, 100 its body flap, 101 its chute's opening, 102 its
+ *  lines' way out (0–100) then how far behind it was left (half metres from 101). 84–86, 88 and 94–97 as any craft's. */
+const SHUTTLE_MARK = 1;
+const SHUTTLE_MAIN_AT = [90, 91, 98] as const;
+function encodeShuttle(d: DataView, S: ShuttleVisual) {
+  d.setUint8(103, SHUTTLE_MARK);
+  d.setUint8(87, u8(S.bay, 255));
+  const f = [S.tank, S.boosters, S.ku, S.ring, S.probes[0], S.probes[1], S.gone.arm, S.gone.ku];
+  d.setUint8(
+    89,
+    f.reduce((a, on, k) => a | (on ? 1 << k : 0), 0),
+  );
+  SHUTTLE_MAIN_AT.forEach((o, k) => d.setUint8(o, u8(S.main[k]!, 200)));
+  d.setUint8(99, u8(S.srb, 200));
+  d.setInt8(92, i8(S.elevon[0], 127));
+  d.setInt8(93, i8(S.elevon[1], 127));
+  d.setInt8(100, i8(S.flap, 127));
+  // (an opening of nothing is no chute: a chute seen is never 0)
+  const C = S.chute;
+  d.setUint8(101, C ? Math.max(u8(C.open, 255), 1) : 0);
+  d.setUint8(102, !C ? 0 : C.away > 0 ? 100 + Math.round(clamp(C.away * 2, 1, 155)) : Math.round(clamp(C.out * 100, 0, 100)));
+}
+function readShuttle(d: DataView): ShuttleVisual | undefined {
+  if (d.getUint8(103) !== SHUTTLE_MARK) return undefined;
+  const on = (k: number) => (d.getUint8(89) & (1 << k)) !== 0;
+  const open = d.getUint8(101),
+    line = d.getUint8(102);
+  return {
+    bay: d.getUint8(87) / 255,
+    elevon: [Math.max(d.getInt8(92) / 127, -1), Math.max(d.getInt8(93) / 127, -1)],
+    flap: Math.max(d.getInt8(100) / 127, -1),
+    ...{ tank: on(0), boosters: on(1), ku: on(2), ring: on(3), probes: [on(4), on(5)], gone: { arm: on(6), ku: on(7) } },
+    main: SHUTTLE_MAIN_AT.map((o) => d.getUint8(o) / 200) as [number, number, number],
+    srb: d.getUint8(99) / 200,
+    chute: open ? { open: open / 255, out: Math.min(line / 100, 1), away: line > 100 ? (line - 100) / 2 : 0 } : null,
   };
 }
 
@@ -393,6 +465,12 @@ function readCraft(buf: Uint8Array): CraftSample {
   if (rotary(s.kind)) {
     const { throttle, stovl, fan, pitch, roll, yaw } = s.vis;
     s.vis = { ...emptyVisual(), throttle, stovl, fan, pitch, roll, yaw, heli: readHeli(d) };
+  }
+  // (A1: a Space Shuttle's block; an older page's sample, none: its gear, its speed brake, its throttle as they were)
+  if (s.kind === SHUTTLE) {
+    const { throttle, boost, gear, brake, alpha, cl } = s.vis;
+    const shuttle = readShuttle(d);
+    if (shuttle) s.vis = { ...emptyVisual(), throttle, boost, gear, brake, alpha, cl, shuttle };
   }
   return s;
 }

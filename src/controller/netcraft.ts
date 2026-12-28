@@ -19,8 +19,10 @@ import { betaToCoord, zamoBeta } from "../landing";
 import { mapToRest } from "../system/local-patch";
 import { mouth, sphericalFrame } from "../wormhole";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
-import { type HeliId, isHeli, VESSEL_IDS, type VesselId } from "../vessels";
+import { type HeliId, isHeli, VESSEL_IDS, type VesselId, VESSELS } from "../vessels";
 import type { DroneVisual } from "../net/proto";
+import { type ArmShown, type CraftPart, RemoteShuttle, shuttleLevels, shuttleParts } from "../shuttle/shown";
+import type { ShuttlePose } from "../shuttle/pose";
 import { AIRFRAME_PRESETS, FPV5_FREESTYLE } from "../drone/presets";
 import type { Airframe } from "../drone/airframe";
 import type { ShipMeshId } from "../ship";
@@ -482,10 +484,12 @@ export interface NetShip {
   jet?: F35Pose;
   /** a helicopter's blades, its doors */
   heli?: HeliPose;
-  /** what hangs under it, its hoist, its floats (heli/hung.ts), in its frame */
-  hung?: Hung[];
-  /** its engines: throttle 0–1, afterburner (1: dry), the air about it 0–1 */
-  thrust: { throttle: number; boost: number; air: number };
+  /** (A1) a Space Shuttle's rig: its bay, its gear, its surfaces, its arm, its chute (shuttle/shown.ts) */
+  shuttle?: ShuttlePose;
+  /** what hangs under it, its hoist, its floats (heli/hung.ts), in its frame; a Space Shuttle's tank, boosters, Hubble */
+  hung?: (Hung | CraftPart)[];
+  /** its engines: throttle 0–1, afterburner (1: dry), the air about it 0–1; `levels`: each of its jets' own (a Space Shuttle's) */
+  thrust: { throttle: number; boost: number; air: number; levels?: number[] };
   /** heading up from the flown craft's nose: right, ahead, up [m]; its track over the ground [rad, from the nose] */
   radar: { x: number; y: number; dz: number; trk: number | null };
   /** from the flown craft in the local east, north, up [m], its velocity, nose and top there (a fight's frame) */
@@ -500,6 +504,8 @@ export const netFrame: { ships: NetShip[] } = { ships: [] };
 const posers = new Map<number, { poser: JetPoser; fan: number }>();
 /** a helicopter's rotor and fan, turned from one sample to the next */
 const rotors = new Map<number, { turn: number; fan: number }>();
+/** (A1) a Space Shuttle's parts moved from one frame to the next */
+const shuttles = new Map<number, RemoteShuttle>();
 
 /**
  * The others' craft on the Earth for the renderer: each from the flown craft, on the camera's axes, its axes
@@ -511,6 +517,7 @@ function netShips(
   dt: number,
   range = Infinity,
   attached?: Map<number, { c: Vec3; ax: [Vec3, Vec3, Vec3] }>,
+  arms?: Map<number, ArmShown>,
 ): NetShip[] {
   const H = homeView(this);
   if (!H) return netShipsHole(this, states);
@@ -613,8 +620,18 @@ function netShips(
         K,
       );
     }
-    const hung =
-      heli && V.heli && dist < SEEN ? gearOf(V.heli, axesHome.map((a) => dot(U3, a)) as Vec3, MACHINES[id as HeliId]) : undefined;
+    let shuttle: ShuttlePose | undefined;
+    if (id === "shuttle" && dist < 60_000) {
+      let P = shuttles.get(s.slot);
+      if (!P) shuttles.set(s.slot, (P = new RemoteShuttle()));
+      const v = s.flags & 1 ? Math.hypot(...s.v) : 0;
+      shuttle = P.step({ dt, gear: V.gear, brake: V.brake, v, S: V.shuttle, arm: arms?.get(s.slot) });
+    }
+    const hung = shuttle
+      ? shuttleParts(V.shuttle, arms?.get(s.slot))
+      : heli && V.heli && dist < SEEN
+        ? gearOf(V.heli, axesHome.map((a) => dot(U3, a)) as Vec3, MACHINES[id as HeliId])
+        : undefined;
     const [e, n, u] = [dot(relHome, E3), dot(relHome, N3), dot(relHome, U3)];
     const ve = dot(vH, E3),
       vn = dot(vH, N3);
@@ -634,16 +651,18 @@ function netShips(
       ...(id === "drone" ? { mesh: droneMeshKey(droneAirframeOf(V.drone)), drone: V.drone } : {}),
       jet,
       heli,
+      shuttle,
       hung,
       thrust: {
         throttle: isHeli(id) ? 0 : V.throttle,
         boost: Math.max(1, V.boost),
         air: Math.min(1, Math.max(0, Math.exp(-Math.max(h, 0) / 8500))),
+        ...(id === "shuttle" ? { levels: shuttleLevels(VESSELS.shuttle.jets.length, V.throttle, V.shuttle) } : {}),
       },
       state: s,
     });
   }
-  for (const M of [posers, rotors]) for (const k of M.keys()) if (!states.some((s) => s.slot === k)) M.delete(k);
+  for (const M of [posers, rotors, shuttles]) for (const k of M.keys()) if (!states.some((s) => s.slot === k)) M.delete(k);
   netFrame.ships = out;
   return out;
 }

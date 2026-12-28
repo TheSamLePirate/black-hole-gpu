@@ -1,0 +1,18 @@
+{
+ "domain": "padroom",
+ "text": "the launch pads in a room: controller/padroom.ts (readPadTold, RoomPads.hear, at, count, step, padFree, padYield, padClock, standsAt, besidePad)",
+ "date": "2026-12-28T17:08:46.157Z",
+ "commit": "cb7586d74",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 23,
+ "killed": 23,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/padroom.test.ts",
+  "bun test tests/verify/room-pads-explore.test.ts -t her whole launch|both stood on"
+ ],
+ "equivalent": [],
+ "survivors": []
+}

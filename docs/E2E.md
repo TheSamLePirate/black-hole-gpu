@@ -321,6 +321,12 @@ so order matters within a file. Keep a file under ~2 min. Split a longer one.
 | `app.offline(on)`, `app.throttle(mbps, ms)` | the network cut or slowed (`lib/cdp.ts`); the Earth data's disk let go meanwhile, so the test measures the network |
 | `app.close()` | Chrome ended, its profile removed, the lock released |
 
+**A second player without a second Chrome** (Sam, 28 Dec 2026: one Chrome at a time on this Mac): `tests/e2e/lib/peer.ts` `simPeer({ app, name,
+code?, vessel, at, place })` joins the page's room with the game's real controller and its real network session, flown in Bun in real time —
+what it tells the room is what a page would tell (`net-launch`, `net-shuttle`). `peer.set((run) => …)` gives it orders, `peer.until(…)` waits on its
+own state, `peer.errors` must stay empty. It has no picture, no relief (the pads' and the carriers' platforms alone); it loads the geoid
+itself — without it, the first run had the launch pads 29 m up in the air. Two pages are kept for what only a second picture proves.
+
 Other helpers: `tests/e2e/lib/witness.ts` (`pageWitness(app)`: every 30 s on its own clock, the page asked for its JS heap with 10 s to answer — the delay and the heap logged, or « NO ANSWER »: a hung page dated; returns its stop), `tests/e2e/lib/cdp.ts` (`launch()`: a bare Chrome, no app), `tests/e2e/lib/flights.ts`
 (the reference flights replayed by `golden.e2e.test.ts`), `tests/e2e/lib/contrast.ts` (text contrast),
 `tests/e2e/lib/bh-api.ts` (the `__bh` walker). `tests/helpers/flight.ts` flies the controller **without a

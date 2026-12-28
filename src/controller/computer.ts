@@ -1673,7 +1673,8 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
       const vis = o.state.vis;
       const speed = Math.hypot(...o.state.v);
       const key = `n${o.slot}`;
-      const e = engineTrail(vis.throttle, LA.air.rho, LA.air.T, LA.air.gas.R);
+      // (a Space Shuttle climbing on its stack: its smoke is the launch's own — controller/launchfx.ts)
+      const e = vis.shuttle?.tank ? 0 : engineTrail(vis.throttle, LA.air.rho, LA.air.T, LA.air.gas.R);
       if (e > 0) OV.jets.forEach((J, i) => J.main && src.push({ key: `${key}e${i}`, p: atO(lin(J.p, 1, J.d, 2)), kind: 0, str: e }));
       const tip = OV.wingtip;
       const cl = Math.abs(vis.cl);
