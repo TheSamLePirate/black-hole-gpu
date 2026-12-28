@@ -24108,3 +24108,15 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   aucun avec les nouvelles, ni sur un écran de 390 × 844 ; captures [avant](docs/progress/crew/demande-a-bord-avant.jpg) et [après](docs/progress/crew/demande-a-bord-apres.jpg).
   Refus : test sur le vrai contrôleur près de Gargantua (`tests/verify/activities-explore.test.ts`).
 - **Limites** : le refus n'a pas été joué dans la page.
+
+### 2026-12-28 23:15 UTC — Crew : une liste ouverte ne bouge plus sous le doigt (`feat/crew-tous-appareils`, §19)
+
+- **Contribution à la destination** (§19, réponse des commandes) : la console donne l'ordre touché, jamais celui d'à côté.
+- **Constat** (e2e `crew-local`, kerr-mini, `74f5adb63`) : une course de drones quittée, deux boutons disparaissaient de la liste ouverte, tout
+  remontait, et la leçon voisine de celle pressée commençait.
+- **Réalisé** : dans une liste ouverte, ce qui n'a plus d'usage reste à sa place, inerte, jusqu'à la fermeture ; une liste d'exercices se
+  ferme quand l'un d'eux commence ([src/crew/craft/host.ts](src/crew/craft/host.ts) `Shown` : drones, hélicoptères, navette). Même faute
+  trouvée et corrigée pour les contacts de la carte et du radar, triés par distance, les pannes et les ordres à la flotte
+  ([src/crew/press.ts](src/crew/press.ts) `SteadyList`) ; à l'École, « Quitter l'exercice » passe après les listes.
+- **Preuves** : `tests/crew-told.test.ts`, `tests/crew-press.test.ts` ; `crew-local` mesure la place de la leçon avant et après.
+- **Limites** : une panne ou un pilote qui arrive allonge encore la liste par la fin ; si elle a la place, ses lignes montent d'autant.
