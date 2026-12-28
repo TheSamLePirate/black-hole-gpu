@@ -40,7 +40,8 @@ describe.skipIf(!E2E)("on another player's wing, and in their view", () => {
     await b.waitFor("__bh.camera.piloting", 120_000);
     await b.js(`(() => { Object.assign(__bh.settings, { traffic: false, wind: 0, subtitles: false });
       __bh.net.setName("Ben"); __bh.game.setDate("2026-06-21T09:00:00Z"); return 1; })()`);
-    expect(await b.js<string | null>(`__bh.heli.fly("ec130")`)).toBeNull();
+    // (the scene's first seconds: « on the Earth only », then its ground loading)
+    await b.waitFor(`(window.__why = __bh.heli.fly("ec130")) === null || (console.log(window.__why), false)`, 60_000);
     await b.waitFor(`!!__bh.renderer.ship.meshes.ec130 && !!__bh.heli.state()`, 60_000);
     await b.js(`(__bh.heli.air({ lat: ${SEA.lat}, lon: ${SEA.lon - 0.02}, h: 300, hdg: 90, speed: 30 }), 1)`);
     setGroundRelief("earth", () => 49);
