@@ -6,6 +6,7 @@ import { type Lang, translateTo } from "../i18n";
 const OURS: readonly { fr: string; en: string }[] = [
   { fr: "Déjà fait", en: "Already so" },
   { fr: "Bras", en: "Arm" },
+  { fr: "Refusé par le jeu", en: "Refused by the game" },
   { fr: "La navette n’est pas sur un pas de tir", en: "The Shuttle is not on a launch pad" },
   { fr: "Tout automatique", en: "By itself" },
   { fr: "Commandes relâchées", en: "controls released" },

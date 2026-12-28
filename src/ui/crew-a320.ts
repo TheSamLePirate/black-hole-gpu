@@ -19,7 +19,7 @@ export function a320Pedestal(c: CameraController): InstrumentA320 | null {
     ground: !!(c.rolling || c.ourLanded),
   };
 }
-const judge = (done: boolean, note: string) => (done ? note || "✓" : { ok: false, note });
+const judge = (done: boolean, note: string) => (done ? note || "✓" : { ok: false, note: note || "Refused by the game" });
 const only =
   (f: (a: Args, c: CameraController, x: ExecCtx) => unknown | Promise<unknown>) =>
   (a: Args, x: ExecCtx): unknown | Promise<unknown> =>
