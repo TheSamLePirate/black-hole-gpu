@@ -1705,6 +1705,9 @@ Aucune passe, texture, liaison ni bloc de données ajouté. Coûts mesurés : à
   parfois avant le relief fin. Toutes les 150 ms, une cellule en place fait relire le sol de dix bâtiments au plus, à moins de 500 m
   de l'œil. Deux d'entre eux déplacés de plus de 0,6 m (2,5 m au-delà de 60 m/s), et la cellule est refaite, puis échangée dans la
   même image. Au plus une fois toutes les 4 s par cellule. Compteur `counts.settled`.
+- **Enregistrements des cellules proches** `near-meshes.ts` `recordCuts` (28 déc.) : les blocs de 1 024 vec4 d'une cellule ne se suivent pas dans la région du tampon `scenery`,
+  alors que `buildingFaceAt` et `nearMirror` lisent un pan de bâtiment d'une traite. Un pan ne passe donc plus d'un bloc à l'autre : il commence au suivant (0,5 % de blocs en
+  plus à Toulouse). Tout lecteur ou écrivain passe par `placeOfRecord`. Corrige `BAT-EMISSIF`.
 - **B6** `trace.wgsl` `seaShade` : la teinte du fond (sable ou herbier) se lit dans la photo aérienne, eau retirée par le modèle
   existant, au lieu d'un bruit. L'eau claire des lagons garde la couleur de la photo jusqu'à 14 m de fond, fondue jusqu'à 50 m.
 - **B7** `ship.wgsl`, programmes `DECK` (A320, navette, H145, EC130) : l'occlusion précalculée des postes a plus de portée sur le ciel

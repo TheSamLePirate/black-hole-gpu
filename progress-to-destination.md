@@ -363,6 +363,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-28 17:30 UTC — Les bâtiments fluo : cause trouvée, corrigée (§7, §19)
+
+- Contribution : un défaut visible en vol dans toutes les villes, ouvert depuis le 3 décembre, disparaît, à la même cadence.
+- Réalisé : `near-meshes.ts` `recordCuts` et `placeOfRecord`. Les données d'un pan de bâtiment ne sont plus coupées entre deux blocs éloignés ; l'ombrage y lisait les coordonnées
+  d'un autre bâtiment comme une couleur. Mêmes fonctions pour les triangles, le miroir de l'eau, les teintes du SIG et la désignation d'un bâtiment.
+- Preuves (kerr-mini M1) : e2e `building-records`, nouveau, en échec sur l'ancien code (10 pans cassés, 7 fluo) et réussi sur le nouveau (0) ; de même à Paris (11, puis 0) et à
+  Luxembourg-Ville (5, puis 0). Test unitaire avec témoin. Vol de Toulouse refait, sans tache, 44,5 images/s. `gis-buildings` et `j8-near-cells` réussis. `luxembourg-ellx` est instable dans les deux versions
+  (nouveau code 1 réussite sur 4, ancien 2 sur 3) : il attend 60 s des orthophotos que le serveur du Luxembourg refuse par moments.
+- Limites : le film `studio-rv8` de Paris, où la tache avait été vue, n'est pas refilmé.
+- Suite : `main`, si Sam le demande.
+
 ### 2026-12-28 17:00 UTC — Le chantier beauté en vol continu : même cadence, un bruit plus visible (§8, §19)
 
 - Contribution : la cadence du chantier jugée en vol réel, et non plus sur des vues fixes.
