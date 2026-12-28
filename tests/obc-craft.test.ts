@@ -110,6 +110,17 @@ describe("each craft's on-board computer", () => {
       expect(typeof modeCall(v, k, m), `${v} ${k} ${m}`).toBe("string");
   });
 
+  test("each order's number: its two bounds taken, one step past them refused, none asked for in words", () => {
+    for (const [v, C] of Object.entries(OBC_CRAFT))
+      for (const [id, o] of Object.entries(C.orders)) {
+        if (!o.value) continue;
+        const { min, max, arg } = o.value;
+        for (const x of [min, max]) expect({ v, id, x, call: orderCall(v, id, x) }).toMatchObject({ call: { args: { [arg]: x } } });
+        for (const x of [min - 0.01, max + 0.01])
+          expect({ v, id, x, said: typeof orderCall(v, id, x) }).toEqual({ v, id, x, said: "string" });
+      }
+  });
+
   test("the sheet a program reads: its orders, their bounds, no tool's name", () => {
     const s = craftSheet("drone");
     expect(s).toMatchObject({ name: "Drone", block: "drone", stick: false });
@@ -129,6 +140,9 @@ describe("who has the controls", () => {
     expect(a.isCut()).toBe(true);
     expect(a.refusal("flight")).toBe(CUT);
     expect(a.refusal("flight", false)).toBe(CUT);
+    expect(a.take()).toBe(false);
+    // (given back, and nothing commanded since: nothing let go)
+    a.give();
     expect(a.take()).toBe(false);
     a.give();
     expect(a.refusal("flight")).toBeNull();

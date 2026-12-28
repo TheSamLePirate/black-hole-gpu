@@ -280,6 +280,53 @@ describe("the on-board computer at each craft's controls", () => {
     }
   });
 
+  test("the protocol's older words act on the craft that has them, and on no other: throttle, stick, SAS, gear, flaps", async () => {
+    const kinds: Record<string, VesselId[]> = {
+      sas: ["ranger", "lander", "endurance", "shuttle"],
+      gear: ["ranger", "lander", "endurance", "shuttle", "f35", "a320"],
+      flaps: ["f35", "a320"],
+    };
+    for (const v of Object.keys(OBC_CRAFT) as VesselId[]) {
+      const w = world(v);
+      const c = w.run.c;
+      const S = c.computerStick;
+      const say = async (x: ObcCommand) => (await w.obc.executeCommand(x)).ok;
+      const flies = OBC_CRAFT[v].stick === true;
+      c.pilot.throttle = 0.11;
+      expect({ v, ok: await say({ kind: "throttle", value: 0.7 }), at: c.pilot.throttle }).toEqual({
+        v,
+        ok: flies,
+        at: flies ? 0.7 : 0.11,
+      });
+      // (one axis at a time: the others stay as they were)
+      expect({ v, ok: await say({ kind: "stick", pitch: 0.4, duration_ms: 5000 }) }).toEqual({ v, ok: flies });
+      await say({ kind: "stick", roll: -0.3, duration_ms: 5000 });
+      await say({ kind: "stick", yaw: 0.2, duration_ms: 5000 });
+      expect({ v, on: S.vessel, pitch: S.pitch, roll: S.roll, yaw: S.yaw }).toEqual(
+        flies ? { v, on: v, pitch: 0.4, roll: -0.3, yaw: 0.2 } : { v, on: null, pitch: 0, roll: 0, yaw: 0 },
+      );
+      for (const on of [true, false]) {
+        c.pilot.sas = c.gearDown = !on;
+        c.airFlight.cfg.flaps = on ? 0 : 1;
+        const has = (k: string) => kinds[k]!.includes(v);
+        expect({ v, on, sas: await say({ kind: "sas", on }), is: c.pilot.sas }).toEqual({
+          v,
+          on,
+          sas: has("sas"),
+          is: has("sas") ? on : !on,
+        });
+        expect({ v, on, gear: await say({ kind: "gear", down: on }), is: c.gearDown }).toEqual({
+          ...{ v, on, gear: has("gear"), is: has("gear") ? on : !on },
+        });
+        const f = on ? 0.5 : 0.25;
+        expect({ v, on, flaps: await say({ kind: "flaps", value: f }), is: c.airFlight.cfg.flaps }).toEqual({
+          ...{ v, on, flaps: has("flaps"), is: has("flaps") ? f : on ? 0 : 1 },
+        });
+      }
+      w.obc.pilotTakes?.();
+    }
+  });
+
   test("OBC-5: an order given twice is still on", async () => {
     for (const [v, x] of [
       ["ranger", { kind: "order", id: "hover" }],
