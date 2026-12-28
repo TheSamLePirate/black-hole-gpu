@@ -5,7 +5,8 @@ import { type Cam3d, defaultCam3d, type Drawn3d, drawView3d } from "./draw/view3
 import { drawFleet, type MapFleetRow } from "./draw/fleet";
 import { relative, type CrewModel } from "./model";
 import type { InstrumentKey } from "../net/instruments";
-import { unitsOf, type UnitSys } from "../ui/unitsys";
+import type { UnitSys } from "../ui/unitsys";
+import { unitsOf } from "./units";
 import { C, clamp, Pen, type Point, type Rect } from "./draw/kit";
 import { Smoother, targets, type Scene } from "./draw/scene";
 import { drawPfd } from "./draw/pfd";

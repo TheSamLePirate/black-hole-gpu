@@ -22,8 +22,15 @@ interface Told {
 }
 
 /** the places engraved in French (heli/systems.ts SAY: the panel's own words else) */
-const PLACE: Record<string, string> = { OFF: "ARRÊT", ON: "MARCHE", FLIGHT: "VOL", IDLE: "RALENTI", ARM: "ARMÉ", ARMED: "ARMÉ" };
-const place = (s: string) => L(PLACE[s] ?? s, s);
+const PLACE: Record<string, [string, string]> = {
+  OFF: ["ARRÊT", "OFF"],
+  ON: ["MARCHE", "ON"],
+  FLIGHT: ["VOL", "FLIGHT"],
+  IDLE: ["RALENTI", "IDLE"],
+  ARM: ["ARMÉ", "ARM"],
+  ARMED: ["ARMÉ", "ARMED"],
+};
+const place = (s: string) => L(...(PLACE[s] ?? [s, s]));
 
 /** the boxes a view opens on: its own first */
 const FIRST: Partial<Record<CrewView, string>> = {

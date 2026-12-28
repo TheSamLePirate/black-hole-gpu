@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, normalize } from "node:path";
 import { createRooms } from "../../server/rooms";
 import { NetClient } from "../../src/net/client";
+import { readInstruments } from "../../src/net/instruments";
 import { emptyVisual } from "../../src/net/proto";
 import { geodeticToCart, WGS84_A, WGS84_F } from "../../src/system/ellipsoid";
 import { type Cdp, launch } from "./lib/cdp";
@@ -77,8 +78,32 @@ describe.skipIf(!E2E)("crew — its parts as the site serves them", () => {
     if (p.exitCode) throw new Error(p.stderr.toString());
   };
 
+  /** what the pilot sends of the craft flown now */
+  const snap = (t: number) => {
+    const heli = craft === "h145";
+    return {
+      ...{ v: 1, t, body: "earth", geo: { lat: 43.1, lon: 6.1, heading: 1 } },
+      metrics: { alt: 560, speed: 0, vz: 0 },
+      flight: { pitch: 0.02, bank: 0, hdg: 1, agl: 20, gs: 0.6 },
+      craft: { id: craft, kind: heli ? "heli" : "jet", name: heli ? "H145" : "F-35", lands: true, ring: false },
+      caps: { on: true, fam: heli ? ["nav", "heli", "game"] : ["nav", "config", "jet", "game"] },
+      ...(heli
+        ? {
+            heli: {
+              ...{ kind: "h145", hoist: true, onGround: false, agl: 20, radar: 20, ahead: 0.5, right: -0.3, climb: 0, air: 1, nr: 1 },
+              ...{ torque: [0.5, 0.5], engines: [true, true], fuelKg: 300, fuelFull: 723, mode: "gtc", guard: true },
+              holds: { place: false, height: true, heading: true },
+              line: { from: "hoist", kind: "rescuer", length: 12, asked: 20, r: [1, 2, -13], pull: 1100, lean: 9, down: false },
+            },
+          }
+        : {}),
+    };
+  };
+
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
+    // (the scripted pilot's figures are the console's: said here, not by a wait that ends)
+    for (craft of ["h145", "f35"] as const) expect(readInstruments(snap(0))?.craft?.id).toBe(craft);
     await build();
     const rooms = createRooms({ db: ":memory:", build: "e2e", origin: () => true, turn: null });
     server = Bun.serve({
@@ -110,24 +135,7 @@ describe.skipIf(!E2E)("crew — its parts as the site serves them", () => {
         ...{ frame: 0, body: 0, kind: 3, flags: 0, p, v: [0, 0, 0], q: [0, 0, 0, 1], w: [0, 0, 0], a: [0, 0, 0] },
         vis: emptyVisual(),
       } as never);
-      const heli = craft === "h145";
-      ana.event({
-        ...{ kind: "instruments", v: 1, t, body: "earth", geo: { lat: 43.1, lon: 6.1, heading: 1 } },
-        metrics: { alt: 560, speed: 0, vz: 0 },
-        flight: { pitch: 0.02, bank: 0, hdg: 1, agl: 20, gs: 0.6 },
-        craft: { id: craft, kind: heli ? "heli" : "jet", name: heli ? "H145" : "F-35", lands: true, ring: false },
-        caps: { on: true, fam: heli ? ["nav", "heli", "game"] : ["nav", "config", "jet", "game"] },
-        ...(heli
-          ? {
-              heli: {
-                ...{ kind: "h145", hoist: true, onGround: false, agl: 20, radar: 20, ahead: 0.5, right: -0.3, climb: 0, air: 1, nr: 1 },
-                ...{ torque: [0.5, 0.5], engines: [true, true], fuelKg: 300, fuelFull: 723, mode: "gtc", guard: true },
-                holds: { place: false, height: true, heading: true },
-                line: { from: "hoist", kind: "rescuer", length: 12, asked: 20, r: [1, 2, -13], pull: 1100, lean: 9, down: false },
-              },
-            }
-          : {}),
-      } as never);
+      ana.event({ kind: "instruments", data: snap(t) } as never);
     }, 250);
     cdp = await launch({ width: 1180, height: 820 });
     await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.setItem("kerr.crew.lang", "fr")` });

@@ -778,6 +778,14 @@ dialog input {
 #notice:empty {
   display: none;
 }
+/* (a phone: over the tabs, never over the tiles nor the view's title) */
+@media (max-width: 700px) {
+  #notice {
+    top: auto;
+    bottom: calc(150px + var(--safe-b));
+    width: max-content;
+  }
+}
 [hidden] {
   display: none !important;
 }

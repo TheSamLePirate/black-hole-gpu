@@ -10,7 +10,7 @@ import { isCode, normCode } from "../net/proto";
 import { serverUrl } from "../net/load";
 import { store } from "../util/storage";
 import { CrewModel, METRICS, relative, valueText } from "./model";
-import { unitsOf } from "../ui/unitsys";
+import { unitsOf } from "./units";
 import { wgs84Inverse } from "../system/ellipsoid";
 import { CrewRadio } from "./radio";
 import { bindTalk } from "./ptt";
@@ -628,8 +628,7 @@ function controls() {
     clear.dataset.act = "nav.clear";
     bar.append(add, cruise, actButton(L("Procédures", "Procedures"), "nav.procedures", {}, "plan-procedures"), clear);
   } else if (v === "schematic" && profile !== "jet") {
-    // (a helicopter, a drone: no gear, no flap, no brake of an aeroplane's)
-    bar.append(actButton(L("Acquitter l’alarme", "Silence the alarm"), "cfg.ack", {}, "ack-systems"));
+    // (a helicopter, a drone: no gear, no flap, no brake of an aeroplane's — an alarm is silenced where it shows, over the views)
   } else if (v === "schematic") {
     // the configuration (PLAN-CREW-ACTIONS A1): what a copilot sets — every switch lit as the pilot's craft is
     const sys = () => snapNow()?.sys;
@@ -651,7 +650,6 @@ function controls() {
         ["Off", "cfg.sas", { on: false }, () => snapNow()?.auto?.sas === false],
         ["On", "cfg.sas", { on: true }, () => !!snapNow()?.auto?.sas],
       ]),
-      actButton(L("Acquitter l’alarme", "Silence the alarm"), "cfg.ack", {}, "ack-systems"),
     );
   } else if (v === "telemetry") {
     bar.append(
@@ -704,6 +702,8 @@ function controls() {
     bar.append(pause, cursor, button("CSV", download));
   }
   $("view-note").textContent = L(...NOTES[v]);
+  // (the coastlines' source: where they are drawn)
+  $("map-credit").hidden = v !== "map" && v !== "globe";
 }
 function setView(view: CrewView) {
   views.setView(view);
@@ -807,6 +807,8 @@ function setProfile(p: CrewProfile) {
   if (p === profile && key === craftKey) return;
   // (another kind of craft: a view of every craft's — the map, the globe… — is kept, not one that says another thing on each)
   const moved = profile !== null && p !== profile;
+  // (what was said of the craft left: gone with it)
+  notice("");
   profile = p;
   craftKey = key;
   document.body.dataset.profile = p;
