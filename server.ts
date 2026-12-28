@@ -82,13 +82,27 @@ function withCoiHeaders(req: Request, res: Response): Response {
   return withCoi(res, coiWanted(req.headers.get("cookie"), coiForce));
 }
 
+/** The routes of the scripts, each answered with the isolation's headers when a worker starts from it (its page isolated: coiCarried). */
+type Handler = (req: Bun.BunRequest, srv: Bun.Server<unknown>) => Response | undefined | Promise<Response | undefined>;
+type Route = Handler | Response | Bun.HTMLBundle | Partial<Record<"GET" | "POST" | "PUT" | "DELETE" | "OPTIONS" | "HEAD", Handler>>;
+function withWorkerCoi(routes: Record<string, Route>): Record<string, Route> {
+  const out = { ...routes };
+  for (const [path, h] of Object.entries(out))
+    if (path.endsWith(".js") && typeof h === "function")
+      out[path] = async (req, srv) => {
+        const res = await h(req, srv);
+        return res && req.headers.get("sec-fetch-dest") === "worker" ? withCoiHeaders(req, res) : res;
+      };
+  return out;
+}
+
 // (the HTML bundles fetched from this server itself, at its own address — not at the request's host: behind a proxy
 // (tailscale serve, https://<machine>.ts.net:8443 → here) that host is the proxy's TLS port, fetched in clear text it
 // answered « Client sent an HTTP request to an HTTPS server » — the iPad on the tailnet, 9 Dec 2026)
 const self = (path: string) => new URL(path, `http://127.0.0.1:${server.port}`);
 const server = Bun.serve({
   port,
-  routes: {
+  routes: withWorkerCoi({
     "/__app": index,
     "/__crew": crew,
     "/": async (req: Request): Promise<Response> => {
@@ -154,6 +168,17 @@ const server = Bun.serve({
     // The network, loaded when the player asks for it (src/net/load.ts)
     "/net.js": async () => {
       const r = await Bun.build({ entrypoints: ["./src/net/index.ts"], target: "browser", minify: !dev });
+      if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
+      return new Response(await r.outputs[0]!.text(), { headers: { "content-type": "text/javascript" } });
+    },
+    // (the Linux on-board computer's code — unkernel's SDK; the terminal —, fetched when it is opened: src/obc/load-kernel.ts)
+    "/obc/kernel.js": async () => {
+      const r = await Bun.build({ entrypoints: ["./src/obc/kernel-module.ts"], target: "browser", minify: !dev });
+      if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
+      return new Response(await r.outputs[0]!.text(), { headers: { "content-type": "text/javascript" } });
+    },
+    "/obc/term.js": async () => {
+      const r = await Bun.build({ entrypoints: ["./src/obc/term-module.ts"], target: "browser", minify: !dev });
       if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
       return new Response(await r.outputs[0]!.text(), { headers: { "content-type": "text/javascript" } });
     },
@@ -310,7 +335,7 @@ const server = Bun.serve({
     "/manifest.webmanifest": () =>
       new Response(Bun.file("pwa/manifest.webmanifest"), { headers: { "content-type": "application/manifest+json" } }),
     "/icons/:file": (req) => {
-      const f = req.params.file.replace(/[^\w.-]/g, "");
+      const f = (req.params.file ?? "").replace(/[^\w.-]/g, "");
       return new Response(Bun.file(`pwa/icons/${f}`));
     },
     // (the precache list: the workers and the WASM this server builds at the top level, as the pages build lists its top-level
@@ -418,11 +443,11 @@ const server = Bun.serve({
     "/__deepgram/speak": deepgramRelay("speak", ["model", "encoding", "sample_rate"]) as never,
     "/__snapshots/:name": {
       GET: (req) => {
-        const file = Bun.file(`snapshots/${req.params.name.replace(/[^\w.-]/g, "")}`);
+        const file = Bun.file(`snapshots/${(req.params.name ?? "").replace(/[^\w.-]/g, "")}`);
         return dev ? new Response(file) : new Response("disabled", { status: 404 });
       },
     },
-  },
+  }),
   development: dev && { hmr: true, console: true },
   websocket: {
     // the page's side opened: Deepgram's opened with the key, what came before it queued

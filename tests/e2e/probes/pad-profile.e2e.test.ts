@@ -1,3 +1,4 @@
+// Duration: at most 10 min — a budget, never timed.
 import { afterAll, beforeAll, expect, test, describe } from "bun:test";
 import { App, E2E, stopServer } from "../lib/app";
 const LEVERS: [string, string, string][] = [

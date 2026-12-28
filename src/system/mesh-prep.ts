@@ -198,7 +198,17 @@ export function prepareMeshCell(
       if (!plans.length) continue;
       const bottom = buildingBottom(0, low, SKIRT_M);
       const meshes = partMeshes(a, plans, bottom, low).map((m) => (m.triangles.length ? m : undefined));
-      const leaves = buildingLeaves({ plans, a, region, seed: s, floor: low, bottom, mesh: meshes, stacks: () => true });
+      const leaves = buildingLeaves({
+        plans,
+        a,
+        region,
+        seed: s,
+        at: [g.lat, g.lon],
+        floor: low,
+        bottom,
+        mesh: meshes,
+        stacks: () => true,
+      });
       const base = out.leaves.length;
       for (const l of leaves.prims) out.leaves.push(l.data);
       for (const [k, m] of meshes.entries())
@@ -358,7 +368,17 @@ export function prepareOvertureMeshCells(
         if (!plans.length) continue;
         const bottom = buildingBottom(0, low, SKIRT_M);
         const meshes = partMeshes(a, plans, bottom, low).map((m) => (m.triangles.length ? m : undefined));
-        const leaves = buildingLeaves({ plans, a, region, seed: s, floor: low, bottom, mesh: meshes, stacks: () => true });
+        const leaves = buildingLeaves({
+          plans,
+          a,
+          region,
+          seed: s,
+          at: [g.lat, g.lon],
+          floor: low,
+          bottom,
+          mesh: meshes,
+          stacks: () => true,
+        });
         const base = out.leaves.length;
         for (const l of leaves.prims) out.leaves.push(l.data);
         for (const [k, m] of meshes.entries())

@@ -101,5 +101,22 @@ export function rimCap(m: number, lit: number, w: number): number {
 // the image's brightest SPACE_LIT_SHARE (two of the meter's 4 096 cells: a sunlit body however small — the Earth from the Moon, a
 // crescent — or the Sun's disc) read by spaceRaise; the ratio the light at the camera over the night's floor's.
 
+// A day's landscape in the air (27 Dec 2026, PLAN-BEAUTE-BUDGET-CONSTANT B11): the meter sets a ground of albedo 0.3 at 0.4, a grey well
+// placed for a plain curve; "AgX punchy" then deepens the mid-tones (display.wgsl: a power of 1.35) and a noon stood grey — its sunlit
+// clouds and snow near 160 of 255, its forests near 40. Measured on six views from the F-35's seat (probes/day-exposure): 0.8 stop more
+// takes them to 180–205 with not a pixel burnt; 1.1 greys the shadows. The extended range draws what passes SDR white brighter already
+// (agxExt): half a stop there. Only that curve, only the day's landscape (renderer.ts shadowKeep: the Sun over 4–15°, not eclipsed,
+// under 20–60 km): dusk, night, totality and space as they were.
+
+/** the day's raise [EV] on an SDR display, and on an extended-range one */
+export const DAY_RAISE_SDR = 0.8;
+export const DAY_RAISE_HDR = 0.5;
+
+/** A day's landscape's exposure over the meter's [EV]: day its weight [0 … 1]; none under another curve than "AgX punchy". */
+export function dayRaise(day: number, tonemap: string, hdr: boolean): number {
+  if (!(day > 0) || tonemap !== "AgX punchy") return 0;
+  return Math.min(day, 1) * (hdr ? DAY_RAISE_HDR : DAY_RAISE_SDR);
+}
+
 /** the image's share read for something sunlit in view away from the Earth */
 export const SPACE_LIT_SHARE = 5e-4;

@@ -13,6 +13,8 @@
 /** What a Windows machine runs of the tree before the tree is there: the runner and all it imports (tests/win-heat.test.ts holds it) */
 export const RUNNER_FILES = [
   "scripts/remote-runner.ts",
+  "scripts/lib/manifest.ts",
+  "scripts/lib/gpu-queue.ts",
   "scripts/lib/procs.ts",
   "scripts/lib/run-prune.ts",
   "scripts/lib/thermal.ts",

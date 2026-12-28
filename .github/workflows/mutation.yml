@@ -22,7 +22,7 @@ concurrency:
 # (9 Dec 2026, the proof map's lot 4: a domain per explorer — 21 domains, the refuelling law's 153 mutants alone ≈ 2 h — one job
 #  per domain side by side, each with its own artifact; the list read from scripts/mutate.ts DOMAINS, never copied here)
 # (27 Dec 2026: the domains too long for one job — `shards` — split in several, none of their mutants left out: the `score` job
-#  puts their parts together, refuses a mutant no part judged, and holds the threshold)
+#  puts their parts together, refuses a mutant no part judged, and holds the floor)
 jobs:
   domains:
     runs-on: ubuntu-latest
@@ -45,6 +45,8 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
+      # (28 Dec 2026: 47 jobs asked at once took the account's machines from the pushes of the day)
+      max-parallel: 10
       matrix:
         job: ${{ fromJSON(needs.domains.outputs.jobs) }}
     steps:
@@ -68,7 +70,10 @@ jobs:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
-      # (exit 1 when a domain is under its threshold: the run is red, its survivors listed in the log and the artifact)
+      # (the committed scores are an older run's: orbiter's, not judged on 28 Dec 2026, was uploaded as that night's)
+      - run: rm -f docs/progress/verification/mutation-*.json
+      # (exit 1 when a domain falls under its floor — docs/progress/verification/floors-mutation.json, Sam's D2 of 28 Dec 2026 —: the
+      # run is red, its survivors listed in the log and the artifact)
       - run: bun scripts/mutate.ts --domain ${{ matrix.job.domain }} --shard ${{ matrix.job.shard }}
       - if: always()
         uses: actions/upload-artifact@v4

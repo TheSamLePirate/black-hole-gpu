@@ -1,7 +1,8 @@
 // The spacecraft's status panel (PLAN-VAISSEAUX K2): the dashboard's flight computer column — the propellant and its
 // Δv, the burn flown, the plan's burns, the next event, the target; the systems (X3); the clocks and the link. And the
 // F-35's mission panel (its objective, its weapons, its alerts) for the tactical console.
-import { bodyName } from "./orbit";
+import { alertsShown } from "../alerts";
+import { bodyName } from "./names";
 import { C, dur, fmt, type Pen, type Rect } from "./kit";
 import type { Scene } from "./scene";
 import { aarColour, aarPhaseName } from "./aar";
@@ -88,6 +89,12 @@ function bar(p: Pen, x: number, y: number, w: number, share: number | null, warn
   p.fill(s < alarm ? C.red : s < warn ? C.amber : C.green);
 }
 
+/** the astronomical unit [m] */
+const AU = 149_597_870_700;
+/** a distance in words: metres, kilometres, then astronomical units between the planets (as the pilot's own HUD writes it) */
+export const far = (d: number, digits = 1) =>
+  d >= AU / 10 ? `${fmt(d / AU, 3)} ${L("ua", "AU")}` : d >= 10_000 ? `${fmt(d / 1000, digits)} km` : `${fmt(d)} m`;
+
 export function drawSpaceStatus(p: Pen, r: Rect, sc: Scene) {
   p.panel(r, L("ORDINATEUR DE VOL", "FLIGHT COMPUTER"));
   const s = sc.snap;
@@ -130,9 +137,9 @@ export function drawSpaceStatus(p: Pen, r: Rect, sc: Scene) {
   const T = s.target;
   if (T) {
     head(`${L("CIBLE", "TARGET")} · ${T.name.toUpperCase()}`);
-    line("Distance", T.dist >= 10_000 ? `${fmt(T.dist / 1000, 1)} km` : `${fmt(T.dist)} m`);
+    line("Distance", far(T.dist));
     line(L("Rapprochement", "Closing"), `${fmt(T.rate, 2)} m/s`, T.rate < 0 ? C.dim : C.text);
-    if (Number.isFinite(T.caIn)) line(L("Approche minimale", "Closest approach"), `${fmt(T.ca / 1000, 2)} km · ${dur(T.caIn)}`);
+    if (Number.isFinite(T.caIn)) line(L("Approche minimale", "Closest approach"), `${far(T.ca, 2)} · ${dur(T.caIn)}`);
   }
   const Y = s.sysx;
   if (Y) {
@@ -200,6 +207,10 @@ export function drawAirStatus(p: Pen, r: Rect, sc: Scene) {
   }
   // (the refuelling: its phase and the fuel taken)
   if (s.aar) cell(L("Ravitaillement", "Refuelling"), `${aarPhaseName(s.aar.phase)} · ${fmt(s.aar.given)} kg`, aarColour(s.aar));
-  const w = s.warn ?? [];
-  cell(L("Alertes", "Alerts"), w.length ? w.join(" · ") : L("aucune", "none"), w.length ? C.red : C.green);
+  const w = alertsShown(s);
+  cell(
+    L("Alertes", "Alerts"),
+    w.length ? w.map((a) => a.text).join(" · ") : L("aucune", "none"),
+    w.some((a) => a.red) ? C.red : w.length ? C.amber : C.green,
+  );
 }

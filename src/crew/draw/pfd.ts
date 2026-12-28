@@ -3,6 +3,7 @@
 import { C, clamp, D, deg360, fmt, MONO, type Pen, wrapPi, type Rect } from "./kit";
 import type { Scene } from "./scene";
 import { aarColour, aarPhaseName, drawAar } from "./aar";
+import { cellColour } from "./drone";
 import { L } from "../lang";
 
 const ok = Number.isFinite;
@@ -30,7 +31,20 @@ function fma(p: Pen, r: Rect, sc: Scene) {
   const assist = a?.assist ? a.assist.toUpperCase() : a?.sas ? "SAS" : "—";
   // (the A320: its own FMA — the FMGC's thrust, vertical and lateral modes, engaged and armed; PLAN-CREW-COCKPIT CK2)
   const F = sc.snap?.fcu;
-  if (F) {
+  // (a helicopter's, a drone's: their own modes — docs/PLAN-CREW-TOUS-APPAREILS.md L1)
+  const H = sc.snap?.heli,
+    Dr = sc.snap?.drone;
+  if (sc.part?.fma) cells.push(...sc.part.fma(sc));
+  else if (H) cells.push(["AFCS", H.mode.toUpperCase(), C.cyan]);
+  else if (Dr) {
+    const cell = Dr.voltage / Math.max(1, Dr.cells);
+    cells.push(
+      [L("ÉTAT", "STATE"), Dr.armed ? L("ARMÉ", "ARMED") : L("DÉSARMÉ", "DISARMED"), Dr.armed ? C.green : C.amber],
+      ["MODE", Dr.mode, C.cyan],
+      [L("BATTERIE", "BATTERY"), Dr.pct !== null ? `${fmt(Dr.pct)} %` : `${fmt(cell, 2)} V/S`, cellColour(cell)],
+      [L("MAISON", "HOME"), Dr.homeM === null ? "—" : sc.u.fLen(Dr.homeM, 0), C.text],
+    );
+  } else if (F) {
     const two = (on: string, arm: string) => (arm ? `${on || "—"} · ${arm}` : on || "—");
     cells.push(
       ["THR", F.thrust || "—", F.athrActive ? C.green : C.dim],
@@ -49,7 +63,7 @@ function fma(p: Pen, r: Rect, sc: Scene) {
   // (the refuelling: its phase in place of the flight's mode — the pilot's HUD says it so)
   const aar = sc.snap?.aar;
   if (aar) cells.push(["AAR", aarPhaseName(aar.phase), aarColour(aar)]);
-  else if (r.w > 520 && !F) cells.push(["MODE", (a?.mode || sc.own?.kind || "—").toUpperCase(), C.text]);
+  else if (r.w > 520 && !F && !H && !Dr) cells.push(["MODE", (a?.mode || sc.own?.kind || "—").toUpperCase(), C.text]);
   const w = r.w / cells.length;
   const fs = clamp(r.h * 0.42, 9, 14);
   cells.forEach(([k, v, col], i) => {
@@ -108,7 +122,7 @@ function attitude(p: Pen, r: Rect, sc: Scene) {
   }
   c.restore();
   if (!known) {
-    p.text("ATTITUDE INDISPONIBLE", cx, cy - 30, { col: C.amber, size: 13, align: "center", weight: 700 });
+    p.text(L("ATTITUDE INDISPONIBLE", "NO ATTITUDE"), cx, cy - 30, { col: C.amber, size: 13, align: "center", weight: 700 });
     p.text(
       sc.own?.sample.frame === 2
         ? L("repère Gargantua", "Gargantua's frame")
@@ -214,7 +228,7 @@ function attitude(p: Pen, r: Rect, sc: Scene) {
   if (ok(s.agl) && s.agl < 760) {
     const col = s.agl < 60 ? C.amber : C.green;
     p.text(`${fmt(sc.u.alt(s.agl))}`, cx, r.y + r.h - 16, { col, size: 18, align: "center", weight: 700, bg: "#000a" });
-    p.text("RA", cx + 46, r.y + r.h - 16, { col: C.dim, size: 10 });
+    p.text("RA", cx, r.y + r.h - 32, { col: C.dim, size: 10, align: "center", bg: "#000a" });
   }
   // the load and the incidence
   const fs = 11;
@@ -293,6 +307,8 @@ function tape(
   if (ok(v)) {
     const lo = Math.floor((v - span / 2) / tick) * tick;
     for (let x = lo; x <= v + span / 2; x += tick) {
+      // (no speed under none)
+      if (!right && x < 0) continue;
       const yy = y(x),
         major = Math.abs(x / label - Math.round(x / label)) < 1e-6;
       const x0 = right ? r.x : r.x + r.w,

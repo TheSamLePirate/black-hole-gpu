@@ -52,11 +52,11 @@ export class InlineModel {
     const sp = specialiser(src);
     const stubbed = new Set(stubs);
     for (const [name, body] of sp.bodies(consts)) this.bodies.set(name, stubbed.has(name) ? "" : body);
-    const names = [...this.bodies.keys()].sort((a, b) => b.length - a.length);
-    const callRe = new RegExp(`\\b(${names.join("|")})\\s*\\(`, "g");
     for (const [name, body] of this.bodies) {
       const m = new Map<string, number>();
-      for (const c of body.matchAll(callRe)) if (c[1] !== name) m.set(c[1]!, (m.get(c[1]!) ?? 0) + 1);
+      // (every name called, then those of the module: one alternation of its thousand names cost far more)
+      for (const c of body.matchAll(/\b([A-Za-z_]\w*)\s*\(/g))
+        if (c[1] !== name && this.bodies.has(c[1]!)) m.set(c[1]!, (m.get(c[1]!) ?? 0) + 1);
       this.calls.set(name, m);
     }
   }

@@ -259,7 +259,7 @@ export function drawNd(p: Pen, r: Rect, sc: Scene, o: NdOpts): { cx: number; cy:
     c.save();
     c.translate(q[0], q[1]);
     c.rotate((cr.geo?.heading ?? 0) - up);
-    p.aircraft(16, cr.age > 3 ? C.dim : cr.member.colour);
+    p.craft(cr.snapshot?.craft?.kind, 16, cr.age > 3 ? C.dim : cr.member.colour);
     c.restore();
     const dist = relative(own, cr)?.distance;
     labels.put(cr.member.name, q[0] + 12, q[1] - 2, { col: C.white, size: 11, weight: 700 }, true);
@@ -329,7 +329,7 @@ export function drawNd(p: Pen, r: Rect, sc: Scene, o: NdOpts): { cx: number; cy:
   // the craft
   c.translate(cx, cy);
   c.rotate(Number.isFinite(s.hdg) ? s.hdg - up : 0);
-  p.aircraft(22, C.amber, "#000");
+  p.craft(sc.snap?.craft?.kind, 22, C.amber, "#000");
   c.restore();
   // the heading's box
   const hdg = Number.isFinite(s.hdg) ? Math.round(deg360(s.hdg)) % 360 : null;

@@ -3,10 +3,10 @@
 // circles, the craft and its free fall (the `hole` block, [M]), and its figures r · E · L (bound when E < 1); about a
 // world (Miller, Mann…), its orbit's figures (the `orbit` block: the apsides over its radius) drawn as an ellipse.
 // Landed: said so.
-import { kerrRadii } from "../sys3d/scene";
+import { kerrRadii } from "../orbitmath";
 import { L } from "../lang";
 import { C, dur, fmt, type Pen, type Rect, TAU } from "./kit";
-import { bodyName } from "./orbit";
+import { bodyName } from "./names";
 import type { Scene } from "./scene";
 
 /** the Kerr state in words: bound, unbound, plunging (its E and the path's fate) */

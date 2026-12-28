@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
+import { auditAllE2e } from "../scripts/e2e-taxonomy";
+import { budgetOf } from "../scripts/lib/e2e-journal";
 
 // The e2e that verify nothing (audit 2026-11-10, QA-08; wave 3.10), kept from coming back: a file without an `expect(` says
 // so in its header (« no assertion »: a measure or a probe, its figures read, not judged); no wait is swallowed in
@@ -63,4 +65,12 @@ test("a top-level beforeAll boots a page only under E2E=1 (the CI's unit run has
   expect(unguardedBoots("describe.skipIf(!E2E)('x', () => {\n  beforeAll(async () => {\n    app = await App.boot({});\n  });\n});\n")).toBe(
     0,
   );
+});
+
+// (28 Dec 2026, PLAN-VERIFICATION-RAPIDE lot 8: the e2e, films and measures were a third of the sessions' time, and 35 of these files said
+// nowhere what they cost)
+test("every measure and every film says what it takes, in its header (« Duration: ~4 min »)", () => {
+  const { entries } = auditAllE2e();
+  const silent = entries.filter((e) => /^(probe-perf|tool-media)$/.test(e.cls) && budgetOf(readFileSync(e.file, "utf8")) === null);
+  expect(silent.map((e) => e.file)).toEqual([]);
 });

@@ -143,7 +143,8 @@ export function wallColour(mat: WallMaterial, region: Region, s: number): [numbe
       return lerp3([0.34, 0.33, 0.31], [0.26, 0.26, 0.25], s);
     case WallMaterial.Brick:
       // (15 Nov 2026, J3-5: from a luminance of ~0.145 to ~0.22, the measured red brick's 0.2–0.3)
-      return lerp3([0.45, 0.165, 0.098], [0.36, 0.18, 0.12], s);
+      // (28 Dec 2026, B5: the same luminance, a third less saturated — a fresh orange over whole blocks at the day's exposure)
+      return lerp3([0.4, 0.185, 0.12], [0.34, 0.19, 0.14], s);
     case WallMaterial.Wood:
       // (15 Nov 2026, J3-5: × 1.8 — from a luminance of 0.09–0.12 to 0.15–0.22, weathered and stained wood's; the inventory's « sombre »)
       return lerp3([0.34, 0.2, 0.1], [0.22, 0.145, 0.09], s);
@@ -157,6 +158,78 @@ export function wallColour(mat: WallMaterial, region: Region, s: number): [numbe
   }
 }
 /** an OSM `colour` ("#b4a995", "beige") as a linear albedo, kept within a wall's range; null when unknown */
+// ---- the render of a street (PLAN-BEAUTE-BUDGET-CONSTANT B5): a district's houses were rendered over the same few decades from the
+// same quarries — cream and grey here, ochre there —, one front in three its own. The data name no colour for most walls: a smooth value
+// over the ground picks the district's two dominant renders, the building's seed one of them or any. Linear albedos, pale ones first
+type Rgb = [number, number, number];
+const RENDERS: Record<"paris" | "north" | "south" | "alpine", Rgb[]> = {
+  // (limestone and plaster painted to match: creams and greys alone)
+  paris: [
+    [0.56, 0.51, 0.42],
+    [0.51, 0.46, 0.37],
+    [0.57, 0.53, 0.46],
+    [0.46, 0.43, 0.37],
+    [0.54, 0.48, 0.38],
+    [0.49, 0.47, 0.43],
+  ],
+  north: [
+    [0.6, 0.575, 0.52],
+    [0.6, 0.53, 0.4],
+    [0.52, 0.45, 0.34],
+    [0.48, 0.46, 0.42],
+    [0.58, 0.46, 0.38],
+    [0.59, 0.51, 0.36],
+  ],
+  south: [
+    [0.6, 0.56, 0.47],
+    [0.6, 0.47, 0.28],
+    [0.6, 0.4, 0.28],
+    [0.6, 0.51, 0.36],
+    [0.54, 0.38, 0.33],
+    [0.5, 0.32, 0.2],
+  ],
+  alpine: [
+    [0.6, 0.58, 0.53],
+    [0.6, 0.52, 0.37],
+    [0.54, 0.5, 0.43],
+    [0.6, 0.47, 0.3],
+    [0.56, 0.42, 0.35],
+    [0.47, 0.44, 0.39],
+  ],
+};
+/** a district's cell [°] of latitude: ~450 m */
+const DISTRICT_DEG = 0.004;
+/** a smooth value of the ground, 0…1, over ~450 m: the same from every cell and scene that prepares a building there */
+export function district(lat: number, lon: number): number {
+  const y = lat / DISTRICT_DEG;
+  // (the longitude's step fixed by the latitude's band, 1° high: the cells about as wide as high)
+  const x = (lon * Math.cos((Math.floor(lat) * Math.PI) / 180)) / DISTRICT_DEG;
+  const x0 = Math.floor(x),
+    y0 = Math.floor(y);
+  const at = (i: number, j: number) => {
+    let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + 0x5bd1e995) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const s = (t: number) => t * t * (3 - 2 * t);
+  const u = s(x - x0),
+    v = s(y - y0);
+  return (at(x0, y0) * (1 - u) + at(x0 + 1, y0) * u) * (1 - v) + (at(x0, y0 + 1) * (1 - u) + at(x0 + 1, y0 + 1) * u) * v;
+}
+/** a rendered wall's colour: the district's two dominant ones (45 %, 25 %), else any of the region's; ± 7 % of its own */
+export function renderColour(region: Region, seed: number, d: number): Rgb {
+  const warm = region === "france-south" || region === "mediterranean";
+  const p = RENDERS[warm ? "south" : region === "alpine" || region === "paris" ? region : "north"];
+  // (the seed's own digits: a draw, then a pick)
+  const draw = (seed * 97.31) % 1,
+    pick = Math.floor(((seed * 911.7) % 1) * p.length);
+  // (the middle of the smooth value stretched: its corners' mean rarely passes 0.8)
+  const main = Math.min(p.length - 1, Math.floor(Math.min(Math.max((d - 0.18) / 0.64, 0), 0.999) * p.length));
+  const c = p[draw < 0.45 ? main : draw < 0.7 ? (main + 3) % p.length : pick]!;
+  const k = 0.93 + 0.14 * ((seed * 53.9) % 1);
+  return [Math.min(0.6, c[0] * k), c[1] * k, c[2] * k];
+}
+
 export function osmColour(v: unknown): [number, number, number] | null {
   if (typeof v !== "string") return null;
   const named: Record<string, string> = {

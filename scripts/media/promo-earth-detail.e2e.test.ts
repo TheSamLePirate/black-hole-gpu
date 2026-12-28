@@ -9,6 +9,7 @@ const LIMIT = promoTimeout(7_200_000);
 
 // tool-media · PROMO_DETAIL selects a comma-separated sequence of shots. Heights above sea level, in metres.
 // Local east/north offsets only. Director converts each key to ellipsoidal height with the geoid.
+// Duration: ~6 min (median of 3 runs that passed, Oct.–Dec. 2026).
 type Key = [east: number, north: number, h: number, aim: number, fov: number, dx?: number, dy?: number];
 function shot(name: string, lat: number, lon: number, utc: string, clouds: number, ...path: Key[]) {
   const at = (x: number, y: number, h: number) => ({ lat: lat + y / 111132, lon: lon + x / (111320 * Math.cos((lat * Math.PI) / 180)), h });

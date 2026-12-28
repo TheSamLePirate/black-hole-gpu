@@ -4,66 +4,9 @@
 import { type Conic, conicOf, conicPoints, inPlane, nuAfter, radiusAt, timeBetween } from "../orbitmath";
 import { C, dur, fmt, type Pen, type Rect } from "./kit";
 import type { Scene } from "./scene";
+import { bodyName } from "./names";
 import { drawKerrOrbit, onHoleSide } from "./kerr";
-import { L, lang } from "../lang";
-
-export const BODY_FR: Record<string, string> = {
-  sun: "Soleil",
-  mercury: "Mercure",
-  venus: "Vénus",
-  earth: "Terre",
-  moon: "Lune",
-  mars: "Mars",
-  phobos: "Phobos",
-  deimos: "Déimos",
-  jupiter: "Jupiter",
-  io: "Io",
-  europa: "Europe",
-  ganymede: "Ganymède",
-  callisto: "Callisto",
-  saturn: "Saturne",
-  titan: "Titan",
-  enceladus: "Encelade",
-  uranus: "Uranus",
-  neptune: "Neptune",
-  triton: "Triton",
-  pluto: "Pluton",
-  wormhole: "Trou de ver",
-  gargantua: "Gargantua",
-  mouth: "Bouche du trou de ver",
-  miller: "Miller",
-  mann: "Mann",
-  edmunds: "Edmunds",
-  k2: "K2 (étoile)",
-};
-const BODY_EN: Record<string, string> = {
-  wormhole: "Wormhole",
-  mouth: "Wormhole mouth",
-  k2: "K2 (star)",
-  jwst: "JWST",
-  soho: "SOHO",
-  iss: "ISS",
-};
-/** a body's name in the console's language (English: its own name, capitalised) */
-export const bodyName = (id: string): string => {
-  const m = /^lag:([a-z0-9]+):([1-5])$/.exec(id);
-  if (m) {
-    const sec = m[1]!;
-    const idx = m[2]!;
-    const pri =
-      sec === "moon"
-        ? "earth"
-        : sec === "io" || sec === "europa" || sec === "ganymede" || sec === "callisto"
-          ? "jupiter"
-          : sec === "titan"
-            ? "saturn"
-            : sec === "charon"
-              ? "pluto"
-              : "sun";
-    return `${bodyName(pri)}–${bodyName(sec)} L${idx}`;
-  }
-  return (lang() === "fr" ? BODY_FR[id] : BODY_EN[id]) ?? (id ? id[0]!.toUpperCase() + id.slice(1) : "—");
-};
+import { L } from "../lang";
 
 const km = (x: number) => (Math.abs(x) >= 1e6 ? `${fmt(x / 1e6, 2)} Mkm` : `${fmt(x)} km`);
 

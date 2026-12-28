@@ -10,7 +10,10 @@ import { loudAt, type LaunchBang, LaunchEar } from "../launch/sound";
 import type { V3 } from "../launch/layout";
 import { shipToCamera } from "../mounts";
 import { solarBody } from "../system/solar";
-import { engineLevels, launchFrame, launchVehicle } from "./launchfx";
+import { launchFrame, launchSource, launchVehicle } from "./launchfx";
+import { dirToEarth, toPad } from "../launch/sites";
+import { earthView } from "./netcraft";
+import type { LaunchSource } from "./padroom";
 
 /** What the launch gives the sound this frame (audio/director.ts). */
 export interface LaunchSound {
@@ -26,12 +29,16 @@ export interface LaunchSound {
   /** the water on the pad, how loud */
   water: number;
   bangs: { kind: LaunchBang; level: number }[];
+  /** another player's launch: heard, it does not shake our craft */
+  theirs?: boolean;
 }
 export class LaunchAir {
   ear = new LaunchEar();
   /** its own clock [s] */
   t = 0;
   now: LaunchSound | null = null;
+  /** whose launch it hears (a slot; null: ours) */
+  of: number | null = null;
 }
 
 /** the launch cameras' names, for the card and the toasts */
@@ -95,8 +102,9 @@ export function launchCamNow(c: CameraController): LaunchCamId | null {
   return s ? launchCut(s).id : null;
 }
 
-/** Something that bangs once, now, where the vehicle is. */
-export function launchBang(c: CameraController, kind: LaunchBang) {
+/** Something that bangs once, now, where the vehicle is (`by`: another player's, by slot — heard if its launch is the one heard). */
+export function launchBang(c: CameraController, kind: LaunchBang, by: number | null = null) {
+  if (by !== null && c.pads.fx?.of !== by) return;
   const L = c.pads.air;
   const last = L.ear.past.at(-1);
   if (last) L.ear.bang(kind, { ...last, t: L.t });
@@ -105,10 +113,15 @@ export function launchBang(c: CameraController, kind: LaunchBang) {
 /** `dt` seconds of the scene's: what the engines do put in the past, what of it reaches the eye now. */
 export function stepLaunchAir(c: CameraController, dt: number) {
   const L = c.pads.air;
-  const F = launchFrame(c);
-  const V = F && (c.pads.on || c.ascent) && fleet.active === "shuttle" ? launchVehicle(c, F) : null;
+  const src = launchSource(c);
+  const theirs = src !== null && src.slot !== null;
+  const V = theirs || fleet.active === "shuttle" ? src : null;
+  const F = V?.F ?? null;
+  // (the ear on another launch than the last: what was on its way is not this one's)
+  if (V && V.slot !== L.of) L.ear.clear();
+  if (V) L.of = V.slot;
   if (dt > 0) L.t += dt;
-  const [m0, m1, m2, boost] = engineLevels(c) as [number, number, number, number, number];
+  const [m0, m1, m2, boost] = (V?.level ?? [0, 0, 0, 0, 0]) as [number, number, number, number, number];
   const srb = V ? boost : 0,
     ssme = V ? (m0 + m1 + m2) / 3 : 0;
   // (quiet: nothing lit, nothing left on its way)
@@ -119,6 +132,7 @@ export function stepLaunchAir(c: CameraController, dt: number) {
   }
   const air = Math.min(airAt(solarBody("earth")!.atmosphere, Math.max(V.at[2] + F.site.deck, 0)).rho / 1.225, 1);
   if (dt > 0) L.ear.step({ t: L.t, at: V.at, srb, ssme, air });
+  if (theirs) return void (L.now = heardFrom(c, V, L));
   // the eye: where it is about the vehicle, its axes
   const { S, t: at } = shipToCamera(c.shipPose(), c.s.shipLookYaw, c.s.shipLookPitch);
   const pad = (l: readonly number[]): V3 => [0, 1, 2].map((k) => V.ax[0]![k]! * l[0]! + V.ax[1]![k]! * l[1]! + V.ax[2]![k]! * l[2]!) as V3;
@@ -161,6 +175,24 @@ export function stepLaunchAir(c: CameraController, dt: number) {
     ? { dir: to(H.at), dist: H.dist, srb: H.srb, ssme: H.ssme, dop: H.dop, lag: H.lag, aboard, water, bangs: [...was, ...H.bangs] }
     : { dir: to(V.at), dist: Math.hypot(...to(V.at)), srb: 0, ssme: 0, dop: 1, lag: 0, aboard, water, bangs: was };
 }
+/** Another player's launch as it reaches us: late from afar, from where it was. */
+function heardFrom(c: CameraController, V: LaunchSource, L: LaunchAir): LaunchSound | null {
+  const E = earthView(c);
+  if (!E) return null;
+  const eye = toPad(V.F, E.p0) as V3;
+  const to = (q: readonly number[]) => E.toCam(E.toHome(dirToEarth(V.F, [q[0]! - eye[0], q[1]! - eye[1], q[2]! - eye[2]]))) as V3;
+  const W = c.pads.fx?.fx.water;
+  const dPad = Math.hypot(...eye);
+  const water = W && W.to === null && c.pads.fx!.fx.t - W.from > dPad / 340 ? 0.8 * loudAt(dPad, 1) : 0;
+  const was = L.now?.bangs ?? [];
+  const H = L.ear.hear(eye, L.t);
+  if (!H) {
+    const d = to(V.at);
+    return { dir: d, dist: Math.hypot(...d), srb: 0, ssme: 0, dop: 1, lag: 0, aboard: false, water, bangs: was, theirs: true };
+  }
+  const { dist, srb, ssme, dop, lag } = H;
+  return { dir: to(H.at), dist, srb, ssme, dop, lag, aboard: false, water, bangs: [...was, ...H.bangs], theirs: true };
+}
 const add3 = (a: readonly number[], b: readonly number[], k: number): V3 => [a[0]! + b[0]! * k, a[1]! + b[1]! * k, a[2]! + b[2]! * k];
 
 /** What the sound plays this frame: its bangs taken with it. */
@@ -176,7 +208,7 @@ export function launchSound(c: CameraController): LaunchSound | null {
  *  of it its field's; null: no launch. */
 export function launchShake(c: CameraController): number | null {
   const L = c.pads.air.now;
-  if (!L) return null;
+  if (!L || L.theirs) return null;
   const k = L.aboard ? 0.75 * L.srb + 0.3 * L.ssme : 1.1 * L.srb + 0.35 * L.ssme;
   return k * (c.cineOn && c.cineFov !== null ? Math.min(Math.max(c.cineFov / 50, 0.05), 1) : 1);
 }

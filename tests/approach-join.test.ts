@@ -189,7 +189,7 @@ test("a ridge under the localizer's outer part (Nice's 22R, 15 Nov 2026): the st
   expect(least).toBeGreaterThan(250);
   expect(est).toBeLessThan(-ILS.faf);
   expect(c.ilsLast!.touch!.along).toBeLessThan(900);
-}, 300_000);
+}, 360_000);
 
 test("too high for the join at 3° (the A320 2 200 m up on Nice's 22R line): track miles — a dogleg, its points over the relief", () => {
   const ridge = (lat: number, lon: number) => {

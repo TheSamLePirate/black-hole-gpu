@@ -10,28 +10,37 @@ import { isCode, normCode } from "../net/proto";
 import { serverUrl } from "../net/load";
 import { store } from "../util/storage";
 import { CrewModel, METRICS, relative, valueText } from "./model";
-import { unitsOf } from "../ui/unitsys";
+import { unitsOf } from "./units";
 import { wgs84Inverse } from "../system/ellipsoid";
 import { CrewRadio } from "./radio";
+import { PressGate, stepWhileHeld } from "./press";
 import { bindTalk } from "./ptt";
 import { CrewViews, viewName, type CrewView } from "./views";
 import { dur } from "./draw/kit";
 import { sensorWords } from "./draw/lvlh";
-import { bodyName } from "./draw/orbit";
+import { bodyName } from "./draw/names";
 import { linkFor, Outbox, type Station, type StationId, STATIONS, stationOf } from "./station";
 import { checklistOf } from "./checklists";
-import { craftTiles, craftViews, type CrewProfile, profileOf, type TileKey, viewIn } from "./profile";
+import { alertsShown } from "./alerts";
+import { panelOf } from "./panel";
+import { CraftParts, siteChanged } from "./craft/index";
+import { type PanelHost, ToldDesk } from "./craft/host";
+import { consoleFor, type PartId } from "./craft-table";
+import { craftTiles, craftViews, type CrewProfile, profileOf, stripOf, type TileKey, viewIn } from "./profile";
 import { type FlightPhase, phaseOf, phaseView, postViews } from "./post";
 import { tileValue } from "./tile-value";
 import { profileBadge, stationWhere } from "./badge";
 import { CrewCommands } from "./commands";
 import { CommandDeck } from "./command";
 import { CrewActions, type Done } from "./actions";
+import { A320_AUTOBRAKE, A320_FLAPS } from "../net/crewcmd-a320";
 import { ACTS, type Act, AUTOS, autoWords, HOLDS, holdWords, MANEUVERS, maneuverWords } from "../net/crewcmd";
 import type { Args } from "../ai/tool-schema";
 import { applyStatic, L, lang, locale, Lp, onLang, setLang } from "./lang";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+/** nothing is drawn again under a finger: put off until its click is given (press.ts) */
+const press = new PressGate(() => refresh(), document);
 const button = (text: string, action: () => void, id?: string) => {
   const b = document.createElement("button");
   b.type = "button";
@@ -357,6 +366,29 @@ const NOTES: Record<CrewView, [string, string]> = {
   ],
   map: ["Glisser pour déplacer · pincer pour zoomer · toucher un joueur", "Drag to move · pinch to zoom · tap a player"],
   globe: ["Glisser pour tourner · pincer pour zoomer", "Drag to turn · pinch to zoom"],
+  hover: [
+    "La dérive au sol, ce qui pend dessous, la hauteur et le câble · le nez de l’appareil en haut",
+    "The drift over the ground, what hangs below, the height and the cable · the craft's nose up",
+  ],
+  guide: [
+    "Ce que fait le pilote automatique : sa phase, ses chiffres, la trajectoire idéale et la vraie",
+    "What the autopilot does: its phase, its figures, the best path and the one flown",
+  ],
+  launch: [
+    "Le compte, le pas de tir, la montée et les abandons encore possibles",
+    "The count, the pad, the climb and the aborts still possible",
+  ],
+  school: [
+    "L’exercice en cours : ce qui est demandé, les objectifs, le temps · ceux de cet appareil, à lancer d’ici",
+    "The exercise under way: what is asked, its objectives, its time · this craft’s own, begun from here",
+  ],
+  entry: ["La désorbitation, la rentrée, l’énergie jusqu’à la piste", "The deorbit, the entry, the energy down to the runway"],
+  arm: ["Le bras dans la soute, Hubble, la télévision", "The arm in the bay, Hubble, the television"],
+  osd: [
+    "Ce que voit le pilote du drone : horizon, batterie, retour, course",
+    "What the drone's pilot sees: horizon, battery, way home, race",
+  ],
+  walk: ["Où il marche, et où l’attend son appareil", "Where he walks, and where his craft waits"],
   radar: [
     "Pincer pour la portée · toucher un contact, ou un terrain (son approche)",
     "Pinch for the range · tap a contact, or an airfield (its approach)",
@@ -619,6 +651,8 @@ function controls() {
     );
     clear.dataset.act = "nav.clear";
     bar.append(add, cruise, actButton(L("Procédures", "Procedures"), "nav.procedures", {}, "plan-procedures"), clear);
+  } else if (v === "schematic" && profile !== "jet") {
+    // (a helicopter, a drone: no gear, no flap, no brake of an aeroplane's — an alarm is silenced where it shows, over the views)
   } else if (v === "schematic") {
     // the configuration (PLAN-CREW-ACTIONS A1): what a copilot sets — every switch lit as the pilot's craft is
     const sys = () => snapNow()?.sys;
@@ -627,6 +661,37 @@ function controls() {
         [L("Rentré", "Up"), "cfg.gear", { down: false }, () => sys()?.gearDown === false],
         [L("Sorti", "Down"), "cfg.gear", { down: true }, () => !!sys()?.gearDown],
       ]),
+    );
+    // (the A320's pedestal: its own notches — crewcmd-a320.ts)
+    const A = () => snapNow()?.a32;
+    if (snapNow()?.craft?.id === "a320") {
+      bar.append(
+        actGroup(
+          L("Volets", "Flaps"),
+          A320_FLAPS.map((n, k) => [n, "a32.flaps", { lever: k }, () => A()?.flaps === k]),
+        ),
+        actGroup(L("Aérofreins", "Speed brake"), [
+          ["0", "a32.speedBrake", { pos: 0 }, () => A()?.brake === 0],
+          ["½", "a32.speedBrake", { pos: 0.5 }, () => A()?.brake === 0.5],
+          [L("Pleins", "Full"), "a32.speedBrake", { pos: 1 }, () => A()?.brake === 1],
+        ]),
+        // (no ground spoilers' arming: the game puts them out by itself at the touchdown, and holds no such lever in the air)
+        actGroup(
+          L("Autofrein", "Autobrake"),
+          A320_AUTOBRAKE.map((n, k) => [n, "a32.autobrake", { at: k }, () => A()?.auto === k]),
+        ),
+        actGroup(L("Frein de parc", "Parking brake"), [
+          [L("Serré", "Set"), "a32.park", { on: true }, () => A()?.park === true],
+          [L("Non", "Off"), "a32.park", { on: false }, () => A()?.park === false],
+        ]),
+        actGroup(L("Inverseurs", "Reversers"), [
+          [L("Déployés", "Out"), "a32.reverse", { on: true }, () => A()?.reverse === true],
+          [L("Rentrés", "In"), "a32.reverse", { on: false }, () => A()?.reverse === false],
+        ]),
+      );
+      return void noteOf(v);
+    }
+    bar.append(
       actGroup(L("Volets", "Flaps"), [
         ["0", "cfg.flaps", { pos: 0 }, () => (sys()?.flaps ?? -1) === 0],
         ["½", "cfg.flaps", { pos: 0.5 }, () => sys()?.flaps === 0.5],
@@ -640,7 +705,6 @@ function controls() {
         ["Off", "cfg.sas", { on: false }, () => snapNow()?.auto?.sas === false],
         ["On", "cfg.sas", { on: true }, () => !!snapNow()?.auto?.sas],
       ]),
-      actButton(L("Acquitter l’alarme", "Silence the alarm"), "cfg.ack", {}, "ack-systems"),
     );
   } else if (v === "telemetry") {
     bar.append(
@@ -692,10 +756,21 @@ function controls() {
     };
     bar.append(pause, cursor, button("CSV", download));
   }
+  // (out of a craft at rest: its pilot on foot, the console following him — back aboard from there: craft/foot.ts)
+  if (v === "map" && (profile === "jet" || profile === "heli" || profile === "space"))
+    bar.append(actButton(L("Sortir à pied", "Go out on foot"), "foot.out", {}, "foot-out"));
+  noteOf(v);
+}
+function noteOf(v: CrewView) {
   $("view-note").textContent = L(...NOTES[v]);
+  // (the coastlines' source: where they are drawn)
+  $("map-credit").hidden = v !== "map" && v !== "globe";
 }
 function setView(view: CrewView) {
   views.setView(view);
+  if (view === "school") void parts.want("school");
+  if (view === "system") void parts.want("sysmap");
+  partHere();
   // (CK1 — this post's view on this tablet, for its return)
   if (profile) store.set(`kerr.crew.view.${profile}.${station.id}`, view);
   deck.show(view === "command");
@@ -723,12 +798,20 @@ function setView(view: CrewView) {
     "rel",
     "ground",
     "descent",
+    "hover",
+    "guide",
+    "launch",
+    "entry",
+    "arm",
+    "osd",
+    "walk",
+    "school",
+    "command",
   ].includes(view);
   if (view === "system") views.map3d.ahead = 0;
   // (the spacecraft's flight computer under every view of its console — K6: each station acts from its own)
   // (the aircraft's MCP or FCU under its flight views — CK2: the ND and the approach too, where the copilot sets the plan's guidance and arms
   // the approach)
-  mcp.hidden = profile !== "space" && !["pfd", "dash", "radar", "air", "nd", "approach", "schematic"].includes(view);
   syncMcpKind();
   $("views").querySelector<HTMLElement>(`[data-view=${view}]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   controls();
@@ -762,6 +845,15 @@ const ICONS: Record<CrewView, string> = {
   plan: '<path d="M3 18l5-6 4 3 4-7 5 4"/><circle cx="8" cy="12" r="1.5"/><circle cx="16" cy="8" r="1.5"/>',
   telemetry: '<path d="M3 17l4-5 4 3 4-8 6 6"/><path d="M3 21h18"/>',
   obc: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5l3 2.5-3 2.5M12 14.5h5"/>',
+  hover:
+    '<path d="M4 5h16M12 5v3"/><rect x="7.5" y="8" width="9" height="5" rx="2.5"/><path d="M12 13v5"/><circle cx="12" cy="20" r="1.6"/>',
+  guide: '<path d="M4 20V4M4 20h16"/><path d="M5 18c5 0 5-11 14-12"/><circle cx="13" cy="10.5" r="1.8"/>',
+  launch: '<path d="M12 2c3 3 3 9 1.5 13h-3C9 11 9 5 12 2z"/><path d="M9.5 12L7 16v3l3.5-3M14.5 12l2.5 4v3l-3.5-3"/><path d="M12 18v4"/>',
+  entry: '<path d="M3 5c6 1 12 5 16 13"/><path d="M19 12v6h-6"/><path d="M3 21h18"/>',
+  arm: '<path d="M4 20l4-8 7-4 5 3"/><circle cx="8" cy="12" r="1.6"/><circle cx="15" cy="8" r="1.6"/><path d="M20 11l1 3M20 11l-3 1"/>',
+  osd: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 14l5-1.5M21 11l-5 1.5M10.5 12h3"/>',
+  school: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V17c3.5 2.6 8.5 2.6 12 0v-5.5M22 9v6"/>',
+  walk: '<circle cx="13" cy="4" r="2"/><path d="M12 8l-2 6 4 3v5M10 14l-3 7M12 8l4 3 3-1M12 8l-4 2v3"/>',
   command: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3v5.8M12 15.2V21M3 12h5.8M15.2 12H21"/>',
 };
 /** the header's badge: the profile and the craft followed (F-35 · TACTIQUE, VAISSEAU · ENDURANCE) */
@@ -778,27 +870,58 @@ function syncBadge() {
     c?.name,
     station.call,
     where,
-    profile === "jet" && lastPhase ? { name: PHASE_NAME[lastPhase](), auto: autoView } : undefined,
+    // (a phase of the craft told, never the one left)
+    profile === "jet" && lastPhase && c ? { name: PHASE_NAME[lastPhase](), auto: autoView } : undefined,
   );
   $("profile-badge").classList.toggle("cut", link.cut);
 }
 /** the console's profile now (PLAN-VAISSEAUX K2 — profile.ts): the craft followed's — its views, its tiles, its theme */
 let profile: CrewProfile | null = null;
+/** the part of the console the craft followed has of its own (craft-table.ts; null: none) */
+let partId: PartId | null = null;
+/** the part that draws the view shown beside the console's own: the exercises', else the craft's */
+const partDrawn = (): PartId | null => (views.view === "school" ? "school" : partId);
+/** what the view shown needs: the first of them that is not here yet, else the part that draws it */
+function partNow(): PartId | null {
+  const needs: (PartId | null)[] = [
+    ...(profile === "space" ? (["space", ...(views.view === "system" ? (["sysmap"] as const) : [])] as const) : []),
+    partDrawn(),
+  ];
+  return needs.find((n) => n && parts.state(n) !== "ready") ?? partDrawn();
+}
 /** the craft followed (its own views and tiles — AUDIT-CREW priority 4: the Lander's descent, the Endurance's ring) */
 let craftKey = "";
+const keyOf = (c: { id?: string; lands?: boolean; ring?: boolean } | null | undefined) => `${c?.id ?? ""}:${!!c?.lands}:${!!c?.ring}`;
+const SHARED_VIEWS: ReadonlySet<CrewView> = new Set(["globe", "map", "nd", "school", "telemetry", "command", "obc"]);
 function setProfile(p: CrewProfile) {
   const craft = snapNow()?.craft;
-  const key = `${craft?.id ?? ""}:${!!craft?.lands}:${!!craft?.ring}`;
+  const key = keyOf(craft);
   if (p === profile && key === craftKey) return;
+  // (another kind of craft: a view of every craft's — the map, the globe… — is kept, not one that says another thing on each)
+  const moved = profile !== null && p !== profile;
+  // (from a craft followed, not from the page just opened)
+  const from = !craftKey.startsWith(":") && craftKey !== "" && craftKey !== "#";
+  // (what was said of the craft left: gone with it)
+  notice("");
   profile = p;
   craftKey = key;
   document.body.dataset.profile = p;
+  partId = consoleFor(p, craft?.id).part ?? null;
+  partHere();
+  if (p === "space") void parts.want("space");
+  if (partId) void parts.want(partId);
+  deck.setCraft(p === "jet", craft?.id ?? "");
+  views.approaches = p === "jet" || p === "space";
   syncBadge();
   $("views").replaceChildren();
   // (CK1 — an aircraft: the post's own views, in its order)
   const list = p === "jet" ? postViews(station.id, craftViews(p, craft)) : craftViews(p, craft);
   for (const view of list) {
-    const b = button("", () => setView(view));
+    const b = button("", () => {
+      // (the craft just changed: its own strip first — a view it has not is not opened)
+      syncCraft();
+      if ($("views").querySelector(`[data-view=${view}]`)) setView(view);
+    });
     b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[view]}</svg><span>${viewName(view)}</span>`;
     b.dataset.view = view;
     $("views").append(b);
@@ -808,13 +931,15 @@ function setProfile(p: CrewProfile) {
   const stored = store.get(`kerr.crew.view.${p}.${station.id}`) as CrewView | null;
   // (the view kept when the other profile has it — the globe, the telemetry —, else the station's, the profile's first)
   const keep =
-    stored && list.includes(stored)
-      ? stored
-      : list.includes(views.view)
-        ? views.view
-        : p === "space" && list.includes(station.view)
-          ? station.view
-          : viewIn(p, views.view);
+    moved && from && SHARED_VIEWS.has(views.view) && list.includes(views.view)
+      ? views.view
+      : stored && list.includes(stored)
+        ? stored
+        : list.includes(views.view) && (!moved || SHARED_VIEWS.has(views.view))
+          ? views.view
+          : p === "space" && list.includes(station.view)
+            ? station.view
+            : viewIn(p, views.view);
   setView(list.includes(keep) ? keep : list[0]!);
   delete mcp.dataset.sig;
   autoButton();
@@ -861,18 +986,31 @@ const TILES: Record<TileKey, { name: () => string; unit: (u: ReturnType<typeof u
   link: { name: () => L("Liaison", "Link"), unit: () => "" },
   hs: { name: () => L("Vitesse horiz.", "Horiz. speed"), unit: (u) => u.spdName.toLowerCase() },
   ring: { name: () => L("Anneau", "Ring"), unit: () => L("tr/min", "rpm") },
+  gs: { name: () => L("Vitesse sol", "Ground speed"), unit: (u) => u.spdName.toLowerCase() },
+  torque: { name: () => L("Couple", "Torque"), unit: () => "%" },
+  nr: { name: () => "Rotor", unit: () => "%" },
+  pack: { name: () => L("Batterie", "Battery"), unit: () => "%" },
+  home: { name: () => L("Décollage", "Home"), unit: () => "" },
+  armed: { name: () => "Mode", unit: () => "" },
+  door: { name: () => L("Son appareil", "His craft"), unit: () => "" },
+  clock: { name: () => L("Temps de vol", "Flight time"), unit: () => "" },
+  tank: { name: () => L("Réservoir", "Tank"), unit: () => "%" },
 };
 function tiles(own: ReturnType<typeof model.own>) {
   const box = $("metrics");
   const u = unitsOf(views.units);
-  const keys = craftTiles(profile ?? "jet", snapNow()?.craft);
-  if (!box.childElementCount)
+  const keys = craftTiles(profile ?? "jet", snapNow()?.craft, stripOf(snapNow()));
+  // (another phase, another strip: climbing, in the air, in orbit)
+  if (box.dataset.keys !== keys.join() || !box.childElementCount) {
+    box.dataset.keys = keys.join();
+    box.replaceChildren();
     for (const k of keys) {
       const e = el("div", "", "metric");
       e.dataset.key = k;
       e.append(el("small", TILES[k].name()), el("strong", "—"), el("em", ""));
       box.append(e);
     }
+  }
   for (const k of keys) {
     const e = box.querySelector<HTMLElement>(`[data-key=${k}]`)!;
     const v = tileValue(k, own, u, TILES[k].unit(u));
@@ -885,15 +1023,48 @@ function tiles(own: ReturnType<typeof model.own>) {
     e.dataset.state = state;
   }
 }
+/** the alert touched: why it is on, what to do — the words of the pilot's own page (ui/hud/alerts.ts), asked of his game */
+let asked: string | null = null;
+function alertHelp() {
+  const box = $("alert-help");
+  const lit = !!asked && !!snapNow()?.alerts?.some((a) => a.id === asked);
+  if (!lit) asked = null;
+  box.hidden = !lit;
+  for (const b of $("alerts").querySelectorAll<HTMLElement>("[data-alert]"))
+    b.setAttribute("aria-expanded", String(b.dataset.alert === asked));
+  if (!lit) return;
+  const h = host.told<{ id: string; why: { fr: string; en: string }; todo: { fr: string; en: string } }[]>("alerts", 2000);
+  const x = Array.isArray(h) ? h.find((a) => a.id === asked) : undefined;
+  const key = JSON.stringify([lang(), asked, x]);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.replaceChildren(
+    ...(x
+      ? [el("b", L("Pourquoi", "Why")), el("span", Lp(x.why)), el("b", L("À faire", "To do")), el("span", Lp(x.todo))]
+      : [el("span", L("En attente du pilote…", "Waiting for the pilot…"))]),
+  );
+}
 /** the annunciator: the warnings red and blinking, the cautions amber */
 let alertKey = "";
 function alerts(own: ReturnType<typeof model.own>) {
-  const list = own && own.age < 3 ? (own.snapshot?.warn ?? []) : [];
-  const key = list.join("|");
+  const list = own && own.age < 3 ? alertsShown(own.snapshot) : [];
+  const key = JSON.stringify([lang(), list]);
+  alertHelp();
   if (key === alertKey) return;
   alertKey = key;
   $("alerts").replaceChildren(
-    ...list.map((w) => el("span", w, `alert${/PULL|FLY|STALL|G-LOC|MISSILE|OVER|IMPACT|FAIL|BREAKAWAY/.test(w) ? " warning" : ""}`)),
+    ...list.map((a) => {
+      const cls = `alert${a.red ? " warning" : ""}`;
+      // (one of the pilot's own: touched, why it is on and what to do)
+      if (!a.id) return el("span", a.text, cls);
+      const b = button(a.text, () => {
+        asked = asked === a.id ? null : a.id;
+        alertHelp();
+      });
+      b.className = cls;
+      b.dataset.alert = a.id;
+      return b;
+    }),
     ...(list.length ? [actButton(L("Acquitter", "Silence"), "cfg.ack", {}, "ack-alarm")] : []),
   );
   syncActs();
@@ -983,7 +1154,7 @@ function holdButton(text: string, act: Act, args: () => Args, id: string, ms = 6
       setTimeout(() => b.classList.remove("armed"), 1500);
     }
   });
-  b.title = L("Maintenir pour tirer", "Hold to fire");
+  b.title = L("Maintenir l’appui", "Press and hold");
   return b;
 }
 
@@ -1011,6 +1182,10 @@ function syncActs() {
     }
     b.setAttribute("aria-pressed", String(on()));
   }
+  const out = document.getElementById("foot-out");
+  if (out)
+    out.dataset.held =
+      snapNow()?.craft?.status === "landed" ? "" : L("L’appareil doit être posé, à l’arrêt", "The craft must be landed, at rest");
   for (const b of document.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>("[data-act]")) {
     const fam = ACTS[b.dataset.act as Act]?.fam;
     const can = fam ? actions.can(fam) : { ok: false, why: "" };
@@ -1033,7 +1208,8 @@ function mcpNow() {
   const recent = performance.now() - pend.at < 2500;
   return {
     alt: (recent ? pend.alt : undefined) ?? a?.alt ?? s?.metrics.alt ?? 0,
-    hdg: (recent ? pend.hdg : undefined) ?? (a?.hdg != null ? (a.hdg * 180) / Math.PI : f ? (f.hdg * 180) / Math.PI : 0),
+    // (0 … 360: the pilot's may come as −145, shown so by the selector and sent so to a holding pattern)
+    hdg: (recent ? pend.hdg : undefined) ?? (((((a?.hdg ?? f?.hdg ?? 0) * 180) / Math.PI) % 360) + 360) % 360,
     spd: (recent ? pend.spd : undefined) ?? a?.spd ?? f?.tas ?? s?.metrics.speed ?? 0,
   };
 }
@@ -1067,19 +1243,7 @@ function selector(key: "alt" | "hdg" | "spd", title: string) {
     b.type = "button";
     b.dataset.act = "ap.set";
     b.setAttribute("aria-label", label);
-    let timer: ReturnType<typeof setInterval> | undefined;
-    let n = 0;
-    const stop = () => {
-      clearInterval(timer);
-      timer = undefined;
-    };
-    b.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      n = 0;
-      turn(dir, false);
-      timer = setInterval(() => turn(dir, ++n > 8), 140);
-    });
-    for (const ev of ["pointerup", "pointercancel", "pointerleave", "blur"]) b.addEventListener(ev, stop);
+    stepWhileHeld(b, (n) => turn(dir, n > 8));
     b.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
@@ -1097,24 +1261,90 @@ function selector(key: "alt" | "hdg" | "spd", title: string) {
   return box;
 }
 /** the MCP's kind follows the pilot's craft: an aircraft's autopilot, or a spacecraft's flight computer */
+/** what the craft's own parts are given (craft/host.ts): this console's one way of ordering, its pilot's figures */
+const told = new ToldDesk((to, what) => void net.event({ kind: "crew-tools-ask", to, what }));
+const host: PanelHost = {
+  snap: () => snapNow() ?? null,
+  units: () => unitsOf(views.units),
+  station: () => station.id,
+  act: (text, act, args = {}, id, done) => actButton(text, act, args, id, (ok) => done?.(ok)),
+  hold: (text, act, args, id) => holdButton(text, act, args, id),
+  group: (title, items) => actGroup(title, items),
+  pop: (title, body) => fcPop(title, body),
+  lit: (b, on) => void pressedOf.set(b, on),
+  send: (act, args, from = null) => void fire(from, act, args),
+  told: <T>(what: string, every = 4000) => {
+    const to = model.selected;
+    if (to === null || !net.room) return null;
+    return told.get(to, snapNow()?.craft?.id ?? "", what, every) as T | null;
+  },
+};
+net.on("event", ({ from, ev }) => {
+  const e = ev as { kind: string; to?: unknown; what?: unknown; data?: unknown };
+  if (e.kind !== "crew-told" || e.to !== net.room?.slot || from !== model.selected || typeof e.what !== "string") return;
+  told.heard(from, e.what, e.data);
+});
+/** the craft's own parts (craft/index.ts), fetched when one is followed; what stands in their way said over the view */
+const parts = new CraftParts(partHere, () => siteChanged(location.href.split("#")[0]!, ownScript()));
+const ownScript = () => document.querySelector<HTMLScriptElement>("script[type=module][src]")?.getAttribute("src") ?? undefined;
+function partHere() {
+  views.part = parts.get(partDrawn());
+  views.space = parts.get("space")?.space ?? null;
+  views.sysmap = parts.get("sysmap")?.sysmap ?? null;
+  const s = parts.state(partNow());
+  const box = $("part-state");
+  box.hidden = s !== "offline" && s !== "outdated";
+  views.partSays = box.hidden ? "" : " ";
+  if (!box.hidden)
+    box.replaceChildren(
+      el(
+        "p",
+        s === "outdated"
+          ? L("La console a été mise à jour. Rechargez-la pour cet appareil.", "The console was updated. Reload it for this craft.")
+          : L("Pas de réseau : les vues de cet appareil manquent encore.", "No network: this craft's views are still missing."),
+      ),
+      s === "outdated"
+        ? button(L("Recharger", "Reload"), again, "part-reload")
+        : button(L("Réessayer", "Try again"), () => void parts.want(partNow()!), "part-retry"),
+    );
+  delete mcp.dataset.sig;
+  syncMcpKind();
+  views.request();
+}
+/** the page loaded anew, back in its room by itself (its code in the address; a password asked again) */
+function again() {
+  try {
+    sessionStorage.setItem("kerr.crew.again", net.room?.code ?? "");
+  } catch {}
+  location.reload();
+}
+addEventListener("online", () => {
+  const p = partNow();
+  if (p && parts.state(p) === "offline") void parts.want(p);
+});
 function syncMcpKind() {
-  const fam = snapNow()?.caps?.fam ?? [];
-  // (the radar's: the weapons' panel, in the F-35 only)
-  if (views.view === "radar" || views.view === "air") mcp.hidden = !fam.includes("weapons");
-  if (mcp.hidden) return;
-  const kind =
-    views.view === "schematic" && !(fam.includes("space") && !fam.includes("jet"))
-      ? "jsys"
-      : views.view === "radar" || views.view === "air"
-        ? "arms"
-        : fam.includes("space") && !fam.includes("jet")
-          ? "space"
-          : snapNow()?.fcu
-            ? "a320"
-            : "jet";
+  // (the craft's own, by the view — panel.ts)
+  const kind = panelOf(profile, views.view, snapNow());
+  const own = kind === "craft" ? (views.part?.panel?.(host, views.view) ?? null) : null;
+  mcp.hidden = !kind || (kind === "craft" && !own);
+  if (!kind || mcp.hidden) return;
+  if (own) {
+    // (a craft's own panel — craft/ —: built for its view, its station; then kept with its pilot's figures)
+    const sig = `${own.sig}:${station.id}:${lang()}`;
+    if (mcp.dataset.sig !== sig) {
+      mcp.dataset.kind = "craft";
+      mcp.dataset.sig = sig;
+      mcp.replaceChildren(...own.build());
+      syncActs();
+    }
+    own.sync?.();
+    return;
+  }
   // (the spacecraft's panel rebuilt for another station or craft — its pops' order, the Endurance's ring)
   const sig =
-    kind === "space" ? `space:${station.id}:${snapNow()?.craft?.id ?? ""}:${!!snapNow()?.craft?.ring}:${!!snapNow()?.desc}` : kind;
+    kind === "space"
+      ? `space:${station.id}:${snapNow()?.craft?.id ?? ""}:${!!snapNow()?.craft?.ring}:${!!snapNow()?.desc}:${!!views.part}`
+      : kind;
   if ((mcp.dataset.sig ?? mcp.dataset.kind) === sig && mcp.childElementCount) return;
   // (its kind said plainly — "arms", "space", "jet" —, its signature beside it)
   if (kind === "jsys") buildJsys();
@@ -1548,16 +1778,7 @@ function buildFcu(app: HTMLElement, go: HTMLElement, rel: HTMLElement) {
       b.dataset.act = "ap.fcu";
       b.id = `fcu-${key}-${dir > 0 ? "inc" : "dec"}`;
       b.setAttribute("aria-label", `${key.toUpperCase()} ${dir > 0 ? "+" : "−"}`);
-      let timer: ReturnType<typeof setInterval> | undefined;
-      let n = 0;
-      const stop = () => clearInterval(timer);
-      b.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        n = 0;
-        step(dir);
-        timer = setInterval(() => step(dir * (++n > 8 ? 10 : 1)), 140);
-      });
-      for (const ev of ["pointerup", "pointercancel", "pointerleave", "blur"]) b.addEventListener(ev, stop);
+      stepWhileHeld(b, (n) => step(dir * (n > 8 ? 10 : 1)));
       b.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -1800,6 +2021,49 @@ function fcPop(title: string, body: HTMLElement[]) {
   d.append(box);
   return d;
 }
+/** the panel's boxes: one open at a time, over its buttons — never on them: on a phone an open one hid its neighbours (28 Dec 2026) —;
+ *  a touch of the view or of the tabs folds it */
+const openPops = () => document.querySelectorAll<HTMLDetailsElement>("details.pan-controls[open]");
+function placePop(d: HTMLDetailsElement) {
+  const box = d.querySelector<HTMLElement>(":scope > div");
+  if (!box || !mcp.contains(d)) return;
+  // (over the panel's first line)
+  const top = mcp.getBoundingClientRect().top;
+  box.style.top = "auto";
+  box.style.bottom = `${Math.round(innerHeight - top + 6)}px`;
+  box.style.maxHeight = `${Math.max(180, Math.round(top - 64))}px`;
+  moreBelow(box);
+  box.onscroll = () => moreBelow(box);
+}
+/** a box longer than its room says so at its foot, until its end is seen */
+function moreBelow(box: HTMLElement) {
+  box.toggleAttribute("data-more", box.scrollHeight - box.clientHeight - box.scrollTop > 12);
+}
+/** the view's controls longer than their row: their end faded until it is seen */
+function moreAside() {
+  const bar = $("view-controls");
+  bar.toggleAttribute("data-more", bar.scrollWidth - bar.clientWidth - bar.scrollLeft > 12);
+}
+$("view-controls").addEventListener("scroll", moreAside, { passive: true });
+new ResizeObserver(moreAside).observe($("view-controls"));
+new MutationObserver(moreAside).observe($("view-controls"), { childList: true });
+// (the tablet turned, the panel grown by a line: the open box follows)
+new ResizeObserver(() => openPops().forEach(placePop)).observe(mcp);
+addEventListener("resize", () => openPops().forEach(placePop));
+document.addEventListener(
+  "toggle",
+  (e) => {
+    const d = e.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.open || !d.matches(".pan-controls")) return;
+    for (const o of openPops()) if (o !== d && !o.contains(d)) o.open = false;
+    placePop(d);
+  },
+  true,
+);
+document.addEventListener("pointerdown", (e) => {
+  const at = e.target as Element | null;
+  if (at?.closest(".stage, #views")) for (const o of openPops()) if (!o.contains(at)) o.open = false;
+});
 /** a manoeuvre's or a mission's figures back from the pilot's game, in a small card */
 function fcCard(card: HTMLElement, r: { ok: boolean; msg: string; data?: Record<string, string | number | boolean> }) {
   const d = r.data ?? {};
@@ -2004,6 +2268,8 @@ function buildFc() {
   // (a Lander low over a ground: its descent first, whatever the station)
   const desc = !!snapNow()?.desc && snapNow()?.craft?.id === "lander";
   const sw = el("div", "", "mcp-sw");
+  // (the craft's own first of all: the Shuttle's « by itself »)
+  for (const b of Object.values(views.part?.pops?.(host) ?? {})) sw.append(b);
   const keys = (desc ? ["descent", ...order[station.id].filter((k) => k !== "descent")] : order[station.id]).filter((k) => pops[k]);
   keys.forEach((k, i) => {
     if (i === 0) pops[k]!.classList.add("featured");
@@ -2055,14 +2321,41 @@ function syncFleet() {
   syncActs();
 }
 
+/** a failure's action held back, and why: its repair under way, its checklist not done */
+function sysHeld(b: HTMLElement, fixing: boolean, done: boolean) {
+  const why = fixing
+    ? L("Réparation en cours", "Repair under way")
+    : done
+      ? ""
+      : L("La checklist d'abord : toutes les étapes cochées", "The checklist first: every step ticked");
+  if ((b.dataset.held ?? "") === why) return;
+  if (why) b.dataset.held = why;
+  else delete b.dataset.held;
+  syncActs();
+}
 /** the Systems pop's failures and their checklists from the pilot's figures (K6), rebuilt when they change */
 let sysKey = "";
 function syncSys() {
   const box = document.getElementById("fc-sys");
   if (!box) return;
   const F = snapNow()?.sysx?.failures ?? [];
-  const key = JSON.stringify(F);
-  if (key === sysKey) return;
+  // (built once a failure comes, goes or is under repair; a step ticked — here, on the pilot's tablet — is shown in place: built again
+  // under the finger, the step touched just after was lost — 28 Dec 2026)
+  const key = JSON.stringify([lang(), F.map((f) => [f.kind, f.fixing])]);
+  if (key === sysKey) {
+    for (const f of F) {
+      const ticks = new Set(f.ticks ?? []);
+      const steps = [...box.querySelectorAll<HTMLInputElement>(`[data-testid^="sys-step-${f.kind}-"]`)];
+      // (just ticked here: as the finger left it until the pilot's figures come back, the light's time counted)
+      const wait = 1500 + 2000 * (model.selected !== null ? model.linkOf(model.selected).delay : 0);
+      steps.forEach((cb, i) => {
+        if (performance.now() - Number(cb.dataset.at ?? Number.NEGATIVE_INFINITY) > wait) cb.checked = ticks.has(i);
+      });
+      const b = document.getElementById(`sys-fix-${f.kind}`);
+      if (b) sysHeld(b, f.fixing, ticks.size >= steps.length);
+    }
+    return;
+  }
   sysKey = key;
   if (!F.length) {
     box.replaceChildren(el("p", L("Aucune panne — systèmes nominaux.", "No failure — systems nominal."), "muted small"));
@@ -2081,7 +2374,12 @@ function syncSys() {
         cb.type = "checkbox";
         cb.checked = ticks.has(i);
         cb.dataset.testid = `sys-step-${f.kind}-${i}`;
-        cb.addEventListener("change", () => void fire(null, "sys.step", { kind: f.kind, step: i, on: cb.checked }));
+        cb.addEventListener("change", () => {
+          cb.dataset.at = String(performance.now());
+          void fire(null, "sys.step", { kind: f.kind, step: i, on: cb.checked }, (ok) => {
+            if (!ok) delete cb.dataset.at;
+          });
+        });
         lab.append(cb, document.createTextNode(` ${st}`));
         card.append(lab);
       });
@@ -2092,10 +2390,7 @@ function syncSys() {
         { kind: f.kind },
         `sys-fix-${f.kind}`,
       );
-      if (!all || f.fixing)
-        b.dataset.held = f.fixing
-          ? L("Réparation en cours", "Repair under way")
-          : L("La checklist d'abord : toutes les étapes cochées", "The checklist first: every step ticked");
+      sysHeld(b, f.fixing, all);
       card.append(b);
       return card;
     }),
@@ -2109,6 +2404,8 @@ function syncMcp() {
   syncLever();
   if (mcp.dataset.kind === "a320") return syncFcu();
   if (mcp.dataset.kind === "jsys") return syncJsys();
+  // (a craft's own panel keeps itself — craft/ —: its selectors are not an aeroplane's)
+  if (mcp.dataset.kind === "craft") return;
   const u = unitsOf(views.units);
   const agl = mcp.querySelector<HTMLInputElement>(".mcp-agl");
   if (agl && agl.dataset.sys !== u.sys && document.activeElement !== agl) {
@@ -2227,7 +2524,7 @@ function syncMessages() {
         `Liaison coupée (trou de ver) · ${outbox.waiting.length} message(s) enregistré(s)`,
         `Link cut (wormhole) · ${outbox.waiting.length} message(s) recorded`,
       )
-    : station.place === "ground" && link.delay > 0
+    : station.place === "ground" && link.delay >= 0.5
       ? L(
           `Délai lumière ${dur(link.delay)} aller · ${dur(2 * link.delay)} aller-retour`,
           `Light delay ${dur(link.delay)} one way · ${dur(2 * link.delay)} round trip`,
@@ -2265,7 +2562,8 @@ function phaseStep(s: Parameters<typeof phaseOf>[0]) {
   lastPhase = ph;
   const v = phaseView(station.id, ph);
   const have = [...$("views").querySelectorAll<HTMLElement>("button[data-view]")].map((b) => b.dataset.view);
-  if (!first && autoView && v && have.includes(v) && views.view !== v) setView(v);
+  // (an exercise read, begun, left in the School view: its phases do not take the crew out of it)
+  if (!first && autoView && v && have.includes(v) && views.view !== v && views.view !== "school") setView(v);
   autoButton();
 }
 /** (CK1) the AUTO chip at the views' end: the view following the phase, or the crew's alone */
@@ -2295,7 +2593,11 @@ function autoButton() {
   b.setAttribute("aria-pressed", String(autoView));
 }
 
+/** since when the pilot followed has sent nothing [ms] (a room just joined: his first figures are on their way) */
+let silentFrom = 0;
 function refresh() {
+  // (an alarm waits for no finger, but one on it)
+  if (press.holds()) return void (press.within($("alerts")) || alerts(model.own()));
   deck.sync();
   const room = net.room,
     crafts = model.crafts(),
@@ -2339,24 +2641,41 @@ function refresh() {
   syncSys();
   syncFleet();
   const followed = room?.members.find((m) => m.slot === model.selected);
+  // (no craft heard at all: nobody is « followed » any more — the room's pilot, silent, is still named)
+  const quiet = followed ?? room?.members.find((m) => m.role === "pilot");
+  if (own || !quiet) silentFrom = Date.now();
   $("pilot-dot").style.background = followed?.colour ?? "#4d606b";
   $("freshness").textContent =
     net.status === "offline"
       ? L("Connexion interrompue", "Connection lost")
       : !own
-        ? L("En attente de données", "Waiting for data")
+        ? // (nobody to follow, or a pilot whose game has nothing to send)
+          !quiet || Date.now() - silentFrom < 4000
+          ? L("En attente de données", "Waiting for data")
+          : L(
+              `${quiet.name} n’envoie rien : pas d’appareil piloté, ou jeu en pause`,
+              `Nothing from ${quiet.name}: no craft flown, or the game paused`,
+            )
         : model.selected !== null && model.linkOf(model.selected).cut
           ? L("Liaison coupée — derrière le trou de ver : son dernier mot", "Link cut — behind the wormhole: its last word")
           : own.age > 3
-            ? L(`Position ancienne · ${Math.round(own.age)} s`, `Old position · ${Math.round(own.age)} s`)
+            ? own.age > 12
+              ? L(
+                  `Rien depuis ${dur(own.age)} : appareil quitté, ou jeu en pause`,
+                  `Nothing for ${dur(own.age)}: the craft left, or the game paused`,
+                )
+              : L(`Position ancienne · ${Math.round(own.age)} s`, `Old position · ${Math.round(own.age)} s`)
             : own.snapshot
-              ? model.selected !== null && model.linkOf(model.selected).delay > 0
+              ? model.selected !== null && model.linkOf(model.selected).delay >= 0.5
                 ? L(
                     `Mesures du pilote · différées de ${dur(model.linkOf(model.selected).delay)} (lumière)`,
                     `The pilot's measures · ${dur(model.linkOf(model.selected).delay)} late (light)`,
                   )
                 : L("Mesures du pilote · direct", "The pilot's measures · live")
-              : L("Position reçue · mesures détaillées indisponibles", "Position received · detailed measures unavailable");
+              : L(
+                  "Position seule · appareil laissé par son pilote, ou film en cours",
+                  "Position only · the craft left by its pilot, or a film running",
+                );
   $("freshness").classList.toggle("stale", net.status === "offline" || (!!own && own.age > 3));
   const rk = JSON.stringify(room?.members);
   if (rk !== rosterKey) {
@@ -2713,6 +3032,11 @@ const fleetButton = (text: string, args: Record<string, unknown>, id?: string) =
       fleetAsked = 0;
     }
   });
+/** whether the pilot's craft takes this order at all (its families told): one it never takes is not offered in a menu */
+const takes = (act: Act) => {
+  const fam = snapNow()?.caps?.fam;
+  return !fam || fam.includes(ACTS[act].fam);
+};
 views.onGround = (at, x, y) => {
   const snap = snapNow();
   // (the Ground view of a spacecraft: the landing point designated where the finger touched — the LPD)
@@ -2737,23 +3061,46 @@ views.onGround = (at, x, y) => {
   const p = { lat: Math.round(at.lat * 1e5) / 1e5, lon: Math.round(at.lon * 1e5) / 1e5 };
   views.marker = [x, y];
   views.request();
+  // (a helicopter: it goes there by itself, lands there, goes round it — its autopilot's own flight)
+  const heli = profile === "heli";
+  const plans = takes("nav.add");
   menu(x, y, L("Point choisi", "Point chosen"), `${where(p)} · ${fromCraft(p)}`, [
-    chainButton(
-      L("Direct ici", "Direct here"),
-      () =>
-        route.length >= 2
-          ? [
-              ["nav.add", { ...p, index: active }],
-              ["nav.direct", { index: active }],
-            ]
-          : [
-              ...(route.length === 0 && own?.geo ? ([["nav.add", { lat: own.geo.lat, lon: own.geo.lon }]] as [Act, Args][]) : []),
-              ["nav.add", p],
-              ["nav.direct", { index: Math.max(1, route.length) }],
-            ],
-      "ctx-direct-here",
-    ),
-    actButton(L("Ajouter à la fin du plan", "Add at the plan's end"), "nav.add", p, "ctx-append", (ok) => ok && closeMenu()),
+    ...(heli
+      ? [
+          actButton(L("Y aller", "Go there"), "heli.go", p, "ctx-heli-go", (ok) => ok && closeMenu()),
+          actButton(L("S’y poser", "Land there"), "heli.go", { ...p, land: true }, "ctx-heli-land", (ok) => ok && closeMenu()),
+          actButton(
+            L("Tourner autour, 400 m", "Go round it, 400 m"),
+            "heli.tour",
+            { ...p, r: 400 },
+            "ctx-heli-tour",
+            (ok) => ok && closeMenu(),
+          ),
+        ]
+      : []),
+    // (a drone, a pilot on foot: no flight plan — the place and its distance alone)
+    ...(heli || !plans
+      ? []
+      : [
+          chainButton(
+            L("Direct ici", "Direct here"),
+            () =>
+              route.length >= 2
+                ? [
+                    ["nav.add", { ...p, index: active }],
+                    ["nav.direct", { index: active }],
+                  ]
+                : [
+                    ...(route.length === 0 && own?.geo ? ([["nav.add", { lat: own.geo.lat, lon: own.geo.lon }]] as [Act, Args][]) : []),
+                    ["nav.add", p],
+                    ["nav.direct", { index: Math.max(1, route.length) }],
+                  ],
+            "ctx-direct-here",
+          ),
+        ]),
+    ...(plans
+      ? [actButton(L("Ajouter à la fin du plan", "Add at the plan's end"), "nav.add", p, "ctx-append", (ok) => ok && closeMenu())]
+      : []),
     // (CK4: a fleet member sent there — its goto, then an orbit over it)
     ...fleetNow().map((m) =>
       fleetButton(
@@ -2857,11 +3204,14 @@ views.onContact = (id, x = stage.clientWidth / 2, y = stage.clientHeight / 2) =>
   menu(x, y, name, info, [
     ...fleetItems,
     // (designated to the pilot: selected on all his screens — PLAN-RADAR-AAA RD9)
-    ...(sp
+    ...(profile === "heli" && !air && t && Number.isFinite(t.lat) && Number.isFinite(t.lon)
+      ? [actButton(L("Y aller", "Go there"), "heli.go", { lat: t.lat, lon: t.lon }, "ctx-heli-go", (ok) => ok && closeMenu())]
+      : []),
+    ...(sp || !takes("wp.designate")
       ? []
       : [actButton(L("Désigner au pilote", "Designate to the pilot"), "wp.designate", { id }, "ctx-designate", (ok) => ok && closeMenu())]),
-    actButton(L("Cibler", "Target"), "nav.target", { name, id }, "ctx-target", (ok) => ok && closeMenu()),
-    ...(air
+    ...(takes("nav.target") ? [actButton(L("Cibler", "Target"), "nav.target", { name, id }, "ctx-target", (ok) => ok && closeMenu())] : []),
+    ...(air && takes("ap.traffic")
       ? [
           actButton(
             L("Intercepter", "Intercept"),
@@ -2877,7 +3227,9 @@ views.onContact = (id, x = stage.clientWidth / 2, y = stage.clientHeight / 2) =>
             "ctx-join",
             (ok) => ok && closeMenu(),
           ),
-          actButton(L("Verrouiller", "Lock"), "wp.lock", { target: name, id }, "ctx-lock", (ok) => ok && closeMenu()),
+          ...(takes("wp.lock")
+            ? [actButton(L("Verrouiller", "Lock"), "wp.lock", { target: name, id }, "ctx-lock", (ok) => ok && closeMenu())]
+            : []),
         ]
       : []),
   ]);
@@ -2898,6 +3250,10 @@ addEventListener("pagehide", () => {
 setInterval(() => {
   if (!document.hidden) refresh();
 }, 250);
+// (another craft in the pilot's figures: its console at once, not at the next beat — a tab touched meanwhile was the craft left's, its view
+// lost when the strip changed; seen by the e2e, 28 Dec 2026)
+const syncCraft = () => void (craftKey !== "#" && keyOf(snapNow()?.craft) !== craftKey && refresh());
+net.on("event", ({ ev }) => void (ev.kind === "instruments" && syncCraft()));
 // ---- the console's language (docs/CREW.md): chosen in its header or its lobby, the browser's by default; every text
 // redrawn at once — the page's own, the views' names, the tiles, the panels, the MCP, the journal
 const langButton = $("lang-button"),
@@ -2947,7 +3303,7 @@ Object.assign(window, {
     commands,
     deck,
     join,
-    setView,
+    setView: (v: CrewView) => (syncCraft(), setView(v)),
     lang,
     setLang,
     // (CK1 — the post, the flight's phase seen, whether the view follows it)
@@ -2959,3 +3315,13 @@ setProfile("jet");
 setView("air");
 refresh();
 showLobby();
+// (reloaded by its own button for a newer console: back in the room it was in)
+try {
+  const back = sessionStorage.getItem("kerr.crew.again");
+  sessionStorage.removeItem("kerr.crew.again");
+  if (back && normCode(initialParams.get("join") ?? "") === back) void join(back, name.value);
+} catch {}
+// (in a room and idle: the other crafts' parts fetched, for a craft changed later, a link lost, a site updated meanwhile)
+net.on("room", () => {
+  if (net.room) (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 3000)))(() => void parts.all());
+});

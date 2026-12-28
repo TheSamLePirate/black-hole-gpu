@@ -28,6 +28,8 @@ import { onAxesV, unitV } from "./util";
 
 declare module "../controls" {
   interface CameraController {
+    /** another player's craft is docked to ours (ui/netsession.ts says it) */
+    netHosting?: boolean;
     dockGeometry: typeof dockGeometry;
     stationCam: typeof stationCam;
     contactPose: typeof contactPose;
@@ -61,8 +63,13 @@ export interface NetDockTarget {
   title: string;
   kind: VesselId;
   used: Set<number>;
+  /** (PLAN-RESEAU-APPAREILS A2) its port is under doors that are shut: a Space Shuttle's payload bay */
+  shut?: boolean;
   pose: (t: number) => Pose | null;
 }
+/** A port under its craft's shut doors: ours, a Space Shuttle's, or another player's. */
+const portShut = (c: CameraController, g: { own: VesselId; target: string }) =>
+  (g.own === "shuttle" && !c.shuttleBay) || (isNetTarget(g.target) && !!netDock.targets().find((q) => q.id === g.target)?.shut);
 export const netDock: {
   targets: () => NetDockTarget[];
   /** our slot in the room */
@@ -526,7 +533,7 @@ function dockCheck(this: CameraController) {
   // (and turning together: within 3°/s of the target's turn — a craft met still against the tumbling
   // Endurance's hub, its ring turning 18°/s against the port, does not latch)
   // (the Shuttle's ring is in its payload bay: nothing latches through its doors)
-  const shut = g.own === "shuttle" && !this.shuttleBay;
+  const shut = portShut(this, g);
   const capture =
     !shut && g.along < 0.3 && g.along > -0.6 && g.lateral < 0.3 && g.angle < 10 && g.spin < SPIN_MAX && speed < 0.5 && g.closing > -0.02;
   const s = this.s;
@@ -945,6 +952,7 @@ function dockWant(
     if (!this.shuttleBay) return say(said);
     this.onPilotMessage?.(said);
   }
+  if (g && portShut(this, g)) return say(tf("{0}: the payload bay doors are shut — ask for them to be opened", theTitle(g)));
   if (g && g.own === "shuttle" && D.target === "iss" && g.port === 0) {
     const want = this.shuttleRendezvous(nav, g, out);
     if (want) return want;

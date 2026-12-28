@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { CellSource } from "../src/system/building-cells";
+import { CellSource, cellOrigin, cellOf } from "../src/system/building-cells";
 import { encodeMeshCell } from "../src/system/mesh-cells";
 import {
   cellContact,
@@ -11,7 +11,10 @@ import {
   NO_RECORD,
   nearCellArrays,
   nearCellRecords,
+  placeOfRecord,
+  recordCuts,
   nearRegionLayout,
+  NearMeshes,
 } from "../src/system/near-meshes";
 import { NEAR_REC_BLOCK, NEAR_VERT_BLOCK } from "../src/system/scenery-raster";
 
@@ -204,4 +207,128 @@ test("facade floors start above the full cell skirt, preserving the one metre sk
   expect(rec[0]).toBe(101);
   rec[23] = 0;
   expect(floors(rec)).toEqual([102, 109]);
+});
+
+// (28 Dec 2026: the boulevard Haussmann's blocks hung over the street — their cell in before the survey, its ground read once)
+test("a cell put on a coarse relief is put again once the relief under it is the finer one, and left alone after", () => {
+  const c = cellOf(48.8716, 2.3368),
+    at = cellOrigin(c.x, c.y);
+  const buf = encodeMeshCell(
+    { source: CellSource.BdTopo, z: 15, x: c.x, y: c.y, flags: 0, generation: 7, originLat: at.lat, originLon: at.lon },
+    [{ leaves: [[1, 2, 3, 4]], parts: [{ leaf: 0, ...square(0, -3, 12) }], flags: 0, foot: Number.NaN }],
+  );
+  const uploads: number[] = [];
+  let cleared = 0;
+  const raster = {
+    nearReady: true,
+    nearOn: false,
+    nearFrame: () => {},
+    nearClear: () => void cleared++,
+    nearUpload: (_v: number[], pos: Float32Array) => void uploads.push(pos[2]!),
+  };
+  let deliver: ((p: unknown) => void) | null = null;
+  const done = new Set<string>();
+  const pool = {
+    listen: (f: (p: unknown) => void) => ((deliver = f), () => {}),
+    want: (list: { x: number; y: number }[]) => {
+      for (const w of list)
+        if (w.x === c.x && w.y === c.y && !done.has("in")) {
+          done.add("in");
+          deliver!({ x: w.x, y: w.y, buf });
+        }
+    },
+    forget: (x: number, y: number) => void (x === c.x && y === c.y && done.delete("in")),
+  };
+  const near = new NearMeshes(raster as never, () => pool as never);
+  // (the raster ready from the start: its listener set by hand, as nearInit's callback does)
+  pool.listen((p) => (near as unknown as { put(p: unknown): void }).put(p));
+  let ground = 86;
+  near.groundAt = () => ground;
+  const eye = { lat: at.lat, lon: at.lon, heading: 0, speed: 0, halfFov: 0.8 };
+  let t = 0;
+  const frames = (n: number) => {
+    for (let k = 0; k < n; k++) near.update(eye, at, (t += 100));
+  };
+  frames(20);
+  expect(uploads).toEqual([83]);
+  // (a tenth of a metre: nothing)
+  ground = 85.9;
+  frames(60);
+  expect(uploads.length).toBe(1);
+  // (the survey in: three metres lower)
+  ground = 82.8;
+  frames(60);
+  expect(uploads.length).toBe(2);
+  expect(uploads[1]).toBeCloseTo(79.8, 3);
+  expect(cleared).toBe(1);
+  frames(100);
+  expect(uploads.length).toBe(2);
+  expect(near.residentKeys().size).toBe(1);
+  // (in a fast flight a metre is left alone, five are not)
+  eye.speed = 150;
+  ground = 81.8;
+  frames(100);
+  expect(uploads.length).toBe(2);
+  ground = 77;
+  frames(100);
+  expect(uploads.length).toBe(3);
+});
+
+test("a leaf's record is never across two blocks: read straight through, its own whatever the blocks (BAT-EMISSIF)", () => {
+  // (600 buildings of a leaf each, 3 to 40 edges: some twelve blocks' worth of records)
+  const n = 600;
+  const leaves = Array.from({ length: n }, (_, k) => {
+    const edges = 3 + ((k * 7919) % 38);
+    return [0, 12, edges, 1, 9, 9, 9, 9, 0.5, 0.4, 0.3, 0, ...Array.from({ length: 4 * edges }, (_, i) => 300 + k + i), 0.3, 0.2, 0.1, 10];
+  });
+  const buf = encodeMeshCell(
+    { source: CellSource.BdTopo, z: 15, x: 1, y: 2, flags: 0, generation: 7, originLat: 43, originLon: 6 },
+    leaves.map((leaf, k) => ({ leaves: [leaf], parts: [{ leaf: 0, ...square(20 * k, -3, 12) }], flags: 0, foot: 0 })),
+  );
+  const rec = nearCellRecords(buf, new Float32Array(n));
+  const { cuts, long } = recordCuts(buf);
+  expect(long.size).toBe(0);
+  expect(cuts[0]).toBe(0);
+  expect(cuts.at(-1)).toBe(rec.length / 4);
+  const N = cuts.length - 1;
+  expect(N).toBeGreaterThan(8);
+  // (its blocks as a pool that has served leaves them: none next to the one before)
+  const blocks = Array.from({ length: N }, (_, b) => 2 * (N - b));
+  const read = (put: (o: number) => number) => {
+    const pool = new Float32Array(4 * (2 * N + 2) * NEAR_REC_BLOCK).fill(777);
+    for (let o = 0; o < rec.length / 4; o++) pool.set(rec.subarray(4 * o, 4 * o + 4), 4 * put(o));
+    let broken = 0,
+      o = 0;
+    for (const leaf of leaves) {
+      const len = leaf.length / 4;
+      const got = pool.subarray(4 * put(o), 4 * (put(o) + len));
+      if (!rec.subarray(4 * o, 4 * (o + len)).every((x, i) => x === got[i])) broken++;
+      o += len;
+    }
+    return broken;
+  };
+  expect(read((o) => placeOfRecord(cuts, blocks, o))).toBe(0);
+  // (the witness: cut every 1024 as it was)
+  expect(read((o) => blocks[Math.floor(o / NEAR_REC_BLOCK)]! * NEAR_REC_BLOCK + (o % NEAR_REC_BLOCK))).toBeGreaterThan(5);
+  // (the triangles name those places)
+  const a = nearCellArrays(
+    buf,
+    Array.from({ length: 64 }, (_, i) => i),
+    () => 0,
+    blocks,
+  )!;
+  const second = leaves[0]!.length / 4;
+  expect(a.tris[4 * 1 + 3]).toBe(placeOfRecord(cuts, blocks, second));
+});
+
+test("a leaf longer than a block is drawn without its record", () => {
+  const edges = 1100;
+  const leaf = [0, 12, edges, 1, 9, 9, 9, 9, 0.5, 0.4, 0.3, 0, ...new Array(4 * edges).fill(5), 0.3, 0.2, 0.1, 10];
+  const buf = encodeMeshCell({ source: CellSource.BdTopo, z: 15, x: 1, y: 2, flags: 0, generation: 7, originLat: 43, originLon: 6 }, [
+    { leaves: [leaf], parts: [{ leaf: 0, ...square(0, -3, 12) }], flags: 0, foot: 0 },
+  ]);
+  const { cuts, long } = recordCuts(buf);
+  expect([...long]).toEqual([0]);
+  expect(cuts).toEqual([0, 1024, edges + 4]);
+  expect(nearCellArrays(buf, [0], () => 0, [4, 2])!.tris[3]).toBe(NO_RECORD);
 });

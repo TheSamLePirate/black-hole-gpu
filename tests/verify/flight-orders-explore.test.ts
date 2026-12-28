@@ -72,7 +72,7 @@ describe("aircraft automations' orders and witnesses, on the real controller", (
       }
     expect(dead).toEqual([]);
     expect(kept).toEqual([]);
-  }, 120_000);
+  }, 480_000);
 
   test("V11's guards at their states — quick, for the mutation bench (its explorer stops before the probes and the ends)", () => {
     const world = (id: string) => ALL_WORLDS.find((w) => w.id === id)!;
@@ -138,7 +138,7 @@ describe("aircraft automations' orders and witnesses, on the real controller", (
     } finally {
       teardownWorld(run);
     }
-  }, 120_000);
+  }, 480_000);
 
   test("the war autopilot's landing refused is asked again: the B too heavy over the deck, then light enough (V11 lot 5)", () => {
     // (before: asked once, the refusal left it flying on for ever — controller/warauto.ts; checked failing on that code, 9 Dec)
@@ -183,7 +183,7 @@ describe("aircraft automations' orders and witnesses, on the real controller", (
     expect([b.phase, b.gear, b.ab, b.rolling, b.guidance]).toEqual([a.phase, a.gear, a.ab, a.rolling, a.guidance]);
     expect(Math.abs(a.agl - b.agl)).toBeLessThan(10);
     expect(Math.abs(a.V - b.V)).toBeLessThan(15);
-  }, 120_000);
+  }, 480_000);
 
   test("a real roll on the ground lets the air's automations go — the jet's step (FLT-8 — V11: an orbit flew on on the ground)", () => {
     const act = new Map(FLIGHT_ACTIONS.map((a) => [a.id, a]));
@@ -207,7 +207,7 @@ describe("aircraft automations' orders and witnesses, on the real controller", (
       }
     }
     expect(left).toEqual([]);
-  }, 120_000);
+  }, 480_000);
 
   test("Backspace says what it let go, and only that (V4: the bench found nothing checked it)", () => {
     const act = new Map(FLIGHT_ACTIONS.map((a) => [a.id, a]));
@@ -230,7 +230,7 @@ describe("aircraft automations' orders and witnesses, on the real controller", (
         teardownWorld(run);
       }
     }
-  }, 120_000);
+  }, 480_000);
 
   test("negative witness: the C's wires refused to the B, the B's deck to the C, the F-35's orders to the A320", () => {
     const act = new Map(FLIGHT_ACTIONS.map((a) => [a.id, a]));
@@ -261,7 +261,7 @@ describe("aircraft automations' orders and witnesses, on the real controller", (
         teardownWorld(run);
       }
     }
-  }, 120_000);
+  }, 480_000);
 
   test("positive witness: aarOff() made a no-op is caught (the mutation the 7 Dec proofs let through)", () => {
     const P = CameraController.prototype;

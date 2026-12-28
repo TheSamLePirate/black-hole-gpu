@@ -14,7 +14,7 @@ import { launched } from "./helpers/climb";
 import { flight, resetFlights } from "./helpers/flight";
 
 // (40 to 51 s here, 130 to over 200 s on GitHub's runners: a red run on time alone, 27 Dec 2026)
-setDefaultTimeout(400_000);
+setDefaultTimeout(840_000);
 afterEach(() => {
   setWorldRunways([]);
   resetFlights();

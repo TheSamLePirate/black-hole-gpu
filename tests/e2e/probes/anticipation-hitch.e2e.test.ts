@@ -12,6 +12,7 @@ import { App, E2E, stopServer } from "../lib/app";
 // while the hands are on (counted held, `renderer.compilesHeldQuiet`), some once they are off (the positive witness, where the M1
 // Max's hitches come back); 0 GPU error. The hitches observed. Output: remote-results/anticipation-hitch/<class>.json. ~2 min warm.
 //   E2E_HEADED=0 E2E=1 bun test tests/e2e/probes/anticipation-hitch.e2e.test.ts --timeout 600000
+// Duration: ~2 min (median of 2 runs that passed, Oct.–Dec. 2026).
 const OUT = process.env.AH_OUT ?? "remote-results/anticipation-hitch";
 let app: App;
 afterAll(async () => {

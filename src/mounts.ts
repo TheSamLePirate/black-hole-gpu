@@ -97,6 +97,7 @@ export interface MountPose {
 
 /** The craft flown (vessels.ts): its own places for the attach points on the hull. */
 let mountVessel: VesselId = "ranger";
+export const mountVesselNow = () => mountVessel;
 export function setMountVessel(id: VesselId) {
   mountVessel = id;
 }

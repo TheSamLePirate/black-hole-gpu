@@ -63,8 +63,8 @@ describe("the explorers' register", () => {
   });
 });
 
-// An explorer's proof holds while its inputs are those it ran on (9 Dec 2026, the proof map's lot 2 — the pre-push's
-// `explore.ts --fresh` refuses a push otherwise): its guards' files, its test file, its helpers, digested.
+// An explorer's proof holds while its inputs are those it ran on (9 Dec 2026, the proof map's lot 2 — what `check:impact` runs again and
+// the dashboard shows stale): its guards' files, its test file, its helpers, digested.
 describe("an explorer's proof: fresh while its inputs are the same", () => {
   const { digestOf, inputsOf, staleness } = require("../scripts/explore") as typeof import("../scripts/explore");
   const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require("node:fs") as typeof import("node:fs");

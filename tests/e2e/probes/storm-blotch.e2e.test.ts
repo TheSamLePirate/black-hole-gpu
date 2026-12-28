@@ -2,6 +2,7 @@
 // (a diagnosis, not in `bun run e2e`: STORM_DIAG=1) The storm's sky from the F-35's cockpit at 300 m, the same frozen view drawn
 // with one part at a time switched off — the white squares seen in it (docs/PLAN-PLUIE.md P7): which pass draws them.
 // Shots remote-results/storm-diag/<mode>.png.
+// Duration: ~2 min (median of 2 runs that passed, Oct.–Dec. 2026).
 import { afterAll, beforeAll, describe, test } from "bun:test";
 import { App, E2E, stopServer } from "../lib/app";
 

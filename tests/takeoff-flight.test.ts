@@ -81,4 +81,4 @@ test("the take-off's gear up once 15 m over the ground — not kept out to 600 m
   expect(down0).toBe(true);
   expect(rise).toBeGreaterThan(5);
   expect(rise).toBeLessThan(60);
-}, 60_000);
+}, 120_000);

@@ -132,6 +132,13 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     guards: ["src/ui/crew-exec.ts", "src/net/crewcmd.ts", "src/ai/game-tools.ts", "src/controller/"],
   },
   {
+    file: "crew-craft-explore.test.ts",
+    title:
+      "Chaque bouton de chaque panneau de Crew (hélicoptères, navette, drones), pressé : connu, ouvert, « ✓ » allumé, refus dit (CREW-7…11)",
+    lot: "PLAN-CREW-TOUS-APPAREILS L6",
+    guards: ["src/crew/craft/", "src/crew/craft-table.ts", "src/crew/panel.ts", "src/ui/crew-", "src/net/crewcmd", "src/net/instruments"],
+  },
+  {
     file: "session-explore.test.ts",
     title: "L'horloge du salon : aucun menu n'arrête le vol en salon (SES-1/2)",
     lot: "V8",
@@ -154,6 +161,45 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     title: "Deux vaisseaux amarrés en salon : tenu comme les liens le disent, jamais en croix, lâché au départ (RDOCK-1…4)",
     lot: "V8",
     guards: ["src/ui/netsession.ts", "src/net/", "server/", "src/controller/docking.ts"],
+  },
+  {
+    // (28 Dec 2026, docs/PLAN-RESEAU-APPAREILS.md A2)
+    file: "room-pads-explore.test.ts",
+    title:
+      "Les pas de tir en salle : une navette par pas, les tours de l'autre comme il les a, sa montée, ses largages, sa page ancienne, " +
+      "les départs (RPAD-1…6)",
+    lot: "A2",
+    guards: [
+      "src/ui/netsession.ts",
+      "src/net/",
+      "server/",
+      "src/controller/padroom.ts",
+      "src/controller/shuttlenet.ts",
+      "src/controller/netcraft.ts",
+      "src/controller/launchpad.ts",
+      "src/controller/launchfx.ts",
+      "src/shuttle/shown.ts",
+      "src/verify/padroom-invariants.ts",
+    ],
+  },
+  {
+    // (28 Dec 2026, docs/PLAN-RESEAU-APPAREILS.md A4, A5)
+    file: "room-heli-explore.test.ts",
+    title:
+      "Les hélicoptères en salle : la patrouille derrière un autre, sa vue suivie, son sauvetage montré, les départs, nos alarmes tues sur son vol (RHELI-1…7)",
+    lot: "A5",
+    guards: [
+      "src/ui/netsession.ts",
+      "src/net/",
+      "server/",
+      "src/heli/",
+      "src/controller/heliform.ts",
+      "src/controller/heliflight.ts",
+      "src/controller/helinet.ts",
+      "src/controller/helitask.ts",
+      "src/controller/netcraft.ts",
+      "src/verify/roomheli-invariants.ts",
+    ],
   },
   {
     file: "settings-parity.test.ts",

@@ -37,6 +37,7 @@ Tous les sons du jeu passent par **un canal du mixeur, puis par le master** : un
 - **Une alarme trop brève pour être lue** reste écrite 3 s, avec la mention « Terminée ». L'A320 posé sur sa piste donne ainsi 0,4 s de carillon.
 - **« Faire taire »** (le bandeau, Entrée, le panneau, TARS) : ce qui sonne se tait tant que sa condition dure, et ne resonne que si elle revient après 2,5 s d'absence. Une nouvelle alerte rouge sonne tout de suite. Sur l'A320, le même geste éteint MASTER WARN et MASTER CAUT.
 - **En pause**, rien ne sonne ; ce qui était en cours reste écrit.
+- **En suivant un autre joueur**, aucune alarme de notre appareil n'est levée (`info.followed`) : son vol a les siennes, chez lui.
 - **Interface masquée** (⇧H), le bandeau s'affiche tant que l'alarme sonne. Il n'apparaît jamais sur l'image d'un film.
 - **Le bureau** (`src/audio/alarmdesk.ts`) tient les alertes du vol et l'alarme maître. Elles étaient calculées par le HUD qui les dessinait : HUD masqué, l'alarme maître pouvait sonner sans fin et sans nom.
 - **Le panneau** garde les 20 dernières (« qu'est-ce que c'était ? ») et le catalogue complet, chaque alarme avec son bouton « Écouter ».
@@ -128,6 +129,7 @@ explosions (en retard du trajet du son) ─────────────�
 |---|---|---|
 | Le moteur (granulaire : la turbulence en grains, le crépitement des ondes de Mach dans l'air) | aux tuyères | la poussée appliquée, l'air, le Doppler |
 | Un lancement (PLAN-NAVETTE N6e) | là où était la fusée quand elle a fait ce bruit, placé au panner ; **en retard du trajet du son** : 5 s à 1,7 km, 14 s de la plage ; à bord, tout de suite, par la structure ; une caméra qui vole avec elle l'entend sans retard | `src/launch/sound.ts` (`LaunchEar` garde 90 s de ce que les moteurs ont fait), `controller/launchcine.ts` ; `EngineState.launch` : le grondement et le crépitement des boosters, l'eau sur le pas ; la voix de la fusée porte les moteurs principaux ; `launchCue` : l'allumage, les boulons, la séparation, le réservoir, chacun une fois, à son arrivée. Il secoue aussi l'image et la manette quand il arrive |
+| L'hélicoptère d'un autre joueur (28 déc. 2026) | le plus proche des autres à moins de 4 km, à sa place : la voix du nôtre (`audio/heli-voice.ts`), son Doppler | son échantillon (`controller/netcraft.ts` `otherHeliVoice`) : le régime du rotor, le pas pour la charge et la puissance (**estimées**), le palonnier, la vitesse ; muet rotor arrêté |
 | Le RCS | chaque grappe à sa place (6 sur le Ranger) ; vannes au départ et à l'arrêt ; sous 3 % de poussée demandée, des bouffées de 0,1 s (à 85 % de leur poussée, au plus toutes les 5 s) — les corrections fines d'un amarrage entendues (5 déc. 2026) | `jets.ts` — les mêmes jets que les panaches |
 | La cabine | modes de coque (85 et 170 Hz), ventilation, soupir du régulateur, bips au tableau | la vue, la charge, l'échauffement de la coque |
 | La structure | craquements quand la charge change ou pèse ; tics de la coque qui chauffe | la charge ressentie, l'échauffement |

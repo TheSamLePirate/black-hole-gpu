@@ -27,15 +27,25 @@ import {
   kindIndex,
   kindOf,
   otherDroneVoice,
+  otherHeliVoice,
   NET_BODIES,
   NET_COAST,
   netDockPose,
   netFrame,
   type NetShip,
   netStateHome,
+  onGround,
   quatAxes,
 } from "../controller/netcraft";
 import { netDock } from "../controller/docking";
+import { armShown, shuttleShown } from "../controller/shuttlenet";
+import { besidePad, padClock, padKey, padTold, padYield, readPadTold } from "../controller/padroom";
+import { padFrames } from "../controller/launchpad";
+import { type ArmShown, readArmShown } from "../shuttle/shown";
+import type { HeliVoice } from "../audio/heli-voice";
+
+import { lampsSent } from "../controller/netlamps";
+import { readTaskTold, taskTold } from "../controller/helinet";
 import { F_ARMED } from "../net/proto";
 import { droneMesh } from "../drone/model";
 import { bankAccel, formationBank } from "../game/formation";
@@ -51,7 +61,7 @@ import type { Settings } from "../settings";
 import { netRadar } from "./hud/symbology";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
 import { vesselHulls } from "../system/collide";
-import { dockedFrame, isSpacecraft, type VesselId, VESSELS } from "../vessels";
+import { dockedFrame, isHeli, type VesselId, VESSELS } from "../vessels";
 import { awayWords } from "../game/out-of-view";
 import type { NetPanel } from "./netpanel";
 import { formationLabel, formSlotFor } from "../controller/formation";
@@ -60,7 +70,8 @@ import { checkMission, type MissionSpec } from "../game/mission";
 import type { MissionShared } from "../controller/mission";
 import { FLEET_MAX, type RemoteWing, visRead, wingsOut } from "../controller/wingmen";
 import { type RadioRole, SHARED_ROLES } from "../game/radio";
-import { type RoomResult, refTitle, resultOf, resultText } from "../net/roomboard";
+import { heliChallenge, type RoomResult, refTitle, resultOf, resultText } from "../net/roomboard";
+import type { HeliTaskId } from "../heli/tasks";
 import { COOP_MISSIONS, coopVerdict, type RoleState } from "../game/coopmissions";
 import type { FlightReport } from "../game/report";
 import { amountOf, amountText, giveAmount, isShareWhat, roomFor, type ShareWhat } from "../net/spaceshare";
@@ -75,6 +86,9 @@ import { NetTheatre } from "./nettheatre";
 import { roomCraft } from "../net/spacefleet";
 import { unitsFor } from "./unitsys";
 import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
+import { reliefKnown } from "../system/our-surface";
+import { captureShuttle, checkShuttle, restoreShuttle } from "../controller/craftsave";
+import { type HeliLead, heliSlot, WING, WING_LOST } from "../controller/heliform";
 import { formatAge, keplerOf, parkedAt, pertOf, steady } from "./netsession-pure";
 import {
   isSpaceOrder,
@@ -107,6 +121,26 @@ const ACCESS: Record<VesselId, number> = {
   drone: 1,
 };
 
+/** (A3) how far another's helicopter is heard [m] */
+const HELI_HEARD_M = 4000;
+/** how large each craft is on a radar [m²] (ESTIMATED: its size's order — the F-35 made not to be seen, the drone a kilogram of plastic) */
+export const RCS: Record<VesselId, number> = {
+  ...{ f35: 0.005, a320: 40, shuttle: 20, ranger: 20, lander: 20, endurance: 200 },
+  ...{ h145: 6, ec130: 4, drone: 0.02 },
+};
+/** how fast another goes away from us [m/s] (coming: under 0), both over the same ground; else: as if neither moved */
+const awaySpeed = (s: NetShip, own: readonly number[]): number => {
+  const d = Math.max(s.dist, 1);
+  const v = s.state.v;
+  const ax = quatAxes(s.state.q);
+  // (the way to it in its own frame: from its axes there and here)
+  const n = [0, 1, 2].map(
+    (k) => (dot3(s.rel, s.axes[0]) * -ax.right[k]! + dot3(s.rel, s.axes[1]) * ax.up[k]! + dot3(s.rel, s.axes[2]) * ax.fwd[k]!) / d,
+  );
+  const r = n[0]! * (v[0] - own[0]!) + n[1]! * (v[1] - own[1]!) + n[2]! * (v[2] - own[2]!);
+  return Number.isFinite(r) && Math.abs(r) < 700 ? r : 0;
+};
+const dot3 = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
 /** a craft's half-width [m]: the room left beside it */
 const HALF: Record<VesselId, number> = {
   ranger: 12,
@@ -162,9 +196,6 @@ export interface NetSessionDeps {
 }
 
 const clamp = (x: number, a: number, b: number) => Math.min(Math.max(x, a), b);
-
-/** On the ground: the gear touching, the craft set down (parked: no gear contact then), or within 3 m of it. */
-const onGround = (c: CameraController, h: number | undefined) => (c.gearLast?.contact ?? 0) > 0 || !!c.landed || (h ?? 99) < 3;
 
 export class NetSession {
   private crewSent = -Infinity;
@@ -239,13 +270,22 @@ export class NetSession {
     }
   }
 
+  /** whether a crew's console waits for our figures now: a pilot in a room, such a screen in it, a quarter of a second since the last */
+  private crewWaits(now: number): boolean {
+    const room = this.net?.room;
+    if (!room || room.role !== "pilot" || this.follow || !this.d.camera.piloting || now - this.crewSent < 250) return false;
+    return room.members.some((m) => m.role === "instruments");
+  }
+  /** Our pilot on foot: his console told too. The flight's figures, not worked out for him otherwise, asked for only when they are sent. */
+  onFoot(info: () => Info) {
+    if (this.crewWaits(performance.now())) this.instruments(info(), null);
+  }
   /** At most 4 Hz, only while an instruments screen is present. No simulator on that screen. */
   instruments(info: Info, status: RangerStatus | null) {
     this.lastStatus = status;
     const net = this.net;
     const now = performance.now();
-    if (!net?.room || net.room.role !== "pilot" || this.follow || !this.d.camera.piloting || now - this.crewSent < 250) return;
-    if (!net.room.members.some((m) => m.role === "instruments")) return;
+    if (!net?.room || !this.crewWaits(now)) return;
     this.crewSent = now;
     // (a crew come: the picture's dictionary and histories sent again — RD5)
     const crews = net.room.members.filter((m) => m.role === "instruments").map((m) => m.slot);
@@ -280,6 +320,13 @@ export class NetSession {
   near = new Map<number, { range: number; closing: number }>();
   private nearPrev = new Map<number, { d: number; at: number }>();
   private proxAt = new Map<number, number>();
+  /** (A1) the others' Shuttles' arms and what their bays carry, as last said; ours last told */
+  arms = new Map<number, ArmShown>();
+  private armSent = { key: "", at: -Infinity };
+  /** (A2) our launch pad as last told */
+  private padSent = { key: "", at: -Infinity };
+  /** (A4) our rescue as last told */
+  private taskSent = { key: "", at: -Infinity };
   /** the orders we gave, their answers (slot → what was said back) */
   orderAnswers = new Map<number, { o: SpaceOrder; yes: boolean }>();
   /** the name tags this frame */
@@ -318,6 +365,8 @@ export class NetSession {
   /** the followed craft's pose and engines this frame (main.ts: the renderer's flown craft's) */
   followJet: NetShip["jet"] | null = null;
   followThrust: NetShip["thrust"] | null = null;
+  /** (A5) the craft followed as the room shows it: its blades, its rig, what hangs from it, its lights (game/craft-feed.ts) */
+  followed: NetShip | null = null;
   /** his instruments' figures (his telemetry, 4 times a second) */
   private tel = new Map<number, Record<string, number>>();
   private telAt = 0;
@@ -388,6 +437,8 @@ export class NetSession {
             : tf("{0}'s {1}", this.nameOf(sh.slot), VESSELS[sh.id].name),
           kind: sh.id,
           used: new Set([...this.links.values()].filter((l) => l.host === sh.slot).map((l) => l.port)),
+          // (known of a page that tells it: an older one's, open)
+          shut: sh.id === "shuttle" && (sh.state.vis.shuttle?.bay ?? 1) < 0.95,
           pose: (t: number) => {
             const st = this.net?.remotes.track(sh.slot)?.raw(t * M_SECONDS);
             return st ? netDockPose(st, t) : null;
@@ -432,6 +483,10 @@ export class NetSession {
       if (this.follow) this.unfollow();
       // (a formation on another player — not on an airliner of the traffic, slot −1 —: let go out of the room)
       if (this.d.camera.form && this.d.camera.form.slot >= 0) this.d.camera.formOff(t("Formation off — out of the room"));
+      else if (this.formSlot() !== null) {
+        this.d.camera.heliGoOff();
+        this.d.toast(t("Formation off — out of the room"));
+      }
       roomPace.cap = Infinity;
       roomPace.ease = 1;
       roomPace.note = "";
@@ -445,6 +500,7 @@ export class NetSession {
       if (this.ships.length) this.ships = [];
       sound.othersFrame(null);
       sound.otherDroneFrame(null);
+      sound.otherHeliFrame(null);
       roomCraft.list = () => [];
       if (netFrame.ships.length) netFrame.ships = [];
       if (netRadar.contacts.length) netRadar.contacts = [];
@@ -458,6 +514,12 @@ export class NetSession {
       this.tel.clear();
       this.handed.clear();
       this.spaceTel.clear();
+      this.arms.clear();
+      this.armSent = { key: "", at: -Infinity };
+      this.d.camera.pads.room.clear();
+      this.padSent = { key: "", at: -Infinity };
+      this.d.camera.roomTasks.clear();
+      this.taskSent = { key: "", at: -Infinity };
       this.orderAnswers.clear();
       this.slotDevice.clear();
       this.slotCut.clear();
@@ -479,8 +541,14 @@ export class NetSession {
     }
     const c = this.d.camera;
     const now = performance.now() / 1000;
+    // (A2: two Shuttles met on one launch pad: the later comer's to the other)
+    c.pads.room.me = net.room.slot;
+    c.pads.room.nameOf = (slot) => this.nameOf(slot);
+    const yielded = this.follow ? null : padYield(c);
+    if (yielded) this.d.toast(yielded);
     // (our co-op role's progress told to the room — N5)
     c.onMissionProgress ??= (p) => this.coopProgress(p);
+    c.onHeliTaskDone ??= (id, title, marks) => this.shareHeliTask(id, title, marks);
     // (TARS's "join <name>" on a room player: his wing — controller/copilot.ts)
     c.netFormation ??= (name) => {
       const n = name.trim().toLowerCase();
@@ -513,8 +581,9 @@ export class NetSession {
       net.event({ kind: "pos", t: fleet.active, cs: fleet.active === "a320" ? (c.possessCs ?? null) : null, swap: !!was && was !== fk });
     }
     // (our place in a formation on a room player told — at once when it changes, else every 2 s; the others' kept 6 s)
-    const fl = c.form?.slot ?? -1;
-    const fp = c.form?.pos ?? 0;
+    const on = this.placeOn();
+    const fl = on?.slot ?? -1;
+    const fp = on?.pos ?? 0;
     if (fl !== this.formSent.lead || fp !== this.formSent.pos || (fl >= 0 && now - this.formSent.at > 2)) {
       this.formSent = { lead: fl, pos: fp, at: now };
       net.event({ kind: "fml", lead: fl, pos: fp });
@@ -781,6 +850,21 @@ export class NetSession {
           const T = spaceTelOf((ev as unknown as { v?: unknown }).v);
           if (T) this.spaceTel.set(from, T);
           else this.spaceTel.delete(from);
+        } else if (e.kind === "sts") {
+          // (A1: another's Shuttle's arm, what its bay carries; null: stowed, nothing aboard)
+          const A = readArmShown((ev as unknown as { v?: unknown }).v);
+          if (A) this.arms.set(from, A);
+          else this.arms.delete(from);
+        } else if (e.kind === "pad") {
+          // (A2: another's Shuttle on its launch pad, its towers, its count; null: none)
+          const v = (ev as unknown as { v?: unknown }).v;
+          const P = v === null ? null : readPadTold(v);
+          if (P || v === null) this.d.camera.pads.room.hear(from, P);
+        } else if (e.kind === "htk") {
+          // (A4: another's rescue, what lies where its helicopter left it; null: nothing)
+          const v = (ev as unknown as { v?: unknown }).v;
+          const X = v === null ? null : readTaskTold(v);
+          if (X || v === null) this.d.camera.roomTasks.hear(from, X);
         } else if (e.kind === "sorder" && e.to === net.room?.slot) {
           // (another pilot's order to our spacecraft — N1: proposed, ours to accept)
           const o = (ev as unknown as { o?: unknown }).o;
@@ -986,6 +1070,9 @@ export class NetSession {
     // (a craft there: a player's in the room, or one the world keeps of a player away — its slot from 200, R7 —, docked to)
     const there = (slot: number) => net.room!.members.some((m) => m.slot === slot) || this.awayNames.has(slot);
     for (const [g, l] of this.links) if (!there(g) || !there(l.host)) this.links.delete(g);
+    c.netHosting = [...this.links.values()].some((l) => l.host === net.room!.slot);
+    this.coopNearStep();
+    this.coopCheck();
     // (held to the craft of a player gone: let go — before 9 Dec 2026 carried 3 s on his last samples, the link already dropped,
     // and a link to a craft away dropped while held to it; V8's RDOCK-1/2)
     const ND = c.netDocked;
@@ -1009,6 +1096,7 @@ export class NetSession {
       dt,
       Infinity,
       attached,
+      this.arms,
     );
     // the others on foot: in the home frame, the renderer brings them onto its camera
     R.netWalkers = states
@@ -1032,14 +1120,29 @@ export class NetSession {
         }));
     // (another's engine heard — N6: the nearest firing within 3 km, at its place)
     const loud = this.ships
-      .filter((s) => !s.ghost && s.id !== "drone" && s.dist < 3000 && s.thrust.throttle > 0.05)
+      // (a Shuttle's launch has its own sound — controller/launchcine.ts)
+      .filter((s) => !s.ghost && s.id !== "drone" && !s.state.vis.shuttle?.tank && s.dist < 3000 && s.thrust.throttle > 0.05)
       .sort((p, q) => p.dist - q.dist)[0];
     sound.othersFrame(loud ? { at: loud.rel as [number, number, number], throttle: loud.thrust.throttle, air: loud.thrust.air } : null);
     // (DS11: another's drone heard — the nearest spinning within 300 m: its rotors' voices from its sample, at its place)
-    const buzz = this.ships
+    // (the one followed too: we are with it)
+    const buzz = all
       .filter((s) => !s.ghost && s.id === "drone" && s.drone && s.dist < 300 && s.state.flags & F_ARMED)
       .sort((p, q) => p.dist - q.dist)[0];
     sound.otherDroneFrame(buzz?.drone ? { at: buzz.rel as [number, number, number], rotors: otherDroneVoice(buzz.drone) } : null);
+    // (A3: another's helicopter heard — the nearest turning within 4 km)
+    let rotor: { at: [number, number, number]; voice: HeliVoice; vr: number } | null = null;
+    let least = HELI_HEARD_M;
+    // (the one followed too: we are with it)
+    for (const s of all) {
+      if (s.ghost || !isHeli(s.id) || s.dist >= least) continue;
+      const voice = otherHeliVoice(s.id, s.state.vis, s.enu.v, s.enu.v[2]);
+      if (!voice) continue;
+      least = s.dist;
+      const own = c.netOwn()?.v ?? s.state.v;
+      rotor = { at: [...s.rel] as [number, number, number], voice, vr: awaySpeed(s, own) };
+    }
+    sound.otherHeliFrame(rotor);
     // (his state read straight — the craft placed even when ours is far from the Earth: a spectator in orbit)
     const fstate = this.follow ? (states.find((s) => s.slot === this.follow!.slot) ?? null) : null;
     this.puppetFrame(followed, fstate);
@@ -1062,8 +1165,10 @@ export class NetSession {
         axesHome: s.axesHome,
         jet: s.jet,
         heli: s.heli,
+        shuttle: s.shuttle,
         hung: s.hung,
         thrust: s.thrust,
+        lamps: s.lamps,
       }));
     const members = new Map(net.room.members.map((m) => [m.slot, m]));
     // (the F-35's radar — controller/radar.ts —: the room's others over the Earth, friends on its datalink — a
@@ -1084,7 +1189,7 @@ export class NetSession {
                 v[0] * fix.N[0] + v[1] * fix.N[1] + v[2] * fix.N[2],
                 v[0] * fix.U[0] + v[1] * fix.U[1] + v[2] * fix.U[2],
               ] as Vec3,
-              rcs: isSpacecraft(s.id) ? 20 : 0.005,
+              rcs: RCS[s.id],
               kind: s.state.flags & 1 ? ("ground" as const) : ("air" as const),
               iff: "friend" as const,
               name: this.nameOf(s.slot),
@@ -1139,6 +1244,8 @@ export class NetSession {
         ghost: s.ghost,
         kind: [
           VESSELS[s.id].name,
+          // (A2: its countdown)
+          ...[s.id === "shuttle" ? padClock(c, s.slot) : null, c.roomTasks.title(s.slot)].filter((x): x is string => !!x),
           ...[...this.aboard].filter(([, q]) => q === s.slot).map(([p]) => tf("{0} aboard", members.get(p)?.name ?? `#${p}`)),
         ].join(" · "),
       };
@@ -1339,7 +1446,9 @@ export class NetSession {
         alpha: ((L?.out.alpha ?? 0) * 180) / Math.PI,
         cl: L?.out.cl ?? 0,
         mach: L?.out.mach ?? 0,
+        lamps: lampsSent(this.d.settings, c.heliRun?.search && hl ? this.d.renderer.searchWay : null),
         ...(dn ? { drone: dn.drone } : {}),
+        ...(fleet.active === "shuttle" ? { shuttle: shuttleShown(c, this.d.renderer.shuttlePose ?? null) } : {}),
         ...(hl
           ? {
               ...{ throttle: hl.blades.collective, fan: Math.min(hl.nr, 1), pitch: hl.blades.fore, roll: -hl.blades.left },
@@ -1365,6 +1474,28 @@ export class NetSession {
           tau: Math.round(c.netClockRate() * 1e4) / 1e4,
         },
       });
+    }
+    // (A2: our Shuttle's launch pad — its towers, its count —: at once when it changes, else every 5 s; left: said once)
+    const pad = padTold(c);
+    const pk = padKey(pad);
+    if (pk !== this.padSent.key || (pad && now - this.padSent.at > 5)) {
+      this.padSent = { key: pk, at: now };
+      net.event({ kind: "pad", v: pad });
+    }
+    // (A4: our helicopter's rescue, the loads it left: at once when it changes, else every 5 s; over: said once)
+    const task = taskTold(c);
+    const tk = task ? JSON.stringify(task) : "";
+    if (tk !== this.taskSent.key ? now - this.taskSent.at > 0.25 : task && now - this.taskSent.at > 5) {
+      this.taskSent = { key: tk, at: now };
+      net.event({ kind: "htk", v: task });
+    }
+    // (A1: our Shuttle's arm and what its bay carries: four times a second while they move, else every 5 s — a newcomer's —; stowed
+    // again, or another craft taken: said once)
+    const arm = fleet.active === "shuttle" ? armShown(c) : null;
+    const armKey = arm ? JSON.stringify(arm) : "";
+    if (armKey !== this.armSent.key ? now - this.armSent.at > 0.25 : arm && now - this.armSent.at > 5) {
+      this.armSent = { key: armKey, at: now };
+      net.event({ kind: "sts", v: arm });
     }
     // (our spacecraft for the room's fleet — N1: once a second)
     if (now - this.stelAt > 1) {
@@ -1483,10 +1614,29 @@ export class NetSession {
     if (r.slot !== null && r.slot !== net.room.slot) return tf("The role {0} is taken", this.roleTitle(roleId));
     r.slot = net.room.slot;
     C.mine = roleId;
+    this.coopNear = COOP_MISSIONS.find((m) => m.id === C.id)?.roles.find((x) => x.id === roleId)?.near ?? null;
     net.event({ kind: "coop-in", id: C.id, role: roleId });
     const said = this.d.coopStart!(C.id, roleId);
     if (tell) this.d.toast(said);
     return tf("Your role: {0}", this.roleTitle(roleId));
+  }
+
+  /** our role's place by another's craft, not taken yet (A6) */
+  private coopNear: { role: string; m: number } | null = null;
+  /** Our role begun and his pilot there in the craft of his own: put on its port's axis, it our target. */
+  private coopNearStep() {
+    const N = this.coopNear;
+    const C = this.coop;
+    if (!N) return;
+    if (!C?.mine) return void (this.coopNear = null);
+    const M = COOP_MISSIONS.find((m) => m.id === C.id);
+    const slot = C.roles.get(N.role)?.slot ?? null;
+    const his = M?.roles.find((r) => r.id === N.role)?.start.vessel;
+    if (slot === null || this.d.camera.spaceMission?.M.id !== `coop:${C.id}:${C.mine}`) return;
+    if (!this.ships.some((s) => s.slot === slot && s.id === his && !s.ghost)) return;
+    this.coopNear = null;
+    this.d.toast(this.placeAtPort(slot, N.m));
+    this.target(slot);
   }
 
   /** Our role's progress (the mission controller's): ours updated, told to the room. */
@@ -1496,7 +1646,7 @@ export class NetSession {
     const r = C.roles.get(C.mine)!;
     Object.assign(r, { i: p.i, n: p.n, ended: p.ended, ok: p.ok });
     this.net?.event({ kind: "coopst", id: C.id, role: C.mine, i: p.i, ended: p.ended, ok: p.ok });
-    this.coopCheck();
+    // (the mission judged by the session's next frame: our role's own report comes right after this, and took its place)
   }
 
   /** The co-op mission won or lost: said once, its report (every role's line) — shared as any. */
@@ -1564,6 +1714,15 @@ export class NetSession {
     if (!R) return;
     this.addResult(R);
     net.event({ kind: "rpt", r: v });
+  }
+
+  /** A helicopter's exercise flown to its end (A6): its marks on the room's board, by its own mark out of 20. */
+  private shareHeliTask(id: HeliTaskId, title: string, marks: number) {
+    const score = Math.round(marks * 2) / 10;
+    this.shareReport({
+      ...{ kind: "challenge", ref: `challenge:${heliChallenge(id)}`, title, score, lines: [] },
+      letter: score >= 17 ? "A" : score >= 14 ? "B" : score >= 10 ? "C" : score >= 6 ? "D" : "F",
+    });
   }
 
   /** A challenge proposed to the room (N4): begun here, offered to each pilot. What to say. */
@@ -1835,15 +1994,23 @@ export class NetSession {
     const st = net.remotes.stateOf(S, this.d.sceneTime());
     if (!st) return t("No craft of yours in this room's world");
     if (fleet.active !== id) this.d.tools.set("vessel", id);
+    // (taken now: at its next frame it would take its own place — a helicopter, a drone set down before the camera — over this one)
+    if (fleet.active !== id) c.switchVessel(id);
     const place = c.netPlaceBeside(st, 0);
     if (!place) return t("The teleport needs your craft on our side of the wormhole");
     const ground = (st.flags & 1) !== 0;
+    if (id === "drone") {
+      this.droneBeside("", st, 0);
+      net.mine = null;
+      return t("Back to your craft");
+    }
     this.d.tools.placeAt({ frame: "ours", ...place, note: t("Back to your craft") });
     c.pilot.auto = "none";
     c.gearInit = true;
     c.gearDown = ground || st.vis.gear > 0.5;
     c.gearExt = c.gearDown ? 1 : 0;
-    c.pilot.throttle = 0;
+    // (a helicopter in the air: its lever where its own balance put it)
+    if (!isHeli(id)) c.pilot.throttle = 0;
     net.mine = null;
     this.prev = null;
     return t("Back to your craft");
@@ -1921,6 +2088,9 @@ export class NetSession {
       this.tel.delete(slot);
       this.handed.delete(slot);
       if (slot !== mine) this.spaceTel.delete(slot);
+      this.arms.delete(slot);
+      if (slot !== mine) this.d.camera.pads.room.drop(slot);
+      if (slot !== mine) this.d.camera.roomTasks.hear(slot, null);
       this.orderAnswers.delete(slot);
     };
     for (const [slot, device] of this.slotDevice) if (here.get(slot) !== device) drop(slot);
@@ -2016,6 +2186,8 @@ export class NetSession {
         prop: v === "shuttle" ? fleet.propellant(v)?.kg : undefined,
         battery: S?.battery ?? null,
         o2: S?.o2 ?? null,
+        // (a Space Shuttle with all of its own: its bay open, its arm out, what it holds, its tanks, its systems as they are)
+        shuttle: v === "shuttle" ? captureShuttle(c) : undefined,
       },
     });
     c.pilot.setAuto("none");
@@ -2040,6 +2212,7 @@ export class NetSession {
       prop?: unknown;
       battery?: unknown;
       o2?: unknown;
+      shuttle?: Parameters<typeof checkShuttle>[0];
     } | null;
     const v3 = (a: unknown) => Array.isArray(a) && a.length === 3 && a.every((k) => Number.isFinite(k));
     if (!st || !SPACE_VESSELS.includes(st.vessel as never) || !v3(st.X) || !v3(st.V) || !v3(st.fwd) || !v3(st.up))
@@ -2049,12 +2222,16 @@ export class NetSession {
     this.follow = null;
     this.followJet = null;
     this.followThrust = null;
+    this.followed = null;
     c.puppet = null;
+    c.followsOther = false;
     this.spaceBoard = false;
     this.handedOver = false;
     if (c.netDocked) c.netUndock();
     const v = st.vessel as VesselId;
     if (fleet.active !== v) this.d.tools.set("vessel", v);
+    // (an older page sends none: a Shuttle as a flight begins it, as before)
+    const own = v === "shuttle" && st.shuttle && checkShuttle(st.shuttle) ? st.shuttle : null;
     // (where we rode: his craft as his samples have it — relative to its body, on the room's clock: what we saw —;
     // else the state he sent. Placed once the craft switched to has taken its own place: a moment later)
     const place = () => {
@@ -2070,6 +2247,8 @@ export class NetSession {
           up: st.up as Vec3,
           note: t("Controls taken"),
         });
+      // (after the placing, which begins a flight anew)
+      if (own) restoreShuttle(c, own);
       c.pilot.setAuto("none");
       c.pilot.throttle = 0;
       this.prev = null;
@@ -2077,7 +2256,7 @@ export class NetSession {
     place();
     setTimeout(place, 250);
     if (Number.isFinite(st.spent)) fleet.spent[v] = st.spent as number;
-    if (v === "shuttle" && Number.isFinite(st.prop)) fleet.setPropellant(v, st.prop as number);
+    if (v === "shuttle" && !own && Number.isFinite(st.prop)) fleet.setPropellant(v, st.prop as number);
     const S = c.systemsOf(v);
     if (S && Number.isFinite(st.battery)) S.battery = st.battery as number;
     if (S && Number.isFinite(st.o2)) S.o2 = st.o2 as number;
@@ -2163,16 +2342,22 @@ export class NetSession {
     this.follow = null;
     this.followJet = null;
     this.followThrust = null;
+    this.followed = null;
     this.d.camera.puppet = null;
+    this.d.camera.followsOther = false;
   }
 
   /** The followed craft as ours this frame: his kind, his pose (the puppet's), his surfaces and flame, his figures. */
   private puppetFrame(sh: NetShip | null, st: CraftState | null) {
     const c = this.d.camera;
     if (!this.follow || !st) {
-      if (this.follow && !st) c.puppet = null;
+      if (this.follow && !st) {
+        c.puppet = null;
+        c.followsOther = false;
+      }
       this.followJet = null;
       this.followThrust = null;
+      this.followed = null;
       return;
     }
     if (!this.d.settings.ship) this.d.tools.set("ship", true);
@@ -2185,12 +2370,14 @@ export class NetSession {
       }
     }
     const ground = (st.flags & 1) !== 0;
+    c.followsOther = true;
     c.puppet = () => {
       const P = c.netPlaceBeside(st, 0);
       return P && { ...P, ground };
     };
     this.followJet = sh?.jet ?? null;
     this.followThrust = sh?.thrust ?? null;
+    this.followed = sh && sh.id === fleet.active ? sh : null;
     const slot = this.follow.slot;
     const T = this.tel.get(slot);
     if (T) {
@@ -2213,6 +2400,7 @@ export class NetSession {
       throttle: th.throttle,
       boost: th.boost,
       air: th.air,
+      levels: th.levels,
       force: [0, 0, 0],
       torque: [0, 0, 0],
       time: performance.now() / 1000,
@@ -2255,6 +2443,24 @@ export class NetSession {
     c.pilot.throttle = 0;
     this.prev = null;
     return tf("On {0}'s {1}, {2} out", N.title, hp.name, unitsFor(this.d.settings).fLen(dist));
+  }
+
+  /** A drone set down on the ground by another's craft, or under it: it takes off from there. */
+  private droneBeside(name: string, s: CraftState, off = halfOf(kindOf(s.kind) ?? "f35") + 4): string {
+    const c = this.d.camera;
+    if (s.frame !== 0 || s.body !== 0) return t("The drone flies on the Earth only");
+    const g = cartToGeodetic(WGS84_A, WGS84_F, s.p as Vec3);
+    const { fwd, right } = quatAxes(s.q);
+    const q = cartToGeodetic(WGS84_A, WGS84_F, [0, 1, 2].map((k) => s.p[k]! + right[k]! * off) as Vec3);
+    // (its nose as his: from the north, on the ground there)
+    const [so, co, sa, ca] = [Math.sin(g.lon), Math.cos(g.lon), Math.sin(g.lat), Math.cos(g.lat)];
+    const heading = Math.atan2(-so * fwd[0] + co * fwd[1], -sa * co * fwd[0] - sa * so * fwd[1] + ca * fwd[2]);
+    if (!reliefKnown("earth")) return t("The drone waits for the ground to load");
+    c.droneSetDown({ lat: q.lat, lon: q.lon, heading });
+    c.dronePose(c.nowTime());
+    this.d.tools.placings++;
+    this.prev = null;
+    return (s.flags & 1) !== 0 ? tf("On the ground beside {0}", name) : tf("On the ground under {0}", name);
   }
 
   /**
@@ -2305,7 +2511,36 @@ export class NetSession {
    */
   /** the player whose wing we fly in formation, null: none */
   formSlot(): number | null {
-    return this.d.camera.form?.slot ?? null;
+    return this.placeOn()?.slot ?? null;
+  }
+  /** (a helicopter's is its flight to a place that goes with him — controller/heliform.ts) */
+  private placeOn(): { slot: number; pos: number } | null {
+    const c = this.d.camera;
+    const on = c.form ?? (isHeli(fleet.active) ? c.heliRun?.go?.to[0]?.wing : null);
+    return on ? { slot: on.slot, pos: on.pos ?? 0 } : null;
+  }
+
+  /** A helicopter flying itself on his wing (A5): joined from where it is; from too far, beside him first. */
+  private heliFormation(p: { slot: number; name: string; state: CraftState | null }): string {
+    const c = this.d.camera;
+    const s = p.state!;
+    const U = unitsFor(this.d.settings);
+    if (Math.hypot(...s.v) > WING.most) return tf("{0} flies too fast for a helicopter: {1} at the most", p.name, U.fSpd(WING.most));
+    const own = c.netOwn();
+    if (!own || Math.hypot(...[0, 1, 2].map((k) => s.p[k]! - own.p[k]!)) > WING_LOST * 0.8) {
+      const n = this.d.tools.placings;
+      const said = this.teleport(p.slot);
+      if (this.d.tools.placings === n) return said;
+    }
+    const pos = this.freePlace(p.slot);
+    const trail = [...this.formOf.values()].filter((F) => F.lead === p.slot && F.pos === 0).length;
+    const lead = (): HeliLead | null => {
+      const W = this.net?.remotes.track(p.slot)?.at(this.d.sceneTime());
+      if (!W || W.ghost || W.frame !== 0 || W.body !== 0 || (W.flags & 1) !== 0) return null;
+      return { p: W.p as Vec3, v: W.v as Vec3, fwd: quatAxes(W.q).fwd };
+    };
+    const at = heliSlot(pos, halfOf(kindOf(s.kind) ?? "f35") + halfOf(fleet.active) + 12, trail);
+    return c.heliGo([{ lat: 0, lon: 0, name: p.name, wing: { slot: p.slot, pos, at, lead } }]);
   }
 
   /** The first place free in a formation on `lead` (2–4): not his AI wingmen's, not another player's on his wing
@@ -2333,6 +2568,12 @@ export class NetSession {
       c.formOff();
       return t("Formation off — altitude, heading and speed held");
     }
+    if (this.formSlot() === slot) {
+      c.heliGoOff();
+      return t("Formation off");
+    }
+    // (another's view followed: ours is not flown — found by tests/verify/room-heli-explore.test.ts)
+    if (this.follow) return t("Stop following first: your own craft is not flown");
     // (who may start it: the arbiter's — controller/guidance.ts —, first: before any placing beside him)
     const no = c.guidanceRefusal("form");
     if (no) return no;
@@ -2342,7 +2583,14 @@ export class NetSession {
     const s = p.state;
     if (!s || s.frame !== 0 || s.body !== 0 || (s.flags & 1) !== 0)
       return tf("{0} is not flying in the Earth's air — formation in the air only", p.name);
+    if (isHeli(fleet.active)) return this.heliFormation(p);
+    // (a drone has no autopilot that follows; the Shuttle comes down as a glider: neither keeps a place on a wing)
+    if (fleet.active === "drone") return t("Formation: not a drone's — it is flown by hand");
+    if (fleet.active === "shuttle") return t("Formation: not the Space Shuttle's — in the air it glides, its engines off");
     if (!VESSELS[fleet.active].flies) return t("Formation: a craft that flies (the F-35, the Ranger)");
+    const led = kindOf(s.kind);
+    if (led && (isHeli(led) || led === "drone"))
+      return tf("{0} flies too slowly for the {1}: take a helicopter", p.name, VESSELS[fleet.active].name);
     // (an echelon: clear of both wingspans by 15 m, 15 m back — room for his roll into a turn, a gust)
     const gap = o.gap ?? halfOf(kindOf(s.kind) ?? "f35") + halfOf(fleet.active) + 15;
     // (in his air, near enough to rejoin: from where we are — else Beside first)
@@ -2426,14 +2674,39 @@ export class NetSession {
     if (!o.state) return tf("{0} has no craft on our worlds now", o.name);
     const c = this.d.camera;
     const s = o.state;
+    // (his Shuttle on its pad: we watch from its foot — or stand on the other pad, in a Shuttle of ours —; climbing: not there)
+    const shuttle = netFrame.ships.find((x) => x.slot === slot && !x.ghost);
+    const by = shuttle ? besidePad(shuttle, padFrames(), this.net.room?.slot ?? 0) : null;
+    if (by === "climbing") return tf("{0}'s Shuttle is climbing to orbit: go beside it once it is there", o.name);
+    if (by && fleet.active === "shuttle") return c.padPlace(by.pad);
+    if (by) {
+      const said = tf("At the foot of {0}'s launch pad — {1} from the Shuttle", o.name, unitsFor(this.d.settings).fLen(by.away));
+      this.d.tools.parkAt("earth", by.lat, by.lon, 0, said);
+      c.pilot.auto = "none";
+      c.gearInit = true;
+      c.gearDown = true;
+      c.gearExt = 1;
+      c.pilot.throttle = 0;
+      this.prev = null;
+      return said;
+    }
+    const ground = (s.flags & 1) !== 0;
+    // (a craft that cannot go as he does: said, nothing moved)
+    if (isHeli(fleet.active) && s.frame === 0 && !ground && Math.hypot(...s.v) > WING.most)
+      return tf("{0} flies too fast for a helicopter: {1} at the most", o.name, unitsFor(this.d.settings).fSpd(WING.most));
+    if (fleet.active === "drone") return this.droneBeside(o.name, s);
     // (clear of both wingspans: the other's half, ours, a margin)
     const g = gap ?? halfOf(kindOf(s.kind) ?? "f35") + halfOf(fleet.active) + 8;
     const place = c.netPlaceBeside(s, g);
     if (!place) return t("The teleport needs your craft on our side of the wormhole");
-    const ground = (s.flags & 1) !== 0;
     this.d.tools.placeAt({ ...place, frame: place.frame ?? "ours", note: tf("Beside {0}", o.name) });
     if (c.pilot.auto !== "none") c.pilot.setAuto(c.pilot.auto);
     c.pilot.auto = "none";
+    // (a helicopter: its lever where its own balance put it, not at his throttle)
+    if (isHeli(fleet.active)) {
+      this.prev = null;
+      return ground ? tf("On the ground beside {0}", o.name) : tf("Off {0}'s right side — {1} m", o.name, Math.round(g));
+    }
     c.gearInit = true;
     c.gearDown = ground || s.vis.gear > 0.5;
     c.gearExt = c.gearDown ? 1 : 0;

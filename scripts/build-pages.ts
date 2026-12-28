@@ -10,7 +10,7 @@ const subpath = process.env.KERR_SUBPATH ?? "";
 await $`rm -rf _site`;
 await $`bun build ./index.html --outdir _site --minify --define __KERR_SUBPATH__=${JSON.stringify(subpath)}`;
 // Independent shell: assets stay under crew/, outside the simulator's precache.
-await $`bun build ./crew/index.html --outdir _site/crew --minify --define __KERR_SUBPATH__=${JSON.stringify(subpath)}`;
+await $`bun build ./crew/index.html --outdir _site/crew --minify --splitting --define __KERR_SUBPATH__=${JSON.stringify(subpath)}`;
 // (the flight planner's worker, loaded by URL next to the page)
 await $`bun build ./src/system/plan-worker.ts --outfile _site/plan-worker.js --minify --target browser`;
 // (the CPU worker — the hulls' collision trees, the sea's spectrum: PLAN-J7 J7-7, src/system/cpu-worker.ts)
@@ -50,6 +50,9 @@ await $`mkdir -p _site/lighthouses && cp -R assets/lighthouses/v1 _site/lighthou
 await $`cp vendor/basis/basis_transcoder.wasm _site/basis_transcoder.wasm`;
 // Embedded Linux OBC assets (docs/PLAN-LINUX-OBC.md): kernel WASM, Alpine & Debian EROFS distros, and project scripts
 await $`mkdir -p _site/obc/scripts/lib _site/obc/pilot-kit`;
+// (its code — unkernel's SDK; the terminal —, fetched when the player opens it: src/obc/load-kernel.ts; under obc/, out of the precache)
+await $`bun build ./src/obc/kernel-module.ts --outfile _site/obc/kernel.js --minify --target browser`;
+await $`bun build ./src/obc/term-module.ts --outfile _site/obc/term.js --minify --target browser`;
 await $`cp node_modules/unkernel/dist/unkernel.wasm _site/obc/unkernel.wasm`;
 await $`cp assets/obc/alpine.erofs assets/obc/distros.json assets/obc/obc-rs _site/obc/`;
 {

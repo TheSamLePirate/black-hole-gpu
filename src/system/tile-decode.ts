@@ -20,6 +20,9 @@ const TILE = 256;
  * marshes, towns, the Alps; their distributions matched — the surveys' dates and seasons differ, no pixel's twin):
  * means within 4 %, a white kept white. The gains fade out over the bright ground (snow, roofs, roads), as EOX's
  * fit; sRGB 8-bit in and out.
+ * (28 Dec 2026, PLAN-BEAUTE-BUDGET-CONSTANT B14: the gains are the leaves' — leafOf —, no longer every colour's: fitted where the
+ * fields and the forests are most of the ground, their blue × 0.39 turned a street's asphalt, Paris's courtyards and a promenade to
+ * lawn, the turquoise of a beach to green, Toulouse's roofs to olive.)
  */
 export const ORTHO_FIT = { tone: [0.8112, 1.4753], chroma: [0.8232, 1.0999, 0.3872] } as const;
 /**
@@ -54,6 +57,11 @@ export function orthoColour(r: number, g: number, b: number, fit: OrthoFit = ORT
   const w = orthoWord(r, g, b, fit, toneOf(fit));
   return [w & 255, (w >> 8) & 255, (w >> 16) & 255];
 }
+/** how much a photograph's pixel is of leaves (0…1), from its linear colour: greener than blue by a sixth, not redder than green — a
+ *  stone's grey, a road, a roof, a bare soil, the sea none */
+const leafOf = (er: number, eg: number, eb: number) => (eg <= eb ? 0 : smooth((eg - eb) / (0.16 * eg)) * smooth((1.12 - er / eg) / 0.24));
+/** the other colours' chroma over the photograph's own, hazy: their dark half's (the bright ground's as it is) */
+const PLAIN_CHROMA = 1.3;
 /** an orthophoto's pixel's colour, packed (r | g << 8 | b << 16), r at least 1 (0: no image) */
 function orthoWord(r: number, g: number, b: number, fit: OrthoFit, tone: Float32Array): number {
   // (a table per channel — the USGS's: its histogram matched to EOX's — in place of the tone curve)
@@ -69,10 +77,14 @@ function orthoWord(r: number, g: number, b: number, fit: OrthoFit, tone: Float32
   const Lo = tone[i]! + (tone[i + 1]! - tone[i]!) * (f - i);
   const t = smooth((Lo - 0.06) / 0.29);
   const k = Lo / L;
+  // (the leaves' gains, the rest its own hue a little fuller, by the leaves' share; the bright ground — t — as the photograph has it)
+  const leaf = (1 - t) * leafOf(er, eg, eb),
+    plain = 1 - t - leaf,
+    c = PLAIN_CHROMA;
   return (
-    srgb(er * k * (fit.chroma[0] * (1 - t) + t)) |
-    (srgb(eg * k * (fit.chroma[1] * (1 - t) + t)) << 8) |
-    (srgb(eb * k * (fit.chroma[2] * (1 - t) + t)) << 16)
+    srgb(k * (er * (fit.chroma[0] * leaf + t) + Math.max(0, L + (er - L) * c) * plain)) |
+    (srgb(k * (eg * (fit.chroma[1] * leaf + t) + Math.max(0, L + (eg - L) * c) * plain)) << 8) |
+    (srgb(k * (eb * (fit.chroma[2] * leaf + t) + Math.max(0, L + (eb - L) * c) * plain)) << 16)
   );
 }
 export function eoxColour(r: number, g: number, b: number): [number, number, number] {

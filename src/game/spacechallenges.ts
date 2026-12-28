@@ -4,9 +4,18 @@
 
 import type { SpaceDone, SpaceStart } from "./spacecourse";
 
-export type SpaceChallengeId = "dock-clock" | "lunar-pin" | "mars-pin" | "hoverslam" | "entry-corridor" | "rdv-dv" | "endurance-spin";
+export type SpaceChallengeId =
+  | "dock-clock"
+  | "lunar-pin"
+  | "mars-pin"
+  | "hoverslam"
+  | "entry-corridor"
+  | "rdv-dv"
+  | "endurance-spin"
+  | "shuttle-glide";
 
-export type Metric = "time" | "dv" | "miss" | "gmax";
+/** (`landing`: the marks its landing's report takes off, out of 20) */
+export type Metric = "time" | "dv" | "miss" | "gmax" | "landing";
 
 export interface SpaceChallenge {
   id: SpaceChallengeId;
@@ -102,6 +111,16 @@ export const SPACE_CHALLENGES: SpaceChallenge[] = [
     medals: [180, 300, 480],
     max: 1200,
   },
+  {
+    id: "shuttle-glide",
+    title: "The Shuttle's one landing",
+    brief: "25 km up, 80 km from Edwards, no engine: down on the runway in one try — the best graded landing wins.",
+    start: { vessel: "shuttle", glide: { site: "Edwards", distKm: 80, altKm: 25, speed: 750 } },
+    goal: { landed: true },
+    metric: "landing",
+    medals: [3, 6, 10],
+    max: 900,
+  },
 ];
 
 export type Medal = "gold" | "silver" | "bronze" | null;
@@ -116,6 +135,7 @@ export function scoreText(C: SpaceChallenge, x: number): string {
   if (C.metric === "time")
     return x < 120 ? `${x.toFixed(1)} s` : `${Math.floor(x / 60)} min ${String(Math.round(x % 60)).padStart(2, "0")}`;
   if (C.metric === "dv") return `${x.toFixed(1)} m/s`;
+  if (C.metric === "landing") return `${(20 - x).toFixed(1)}/20`;
   if (C.metric === "miss") return x >= 1000 ? `${(x / 1000).toFixed(2)} km` : `${x.toFixed(1)} m`;
   return `${x.toFixed(2)} g`;
 }

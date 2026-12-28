@@ -11,6 +11,7 @@ import { promoDir, promoLabel, promoRender, promoTimeout } from "../../tests/e2e
 // and its weather turns (the custom weather's dials eased from `wx[0]` to `wx[1]` over the shot). The free camera alone, no craft.
 // PROMO_IMMENSE selects shots (comma-separated, in order); PROMO_S the selection's length (6 s a shot by default). The warp is given for a
 // 6 s shot and scaled to the shot's real length, so a short rehearsal (PROMO_S small) samples the same light and weather as the final.
+// Duration: ~8 min (median of 5 runs that passed, Oct.–Dec. 2026).
 const LIMIT = promoTimeout(10_800_000);
 const SHOT_S = 6;
 

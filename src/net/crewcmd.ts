@@ -4,11 +4,16 @@
 //   crew-ack { v: 1, id, to: the sender's slot, act, ok, msg } — from the pilot, heard by every screen
 // The sender is the server's stamp (`from`), its role the room's roster's: neither can be forged. Every act is in
 // the catalogue below with its arguments' schema (the game tools' own checker), checked again where it runs.
+import { HELI_ACTS } from "./crewcmd-heli";
+import { LOCAL_ACTS } from "./crewcmd-local";
+import { SCHOOL_ACTS } from "./crewcmd-school";
+import { A320_ACTS } from "./crewcmd-a320";
+import { STS_ACTS } from "./crewcmd-shuttle";
 import { checkArgs, type Args, type Param } from "../ai/tool-schema";
 import { type Units, unitsOf } from "../ui/unitsys";
 
 /** the families a pilot opens (the instruments' `caps`): what can be done now, on this craft, in this mode */
-export const FAMILIES = ["nav", "config", "jet", "space", "weapons", "game"] as const;
+export const FAMILIES = ["nav", "config", "jet", "space", "weapons", "game", "heli", "drone", "shuttle", "a320"] as const;
 export type Family = (typeof FAMILIES)[number];
 
 /** an act's words, its figures in the units of who reads them (the pilot's settings, the console's switch) */
@@ -65,6 +70,14 @@ export const SYS_NAMES: Record<string, { fr: string; en: string }> = {
   bus: { fr: "court-circuit du bus", en: "bus short" },
   o2Leak: { fr: "fuite d'oxygène", en: "oxygen leak" },
   scrubber: { fr: "épurateur", en: "scrubber" },
+  // (the Space Shuttle's — until 28 Dec 2026 shown on the console and refused by the acts' schema)
+  fuelCell: { fr: "pile à combustible", en: "fuel cell" },
+  apu: { fr: "APU", en: "APU" },
+  freon: { fr: "pompe de fréon", en: "Freon pump" },
+  cabinLeak: { fr: "fuite de la cabine", en: "cabin leak" },
+  avFire: { fr: "feu avionique", en: "avionics fire" },
+  gpc: { fr: "calculateur", en: "computer" },
+  gpcSet: { fr: "calculateurs primaires", en: "primary computers" },
 };
 export const HOLD_FR: Record<string, string> = {
   prograde: "prograde",
@@ -185,11 +198,19 @@ export const CREW_TOOLS = [
   "plan_mission",
   // (H7: a winchman aboard — the hoist, the hook, the searchlight, the floats, its autopilot, its exercises; never its sticks)
   "helicopter",
+  // (a drone's switches and races, the Shuttle's pad, its flights by itself, its arm, its televisions, the school — never a stick)
+  "drone",
+  "launch_pad",
+  "shuttle_by_itself",
+  "robot_arm",
+  "shuttle_television",
+  "lesson",
 ] as const;
 
 /** The catalogue: every act a crew may ask. Nothing here flies the craft by hand. */
 export const ACTS = {
-  "cfg.ack": { fam: "config", say: () => ({ fr: "alarme acquittée", en: "master caution silenced" }) },
+  // (every craft has alarms: the helicopter's, the drone's too)
+  "cfg.ack": { fam: "game", say: () => ({ fr: "alarme acquittée", en: "master caution silenced" }) },
   // the configuration: what a copilot sets on the pilot's call
   "cfg.gear": {
     fam: "config",
@@ -653,7 +674,7 @@ export const ACTS = {
   "sys.step": {
     fam: "space",
     params: {
-      kind: { type: "string", enum: ["engine", "rcsStuck", "gyro", "bus", "o2Leak", "scrubber"] },
+      kind: { type: "string", enum: Object.keys(SYS_NAMES) },
       step: { type: "number", minimum: 0, maximum: 11, integer: true },
       on: { type: "boolean" },
     },
@@ -665,7 +686,7 @@ export const ACTS = {
   },
   "sys.fix": {
     fam: "space",
-    params: { kind: { type: "string", enum: ["engine", "rcsStuck", "gyro", "bus", "o2Leak", "scrubber"] } },
+    params: { kind: { type: "string", enum: Object.keys(SYS_NAMES) } },
     required: ["kind"],
     say: (a) => ({
       fr: `action de panne : ${SYS_NAMES[String(a.kind)]?.fr ?? a.kind}`,
@@ -761,11 +782,34 @@ export const ACTS = {
       return { fr: t, en: t };
     },
   },
+  // (a helicopter's: crewcmd-heli.ts)
+  ...HELI_ACTS,
+  // (the Space Shuttle's: crewcmd-shuttle.ts)
+  ...STS_ACTS,
+  // (a drone's, a pilot on foot's: crewcmd-local.ts)
+  ...LOCAL_ACTS,
+  // (the exercises, of any craft: crewcmd-school.ts)
+  ...SCHOOL_ACTS,
+  // (the A320's pedestal: crewcmd-a320.ts)
+  ...A320_ACTS,
 } satisfies Record<string, ActSpec>;
 export type Act = keyof typeof ACTS;
 
-/** An aircraft's setting a crew may change (« set.aircraft »): the F-35's, the A320's, the wingmen's count, the formation's shape. */
-export const crewSetting = (key: string) => /^(f35|a320)[A-Z]/.test(key) || key === "wingmen" || key === "formShape";
+/** Each craft's own settings, those a crew of it may change (« set.aircraft »): its help, its law, its options — never another craft's. */
+const OWN_SETTINGS: Record<string, RegExp> = {
+  f35: /^(f35[A-Z]|wingmen$|formShape$)/,
+  a320: /^(a320[A-Z]|wingmen$|formShape$)/,
+  h145: /^heli[A-Z]/,
+  ec130: /^heli[A-Z]/,
+  drone: /^drone[A-Z]/,
+  shuttle: /^(shuttle|space)[A-Z]/,
+  ranger: /^space[A-Z]/,
+  lander: /^space[A-Z]/,
+  // (its ring, its lights; where it orbits is a place given to it, never a crew's)
+  endurance: /^(space[A-Z]|enduranceSpin$|enduranceLight$)/,
+};
+export const crewSetting = (key: string, craft?: string) =>
+  craft === undefined ? Object.values(OWN_SETTINGS).some((r) => r.test(key)) : !!OWN_SETTINGS[craft]?.test(key);
 
 /** A function of the pilot's wheel as the console is told it (`crew-wheel`): its label, its hint, its key, lit, runnable, its own wheel. */
 export interface WheelNode {

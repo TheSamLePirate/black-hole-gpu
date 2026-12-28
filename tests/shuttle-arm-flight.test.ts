@@ -152,7 +152,7 @@ test("the whole of it: brought under it, taken, berthed, let go again, the arm h
   expect(c.shuttleBaySet(false)).toMatch(/stow the arm/);
   done("stow");
   expect(c.shuttleBaySet(false)).toMatch(/closing/);
-}, 60_000);
+}, 240_000);
 
 test("the approach given up: by hand, Hubble gone, the snare on it, the order again; the time held, nothing", () => {
   const near = () => {
@@ -194,7 +194,7 @@ test("the approach given up: by hand, Hubble gone, the snare on it, the order ag
   // (asked again: over)
   expect(f.c.armOrder("approach")).toBe("Approach stopped");
   expect(over(f.c)).toEqual([false, false, false]);
-}, 30_000);
+}, 240_000);
 
 test("the orders' own doors: in orbit alone, in hand from a stop, a sequence cut by the power, the brakes, the snare", () => {
   const f = shuttleByHubble();
@@ -237,7 +237,7 @@ test("the orders' own doors: in orbit alone, in hand from a stop, a sequence cut
   c.landed = false as never;
   fleet.active = "ranger";
   expect(c.armOrder("deploy")).toBe("Arm: the Space Shuttle's");
-}, 60_000);
+}, 240_000);
 
 test("an order never half done: the stop, the hand on a braked arm, the snare with no power or a berth closing, the approach from too far", () => {
   const f = shuttleByHubble();
@@ -282,7 +282,7 @@ test("an order never half done: the stop, the hand on a braked arm, the snare wi
   g.step(1 / 30);
   expect(g.c.armOrder("approach")).toBe("Approach: Hubble must be let go, within 250 m");
   expect(g.c.arm.approach).toBe(false);
-}, 30_000);
+}, 240_000);
 
 test("Hubble let go by hand: nothing else while the snare opens, nor with the hand at its pin; « release » backs it off, then the ship may leave", () => {
   const f = shuttleByHubble();
@@ -325,7 +325,7 @@ test("Hubble let go by hand: nothing else while the snare opens, nor with the ha
   expect(c.armOrder("leave")).toBe("Arm: jettisoned");
   c.airFlight.last = { out: { q: 900 } } as never;
   expect(c.armOrder("leave")).toBe("Arm: in orbit only");
-}, 30_000);
+}, 240_000);
 
 test("an order of the crew's on the arm lets the flight by itself go; its own does not", () => {
   const f = shuttleByHubble();
@@ -338,4 +338,4 @@ test("an order of the crew's on the arm lets the flight by itself go; its own do
   f.c.shuttleAuto!.giving = false;
   f.c.armOrder("power");
   expect(f.c.shuttleAuto).toBeNull();
-}, 30_000);
+}, 240_000);

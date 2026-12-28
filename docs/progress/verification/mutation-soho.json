@@ -1,10 +1,10 @@
 {
  "domain": "soho",
  "text": "SOHO's visit: soho/visit.ts SohoVisit (start, stop, next, prev, toChapter, toggle, hold, pick, goDate, setExplode, setFill, turn, tick), soho/api.ts's verbs, the Earth's shadow",
- "date": "2026-12-27T02:02:51.739Z",
- "commit": "6f9b83f87+changes",
+ "date": "2026-12-28T11:26:04.381Z",
+ "commit": "e9c926f",
  "dirty": false,
- "host": "mini-de-olivier.home",
+ "host": "runnervmee2he",
  "mutants": 157,
  "killed": 144,
  "score": 0.9172,
@@ -39,41 +39,41 @@
    "after": ">"
   },
   {
-   "id": "comparison-flipped:soho/visit.ts:400:SohoVisit.turn:Math.abs(daz) + Math.abs(del) < 0.2",
+   "id": "comparison-flipped:soho/visit.ts:401:SohoVisit.turn:Math.abs(daz) + Math.abs(del) < 0.2",
    "file": "src/soho/visit.ts",
-   "line": 400,
+   "line": 401,
    "op": "comparison-flipped",
    "before": "<",
    "after": "<="
   },
   {
-   "id": "comparison-flipped:soho/visit.ts:423:SohoVisit.tick:this.t >= s.d",
+   "id": "comparison-flipped:soho/visit.ts:424:SohoVisit.tick:this.t >= s.d",
    "file": "src/soho/visit.ts",
-   "line": 423,
+   "line": 424,
    "op": "comparison-flipped",
    "before": ">=",
    "after": ">"
   },
   {
-   "id": "guard-disabled:soho/visit.ts:432:SohoVisit.tick:Math.abs(this.explode - this.shownExplod",
+   "id": "guard-disabled:soho/visit.ts:433:SohoVisit.tick:Math.abs(this.explode - this.shownExplod",
    "file": "src/soho/visit.ts",
-   "line": 432,
+   "line": 433,
    "op": "guard-disabled",
    "before": "Math.abs(this.explode - this.shownExplode) < 1e-4",
    "after": "false"
   },
   {
-   "id": "comparison-flipped:soho/visit.ts:432:SohoVisit.tick:Math.abs(this.explode - this.shownExplod",
+   "id": "comparison-flipped:soho/visit.ts:433:SohoVisit.tick:Math.abs(this.explode - this.shownExplod",
    "file": "src/soho/visit.ts",
-   "line": 432,
+   "line": 433,
    "op": "comparison-flipped",
    "before": "<",
    "after": "<="
   },
   {
-   "id": "statement-removed:soho/visit.ts:432:SohoVisit.tick:this.shownExplode = this.explode;",
+   "id": "statement-removed:soho/visit.ts:433:SohoVisit.tick:this.shownExplode = this.explode;",
    "file": "src/soho/visit.ts",
-   "line": 432,
+   "line": 433,
    "op": "statement-removed",
    "before": "this.shownExplode = this.explode;",
    "after": ";"

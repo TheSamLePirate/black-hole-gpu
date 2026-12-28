@@ -1,29 +1,34 @@
 // Lazy-booting AAA Linux On-Board Computer (OBC) runtime powered by Unkernel (WASM Linux 7.x + aarch64 JIT).
-// Zero startup cost: unkernel/web, unkernel.wasm, and alpine.erofs are only loaded on first `boot()`.
+// Zero startup cost: its code (obc/kernel.js: unkernel's SDK, the terminal), unkernel.wasm and alpine.erofs are only loaded on first `boot()`.
 // Runs inside a dedicated Web Worker (`worker: true`) with:
 //   - 9p host mount (/obc) + AF_VSOCK:4747 JSONL avionics bus
 //   - /dev/fb0 XRGB8888 live framebuffer + interactive evdev mouse/keyboard forwarding
 //   - /dev/dsp & ALSA audio output bridged to WebAudio (opt-in)
-//   - Live VM snapshot suspend/resume & persistent IndexedDB /data management
+//   - Live VM snapshot suspend/resume & the saved /data disk (OPFS, else IndexedDB: disk.ts)
 //   - File explorer / script editor API for /home/pilot & /obc/scripts
 //   - Wisp v1 connectivity tester & persistent user configuration
 
-import type { DisplayMode, KernelHandle, KernelSnapshot, Pty, SoundChunk } from "unkernel/web";
+import type { DisplayMode, WorkerKernel, KernelSnapshot, Pty, SoundChunk } from "unkernel/web";
 import { store } from "../util/storage";
 import { startObcVsockServer, wireObcMountFs, type ObcHostAdapter, type ObcMountHandle, type ObcVsockHandle } from "./bridge";
 import { type FbFrameSource, FbPuller } from "./fb-pull";
+import { type AttachedDisk, attachDisk, forgetDisk } from "./disk";
 import { distroUrl } from "./distro-url";
 import type { ObcDrawSource } from "./fb-renderer";
 import { createObcHostCommands } from "./host-commands";
+import { kernelLoaded, type KernelModule, loadKernelModule } from "./load-kernel";
 import { emptyTelemetry, normalizeWispUrl } from "./protocol";
+import { UNKERNEL_LINUX, UNKERNEL_RELEASE } from "./release";
 import { findObcScript, loadProjectScripts, OBC_SCRIPTS } from "./scripts-catalog";
 import { TermBuffer } from "./term-buffer";
 import {
   DEFAULT_OBC_CONFIG,
+  OBC_DISK_OPTIONS,
   type ObcConfig,
   type ObcCpuCount,
   type ObcCrewSnapshot,
   type ObcDiskInfo,
+  type ObcDiskSize,
   type ObcDistro,
   type ObcGuestMount,
   type ObcGuestProbe,
@@ -32,6 +37,7 @@ import {
   type ObcMemoryMiB,
   type ObcPhase,
   type ObcStatus,
+  type ObcSwap,
   type ObcTelemetry,
   type ObcTerminalTabInfo,
   type ObcToolchainProfile,
@@ -50,9 +56,24 @@ export function normalizeMemoryMiB(raw: unknown): ObcMemoryMiB {
   return DEFAULT_OBC_CONFIG.memoryMiB;
 }
 
+/**
+ * The memory asked of the kernel. A page that is not isolated (no SharedArrayBuffer) can only hand its suspended machine over in a
+ * buffer under 2 GiB: « 2048 » is 2032 there, or that machine could never be suspended.
+ */
+export const guestMemoryMiB = (asked: number, shared = typeof SharedArrayBuffer === "function") =>
+  asked === 2048 && !shared ? 2032 : asked;
+
 export function normalizeCpus(raw: unknown): ObcCpuCount {
   if (raw === 1 || raw === 2 || raw === 4) return raw;
   return DEFAULT_OBC_CONFIG.cpus;
+}
+
+export function normalizeSwap(raw: unknown): ObcSwap {
+  return raw === "zram" || raw === "zswap" ? raw : "off";
+}
+
+export function normalizeDiskGiB(raw: unknown): ObcDiskSize {
+  return OBC_DISK_OPTIONS.find((n) => n === raw) ?? DEFAULT_OBC_CONFIG.diskGiB;
 }
 
 export function normalizeWispMode(raw: unknown): ObcWispMode {
@@ -98,6 +119,8 @@ function loadSavedConfig(): ObcConfig {
       shm: typeof o.shm === "boolean" ? o.shm : DEFAULT_OBC_CONFIG.shm,
       profile: typeof o.profile === "boolean" ? o.profile : DEFAULT_OBC_CONFIG.profile,
       persistData: typeof o.persistData === "boolean" ? o.persistData : DEFAULT_OBC_CONFIG.persistData,
+      diskGiB: normalizeDiskGiB(o.diskGiB),
+      swap: normalizeSwap(o.swap),
       wispMode: normalizeWispMode(o.wispMode),
       crtFx: typeof o.crtFx === "boolean" ? o.crtFx : DEFAULT_OBC_CONFIG.crtFx,
       soundEnabled: typeof o.soundEnabled === "boolean" ? o.soundEnabled : DEFAULT_OBC_CONFIG.soundEnabled,
@@ -116,6 +139,15 @@ function loadSavedConfig(): ObcConfig {
   }
 }
 
+/** A machine suspended to memory: its snapshot, the choices it was started with (a restored one must have the same devices), its tabs. */
+interface SavedMachine {
+  snap: KernelSnapshot;
+  config: ObcConfig;
+  wisp: string;
+  activeScript: string | null;
+  tabs: { id: string; title: string; cmd: string | null; session: string | null; replay: Uint8Array[] }[];
+}
+
 interface ObcPtyTabInternal {
   id: string;
   title: string;
@@ -129,9 +161,12 @@ interface ObcPtyTabInternal {
 }
 
 export class ObcRuntime {
-  private vm: KernelHandle | null = null;
+  private vm: WorkerKernel | null = null;
   private bootPromise: Promise<ObcStatus> | null = null;
-  private savedSnapshot: KernelSnapshot | null = null;
+  private saved: SavedMachine | null = null;
+  private disk: AttachedDisk | null = null;
+  /** the choices the running machine was started with */
+  private bootConfig: ObcConfig | null = null;
   private hibernatedState: { activeScript: string | null } | null = null;
   private vsockHandle: ObcVsockHandle | null = null;
   private mountHandle: ObcMountHandle | null = null;
@@ -199,6 +234,11 @@ export class ObcRuntime {
     };
     this.wispUrl = normalizeWispUrl(store.get(WISP_STORAGE_KEY) ?? "");
     this.initBroadcastChannel();
+    // (a page left or hidden may never come back: what the guest holds unwritten goes to the saved disk then)
+    if (typeof document !== "undefined")
+      document.addEventListener?.("visibilitychange", () => {
+        if (document.visibilityState === "hidden" && this.phase === "ready" && this.disk?.backend !== "memory") void this.syncDisk();
+      });
   }
 
   setAdapter(adapter: ObcHostAdapter) {
@@ -219,6 +259,8 @@ export class ObcRuntime {
     next.memoryMiB = normalizeMemoryMiB(next.memoryMiB);
     next.cpus = normalizeCpus(next.cpus);
     next.wispMode = normalizeWispMode(next.wispMode);
+    next.diskGiB = normalizeDiskGiB(next.diskGiB);
+    next.swap = normalizeSwap(next.swap);
     next.fbWidth = Math.max(256, Math.min(1024, Math.round(next.fbWidth)));
     next.fbHeight = Math.max(256, Math.min(1024, Math.round(next.fbHeight)));
     next.fontSize = Math.max(11, Math.min(16, Math.round(next.fontSize)));
@@ -409,7 +451,9 @@ export class ObcRuntime {
       fbWidth: this.fbMode?.width ?? 0,
       fbHeight: this.fbMode?.height ?? 0,
       fbFps: this.fbFps,
-      hasSnapshot: this.savedSnapshot !== null || this.hibernatedState !== null,
+      hasSnapshot: this.saved !== null || this.hibernatedState !== null,
+      release: UNKERNEL_RELEASE,
+      disk: { backend: this.disk?.backend ?? null, notice: this.disk?.notice ?? null },
       wispUrl: this.wispUrl,
       netEnabled: this.netEnabled,
       lastError: this.lastError,
@@ -479,7 +523,7 @@ export class ObcRuntime {
   }
 
   /** Lazy-boot the embedded Linux kernel inside its dedicated Web Worker. Safe to call repeatedly. */
-  async boot(restore?: KernelSnapshot): Promise<ObcStatus> {
+  async boot(restore?: SavedMachine): Promise<ObcStatus> {
     if (this.phase === "ready" && this.vm && !restore) return this.status();
     if (this.bootPromise) return this.bootPromise;
 
@@ -489,8 +533,10 @@ export class ObcRuntime {
     return this.bootPromise;
   }
 
-  private async doBoot(restore?: KernelSnapshot): Promise<ObcStatus> {
+  private async doBoot(restore?: SavedMachine): Promise<ObcStatus> {
     const t0 = performance.now();
+    const cfg = restore?.config ?? { ...this.config };
+    const says = (line: string) => this.pushOutput(new TextEncoder().encode(`\x1b[2;36m[OBC] ${line}\r\n\x1b[0m`));
     this.phase = "booting";
     this.lastError = null;
     this.fbMode = null;
@@ -503,7 +549,7 @@ export class ObcRuntime {
       const label = distroLabel(this.config.distro);
       this.pushOutput(
         new TextEncoder().encode(
-          `\x1b[1;36m[OBC] Booting Unkernel Linux 7.x (${label} · aarch64 · ${this.config.memoryMiB}MiB · ${this.config.fbWidth}×${this.config.fbHeight}${this.config.jit ? " · JIT" : ""})...\r\n\x1b[0m`,
+          `\x1b[1;36m[OBC] Booting Linux ${UNKERNEL_LINUX} (${label} · aarch64 · ${cfg.memoryMiB}MiB · ${cfg.fbWidth}×${cfg.fbHeight}${cfg.jit ? " · JIT" : ""})...\r\n\x1b[0m`,
         ),
       );
     } else {
@@ -512,7 +558,7 @@ export class ObcRuntime {
     this.emitState();
 
     try {
-      const mod = await import("unkernel/web");
+      const mod = await loadKernelModule();
       const support = await mod.checkSupport();
       if (!support.ok) {
         throw new Error(`Browser missing JSPI/WASM support: ${support.problems.join("; ")}`);
@@ -531,7 +577,7 @@ export class ObcRuntime {
 
       const [projectFiles, effectiveWisp, rustBinary] = await Promise.all([
         loadProjectScripts(new URL("obc/scripts", base).toString(), new URL("obc/pilot-kit", base).toString()),
-        this.resolveWispUrl(),
+        restore ? restore.wisp : this.resolveWispUrl(),
         loadRustBinary(),
       ]);
       this.activeWispUrl = effectiveWisp;
@@ -541,7 +587,17 @@ export class ObcRuntime {
       const hwCores =
         typeof navigator !== "undefined" && typeof navigator.hardwareConcurrency === "number" ? navigator.hardwareConcurrency : 4;
       const maxSmp = Math.max(1, Math.min(4, Math.floor(hwCores / 2) || 1));
-      const requestedCpus = iso && !this.cpuBlocker ? Math.max(1, Math.min(this.config.cpus, maxSmp)) : 1;
+      const requestedCpus = iso && !this.cpuBlocker ? Math.max(1, Math.min(cfg.cpus, maxSmp)) : 1;
+      this.disk = await attachDisk(mod, {
+        persist: cfg.persistData,
+        sizeGiB: cfg.diskGiB,
+        says,
+        log: (m) => this.pushLog(m),
+      });
+      if (this.disk.notice) {
+        this.pushLog(this.disk.notice);
+        says(this.disk.notice);
+      }
 
       const memFs = new mod.MemoryFs();
       this.mountHandle = wireObcMountFs(
@@ -568,28 +624,43 @@ export class ObcRuntime {
       this.hostCommandNames = Object.keys(hostCommands);
       this.warmupState = "idle";
 
-      const kernelUrl = new URL("obc/unkernel.wasm", base).toString();
-      const distro = await distroUrl(this.config.distro === "debian" ? "debian" : "alpine", base);
+      // (its release in its address: kept by the browser's cache from one start to the next, a new one asked for afresh)
+      const kernelUrl = new URL(`obc/unkernel.wasm?v=${UNKERNEL_RELEASE}`, base).toString();
+      const distro = await distroUrl(cfg.distro === "debian" ? "debian" : "alpine", base);
       let lastPct = -1;
 
       const vm = await mod.createKernel({
         worker: true,
         kernel: kernelUrl,
+        kernelFetch: { cache: "default" },
         distro,
-        ...(restore ? { restore } : {}),
-        memoryMiB: this.config.memoryMiB,
-        memoryFallbackMiB: [2048, 1024, 512, 256],
-        cpus: requestedCpus,
-        jit: this.config.jit,
-        shm: this.config.shm,
-        profile: this.config.profile,
+        // (a restored machine has its own memory and number of CPUs)
+        ...(restore
+          ? { restore: restore.snap }
+          : {
+              memoryMiB: guestMemoryMiB(cfg.memoryMiB),
+              memoryFallbackMiB: [guestMemoryMiB(2048), 1024, 512, 256],
+              cpus: requestedCpus,
+              ...(cfg.swap === "zram" ? { zram: true } : {}),
+              // (its swap file is on the saved disk: with none, the memory's own)
+              ...(cfg.swap === "zswap" ? (this.disk.backend === "memory" ? { zram: true } : { zswap: true }) : {}),
+            }),
+        jit: cfg.jit,
+        shm: cfg.shm,
+        profile: cfg.profile,
         consoleSize: { cols: this.termCols, rows: this.termRows },
-        disks: [{ kind: "data", template: "bundled", mode: this.config.persistData ? "persistent" : "snapshot" }],
+        disks: [this.disk.spec],
+        onDiskError: (_i, e) => {
+          const why = e instanceof Error ? e.message : String(e);
+          this.lastError = `Saved disk: ${why}`;
+          this.pushLog(`disk write failed: ${why}`);
+          this.emitState();
+        },
         mounts: { "/obc": memFs },
         commands: hostCommands,
-        display: { width: this.config.fbWidth, height: this.config.fbHeight },
+        display: { width: cfg.fbWidth, height: cfg.fbHeight },
         vsock: true,
-        ...(this.config.soundEnabled
+        ...(cfg.soundEnabled
           ? {
               sound: {
                 onChunk: (chunk: SoundChunk) => this.playAudioChunk(mod.pcmToFloat32, chunk),
@@ -612,7 +683,8 @@ export class ObcRuntime {
       });
 
       this.vm = vm;
-      this.actualMemoryMiB = vm.memoryMiB || this.config.memoryMiB;
+      this.bootConfig = cfg;
+      this.actualMemoryMiB = vm.memoryMiB || cfg.memoryMiB;
       this.activeCpus = vm.stats().cpus ?? requestedCpus;
       this.transport = vm.transport;
       if (vm.vsock) {
@@ -621,9 +693,8 @@ export class ObcRuntime {
         });
       }
 
-      if (!restore) {
-        await this.configureGuestEnvironment(vm);
-      }
+      if (!restore) await this.configureGuestEnvironment(vm);
+      else await this.reattachTabs(vm, restore);
       // Push exact live xterm dimensions into the freshly booted kernel immediately
       try {
         vm.resize(this.termCols, this.termRows);
@@ -632,6 +703,7 @@ export class ObcRuntime {
 
       this.bootMs = Math.round(performance.now() - t0);
       this.phase = "ready";
+      this.disk.started();
       this.startCrewBroadcastLoop();
       this.emitState();
       this.emitTabs();
@@ -653,10 +725,16 @@ export class ObcRuntime {
       return this.status();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      this.cleanupVmHandles();
+      if (restore) {
+        // (its disk written since, another kernel: the machine cannot go on where it was — it starts afresh, its files are on the disk)
+        this.pushLog(`resume refused, a fresh start: ${msg}`);
+        says(`The suspended session cannot be resumed (${msg}): starting afresh`);
+        return this.doBoot();
+      }
       this.lastError = msg;
       this.phase = "error";
       this.pushOutput(new TextEncoder().encode(`\r\n\x1b[1;31m[OBC] Boot failed: ${msg}\r\n\x1b[0m`));
-      this.cleanupVmHandles();
       this.emitState();
       return this.status();
     }
@@ -694,30 +772,42 @@ export class ObcRuntime {
   }
 
   /**
-   * Suspend the live Linux VM to release Worker CPU & RAM.
-   * Uses Unkernel's native RAM `vm.snapshot()` when supported, or falls back to a clean
-   * disk-flushed hibernate (`vm.sync()` + persistent IndexedDB `/data` + Worker shutdown).
+   * Suspend the live Linux VM to release Worker CPU & RAM: its memory kept in a snapshot (it stops only once that is held, its disk
+   * flushed), its terminals' programs with it; else a clean hibernate (the disk flushed, the machine started afresh at the resume).
    */
   async suspend(): Promise<{ ok: boolean; mode?: "snapshot" | "hibernate"; msg: string }> {
     if (this.phase !== "ready" || !this.vm) return { ok: false, msg: "OBC not running" };
     const vm = this.vm;
+    const tabs = [...this.ptyTabs.values()].map((x) => ({
+      id: x.id,
+      title: x.title,
+      cmd: x.cmd,
+      session: x.running ? (x.pty.sessionId ?? null) : null,
+      replay: x.replayChunks,
+    }));
     try {
-      const snap = await vm.snapshot();
-      this.savedSnapshot = snap;
+      const snap = await vm.snapshot({ commit: () => {} });
+      this.saved = {
+        snap,
+        config: this.bootConfig ?? { ...this.config },
+        wisp: this.activeWispUrl,
+        activeScript: this.activeScript,
+        tabs,
+      };
       this.hibernatedState = null;
       this.cleanupVmHandles();
-      await vm.stop();
       this.phase = "suspended";
       this.emitState();
       return { ok: true, mode: "snapshot", msg: "VM suspended to RAM snapshot" };
-    } catch {
-      // Worker mode with 9p host mounts (/obc) flushes persistent /data to IndexedDB and hibernates cleanly
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      this.pushLog(`snapshot refused, hibernating: ${why}`);
       try {
         await vm.sync({ timeout: 2500 });
       } catch {
         // best-effort sync
       }
-      this.savedSnapshot = null;
+      this.saved = null;
       this.hibernatedState = { activeScript: this.activeScript };
       this.cleanupVmHandles();
       try {
@@ -727,29 +817,29 @@ export class ObcRuntime {
       }
       this.phase = "suspended";
       this.emitState();
-      return { ok: true, mode: "hibernate", msg: "VM hibernated (0% CPU, /data persisted)" };
+      return { ok: true, mode: "hibernate", msg: `VM hibernated: its disk is kept, its programs are not (${why})` };
     }
   }
 
   /** Resume a previously suspended or hibernated VM. */
   async resume(): Promise<ObcStatus> {
-    if (this.savedSnapshot) {
-      const snap = this.savedSnapshot;
-      this.savedSnapshot = null;
+    if (this.saved) {
+      const saved = this.saved;
+      this.saved = null;
       this.hibernatedState = null;
-      return this.boot(snap);
+      this.activeScript = saved.activeScript;
+      return this.boot(saved);
     }
     this.hibernatedState = null;
     return this.boot();
   }
 
-  /** Wipe persisted IndexedDB `/data` disk (re-seeded cleanly on next boot). */
+  /** Wipe the saved `/data` disk (made anew at the next boot). */
   async resetDataDisk(): Promise<{ ok: boolean; msg: string }> {
     await this.stop();
     try {
-      const mod = await import("unkernel/web");
-      await mod.resetDataDisk();
-      return { ok: true, msg: "IndexedDB /data disk reset" };
+      await forgetDisk(await loadKernelModule());
+      return { ok: true, msg: "Saved /data disk reset" };
     } catch (e) {
       return { ok: false, msg: e instanceof Error ? e.message : String(e) };
     }
@@ -802,8 +892,8 @@ export class ObcRuntime {
     ].join(" ");
   }
 
-  /** Silently pre-warm Linux RAM page cache for heavy installed binaries (claude, bun, node, pi) so first launch skips IndexedDB I/O. */
-  private async warmupPageCache(vm: KernelHandle): Promise<void> {
+  /** Silently pre-warm Linux RAM page cache for heavy installed binaries (claude, bun, node, pi) so first launch skips the disk's reads. */
+  private async warmupPageCache(vm: WorkerKernel): Promise<void> {
     if (this.vm !== vm) return;
     this.warmupState = "warming";
     const warmCmd = [
@@ -825,7 +915,7 @@ export class ObcRuntime {
     }
   }
 
-  private async configureGuestEnvironment(vm: KernelHandle): Promise<void> {
+  private async configureGuestEnvironment(vm: WorkerKernel): Promise<void> {
     const heapMb = this.nodeMaxOldSpaceMiB();
     const setupScript = [
       "mkdir -p /home/pilot/docs /home/pilot/.claude/skills /home/pilot/.pi /home/pilot/.agents /home/pilot/.cache/v8-compile-cache /tmp/.cache /tmp/.bun-cache /tmp/.npm-cache /tmp/.pip-cache /etc/profile.d /home/user/.local/bin",
@@ -949,7 +1039,7 @@ export class ObcRuntime {
     return res.ok ? res.stdout : null;
   }
 
-  /** Save a script inside `/home/pilot/` (persisted on IndexedDB `/data`) and make it executable. */
+  /** Save a script inside `/home/pilot/` (on the saved `/data` disk) and make it executable. */
   async writeGuestFile(path: string, content: string): Promise<{ ok: boolean; msg: string }> {
     if (!path.startsWith("/home/pilot/")) return { ok: false, msg: "Only /home/pilot/* files can be edited" };
     const safe = path.replace(/[^a-zA-Z0-9_./-]/g, "");
@@ -1038,6 +1128,7 @@ export class ObcRuntime {
         transport: this.transport,
         crossOriginIsolated: iso,
         cpuBlocker: this.cpuBlocker,
+        cpuLimit: null,
         activeWispUrl: this.activeWispUrl || this.wispUrl,
         switches: 0,
         idles: 0,
@@ -1063,6 +1154,7 @@ export class ObcRuntime {
       transport: this.transport,
       crossOriginIsolated: iso,
       cpuBlocker: this.cpuBlocker,
+      cpuLimit: s.cpuLimit?.reason ?? null,
       activeWispUrl: this.activeWispUrl,
       switches: s.switches ?? 0,
       idles: s.idles ?? 0,
@@ -1129,7 +1221,7 @@ export class ObcRuntime {
     };
   }
 
-  /** Flush Linux guest filesystems and persistent IndexedDB `/data` disk right now. */
+  /** Flush Linux guest filesystems and the saved `/data` disk right now. */
   async syncDisk(): Promise<{ ok: boolean; msg: string; ms: number }> {
     if (!this.vm || this.phase !== "ready") return { ok: false, msg: "OBC not running", ms: 0 };
     const t0 = performance.now();
@@ -1144,7 +1236,7 @@ export class ObcRuntime {
     }
   }
 
-  /** Inspect persistent IndexedDB `/data` block count & browser storage quota. */
+  /** The saved `/data` disk: where it is kept, what it holds, & the browser's storage quota. */
   async diskInfo(): Promise<ObcDiskInfo> {
     let storageUsageBytes: number | null = null;
     let storageQuotaBytes: number | null = null;
@@ -1157,24 +1249,32 @@ export class ObcRuntime {
     } catch {
       // ignore
     }
-    let idbBlocks: number | null = null;
-    try {
-      if (typeof indexedDB !== "undefined") {
-        const mod = await import("unkernel/web");
-        const storeObj = new mod.IdbStore(`${mod.DATA_DISK_NAME}-${mod.DATA_DISK_VERSION}`);
-        idbBlocks = await storeObj.count();
-        await storeObj.close();
-      }
-    } catch {
-      idbBlocks = null;
+    let savedBytes: number | null = null;
+    let oldCopyBytes: number | null = null;
+    let backend = this.disk?.backend ?? null;
+    // (its module is there once it has been started: nothing is fetched to fill a line)
+    const mod: KernelModule | null = kernelLoaded() ? await loadKernelModule().catch(() => null) : null;
+    if (mod) {
+      const none = { exists: false, complete: false, bytes: undefined, fenced: false };
+      const [idb, opfs] = await Promise.all([
+        mod.dataDiskInfo({ backend: "idb" }).catch(() => none),
+        mod.dataDiskInfo({ backend: "opfs", bytes: true }).catch(() => none),
+      ]);
+      const mine = this.vm?.disks?.find((d) => d.persistent)?.storedBytes ?? null;
+      savedBytes = mine ?? (opfs.exists ? (opfs.bytes ?? null) : idb.fenced ? null : (idb.bytes ?? null));
+      oldCopyBytes = idb.fenced ? (idb.bytes ?? null) : null;
+      backend ??= opfs.exists ? "opfs" : idb.exists ? "idb" : null;
     }
     return {
       persistData: this.config.persistData,
-      idbBlocks,
+      backend,
+      notice: this.disk?.notice ?? null,
+      savedBytes,
+      oldCopyBytes,
       storageUsageBytes,
       storageQuotaBytes,
       lastSyncAt: this.lastSyncAt,
-      hasSnapshot: this.savedSnapshot !== null || this.hibernatedState !== null,
+      hasSnapshot: this.saved !== null || this.hibernatedState !== null,
     };
   }
 
@@ -1193,7 +1293,7 @@ export class ObcRuntime {
     }
   }
 
-  /** Import a `.tar.gz` backup into `/home/pilot` and sync to IndexedDB. */
+  /** Import a `.tar.gz` backup into `/home/pilot` and sync it to the saved disk. */
   async importPilotArchive(bytes: Uint8Array): Promise<{ ok: boolean; msg: string }> {
     if (!this.vm || this.phase !== "ready") return { ok: false, msg: "OBC must be running to import /home/pilot" };
     let b64 = "";
@@ -1215,7 +1315,7 @@ export class ObcRuntime {
   async exportVmSnapshot(): Promise<{ ok: boolean; bytes?: Uint8Array; filename?: string; msg: string }> {
     if (!this.vm || this.phase !== "ready") return { ok: false, msg: "OBC must be running" };
     try {
-      const mod = await import("unkernel/web");
+      const mod = await loadKernelModule();
       const snap = await this.vm.snapshot();
       const bytes = mod.encodeSnapshot(snap);
       return {
@@ -1232,10 +1332,10 @@ export class ObcRuntime {
   /** Restore a binary `.kwsnap` VM snapshot file. */
   async importVmSnapshot(bytes: Uint8Array): Promise<{ ok: boolean; msg: string }> {
     try {
-      const mod = await import("unkernel/web");
+      const mod = await loadKernelModule();
       const snap = mod.decodeSnapshot(bytes);
       await this.stop();
-      const st = await this.boot(snap);
+      const st = await this.boot({ snap, config: { ...this.config }, wisp: await this.resolveWispUrl(), activeScript: null, tabs: [] });
       return { ok: st.phase === "ready", msg: st.phase === "ready" ? "VM snapshot restored" : st.lastError || "Restore failed" };
     } catch (e) {
       return { ok: false, msg: e instanceof Error ? e.message : String(e) };
@@ -1349,7 +1449,7 @@ export class ObcRuntime {
     try {
       const rep = await this.vm.profile();
       if (!rep) return null;
-      const mod = await import("unkernel/web");
+      const mod = await loadKernelModule();
       return mod.formatProfile(rep);
     } catch {
       return null;
@@ -1417,8 +1517,13 @@ export class ObcRuntime {
     }
   }
 
-  async runScript(idOrName: string): Promise<{ ok: boolean; script: string }> {
+  /**
+   * A program started in the terminal. `by` the pilot — his console, his displays — or TARS, whatever was asked. By anyone else — Crew's
+   * console, a player of the room —: a program of the catalogue alone, never a command of theirs in the pilot's machine.
+   */
+  async runScript(idOrName: string, by: "pilot" | "tars" | "crew" = "crew"): Promise<{ ok: boolean; script: string }> {
     const meta = findObcScript(idOrName);
+    if (!meta && by === "crew") return { ok: false, script: "" };
     const cmd = meta ? meta.cmd : idOrName.trim();
     if (!cmd) return { ok: false, script: "" };
     const st = await this.boot();
@@ -1506,8 +1611,12 @@ export class ObcRuntime {
 
   async stop(): Promise<void> {
     const vm = this.vm;
-    this.savedSnapshot = null;
+    const disk = this.disk;
+    this.saved = null;
     this.hibernatedState = null;
+    // (the kernel is stopped at once, as a pulled plug: what it holds unwritten goes to the disk first)
+    if (vm && this.phase === "ready" && disk?.backend !== "memory") await vm.sync({ timeout: 2500 }).catch(() => false);
+    if (this.vm === vm) this.disk = null;
     this.cleanupVmHandles();
     if (vm) {
       try {
@@ -1516,6 +1625,7 @@ export class ObcRuntime {
         // already stopped
       }
     }
+    disk?.release();
     this.phase = "off";
     this.bootMs = null;
     this.activeScript = null;
@@ -1589,59 +1699,9 @@ export class ObcRuntime {
         env: this.buildGuestEnvRecord(),
         detachable: true,
       });
-      const tab: ObcPtyTabInternal = {
-        id,
-        title,
-        cmd,
-        pty,
-        running: true,
-        exitCode: null,
-        replayChunks: [],
-        replayBytes: 0,
-        listeners: new Set(),
-      };
-      this.ptyTabs.set(id, tab);
+      this.adoptPty(id, title, cmd, pty);
       this.currentTabId = id;
       this.emitTabs();
-
-      // Drain pull-stream continuously so guest never blocks on vsock flow control
-      void (async () => {
-        const reader = pty.output.getReader();
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (!value || value.byteLength === 0) continue;
-            tab.replayChunks.push(value);
-            tab.replayBytes += value.byteLength;
-            while (tab.replayBytes > 65_536 && tab.replayChunks.length > 1) {
-              const drop = tab.replayChunks.shift()!;
-              tab.replayBytes -= drop.byteLength;
-            }
-            for (const fn of tab.listeners) fn(value);
-          }
-        } catch {
-          // pty closed or kernel stopped
-        } finally {
-          try {
-            reader.releaseLock();
-          } catch {}
-        }
-      })();
-
-      void pty.ended
-        .then((res) => {
-          tab.running = false;
-          tab.exitCode = res.type === "exit" ? res.code : -1;
-          const notice = new TextEncoder().encode(`\r\n\x1b[2;33m[Tab "${tab.title}" exited (${tab.exitCode})]\r\n\x1b[0m`);
-          tab.replayChunks.push(notice);
-          for (const fn of tab.listeners) fn(notice);
-          this.emitTabs();
-        })
-        .catch(() => {
-          tab.running = false;
-          this.emitTabs();
-        });
 
       // Kick off requested command inside the fresh login shell (keeping the shell alive if it finishes)
       if (cmd) {
@@ -1655,6 +1715,76 @@ export class ObcRuntime {
       this.pushLog(`openTab(${title}) failed: ${e instanceof Error ? e.message : String(e)}`);
       return null;
     }
+  }
+
+  /** A resumed machine's tabs: their programs ran on in its memory, taken over with what they had shown. */
+  private async reattachTabs(vm: WorkerKernel, saved: SavedMachine) {
+    for (const x of saved.tabs) {
+      if (!x.session) continue;
+      try {
+        const tab = this.adoptPty(x.id, x.title, x.cmd, await vm.attach(x.session, { replay: false }));
+        tab.replayChunks = [...x.replay];
+        tab.replayBytes = x.replay.reduce((n, c) => n + c.byteLength, 0);
+        tab.pty.resize(this.termCols, this.termRows);
+      } catch (e) {
+        this.pushLog(`tab "${x.title}" not resumed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  }
+
+  private adoptPty(id: string, title: string, cmd: string | null, pty: Pty): ObcPtyTabInternal {
+    const tab: ObcPtyTabInternal = {
+      id,
+      title,
+      cmd,
+      pty,
+      running: true,
+      exitCode: null,
+      replayChunks: [],
+      replayBytes: 0,
+      listeners: new Set(),
+    };
+    this.ptyTabs.set(id, tab);
+
+    // Drain pull-stream continuously so guest never blocks on vsock flow control
+    void (async () => {
+      const reader = pty.output.getReader();
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value || value.byteLength === 0) continue;
+          tab.replayChunks.push(value);
+          tab.replayBytes += value.byteLength;
+          while (tab.replayBytes > 65_536 && tab.replayChunks.length > 1) {
+            const drop = tab.replayChunks.shift()!;
+            tab.replayBytes -= drop.byteLength;
+          }
+          for (const fn of tab.listeners) fn(value);
+        }
+      } catch {
+        // pty closed or kernel stopped
+      } finally {
+        try {
+          reader.releaseLock();
+        } catch {}
+      }
+    })();
+
+    void pty.ended
+      .then((res) => {
+        tab.running = false;
+        tab.exitCode = res.type === "exit" ? res.code : -1;
+        const notice = new TextEncoder().encode(`\r\n\x1b[2;33m[Tab "${tab.title}" exited (${tab.exitCode})]\r\n\x1b[0m`);
+        tab.replayChunks.push(notice);
+        for (const fn of tab.listeners) fn(notice);
+        this.emitTabs();
+      })
+      .catch(() => {
+        tab.running = false;
+        this.emitTabs();
+      });
+    return tab;
   }
 
   switchTab(id: string): boolean {
@@ -1731,6 +1861,8 @@ export class ObcRuntime {
     this.vsockHandle = null;
     this.mountHandle?.dispose();
     this.mountHandle = null;
+    this.disk?.release();
+    this.disk = null;
     this.vm = null;
     this.fbMode = null;
     this.fbFrame = null;
@@ -1749,8 +1881,6 @@ export class ObcRuntime {
           this.broadcastCrewSnapshot();
         } else if (msg.kind === "obc-boot") {
           void this.boot();
-        } else if (msg.kind === "obc-input" && typeof msg.text === "string") {
-          this.write(msg.text);
         } else if (msg.kind === "obc-script" && typeof msg.script === "string") {
           void this.runScript(msg.script);
         }

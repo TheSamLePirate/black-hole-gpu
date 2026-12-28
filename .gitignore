@@ -118,3 +118,15 @@ scripts/zz-*
 
 # The monuments' open-licence sources (docs/MONUMENTS.md): fetched by hand, too big for the repository
 assets/monument-sources/
+
+# raw Eiffel Tower models as downloaded from Sketchfab (CC BY 4.0, 28 MB + 5.6 MB), not used by the app yet;
+# a build script would reduce them as for the other craft (their license.txt holds the credit to copy)
+assets/eiffel_tower_model_3d_with_best_quality/
+assets/free__la_tour_eiffel/
+# settings-parity's report, copied here by its e2e for the dashboard; not versioned (scripts/nightly-bench.ts)
+docs/progress/verification/settings-parity.json
+# throwaway debug scripts at the root
+/zz-*.ts
+
+# tsc incrémental (tsconfig.json)
+.tsbuildinfo

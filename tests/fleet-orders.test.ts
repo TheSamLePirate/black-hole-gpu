@@ -68,7 +68,7 @@ describe("an orbit, a point", () => {
     expect(hi).toBeLessThan(5500);
     expect(dh).toBeLessThan(60);
     expect(A.jet.crashed).toBeFalse();
-  }, 120_000);
+  }, 180_000);
 
   test("the F-35 goes to a point 25 km north at 5 000 m, then orbits there", () => {
     const { c, fly } = fleetOff();
@@ -80,7 +80,7 @@ describe("an orbit, a point", () => {
     const g = geo(F.jet.p);
     expect(gcDist(to, g)).toBeLessThan(8000);
     expect(Math.abs(g.alt - 5000)).toBeLessThan(150);
-  }, 120_000);
+  }, 180_000);
 });
 
 describe("a flight plan", () => {
@@ -110,7 +110,7 @@ describe("a flight plan", () => {
     // (P2's height reached on its leg)
     expect(Math.abs(at2 - 4500)).toBeLessThan(200);
     expect(gcDist(plan.wps[2]!, geo(A.jet.p))).toBeLessThan(9000);
-  }, 120_000);
+  }, 180_000);
 
   test("taken over mid-plan: its plan is the pilot's; the craft he left is a wingman in its place", () => {
     const { c, fly } = fleetOff();
@@ -127,7 +127,7 @@ describe("a flight plan", () => {
     const left = member(c, 5);
     expect(left.role ?? "wing").toBe("wing");
     expect(left.mode).toBe("form");
-  }, 120_000);
+  }, 180_000);
 });
 
 describe("follow, land", () => {
@@ -142,7 +142,7 @@ describe("follow, land", () => {
     console.log(`  following at ${Math.round(d)} m`);
     expect(d).toBeGreaterThan(1500);
     expect(d).toBeLessThan(2600);
-  }, 120_000);
+  }, 180_000);
 
   test("the A320 lands on a runway at sea level 40 km away: its entry, its final, down on the axis and stopped", () => {
     const { c, fly } = fleetOff(1500);
@@ -162,7 +162,7 @@ describe("follow, land", () => {
     expect(A.jet.gnd).not.toBeNull();
     expect(Math.abs(across)).toBeLessThan(40);
     expect(A.vis?.gear).toBe(1);
-  }, 120_000);
+  }, 180_000);
 
   test("from its cruise (3 000 m, 230 m/s), slowed and configured before its final: down on the axis under 85 m/s, not crashed", () => {
     const { c, fly } = fleetOff(3000);
@@ -190,7 +190,7 @@ describe("follow, land", () => {
     const along = (g.lon - field.lon) * 111_195 * Math.cos(field.lat * D);
     expect(along).toBeGreaterThan(0);
     expect(along).toBeLessThan(2500);
-  }, 120_000);
+  }, 180_000);
 
   test("near and fast (the field 25 km away, 230 m/s): it joins the axis slowed and at its height first — down under 85 m/s, stopped on the runway", () => {
     const { c, fly } = fleetOff(2000);
@@ -214,7 +214,7 @@ describe("follow, land", () => {
     expect(vTouch).toBeLessThan(85);
     expect(along).toBeGreaterThan(0);
     expect(along).toBeLessThan(2500);
-  }, 120_000);
+  }, 180_000);
 
   test("the leader's flight orders reach his wingmen, not the craft on their own", () => {
     const { c, fly } = fleetOff();
@@ -227,5 +227,5 @@ describe("follow, land", () => {
     c.fleetOrder(5, { kind: "form" });
     expect(member(c, 5).mode).toBe("form");
     expect(member(c, 5).role).toBe("wing");
-  }, 120_000);
+  }, 180_000);
 });

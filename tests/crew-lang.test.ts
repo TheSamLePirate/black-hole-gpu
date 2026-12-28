@@ -1,8 +1,11 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import ts from "typescript";
 import { translateTo } from "../src/i18n";
 import { CrewExec } from "../src/ui/crew-exec";
 import { readCrewAck } from "../src/net/crewcmd";
+
+// (every source of the console read and parsed: some seconds, more on a busy machine)
+setDefaultTimeout(60_000);
 
 // The crew console in French and in English (docs/CREW.md, AUDIT-CREW priority 3): no French left outside a pair in its
 // sources, the pilot's answers in the asking console's language — what was asked, the gates' refusals, the game's own
@@ -82,7 +85,7 @@ function rig(lock = false) {
     tools: () => [tool as never],
     toast: () => {},
     nameOf: () => "Ben",
-    families: () => ["config"] as never,
+    families: () => ["config", "game"] as never,
   });
   return { exec, net: net as never, sent };
 }

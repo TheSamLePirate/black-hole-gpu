@@ -10,6 +10,7 @@
 // da Vinci's rule at exponent ~2.5). Conifers grow in whorls; pines raise a few limbs to a flat umbrella; palms arch their fronds;
 // shrubs rise in several stems from the ground; columnar trees keep steep branches close to the axis.
 
+import skyByModel from "../../assets/vegetation/tree-sky.json";
 import { ForestKind, KIND_SHAPES } from "../system/forest";
 
 export interface TreeMesh {
@@ -17,8 +18,7 @@ export interface TreeMesh {
   pos: Float32Array<ArrayBuffer>;
   /** the shading normal per vertex: the bark's own; a leaf card's bent towards its clump's outside (the crown's volume) */
   nrm: Float32Array<ArrayBuffer>;
-  /** per vertex: u, v (a leaf card's own square, for its mask), material (0 bark, 1 leaf), its shade (0.6–1: variation × the
-   *  crown's depth — the leaves deep inside darker) */
+  /** per vertex: u, v (a leaf card's own square, for its mask), material (0 bark, 1 leaf), its shade (baked sky exposure and local variation) */
   attr: Float32Array<ArrayBuffer>;
   index: Uint32Array<ArrayBuffer>;
   /** the bound the impostor frames: the radius about the axis and the top (the height, 1) */
@@ -115,8 +115,21 @@ interface Node {
   depth: number;
 }
 
+export interface CrownLeaf {
+  keep1?: number;
+  p: V3;
+  s: number;
+  shade: number;
+}
+
 /** A kind's tree at one proportion, its leaf clumps and its skeleton grown from `seed` (`lod` 0: full near mesh; 1: consolidated tufts and 3-sided limbs from the same growth). */
-export function treeModel(kind: ForestKind, aspect: number, seed = 1, lod: 0 | 1 = 0): TreeMesh {
+export function treeModel(
+  kind: ForestKind,
+  aspect: number,
+  seed = 1,
+  lod: 0 | 1 = 0,
+  bake?: (leaves: readonly CrownLeaf[]) => string,
+): TreeMesh {
   const rnd = treeRng(seed * 7919 + kind * 104729 + Math.round(aspect * 1000));
   const k = KIND_SHAPES[kind]!;
   const env = treeEnvelope(kind, aspect);
@@ -324,6 +337,13 @@ export function treeModel(kind: ForestKind, aspect: number, seed = 1, lod: 0 | 1
   for (const l of leaves) {
     const depthIn = Math.min(Math.max(env.inside(l.p), 0), 1);
     l.shade = (0.55 + 0.45 * depthIn) * (0.85 + 0.15 * rnd());
+  }
+  // Same growth order before the LOD split. Non-canonical seeds retain their analytic approximation.
+  const key = `${kind}/${aspect}`;
+  const sky = bake ? bake(leaves) : seed === 1 ? (skyByModel as Record<string, string>)[key] : undefined;
+  if (sky !== undefined) {
+    if (sky.length !== leaves.length) throw new Error(`Stale tree sky table: ${key}`);
+    for (let i = 0; i < leaves.length; i++) leaves[i]!.shade = (135 + 8 * (sky.charCodeAt(i) - 65)) / 255;
   }
   const rad0 = Math.max(R, ...leaves.map((l) => Math.hypot(l.p[0], l.p[1]) + l.s));
   if (lod === 0) return meshOf(segs, leaves, rad0, 5);

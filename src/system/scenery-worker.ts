@@ -3093,6 +3093,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     i: number;
     base: number;
     seed: number;
+    at: [number, number];
     input: RoofInput;
     plans: RoofPart[];
     mesh: (Primitive["mesh"] | undefined)[];
@@ -3149,7 +3150,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
         break;
       }
       storedBytes += bytes;
-      planned.push({ i, base, seed: s, input, plans, mesh: [], bytes });
+      planned.push({ i, base, seed: s, at: [lat, lon], input, plans, mesh: [], bytes });
     } catch (e) {
       if (!errors.length) errors.push(String(e).slice(0, 220));
     }
@@ -3201,6 +3202,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       a: v.a,
       region,
       seed: b.seed,
+      at: b.at,
       floor: b.base + v.low,
       bottom: buildingBottom(b.base, v.low, 1),
       mesh: b.mesh,

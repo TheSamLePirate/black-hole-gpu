@@ -28,6 +28,8 @@
     "check:impact": "bun scripts/explore.ts --impact",
     "check:forest": "bun scripts/check-forest.ts",
     "check:push": "bun scripts/pre-push.ts --rev HEAD",
+    "check:tests": "bun scripts/push-tests.ts --base origin/main",
+    "check:guards": "bun scripts/push-tests.ts --guards",
     "hooks": "git config core.hooksPath \"$(git rev-parse --show-toplevel)/.githooks\"",
     "check:size": "bun scripts/check-repo-size.ts --base origin/main",
     "e2e": "bun scripts/e2e.ts",
@@ -45,6 +47,6 @@
     "polygon-clipping": "0.15.7",
     "thinking-orbs": "0.3.1",
     "tz-lookup": "6.1.25",
-    "unkernel": "0.2.0-261121-e69adda"
+    "unkernel": "0.3.0-261211-8c60aa6"
   }
 }

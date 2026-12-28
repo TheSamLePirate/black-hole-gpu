@@ -2,6 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { App, E2E, stopServer } from "../lib/app";
 afterAll(stopServer);
 // Run separately from unit/build jobs: SCENERY_BENCH=1 bun run e2e scenery-bench.
+// Duration: at most 10 min — a budget, never timed.
 test.skipIf(!E2E || process.env.SCENERY_BENCH !== "1")(
   "steady-state scenery cost with calibrated kernels and per-frame medians",
   async () => {

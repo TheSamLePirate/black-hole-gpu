@@ -1,6 +1,7 @@
 import { test } from "bun:test";
 import { App, E2E, stopServer } from "../lib/app";
 // probe — what the H145's autopilot sees on its way to the VAB's roof: its phase, its speed, what it asks, the tops ahead of it, a line a second.
+// Duration: at most 10 min — a budget, never timed.
 test.skipIf(!E2E)(
   "vab",
   async () => {

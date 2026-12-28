@@ -13,6 +13,23 @@ export function cellColour(v: number): string {
   return C.green;
 }
 
+/** the firmware's short names of its flags (drone/fc/arming.ts ARMING_DISABLED_NAMES), as its long ones */
+const SHORT: Record<string, string> = { RXLOSS: "RX_FAILSAFE", BOOTGRACE: "BOOT_GRACE_TIME", ARMSWITCH: "ARM_SWITCH" };
+/** why it will not arm, in words (ARMING_DISABLED: the firmware's flags) */
+const WHY: Record<string, [string, string]> = {
+  RX_FAILSAFE: ["liaison radio perdue", "radio link lost"],
+  NOT_DISARMED: ["interrupteur d’armement déjà mis à l’allumage", "arm switch already on at power-up"],
+  THROTTLE: ["gaz non coupés", "throttle not low"],
+  ANGLE: ["trop incliné pour armer", "tilted too far to arm"],
+  BOOT_GRACE_TIME: ["démarrage : encore quelques secondes", "starting up: a few seconds more"],
+  CRASHFLIP: ["mode retournement", "crash-flip mode"],
+  ARM_SWITCH: ["interrupteur d’armement à remettre à zéro", "arm switch to be reset"],
+};
+export const armingWhy = (k: string) => {
+  const w = WHY[SHORT[k] ?? k];
+  return w ? L(...w) : k.replaceAll("_", " ").toLowerCase();
+};
+
 /** The time armed as m:ss. */
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -25,7 +42,7 @@ export function drawDrone(p: Pen, r: Rect, d: InstrumentDrone, u: Units) {
   p.text(d.mode, x + w, y, { col: C.cyan, size: 13, align: "right", weight: 800 });
   y += 16;
   // (disarmed: why it will not arm — Betaflight's flags —, else the airframe)
-  const sub = !d.armed && d.why.length ? d.why.join(" ") : d.airframe;
+  const sub = !d.armed && d.why.length ? d.why.map(armingWhy).join(" · ") : d.airframe;
   p.text(p.width(sub, 10) <= w ? sub : `${sub.slice(0, Math.max(4, Math.floor(w / 7)))}…`, x, y, {
     col: !d.armed && d.why.length ? C.amber : C.dim,
     size: 10,
@@ -37,11 +54,10 @@ export function drawDrone(p: Pen, r: Rect, d: InstrumentDrone, u: Units) {
     p.text(v, x + w, y, { col: c, size: 12, align: "right", weight: 700 });
   };
   const cell = d.voltage / Math.max(1, d.cells);
-  row(
-    L("BATTERIE", "BATTERY"),
-    `${fmt(d.voltage, 1)} V · ${fmt(cell, 2)} V/${d.cells}S${d.pct !== null ? ` · ${fmt(d.pct)} %` : ""}`,
-    cellColour(cell),
-  );
+  // (a narrow card: the cell's volts and what is left, the pack's volts are the OSD's)
+  const each = `${fmt(cell, 2)} V/${d.cells}S${d.pct !== null ? ` · ${fmt(d.pct)} %` : ""}`;
+  const whole = `${fmt(d.voltage, 1)} V · ${each}`;
+  row(L("BATTERIE", "BATTERY"), p.width(whole, 12) + p.width(L("BATTERIE", "BATTERY"), 10) + 10 <= w ? whole : each, cellColour(cell));
   row(L("CONSOMMÉ", "DRAWN"), `${fmt(d.usedMah)} mAh`);
   row(L("HAUTEUR · VITESSE", "HEIGHT · SPEED"), `${u.fLen(d.heightM, 1)} · ${u.fSpd(d.groundMs)}`);
   row(L("ARMÉ DEPUIS", "ARMED FOR"), clock(d.armedS));

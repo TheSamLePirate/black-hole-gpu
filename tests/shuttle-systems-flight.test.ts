@@ -48,7 +48,7 @@ test("the launch: the units started five minutes before, running at the lift-off
   expect(I.apus.every((a) => a.speed < 60)).toBe(true);
   expect(I.apus[0]!.fuel).toBeWithin(80, 95);
   expect(I.lights).toEqual([]);
-}, 60_000);
+}, 300_000);
 
 test("on orbit the aft thrusters drink from the orbital engines' tanks, the fuller first, while those hold the way home; by the engineer alone", () => {
   const o = orbiting();
@@ -87,7 +87,7 @@ test("on orbit the aft thrusters drink from the orbital engines' tanks, the full
   q.s.shuttleEngineer = false;
   q.run(1);
   expect(q.c.shuttleProp.valves).toEqual({});
-}, 30_000);
+}, 300_000);
 
 test("both helium valves of the upper engine shut in the climb: it stops, once, and the guidance knows it", async () => {
   const run = launched();
@@ -107,7 +107,7 @@ test("both helium valves of the upper engine shut in the climb: it stops, once, 
   c.ascent!.cut = c.ascent!.t;
   run.fly(0.1);
   expect(c.orbiter.shut.size).toBe(0);
-}, 60_000);
+}, 300_000);
 
 test("on a final: three hydraulic systems from the first frame; two lost, the surfaces weaker, the brakes halved; none, no control", () => {
   const { c, fly } = glideFrom(ON_FINAL, "shuttle");

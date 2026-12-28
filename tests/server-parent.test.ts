@@ -20,4 +20,4 @@ test("the server exits once the process that started it is gone", async () => {
     server.kill();
     parent.kill();
   }
-}, 20_000);
+}, 60_000);

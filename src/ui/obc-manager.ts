@@ -5,13 +5,24 @@ import { t, tf } from "../i18n";
 import {
   DEFAULT_PROD_WISP_URL,
   normalizeCpus,
+  normalizeDiskGiB,
   normalizeDistro,
   normalizeMemoryMiB,
+  normalizeSwap,
   normalizeWispMode,
   type ObcRuntime,
 } from "../obc/runtime";
 import { isolationState, setIsolationWanted } from "../obc/isolation";
-import type { ObcConfig, ObcDistro, ObcGuestProbe, ObcKernelTelemetry, ObcPhase, ObcToolchainProfile, ObcWispMode } from "../obc/types";
+import {
+  OBC_DISK_OPTIONS,
+  type ObcConfig,
+  type ObcDistro,
+  type ObcGuestProbe,
+  type ObcKernelTelemetry,
+  type ObcPhase,
+  type ObcToolchainProfile,
+  type ObcWispMode,
+} from "../obc/types";
 
 export type ObcManagerTab = "monitor" | "system" | "storage" | "network" | "toolchains" | "game";
 
@@ -81,6 +92,8 @@ export class ObcMachineManager {
   readonly ramSel: HTMLSelectElement;
   readonly cpuSel: HTMLSelectElement;
   readonly resSel: HTMLSelectElement;
+  readonly swapSel: HTMLSelectElement;
+  readonly diskSel: HTMLSelectElement;
   readonly themeSel: HTMLSelectElement;
   readonly syncSel: HTMLSelectElement;
   readonly wispModeSel: HTMLSelectElement;
@@ -260,7 +273,7 @@ export class ObcMachineManager {
     this.distroSel = mkSelect(
       [
         ["alpine", t("Alpine 3.24 (4 MB, musl, fast)")],
-        ["debian", "Debian 13 Trixie (72 MB, glibc)"],
+        ["debian", "Debian 13 Trixie (78 MB, glibc)"],
       ],
       cfg.distro,
       "obc-opt-distro",
@@ -295,6 +308,16 @@ export class ObcMachineManager {
       "obc-opt-res",
     );
 
+    this.swapSel = mkSelect(
+      [
+        ["off", t("No swap")],
+        ["zram", t("Compressed, in memory (zram)")],
+        ["zswap", t("Compressed, then on the disk (zswap)")],
+      ],
+      cfg.swap,
+      "obc-opt-swap",
+    );
+
     const jit = mkCheck(t("Wasm JIT Compiler"), cfg.jit, "obc-opt-jit");
     this.jitChk = jit.inp;
     const shm = mkCheck(t("Shared Mem (/dev/kwshm)"), cfg.shm, "obc-opt-shm");
@@ -308,6 +331,7 @@ export class ObcMachineManager {
       mkField(t("Distro"), this.distroSel),
       mkField("RAM", this.ramSel),
       mkField("vCPUs", this.cpuSel),
+      mkField(t("Swap"), this.swapSel),
       mkField("/dev/fb0", this.resSel),
     );
     const sysRow2 = document.createElement("div");
@@ -361,10 +385,17 @@ export class ObcMachineManager {
     this.profileOutEl.hidden = true;
     pSys.append(sysRow1, sysRow2, sysRow3, this.hostCapsEl, this.cmdlineEl, this.profileOutEl);
 
-    // ── TAB 3: DISK & SNAPSHOTS (Persistent IndexedDB /data, Backup/Restore) ─
+    // ── TAB 3: DISK & SNAPSHOTS (the saved /data disk, Backup/Restore) ─
     const pDisk = mkPane("storage");
-    const persist = mkCheck(t("Persist /data (IndexedDB kwdisk:kwdata-v1)"), cfg.persistData, "obc-opt-persist");
+    const persist = mkCheck(t("Keep the /data disk (/home/pilot, packages)"), cfg.persistData, "obc-opt-persist");
     this.persistChk = persist.inp;
+    this.diskSel = mkSelect(
+      OBC_DISK_OPTIONS.map((n) => [String(n), `${n} GiB`] as [string, string]),
+      String(cfg.diskGiB),
+      "obc-opt-disk",
+    );
+    const diskSize = mkField(t("Disk size"), this.diskSel);
+    diskSize.title = t("Grown at the next start, never shrunk; the browser keeps only what is written.");
     this.diskStatusEl = document.createElement("span");
     this.diskStatusEl.className = "obc-status-pill";
     this.diskStatusEl.dataset.testid = "obc-disk-status";
@@ -446,12 +477,12 @@ export class ObcMachineManager {
         this.wispStatusEl.dataset.ok = this.diskStatusEl.dataset.ok;
         void this.refreshDisk();
       },
-      { cls: "danger", testid: "obc-reset-data", title: t("Wipe persisted IndexedDB /data overlay") },
+      { cls: "danger", testid: "obc-reset-data", title: t("Erase the saved /data disk") },
     );
 
     const diskRow1 = document.createElement("div");
     diskRow1.className = "obc-drawer-row";
-    diskRow1.append(persist.wrap, syncDiskBtn, resetDiskBtn, this.diskStatusEl);
+    diskRow1.append(persist.wrap, diskSize, syncDiskBtn, resetDiskBtn, this.diskStatusEl);
 
     const diskRow2 = document.createElement("div");
     diskRow2.className = "obc-drawer-row";
@@ -547,8 +578,8 @@ export class ObcMachineManager {
     toolsTop.append(
       mkBtn(t("Install All Core (7)"), () => void this.runtime.installToolchain("all"), { cls: "on", testid: "obc-mgr-install-all" }),
       mkBtn("+Rust (rustc+cargo)", () => void this.runtime.installToolchain("rust"), { testid: "obc-mgr-install-rust" }),
-      mkBtn(tf("Run {0}", "obc-diag"), () => void this.runtime.runScript("diag"), { testid: "obc-mgr-run-diag" }),
-      mkBtn(tf("Open {0}", "bh-tui"), () => void this.runtime.runScript("bh-tui"), { testid: "obc-mgr-run-bhtui" }),
+      mkBtn(tf("Run {0}", "obc-diag"), () => void this.runtime.runScript("diag", "pilot"), { testid: "obc-mgr-run-diag" }),
+      mkBtn(tf("Open {0}", "bh-tui"), () => void this.runtime.runScript("bh-tui", "pilot"), { testid: "obc-mgr-run-bhtui" }),
     );
     this.toolGridEl = document.createElement("div");
     this.toolGridEl.className = "obc-tool-grid";
@@ -716,6 +747,8 @@ export class ObcMachineManager {
     this.ramSel.value = String(cfg.memoryMiB);
     this.cpuSel.value = String(cfg.cpus);
     this.resSel.value = `${cfg.fbWidth}x${cfg.fbHeight}`;
+    this.swapSel.value = cfg.swap;
+    this.diskSel.value = String(cfg.diskGiB);
     this.themeSel.value = cfg.theme;
     this.syncSel.value = cfg.syncMode;
     this.wispModeSel.value = cfg.wispMode;
@@ -751,6 +784,8 @@ export class ObcMachineManager {
       shm: this.shmChk.checked,
       profile: this.profileChk.checked,
       persistData: this.persistChk.checked,
+      diskGiB: normalizeDiskGiB(Number(this.diskSel.value)),
+      swap: normalizeSwap(this.swapSel.value),
       wispMode,
       crtFx: this.crtChk.checked,
       soundEnabled: this.soundChk.checked,
@@ -850,7 +885,7 @@ export class ObcMachineManager {
     );
 
     // Tab 2: Host capabilities & cmdline
-    this.hostCapsEl.textContent = `Host: worker=true · transport=${ks.transport} · memory64=${ks.memory64} · crossOriginIsolated=${ks.crossOriginIsolated} · SMP=${ks.cpuBlocker ? `1 CPU (${ks.cpuBlocker})` : "available"} · switches=${ks.switches} · yields=${ks.yields}${
+    this.hostCapsEl.textContent = `Host: worker=true · transport=${ks.transport} · memory64=${ks.memory64} · crossOriginIsolated=${ks.crossOriginIsolated} · SMP=${ks.cpuBlocker ? `1 CPU (${ks.cpuBlocker})` : ks.cpuLimit ? `${ks.cpus} CPU (${ks.cpuLimit})` : "available"} · unkernel=${st.release} · switches=${ks.switches} · yields=${ks.yields}${
       !ks.crossOriginIsolated && st.config.cpus > 1
         ? ` — ${t("one vCPU: the page is not cross-origin isolated (Multi-CPU, then reload)")}`
         : ""
@@ -884,12 +919,22 @@ export class ObcMachineManager {
         : t("n/a");
     this.diskKpisEl.replaceChildren(
       this.mkKpi(
-        t("PERSIST MODE"),
-        info.persistData ? "INDEXEDDB" : t("EPHEMERAL"),
-        info.persistData ? "kwdisk:kwdata-v1" : t("RAM snapshot"),
-        info.persistData,
+        t("SAVED DISK"),
+        !info.persistData || info.backend === "memory"
+          ? t("IN MEMORY")
+          : info.backend === "opfs"
+            ? "OPFS"
+            : info.backend === "idb"
+              ? "INDEXEDDB"
+              : t("NONE YET"),
+        info.notice ? t(info.notice) : info.persistData ? t("Kept from one start to the next") : t("Lost when it stops"),
+        info.persistData && info.backend !== "memory",
       ),
-      this.mkKpi(t("IDB BLOCKS"), info.idbBlocks !== null ? String(info.idbBlocks) : t("n/a"), t("Saved 4 KiB blocks")),
+      this.mkKpi(
+        t("TAKES"),
+        fmtBytes(info.savedBytes),
+        info.oldCopyBytes ? tf("+ {0}: its old copy, cleared at a next start", fmtBytes(info.oldCopyBytes)) : t("In the browser"),
+      ),
       this.mkKpi(t("BROWSER QUOTA"), fmtBytes(info.storageUsageBytes), tf("of {0} ({1})", fmtBytes(info.storageQuotaBytes), quotaPct)),
       this.mkKpi(
         t("LAST SYNC"),

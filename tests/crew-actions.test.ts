@@ -84,7 +84,7 @@ function rig(o: { lock?: boolean; fams?: string[]; role?: string; tools?: Tool[]
     tools: () => o.tools ?? [tool("flight_action")],
     toast: (s) => toasts.push(s),
     nameOf: (s) => net.room.members.find((m) => m.slot === s)?.name ?? "?",
-    families: () => (o.fams ?? ["config"]) as never,
+    families: () => (o.fams ?? ["config", "game"]) as never,
   });
   return { exec, net: net as never, sent, toasts, ran };
 }
@@ -106,9 +106,11 @@ test("the executor: a screen that is not the pilot's carries out nothing, answer
 });
 test("the executor: a sender's burst answered, the next order over its pace refused as such", async () => {
   const r = rig();
-  for (let i = 0; i < 9; i++) await r.exec.handle(r.net, 2, order(`p${i}`));
-  expect(r.sent.slice(0, 8).every((x) => x.ok === true)).toBe(true);
-  expect(r.sent[8]).toMatchObject({ ok: false, msg: "Trop d'ordres — un à la fois" });
+  // (all at once: one after the other, a loaded machine's 360 ms gave the ninth its turn back — 28 Dec 2026)
+  await Promise.all(Array.from({ length: 9 }, (_, i) => r.exec.handle(r.net, 2, order(`p${i}`))));
+  const of = (i: number) => r.sent.find((x) => x.id === `p${i}`);
+  for (let i = 0; i < 8; i++) expect(of(i)?.ok).toBe(true);
+  expect(of(8)).toMatchObject({ ok: false, msg: "Trop d'ordres — un à la fois" });
   expect(r.ran).toHaveLength(8);
 });
 test("the executor: a tool the game lacks — refused, saying which", async () => {
@@ -180,7 +182,7 @@ test("the executor's refusals: another pilot, the pilot's lock, a family closed,
   expect(String(locked.sent[0]!.msg)).toMatch(/verrouill/i);
   expect(locked.ran).toHaveLength(0);
   const closed = rig({ fams: ["nav"] });
-  await closed.exec.handle(closed.net, 2, order("a"));
+  await closed.exec.handle(closed.net, 2, { ...order("a"), act: "cfg.gear", args: { down: true } });
   expect(closed.sent[0]).toMatchObject({ ok: false });
   const bad = rig();
   await bad.exec.handle(bad.net, 2, { ...order("z"), args: { nope: 1 } });

@@ -4,7 +4,9 @@
 // stood in only while they run. No top-level await here (docs/E2E.md: a helper's exports must exist under bun test --parallel).
 import { createRooms } from "../../server/rooms";
 import { gameTools } from "../../src/ai/game-tools";
+import { overGround } from "../../src/game/tools";
 import type { NetClient } from "../../src/net/client";
+import { M_SECONDS } from "../../src/units";
 import type { Run } from "../helpers/flight";
 
 const G = globalThis as unknown as Record<string, unknown>;
@@ -65,16 +67,24 @@ export function pilotSession(run: Run, net: NetClient): NetSessionT {
     key: () => {},
   } as unknown as Parameters<typeof gameTools>[0];
   const tools = gameTools(host);
+  const setDate = (t: number) => {
+    const over = overGround(c, "earth", c.nowTime());
+    c.time = c.shipTime = t;
+    over?.(t);
+  };
   const { NetSession } = netSessionModule();
   const ns = new NetSession({
     camera: c,
-    renderer: { netWalkers: [], netOthers: [], netShipsCam: [] },
+    // (no picture: another's drone's model said to be there)
+    renderer: { netWalkers: [], netOthers: [], netShipsCam: [], ship: { hasDynamic: () => true } },
     settings: c.s,
-    tools: { placings: 0, setDate: () => {} },
+    // (the scene's clock set on the room's, as the page's tools do)
+    tools: { placings: 0, setDate },
     panel: { net },
     toast: () => {},
     jetIn: () => null,
-    sceneTime: () => c.nowTime(),
+    // (in seconds, as main.ts gives it — in M until 28 Dec 2026: the others were read at their first sample for ever)
+    sceneTime: () => c.nowTime() * M_SECONDS,
     onCollide: () => {},
     crewTools: () => tools,
   } as never);

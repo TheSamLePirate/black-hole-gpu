@@ -19,8 +19,8 @@ test("every file of src/ has its proof named; every proof named exists; the debt
 });
 
 test("the longest prefix wins: a file of a folder proved by e2e can be a debt of its own", () => {
-  expect(entryOf("src/crew/commands.ts")?.kind).toBe("debt");
-  expect(entryOf("src/crew/draw/pfd.ts")?.kind).toBe("e2e");
+  expect(entryOf("src/studio/film-clock.ts")?.kind).toBe("debt");
+  expect(entryOf("src/studio/other.ts")?.kind).toBe("e2e");
   expect(entryOf("src/nowhere/x.ts")).toBeNull();
 });
 

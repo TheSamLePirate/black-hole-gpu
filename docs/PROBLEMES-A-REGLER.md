@@ -3,6 +3,42 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## À 3 m au-dessus de la mer, des plaques noires et blanches sur l'eau (relevé le 28 décembre 2026, e2e `net-follow`, ce Mac)
+
+- **Vu** : large des calanques (43,12° N, 5,40° E), 21 juin 2026, 9 h UTC, vent nul, raster. Vue autour d'un drone à 3,3 m au-dessus de la mer,
+  l'œil 0,5 m plus haut, à 1,6 m de lui (lacet 150°, tangage 18°) : l'eau proche est grise, avec des plaques noires à bord granuleux et, plus
+  loin, des plaques blanches ; image : [mer-noire-a-3m.jpg](progress/reseau-appareils/mer-noire-a-3m.jpg).
+- **Quand** : sur les deux derniers passages de `net-follow` sur trois ; le premier montrait la même eau grise, sans plaques.
+- **Au même endroit**, en regardant vers l'horizon depuis un drone posé sur l'eau, la mer proche est grise aussi, sans plaques ; à 300 m, elle
+  est normale.
+- **Cause** : inconnue, non cherchée. Sans rapport avec le réseau à première vue : seule la hauteur de l'œil est inhabituelle.
+
+## Un drone appuyé contre le montant d'une porte y reste, manette à zéro (relevé le 28 décembre 2026, e2e `drone-room`, ce Mac)
+
+- **Vu** : course de drones au Bourget, porte de départ. Le 5″ (`fpv5-freestyle`, mode angle, vent nul, dégâts coupés) touche le montant
+  droit et y reste plus d'une minute, à 2,0 m du sol, vitesse nulle, la gâchette à 0 et le manche droit poussé (avant 0,36, droite 0,15).
+  Sa place : 0,07 à 0,1 m avant le plan de la porte, 1,13 m à droite de son centre, cap 211° pour une porte à 248° ; sept chocs sur le bois.
+- **Mesuré sans navigateur** (`tests/helpers/flight.ts`, même drone, même porte) : au sol, gaz à zéro et manche tenu, les moteurs donnent
+  0,87 du poids avec l'airmode de Betaflight, 0,20 sans lui, moins de 0,10 manches lâchés. Simplement posé contre le montant, gaz coupés, il
+  tombe tout de suite, airmode ou non : le frottement seul ne le tient pas.
+- **Cause probable, non prouvée** : l'airmode garde toute l'autorité au correcteur d'attitude ; le montant empêche le drone de s'incliner, le
+  correcteur pousse, et le montant n'a plus que le reste du poids à retenir. Un vrai drone coincé, airmode allumé, garde aussi ses moteurs
+  en marche : une partie de ce comportement peut être fidèle. La posture exacte n'a pas été reproduite sans navigateur.
+- **À faire** : la reproduire depuis cette pose, puis lire la poussée et le frottement de chaque sphère de contact
+  (`src/drone/flight.ts` `collide`) avant de toucher à la physique.
+- **Sans effet sur la course** : ⇧X relance ; le pilote de test de `drone-room` ne s'y appuie plus.
+
+## De jour, une ville vue du ciel scintille légèrement, image fixe (relevé le 28 décembre 2026, e2e `city-flicker`, kerr-mini M1)
+
+**Mesuré** (Paris à 400 m, monde figé, 24 captures, hors des zones du viseur) : un pixel varie en moyenne de 0,99 à 1,05 % avant le chantier beauté (`5a78f6f4b`),
+de 1,30 à 1,39 % après (`b799d8fda`). Pixels au-delà de 5 % : 0,8 à 1,2 %, puis 2,5 à 3,0 %.
+
+**Cause de la hausse** (établie, une variante par changement retiré) : le relèvement de jour de +0,8 EV (B11), qui éclaircit un bruit déjà présent. Sans lui, 1,05 %.
+Les fenêtres lointaines, les vitres et les arbres n'y sont pour rien. **L'origine du bruit lui-même n'est pas cherchée.**
+
+**Piste** : trouver ce bruit et le réduire à sa source, en gardant la lumière. À défaut, baisser `DAY_RAISE_SDR` (`space-eye.ts`). Corriger aussi la sonde : son chiffre brut
+compte un instrument du viseur apparu après la première capture. Reporté par décision de Sam, 28 décembre.
+
 ## Petites lunes en carré, vitesse fausse d'une caméra libre, orbite de Mars noire (relevé le 28 décembre 2026, sonde `sun-disc`, ce Mac M1)
 
 - **Observé** : une lune ou une planète de quelques pixels, prise par les rayons espacés du ciel, peut paraître en carré clair d'environ 17 px quand la vue bouge (à 60 000 km, près de Neptune). Piste : lui donner
@@ -311,6 +347,10 @@ LAX. **Causes non établies** : (1) les arbres posés sur une herbe d'aérodrome
 aérodrome, « ce n'est pas un revêtement ») depuis une couverture qui y voit des arbres ; (2) les houppiers sans tronc, comme les
 copies en chevrons de Toulon-Hyères réglées le 3 décembre, mais hors de France. Piste : quelle source pose ces arbres à LAX (cellule,
 couverture WorldCover, Overture), puis écarter l'herbe des aérodromes. Le film pose maintenant sa caméra à 70 m de l'axe.
+**28 décembre 2026, les losanges : cause trouvée et corrigée** (branche `beaute-budget-constant`, B9). Les arbres lointains sont dessinés par un
+octaèdre plus large que leur houppier. Dans la marge, l'ombrage ne trouvait pas l'arbre et peignait le sol : un losange d'herbe devant
+ce qui se trouvait derrière. Le volume est maintenant coupé au houppier. Vu à Paris et à Lyon, **pas revérifié à KLAX**. La cause (1), des arbres
+posés sur l'herbe d'un aérodrome, reste ouverte.
 
 ## Des refuges flottent au-dessus de la plaine, vus près du cratère du Fuji (relevé le 3 décembre 2026, e2e `promo-world` run 1, kerr-mini)
 
@@ -421,7 +461,27 @@ en orbite basse.*
 Cause **supposée, non vérifiée** : le maillage raster de la Terre de loin, peu de tuiles grossières, dont le bord dessine un polygone ;
 ou l'horizon du raster. Piste : la même vue en `earthPipeline` tracé contre raster, le contour des tuiles affiché (`debug`).
 
-## Bâtiments émissifs : certains bâtiments, par moments, brillent en magenta, vert ou bleu (relevé par Sam le 3 décembre 2026, au Luxembourg et ailleurs ; capturé par l'e2e `luxembourg-ellx`, ce Mac)
+## ~~Bâtiments émissifs : certains bâtiments, par moments, brillent en magenta, vert ou bleu~~ (relevé par Sam le 3 décembre 2026, au Luxembourg et ailleurs) — cause trouvée et corrigée le 28 décembre 2026
+
+**Cause** (établie, `near-meshes.ts`) : les données des bâtiments proches sont rangées par blocs de 1 024 lignes. Tant que rien n'est parti, les blocs d'une cellule se suivent. Après
+quelques kilomètres, ils sont éparpillés. L'ombrage lit pourtant un bâtiment d'une traite (`buildingFaceAt`). Celui qui était à cheval sur deux blocs prenait pour couleur les
+coordonnées d'un autre bâtiment : (−307, 322, 0) au lieu d'un toit. D'où une teinte vive au hasard, un cœur blanc, et un défaut qui va et vient avec les chargements.
+
+**Preuve** (kerr-mini M1, e2e `building-records`, une ville traversée par pas de 600 m) : bâtiments cassés prédits par le calcul, puis
+[photographiés à l'endroit prévu](progress/batiments/batiments-emissifs-toulouse-2026-12-28.jpg). Pans cassés, dont ceux aux couleurs impossibles, sur le même trajet :
+
+| Ville | Pans | Avant | Après |
+|---|---|---|---|
+| Toulouse | 37 315 | 10, dont 7 | 0 |
+| Paris | 84 709 | 11, dont 6 | 0 |
+| Luxembourg-Ville | 2 639 | 5, dont 2 | 0 |
+
+**Correction** : `recordCuts` ne coupe plus jamais un pan de bâtiment entre deux blocs. Deux blocs de plus sur 392. Le [test unitaire](../tests/near-meshes.test.ts) garde
+l'ancien découpage comme témoin. Le vol de Toulouse qui montrait la tache quatre fois sur quatre est
+propre, à la même cadence (44,5 images/s). Non refait : le film `studio-rv8`.
+
+Le relevé d'origine reste ci-dessous.
+
 
 **Référence : `BAT-EMISSIF`.** Sam le voit en jeu, au Luxembourg comme ailleurs : des bâtiments isolés, pas toujours les mêmes,
 apparaissent un moment comme des sources de lumière de couleur vive (magenta, vert ou bleu), puis redeviennent normaux. Le défaut

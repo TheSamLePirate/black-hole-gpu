@@ -7,6 +7,7 @@ import { App, E2E, stopServer } from "../lib/app";
 // with it) and captured; then left to converge (targetSpp 64) and captured again — the reference. Each config
 // (CONFIGS below, or CONF=a,b) on each place (PLACES=alps,tarifa). The PSNR is reckoned off the runner (no numpy
 // there): scratchpad psnr.py over E2E_SHOTS=<dir> — <place>-<config>.png against <place>-<config>-ref.png.
+// Duration: at most 10 min — a budget, never timed.
 
 const PLACES: Record<string, string> = {
   alps: `__bh.game.setDate("2026-07-10T11:00:00Z"); __bh.game.set("weather", "fair"); __bh.game.set("earthClouds", 0);

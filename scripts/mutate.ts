@@ -22,7 +22,14 @@
 // docs/VERIFICATION-FORMELLE.md §4): read once on the tree unmutated, line by line, a long file split test by test.
 //
 // Writes docs/progress/verification/mutation-<domain>.json (date, commit, mutants, killed, score, threshold, survivors), which
-// `bun run check:proofs` shows. Exit 1 when a full domain is under its threshold, or the copy's own verification fails unmutated.
+// `bun run check:proofs` shows. Exit 1 when a full domain falls under its floor, or the copy's own verification fails unmutated.
+//
+// The floor (Sam, 28 Dec 2026, docs/PLAN-VERIFICATION-RAPIDE.md D2): a domain's best score so far, never to fall under; its threshold,
+// 90 %, stays the goal, and holds a domain that has no floor yet. floors-mutation.json, raised by --fetch, lowered only by hand, with why.
+//
+//   bun scripts/mutate.ts --base origin/main   the mutants of the lines changed since then alone, in every domain: what a lot adds and
+//                                              its proofs do not see (minutes; exit 1 on a survivor; no score written)
+//   bun scripts/mutate.ts --fetch [run]        the last night's scores brought here (gh), the floors raised by them
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -511,6 +518,27 @@ const CREW_DOMAIN: Domain = {
     ["bun", "test", "tests/verify/crew-explore.test.ts"],
   ],
   mutants: (read) => ["handle", "approachAnswer"].flatMap((f) => stepMutants(read, "src/ui/crew-exec.ts", f)),
+};
+
+/** Every craft at the crew's (PLAN-CREW-TOUS-APPAREILS L6): what judges an order done, which panel, a press on a slow page. */
+const CREW_CRAFT_DOMAIN: Domain = {
+  id: "crew-craft",
+  text:
+    "every craft at the crew's: ui/crew-exec-shuttle.ts dapLit (a « ✓ » judged by the autopilot's lamps), crew/panel.ts panelOf, " +
+    "crew/press.ts stepWhileHeld",
+  threshold: 0.9,
+  verify: [
+    [
+      ...["bun", "test", "tests/crew-press.test.ts", "tests/crew-post.test.ts", "tests/crew-coverage.test.ts"],
+      "tests/crew-shuttle.test.ts",
+    ],
+    ["bun", "test", "tests/verify/crew-craft-explore.test.ts"],
+  ],
+  mutants: (read) => [
+    ...stepMutants(read, "src/ui/crew-exec-shuttle.ts", "dapLit"),
+    ...stepMutants(read, "src/crew/panel.ts", "panelOf"),
+    ...stepMutants(read, "src/crew/press.ts", "stepWhileHeld", { continuous: /REPEAT\.late/ }),
+  ],
 };
 
 const ACTIVITIES_DOMAIN: Domain = {
@@ -1243,13 +1271,15 @@ const LESSON_DOMAIN: Domain = {
 const DRONENET_DOMAIN: Domain = {
   id: "dronenet",
   text:
-    "the drone in the room (PLAN-DRONE-SIM-AAA DS11): its block on the wire (net/proto.ts — its airframe, rotors, props, wash), read " +
-    "between samples (net/remote.ts), what the flown drone sends (controller/droneflight.ts droneNetOf), another's drone's model and " +
+    "the drone in the room (PLAN-DRONE-SIM-AAA DS11): its block on the wire (net/visuals.ts — its airframe, rotors, props, wash), read " +
+    "between samples (its mix), what the flown drone sends (controller/droneflight.ts droneNetOf), another's drone's model and " +
     "voice (controller/netcraft.ts), a room's drone race (game/match.ts — its course, lanes, results confirmed; the lane at the start), " +
     "the crew's drone block (net/instruments.ts, ui/crew-feed.ts, crew/draw/drone.ts); with drone-explore's DSIM-7",
   threshold: 0.9,
   verify: [
-    ["bun", "test", "tests/dronesim-net.test.ts", "tests/dronesim-crew.test.ts", "tests/net-core.test.ts"],
+    // (the blocks' reading is one function for every craft: the helicopter's, the Shuttle's and the lights' own tests)
+    ["bun", "test", "tests/dronesim-net.test.ts", "tests/dronesim-crew.test.ts", "tests/net-core.test.ts", "tests/heli-net.test.ts"],
+    ["bun", "test", "tests/shuttle-net.test.ts", "tests/netlamps.test.ts"],
     ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DSIM-7"],
     // (droneRaceStart's guards and its set-down — DS10a's own witnesses —; a race begun ending a lesson — DS10b's)
     ["bun", "test", "tests/dronesim-race-game.test.ts", "-t", "no drone flown|begun: the drone set down|the controller's own guards"],
@@ -1262,9 +1292,9 @@ const DRONENET_DOMAIN: Domain = {
   },
   mutants: (read) =>
     numbered([
-      ...stepMutants(read, "src/net/proto.ts", "encodeDrone"),
-      ...stepMutants(read, "src/net/proto.ts", "readDrone"),
-      ...stepMutants(read, "src/net/remote.ts", "mixVisual"),
+      ...stepMutants(read, "src/net/visuals.ts", "encodeDrone"),
+      ...stepMutants(read, "src/net/visuals.ts", "readDrone"),
+      ...stepMutants(read, "src/net/visuals.ts", "mix"),
       ...stepMutants(read, "src/controller/droneflight.ts", "droneNetOf"),
       ...stepMutants(read, "src/controller/droneflight.ts", "droneNet"),
       ...stepMutants(read, "src/controller/netcraft.ts", "droneAirframeOf"),
@@ -1372,6 +1402,36 @@ const ROOMS_DOMAIN: Domain = {
     ...stmtMutants(read, "src/ui/netsession.ts", "frame", /this\.links\.delete|this\.unfollow\(\)|netUndock\(\)/),
     ...stmtMutants(read, "src/ui/netsession.ts", "letGoOfLeavers", /this\.links\.delete|netUndock\(\)/),
     ...stepMutants(read, "src/controller/formation.ts", "formOff", { words: /toast|say\(|onRadio|onPilotMessage/ }),
+  ],
+};
+
+/** (docs/PLAN-RESEAU-APPAREILS.md A2) the launch pads in a room: who stands where, who gives way, what another's Shuttle lets go. */
+const PADROOM_DOMAIN: Domain = {
+  id: "padroom",
+  text: "the launch pads in a room: controller/padroom.ts (readPadTold, RoomPads.hear, at, count, step, padFree, padYield, padClock, standsAt, besidePad)",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/padroom.test.ts"],
+    ["bun", "test", "tests/verify/room-pads-explore.test.ts", "-t", "her whole launch|both stood on"],
+  ],
+  mutants: (read) =>
+    [
+      ...["readPadTold", "RoomPads.hear", "RoomPads.at", "RoomPads.count", "RoomPads.step", "padFree", "padYield", "padClock"],
+      ...["standsAt", "besidePad"],
+    ].flatMap((f) => stepMutants(read, "src/controller/padroom.ts", f, { flips: false })),
+};
+
+const ROOMHELI_DOMAIN: Domain = {
+  id: "roomheli",
+  text: "the helicopters in a room: controller/heliform.ts (heliSlot, wingAt, wingSet, wingGuide), controller/helinet.ts (readTaskTold, RoomTasks.hear)",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/helinet.test.ts", "tests/heli-form.test.ts"],
+    ["bun", "test", "tests/verify/room-heli-explore.test.ts", "-t", "on her wing in real time|witnesses"],
+  ],
+  mutants: (read) => [
+    ...["heliSlot", "wingAt", "wingSet", "wingGuide"].flatMap((f) => stepMutants(read, "src/controller/heliform.ts", f, { flips: false })),
+    ...["readTaskTold", "RoomTasks.hear"].flatMap((f) => stepMutants(read, "src/controller/helinet.ts", f, { flips: false })),
   ],
 };
 
@@ -1817,6 +1877,7 @@ export const DOMAINS: Domain[] = [
   FLEET_DOMAIN,
   FORMATION_DOMAIN,
   CREW_DOMAIN,
+  CREW_CRAFT_DOMAIN,
   ACTIVITIES_DOMAIN,
   EVA_DOMAIN,
   PROTECTIONS_DOMAIN,
@@ -1828,6 +1889,8 @@ export const DOMAINS: Domain[] = [
   COMBAT_DOMAIN,
   SESSION_DOMAIN,
   ROOMS_DOMAIN,
+  PADROOM_DOMAIN,
+  ROOMHELI_DOMAIN,
   PCD_DOMAIN,
   CAMERA_RELEASE_DOMAIN,
   CRAFT_GUARDS_DOMAIN,
@@ -2020,6 +2083,23 @@ export function mergeParts(count: number, parts: Part[]): { survived: number[]; 
   return { survived: parts.flatMap((p) => p.survived).sort((a, b) => a - b), wrong };
 }
 
+/** The lines a unified diff without context (`git diff -U0`) adds or rewrites, by file: [first, last], both in. */
+export function changedLines(diff: string): Map<string, [number, number][]> {
+  const out = new Map<string, [number, number][]>();
+  let file = "";
+  for (const l of diff.split("\n")) {
+    if (l.startsWith("+++ ")) file = l.slice(4).replace(/^b\//, "");
+    const m = /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/.exec(l);
+    // (« +12,0 »: lines taken out after line 12 — the statement there is judged again, its neighbour gone)
+    if (m) out.set(file, [...(out.get(file) ?? []), [+m[1]!, +m[1]! + Math.max(0, Number(m[2] ?? 1) - 1)]]);
+  }
+  return out;
+}
+export const onChanged = (m: Pick<Mutant, "file" | "line" | "before">, lines: Map<string, [number, number][]>) => {
+  const last = m.line + m.before.split("\n").length - 1;
+  return (lines.get(m.file) ?? []).some(([a, b]) => m.line <= b && last >= a);
+};
+
 /** The survivors of a domain's last score, if the mutants it killed are still killed: src/ the same, its tests only added to. */
 async function lastScore(d: Domain, ms: Mutant[]): Promise<{ last?: Set<string>; why?: string }> {
   const at = join(ROOT, `docs/progress/verification/mutation-${d.id}.json`);
@@ -2037,7 +2117,32 @@ async function lastScore(d: Domain, ms: Mutant[]): Promise<{ last?: Set<string>;
   return { last: new Set(r.survivors.map((s) => s.id)) };
 }
 
-/** A domain's score said; a whole run's written (docs/progress/verification/mutation-<id>.json). False: under its threshold. */
+export const FLOORS = "docs/progress/verification/floors-mutation.json";
+export interface Floor {
+  score: number;
+  /** the run or the commit it was reached on */
+  from: string;
+  /** a floor lowered by hand: why */
+  why?: string;
+}
+export const readFloors = (root = ROOT): Record<string, Floor> =>
+  existsSync(join(root, FLOORS)) ? JSON.parse(require("node:fs").readFileSync(join(root, FLOORS), "utf8")).floors : {};
+
+/** What a domain's score must not fall under: its floor, or the goal while it has none. */
+export const leastOf = (d: { id: string; threshold: number }, floors: Record<string, Floor>) => floors[d.id]?.score ?? d.threshold;
+
+/** The floors after a night: raised where it did better, given to a domain that reached the goal for the first time — never lowered. */
+export function raisedFloors(
+  floors: Record<string, Floor>,
+  night: { domain: string; score: number; threshold: number }[],
+  from: string,
+): Record<string, Floor> {
+  const out = { ...floors };
+  for (const n of night) if (n.score > (floors[n.domain]?.score ?? n.threshold - 1e-9)) out[n.domain] = { score: n.score, from };
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/** A domain's score said; a whole run's written (docs/progress/verification/mutation-<id>.json). False: under its floor. */
 function conclude(
   d: Domain,
   ms: Mutant[],
@@ -2047,9 +2152,12 @@ function conclude(
   from: { commit: string; dirty: boolean },
 ): boolean {
   const killed = ms.length - survivors.length;
-  const score = ms.length ? killed / ms.length : 0;
+  // (to the four digits it is kept with, as the floors are)
+  const score = ms.length ? +(killed / ms.length).toFixed(4) : 0;
+  const least = leastOf(d, readFloors());
+  const pct = (x: number) => `${(x * 100).toFixed(1)} %`;
   console.log(
-    `  ${d.id}: ${killed}/${ms.length} killed = ${(score * 100).toFixed(1)} % ${score >= d.threshold ? "≥" : "<"} ${d.threshold * 100} %${partial ? " (partial run)" : ""}`,
+    `  ${d.id}: ${killed}/${ms.length} killed = ${pct(score)} ${score >= least ? "≥" : "<"} ${pct(least)}, its floor${score < d.threshold ? ` — under the goal, ${pct(d.threshold)}` : ""}${partial ? " (partial run)" : ""}`,
   );
   for (const s of survivors) console.log(`    survivor ${s.id}: ${s.before.slice(0, 80).replace(/\s+/g, " ")} → ${s.after}`);
   for (const e of equivalent) console.log(`    equivalent ${e.m.id} (not counted): ${e.why}`);
@@ -2066,7 +2174,7 @@ function conclude(
         host: require("node:os").hostname(),
         mutants: ms.length,
         killed,
-        score: +score.toFixed(4),
+        score,
         threshold: d.threshold,
         verify: d.verify.map((c) => c.join(" ")),
         equivalent: equivalent.map(({ m, why }) => ({ id: m.id, file: m.file, line: m.line, why })),
@@ -2083,7 +2191,7 @@ function conclude(
       1,
     )}\n`,
   );
-  return score >= d.threshold;
+  return score >= least;
 }
 
 // (its usage, nothing run: « --help » used to start the whole campaign)
@@ -2094,6 +2202,51 @@ if (import.meta.main && process.argv.includes("--help")) {
       .filter((l) => l.startsWith("//   bun "))
       .join("\n"),
   );
+  process.exit(0);
+}
+if (import.meta.main && process.argv.includes("--fetch")) {
+  const gh = (...a: string[]) => {
+    const r = Bun.spawnSync(["gh", ...a], { cwd: ROOT });
+    if (!r.success) throw new Error(`gh ${a.join(" ")}: ${r.stderr.toString()}`);
+    return r.stdout.toString();
+  };
+  const asked = arg("--fetch");
+  const fields = "databaseId,createdAt,headSha";
+  const run = JSON.parse(
+    asked && /^\d+$/.test(asked)
+      ? gh("run", "view", asked, "--json", fields)
+      : gh("run", "list", "--workflow", "mutation.yml", "--status", "completed", "--limit", "1", "--json", fields, "--jq", ".[0]"),
+  ) as { databaseId: number; createdAt: string; headSha: string };
+  const dir = mkdtempSync(join(tmpdir(), "kerr-mutation-"));
+  gh("run", "download", String(run.databaseId), "-p", "mutation-*", "-D", dir);
+  type Score = { domain: string; date: string; score: number; threshold: number };
+  const night: Score[] = [];
+  for (const f of new Bun.Glob("**/mutation-*.json").scanSync(dir)) {
+    const text = await Bun.file(join(dir, f)).text();
+    const s = JSON.parse(text) as Score;
+    // (a file older than the run: the committed one uploaded by a job that judged nothing)
+    if (s.date < run.createdAt) continue;
+    night.push(s);
+    writeFileSync(join(ROOT, `docs/progress/verification/mutation-${s.domain}.json`), text);
+  }
+  rmSync(dir, { recursive: true, force: true });
+  const floors = readFloors();
+  const next = raisedFloors(floors, night, `run ${run.databaseId}, ${run.headSha.slice(0, 9)}`);
+  writeFileSync(
+    join(ROOT, FLOORS),
+    `${JSON.stringify({ note: "scripts/mutate.ts: raised by --fetch, lowered only by hand, with `why`", floors: next }, null, 1)}\n`,
+  );
+  const pct = (x: number) => `${(x * 100).toFixed(1)} %`;
+  for (const d of DOMAINS) {
+    const s = night.find((n) => n.domain === d.id)?.score;
+    const least = leastOf(d, floors);
+    const said =
+      s === undefined
+        ? "not judged that night"
+        : `${pct(s)} — ${s < least ? `UNDER its floor, ${pct(least)}` : s < d.threshold ? "held, under the goal" : "reached"}`;
+    if (s === undefined || s < d.threshold || s < least) console.log(`  ${d.id}: ${said}`);
+  }
+  console.log(`mutate: ${night.length} of ${DOMAINS.length} domains' scores of ${run.createdAt} brought here, the floors in ${FLOORS}`);
   process.exit(0);
 }
 if (import.meta.main && process.argv.includes("--ids")) {
@@ -2120,6 +2273,9 @@ if (import.meta.main) {
   const commit = (await Bun.$`git -C ${ROOT} rev-parse --short HEAD`.text()).trim();
   const dirty = (await Bun.$`git -C ${ROOT} status --porcelain -- src tests`.text()).trim() !== "";
   let bad = false;
+  const since = arg("--base");
+  const lines = since ? changedLines(await Bun.$`git -C ${ROOT} diff -U0 ${since} -- src server`.text()) : null;
+  let judged = 0;
   for (const d of domains) {
     const eqOf = (m: Mutant) => Object.entries(d.equivalent ?? {}).find(([k]) => m.id.includes(k))?.[1];
     const equivalent = d.mutants(read).flatMap((m) => (eqOf(m) !== undefined ? [{ m, why: eqOf(m)! }] : []));
@@ -2150,6 +2306,11 @@ if (import.meta.main) {
     }
     // (--survivors: the killed stay killed — the same code, the same tests and more —, only the others are judged again)
     const whole = ms;
+    if (lines) {
+      ms = ms.filter((m) => onChanged(m, lines));
+      if (!ms.length) continue;
+      judged += ms.length;
+    }
     const again = process.argv.includes("--survivors");
     if (again) {
       const { last, why } = await lastScore(d, whole);
@@ -2219,6 +2380,7 @@ if (import.meta.main) {
         }
       };
       await Promise.all(dirs.map(worker));
+      if (lines && survivors.length) bad = true;
       survivors.sort((a, b) => ms.indexOf(a) - ms.indexOf(b));
       if (shards > 1) {
         const part: Part = { domain: d.id, commit, ran: places, survived: survivors.map((m) => places[ms.indexOf(m)]!) };
@@ -2234,5 +2396,7 @@ if (import.meta.main) {
       else for (const x of dirs) rmSync(x, { recursive: true, force: true });
     }
   }
+  if (lines)
+    console.log(`mutate: ${judged} mutant(s) on the lines changed since ${since}${judged ? "" : " — nothing for the bench to judge"}`);
   process.exit(bad ? 1 : 0);
 }

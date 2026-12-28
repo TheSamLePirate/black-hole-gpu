@@ -38,6 +38,7 @@ import {
 } from "../shuttle/armdrive";
 import { ALOFT, BERTH, HUBBLE, middleOf, onPin, pinOff, type Placed } from "../shuttle/payload";
 import { CCTV, type CctvScene, type CctvSource } from "../shuttle/cctv";
+import { armRig } from "../shuttle/shown";
 import { BAY_DOOR_S } from "../shuttle/pose";
 import { pulsing } from "../shuttle/rendezvous";
 import { fallen } from "../system/iss";
@@ -710,18 +711,7 @@ export function armCargo(A: ArmState): { m: number; com: V3; k2: V3 } | null {
   return { m: HUBBLE.kg, com: middleOf(p), k2 };
 }
 /** the arm's joints for the orbiter's rig: the model's pitches are down */
-export const armProps = (S: ArmState): Record<string, number> => {
-  const R = "fdm/jsbsim/systems/rms/ang-";
-  return {
-    "shuttle/arm-out": S.out,
-    [`${R}shoulder-yaw-deg`]: S.q[0],
-    [`${R}shoulder-pitch-deg`]: -S.q[1],
-    [`${R}ellbow-pitch-deg`]: -S.q[2],
-    [`${R}wrist-pitch-deg`]: -S.q[3],
-    [`${R}wrist-yaw-deg`]: S.q[4],
-    [`${R}wrist-roll-deg`]: S.q[5],
-  };
-};
+export const armProps = (S: ArmState): Record<string, number> => armRig(S.q, S.out);
 export const ARM_LENGTH = ARM.upper + ARM.lower + ARM.wrist + ARM.hand;
 export const pinAhead = onPin;
 

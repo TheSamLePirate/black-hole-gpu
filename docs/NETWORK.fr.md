@@ -65,7 +65,8 @@ reste entier : rien ne se connecte tant que le joueur ne demande pas une salle, 
   leur hauteur par rapport à la nôtre.
 - **Affichés au présent** : prolongés depuis leur dernier échantillon par leur mouvement (vitesse,
   accélération, rotation), un désaccord résorbé en douceur — un ailier à 25 m vole à 25 m (un cinquième de
-  seconde de retard le mettrait 50 m en arrière à 250 m/s).
+  seconde de retard le mettrait 50 m en arrière à 250 m/s). Placé ailleurs — un autre appareil pris, un écart que sa
+  vitesse n'explique pas —, il se tient au premier endroit, puis à l'autre : jamais dessiné en train de glisser entre les deux.
 - **À côté** (le panneau de la salle, pour chaque autre pilote) : votre engin placé à sa droite, à sa vitesse,
   son cap et son altitude — en patrouille ; au sol, garé à côté de lui. `__bh.net.teleport(slot, écart?)`.
 - **Formation** (le panneau de la salle, pour chaque autre pilote en vol dans l'air de la Terre ; à nouveau :
@@ -106,9 +107,38 @@ de la salle, 3 min) :
   une place ;
 - quel que soit l'écart, chaque page dessine l'autre là où il est à 2–5 cm près (9 cm au plus).
 
-Pas encore : le train et les feux du Ranger
-d'un autre (une uniforme de l'engin piloté), les engins des joueurs partis gardés dans le monde de la salle
-(R7).
+**La navette dans une salle** ([PLAN-RESEAU-APPAREILS](PLAN-RESEAU-APPAREILS.md) A1, A2, 28 déc. 2026) :
+- les autres voient sa soute, son train, ses élevons, son volet et son aérofrein, son parachute, son antenne et son anneau
+  d'amarrage, son bras et ce que porte sa soute, chaque moteur pour lui-même (une poussée orbitale allume deux flammes, pas sept),
+  son réservoir et ses propulseurs tant qu'elle les a ;
+- **une navette par pas de tir** : 39A pris, la vôtre se tient sur 39B ; les deux pris, on vous dit par qui ; deux navettes posées
+  sur le même pas avant de se rencontrer : la dernière arrivée change de pas, sauf si son compte est en cours ;
+- **tous voient un lancement** : les tours et les bras tels que son pilote les a, le compte dans l'étiquette de son nom
+  (`T−00:40`), l'eau, les moteurs, la fumée, les propulseurs puis le réservoir qui tombent, le son après le temps qu'il met à venir ;
+- **Auprès** d'une navette sur son pas vous pose au pied du pas, à un demi-kilomètre au sud, face à elle (dans une navette : l'autre
+  pas) ; pendant sa montée, non : une fois en orbite ;
+- rien ne s'amarre à son anneau à travers des portes fermées : le pilote le sait, le pilote automatique d'amarrage aussi.
+
+**Les hélicoptères et les drones dans une salle** (A3 à A6, 28 déc. 2026) :
+- **entendus, et vus la nuit** : le rotor et les turbines d'un autre à moins de 4 km, à leur place, plus graves quand il s'éloigne ; les
+  feux de chaque appareil — navigation, éclats, anticollision, atterrissage, projecteur d'un hélicoptère — comme son pilote les a, points
+  de lumière à moins de 15 km, faisceaux au sol à moins de 2,5 km ;
+- **un sauvetage se voit de tous** : la personne qui attend, son radeau, la fumée orange, la lampe dans le noir, l'aire peinte, les charges
+  laissées au sol ; le nom de l'exercice dans l'étiquette du pilote ; redit à qui arrive plus tard ;
+- **un hélicoptère ailier d'un autre** : *Voler tout seul › Ailier d'Ana* sur sa roue, ou Formation dans le panneau de la salle. Il rejoint
+  de 10 km au plus, garde la première place libre à un rotor d'écart et s'arrête avec celui qu'il suit ; jusqu'à 66 m/s, au-delà on vous
+  le dit ; la main sur le manche le fait lâcher. Tenu à 2 m près en croisière, 5 m en virage à 2°/s (`tests/heli-form.test.ts`, sans vent).
+  Un drone, la navette : refusés, avec la raison ;
+- **Auprès**, en hélicoptère : en stationnaire ou en vol à son côté, le levier où il s'équilibre ; en drone : posé au sol à cet endroit ;
+- **Suivre** montre l'appareil de l'autre comme il l'a : le rotor tourne, ce qui pend, la soute, le bras et le réservoir d'une navette,
+  ses feux ;
+- **un exercice d'hélicoptère proposé à la salle** : *École › Proposer à la salle* sur sa roue, `room challenge` pour TARS ; la meilleure
+  note en tête de l'onglet Résultats. **Le seul atterrissage de la navette** est aussi un défi : à 25 km d'altitude et 80 km d'Edwards, le
+  mieux noté gagne ;
+- **Une visite à la navette**, mission à deux : l'un ouvre la soute et se tient immobile, l'autre, mis à 150 m dans un Ranger, s'amarre ;
+- les commandes de la navette passent avec sa soute, son bras et ce qu'il tient, ses réservoirs et ses systèmes tels qu'ils sont.
+
+Pas encore : le train du Ranger d'un autre (une uniforme de l'engin piloté).
 
 ## Les matchs (R3)
 
@@ -203,6 +233,9 @@ de chacun reçue par l'autre à −8 à −12 dBFS, allumée « parle », deux b
 
 Mesuré sur kerr-mini (`tests/e2e/net-spectate`) : l'engin suivi à 1–11 m de là où son pilote l'a (lu à 0,1 s
 d'écart), son train posé d'après le sien, le HUD et le cockpit du F-35 ; le pilote ne voit personne.
+
+**Aucune alarme à vous sur son vol** (28 déc. 2026) : ses systèmes et ses dégâts ne sont pas envoyés, et les vôtres ne sont pas les siens. Pendant qu'on le suit, le HUD, le son, TARS, le TCAS et l'alerte missile se taisent ; seules ses hauteurs de radiosonde
+sont annoncées. L'écran d'un drone suivi n'est pas montré, ses rotors s'entendent.
 
 Pas encore : la prédiction de chute libre du spectateur (« IMPACT … ») est celle de son propre engin (sans
 portance), pas celle du pilote ; la route et les modes du pilote automatique ne sont que sur l'écran du pilote.

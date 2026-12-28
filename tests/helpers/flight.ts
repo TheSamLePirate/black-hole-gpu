@@ -4,16 +4,18 @@
 import { setHomePose } from "../../src/camera";
 import { roomPace } from "../../src/clock";
 import { CameraController } from "../../src/controls";
-import { advanceFrameClock } from "../../src/frameclock";
+import { applyF35Variant, f35Variant } from "../../src/f35/variant";
+import { advanceFrameClock, frameNow, setFrameClock } from "../../src/frameclock";
 import { fleet } from "../../src/fleet";
-import { setMountVessel } from "../../src/mounts";
+import { mountVesselNow, setMountVessel } from "../../src/mounts";
 import { ourGroundPose, type Pose } from "../../src/game/place";
 import { add, scale } from "../../src/math/vec3";
 import { defaultSettings, presets, type Settings } from "../../src/settings";
 import { groundVelocity, setGroundHeights } from "../../src/system/our-surface";
 import { M_METRES, M_SECONDS } from "../../src/units";
 import type { VesselId } from "../../src/vessels";
-import { setSceneTime } from "../../src/wormhole";
+import { sceneClock, setSceneTime } from "../../src/wormhole";
+import type { Held } from "../verify/snapshot";
 
 export interface Run {
   c: CameraController;
@@ -97,6 +99,21 @@ export function touchdown(msgs: string[]) {
   if (process.env.TRACE) console.log(msgs.join("\n"));
   return { said: td, sink: m ? Number(m[1]) : null, drift: m ? Number(m[2]) : null };
 }
+
+/** What a flight changes beside its own objects, for an explorer that puts its world back instead of flying it again
+ *  (tests/verify/snapshot.ts): the fleet and the room's pace; the flight's clock, the scene's, the F-35's version, whose mounts. */
+export const HELD: Held = {
+  objects: () => [fleet, roomPace],
+  save: () => {
+    const [clock, scene, variant, mounts] = [frameNow(), sceneClock(), f35Variant(), mountVesselNow()];
+    return () => {
+      setMountVessel(mounts);
+      setFrameClock(clock);
+      setSceneTime(scene);
+      applyF35Variant(variant);
+    };
+  },
+};
 
 /** The state these flights leave shared: the flown craft, the reliefs a test set (the Moon's craters back). */
 export function resetFlights() {

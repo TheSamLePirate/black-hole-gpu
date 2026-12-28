@@ -84,6 +84,18 @@ export const PROOF_MAP: ProofEntry[] = [
   { prefix: "src/eclipse/", kind: "e2e", by: ["eclipses", "lunar-eclipse-ring"], why: "the eclipses found and shown" },
   { prefix: "src/world/", kind: "e2e", by: ["airport-lights", "j7-approach-ground"], why: "the runways and fields drawn" },
   { prefix: "src/obc/", kind: "e2e", by: ["obc"], why: "the on-board computer's console" },
+  {
+    prefix: "src/obc/disk",
+    kind: "e2e",
+    by: ["obc-disk", "tests/obc-disk-plan.test.ts"],
+    why: "a real player's 0.2.0 disk found whole, moved to OPFS, its old copy cleared at the second start; one tab; a cut-off copy",
+  },
+  {
+    prefix: "src/obc/kernel-module.ts",
+    kind: "e2e",
+    by: ["obc-disk"],
+    why: "the kernel's module fetched when the computer opens, and as the worker that moves the disk",
+  },
   { prefix: "src/ai/", kind: "e2e", by: ["tars", "tars-agent"], why: "TARS's commands and tool groups, in the page" },
   {
     prefix: "src/bench/",
@@ -147,22 +159,6 @@ export const PROOF_MAP: ProofEntry[] = [
   },
   // ---- debts: logic without a test of its own (9 Dec 2026)
   {
-    prefix: "src/crew/commands.ts",
-    kind: "debt",
-    by: [],
-    since: "2026-12-09",
-    why: "the console builds each tool's form from its schema: never checked that every value a form offers is one the executor accepts",
-    next: "a console ↔ executor parity explorer (a DOM stand-in, as ui-escape's): every field, every value, against net/crewcmd.ts checkArgs",
-  },
-  {
-    prefix: "src/crew/command.ts",
-    kind: "debt",
-    by: [],
-    since: "2026-12-09",
-    why: "the Commande view's pages (wheel, settings, fleet) run the crew's acts: only seen through the crew e2e",
-    next: "the same parity explorer, its wheel and settings pages",
-  },
-  {
     prefix: "src/studio/rec-session.ts",
     kind: "debt",
     by: [],
@@ -192,7 +188,7 @@ export const PROOF_MAP: ProofEntry[] = [
 /** The files in debt, at most (a ratchet: it may go down, never up — tests/verify-proof-map.test.ts). 9 Dec 2026: 8, then 6
  *  (clock.ts and capsule-triangle.ts given their unit tests the same day); 13 Dec 2026: 5 (telescope/controller.ts covered by
  *  tests/telescope-deepsky.test.ts). */
-export const DEBT_FILES = 5;
+export const DEBT_FILES = 3;
 
 /** The entry a file falls in: the longest prefix it starts with. */
 export function entryOf(file: string, map: readonly ProofEntry[] = PROOF_MAP): ProofEntry | null {

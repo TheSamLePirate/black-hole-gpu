@@ -99,7 +99,7 @@ import { MAX_PHOTOS } from "./gis/lines-pass";
 import { photoFrame } from "./gis/photo";
 import { PhotoView } from "./ui/photo-view";
 import { gisTileRules } from "./gis/sw-rules";
-import { activeGisBody, bodyView as bodyViewOf, movingAt } from "./controller/netcraft";
+import { activeGisBody, bodyView as bodyViewOf, droneAirframeOf, movingAt } from "./controller/netcraft";
 import { runwaysHeldFor } from "./world/runways3d";
 import { azAltAt } from "./eclipse/earth-moon";
 import { LiveCapture } from "./ui/livecapture";
@@ -216,6 +216,8 @@ import { missionFromHash } from "./game/missionedit";
 import { MODES as JET_MODES } from "./game/jetmodes";
 import { closeDebrief, debriefInstr, flightSchool, type InstructorHost, InstructorPanel } from "./ui/instructor";
 import { type LessonId, LESSONS } from "./game/lessons";
+import { withSpaceLessons, withSpaceMissions } from "./game/exercises";
+import { campaignDone } from "./controller/spacemission";
 import { fromRunway } from "./game/ils";
 import { VIEWS as EXCEPTIONAL_VIEWS, viewSpec } from "./game/views";
 import { openViews, type ViewsHost } from "./ui/views";
@@ -266,6 +268,7 @@ import { MenuPad } from "./ui/padnav";
 import { spaceWheel } from "./ui/spacewheel";
 import { SPACE_LESSONS, type SpaceLessonId, type SpaceStart } from "./game/spacecourse";
 import { SPACE_CHALLENGES, type SpaceChallengeId } from "./game/spacechallenges";
+import { heliChallenge, heliOfChallenge, refTitle } from "./net/roomboard";
 import { SPACE_MISSIONS, type SpaceMission, type SpaceMissionId, spaceMissionFromHash, spaceMissionToHash } from "./game/spacemissions";
 import { spaceChallengePanel } from "./ui/spacechallenges";
 import { type SpaceMissionHost, spaceMissionPanel } from "./ui/spacemissions";
@@ -5518,7 +5521,7 @@ async function main() {
             });
             panel.toast("Linux OBC");
           } else if (a.op === "script" && a.script) {
-            void obc.runScript(a.script);
+            void obc.runScript(a.script, "pilot");
             cockpitScreenCapture.attach({
               id: `cabin:slot${slot}:obc`,
               label: `${settings.vessel.toUpperCase()} OBC #${slot + 1}`,
@@ -6750,6 +6753,7 @@ async function main() {
         ...{ task: N.task && N.task.state === "flown" ? N.task.id : null, tasks: heliTasks() },
         vessels: (["h145", "ec130", "f35", "a320", "drone"] as const).map((id) => ({ id, name: VESSELS[id].name })),
         ...{ vessel: fleet.active, mapOpen: flightHud.mapView, room: !!netPanel.net?.room },
+        wings: netSession.leaders().map((p) => ({ ...p, on: netSession.formSlot() === p.slot })),
         ...{ spd: U.fSpd, len: U.fAlt },
       },
       {
@@ -6757,6 +6761,8 @@ async function main() {
         ap: (ask) => say(camera.heliAp(ask)),
         apOff: () => (camera.heliApOff(), say(t("Autopilot off"))),
         tour: (o) => say(camera.heliTour(o)),
+        wing: (slot) => say(netSession.formation(slot)),
+        propose: (id) => say(netSession.proposeChallenge(heliChallenge(id))),
         help: (m) => say(camera.heliHelp(m)),
         line: (a, kind) => say(camera.heliLine(a, kind)),
         arm: (on) => say(camera.heliSwitch("floats", on ? 1 : 0)),
@@ -8475,6 +8481,7 @@ async function main() {
     void placeSpaceStart(M.start).then(() => panel.toast(camera.spaceMissionBegin(M)));
     return tf("Mission: {0}", t(M.title));
   };
+  const spaceExercises = { mission: spaceMissionPlace, challenge: spaceChallengePlace, done: campaignDone };
   const spaceMissionLink = (M: SpaceMission) => `${location.origin}${location.pathname}${spaceMissionToHash(M)}`;
   const spaceMissionHost: SpaceMissionHost = {
     go: (id) => panel.toast(spaceMissionPlace(id)),
@@ -8637,7 +8644,13 @@ async function main() {
       return R ? spaceMissionPlace(R) : t("No such mission");
     },
     // (a room challenge accepted — PLAN-VAISSEAUX N4: its start set up here)
-    spaceChallenge: (id) => spaceChallengePlace(id as SpaceChallengeId),
+    // (or a helicopter's exercise)
+    spaceChallenge: (id) => {
+      const task = heliOfChallenge(id);
+      if (!task) return spaceChallengePlace(id as SpaceChallengeId);
+      heliTaskGo(task);
+      return refTitle({ ref: `challenge:${id}`, title: id });
+    },
     // (another's order, his request — PLAN-VAISSEAUX N: a card to accept or refuse)
     ask: (text, answer, testid) => netAsk(text, answer, testid),
     // (the crew's orders: through the game's tools, called directly — docs/PLAN-CREW-ACTIONS.md)
@@ -11363,7 +11376,8 @@ async function main() {
     },
     utcNow: () => utcOf(sim.time),
     multiExposure: (r) => mxDialog.open({ kind: r.kind, run: r }),
-    lessons: {
+    // (the space school's lessons with them, the spacecraft's missions and challenges with the missions — game/exercises.ts)
+    lessons: withSpaceLessons(spaceLessonPlace, {
       list: () => LESSONS.map((L) => ({ id: L.id, title: t(L.title) })),
       demo: (id) => {
         if (!LESSONS.some((L) => L.id === id)) throw new Error(`no lesson "${id}" — lesson list`);
@@ -11378,8 +11392,8 @@ async function main() {
         return lessonPlace(id as LessonId, "guided");
       },
       open: () => flightSchool(instrHost),
-    },
-    missions: {
+    }),
+    missions: withSpaceMissions(spaceExercises, {
       list: () => [
         ...AIR_MISSIONS.map((d) => ({ id: d.id, title: d.make().title, mine: false })),
         ...myMissions().map((m) => ({ id: m.id, title: m.title, mine: true })),
@@ -11394,7 +11408,7 @@ async function main() {
       edit: (spec) => missionEditor.open(spec),
       keep: (spec) => keepMission(spec),
       link: (spec) => missionLink(spec),
-    },
+    }),
     f35: {
       fields: () => flightFields(),
       prepare: (o) => {
@@ -11808,6 +11822,9 @@ async function main() {
       const placed = tools.placings;
       setTimeout(() => {
         if (tools.placings !== placed) return;
+        // (a helicopter, a drone set down again by its pilot — ⇧X, an exercise begun anew —: where they put it)
+        const heli = camera.flownHeli();
+        if (heli && !heli.lost) return;
         try {
           tools.lineUp();
           camera.airFlight.reset(fleet.active);
@@ -14199,9 +14216,11 @@ async function main() {
     const droneFlown = pil && !replay.active && fleet.active === "drone";
     const hudVisible = (pil && !replay.active && (!droneFlown || flightHud.mapView)) || (camera.character.active && flightHud.mapView);
     if (flightHud.visible !== hudVisible) flightHud.show(hudVisible);
-    droneOsd.show(droneFlown && !flightHud.mapView);
+    // (another's drone followed: his OSD is not told, ours would be of a drone not flown)
+    droneOsd.show(droneFlown && !camera.followsOther && !flightHud.mapView);
     // (DS7: the drone drawn as the one flown — its preset's model)
-    const droneAf = camera.droneRun?.flight.af;
+    const his = netSession.followed?.drone;
+    const droneAf = his ? droneAirframeOf(his) : camera.droneRun?.flight.af;
     if (droneAf) renderer.ship.setDroneAirframe(droneAf);
     if (droneOsd.shown) {
       const st = camera.droneOsdState();
@@ -14295,8 +14314,9 @@ async function main() {
         // (the flight's alerts, every frame and whatever draws them — the HUD hidden, the cockpit, the map —: the alarms' desk; the
         // drone's pilot reads its OSD's warnings: written, not rung)
         alarms.flight(flightAlerts({ ...info, status }, settings), fleet.active !== "drone" && !camera.puppet);
-        // (the radar warning receiver: a missile guiding on us — raised while it lives, the time held too)
-        if (camera.combat?.world.missiles.some((m) => m.alive && m.owner === "red" && m.target === -1)) alarms.raise("missile");
+        // (the radar warning receiver: a missile guiding on us — raised while it lives, the time held too; not on another's craft followed)
+        if (!camera.followsOther && camera.combat?.world.missiles.some((m) => m.alive && m.owner === "red" && m.target === -1))
+          alarms.raise("missile");
         // (drawn with the image: on the loop's turns that rendered one — the markers then match the view
         // shown, not a pose one or two frames ahead of it)
         // (the benchmark measures the image alone: the HUD hidden and not drawn)
@@ -14330,7 +14350,7 @@ async function main() {
             shuttle: fleet.active === "shuttle",
             gpws: gpwsOf(info, groundAlertsOf(settings.vessel, settings.groundAlerts)),
             tcas:
-              settings.tcas === false
+              settings.tcas === false || camera.followsOther
                 ? undefined
                 : { ta: camera.tcas.some((a) => a.level === "TA"), ra: camera.tcas.find((a) => a.sense)?.sense ?? null },
           }))
@@ -14599,6 +14619,9 @@ async function main() {
         tablet.setVisible(false);
         windowFrame.hidden = true;
         alarms.noFlight();
+        // (our pilot on foot: his crew's console told where he is)
+        if (camera.character.active && camera.piloting && !camera.cinematic && !renderer.offlineActive)
+          netSession.onFoot(() => camera.flightInfo());
         // (SOHO's launch, in its visit: heard from where its eye stands — controller/soho-pad.ts)
         const launch = sohoSound();
         audio.update(dt, {

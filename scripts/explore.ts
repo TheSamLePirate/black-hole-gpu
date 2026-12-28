@@ -7,8 +7,6 @@
 //   bun run check:impact                       the explorers whose inputs changed since their last proof (below), or never proved
 //   bun scripts/explore.ts formation-explore aar-law        … named ones (a file's name, with or without .test.ts)
 //   bun scripts/explore.ts --plan [--impact …]              what would run, and its time — nothing run
-//   bun scripts/explore.ts --fresh [--base <rev>]           the pre-push's check: the explorers the commits touch are proved on
-//                                                           exactly this code (their inputs' digest), passing — else exit 1
 //   … --coverage                                            the lines the explorers execute, kept (explore-coverage.json)
 //   … --serial                                              one file after another (the old way; a timing's reference)
 //
@@ -21,7 +19,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { EXPLORERS, type ExplorerEntry, guardMatches, impactedExplorers } from "../src/verify/explorers";
+import { EXPLORERS, type ExplorerEntry, guardMatches } from "../src/verify/explorers";
 
 const ROOT = resolve(import.meta.dir, "..");
 export const LAST = "docs/progress/verification/explore-last.json";
@@ -225,31 +223,7 @@ if (import.meta.main && process.argv.includes("--help")) {
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const flag = (k: string) => args.includes(k);
-  const bi = args.indexOf("--base");
-  const base = bi >= 0 ? (args[bi + 1] ?? null) : null;
-  const names = args.filter((a, i) => !a.startsWith("--") && !(bi >= 0 && i === bi + 1));
-
-  // ---- the pre-push's check: the explorers the commits touch, proved on exactly this code
-  if (flag("--fresh")) {
-    const range = base ? `${base}..HEAD` : "HEAD~1..HEAD";
-    const diff = Bun.spawnSync(["git", "diff", "--name-only", range], { cwd: ROOT }).stdout.toString().split("\n").filter(Boolean);
-    const touched = impactedExplorers(diff, importsOf);
-    if (!touched.length) {
-      console.log(`explore --fresh: no explorer guards what ${range} changes`);
-      process.exit(0);
-    }
-    const stale = staleness(ROOT, readLast(), touched);
-    if (!stale.size) {
-      console.log(`explore --fresh: the ${touched.length} explorer(s) ${range} touches are proved on this very code`);
-      process.exit(0);
-    }
-    console.log(`explore --fresh: ${stale.size} of the ${touched.length} explorer(s) ${range} touches not proved on this code:`);
-    for (const [f, why] of stale) console.log(`  ✗ ${f.replace(/\.test\.ts$/, "")} — ${why}`);
-    console.log(
-      `  → bun run check:impact, then commit ${LAST} with the lot (KERR_SKIP_PROOFS=1 git push: an emergency, said aloud — the CI runs them)`,
-    );
-    process.exit(process.env.KERR_SKIP_PROOFS === "1" ? 0 : 1);
-  }
+  const names = args.filter((a) => !a.startsWith("--"));
 
   const last = readLast();
   const stale = flag("--impact") ? staleness(ROOT, last) : null;

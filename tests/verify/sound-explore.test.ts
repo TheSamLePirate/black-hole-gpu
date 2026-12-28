@@ -17,7 +17,7 @@ import { soundViolations } from "../../src/verify/sound-invariants";
 import { type ExploreSpec, exploreAsync } from "./explorer";
 import { type FakeContext, type FakeNode, FakePage } from "./fake-audio";
 
-setDefaultTimeout(180_000);
+setDefaultTimeout(360_000);
 
 const realNow = performance.now.bind(performance);
 const page = new FakePage();
@@ -58,7 +58,7 @@ interface World {
   live: boolean;
   /** what goes on now */
   on: Record<Cause, boolean>;
-  cond: { missile: boolean; ground: boolean; path: boolean; red: boolean; crc: boolean };
+  cond: { missile: boolean; ground: boolean; path: boolean; red: boolean; crc: boolean; followed: boolean };
   // ---- the story, kept apart from the code's own books: what must be true is judged by it
   /** when each cause, each condition last held [ms] */
   last: Partial<Record<Cause | AlarmId, number>>;
@@ -112,7 +112,7 @@ const setup = async (): Promise<World> => {
     craft: "ranger",
     live: true,
     on: { throttle: false, gun: false, other: false, traffic: false, static: false, rain: false, rocket: false },
-    cond: { missile: false, ground: false, path: false, red: false, crc: false },
+    cond: { missile: false, ground: false, path: false, red: false, crc: false, followed: false },
     last: {},
     hush: new Set(),
     acked: false,
@@ -148,7 +148,8 @@ const flush = async () => {
 
 /** The conditions that hold this frame, as the flight has them (the gravest first is the registry's business). */
 const holding = (w: World): AlarmId[] => {
-  if (!w.craft) return [];
+  // (another player's craft followed: none of ours)
+  if (!w.craft || w.cond.followed) return [];
   const out: AlarmId[] = [];
   if (w.cond.missile) out.push("missile");
   if (w.craft === "a320") {
@@ -194,17 +195,18 @@ function frame(w: World, dt: number) {
         air: { inAir: true, q: 20_000, stalled: false, mach: 0.5, heat: 1, g: 1 },
         terrainAhead: w.cond.ground ? 1.5 : Number.POSITIVE_INFINITY,
         accel: 0,
+        followed: w.cond.followed,
       } as never)
     : null;
   if (flown) {
-    alarms.flight(w.cond.red ? [RED] : []);
-    if (w.cond.missile) alarms.raise("missile");
+    alarms.flight(w.cond.red && !w.cond.followed ? [RED] : []);
+    if (w.cond.missile && !w.cond.followed) alarms.raise("missile");
     // (the A320 taken with a chime just rung: heard at its first frame)
-    if (w.craft === "a320" && w.live && w.chimes > w.rung) {
+    if (w.craft === "a320" && w.live && !w.cond.followed && w.chimes > w.rung) {
       w.once.set("a320-chime", page.now);
       w.rung = w.chimes;
     }
-    if (w.craft !== "a320") w.rung = 0;
+    if (w.craft !== "a320" || w.cond.followed) w.rung = 0;
     if (w.on.static) sound.radioNoise(1);
   } else alarms.noFlight();
   w.s.shipMount = "cockpit";
@@ -242,7 +244,7 @@ function frame(w: World, dt: number) {
   const now = page.now;
   for (const id of holding(w)) w.last[id] = now;
   for (const id of w.hush) if (now - (w.last[id] ?? now) > M.REARM_MS) w.hush.delete(id);
-  if (!w.cond.red || !flown) w.acked = false;
+  if (!w.cond.red || !flown || w.cond.followed) w.acked = false;
   const c: Record<Cause, boolean> = {
     // (a launch's engines: the rocket's voice, with the launcher's own over it)
     throttle: w.live && w.craft === "ranger" && (w.on.throttle || w.on.rocket),
@@ -422,6 +424,7 @@ const ACTIONS: ExploreSpec<World>["actions"] = [
   cond("path"),
   cond("red"),
   cond("crc"),
+  cond("followed"),
   {
     id: "launch",
     run: (w) => {
@@ -436,7 +439,7 @@ const ACTIONS: ExploreSpec<World>["actions"] = [
       const on = w.con.silence();
       for (const id of on) if (id !== "master" && holding(w).includes(id)) w.hush.add(id);
       w.once.clear();
-      if (w.cond.red) w.acked = true;
+      if (w.cond.red && !w.cond.followed) w.acked = true;
       void on;
     },
   },
@@ -585,6 +588,15 @@ describe("the sound: one mixer, named alarms, nothing stuck (SND-1…7)", () => 
         const B = M.alarms.board;
         const step = B.step.bind(B);
         B.step = (o) => (B.frame = { ...step(o), shown: [] });
+      },
+    },
+    {
+      name: "our own alarms over another player's craft, followed",
+      sees: "SND-4",
+      with: ["!ground", "!followed"],
+      put: (w) => {
+        const up = w.dir.update.bind(w.dir);
+        w.dir.update = (dt, o) => up(dt, { ...o, info: o.info && { ...o.info, followed: false } });
       },
     },
     {

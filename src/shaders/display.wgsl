@@ -27,7 +27,8 @@ struct Display {
   lens: vec4f,  // the GoPro lens (Q6 I8, src/lens.ts): its focal (0: none), its rectilinear part [rad], its compression, the
                 // render's half-width tangent
   lensB: vec4f, // its band's aspect (width over height), the render's (only the rows the band reads: main.ts goproRowShare); the
-                // canopy's scratches' strength (Q6 I6 A2: the Camera profile in the cockpit, 0 none), unused
+                // canopy's scratches' strength (Q6 I6 A2: the Camera profile in the cockpit, 0 none), the day's white
+                // balance (0 none … 1 whole: dayWhite)
   iss: vec4f,   // (Q6-ISS ISS3) a live stream's camera's response — the view through it: its gains by channel (display-linear), on (1)
   issB: vec4f,  // its exposure [×, before the tone map], its contrast (0 none … 1: a smoothstep S in display gamma), its saturation
                 // (1 as drawn), its sensor's noise floor in the dark (display gamma; 0 none)
@@ -602,6 +603,9 @@ fn wetGlass(uv: vec2f, c: vec3f, glass: f32, lens: bool) -> vec3f {
 
 struct VSOut { @builtin(position) pos: vec4f };
 
+// A camera's daylight balance: D55, the light of a high Sun on the ground, drawn neutral (linear sRGB, a white's luminance kept) —
+// 27 Dec 2026, PLAN-BEAUTE-BUDGET-CONSTANT B13: without it a noon cloud stood pink, its red 18 % over its green.
+const DAYLIGHT = vec3f(0.901, 1.008, 1.209);
 @vertex
 fn vs(@builtin(vertex_index) vi: u32) -> VSOut {
   let uv = vec2f(f32((vi << 1u) & 2u), f32(vi & 2u));
@@ -928,6 +932,7 @@ fn fs(in: VSOut) -> @location(0) vec4f {
       if (see > 0.0) { c += D.lensB.z * see * canopyScratches(in.pos.xy, uv) / max(D.size.z, 1e-30); }
     }
     c *= D.size.z;
+    if (D.lensB.w > 0.0) { c *= mix(vec3f(1.0), DAYLIGHT, D.lensB.w); }
     // (the telescope's spot meter: the sky behind its target taken as black — a faint object stretched bright on it)
     if (D.eye.y > 0.0) { c = max(c - vec3f(D.eye.y), vec3f(0.0)) / (1.0 - min(D.eye.y, 0.5)); }
     // (the eye at night — Purkinje: adapted to the dark (eye.x: from the exposure's level) the rods take

@@ -179,12 +179,24 @@ The run is in the foreground. For anything over a minute, an agent should start 
 and wait to be notified, rather than block on it. **Keep the whole output in a file and grep it**
 (`bun run e2e x > remote-results/x.log 2>&1`, then `grep -nE "\(fail\)|^ *[0-9]+ (pass|fail)|error:"`): never pipe it into
 `tail` — 677 runs of the history ended with no verdict that way. Prefer `bun run e2e` to a bare `E2E=1 bun test`: only
-the former records telemetry and reports (§4, *Every test is recorded*).
+the former records telemetry and reports (§4, *Every test is recorded*) and the run's verdict.
+
+**The journal of verdicts** (28 Dec 2026): each run leaves one line per file for good in `~/.kerr-lab/e2e-verdicts.jsonl` — commit, machine, wall
+time, the first failure and its reason.
+
+```bash
+bun scripts/e2e-verdicts.ts                   # the last 30 days: the red ones, the unstable ones, the hours by file
+bun scripts/e2e-verdicts.ts --fetch landing   # one file's history, kerr-mini's journal brought first
+bun scripts/e2e-verdicts.ts --triage docs/progress/verification/tri-e2e.md   # every file by what is known of it
+```
+
+A measure or a film (`tests/e2e/probes/`, `scripts/media/`) says its time in its header (`// Duration: ~4 min`, or a budget: `at most 10 min`);
+`tests/e2e-honesty.test.ts` holds it, and a run past twice that time says so.
 
 ### On kerr-mini
 
 ```bash
-bun run e2e --remote <names…>                 # = bun scripts/remote.ts run -- E2E=1 bun test <files> --timeout 600000
+bun run e2e --remote <names…>                 # = bun scripts/remote.ts run -- E2E=1 bun scripts/e2e.ts <files> (its verdict kept there)
 bun run e2e --remote --detach <names…>        # queued; returns the job id
 bun run e2e --remote --headless <names…>      # no window there (only if the user asks: full screen is the lab's choice)
 bun run e2e --remote --name nightly           # every e2e there, its job named
@@ -308,6 +320,12 @@ so order matters within a file. Keep a file under ~2 min. Split a longer one.
 | `app.earth` | the Earth data on disk for this boot (`lib/earth-cache.ts`; null when the network is kept): `mode`, `dir`, `counts` (`hits`, `misses`, bytes, `failed`, `missing`, `bySource`, `log` of `{src, url, hit}`), `attribute()` (each request's source — `page`, a worker by its own session's request id, `service-worker` —, the sessions it was paused on), `attached()` — said at the close, in `summary.json` (`earthData`) and on the banner |
 | `app.offline(on)`, `app.throttle(mbps, ms)` | the network cut or slowed (`lib/cdp.ts`); the Earth data's disk let go meanwhile, so the test measures the network |
 | `app.close()` | Chrome ended, its profile removed, the lock released |
+
+**A second player without a second Chrome** (Sam, 28 Dec 2026: one Chrome at a time on this Mac): `tests/e2e/lib/peer.ts` `simPeer({ app, name,
+code?, vessel, at, place })` joins the page's room with the game's real controller and its real network session, flown in Bun in real time —
+what it tells the room is what a page would tell (`net-launch`, `net-shuttle`). `peer.set((run) => …)` gives it orders, `peer.until(…)` waits on its
+own state, `peer.errors` must stay empty. It has no picture, no relief (the pads' and the carriers' platforms alone); it loads the geoid
+itself — without it, the first run had the launch pads 29 m up in the air. Two pages are kept for what only a second picture proves.
 
 Other helpers: `tests/e2e/lib/witness.ts` (`pageWitness(app)`: every 30 s on its own clock, the page asked for its JS heap with 10 s to answer — the delay and the heap logged, or « NO ANSWER »: a hung page dated; returns its stop), `tests/e2e/lib/cdp.ts` (`launch()`: a bare Chrome, no app), `tests/e2e/lib/flights.ts`
 (the reference flights replayed by `golden.e2e.test.ts`), `tests/e2e/lib/contrast.ts` (text contrast),
@@ -811,8 +829,12 @@ already going (they end on their own; their logs stay in `remote-results/dash/`)
 - **The CI runs the unit suite on eight machines** (27 Dec 2026, the job « tests » of `pages.yml`): `bun scripts/test-parts.ts k/8`
   deals the files by their time (`docs/progress/verification/test-times.json`; a file not in it counts half a second, so a new
   test needs nothing). On one machine, 173 min of tests took 56 min before each deployment; on eight, 14 min for the slowest
-  (run 52148266666, 17 min from the push to the site). When the parts drift apart, read the
-  times again from a run: `gh run download <run> -p 'junit-*' -D <dir>` then `bun scripts/test-parts.ts --learn <dir>`.
+  (run 52148266666, 17 min from the push to the site). When the parts drift apart, read the times again: `bun scripts/test-parts.ts
+  --learn` fetches main's last green runs by itself (the push's hook asks for it past ten days).
+- **On each machine the longest files start first** (28 Dec 2026), as many at a time as it has cores, each in its own process; the short
+  ones go by batches. Bun's own `--parallel` starts them by name: `verify/shuttle-…` began last and ended alone. The files of `APART`
+  are cut by test: each long test in its run, then all those no other run names — a test added or renamed is never lost. Before a file
+  enters `APART`: `bun scripts/test-parts.ts --pieces <file>`; one whose last tests judge what the first ones walked stays whole.
 - **The aircraft's explorer runs in four processes** (`tests/verify/flight-explore-parts.ts`): its worlds, its flights to their end
   and its probes do not know each other. 141 s on the M1 Max alone, 775 s before among the others, the same edges and causes. In one
   process it was cut at its 30 min on a slow runner on 27 Dec 2026 (run 52132394882), nothing found.

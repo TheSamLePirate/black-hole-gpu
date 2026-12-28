@@ -10,6 +10,7 @@ import { App, E2E, stopServer } from "../../tests/e2e/lib/app";
 // its steps left at its time at most, no debrief screen over a demonstration, no page error; a stall dumps the state
 // and a view. In real time, the cockpit view. DEMOS=landing,circuit runs only those; E2E_SHOTS=<dir> (default
 // remote-results/school-demos) keeps the views and summary.json.
+// Duration: at most 20 min — a budget, never timed.
 
 const ALL = [
   "first",

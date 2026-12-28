@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { IMPOSTOR_VIEWS, impostorCellOf, impostorViewDir } from "../src/vegetation/tree-impostors";
-import { TREE_ASPECTS, TREE_MODEL_KINDS, treeEnvelope, treeModel } from "../src/vegetation/tree-model";
+import skyTable from "../assets/vegetation/tree-sky.json";
+import { bakeSky, skyVisibility } from "../scripts/tree-sky";
+import { type CrownLeaf, type TreeMesh, TREE_ASPECTS, TREE_MODEL_KINDS, treeEnvelope, treeModel } from "../src/vegetation/tree-model";
 
 // V2a/V2b — the modelled trees (vegetation/tree-model.ts) and the impostors' views (vegetation/tree-impostors.ts): deterministic,
 // finite, their leaves in the kind's envelope (the crown the tracer carves near — the impostors far must stand where it stands),
@@ -52,4 +54,38 @@ test("the impostors' views: a cell's direction falls back in its cell; overhead 
   // (a horizontal view on the octahedron's rim: |u − 4| + … at the square's edge midpoints or corners)
   const [hu, hw] = impostorCellOf([1, 0, 0]);
   expect(Math.max(Math.abs(hu - 4), Math.abs(hw - 4))).toBeCloseTo(IMPOSTOR_VIEWS / 2, 6);
+});
+
+test("sky visibility: empty hemisphere, overhead blocker, and ground-side control", () => {
+  const centre: CrownLeaf = { p: [0, 0, 0], s: 0.1, shade: 0.8 };
+  const cover: CrownLeaf = { p: [0, 0, 0.1], s: 1, shade: 0.8 };
+  const clear = skyVisibility([centre])[0]!;
+  expect(clear).toBeCloseTo(1, 6);
+  expect(skyVisibility([centre, cover])[0]!).toBeLessThan(clear / 2);
+  expect(skyVisibility([centre, { ...cover, p: [0, 0, -0.1] }])[0]).toBe(clear);
+  expect(bakeSky([centre, cover])[0]! < bakeSky([centre, cover])[1]!).toBe(true);
+});
+
+test("canonical sky table matches the bake, preserves mean shade and reaches both LODs", () => {
+  for (const kind of TREE_MODEL_KINDS)
+    for (const aspect of TREE_ASPECTS[kind]!) {
+      let sourceMean = 0;
+      const baked = treeModel(kind, aspect, 1, 0, (leaves) => {
+        sourceMean = leaves.reduce((n, l) => n + l.shade, 0) / leaves.length;
+        const code = bakeSky(leaves);
+        expect(code).toMatch(/^[A-P]+$/);
+        expect(code).toBe((skyTable as Record<string, string>)[`${kind}/${aspect}`]!);
+        return code;
+      });
+      expect(treeModel(kind, aspect).attr).toEqual(baked.attr);
+      const mean = (mesh: TreeMesh) => {
+        let sum = 0;
+        for (let i = mesh.attr.length - mesh.leaves * 16 + 3; i < mesh.attr.length; i += 16) sum += mesh.attr[i]!;
+        return sum / mesh.leaves;
+      };
+      expect(Math.abs(mean(baked) - sourceMean)).toBeLessThan(0.002);
+      const reduced = treeModel(kind, aspect, 1, 1);
+      expect(reduced.attr).toEqual(treeModel(kind, aspect, 1, 1, bakeSky).attr);
+      expect(Math.abs(mean(reduced) - mean(baked))).toBeLessThan(0.001);
+    }
 });

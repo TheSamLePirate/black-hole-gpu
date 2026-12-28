@@ -5,6 +5,7 @@ export default {
   "The Interstellar campaign · {0}/{1}": "La campagne Interstellar · {0}/{1}",
   Library: "Bibliothèque",
   Locked: "Verrouillée",
+  "Locked: the chapter before it must be flown whole first": "Verrouillée : il faut d'abord voler en entier le chapitre précédent",
   open: "ouverte",
   "no budget": "sans budget",
   "Δv {0} m/s": "Δv {0} m/s",

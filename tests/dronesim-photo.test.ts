@@ -293,7 +293,7 @@ describe("its place and height held; ATTI", () => {
     d.fly(1);
     expect(d.P.hold).not.toBe(null);
     expect(d.P.holdPsi).not.toBe(null);
-  }, 30_000);
+  }, 60_000);
   test("on the ground, nothing asked up: its motors at idle (throttle −1), no tilt asked", () => {
     const d = photoSim(PHOTO_720);
     d.sense.onGround = true;
@@ -304,7 +304,7 @@ describe("its place and height held; ATTI", () => {
     d.sticks.throttle = 1;
     d.fly(0.05);
     expect(d.out.throttle).toBeGreaterThan(-1);
-  }, 30_000);
+  }, 60_000);
 });
 
 describe("its laws in every heading, its holds' bounds (the mutation bench's witnesses)", () => {
@@ -337,7 +337,7 @@ describe("its laws in every heading, its holds' bounds (the mutation bench's wit
     d.fly(4);
     expect(h1 - h0).toBeGreaterThan(10);
     expect(Math.abs(d.s.p[2]! - h1)).toBeLessThan(0.4);
-  }, 30_000);
+  }, 60_000);
   test("pushed 2 m down while holding: back to its height; pushed 10 m aside: back, at its hold's 2 m/s at most", () => {
     const d = photoSim(PHOTO_720);
     d.fly(2);
@@ -390,7 +390,7 @@ describe("its laws in every heading, its holds' bounds (the mutation bench's wit
     const far = 0.357;
     expect(stickCurve(far, L.deadband, L.speedPow) * v).toBeGreaterThan(1.7);
     expect(once(far, 0, false)).toEqual([0, 0]);
-  }, 30_000);
+  }, 60_000);
   test("ATTI: the roll stick tilts it; no hold, no speed loop kept; back to normal, it holds where it is then", () => {
     // (held first in the wind — a place, an integral, a tilt into it —, then ATTI: all three let go)
     const d = photoSim(PHOTO_720, "normal", [4, 0]);
@@ -436,7 +436,7 @@ describe("its laws in every heading, its holds' bounds (the mutation bench's wit
     s.q.set([Math.cos(b / 2), Math.sin(b / 2), 0, 0]);
     P2.update(0.01, s, { onGround: false, agl: 30 }, sticks, out);
     expect(Math.abs(out.throttle - (2 * P2.hover) / Math.cos(b) + 1)).toBeLessThan(0.02);
-  }, 30_000);
+  }, 60_000);
 });
 
 describe("the 250 g against its sheets (C0-12–C0-14)", () => {

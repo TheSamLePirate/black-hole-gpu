@@ -14,7 +14,7 @@ import { App, E2E, stopServer } from "./lib/app";
 //     height, the right stick a PD to a point before each gate, then past it), each judged on its own page; each result sent,
 //     confirmed by the other (its laps the course's, their sum the total), the ranking the same on both pages, the match over.
 // Steps: 1 boot, the room · 2 the race started · 3 set down, seen · 4 armed, heard · 5 the laps · 6 the results.
-// Shots `match-panel`, `lanes`, `seen`, `away`, `fpv-lap2`, `ranking` in remote-results/drone-room/. Duration: ~6 min on this Mac (Le Bourget from the e2e cache; the laps ~3 min, both pages
+// Shots `match-panel`, `lanes`, `seen`, `away`, `fpv-lap2`, `ranking` in remote-results/drone-room/. Duration: ~11 min on this Mac (Le Bourget from the e2e cache; the laps ~6 min, both pages
 // at once). Done when: the steps' checks said and none failed.
 afterAll(stopServer);
 
@@ -33,7 +33,8 @@ const FAKE = `(() => {
 })()`;
 
 // (the thumb, every 20 ms, once `on`: the trigger a PI holding the next gate's height; the right stick a PD to a point 5 m before the
-// gate along its way, then — within 2.5 m of it — to one 6 m past; a gate missed: back to its point before. Prototyped on the
+// gate along its way, then — within 2.5 m of it, and within 40 cm of its axis: Ben, from his lane 2 m aside, went for the gate 1 m off its
+// middle and leant on its post till his pack was flat — to one 6 m past; a gate missed: back to its point before. Prototyped on the
 // controller's own flight first: three laps, ~3 min, the misses recovered. Its gates the course's — drone/courses.ts)
 const THUMB = `(() => {
   const GATES = ${JSON.stringify(COURSE.gates)};
@@ -56,7 +57,7 @@ const THUMB = `(() => {
     const east = (G.lon - s.lon) * D * R * Math.cos(s.lat * D), north = (G.lat - s.lat) * D * R;
     const along = T.stage === 0 ? -5 : 6;
     const te = east + along * Math.sin(gh), tn = north + along * Math.cos(gh);
-    if (T.stage === 0 && Math.hypot(te, tn) < 2.5) T.stage = 1;
+    if (T.stage === 0 && Math.hypot(te, tn) < 2.5 && Math.abs(east * Math.cos(gh) - north * Math.sin(gh)) < 0.4) T.stage = 1;
     const v = __bh.camera.droneRun.flight.state.v, h = s.headingDeg * D;
     const fe = te * Math.sin(h) + tn * Math.cos(h), re = te * Math.cos(h) - tn * Math.sin(h);
     const fv = v[0] * Math.sin(h) + v[1] * Math.cos(h), rv = v[0] * Math.cos(h) - v[1] * Math.sin(h);
@@ -257,15 +258,19 @@ test.skipIf(!E2E)(
           await a.shot(`${OUT}/fpv-lap2.png`);
           await mount(a, "chase");
         }
-        if (Date.now() - t0 > 560_000) {
-          // (one run of seven, 11 Dec 2026: Ben's drone hovered, never through its start line — its place against gate 0 said)
+        // (neither through the start gate in a minute: said at once, not nine minutes on)
+        const waits = r.some((x) => x?.status === "wait") && Date.now() - t0 > 60_000;
+        if (waits || Date.now() - t0 > 560_000) {
           for (const p of [a, B])
             console.log(
               `  where: ${await p.js<string>(`(() => { const s = __bh.drone.state(); const G = ${JSON.stringify(COURSE.gates[0])}; const D = Math.PI / 180;
                 const e = (s.lon - G.lon) * D * 6371008.8 * Math.cos(G.lat * D), n = (s.lat - G.lat) * D * 6371008.8, h = G.hdg * D;
                 return \`from gate 0: \${(e * Math.sin(h) + n * Math.cos(h)).toFixed(1)} m along, \${(e * Math.cos(h) - n * Math.sin(h)).toFixed(1)} m across, \${(s.agl ?? 0).toFixed(1)} m up\`; })()`)}`,
             );
-          check(false, `the laps not done in 560 s: Ana ${JSON.stringify(r[0])}, Ben ${JSON.stringify(r[1])}`);
+          check(
+            false,
+            `${waits ? "not through the start gate in 60 s" : "the laps not done in 560 s"}: Ana ${JSON.stringify(r[0])}, Ben ${JSON.stringify(r[1])}`,
+          );
           break;
         }
         // (each 20 s: where each is — its gate, its height, its thumb's beats, its scene's time, its frames)

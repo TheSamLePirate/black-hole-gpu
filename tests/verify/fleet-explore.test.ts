@@ -397,7 +397,7 @@ describe("the air fleet, explored on the real controller", () => {
     const a = explore(spec(1));
     const b = explore(spec(1));
     expect([a.states, a.transitions, a.counterexamples.length]).toEqual([b.states, b.transitions, 0]);
-  }, 60_000);
+  }, 540_000);
 
   test("positive witness: a craft taken over without its automations cleared (as before V7) is caught (FLEET-3)", () => {
     // (the controller's clearing made inert on this one controller, as possess was before V7: switchVessel cleared them only when
@@ -420,5 +420,5 @@ describe("the air fleet, explored on the real controller", () => {
     } finally {
       teardownWorld(w.run);
     }
-  }, 60_000);
+  }, 540_000);
 });

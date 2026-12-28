@@ -61,5 +61,5 @@ describe("aircraft automations, explored on the real controller", () => {
     expect({ fresh, fixed }).toEqual({ fresh: [], fixed: [] });
     // (its time: in one process ≈ 544 to 775 s here among 8 workers, 801 to 2 087 s on the CI's runner — past this limit on
     // 27 Dec 2026, run 52132394882, nothing found. The limit is a guard against a hang, not a budget.)
-  }, 1_800_000);
+  }, 2_700_000);
 });

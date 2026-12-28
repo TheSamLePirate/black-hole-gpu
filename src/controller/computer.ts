@@ -1,5 +1,6 @@
 import { profileOf } from "../traffic/profile";
 import { damaged, damageRead, smokePoints } from "../game/damage";
+import { roomSmokes } from "./helinet";
 import { heliTaskSmoke } from "./helitask";
 import { poseOf } from "./wingmen";
 import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
@@ -1655,6 +1656,12 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
     const [p, mid, to] = m ? [ecefHere(m.p), ecefHere(m.mid), ecefHere(m.to)] : [];
     if (p && mid && to) src.push({ key: "heli-smoke", p, mid, to, kind: 11, str: 0.9 });
   }
+  // (the others' — controller/helinet.ts)
+  if (this.roomTasks.told.size)
+    for (const m of roomSmokes(this)) {
+      const [p, mid, to] = [ecefHere(m.p), ecefHere(m.mid), ecefHere(m.to)];
+      if (p && mid && to) src.push({ key: `heli-smoke-${m.slot}`, p, mid, to, kind: 11, str: 0.9 });
+    }
   // (the others' craft — docs/PLAN-RESEAU.md R1, controller/netcraft.ts —: their engines' trails, their
   // wingtips' threads and their vapour sheets, from where they are and how hard they pull, in this air)
   const NS = netFrame.ships;
@@ -1673,7 +1680,8 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
       const vis = o.state.vis;
       const speed = Math.hypot(...o.state.v);
       const key = `n${o.slot}`;
-      const e = engineTrail(vis.throttle, LA.air.rho, LA.air.T, LA.air.gas.R);
+      // (a Space Shuttle climbing on its stack: its smoke is the launch's own — controller/launchfx.ts)
+      const e = vis.shuttle?.tank ? 0 : engineTrail(vis.throttle, LA.air.rho, LA.air.T, LA.air.gas.R);
       if (e > 0) OV.jets.forEach((J, i) => J.main && src.push({ key: `${key}e${i}`, p: atO(lin(J.p, 1, J.d, 2)), kind: 0, str: e }));
       const tip = OV.wingtip;
       const cl = Math.abs(vis.cl);

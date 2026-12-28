@@ -34,6 +34,8 @@ export const SCENERY_RASTER_LOD: SceneryRasterLod = { nearM: 300, near: "ico320"
 /** Instances a list holds at most (four lists, 4 bytes each: 16 MiB). */
 export const SCENERY_RASTER_CAP = 1 << 20;
 const LISTS = 4;
+/** the mesh a list draws for the eye (sceneryRasterMeshes): the far crowns' fans after the four solids */
+const seenMesh = (list: number) => (list < 2 ? list : list + 2);
 /** the trees' and buildings' shadow map: its texels a side, its half-extent [m] (~0.9 m a texel) — trace.wgsl treeShadowAt */
 export const TREE_SHADOW_N = 2048;
 /** PLAN-J8 J8-8 lot (2): the near mesh cells' blocks — of vertices, of triangles (near-meshes.ts) */
@@ -46,7 +48,7 @@ export const TREE_SHADOW_HALF_M = 900;
 /** the map's depth half-range along the Sun [m] (renderer.treeShadowFrame) */
 export const TREE_SHADOW_DEPTH_M = 3000;
 
-// ---- the proxies (unit shapes; xyz and the part in w: 0 a round crown, 1 a cone, 2 the trunk)
+// ---- the proxies (unit shapes; xyz and the part in w: 0 a round crown, 1 a cone, 2 the trunk; 3 and 4 a far crown's fan, round, cone — crownFan)
 
 type Tri = [number, number, number][];
 /** an icosahedron (subdivided `levels` times), circumscribed about the unit sphere: every face outside it */
@@ -176,6 +178,17 @@ function prism(n: number): Tri {
   }
   return out;
 }
+/** a far crown's fans, turned to the eye by proxyOut (parts 3 and 4: its silhouette, not a solid about it): the round one's corner k of
+ *  `n` at the angle x on its disc, y its share of the radius (0: its front) — an octagon of the disc's own area —; the cone's, its apex
+ *  (y 0) and its base's corners at the angles x from the eye's bearing, two of them on its outline */
+function crownFan(n: number, share: number, front: number): Tri {
+  const out: Tri = [];
+  const at = (k: number): [number, number, number] => [(2 * Math.PI * (k + 0.5)) / n, share, 0];
+  for (let k = 0; k < n; k++) out.push([0, 0, front], at(k), at(k + 1));
+  return out;
+}
+/** the corners' reach of an n-gon of the unit disc's area */
+export const fanReach = (n: number) => Math.sqrt((2 * Math.PI) / (n * Math.sin((2 * Math.PI) / n)));
 function pack(parts: [Tri, number][]): Float32Array<ArrayBuffer> {
   const n = parts.reduce((s, [t]) => s + t.length, 0);
   const a = new Float32Array(n * 4);
@@ -187,7 +200,10 @@ function pack(parts: [Tri, number][]): Float32Array<ArrayBuffer> {
     }
   return a;
 }
-/** the four lists' proxies: near round (+ trunk), near cone (+ trunk), far round, far cone — at the detail asked */
+/** the four lists' proxies: near round (+ trunk), near cone (+ trunk), far round, far cone — at the detail asked; the two far ones
+ *  the Sun's (the shadow map cuts them to the crown), then the two the eye sees: fans of the crown's own outline (crownFan). 28 Dec
+ *  2026, PLAN-BEAUTE-BUDGET-CONSTANT B9: the octahedron, 1.9 × its crown's disc, hid the façade, the roof or the next tree behind its
+ *  margin, and shadeLite, its crown missed, drew the ground behind them all — a lozenge of lawn on a façade */
 export function sceneryRasterMeshes(lod: SceneryRasterLod = SCENERY_RASTER_LOD): Float32Array<ArrayBuffer>[] {
   const nearRound = lod.near === "ico320" ? icosphere(2) : lod.near === "ico80" ? icosphere(1) : icosphere(0);
   const farRound = lod.far === "ico20" ? icosphere(0) : octahedron();
@@ -202,6 +218,8 @@ export function sceneryRasterMeshes(lod: SceneryRasterLod = SCENERY_RASTER_LOD):
     ]),
     pack([[farRound, 0]]),
     pack([[pyramid(lod.far === "ico20" ? 6 : 4), 1]]),
+    pack([[crownFan(8, fanReach(8), 0.8), 3]]),
+    pack([[crownFan(6, 1.03, 0), 4]]),
   ];
 }
 
@@ -520,6 +538,19 @@ fn proxyOut(m: vec4f, k: u32, t: Tree) -> V {
   } else if (part == 1u) {
     none = none || !t.cone;
     p = t.c + vec3f(m.xy * t.r.x, m.z * t.r.y);
+  } else if (part == 3u) {
+    // (a far round crown's fan, in its unit frame: about the eye's direction — an ellipsoid's outline the sphere's there)
+    none = none || t.cone;
+    let d = normalize((sc.cam.xyz - t.c) / max(t.r, vec3f(1e-3)));
+    let a = normalize(select(vec3f(-d.y, d.x, 0.0), vec3f(1.0, 0.0, 0.0), dot(d.xy, d.xy) < 1e-6));
+    p = t.c + (d * m.z + (a * cos(m.x) + cross(d, a) * sin(m.x)) * m.y) * t.r;
+  } else if (part == 4u) {
+    // (a far cone's: its base's corners from the eye's bearing — its sides those of its outline, seen from any height)
+    none = none || !t.cone;
+    let e = sc.cam.xy - t.c.xy;
+    let b = select(vec2f(1.0, 0.0), normalize(e), dot(e, e) > 1e-6);
+    let c = vec2f(b.x * cos(m.x) - b.y * sin(m.x), b.x * sin(m.x) + b.y * cos(m.x));
+    p = t.c + vec3f(c * m.y * t.r.x, select(0.0, -t.r.y, m.y > 0.0));
   } else {
     none = none || !t.trunk;
     let lo = t.foot.z - 1.0;
@@ -528,7 +559,7 @@ fn proxyOut(m: vec4f, k: u32, t: Tree) -> V {
   // (V2e — F1: the crown swayed by the wind as forest.wgsl's forestCandidate sways it — the shading's own —, its foot fixed; its
   // motion since the frame before — the sway then, through the camera then — for the history, as the moving meshes'; the shadow
   // map's proxies — shadowVs — left still)
-  let crown = part < 2u;
+  let crown = part != 2u;
   let sw = select(vec2f(0.0), forestSway(t.foot, t.height, t.seed), crown && !none);
   let v = view(p + vec3f(sw, 0.0));
   // (the terrain's projection: infinite reversed-Z, its near plane)
@@ -2456,7 +2487,7 @@ export class SceneryRaster {
       this.meshes.push(b);
       this.meshCounts.push(m.length / 4);
     }
-    for (let l = 0; l < LISTS; l++) this.reset[l * 4] = this.meshCounts[l]!;
+    for (let l = 0; l < LISTS; l++) this.reset[l * 4] = this.meshCounts[seenMesh(l)]!;
     this.reset[LISTS * 4] = 36;
     // (the boxes in view, the bridges' parts in view: cullBoxes' counts)
     this.reset[(LISTS + 5) * 4] = 36;
@@ -2669,7 +2700,7 @@ export class SceneryRaster {
       if (this.debugSkip & 1) break;
       pass.setPipeline(this.drawPipes[l]!);
       pass.setBindGroup(0, this.drawBind);
-      pass.setVertexBuffer(0, this.meshes[l]!);
+      pass.setVertexBuffer(0, this.meshes[seenMesh(l)]!);
       pass.drawIndirect(this.draws, l * 16);
     }
     if (this.debugSkip & 2) return;

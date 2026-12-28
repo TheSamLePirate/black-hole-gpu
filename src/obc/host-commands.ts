@@ -14,7 +14,7 @@ import { openRouterKey, TEXT_MODEL } from "../ai/openrouter";
 import { parseOrders } from "../ai/offline-orders";
 import { runOrders } from "../ai/tars-agent";
 import type { Tool } from "../ai/agent";
-import { handleBhRpc } from "./bh-rpc";
+import { guestTools, handleBhRpc } from "./bh-rpc";
 import type { ObcHostAdapter } from "./bridge";
 import { isBlockedHost } from "../util/ip-guard";
 import type { ObcKernelTelemetry, ObcStatus, ObcWarmupState } from "./types";
@@ -569,7 +569,10 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
     const bh = getLiveBh();
     const tarsObj = bh?.tars as
       | {
-          agent?: { ask: (q: string, o?: { sentence?: (s: string) => void }) => Promise<string | null>; failure?: string | null };
+          agent?: {
+            ask: (q: string, o?: { sentence?: (s: string) => void; guest?: boolean }) => Promise<string | null>;
+            failure?: string | null;
+          };
           tools?: () => Tool[];
           spent?: () => number;
         }
@@ -609,6 +612,8 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
     if (tarsObj?.agent && openRouterKey.get()) {
       let streamed = false;
       const reply = await tarsObj.agent.ask(prompt, {
+        // (a program's words as well as the pilot's: what only he may ask is refused)
+        guest: true,
         sentence: (s) => {
           streamed = true;
           void writeOut(ctx.stdout, `${s} `);
@@ -622,7 +627,7 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
     }
 
     // 2. Offline direct order execution via TARS's own offline parser + 73 tools
-    const tools = tarsObj?.tools?.() ?? [];
+    const tools = guestTools(tarsObj?.tools?.() ?? []);
     const orders = parseOrders(prompt);
     if (orders.length > 0 && tools.length > 0) {
       const results = new Map<string, string>();

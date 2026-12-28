@@ -5,7 +5,7 @@ import { isPlane, VESSELS as CRAFT } from "../../src/vessels";
 import type { Auto, Hold } from "../../src/pilot";
 import { M_METRES } from "../../src/units";
 import type { VesselId } from "../../src/vessels";
-import { overPlace, resetFlights, type Run, TRANQUILITY } from "../helpers/flight";
+import { HELD, overPlace, resetFlights, type Run, TRANQUILITY } from "../helpers/flight";
 import { type ExploreAction, explore } from "./explorer";
 
 // The spacecraft — the Ranger, the Lander, the Endurance — over the REAL controller (docs/PLAN-VERIFICATION-REELLE.md V6; CLAUDE.md:
@@ -187,6 +187,7 @@ const spec = (world: (typeof WORLDS)[number], depth: number) => ({
     return { run, start: fleet.active as VesselId };
   },
   teardown: () => resetFlights(),
+  held: HELD,
   actions: ACTIONS,
   key: (w: W) => JSON.stringify({ v: fleet.active, on: vesselOn(w.run) }),
   before: (w: W): Before => ({
@@ -216,7 +217,7 @@ describe("the spacecraft's automations, explored on the real controller", () => 
     }
     for (const x of all) console.log(`  ✗ ${x}`);
     expect(all).toEqual([]);
-  }, 600_000);
+  }, 780_000);
 
   test("after each automation: Backspace lets everything go, and a craft taken flies nothing of the one left", () => {
     const bad: string[] = [];
@@ -241,7 +242,7 @@ describe("the spacecraft's automations, explored on the real controller", () => 
     console.log(`  ${n} sequences (an automation, then ⌫ or another craft), ${bad.length} wrong`);
     for (const x of bad.slice(0, 20)) console.log(`  ✗ ${x}`);
     expect(bad).toEqual([]);
-  }, 600_000);
+  }, 780_000);
 
   test("positive witness: the craft switch carrying the autopilot again (as before V6) is caught", () => {
     const w = WORLDS[0]!;

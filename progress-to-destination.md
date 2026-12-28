@@ -25,7 +25,22 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 20:51 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:47 UTC)
+
+**Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
+pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
+pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320, et l'École de chaque appareil ; suivent les dernières preuves (L6).
+Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
+catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; suivent la
+télémétrie, les écrans et les programmes de chaque appareil. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
+A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
+allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé. Reste : écouter
+les sons, mesurer le coût en images par seconde.
+
+**Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
+le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
+
+**[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Lumière du jour refaite (B11 à B13) : image plus claire, horizon et nuages sans voile rose, heure bleue. Villes : fenêtres visibles à plus d'un kilomètre, enduits par quartier, rues qui ne sont plus vertes, immeubles reposés au sol, arbres lointains ronds (B5, B9, B14). Rivages et postes de pilotage repris (B6, B7). Coût des passes et cadence en vol inchangés sur le mini ; un bruit existant plus visible de jour, dû à l'image plus claire. Autres prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). M1 Max à vérifier.
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -65,9 +80,9 @@ Ses rayons (la couronne) ne se voient plus qu'à l'éclipse. [Planche](docs/prog
 
 **Sol proche (28 déc., Mac mini M1)** — le sol au ras de l'horizon n'est plus en dalles et murets : ses sommets sont placés par un sinus exact. [Avant et après](docs/progress/sol-dalles-2026-12-28/avant-apres.jpg).
 
-**Forêt d'Edmunds (28 déc., Mac mini M1, non commité)** — voler au-dessus ne fige plus l'image : les arbres sont placés hors de l'image, et ce sont les mêmes. Pire image d'un vol : 161 → 89 ms. [Avant et après](docs/progress/edmunds-foret-worker-2026-12-28/avant-apres.jpg).
+**Forêt d'Edmunds (28 déc., Mac mini M1, branche `perf/calculs-cpu`)** — voler au-dessus ne fige plus l'image : les arbres sont placés hors de l'image, et ce sont les mêmes. Pire image d'un vol : 161 → 89 ms. [Avant et après](docs/progress/edmunds-foret-worker-2026-12-28/avant-apres.jpg).
 
-**Calculs de la Terre (28 déc., Mac mini M1, non commité)** — l'eau des tuiles se calcule sept fois plus vite à l'arrivée à Nice (5,2 → 0,7 s dans le worker des tuiles), à résultat identique. En vol, la cadence ne change pas.
+**Calculs de la Terre (28 déc., Mac mini M1, branche `perf/calculs-cpu`)** — l'eau des tuiles se calcule sept fois plus vite à l'arrivée à Nice (5,2 → 0,7 s dans le worker des tuiles), à résultat identique. En vol, la cadence ne change pas.
 
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
@@ -365,6 +380,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-28 21:45 UTC — Quatre calculs de la Terre allégés, à résultat identique (§8)
+
+- Contribution à la destination : préparation des données plus rapide (§8). Demande de Sam, après la forêt d'Edmunds.
+- Trouvé par le profil d'un vol à Nice, la page et ses workers : l'eau des tuiles prenait 5,2 s sur les 14,2 s de travail du worker des tuiles, dans la minute qui suit le placement.
+- Réalisé : `water-mask.ts` lit chaque segment sur ses seules lignes ; `roofs.ts` `apexDistance` ne recherche plus chaque pan dans une liste ; `bridge-notable.ts` `nearEndOf` calcule ses cosinus une fois ;
+  `physics.ts` `blackbodyXYZ` garde sa dernière température.
+- Preuves : `tests/earth-cpu-same.test.ts` et `tests/water-mask.test.ts` comparent au bit près avec l'ancien calcul, témoin compris. Hors du jeu, sur 500 vraies tuiles et 2 500 masques : 0 différence, 4,3 → 1,7 s, la pire 115 → 13 ms.
+  Dans le jeu, un passage par version : `waterMask` 5,2 → 0,7 s à l'arrivée, 0,56 → 0,33 s sur 20 s de vol. [Profils](docs/progress/terre-calculs-2026-12-28/nice.json).
+- Limites : aucun gain de cadence (929 et 927 images en 20 s). Le worker des tuiles entier passe de 14,2 à 6,9 s, mais l'eau n'en explique que 4,4 ; le reste peut venir de la charge de la machine. Temps jusqu'au monde complet non mesuré ; M1 Max et PC non plus. Mesures faites avant la fusion d'`origin/main`, non refaites depuis.
+- Suite : le fil principal n'a plus de gros poste isolé ; le HUD et l'encodage de l'image en sont les premiers.
+
 ### 2026-12-28 20:51 UTC — La forêt d'Edmunds placée hors de l'image ; le bruit du relief sans tableaux (§8, §19)
 
 - Contribution à la destination : régularité de l'image (§8) et préparation des données hors de l'image. Demande de Sam, après l'étude de Blood et du WebAssembly : le TypeScript corrigé donnait l'essentiel du gain.
@@ -375,16 +401,103 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites : le placement prend encore 48 à 74 ms dans le worker, contre 119 à 140 ms avant sur la page. La vue reste lourde pour le GPU de cette machine (81 ms par image) : cela n'a pas changé. La couche lointaine n'a pas été reconstruite pendant ces vols. M1 Max et PC non mesurés.
 - Suite : mesurer le planificateur de trajectoires, seul autre calcul long que le joueur attend.
 
-### 2026-12-28 21:45 UTC — Quatre calculs de la Terre allégés, à résultat identique (§8)
+### 2026-12-28 18:45 UTC — Vérifications plus rapides, lot 4 : les machines de la CI bien remplies
 
-- Contribution à la destination : préparation des données plus rapide (§8). Demande de Sam, après la forêt d'Edmunds.
-- Trouvé par le profil d'un vol à Nice, la page et ses workers : l'eau des tuiles prenait 5,2 s sur les 14,2 s de travail du worker des tuiles, dans la minute qui suit le placement.
-- Réalisé : `water-mask.ts` lit chaque segment sur ses seules lignes ; `roofs.ts` `apexDistance` ne recherche plus chaque pan dans une liste ; `bridge-notable.ts` `nearEndOf` calcule ses cosinus une fois ;
-  `physics.ts` `blackbodyXYZ` garde sa dernière température.
-- Preuves : `tests/earth-cpu-same.test.ts` et `tests/water-mask.test.ts` comparent au bit près avec l'ancien calcul, témoin compris. Hors du jeu, sur 500 vraies tuiles et 2 500 masques : 0 différence, 4,3 → 1,7 s, la pire 115 → 13 ms.
-  Dans le jeu, un passage par version : `waterMask` 5,2 → 0,7 s à l'arrivée, 0,56 → 0,33 s sur 20 s de vol. [Profils](docs/progress/terre-calculs-2026-12-28/nice.json).
-- Limites : aucun gain de cadence (929 et 927 images en 20 s). Le worker des tuiles entier passe de 14,2 à 6,9 s, mais l'eau n'en explique que 4,4 ; le reste peut venir de la charge de la machine. Temps jusqu'au monde complet non mesuré ; M1 Max et PC non plus.
-- Suite : le fil principal n'a plus de gros poste isolé ; le HUD et l'encodage de l'image en sont les premiers.
+- Contribution à la destination : moins d'attente entre un changement et sa mise en ligne, sans une preuve de moins.
+- Réalisé : `scripts/test-parts.ts` lance les fichiers du plus long au plus court (Bun les prenait par ordre alphabétique) et coupe treize fichiers longs par test ; un test
+  ajouté ou renommé reste toujours pris par le dernier lancement ; `flight-explore` pèse ses quatre processus ; `--learn` relit seul les durées des derniers runs verts.
+- Preuves : deux essais sur la CI, toute la suite et tous les explorateurs. Le premier rouge (run 52352942678 : le dernier test de `drone-explore` juge le parcours des premiers, qui
+  restent désormais avec lui), le second vert (52356681435). Les 77 explorations ont les mêmes états et transitions que le run « Proofs » 52349507368, où les fichiers sont entiers.
+- Mesuré, tous les explorateurs retenus : la machine la plus lente a mis 11 min 17 au second essai, où `drone-explore` était entier (636 s), contre 11 min 05 avant (run 52353370654) ;
+  la moyenne des huit, 7 min 47 contre 8 min 51. Ce fichier coupé, sur `main` (`eadcfca2d`) : « Proofs » 8 min 12 (run précédent : 10 min 51) ; du push au site en ligne, 8 min 58,
+  7 explorateurs retenus (10 min 29 au push `22429969c`, 3 retenus). Un seul run de chaque : les machines de la CI varient.
+- Suite : les instantanés du vol et du combat ; le tri des e2e attend l'avis de Sam.
+
+### 2026-12-28 17:30 UTC — Les bâtiments fluo : cause trouvée, corrigée (§7, §19)
+
+- Contribution : un défaut visible en vol dans toutes les villes, ouvert depuis le 3 décembre, disparaît, à la même cadence.
+- Réalisé : `near-meshes.ts` `recordCuts` et `placeOfRecord`. Les données d'un pan de bâtiment ne sont plus coupées entre deux blocs éloignés ; l'ombrage y lisait les coordonnées
+  d'un autre bâtiment comme une couleur. Mêmes fonctions pour les triangles, le miroir de l'eau, les teintes du SIG et la désignation d'un bâtiment.
+- Preuves (kerr-mini M1) : e2e `building-records`, nouveau, en échec sur l'ancien code (10 pans cassés, 7 fluo) et réussi sur le nouveau (0) ; de même à Paris (11, puis 0) et à
+  Luxembourg-Ville (5, puis 0). Test unitaire avec témoin. Vol de Toulouse refait, sans tache, 44,5 images/s. `gis-buildings` et `j8-near-cells` réussis. `luxembourg-ellx` est instable dans les deux versions
+  (nouveau code 1 réussite sur 4, ancien 2 sur 3) : il attend 60 s des orthophotos que le serveur du Luxembourg refuse par moments.
+- Limites : le film `studio-rv8` de Paris, où la tache avait été vue, n'est pas refilmé.
+- Suite : `main`, si Sam le demande.
+
+### 2026-12-28 17:10 UTC — Vérifications plus rapides, lots 3, 6 et 8 : trois explorateurs de plus, la mutation du changement, le journal des e2e
+
+- Contribution à la destination : la preuve reste au rythme du développement, et le premier poste de temps des sessions (e2e, films, mesures : 32 %) devient lisible.
+- Réalisé : instantanés pour `vessel`, `launchpad` et `shuttle-arm` ; `bun scripts/mutate.ts --base <rév>` juge les seuls mutants des lignes changées ; journal permanent des
+  verdicts e2e (`scripts/lib/e2e-journal.ts`, `bun scripts/e2e-verdicts.ts`) et liste de tri des 804 fichiers ([tri-e2e.md](docs/progress/verification/tri-e2e.md)) ; une durée écrite
+  dans les 35 mesures et films qui n'en avaient pas, exigée par une garde ; les e2e de `probes/` et `scripts/media/` ne s'annoncent plus « unknown ».
+- Preuves : empreintes des trois explorateurs identiques au rejeu intégral (mesuré) ; mutation par changement : témoin positif et négatif sur `soho` ; journal : `a11y` passé et
+  noté sur le M1 Max et sur kerr-mini, tests unitaires sur la vraie sortie de Bun. Non vérifié : `--each` depuis ce changement, le PC Windows (retiré).
+- Limites : `fleet` et `shuttle-dock` refusés (un état de module non nommé), le vol et le combat attendent ; les verdicts d'avant aujourd'hui viennent des conversations, sans commit.
+- Suite : lot 4, découper les tests les plus longs. Le tri des e2e attend l'avis de Sam.
+
+### 2026-12-28 17:00 UTC — Le chantier beauté en vol continu : même cadence, un bruit plus visible (§8, §19)
+
+- Contribution : la cadence du chantier jugée en vol réel, et non plus sur des vues fixes.
+- Réalisé : aucun changement de code. Huit vols de 70 s sur kerr-mini M1 (J0 et Toulouse à 300 m), 5a78f6f4b contre b799d8fda, A B B A ; scintillement de Paris figé, avec quatre variantes.
+- Preuves : cadence et GPU dans l'écart entre deux vols d'une même version ([mesures](docs/progress/reglages-machines/temps-image.md)). Scintillement moyen de 1,05 à 1,39 %, entièrement dû au
+  relèvement de jour de +0,8 EV (B11), qui éclaircit un bruit déjà présent ([mesures](docs/progress/reglages-machines/qualite-image.md)).
+- Limites : cadence non bornée et sans fenêtre, donc pas un jugement du palier. Échelle interne de 0,6 dans les deux versions. M1 Max et HDR non mesurés. Vu dans les deux versions : une tache vert
+  fluo en plein jour près de Blagnac, cause non établie. La sonde `city-flicker` compte un instrument du viseur dans sa bande.
+- Suite : scintillement reporté (décision de Sam), noté dans PROBLEMES-A-REGLER ; puis les bâtiments fluo.
+
+### 2026-12-28 16:20 UTC — La CI prouve à la place du Mac ; un plancher par domaine de mutation (§8, §19)
+
+- Contribution à la destination : un lot n'attend plus ses preuves sur le Mac, et la mise en ligne n'attend plus celles qu'il ne touche pas. Décisions de
+  Sam du jour ([PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md) §5) : D1, D2 et D4 oui, D3 (fumée e2e) et D5 (serveur 1) non.
+- Réalisé : `scripts/gate.ts` et le job « gate » de `pages.yml` ; le workflow « Proofs », tous les explorateurs sur `main` ; le pre-push ne demande plus
+  `check:impact`, il nomme les explorateurs que le site attendra et dit si le site, les preuves ou la mutation sont rouges ; `floors-mutation.json` et
+  `mutate.ts --fetch`, les scores de la nuit du 28 ramenés (38 domaines sur 39) ; dix jobs de mutation à la fois au plus.
+- Réparé : `orbiter` n'était plus jugé par le banc, et son ancien score passait pour celui de la nuit.
+- Preuves : `tests/gate.test.ts`, `tests/mutate.test.ts`, `tests/pre-push.test.ts` ; `orbiter-explore` à la profondeur 2, 25 sur 25.
+- Limites : les nouveaux workflows ne se vérifient qu'une fois poussés. Aucune mutation relancée : le plancher d'`orbiter` (83,7 %) est celui du 27 déc.
+- Suite : lots 3, 4, 6 et 8 du plan.
+
+### 2026-12-28 16:10 UTC — Des vérifications plus rapides, `main` réparé (§8, §19)
+
+- Contribution à la destination : les preuves restent entières et coûtent moins de temps ; un défaut est vu avant le push plutôt que 20 min après. À
+  la demande de Sam. Le constat chiffré, les causes et la suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
+- Réalisé, lot 1 (`5a78f6f4b`) : `main` était rouge depuis 14:10 UTC (un `await` au niveau d'un module, vert seul, rouge sous `--parallel`), réparé, et
+  une garde l'interdit. `scripts/push-tests.ts` passe les gardes et les tests proches du changement dans le mode de la CI. Accélérés : budgets des
+  noyaux, poids du dépôt, shaders inchangés, `tsc`. La CI a une étape par contrôle.
+- Réalisé, lot 2 : `tests/verify/snapshot.ts`, les explorateurs peuvent remettre leur monde en place au lieu de le refaire ; activé pour
+  `orbiter-explore` seulement. Le hook dit si `main` est déjà rouge.
+- Preuves : mesuré (M1 Max) — le hook à chaud 79 → 26 s, tests compris ; `kernel-budget` 93,5 → 5,6 s, mêmes 299 tests. Rejoué sur l'historique : 41 des
+  93 runs qui ont introduit un test rouge auraient été arrêtés. `orbiter-explore` à sa vraie profondeur : 106 400 transitions, empreinte
+  identique au rejeu intégral, l'espace le plus long 574 → 134 s. Témoins positif et négatif :
+  `tests/verify-snapshot.test.ts`, `tests/push-tests.test.ts`, et le défaut du jour remis en place, refusé. `check:explore` complet : 44 fichiers, 286 tests, 0 échec (14 min).
+  Le serveur 1 essayé pour ces calculs, à la question de Sam : une machine de CI sur huit, 99 °C en charge (§5 du plan, D5).
+- Limites : le vol, le combat et l'amarrage gardent le rejeu, leur état de module n'est pas encore nommé. Aucun e2e ni aucune mutation
+  lancés dans ce lot. Le gain sur la durée de la CI se lira sur ses prochains runs.
+- Suite : lots 3 à 8 du plan ; cinq décisions attendent Sam (§5 du plan).
+
+
+### 2026-12-28 15:40 UTC — « Beauté à budget constant » intégrée à `main` (§8, §19)
+
+- Contribution : les quatre séries du [plan](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md) rejoignent les tons, les matériaux et le Soleil rond d'`agx-materiaux`.
+- Réalisé : fusion d'`origin/main` (jusqu'à 5a78f6f4b) dans `beaute-budget-constant`. Conflits dans la documentation et les relevés seulement ; annexe du pipeline régénérée,
+  journal remis dans l'ordre des dates, explorateur `keys-explore` refait sur le code fusionné.
+- Preuves (kerr-mini M1, code fusionné) : `bun run check`, 6 059 tests unitaires (cinq rouges au premier passage : deux attendaient encore la recette 5 des cellules, corrigés ici ; trois venaient de `main`, corrigés par 5a78f6f4b ; les cinq repassés verts), e2e `beauty-views` (trois vues), `sun-disc`, `buildings`, `cockpit-labels` réussis.
+- Limites : coût des passes non comparé de nouveau après la fusion. Vol continu, M1 Max et HDR toujours à faire. `luxembourg` échoue à l'étape de l'hiver, comme avant ce chantier.
+- Suite : un vol continu mesuré sur les deux machines.
+
+### 2026-12-28 15:00 UTC — Façades, rivages, postes, silhouettes, couleurs de la photo (B5, B6, B7, B9, B14, §§7, 8 et 19)
+
+- Contribution : des villes et des côtes nettement plus lisibles à basse altitude, sans passe, texture ni liaison nouvelle. Le couchant doré est gardé (choix de Sam).
+- Réalisé : façades filtrées au lieu d'être effacées au loin (`trace.wgsl` `buildingLook`) et enduits par quartier (`roofs.ts`) ; couleurs de l'orthophoto calées sur les seuls
+  feuillages (`tile-decode.ts`) ; bâtiments proches reposés quand le relief se précise (`near-meshes.ts` `settle`) ; fond marin lu dans la photo (`seaShade`) ; creux et usure
+  des quatre postes (`ship.wgsl`) ; arbres lointains au contour de leur houppier (`scenery-raster.ts`), ce qui ferme la partie « losanges » de `KLAX-ARBRES-HERBE`.
+- Preuves (kerr-mini M1) : [planche](docs/progress/beaute-budget-constant/facades-rivages-postes-2026-12-28.jpg), `beauty-views` et `beauty-cockpits`, 120 shaders sur 120, 379 tests unitaires. `check:impact` : aucun explorateur ne garde ces fichiers.
+  Coût mesuré sur cinq vues, au niveau de la référence. E2E réussis : `buildings`, `j8-near-cells`, `city-shadows`, `cockpit-labels`, `forest-impostors`. `ortho` a échoué une fois
+  (niveau 16 au lieu de 17, 1 636 tuiles à télécharger) puis réussi. `luxembourg` échoue à l'étape de l'hiver (« Timeout waiting for forest-summer », 23 orthophotos en attente),
+  **à l'identique sur ec51421ce** : non lié à ce lot, non corrigé.
+- Limites : les cellules de bâtiments préparées sont refaites une fois (`MESH_RECIPE` 6), zones hors ligne comprises, durée non mesurée. Décodage d'une orthophoto 20 % plus long, dans son worker.
+  États-Unis non repris. Effet modeste dans la navette et les hélicoptères. Non vu : M1 Max, HDR, vol continu, pluie, KLAX.
+- Suite : un vol continu mesuré sur les deux machines, puis la fusion d'`agx-materiaux` si Sam la demande.
 
 ### 2026-12-28 12:44 UTC — `agx-materiaux` intégrée à `main` : tons, matériaux, Soleil rond, sol lisse (§8, §19)
 
@@ -461,6 +574,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites / transitions restantes : le pas de tir est à 50 images/s à froid, 30 une fois la puce vraiment chaude ; la navette et le pas n'y pèsent que 2,2 ms sur 25,4, le décor
   5,7, le sol et la mer l'essentiel : c'est le chantier du sol (§8), pas celui de la navette. kerr-mini non remesuré (la règle ne vaut que pour une limite à 60).
 
+### 2026-12-28 00:06 UTC — La lumière du jour : exposition, ozone, balance des blancs (B11 à B13, §§7, 8 et 19)
+
+- Contribution : une image de jour lumineuse et juste, sans passe, texture ni liaison nouvelle.
+- Réalisé : +0,8 EV de jour sous « AgX punchy », +0,5 en HDR (`space-eye.ts` `dayRaise`) ; ozone en couche de 10 à 40 km et coefficients de l'air tirés du spectre
+  (`earth-air.ts`, `trace.wgsl`) ; balance D55 à 60 % du profil Caméra (`display.wgsl`). Essayé et retiré : aérosols colorés, sans effet visible.
+- Preuves (kerr-mini M1) : [planche](docs/progress/beaute-budget-constant/lumiere-du-jour-2026-12-28.jpg), sonde `day-exposure` 8 vues sur 8, `twilight-sky` (×0,99 de la référence à −6,6°)
+  et `air-tlut-read` réussis, 120 shaders sur 120, test spectral, budgets des noyaux. A B B A : aucune passe ne se sépare du bruit, 1 à 2 % non exclus.
+- Limites : non vu sur M1 Max, en HDR, en vol continu ni sous la pluie. Les seuils de luminance des anciens e2e de jour n'ont pas été repassés.
+- Suite : le choix de Sam sur le couchant (doré comme le calcul, ou plus orange), puis un vol mesuré sur les deux machines.
+
 ### 2026-12-28 00:05 UTC — F-35 : le puits de la soufflante ne sort plus du fuselage ; plan navette et hélicoptères terminé (§19)
 
 - Contribution à la destination : des appareils justes de près (§19).
@@ -510,6 +633,28 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites / transitions restantes : vus d'orbite la nuit, les petits nuages font un grain gris (`docs/PROBLEMES-A-REGLER.md`) ; elle se pose sur la première piste possible.
 - Suite : les domaines de mutation encore sous 90 % (appareils, combat, salons).
 
+### 2026-12-27 22:15 UTC — B3, B4, B8, B10 en prototype ; B2 essayé et retiré (§§7, 8 et 19)
+
+- Contribution : une image plus riche avec les mêmes passes, les mêmes lectures de texture et les mêmes formats GPU.
+- Réalisé : sol (`groundDetail`, trois échelles différenciées, pentes tournées avec leur motif, bouclage à 4 096 m) ; volumes de cumulus et d'enclumes (`noise3d.ts`,
+  bourgeons secondaires, même base) ; fenêtres de nuit groupées par logement ou bureau (`buildingLook`) ; atlas des arbres filtrés en normales cartésiennes prémultipliées.
+  B2 (vernis de l'A320) retiré : effet trop discret pour 0,27 à 0,55 ms de plus.
+- Preuves (kerr-mini M1) : 329 tests unitaires des fichiers touchés, tsc, Biome, 120 shaders sur 120, inventaire du pipeline. E2E `j9-reference` (Maures, 34 contrôles),
+  `tree-impostors`, `detail-scans`, `cloud-forms` (quatre vues, avant et après) réussis.
+- Limites : une seule paire par vue, aucun gain ni perte de cadence établi. Passe des nuages 7,49 → 7,85 ms (tours), 4,40 → 3,91 (nappe), 5,38 → 5,06 (dedans), 6,41 → 6,47 (couchant) ;
+  leur carte d'ombre 2,78 → 4,51 ms sur les tours, à refaire. Effet visible mais modéré sur les nuages, à peine perceptible sur la forêt vue du sol.
+- Suite : l'exposition de jour (B11), dont l'effet attendu sur toute l'image est plus grand, puis les A/B alternés.
+
+### 2026-12-27 21:46 UTC — B1, visibilité du ciel dans la couronne (§§7, 8 et 19)
+
+- Prototype sur 02845d3e0. `scripts/tree-sky.ts` et `build-tree-assets.ts` préparent les douze modèles et leurs deux niveaux,
+  dont `tree-model.ts` partage la teinte avec les imposteurs. Format GPU inchangé. Ancien binaire remplacé sur la branche.
+- Premier témoin en défaut sur les palmiers, corrigé en recentrant les deux groupes de feuilles. Huit tests unitaires
+  (modèles et assets), génération identique octet par octet. Sur le mini M1 le 27 déc., `j9-models` (214335)
+  et `tree-impostors` (214153) en référence, puis les deux (214501) après correction, réussis. Effet discret sur le feuillu isolé.
+- [Plan B1](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md) : vérifier la lisière en vol et le coût total, y compris le chargement
+  de la table embarquée. Aucun vol, A/A de cadence, essai sur M1 Max ni suite complète. Aucun gain de performance établi.
+
 ### 2026-12-27 21:45 UTC — Le bras et Hubble : la main dégagée avant tout mouvement ; la CI de N35 réparée (§7, §19)
 
 - Contribution à la destination : une mécanique qui tient quand le joueur et le programme se passent la main (§19) ; `main` déployable.
@@ -522,6 +667,12 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : `tests/shuttle-auto.test.ts` (le passage de main rejoué), `tests/shuttle-auto-stages.test.ts`, `shuttle-arm-explore` ; e2e `shuttle-auto` 3 sur 3 (M1 Max), les
   jets vus sur l'image.
 - Suite : les domaines de mutation encore sous 90 % (appareils, combat, salons).
+
+### 2026-12-27 21:40 UTC — Beauté à budget constant (§§8 et 19)
+
+- Documenté sur la base de `66c4c6487` dans le [plan](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md) et la carte des docs. Dix pistes, scènes de contrôle et critères de livraison.
+- Aucun changement du rendu, aucun test, E2E ou benchmark. Qualité et coût restent à établir. Suite proposée, vérifier les lecteurs des attributs des arbres avant le prototype B1.
+
 
 ### 2026-12-27 21:22 UTC — AgX raccordé dans le jeu ; piste qui renvoie les phares, reflets, creux et métaux (§8, §19)
 
@@ -23621,3 +23772,195 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
     - Pré-filtrage rapide `edmundsMacro` avant `edmundsSample` sur les impostors lointains + couronnes élargies (`20–30 m`) et plafond 3D porté à `12 000` instances.
 - **Preuves mesurées** (M1 Max WebGPU, `edmunds-perf-clouds.e2e.test.ts`, `20261214-165904-MacBook-Pro-de-olivier`) :
   - `check-wgsl` **101/101**, E2E **2/2 PASS (17 assertions, 0 erreur GPU)** : montée surface → 21,1 km à **13,4 ms moy (~75 fps)** / max **92,3 ms**, croisière 2 km (4 849 m) à **12,0 ms moy (~83 fps)** / max **82,7 ms**, sliders en direct `1 427 → 12 000` arbres 3D + `12 000` impostors.
+
+
+### 2026-12-28 16:58 UTC — Crew, tous les appareils, L1 : chaque appareil a sa console (`feat/crew-tous-appareils`, §19)
+
+- **Contribution à la destination** : l'expérience complète (§19), la console équipage juste pour chaque appareil du jeu, demandée
+  par Sam le 28 décembre (« toutes les fonctionnalités pour tous les appareils, tous les modes de vol »).
+- **Réalisé** ([plan](docs/PLAN-CREW-TOUS-APPAREILS.md), [référence](docs/CREW.md)) :
+  - une table unique, [src/crew/craft-table.ts](src/crew/craft-table.ts) : la sorte de console, les vues et les tuiles de chaque
+    appareil ; un appareil sans sa ligne ne compile pas ; deux consoles nouvelles, hélicoptère et drone ;
+  - le panneau d'ordres est celui de l'appareil ([src/crew/panel.ts](src/crew/panel.ts)) : la navette en montée n'a plus celui du
+    F-35, un avion au sol n'a plus l'ordinateur d'un vaisseau ;
+  - des mesures justes : la vitesse d'un hélicoptère (427 m/s affichés pour 45), l'altitude au-dessus de la mer, la vitesse au sol
+    d'un vaisseau posé, la trajectoire d'un hélicoptère (un « IMPACT » à 12 s venait de sa chute libre) ;
+  - les alarmes du HUD du pilote, dans la langue de la console ; plus de « PULL UP » pour un appareil posé sur ses patins ;
+  - les machines d'un hélicoptère (rotor, couple, turbines, huiles, hydraulique, électricité, treuil), nouvelle vue Systèmes ;
+  - les treize pannes sont ordonnables (sept, celles de la navette, étaient montrées mais refusées) ; six outils du jeu ouverts en plus.
+- **État de preuve** : vérifié sur les vrais contrôleurs ([tests/crew-coverage.test.ts](tests/crew-coverage.test.ts), témoins
+  positif et négatif) et par l'e2e réel `crew-all-craft` (680c15c3a, MacBook Pro M1 Max, 28 déc. 17:21 UTC :
+  5 tests sur 5, 20 vérifications ; H145 à 45,0 m/s chez le pilote et 45 sur la tablette, un moteur perdu annoncé en ambre, EC130, drone,
+  F-35 au sol, la check-list de la navette menée jusqu'à la pompe B, tablette et téléphone ; captures regardées).
+- **Limites** : un hélicoptère et un drone n'ont pas encore leurs panneaux d'ordres (L2, L4), la navette n'a pas ses vues de
+  lancement ni de rentrée (L3) ; à pied et en spectateur, rien n'est envoyé (L4). Coût en images par seconde non mesuré : l'instantané
+  gagne environ 1 Ko à 4 Hz sur un hélicoptère.
+- **Suite** : L2, les ordres et les vues des hélicoptères.
+
+### 2026-12-28 17:20 UTC — Ordinateur de bord Linux (OBC-22) : Unkernel 0.3.0, disque en OPFS, droits de l'invité resserrés (`feat/unkernel-0.3`)
+
+- **Contribution à la destination** (§18 bibliothèques, §19 expérience) : la dépendance à jour, 0,93 Mo de code en moins dans le paquet que chaque joueur charge (13,10 → 12,17 Mo, minifié), un disque du joueur qui ne se perd pas.
+- **Réalisé** :
+  - `unkernel` 0.2.0 → `0.3.0-261211-8c60aa6` (Linux 7.3.8), la dernière publiée ; images Alpine et Debian de la même release, tailles et SHA-256 dans [assets/obc/distros.json](assets/obc/distros.json).
+  - Le SDK et le terminal sortent du paquet principal : `obc/kernel.js` et `obc/term.js`, chargés à l'ouverture ([src/obc/load-kernel.ts](src/obc/load-kernel.ts)).
+  - Disque du joueur gardé en OPFS : copié une fois depuis IndexedDB, l'ancienne copie effacée au deuxième démarrage réussi ; un seul onglet l'écrit ([src/obc/disk-plan.ts](src/obc/disk-plan.ts), [src/obc/disk.ts](src/obc/disk.ts)). Taille et mémoire d'échange au choix.
+  - Suspendre puis reprendre garde les programmes des terminaux. À 2 048 Mio sur une page non isolée, l'instantané ne pouvait pas être transmis et la machine repartait de zéro : 2 032 Mio désormais.
+  - Le code invité ne peut plus changer sa propre machine, ni appeler ce que TARS réserve au pilote ([src/obc/bh-rpc.ts](src/obc/bh-rpc.ts) `guestRefusal`).
+- **Preuves** (M1 Max, `obc-disk` 4/4 en 62 s, 45 assertions) : le vrai disque d'un joueur de la 0.2.0 retrouvé entier et déplacé ; second onglet en mémoire, disque intact ; terminal repris ; 4 processeurs et `zram`. Le grand e2e `obc` passe aussi (8/8, 170 vérifications, 1 169 s sur un Mac partagé) : Alpine et Debian, paquets installés par le réseau, `/dev/fb0`, postes du Ranger, du F-35 et de l'A320. Retour à la 0.2.0 essayé avec son vrai code : le disque déplacé est refusé, laissé entier, et retrouvé par la 0.3.0.
+- **Limites** : aucun gain de vitesse n'est affirmé (machine partagée par trois sessions, non mesuré). Son de l'invité non vérifié à l'oreille.
+- **Suite** : OBC-23, la télémétrie et les ordres propres à chaque appareil ([PLAN-LINUX-OBC §8](docs/PLAN-LINUX-OBC.md)).
+
+### 2026-12-28 18:46 UTC — Envoi des tests au Mac mini : un seul arbre à la fois, et vérifié
+
+- **Contribution à la destination** : des preuves qui portent sur le code qu'elles disent prouver.
+- **Réalisé** : trois sessions envoyaient en même temps ; le verrou, un dossier signé un instant après sa création, était cru abandonné et effacé. Un e2e a tourné sur le code d'une
+  autre branche, un autre a montré une page blanche (vue par Sam). Le verrou est maintenant tenu par le noyau ([held-lock.ts](scripts/lib/held-lock.ts)), et la copie du run est comparée à l'arbre
+  envoyé avant d'être jouée ([manifest.ts](scripts/lib/manifest.ts)) ; un écart fait refaire l'envoi.
+- **Preuves** : [remote-send.test.ts](tests/remote-send.test.ts) (neuf processus dont un tué en tenant le verrou ; un fichier absent, une autre version, vus ; le même arbre, rien) ; un envoi réel au mini.
+- **Limites** : la comparaison porte sur la présence et la taille, pas sur le contenu. Le PC Windows, retiré, ne l'a pas.
+
+### 2026-12-28 19:00 UTC — Ordinateur de bord Linux : des droits de trop retirés (`fix/obc-droits`)
+
+- **Contribution à la destination** (§19 expérience complète) : jouer à plusieurs et installer un programme dans le Linux du jeu sans donner la main sur ce qui est au joueur.
+- **Réalisé** :
+  - par Crew (`cfg.obc`) et le canal `kerr-obc`, seulement les programmes du catalogue ; avant, jusqu'à 32 caractères de commande libre dans la machine du pilote ;
+  - le code invité n'atteint plus, par aucun objet, la mémoire de TARS, le réseau, les sources ni les parties sauvegardées ; il n'écrit plus les réglages de TARS et du réseau, n'ouvre et ne quitte plus une salle ([src/obc/bh-rpc.ts](src/obc/bh-rpc.ts) `PILOT_ONLY`) ;
+  - TARS, après avoir lu un texte venu d'ailleurs (une salle, une carte), ne lance plus de commande du shell ;
+  - page isolée sur GitHub Pages : Chrome refusait tous ses workers, l'en-tête est ajouté à leurs scripts ([src/sw.ts](src/sw.ts)).
+- **Preuves** : [tests/obc-guard.test.ts](tests/obc-guard.test.ts) avec les vrais outils du jeu, chaque outil gardé doit y avoir sa ligne ; six de ses tests échouent sur le code d'avant ; e2e sur le M1 Max : `coi-workers` 3/3, témoin compris, `obc-disk` 4/4 (45 vérifications), `obc` 8/8 (170 vérifications).
+- **Limites** : l'invité peut encore changer les autres réglages du jeu et piloter l'appareil du joueur, c'est voulu ; l'arrêt de ses ordres par ⌫ arrive avec OBC-23.
+- **Suite** : OBC-23 à OBC-26.
+
+### 2026-12-28 18:35 UTC — Crew, tous les appareils, L2 : les hélicoptères se travaillent depuis la console (`feat/crew-tous-appareils`, §19)
+
+- **Contribution à la destination** : l'expérience complète (§19) ; un treuilliste ou un copilote fait tout ce que la roue et TARS font,
+  sauf le manche et le levier.
+- **Réalisé** ([plan](docs/PLAN-CREW-TOUS-APPAREILS.md), [référence](docs/CREW.md)) :
+  - dix-sept ordres d'hélicoptère ([src/net/crewcmd-heli.ts](src/net/crewcmd-heli.ts)) : voler tout seul, pilote automatique axe par axe, aide,
+    protections, treuil, crochet, projecteur, portes, flotteurs, turbines, feu, chaque interrupteur, secours et leçons ; un point touché
+    sur la carte : y aller, s'y poser, tourner autour ;
+  - un ordre n'est « ✓ » que si l'hélicoptère le fait vraiment ([src/ui/crew-exec-heli.ts](src/ui/crew-exec-heli.ts)) ; sinon, la raison du
+    jeu, dans la langue de la console ;
+  - une vue nouvelle, Stationnaire : dérive au sol, charge vue de dessus et de profil, câble ;
+  - ce qui ne sert qu'à un appareil est chargé avec lui ([src/crew/craft/index.ts](src/crew/craft/index.ts), `--splitting` dans
+    `scripts/build-pages.ts`), gardé d'avance au repos ; une part absente est dite, avec un bouton ; le plafond du départ (440 000 octets)
+    n'est pas relevé ;
+  - vus sur les captures et corrigés : une alarme ne déplace plus la colonne des vues, une seule boîte ouverte à la fois et au-dessus du
+    panneau, le refus d'armer d'un drone en mots, les distances entre planètes en unités astronomiques, l'avis d'un téléphone sous la vue.
+- **État de preuve** : vérifié sur le vrai contrôleur (`tests/crew-heli.test.ts`, témoin compris) ; e2e réels `crew-heli` (5 sur 5, vrais
+  boutons, tablette et téléphone) et `crew-parts` (3 sur 3 : racine et sous-dossier avec les en-têtes du site, réseau coupé, site mis à
+  jour pendant qu'une tablette est ouverte), MacBook Pro M1 Max, commit a321eef23 ; captures regardées.
+- **Limites** : coût en images par seconde non mesuré ; pas essayé sur un iPad ni un vrai téléphone.
+- **Suite** : L3, la navette.
+
+### 2026-12-28 18:37 UTC — Crew : un appui, un ordre, même sur une page lente (`fix/crew-press`)
+
+- **Contribution à la destination** (§19 expérience, réponse des commandes) : deux défauts d'une tablette lente corrigés, présents depuis
+  CK2 et CK3 (2 déc.), vus par `crew-fcu-plan` et `crew-ecam-fire` sur kerr-mini.
+- **Réalisé** ([src/crew/press.ts](src/crew/press.ts)) :
+  - la console ne se redessine plus sous le doigt : le bouton « FAIRE » de l'ECAM était remplacé pendant l'appui, et l'ordre perdu ;
+  - un bouton tenu répète après 0,4 s, et une répétition en retard laisse d'abord lire le relâchement : trois crans d'altitude en
+    faisaient quatre ;
+  - le banc ([tests/e2e/lib/crew.ts](tests/e2e/lib/crew.ts)) n'accepte plus la réponse de l'ordre d'avant pour celle d'un appui perdu.
+- **État de preuve** : [tests/crew-press.test.ts](tests/crew-press.test.ts), 4 tests ; l'ancien comportement remis, deux échouent.
+
+### 2026-12-28 19:15 UTC — En salle, la navette vue comme elle est, et son lancement (A1, A2, `feat/reseau-appareils`, §19)
+
+- **Contribution à la destination** : l'expérience complète à plusieurs (§19), demandée par Sam le 28 décembre (« assure toi que tout fonctionne bien avec le réseau […] AAA »).
+- **Réalisé** ([plan et matrice](docs/PLAN-RESEAU-APPAREILS.md), [référence](docs/NETWORK.md)) :
+  - la navette d'un autre joueur a sa soute, son train, ses gouvernes, son parachute, son bras et ce qu'il tient ; chaque moteur a sa flamme (une poussée orbitale allumait aussi les trois moteurs
+    principaux et les boosters) ; l'échantillon reste à 104 octets et à la version 2 du protocole ([src/shuttle/shown.ts](src/shuttle/shown.ts)) ;
+  - deux navettes ne se tiennent plus sur le même pas : la dernière arrivée passe sur l'autre ; tours, compte à rebours dans l'étiquette, eau, moteurs, fumée, son et largages d'un lancement se voient
+    chez les autres ([src/controller/padroom.ts](src/controller/padroom.ts)) ;
+  - « à côté » d'une navette sur son pas mène au pied du pas ; pendant la montée, un refus qui dit pourquoi ; soute fermée, son port d'amarrage est fermé ;
+  - un second joueur pour les e2e sans second Chrome : le vrai contrôleur et la vraie session réseau, volés par Bun ([tests/e2e/lib/peer.ts](tests/e2e/lib/peer.ts)).
+- **Preuves** : explorateur `room-pads-explore` (invariants RPAD-1 à 6, 27 états ; domaine de mutation `padroom`, 23 mutants vus sur 23) ; tests du protocole, page ancienne et page nouvelle dans les
+  deux sens ; e2e sur kerr-mini le 28 décembre : `net-launch` 5/5, `net-shuttle` 4/4, `net-dock` 6/6, `net-space` 3/3, `net-flight` 6/6, captures regardées.
+- **Limites** : le son d'un lancement est prouvé allumé et au bon instant, pas écouté à l'oreille ; coût en images par seconde non mesuré ; `proto.ts` est dans l'image du serveur de salles, sa mise en
+  ligne le redéploie et coupe un instant les salles ouvertes.
+- **Suite** : A3 et A4, les hélicoptères vus de nuit, entendus, et leur sauvetage vu par la salle.
+
+### 2026-12-28 20:55 UTC — En salle, un joueur placé ailleurs y apparaît au lieu d'y glisser (`fix/drone-room`, §19)
+
+- **Contribution à la destination** (§19 expérience complète) : ce que les autres voient est ce qui s'est passé.
+- **Réalisé** : un joueur qui prend un autre appareil, ou qui se place à moins d'un kilomètre, était vu glisser d'un endroit à l'autre (jusqu'à
+  70 m en une fraction de seconde) ; il reste maintenant à sa place, puis se tient à la nouvelle ([src/net/remote.ts](src/net/remote.ts)
+  `placed`). Le défaut est antérieur à A1 et A2.
+- **Trouvé avec** : l'e2e `drone-room`, rouge sur les deux Mac. Son second échec, inexpliqué depuis le 11 décembre, venait du pilote de test,
+  appuyé contre le montant de la première porte ; il se met maintenant dans l'axe avant de la passer.
+- **Preuves** : [tests/net-core.test.ts](tests/net-core.test.ts) et [tests/dronesim-net.test.ts](tests/dronesim-net.test.ts), qui échouent avec
+  l'ancienne règle comme avec une règle trop large ; mutation `dronenet` 68 sur 68 (65 sur 68 avant : les tests de l'hélicoptère et de la
+  navette manquaient au domaine) ; `drone-room` 1/1 sur le M1 Max, trois tours chacun, résultats confirmés ; `check:tests` et
+  `check:proofs` verts.
+- **Limites** : pas rejoué sur kerr-mini avec le correctif. Constaté au passage, non corrigé : manette à zéro, un drone appuyé contre un
+  montant y reste collé à 2 m du sol.
+- **Suite** : aucune.
+
+### 2026-12-28 20:36 UTC — Réseau : la navette et les hélicoptères au complet dans une salle, A3 à A6 (`feat/reseau-a3a4`)
+
+- **Contribution à la destination** (§19 expérience complète) : jouer à plusieurs avec chaque appareil comme avec le F-35 ou le Ranger.
+- **Réalisé** ([plan et matrice](docs/PLAN-RESEAU-APPAREILS.md), [référence](docs/NETWORK.fr.md)) :
+  - A3 : le rotor d'un autre s'entend à sa place, à moins de 4 km ; ses feux et son projecteur se voient ; chaque appareil a sa propre
+    surface radar ([src/controller/netlamps.ts](src/controller/netlamps.ts)) ;
+  - A4 : le secours d'un joueur est vu de toute la salle, la personne, le radeau, la fumée, la lampe et l'aire ; il est redit à un
+    arrivant ([src/controller/helinet.ts](src/controller/helinet.ts)) ;
+  - A5 : la patrouille d'hélicoptères ([src/controller/heliform.ts](src/controller/heliform.ts)), l'appareil suivi montré avec sa soute, son
+    bras, sa charge et ses feux, la navette passée à un autre avec ses systèmes, « à côté » et « revenir » pour l'hélicoptère et le drone ;
+  - A6 : les exercices d'hélicoptère et l'atterrissage de la navette proposés à la salle et classés, la mission à deux « Une visite à la
+    navette ».
+- **Défauts trouvés par les e2e et corrigés** : la page a sa propre copie du protocole (`net.js`) et n'y voyait pas les blocs visuels, un test
+  la construit désormais ([tests/net-module.test.ts](tests/net-module.test.ts)) ; la lampe du secours ne clignotait pas aux dates d'avant l'heure
+  zéro ; un hélicoptère qui prenait sa place freinait d'abord ; l'aide à l'amarrage du vaisseau quitté restait affichée dans un hélicoptère
+  (RHELI-6) ; le bilan de la mission à deux était remplacé par celui du rôle. L'explorateur a trouvé une patrouille acceptée pendant qu'on
+  suivait la vue d'un autre : refusée.
+- **État de preuve** : e2e réels sur le M1 Max, captures regardées : `net-heli` 4/4, `net-follow` 3/3, `net-modes` 4/4, `net-shuttle` 4/4,
+  `net-launch` 5/5 ; sur kerr-mini : `net-heli` 4/4, `net-follow` 3/3, `net-modes` 4/4 ; `room-heli-explore` 26 états, 0 cause, RHELI-1 à 6 avec leurs témoins ; mutation
+  `roomheli` 16 sur 16 ; `check:tests` et `check:proofs` verts. [Planche](docs/progress/reseau-appareils/a3-a6.jpg).
+- **Limites** : sons vérifiés par leur niveau et leur place, pas écoutés à l'oreille ; coût en images par seconde non mesuré ; « revenir à mon
+  appareil » en hélicoptère et en drone, et les hélices d'un drone suivi, non vérifiés en jeu ; une navette laissée puis reprise repart avec sa
+  soute et ses systèmes à zéro ; pas de secours à deux équipages.
+- **Suite** : aucun lot ouvert dans ce plan.
+
+### 2026-12-28 20:55 UTC — En suivant un autre joueur, plus aucune alarme de notre appareil (`fix/alarmes-suivi`, §19)
+
+- **Contribution à la destination** (§19, lisibilité des instruments) : ce qui s'allume en regardant un autre joueur parle de lui, ou se tait.
+- **Réalisé** :
+  - le HUD, le son, les voix, le TCAS et l'alerte missile n'annoncent plus nos systèmes sur le vol d'un autre, quel que soit l'appareil
+    ([src/controls.ts](src/controls.ts) `followsOther`) ; vu par le coordinateur : « MASTER CAUTION · REACTANTS 1 % · 15.4 DAYS » sur sa navette ;
+  - les réactifs d'une navette neuve sont lus dans ses réservoirs avant son premier pas, au lieu de 30 kWh par défaut ; le Ranger, le Lander
+    et l'Endurance étaient justes ;
+  - l'écran de vol de notre drone ne s'affiche plus sur celui d'un autre, dont les rotors s'entendent ;
+  - un drone et un hélicoptère au ras du sol ne sont plus annoncés « posés » à la salle : tout ce qui volait sous 3 m l'était, donc un drone
+    pendant toute une course ([src/controller/netcraft.ts](src/controller/netcraft.ts) `onGround`).
+- **Preuves** : [tests/follow-alarms.test.ts](tests/follow-alarms.test.ts) (les quatre vaisseaux, le F-35, le drone) et
+  [tests/net-ground.test.ts](tests/net-ground.test.ts), chaque règle retirée fait échouer un test ; RHELI-7 dans `room-heli-explore` et une
+  condition « je suis un autre » dans `sound-explore`, avec leurs témoins ; e2e `net-follow` 5/5 sur le M1 Max, captures regardées, dont
+  « Revenir à mon appareil » en hélicoptère (repris à 49 m) et en drone (0 m) ; `check:tests` et `check:proofs` verts.
+- **Limites** : pas rejoué sur kerr-mini ; les écrans de bord de l'A320 et de la navette suivis montrent encore les nôtres ; une mer à plaques
+  noires vue à 3 m de haut, notée dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+- **Suite** : écouter les sons, mesurer le coût en images par seconde.
+
+### 2026-12-28 19:25 UTC — Crew, tous les appareils, L3, L4, L5 : navette, drones, pilote à pied, École (`feat/crew-tous-appareils`, §19)
+
+- **Contribution à la destination** : l'expérience complète (§19) ; chaque appareil du jeu se lit et se commande depuis la console, tout sauf
+  le manche.
+- **Réalisé** ([plan](docs/PLAN-CREW-TOUS-APPAREILS.md), [référence](docs/CREW.md)) :
+  - la navette : lancement (compte, tours, montée, abandons), rentrée, bras et télévision, orbiteur
+    ([src/crew/craft/shuttle.ts](src/crew/craft/shuttle.ts)) ;
+  - les drones de course et photo, leur OSD, leurs courses et leçons ([src/crew/craft/drone.ts](src/crew/craft/drone.ts)) ;
+  - le pilote à pied : sa place, son appareil, monter et descendre ; le jeu n'envoyait rien dans ce cas, il envoie désormais, et ne calcule
+    ses mesures que s'il les envoie ([src/ui/netsession.ts](src/ui/netsession.ts) `onFoot`) ;
+  - l'École : l'exercice en cours, et les leçons, défis et missions de l'appareil piloté, lancés par les outils du jeu
+    ([src/game/exercises.ts](src/game/exercises.ts)) ; TARS a les mêmes ;
+  - les leviers de l'A320, les réglages de chaque appareil, une alarme touchée dit pourquoi et quoi faire ;
+  - le départ de la console allégé : les vues des vaisseaux et la carte du système sont chargées à la demande.
+  - un défaut en ligne depuis le 18 octobre, trouvé en chemin : sur une station au sol, un pilote qui n'envoyait plus rien restait affiché
+    « direct », ses derniers chiffres redatés sans fin ([src/crew/model.ts](src/crew/model.ts), témoin dans `tests/crew-posts.test.ts`).
+- **e2e réels** : `crew-shuttle` 5/5, `crew-local` 4/4, `crew-school` 4/4, `crew-heli` 5/5, `crew-ecam-fire` 2/2 et les autres `crew-*` sur
+  kerr-mini (commits e219bf3d8 et 6a3b8524e) ; `crew-all-craft` 6/6 et `crew-space-actions` 5/5 sur le M1 Max ; captures regardées.
+- **Preuves** : `crew-craft-explore` presse chaque bouton de ces panneaux sur le vrai contrôleur, témoins compris. Son premier
+  passage vert ne prouvait rien (ordres refusés pour cadence) ; réparé, il a trouvé onze défauts, corrigés ; 1 600 appuis en 17 s (MacBook Pro M1 Max). Banc de mutation
+  `crew-craft` : 23 défauts injectés sur 24 vus (95,8 %, premier passage 19 sur 24). `tests/crew-command.test.ts` : 874 valeurs que la vue
+  Commande peut envoyer, toutes acceptées par le vérificateur du pilote.
+- **Limites** : coût en images par seconde non mesuré ; pas essayé sur un iPad ni un vrai téléphone.
+- **Suite** : L6, la fin des preuves et le bilan.

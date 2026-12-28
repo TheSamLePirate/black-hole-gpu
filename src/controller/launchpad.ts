@@ -51,6 +51,7 @@ import { bodyAxes, M_METRES, solarBody, utcOf } from "../system/solar";
 import { M_SECONDS } from "../units";
 import { shipPose } from "./carriers";
 import { earthView } from "./netcraft";
+import { padFree, RoomPads, standsAt } from "./padroom";
 
 declare module "../controls" {
   interface CameraController {
@@ -107,6 +108,8 @@ export class Pads {
   parked: PadSave | null = null;
   /** the pad a Shuttle has just left for good: empty until another flight */
   flown: LaunchSiteId | null = null;
+  /** the other players' Shuttles on the pads (controller/padroom.ts) */
+  room = new RoomPads();
   /** the flames, the smoke, the water of the launch about its pad (controller/launchfx.ts) */
   fx: PadFx | null = null;
   /** The flown craft no longer the pad's: no count, no eye there; `parked`: the Shuttle left standing on it. */
@@ -184,17 +187,22 @@ function padShips(this: CameraController, view: CameraController = this): Shown[
     const put = (mesh: Shown["id"], at: readonly number[], axes: readonly (readonly number[])[], own?: Partial<Shown>) =>
       out.push({ id: mesh, rel: rel(at), axes: [dir(axes[0]!), dir(axes[1]!), dir(axes[2]!)], hidden: false, far: true, pad, ...own });
     const S = this.pads.at[F.site.id];
-    for (const p of padParts(S.pose)) {
-      if (d > SMALL && (p.id === "lc39-line" || p.id === "lc39-vent" || p.id === "lc39-hood")) continue;
-      put(p.id, p.at, p.axes);
-    }
     // (the orbiter flown, or left there by its pilot: the fleet's own drawing)
     const at = this.pads.on ?? this.pads.parked?.id ?? null;
     const mine = at === F.site.id;
-    if (!mine && (at || F.site.id !== "lc39a" || this.pads.flown)) return;
+    // (another player's: its towers as its page has them; its Shuttle drawn as the room's craft are, its stack with it)
+    const R = mine ? null : this.pads.room.at(F.site.id);
+    for (const p of padParts(R?.v.pose ?? S.pose)) {
+      if (d > SMALL && (p.id === "lc39-line" || p.id === "lc39-vent" || p.id === "lc39-hood")) continue;
+      put(p.id, p.at, p.axes);
+    }
+    if (R ? R.v.who !== "parked" : !mine && (at || F.site.id !== "lc39a" || this.pads.flown)) return;
+    // (an older page's, which tells nothing of its pad nor of its stack: the stack stands, its own orbiter on it)
+    const theirs = mine ? null : standsAt(F);
     const v = (l: readonly number[]) =>
       [0, 1, 2].map((i) => VEHICLE_AXES[0][i]! * l[0]! + VEHICLE_AXES[1][i]! * l[1]! + VEHICLE_AXES[2][i]! * l[2]!);
-    if (!mine) put("shuttle", VEHICLE, VEHICLE_AXES);
+    if (!mine && !theirs) put("shuttle", VEHICLE, VEHICLE_AXES);
+    if (theirs?.state.vis.shuttle?.tank) return;
     const lean = mine ? padLeanNow(this) : 0;
     for (const p of STACK) {
       const o = v(leaned(p.at, lean));
@@ -362,6 +370,7 @@ function padPlatforms(this: CameraController): Platform[] {
 function padStep(this: CameraController, dt: number) {
   countStep.call(this, dt);
   leanStep(this.pads, dt);
+  this.pads.room.step(this, dt);
   stepLaunchFx(this, dt);
   stepLaunchAir(this, dt);
 }
@@ -479,9 +488,13 @@ function padPin(c: CameraController) {
 
 /** The Shuttle set on a pad: standing on the launcher's posts, its nose up, its fin south, held there. What to say. */
 function padPlace(this: CameraController, id: string = "lc39a", o: { closed?: boolean } = {}): string {
-  const site = launchSite(id);
-  if (!site) return tf("No such launch pad: {0}", id);
+  const asked = launchSite(id);
+  if (!asked) return tf("No such launch pad: {0}", id);
   if (fleet.active !== "shuttle") return t("Launch pad: the Space Shuttle's — choose it first");
+  // (one Shuttle a pad: another player's there, the other pad — or neither)
+  const free = padFree(this, asked.id);
+  if (!free.id) return free.say;
+  const site = launchSite(free.id)!;
   const F = frameOf(site.id);
   const pl = padPlatformsOf()[padFrames().indexOf(F)]!;
   const time = this.nowTime();
@@ -521,7 +534,7 @@ function padPlace(this: CameraController, id: string = "lc39a", o: { closed?: bo
   const pose = o.closed ? { ...PAD_CLOSED } : { ...PAD_CLOSED, rss: 1 };
   P.at[site.id] = { pose, goal: { ...pose } };
   this.sync();
-  return tf("The Space Shuttle stands on its pad: {0}", t(site.name));
+  return free.say ?? tf("The Space Shuttle stands on its pad: {0}", t(site.name));
 }
 
 /** The pad's towers and arms sent (PAD_ORDERS) — of the pad the Shuttle stands on, else of `id`'s. What to say. */

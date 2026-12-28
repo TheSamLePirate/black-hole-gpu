@@ -37,6 +37,9 @@ import { withCloudShadow } from "../src/system/cloud-shadow";
 import { withTreeShadow } from "../src/system/tree-shadow";
 import { withHorizonMaps } from "../src/system/horizon-maps";
 import { ORTHO_MIP_WGSL, withOrthoImagery } from "../src/system/earth-tiles";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { LAB_DIR } from "./lib/chrome-lock";
 import { CHROME, withGpuPage } from "./lib/headless-gpu";
 import { PROFILES, profileConstants, tracerSource } from "./lib/kernel-profiles";
 import { composeTracer } from "../src/system/tracer-source";
@@ -148,6 +151,28 @@ shaders["the warp grid's pass (system/warp-grid.ts)"] = warpShader(shaders["trac
 }
 shaders["the Studio's sub-images (studio/accumulate.ts, RV6)"] = STUDIO_ACCUMULATE_WGSL;
 
+// (the same shaders, character for character, already compiled whole by this very Chrome on this machine: the answer is known. A push
+// that touches no shader waited for the machine's Chrome, held by an e2e, until it was refused — 28 times in six weeks, 4 min each.
+// Never on the CI, where every run compiles; --fresh compiles anyway.)
+const KNOWN = join(LAB_DIR, "wgsl-ok.json");
+const chromeFile = statSync(CHROME, { throwIfNoEntry: false });
+const digest = new Bun.CryptoHasher("sha256")
+  .update(JSON.stringify([shaders, CHROME, chromeFile?.size, chromeFile?.mtimeMs, process.platform, process.arch]))
+  .digest("hex");
+const known = (): string[] => {
+  try {
+    return JSON.parse(readFileSync(KNOWN, "utf8")) as string[];
+  } catch {
+    return [];
+  }
+};
+if (!process.env.CI && !process.argv.includes("--fresh") && known().includes(digest)) {
+  console.log(
+    `${Object.keys(shaders).length} / ${Object.keys(shaders).length} shaders compile (unchanged since this Chrome compiled them)`,
+  );
+  process.exit(0);
+}
+
 try {
   const v = await withGpuPage((evaluate) =>
     evaluate<{ adapter: string | null; why?: string; out?: Record<string, string[]> }>(`(async () => {
@@ -177,6 +202,10 @@ try {
     } else console.log(`✓ ${name}`);
   }
   console.log(`${Object.keys(v.out!).length - bad} / ${Object.keys(v.out!).length} shaders compile (${v.adapter})`);
+  if (!bad && !process.env.CI) {
+    if (!existsSync(LAB_DIR)) mkdirSync(LAB_DIR, { recursive: true });
+    writeFileSync(KNOWN, JSON.stringify([digest, ...known().filter((d) => d !== digest)].slice(0, 50)));
+  }
   process.exit(bad ? 1 : 0);
 } catch (e) {
   console.error("check-wgsl:", (e as Error).message);

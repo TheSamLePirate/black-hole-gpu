@@ -61,7 +61,8 @@ loaded only then.
   the F-35's radar in their colour with their track and their height against ours.
 - **Shown now**: carried from their last sample by their motion (velocity, acceleration, spin), a
   disagreement taken in smoothly — a wingman 25 m off flies 25 m off (a fifth of a second's delay would put
-  him 50 m behind at 250 m/s).
+  him 50 m behind at 250 m/s). Put elsewhere — another craft taken, a gap his speed does not account for —, he stands at
+  the one place, then at the other: never drawn sliding between them (`placed`, `src/net/remote.ts`).
 - **Beside** (the room panel, each other pilot): your craft put off his right wing at his speed, his heading
   and his height — in formation; on the ground, parked beside him. `__bh.net.teleport(slot, gap?)`.
 - **A wingman by the wheel**: Tab held › *Flight* › *Ana's wingman* (each pilot of the room flying in the Earth's
@@ -100,8 +101,35 @@ on kerr-mini, both on the autopilot's 3000 m, 090°, 220 m/s, logs side by side 
   out) — as two real jets on their autopilots would: they hold the air's speed and a heading, not a place;
 - whatever the gap, each page draws the other where he is to 2–5 cm (at most 9 cm).
 
-Not yet: another's Ranger gear and lights (a
-uniform of the flown craft's), the crafts of the players gone kept in the room's world (R7).
+**The Space Shuttle in a room** ([PLAN-RESEAU-APPAREILS](PLAN-RESEAU-APPAREILS.md) A1, A2, 28 Dec 2026):
+- the others see its payload bay, its gear, its elevons, its body flap and its speed brake, its chute, its antenna and its docking ring,
+  its robot arm and what its bay carries, each of its engines by itself (an orbital burn lights two flames, not seven), its tank and its
+  boosters while it has them;
+- **one Shuttle a launch pad**: 39A taken, yours stands on 39B — both taken, you are told by whom; two that stood on one pad before they
+  met: the later comer is moved, unless its count is running;
+- **a launch is seen by all**: the towers and the arms as its pilot has them, the count in his name's tag (`T−00:40`), the water, the
+  engines, the smoke, the boosters then the tank falling away, the sound after the way it has to come;
+- **Beside** a Shuttle on its pad puts you at the pad's foot, half a kilometre south, facing it (a Shuttle of yours: the other pad);
+  while it climbs: not there, once in orbit;
+- nothing docks to its ring through doors that are shut: the pilot is told, the docking autopilot too.
+
+**Helicopters and drones in a room** (A3–A6, 28 Dec 2026):
+- **heard and seen by night**: another's rotor and turbines within 4 km, at their place, their pitch by the way it goes; every craft's own
+  lights — navigation, strobes, beacons, landing lights, a helicopter's searchlight — as their pilot has them, points of light within
+  15 km, their beams on the ground within 2.5 km;
+- **a rescue is seen by all**: the one waiting, their raft, the orange smoke, the lamp in the dark, the painted pad, the loads left on the
+  ground; the exercise's name in the pilot's tag; told again to who comes later;
+- **a helicopter on another's wing**: *Fly itself › Ana's wingman* on its wheel, or Formation in the room panel. It joins from up to 10 km,
+  keeps the first free place a rotor clear, stops with who it follows; up to 66 m/s, beyond you are told; the hand on the stick lets
+  go. Held within 2 m in a cruise, 5 m in a turn at 2°/s (`tests/heli-form.test.ts`, no wind). A drone, the Shuttle: refused, with why;
+- **Beside** in a helicopter: hovering or flying at their side, its lever where it balances; in a drone: set down on the ground there;
+- **Follow** shows the other's craft as they have it: a rotor turning, what hangs, a Shuttle's bay, arm and tank, their lights;
+- **a helicopter's exercise proposed to the room**: *School › Propose to the room* on its wheel, TARS's `room challenge`; the best mark
+  first on the Results tab. **The Shuttle's one landing** is a challenge too: 25 km up, 80 km from Edwards, the best graded landing wins;
+- **A visit to the Shuttle**, a co-op mission: one opens the payload bay and holds still, the other, put 150 m out in a Ranger, docks;
+- the Shuttle's controls handed over with its bay, its arm and what it holds, its tanks and its systems as they are.
+
+Not yet: another's Ranger gear (a uniform of the flown craft's).
 
 ## Matches (R3)
 
@@ -197,6 +225,10 @@ voice received by the other at −8 to −12 dBFS, shown speaking, two Quindar t
 
 Measured on kerr-mini (`tests/e2e/net-spectate`): the followed craft within 1–11 m of where its pilot has it
 (read 0.1 s apart), its gear posed from his, the F-35's HUD and cockpit; the pilot sees nobody.
+
+**No alarm of yours on his flight** (28 Dec 2026): his systems and his damage are not sent, and yours are not his. While he is
+followed the HUD, the sound, TARS, the TCAS and the missile warning keep quiet; only his radio heights are called. A followed drone's OSD
+is not shown, its rotors are heard.
 
 Not yet: the spectator's free-fall prediction ("IMPACT …") is his own craft's (no lift), not the pilot's;
 the instruments' route and autopilot modes are the pilot's own only on his screen.
@@ -383,7 +415,9 @@ messages behind the wormhole.
   another, `?prodnet` the production one from localhost).
 - **The protocol** (`src/net/proto.ts`): JSON for the room's business, 104-byte binary samples for the
   craft (float64 position, velocity, attitude, spin, acceleration, what the craft shows: throttle,
-  afterburner, gear, flaps, STOVL, the flight controls' commands, α, CL, Mach).
+  afterburner, gear, flaps, STOVL, the flight controls' commands, α, CL, Mach). The drone, the helicopters and the Space Shuttle have a
+  block of their own in the bytes their kind has no use for: a page or a server from before still reads the rest as it did. What
+  changes slowly is an event said again every 5 s — the Shuttle's arm (`sts`), its launch pad (`pad`) —, so a newcomer has it too.
 - **The input boundary** (`src/net/inbound.ts`, since 13 Nov 2026 — PLAN-RESEAU-DURCISSEMENT RD1): what another member
   sends is data, never trusted. Each relayed event is read before the game sees it — its envelope (an object, a short
   kind, a `to` slot) and, for the kinds the game keeps and reads every frame (`match`, `matchEnd`, `cs`, `dock`, `tel`,
@@ -430,7 +464,9 @@ late (95 %: 27 ms), the others shown 60–75 ms late, the two pages' clocks with
 
 ## Tests
 
-End to end too: `tests/e2e/net-fleet`, `net-share`, `net-crew`, `net-board`, `net-coop`, `net-time` (spacecraft
+End to end too: `tests/e2e/net-heli` (a helicopter by night, its rescue), `net-follow` (on another's wing, in their view), `net-modes` (the
+exercises, the visit to the Shuttle), `tests/e2e/net-launch` and `net-shuttle` (the Space Shuttle seen by another: its launch, its bay, its docking — one page, the
+other player flown in Bun by `tests/e2e/lib/peer.ts`), `tests/e2e/net-fleet`, `net-share`, `net-crew`, `net-board`, `net-coop`, `net-time` (spacecraft
 together, PLAN-VAISSEAUX N1–N6), `tests/e2e/net-gargantua` (by Gargantua, through the wormhole), `tests/e2e/net-dock` (docking together, contacts, the persistent world), `tests/e2e/net-space` (in orbit together, the room's warp, targets), `tests/e2e/net-walk` (on foot together, a passenger's ride), `tests/e2e/net-moon` (on foot on the Moon, Beside on foot), `tests/e2e/net-formation` (two Macs in formation, the drift), `tests/e2e/net-formation-ap` (the formation's autopilot: rejoin, turn, speed-up, let go, from afar), `tests/e2e/net-flight` (two F-35s: seen 8 km off, on the radar, the direct link, Beside —
 formation, the same gap seen by both —, the afterburner seen). Unit: `tests/net-server-defence.test.ts` (the server's own defences: rooms per address, a flood, identity, roles,
 passwords, expiry), `tests/net-inbound.test.ts` (the input boundary: each kind read, the game's own shapes taken and malformed ones

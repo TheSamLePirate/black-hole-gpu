@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { CrewActions } from "../src/crew/actions";
 import { CrewModel } from "../src/crew/model";
 import { linkFor, stationOf } from "../src/crew/station";
@@ -12,6 +12,7 @@ import { CrewExec } from "../src/ui/crew-exec";
 function room() {
   const L = new Map<string, ((x: unknown) => void)[]>();
   const sent: { at: number; ev: Record<string, unknown> }[] = [];
+  const latest = { frame: 2, body: 0, p: [0, 0, 0], v: [0, 0, 0], q: [0, 0, 0, 1], kind: 0, vis: { mach: 0 } };
   const net = {
     room: {
       code: "ABCDEF",
@@ -26,7 +27,7 @@ function room() {
     event: (ev: Record<string, unknown>) => (sent.push({ at: performance.now(), ev }), true),
     remotes: {
       track: () => ({
-        latest: { frame: 2, body: 0, p: [0, 0, 0], v: [0, 0, 0], q: [0, 0, 0, 1], kind: 0, vis: { mach: 0 } },
+        latest,
         at: () => null,
       }),
     },
@@ -41,6 +42,34 @@ function room() {
 const snap = (caps: Record<string, unknown>, link = { light: 1.3, delay: 1.3, cut: false }) => ({
   kind: "instruments",
   data: { v: 1, t: 1, body: "moon", metrics: {}, route: [], ahead: [], caps: { on: true, fam: ["space"], ...caps }, link },
+});
+
+test("on the ground: a pilot gone silent grows old, his last figures are not live for ever", () => {
+  let now = 1000;
+  const clock = spyOn(performance, "now").mockImplementation(() => now);
+  try {
+    const R = room();
+    R.model.linkFor = (link) => ({ delay: link?.delay ?? 0, cut: false });
+    // (his craft's place no longer changes: only his figures tell)
+    R.model.own();
+    R.emit("event", { from: 1, ev: snap({}) });
+    now += 1000;
+    expect(R.model.own()?.snapshot ?? null).toBeNull();
+    now += 400;
+    expect(R.model.own()?.snapshot?.body).toBe("moon");
+    for (let i = 0; i < 40; i++) {
+      now += 250;
+      R.model.own();
+    }
+    expect(R.model.own()?.snapshot ?? null).toBeNull();
+    expect(R.model.own()!.age).toBeGreaterThan(9);
+    // (he speaks again: shown again, its light's time later)
+    R.emit("event", { from: 1, ev: snap({}) });
+    now += 1400;
+    expect(R.model.own()?.snapshot?.body).toBe("moon");
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 test("aboard on the pilot's agreement: before it on the ground (the light's time), live once accepted", () => {

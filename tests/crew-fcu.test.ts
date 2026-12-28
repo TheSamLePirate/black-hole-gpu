@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { fcuAct, fcuState } from "../src/controller/fcu-acts";
 import { ourGroundPose } from "../src/game/place";
 import { add, scale } from "../src/math/vec3";
@@ -11,6 +11,8 @@ import { flight, resetFlights } from "./helpers/flight";
 // pulled (selected), each button, its windows and the FMA read back — the same FMGC calls as its cockpit's FCU; the order read as
 // untrusted; the snapshot's block checked.
 
+// (its real A320 flown for seconds: 1 to 2 s alone, over bun's 5 s when three sessions share the machine — 28 Dec 2026)
+setDefaultTimeout(60_000);
 afterEach(resetFlights);
 
 function cruise() {

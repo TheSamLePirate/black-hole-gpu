@@ -161,6 +161,45 @@ describe("the others read", () => {
     expect(Math.abs(tr.at(1)!.p[0] - 12)).toBeLessThan(0.1);
   });
 
+  /** shown 60 times a second, `lead` ahead of (or behind) the samples' time, each heard as its time comes */
+  const shownOver = (S: CraftSample[], lead: number) => {
+    const tr = new RemoteTrack(1, { smooth: 0.15, maxAhead: 0.25 });
+    const out: { x: number; kind: number }[] = [];
+    let i = 0;
+    for (let now = 0; now < S.at(-1)!.t + 0.6; now += 1 / 60) {
+      while (i < S.length && S[i]!.t <= now) tr.push(S[i++]!);
+      const s = tr.at(now + lead);
+      if (s && now > 0.3) out.push({ x: s.p[0], kind: s.kind });
+    }
+    return out;
+  };
+  test("put elsewhere — another craft taken 69 m off, or the same one 40 m off —: at the one place, then at the other, never between", () => {
+    const run = (x: number, kind: number) =>
+      Array.from({ length: 30 }, (_, k) => sample(k / 20, k < 15 ? [0, 0, 0] : [x, 0, 0], [0, 0, 0], { kind: k < 15 ? 1 : kind }));
+    for (const lead of [0, -0.1, -0.25])
+      for (const [x, kind] of [
+        [69, 6],
+        [2, 6],
+        [40, 1],
+      ] as const) {
+        const S = shownOver(run(x, kind), lead);
+        expect(S.filter((s) => Math.abs(s.x) > 1e-6 && Math.abs(s.x - x) > 1e-6)).toEqual([]);
+        // (the new craft never drawn where the old one stood)
+        expect(S.filter((s) => (s.kind === kind && kind !== 1 ? Math.abs(s.x - x) > 1e-6 : false))).toEqual([]);
+        expect(S.at(-1)!.x).toBeCloseTo(x, 6);
+      }
+  });
+
+  test("a hard turn's samples lost for a second: still a flight, taken in smoothly", () => {
+    // (9 g begun as the samples stop: 45 m off what his motion said)
+    const p = (t: number) => (t < 1 ? 250 * t : 250 * t - 0.5 * 90 * (t - 1) ** 2);
+    const v = (t: number) => (t < 1 ? 250 : 250 - 90 * (t - 1));
+    const S = [0.8, 0.9, 1, 2, 2.1, 2.2, 2.3].map((t) => sample(t, [p(t), 0, 0], [v(t), 0, 0]));
+    const X = shownOver(S, -0.1).map((s) => s.x);
+    // (250 m/s: 4.2 m a frame; held a quarter of a second past the last sample, then the 140 m he is behind taken in, never leapt)
+    expect(Math.max(...X.slice(1).map((x, i) => Math.abs(x - X[i]!)))).toBeLessThan(25);
+  });
+
   test("the delay follows the lateness and the spacing of the samples", () => {
     const reg = new RemoteRegistry();
     for (let k = 0; k < 120; k++) reg.push(sample(k / 30, at(k / 30), vel(k / 30)), 0.04 + (k % 5) * 0.004);

@@ -14,8 +14,20 @@ export { MSLUT_N, MSLUT_OFF, TLUT_H, TLUT_VEC4S, TLUT_W } from "./earth-air-layo
 export const AIR_K = 1;
 const HR = 8000 * AIR_K,
   HM = 1200 * AIR_K;
-const BR = [5.802e-6, 13.558e-6, 33.1e-6];
-const BO = [1.22e-6, 3.53e-6, 0.16e-6];
+/** the molecules' scattering [1/m] a screen's red, green and blue see of λ^−4.08 (0.0508, 0.0993, 0.238 overhead:
+ *  tests/earth-air-spectral.test.ts); at 680, 550 and 440 nm until 28 Dec 2026 — 5.8, 13.6, 33.1e-6 —, its sunset sky short of blue, olive */
+const BR = [6.35e-6, 12.41e-6, 29.7e-6];
+/** the ozone's absorption [1/m] at its layer's heart: a tent from 10 to 40 km, whole at 25 (Bruneton 2017, Hillaire 2020). Until
+ *  27 Dec 2026 it fell with the molecules, the same column but most of it low down: 50 km of a level sight lost 16 % of its green —
+ *  a mauve haze at noon (PLAN-BEAUTE-BUDGET-CONSTANT B12). Per colour, what the spectrum gives a screen's red, green and blue
+ *  (tests/earth-air-spectral.test.ts: 0.040, 0.025, 0 overhead for 300 DU, the same along 1 to 10 columns): the usual 680 nm red stands
+ *  past the Chappuis band — its green alone taken turned the dusk purple, and a Sun 5° up 35 % too red —; its red gone the most, the
+ *  blue hour */
+const BO = [2.64e-6, 1.66e-6, 0];
+const OZ_MID = 25000 * AIR_K,
+  OZ_HALF = 15000 * AIR_K;
+/** its density at a height h [m] over its heart's (the tracer's airOzone) */
+export const ozoneAt = (h: number) => Math.max(1 - Math.abs(h - OZ_MID) / OZ_HALF, 0);
 const BME = 2.33e-5;
 /** the aerosols' scattering [1/m] (their albedo × their extinction: the tracer's AIR.bms) */
 const BMS = 2.1e-5;
@@ -40,7 +52,8 @@ export function sunThrough(h: number, mu: number): [number, number, number] {
   if (drawnLut) return lutThrough(drawnLut, h, mu);
   const cR = airColumn(h, mu, HR),
     cM = airColumn(h, mu, HM);
-  return [0, 1, 2].map((i) => Math.exp(-((BR[i]! + BO[i]!) * cR + BME * cM) / AIR_K)) as [number, number, number];
+  // (the ozone's column with the molecules', as the tracer's stand-in: BO's 15 km over their 8)
+  return [0, 1, 2].map((i) => Math.exp(-((BR[i]! + (BO[i]! * OZ_HALF) / HR) * cR + BME * cM) / AIR_K)) as [number, number, number];
 }
 
 // ---- Q5 C1: the transmittance table (Hillaire's first; Bruneton's parametrisation) — the Earth's air as drawn (scale heights
@@ -70,7 +83,8 @@ export function opticalDepthExact(r: number, mu: number, steps = LUT_STEPS, aero
   const d = -r * mu + Math.sqrt(Math.max(r * r * (mu * mu - 1) + R_T * R_T, 0));
   const tLow = Math.min(Math.max(-r * mu, 0), d);
   let cR = 0,
-    cM = 0;
+    cM = 0,
+    cO = 0;
   const part = (a: number, b: number, n: number) => {
     // (from the lowest point a towards b: t = a + (b − a) u², dt = 2 (b − a) u du)
     for (let i = 0; i < n; i++) {
@@ -80,12 +94,13 @@ export function opticalDepthExact(r: number, mu: number, steps = LUT_STEPS, aero
       const h = Math.sqrt(Math.max(r * r + t * t + 2 * r * mu * t, 0)) - R_G;
       cR += Math.exp(-h / HR) * w;
       cM += Math.exp(-h / HM) * w;
+      cO += ozoneAt(h) * w;
     }
   };
   const n1 = tLow > 0 ? Math.max(Math.round((steps * tLow) / d), 8) : 0;
   if (n1) part(tLow, 0, n1);
   part(tLow, d, steps - n1);
-  return [0, 1, 2].map((i) => ((BR[i]! + BO[i]!) * cR + BME * aerosols * cM) / AIR_K) as [number, number, number];
+  return [0, 1, 2].map((i) => (BR[i]! * cR + BO[i]! * cO + BME * aerosols * cM) / AIR_K) as [number, number, number];
 }
 
 /** The table built a row at a time (~0.2 s in all): step(budget) works for at most budget ms and returns the table once whole */
@@ -161,11 +176,12 @@ export function multipleScattering(tlut: Float32Array, h: number, mu: number, ae
       const pr = Math.hypot(px, py, pz);
       const hp = pr - R_G;
       const dR = Math.exp(-hp / HR) / AIR_K,
-        dM = Math.exp(-hp / HM) / AIR_K;
+        dM = Math.exp(-hp / HM) / AIR_K,
+        dO = ozoneAt(hp) / AIR_K;
       const muP = (px * sun[0]! + pz * sun[2]!) / pr;
       const Ts = lutThrough(tlut, hp, muP);
       for (let c = 0; c < 3; c++) {
-        const ext = (BR[c]! + BO[c]!) * dR + BME * aerosols * dM;
+        const ext = BR[c]! * dR + BO[c]! * dO + BME * aerosols * dM;
         const T = Math.exp(-(tau[c]! + 0.5 * ext * dt));
         const ss = BR[c]! * dR + BMS * aerosols * dM;
         L2[c]! += (T * ss * Ts[c]! * dt) / (4 * Math.PI);

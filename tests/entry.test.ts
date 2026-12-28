@@ -106,7 +106,7 @@ test("the guidance brings the handover over its aim — 400 km on and 120 km acr
   // (the cost: 172 guidance updates — every 8 s of the fall —, each a whole predicted rest of the fall (RK4: aeroForces
   // most of the time). 2.2–3.3 s on this Mac's M1 Max under load, 24 Nov 2026; the CI's runner under `--parallel`
   // 20.2 s (run 45150747415, ~7× — the 2 s test's runner went 6× too): 60 s, three times the CI's worst)
-}, 60_000);
+}, 480_000);
 
 test("the guidance updated every 2 s: a handful of bank reversals, the load under 2.5 g, the handover on its aim", () => {
   // (the deadband a share of the distance left, as the Shuttle's azimuth's; the bank eased off past 2.4 g:
@@ -158,7 +158,7 @@ test("the guidance updated every 2 s: a handful of bank reversals, the load unde
   const m = miss(start(), flown.end.x, earth.carry(place, flown.t));
   expect(Math.abs(m.dist - 40e3) / 1e3).toBeLessThan(15);
   // (12 s on an M1 Max; on the CI's runner 29, 56, then 72 s — the deploy of 2cadacca failed on its old 60 s, 14 Nov 2026: three times its worst)
-}, 180_000);
+}, 480_000);
 
 test("the deorbit from a 400 km orbit: a burn found whose entry ends over the place", () => {
   const r0 = R + 400e3,
@@ -176,7 +176,7 @@ test("the deorbit from a 400 km orbit: a burn found whose entry ends over the pl
   // (the first pass whose crossrange the Ranger's lift reaches)
   expect(Math.abs(plan!.miss.across) / 1e3).toBeLessThan(600);
   // (0.8–1.0 s on an M1 Max, 24 Nov 2026; ~7 s at the CI's worst 7× — its 20 s never hit)
-}, 20000);
+}, 480_000);
 
 /**
  * The Lander's deorbit and guided entry on a still Earth (no crossrange the ground's turning adds), the
@@ -239,13 +239,13 @@ test("the Lander's entry guided under its own load: its hand-over on its aim, no
   expect(r.flown.handover).toBe(true);
   expect(Math.abs(r.along + 8)).toBeLessThan(5);
   expect(r.flown.gPeak).toBeLessThan(VESSELS.lander.aero.gMax!);
-}, 120000);
+}, 480_000);
 
 test("the Lander from a pass 25 km off the site: its own tight deadband brings the hand-over onto its aim", () => {
   // (the Ranger's deadband left it 20 km aside, 30 km from the site; its reach, CAPSULE.reach: 30 km)
   const r = landerEntry(25, CAPSULE.band);
   expect(Math.abs(r.dist - 8)).toBeLessThan(3);
-}, 120000);
+}, 480_000);
 
 test("the Lander's deorbit waits for the pass within its reach: days of orbits, not the first within 150 km", () => {
   const lander: EntryCraft = { aero: VESSELS.lander.aero, mass: VESSELS.lander.mass, alpha: 65 * D };
@@ -259,7 +259,7 @@ test("the Lander's deorbit waits for the pass within its reach: days of orbits, 
   const plan = planDeorbit(earth, lander, s0, earth.carry(p, 0), o)!;
   expect(plan).not.toBeNull();
   expect(Math.abs(plan.miss.across)).toBeLessThan(CAPSULE.reach);
-}, 120000);
+}, 480_000);
 
 test("the entry corridor: the lift's top over the heat's and load's floor; a Ranger's predicted fall within it", () => {
   const C = entryCorridor(earth, ranger, [1000, 3000, 5000, 7000, 7800]);
@@ -322,7 +322,7 @@ test("the Lander from a pass 80 km off the site, past its lift's reach: a trim o
   // (on its aim along the track too: the burn's time found again on the trimmed orbit)
   expect(Math.abs(r.along + 8)).toBeLessThan(4);
   expect(Math.abs(r.dist - 8)).toBeLessThan(5);
-}, 120000);
+}, 480_000);
 
 /**
  * The Ranger from a 400 km orbit as the game flies it (the Earth turning; `turning` false: still): its deorbit planned to a place `acrossKm` off the orbit's
@@ -399,4 +399,4 @@ for (const across of [150, -150])
       expect(Math.abs(r.across)).toBeLessThan(10);
       expect(r.flips).toBeLessThanOrEqual(8);
     }
-  }, 300_000);
+  }, 480_000);

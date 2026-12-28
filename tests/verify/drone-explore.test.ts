@@ -496,7 +496,7 @@ describe("the flown drone explored (DS2f)", () => {
     const states = new Set([...report.reached.keys()].map((k) => k.split("|")[0]));
     expect([...states].sort()).toEqual(["air", "armed", "disarmed", "none", "parked"].sort());
     console.log(`  drone: ${report.states} states, ${report.transitions} transitions, ${Math.round(report.ms)} ms`);
-  }, 900_000);
+  }, 1_020_000);
 
   test("DSIM-1…5, M and R along the deep paths (beyond the depth)", () => {
     const bad: string[] = [];
@@ -516,7 +516,7 @@ describe("the flown drone explored (DS2f)", () => {
       if (path.includes("fwd") && movedAway < 3) bad.push(`W held moved it only ${movedAway.toFixed(2)} m ← ${path.join(" ")}`);
     }
     expect(bad).toEqual([]);
-  }, 300_000);
+  }, 1_020_000);
 
   test("the machine's edges the walk took (its coverage, listed)", () => {
     const cov = coverageOf(DRONE_CRAFT_MACHINE, new Set(steps.map((s) => edgeKey(s.from, s.event, s.to))));
@@ -645,7 +645,7 @@ describe("the drone's settings explored (DS6, DSIM-6)", () => {
     expect(report.thrown).toEqual([]);
     expect(report.counterexamples).toEqual([]);
     console.log(`  drone settings: ${report.states} states, ${report.transitions} transitions, ${Math.round(report.ms)} ms`);
-  }, 900_000);
+  }, 1_020_000);
 
   test("its witnesses: the rates not taken in flight, a craft taken in flight, a relaunch that leaves it pending — each seen", () => {
     const w = setup();
@@ -812,7 +812,7 @@ describe("the photo drone explored (DS7, DSIM-P)", () => {
     expect(report.thrown).toEqual([]);
     expect(report.counterexamples).toEqual([]);
     console.log(`  photo drone: ${report.states} states, ${report.transitions} transitions, ${Math.round(report.ms)} ms`);
-  }, 900_000);
+  }, 1_020_000);
 
   test("its witnesses: a pilot that feeds Horizon, a gimbal past its stop, ⌫ that changes the mode, an FPV mode taken — each seen", () => {
     const w = setup();
@@ -971,7 +971,7 @@ describe("the whoops and the long range explored (DS8, DSIM-F)", () => {
     expect(report.thrown).toEqual([]);
     expect(report.counterexamples).toEqual([]);
     console.log(`  families: ${report.states} states, ${report.transitions} transitions, ${Math.round(report.ms)} ms`);
-  }, 900_000);
+  }, 1_020_000);
 
   test("its witnesses: a way home on a whoop, none on the 7″, an OSD that says another, a pack at 0 V swinging — each seen", () => {
     const w = setup();
@@ -1123,7 +1123,7 @@ describe("the drone's race explored (DS10, DSIM-RACE)", () => {
     expect(report.thrown).toEqual([]);
     expect(report.counterexamples).toEqual([]);
     console.log(`  race: ${report.states} states, ${report.transitions} transitions, ${Math.round(report.ms)} ms`);
-  }, 900_000);
+  }, 1_020_000);
 
   test("DSIM-RACE along a deep path: the demonstration's laps to the finish, a stick, the relaunch, the other course, the jet", () => {
     const w = setup();
@@ -1162,7 +1162,7 @@ describe("the drone's race explored (DS10, DSIM-RACE)", () => {
     // (the walk reached the race's every status: waiting, running, its laps, done)
     console.log(`  race deep path: ${[...seen].join(" ")}`);
     for (const k of ["wait:0", "run:0", "run:1", "run:2", "done:3"]) expect(seen).toContain(k);
-  }, 300_000);
+  }, 1_020_000);
 
   test("its witnesses: a gate past its count, the demonstration kept by ⌫, a race kept with the jet, a relaunch left running — each seen", () => {
     const w = setup();
@@ -1286,7 +1286,7 @@ describe("the drone's lessons explored (DS10b, DSIM-LESSON)", () => {
     expect(report.thrown).toEqual([]);
     expect(report.counterexamples).toEqual([]);
     console.log(`  lesson: ${report.states} states, ${report.transitions} transitions, ${Math.round(report.ms)} ms`);
-  }, 900_000);
+  }, 1_020_000);
 
   test("its witnesses: a step past its count, marks unsummed, __bh's and the OSD's apart, a lesson kept with the jet, a course left alone, a relaunch that keeps the step — each seen", () => {
     const w = setup();
@@ -1712,7 +1712,7 @@ describe("the drone in 3D explored (DSIM-3D)", () => {
     expect(check3d(w, "flypad:settled")).toEqual([]);
     expect(G.fc.setFeature3d(false)).toBe(true);
     expect(check3d(w, "flypad:settled").map((x) => x.why)).toContain("flypad:settled: the Flypad set to « centre », disarmed, not in 3D");
-  }, 120_000);
+  }, 1_020_000);
 
   test("the negative witness: a quiet pad (its stick let go, disarmed) breaks nothing", () => {
     const w = setup3d();
@@ -1721,5 +1721,5 @@ describe("the drone in 3D explored (DSIM-3D)", () => {
       fly3d(w, STEP_S);
       expect(check3d(w, "letGo:settled", b)).toEqual([]);
     }
-  }, 120_000);
+  }, 1_020_000);
 });

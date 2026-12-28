@@ -4,7 +4,7 @@
 
 import { expect, test } from "bun:test";
 import { connect, openRouterKey } from "../src/ai/openrouter";
-import { COI_COOKIE, coiCookieValue, coiWanted, withCoi } from "../src/obc/isolation";
+import { COI_COOKIE, coiCarried, coiCookieValue, coiWanted, withCoi } from "../src/obc/isolation";
 
 test("the kerr_coi cookie: read among others; absent, 1, 0 — and the dev server's forcing", () => {
   expect(coiCookieValue(null)).toBeNull();
@@ -66,6 +66,14 @@ function signIn(isolated: boolean) {
   return connect(win as unknown as Window, fetchFn);
 }
 
+test("the isolation is carried by the page and by its workers' scripts, nothing else", () => {
+  expect(coiCarried({ mode: "navigate", destination: "document" }, true, true)).toBe(true);
+  expect(coiCarried({ mode: "same-origin", destination: "worker" }, false, true)).toBe(true);
+  expect(coiCarried({ mode: "navigate", destination: "document" }, false, true)).toBe(false);
+  expect(coiCarried({ mode: "cors", destination: "worker" }, false, false)).toBe(false);
+  expect(coiCarried({ mode: "cors", destination: "" }, true, true)).toBe(false);
+});
+
 test("OpenRouter sign-in, page isolated: the code that comes back through the BroadcastChannel after the popup 'closed' is taken", async () => {
   const mem = new Map<string, string>();
   (globalThis as { localStorage?: unknown }).localStorage = {
@@ -81,10 +89,10 @@ test("OpenRouter sign-in, page isolated: the code that comes back through the Br
   bc.close();
   expect(await pending).toBe("sk-or-v1-0123456789isolated");
   openRouterKey.clear();
-}, 10_000);
+}, 60_000);
 
 test("OpenRouter sign-in, page not isolated: a popup closed without a code is given up as before", async () => {
   const t0 = performance.now();
   expect(await signIn(false)).toBeNull();
   expect(performance.now() - t0).toBeLessThan(4000);
-}, 10_000);
+}, 60_000);
