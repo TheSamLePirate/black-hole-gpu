@@ -258,7 +258,7 @@ une lecture ordinaire, 29 par une lecture directe. Un `cat` dans un terminal peu
 | Passager ou suiveur d'un autre joueur, pilote éjecté | il lit (`passenger`) et refuse les ordres ; avant le 28 déc. au soir, il répondait oui et armait l'autopilote de l'appareil laissé derrière | `obc-explore` OBC-3 (« rides », « aboard another player's craft ») |
 | Compte à rebours et montée de la navette | il lit le compte et la montée ; il peut lancer, retenir ou abandonner | `obc-explore` (le compte lancé, retenu, repris) ; l'abandon : l'outil de TARS, `launchpad-explore` |
 | À pied, vue libre, spectateur | il lit (`activity`), et refuse les ordres de vol en disant pourquoi | `obc-explore` OBC-3 |
-| Après ⌫ | il lit, et refuse tout ordre jusqu'à ce que le pilote tape dans son terminal ou lance un programme ; un programme lancé par TARS ou par Crew ne les lui rend pas | `obc-explore` OBC-1, OBC-2 ; `tests/obc-guard.test.ts` ; e2e `obc-crafts` |
+| Après ⌫ | il lit, et refuse tout ordre jusqu'à ce que le pilote tape dans son terminal ou lance un programme ; un programme lancé par TARS ou par Crew ne les lui rend pas, ni la réponse automatique de l'écran à un programme (`ESC[6n`) : seule sa main, une touche ou un collage | `obc-explore` OBC-1, OBC-2 ; `tests/obc-guard.test.ts`, `tests/obc-crew.test.ts` ; e2e `obc-crafts` |
 | Pause | la machine continue, `frozen` est vrai, le temps du jeu ne passe pas | `obc-explore` (« the game paused ») |
 
 ### 8.3 Lots

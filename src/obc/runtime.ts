@@ -1102,9 +1102,15 @@ export class ObcRuntime {
     }
   }
 
-  write(input: string) {
-    this.adapter.pilotGives?.();
+  /**
+   * What goes to the terminal. `by` the pilot — a key, a paste —: the computer has his leave to command again (authority.ts). By the
+   * terminal itself — its answer to a program that asks where the cursor is (`ESC[6n`, a shell does at each prompt), a mouse report, a
+   * wheel —: that leave unchanged, or a program would undo Backspace by asking (found 28 Dec 2026, e2e `obc-crafts`).
+   */
+  write(input: string, by: "pilot" | "terminal" = "pilot") {
+    if (by === "pilot") this.pilotTypes();
     if (this.phase !== "ready" || !this.vm) {
+      if (by === "terminal") return;
       void this.boot().then(() => {
         if (this.vm && this.phase === "ready") this.vm.write(input);
       });
@@ -1890,14 +1896,19 @@ export class ObcRuntime {
     return true;
   }
 
-  writeTab(id: string, input: string) {
+  /** The pilot at the terminal, by his own hand: the computer's programs may command again. */
+  pilotTypes() {
+    this.adapter.pilotGives?.();
+  }
+
+  writeTab(id: string, input: string, by: "pilot" | "terminal" = "pilot") {
     if (id === "main") {
-      this.write(input);
+      this.write(input, by);
       return;
     }
     const tab = this.ptyTabs.get(id);
     if (!tab || !tab.running) return;
-    this.adapter.pilotGives?.();
+    if (by === "pilot") this.pilotTypes();
     void tab.pty.write(input).catch(() => {});
   }
 

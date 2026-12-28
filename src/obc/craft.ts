@@ -169,21 +169,21 @@ const DRONE: Record<string, ObcOrder> = {
   relaunch: fly("Set down again, a fresh pack", "relaunch"),
 };
 
-const CABIN = { at: "any of the cabin's displays, page OBC" } as const;
+const CABIN = { at: "any of the cabin's displays, page OBC", term: [60, 34] as const };
 
 export const OBC_CRAFT: Record<VesselId, ObcCraft> = {
   ranger: {
     ...{ name: "Ranger", kind: "spacecraft", block: "space", theme: "interstellar", stick: true, screen: CABIN },
-    ...{ cli: "craft", tui: "mission-tui", fb: "radar-fb", orders: SPACE },
+    ...{ cli: "craft", tui: "craft-tui", fb: "radar-fb", orders: SPACE },
   },
   lander: {
     ...{ name: "Lander", kind: "spacecraft", block: "space", theme: "interstellar", stick: true, screen: CABIN },
-    ...{ cli: "craft", tui: "mission-tui", fb: "radar-fb", orders: SPACE },
+    ...{ cli: "craft", tui: "craft-tui", fb: "radar-fb", orders: SPACE },
   },
   // (the Endurance never lands)
   endurance: {
     ...{ name: "Endurance", kind: "spacecraft", block: "space", theme: "interstellar", stick: true, screen: CABIN },
-    ...{ cli: "craft", tui: "mission-tui", fb: "radar-fb", orders: without(SPACE, "land", "takeoff", "entry") },
+    ...{ cli: "craft", tui: "craft-tui", fb: "radar-fb", orders: without(SPACE, "land", "takeoff", "entry") },
   },
   shuttle: {
     ...{ name: "Space Shuttle", kind: "spacecraft", block: "shuttle", theme: "interstellar", stick: true },

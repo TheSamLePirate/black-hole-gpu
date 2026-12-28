@@ -243,9 +243,8 @@ describe.skipIf(!E2E)("the on-board computer in every craft", () => {
       expect(await app.js<string>("__bh.camera.pilot.hold")).toBe("prograde");
       const at = await app.js<{ ok: boolean; msg: string }>(`__bh.obc.routeToCockpit("craft")`);
       expect(at.ok, at.msg).toBe(true);
-      // (a spacecraft's console is its mission's: the orbit drawn, its elements)
       await app.js(`(__bh.obc.cockpitKey("tui"), 1)`);
-      await app.waitFor(`/OBC-MISSION-TUI/.test(__bh.obc.readScreen().join("\\n"))`, 15_000);
+      await app.waitFor(`/ORDERS/i.test(__bh.obc.readScreen().join("\\n"))`, 15_000);
       // (its page drawn on the cabin's third display: its touch keys are there, and work)
       await app.waitFor(`__bh.cockpitScreens.actAt(2, 0.12, 0.97)?.kind === "obc"`, 15_000);
       await Bun.sleep(1200);
@@ -258,7 +257,16 @@ describe.skipIf(!E2E)("the on-board computer in every craft", () => {
       await app.press("Backspace");
       expect(await app.js<string>("__bh.camera.pilot.hold")).toBe("none");
       expect(await sh("obc-craft do prograde", false)).toContain("Backspace");
-      await app.js(`(__bh.obc.write("\\n"), 1)`);
+      // (a program asks the terminal where its cursor is: xterm answers it, and Backspace still holds — 28 Dec 2026)
+      await app.js(`(__bh.obc.openConsole(), __bh.obc.write("printf '\\\\033[6n'\\n", "terminal"), 1)`);
+      await Bun.sleep(800);
+      expect(await sh("obc-craft do prograde", false)).toContain("Backspace");
+      // (his own key in the terminal gives them back)
+      await app.js("([...document.querySelectorAll('.xterm-helper-textarea')].find((e) => e.offsetParent)?.focus(), 1)");
+      await app.press("Enter");
+      await sh("obc-craft do prograde");
+      expect(await app.js<string>("__bh.camera.pilot.hold")).toBe("prograde");
+      await app.js("(__bh.obc.closeConsole(), 1)");
       await app.stepDone("lu, commandé, coupé, à l'écran");
     }, 180_000);
 

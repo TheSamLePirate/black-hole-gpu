@@ -5526,15 +5526,16 @@ async function main() {
               slot,
             });
             panel.toast("Linux OBC");
-          } else if (a.op === "script" && a.script) {
-            void obc.runScript(a.script, "pilot");
+          } else if (a.op === "tui" || a.op === "fb" || (a.op === "script" && a.script)) {
+            if (a.op === "script") void obc.runScript(a.script!, "pilot");
+            else obc.cockpitKey(a.op);
             cockpitScreenCapture.attach({
               id: `cabin:slot${slot}:obc`,
               label: `${settings.vessel.toUpperCase()} OBC #${slot + 1}`,
               kind: "obc",
               slot,
             });
-            panel.toast(`OBC: ${a.script}`);
+            panel.toast(`OBC: ${a.op === "tui" ? "ORDERS" : a.op === "fb" ? "PICTURE" : a.script}`);
           } else if (a.op === "console") {
             cockpitScreenCapture.release();
             obcConsole.toggle();

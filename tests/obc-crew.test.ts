@@ -101,6 +101,25 @@ test("the computer started or stopped from Crew: the pilot told who, and what it
   }
 });
 
+test("the terminal's own answers give nothing back: a program that asks where the cursor is does not undo Backspace; a key does", () => {
+  let gave = 0;
+  const R = new ObcRuntime({ pilotGives: () => void gave++ } as never);
+  const sent: string[] = [];
+  Object.assign(R as object, { phase: "ready", vm: { write: (s: string) => sent.push(s) } });
+  R.write("\x1b[1;15R", "terminal");
+  R.writeTab("main", "\x1b[<35;10;4M", "terminal");
+  expect([gave, sent.length]).toEqual([0, 2]);
+  R.writeTab("main", "l");
+  R.pilotTypes();
+  expect([gave, sent.length]).toEqual([2, 3]);
+  // (off: an answer starts no machine)
+  Object.assign(R as object, { phase: "off", vm: null });
+  let started = 0;
+  R.boot = async () => (started++, R.status());
+  R.write("\x1b[1;15R", "terminal");
+  expect(started).toBe(0);
+});
+
 test("a command that is not a program: refused from Crew before the computer is even started; the pilot's own goes on", async () => {
   const R = new ObcRuntime();
   let started = 0;

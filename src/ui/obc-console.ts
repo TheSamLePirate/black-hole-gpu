@@ -1024,8 +1024,13 @@ export class ObcConsoleOverlay {
         allowMouse: this.runtime.getConfig().termMouse,
         suppressAllMouse: this.el.classList.contains("dragging") || this.el.classList.contains("resizing"),
       });
-      if (filtered) this.runtime.writeTab(tabId, filtered);
+      // (xterm's own answers to a program come by here too: the pilot's leave is his hand's, below, never what is sent)
+      if (filtered) this.runtime.writeTab(tabId, filtered, "terminal");
     });
+    const byHand = (e: Event) => {
+      if (!(e instanceof KeyboardEvent) || !["Shift", "Control", "Alt", "Meta", "CapsLock"].includes(e.key)) this.runtime.pilotTypes();
+    };
+    for (const on of ["keydown", "paste", "beforeinput", "compositionend"]) pane.addEventListener(on, byHand, true);
     const unsubOut = this.runtime.onTabOutput(tabId, (bytes) => {
       term.write(bytes);
       const text = mouseDec.decode(bytes, { stream: true });
