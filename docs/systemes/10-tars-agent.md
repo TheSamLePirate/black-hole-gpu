@@ -219,7 +219,8 @@ direct.
 - **Le même compteur pour l'ordinateur de bord** (décision de Sam, 28 déc. 2026, `src/obc/ai-credit.ts`) :
   les commandes `ai` et `tars` de son shell dépensent la clé du joueur. `ai` met de côté le coût maximal de
   l'appel avant de partir (`Budget.hold`), puis paie son coût réel ; un modèle dont le prix est inconnu est
-  refusé. `tars` regarde ce qui reste avant chaque pas, comme un réveil. Au plafond : refus dit dans le
+  refusé. `tars` n'exécute que des ordres simples, sans modèle, depuis le 28 déc. au soir : une question
+  coupée par la suivante n'était pas comptée. Au plafond : refus dit dans le
   terminal, et au joueur une fois par heure. `bh tool spawn_agents` est refusé à l'invité.
 - Les règles sont gardées dans `kerr.tars.triggers`.
 

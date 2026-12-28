@@ -25,6 +25,7 @@ export const GUARDS = [
   "tests/flight-clock.test.ts",
   "tests/gate.test.ts",
   "tests/git-env.test.ts",
+  "tests/heli-both.test.ts",
   "tests/i18n.test.ts",
   "tests/knobs.test.ts",
   "tests/mutate.test.ts",

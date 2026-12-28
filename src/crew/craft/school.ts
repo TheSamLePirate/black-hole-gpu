@@ -154,7 +154,9 @@ function listCard(p: Pen, k: SchoolList): PageCard {
 }
 function cards(p: Pen, sc: Scene): PageCard[] {
   const X = sc.snap?.exo;
-  if (X) return [nowCard(p, X), timeCard(p, X), ...(X.goals.length ? [goalsCard(p, X)] : [])];
+  // (an exercise with no clock, no marks and no figure — a drone's lesson —: no empty card)
+  const timed = X && (ok(X.t) || X.marks !== null || X.rows.length > 0);
+  if (X) return [nowCard(p, X), ...(timed ? [timeCard(p, X)] : []), ...(X.goals.length ? [goalsCard(p, X)] : [])];
   const lists = schoolLists(sc.snap?.craft?.id);
   return lists.length
     ? lists.map((k) => listCard(p, k))
@@ -177,9 +179,10 @@ function cards(p: Pen, sc: Scene): PageCard[] {
 
 /** the order an exercise is begun by: a helicopter's, a drone's own; else the school's, confirmed by the hold */
 function orderOf(craft: string, k: SchoolList, x: SchoolItem, how?: (typeof SCHOOL_WAYS)[number]): [Act, Args] {
-  if (craft === "h145" || craft === "ec130") return ["heli.task", { id: x.id }];
-  if (craft === "drone") return k === "race" ? ["dr.race", { id: x.id }] : ["dr.lesson", { id: x.id }];
-  return ["school.start", { list: k, id: x.id, name: Lp(x.l).slice(0, 80), confirm: true, ...(how ? { how } : {}) }];
+  const name = Lp(x.l).slice(0, 80);
+  if (craft === "h145" || craft === "ec130") return ["heli.task", { id: x.id, name }];
+  if (craft === "drone") return [k === "race" ? "dr.race" : "dr.lesson", { id: x.id, name }];
+  return ["school.start", { list: k, id: x.id, name, confirm: true, ...(how ? { how } : {}) }];
 }
 let boxes: { k: SchoolList; box: HTMLElement; pop: HTMLElement; sig: string }[] = [];
 /** the exercise under way last seen: a new one closes the list it was begun from, it is what is looked at now */

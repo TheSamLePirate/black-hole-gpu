@@ -2,7 +2,7 @@
 // Each registered command is linked automatically into `/run/kw/bin/<name>` (first on PATH)
 // and executed directly on the browser's native V8/JS engine over AF_VSOCK:1020 with < 5 ms startup:
 //   - `bh-host`  : Instant universal `__bh` & TARS CLI (zero Node.js startup, works even before Node is installed)
-//   - `tars`     : Instant native TARS flight & simulator agent CLI (streams live replies & invokes all 73 tools)
+//   - `tars`     : Instant native TARS CLI: his simple orders and his 73 tools, never his model (the player's key)
 //   - `ai`       : Instant native streaming LLM CLI (OpenRouter / Anthropic / OpenAI via native browser fetch(),
 //                  bypassing aarch64 Node/Bun startup, guest OpenSSL TLS, and Wisp!)
 //   - `hfetch`   : Native browser-host HTTPS fetcher (bypasses Wisp & guest TLS for CORS endpoints) — public HTTPS
@@ -16,6 +16,7 @@ import { runOrders } from "../ai/tars-agent";
 import type { Tool } from "../ai/agent";
 import { type BhRpcRequest, guestTools, redactString } from "./bh-rpc";
 import { guestRpc, type ObcHostAdapter } from "./bridge";
+import { t } from "../i18n";
 import { isBlockedHost } from "../util/ip-guard";
 import type { GuestCredit } from "./ai-credit";
 import type { ObcKernelTelemetry, ObcStatus, ObcWarmupState } from "./types";
@@ -607,11 +608,11 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
       await writeOut(
         ctx.stdout,
         `\x1b[1;36mTARS — Instant Native Host CLI (< 5 ms startup, all 73 tools)\x1b[0m
-  tars <question or flight order>   Ask live TARS (online LLM + offline orders)
+  tars <flight order>               Give TARS a simple order ("gear down", "land at Edwards"); a question: his console (F6)
   tars --status                     Show TARS online state, model & tools count
   tars --tools [filter]             List all 73 TARS tools
   tars --tool <name> [k=v...]       Invoke any TARS tool directly
-  echo "land on KSFO" | tars        Pipe a prompt or order from stdin\n`,
+  echo "land on KSFO" | tars        Pipe an order from stdin\n`,
       );
       return 0;
     }
@@ -654,7 +655,7 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
     const stdinPrompt = !ctx.isTTY.stdin ? (await readStdinText(ctx)).trim() : "";
     const prompt = [args.join(" "), stdinPrompt].filter(Boolean).join("\n").trim();
     if (!prompt) {
-      await writeOut(ctx.stderr, "Usage: tars <question or flight order>\n");
+      await writeOut(ctx.stderr, "Usage: tars <flight order>\n");
       return 1;
     }
 
@@ -665,29 +666,8 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
       return 1;
     }
 
-    // 1. Prefer live simulator TARS agent when attached & OpenRouter is configured, while the hour's budget has something left
-    // (an order he knows without a model is still carried out below)
-    const left = () => deps.adapter.credit?.left() ?? 0;
-    const online = !!tarsObj?.agent && !!openRouterKey.get();
-    const spentOut = online && left() <= 0;
-    if (tarsObj?.agent && online && !spentOut) {
-      let streamed = false;
-      const reply = await tarsObj.agent.ask(prompt, {
-        // (a program's words as well as the pilot's: what only he may ask is refused)
-        guest: { left },
-        sentence: (s) => {
-          streamed = true;
-          void writeOut(ctx.stdout, `${s} `);
-        },
-      });
-      if (reply) {
-        if (!streamed) await writeOut(ctx.stdout, `${reply}\n`);
-        else await writeOut(ctx.stdout, "\n");
-        return 0;
-      }
-    }
-
-    // 2. Offline direct order execution via TARS's own offline parser + 73 tools
+    // (his model is not asked from here: a program's question cut by the next one left uncounted, so the hour's budget held nothing —
+    // 28 Dec 2026; an order he knows without a model is carried out)
     const tools = guestTools(tarsObj?.tools?.() ?? []);
     const orders = parseOrders(prompt);
     if (orders.length > 0 && tools.length > 0) {
@@ -702,14 +682,9 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
       return done.every((d) => d.ok) ? 0 : 1;
     }
 
-    if (spentOut) {
-      await writeOut(ctx.stderr, `tars: ${deps.adapter.credit?.spentOut() ?? "the player's key is not used here"}\n`);
-      return 1;
-    }
     await writeOut(
       ctx.stderr,
-      "TARS is offline (no OpenRouter key configured) and prompt did not match an offline flight order.\n" +
-        "Set OPENROUTER_API_KEY / ANTHROPIC_API_KEY or sign in via Settings › TARS, or run `tars --tools`.\n",
+      `tars: ${t("not a simple order. From this terminal TARS carries out orders and answers no question: ask him in his console (F6). His tools: tars --tools")}\n`,
     );
     return 1;
   };

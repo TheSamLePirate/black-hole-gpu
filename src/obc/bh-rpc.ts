@@ -214,7 +214,7 @@ export function rpcStep(root: unknown, holder: unknown, key: string, path: strin
   }
   // (TARS's tools and his agent run as the pilot's: from here a tool goes through the op `tool`, a question through the command `tars`)
   if ((key === "tools" || key === "agent") && holder === (root as { tars?: unknown } | null)?.tars)
-    throw new RpcDenied(`tars.${key} is not reachable from the OBC: "bh tool <name>", "tars <question>"`);
+    throw new RpcDenied(`tars.${key} is not reachable from the OBC: "bh tool <name>", "tars <order>"`);
   const v = (holder as Record<string, unknown>)[key];
   if (pilotOnly(v)) throw new RpcDenied(`"${path}" is the pilot's own: refused from the on-board computer`);
   const tag = pageObjectTag(v);
@@ -293,8 +293,8 @@ const GUEST_OBC_ACTIONS: ReadonlySet<string> = new Set(["status", "stats", "scre
 export function guestRefusal(tool: Tool, args: Args): string | null {
   if (tool.name === "obc" && !GUEST_OBC_ACTIONS.has(String(args.action ?? "")))
     return `the on-board computer's own machine is the pilot's to change: "obc" only reads from here (${[...GUEST_OBC_ACTIONS].join(", ")})`;
-  // (several models asked at once with the player's key: through TARS, whose turn looks at the hour's budget)
-  if (tool.name === "spawn_agents") return 'sub-agents spend the pilot\'s credit: ask TARS ("tars <question>")';
+  // (several models asked at once with the player's key)
+  if (tool.name === "spawn_agents") return "sub-agents spend the pilot's credit: his to ask, in TARS's console";
   // (a room opened, made or left: the player's flight shown to others is his own to decide, as the `net` root left out)
   if (tool.name === "room" && !GUEST_ROOM_ACTIONS.has(String(args.action ?? "")))
     return `a room is the pilot's to open, join or leave: "room" from here: ${[...GUEST_ROOM_ACTIONS].join(", ")}`;

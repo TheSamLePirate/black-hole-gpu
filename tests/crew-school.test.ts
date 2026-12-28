@@ -58,6 +58,14 @@ test("no exercise: its lists drawn, the block none; each kind under way: its nam
   expect(s.exo).toMatchObject({ kind: "challenge", over: false, step: 1 });
   expect(s.exo!.steps).toBeGreaterThan(3);
   expect(drawn(s).join(" ")).toContain("DÉFI");
+  // (its result in both languages, whichever the game speaks: an English one was read on a French console, 28 Dec 2026)
+  c.chal!.status = "failed";
+  for (const text of ["The Mach Loop — another craft taken", "Le Mach Loop — autre appareil pris"]) {
+    c.chal!.result = { score: Number.NaN, medal: null, best: false, text };
+    expect(sent(c).exo!.result).toEqual({ fr: "autre appareil pris", en: "another craft taken" });
+  }
+  c.chal!.result = { score: 118.2, medal: "gold", best: true, text: "The Mach Loop — 118.2 s · GOLD · best" };
+  expect(sent(c).exo!.result).toEqual({ fr: "118.2 s · OR · record", en: "118.2 s · GOLD · best" });
   c.combatStart(SCENARIOS[0]!);
   s = sent(c);
   expect(s.exo).toMatchObject({ kind: "fight", id: SCENARIOS[0]!.id, step: 0, steps: SCENARIOS[0]!.targets.length });

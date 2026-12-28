@@ -39,6 +39,7 @@ declare module "../controls" {
     challengeStart: typeof challengeStart;
     challengeStep: typeof challengeStep;
     challengeAbort: typeof challengeAbort;
+    challengeFail: typeof challengeFail;
     challengeHud: typeof challengeHud;
   }
 }
@@ -141,6 +142,11 @@ function fail(c: CameraController, why: string) {
   C.doneAt = C.t;
   C.result = { score: NaN, medal: null, best: false, text: `${tr(C.def.title)} — ${why}` };
   C.say = C.result.text;
+}
+
+/** The challenge under way lost, for `why`: its result shown as any other. */
+function challengeFail(this: CameraController, why: string) {
+  if (this.chal?.status === "run") fail(this, why);
 }
 
 /** A frame of the challenge: its clock, its gates, its ceiling, its touchdown, its figures. */
@@ -305,5 +311,5 @@ function challengeHud(this: CameraController, C3: (v: V3 | null) => V3 | null) {
 }
 
 export function installChallenge(Ctl: { prototype: CameraController }) {
-  Object.assign(Ctl.prototype, { challengeStart, challengeStep, challengeAbort, challengeHud });
+  Object.assign(Ctl.prototype, { challengeStart, challengeStep, challengeAbort, challengeFail, challengeHud });
 }

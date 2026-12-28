@@ -709,6 +709,12 @@ sur le vrai contrôleur par l'explorateur des activités (`tests/verify/activiti
 pas encore par un e2e. Avant, chaque menu n'arrêtait que les activités auxquelles il pensait : une mission et une leçon,
 ou un défi et une qualification, tournaient ensemble.
 
+**Une activité finit avec son appareil** (28 déc. 2026) : prendre un autre appareil termine la mission, le combat, le défi, la
+qualification ou la figure en cours, et le jeu le dit (« l'activité de l'appareil quitté est terminée » ; un défi affiche
+« autre appareil pris »). Avant, un défi du F-35 continuait de chronométrer l'hélicoptère. Une exception : reprendre un
+ailier de la flotte pendant le combat, même un A320, continue le combat et la mission. Vérifié par le même explorateur
+(ACT-3) et par `crew-school.e2e.test.ts`.
+
 **Par `__bh`** : `__bh.flight.school.open()`, `.demo(id)`, `.guided(id)`, `.tryIt(id)` (id : `"first"`, `"circuit"`,
 `"landing"`, `"ils"`, `"case1"`, `"formation"`, `"intercept"`, `"guns"`, ou une figure : `"loop"`, `"immelmann"`…),
 `.state()` (l'étape, son temps, `left`, `stalled`), `__bh.camera.courseLast` (la fin de la dernière leçon) ; un test suit l'état toutes les 2 s

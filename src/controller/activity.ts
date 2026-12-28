@@ -8,6 +8,8 @@
 // Composed by design, and only these: an activity's own world of combat (a mission's, a lesson's, the tanker's — its
 // `def.mission`, not a fight), a figure lesson's own figure (the same id), the qualification a mission's objective began.
 import type { CameraController } from "../controls";
+import { t } from "../i18n";
+import type { VesselId } from "../vessels";
 
 export type ActivityId = "mission" | "combat" | "course" | "challenge" | "qual" | "aero" | "spaceMission" | "spaceChal" | "spaceCourse";
 
@@ -59,7 +61,29 @@ function activityComposed(c: CameraController, id: ActivityId): boolean {
  *  qualification) ends nothing: its whole's business. Called by each start once its refusals are past. */
 export function takeActivity(c: CameraController, id: ActivityId, o: ActivityPart = {}): void {
   if (partOf(c, id, o)) return;
+  // (the craft it is flown in: the one chosen — a start sets it, the switch itself made at the next frame, piloting.ts)
+  c.activityCraft = c.s.vessel;
   for (const a of ACTIVITIES) if (a.id !== id && a.on(c) && !activityComposed(c, a.id)) a.off(c);
+}
+
+/** The aircraft's own: judged on the craft that began them. */
+const AIR: ReadonlySet<ActivityId> = new Set(["mission", "combat", "course", "challenge", "qual", "aero"]);
+
+/** The craft changed for `to` (controller/fleet.ts switchVessel): an air activity begun in another one ends — a challenge begun in
+ *  the F-35 went on timing the helicopter taken after it (28 Dec 2026). Which ended. (Not a craft of the air fleet taken over in the
+ *  fight: the fight and the mission go on in it — airfleet.ts.) */
+export function activitiesLeft(c: CameraController, to: VesselId): ActivityId[] {
+  if (c.activityCraft === to) return [];
+  const was: ActivityId[] = [];
+  for (const a of ACTIVITIES) {
+    // (a figure asked for, not begun: the start under way sets its craft — ui/challengepanel.ts flyFigure; a challenge over: its result
+    // stays its seconds)
+    if (!AIR.has(a.id) || !a.on(c) || (a.id === "aero" && !c.aero) || (a.id === "challenge" && c.chal!.status !== "run")) continue;
+    if (a.id === "challenge") c.challengeFail(t("another craft taken"));
+    else a.off(c);
+    was.push(a.id);
+  }
+  return was;
 }
 
 /** Every activity ended (the pause's « leave the activity »): which were. */

@@ -122,6 +122,8 @@ export default {
     "Modèle refusé aux programmes de l'ordinateur de bord : il reste {0} $ des {1} $ de l'heure, partagés avec TARS (Paramètres › TARS › Budget de TARS par heure)",
   "The price of {0} is not known: refused with the player's key": "Le prix de {0} n'est pas connu : refusé avec la clé du joueur",
   "Known:": "Connus :",
+  "not a simple order. From this terminal TARS carries out orders and answers no question: ask him in his console (F6). His tools: tars --tools":
+    "ce n'est pas un ordre simple. Depuis ce terminal, TARS exécute des ordres et ne répond pas aux questions : posez-les dans sa console (F6). Ses outils : tars --tools",
   "A panel is connected already": "Un pupitre est déjà branché",
   "No port chosen": "Aucun port choisi",
   "A new version of the game is online: reload the page to start the on-board computer":
