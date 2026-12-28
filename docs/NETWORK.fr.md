@@ -235,7 +235,9 @@ Mesuré sur kerr-mini (`tests/e2e/net-spectate`) : l'engin suivi à 1–11 m de 
 d'écart), son train posé d'après le sien, le HUD et le cockpit du F-35 ; le pilote ne voit personne.
 
 **Aucune alarme à vous sur son vol** (28 déc. 2026) : ses systèmes et ses dégâts ne sont pas envoyés, et les vôtres ne sont pas les siens. Pendant qu'on le suit, le HUD, le son, TARS, le TCAS et l'alerte missile se taisent ; seules ses hauteurs de radiosonde
-sont annoncées. L'écran d'un drone suivi n'est pas montré, ses rotors s'entendent.
+sont annoncées. L'écran d'un drone suivi n'est pas montré, ses rotors s'entendent. Les écrans de bord de son
+A320, de sa navette ou de son hélicoptère ne sont pas envoyés : ils le disent (« NON REÇU »). Le F-35 montre ce qui se lit de sa pose, et le
+carburant qu'il envoie ; ni nos armes, ni notre combat.
 
 Pas encore : la prédiction de chute libre du spectateur (« IMPACT … ») est celle de son propre engin (sans
 portance), pas celle du pilote ; la route et les modes du pilote automatique ne sont que sur l'écran du pilote.

@@ -262,6 +262,9 @@ function drawXpdr(x: Ctx, d: Data130) {
 const plain = (hz: number, draw: (x: Ctx, d: Data130) => void): DuDisplay<Data130> => ({ hz, ready: () => true, draw });
 
 export class HeliDu130 extends DisplaySet<Data130> {
+  protected override wordsAt(name: string): [number, number, number] | null {
+    return name.startsWith("VEMD") ? [W / 2, H / 2, 76] : name === "GPS" ? super.wordsAt(name) : null;
+  }
   constructor(cells: Record<string, [number, number, number, number]>, atlas: number) {
     super(
       cells,

@@ -1,13 +1,13 @@
 {
  "domain": "dronenet",
  "text": "the drone in the room (PLAN-DRONE-SIM-AAA DS11): its block on the wire (net/visuals.ts — its airframe, rotors, props, wash), read between samples (its mix), what the flown drone sends (controller/droneflight.ts droneNetOf), another's drone's model and voice (controller/netcraft.ts), a room's drone race (game/match.ts — its course, lanes, results confirmed; the lane at the start), the crew's drone block (net/instruments.ts, ui/crew-feed.ts, crew/draw/drone.ts); with drone-explore's DSIM-7",
- "date": "2026-12-28T20:39:32.657Z",
- "commit": "108fd298e",
+ "date": "2026-12-28T21:31:34.639Z",
+ "commit": "e1bff9d7d",
  "dirty": false,
  "host": "MacBook-Pro-de-olivier",
- "mutants": 69,
+ "mutants": 70,
  "killed": 68,
- "score": 0.9855,
+ "score": 0.9714,
  "threshold": 0.9,
  "verify": [
   "bun test tests/dronesim-net.test.ts tests/dronesim-crew.test.ts tests/net-core.test.ts tests/heli-net.test.ts",
@@ -32,6 +32,14 @@
    "op": "comparison-flipped",
    "before": ">",
    "after": ">="
+  },
+  {
+   "id": "comparison-flipped:crew/draw/drone.ts:60:drawDrone:p.width(whole, 12) + p.width(L(\"BATTERIE",
+   "file": "src/crew/draw/drone.ts",
+   "line": 60,
+   "op": "comparison-flipped",
+   "before": "<=",
+   "after": "<"
   }
  ]
 }

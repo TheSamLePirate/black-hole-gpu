@@ -28,6 +28,8 @@ interface Unit<T> {
   due: number;
   /** (lightCockpitScreens) the display's picture brought down to its cell's size — the atlas under 4096² —, null at full size */
   small: { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D } | null;
+  /** the words it stands dark with (tell); null: its own picture */
+  told: string | null;
 }
 
 const SIZE = 1024;
@@ -70,9 +72,65 @@ export class DisplaySet<T> {
         small = { canvas: cv, ctx };
       }
       const cell = c.map((v) => Math.round(v * atlas)) as Unit<T>["cell"];
-      this.units.push({ name, d: f(), canvas, ctx: canvas.getContext("2d")!, cell, due: 0, small });
+      this.units.push({ name, d: f(), canvas, ctx: canvas.getContext("2d")!, cell, due: 0, small, told: null });
     }
     void font.then(() => (this.fontReady = true));
+  }
+
+  /** Where a display's few words stand on its picture, and their size [px]; null: too small for words (left dark). */
+  protected wordsAt(_name: string): [x: number, y: number, size: number] | null {
+    return [SIZE / 2, SIZE / 2, 92];
+  }
+  /** The displays, dark, with only these words — another player's craft followed, whose displays are not sent —: each drawn once, again when
+   *  the words change (ours, or the last craft's in the same atlas, stayed on them: 28 Dec 2026). */
+  tell(lines: readonly string[]): DuPart[] {
+    const key = lines.join("\n");
+    const out: DuPart[] = [];
+    this.drawn = [];
+    for (const u of this.units) {
+      if (u.told === key) continue;
+      u.told = key;
+      // (its own picture at once, when it is ours again)
+      u.due = 0;
+      const ctx = u.ctx;
+      this.dark(ctx);
+      const at = this.wordsAt(u.name);
+      if (at) {
+        ctx.fillStyle = "#8c949a";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        lines.forEach((s, i) => {
+          ctx.font = `600 ${i ? at[2] * 0.55 : at[2]}px "Helvetica Neue", Arial, sans-serif`;
+          ctx.fillText(s, at[0], at[1] + (i - (lines.length - 1) / 2) * at[2] * 1.2, at[0] * 1.8);
+        });
+      }
+      out.push(this.part(u));
+      this.drawn.push(u.name);
+    }
+    return out;
+  }
+  /** Another craft's displays were on the atlas: every picture of ours drawn again on it. */
+  stale(): void {
+    for (const u of this.units) {
+      u.told = null;
+      u.due = 0;
+    }
+  }
+  private dark(ctx: Ctx) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, SIZE, SIZE);
+  }
+  /** a display's picture for its cell of the atlas, at the atlas's size */
+  private part(u: Unit<T>): DuPart {
+    u.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const [x, y, w, h] = u.cell;
+    if (!u.small) return { src: u.canvas, x, y, w: Math.min(w, SIZE), h: Math.min(h, SIZE) };
+    const s = u.small;
+    s.ctx.clearRect(0, 0, s.canvas.width, s.canvas.height);
+    s.ctx.drawImage(u.canvas, 0, 0, s.canvas.width, s.canvas.height);
+    return { src: s.canvas, x, y, w: Math.min(w, s.canvas.width), h: Math.min(h, s.canvas.height) };
   }
 
   /** The displays due now drawn (three at most — two before the PFDs and the ISIS went to 30 Hz, audit FX-19; the latest first,
@@ -91,10 +149,8 @@ export class DisplaySet<T> {
       // a period rounded up to whole frames, it fell to 22; never caught up past a period — a pause, a slow frame)
       u.due = Math.max(u.due + 1 / u.d.hz, now);
       const ctx = u.ctx;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = "#000";
-      ctx.fillRect(0, 0, SIZE, SIZE);
+      u.told = null;
+      this.dark(ctx);
       if (this.testPattern) testPattern(ctx, u.name);
       else if (data && this.lit(data, u.name)) {
         try {
@@ -105,14 +161,7 @@ export class DisplaySet<T> {
           console.error(this.label, u.name, e);
         }
       }
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      const [x, y, w, h] = u.cell;
-      if (u.small) {
-        const s = u.small;
-        s.ctx.clearRect(0, 0, s.canvas.width, s.canvas.height);
-        s.ctx.drawImage(u.canvas, 0, 0, s.canvas.width, s.canvas.height);
-        out.push({ src: s.canvas, x, y, w: Math.min(w, s.canvas.width), h: Math.min(h, s.canvas.height) });
-      } else out.push({ src: u.canvas, x, y, w: Math.min(w, SIZE), h: Math.min(h, SIZE) });
+      out.push(this.part(u));
       this.drawn.push(u.name);
     }
     return out;

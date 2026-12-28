@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:51 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:52 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -34,7 +34,7 @@ Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, le
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; suivent la
 télémétrie, les écrans et les programmes de chaque appareil. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
-allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé. Reste : écouter
+allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. Reste : la mer à plaques noires vue en suivant un drone au ras de l'eau, le drone retenu par une porte, écouter
 les sons, mesurer le coût en images par seconde.
 
 **Calculs du processeur (28 déc.)** — la forêt d'Edmunds se place hors de l'image : pire image de 161 à 89 ms sur le mini ; à l'arrivée à Nice, le tracé de l'eau prend 0,7 s au lieu de 5,2, à résultat identique. En vol, la cadence ne change pas.
@@ -23978,3 +23978,18 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves** : la règle dans tous ses états, avec l'ancienne règle pour témoin (`tests/a320-spoilers.test.ts`) ; un décollage interrompu volé
   trois fois sur le vrai contrôleur (`tests/a320-performance.test.ts`) ; les 198 tests de l'A320 verts, atterrissages automatiques compris.
 - **Changement voulu pour le joueur** : au niveau réaliste, un atterrissage à la main sans armer ni inverser roule plus long, comme en vrai.
+
+### 2026-12-28 21:10 UTC — Le poste de pilotage d'un autre joueur : ses écrans disent qu'ils ne sont pas reçus (`fix/ecrans-suivi`, §19)
+
+- **Contribution à la destination** (§19, fraîcheur et lisibilité des instruments) : un écran montre une information vraie, ou dit qu'il n'en a pas.
+- **Vu en jeu** : assis dans l'A320, la navette ou le F-35 d'un autre, on lisait les chiffres du nôtre ; dans son H145, les pages de la navette
+  suivie juste avant ; et le bilan de notre dernier atterrissage restait sur sa navette en orbite.
+- **Réalisé** : les écrans de l'A320, de la navette, du H145 et de l'EC130 affichent « NON REÇU » et le nom du pilote
+  ([src/a320/du/set.ts](src/a320/du/set.ts) `tell`) ; l'image commune à toutes les cabines est refaite quand l'appareil change ; nos armes, notre
+  combat et notre bilan quittent son vol. Un appareil posé ailleurs est annoncé tout de suite, et non jusqu'à une demi-seconde plus tard : les
+  drones apparaissent sur leur grille de départ. Aucun trafic réseau régulier ajouté.
+- **Preuves** : test unitaire du jeu d'écrans, e2e `net-cockpit` 6/6 sur le M1 Max, captures regardées
+  ([planche](docs/progress/reseau-appareils/postes-suivis.jpg)).
+- **Limites** : les interrupteurs et les aiguilles de ces postes restent aux positions du nôtre ou d'origine ; pas rejoué sur kerr-mini. Les plaques
+  noires sur la mer n'apparaissent qu'en suivant un autre, pas avec notre drone : noté dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+- **Suite** : aucune dans ce plan.

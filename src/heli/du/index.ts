@@ -69,6 +69,9 @@ export function shown(d: Pick<HeliDuData, "pages" | "sys">, k: 0 | 1 | 2): Mfd {
 const plain = (hz: number, draw: (x: Ctx, d: HeliDuData) => void): DuDisplay<HeliDuData> => ({ hz, ready: () => true, draw });
 
 export class HeliDu extends DisplaySet<HeliDuData> {
+  protected override wordsAt(name: string): [number, number, number] | null {
+    return name.startsWith("MFD") ? [W / 2, 512, 76] : super.wordsAt(name);
+  }
   constructor(cells: Record<string, [number, number, number, number]>, atlas: number) {
     super(
       cells,

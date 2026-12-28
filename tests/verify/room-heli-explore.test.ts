@@ -248,6 +248,35 @@ describe("A4, A5 — two helicopters in a room, through the real server", () => 
     }
   });
 
+  test("parked, told twice a second; put elsewhere: told at once, once", async () => {
+    const w = await setup();
+    try {
+      const c = w.run.c;
+      const sent: number[] = [];
+      const send = w.pilot.sendCraft.bind(w.pilot);
+      w.pilot.sendCraft = (s) => (sent.push(s.p[0]), send(s));
+      // (its jet, still on the ground)
+      w.run.s.vessel = "f35";
+      frames(w, 5);
+      const own = { ...c.netOwnState()!, v: [0, 0, 0] as [number, number, number] };
+      let x = 0;
+      c.netOwnState = () => ({ ...own, p: [own.p[0] + x, own.p[1], own.p[2]] });
+      c.landed = true;
+      const still = () => page(() => w.ns.frame(1 / 60));
+      still();
+      await Bun.sleep(600);
+      still();
+      sent.length = 0;
+      for (let k = 0; k < 5; k++) still();
+      expect(sent).toEqual([]);
+      x = 69;
+      for (let k = 0; k < 5; k++) still();
+      expect(sent.map((p) => p - own.p[0])).toEqual([69]);
+    } finally {
+      teardown(w);
+    }
+  });
+
   test("a co-op mission won by our role, the last one: its report is the one left on the screen, after our role's own", async () => {
     const w = await setup();
     try {
