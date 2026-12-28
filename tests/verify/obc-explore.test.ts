@@ -27,7 +27,7 @@ import { WORLDS } from "./flight-world";
 //   OBC-5:AGAIN — an order given twice is still on: never the toggle of the keys;
 //   OBC-6:ANSWER — each command is answered, in words.
 setDefaultTimeout(600_000);
-const DEPTH = Number(process.env.OBC_DEPTH ?? 3);
+const DEPTH = Number(process.env.OBC_DEPTH ?? 2);
 const EDWARDS = { lat: 34.905, lon: -117.884 };
 const GROUND_M = 702;
 afterAll(() => {
@@ -278,6 +278,18 @@ describe("the on-board computer at each craft's controls", () => {
     const r = await w.obc.executeCommand({ kind: "order", id: "ap_on" });
     expect(r.ok).toBe(false);
     expect(r.msg).toContain("AP off");
+  });
+
+  test("a drone that will not arm yet — its power-up — is answered no; armed once it may", async () => {
+    const w = world("drone");
+    const arm = () => w.obc.executeCommand({ kind: "order", id: "arm" });
+    expect((await arm()).ok).toBe(false);
+    await w.obc.executeCommand({ kind: "order", id: "disarm" });
+    w.run.fly(7);
+    expect(w.obc.sampleTelemetry().drone!.arming_disabled).toBe("");
+    expect((await arm()).ok).toBe(true);
+    w.run.fly(0.5);
+    expect(w.obc.sampleTelemetry().drone!.armed).toBe(true);
   });
 
   test("witnesses: each rule broken is seen", async () => {

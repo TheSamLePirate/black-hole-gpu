@@ -314,6 +314,8 @@ export const CONTROLS_CLASS_CONTRACTS: Record<string, ControllerStateSpec> = {
   nav: { owner: "f35-avionics-graph", kind: "maneuver-ap", clearsOnBackspace: true, clearsOnCraftSwitch: true },
   a320App: { owner: "a320-avionics-graph", kind: "maneuver-ap", clearsOnBackspace: true, clearsOnCraftSwitch: true },
   a320Fmgc: { owner: "a320-avionics-graph", kind: "maneuver-ap", clearsOnBackspace: true },
+  // (the Linux on-board computer's hand on the stick, a bounded time: OBC-2 of tests/verify/obc-explore.test.ts)
+  computerStick: { owner: "sim-graph", kind: "maneuver-ap", clearsOnBackspace: true },
   combat: { owner: "war-graph", kind: "mode-activity" },
   chal: { owner: "activities-graph", kind: "mode-activity" },
   spaceMission: { owner: "activities-graph", kind: "mode-activity" },

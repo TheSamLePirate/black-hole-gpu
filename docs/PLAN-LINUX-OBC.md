@@ -214,7 +214,7 @@ Version : `0.3.0-261211-8c60aa6`, la dernière publiée (npm `latest` et GitHub 
 | Instantané validé (`snapshot({ commit })`) et terminaux repris (`attach`) | **adoptée** | suspendre puis reprendre garde les programmes ; e2e `obc-disk` |
 | Plusieurs processeurs, raison d'une limite (`cpuLimit`) | **adoptée** | page isolée seulement ; e2e `obc-disk` (4 processeurs) |
 | Erreur d'écriture du disque signalée (`onDiskError`) | **adoptée** | dite au joueur, notée au journal |
-| Port série du navigateur (`/dev/ttyACM0`) | **à adopter** (OBC-26) | un pupitre maison nourri par la télémétrie ; seulement par un clic du joueur et l'accord du navigateur |
+| Port série du navigateur (`/dev/ttyACM0`) | **adoptée**, éteinte par défaut | un pupitre maison (Arduino, ESP32) : `obc-craft panel` lui dit le vol dix fois par seconde et lui obéit ; ouvert par un clic du joueur dans le gestionnaire puis par le choix du navigateur, rien d'autre (`serial.ts`, `tests/obc-serial.test.ts`, e2e `obc-crafts`) |
 | Noyaux séparés 1 ou n processeurs | écartée | un seul fichier fait les deux ; deux de plus pèseraient sur le site (plafond 900 Mo) |
 | USB, HID | écartée, décision de Sam du 28 déc. 2026 | donnerait à du code téléchargé la main sur les appareils du joueur ; les manettes passent déjà par le jeu |
 | Bluetooth | écartée, décision de Sam du 28 déc. 2026 | même risque, aucun usage de jeu |
@@ -231,25 +231,27 @@ Version : `0.3.0-261211-8c60aa6`, la dernière publiée (npm `latest` et GitHub 
 ### 8.2 Appareil × ordinateur de bord
 
 La source est `src/obc/craft.ts` : une ligne par appareil, exigée par le type `VesselId` (un appareil nouveau ne compile pas sans la
-sienne). La console, Crew, TARS, `__bh.obc` et la salle réseau servent tous les appareils par le même chemin. **État au 28 déc. :**
-✅ en place avant ce plan, ◐ à faire dans le lot indiqué.
+sienne). La console, Crew, TARS, `__bh.obc` et la salle réseau servent tous les appareils par le même chemin. Télémétrie et ordres :
+l'explorateur `obc-explore` sur le vrai code des neuf appareils (OBC-1…6) ; programmes et écrans nouveaux : e2e `obc-crafts`, avec le
+vrai noyau ; écrans d'avant ce plan : e2e `obc`. `craft-tui` et `craft-fb` sont un seul programme chacun, qui suit l'appareil piloté.
 
 | Appareil | Télémétrie propre | Ordres propres | Programmes | Écran du poste |
 |---|---|---|---|---|
-| Ranger, Lander | ◐ OBC-23 `space` | ◐ OBC-23 | ✅ `mission-tui`, `radar-fb` | ✅ page OBC des écrans de cabine |
-| Endurance | ◐ OBC-23 `space` (anneau) | ◐ OBC-23, sans atterrissage | ✅ les mêmes | ✅ page OBC |
-| Navette spatiale | ◐ OBC-23 `shuttle` (compte, montée, OMS, soute, piles) | ◐ OBC-23 | ◐ OBC-25 `shuttle-tui`, `shuttle-fb` | ◐ OBC-24, un des onze écrans |
-| F-35B/C | ◐ OBC-23 `jet` | ◐ OBC-23 (radar et armes réparés) | ✅ `f35-tui`, `f35-fb` | ✅ portail OBC |
-| A320 | ◐ OBC-23 `airliner` (FCU, FMA) | ◐ OBC-23 | ✅ `a320-tui`, `a320-fb` | ✅ LECAM, MCDU, tablette |
-| H145 | ◐ OBC-23 `helicopter` | ◐ OBC-23 | ◐ OBC-25 `heli-tui`, `heli-fb` | ◐ OBC-24, ses trois écrans |
-| EC130 | ◐ OBC-23 `helicopter` | ◐ OBC-23 | ◐ OBC-25 les mêmes | ◐ OBC-24, son navigateur |
-| Drone | ◐ OBC-23 `drone` | ◐ OBC-23 | ◐ OBC-25 `drone-tui`, `drone-fb` | sans objet : le pilote est au sol, la console et Crew servent de station |
+| Ranger, Lander | ✅ `space` | ✅ 11 | ✅ `mission-tui`, `radar-fb`, `craft-tui`, `craft-fb` | ✅ page OBC des écrans de cabine |
+| Endurance | ✅ `space` (anneau) | ✅ 8, sans atterrissage | ✅ les mêmes | ✅ page OBC |
+| Navette spatiale | ✅ `shuttle` (compte, montée, OMS, soute, piles) | ✅ 22 | ✅ `craft-tui`, `craft-fb` | ✅ chacun de ses onze écrans, menu principal → OBC |
+| F-35B/C | ✅ `jet` | ✅ 25 (radar et armes réparés) | ✅ `f35-tui`, `f35-fb` | ✅ portail OBC |
+| A320 | ✅ `airliner` (FCU, FMA) | ✅ 13 | ✅ `a320-tui`, `a320-fb` | ✅ LECAM, MCDU, tablette |
+| H145 | ✅ `helicopter` | ✅ 25 | ✅ `craft-tui`, `craft-fb` | ✅ ses trois écrans, touche OBC |
+| EC130 | ✅ `helicopter` | ✅ 20 | ✅ les mêmes | ✅ son navigateur, page OBC |
+| Drone | ✅ `drone` | ✅ 14 | ✅ les mêmes | sans objet : le pilote est au sol, la console et Crew servent de station |
 
 | Mode | Ce que fait l'ordinateur |
 |---|---|
 | Vol, au sol, en mission, en salle réseau | tout : il lit et commande l'appareil du joueur, jamais celui d'un autre |
-| Compte à rebours et montée de la navette | il lit le compte et la montée ; il peut lancer, retenir ou abandonner (OBC-23) |
-| À pied, vue libre, spectateur | il lit (`activity`), et refuse les ordres de vol en disant pourquoi (OBC-23) |
+| Compte à rebours et montée de la navette | il lit le compte et la montée ; il peut lancer, retenir ou abandonner |
+| À pied, vue libre, spectateur | il lit (`activity`), et refuse les ordres de vol en disant pourquoi (OBC-3) |
+| Après ⌫ | il lit, et refuse tout ordre jusqu'à ce que le pilote tape dans son terminal ou lance un programme (OBC-1, OBC-2) ; un programme lancé par TARS ou par Crew ne les lui rend pas |
 | Pause | la machine continue, `frozen` est vrai, le temps du jeu ne passe pas |
 
 ### 8.3 Lots
@@ -260,7 +262,8 @@ sienne). La console, Crew, TARS, `__bh.obc` et la salle réseau servent tous les
   programmes du F-35 réparés (ils appelaient des outils qui n'existent pas).
 * **OBC-24** : l'écran de l'ordinateur dans les postes de la navette, du H145 et de l'EC130.
 * **OBC-25** : les programmes de la navette, des hélicoptères et du drone ; le kit du pilote.
-* **OBC-26** : le port série par un clic du joueur ; les boutons de Crew propres à l'appareil.
+* **OBC-26** : le port série par un clic du joueur ; les boutons de Crew propres à l'appareil, qui ne lancent plus que des programmes du
+  catalogue (avant : jusqu'à 32 caractères de commande libre dans la machine du pilote, `tests/obc-crew.test.ts`).
 
 ### 8.4 Mise en ligne et retour en arrière (OBC-22)
 

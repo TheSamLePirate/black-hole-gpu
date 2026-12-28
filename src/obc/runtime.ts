@@ -23,6 +23,7 @@ import { kernelLoaded, type KernelModule, loadKernelModule } from "./load-kernel
 import { emptyTelemetry, normalizeWispUrl, parseObcCommand } from "./protocol";
 import { UNKERNEL_LINUX, UNKERNEL_RELEASE } from "./release";
 import { findObcScript, loadProjectScripts, OBC_SCRIPTS } from "./scripts-catalog";
+import { PlayerSerial, SERIAL_PORTS } from "./serial";
 import { TermBuffer } from "./term-buffer";
 import {
   DEFAULT_OBC_CONFIG,
@@ -671,6 +672,8 @@ export class ObcRuntime {
               ...(cfg.swap === "zswap" ? (this.disk.backend === "memory" ? { zram: true } : { zswap: true }) : {}),
             }),
         jit: cfg.jit,
+        // (/dev/ttyACM0, nothing on it until the player connects his panel: serial.ts)
+        serial: SERIAL_PORTS,
         shm: cfg.shm,
         profile: cfg.profile,
         consoleSize: { cols: this.termCols, rows: this.termRows },
@@ -802,6 +805,7 @@ export class ObcRuntime {
    */
   async suspend(): Promise<{ ok: boolean; mode?: "snapshot" | "hibernate"; msg: string }> {
     if (this.phase !== "ready" || !this.vm) return { ok: false, msg: "OBC not running" };
+    await this.serial.disconnect().catch(() => {});
     const vm = this.vm;
     const tabs = [...this.ptyTabs.values()].map((x) => ({
       id: x.id,
@@ -845,6 +849,12 @@ export class ObcRuntime {
       return { ok: true, mode: "hibernate", msg: `VM hibernated: its disk is kept, its programs are not (${why})` };
     }
   }
+
+  /** The player's serial panel: for the manager's button alone (serial.ts) — no `__bh`, tool, guest or room reaches it. */
+  readonly serial = new PlayerSerial(
+    () => (this.phase === "ready" ? (this.vm?.serial ?? null) : null),
+    async (port) => (await loadKernelModule()).webSerialBackend(port),
+  );
 
   /** Resume a previously suspended or hibernated VM. */
   async resume(): Promise<ObcStatus> {
@@ -1505,7 +1515,9 @@ export class ObcRuntime {
   /** A key of a cockpit's display on its computer page: the machine started, the flown craft's console, its picture (craft.ts). */
   cockpitKey(what: "boot" | "tui" | "fb") {
     const C = craftOf(this.adapter.sampleTelemetry().vessel_id);
-    if (what !== "boot") return void this.runScript(what === "tui" ? (C?.tui ?? "craft-tui") : (C?.fb ?? "craft-fb"));
+    // (the terminal as that display reads it; the page's console, when open, has its own size — and takes it again when it opens)
+    if (C && "at" in C.screen && C.screen.term && !this.status().consoleOpen) this.resize(...C.screen.term);
+    if (what !== "boot") return void this.runScript(what === "tui" ? (C?.tui ?? "craft-tui") : (C?.fb ?? "craft-fb"), "pilot");
     if (this.phase === "suspended") void this.resume();
     else if (this.phase !== "ready") void this.boot();
   }
@@ -1565,13 +1577,19 @@ export class ObcRuntime {
     }
   }
 
-  async runScript(idOrName: string): Promise<{ ok: boolean; script: string }> {
+  /**
+   * A program started in the terminal. `by` the pilot — his console, his displays —: the computer has his leave to command again
+   * (authority.ts). By TARS: whatever he was asked, that leave unchanged. By anyone else — Crew's console, a player of the room —: a
+   * program of the catalogue alone, never a command of theirs in the pilot's machine.
+   */
+  async runScript(idOrName: string, by: "pilot" | "tars" | "crew" = "crew"): Promise<{ ok: boolean; script: string }> {
     const meta = findObcScript(idOrName);
+    if (!meta && by === "crew") return { ok: false, script: "" };
     const cmd = meta ? meta.cmd : idOrName.trim();
     if (!cmd) return { ok: false, script: "" };
     const st = await this.boot();
     if (st.phase !== "ready" || !this.vm) return { ok: false, script: cmd };
-    this.adapter.pilotGives?.();
+    if (by === "pilot") this.adapter.pilotGives?.();
     this.activeScript = meta?.name ?? cmd.split(/\s+/)[0] ?? cmd;
     // Send Ctrl+C first and clear any stuck terminal mouse/alt-screen modes in xterm before launching `cmd`.
     this.pushOutput(
@@ -1725,7 +1743,11 @@ export class ObcRuntime {
     return tabs;
   }
 
-  async openTab(opts: { title?: string; cmd?: string; cwd?: string } = {}): Promise<ObcTerminalTabInfo | null> {
+  /** (`by`: runScript's) */
+  async openTab(
+    opts: { title?: string; cmd?: string; cwd?: string } = {},
+    by: "pilot" | "tars" = "tars",
+  ): Promise<ObcTerminalTabInfo | null> {
     if (this.phase !== "ready" || !this.vm) {
       const st = await this.boot();
       if (st.phase !== "ready" || !this.vm) return null;
@@ -1749,7 +1771,7 @@ export class ObcRuntime {
 
       // Kick off requested command inside the fresh login shell (keeping the shell alive if it finishes)
       if (cmd) {
-        this.adapter.pilotGives?.();
+        if (by === "pilot") this.adapter.pilotGives?.();
         void pty.write(`cd /home/pilot 2>/dev/null; ${cmd}\n`);
       } else {
         void pty.write("cd /home/pilot 2>/dev/null\n");
@@ -1927,8 +1949,6 @@ export class ObcRuntime {
           this.broadcastCrewSnapshot();
         } else if (msg.kind === "obc-boot") {
           void this.boot();
-        } else if (msg.kind === "obc-input" && typeof msg.text === "string") {
-          this.write(msg.text);
         } else if (msg.kind === "obc-script" && typeof msg.script === "string") {
           void this.runScript(msg.script);
         }

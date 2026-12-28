@@ -321,7 +321,7 @@ export class ObcConsoleOverlay {
           mkBtn(
             s.label,
             () => {
-              void this.runtime.runScript(s.id);
+              void this.runtime.runScript(s.id, "pilot");
               this.focusActiveInput();
             },
             {
@@ -507,7 +507,7 @@ export class ObcConsoleOverlay {
     const tabAdd = document.createElement("div");
     tabAdd.className = "obc-tabbar-add";
     const openWarmTab = (title: string, cmd?: string) => {
-      void this.runtime.openTab({ title, cmd }).then(() => {
+      void this.runtime.openTab({ title, cmd }, "pilot").then(() => {
         this.syncTabsUi();
         this.focusActiveInput();
       });
@@ -912,7 +912,7 @@ export class ObcConsoleOverlay {
     if (res.ok) {
       void this.refreshEditorFiles();
       if (runAfter) {
-        await this.runtime.runScript(path);
+        await this.runtime.runScript(path, "pilot");
       }
     }
   }

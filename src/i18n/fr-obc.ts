@@ -105,6 +105,18 @@ export default {
   "+ {0}: its old copy, cleared at a next start": "+ {0} : son ancienne copie, effacée à un prochain démarrage",
   "Another tab runs the on-board computer with the saved disk: this one works in memory, nothing is saved":
     "Un autre onglet utilise l'ordinateur de bord et son disque : celui-ci travaille en mémoire, rien n'est gardé",
+  "the craft flown": "l'appareil piloté",
+  "the on-board computer's commands": "les ordres de l'ordinateur de bord",
+  "Connect a panel (serial port)…": "Brancher un pupitre (port série)…",
+  "Disconnect the panel": "Débrancher le pupitre",
+  "An Arduino, an ESP32, a home cockpit: given to Linux as /dev/ttyACM0. Any program of the on-board computer can then talk to it.":
+    "Un Arduino, un ESP32, un pupitre maison : donné à Linux sous le nom /dev/ttyACM0. Tout programme de l'ordinateur de bord peut alors lui parler.",
+  "This browser has no serial ports: Chrome or Edge on a computer":
+    "Ce navigateur n'ouvre pas de port série : Chrome ou Edge sur un ordinateur",
+  "A serial port is connected by a click of the player's, nothing else": "Un port série se branche par un clic du joueur, rien d'autre",
+  "Start the on-board computer first": "Démarrez d'abord l'ordinateur de bord",
+  "A panel is connected already": "Un pupitre est déjà branché",
+  "No port chosen": "Aucun port choisi",
   "A new version of the game is online: reload the page to start the on-board computer":
     "Une nouvelle version du jeu est en ligne : rechargez la page pour démarrer l'ordinateur de bord",
   "This browser no longer gives access to the saved disk: working in memory, nothing is saved":

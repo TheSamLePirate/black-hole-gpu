@@ -187,6 +187,16 @@ obc-craft orders              # what the flown craft can be told
 obc-craft do hdg 270          # an order, its answer on stdout, exit code 1 when refused
 ```
 
+**The player's own panel** (an Arduino, an ESP32, a home cockpit): he connects it in the console's manager, *System* tab — a click of his,
+the browser's own chooser; nothing in here can open a port by itself. It is then `/dev/ttyACM0` (115 200 baud, raw), and
+`obc-craft panel` sends it the flight ten times a second and obeys it:
+
+```
+KERR craft=h145 alt=3400 agl=812 tas=45.2 vs=0.1 hdg=330 pitch=1.2 roll=0.0 g=1.00 mach=0.13 thr=0.52 fuel=0.81 gear=1 flaps=0.00 ground=0 ap=ap cmd=1
+do hdg 300                    ← written by the panel: an order of `obc-craft orders`, one number at most
+OK …                          ← or NO … with the reason
+```
+
 An order asked twice stays on: nothing here is a toggle. A helicopter and the drone take no `throttle` nor `stick`: give them orders. From
 a program: `bus.order("hdg", 270)` (Python, Node, Rust) waits for the answer.
 

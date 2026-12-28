@@ -28,8 +28,8 @@ export interface ObcCraft {
   cli: string;
   tui: string;
   fb: string;
-  /** the screen of its cockpit that shows the computer, or why it has none */
-  screen: { at: string } | { none: string };
+  /** the screen of its cockpit that shows the computer — its terminal's size there, to be read from the seat —, or why it has none */
+  screen: { at: string; term?: readonly [cols: number, rows: number] } | { none: string };
   theme: ObcTheme;
   /** the stick and the throttle taken from the guest (protocol.ts); no: why it refuses them */
   stick: true | string;
@@ -192,7 +192,7 @@ export const OBC_CRAFT: Record<VesselId, ObcCraft> = {
   },
   shuttle: {
     ...{ name: "Space Shuttle", kind: "spacecraft", block: "shuttle", theme: "interstellar", stick: true },
-    ...{ screen: { at: "any of its eleven displays: edge key 1 to the main menu, then OBC" } },
+    ...{ screen: { at: "any of its eleven displays: edge key 1 to the main menu, then OBC", term: [84, 36] as const } },
     ...{ cli: "craft", tui: "craft-tui", fb: "craft-fb", orders: SHUTTLE },
   },
   f35: {
@@ -218,12 +218,14 @@ export const OBC_CRAFT: Record<VesselId, ObcCraft> = {
     ...{ cli: "craft", tui: "a320-tui", fb: "a320-fb", orders: AIRPLANE },
   },
   h145: {
-    ...{ name: "H145", kind: "helicopter", block: "helicopter", theme: "a320", screen: { at: "any of its three tall displays, key OBC" } },
+    ...{ name: "H145", kind: "helicopter", block: "helicopter", theme: "a320" },
+    screen: { at: "any of its three tall displays, key OBC", term: [60, 38] },
     stick: "a helicopter is not flown by the computer's stick: give it an order (hdg, ias, alt, crht, takeoff, land…)",
     ...{ cli: "craft", tui: "craft-tui", fb: "craft-fb", orders: H145 },
   },
   ec130: {
-    ...{ name: "EC130", kind: "helicopter", block: "helicopter", theme: "a320", screen: { at: "its navigator, page OBC" } },
+    ...{ name: "EC130", kind: "helicopter", block: "helicopter", theme: "a320" },
+    screen: { at: "its navigator, page OBC", term: [60, 23] },
     stick: "a helicopter is not flown by the computer's stick: give it an order (hdg, ias, alt, crht, takeoff, land…)",
     ...{ cli: "craft", tui: "craft-tui", fb: "craft-fb", orders: EC130 },
   },

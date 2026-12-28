@@ -1,6 +1,6 @@
 #!/bin/sh
 # obc-craft: the flown craft from the shell, any craft: its figures, its orders.
-# Usage: obc-craft [status] | orders | do <order> [number] | json
+# Usage: obc-craft [status] | orders | do <order> [number] | json | panel [port] (the player's own, on a serial port)
 if [ -x /obc/bin/obc-rs ]; then exec /obc/bin/obc-rs obc-craft "$@"; fi
 echo "obc-craft needs /obc/bin/obc-rs: restart the on-board computer" >&2
 exit 1

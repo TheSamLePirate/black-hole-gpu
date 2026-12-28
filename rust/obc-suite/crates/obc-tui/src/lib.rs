@@ -14,6 +14,7 @@ pub mod f35_tui;
 pub mod fmc;
 pub mod fuzzy;
 pub mod mission;
+pub mod panel;
 pub mod top;
 
 use anyhow::Result;

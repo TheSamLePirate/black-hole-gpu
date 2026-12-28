@@ -279,7 +279,7 @@ describe("its keys", () => {
     for (const k of ["cdi", "range"]) deck.call({ fn: "heli.gps", args: [k] });
     expect(said.slice(words)).toEqual(["obc tui", "obc fb"]);
     deck.changed("heli/gps/large", 1);
-    expect(deck.pages.gtn[0].page).toBe("MAP");
+    expect<string>(deck.pages.gtn[0].page).toBe("MAP");
     deck.call({ fn: "heli.gps", args: ["range"] });
     expect(said.length).toBe(words + 2);
     expect(deck.call({ fn: "heli.nothing", args: [] })).toBe(false);

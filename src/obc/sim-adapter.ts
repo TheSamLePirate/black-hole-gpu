@@ -5,6 +5,7 @@
 import type { Speech } from "../audio/voice";
 import { warpFactor } from "../clock";
 import type { CameraController } from "../controls";
+import { droneApi } from "../drone/api";
 import { fleet } from "../fleet";
 import type { GameTools } from "../game/tools";
 import type { Settings } from "../settings";
@@ -91,10 +92,14 @@ export function createSimObcAdapter(d: SimObcDeps): ObcHostAdapter {
     if (!chk.ok) return { ok: false, msg: chk.error };
     const why = guestRefusal(tool, chk.args);
     if (why) return { ok: false, msg: why };
+    const D = call.tool === "drone" && call.args.action === "arm" && call.args.on === true ? droneApi(d.camera).state() : null;
+    const grounded = !!D && !D.armed && D.armingDisabled.length > 0;
     try {
       const r = await tool.run(chk.args, new AbortController().signal);
-      // (an autopilot asked for that the aircraft refused — too low, just off the ground —: its words, and no for an answer)
-      return { ok: !(call.tool === "jet_autopilot" && call.args?.ap === true && !apFlies(d.camera)), msg: answerOf(r) };
+      // (an autopilot asked for that the aircraft refused — too low, just off the ground —, a drone that will not arm yet: its words,
+      // and no for an answer)
+      const refused = (call.tool === "jet_autopilot" && call.args?.ap === true && !apFlies(d.camera)) || grounded;
+      return { ok: !refused, msg: answerOf(r) };
     } catch (e) {
       return { ok: false, msg: e instanceof Error ? e.message : String(e) };
     }

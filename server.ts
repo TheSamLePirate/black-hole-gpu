@@ -335,7 +335,7 @@ const server = Bun.serve({
     "/manifest.webmanifest": () =>
       new Response(Bun.file("pwa/manifest.webmanifest"), { headers: { "content-type": "application/manifest+json" } }),
     "/icons/:file": (req) => {
-      const f = req.params.file.replace(/[^\w.-]/g, "");
+      const f = (req.params.file ?? "").replace(/[^\w.-]/g, "");
       return new Response(Bun.file(`pwa/icons/${f}`));
     },
     // (the precache list: the workers and the WASM this server builds at the top level, as the pages build lists its top-level
@@ -443,7 +443,7 @@ const server = Bun.serve({
     "/__deepgram/speak": deepgramRelay("speak", ["model", "encoding", "sample_rate"]) as never,
     "/__snapshots/:name": {
       GET: (req) => {
-        const file = Bun.file(`snapshots/${req.params.name.replace(/[^\w.-]/g, "")}`);
+        const file = Bun.file(`snapshots/${(req.params.name ?? "").replace(/[^\w.-]/g, "")}`);
         return dev ? new Response(file) : new Response("disabled", { status: 404 });
       },
     },

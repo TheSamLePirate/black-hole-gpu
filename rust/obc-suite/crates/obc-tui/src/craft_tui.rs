@@ -380,13 +380,24 @@ impl TuiApp for CraftTuiApp {
             .direction(Direction::Vertical)
             .constraints([Constraint::Min(8), Constraint::Length(3), Constraint::Length(1)])
             .split(frame.area());
-        let cols = Layout::default()
-            .direction(Direction::Horizontal)
-            .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
-            .split(rows[0]);
+        let known = figures(&t);
+        // (a cockpit's narrow display: the orders under the figures, both in full width)
+        let narrow = frame.area().width < 76;
+        let cols = if narrow {
+            let want = u16::try_from(known.len()).unwrap_or(u16::MAX).saturating_add(2);
+            Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([Constraint::Length(want.min(rows[0].height * 3 / 5)), Constraint::Min(5)])
+                .split(rows[0])
+        } else {
+            Layout::default()
+                .direction(Direction::Horizontal)
+                .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
+                .split(rows[0])
+        };
 
         let table = Table::new(
-            figures(&t)
+            known
                 .into_iter()
                 .map(|(k, v, m)| Row::new([Span::styled(k, Style::default().fg(C_DIM)), Span::styled(v, style(m))])),
             [Constraint::Length(12), Constraint::Min(20)],
@@ -442,8 +453,8 @@ impl TuiApp for CraftTuiApp {
                 Span::raw("Order "),
                 Span::styled("[Enter] ", key),
                 Span::raw("Give it "),
-                Span::styled("[0-9 . -] ", key),
-                Span::raw("Its number "),
+                Span::styled(if narrow { "[0-9] " } else { "[0-9 . -] " }, key),
+                Span::raw(if narrow { "Number " } else { "Its number " }),
                 Span::styled("[q] ", key),
                 Span::raw("Quit"),
             ])),
@@ -496,7 +507,8 @@ pub fn cli(args: &[String]) -> Result<()> {
                 Err(e) => anyhow::bail!("refused: {e}"),
             }
         }
-        _ => anyhow::bail!("usage: obc-craft [status] | orders | do <order> [number] | json"),
+        "panel" => return crate::panel::run(&args[1..]),
+        _ => anyhow::bail!("usage: obc-craft [status] | orders | do <order> [number] | json | panel [port]"),
     }
     Ok(())
 }
@@ -524,6 +536,19 @@ mod tests {
         assert!(!press(&mut a, KeyCode::Esc), "Esc leaves the number, not the console");
         assert!(a.typing.is_none());
         assert!(press(&mut a, KeyCode::Esc));
+    }
+
+    #[test]
+    fn a_narrow_display_puts_the_orders_under_the_figures() {
+        let mut a = CraftTuiApp::offline();
+        let at = |s: &str, w: &str| s.lines().position(|l| l.contains(w));
+        let wide = render_snapshot(&mut a, 100, 30);
+        assert_eq!(at(&wide, "OBC-CRAFT-TUI"), at(&wide, " ORDERS"));
+        for (c, r) in [(60, 38), (60, 23)] {
+            let s = render_snapshot(&mut a, c, r);
+            assert!(at(&s, " ORDERS") > at(&s, "OBC-CRAFT-TUI"), "{s}");
+            assert!(s.contains("[q] Quit"), "{s}");
+        }
     }
 
     #[test]

@@ -93,6 +93,9 @@ export class ObcMachineManager {
   readonly cpuSel: HTMLSelectElement;
   readonly resSel: HTMLSelectElement;
   readonly swapSel: HTMLSelectElement;
+  private readonly serialBtn: HTMLButtonElement;
+  private readonly serialEl: HTMLSpanElement;
+  private serialSaid: { ok: boolean; msg: string } | null = null;
   readonly diskSel: HTMLSelectElement;
   readonly themeSel: HTMLSelectElement;
   readonly syncSel: HTMLSelectElement;
@@ -376,6 +379,29 @@ export class ObcMachineManager {
     sysRow3.className = "obc-drawer-row";
     sysRow3.append(coi.wrap, reloadBtn, coiStatus);
 
+    // (the player's own panel on a serial port: this button, then the browser's chooser, is the only way in — src/obc/serial.ts)
+    this.serialBtn = mkBtn(
+      t("Connect a panel (serial port)…"),
+      async () => {
+        const S = this.runtime.serial;
+        if (S.state().connected) {
+          await S.disconnect();
+          this.serialSaid = null;
+        } else this.serialSaid = await S.connect();
+        this.showSerial();
+      },
+      { testid: "obc-serial" },
+    );
+    this.serialBtn.title = t(
+      "An Arduino, an ESP32, a home cockpit: given to Linux as /dev/ttyACM0. Any program of the on-board computer can then talk to it.",
+    );
+    this.serialEl = document.createElement("span");
+    this.serialEl.className = "obc-status-pill";
+    this.serialEl.dataset.testid = "obc-serial-status";
+    const sysRow4 = document.createElement("div");
+    sysRow4.className = "obc-drawer-row";
+    sysRow4.append(this.serialBtn, this.serialEl);
+
     this.hostCapsEl = document.createElement("div");
     this.hostCapsEl.className = "obc-mgr-summary";
     this.cmdlineEl = document.createElement("div");
@@ -383,7 +409,7 @@ export class ObcMachineManager {
     this.profileOutEl = document.createElement("pre");
     this.profileOutEl.className = "obc-mgr-logs";
     this.profileOutEl.hidden = true;
-    pSys.append(sysRow1, sysRow2, sysRow3, this.hostCapsEl, this.cmdlineEl, this.profileOutEl);
+    pSys.append(sysRow1, sysRow2, sysRow3, sysRow4, this.hostCapsEl, this.cmdlineEl, this.profileOutEl);
 
     // ── TAB 3: DISK & SNAPSHOTS (the saved /data disk, Backup/Restore) ─
     const pDisk = mkPane("storage");
@@ -578,8 +604,8 @@ export class ObcMachineManager {
     toolsTop.append(
       mkBtn(t("Install All Core (7)"), () => void this.runtime.installToolchain("all"), { cls: "on", testid: "obc-mgr-install-all" }),
       mkBtn("+Rust (rustc+cargo)", () => void this.runtime.installToolchain("rust"), { testid: "obc-mgr-install-rust" }),
-      mkBtn(tf("Run {0}", "obc-diag"), () => void this.runtime.runScript("diag"), { testid: "obc-mgr-run-diag" }),
-      mkBtn(tf("Open {0}", "bh-tui"), () => void this.runtime.runScript("bh-tui"), { testid: "obc-mgr-run-bhtui" }),
+      mkBtn(tf("Run {0}", "obc-diag"), () => void this.runtime.runScript("diag", "pilot"), { testid: "obc-mgr-run-diag" }),
+      mkBtn(tf("Open {0}", "bh-tui"), () => void this.runtime.runScript("bh-tui", "pilot"), { testid: "obc-mgr-run-bhtui" }),
     );
     this.toolGridEl = document.createElement("div");
     this.toolGridEl.className = "obc-tool-grid";
@@ -904,6 +930,21 @@ export class ObcMachineManager {
     // Tab 6: Game bridge info + Logs
     this.gameInfoEl.textContent = `${t("Craft:")} ${tel.vessel_id.toUpperCase()} (${tel.vessel_kind}) @ ${tel.body.toUpperCase()} · dτ/dt=${tel.dtau_dt.toFixed(6)} · warp=${tel.warp}x · /obc/cmd=${st.commandsHandled} · vsock=${st.vsockClients}`;
     this.renderLogs();
+    this.showSerial();
+  }
+
+  private showSerial() {
+    const s = this.runtime.serial.state();
+    this.serialBtn.textContent = s.connected ? t("Disconnect the panel") : t("Connect a panel (serial port)…");
+    this.serialBtn.disabled = !s.supported;
+    this.serialEl.dataset.ok = s.connected ? "1" : this.serialSaid && !this.serialSaid.ok ? "0" : "";
+    this.serialEl.textContent = s.connected
+      ? `${s.label} · /dev/ttyACM0 · ↓ ${fmtBytes(s.bytesIn)} · ↑ ${fmtBytes(s.bytesOut)}${s.error ? ` · ${s.error}` : ""}`
+      : !s.supported
+        ? t("This browser has no serial ports: Chrome or Edge on a computer")
+        : this.serialSaid && !this.serialSaid.ok
+          ? t(this.serialSaid.msg)
+          : "";
   }
 
   private renderLogs() {

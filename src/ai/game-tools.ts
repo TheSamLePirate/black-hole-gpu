@@ -5254,7 +5254,7 @@ export function gameTools(h: GameHost): Tool[] {
             return "OBC HUD console closed";
           case "script": {
             const name = String(a.script ?? "diag");
-            return await obc.runScript(name);
+            return await obc.runScript(name, "tars");
           }
           case "exec": {
             const cmd = String(a.command ?? "").trim();
