@@ -276,10 +276,18 @@ async function sync(id?: string) {
 
 /** The tree sent once, the run's copy made and held against it: the runner's exit code. */
 async function send(id?: string): Promise<number> {
-  const files = (await Bun.$`git ls-files -co --exclude-standard -z`.text()).split("\0").filter((f) => f && existsSync(f));
+  // (spawnSync: Bun.$'s buffered commands sometimes never end beside other processes — a send hung so for 4 min on 28 Dec 2026, every
+  // other session's behind it; scripts/pre-push.ts met it too)
+  const tree = Bun.spawnSync(["git", "ls-files", "-co", "--exclude-standard", "-z"], { stderr: "inherit" });
+  if (!tree.success) die("git ls-files failed");
+  const files = tree.stdout
+    .toString()
+    .split("\0")
+    .filter((f) => f && existsSync(f));
   const list = new TextEncoder().encode(files.join("\0"));
   const t0 = performance.now();
-  await Bun.$`${sh(`mkdir -p ${DIR}/base`)}`;
+  if (!Bun.spawnSync(sh(`mkdir -p ${DIR}/base`), { stdout: "ignore", stderr: "inherit", timeout: 60_000 }).success)
+    die(`${HOST} does not answer`);
   // (the network drops now and then — Wi-Fi —: a transfer cut short is resumed, the files already there kept)
   let stats = "";
   for (let attempt = 1; ; attempt++) {
