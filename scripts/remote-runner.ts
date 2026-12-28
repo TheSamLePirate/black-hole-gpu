@@ -40,6 +40,7 @@ import {
 } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { misfits, readManifest, type Wanted } from "./lib/manifest";
 import { alive, killTree, WINDOWS } from "./lib/procs";
 import {
   COOL_MAX_MS,
@@ -190,8 +191,10 @@ function overlay(clone: string, commit: string) {
 }
 
 async function prepare(id: string) {
+  let want: Wanted[] = [];
   if (!WINDOWS) {
-    const keep = new Set((await Bun.stdin.text()).split("\0").filter(Boolean));
+    want = readManifest(await Bun.stdin.text());
+    const keep = new Set(want.map((w) => w.path));
     if (!keep.size) fail("prepare: no file list on stdin");
     // (a file deleted here since the last sync goes there too)
     for (const f of walk(BASE)) if (!keep.has(f)) rmSync(join(BASE, f), { force: true });
@@ -229,6 +232,15 @@ async function prepare(id: string) {
     const top = readdirSync(BASE).filter((n) => n !== "node_modules");
     const r = spawnSync("cp", ["-cRp", ...top.map((n) => join(BASE, n)), run], { stdio: ["ignore", 2, 2] });
     if (r.status !== 0) fail("clone failed");
+    // (held against the tree sent: a mix of two trees is never played — 28 Dec 2026)
+    const off = misfits(want, run);
+    if (off.length) {
+      console.error(
+        `remote-runner: ${off.length} file(s) of the run are not the tree sent: ${off.slice(0, 5).join(", ")}${off.length > 5 ? "…" : ""}`,
+      );
+      rmSync(run, { recursive: true, force: true });
+      process.exit(3);
+    }
     symlinkSync(join(BASE, "node_modules"), join(run, "node_modules"));
   }
   mkdirSync(jobDir(id));

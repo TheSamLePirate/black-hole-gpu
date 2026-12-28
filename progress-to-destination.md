@@ -23779,3 +23779,12 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves** (M1 Max, `obc-disk` 4/4 en 62 s, 45 assertions) : le vrai disque d'un joueur de la 0.2.0 retrouvé entier et déplacé ; second onglet en mémoire, disque intact ; terminal repris ; 4 processeurs et `zram`. Le grand e2e `obc` passe aussi (8/8, 170 vérifications, 1 169 s sur un Mac partagé) : Alpine et Debian, paquets installés par le réseau, `/dev/fb0`, postes du Ranger, du F-35 et de l'A320. Retour à la 0.2.0 essayé avec son vrai code : le disque déplacé est refusé, laissé entier, et retrouvé par la 0.3.0.
 - **Limites** : aucun gain de vitesse n'est affirmé (machine partagée par trois sessions, non mesuré). Son de l'invité non vérifié à l'oreille.
 - **Suite** : OBC-23, la télémétrie et les ordres propres à chaque appareil ([PLAN-LINUX-OBC §8](docs/PLAN-LINUX-OBC.md)).
+
+### 2026-12-28 18:46 UTC — Envoi des tests au Mac mini : un seul arbre à la fois, et vérifié
+
+- **Contribution à la destination** : des preuves qui portent sur le code qu'elles disent prouver.
+- **Réalisé** : trois sessions envoyaient en même temps ; le verrou, un dossier signé un instant après sa création, était cru abandonné et effacé. Un e2e a tourné sur le code d'une
+  autre branche, un autre a montré une page blanche (vue par Sam). Le verrou est maintenant tenu par le noyau ([held-lock.ts](scripts/lib/held-lock.ts)), et la copie du run est comparée à l'arbre
+  envoyé avant d'être jouée ([manifest.ts](scripts/lib/manifest.ts)) ; un écart fait refaire l'envoi.
+- **Preuves** : [remote-send.test.ts](tests/remote-send.test.ts) (neuf processus dont un tué en tenant le verrou ; un fichier absent, une autre version, vus ; le même arbre, rien) ; un envoi réel au mini.
+- **Limites** : la comparaison porte sur la présence et la taille, pas sur le contenu. Le PC Windows, retiré, ne l'a pas.
