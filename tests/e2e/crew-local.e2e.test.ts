@@ -78,8 +78,15 @@ describe.skipIf(!E2E)("crew — a drone, a pilot on foot", () => {
     await view("osd");
     await Bun.sleep(1500);
     await shot("4-course");
+    // (the race left: the list open under the finger does not move — « Leave the race » gone, it went up and the lesson beside the one
+    // pressed began, on kerr-mini, 28 Dec 2026)
+    const place = () => crew.js<number>(`Math.round(document.querySelector("#dr-lesson-hover").getBoundingClientRect().top)`);
+    await crew.openPop("#dr-race-stop");
+    const before = await place();
     await order("#dr-race-stop");
     await app.waitFor(own("!s.drx.race"), 8000);
+    await Bun.sleep(700);
+    expect([await crew.js<boolean>(`document.querySelector("#dr-race-stop").inert`), await place()]).toEqual([true, before]);
     await order("#dr-lesson-hover");
     await app.waitFor(own(`s.drx.lesson?.id === "hover"`), 20_000);
     await shot("5-lecon");

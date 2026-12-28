@@ -25,11 +25,11 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 22:44 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 23:27 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
-pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320 (ses spoilers sol s'arment pour de vrai), et l'École de chaque appareil ; plan terminé (L1 à L6). Un défi, une mission ou une leçon se lance depuis n'importe quel appareil près de la Terre et finit avec lui ; à pied, l'altitude est au-dessus de la mer. Reste : iPad et téléphone à essayer.
+pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320 (ses spoilers sol s'arment pour de vrai), et l'École de chaque appareil ; plan terminé (L1 à L6). Une liste ouverte n’y bouge plus sous le doigt. Un défi, une mission ou une leçon se lance depuis n'importe quel appareil près de la Terre et finit avec lui ; à pied, l'altitude est au-dessus de la mer. Reste : iPad et téléphone à essayer.
 Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; le
 même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
@@ -24151,3 +24151,15 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : le combat, l'amarrage, le sauvetage et la marche ne sont éprouvés qu'avec des chiffres de démonstration ; sens de l'inclinaison
   et pastilles à confirmer par Sam ; coût sur machine calme non mesuré.
 - **Suite** : lot 5, manche par inclinaison et sons.
+
+### 2026-12-28 23:15 UTC — Crew : une liste ouverte ne bouge plus sous le doigt (`feat/crew-tous-appareils`, §19)
+
+- **Contribution à la destination** (§19, réponse des commandes) : la console donne l'ordre touché, jamais celui d'à côté.
+- **Constat** (e2e `crew-local`, kerr-mini, `74f5adb63`) : une course de drones quittée, deux boutons disparaissaient de la liste ouverte, tout
+  remontait, et la leçon voisine de celle pressée commençait.
+- **Réalisé** : dans une liste ouverte, ce qui n'a plus d'usage reste à sa place, inerte, jusqu'à la fermeture ; une liste d'exercices se
+  ferme quand l'un d'eux commence ([src/crew/craft/host.ts](src/crew/craft/host.ts) `Shown` : drones, hélicoptères, navette). Même faute
+  trouvée et corrigée pour les contacts de la carte et du radar, triés par distance, les pannes et les ordres à la flotte
+  ([src/crew/press.ts](src/crew/press.ts) `SteadyList`) ; à l'École, « Quitter l'exercice » passe après les listes.
+- **Preuves** : `tests/crew-told.test.ts`, `tests/crew-press.test.ts` ; `crew-local` mesure la place de la leçon avant et après.
+- **Limites** : une panne ou un pilote qui arrive allonge encore la liste par la fin ; si elle a la place, ses lignes montent d'autant.

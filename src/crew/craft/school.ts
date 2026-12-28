@@ -223,7 +223,6 @@ function build(host: PanelHost): HTMLElement[] {
   const leave = host.hold(L("QUITTER L’EXERCICE", "LEAVE THE EXERCISE"), "school.leave", () => ({ confirm: true }), "school-leave");
   leave.classList.add("mcp-ga");
   shown = new Shown();
-  sw.append(shown.while(() => !!host.snap()?.exo, leave));
   for (const k of schoolLists(craftNow)) {
     const box = h("div", "school-list pop-wide");
     const pop = host.pop(LIST_WORDS[k](), [
@@ -241,6 +240,8 @@ function build(host: PanelHost): HTMLElement[] {
     boxes.push({ k, box, pop, sig: "" });
     sw.append(pop);
   }
+  // (last: coming and going, it moves no list's button from under a finger)
+  sw.append(shown.while(() => !!host.snap()?.exo, leave));
   return [sw];
 }
 function sync(host: PanelHost) {
