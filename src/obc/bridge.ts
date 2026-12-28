@@ -490,7 +490,7 @@ export function startObcVsockServer(vsock: Vsock, adapter: ObcHostAdapter, onCom
 }
 
 /** One request of the guest on `__bh`: refused while the pilot has taken the controls, unless it only reads; `order` the craft's. */
-function guestRpc(r: BhRpcRequest, adapter: ObcHostAdapter): BhRpcResponse | Promise<BhRpcResponse> {
+export function guestRpc(r: BhRpcRequest, adapter: ObcHostAdapter): BhRpcResponse | Promise<BhRpcResponse> {
   if (r.op === "craft") return { id: r.id, ok: true, result: adapter.craft?.() ?? null };
   if (r.op === "order") {
     const cmd = parseObcCommand({ kind: "order", id: r.name, ...(r.value === undefined || r.value === null ? {} : { value: r.value }) });

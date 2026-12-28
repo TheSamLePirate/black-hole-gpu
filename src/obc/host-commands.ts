@@ -14,8 +14,8 @@ import { openRouterKey, TEXT_MODEL } from "../ai/openrouter";
 import { parseOrders } from "../ai/offline-orders";
 import { runOrders } from "../ai/tars-agent";
 import type { Tool } from "../ai/agent";
-import { guestTools, handleBhRpc } from "./bh-rpc";
-import type { ObcHostAdapter } from "./bridge";
+import { type BhRpcRequest, guestTools } from "./bh-rpc";
+import { guestRpc, type ObcHostAdapter } from "./bridge";
 import { isBlockedHost } from "../util/ip-guard";
 import type { ObcKernelTelemetry, ObcStatus, ObcWarmupState } from "./types";
 
@@ -321,6 +321,8 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
   const fetchFn = deps.fetchFn ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
 
   // ── 1. bh-host: Native V8-speed universal __bh & TARS CLI (< 3 ms, zero Node.js) ──
+  // (the same door as the files' and the socket's: after Backspace it reads, it commands nothing — authority.ts)
+  const handleBhRpc = async (r: BhRpcRequest) => guestRpc(r, deps.adapter);
   const bhHost: HostCommand = async (ctx) => {
     const rawFlag = ctx.args.includes("--raw");
     const jsonFlag = ctx.args.includes("--json");
@@ -605,6 +607,13 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
     const prompt = [args.join(" "), stdinPrompt].filter(Boolean).join("\n").trim();
     if (!prompt) {
       await writeOut(ctx.stderr, "Usage: tars <question or flight order>\n");
+      return 1;
+    }
+
+    // (what TARS does for a program is that program's doing: nothing once the pilot has taken the controls)
+    const cut = deps.adapter.guestRefusal?.() ?? null;
+    if (cut) {
+      await writeOut(ctx.stderr, `tars: refused — ${cut}\n`);
       return 1;
     }
 
