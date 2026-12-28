@@ -18,7 +18,8 @@ The browser runs Linux `aarch64` inside a dedicated Web Worker (`Unkernel`) and 
 
 | Path | Mode | Direction | Description |
 |---|---|---|---|
-| `/obc/telemetry.json` | `0444` | Host → Guest | Live `ObcTelemetry` v1 JSON refreshed at **5 Hz (200 ms)**, atomic rename, fixed 2048-byte space-padded |
+| `/obc/telemetry.json` | `0444` | Host → Guest | Live `ObcTelemetry` v1 JSON refreshed at **4 Hz (250 ms)**, atomic rename, fixed 4096-byte space-padded |
+| `/obc/craft.json` | `0444` | Host → Guest | The craft flown now: its name, its telemetry block, its programs, **its orders** (each with its number's bounds) |
 | `/obc/tau` (`/dev/tau`) | `0444` | Host → Guest | Relativistic time dilation `key=value` (`dtau_dt`, `proper_time_s`, `sim_time_s`, `warp`, `frozen`, `body`) |
 | `/obc/status.json` | `0444` | Host → Guest | OBC runtime status (`phase`, `distro`, `memoryMiB`, `fbActive`, `fbWidth`, `fbHeight`, `fbFps`, `wispUrl`, `commandsHandled`) |
 | `/obc/cmd` | `0666` | Guest → Host | Fast flight-control command sink (newline-delimited JSON, validated & applied immediately) |
@@ -32,7 +33,7 @@ The browser runs Linux `aarch64` inside a dedicated Web Worker (`Unkernel`) and 
 | `/obc/lib/*` | `0644` | Read-only | Zero-dependency SDKs: `obc.py` (`PYTHONPATH`), `obc.mjs` (`NODE_PATH`), `bh-cli.mjs` |
 | `/obc/pilot-kit/*` | `0444` | Read-only | Canonical copy of these docs & skills synced into `/home/pilot/` on boot |
 
-> **Important 9p rule**: Never assume `/obc/telemetry.json` is unpadded — it is padded with trailing spaces to 2047 chars + `\n` so `st_size` stays constant across 5 Hz refreshes (preventing Linux 9p read truncation). Always `.trim()` before parsing, and keep your previous parsed snapshot if a concurrent rename causes a transient read error.
+> **Important 9p rule**: Never assume `/obc/telemetry.json` is unpadded — it is padded with trailing spaces to 4095 chars + `\n` so `st_size` stays constant across refreshes (preventing Linux 9p read truncation). Always `.trim()` before parsing, and keep your previous parsed snapshot if a concurrent rename causes a transient read error.
 
 ---
 
@@ -50,6 +51,8 @@ The browser runs Linux `aarch64` inside a dedicated Web Worker (`Unkernel`) and 
   "proper_time_s": 124.5,
   "vessel_id": "f35",
   "vessel_kind": "aircraft",
+  "activity": "flight",
+  "commands": true,
   "body": "earth",
   "units": "metric",
   "position": {
@@ -78,12 +81,15 @@ The browser runs Linux `aarch64` inside a dedicated Web Worker (`Unkernel`) and 
     "hull_temp_k": 291.4
   },
   "orbit": {
+    "body": "earth",
     "apoapsis_m": 435000,
     "periapsis_m": 399600,
+    "semi_major_m": 6788300,
     "eccentricity": 0.0026,
     "inclination_deg": 24.0,
     "period_s": 5575,
-    "body_radius_m": 6371000
+    "speed_mps": 7663,
+    "altitude_m": 401200
   },
   "systems": {
     "throttle": 0.72,
@@ -97,24 +103,63 @@ The browser runs Linux `aarch64` inside a dedicated Web Worker (`Unkernel`) and 
     "rcs_mode": "rotate"
   },
   "nav": {
-    "target": { "name": "Moon", "dist_m": 409556000, "rel_speed_mps": -6.73 },
+    "target": "Moon",
     "runway": {
-      "icao": "LFPB",
       "ident": "25",
+      "name": "Paris Le Bourget",
       "dist_m": 6670,
-      "loc_dots": -0.18,
-      "gs_dots": 0.12
+      "loc_deg": -0.18,
+      "gs_deg": 0.12,
+      "elev_m": 66
     }
-  }
+  },
+  "space": null,
+  "shuttle": null,
+  "jet": {
+    "variant": "B",
+    "thrust_n": 84000,
+    "afterburner": 0,
+    "fuel_flow_kgps": 1.9,
+    "bingo_kg": 1400,
+    "g_limit": 7,
+    "stovl": null,
+    "ap_alt_m": 1800,
+    "ap_heading_deg": 250,
+    "ap_speed_mps": null,
+    "nav_lateral": false,
+    "nav_vertical": false,
+    "radar_mode": "TWS",
+    "lock": null,
+    "weapon": "aim120",
+    "armed": false,
+    "stores": "",
+    "damage": 0
+  },
+  "airliner": null,
+  "helicopter": null,
+  "drone": null
 }
 ```
 
-- `vessel_id`: `"ranger"`, `"f35"`, `"a320"`, `"shuttle"`, `"capsule"`, etc.
-- `vessel_kind`: `"aircraft"`, `"spacecraft"` or `"free"`.
+- `vessel_id`: `"ranger"`, `"lander"`, `"endurance"`, `"shuttle"`, `"f35"`, `"a320"`, `"h145"`, `"ec130"`, `"drone"`.
+- `vessel_kind`: `"spacecraft"`, `"aircraft"`, `"helicopter"`, `"drone"`, or `"free"`: none flown.
+- `activity`: `"flight"`, `"free"` (looking round), `"foot"`, `"spectator"`. Only in `"flight"` are commands taken.
+- `commands`: `false` when commands are refused — nobody flies, or the pilot pressed **Backspace** (he has the controls; they come back when he types in the terminal or starts a program). Reading never stops.
+- **The craft's own block** — exactly one is not `null`:
+
+| Block | Craft | What is in it |
+|---|---|---|
+| `space` | Ranger, Lander, Endurance | battery, oxygen, scrubber, crew, engine and thruster health, failures, what it is docked to, the Endurance's ring |
+| `shuttle` | Space Shuttle | phase (`pad` … `landed`), count or mission clock, next event, stage, engines, tank, abort, OMS and RCS left, DAP, bay doors, arm, chute, fuel cells, hydraulics, the plan it flies by itself |
+| `jet` | F-35 | thrust, afterburner, fuel flow, autopilot selections, radar mode, lock, weapon, stores, damage |
+| `airliner` | A320 | AP1/AP2, A/THR, the FCU's windows (SI), the FMA's modes active and armed, flight phase, flap lever, brakes |
+| `helicopter` | H145, EC130 | mode, what it holds, rotor, torques (1 = 100 %), radio altitude, drift, vortex ring, upper modes, where it goes, the load, lamps |
+| `drone` | the drone | armed, mode, why it cannot arm, pack and cell volts, motors' rpm, propellers, home's distance and bearing, gimbal |
+
 - `units`: the player's display units, `"metric"` (default: m, m/s, km) or `"imperial"` (ft, kt, NM, ft/min). Show heights, speeds and distances in them (`state.units` — an `obc.Units` — in Python, `unitsOf(tel.units)` in Node, `Telemetry::unit_sys()` in Rust; `OBC_UNITS=imperial` forces one program). Every other field stays SI.
 - The field list is `TELEMETRY_FIELDS` in `obc.py` / `obc.mjs` (checked against the host type by a contract test).
 - `orbit`: `null` when not in a Keplerian orbit; object when orbiting a body.
-- `nav.target` & `nav.runway`: nullable objects.
+- `nav.target`: the target's name, or `null`; `nav.runway`: nullable object.
 
 ---
 
@@ -126,7 +171,8 @@ Write one JSON object per line to `/obc/cmd` (supports both explicit `{ "kind": 
 |---|---|---|---|
 | `throttle` | `{"kind":"throttle","value":0.75}` | `{"throttle":0.75}` | Clamped `[0, 1]` |
 | `stick` | `{"kind":"stick","pitch":0.2,"roll":-0.3,"yaw":0,"duration_ms":250}` | `{"pitch":0.2,"roll":-0.3}` | Axes `[-1, 1]`, duration `[20, 5000]` ms |
-| `autopilot` | `{"kind":"autopilot","mode":"circularize"}` | `{"autopilot":"circularize"}` | Allowed: `none`, `off`, `hover`, `circularize`, `approach`, `orbit`, `node`, `transfer`, `land`, `takeoff`, `dock`, `entry`, `burns`, `keep`, `ils`, `hold`, `tf`, `goAround` |
+| `autopilot` | `{"kind":"autopilot","mode":"circularize"}` | `{"autopilot":"circularize"}` | Allowed: `none`, `off`, `hover`, `circularize`, `approach`, `orbit`, `node`, `transfer`, `land`, `takeoff`, `dock`, `entry`, `burns`, `keep`, `ap`, `ils`, `hold`, `tf`, `goAround` — translated into the flown craft's own order, refused in words when it has none |
+| `order` | `{"kind":"order","id":"hdg","value":270}` | — | One of the flown craft's orders (`/obc/craft.json`), its number within the bounds there. **Any craft: use this one first** |
 | `hold` | `{"kind":"hold","mode":"prograde"}` | `{"hold":"prograde"}` | Allowed: `none`, `off`, `prograde`, `retrograde`, `radialOut`, `radialIn`, `normal`, `antinormal`, `target`, `antiTarget`, `maneuver` |
 | `sas` | `{"kind":"sas","on":true}` | `{"sas":true}` | Boolean |
 | `gear` | `{"kind":"gear","down":true}` | `{"gear":true}` | Boolean |
@@ -137,7 +183,12 @@ Write one JSON object per line to `/obc/cmd` (supports both explicit `{ "kind": 
 Example from shell:
 ```sh
 printf '{"kind":"throttle","value":0.65}\n' > /obc/cmd && cat /obc/last_result.json
+obc-craft orders              # what the flown craft can be told
+obc-craft do hdg 270          # an order, its answer on stdout, exit code 1 when refused
 ```
+
+An order asked twice stays on: nothing here is a toggle. A helicopter and the drone take no `throttle` nor `stick`: give them orders. From
+a program: `bus.order("hdg", 270)` (Python, Node, Rust) waits for the answer.
 
 ---
 
@@ -148,7 +199,8 @@ Connect via `AF_VSOCK` (`socket.AF_VSOCK = 40`, `(2, 4747)`) for 20–50 Hz clos
 - `{"op":"read"}` → `{"ok":true,"telemetry":{...}}`
 - `{"op":"cmd","cmd":{"kind":"throttle","value":0.5}}` → `{"ok":true,"msg":"..."}`
 - `{"op":"ping","id":42}` → `{"ok":true,"id":42,"pong":true}`
-- `{"op":"bh","req":{...}}` → executes any `BhRpcRequest` (see `docs/BH-API-GUIDE.md`)
+- `{"op":"craft"}` → `{"ok":true,"result":{...}}`, the flown craft's sheet; `{"op":"order","name":"hdg","value":270}` → its answer
+- `{"op":"get","path":"camera.pilot.throttle"}` and every other `BhRpcRequest` (see `docs/BH-API-GUIDE.md`)
 
 ---
 
@@ -157,6 +209,9 @@ Connect via `AF_VSOCK` (`socket.AF_VSOCK = 40`, `(2, 4747)`) for 20–50 Hz clos
 Everything you display in TTY or `/dev/fb0` automatically appears in **both the F11 HUD console AND the 3D cockpits**:
 
 - **Ranger spacecraft**: MFD slot page `"obc"` (`bh call cockpitScreens.setPage '[2, "obc"]'`) mirrors the live `100×26` terminal OR `/dev/fb0` directly onto the 3D cockpit screen with touch bezel keys.
+- **Space Shuttle**: any of its eleven displays, edge key 1 up to the main menu, then `OBC LINUX`; there key 2 the craft's orders, key 3 its picture.
+- **H145**: any of its three tall displays, key `OBC` at the top; `ORDERS` and `PICTURE` under it. **EC130**: its navigator, page knob to `OBC`.
+- **Drone**: none, its pilot is on the ground: this console and the crew's screen are the ground station.
 - **F-35B/C**: Panoramic Cockpit Display (`PCD`) page `"OBC"` (`obc-f35 pcd 0 OBC`) projects `/dev/fb0` (e.g. `obc-f35-fb` TSD) or terminal onto the wide 3D cockpit glass.
 - **Airbus A320**:
   - Captain & FO **MCDU** page `"obc"` (`obc-a320 mcdu page obc`) displays `OBC LINUX LINK` live telemetry & controls.

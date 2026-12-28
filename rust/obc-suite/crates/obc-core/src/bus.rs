@@ -486,6 +486,10 @@ impl AvionicsBus {
         ))
     }
 
+    pub(crate) fn rpc_result(&self, req: Value, timeout_ms: u64) -> Result<Value, String> {
+        unwrap_rpc_result(self.rpc(req, timeout_ms))
+    }
+
     /// Control or read the A320 Captain MCDU / Lower ECAM via dedicated `op: "mcdu"`.
     #[must_use]
     pub fn mcdu(&self, action: &str, arg: Option<&str>) -> Option<Value> {

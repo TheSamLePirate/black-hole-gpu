@@ -1,4 +1,5 @@
-//! Six AAA interactive Ratatui TUIs for the embedded Linux On-Board Computer:
+//! The interactive Ratatui TUIs of the embedded Linux On-Board Computer:
+//! - `craft_tui`: the flown craft's own console, any craft: its figures, its orders (`OBC-CRAFT-TUI`)
 //! - `bh_tui`: Universal `__bh` & 73 TARS Tools Explorer (`BH-TUI`)
 //! - `top`: Real-time Avionics System Monitor (`OBC-TOP`)
 //! - `mission`: Orbital Flight Director with Braille Canvas (`OBC-MISSION-TUI`)
@@ -8,6 +9,7 @@
 
 pub mod a320_tui;
 pub mod bh_tui;
+pub mod craft_tui;
 pub mod f35_tui;
 pub mod fmc;
 pub mod fuzzy;
@@ -281,6 +283,9 @@ mod tests {
 
         let mut fmc_app = fmc::FmcApp::offline();
         assert!(render_snapshot(&mut fmc_app, 100, 30).contains("OBC-FMC-TUI"));
+
+        let mut craft = craft_tui::CraftTuiApp::offline();
+        assert!(render_snapshot(&mut craft, 100, 30).contains("OBC-CRAFT-TUI"));
 
         let mut f35 = f35_tui::F35TuiApp::offline();
         assert!(render_snapshot(&mut f35, 100, 30).contains("OBC-F35-TUI"));

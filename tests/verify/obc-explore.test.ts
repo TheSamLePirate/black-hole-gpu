@@ -1,0 +1,282 @@
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { type GameHost, gameTools } from "../../src/ai/game-tools";
+import type { CameraController } from "../../src/controls";
+import { droneApi } from "../../src/drone/api";
+import { fleet } from "../../src/fleet";
+import { heliApi } from "../../src/heli/api";
+import { TELEMETRY_BYTES, type ObcHostAdapter } from "../../src/obc/bridge";
+import { CRAFT_BLOCKS, OBC_CRAFT } from "../../src/obc/craft";
+import { createSimObcAdapter } from "../../src/obc/sim-adapter";
+import type { ObcCommand, ObcCommandResult, ObcTelemetry } from "../../src/obc/types";
+import { setGroundRelief } from "../../src/system/our-surface";
+import { guidanceOn, holdsOn } from "../../src/verify/flight-state";
+import type { VesselId } from "../../src/vessels";
+import { ourGroundPose } from "../../src/game/place";
+import { flight, overPlace, resetFlights, type Run, TRANQUILITY } from "../helpers/flight";
+import { type ExploreAction, exploreAsync } from "./explorer";
+import { WORLDS } from "./flight-world";
+
+// The Linux on-board computer at the controls of each craft, on the REAL code (docs/PLAN-LINUX-OBC.md, lot OBC-23): the game's controller
+// flown by its frame, the bridge's own adapter (src/obc/sim-adapter.ts), the game's own tools (gameTools) behind the orders. The nine
+// craft of OBC_CRAFT, each with every order it has, the stick, the throttle and the protocol's older words, given by the guest; the pilot's
+// Backspace (main.ts releaseControls: the computer's commands cut, releaseFlight), his turning back to the computer (a key in its terminal,
+// a program started), the craft left and taken back. In every order up to the depth, judged by:
+//   OBC-1:CUT — after Backspace every command of the guest is refused and moves nothing, until the pilot turns to it again;
+//   OBC-2:RELEASE — Backspace leaves nothing flying the craft that the computer had engaged, its stick at rest;
+//   OBC-3:OWN — no craft flown: every command refused, said why, nothing moved;
+//   OBC-4:TELEMETRY — the flown craft's own block and no other, every figure finite, within the file's size;
+//   OBC-5:AGAIN — an order given twice is still on: never the toggle of the keys;
+//   OBC-6:ANSWER — each command is answered, in words.
+setDefaultTimeout(600_000);
+const DEPTH = Number(process.env.OBC_DEPTH ?? 3);
+const EDWARDS = { lat: 34.905, lon: -117.884 };
+const GROUND_M = 702;
+afterAll(() => {
+  resetFlights();
+  setGroundRelief("earth", null);
+});
+
+interface W {
+  run: Run;
+  obc: ObcHostAdapter;
+  /** what the last command was answered */
+  said: ObcCommandResult | null;
+  /** how many of the game's tools the guest had run */
+  ran: number;
+  /** cut by the pilot, by the test's own count */
+  cut: boolean;
+}
+
+function start(v: VesselId): Run {
+  resetFlights();
+  if (v === "ranger" || v === "lander") return overPlace("moon", TRANQUILITY.lat, TRANQUILITY.lon, 2, true, v);
+  if (v === "endurance") return overPlace("moon", TRANQUILITY.lat, TRANQUILITY.lon, 60, false, v);
+  if (v === "shuttle") {
+    const run = overPlace("moon", TRANQUILITY.lat, TRANQUILITY.lon, 60, false, "ranger");
+    run.c.switchVessel("shuttle");
+    return run;
+  }
+  if (v === "f35" || v === "a320") {
+    const run = WORLDS[0]!.setup();
+    if (v === "a320") run.c.switchVessel("a320");
+    return run;
+  }
+  setGroundRelief("earth", () => GROUND_M);
+  const g = ourGroundPose("earth", EDWARDS.lat, EDWARDS.lon, 0);
+  const run = flight({ ...g, landed: g.landed }, false, "f35");
+  run.c.onJetStart = () => {};
+  run.fly(0.1);
+  if (v === "drone") droneApi(run.c).fly();
+  else {
+    const h = heliApi(run.c);
+    h.fly(v as "h145");
+    h.air({ lat: EDWARDS.lat, lon: EDWARDS.lon, h: 1000, hdg: 90, speed: 40 });
+  }
+  return run;
+}
+
+type Broken = (o: ObcHostAdapter) => ObcHostAdapter;
+function world(v: VesselId, broken?: Broken): W {
+  const run = start(v);
+  const c = run.c;
+  const host = {
+    ...{ camera: c, settings: run.s, log: () => [], heli: heliApi(c), drone: droneApi(c), autoWhy: () => null },
+    pilotAuto: (a: never) => (c.pilot.setAuto(a), ""),
+    pilotHold: (h: never) => c.pilot.setHold(h),
+    setGear: (on: boolean) => {
+      c.gearInit = true;
+      c.gearDown = on;
+    },
+  } as unknown as GameHost;
+  const w: W = { run, obc: null as never, said: null, ran: 0, cut: false };
+  const tools = gameTools(host).map((t) => ({ ...t, run: (a: never, s: AbortSignal) => (w.ran++, t.run(a, s)) }));
+  const obc = createSimObcAdapter({
+    camera: c,
+    sim: { time: 0 } as never,
+    settings: run.s,
+    tools: { status: () => ({ soi: "earth", altKm: 1, orbit: null, speed: 0, target: null }) } as never,
+    voice: { say: () => {} } as never,
+    isFrozen: () => false,
+    lastDt: () => 1 / 60,
+    gameTools: () => tools,
+  });
+  w.obc = broken ? broken(obc) : obc;
+  run.fly(0.1);
+  return w;
+}
+
+/** What flies the craft for the pilot, whichever craft it is: Backspace leaves none of it. */
+function engaged(c: CameraController): string[] {
+  const out = [...guidanceOn(c), ...holdsOn(c)] as string[];
+  if (c.pilot.auto !== "none") out.push(`auto:${c.pilot.auto}`);
+  if (c.pilot.hold !== "none") out.push(`hold:${c.pilot.hold}`);
+  if (c.shuttleAuto) out.push("by itself");
+  if (c.pads.count?.running) out.push("count");
+  const H = c.heliNow();
+  if (H?.ap) out.push("heli:ap");
+  if (H?.go) out.push("heli:go");
+  if (H?.tour) out.push("heli:tour");
+  if (H?.mode === "gtc") out.push("heli:gtc");
+  const D = c.droneRun?.radio.switches;
+  if (D?.altHold) out.push("drone:althold");
+  if (D?.crashflip) out.push("drone:turtle");
+  return out;
+}
+/** What a command may move at once: the automations, the levers, the switches. */
+const moved = (w: W) => {
+  const c = w.run.c;
+  const S = c.computerStick;
+  const D = c.droneRun?.radio.switches;
+  return [engaged(c).join("+"), c.pilot.throttle, c.gearDown, c.airFlight.cfg.flaps, c.pilot.sas, S.pitch, S.roll, S.yaw, c.shuttleBay, D?.arm, w.ran].join("|");
+};
+
+const guest = (id: string, ...cmds: ObcCommand[]): ExploreAction<W> => ({
+  id: `guest:${id}`,
+  run: async (w) => {
+    for (const x of cmds) w.said = await w.obc.executeCommand(x);
+  },
+});
+const pilot = (id: string, run: (w: W) => void): ExploreAction<W> => ({
+  id: `pilot:${id}`,
+  run: (w) => {
+    w.said = null;
+    run(w);
+  },
+});
+function actions(v: VesselId): ExploreAction<W>[] {
+  const mid = (x: { min: number; max: number }) => Math.round((x.min + x.max) / 2);
+  return [
+    ...Object.entries(OBC_CRAFT[v].orders).map(([id, o]) => guest(id, { kind: "order", id, ...(o.value ? { value: mid(o.value) } : {}) })),
+    guest("throttle", { kind: "throttle", value: 0.7 }),
+    guest("stick", { kind: "stick", pitch: 0.4, roll: -0.3, duration_ms: 5000 }),
+    guest("off", { kind: "autopilot", mode: "off" }),
+    guest("hold", { kind: "hold", mode: "prograde" }),
+    guest("flaps", { kind: "flaps", value: 0.5 }),
+    guest("unknown", { kind: "order", id: "warp_nine" }),
+    pilot("backspace", (w) => {
+      w.obc.pilotTakes?.();
+      w.run.c.releaseFlight();
+      w.cut = true;
+    }),
+    pilot("turns-to-it", (w) => {
+      w.obc.pilotGives?.();
+      w.cut = false;
+    }),
+    pilot("leaves", (w) => w.run.c.setPilot(false)),
+    pilot("takes-back", (w) => w.run.c.setPilot(true)),
+  ];
+}
+
+interface Before {
+  moved: string;
+  cut: boolean;
+  flown: boolean;
+}
+
+function telemetryHoles(t: ObcTelemetry, v: VesselId, flown: boolean): string[] {
+  const out: string[] = [];
+  for (const b of CRAFT_BLOCKS)
+    if ((t[b] !== null) !== (flown && OBC_CRAFT[v].block === b)) out.push(`block ${b} ${t[b] === null ? "missing" : "there"}`);
+  if (flown && t.vessel_kind !== OBC_CRAFT[v].kind) out.push(`kind ${t.vessel_kind}`);
+  const walk = (o: object, at: string) => {
+    for (const [k, x] of Object.entries(o)) {
+      if (x === undefined) out.push(`${at}${k} undefined`);
+      else if (typeof x === "number" && !Number.isFinite(x)) out.push(`${at}${k} ${x}`);
+      else if (x && typeof x === "object") walk(x, `${at}${k}.`);
+    }
+  };
+  walk(t, "");
+  const n = JSON.stringify(t).length;
+  if (n >= TELEMETRY_BYTES) out.push(`${n} characters`);
+  return out;
+}
+
+const check = (v: VesselId) => (w: W, step: string, b?: unknown) => {
+  const out: { id: string; why: string }[] = [];
+  const bf = b as Before | undefined;
+  const bad = (id: string, why: string) => out.push({ id, why: `${step}: ${why}` });
+  const now = !step.endsWith(":settled");
+  if (bf && now && step.startsWith("guest:")) {
+    if (typeof w.said?.ok !== "boolean" || !w.said.msg) bad("OBC-6:ANSWER", JSON.stringify(w.said));
+    const nothing = bf.cut ? "OBC-1:CUT" : bf.flown ? null : "OBC-3:OWN";
+    if (nothing) {
+      if (w.said?.ok) bad(nothing, `let through: ${w.said.msg}`);
+      if (moved(w) !== bf.moved) bad(nothing, `moved ${bf.moved} → ${moved(w)}`);
+    }
+    if (step === "guest:unknown" && w.said?.ok) bad("OBC-6:ANSWER", "an order that does not exist answered yes");
+  }
+  if (step === "pilot:backspace") {
+    const left = engaged(w.run.c);
+    if (left.length) bad("OBC-2:RELEASE", left.join());
+    const S = w.run.c.computerStick;
+    if (S.vessel || S.pitch || S.roll || S.yaw) bad("OBC-2:RELEASE", "its stick held");
+  }
+  for (const h of telemetryHoles(w.obc.sampleTelemetry(), v, w.run.c.piloting)) bad("OBC-4:TELEMETRY", h);
+  return out;
+};
+
+const ask = (v: VesselId, broken?: Broken, depth = DEPTH, acts = actions(v)) =>
+  exploreAsync<W>({
+    setup: () => world(v, broken),
+    actions: acts,
+    depth,
+    key: (w) => `${w.cut ? "cut" : "his"}|${w.run.c.piloting}|${moved(w).replace(/\|\d+$/, "")}`,
+    before: (w): Before => ({ moved: moved(w), cut: w.cut, flown: w.run.c.piloting }),
+    check: check(v),
+    settle: (w) => w.run.fly(0.1),
+  });
+
+describe("the on-board computer at each craft's controls", () => {
+  for (const v of Object.keys(OBC_CRAFT) as VesselId[])
+    test(`${v}: OBC-1…6 over every order, Backspace, the craft left`, async () => {
+      const r = await ask(v);
+      expect(r.thrown).toEqual([]);
+      expect(r.counterexamples).toEqual([]);
+      // (not empty: some of its orders engaged something)
+      const lives = new Set([...r.reached.keys()].map((k) => k.split("|")[2]).filter(Boolean));
+      expect(lives.size, [...lives].join(" ")).toBeGreaterThanOrEqual(1);
+      console.log(`  ${v}: ${r.states} states, ${r.transitions} transitions, ${Math.round(r.ms)} ms; ${[...lives].slice(0, 9).join(" ")}`);
+    });
+
+  test("OBC-5: an order given twice is still on", async () => {
+    for (const [v, x] of [
+      ["ranger", { kind: "order", id: "hover" }],
+      ["ranger", { kind: "autopilot", mode: "circularize" }],
+      ["endurance", { kind: "hold", mode: "retrograde" }],
+      ["f35", { kind: "order", id: "ap_on" }],
+      ["f35", { kind: "autopilot", mode: "orbit" }],
+      ["a320", { kind: "order", id: "ap_on" }],
+      ["h145", { kind: "order", id: "mode_gtc" }],
+      ["ec130", { kind: "order", id: "tour" }],
+      ["drone", { kind: "order", id: "althold" }],
+    ] as [VesselId, ObcCommand][]) {
+      const w = world(v);
+      const a = await w.obc.executeCommand(x);
+      const one = engaged(w.run.c).join();
+      await w.obc.executeCommand(x);
+      expect({ v, x, a: a.ok, on: one !== "", again: engaged(w.run.c).join() }).toEqual({ v, x, a: true, on: true, again: one });
+    }
+  });
+
+  test("witnesses: each rule broken is seen", async () => {
+    const seen = async (v: VesselId, broken: Broken, acts: string[]) => {
+      const r = await ask(v, broken, 3, actions(v).filter((a) => acts.includes(a.id)));
+      return new Set(r.counterexamples.map((x) => x.invariant.split(":")[0]));
+    };
+    const B = ["guest:hover", "guest:throttle", "guest:stick", "pilot:backspace", "pilot:leaves"];
+    // (Backspace that does not reach the computer)
+    expect(await seen("ranger", (o) => ({ ...o, pilotTakes: () => false }), B)).toContain("OBC-1");
+    // (a command that does not ask who has the controls)
+    const deaf: Broken = (o) => ({ ...o, executeCommand: async (x) => (await o.executeCommand(x), { ok: true, msg: "yes" }) });
+    expect(await seen("ranger", deaf, B)).toContain("OBC-3");
+    // (an answer without a word)
+    expect(await seen("ranger", (o) => ({ ...o, executeCommand: () => ({ ok: false, msg: "" }) }), B)).toContain("OBC-6");
+    // (another craft's figures; a figure that is none)
+    const tel = (f: (t: ObcTelemetry) => ObcTelemetry): Broken => (o) => ({ ...o, sampleTelemetry: () => f(o.sampleTelemetry()) });
+    expect(await seen("h145", tel((t) => ({ ...t, helicopter: null })), B)).toContain("OBC-4");
+    expect(await seen("ranger", tel((t) => ({ ...t, warp: Number.NaN })), B)).toContain("OBC-4");
+    // (its stick held through Backspace)
+    const held: Broken = (o) => ({ ...o, pilotTakes: () => true });
+    expect(await seen("ranger", held, ["guest:stick", "pilot:backspace"])).toContain("OBC-2");
+  });
+});

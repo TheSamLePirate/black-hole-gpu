@@ -9,21 +9,24 @@
 //   - Wisp v1 connectivity tester & persistent user configuration
 
 import type { DisplayMode, WorkerKernel, KernelSnapshot, Pty, SoundChunk } from "unkernel/web";
+import type { VesselId } from "../vessels";
 import { store } from "../util/storage";
 import { startObcVsockServer, wireObcMountFs, type ObcHostAdapter, type ObcMountHandle, type ObcVsockHandle } from "./bridge";
 import { type FbFrameSource, FbPuller } from "./fb-pull";
 import { type AttachedDisk, attachDisk, forgetDisk } from "./disk";
+import { craftOf, craftSheet } from "./craft";
 import { distroUrl } from "./distro-url";
 import type { ObcDrawSource } from "./fb-renderer";
 import { createObcHostCommands } from "./host-commands";
 import { kernelLoaded, type KernelModule, loadKernelModule } from "./load-kernel";
-import { emptyTelemetry, normalizeWispUrl } from "./protocol";
+import { emptyTelemetry, normalizeWispUrl, parseObcCommand } from "./protocol";
 import { UNKERNEL_LINUX, UNKERNEL_RELEASE } from "./release";
 import { findObcScript, loadProjectScripts, OBC_SCRIPTS } from "./scripts-catalog";
 import { TermBuffer } from "./term-buffer";
 import {
   DEFAULT_OBC_CONFIG,
   OBC_DISK_OPTIONS,
+  type ObcCommandResult,
   type ObcConfig,
   type ObcCpuCount,
   type ObcCrewSnapshot,
@@ -464,6 +467,22 @@ export class ObcRuntime {
       activeScript: this.activeScript,
       config: { ...this.config },
     };
+  }
+
+  /** Backspace (main.ts releaseControls): the guest's commands cut; whether it was using them. */
+  pilotTakes(): boolean {
+    return this.adapter.pilotTakes?.() ?? false;
+  }
+
+  /** The flown craft as the guest reads it (`/obc/craft.json`). */
+  craft(): ReturnType<typeof craftSheet> {
+    return this.adapter.craft?.() ?? craftSheet(this.adapter.sampleTelemetry().vessel_id);
+  }
+
+  /** An order of the flown craft, given as a program of the guest gives it (bridge.ts): refused as it would be. */
+  async order(id: string, value?: number): Promise<ObcCommandResult> {
+    const cmd = parseObcCommand({ kind: "order", id, ...(value === undefined ? {} : { value }) });
+    return cmd ? await this.adapter.executeCommand(cmd) : { ok: false, msg: "invalid order" };
   }
 
   telemetry(): ObcTelemetry {
@@ -1057,6 +1076,7 @@ export class ObcRuntime {
   }
 
   write(input: string) {
+    this.adapter.pilotGives?.();
     if (this.phase !== "ready" || !this.vm) {
       void this.boot().then(() => {
         if (this.vm && this.phase === "ready") this.vm.write(input);
@@ -1476,19 +1496,41 @@ export class ObcRuntime {
   }
 
   /** 1-click route Linux OBC onto a 3D cockpit display (Ranger MFD, F-35 PCD, or A320 MCDU+LECAM). */
-  routeToCockpit(target: "ranger" | "f35" | "a320"): { ok: boolean; msg: string } {
+  /** A key of a cockpit's display on its computer page: the machine started, the flown craft's console, its picture (craft.ts). */
+  cockpitKey(what: "boot" | "tui" | "fb") {
+    const C = craftOf(this.adapter.sampleTelemetry().vessel_id);
+    if (what !== "boot") return void this.runScript(what === "tui" ? (C?.tui ?? "craft-tui") : (C?.fb ?? "craft-fb"));
+    if (this.phase === "suspended") void this.resume();
+    else if (this.phase !== "ready") void this.boot();
+  }
+
+  private cockpitRouter: ((vessel: VesselId) => string | null) | null = null;
+  /** The page's own way to a deck's display (main.ts: the Shuttle's, the helicopters'): where it is shown, or null: no such craft flown. */
+  setCockpitRouter(fn: (vessel: VesselId) => string | null) {
+    this.cockpitRouter = fn;
+  }
+
+  /** The computer put on a display of a craft's cockpit; "craft": the one flown. */
+  routeToCockpit(to: VesselId | "craft"): { ok: boolean; msg: string } {
+    const target = to === "craft" ? (this.adapter.sampleTelemetry().vessel_id as VesselId) : to;
+    const C = craftOf(target);
+    if (C && "none" in C.screen) return { ok: false, msg: C.screen.none };
+    if (target === "shuttle" || target === "h145" || target === "ec130") {
+      const at = this.cockpitRouter?.(target);
+      return at ? { ok: true, msg: `Routed OBC to ${at}` } : { ok: false, msg: `Take the ${C!.name} first` };
+    }
     const bh = (globalThis as unknown as { __bh?: Record<string, unknown> }).__bh;
     if (!bh) return { ok: false, msg: "Simulator __bh unavailable" };
     try {
       const settings = bh.settings as { shipMount?: string; cockpitPages?: string } | undefined;
       const refresh = bh.refresh as (() => void) | undefined;
-      if (target === "ranger") {
+      if (target === "ranger" || target === "lander" || target === "endurance") {
         const screens = bh.cockpitScreens as { setPage?: (i: number, p: string) => void; pagesSetting?: () => string } | undefined;
         screens?.setPage?.(2, "obc");
         if (settings && screens?.pagesSetting) settings.cockpitPages = screens.pagesSetting();
         if (settings) settings.shipMount = "cockpit";
         refresh?.();
-        return { ok: true, msg: "Routed OBC to Ranger MFD slot 2" };
+        return { ok: true, msg: `Routed OBC to ${C?.name} MFD slot 2` };
       }
       if (target === "f35") {
         const pcdWrap = bh.pcd as { pcd?: { halves: string[]; show: (half: number, page: string) => void } } | undefined;
@@ -1523,6 +1565,7 @@ export class ObcRuntime {
     if (!cmd) return { ok: false, script: "" };
     const st = await this.boot();
     if (st.phase !== "ready" || !this.vm) return { ok: false, script: cmd };
+    this.adapter.pilotGives?.();
     this.activeScript = meta?.name ?? cmd.split(/\s+/)[0] ?? cmd;
     // Send Ctrl+C first and clear any stuck terminal mouse/alt-screen modes in xterm before launching `cmd`.
     this.pushOutput(
@@ -1700,6 +1743,7 @@ export class ObcRuntime {
 
       // Kick off requested command inside the fresh login shell (keeping the shell alive if it finishes)
       if (cmd) {
+        this.adapter.pilotGives?.();
         void pty.write(`cd /home/pilot 2>/dev/null; ${cmd}\n`);
       } else {
         void pty.write("cd /home/pilot 2>/dev/null\n");
@@ -1814,6 +1858,7 @@ export class ObcRuntime {
     }
     const tab = this.ptyTabs.get(id);
     if (!tab || !tab.running) return;
+    this.adapter.pilotGives?.();
     void tab.pty.write(input).catch(() => {});
   }
 

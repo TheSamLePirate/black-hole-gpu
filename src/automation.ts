@@ -2003,7 +2003,13 @@ export function installBh(c: BhContext) {
         diskInfo: () => obc.diskInfo(),
         probeGuest: () => obc.probeGuest(),
         killProcess: (pid: number, signal?: "TERM" | "KILL") => obc.killProcess(pid, signal),
-        routeToCockpit: (target: "ranger" | "f35" | "a320") => obc.routeToCockpit(target),
+        routeToCockpit: (target: Parameters<typeof obc.routeToCockpit>[0] = "craft") => obc.routeToCockpit(target),
+        /** a key of a cockpit's display on its computer page: "boot", the flown craft's console "tui", its picture "fb" */
+        cockpitKey: (what: "boot" | "tui" | "fb") => obc.cockpitKey(what),
+        /** the flown craft as the guest reads it (/obc/craft.json): its programs, its orders */
+        craft: () => obc.craft(),
+        /** an order of the flown craft, as a program of the guest gives it */
+        order: (id: string, value?: number) => obc.order(id, value),
         screenCapture: () => obc.screenCapture(),
         releaseScreenCapture: () => obc.releaseScreenCapture(),
         getLogs: () => obc.getLogs(),

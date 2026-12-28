@@ -238,8 +238,9 @@ export class Deck130 {
   }
   private turnPage(by: number) {
     const g = this.pages.gtn[0];
-    const all = ["MAP", "PLAN", "COM"] as const;
-    g.page = all[(((all.indexOf(g.page) + Math.sign(by)) % 3) + 3) % 3]!;
+    const all = ["MAP", "PLAN", "COM", "OBC"] as const;
+    g.page = all[(all.indexOf(g.page) + Math.sign(by) + all.length) % all.length]!;
+    if (g.page === "OBC") this.host.obc?.("boot");
   }
 
   call(c: NasalCall): boolean {
@@ -313,7 +314,9 @@ export class Deck130 {
     const H = this.host;
     const g = this.pages.gtn[0];
     const G = this.pages.gps;
-    if (k === "range") {
+    // (on the computer's page: the knob's « range » and the flight plan's key are its programs)
+    if (g.page === "OBC" && (k === "range" || k === "cdi")) H.obc?.(k === "range" ? "fb" : "tui");
+    else if (k === "range") {
       const at = H.touched();
       g.range = rangeStep(g.range, at && at.u > 0.5 ? -1 : 1);
       if (!at) g.range = g.range >= 60 ? 2 : g.range;

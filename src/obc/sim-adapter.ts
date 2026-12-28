@@ -14,7 +14,13 @@ import { bodyFixedOf, heightOverGround } from "../system/our-surface";
 import { M_SECONDS } from "../system/solar";
 import { unitsFor } from "../ui/unitsys";
 import { isAircraft, type VesselId } from "../vessels";
+import type { Tool } from "../ai/agent";
+import { checkArgs } from "../ai/tool-schema";
+import { type Activity, ObcAuthority } from "./authority";
+import { guestRefusal } from "./bh-rpc";
 import type { ObcHostAdapter } from "./bridge";
+import { craftOf, craftSheet, modeCall, type ObcOrder, orderCall } from "./craft";
+import { CraftTelemetry, NO_BLOCKS, type OwnFlight } from "./craft-telemetry";
 import type { ObcCommand, ObcCommandResult, ObcTelemetry } from "./types";
 
 export interface SimObcDeps {
@@ -25,6 +31,15 @@ export interface SimObcDeps {
   voice: Speech;
   isFrozen: () => boolean;
   lastDt: () => number;
+  /** the game's tools (TARS's): an order of the craft is one of them asked */
+  gameTools: () => Tool[];
+}
+
+/** What the player does now, for the computer: it commands a craft he flies, no other. */
+export function activityOf(c: Pick<CameraController, "piloting" | "spectating" | "character">): Activity {
+  if (c.spectating) return "spectator";
+  if (c.character.active) return "foot";
+  return c.piloting ? "flight" : "free";
 }
 
 const R2D = 180 / Math.PI;
@@ -43,8 +58,42 @@ export function radAttitudeToDeg(att: { heading?: number; pitch?: number; bank?:
   return { heading_deg, pitch_deg, roll_deg };
 }
 
+/** What a tool answered, as one line: its words, what the game said with it (game-tools.ts act: `{ result, game }`). */
+export function answerOf(r: unknown): string {
+  const o = r && typeof r === "object" ? (r as { result?: unknown; game?: unknown }) : null;
+  const said = Array.isArray(o?.game) ? o.game.map(String) : [];
+  const own = said.length ? o!.result : r;
+  const text = typeof own === "string" ? own : (JSON.stringify(own) ?? "done");
+  return [...(said.length && text === "done" ? [] : [text]), ...said].join(" · ").slice(0, 400);
+}
+
 export function createSimObcAdapter(d: SimObcDeps): ObcHostAdapter {
   let stickTimer: ReturnType<typeof setTimeout> | null = null;
+  const own = new CraftTelemetry(d.camera);
+  const authority = new ObcAuthority();
+  const stickOff = () => {
+    if (stickTimer) clearTimeout(stickTimer);
+    stickTimer = null;
+    const S = d.camera.computerStick;
+    S.vessel = null;
+    S.pitch = S.roll = S.yaw = 0;
+  };
+  /** One of the game's tools asked, its answer as a command's. */
+  const ask = async (call: { tool: string; args: ObcOrder["args"] } | string): Promise<ObcCommandResult> => {
+    if (typeof call === "string") return { ok: false, msg: call };
+    const tool = d.gameTools().find((t) => t.name === call.tool);
+    if (!tool) return { ok: false, msg: `no tool "${call.tool}"` };
+    const chk = checkArgs(tool, call.args);
+    if (!chk.ok) return { ok: false, msg: chk.error };
+    const why = guestRefusal(tool, chk.args);
+    if (why) return { ok: false, msg: why };
+    try {
+      const r = await tool.run(chk.args, new AbortController().signal);
+      return { ok: true, msg: answerOf(r) };
+    } catch (e) {
+      return { ok: false, msg: e instanceof Error ? e.message : String(e) };
+    }
+  };
 
   return {
     sampleTelemetry(): ObcTelemetry {
@@ -111,6 +160,10 @@ export function createSimObcAdapter(d: SimObcDeps): ObcHostAdapter {
       const fuelKg = typeof (af as { fuel?: number } | null)?.fuel === "number" ? fin((af as { fuel?: number }).fuel, 0) : null;
 
       const attObj = att as { heading?: number; pitch?: number; bank?: number } | null;
+      const activity = activityOf(camera);
+      // (the craft's own block; and what a helicopter's or a drone's own flight says better than the camera's)
+      const { blocks, own: O } = camera.piloting ? own.sample(vesselId) : { blocks: NO_BLOCKS, own: {} as OwnFlight };
+      const seaH = O.position ? O.position.h - (body === "earth" ? geoidDeg(O.position.lat, O.position.lon) : 0) : 0;
 
       return {
         v: 1,
@@ -122,39 +175,51 @@ export function createSimObcAdapter(d: SimObcDeps): ObcHostAdapter {
         dtau_dt: dtauDt,
         proper_time_s: properTime,
         vessel_id: vesselId,
-        vessel_kind: !camera.piloting ? "free" : aircraft ? "aircraft" : "spacecraft",
+        vessel_kind: camera.piloting ? (craftOf(vesselId)?.kind ?? (aircraft ? "aircraft" : "spacecraft")) : "free",
+        activity,
+        commands: activity === "flight" && !authority.isCut(),
         body,
         units: unitsFor(settings).sys,
-        position: {
-          lat_deg: latDeg,
-          lon_deg: lonDeg,
-          height_ellipsoid_m: heightEllipsoid,
-          altitude_msl_m: altMsl,
-          height_over_ground_m: agl,
-        },
-        attitude: radAttitudeToDeg(attObj),
+        position: O.position
+          ? {
+              lat_deg: O.position.lat,
+              lon_deg: O.position.lon,
+              height_ellipsoid_m: O.position.h,
+              altitude_msl_m: seaH,
+              height_over_ground_m: O.position.agl ?? agl,
+            }
+          : {
+              lat_deg: latDeg,
+              lon_deg: lonDeg,
+              height_ellipsoid_m: heightEllipsoid,
+              altitude_msl_m: altMsl,
+              height_over_ground_m: agl,
+            },
+        attitude: O.attitude
+          ? { heading_deg: O.attitude.heading, pitch_deg: O.attitude.pitch, roll_deg: O.attitude.roll }
+          : radAttitudeToDeg(attObj),
         flight: {
-          true_airspeed_mps: fin(af?.tas ?? (info?.air as { speed?: number } | undefined)?.speed ?? orb?.speed_mps, 0),
-          ground_speed_mps: fin(af?.gs ?? geo?.gs ?? (info?.surface as { vHor?: number } | undefined)?.vHor, 0),
-          vertical_speed_mps: fin(af?.vs ?? geo?.vs ?? (info?.surface as { vVert?: number } | undefined)?.vVert, 0),
+          true_airspeed_mps: fin(O.speeds?.air ?? af?.tas ?? (info?.air as { speed?: number } | undefined)?.speed ?? orb?.speed_mps, 0),
+          ground_speed_mps: fin(O.speeds?.ground ?? af?.gs ?? geo?.gs ?? (info?.surface as { vHor?: number } | undefined)?.vHor, 0),
+          vertical_speed_mps: fin(O.speeds?.climb ?? af?.vs ?? geo?.vs ?? (info?.surface as { vVert?: number } | undefined)?.vVert, 0),
           mach: fin(af?.mach, 0),
           dynamic_pressure_pa: fin(af?.q ?? (info?.air as { q?: number } | undefined)?.q, 0),
           alpha_deg: fin(af?.alpha ?? (info?.air as { alpha?: number } | undefined)?.alpha, 0) * (af ? R2D : 1),
           beta_deg: fin(af?.beta ?? (info?.air as { beta?: number } | undefined)?.beta, 0) * (af ? R2D : 1),
           g_load: fin(af?.g ?? (info as { g?: number } | null)?.g, 1),
           stalled: Boolean(af?.stalled ?? (info?.air as { stalled?: boolean } | undefined)?.stalled),
-          on_ground: Boolean(af?.onGround ?? (info?.surface as { landed?: boolean } | undefined)?.landed),
+          on_ground: Boolean(O.onGround ?? af?.onGround ?? (info?.surface as { landed?: boolean } | undefined)?.landed),
           hull_temp_k: fin((info as { heatK?: number } | null)?.heatK, 288),
         },
         orbit: orb,
         systems: {
-          throttle: fin(pilot.throttle, 0),
-          fuel_frac: fuelFrac,
-          fuel_kg: fuelKg,
+          throttle: fin(O.throttle ?? pilot.throttle, 0),
+          fuel_frac: O.fuel?.frac ?? fuelFrac,
+          fuel_kg: O.fuel?.kg ?? fuelKg,
           gear: fin(camera.gearExt, 0),
           flaps: fin(camera.airFlight?.cfg.flaps, 0),
           sas: Boolean(pilot.sas),
-          autopilot: String(pilot.auto ?? "none"),
+          autopilot: O.autopilot ?? String(pilot.auto ?? "none"),
           hold: String(pilot.hold ?? "none"),
           rcs_mode: String((camera as unknown as { rcsMode?: string }).rcsMode ?? "rotate"),
         },
@@ -162,59 +227,70 @@ export function createSimObcAdapter(d: SimObcDeps): ObcHostAdapter {
           target: st?.target?.name ?? null,
           runway,
         },
+        ...blocks,
       };
     },
 
-    executeCommand(cmd: ObcCommand): ObcCommandResult {
+    executeCommand(cmd: ObcCommand): ObcCommandResult | Promise<ObcCommandResult> {
       const { camera, voice } = d;
+      const no = (msg: string): ObcCommandResult => ({ ok: false, msg });
       switch (cmd.kind) {
         case "ping":
           return { ok: true, msg: "pong", ...(cmd.id !== undefined ? { id: cmd.id } : {}) };
-        case "throttle":
-          camera.pilot.throttle = cmd.value;
-          return { ok: true, msg: `throttle=${cmd.value.toFixed(2)}` };
-        case "stick": {
-          const inp = (camera as unknown as { pilotInput?: { pitch?: number; roll?: number; yaw?: number } }).pilotInput;
-          if (!inp) return { ok: false, msg: "pilotInput unavailable" };
-          if (cmd.pitch !== undefined) inp.pitch = cmd.pitch;
-          if (cmd.roll !== undefined) inp.roll = cmd.roll;
-          if (cmd.yaw !== undefined) inp.yaw = cmd.yaw;
-          if (stickTimer) clearTimeout(stickTimer);
-          stickTimer = setTimeout(() => {
-            inp.pitch = 0;
-            inp.roll = 0;
-            inp.yaw = 0;
-            stickTimer = null;
-          }, cmd.duration_ms ?? 200);
-          return { ok: true, msg: "stick applied" };
-        }
-        case "autopilot": {
-          const mode = cmd.mode === "off" ? "none" : cmd.mode;
-          camera.pilot.setAuto(mode as never);
-          return { ok: true, msg: `autopilot=${mode}` };
-        }
-        case "hold": {
-          const mode = cmd.mode === "off" ? "none" : cmd.mode;
-          camera.pilot.setHold(mode as never);
-          return { ok: true, msg: `hold=${mode}` };
-        }
-        case "sas":
-          camera.pilot.sas = cmd.on;
-          return { ok: true, msg: `sas=${cmd.on}` };
-        case "gear": {
-          camera.gearInit = true;
-          camera.gearDown = cmd.down;
-          return { ok: true, msg: `gear=${cmd.down ? "down" : "up"}` };
-        }
-        case "flaps": {
-          const v = Math.max(0, Math.min(1, cmd.value));
-          camera.airFlight.cfg.flaps = v;
-          return { ok: true, msg: `flaps=${v.toFixed(2)}` };
-        }
         case "say":
           voice.say({ text: cmd.text, speaker: "tars", priority: 2 });
           return { ok: true, msg: "spoken" };
       }
+      const why = authority.refusal(activityOf(camera));
+      if (why) return no(why);
+      const vessel = fleet.active;
+      const craft = craftOf(vessel);
+      if (!craft) return no(`no on-board computer for ${vessel}`);
+      switch (cmd.kind) {
+        case "order":
+          return ask(orderCall(vessel, cmd.id, cmd.value));
+        case "autopilot":
+        case "hold":
+          return ask(modeCall(vessel, cmd.kind, cmd.mode));
+        case "throttle":
+          if (craft.stick !== true) return no(craft.stick);
+          camera.pilot.throttle = cmd.value;
+          return { ok: true, msg: `throttle=${cmd.value.toFixed(2)}` };
+        case "stick": {
+          if (craft.stick !== true) return no(craft.stick);
+          const S = camera.computerStick;
+          S.vessel = vessel;
+          if (cmd.pitch !== undefined) S.pitch = cmd.pitch;
+          if (cmd.roll !== undefined) S.roll = cmd.roll;
+          if (cmd.yaw !== undefined) S.yaw = cmd.yaw;
+          if (stickTimer) clearTimeout(stickTimer);
+          stickTimer = setTimeout(stickOff, cmd.duration_ms ?? 200);
+          return { ok: true, msg: "stick applied" };
+        }
+        case "sas":
+          if (craft.kind !== "spacecraft") return no(`${craft.name}: no SAS`);
+          camera.pilot.sas = cmd.on;
+          return { ok: true, msg: `sas=${cmd.on}` };
+        case "gear":
+          if (craft.kind === "helicopter" || craft.kind === "drone") return no(`${craft.name}: no retractable gear`);
+          camera.gearInit = true;
+          camera.gearDown = cmd.down;
+          return { ok: true, msg: `gear=${cmd.down ? "down" : "up"}` };
+        case "flaps": {
+          if (craft.kind !== "aircraft") return no(`${craft.name}: no flaps`);
+          const v = Math.max(0, Math.min(1, cmd.value));
+          camera.airFlight.cfg.flaps = v;
+          return { ok: true, msg: `flaps=${v.toFixed(2)}` };
+        }
+      }
     },
+
+    craft: () => craftSheet(fleet.active),
+    guestRefusal: () => authority.refusal("flight", false),
+    pilotTakes() {
+      stickOff();
+      return authority.take();
+    },
+    pilotGives: () => authority.give(),
   };
 }

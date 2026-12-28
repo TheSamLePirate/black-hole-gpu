@@ -133,6 +133,9 @@ import {
   shuttlePress,
   shuttleTip,
 } from "./shuttle/deckgame";
+import { OBC_ON_GPS } from "./heli/du/ec130";
+import { OBC_ON_MFD } from "./heli/du/index";
+import { OBC_ON_MDU } from "./shuttle/du/index";
 import { MedsPages } from "./shuttle/du/pages";
 import { gaugeOf, valveOpen } from "./shuttle/propulsion";
 import { ATK_LAYERS, type AtkLayer, Pcd, type PcdPage } from "./f35/pcd";
@@ -4794,6 +4797,8 @@ async function main() {
     camera.releaseCamera();
     // (a GIS track played — PLAN-DRONE-AAA D2 —: stopped, the camera left where it stands)
     droneStop();
+    // (the on-board computer's programs: their commands refused until the pilot turns to it again — obc/authority.ts)
+    if (obc.pilotTakes()) let_.push(t("the on-board computer's commands"));
     if (let_.length) panel.toast(tf("You have the controls — {0} off", let_.join(", ")));
   };
   // the controls screen (ui/controls-screen.ts): from the pause menu, back to it
@@ -5811,6 +5816,7 @@ async function main() {
     return shuttleCtl;
   };
   shuttleDeck.sync = (P) => shuttleDeckSync(shuttleGame, P);
+  shuttleGame.pages.obc = (what) => obc.cockpitKey(what);
   const inShuttle = () => settings.vessel === "shuttle" && !!renderer.ship.deckMats;
   // the H145's, the same (src/heli/deck.ts)
   const heliHost = {
@@ -5838,6 +5844,7 @@ async function main() {
     touched: () => heliControls()?.lastHit?.screen ?? null,
     silence: () => void alarms.silence(),
     say: (what) => panel.toast(what),
+    obc: (what) => obc.cockpitKey(what),
   } satisfies HeliDeckHost;
   // (the EC130's: src/heli/deck130.ts)
   const heliDecks = {
@@ -5872,6 +5879,29 @@ async function main() {
     return heliCtls[id] ?? null;
   };
   const inHeli = () => isHeli(settings.vessel) && !!renderer.ship.deckMats;
+  // (the Linux on-board computer put on one of their displays: the Shuttle's C2, the H145's middle one, the EC130's navigator)
+  obc.setCockpitRouter((v) => {
+    if (settings.vessel !== v || !camera.piloting) return null;
+    if (v === "shuttle") Object.assign(shuttleGame.pages.mdu.C2!, { show: "obc", menu: "obc" });
+    else if (v === "h145") heliDecks.h145.pages.mfd[1].page = "OBC";
+    else heliDecks.ec130.pages.gtn[0].page = "OBC";
+    if (settings.shipMount !== "cockpit" && settings.shipMount !== "cabin") setMount("cockpit");
+    return v === "shuttle" ? "the Shuttle's display C2" : v === "h145" ? "the H145's middle display" : "the EC130's navigator";
+  });
+  /** Where the pointer is on a deck's display that shows the computer: its name, its place 0…1 on the computer's surface. */
+  const obcOnDeck = (nx: number, ny: number): { name: string; u: number; v: number } | null => {
+    const t = (inShuttle() ? shuttleControls() : inHeli() ? heliControls() : null)?.target(nx, ny);
+    if (t?.kind !== "screen") return null;
+    const place = (R: { x: number; y: number; w: number; h: number }, W: number, H: number) => {
+      const [u, v] = [(t.u * W - R.x) / R.w, (t.v * H - R.y) / R.h];
+      return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? { name: t.name, u, v } : null;
+    };
+    if (inShuttle()) return shuttleGame.pages.mdu[t.name]?.show === "obc" ? place(OBC_ON_MDU, 1024, 1024) : null;
+    if (heliNamed() === "ec130")
+      return t.name === "GPS" && heliDecks.ec130.pages.gtn[0].page === "OBC" ? place(OBC_ON_GPS, 1024, 560) : null;
+    const k = ["MFD0", "MFD1", "MFD2"].indexOf(t.name);
+    return k >= 0 && heliDecks.h145.pages.mfd[k as 0]?.page === "OBC" ? place(OBC_ON_MFD, 776, 1024) : null;
+  };
   camera.cockpit = {
     get input() {
       return (onDeck() && deckControls()) || (inShuttle() && shuttleControls()) || (inHeli() && heliControls()) || cockpitInput;
@@ -7782,6 +7812,10 @@ async function main() {
       const t = deckControls()?.target(nx, ny);
       return t?.kind === "screen" || t?.kind === "control";
     }
+    if (inShuttle() || inHeli()) {
+      const t = (inShuttle() ? shuttleControls() : heliControls())?.target(nx, ny);
+      return t?.kind === "screen" || t?.kind === "control";
+    }
     if (renderer.ship.cabinShown) {
       const t = cockpitInput.move(nx, ny);
       return t?.kind === "screen" || t?.kind === "control";
@@ -7870,6 +7904,21 @@ async function main() {
       }
       return false;
     }
+    // 2b. The Space Shuttle's displays, the H145's, the EC130's navigator
+    if (inShuttle() || inHeli()) {
+      const at = obcOnDeck(nx, ny);
+      if (!at) {
+        if (phase === "down" && cockpitScreenCapture.active) cockpitScreenCapture.release();
+        return false;
+      }
+      cockpitScreenCapture.markScreenHit();
+      if (phase === "down") {
+        const name = `${settings.vessel === "shuttle" ? t("Space Shuttle") : settings.vessel.toUpperCase()} ${at.name} · OBC`;
+        cockpitScreenCapture.attach({ id: `${settings.vessel}:${at.name.toLowerCase()}:obc`, label: name, kind: "obc" });
+      }
+      cockpitScreenCapture.forwardPointer(at.u, at.v, phase === "down" ? 1 : phase === "move" ? button : 0);
+      return true;
+    }
     // 3. Ranger / Lander / Endurance 3D Cabin Displays
     if (renderer.ship.cabinShown) {
       const t = cockpitInput.move(nx, ny);
@@ -7914,6 +7963,8 @@ async function main() {
       if (t?.kind === "screen" && ((t.name === "LECAM" && isA320LecamObc()) || t.name === "MCDU1" || t.name === "MCDU2")) {
         return dir === 0 ? true : cockpitScreenCapture.forwardWheel(dir);
       }
+    } else if (inShuttle() || inHeli()) {
+      if (obcOnDeck(nx, ny)) return dir === 0 ? true : cockpitScreenCapture.forwardWheel(dir);
     } else if (renderer.ship.cabinShown) {
       const t = cockpitInput.move(nx, ny);
       if (t?.kind === "screen" && cockpitScreens.pages[t.slot] === "obc") {
@@ -12228,6 +12279,7 @@ async function main() {
       voice,
       isFrozen: () => session.frozen,
       lastDt: () => 1 / 60,
+      gameTools: () => tarsTools,
     }),
   );
   // the automation handle (devtools, tests, scripts): debug/bh.ts

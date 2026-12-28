@@ -687,7 +687,7 @@ export class ObcMachineManager {
 
     this.gameStatusEl = document.createElement("span");
     this.gameStatusEl.className = "obc-status-pill";
-    const route = (target: "ranger" | "f35" | "a320") => {
+    const route = (target: Parameters<ObcRuntime["routeToCockpit"]>[0]) => {
       const r = this.runtime.routeToCockpit(target);
       this.gameStatusEl.textContent = r.ok ? `✓ ${r.msg}` : `✕ ${r.msg}`;
       this.gameStatusEl.dataset.ok = r.ok ? "1" : "0";
@@ -695,6 +695,7 @@ export class ObcMachineManager {
     const gRow2 = document.createElement("div");
     gRow2.className = "obc-drawer-row";
     gRow2.append(
+      mkBtn(tf("Route → {0}", t("the craft flown")), () => route("craft"), { testid: "obc-route-craft" }),
       mkBtn(tf("Route → {0}", "Ranger MFD"), () => route("ranger"), { testid: "obc-route-ranger" }),
       mkBtn(tf("Route → {0}", "F-35 PCD"), () => route("f35"), { testid: "obc-route-f35" }),
       mkBtn(tf("Route → {0}", "A320 MCDU+ECAM"), () => route("a320"), { testid: "obc-route-a320" }),

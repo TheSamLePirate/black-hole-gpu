@@ -31,6 +31,8 @@ export const RPC_ROOTS: ReadonlySet<string> = new Set([
   "cam",
   "flight",
   "fleet",
+  "heli",
+  "drone",
   "sim",
   "simState",
   "ourState",
@@ -216,7 +218,8 @@ function redactString(s: string): string {
 
 export interface BhRpcRequest {
   id?: string | number;
-  op: "ls" | "get" | "set" | "call" | "tools" | "tool" | "search" | "eval" | "mcdu" | "catalog";
+  /** (`craft`, `order`: the flown craft's sheet and orders, answered by the bridge — bridge.ts guestRpc) */
+  op: "ls" | "get" | "set" | "call" | "tools" | "tool" | "search" | "eval" | "mcdu" | "catalog" | "craft" | "order";
   path?: string;
   value?: unknown;
   args?: unknown[];

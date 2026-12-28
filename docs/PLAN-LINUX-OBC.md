@@ -261,3 +261,23 @@ sienne). La console, Crew, TARS, `__bh.obc` et la salle réseau servent tous les
 * **OBC-24** : l'écran de l'ordinateur dans les postes de la navette, du H145 et de l'EC130.
 * **OBC-25** : les programmes de la navette, des hélicoptères et du drone ; le kit du pilote.
 * **OBC-26** : le port série par un clic du joueur ; les boutons de Crew propres à l'appareil.
+
+### 8.4 Mise en ligne et retour en arrière (OBC-22)
+
+Observé le 28 déc. 2026 dans Chrome avec le vrai code de la 0.2.0 et le vrai disque d'un de ses joueurs (`obc-disk`, et un essai
+hors dépôt pour le retour en arrière) :
+
+| Cas | Ce que voit le joueur | Son disque |
+|---|---|---|
+| Page de la 0.2.0 restée ouverte, nouveau noyau en ligne | le démarrage échoue (« kwtty: the kernel exited ») jusqu'au rechargement de la page | pas touché |
+| Page nouvelle, ancien noyau en cache | impossible : l'adresse du noyau et des images porte la version | — |
+| Retour de `main` à la 0.2.0, disque déjà déplacé | l'ordinateur marche avec un disque neuf en mémoire ; rien de ce qu'il y écrit n'est gardé | entier en OPFS, refusé et laissé intact par la 0.2.0 |
+| Puis la 0.3.0 remise | tout revient | retrouvé entier, sommes de contrôle justes |
+| Image Debian du serveur du jeu pas encore à jour | Debian refusée avec la raison ; Alpine marche | pas touché |
+
+L'image Debian (77,8 Mo) est construite et livrée par la CI avec le site (`pages.yml`, image Docker du serveur du jeu) : aucune action à
+la main. Le relais Wisp ne change pas.
+
+Ce que le code invité ne peut plus faire (`tests/obc-rpc.test.ts`, « a guest's tool calls ») : changer la configuration, le relais, la
+mémoire ou le disque de sa machine, l'arrêter, y exécuter une commande par l'outil `obc` ; charger ou effacer une partie, toucher à la
+mémoire de TARS, rejoindre une salle, ajouter une source, programmer un réveil ; atteindre `tars.tools` ou `tars.agent` par une chaîne.

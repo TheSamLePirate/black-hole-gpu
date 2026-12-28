@@ -120,10 +120,14 @@ export interface ObcTelemetry {
   dtau_dt: number;
   /** Ship proper time [s] */
   proper_time_s: number;
-  /** Active vessel id ("ranger", "lander", "endurance", "f35b", "f35c", "a320", etc.) */
+  /** The craft (vessels.ts VesselId: "ranger", "lander", "endurance", "shuttle", "f35", "a320", "h145", "ec130", "drone") */
   vessel_id: string;
-  /** Active vessel kind ("spacecraft" | "aircraft" | "free") */
-  vessel_kind: "spacecraft" | "aircraft" | "free";
+  /** Its kind; "free": none flown (the free camera, on foot) */
+  vessel_kind: "spacecraft" | "aircraft" | "helicopter" | "drone" | "free";
+  /** What the player does: flies it, looks round freely, walks, watches it fly on (the computer then reads, it commands nothing) */
+  activity: "flight" | "free" | "foot" | "spectator";
+  /** The computer's flight commands taken; false: cut by the pilot (Backspace) until he gives them back, or no craft flown */
+  commands: boolean;
   /** Reference celestial body ("earth", "moon", "gargantua", "miller", etc.) */
   body: string;
   /** The player's display units (`settings.units`, `src/ui/unitsys.ts`): metric by default, imperial as the option. Guest apps
@@ -196,6 +200,159 @@ export interface ObcTelemetry {
       elev_m: number;
     } | null;
   };
+  // ---- the craft's own block (src/obc/craft.ts says which; src/obc/craft-telemetry.ts fills it), null for the others. SI; lists as "a,b".
+  /** the Ranger, the Lander, the Endurance: their systems */
+  space: {
+    battery_frac: number;
+    battery_kw: number;
+    oxygen_h: number | null;
+    scrubber_days: number;
+    crew: number;
+    engine_health: number;
+    thruster_health: number;
+    failures: string;
+    docked_to: string | null;
+    ring_rpm: number | null;
+    ring_g: number | null;
+  } | null;
+  /** the Space Shuttle: "pad", "climb", "abort", "orbit", "entry", "glide", "rollout", "landed" */
+  shuttle: {
+    phase: string;
+    clock_s: number | null;
+    count_running: boolean;
+    count_held: string | null;
+    next_event: string | null;
+    next_event_s: number | null;
+    stage: string | null;
+    engine_power_pct: number;
+    tank_frac: number;
+    cutoff_s: number | null;
+    engines_out: number;
+    abort: string | null;
+    ascent_apoapsis_m: number | null;
+    ascent_periapsis_m: number | null;
+    oms_dv_mps: number;
+    oms_left_frac: number;
+    oms_right_frac: number;
+    rcs_fwd_frac: number;
+    dap: string;
+    bay_doors_open: boolean;
+    arm: string | null;
+    drag_chute: string;
+    speed_brake_frac: number;
+    computers_fly: boolean;
+    fuel_cells_kw: number;
+    reactants_days: number;
+    hydraulics: number;
+    lights: string;
+    plan: string | null;
+    plan_stage: string | null;
+  } | null;
+  /** the F-35 */
+  jet: {
+    variant: string;
+    thrust_n: number;
+    afterburner: number;
+    fuel_flow_kgps: number;
+    bingo_kg: number | null;
+    g_limit: number;
+    stovl: string | null;
+    ap_alt_m: number | null;
+    ap_heading_deg: number | null;
+    ap_speed_mps: number | null;
+    nav_lateral: boolean;
+    nav_vertical: boolean;
+    radar_mode: string;
+    lock: string | null;
+    weapon: string | null;
+    armed: boolean;
+    stores: string;
+    damage: number;
+  } | null;
+  /** the A320: its FCU's windows, its FMA */
+  airliner: {
+    ap: string;
+    autothrust: boolean;
+    speed_mps: number | null;
+    mach: number | null;
+    speed_managed: boolean;
+    heading_deg: number | null;
+    heading_managed: boolean;
+    altitude_m: number | null;
+    vertical_mps: number | null;
+    fma_thrust: string;
+    fma_vertical: string;
+    fma_vertical_armed: string;
+    fma_lateral: string;
+    fma_lateral_armed: string;
+    flight_phase: string;
+    flap_lever: number;
+    speed_brake_frac: number;
+    parking_brake: boolean;
+  } | null;
+  /** the H145, the EC130 (torque 1: 100 %) */
+  helicopter: {
+    mode: string;
+    hold_place: boolean;
+    hold_height: boolean;
+    hold_heading: boolean;
+    rotor_frac: number;
+    torque_1: number;
+    torque_2: number | null;
+    torque_over: number;
+    engines_running: number;
+    engines: number;
+    radio_altitude_m: number | null;
+    ahead_mps: number;
+    right_mps: number;
+    vortex_ring: number;
+    mass_kg: number;
+    ap_heading_deg: number | null;
+    ap_airspeed_mps: number | null;
+    ap_altitude_m: number | null;
+    ap_climb_mps: number | null;
+    ap_height_m: number | null;
+    going_to: string | null;
+    going_phase: string | null;
+    going_m: number | null;
+    load: string | null;
+    load_from: string | null;
+    load_pull_n: number;
+    cable_m: number;
+    doors: number;
+    searchlight: boolean;
+    floats: string;
+    lamps: string;
+    lost: string | null;
+    task: string | null;
+  } | null;
+  /** the flown drone (Betaflight's modes; its pack is its fuel) */
+  drone: {
+    airframe: string;
+    armed: boolean;
+    mode: string;
+    flying: string;
+    arming_disabled: string;
+    battery_v: number;
+    cell_v: number;
+    used_mah: number;
+    capacity_mah: number;
+    armed_s: number;
+    motor_1_rpm: number;
+    motor_2_rpm: number;
+    motor_3_rpm: number;
+    motor_4_rpm: number;
+    worst_prop: number;
+    strikes: number;
+    height_over_home_m: number;
+    home_m: number | null;
+    home_bearing_deg: number | null;
+    altitude_hold: boolean;
+    gimbal_deg: number | null;
+    photo: boolean;
+    race: string | null;
+    lesson: string | null;
+  } | null;
 }
 
 export interface ObcTauInfo {
@@ -216,6 +373,8 @@ export type ObcCommand =
   | { kind: "sas"; on: boolean }
   | { kind: "gear"; down: boolean }
   | { kind: "flaps"; value: number }
+  /** one of the craft's own orders (craft.ts OBC_CRAFT), with its number when it takes one */
+  | { kind: "order"; id: string; value?: number }
   | { kind: "say"; text: string }
   | { kind: "ping"; id?: string | number };
 
@@ -232,7 +391,7 @@ export interface ObcScriptMeta {
   desc: string;
   cmd: string;
   category?: "cli" | "tui" | "fb";
-  lang?: "sh" | "python" | "node";
+  lang?: "sh" | "python" | "node" | "rust";
   graphical?: boolean;
 }
 

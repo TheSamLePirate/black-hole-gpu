@@ -104,6 +104,17 @@ test("telemetry schema: TypeScript, Rust, Python and Node declare the same field
   expect([...(JS_FIELDS as string[])].sort()).toEqual(tsPaths);
 });
 
+test("telemetry schema: the pilot kit's example is the schema's, every field of it", () => {
+  const md = read("scripts/obc/pilot-kit/docs/OBC-ARCHITECTURE.md");
+  const example = JSON.parse(/```json\n(\{[\s\S]*?\n\})\n```/.exec(md)![1]!) as Record<string, unknown>;
+  const tsPaths = tsTelemetryPaths();
+  const said = flatten(example);
+  // (a block of another craft is null there)
+  const nulls = said.filter((p) => example[p] === null);
+  expect(said.filter((p) => !nulls.includes(p) && !tsPaths.includes(p))).toEqual([]);
+  expect(tsPaths.filter((p) => !said.includes(p) && !nulls.some((n) => p.startsWith(`${n}.`)))).toEqual([]);
+});
+
 test("telemetry schema: the parsers see a drift (witness on a mutated copy)", () => {
   // Positive witness: the AST reader would report a renamed field, so equality above is meaningful.
   const tsPaths = tsTelemetryPaths();
