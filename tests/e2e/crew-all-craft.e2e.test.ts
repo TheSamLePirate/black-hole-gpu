@@ -156,8 +156,9 @@ describe.skipIf(!E2E)("crew — every craft its console", () => {
     await app.js(`(document.querySelector('#crew-frame').blur(), document.body.focus(), 1)`);
     await app.press("F3");
     await app.waitFor(`__bh.camera.spectating`, 10_000);
+    const craft = await app.js<string>("__bh.fleet.active");
     const t0 = await app.js<number>(own("s.t"));
-    await app.waitFor(own(`s.t > ${t0} && s.craft?.id === "shuttle"`), 8000);
+    await app.waitFor(own(`s.t > ${t0} && s.craft?.id === "${craft}"`), 8000);
     await Bun.sleep(3500);
     // (live: neither old nor silent)
     expect(await crew.js<boolean>(`document.getElementById("freshness").classList.contains("stale")`)).toBeFalse();
@@ -165,6 +166,10 @@ describe.skipIf(!E2E)("crew — every craft its console", () => {
     await app.waitFor(`!__bh.camera.spectating`, 10_000);
     await app.js(`(__bh.settings.ship = false, __bh.touch(), 1)`);
     const say = `document.getElementById("freshness").textContent`;
+    await Bun.sleep(6000);
+    console.log(
+      `  ${await crew.js<string>(say)} — ${await app.js<string>(`JSON.stringify({ ship: __bh.settings.ship, piloting: __bh.camera.piloting, spectating: __bh.camera.spectating, hidden: document.hidden })`)}`,
+    );
     await app.waitFor(crew.w(`/appareil laissé|appareil quitté|n’envoie rien/.test(${say})`), 25_000);
     console.log(`  ${await crew.js<string>(say)}`);
     await app.shot(`${OUT}/10b-sans-appareil.png`);

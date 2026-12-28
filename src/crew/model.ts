@@ -156,6 +156,7 @@ export class CrewModel {
       this.seen.clear();
       this.history.clear();
       this.lines.clear();
+      this.pumped.clear();
       this.rawLink.clear();
       this.rawCaps.clear();
       this.heavy.clear();
@@ -173,6 +174,7 @@ export class CrewModel {
           this.history.delete(slot);
           this.seen.delete(slot);
           this.lines.delete(slot);
+          this.pumped.delete(slot);
           this.heavy.delete(slot);
           this.fast.delete(slot);
         }
@@ -205,13 +207,19 @@ export class CrewModel {
   linkOf(slot: number) {
     return this.linkFor(this.rawLink.get(slot), this.aboardWith(slot));
   }
+  /** the last one shown out of each pilot's line, as it came: it stays at its head until the next is due. (Compared until 28 Dec 2026 with
+   *  the copy `apply` makes of it, never the same: applied again at every reading, dated anew — a pilot gone silent stayed « live ».) */
+  private pumped = new Map<number, InstrumentSnapshot>();
   /** the delayed snapshots now due, shown */
   private pump() {
     const now = performance.now() / 1000;
     for (const [slot, q] of this.lines) {
       const L = this.linkOf(slot);
       const v = q.take(now, L.delay);
-      if (v && this.snapshots.get(slot)?.data !== v) this.apply(slot, v);
+      if (v && this.pumped.get(slot) !== v) {
+        this.pumped.set(slot, v);
+        this.apply(slot, v);
+      }
     }
   }
   /** each pilot's once-a-second blocks (PLAN-VAISSEAUX K1: the bodies, the paths, Gargantua's side), the last ones —

@@ -2641,18 +2641,20 @@ function refresh() {
   syncSys();
   syncFleet();
   const followed = room?.members.find((m) => m.slot === model.selected);
-  if (own || !followed) silentFrom = Date.now();
+  // (no craft heard at all: nobody is « followed » any more — the room's pilot, silent, is still named)
+  const quiet = followed ?? room?.members.find((m) => m.role === "pilot");
+  if (own || !quiet) silentFrom = Date.now();
   $("pilot-dot").style.background = followed?.colour ?? "#4d606b";
   $("freshness").textContent =
     net.status === "offline"
       ? L("Connexion interrompue", "Connection lost")
       : !own
         ? // (nobody to follow, or a pilot whose game has nothing to send)
-          !followed || Date.now() - silentFrom < 4000
+          !quiet || Date.now() - silentFrom < 4000
           ? L("En attente de données", "Waiting for data")
           : L(
-              `${followed.name} n’envoie rien : pas d’appareil piloté, ou jeu en pause`,
-              `Nothing from ${followed.name}: no craft flown, or the game paused`,
+              `${quiet.name} n’envoie rien : pas d’appareil piloté, ou jeu en pause`,
+              `Nothing from ${quiet.name}: no craft flown, or the game paused`,
             )
         : model.selected !== null && model.linkOf(model.selected).cut
           ? L("Liaison coupée — derrière le trou de ver : son dernier mot", "Link cut — behind the wormhole: its last word")
