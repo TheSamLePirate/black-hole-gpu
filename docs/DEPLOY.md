@@ -60,10 +60,12 @@ Portainer (stack "kerr", from the `deploy` branch, polling) ─► new commit �
 - **Before a push** (since 2026-11-10, audit QA-01): the versioned hook `.githooks/pre-push` (installed once per
   checkout by `bun run hooks`: `core.hooksPath`, absolute, so every worktree runs it) keeps Git LFS's upload, then
   runs `scripts/pre-push.ts` on the exact revision pushed — checked out alone in a temporary worktree, never the
-  shared working tree — : `biome ci`, then `tsc`, `check-wgsl` and `check-repo-size` side by side. ≈ 25 s on the
-  M1 Max (measured 2026-11-10: 24.1 s on `f7e87ab5`). A failure refuses the push with each failing check's whole
-  output. `bun run check:push` runs it on HEAD; `KERR_SKIP_CHECKS=1 git push` skips it in an emergency (the CI
-  still judges). The unit tests stay with the CI.
+  shared working tree — : `biome ci`, then `tsc` (incremental), `check-wgsl` (skipped when this Chrome already compiled the very same
+  shaders), `check-repo-size`, the proofs' freshness and, since 2026-12-28, the guards and the unit tests nearest to the change
+  (`scripts/push-tests.ts`, in the CI's `--parallel` mode), side by side. ≈ 26 s on the M1 Max once warm, ≈ 42 s cold (measured
+  2026-12-28). A failure refuses the push with each failing check's whole output, their names on the last line; a main already red
+  on the CI is said there too. `bun run check:push` runs it on HEAD; `KERR_SKIP_CHECKS=1 git push` skips it in an emergency (the CI
+  still judges). The whole unit suite stays with the CI ([PLAN-VERIFICATION-RAPIDE.md](PLAN-VERIFICATION-RAPIDE.md)).
 - **The binaries' guard** (`scripts/check-repo-size.ts`): each binary blob a commit adds or rewrites fails past
   8 MB, a warning when they come to 20 MB together; the binaries Git tracks warn past 650 MB and fail past
   700 MB in all (560 / 600 until 15 Nov 2026, raised by Sam, audit QA-03); the LFS objects warn past 800 MB. Its budgets are raised in that file, in the change that

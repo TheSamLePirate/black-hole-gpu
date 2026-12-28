@@ -6,7 +6,7 @@ import { alignItem } from "../../src/controller/startrack";
 import { freshAlign, sizeOf } from "../../src/shuttle/alignment";
 import { APU, type OrbiterState } from "../../src/shuttle/systems";
 import { type OrbiterSeen, orbiterViolations } from "../../src/verify/orbiter-invariants";
-import { flight, resetFlights } from "../helpers/flight";
+import { flight, HELD, resetFlights } from "../helpers/flight";
 import { glideFrom } from "../helpers/glide";
 import { explore, type ExploreAction } from "./explorer";
 
@@ -248,6 +248,7 @@ describe("the Shuttle's systems, every sequence", () => {
         before: (w) => structuredClone(w.c.orbiter.state),
         check: (w, _action, before) => orbiterViolations(w.c.orbiter, { ...w.seen, before: (before as OrbiterState) ?? null }),
         settle: (w) => step(w, 1),
+        held: HELD,
         depth: DEPTH,
       });
       console.log(`  ${where}: ${r.states} states, ${r.transitions} transitions, ${(r.ms / 1000).toFixed(1)} s`);
@@ -267,6 +268,7 @@ describe("the panels of its navigation, its radios, its payload, every sequence"
         before: (w) => structuredClone(w.c.orbiter.state),
         check: (w, _action, before) => orbiterViolations(w.c.orbiter, { ...w.seen, before: (before as OrbiterState) ?? null }),
         settle: (w) => step(w, 1),
+        held: HELD,
         depth: DEPTH,
       });
       console.log(`  panels, ${where}: ${r.states} states, ${r.transitions} transitions, ${(r.ms / 1000).toFixed(1)} s`);
@@ -284,6 +286,7 @@ test(`its inertial units and its star trackers, every sequence: ${DEPTH} actions
     before: (w) => structuredClone(w.c.orbiter.state),
     check: (w, _action, before) => orbiterViolations(w.c.orbiter, { ...w.seen, before: (before as OrbiterState) ?? null }),
     settle: (w) => step(w, 1),
+    held: HELD,
     depth: DEPTH,
   });
   console.log(`  stars: ${r.states} states, ${r.transitions} transitions, ${(r.ms / 1000).toFixed(1)} s`);

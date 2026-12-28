@@ -198,6 +198,42 @@ async function checkRevision(sha: string, base: string | undefined): Promise<boo
   }
 }
 
+/** What the last finished run on main says, in a line (null: green, or nobody to ask — no network, no gh). Said, never a refusal: the push
+ *  may be the repair. Two red runs in three (149 of 232, 14 Nov to 28 Dec 2026) were pushes over a main already red, unseen. */
+export function redMain(
+  run: { conclusion: string; url: string; displayTitle: string; createdAt: string } | undefined,
+  now = Date.now(),
+): string | null {
+  if (!run || run.conclusion !== "failure") return null;
+  const min = Math.round((now - Date.parse(run.createdAt)) / 60_000);
+  const age = min < 120 ? `${min} min` : `${Math.round(min / 60)} h`;
+  return `pre-push: ! MAIN IS RED on the CI since a push ${age} ago (« ${run.displayTitle.slice(0, 80)} »): nothing goes online until it is repaired — gh run view --log-failed ${run.url.split("/").pop()}`;
+}
+
+function lastRun() {
+  const r = Bun.spawnSync(
+    [
+      "gh",
+      "run",
+      "list",
+      "--workflow",
+      "pages.yml",
+      "--branch",
+      "main",
+      "--status",
+      "completed",
+      "--limit",
+      "10",
+      "--json",
+      "conclusion,url,displayTitle,createdAt",
+    ],
+    { cwd: HOME, timeout: 6000, stderr: "ignore" },
+  );
+  if (!r.success) return undefined;
+  // (a run cancelled by the next push judged nothing)
+  return (JSON.parse(r.stdout.toString()) as Parameters<typeof redMain>[0][]).find((x) => x && x.conclusion !== "cancelled");
+}
+
 async function main() {
   if (process.env.KERR_SKIP_CHECKS === "1") {
     console.log("pre-push: KERR_SKIP_CHECKS=1 — checks skipped; the CI will judge this push (no push on a red CI)");
@@ -212,6 +248,12 @@ async function main() {
   if (!revs.length) return 0;
   let ok = true;
   for (const r of revs) ok = (await checkRevision(r.sha, r.base)) && ok;
+  try {
+    const red = redMain(lastRun());
+    if (red) console.log(red);
+  } catch {
+    // (gh absent: nothing to say)
+  }
   // (one line, the last: 60 of 91 refusals were read through `tail`, the failing check cut off, the push run again to see it)
   if (!ok)
     console.log(

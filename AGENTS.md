@@ -153,6 +153,9 @@ tout le système sans régression silencieuse :
   - les e2e contrats et leur dernière nuit sur kerr-mini.
 - **Autres commandes** : pour une refonte de l'UI ou d'un parcours, `bun run e2e ui-graph-census`, `ui-walk` et
   `settings-parity` (headless sur ce Mac).
+- **Tester comme la CI** (28 déc. 2026, [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md)) : `bun run check:tests` passe les gardes et
+  les tests proches du changement en ≈ 15 s, dans le mode de la CI (`--parallel`) ; un test vert sans lui peut être rouge en ligne. Le pre-push le
+  relance, nomme le contrôle fautif sur sa dernière ligne et dit si `main` est déjà rouge : **réparer `main` passe avant tout autre push**.
 - **Discipline des tests & E2E** : classer chaque E2E (`gate`, `contract`, `journey`, `probe-perf`, `tool-media`),
   séparer les outils vidéo/campagnes des tests de régression, et ne conserver que des tests à valeur diagnostique claire
   (ce qu'on apprend quand il passe et quand il échoue).

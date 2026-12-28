@@ -25,7 +25,10 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 12:44 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 16:10 UTC)
+
+**Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
+le plus long va trois à quatre fois plus vite, sans perdre un état. La suite et cinq décisions pour Sam : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -360,6 +363,24 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 16:10 UTC — Des vérifications plus rapides, `main` réparé (§8, §19)
+
+- Contribution à la destination : les preuves restent entières et coûtent moins de temps ; un défaut est vu avant le push plutôt que 20 min après. À
+  la demande de Sam. Le constat chiffré, les causes et la suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
+- Réalisé, lot 1 (`5a78f6f4b`) : `main` était rouge depuis 14:10 UTC (un `await` au niveau d'un module, vert seul, rouge sous `--parallel`), réparé, et
+  une garde l'interdit. `scripts/push-tests.ts` passe les gardes et les tests proches du changement dans le mode de la CI. Accélérés : budgets des
+  noyaux, poids du dépôt, shaders inchangés, `tsc`. La CI a une étape par contrôle.
+- Réalisé, lot 2 : `tests/verify/snapshot.ts`, les explorateurs peuvent remettre leur monde en place au lieu de le refaire ; activé pour
+  `orbiter-explore` seulement. Le hook dit si `main` est déjà rouge.
+- Preuves : mesuré (M1 Max) — le hook à chaud 79 → 26 s, tests compris ; `kernel-budget` 93,5 → 5,6 s, mêmes 299 tests. Rejoué sur l'historique : 41 des
+  93 runs qui ont introduit un test rouge auraient été arrêtés. `orbiter-explore` à sa vraie profondeur : 106 400 transitions, empreinte
+  identique au rejeu intégral, l'espace le plus long 574 → 134 s. Témoins positif et négatif :
+  `tests/verify-snapshot.test.ts`, `tests/push-tests.test.ts`, et le défaut du jour remis en place, refusé. `check:explore` complet : 44 fichiers, 286 tests, 0 échec (14 min).
+  Le serveur 1 essayé pour ces calculs, à la question de Sam : une machine de CI sur huit, 99 °C en charge (§5 du plan, D5).
+- Limites : le vol, le combat et l'amarrage gardent le rejeu, leur état de module n'est pas encore nommé. Aucun e2e ni aucune mutation
+  lancés dans ce lot. Le gain sur la durée de la CI se lira sur ses prochains runs.
+- Suite : lots 3 à 8 du plan ; cinq décisions attendent Sam (§5 du plan).
 
 ### 2026-12-28 12:44 UTC — `agx-materiaux` intégrée à `main` : tons, matériaux, Soleil rond, sol lisse (§8, §19)
 

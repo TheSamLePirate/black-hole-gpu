@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parsePushLines, revisionsToCheck } from "../scripts/pre-push";
+import { parsePushLines, redMain, revisionsToCheck } from "../scripts/pre-push";
 
 // The pre-push gate (audit 2026-11-10, QA-01) reads git's pre-push lines: each pushed revision checked once, a
 // deletion skipped, a new branch's binaries counted from origin/main.
@@ -28,4 +28,18 @@ test("each revision once; a deletion skipped; a new branch against the fallback 
     { sha: C, base: "origin" },
   ]);
   expect(revisionsToCheck([], "origin")).toEqual([]);
+});
+
+test("a main left red is said, with its age and its run; a green one says nothing", () => {
+  const run = {
+    conclusion: "failure",
+    url: "https://github.com/a/b/actions/runs/42",
+    displayTitle: "T",
+    createdAt: "2026-12-28T10:00:00Z",
+  };
+  const now = Date.parse("2026-12-28T10:30:00Z");
+  expect(redMain(run, now)).toContain("MAIN IS RED on the CI since a push 30 min ago (« T »)");
+  expect(redMain(run, now)).toEndWith("--log-failed 42");
+  expect(redMain({ ...run, conclusion: "success" }, now)).toBeNull();
+  expect(redMain(undefined, now)).toBeNull();
 });

@@ -9,6 +9,11 @@ let now = typeof performance !== "undefined" ? performance.now() : 0;
 /** the flight's clock now [ms] */
 export const frameNow = () => now;
 
+/** Puts it at a time [ms]: an explorer going back to a state it kept (tests/verify/snapshot.ts) — never the game's own doing. */
+export function setFrameClock(ms: number) {
+  now = ms;
+}
+
 /** Advances it (the loop: the wall's frame time; a step: its length) [ms]. */
 export function advanceFrameClock(ms: number) {
   if (ms > 0 && Number.isFinite(ms)) now += ms;
