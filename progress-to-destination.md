@@ -24033,3 +24033,21 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   l'ancienne règle remise les fait échouer ; sur kerr-mini, le grand `obc` 8/8 (170 vérifications) et `obc-crafts` 9/9 (100
   vérifications), avec le Lander, l'Endurance et la tablette de l'A320, tous deux sur `e6259c9de` (ensuite, les chiffres du passager).
 - **Limites** : la mutation `obc` se lit dans la CI de nuit ; l'erreur d'un disque plein n'a pas de test ; coût par image non mesuré.
+
+### 2026-12-28 22:37 UTC — Le pupitre Circuit Playground, lot 1 : la carte, le protocole, cinquante pages (`feat/pupitre-cpx`)
+
+- **Contribution à la destination** (§19 expérience complète : commandes, instruments) : la petite carte ronde de Sam devient un poste de
+  pilotage ; les mêmes actions, refus et chiffres que le reste du jeu, par le chemin des touches et des outils de TARS.
+- **Fait** :
+  - programme de la carte et sa construction, deux fois le même fichier de 45 Ko ([devices/circuit-playground](devices/circuit-playground/build.sh)) ;
+  - cinq pages par appareil, dix jeux de pages, et une ligne par mode ([crafts.ts](src/pupitre/crafts.ts), [modes.ts](src/pupitre/modes.ts)) : un
+    appareil ou un mode ajouté sans la sienne ne compile pas ;
+  - carte dessinée et cliquable dans Paramètres › Commandes, sans matériel ; `__bh.pupitre` et l'outil `panel` de TARS, sans droit d'ouvrir le port ;
+  - mode d'emploi [PUPITRE-CPX](docs/PUPITRE-CPX.md), planche animée `docs/progress/pupitre-cpx/planche.html`.
+- **Défauts vus par les preuves, corrigés** : l'horizon penchait du mauvais côté ; page cachée, la carte passait du noir à l'ambre en
+  boucle ; un clic plus court qu'un battement se perdait sur la carte dessinée.
+- **Preuves** : le code de la carte compilé sur l'ordinateur et son jumeau donnent les mêmes lignes et les mêmes couleurs sur 12 000 pas ;
+  `pupitre-explore` (CPX-1 à 7), 829 états, cinq défauts injectés vus ; e2e `pupitre` avec une fausse carte.
+- **Limites** : jamais essayé sur la vraie carte (sauvegarde de son programme d'abord, puis double appui de Sam sur RESET) ; sens de
+  l'accéléromètre et seuils des pastilles à vérifier dessus ; coût par image non mesuré sur machine calme.
+- **Suite** : l'essai avec Sam, puis les visuels et les événements propres à chaque mode (lots 2 à 4), le manche par inclinaison et les sons (lot 5).
