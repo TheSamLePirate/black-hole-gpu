@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 17:50 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 18:45 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lot L1) ; suivent les ordres des hélicoptères, la navette, les drones, à pied et spectateur.
@@ -370,6 +370,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 18:45 UTC — Vérifications plus rapides, lot 4 : les machines de la CI bien remplies
+
+- Contribution à la destination : moins d'attente entre un changement et sa mise en ligne, sans une preuve de moins.
+- Réalisé : `scripts/test-parts.ts` lance les fichiers du plus long au plus court (Bun les prenait par ordre alphabétique) et coupe treize fichiers longs par test ; un test
+  ajouté ou renommé reste toujours pris par le dernier lancement ; `flight-explore` pèse ses quatre processus ; `--learn` relit seul les durées des derniers runs verts.
+- Preuves : deux essais sur la CI, toute la suite et tous les explorateurs. Le premier rouge (run 52352942678 : le dernier test de `drone-explore` juge le parcours des premiers, qui
+  restent désormais avec lui), le second vert (52356681435). Les 77 explorations ont les mêmes états et transitions que le run « Proofs » 52349507368, où les fichiers sont entiers.
+- Mesuré, tous les explorateurs retenus : la machine la plus lente a mis 11 min 17 au second essai, où `drone-explore` était entier (636 s), contre 11 min 05 avant (run 52353370654) ;
+  la moyenne des huit, 7 min 47 contre 8 min 51. Simulé après la coupe de ce fichier : 404 à 461 s par machine ; à lire sur le premier run de `main`.
+- Suite : les instantanés du vol et du combat ; le tri des e2e attend l'avis de Sam.
 
 ### 2026-12-28 17:30 UTC — Les bâtiments fluo : cause trouvée, corrigée (§7, §19)
 
@@ -23768,6 +23779,15 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : aucun gain de vitesse n'est affirmé (machine partagée par trois sessions, non mesuré). Son de l'invité non vérifié à l'oreille.
 - **Suite** : OBC-23, la télémétrie et les ordres propres à chaque appareil ([PLAN-LINUX-OBC §8](docs/PLAN-LINUX-OBC.md)).
 
+### 2026-12-28 18:46 UTC — Envoi des tests au Mac mini : un seul arbre à la fois, et vérifié
+
+- **Contribution à la destination** : des preuves qui portent sur le code qu'elles disent prouver.
+- **Réalisé** : trois sessions envoyaient en même temps ; le verrou, un dossier signé un instant après sa création, était cru abandonné et effacé. Un e2e a tourné sur le code d'une
+  autre branche, un autre a montré une page blanche (vue par Sam). Le verrou est maintenant tenu par le noyau ([held-lock.ts](scripts/lib/held-lock.ts)), et la copie du run est comparée à l'arbre
+  envoyé avant d'être jouée ([manifest.ts](scripts/lib/manifest.ts)) ; un écart fait refaire l'envoi.
+- **Preuves** : [remote-send.test.ts](tests/remote-send.test.ts) (neuf processus dont un tué en tenant le verrou ; un fichier absent, une autre version, vus ; le même arbre, rien) ; un envoi réel au mini.
+- **Limites** : la comparaison porte sur la présence et la taille, pas sur le contenu. Le PC Windows, retiré, ne l'a pas.
+
 ### 2026-12-28 19:00 UTC — Ordinateur de bord Linux : des droits de trop retirés (`fix/obc-droits`)
 
 - **Contribution à la destination** (§19 expérience complète) : jouer à plusieurs et installer un programme dans le Linux du jeu sans donner la main sur ce qui est au joueur.
@@ -23776,6 +23796,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - le code invité n'atteint plus, par aucun objet, la mémoire de TARS, le réseau, les sources ni les parties sauvegardées ; il n'écrit plus les réglages de TARS et du réseau, n'ouvre et ne quitte plus une salle ([src/obc/bh-rpc.ts](src/obc/bh-rpc.ts) `PILOT_ONLY`) ;
   - TARS, après avoir lu un texte venu d'ailleurs (une salle, une carte), ne lance plus de commande du shell ;
   - page isolée sur GitHub Pages : Chrome refusait tous ses workers, l'en-tête est ajouté à leurs scripts ([src/sw.ts](src/sw.ts)).
-- **Preuves** : [tests/obc-guard.test.ts](tests/obc-guard.test.ts) avec les vrais outils du jeu, chaque outil gardé doit y avoir sa ligne ; `coi-workers` 3/3 dans Chrome, témoin compris.
+- **Preuves** : [tests/obc-guard.test.ts](tests/obc-guard.test.ts) avec les vrais outils du jeu, chaque outil gardé doit y avoir sa ligne ; six de ses tests échouent sur le code d'avant ; e2e sur le M1 Max : `coi-workers` 3/3, témoin compris, `obc-disk` 4/4 (45 vérifications), `obc` 8/8 (170 vérifications).
 - **Limites** : l'invité peut encore changer les autres réglages du jeu et piloter l'appareil du joueur, c'est voulu ; l'arrêt de ses ordres par ⌫ arrive avec OBC-23.
 - **Suite** : OBC-23 à OBC-26.

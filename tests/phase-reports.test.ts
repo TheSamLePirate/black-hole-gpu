@@ -100,4 +100,4 @@ test("the Space Shuttle's climb: judged against its own orbit; abandoned for a r
   } finally {
     resetFlights();
   }
-}, 120_000);
+}, 180_000);

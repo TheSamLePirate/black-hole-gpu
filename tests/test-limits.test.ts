@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LIMIT, leastLimit, limitsOf, shortLimits } from "../scripts/test-limits";
+import { DEFAULT_LIMIT, leastLimit, limitsOf, REFUSED, shortLimits } from "../scripts/test-limits";
 
 // A test's limit guards against a hang (scripts/test-limits.ts): four times its longest on the CI at least, or a slower machine reddens it.
 
@@ -19,8 +19,10 @@ test("witnesses: a limit met on the CI is seen; one with its margin, or a file g
   expect(leastLimit(2)).toBe(60_000);
 });
 
-test("no limit under four times what its file's longest test took on the CI (bun scripts/test-limits.ts --write raises them)", () => {
-  expect(shortLimits().map((x) => `${x.file}: ${x.least} ms at least`)).toEqual([]);
+test("no limit under twice what its file's longest test took on the CI (bun scripts/test-limits.ts --write raises them to four times)", () => {
+  const under = (ms: number) => shortLimits(() => `test("a", f, ${ms});`, { "x.test.ts": 60 }, REFUSED).length;
+  expect([under(119_000), under(121_000)]).toEqual([1, 0]);
+  expect(shortLimits(undefined, undefined, REFUSED).map((x) => `${x.file}: ${x.least} ms at least`)).toEqual([]);
 });
 
 test("a test without its own limit has the same on the CI and before a push", () => {

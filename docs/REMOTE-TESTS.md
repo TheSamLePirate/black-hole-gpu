@@ -312,6 +312,7 @@ Finder › Réseau › le mini › *Partager l'écran*, ou `open vnc://Mac-mini-
 |---|---|---|
 | `REMOTE HOST IDENTIFICATION HAS CHANGED` | le mini a changé (réinstallé) — ou ce n'est pas lui | **Ne jamais contourner.** Sur le mini : `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` ; si l'empreinte est bien la sienne, ici : `ssh-keygen -R 192.168.1.106` |
 | `Chrome did not start` / un test bloqué à son démarrage | le mini **n'a plus internet** : Chrome, même headless, se bloque alors au démarrage (le runner affiche un `WARNING`) | rétablir sa connexion (le mini est en Ethernet depuis le 2026-10-04) |
+| `what the run got is not this tree — sent again` | un fichier enregistré ici pendant l'envoi, ou l'envoi d'un autre arbre au même moment | rien : l'envoi est refait, trois fois au plus. Un seul envoi à la fois par Mac (`scripts/lib/held-lock.ts`), et la copie du run est comparée fichier par fichier, présence et taille, à l'arbre envoyé (`scripts/lib/manifest.ts`) : un mélange de deux arbres n'est plus jamais joué (28 déc. 2026) |
 | `rsync failed 3 times` / erreurs ssh | le mini est hors réseau ou en veille | `ssh kerr-mini true` ; son adresse peut changer, l'alias passe par son nom (`Mac-mini-de-olivier.local`) |
 | `no graphical session` | personne n'est connecté à l'écran du mini | ouvrir la session sur le mini, ou `--headless` |
 | `WARNING — … not pulled` | le clone du mini a des modifications locales, ou pas de réseau | sans effet sur le test ; régler le clone du mini à l'occasion |
