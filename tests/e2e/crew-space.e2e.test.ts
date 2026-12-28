@@ -264,7 +264,7 @@ describe.skipIf(!E2E)("the crew console's two profiles (K2)", () => {
     await app.click("[data-view=system]");
     await app.waitFor(`document.getElementById("view-title").textContent === "Carte système"`, 5000);
     // (its renderer asked once shown: WebGPU, else the canvas)
-    await app.waitFor(`!!__crew.views.sysRenderer.kind`, 10_000);
+    await app.waitFor(`!!__crew.views.sysRenderer?.kind`, 10_000);
     const kind = await app.js<string>(`__crew.views.sysRenderer.kind`);
     console.log(`  the map's renderer: ${kind}`);
     await Bun.sleep(600);

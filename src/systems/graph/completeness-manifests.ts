@@ -559,6 +559,7 @@ export const GAME_FILE_OWNERS: Record<string, PillarOwner> = {
   "defense.ts": "sim-graph",
   "eject.ts": "sim-graph",
   "events.ts": "sim-graph",
+  "exercises.ts": "activities-graph",
   "fleetorders.ts": "sim-graph",
   "flightpath.ts": "sim-graph",
   "flightplan.ts": "sim-graph",

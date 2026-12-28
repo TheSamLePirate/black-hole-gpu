@@ -21,14 +21,12 @@ import type { CraftPart } from "./craft/host";
 import { drawSystems, systemsHeight } from "./draw/systems";
 import { drawPlan, planHeight } from "./draw/plan";
 import { drawChart } from "./draw/chart";
-import { drawOrbit, type OrbitPicks } from "./draw/orbit";
-import { timeBetween } from "./orbitmath";
-import { drawNavball } from "./draw/navball";
-import { drawBudget, drawDock, drawEecom, drawGround, drawRelativity, drawTimeline } from "./draw/spaceviews";
-import { drawDescent } from "./draw/descent";
+import type { OrbitPicks } from "./draw/orbit";
+import type { SpaceViews } from "./craft/space";
+import type { SystemMapView } from "./craft/sysmap";
 import { drawGuide } from "./draw/guide";
-import { defaultMapState, drawSystemMap } from "./draw/system";
-import { SystemRenderer } from "./sys3d/gpu";
+import { defaultMapState } from "./draw/mapstate";
+import type { SystemRenderer } from "./sys3d/gpu";
 import { drawAirStatus, drawSpaceStatus } from "./draw/spacestat";
 import { drawObcView, type CrewObcAction } from "./draw/obc";
 import type { ObcCrewSnapshot } from "../obc/types";
@@ -73,6 +71,10 @@ const VIEW_WORDS: Record<CrewView, [string, string]> = {
   v3d: ["Vue 3D", "3D view"],
 };
 /** those a craft's own part draws (craft/): none without it */
+/** a spacecraft's (craft/space.ts) */
+const SPACE_OWN: ReadonlySet<CrewView> = new Set([
+  ...(["sdash", "orbit", "system", "navball", "dock", "budget", "eecom", "timeline", "rel", "ground", "descent"] as const),
+]);
 const OWN_VIEWS: ReadonlySet<CrewView> = new Set(["hover", "launch", "entry", "arm", "osd", "walk", "school"]);
 /** a view's name in the console's language */
 export const viewName = (v: CrewView) => L(...VIEW_WORDS[v]);
@@ -165,7 +167,7 @@ export class CrewViews {
   /** the system map (PLAN-VAISSEAUX K3): its camera, its focus, its prediction ahead; its renderer (WebGPU asked at its
    *  first show), the longest prediction it can scroll [s] */
   readonly map3d = defaultMapState();
-  readonly sysRenderer = new SystemRenderer(() => this.request());
+  sysRenderer: SystemRenderer | null = null;
   mapSpan = 0;
   /** what a finger can take: the map's bodies, the orbit's burns (and the one dragged) */
   private mapBodies: { id: string; x: number; y: number; r: number }[] = [];
@@ -314,7 +316,7 @@ export class CrewViews {
       const nd = this.nodeDrag;
       this.nodeDrag = null;
       if (nd && this.orbitPicks && this.moved >= 8) {
-        const dt = timeBetween(this.orbitPicks.o, nd.nu, this.orbitPicks.toNu(x, y));
+        const dt = this.space!.timeBetween(this.orbitPicks.o, nd.nu, this.orbitPicks.toNu(x, y));
         if (Number.isFinite(dt) && Math.abs(dt) >= 1) this.onNodeMove(nd.i, Math.round(dt));
         this.pointers.delete(e.pointerId);
         this.request();
@@ -563,6 +565,10 @@ export class CrewViews {
   private easing = false;
   /** the followed craft's own part of the console (main.ts: null until it is loaded) */
   part: CraftPart | null = null;
+  /** a spacecraft's views (craft/space.ts; null: not here) */
+  space: SpaceViews | null = null;
+  /** the system's map (craft/sysmap.ts; null: not here) */
+  sysmap: SystemMapView | null = null;
   partSays = "";
   /** a frame; true: draw the next one too (an easing, a sweep, a blink) */
   draw(): boolean {
@@ -608,7 +614,8 @@ export class CrewViews {
       return animate || blink;
     }
     // (a view of its own part, not here yet: said, never an empty screen)
-    if (OWN_VIEWS.has(this.view)) {
+    const S = this.space;
+    if (OWN_VIEWS.has(this.view) || (SPACE_OWN.has(this.view) && !(this.view === "system" ? this.sysmap : S))) {
       p.text(this.partSays || L("Chargement de la vue…", "Loading the view…"), r.x + r.w / 2, r.y + r.h / 2, {
         col: C.dim,
         size: 13,
@@ -621,7 +628,7 @@ export class CrewViews {
         this.dash(r, sc);
         break;
       case "sdash":
-        this.sdash(r, sc);
+        this.sdash(r, sc, S!);
         break;
       case "air":
         this.air(r, sc);
@@ -632,40 +639,47 @@ export class CrewViews {
         drawGuide(p, r, sc);
         break;
       case "orbit":
-        this.orbitPicks = drawOrbit(p, r, sc, false, this.nodeDrag);
+        this.orbitPicks = S!.drawOrbit(p, r, sc, false, this.nodeDrag);
         break;
       case "system": {
-        const m = drawSystemMap(p, r, sc, this.map3d, this.sysRenderer, this.dpr);
+        const m = this.sysmap!.drawSystemMap(
+          p,
+          r,
+          sc,
+          this.map3d,
+          (this.sysRenderer ??= this.sysmap!.renderer(() => this.request())),
+          this.dpr,
+        );
         this.mapSpan = m.span;
         this.mapBodies = m.bodies;
         break;
       }
       case "navball":
-        drawNavball(p, r, sc);
+        S!.drawNavball(p, r, sc);
         break;
       case "dock":
         // (the sensors' tracks touched: the contact's menu — PLAN-RADAR-AAA RD4)
-        drawDock(p, r, sc, (point, contact) => pick(point, { contact }));
+        S!.drawDock(p, r, sc, (point, contact) => pick(point, { contact }));
         break;
       case "budget":
-        drawBudget(p, r, sc);
+        S!.drawBudget(p, r, sc);
         break;
       case "eecom":
-        drawEecom(p, r, sc);
+        S!.drawEecom(p, r, sc);
         animate ||= blink;
         break;
       case "timeline":
-        drawTimeline(p, r, sc);
+        S!.drawTimeline(p, r, sc);
         break;
       case "rel":
-        drawRelativity(p, r, sc);
+        S!.drawRelativity(p, r, sc);
         break;
       case "ground":
         // (its projection back to the body: a place touched — the landing point designated from here)
-        this.unproject = drawGround(p, r, sc);
+        this.unproject = S!.drawGround(p, r, sc);
         break;
       case "descent":
-        drawDescent(p, r, sc);
+        S!.drawDescent(p, r, sc);
         break;
       case "pfd":
         p.panel(r);
@@ -813,7 +827,7 @@ export class CrewViews {
     this.picks.push({ point: [q.x, q.y], view, r: q });
   }
   /** the spacecraft's dashboard (PLAN-VAISSEAUX K2): the orbit large, the attitude, the flight computer's column */
-  private sdash(r: Rect, sc: Scene) {
+  private sdash(r: Rect, sc: Scene, S: SpaceViews) {
     const p = this.pen,
       g = 8;
     const wide = r.w > r.h * 1.1;
@@ -821,15 +835,15 @@ export class CrewViews {
       const c3 = Math.min(360, r.w * 0.3),
         c1 = r.w - c3 - g;
       const h1 = r.h * (r.w > 1100 ? 0.62 : 0.58);
-      this.panelOf("orbit", { x: r.x, y: r.y, w: c1, h: h1 }, () => drawOrbit(p, { x: r.x, y: r.y, w: c1, h: h1 }, sc));
+      this.panelOf("orbit", { x: r.x, y: r.y, w: c1, h: h1 }, () => S.drawOrbit(p, { x: r.x, y: r.y, w: c1, h: h1 }, sc));
       const q = { x: r.x, y: r.y + h1 + g, w: c1, h: r.h - h1 - g };
-      this.panelOf("navball", q, () => drawNavball(p, q, sc, true));
+      this.panelOf("navball", q, () => S.drawNavball(p, q, sc, true));
       const s = { x: r.x + c1 + g, y: r.y, w: c3, h: r.h };
       this.panelOf("sdash", s, () => drawSpaceStatus(p, s, sc));
     } else {
       const h1 = (r.h - g) * 0.45;
       const o = { x: r.x, y: r.y, w: r.w, h: h1 };
-      this.panelOf("orbit", o, () => drawOrbit(p, o, sc, true));
+      this.panelOf("orbit", o, () => S.drawOrbit(p, o, sc, true));
       const s = { x: r.x, y: r.y + h1 + g, w: r.w, h: r.h - h1 - g };
       this.panelOf("sdash", s, () => drawSpaceStatus(p, s, sc));
     }

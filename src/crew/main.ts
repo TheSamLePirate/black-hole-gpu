@@ -18,7 +18,7 @@ import { bindTalk } from "./ptt";
 import { CrewViews, viewName, type CrewView } from "./views";
 import { dur } from "./draw/kit";
 import { sensorWords } from "./draw/lvlh";
-import { bodyName } from "./draw/orbit";
+import { bodyName } from "./draw/names";
 import { linkFor, Outbox, type Station, type StationId, STATIONS, stationOf } from "./station";
 import { checklistOf } from "./checklists";
 import { alertsShown } from "./alerts";
@@ -724,6 +724,9 @@ function controls() {
     };
     bar.append(pause, cursor, button("CSV", download));
   }
+  // (out of a craft at rest: its pilot on foot, the console following him — back aboard from there: craft/foot.ts)
+  if (v === "map" && (profile === "jet" || profile === "heli" || profile === "space"))
+    bar.append(actButton(L("Sortir à pied", "Go out on foot"), "foot.out", {}, "foot-out"));
   $("view-note").textContent = L(...NOTES[v]);
   // (the coastlines' source: where they are drawn)
   $("map-credit").hidden = v !== "map" && v !== "globe";
@@ -731,6 +734,7 @@ function controls() {
 function setView(view: CrewView) {
   views.setView(view);
   if (view === "school") void parts.want("school");
+  if (view === "system") void parts.want("sysmap");
   partHere();
   // (CK1 — this post's view on this tablet, for its return)
   if (profile) store.set(`kerr.crew.view.${profile}.${station.id}`, view);
@@ -839,8 +843,16 @@ function syncBadge() {
 let profile: CrewProfile | null = null;
 /** the part of the console the craft followed has of its own (craft-table.ts; null: none) */
 let partId: PartId | null = null;
-/** the part the view shown is drawn by: the exercises' own, else the craft's */
-const partNow = (): PartId | null => (views.view === "school" ? "school" : partId);
+/** the part that draws the view shown beside the console's own: the exercises', else the craft's */
+const partDrawn = (): PartId | null => (views.view === "school" ? "school" : partId);
+/** what the view shown needs: the first of them that is not here yet, else the part that draws it */
+function partNow(): PartId | null {
+  const needs: (PartId | null)[] = [
+    ...(profile === "space" ? (["space", ...(views.view === "system" ? (["sysmap"] as const) : [])] as const) : []),
+    partDrawn(),
+  ];
+  return needs.find((n) => n && parts.state(n) !== "ready") ?? partDrawn();
+}
 /** the craft followed (its own views and tiles — AUDIT-CREW priority 4: the Lander's descent, the Endurance's ring) */
 let craftKey = "";
 const SHARED_VIEWS: ReadonlySet<CrewView> = new Set(["globe", "map", "nd", "telemetry", "command", "obc"]);
@@ -857,6 +869,7 @@ function setProfile(p: CrewProfile) {
   document.body.dataset.profile = p;
   partId = consoleFor(p, craft?.id).part ?? null;
   partHere();
+  if (p === "space") void parts.want("space");
   if (partId) void parts.want(partId);
   deck.setPlane(p === "jet");
   syncBadge();
@@ -1123,6 +1136,10 @@ function syncActs() {
     }
     b.setAttribute("aria-pressed", String(on()));
   }
+  const out = document.getElementById("foot-out");
+  if (out)
+    out.dataset.held =
+      snapNow()?.craft?.status === "landed" ? "" : L("L’appareil doit être posé, à l’arrêt", "The craft must be landed, at rest");
   for (const b of document.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>("[data-act]")) {
     const fam = ACTS[b.dataset.act as Act]?.fam;
     const can = fam ? actions.can(fam) : { ok: false, why: "" };
@@ -1231,7 +1248,9 @@ net.on("event", ({ from, ev }) => {
 const parts = new CraftParts(partHere, () => siteChanged(location.href.split("#")[0]!, ownScript()));
 const ownScript = () => document.querySelector<HTMLScriptElement>("script[type=module][src]")?.getAttribute("src") ?? undefined;
 function partHere() {
-  views.part = parts.get(partNow());
+  views.part = parts.get(partDrawn());
+  views.space = parts.get("space")?.space ?? null;
+  views.sysmap = parts.get("sysmap")?.sysmap ?? null;
   const s = parts.state(partNow());
   const box = $("part-state");
   box.hidden = s !== "offline" && s !== "outdated";

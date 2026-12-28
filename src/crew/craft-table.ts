@@ -9,7 +9,7 @@ import type { CrewView, TileKey } from "./profile";
 export type CrewProfile = "jet" | "space" | "heli" | "drone" | "foot";
 
 /** the parts of the console loaded with a craft (craft/index.ts) */
-export type PartId = "heli" | "shuttle" | "drone" | "foot" | "school";
+export type PartId = "heli" | "shuttle" | "drone" | "foot" | "school" | "space" | "sysmap";
 
 export interface CraftConsole {
   profile: CrewProfile;

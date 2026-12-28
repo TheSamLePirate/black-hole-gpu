@@ -15,6 +15,9 @@ export const PARTS: Record<PartId, Load> = {
   foot: () => import("./foot"),
   // (every craft's: its exercises)
   school: () => import("./school"),
+  // (every spacecraft's views)
+  space: () => import("./space"),
+  sysmap: () => import("./sysmap"),
 };
 
 export class CraftParts {

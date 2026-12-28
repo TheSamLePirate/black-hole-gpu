@@ -35,6 +35,10 @@ export interface PanelHost {
 }
 
 export interface CraftPart {
+  /** a spacecraft's views (craft/space.ts alone) */
+  space?: import("./space").SpaceViews;
+  /** the system's map in 3D (craft/sysmap.ts alone) */
+  sysmap?: import("./sysmap").SystemMapView;
   /** its Systems view's cards, its flight display's annunciator */
   cards?(p: Pen, sc: Scene): Card[];
   fma?(sc: Scene): [string, string, string][];

@@ -23,7 +23,8 @@ qui le vole est suivi, puis gardée d'avance dès que la console est au repos da
 Le site les construit par `--splitting` (`scripts/build-pages.ts`) ; le départ de la console garde son plafond (440 000 octets,
 `tests/crew.test.ts`). Une part qui ne vient pas est dite par-dessus la vue : « Pas de réseau », avec **Réessayer** ; ou « La console
 a été mise à jour », avec **Recharger**, qui ramène dans la même salle (une tablette restée ouverte pendant une mise en ligne
-demande un ancien morceau qui n'existe plus).
+demande un ancien morceau qui n'existe plus). Depuis L5, les vues d'un vaisseau (`craft/space.ts`), la carte système en 3D
+(`craft/sysmap.ts`) et l'École (`craft/school.ts`) sont aussi à part : le départ tient en 373 Ko, 66 Ko sous le plafond.
 
  Le service worker du simulateur laisse passer ces URL et ne les remplace jamais
 par sa page principale hors ligne. La console n'installe pas de service worker ; une première ouverture
@@ -64,6 +65,15 @@ pour ce qu'un ancien pilote n'envoie pas.
 - `heli` (l'hélicoptère piloté — `src/net/instruments-heli.ts`, rempli par `ui/crew-heli.ts`) : rotor, couple par turbine,
   hauteurs et vitesses, carburant, mode de commande et tenues, pilote automatique, destination, tour, élingue ou treuil,
   exercice, et ses systèmes (turbines, huiles, hydraulique, électricité, voyants, pannes) ;
+- `sts` (la navette spatiale — `src/net/instruments-shuttle.ts`, rempli par `ui/crew-shuttle.ts`) : le pas de tir et le compte, la
+  montée et les abandons encore possibles, la propulsion et le DAP, les ergols par réservoir, la soute, le bras et Hubble, la
+  télévision, les systèmes (piles, APU, fréon, cabine, calculateurs, centrales), la rentrée, le pilotage tout automatique ;
+- `guide` (`src/net/instruments-guide.ts`, `ui/crew-guide.ts`) : la carte du pilote automatique du pilote, de tout appareil — sa phase,
+  ses chiffres, son graphique (trajectoire idéale, couloir, trajectoire volée) ;
+- `drx` (le drone au-delà de son OSD) et `foot` (le pilote sorti à pied : où il est, à quelle distance et dans quelle direction est son
+  appareil) : `src/net/instruments-drone.ts`, `ui/crew-local.ts` ;
+- `exo` (`src/net/instruments-school.ts`, `ui/crew-school.ts`) : l'exercice en cours, quel qu'il soit — leçon, défi, combat, figure,
+  qualification, mission, secours, course — : ce qui est demandé, qui pilote, les objectifs, le temps, le résultat ;
 - **l'image tactique du pilote** (`pic`, PLAN-RADAR-AAA RD5 — [RADAR.fr.md](RADAR.fr.md)), quatre fois par seconde :
   - chaque piste, la vérité et ce qu'en tiennent ses capteurs, en lignes compactes avec un dictionnaire des noms ;
   - d'abord le verrou, la sélection, les hostiles, les missiles et les leurres ; le reste à tour de rôle ;
@@ -141,7 +151,7 @@ Toutes dessinées en canvas 2D, à la demande (nouvelles données, geste, lissag
 seuls le balayage du radar et une alerte clignotante entretiennent l'animation, à 30 images/s au plus. Le
 tampon suit la densité de l'écran, borné à ~4 Mpx.
 
-### Quatre consoles : avion, vaisseau, hélicoptère, drone
+### Cinq consoles : avion, vaisseau, hélicoptère, drone, à pied
 
 La console prend le profil de l'appareil que pilote le joueur suivi (PLAN-VAISSEAUX K2, `src/crew/profile.ts`). **Une seule
 table dit la console de chaque appareil** (`src/crew/craft-table.ts` : son profil, ses vues, ses tuiles ;
@@ -158,12 +168,16 @@ console s'ouvre sur la première vue du profil.
 | Vaisseau (contrôle de mission, bleu) | `VAISSEAU · RANGER` | **Tableau** vaisseau (l'orbite en grand, la boule, la colonne de l'ordinateur de vol : Δv, ergols, poussées du plan, prochain événement, cible, systèmes, anneau et ports, horloges, liaison), **Orbite**, **Carte système**, **Boule**, **Amarrage**, **Δv**, **EECOM**, **Chronologie**, **Relativité**, **Sol**, Globe, Télémétrie | Δv restant, ergols, périapside, apoapside, période, prochain événement, charge, dτ/dt, liaison |
 
 | Hélicoptère (H145, EC130 ; ambre) | `HÉLICOPTÈRE · H145 — CDR-2` | Vol, **Stationnaire** (dérive au sol, hauteur, rotor, couple, le câble et sa charge vus de dessus et de profil : `draw/hover.ts`), Navigation, Carte, **Systèmes** (rotor et couple, turbines, carburant et masse, pilote automatique, boîte et hydraulique, électrique, treuil ou élingue, alertes : `draw/heli.ts`), Plan de vol, Globe, Télémétrie | hauteur sol, vitesse air, vitesse sol, vario, couple, rotor, carburant, altitude |
-| Drone (vert d'eau) | `DRONE — CDR-2` | **Systèmes** (son OSD), Vol, Carte, Navigation, Globe, Télémétrie | hauteur, vitesse sol, vario, batterie, distance au décollage, mode, altitude |
+| Navette (bleu) | `VAISSEAU · SPACE SHUTTLE` | celles d'un vaisseau, et les siennes : **Lancement** (compte, pas de tir, montée, moteurs, abandons), **Bras** (de dessus et de côté, articulations, Hubble, télévision), **EECOM** de l'orbiteur, **Rentrée** (site, énergie, approche, aérofreins, parachute, évacuation) : `draw/shuttle.ts` | en orbite celles d'un vaisseau ; **en montée** temps de vol, altitude, vitesse, vario, charge, apoapside, réservoir ; **dans l'air** altitude, hauteur, vitesse, vario, Mach, charge, cap (le Ranger aussi) |
+| Drone (vert d'eau) | `DRONE — CDR-2` | **OSD** (l'image du pilote : horizon, batterie, retour, course), **Systèmes** en quatre cartes, Vol, Carte, Navigation, Globe, Télémétrie | hauteur, vitesse sol, vario, batterie, distance au décollage, mode, altitude |
+| À pied | `À PIED — CDR-2` | **À pied** (son cap, la direction et la distance de son appareil), Carte, Globe, Télémétrie | vitesse, cap, altitude, distance de l'appareil |
+
+Deux vues sont communes à tous les appareils : **Pilote auto** (le bloc `guide` ; pas pour un hélicoptère ni un drone, dont le pilote
+automatique a ses propres cartes) et **École** (plus bas).
 
 **Le panneau d'ordres** sous une vue est celui de l'appareil, jamais d'un autre (`src/crew/panel.ts`) : pilote automatique, FCU,
 systèmes ou armes d'un avion ; ordinateur de vol d'un vaisseau ; le Ranger qui vole dans l'air a celui d'un avion sous ses
-vues de vol ; un hélicoptère a le sien (`src/crew/craft/heli.ts`, plus bas). Un drone n'en a pas encore (lot L4 du plan) : ses ordres
-passent par « Commande ».
+vues de vol ; un hélicoptère, la navette, un drone et un pilote à pied ont le leur (`src/crew/craft/`, plus bas).
 
 **Les alarmes** (bloc `alerts`) sont celles que l'affichage tête haute du pilote allume, par la même règle
 (`ui/hud/alerts.ts`), dites dans la langue de la console ; `warn` garde les mots d'un avion. Un hélicoptère ou un drone n'a
@@ -503,6 +517,19 @@ FLIGHT.
   - un « ✓ » est vrai ;
   - le pilote passe d'abord sur la manette.
 
+## L'École : les exercices de chaque appareil (L5, 28 déc. 2026)
+
+La vue **École** (`src/crew/craft/school.ts`) montre l'exercice en cours et, sinon, les listes de ceux de l'appareil avec leurs records :
+leçons, défis et combats, missions, vues d'exception du F-35 ; leçons, défis et missions du vaisseau piloté ; secours et leçons d'un
+hélicoptère ; leçons et courses d'un drone. L'A320 n'a pas d'exercice dans le jeu : la vue le dit.
+
+- Un ordre passe par les outils du jeu (`lesson`, `mission`, `f35`, `helicopter`, `drone`), les mêmes que TARS. Un chapitre de
+  la campagne encore fermé l'est aussi ici, avec sa raison.
+- Un équipier ne change jamais l'appareil du pilote : l'exercice d'un autre appareil est refusé, en disant lequel il faut.
+- « ✓ » veut dire que l'exercice est en cours chez le pilote.
+
+**Une alarme touchée** dans le bandeau dit **pourquoi** elle est allumée et **quoi faire**, avec les mots du jeu (`ui/hud/alerts.ts`).
+
 ## Commandes tactiles et radio
 
 Toutes les commandes sont accessibles sans clavier ni survol, en portrait et en paysage. Glisser déplace la
@@ -547,6 +574,10 @@ du pilote ; le pilote voit un toast « Ben (équipage) : train sorti » et garde
 | pilote automatique avion | MCP sous le PFD et le Tableau | AP, A/THR, sélecteurs VIT/CAP/ALT (maintenir : plus vite), LNAV, VNAV, approche ILS, orbite ici, attente, suivi de terrain, interception et formation (menu d'un contact), remise de gaz, **Tout relâcher** (`ap.release`, depuis le 9 déc. 2026 : le ⌫ du pilote — automatismes, maintiens, NAV, l'AP et l'A/THR de l'A320 ; avant, l'équipage n'avait que le « relâcher » d'un vaisseau) ; **AAR** : le ravitailleur TEXACO posé et rejoint derrière le tuyau droit ou gauche (à 25 km et 7 000 m, ou à 1,5 km à notre altitude), la conduite automatique, assistée ou manuelle, l'arrêt du ravitaillement (`ap.mode` `tanker`, `refuelMode`, `tankerOff`) |
 | ordinateur de vol (vaisseau) | le même bandeau, hors de l'air | tenue d'attitude, autopilotes (atterrir, décoller vers une orbite…), manœuvres et missions en **aperçu** chiffré puis exécutées, plan, relâcher |
 | hélicoptère (`src/net/crewcmd-heli.ts`, famille `heli`) | sous Vol, Stationnaire, Navigation, Carte, Systèmes et Plan de vol | **Voler tout seul** (décoller, se poser ici, revenir, aérodrome proche, suivre le plan, sur le navire, tourner autour d'un lieu ou lui faire face) ; sélecteurs VITESSE, CAP, ALT et H. SOL, chacun lâché en le touchant, « Tenir tout », vario ; **Au travail** (treuil, crochet, projecteur, portes, flotteurs ; couper le câble, lâcher la charge et sortir les flotteurs se maintiennent 0,6 s) ; **Machine** (turbines, coupe-feu, extincteurs, chaque interrupteur du panneau haut) ; **Aide** (GTC, ATT, SAS, nu ; protections) ; **Secours · école** ; STABILISER, Tout relâcher. Un point touché sur la carte : y aller, s'y poser, tourner autour. Jamais le manche ni le pas collectif |
+| navette (`src/net/crewcmd-shuttle.ts`, famille `shuttle`) | sous Lancement, Bras, EECOM et Rentrée ; **Tout automatique** dans l'ordinateur de vol | poser sur un pas de tir, tours et bras, compte lancé, suspendu, repris ; montée automatique, largages, abandons RTLS, TAL, AOA et ATO ; levier, moteurs orbitaux, DAP, vidange avant ; portes de soute, séquences et bout du bras, télévision, viseur ; interrupteurs, extincteurs, calculateur de secours ; parachute, évacuation (à maintenir) |
+| drone (`src/net/crewcmd-local.ts`, famille `drone`) | sous OSD, Systèmes, Vol et Carte | armer (à maintenir) et désarmer, mode, tenue de hauteur, tortue, nacelle, reposer, courses, démonstration, leçons ; jamais les sticks |
+| à pied | **Sortir à pied** sous la Carte d'un appareil posé ; **À bord** sous la vue À pied | sortir et remonter (à moins de 3 m de la porte) ; jamais un pas |
+| école (`src/net/crewcmd-school.ts`) | vue **École** | commencer une leçon (guidée, démonstration, essai), un défi, une mission **de l'appareil piloté**, quitter l'exercice : tout se maintient 0,6 s, car le vol en cours est laissé |
 | armement (F-35) | bandeau sous le Radar, menu d'un contact | mode radar, arme, verrouillage, **TIR** et canon à maintenir 0,6 s (au clavier : deux appuis), leurres |
 
 Chaque contrôle montre l'état réel lu dans les instruments du pilote (jamais supposé), tourne pendant
@@ -619,7 +650,8 @@ aucun panneau d'un autre, les treize pannes ordonnables, et ce que le vrai contr
 alarmes) ; `bun run e2e crew-all-craft` les fait défiler dans une vraie salle, avec les vrais boutons, sur tablette et
 téléphone. `bun test tests/crew-heli.test.ts` donne les ordres d'un hélicoptère au vrai contrôleur et juge leur effet ; `bun run e2e crew-heli`
 les passe avec les vrais boutons ; `bun run e2e crew-parts` sert la console comme le site (racine, sous-dossier, réseau coupé, site mis
-à jour pendant qu'elle est ouverte). `bun test tests/crew-actions.test.ts` vérifie le contrat des ordres, la cadence, qu'aucun acte ne pilote, les
+à jour pendant qu'elle est ouverte). Navette : `tests/crew-shuttle.test.ts` et `crew-shuttle` ; drones et à pied :
+`tests/crew-local.test.ts` et `crew-local` ; École : `tests/crew-school.test.ts`, `tests/exercises.test.ts` et `crew-school`. `bun test tests/crew-actions.test.ts` vérifie le contrat des ordres, la cadence, qu'aucun acte ne pilote, les
 refus de l'exécuteur et le problème direct de WGS84. `bun run e2e crew-actions` (ou sur le mini :
 `bun scripts/remote.ts run -- E2E=1 bun test tests/e2e/crew-actions.e2e.test.ts --timeout 600000`) pilote le vrai
 simulateur depuis la console dans un cadre de la même page : configuration, verrou, plan de vol, MCP, ordinateur

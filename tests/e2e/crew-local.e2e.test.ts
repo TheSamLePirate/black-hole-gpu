@@ -120,7 +120,7 @@ describe.skipIf(!E2E)("crew — a drone, a pilot on foot", () => {
     );
     expect(Math.hypot(d.lat - g.lat, (d.lon - g.lon) * Math.cos((g.lat * Math.PI) / 180)) * 111_000).toBeLessThan(60);
     await app.js(`(__bh.camera.character.move(1, 0, 5, true), 1)`);
-    await Bun.sleep(5600);
+    await app.waitFor(own(`s.foot.dist > ${d.dist + 5}`), 20_000);
     await shot("7-a-pied");
     if ((await app.js<number>(own("s.foot.dist"))) > 3) expect((await order("#foot-board", false)).msg).toMatch(/3 m/);
     // (turned back to its door: the game's own way in, then its button)
