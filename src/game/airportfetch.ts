@@ -7,7 +7,7 @@
 // joined within a few metres) — a coarser network, but one.
 
 import { VectorTile } from "@mapbox/vector-tile";
-import { PbfReader } from "pbf";
+import { TileReader } from "../system/tile-reader";
 import { initLuxManifest, luxAirportNetUrl } from "../system/lux-manifest";
 import { type AirportNet, buildNet, type OsmEl } from "./airportnet";
 
@@ -108,7 +108,7 @@ async function fromTiles(lat: number, lon: number): Promise<OsmEl[]> {
       try {
         const r = await fetch(`https://tiles.openfreemap.org/planet/latest/14/${x}/${y}.pbf`, { signal: AbortSignal.timeout(15_000) });
         if (!r.ok) continue;
-        const l = new VectorTile(new PbfReader(new Uint8Array(await r.arrayBuffer()))).layers.aeroway;
+        const l = new VectorTile(new TileReader(new Uint8Array(await r.arrayBuffer()))).layers.aeroway;
         if (!l) continue;
         for (let i = 0; i < l.length; i++) {
           const f = l.feature(i);
