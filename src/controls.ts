@@ -1392,6 +1392,8 @@ export class CameraController {
   a320Reverse = 0;
   /** the A320's parking brake (its deck's handle — src/a320/deckgame.ts) */
   a320Park = false;
+  /** the A320's ground spoilers' arming (src/a320/spoilers.ts); `groundSpoilers` below: whether they are out */
+  a320Splr: import("./a320/spoilers").SplrArm = "off";
   /** the Shuttle's payload bay doors asked open (src/shuttle/pose.ts moves them, 63 s) */
   shuttleBay = false;
   /** its speed brake, body flap and drag chute (src/shuttle/flight.ts) — a new flight's, afresh */

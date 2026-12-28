@@ -5561,11 +5561,11 @@ async function main() {
       set airBrake(v) {
         camera.airBrake = v;
       },
-      get groundSpoilers() {
-        return camera.groundSpoilers;
+      get a320Splr() {
+        return camera.a320Splr;
       },
-      set groundSpoilers(v) {
-        camera.groundSpoilers = v;
+      set a320Splr(v) {
+        camera.a320Splr = v;
       },
       get a320Reverse() {
         return camera.a320Reverse;
@@ -6817,7 +6817,7 @@ async function main() {
         flapLever: Math.round((camera.airFlight.cfg.flaps ?? 0) * 4),
         gearDown: camera.gearDown,
         speedBrake: camera.airBrake,
-        spoilersArmed: camera.groundSpoilers,
+        spoilersArmed: camera.a320Splr !== "off",
         autobrake: A?.autobrake ?? 0,
         reverse: (camera.a320Reverse ?? 0) > 0,
         park: !!camera.a320Park,
@@ -6842,7 +6842,7 @@ async function main() {
           camera.airBrake = v;
         },
         spoilersArm: () => {
-          camera.groundSpoilers = !camera.groundSpoilers;
+          camera.a320Splr = camera.a320Splr === "off" ? "armed" : "off";
         },
         autobrake: (k) => void deckCall(deckGame, P, { fn: "systems.Autobrake.arm_autobrake", args: [k] }),
         reverse: () => say(camera.a320ReverseToggle()),
@@ -6914,7 +6914,7 @@ async function main() {
               flapLever: Math.round((camera.airFlight.cfg.flaps ?? 0) * 4),
               gearDown: camera.gearDown,
               speedBrake: camera.airBrake,
-              spoilersArmed: !!camera.groundSpoilers,
+              spoilersArmed: camera.a320Splr !== "off",
               autobrake: camera.a320?.autobrake ?? 0,
               reverse: (camera.a320Reverse ?? 0) > 0,
               park: !!camera.a320Park,
@@ -6990,8 +6990,8 @@ async function main() {
         panel.toast(tf("Flaps {0}", ["0", "1+F", "2", "3", "FULL"][next]!));
       },
       a320SpoilersArm: () => {
-        camera.groundSpoilers = !camera.groundSpoilers;
-        panel.toast(camera.groundSpoilers ? t("Ground spoilers armed") : t("Ground spoilers disarmed"));
+        camera.a320Splr = camera.a320Splr === "off" ? "armed" : "off";
+        panel.toast(camera.a320Splr !== "off" ? t("Ground spoilers armed") : t("Ground spoilers disarmed"));
       },
       a320Autobrake: () => {
         const s = camera.a320AutobrakeCycle();

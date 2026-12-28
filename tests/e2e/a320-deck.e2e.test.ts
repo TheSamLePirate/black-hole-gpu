@@ -7,8 +7,9 @@ import { App, E2E, stopServer } from "./lib/app";
 // handle sets it; the flap lever turned a notch; the thrust levers dragged forward; the annunciators' test switch; the MCDU's
 // INIT, and its ARRIVAL (PLAN-APPROCHES AP3): to KSFO, the FAA's ILS 28R via ARCHI inserted by its keys, RAD NAV on IGWQ 111.70.
 // At the start, the scene still and its tracer in: no « Compiling the ray tracer » pill left up (PLAN-J7 J7-4 — frozen for minutes, 14 Nov).
-// Duration: ~3 min on kerr-mini.
-// Done when: the MCDU's arrival inserted and RAD NAV tuned, the last test.
+// The ground spoilers (28 Dec 2026): their lever clicked arms them; a take-off rejected brings them out, and not when they are not armed.
+// Duration: ~4 min on kerr-mini.
+// Done when: the second rejected take-off read, the last test.
 
 /** where the shots go (E2E_SHOTS=dir; none: not taken) */
 const shots = process.env.E2E_SHOTS;
@@ -247,5 +248,36 @@ describe.skipIf(!E2E)("the A320's flight deck by the mouse", () => {
     await app.js(`(__bh.camera.setLook(30, -38), __bh.settings.fov = 40, true)`);
     await Bun.sleep(800);
     await shot(app, "a320-deck-radnav");
+  }, 180_000);
+
+  test("the ground spoilers: their lever clicked, armed, said on the ECAM; out when a take-off is rejected; not armed, they stay in", async () => {
+    const cam = "__bh.camera";
+    await app.js(`(__bh.game.lineUp("Paris – Le Bourget"), __bh.settings.fov = 60, ${cam}.a320Park = false, true)`);
+    await app.waitFor(`${cam}.a320 && ${cam}.a320Splr === "off"`, 20_000);
+    const lever = "Click to arm ground spoilers, scroll for speedbrakes";
+    await click(await aim(lever));
+    expect(await app.js<string>(`${cam}.a320Splr`)).toBe("armed");
+    await app.js(`(${cam}.setLook(0, -22), true)`);
+    await Bun.sleep(1200);
+    await shot(app, "a320-deck-spoilers-armed");
+    /** full thrust to 90 kt, the levers to idle: the panels two seconds later [deg] */
+    const reject = async () => {
+      await app.js(`(${cam}.airFlight.cfg.flaps = 0.25, ${cam}.a320Park = false, ${cam}.pilot.throttle = 1, true)`);
+      await app.waitFor(`(${cam}.airFlight.last?.speed ?? 0) > 46`, 60_000);
+      await app.js(`(${cam}.pilot.throttle = 0, __bh.settings.shipMount = "around", __bh.refresh(), __bh.camera.viewReset(), true)`);
+      await Bun.sleep(2000);
+      return app.js<number[]>(`${cam}.a320.spoilers.map(Math.round)`);
+    };
+    const out = await reject();
+    await shot(app, "a320-spoilers-out");
+    expect(Math.min(...out)).toBeGreaterThan(45);
+    // (the same without the lever)
+    await app.js(`(__bh.game.lineUp("Paris – Le Bourget"), true)`);
+    await app.waitFor(`${cam}.a320 && ${cam}.a320Splr === "off" && (${cam}.airFlight.last?.speed ?? 0) < 1`, 20_000);
+    const left = await reject();
+    await shot(app, "a320-spoilers-in");
+    console.log(`  armed ${out.join(" ")} · not armed ${left.join(" ")}`);
+    expect(Math.max(...left)).toBeLessThan(12);
+    expect(app.cdp.errors).toEqual([]);
   }, 180_000);
 });

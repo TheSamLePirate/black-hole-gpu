@@ -56,6 +56,8 @@ function a320EasyTakeoff(this: CameraController): string {
   this.a320Park = false;
   this.a320Taxi = null;
   this.gearDown = true;
+  // (armed for a rejected take-off, as the T.O memo asks; off again with the gear up)
+  if (this.a320Splr === "off") this.a320Splr = "auto";
   this.pilot.throttle = 1;
   this.a320To = { phase: "roll", liftAt: null, field: this.geoNow()?.alt ?? 0 };
   this.a320Helped = { gearUp: false, cl: false, ap: false, flapsUp: false, liftAt: null };
@@ -121,6 +123,7 @@ function a320AssistStep(this: CameraController, inp: PilotInput, dt: number) {
   // (positive climb: gear up)
   if (!H.gearUp && vsFpm > 300 && ra > 30 && this.gearDown) {
     this.gearDown = false;
+    if (this.a320Splr === "auto") this.a320Splr = "off";
     H.gearUp = true;
   }
   // (AP1 once the FMGC allows it)
@@ -197,7 +200,7 @@ function a320AssistStep(this: CameraController, inp: PilotInput, dt: number) {
     }
   }
   // (the assisted level's landing: the ground spoilers armed with the gear down; idle at 20 ft hand-flown)
-  if (assisted && this.gearDown && ra < 2000) this.groundSpoilers = true;
+  if (assisted && this.gearDown && ra < 2000 && this.a320Splr === "off") this.a320Splr = "auto";
   // (a landing only: the approach phase, the levers under FLX/TOGA, a real sink — at the rotation the radio altimeter reads under 20 ft
   // and the gear's spring a few ft/min down: a take-off flown at the assisted level was put to idle at its lift-off, 26 Nov 2026)
   if (assisted && F && !F.ap && F.phase === "approach" && !tookOff && this.gearDown && ra < 20 && ra > 0 && vsFpm < -100)

@@ -273,6 +273,7 @@ export function applyConfig(c: CameraController, k: CraftConfig | undefined) {
   c.jetResume = null;
   c.nav = noNav();
   c.groundSpoilers = false;
+  c.a320Splr = "off";
 }
 
 /** An activity under way when the game is saved — an air mission, a fight, a challenge, a lesson: named in the save, it

@@ -205,6 +205,7 @@ export const CONTROLS_CLASS_INTERNAL: Record<string, PillarOwner> = {
   a320Gravity: "a320-avionics-graph",
   a320Reverse: "a320-avionics-graph",
   a320Park: "a320-avionics-graph",
+  a320Splr: "a320-avionics-graph",
   shuttleBay: "sim-graph",
   shuttle: "sim-graph",
   shuttleProp: "sim-graph",
