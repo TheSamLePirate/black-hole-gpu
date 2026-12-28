@@ -3,6 +3,21 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Un drone appuyé contre le montant d'une porte y reste, manette à zéro (relevé le 28 décembre 2026, e2e `drone-room`, ce Mac)
+
+- **Vu** : course de drones au Bourget, porte de départ. Le 5″ (`fpv5-freestyle`, mode angle, vent nul, dégâts coupés) touche le montant
+  droit et y reste plus d'une minute, à 2,0 m du sol, vitesse nulle, la gâchette à 0 et le manche droit poussé (avant 0,36, droite 0,15).
+  Sa place : 0,07 à 0,1 m avant le plan de la porte, 1,13 m à droite de son centre, cap 211° pour une porte à 248° ; sept chocs sur le bois.
+- **Mesuré sans navigateur** (`tests/helpers/flight.ts`, même drone, même porte) : au sol, gaz à zéro et manche tenu, les moteurs donnent
+  0,87 du poids avec l'airmode de Betaflight, 0,20 sans lui, moins de 0,10 manches lâchés. Simplement posé contre le montant, gaz coupés, il
+  tombe tout de suite, airmode ou non : le frottement seul ne le tient pas.
+- **Cause probable, non prouvée** : l'airmode garde toute l'autorité au correcteur d'attitude ; le montant empêche le drone de s'incliner, le
+  correcteur pousse, et le montant n'a plus que le reste du poids à retenir. Un vrai drone coincé, airmode allumé, garde aussi ses moteurs
+  en marche : une partie de ce comportement peut être fidèle. La posture exacte n'a pas été reproduite sans navigateur.
+- **À faire** : la reproduire depuis cette pose, puis lire la poussée et le frottement de chaque sphère de contact
+  (`src/drone/flight.ts` `collide`) avant de toucher à la physique.
+- **Sans effet sur la course** : ⇧X relance ; le pilote de test de `drone-room` ne s'y appuie plus.
+
 ## De jour, une ville vue du ciel scintille légèrement, image fixe (relevé le 28 décembre 2026, e2e `city-flicker`, kerr-mini M1)
 
 **Mesuré** (Paris à 400 m, monde figé, 24 captures, hors des zones du viseur) : un pixel varie en moyenne de 0,99 à 1,05 % avant le chantier beauté (`5a78f6f4b`),
