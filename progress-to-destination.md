@@ -23767,3 +23767,25 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves** (M1 Max, `obc-disk` 4/4 en 62 s, 45 assertions) : le vrai disque d'un joueur de la 0.2.0 retrouvé entier et déplacé ; second onglet en mémoire, disque intact ; terminal repris ; 4 processeurs et `zram`. Le grand e2e `obc` passe aussi (8/8, 170 vérifications, 1 169 s sur un Mac partagé) : Alpine et Debian, paquets installés par le réseau, `/dev/fb0`, postes du Ranger, du F-35 et de l'A320. Retour à la 0.2.0 essayé avec son vrai code : le disque déplacé est refusé, laissé entier, et retrouvé par la 0.3.0.
 - **Limites** : aucun gain de vitesse n'est affirmé (machine partagée par trois sessions, non mesuré). Son de l'invité non vérifié à l'oreille.
 - **Suite** : OBC-23, la télémétrie et les ordres propres à chaque appareil ([PLAN-LINUX-OBC §8](docs/PLAN-LINUX-OBC.md)).
+
+### 2026-12-28 18:35 UTC — Crew, tous les appareils, L2 : les hélicoptères se travaillent depuis la console (`feat/crew-tous-appareils`, §19)
+
+- **Contribution à la destination** : l'expérience complète (§19) ; un treuilliste ou un copilote fait tout ce que la roue et TARS font,
+  sauf le manche et le levier.
+- **Réalisé** ([plan](docs/PLAN-CREW-TOUS-APPAREILS.md), [référence](docs/CREW.md)) :
+  - dix-sept ordres d'hélicoptère ([src/net/crewcmd-heli.ts](src/net/crewcmd-heli.ts)) : voler tout seul, pilote automatique axe par axe, aide,
+    protections, treuil, crochet, projecteur, portes, flotteurs, turbines, feu, chaque interrupteur, secours et leçons ; un point touché
+    sur la carte : y aller, s'y poser, tourner autour ;
+  - un ordre n'est « ✓ » que si l'hélicoptère le fait vraiment ([src/ui/crew-exec-heli.ts](src/ui/crew-exec-heli.ts)) ; sinon, la raison du
+    jeu, dans la langue de la console ;
+  - une vue nouvelle, Stationnaire : dérive au sol, charge vue de dessus et de profil, câble ;
+  - ce qui ne sert qu'à un appareil est chargé avec lui ([src/crew/craft/index.ts](src/crew/craft/index.ts), `--splitting` dans
+    `scripts/build-pages.ts`), gardé d'avance au repos ; une part absente est dite, avec un bouton ; le plafond du départ (440 000 octets)
+    n'est pas relevé ;
+  - vus sur les captures et corrigés : une alarme ne déplace plus la colonne des vues, une seule boîte ouverte à la fois et au-dessus du
+    panneau, le refus d'armer d'un drone en mots, les distances entre planètes en unités astronomiques, l'avis d'un téléphone sous la vue.
+- **État de preuve** : vérifié sur le vrai contrôleur (`tests/crew-heli.test.ts`, témoin compris) ; e2e réels `crew-heli` (5 sur 5, vrais
+  boutons, tablette et téléphone) et `crew-parts` (3 sur 3 : racine et sous-dossier avec les en-têtes du site, réseau coupé, site mis à
+  jour pendant qu'une tablette est ouverte), MacBook Pro M1 Max, commit a321eef23 ; captures regardées.
+- **Limites** : coût en images par seconde non mesuré ; pas essayé sur un iPad ni un vrai téléphone.
+- **Suite** : L3, la navette.
