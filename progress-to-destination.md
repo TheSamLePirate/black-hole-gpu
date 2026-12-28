@@ -25,7 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 17:10 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 17:50 UTC)
+
+**Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
+pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lot L1) ; suivent les ordres des hélicoptères, la navette, les drones, à pied et spectateur.
+Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; suivent la
+télémétrie, les écrans et les programmes de chaque appareil. Réseau : navette, hélicoptères et drone vus comme ils sont, en cours. Coût en images par seconde non mesuré.
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
 le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
@@ -23749,3 +23754,16 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   lancement ni de rentrée (L3) ; à pied et en spectateur, rien n'est envoyé (L4). Coût en images par seconde non mesuré : l'instantané
   gagne environ 1 Ko à 4 Hz sur un hélicoptère.
 - **Suite** : L2, les ordres et les vues des hélicoptères.
+
+### 2026-12-28 17:20 UTC — Ordinateur de bord Linux (OBC-22) : Unkernel 0.3.0, disque en OPFS, droits de l'invité resserrés (`feat/unkernel-0.3`)
+
+- **Contribution à la destination** (§18 bibliothèques, §19 expérience) : la dépendance à jour, 0,93 Mo de code en moins dans le paquet que chaque joueur charge (13,10 → 12,17 Mo, minifié), un disque du joueur qui ne se perd pas.
+- **Réalisé** :
+  - `unkernel` 0.2.0 → `0.3.0-261211-8c60aa6` (Linux 7.3.8), la dernière publiée ; images Alpine et Debian de la même release, tailles et SHA-256 dans [assets/obc/distros.json](assets/obc/distros.json).
+  - Le SDK et le terminal sortent du paquet principal : `obc/kernel.js` et `obc/term.js`, chargés à l'ouverture ([src/obc/load-kernel.ts](src/obc/load-kernel.ts)).
+  - Disque du joueur gardé en OPFS : copié une fois depuis IndexedDB, l'ancienne copie effacée au deuxième démarrage réussi ; un seul onglet l'écrit ([src/obc/disk-plan.ts](src/obc/disk-plan.ts), [src/obc/disk.ts](src/obc/disk.ts)). Taille et mémoire d'échange au choix.
+  - Suspendre puis reprendre garde les programmes des terminaux. À 2 048 Mio sur une page non isolée, l'instantané ne pouvait pas être transmis et la machine repartait de zéro : 2 032 Mio désormais.
+  - Le code invité ne peut plus changer sa propre machine, ni appeler ce que TARS réserve au pilote ([src/obc/bh-rpc.ts](src/obc/bh-rpc.ts) `guestRefusal`).
+- **Preuves** (M1 Max, `obc-disk` 4/4 en 62 s, 45 assertions) : le vrai disque d'un joueur de la 0.2.0 retrouvé entier et déplacé ; second onglet en mémoire, disque intact ; terminal repris ; 4 processeurs et `zram`. Le grand e2e `obc` passe aussi (8/8, 170 vérifications, 1 169 s sur un Mac partagé) : Alpine et Debian, paquets installés par le réseau, `/dev/fb0`, postes du Ranger, du F-35 et de l'A320. Retour à la 0.2.0 essayé avec son vrai code : le disque déplacé est refusé, laissé entier, et retrouvé par la 0.3.0.
+- **Limites** : aucun gain de vitesse n'est affirmé (machine partagée par trois sessions, non mesuré). Son de l'invité non vérifié à l'oreille.
+- **Suite** : OBC-23, la télémétrie et les ordres propres à chaque appareil ([PLAN-LINUX-OBC §8](docs/PLAN-LINUX-OBC.md)).
