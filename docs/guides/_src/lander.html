@@ -1,0 +1,1048 @@
+<!--
+titre: Lander
+resume: Le module lourd d’Interstellar, fait pour descendre sur un monde et en repartir. Vous saurez le poser à la main, en suivant une aide ou en automatique, sur la Lune, sur Mars ou sous un air épais, puis le ramener en orbite et l’amarrer.
+heros: img/lander/lune.avif
+herosalt: Le Lander posé sur la mer de la Tranquillité, éclairé par le Soleil du matin
+-->
+
+<section id="appareil" court="L’appareil">
+<h2>Le Lander : 160 tonnes pour aller au sol et en revenir</h2>
+<p class="chapo">Le Lander est l’atterrisseur du film. Il ne plane pas jusqu’à une piste : il descend sur ses moteurs, à l’endroit que vous choisissez, puis il remonte par le même moyen. Ce guide vous apprend cet art de la descente motorisée, d’abord avec les automatismes, ensuite à la main.</p>
+
+<g-chiffres>
+<c-t nom="Masse, réservoirs pleins">160<small>t</small></c-t>
+<c-t nom="Poussée dans le vide, réservoirs pleins">1,5<small>g</small></c-t>
+<c-t nom="Charge que supporte la structure">6<small>g</small></c-t>
+<c-t nom="Taille">17 × 24<small>m</small></c-t>
+<c-t nom="Moteurs principaux">6</c-t>
+<c-t nom="Équipage">2</c-t>
+</g-chiffres>
+
+<h3 id="appareil-pourquoi">Pourquoi un atterrisseur</h3>
+<p>Sur un monde sans air, une aile ne sert à rien. La vitesse d’une orbite, environ 1 650 m/s à 50 km au-dessus de la Lune, ne peut être enlevée que par un moteur. Il faut aussi soutenir le poids pendant toute la descente, arriver presque à l’arrêt et tenir debout sur un sol quelconque. Le Lander est dessiné autour de ces trois besoins : une forte poussée réglable, quatre pieds écartés, un ventre entièrement couvert d’un bouclier pour les mondes qui ont une atmosphère.</p>
+<p>Il sait se poser et décoller sans piste, tenir un point en vol stationnaire, rentrer dans une atmosphère ventre en avant, s’amarrer à la Station spatiale internationale (l’<g-mot def="La Station spatiale internationale, sur sa vraie orbite autour de la Terre.">ISS</g-mot>) ou à l’Endurance, et vous laisser descendre à pied.</p>
+
+<g-planche src="img/lander/lune-arriere.avif" alt="Le Lander posé sur la Lune, vu de l’arrière et d’en haut" legende="Le Lander posé, vu de trois quarts arrière. Les moteurs sont à l’arrière : c’est ce qui rend la descente à la main si particulière.">
+<p-t at="50,50" nom="À placer">En attente de l’image.</p-t>
+</g-planche>
+
+<h3 id="appareil-compare">Ce qu’il fait mieux et moins bien que le Ranger</h3>
+<p>Le Ranger est le petit vaisseau ailé du film. Les deux savent se poser sur la Lune et revenir. Le tableau dit quand prendre l’un ou l’autre.</p>
+<table>
+<thead><tr><th></th><th>Lander</th><th>Ranger</th><th>Ce que cela change</th></tr></thead>
+<tbody>
+<tr><td>Masse pleine</td><td><b>160 t</b></td><td>40 t</td><td>Le Lander pousse trois fois plus fort au total, mais accélère moins.</td></tr>
+<tr><td>Accélération dans le vide</td><td>1,5 g</td><td><b>2 g</b></td><td>Le Ranger s’arrête sur une distance plus courte.</td></tr>
+<tr><td>Accélération au niveau de la mer</td><td>1,28 g</td><td><b>1,8 g</b></td><td>Sur Terre, il ne reste au Lander que 0,28 g une fois son poids tenu. Tout freinage bas est lent.</td></tr>
+<tr><td>Mise en rotation</td><td>≈ 51°/s²</td><td><b>92°/s²</b></td><td>Le Lander démarre et arrête ses rotations plus mollement. Les deux plafonnent à 43°/s.</td></tr>
+<tr><td>Réponse du moteur à la manette</td><td><b>0,3 s</b></td><td>0,4 s</td><td>Le moteur du Lander est fait pour être dosé.</td></tr>
+<tr><td>Charge maximale</td><td>6 g</td><td><b>9 g</b></td><td>Une rentrée brutale casse le Lander plus tôt.</td></tr>
+<tr><td>Bouclier thermique</td><td><b>2 300 K, tout le ventre</b></td><td>1 950 K, ventre et nez</td><td>Le Lander supporte un bouclier plus chaud, à condition de présenter le ventre.</td></tr>
+<tr><td>Écart rattrapable en rentrée</td><td>30 km de côté</td><td><b>600 km</b></td><td>Le Lander doit attendre une orbite qui passe presque au-dessus du site.</td></tr>
+<tr><td>Appui au sol</td><td><b>4 pieds, sans piste</b></td><td>3 roues</td><td>Le Lander se pose partout où c’est plat.</td></tr>
+<tr><td>Inclinaison avant de basculer</td><td>≈ 44°</td><td><b>≈ 66°</b></td><td>Le Lander est plus haut sur pattes.</td></tr>
+<tr><td>Vol sur les ailes</td><td>non conseillé</td><td><b>oui</b></td><td>Le Lander porte un peu dans l’air, mais il ne sait pas atterrir en planant.</td></tr>
+<tr><td>Batterie</td><td><b>120 kWh</b></td><td>60 kWh</td><td>Plus de réserve, mais un générateur plus petit : voir <a href="#systemes">Systèmes</a>.</td></tr>
+</tbody>
+</table>
+<g-note type="astuce" titre="En une phrase"><p>Prenez le Lander pour un sol sans piste, un poser au mètre près, une charge lourde. Prenez le Ranger pour revenir sur Terre, voler dans l’air ou manœuvrer vite.</p></g-note>
+
+<h3 id="appareil-limites">Ce qu’il ne sait pas faire</h3>
+<ul>
+<li><b>Planer jusqu’à une piste.</b> Il n’a ni la finesse ni le train d’un planeur : la fin du vol se fait toujours au moteur.</li>
+<li><b>Tenir en l’air partout.</b> Plein d’ergols, il ne porte pas son poids au ras de la mer de Miller. Sous l’air très dense de Vénus, son moteur ne pousse plus du tout. Le tableau des <a href="#mondes">mondes</a> le détaille.</li>
+<li><b>Freiner avec ses seuls petits propulseurs.</b> Ils valent 8 % du moteur principal : assez pour glisser et s’amarrer, pas pour se poser sur la Lune.</li>
+</ul>
+<g-note type="reel"><p>Le Lander n’existe pas. Le jeu lui donne la silhouette du film, une aérodynamique de corps portant très émoussé et un moteur bien plus puissant qu’un vrai : ses réservoirs permettraient d’atteindre près de 0,29 fois la vitesse de la lumière. Dans le Système solaire, vous ne tomberez donc pas en panne sèche. Ce qui vous limite est la structure, la chaleur, la hauteur restante et le temps. Le cockpit est celui du Ranger, posé derrière les hublots du nez : le film partage lui aussi ce décor.</p></g-note>
+</section>
+
+<section id="premier-vol" court="Premier vol">
+<h2>Premier vol : décoller de la Lune, se déplacer, se reposer</h2>
+<p class="chapo">Cinq minutes suffisent. Vous partez posé sur la mer de la Tranquillité, vous montez de cent mètres, vous vous déplacez sans rien casser, puis vous laissez l’autopilote vous ramener au sol en choisissant l’endroit.</p>
+
+<g-etapes>
+<li><h4>Prendre le Lander au titre</h4><p>Sur l’écran-titre, ouvrez <b>En vaisseau</b>. Passez à l’onglet <b>Lander</b> avec <k>KeyE</k>, puis choisissez <b>Posé sur la Lune</b>.</p><voir>Le Lander posé sur un sol gris, le ciel noir, et l’indication « posé » à l’écran.</voir></li>
+<li><h4>Demander de l’aide</h4><p>Tenez <k>Tab</k> : la roue s’ouvre. Allez dans <b>Vaisseau</b>, <b>Assistance</b>, puis <b>Assisté</b>. La stabilisation reste alors toujours active et les protections veillent.</p><voir>La puce de la barre du haut affiche <b>SAS · ASSISTÉ</b>.</voir></li>
+<li><h4>Décoller</h4><p>Appuyez sur <k do="auto:takeoff">KeyU</k>. Le Lander se soulève à plat, lentement, puis de plus en plus vite.</p><voir>La hauteur augmente dans le panneau DESCENTE. Le nez reste horizontal.</voir></li>
+<li><h4>S’arrêter en l’air</h4><p>Vers 100 m, appuyez sur <k do="auto:hover">Digit8</k>. C’est le vol stationnaire. Faites-le avant 200 m : au-delà, le décollage couche le vaisseau pour partir en orbite.</p><voir>La vitesse verticale revient à zéro. La carte de l’autopilote affiche POINT FIXE.</voir></li>
+<li><h4>Prendre les commandes sans danger</h4><p>Appuyez de nouveau sur <k do="auto:hover">Digit8</k> pour couper le stationnaire, puis aussitôt sur <k do="flightMode">KeyF</k> jusqu’à lire « l’ordinateur de vol ». Dans ce mode, vous demandez une vitesse et le vaisseau la vole. Lâchez tout : il reste où il est.</p><voir>Le Lander flotte immobile, à plat, sans autopilote allumé.</voir></li>
+<li><h4>Se déplacer</h4><p>Tenez <k do="held:rcsForward">KeyH</k> pour avancer, <k do="held:rcsBack">KeyN</k> pour reculer, <k do="held:rcsLeft">KeyJ</k> et <k do="held:rcsRight">KeyL</k> pour aller à gauche et à droite. Chaque touche tenue vaut 15 m/s. Lâchez : le vaisseau s’arrête en quelques secondes.</p><voir>Dans le panneau DESCENTE, la ligne AV · LAT passe à +15 m/s, puis revient vers 0.</voir></li>
+<li><h4>Se reposer</h4><p>Appuyez sur <k do="auto:land">F7</k>. L’autopilote descend. Pendant qu’il travaille, poussez <k do="held:pitchDown">KeyW</k> ou <k do="held:pitchUp">KeyS</k> pour avancer ou reculer le point visé, <k do="held:yawLeft">KeyA</k> ou <k do="held:yawRight">KeyD</k> pour le décaler.</p><voir>Une croix dans un cercle marque le point au sol. Elle devient ambre quand vous l’avez déplacée. Le toucher se fait à 0,8 m/s.</voir></li>
+<li><h4>Descendre à pied</h4><p>Attendez l’arrêt complet, puis <k do="leaveShip">S-KeyK</k>. Marchez, sautez avec <k do="characterJump">Space</k> : la gravité est six fois plus faible que sur Terre. Revenez à moins de trois mètres du point d’accès et refaites <k do="leaveShip">S-KeyK</k> pour remonter.</p><voir>Votre astronaute est à côté du Lander, sous un ciel noir.</voir></li>
+</g-etapes>
+
+<g-note type="attention" titre="Si quelque chose vous échappe"><p><k do="jetSystem:recover">S-KeyX</k> est la touche « je suis perdu ». Au-dessus d’un sol, à moins de 3 km, elle engage aussitôt le vol stationnaire. En orbite, elle coupe tout, arrête la rotation, puis aligne le nez sur la trajectoire.</p></g-note>
+<p>Vous avez fait le plus important : vous savez arrêter le Lander en l’air. Tout le reste de ce guide consiste à y arriver depuis plus haut, plus vite, et avec moins d’aide.</p>
+</section>
+
+<section id="monter-a-bord" court="Monter à bord">
+<h2>Toutes les façons de prendre le Lander</h2>
+<p class="chapo">On prend le Lander au titre, à la roue, au clavier ou en le demandant à TARS. Le point de départ change ce que vous devrez faire dans la première minute.</p>
+
+<h3 id="bord-titre">Depuis l’écran-titre</h3>
+<p>Ouvrez <b>En vaisseau</b>, le hangar. L’onglet <b>Lander</b> montre l’appareil qui tourne et sa fiche : 160 t, une poussée de 0,75 fois celle du Ranger, « Se pose : oui », « Vole dans l’air : oui ». <k>KeyQ</k> et <k>KeyE</k> changent de vaisseau, les flèches choisissent une destination, <k>Enter</k> lance.</p>
+<g-fig src="img/lander/hangar.avif" alt="Le hangar de l’écran-titre, l’onglet Lander choisi, ses destinations à gauche et sa fiche">Le hangar du titre. Un clic sur une destination la lance avec le vaisseau choisi.</g-fig>
+<table>
+<thead><tr><th>Destination</th><th>Où vous commencez</th><th>À faire d’abord</th></tr></thead>
+<tbody>
+<tr><td>Orbite basse terrestre</td><td>400 km au-dessus de la Terre</td><td>Choisir une cible, ou préparer une rentrée.</td></tr>
+<tr><td>Orbite lunaire</td><td>100 km au-dessus de la Lune</td><td>La plus belle descente : onglet <b>ATTERRIR</b>, puis un site.</td></tr>
+<tr><td>Posé sur la Lune</td><td>La mer de la Tranquillité</td><td><k do="auto:takeoff">KeyU</k>, ou descendre à pied.</td></tr>
+<tr><td>Orbite martienne</td><td>300 km au-dessus de Mars</td><td>La rentrée puis la descente au moteur.</td></tr>
+<tr><td>Posé sur Mars</td><td>Le cratère Gale</td><td>Un vol stationnaire dans un air très mince.</td></tr>
+<tr><td>Près de Saturne</td><td>150 000 km de la planète</td><td>Une mission vers Titan ou Encelade.</td></tr>
+<tr><td>Le trou de ver, Du côté de Gargantua</td><td>Devant l’une des deux bouches</td><td>Traverser, ou rejoindre Mann.</td></tr>
+<tr><td>Le Lander à 500 km</td><td>En orbite autour de la Terre, sur le même plan que l’ISS</td><td>Un rendez-vous.</td></tr>
+</tbody>
+</table>
+
+<h3 id="bord-vol">Depuis une partie en cours</h3>
+<ul>
+<li><b>Au clavier</b> : <k do="vessel:1">BracketRight</k> passe au vaisseau suivant, <k do="vessel:-1">BracketLeft</k> au précédent. Depuis le Ranger, le suivant est le Lander. Le vaisseau quitté poursuit sa route.</li>
+<li><b>À la roue</b> : tenez <k>Tab</k>, puis <b>Flotte</b>, <b>Lander</b>.</li>
+<li><b>À la voix ou au clavier avec TARS</b> : <k do="tars">F6</k>, puis « mets-moi dans le Lander au-dessus de la Lune ».</li>
+</ul>
+<g-note type="attention"><p>Changer de vaisseau relâche tout : maintien, autopilote et manette repartent à zéro. Ne changez pas pendant une descente. Du côté de Gargantua, vous ne pouvez prendre qu’un vaisseau amarré au vôtre ou laissé à moins de 10 km.</p></g-note>
+<p>Au début d’une partie près de la Terre, le Lander est sur une orbite circulaire à 500 km. Le Ranger est amarré à l’Endurance, à 800 km.</p>
+
+<h3 id="bord-placer">Se placer où l’on veut</h3>
+<p>Le panneau <b>Placer le vaisseau</b> s’ouvre depuis la roue (<b>Navigation</b>, <b>Placer</b>) ou depuis le menu <b>Monde</b> de la barre du haut. Choisissez <b>Où</b>, puis une situation :</p>
+<ul>
+<li><b>En orbite</b> : la hauteur et l’inclinaison sont à vous. Un clic sur le monde fait passer l’orbite au-dessus de ce lieu.</li>
+<li><b>Posé, sur son train</b> : cliquez le monde ou cherchez un lieu. Le Lander est posé sur le relief réel.</li>
+<li><b>À pied</b> : le Lander posé à côté de vous, la marche tout de suite.</li>
+<li><b>Auprès</b> : au repos à côté du corps, vol stationnaire engagé. C’est le bon départ pour s’entraîner à descendre.</li>
+</ul>
+<p>Chaque placement remplit les réservoirs et met fin à la mission en cours. L’Atlas, <k do="atlas">F8</k>, propose la même chose sur les cartes de la Terre, de la Lune et de Mars.</p>
+<g-note type="jeu"><p>L’écran-titre ne règle ni l’heure ni la météo pour les vaisseaux. Faites-le en vol, par le menu Monde. Sur la Lune, l’heure compte : le Soleil met deux semaines à traverser le ciel, et un site dans la nuit est noir. Avancez la date de quelques jours si vous ne voyez pas le sol.</p></g-note>
+</section>
+
+<section id="cockpit" court="Le poste">
+<h2>Le poste de pilotage</h2>
+<p class="chapo">Le poste est derrière les hublots du nez. C’est la cabine du film, commune aux trois vaisseaux ; ses écrans et ses boutons agissent sur celui que vous pilotez. Vous pouvez y voler tout un vol à la souris.</p>
+
+<g-planche src="img/lander/cockpit.avif" alt="Le poste de pilotage du Lander posé sur la Lune, vu du siège du pilote" legende="Vu du siège du pilote, le Lander posé sur la Lune.">
+<p-t at="50,50" nom="À placer">En attente de l’image.</p-t>
+</g-planche>
+
+<h3 id="cockpit-regarder">Regarder, viser, cliquer</h3>
+<ul>
+<li><b>Entrer dans le poste</b> : <k do="mount">KeyV</k> jusqu’à la vue <b>Cockpit</b>. La vue <b>Cabine</b>, elle, vous laisse vous promener : les touches de vol déplacent alors la caméra, pas le vaisseau.</li>
+<li><b>Tourner la tête</b> : glissez la souris. Un double-clic, ou <k do="resetShipView">S-KeyR</k>, ramène le regard devant.</li>
+<li><b>Savoir ce qu’est une commande</b> : survolez-la. Elle s’éclaire et une bulle donne son nom, son état et sa touche.</li>
+<li><b>S’en servir</b> : un clic pousse un bouton ou change un cran. Glissez un levier. La molette tourne le bouton CABIN et fait avancer les leviers.</li>
+<li><b>Viser à travers la vitre</b> : un clic dehors choisit une cible dans le ciel.</li>
+</ul>
+
+<h3 id="cockpit-commandes">Les commandes physiques</h3>
+<table>
+<thead><tr><th>Inscription</th><th>Effet</th><th>Touche</th><th>Avec le Lander</th></tr></thead>
+<tbody>
+<tr><td>GEAR</td><td>le levier du train</td><td><k do="gear">KeyG</k></td><td>sans effet sur la tenue au sol : les quatre pieds portent toujours</td></tr>
+<tr><td>FLAPS · SPD BRK</td><td>volets · aérofrein</td><td><k do="flaps">KeyP</k> · <k do="airBrake">S-KeyP</k></td><td>dans l’air seulement</td></tr>
+<tr><td>CABIN · NIGHT</td><td>lumière des plafonniers · cabine en rouge</td><td>—</td><td>NIGHT garde vos yeux pour un poser de nuit</td></tr>
+<tr><td>TKOFF · CIRC · APPR</td><td>décoller · circulariser · approche</td><td><k do="auto:takeoff">KeyU</k> · <k do="auto:circularize">Digit9</k> · <k do="auto:approach">Digit0</k></td><td>TKOFF depuis n’importe quel sol</td></tr>
+<tr><td>PRO · RETRO · TGT</td><td>maintiens prograde, rétrograde, cible</td><td><k do="hold:prograde">Digit1</k> · <k do="hold:retrograde">Digit2</k> · <k do="hold:target">Digit7</k></td><td>RETRO pour freiner</td></tr>
+<tr><td>ASSIST · ENTRY · LAND</td><td>mode assisté · rentrée · atterrir</td><td><k do="assist">S-F4</k> · <k do="auto:entry">S-KeyG</k> · <k do="auto:land">F7</k></td><td>LAND est votre bouton principal</td></tr>
+<tr><td>SAS · CHRONO · AP OFF</td><td>stabilisation · chronomètre · tout automatisme coupé</td><td><k do="sas">KeyT</k> · — · <k do="stopFlight">Backspace</k></td><td>AP OFF met la manette à zéro : prudence en vol stationnaire</td></tr>
+<tr><td>RCS TRANS</td><td>mode RCS, allumé en ambre en translation</td><td><k do="spaceSystem:rcsMode">S-Digit9</k></td><td>pour l’amarrage</td></tr>
+<tr><td>MASTER</td><td>alarme principale : clignote tant qu’une panne court</td><td><k do="ack">Enter</k></td><td>un appui l’acquitte</td></tr>
+</tbody>
+</table>
+<p>Un bouton reste allumé tant que son mode vole. Les leviers vont là où l’autopilote ou une touche les a mis. Les interrupteurs NAV, STROBE et LAND LT commandent les feux dessinés sur le Ranger : la coque du Lander n’en porte pas.</p>
+
+<h3 id="cockpit-ecrans">Les écrans</h3>
+<g-planche src="img/lander/ecrans.avif" alt="Les écrans du tableau de bord du Lander, de près" legende="Les écrans du tableau, de près.">
+<p-t at="50,50" nom="À placer">En attente de l’image.</p-t>
+</g-planche>
+<p>Passez le pointeur sur un écran : ses onglets apparaissent en bas. Un clic y met la page voulue ; un second clic sur la même page rend l’écran à son choix automatique.</p>
+<table>
+<thead><tr><th>Onglet</th><th>La page</th><th>Quand la mettre</th></tr></thead>
+<tbody>
+<tr><td>PFD</td><td>l’attitude, la vitesse verticale</td><td>toujours, sur un écran</td></tr>
+<tr><td>ORB</td><td>l’orbite : Pe, Ap, inclinaison</td><td>avant la descente, pendant la montée</td></tr>
+<tr><td>NAV</td><td>la navigation ; près d’une piste, l’approche</td><td>dans l’air</td></tr>
+<tr><td>SYS</td><td>l’état du vaisseau, et des boutons SAS, RCS, prograde, rétrograde</td><td>en orbite</td></tr>
+<tr><td>DCK</td><td>l’amarrage ; bas et lent sans port proche, l’atterrissage</td><td>les 200 derniers mètres</td></tr>
+<tr><td>PLN</td><td>la prochaine poussée et le graphique de l’autopilote</td><td>pendant une descente assistée</td></tr>
+<tr><td>CLK · LOG</td><td>les horloges · le journal</td><td>quand vous voulez</td></tr>
+<tr><td>APP · LDG</td><td>l’approche · <b>l’atterrissage vertical</b> : dérive, vitesse verticale, compte à rebours de freinage, TWR</td><td><b>LDG pour chaque descente à la main</b></td></tr>
+<tr><td>CKL</td><td>la liste de la panne en cours, ou les listes normales</td><td>dès une alarme</td></tr>
+<tr><td>ECS</td><td>batterie, oxygène, épurateurs, équipage</td><td>pendant un séjour</td></tr>
+<tr><td>OBC</td><td>l’ordinateur de bord Linux</td><td>si vous aimez programmer</td></tr>
+</tbody>
+</table>
+<p>Dans le poste, ces écrans sont vos instruments : le HUD complet reste réservé aux vues Poursuite et Dorsale. La carte de l’autopilote, les alertes et le guide d’amarrage, eux, s’affichent partout. Réglages, Jeu, <b>Aides HUD</b> change ce partage.</p>
+<g-note type="astuce" titre="Quelle vue pour se poser"><p>La vue <b>Poursuite</b> montre à la fois le vaisseau, le sol et le HUD : c’est la meilleure pour apprendre. Essayez aussi <b>Ventre</b>, sous la coque, pour surveiller le terrain, et <b>Autour</b> pour juger la distance des pieds au sol.</p></g-note>
+</section>
+
+<section id="hud" court="Le HUD">
+<h2>Lire le HUD, de l’orbite au contact</h2>
+<p class="chapo">Le <g-mot def="Head-Up Display : l’affichage superposé à la vue, qui évite de baisser les yeux vers les instruments.">HUD</g-mot> change de forme avec la phase du vol. Au-dessus d’un monde sans air, il est « Espace », puis « Approche » sous 5 km. Ce chapitre commence par ce que vous verrez dans une descente.</p>
+
+<g-planche src="img/lander/hud-descente.avif" alt="Le HUD pendant la descente automatique au-dessus de la mer de la Tranquillité" legende="Descente automatique vers Tranquillité, vue Poursuite.">
+<p-t at="50,50" nom="À placer">En attente de l’image.</p-t>
+</g-planche>
+
+<h3 id="hud-descente">Le panneau DESCENTE</h3>
+<p>C’est l’instrument propre au Lander, inspiré de celui du module d’Apollo. Il apparaît sous 15 km, en vol.</p>
+<table>
+<thead><tr><th>Ligne</th><th>Ce qu’elle dit</th><th>Quand elle change de couleur</th></tr></thead>
+<tbody>
+<tr><td><b>H</b></td><td>la hauteur des pieds au-dessus du sol</td><td>—</td></tr>
+<tr><td><b>V/S</b></td><td>la vitesse verticale, négative en descente</td><td>ambre au-delà du dixième de la hauteur par seconde (3 m/s au moins)</td></tr>
+<tr><td><b>AV · LAT</b></td><td>la vitesse vers l’avant et vers la droite, par rapport au sol</td><td>ambre si la dérive latérale dépasse 2 m/s sous 50 m</td></tr>
+<tr><td><b>LR</b></td><td>le radar d’atterrissage : ALT, ALT · VEL, ou PAS D’ACCROCHE · NAV</td><td>vert avec les deux ; ambre avec la hauteur seule ; rouge sans accroche sous 3 km</td></tr>
+<tr><td><b>STATIONNAIRE</b></td><td>le temps que vos ergols vous laisseraient en vol stationnaire</td><td>ambre sous 60 s, rouge sous 30 s</td></tr>
+<tr><td><b>ERGOLS</b></td><td>ce qui reste dans les réservoirs</td><td>rouge sous 10 %</td></tr>
+</tbody>
+</table>
+<p>À 60, puis à 30 secondes, une voix vous prévient : « Trente secondes — posez-vous ou interrompez ». Avec le moteur du jeu, la ligne affiche le plus souvent <b>&gt; 1 h</b>.</p>
+
+<h3 id="hud-radar">Le radar d’atterrissage</h3>
+<p>Sous le ventre, des faisceaux mesurent la hauteur et la vitesse par rapport au sol. La hauteur accroche sous <b>12 km</b>, les vitesses sous <b>7,5 km</b>, tant que le ventre reste à moins de <b>50°</b> de la verticale. Debout sur ses tuyères, le Lander perd donc son radar : les chiffres viennent alors de la navigation, et la ligne le dit. Ils restent justes dans le jeu ; l’accroche vous indique surtout que vous êtes bien à plat.</p>
+
+<h3 id="hud-poser">Les aides du dernier kilomètre</h3>
+<ul>
+<li><b>La portée de dérive</b> : un petit cercle, cap en haut. Le trait part du centre et montre où vous glissez. Ramenez-le au centre.</li>
+<li><b>Le compte à rebours de freinage</b> : POUSSÉE DANS … s, ARRÊT … m, POUSSÉE IMMÉDIATE.</li>
+<li><b>Le point de chute</b> : la tache au sol où vous toucheriez en gardant cette dérive.</li>
+<li><b>Le désignateur LPD</b> : la croix de l’atterrissage automatique.</li>
+<li><b>RA et VS</b> : la hauteur et la vitesse verticale en grand, à droite, avec le HUD Approche. L’indication « TRAIN RENTRÉ » ne vous concerne pas : les pieds du Lander sont fixes.</li>
+</ul>
+
+<h3 id="hud-orbite">En orbite</h3>
+<g-fig src="img/lander/hud-orbite.avif" alt="Le HUD Espace autour de la Lune à 50 km, rétrograde tenu" large>Le HUD Espace à 50 km au-dessus de la Lune. À droite du centre, le bloc cyan résume l’orbite.</g-fig>
+<p>Le bloc de l’orbite donne <b>AP</b> et <b>PE</b> avec le temps qui vous en sépare, l’inclinaison, l’excentricité, la période, et l’impact en rouge si votre route coupe le sol. Une route qui coupe le sol est normale pendant une descente.</p>
+<p>La <b>boule d’attitude</b>, en bas au centre, montre le ciel en bleu et le sol en brun autour du nez. Ses marques :</p>
+<table>
+<thead><tr><th>Marque</th><th>Couleur</th><th>Sens</th></tr></thead>
+<tbody>
+<tr><td>Prograde, rétrograde</td><td>jaune ; le second est barré</td><td>où vous allez, d’où vous venez</td></tr>
+<tr><td>Radial</td><td>cyan</td><td>vers le ciel ou vers le monde</td></tr>
+<tr><td>Normal</td><td>magenta</td><td>de part et d’autre du plan de l’orbite</td></tr>
+<tr><td>Cible</td><td>orange</td><td>ce que vous avez choisi avec <k do="target">Tab</k></td></tr>
+</tbody>
+</table>
+<p>Autour d’elle, la couronne porte les maintiens à gauche, les autopilotes à droite. Dessous : la poussée en cours, la poussée de référence, les ergols et le Δv.</p>
+
+<h3 id="hud-alertes">Les alertes</h3>
+<p>Rouge : agissez. Ambre : surveillez. Un clic sur une alerte explique pourquoi elle est là et quoi faire.</p>
+<table>
+<thead><tr><th>Alerte</th><th>Sens</th><th>Le geste</th></tr></thead>
+<tbody>
+<tr><td>TAUX DE CHUTE · … · ARRÊT … M</td><td>bientôt trop tard pour s’arrêter</td><td>pousser maintenant</td></tr>
+<tr><td>AUTO-PROTECTION · SOL · STATIONNAIRE</td><td>la protection vole</td><td>la laisser finir</td></tr>
+<tr><td>AUTO-PROTECTION · EXCLUSION · À POSTE</td><td>trop vite près d’un vaisseau</td><td>reprendre l’approche plus lentement</td></tr>
+<tr><td>BOUCLIER THERMIQUE · COQUE · CHARGE</td><td>une limite approche</td><td>voir <a href="#descente-air">la rentrée</a></td></tr>
+<tr><td>PRESSION … · COQUE …</td><td>l’air écrase la coque</td><td>remonter</td></tr>
+<tr><td>Nom d’une panne</td><td>un système a lâché</td><td>sa liste, page Systèmes ou CKL</td></tr>
+</tbody>
+</table>
+
+<h3 id="hud-styles">Changer le HUD</h3>
+<p><k do="hudKind">S-Backquote</k> passe d’automatique à Atmosphère, Espace, Approche. <k do="hudDensity">Backquote</k> allège l’affichage : complet, minimal, épuré. Les unités sont métriques au départ et se changent dans Réglages, Jeu, <b>Aides HUD</b>. Le même endroit allume ou éteint chaque aide, dont <b>Atterrissage vertical</b>.</p>
+
+<h3 id="hud-roue">La roue</h3>
+<g-fig src="img/lander/roue-autopilotes.avif" alt="La roue de commandes ouverte sur les autopilotes du Lander">La roue du Lander, le secteur <b>Autopilotes</b> ouvert.</g-fig>
+<p>Tenez <k>Tab</k>, visez, relâchez. La roue du Lander a onze secteurs : <b>SAS</b>, <b>Maintiens</b>, <b>Autopilotes</b>, <b>Ordinateur de vol</b>, <b>Systèmes</b>, <b>Amarrage</b>, <b>Flotte</b>, <b>Navigation</b>, <b>École et défis</b>, <b>Caméra</b> et <b>Vaisseau</b>. Tout ce que ce guide fait au clavier s’y trouve.</p>
+</section>
+
+<section id="touches" court="Touches">
+<h2>Toutes les commandes : clavier, manette, joystick, écran tactile</h2>
+<p class="chapo">Les touches de vol suivent leur place sur le clavier, pas la lettre imprimée. La page montre celles de votre clavier : choisissez-le en haut si besoin. Toutes se changent dans la pause, <b>Commandes</b>.</p>
+
+<h3 id="touches-clavier">Le clavier en vol</h3>
+<g-clavier id="clavier-vol" titre="Aux commandes du Lander">
+<t k="KeyW KeyS" do="held:pitchDown held:pitchUp" c="vol" tenu>Baisser, lever le nez. Pendant l’atterrissage automatique : avancer, reculer le point visé.</t>
+<t k="KeyA KeyD" do="held:yawLeft held:yawRight" c="vol" tenu>Tourner le nez à gauche, à droite. Pendant l’atterrissage automatique : décaler le point visé.</t>
+<t k="KeyQ KeyE" do="held:rollLeft held:rollRight" c="vol" tenu>Roulis à gauche, à droite.</t>
+<t k="KeyI KeyK" do="held:rcsDown held:rcsUp" c="vol" tenu>Glisser vers le bas, vers le haut du vaisseau.</t>
+<t k="KeyJ KeyL" do="held:rcsLeft held:rcsRight" c="vol" tenu>Glisser à gauche, à droite.</t>
+<t k="KeyH KeyN" do="held:rcsForward held:rcsBack" c="vol" tenu>Glisser en avant, en arrière.</t>
+<t k="CapsLock" do="precision" c="vol">Commandes fines : rotations et glissements au quart, manette quatre fois plus lente.</t>
+<t k="KeyT" do="sas" c="vol">SAS, la stabilisation des rotations.</t>
+<t k="KeyR" do="roll" c="vol">Alignement du roulis : les ailes dans le plan de l’orbite pendant qu’un maintien tient le nez.</t>
+<t k="KeyF" do="flightMode" c="vol">Mode de vol : fusée, avion, ordinateur de vol.</t>
+<t k="S-KeyF" do="antigrav" c="vol">Antigravité (fictive), avec l’ordinateur de vol : tenir en l’air ne coûte rien.</t>
+<t k="S-KeyX" do="jetSystem:recover" c="vol">Récupérer : stationnaire près du sol, rotation arrêtée ailleurs.</t>
+<t k="ShiftLeft AltLeft" do="held:throttleUp held:throttleDown" c="moteur" tenu>Plus, moins de poussée. <k>ArrowUp</k> et <k>ArrowDown</k> font pareil.</t>
+<t k="KeyZ" do="throttleFull" c="moteur">Pleine poussée.</t>
+<t k="KeyX" do="throttleCut" c="moteur">Moteur coupé.</t>
+<t k="KeyG" do="gear" c="config">Commande du train. Les quatre pieds du Lander portent toujours, quelle que soit sa position.</t>
+<t k="Digit1 Digit2" do="hold:prograde hold:retrograde" c="auto">Maintien prograde, rétrograde.</t>
+<t k="Digit3 Digit4" do="hold:radialOut hold:radialIn" c="auto">Maintien radial extérieur (le nez à l’opposé du monde), intérieur.</t>
+<t k="Digit5 Digit6" do="hold:normal hold:antinormal" c="auto">Maintien normal, anti-normal.</t>
+<t k="Digit7" do="hold:target" c="auto">Maintien vers la cible.</t>
+<t k="Digit8" do="auto:hover" c="auto">Vol stationnaire.</t>
+<t k="S-Digit8" do="spaceSystem:keep" c="auto">Maintien à poste près d’un vaisseau ; amarré : désamarrer et reculer de 30 m.</t>
+<t k="Digit9" do="auto:circularize" c="auto">Rendre l’orbite circulaire.</t>
+<t k="S-Digit9" do="spaceSystem:rcsMode" c="vol">Mode RCS : les touches de rotation font glisser le vaisseau.</t>
+<t k="Digit0" do="auto:approach" c="auto">Approcher la cible.</t>
+<t k="S-Digit0" do="auto:orbit" c="auto">Orbiter la cible.</t>
+<t k="F7" do="auto:land" c="auto">Descente et atterrissage au moteur.</t>
+<t k="KeyU" do="auto:takeoff" c="auto">Décollage vers l’orbite.</t>
+<t k="KeyB" do="auto:dock" c="auto">Amarrage ; au-delà de 3 km, tout le rendez-vous.</t>
+<t k="S-KeyG" do="auto:entry" c="auto">Rentrée jusqu’à un site ; sur un monde sans air, descente jusqu’à lui.</t>
+<t k="S-F4" do="assist" c="auto">L’autopilote vole, ou il vous guide pendant que vous volez.</t>
+<t k="Backspace" do="stopFlight" c="auto">Tout relâcher : mission, maintien, autopilote.</t>
+<t k="'m" do="map" c="nav">Carte en plein écran, avec l’ordinateur de vol.</t>
+<t k="KeyO" do="missions" c="nav">Ordinateur de vol, onglet MISSION.</t>
+<t k="S-KeyO" do="route" c="nav">Plan de mission.</t>
+<t k="S-KeyY" do="pathInView" c="nav">La trajectoire future dessinée dans la vue.</t>
+<t k="Tab" do="target" c="nav">Cible suivante. Tenue : la roue.</t>
+<t k="Enter" do="ack" c="systeme">Acquitter l’alarme principale.</t>
+<t k="S-KeyK" do="leaveShip" c="systeme">Descendre du vaisseau posé, y remonter.</t>
+<t k="BracketLeft BracketRight" do="vessel:-1 vessel:1" c="systeme">Vaisseau précédent, suivant.</t>
+<t k="KeyV" do="mount" c="vue">Vue suivante ; avec <k>ShiftLeft</k>, vue précédente.</t>
+<t k="S-KeyR" do="resetShipView" c="vue">Regard et caméra remis en place.</t>
+<t k="Backquote" do="hudDensity" c="vue">Densité du HUD : complet, minimal, épuré.</t>
+<t k="S-Backquote" do="hudKind" c="vue">Type de HUD : automatique, Atmosphère, Espace, Approche.</t>
+<t k="Space" do="playPause" c="jeu">Arrêter, reprendre le temps.</t>
+<t k="Comma Period" do="warp:-1 warp:1" c="jeu">Temps plus lent, plus rapide.</t>
+<t k="Slash" do="realTime" c="jeu">Temps réel.</t>
+<t k="Escape" do="pause" c="jeu">Fermer ce qui est ouvert, puis pause.</t>
+<t k="F5 F9" do="quickSave quickLoad" c="jeu">Sauvegarde rapide, chargement rapide.</t>
+<t k="F6" do="tars" c="jeu">TARS : appui bref pour écrire, tenu pour parler.</t>
+</g-clavier>
+
+<g-note type="attention" titre="La manette des gaz garde sa place"><p>Au clavier, la manette avance tant que vous tenez la touche, puis reste où elle est. Lâcher <k do="held:throttleUp">ShiftLeft</k> n’arrête pas le moteur : <k do="throttleCut">KeyX</k> le coupe.</p></g-note>
+
+<h3 id="touches-rcs">Les touches qui font glisser</h3>
+<p>Le Lander a de petits propulseurs tout autour de lui. On les nomme <g-mot def="Reaction Control System : les petits propulseurs qui orientent le vaisseau et le font glisser sans le tourner.">RCS</g-mot>. Les six touches <k>KeyI</k> <k>KeyK</k> <k>KeyJ</k> <k>KeyL</k> <k>KeyH</k> <k>KeyN</k> glissent toujours. Pour un amarrage, <k do="spaceSystem:rcsMode">S-Digit9</k> transforme en plus les touches de rotation :</p>
+<table>
+<thead><tr><th>En mode translation</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td><k>KeyW</k> <k>KeyS</k></td><td>Monter, descendre</td></tr>
+<tr><td><k>KeyA</k> <k>KeyD</k></td><td>Aller à gauche, à droite</td></tr>
+<tr><td><k>ShiftLeft</k> <k>AltLeft</k></td><td>Avancer, reculer (le moteur principal ne répond plus à ces touches)</td></tr>
+<tr><td><k>KeyQ</k> <k>KeyE</k></td><td>Roulis, inchangé</td></tr>
+</tbody>
+</table>
+<p>La puce <b>RCS TRANSL.</b> rappelle ce mode à l’écran. Oubliez-le avant une descente et votre moteur semblera ne plus répondre : vérifiez-le d’abord.</p>
+
+<h3 id="touches-manette">La manette</h3>
+<g-manette titre="Un vaisseau à la manette">
+<b-t b="LS">Tangage (tirer : le nez monte) et lacet. En translation : haut, bas, gauche, droite.</b-t>
+<b-t b="RS">Regarder autour de soi. Roue ouverte : viser un secteur.</b-t>
+<b-t b="RT LT">Plus, moins de poussée. En translation : avant, arrière.</b-t>
+<b-t b="LB RB">Roulis à gauche, à droite.</b-t>
+<b-t b="L3">Mode RCS : rotation ou translation.</b-t>
+<b-t b="R3">Regard droit devant.</b-t>
+<b-t b="A">SAS. Roue ouverte : valider.</b-t>
+<b-t b="B">Bref : acquitter l’alarme. Tenu : récupérer, comme <k>S-KeyX</k>.</b-t>
+<b-t b="X">Bref : amarrage ou rendez-vous. Tenu : maintien à poste.</b-t>
+<b-t b="Y">Bref : cible suivante. Tenu : la roue ; relâcher valide le secteur.</b-t>
+<b-t b="UP DOWN">Maintien prograde, rétrograde.</b-t>
+<b-t b="LEFT RIGHT">Maintien vers la cible · radial extérieur, radial intérieur, normal, anti-normal tour à tour.</b-t>
+<b-t b="VIEW">Bref : vue suivante. Tenu : la carte.</b-t>
+<b-t b="MENU">Bref : la pause. Tenu : le plan de mission.</b-t>
+</g-manette>
+<p>Le stationnaire, l’atterrissage et le décollage n’ont pas de bouton : passez par la roue, <b>Autopilotes</b>. Pendant l’atterrissage automatique, le stick gauche déplace le point visé.</p>
+
+<h3 id="touches-hotas">Manche, manette des gaz et écran tactile</h3>
+<p>Un joystick et une manette des gaz se règlent dans la pause, <b>Commandes</b>, écran des manettes. Le bouton <b>Profil vaisseau 6 DDL</b> prépare la disposition d’amarrage : un manche pour l’attitude, l’autre pour les translations. Un levier de gaz réel ne prend la main que lorsque vous le faites passer par la valeur actuelle : le moteur ne saute donc pas.</p>
+<p>Sur un écran tactile, un stick en bas à gauche commande tangage et lacet. À droite, un levier règle la poussée et deux boutons font le roulis. Le reste se touche sur la couronne de boutons autour de la boule d’attitude.</p>
+</section>
+
+<section id="piloter" court="Piloter">
+<h2>Piloter : ce que font le manche et la manette</h2>
+<p class="chapo">Le Lander se pilote de deux façons. En <b>fusée</b>, vous commandez des forces et le vide garde votre élan. Avec l’<b>ordinateur de vol</b>, vous commandez une vitesse et le vaisseau trouve lui-même les forces. Comprendre la différence évite l’essentiel des accidents.</p>
+
+<h3 id="piloter-vide">Dans le vide, rien ne freine</h3>
+<p>Un moteur ne fait pas « avancer » : il change la vitesse dans la direction où pointe le nez. Ce changement se mesure en m/s et s’écrit <g-mot def="Delta-v : le changement de vitesse, en m/s, que coûte une manœuvre ou que permet un réservoir.">Δv</g-mot>. Moteur coupé, le vaisseau garde sa vitesse et la gravité continue de courber sa route. On peut voler de travers ou à reculons : regardez où vous <b>allez</b>, pas où pointe le nez.</p>
+<ul>
+<li><b>Prograde</b> : la direction où va le vaisseau. Pousser dans ce sens élève l’autre côté de l’orbite.</li>
+<li><b>Rétrograde</b> : la direction opposée. Pousser là ralentit. C’est le début de toute descente.</li>
+<li><b>Radial</b> : à l’opposé du centre du monde, ou vers lui. <b>Radial extérieur</b>, c’est « le nez vers le ciel ».</li>
+<li><b>Normal</b> : perpendiculaire au plan de l’orbite. On s’en sert pour changer d’inclinaison.</li>
+<li><b>Périapside, apoapside</b> (Pe, Ap) : le point le plus bas et le plus haut de l’orbite.</li>
+</ul>
+
+<h3 id="piloter-sas">SAS, maintiens et commandes fines</h3>
+<p>Le <g-mot def="Stability Augmentation System : la stabilisation qui arrête les rotations quand le manche est lâché.">SAS</g-mot>, <k do="sas">KeyT</k>, arrête les rotations quand vous lâchez le manche. Sans lui, une rotation lancée continue jusqu’à ce qu’un geste contraire l’arrête. Gardez-le allumé.</p>
+<p>Un <b>maintien</b>, <k>Digit1</k> à <k>Digit7</k>, pointe le nez dans une direction et l’y garde. La même touche le relâche. Pour descendre à la main, deux comptent surtout :</p>
+<ul>
+<li><k do="hold:retrograde">Digit2</k>, <b>rétrograde</b> : le nez à l’opposé du mouvement. Le moteur freine alors exactement la vitesse que vous avez, verticale et latérale ensemble.</li>
+<li><k do="hold:radialOut">Digit3</k>, <b>radial extérieur</b> : le nez droit vers le ciel. Le moteur soutient alors le poids.</li>
+</ul>
+<p>Les <b>commandes fines</b>, <k do="precision">CapsLock</k>, divisent par quatre les rotations et les glissements. La manette avance de 15 % par seconde au lieu de 60 %. Sur la Lune, tenir le poids ne demande que 11 % de la poussée : sans commandes fines, il est très difficile de viser ce chiffre au clavier.</p>
+
+<h3 id="piloter-aides">Les quatre niveaux d’assistance</h3>
+<p>Le réglage est dans la roue (<b>Vaisseau</b>, <b>Assistance</b>) et dans Réglages, Jeu, <b>Engins spatiaux</b>.</p>
+<table>
+<thead><tr><th>Niveau</th><th>Stabilisation</th><th>Dérive près d’un vaisseau</th><th>Protections automatiques</th></tr></thead>
+<tbody>
+<tr><td><b>Manuel</b></td><td>aucune : la rotation garde son élan</td><td>à vous</td><td>alerte seulement</td></tr>
+<tr><td><b>Réaliste</b> (au départ)</td><td>selon <k>KeyT</k></td><td>à vous</td><td>oui, tant que <b>Protections automatiques</b> est activé</td></tr>
+<tr><td><b>Assisté</b></td><td>toujours</td><td>annulée à moins de 1 km</td><td>oui</td></tr>
+<tr><td><b>Débutant</b></td><td>toujours, rotations deux fois plus lentes</td><td>annulée à moins de 2 km</td><td>oui, et jamais de panne</td></tr>
+</tbody>
+</table>
+
+<h3 id="piloter-modes">Les trois modes de vol</h3>
+<p><k do="flightMode">KeyF</k> passe d’un mode au suivant, dans l’ordre fusée, avion, ordinateur de vol. Le Lander commence en fusée.</p>
+<table>
+<thead><tr><th>Mode</th><th>Le manche</th><th>La manette</th><th>Quand le choisir</th></tr></thead>
+<tbody>
+<tr><td><b>Fusée</b></td><td>tourne le vaisseau</td><td>pousse dans l’axe du nez</td><td>En orbite, pour freiner, pour décoller à la main.</td></tr>
+<tr><td><b>Avion</b></td><td>dans l’air seulement : tangage, roulis, lacet ; lâché, la pente est tenue</td><td>pousse dans l’axe du nez</td><td>Presque jamais avec le Lander : il porte mal et ne se pose pas ainsi.</td></tr>
+<tr><td><b>Ordinateur de vol</b></td><td>la pente et le cap de la trajectoire</td><td>la vitesse demandée</td><td>Près du sol, sur n’importe quel monde, avec ou sans air.</td></tr>
+</tbody>
+</table>
+<p>L’ordinateur de vol ne marche que si aucun maintien ni autopilote n’est engagé. Le vaisseau pousse alors dans toutes les directions et reste à plat quand il va lentement. Voici ce que valent les commandes :</p>
+<table>
+<thead><tr><th>Commande</th><th>Effet avec l’ordinateur de vol</th></tr></thead>
+<tbody>
+<tr><td><k>KeyI</k> <k>KeyK</k></td><td>descendre, monter à 15 m/s tant que la touche est tenue</td></tr>
+<tr><td><k>KeyH</k> <k>KeyN</k> <k>KeyJ</k> <k>KeyL</k></td><td>avancer, reculer, glisser à gauche, à droite, à 15 m/s</td></tr>
+<tr><td><k>ShiftLeft</k> <k>AltLeft</k></td><td>augmenter, réduire la vitesse tenue ; elle reste une fois la touche lâchée</td></tr>
+<tr><td><k>KeyW</k> <k>KeyS</k></td><td>baisser, lever la pente de la trajectoire</td></tr>
+<tr><td><k>KeyA</k> <k>KeyD</k></td><td>tourner le cap</td></tr>
+<tr><td><k>KeyQ</k> <k>KeyE</k></td><td>glisser de côté</td></tr>
+<tr><td>rien</td><td>la vitesse demandée est tenue ; à zéro, le vaisseau reste sur place</td></tr>
+</tbody>
+</table>
+<p>Sous 80 m, ce mode limite de lui-même la descente au quart de la hauteur par seconde, sans jamais descendre sous 0,8 m/s : 5 m/s à 20 m, 0,8 m/s au contact.</p>
+<g-note type="reel"><p>Un vrai module ne pousse pas dans toutes les directions avec une telle force. Le jeu accorde cette <b>poussée vectorée</b> au Lander, parce que ses moteurs sont à l’arrière et ses pieds sous le ventre. Les autopilotes de stationnaire, d’atterrissage et de décollage s’en servent aussi. En mode fusée, le moteur principal reste strictement dans l’axe du nez.</p></g-note>
+
+<h3 id="piloter-temps">Accélérer le temps</h3>
+<p><k do="warp:1">Period</k> accélère, <k do="warp:-1">Comma</k> ralentit, <k do="realTime">Slash</k> revient au temps réel. Le jeu plafonne tout seul près du sol, et à ×4 dans l’air. Quand un autopilote doit pousser à une heure précise, il règle lui-même l’accélération : sa carte affiche alors <b>WARP : HUB</b>.</p>
+</section>
+
+<section id="descente" court="L’art de la descente">
+<h2>La descente motorisée : l’art de l’atterrisseur</h2>
+<p class="chapo">Descendre au moteur, c’est échanger de la hauteur contre du temps de freinage. Trop tôt, vous gaspillez des ergols. Trop tard, il n’y a plus assez de hauteur. Ce chapitre explique où se trouve la limite, puis vous fait poser le Lander de quatre façons, de la plus simple à la plus exigeante.</p>
+
+<h3 id="descente-courbe">La hauteur d’arrêt</h3>
+<p>Quand le moteur pousse à fond vers le haut, une partie de la poussée tient le poids. Le reste freine. Sur la Lune, le Lander plein dispose de 14,7 m/s² de poussée pour 1,6 m/s² de gravité : il lui reste 13,1 m/s² pour freiner. Sur Terre, au niveau de la mer, il ne lui en reste que 2,7. La hauteur nécessaire pour s’arrêter vaut le carré de la vitesse divisé par deux fois ce reste.</p>
+<table>
+<thead><tr><th>Vitesse de chute</th><th>Lune</th><th>Mars</th><th>Terre, près du sol</th></tr></thead>
+<tbody>
+<tr><td>10 m/s</td><td>4 m</td><td>5 m</td><td>19 m</td></tr>
+<tr><td>30 m/s</td><td>34 m</td><td>41 m</td><td>167 m</td></tr>
+<tr><td>100 m/s</td><td>380 m</td><td>455 m</td><td>1 850 m</td></tr>
+<tr><td>300 m/s</td><td>3,4 km</td><td>4,1 km</td><td>16,7 km</td></tr>
+</tbody>
+</table>
+<p>Ces hauteurs sont calculées pour un moteur déjà à pleine puissance et un nez déjà vertical. Ajoutez toujours de la marge : à 100 m/s, chaque seconde d’hésitation coûte 100 m.</p>
+
+<g-schema legende="La courbe d’allumage tardif, réservoirs pleins. Au-dessus de sa courbe, on peut encore s’arrêter. En dessous, le sol arrive avant la fin du freinage. La ligne pointillée est la descente de l’autopilote sur la Lune : il garde la moitié de sa poussée en réserve." alt="Graphique de la hauteur en fonction de la vitesse de chute : courbes d’arrêt à pleine poussée pour la Lune et la Terre, courbe suivie par l’autopilote, et trajectoire d’une chute libre qui rejoint la courbe lunaire à 110 mètres">
+<svg viewBox="0 0 900 470">
+<path class="tr" d="M80 40V400H870"/>
+<path class="tr" d="M80 310H870M80 220H870M80 130H870M80 40H870" opacity=".35"/>
+<text class="g" x="70" y="405" text-anchor="end" font-size="15">0</text><text class="g" x="70" y="315" text-anchor="end" font-size="15">250</text><text class="g" x="70" y="225" text-anchor="end" font-size="15">500</text><text class="g" x="70" y="135" text-anchor="end" font-size="15">750</text><text class="g" x="70" y="45" text-anchor="end" font-size="15">1 000</text>
+<text class="g" x="80" y="424" text-anchor="middle" font-size="15">0</text><text class="g" x="275" y="424" text-anchor="middle" font-size="15">40</text><text class="g" x="470" y="424" text-anchor="middle" font-size="15">80</text><text class="g" x="665" y="424" text-anchor="middle" font-size="15">120</text><text class="g" x="860" y="424" text-anchor="middle" font-size="15">160</text>
+<text class="g" x="470" y="454" text-anchor="middle" font-size="16">vitesse de chute, en m/s</text>
+<text class="g" x="86" y="26" font-size="16">hauteur au-dessus du sol, en m</text>
+<path d="M80 400Q470 400 860 48" fill="none" stroke="var(--vif)" stroke-width="3.5"/>
+<path d="M80 400Q259 400 438 40" fill="none" stroke="var(--c-moteur)" stroke-width="3.5"/>
+<path d="M80 400Q344 400 609 40" fill="none" stroke="var(--vif)" stroke-width="2.5" stroke-dasharray="8 7"/>
+<path d="M80 40Q211 40 342 360" fill="none" stroke="var(--c-vol)" stroke-width="3"/>
+<circle cx="342" cy="360" r="7" fill="var(--c-vol)"/>
+<text class="v" x="700" y="230" font-size="17">Lune, à fond</text>
+<text class="v" x="446" y="80" font-size="17">Terre</text>
+<text class="v" x="618" y="80" font-size="17">autopilote, Lune</text>
+<text class="v" x="270" y="150" font-size="17">chute libre</text>
+<text class="g" x="364" y="384" font-size="16">allumer ici : 110 m, 54 m/s</text>
+<text class="g" x="700" y="380" font-size="16">trop bas, trop vite</text>
+</svg>
+</g-schema>
+
+<p>Le HUD fait ce calcul pour vous sous 3 km. Il affiche <b>POUSSÉE DANS … s</b>, puis <b>POUSSÉE IMMÉDIATE</b> : c’est l’instant où la pleine poussée doit commencer. <b>TWR &lt; 1 · ARRÊT IMPOSSIBLE</b> signifie que le moteur ne porte même pas le poids. Le <g-mot def="Le rapport entre la poussée et le poids. Au-dessus de 1, le vaisseau peut monter ; en dessous, il descend quoi que vous fassiez.">TWR</g-mot> est le rapport entre la poussée et le poids.</p>
+
+<h3 id="descente-protections">Ce que la protection du sol vous laissera faire</h3>
+<p>Hors du niveau Manuel, le jeu surveille votre chute avec sa propre marge. Il prévient d’abord en ambre, <b>TAUX DE CHUTE · … · ARRÊT …</b>, puis engage le stationnaire de lui-même, en rouge. Pour garder la main jusqu’au bout, restez plus lent que ce tableau, calculé pour le Lander plein.</p>
+<table>
+<thead><tr><th>Vitesse de chute</th><th>Lune : alerte / prise en main</th><th>Mars</th><th>Terre, près du sol</th></tr></thead>
+<tbody>
+<tr><td>moins de 3,6 m/s</td><td colspan="3">jamais : vous pouvez aller jusqu’au contact</td></tr>
+<tr><td>5 m/s</td><td>91 m / 31 m</td><td>92 m / 31 m</td><td>104 m / 39 m</td></tr>
+<tr><td>10 m/s</td><td>127 m / 45 m</td><td>129 m / 46 m</td><td>180 m / 80 m</td></tr>
+<tr><td>20 m/s</td><td>210 m / 80 m</td><td>217 m / 85 m</td><td>428 m / 225 m</td></tr>
+<tr><td>50 m/s</td><td>553 m / 248 m</td><td>596 m / 277 m</td><td>1 917 m / 1 158 m</td></tr>
+</tbody>
+</table>
+<p>Retenez une règle simple pour la Lune : <b>10 m/s jusqu’à 130 m, 5 m/s jusqu’à 90 m, puis moins de 3,5 m/s</b>. Vous n’entendrez aucune alarme et le sol viendra sans surprise.</p>
+
+<h3 id="descente-toucher">Un bon toucher</h3>
+<table>
+<thead><tr><th>Vitesse verticale au contact</th><th>Résultat</th></tr></thead>
+<tbody>
+<tr><td>jusqu’à 3 m/s</td><td>posé. L’autopilote touche à 0,8 m/s.</td></tr>
+<tr><td>de 3 à 4,5 m/s</td><td>atterrissage dur, train endommagé, six points de moins au compte rendu</td></tr>
+<tr><td>plus de 4,5 m/s</td><td>le train cède : vaisseau perdu</td></tr>
+</tbody>
+</table>
+<p>Ces seuils viennent du réglage <b>Vitesse d’écrasement</b>. <b>Train d’atterrissage indulgent</b> les multiplie par trois. Le contact doit aussi se faire <b>à plat</b> et <b>sans dérive</b>. Le Lander est haut : son centre de masse est à plus de huit mètres du sol. Glisser de côté au contact, c’est faire travailler deux pieds sur quatre.</p>
+
+<g-schema legende="Pente et dérive. Le vaisseau posé prend l’inclinaison du sol. Il bascule quand son centre de masse passe au-delà de ses pieds, vers 44°." alt="Trois Landers posés : à plat, sur une pente de quinze degrés, puis au-delà de quarante-quatre degrés où la verticale du centre de masse passe hors des pieds">
+<svg viewBox="0 0 900 300">
+<g><path class="tr" d="M20 250H280"/><path class="tv" fill="none" d="M80 150L105 120H195L220 150L205 172H95Z"/><path class="tv" d="M102 172L85 250M198 172L215 250"/><circle cx="150" cy="148" r="6" fill="var(--c-vol)"/><path d="M150 148V250" stroke="var(--c-vol)" stroke-width="2" stroke-dasharray="6 5"/><text class="v" x="150" y="285" text-anchor="middle" font-size="17">à plat : idéal</text></g>
+<g><path class="tr" d="M320 285L580 215"/><g transform="rotate(-15 450 250)"><path class="tv" fill="none" d="M380 150L405 120H495L520 150L505 172H395Z"/><path class="tv" d="M402 172L385 250M498 172L515 250"/><circle cx="450" cy="148" r="6" fill="var(--c-vol)"/></g><path d="M424 152V256" stroke="var(--c-vol)" stroke-width="2" stroke-dasharray="6 5"/><text class="v" x="450" y="290" text-anchor="middle" font-size="17">15° : il tient</text></g>
+<g><path class="tr" d="M640 285L870 63"/><g transform="rotate(-44 760 170)"><path class="tv" fill="none" d="M690 70L715 40H805L830 70L815 92H705Z"/><path class="tv" d="M712 92L695 170M808 92L825 170"/><circle cx="760" cy="68" r="6" fill="var(--c-moteur)"/></g><path d="M689 97V270" stroke="var(--c-moteur)" stroke-width="2" stroke-dasharray="6 5"/><text class="v" x="800" y="285" text-anchor="middle" font-size="17">44° : il bascule</text></g>
+</svg>
+</g-schema>
+<p>Le jeu n’a pas d’indicateur de pente. Regardez la forme du terrain, l’ombre des bords de cratère, et préférez un fond plat. En cas de doute, déplacez le point : c’est tout l’intérêt de ce qui suit.</p>
+
+<h3 id="descente-auto">Première façon : l’autopilote, et vous choisissez l’endroit</h3>
+<p><k do="auto:land">F7</k> engage la descente et l’atterrissage. Voici ce que fait le vaisseau depuis une orbite, vers un site choisi dans l’ordinateur de vol.</p>
+<g-schema legende="La descente automatique depuis l’orbite. Les distances ne sont pas à l’échelle." alt="Profil d’une descente lunaire : orbite, poussée d’orbite de descente, vol libre, freinage à partir de huit kilomètres, passage à la verticale à quarante mètres, toucher">
+<svg viewBox="0 0 900 380">
+<path class="tr" d="M20 330Q450 300 880 330"/>
+<path d="M30 70Q250 40 400 110T640 205" fill="none" stroke="var(--c-vol)" stroke-width="3" stroke-dasharray="9 7"/>
+<path d="M640 205Q745 245 775 290" fill="none" stroke="var(--c-moteur)" stroke-width="4"/>
+<path d="M775 290V318" fill="none" stroke="var(--vif)" stroke-width="4"/>
+<circle cx="110" cy="56" r="8" fill="var(--c-moteur)"/><circle cx="640" cy="205" r="8" fill="var(--c-moteur)"/><circle cx="775" cy="290" r="8" fill="var(--vif)"/>
+<path class="tv" d="M757 322H793M775 311V333"/>
+<text class="v" x="126" y="38" font-size="17">1 · Poussée d’orbite de descente</text>
+<text class="g" x="126" y="92" font-size="15">si l’orbite passe trop haut</text>
+<text class="v" x="440" y="98" font-size="17">2 · Vol libre, temps accéléré</text>
+<text class="v" x="655" y="190" font-size="17">3 · Freinage</text>
+<text class="g" x="655" y="211" font-size="15">vers 8 km de haut</text>
+<text class="v" x="560" y="280" font-size="17" text-anchor="end">4 · À plat, moins de 25 m/s</text>
+<text class="g" x="560" y="301" font-size="15" text-anchor="end">vers une porte 40 m au-dessus du point</text>
+<path class="tr" d="M568 284L762 289"/>
+<text class="v" x="800" y="350" font-size="17" text-anchor="middle">5 · Toucher, 0,8 m/s</text>
+</svg>
+</g-schema>
+<ol>
+<li>Si l’orbite passe trop haut au-dessus du point, une première poussée abaisse son point bas à 8 km, un demi-tour avant le freinage.</li>
+<li>Le vaisseau attend, nez déjà rétrograde. Le temps s’accélère, puis revient au temps réel une vingtaine de secondes avant le freinage.</li>
+<li>Le moteur enlève la vitesse d’orbite.</li>
+<li>Sous 5 km et 25 m/s de vitesse latérale, le Lander se met à plat et finit en poussée vectorée.</li>
+<li>Au-dessus du point, il descend ; sur les trois derniers mètres, il tient 0,8 m/s.</li>
+</ol>
+<p>Sans site choisi, <k do="auto:land">F7</k> annule la vitesse latérale tout de suite et se pose là où cela le mène. Essayé dans le code du jeu depuis un stationnaire à 3 km, sans pilote : 72 s et 117 m/s de Δv sur la Lune, 69 s et 566 m/s sur Terre, 207 s et 151 m/s sur Titan.</p>
+
+<h4>Déplacer le point : le désignateur</h4>
+<p>Sous 5 km, une croix dans un cercle marque au sol l’endroit où le Lander se posera, avec sa distance : <b>LPD 2,8 km</b>. Le <g-mot def="Landing Point Designator : le désignateur de point d’atterrissage, comme sur le module lunaire d’Apollo.">LPD</g-mot> est <b>vert</b> tant que le point est celui de l’autopilote, <b>ambre</b> dès que vous l’avez déplacé.</p>
+<g-fig src="img/lander/lpd.avif" alt="La vue tournée vers le sol pendant la descente : la croix du LPD, ambre, au-dessus du sol lunaire">Pendant la descente, baissez le regard à la souris : la croix montre le point visé, ici déplacé par le pilote.</g-fig>
+<table>
+<thead><tr><th>Touche</th><th>Le point</th></tr></thead>
+<tbody>
+<tr><td><k>KeyW</k> <k>KeyS</k> (ou <k>KeyH</k> <k>KeyN</k>)</td><td>avance, recule dans le sens de votre déplacement ; à l’arrêt, dans le sens du nez</td></tr>
+<tr><td><k>KeyA</k> <k>KeyD</k> (ou <k>KeyJ</k> <k>KeyL</k>)</td><td>va à gauche, à droite</td></tr>
+</tbody>
+</table>
+<g-schema legende="La portée du LPD diminue avec la hauteur : décidez haut." alt="Trois hauteurs de vaisseau et, au sol, la zone où le point peut être déplacé : trois kilomètres à trois kilomètres de haut, un kilomètre à un kilomètre, deux cent cinquante mètres en dessous">
+<svg viewBox="0 0 900 330">
+<path class="tr" d="M30 290H870"/>
+<path d="M200 50L40 290H360Z" fill="var(--c-vol)" opacity=".13"/><path d="M530 175L455 290H605Z" fill="var(--c-vol)" opacity=".2"/><path d="M760 262L738 290H782Z" fill="var(--c-vol)" opacity=".35"/>
+<path class="tv" d="M180 50H220M200 40V60M510 175H550M530 165V185M740 262H780M760 252V272"/>
+<path class="tr" d="M40 303H360M455 303H605M738 303H782"/>
+<text class="v" x="232" y="55" font-size="17">3 km de haut</text><text class="g" x="200" y="324" text-anchor="middle" font-size="16">jusqu’à 3 km ; 150 m/s</text>
+<text class="v" x="562" y="180" font-size="17">1 km</text><text class="g" x="530" y="324" text-anchor="middle" font-size="16">1 km ; 50 m/s</text>
+<text class="v" x="760" y="238" text-anchor="middle" font-size="17">moins de 250 m</text><text class="g" x="760" y="324" text-anchor="middle" font-size="16">250 m ; 5 à 12 m/s</text>
+</svg>
+</g-schema>
+<p>Le point glisse à 5 % de la hauteur par seconde, 5 m/s au moins. Il ne s’éloigne jamais de sa première place de plus que la hauteur du vaisseau, 250 m au moins. Choisissez donc votre terrain entre 3 km et 1 km ; en dessous, vous ne ferez plus que des retouches.</p>
+
+<h3 id="descente-ordinateur">Deuxième façon : l’ordinateur de vol, touche par touche</h3>
+<p>C’est la meilleure école du pilotage à la main : vous décidez de chaque mètre par seconde et le Lander reste à plat. Partez d’un stationnaire entre 150 et 300 m. Décollez par exemple avec <k do="auto:takeoff">KeyU</k> et appuyez sur <k do="auto:hover">Digit8</k> vers 150 m, ou interrompez une descente automatique avec la même touche.</p>
+<g-etapes>
+<li><h4>Prendre la main</h4><p>Coupez le stationnaire avec <k do="auto:hover">Digit8</k>, puis <k do="flightMode">KeyF</k> jusqu’à « l’ordinateur de vol ».</p><voir>Le vaisseau reste immobile, sans autopilote.</voir></li>
+<li><h4>Descendre par touches</h4><p>Tenez <k do="held:rcsDown">KeyI</k> : la descente tend vers 15 m/s. Relâchez pour freiner. Plus bas, donnez de brèves pressions. Au-dessus de 150 m, 15 m/s conviennent ; entre 150 et 60 m, restez vers 6 m/s ; sous 60 m, vers 3 m/s.</p><voir>La vitesse verticale suit vos pressions, sans que le nez bouge.</voir></li>
+<li><h4>Annuler la dérive</h4><p>Lâchez les touches de côté et attendez. Si le sol est mauvais, avancez avec <k>KeyH</k> ou décalez-vous avec <k>KeyJ</k> et <k>KeyL</k>.</p><voir>AV · LAT revient à 0,0 · 0,0 m/s.</voir></li>
+<li><h4>Laisser venir le contact</h4><p>Sous 20 m, tenez <k do="held:rcsDown">KeyI</k> : le mode ralentit tout seul jusqu’à 0,8 m/s.</p><voir>« Toucher sur Lune · 0,8 m/s de descente ».</voir></li>
+</g-etapes>
+<p>Cette suite a été volée dans le code du jeu : 300 m en 48 secondes, 0,8 m/s au contact, 200 m/s de Δv. Avec <k do="held:rcsDown">KeyI</k> tenue sans jamais relâcher, la protection reprend la main vers 60 m : c’est normal.</p>
+
+<h3 id="descente-assistee">Troisième façon : l’autopilote montre, vous pilotez</h3>
+<p><k do="assist">S-F4</k> fait passer tous les autopilotes en mode <b>ASSISTÉ</b>. Ils calculent toujours ce qu’il faut faire, mais c’est vous qui le faites.</p>
+<ol>
+<li>Stationnaire à 1 500 m, <k do="assist">S-F4</k>, puis <k do="auto:land">F7</k>.</li>
+<li>Un anneau montre où pointer le nez. Il est ambre, puis vert à moins de 3°.</li>
+<li>Sous l’anneau, lisez la manette à régler et la ligne <b>DESCENTE … m/s · DEMANDÉE …</b>.</li>
+<li>Suivez le petit graphique de la carte : votre point doit rester dans le couloir. Vert, tout va bien. Cyan, vous êtes plus lent que nécessaire, sans danger. Ambre, vous êtes trop rapide.</li>
+<li>Repassez en <b>AUTO</b> avec <k do="assist">S-F4</k> quand vous voulez : l’autopilote reprend là où vous êtes.</li>
+</ol>
+<g-note type="attention"><p>En mode assisté, le désignateur du point ne répond plus : le manche est à vous. Si le vaisseau ne descend pas, vérifiez la puce AUTO ou ASSISTÉ sur la carte de l’autopilote. C’est l’oubli le plus courant.</p></g-note>
+
+<h3 id="descente-main">Quatrième façon : en fusée, comme le fait la physique</h3>
+<p>Ici, le moteur ne pousse que dans l’axe du nez. Pour freiner, il faut donc se dresser sur les tuyères, descendre debout, puis se coucher sur ses pieds dans les derniers mètres. Entraînez-vous sur la Lune, au niveau <b>Réaliste</b>.</p>
+<g-schema legende="La descente en fusée. Pendant la bascule, le moteur est coupé : les petits propulseurs ralentissent la chute sans l’arrêter." alt="Trois positions du Lander : debout sur ses moteurs, nez vers le ciel ; en train de basculer vers 8 mètres ; à plat au contact du sol">
+<svg viewBox="0 0 900 340">
+<path class="tr" d="M20 290H880"/>
+<g transform="translate(150 130) rotate(-90)"><path class="tv" fill="none" d="M-70 0L-55 -22H50L78 0L50 22H-55Z"/><path class="tv" d="M-40 22V44M40 22V44"/><path d="M-72 0L-112 -13V13Z" fill="var(--c-moteur)"/></g>
+<text class="v" x="215" y="104" font-size="17">1 · Debout</text><text class="g" x="215" y="126" font-size="15">nez au ciel, moteur dosé</text><text class="g" x="215" y="146" font-size="15">10, puis 4, puis 2 m/s</text>
+<g transform="translate(480 200) rotate(-45)"><path class="tv" fill="none" d="M-70 0L-55 -22H50L78 0L50 22H-55Z"/><path class="tv" d="M-40 22V44M40 22V44"/></g>
+<text class="v" x="470" y="50" font-size="17">2 · La bascule, vers 8 m</text><text class="g" x="470" y="72" font-size="15">moteur coupé, nez vers l’avant</text><text class="g" x="470" y="92" font-size="15">petits propulseurs vers le haut</text>
+<g transform="translate(770 246)"><path class="tv" fill="none" d="M-70 0L-55 -22H50L78 0L50 22H-55Z"/><path class="tv" d="M-40 22V44M40 22V44"/></g>
+<text class="v" x="770" y="205" text-anchor="middle" font-size="17">3 · À plat, moins de 3 m/s</text>
+<path d="M255 215Q330 250 385 222" fill="none" stroke="var(--c-vol)" stroke-width="2.5" stroke-dasharray="7 6"/><path d="M560 230Q620 262 680 250" fill="none" stroke="var(--c-vol)" stroke-width="2.5" stroke-dasharray="7 6"/>
+</svg>
+</g-schema>
+<g-etapes>
+<li><h4>Tuer la vitesse latérale</h4><p>Encore haut, engagez <k do="hold:retrograde">Digit2</k> et freinez. Coupez avec <k do="throttleCut">KeyX</k> quand la vitesse latérale passe sous 2 m/s.</p><voir>AV · LAT proche de zéro.</voir></li>
+<li><h4>Se dresser</h4><p>Engagez <k do="hold:radialOut">Digit3</k> : le nez va vers le ciel et y reste. Activez les commandes fines, <k do="precision">CapsLock</k>.</p><voir>La boule d’attitude montre tout le bleu.</voir></li>
+<li><h4>Trouver la poussée d’équilibre</h4><p>Réglez la manette vers 11 % sur la Lune pour tenir une vitesse constante. Un peu moins, vous accélérez vers le bas ; un peu plus, vous freinez. Corrigez par petites touches et attendez l’effet.</p><voir>La vitesse verticale ne change presque plus.</voir></li>
+<li><h4>Descendre par paliers</h4><p>10 m/s au plus jusqu’à 150 m, 4 m/s jusqu’à 50 m, 2,5 m/s ensuite. Arrêtez-vous presque vers 8 m.</p><voir>H proche de 8 m, V/S proche de −0,5 m/s.</voir></li>
+<li><h4>Se coucher</h4><p>Relâchez le maintien avec <k do="hold:radialOut">Digit3</k>, coupez avec <k do="throttleCut">KeyX</k>, puis tenez ensemble <k do="held:pitchDown">KeyW</k> pour baisser le nez et <k do="held:rcsUp">KeyK</k> pour pousser vers le haut du vaisseau. Lâchez <k do="held:pitchDown">KeyW</k> un peu avant l’horizontale, gardez <k do="held:rcsUp">KeyK</k>.</p><voir>Le Lander arrive à plat, à moins de 3 m/s.</voir></li>
+</g-etapes>
+<p>Volée ainsi dans le code du jeu, la bascule commencée à 7 m a donné un toucher à 2,8 m/s, avec 2 m/s de dérive : posé, sans marge. Commencez plus haut et vous dépasserez 3 m/s. Sur Mars ou sur Terre, les petits propulseurs ne compensent pas assez le poids : ne tentez pas cette bascule, revenez à l’ordinateur de vol.</p>
+<g-note type="astuce" titre="Les très petits mondes"><p>Les propulseurs RCS donnent 1,18 m/s². Là où la gravité est plus faible (Encelade, Cérès, Pluton, Triton, Charon…), ils suffisent à tenir le Lander en l’air. Restez à plat, sans moteur principal, et réglez la chute avec <k do="held:rcsUp">KeyK</k> et <k do="held:rcsDown">KeyI</k>. Lâchez tout au contact.</p></g-note>
+
+<h3 id="descente-tardif">L’allumage tardif</h3>
+<p>Plus vous freinez tard, moins vous payez de poids à soutenir, donc moins de Δv. Le défi <b>Le hoverslam</b> vous lâche à 2 km au-dessus de la Lune, moteur coupé. Calcul à pleine poussée : la chute dure environ 47 secondes, atteint 76 m/s, et le moteur doit s’allumer vers 220 m.</p>
+<ol>
+<li>Dressez-vous dès le début avec <k do="hold:radialOut">Digit3</k>. Le Lander met plusieurs secondes à tourner.</li>
+<li>Surveillez <b>POUSSÉE DANS … s</b>. Gardez une ou deux secondes de marge.</li>
+<li><k do="throttleFull">KeyZ</k>, puis réduisez dès que la vitesse descend sous 20 m/s.</li>
+<li>Finissez par la bascule décrite plus haut.</li>
+</ol>
+<g-note type="danger"><p>À cette vitesse, la protection du sol engage le stationnaire avant votre allumage. Pour tenter ce défi, désactivez <b>Protections automatiques</b> dans les réglages des engins spatiaux, en restant au niveau Réaliste. Remettez-la ensuite.</p></g-note>
+
+<h3 id="descente-air">Descendre dans une atmosphère</h3>
+<p>L’air freine gratuitement, mais il chauffe et il pousse. Avec le Lander, la rentrée se fait <b>ventre en avant</b>, le nez relevé à environ 65° de la trajectoire. Seul le ventre porte le bouclier.</p>
+<g-fig src="img/lander/rentree.avif" alt="Le Lander en rentrée au-dessus de la Terre, le ventre face à l’écoulement">La rentrée automatique : le ventre face à l’air, le gaz chauffé autour du bouclier.</g-fig>
+<table>
+<thead><tr><th>Limite</th><th>Valeur</th><th>L’alerte</th><th>Ce qui aide</th></tr></thead>
+<tbody>
+<tr><td>Bouclier du ventre</td><td>2 300 K</td><td>BOUCLIER THERMIQUE, dès 85 %</td><td>rester plus haut, garder le ventre face à l’air</td></tr>
+<tr><td>Reste de la coque</td><td>1 000 K</td><td>COQUE, dès 80 %</td><td>remettre le bouclier devant</td></tr>
+<tr><td>Charge</td><td>6 g plus d’un quart de seconde</td><td>CHARGE, dès 75 %</td><td>plonger moins raide</td></tr>
+<tr><td>Pression extérieure</td><td>140 bar, moins si la coque est chaude</td><td>PRESSION, dès 80 %</td><td>remonter</td></tr>
+</tbody>
+</table>
+<p>La bonne méthode est l’autopilote de rentrée, <k do="auto:entry">S-KeyG</k> :</p>
+<ol>
+<li>Dans l’ordinateur de vol, onglet <b>ATTERRIR</b>, choisissez un site.</li>
+<li>Engagez <k do="auto:entry">S-KeyG</k>. Le Lander ne corrige que 30 km de côté : il attend une orbite qui passe assez près, parfois plusieurs heures de vol, que le jeu accélère. Il peut ajouter une petite poussée hors du plan pour y arriver.</li>
+<li>La poussée de désorbitation se fait seule. Dans l’air, le temps est limité à ×4.</li>
+<li>Vers Mach 1,4, ou plus tôt si la hauteur manque, les moteurs prennent le relais : « les moteurs posent le Lander ». C’est de nouveau l’atterrissage automatique, vers le même site.</li>
+</ol>
+<p>Sur <b>Mars</b>, l’air est si mince qu’il ne ralentit pas assez : le relais des moteurs vient tôt et vite. Sur <b>Titan</b>, l’air épais et la faible gravité rendent la descente très lente. Sur <b>Terre</b>, il faut soutenir presque tout le poids : freinez haut, ne vous laissez pas tomber bas.</p>
+<g-note type="attention"><p>Le vent existe aussi pour le Lander. En stationnaire, l’autopilote le compense. À la main en mode fusée, il vous pousse de côté : surveillez AV · LAT jusqu’au contact.</p></g-note>
+</section>
+
+<section id="automatismes" court="Automatismes">
+<h2>Les automatismes : qui vole quoi, et comment reprendre la main</h2>
+<p class="chapo">Un maintien pointe le nez. Un autopilote pousse aussi. Une protection n’agit que pour éviter un accident. Une seule touche les relâche : <k do="stopFlight">Backspace</k>.</p>
+
+<h3 id="auto-table">Quel automatisme pour quoi</h3>
+<table>
+<thead><tr><th>Je veux…</th><th>J’engage</th><th>Il s’arrête quand</th></tr></thead>
+<tbody>
+<tr><td>rester en l’air au-dessus d’un point</td><td><b>Stationnaire</b> <k do="auto:hover">Digit8</k></td><td>vous le coupez</td></tr>
+<tr><td>me poser ici, ou sur un site</td><td><b>Descente et atterrissage</b> <k do="auto:land">F7</k></td><td>le sol est touché</td></tr>
+<tr><td>rejoindre une orbite depuis le sol</td><td><b>Décoller vers l’orbite</b> <k do="auto:takeoff">KeyU</k></td><td>l’orbite est circulaire</td></tr>
+<tr><td>rentrer d’orbite jusqu’à un site</td><td><b>Rentrée</b> <k do="auto:entry">S-KeyG</k></td><td>les moteurs prennent le relais, puis le sol</td></tr>
+<tr><td>arrondir mon orbite</td><td><b>Circulariser</b> <k do="auto:circularize">Digit9</k></td><td>moins de 0,2 m/s d’écart</td></tr>
+<tr><td>voler les poussées de mon plan</td><td><b>Exécuter le nœud</b> (roue ou ordinateur de vol)</td><td>la dernière poussée est faite, ou il enchaîne la suite prévue</td></tr>
+<tr><td>aller près de la cible</td><td><b>Approche</b> <k do="auto:approach">Digit0</k></td><td>il devient orbite ou stationnaire</td></tr>
+<tr><td>tourner autour de la cible</td><td><b>Orbiter la cible</b> <k do="auto:orbit">S-Digit0</k></td><td>vous le coupez</td></tr>
+<tr><td>m’amarrer</td><td><b>Rendez-vous et amarrage</b> <k do="auto:dock">KeyB</k></td><td>les crochets prennent</td></tr>
+<tr><td>rester immobile près d’un vaisseau</td><td><b>Maintien à poste</b> <k do="spaceSystem:keep">S-Digit8</k></td><td>vous le coupez, ou au-delà de 10 km</td></tr>
+</tbody>
+</table>
+
+<h3 id="auto-engager">Engager, lire, couper</h3>
+<ul>
+<li><b>La même touche engage et coupe.</b> Couper un autopilote met aussi la manette à zéro : près du sol, sachez ce que vous ferez de la seconde suivante.</li>
+<li><b>Trois chemins</b> mènent aux mêmes ordres : la touche, la roue (<b>Autopilotes</b>), la couronne de boutons autour de la boule d’attitude. Un bouton grisé dit pourquoi au survol.</li>
+<li><b>La carte de l’autopilote</b>, près de la boule, donne ce qu’il fait, ses chiffres et ce qu’il prévoit : « toucher dans ~3 min 31 s, à ~0,8 m/s ». Un chiffre passe en ambre quand il s’écarte, en rouge avec ⚠ quand il est loin.</li>
+<li><b>Une étiquette AUTO ou ASSISTÉ</b> sur cette carte dit qui vole. <k do="assist">S-F4</k> bascule tous les autopilotes d’un coup.</li>
+<li><b>Le manche pendant un autopilote</b> : la manette et les petits propulseurs sont ignorés. Un coup de manche tourne le nez un instant, puis l’autopilote le reprend. Pendant l’atterrissage, il déplace le point.</li>
+</ul>
+
+<h3 id="auto-stationnaire">Le stationnaire</h3>
+<p>Près d’un sol, <k do="auto:hover">Digit8</k> tient le Lander à plat au-dessus d’un point du terrain, et suit la rotation du monde. Loin d’un sol, il tient une place fixe par rapport au corps. Il coûte la gravité entière à chaque seconde : 1,6 m/s de Δv par seconde sur la Lune, 9,8 sur Terre.</p>
+<g-note type="attention" titre="Il se souvient de son point"><p>Dans la version actuelle, le stationnaire garde en mémoire le premier point où vous l’avez engagé. Si vous le coupez, vous déplacez, puis l’engagez à nouveau, il ramène le vaisseau au point d’avant, même plus haut. La protection du sol et la récupération, qui l’utilisent, font de même. Pour qu’il prenne la place actuelle, engagez <k do="auto:land">F7</k> un instant, puis <k do="auto:hover">Digit8</k>.</p></g-note>
+
+<h3 id="auto-poste">Le maintien à poste</h3>
+<p>À moins de 5 km de l’ISS ou d’un vaisseau, <k do="spaceSystem:keep">S-Digit8</k> tient votre place par rapport à lui avec les seuls petits propulseurs. Il rejoint son point à 1 m/s au plus. Le nez reste à vous : profitez-en pour vous aligner. Amarré, la même touche désamarre, recule de 30 m, puis tient.</p>
+
+<h3 id="auto-protections">Les protections</h3>
+<p>Elles sont armées en Assisté et en Débutant, et en Réaliste tant que <b>Protections automatiques</b> reste activé. Elles ne prennent jamais la main sur un autopilote, ni au sol, ni amarré.</p>
+<table>
+<thead><tr><th>Protection</th><th>Ce qui la déclenche</th><th>Ce qu’elle fait</th></tr></thead>
+<tbody>
+<tr><td><b>Le sol</b></td><td>la chute ne pourrait bientôt plus être arrêtée par 90 % de la poussée, 2 s de réaction et 20 m de marge comprises</td><td>engage le stationnaire</td></tr>
+<tr><td><b>La sphère d’exclusion</b></td><td>à moins de 200 m d’un vaisseau, un rapprochement deux fois plus rapide que la limite : 0,05 m/s plus 0,5 % de la distance</td><td>engage le maintien à poste</td></tr>
+</tbody>
+</table>
+<p>Une approche lente dans l’axe d’un port n’est jamais interrompue. Pour reprendre la main après une protection, coupez l’autopilote qu’elle a engagé avec sa touche, ou avec <k do="stopFlight">Backspace</k>, une fois la vitesse calmée.</p>
+
+<h3 id="auto-ordinateur">L’ordinateur de vol et ses quatre onglets</h3>
+<p><k do="map">'m</k> ouvre la carte en plein écran ; l’ordinateur de vol est à gauche, son <b>ANALYSE</b> à droite. <k do="missions">KeyO</k> ouvre directement l’onglet MISSION. Chaque opération suit le même ordre : réglez, <b>PLANIFIER</b>, regardez le trajet violet sur la carte et la dépense, puis <b>EXÉCUTER</b>, <b>AU PLAN</b> ou <b>ABANDONNER</b>.</p>
+<g-planche src="img/lander/ordinateur-atterrir.avif" alt="L’ordinateur de vol ouvert à l’onglet ATTERRIR autour de la Lune, la carte au centre" legende="L’onglet ATTERRIR depuis une orbite lunaire de 50 km.">
+<p-t at="50,50" nom="À placer">En attente de l’image.</p-t>
+</g-planche>
+<table>
+<thead><tr><th>Onglet</th><th>Ce qu’il contient</th><th>Avec le Lander</th></tr></thead>
+<tbody>
+<tr><td><b>ORBITE</b></td><td>Mise en orbite, Circulariser, Apoapside, Périapside, Transfert de Hohmann, Inclinaison, Orbite résonante</td><td>Au sol, <b>Mise en orbite</b> fixe la hauteur et l’inclinaison du décollage, puis <b>LANCER</b>.</td></tr>
+<tr><td><b>CIBLE</b></td><td>Approcher, maintien de position, aligner les plans, rendez-vous, interception, égaliser les vitesses, affiner l’approche</td><td>Rejoindre l’Endurance ou l’ISS depuis une autre orbite.</td></tr>
+<tr><td><b>ATTERRIR</b></td><td>Les sites, leurs prochains passages, aligner l’orbite sur un site, désorbitation, atterrir ici</td><td>La clé d’un poser précis : voir ci-dessous.</td></tr>
+<tr><td><b>MISSION</b></td><td>Une destination, l’arrivée en orbite, en survol ou en retour libre, la hauteur</td><td>Aller d’un monde à l’autre.</td></tr>
+</tbody>
+</table>
+<p><b>Se poser sur un site depuis l’orbite.</b> Dans <b>ATTERRIR</b>, chaque site affiche « passage dans … » s’il est à portée, ou « hors de portée ». Choisissez-le. S’il est hors de portée, <b>Aligner l’orbite sur le site</b> calcule la poussée qui fait passer l’orbite au-dessus. Engagez ensuite <b>Désorbitation, rentrée et atterrissage</b> : sur un monde sans air, le vaisseau passe tout de suite à la descente motorisée vers ce site.</p>
+<g-note type="jeu"><p>La Lune n’a que deux sites enregistrés : la base de la Tranquillité et le bord du cratère Shackleton. Pour un autre endroit, faites passer l’orbite au-dessus avec <b>Placer le vaisseau</b>, ou descendez puis déplacez le point.</p></g-note>
+
+<h3 id="auto-carte">La carte 3D</h3>
+<p>La même touche <k do="map">'m</k> montre votre orbite en vraie grandeur. Glissez pour tourner, clic droit pour déplacer, molette pour zoomer. Un clic sur un corps le prend pour cible, un double-clic le centre. Un clic sur votre trajectoire y pose une poussée : tirez ses poignées pour la régler. Sous la carte, une bande rappelle l’altitude, la vitesse, Pe, Ap et les autopilotes.</p>
+<g-fig src="img/lander/carte.avif" alt="La carte 3D autour de la Lune, l’ordinateur de vol à l’onglet ORBITE et l’analyse de l’orbite">La carte et l’onglet ORBITE. Les lignes cyan sont votre chute libre, les lignes orange le trajet du plan.</g-fig>
+<p>Les autres pages de la tablette, à gauche, sont Vaisseau, Systèmes, Télémétrie, Cartes, Caméra, Ciel et Journal.</p>
+
+<h3 id="auto-tars">TARS, Crew et l’ordinateur Linux</h3>
+<p>TARS utilise les mêmes autopilotes que vous : « pose-nous à Shackleton », « tiens le stationnaire », « mets-nous sur une orbite de 100 km ». Sur une tablette reliée à la partie, Crew ouvre pour le Lander une vue <b>Descente</b> et une vue <b>Sol</b> où un équipier peut toucher le terrain pour déplacer votre point d’atterrissage. L’ordinateur de bord Linux peut lui aussi donner des ordres. <k do="stopFlight">Backspace</k> coupe les ordres de tous : l’ordinateur Linux n’en donnera plus avant que vous repreniez son terminal.</p>
+</section>
+
+<section id="procedures" court="Procédures">
+<h2>Les procédures, dans l’ordre d’un vol</h2>
+<p class="chapo">Cochez les lignes en volant : la page les garde. Les listes suivent un aller-retour complet, de l’orbite au sol puis à l’amarrage.</p>
+
+<g-liste id="avant-descente" titre="Avant la descente" quand="En orbite, moteur coupé">
+<l r="ASSISTÉ ou RÉALISTE">Niveau d’assistance <pq>Roue, Vaisseau, Assistance. Les protections du sol doivent être armées.</pq></l>
+<l r="ROTATION">Mode RCS <k do="spaceSystem:rcsMode">S-Digit9</k><pq>La puce RCS TRANSL. doit être éteinte, sinon la manette fera glisser le vaisseau.</pq></l>
+<l r="CHOISI, ÉCLAIRÉ">Site d’atterrissage <pq>Onglet ATTERRIR. Un site dans la nuit ne vous montrera ni pente ni rocher.</pq></l>
+<l r="PASSAGE À PORTÉE">Orbite au-dessus du site <pq>Sinon : Aligner l’orbite sur le site.</pq></l>
+<l r="AUTO">Autopilote AUTO ou ASSISTÉ <k do="assist">S-F4</k></l>
+<l r="AUCUNE">Alarme en cours <k do="ack">Enter</k><pq>Une panne se règle en orbite, pas à 500 m du sol.</pq></l>
+</g-liste>
+
+<g-liste id="descente-lune" titre="Descente et atterrissage" quand="Du freinage au contact">
+<l r="ENGAGÉ">Atterrissage <k do="auto:land">F7</k><pq>Ou Désorbitation, rentrée et atterrissage pour un site.</pq></l>
+<l r="ALT · VEL">Radar d’atterrissage, sous 7,5 km <pq>Ligne LR du panneau DESCENTE. Avant, elle dit PAS D’ACCROCHE · NAV.</pq></l>
+<l r="VERT PUIS CHOISI">Point visé, entre 3 et 1 km <pq>Regardez le sol, déplacez la croix vers une zone plate.</pq></l>
+<l r="PLUS DE 60 s">Secondes de stationnaire</l>
+<l r="MOINS DE 1 m/s">Dérive sous 30 m <pq>AV · LAT. Au-delà de 2 m/s sous 50 m, la ligne passe en ambre.</pq></l>
+<l r="MOINS DE 3 m/s">Vitesse verticale au contact</l>
+<l r="COUPÉ">Moteur au contact <k do="throttleCut">KeyX</k><pq>L’autopilote le fait seul.</pq></l>
+</g-liste>
+
+<h3 id="proc-interrompre">Interrompre une descente</h3>
+<p>Remonter est toujours permis, tant que vous avez la hauteur pour arrêter la chute.</p>
+<ol>
+<li><k do="auto:hover">Digit8</k> : la chute s’arrête. C’est votre premier geste.</li>
+<li>Attendez que la vitesse verticale passe près de zéro. Regardez, réfléchissez, choisissez un autre endroit.</li>
+<li>Pour repartir en orbite : <k do="auto:takeoff">KeyU</k>, même en l’air.</li>
+</ol>
+
+<g-liste id="au-sol" titre="Au sol" quand="Dès l’arrêt">
+<l r="POSÉ">Indication à l’écran <pq>Il faut moteur à zéro, plus aucun glissement, tous les pieds en contact.</pq></l>
+<l r="LU">Compte rendu <pq>Il reste vingt secondes ; le journal en garde une ligne.</pq></l>
+<l r="F5">Sauvegarde rapide <k do="quickSave">F5</k></l>
+<l r="À PIED">Sortie <k do="leaveShip">S-KeyK</k></l>
+</g-liste>
+
+<h3 id="proc-pied">Descendre à pied et rembarquer</h3>
+<p>Une fois posé et arrêté, <k do="leaveShip">S-KeyK</k> vous met au sol à treize mètres environ de l’axe du vaisseau, au point d’accès. L’écran indique la direction du vaisseau. Marchez avec <k>KeyW</k> <k>KeyA</k> <k>KeyS</k> <k>KeyD</k>, courez avec <k>ShiftLeft</k>, sautez avec <k do="characterJump">Space</k>. L’altitude affichée est comptée au-dessus de la mer sur Terre.</p>
+<g-fig src="img/lander/a-pied.avif" alt="L’astronaute sur le sol lunaire, le Lander posé derrière lui">À pied près du Lander. Le vaisseau reste où il est, prêt à repartir.</g-fig>
+<p>Pour rembarquer, revenez à moins de <b>trois mètres</b> du point d’accès et appuyez sur <k do="leaveShip">S-KeyK</k>. Si le jeu répond « Approchez-vous de l’accès du vaisseau (3 m) », longez le flanc du Lander : l’accès existe des deux côtés.</p>
+
+<h3 id="proc-decollage">Décoller et revenir en orbite</h3>
+<g-liste id="avant-decollage" titre="Avant le décollage" quand="Remonté à bord">
+<l r="RÉGLÉE">Orbite demandée <pq>Onglet ORBITE, Mise en orbite : hauteur, inclinaison ou plein est. Sans réglage, l’autopilote vise une orbite très basse : environ 52 km sur la Lune.</pq></l>
+<l r="ALLUMÉ">SAS <k do="sas">KeyT</k></l>
+<l r="LIBRE">Ciel au-dessus du vaisseau</l>
+<l r="ENGAGÉ">Décollage <k do="auto:takeoff">KeyU</k></l>
+</g-liste>
+<g-schema legende="Le décollage automatique du Lander : vertical et à plat, puis couché vers l’horizon. La vitesse d’orbite se gagne à l’horizontale." alt="Profil de montée : départ vertical jusqu’à deux cents mètres, bascule du nez, montée en courbe vers l’est, coupure du moteur puis circularisation à cent kilomètres">
+<svg viewBox="0 0 900 330">
+<path class="tr" d="M20 295Q450 275 880 300"/>
+<path d="M90 288V215" stroke="var(--c-moteur)" stroke-width="4"/>
+<path d="M90 215Q100 120 330 82T700 56" fill="none" stroke="var(--c-moteur)" stroke-width="4"/>
+<path d="M700 56Q790 50 870 56" fill="none" stroke="var(--c-vol)" stroke-width="3" stroke-dasharray="9 7"/>
+<circle cx="90" cy="215" r="7" fill="var(--vif)"/><circle cx="700" cy="56" r="8" fill="var(--vif)"/>
+<text class="v" x="112" y="262" font-size="17">1 · Vertical, à plat</text><text class="g" x="112" y="282" font-size="15">4 m/s, puis jusqu’à 40 m/s</text>
+<text class="v" x="112" y="200" font-size="17">2 · 200 m : le nez bascule vers la poussée</text>
+<text class="v" x="350" y="122" font-size="17">3 · La vitesse horizontale monte</text><text class="g" x="350" y="144" font-size="15">1 680 m/s au ras de la Lune, 7,9 km/s au ras de la Terre</text>
+<text class="v" x="700" y="34" font-size="17" text-anchor="middle">4 · Coupure, puis cercle</text>
+</svg>
+</g-schema>
+<p>Mesuré en jeu depuis Tranquillité, avec 100 km demandés : dix mètres de haut en 3 s, une orbite à 100,0 km et 20 sur 20 au compte rendu.</p>
+<h4>À la main, comme Apollo</h4>
+<ol>
+<li>Soulevez-vous avec <k do="auto:takeoff">KeyU</k>, puis coupez-le avec la même touche vers 150 m. Posé, le Lander ne peut pas tourner son nez vers le ciel : ses pieds l’en empêchent. Il faut d’abord quitter le sol.</li>
+<li>Engagez aussitôt <k do="hold:radialOut">Digit3</k> et <k do="throttleFull">KeyZ</k> : le nez monte, le moteur vous porte.</li>
+<li>Vers 500 m, relâchez le maintien et penchez le nez vers l’est, de plus en plus près de l’horizon. Sur un monde sans air, il n’y a rien à traverser : ne montez pas droit plus longtemps que nécessaire pour passer le relief.</li>
+<li>Surveillez <b>Ap</b>. Quand elle atteint la hauteur voulue, coupez avec <k do="throttleCut">KeyX</k>.</li>
+<li>Appuyez sur <k do="auto:circularize">Digit9</k> : l’autopilote attend le point haut et y arrondit l’orbite.</li>
+</ol>
+<g-note type="reel"><p>Les modules d’Apollo montaient droit une dizaine de secondes, puis se penchaient vers une orbite très basse où le vaisseau mère les attendait. Le vrai module laissait son étage de descente au sol. Le Lander du jeu repart entier.</p></g-note>
+
+<h3 id="proc-rendezvous">Rendez-vous et amarrage</h3>
+<p>Le port du Lander est sur son <b>dos</b>, au milieu du vaisseau. On s’amarre donc le toit en avant, pas par le nez. Tout le reste en découle : la bonne vue est la caméra d’écoutille, qui regarde vers le haut du vaisseau.</p>
+<p>Prenez la cible avec <k do="target">Tab</k> (appui bref), puis appuyez sur <k do="auto:dock">KeyB</k>. À plus de 3 km, le vaisseau planifie et vole tout le rendez-vous, puis enchaîne l’amarrage. Plus près, il s’amarre directement. Les ports possibles sont les deux ports avant et supérieur de l’ISS, et les deux bouts du moyeu de l’Endurance.</p>
+<g-schema legende="L’approche automatique d’un port. Le Lander présente son dos ; ses petits propulseurs font tout le travail." alt="Couloir d’amarrage vu de côté : point d’attente à 220 mètres, second à 20 mètres, pause à 10 mètres, capture">
+<svg viewBox="0 0 900 270">
+<path class="tr" d="M60 130H800" stroke-dasharray="8 7"/>
+<path d="M790 130L60 40V220Z" fill="var(--c-vol)" opacity=".1"/>
+<rect x="800" y="60" width="60" height="140" rx="8" fill="none" class="tv"/><path class="tv" d="M790 112H800M790 148H800M790 112V148"/>
+<g transform="translate(150 130) rotate(90)"><path class="tv" fill="none" d="M-45 0L-36 -15H34L50 0L34 15H-36Z"/><path class="tv" d="M-14 -15V-22H14V-15"/></g>
+<circle cx="260" cy="130" r="7" fill="var(--vif)"/><circle cx="560" cy="130" r="7" fill="var(--vif)"/><circle cx="670" cy="130" r="7" fill="var(--vif)"/>
+<text class="v" x="260" y="98" text-anchor="middle" font-size="17">220 m</text><text class="g" x="260" y="166" text-anchor="middle" font-size="15">pause 30 s</text>
+<text class="v" x="560" y="98" text-anchor="middle" font-size="17">20 m</text><text class="g" x="560" y="166" text-anchor="middle" font-size="15">pause 20 s</text>
+<text class="v" x="670" y="98" text-anchor="middle" font-size="17">10 m</text><text class="g" x="670" y="166" text-anchor="middle" font-size="15">alignement</text>
+<text class="v" x="830" y="226" text-anchor="middle" font-size="17">port</text><text class="g" x="150" y="206" text-anchor="middle" font-size="15">le dos vers le port</text>
+<text class="g" x="430" y="252" text-anchor="middle" font-size="16">dans l’axe, 3 m/s au plus, puis de moins en moins vite : 8 cm/s au contact</text>
+</svg>
+</g-schema>
+<g-planche src="img/lander/amarrage.avif" alt="La vue d’amarrage du Lander : le port de la station dans l’axe de l’écoutille, le guide et la carte d’amarrage" legende="La caméra d’écoutille du Lander, vers le haut du vaisseau, pendant l’approche automatique.">
+<p-t at="50,50" nom="À placer">En attente de l’image.</p-t>
+</g-planche>
+<h4>À la main</h4>
+<g-etapes>
+<li><h4>S’arrêter à distance</h4><p>Vers 60 m dans l’axe du port, engagez <k do="spaceSystem:keep">S-Digit8</k>.</p><voir>Dérive proche de zéro.</voir></li>
+<li><h4>Prendre la bonne vue</h4><p><k do="mount">KeyV</k> jusqu’à la vue <b>Amarrage</b>, la caméra d’écoutille. Activez <k do="precision">CapsLock</k> et, si vous le voulez, <k do="spaceSystem:rcsMode">S-Digit9</k>.</p><voir>Une croix, l’axe de votre port ; un cercle, le port visé.</voir></li>
+<li><h4>Aligner</h4><p>Tournez jusqu’à mettre le cercle sur la croix. Il est ambre sous 5°, vert sous 1°.</p><voir>Le cercle est vert et ne bouge plus.</voir></li>
+<li><h4>Entrer</h4><p>Coupez le maintien à poste. Poussez <k do="held:rcsUp">KeyK</k> : le haut du vaisseau est l’avant du port. Approchez à la limite indiquée, puis à 0,1 m/s sur les dix derniers mètres. Corrigez les écarts dès qu’ils naissent.</p><voir>Distance et écart latéral diminuent ensemble.</voir></li>
+</g-etapes>
+<table>
+<thead><tr><th>Au contact</th><th>Il faut</th></tr></thead>
+<tbody>
+<tr><td>Écart latéral</td><td>moins de 0,3 m</td></tr>
+<tr><td>Angle entre les ports</td><td>moins de 10°</td></tr>
+<tr><td>Vitesse</td><td>moins de 0,5 m/s</td></tr>
+<tr><td>Rotation relative</td><td>moins de 3°/s</td></tr>
+</tbody>
+</table>
+<p>Si l’un manque, le Lander rebondit doucement et le message nomme le coupable. Amarré à un vaisseau de la flotte, vous pouvez <b>Faire le plein</b> depuis la roue, <b>Amarrage</b>. Toute poussée, moteur ou petits propulseurs, désamarre : ne touchez pas à la manette par distraction.</p>
+<g-fig src="img/lander/amarre.avif" alt="Le Lander amarré par son port dorsal à la Station spatiale internationale">Le Lander amarré à l’ISS par son port dorsal.</g-fig>
+</section>
+
+<section id="mondes" court="Les mondes">
+<h2>Où se poser : la Lune, Mars, les lunes, les mondes de Gargantua</h2>
+<p class="chapo">Le jeu laisse le Lander se poser sur tous les mondes solides. La gravité, l’air et la rotation changent tout. Ce tableau vous dit à quoi vous attendre avant d’y aller.</p>
+<p>La colonne <b>Marge</b> est le rapport entre la poussée et le poids au niveau du sol, réservoirs pleins. À 1, le Lander tient à peine. À 4, il est vif. Au-dessus de 10, la moindre poussée le renvoie en l’air : passez aux commandes fines.</p>
+<table>
+<thead><tr><th>Monde</th><th>Gravité</th><th>Air</th><th>Marge</th><th>Orbite rasante</th><th>Conseil</th></tr></thead>
+<tbody>
+<tr><td><b>Lune</b></td><td>1,62 m/s²</td><td>non</td><td>9</td><td>1 680 m/s</td><td>Le terrain d’école. Vérifiez l’heure du Soleil.</td></tr>
+<tr><td><b>Mars</b></td><td>3,7</td><td>très mince</td><td>4</td><td>3 560 m/s</td><td>Rentrée courte, relais des moteurs tôt. Trois sites : Jezero, Gale, Utopia Planitia.</td></tr>
+<tr><td><b>Mercure</b></td><td>3,7</td><td>non</td><td>4</td><td>3 010 m/s</td><td>Comme Mars, sans air : tout au moteur.</td></tr>
+<tr><td><b>Terre</b></td><td>9,8</td><td>épais</td><td>1,3</td><td>7 900 m/s</td><td>Peu de réserve. Freinez haut, évitez toute chute sous 1 km.</td></tr>
+<tr><td><b>Titan</b></td><td>1,35</td><td>épais</td><td>≈ 8</td><td>1 870 m/s</td><td>Descente lente et confortable. Site : Huygens.</td></tr>
+<tr><td><b>Io, Europe, Ganymède, Callisto</b></td><td>1,2 à 1,8</td><td>non</td><td>8 à 12</td><td>1 430 à 1 940 m/s</td><td>Comme la Lune.</td></tr>
+<tr><td><b>Triton, Pluton</b></td><td>0,78 ; 0,62</td><td>non simulé</td><td>19 ; 24</td><td>1 030 ; 860 m/s</td><td>Les petits propulseurs suffisent à tenir.</td></tr>
+<tr><td><b>Rhéa, Dioné, Japet, Téthys, Charon, Cérès</b></td><td>0,15 à 0,29</td><td>non</td><td>50 à 100</td><td>280 à 450 m/s</td><td>Commandes fines, petits propulseurs seulement près du sol.</td></tr>
+<tr><td><b>Encelade, Mimas</b></td><td>0,11 ; 0,06</td><td>non</td><td>130 ; 230</td><td>170 ; 110 m/s</td><td>On y tombe très lentement. Soyez patient.</td></tr>
+<tr><td><b>Phobos, Deimos</b></td><td>moins de 0,01</td><td>non</td><td>plus de 2 000</td><td>8 ; 4 m/s</td><td>Traitez-les comme un amarrage. Un coup de moteur vous libère pour de bon.</td></tr>
+<tr><td><b>Vénus</b></td><td>8,9</td><td>92 bar</td><td><b>0</b></td><td>7 330 m/s</td><td>N’y descendez pas : le moteur ne pousse plus sous cet air. L’autopilote refuse.</td></tr>
+</tbody>
+</table>
+<g-rang>
+<g-fig src="img/lander/mars.avif" alt="Le Lander posé dans le cratère Jezero, sur Mars">Posé à Jezero, sur Mars.</g-fig>
+<g-fig src="img/lander/terre.avif" alt="Le Lander en vol stationnaire au-dessus d’une vallée des Alpes">En stationnaire au-dessus des Alpes : ici, le moteur donne presque tout ce qu’il a.</g-fig>
+</g-rang>
+<p>Pourquoi la marge s’effondre dans l’air dense : la pression extérieure freine l’échappement des tuyères. Le Lander garde 85 % de sa poussée au niveau de la mer. À un peu moins de sept fois cette pression, il ne lui reste rien.</p>
+<p>Jupiter, Saturne, Uranus et Neptune n’ont pas de sol. Dans les nuages de Jupiter et de Saturne, le panneau <b>AIR</b> donne la pression, la température et la part de la limite de la coque. Sur Jupiter, la gravité dépasse la poussée du Lander : il ne s’y tient pas en l’air, réservoirs pleins.</p>
+
+<h3 id="mondes-gargantua">De l’autre côté du trou de ver</h3>
+<table>
+<thead><tr><th>Monde</th><th>Gravité</th><th>Marge</th><th>Ce qu’il faut savoir</th></tr></thead>
+<tbody>
+<tr><td><b>Mann</b></td><td>1 g</td><td>≈ 1,4</td><td>Ses nuages sont de glace. En heurter un, vers 2 km de haut, détruit le vaisseau : descendez là où le ciel est dégagé.</td></tr>
+<tr><td><b>Edmunds</b></td><td>1 g</td><td>≈ 1,3</td><td>Un sol ferme, des plaines : le plus accueillant. Le camp de Brand est dans la liste des sites.</td></tr>
+<tr><td><b>Miller</b></td><td>1,3 g</td><td><b>≈ 1</b></td><td>Trop lourde pour le Lander plein au ras de la mer. L’autopilote refuse sous une marge de 1,05. Prenez le Ranger. Une vague géante emporte ce qui flotte.</td></tr>
+</tbody>
+</table>
+<p>Autour de Gargantua, la descente automatique est plus simple : droit vers le bas, 1,5 m/s au contact, sans désignateur du point. Placez-vous d’abord au-dessus du bon terrain. Près du trou noir, chaque minute à bord en vaut bien davantage sur Terre : le HUD affiche ce rapport.</p>
+<g-fig src="img/lander/mann.avif" alt="Le Lander posé sur la glace de Mann">Posé sur la glace de Mann.</g-fig>
+</section>
+
+<section id="systemes" court="Systèmes et pannes">
+<h2>Énergie, oxygène, ergols, pannes</h2>
+<p class="chapo">Le Lander est fait pour une descente et un séjour, pas pour un long voyage. Sa batterie est grosse, son générateur petit : il vit sur ses réserves.</p>
+<table>
+<thead><tr><th>Réserve</th><th>Quantité</th><th>Ce qui l’use</th><th>Durée au calme</th></tr></thead>
+<tbody>
+<tr><td>Électricité</td><td>120 kWh, générateur de 1,6 kW</td><td>2 kW en permanence, jusqu’à 9 kW de plus quand vous tournez ou glissez à fond</td><td>≈ 12 jours</td></tr>
+<tr><td>Oxygène</td><td>20 kg pour deux</td><td>0,84 kg par personne et par jour</td><td>≈ 12 jours</td></tr>
+<tr><td>Épurateurs de CO₂</td><td>10 jours</td><td>la respiration de l’équipage</td><td>10 jours</td></tr>
+<tr><td>Ergols</td><td>152 t au départ</td><td>le moteur et les petits propulseurs</td><td>jamais limitants dans le Système solaire</td></tr>
+</tbody>
+</table>
+<p>La limite pratique d’un séjour est donc l’épurateur. Batterie à plat, les petits propulseurs et les roues qui orientent le vaisseau s’arrêtent jusqu’à ce qu’elle remonte à 5 %. Le moteur principal marche encore, mais vous ne pouvez plus le viser. Amarré à un autre joueur, vous pouvez lui demander des ergols, de l’électricité ou de l’oxygène.</p>
+<p>Les réglages <b>Consommables</b> et <b>Ergols infinis</b> suppriment ces soucis. Un épurateur à bout ou un oxygène épuisé donnent une alarme ; le jeu ne simule pas l’asphyxie de l’équipage.</p>
+<g-fig src="img/lander/systemes.avif" alt="La page Systèmes de la tablette avec un propulseur bloqué ouvert et sa liste">La page Systèmes de la tablette, pendant une panne de propulseur : les étapes à cocher, puis l’action.</g-fig>
+
+<h3 id="systemes-pannes">Les pannes</h3>
+<p>Le réglage <b>Pannes</b> est désactivé au départ. Vous pouvez les choisir rares (environ une en vingt heures), réalistes (une en trois heures) ou difficiles (trois en deux heures). Le niveau Débutant n’en a jamais.</p>
+<p>Une panne allume l’alarme principale. <k do="ack">Enter</k> la fait taire. Ouvrez sa liste : page <b>Systèmes</b> de la tablette (<k do="map">'m</k>), ou page <b>CKL</b> d’un écran du poste. Cochez les étapes, puis appuyez sur l’action.</p>
+<table>
+<thead><tr><th>Panne</th><th>Ce que vous sentez</th><th>L’action</th><th>Durée</th><th>Ce qui reste perdu</th></tr></thead>
+<tbody>
+<tr><td><b>Moteur principal éteint</b></td><td>plus aucune poussée</td><td>RALLUMER</td><td>30 s</td><td>une fois sur trois, la moitié de la poussée</td></tr>
+<tr><td><b>Propulseur RCS bloqué ouvert</b></td><td>le vaisseau glisse tout seul</td><td>ISOLER LE BLOC</td><td>2 s</td><td>un quart de la force des petits propulseurs</td></tr>
+<tr><td><b>Dérive de la centrale inertielle</b></td><td>le nez se décale lentement malgré le SAS</td><td>PASSER SUR LA CENTRALE DE SECOURS</td><td>5 s</td><td>rien</td></tr>
+<tr><td><b>Court-circuit du bus principal</b></td><td>la batterie se vide trois fois plus vite</td><td>COUPLAGE DES BUS</td><td>3 s</td><td>rien</td></tr>
+<tr><td><b>Fuite d’oxygène cabine</b></td><td>la réserve part en six heures</td><td>FERMER LA VANNE</td><td>60 s</td><td>l’oxygène perdu</td></tr>
+<tr><td><b>Épurateur de CO₂ en panne</b></td><td>rien en vol</td><td>MONTER LA CARTOUCHE DE SECOURS</td><td>20 s</td><td>rien</td></tr>
+</tbody>
+</table>
+
+<h3 id="systemes-urgence">Deux urgences propres à la descente</h3>
+<g-liste id="urgence-moteur" titre="Moteur éteint en descente" quand="La poussée disparaît">
+<l r="ZÉRO">Manette <k do="throttleCut">KeyX</k></l>
+<l r="RALLUMER">Liste de la panne <pq>Il faut trente secondes. Sur la Lune, une chute de trente secondes depuis l’arrêt coûte 730 m et vous laisse à 49 m/s.</pq></l>
+<l r="VERS LE CIEL">Nez <k do="hold:radialOut">Digit3</k></l>
+<l r="PLEINE">Poussée dès le rallumage <k do="throttleFull">KeyZ</k><pq>Avec la moitié de la poussée, la marge lunaire est encore de 4,5. Sur Terre, elle passe sous 1 : le sol est inévitable.</pq></l>
+</g-liste>
+<g-liste id="urgence-rcs" titre="Dérive inexpliquée près du sol" quand="Le vaisseau glisse sans ordre">
+<l r="ENGAGÉ">Stationnaire <k do="auto:hover">Digit8</k></l>
+<l r="LUE">Alarme <pq>Un propulseur bloqué ouvert pousse toujours du même côté.</pq></l>
+<l r="ISOLER LE BLOC">Liste de la panne</l>
+<l r="REPRISE">Descente <k do="auto:land">F7</k></l>
+</g-liste>
+
+<h3 id="systemes-perte">Quand le vaisseau est perdu</h3>
+<p>En solo, le jeu se met en pause et propose de reprendre avant la rentrée ou quelques secondes plus tôt, de continuer sans dégâts, ou de recommencer la scène. Une mission, un défi ou une leçon ne reprend pas en cours de route. Le réglage <b>Dégâts</b> désactivé ne laisse que les alarmes.</p>
+</section>
+
+<section id="jouer" court="Jouer">
+<h2>École, défis, missions : ce qu’on fait avec le Lander</h2>
+<p class="chapo">Tout s’ouvre depuis la roue, <b>École et défis</b>. Plusieurs exercices sont écrits pour le Lander. Les autres vous prêtent leur propre vaisseau.</p>
+
+<h3 id="jouer-ecole">L’école de vol spatial</h3>
+<p>Chaque leçon se vole de trois façons. <b>Guidé</b> : TARS vole ses étapes, puis vous laisse les vôtres. <b>Démonstration</b> : il fait tout. <b>Essai</b> : vous seul. La note sur 20 se partage entre vos étapes réussies.</p>
+<g-fig src="img/lander/ecole.avif" alt="La fenêtre de l’école de vol, la liste des leçons spatiales">L’école de vol. La leçon du Lander est « La descente motorisée lunaire ».</g-fig>
+<table>
+<thead><tr><th>Leçon</th><th>Vaisseau</th><th>Ce qu’elle vous apporte pour le Lander</th></tr></thead>
+<tbody>
+<tr><td><b>10 · La descente motorisée lunaire</b></td><td><b>Lander</b></td><td>À 3 km de Tranquillité : F7, déplacer le point, le contact.</td></tr>
+<tr><td>1 · L’attitude, 2 · Les maintiens</td><td>Ranger</td><td>Le vide et le SAS. Le Lander répond plus lentement.</td></tr>
+<tr><td>3 à 5 · Monter, Hohmann, changer de plan</td><td>Ranger</td><td>Amener l’orbite au-dessus d’un site.</td></tr>
+<tr><td>6 et 7 · Rendez-vous, amarrage à la main</td><td>Ranger</td><td>Les mêmes gestes, mais le Ranger s’amarre par l’arrière, le Lander par le dos.</td></tr>
+<tr><td>11 · Le décollage et l’ascension</td><td>Ranger</td><td>De Tranquillité à 100 km : refaites-la ensuite en Lander.</td></tr>
+<tr><td>15 · Les urgences</td><td>Ranger</td><td>Le propulseur bloqué et le moteur éteint.</td></tr>
+</tbody>
+</table>
+
+<h3 id="jouer-defis">Les défis du Lander</h3>
+<table>
+<thead><tr><th>Défi</th><th>Départ</th><th>On mesure</th><th>Or · argent · bronze</th><th>Le conseil</th></tr></thead>
+<tbody>
+<tr><td><b>Le poser de précision sur la Lune</b></td><td>3 km au-dessus de Tranquillité</td><td>l’écart au site</td><td>15 · 50 · 150 m</td><td>F7 dès le départ vise le point sous vous : c’est déjà l’or. Essayez ensuite à la main.</td></tr>
+<tr><td><b>Le poser de précision sur Mars</b></td><td>3 km au-dessus de Jezero</td><td>l’écart au site</td><td>25 · 80 · 250 m</td><td>Le vent pousse : corrigez tôt.</td></tr>
+<tr><td><b>Le hoverslam</b></td><td>2 km au-dessus de la Lune, moteur coupé</td><td>le Δv dépensé</td><td>170 · 220 · 300 m/s</td><td>Voir <a href="#descente-tardif">l’allumage tardif</a>.</td></tr>
+</tbody>
+</table>
+<p>Dix minutes au plus pour les deux premiers, cinq pour le dernier. L’or vaut 20 sur 20, l’argent 15, le bronze 10. Vos records restent sur votre appareil.</p>
+
+<h3 id="jouer-missions">Les missions</h3>
+<table>
+<thead><tr><th>Mission</th><th>Départ</th><th>Objectifs</th><th>Budget</th></tr></thead>
+<tbody>
+<tr><td><b>Se poser sur la Lune</b></td><td>orbite lunaire à 50 km</td><td>passer sous 10 km, puis se poser</td><td>2 200 m/s et 2 h</td></tr>
+<tr><td><b>Se poser sur Mars</b></td><td>orbite martienne à 200 km</td><td>entrer dans l’air sous 60 km, puis se poser</td><td>2 h</td></tr>
+<tr><td><b>La Lune ensemble</b> (à deux)</td><td>le Lander à 50 km, l’Endurance à 120 km</td><td>le Lander descend et se pose ; l’Endurance fait tourner son anneau et garde son orbite</td><td>1 h</td></tr>
+</tbody>
+</table>
+<p>Pour la mission lunaire, la vitesse d’orbite coûte à elle seule 1 650 m/s : un stationnaire trop long vous fera dépasser le budget. Avec <b>Créer une mission d’ici…</b>, votre propre situation devient un départ que vous pouvez partager par un lien. La campagne Interstellar se vole avec le Ranger et l’Endurance ; le Lander y reste à bord.</p>
+
+<h3 id="jouer-compte">Ce que juge le compte rendu</h3>
+<p>Un atterrissage part de 20 points. Il en perd quatre par mètre par seconde au-delà de 0,6 m/s au contact, un par tranche de 20 m au-delà de 5 m du site (huit au plus), trois par g au-delà de 2,5 g, et six pour un atterrissage dur. La météo élargit la tolérance.</p>
+<g-fig src="img/lander/compte-rendu.avif" alt="Le compte rendu d’atterrissage affiché après un poser sur la Lune">Le compte rendu, juste après un poser automatique.</g-fig>
+
+<h3 id="jouer-idees">Cinq vols à s’inventer</h3>
+<ol>
+<li><b>L’aller-retour lunaire</b> : orbite à 100 km, Tranquillité, marche, décollage, orbite à 100 km.</li>
+<li><b>Le pôle Sud</b> : le bord de Shackleton, sous un Soleil rasant.</li>
+<li><b>Le tour d’Encelade</b> avec les seuls petits propulseurs.</li>
+<li><b>Le ravitailleur</b> : décoller de la Lune, rejoindre l’Endurance placée en orbite, s’amarrer.</li>
+<li><b>Le saut de puce</b> : en ordinateur de vol, relier trois cratères sans jamais dépasser 200 m de haut.</li>
+</ol>
+</section>
+
+<g-inclure f="autour"/>
+
+<section id="pieges" court="Pièges et quiz">
+<h2>Les erreurs fréquentes, puis dix questions</h2>
+<p class="chapo">Chaque ligne part de ce que vous voyez à l’écran.</p>
+<table>
+<thead><tr><th>Ce que vous voyez</th><th>La cause</th><th>Le remède</th></tr></thead>
+<tbody>
+<tr><td>Le moteur pousse, mais le Lander part à l’horizontale</td><td>En mode fusée, la poussée suit le nez, et le nez est à plat</td><td><k do="hold:radialOut">Digit3</k> pour se dresser, ou <k do="flightMode">KeyF</k> pour l’ordinateur de vol</td></tr>
+<tr><td>La manette ne fait que glisser le vaisseau</td><td>Le mode RCS en translation est resté actif</td><td><k do="spaceSystem:rcsMode">S-Digit9</k></td></tr>
+<tr><td>Le stationnaire remonte ou repart en arrière</td><td>Il reprend le point où vous l’aviez engagé avant</td><td><k do="auto:land">F7</k> un instant, puis <k do="auto:hover">Digit8</k></td></tr>
+<tr><td>Le stationnaire s’engage tout seul</td><td>La protection du sol : trop vite pour cette hauteur</td><td>Laissez-la finir, coupez-la, repartez plus lentement</td></tr>
+<tr><td>F7 est engagé et rien ne se passe</td><td>Autopilotes en ASSISTÉ, ou vol libre avant le freinage</td><td>Lisez la carte ; <k do="assist">S-F4</k> au besoin</td></tr>
+<tr><td>Le point visé refuse d’avancer</td><td>Vous êtes au-dessus de 5 km, ou au bout de sa portée</td><td>Attendez, ou choisissez un site plus tôt</td></tr>
+<tr><td>« Le moteur ne peut pas soutenir le poids »</td><td>Gravité trop forte ou air trop dense</td><td>Remontez. Voir le tableau des mondes</td></tr>
+<tr><td>« Atterrissage : … hors de portée — posé ici »</td><td>Vous êtes lent et à plus de 30 km du site</td><td>Repartez en orbite, ou acceptez cet endroit</td></tr>
+<tr><td>Le vaisseau se renverse après un bon toucher</td><td>Dérive latérale ou pente</td><td>Moins de 1 m/s de dérive sous 30 m, un terrain plat</td></tr>
+<tr><td>Le port reste introuvable à l’amarrage</td><td>Vous le cherchez devant le nez</td><td>Il est sur le dos : vue <b>Amarrage</b></td></tr>
+<tr><td>Désamarré sans le vouloir</td><td>Un appui sur la manette ou les propulseurs</td><td><k do="auto:dock">KeyB</k> pour revenir</td></tr>
+<tr><td>Le sol lunaire est tout noir</td><td>Il y fait nuit</td><td>Avancez la date de quelques jours</td></tr>
+</tbody>
+</table>
+
+<g-quiz>
+<q-t q="Vous tombez à 30 m/s vers la Lune, à 60 m du sol, au niveau Réaliste. Que se passe-t-il ?"><p>La protection du sol a déjà pris la main : à 30 m/s, elle l’engage vers 126 m. Si elle était désactivée, il faudrait 34 m à pleine poussée, nez déjà vertical, soit deux secondes de décision.</p></q-t>
+<q-t q="Pourquoi le Lander descend-il debout en mode fusée ?"><p>Son moteur pousse dans l’axe du nez, et ses tuyères sont à l’arrière. Pour freiner une chute, elles doivent être vers le sol.</p></q-t>
+<q-t q="Quelle est la vitesse maximale d’un poser sans dommage ?"><p>3 m/s. Entre 3 et 4,5 m/s, le train est endommagé. Au-delà, il cède.</p></q-t>
+<q-t q="Vous êtes à 2 km de haut et le point visé tombe dans un cratère. Jusqu’où pouvez-vous le déplacer ?"><p>Jusqu’à 2 km environ : la portée vaut la hauteur. À cette hauteur, il glisse à 100 m/s.</p></q-t>
+<q-t q="Que veut dire « ALT » seul sur la ligne LR ?"><p>Le radar d’atterrissage mesure la hauteur, pas encore les vitesses. Elles accrochent sous 7,5 km.</p></q-t>
+<q-t q="Quel geste arrête une descente qui tourne mal ?"><p><k do="auto:hover">Digit8</k>, le stationnaire, ou <k do="jetSystem:recover">S-KeyX</k> sous 3 km. Les deux arrêtent la chute, si la hauteur le permet encore.</p></q-t>
+<q-t q="Pourquoi la Terre est-elle plus difficile que Mars ?"><p>Sur Terre, il ne reste que 0,28 g de poussée une fois le poids tenu, contre plus de 1,1 g sur Mars. À vitesse égale, il faut donc quatre fois plus de hauteur pour s’arrêter que sur Mars, et cinq fois plus que sur la Lune.</p></q-t>
+<q-t q="Où est le port d’amarrage ?"><p>Sur le dos. On avance vers le port avec <k do="held:rcsUp">KeyK</k>, la touche « vers le haut du vaisseau ».</p></q-t>
+<q-t q="Vous voulez vous poser à Shackleton depuis une orbite équatoriale. Quelle est la première étape ?"><p>Changer de plan. Dans l’onglet ATTERRIR, choisissez le site puis <b>Aligner l’orbite sur le site</b> : le cratère est au pôle, votre orbite n’y passe jamais.</p></q-t>
+<q-t q="Le Lander est posé sur la Lune. Pouvez-vous pointer son nez vers le ciel avant de décoller ?"><p>Non, ses pieds l’en empêchent. Il se soulève d’abord à plat, avec <k do="auto:takeoff">KeyU</k> ou l’ordinateur de vol, puis il se dresse.</p></q-t>
+</g-quiz>
+</section>
+
+<section id="fiche" class="fiche" court="Fiche de genou">
+<h2>Lander : la fiche de genou</h2>
+<button type="button" class="b-imprimer">Imprimer la fiche</button>
+<div class="colonnes">
+<h4>Les touches qui comptent</h4>
+<table><tbody>
+<tr><td>Stationnaire</td><td><k do="auto:hover">Digit8</k></td></tr>
+<tr><td>Atterrir</td><td><k do="auto:land">F7</k></td></tr>
+<tr><td>Décoller</td><td><k do="auto:takeoff">KeyU</k></td></tr>
+<tr><td>Rentrée vers un site</td><td><k do="auto:entry">S-KeyG</k></td></tr>
+<tr><td>Amarrage</td><td><k do="auto:dock">KeyB</k></td></tr>
+<tr><td>Récupérer</td><td><k do="jetSystem:recover">S-KeyX</k></td></tr>
+<tr><td>Tout relâcher</td><td><k do="stopFlight">Backspace</k></td></tr>
+<tr><td>AUTO ou ASSISTÉ</td><td><k do="assist">S-F4</k></td></tr>
+<tr><td>Mode de vol</td><td><k do="flightMode">KeyF</k></td></tr>
+<tr><td>Nez au ciel · rétrograde</td><td><k do="hold:radialOut">Digit3</k> · <k do="hold:retrograde">Digit2</k></td></tr>
+<tr><td>Pleine poussée · coupé</td><td><k do="throttleFull">KeyZ</k> · <k do="throttleCut">KeyX</k></td></tr>
+<tr><td>Bas · haut du vaisseau</td><td><k do="held:rcsDown">KeyI</k> · <k do="held:rcsUp">KeyK</k></td></tr>
+<tr><td>Carte · roue</td><td><k do="map">'m</k> · <k>Tab</k> tenue</td></tr>
+<tr><td>Descendre à pied</td><td><k do="leaveShip">S-KeyK</k></td></tr>
+</tbody></table>
+<h4>Descente à la main, Lune</h4>
+<ul>
+<li>10 m/s jusqu’à 130 m</li>
+<li>5 m/s jusqu’à 90 m</li>
+<li>moins de 3,5 m/s ensuite</li>
+<li>dérive sous 1 m/s dès 30 m</li>
+<li>poussée d’équilibre : 11 %</li>
+</ul>
+<h4>Au contact</h4>
+<ul>
+<li>3 m/s : limite du posé</li>
+<li>4,5 m/s : le train cède</li>
+<li>44° : il bascule</li>
+</ul>
+<h4>Distance d’arrêt à 100 m/s</h4>
+<ul>
+<li>Lune 380 m · Mars 455 m · Terre 1 850 m</li>
+</ul>
+<h4>Point visé</h4>
+<ul>
+<li>sous 5 km ; portée = hauteur, 250 m au moins</li>
+<li>vert : autopilote ; ambre : déplacé</li>
+</ul>
+<h4>Radar (LR)</h4>
+<ul>
+<li>ALT sous 12 km · VEL sous 7,5 km</li>
+<li>perdu au-delà de 50° d’inclinaison</li>
+</ul>
+<h4>Amarrage par le dos</h4>
+<ul>
+<li>0,1 m/s sur les 10 derniers mètres</li>
+<li>0,3 m · 10° · 0,5 m/s · 3°/s au plus</li>
+</ul>
+<h4>Structure</h4>
+<ul>
+<li>6 g · bouclier 2 300 K · coque 1 000 K</li>
+<li>jamais Vénus ; Miller plein : non</li>
+</ul>
+</div>
+</section>

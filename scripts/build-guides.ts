@@ -276,9 +276,9 @@ const PAD: Record<string, [number, number, string, string]> = {
   RT: [79, 4, "RT", "R2"],
   RB: [79, 14, "RB", "R1"],
   LS: [21, 37, "Stick gauche", "Stick gauche"],
-  L3: [21, 37, "Clic stick gauche", "L3"],
+  L3: [28.5, 44.5, "Clic stick gauche", "L3"],
   RS: [63, 61, "Stick droit", "Stick droit"],
-  R3: [63, 61, "Clic stick droit", "R3"],
+  R3: [70.5, 68.5, "Clic stick droit", "R3"],
   UP: [37, 53, "Croix ↑", "Croix ↑"],
   DOWN: [37, 69, "Croix ↓", "Croix ↓"],
   LEFT: [32.5, 61, "Croix ←", "Croix ←"],
@@ -391,33 +391,39 @@ ${at.legende ? `<figcaption>${at.legende}</figcaption>` : ""}</figure>`;
         keyOk(k, d, "clavier");
       });
     }
-    const uses = new Map<string, { plain: number[]; shift: number[] }>();
-    rows.forEach((r, i) => {
-      for (const s of r.keys) {
-        const k = parseKey(s);
-        const u = uses.get(k.code) ?? { plain: [], shift: [] };
-        (k.shift ? u.shift : u.plain).push(i);
-        uses.set(k.code, u);
-      }
-    });
-    const cap = ([code, w, short]: [string, number, string?]) => {
-      const l = labels(code);
-      const u = uses.get(code);
-      const c1 = u?.plain.length ? rows[u.plain[0]!]!.a.c : "";
-      const c2 = u?.shift.length ? rows[u.shift[0]!]!.a.c : "";
-      const lab = short ?? l[0];
-      const span =
-        !short && !(l[0] === l[1] && l[1] === l[2])
-          ? `<span class="kl" data-mac="${attr(l[0])}" data-pc="${attr(l[1])}" data-qw="${attr(l[2])}">${text(lab)}</span>`
-          : `<span>${text(lab)}</span>`;
-      if (!u) return `<span class="kc" style="flex:${w}">${span}</span>`;
-      const n = [...u.plain, ...u.shift].join(" ");
-      return `<button type="button" class="kc on" style="flex:${w}" data-c="${c1 || c2}" ${c2 ? `data-s="${c2}"` : ""} data-r="${n}">${span}${c2 ? "<i></i>" : ""}</button>`;
+    const keys = (qwerty: boolean) => {
+      const uses = new Map<string, { plain: number[]; shift: number[] }>();
+      rows.forEach((r, i) => {
+        for (const s of r.keys) {
+          const k = parseKey(s);
+          // (a key matched by its character lies elsewhere on QWERTY)
+          if (qwerty && k.typed && TYPED[k.typed]) k.code = TYPED[k.typed]![1];
+          const u = uses.get(k.code) ?? { plain: [], shift: [] };
+          (k.shift ? u.shift : u.plain).push(i);
+          uses.set(k.code, u);
+        }
+      });
+      const cap = ([code, w, short]: [string, number, string?]) => {
+        const l = labels(code);
+        const u = uses.get(code);
+        const c1 = u?.plain.length ? rows[u.plain[0]!]!.a.c : "";
+        const c2 = u?.shift.length ? rows[u.shift[0]!]!.a.c : "";
+        const lab = short ?? l[0];
+        const span =
+          !short && !(l[0] === l[1] && l[1] === l[2])
+            ? `<span class="kl" data-mac="${attr(l[0])}" data-pc="${attr(l[1])}" data-qw="${attr(l[2])}">${text(lab)}</span>`
+            : `<span>${text(lab)}</span>`;
+        if (!u) return `<span class="kc" style="flex:${w}">${span}</span>`;
+        const n = [...u.plain, ...u.shift].join(" ");
+        return `<button type="button" class="kc on" style="flex:${w}" data-c="${c1 || c2}" ${c2 ? `data-s="${c2}"` : ""} data-r="${n}">${span}${c2 ? "<i></i>" : ""}</button>`;
+      };
+      return ROWS.map((r) => `<div>${r.map(cap).join("")}</div>`).join("");
     };
+    const moved = rows.some((r) => r.keys.some((k) => !!TYPED[parseKey(k).typed ?? ""]));
     const fam = Object.keys(FAMILLES).filter((f) => rows.some((r) => r.a.c === f));
     return `<div class="clavier" ${at.id ? `id="${at.id}"` : ""}>
 <div class="cl-tete">${at.titre ? `<h4>${at.titre}</h4>` : ""}<p>Touchez une touche colorée pour lire ce qu'elle fait. Un point dans le coin : elle agit aussi avec <kbd>Maj</kbd>.</p></div>
-<div class="defile"><div class="cl-touches">${ROWS.map((r) => `<div>${r.map(cap).join("")}</div>`).join("")}</div></div>
+<div class="defile"><div class="cl-touches${moved ? " az" : ""}">${keys(false)}</div>${moved ? `<div class="cl-touches qw">${keys(true)}</div>` : ""}</div>
 <p class="cl-dit" role="status" aria-live="polite">Aucune touche choisie.</p>
 <div class="cl-familles">${fam
       .map(

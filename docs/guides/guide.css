@@ -106,7 +106,8 @@ figcaption{margin-top:10px;font-size:14px;line-height:1.5;color:var(--gris);max-
 .rang figure{margin:0}
 .schema{padding:22px;background:var(--panneau);border-radius:6px}
 .schema svg{display:block;min-width:620px;width:100%;margin:0 auto}
-.schema text{fill:var(--encre);font-family:var(--texte)}
+.schema text{font-family:var(--texte)}
+.schema text:not([fill]){fill:var(--encre)}
 .schema .g{fill:var(--gris)}
 .schema .v{fill:var(--vif)}
 .schema .tr{stroke:var(--gris);fill:none}
@@ -132,6 +133,8 @@ figcaption{margin-top:10px;font-size:14px;line-height:1.5;color:var(--gris);max-
 .cl-tete p{color:var(--gris);font-size:14.5px}
 .cl-touches{min-width:800px;padding:16px;background:var(--creux);border-radius:10px;display:grid;gap:6px}
 .cl-touches>div{display:flex;gap:6px}
+.cl-touches.qw,[data-disposition=qw] .cl-touches.az{display:none}
+[data-disposition=qw] .cl-touches.qw{display:grid}
 .kc{position:relative;height:46px;display:grid;place-items:center;border-radius:6px;border:1px solid var(--trait);background:transparent;color:var(--gris);font:400 13px/1 var(--texte);opacity:.62;padding:0;min-width:0;overflow:hidden}
 .kc.on{opacity:1;cursor:pointer;font-weight:700;font-size:15px;color:#0c1014;background:var(--k);border-color:var(--k);box-shadow:0 3px 0 color-mix(in srgb,var(--k) 55%,#000)}
 .kc i{position:absolute;right:5px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--s,var(--k));border:1.5px solid #0c1014}
@@ -199,7 +202,7 @@ figcaption{margin-top:10px;font-size:14px;line-height:1.5;color:var(--gris);max-
 .note.attention>b{color:var(--ambre)}
 .note.reel>b,.note.jeu>b{color:var(--vif)}
 .note.danger{background:color-mix(in srgb,var(--rouge) 15%,var(--fond));border:2px solid var(--rouge)}
-.note.danger>b{color:var(--rouge)}
+.note.danger>b{color:color-mix(in srgb,var(--rouge) 55%,var(--encre))}
 
 /* les chiffres, les tableaux, les questions */
 .chiffres{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:22px 28px;margin:30px 0;padding:0}
@@ -229,7 +232,7 @@ tbody th{font-weight:700}
 .fiche .colonnes{font-size:14.5px;line-height:1.5}
 .fiche ul{list-style:none;padding:0;margin:0}
 .fiche li{padding:5px 0;margin:0;border-bottom:1px solid var(--trait)}
-.b-imprimer{height:44px;padding:0 20px;background:var(--vif);color:var(--sur-vif);border:0;border-radius:6px;font-weight:700;cursor:pointer}
+.b-imprimer{margin:6px 0 22px;height:44px;padding:0 20px;background:var(--vif);color:var(--sur-vif);border:0;border-radius:6px;font-weight:700;cursor:pointer}
 
 /* le pied, les autres guides */
 .pied{background:var(--creux);padding:48px max(5vw,20px) 56px}
@@ -268,7 +271,7 @@ tbody th{font-weight:700}
   .outils input{width:34vw;font-size:16px}.outils select{width:30vw;font-size:16px}
   .heros{min-height:74vh}
   main>section{padding-top:44px}
-  .pin{width:24px;height:24px;margin:-12px 0 0 -12px;font-size:12px}
+  .pin{width:20px;height:20px;margin:-10px 0 0 -10px;font-size:11px;border-width:1.5px}
   .pin::after{inset:-10px}
   .etapes>li{padding-left:0}
   .etapes>li::before{position:static;margin-bottom:10px}
@@ -276,7 +279,10 @@ tbody th{font-weight:700}
   .liste label{flex-direction:column;gap:0}
   .li-rep{text-align:left}
   .li-rep::before{display:none}
+  .tableau{background:linear-gradient(to left,var(--fond) 40%,transparent) right/44px 100% no-repeat local,linear-gradient(to left,color-mix(in srgb,var(--encre) 26%,transparent),transparent) right/16px 100% no-repeat scroll}
   .schema{padding:14px;margin-inline:-6px}
+  .schema::after{color:var(--gris);font-size:13.5px}
+  .schema::after{content:"Faites glisser le schéma vers la gauche pour voir la suite.";display:block;margin-top:8px}
 }
 @media print{
   :root,html[data-guide]{color-scheme:light;--fond:#fff;--panneau:#fff;--creux:#fff;--encre:#000;--gris:#333;--trait:#999;--vif:#000;--sur-vif:#fff}

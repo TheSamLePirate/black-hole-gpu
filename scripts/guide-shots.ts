@@ -170,7 +170,13 @@ async function encode(id: string, list: ShotList, from: string) {
   mkdirSync(raw, { recursive: true });
   mkdirSync(out, { recursive: true });
   let total = 0;
+  // (the pictures already chosen, their points placed: named in the folder's file GARDE, never written over)
+  const chosen = await Bun.file(`${raw}/GARDE`)
+    .text()
+    .then((t) => t.split(/\s+/))
+    .catch(() => []);
   for (const s of list.shots) {
+    if (chosen.includes(s.name)) continue;
     const png = `${from}/${s.name}.png`;
     if (!(await Bun.file(png).exists())) continue;
     const kept = `${raw}/${s.name}.png`;
@@ -265,4 +271,6 @@ if (import.meta.main) {
     app.close();
     stopServer();
   }
+  // (a handle left open by the page's data cache kept the job alive after its last picture)
+  process.exit(0);
 }

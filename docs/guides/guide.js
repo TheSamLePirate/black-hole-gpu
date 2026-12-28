@@ -20,7 +20,7 @@
 
   // --- la disposition du clavier
   const disp = $("#disposition");
-  const poser = (d) => { for (const e of $$(".kl")) e.textContent = e.dataset[d]; };
+  const poser = (d) => { document.documentElement.dataset.disposition = d; for (const e of $$(".kl")) e.textContent = e.dataset[d]; };
   const vue = garde.lit("kerr.guide.clavier") ?? (/Mac/i.test(navigator.platform ?? "") ? "mac" : "pc");
   if (disp) {
     disp.value = vue;
