@@ -129,6 +129,7 @@ export const CONTROLS_CLASS_INTERNAL: Record<string, PillarOwner> = {
   leveling: "sim-graph",
   flight: "sim-graph",
   puppet: "sim-graph",
+  followsOther: "net-graph",
   lookOff: "camera-graph",
   cockpit: "sim-graph",
   ckHeld: "actions-graph",

@@ -25,16 +25,16 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 20:42 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:05 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
-pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 et L2) ; les hélicoptères
-s'y commandent, sauf le manche (décollage, trajet, treuil, crochet, turbines, secours, leçons) ; suivent la navette, les drones, à pied et spectateur, l'École.
+pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
+pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320, et l'École de chaque appareil ; suivent les dernières preuves (L6).
 Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; suivent la
 télémétrie, les écrans et les programmes de chaque appareil. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
-allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs. Reste : écouter
+allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé. Reste : écouter
 les sons, mesurer le coût en images par seconde.
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
@@ -23895,6 +23895,25 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   appareil » en hélicoptère et en drone, et les hélices d'un drone suivi, non vérifiés en jeu ; une navette laissée puis reprise repart avec sa
   soute et ses systèmes à zéro ; pas de secours à deux équipages.
 - **Suite** : aucun lot ouvert dans ce plan.
+
+### 2026-12-28 20:55 UTC — En suivant un autre joueur, plus aucune alarme de notre appareil (`fix/alarmes-suivi`, §19)
+
+- **Contribution à la destination** (§19, lisibilité des instruments) : ce qui s'allume en regardant un autre joueur parle de lui, ou se tait.
+- **Réalisé** :
+  - le HUD, le son, les voix, le TCAS et l'alerte missile n'annoncent plus nos systèmes sur le vol d'un autre, quel que soit l'appareil
+    ([src/controls.ts](src/controls.ts) `followsOther`) ; vu par le coordinateur : « MASTER CAUTION · REACTANTS 1 % · 15.4 DAYS » sur sa navette ;
+  - les réactifs d'une navette neuve sont lus dans ses réservoirs avant son premier pas, au lieu de 30 kWh par défaut ; le Ranger, le Lander
+    et l'Endurance étaient justes ;
+  - l'écran de vol de notre drone ne s'affiche plus sur celui d'un autre, dont les rotors s'entendent ;
+  - un drone et un hélicoptère au ras du sol ne sont plus annoncés « posés » à la salle : tout ce qui volait sous 3 m l'était, donc un drone
+    pendant toute une course ([src/controller/netcraft.ts](src/controller/netcraft.ts) `onGround`).
+- **Preuves** : [tests/follow-alarms.test.ts](tests/follow-alarms.test.ts) (les quatre vaisseaux, le F-35, le drone) et
+  [tests/net-ground.test.ts](tests/net-ground.test.ts), chaque règle retirée fait échouer un test ; RHELI-7 dans `room-heli-explore` et une
+  condition « je suis un autre » dans `sound-explore`, avec leurs témoins ; e2e `net-follow` 5/5 sur le M1 Max, captures regardées, dont
+  « Revenir à mon appareil » en hélicoptère (repris à 49 m) et en drone (0 m) ; `check:tests` et `check:proofs` verts.
+- **Limites** : pas rejoué sur kerr-mini ; les écrans de bord de l'A320 et de la navette suivis montrent encore les nôtres ; une mer à plaques
+  noires vue à 3 m de haut, notée dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+- **Suite** : écouter les sons, mesurer le coût en images par seconde.
 
 ### 2026-12-28 19:25 UTC — Crew, tous les appareils, L3, L4, L5 : navette, drones, pilote à pied, École (`feat/crew-tous-appareils`, §19)
 

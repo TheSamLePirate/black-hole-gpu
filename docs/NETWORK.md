@@ -226,6 +226,10 @@ voice received by the other at −8 to −12 dBFS, shown speaking, two Quindar t
 Measured on kerr-mini (`tests/e2e/net-spectate`): the followed craft within 1–11 m of where its pilot has it
 (read 0.1 s apart), its gear posed from his, the F-35's HUD and cockpit; the pilot sees nobody.
 
+**No alarm of yours on his flight** (28 Dec 2026): his systems and his damage are not sent, and yours are not his. While he is
+followed the HUD, the sound, TARS, the TCAS and the missile warning keep quiet; only his radio heights are called. A followed drone's OSD
+is not shown, its rotors are heard.
+
 Not yet: the spectator's free-fall prediction ("IMPACT …") is his own craft's (no lift), not the pilot's;
 the instruments' route and autopilot modes are the pilot's own only on his screen.
 

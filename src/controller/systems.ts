@@ -23,7 +23,7 @@ import { t, tf } from "../i18n";
 import type { PilotInput } from "../pilot";
 import type { VesselId } from "../vessels";
 import type { CameraController } from "../controls";
-import { orbiterSafe, REACTANT_KWH } from "./orbiter";
+import { orbiterSafe, REACTANT_KWH, reactantsOf } from "./orbiter";
 import { starSteer } from "./startrack";
 
 /** The systems' figures for the HUD and the tablet. */
@@ -65,8 +65,10 @@ const isSpace = (v: VesselId): v is SpaceId => v in SYSTEMS;
 /** A craft's systems, made at its first use (its seed the scene's time: a flight replayed fails alike). */
 function systemsOf(this: CameraController, v: VesselId): SystemsState | null {
   if (!isSpace(v)) return null;
-  fleet.systems[v] ??= freshSystems(SYSTEMS[v], Math.floor(Math.abs(this.nowTime()) * 1e3) + v.length * 7919);
-  return fleet.systems[v]!;
+  const S = (fleet.systems[v] ??= freshSystems(SYSTEMS[v], Math.floor(Math.abs(this.nowTime()) * 1e3) + v.length * 7919));
+  // (the Shuttle's: what its tanks hold, from before its first step — the generic battery's 30 kWh read as « REACTANTS 1 % »)
+  if (v === "shuttle" && S.t === 0) Object.assign(S, reactantsOf(this.orbiter.state));
+  return S;
 }
 
 /** The effects now on the flown craft (none for an aircraft, or consumables and failures off). */
@@ -160,8 +162,9 @@ function systemsFail(this: CameraController, kind: FailureKind): string {
   return tf("Master caution: {0} — its checklist on the HUD and the tablet (Systems)", t(CHECKLISTS[kind].title));
 }
 
-/** The flown craft's systems' figures (null: an aircraft). */
+/** The flown craft's systems' figures (null: an aircraft, or another player's craft followed: his are not told). */
 function systemsInfo(this: CameraController): SystemsInfo | null {
+  if (this.followsOther) return null;
   const v = fleet.active;
   const S = this.systemsOf(v);
   if (!S) return null;

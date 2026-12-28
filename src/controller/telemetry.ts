@@ -112,6 +112,8 @@ export interface FlightInfo {
   spaceAssist?: string;
   spaceDrift?: boolean;
   rcsTranslate?: boolean;
+  /** another player's craft, followed (controls.ts followsOther): no alarm of ours on it */
+  followed?: boolean;
   /** the spacecraft's systems: consumables, failures (controller/systems.ts) */
   systems?: import("./systems").SystemsInfo | null;
   /** the flown aircraft's damage by zones (controller/damage.ts, PLAN-GUERRE-AAA W4); null: untouched */
@@ -374,6 +376,7 @@ function flightInfo(this: CameraController): FlightInfo {
     ring: this.ringInfo(),
     craftPanel: null,
     systems: this.systemsInfo(),
+    followed: this.followsOther,
     damage: this.damageInfo(),
     /** what holds the rails' warp back ("" : nothing) */
     railsNote: this.railsNote,

@@ -14,7 +14,7 @@ import { type NetSessionT, page, pilotSession, startRooms, until } from "./room-
 // Two helicopters in a room, through the REAL room server (docs/PLAN-RESEAU-APPAREILS.md A4, A5): the pilot's game — its real NetSession on an
 // H145's own controller, over Edwards — and Ana, a player without a screen (src/net/bot.ts) in an H145 on a circle at 35 m/s, whose rescue is told
 // as a page tells it. Ours on her wing, let go by the hand, sent elsewhere, following her view, back, in a jet; her rescue told, over; she
-// leaves; we leave — in every order up to the depth —, judged after a moment flown by src/verify/roomheli-invariants.ts RHELI-1…6. Then the
+// leaves; we leave — in every order up to the depth —, judged after a moment flown by src/verify/roomheli-invariants.ts RHELI-1…7. Then the
 // witnesses.
 
 setDefaultTimeout(600_000);
@@ -36,6 +36,8 @@ interface W {
   ana: Awaited<ReturnType<typeof runBot>>;
   slot: number;
   here: boolean;
+  /** ours in trouble */
+  hurt?: boolean;
 }
 let devices = 0;
 async function setup(): Promise<W> {
@@ -96,6 +98,13 @@ const ACTIONS: ExploreAction<W>[] = [
   { id: "follow", run: (w) => (w.ns.setFollow(w.slot), frames(w, 3)) },
   { id: "unfollow", run: (w) => w.ns.setFollow(null) },
   { id: "switch:f35", run: (w) => void (w.run.s.vessel = "f35") },
+  // (ours in trouble: an engine on fire, then the rotor slowing — or the jet's)
+  {
+    id: "trouble",
+    run: (w) => (
+      (w.hurt = true), w.run.c.flownHeli() ? void w.api.fail("engine1") : void w.run.c.damageHit("eng1", 1, "gun", { fire: true })
+    ),
+  },
   { id: "ana:rescue", run: (w) => tell(w, RESCUE) },
   { id: "ana:over", run: (w) => tell(w, null) },
   {
@@ -144,6 +153,7 @@ describe("A4, A5 — two helicopters in a room, through the real server", () => 
           w.run.c.roomTasks.told.size,
           w.pilot.room ? "in" : "out",
           w.here,
+          !!w.hurt,
         ].join("|"),
       check: (w, action) => {
         if (!action.endsWith(":settled")) return [];
@@ -227,6 +237,12 @@ describe("A4, A5 — two helicopters in a room, through the real server", () => 
       expect(ids()).toEqual(["RHELI-6:DOCK"]);
       frame(w);
       expect(ids()).toEqual([]);
+      // RHELI-7: her view followed: quiet; ours read as hers: the Shuttle's or the jet's figures over her craft
+      w.ns.setFollow(w.slot);
+      frames(w, 3);
+      expect(ids()).toEqual([]);
+      c.followsOther = false;
+      expect(ids()).toEqual(["RHELI-7:QUIET"]);
     } finally {
       teardown(w);
     }

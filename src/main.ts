@@ -14216,7 +14216,8 @@ async function main() {
     const droneFlown = pil && !replay.active && fleet.active === "drone";
     const hudVisible = (pil && !replay.active && (!droneFlown || flightHud.mapView)) || (camera.character.active && flightHud.mapView);
     if (flightHud.visible !== hudVisible) flightHud.show(hudVisible);
-    droneOsd.show(droneFlown && !flightHud.mapView);
+    // (another's drone followed: his OSD is not told, ours would be of a drone not flown)
+    droneOsd.show(droneFlown && !camera.followsOther && !flightHud.mapView);
     // (DS7: the drone drawn as the one flown — its preset's model)
     const his = netSession.followed?.drone;
     const droneAf = his ? droneAirframeOf(his) : camera.droneRun?.flight.af;
@@ -14313,8 +14314,9 @@ async function main() {
         // (the flight's alerts, every frame and whatever draws them — the HUD hidden, the cockpit, the map —: the alarms' desk; the
         // drone's pilot reads its OSD's warnings: written, not rung)
         alarms.flight(flightAlerts({ ...info, status }, settings), fleet.active !== "drone" && !camera.puppet);
-        // (the radar warning receiver: a missile guiding on us — raised while it lives, the time held too)
-        if (camera.combat?.world.missiles.some((m) => m.alive && m.owner === "red" && m.target === -1)) alarms.raise("missile");
+        // (the radar warning receiver: a missile guiding on us — raised while it lives, the time held too; not on another's craft followed)
+        if (!camera.followsOther && camera.combat?.world.missiles.some((m) => m.alive && m.owner === "red" && m.target === -1))
+          alarms.raise("missile");
         // (drawn with the image: on the loop's turns that rendered one — the markers then match the view
         // shown, not a pose one or two frames ahead of it)
         // (the benchmark measures the image alone: the HUD hidden and not drawn)
@@ -14348,7 +14350,7 @@ async function main() {
             shuttle: fleet.active === "shuttle",
             gpws: gpwsOf(info, groundAlertsOf(settings.vessel, settings.groundAlerts)),
             tcas:
-              settings.tcas === false
+              settings.tcas === false || camera.followsOther
                 ? undefined
                 : { ta: camera.tcas.some((a) => a.level === "TA"), ra: camera.tcas.find((a) => a.sense)?.sense ?? null },
           }))
