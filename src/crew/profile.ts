@@ -36,6 +36,8 @@ export type CrewView =
   | "launch"
   | "entry"
   | "arm"
+  | "osd"
+  | "walk"
   | "v3d";
 
 /** The craft's profile: its line of the table (craft-table.ts), else its own word of its kind (a newer pilot's craft), else the
@@ -77,7 +79,8 @@ export type TileKey =
   | "nr"
   | "pack"
   | "home"
-  | "armed";
+  | "armed"
+  | "door";
 
 export const PROFILE_TILES = Object.fromEntries(Object.entries(PLAIN).map(([k, c]) => [k, [...c.tiles]])) as Record<CrewProfile, TileKey[]>;
 

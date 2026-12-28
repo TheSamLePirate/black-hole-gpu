@@ -11,6 +11,8 @@ type Load = () => Promise<{ part: CraftPart }>;
 export const PARTS: Record<PartId, Load> = {
   heli: () => import("./heli"),
   shuttle: () => import("./shuttle"),
+  drone: () => import("./drone"),
+  foot: () => import("./foot"),
 };
 
 export class CraftParts {

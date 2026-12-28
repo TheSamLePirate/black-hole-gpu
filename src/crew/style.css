@@ -782,7 +782,7 @@ dialog input {
 @media (max-width: 999px) {
   #notice {
     top: auto;
-    bottom: calc(150px + var(--safe-b));
+    bottom: calc(172px + var(--safe-b));
     width: max-content;
   }
 }
@@ -962,7 +962,8 @@ dialog input {
   }
   #views button {
     min-width: 0;
-    flex: 1 0 57px;
+    flex: 1 0 auto;
+    padding-inline: 8px;
     min-height: 48px;
     font-size: 10px;
   }
@@ -2109,8 +2110,10 @@ body[data-profile="jet"] .profile-badge {
   text-align: center;
   font: 700 13px var(--mono);
 }
-.heli-task {
-  display: grid;
+.heli-tasks .heli-task {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 3px;
   text-align: left;
   justify-items: start;

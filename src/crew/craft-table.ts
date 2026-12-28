@@ -5,11 +5,11 @@
 import type { VesselId } from "../vessels";
 import type { CrewView, TileKey } from "./profile";
 
-/** The consoles' kinds: an aeroplane's tactical one, a spacecraft's flight computer, a helicopter's, a drone's. */
-export type CrewProfile = "jet" | "space" | "heli" | "drone";
+/** The consoles' kinds: an aeroplane's tactical one, a spacecraft's flight computer, a helicopter's, a drone's, a pilot's on foot. */
+export type CrewProfile = "jet" | "space" | "heli" | "drone" | "foot";
 
 /** the parts of the console loaded with a craft (craft/index.ts) */
-export type PartId = "heli" | "shuttle";
+export type PartId = "heli" | "shuttle" | "drone" | "foot";
 
 export interface CraftConsole {
   profile: CrewProfile;
@@ -69,8 +69,18 @@ export const PLAIN: Record<CrewProfile, CraftConsole> = {
   heli: HELI,
   drone: {
     profile: "drone",
-    views: ["schematic", "pfd", "map", "nd", "globe", "telemetry", "command", "obc"],
+    part: "drone",
+    own: ["osd", "schematic", "pfd", "map"],
+    views: ["osd", "schematic", "pfd", "map", "nd", "globe", "telemetry", "command", "obc"],
     tiles: ["agl", "gs", "vz", "pack", "home", "armed", "alt"],
+  },
+  // (out of his craft: where he is, where it is, back aboard)
+  foot: {
+    profile: "foot",
+    part: "foot",
+    own: ["walk", "map"],
+    views: ["walk", "map", "globe", "telemetry", "command"],
+    tiles: ["speed", "hdg", "alt", "door", "vz"],
   },
 };
 

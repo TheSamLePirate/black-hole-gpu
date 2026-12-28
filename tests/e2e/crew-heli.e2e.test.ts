@@ -46,7 +46,9 @@ describe.skipIf(!E2E)("crew — a helicopter worked from the console", () => {
     );
     let h = at.g + up;
     for (let k = 0; k < 2; k++) {
-      expect(await app.js<string | null>(`__bh.heli.air({ lat: ${at.lat}, lon: ${at.lon}, h: ${h}, hdg: 90, speed: ${speed} })`)).toBeNull();
+      expect(
+        await app.js<string | null>(`__bh.heli.air({ lat: ${at.lat}, lon: ${at.lon}, h: ${h}, hdg: 90, speed: ${speed} })`),
+      ).toBeNull();
       await Bun.sleep(150);
       h += up - (await app.js<number>(`${now}.agl`));
     }

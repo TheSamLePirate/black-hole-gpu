@@ -43,6 +43,7 @@ import { LPD } from "../controller/lowthrust";
 import { obc } from "../obc/runtime";
 import { readResult, REFUSED, saidIn } from "./crew-answer";
 import { crewHeli, HELI_RUN } from "./crew-exec-heli";
+import { crewDrone, LOCAL_RUN } from "./crew-exec-local";
 import { crewShuttle, STS_RUN } from "./crew-exec-shuttle";
 
 export interface CrewExecDeps {
@@ -115,6 +116,8 @@ export const RUN: Record<Act, Run> = {
   ...HELI_RUN,
   // (the Space Shuttle's: crew-exec-shuttle.ts)
   ...STS_RUN,
+  // (a drone's, a pilot on foot's: crew-exec-local.ts)
+  ...LOCAL_RUN,
   "cfg.ack": (_a, x) => x.tool("flight_action", { action: "acknowledge" }),
   // (the controls tool for its switches alone)
   "cfg.gear": (a, x) => x.tool("controls", { gear: a.down }),
@@ -539,6 +542,7 @@ export class CrewExec {
     else if (what === "settings") net.event({ kind: "crew-settings", to: from, list: crewSettings(this.d.settings) });
     else if (what === "heli") net.event({ kind: "crew-told", to: from, what, data: crewHeli(this.d.camera) });
     else if (what === "shuttle") net.event({ kind: "crew-told", to: from, what, data: crewShuttle(this.d.camera) });
+    else if (what === "drone") net.event({ kind: "crew-told", to: from, what, data: crewDrone(this.d.camera) });
     else if (what === "fleet") net.event({ kind: "crew-fleet", to: from, list: crewFleet(this.d.camera) });
     else net.event({ kind: "crew-tools", to: from, list: crewTools(this.d.tools()) });
   }

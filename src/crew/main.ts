@@ -376,6 +376,11 @@ const NOTES: Record<CrewView, [string, string]> = {
   ],
   entry: ["La désorbitation, la rentrée, l’énergie jusqu’à la piste", "The deorbit, the entry, the energy down to the runway"],
   arm: ["Le bras dans la soute, Hubble, la télévision", "The arm in the bay, Hubble, the television"],
+  osd: [
+    "Ce que voit le pilote du drone : horizon, batterie, retour, course",
+    "What the drone's pilot sees: horizon, battery, way home, race",
+  ],
+  walk: ["Où il marche, et où l’attend son appareil", "Where he walks, and where his craft waits"],
   radar: [
     "Pincer pour la portée · toucher un contact, ou un terrain (son approche)",
     "Pinch for the range · tap a contact, or an airfield (its approach)",
@@ -750,6 +755,8 @@ function setView(view: CrewView) {
     "launch",
     "entry",
     "arm",
+    "osd",
+    "walk",
     "command",
   ].includes(view);
   if (view === "system") views.map3d.ahead = 0;
@@ -795,6 +802,8 @@ const ICONS: Record<CrewView, string> = {
   launch: '<path d="M12 2c3 3 3 9 1.5 13h-3C9 11 9 5 12 2z"/><path d="M9.5 12L7 16v3l3.5-3M14.5 12l2.5 4v3l-3.5-3"/><path d="M12 18v4"/>',
   entry: '<path d="M3 5c6 1 12 5 16 13"/><path d="M19 12v6h-6"/><path d="M3 21h18"/>',
   arm: '<path d="M4 20l4-8 7-4 5 3"/><circle cx="8" cy="12" r="1.6"/><circle cx="15" cy="8" r="1.6"/><path d="M20 11l1 3M20 11l-3 1"/>',
+  osd: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 14l5-1.5M21 11l-5 1.5M10.5 12h3"/>',
+  walk: '<circle cx="13" cy="4" r="2"/><path d="M12 8l-2 6 4 3v5M10 14l-3 7M12 8l4 3 3-1M12 8l-4 2v3"/>',
   command: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3v5.8M12 15.2V21M3 12h5.8M15.2 12H21"/>',
 };
 /** the header's badge: the profile and the craft followed (F-35 · TACTIQUE, VAISSEAU · ENDURANCE) */
@@ -911,6 +920,7 @@ const TILES: Record<TileKey, { name: () => string; unit: (u: ReturnType<typeof u
   pack: { name: () => L("Batterie", "Battery"), unit: () => "%" },
   home: { name: () => L("Décollage", "Home"), unit: () => "" },
   armed: { name: () => "Mode", unit: () => "" },
+  door: { name: () => L("Son appareil", "His craft"), unit: () => "" },
 };
 function tiles(own: ReturnType<typeof model.own>) {
   const box = $("metrics");
@@ -1918,6 +1928,29 @@ function fcPop(title: string, body: HTMLElement[]) {
   d.append(box);
   return d;
 }
+/** the panel's boxes: one open at a time, over its buttons — never on them: on a phone an open one hid its neighbours (28 Dec 2026) —;
+ *  a touch of the view or of the tabs folds it */
+const openPops = () => document.querySelectorAll<HTMLDetailsElement>("details.pan-controls[open]");
+document.addEventListener(
+  "toggle",
+  (e) => {
+    const d = e.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.open || !d.matches(".pan-controls")) return;
+    for (const o of openPops()) if (o !== d && !o.contains(d)) o.open = false;
+    const box = d.querySelector<HTMLElement>(":scope > div");
+    if (!box || !mcp.contains(d)) return;
+    // (over the panel's first line)
+    const top = mcp.getBoundingClientRect().top;
+    box.style.top = "auto";
+    box.style.bottom = `${Math.round(innerHeight - top + 6)}px`;
+    box.style.maxHeight = `${Math.max(180, Math.round(top - 64))}px`;
+  },
+  true,
+);
+document.addEventListener("pointerdown", (e) => {
+  const at = e.target as Element | null;
+  if (at?.closest(".stage, #views")) for (const o of openPops()) if (!o.contains(at)) o.open = false;
+});
 /** a manoeuvre's or a mission's figures back from the pilot's game, in a small card */
 function fcCard(card: HTMLElement, r: { ok: boolean; msg: string; data?: Record<string, string | number | boolean> }) {
   const d = r.data ?? {};

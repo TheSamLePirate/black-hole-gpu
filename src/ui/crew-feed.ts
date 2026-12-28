@@ -10,6 +10,7 @@ import { crewSpace } from "./crew-space";
 import { crewAlerts } from "./crew-alerts";
 import { guideOf } from "./crew-guide";
 import { heliInstrument } from "./crew-heli";
+import { droneExtra, footSnapshot } from "./crew-local";
 import { shuttleInstrument } from "./crew-shuttle";
 import { shownSpeed } from "./hud/model";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
@@ -385,7 +386,13 @@ function droneCrew(c: CameraController): InstrumentDrone | null {
   return o && R ? droneInstrument(o, R.flight.af.id) : null;
 }
 
-export function crewSnapshot(
+/** What the crew's console reads: the craft flown's figures — or, its pilot out of it, his own. */
+export function crewSnapshot(...a: Parameters<typeof craftSnapshot>): InstrumentSnapshot {
+  const full = craftSnapshot(...a);
+  return footSnapshot(a[0], a[3], full) ?? full;
+}
+
+function craftSnapshot(
   c: CameraController,
   i: Info,
   status: RangerStatus | null,
@@ -616,7 +623,7 @@ export function crewSnapshot(
     // (the refuelling behind TEXACO: its phase, the way it is flown, the fuel given, the gap to the basket)
     aar: fleet.active === "f35" ? c.aarCrew() : null,
     // (DS11: the drone flown — its OSD's, for the crew)
-    ...(fleet.active === "drone" ? { drone: droneCrew(c) } : {}),
+    ...(fleet.active === "drone" ? { drone: droneCrew(c), drx: droneExtra(c) } : {}),
     // (the A320's FCU and FMA — PLAN-CREW-COCKPIT CK2: the crew's FCU, its windows and lamps as the pilot's)
     ...(fleet.active === "a320" ? { fcu: fcuState(c) } : {}),
     // (an aircraft's systems — CK3: the A320's ECAM, the damage by zones)

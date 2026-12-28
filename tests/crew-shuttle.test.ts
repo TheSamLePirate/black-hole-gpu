@@ -2,24 +2,19 @@
 // each « ✓ » only when it is done, each refusal the game's own —, and what its console then reads and draws: on its pad, climbing, in orbit
 // under Hubble, gliding to its runway; the autopilot's card beside.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import type { CameraController } from "../src/controls";
-import { gameTools } from "../src/ai/game-tools";
 import { part } from "../src/crew/craft/shuttle";
 import { drawGuide, ticks } from "../src/crew/draw/guide";
 import { flow } from "../src/crew/draw/gauges";
-import { Pen } from "../src/crew/draw/kit";
-import type { Scene } from "../src/crew/draw/scene";
 import { type CrewLang, setLang } from "../src/crew/lang";
 import type { CrewView } from "../src/crew/profile";
 import { unitsOf } from "../src/crew/units";
-import { rangerStatus } from "../src/game/status";
-import { ACTS, type CrewAck, readCrewCmd, sayOf } from "../src/net/crewcmd";
+import { ACTS, readCrewCmd, sayOf } from "../src/net/crewcmd";
 import { STS_ACTS } from "../src/net/crewcmd-shuttle";
-import { type InstrumentSnapshot, readInstruments } from "../src/net/instruments";
-import { CrewExec, RUN } from "../src/ui/crew-exec";
+import type { InstrumentSnapshot } from "../src/net/instruments";
+import { RUN } from "../src/ui/crew-exec";
 import { crewShuttle, STS_RUN, STS_SWITCHES } from "../src/ui/crew-exec-shuttle";
-import { crewFamilies, crewSnapshot, fitSnapshot } from "../src/ui/crew-feed";
 import { launched } from "./helpers/climb";
+import { console_, sent, wordsOf } from "./helpers/crew-console";
 import { flight, resetFlights } from "./helpers/flight";
 import { glideFrom } from "./helpers/glide";
 import { shuttleByHubble } from "./helpers/hubble";
@@ -31,79 +26,9 @@ afterEach(() => {
   setLang("en");
 });
 
-/** what the console receives: made, fitted under the room's limit, sent as JSON, read back */
-function sent(c: CameraController): InstrumentSnapshot {
-  const info = c.flightInfo();
-  const raw = JSON.stringify(fitSnapshot(crewSnapshot(c, info, rangerStatus(c.s, c, info, c.nowTime()), c.nowTime(), true)).data);
-  expect(raw.length).toBeLessThan(16_384);
-  return readInstruments(JSON.parse(raw))!;
-}
-function crew(c: CameraController) {
-  const tools = gameTools({
-    ...{ settings: c.s, camera: c, tools: {}, log: () => [], autoWhy: () => "" },
-    ...{ pilotAuto: () => "", pilotHold: () => {}, releaseControls: () => void c.releaseFlight(), key: () => {} },
-    // (the one setting an order changes here: « set_settings » is the page's)
-  } as never).map((x) =>
-    x.name === "set_settings"
-      ? {
-          ...x,
-          run: async (a: Record<string, unknown>) => {
-            for (const { key, value } of a.changes as { key: string; value: string }[])
-              (c.s as unknown as Record<string, unknown>)[key] = value === "true";
-            return {};
-          },
-        }
-      : x,
-  );
-  const acks: CrewAck[] = [];
-  const net = {
-    room: { slot: 0, role: "pilot", members: [{ slot: 2, role: "instruments", name: "Ann" }] },
-    event: (e: CrewAck & { kind: string }) => void (e.kind === "crew-ack" && acks.push(e)),
-  };
-  const exec = new CrewExec({
-    ...{ camera: c, settings: c.s, tools: () => tools as never, toast: () => {}, nameOf: () => "Ann" },
-    families: () => crewFamilies(c),
-  });
-  let n = 0;
-  const order = async (act: string, args: Record<string, unknown> = {}, lang = "en") => {
-    // (at a person's pace: four a second — net/crewcmd.ts)
-    await Bun.sleep(255);
-    await exec.handle(net as never, 2, { kind: "crew-cmd", v: 1, id: `s${n++}`, to: 0, act, args, lang });
-    return acks.at(-1)!;
-  };
-  const yes = async (act: string, args: Record<string, unknown> = {}) => {
-    const r = await order(act, args);
-    if (!r.ok) throw new Error(`${act} ${JSON.stringify(args)}: ${r.msg}`);
-    return r;
-  };
-  const no = async (act: string, args: Record<string, unknown> = {}) => {
-    const r = await order(act, args);
-    expect([act, args, r.ok]).toEqual([act, args, false]);
-    expect(r.msg.length).toBeGreaterThan(5);
-    return r.msg;
-  };
-  return { order, yes, no };
-}
-/** the words a view writes, in a language; a figure that is not one is a fault */
-function words(s: InstrumentSnapshot, l: CrewLang, view: CrewView, w = 1100, hgt = 700) {
-  setLang(l);
-  const out: string[] = [];
-  const ctx = new Proxy({} as Record<string, unknown>, {
-    get: (t, k) => {
-      if (k === "fillText") return (x: string) => out.push(x);
-      if (k === "measureText") return (x: string) => ({ width: x.length * 7 });
-      if (k === "createLinearGradient" || k === "createRadialGradient") return () => ({ addColorStop() {} });
-      return k in t ? t[k as string] : () => {};
-    },
-    set: (t, k, v) => ((t[k as string] = v), true),
-  });
-  const sc = { snap: s, u: unitsOf("metric"), s: { hdg: 0 }, now: 0, own: null } as unknown as Scene;
-  const r = { x: 0, y: 0, w, h: Math.max(hgt, part.tall?.[view]?.(w, sc) ?? 0) };
-  if (view === "guide") drawGuide(new Pen(ctx as never), r, sc);
-  else part.views![view]!(new Pen(ctx as never), r, sc);
-  for (const x of out) expect(x).not.toMatch(/NaN|undefined|null|Infinity|\[object/);
-  return out;
-}
+const crew = console_;
+const words = (s: InstrumentSnapshot, l: CrewLang, view: CrewView, w = 1100, h = 700) =>
+  wordsOf(s, l, view === "guide" ? drawGuide : part, view, w, h);
 
 test("the catalogue: every order of the Shuttle's said both ways, taken by its schema, carried out; none of a stick", () => {
   for (const k of Object.keys(STS_ACTS)) {

@@ -3,6 +3,7 @@
 // language. Moved out of main.ts's tiles() as it was; tested in tests/crew-tiles.test.ts.
 
 import type { unitsOf } from "../ui/unitsys";
+import { armingWhy } from "./draw/drone";
 import { dur } from "./draw/kit";
 import { eventName } from "./draw/spacestat";
 import { L, locale } from "./lang";
@@ -170,10 +171,17 @@ export function tileValue(k: TileKey, own: CrewOwn, u: ReturnType<typeof unitsOf
         unit = "";
         break;
       }
+      case "door": {
+        const at = snap?.foot?.dist;
+        text = at == null ? "—" : at < 1000 ? u.fLen(at, at < 20 ? 1 : 0) : u.fDist(at);
+        unit = "";
+        state = at != null && at <= 3 ? "ok" : "";
+        break;
+      }
       case "armed": {
         const d = snap?.drone;
         text = !d ? "—" : d.armed ? d.mode : L("désarmé", "disarmed");
-        title = d && !d.armed && d.why.length ? d.why.join(" · ") : "";
+        title = d && !d.armed && d.why.length ? d.why.map(armingWhy).join(" · ") : "";
         state = !d ? "" : d.armed ? "ok" : "warn";
         break;
       }
