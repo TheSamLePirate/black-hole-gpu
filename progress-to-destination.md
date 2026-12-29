@@ -24413,3 +24413,11 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Fusions** (`2285d998e`, `128dbecaf`) : les défauts corrigés des deux côtés n'ont plus qu'une version.
 - **Vu en jeu** (kerr-mini, job `20261229-061434-guides-fixes`) : `guides-fixes` 5/5, `crew-shuttle` 5/5 ; roue et commandes au doigt du drone, champ du
   nom, pages PRESS et HYD, voyants AP et A/THR de l'A320, voyants OFF du H145, unités de la navette au téléphone. La campagne spatiale, elle, ne l'est pas.
+
+### 2026-12-29 06:40 UTC — Les guides suivent les défauts corrigés (`docs/guides-appareils`, §19)
+
+- Contribution à la destination : les guides disent ce que le jeu fait aujourd'hui, sans avertissement devenu faux (§19).
+- Réalisé : les phrases des neuf guides accordées aux corrections de l'espace, du F-35, des hélicoptères, de la navette, de l'A320 et des drones, chacune relue dans le code. Nouveau dans le guide des drones : leur roue, et le pilotage au doigt avec son image. Une trentaine d'images refaites sur kerr-mini avec leurs repères et leurs légendes, dont les écrans maintenant en français.
+- Preuves : `build-guides` sans défaut, `tests/guides.test.ts` 16 sur 16, pages relues rendues à 1440 et 390 px (script, largeur, images, contrastes). Non fait : les recettes n'ont pas été volées une par une d'après le guide.
+- Défaut trouvé en route : le plan de l'Endurance vers la Lune (8,18 km/s au lieu de 3,11, ou un refus), au registre ; le guide met le joueur en garde en attendant.
+- Suite : ce qui reste à reprendre, et quand, est dans [suivi-defauts](docs/progress/guides/suivi-defauts.md).

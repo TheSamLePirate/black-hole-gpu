@@ -510,6 +510,13 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Où** : HUD d'espace près de Gargantua ; `src/ui/hud/declutter.ts:58` et `:69` : « amarré » y vaut « en train de s'amarrer ».
 - **Vu** : avec le Ranger au port, donc presque toujours, l'Endurance perd la boîte RELATIVITÉ, l'horizon, le cap et la trajectoire. Attendu : l'affichage normal une fois l'amarrage fini. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : ne garder ce tri que pendant l'approche du port. Guide à relire : `endurance`.
 
+### Endurance vers la Lune : le plan coûte 8,18 km/s au lieu de 3,11, ou des centaines de km/s, ou il est refusé (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : `planParkingAt` et `aimAndBuild` (`src/system/our-plan.ts`), depuis `2d14a2c7a`. Endurance à 800 km, moteur Équipage, ordinateur de vol, MISSION, Lune, orbite à 200 km.
+- **Vu** : même scène et même date (1er octobre 2026), avant le lot 1 : départ à 3,11 km/s, tout en prograde, dans 27 h 48. Après : 8,18 km/s, dont 8,12 hors du plan de l'orbite, dans 20 h 52, soit une heure de poussée. Attendu : environ 3 km/s, ou un refus.
+- **Preuve** : deux captures du mini ; puis le vrai planificateur lancé sur une orbite de 800 km à 51,6°. À 2 g, 20 essais sur 20 donnent 2 982 à 3 004 m/s. À 0,232 g, celui de l'Endurance, cinq essais : quatre refus (la visée passerait à 155 941, 213 830, 217 969 et 286 903 km) et un plan accepté à 897 732 m/s (nœud à 133,6°, jour 0). Aucun n'a été volé.
+- **Supposé** : la poussée longue (une vingtaine de minutes sur une orbite de 101) met la visée en échec, et la recherche s'arrête sur une solution absurde. **Piste** : partir de la visée en impulsion puis l'allonger par paliers ; refuser un départ bien plus cher que le transfert de Hohmann. **Garde** : le même balayage à 0,232 g dans `tests/our-plan.test.ts`, coût borné. Guide à relire : `endurance` (note « Lisez toujours le prix du départ », images `carte-lune` et `plan-mission`).
+
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
 - `docs/VOL-HELICOPTERES.md` : ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.

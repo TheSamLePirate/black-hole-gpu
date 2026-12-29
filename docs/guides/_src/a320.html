@@ -57,10 +57,9 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 <g-fig src="img/a320/titre.avif" alt="L’écran En avion du titre, l’Airbus A320 choisi">Le titre, <b>En avion</b> › <b>Vol libre</b>. Les flèches de chaque ligne changent sa valeur ; un clic sur l’aérodrome ouvre la recherche.</g-fig>
 <table><thead><tr><th>Où</th><th>Comment</th><th>Ce que vous choisissez</th></tr></thead><tbody>
 <tr><td>Titre</td><td><b>En avion</b> › <b>Vol libre</b>, Avion : Airbus A320</td><td>N’importe quel aéroport du monde (code, nom ou ville), départ sur la piste, en finale à 15 km ou en croisière à 40 km, heure, météo, carburant de 25 à 100 %</td></tr>
-<tr><td>« Préparer un vol — A320 »</td><td>En vol dans l’A320, demandez à TARS : « ouvre la préparation du vol »</td><td>Les mêmes choix, et en plus le départ <b>Au poste</b>, le numéro du poste et la destination du plan de vol</td></tr>
+<tr><td>« Préparer un vol — A320 »</td><td>En vol dans l’A320 : roue, <b>Vol et école</b> › <b>Préparer un vol</b>, ou demandez à TARS</td><td>Les mêmes choix, et en plus le départ <b>Au poste</b>, le numéro du poste et la destination du plan de vol</td></tr>
 <tr><td>TARS</td><td><k do="tars">F6</k>, puis une phrase</td><td>« Mets-moi en finale au Bourget dans l’A320, de nuit, sous la pluie »</td></tr>
 <tr><td>Flotte</td><td>Roue, <b>Flotte</b> › <b>Ajouter un A320</b>, puis <b>Incarner</b></td><td>Un second A320 vole avec vous ; vous prenez sa place en vol</td></tr></tbody></table>
-<g-note type="attention" titre="Où se trouve « Préparer un vol »"><p>La roue de l’A320 n’a pas cette entrée. En dehors de TARS, passez en caméra libre avec <k do="gameMode:free">F3</k>, tenez <k do="target">Tab</k> et choisissez <b>Voler en A320</b>.</p></g-note>
 <g-fig src="img/a320/hub.avif" alt="La fiche Préparer un vol — A320, le départ Au poste choisi">La fiche s’ouvre par-dessus le vol en cours, qui n’est perdu qu’au clic sur <b>Voler</b>.</g-fig>
 <g-zoom src="img/a320/hub.avif" at="29,22.5,42,55" alt="La fiche Préparer un vol — A320 agrandie">De haut en bas : l’aérodrome ou son code, le départ, le numéro du poste, l’heure locale, la météo, le carburant et la destination du plan de vol.</g-zoom>
 
@@ -96,8 +95,8 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 <tr><td>Maj + clic, Alt + clic ou bouton du milieu</td><td>Tire un bouton du FCU</td><td>Cap choisi par vous</td></tr>
 <tr><td>Glisser hors d’une commande</td><td>Tourne la tête</td><td>Lever les yeux vers le plafond</td></tr>
 <tr><td>Molette hors d’une commande</td><td>Zoome</td><td>Lire un écran</td></tr></tbody></table>
-<g-note type="attention" titre="Ce que dit la bulle"><p>« Pas encore relié : son système viendra plus tard » signale une commande décorative : la radio, le transpondeur, le radar météo, l’horloge. Il y a des exceptions : <b>CLR</b>, <b>RCL</b>, <b>T.O CONFIG</b> et le voyant <b>Annuler l’alarme</b> portent cette bulle à tort. Ils marchent.</p></g-note>
-<g-note type="attention" titre="La poignée du frein de parc"><p>Au poste, elle ne fait que <b>serrer</b> le frein. Pour le lâcher : roue, <b>Configuration</b> › <b>Frein de parc</b>, ou le bouton du Pupitre Assisté Visuel.</p></g-note>
+<g-note type="attention" titre="Ce que dit la bulle"><p>« Pas encore relié : son système viendra plus tard » signale une commande décorative : la radio, le transpondeur, le radar météo, l’horloge. Une commande sans cette phrase agit vraiment sur l’avion.</p></g-note>
+<g-note type="astuce" titre="Le frein de parc"><p>Un clic sur sa poignée, au bas du pylône, le serre ; un second le lâche. La roue fait la même chose : <b>Configuration</b> › <b>Frein de parc</b>.</p></g-note>
 <p>Pour vous rapprocher d’un panneau, prenez la vue <b>Cabine, libre — les touches s’y déplacent</b> avec <k do="mount">KeyV</k> : les touches de vol déplacent alors votre œil dans l’avion, qui continue sa trajectoire. Engagez le pilote automatique avant, et revenez au siège pour piloter.</p>
 
 <h3 id="cockpit-fcu">Le FCU : vos ordres au pilote automatique</h3>
@@ -153,13 +152,13 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 <g-planche src="img/a320/nd.avif" alt="Le ND en mode ARC en croisière" legende="Le ND en mode ARC, sur la route de Nice." cote>
 <p-t at="20,9" nom="Vitesses et vent">GS, la vitesse au sol ; TAS, la vitesse dans l’air ; dessous, la direction et la force du vent.</p-t>
 <p-t at="84,13" nom="Point suivant">Son nom, le cap pour y aller, la distance et l’heure d’arrivée.</p-t>
-<p-t at="44,45" nom="Route">Verte. Elle passe par les points du plan de vol.</p-t>
+<p-t at="44,45" nom="Route">Verte. Elle passe par les points du plan de vol. Trait plein quand l’avion la suit, tirets sinon.</p-t>
 <p-t at="50,81" nom="Votre avion">Le symbole jaune. La carte tourne autour de lui.</p-t>
 <p-t at="19.5,62.5" nom="Échelle">Les arcs donnent la distance. L’échelle se règle au panneau EFIS ou dans la roue, Instruments.</p-t>
 </g-planche>
 <g-rang>
-<g-zoom src="img/a320/nd.avif" at="0,0,40,10" alt="Le coin haut gauche du ND : GS 439, TAS 439">En haut à gauche : 439 kt au sol et dans l’air. Dessous, le vent ; des tirets quand il est nul.</g-zoom>
-<g-zoom src="img/a320/nd.avif" at="60,0,40,13" alt="Le coin haut droit du ND : LFMN, 139 degrés, 117 NM, 09:17">En haut à droite : prochain point Nice (LFMN), au 139°, à 117 milles, atteint à 09:17, heure universelle.</g-zoom>
+<g-zoom src="img/a320/nd.avif" at="0,0,40,10" alt="Le coin haut gauche du ND : GS 445, TAS 445">En haut à gauche : 445 kt au sol et dans l’air. Dessous, le vent ; des tirets quand il est nul.</g-zoom>
+<g-zoom src="img/a320/nd.avif" at="60,0,40,13" alt="Le coin haut droit du ND : LFMN, 139 degrés, 118 NM, 09:16">En haut à droite : prochain point Nice (LFMN), au 139°, à 118 milles, atteint à 09:16, heure universelle.</g-zoom>
 </g-rang>
 <table><thead><tr><th>Mode</th><th>Il montre</th><th>Quand</th></tr></thead><tbody>
 <tr><td>ARC</td><td>Ce qui est devant, sur 90°</td><td>En vol, presque toujours</td></tr>
@@ -185,7 +184,6 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 </g-rang>
 <p>Pour appeler une page, pressez son bouton sur le pylône ; pressez-le encore pour revenir au choix automatique. Le bouton <b>ALL</b> ne fait rien au poste.</p>
 <g-fig src="img/a320/sd-pages.avif" alt="Douze pages du SD en mosaïque">Les boutons du pylône, dans l’ordre : ENG, BLEED, PRESS, ELEC ; HYD, FUEL, APU, COND ; DOOR, WHEEL, F/CTL, puis la page de croisière.</g-fig>
-<p>PRESS et HYD ne s’affichent pas pour le moment : l’écran montre CRUISE ou WHEEL à leur place.</p>
 <table><thead><tr><th>Page</th><th>Ce qu’elle montre</th><th>Quand l’ouvrir, ou quand elle s’ouvre seule</th></tr></thead><tbody>
 <tr><td>ENG</td><td>Carburant brûlé, huile, vibrations, démarreur</td><td>À appeler au démarrage ; s’ouvre seule au décollage</td></tr>
 <tr><td>BLEED</td><td>L’air prélevé sur les moteurs et l’APU, les packs</td><td>Panne d’air, démarrage d’un moteur</td></tr>
@@ -210,7 +208,7 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 <p-t at="50,63" nom="ENG MODE">CRANK, NORM, IGN/START.</p-t>
 <p-t at="40.8,66" nom="Aérofreins">Clic : arme les spoilers sol. Molette : moitié, puis pleins.</p-t>
 <p-t at="59,66" nom="Volets">0, 1, 2, 3, FULL. Molette vers vous : un cran de plus ; vers l’avant : un cran de moins.</p-t>
-<p-t at="51.8,90" nom="Frein de parc">La poignée PARK BRK. Un clic la serre.</p-t>
+<p-t at="51.8,90" nom="Frein de parc">La poignée PARK BRK. Un clic le serre, un second le lâche.</p-t>
 </g-planche>
 <g-schema legende="Les crans des manettes. Le pourcentage est la course du levier, celle que montre la touche ou votre manette des gaz." alt="Course des manettes de poussée avec les crans inverseur, ralenti, CL, FLX MCT et TOGA"><svg viewBox="0 0 900 330">
 <rect x="60" y="150" width="780" height="34" rx="6" style="fill:var(--panneau)" class="tr"/>
@@ -322,7 +320,7 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 </g-rang>
 <p>Près du sol, l’aide écrit <span class="val">FLARE</span> : c’est le moment d’arrondir. Pour voler avec les seuls instruments, coupez « A320 : piste et glide dans le poste » dans <b>Réglages</b> › <b>Affichage</b> › <b>L’A320</b>.</p>
 
-<p>En haut, les voyants AP, A/THR et NAV de la barre restent éteints sur l’A320, même engagés : lisez le FMA.</p>
+<p>En haut, la barre du jeu a ses propres voyants : <b>AP</b>, <b>A/THR</b> et <b>NAV</b> s’allument quand ils sont engagés. Le FMA, lui, dit aussi dans quel mode.</p>
 
 <h3 id="hud-exterieur">De l’extérieur</h3>
 <p>Les vues extérieures montrent l’affichage vert commun aux avions du jeu : bande de vitesse, bande d’altitude, cap, Mach, facteur de charge, incidence, vitesse verticale, modes du pilote automatique. Il suit <em>vos</em> unités : en métrique, il compte en km/h et en mètres pendant que le PFD reste en nœuds et en pieds. Ce sont les mêmes valeurs.</p>
@@ -347,13 +345,13 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 <tr><td>Instruments</td><td>Mode et échelle du ND, baro STD ou QNH</td></tr>
 <tr><td>Décollage facile</td><td>Le décollage fait à votre place</td></tr>
 <tr><td>Assistance</td><td>Réaliste ou Assisté, sans passer par les Réglages</td></tr>
-<tr><td>Vue</td><td>La vue suivante</td></tr>
+<tr><td>Vol et école</td><td>Préparer un vol, Placer, École de vol, Défis, combats, missions</td></tr>
+<tr><td>Caméra</td><td>Vue suivante, Photo, Replay, Bande-annonce</td></tr>
 <tr><td>Flotte, Interception, Ravitailleur</td><td>Voir <a href="#jouer">ce qu’on joue avec lui</a></td></tr></tbody></table>
 
 <h3 id="hud-pupitre">Le Pupitre Assisté Visuel</h3>
-<p>Ce bandeau, à activer dans <b>Réglages</b> › <b>Affichage</b>, garde les automatismes à portée de clic et explique chacun au survol : AP1, A/THR, NAV, EXPED, les quatre valeurs du FCU avec <b>Pousser</b> et <b>Tirer</b>, le train, les volets, l’autofrein, le frein de parc, et <b>⛔ Manuel (Retour arr.)</b>. Il aide beaucoup pendant les premiers vols.</p>
-<g-note type="attention"><p>Ses boutons <b>FD</b>, <b>LOC</b> et <b>APPR</b> ne répondent pas : passez par le FCU ou la roue.</p></g-note>
-<p>Le pas de l’altitude suit la bague du FCU : 100 ou 1 000 ft par clic.</p>
+<p>Ce bandeau, à activer dans <b>Réglages</b> › <b>Affichage</b>, garde les automatismes à portée de clic et explique chacun au survol : AP1, A/THR, FD, LOC, APPR, NAV, EXPED, les quatre valeurs du FCU avec <b>Pousser</b> et <b>Tirer</b>, le train, les volets, l’autofrein, le frein de parc, et <b>⛔ Manuel (Retour arr.)</b>. Il aide beaucoup pendant les premiers vols.</p>
+<p>Un clic change l’altitude de 1 000 ft, la vitesse de 10 kt, le cap de 10°, la vitesse verticale de 500 ft/min. Pour un réglage plus fin, prenez les boutons du FCU. Quand le FCU refuse un ordre, un message dit pourquoi.</p>
 
 <h3 id="hud-alertes">Les alertes</h3>
 <table><thead><tr><th>Ce que vous voyez ou entendez</th><th>Sens</th><th>Réponse</th></tr></thead><tbody>
@@ -476,7 +474,7 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 <li><h4>Rentrez les volets</h4><p>Au-dessus de F, cran 1 ; au-dessus de S, cran 0. Avec 1+F au décollage, une seule manœuvre suffit : cran 0 au-dessus de S. Prenez le levier du poste ou la roue, car <k do="flaps">KeyP</k> ne rentre jamais d’un seul cran.</p><voir>L’indicateur de volets de l’E/WD est revenu à 0.</voir></li>
 </g-etapes>
 <h4>Le décollage FLX, à poussée réduite</h4>
-<p>Une compagnie n’use pas ses moteurs à pleine poussée sur une longue piste. Au MCDU, page <b>PERF TAKE OFF</b>, entrez une température fictive en R4, par exemple <span class="val">55</span>. Au décollage, poussez alors les manettes au cran FLX (78 à 83 %) au lieu de TOGA. Le FMA écrit <span class="val">MAN FLX 55</span>. Sans température entrée, ce cran donne la poussée MCT. Tout le reste est identique, la piste parcourue est plus longue, et TOGA reste disponible à tout moment.</p>
+<p>Une compagnie n’use pas ses moteurs à pleine poussée sur une longue piste. Au MCDU, page <b>PERF TAKE OFF</b>, entrez une température fictive en R4, par exemple <span class="val">55</span>. Au décollage, poussez alors les manettes au cran FLX (78 à 83 %) au lieu de TOGA. Le FMA écrit <span class="val">MAN FLX +55</span>. Sans température entrée, ce cran donne la poussée MCT. Tout le reste est identique, la piste parcourue est plus longue, et TOGA reste disponible à tout moment.</p>
 <p>Pour un décollage interrompu avant V1 : <k do="throttleCut">KeyX</k>. Si les spoilers sont armés et la vitesse supérieure à 72 kt, ils sortent et l’autofrein MAX freine au maximum. Ajoutez les inverseurs avec <k do="jetSystem:ab">S-KeyZ</k>.</p>
 
 <h3 id="piloter-atterrissage">Se poser à la main</h3>
@@ -494,7 +492,7 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 <li><h4>Coupez le pilote automatique</h4><p><k do="jetSystem:ap">Quote</k>. Gardez l’A/THR et les manettes sur CL. Visez le même point de la piste jusqu’au bout.</p><voir>« 1 FD 2 » reste affiché, AP1 a disparu.</voir></li>
 <li><h4>Arrondissez</h4><p>Vers 30 ft, tirez une à deux secondes pour lever le nez de 2 à 3°. À « RETARD », manettes au ralenti : <k do="throttleCut">KeyX</k>.</p><voir>La vitesse verticale tombe sous 600 ft/min.</voir></li>
 <li><h4>Freinez</h4><p>Roues au sol, manettes au ralenti : les spoilers sortent et l’autofrein agit. Inverseurs avec <k do="jetSystem:ab">S-KeyZ</k>, à rentrer vers 70 kt.</p><voir>Page WHEEL du SD : spoilers verts, autofrein actif.</voir></li></g-etapes>
-<g-note type="attention" titre="Spoilers non armés : l’avion ne freine pas"><p>Sans armement ni inverseurs, les spoilers sol restent rentrés, l’aile porte encore et l’autofrein choisi ne fait rien. Pire, un autofrein choisi remplace le freinage du ralenti. L’avion file jusqu’au bout de la piste. Sortez tout de suite les inverseurs : ils font sortir les spoilers et l’autofrein se met à freiner. Autre issue : <k do="jetSystem:stovl">S-KeyB</k> jusqu’à « arrêt », et les roues freinent au ralenti.</p></g-note>
+<g-note type="attention" titre="Spoilers non armés : l’avion ne freine pas"><p>Sans armement ni inverseurs, les spoilers sol restent rentrés, l’aile porte encore et l’autofrein choisi ne fait rien. Pire, au-dessus de 40 kt, un autofrein choisi remplace le freinage du ralenti. L’avion file au bout de la piste. Sortez tout de suite les inverseurs : ils font sortir les spoilers et l’autofrein se met à freiner. Autre issue : <k do="jetSystem:stovl">S-KeyB</k> jusqu’à « arrêt », et les roues freinent au ralenti à toute vitesse.</p></g-note>
 <g-fig src="img/a320/freinage.avif" alt="L’A320 au freinage sur la piste de Nice, spoilers sol sortis">Au freinage : les panneaux levés sur l’aile sont les spoilers sol. Aile vidée de sa portance, les roues freinent.</g-fig>
 </section>
 
@@ -634,7 +632,7 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 <g-fig src="img/a320/repoussage.avif" alt="Le tracteur pousse l’A320 hors de son poste">Le repoussage : la barre relie le tracteur à la roue avant.</g-fig>
 <h3 id="porte-roulage">4. Rouler</h3>
 <p>Mettez les volets au cran 1. Lâchez le frein de parc : moteurs en marche et tracteur parti, la tour donne la clairance et la ligne magenta apparaît. Avancez un peu les manettes, puis ne gardez qu’un filet de poussée. <b>Au sol, manettes au ralenti complet, les roues freinent</b> : <k do="throttleCut">KeyX</k> est donc votre pédale de frein. Roulez à 30 kt en ligne droite, 10 en virage, 5 près du poste ; le ND affiche votre vitesse au sol, GS.</p>
-<p>Pendant le roulage, bougez le manche dans tous les sens : la page F/CTL s’ouvre et montre chaque gouverne. Armez les spoilers et pressez <b>T.O CONFIG</b>. Une fois arrêté devant la piste, mettez l’autofrein sur MAX, pas avant : tant qu’il est armé, le ralenti ne freine plus. Le mémo du décollage doit être entièrement vert.</p>
+<p>Pendant le roulage, bougez le manche dans tous les sens : la page F/CTL s’ouvre et montre chaque gouverne. Armez les spoilers et pressez <b>T.O CONFIG</b>. Mettez aussi l’autofrein sur MAX : sous 40 kt, le ralenti freine même quand il est armé. Le mémo du décollage doit être entièrement vert.</p>
 <h3 id="porte-decollage">5. Décoller et monter</h3>
 <p>Alignez-vous, feux d’atterrissage et <b>STROBE</b> allumés, et suivez <a href="#piloter-decollage">le décollage à la main</a>. AP1 au-dessus de 100 ft, manettes sur CL à 1 500 ft. Avec les trois boutons poussés, l’avion suit la route (<span class="val">NAV</span>), monte (<span class="val">CLB</span>) et accélère : 250 kt jusqu’à 10 000 ft, puis davantage. Pressez alors le bouton de baromètre pour passer en <b>STD</b> à l’altitude de transition, et éteignez les phares d’atterrissage à 10 000 ft.</p>
 <h3 id="porte-croisiere">6. En croisière</h3>
@@ -714,7 +712,7 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 
 <h3 id="listes-fin">Après le vol</h3>
 <g-liste id="apres-atterrissage" titre="Après l’atterrissage" quand="Piste dégagée">
-<l r="DÉSARMÉS">Spoilers sol</l><l r="AUTO">STROBE</l><l r="RETRACT">LAND</l><l r="TAXI">NOSE</l><l r="0">Volets</l><l r="ARRÊT">Autofrein<pq>Sinon le ralenti ne freine pas.</pq></l><l r="ON">APU MASTER SW, puis START</l></g-liste>
+<l r="DÉSARMÉS">Spoilers sol</l><l r="AUTO">STROBE</l><l r="RETRACT">LAND</l><l r="TAXI">NOSE</l><l r="0">Volets</l><l r="ARRÊT">Autofrein</l><l r="ON">APU MASTER SW, puis START</l></g-liste>
 <g-liste id="parking" titre="Au poste" quand="Parking">
 <l r="SERRÉ">Frein de parc</l><l r="OFF">Antigivrage</l><l r="ON">APU BLEED</l><l r="OFF">ENG MASTER 1 et 2</l><l r="OFF">BEACON, WING, SEAT BELTS</l><l r="OFF">Pompes carburant</l><l r="EN PLACE">Cales, puis frein lâché</l></g-liste>
 <g-liste id="quitter" titre="Quitter l’avion" quand="Securing">
@@ -818,7 +816,7 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 <p class="chapo">Presque tous les ennuis en A320 viennent d’un automatisme que l’on croit engagé, ou d’un levier mal placé. Relisez le FMA d’abord.</p>
 <table><thead><tr><th>Symptôme</th><th>Cause</th><th>Remède</th></tr></thead><tbody>
 <tr><td>L’avion n’avance pas</td><td>Frein de parc serré, ou cales</td><td>Roue, Configuration › Frein de parc</td></tr>
-<tr><td>Il ne freine pas au roulage</td><td>L’autofrein est resté armé, ou les manettes ne sont pas au ralenti complet</td><td><k do="jetSystem:stovl">S-KeyB</k> jusqu’à l’arrêt, puis <k do="throttleCut">KeyX</k></td></tr>
+<tr><td>Il ne freine pas au roulage</td><td>Les manettes ne sont pas au ralenti complet, ou les inverseurs sont restés ouverts</td><td><k do="throttleCut">KeyX</k> ; <k do="jetSystem:ab">S-KeyZ</k> rentre les inverseurs</td></tr>
 <tr><td>Il ne freine pas à l’atterrissage</td><td>Spoilers sol non armés</td><td>Inverseurs : <k do="jetSystem:ab">S-KeyZ</k></td></tr>
 <tr><td>AP1 refuse de s’engager</td><td>Moins de 5 s de vol, ou moins de 100 ft</td><td>Attendez, réessayez</td></tr>
 <tr><td>AP1 se coupe tout seul</td><td>Vous avez bougé le manche au-delà de la moitié</td><td>Lâchez, réengagez</td></tr>
