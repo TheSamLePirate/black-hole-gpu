@@ -68,11 +68,8 @@ describe.skipIf(!E2E)("the guides' sheet", () => {
     await app.js(
       `(() => { const c = __bh.camera; c.a320Park = false; c.gearDown = false; c.airFlight.cfg.flaps = 0; __bh.game.flyAt(48.45, 2.05, 3000, 0, 128); ${HELD} return 1; })()`,
     );
-    await app
-      .js(
-        `(() => { const c = __bh.camera, g = c.geoNow(); c.routeSetPoint({ lat: g.lat + 0.12, lon: g.lon + 0.12, name: "ESSAI" }); return 1; })()`,
-      )
-      .catch((e) => console.log(`  ${e}`));
+    await app.js(`(() => { const c = __bh.camera, g = c.geoNow(), W = c.nav.route.wps; W.length = 0;
+      W.push({ name: "ESSAI1", lat: g.lat + 0.12, lon: g.lon + 0.12 }, { name: "ESSAI2", lat: g.lat + 0.2, lon: g.lon + 0.35 }); c.routeChanged(); return 1; })()`);
     found.route = await app.js(`JSON.stringify(__bh.camera.nav.route.wps?.map((w) => w.name))`);
     await app.js(`(__bh.camera.navToggle(), 1)`).catch(() => {});
     await Bun.sleep(5000);
