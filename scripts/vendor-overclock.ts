@@ -8,7 +8,8 @@ import { dirname, join, normalize, relative } from "node:path";
 
 const from = process.argv[2];
 const check = process.argv.includes("--check");
-if (!from || !existsSync(join(from, "engine/src/water/water.js"))) throw new Error("usage: bun scripts/vendor-overclock.ts <checkout of Overclock.js> [--check]");
+if (!from || !existsSync(join(from, "engine/src/water/water.js")))
+  throw new Error("usage: bun scripts/vendor-overclock.ts <checkout of Overclock.js> [--check]");
 const OUT = "vendor/overclock";
 /** what the near sea calls of it, and the workers those start by their URL */
 const ENTRIES = [

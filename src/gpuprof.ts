@@ -92,7 +92,8 @@ export class GpuProfiler {
       c = E.beginComputePass,
       r = E.beginRenderPass;
     const name = (d: { label?: string } | undefined) => `near sea: ${d?.label?.replace(/^(near sea: |water )/, "") || "drawing"}`;
-    const timed = <T extends GPUComputePassDescriptor | GPURenderPassDescriptor>(d: T): T => (d.timestampWrites ? d : this.pass(name(d), d));
+    const timed = <T extends GPUComputePassDescriptor | GPURenderPassDescriptor>(d: T): T =>
+      d.timestampWrites ? d : this.pass(name(d), d);
     E.beginComputePass = function (this: GPUCommandEncoder, d?: GPUComputePassDescriptor) {
       return c.call(this, timed(d ?? {}));
     };

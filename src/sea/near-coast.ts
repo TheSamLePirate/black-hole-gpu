@@ -145,6 +145,8 @@ export class Coast {
   private window: Window | null = null;
   private job: Generator<void, Window> | null = null;
   private stale = false;
+  /** where the last window in differs from the one before, by more than a hand [x0, z0, x1, z1]; null: nowhere */
+  changed: [number, number, number, number] | null = null;
   constructor(
     readonly anchor: CoastAnchor,
     private source: CoastSource,
@@ -157,10 +159,43 @@ export class Coast {
   get sea() {
     return this.window?.sea ?? 0;
   }
-  /** the ground has changed: read again */
-  forget() {
+  /** nothing being read */
+  get idle() {
+    return !this.job;
+  }
+  /** the way to the shore of each cell [m] (see toShore), and the window's corner [m] */
+  get signed() {
+    return this.window!.signed;
+  }
+  get corner(): [number, number] {
+    return this.window ? [this.window.i * CELL, this.window.j * CELL] : [0, 0];
+  }
+  /** the ground may have changed: read again, the window kept until the new one is in */
+  again() {
     this.chunks.clear();
     this.stale = true;
+  }
+  private differs(a: Window, b: Window): [number, number, number, number] | null {
+    let x0 = 1e9,
+      z0 = 1e9,
+      x1 = -1e9,
+      z1 = -1e9;
+    const di = b.i - a.i,
+      dj = b.j - a.j;
+    for (let j = Math.max(0, -dj); j < Math.min(SIDE, SIDE - dj); j++)
+      for (let i = Math.max(0, -di); i < Math.min(SIDE, SIDE - di); i++) {
+        const p = j * SIDE + i,
+          q = (j + dj) * SIDE + i + di;
+        if (Math.abs(a.land[q]! - b.land[p]!) < 0.1 && a.signed[q]! > 0 === b.signed[p]! > 0) continue;
+        x0 = Math.min(x0, i);
+        x1 = Math.max(x1, i);
+        z0 = Math.min(z0, j);
+        z1 = Math.max(z1, j);
+      }
+    if (x1 < x0) return null;
+    // (the bed follows the shore: as far as its profile reaches)
+    const far = 160 / CELL;
+    return [(b.i + x0 - far) * CELL, (b.j + z0 - far) * CELL, (b.i + x1 + 1 + far) * CELL, (b.j + z1 + 1 + far) * CELL];
   }
   /** The window kept about a place, at most `ms` of work now; true when a new one is in. */
   follow(x: number, z: number, ms: number, now: () => number = () => performance.now()): boolean {
@@ -177,6 +212,7 @@ export class Coast {
     do {
       const step = this.job.next();
       if (step.done) {
+        this.changed = w ? this.differs(w, step.value) : null;
         this.window = step.value;
         this.job = null;
         // (the chunks far behind are given back)
@@ -290,7 +326,9 @@ export class Coast {
       gj = Math.min(Math.max(v / 8 - 0.5, 0), SIDE / 8 - 1.001);
     const far = coarse(w.offshore, w.sure, gi, gj);
     const k = smooth(150, 700, off) * far.sure;
-    if (k > 0) bed += (-Math.max(far.depth, 1.5) - bed) * k;
+    // (the world's bathymetry, 150 m a sample, runs a coast's zeros far out to sea — 1.5 m of water 200 m off the Almanarre, 2.9 at 550,
+    // where the swell would die on it: no shallower than two thirds of what a shore of sand makes)
+    if (k > 0) bed += (-Math.max(far.depth, (2 / 3) * 0.13 * off ** (2 / 3), 1.5) - bed) * k;
     if (d >= 0) return bed;
     // within a cell of the shore, on its land side: from the one into the other
     const t = smooth(-CELL, 0, d);

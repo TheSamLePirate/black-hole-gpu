@@ -138,7 +138,7 @@ import traceWGSL from "./shaders/trace.wgsl" with { type: "text" };
 import seafftWGSL from "./shaders/seafft.wgsl" with { type: "text" };
 import { FOAM_SIZES, type FoamFrame, SEA_TEXTURE_LIMIT, SeaFft } from "./sea/fft-gpu";
 import type { NearSeaQuality } from "./sea/near/frame";
-import { NearSeaLayer, type NearSeaView } from "./sea/near-sea";
+import { coastWater, NearSeaLayer, type NearSeaView } from "./sea/near-sea";
 import { SEA_GRID, SEA_LEAF, SEA_MAX_NODES, SEA_RANGE, seaNodes } from "./sea/surface-nodes";
 import {
   CASCADES,
@@ -351,7 +351,7 @@ import {
   type EarthTier,
 } from "./system/earth-maps";
 import { GEOID_MAX, geoidN, geoidTable, geoidUnder, loadGeoid } from "./system/geoid";
-import { loadWaterKd } from "./system/water-kd";
+import { coastKd, loadWaterKd } from "./system/water-kd";
 import { RefrTableBuilder } from "./system/refraction-gpu";
 import { LIFT_FADE, liftPolynomial } from "./system/refraction-lift";
 import { type AirState, airOfModel } from "./system/refraction-layered";
@@ -14282,7 +14282,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       cam = this.lastCam,
       H = this.seaHere,
       S = this.seaSurf;
-    if (!near || !cam || !H || H.world || !S || !this.rasterLiteNow || this.bodyRasterNow || this.lastBodies[near.index]?.id !== "earth") return null;
+    if (!near || !cam || !H || H.world || !S || !this.rasterLiteNow || this.bodyRasterNow || this.lastBodies[near.index]?.id !== "earth")
+      return null;
     if (this.nearSeaQuality === "off" || !this.earthGroundOf) return null;
     const g = patchGeodetic(near, WGS84_F);
     const n = g.normal,
@@ -14299,21 +14300,38 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const st = this.seaState,
       goes = (to: number): [number, number] => [Math.sin(to), -Math.cos(to)];
     const wind = goes(H.to).map((x) => x * H.U) as [number, number];
-    const swell = st && st.swell.hs > 0.12 ? [{ height: Math.min(st.swell.hs, 4.5), period: Math.min(Math.max(st.swell.tp, 4), 16), towards: goes(st.swell.to), spread: 12 }] : [];
-    const P = this.shipProbeAxes;
+    const swell =
+      st && st.swell.hs > 0.12
+        ? [{ height: Math.min(st.swell.hs, 4.5), period: Math.min(Math.max(st.swell.tp, 4), 16), towards: goes(st.swell.to), spread: 12 }]
+        : [];
     return {
       lat: g.lat,
       lon: g.lon,
       h: S.hc,
-      camera: { right: local(cam.right), up: local(cam.up), ahead: local(cam.fwd), fov: (s.fov * Math.PI) / 180, jitter: [(-j[0]! * t.width) / 2, (j[1]! * t.height) / 2] },
+      camera: {
+        right: local(cam.right),
+        up: local(cam.up),
+        ahead: local(cam.fwd),
+        fov: (s.fov * Math.PI) / 180,
+        jitter: [(-j[0]! * t.width) / 2, (j[1]! * t.height) / 2],
+      },
       time: this.seaFftT,
       now: this.frameMs(),
       sun: local(near.light),
       sunlight: (this.keyLight?.rgb ?? [0, 0, 0]).map((x) => x * pre) as Vec3,
-      sea: { wind, swell },
+      sea: { wind, swell, look: coastWater(coastKd(g.lat, g.lon)) },
       quality: this.nearSeaQuality,
       mPerM: 1476.625 * (s.massSolar || 1),
-      probe: this.probeScale > 0 && this.keyLight ? { texture: this.ship.envSpecTexture, axes: [local(P[0]), local(P[1]), local(P[2])], scale: this.probeScale, at: this.envAt } : null,
+      probe:
+        // (its image lies on the rest frame's own axes: trace.wgsl env, envX to envZ)
+        this.probeScale > 0 && this.keyLight
+          ? {
+              texture: this.ship.envSpecTexture,
+              axes: [local([1, 0, 0]), local([0, 1, 0]), local([0, 0, 1])],
+              scale: this.probeScale,
+              at: this.envAt,
+            }
+          : null,
       pre,
     };
   }
@@ -14335,9 +14353,17 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       });
       setSeaBed((lat, lon) => this.nearSea?.bedAt(lat, lon) ?? null);
     }
+    if (view) this.nearSea.groundStamp(this.earthTiles.stamp, view.now);
     if (!this.nearSea.update(view) || !view || !this.frameSplit) return;
     this.craftMotionOn = true;
-    this.nearSea.encode(enc, this.frameSplit, { width: t.width, height: t.height, hdr: t.hdr, moments: t.moments, sceneDepth: t.sceneDepth, motion }, view, (label) => this.prof.pass(label), (f) => this.prof.guest(f));
+    this.nearSea.encode(
+      enc,
+      this.frameSplit,
+      { width: t.width, height: t.height, hdr: t.hdr, moments: t.moments, sceneDepth: t.sceneDepth, motion },
+      view,
+      (label) => this.prof.pass(label),
+      (f) => this.prof.guest(f),
+    );
   }
   /** the raster's sub-pixel jitter: "gauss" — each ray its own, the raster unjittered —, or "halton" — one offset a frame
    *  for the raster's projection and its rays (trace.wgsl rasterJitter). Measured in motion (tests/e2e/raster-motion): the

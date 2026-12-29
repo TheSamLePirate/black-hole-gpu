@@ -4,17 +4,20 @@ import { App, E2E, stopServer } from "./lib/app";
 // imposed; the free camera at the water's edge, in the breakers, over the bar and under water. Each view: the water drawn (its state),
 // no GPU error, a shot, the frame's GPU time with it and without. What a pass teaches: the module loads, runs on the game's device and
 // stands in its image; a failure: the state says which step it stopped at.
-// Duration: ~2 min. NEAR_VIEWS=edge,under: some of them; NEAR_COST=0: no timings.
+// Duration: ~2 min. NEAR_VIEWS=edge,under: some of them; NEAR_COST=0: no timings; NEAR_JS: a file of page code run at each view,
+// its answer printed.
 afterAll(stopServer);
 const OUT = process.env.NEAR_OUT ?? "remote-results/near-sea";
-/** place [°], height over the sea [m], heading and pitch [°] */
-const VIEWS: Record<string, [number, number, number, number, number]> = {
-  edge: [43.0669, 6.1296, 2.6, 250, -9],
-  along: [43.0669, 6.1294, 2.4, 345, -7],
-  breakers: [43.0669, 6.1285, 1.9, 300, -2],
-  drone: [43.0665, 6.1302, 38, 285, -24],
-  under: [43.0669, 6.1272, -1.9, 285, 2],
+/** metres off the shore, height over the sea [m], the heading's turn from the open sea [°], pitch [°] */
+const VIEWS: Record<string, [number, number, number, number]> = {
+  edge: [-3, 2.8, 22, -9],
+  along: [6, 2.2, 78, -7],
+  breakers: [34, 1.6, 60, -1],
+  drone: [-25, 40, 15, -26],
+  under: [120, -1.9, 25, 3],
 };
+/** the beach: a place on it, the open sea's heading there [°] */
+const BEACH = { lat: 43.0669, lon: 6.1296, sea: 268 };
 interface Stats {
   state: string;
   share: number;
@@ -30,9 +33,21 @@ test.skipIf(!E2E)(
         __bh.game.setDate("2026-07-10T15:30:00Z");
         __bh.renderer.seaOverride = { wind: { hs: 0.4, tp: 3.5, to: 0.785 }, swell: { hs: 1.6, tp: 10, to: 1.2 }, source: "marine" };
         document.body.classList.add("hide-ui"); return 1; })()`);
-      const place = async (v: [number, number, number, number, number], h = v[2]) => {
-        const why = await app.js(`__bh.viewAt(${v[0]}, ${v[1]}, { altM: ${h}, heading: ${v[3]}, pitch: ${v[4]}, fov: 55 }) ?? null`);
+      const at = async (lat: number, lon: number, altM: number, heading: number, pitch: number) => {
+        const why = await app.js(`__bh.viewAt(${lat}, ${lon}, { altM: ${altM}, heading: ${heading}, pitch: ${pitch}, fov: 55 }) ?? null`);
         if (why) throw new Error(`viewAt: ${why}`);
+      };
+      /** the place so far off the shore, on the line from the beach to the open sea */
+      const place = async ([off, h, turn, pitch]: [number, number, number, number]) => {
+        const p = await app.js<[number, number] | null>(`(() => {
+          const c = __bh.renderer.nearSea.coast, A = c.anchor, R = Math.PI / 180, a = ${BEACH.sea} * R;
+          const x0 = (${BEACH.lon} * R - A.lon) * A.east, z0 = -(${BEACH.lat} * R - A.lat) * A.north;
+          let best = null, least = 1e9, from = 900;
+          while (from > -200 && c.toShore(x0 + Math.sin(a) * from, z0 - Math.cos(a) * from) > 0) from -= 1;
+          for (let s = from - 60; s < from + 600; s += 0.5) { const x = x0 + Math.sin(a) * s, z = z0 - Math.cos(a) * s, d = Math.abs(c.toShore(x, z) - ${off}); if (d < least) { least = d; best = [x, z]; } }
+          return best && [(A.lat - best[1] / A.north) / R, (A.lon + best[0] / A.east) / R]; })()`);
+        if (!p) throw new Error("no shore found");
+        await at(p[0], p[1], h + geoid, BEACH.sea + turn, pitch);
       };
       const stats = () => app.js<Stats | null>(`(() => { __bh.touch(); return __bh.renderer.nearSea?.stats() ?? null; })()`);
       const wanted = process.env.NEAR_VIEWS?.split(",");
@@ -41,25 +56,46 @@ test.skipIf(!E2E)(
       for (const [name, v] of Object.entries(VIEWS)) {
         if (wanted && !wanted.includes(name)) continue;
         // (viewAt's height is over the ellipsoid: the sea's own there is asked of the game once the camera is there)
-        await place(v, first ? 60 : v[2] + geoid);
         if (first) {
-          await app.dataSettled(`near sea ${name}`, { maxMs: 90_000 }).catch((e) => console.log(`(not settled: ${String(e).slice(0, 200)})`));
-          const hc = await app.js<number>("(async () => { for (let i = 0; i < 6; i++) { __bh.touch(); await new Promise((r) => requestAnimationFrame(r)); } return __bh.renderer.seaSurf?.hc ?? NaN; })()");
+          await at(BEACH.lat, BEACH.lon - 0.0006, 60, BEACH.sea, -10);
+          await app
+            .dataSettled(`near sea ${name}`, { maxMs: 90_000 })
+            .catch((e) => console.log(`(not settled: ${String(e).slice(0, 200)})`));
+          const hc = await app.js<number>(
+            "(async () => { for (let i = 0; i < 6; i++) { __bh.touch(); await new Promise((r) => requestAnimationFrame(r)); } return __bh.renderer.seaSurf?.hc ?? NaN; })()",
+          );
           expect(Number.isFinite(hc)).toBe(true);
           geoid = 60 - hc;
-          await place(v, v[2] + geoid);
           first = false;
         }
+        await place(v);
         const t0 = Date.now();
         let st = await stats();
         while (Date.now() - t0 < 45_000 && !(st?.state === "drawn" && st.share >= 1)) {
           await Bun.sleep(400);
           st = await stats();
         }
-        await Bun.sleep(3500);
+        // (the coast read on the relief that is in now)
+        const read = () =>
+          app.js<boolean>(
+            "(() => { const n = __bh.renderer.nearSea; __bh.touch(); return n.stamp === __bh.renderer.earthTiles.stamp && n.coast.idle; })()",
+          );
+        for (let since = Date.now(); Date.now() - since < 25_000 && !(await read()); ) await Bun.sleep(300);
+        await Bun.sleep(3000);
         st = await stats();
-        console.log(JSON.stringify({ name, ms: Date.now() - t0, state: st?.state, share: st?.share, sea: st?.sea, under: st?.under, hc: await app.js("__bh.renderer.seaSurf?.hc") }));
+        console.log(
+          JSON.stringify({
+            name,
+            ms: Date.now() - t0,
+            state: st?.state,
+            share: st?.share,
+            sea: st?.sea,
+            under: st?.under,
+            hc: await app.js("__bh.renderer.seaSurf?.hc"),
+          }),
+        );
         await app.shot(`${OUT}/${name}.png`);
+        if (process.env.NEAR_JS) console.log(JSON.stringify(await app.js(await Bun.file(process.env.NEAR_JS).text())));
         expect(st?.state).toBe("drawn");
         if (process.env.NEAR_COST !== "0")
           for (const on of [true, false]) {
@@ -71,7 +107,16 @@ test.skipIf(!E2E)(
               const passes = (R.prof?.table?.() ?? []).filter((p) => p.ms > 0.15).sort((a, b) => b.ms - a.ms).slice(0, 40).map((p) => [p.label, +p.ms.toFixed(2)]);
               return { gpu, passes }; })()`);
             const s = [...r.gpu].sort((a, b) => a - b);
-            console.log(JSON.stringify({ name, near: on, images: s.length, p50: s[s.length >> 1], p95: s[Math.floor(s.length * 0.95)], passes: r.passes }));
+            console.log(
+              JSON.stringify({
+                name,
+                near: on,
+                images: s.length,
+                p50: s[s.length >> 1],
+                p95: s[Math.floor(s.length * 0.95)],
+                passes: r.passes,
+              }),
+            );
             if (!on) await app.shot(`${OUT}/${name}-before.png`);
             await app.js("__bh.renderer.nearSea.on = true");
           }

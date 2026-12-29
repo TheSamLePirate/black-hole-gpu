@@ -6,7 +6,7 @@ import * as T from "../../../vendor/overclock/three/build/three.webgpu.js";
 import type { NearGround, Vec3 } from "./frame";
 
 const { Fn, If, Discard, attribute, float, ivec2, mix, mx_noise_float, positionWorld, positionView } = TSL;
-const { screenCoordinate, smoothstep, textureLoad, transformNormalToView, uniformArray, varying, vec2, vec3, vec4 } = TSL;
+const { screenCoordinate, smoothstep, textureLoad, transformNormalToView, uniform, uniformArray, varying, vec2, vec3, vec4 } = TSL;
 
 /** samples a side of a square, and each square's cell [m] */
 export const BED_SIDE = 257;
@@ -51,7 +51,9 @@ export function seaBed(ground: NearGround, scene: Loose) {
     j = spot.y.toInt();
   const xz = square.xy.add(spot.xy.mul(square.z));
   const y = heightAt(i, j);
-  const slope = vec2(heightAt(i.add(1), j).sub(heightAt(i.sub(1), j)), heightAt(i, j.add(1)).sub(heightAt(i, j.sub(1)))).div(square.z.mul(2));
+  const slope = vec2(heightAt(i.add(1), j).sub(heightAt(i.sub(1), j)), heightAt(i, j.add(1)).sub(heightAt(i, j.sub(1)))).div(
+    square.z.mul(2),
+  );
   const normal = varying(vec3(slope.x.negate(), 1, slope.y.negate()), "bedNormal");
   const level = varying(spot.z, "bedLevel");
 
@@ -60,7 +62,9 @@ export function seaBed(ground: NearGround, scene: Loose) {
   material.positionNode = vec3(xz.x, y, xz.y);
   const p = positionWorld,
     far = positionView.z.negate();
-  const { colour, relief } = sand(p, far);
+  // (its sand as the game's own beach there: black, white, brown — sand())
+  const tint = uniform(new T.Vector3(1, 1, 1));
+  const { colour, relief } = sand(p, far, tint);
   material.normalNode = transformNormalToView(normal.sub(vec3(relief.x, 0, relief.y)).normalize());
   material.colorNode = Fn(() => {
     // (only where the game shows none of its own ground)
@@ -112,6 +116,10 @@ export function seaBed(ground: NearGround, scene: Loose) {
   }
   return {
     mesh,
+    /** the sand's albedo there, dry */
+    sand(albedo: Vec3) {
+      tint.value.set(...(albedo.map((c, i) => c / SAND[i]!) as Vec3));
+    },
     follow(x: number, _y: number, z: number, _sun: Vec3) {
       if (busy) return;
       for (const [level, cell] of BED_CELLS.entries()) {
@@ -137,17 +145,28 @@ export function seaBed(ground: NearGround, scene: Loose) {
   };
 }
 
+/** the mean of sand()'s own two colours */
+const SAND: Vec3 = [0.48, 0.385, 0.263];
 /** Sand: its colour, and the slope of its ripples; all of it gives way before it is finer than a pixel. */
-function sand(p: Loose, far: Loose) {
+function sand(p: Loose, far: Loose, tint: Loose) {
   const n = mx_noise_float;
   const broad = n(p.xz.mul(0.045)).mul(0.5).add(0.5),
     patch = n(p.xz.mul(0.6)).mul(0.5).add(0.5);
-  const grain = n(p.xz.mul(210)).mul(float(1).sub(smoothstep(1.5, 6, far))).mul(0.14);
-  const colour = mix(vec3(0.42, 0.33, 0.215), vec3(0.54, 0.44, 0.31), broad.mul(0.65).add(patch.mul(0.35))).mul(grain.add(1));
+  const grain = n(p.xz.mul(210))
+    .mul(float(1).sub(smoothstep(1.5, 6, far)))
+    .mul(0.14);
+  const colour = mix(vec3(0.42, 0.33, 0.215), vec3(0.54, 0.44, 0.31), broad.mul(0.65).add(patch.mul(0.35)))
+    .mul(grain.add(1))
+    .mul(tint);
   // (under water the waves draw ripples in it, a hand's breadth and more apart)
   const heightOf = (q: Loose) => {
     const bend = n(q.mul(0.35)).mul(2.2);
-    const ripple = q.y.mul(26).add(bend.mul(5)).add(n(q.mul(1.7)).mul(1.4)).sin().mul(0.006);
+    const ripple = q.y
+      .mul(26)
+      .add(bend.mul(5))
+      .add(n(q.mul(1.7)).mul(1.4))
+      .sin()
+      .mul(0.006);
     return ripple.mul(smoothstep(-0.2, -0.9, p.y)).mul(float(1).sub(smoothstep(7, 22, far)));
   };
   const e = 0.015;

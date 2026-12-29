@@ -23,6 +23,8 @@ export interface NearGround {
 export interface NearSeaState {
   wind: Vec2;
   swell: { height: number; period: number; towards: Vec2; spread?: number }[];
+  /** what the water holds, a metre of it: the light it takes and the light it sends back, red green blue [1/m] */
+  look: { absorption: Vec3; scattering: Vec3 };
   seed?: number;
 }
 export type NearSeaQuality = "low" | "medium" | "high";

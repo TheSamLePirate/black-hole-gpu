@@ -41,6 +41,8 @@ export interface NearSea {
   sky(equirect: GPUTexture): void;
   /** its own passes, then the image; submits its own work: the game's encoder is submitted before */
   render(frame: NearFrame): void;
+  /** the bed's sand, its albedo dry */
+  sand(albedo: [number, number, number]): void;
   /** the ground has changed in a box [x0, z0, x1, z1], or everywhere */
   groundChanged(box?: [number, number, number, number]): void;
   readonly under: number | null;
@@ -82,7 +84,9 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
   const axis = seen.w.div(slant.dot(slant).add(1).sqrt());
   backdrop.vertexNode = vec4(TSL.positionGeometry.xy, 0, 1);
   backdrop.fragmentNode = vec4(seen.rgb, 1);
-  backdrop.depthNode = seen.w.lessThanEqual(0).select(float(1), viewZToPerspectiveDepth(axis.negate().min(-NEAR), float(NEAR), float(FAR)).min(1));
+  backdrop.depthNode = seen.w
+    .lessThanEqual(0)
+    .select(float(1), viewZToPerspectiveDepth(axis.negate().min(-NEAR), float(NEAR), float(FAR)).min(1));
   const behind = new T.Mesh(wholeImage(), backdrop);
   behind.frustumCulled = false;
   behind.renderOrder = -1000;
@@ -124,7 +128,15 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     quality: options.quality,
     ground: options.ground,
     bodies: [
-      { type: "sea", level: 0, upTo: options.tideMost, wind: options.sea.wind, swell: options.sea.swell, seed: options.sea.seed ?? 1 },
+      {
+        type: "sea",
+        level: 0,
+        upTo: options.tideMost,
+        wind: options.sea.wind,
+        swell: options.sea.swell,
+        seed: options.sea.seed ?? 1,
+        look: { of: "sea", ...options.sea.look },
+      },
     ],
     onProgress: (p: { stage: string; completed: number; total: number }) => options.onProgress?.(p.stage, p.completed, p.total),
   });
@@ -148,7 +160,11 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       nearest = float(FAR).toVar();
     for (let y = 0; y < 2; y++)
       for (let x = 0; x < 2; x++) {
-        const uv = p.floor().add(vec2(x + 0.5, y + 0.5)).div(grid).toVar();
+        const uv = p
+          .floor()
+          .add(vec2(x + 0.5, y + 0.5))
+          .div(grid)
+          .toVar();
         const there = viewDepth(at(uv)).toVar();
         nearest.assign(nearest.min(there));
         const off = z.sub(there).div(z.mul(0.045).add(0.12));
@@ -230,6 +246,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       post.render();
       renderer.setRenderTarget(null);
     },
+    sand: (albedo) => bed.sand(albedo),
     groundChanged(box) {
       bed.changed();
       water.plan.ground.changed({ box });

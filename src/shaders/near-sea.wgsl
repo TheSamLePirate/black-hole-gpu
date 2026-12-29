@@ -17,7 +17,7 @@ struct NearSeaU {
   wasRight: vec4f,
   wasUp: vec4f,
   wasAhead: vec4f,
-  // xy the frame's shift of a part of a pixel [px]
+  // xy the frame's shift of a part of a pixel [px], zw the shore map's corner [m]
   jitter: vec4f,
 }
 fn way(p: vec2f) -> vec3f {
@@ -29,6 +29,19 @@ fn way(p: vec2f) -> vec3f {
 @group(0) @binding(2) var<storage, read> marks: array<vec2f>;
 @group(0) @binding(3) var<storage, read> depthIn: array<f32>;
 @group(0) @binding(4) var sceneOut: texture_storage_2d<rgba32float, write>;
+// the way to the shore over cells of 4 m (near-coast.ts signed) [m]: over nothing at sea, under it on land
+@group(0) @binding(13) var shore: texture_2d<f32>;
+const SHORE_CELL = 4.0;
+/** the game's sand gives way to the near sea's between these [m to the shore] */
+const STRAND = vec2f(-9.0, -3.0);
+fn toShore(p: vec2f) -> f32 {
+  let side = vec2i(textureDimensions(shore));
+  let u = clamp((p - N.jitter.zw) / SHORE_CELL - 0.5, vec2f(0.0), vec2f(side) - 1.001);
+  let i = vec2i(u);
+  let f = u - vec2f(i);
+  let a = mix(textureLoad(shore, i, 0).r, textureLoad(shore, i + vec2i(1, 0), 0).r, f.x);
+  return mix(a, mix(textureLoad(shore, i + vec2i(0, 1), 0).r, textureLoad(shore, i + vec2i(1, 1), 0).r, f.x), f.y);
+}
 
 // The scene for the near sea: its light, and how far it lies [m] — −1 where the game drew its own water at the sea's level (trace.wgsl
 // rasterMark: 4 × RASTER_MARK and over once shaded; RASTER_WATER, −8 to −5, before) or nothing.
@@ -41,11 +54,16 @@ fn sceneIn(@builtin(global_invocation_id) g: vec3u) {
   let d = depthIn[i] * N.size.z;
   // (a vessel drawn over the game's sea keeps the sea's mark: its own depth, nearer than the sea's, tells)
   let marked = m > 3.5e30 || (m <= -5.0 && m > -8.0);
-  let y = N.up.w + d * way(vec2f(g.xy) + 0.5 + N.jitter.xy).y + d * d / 1.2742e7;
+  let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
+  let y = N.up.w + d * w.y + d * d / 1.2742e7;
   let sea = marked && abs(y) < 4.0 && depthIn[i] >= marks[i].y * 0.999;
   // (from under the water the game's flat sea is a lid: whatever lies at its level gives way too)
-  let lid = N.fade.w > 0.5 && y > -0.6;
-  let far = select(d, -1.0, sea || lid || !(d > 0.0) || d > 2.0e5);
+  // (and all the game drew of the Earth itself, whose ground ends at the sea's level: only what was drawn over it stays, a hull, a diver)
+  let lid = N.fade.w > 0.5 && (y > -0.6 || depthIn[i] >= marks[i].y * 0.999);
+  // (the game's ground beyond the shore, flat at the sea's level: the bed lies under it; from STRAND on land to the water the two sands
+  // pass into one another — sceneOutMain)
+  let strand = d < 900.0 && y < 3.0 && depthIn[i] >= marks[i].y * 0.999 && toShore(vec2f(N.right.w, N.ahead.w) + d * w.xz) > STRAND.x;
+  let far = select(d, -1.0, sea || lid || strand || !(d > 0.0) || d > 2.0e5);
   let c = textureLoad(img, vec2i(g.xy), 0).rgb / N.size.w;
   textureStore(sceneOut, g.xy, vec4f(clamp(c, vec3f(0.0), vec3f(6.0e4)), far));
 }
@@ -68,6 +86,10 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
   // (nothing there: the open sky, seen through its spray — the game's own light when none)
   let far = select(smoothstep(N.fade.y, N.fade.z, b.w), 0.0, b.w <= 0.0 || under);
   var k = N.fade.x * (1.0 - far);
+  if (!under && b.w > 0.0 && b.w < 900.0) {
+    let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
+    k *= smoothstep(STRAND.x, STRAND.y, toShore(vec2f(N.right.w, N.ahead.w) + b.w * w.xz));
+  }
   let bad = any((bitcast<vec4u>(b) & vec4u(0x7f800000u)) == vec4u(0x7f800000u));
   if (bad) { k = 0.0; }
   textureStore(imgOut, g.xy, vec4f(min(mix(a.rgb, b.rgb, k) * N.size.w, vec3f(6.0e4)), 1.0));
@@ -85,6 +107,38 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
     let d = b.w / N.size.z;
     if (a.w < 0.0 || d < depthOut[i]) { depthOut[i] = d; }
   }
+}
+
+// What the near sea's own sand goes by: the game's beach beside the shore, as lit — its mean colour, the share of the samples that were
+// beach —, and the sky's light on level ground (both in the near sea's units).
+@group(0) @binding(14) var<storage, read_write> beach: array<vec4f, 2>;
+@group(0) @binding(15) var sky: texture_2d<f32>;
+@compute @workgroup_size(1)
+fn beachIn() {
+  let W = u32(N.size.x);
+  let size = vec2u(N.size.xy);
+  var sum = vec4f(0.0);
+  for (var j = 0u; j < 40u; j++) {
+    for (var i = 0u; i < 64u; i++) {
+      let p = (vec2u(2u * i + 1u, 2u * j + 1u) * size) / vec2u(128u, 80u);
+      let n = p.y * W + p.x;
+      let d = depthIn[n] * N.size.z;
+      if (!(d > 0.5) || d > 160.0 || marks[n].x > 3.5e30 || depthIn[n] < marks[n].y * 0.999) { continue; }
+      let w = way(vec2f(p) + 0.5);
+      let y = N.up.w + d * w.y;
+      let s = toShore(vec2f(N.right.w, N.ahead.w) + d * w.xz);
+      if (y < 0.2 || y > 5.0 || s > -8.0 || s < -26.0) { continue; }
+      sum += vec4f(min(textureLoad(img, p, 0).rgb / N.size.w, vec3f(8.0)), 1.0);
+    }
+  }
+  var E = vec3f(0.0);
+  for (var j = 8u; j < 16u; j++) {
+    let lat = ((f32(j) + 0.5) / 16.0 - 0.5) * 3.14159265359;
+    let a = sin(lat) * cos(lat) * (3.14159265359 / 16.0) * (6.28318530718 / 32.0);
+    for (var i = 0u; i < 32u; i++) { E += textureLoad(sky, vec2u(i * 4u + 2u, j * 4u + 2u), 0).rgb * a; }
+  }
+  beach[0] = vec4f(sum.rgb / max(sum.w, 1.0), sum.w / 2560.0);
+  beach[1] = vec4f(E, 1.0);
 }
 
 @group(0) @binding(9) var probe: texture_2d<f32>;
