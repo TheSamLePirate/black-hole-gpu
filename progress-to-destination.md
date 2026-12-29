@@ -24558,3 +24558,18 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   `settings` (les deux Macs), `ui-walk`, `settings-parity`, `heli-rescue`, `menus-campaign`. En ligne, dans Chrome : le film du Ranger et l'image d'une
   mission arrivent de samlepirate.org, aucune erreur.
 - **Limites** : Safari, iPad, Windows et vrai téléphone pas essayés.
+
+### 2026-12-29 08:45 UTC — Suivre un joueur au sol depuis l'orbite : plus d'image noire ; la boîte RELATIVITÉ revient (`fix/fin-reseau`, §19)
+
+- **Contribution à la destination** (§19, l'expérience complète ; §7, un facteur d'exposition pour chaque historique) : une coupe de la nuit au jour montre tout de suite la scène.
+- **Cause de l'image noire, établie** : la mer reflète une copie du ciel, rangée multipliée par l'exposition de l'image où elle est prise. Elle la divisait par
+  l'exposition de l'image courante. L'exposition tombant de 30,9 à 15,3 à la coupe, la mer brillait 2¹⁵ fois trop pendant quelques images ; le posemètre se
+  fermait et se rouvrait en plusieurs secondes. Ni chargement ni compilation.
+- **Réalisé** : l'échelle reste avec la copie ([fft-gpu.ts](src/sea/fft-gpu.ts) `skyScale`, [trace.wgsl](src/shaders/trace.wgsl) `seaSkyRadiance`, `seafft[0].y`,
+  un mot que rien ne lisait). Hors des coupes, l'échelle est la même qu'avant.
+- **Mesuré** (kerr-mini, sonde [follow-ground](tests/e2e/probes/follow-ground.e2e.test.ts), trois coupes, vue de poursuite) : avant, 2,8 s et 4,1 s de noir sur deux coupes, l’exposition jusqu’à 9,1 et 6,2 pour 15,3 juste (la troisième y échappe) ; après, 0 ms aux trois, jamais sous 15,27 ([image](docs/progress/reseau-appareils/suivi-image-noire.jpg), avant à gauche).
+- **Réalisé aussi** : un vaisseau amarré garde l'affichage de ce qu'il fait ([phase.ts](src/game/phase.ts) `at`, [declutter.ts](src/ui/hud/declutter.ts)) : l'Endurance
+  retrouve RELATIVITÉ près de Gargantua, le cap, l'horizon et la trajectoire en orbite, vus sur kerr-mini ; guide et ses deux images refaits.
+- **Trouvé en route, corrigé** : suivre un joueur pendant une compilation rendait notre appareil en vue cockpit, la vue choisie perdue ([heldcraft.ts](src/game/heldcraft.ts)).
+- **Preuves** : `tests/sea-sky-layer.test.ts`, `tests/declutter.test.ts`, `tests/heldcraft.test.ts` (rouge sans le correctif) ; `check:tests`, `check:proofs`, 120 shaders compilés.
+- **Limites** : au premier suivi d'un endroit jamais chargé, un relief grossier couvre l'avion une à deux secondes (au registre). Coût d'image non mesuré : une division, comme avant.

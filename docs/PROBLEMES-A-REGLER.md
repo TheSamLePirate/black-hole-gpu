@@ -579,7 +579,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Où** : `src/a320/du/nd-data.ts:210` lit `N.on.l`, que la touche NAV de l'A320 ne met pas. Attendu : un trait plein quand l'avion suit la route. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : lire le mode latéral du FMGC. Guide à relire : `a320`.
 - Au même endroit, à trancher : la page DOOR au poste et la page APU au démarrage ne s'ouvrent pas seules (`src/a320/du/sd.ts`, `pageFor`), au contraire du vrai avion ; lu dans le code.
 
-### Endurance : la boîte RELATIVITÉ disparaît dès qu'un vaisseau est amarré (relevé le 29 décembre 2026, guides, kerr-mini)
+### ~~Endurance : la boîte RELATIVITÉ disparaît dès qu'un vaisseau est amarré (relevé le 29 décembre 2026, guides, kerr-mini)~~ — réglé le 29 décembre 2026 (`fix/fin-reseau`) : amarré, l'affichage suit ce que l'on fait ensemble (orbite, trou noir) ; le tri de l'amarrage ne vaut plus que pendant l'approche ; `tests/declutter.test.ts`, capture du guide refaite
 
 - **Où** : HUD d'espace près de Gargantua ; `src/ui/hud/declutter.ts:58` et `:69` : « amarré » y vaut « en train de s'amarrer ».
 - **Vu** : avec le Ranger au port, donc presque toujours, l'Endurance perd la boîte RELATIVITÉ, l'horizon, le cap et la trajectoire. Attendu : l'affichage normal une fois l'amarrage fini. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : ne garder ce tri que pendant l'approche du port. Guide à relire : `endurance`.
@@ -860,11 +860,27 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   (`src/controller/fleet.ts` `switchVessel`). Le nôtre de la même sorte, s'il était garé ailleurs, est pris à sa place.
 - **Corrigé seulement** quand notre appareil s'était perdu avant (`src/game/ownloss.ts`) ; le cas général va avec l'appareil tenu.
 
-## En suivant un joueur au sol depuis l'orbite, l'image reste noire les premières secondes (relevé le 29 décembre 2026, e2e `net-held-craft`, kerr-mini, deux passages)
+## Au premier suivi d'un joueur au sol, un relief grossier recouvre son avion une à deux secondes (relevé le 29 décembre 2026, sonde `follow-ground`, kerr-mini)
+
+- **Vu** une fois, tuiles pas encore chargées ([image](progress/reseau-appareils/suivi-relief-grossier.jpg)) : 0,7 s après la coupe, l'A320 posé à Marseille
+  disparaît sous un sol vert et ondulé ; à 2,4 s tout est en place. Une fois l'endroit visité, le défaut ne se voit plus.
+- **Cause lue dans le jeu** : le relief grossier (`renderer.departureReady()`) n'est là que 0,97 s après la coupe. Un lancement attend ce sol sous son voile
+  (`ui/entry.ts`) ; un suivi coupe sans attendre.
+- **Piste** : garder l'image d'avant jusqu'à ce sol, ou passer par ce voile. Avec un réseau lent, la durée n'est pas mesurée.
+
+## ~~Suivre un joueur pendant une compilation rend notre appareil en vue cockpit~~ (relevé le 29 décembre 2026, sonde `follow-ground`, kerr-mini) — corrigé le jour même
+
+- **Vu** : la vue de poursuite choisie, perdue pour toute la partie. L'attente force la vue cockpit ; suivre à ce moment rangeait cette vue forcée avec notre appareil.
+- **Correctif** : `src/game/heldcraft.ts` range la vue choisie. `tests/heldcraft.test.ts`, rouge sans le correctif.
+
+## ~~En suivant un joueur au sol depuis l'orbite, l'image reste noire les premières secondes~~ (relevé le 29 décembre 2026, e2e `net-held-craft`, kerr-mini, deux passages) — corrigé le jour même (`fix/fin-reseau`)
 
 - **Vu** : de notre Ranger à 400 km, suivre un A320 posé à Marseille, en plein jour : le sol et le ciel noirs, un trait gris à l'horizon, les tuiles en
   chargement ; dix secondes plus tard, l'image est normale. Depuis un F-35 ou un H145 voisins, rien de tel.
-- **Cause non établie** : chargement du sol, ou exposition réglée pour l'espace. La durée exacte n'est pas mesurée.
+- **Cause établie** : ni le chargement ni une compilation. La mer reflète une copie du ciel rangée multipliée par l'exposition de l'image où elle est prise ; elle la
+  divisait par l'exposition de l'image courante. De la nuit de l'orbite au jour, l'exposition tombe de 30,9 à 15,3 : la mer brillait 2¹⁵ fois trop quelques
+  images, le posemètre se fermait jusqu'à 6,2 et se rouvrait en plusieurs secondes. Toute coupe de la nuit au jour devant la mer y était exposée.
+- **Correctif** : l'échelle reste avec la copie (`SeaFft.skyScale`, `trace.wgsl` `seaSkyRadiance`). Sonde `probes/follow-ground` ; `tests/sea-sky-layer.test.ts`.
 
 ## ~~Éjecté, l'alarme de relief et le combat libre continuent~~ (relevé le 29 décembre 2026, e2e `net-held-craft`, kerr-mini) — corrigé le jour même
 

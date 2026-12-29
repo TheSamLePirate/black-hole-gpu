@@ -9,6 +9,7 @@ import { CameraController } from "../controls";
 import { leftPose } from "../controller/eject";
 import { type Fleet, fleet } from "../fleet";
 import { mountVesselNow, setMountVessel } from "../mounts";
+import { waitView } from "../load/wait-view";
 import type { Settings } from "../settings";
 import type { VesselId } from "../vessels";
 import { type Held, HeldGuard, holdNow } from "./heldpilot";
@@ -120,6 +121,10 @@ export class HeldCraft {
     // (the room's free fight, always on in an armed F-35, is the page's: begun again at our return — ui/netmatch.ts freeStep)
     if (c.combat?.net) c.combat = null;
     const h = new CameraController(c.canvas, structuredClone(c.s), () => {}, true);
+    // (the view he had chosen, not the cockpit a wait has forced meanwhile — load/wait-view.ts —: given back at our return as if it were his choice,
+    // it stayed for good, 29 Dec 2026)
+    const { phase, before: chosen } = waitView.state;
+    if (phase === "forced" && chosen) h.s.shipMount = chosen as Settings["shipMount"];
     // (no pad, no key of the player's: they are for what he looks at)
     h.scripted = true;
     // (nor a screen: its radar's picture — unless it intercepts — and its cameras' easing are drawn for nobody, a third of its frame)

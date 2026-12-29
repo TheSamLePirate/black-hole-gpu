@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test
 import { fleet } from "../src/fleet";
 import { advanceFrameClock } from "../src/frameclock";
 import { CRAFT_SETTINGS, HeldCraft, PAGE_FIELDS, TOLD, UNTOLD } from "../src/game/heldcraft";
+import { FREE, waitView } from "../src/load/wait-view";
 import { setGroundRelief, toBodyFixed } from "../src/system/our-surface";
 import { M_METRES } from "../src/units";
 import type { VesselId } from "../src/vessels";
@@ -112,6 +113,35 @@ for (const [id, his] of [
     expect(given.jet).toEqual(never.jet);
     expect(given.ap).toEqual(never.ap);
   });
+
+// (29 Dec 2026, probes/follow-ground on a cold cache: the cockpit a compile had forced as he left to look at another came back with his craft, and
+// stayed, the view he had chosen lost)
+test("a player followed while a wait forces the cockpit: the view given back with our craft is the one chosen; one chosen itself is kept", () => {
+  const back = (forced: boolean) => {
+    const run = world("air-A320");
+    try {
+      const c = run.c;
+      c.s.shipMount = "chase";
+      const i = { flying: true, craft: "aircraft" as const, worldMissing: forced };
+      for (const now of [0, 1000]) {
+        const m = waitView.step({ ...i, now, mount: c.s.shipMount });
+        if (m) c.s.shipMount = m as typeof c.s.shipMount;
+      }
+      const shown = c.s.shipMount;
+      const H = new HeldCraft({ camera: () => c, lost: () => {}, say: () => {}, key: () => "⇧K" });
+      follow(run, H, "f35");
+      frame(run, H);
+      for (const now of [2000, 3000]) waitView.step({ ...i, now, worldMissing: false, mount: c.s.shipMount });
+      expect(H.end()).toBe(true);
+      return [shown, c.s.shipMount];
+    } finally {
+      waitView.state = { ...FREE };
+      teardownWorld(run);
+    }
+  };
+  expect(back(true)).toEqual(["cockpit", "chase"]);
+  expect(back(false)).toEqual(["chase", "chase"]);
+});
 
 test("our Shuttle gliding home by its autopilot, an A320 followed all the way: on the runway where it lands never given, its report told once", () => {
   const fly = (held: boolean) => {

@@ -1959,7 +1959,7 @@ R reconstruction/sortie, S ombres/sondes amorties, Z hors budget (diagnostic, ch
 | # | Libellé | Programme | Quand | Lit → écrit | Fam. |
 |---|---|---|---|---|---|
 | D1 | `ship probe: trace` | trace `env`, 1 texel sur k×k de 256×128 (tant que le noyau `env` de la clé courante compile : le dernier compilé, si sa clé ne diffère que par les bits 4096, 8192 ou le réglage — 13 nov. 2026) | vaisseau, engins ou marcheur affichés, **ou mer de la Terre en vue** (`seaHere`, `seaProbeOn` — PLAN-MER-WEBGPU S5 : le ciel que la mer reflète, tracé autour de la caméra) ; toutes les `envEvery` frames (≥ 2 en raster) ; sa lumière principale (`keyLight`, texels `ENV_W·ENV_H` +0/+1 ; **23 déc. 2026, noyau de la Terre : l'air devant le Soleil lu dans la table `sunThrough` au lieu d'une marche, l'ombre des nuages dans leur carte et, sans carte, par leur couverture 2D et les couches météo**) : sur la Terre le **Soleil incident** — la rangée `TABLE_SUN + 5` du sol, R3 —, le géométrique ailleurs ou sans rangée (PLAN-J3 J3-1, 13 nov. 2026) ; la clé du cache de la carte d'ombre de l'appareil (`shipKeyDir`) la même ; cinq texels de plus (+2…+6) : la sonde de J3-1 — la transmittance marchée (celle qui l'éclaire) et celle de la table du sol (`sunThrough`), à 0,2 % l'une de l'autre sur J0, 13 nov. ; la lumière du ciel sur une surface horizontale, celle du sol (`skyIrradiance`) et celle de la sonde de l'appareil (`renderer.readShipKey().air`) ; la direction « haut » dans les axes de la sonde (`renderer.readShipSky` : l'intégrale exacte côté CPU) ; **réécrite entière sur 4 images** quand le ciel change d'une demi-luminance ou, depuis le 14 nov., quand le Soleil tourne de plus de ¼° sur les axes du corps proche (`probeDrift`, `probeSunJump` — un saut d'horloge la laissait sur le ciel d'avant des minutes) | → `ship.envBuf` (`ENV_W·ENV_H + 7` vec4) | S |
-| D2 | `ship probe: mips`, `ship probe: GGX`, `ship probe: SH` | `ship.wgsl` envCopy (× l'échelle de la sonde — la pré-exposition, `envBuf` + 8 : `envRaw`/`envSpec` en rgba16float tenues hors des sous-normaux ; lecteurs `envSpec`, `character.wgsl` `envSpecular` ÷ `sh[22]`, `seaSkyRadiance` ÷ `apScale()` — 13 nov. ; passes inchangées au bruit, mesuré)/envDown, envGGX, envSH (64 fils, bandes 0–2 ; **mesuré** 0,155–0,161 ms par passage, kerr-mini, 13 nov.) (envSH4, la bande 4 — `ship.skyBand4` —, retiré à J5-R, 15 nov. 2026) | sauté une fois sur deux à k = 4 | → `envRaw`, `envSpec`, SH → `TABLE_SH` | S |
+| D2 | `ship probe: mips`, `ship probe: GGX`, `ship probe: SH` | `ship.wgsl` envCopy (× l'échelle de la sonde — la pré-exposition, `envBuf` + 8 : `envRaw`/`envSpec` en rgba16float tenues hors des sous-normaux ; lecteurs `envSpec`, `character.wgsl` `envSpecular` ÷ `sh[22]`, `seaSkyRadiance` ÷ l'échelle de la copie, `SeaFft.skyScale` → `seafft[0].y` — 13 nov., 29 déc. : ÷ `apScale()`, l'échelle de l'image courante, une chute d'exposition donnait une mer 2¹⁵ fois trop claire ; passes inchangées au bruit, mesuré)/envDown, envGGX, envSH (64 fils, bandes 0–2 ; **mesuré** 0,155–0,161 ms par passage, kerr-mini, 13 nov.) (envSH4, la bande 4 — `ship.skyBand4` —, retiré à J5-R, 15 nov. 2026) | sauté une fois sur deux à k = 4 | → `envRaw`, `envSpec`, SH → `TABLE_SH` | S |
 
 ### E. Reconstruction, composites, optique (`encodePost`, `renderer.ts:7514`)
 
@@ -3188,7 +3188,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-29T00:46:02Z sur `f6713d4fa` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-29T08:28:26Z sur `79e94b307` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **180 sites de création de pipeline** (123 rendu, 57 calcul, dont 136 asynchrones) et 71 `createShaderModule` dans 54 fichiers ; **70 programmes WGSL** (33 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **82 libellés de passes** du profileur GPU (+ 20 sites à libellé dynamique).
 
@@ -3295,58 +3295,58 @@ _Généré le 2026-12-29T00:46:02Z sur `f6713d4fa` (arbre de travail). Ne pas é
 | `src/jwst.ts:108` | render async | — | — |
 | `src/jwst.ts:109` | render async | — | — |
 | `src/launch/flood-renderer.ts:71` | render async | `pad: floodlit land` | `vs`, `fs` |
-| `src/launch/fx-renderer.ts:148` | compute async | — | — |
-| `src/launch/fx-renderer.ts:155` | render async | `launch effects` | `vs`, `fs` |
+| `src/launch/fx-renderer.ts:150` | compute async | — | — |
+| `src/launch/fx-renderer.ts:157` | render async | `launch effects` | `vs`, `fs` |
 | `src/layer-depth.ts:35` | compute async | `layer depth: box` | `mergeBox` |
 | `src/layer-depth.ts:36` | compute async | `layer depth: log` | `mergeLog` |
 | `src/mipgen.ts:39` | render async | `mips` | — |
 | `src/noise3d.ts:359` | render async | — | `vs`, `fs` |
 | `src/noise3d.ts:365` | compute async | — | — |
 | `src/noise3d.ts:369` | compute async | — | — |
-| `src/renderer.ts:1990` | compute async | — | `main` |
-| `src/renderer.ts:1997` | compute async | — | `lut` |
-| `src/renderer.ts:2029` | compute async | `trace env general` | `env` |
-| `src/renderer.ts:2193` | render async | — | `vs`, `fs` |
-| `src/renderer.ts:2201` | compute async | — | — |
-| `src/renderer.ts:2239` | compute async | — | — |
-| `src/renderer.ts:8267` | compute async | — | `ep` |
-| `src/renderer.ts:9294` | compute async | `earth water: tiles` | — |
-| `src/renderer.ts:13985` | compute async | `cloudShadow` | `cloudShadow` |
-| `src/renderer.ts:14068` | compute async | `cloudLightVolume` | `cloudLightVolume` |
-| `src/renderer.ts:14151` | compute async | `skyAmbient` | `skyAmbient` |
-| `src/renderer.ts:17142` | compute async | `precision probe` | `probe` |
+| `src/renderer.ts:1993` | compute async | — | `main` |
+| `src/renderer.ts:2000` | compute async | — | `lut` |
+| `src/renderer.ts:2032` | compute async | `trace env general` | `env` |
+| `src/renderer.ts:2196` | render async | — | `vs`, `fs` |
+| `src/renderer.ts:2204` | compute async | — | — |
+| `src/renderer.ts:2242` | compute async | — | — |
+| `src/renderer.ts:8274` | compute async | — | `ep` |
+| `src/renderer.ts:9301` | compute async | `earth water: tiles` | — |
+| `src/renderer.ts:13995` | compute async | `cloudShadow` | `cloudShadow` |
+| `src/renderer.ts:14078` | compute async | `cloudLightVolume` | `cloudLightVolume` |
+| `src/renderer.ts:14161` | compute async | `skyAmbient` | `skyAmbient` |
+| `src/renderer.ts:17152` | compute async | `precision probe` | `probe` |
 | `src/scanner/pass.ts:261` | compute async | `scanner` | `scan` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
-| `src/ship.ts:1143` | render async | — | `deckVs`, `fs` |
-| `src/ship.ts:1184` | render async | `ship: Space Shuttle, television` | `tvVs`, `tvFs` |
-| `src/ship.ts:1193` | render async | `ship: television` | `tvSkyVs`, `tvSkyFs` |
-| `src/ship.ts:1414` | compute | — | `vs` |
-| `src/ship.ts:1456` | render async | — | — |
-| `src/ship.ts:1463` | render async | `ship: Shuttle head-up displays` | — |
-| `src/ship.ts:1475` | render | — | `fs` |
-| `src/ship.ts:1488` | render | — | `fs` |
-| `src/ship.ts:1498` | render | — | `mirrorVs`, `fs` |
-| `src/ship.ts:1506` | render | — | `shadowVs` |
-| `src/ship.ts:1522` | render | — | `plumeVs`, `plumeFs` |
-| `src/ship.ts:1534` | render | — | `glowVs`, `glowFs` |
-| `src/ship.ts:1541` | render | — | `sheathVs`, `sheathFs` |
-| `src/ship.ts:1550` | render | — | `trailVs`, `trailFs` |
-| `src/ship.ts:1570` | render | — | `lampVs`, `lampFs` |
-| `src/ship.ts:1589` | render | — | `distVs`, `distFs` |
-| `src/ship.ts:1596` | render | — | `hullDepthVs`, `hullDepthFs` |
-| `src/ship.ts:1607` | render | — | `fsCabin` |
-| `src/ship.ts:1615` | render | — | `ctlVs`, `fsCabin` |
-| `src/ship.ts:1623` | render | — | `fsCabinGlass` |
-| `src/ship.ts:1643` | render | — | — |
-| `src/ship.ts:1645` | render | — | `depthVs`, `ownMaskFs` |
-| `src/ship.ts:1652` | render | — | `depthVs`, `hullDepthFs` |
-| `src/ship.ts:1660` | render | `ship: the frame before` | `compVs`, `compFs` |
-| `src/ship.ts:1689` | render async | — | `motionVs`, `motionFs` |
-| `src/ship.ts:1696` | compute async | — | `composeColor` |
-| `src/ship.ts:1697` | compute async | — | `composeSurface` |
-| `src/ship.ts:1802` | render async | — | `depthCutVs`, `depthCutFs` |
-| `src/ship.ts:1810` | render async | — | `shadowCutVs`, `shadowCutFs` |
-| `src/ship.ts:1817` | render async | — | `motionCutVs`, `motionCutFs` |
+| `src/ship.ts:1157` | render async | — | `deckVs`, `fs` |
+| `src/ship.ts:1198` | render async | `ship: Space Shuttle, television` | `tvVs`, `tvFs` |
+| `src/ship.ts:1207` | render async | `ship: television` | `tvSkyVs`, `tvSkyFs` |
+| `src/ship.ts:1428` | compute | — | `vs` |
+| `src/ship.ts:1470` | render async | — | — |
+| `src/ship.ts:1477` | render async | `ship: Shuttle head-up displays` | — |
+| `src/ship.ts:1489` | render | — | `fs` |
+| `src/ship.ts:1502` | render | — | `fs` |
+| `src/ship.ts:1512` | render | — | `mirrorVs`, `fs` |
+| `src/ship.ts:1520` | render | — | `shadowVs` |
+| `src/ship.ts:1536` | render | — | `plumeVs`, `plumeFs` |
+| `src/ship.ts:1548` | render | — | `glowVs`, `glowFs` |
+| `src/ship.ts:1555` | render | — | `sheathVs`, `sheathFs` |
+| `src/ship.ts:1564` | render | — | `trailVs`, `trailFs` |
+| `src/ship.ts:1584` | render | — | `lampVs`, `lampFs` |
+| `src/ship.ts:1603` | render | — | `distVs`, `distFs` |
+| `src/ship.ts:1610` | render | — | `hullDepthVs`, `hullDepthFs` |
+| `src/ship.ts:1621` | render | — | `fsCabin` |
+| `src/ship.ts:1629` | render | — | `ctlVs`, `fsCabin` |
+| `src/ship.ts:1637` | render | — | `fsCabinGlass` |
+| `src/ship.ts:1657` | render | — | — |
+| `src/ship.ts:1659` | render | — | `depthVs`, `ownMaskFs` |
+| `src/ship.ts:1666` | render | — | `depthVs`, `hullDepthFs` |
+| `src/ship.ts:1674` | render | `ship: the frame before` | `compVs`, `compFs` |
+| `src/ship.ts:1703` | render async | — | `motionVs`, `motionFs` |
+| `src/ship.ts:1710` | compute async | — | `composeColor` |
+| `src/ship.ts:1711` | compute async | — | `composeSurface` |
+| `src/ship.ts:1816` | render async | — | `depthCutVs`, `depthCutFs` |
+| `src/ship.ts:1824` | render async | — | `shadowCutVs`, `shadowCutFs` |
+| `src/ship.ts:1831` | render async | — | `motionCutVs`, `motionCutFs` |
 | `src/shuttle/cctv-view.ts:92` | render async | `shuttle: television screen` | `screenVs`, `screenFs` |
 | `src/shuttle/xenon-renderer.ts:72` | render async | — | `vs`, `fs` |
 | `src/sky.ts:138` | compute | — | `decode` |
@@ -3442,11 +3442,11 @@ _Généré le 2026-12-29T00:46:02Z sur `f6713d4fa` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 20478 | 17 entrées : cloudLightVolume, aerial, lut, main, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
-| `src/shaders/ship.wgsl` | 3953 | 46 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, deckVs, mirrorVs, shadowVs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsHud, tvVs, tvFs, tvSkyVs, tvSkyFs, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
+| `src/shaders/trace.wgsl` | 20482 | 17 entrées : cloudLightVolume, aerial, lut, main, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/ship.wgsl` | 3955 | 46 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, deckVs, mirrorVs, shadowVs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsHud, tvVs, tvFs, tvSkyVs, tvSkyFs, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1511 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:227` | 1296 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
-| `src/shaders/launch-fx.wgsl` | 1084 | 16 entrées : noiseMain, splatVs, splatFs, resolveMain, lightMain, marchMain, historyMain, farMain, litVs, seaVs, seaFs, compVs, compFs, edgeFs, sparkVs, sparkFs |
+| `src/shaders/launch-fx.wgsl` | 1086 | 16 entrées : noiseMain, splatVs, splatFs, resolveMain, lightMain, marchMain, historyMain, farMain, litVs, seaVs, seaFs, compVs, compFs, edgeFs, sparkVs, sparkFs |
 | `src/shaders/display.wgsl` | 991 | vs (v), fs (f) |
 | `src/shaders/edmunds-forest.wgsl` | 876 | 15 entrées : vsSun, fsSun, vsMeshSun, vsGroundSh, fsGroundSh, vs, fs, vsFar, fsFar, vsPart, fsPart, fsPartMotion, vsBird, fsBird, fsBirdMotion |
 | `src/shaders/scanner.wgsl` | 854 | scan (c) |
@@ -3509,7 +3509,7 @@ _Généré le 2026-12-29T00:46:02Z sur `f6713d4fa` (arbre de travail). Ne pas é
 | `src/vegetation/tree-impostors.ts:130` | 16 | down (c) |
 | `src/soho/renderer.ts:17` | 14 | main (c) |
 | `src/system/earth-tiles.ts:1556` | 14 | main (c) |
-| `src/renderer.ts:9322` | 10 | main (c) |
+| `src/renderer.ts:9329` | 10 | main (c) |
 | `src/system/terrain-cache.ts:165` | 9 | main (c) |
 | `src/system/earth-tiles.ts:1546` | 8 | main (c) |
 
@@ -3521,75 +3521,75 @@ _Généré le 2026-12-29T00:46:02Z sur `f6713d4fa` (arbre de travail). Ne pas é
 | `character shadow on traced terrain` | `src/character-renderer.ts:966` | 1 |
 | `grass: shade, footprints, blades` | `src/character-renderer.ts:982` | 1 |
 | `low cover: clumps` | `src/character-renderer.ts:1008` | 1 |
-| `post` | `src/renderer.ts:1611` | 1 |
-| `deep sky` | `src/renderer.ts:3358` | 1 |
-| `gather` | `src/renderer.ts:3871` | 1 |
-| `resolve` | `src/renderer.ts:3888` | 1 |
-| `bloom down …` | `src/renderer.ts:3911` | 1 |
-| `bloom up …` | `src/renderer.ts:3935` | 1 |
-| `ship probe: trace` | `src/renderer.ts:6874` | 1 |
-| `planet probe` | `src/renderer.ts:6935` | 1 |
-| `stage 0 over` | `src/renderer.ts:7242` | 1 |
-| `scanner` | `src/renderer.ts:7375` | 1 |
-| `stage 0` | `src/renderer.ts:7487` | 1 |
-| `cockpit mask` | `src/renderer.ts:8823` | 1 |
-| `sea fft` | `src/renderer.ts:8872` | 1 |
-| `far-field LUT` | `src/renderer.ts:8888` | 1 |
-| `terrain surface cache` | `src/renderer.ts:8934` | 1 |
-| `earth horizons` | `src/renderer.ts:8950` | 1 |
-| `earth shore` | `src/renderer.ts:8962` | 1 |
-| `aerial perspective` | `src/renderer.ts:9009` | 1 |
-| `clouds (half)` | `src/renderer.ts:9044` | 1 |
-| `sky (waiting)` | `src/renderer.ts:9068` | 1 |
-| `trace (discs)` | `src/renderer.ts:9134` | 1 |
-| `stars (raster)` | `src/renderer.ts:9142` | 1 |
-| `earth raster: left pixels` | `src/renderer.ts:9157` | 1 |
-| `earth water: tiles` | `src/renderer.ts:9256` | 1 |
-| `body lite (raster)` | `src/renderer.ts:9353` | 1 |
-| `earth lite: tiles` | `src/renderer.ts:9383` | 1 |
-| `earth lite (raster)` | `src/renderer.ts:9395` | 1 |
-| `earth lite: light` | `src/renderer.ts:9409` | 1 |
-| `earth lite: finishing` | `src/renderer.ts:9427` | 1 |
-| `earth water (raster)` | `src/renderer.ts:9441` | 1 |
-| `earth water open (raster)` | `src/renderer.ts:9462` | 1 |
-| `earth water: finishing` | `src/renderer.ts:9473` | 1 |
-| `beam` | `src/renderer.ts:9531` | 1 |
-| `temporal` | `src/renderer.ts:10129` | 2 |
-| `taau` | `src/renderer.ts:10306` | 1 |
-| `stars` | `src/renderer.ts:10348` | 1 |
-| `motion blur` | `src/renderer.ts:10468` | 1 |
-| `occlusion depth` | `src/renderer.ts:10501` | 1 |
-| `denoise` | `src/renderer.ts:10533` | 1 |
-| `polarization` | `src/renderer.ts:10686` | 1 |
-| `traffic lamps` | `src/renderer.ts:10790` | 1 |
-| `lighthouse lamps` | `src/renderer.ts:10822` | 1 |
-| `lighthouse glints` | `src/renderer.ts:10844` | 1 |
-| `lighthouse beams` | `src/renderer.ts:10864` | 1 |
-| `depth of field` | `src/renderer.ts:10891` | 1 |
-| `lens flare meter` | `src/renderer.ts:10901` | 1 |
-| `light meter` | `src/renderer.ts:10927` | 1 |
-| `display` | `src/renderer.ts:13427` | 2 |
-| `clouds' shadow map` | `src/renderer.ts:14018` | 1 |
-| `clouds' light volume` | `src/renderer.ts:14100` | 1 |
-| `sky ambient` | `src/renderer.ts:14183` | 1 |
-| `clouds' history` | `src/renderer.ts:15001` | 1 |
-| `body raster heights` | `src/renderer.ts:15751` | 1 |
-| `scenery raster cull` | `src/renderer.ts:16066` | 1 |
-| `ground occlusion` | `src/renderer.ts:16122` | 1 |
-| `trees' shadow map` | `src/renderer.ts:16127` | 1 |
-| `horizon bake` | `src/renderer.ts:16431` | 1 |
-| `gis drape` | `src/renderer.ts:16633` | 1 |
-| `gis lines` | `src/renderer.ts:16652` | 1 |
-| `ship probe: mips` | `src/ship.ts:3274` | 1 |
-| `ship probe: GGX` | `src/ship.ts:3286` | 1 |
-| `ship probe: SH` | `src/ship.ts:3293` | 1 |
-| `ship: shadow map` | `src/ship.ts:4577` | 1 |
-| `ship: shading (MSAA)` | `src/ship.ts:4607` | 1 |
-| `ship: own mask` | `src/ship.ts:4912` | 1 |
-| `ship: hull distance` | `src/ship.ts:4952` | 1 |
-| `ship: thrusters and plasma` | `src/ship.ts:4978` | 1 |
-| `ship: motion` | `src/ship.ts:5129` | 1 |
-| `ship: into the scene` | `src/ship.ts:5199` | 1 |
+| `post` | `src/renderer.ts:1614` | 1 |
+| `deep sky` | `src/renderer.ts:3361` | 1 |
+| `gather` | `src/renderer.ts:3874` | 1 |
+| `resolve` | `src/renderer.ts:3891` | 1 |
+| `bloom down …` | `src/renderer.ts:3914` | 1 |
+| `bloom up …` | `src/renderer.ts:3938` | 1 |
+| `ship probe: trace` | `src/renderer.ts:6879` | 1 |
+| `planet probe` | `src/renderer.ts:6942` | 1 |
+| `stage 0 over` | `src/renderer.ts:7249` | 1 |
+| `scanner` | `src/renderer.ts:7382` | 1 |
+| `stage 0` | `src/renderer.ts:7494` | 1 |
+| `cockpit mask` | `src/renderer.ts:8830` | 1 |
+| `sea fft` | `src/renderer.ts:8879` | 1 |
+| `far-field LUT` | `src/renderer.ts:8895` | 1 |
+| `terrain surface cache` | `src/renderer.ts:8941` | 1 |
+| `earth horizons` | `src/renderer.ts:8957` | 1 |
+| `earth shore` | `src/renderer.ts:8969` | 1 |
+| `aerial perspective` | `src/renderer.ts:9016` | 1 |
+| `clouds (half)` | `src/renderer.ts:9051` | 1 |
+| `sky (waiting)` | `src/renderer.ts:9075` | 1 |
+| `trace (discs)` | `src/renderer.ts:9141` | 1 |
+| `stars (raster)` | `src/renderer.ts:9149` | 1 |
+| `earth raster: left pixels` | `src/renderer.ts:9164` | 1 |
+| `earth water: tiles` | `src/renderer.ts:9263` | 1 |
+| `body lite (raster)` | `src/renderer.ts:9360` | 1 |
+| `earth lite: tiles` | `src/renderer.ts:9390` | 1 |
+| `earth lite (raster)` | `src/renderer.ts:9402` | 1 |
+| `earth lite: light` | `src/renderer.ts:9416` | 1 |
+| `earth lite: finishing` | `src/renderer.ts:9434` | 1 |
+| `earth water (raster)` | `src/renderer.ts:9448` | 1 |
+| `earth water open (raster)` | `src/renderer.ts:9469` | 1 |
+| `earth water: finishing` | `src/renderer.ts:9480` | 1 |
+| `beam` | `src/renderer.ts:9538` | 1 |
+| `temporal` | `src/renderer.ts:10136` | 2 |
+| `taau` | `src/renderer.ts:10313` | 1 |
+| `stars` | `src/renderer.ts:10355` | 1 |
+| `motion blur` | `src/renderer.ts:10475` | 1 |
+| `occlusion depth` | `src/renderer.ts:10508` | 1 |
+| `denoise` | `src/renderer.ts:10540` | 1 |
+| `polarization` | `src/renderer.ts:10696` | 1 |
+| `traffic lamps` | `src/renderer.ts:10800` | 1 |
+| `lighthouse lamps` | `src/renderer.ts:10832` | 1 |
+| `lighthouse glints` | `src/renderer.ts:10854` | 1 |
+| `lighthouse beams` | `src/renderer.ts:10874` | 1 |
+| `depth of field` | `src/renderer.ts:10901` | 1 |
+| `lens flare meter` | `src/renderer.ts:10911` | 1 |
+| `light meter` | `src/renderer.ts:10937` | 1 |
+| `display` | `src/renderer.ts:13437` | 2 |
+| `clouds' shadow map` | `src/renderer.ts:14028` | 1 |
+| `clouds' light volume` | `src/renderer.ts:14110` | 1 |
+| `sky ambient` | `src/renderer.ts:14193` | 1 |
+| `clouds' history` | `src/renderer.ts:15011` | 1 |
+| `body raster heights` | `src/renderer.ts:15761` | 1 |
+| `scenery raster cull` | `src/renderer.ts:16076` | 1 |
+| `ground occlusion` | `src/renderer.ts:16132` | 1 |
+| `trees' shadow map` | `src/renderer.ts:16137` | 1 |
+| `horizon bake` | `src/renderer.ts:16441` | 1 |
+| `gis drape` | `src/renderer.ts:16643` | 1 |
+| `gis lines` | `src/renderer.ts:16662` | 1 |
+| `ship probe: mips` | `src/ship.ts:3288` | 1 |
+| `ship probe: GGX` | `src/ship.ts:3300` | 1 |
+| `ship probe: SH` | `src/ship.ts:3307` | 1 |
+| `ship: shadow map` | `src/ship.ts:4594` | 1 |
+| `ship: shading (MSAA)` | `src/ship.ts:4624` | 1 |
+| `ship: own mask` | `src/ship.ts:4929` | 1 |
+| `ship: hull distance` | `src/ship.ts:4969` | 1 |
+| `ship: thrusters and plasma` | `src/ship.ts:4995` | 1 |
+| `ship: motion` | `src/ship.ts:5146` | 1 |
+| `ship: into the scene` | `src/ship.ts:5216` | 1 |
 | `studio accumulate` | `src/studio/accumulate.ts:132` | 1 |
 | `studio accumulate: resolve` | `src/studio/accumulate.ts:153` | 1 |
 | `terrain raster visibility` | `src/system/terrain-raster.ts:1479` | 1 |
@@ -3603,25 +3603,25 @@ _Généré le 2026-12-29T00:46:02Z sur `f6713d4fa` (arbre de travail). Ne pas é
 Libellés dynamiques (calculés à l'exécution) :
 
 - `src/gpuprof.ts:66` — `label`
-- `src/launch/fx-renderer.ts:384` — `name`
-- `src/renderer.ts:7302` — `label`
-- `src/renderer.ts:7495` — `label`
-- `src/renderer.ts:9126` — `label`
-- `src/renderer.ts:9212` — `label`
-- `src/renderer.ts:9213` — `label`
-- `src/renderer.ts:10701` — `label`
-- `src/renderer.ts:11398` — `name`
-- `src/renderer.ts:11438` — `name`
-- `src/renderer.ts:11512` — `name`
-- `src/renderer.ts:11594` — `name`
-- `src/renderer.ts:14913` — `label`
-- `src/renderer.ts:15757` — `label`
-- `src/renderer.ts:15802` — `label`
-- `src/renderer.ts:16095` — `label`
-- `src/renderer.ts:16153` — `label`
-- `src/renderer.ts:17292` — `label`
+- `src/launch/fx-renderer.ts:386` — `name`
+- `src/renderer.ts:7309` — `label`
+- `src/renderer.ts:7502` — `label`
+- `src/renderer.ts:9133` — `label`
+- `src/renderer.ts:9219` — `label`
+- `src/renderer.ts:9220` — `label`
+- `src/renderer.ts:10711` — `label`
+- `src/renderer.ts:11408` — `name`
+- `src/renderer.ts:11448` — `name`
+- `src/renderer.ts:11522` — `name`
+- `src/renderer.ts:11604` — `name`
+- `src/renderer.ts:14923` — `label`
+- `src/renderer.ts:15767` — `label`
+- `src/renderer.ts:15812` — `label`
+- `src/renderer.ts:16105` — `label`
+- `src/renderer.ts:16163` — `label`
 - `src/renderer.ts:17302` — `label`
-- `src/ship.ts:1368` — `label`
+- `src/renderer.ts:17312` — `label`
+- `src/ship.ts:1382` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)
 
@@ -3657,14 +3657,14 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | render pass | `src/noise3d.ts:389` |
 | weather formations | `src/noise3d.ts:400` |
 | giant cloud formations | `src/noise3d.ts:405` |
-| render pass | `src/renderer.ts:6475` |
-| compute pass | `src/renderer.ts:10395` |
-| compute pass | `src/renderer.ts:17162` |
-| compute pass | `src/sea/fft-gpu.ts:275` |
+| render pass | `src/renderer.ts:6479` |
+| compute pass | `src/renderer.ts:10402` |
+| compute pass | `src/renderer.ts:17172` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
-| render pass | `src/ship.ts:5083` |
-| render pass | `src/ship.ts:5096` |
-| render pass | `src/ship.ts:5169` |
+| compute pass | `src/sea/fft-gpu.ts:283` |
+| render pass | `src/ship.ts:5100` |
+| render pass | `src/ship.ts:5113` |
+| render pass | `src/ship.ts:5186` |
 | shuttle: television | `src/shuttle/cctv-view.ts:167` |
 | shuttle: television screen | `src/shuttle/cctv-view.ts:199` |
 | compute pass | `src/sky.ts:195` |
@@ -3696,8 +3696,8 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 
 | profil | noyaux (lignes inlinées, en milliers) | total |
 |---|---|---:|
-| `earth-raster` | shadeMark 0.2 · shadeLite 9.1 · shadeLiteFinish 1.2 · shadeLiteBare 3.2 · shadeLiteLight 2.0 · shadeLiteLightBare 2.0 · shadeWater 3.9 · shadeWaterOpen 2.9 · shadeWaterFinish 1.4 · shadeStars 2.5 · clouds 3.8 · skyFill 0.8 · main 11.6 · env 20.9 · aerial 0.7 | 66k |
-| `earth-raster-wx` | shadeMark 0.2 · shadeLite 9.1 · shadeLiteFinish 1.2 · shadeLiteBare 3.2 · shadeLiteLight 2.0 · shadeLiteLightBare 2.0 · shadeWater 3.9 · shadeWaterOpen 2.9 · shadeWaterFinish 1.4 · shadeStars 2.5 · clouds 3.8 · skyFill 0.8 · main 11.6 · env 20.9 · aerial 0.7 | 66k |
+| `earth-raster` | shadeMark 0.2 · shadeLite 9.1 · shadeLiteFinish 1.2 · shadeLiteBare 3.2 · shadeLiteLight 2.0 · shadeLiteLightBare 2.0 · shadeWater 4.0 · shadeWaterOpen 2.9 · shadeWaterFinish 1.4 · shadeStars 2.5 · clouds 3.8 · skyFill 0.8 · main 11.6 · env 20.9 · aerial 0.7 | 66k |
+| `earth-raster-wx` | shadeMark 0.2 · shadeLite 9.1 · shadeLiteFinish 1.2 · shadeLiteBare 3.2 · shadeLiteLight 2.0 · shadeLiteLightBare 2.0 · shadeWater 4.0 · shadeWaterOpen 2.9 · shadeWaterFinish 1.4 · shadeStars 2.5 · clouds 3.8 · skyFill 0.8 · main 11.6 · env 20.9 · aerial 0.7 | 66k |
 | `earth-orbit` | main 29.8 · env 18.4 · aerial 0.7 | 49k |
 | `earth-trace` | main 46.4 · env 23.0 · aerial 0.7 | 70k |
 | `earth-photo` | main 48.2 | 48k |

@@ -6755,7 +6755,8 @@ export class Renderer {
     const tp = state.swell.hs > state.wind.hs ? state.swell.tp : state.wind.tp;
     // (x: 1 the FFT's waves; 2 — written over by encodeLite when the open sea's kernel runs this frame, PLAN-MER-WEBGPU S3 —: shadeWater
     // leaves it the open sea's pixels)
-    out.set([1, this.seaLambda, Math.sqrt(st.height), tp], 0);
+    // (y: the scale of the mirrored sky's copy — seaSkyRadiance)
+    out.set([1, this.seaFft.skyScale, Math.sqrt(st.height), tp], 0);
     out.set(CASCADES, 4);
     // (the cascades computed — PLAN-MER-WEBGPU S1 —: the nearest sea's pixel, under the camera, covers footMin metres; a cascade
     // it averages whole (its tile under two such pixels: its last mips, a uniform roughness) is not computed — its slopes'
@@ -6885,7 +6886,9 @@ export class Renderer {
     if (k !== 4 || this.envPhase % 2 === 0) {
       this.ship.encodeEnv(enc);
       // (the sea's mirrored sky — PLAN-MER-WEBGPU S5 —: the probe's GGX levels, into the sea's texture array)
-      if (this.seaFft && this.seaHere && this.seaHere.weight > 0) this.seaFft.takeSky(enc, this.ship.envSpecTexture);
+      // (with this frame's scale, the one the probe's kernel has just written it with — trace.wgsl apScale)
+      if (this.seaFft && this.seaHere && this.seaHere.weight > 0)
+        this.seaFft.takeSky(enc, this.ship.envSpecTexture, this.aerialPreExposed ? preExposure(this.ev(s)) : 1);
     }
     enc.copyBufferToBuffer(this.ship.shBuf, 0, this.bodyBuf, this.bodyData.byteLength, SH_BYTES);
     // (a reset traced — every texel of the probe this frame —: its frames left out of the automatic block's timing)
