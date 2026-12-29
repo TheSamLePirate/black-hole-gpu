@@ -257,19 +257,20 @@ export async function filmSound(o: { shots: Placed[]; score: Cue[]; total: numbe
         const l = existsSync(kept)
           ? { file: kept }
           : await radioLine("ffmpeg", { f: 0, who: "tower", lang: "fr", id: "nasa", text }, dir, k);
-        if (l) words.push({ file: l.file, at: zero + t, db: -5 });
+        if (l) words.push({ file: l.file, at: zero + t, db: 1 });
       }),
     );
   }
   const layer = async (list: Lay[], file: string) => {
     const inputs: string[] = [];
+    // (each one's time counted again after its delay — asetpts —: else the mix loses the silence before the first of them, all that follows early)
     const g = list.map((l, k) => {
       if (!existsSync(l.file)) throw Error(`${l.file}: missing`);
       inputs.push(...(l.loop ? ["-stream_loop", "-1"] : []), "-i", l.file);
       const s = l.s;
       return (
         `[${k}:a]aformat=sample_rates=${SR}:channel_layouts=stereo${s ? `,atrim=${(l.from ?? 0).toFixed(3)}:${((l.from ?? 0) + s).toFixed(3)},asetpts=PTS-STARTPTS` : ""},volume=${l.db}dB` +
-        `${l.fadeIn ? `,afade=t=in:d=${l.fadeIn.toFixed(2)}` : ""}${l.fadeOut && s ? `,afade=t=out:st=${Math.max(0, s - l.fadeOut).toFixed(3)}:d=${l.fadeOut.toFixed(2)}` : ""},adelay=${Math.round(l.at * 1000)}:all=1[a${k}]`
+        `${l.fadeIn ? `,afade=t=in:d=${l.fadeIn.toFixed(2)}` : ""}${l.fadeOut && s ? `,afade=t=out:st=${Math.max(0, s - l.fadeOut).toFixed(3)}:d=${l.fadeOut.toFixed(2)}` : ""},adelay=${Math.round(l.at * 1000)}:all=1,asetpts=N/SR/TB[a${k}]`
       );
     });
     g.push(
@@ -278,6 +279,10 @@ export async function filmSound(o: { shots: Placed[]; score: Cue[]; total: numbe
     const graph = `${file}.filter`;
     await Bun.write(graph, g.join(";\n"));
     run("ffmpeg", "-v", "error", "-y", ...inputs, "-/filter_complex", graph, "-map", "[m]", "-c:a", "pcm_f32le", "-ar", String(SR), file);
+    const made = Number(
+      Bun.spawnSync(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]).stdout.toString(),
+    );
+    if (Math.abs(made - o.total) > 0.1) throw Error(`${file}: ${made} s, not ${o.total}`);
   };
   const W = join(o.out, "paroles.wav");
   const B = join(o.out, "fond.wav");
