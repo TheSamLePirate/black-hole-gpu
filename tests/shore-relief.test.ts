@@ -140,6 +140,37 @@ test("a survey's ridges over the sea go down with it; a tidal flat, a high rock 
   expect(isFine(h[at(100, 22)]!)).toBe(true);
 });
 
+test("a survey's wide sheets over the sea go under it where the bed is measured deep, or where no tide bares a flat (Porquerolles, 29 Dec 2026)", () => {
+  const grid = (deep: number) => {
+    const v = new Float32Array(DEPTH_N * DEPTH_N).fill(deep);
+    toMeanSea(v, 0);
+    return v;
+  };
+  // (an « island » 300 m wide at 2.4 m, 400 to 700 m off the shore; a breakwater of 5 m; the land)
+  const made = () => {
+    const h = new Float32Array(T * T).fill(0.3);
+    for (let y = 100; y < 130; y++) for (let x = 58; x < 88; x++) h[at(x, y)] = 2.4;
+    h[at(40, 40)] = 5;
+    for (let y = 0; y < T; y++) for (let x = 128; x < T; x++) h[at(x, y)] = 2.4;
+    markFine(h, true);
+    return h;
+  };
+  const run = (depth: Float32Array | null, tideless: boolean) => {
+    const h = made();
+    shapeShore(h, waterMask(COAST, MPP, WHOLE, false, true)!, shoreChart(COAST)!, WHOLE, MPP, depth, WHOLE, tideless);
+    return h;
+  };
+  // the fault is there without what tells it: no measure, a sea with a tide — and a true flat, its bed measured near the surface, stays
+  expect(run(null, false)[at(70, 115)]!).toBeCloseTo(2.4, 4);
+  expect(run(grid(-0.5), false)[at(70, 115)]!).toBeCloseTo(2.4, 4);
+  for (const h of [run(grid(-9), false), run(null, true)]) {
+    expect(h[at(70, 115)]!).toBeLessThan(-1);
+    expect(h[at(40, 40)]!).toBeCloseTo(5, 4);
+    expect(h[at(200, 115)]!).toBeCloseTo(2.4, 4);
+    expect(isFine(h[at(70, 115)]!)).toBe(true);
+  }
+});
+
 test("the measured depths offshore, a slope to them from the shore; where the grid says land, a gentle bed", () => {
   const w = DEPTH_N;
   // (30 m deep west of the tile's quarter, the grid's land from there: it knows no better than its 150 m)
