@@ -49,11 +49,38 @@ const HALF = (() => {
   return t;
 })();
 
+/** each half's linear light, never below 0 (a film's 1080p frame took 6 million powers here: the table is exact) */
+const HALF_LINEAR = HALF.map((v) => Math.max(srgbDecodeExt(v), 0));
+
 const SRGB8 = (() => {
   const t = new Float32Array(256);
   for (let i = 0; i < 256; i++) t[i] = srgbDecodeExt(i / 255);
   return t;
 })();
+
+// PQ on 16 bits, read through a table: a float's own bits (its exponent and 11 bits of its mantissa) the index, linear between two — within one
+// step of 65 535 of the powers (tests/hdr10.test.ts), 12 million powers a 1080p frame spared. From 2^-20 cd/m² to 10 000.
+const PQ_F = new Float32Array(1);
+const PQ_I = new Uint32Array(PQ_F.buffer);
+const PQ_LOW = (127 - 20) << 11;
+const PQ16 = (() => {
+  const t = new Float32Array(((127 + 14) << 11) - PQ_LOW + 2);
+  for (let i = 0; i < t.length; i++) {
+    PQ_I[0] = (i + PQ_LOW) << 12;
+    t[i] = pqEncode(PQ_F[0]!) * 65535;
+  }
+  return t;
+})();
+
+/** PQ's signal on 16 bits (0…65 535) for a luminance [cd/m²], by the table. */
+export function pq16(nits: number): number {
+  if (!(nits > 2 ** -20)) return 0;
+  PQ_F[0] = nits < 10000 ? nits : 10000;
+  const b = PQ_I[0]!;
+  const i = (b >>> 12) - PQ_LOW;
+  const a = PQ16[i]!;
+  return Math.round(a + (PQ16[i + 1]! - a) * ((b & 0xfff) / 4096));
+}
 
 export interface Hdr10Frame {
   /** rgb48le: R, G, B each 0…65535 (PQ, BT.2020), row after row */
@@ -83,9 +110,9 @@ export function hdr10Frame(
   // (the source in linear light, BT.709, 1 = SDR white — the overlay over it)
   const lin = new Float32Array(w * h * 3);
   for (let i = 0, n = w * h; i < n; i++) {
-    let r = Math.max(srgbDecodeExt(HALF[half[i * 4]!]!), 0);
-    let g = Math.max(srgbDecodeExt(HALF[half[i * 4 + 1]!]!), 0);
-    let b = Math.max(srgbDecodeExt(HALF[half[i * 4 + 2]!]!), 0);
+    let r = HALF_LINEAR[half[i * 4]!]!;
+    let g = HALF_LINEAR[half[i * 4 + 1]!]!;
+    let b = HALF_LINEAR[half[i * 4 + 2]!]!;
     if (ui) {
       const a = ui[i * 4 + 3]! / 255;
       if (a > 0) {
@@ -113,9 +140,9 @@ export function hdr10Frame(
     const top = Math.max(R, G, B);
     if (top > maxNits) maxNits = top;
     sum += 0.2627 * R + 0.678 * G + 0.0593 * B;
-    data[i * 3] = Math.round(pqEncode(R) * 65535);
-    data[i * 3 + 1] = Math.round(pqEncode(G) * 65535);
-    data[i * 3 + 2] = Math.round(pqEncode(B) * 65535);
+    data[i * 3] = pq16(R);
+    data[i * 3 + 1] = pq16(G);
+    data[i * 3 + 2] = pq16(B);
   }
   return { data, width: outW, height: outH, maxNits, meanNits: sum / (outW * outH) };
 }

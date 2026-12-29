@@ -495,6 +495,10 @@ export interface PromoOptions {
   /** the game's interface kept in the film (VIDEOS-PROMO §10 — the airport view's panels, tags, radio; false: the clean frame). HDR10:
    *  each frame's interface captured alone and laid over the image at SDR white (`__bh.film.uiLayer`) */
   ui?: boolean;
+  /** a frame's wait for what its shot already gave up on [s] (3): 0 where it is known never to come */
+  gaveUpS?: number;
+  /** the captures written fast (a PNG twice the size, half its time): a frame come out black is then not told by its size, nor drawn again */
+  fastPng?: boolean;
   /** (PLAN-REGLAGES-MACHINES RM12 — PROMO_PROFILE=1) the film at the machine's real profile: the game in its Game automatic mode, its
    *  environment classified as it plays, the machine's profile for it applied by the game itself (src/quality/machine.ts) — the film
    *  asks only for what is no quality setting (the raster, the lens flare, the path hidden), never a pixel ratio, a scale, a shading
@@ -595,6 +599,25 @@ const PROMO_DIAG = (process.env.PROMO_DIAG ?? "")
     const [from, to] = (span ?? "").split("-").map(Number);
     return { from: from!, to: to!, what: what ?? "" };
   });
+
+/** The filming's own server on this machine: the page posts each HDR10 frame to it whole (`__bh.film.hdrPost`). */
+function frameInbox() {
+  let give: ((b: Buffer) => void) | null = null;
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    maxRequestBodySize: 512 << 20,
+    async fetch(r) {
+      const b = Buffer.from(await r.arrayBuffer());
+      give?.(b);
+      return new Response(null, {
+        status: 204,
+        headers: { "Access-Control-Allow-Origin": "*", "Cross-Origin-Resource-Policy": "cross-origin" },
+      });
+    },
+  });
+  return { port: server.port, next: () => new Promise<Buffer>((r) => (give = r)), close: () => server.stop(true) };
+}
 
 /** The look and lens a « look » shot set, given back — the field the page had, the look free, its target — before any other view. */
 // (an ISS stream's camera left on by a `free` shot taken back: its view outranks the subject's — subjectcam —, the next group shot
@@ -1452,6 +1475,8 @@ export class Director {
       audio: o.audio ?? true,
       spp: o.spp ?? 0,
       ui: o.ui ?? false,
+      gaveUpS: o.gaveUpS ?? GAVE_UP_S,
+      fastPng: o.fastPng ?? false,
       profile: o.profile ?? false,
     };
     // (RM12: the profiles are measured on SDR — the colour measures on the mini's screen —; HDR's own is Q15, Sam's)
@@ -1815,7 +1840,7 @@ export class Director {
     // (compared without their numbers — a scene « building (cover, 63.5 s) », « tiles 17 pending » —, each reason alone: with them each
     // frame's reasons were new, the full cap waited again nearly every frame — one frame a minute over New York, PV5, 3 Dec 2026; the
     // full cap again only for a reason of a kind not given up on yet)
-    const cap = P.gaveUp !== null && !newWhy(P.gaveUp, why) ? Math.min(capS, GAVE_UP_S) : capS;
+    const cap = P.gaveUp !== null && !newWhy(P.gaveUp, why) ? Math.min(capS, P.o.gaveUpS) : capS;
     while (why.length && now() - t0 < cap) {
       await this.page.js(`__bh.film.converge(2)`);
       await sleep(250);
@@ -1829,7 +1854,7 @@ export class Director {
     if (why.length || s > 0.5) P.dataWaits.push({ frame: P.frames, s: Math.round(s * 10) / 10, why, gaveUp: !!why.length, tiles });
     if (why.length && fresh)
       this.say(
-        `🎬 ⚠ frame ${P.frames}: data still missing after ${cap} s — ${why.join("; ")}${tiles?.length ? ` — ${tiles.join(", ")}` : ""} (the next frames wait ${GAVE_UP_S} s for it)`,
+        `🎬 ⚠ frame ${P.frames}: data still missing after ${cap} s — ${why.join("; ")}${tiles?.length ? ` — ${tiles.join(", ")}` : ""} (the next frames wait ${P.o.gaveUpS} s for it)`,
       );
     // (the kinds given up on kept while something is missing: one gone a frame and back the next is not new)
     P.gaveUp = why.length ? [...new Set([...(fresh ? [] : (P.gaveUp ?? "").split("\n")), ...whyKeys(why)])].join("\n") : null;
@@ -1930,12 +1955,24 @@ export class Director {
     // (PV5, the sky's films — a multiple exposure: the frame laid on the stack, the stack drawn over the view for the capture; its
     // HDR10 frame stacked in the page too)
     if (this.stacking) await this.page.js(`__bh.film.stackFrame()`);
-    let shot = await cdp.send<{ data: string }>("Page.captureScreenshot", { format: "png", fromSurface: true });
+    // (where a frame's time goes, said with each second filmed [ms]: drawn, captured, the interface alone, HDR10, sent)
+    let from = t0;
+    const lap = (k: string) => {
+      const t = now();
+      this.laps[k] = (this.laps[k] ?? 0) + (t - from) * 1000;
+      from = t;
+    };
+    lap("drawn");
+    let shot = await cdp.send<{ data: string }>("Page.captureScreenshot", {
+      format: "png",
+      fromSurface: true,
+      optimizeForSpeed: P.o.fastPng,
+    });
     // (a frame come out black — a PNG of a few kilobytes where a frame weighs megabytes: seen once at a tripod's cut, not reproduced,
     // 2 Dec 2026 —: drawn again over the same step, up to three times, said in cuts.json)
     // (black's PNG: some 60 KB — dithered, a pixel in thirty at 1 —, a frame's some 2.6 MB at 1080p: under a sixteenth of the pixels' count)
     const black = (d: string) => d.length < (P.o.width * P.o.height) / 16;
-    for (let k = 0; k < 3 && black(shot.data); k++) {
+    for (let k = 0; k < 3 && !P.o.fastPng && black(shot.data); k++) {
       this.say(`🎬 ⚠ frame ${P.frames + 1}: black (${Math.round(shot.data.length / 1024)} KiB) — drawn again`);
       P.blackRetries.push(P.frames + 1);
       // (a tripod come out black stands inside something — a building, a canopy: Chamonix's, loaded or not in time — raised 10 m)
@@ -1949,30 +1986,42 @@ export class Director {
       const c0 = await this.page.js<number>(`__bh.film.converge(2)`);
       const t1 = now();
       while ((await this.page.js<number>(`__bh.renderer.completedFrames`)) < c0 + 2 && now() - t1 < 30) await sleep(15);
-      shot = await cdp.send<{ data: string }>("Page.captureScreenshot", { format: "png", fromSurface: true });
+      shot = await cdp.send<{ data: string }>("Page.captureScreenshot", {
+        format: "png",
+        fromSurface: true,
+        optimizeForSpeed: P.o.fastPng,
+      });
     }
-    // (PV6 — HDR10: the same frame's extended-range image, read back by parts, streamed to the encoder)
+    lap("captured");
+    // (PV6 — HDR10: the same frame's extended-range image, read back, streamed to the encoder)
     if (P.hdr) {
       // (§10 — the interface kept: captured alone, over a transparent page, given to the page for the frame's composite)
       if (P.o.ui) {
         await this.page.js(`(document.body.classList.add("film-ui-only"), 1)`);
         await cdp.send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
-        const layer = await cdp.send<{ data: string }>("Page.captureScreenshot", { format: "png", fromSurface: true });
+        const layer = await cdp.send<{ data: string }>("Page.captureScreenshot", {
+          format: "png",
+          fromSurface: true,
+          optimizeForSpeed: true,
+        });
         await cdp.send("Emulation.setDefaultBackgroundColorOverride", {});
         await this.page.js(`(document.body.classList.remove("film-ui-only"), 1)`);
         if (P.frames === 0) writeFileSync(join(this.film.dir, "ui-layer-first.png"), Buffer.from(layer.data, "base64"));
         await this.page.js(`__bh.film.uiLayer(${JSON.stringify(layer.data)})`);
       }
+      lap("ui");
       const h = await this.page.js<{ bytes: number; maxNits: number; meanNits: number }>(`__bh.film.hdrFrame(${P.o.width}, ${P.o.height})`);
-      const parts: Buffer[] = [];
-      for (let at = 0; at < h.bytes; at += 4 << 20)
-        parts.push(Buffer.from(await this.page.js<string>(`__bh.film.hdrPart(${at})`), "base64"));
-      const buf = Buffer.concat(parts);
+      lap("hdr");
+      // (posted whole by the page to the filming's own server: its bytes, not their text)
+      this.inbox ??= frameInbox();
+      const [buf] = await Promise.all([this.inbox.next(), this.page.js(`__bh.film.hdrPost("http://127.0.0.1:${this.inbox.port}/")`)]);
+      lap("sent");
       if (buf.length !== P.o.width * P.o.height * 6)
         throw new Error(`frame ${P.frames + 1}: HDR10 frame of ${buf.length} bytes, not ${P.o.width}×${P.o.height}×6`);
       const sink = P.hdr.ff.stdin as import("bun").FileSink;
       sink.write(buf);
       await sink.flush();
+      lap("coded");
       P.hdr.frames++;
       P.hdr.maxNits = Math.max(P.hdr.maxNits, h.maxNits);
       P.hdr.fallNits = Math.max(P.hdr.fallNits, h.meanNits);
@@ -1990,6 +2039,18 @@ export class Director {
    *  laid on it (the HDR10 frame's at `overNits` cd/m², 0: at `over` of its peak), the stack laid on each frame filmed; "off" the view itself again (the stack
    *  kept); "reset" emptied. */
   private stacking = false;
+  /** the server the HDR10 frames are posted to, once one is filmed */
+  private inbox: ReturnType<typeof frameInbox> | null = null;
+  /** where the frames' time went since it was last said [ms] */
+  private laps: Record<string, number> = {};
+  private lapFrames = 0;
+  private lapsSaid() {
+    const n = (this.promo?.frames ?? 0) - this.lapFrames;
+    const said = Object.entries(this.laps).map(([k, ms]) => `${k} ${Math.round(ms / Math.max(n, 1))}`);
+    this.laps = {};
+    this.lapFrames = this.promo?.frames ?? 0;
+    return said.length ? ` — ${said.join(", ")} ms` : "";
+  }
   async stack(mode: "on" | "over" | "off" | "reset", over = 0.97, overNits = 0) {
     await this.page.js(`__bh.film.stack(${JSON.stringify(mode)}, ${over}, ${overNits})`);
     if (mode !== "reset") this.stacking = mode !== "off";
@@ -2031,7 +2092,7 @@ export class Director {
       if (second || P.frames === 1) await this.checkRender();
       if (second)
         this.say(
-          `🎬 ${P.t.toFixed(0)} s filmed (${P.frames} frames, ${((now() - t0) / (k + 1)).toFixed(2)} s a frame) · ${this.current?.label ?? "—"}`,
+          `🎬 ${P.t.toFixed(0)} s filmed (${P.frames} frames, ${((now() - t0) / (k + 1)).toFixed(2)} s a frame${this.lapsSaid()}) · ${this.current?.label ?? "—"}`,
         );
     }
   }
@@ -2165,6 +2226,8 @@ export class Director {
         __bh.forceScale?.(null); document.body.classList.remove("hide-ui", "film-clean", "film-cockpit"); __bh.refresh(); return true; })()`)
       .catch(() => {});
     await this.page.cdp?.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
+    this.inbox?.close();
+    this.inbox = null;
     // (PV6 — the HDR10 stream closed, its encoder waited for)
     let hdrOut: string | null = null;
     let hdrErr: string | null = null;

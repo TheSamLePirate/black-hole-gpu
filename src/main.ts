@@ -14974,17 +14974,22 @@ async function main() {
         if (camera.character.active && camera.piloting && !camera.cinematic && !renderer.offlineActive)
           netSession.onFoot(() => camera.flightInfo());
         // (SOHO's launch, in its visit: heard from where its eye stands — controller/soho-pad.ts)
-        const launch = sohoSound();
-        audio.update(dt, {
-          flying: !!launch,
-          live: !!launch && !session.frozen,
-          spectator: true,
-          launch,
-          info: null,
-          status: null,
-          fired: camera.pilot.fired,
-          rain: renderer.rain && !renderer.rain.dust && settings.animate && session.moving ? renderer.rain.rain : 0,
-        });
+        // (a film — __bh.film —: the sound moved once a frame, by its step, as aboard — held with the flight, the launch was silent)
+        const filmSound = filmHold.on;
+        const sdt = filmSound ? poseDt : dt;
+        if (!filmSound || sdt > 0) {
+          const launch = sohoSound();
+          audio.update(sdt, {
+            flying: !!launch,
+            live: !!launch && (filmSound ? settings.animate : !session.frozen),
+            spectator: true,
+            launch,
+            info: null,
+            status: null,
+            fired: camera.pilot.fired,
+            rain: renderer.rain && !renderer.rain.dust && settings.animate && (session.moving || filmSound) ? renderer.rain.rain : 0,
+          });
+        }
       }
     });
     // (the music — audio/music.ts —: every frame, whatever is flown or not: the flight's cue when it is known,

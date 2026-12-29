@@ -113,7 +113,7 @@ __bh.film.audioPart(0, 4 << 20);            // its WAV (16-bit PCM, 48 kHz stere
 await __bh.film.hdrFrame(1920, 1080);       // PV6 (settings.hdr "on"): the frame just drawn as an HDR10 frame of the film's size — renderer.exportHDR's
                                             //   extended-range image, the 2D overlays (#overlay, the cockpit's HUD) laid over at SDR white (203 cd/m²),
                                             //   BT.2020, PQ, 16 bits (src/hdr10.ts) → { bytes, width, height, source, maxNits, meanNits }
-__bh.film.hdrPart(0, 4 << 20);              // that frame's rgb48le bytes, a part in base64 (a 1080p frame is 12 MB) — the director pipes them to x265
+await __bh.film.hdrPost("http://127.0.0.1:<port>/"); // that frame's rgb48le bytes posted whole (12 MB at 1080p) to the filming's own server on this machine — the director pipes them to x265
 await __bh.film.uiLayer(png);               // VIDEOS-PROMO §10 (4 Dec 2026): the page's DOM interface alone (a PNG with alpha, base64 — the director's
                                             //   capture with #view, #overlay and the HUD hidden, the page transparent) laid over the NEXT hdrFrame at
                                             //   SDR white, then let go; null: none → [width, height] | null
