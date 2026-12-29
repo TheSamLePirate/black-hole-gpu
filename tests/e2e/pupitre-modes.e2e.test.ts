@@ -8,7 +8,7 @@ import { App, E2E, stopServer } from "./lib/app";
 //   1 docked by hand to the ISS: pushed right by the thrusters, the port's light goes left; A hands over to the autopilot, Backspace takes back;
 //   2 a dogfight: the amber on a bandit's side, by the fight's own places; A drops the countermeasures;
 //   3 the raft off Porquerolles: the exercise's steps lit, then over the castaway A sends the hoist down;
-//   4 on foot on the Moon: walked away from the craft its light is behind, back at the hatch the ring is green, A gets aboard.
+//   4 on foot on the Moon: walked away from the craft its light is behind, back by that light alone, at the hatch the ring is green, A gets aboard.
 // It passes: the figures the page draws are the game's, in the modes the drawn figures had only shown. It fails: a light points the wrong way,
 // a mode has not its page, or A does nothing there.
 // Shots and the board's lights in remote-results/pupitre-modes/ (modes.json: what each shot's ring showed).
@@ -155,7 +155,7 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the modes played", () => 
   test("on foot on the Moon: the craft behind, then its hatch, and aboard", async () => {
     await app.step("à pied");
     await app.js(
-      `(Object.assign(__bh.settings, { vessel: "ranger", shipMount: "cockpit" }), __bh.refresh(), __bh.game.land("moon", 0, 0), 1)`,
+      `(Object.assign(__bh.settings, { vessel: "ranger", shipMount: "cockpit" }), __bh.refresh(), __bh.game.land("moon", 0, -100), 1)`,
     );
     await app.waitFor(`__bh.fleet.active === "ranger" && !!__bh.camera.ourLanded`, 30_000);
     await app.press("KeyK", "K", { shift: true });
@@ -175,8 +175,18 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the modes played", () => 
     expect([far > 10, L.y < -0.35]).toEqual([true, true]);
     await keep("a-pied-loin");
     await press("A");
-    expect((await state()).said?.how).toBe("refused");
-    for (let k = 0; k < 12 && (await away()) > 2.8; k++) await app.hold("KeyS", (await away()) > 8 ? 1500 : 350);
+    // (too far from the hatch: nothing changes, and the board says no after a second)
+    await app.waitFor(`${P}.status().state.said?.how === "refused"`, 3_000);
+    // (back by the board's light alone, walked the way it shows, until the ring is green)
+    let k = 0;
+    for (; k < 60; k++) {
+      const w = await light();
+      if (w.all < 60) break;
+      const key = Math.abs(w.y) > Math.abs(w.x) ? (w.y > 0 ? "KeyW" : "KeyS") : w.x > 0 ? "KeyD" : "KeyA";
+      await app.hold(key, (await away()) > 7 ? 700 : 250);
+      await Bun.sleep(200);
+    }
+    console.log(`  foot: back at ${(await away()).toFixed(1)} m in ${k} steps by the light`);
     expect(await away()).toBeLessThan(3);
     await press("A");
     await app.waitFor("!__bh.camera.character.active", 5_000);
