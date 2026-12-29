@@ -68,6 +68,8 @@ test("two calls that go past the ceiling: the second is refused in clear, the pl
     const r = await run("ai", ["again"]);
     expect([r.code, r.out]).toEqual([1, ""]);
     expect(r.err).toContain("0.05 $");
+    // (and what to do about it: the budget raised, or the default model)
+    expect([r.err.includes("budget per hour (Settings › TARS)"), r.err.includes("GLM-5.3 Flash")]).toEqual([true, true]);
   }
   expect([sent.length, told.length]).toEqual([1, 1]);
   now += HOUR + 1;

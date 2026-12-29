@@ -42,7 +42,7 @@ export const T = {
   next: { fr: "Page suivante (long : le choix du jeu)", en: "Next page (long: the game's choice)" },
   less: { fr: "Moins de lumière", en: "Less light" },
   more: { fr: "Plus de lumière", en: "More light" },
-  tilt: { fr: "Réservé au manche par inclinaison", en: "Kept for flying by tilting" },
+  tilt: { fr: "Tenue : piloter en penchant la carte (option)", en: "Held: fly by tilting the board (option)" },
   long: { fr: "long : rendre les commandes", en: "long: take the controls back" },
 } satisfies Record<string, Text>;
 

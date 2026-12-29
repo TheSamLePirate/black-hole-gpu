@@ -293,7 +293,7 @@ export const PLAYER_MENU: PlayerGroup[] = [
   {
     tab: "controls",
     title: { fr: "Circuit Playground", en: "Circuit Playground" },
-    keys: ["pupitre", "pupitreBright", "pupitreAutoLight"],
+    keys: ["pupitre", "pupitreBright", "pupitreAutoLight", "pupitreTilt", "pupitreSound"],
   },
   {
     tab: "controls",

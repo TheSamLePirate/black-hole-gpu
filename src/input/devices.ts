@@ -76,6 +76,9 @@ export class PadControls {
    *  its action — a HOTAS's SAS toggled while being set) */
   suspended = false;
 
+  /** the Circuit Playground panel's tilt (src/pupitre/page.ts): a stick's two axes, null when it flies nothing */
+  panel: (() => { pitch: number; roll: number } | null) | null = null;
+
   constructor(private list: () => readonly Gamepad[] = () => sharedPad().list()) {
     // (a device with a profile is claimed: the pad path leaves it — not a standard pad: its camera, its menus
     // stay the pad path's; a profile of the player's for it flies it instead of the built-in mapping)
@@ -118,6 +121,12 @@ export class PadControls {
       const i = k.indexOf(":");
       return i < 0 ? { action: k as KeyAction } : { action: k.slice(0, i) as KeyAction, arg: k.slice(i + 1) };
     });
+    const tilt = this.suspended ? null : this.panel?.();
+    if (tilt) {
+      const A = commands.axes;
+      A.pitch = Math.min(Math.max((A.pitch ?? 0) + tilt.pitch, -1), 1);
+      A.roll = Math.min(Math.max((A.roll ?? 0) + tilt.roll, -1), 1);
+    }
     this.before = commands.actions;
     this.last = {
       commands,

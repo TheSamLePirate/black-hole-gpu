@@ -4,8 +4,9 @@
 import { AT_REST, Board, type Fingers } from "./board";
 import { type DemoCraft, demoView } from "./demo";
 import { C, Paint } from "./draw";
-import { BoardLink, type Contact, CONTACTS, type LinkConfig, type PanelPort } from "./link";
-import { Pupitre, type PupitreDeps, type PupitreState } from "./pupitre";
+import { BoardLink, type Contact, CONTACTS, type PanelPort } from "./link";
+import { type PanelConfig, Pupitre, type PupitreDeps, type PupitreState } from "./pupitre";
+import type { Stick } from "./stick";
 import { ADAFRUIT, IN_USE, openPort, pageSerial, type SerialLike, type SerialPortLike, taken } from "./web-serial";
 
 export const TICK_MS = 50;
@@ -82,8 +83,10 @@ export class VirtualBoard {
 }
 
 export interface HostDeps extends PupitreDeps {
+  /** the craft flown at this instant */
+  vessel(): string;
   /** the player's settings: on (a known board taken up again by itself), its light */
-  config(): LinkConfig & { on: boolean };
+  config(): PanelConfig & { on: boolean };
   onBright(d: number): void;
   clock?: () => number;
   serial?: SerialLike | null;
@@ -178,6 +181,7 @@ export class PupitreHost {
 
   private drop(l: BoardLink) {
     l.letGo();
+    this.mind.letGo();
     this.mind.links.delete(l);
     this.demo?.links.delete(l);
     if (this.real?.link === l) this.real = null;
@@ -240,7 +244,12 @@ export class PupitreHost {
 
   /** The pilot took the controls back: whatever a finger holds on the board counts no more. */
   pilotTakes() {
-    for (const l of this.mind.links) l.disarm();
+    this.mind.letGo();
+  }
+
+  /** the board tilted, for the flight's frame: none while a craft is only looked at */
+  stick(): Stick | null {
+    return this.stop && !this.demo ? this.mind.stick(this.now(), this.d.vessel()) : null;
   }
 
   private run() {
@@ -263,6 +272,7 @@ export class PupitreHost {
     const now = this.now();
     if (this.d.hidden?.() && !this.virtual) {
       if (!this.away) this.real?.link.bye();
+      this.mind.letGo();
       this.away = true;
       return;
     }
