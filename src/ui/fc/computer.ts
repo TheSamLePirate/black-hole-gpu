@@ -47,7 +47,11 @@ export interface FcHost {
   context(): { ctx: FcContext; body: string; bodyName: string; targetName: string | null; universe: "ours" | "gargantua" } | null;
   /** about Gargantua (Kerr): its own planners */
   kerr(): { r: number; target: string | null } | null;
-  kerrPlan(kind: "circular" | "align" | "target" | "wormhole", r?: number): string | null;
+  /** the Crew engine's low-thrust transfers about Gargantua (controller/lowthrust.ts), days of burning: whether it is the engine, one planned —
+   *  its words, and whether the Transfer autopilot has it to fly —, flown */
+  lowThrust(): boolean;
+  kerrPlan(kind: "circular" | "target" | "wormhole", r?: number): { ok: boolean; note: string };
+  flyTransfer(): void;
   /** about Gargantua: the orbit on the geodesics (apsides, times [M, absolute]), now [M], the scene's
    *  seconds and metres per M, the spin */
   kerrInfo(): { o: KerrOrbit; t: number; Msec: number; Mm: number; a: number } | null;
@@ -69,7 +73,6 @@ export interface FcHost {
   /** a site as the LAND tab follows it: where it will be (the body turning it under the orbit), the
    *  craft's reach across its track (fc/land-ops.ts) */
   siteTrack(s: Site): SiteTrack | null;
-  land(): string | null;
   /** the MISSION tab: the destinations from here, a mission planned (previewed: its path on the maps),
    *  adopted into the plan */
   missionTargets(): {
@@ -501,10 +504,16 @@ export class FlightComputer {
         };
       });
     const info = passesOf();
-    const reach = info.find((x) => x.tr)?.tr?.reach;
-    if (reach)
+    const way = info.find((x) => x.tr)?.tr;
+    if (way)
       this.body.append(
-        h("div", "fc-tgt", tf("Reach across the track: {0} (the entry's lift) · passes over the next 16 orbits", km(reach))),
+        h(
+          "div",
+          "fc-tgt",
+          way.lift
+            ? tf("Reach across the track: {0} (the entry's lift) · passes over the next 16 orbits", km(way.reach))
+            : tf("Reach across the track: {0} (the engines, no air here) · passes over the next 16 orbits", km(way.reach)),
+        ),
       );
     const status = (x: (typeof info)[number]) =>
       !x.passes.length
@@ -807,6 +816,43 @@ export class FlightComputer {
     const k = this.host.kerr()!;
     const I = this.host.kerrInfo();
     const o = I?.o;
+    // (the Crew engine's own way: no screen planned it until 29 Dec 2026, the wheel's Transfer answering « nothing planned »)
+    const low = (kind: "circular" | "target" | "wormhole", r?: () => number) => () => {
+      const p = this.host.kerrPlan(kind, r?.());
+      const card = h("div", p.ok ? "fc-card" : "fc-err");
+      card.dataset.testid = "fc-transfer";
+      card.append(h("div", "fc-card-t", p.note));
+      if (p.ok) {
+        const go = h("button", "fc-go", t("FLY THE TRANSFER"));
+        go.onclick = () => this.host.flyTransfer();
+        card.append(go);
+      }
+      this.result.replaceChildren(card);
+      return null;
+    };
+    if (which === "orbit" && this.host.lowThrust()) {
+      const to = numField(t("Radius"), Math.round(k.r * 1.5), "M", 1, () => {}, { min: 2, digits: 1 });
+      this.op(
+        t("Low-thrust transfer: a circle"),
+        t("The Crew engine's: a spiral of days to this radius, circular on arrival — flown by the Transfer autopilot"),
+        [to.el],
+        low("circular", to.get),
+      );
+    }
+    if (which === "target" && this.host.lowThrust()) {
+      this.op(
+        t("Low-thrust transfer: the target"),
+        t("The Crew engine's: the spiral out, the way to the target, then beside it — flown by the Transfer autopilot"),
+        [],
+        low("target"),
+      );
+      this.op(
+        t("Low-thrust transfer: the wormhole"),
+        t("The Crew engine's: the spiral out, then the way to the mouth — flown by the Transfer autopilot"),
+        [],
+        low("wormhole"),
+      );
+    }
     if (which === "orbit") {
       if (I) {
         const iscoR = isco(o!.prograde ? Math.abs(I.a) : -Math.abs(I.a));

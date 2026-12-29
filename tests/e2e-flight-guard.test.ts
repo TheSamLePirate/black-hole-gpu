@@ -131,7 +131,7 @@ const PENDING: Record<string, string> = {
 };
 
 const GESTURE =
-  /freeze\(true\)|\$\{HELD(_JS)?\}|HELD_JS|__bh\.step\(|apSet\(|jetToggle\(|ilsStart\(|placeJetFrozen\(|placeLow\(|pilot\.throttle\s*=|pilot\.engineNow\s*=|a320ApKey\(|courseStart\(|tankerStart\(|formStart|icptStart\(|startTakeoff|rwyStart|pilotAuto\(|tfStart\(|orbitStart\(|holdStart\(|navToggle\(/;
+  /freeze\(true\)|\$\{HELD(_JS)?\}|HELD_JS|__bh\.step\(|apSet\(|jetToggle\(|ilsStart\(|placeJetFrozen\(|placeLow\(|pilot\.throttle\s*=|pilot\.engineNow\s*=|a320ApKey\(|courseStart\(|tankerStart\(|formStart|icptStart\(|startTakeoff|rwyStart|pilotAuto\(|setAuto\("hover"\)|tfStart\(|orbitStart\(|holdStart\(|navToggle\(/;
 const WAIT = /Bun\.sleep\(|\bwaitFor\(|\.settled\(|dataSettled\(|setTimeout\(|requestAnimationFrame/;
 
 export function guardFile(src: string): { line: number; why: string }[] {

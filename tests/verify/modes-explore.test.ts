@@ -72,8 +72,10 @@ const ENV: Record<string, (s: ModeState) => ModeState> = {
 };
 
 /** When on foot is possible (game/modes.ts's comment, the player's terms): out of the craft flown when it is at rest, or down on
- *  a ground near the camera — and never during a render. */
-const footPossible = (s: ModeState) => !s.rendering && (s.onFoot || s.groundBelow !== null || (s.landedStill && s.ship && s.piloting));
+ *  a ground near the free camera or the spectator — not out of a craft in flight, left to fly on by itself (29 Dec 2026) — and never
+ *  during a render. */
+const footPossible = (s: ModeState) =>
+  !s.rendering && (s.onFoot || (s.groundBelow !== null && baseMode(s) !== "ship") || (s.landedStill && s.ship && s.piloting));
 
 function check(w: W, step: string, before?: unknown): { id: string; why: string }[] {
   const v: { id: string; why: string }[] = [];
@@ -159,6 +161,14 @@ describe("the game's modes, explored over the real planner", () => {
     expect(cov.strays).toEqual([]);
     // (every edge walked at the default depth: one lost fails)
     if (depth >= 5) expect(cov.holes).toEqual([]);
+  });
+
+  test("positive witness: a craft left in flight over a ground — F2 until 29 December 2026 — is seen; the free camera there is not", () => {
+    const over = (s: ModeState) => ({ ...s, groundBelow: "earth" as const });
+    const onFoot: ModeState = { ...base, ship: false, piloting: false, onFoot: true };
+    const down = (from: ModeState) => check({ s: onFoot, hatch: false, last: { to: "foot", reached: "foot" } }, "to:foot", from);
+    expect(down(over(base)).map((v) => v.id)).toContain("MODE-2:REFUSED-ONLY-WHEN");
+    expect(down(over(STARTS.free!)).map((v) => v.id)).not.toContain("MODE-2:REFUSED-ONLY-WHEN");
   });
 
   test("positive witness (V11): an order taken out of the alphabet — the photo mode — leaves its edges as holes", () => {

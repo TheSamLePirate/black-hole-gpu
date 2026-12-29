@@ -24,6 +24,7 @@ import {
   type VesselAero,
 } from "./aero";
 import { G0 } from "./units";
+import type { VesselId } from "./vessels";
 import { add, cross, dot, len, scale } from "./math/vec3";
 
 const unit = (a: V3): V3 => {
@@ -343,6 +344,25 @@ export function miss(from: EntryState, end: V3, place: V3): { along: number; acr
  * 150 km left it 130–330 km from Kennedy.
  */
 export const CAPSULE = { reach: 30e3, band: [2e3, 2, 0.03] as [number, number, number] };
+
+/** The Ranger's crossrange [m], and the Shuttle's (1 085 nautical miles, its delta wing made for it). */
+export const PLANE_REACH = { ranger: 600e3, shuttle: 2000e3 };
+
+/** Without air: the way a powered descent goes across to a site once it is slow [m] — farther, it lands where it is (lowthrust.ts). */
+export const DESCENT_REACH = 30e3;
+/** Without air, from a low orbit: the way across its track the braking itself makes up [m] — flown over the Moon, 50 km up: the Ranger and
+ *  the Lander are on their site from 45 km aside, the Ranger no more from 70, the Lander from 100. */
+export const BRAKING_REACH = 45e3;
+
+/**
+ * How far across its track a craft comes down to a site [m]: by the entry's lift where there is air, by its engines' translation where
+ * there is none. The flight computer's list, the entry's plan and the powered descent all read it (the computer said « in reach » of a
+ * site 148 km aside of a Lander whose entry corrects 30, 29 Dec 2026).
+ */
+export function siteReach(vessel: VesselId, air: boolean): number {
+  if (!air) return BRAKING_REACH;
+  return vessel === "shuttle" ? PLANE_REACH.shuttle : vessel === "ranger" ? PLANE_REACH.ranger : CAPSULE.reach;
+}
 
 /**
  * The entry's guidance: the bank that brings the handover over the aim point (a place, an offset

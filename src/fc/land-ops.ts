@@ -23,8 +23,10 @@ export interface SiteTrack {
   /** the site's place [m, the context's axes, from the body's centre] at dt seconds from now (the body
    *  turning under it) */
   at(dt: number): V3;
-  /** how far across its track the craft can still reach a site [m] (the entry's crossrange) */
+  /** how far across its track the craft can still reach a site [m] (entry.ts siteReach) */
   reach: number;
+  /** what takes it there: the entry's lift, or — without air — the engines */
+  lift: boolean;
 }
 
 /** A pass near the site: when [s from now], how far across [m], going north or south. */

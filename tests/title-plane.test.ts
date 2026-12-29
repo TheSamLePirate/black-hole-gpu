@@ -27,7 +27,7 @@ test("the free flight: the F-35 at Edwards on its runway, now, the weather as it
   expect(STARTS.map((s) => s.id)).toEqual(["runway", "final", "cruise"]);
   expect(HOURS).toHaveLength(6);
   expect(WEATHERS[0]!.id).toBeNull();
-  expect(flightLine(c, "en")).toMatch(/^F-35B Lightning II — KEDW · .* — On the runway — Now — As it is — 100 % fuel$/);
+  expect(flightLine(c, "en")).toMatch(/^F-35 Lightning II — KEDW · .* — On the runway — Now — As it is — 100 % fuel$/);
   expect(flightLine({ ...c, aircraft: "a320", field: "LFPG", fieldName: "Charles de Gaulle International Airport" }, "en")).toMatch(
     /^Airbus A320 — LFPG · Charles de Gaulle International Airport — /,
   );

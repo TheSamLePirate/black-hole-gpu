@@ -73,8 +73,13 @@ const AIR: ReadonlySet<ActivityId> = new Set(["mission", "combat", "course", "ch
  *  the F-35 went on timing the helicopter taken after it (28 Dec 2026). Which ended. (Not a craft of the air fleet taken over in the
  *  fight: the fight and the mission go on in it — airfleet.ts.) */
 export function activitiesLeft(c: CameraController, to: VesselId): ActivityId[] {
-  if (c.activityCraft === to) return [];
   const was: ActivityId[] = [];
+  // (the tanker's own world, no activity by itself: the F-35's weapons and radar stayed over the Lander's HUD on the Moon, 29 Dec 2026)
+  if (c.combat?.def.id === "tanker") {
+    c.combatEnd();
+    was.push("combat");
+  }
+  if (c.activityCraft === to) return was;
   for (const a of ACTIVITIES) {
     // (a figure asked for, not begun: the start under way sets its craft — ui/challengepanel.ts flyFigure; a challenge over: its result
     // stays its seconds)

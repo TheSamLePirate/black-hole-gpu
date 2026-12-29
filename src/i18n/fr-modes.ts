@@ -380,8 +380,8 @@ export default {
     "La finale, lyrique : fa, la tonique et sa voisine lydienne (II sur la basse de la tonique), une ligne de cor doublée par les violons, les arpèges de la harpe, des timbales douces",
   "The wormhole: E minor, i – VI – III – VII, a Shepard tone rising without end, the organ's sixteenths, high violins, the choir and the taikos":
     "Le trou de ver : mi mineur, i – VI – III – VII, un son de Shepard qui monte sans fin, les doubles croches de l'orgue, les violons aigus, le chœur et les taikos",
-  "Miller: the tick every 1.25 s (an hour there, seven years on Earth), A minor, the organ low with Fmaj7 and G6, the strings and the horns swelling like the wave, booms":
-    "Miller : le tic toutes les 1,25 s (une heure là-bas, sept ans sur Terre), la mineur, l'orgue grave avec Fmaj7 et G6, les cordes et les cors qui enflent comme la vague, des coups sourds",
+  "Miller: the tick every 1.25 s (the film's hour there, seven years on Earth), A minor, the organ low with Fmaj7 and G6, the strings and the horns swelling like the wave, booms":
+    "Miller : le tic toutes les 1,25 s (l'heure du film, sept ans sur Terre), la mineur, l'orgue grave avec Fmaj7 et G6, les cordes et les cors qui enflent comme la vague, des coups sourds",
   "In orbit: B♭ minor at 61 BPM, a ground bass under i – v6 – III6 – VI – VII looping unchanged, the low strings first, the violins' long melody later, built up and stripped back like a palindrome":
     "En orbite : si♭ mineur à 61 BPM, une basse obstinée sous i – v6 – III6 – VI – VII qui tourne sans changer, les cordes graves d'abord, la longue mélodie des violons ensuite, construit puis dépouillé comme un palindrome",
   "Flying low and fast: C with its Lydian neighbour chord (D over C), the violins soaring, brass stabs, the strings' sixteenths, the harp and the celesta, timpani and cymbals":

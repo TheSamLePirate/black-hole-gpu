@@ -80,7 +80,9 @@ console). `__bh.game.pause(false)` sans nouveau placement repart dans l'épave, 
   vaisseau en situation (« Amarrage à l'ISS », « l'Endurance à 800 km »…).
 - Réglages › Jeu › Engins spatiaux › **Assistance** : **Assisté** pour commencer (SAS toujours actif, dérive annulée
   près d'un vaisseau), **Réaliste** ensuite, **Manuel** pour l'expert (pas de SAS).
-- **⇧X — Récupérer** : la rotation arrêtée ; au-dessus d'un sol, un stationnaire ; en orbite, prograde tenu.
+- **⇧X — Récupérer** : la rotation arrêtée ; au-dessus d'un sol, un stationnaire ; en orbite, prograde tenu. Un assemblage lourd (amarré à
+  l'Endurance en vrille) ralentit pendant des minutes : la durée est annoncée, et la récupération n'abandonne que si la rotation ne
+  ralentit plus depuis 30 s.
   C'est le bouton « je suis perdu ».
 - **⇧F4** : l'autopilote **vole**, ou il **assiste** — vous pilotez en suivant son directeur au HUD. Le meilleur moyen
   d'apprendre une manœuvre : la laisser voler une fois, puis la voler assisté.
@@ -237,6 +239,9 @@ une poussée de capture à l'arrivée. Mesuré (VAISSEAUX.fr.md) : depuis l'orbi
 
 **Au clavier** : **O** — l'onglet **MISSION** de l'ordinateur de vol : une destination (la Lune), l'arrivée (orbite,
 survol, retour libre), la hauteur ; **PLAN**, puis **EXÉCUTER** (le même bouton est aussi sur le plan de mission).
+Le départ attend que la Lune traverse le plan de l'orbite **tel qu'il aura tourné** d'ici là (le nœud d'une orbite basse tourne de quelques
+degrés par jour) : de quelques heures à une douzaine de jours. Une visée qui n'arrive pas près de l'astre est refusée, avec la
+distance où elle passerait ; les deux traversées suivantes sont essayées avant.
 **⇧O** : le plan de mission (chaque poussée, son échéance, son Δv, le budget et la marge). Le temps s'accélère avec **,** **.** **/** (; : ! en AZERTY) ; sous un
 autopilote, c'est lui qui fixe l'accélération (`autoWarp`).
 
@@ -776,7 +781,7 @@ Puis la bascule et la circularisation.
 Sur une piste avec de l'air, le Ranger roule, se cabre à 110 m/s et monte. Le compte rendu donne une note sur 20
 (le rendement : 20/20 dès 85 %).
 
-**Le Lander posé décolle à la verticale** : sur ses jambes, il monte d'abord sur sa poussée vectorée, à plat sur son
+**Le Lander posé décolle à la verticale** : sur ses quatre blocs, il monte d'abord sur sa poussée vectorée, à plat sur son
 cap (comme en stationnaire), à 4 m/s puis plus vite avec la hauteur (40 m/s au plus) ; à **200 m**, la loi de montée
 prend la main — le nez bascule vers la poussée en quelques secondes, puis la montée et la bascule comme ailleurs. Jusqu'au
 11 novembre 2026, il restait posé, poussée nulle (la loi voulait d'abord tourner le nez, ce qu'un appareil posé ne fait
@@ -942,7 +947,8 @@ le guidage vole, « CSS » quand vous tenez le manche ; les moteurs restent « A
   changent la rotation de l'anneau (1 g ≈ 5,5 tr/min) ; **B** s'amarre à elle même en vrille (leçon de l'école :
   « It is not possible. — No, it is necessary. »).
 - **Près de Gargantua** : le temps du vaisseau ralentit (dτ/dt au HUD, l'horloge de la Terre qui prend de l'avance) ;
-  près de Miller, une heure à bord vaut sept ans sur Terre — chaque poussée se paie en années. **0** (approche),
+  sur Miller, « une heure vaut sept ans sur Terre » est la phrase du film ; dans le jeu, par la physique de ce trou noir
+  (orbite à 10 M, spin 0,998), une heure y vaut environ **1 h 11** au loin. **0** (approche),
   **⇧0** (orbiter la cible), et l'ordinateur de vol (O) pour les poussées autour des mondes.
 - **Le trou de ver** : `__bh.game.wormhole("ours")` place devant la bouche ; dans la gorge, aucun autopilote ne vole.
 
@@ -1034,8 +1040,10 @@ séquences), et que l'état reste borné (autopilote et maintien connus, manette
 | Particularités | — | panneau « descent » | anneau de 30 m (max 10 tr/min ; 1 g ≈ 5,5 tr/min) |
 
 Train (`src/gear.ts`) : Ranger — hauteur 1,8 m, roue avant directrice (z 6,5 m), deux principales freinées (x ±4 m),
-ζ 0,6, μ 0,8, freinage 0,45 ; patins de ventre quand `gearExt < 1`. Lander — quatre pieds (±4,2 ; −6,15 ; ±4,2 m), course
-0,5 m, hauteur 6 m, pas de ventre (toujours sur ses pieds). Sortie ou rentrée : **8 s**. Sous un autopilote, le train se
+ζ 0,6, μ 0,8, freinage 0,45 ; patins de ventre quand `gearExt < 1`. Lander — pas de jambes : il
+repose sur les quatre blocs plats des coins de sa coque (±6,1 ; −0,15 ; 4,6 et −3,6 m), course 0,5 m, hauteur 0, basculement à 56°
+(jusqu'au 29 déc. 2026, des jambes de 6 m que rien ne dessinait : posé, il flottait à 6 m du sol ;
+`tests/craft-on-ground.test.ts` vérifie que chaque appareil posé touche le sol). Sortie ou rentrée : **8 s**. Sous un autopilote, le train se
 manœuvre seul (G est refusé) : en approche, en atterrissage ou en rentrée, sorti sous 600 m ; au **décollage** (`takeoff`, la
 mise en orbite depuis le sol), rentré dès 15 m au-dessus du sol (depuis le 4 déc. 2026 ; avant, la règle de l'atterrissage le
 laissait sorti jusqu'à 600 m — `tests/takeoff-flight.test.ts`).
@@ -1364,7 +1372,7 @@ dérive tenue à 1 km d'un appareil), `beginner` (comme assisté, vitesses ×0,5
 | approach | 0 | les deux | arrivée → `orbit` (corps massif) ou `hover` | « select a body (Tab) » ; « Landed on … » |
 | orbit | ⇧0 | les deux | jamais (tient la hauteur où il a été enclenché) ; **cible point de Lagrange : l'orbite Halo** (L1–L3) ou la boucle de libration (L4/L5) — à moins de max(3,5 A_z, 40 000 km), calé sur la phase la plus proche (« Halo orbit · … »), sinon vol vers son point d'entrée (`lowthrust.ts`, `ourHalo`) | « select a body with a mass » |
 | node | Exécuter (FC, hub) | les deux | dernier nœud → `then` (circularize, orbit, approach, dock) ou none | dans la gorge ; plan de l'autre univers |
-| transfer | Exécuter | trou seulement (moteur Crew) | → circularize / orbit / approach | pas de plan ; réservoir vide |
+| transfer | ordinateur de vol (O), près de Gargantua, onglets ORBITE et CIBLE : « Transfert à faible poussée », PLANIFIER puis VOLER LE TRANSFERT ; ou la roue, Autopilotes | trou seulement (moteur Crew) | → circularize / orbit / approach | pas de plan ; réservoir vide |
 | land | F7 | les deux + mondes de Gargantua | toucher → none (« Landed on … ») | pas de sol ; appareil sans train ; poussée < 1,05 × poids |
 | takeoff | U | les deux | orbite atteinte → circularize (les deux ; Gargantua : depuis le 11 nov. 2026 — départ vertical en poussée vectorée jusqu'à 200 m, montée au-dessus de l'air, puis CIRC à l'apogée de la montée) | comme land |
 | dock | B | notre côté ; Endurance près du trou | capture → none ; au-delà de 3 km : rendez-vous planifié → `node` → `dock` | Δv ≥ 10 km/s ; cible hors de portée |
@@ -1390,6 +1398,8 @@ Détails utiles :
   angle < 2°), « FINAL ». Toute manette ou RCS amarré **désamarre**.
 - **entry** : phases `plan → wait → (trim) → burn → entry → glide` (Ranger) ou `→ land` (Lander). Désorbitation
   cherchée par un worker : 16 orbites (Ranger, périgée 45 km, portée 600 km) ou 96 (Lander, 30 km, **portée 30 km**).
+  L'ordinateur de vol, onglet ATTERRIR, lit la même portée (`src/entry.ts` `siteReach`) ; sans air, 45 km pour tous, ce que le
+  freinage rattrape depuis une orbite basse (volé : le Ranger ne l'a plus à 70 km, le Lander à 100). Trop loin, la descente se pose où elle est, et le dit.
   Guidage d'inclinaison toutes les **2 s de temps simulé** ; incidence 40° (Ranger) / 65° (Lander) ; plafond 2,4 g
   (Ranger) / 0,85·gMax (Lander). Passation sous Mach 2,5 (Ranger) / 1,4 (Lander). Plané vers la piste : pente raide de 12,6°
   (≤ 19°) vers un point visé ≈ 3 km avant le seuil, ressource à 90 m sur 1,5°, arrondi à 12 m, toucher 450 m après, **remise de gaz** à la hauteur de décision (2 automatiques au plus), plein gaz = TOGA.
@@ -1473,7 +1483,7 @@ l'interface d'entrée, ×4 dans l'air ; transfer ≤ 1e5. Dans l'air dense, tout
   endommagé), au-delà **écrasé** (« the gear collapsed »). `gearForgiving` ×3. Un contact dans les 0,5 s après un
   rebond n'est pas rejugé.
 - **Basculement** (`tippedOver`) en roulant ou à l'arrêt : inclinaison au-delà de `max(atan2(portée de jambe, hauteur),
-  20°)` — **calcul** ≈ 66° Ranger, ≈ 44° Lander. **Aucune limite de pente explicite** : la pente n'agit que par ce test et
+  20°)` — **calcul** ≈ 66° Ranger ; 56° Lander (`tip`, écrit dans son train). **Aucune limite de pente explicite** : la pente n'agit que par ce test et
   les forces du train.
 - Atterrissage sur le ventre (Ranger, train non sorti) : posé ou dur, marqué « belly », train bloqué.
 - À l'arrêt : toutes les jambes en contact, glissement < 0,05 m/s, rotation < 0,003 rad/s, manette 0 → `ourLanded`.

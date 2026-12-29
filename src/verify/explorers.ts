@@ -186,7 +186,7 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     // (28 Dec 2026, docs/PLAN-RESEAU-APPAREILS.md A4, A5)
     file: "room-heli-explore.test.ts",
     title:
-      "Les hélicoptères en salle : la patrouille derrière un autre, sa vue suivie, son sauvetage montré, les départs, nos alarmes tues sur son vol (RHELI-1…7)",
+      "Les hélicoptères en salle : la patrouille derrière un autre, sa vue suivie, son sauvetage montré, les départs, nos alarmes tues sur son vol, l'écran de notre perte aussi (RHELI-1…8)",
     lot: "A5",
     guards: [
       "src/ui/netsession.ts",
@@ -198,6 +198,7 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
       "src/controller/helinet.ts",
       "src/controller/helitask.ts",
       "src/controller/netcraft.ts",
+      "src/game/ownloss.ts",
       "src/verify/roomheli-invariants.ts",
     ],
   },

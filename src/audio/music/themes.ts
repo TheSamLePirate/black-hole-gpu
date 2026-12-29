@@ -300,7 +300,7 @@ export const THEMES: Theme[] = [
     name: "Miller's Tide",
     manner: "zimmer",
     // (after Interstellar — Mountains — its harmony and form; named here only)
-    mood: "Miller: the tick every 1.25 s (an hour there, seven years on Earth), A minor, the organ low with Fmaj7 and G6, the strings and the horns swelling like the wave, booms",
+    mood: "Miller: the tick every 1.25 s (the film's hour there, seven years on Earth), A minor, the organ low with Fmaj7 and G6, the strings and the horns swelling like the wave, booms",
     bpm: 48,
     root: 57,
     scale: "minor",

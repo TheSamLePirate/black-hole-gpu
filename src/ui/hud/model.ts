@@ -7,6 +7,7 @@ import type { FlightInfo } from "../../controller/telemetry";
 import type { FlightPhase } from "../../game/phase";
 import { BODY_NAMES } from "../../targeting";
 import { C_MPS } from "../../units";
+import { isSpacecraft } from "../../vessels";
 import { t, tf } from "../../i18n";
 
 /** The markers' and the speed's frame: the orbit's, the surface's, the target's, the hole's. */
@@ -32,6 +33,29 @@ export interface ShownSpeed {
   /** what it is relative to, in words */
   ref: string;
   mode: HudMode;
+}
+
+/** What the height is read from: the ground's figures, and the orbit's (game/status.ts, added by the page). */
+interface HeightInput {
+  surface: { alt: number } | null;
+  status?: { altKm: number; kerr?: unknown } | null;
+}
+
+/**
+ * The height shown in figures (the mission strip, the status card): over the ground near it — the altitude scale's own, said
+ * « ground » —, else over the body's mean radius. A Ranger 1.3 km over the Moon's ground read −0.6 km on its card, 29 Dec 2026.
+ */
+export function shownHeight(i: HeightInput & Pick<FlightInfo, "vessel">): { m: number; ground: boolean } {
+  const st = i.status;
+  const sf = i.surface;
+  if (sf && isSpacecraft(i.vessel) && nearGround(i)) return { m: Math.max(sf.alt, 0), ground: true };
+  return { m: (st?.altKm ?? Number.NaN) * 1e3, ground: false };
+}
+
+/** Near a ground, its figures shown instead of the orbit's (a giant has none: its surface's height infinite). */
+export function nearGround(i: HeightInput): boolean {
+  const st = i.status;
+  return !!i.surface && Number.isFinite(i.surface.alt) && (!st || !!st.kerr || !Number.isFinite(st.altKm) || st.altKm < 50);
 }
 
 type SpeedInput = ModeInput & Pick<FlightInfo, "speed" | "target" | "ref">;

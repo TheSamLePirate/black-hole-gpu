@@ -252,8 +252,9 @@ export default {
   Endurance: "Endurance",
   "The Endurance (when another craft is flown): 800 km up at the start":
     "L'Endurance (quand un autre engin est piloté) : à 800 km d'altitude au départ",
+  "F-35": "F-35",
   "F-35B": "F-35B",
-  "The F-35B (when another craft is flown): where it was left": "Le F-35B (quand un autre engin est piloté) : là où on l'a laissé",
+  "The F-35 (when another craft is flown): where it was left": "Le F-35 (quand un autre engin est piloté) : là où on l'a laissé",
   "Field of view": "Champ de vision",
   "Vertical field of view, in the observer's rest frame: 45° is a 29 mm lens on a 35 mm frame, 1° a 1.4 m telephoto, 0.02° the telescope's narrowest (Alt + wheel; the telescope's wheel).":
     "Champ de vision vertical, dans le référentiel propre de l'observateur : 45° correspond à un 29 mm en format 35 mm, 1° à un téléobjectif de 1.4 m, 0.02° au plus étroit du télescope (Alt + molette ; la molette du télescope).",
@@ -1039,8 +1040,8 @@ export default {
     "Le Lander : 160 t, transport lourd, se pose — s'amarre par son écoutille dorsale ; à 500 km d'altitude au départ",
   "The Endurance: 900 t, the ring ship — docks by its hub's ends, never lands; 800 km up at the start":
     "L'Endurance : 900 t, le vaisseau-anneau — s'amarre par les extrémités de son moyeu, ne se pose jamais ; à 800 km d'altitude au départ",
-  "The F-35B Lightning II: 20 t, a fighter for the Earth's air — chosen, it waits lined up on the nearest runway":
-    "Le F-35B Lightning II : 20 t, un chasseur pour l'air de la Terre — choisi, il attend aligné sur la piste la plus proche",
+  "The F-35 Lightning II (B or C, its version below): 20 t, a fighter for the Earth's air — chosen, it waits lined up on the nearest runway":
+    "Le F-35 Lightning II (B ou C, sa version plus bas) : 20 t, un chasseur pour l'air de la Terre — choisi, il attend aligné sur la piste la plus proche",
   "Heat haze": "Distorsion de chaleur",
   "The jet's hot exhaust bending the light: the background seen through it shimmers, strongest with the afterburner lit.":
     "Les gaz chauds du réacteur courbent la lumière : le décor vu à travers eux ondule, surtout postcombustion allumée.",

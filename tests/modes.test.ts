@@ -45,6 +45,11 @@ describe("the steps from a mode to another", () => {
     expect(steps(S({ landedStill: true }), "foot")).toEqual(["disembark"]);
     expect(steps(S(), "foot")).toMatch(/land the craft/);
   });
+  test("flying over a ground: F2 is refused — the craft is not left in the air, the explorer put down under it (29 Dec 2026)", () => {
+    expect(steps(S({ groundBelow: "earth" }), "foot")).toMatch(/land the craft/);
+    // (the witness: the free camera over the same ground goes down)
+    expect(steps(S({ ship: false, piloting: false, groundBelow: "earth" }), "foot")).toEqual(["walkHere"]);
+  });
   test("free → foot: the explorer set down on the world below; none below: refused", () => {
     expect(steps(S({ ship: false, piloting: false, groundBelow: "moon" }), "foot")).toEqual(["walkHere"]);
     expect(steps(S({ ship: false, piloting: false }), "foot")).toMatch(/no ground/);

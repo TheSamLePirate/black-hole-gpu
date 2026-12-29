@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { cameraFrame, setHomePose } from "../src/camera";
 import { CameraController } from "../src/controls";
 import { ourGroundPose } from "../src/game/place";
+import { GEARS } from "../src/gear";
 import { defaultSettings, presets } from "../src/settings";
 import { heightOverGround, setGroundRelief, toBodyFixed } from "../src/system/our-surface";
 import type { Vec3 } from "../src/physics";
@@ -117,8 +118,7 @@ test("a craft set down on the ground: raised onto the finer heights as the relie
   // (set on the ground as it is known: its own height over it — its gear's)
   c.groundChanged();
   const h0 = heightOverGround("earth", c.ourLanded!.q);
-  expect(h0).toBeGreaterThan(1);
-  expect(h0).toBeLessThan(10);
+  expect(Math.abs(h0 - GEARS.lander!.height)).toBeLessThan(0.1);
   const q0 = toBodyFixed("earth", here().q, here().t);
   expect(heightOverGround("earth", q0)).toBeCloseTo(h0, 1);
   // (the canyon's rim read back: 60 m above the coarse ground — the craft inside it, raised onto it)

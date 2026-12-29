@@ -214,7 +214,8 @@ voice received by the other at −8 to −12 dBFS, shown speaking, two Quindar t
 - **Follow** (the room panel, each pilot): your craft becomes his puppet — placed where he is each frame,
   his kind, his surfaces, gear, nozzle and flame, his instruments (his telemetry four times a second: the
   fuel, the throttle, the gear, the flaps, the air brake) —, **every view** of the game on it (the cockpit and
-  its panoramic display, the chase, the fly-by, the free one around him…); your own samples not sent.
+  its panoramic display, the chase, the fly-by, the free one around him…); your own samples not sent. A craft of yours lost before: its
+  screen is put away meanwhile, and comes back with your controls, over your craft as it was lost, its choices with it.
 - **A spectator** (the room link with `&role=spectator`, or the panel's role) follows the first pilot at once;
   **an instruments screen** (`&role=instruments`) too, in his cockpit.
 - **The kill cam**: shot down in a match by another, your crash seen, then his craft followed until you fly again.

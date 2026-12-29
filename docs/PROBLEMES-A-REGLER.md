@@ -55,7 +55,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Rien : ils envoient `FD`, `LOC`, `APPR`, le poste attend `FD1`, `LOCButton`, `APPRButton` (`src/a320/deckgame.ts:92`). Attendu : les boutons engagent les directeurs et l'approche.
 - **Preuve** : lu et relu dans le code, pas vu dans le jeu. **Piste** : envoyer `FD1`, `LOCButton`, `APPRButton` ; un essai qui clique chaque bouton et lit le FMA. Guide à relire : `a320`.
 
-### Le stationnaire réengagé repart à son premier point (relevé le 29 décembre 2026, guides)
+### ~~Le stationnaire réengagé repart à son premier point~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : il tient là où il est réengagé (`src/controller/spaceassist.ts`)
 
 - **Où** : Stationnaire (8) réengagé après un déplacement, et protection du sol (`src/controller/lowthrust.ts:534`, `ourAnchor`).
 - **Vu** : Il repart à son premier point : engagé à 296 m, réengagé à 221 m, il remonte à 296 m. Attendu : le vaisseau tient là où il est.
@@ -73,7 +73,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Sans effet sur un drone photo ni en ALT HOLD ; aucun bouton pour armer. Attendu : le levier fait monter et descendre ; des boutons arment et changent de mode.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : lire `thrInput` comme une vitesse verticale dans ces modes ; deux boutons, armer et mode. Guide à relire : `drone`.
 
-### Roue, Autopilotes, « Transfert » : aucun écran ne planifie ce transfert (relevé le 29 décembre 2026, guides)
+### ~~Roue, Autopilotes, « Transfert » : aucun écran ne planifie ce transfert~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : l'ordinateur de vol le planifie et le vole, moteur Équipage, près de Gargantua (`src/ui/fc/computer.ts`)
 
 - **Où** : Roue, Autopilotes, « Transfert » (`camera.planTransfer`, `src/main.ts:4272`).
 - **Vu** : Aucun écran n'appelle la planification : l'entrée répond toujours que rien n'est planifié. Attendu : un transfert se planifie quelque part, puis s'exécute là.
@@ -91,13 +91,13 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : L'annonce d'une remise de gaz « sur les moteurs », qu'elle n'a pas. Attendu : un refus.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : refuser avec une phrase propre au planeur. Guide à relire : `navette`.
 
-### Navette sous 3 km : Maj+X engage le vol stationnaire (relevé le 29 décembre 2026, guides)
+### ~~Navette sous 3 km : Maj+X engage le vol stationnaire~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : ailes à plat, meilleure finesse
 
 - **Où** : Navette sous 3 km, Maj+X (`src/controller/spaceassist.ts:107`).
 - **Vu** : Le vol stationnaire est engagé, sans moteurs. Attendu : un vol stabilisé en plané.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : une récupération de planeur : ailes à plat, vitesse de meilleure finesse. Guide à relire : `navette`.
 
-### Ranger amarré à l'Endurance en vrille : Maj+X abandonne après 30 s (relevé le 29 décembre 2026, guides)
+### ~~Ranger amarré à l'Endurance en vrille : Maj+X abandonne après 30 s~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : il continue tant que la rotation baisse, et dit combien de minutes il reste
 
 - **Où** : Maj+X depuis le Ranger amarré à l'Endurance en vrille.
 - **Vu** : Abandon après 30 s (17,8 à 16,6 °/s). Attendu : la rotation s'arrête, comme depuis l'Endurance.
@@ -115,31 +115,31 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Sans effet en hélicoptère ; Maj+M marche. Attendu : il engage le suivi du plan.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : appeler le même ordre que Maj+M. Guide à relire : `ec130`.
 
-### F-35 : « ARRÊT IMPOSSIBLE » en rouge sur une finale normale (relevé le 29 décembre 2026, guides)
+### ~~F-35 : « ARRÊT IMPOSSIBLE » en rouge sur une finale normale~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : jugé seulement pour ce qui se pose sur sa poussée (`landsOnThrust`)
 
 - **Où** : F-35, HUD en finale (`src/ui/hud/symbology.ts:1875`).
 - **Vu** : « TWR < 1 · ARRÊT IMPOSSIBLE » en rouge. Attendu : rien sur un atterrissage normal.
 - **Preuve** : vu sur une capture du jeu. **Piste** : ne juger l'arrêt que d'un vaisseau à moteurs. Guide à relire : `f35`.
 
-### F-35 : « NaN KM » sur la page TSD avec un plan de vol (relevé le 29 décembre 2026, guides)
+### ~~F-35 : « NaN KM » sur la page TSD avec un plan de vol~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : la distance au point est calculée ; « -- » sans distance
 
 - **Où** : F-35, page TSD avec un plan de vol (`src/f35/pcd.ts:2182`).
 - **Vu** : « NaN KM ». Attendu : une distance.
 - **Preuve** : vu sur une capture du jeu. **Piste** : tester la distance avant de l'écrire ; « -- » sinon. Guide à relire : `f35`.
 
-### F-35 : un repère d'orbite reste sur le HUD en vol (relevé le 29 décembre 2026, guides)
+### ~~F-35 : un repère d'orbite reste sur le HUD en vol~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : les repères d'orbite sont réservés aux vaisseaux, sur les deux HUD
 
 - **Où** : F-35, HUD en vol.
 - **Vu** : Un repère d'orbite jaune reste affiché. Attendu : rien d'orbital.
 - **Preuve** : vu sur une capture du jeu. **Piste** : réserver ce repère au HUD d'espace. Guide à relire : `f35`.
 
-### F-35 : la bande d'état du PCD est coupée à gauche (relevé le 29 décembre 2026, guides)
+### ~~F-35 : la bande d'état du PCD est coupée à gauche~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : les colonnes évitent l'échancrure de l'écran
 
 - **Où** : F-35, bande d'état du PCD.
 - **Vu** : La première est coupée à gauche (« LT 2900 »). Attendu : des colonnes entières.
 - **Preuve** : vu sur une capture du jeu. **Piste** : décaler ou réduire la première colonne. Guide à relire : `f35`.
 
-### F-35C choisi : « Préparer un vol » et le titre écrivent F-35B (relevé le 29 décembre 2026, guides)
+### ~~F-35C choisi : « Préparer un vol » et le titre écrivent F-35B~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : la variante choisie est lue partout
 
 - **Où** : F-35C choisi : « Préparer un vol » et l'écran-titre (`src/ui/flighthub.ts`, `src/ui/title/plane.ts`).
 - **Vu** : F-35B. Attendu : F-35C.
@@ -151,7 +151,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : « 0.0 mètres par seconde de delta-v ». Attendu : des kilos, un temps.
 - **Preuve** : vu sur une capture du jeu. **Piste** : répondre en kilogrammes et en minutes pour un avion. Guide à relire : `commun`.
 
-### Miller : « une heure = sept ans » dans les textes, environ 1 h 11 dans le jeu (relevé le 29 décembre 2026, guides)
+### ~~Miller : « une heure = sept ans » dans les textes, environ 1 h 11 dans le jeu~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : décision de Sam : la phrase du film reste, dite comme telle, avec la valeur du jeu à côté (1 h 11, calculée par `tests/miller-hour.test.ts`)
 
 - **Où** : Une heure sur Miller (`src/game/spacecourse.ts:616`, `spacemissions.ts:210`, `fr-spacemissions.ts:63`, leçon 14).
 - **Vu** : « Sept ans ». Attendu : ce que la physique du jeu donne : environ 1 h 11.
@@ -256,14 +256,14 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 ### De l'anglais dans l'interface française (relevé le 29 décembre 2026, guides)
 
 - **Où** : Interface française.
-- **Vu** : « IN FLIGHT », « IN ORBIT » (pause, Continuer), « rpm », « shuttle », « Warp managed by the hub… », « 7,178 km ». Attendu : du français.
+- **Vu** : « IN FLIGHT », « IN ORBIT » (pause, Continuer), « rpm », « shuttle », « Warp managed by the hub… », « 7,178 km » ; TARS hors ligne : « 1.5 kilomètres au-dessus de Terre. IN FLIGHT. » (`src/game/tars.ts:241`) ; ordinateur de vol : « AT AP », « AT PE », « NOW » (`src/ui/fc/computer.ts:355`, `:831`), noms des sites. Attendu : du français.
 - **Preuve** : vu sur une capture du jeu. **Piste** : les traductions de `src/game/orbit.ts:238` existent déjà ; ajouter les autres, et la virgule française. Guide à relire : `commun`, `endurance`.
 
-### Atlas : des grues dans la couche des phares (relevé le 29 décembre 2026, guides)
+### Atlas : des grues mêlées aux phares, aux noms bruts d'OpenStreetMap (relevé le 29 décembre 2026, guides)
 
-- **Où** : Atlas, couche Phares.
-- **Vu** : Des grues (« Tower crane · node/… »). Attendu : des phares.
-- **Preuve** : vu sur une capture du jeu. **Piste** : filtrer la couche sur les phares, écarter les noms bruts d'OpenStreetMap. Guide à relire : `commun`.
+- **Où** : Atlas ; couche d'exemple « Cranes of the World », allumée par défaut (`src/gis/samples.ts:46`, `defaultOn: true`).
+- **Vu** : des grues (« Tower crane · node/… ») parmi les phares ; elles restent même quand Phares est éteint. Attendu : rien que ce que le joueur a demandé, avec des noms lisibles.
+- **Preuve** : vu sur une capture du jeu. **Piste** : éteindre cette couche par défaut, ou lui donner sa case et des noms en français (corrigé le 29 décembre : l'entrée accusait d'abord la couche des phares). Guide à relire : `commun`.
 
 ### « Secours en montagne » n'est jamais affiché au titre (relevé le 29 décembre 2026, guides)
 
@@ -307,7 +307,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Marqué G ; c'est Maj+J.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : « Maj+J ». Guide à relire : `commun`.
 
-### F-35 : des panneaux du HUD se couvrent (relevé le 29 décembre 2026, guides)
+### ~~F-35 : des panneaux du HUD se couvrent~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : instructeur, échelle de tir, TCAS et ravitaillement ont chacun leur place, à toutes les hauteurs de fenêtre (`tests/hud-panels.test.ts`)
 
 - **Où** : F-35, HUD.
 - **Vu** : L'instructeur couvre l'avionique ; la liste des armes, l'échelle de tir ; l'alerte TCAS, « AAR CLEARED ».
@@ -325,7 +325,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Un pan coupé net ; un carré pointillé.
 - **Preuve** : vu sur une capture du jeu. **Piste** : adoucir le bord du volume de fumée. Guide à relire : `navette`, `f35`.
 
-### F2 en vol près d'un sol : le joueur serait posé à pied sous l'appareil (relevé le 29 décembre 2026, guides)
+### ~~F2 en vol près d'un sol : le joueur serait posé à pied sous l'appareil~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : confirmé puis refusé en l'air, avec sa raison
 
 - **Où** : `src/game/modes.ts`, `planMode` : le cas sans sol dessous est refusé, l'autre non.
 - **Preuve** : supposé, lu dans le code, non essayé. **Piste** : l'essayer en vol à 100 m, puis refuser en l'air. Guide à relire : `commun`.
@@ -335,15 +335,16 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Où** : `src/controller/motion.ts:543`.
 - **Preuve** : lu dans le code ; peut-être voulu. **Piste** : à trancher par Sam ; le guide l'explique. Guide à relire : `a320`.
 
-### F-35 : la liste d'approche du PCD demande moins de 82 m/s, l'approche automatique vole vers 92 m/s réservoirs pleins (relevé le 29 décembre 2026, guides)
+### ~~F-35 : la liste d'approche du PCD demande moins de 82 m/s, l'approche automatique vole vers 92 m/s réservoirs pleins~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : le seuil suit la masse
 
 - **Où** : `src/f35/pcd.ts`, page CKL.
 - **Preuve** : lu dans le code. **Piste** : un seuil qui suit la masse. Guide à relire : `f35`.
 
 ### H145 : voyants AP1 et A.TRIM, « OFF » allumé alors qu'ils sont engagés (relevé le 29 décembre 2026, guides)
 
-- **Où** : `src/heli/deck.ts:89`.
-- **Preuve** : supposé, lu dans le code, pas vu à l'image. **Piste** : regarder le poste, pilote automatique engagé. Guide à relire : `h145`.
+- **Où** : `src/heli/deck.ts:89` ; dessin des touches : `scripts/build-h145-cockpit.py:305`.
+- **Vu** : pilote automatique engagé (points verts sur HDG et TAS, ALT affiche « ON »), A.TRIM et AP1 affichent « OFF » en jaune.
+- **Preuve** : vu sur une capture du jeu (`console`) et lu dans le code. **Piste** : inverser l'état de ces touches, AP2 compris (caché sur l'image). Guide à relire : `h145`.
 
 ### EC130 : « 100 % » de carburant donne 215 kg dans un réservoir de 425 kg (relevé le 29 décembre 2026, guides)
 
@@ -364,7 +365,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Preuve** : vu sur deux captures du jeu, à deux endroits : la tache suit donc l'appareil, ce n'est pas la profondeur de la mer. **Cause** : non cherchée ; supposée : le reflet du Soleil, coupé par la boîte des reflets ou de l'ombre de l'appareil.
 - **Piste** : la même vue sans reflets à l'écran, puis sans l'ombre de l'appareil. Guide à relire : `h145` (`flotteurs`).
 
-### Le Lander posé flotte à 6 m du sol (relevé le 29 décembre 2026, guides, kerr-mini)
+### ~~Le Lander posé flotte à 6 m du sol~~ (relevé le 29 décembre 2026, guides, kerr-mini) — réglé le 29 décembre (`2d14a2c7a`) : ses quatre blocs touchent le sol ; `tests/craft-on-ground.test.ts` le vérifie pour tous les appareils
 
 - **Où** : tout atterrissage du Lander ; `src/gear.ts`, `GEARS.lander` : `height: 6`, quatre appuis à y = −6,15.
 - **Vu** : sur la Lune, posé (« POSÉ », 0,0 m), le vaisseau reste en l'air, son ombre loin dessous ; très net à pied à côté de lui. Attendu : il repose sur ses quatre blocs d'angle.
@@ -383,7 +384,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : « Depuis : Earth », « Lunes de Earth », « Vers Moon », « Saturn » ; « Moon in the orbit's plane in 11.4 d · 3.14 km/s burn… (aim rough — corrections will refine it) » ; étapes « depart », « mcc », « capture » sur la carte. Attendu : du français, comme les lignes du tableau (« Départ », « Capture · Lune »).
 - **Preuve** : vu sur des captures du jeu et lu dans le code. **Piste** : le nom traduit des astres, déjà utilisé ailleurs ; une note faite de morceaux traduits. Guide à relire : `ranger`.
 
-### Plan vers la Lune : un point bas annoncé à 154 403 km (relevé le 29 décembre 2026, guides, kerr-mini)
+### ~~Plan vers la Lune : un point bas annoncé à 154 403 km~~ (relevé le 29 décembre 2026, guides, kerr-mini) — réglé le 29 décembre (`2d14a2c7a`) : volé d'abord : le plan passait vraiment à 102 000 km. L'orbite de départ tourne pendant l'attente, le plan ne le comptait pas ; il vise maintenant 92 à 110 km sur 28 dates, ou refuse avec sa raison
 
 - **Où** : Ranger en orbite terrestre basse, ordinateur de vol, MISSION, vers la Lune, orbite demandée à 100 km ; `src/system/our-plan.ts:1432`.
 - **Vu** : le plan dit « Moon periapsis 154,403 km », « aim rough — corrections will refine it », et la correction prévue vaut 0,0 m/s. Attendu : un point bas proche des 100 km demandés, ou un refus.
@@ -401,6 +402,81 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : le champ « Nom du profil » occupe un grand bloc gris de plusieurs lignes, sans le style des autres champs. Attendu : une ligne, comme la recherche des réglages.
 - **Cause (lue dans le code)** : il porte la classe `pls-search` sans `tt-search` ; `src/ui/menus.css:141` lui donne alors 260 px dans le sens de la hauteur.
 - **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : les deux classes, comme `src/ui/settings/player.ts:316`. Guide à relire : `drone` (`diff`).
+
+### Navette, montée automatique : les boutons du poste allument CSS (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : boutons PITCH et ROLL/YAW ; `src/main.ts:5762` (`auto` ne compte que `entry` et `land`), `src/shuttle/deckgame.ts:639`.
+- **Vu** : pendant la montée guidée, ils disent CSS (le pilote tient) alors que l'écran de vol dit « DAP: Auto ». Attendu : AUTO tant que le guidage vole.
+- **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : compter aussi la montée, les abandons et les autopilotes d'orbite. Guide à relire : `navette`.
+
+### Rentrée : la carte de l'autopilote est titrée « ENTRY » (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : `src/controller/lowthrust.ts:2056` à `:2191` ; aucune traduction de « ENTRY » dans `src/i18n/`.
+- **Vu** : « ENTRY » en tête d'une carte écrite en français. Attendu : « RENTRÉE ». **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : l'ajouter aux traductions. Guide à relire : `navette`, `ranger`, `lander`.
+- À vérifier au même endroit : la carte annonce un toucher 760 m après le seuil, `docs/VOL-VAISSEAUX.md` dit 380 à 600 m. Ce même document (leçon 8 ter) place les vannes des moteurs orbitaux au plafond à gauche ; elles sont à droite, sur O8.
+
+### Secours en montagne : l'aire de départ flotte au-dessus du sol (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : exercice « L'alpiniste de la Mer de Glace », au départ, H145 posé sur l'aire ronde.
+- **Vu** : le disque de l'aire est en l'air, son ombre décollée dessous, bien visible depuis la vue Poursuite. Attendu : une aire posée sur le terrain. **Preuve** : vu sur une capture du jeu (`secours-depart`). **Cause** : non cherchée. **Piste** : la hauteur du sol lue sous l'aire avant que le relief fin soit chargé, ou un disque plat sur une pente. Guide à relire : `h145`.
+
+### Barre du haut : « Saturne » à côté de la vue, en vol au-dessus de Chamonix (relevé le 29 décembre 2026, guides)
+
+- **Où** : barre du haut, bouton de la vue : « POURSUITE · Saturne » en H145, « POURSUITE · Lune » dans d'autres vols.
+- **Vu** : le nom d'un astre sans rapport avec le vol. Attendu : la Terre, ou rien près du sol. **Preuve** : vu sur toutes les captures du H145 où la barre est visible. **Cause** : non cherchée ; supposée : la cible gardée d'une scène précédente. **Piste** : ne montrer la cible qu'en vol spatial. Guide à relire : `h145`.
+
+### Lander : un site « à portée » à 150 km, la rentrée n'en corrige que 30 (relevé le 29 décembre 2026, guides)
+
+- **Où** : ordinateur de vol, ATTERRIR ; `src/controller/computer.ts:197` (150 km) contre `src/entry.ts:345` (`CAPSULE.reach`, 30 km).
+- **Vu** : Tranquillité annoncée à portée à 147,8 km. Attendu : la même portée des deux côtés. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : lire `CAPSULE.reach` ; sur un monde sans air, une autre règle (la descente à moteur). Guide à relire : `lander`.
+
+### Contrôle Mission dit « Arrêt des roues » au Lander, qui n'en a pas (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : `src/game/capcom.ts:176`, après un posé sur la Lune. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : « Contact » ou « Moteurs coupés » pour un appareil sans roues. Guide à relire : `lander`.
+
+### Descente sur la Lune : « ALTITUDE −0,6 km » sur la carte, 1,3 km sur l'échelle (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : HUD d'espace, carte RANGER en haut à droite et échelle d'altitude à droite.
+- **Vu** : deux hauteurs différentes sans dire leur référence (rayon moyen de la Lune d'un côté, sol dessous de l'autre). Attendu : la hauteur au-dessus du sol, ou la référence écrite. **Preuve** : vu sur une capture du jeu. **Piste** : écrire « sol » près du sol. Guide à relire : `ranger`, `lander`.
+
+### Finale : les étiquettes « VISÉE » et « RESSOURCE 90 m » l'une sur l'autre (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : HUD d'approche du Ranger, sur l'axe, vers 1,5 km de haut. **Preuve** : vu sur une capture du jeu (`hud-approche`). **Piste** : décaler l'une quand les deux points se touchent à l'écran. Guide à relire : `ranger`.
+
+### Rentrée normale : l'incidence de 40° affichée en rouge (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : HUD de rentrée du Ranger. **Vu** : 40° est l'incidence voulue, mais le rouge annonce une alarme. **Preuve** : relevé sur une capture du jeu par le rédacteur (`hud-rentree`), non relu dans le code. **Piste** : le seuil selon la phase. Guide à relire : `ranger`.
+
+### Drone photo au lac Blanc : sur le dos avant d'être armé (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : départ « lac Blanc », sol en pente.
+- **Vu** : roulis de 158° avant tout ordre, armement refusé (THROTTLE, ANGLE). Attendu : posé à plat, prêt à partir. **Preuve** : lu dans le journal d'une capture et vu à l'image ; cause non prouvée, supposée : la pente au point de départ. **Piste** : chercher une place plate autour du point. Guide à relire : `drone`.
+- Vu une fois aussi, au Champ-de-Mars : le 5 pouces enfoncé dans le sol en vue Poursuite, seule la batterie dépasse (`menu-modeles`).
+- À Paris, un repère « LUNE · 0.00 M » reste affiché en vol (`flip`, `lecon-carre`), sans doute la même cause que « Saturne » dans la barre du haut.
+
+### A320 : les pages PRESS et HYD de l'ECAM ne s'ouvrent jamais (relevé le 29 décembre 2026, guides)
+
+- **Où** : boutons PRESS et HYD de l'ECAM. Ils demandent `cabPressPage` et `hydraulicPage` (`src/a320/ecam/sd.ts:15` et `:23`) ; le dessin connaît `pressPage` et `hydPage` (`src/a320/du/sd-pages.ts:1074`).
+- **Vu** : la page CRUISE s'affiche à la place. Attendu : la pressurisation, l'hydraulique. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : les mêmes noms des deux côtés ; un essai qui presse chaque bouton et lit la page. Guide à relire : `a320`.
+
+### A320 : AP, A/THR et NAV restent éteints dans la barre du haut (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : `src/ui/flighthud.ts:2225` à `:2228`, qui lit les modes du F-35 (`i.jet.modes`).
+- **Vu** : pilote automatique et auto-manette engagés, les voyants restent éteints. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : lire le FMGC quand l'appareil est l'A320. Guide à relire : `a320`.
+
+### A320, FMA au décollage : « MAN FLXFLX+55 » (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : `src/a320/du/pfd.ts:457` et `:461` : le mode est écrit deux fois en poussée réduite. Attendu : « MAN FLX +55 ». **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : n'écrire que MAN dans la première case. Guide à relire : `a320`.
+
+### A320 : la route du ND reste en tirets avec NAV engagé (relevé le 29 décembre 2026, guides)
+
+- **Où** : `src/a320/du/nd-data.ts:210` lit `N.on.l`, que la touche NAV de l'A320 ne met pas. Attendu : un trait plein quand l'avion suit la route. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : lire le mode latéral du FMGC. Guide à relire : `a320`.
+- Au même endroit, à trancher : la page DOOR au poste et la page APU au démarrage ne s'ouvrent pas seules (`src/a320/du/sd.ts`, `pageFor`), au contraire du vrai avion ; lu dans le code.
+
+### Endurance : la boîte RELATIVITÉ disparaît dès qu'un vaisseau est amarré (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : HUD d'espace près de Gargantua ; `src/ui/hud/declutter.ts:58` et `:69` : « amarré » y vaut « en train de s'amarrer ».
+- **Vu** : avec le Ranger au port, donc presque toujours, l'Endurance perd la boîte RELATIVITÉ, l'horizon, le cap et la trajectoire. Attendu : l'affichage normal une fois l'amarrage fini. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : ne garder ce tri que pendant l'approche du port. Guide à relire : `endurance`.
 
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
@@ -636,6 +712,70 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Constat d'origine** : `switchVessel` refuse le F-35 du côté de Gargantua ; le défi plaçait l'appareil piloté près de la Terre, puis le F-35
   était aligné sur une piste et le défi perdu. Un défi, un combat, une figure, une leçon, une mission ou un match refuse désormais avant de
   toucher au vol en cours, et dit pourquoi. Traverser d'abord reste au joueur.
+
+## ~~L'écran de notre perte couvrait la vue de l'autre joueur suivi~~ (relevé le 29 décembre 2026, e2e `net-cockpit`, kerr-mini) — corrigé le jour même (`fix/carte-en-suivant`)
+
+- **Vu** : « CRAFT LOST, The tail struck the ground » par-dessus le poste du F-35 suivi, le test vert.
+- **Cause** : l'écran d'une perte survenue seul restait quand on entrait dans une salle puis suivait quelqu'un.
+- **Correctif** : `src/game/ownloss.ts` l'écarte pendant le suivi et le rend au retour, sur notre appareil tel qu'il s'est perdu (RHELI-8).
+- **Reste ouvert** : ce qui avait fait tomber l'hélicoptère ce jour-là n'est pas établi (vu une fois, non reproduit en deux passages) ;
+  `net-cockpit` note désormais chaque perte avec son lieu.
+
+## Suivre un autre joueur peut laisser une copie de son appareil dans notre partie (relevé le 29 décembre 2026, e2e `net-cockpit`, ce Mac)
+
+- **Vu** : la cabine d'un appareil suivi plus tôt à travers le poste du F-35 suivi au même endroit ([copie-appareil-suivi.jpg](progress/reseau-appareils/copie-appareil-suivi.jpg)) ;
+  au retour, « Contact with the A320 ».
+- **Cause lue dans le code** : suivre un A320 fait de notre appareil un A320 ; en changer ensuite laisse cet A320 en place, comme si c'était le nôtre
+  (`src/controller/fleet.ts` `switchVessel`). Le nôtre de la même sorte, s'il était garé ailleurs, est pris à sa place.
+- **Corrigé seulement** quand notre appareil s'était perdu avant (`src/game/ownloss.ts`) ; le cas général va avec l'appareil tenu.
+
+## En cessant de suivre un appareil posé, un faux compte rendu d'atterrissage (relevé le 29 décembre 2026, e2e `net-cockpit`, kerr-mini)
+
+- **Vu** : « Touchdown on Earth », puis « FLIGHT REPORT, Landing, A 20,0 / 20, 1 s de vol », alors que nous n'avons rien posé
+  ([carte-en-suivant.jpg](progress/reseau-appareils/carte-en-suivant.jpg), 3ᵉ image).
+- **Cause supposée** : l'appareil suivi est volé une image par nous avant que le nôtre soit rendu, et touche le sol. À traiter avec l'appareil tenu.
+
+## Le bilan d'une mission ou de l'instructeur reste sur la vue de l'autre joueur suivi (supposé : lu dans le code, le 29 décembre 2026)
+
+- Ces deux fenêtres (`mission-debrief`, `instructor-debrief`), ouvertes avant de suivre quelqu'un, ne se ferment que par le joueur. La roue qui propose de
+  reprendre un équipier après une éjection peut aussi s'ouvrir pendant le suivi (`src/main.ts` `onEjectLanded`). Le compte rendu de vol, lui,
+  s'efface ; la fin d'un match concerne toute la salle.
+
+## Dans le poste d'un autre joueur, les interrupteurs et les aiguilles ne sont pas les siens (relevé le 28 décembre 2026, e2e `net-cockpit`, ce Mac)
+
+- Les écrans disent « NON REÇU » ; les interrupteurs, les manettes et les aiguilles à l'ancienne (EC130 surtout) restent aux positions du nôtre ou
+  d'origine, sans le dire. La salle ne transmet pas ces positions.
+- **À faire** : les transmettre (plus de trafic), ou montrer clairement qu'elles ne sont pas reçues.
+
+## Un secours en hélicoptère se vole seul : pas de secours à deux équipages (manque relevé le 28 décembre 2026)
+
+- Les autres joueurs voient le secours, la victime et la fumée, mais un seul équipage le mène ; aucun rôle pour un second hélicoptère
+  ([PLAN-RESEAU-APPAREILS](PLAN-RESEAU-APPAREILS.md), « Coop et missions ensemble »).
+
+## Une sonde `zz-*` envoyée au mini n'y arrive jamais, et on ne l'apprend qu'à son tour (relevé le 29 décembre 2026, job `20261229-011605-zz-carte`)
+
+- **Vu** : l'essai a attendu 16 minutes, puis s'est arrêté aussitôt : « no e2e file matches "tests/e2e/zz-carte.e2e.test.ts" ».
+- **Cause** : les sondes `tests/e2e/zz-*` sont dans `.gitignore`, et `scripts/remote.ts` n'envoie que ce que `git ls-files --exclude-standard` donne.
+- **À faire** : `bun run e2e --remote` refuse tout de suite un fichier ignoré, en le nommant. En attendant : une sonde se joue ici
+  ([E2E.md](E2E.md)).
+
+## Notre appareil laissé en vol pour suivre un autre joueur : personne ne le pilote (relevé le 29 décembre 2026, ce Mac)
+
+- **Réglé le 29 décembre (`fix/appareil-laisse`)** : il ne s'éloigne plus de la Terre. Un appareil laissé en l'air reste à sa place au-dessus du
+  sol, tel qu'il était, et repart à sa vitesse quand on le reprend (`src/fleet.ts` `heldOver`, `tests/fleet-held.test.ts`). Vrai aussi sur la
+  Lune, où il partait à 300 km en dix minutes. Une orbite continue comme avant.
+- **Décidé par Sam le 29 décembre 2026** : pendant qu'on suit un autre joueur, notre appareil est tenu par son pilote automatique ; il continue de
+  voler, les autres le voient, et on le reprend là où il est arrivé (`feat/appareil-tenu`). Ce qui suit est le relevé d'origine.
+
+- **Vu dans le jeu** (page à deux joueurs, essai non gardé) : notre F-35 vole à 1 500 m, à 200 m/s, cap à l'est, au large des calanques. On suit
+  l'A320 d'un autre une trentaine de secondes, on arrête, on reprend le F-35 : il est à 45,98° N, 17,91° E, à un millier de kilomètres de là.
+- **Mesuré sans navigateur** : un F-35 laissé en l'air à 1 500 m est 34 km sous la mer 5 s plus tard, 68 km après 10 s.
+- **Cause lue dans le code** : suivre un appareil d'une autre sorte change d'appareil, et le nôtre part en roue libre (`fleet.setFree`). Si bas dans
+  l'air, sa trajectoire n'est pas jugée plausible : `Fleet.coast` (`src/fleet.ts`) rend la place où il a été laissé, fixe par rapport au
+  Soleil, et la Terre s'en éloigne à quelque 25 km/s. Tout changement d'appareil en vol passe par là, pas seulement le suivi.
+- **De même sorte que le nôtre** (non mesuré, lu) : rien n'est gardé de notre place ; en arrêtant de suivre, on vole à la sienne. D'une autre sorte,
+  on reste aussi dans un appareil de sa sorte, à sa place, sans pilote automatique.
+
 
 ## ~~En suivant l'appareil d'un autre au ras de la mer, des plaques noires et blanches sur l'eau~~ (relevé le 28 décembre 2026, e2e `net-follow`, ce Mac) — cause trouvée et corrigée le jour même (`fix/mer-suivi`)
 

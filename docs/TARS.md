@@ -81,7 +81,7 @@ Ses répliques sont lues sur l'état du vol, pas sur le texte (traduit) de ses m
 - le décollage, une bonne orbite, l'évasion ;
 - la poussée de désorbitation ;
 - la tour en finale : la piste, le vent en nœuds, autorisé à atterrir ;
-- l'arrêt des roues, avec un mot selon la note du posé ;
+- l'arrêt des roues, avec un mot selon la note du posé (« Bien reçu, vous êtes posés » pour qui se pose sur ses moteurs) ;
 - l'amarrage, la séparation, l'appareil perdu.
 
 Ce qui encadre ces répliques :
