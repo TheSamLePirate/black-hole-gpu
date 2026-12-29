@@ -136,7 +136,7 @@ export const HINTS = {
     [key("KeyF", "F"), { fr: "mode : Angle · Horizon · Acro", en: "mode: Angle · Horizon · Acro" }],
     [
       `⇧${key("KeyX", "X")}`,
-      { fr: "reposer au départ, batterie neuve (en vol : deux fois)", en: "set down at its start, a fresh pack (in flight: twice)" },
+      { fr: "reposer au départ, batterie neuve (en vol : deux fois)", en: "set down again at its start, a fresh pack (in flight: twice)" },
     ],
     ["V", { fr: "vue : FPV · poursuite · autour…", en: "view: FPV · chase · around…" }],
     [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
@@ -148,7 +148,7 @@ export const HINTS = {
     ["⇞ · ⇟", { fr: "nacelle : relever · baisser", en: "gimbal: up · down" }],
     [
       `⇧${key("KeyX", "X")}`,
-      { fr: "reposer au départ, batterie neuve (en vol : deux fois)", en: "set down at its start, a fresh pack (in flight: twice)" },
+      { fr: "reposer au départ, batterie neuve (en vol : deux fois)", en: "set down again at its start, a fresh pack (in flight: twice)" },
     ],
     ["V", { fr: "vue : caméra · poursuite · autour…", en: "view: camera · chase · around…" }],
     [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
