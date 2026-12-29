@@ -6,7 +6,7 @@
 
 import { HoleRenderer } from "./hole";
 import { drawOrb, type OrbState } from "./orb";
-import { holePose, type IntroVersion, lean, travelling } from "./path";
+import { holePose, type IntroVersion, lean, pace, travelling } from "./path";
 
 type Canvas2D = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 type AnyCanvas = OffscreenCanvas | HTMLCanvasElement;
@@ -175,6 +175,14 @@ export class IntroPainter {
   private lookTo = { x: 0, y: 0 };
   private looked = { x: 0, y: 0 };
 
+  /** Someone is there (a move, a key): its time runs again. */
+  wake() {
+    this.wokenAt = performance.now();
+  }
+  private wokenAt = performance.now();
+  /** the time it stood still [s]: taken off its clock, so it goes on from where it stopped */
+  private stood = 0;
+
   /** Hidden by a page over it (nothing drawn), or seen again. */
   rest(on: boolean) {
     this.resting = on;
@@ -212,7 +220,10 @@ export class IntroPainter {
   /** One frame at `now` [ms, this scope's performance clock]. */
   frame(now: number) {
     const at = performance.timeOrigin + now;
-    const t = this.clock.at(at);
+    // (nobody there: its time slows to a stop, and the GPU rests — never while the sequence plays or the title takes it over)
+    const run = pace((now - Math.max(this.wokenAt, (this.dockAt ?? at) - performance.timeOrigin)) / 1000);
+    this.stood += (1 - run) * Math.min(Math.max(now - this.lastFrame, 0) / 1000, 0.1);
+    const t = this.clock.at(at) - this.stood;
     const dock = this.dockAt === null ? null : Math.max(0, (at - this.dockAt) / 1000);
     const { width: w, height: h } = this.o.bg;
     // (the lean: towards the pointer, softly — at the screen's rate while it moves)
@@ -223,7 +234,7 @@ export class IntroPainter {
     this.looked.y += (this.lookTo.y - this.looked.y) * k;
     const leaning = Math.abs(this.lookTo.x - this.looked.x) + Math.abs(this.lookTo.y - this.looked.y) > 0.02;
     const every = leaning || travelling(t, this.o.version, dock) ? 0 : 1000 / REST_FPS - 2;
-    if (!this.resting && now - this.lastBg >= every) {
+    if (!this.resting && (run > 0 || this.lastBg < 0) && now - this.lastBg >= every) {
       this.lastBg = now;
       if (this.hole && this.gl) {
         const gl = this.gl;

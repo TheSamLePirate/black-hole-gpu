@@ -39,7 +39,7 @@ les sons, mesurer le coût en images par seconde.
 
 **Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Les défauts qu'ils ont montrés se corrigent par lots : vingt déjà réglés dans l'espace et sur le F-35, dont le Lander posé pour de vrai au sol et le plan vers la Lune qui arrive à 100 km avec tous les moteurs du jeu, volé jusqu'à l'orbite lunaire avec l'Endurance, un départ trop cher étant refusé avec sa raison ; puis l'interface française : l'ordinateur de vol, le plan de mission et les noms d'astres sont traduits, et une garde voit toute phrase anglaise affichée ; TARS dit le carburant en kilogrammes. Cinquante et une entrées de plus : hélicoptères, navette, A320, drones, console Crew ; la campagne spatiale finissable jusqu'au bout pour ses chapitres 1, 4, 5, 6 et 7 avec les deux moteurs. Reste : les défauts d'image, les chapitres 2 et 3, l'ISS et les secours à voler en entier, puis reprendre les phrases et les images des guides.
 
-**L'avant-jeu (29 déc., `feat/avant-jeu-aaa`)** — Intro, titre, pages, chargement et écran d'échec refaits autour d'un vrai trou noir relativiste ; une image du jeu par mission et par lieu ; première image pas retardée (kerr-mini), et le traceur au repos sous le titre. Reste : Safari, iPad, Windows, un vrai téléphone ([PLAN-AVANT-JEU-AAA](docs/PLAN-AVANT-JEU-AAA.md)).
+**L'avant-jeu (29 déc., `feat/avant-jeu-aaa`)** — Intro, titre, pages, chargement et écran d'échec refaits autour d'un vrai trou noir relativiste ; une image du jeu par mission et par lieu ; première image pas retardée (kerr-mini) ; le GPU au repos quand personne n'est devant le titre. Reste : Safari, iPad, Windows, un vrai téléphone ([PLAN-AVANT-JEU-AAA](docs/PLAN-AVANT-JEU-AAA.md)).
 
 **Pupitre Circuit Playground (29 déc., cinq lots)** — la petite carte USB de Sam porte un programme du jeu, le lot 1 essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode, vingt-trois événements, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md)). En option, éteints par défaut : penchée, un doigt sur A7, elle est un manche ; et ses quelques sons. Amarrage, combat, sauvetage et marche joués avec la carte simulée. Reste : ces pages, le manche et les sons sur la vraie carte ; son coût sur machine calme.
 
@@ -24458,9 +24458,24 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   marcher, des films pour les vaisseaux, une image du jeu pour chaque mission, leçon, défi et aéroport ; écran de chargement et écran d'échec
   refaits ; téléphone et écran large mis en page.
 - **Le traceur ne dessine plus sous le titre** : 2 images par seconde au lieu de 60 (`titleCovers`, `src/main.ts`).
+  *(Corrigé le 29 déc., lot 2 : « 60 » n'était pas mesuré ; l'ancienne scène, une fois affinée, ne se redessinait plus. Voir l'entrée de 2026-12-29 07:52.)*
 - **Mesuré** (kerr-mini, 3 démarrages) : titre 461 → 456 ms à froid, première image 1 887 → 1 907 ms ; le trou noir coûte 3,1 ms de GPU par image, 30 fois
   par seconde. [Planche avant/après](docs/progress/avant-jeu/avant-apres.jpg).
 - **Preuves** : `tests/intro-hole.test.ts` (déviation d'Einstein, rayon critique, caméra sans saut), `title-globe`, `title-far` ; e2e `intro`, `title`,
   `title-plane`, `title-ship`, `title-foot`, `title-drone`, `title-more`, `entry`, `pause`, `pad`, `a11y`, `gpu-help`.
 - **Limites** : Safari, iPad, Windows et vrai téléphone pas essayés ; chaleur du titre non mesurée. Deux défauts d'image du jeu trouvés en route et
   inscrits à [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+
+### 2026-12-29 07:52 UTC — L'avant-jeu, lot 2 : réglages et pause sur grand écran, le GPU au repos (`feat/avant-jeu-aaa`)
+
+- **Contribution à la destination** (§19 ; §8, tenue thermique) : les menus se lisent sur un grand écran, et un titre laissé ouvert ne chauffe plus.
+- **Mesuré, et contraire à ce que j'avais écrit** (kerr-mini, GPU médian, titre ouvert) : avant le lot 1, 0,1 W ; avec le trou noir animé, 0,8 W. L'ancienne
+  scène, une fois affinée, ne se redessinait plus.
+- **Réalisé** : après 40 s sans un geste, le trou noir ralentit et s'arrête, le traceur caché passe à une image toutes les 5 s : 0,1 W mesuré à 75 s
+  ([path.ts](src/intro/path.ts) `pace`). Réglages et pause à l'échelle de l'écran. Un pointeur immobile ne choisit plus une ligne à l'ouverture
+  d'une page ([hover.ts](src/ui/menu/hover.ts)). En drone et Caméra libre en haute définition.
+- **E2e rouges avant l'avant-jeu, réparés** : `settings`, `menu-ahead`, `gpu-startup`, `pad`, `title-foot` ; un seul défaut était dans le jeu, le pointeur.
+- **Preuves** : `tests/menu-hover.test.ts`, `intro-hole` ; e2e `title`, `title-plane`, `title-ship`, `title-foot`, `title-drone`, `title-more`, `intro`,
+  `settings` (les deux Macs), `ui-walk`, `settings-parity`, `heli-rescue`, `menus-campaign`. En ligne, dans Chrome : le film du Ranger et l'image d'une
+  mission arrivent de samlepirate.org, aucune erreur.
+- **Limites** : Safari, iPad, Windows et vrai téléphone pas essayés.

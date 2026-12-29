@@ -364,6 +364,8 @@ export function globe(): Globe {
     raf = 0;
     if (dead || !el.isConnected || !world) return;
     raf = requestAnimationFrame(tick);
+    // (turned to its place: 30 images a second are enough for its slow sway)
+    if (gfx && !drag && now - last < 30 && self.state.settled) return;
     measure();
     if (!gfx) {
       const g = ask();

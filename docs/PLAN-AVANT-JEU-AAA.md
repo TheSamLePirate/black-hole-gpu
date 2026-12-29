@@ -33,6 +33,8 @@ les pages avant jeu ; AAA, tout ce qui peut améliorer la qualité sans comprome
   la caméra posée ; rien quand une page le couvre, ses images intermédiaires rendues.
 - **Le même trou noir reste derrière le titre** jusqu'au lancement. Le traceur, caché dessous, ne dessine plus que 2 images par seconde
   (`titleCovers`, `src/main.ts`) : assez pour que les compilations et les tuiles avancent.
+- **Personne devant l'écran** : après 40 s sans un geste, le temps du trou noir ralentit puis s'arrête (`pace`, `path.ts`), et le traceur passe à une
+  image toutes les 5 s. Un geste, et tout repart de là.
 
 C'est un trou noir sans rotation, dessiné pour l'intro ; celui du jeu (Kerr) garde son traceur.
 
@@ -71,6 +73,13 @@ ligne, l'image déjà présente reste. En local, rien n'est jamais demandé au s
 Films, globes et scènes sont sous Git LFS. Rien de tout cela n'est dans le précache du Service Worker : une image se télécharge quand on la
 regarde.
 
+### AJ4 — Le lot 2 : réglages, pause, repos
+
+- Les réglages et la pause suivent la même unité `--r` : lisibles en 2560 × 1440.
+- [hover.ts](../src/ui/menu/hover.ts) : une page ouverte sous un pointeur immobile n'affiche plus une autre ligne que celle du focus.
+- En drone et Caméra libre : images refaites en 2560 × 1440. À pied garde celle d'octobre, mieux cadrée que la nouvelle.
+- Essayé et écarté : une image par drone. Vus de près au sol, leurs modèles sont trop géométriques ; l'image au crépuscule reste pour les six.
+
 ## Décisions prises en route, que Sam peut changer
 
 - **Derrière le titre du démarrage, le trou noir de l'intro et non plus la partie sauvée.** Le plan d'octobre proposait la scène vivante. La partie
@@ -85,10 +94,14 @@ regarde.
 | titre utilisable, à froid / à chaud (médiane de 3, `boot-time`) | kerr-mini | 461 / 120 ms | 456 / 100 ms |
 | première image, à froid / à chaud | kerr-mini | 1 887 / 454 ms | 1 907 / 445 ms |
 | chargé avant le titre, sans compression | M1 Max | 12,85 Mo | 12,83 Mo |
-| images de la scène dessinées en 3 s sous le titre (`title`) | les deux | non mesuré (plafonné à 60/s) | 6 |
+| images de la scène dessinées en 3 s sous le titre (`title`) | les deux | non mesuré | 6 |
+| GPU, titre ouvert, quelqu'un devant / personne depuis 75 s (médiane) | kerr-mini | 0,1 / 0,1 W | 0,8 / 0,1 W |
 | GPU d'une image du trou noir (`intro`) | M1 Max / kerr-mini | — | 1,2 à 1,6 ms / 3,1 ms |
 
-Non mesuré : la consommation et la chaleur du titre, Safari, l'iPad, un PC Windows, un vrai téléphone (les tailles d'écran sont simulées).
-Les e2e `settings` (2 tests), `gpu-startup` (1) et `menu-ahead` (1) échouent aussi sur `89fb21c96`.
+**Le titre animé coûte plus qu'avant** : l'ancienne scène, une fois affinée, ne se redessinait plus ; le trou noir bouge. C'est 0,8 W sur kerr-mini tant que
+quelqu'un est là.
+
+Non mesuré : la chaleur sur la durée, Safari, l'iPad, un PC Windows, un vrai téléphone (les tailles d'écran sont simulées).
+Les e2e `settings` (2 tests), `gpu-startup` (1) et `menu-ahead` (1) échouaient déjà sur `89fb21c96` : réparés au lot 2 (trois fois le test, une fois le jeu).
 
 ![Avant et après](progress/avant-jeu/avant-apres.jpg)

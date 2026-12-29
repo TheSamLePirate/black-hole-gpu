@@ -13,6 +13,7 @@ import { loading, type Stage } from "../loading";
 import { store } from "../util/storage";
 import { drawOrb, type OrbState, orbStateFor } from "./orb";
 import { IntroPainter } from "./painter";
+import { IDLE_S } from "./path";
 import type { IntroMessage } from "./worker";
 
 /** the sequence's lengths [ms] (intro.css and path.ts keep the same clock: the full one's last move ends at 6.3 s, the short one's
@@ -26,6 +27,9 @@ const ORB_PX = 44;
 /** the mark kept once the full intro was seen, and the build it was seen in */
 const SEEN = "kerr.intro.seen";
 const SEEN_BUILD = "kerr.intro.build";
+
+/** what says the player is there, on the title */
+const WAKES = ["pointermove", "pointerdown", "keydown", "wheel", "focusin"] as const;
 
 const fmtMB = (b: number) => (b / 1048576).toFixed(b < 10 * 1048576 ? 1 : 0);
 
@@ -154,6 +158,19 @@ export class Intro {
     setTimeout(end, 750);
   }
 
+  /** someone is there: said twice a second at most (nobody for IDLE_S: the picture stops, the GPU rests — src/intro/path.ts) */
+  private wokenAt = 0;
+  /** behind the title, nobody there: its picture stopped (or stopping) */
+  get idle() {
+    return this.kept !== null && performance.now() - this.wokenAt > IDLE_S * 1000;
+  }
+  private onWake = () => {
+    const now = performance.now();
+    if (now - this.wokenAt < 500) return;
+    this.wokenAt = now;
+    this.tell({ type: "wake" });
+  };
+
   /** the pointer over the title: the camera leans towards it (a finger's touch: no) */
   private onLook = (e: PointerEvent) => {
     if (e.pointerType === "touch") return;
@@ -173,12 +190,14 @@ export class Intro {
       else if (m.type === "skip") this.painter.skip();
       else if (m.type === "dock") this.painter.dock();
       else if (m.type === "look") this.painter.look(m.x, m.y);
+      else if (m.type === "wake") this.painter.wake();
       else if (m.type === "rest") this.painter.rest(m.on);
     }
   }
 
   private endPainter() {
     removeEventListener("resize", this.onResize);
+    for (const type of WAKES) removeEventListener(type, this.onWake, { capture: true });
     this.worker?.postMessage({ type: "stop" } satisfies IntroMessage);
     this.worker = null;
     this.painter?.stop();
@@ -441,6 +460,8 @@ export class Intro {
       this.bg.className = "tt-sky";
       host.prepend(this.bg);
       addEventListener("pointermove", this.onLook, { passive: true });
+      this.wokenAt = performance.now();
+      for (const type of WAKES) addEventListener(type, this.onWake, { capture: true, passive: true });
       this.root.classList.add("bare");
     }
     this.root.classList.add("done");

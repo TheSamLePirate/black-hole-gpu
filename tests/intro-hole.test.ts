@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { B_CRIT, bendTable, betaOf, cameraPhase, columnOf, NB, NV, ray } from "../src/intro/geodesic-table";
 import { SequenceClock } from "../src/intro/painter";
-import { type HolePose, holePose, lean, titlePose, travelling } from "../src/intro/path";
+import { type HolePose, holePose, IDLE_S, lean, pace, SLOW_S, titlePose, travelling } from "../src/intro/path";
 
 // The intro's black hole (docs/PLAN-AVANT-JEU-AAA.md): its light paths against what general relativity says of them, its camera's path
 // (no jump, whatever the moment the title takes it over), its clock when the player passes the sequence.
@@ -105,4 +105,12 @@ test("the pointer leans the camera a little, never far; none in the middle", () 
     [-1, -1],
   ] as const)
     expect(far(lean(p, x, y), p)).toBeLessThan(0.2);
+});
+
+test("nobody there: its time slows to a stop and stays there; a move, and it runs again", () => {
+  expect(pace(0)).toBe(1);
+  expect(pace(IDLE_S)).toBe(1);
+  expect(pace(IDLE_S + SLOW_S / 2)).toBeCloseTo(0.5, 5);
+  expect(pace(IDLE_S + SLOW_S)).toBe(0);
+  expect(pace(3600)).toBe(0);
 });

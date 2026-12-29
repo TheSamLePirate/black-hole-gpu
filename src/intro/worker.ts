@@ -16,6 +16,8 @@ export type IntroMessage =
   | { type: "dock" }
   /** the pointer over the title, −1…1 from its middle: the camera leans that way, a little */
   | { type: "look"; x: number; y: number }
+  /** the player moved: the picture, stopped when nobody is there, goes on */
+  | { type: "wake" }
   | { type: "rest"; on: boolean }
   /** its figures asked (__bh.intro(): the tests) */
   | { type: "stats" }
@@ -34,6 +36,7 @@ self.onmessage = (e: MessageEvent<IntroMessage>) => {
   else if (m.type === "skip") painter?.skip();
   else if (m.type === "dock") painter?.dock();
   else if (m.type === "look") painter?.look(m.x, m.y);
+  else if (m.type === "wake") painter?.wake();
   else if (m.type === "rest") painter?.rest(m.on);
   else if (m.type === "stats") (self as unknown as Worker).postMessage({ type: "stats", gpuMs: painter?.gpuMs ?? 0 });
   else if (m.type === "sky") {
