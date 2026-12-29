@@ -3,6 +3,22 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Relevés en faisant la mer de près (29 décembre 2026, branche `feat/mer-aaa`, M1 Max)
+
+### En-Vau : le fond casse net, en ligne droite, à l'entrée de la calanque
+
+- **Où** : `NEAR_SPOT=envau NEAR_VIEWS=above bun run e2e near-sea`. **Vu** : un haut-fond sableux battu par la houle, bordé d'une arête droite côté large.
+- **Preuve** : une vue. **Cause** : non cherchée ; supposée : la côte la plus proche change d'une cellule à l'autre (roche, sable) dans `near-coast.ts`.
+
+### Les fonds près des côtes sont devinés
+
+- **Mesuré** (EMODnet, `depth_sample`) : 15,6 m d'eau à 200 m de la plage de Cavalière ; notre profil de sable en met 4 à 5. Notre bathymétrie mondiale donne
+  1,5 à 3,8 m jusqu'à 900 m de l'Almanarre. **Piste** : EMODnet ou Litto3D (SHOM), préparés hors du jeu.
+
+### Des rochers bas de moins de 4 m manquent ou s'arrondissent
+
+- **Cause** (lue) : la côte est lue sur des cellules de 4 m ; une cellule est à terre si cinq des neuf voisines le sont.
+
 ## Relevés en faisant les images du titre (29 décembre 2026)
 
 ### Au large de Porto (Corse) : des rectangles couleur sable posés sur la mer (relevé le 29 décembre 2026, `feat/avant-jeu-aaa`, M1 Max)

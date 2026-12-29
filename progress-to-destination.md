@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 08:10 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 15:29 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -36,6 +36,8 @@ même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et l
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Suivre un joueur au sol depuis l'orbite montre la scène tout de suite (0 ms de noir sur trois coupes, kerr-mini) ; reste un relief grossier 1 à 2 s au premier passage. Ouverts au registre : les dégâts en combat libre pendant un suivi, les interrupteurs du poste d'un autre. Pendant qu'on suit un joueur, notre appareil vole sous son pilote automatique, vu des autres et gardé du relief ; ⇧K le reprend là où il est, ⌫ coupe tout ; la salle continue d'entendre notre appareil (sa sorte, ses équipiers, sa mission) et nos bilans attendent le retour ; l'éjection, les missions et la console de Crew continuent aussi (e2e 8/8 sur kerr-mini, H145, drone posé et Ranger vus en jeu ; 0,98 ms par image en moyenne, 1,4 au pire). Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde. Ordinateur de vol : il prévient avant le départ quand le voyage dépasse la batterie, l'oxygène ou les épurateurs du vaisseau ; à bord d'un aéronef il est fermé, avec sa raison. Outils du jeu : fenêtre en français ; 34 phrases anglaises restent au cliquet.
+
+**La mer de près (29 déc., branche `feat/mer-aaa`, pas sur `main`)** — Au bord de l'eau, une vraie mer : rouleaux sur la barre, écume, sable mouillé, roches battues, fond et herbiers à travers l'eau, vue sous l'eau ; on y entre à pied jusqu'à la taille, et un rotor la blanchit. Coût sur M1 Max : +8 à +11 ms par image, au-dessus des 6 visés ; kerr-mini non mesuré. Attend l'accord de Sam : l'eau tourne avec Three.js hébergé pour cette seule passe ([PLAN-MER-PROCHE-AAA](docs/PLAN-MER-PROCHE-AAA.md)).
 
 **Relief et croisière (29 déc.)** — En montagne, un relevé précis arrivé à côté d'une tuile encore mondiale lui est raccordé : plus de murs sur la Mer de Glace (`src/system/tile-seams.ts`) ; pire image et durée de chargement inchangées au bruit près sur kerr-mini, 5 à 33 % d'octets envoyés en plus ; M1 Max non mesuré. Vol à forte accélération : le vol, la flotte, la carte et les plans partagent la même croisière (`src/system/cruise.ts`), 371 km d'écart au lieu de 58 924 vers Saturne à deux jours par image.
 
@@ -385,6 +387,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-29 15:29 UTC — La mer de près : l'eau d'Overclock.js dans le jeu (branche `feat/mer-aaa`)
+
+- Contribution à la destination : expérience complète (§19), eau et rivages (§7) ; la vue à pied passe en raster au bord de la mer (Sam, 29 déc. : à terme, plus aucune vue à pied tracée).
+- Réalisé : `src/sea/near-sea.ts`, `near-coast.ts`, `near/`, `near-sea.wgsl`, `vendor/overclock` (MIT, `e2c84df`), réglage `nearSea`, marcheur dans l'eau, sillages, souffle des rotors ; notre mer n'est plus ombrée dessous ; profileur sans chevauchements (`busyMs`, `own`).
+- Preuves : 12 tests de décision et 7 de côte ; e2e `near-sea` (Almanarre, cap Nègre du Lavandou et de Six-Fours, Cavalière, Sugiton, En-Vau) : aucune erreur GPU, eau sous 8 m. Mesuré sur M1 Max chaud, à 900 × 506 internes : +7,8 à +10,8 ms.
+- Limites / transitions restantes : **Three.js est hébergé pour cette passe**, écart à §18.7 à confirmer par Sam avant `main` ; cible de +6 ms manquée ; coût non remesuré après les lots roche et herbiers ; kerr-mini, iPad, Windows non essayés ; marée, son, flotteurs absents ; profondeurs devinées.
+- Suite : décision de Sam, coût, vrais fonds (EMODnet ou Litto3D).
 
 ### 2026-12-29 04:13 UTC — Les cinq autres guides ouverts : A320, drones, Ranger, Lander, Endurance (§19)
 

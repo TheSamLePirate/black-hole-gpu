@@ -1,6 +1,6 @@
 # PLAN-MER-PROCHE-AAA — la mer d'Overclock.js près du rivage, au-dessus et sous l'eau
 
-**État (29 décembre 2026)** : ouvert à la demande de Sam (« beaucoup mieux que la mer du jeu », « tous les effets, vue sous l'eau »,
+**État (29 décembre 2026)** : la mer est dans le jeu, sur la branche ; reste l'accord de Sam, le coût et de vrais fonds (§5). Ouvert à la demande de Sam (« beaucoup mieux que la mer du jeu », « tous les effets, vue sous l'eau »,
 « qualité et performance »). Branche `feat/mer-aaa`, worktree `black-hole-gpu-mer`. Travail et mesures **sur le M1 Max seulement**
 (kerr-mini est pris par une autre session). Rien n'est poussé sur `main` sans l'accord de Sam. Mode normal.
 
@@ -38,13 +38,39 @@ la mer proche dessine. Budget visé : **+6 ms au plus** au bord de l'eau en qual
 
 | Lot | Contenu | État |
 |---|---|---|
-| MP0 | Vendorisation, module `/near-sea/`, Three sur notre device | en cours |
-| MP1 | Entrée et sortie de la scène, caméra, lumière et exposition du jeu | à faire |
-| MP2 | Fond et plage : trait de côte, profondeur, sable, raccord au relief | à faire |
-| MP3 | Houle, vent et marée du jeu ; fondu avec la mer lointaine | à faire |
-| MP4 | Sous l'eau : caméra, finition, ligne d'eau, son | à faire |
-| MP5 | Appareils et marcheur dans l'eau : sillage, souffle, flotteurs | à faire |
-| MP6 | Performance : mesure par passe, paliers, ce que notre mer ne dessine plus | à faire |
-| MP7 | Réglage, `__bh`, TARS, preuves, e2e, docs, planche | à faire |
+| MP0 | Vendorisation, module `/near-sea/`, Three sur notre device | fait |
+| MP1 | Entrée et sortie de la scène, caméra, lumière et exposition du jeu | fait |
+| MP2 | Fond et plage : trait de côte, profondeur, sable, roche, herbiers, raccord au relief | fait ; profondeur estimée par un profil, pas relevée |
+| MP3 | Houle et vent du jeu ; fondu avec la mer lointaine (700 à 1 500 m) | fait ; **marée non branchée** (niveau 0) |
+| MP4 | Sous l'eau : caméra, finition, ligne d'eau | fait ; **pas de son** |
+| MP5 | Marcheur (il entre dans l'eau jusqu'à la taille), sillages des navires, souffle des rotors et des jets | fait ; flotteurs et ditching non branchés |
+| MP6 | Performance : profileur juste, mer du jeu non ombrée dessous | **cible manquée** : +8 à +11 ms au lieu de +6 |
+| MP7 | Réglage « La mer de près », tests, preuves, e2e, docs | fait ; mutation et explorateur dédiés non écrits |
 
 ## 5. Mesures et décisions
+
+**Coût** (M1 Max, 29 déc. 2026, Chrome 1600 × 900, rendu interne 900 × 506, qualité « moyenne », Mac chaud : pression thermique « Heavy » ;
+`NEAR_COST=1 bun run e2e near-sea`, temps GPU occupé par image, chevauchements comptés une fois, moyenne de deux allers-retours), **avant** les
+lots roche, herbiers et eau remise au repos, non remesurés depuis :
+
+| Vue (Almanarre, houle 1,6 m, 10 s) | Sans | Avec | Écart |
+|---|---|---|---|
+| Bord de l'eau | 10,2 ms | 19,6 ms | +9,3 |
+| Le long du rivage | 10,5 | 19,7 | +9,3 |
+| Dans les rouleaux | 10,0 | 17,8 | +7,8 |
+| À 40 m de haut | 11,0 | 21,8 | +10,8 |
+| Sous l'eau | 9,8 | 18,3 | +8,4 |
+
+La première version coûtait +18 ms. Les plus lourdes : simulation 2,3–3,3, forme de l'eau 1–5 (à 40 m), visibilité 1–1,6. « Haute » : +7 à +21 ms de
+plus que « moyenne » selon la chauffe (une seule série) ; « basse » : proche de « moyenne » au bord, −2 à −3 à 40 m. kerr-mini, iPad, Windows : **non mesurés**.
+
+**Trois défauts trouvés et prouvés** : la sonde de lumière est rangée sur les axes du repère, pas de la caméra (le ciel était lu de travers, l'eau
+verte) ; l'eau en mouvement gardait ses colonnes quand le sol changeait dessous (17 m de haut, sans jamais retomber ; l'e2e borne désormais sa
+hauteur) ; le relief affiné pendant la création de l'eau était perdu (`tests/near-sea.test.ts`).
+
+**Références** : cap Nègre du Lavandou (photos de Sam et de Wikimedia Commons ; sa parole : « des rochers, avec rapidement du fond »). EMODnet donne
+20 m d'eau à 50 m du cap, 28 à 200 m, 52 à 500 m ; notre profil 15, 38. Cavalière : 15,6 m à 200 m, 29 à 500 m ; notre sable y est trop plat.
+
+**Reste, par ordre d'intérêt** : 1. l'accord de Sam sur Three.js hébergé (§2) ; 2. le coût, puis kerr-mini ; 3. de vrais fonds (EMODnet, ou Litto3D
+du SHOM) au lieu du profil ; 4. la cassure d'En-Vau (PROBLEMES) ; 5. marée, son, flotteurs ; 6. la marche tout en raster (Sam, 29 déc. : « à terme,
+elle ne devra plus être tracée du tout ») : ici elle l'est au bord de la mer seulement.

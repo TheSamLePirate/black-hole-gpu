@@ -93,7 +93,15 @@ test.skipIf(!E2E)(
       };
       const place = async ([off, h, turn, pitch]: [number, number, number, number]) => {
         const p = await offShore(off);
-        await at(p[0], p[1], h + geoid, BEACH.sea + turn, pitch);
+        // (read back, put right once: among cliffs the first reading, held over the ground, was fifteen metres off)
+        for (let k = 0; k < 2; k++) {
+          await at(p[0], p[1], h + geoid, BEACH.sea + turn, pitch);
+          const hc = await app.js<number>(
+            "(async () => { for (let i = 0; i < 8; i++) { __bh.touch(); await new Promise((r) => requestAnimationFrame(r)); } return __bh.renderer.seaSurf?.hc ?? NaN; })()",
+          );
+          if (!Number.isFinite(hc) || Math.abs(hc - h) < 0.3) break;
+          geoid += h - hc;
+        }
       };
       /** the walker put on the dry sand, then walked to so far off the shore */
       const walk = async (off: number, turn: number) => {
