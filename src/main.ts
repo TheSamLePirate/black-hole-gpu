@@ -1,5 +1,6 @@
 // (first: the loads' trace wraps fetch and Worker before any other module may use them — load/trace-boot.ts)
 import "./load/trace-boot";
+import { shipLampsOf } from "./world/shore-lights/lights";
 import { airportExperience } from "./traffic/experience";
 import { loadAirportNet } from "./game/airportfetch";
 import { AirportActivity } from "./traffic/airport-activity";
@@ -13926,6 +13927,8 @@ async function main() {
       // (the airport view's tags over its aircraft — ui/airportui.ts, PLAN-AEROPORT-AAA AAA-3)
       if (airportState())
         for (const m of viewOverlay.trafficMarks) if (!m.id.startsWith("sea:") && !m.id.startsWith("gis:")) m.tag = airportUi.tagOf(m.id);
+      // (the ships' lamps, drawn by the overlay: what the sea mirrors of them — world/shore-lights)
+      renderer.shipLamps = shipLampsOf(viewOverlay.trafficMarks);
       renderer.trafficLamps = viewOverlay.trafficMarks.flatMap((m) =>
         m.id.startsWith("sea:") || m.id.startsWith("gis:")
           ? []

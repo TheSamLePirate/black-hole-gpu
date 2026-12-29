@@ -26,7 +26,14 @@ import { padLeanNow } from "./controller/launchpad";
 import { orbiterLamps } from "./controller/orbiter";
 import { FLOOD_LUX } from "./launch/fx";
 import { shuttleRunway } from "./controller/shuttlerunway";
-import { lighthouseBeamsNow, lighthouseFrame, lighthouseGlintsNow, lighthouseStats, lighthouseTowers } from "./controller/lighthouses";
+import {
+  lighthouseBeamsNow,
+  lighthouseFrame,
+  lighthouseGlintsNow,
+  lighthouseStats,
+  lighthouseTowers,
+  shoreLightsFrame,
+} from "./controller/lighthouses";
 import { hazeSigma } from "./world/lighthouses/beams";
 import { earthView } from "./controller/netcraft";
 
@@ -142,6 +149,8 @@ export class Simulation {
     // (PH5: and their beams in the air)
     r.lighthouseBeams = lighthouseBeamsNow();
     r.lighthouseGlints = lighthouseGlintsNow();
+    // (the shore's lights on the sea by night: world/shore-lights)
+    r.shoreLights = shoreLightsFrame(vc, s, this.time);
     r.lighthouseHaze = hazeSigma(lighthouseStats.visibility);
     // (the approach lights' structures about the view — controller/approach-lights.ts — with them)
     const als = () => approachLights(vc, r.ship, r.groundStamp, performance.now());

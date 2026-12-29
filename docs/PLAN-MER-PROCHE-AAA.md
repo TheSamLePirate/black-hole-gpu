@@ -51,7 +51,7 @@ la mer proche dessine. Budget visé : **+6 ms au plus** au bord de l'eau en qual
 | MP10 | Marée : vraie, haute, basse ou sans ; estrans découverts et recouverts | fait (ci-dessous) ; coût non mesuré |
 | MP11 | Ce qui flotte : bateaux, sillages, appareils posés sur l'eau, objets | navires et sillages faits (ci-dessous) ; hydravion et objets à la dérive : à faire |
 | MP12 | Porte-avions dans la mer proche : flottaison, vague d'étrave, sillage | fait |
-| MP13 | La nuit : Lune, faisceaux des phares, feux du rivage et des navires sur l'eau | Lune et phares faits ; feux du rivage et des navires sur l'eau : à faire |
+| MP13 | La nuit : Lune, faisceaux des phares, feux du rivage et des navires sur l'eau | fait : Lune, phares, ville, navires ; avions : non |
 | MP14 | La météo : vent, pluie, brume, tempête, mêmes règles que le reste du jeu | fait ; la tempête à juger par Sam |
 
 MP10 à MP14 et les réglages : demande de Sam du 29 décembre 2026 (« en plus des marées et ce qui flotte, les phares, les bateaux, porte avions, la nuit, la meteo », « ajouter des reglages pour la mer […] peut etre dans le panneau météo »).
@@ -137,6 +137,10 @@ de 30. Vu à l'Almanarre : tempête de 6 m, mer plate. L'image de « tempête »
 - **La nuit** : chemin de Lune ; les reflets des phares suivent les vagues dessinées. Saint-Mathieu ne tournait pas : le jeu choisissait son feu fixe, de même portée que son éclat ; le feu
   tournant passe devant (19 phares au monde). La lampe et son reflet montent et redescendent avec le faisceau au lieu de s'allumer d'un coup (Sam, 29 déc.) : au plus
   2,3 % de l'éclat d'une image à l'autre, l'e2e refuse plus de 20 %.
+- **La ville et les navires sur l'eau** (demande de Sam, 29 déc., [avant et après](progress/mer-proche/ville-nuit.jpg)) : tout ce qui brille dans l'image, lampadaires, fenêtres, quais, est relevé par direction autour
+  de l'œil, puis chaque vague renvoie ce qu'elle voit de ce côté, avec la physique des phares. Aucun réglage d'intensité : les lampadaires du jeu valent 12 cd/m² sur un pixel à 3 km, à peu près
+  ce que donnerait une vraie lampe de 1 000 cd. Sur l'eau sous la ville, la lumière est multipliée par 2,8 à 4,7 selon l'essai (e2e `near-life`, vue `night`), et par rien là où rien ne brille. Les feux d'un navire comptent
+  pour ce que le règlement leur demande (94 cd en tête de mât, 12 aux côtés). Coût : 3 à 4 ms sur M1 Max chargé et chaud, à reprendre (§6, O7).
 - **Le temps** : la sonde de lumière du jeu ignorait les nuages de la météo, l'eau d'une tempête était éclairée par un beau temps. Elle les a maintenant ; la mer proche
   accorde en plus son ciel à celui qui est montré, avec le dégradé d'un ciel couvert (trois fois plus clair au zénith). Pluie sur l'eau, brume entre l'œil et l'eau.
 - **Coût** (M1 Max parti froid, « Nominal » au départ et « Heavy » à la fin, trois allers-retours, temps GPU occupé, sans → avec) : bord 10,7 → 25,2 ms, 40 m 13,0 → 27,9, sous l'eau 10,4 → 18,1.
@@ -151,3 +155,25 @@ de 30. Vu à l'Almanarre : tempête de 6 m, mer plate. L'image de « tempête »
 faits ; mieux encore : Litto3D du SHOM (1 à 5 m) sur la France, préparé et servi par nous, ce qui ôterait aussi la dépendance à EMODnet ; 4. la cassure
 d'En-Vau (à revoir depuis MP8) ; 5. ~~marée~~ faite, son, flotteurs ; 6. la marche tout en raster (Sam, 29 déc. : « à terme,
 elle ne devra plus être tracée du tout ») : ici elle l'est au bord de la mer seulement.
+
+## 6. Optimisations notées, pour plus tard
+
+Décision de Sam, 29 décembre 2026 : « on fera les optimisations plus tard, mais on note tout ». Rien ici n'est commencé. Cible : +6 ms ; mesuré : +14,5 au bord, +14,9 à 40 m,
++7,7 sous l'eau (M1 Max, 900 × 506 internes, §5). « Au plus » : le coût entier du poste au bord de l'eau, qu'aucun lot ne peut dépasser.
+
+| # | Piste | Au plus | Ce qu'on sait | Risque |
+|---|---|---|---|---|
+| O1 | Calculer l'eau moins finement que l'image, puis la remonter (forme, écume, reflet, grumeaux, dessins de Three) | 7 ms ; à trois quarts de côté, les pixels tombent à 56 %, soit 3 ms si tout suit | le niveau de qualité ne change presque rien : le coût est par pixel | écume et reflets plus doux ; bord de l'eau contre le sable ; à juger par Sam sur images |
+| O2 | La simulation : moins de pas par seconde, ou arrêtée quand son carré de 64 m n'occupe presque rien de l'image (vue à 40 m) | 2,5 ms (1,8 à 40 m, 2,8 sous l'eau) | niveau bas : 1,4 | rouleaux saccadés |
+| O3 | Le maillage du lointain (`far off`) : tuiles plus larges après 300 m | 1,9 ms | niveau bas : 1,75, donc peu de triangles en cause : à profiler | vagues découpées à l'horizon |
+| O4 | Les dessins de Three, sans nom au profileur (« drawing n ») : les nommer, puis fondre le fond et la finition | 2,6 ms | fond et lit 0,5 à 1,2 ; surface 0,8 à 1,4 ; air et finition 0,7 à 1,0 | aucun sur l'image |
+| O5 | Le jeu lui-même coûte plus cher quand cette mer est là : `earth lite (raster)` +1,5 à +2,7 ms, sa lumière +0,3 à +1,0 | 3 ms | non expliqué ; peut être un partage d'horodatages qui se chevauchent | — |
+| O6 | Ce qui ne se voit pas : caustiques et rides sans Soleil ou en eau profonde, grumeaux sans écume | 1,2 ms | 0,5 ; 0,35 ; 0,35 | à-coup au retour |
+| O7 | Un seul passage plein écran pour les reflets de nuit (`lighthouse glints`, `shore lights`), limité aux lignes sous l'horizon | 3 à 4 ms la nuit | `shore lights` : 3,0 à 3,9 ms (part propre, 1 200 × 675, Mac chargé et chaud), relevé 0,03 à 0,06 ; `lighthouse glints` non mesuré. Pistes : lignes sous l'horizon seulement, 9 cases au lieu de 13, moitié de la résolution au loin | reflets plus grossiers au loin |
+| O8 | Relever les lumières du rivage une image sur trois | 0,06 ms : sans intérêt | l'anneau est gardé d'une image à l'autre | reflet en retard d'un navire rapide |
+| O9 | La lecture du sable (0,6 ms toutes les 0,7 s) : toutes les 3 s une fois le sable connu | régularité seulement | déjà passée de 2 560 à 640 points | aucun |
+| O10 | La sonde de lumière porte les nuages de la météo : son coût par temps couvert | non mesuré | — | — |
+| O11 | Le module (≈ 849 Ko gzip), ses compilations et la première image au bord de l'eau : les faire en vol, avant le rivage | attente, pas cadence | aucune tâche longue vue à Saint-Malo ; première image non mesurée | — |
+
+**Comment mesurer** : Mac froid (`bun scripts/thermal.ts` : « Nominal »), allers-retours avec et sans à la suite, `prof.busyMs` ; jamais deux séries à des températures différentes.
+kerr-mini fait foi pour la répartition par poste : rien n'y est encore mesuré. Déjà essayé, sans gain : les niveaux de qualité, un réglage intermédiaire (cellules de 25 cm).
