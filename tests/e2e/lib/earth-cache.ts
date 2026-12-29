@@ -286,8 +286,10 @@ export async function earthCache(
     (sid ? cdp.sendTo(sid, method, params) : cdp.send(method, params)).catch(() => {});
   const enable = (sid?: string) => call(sid, "Fetch.enable", { patterns: pats });
   const offA = cdp.on("Target.attachedToTarget", (p) => {
-    const t = p.targetInfo as { type: string; url: string };
+    const t = p.targetInfo as { type: string; url: string; title?: string };
     const sid = String(p.sessionId);
+    // (the films' own: it posts each HDR10 frame to the director — automation.ts film.hdrPost —, no Earth data of its own)
+    if (`${t.url} ${t.title}`.includes("film-post")) return void call(sid, "Runtime.runIfWaitingForDebugger", {});
     sessions.set(sid, t.url.split("/").pop() || t.type);
     if (t.type === "worker") attached.set(sid, t.url);
     void (async () => {

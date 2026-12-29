@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { hdr10Frame, pqDecode, pqEncode, resample, SDR_WHITE_NITS, srgbDecodeExt, x265Hdr10Params } from "../src/hdr10";
+import { hdr10Frame, pq16, pqDecode, pqEncode, resample, SDR_WHITE_NITS, srgbDecodeExt, x265Hdr10Params } from "../src/hdr10";
 
 /** a float's half (round to nearest, normal range only — the tests' values) */
 const half = (f: number) => {
@@ -34,6 +34,15 @@ test("PQ: ST 2084's known points, its inverse", () => {
   expect(pqEncode(203)).toBeCloseTo(0.5807, 3);
   expect(pqEncode(1000)).toBeCloseTo(0.7518, 3);
   for (const n of [0.5, 10, 203, 812, 4000]) expect(pqDecode(pqEncode(n)) / n).toBeCloseTo(1, 4);
+});
+
+test("PQ by its table: within one step of 65 535 of the powers, from black to 10 000 cd/m²", () => {
+  let worst = 0;
+  for (let n = 1e-5; n < 12000; n *= 1.0007) worst = Math.max(worst, Math.abs(pq16(n) - Math.round(pqEncode(n) * 65535)));
+  expect(worst).toBeLessThanOrEqual(1);
+  expect(pq16(10000)).toBe(65535);
+  expect(pq16(0)).toBe(0);
+  expect(pq16(-1)).toBe(0);
 });
 
 test("extended sRGB: the curve continued past 1 (display.wgsl srgbEncode's inverse)", () => {

@@ -3,6 +3,22 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Relevés en tournant le film de SOHO (29 décembre 2026)
+
+### La nuit, vus de 175 km, les nuages sont des taches beiges à bords durs (relevé le 29 décembre 2026, `film/soho`, kerr-mini)
+
+- **Où** : visite de SOHO, orbite d'attente, le 2 décembre 1995 à 9 h 26 UTC, au-dessus du Pacifique ; 1080p, échelle 1.
+- **Vu** : des nappes plates et un moucheté noir à leurs bords, sans dégradé ni relief : [capture](progress/soho/defaut-nuages-nuit-2026-12-29.jpg). Attendu : des nuages
+  bleu sombre aux bords doux.
+- **Preuve** : vu à chaque passage, à l'échelle 0,5 et 1. **Cause** : non cherchée. **Piste** : l'exposition de nuit éclaircit la carte des nuages au-delà de ses nuances.
+  Le film le contourne : aucun nuage dans ces deux plans.
+
+### Aurore vue du sol : le rideau s'arrête net au milieu du ciel (relevé le 29 décembre 2026, `film/soho`, kerr-mini)
+
+- **Où** : 67,94° N, 13,13° E, 12 m, le 30 octobre 2003 à 21 h 30 UTC, `aurora: 8`, cap 210 ; bouts vers les caps 108 et 218.
+- **Vu** : [le rideau finit par un pli vertical](progress/soho/defaut-aurore-bout-2026-12-29.jpg). Attendu : il s'affine et pâlit. Même chose vu de 420 km.
+- **Preuve** : vu à plusieurs caps. **Cause** : non cherchée. Le film cadre entre les deux bouts.
+
 ## Relevés en faisant les images du titre (29 décembre 2026)
 
 ### Au large de Porto (Corse) : des rectangles couleur sable posés sur la mer (relevé le 29 décembre 2026, `feat/avant-jeu-aaa`, M1 Max)
