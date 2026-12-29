@@ -348,6 +348,19 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Preuve** : vu sur une capture du jeu (`flotteurs`, guide H145). **Cause** : non cherchée ; supposée : deux données de profondeur qui se touchent sans raccord, ou un fond clair vu sous une eau trop mince. Voir aussi les entrées sur la bathymétrie dans ce fichier.
 - **Piste** : lire la profondeur de part et d'autre du bord. Guide à relire : `h145` (image reprise plus au large).
 
+### Le Lander posé flotte à 6 m du sol (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : tout atterrissage du Lander ; `src/gear.ts`, `GEARS.lander` : `height: 6`, quatre appuis à y = −6,15.
+- **Vu** : sur la Lune, posé (« POSÉ », 0,0 m), le vaisseau reste en l'air, son ombre loin dessous ; très net à pied à côté de lui. Attendu : il repose sur ses quatre blocs d'angle.
+- **Cause (lue dans le code)** : le bas du modèle (`assets/lander/lander.bin`) est à y = 0, le contact est donc 6 m plus bas, et aucune jambe n'est dessinée. Le même défaut a été corrigé chez le Ranger (commentaire de `GEARS.ranger`, 6 m ramenés à 1,8 m).
+- **Preuve** : vu sur deux captures du jeu et lu dans le code. **Piste** (non essayée) : ramener `height` vers 0 avec les appuis sous les quatre blocs, ou dessiner des jambes. La hauteur du centre de masse et l'angle de basculement changent : revoler les atterrissages. Guide à relire : `lander`.
+
+### Points rouges et blancs sous le ventre du Lander (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : Lander posé sur la Lune, coque dans l'ombre, astronaute en combinaison orange debout devant.
+- **Vu** : un paquet de pixels rouges, blancs et bleus sous la coque, et des points rouges le long de ses arêtes. Attendu : une ombre unie.
+- **Preuve** : vu sur une capture du jeu (`a-pied`, guide Lander). **Cause** : non cherchée ; supposée : un reflet de l'image à l'écran qui prend les couleurs de la combinaison. **Piste** : la même vue sans l'astronaute, puis sans les reflets.
+
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
 - `docs/VOL-HELICOPTERES.md` : B pour les flotteurs ; protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
