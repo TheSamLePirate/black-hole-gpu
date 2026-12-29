@@ -105,7 +105,7 @@ export function droneProfilesScreen(d: DroneApi, host: { toast(text: string): vo
       // the settings kept under a name
       rows.push(el("h4", "tt-group", tr(T.saveAs)));
       const name = h("input", {
-        class: "pls-search",
+        class: "tt-search pls-search",
         type: "text",
         maxlength: "40",
         placeholder: tr(T.namePh),

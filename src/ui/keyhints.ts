@@ -134,7 +134,10 @@ export const HINTS = {
   drone: (): Hint[] => [
     [key("KeyU", "U"), { fr: "armer · désarmer (gaz en bas)", en: "arm · disarm (throttle low)" }],
     [key("KeyF", "F"), { fr: "mode : Angle · Horizon · Acro", en: "mode: Angle · Horizon · Acro" }],
-    [`⇧${key("KeyX", "X")}`, { fr: "relancer : reposé, batterie neuve", en: "relaunch: set down again, a fresh pack" }],
+    [
+      `⇧${key("KeyX", "X")}`,
+      { fr: "reposer au départ, batterie neuve (en vol : deux fois)", en: "set down at its start, a fresh pack (in flight: twice)" },
+    ],
     ["V", { fr: "vue : FPV · poursuite · autour…", en: "view: FPV · chase · around…" }],
     [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
   ],
@@ -143,7 +146,10 @@ export const HINTS = {
     [key("KeyU", "U"), { fr: "armer · désarmer", en: "arm · disarm" }],
     [key("KeyF", "F"), { fr: "mode : lent · normal · sport · ATTI", en: "mode: slow · normal · sport · ATTI" }],
     ["⇞ · ⇟", { fr: "nacelle : relever · baisser", en: "gimbal: up · down" }],
-    [`⇧${key("KeyX", "X")}`, { fr: "relancer : reposé, batterie neuve", en: "relaunch: set down again, a fresh pack" }],
+    [
+      `⇧${key("KeyX", "X")}`,
+      { fr: "reposer au départ, batterie neuve (en vol : deux fois)", en: "set down at its start, a fresh pack (in flight: twice)" },
+    ],
     ["V", { fr: "vue : caméra · poursuite · autour…", en: "view: camera · chase · around…" }],
     [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
   ],

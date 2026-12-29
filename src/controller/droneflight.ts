@@ -16,7 +16,16 @@ import { bodyFixedOf, fromBodyFixed, groundRelief, groundVelocity, reliefKnown, 
 import { bodyAxes, daysOf, M_METRES, solarBody } from "../system/solar";
 import { C_MPS } from "../units";
 import { idleRadio, type Radio } from "../drone/fc/controller";
-import { airframeOf, clampTuning, type DroneTuning, fcConfigOf, TUNING_NUMBERS, tuningChanges, tuningFrom } from "../drone/tuning";
+import {
+  airframeOf,
+  camTiltTaken,
+  clampTuning,
+  type DroneTuning,
+  fcConfigOf,
+  TUNING_NUMBERS,
+  tuningChanges,
+  tuningFrom,
+} from "../drone/tuning";
 import { PHOTO_LAWS, PHOTO_MODES, type PhotoMode, PhotoPilot } from "../drone/photo";
 import { droneMesh } from "../drone/model";
 import { type Airframe, hasGps } from "../drone/airframe";
@@ -80,6 +89,8 @@ export interface DroneRun {
   radioOwns?: readonly string[];
   /** the props broken and chipped already said to the pilot (DS4: each said once) */
   saidProps?: { broken: number; chipped: number };
+  /** a first ⇧X in flight, waiting for the second (performance.now) */
+  askedAgain?: number;
   /** (DS6) the settings its controller flies now (its rates and gains taken in flight) and those its airframe, loop and filters
    *  were made with (taken at its next relaunch or take: `droneCraftPending`) */
   tuned: DroneTuning;
@@ -117,6 +128,7 @@ export function droneCraftPending(R: DroneRun, s: DroneTuning): boolean {
 /** (DS6) Its flight made anew from the settings (its airframe, loop or filters changed): at `place`, disarmed, a fresh pack, its
  *  controller just booted (Betaflight's « save and reboot »). Its take-off place kept. */
 function droneRemake(R: DroneRun, s: DroneTuning, place: Placement) {
+  s.droneCamTilt = camTiltTaken(R.craft.dronePreset, s.dronePreset, s.droneCamTilt);
   const tun = tuningFrom(s);
   R.flight = makeDroneFlight(tun, place);
   R.tuned = tun;
@@ -393,6 +405,7 @@ function droneSetDown(this: CameraController, place: Placement) {
     // (Angle by default: the drone levels itself — the player's own choice after, DS2e)
     radio.switches.angle = true;
     // (DS6: its airframe and controller from the player's settings)
+    this.s.droneCamTilt = camTiltTaken(null, this.s.dronePreset, this.s.droneCamTilt);
     const tun = tuningFrom(this.s);
     const flight = makeDroneFlight(tun, place);
     // (the views' heading: its nose's at the start)
@@ -414,6 +427,7 @@ declare module "../controls" {
   interface CameraController {
     droneSystem: typeof droneSystem;
     droneSetMode: typeof droneSetMode;
+    droneRelaunchKey: typeof droneRelaunchKey;
     droneArmSay: typeof droneArmSay;
     flownDrone: typeof flownDrone;
   }
@@ -493,6 +507,25 @@ export function drone3dWanted(
   pad: { id?: string; axes?: readonly number[] } | null | undefined,
 ): boolean {
   return !photo && !radio && s.droneThrottle === "centre" && !!pad?.axes;
+}
+
+/** (29 Dec 2026) Whether its lever climbs or descends about its middle — a photo drone, ALT HOLD flown — instead of setting the throttle. */
+export const droneSprung = (R: DroneRun): boolean => !!R.flight.nav || (R.radio.switches.altHold && R.flight.fc.arming.altHoldMode);
+
+/** how long a first ⇧X in flight waits for the second [ms] */
+const AGAIN_MS = 2000;
+/** ⇧X from the keyboard: ⇧ is also the throttle up, X the throttle cut — a X pressed with the throttle held set the drone down again in
+ *  full flight (29 Dec 2026). In the air: the throttle cut, as X alone; a second ⇧X at once sets it down again. */
+function droneRelaunchKey(this: CameraController): string {
+  const R = flownRun(this);
+  if (!R) return t("No drone flown");
+  const now = performance.now();
+  const flying = R.flight.fc.arming.armed && !R.flight.onGround;
+  if (!flying || now - (R.askedAgain ?? Number.NEGATIVE_INFINITY) < AGAIN_MS) return this.droneSystem("relaunch");
+  R.askedAgain = now;
+  if (droneSprung(R)) return t("In flight: ⇧X again sets the drone down at its start");
+  this.pilot.throttle = R.flight.fc.feature3d ? 0.5 : 0;
+  return t("Throttle cut: ⇧X again sets the drone down at its start");
 }
 
 /** What the arm switch's place means: disarmed; or on, armed — or why Betaflight will not arm. */
@@ -918,7 +951,9 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   if (Object.values(inp).some((x) => x !== 0)) this.activity = performance.now();
   // (DS7: a photo drone's throttle is a centred stick — up climbs, let go holds its height —, its gimbal the pilot's)
   const photo = !!R.flight.nav;
-  let climb = inp.throttle;
+  // (a finger on the touch screen's lever: sprung to its middle for a photo drone and in ALT HOLD — ui/touchflight.ts)
+  const finger = this.touchInput.climb ?? 0;
+  let climb = inp.throttle + finger;
   // (the throttle moved by the player's own time, not the warp's)
   if (s.animate && !photo) this.pilot.throttle = clamp(this.pilot.throttle + inp.throttle * DRONE_THROTTLE_RATE * dt, 0, 1);
   let gimbal = (this.codes.has("PageUp") ? 1 : 0) - (this.codes.has("PageDown") ? 1 : 0);
@@ -969,7 +1004,7 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   // (DS13: ALT HOLD flying — Sam's choice: the height by a centred stick, the pad's left one or the keys' throttle; the channel it
   // makes is the controller's input, read by Betaflight's own law. A radio's throttle stick is its own, as Betaflight's)
   if (!photo && !RR && R.radio.switches.altHold && FC.arming.altHoldMode) {
-    const r = altHoldStickThrottle(clamp(inp.throttle + (D?.climb ?? 0), -1, 1), FC.altHold.hover01(), FC.altHold.c.deadband, 0);
+    const r = altHoldStickThrottle(clamp(inp.throttle + finger + (D?.climb ?? 0), -1, 1), FC.altHold.hover01(), FC.altHold.c.deadband, 0);
     // (the channel's rcCommand back to the stick: rc.ts maps min_check…2000 µs onto 0…1 — in 3D, the whole travel)
     const m = FC.feature3d ? -1 : (FC.config.rx.mincheck - 1500) / 500;
     this.pilot.throttle = clamp((m + r * (1 - m) + 1) / 2, 0, 1);
@@ -1066,6 +1101,7 @@ export function installDroneFlight(C: { prototype: CameraController }) {
     droneSystem,
     droneSetDown,
     droneSetMode,
+    droneRelaunchKey,
     dronePhotoMode,
     droneArmSay,
     flownDrone,

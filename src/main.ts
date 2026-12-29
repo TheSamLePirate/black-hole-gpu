@@ -63,9 +63,10 @@ import { gisApi } from "./gis/api";
 import { droneApi } from "./drone/api";
 import { heliApi } from "./heli/api";
 import { type HeliTaskId, heliTaskOf } from "./heli/tasks";
-import { courseAside, courseById } from "./drone/courses";
+import { courseAside, courseById, DRONE_COURSES } from "./drone/courses";
 import { bailRefused } from "./controller/bailout";
-import { DRONE_WORLD } from "./controller/droneflight";
+import { DRONE_WORLD, droneSprung } from "./controller/droneflight";
+import { DRONE_LESSONS } from "./drone/lessons";
 import { worldColliders } from "./drone/world-colliders";
 import type { DroneAction, DronePadGameAction } from "./input/dronepad";
 import { RadioControls } from "./input/radios";
@@ -160,6 +161,7 @@ import { AirportUi } from "./ui/airportui";
 import { AirportAtc, type AtcLine, towerName } from "./traffic/atc";
 import { a320Wheel } from "./ui/a320wheel";
 import { heliWheel } from "./ui/heliwheel";
+import { droneWheel, PHOTO_MODE_WORD } from "./ui/dronewheel";
 import { heliTasks } from "./controller/helitask";
 import { VisualAssistDeck } from "./ui/visual-assist";
 import type { VisualAssistSnapshot } from "./ui/visual-assist-pure";
@@ -534,7 +536,7 @@ import { installVramHook, vram, vramCensus } from "./bench/vram";
 import { BenchScreen } from "./ui/bench";
 import { setSteady } from "./ui/clock";
 import { applyPalette } from "./ui/hudkit";
-import { lang, onLangChange, t, tf, tr } from "./i18n";
+import { lang, onLangChange, t, tf, tr, translateTo } from "./i18n";
 import { ORDERS, type OrderId } from "./game/orders";
 import { FORMATION_IDS, FORMATIONS } from "./game/formations";
 import { FEED as TRAFFIC_FEED, TrafficFeed } from "./traffic/feed";
@@ -3963,10 +3965,19 @@ async function main() {
   const touchFlight = new TouchFlight({
     input: camera.touchInput,
     // (a helicopter: the stick tilts it, the side buttons turn it; its lever sprung while its control system holds the height)
-    heli: () => {
+    hover: () => {
       const F = camera.flownHeli();
-      return F ? { sprung: F.afcs.mode === "gtc" } : null;
+      if (F) return { sprung: F.afcs.mode === "gtc" };
+      const R = camera.flownDrone() ? camera.droneRun : null;
+      return R ? { sprung: droneSprung(R) } : null;
     },
+    drone: () => {
+      const S = camera.flownDrone() ? droneHandle.state() : null;
+      return S
+        ? { armed: S.armed, mode: S.photo ? tr(PHOTO_MODE_WORD[S.photo.mode]!) : S.altHold?.switch ? "ALT HOLD" : S.mode.toUpperCase() }
+        : null;
+    },
+    droneDo: (what) => panel.toast(camera.droneSystem(what)),
     throttle: () => camera.pilot.throttle,
     setThrottle: (t) => {
       if (camera.pilot.auto !== "none") pilotAuto(camera.pilot.auto); // taking the throttle ends the autopilot
@@ -5081,7 +5092,7 @@ async function main() {
   // (the drone's own keys — DS2e —: F its flight mode, U its arm switch, ⇧X its relaunch; none of the other crafts' there)
   const droneKey = (what: DroneAction) => {
     if (!camera.piloting || fleet.active !== "drone") return false;
-    panel.toast(camera.droneSystem(what));
+    panel.toast(what === "relaunch" ? camera.droneRelaunchKey() : camera.droneSystem(what));
     return true;
   };
   /** (a helicopter's: F its control system's help, ⇧X set down again where it took off — controller/heliflight.ts) */
@@ -6869,6 +6880,58 @@ async function main() {
       },
     );
   };
+  /** The drone's wheel (ui/dronewheel.ts): each item its handle's own action (drone/api.ts), said. */
+  const droneWheelNow = (): WheelItem[] => {
+    const N = droneHandle.state();
+    if (!N) return [];
+    const say = (m: string | null | undefined) => void (m && panel.toast(m));
+    const D = camera.onDronePadAction!;
+    return droneWheel(
+      {
+        ...{
+          armed: N.armed,
+          photo: !!N.photo,
+          mode: N.photo?.mode ?? N.mode,
+          turtle: N.flying === "turtle" || !!camera.droneRun?.radio.switches.crashflip,
+        },
+        altHold: N.altHold?.baro ? N.altHold.switch : null,
+        model: camera.droneRun!.craft.dronePreset,
+        models: DRONE_PRESET_IDS.map((id) => ({
+          id,
+          name: { fr: translateTo(DRONE_PRESET_TEXT[id].label, "fr"), en: DRONE_PRESET_TEXT[id].label },
+        })),
+        lessons: DRONE_LESSONS.map((x) => ({ id: x.id, name: x.title })),
+        races: DRONE_COURSES.map((x) => ({ id: x.id, name: x.title })),
+        ...{ lesson: N.lesson?.id ?? null, race: N.race?.course ?? null, demo: !!N.race?.demo, map: settings.droneMap },
+        vessels: (["h145", "ec130", "f35", "a320"] as const).map((id) => ({ id, name: VESSELS[id].name })),
+        room: !!netPanel.net?.room,
+      },
+      {
+        arm: () => say(camera.droneSystem("arm")),
+        mode: (m) => say(droneHandle.mode(m as Parameters<typeof droneHandle.mode>[0])),
+        altHold: () => say(camera.droneSystem("althold")),
+        turtle: () => say(camera.droneSystem("turtle")),
+        relaunch: () => say(camera.droneSystem("relaunch")),
+        model: (id) => say(droneModelTake(id as DronePresetId)),
+        lesson: (id) => say(droneHandle.lesson(id)),
+        race: (id) => say(droneHandle.race(id)),
+        demo: () => say(droneHandle.demo()),
+        tilt: (up) => D(up ? "tiltUp" : "tiltDown"),
+        map: () => D("map"),
+        nextView: () => D("view"),
+        photo: openPhoto,
+        replay: () => replayOpen(false),
+        settings: () => playerSettings.open(),
+        place: () => placePanel.open(),
+        vessel: (id) => {
+          settings.vessel = id;
+          refreshGui();
+          scheduleUrlSave();
+        },
+        roomFleet: () => netPanel.openTab("fleet"),
+      },
+    );
+  };
   // (the A320's own wheel — PLAN-A320-VOL-AAA W1: its FCU, its configuration, its instruments, the easy take-off, its assistance —
   // each item what a control of its deck does: FlightGear's call through deckCall, or its levers)
   const a320WheelNow = (): WheelItem[] => {
@@ -7378,6 +7441,7 @@ async function main() {
       return [...fireItems(), ...jetWheel(), fleetSector(), interceptSector(), pcdSector(), ejectSector()];
     if (flying() && fleet.active === "a320") return [...fireItems(), ...a320WheelNow(), fleetSector(), interceptSector(), tankerSector()];
     if (flying() && isHeli(fleet.active)) return heliWheelNow();
+    if (camera.flownDrone()) return droneWheelNow();
     if (flying()) return spaceWheelNow();
     return [
       { label: { fr: "Vue", en: "View" }, key: "V", run: () => nextView(1) },

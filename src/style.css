@@ -2410,6 +2410,17 @@ body.has-topbar #sky-pop, body.piloting #sky-pop { top: calc(var(--tb-bottom, 52
   background: var(--hud-bg); border: 1px solid var(--hud-edge);
 }
 .tf-thr.on { border-color: var(--hud-amber); }
+/* (a drone's switches: over its stick) */
+.tf-keys {
+  position: fixed; left: calc(22px + env(safe-area-inset-left)); bottom: calc(172px + env(safe-area-inset-bottom));
+  display: flex; flex-wrap: wrap; gap: 8px; max-width: 220px;
+}
+.tf-keys[hidden], .tf-key[hidden] { display: none; }
+.tf-key {
+  all: unset; box-sizing: border-box; min-height: 44px; padding: 0 14px; border-radius: 10px; display: grid; place-items: center;
+  font: 700 12px var(--hud-font); letter-spacing: 0.08em; color: var(--hud-text); background: var(--hud-bg); border: 1px solid var(--hud-edge);
+}
+.tf-key.on { color: #fff; background: rgba(255, 179, 92, 0.3); border-color: var(--hud-amber); }
 .tf-fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, rgba(255, 179, 92, 0.65), rgba(255, 179, 92, 0.25)); }
 .tf-thrk { position: absolute; top: 6px; left: 0; right: 0; text-align: center; font: 700 11px var(--hud-font); letter-spacing: 0.14em; color: rgba(214, 226, 242, 0.7); }
 .tf-thrv { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font: 600 11px var(--mono); color: #fff; text-shadow: 0 1px 3px #000; }
