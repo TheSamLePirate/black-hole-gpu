@@ -6,16 +6,18 @@ import { EARTH_SETTINGS } from "../lib/plan-views";
 
 // probe-perf, by hand — What joining the survey's tiles to their neighbours costs while the relief comes (src/system/tile-seams.ts, 29 Dec
 // 2026), told alike on a build with it and one without: the F-35 arriving at Nice and leaving the Mer de Glace, the tiles from the
-// disk. Each place: a warm-up (the pipelines, the disk filled), then two passes, the page's memory of the tiles emptied before each:
+// disk. Each place: a warm-up (the pipelines, the disk filled), then two passes (the glacier: four), the page's memory of the tiles emptied before each:
 //   held   the sim frozen where the flight starts, until the relief is whole: how long, the images' intervals, the bytes sent;
 //   flight 25 s flown at 110 m/s from there: the same.
 // `joined`, `joinAround`, `writeHeights`: their calls timed (count, total, worst; writeHeights holds the two others).
 // Its witnesses: an 80 ms block put in an image is counted (seen > 50 ms); the two passes of a build are each other's A/A.
 // Output: remote-results/relief-seams/<PLANCHE>.json. An A/B: the two builds in turn on one quiet machine — before, after, after,
-// before. Duration: ~4 min.
+// before. Duration: ~7 min (`-t glacier`: ~5).
 const OUT = "remote-results/relief-seams";
 const TAG = process.env.PLANCHE ?? "x";
 const FLIGHT_MS = 25_000;
+/** the glacier's more: its worst image told apart from the machine's (29 Dec 2026) */
+const PASSES = { nice: 2, glacier: 4 };
 const PLACES = {
   nice: { lat: 43.55, lon: 7.06, agl: 450, hdg: 44 },
   glacier: { lat: 45.895, lon: 6.955, agl: 300, hdg: 317 },
@@ -32,6 +34,7 @@ interface Pass {
   bytes: number;
   tiles: number;
   pubWorst: number;
+  long: { ms: number; at: number; pub: number; req: number; tiles: number }[];
   calls: Record<string, { n: number; ms: number; max: number }>;
 }
 
@@ -60,9 +63,11 @@ describe.skipIf(!E2E)("the relief's joins, what they cost", () => {
       S.end = (whole) => {
         const rows = T.pubLog.filter((r) => r.t >= S.t0), d = rows.slice(1).map((r, i) => r.t - rows[i].t).sort((a, b) => a - b);
         const q = (p) => +(d[Math.min(d.length - 1, Math.floor(p * d.length))] ?? 0).toFixed(1), sum = (k) => rows.reduce((a, r) => a + r[k], 0);
+        // (the four longest images, each with what the tiles did on the page's thread in it: whose they are)
+        const long = rows.slice(1).map((r, i) => ({ ms: +(r.t - rows[i].t).toFixed(1), at: +((r.t - S.t0) / 1000).toFixed(1), pub: +r.pubMs.toFixed(1), req: +r.reqMs.toFixed(1), tiles: r.tiles })).sort((a, b) => b.ms - a.ms).slice(0, 4);
         const calls = Object.fromEntries(Object.entries(S.calls).map(([k, c]) => [k, { n: c.n, ms: +c.ms.toFixed(1), max: +c.max.toFixed(1) }]));
         return { s: +((performance.now() - S.t0) / 1000).toFixed(2), whole, images: rows.length, median: q(0.5), p95: q(0.95), worst: q(1),
-          over50: d.filter((x) => x > 50).length, bytes: sum("bytes"), tiles: sum("tiles"), pubWorst: +Math.max(0, ...rows.map((r) => r.pubMs)).toFixed(1), calls };
+          over50: d.filter((x) => x > 50).length, bytes: sum("bytes"), tiles: sum("tiles"), pubWorst: +Math.max(0, ...rows.map((r) => r.pubMs)).toFixed(1), long, calls };
       };
       return 1; })()`);
   }, 300_000);
@@ -108,7 +113,8 @@ describe.skipIf(!E2E)("the relief's joins, what they cost", () => {
         console.log(`  témoin : ${JSON.stringify(found.witness)}`);
         expect(seen.worst).toBeGreaterThan(75);
       }
-      const two = [await pass(P), await pass(P)];
+      const two: Awaited<ReturnType<typeof pass>>[] = [];
+      for (let k = 0; k < PASSES[name as keyof typeof PASSES]; k++) two.push(await pass(P));
       found[name] = two;
       for (const p of two)
         for (const [k, v] of Object.entries(p)) {
@@ -116,7 +122,7 @@ describe.skipIf(!E2E)("the relief's joins, what they cost", () => {
             .map(([n, x]) => `${n} ${x.n}× ${x.ms} ms, pire ${x.max}`)
             .join(" · ");
           console.log(
-            `  ${TAG} ${name} ${k}: ${v.s} s${v.whole ? "" : " (pas fini)"} · images ${v.images}, méd ${v.median}, p95 ${v.p95}, pire ${v.worst}, >50 ms ${v.over50} · ${(v.bytes / 1e6).toFixed(0)} Mo, ${v.tiles} tuiles, publication pire ${v.pubWorst} ms · ${c}`,
+            `  ${TAG} ${name} ${k}: ${v.s} s${v.whole ? "" : " (pas fini)"} · images ${v.images}, méd ${v.median}, p95 ${v.p95}, pire ${v.worst}, >50 ms ${v.over50} · ${(v.bytes / 1e6).toFixed(0)} Mo, ${v.tiles} tuiles, publication pire ${v.pubWorst} ms · ${c} · longues ${v.long.map((q) => `${q.ms} à ${q.at} s (tuiles ${q.pub} + ${q.req} ms)`).join(", ")}`,
           );
         }
       if (name === "glacier") expect(app.cdp.errors).toEqual([]);
