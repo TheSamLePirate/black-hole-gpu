@@ -1,0 +1,255 @@
+// The near sea's host (docs/PLAN-MER-PROCHE-AAA.md): Overclock.js's water (vendor/overclock, MIT) drawn on the game's own GPUDevice.
+//
+// Its materials are written for Three.js, so a Three renderer is made here, on our device, for this alone: its scene holds the game's
+// finished opaque image as a backdrop (colour and depth), the sea's bed, and the water with all it brings — foam, spray, the wet sand,
+// its underside. What comes out is an image the game lays back over its own (src/sea/near-sea.ts). Loaded near the sea only
+// (/near-sea/index.js); the game's bundle holds none of it.
+import { combineUniformWrites, lineUp, shareGroups } from "../../../vendor/overclock/src/render/three-adapter.js";
+import { createWater } from "../../../vendor/overclock/src/water/water.js";
+import * as TSL from "../../../vendor/overclock/three/build/three.tsl.js";
+import * as T from "../../../vendor/overclock/three/build/three.webgpu.js";
+import { seaBed } from "./bed";
+import type { NearCamera, NearFrame, NearSeaOptions } from "./frame";
+
+const { Fn, If, float, vec2, vec3, vec4, uniform, texture, screenUV, screenCoordinate, ivec2, viewZToPerspectiveDepth } = TSL;
+const { perspectiveDepthToViewZ, rtt } = TSL;
+/** the lens's plane and the farthest drawn [m]: the plane where the water cuts the lens; past the last, the game's own sea */
+export const NEAR = 0.12;
+export const FAR = 9000;
+
+/** a texture of the game's in Three's hands: neither uploaded nor freed by it */
+function lent(gpu: GPUTexture, name: string, filter: Loose = T.NearestFilter, type: Loose = T.HalfFloatType): Loose {
+  const t = new T.ExternalTexture(gpu);
+  Object.assign(t, { name, type, format: T.RGBAFormat, colorSpace: T.NoColorSpace, generateMipmaps: false });
+  t.minFilter = t.magFilter = filter;
+  t.image = { width: gpu.width, height: gpu.height };
+  return t;
+}
+/** a triangle over the whole image */
+function wholeImage(): Loose {
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  return g;
+}
+
+export interface NearSea {
+  /** the sea's image, in the backdrop's units: colour, and in w how far the water lies [m], 0 where there is none before the scene */
+  readonly output: GPUTexture | null;
+  /** the vendored water itself: its level, its waves, its breakers, what moves in it */
+  readonly water: Loose;
+  /** the sky it mirrors: an equirect image of ours (rows from the zenith down), read when it is told anew */
+  sky(equirect: GPUTexture): void;
+  /** its own passes, then the image; submits its own work: the game's encoder is submitted before */
+  render(frame: NearFrame): void;
+  /** the ground has changed in a box [x0, z0, x1, z1], or everywhere */
+  groundChanged(box?: [number, number, number, number]): void;
+  readonly under: number | null;
+  stats(): unknown;
+  dispose(): void;
+}
+
+export async function createNearSea(device: GPUDevice, options: NearSeaOptions): Promise<NearSea> {
+  const canvas = new OffscreenCanvas(16, 16) as Loose;
+  canvas.style = {};
+  const heard = device.onuncapturederror;
+  const renderer: Loose = new T.WebGPURenderer({ canvas, device, alpha: false, antialias: false, stencil: false });
+  await renderer.init();
+  // (Three listens to the whole device's errors: the game's own listener stays, not this one)
+  device.onuncapturederror = heard;
+  shareGroups(renderer);
+  lineUp(renderer);
+  combineUniformWrites(renderer.backend);
+  renderer.setPixelRatio(1);
+  renderer.toneMapping = T.NoToneMapping;
+  renderer.shadowMap.enabled = false;
+  renderer.autoClear = true;
+
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(50, 1, NEAR, FAR);
+  const sun = new T.DirectionalLight(0xffffff, 1);
+  scene.add(sun, sun.target);
+
+  // ---- the backdrop: the game's image, at its distances
+  const none = device.createTexture({ size: [1, 1], format: "rgba16float", usage: GPUTextureUsage.TEXTURE_BINDING });
+  const back = texture(lent(none, "the game's scene"), vec2(0));
+  const backdrop = new T.NodeMaterial();
+  Object.assign(backdrop, { name: "near sea: the game's scene", fog: false, lights: false, toneMapped: false });
+  backdrop.depthFunc = T.AlwaysDepth;
+  const seen = back.load(ivec2(screenCoordinate.xy)).toVar();
+  const lens = uniform(new T.Vector2(1, 1));
+  // (the game's distances run along each ray: the depth is their share along the view's axis)
+  const slant = vec2(screenUV.x.mul(2).sub(1).mul(lens.x), screenUV.y.mul(2).sub(1).mul(lens.y));
+  const axis = seen.w.div(slant.dot(slant).add(1).sqrt());
+  backdrop.vertexNode = vec4(TSL.positionGeometry.xy, 0, 1);
+  backdrop.fragmentNode = vec4(seen.rgb, 1);
+  backdrop.depthNode = seen.w.lessThanEqual(0).select(float(1), viewZToPerspectiveDepth(axis.negate().min(-NEAR), float(NEAR), float(FAR)).min(1));
+  const behind = new T.Mesh(wholeImage(), backdrop);
+  behind.frustumCulled = false;
+  behind.renderOrder = -1000;
+  scene.add(behind);
+
+  // ---- the bed and the strand under the water, where the game has none
+  const bed = seaBed(options.ground, back);
+  scene.add(bed.mesh);
+
+  // ---- the sky it mirrors
+  const pmrem = new T.PMREMGenerator(renderer);
+  let sky: Loose = null,
+    skyTarget: Loose = null;
+
+  function place(c: NearCamera, width: number, height: number) {
+    camera.fov = (c.fov * 180) / Math.PI;
+    camera.aspect = width / height;
+    if (c.jitter[0] || c.jitter[1]) camera.setViewOffset(width, height, c.jitter[0], c.jitter[1], width, height);
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    camera.position.set(...c.position);
+    const m = new T.Matrix4().makeBasis(
+      new T.Vector3(...c.right),
+      new T.Vector3(...c.up),
+      new T.Vector3(-c.ahead[0], -c.ahead[1], -c.ahead[2]),
+    );
+    camera.quaternion.setFromRotationMatrix(m);
+    camera.updateMatrixWorld(true);
+    const t = Math.tan(c.fov / 2);
+    lens.value.set((t * width) / height, t);
+  }
+  place(options.camera, 16, 16);
+
+  const water = await createWater({
+    renderer,
+    scene,
+    camera,
+    sun,
+    quality: options.quality,
+    ground: options.ground,
+    bodies: [
+      { type: "sea", level: 0, upTo: options.tideMost, wind: options.sea.wind, swell: options.sea.swell, seed: options.sea.seed ?? 1 },
+    ],
+    onProgress: (p: { stage: string; completed: number; total: number }) => options.onProgress?.(p.stage, p.completed, p.total),
+  });
+
+  // ---- the finish: the mist and the water before the lens, laid over the scene
+  const scenePass = TSL.pass(scene, camera, { samples: 0 });
+  const beauty = scenePass.getTextureNode("output"),
+    depth = scenePass.getTextureNode("depth");
+  const full = uniform(new T.Vector2(1, 1)),
+    grid = uniform(new T.Vector2(1, 1));
+  // (at half the size, taken back to the whole image by the depths: their render/lighting.js guidedVolume)
+  const at = (uv: Loose) => depth.sample(uv.mul(full).floor().add(0.5).div(full)).r;
+  const vapour = rtt(water.air(at(screenUV)), 1, 1, { type: T.HalfFloatType, depthBuffer: false });
+  const viewDepth = (z: Loose) => perspectiveDepthToViewZ(z, float(NEAR), float(FAR)).negate();
+  const air = Fn(() => {
+    const z = viewDepth(depth.r).toVar();
+    const p = screenUV.mul(grid).sub(0.5).toVar(),
+      f = p.fract().toVar();
+    const sum = vec4(0).toVar(),
+      total = float(0).toVar(),
+      nearest = float(FAR).toVar();
+    for (let y = 0; y < 2; y++)
+      for (let x = 0; x < 2; x++) {
+        const uv = p.floor().add(vec2(x + 0.5, y + 0.5)).div(grid).toVar();
+        const there = viewDepth(at(uv)).toVar();
+        nearest.assign(nearest.min(there));
+        const off = z.sub(there).div(z.mul(0.045).add(0.12));
+        const share = (x ? f.x : f.x.oneMinus()).mul(y ? f.y : f.y.oneMinus());
+        const weight = share.div(off.mul(off).add(1)).toVar();
+        total.addAssign(weight);
+        sum.addAssign(vapour.sample(uv).mul(weight));
+      }
+    return sum.mul(z.div(nearest).min(1).div(total.max(1e-9)));
+  })();
+  const post = new T.RenderPipeline(renderer);
+  post.outputColorTransform = false;
+  const seenThrough = beauty.rgb.mul(air.a.oneMinus()).add(air.rgb);
+  const finished = water.below.over({ surface: beauty.rgb, seen: seenThrough, beauty, depth, air: { node: air, target: vapour } });
+  // (how far the image now lies, for the game's own depths: the water, the bed, or the scene as it was)
+  const way = Fn(() => {
+    const z = depth.sample(screenUV).level(0).r.toVar(),
+      far = float(0).toVar();
+    If(z.lessThan(1), () => {
+      far.assign(viewDepth(z).mul(slant.dot(slant).add(1).sqrt()));
+    });
+    return far;
+  })();
+  post.outputNode = vec4(vec3(finished).max(0), way);
+
+  let out: Loose = null;
+  function sized(width: number, height: number) {
+    if (out?.width === width && out.height === height) return;
+    out?.dispose();
+    out = new T.RenderTarget(width, height, {
+      type: T.HalfFloatType,
+      depthBuffer: false,
+      minFilter: T.NearestFilter,
+      magFilter: T.NearestFilter,
+      generateMipmaps: false,
+    });
+    out.texture.name = "near sea";
+    renderer.setSize(width, height, false);
+    full.value.set(width, height);
+    const w = Math.ceil(width / 2),
+      h = Math.ceil(height / 2);
+    grid.value.set(w, h);
+    vapour.setSize(w, h);
+  }
+
+  let given: GPUTexture | null = null;
+  await water.settled();
+  return {
+    get output() {
+      return out ? renderer.backend.get(out.texture).texture : null;
+    },
+    water,
+    sky(equirect) {
+      if (sky?.sourceTexture !== equirect) {
+        sky?.dispose();
+        sky = lent(equirect, "the game's sky", T.LinearFilter);
+        sky.mapping = T.EquirectangularReflectionMapping;
+      }
+      skyTarget = pmrem.fromEquirectangular(sky, skyTarget);
+      scene.environment = skyTarget.texture;
+    },
+    render(f) {
+      sized(f.width, f.height);
+      place(f.camera, f.width, f.height);
+      if (given !== f.scene) {
+        given = f.scene;
+        back.value.dispose();
+        back.value = lent(f.scene, "the game's scene");
+      }
+      const [x, y, z] = f.camera.position;
+      sun.target.position.set(x, 0, z);
+      sun.position.set(x + 100 * f.sun[0], 100 * f.sun[1], z + 100 * f.sun[2]);
+      sun.target.updateMatrixWorld();
+      sun.updateMatrixWorld();
+      sun.color.setRGB(...f.sunlight);
+      bed.follow(x, y, z, f.sun);
+      water.update(f.time);
+      renderer.setRenderTarget(out);
+      post.render();
+      renderer.setRenderTarget(null);
+    },
+    groundChanged(box) {
+      bed.changed();
+      water.plan.ground.changed({ box });
+    },
+    get under() {
+      return water.below.depth;
+    },
+    stats: () => water.stats(),
+    dispose() {
+      water.dispose();
+      bed.dispose();
+      post.dispose();
+      scenePass.dispose();
+      vapour.dispose();
+      out?.dispose();
+      skyTarget?.dispose();
+      pmrem.dispose();
+      sky?.dispose();
+      none.destroy();
+      renderer.dispose();
+    },
+  };
+}

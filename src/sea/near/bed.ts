@@ -1,0 +1,159 @@
+// The sea's bed and the strand beside it, as the near sea sees them (docs/PLAN-MER-PROCHE-AAA.md MP2): the game's Earth has no ground
+// under its sea, only a depth. Nested squares of heights around the eye, the finest within the next, each read from the ground the
+// water itself runs over; drawn only where the game's image shows its own sea or nothing — on land, the game's ground stays.
+import * as TSL from "../../../vendor/overclock/three/build/three.tsl.js";
+import * as T from "../../../vendor/overclock/three/build/three.webgpu.js";
+import type { NearGround, Vec3 } from "./frame";
+
+const { Fn, If, Discard, attribute, cameraPosition, float, ivec2, mix, mx_noise_float, positionWorld, positionView } = TSL;
+const { screenCoordinate, smoothstep, textureLoad, transformNormalToView, uniform, uniformArray, varying, vec2, vec3, vec4 } = TSL;
+
+/** samples a side of a square, and each square's cell [m] */
+export const BED_SIDE = 257;
+export const BED_CELLS = [0.5, 2, 8, 32] as const;
+/** a square is read anew when the eye has gone so many of its cells from its middle */
+const SLACK = 24;
+
+export function seaBed(ground: NearGround, scene: Loose) {
+  const n = BED_SIDE,
+    levels = BED_CELLS.length;
+  const heights = new Float32Array(n * n * levels).fill(-60);
+  const map = new T.DataArrayTexture(heights, n, n, levels);
+  Object.assign(map, { name: "near sea: the bed", type: T.FloatType, format: T.RedFormat, colorSpace: T.NoColorSpace });
+  map.minFilter = map.magFilter = T.NearestFilter;
+  map.needsUpdate = true;
+  // x, z: a square's corner [m]; its cell [m]; 1 once it is read
+  const squares = Array.from({ length: levels }, (_, k) => new T.Vector4(0, 0, BED_CELLS[k], 0));
+  const placed = uniformArray(squares, "vec4");
+
+  // ---- one grid a level, the finer one's room left out of it
+  const place: number[] = [],
+    index: number[] = [];
+  for (let k = 0; k < levels; k++) {
+    const base = place.length / 3;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) place.push(i, j, k);
+    for (let j = 0; j < n - 1; j++)
+      for (let i = 0; i < n - 1; i++) {
+        const a = base + j * n + i;
+        index.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+      }
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(new Float32Array(place.length), 3));
+  geometry.setAttribute("spot", new T.Float32BufferAttribute(place, 3));
+  geometry.setIndex(new T.BufferAttribute(new Uint32Array(index), 1));
+
+  const spot = attribute("spot", "vec3");
+  const k = spot.z.toInt(),
+    square = placed.element(k);
+  const heightAt = (i: Loose, j: Loose) => textureLoad(map, ivec2(i.clamp(0, n - 1), j.clamp(0, n - 1)), 0).depth(k).r;
+  const i = spot.x.toInt(),
+    j = spot.y.toInt();
+  const xz = square.xy.add(spot.xy.mul(square.z));
+  const y = heightAt(i, j);
+  const slope = vec2(heightAt(i.add(1), j).sub(heightAt(i.sub(1), j)), heightAt(i, j.add(1)).sub(heightAt(i, j.sub(1)))).div(square.z.mul(2));
+  const normal = varying(vec3(slope.x.negate(), 1, slope.y.negate()), "bedNormal");
+  const level = varying(spot.z, "bedLevel");
+
+  const material = new T.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 });
+  material.name = "near sea: the bed";
+  material.positionNode = vec3(xz.x, y, xz.y);
+  const p = positionWorld,
+    far = positionView.z.negate();
+  const { colour, relief } = sand(p, far);
+  material.normalNode = transformNormalToView(normal.sub(vec3(relief.x, 0, relief.y)).normalize());
+  material.colorNode = Fn(() => {
+    // (only where the game shows none of its own ground)
+    If(scene.load(ivec2(screenCoordinate.xy)).w.greaterThan(0), () => {
+      Discard();
+    });
+    // (and only where no finer square has it)
+    const c = level.add(0.5).toInt().toVar();
+    for (let q = 0; q < levels - 1; q++) {
+      const s = placed.element(q);
+      const inner = p.xz.sub(s.xy).toVar();
+      const wide = s.z.mul(n - 1);
+      If(
+        float(q)
+          .lessThan(c.toFloat())
+          .and(s.w.greaterThan(0.5))
+          .and(inner.x.greaterThan(s.z))
+          .and(inner.y.greaterThan(s.z))
+          .and(inner.x.lessThan(wide.sub(s.z)))
+          .and(inner.y.lessThan(wide.sub(s.z))),
+        () => {
+          Discard();
+        },
+      );
+    }
+    return vec4(colour, 1);
+  })();
+  const mesh = new T.Mesh(geometry, material);
+  mesh.name = "near sea: the bed";
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -900;
+
+  // ---- the squares follow the eye, one read at a time
+  let busy = false,
+    stale = new Set(BED_CELLS.keys());
+  const middle = BED_CELLS.map(() => [Number.NaN, Number.NaN]);
+  async function read(level: number, x: number, z: number) {
+    const cell = BED_CELLS[level]!,
+      // (on the world's own lattice: a square that moves shows the same corners again)
+      cx = Math.round(x / cell / 8) * 8 * cell,
+      cz = Math.round(z / cell / 8) * 8 * cell;
+    const origin: [number, number] = [cx - ((n - 1) / 2) * cell, cz - ((n - 1) / 2) * cell];
+    const h = await ground.read({ origin: [origin[0] - cell / 2, origin[1] - cell / 2], cell, width: n, height: n });
+    heights.set(h, level * n * n);
+    map.addLayerUpdate?.(level);
+    map.needsUpdate = true;
+    squares[level]!.set(origin[0], origin[1], cell, 1);
+    middle[level] = [cx, cz];
+  }
+  return {
+    mesh,
+    follow(x: number, _y: number, z: number, _sun: Vec3) {
+      if (busy) return;
+      for (const [level, cell] of BED_CELLS.entries()) {
+        const [cx, cz] = middle[level]!;
+        const gone = Math.max(Math.abs(x - cx!), Math.abs(z - cz!));
+        if (!stale.has(level) && gone < SLACK * cell) continue;
+        busy = true;
+        stale.delete(level);
+        read(level, x, z).finally(() => {
+          busy = false;
+        });
+        return;
+      }
+    },
+    changed() {
+      stale = new Set(BED_CELLS.keys());
+    },
+    dispose() {
+      geometry.dispose();
+      material.dispose();
+      map.dispose();
+    },
+  };
+}
+
+/** Sand: its colour, and the slope of its ripples; all of it gives way before it is finer than a pixel. */
+function sand(p: Loose, far: Loose) {
+  const n = mx_noise_float;
+  const broad = n(p.xz.mul(0.045)).mul(0.5).add(0.5),
+    patch = n(p.xz.mul(0.6)).mul(0.5).add(0.5);
+  const grain = n(p.xz.mul(210)).mul(float(1).sub(smoothstep(1.5, 6, far))).mul(0.14);
+  const colour = mix(vec3(0.42, 0.33, 0.215), vec3(0.54, 0.44, 0.31), broad.mul(0.65).add(patch.mul(0.35))).mul(grain.add(1));
+  // (under water the waves draw ripples in it, a hand's breadth and more apart)
+  const heightOf = (q: Loose) => {
+    const bend = n(q.mul(0.35)).mul(2.2);
+    const ripple = q.y.mul(26).add(bend.mul(5)).add(n(q.mul(1.7)).mul(1.4)).sin().mul(0.006);
+    return ripple.mul(smoothstep(-0.2, -0.9, p.y)).mul(float(1).sub(smoothstep(7, 22, far)));
+  };
+  const e = 0.015;
+  const relief = vec2(
+    heightOf(p.xz.add(vec2(e, 0))).sub(heightOf(p.xz.sub(vec2(e, 0)))),
+    heightOf(p.xz.add(vec2(0, e))).sub(heightOf(p.xz.sub(vec2(0, e)))),
+  ).div(2 * e);
+  return { colour, relief };
+}
