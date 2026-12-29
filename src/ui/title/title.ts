@@ -1478,7 +1478,7 @@ export class TitleScreen {
     );
     // the picture behind, and the thing focused said over its foot
     const st = stage({ url: this.planeTab === "free" ? aircraftArt(this.flightChoice.aircraft) : MODE_ART.plane.wide });
-    this.previewArt = (url) => st.show({ url });
+    this.previewArt = (url) => st.show({ url, meanwhile: MODE_ART.plane.wide });
     const cap = this.caption();
     const show = (title: string, text: string, mark = "") => cap.say({ title, text, mark });
     const side = h("div", { class: "tt-list-side" });
@@ -2047,7 +2047,7 @@ export class TitleScreen {
 function artOf(a: Activity | null | undefined): StagePicture | null {
   if (!a) return null;
   const field = a.id.startsWith("airport-") ? AIRPORT_ART[a.id.slice(8)] : undefined;
-  return field ? { url: field } : a.art ? sceneArt(a.art) : null;
+  return field ? { url: field, meanwhile: MODE_ART.airport.wide } : a.art ? sceneArt(a.art) : null;
 }
 
 /** a saved game's picture when its scene has none */

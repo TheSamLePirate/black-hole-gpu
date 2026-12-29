@@ -11,6 +11,7 @@ import { type Text, tr } from "../i18n";
 import { loading } from "../loading";
 import { el, h } from "./kit";
 import { type TipSet, tipOf } from "./pausemenu";
+import { pictureAt } from "./title/far";
 
 export interface EntryShow {
   /** the launch's name, the way to play it belongs to, its picture (a URL; its small one, shown meanwhile), its mode's tips */
@@ -136,14 +137,16 @@ export class GameEntry {
     const large = h("img", { class: "en-art en-art-large", alt: "" }) as HTMLImageElement;
     if (show.art && show.art !== small) {
       large.onload = () => large.classList.add("in");
-      large.src = show.art;
+      void pictureAt(show.art).then((at) => {
+        if (at) large.src = at;
+      });
     }
     const bar = el("i", "en-bar");
     const card = h(
       "div",
       { class: "en-card", "data-testid": "entry-loading" },
       small ? h("img", { class: `en-art${show.art !== small ? " soft" : ""}`, src: small, alt: "" }) : null,
-      large.src ? large : null,
+      show.art && show.art !== small ? large : null,
       h("div", { class: "en-front" }, show.kicker ? el("p", "en-kicker", show.kicker) : null, el("h2", "en-title", show.title), tip),
       h("div", { class: "en-side" }, h("div", { class: "en-now" }, stage, first), canvas),
       bar,

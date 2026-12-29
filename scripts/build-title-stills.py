@@ -1,5 +1,5 @@
 """The scenes' large pictures behind the title's pages (docs/PLAN-AVANT-JEU-AAA.md) from scripts/title-stills.ts's captures
-(remote-results/stills/<slug>.webp): 1280 x 720 webp in assets/stage/, and src/ui/title/stage-art.ts, one import a scene.
+(remote-results/stills/<slug>.webp): 1280 x 720 webp in assets/far/ (far-stage-<slug>.webp), and src/ui/title/stage-art.ts, one import a scene.
 usage: python3 scripts/build-title-stills.py   (Pillow; bun for the scenes' names)"""
 import json
 import os
@@ -7,7 +7,7 @@ import subprocess
 
 from PIL import Image
 
-SRC, OUT = "remote-results/stills", "assets/stage"
+SRC, OUT = "remote-results/stills", "assets/far"
 os.makedirs(OUT, exist_ok=True)
 names = json.loads(
     subprocess.check_output(
@@ -17,14 +17,14 @@ names = json.loads(
 total = 0
 imports, entries = [], []
 for name, slug in names:
-    src, out = f"{SRC}/{slug}.webp", f"{OUT}/{slug}.webp"
+    src, out = f"{SRC}/{slug}.webp", f"{OUT}/far-stage-{slug}.webp"
     if os.path.exists(src):
         Image.open(src).convert("RGB").save(out, "WEBP", quality=76, method=6)
     if not os.path.exists(out):
         continue
     total += os.path.getsize(out)
     i = len(imports)
-    imports.append(f'import s{i} from "../../../assets/stage/{slug}.webp";')
+    imports.append(f'import s{i} from "../../../assets/far/far-stage-{slug}.webp";')
     entries.append(f"  {json.dumps(name, ensure_ascii=False)}: s{i},")
 with open("src/ui/title/stage-art.ts", "w") as f:
     f.write(

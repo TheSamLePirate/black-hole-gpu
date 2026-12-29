@@ -1,6 +1,6 @@
 // The pictures behind the title's pages (docs/PLAN-AVANT-JEU-AAA.md): the gallery's scenes they show large as the game draws them, 1280 × 720,
 // converged, the interface hidden → remote-results/stills/<slug>.webp; then `python3 scripts/build-title-stills.py` makes
-// assets/stage/<slug>.webp and src/ui/title/stage-art.ts. (The gallery's small pictures, 640 × 360: scripts/scene-thumbs.ts.)
+// assets/far/far-stage-<slug>.webp and src/ui/title/stage-art.ts. (The gallery's small pictures, 640 × 360: scripts/scene-thumbs.ts.)
 //
 //   bun scripts/title-stills.ts [part/of | name,name…]     e.g. 1/2 — the first half; "Moon: Earthrise,Saturn: backlit"
 //   bun scripts/remote.ts run --headless --detach -- bun scripts/title-stills.ts

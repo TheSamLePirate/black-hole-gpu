@@ -517,6 +517,8 @@ jobs:
           # (29 Dec 2026 — 892 MB before them: the craft guides' pictures, the same way — docs/guides/guide.js takes from the server an
           # image its own site answers 404)
           rm -rf _site/docs/guides/img
+          # (29 Dec 2026 — the title's films and large pictures, 5 MB, the same way: assets/far/, src/ui/title/far.ts)
+          rm -f _site/far-*
           preview=no
           ineptie=no
           for kind in test ineptie; do
@@ -674,6 +676,7 @@ jobs:
           tar -xf site-main/site-main.tar -C _site --wildcards './world-monuments-*.kmz'
           tar -xf site-main/site-main.tar -C _site ./obc/debian.erofs
           tar -xf site-main/site-main.tar -C _site ./docs/guides/img
+          tar -xf site-main/site-main.tar -C _site --wildcards './far-*'
           rm -rf site-main
           if [ -n "$PREVIEW_PATH" ]; then rm -rf "_site/$PREVIEW_PATH"; fi
           if [ -n "$INEPTIE_PATH" ]; then rm -rf "_site/$INEPTIE_PATH"; fi

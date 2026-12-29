@@ -1,6 +1,6 @@
 // The hangar's films (docs/PLAN-AVANT-JEU-AAA.md): each spacecraft in low Earth orbit, the camera going once round it — a loop — as
-// the game draws it, converged, 1920 × 1080 → remote-results/turns/<craft>/NNN.jpg, then assets/title/turn-<craft>.mp4 (H.264, a key
-// picture every 12: a drag seeks in it) and its first picture, turn-<craft>-0.webp. FFmpeg and cwebp on the path.
+// the game draws it, converged, 1920 × 1080 → remote-results/turns/<craft>/NNN.jpg, then assets/far/far-turn-<craft>.mp4 (H.264, a key
+// picture every 12: a drag seeks in it) and its first picture, assets/title/turn-<craft>-0.webp. FFmpeg and cwebp on the path.
 //
 //   bun scripts/title-turntables.ts [ranger,lander,endurance,shuttle] [views=288]        (12 s a turn at 24 images/s)
 // VIEWS="0,72,144": those views only, no film (to frame). ENCODE=1: the film again from the pictures there.
@@ -24,7 +24,7 @@ const dir = (v: string) => `remote-results/turns/${v}`;
 const file = (v: string, k: number) => `${dir(v)}/${String(k).padStart(3, "0")}.jpg`;
 
 async function encode(v: string) {
-  const out = `assets/title/turn-${v}.mp4`;
+  const out = `assets/far/far-turn-${v}.mp4`;
   await $`ffmpeg -y -loglevel error -framerate 24 -i ${dir(v)}/%03d.jpg -vf scale=1280:720:flags=lanczos,format=yuv420p -c:v libx264 -preset veryslow -crf ${v === "endurance" ? 35 : 32} -g 12 -bf 0 -movflags +faststart -an ${out}`;
   await $`cwebp -quiet -q 78 -resize 1280 720 ${file(v, 0)} -o assets/title/turn-${v}-0.webp`;
   console.log(`${out}: ${(Bun.file(out).size / 1e6).toFixed(2)} MB`);

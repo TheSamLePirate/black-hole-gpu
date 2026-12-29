@@ -94,6 +94,23 @@ describe.skipIf(!E2E)("by plane, on the title", () => {
     await app.waitFor(`!document.querySelector("[data-testid=mission-brief]")`, 5000);
   });
 
+  test("without the far pictures (GitHub Pages, its server silent): the way to play's picture stays, the page works", async () => {
+    await app.cdp.send("Network.enable");
+    await app.cdp.send("Network.setBlockedURLs", { urls: ["*far-*"] });
+    const errors = app.cdp.errors.length;
+    await app.click("[data-testid=title-tab-challenges]");
+    await Bun.sleep(1500);
+    const src = await app.js<string>(`document.querySelector(".tt-stage-layers img:last-child")?.getAttribute("src") ?? ""`);
+    console.log(`  shown: ${src}`);
+    expect(src).toContain("mode-plane-wide");
+    expect(await app.js<boolean>(`document.querySelector(".tt-stage-layers img:last-child").naturalWidth > 0`)).toBe(true);
+    await app.cdp.send("Network.setBlockedURLs", { urls: [] });
+    // (this test's own refusals taken off the page's count)
+    app.cdp.errors.length = errors;
+    await app.click("[data-testid=title-tab-free]");
+    await settle();
+  });
+
   test("the flight launched: the F-35B at the airfield chosen", async () => {
     await app.press("Escape");
     await app.waitFor(`!!document.querySelector("[data-testid=pause]")`);

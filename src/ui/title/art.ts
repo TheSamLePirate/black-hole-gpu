@@ -34,15 +34,16 @@ import planeCard from "../../../assets/title/mode-plane-card.webp";
 import planeWide from "../../../assets/title/mode-plane-wide.webp";
 import shipCard from "../../../assets/title/mode-ship-card.webp";
 import shipWide from "../../../assets/title/mode-ship-wide.webp";
-import turnEndurance from "../../../assets/title/turn-endurance.mp4";
+import turnEndurance from "../../../assets/far/far-turn-endurance.mp4";
 import turnEndurance0 from "../../../assets/title/turn-endurance-0.webp";
-import turnLander from "../../../assets/title/turn-lander.mp4";
+import turnLander from "../../../assets/far/far-turn-lander.mp4";
 import turnLander0 from "../../../assets/title/turn-lander-0.webp";
-import turnRanger from "../../../assets/title/turn-ranger.mp4";
+import turnRanger from "../../../assets/far/far-turn-ranger.mp4";
 import turnRanger0 from "../../../assets/title/turn-ranger-0.webp";
-import turnShuttle from "../../../assets/title/turn-shuttle.mp4";
+import turnShuttle from "../../../assets/far/far-turn-shuttle.mp4";
 import turnShuttle0 from "../../../assets/title/turn-shuttle-0.webp";
 import { SCENE_THUMBS } from "../scene-thumbs";
+import { sourcesOf } from "./far";
 import type { StagePicture } from "./stage";
 import { STAGE_ART } from "./stage-art";
 import type { WeatherPreset } from "../../weather";
@@ -121,7 +122,15 @@ export function turntable(craft: VesselChoice): Turntable {
   Object.assign(v, { muted: true, loop: true, playsInline: true, preload: "auto", poster: first, disablePictureInPicture: true });
   v.setAttribute("muted", "");
   v.setAttribute("playsinline", "");
-  v.src = film;
+  const sources = sourcesOf(film);
+  v.src = sources.shift()!;
+  // (the site without the film: the game's server's — ui/title/far.ts —, else its first picture stays)
+  v.addEventListener("error", () => {
+    const next = v.hasAttribute("src") ? sources.shift() : undefined;
+    if (!next) return;
+    v.src = next;
+    go();
+  });
   el.append(v);
   const still = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   let on = false;

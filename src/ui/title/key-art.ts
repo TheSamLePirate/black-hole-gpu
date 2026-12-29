@@ -1,39 +1,39 @@
 // By plane's lists and the airports offered, each where it is flown (docs/PLAN-AVANT-JEU-AAA.md): the pictures the game made there
-// (scripts/title-keyart.ts, scripts/build-title-keyart.py). An entry without a picture of its own takes the way to play's.
+// (scripts/title-keyart.ts, scripts/build-title-keyart.py; on GitHub Pages, from the game's server: ui/title/far.ts). An entry without a picture of its own takes the way to play's.
 
-import atAjaccio from "../../../assets/title/at-ajaccio.webp";
-import atAlps from "../../../assets/title/at-alps.webp";
-import atCarrier from "../../../assets/title/at-carrier.webp";
-import atCarrierNight from "../../../assets/title/at-carrier-night.webp";
-import atConvoy from "../../../assets/title/at-convoy.webp";
-import atCorsica from "../../../assets/title/at-corsica.webp";
-import atCuers from "../../../assets/title/at-cuers.webp";
-import atEdwards from "../../../assets/title/at-edwards.webp";
-import atEdwardsRunway from "../../../assets/title/at-edwards-runway.webp";
-import atHyeres from "../../../assets/title/at-hyeres.webp";
-import atIrwin from "../../../assets/title/at-irwin.webp";
-import atLion from "../../../assets/title/at-lion.webp";
-import atMachLoop from "../../../assets/title/at-mach-loop.webp";
-import atPanamint from "../../../assets/title/at-panamint.webp";
-import atRainbow from "../../../assets/title/at-rainbow.webp";
-import atRiviera from "../../../assets/title/at-riviera.webp";
-import atRogers from "../../../assets/title/at-rogers.webp";
-import atSalon from "../../../assets/title/at-salon.webp";
-import atSea from "../../../assets/title/at-sea.webp";
-import atSky from "../../../assets/title/at-sky.webp";
-import EDDF from "../../../assets/title/field-EDDF.webp";
-import EGLL from "../../../assets/title/field-EGLL.webp";
-import EHAM from "../../../assets/title/field-EHAM.webp";
-import ELLX from "../../../assets/title/field-ELLX.webp";
-import KATL from "../../../assets/title/field-KATL.webp";
-import KJFK from "../../../assets/title/field-KJFK.webp";
-import KLAX from "../../../assets/title/field-KLAX.webp";
-import KSFO from "../../../assets/title/field-KSFO.webp";
-import LFPG from "../../../assets/title/field-LFPG.webp";
-import OMDB from "../../../assets/title/field-OMDB.webp";
-import RJTT from "../../../assets/title/field-RJTT.webp";
-import VHHH from "../../../assets/title/field-VHHH.webp";
-import YSSY from "../../../assets/title/field-YSSY.webp";
+import atAjaccio from "../../../assets/far/far-at-ajaccio.webp";
+import atAlps from "../../../assets/far/far-at-alps.webp";
+import atCarrier from "../../../assets/far/far-at-carrier.webp";
+import atCarrierNight from "../../../assets/far/far-at-carrier-night.webp";
+import atConvoy from "../../../assets/far/far-at-convoy.webp";
+import atCorsica from "../../../assets/far/far-at-corsica.webp";
+import atCuers from "../../../assets/far/far-at-cuers.webp";
+import atEdwards from "../../../assets/far/far-at-edwards.webp";
+import atEdwardsRunway from "../../../assets/far/far-at-edwards-runway.webp";
+import atHyeres from "../../../assets/far/far-at-hyeres.webp";
+import atIrwin from "../../../assets/far/far-at-irwin.webp";
+import atLion from "../../../assets/far/far-at-lion.webp";
+import atMachLoop from "../../../assets/far/far-at-mach-loop.webp";
+import atPanamint from "../../../assets/far/far-at-panamint.webp";
+import atRainbow from "../../../assets/far/far-at-rainbow.webp";
+import atRiviera from "../../../assets/far/far-at-riviera.webp";
+import atRogers from "../../../assets/far/far-at-rogers.webp";
+import atSalon from "../../../assets/far/far-at-salon.webp";
+import atSea from "../../../assets/far/far-at-sea.webp";
+import atSky from "../../../assets/far/far-at-sky.webp";
+import EDDF from "../../../assets/far/far-field-EDDF.webp";
+import EGLL from "../../../assets/far/far-field-EGLL.webp";
+import EHAM from "../../../assets/far/far-field-EHAM.webp";
+import ELLX from "../../../assets/far/far-field-ELLX.webp";
+import KATL from "../../../assets/far/far-field-KATL.webp";
+import KJFK from "../../../assets/far/far-field-KJFK.webp";
+import KLAX from "../../../assets/far/far-field-KLAX.webp";
+import KSFO from "../../../assets/far/far-field-KSFO.webp";
+import LFPG from "../../../assets/far/far-field-LFPG.webp";
+import OMDB from "../../../assets/far/far-field-OMDB.webp";
+import RJTT from "../../../assets/far/far-field-RJTT.webp";
+import VHHH from "../../../assets/far/far-field-VHHH.webp";
+import YSSY from "../../../assets/far/far-field-YSSY.webp";
 
 /** the airports offered, an A320 on the runway */
 export const AIRPORT_ART: Record<string, string> = {

@@ -50,7 +50,9 @@ for name in sorted({os.path.basename(p)[:-4] for p in glob.glob(f"{SRC}/*.png")}
     cx, tx = AT.get(name, (0.5, 0.64))
     # (2000 wide keeps the subject at 0.64 without leaving the picture)
     wide = crop(im, 2000, 1125, cx, tx, 0.5).resize((1920, 1080), Image.LANCZOS)
-    out = f"{OUT}/{CARDS.get(name, name)}{'-wide' if name in CARDS else ''}.webp"
+    # (the places and the airports: left out of the GitHub Pages site — src/ui/title/far.ts)
+    folder = "assets/far/far-" if name.startswith(("at-", "field-")) else f"{OUT}/"
+    out = f"{folder}{CARDS.get(name, name)}{'-wide' if name in CARDS else ''}.webp"
     wide.save(out, "WEBP", quality=73, method=6)
     total += os.path.getsize(out)
     print(out, os.path.getsize(out) // 1024, "KB")

@@ -3,12 +3,15 @@
 // one when the focus has stayed on it a moment — a list run through asks for none. Never more than two layers in the page.
 
 import { h } from "../kit";
+import { pictureAt } from "./far";
 
 export interface StagePicture {
   /** the picture, 1920 × 1080 */
   url: string;
   /** its small one, shown at once (none: the last picture stays until the large one is there) */
   small?: string;
+  /** another, always in the site: shown when the page has none yet, and when this one cannot be had (ui/title/far.ts) */
+  meanwhile?: string;
 }
 
 export interface Stage {
@@ -21,8 +24,8 @@ export interface Stage {
 
 /** the focus stays this long on a thing before its large picture is asked [ms] */
 const DWELL_MS = 140;
-/** large pictures already decoded in this page: shown at once */
-const ready = new Set<string>();
+/** large pictures already decoded in this page, and where: shown at once */
+const ready = new Map<string, string>();
 
 /** A page's picture, `first` at once; `extra`: what the page lays over it (a turntable, a globe). */
 export function stage(first: StagePicture, ...extra: (HTMLElement | null)[]): Stage {
@@ -53,25 +56,23 @@ export function stage(first: StagePicture, ...extra: (HTMLElement | null)[]): St
     if (p.url === now) return;
     now = p.url;
     clearTimeout(timer);
-    const only = !p.small || p.small === p.url || ready.has(p.url);
-    const first = !layers.firstChild;
-    if (only && (first || ready.has(p.url))) return put(p.url, false);
-    if (!only) put(p.small!, true);
+    const have = ready.get(p.url);
+    if (have) return put(have, false);
+    const none = !layers.firstChild;
+    // (the site's own picture, the page's first: at once, no fade)
+    if (none && !p.small && !p.meanwhile) return put(p.url, false);
+    if (p.small && p.small !== p.url) put(p.small, true);
+    else if (none && p.meanwhile) put(p.meanwhile, false);
     timer = window.setTimeout(
-      () => {
-        const im = new Image();
-        im.src = p.url;
-        void im
-          .decode()
-          .then(() => {
-            ready.add(p.url);
-            if (now === p.url && el.isConnected) put(p.url, false);
-          })
-          .catch(() => {
-            /* (offline, or gone: the small one stays) */
-          });
-      },
-      first ? 0 : DWELL_MS,
+      () =>
+        void pictureAt(p.url).then((at) => {
+          if (at) ready.set(p.url, at);
+          if (now !== p.url || !el.isConnected) return;
+          // (nowhere — offline, the server silent —: the small one stays, or the one kept for that)
+          if (at) put(at, false);
+          else if (!p.small && p.meanwhile) put(p.meanwhile, false);
+        }),
+      none ? 0 : DWELL_MS,
     );
   };
   show(first);
