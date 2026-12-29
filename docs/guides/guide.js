@@ -50,6 +50,20 @@
     }
   }
 
+  // --- ce qui défile sur le côté (le clavier, un grand tableau) : le bord s'estompe là où il en reste
+  const bords = (d) => {
+    const reste = d.scrollWidth - d.clientWidth;
+    d.classList.toggle("deborde", reste > 8);
+    d.classList.toggle("suite-d", reste - d.scrollLeft > 8);
+    d.classList.toggle("suite-g", reste > 8 && d.scrollLeft > 8);
+  };
+  const suite = new ResizeObserver((l) => { for (const e of l) bords(e.target.closest(".defile")); });
+  for (const d of $$(".defile")) {
+    d.addEventListener("scroll", () => bords(d), { passive: true });
+    suite.observe(d);
+    for (const e of d.children) suite.observe(e);
+  }
+
   // --- le clavier : la touche choisie dite sous le dessin
   for (const c of $$(".clavier")) {
     const dit = $(".cl-dit", c);

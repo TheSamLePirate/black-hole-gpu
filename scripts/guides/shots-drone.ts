@@ -562,18 +562,15 @@ export default {
         await ferme(t);
         await t.js("(window.__pads = [__g.pad], __g.off(), 1)");
         await ecran(t);
-        await lance(t, "photo-720", "drone-montblanc");
-        await jour(t, "2026-07-10T08:30:00Z");
+        await lance(t, "photo-720", "drone-paris");
+        await jour(t, "2026-06-21T08:40:00Z");
         await vue(t, "cockpit");
-        // (the launch place slopes among the bushes: the drone was found on its back there before it was ever armed — drone-7.log, roll
-        // 158°. Set down again, armed and lifted within the same second; from the fourth try, a few metres aside. Its height is read,
-        // not a time: the mini's frames are slow)
+        // (over the Champ-de-Mars: at the lac Blanc the drone is found on its back before it is armed — PROBLEMES-A-REGLER)
         const essai =
           await t.js<number>(`(async () => { const D = Math.PI / 180, image = () => new Promise((q) => requestAnimationFrame(q));
           await __g.until((s) => !s.armingDisabled.includes("BOOTGRACE"), 12_000);
           for (let k = 0; k < 9; k++) { __g.off();
-            if (k < 3) __bh.drone.relaunch();
-            else __bh.camera.droneSetDown({ lat: (45.9794 + 0.00012 * k * Math.cos(k)) * D, lon: (6.8908 + 0.00017 * k * Math.sin(k)) * D, heading: 187 * D });
+            __bh.drone.relaunch();
             for (let n = 0; n < 3; n++) { __bh.touch(); await image(); }
             __bh.drone.arm(true);
             if (!(await __g.until((s) => s.armed, 1200))) { __bh.drone.arm(false); await __g.wait(200); continue; }

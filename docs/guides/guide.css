@@ -221,6 +221,12 @@ figcaption{margin-top:10px;font-size:14px;line-height:1.5;color:var(--gris);max-
 .chiffres dd{margin:0;font:700 clamp(32px,3.4vw,46px)/1 var(--titre)}
 .chiffres dd small{font-size:.5em;font-weight:600;margin-left:4px}
 .defile{overflow-x:auto;scrollbar-width:thin}
+/* (ce qui dépasse l'écran le montre : le bord s'estompe du côté où il en reste) */
+.defile.suite-d{mask-image:linear-gradient(to left,#0000 0,#000 56px)}
+.defile.suite-g{mask-image:linear-gradient(to right,#0000 0,#000 56px)}
+.defile.suite-d.suite-g{mask-image:linear-gradient(to right,#0000 0,#000 56px,#000 calc(100% - 56px),#0000 100%)}
+.cl-glisse{display:none;margin:10px 0 0;color:var(--gris);font-size:14.5px}
+.deborde+.cl-glisse{display:block}
 .tableau{margin:22px 0}
 table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.5}
 caption{text-align:left;font:700 20px/1.2 var(--titre);padding-bottom:10px}
@@ -250,6 +256,7 @@ tbody th{font-weight:700}
 .pied{background:var(--creux);padding:48px max(5vw,20px) 56px}
 .pied>*{max-width:1370px;margin-inline:auto}
 .pied p{margin-top:30px;color:var(--gris);font-size:14.5px;max-width:1370px}
+.pied p a{color:var(--encre)}
 .autres{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 24px}
 .autres a{display:block;padding:14px 0;border-top:1px solid var(--trait);text-decoration:none;color:var(--encre)}
 .autres b{display:block;font:700 24px/1.1 var(--titre)}
