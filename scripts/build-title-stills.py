@@ -1,5 +1,5 @@
 """The scenes' large pictures behind the title's pages (docs/PLAN-AVANT-JEU-AAA.md) from scripts/title-stills.ts's captures
-(remote-results/stills/<slug>.png, 1920 x 1080): 1600 x 900 webp in assets/stage/, and src/ui/title/stage-art.ts, one import a scene.
+(remote-results/stills/<slug>.webp): 1280 x 720 webp in assets/stage/, and src/ui/title/stage-art.ts, one import a scene.
 usage: python3 scripts/build-title-stills.py   (Pillow; bun for the scenes' names)"""
 import json
 import os
@@ -17,11 +17,10 @@ names = json.loads(
 total = 0
 imports, entries = [], []
 for name, slug in names:
-    src, out = f"{SRC}/{slug}.png", f"{OUT}/{slug}.webp"
+    src, out = f"{SRC}/{slug}.webp", f"{OUT}/{slug}.webp"
     if os.path.exists(src):
-        Image.open(src).convert("RGB").resize((1600, 900), Image.LANCZOS).save(out, "WEBP", quality=66, method=6)
+        Image.open(src).convert("RGB").save(out, "WEBP", quality=76, method=6)
     if not os.path.exists(out):
-        print("no picture:", name)
         continue
     total += os.path.getsize(out)
     i = len(imports)

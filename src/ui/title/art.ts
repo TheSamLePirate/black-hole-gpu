@@ -3,7 +3,8 @@
 // a film once round each craft (scripts/title-turntables.ts) — turned by a drag, slowly on their own; On foot's
 // planispheres (E6).
 
-import fieldArt from "../../../assets/title/field.webp";
+import airportCard from "../../../assets/title/mode-airport-card.webp";
+import airportWide from "../../../assets/title/mode-airport-wide.webp";
 import hourDawn from "../../../assets/title/hour-dawn.webp";
 import hourDusk from "../../../assets/title/hour-dusk.webp";
 import hourMorning from "../../../assets/title/hour-morning.webp";
@@ -55,8 +56,7 @@ export const MODE_ART: Record<ModeId, { card: string; wide: string }> = {
   drone: { card: droneCard, wide: droneWide },
   ship: { card: shipCard, wide: shipWide },
   free: { card: freeCard, wide: freeWide },
-  // (the airport view: the airfield's picture — By plane's free flight's — until its own)
-  airport: { card: fieldArt, wide: fieldArt },
+  airport: { card: airportCard, wide: airportWide },
 };
 
 /** A scene's picture behind a page: the large one where there is one, the gallery's small one at once (null: no picture). */
@@ -81,7 +81,7 @@ export const TURNTABLES: Record<VesselChoice, { film: string; first: string }> =
 // aircraft, the airfield, the hour of the day, the weather (null: as it is — the aircraft's; real: the clear sky's)
 const AIRCRAFT_ART: Record<Aircraft, string> = { f35: planeF35, a320: planeA320, h145: planeH145, ec130: planeEC130 };
 export const aircraftArt = (a: Aircraft) => AIRCRAFT_ART[a] ?? planeWide;
-export const FIELD_ART: string = fieldArt;
+export const FIELD_ART: string = airportWide;
 const HOUR_ART: Partial<Record<Hour, string>> = { dawn: hourDawn, morning: hourMorning, noon: hourNoon, dusk: hourDusk, night: hourNight };
 export const hourArt = (h: Hour) => HOUR_ART[h] ?? hourMorning;
 const WEATHER_ART: Partial<Record<WeatherPreset, string>> = {

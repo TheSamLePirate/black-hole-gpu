@@ -108,9 +108,36 @@ export class Intro {
     return this.kept !== null;
   }
 
+  /** The title closed for a moment (its settings): the black hole put aside, not drawn — taken back when it opens again. */
+  putAside() {
+    if (!this.kept) return;
+    this.kept.remove();
+    this.aside = this.kept;
+    this.kept = null;
+    this.restBackdrop(true);
+  }
+  private aside: HTMLCanvasElement | null = null;
+  /** The title open again: the black hole put aside behind it (none: nothing). */
+  takeBack(host: HTMLElement) {
+    if (!this.aside) return;
+    this.kept = this.aside;
+    this.aside = null;
+    host.prepend(this.kept);
+    this.restBackdrop(false);
+  }
+  /** …or never taken back (a game begun from there): ended. */
+  get putBy() {
+    return this.aside !== null;
+  }
+
   /** The title closed: its black hole gone towards us as the game comes (Continue; a launch: under the entry's veil already), then
    *  stopped, the Worker ended. */
   dropBackdrop() {
+    if (this.aside) {
+      this.aside = null;
+      removeEventListener("pointermove", this.onLook);
+      return this.endPainter();
+    }
     const sky = this.kept;
     if (!sky) return;
     this.kept = null;

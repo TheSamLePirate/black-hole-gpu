@@ -60,13 +60,13 @@ describe.skipIf(!E2E)("the intro", () => {
     await shot("E1-3-logo");
     // (the Worker drew the background; the orb follows the boot — the graphics held: still before the image)
     await app.waitOptional(`!!document.querySelector("#loading").dataset.bg`, 10_000);
-    await at(7600);
+    await at(8200);
     await shot("E1-4-titre");
     // (__bh not there yet — the graphics held: the intro's element says where it stands)
     const s = await app.js<{ bg: string; orb: string; docked: string; done: boolean }>(
       `(() => { const l = document.querySelector("#loading"); return { ...l.dataset, done: l.classList.contains("done") }; })()`,
     );
-    console.log(`  at 7.6 s: ${JSON.stringify(s)}`);
+    console.log(`  at 8.2 s: ${JSON.stringify(s)}`);
     expect(s.bg).toBe("webgl2");
     expect(["solving", "weaving", "searching", "connecting"]).toContain(s.orb);
     // (the sequence over; the title built from the start (E2): the name and the emblem glided onto it, the graphics

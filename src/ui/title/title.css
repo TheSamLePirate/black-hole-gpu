@@ -10,6 +10,10 @@
   z-index: var(--z-modal);
   color: var(--m-ink);
   overflow: hidden;
+  /* (the menus' sizes, by the title's unit) */
+  --m-t-h3: calc(18 * var(--r));
+  --m-t-body: calc(15 * var(--r));
+  --m-t-caption: calc(12.5 * var(--r));
 }
 /* the page darkened towards the menu's side and the foot: over the black hole, or the live scene */
 .tt-root::before {
@@ -125,7 +129,7 @@ body.intro-docking .tt-root::before { opacity: 0; transition: none; }
 .tt-cont-text { display: grid; gap: calc(4 * var(--r)); min-width: 0; }
 .tt-cont-text b { font: 600 calc(20 * var(--r)) var(--m-f-title); letter-spacing: 0.24em; text-transform: uppercase; color: var(--m-warm); }
 .tt-cont-line { font: 500 calc(13.5 * var(--r)) var(--m-f-text); color: var(--m-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tt-continue small { font: 500 calc(11.5 * var(--r)) var(--m-f-value); color: var(--m-hint); }
+.tt-continue small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 calc(11.5 * var(--r)) var(--m-f-value); color: var(--m-hint); }
 .tt-continue::after {
   content: "";
   position: absolute;
@@ -618,7 +622,8 @@ body:has(#loading:not(.done)) .tt-main .tt-foot .m-prompts { display: none; }
   .tt-sheet { margin: 0; padding-bottom: 10px; }
   .tt-stage { bottom: 42vh; }
   .tt-turn video { left: 0; }
-  .tt-stage-shade { background: linear-gradient(180deg, rgba(2, 4, 9, 0.8) 0%, rgba(2, 4, 9, 0) 34%, rgba(2, 4, 9, 0) 48%, #020409 97%); }
+  .tt-stage-shade { background: linear-gradient(180deg, rgba(2, 4, 9, 0.8) 0%, rgba(2, 4, 9, 0) 34%, rgba(2, 4, 9, 0) 46%, #020409 94%); }
+  .tt-preview-art { object-position: 66% 50%; }
   .tt-picker .tt-acts { overflow-y: auto; }
   .tt-picker-body { display: flex; }
   .tt-free .tt-stage { bottom: 0; }

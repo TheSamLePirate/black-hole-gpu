@@ -254,8 +254,10 @@ export interface TitleDeps {
    *  flight's airfield (and its start), On foot's place on the Earth —: the Earth's maps and its relief asked meanwhile; null
    *  when none any more (another mode, another tab, the title closed without that launch) */
   depart?(at: TitleDeparture | null): void;
-  /** the title closed (the black hole behind it stopped: src/intro/intro.ts) */
-  closed?(): void;
+  /** the title closed (the black hole behind it stopped: src/intro/intro.ts) — `aside`: for a moment, open again soon */
+  closed?(aside: boolean): void;
+  /** the title open (its element) */
+  opened?(root: HTMLElement): void;
   /** a screen whose own picture fills the page (the black hole behind it not drawn meanwhile), or not */
   covered?(on: boolean): void;
   /** a short message (the GPU help's "address copied") */
@@ -306,6 +308,7 @@ export class TitleScreen {
     document.body.classList.add("title-open");
     this.root = h("div", { class: "tt-root", role: "dialog", "aria-modal": "true", "aria-label": "KERR", "data-testid": "title" });
     document.body.append(this.root);
+    this.d.opened?.(this.root);
     // (a mode's screen opened alone — the pause's Change mode ›: its back closes the title, then goes back there)
     this.router = new MenuRouter(this.root, {
       // (CM3: the departure follows the screen shown)
@@ -339,7 +342,8 @@ export class TitleScreen {
     });
   }
 
-  close() {
+  /** `aside`: for the settings, back here after */
+  close(aside = false) {
     if (!this.root) return;
     // (CM3: the departure dropped — unless the launch that closes the title starts there)
     if (!this.keepDeparture) this.setDeparture(null);
@@ -360,7 +364,7 @@ export class TitleScreen {
     this.globe = null;
     this.turn?.release();
     this.turn = null;
-    this.d.closed?.();
+    this.d.closed?.(aside);
     document.body.classList.remove("title-open");
     if (this.game) this.d.hold(false);
   }
@@ -570,7 +574,8 @@ export class TitleScreen {
         // (the game there: its settings over the title, their back the title — no game started by it)
         const g = this.game;
         if (!g) return this.choose({ id: "settings", title: T.settings, hint: T.settings, opens: true, run: (x) => x.settings() });
-        this.close();
+        // (the black hole put aside meanwhile: there again when they close)
+        this.close(true);
         g.settings();
       }),
     );
@@ -730,8 +735,8 @@ export class TitleScreen {
           class: "tt-search",
           type: "search",
           placeholder: tr({
-            fr: "Un aéroport : code ou nom (KLAX, Heathrow, Nice…)",
-            en: "An airport: code or name (KLAX, Heathrow, Nice…)",
+            fr: "Un code, un nom : KLAX, Heathrow, Nice…",
+            en: "A code, a name: KLAX, Heathrow, Nice…",
           }),
           "aria-label": tr({ fr: "Chercher un aéroport", en: "Search an airport" }),
           "data-testid": "title-airport-search",

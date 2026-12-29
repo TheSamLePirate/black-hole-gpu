@@ -274,7 +274,7 @@
 .pls-select { max-width: 60%; padding: 6px 10px; border-radius: 4px; border: 1px solid var(--m-hint); background: #10141c; color: var(--m-ink); font: 500 13.5px var(--m-f-text); }
 
 /* (the shaders compiled ahead, on the title: said at the page's foot, out of the menus' way) */
-body.title-open .fps-meter { display: none; }
+body.title-open :is(.fps-meter, .data-meter) { display: none; }
 body.title-open .compile-meter { top: auto; bottom: 6px; opacity: 0.75; }
 @media (max-width: 760px) { body.title-open .compile-meter[data-compiling="1"] > :not(.cm-calib) { display: none; } }
 

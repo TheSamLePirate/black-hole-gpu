@@ -18,10 +18,10 @@
   /* type: display, h1, h2, h3, body, caption */
   --m-t-display: clamp(64px, 9vw, 120px);
   --m-t-h1: clamp(32px, 3.6vw, 48px);
-  --m-t-h2: calc(28 * var(--r, 1px));
-  --m-t-h3: calc(18 * var(--r, 1px));
-  --m-t-body: calc(15 * var(--r, 1px));
-  --m-t-caption: calc(12.5 * var(--r, 1px));
+  --m-t-h2: 28px;
+  --m-t-h3: 18px;
+  --m-t-body: 15px;
+  --m-t-caption: 12px;
   --m-f-title: var(--hud-font, Rajdhani, system-ui, sans-serif);
   --m-f-text: var(--font, Inter, system-ui, sans-serif);
   --m-f-value: var(--mono, "JetBrains Mono", ui-monospace, monospace);

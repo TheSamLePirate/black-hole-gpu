@@ -4,6 +4,7 @@
 //
 //   bun scripts/title-turntables.ts [ranger,lander,endurance,shuttle] [views=288]        (12 s a turn at 24 images/s)
 // VIEWS="0,72,144": those views only, no film (to frame). ENCODE=1: the film again from the pictures there.
+// MAX=120: that many pictures, then let the machine go (run again: those there are kept, the film made once all are).
 import { $ } from "bun";
 import { existsSync, mkdirSync } from "node:fs";
 import { App, stopServer } from "../tests/e2e/lib/app";
@@ -11,6 +12,7 @@ import { App, stopServer } from "../tests/e2e/lib/app";
 const crafts = (process.argv[2] ?? "ranger,lander,endurance,shuttle").split(",");
 const N = Number(process.argv[3] ?? 288);
 const only = process.env.VIEWS?.split(",").map(Number);
+let left = Number(process.env.MAX ?? Number.POSITIVE_INFINITY);
 /** the camera's distance [m], its height [°], its lens [°] */
 const CAM: Record<string, { dist: number; pitch: number; fov: number }> = {
   ranger: { dist: 22.5, pitch: 12, fov: 38 },
@@ -23,8 +25,8 @@ const file = (v: string, k: number) => `${dir(v)}/${String(k).padStart(3, "0")}.
 
 async function encode(v: string) {
   const out = `assets/title/turn-${v}.mp4`;
-  await $`ffmpeg -y -loglevel error -framerate 24 -i ${dir(v)}/%03d.jpg -vf scale=1600:900:flags=lanczos,format=yuv420p -c:v libx264 -preset veryslow -crf 28 -g 12 -bf 0 -movflags +faststart -an ${out}`;
-  await $`cwebp -quiet -q 78 -resize 1600 900 ${file(v, 0)} -o assets/title/turn-${v}-0.webp`;
+  await $`ffmpeg -y -loglevel error -framerate 24 -i ${dir(v)}/%03d.jpg -vf scale=1280:720:flags=lanczos,format=yuv420p -c:v libx264 -preset veryslow -crf 31 -g 12 -bf 0 -movflags +faststart -an ${out}`;
+  await $`cwebp -quiet -q 78 -resize 1280 720 ${file(v, 0)} -o assets/title/turn-${v}-0.webp`;
   console.log(`${out}: ${(Bun.file(out).size / 1e6).toFixed(2)} MB`);
 }
 
@@ -55,6 +57,7 @@ try {
     for (let k = 0; k < N; k++) {
       if (only && !only.includes(k)) continue;
       if (!process.env.FRESH && existsSync(file(v, k))) continue;
+      if (left-- <= 0) break;
       const phase = await app.js<string>(`(async () => { for (let i = 0; i < 3; i++) { ${view(k)} __bh.step(1e-4); } __bh.touch();
         const r = __bh.renderer, frame = () => new Promise((q) => requestAnimationFrame(q));
         const t0 = performance.now(); for (let i = 0; i < 6; i++) await frame();
@@ -64,7 +67,8 @@ try {
       await Bun.write(file(v, k), Buffer.from(r.data, "base64"));
       if (k % 48 === 0) console.log(`  ${v} ${k}/${N} · ${phase} · ${((performance.now() - t0) / 1000).toFixed(0)} s`);
     }
-    if (!only) await encode(v);
+    if (!only && existsSync(file(v, N - 1))) await encode(v);
+    if (left <= 0) break;
   }
 } finally {
   app.close();

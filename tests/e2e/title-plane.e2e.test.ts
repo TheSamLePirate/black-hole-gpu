@@ -117,6 +117,8 @@ describe.skipIf(!E2E)("by plane, on the title", () => {
   }, 120_000);
 
   test("Challenges: one launched from its tab", async () => {
+    // (the flight's veil gone first: it holds up to 15 s for the departure's ground — CM3 — and covers the pause's buttons)
+    await app.waitFor(`!document.querySelector("[data-testid=entry]")`, 30_000);
     await app.press("Escape");
     await app.waitFor(`!!document.querySelector("[data-testid=pause]")`);
     // (the title's own closing — a View Transition — over before the pause is clicked)

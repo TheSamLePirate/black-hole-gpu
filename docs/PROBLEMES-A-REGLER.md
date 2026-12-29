@@ -3,6 +3,22 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Relevés en faisant les images du titre (29 décembre 2026)
+
+### Au large de Porto (Corse) : des rectangles couleur sable posés sur la mer (relevé le 29 décembre 2026, `feat/avant-jeu-aaa`, M1 Max)
+
+- **Où** : F-35 à 42,27° N, 8,62° E, 900 m du sol, cap 250, le 10 juillet 2026 à 18 h 05 UTC, vue extérieure (yaw 218, pitch 5, 26 m), Terre
+  raster, imagerie satellite. `scripts/title-keyart.ts` (version `afb462e66`, `plane-f35`).
+- **Vu** : la mer s'arrête net en escalier ; au-delà, un beige uni. L'image avait convergé, aucune tuile en attente. Deux passages, même image :
+  [capture](progress/avant-jeu/defaut-mer-porto-corse.jpg). Attendu : la mer partout.
+- **Preuve** : vu deux fois. **Cause** : non cherchée. **Piste** : la profondeur de l'eau des tuiles côtières, à cet endroit précis.
+
+### Mont-Blanc vu de 4 600 m : un pan de montagne blanc, sans imagerie, à bord droit (relevé le 29 décembre 2026, `feat/avant-jeu-aaa`, M1 Max)
+
+- **Où** : F-35 à 45,86° N, 6,95° E, 4 600 m du sol, cap 230, le 10 juillet 2026 à 17 h 55 UTC, vue extérieure (yaw 212).
+- **Vu** : devant l'avion, un quadrilatère de neige lisse à bord droit au milieu de pentes texturées. Aucune tuile en attente.
+- **Preuve** : vu une fois. **Cause** : non cherchée ; supposée : l'imagerie d'une tuile manquante remplacée par la teinte de la neige.
+
 ## Relevés en écrivant les guides de pilotage (28 et 29 décembre 2026)
 
 Une cinquantaine de défauts relevés par les rédacteurs de `docs/guides/`, du plus gênant pour un joueur au moins gênant. Chaque entrée dit sa preuve :

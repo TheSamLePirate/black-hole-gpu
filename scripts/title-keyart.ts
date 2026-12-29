@@ -5,7 +5,7 @@
 // cards) into assets/title/. The machine's Chrome, headless:
 //
 //   E2E_HEADED=0 bun scripts/title-keyart.ts [name,name…]        (KEYART_LIST=1: their names)
-// FRESH=1: those already there made again.
+// FRESH=1: those already there made again; MAX=3: that many, then let the machine go (run again for the rest).
 import { existsSync, mkdirSync } from "node:fs";
 import { App, stopServer } from "../tests/e2e/lib/app";
 
@@ -64,10 +64,6 @@ const SHOTS: Record<string, [setup: string, camera: string]> = {
     around(215, 6, 20, 42),
   ],
   // ---- the ways to play
-  "mode-plane": [
-    fly({ lat: 45.86, lon: 6.95, alt: 4600, hdg: 230, date: "2026-07-10T17:55:00Z", wingmen: 1, shape: "echelonR" }),
-    around(212, 5, 36, 40),
-  ],
   "mode-airport": [runway("a320", "KSFO", "2026-07-11T02:20:00Z"), around(212, 3.5, 48, 40)],
   // ---- the hours of a day, the weathers: the same framing off Nice
   ...Object.fromEntries(
@@ -173,7 +169,9 @@ if (process.env.KEYART_LIST) {
   process.exit(0);
 }
 mkdirSync(OUT, { recursive: true });
-const names = (process.argv[2]?.split(",") ?? Object.keys(SHOTS)).filter((n) => process.env.FRESH || !existsSync(`${OUT}/${n}.png`));
+const names = (process.argv[2]?.split(",") ?? Object.keys(SHOTS))
+  .filter((n) => process.env.FRESH || !existsSync(`${OUT}/${n}.png`))
+  .slice(0, Number(process.env.MAX ?? 999));
 
 const HIDE = `(() => { __bh.settings.showFps = false; __bh.settings.subtitles = false; document.body.classList.add("hide-ui", "benching");
   if (!document.querySelector("#keyart-hide")) { const c = document.createElement("style"); c.id = "keyart-hide"; c.textContent = "body > :not(#view) { visibility: hidden !important }"; document.head.append(c); }

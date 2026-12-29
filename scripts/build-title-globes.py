@@ -111,8 +111,8 @@ def save(im, name, q):
 # the Moon, Mars
 for world, gain in (("moon", 1500), ("mars", 1300)):
     size = (3072, 1536) if world == "moon" else (W, H)
-    save(Image.open(f"assets/planets-hd/{world}-color.jpg").convert("RGB").resize(size, Image.LANCZOS), f"globe-{world}", 58)
-    save(slopes(heights(f"assets/planets-hd/{world}-dem.bin"), gain), f"globe-{world}-n", 64)
+    save(Image.open(f"assets/planets-hd/{world}-color.jpg").convert("RGB").resize(size, Image.LANCZOS), f"globe-{world}", 46)
+    save(slopes(heights(f"assets/planets-hd/{world}-dem.bin"), gain), f"globe-{world}-n", 50)
 
 # the Earth: the cube's layout found on its small planisphere
 ref = np.asarray(Image.open("assets/planets/earth.jpg").convert("RGB").resize((512, 256), Image.LANCZOS), np.float32)
@@ -121,11 +121,11 @@ land = 255 - np.asarray(Image.open("assets/earth/ocean-med.jpg").convert("L").re
 how = solve(small, ref, land)
 d = grid(W, H)
 day = Image.fromarray(np.clip(cube(d, faces("assets/earth/day-high"), how), 0, 255).astype(np.uint8))
-save(day, "globe-earth", 82)
+save(day, "globe-earth", 72)
 d2 = grid(2048, 1024)
 z = heights("assets/earth/relief-med.bin")
 sea = np.asarray(Image.open("assets/earth/ocean-med.jpg").convert("L").resize((2048, 1024), Image.LANCZOS), np.float32)
-save(slopes(np.maximum(z, 0), 900, sea), "globe-earth-n", 78)
+save(slopes(np.maximum(z, 0), 900, sea), "globe-earth-n", 70)
 night = cube(d2, faces("assets/earth/night"), how).max(-1)
 cloud = cube(d2, faces("assets/earth/cloud-med"), how).mean(-1)
-save(Image.fromarray(np.stack([night, cloud, np.zeros_like(night)], -1).clip(0, 255).astype(np.uint8)), "globe-earth-l", 76)
+save(Image.fromarray(np.stack([night, cloud, np.zeros_like(night)], -1).clip(0, 255).astype(np.uint8)), "globe-earth-l", 62)

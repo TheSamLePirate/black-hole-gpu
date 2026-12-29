@@ -960,8 +960,10 @@ export function installBh(c: BhContext) {
       /** the built-in scenes' names (for __bh.preset) */
       scenes: () => Object.keys(presets),
       /** the scene gallery's pictures: each scene applied, left to converge, cropped to 16:9, 640 × 360,
-       *  posted to snapshots/scene-<slug>.webp (then: bun scripts/scene-thumbs.ts) */
-      captureScenes: async (names = Object.keys(presets), maxMs = 14000) => {
+       *  posted to snapshots/scene-<slug>.webp (then: bun scripts/scene-thumbs.ts); `size`: larger ones, returned as data URLs and
+       *  not posted (the title's: scripts/title-stills.ts) */
+      captureScenes: async (names = Object.keys(presets), maxMs = 14000, size?: [number, number]) => {
+        const large: string[] = [];
         const slug = (n: string) =>
           n
             .normalize("NFKD")
@@ -988,18 +990,24 @@ export function installBh(c: BhContext) {
           const t1 = performance.now();
           while (performance.now() - t1 < (moving ? 9000 : maxMs) && !(c.lastStats()?.phase === "converged" && !moving)) await wait(250);
           const img = await createImageBitmap(await renderer.exportPNG(settings));
-          const W = 640,
-            H = 360;
+          const [W, H] = size ?? [640, 360];
           const sw = Math.min(img.width, (img.height * W) / H),
             sh = (sw * H) / W;
           const cv = new OffscreenCanvas(W, H);
           const ctx = cv.getContext("2d")!;
           ctx.imageSmoothingQuality = "high";
           ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, W, H);
-          const out = await cv.convertToBlob({ type: "image/webp", quality: 0.82 });
+          const out = await cv.convertToBlob({ type: "image/webp", quality: size ? 0.95 : 0.82 });
+          if (size) {
+            const b = new Uint8Array(await out.arrayBuffer());
+            let bin = "";
+            for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode(...b.subarray(i, i + 8192));
+            large.push(btoa(bin));
+            continue;
+          }
           await fetch(`/__snapshot?name=scene-${slug(name)}.webp`, { method: "POST", body: out });
         }
-        return names.length;
+        return size ? large : names.length;
       },
       time: () => sim.time,
       /** the flight's phase: mode, control, stage (game/phase.ts) */

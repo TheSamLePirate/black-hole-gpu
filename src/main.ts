@@ -735,7 +735,8 @@ async function main() {
     entry: (show, launch) => gameEntry.play(show, launch, () => renderer.departureReady()),
     depart: titleDepart,
     toast: (s) => panel.toast(s),
-    closed: () => splash.dropBackdrop(),
+    closed: (aside) => (aside ? splash.putAside() : splash.dropBackdrop()),
+    opened: (root) => splash.takeBack(root),
     covered: (on) => {
       titlePageFull = on;
       splash.restBackdrop(on);
@@ -13748,6 +13749,8 @@ async function main() {
     // (a film captured frame by frame — __bh.film, PLAN-VIDEOS-PROMO PV0 —: a frame drawn only when the film asks one, so the one captured
     // is the step's own — its motion, its blur —, never a later one converging over the frozen scene)
     const filmWaits = filmHold.on && filmHold.n <= 0;
+    // (the title left by its settings, a game begun from there: its black hole ended)
+    if (splash.putBy && session.runs) splash.dropBackdrop();
     const capped =
       filmWaits ||
       (now - renderedAt < TITLE_COVERED_MS && titleCovers()) ||

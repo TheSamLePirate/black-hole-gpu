@@ -21,7 +21,8 @@ CARDS = {
 # (the nights, lifted a little: seen under the menu's shade)
 GAIN = {"at-carrier-night": 0.7, "hour-night": 0.72}
 # (the subject's middle in the render, when it is not the picture's own; and where the wide picture puts it)
-AT = {"mode-free": (0.5, 0.62), "mode-foot": (0.48, 0.5)}
+# (mode-ship.png: a view of the Ranger's film — scripts/title-turntables.ts, view 160 —, scaled up)
+AT = {"mode-ship": (0.57, 0.66)}
 
 
 def crop(im, w, h, cx, tx, cy=0.5):
@@ -32,9 +33,13 @@ def crop(im, w, h, cx, tx, cy=0.5):
     return im.crop((x, y, x + w, y + h))
 
 
+# (a way to play's picture that is another's too)
+SAME = {"mode-plane": "at-hyeres"}
 total = 0
-for path in sorted(glob.glob(f"{SRC}/*.png")):
-    name = os.path.basename(path)[:-4]
+for name in sorted({os.path.basename(p)[:-4] for p in glob.glob(f"{SRC}/*.png")} | set(SAME)):
+    path = f"{SRC}/{SAME.get(name, name)}.png"
+    if not os.path.exists(path):
+        continue
     if only and name not in only:
         continue
     im = Image.open(path).convert("RGB")
@@ -46,12 +51,12 @@ for path in sorted(glob.glob(f"{SRC}/*.png")):
     # (2000 wide keeps the subject at 0.64 without leaving the picture)
     wide = crop(im, 2000, 1125, cx, tx, 0.5).resize((1920, 1080), Image.LANCZOS)
     out = f"{OUT}/{CARDS.get(name, name)}{'-wide' if name in CARDS else ''}.webp"
-    wide.save(out, "WEBP", quality=84, method=6)
+    wide.save(out, "WEBP", quality=78, method=6)
     total += os.path.getsize(out)
     print(out, os.path.getsize(out) // 1024, "KB")
     if name in CARDS:
         card = f"{OUT}/{CARDS[name]}-card.webp"
-        crop(im, 1080, 1440, cx, 0.5).resize((720, 960), Image.LANCZOS).save(card, "WEBP", quality=84, method=6)
+        crop(im, 1080, 1440, cx, 0.5).resize((720, 960), Image.LANCZOS).save(card, "WEBP", quality=78, method=6)
         total += os.path.getsize(card)
         print(card, os.path.getsize(card) // 1024, "KB")
 print(f"{total / 1e6:.1f} MB")
