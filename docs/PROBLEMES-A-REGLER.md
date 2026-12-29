@@ -3,6 +3,349 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Relevés en écrivant les guides de pilotage (28 et 29 décembre 2026)
+
+Une cinquantaine de défauts relevés par les rédacteurs de `docs/guides/`, du plus gênant pour un joueur au moins gênant. Chaque entrée dit sa preuve :
+lu dans le code, constaté en exécutant le code, vu sur une capture, ou supposé. Les lignes sont celles de `7ab8338ef`, à quelques lignes près. Les guides
+décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relire le guide nommé.
+
+### A320 : la poignée du frein de parc serre et ne lâche jamais (relevé le 29 décembre 2026, guides)
+
+- **Où** : A320, poignée du frein de parc (`src/a320/deckctl.ts:134`).
+- **Vu** : Elle serre, elle ne lâche jamais ; seule la roue le fait. Attendu : un clic ou la molette la serre, un autre la lâche.
+- **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : dans `property-adjust` ou `property-cycle`, revenir à 0 depuis 1 ; un essai qui clique deux fois. Guide à relire : `a320`.
+
+### Hélicoptères : l'aide et la roue donnent B pour les flotteurs, la vraie touche est Maj+P (relevé le 29 décembre 2026, guides)
+
+- **Où** : Hélicoptères, flotteurs (`src/ui/keyhints.ts`, `src/ui/heliwheel.ts:265`).
+- **Vu** : L'aide et la roue disent B, qui répond « Pas sur l'hélicoptère » ; la vraie touche est Maj+P. Attendu : la touche annoncée les arme.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : écrire Maj+P aux deux endroits, ou lire la touche par `keyFor` ; un test qui compare l'aide au clavier. Guide à relire : `h145`, `ec130`.
+
+### Mission « La fronde » : perdue avec le moteur Équipage, la mission suivante reste fermée (relevé le 29 décembre 2026, guides)
+
+- **Où** : Mission « 6 · La fronde » (`src/game/spacemissions.ts`, `c6-slingshot`).
+- **Vu** : Le vaisseau tombe dans le trou noir en 43 h et la mission 7 reste fermée ; avec le moteur Cinéma, elle réussit. Attendu : elle se réussit avec le moteur Équipage.
+- **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : rejouer la mission avec les deux moteurs ; élargir la fenêtre de passage, ou exiger le moteur Cinéma dans l'énoncé. Guide à relire : `endurance`.
+
+### Mission « décoller, circulariser, se reposer » : elle dit G pour se poser, c'est F7 (relevé le 29 décembre 2026, guides)
+
+- **Où** : Mission « décoller, circulariser, se reposer » (`src/game/missions.ts:78`, `:83`).
+- **Vu** : Elle dit G, qui est le train. Attendu : la touche de l'atterrissage automatique : F7.
+- **Preuve** : lu et relu dans le code, pas vu dans le jeu. **Piste** : F7 dans l'objectif et dans la liste des touches. Guide à relire : `ranger`.
+
+### A320, pupitre Assisté Visuel : FD, LOC et APPR ne font rien (relevé le 29 décembre 2026, guides)
+
+- **Où** : A320, pupitre Assisté Visuel : FD, LOC, APPR (`src/ui/visual-assist.ts:198` à `:202`).
+- **Vu** : Rien : ils envoient `FD`, `LOC`, `APPR`, le poste attend `FD1`, `LOCButton`, `APPRButton` (`src/a320/deckgame.ts:92`). Attendu : les boutons engagent les directeurs et l'approche.
+- **Preuve** : lu et relu dans le code, pas vu dans le jeu. **Piste** : envoyer `FD1`, `LOCButton`, `APPRButton` ; un essai qui clique chaque bouton et lit le FMA. Guide à relire : `a320`.
+
+### Le stationnaire réengagé repart à son premier point (relevé le 29 décembre 2026, guides)
+
+- **Où** : Stationnaire (8) réengagé après un déplacement, et protection du sol (`src/controller/lowthrust.ts:534`, `ourAnchor`).
+- **Vu** : Il repart à son premier point : engagé à 296 m, réengagé à 221 m, il remonte à 296 m. Attendu : le vaisseau tient là où il est.
+- **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : effacer `ourAnchor` quand le stationnaire est coupé. Guide à relire : `lander`.
+
+### « Chasse aux drones » : le texte donne Ctrl pour le canon, c'est Espace (relevé le 29 décembre 2026, guides)
+
+- **Où** : Combat « Chasse aux drones » (`src/game/scenarios.ts:82`).
+- **Vu** : Le texte dit Ctrl. Attendu : la touche du canon : Espace.
+- **Preuve** : lu et relu dans le code, pas vu dans le jeu. **Piste** : « Espace ». Guide à relire : `f35`.
+
+### Drone au tactile : ni montée ni descente en ALT HOLD ou en drone photo, aucun bouton pour armer (relevé le 29 décembre 2026, guides)
+
+- **Où** : Drone, tactile (`src/ui/touchflight.ts`, `thrInput`).
+- **Vu** : Sans effet sur un drone photo ni en ALT HOLD ; aucun bouton pour armer. Attendu : le levier fait monter et descendre ; des boutons arment et changent de mode.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : lire `thrInput` comme une vitesse verticale dans ces modes ; deux boutons, armer et mode. Guide à relire : `drone`.
+
+### Roue, Autopilotes, « Transfert » : aucun écran ne planifie ce transfert (relevé le 29 décembre 2026, guides)
+
+- **Où** : Roue, Autopilotes, « Transfert » (`camera.planTransfer`, `src/main.ts:4272`).
+- **Vu** : Aucun écran n'appelle la planification : l'entrée répond toujours que rien n'est planifié. Attendu : un transfert se planifie quelque part, puis s'exécute là.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : ajouter l'écran qui planifie, ou retirer l'entrée. Guide à relire : `ranger`, `endurance`.
+
+### Drone : Maj+X relance en plein vol quand Maj tient les gaz (relevé le 29 décembre 2026, guides)
+
+- **Où** : Drone : Maj monte les gaz, Maj+X relance.
+- **Vu** : Le drone est relancé en plein vol. Attendu : presser X, gaz tenus, coupe.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : relancer seulement au sol ou désarmé, ou demander un second appui. Guide à relire : `drone`.
+
+### Navette en plané : la touche plein gaz annonce une remise de gaz sur les moteurs (relevé le 29 décembre 2026, guides)
+
+- **Où** : Navette en plané, touche plein gaz (`src/controller/computer.ts:1224`).
+- **Vu** : L'annonce d'une remise de gaz « sur les moteurs », qu'elle n'a pas. Attendu : un refus.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : refuser avec une phrase propre au planeur. Guide à relire : `navette`.
+
+### Navette sous 3 km : Maj+X engage le vol stationnaire (relevé le 29 décembre 2026, guides)
+
+- **Où** : Navette sous 3 km, Maj+X (`src/controller/spaceassist.ts:107`).
+- **Vu** : Le vol stationnaire est engagé, sans moteurs. Attendu : un vol stabilisé en plané.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : une récupération de planeur : ailes à plat, vitesse de meilleure finesse. Guide à relire : `navette`.
+
+### Ranger amarré à l'Endurance en vrille : Maj+X abandonne après 30 s (relevé le 29 décembre 2026, guides)
+
+- **Où** : Maj+X depuis le Ranger amarré à l'Endurance en vrille.
+- **Vu** : Abandon après 30 s (17,8 à 16,6 °/s). Attendu : la rotation s'arrête, comme depuis l'Endurance.
+- **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : piloter l'ensemble amarré depuis le vaisseau-mère, ou le dire au joueur. Guide à relire : `endurance`.
+
+### EC130 : poignée au ralenti en vol, l'autorotation automatique ne part pas (relevé le 29 décembre 2026, guides)
+
+- **Où** : EC130, poignée des gaz au ralenti en vol.
+- **Vu** : Elle ne part pas : le moteur compte encore comme tournant. Attendu : l'autorotation automatique part.
+- **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : juger le moteur par sa puissance, non par son état. Guide à relire : `ec130`.
+
+### EC130 : le bouton NAV du plan de vol est sans effet (relevé le 29 décembre 2026, guides)
+
+- **Où** : EC130, bouton NAV du plan de vol (`src/ui/routepanel.ts`, vers 390).
+- **Vu** : Sans effet en hélicoptère ; Maj+M marche. Attendu : il engage le suivi du plan.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : appeler le même ordre que Maj+M. Guide à relire : `ec130`.
+
+### F-35 : « ARRÊT IMPOSSIBLE » en rouge sur une finale normale (relevé le 29 décembre 2026, guides)
+
+- **Où** : F-35, HUD en finale (`src/ui/hud/symbology.ts:1875`).
+- **Vu** : « TWR < 1 · ARRÊT IMPOSSIBLE » en rouge. Attendu : rien sur un atterrissage normal.
+- **Preuve** : vu sur une capture du jeu. **Piste** : ne juger l'arrêt que d'un vaisseau à moteurs. Guide à relire : `f35`.
+
+### F-35 : « NaN KM » sur la page TSD avec un plan de vol (relevé le 29 décembre 2026, guides)
+
+- **Où** : F-35, page TSD avec un plan de vol (`src/f35/pcd.ts:2182`).
+- **Vu** : « NaN KM ». Attendu : une distance.
+- **Preuve** : vu sur une capture du jeu. **Piste** : tester la distance avant de l'écrire ; « -- » sinon. Guide à relire : `f35`.
+
+### F-35 : un repère d'orbite reste sur le HUD en vol (relevé le 29 décembre 2026, guides)
+
+- **Où** : F-35, HUD en vol.
+- **Vu** : Un repère d'orbite jaune reste affiché. Attendu : rien d'orbital.
+- **Preuve** : vu sur une capture du jeu. **Piste** : réserver ce repère au HUD d'espace. Guide à relire : `f35`.
+
+### F-35 : la bande d'état du PCD est coupée à gauche (relevé le 29 décembre 2026, guides)
+
+- **Où** : F-35, bande d'état du PCD.
+- **Vu** : La première est coupée à gauche (« LT 2900 »). Attendu : des colonnes entières.
+- **Preuve** : vu sur une capture du jeu. **Piste** : décaler ou réduire la première colonne. Guide à relire : `f35`.
+
+### F-35C choisi : « Préparer un vol » et le titre écrivent F-35B (relevé le 29 décembre 2026, guides)
+
+- **Où** : F-35C choisi : « Préparer un vol » et l'écran-titre (`src/ui/flighthub.ts`, `src/ui/title/plane.ts`).
+- **Vu** : F-35B. Attendu : F-35C.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : lire la variante choisie. Guide à relire : `f35`.
+
+### TARS sans clé, en F-35 : le carburant répondu en delta-v (relevé le 29 décembre 2026, guides)
+
+- **Où** : TARS sans clé, en F-35 : « Combien de carburant ? » (`src/game/tars.ts:205`).
+- **Vu** : « 0.0 mètres par seconde de delta-v ». Attendu : des kilos, un temps.
+- **Preuve** : vu sur une capture du jeu. **Piste** : répondre en kilogrammes et en minutes pour un avion. Guide à relire : `commun`.
+
+### Miller : « une heure = sept ans » dans les textes, environ 1 h 11 dans le jeu (relevé le 29 décembre 2026, guides)
+
+- **Où** : Une heure sur Miller (`src/game/spacecourse.ts:616`, `spacemissions.ts:210`, `fr-spacemissions.ts:63`, leçon 14).
+- **Vu** : « Sept ans ». Attendu : ce que la physique du jeu donne : environ 1 h 11.
+- **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : changer les textes, ou le dire comme la phrase du film. À trancher par Sam. Guide à relire : `ranger`, `endurance`.
+
+### Leçon spatiale 1 : « les flèches » tournent le nez, or elles règlent les gaz (relevé le 29 décembre 2026, guides)
+
+- **Où** : Espace, leçon 1 (`src/i18n/fr-spaceschool.ts:14`).
+- **Vu** : « Les flèches » : haut et bas règlent les gaz. Attendu : les touches qui tournent le nez.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : nommer les vraies touches par `keyFor`. Guide à relire : `ranger`.
+
+### Posé, « le pilote automatique : 7 » au lieu de F7 (relevé le 29 décembre 2026, guides)
+
+- **Où** : `src/i18n/fr-fc.ts:567` (et l'anglais).
+- **Vu** : « le pilote automatique : 7 ». Attendu : F7.
+- **Preuve** : lu et relu dans le code, pas vu dans le jeu. **Piste** : « F7 », en français et en anglais. Guide à relire : `ranger`.
+
+### Hélicoptères : « En finale » et « En croisière » annoncent les distances d'un avion (relevé le 29 décembre 2026, guides)
+
+- **Où** : Hélicoptères, « Préparer un vol » et le titre (`src/ui/flighthub.ts:170`, `src/ui/title/plane.ts:82`).
+- **Vu** : 15 et 40 km, ceux d'un avion. Attendu : 5 et 15 km.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : les distances selon l'appareil. Guide à relire : `h145`, `ec130`.
+
+### Hélicoptères : l'infobulle du phare donne la touche L, qui n'existe pas (relevé le 29 décembre 2026, guides)
+
+- **Où** : Hélicoptères, infobulle du phare (`src/heli/deck.ts:287`).
+- **Vu** : L, qui ne fait rien. Attendu : une touche qui existe.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : retirer la touche, ou en donner une. Guide à relire : `h145`, `ec130`.
+
+### EC130 : l'alerte du rotor de queue donne le mauvais sens (relevé le 29 décembre 2026, guides)
+
+- **Où** : EC130, alerte du rotor de queue (`src/ui/hud/alerts.ts`, `heli-tail`).
+- **Vu** : L'alerte dit à droite, comme au H145. Attendu : la cabine tourne à gauche.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : le sens selon le rotor de l'appareil. Guide à relire : `ec130`.
+
+### EC130 : l'autonomie du VEMD est trop optimiste (relevé le 29 décembre 2026, guides)
+
+- **Où** : EC130, autonomie du VEMD (`src/heli/systems.ts`, `S.flow`).
+- **Vu** : Environ 20 % trop optimiste. Attendu : le débit réel.
+- **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : le même débit que le modèle de vol. Guide à relire : `ec130`.
+
+### EC130 : des alertes et une leçon parlent de deux moteurs (relevé le 29 décembre 2026, guides)
+
+- **Où** : EC130, alertes et leçon d'autorotation (`src/heli/tasks.ts:203`, `:215`).
+- **Vu** : Des textes de biturbine. Attendu : une turbine.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : des textes au singulier pour l'EC130. Guide à relire : `ec130`.
+
+### EC130 : aucune alarme de survitesse (relevé le 29 décembre 2026, guides)
+
+- **Où** : EC130, survitesse.
+- **Vu** : Aucune. Attendu : une alarme.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : une alarme à la vitesse limite, comme au H145. Guide à relire : `ec130`.
+
+### Hélicoptères : le message dit que les flotteurs se replient au sol (relevé le 29 décembre 2026, guides)
+
+- **Où** : Hélicoptères, flotteurs sortis (`src/controller/heliflight.ts:861`).
+- **Vu** : Seul Maj+X les range. Attendu : « Se replient au sol ».
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : changer la phrase : « Maj+X les range ». Guide à relire : `h145`.
+
+### A320 : « Pas encore relié » sur des boutons qui agissent (relevé le 29 décembre 2026, guides)
+
+- **Où** : A320, infobulles de CLR, RCL, T.O CONFIG et du voyant rouge (`src/a320/deckgame.ts:66`, `:405`).
+- **Vu** : « Pas encore relié », alors qu'ils agissent. Attendu : ce qu'ils font.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : relire la liste des commandes non reliées. Guide à relire : `a320`.
+
+### A320 : AP1, AP2 et A/THR annoncés « Déconnexion » (relevé le 29 décembre 2026, guides)
+
+- **Où** : A320, infobulles d'AP1, AP2, A/THR (`src/i18n/fr-a320-deck.ts:31`).
+- **Vu** : « Déconnexion ». Attendu : engager, couper.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : « engager ou couper ». Guide à relire : `a320`.
+
+### A320, Assisté Visuel : « ±1000 » fait 100 ft, « rentrez les volets (P) » les sort (relevé le 29 décembre 2026, guides)
+
+- **Où** : A320, Assisté Visuel (`src/ui/visual-assist.ts:273`, `visual-assist-pure.ts:126`).
+- **Vu** : 100 ft si le pas est à 100 ; P ne fait que les sortir. Attendu : ±1000 ft ; rentrer les volets.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : un pas fixe de 1 000 ft ; retirer la touche P du conseil. Guide à relire : `a320`.
+
+### A320 : un refus renvoie à la page HOLD du MCDU, qui n'existe pas (relevé le 29 décembre 2026, guides)
+
+- **Où** : A320, refus d'une attente (`src/i18n/fr-a320.ts:3`).
+- **Vu** : La page HOLD du MCDU n'existe pas. Attendu : une page qui existe.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : changer la phrase, ou faire la page. Guide à relire : `a320`.
+
+### Navette : l'onglet ATTERRIR annonce 2 000 km de portée latérale, le planificateur en utilise 1 300 (relevé le 29 décembre 2026, guides)
+
+- **Où** : Navette, onglet ATTERRIR (`src/controller/computer.ts:197`).
+- **Vu** : 2 000 km. Attendu : 1 300 km de portée latérale, celle du planificateur.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : lire la portée de `src/shuttle/entry-law.ts`. Guide à relire : `navette`.
+
+### Navette : « Mise en orbite » propose une autre orbite que la sienne (relevé le 29 décembre 2026, guides)
+
+- **Où** : Navette, « Mise en orbite » (`src/ui/fc/computer.ts`, vers 328).
+- **Vu** : 200 km, plein est. Attendu : l'orbite qu'elle vise : 300 km, 51,6°.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : proposer 300 km et 51,6° quand la navette est l'appareil. Guide à relire : `navette`.
+
+### Navette : la leçon « Poser la navette » sort le train trop tard (relevé le 29 décembre 2026, guides)
+
+- **Où** : Navette, leçon « Poser la navette ».
+- **Vu** : À 90 m du sol ; l'automatisme le sort sous 600 m. Attendu : le train assez tôt : il met 8 s.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : « vers 600 m » dans la leçon. Guide à relire : `navette`.
+
+### De l'anglais dans l'interface française (relevé le 29 décembre 2026, guides)
+
+- **Où** : Interface française.
+- **Vu** : « IN FLIGHT », « IN ORBIT » (pause, Continuer), « rpm », « shuttle », « Warp managed by the hub… », « 7,178 km ». Attendu : du français.
+- **Preuve** : vu sur une capture du jeu. **Piste** : les traductions de `src/game/orbit.ts:238` existent déjà ; ajouter les autres, et la virgule française. Guide à relire : `commun`, `endurance`.
+
+### Atlas : des grues dans la couche des phares (relevé le 29 décembre 2026, guides)
+
+- **Où** : Atlas, couche Phares.
+- **Vu** : Des grues (« Tower crane · node/… »). Attendu : des phares.
+- **Preuve** : vu sur une capture du jeu. **Piste** : filtrer la couche sur les phares, écarter les noms bruts d'OpenStreetMap. Guide à relire : `commun`.
+
+### « Secours en montagne » n'est jamais affiché au titre (relevé le 29 décembre 2026, guides)
+
+- **Où** : « Secours en montagne » (`src/ui/title/activities.ts:189`).
+- **Vu** : Défini, jamais affiché au titre.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : l'afficher dans l'onglet des missions d'hélicoptère, ou la retirer. Guide à relire : `h145`.
+
+### Roue de l'A320 : ni « Préparer un vol », ni Replay, ni Photo, ni École (relevé le 29 décembre 2026, guides)
+
+- **Où** : Roue de l'A320.
+- **Vu** : Ni « Préparer un vol », ni Replay, ni Photo, ni École.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : ajouter ces secteurs, comme aux autres roues. Guide à relire : `a320`.
+
+### Caméra libre avec un A320 : l'entrée s'appelle « Voler en F-35 » (relevé le 29 décembre 2026, guides)
+
+- **Où** : Caméra libre, l'A320 étant l'appareil.
+- **Vu** : L'entrée s'appelle « Voler en F-35 » (`src/main.ts`, vers 7386).
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : nommer l'appareil piloté. Guide à relire : `a320`.
+
+### Le drone reçoit la roue des vaisseaux (relevé le 29 décembre 2026, guides)
+
+- **Où** : Drone.
+- **Vu** : Il reçoit la roue des vaisseaux, dont des fonctions lui sont refusées.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : une roue à lui : modèle, mode, école, courses. Guide à relire : `drone`.
+
+### Drones : l'inclinaison de caméra propre à chaque modèle ne sert pas (relevé le 29 décembre 2026, guides)
+
+- **Où** : Drones, inclinaison de la caméra (`src/drone/tuning.ts`).
+- **Vu** : Celle propre à chaque modèle ne sert jamais : 30° pour tous.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : lire l'inclinaison du modèle quand le réglage n'a pas été touché. Guide à relire : `drone`.
+
+### Course de drones : la prochaine porte est jaune sur la carte, verte dans le paysage (relevé le 29 décembre 2026, guides)
+
+- **Où** : Prochaine porte d'une course.
+- **Vu** : Jaune sur la carte, verte dans le paysage.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : une seule couleur. Guide à relire : `drone`.
+
+### Roue hors vol : « Guide d'ombre » marqué G, c'est Maj+J (relevé le 29 décembre 2026, guides)
+
+- **Où** : Roue hors vol, « Guide d'ombre ».
+- **Vu** : Marqué G ; c'est Maj+J.
+- **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : « Maj+J ». Guide à relire : `commun`.
+
+### F-35 : des panneaux du HUD se couvrent (relevé le 29 décembre 2026, guides)
+
+- **Où** : F-35, HUD.
+- **Vu** : L'instructeur couvre l'avionique ; la liste des armes, l'échelle de tir ; l'alerte TCAS, « AAR CLEARED ».
+- **Preuve** : vu sur une capture du jeu. **Piste** : placer ces panneaux l'un sous l'autre ; un essai de recouvrement par appareil. Guide à relire : `f35`.
+
+### Atlas : les boutons de la fiche d'un lieu débordent sur la carte (relevé le 29 décembre 2026, guides)
+
+- **Où** : Atlas, fiche d'un lieu.
+- **Vu** : Les boutons de droite débordent sur la carte.
+- **Preuve** : vu sur une capture du jeu. **Piste** : passer les boutons sur deux lignes. Guide à relire : `commun`.
+
+### Fumées coupées net : séparation des boosters, éjection (relevé le 29 décembre 2026, guides)
+
+- **Où** : Fumées : séparation des boosters, éjection.
+- **Vu** : Un pan coupé net ; un carré pointillé.
+- **Preuve** : vu sur une capture du jeu. **Piste** : adoucir le bord du volume de fumée. Guide à relire : `navette`, `f35`.
+
+### F2 en vol près d'un sol : le joueur serait posé à pied sous l'appareil (relevé le 29 décembre 2026, guides)
+
+- **Où** : `src/game/modes.ts`, `planMode` : le cas sans sol dessous est refusé, l'autre non.
+- **Preuve** : supposé, lu dans le code, non essayé. **Piste** : l'essayer en vol à 100 m, puis refuser en l'air. Guide à relire : `commun`.
+
+### A320 : un autofrein armé supprime le freinage au ralenti pendant le roulage (relevé le 29 décembre 2026, guides)
+
+- **Où** : `src/controller/motion.ts:543`.
+- **Preuve** : lu dans le code ; peut-être voulu. **Piste** : à trancher par Sam ; le guide l'explique. Guide à relire : `a320`.
+
+### F-35 : la liste d'approche du PCD demande moins de 82 m/s, l'approche automatique vole vers 92 m/s réservoirs pleins (relevé le 29 décembre 2026, guides)
+
+- **Où** : `src/f35/pcd.ts`, page CKL.
+- **Preuve** : lu dans le code. **Piste** : un seuil qui suit la masse. Guide à relire : `f35`.
+
+### H145 : voyants AP1 et A.TRIM, « OFF » allumé alors qu'ils sont engagés (relevé le 29 décembre 2026, guides)
+
+- **Où** : `src/heli/deck.ts:89`.
+- **Preuve** : supposé, lu dans le code, pas vu à l'image. **Piste** : regarder le poste, pilote automatique engagé. Guide à relire : `h145`.
+
+### EC130 : « 100 % » de carburant donne 215 kg dans un réservoir de 425 kg (relevé le 29 décembre 2026, guides)
+
+- **Où** : `src/vessels.ts`, `src/ui/flighthub.ts`.
+- **Preuve** : lu dans le code. **Piste** : un plein de 425 kg, ou « moitié » dans la fiche. Guide à relire : `ec130`.
+
+### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
+
+- `docs/VOL-HELICOPTERES.md` : B pour les flotteurs ; protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
+- `docs/VOL-VAISSEAUX.md` : §3.2, ancienne manette (`src/input/spacepad.ts` fait foi, comme pour la ligne « Pad » de `keymap.ts`) ; onglet « LAUNCH » ; les sept ans de Miller.
+- `docs/VOL-AVIONS.md` : ALT CST dit jamais produit ; `IDLE` pour `THR IDLE` ; seuil α floor des CONF 1 et 2 absent.
+- `docs/VOL-DRONES.md` : 30 min de stationnaire au 7 pouces (38 mesurées) ; textes de l'OSD cités en anglais. `CLAUDE.md` cite `tests/e2e/apprendre-drones`, absent.
+- `docs/F35.fr.md` : 13 missions et dix secteurs de roue (21 et 14). `docs/HOTAS.md` : Menu tenu ouvre la pause.
+- `docs/COCKPIT.md`, `docs/VAISSEAUX.fr.md` : dix ou douze pages d'écran (13) ; F4 pour ASSIST (Maj+F4).
+- `docs/MENUS.fr.md` : quatre façons de jouer (six). `docs/NETWORK.fr.md` : l'entrée s'appelle « Jouer ensemble ». `docs/comment-jouer.html` : observatoire sur Maj+Y (Maj+F7), ancien titre.
+- `docs/spatial/fr/rendezvous-docking.md` et la leçon 7 : capture à 0,3 m/s (0,5, `src/controller/docking.ts:538`).
+- **Preuve** : lus face au code. **Piste** : corriger chaque document dans le lot qui touche son sujet.
+
 ## ~~A320 : les spoilers sol « armés » en vol se désarment aussitôt (relevé le 28 décembre 2026, session Crew)~~ — réglé le 28 décembre (`a8e35cc03`, `src/a320/spoilers.ts`), le bouton de Crew remis
 
 - **Vu** : l'ordre « spoilers sol armés » de la console Crew ne tenait pas ; l'essai de l'A320 lit le bouton désarmé une demi-seconde après. Le
