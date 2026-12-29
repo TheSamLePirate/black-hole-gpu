@@ -399,14 +399,14 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Un pan coupé net ; un carré pointillé.
 - **Preuve** : vu sur une capture du jeu. **Piste** : adoucir le bord du volume de fumée. Guide à relire : `navette`, `f35`.
 
-### ~~La fenêtre des outils du jeu est en anglais~~ (relevé le 29 décembre 2026, session Unkernel) — réglé le 29 décembre (`@@SHA@@`) : ses huit onglets, le rapport du contrôle et l'état du pilote passent par le dictionnaire (`src/i18n/fr-tools.ts`) ; la page VAISSEAU de la tablette aussi ; cliquet des phrases anglaises de 39 à 34
+### ~~La fenêtre des outils du jeu est en anglais~~ (relevé le 29 décembre 2026, session Unkernel) — réglé le 29 décembre (`ea4a8a01b`) : ses huit onglets, le rapport du contrôle et l'état du pilote passent par le dictionnaire (`src/i18n/fr-tools.ts`) ; la page VAISSEAU de la tablette aussi ; cliquet des phrases anglaises de 39 à 34
 
 - **Où** : `src/ui/gametools.ts`, ses huit onglets (« Place », « Time », « Saves », « Journal »…).
 - **Vu** : lu dans le code ; la garde des phrases en anglais en compte cinq, les libellés d'un mot lui échappent. Attendu : du français, ou une fenêtre
   gardée pour le développement et dite telle.
 - **Piste** : la passer par `t()` comme les autres, environ soixante textes.
 
-### ~~L'ordinateur de vol resté ouvert donne des chiffres d'orbite à un hélicoptère posé~~ (relevé le 29 décembre 2026, e2e `guides-defects-2`, kerr-mini) — réglé le 29 décembre (`@@SHA@@`) : fermé sur tout appareil qui n'est pas un vaisseau, il dit pourquoi et se rouvre à bord d'un vaisseau ; la barre sous la carte lit la vitesse au sol (elle affichait 324,1 m/s, la rotation de la Terre) et n'a plus ni périapside ni apoapside (e2e `guides-defects-2`)
+### ~~L'ordinateur de vol resté ouvert donne des chiffres d'orbite à un hélicoptère posé~~ (relevé le 29 décembre 2026, e2e `guides-defects-2`, kerr-mini) — réglé le 29 décembre (`ea4a8a01b`) : fermé sur tout appareil qui n'est pas un vaisseau, il dit pourquoi et se rouvre à bord d'un vaisseau ; la barre sous la carte lit la vitesse au sol (elle affichait 324,1 m/s, la rotation de la Terre) et n'a plus ni périapside ni apoapside (e2e `guides-defects-2`)
 
 - **Vu** : ordinateur ouvert dans le Lander, puis H145 pris : « Altitude −9867 m », « Périapside −6373 km », et « Portée latérale : 30 km (la portance de la
   rentrée) » pour un hélicoptère posé à Chamonix. Attendu : l'ordinateur fermé, ou la page d'un aéronef.
@@ -473,7 +473,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : « Depuis : Earth », « Lunes de Earth », « Vers Moon », « Saturn » ; « Moon in the orbit's plane in 11.4 d · 3.14 km/s burn… (aim rough — corrections will refine it) » ; étapes « depart », « mcc », « capture » sur la carte. Attendu : du français, comme les lignes du tableau (« Départ », « Capture · Lune »).
 - **Preuve** : vu sur des captures du jeu et lu dans le code. **Piste** : le nom traduit des astres, déjà utilisé ailleurs ; une note faite de morceaux traduits. Guide à relire : `ranger`.
 
-### ~~Le Lander en croisière de plus de douze jours : batterie à plat, il ne tourne plus son nez, et rien ne le dit~~ (relevé le 29 décembre 2026, session Unkernel) — réglé le 29 décembre (`@@SHA@@`) : le plan compare le voyage à la batterie, à l'oxygène et aux épurateurs, prévient avant puis à l'exécution, et une alerte reste allumée tout le long (`tests/trip-lasting.test.ts`) ; modèle inchangé
+### ~~Le Lander en croisière de plus de douze jours : batterie à plat, il ne tourne plus son nez, et rien ne le dit~~ (relevé le 29 décembre 2026, session Unkernel) — réglé le 29 décembre (`ea4a8a01b`) : le plan compare le voyage à la batterie, à l'oxygène et aux épurateurs, prévient avant puis à l'exécution, et une alerte reste allumée tout le long (`tests/trip-lasting.test.ts`) ; modèle inchangé
 
 - **Où** : `src/game/systems.ts`, `lander` : 1,6 kW produits, 2 kW consommés, 120 kWh ; ordinateur de vol, MISSION.
 - **Vu** (vol sans affichage, du plan au JWST) : 30 jours d'attente en orbite basse, puis chaque poussée commence de côté (79° sur la première image) ; 157
