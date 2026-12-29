@@ -207,7 +207,7 @@ function build(c: CameraController): NdExtra | null {
     put("TD", VP.td, !!F?.desArmed);
     put("DECEL", VP.decel, !!F && F.lat === "NAV" && F.spdManaged);
   }
-  return { route, pseudo, active, dist, brg, ete, nav: N.on.l, fields, aids, traffic, taxi, appr: approachOf(c) };
+  return { route, pseudo, active, dist, brg, ete, nav: F ? F.lat === "NAV" : N.on.l, fields, aids, traffic, taxi, appr: approachOf(c) };
 }
 
 /** The approach shown (see NdApproach) — worked out again only when what decides it changes (the choice reads the relief). */

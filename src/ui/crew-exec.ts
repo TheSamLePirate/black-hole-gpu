@@ -35,7 +35,7 @@ import { checkArgs } from "../ai/tool-schema";
 import type { Tool } from "../ai/agent";
 import type { CameraController } from "../controls";
 import type { Settings } from "../settings";
-import { type Lang, tf, tr } from "../i18n";
+import { lang as gameLang, type Lang, tf, tr } from "../i18n";
 import { CHECKLISTS, type FailureKind } from "../game/systems";
 import { M_SECONDS } from "../units";
 import { unitsFor } from "./unitsys";
@@ -45,7 +45,7 @@ import { readResult, REFUSED, saidIn } from "./crew-answer";
 import { crewHeli, HELI_RUN } from "./crew-exec-heli";
 import { crewDrone, LOCAL_RUN } from "./crew-exec-local";
 import { otherCraft, SCHOOL_RUN } from "./crew-exec-school";
-import { crewSchool } from "./crew-school";
+import { crewSchool, ownNamed } from "./crew-school";
 import { A320_RUN } from "./crew-a320";
 import { crewAlertHelp } from "./crew-alerts";
 import type { SchoolList } from "../net/crewcmd-school";
@@ -680,6 +680,8 @@ export class CrewExec {
       let ok = true,
         msg = "",
         data: CrewAck["data"];
+      // (before it is carried out: the craft it is for)
+      const named = ownNamed(this.d.camera, p.cmd.act, p.cmd.args, gameLang);
       try {
         const r = readResult(await RUN[p.cmd.act](p.cmd.args, ctx));
         msg = r.line;
@@ -690,7 +692,7 @@ export class CrewExec {
         msg = (e instanceof Error ? e.message : String(e)).slice(0, 160);
       }
       const who = this.d.nameOf(from);
-      const what = tr(sayOf(p.cmd.act, p.cmd.args, unitsFor(this.d.settings)));
+      const what = tr(sayOf(p.cmd.act, named, unitsFor(this.d.settings)));
       if (!ok || !told) this.d.toast(ok ? tf("{0} (crew): {1}", who, what) : tf("{0} (crew): {1} — refused: {2}", who, what, msg));
       answer(ok, msg, data);
     };

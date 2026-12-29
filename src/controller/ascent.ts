@@ -51,7 +51,10 @@ import {
   returnStep,
   talCut,
 } from "./aborts";
+import { elements, orbitExtreme } from "../game/orbit";
+import { equatorAxes } from "../game/place";
 import { siteNamed } from "../game/sites";
+import { WGS84_F } from "../system/ellipsoid";
 import { fmtDur, spinAxis } from "./util";
 import { handPower } from "./shuttle";
 import { at } from "../shuttle/systems";
@@ -142,6 +145,9 @@ export interface Ascent {
   level: [Vec3, Vec3, Vec3];
   /** the last frame's figures, for the displays (`path`: the way it goes over the horizon [rad]; `q`: the greatest dynamic pressure [Pa]) */
   now: { h: number; v: number; apo: number; peri: number; path: number };
+  /** its orbit's highest and lowest heights over the ellipsoid [m], as the flight's own status says them (game/status.ts). `now`'s are the
+   *  guidance's, over the equator's radius: 4.9 km under them at Kennedy — « 0 km » at 3 km up on the crew's card, 29 Dec 2026 */
+  over: { apo: number; peri: number };
   q: number;
   /** flown over the ground from the pad [m]; the way so far and the one the guidance sees ahead, for the card's graph [km, km] */
   down: number;
@@ -331,6 +337,7 @@ function ascentStart(this: CameraController, to: "iss" | null = null): string {
     power: POWER,
     said: new Set(),
     now: { h: p.h, v: 0, apo: 0, peri: 0, path: Math.PI / 2 },
+    over: { apo: 0, peri: 0 },
     q: 0,
     down: 0,
     flown: [[0, p.h / 1e3]],
@@ -403,6 +410,8 @@ function ascentStep(this: CameraController, sec: number): AscentFrame | null {
   const vg = Math.hypot(...plus(rel, p.up, -dot(rel, p.up)));
   const th0 = Math.atan2(dot(rel, p.up), vg);
   A.now = { h: p.h, v, apo: a > 0 ? a * (1 + e) - RE : Infinity, peri: a * (1 - e) - RE, path: th0 };
+  const el = elements(MU, p.x, p.v, equatorAxes("earth", p.nav.t));
+  A.over = { apo: orbitExtreme(el, RE, WGS84_F, true).h, peri: orbitExtreme(el, RE, WGS84_F).h };
   A.q = Math.max(A.q, this.airFlight.last?.out.q ?? 0);
   // (on the way back, back)
   A.down = Math.max(0, A.down + (((dot(rel, cross(A.N, p.up)) < 0 ? -vg : vg) * RE) / p.r) * sec);
@@ -916,8 +925,8 @@ function ascentNow(this: CameraController) {
     to: A.to,
     height: A.now.h,
     speed: A.now.v,
-    apoapsis: A.now.apo,
-    periapsis: A.now.peri,
+    apoapsis: A.over.apo,
+    periapsis: A.over.peri,
     g: this.airFlight.g,
     q: this.airFlight.last?.out.q ?? 0,
   };
@@ -1099,6 +1108,7 @@ function ascentRestore(this: CameraController, s: AscentSave) {
       ["tower", "roll", "down", "up", "press", "heads", "3g"].filter((_, i) => s.t > [6.5, ROLL_AT, 39, 69, 330, HEADS_UP, 440][i]!),
     ),
     now: { h: 0, v: 0, apo: 0, peri: 0, path: 0 },
+    over: { apo: 0, peri: 0 },
     q: 0,
     down: s.down ?? 0,
     flown: [[0, 0]],

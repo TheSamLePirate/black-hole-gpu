@@ -78,7 +78,7 @@ test("put on orbit, or in the air, from the ground: no lift-off said — it went
 test("down on its engines: no wheels said to the Lander (29 Dec 2026)", () => {
   const down: Partial<CapcomInput> = { mode: "landed", stage: "ground", callsign: "Lander", stopped: true, grade: "A", height: 0 };
   const flown: Partial<CapcomInput> = { stage: "approach", callsign: "Lander" };
-  expect(fly([flown, { ...down, onEngines: true }]).out.map((x) => x.text)).toEqual(["Lander, Houston. We copy you down. Textbook."]);
+  expect(fly([flown, { ...down, legs: true }]).out.map((x) => x.text)).toEqual(["Lander, Houston. Contact, engines stopped. Textbook."]);
   // (the witness: on a runway, the wheels)
   expect(fly([flown, down]).out.map((x) => x.text)).toEqual(["Lander, Houston. Wheels stop. Textbook."]);
 });
@@ -95,6 +95,22 @@ test("lift-off, a good orbit, the escape: Houston's, with the light's delay", ()
   expect(out[1]!.text).toBe("Ranger, Houston. Good orbit: 410 by 395 kilometres.");
   // (from the Moon's distance, 1.3 s late)
   expect(out[2]!.at - 400).toBeCloseTo(1300, 6);
+});
+
+test("the craft left, or another taken: neither the lines on their way nor a moment astride the two (29 Dec 2026)", () => {
+  const ids = (frames: (Partial<CapcomInput> | null)[]) => {
+    const c = new Capcom();
+    return frames.flatMap((f, k) => c.hear(f && { ...base, now: k * 1000, ...f }).map((x) => x.id));
+  };
+  // (the witness: the same craft all along hears both, the second three seconds late)
+  const orbit = { stage: "orbit" },
+    away = { stage: "escape", lightS: 3 };
+  expect(ids([{ stage: "air" }, orbit, away, away, away, away])).toEqual(["orbit", "escape"]);
+  expect(ids([{ stage: "air" }, orbit, null, away, away, away, away])).toEqual(["orbit"]);
+  expect(ids([{ stage: "air" }, orbit, away, null, away, away, away])).toEqual(["orbit"]);
+  const other = { ...away, callsign: "Lander" };
+  expect(ids([{ stage: "air" }, orbit, other, other, other, other])).toEqual(["orbit"]);
+  expect(ids([{ stage: "air" }, orbit, away, other, other, other, other])).toEqual(["orbit"]);
 });
 
 test("the blackout: warned as it begins, silent in it, 'how do you read' after — what was said meanwhile after that", () => {

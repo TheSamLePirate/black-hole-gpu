@@ -48,7 +48,7 @@ souris ─ ship.cabinRay (la caméra de la dernière image) ─ cockpitTarget �
 | B | interrupteurs | NAV · STROBE · LAND LT | les feux de navigation, les anticollisions, les phares | — |
 | C | boutons | TKOFF · CIRC · APPR | autopilotes : décollage vers l'orbite, circulariser, approche de la cible | U · 9 · 0 |
 | C | boutons | PRO · RETRO · TGT | maintiens : prograde, rétrograde, vers la cible | 1 · 2 · 7 |
-| C | boutons | ASSIST · ENTRY · LAND | le mode assisté ; autopilotes : rentrée et atterrissage, atterrir | F4 · ⇧G · F7 |
+| C | boutons | ASSIST · ENTRY · LAND | le mode assisté ; autopilotes : rentrée et atterrissage, atterrir | ⇧F4 · ⇧G · F7 |
 | C | boutons | SAS · CHRONO · AP OFF | la stabilisation ; le chronomètre ; tout autopilote et tout maintien coupés | T · — · — |
 
 - **Les boutons s'allument** tant que leur mode vole. CIRC reste allumé pendant le nœud qu'il a posé, comme le bouton du hub.

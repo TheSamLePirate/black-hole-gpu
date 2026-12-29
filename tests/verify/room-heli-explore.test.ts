@@ -458,6 +458,36 @@ describe("A4, A5 — two helicopters in a room, through the real server", () => 
     }
   });
 
+  test("a co-op role stopped (another craft taken): given back, the room told; another's given back, free for us — nothing lost", async () => {
+    const w = await setup();
+    try {
+      const c = w.run.c;
+      const role = (slot: number) => ({ slot, i: 1, n: 2, ended: false, ok: false });
+      const roles = new Map([
+        ["shuttle", role(w.slot)],
+        ["ranger", role(w.pilot.room!.slot)],
+      ]);
+      w.ns.coop = { id: "coop-shuttle", roles, mine: "ranger", told: false };
+      const sent: Record<string, unknown>[] = [];
+      const real = w.pilot.event;
+      w.pilot.event = (e: never) => (sent.push(e), real.call(w.pilot, e));
+      c.onMissionProgress!({ id: "coop:coop-shuttle:ranger", i: 1, n: 2, ended: false, ok: false, left: true });
+      frames(w, 2);
+      expect(sent.find((e) => e.kind === "coopst")).toMatchObject({ role: "ranger", left: true, ended: false });
+      expect<unknown[]>([w.ns.coop.mine, roles.get("ranger")!.slot, roles.get("ranger")!.i, w.ns.coop.told]).toEqual([
+        null,
+        null,
+        0,
+        false,
+      ]);
+      w.ana.net.event({ kind: "coopst", id: "coop-shuttle", role: "shuttle", i: 1, ended: false, ok: false, left: true } as never);
+      await heard(w, () => roles.get("shuttle")!.slot === null);
+      expect<unknown[]>([roles.get("shuttle")!.slot, roles.get("shuttle")!.i, w.ns.coop.told]).toEqual([null, 0, false]);
+    } finally {
+      teardown(w);
+    }
+  });
+
   test("a co-op mission won by our role, the last one: its report is the one left on the screen, after our role's own", async () => {
     const w = await setup();
     try {

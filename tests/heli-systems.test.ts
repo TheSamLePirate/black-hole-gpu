@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test, setDefaultTimeout } from "bun:test";
 import { gunzipSync } from "bun";
 import { parseDeck } from "../src/a320/deck";
 import { DeckControls } from "../src/a320/deckctl";
@@ -28,6 +28,9 @@ import { ourGroundPose } from "../src/game/place";
 import { setLang, t } from "../src/i18n";
 import { setGroundRelief } from "../src/system/our-surface";
 import { flight, resetFlights } from "./helpers/flight";
+
+// (a real flight: 1 to 2 s alone, over bun's 5 s when four sessions share the machine — 29 Dec 2026)
+setDefaultTimeout(60_000);
 
 // H4 (docs/PLAN-NAVETTE-HELICOPTERES.md): the H145's systems and its cockpit — its switches and what hangs on them (src/heli/systems.ts), the
 // cockpit as built (assets/h145/h145-cockpit.bin): every control does something in the game, is named in both languages; its displays' keys.
@@ -109,11 +112,13 @@ describe("its fuel", () => {
 
 describe("its engines, its oils, its hydraulics", () => {
   test("harder worked: faster, hotter; stopped: it runs down", () => {
-    const soft = run(freshSystems(), 60, { torque: [0.3, 0.3] }),
-      hard = run(freshSystems(), 60, { torque: [0.95, 0.95] });
+    const soft = run(freshSystems(), 60, { torque: [0.3, 0.3], drank: 0.0055 }),
+      hard = run(freshSystems(), 60, { torque: [0.95, 0.95], drank: 0.0125 });
     expect(hard.n1[0]).toBeGreaterThan(soft.n1[0] + 5);
     expect(hard.tot[0]).toBeWithin(700, 800);
     expect(hard.flow[0]).toBeGreaterThan(soft.flow[0]);
+    // (what the gauges say is what the tank loses — kg an hour of both —, one engine or two: 29 Dec 2026, a fifth less was said on the EC130)
+    expect(hard.flow[0] + hard.flow[1]).toBeCloseTo((0.0125 / 0.1) * 3600, 0);
     const out = run(freshSystems(), 90, { engines: [false, true], torque: [0, 1.2] });
     expect(out.n1[0]).toBeLessThan(1);
     expect(out.tot[0]).toBeLessThan(100);

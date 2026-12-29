@@ -117,6 +117,15 @@ function spaceRecoverStart(this: CameraController): string {
   if (this.docked) return t("Recovery: docked — the assembly is held");
   if (this.landed || this.rolling) return t("Recovery: on the ground");
   const V = VESSELS[fleet.active];
+  if (fleet.active === "shuttle") {
+    if (this.ascent) return t("Recovery: the Shuttle is climbing — U gives it back to its guidance");
+    // (a glider in the air: no hover, no engine — its landing guidance flies the glide, wings and speed; 29 Dec 2026: it « hovered »)
+    if (this.airFlight.inAir) {
+      this.spaceRecover = null;
+      if (P.auto !== "entry") P.setAuto("entry");
+      return t("Recovery: the landing guidance takes the glide");
+    }
+  }
   if (V.lands && groundBelow(this) < SPACE_ASSIST.hoverBelow) {
     this.spaceRecover = null;
     if (P.auto !== "hover") P.setAuto("hover");

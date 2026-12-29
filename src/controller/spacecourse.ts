@@ -151,7 +151,9 @@ export function fixOf(c: CameraController, st: RangerStatus | null): Omit<SpaceF
     auto: P.auto,
     // (another player's craft docked to ours, or ours to theirs, too)
     docked: !!c.docked || fleet.links.length > 0 || !!c.netDocked || !!c.netHosting,
-    landed: !!(c.ourLanded || c.rolling),
+    // (`landed`: Gargantua's worlds too — a craft down there is held by its local frame, not `ourLanded`: the campaign's last
+    // chapter, « Landed on Edmunds' world », never ended)
+    landed: !!(c.ourLanded || c.landed || c.rolling),
     targetM: st?.target ? st.target.distKm * 1000 : null,
     nodes: c.plan.nodes.length,
     failures: c.systemsInfo()?.failures.length ?? 0,
@@ -161,7 +163,7 @@ export function fixOf(c: CameraController, st: RangerStatus | null): Omit<SpaceF
     lpdMoved: !!c.landRun?.moved,
     next: st?.next?.kind ?? "",
     ...(fleet.active === "shuttle" ? shuttleFix(c) : {}),
-    stopped: !!c.ourLanded && !c.rolling,
+    stopped: !!(c.ourLanded || c.local?.L.landed) && !c.rolling && !c.local?.L.rolling,
   };
 }
 

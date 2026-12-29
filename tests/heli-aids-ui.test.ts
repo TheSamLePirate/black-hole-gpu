@@ -158,6 +158,9 @@ const info = (o: Partial<HeliInfo> = {}): HeliInfo =>
     },
     ...{
       engines: [true, true],
+      driven: true,
+      ias: 30,
+      vne: 77,
       fuel: 300,
       mass: 2700,
       onGround: false,
@@ -255,7 +258,7 @@ test("drawn in every state: only figures and words, at places that are numbers; 
 
 test("the engines gone: told to touch nothing when it lands itself, to fly it down when it is the pilot's; no low rotor told of the last seconds", () => {
   const ids = (o: Partial<HeliInfo>) =>
-    alertsOf({ heli: info({ engines: [false, false], nr: 0.5, ...o }), animate: true } as never)
+    alertsOf({ heli: info({ engines: [false, false], driven: false, nr: 0.5, ...o }), animate: true } as never)
       .map((a) => a.id)
       .filter((id) => id.startsWith("heli-"));
   expect(ids({ fall: "down" })).toEqual(["heli-fall"]);

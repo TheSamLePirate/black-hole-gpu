@@ -29,6 +29,7 @@ import { C_MPS, M_METRES, M_SECONDS } from "../units";
 import { dockedFrame, isPlane, VESSELS, type VesselId } from "../vessels";
 import { sphericalFrame } from "../wormhole";
 import type { CameraController } from "../controls";
+import { activitiesLeft } from "./activity";
 
 /** Near enough to be drawn at its true size and docked to [m]; the capture's limits (as our side's); a craft near
  *  enough to be flown instead ([ ]) [m]. */
@@ -322,6 +323,8 @@ function holeSwitch(this: CameraController, id: VesselId): string | null {
     if (id === "endurance") s.endurance = false;
   }
   if (!to) return tf("{0}: not found", VESSELS[id].name);
+  // (what was flown in the craft left ends with it, as on our side: fleet.ts switchVessel)
+  const ended = activitiesLeft(this, id);
   fleet.active = id;
   s.vessel = id;
   this.craftMounts(id);
@@ -348,7 +351,7 @@ function holeSwitch(this: CameraController, id: VesselId): string | null {
     .map((v) => VESSELS[v].name)
     .join(", ");
   this.onPilotMessage?.(
-    with_ ? tf("Flying the {0} — docked: {1} with it", VESSELS[id].name, with_) : tf("Flying the {0}", VESSELS[id].name),
+    (with_ ? tf("Flying the {0} — docked: {1} with it", VESSELS[id].name, with_) : tf("Flying the {0}", VESSELS[id].name)) + ended,
   );
   return null;
 }

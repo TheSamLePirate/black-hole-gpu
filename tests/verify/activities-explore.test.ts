@@ -4,6 +4,9 @@ import { CameraController } from "../../src/controls";
 import { fleet } from "../../src/fleet";
 import { CHALLENGES } from "../../src/game/challenges";
 import { SCENARIOS } from "../../src/game/scenarios";
+import { SPACE_CHALLENGES } from "../../src/game/spacechallenges";
+import { SPACE_LESSONS } from "../../src/game/spacecourse";
+import { SPACE_MISSIONS } from "../../src/game/spacemissions";
 import { type GameContext, GameTools } from "../../src/game/tools";
 import { t, tf } from "../../src/i18n";
 import { CraftRefused, flyMission } from "../../src/ui/airmission";
@@ -27,7 +30,7 @@ import { FLIGHT_ACTIONS, teardownWorld, WORLDS } from "./flight-world";
 //   lesson's own figure, a mission's own qualification;
 //   ACT-2:LEAVE-ALL — the pause's « leave the activity » leaves none;
 //   ACT-3:ITS-CRAFT — no activity goes on in another craft than the one that began it (28 Dec 2026: a challenge of the F-35 went on
-//   timing the helicopter; the mission, the fight and the qualification too), but in a craft of the fleet taken over in the fight;
+//   timing the helicopter; the mission, the fight and the qualification too; a spacecraft's, 29 Dec 2026), but in a craft of the fleet taken over in the fight;
 //   and the flight's FLT-1…7 (FLT-2: a lesson TARS flies is an automation — ⌫ ends it).
 // First run (9 Dec 2026, before controller/activity.ts): 26 pairs at once — a mission and a lesson, a challenge and a
 // qualification… — and ⌫ in a lesson's demonstration leaving the afterburner, set again by the lesson at its next frame.
@@ -43,6 +46,9 @@ const FIELDS: Record<string, (r: Run) => boolean> = {
   challenge: ({ c }) => !!c.chal,
   qual: ({ c }) => !!c.qual,
   aero: ({ c }) => !!c.aero || !!c.aeroPending,
+  spaceMission: ({ c }) => !!c.spaceMission,
+  spaceChal: ({ c }) => !!c.spaceChal,
+  spaceCourse: ({ c }) => !!c.spaceCourse,
 };
 /** The activities under way, the compositions by design declared apart: a figure lesson's own figure, a mission's own
  *  qualification. */
@@ -88,6 +94,10 @@ const STARTS: ExploreAction<Run>[] = [
   { id: "challenge", run: ({ c }) => c.challengeStart(CHALLENGES[0]!) },
   { id: "qual", run: ({ c }) => void c.qualStart("day") },
   { id: "aero", run: ({ c }) => void c.aeroStart("loop", "demo") },
+  // (the spacecraft's, 29 Dec 2026: begun as the page begins them once their start is set — their craft is the one flown here)
+  { id: "spaceMission", run: ({ c }) => void c.spaceMissionBegin("rescue") },
+  { id: "spaceChal", run: ({ c }) => void c.spaceChallengeBegin(SPACE_CHALLENGES[0]!.id) },
+  { id: "spaceCourse", run: ({ c }) => void c.spaceCourseBegin(SPACE_LESSONS[0]!.id, "try") },
 ];
 const ACTIONS: ExploreAction<Run>[] = [
   ...STARTS,
@@ -197,7 +207,7 @@ describe("V10 — the activities, explored on the real controller", () => {
   });
 
   // (rule 3's positive witnesses: a mutant of the real code each, put back after)
-  const witness = (mutate: () => () => void, id: string) => {
+  const witness = (mutate: () => () => void, id: string, say = "") => {
     const causes = new Map<string, string[]>();
     const undo = mutate();
     try {
@@ -206,7 +216,7 @@ describe("V10 — the activities, explored on the real controller", () => {
       undo();
     }
     console.log(`  ${id}: ${[...causes.keys()].filter((k) => k.startsWith(id)).join(" · ") || "nothing seen"}`);
-    expect([...causes.keys()].some((k) => k.startsWith(`${id} `))).toBe(true);
+    expect([...causes.keys()].some((k) => k.startsWith(`${id} `) && k.includes(say))).toBe(true);
   };
   const swap =
     <T extends object, K extends keyof T>(o: T, k: K, v: T[K]) =>
@@ -229,6 +239,28 @@ describe("V10 — the activities, explored on the real controller", () => {
       }),
       "ACT-3:ITS-CRAFT",
     );
+  });
+  test("witness ACT-3: a spacecraft's mission the change of craft does not see (before 29 Dec 2026)", () =>
+    witness(
+      swap(row("spaceMission"), "on", () => false),
+      "ACT-3:ITS-CRAFT",
+      "spaceMission",
+    ));
+  test("witness ACT-3, the other way: a mission that asks for that craft goes on in it, and nothing is said of it", () => {
+    const r = WORLDS[0]!.setup();
+    const said: string[] = [];
+    try {
+      const { c } = r;
+      c.onPilotMessage = (x) => void said.push(x);
+      const M = SPACE_MISSIONS.find((m) => m.id === "rescue")!;
+      c.spaceMissionBegin({ ...M, also: ["a320" as never] });
+      expect(c.switchVessel("a320")).toBeNull();
+      expect([fleet.active as string, !!c.spaceMission]).toEqual(["a320", true]);
+      expect(said.join()).not.toContain(t(M.title));
+    } finally {
+      leaveActivities(r.c);
+      teardownWorld(r);
+    }
   });
   test("a challenge left for the airliner: over, and said; a craft of the fleet taken over keeps the mission; a start keeps its own", () => {
     const r = WORLDS[0]!.setup();

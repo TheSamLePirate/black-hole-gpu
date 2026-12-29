@@ -13,7 +13,7 @@ import {
   LESSON_HOWS,
   lastFlight,
   lessonItems,
-  STARTS,
+  startsOf,
   WEATHERS,
 } from "../src/ui/title/plane";
 
@@ -25,7 +25,11 @@ test("the free flight: the F-35 at Edwards on its runway, now, the weather as it
   expect(c).toEqual({ aircraft: "f35", field: "KEDW", start: "runway", hour: "now", weather: null, fuel: 1 });
   expect(FIELDS.length).toBeGreaterThan(5);
   expect(FIELDS.some((f) => f.id === "KEDW")).toBe(true);
-  expect(STARTS.map((s) => s.id)).toEqual(["runway", "final", "cruise"]);
+  expect(startsOf("f35").map((s) => s.id)).toEqual(["runway", "final", "cruise"]);
+  // (as far out as the flight is set: a helicopter's 5 and 15 km — ui/flighthub.ts prepareFlight)
+  expect(startsOf("a320").map((s) => s.label.en)).toEqual(["On the runway", "On final (15 km)", "Cruising (40 km out)"]);
+  for (const a of ["h145", "ec130"] as const)
+    expect(startsOf(a).map((s) => s.label.fr)).toEqual(["Sur la piste", "En finale (5 km)", "En croisière (15 km)"]);
   expect(HOURS).toHaveLength(6);
   expect(WEATHERS[0]!.id).toBeNull();
   expect(flightLine(c, "en")).toMatch(/^F-35 Lightning II — KEDW · .* — On the runway — Now — As it is — 100 % fuel$/);
@@ -53,7 +57,11 @@ test("the tabs' entries: missions then fights, the lessons, the challenges then 
   expect(combat.filter((x) => x.group)).toHaveLength(2);
   const lessons = lessonItems();
   expect(lessons.length).toBeGreaterThanOrEqual(6);
-  expect(lessons.every((x) => x.id.startsWith("lesson:") && x.title && x.text)).toBe(true);
+  expect(lessons.every((x) => /^(lesson|heli):/.test(x.id) && x.title && x.text)).toBe(true);
+  // (the helicopters': their lessons with the lessons, their rescues with the challenges — no place showed them)
+  const ids = (xs: { id: string }[]) => xs.filter((x) => x.id.startsWith("heli:")).map((x) => x.id.slice(5));
+  expect(ids(lessons)).toEqual(HELI_TASKS.filter((x) => x.kind === "lesson").map((x) => x.id));
+  expect(ids(challengeItems())).toEqual(["mountain", "sea", "night"]);
   const ch = challengeItems();
   // (the helicopters' rescues, under their own name — defined, shown nowhere until 29 Dec 2026)
   expect(ch.filter((x) => x.id.startsWith("heli:")).map((x) => x.id)).toEqual(

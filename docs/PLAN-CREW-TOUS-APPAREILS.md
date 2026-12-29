@@ -1,7 +1,8 @@
 # Plan — Crew pour tous les appareils, dans tous les modes de vol
 
 Date : **28 décembre 2026**. Branche `feat/crew-tous-appareils`, depuis `df547e3f7`. Mode de travail : **normal**.
-**État : L1 à L5 en ligne ; L6, le dernier, fait (journal en §6). La matrice n'a plus de case fausse, absente ou en partie.**
+**État : L1 à L5 en ligne ; L6, le dernier, fait (journal en §6). La matrice, relue et corrigée le 29 décembre, garde huit
+cases « en partie », dites en §3.**
 
 ## 1. La demande de Sam
 
@@ -36,7 +37,7 @@ de la salle entré comme spectateur ne vole rien, la console ne le suit pas. Un 
 | Fonction Crew | F-35B/C | A320 | H145 | EC130 | Drone course | Drone photo | Navette | Ranger | Lander | Endurance | À pied | Spectateur |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Profil, vues et tuiles à lui | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Phase de vol suivie | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
+| Phase de vol suivie | ✓ | ✓ | ◐ | ◐ | ◐ | ◐ | ✓ | ✓ | ◐ | ◐ | — | — |
 | Postes adaptés | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
 | Instruments de vol | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Systèmes | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
@@ -54,13 +55,21 @@ de la salle entré comme spectateur ne vole rien, la console ne le suit pas. Un 
 | Lancement, montée, abandons, évacuation | — | — | — | — | — | — | ✓ | ✓ | ✓ | — | — | — |
 | Rentrée, plané, piste | — | — | — | — | — | — | ✓ | ✓ | — | — | — | — |
 | Soute, bras, télévision | — | — | — | — | — | — | ✓ | — | — | — | — | — |
-| Crochet, treuil, projecteur, flotteurs | — | — | ✓ | ✓ | — | — | — | — | — | — | — | — |
+| Crochet, treuil, projecteur, flotteurs | — | — | ✓ | ◐ | — | — | — | — | — | — | — | — |
 | Batterie, retour au départ | — | — | — | — | ✓ | ✓ | — | — | — | — | — | — |
-| École, missions, secours, courses | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
+| École, missions, secours, courses | ✓ | ◐ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
 | Roue et outils du jeu (vue Commande) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | OBC Linux | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
 | Voix, messages | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Changement d'appareil, perte de liaison, attente | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+
+**Corrigée le 29 décembre 2026** : quatre lignes disaient plus que la console ne fait.
+- **Phase de vol** : F-35 et A320 changent de vue avec elle, la navette et le Ranger changent de tuiles (montée, dans l'air). Pour les
+  hélicoptères, les drones, le Lander et l'Endurance, la console dit seulement « posé » ou « en vol ».
+- **École de l'A320** : le jeu n'a aucun exercice pour lui. La vue ne montre que l'exercice en cours, s'il y en a un.
+- **Treuil** : le H145 seul en a un ; l'EC130 a le crochet, le projecteur et les flotteurs.
+
+Un pilote qui quitte son appareil : sa dernière console reste, badge « SANS APPAREIL », sans mesures figées (avant, celle du F-35).
 
 ## 4. Les « sans objet », et pourquoi
 

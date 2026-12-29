@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { conicOf, conicPoints, nuAfter, radiusAt } from "../src/crew/orbitmath";
-import { PROFILE_TILES, PROFILE_VIEWS, profileOf, viewIn } from "../src/crew/profile";
+import { PROFILE_TILES, PROFILE_VIEWS, profileNow, profileOf, viewIn } from "../src/crew/profile";
 
 // PLAN-VAISSEAUX K2: the console's profile chosen by the craft followed (its K1 block, else an older pilot's families);
 // the two profiles' views and tiles apart; the ORBIT view's two-body conic rebuilt from the state.
@@ -22,6 +22,22 @@ test("the profile: the craft's word, else the families; the views and tiles of e
   expect(viewIn("space", "globe")).toBe("globe");
   expect(viewIn("space", "radar")).toBe("sdash");
   expect(viewIn("jet", "orbit")).toBe("air");
+});
+
+test("his craft left: its console stays — by its kind, else the one shown —, never the F-35's; its figures go, a cut link's stay", async () => {
+  const S = { craft: { id: "shuttle", kind: "spacecraft", name: "Space Shuttle", lands: true, ring: false } } as const;
+  expect(profileNow({ snapshot: S, kind: "f35" }, "jet")).toBe("space");
+  expect(profileNow({ snapshot: null, kind: "shuttle" }, "jet")).toBe("space");
+  expect(profileNow({ snapshot: null, kind: "h145" }, "space")).toBe("heli");
+  expect(profileNow({ snapshot: null, kind: "craft" }, "space")).toBe("space");
+  expect(profileNow(null, "space")).toBe("space");
+  expect(profileNow(null, null)).toBe("jet");
+  const { targets } = await import("../src/crew/draw/scene");
+  const own = (o: object) =>
+    targets({ metrics: { speed: 7703, alt: 340e3 }, geo: null, kind: "shuttle", snapshot: null, age: 0, ...o } as never);
+  expect(own({ age: 0.5 }).spd).toBe(7703);
+  expect([own({ age: 12 }).spd, own({ age: 12 }).alt]).toEqual([Number.NaN, Number.NaN]);
+  expect(own({ age: 12, snapshot: {} }).spd).toBe(7703);
 });
 
 test("the conic: a 420 km ISS orbit (51.6°, its period ~92.7 min); an eccentric one's apsides; a quarter period on", () => {

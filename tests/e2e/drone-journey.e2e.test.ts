@@ -360,7 +360,8 @@ test.skipIf(!E2E)(
         if ((await state()).armed) await tap(0);
       }
       // (⇧X: new props, set down where it was set down)
-      await app.press("KeyX", "X", { shift: true });
+      // (twice: in flight the first only cuts the throttle)
+      for (let k = 0; k < 2; k++) await app.press("KeyX", "X", { shift: true });
       await frames(6);
       check(
         (await state()).props.every((h) => h === 1),

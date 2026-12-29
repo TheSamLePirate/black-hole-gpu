@@ -4,6 +4,7 @@ import { ourGroundPose } from "../src/game/place";
 import { add, scale } from "../src/math/vec3";
 import { readCrewCmd } from "../src/net/crewcmd";
 import { readFcu, readInstruments } from "../src/net/instruments";
+import { A320_FCU, type A320FcuKey, type VisualAssistSnapshot } from "../src/ui/visual-assist-pure";
 import { C_MPS, M_METRES } from "../src/units";
 import { flight, resetFlights } from "./helpers/flight";
 
@@ -103,4 +104,61 @@ test("another craft: the FCU refused; the order read as untrusted; the snapshot'
   expect(F.vert.length).toBe(24);
   const snap = readInstruments({ v: 1, t: 1, body: "earth", metrics: {}, geo: null, radar: null, route: [], ahead: [], fcu: full });
   expect(snap?.fcu?.lat).toBe("NAV");
+});
+
+test("the visual copilot's deck: every button of its FCU does what it says (FD, LOC and APPR did nothing before 29 Dec 2026)", () => {
+  const { c, fly } = cruise();
+  type Snap = NonNullable<VisualAssistSnapshot["a320"]>;
+  const press = (k: A320FcuKey) => {
+    const S = fcuState(c)!;
+    const a = { ...S, mach: S.machMode ? S.mach : null, fpa: S.trkFpa ? S.fpa : null } as unknown as Snap;
+    for (const ask of A320_FCU[k](a)) expect([k, typeof fcuAct(c, ask)]).toEqual([k, "string"]);
+    return fcuState(c)!;
+  };
+  const S0 = fcuState(c)!;
+  expect([S0.fd1, S0.fd2]).toEqual([true, true]);
+  // (one lamp for the two directors: out together, on together — and out when one alone is lit)
+  let S = press("fd");
+  expect([S.fd1, S.fd2]).toEqual([false, false]);
+  S = press("fd");
+  expect([S.fd1, S.fd2]).toEqual([true, true]);
+  fcuAct(c, { button: "fd2" });
+  S = press("fd");
+  expect([S.fd1, S.fd2]).toEqual([false, false]);
+  expect(press("ap1").ap1).toBeTrue();
+  expect(press("athr").athr).toBeTrue();
+  fly(1);
+  expect(press("loc").loc).toBeTrue();
+  expect(press("loc").loc).toBeFalse();
+  expect(press("appr").appr).toBeTrue();
+  press("appr");
+  expect(press("exped").exped).toBeTrue();
+  press("exped");
+  // the knobs: ten knots, ten degrees, a thousand feet whatever the knob's step (it moved a hundred), five hundred feet a minute
+  for (const [up, down, w, d] of [
+    ["spdUp", "spdDown", "spd", 10],
+    ["hdgUp", "hdgDown", "hdg", 10],
+    ["altUp", "altDown", "alt", 1000],
+    ["vsUp", "vsDown", "vs", 500],
+  ] as const) {
+    const from = fcuState(c)![w];
+    const turned = press(up)[w] - from;
+    expect([w, w === "hdg" ? (turned + 360) % 360 : turned]).toEqual([w, d]);
+    expect(press(down)[w]).toBe(from);
+  }
+  expect(press("altUp").alt - S.alt).toBe(1000);
+  // selected, then managed
+  expect(press("spdPull").spdManaged).toBeFalse();
+  expect(press("spdPush").spdManaged).toBeTrue();
+  expect(press("hdgPull").lat).toBe("HDG");
+  expect(press("altPull").vert).toMatch(/OP (CLB|DES)/);
+  expect(press("vsPull").vert).toBe("V/S");
+  expect(press("vsPush").vs).toBe(0);
+  // (in Mach the knob turns hundredths, in path tenths of a degree)
+  fcuAct(c, { button: "spdMach" });
+  const m = fcuState(c)!.mach;
+  expect(press("spdUp").mach - m).toBeCloseTo(0.01, 6);
+  fcuAct(c, { button: "trkFpa" });
+  const f = fcuState(c)!.fpa;
+  expect(press("vsUp").fpa - f).toBeCloseTo(0.5, 6);
 });

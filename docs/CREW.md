@@ -344,7 +344,7 @@ salle (« Brand · FIDO ») et la console vaisseau s'ouvre sur la vue de son pos
     2026-10-21).
 - **Message à l'équipage** (panneau Équipage) : un texte de 280 caractères au plus pour le pilote suivi. En direct à
   bord, en différé depuis le sol. Le pilote le reçoit en toast (`crew-msg`).
-- Le badge indique le poste et la liaison (« VAISSEAU · RANGER — FIDO · SOL +2 S », en rouge quand la liaison est
+- Le badge indique le poste et la liaison (« VAISSEAU · RANGER — FIDO · POSTE AU SOL +2 S », en rouge quand la liaison est
   coupée). La ligne d'état indique les mesures différées.
 - Un poste au sol reconnaît un vaisseau déjà derrière le trou de ver à son dernier mot (son profil, son badge, sa
   carte) : « Liaison coupée — derrière le trou de ver : son dernier mot » (K7).

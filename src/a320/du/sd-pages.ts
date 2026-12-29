@@ -1071,6 +1071,6 @@ export const PAGES: Record<string, SdPage> = {
   bleedPage: BLEED,
   condPage: COND,
   elecPage: ELEC,
-  hydPage: HYD,
-  pressPage: PRESS,
+  hydraulicPage: HYD,
+  cabPressPage: PRESS,
 };
