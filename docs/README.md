@@ -70,6 +70,7 @@ Anglais et français (`.fr.md`) quand les deux existent. Ils décrivent les touc
 | [VAISSEAUX.md](VAISSEAUX.md) / [VAISSEAUX.fr.md](VAISSEAUX.fr.md) | Ranger, Lander, Endurance : assistance, touches, autopilotes, protections, école, missions |
 | [CAMERA.md](CAMERA.md) / [CAMERA.fr.md](CAMERA.fr.md) | Caméra libre, voyages, vues autour de tout appareil |
 | [MENUS.md](MENUS.md) / [MENUS.fr.md](MENUS.fr.md) | Intro, titre, lancement, pause, réglages |
+| [PLAN-AVANT-JEU-AAA.md](PLAN-AVANT-JEU-AAA.md) | Plan daté (29 déc. 2026) : l'écran de démarrage, l'intro, le titre et ses pages refaits — le trou noir relativiste de l'intro, les pages plein écran, les globes, les films du hangar ; d'où vient chaque image |
 | [NETWORK.md](NETWORK.md) / [NETWORK.fr.md](NETWORK.fr.md) | Jouer ensemble |
 | [RADAR.md](RADAR.md) / [RADAR.fr.md](RADAR.fr.md) | Radar, image tactique, pistes |
 | [SCANNER.md](SCANNER.md) / [SCANNER.fr.md](SCANNER.fr.md) | Le scanner (⇧@) : l'onde, le scan tenu, ses cinq modes, son bandeau, ses réglages, TARS |

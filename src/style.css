@@ -715,19 +715,24 @@ body.hide-ui .tb-handle {
   display: grid;
   place-items: center;
   padding: 24px;
-  text-align: center;
-  font-size: 15px;
-  color: #ffb4a8;
-  white-space: pre-wrap;
-  background: #000;
+  overflow: auto;
+  z-index: calc(var(--z-modal) + 1);
+  color: #f3f7ff;
+  background: radial-gradient(ellipse at 50% 30%, rgba(255, 150, 70, 0.09), transparent 55%), #020409;
 }
+.sf-page { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 600px; text-align: center; }
+.sf-mark { width: 180px; height: auto; filter: drop-shadow(0 0 26px rgba(255, 150, 70, 0.4)); }
+.sf-title { margin: 8px 0 0; font: 700 clamp(24px, 3.4vw, 34px) / 1.12 Rajdhani, system-ui, sans-serif; letter-spacing: 0.05em; text-wrap: balance; }
+.sf-text { margin: 0; font: 400 16px / 1.55 Inter, system-ui, sans-serif; color: rgba(228, 236, 247, 0.82); text-wrap: pretty; }
+.sf-browsers { margin: 0; font: 600 14px / 1.5 "JetBrains Mono", ui-monospace, monospace; color: #ffb35c; }
+.sf-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; }
+#error .error-reload { padding: 11px 22px; font-size: 13px; pointer-events: auto; }
+#error .error-reload.primary { color: #1c0f04; background: linear-gradient(180deg, #ffc987, #ff9f45); border-color: #ffd7a3; }
+.sf-cause { width: 100%; margin-top: 12px; font: 500 13px Inter, system-ui, sans-serif; color: rgba(214, 224, 238, 0.66); }
+.sf-cause summary { cursor: pointer; }
+.sf-cause pre { margin: 10px 0 0; padding: 12px 14px; max-height: 30vh; overflow: auto; text-align: left; white-space: pre-wrap; font: 500 12px / 1.5 "JetBrains Mono", ui-monospace, monospace; color: #ffb4a8; background: rgba(8, 12, 22, 0.8); border-left: 2px solid rgba(255, 90, 70, 0.6); }
 body.gpu-lost #error { z-index: calc(var(--z-alert) + 1); background: rgba(0, 0, 0, 0.82); }
 body.gpu-lost .fl-root, body.gpu-lost canvas.fl-hud { display: none; }
-#error .error-reload {
-  margin-top: 14px; padding: 8px 22px; border-radius: 8px; border: 1px solid rgba(160, 210, 255, 0.3);
-  background: rgba(90, 216, 255, 0.16); color: #e6f8ff; font: 600 13px var(--hud-font, system-ui); letter-spacing: 0.12em;
-  text-transform: uppercase; cursor: pointer; pointer-events: auto;
-}
 
 /* ---------------------------------------------------------- Ranger flight HUD */
 /* a simulation's cockpit display: dark glass panels with chamfered corners and a lit edge, a technical

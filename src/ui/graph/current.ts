@@ -173,6 +173,23 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       automation: { bh: "__bh.intro", tars: null },
     },
     {
+      // (main.ts fail(): no WebGPU, a start refused, the graphics card lost for good — over everything, its reload the way out)
+      id: "start-failure",
+      label: "The game cannot start",
+      file: "src/ui/startfail.ts",
+      domAnchor: "error",
+      kind: "fullscreen",
+      screenZone: "fullscreen",
+      zIndex: 51,
+      expectedTier: "modal",
+      windowing: FIXED_NONE,
+      escape: "n/a",
+      modesAllowed: "all",
+      userFacing: true,
+      passiveChrome: true,
+      automation: { bh: null, tars: null },
+    },
+    {
       id: "title",
       label: "Title screen",
       file: "src/ui/title/title.ts",
