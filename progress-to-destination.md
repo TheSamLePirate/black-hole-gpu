@@ -423,7 +423,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Réalisé : `water-mask.ts` lit chaque segment sur ses seules lignes ; `roofs.ts` `apexDistance` ne recherche plus chaque pan dans une liste ; `bridge-notable.ts` `nearEndOf` calcule ses cosinus une fois ;
   `physics.ts` `blackbodyXYZ` garde sa dernière température.
 - Preuves : `tests/earth-cpu-same.test.ts` et `tests/water-mask.test.ts` comparent au bit près avec l'ancien calcul, témoin compris. Hors du jeu, sur 500 vraies tuiles et 2 500 masques : 0 différence, 4,3 → 1,7 s, la pire 115 → 13 ms.
-  Dans le jeu, un passage par version : `waterMask` 5,2 → 0,7 s à l'arrivée, 0,56 → 0,33 s sur 20 s de vol. [Profils](docs/progress/terre-calculs-2026-12-28/nice.json).
+  Dans le jeu, un passage par version : `waterMask` 5,2 → 0,7 s à l'arrivée (**périmé** : 2,7 → 0,7 s, environ quatre fois, revérifié le 29 décembre avec deux passages par version), 0,56 → 0,33 s sur 20 s de vol. [Profils](docs/progress/terre-calculs-2026-12-28/nice.json).
 - Limites : aucun gain de cadence (929 et 927 images en 20 s). Le worker des tuiles entier passe de 14,2 à 6,9 s, mais l'eau n'en explique que 4,4 ; le reste peut venir de la charge de la machine. Temps jusqu'au monde complet non mesuré ; M1 Max et PC non plus. Mesures faites avant la fusion d'`origin/main`, non refaites depuis.
 - Suite : le fil principal n'a plus de gros poste isolé ; le HUD et l'encodage de l'image en sont les premiers.
 
