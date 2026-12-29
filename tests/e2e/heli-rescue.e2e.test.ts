@@ -10,6 +10,8 @@ import { App, E2E, stopServer } from "./lib/app";
 //   4 the crate on its hook, set down on the painted H; the HUD's line of the exercise.
 // Shots in remote-results/heli-rescue/. Duration: ~8 min on this Mac. Done when: each exercise ends « done », its person « safe », not lost, no error.
 const OUT = "remote-results/heli-rescue";
+// (WHOLE=1: the cruise flown too, both ways, nothing jumped — its frames stepped as fast as the machine draws them)
+const WHOLE = process.env.WHOLE === "1";
 interface Task {
   id: string;
   step: number;
@@ -100,6 +102,26 @@ describe.skipIf(!E2E)("the H145's rescues", () => {
     await Bun.sleep(400);
   };
 
+  /** the way there or back flown whole by its autopilot, until within `m` metres of the place */
+  const cruise = async (at: readonly number[], name: string, m: number) => {
+    await say(`__bh.heli.go({ lat: ${at[0]}, lon: ${at[1]}, name: "${name}", hover: 60 })`);
+    await app.js("(__bh.freeze(true), 1)");
+    const t0 = Date.now();
+    let flown = 0;
+    for (; flown < 900; flown += 10) {
+      const s = await app.js<{ d: number; agl: number; lost: string | null }>(`(async () => {
+        for (let i = 0; i < 300; i++) { __bh.step(1 / 30); if (i % 6 === 5) await new Promise((r) => requestAnimationFrame(r)); }
+        const s = __bh.heli.state(), k = Math.PI / 180;
+        return { d: 6371e3 * Math.hypot((s.lat - ${at[0]}) * k, (s.lon - ${at[1]}) * k * Math.cos(s.lat * k)), agl: s.agl, lost: s.lost }; })()`);
+      if (flown % 60 === 0) console.log(`   ${name} ${flown} s : à ${(s.d / 1000).toFixed(1)} km, sol ${s.agl.toFixed(0)} m`);
+      if (s.lost) throw new Error(`${name}: lost on the way, ${s.lost}`);
+      if (s.d < m) break;
+    }
+    await app.js("(__bh.freeze(false), 1)");
+    console.log(`   ${name}: ${flown} s de vol en ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    if (flown >= 900) throw new Error(`${name}: never there`);
+  };
+
   const rescue = async (id: keyof typeof PLACE, o: { dark?: boolean; yaw: number }) => {
     const P = PLACE[id];
     let said = "";
@@ -115,7 +137,8 @@ describe.skipIf(!E2E)("the H145's rescues", () => {
     if (id === "sea") await say(`__bh.heli.switch("floats", 1)`);
     await say("__bh.heli.takeoff()");
     await until("décollé", "s.task.step >= 2");
-    await near(P.person, 40, 120, -60, 150);
+    if (WHOLE) await cruise(P.person, "PERSON", 60);
+    else await near(P.person, 40, 120, -60, 150);
     await until("arrivé", "s.task.step >= 3");
     if (o.dark) {
       const hdg = 150;
@@ -141,7 +164,8 @@ describe.skipIf(!E2E)("the H145's rescues", () => {
     await Bun.sleep(3000);
     await shot(`${id}-6-remontee`, "around", o.yaw + 40, -4, 24);
     await until("à bord", "s.task.person === 'aboard'");
-    await near(P.home, 60, 150, 90, 210);
+    if (WHOLE) await cruise(P.home, "HOME", 200);
+    else await near(P.home, 60, 150, 90, 210);
     await say(`__bh.heli.go({ lat: ${P.home[0]}, lon: ${P.home[1]}, name: "HOME", land: true })`);
     await shot(`${id}-7-retour`, "around", o.yaw, 16, 50);
     const s = await until("posé", "false", 3).catch(now);
