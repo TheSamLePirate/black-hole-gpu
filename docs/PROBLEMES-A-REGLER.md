@@ -3,6 +3,90 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Crew : une liste ouverte s'allonge encore par le bas (relevé le 28 décembre 2026, session Crew, lu dans le code)
+
+- **Supposé, non essayé** : une panne, un pilote ou un contact qui arrive pendant que sa liste est ouverte va à la fin. Les boîtes du panneau
+  (pannes, flotte) sont ancrées par le bas : tant qu'elles ont la place de grandir, leurs lignes montent d'autant sous le doigt. Ce qui part ne
+  bouge plus rien (`src/crew/press.ts` `SteadyList`). L'appui réel dans une liste qui bouge n'est pas essayé, seulement la règle.
+- **Piste** : figer le haut de la boîte à son ouverture (`src/crew/main.ts` `placePop`), ou attendre la fermeture pour ajouter.
+
+## Crew : un pilote sans appareil laisse la console d'un F-35 (relevé le 29 décembre 2026, e2e `crew-all-craft`, kerr-mini, `882dc720c`)
+
+- **Vu** (`crew-all/10b-sans-appareil.png`) : la navette quittée pour la caméra libre, la console dit bien « Rien depuis 12 s : appareil quitté »,
+  mais son badge est « F-35 · CDR-2 », avec les vues du F-35 et son panneau (AP, AAR, STOVL). L'écran de vol garde 7 703 m/s et le mode
+  « SHUTTLE » de l'ancien appareil, alors que les tuiles sont à « — ».
+- **Cause supposée** : sans appareil reçu, le profil retombe sur `jet` (`src/crew/main.ts`), et l'écran de vol garde les dernières mesures.
+
+## Crew, navette : « SOL » en pleine montée, et deux apoapsides différentes (relevé le 29 décembre 2026, e2e `crew-shuttle` et `crew-all-craft`, kerr-mini)
+
+- **Vu** (`crew-shuttle/8-montee.png`, T+0:32) : le badge dit « SOL » à 3 136 m et 214 m/s ; encore à 3 576 m sur le téléphone. La tuile
+  Apoapside donne 5,2 km, la carte Montée 0 km. En orbite (`10-navette-checklist.png`), la tuile donne 345 km, la carte Orbite 340 km.
+- **Cause, non cherchée** : la tuile et les cartes ne lisent sans doute pas la même mesure.
+
+## Crew : deux langues dans le même avis (relevé le 28 décembre 2026, e2e `crew-local`, `crew-heli`, `crew-all-craft`)
+
+- **Vu** : dans un jeu en anglais avec une console en français, le pilote lit « Zoé · CDR-2 (crew): lesson: Décoller et tenir sa place » et
+  « asks to be aboard (CDR-2 · Copilote) ». Sur la console en français, l'ordinateur de vol écrit « FREON LOOP ».
+- **Cause** (lue dans le code) : le titre de l'exercice et celui du poste partent dans la langue de la console ; le jeu ne les traduit pas.
+  Celle de « FREON LOOP » n'est pas cherchée (« BOUCLE FRÉON » existe dans `src/i18n/fr-shuttle.ts`).
+- **Piste** : envoyer l'identifiant et laisser le jeu du pilote trouver le nom dans sa langue.
+
+## Crew, navette : des chiffres collés à leur nom, en °F et en psi sous « MÉTRIQUE » (relevé le 29 décembre 2026, e2e `crew-shuttle`, kerr-mini)
+
+- **Vu** (`2-systemes.png`, `4-rentree.png`, 1180 × 820) : « huile70 °F », « temp202 °F », « carb.100 % » sans espace. Les températures sont en °F,
+  les pressions en psi et le fréon en lb/h alors que la console est en métrique.
+- **À décider** : ces unités sont celles du vrai poste ; les garder est peut-être voulu (`src/crew/draw/shuttle.ts`). Les textes collés, non.
+
+## Crew : la réponse à un ordre cache l'en-tête, et des noms de tuiles sont coupés au téléphone (relevé le 29 décembre 2026, e2e `crew-shuttle`, `crew-heli`, kerr-mini)
+
+- **Vu** : au téléphone (390 × 844), « Exercice quitté ✓ » couvre le nom du pilote et l'état de la liaison le temps de l'avis ; sur la tablette,
+  il couvre « ACTIONS ✓ » et le nombre de membres. Les tuiles « TEMPS DE VOL » et « HAUTEUR SOL » ont leur dernière lettre coupée.
+- **Cause** : l'avis est posé sur l'en-tête exprès, pour ne pas couvrir les tuiles (`src/crew/style.css` `#notice`).
+
+## Houston salue un départ dans un hélicoptère posé (relevé le 29 décembre 2026, e2e `crew-all-craft`, kerr-mini, `882dc720c`)
+
+- **Vu** (`crew-all/11-telephone-machine.png` et `12-telephone-pfd.png`) : le H145 posé sur la piste de Baïkonour, « MISSION CONTROL — Atlantis,
+  Houston. You're on your way. Godspeed. » L'essai avait placé la navette en orbite, puis quitté l'appareil, puis pris le H145.
+- **Deux défauts** : la phrase est fausse (aucun départ n'a été volé) et elle est dite dans un autre appareil.
+- **Cause supposée** : le changement d'appareil est lu comme un passage de l'orbite à la fuite (`src/game/capcom.ts`), et la file `capcomDue` de
+  `src/main.ts` n'est pas vidée quand un hélicoptère est pris.
+
+## Les avis et la carte de la salle cachent le mode de l'hélicoptère ; la pastille de chargement cache l'avis du haut (relevé le 29 décembre 2026, e2e `crew-heli`, `crew-all-craft`)
+
+- **Vu** : « HOVER HELD » est coupé par deux avis (`crew-heli/7-exercice.png`) et couvert par « asks to be aboard »
+  (`crew-all/11-telephone-machine.png`). La pastille « Relief · 230 tiles » couvre le haut du premier avis et le cap de la boussole.
+- **Cause** : les avis, la boussole, le mode et la pastille partagent le haut du centre de l'écran. La carte range déjà les alertes et l'écran
+  du drone sous elle (`src/ui/netask.ts`, `--ask-low`), pas le mode de l'hélicoptère.
+
+## Une mission spatiale continuerait dans un autre appareil (relevé le 28 décembre 2026, session Crew, lu dans le code)
+
+- **Supposé, non essayé** : `activitiesLeft` (`src/controller/activity.ts`) ne termine que les activités aériennes au changement d'appareil.
+  Une mission, un défi ou une leçon d'un vaisseau n'y est pas, et leurs contrôleurs ne lisent pas l'appareil piloté pour finir.
+- **À décider avant de corriger** : certaines missions peuvent demander deux vaisseaux.
+
+## À pied, deux distances pour le même appareil (relevé le 28 décembre 2026, e2e `crew-local`, kerr-mini, `5a28013a1`)
+
+- **Vu** (`crew-local/7-a-pied.png`) : le jeu dit « CRAFT 11 m », la console « Son appareil 6,4 m », au même instant.
+- **Cause** : la console mesure jusqu'à l'accès (`accessDistance`, celle qui compte pour monter), le jeu sans doute jusqu'au centre.
+- **Piste** : dire « accès » sur l'une des deux, ou la même mesure des deux côtés.
+
+## Au format téléphone, la barre du haut du jeu couvre un tiers de l'écran (relevé le 28 décembre 2026, e2e `crew-posts`, ce Mac M1 Max)
+
+- **Vu** (page déjà ouverte, mise à 390 × 844) : la barre se plie sur huit lignes, 250 px de haut, et couvre le ruban d'altitude ; la carte
+  « à bord » tombe alors sur le panneau de la cible. Le jeu ouvert directement sur un téléphone n'a pas été essayé.
+
+## Trois tests unitaires dépassent leur limite quand le Mac est chargé (relevé le 28 décembre 2026, `check:tests`, ce Mac M1 Max)
+
+- **Vu** : `crew-space` (77 s pour 60), `orbit-hold` (224 s pour 120) et `fleet-coast` (276 s pour 120), la charge entre 21 et 36. `crew-space`
+  n'avait pris que 8 s de calcul. Relancés au calme, les trois passent : un rouge de ce genre ne dit rien du code.
+- **Piste** : dire la charge de la machine à côté d'un dépassement de temps.
+
+## La copie du dépôt sur kerr-mini ne se met plus à jour (relevé le 28 décembre 2026, `scripts/remote.ts`)
+
+- **Vu** à chaque envoi : « kerr-mini:~/Documents/DEV/black-hole-gpu not pulled: Please commit your changes or stash them before you merge ».
+  Les essais ne sont pas touchés : chacun part avec sa propre copie. L'effet sur ce qui lit cette copie-là n'est pas cherché.
+- **Piste** : regarder ce qui y est modifié avant d'y toucher.
+
 ## ~~A320 : les spoilers sol « armés » en vol se désarment aussitôt (relevé le 28 décembre 2026, session Crew)~~ — réglé le 28 décembre (`a8e35cc03`, `src/a320/spoilers.ts`), le bouton de Crew remis
 
 - **Vu** : l'ordre « spoilers sol armés » de la console Crew ne tenait pas ; l'essai de l'A320 lit le bouton désarmé une demi-seconde après. Le
