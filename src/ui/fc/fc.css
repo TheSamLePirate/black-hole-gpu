@@ -25,6 +25,7 @@
   background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(160, 210, 255, 0.14); border-radius: 6px; padding: 5px 9px;
 }
 .fc-tabs button { flex: 1; padding: 6px 4px; }
+.fc-tabs button:disabled { opacity: 0.4; pointer-events: none; }
 .fc-tabs button.on, .fc-seg button.on, .fc-site.on, .fc-node.on { color: #fff; border-color: rgba(111, 210, 255, 0.7); background: rgba(111, 210, 255, 0.16); box-shadow: 0 0 10px rgba(111, 210, 255, 0.18) inset; }
 .fc-tabs button:hover, .fc-seg button:hover, .fc-go:hover, .fc-step:hover, .fc-site:hover, .fc-node:hover { background: rgba(255, 255, 255, 0.1); }
 .fc-op { padding: 9px 0 10px; border-top: 1px solid rgba(160, 210, 255, 0.08); }

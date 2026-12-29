@@ -1808,6 +1808,7 @@ function allTools(h: GameHost): Tool[] {
           dvTotalMs: round(r.dvTotal),
           burns: r.burns.length,
           arrive: r.afterText,
+          ...(r.warn ? { warning: r.warn } : {}),
           executing: a.execute !== false,
         };
       }),

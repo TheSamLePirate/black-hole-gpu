@@ -214,6 +214,11 @@ function helpOf(id: string): { why: string; todo: string } {
         why: t("The battery runs down: the generators give less than the systems, the thrusters and the wheels draw."),
         todo: t("Ease off the thrusters, shed loads; flat, only the main engine answers — the systems recharge it slowly."),
       };
+    case "sys-trip":
+      return {
+        why: t("The voyage planned is longer than what the craft carries: it runs out on the way."),
+        todo: t("A nearer destination, a faster plan, or a craft made for it: the Endurance."),
+      };
     case "sys-dark":
       return {
         why: t("None of the three main buses is alive: no computer, no display, no thruster."),
@@ -543,6 +548,22 @@ export function alertsOf(i: AlertInput): Alert[] {
     } else if (Y.o2Kg <= 0) add("sys-o2", "warning", t("NO OXYGEN LEFT"));
     else if (Y.o2Hours < 2) add("sys-o2", "warning", tf("O₂ {0} MIN LEFT", Math.round(Y.o2Hours * 60)));
     else if (Y.o2Hours < 24) add("sys-o2", "caution", tf("O₂ {0} H LEFT", Math.round(Y.o2Hours)));
+    // (a voyage longer than one of its stocks lasts: while there is time to turn back — the Lander for JWST, 59 days on 12 of battery)
+    if (Y.short) {
+      const { what } = Y.short;
+      const [d, trip] = [Y.short.days, Y.short.trip].map((x) => x.toFixed(x < 10 ? 1 : 0)) as [string, string];
+      // (nearly out: its own alert says it, and more)
+      if (!out.some((x) => x.id === (what === "battery" ? "sys-power" : what === "oxygen" ? "sys-o2" : "sys-scrub")))
+        add(
+          "sys-trip",
+          "caution",
+          what === "battery"
+            ? tf("BATTERY FOR {0} D · ARRIVAL IN {1} D", d, trip)
+            : what === "oxygen"
+              ? tf("O₂ FOR {0} D · ARRIVAL IN {1} D", d, trip)
+              : tf("SCRUBBERS FOR {0} D · ARRIVAL IN {1} D", d, trip),
+        );
+    }
     if (Y.scrubDays < 1)
       add("sys-scrub", Y.scrubDays <= 0 ? "warning" : "caution", tf("CO₂ SCRUBBERS {0} H", Math.round(Y.scrubDays * 24)));
   }

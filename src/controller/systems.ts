@@ -11,6 +11,8 @@ import {
   type FailureRate,
   failNow,
   freshSystems,
+  type Lasting,
+  lasting,
   O2_PER_DAY,
   SHUTTLE_FAILURES,
   SYSTEMS,
@@ -19,9 +21,9 @@ import {
   startFix,
   stepSystems,
 } from "../game/systems";
-import { t, tf } from "../i18n";
+import { num, t, tf } from "../i18n";
 import type { PilotInput } from "../pilot";
-import type { VesselId } from "../vessels";
+import { VESSELS, type VesselId } from "../vessels";
 import type { CameraController } from "../controls";
 import { orbiterSafe, REACTANT_KWH, reactantsOf } from "./orbiter";
 import { starSteer } from "./startrack";
@@ -40,6 +42,8 @@ export interface SystemsInfo {
   failures: { kind: FailureKind; fixing: boolean; at: number }[];
   engine: number;
   rcs: number;
+  /** a voyage planned or under way longer than one of its stocks lasts: which, for how long, the days to the arrival (null: none) */
+  short: (Lasting & { trip: number }) | null;
   /** the Shuttle's (controller/orbiter.ts): `battery` its reactants; what its cells give [kW], the days left at that; its caution lights,
    *  whether their alarm sounds, no main bus alive, a computer that flies */
   shuttle?: { kW: number; days: number; lights: string[]; alarm: boolean; dark: boolean; fly: boolean };
@@ -55,6 +59,8 @@ declare module "../controls" {
     systemsTick: typeof systemsTick;
     systemsFixChecked: typeof systemsFixChecked;
     systemsOf: typeof systemsOf;
+    tripShort: typeof tripShort;
+    tripWarning: typeof tripWarning;
   }
 }
 
@@ -162,6 +168,50 @@ function systemsFail(this: CameraController, kind: FailureKind): string {
   return tf("Master caution: {0} — its checklist on the HUD and the tablet (Systems)", t(CHECKLISTS[kind].title));
 }
 
+/** Its stocks a voyage of so many days outlasts, the electricity then the first to go (none: consumables off, no spacecraft's systems). */
+function tripShort(this: CameraController, days: number): Lasting[] {
+  const v = fleet.active;
+  const S = this.s.spaceConsumables === false ? null : this.systemsOf(v);
+  if (!S || !Number.isFinite(days)) return [];
+  // (the Shuttle's cells drink its oxygen: its reactants' days for both)
+  const all: Lasting[] =
+    v === "shuttle"
+      ? [
+          { what: "battery" as const, days: this.orbiterInfo()?.daysLeft ?? Number.POSITIVE_INFINITY },
+          { what: "scrubbers" as const, days: S.scrub },
+        ].sort((a, b) => a.days - b.days)
+      : lasting(SYSTEMS[v as SpaceId], S);
+  // (the electricity first: without it the craft no longer turns its nose — the rest is its crew's)
+  const short = all.filter((l) => l.days < days);
+  return [...short.filter((l) => l.what === "battery"), ...short.filter((l) => l.what !== "battery")];
+}
+
+/** What to say of a voyage of so many days before it is flown: what runs out on the way, and when. Null: it lasts. */
+function tripWarning(this: CameraController, days: number): string | null {
+  const short = this.tripShort(days);
+  if (!short.length) return null;
+  const d = (x: number) => num(x, x < 10 ? 1 : 0);
+  const v = VESSELS[fleet.active].name;
+  const each = short.map((l) => {
+    const has = d(l.days);
+    if (l.what === "oxygen") return tf("its oxygen lasts {0} days", has);
+    if (l.what === "scrubbers") return tf("its CO₂ scrubbers last {0} days", has);
+    return fleet.active === "shuttle"
+      ? tf("its fuel cells last {0} days, then no electricity, no thruster", has)
+      : tf("its battery lasts {0} days, then it no longer turns its nose (no thruster, no wheel)", has);
+  });
+  return tf("{0}: a voyage of {1} days, too long for it — {2}", v, d(days), each.join(" · "));
+}
+
+/** The days left to the arrival of the voyage planned (its last burn, its meeting); null: none. */
+function tripDays(c: CameraController): number | null {
+  const N = c.plan.nodes;
+  if (!N.length) return null;
+  const end = Math.max(N[N.length - 1]!.t, c.ourMission?.tArrive ?? -Infinity, c.issGoal?.tArrive ?? -Infinity);
+  const days = ((end - c.nowTime()) * 4.925490947e-6 * c.s.massSolar) / 86400;
+  return days > 0 ? days : null;
+}
+
 /** The flown craft's systems' figures (null: an aircraft, or another player's craft followed: his are not told). */
 function systemsInfo(this: CameraController): SystemsInfo | null {
   if (this.followsOther) return null;
@@ -173,6 +223,9 @@ function systemsInfo(this: CameraController): SystemsInfo | null {
   const bus = S.failures.some((f) => f.kind === "bus" && !f.fixed);
   const draw = spec.baseKW * (bus ? 3 : 1) + spec.effortKW * Math.max(this.pilot.fired.rcs, this.pilot.fired.turn);
   const leak = S.failures.some((f) => f.kind === "o2Leak" && !f.fixed);
+  const trip = tripDays(this);
+  const first = trip === null ? undefined : this.tripShort(trip)[0];
+  const short = first ? { ...first, trip: trip! } : null;
   const perH = (spec.crew * O2_PER_DAY) / 24 + (leak ? spec.o2Kg / 6 : 0);
   if (v === "shuttle") {
     // (its reactants for a battery, their days for the oxygen's: the cells drink most of it)
@@ -189,6 +242,7 @@ function systemsInfo(this: CameraController): SystemsInfo | null {
       failures: S.failures.filter((f) => !f.fixed).map((f) => ({ kind: f.kind, fixing: f.fixAt !== undefined, at: f.at })),
       engine: e.engine,
       rcs: e.rcs,
+      short,
       shuttle: { kW: I.kW, days: I.daysLeft, lights: I.lights, alarm: I.alarm, dark: this.orbiter.effects.dark, fly: I.computers.fly },
     };
   }
@@ -204,6 +258,7 @@ function systemsInfo(this: CameraController): SystemsInfo | null {
     failures: S.failures.filter((f) => !f.fixed).map((f) => ({ kind: f.kind, fixing: f.fixAt !== undefined, at: f.at })),
     engine: e.engine,
     rcs: e.rcs,
+    short,
   };
 }
 
@@ -215,6 +270,8 @@ export function installSystems(C: { prototype: CameraController }) {
     systemsFail,
     systemsInfo,
     systemsOf,
+    tripShort,
+    tripWarning,
     systemsTick,
     systemsFixChecked,
   });

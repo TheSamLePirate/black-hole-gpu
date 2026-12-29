@@ -61,6 +61,8 @@ export interface OpResult {
   after?: Elements;
   /** about Gargantua itself: the orbit after, on the geodesics, as text */
   afterText?: string;
+  /** what runs out before the end of a voyage (controller/systems.ts tripWarning) */
+  warn?: string | null;
   /** a mission to another body (the MISSION tab): adopted whole — its re-aims in flight with it */
   mission?: boolean;
   grid?: Porkchop;

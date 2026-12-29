@@ -12,6 +12,23 @@ export default {
   "Lagrange points on the map": "Points de Lagrange sur la carte",
   "Shows the five Lagrange libration points (L1–L5) and Halo orbits on the 3D maps, selectable as navigation targets.":
     "Affiche les cinq points de Lagrange (L1–L5) et les orbites Halo sur les cartes 3D, sélectionnables comme cibles de navigation.",
+  // ---- what runs out on the way (controller/systems.ts), the computer shut aboard an aircraft (ui/fc/computer.ts)
+  "{0}: a voyage of {1} days, too long for it — {2}": "{0} : un voyage de {1} jours, trop long pour lui — {2}",
+  "its battery lasts {0} days, then it no longer turns its nose (no thruster, no wheel)":
+    "sa batterie tient {0} jours, ensuite il ne tourne plus son nez (ni propulseurs, ni roues)",
+  "its fuel cells last {0} days, then no electricity, no thruster":
+    "ses piles à combustible tiennent {0} jours, ensuite plus d'électricité ni de propulseurs",
+  "its oxygen lasts {0} days": "son oxygène tient {0} jours",
+  "its CO₂ scrubbers last {0} days": "ses épurateurs de CO₂ tiennent {0} jours",
+  "BATTERY FOR {0} D · ARRIVAL IN {1} D": "BATTERIE POUR {0} J · ARRIVÉE DANS {1} J",
+  "O₂ FOR {0} D · ARRIVAL IN {1} D": "O₂ POUR {0} J · ARRIVÉE DANS {1} J",
+  "SCRUBBERS FOR {0} D · ARRIVAL IN {1} D": "ÉPURATEURS POUR {0} J · ARRIVÉE DANS {1} J",
+  "The voyage planned is longer than what the craft carries: it runs out on the way.":
+    "Le voyage prévu est plus long que ce que l'appareil emporte : il en manquera en route.",
+  "A nearer destination, a faster plan, or a craft made for it: the Endurance.":
+    "Une destination plus proche, un plan plus rapide, ou un vaisseau fait pour cela : l'Endurance.",
+  "{0}: no orbit to compute — this computer is a spacecraft's. It opens again aboard one.":
+    "{0} : aucune orbite à calculer — cet ordinateur est celui des vaisseaux. Il se rouvre à bord de l'un d'eux.",
   "Sun–Earth L1": "Soleil–Terre L1",
   "Sun–Earth L2": "Soleil–Terre L2",
   "JWST orbits Sun–Earth L2 in our universe (Gargantua-system scenes)":

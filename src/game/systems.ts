@@ -112,6 +112,22 @@ export function freshSystems(spec: SystemsSpec, seed = 1): SystemsState {
   };
 }
 
+/** What a crewed craft runs out of, at rest, and in how many days. */
+export interface Lasting {
+  what: "battery" | "oxygen" | "scrubbers";
+  days: number;
+}
+/** How long its stocks last from now, nothing failed and no effort made, the first to go first; what its generators keep up is left out. */
+export function lasting(spec: SystemsSpec, S: SystemsState): Lasting[] {
+  const net = spec.baseKW - spec.genKW;
+  const all: Lasting[] = [
+    { what: "oxygen", days: S.o2 / (spec.crew * O2_PER_DAY) },
+    { what: "scrubbers", days: S.scrub },
+  ];
+  if (net > 0) all.push({ what: "battery", days: S.battery / net / 24 });
+  return all.sort((a, b) => a.days - b.days);
+}
+
 /** The seeded generator: the next number in [0, 1), the state moved on. */
 export function rand(S: SystemsState): number {
   let a = (S.seed = (S.seed + 0x6d2b79f5) >>> 0);

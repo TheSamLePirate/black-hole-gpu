@@ -24573,3 +24573,14 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Trouvé en route, corrigé** : suivre un joueur pendant une compilation rendait notre appareil en vue cockpit, la vue choisie perdue ([heldcraft.ts](src/game/heldcraft.ts)).
 - **Preuves** : `tests/sea-sky-layer.test.ts`, `tests/declutter.test.ts`, `tests/heldcraft.test.ts` (rouge sans le correctif) ; `check:tests`, `check:proofs`, 120 shaders compilés.
 - **Limites** : au premier suivi d'un endroit jamais chargé, un relief grossier couvre l'avion une à deux secondes (au registre). Coût d'image non mesuré : une division, comme avant.
+
+### 2026-12-29 08:38 UTC — L'ordinateur de vol prévient, et la fenêtre des outils parle français (`fix/fin-unkernel`, §19)
+
+- **Contribution à la destination** (§19, instruments et parcours complets) : un voyage trop long pour son vaisseau se sait avant de partir.
+- **Autonomie** ([systems.ts](src/controller/systems.ts) `tripWarning`) : le plan de mission compare sa durée à la batterie, à l'oxygène et aux épurateurs ; il prévient avant
+  l'exécution, la redit au départ, et une alerte reste allumée jusqu'à l'arrivée. TARS la reçoit avec le plan. Le modèle physique n'a pas changé.
+- **Ordinateur de vol** : à bord d'un avion, d'un hélicoptère ou d'un drone, il ne donne plus d'orbite et dit pourquoi ; la barre sous la carte y lit la vitesse au sol, sans apsides
+  (un H145 posé y lisait 324,1 m/s, la rotation de la Terre). Le nom du JWST ne reste plus affiché à bord d'un aéronef.
+- **Fenêtre des outils** : ses huit onglets, son contrôle et la page Vaisseau de la tablette en français ([fr-tools.ts](src/i18n/fr-tools.ts)) ; cliquet des phrases anglaises de 39 à 34.
+- **Preuves** : [trip-lasting](tests/trip-lasting.test.ts) (la batterie du Lander vidée pas à pas en 12,5 jours, le JWST prévenu, L1 non), i18n ; e2e `guides-defects-2` étendu, joué sur kerr-mini ([planche](docs/progress/fin-unkernel/planche.html)).
+- **Limites** : l'épuisement de l'oxygène reste une alerte, sans effet sur l'équipage ; restent en anglais les erreurs brutes du navigateur et les noms des passes et des sections mesurées, ceux du code.

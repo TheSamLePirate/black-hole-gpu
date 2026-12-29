@@ -398,7 +398,15 @@ async function missionPlan(
     orbit?: boolean;
   },
 ): Promise<
-  | { ok: true; note: string; burns: Burn[]; dvTotal: number; arrive: { body: string; t: number } | null; afterText: string }
+  | {
+      ok: true;
+      note: string;
+      burns: Burn[];
+      dvTotal: number;
+      arrive: { body: string; t: number } | null;
+      afterText: string;
+      warn: string | null;
+    }
   | { ok: false; note: string }
 > {
   const s = this.s;
@@ -414,6 +422,8 @@ async function missionPlan(
       dv: [n.dv[0] * c, n.dv[1] * c, n.dv[2] * c] as KV3,
       label: nodeName(n.role) ?? tf("burn {0}", k + 1),
     }));
+  // (what runs out on the way, said before the voyage is flown)
+  const lasts = (tEnd: number, t0: number) => this.tripWarning(((tEnd - t0) * Msec) / 86400);
   const sum = (b: Burn[]) => b.reduce((q, x) => q + Math.hypot(...x.dv), 0);
   const name = (id: string) =>
     id === "wormhole"
@@ -477,6 +487,7 @@ async function missionPlan(
         burns,
         dvTotal: sum(burns),
         arrive,
+        warn: lasts(p.tArrive, nav.t),
         afterText: tf("Arrival 200 m off {0}'s port in {1}, then the docking autopilot", name(target), fmtDur((p.tArrive - nav.t) * Msec)),
       };
     }
@@ -549,6 +560,7 @@ async function missionPlan(
         burns,
         dvTotal: sum(burns),
         arrive,
+        warn: lasts(res.mission.tArrive, nav.t),
         afterText:
           target === "wormhole"
             ? tf("Into the wormhole's mouth in {0} — the throat crossed", fmtDur((res.mission.tArrive - nav.t) * Msec))
@@ -578,6 +590,7 @@ async function missionPlan(
       burns,
       dvTotal: sum(burns),
       arrive: null,
+      warn: lasts(res.nodes[res.nodes.length - 1]!.t, st.t),
       afterText: t("Into the mouth — the throat crossed to our side"),
     };
   }
@@ -607,6 +620,7 @@ async function missionPlan(
     burns,
     dvTotal: sum(burns),
     arrive,
+    warn: lasts(tArr, st.t),
     afterText: tf(
       "Arrival at {0} in {1} — {2}",
       name(body),

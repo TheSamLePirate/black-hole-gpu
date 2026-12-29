@@ -2,14 +2,14 @@
 // the target and the spheres of influence, time, saved games, the audit and the journal — over the
 // same tools as the console's __bh.game (src/game/tools.ts).
 
-import { numLocale, dayU, yearU, auU } from "../i18n";
+import { numLocale, dayU, yearU, auU, t, tf } from "../i18n";
 import type { GameTools } from "../game/tools";
 import { fmtDate } from "../game/tools";
 import { defaultAltKm, universeOf } from "../game/place";
 import { SOLAR_BODIES } from "../system/solar";
 import { solidBody } from "../system/our-surface";
 import { autosave, slots } from "../game/save";
-import type { AuditReport } from "../game/audit";
+import type { AuditReport, Verdict } from "../game/audit";
 import type { LogKind } from "../game/log";
 import type { Settings } from "../settings";
 import { GroundTrack } from "./groundtrack";
@@ -20,34 +20,50 @@ import { el as h } from "./kit";
 type Tab = "ranger" | "place" | "target" | "time" | "saves" | "perf" | "audit" | "journal";
 const TABS: [Tab, string][] = [
   ["ranger", "Ranger"],
-  ["place", "Place"],
-  ["target", "Target · SOI"],
-  ["time", "Time"],
-  ["saves", "Saves"],
-  ["perf", "Perf"],
-  ["audit", "Audit"],
-  ["journal", "Journal"],
+  ["place", t("Place")],
+  ["target", t("Target · SOI")],
+  ["time", t("Time")],
+  ["saves", t("Saves")],
+  ["perf", t("Perf")],
+  ["audit", t("Audit")],
+  ["journal", t("Journal")],
 ];
+
+/** the audit's verdicts, the journal's kinds, as shown */
+const VERDICT: Record<Verdict, string> = { pass: t("PASS"), warn: t("TO WATCH"), fail: t("FAIL"), skip: t("SKIPPED") };
+const KIND: Record<LogKind | "all", string> = {
+  all: t("everything"),
+  info: t("information"),
+  pilot: t("pilot's actions"),
+  phase: t("flight phase"),
+  soi: t("sphere of influence"),
+  status: t("flight state"),
+  place: t("place"),
+  save: t("saved game"),
+  audit: t("audit"),
+  warn: t("warning"),
+  error: t("error"),
+};
 
 /** landing sites (latitude, east longitude) */
 const SITES: Record<string, [string, number, number][]> = {
   earth: [
-    ["Kennedy Space Center", 28.573, -80.649],
-    ["Baikonur", 45.965, 63.305],
+    [t("Kennedy Space Center"), 28.573, -80.649],
+    [t("Baikonur"), 45.965, 63.305],
     ["Kourou", 5.236, -52.769],
     ["Paris", 48.857, 2.352],
   ],
   moon: [
-    ["Apollo 11 · Tranquility Base", 0.674, 23.473],
-    ["Shackleton crater (south pole)", -89.9, 0],
+    [t("Apollo 11 · Tranquility Base"), 0.674, 23.473],
+    [t("Shackleton crater (south pole)"), -89.9, 0],
     ["Tycho", -43.31, -11.36],
   ],
   mars: [
-    ["Jezero crater", 18.38, 77.58],
+    [t("Jezero crater"), 18.38, 77.58],
     ["Olympus Mons", 18.65, -133.8],
-    ["Gale crater", -5.4, 137.8],
+    [t("Gale crater"), -5.4, 137.8],
   ],
-  titan: [["Huygens site", -10.25, 167.7]],
+  titan: [[t("Huygens site"), -10.25, 167.7]],
   europa: [["Conamara Chaos", 9.7, -86.6]],
 };
 
@@ -70,8 +86,8 @@ const field = (label: string, el: HTMLElement) => {
 };
 const select = (opts: [string, string][], value?: string) => {
   const s = h("select", "gt-in") as HTMLSelectElement;
-  for (const [v, t] of opts) {
-    const o = h("option", "", t) as HTMLOptionElement;
+  for (const [v, text] of opts) {
+    const o = h("option", "", text) as HTMLOptionElement;
     o.value = v;
     s.append(o);
   }
@@ -118,7 +134,7 @@ export class GameToolsWindow {
     this.picker = new GroundTrack(settings);
     const head = h("div", "gt-head");
     head.append(
-      h("div", "fl-title", "Game tools"),
+      h("div", "fl-title", t("Game tools")),
       btn("×", () => this.toggle(false), "gt-x"),
     );
     const tabs = h("div", "gt-tabs");
@@ -133,8 +149,8 @@ export class GameToolsWindow {
     this.g.log.on(() => {
       if (this.open && this.tab === "journal") this.show("journal");
     });
-    const t = store.get("kerr.tools-tab") as Tab | null;
-    if (t && TABS.some(([id]) => id === t)) this.tab = t;
+    const kept = store.get("kerr.tools-tab") as Tab | null;
+    if (kept && TABS.some(([id]) => id === kept)) this.tab = kept;
   }
 
   private unEscape?: () => void;
@@ -200,7 +216,7 @@ export class GameToolsWindow {
   // ------------------------------------------------------------------------------ Ranger
   private ranger() {
     const v = rangerView(this.g);
-    const copy = btn("Copy as JSON", () => this.run(() => navigator.clipboard.writeText(JSON.stringify(this.g.status(), null, 1))));
+    const copy = btn(t("Copy as JSON"), () => this.run(() => navigator.clipboard.writeText(JSON.stringify(this.g.status(), null, 1))));
     this.body.append(v.el, h("div", "gt-row", ""), copy);
     this.live = () => {
       this.g.watch(this.g.status());
@@ -213,15 +229,15 @@ export class GameToolsWindow {
     const st = this.g.status();
     const uni = select(
       [
-        ["ours", "Our universe (solar system)"],
-        ["gargantua", "Gargantua's system"],
+        ["ours", t("Our universe (solar system)")],
+        ["gargantua", t("Gargantua's system")],
       ],
       st.side === "ours" ? "ours" : "gargantua",
     );
     const bodySel = h("select", "gt-in") as HTMLSelectElement;
     const mode = select([
-      ["orbit", "In orbit"],
-      ["ground", "On the ground"],
+      ["orbit", t("In orbit")],
+      ["ground", t("On the ground")],
     ]);
     const pe = num(400, "1"),
       ap = num(400, "1"),
@@ -243,16 +259,16 @@ export class GameToolsWindow {
       groundBox = h("div", "gt-grid"),
       holeBox = h("div", "gt-grid");
     orbitBox.append(
-      field("Periapsis alt. [km]", pe),
-      field("Apoapsis alt. [km]", ap),
-      field("Inclination [°]", inc),
-      field("Node Ω [°]", raan),
-      field("Periapsis ω [°]", argPe),
-      field("True anomaly ν [°]", nu),
-      field("Retrograde", retro),
+      field(t("Periapsis alt. [km]"), pe),
+      field(t("Apoapsis alt. [km]"), ap),
+      field(t("Inclination [°]"), inc),
+      field(t("Node Ω [°]"), raan),
+      field(t("Periapsis ω [°]"), argPe),
+      field(t("True anomaly ν [°]"), nu),
+      field(t("Retrograde"), retro),
     );
-    holeBox.append(field("Radius [M]", rM), field("Azimuth [°]", az), field("Retrograde", retroH));
-    groundBox.append(field("Site", site), field("Latitude [°]", lat), field("East longitude [°]", lon));
+    holeBox.append(field(t("Radius [M]"), rM), field(t("Azimuth [°]"), az), field(t("Retrograde"), retroH));
+    groundBox.append(field(t("Site"), site), field(t("Latitude [°]"), lat), field(t("East longitude [°]"), lon));
     // the picker: a click on the world — on the ground, the place; in orbit, the orbit passing over it now
     // (its node and anomaly found when the Ranger is placed, the inclination raised to the latitude)
     const P = this.picker;
@@ -261,8 +277,8 @@ export class GameToolsWindow {
     const pickNote = h("span", "gt-picknote");
     const views: Record<string, HTMLButtonElement> = {};
     for (const [m, label] of [
-      ["globe", "Globe"],
-      ["map", "Planisphere"],
+      ["globe", t("Globe")],
+      ["map", t("Planisphere")],
     ] as const) {
       views[m] = btn(label, () => {
         P.mode = m;
@@ -288,10 +304,10 @@ export class GameToolsWindow {
       P.drawWorld(bodySel.value, this.g.now());
       pickNote.textContent =
         mode.value === "ground"
-          ? "Click the world: the place to land"
+          ? t("Click the world: the place to land")
           : over
-            ? `Over ${over[0].toFixed(2)}°, ${over[1].toFixed(2)}° now — Ω and ν found when placed`
-            : "Click the world: the orbit passes over it now";
+            ? tf("Over {0}°, {1}° now — Ω and ν found when placed", over[0].toFixed(2), over[1].toFixed(2))
+            : t("Click the world: the orbit passes over it now");
     };
     const setPick = (la: number, lo: number, centre = false) => {
       P.pick = dir(la, lo);
@@ -306,7 +322,7 @@ export class GameToolsWindow {
       if (mode.value === "orbit") {
         over = [la, lo];
         raan.classList.add("gt-auto"), nu.classList.add("gt-auto");
-        raan.title = nu.title = "Found when the Ranger is placed: the orbit passes over the place picked (type a value: back to it)";
+        raan.title = nu.title = t("Found when the Ranger is placed: the orbit passes over the place picked (type a value: back to it)");
         // (the inclination shown as it will be: raised to the latitude)
         if (Math.abs(la) > +inc.value && Math.abs(la) <= 90) inc.value = (Math.ceil(Math.abs(la) * 10) / 10).toFixed(1);
       }
@@ -322,15 +338,15 @@ export class GameToolsWindow {
       const ours = uni.value === "ours";
       bodySel.replaceChildren();
       const list: [string, string][] = ours
-        ? SOLAR_BODIES.map((b) => [b.id, `${b.parent && b.parent !== "sun" ? "  · " : ""}${b.name}`])
+        ? SOLAR_BODIES.map((b) => [b.id, `${b.parent && b.parent !== "sun" ? "  · " : ""}${t(b.name)}`])
         : [
-            ["gargantua", "Gargantua (Kerr orbit)"],
+            ["gargantua", t("Gargantua (Kerr orbit)")],
             ["miller", "Miller"],
             ["mann", "Mann"],
             ["edmunds", "Edmunds"],
           ];
-      for (const [v, t] of list) {
-        const o = h("option", "", t) as HTMLOptionElement;
+      for (const [v, text] of list) {
+        const o = h("option", "", text) as HTMLOptionElement;
         o.value = v;
         bodySel.append(o);
       }
@@ -380,7 +396,7 @@ export class GameToolsWindow {
     bodySel.onchange = fillBody;
     mode.onchange = layout;
     const go = btn(
-      "PLACE THE RANGER",
+      t("PLACE THE RANGER"),
       () =>
         this.run(() => {
           const id = bodySel.value;
@@ -394,18 +410,20 @@ export class GameToolsWindow {
     );
     const quick = h("div", "gt-row");
     quick.append(
-      btn("Orbit the target", () => this.run(() => this.g.orbitTarget())),
-      btn("Low Earth orbit", () => this.run(() => this.g.orbit("earth", { altKm: 400 }))),
-      btn("KSC pad", () => this.run(() => this.g.land("earth", 28.573, -80.649))),
-      btn("Low lunar orbit", () => this.run(() => this.g.orbit("moon", { altKm: 100 }))),
+      btn(t("Orbit the target"), () => this.run(() => this.g.orbitTarget())),
+      btn(t("Low Earth orbit"), () => this.run(() => this.g.orbit("earth", { altKm: 400 }))),
+      btn(t("KSC pad"), () => this.run(() => this.g.land("earth", 28.573, -80.649))),
+      btn(t("Low lunar orbit"), () => this.run(() => this.g.orbit("moon", { altKm: 100 }))),
     );
     const g2 = h("div", "gt-grid");
-    g2.append(field("Universe", uni), field("Body", bodySel), field("Where", mode));
+    g2.append(field(t("Universe"), uni), field(t("Body"), bodySel), field(t("Where"), mode));
     this.body.append(
       h(
         "p",
         "gt-note",
-        "Puts the Ranger there now, its flight started afresh (engine off, no plan). Altitudes above the mean radius; inclination from the body's equator. Click the world to choose the place.",
+        t(
+          "Puts the Ranger there now, its flight started afresh (engine off, no plan). Altitudes above the mean radius; inclination from the body's equator. Click the world to choose the place.",
+        ),
       ),
     );
     this.body.append(g2, pickBox, orbitBox, holeBox, groundBox, go, quick);
@@ -424,14 +442,17 @@ export class GameToolsWindow {
   private target() {
     const soiBox = h("div", "gt-kv");
     const tbl = h("table", "gt-table");
-    this.body.append(h("div", "fl-label", "Sphere of influence"), soiBox, h("div", "fl-label", "Bodies — a click: target"), tbl);
+    this.body.append(h("div", "fl-label", t("Sphere of influence")), soiBox, h("div", "fl-label", t("Bodies — a click: target")), tbl);
     let built = "";
     this.live = () => {
       const soi = this.g.soi();
       soiBox.replaceChildren();
       for (const c of soi.chain)
-        soiBox.append(h("span", "", c.id === soi.body ? "▶ in" : "within"), h("b", "", `${c.name} · SOI ${fmtKm(c.soiKm)}`));
-      if (!soi.chain.length) soiBox.append(h("span", "", "▶ in"), h("b", "", soi.name));
+        soiBox.append(
+          h("span", "", c.id === soi.body ? t("▶ in") : t("within")),
+          h("b", "", tf("{0} · SOI {1}", t(c.name), fmtKm(c.soiKm))),
+        );
+      if (!soi.chain.length) soiBox.append(h("span", "", t("▶ in")), h("b", "", t(soi.name)));
       const list = this.g.bodies();
       const tgt = String(this.g.get("target"));
       const key = list.map((b) => b.id).join() + tgt;
@@ -439,14 +460,14 @@ export class GameToolsWindow {
         built = key;
         tbl.replaceChildren();
         const hr = h("tr");
-        for (const c of ["Body", "Radius", "SOI", "Distance"]) hr.append(h("th", "", c));
+        for (const c of [t("Body"), t("Radius"), t("SOI"), t("Distance")]) hr.append(h("th", "", c));
         tbl.append(hr);
         for (const b of list) {
           const tr = h("tr", b.id === tgt ? "on" : "");
           tr.dataset.id = b.id;
           tr.onclick = () => this.run(() => (this.g.target(b.id), (built = "")));
           tr.append(
-            h("td", "", `${b.parent && b.parent !== "sun" && b.parent !== "gargantua" ? "· " : ""}${b.name}`),
+            h("td", "", `${b.parent && b.parent !== "sun" && b.parent !== "gargantua" ? "· " : ""}${t(b.name)}`),
             h("td", "", fmtKm(b.radiusKm)),
             h("td", "", "soiKm" in b ? fmtKm(b.soiKm as number) : "—"),
             h("td"),
@@ -461,7 +482,7 @@ export class GameToolsWindow {
     };
     const extra = h("div", "gt-row");
     extra.append(
-      btn("Wormhole", () => this.run(() => this.g.target("wormhole"))),
+      btn(t("Wormhole"), () => this.run(() => this.g.target("wormhole"))),
       btn("Gargantua", () => this.run(() => this.g.target("hole"))),
     );
     this.body.append(extra);
@@ -474,23 +495,25 @@ export class GameToolsWindow {
     for (const x of [1, 10, 100, 1000, 1e4, 1e5, 1e6])
       warps.append(btn(`×${x >= 1000 ? `${x / 1000}k` : x}`, () => this.run(() => this.g.warp(x))));
     warps.append(
-      btn("Pause", () => this.run(() => this.g.pause(true))),
-      btn("Run", () => this.run(() => this.g.pause(false))),
+      btn(t("Pause"), () => this.run(() => this.g.pause(true))),
+      btn(t("Run"), () => this.run(() => this.g.pause(false))),
     );
     const date = h("input", "gt-in") as HTMLInputElement;
     date.type = "datetime-local";
     date.step = "60";
     date.value = this.g.date().replace(" ", "T");
-    const set = btn("Set the clock", () => this.run(() => this.g.setDate(date.value)));
+    const set = btn(t("Set the clock"), () => this.run(() => this.g.setDate(date.value)));
     this.body.append(
       now,
       warps,
       h(
         "p",
         "gt-note",
-        "The clock moves the bodies along their orbits; the ship keeps its place (and speed) in the home frame — re-place it afterwards to be in orbit there.",
+        t(
+          "The clock moves the bodies along their orbits; the ship keeps its place (and speed) in the home frame — re-place it afterwards to be in orbit there.",
+        ),
       ),
-      field("Date (UTC)", date),
+      field(t("Date (UTC)"), date),
       set,
     );
     this.live = () => (now.textContent = `${this.g.date()} UTC`);
@@ -499,16 +522,16 @@ export class GameToolsWindow {
   // ------------------------------------------------------------------------------ Saves
   private saves() {
     const name = h("input", "gt-in") as HTMLInputElement;
-    name.placeholder = "name";
+    name.placeholder = t("name");
     const list = h("div", "gt-list");
     const refresh = () => {
       list.replaceChildren();
       const auto = autosave.get();
       if (auto) list.append(this.saveRow(auto.name, auto.summary, new Date(auto.savedAt).toLocaleString(), true, refresh));
       for (const g of slots.list()) list.append(this.saveRow(g.name, g.summary, new Date(g.savedAt).toLocaleString(), false, refresh));
-      if (!list.children.length) list.append(h("p", "gt-note", "No saved game yet."));
+      if (!list.children.length) list.append(h("p", "gt-note", t("No saved game yet.")));
     };
-    const saveBtn = btn("Save", () => this.run(() => (this.g.save(name.value), (name.value = ""), refresh())), "gt-primary");
+    const saveBtn = btn(t("Save"), () => this.run(() => (this.g.save(name.value), (name.value = ""), refresh())), "gt-primary");
     const file = h("input") as HTMLInputElement;
     file.type = "file";
     file.accept = "application/json,.json";
@@ -521,12 +544,12 @@ export class GameToolsWindow {
     row.append(name, saveBtn);
     const row2 = h("div", "gt-row");
     row2.append(
-      btn("Import a file…", () => file.click()),
-      btn("Export now", () => this.run(() => this.g.exportSave())),
-      btn("Copy a link", () =>
+      btn(t("Import a file…"), () => file.click()),
+      btn(t("Export now"), () => this.run(() => this.g.exportSave())),
+      btn(t("Copy a link"), () =>
         this.run(async () => {
           await navigator.clipboard.writeText(this.g.shareLink());
-          this.g.log.add("save", "Link copied (this moment, without the plan)");
+          this.g.log.add("save", t("Link copied (this moment, without the plan)"));
         }),
       ),
     );
@@ -534,7 +557,11 @@ export class GameToolsWindow {
       h(
         "p",
         "gt-note",
-        `A save keeps every setting exactly, the date, the pilot and the flight plan. Autosave: ${this.g.get("autosave") ? `every ${this.g.get("autosaveEvery")} s, resumed at the next visit` : "off"} (settings › Game).`,
+        `${t("A save keeps every setting exactly, the date, the pilot and the flight plan.")} ${
+          this.g.get("autosave")
+            ? tf("Autosave: every {0} s, resumed at the next visit (settings › Game).", String(this.g.get("autosaveEvery")))
+            : t("Autosave: off (settings › Game).")
+        }`,
       ),
       row,
       row2,
@@ -545,10 +572,10 @@ export class GameToolsWindow {
   private saveRow(nm: string, summary: string, when: string, auto: boolean, refresh: () => void) {
     const r = h("div", "gt-save");
     const txt = h("div");
-    txt.append(h("b", "", auto ? "Autosave" : nm), h("span", "", `${summary} · ${when}`));
+    txt.append(h("b", "", auto ? t("Autosave") : nm), h("span", "", `${summary} · ${when}`));
     const acts = h("div", "gt-acts");
     acts.append(
-      btn("Load", () => this.run(() => this.g.load(nm))),
+      btn(t("Load the save"), () => this.run(() => this.g.load(nm))),
       btn("⤓", () => this.run(() => this.g.exportSave(nm))),
     );
     if (!auto) acts.append(btn("✕", () => this.run(() => (this.g.deleteSave(nm), refresh()))));
@@ -563,54 +590,58 @@ export class GameToolsWindow {
     const cpu = h("table", "gt-table");
     const qual = h("div", "gt-row");
     for (const [q, label] of [
-      ["game", "Game (≈ 60 fps)"],
-      ["realtime", "RT max (sharp, ≈ 30)"],
-      ["high", "High"],
+      ["game", t("Game (≈ 60 fps)")],
+      ["realtime", t("RT max (sharp, ≈ 30)")],
+      ["high", t("High")],
     ] as const) {
       qual.append(btn(label, () => this.run(() => this.g.quality(q))));
     }
-    qual.append(btn("Dynamic resolution on/off", () => this.run(() => this.g.set("dynamicResolution", !this.g.get("dynamicResolution")))));
+    qual.append(
+      btn(t("Dynamic resolution on/off"), () => this.run(() => this.g.set("dynamicResolution", !this.g.get("dynamicResolution")))),
+    );
     this.body.append(
       head,
       qual,
-      h("div", "fl-label", "GPU passes (ms per frame they run in)"),
+      h("div", "fl-label", t("GPU passes (ms per frame they run in)")),
       gpu,
-      h("div", "fl-label", "Main thread (ms per loop · worst over 3 s)"),
+      h("div", "fl-label", t("Main thread (ms per loop · worst over 3 s)")),
       cpu,
       h(
         "p",
         "gt-note",
-        "The frame rate is the lower of the GPU's (its passes, two frames in flight) and the display's. A hidden page is throttled by the browser. Settings › Render: quality, pixel ratio, frame budget, dynamic resolution.",
+        t(
+          "The frame rate is the lower of the GPU's (its passes, two frames in flight) and the display's. A hidden page is throttled by the browser. Settings › Render: quality, pixel ratio, frame budget, dynamic resolution.",
+        ),
       ),
     );
-    const fill = (t: HTMLElement, cols: string[], rows: (string | number)[][]) => {
-      t.replaceChildren();
+    const fill = (tbl: HTMLElement, cols: string[], rows: (string | number)[][]) => {
+      tbl.replaceChildren();
       const hr = h("tr");
       for (const c of cols) hr.append(h("th", "", c));
-      t.append(hr);
+      tbl.append(hr);
       for (const r of rows) {
         const tr = h("tr");
         for (const c of r) tr.append(h("td", "", String(c)));
-        t.append(tr);
+        tbl.append(tr);
       }
     };
     this.live = () => {
       const p = this.g.perf();
       head.replaceChildren();
       const kv = (k: string, v: string) => head.append(h("span", "", k), h("b", "", v));
-      kv("Frames rendered", `${p.renderFps.toFixed(0)} / s (loop ${p.loopFps.toFixed(0)} / s)`);
-      kv("GPU per frame", `${p.gpuFrameMs.toFixed(1)} ms · passes ${p.gpuPassesMs.toFixed(1)} ms`);
-      kv("Image", `${p.image} · pixel ratio ${p.pixelRatio} × ${p.renderScale.toFixed(3)}`);
-      kv("Quality", `${p.quality} · budget ${p.budgetMs} ms · 1 ray / ${p.block}×${p.block} px`);
-      kv("Worst loop", `${p.worstLoopMs.toFixed(1)} ms`);
+      kv(t("Frames rendered"), tf("{0} / s (loop {1} / s)", p.renderFps.toFixed(0), p.loopFps.toFixed(0)));
+      kv(t("GPU per frame"), tf("{0} ms · passes {1} ms", p.gpuFrameMs.toFixed(1), p.gpuPassesMs.toFixed(1)));
+      kv(t("Image"), tf("{0} · pixel ratio {1} × {2}", p.image, p.pixelRatio, p.renderScale.toFixed(3)));
+      kv(t("Quality"), tf("{0} · budget {1} ms · 1 ray / {2}×{2} px", p.quality, p.budgetMs, p.block));
+      kv(t("Worst loop"), `${p.worstLoopMs.toFixed(1)} ms`);
       fill(
         gpu,
-        ["Pass", "ms", "last"],
+        [t("Pass"), "ms", t("last")],
         p.gpu.slice(0, 14).map((g) => [g.pass, g.ms.toFixed(2), g.last.toFixed(2)]),
       );
       fill(
         cpu,
-        ["Section", "ms", "worst"],
+        [t("Section"), "ms", t("worst")],
         p.cpu.slice(0, 12).map((c) => [c.section, c.ms.toFixed(2), c.worst.toFixed(1)]),
       );
     };
@@ -627,18 +658,25 @@ export class GameToolsWindow {
         h(
           "div",
           "gt-note",
-          `${rep.counts.pass} pass · ${rep.counts.warn} warn · ${rep.counts.fail} fail · ${rep.counts.skip} skipped — ${rep.sceneDate}`,
+          tf(
+            "{0} pass · {1} to watch · {2} fail · {3} skipped — {4}",
+            rep.counts.pass,
+            rep.counts.warn,
+            rep.counts.fail,
+            rep.counts.skip,
+            rep.sceneDate,
+          ),
         ),
       );
       const tbl = h("table", "gt-table gt-audit");
       for (const c of rep.checks) {
         const tr = h("tr", c.verdict);
-        tr.append(h("td", "gt-v", c.verdict.toUpperCase()), h("td", "", c.name), h("td", "", c.detail));
+        tr.append(h("td", "gt-v", VERDICT[c.verdict]), h("td", "", c.name), h("td", "", c.detail));
         tbl.append(tr);
       }
       out.append(
         tbl,
-        btn("Download the report", () => {
+        btn(t("Download the report"), () => {
           const a = document.createElement("a");
           a.href = URL.createObjectURL(new Blob([JSON.stringify(rep, null, 1)], { type: "application/json" }));
           a.download = `audit-${rep.at.slice(0, 19).replace(/:/g, "-")}.json`;
@@ -647,16 +685,16 @@ export class GameToolsWindow {
       );
     };
     const go = btn(
-      "RUN THE AUDIT",
+      t("RUN THE AUDIT"),
       () =>
         this.run(async () => {
           go.disabled = true;
-          go.textContent = "Running…";
+          go.textContent = t("Running…");
           try {
             show(await this.g.audit({ planner: planner.checked }));
           } finally {
             go.disabled = false;
-            go.textContent = "RUN THE AUDIT";
+            go.textContent = t("RUN THE AUDIT");
           }
         }),
       "gt-primary",
@@ -665,9 +703,11 @@ export class GameToolsWindow {
       h(
         "p",
         "gt-note",
-        "Checks the ephemeris, the ship's state and sphere of influence, the free-fall predictor against Kepler, a save's round trip, the settings, the frame rate, the steadiness of the ship's light and of the auto exposure, the errors — and, ticked, the planner on the target.",
+        t(
+          "Checks the ephemeris, the ship's state and sphere of influence, the free-fall predictor against Kepler, a save's round trip, the settings, the frame rate, the steadiness of the ship's light and of the auto exposure, the errors — and, ticked, the planner on the target.",
+        ),
       ),
-      field("Include the planner (slow)", planner),
+      field(t("Include the planner (slow)"), planner),
       go,
       out,
     );
@@ -678,7 +718,7 @@ export class GameToolsWindow {
   private journal() {
     const kinds: (LogKind | "all")[] = ["all", "pilot", "soi", "status", "place", "save", "audit", "info", "warn", "error"];
     const filter = select(
-      kinds.map((k) => [k, k]),
+      kinds.map((k) => [k, KIND[k]]),
       (this.body.dataset.filter as string) || "all",
     );
     const list = h("div", "gt-log");
@@ -693,25 +733,25 @@ export class GameToolsWindow {
         r.append(
           h("span", "", new Date(e.at).toLocaleTimeString()),
           h("span", "", Number.isFinite(e.t) ? fmtDate(e.t) : ""),
-          h("b", "", e.kind),
+          h("b", "", KIND[e.kind]),
           h("div", "", e.text),
         );
         list.append(r);
       }
-      if (!ev.length) list.append(h("p", "gt-note", "Nothing yet."));
+      if (!ev.length) list.append(h("p", "gt-note", t("Nothing yet.")));
     };
     filter.onchange = render;
     const acts = h("div", "gt-row");
     acts.append(
-      field("Show", filter),
-      btn("Copy", () => this.run(() => navigator.clipboard.writeText(this.g.log.text(fmtDate)))),
-      btn("Download", () => {
+      field(t("Show"), filter),
+      btn(t("Copy"), () => this.run(() => navigator.clipboard.writeText(this.g.log.text(fmtDate)))),
+      btn(t("Download"), () => {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([this.g.log.text(fmtDate)], { type: "text/plain" }));
         a.download = "ranger-journal.txt";
         a.click();
       }),
-      btn("Clear", () => (this.g.log.clear(), render())),
+      btn(t("Clear"), () => (this.g.log.clear(), render())),
     );
     this.body.append(acts, list);
     render();
@@ -729,33 +769,33 @@ export function rangerView(g: GameTools) {
   };
   const badge = h("div", "gt-badge");
   for (const [k, l] of [
-    ["side", "Universe"],
-    ["soi", "Sphere of influence"],
-    ["alt", "Altitude"],
-    ["speed", "Speed"],
-    ["vv", "Vertical speed"],
-    ["pe", "Periapsis"],
-    ["ap", "Apoapsis"],
-    ["inc", "Inclination · e"],
-    ["period", "Period"],
-    ["tpe", "Next periapsis"],
-    ["tap", "Next apoapsis"],
-    ["next", "Next event"],
-    ["target", "Target"],
-    ["tdist", "Range · rate"],
-    ["tca", "Closest approach"],
-    ["date", "Date · warp"],
-    ["pilot", "Pilot"],
+    ["side", t("Universe")],
+    ["soi", t("Sphere of influence")],
+    ["alt", t("Altitude")],
+    ["speed", t("Speed")],
+    ["vv", t("Vertical speed")],
+    ["pe", t("Periapsis")],
+    ["ap", t("Apoapsis")],
+    ["inc", t("Inclination · e")],
+    ["period", t("Period")],
+    ["tpe", t("Next periapsis")],
+    ["tap", t("Next apoapsis")],
+    ["next", t("Next event")],
+    ["target", t("Target")],
+    ["tdist", t("Range · rate")],
+    ["tca", t("Closest approach")],
+    ["date", t("Date · warp")],
+    ["pilot", t("Pilot")],
   ] as const)
     row(k, l);
   const el = h("div", "gt-ranger");
   el.append(badge, grid);
   const live = () => {
     const st = g.status();
-    badge.textContent = st.label;
+    badge.textContent = t(st.label);
     badge.dataset.status = st.status;
     const set = (k: string, v: string) => (rows.get(k)!.textContent = v);
-    set("side", st.side === "ours" ? "Ours (solar system)" : st.side === "throat" ? "The wormhole's throat" : "Gargantua's");
+    set("side", st.side === "ours" ? t("Ours (solar system)") : st.side === "throat" ? t("The wormhole's throat") : t("Gargantua's"));
     set("soi", `${st.soiName}${Number.isFinite(st.soiKm) ? ` · r ${fmtKm(st.soiKm)}` : ""}`);
     set("alt", st.kerr ? `r = ${st.kerr.r.toFixed(3)} M` : fmtKm(st.altKm));
     set("speed", fmtMs(st.speed));
@@ -771,17 +811,27 @@ export function rangerView(g: GameTools) {
     set(
       "next",
       n
-        ? `${n.kind === "exit" ? `leaving ${n.name}'s SOI` : n.kind === "enter" ? `entering ${n.name}'s SOI` : n.kind === "impact" ? `impact on ${n.name}` : "into the mouth"} · in ${fmtS(n.inS)}`
+        ? tf(
+            "{0} · in {1}",
+            n.kind === "exit"
+              ? tf("leaving the SOI: {0}", n.name)
+              : n.kind === "enter"
+                ? tf("entering the SOI: {0}", n.name)
+                : n.kind === "impact"
+                  ? tf("impact: {0}", n.name)
+                  : t("into the mouth"),
+            fmtS(n.inS),
+          )
         : "—",
     );
-    const t = st.target;
-    set("target", t ? t.name : "—");
-    set("tdist", t ? `${fmtKm(t.distKm)} · ${t.rate >= 0 ? "+" : ""}${fmtMs(t.rate)}` : "—");
-    set("tca", t && Number.isFinite(t.caKm) ? `${t.caKm < 0 ? "impact" : fmtKm(t.caKm)} · in ${fmtS(t.caIn)}` : "—");
+    const T = st.target;
+    set("target", T ? T.name : "—");
+    set("tdist", T ? `${fmtKm(T.distKm)} · ${T.rate >= 0 ? "+" : ""}${fmtMs(T.rate)}` : "—");
+    set("tca", T && Number.isFinite(T.caKm) ? tf("{0} · in {1}", T.caKm < 0 ? t("impact") : fmtKm(T.caKm), fmtS(T.caIn)) : "—");
     const s = g.settings();
     const warp = s.timeSpeed * 4.925490947e-6 * s.massSolar;
-    set("date", `${g.date()} · ${s.animate ? `×${warp >= 10 ? Math.round(warp) : warp.toPrecision(2)}` : "paused"}`);
-    const info = g.pilotState();
+    set("date", `${g.date()} · ${s.animate ? `×${warp >= 10 ? Math.round(warp) : warp.toPrecision(2)}` : t("paused")}`);
+    const info = g.pilotState(true);
     set("pilot", info);
   };
   return { el, live };

@@ -4381,6 +4381,10 @@ async function main() {
   // the flight computer, over the full-screen map (ui/fc/computer.ts)
   let openMissions = () => {};
   const flightComputer = new FlightComputer({
+    shut: () =>
+      isSpacecraft(fleet.active)
+        ? null
+        : tf("{0}: no orbit to compute — this computer is a spacecraft's. It opens again aboard one.", VESSELS[fleet.active].name),
     context: () => camera.fcContext(),
     kerr: () => {
       if (!camera.piloting || camera.fcContext()) return null;
