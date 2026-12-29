@@ -346,6 +346,85 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - `docs/spatial/fr/rendezvous-docking.md` et la leçon 7 : capture à 0,3 m/s (0,5, `src/controller/docking.ts:538`).
 - **Preuve** : lus face au code. **Piste** : corriger chaque document dans le lot qui touche son sujet.
 
+## Le pupitre Circuit Playground prend 0,25 ms par relevé, vingt fois par seconde (relevé le 29 décembre 2026, e2e `pupitre`, kerr-mini)
+
+- **Lu en passant, machine non calme** : 0,253 ms en moyenne par relevé, soit environ 5 ms par seconde ; à 30 images/s, 0,17 ms par image (calculé). L'objectif
+  était de moins de 0,1 ms par image. Rien sans carte branchée ni carte dessinée dans les Paramètres.
+- **Cause** (répartition mesurée hors navigateur) : la télémétrie complète, lue cinq fois par seconde (dix en hélicoptère), fait presque tout. Le relevé
+  a son propre minuteur, hors de l'image dessinée, mais sur le même fil : une lecture complète peut la retarder d'environ 1 ms (estimé).
+- **Piste** : deux lectures complètes par seconde au calme, environ 0,1 ms par image de gagné au mieux sur le mini (estimé), contre une demi-seconde de
+  retard sur les chiffres et les événements. Proposé de ne pas le faire.
+
+## À pied, la boussole et la mini-carte mènent au milieu de l'appareil, pas à son écoutille (relevé le 29 décembre 2026, e2e `pupitre-modes`, kerr-mini)
+
+- **Vu** : sur la Lune, à côté du Ranger, « APPAREIL 18 m · 301° » quand l'écoutille est à 15,6 m, dans une autre direction. Guidé vers ce
+  milieu par le voyant du pupitre, le marcheur est resté à 9,0 m de l'écoutille ; on ne monte à bord qu'à moins de 3 m.
+- **Cause** (lue dans le code) : `src/ui/foothud.ts:178` vise la place de l'appareil. Le pupitre avait le même défaut ; il est corrigé dans son lot 5
+  (`3f6f2c3bb`, `character.ts` `access`).
+- **Piste** : `access()` pour la boussole et la carte d'informations dès qu'on est près de l'appareil.
+
+## Après un changement d'appareil, des messages de l'appareil quitté restent à l'écran (relevé le 29 décembre 2026, e2e `pupitre-modes`, kerr-mini)
+
+- **Vu, à deux passages au moins** : 1) le combat fini et le H145 pris au sol à Hyères, « DARKSTAR : 2 bandits, le plus proche 356, 22 km » est encore
+  affiché. 2) Deux secondes après le début d'un combat en F-35, pris depuis le Ranger à l'ISS, la carte « TRAJECTOIRE DE COLLISION, impact dans 32 s »,
+  marquée « Terminée », couvre le haut du viseur et conseille une « poussée prograde », sans objet pour un avion.
+- **Cause supposée** : le sous-titre garde son temps de lecture quand le combat s'arrête ; l'alarme naît pendant le changement, avant que le F-35 vole sur ses
+  ailes (`src/audio/director.ts`, `highImpact`). Les appareils étaient pris par les commandes de l'essai ; pas refait par les menus.
+- **Piste** : effacer la radio d'un combat à sa fin (`combatEnd`), et les alarmes d'impact au changement d'appareil.
+
+## La vue d'amarrage gardée dans un appareil qui n'en a pas : la caméra dans la coque (supposé en jeu ; relevé le 29 décembre 2026, e2e `pupitre-modes`, kerr-mini)
+
+- **Vu** : du Ranger en vue « Amarrage » au F-35, puis au H145, la barre dit toujours « AMARRAGE » et l'image est prise de l'intérieur du nez.
+- **Non prouvé pour un joueur** : l'essai changeait d'appareil par le réglage et par `__bh.heli.fly()`. Proche de l'entrée « Un préréglage choisi garde le
+  vaisseau, son point de vue… » plus bas.
+- **Piste** : au changement d'appareil, revenir au cockpit quand la vue n'existe pas dans le nouveau.
+
+## « lined up, runway 05 » en anglais dans le jeu en français (relevé le 29 décembre 2026, e2e `pupitre-modes`, kerr-mini)
+
+- **Vu** : l'avis « Toulon-Hyères Airport (LFTH): lined up, runway 05 » entre deux avis français.
+- **Cause** (lue dans le code) : la phrase est écrite sans traduction, `src/game/tools.ts:469`, sa suite aussi (« … m down it, clear of a parked craft »).
+- **Piste** : passer par `tf` et une entrée française.
+
+## Unkernel 0.3.0 : un programme de l'invité lit un fichier du jeu vieux d'une seconde au plus (relevé le 28 décembre 2026, ce Mac M1 Max)
+
+- **Mesuré dans le vrai noyau** : `/obc/telemetry.json`, écrit quatre fois par seconde, est vu en 7 versions en 7 s par une lecture ordinaire, en 29 par
+  une lecture directe.
+- **Cause** : le cache des fichiers montés par Unkernel (`metatimeout=1000`). **Contourné chez nous** : nos bibliothèques (Rust, Python, Node) lisent sans
+  cache (`O_DIRECT`). Reste un `cat`, ou le programme d'un joueur, qui montre un chiffre vieux d'une seconde.
+- **Piste** : un délai réglable, à demander à Unkernel.
+
+## Unkernel 0.3.0 : à 2 048 Mio, une page non isolée ne peut pas suspendre sa machine (relevé le 28 décembre 2026)
+
+- **Observé** : l'instantané ne se transmet pas sans `SharedArrayBuffer`, et la machine repartait de zéro. **Contourné** : « 2048 » vaut 2 032 Mio dans ce
+  cas (`src/obc/runtime.ts` `guestMemoryMiB`). La limite reste celle d'Unkernel.
+
+## Unkernel : la taille du terminal lue à (0, 0) par un programme (supposé avec la 0.3.0 ; noté avec la 0.2.0 dans le kit du pilote)
+
+- **Noté** dans `scripts/obc/pilot-kit/docs/TTY-AND-FB0.md` : `TIOCGWINSZ` rend (0, 0), et une interface Ratatui ordinaire ne dessine rien. Nos programmes
+  donnent une taille de secours. **Pas revérifié avec la 0.3.0.**
+- **Piste** : le relire dans le vrai noyau ; si c'est réglé, corriger le kit.
+
+## Ordinateur de bord : ce qui n'a jamais été éprouvé en vrai (supposé ; relevé le 29 décembre 2026)
+
+- **L'erreur d'un disque plein** (`src/obc/runtime.ts` `onDiskError`) : dite au joueur d'après le code, sans aucun test.
+- **Le vrai modèle payant** pour `ai` et `tars "question"` : seulement un faux service. La réponse 5xx d'un fournisseur est comptée 0 $ ; supposé juste.
+- **Un vrai Arduino sur le port série de Linux** (`obc-craft panel`) : seulement un faux. **Le son de l'invité** : jamais écouté.
+- **Le coût par image**, ordinateur allumé : non mesuré.
+
+## TARS : son budget de l'heure, deux écarts (relevé le 28 décembre 2026, lu dans le code)
+
+- **Un réveil peut dépasser le plafond du prix d'une étape** : `src/main.ts` `tarsWakeTurn` regarde ce qui reste avant chaque étape, sans réserver son
+  coût. Les programmes de bord, eux, réservent le maximum (`aa9cf5091`). Piste : la même réserve (`Purse`) pour ses réveils.
+- **Une question d'un programme est refusée avec Claude Sonnet à 0,05 $/h**, le budget par défaut : la réserve compte un jeton par octet, donc bien plus que
+  le coût réel. Voulu, pour ne jamais dépasser ; le refus dit quoi faire (lot 5 du pupitre). Piste : une estimation plus juste des jetons.
+
+## Deux contrôles trop lents quand ce Mac est chargé : `mutate.test` et `obc-explore` (relevé le 29 décembre 2026, ce Mac M1 Max, charge 25 à 60)
+
+- **Mesuré** : deux tests de `tests/mutate.test.ts` (« each new domain's mutants… », « every mutant of every domain… ») prennent de 12 à 42 s pour un délai
+  de 5 s, donc échouent ; seuls, avec un délai long, ils passent. `obc-explore` : 175 s pour l'A320 et 207 s pour le H145 ; le fichier entier dépasse les 5 minutes
+  permises dans la file de ce Mac.
+- **Conséquence** : un rouge qui ne dit rien du code. **Piste** : un délai propre à ces deux tests ; `obc-explore` coupé par appareil.
+
 ## ~~A320 : les spoilers sol « armés » en vol se désarment aussitôt (relevé le 28 décembre 2026, session Crew)~~ — réglé le 28 décembre (`a8e35cc03`, `src/a320/spoilers.ts`), le bouton de Crew remis
 
 - **Vu** : l'ordre « spoilers sol armés » de la console Crew ne tenait pas ; l'essai de l'A320 lit le bouton désarmé une demi-seconde après. Le
