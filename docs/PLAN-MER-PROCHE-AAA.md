@@ -139,7 +139,13 @@ de 30. Vu à l'Almanarre : tempête de 6 m, mer plate. L'image de « tempête »
   2,3 % de l'éclat d'une image à l'autre, l'e2e refuse plus de 20 %.
 - **Le temps** : la sonde de lumière du jeu ignorait les nuages de la météo, l'eau d'une tempête était éclairée par un beau temps. Elle les a maintenant ; la mer proche
   accorde en plus son ciel à celui qui est montré, avec le dégradé d'un ciel couvert (trois fois plus clair au zénith). Pluie sur l'eau, brume entre l'œil et l'eau.
-- **Coût** : non mesuré pour ce lot.
+- **Coût** (M1 Max parti froid, « Nominal » au départ et « Heavy » à la fin, trois allers-retours, temps GPU occupé, sans → avec) : bord 10,7 → 25,2 ms, 40 m 13,0 → 27,9, sous l'eau 10,4 → 18,1.
+  **La cible de +6 ms n'est pas tenue** (+7,7 à +14,9). Au bord : simulation 2,5, forme de l'eau 2,2, lointain 1,9, écume 1,3, dessins de Three 2,6, le reste sous 1 ms chacun.
+- **La qualité « basse » ne change presque rien** : +5,7 à +12,8 ms contre +8,1 à +12,7 pour un réglage intermédiaire, même vue, Mac chaud ; les images se valent. Le coût est
+  celui de l'image, pas de la simulation. Aucun réglage changé.
+- **Un à-coup ôté** : le ciel reflété était refait toutes les 1,5 s, trente dessins, une dizaine de ms d'un coup. Il ne l'est plus que s'il a changé (4 % de lumière, un demi-degré de
+  Soleil, 30 s) ; la lecture du sable passe de 2 560 à 640 points. L'image la plus lente vaut 1,12 fois la médiane au lieu de 1,45 (15 s au bord, avant 32,5 / 47,1 ms, après 37,2 / 41,5,
+  Mac plus chaud).
 
 **Reste, par ordre d'intérêt** : 1. ~~l'accord de Sam sur Three.js~~ donné ; 2. le coût, à mesurer Mac froid, puis kerr-mini ; 3. ~~de vrais fonds~~
 faits ; mieux encore : Litto3D du SHOM (1 à 5 m) sur la France, préparé et servi par nous, ce qui ôterait aussi la dépendance à EMODnet ; 4. la cassure

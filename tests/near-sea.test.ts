@@ -6,6 +6,7 @@ import {
   coastLevel,
   coastWater,
   matchSky,
+  skyStale,
   inMediterranean,
   NEAR_SEA_TOP,
   NearSeaLayer,
@@ -345,6 +346,19 @@ test("the level its coast is read at: kept while the water can rise to the tide"
 });
 
 // (Sam's near sea under a grey sky, 29 Dec 2026: the water black in the rain, a storm's match kept after the storm)
+test("the sky it mirrors is made anew when it has changed, not by the clock alone", () => {
+  const sun: Vec3 = [0, Math.sin(0.6), Math.cos(0.6)],
+    was = { light: [0.2, 0.2, 0.25] as Vec3, sun, at: 1000 };
+  expect(skyStale(null, was.light, sun, 0)).toBe(true);
+  expect(skyStale(was, [0.202, 0.199, 0.252], sun, 9000)).toBe(false);
+  expect(skyStale(was, [0.22, 0.2, 0.25], sun, 2500)).toBe(true);
+  expect(skyStale(was, was.light, [0, Math.sin(0.612), Math.cos(0.612)], 2500)).toBe(true);
+  expect(skyStale(was, was.light, [0, Math.sin(0.602), Math.cos(0.602)], 2500)).toBe(false);
+  expect(skyStale(was, was.light, sun, 32_000)).toBe(true);
+  // (night to dawn: a dark sky's own changes count, whatever their size)
+  expect(skyStale({ ...was, light: [1e-5, 1e-5, 1e-5] }, [2e-5, 1e-5, 1e-5], sun, 2500)).toBe(true);
+});
+
 describe("the sky it mirrors matched to the one that is seen", () => {
   test("a first reading goes there at once, the next ones a share of the way, and it stays where it is right", () => {
     expect(matchSky(1, 1, 0.1, 1)).toBeCloseTo(0.1, 9);

@@ -127,6 +127,20 @@ export function seaChanged(a: NearSeaState, b: NearSeaState): boolean {
   return a.look.absorption.some((c, i) => Math.abs(c - b.look.absorption[i]!) > 0.25 * c);
 }
 
+/** What the sky it mirrors was made from: its light on level water, the way to the Sun, when [ms]. */
+export interface MirroredSky {
+  light: Vec3;
+  sun: Vec3;
+  at: number;
+}
+/** Whether the sky it mirrors is to be made anew — its rough levels are thirty draws, a tenth of a frame's budget at once —: another
+ *  light (4 %), a Sun that has turned by half a degree, or half a minute gone by. */
+export function skyStale(was: MirroredSky | null, light: Vec3, sun: Vec3, now: number): boolean {
+  if (!was || now - was.at > 30_000) return true;
+  const most = Math.max(...was.light, ...light);
+  if (light.some((c, k) => Math.abs(c - was.light[k]!) > 0.04 * most)) return true;
+  return sun[0] * was.sun[0] + sun[1] * was.sun[1] + sun[2] * was.sun[2] < Math.cos(Math.PI / 360);
+}
 /** The match of the near sea's sky to the one that is seen: `ratio` the seen one over ours, ours made `madeWith` that match; a share of the
  *  way there (1: at once), its limits a storm's night and a sky twice the probe's. */
 export function matchSky(now: number, madeWith: number, ratio: number, share: number): number {
@@ -167,6 +181,8 @@ export class NearSeaLayer {
   private lastNow = 0;
   private lastTime: number | null = null;
   private skyAt = -1e9;
+  /** the sky the water has been given */
+  private mirrored: MirroredSky | null = null;
   private before: { right: Vec3; up: Vec3; ahead: Vec3; at: Vec3 } | null = null;
   private pipes: { in: GPUComputePipeline; out: GPUComputePipeline; sky: GPUComputePipeline; beach: GPUComputePipeline } | null = null;
   private asked = false;
@@ -493,6 +509,7 @@ export class NearSeaLayer {
           this.bedStamp++;
           this.sea = { water, quality: v.quality, state: v.sea, coast, clock: old?.clock ?? 100, born: v.now };
           this.skyAt = -1e9;
+          this.mirrored = null;
           this.coastNew = true;
           this.before = null;
           this.rise = null;
@@ -671,9 +688,11 @@ export class NearSeaLayer {
     this.lastTime = v.time;
     s.clock += Math.min(Math.max(gone, 0), 0.1);
     timed(() => {
-      if (fresh) {
+      if (fresh) this.skyAt = v.now;
+      // (its light is read back some frames after it is made: a sky that changes is given the next time)
+      if (fresh && skyStale(this.mirrored, this.skyLight, v.sun, v.now)) {
         s.water.sky(this.skyTex);
-        this.skyAt = v.now;
+        this.mirrored = { light: this.skyLight, sun: v.sun, at: v.now };
       }
       // (the tide between two readings of the coast: the water rises or falls on this one)
       const rise = Math.min(Math.max((v.tide ?? 0) - s.coast.level, -1), 1);

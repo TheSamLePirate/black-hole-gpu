@@ -41,7 +41,7 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
 - **Sa place** : `encodePost`, après les appareils dans la scène, avant `temporal`. L'encodeur de l'image est coupé là (`src/util/split-encoder.ts`) : l'invité
   soumet ses propres commandes. Ses passes portent « near sea: … » ; celles sans nom de Three, « near sea: drawing n » (`gpuprof.ts guest`).
 - **`src/shaders/near-sea.wgsl`** : `near sea: the scene in` (`sceneIn` : `hdr`, `moments`, `sceneDepth`, carte du rivage → image rgba32float, couleur et
-  distance ; −1 là où est notre mer ou le sol sous elle) ; `near sea: the sky in` (`skyIn` : la sonde → équirect 128 × 64, toutes les 1,5 s) ;
+  distance ; −1 là où est notre mer ou le sol sous elle) ; `near sea: the sky in` (`skyIn` : la sonde → équirect 128 × 64, toutes les 1,5 s ; les niveaux flous de Three, trente dessins, seulement si ce ciel a changé : `skyStale`) ;
   `near sea: the beach's sand` (`beachIn` : couleurs du sable et de la roche du jeu, relues) ; `near sea: over the scene` (`sceneOutMain` → `hdr`,
   `sceneDepth`, mouvement : ses pixels ont leur propre historique).
 - **Notre mer dessous** : `P.wake[0].y` = distance couverte ; `shadeWater` et `shadeWaterOpen` y écrivent un pixel fini noir et sortent, la surface maillée
@@ -3244,7 +3244,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-29T20:40:33Z sur `ac7555fc9` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-29T21:09:46Z sur `7d155e0bc` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **181 sites de création de pipeline** (123 rendu, 58 calcul, dont 137 asynchrones) et 72 `createShaderModule` dans 55 fichiers ; **71 programmes WGSL** (34 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **82 libellés de passes** du profileur GPU (+ 22 sites à libellé dynamique).
 
@@ -3374,7 +3374,7 @@ _Généré le 2026-12-29T20:40:33Z sur `ac7555fc9` (arbre de travail). Ne pas é
 | `src/renderer.ts:17422` | compute async | `precision probe` | `probe` |
 | `src/scanner/pass.ts:261` | compute async | `scanner` | `scan` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
-| `src/sea/near-sea.ts:375` | compute async | — | — |
+| `src/sea/near-sea.ts:391` | compute async | — | — |
 | `src/ship.ts:1157` | render async | — | `deckVs`, `fs` |
 | `src/ship.ts:1198` | render async | `ship: Space Shuttle, television` | `tvVs`, `tvFs` |
 | `src/ship.ts:1207` | render async | `ship: television` | `tvSkyVs`, `tvSkyFs` |
@@ -3518,7 +3518,7 @@ _Généré le 2026-12-29T20:40:33Z sur `ac7555fc9` (arbre de travail). Ne pas é
 | `src/shaders/deep-sky.wgsl` | 342 | vsDeepSky (v), fsDeepSky (f) |
 | `src/shaders/jwst.wgsl` | 326 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
 | `src/shaders/gis-drape.wgsl` | 300 | vs (v), fs (f) |
-| `src/shaders/near-sea.wgsl` | 282 | sceneIn (c), sceneOutMain (c), beachIn (c), skyIn (c) |
+| `src/shaders/near-sea.wgsl` | 285 | sceneIn (c), sceneOutMain (c), beachIn (c), skyIn (c) |
 | `src/shaders/overlay.wgsl` | 279 | vsLine (v), fsLine (f), vsLineD (v), fsLineD (f), vsFull (v), fsComposite (f), fsMagVol (f), fsMagComp (f) |
 | `src/shaders/station.wgsl` | 259 | vs (v), shadowVs (v), fs (f), tvVs (v), tvFs (f), compVs (v), compFs (f) |
 | `src/shaders/seafft.wgsl` | 232 | rowsSpec (c), colsAssemble (c), mip (c), foamWorld (c) |
@@ -3681,7 +3681,7 @@ Libellés dynamiques (calculés à l'exécution) :
 - `src/renderer.ts:16430` — `label`
 - `src/renderer.ts:17572` — `label`
 - `src/renderer.ts:17582` — `label`
-- `src/sea/near-sea.ts:614` — `label`
+- `src/sea/near-sea.ts:631` — `label`
 - `src/ship.ts:1382` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)

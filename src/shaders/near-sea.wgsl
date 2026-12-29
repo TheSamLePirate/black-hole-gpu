@@ -220,9 +220,12 @@ fn beachIn() {
   var sum = vec4f(0.0);
   var cliff = vec4f(0.0);
   var clouds = vec4f(0.0);
-  for (var j = 0u; j < 40u; j++) {
-    for (var i = 0u; i < 64u; i++) {
-      let p = (vec2u(2u * i + 1u, 2u * j + 1u) * size) / vec2u(128u, 80u);
+  // (640 pixels, others each time by the clock: 2 560 in a row, by one invocation, took 2.5 ms — 29 Dec 2026)
+  let turn = u32(N.white.w * 1.4) % 4u;
+  let off = vec2u(1u + 2u * (turn & 1u), 1u + 2u * (turn >> 1u));
+  for (var j = 0u; j < 20u; j++) {
+    for (var i = 0u; i < 32u; i++) {
+      let p = ((4u * vec2u(i, j) + off) * size) / vec2u(128u, 80u);
       let n = p.y * W + p.x;
       let d = depthIn[n] * N.size.z;
       // (the sky as the game shows it, its clouds' own volume, and as the probe has it the same way)
@@ -250,11 +253,11 @@ fn beachIn() {
     let a = sin(lat) * cos(lat) * (3.14159265359 / 16.0) * (6.28318530718 / 32.0);
     for (var i = 0u; i < 32u; i++) { E += textureLoad(sky, vec2u(i * 4u + 2u, j * 4u + 2u), 0).rgb * a; }
   }
-  beach[0] = vec4f(sum.rgb / max(sum.w, 1.0), sum.w / 2560.0);
+  beach[0] = vec4f(sum.rgb / max(sum.w, 1.0), sum.w / 640.0);
   beach[1] = vec4f(E, 1.0);
   beach[3] = clouds / max(clouds.z, 1.0);
-  beach[3].z = clouds.z / 2560.0;
-  beach[2] = vec4f(cliff.rgb / max(cliff.w, 1.0), cliff.w / 2560.0);
+  beach[3].z = clouds.z / 640.0;
+  beach[2] = vec4f(cliff.rgb / max(cliff.w, 1.0), cliff.w / 640.0);
 }
 
 @group(0) @binding(9) var probe: texture_2d<f32>;
