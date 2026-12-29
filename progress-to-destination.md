@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 03:50 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 03:56 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -36,6 +36,8 @@ même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et l
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
+
+**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Ouverts : F-35, navette, EC130, H145. Reste : A320, drones, Ranger, Lander, Endurance, puis suivre les défauts corrigés.
 
 **Pupitre Circuit Playground (29 déc., cinq lots)** — la petite carte USB de Sam porte un programme du jeu, le lot 1 essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode, vingt-trois événements, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md)). En option, éteints par défaut : penchée, un doigt sur A7, elle est un manche ; et ses quelques sons. Amarrage, combat, sauvetage et marche joués avec la carte simulée. Reste : ces pages, le manche et les sons sur la vraie carte ; son coût sur machine calme.
 
@@ -379,6 +381,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-29 03:56 UTC — Un guide complet par appareil : premier groupe (§19)
+
+- Contribution à la destination : l'expérience complète (§19), un joueur peut apprendre chaque appareil sans aide extérieure.
+- Réalisé : [docs/guides/](docs/guides/index.html), neuf pages en français fabriquées par `scripts/build-guides.ts` depuis `docs/guides/_src/` : poste, HUD, touches (lues dans le code, trois claviers), automatismes, procédures à cocher, pannes, modes de jeu, chapitre commun. Images prises dans le jeu par `scripts/guide-shots.ts`. F-35, navette, EC130 et H145 sont ouverts ; A320, drones, Ranger, Lander et Endurance sont marqués « à venir » sur l'accueil. Entrée au titre : Plus… › Apprendre › Guides des appareils. Les images (17 Mo) sont servies par samlepirate.org et retirées de GitHub Pages.
+- Preuves : `bun test tests/guides.test.ts` 16 sur 16 (dont témoins positifs), `tsc` sans erreur, chaque page regardée rendue à 1440 et 390 px ; faits lus dans le code. Non fait : les recettes des guides n'ont pas été volées une par une, et la nouvelle ligne du titre n'a pas d'e2e.
+- Défauts trouvés en route : une soixantaine d'entrées dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md), « Relevés en écrivant les guides de pilotage ».
+- Suite : ouvrir les cinq guides restants ; reprendre les phrases et images qui décrivent un défaut quand il est corrigé.
 
 ### 2026-12-29 00:44 UTC — Edmunds et Nice revérifiés sur le code fusionné : vols, images, arbres, lecture des tuiles (§8)
 

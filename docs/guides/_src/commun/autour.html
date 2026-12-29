@@ -1,0 +1,333 @@
+<!-- Le chapitre commun aux neuf guides : <g-inclure f="autour"/>. Ses identifiants commencent tous par « autour- ». -->
+<section id="autour" court="Autour du vol">
+<h2>Autour du vol : l’interface, le temps, la caméra, les autres</h2>
+<p class="chapo">Ce chapitre est le même dans tous les guides. Il décrit ce qui entoure le pilotage : les modes de jeu, la barre du haut, l’horloge et la météo, les cartes, les sauvegardes, TARS, le jeu à plusieurs et les réglages. Lisez les trois premières parties avant votre deuxième vol, et le reste quand vous en avez besoin.</p>
+
+<g-note type="astuce" titre="Quatre touches à retenir d’abord">
+<p><k do="pause">Escape</k> ferme ce qui est ouvert, puis met le jeu en pause. <k do="help">'?</k> affiche toutes les touches. <k do="tars">F6</k> appelle TARS, l’équipier du bord. <k do="stopFlight">Backspace</k>, en vol, coupe tous les automatismes et vous rend les commandes.</p>
+</g-note>
+
+<h3 id="autour-titre">L’écran-titre</h3>
+<p>Le jeu s’ouvre sur son titre. Vous pouvez choisir pendant que le reste se charge : votre choix est gardé et lancé dès que l’image est prête. Déplacez-vous aux flèches et validez avec <k>Enter</k>, à la souris, au doigt ou à la manette.</p>
+<g-fig src="img/commun/titre.avif" alt="L’écran-titre : Continuer, six cartes de jeu, Plus… et Réglages">L’écran-titre : la partie en cours, six façons de jouer, puis <b>Plus…</b> et <b>Réglages</b>.</g-fig>
+<table>
+<thead><tr><th>Entrée</th><th>Ce qu’elle ouvre</th></tr></thead>
+<tbody>
+<tr><td><b>Continuer</b></td><td>La partie en cours, là où vous l’avez laissée. L’entrée n’apparaît qu’une fois une partie sauvegardée.</td></tr>
+<tr><td><b>À pied</b></td><td>La Terre, la Lune ou Mars : le lieu, l’heure, la météo, puis <b>Marcher</b>.</td></tr>
+<tr><td><b>En avion</b></td><td>Le F-35B, l’A320, le H145 et l’EC130, en vol libre, en combat, à l’école ou en défi.</td></tr>
+<tr><td><b>En drone</b></td><td>Les drones FPV et les drones photo : lieux, courses, leçons.</td></tr>
+<tr><td><b>En vaisseau</b></td><td>Le hangar du Ranger, du Lander, de l’Endurance et de la navette spatiale : destinations, missions, scènes.</td></tr>
+<tr><td><b>Aéroport</b></td><td>Le trafic réel d’un grand aéroport, filmé par un réalisateur automatique. On regarde, on ne pilote pas.</td></tr>
+<tr><td><b>Caméra libre</b></td><td>La galerie des lieux à visiter sans appareil : trous noirs, trou de ver, Gargantua, planètes.</td></tr>
+<tr><td><b>Plus…</b></td><td>Toutes les scènes, charger une partie, le mode photo, l’éditeur de missions, jouer ensemble, la mesure de votre machine, les crédits et la langue. Sous <b>Apprendre</b> : <b>Guides des appareils</b> (cette page et les huit autres), comment jouer et les commandes.</td></tr>
+<tr><td><b>Réglages</b></td><td>L’image, le son, les touches, l’accessibilité.</td></tr>
+</tbody>
+</table>
+<p>Pour revenir au titre depuis une partie : <k do="pause">Escape</k>, puis <b>Retour au titre</b>. Si vous jouez depuis plus de cinq minutes sans sauvegarde récente, le jeu propose d’abord de sauvegarder.</p>
+
+<h3 id="autour-modes">Les quatre modes de jeu</h3>
+<p>Une partie se joue dans un mode à la fois. Les quatre onglets de la barre du haut, ou quatre touches, passent de l’un à l’autre sans quitter le monde ni arrêter l’appareil.</p>
+<table>
+<thead><tr><th>Mode</th><th>Touche</th><th>Ce que vous y faites</th></tr></thead>
+<tbody>
+<tr><td><b>Vaisseau</b></td><td><k do="gameMode:ship">F1</k></td><td>Vous êtes aux commandes, quel que soit l’appareil : avion, hélicoptère, drone ou vaisseau.</td></tr>
+<tr><td><b>À pied</b></td><td><k do="gameMode:foot">F2</k></td><td>Vous sortez de l’appareil posé et arrêté, ou vous descendez sur le sol qui est sous la caméra.</td></tr>
+<tr><td><b>Caméra libre</b></td><td><k do="gameMode:free">F3</k></td><td>Vous quittez l’appareil des yeux. Il continue son vol, avec ses automatismes et son plan.</td></tr>
+<tr><td><b>Photo</b></td><td><k do="gameMode:photo">F4</k></td><td>La vue seule, l’objectif, l’exposition, les rendus et les vidéos.</td></tr>
+</tbody>
+</table>
+<p>Un onglet grisé dit pourquoi il est refusé quand vous le survolez. Le cas courant : <b>À pied</b> loin de tout sol solide. <k do="gameMode:ship">F1</k> ramène toujours aux commandes.</p>
+<g-note type="attention"><p>Le temps ne s’arrête pas en caméra libre. <g-pour x="f35 a320 h145 ec130">Engagez un pilote automatique ou mettez en pause avant de partir regarder ailleurs.</g-pour><g-pour x="drone">Un drone FPV laissé en l’air tombe : posez-le ou mettez en pause avant de partir.</g-pour><g-pour x="navette ranger lander endurance">En orbite, l’appareil peut rester seul sans risque. En montée, en rentrée ou près du sol, mettez d’abord en pause.</g-pour></p></g-note>
+
+<h3 id="autour-barre">La barre du haut</h3>
+<p>Une seule barre, au même endroit dans tous les modes. Survolez un bouton : une bulle donne son nom et sa touche.</p>
+<g-planche src="img/commun/barre.avif" alt="Le haut de l’écran d’un F-35 en vol : la barre du jeu et son menu Monde ouvert" legende="La barre en vol, ici dans un F-35, le menu <b>Monde</b> ouvert.">
+<p-t at="3.3,11.5" nom="TARS">L’équipier du bord. Son emblème bouge quand il écoute, réfléchit ou parle. Un clic ouvre sa console.</p-t>
+<p-t at="17.5,11.5" nom="Les quatre modes">Vaisseau, À pied, Caméra libre, Photo. L’onglet allumé est le mode en cours.</p-t>
+<p-t at="36,11.5" nom="Le temps">Pause, plus lent, l’accélération en cours, plus rapide, temps réel, et l’horloge qui ouvre la date.</p-t>
+<p-t at="45.6,11.5" nom="REC">Enregistre une prise, pour en faire un film ensuite.</p-t>
+<p-t at="52.3,11.5" nom="La caméra">La vue en cours et la cible. Un clic ouvre les vues, l’objectif et le télescope.</p-t>
+<p-t at="64,11.5" nom="Le groupe de l’appareil">Ses voyants, puis son plan et la densité du HUD. Ce groupe change avec l’appareil piloté.</p-t>
+<p-t at="82.5,43.7" nom="Monde">Atlas, Placer, Scènes, Météo, Éclipses, Carte du ciel, et les données cartographiques que vous avez ajoutées.</p-t>
+<p-t at="87,11.5" nom="Image">Capture, rendu, surimpression, observatoire, trépied, masquer l’interface.</p-t>
+<p-t at="92.3,11.5" nom="Son, aide, réglages">Le son coupé ou remis, l’aide-mémoire des touches, les réglages.</p-t>
+<p-t at="97.2,11.5" nom="⋯ et le chevron">⋯ range la musique, la table de son, les détails, l’ordinateur Linux et ce qui ne tient pas dans la largeur. Le chevron cache la barre ; une poignée en haut de l’écran la ramène.</p-t>
+</g-planche>
+<g-zoom src="img/commun/barre.avif" at="0,0,50,10" alt="La moitié gauche de la barre : TARS, les quatre modes, le temps, REC">La moitié gauche : TARS, les modes, le temps, REC.</g-zoom>
+<g-zoom src="img/commun/barre.avif" at="47,0,53,66" alt="La moitié droite de la barre et le menu Monde ouvert">La moitié droite : la caméra, les voyants de l’appareil, les menus, et <b>Monde</b> ouvert.</g-zoom>
+<p>Un menu ne montre que ce qui peut servir maintenant. <b>Le ciel d’ici</b>, par exemple, n’y vient que si vous vous tenez sur la Terre, à pied, au trépied ou en caméra libre près du sol.</p>
+
+<h3 id="autour-fenetres">Les fenêtres et la touche Échap</h3>
+<p>Les panneaux du jeu sont des fenêtres. Glissez leur titre pour les déplacer, leur bord pour les agrandir, cliquez dedans pour les passer au premier plan. Chacune retrouve sa place à la visite suivante.</p>
+<p><k do="pause">Escape</k> agit une couche à la fois :</p>
+<ol>
+<li>si une saisie ou un outil est en cours, il l’annule ;</li>
+<li>sinon il ferme la fenêtre du premier plan ;</li>
+<li>quand plus rien n’est ouvert, il met en pause.</li>
+</ol>
+<p>Pour retrouver une image nue, <k do="toggleUi">S-KeyH</k> masque toute l’interface dans tous les modes ; la même touche la ramène. <g-pour sauf="drone">En vol, <k do="hudDensity">Backquote</k> réduit seulement le HUD : complet, minimal, puis vue épurée.</g-pour></p>
+<p><b>La roue.</b> <k>Tab</k> tenue ouvre une roue de commandes autour du pointeur, faite pour l’appareil piloté et sa situation. Visez un secteur et relâchez. Un secteur marqué ▸ ouvre une seconde roue. C’est le moyen le plus rapide de trouver une fonction dont vous avez oublié la touche.</p>
+
+<h3 id="autour-pause">La pause</h3>
+<p><k do="pause">Escape</k>, ou le bouton Menu de la manette pour un vaisseau, arrête le temps et ouvre le menu. À droite, il rappelle où vous en êtes : la mission et ses objectifs, ou l’état du vol, puis la dernière sauvegarde et une astuce.</p>
+<g-fig src="img/commun/pause.avif" alt="Le menu pause, son tiroir Monde ouvert">Le menu pause d’un Ranger en orbite et son tiroir <b>Monde</b>. Flèches pour se déplacer, → ouvre un tiroir, ← le referme.</g-fig>
+<table>
+<thead><tr><th>Entrée</th><th>Contenu</th></tr></thead>
+<tbody>
+<tr><td><b>Reprendre, Sauvegarder, Charger</b></td><td>Vos parties, avec un nom.</td></tr>
+<tr><td><b>Rendre les commandes</b></td><td>Coupe l’autopilote, le maintien et la mission, comme <k do="stopFlight">Backspace</k>. Absente s’il n’y a rien à couper.</td></tr>
+<tr><td><b>Capture</b></td><td>Capture, rendu d’image ou de vidéo, mode photo, surimpression.</td></tr>
+<tr><td><b>Monde</b></td><td>Atlas, placer l’appareil, date et heure, météo, garder la zone hors ligne, vues d’exception.</td></tr>
+<tr><td><b>Ciel</b></td><td>Le ciel d’ici, l’observatoire, les éclipses.</td></tr>
+<tr><td><b>Changer de mode</b></td><td>Les écrans de lancement du titre, sans repasser par lui.</td></tr>
+<tr><td><b>Réglages</b></td><td>Réglages, commandes, diagnostic graphique.</td></tr>
+<tr><td><b>Jouer ensemble</b></td><td>La salle réseau.</td></tr>
+<tr><td><b>Retour au titre</b></td><td>Quitte la partie.</td></tr>
+</tbody>
+</table>
+<g-note type="attention"><p>Dans une salle à plusieurs, l’horloge est commune : le menu s’ouvre, mais le jeu continue derrière lui. Stabilisez l’appareil avant de l’ouvrir.</p></g-note>
+
+<h3 id="autour-temps">Le temps, la date et la nuit</h3>
+<p>L’horloge du jeu commande tout : la place du Soleil et des planètes, la météo réelle, la longueur des ombres au sol. Elle se règle depuis la barre du haut ou au clavier.</p>
+<table>
+<thead><tr><th>Geste</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td><k do="playPause">Space</k></td><td>Pause et reprise. À pied, cette touche fait sauter<g-pour x="f35"> ; en combat, elle tire au canon : la pause passe alors par <k do="pause">Escape</k></g-pour>.</td></tr>
+<tr><td><k do="warp:-1">Comma</k> <k do="warp:1">Period</k></td><td>Temps plus lent, plus rapide, palier par palier.</td></tr>
+<tr><td><k do="realTime">Slash</k></td><td>Retour au temps réel, une seconde par seconde.</td></tr>
+<tr><td>Clic sur l’accélération</td><td>Tous les paliers dans une liste.</td></tr>
+<tr><td>Clic sur la date ou l’horloge</td><td>La fenêtre <b>Date et heure</b> : maintenant, le début de la scène, une date choisie, des pas d’une heure ou d’un jour.</td></tr>
+</tbody>
+</table>
+<g-pour x="navette ranger lander endurance"><p>Dans l’espace, un trajet se fait en temps accéléré. Pendant une manœuvre automatique, c’est l’autopilote qui règle l’accélération, pour ne pas manquer l’allumage ; le bouton <b>Auto</b> de la barre du temps vous rend ce réglage. L’accélération ne dépassera jamais ce que la manœuvre permet.</p></g-pour>
+<g-pour x="f35 a320 h145 ec130 drone"><p>En vol manuel, restez en temps réel : en accéléré, l’appareil réagit plus vite que vous. Gardez l’accélération pour un trajet droit, sous pilote automatique, et revenez au temps réel avant l’approche.</p></g-pour>
+<p>Pour voler <b>de nuit</b>, choisissez l’heure <b>Nuit</b> en préparant le vol, ou avancez l’horloge dans <b>Date et heure</b>. La fenêtre travaille en temps universel (UTC) : à Paris, il faut ajouter une heure en hiver, deux en été. Changer la date garde l’appareil sur son orbite ou à sa place au sol, mais annule un plan de manœuvre fait sur l’ancienne horloge.</p>
+
+<h3 id="autour-meteo">La météo</h3>
+<p>Ouvrez <b>Monde</b>, puis <b>La météo</b>. Le panneau montre d’abord le temps qu’il fait autour de vous : vent et rafales, visibilité, plafond, pluie.</p>
+<table>
+<thead><tr><th>Choix</th><th>Ce que vous aurez</th></tr></thead>
+<tbody>
+<tr><td><b>Réelle</b></td><td>Le temps à la date du jeu : le relevé d’aéroport (<g-mot def="Bulletin d’observation météo d’un aéroport : vent, visibilité, nuages, température, pression.">METAR</g-mot>) le plus proche, ou un modèle mondial. Les données vont de 1940 à quinze jours devant aujourd’hui.</td></tr>
+<tr><td><b>Clair</b></td><td>Beau temps, et la carte réelle des nuages. Le vent est celui des réglages.</td></tr>
+<tr><td><b>Nuageux</b></td><td>Cumulus épars vers 1 200 m, vent modéré.</td></tr>
+<tr><td><b>Couvert</b></td><td>Plafond bas, à 600 m.</td></tr>
+<tr><td><b>Brouillard</b></td><td>300 m de visibilité, pas de vent.</td></tr>
+<tr><td><b>Pluie</b></td><td>Pluie sous une couche à 500 m, rafales et <g-mot def="Changement brusque du vent entre deux hauteurs. En finale, il fait gagner ou perdre de la vitesse d’un coup.">cisaillement</g-mot>.</td></tr>
+<tr><td><b>Orage</b></td><td>Nuages jusqu’à 9 km, forte pluie, rafales à 23 m/s.</td></tr>
+<tr><td><b>Vent fort</b></td><td>15 m/s au sol, rafales et cisaillement en finale.</td></tr>
+<tr><td><b>Poussière</b></td><td>La tempête de Mars : 2 km de visibilité.</td></tr>
+<tr><td><b>Aléatoire</b>, <b>Sur mesure</b></td><td>Un temps tiré pour le lieu et le jour, ou vos propres couches, vent et pluie.</td></tr>
+</tbody>
+</table>
+<g-pour sauf="endurance"><p>Pour apprendre, prenez <b>Clair</b>. Passez à <b>Vent fort</b> quand vos atterrissages sont réguliers, puis à <b>Pluie</b> ou <b>Brouillard</b> pour travailler aux instruments.</p></g-pour>
+<g-pour x="endurance"><p>L’Endurance ne descend jamais dans l’air : la météo ne change que la vue. Elle compte dès que vous partez dans le Ranger ou le Lander.</p></g-pour>
+
+<h3 id="autour-cameras">Les caméras et les vues</h3>
+<table>
+<thead><tr><th>Geste</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td><k do="mount">KeyV</k> <k do="mount">S-KeyV</k></td><td>Vue suivante, vue précédente de l’appareil. La dernière est celle du spectateur, une caméra libre.</td></tr>
+<tr><td><k do="resetShipView">S-KeyR</k></td><td>La caméra revient à sa place, regard devant.</td></tr>
+<tr><td>Glisser</td><td>Regarder autour de soi. Un double-clic regarde droit devant.</td></tr>
+<tr><td>Molette</td><td>Distance dans une vue extérieure. Avec <k>AltLeft</k>, elle change l’objectif.</td></tr>
+<tr><td><k do="cineShot">Backslash</k></td><td>La vue <b>Réalisateur</b> : le jeu choisit ses plans. À nouveau : le plan suivant.</td></tr>
+</tbody>
+</table>
+<p>Le bouton <b>Caméra</b> de la barre rassemble le tout : vue, optique, réalisateur, cible et voyage. Il permet aussi de suivre n’importe quel engin pris pour cible, un avion de ligne réel ou l’appareil d’un ami : <b>Autour</b>, <b>Poursuite</b>, <b>Cockpit</b> ou <b>Tour</b>.</p>
+<h4>La caméra libre</h4>
+<p>Après <k do="gameMode:free">F3</k>, les touches de vol déplacent la caméra : <k do="held:pitchDown">KeyW</k> <k do="held:pitchUp">KeyS</k> <k>KeyA</k> <k>KeyD</k> pour avancer, reculer et aller de côté, <k>KeyQ</k> et <k>KeyE</k> pour descendre et monter, <k>ShiftLeft</k> pour aller plus vite. La vitesse suit la hauteur : lente près du sol, immense loin de tout. Trois touches de plus servent souvent :</p>
+<ul>
+<li><k do="lookAt">'c</k> garde la cible au centre de la vue ;</li>
+<li><k do="voyage">'g</k> voyage jusqu’à la cible, à travers le système solaire s’il le faut ; à nouveau, la caméra s’arrête là ;</li>
+<li><k do="standOn">S-'t</k> pose un trépied au sol, de niveau, face à l’horizon.</li>
+</ul>
+<h4>Le télescope et l’observatoire</h4>
+<p><k do="telescope">'y</k> ouvre le télescope : un très long objectif tenu sur la cible, que la molette resserre jusqu’à 0,02° de champ. Depuis le sol de la Terre, <k do="observe">S-F7</k> ouvre l’<b>Observatoire</b>. Il liste ce qui est visible d’ici, quand et à quelle hauteur ; <b>Viser maintenant</b> pointe le télescope, <b>Au meilleur moment</b> avance l’horloge jusqu’à la bonne heure. <k do="skyEvents">S-F8</k> ouvre <b>Le ciel d’ici</b> : passages de la station spatiale, éclipses, filés d’étoiles.</p>
+
+<h3 id="autour-carte">Les cartes, l’Atlas, y aller</h3>
+<g-pour sauf="drone"><p>Deux cartes répondent à deux questions. <k do="map">'m</k> ouvre la carte 3D du vol : où suis-je, où vais-je ? <k do="atlas">F8</k> ouvre l’Atlas : où aller ?</p></g-pour>
+<g-pour x="drone"><p>Aux commandes du drone, <k do="map">'m</k> ouvre sa carte tactique en plein écran : la trace du vol et le point de décollage. La carte 3D ci-dessous est celle des autres appareils. <k do="atlas">F8</k> ouvre l’Atlas, partout.</p></g-pour>
+<g-rang>
+<g-fig src="img/commun/carte.avif" alt="La carte 3D en plein écran, une orbite autour de la Terre">La carte 3D. Glisser la tourne, la molette zoome, un clic sur un astre le prend pour cible, un double-clic le met au centre.</g-fig>
+<g-fig src="img/commun/atlas.avif" alt="L’Atlas ouvert sur la Terre, la fiche du mont Blanc">L’Atlas. La recherche prend une destination, une adresse ou des coordonnées.</g-fig>
+</g-rang>
+<p>La fiche d’un lieu de l’Atlas dit son altitude, sa distance et s’il y fait jour, puis propose d’y aller :</p>
+<ul>
+<li><b>En orbite au-dessus</b> : un vaisseau, sur une orbite qui passe là maintenant ;</li>
+<li><b>Y poser le vaisseau</b> : l’appareil posé sur le sol ;</li>
+<li><b>Y marcher</b> : l’appareil posé, et vous à pied à côté ;</li>
+<li><b>Caméra libre au-dessus</b> et <b>Trépied sur place</b> : la vue seule.</li>
+</ul>
+<p><b>Monde</b>, <b>Placer</b> fait la même chose avec plus de réglages : l’altitude et l’inclinaison de l’orbite, une piste, ou les abords d’un astre. <g-pour x="f35 a320 h145 ec130">Pour commencer un vol à un aérodrome, préférez <b>Préparer un vol</b> dans la roue : il aligne l’appareil sur la bonne piste.</g-pour></p>
+<g-note type="attention"><p>Ces déplacements sont immédiats et remplacent votre situation. Faites une sauvegarde rapide avant, si vous tenez au vol en cours.</p></g-note>
+
+<h3 id="autour-sauvegardes">Sauvegarder, charger, revoir</h3>
+<p>Le jeu sauvegarde seul, toutes les dix secondes, dans votre navigateur. <b>Continuer</b>, au titre, reprend cette sauvegarde. Elle est remplacée sans cesse : pour garder un moment précis, faites la vôtre.</p>
+<ul>
+<li><k do="quickSave">F5</k> fait une sauvegarde rapide, <k do="quickLoad">F9</k> la recharge. Le bon réflexe avant une approche difficile.</li>
+<li><b>Pause</b>, <b>Sauvegarder</b> garde une partie sous un nom. <b>Charger</b> montre les vôtres et la sauvegarde automatique.</li>
+</ul>
+<p>Les parties vivent dans ce navigateur, sur cet appareil. Effacer les données du site les efface aussi.</p>
+<g-pour sauf="a320"><p><b>Le replay.</b> Les deux dernières minutes et demie du vol sont toujours gardées. <k>Tab</k> tenue, <b>Caméra</b>, <b>Replay</b> les rejoue avec les plans du réalisateur ou une caméra choisie : poursuite, tour, passage, cockpit. <b>Bande-annonce</b> monte les meilleurs moments, et <b>Vidéo…</b> en fait un film. <k do="pause">Escape</k> vous rend le vol, là où il était arrêté.</p></g-pour>
+<g-pour x="a320"><p><b>Le replay.</b> Les deux dernières minutes et demie du vol sont gardées. La roue de cet appareil n’a pas d’entrée pour les revoir : demandez à TARS, connecté à OpenRouter, « montre-moi le replay ».</p></g-pour>
+
+<h3 id="autour-exercices">École, défis et missions</h3>
+<p>Un exercice se lance du titre, de la pause (<b>Changer de mode</b>) ou de la roue, même si vous pilotez autre chose : le jeu vous met dans le bon appareil, au bon endroit. Il se termine si vous changez d’appareil en route. Votre vol en cours est alors remplacé : sauvegardez-le d’abord.</p>
+<g-pour x="a320"><p>L’A320 n’a ni leçon ni défi : entraînez-vous avec les procédures de ce guide.</p></g-pour>
+
+<h3 id="autour-tars">TARS, l’équipier du bord</h3>
+<p>TARS est un robot copilote. Il connaît l’état de l’appareil, répond à vos questions et peut agir à votre place. Il est là dans tous les modes.</p>
+<g-rang>
+<g-fig src="img/commun/tars.avif" alt="La console de TARS ouverte dans le cockpit d’un F-35 en vol">La console s’ouvre par-dessus le vol, qui continue.</g-fig>
+<g-zoom src="img/commun/tars.avif" at="32,56.5,36,21" alt="La console de TARS : une question, sa réponse, la ligne où écrire">Sans clé : la question, la réponse, et la ligne où écrire.</g-zoom>
+</g-rang>
+<ul>
+<li><b>Lui écrire</b> : <k do="tars">F6</k> d’un appui bref, votre phrase, <k>Enter</k>. Tant que sa ligne est ouverte, vos lettres ne pilotent pas.</li>
+<li><b>Lui parler</b> : <k do="tars">F6</k> tenue pendant que vous parlez. Relâchez pour envoyer. Le navigateur demande l’accès au micro la première fois.</li>
+<li><b>L’arrêter</b> : <k do="pause">Escape</k> dans sa console pendant qu’il travaille.</li>
+</ul>
+<h4>Sans clé, puis avec</h4>
+<p>Sans aucun compte, TARS répond avec des phrases écrites d’avance et comprend des ordres simples. Avec <b>votre clé <g-mot def="Service payant qui donne accès à plusieurs modèles d’intelligence artificielle avec un seul compte.">OpenRouter</g-mot></b>, il devient un vrai agent : il comprend une phrase libre, enchaîne plusieurs actions, surveille le vol et vous prévient. Dans sa console, choisissez <b>Se connecter avec OpenRouter</b> ou <b>coller une clé</b>. La clé reste dans ce navigateur. Chaque échange est facturé à votre compte ; le modèle proposé au départ coûte une fraction de centime par phrase, et sa console affiche la dépense de la session.</p>
+<table>
+<thead><tr><th>Dites ou écrivez</th><th>Sans clé</th><th>Avec clé</th></tr></thead>
+<tbody>
+<tr><td>« Où sommes-nous ? », « Quelle est notre vitesse ? »</td><td>oui</td><td>oui</td></tr>
+<tr><td>« Sauvegarde », « Temps réel », « Ouvre la carte »</td><td>oui</td><td>oui</td></tr>
+<g-pour x="f35"><tr><td>« Patrouille, en losange », « Dégagez à gauche »</td><td>oui</td><td>oui</td></tr></g-pour>
+<g-pour x="f35 a320 navette ranger lander"><tr><td>« Sors le train », « Coupe l’autopilote »</td><td>oui</td><td>oui</td></tr></g-pour>
+<g-pour x="ranger lander endurance"><tr><td>« Vise la Lune », « Circularise », « Amarre-nous »</td><td>oui</td><td>oui</td></tr></g-pour>
+<tr><td>« Mets le jeu de nuit, avec un orage, et règle la vue extérieure »</td><td>non</td><td>oui</td></tr>
+<tr><td>« Toutes les dix minutes, vérifie le carburant »</td><td>non</td><td>oui</td></tr>
+<tr><td>« Explique-moi cette alarme »</td><td>non</td><td>oui</td></tr>
+</tbody>
+</table>
+<p>« <b>Honnêteté 70</b> » ou « <b>humour 0</b> » règle son caractère. L’honnêteté est à 90 % au départ : plus bas, il arrondit les chiffres et adoucit ses mots, mais jamais devant un danger. L’humour, à 75 %, dose ses apartés. L’onglet <b>Réglages</b> de sa console choisit son modèle, son budget par heure, sa voix et ce qui l’écoute.</p>
+<g-note type="attention"><p>TARS agit sans demander confirmation. Gardez un œil sur ce qu’il fait : <k do="stopFlight">Backspace</k> reprend les commandes à tout moment. Selon le navigateur, la reconnaissance vocale passe par un service en ligne.</p></g-note>
+
+<h3 id="autour-plusieurs">Jouer à plusieurs</h3>
+<p>Une salle réunit jusqu’à huit appareils connectés, dont quatre pilotes ; les autres sont des spectateurs ou des écrans. Rien ne se connecte tant que vous ne le demandez pas.</p>
+<g-etapes>
+<li><h4>Ouvrir le panneau</h4><p><k do="pause">Escape</k>, puis <b>Jouer ensemble</b>. Donnez votre pseudo et votre couleur.</p></li>
+<li><h4>Créer la salle</h4><p><b>Créer une salle</b>, avec un nom et un mot de passe si vous le voulez.</p><voir>Un code de six lettres, et le bouton Copier le lien.</voir></li>
+<li><h4>Inviter</h4><p>Envoyez le lien, ou le code. L’ami ouvre le lien, ou choisit <b>Rejoindre une salle</b> dans le même panneau.</p><voir>Son nom dans l’onglet Équipage, puis au-dessus de son appareil avec la distance.</voir></li>
+<li><h4>Se retrouver</h4><p>Dans l’onglet <b>Équipage</b>, <b>À côté</b> vous place près de lui. <b>Suivre</b> vous montre son appareil sans piloter : dans un A320, un hélicoptère ou la navette, les écrans de bord affichent alors <b>NON REÇU</b>, car ils ne sont pas transmis.</p></li>
+</g-etapes>
+<ul>
+<li><b>Le temps</b> est commun. En salle, on vole en temps réel ; une accélération demandée par un pilote est proposée aux autres, qui l’acceptent ou non.</li>
+<li><b>La voix</b> : l’onglet <b>Voix</b> ouvre le micro, par activation vocale, par une touche de votre choix, ou en continu.</li>
+<g-pour x="f35 a320 ranger lander endurance"><li><b>La patrouille</b> : quand l’autre vole, <b>Formation</b> confie à votre pilote automatique une place à côté de lui. Un coup de manche la quitte.</li></g-pour>
+<g-pour x="h145 ec130"><li><b>La patrouille</b> : un hélicoptère peut suivre un autre hélicoptère, par la roue (<b>Ailier de…</b>) ou <b>Formation</b> dans le panneau. La main sur le manche le fait lâcher.</li></g-pour>
+<g-pour x="drone navette"><li><b>La patrouille automatique</b> n’existe pas pour cet appareil : le jeu la refuse et dit pourquoi. Volez à côté des autres à la main.</li></g-pour>
+<li><b>Match</b> lance un combat, une course de portes, un concours d’atterrissage ou une course de drones.</li>
+<g-pour x="navette ranger lander endurance"><li><b>Passer l’appareil</b> : amarrés l’un à l’autre, on peut monter à bord de l’autre, puis demander les commandes. L’onglet <b>Flotte</b> montre qui pilote quoi et propose <b>Prendre les commandes</b>.</li></g-pour>
+</ul>
+<g-pour x="f35"><g-note type="attention"><p>En F-35, le <b>Combat libre en salle</b> est actif au départ : hors match, tout appareil est une cible, et le tir ami compte. Il se coupe dans Réglages, onglet <b>Réseau</b>.</p></g-note></g-pour>
+<p>En quittant une salle, votre appareil y garde sa place : <b>Reprendre mon engin</b> vous y ramène à votre retour.</p>
+
+<h3 id="autour-crew">Crew : une tablette ou un téléphone à bord</h3>
+<p>La console d’équipage est une page légère qui s’ouvre sur un second écran. Elle montre en direct vos instruments, la carte et les systèmes, et peut agir à bord, mais jamais tenir le manche. Elle se compose d’elle-même selon l’appareil que vous pilotez, et change avec lui. Une personne assise à côté de vous devient ainsi copilote ou contrôleur ; seul, vous y gardez une grande carte.</p>
+<g-rang>
+<g-zoom src="img/commun/salle.avif" at="29.5,24,41,52" alt="Le panneau de la salle, onglet Écrans, avec son QR code">L’onglet <b>Écrans</b> de la salle : le code à scanner.</g-zoom>
+<g-fig src="img/commun/crew.avif" alt="La console d’équipage ouverte devant le cockpit d’un F-35 : radar, carte, armes">La console d’un F-35, ici posée devant la vue du pilote : à gauche ses vues, en haut les chiffres, au centre le radar et la carte.</g-fig>
+</g-rang>
+<p><g-pour x="f35">Pour le F-35, elle ajoute le radar, la mission aérienne et les armes.</g-pour><g-pour x="a320">Pour l’A320, elle ajoute le bandeau du pilote automatique, l’ECAM et le plan de vol.</g-pour><g-pour x="h145 ec130">Pour un hélicoptère, elle ajoute la vue <b>Stationnaire</b> (dérive, hauteur, couple, charge), les systèmes et le pilote automatique.</g-pour><g-pour x="drone">Pour un drone, elle montre l’image du pilote avec la batterie, la distance du décollage et la course. Elle peut armer, changer de mode ou tenir la hauteur.</g-pour><g-pour x="navette">Pour la navette, elle ajoute le lancement, le bras, les systèmes et la rentrée, en plus de l’orbite.</g-pour><g-pour x="ranger lander endurance">Pour un vaisseau, elle devient un contrôle de mission : orbite, amarrage, budget de vitesse, systèmes, chronologie.</g-pour> La vue <b>École</b> lance les exercices de votre appareil. Si vous descendez à pied, elle vous suit sur la carte et indique où est resté l’appareil.</p>
+<ol>
+<li>Créez une salle, comme ci-dessus, et ouvrez l’onglet <b>Écrans</b>.</li>
+<li>Choisissez <b>Instruments</b>, puis scannez le QR code avec l’appareil photo du téléphone ou de la tablette.</li>
+<li>Sur la console, donnez un nom et un <b>poste</b> : copilote, navigateur, ingénieur de bord, armes et capteurs, chef de patrouille, radio, ou un poste au sol comme directeur de vol.</li>
+</ol>
+<p>Le poste choisit les vues montrées d’abord ; toutes restent accessibles. Ce que l’équipage fait s’affiche chez vous avec son nom. Pour qu’il ne fasse que regarder, coupez <b>Actions de l’équipage</b> dans Réglages, onglet <b>Réseau</b>.</p>
+
+<h3 id="autour-linux">L’ordinateur de bord Linux</h3>
+<p>Chaque appareil emporte un vrai ordinateur Linux, qui tourne dans votre navigateur. Il lit la télémétrie du vol et peut donner des ordres à l’appareil. Il ne sert à rien pour apprendre à piloter ; il est là pour qui aime écrire des programmes. Éteint, il ne coûte rien.</p>
+<g-zoom src="img/commun/linux.avif" at="18.5,46.5,63,36" alt="La console Linux ouverte en vol, les chiffres de l’appareil lus par un programme">La console s’ouvre avec <k do="obcConsole">F11</k>. Le premier démarrage télécharge le système.</g-zoom>
+<p>Trois choses à essayer, une fois l’invite affichée :</p>
+<ol>
+<li><code>obc-craft</code> affiche les chiffres de l’appareil que vous pilotez ;</li>
+<li><code>obc-craft orders</code> liste les ordres qu’il accepte ;</li>
+<g-pour x="f35 a320"><li><code>obc-craft do hdg 270</code> demande au pilote automatique le cap 270.</li></g-pour>
+<g-pour x="h145 ec130"><li><code>obc-craft do crht 50</code>, en vol, fait tenir 50 m au-dessus du sol.</li></g-pour>
+<g-pour x="drone"><li><code>obc-craft do arm</code> arme le drone, gaz au minimum.</li></g-pour>
+<g-pour x="navette"><li><code>obc-craft do bay_open</code>, en orbite, ouvre les portes de la soute.</li></g-pour>
+<g-pour x="ranger lander endurance"><li><code>obc-craft do prograde</code> tourne le nez dans le sens du mouvement.</li></g-pour>
+</ol>
+<p><g-pour x="ranger lander endurance">Son image s’affiche aussi sur les écrans de la cabine, page <b>OBC</b>.</g-pour><g-pour x="navette">Son image s’affiche aussi sur les écrans du poste, page <b>OBC</b>.</g-pour><g-pour x="f35">Son image s’affiche aussi sur le grand écran du cockpit, page <b>OBC</b>.</g-pour><g-pour x="a320">Son image s’affiche aussi sur l’écran central du bas, et le MCDU a sa page <b>OBC LINK</b>.</g-pour><g-pour x="h145">Son image s’affiche aussi sur les trois grands écrans, touche <b>OBC</b>.</g-pour><g-pour x="ec130">Son image s’affiche aussi sur l’écran de navigation, page <b>OBC</b>.</g-pour><g-pour x="drone">Un drone n’a pas de cockpit : l’ordinateur est votre station au sol.</g-pour></p>
+<p><k do="stopFlight">Backspace</k> coupe aussi ses ordres. La commande <code>tars</code> du terminal ne prend qu’un ordre simple, comme <code>tars temps réel</code> ; pour une question, gardez <k do="tars">F6</k>. Un programme qui tourne encore ne reprend pas la main de lui-même : il faut taper une touche dans son terminal, ou lancer un programme, pour la lui rendre.</p>
+
+<h3 id="autour-scanner">Le scanner</h3>
+<p>Une onde part de l’appareil et révèle ce qu’il sait du monde. Le scanner montre, il ne pilote jamais. Sa touche est <k do="scanner">S-IntlBackslash</k> : sous Échap sur un clavier français de Mac, à droite de la touche Maj de gauche sur un PC. Sur un clavier américain, qui n’a pas cette touche, donnez-lui-en une autre dans les réglages.</p>
+<table>
+<thead><tr><th>Geste</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td>Un appui bref</td><td>Une onde, qui s’efface en quatre secondes environ.</td></tr>
+<tr><td>Deux appuis rapprochés</td><td>Le scan reste affiché. Un appui de plus l’éteint.</td></tr>
+<tr><td>Touche tenue</td><td>La roue des cinq modes.</td></tr>
+</tbody>
+</table>
+<g-fig src="img/commun/scanner.avif" alt="Le scanner en mode Relief au-dessus des Alpes : les courbes de niveau dessinées sur les montagnes">Le mode <b>Relief</b> : courbes de niveau, fortes pentes hachurées, et la légende des couleurs en haut.</g-fig>
+<ul>
+<li><b>Structure</b> : la grille du monde, son maillage, et la position du point visé.</li>
+<li><b>Chargement</b> : les données déjà reçues et celles qui manquent encore.</li>
+<li><b>Relief</b> : les hauteurs. Le sol plus haut que vous est en rouge ; des croix vertes marquent les terrains où se poser, à moins de 3 km.</li>
+<li><b>Identification</b> : le nom et la distance des bâtiments, avions, navires et phares.</li>
+<li><b>Espace</b> : l’orbite et la physique de l’endroit.</li>
+</ul>
+
+<h3 id="autour-pied">Sortir à pied</h3>
+<g-pour sauf="endurance drone"><p>Une fois posé et arrêté, <k do="leaveShip">S-KeyK</k> vous fait descendre. Pour remonter, approchez-vous à moins de trois mètres de l’accès et refaites la même touche. <k do="gameMode:ship">F1</k> vous ramène aux commandes même de loin.</p></g-pour>
+<g-pour x="endurance"><p>L’Endurance ne se pose pas : on n’en descend pas. Pour marcher sur un monde, prenez le Ranger ou le Lander, ou choisissez <b>Y marcher</b> dans l’Atlas.</p></g-pour>
+<g-pour x="drone"><p>Vous pilotez le drone depuis le sol, sans être à bord. Pour visiter un lieu à pied, choisissez <b>Y marcher</b> dans l’Atlas.</p></g-pour>
+<g-fig src="img/commun/a-pied.avif" alt="Un astronaute debout sur Mars, le HUD à pied affiché">Sur Mars, le Soleil bas. En bas à gauche, le lieu, l’altitude, la vitesse et le cap ; en haut, la boussole ; en bas à droite, la carte.</g-fig>
+<p><k>KeyW</k> <k>KeyA</k> <k>KeyS</k> <k>KeyD</k> pour marcher dans le sens de la caméra, <k>ShiftLeft</k> pour courir, <k do="characterJump">Space</k> pour sauter. La hauteur du saut dépend de la gravité du lieu : essayez-le sur la Lune. Glissez pour tourner autour du personnage, la molette règle la distance. Sur Terre, l’altitude affichée est comptée au-dessus de la mer.</p>
+
+<h3 id="autour-photo">Photo, vidéo et Studio</h3>
+<g-fig src="img/commun/photo.avif" alt="Le mode Photo : un avion au-dessus des Alpes le soir, et la barre d’outils">Le mode Photo : ses réglages d’image, puis une ligne <b>Vidéo</b> pour un plan tout fait.</g-fig>
+<p><k do="gameMode:photo">F4</k> cache le jeu et montre une barre : l’exposition, le champ, la profondeur de champ, l’éclat des lumières, le temps figé ou en marche. <b>PNG</b> enregistre la vue telle qu’elle est ; <b>Rendu…</b> la recalcule plus finement, à la taille voulue. <k do="pause">Escape</k> revient au mode d’avant.</p>
+<p><b>Faire un film de son vol</b> se passe en deux temps, et vous n’avez pas à viser la fluidité pendant la prise :</p>
+<ol>
+<li>● dans la barre du temps enregistre ce que vous faites, dix minutes au plus. Volez, changez de vue ; ● à nouveau pour arrêter.</li>
+<li><b>Image</b>, <b>Rendu</b>, <b>Vidéo</b> recalcule ensuite chaque image à la qualité choisie. Faites d’abord un <b>Brouillon</b> : il montre le film en petit. Le rendu final peut être long, et le jeu est suspendu pendant ce temps.</li>
+</ol>
+
+<h3 id="autour-reglages">Les réglages</h3>
+<p>L’engrenage de la barre ouvre neuf onglets. Chaque ligne s’explique quand vous la choisissez, et s’applique tout de suite. Un réglage qui peut rendre l’écran illisible revient seul après quinze secondes si vous ne le gardez pas.</p>
+<g-fig src="img/commun/reglages.avif" alt="L’écran des réglages, onglet Graphismes">Les réglages, onglet <b>Graphismes</b> : les lignes à gauche, l’explication de la ligne choisie à droite.</g-fig>
+<table>
+<thead><tr><th>Onglet</th><th>Ce qu’on y cherche</th></tr></thead>
+<tbody>
+<tr><td><b>Jeu</b></td><td>L’assistance au pilotage de chaque appareil, le trafic réel, les sauvegardes.</td></tr>
+<tr><td><b>Graphismes</b></td><td>La qualité, la limite d’images par seconde, les nuages, le décor.</td></tr>
+<tr><td><b>Affichage &amp; HUD</b></td><td>Les symboles du HUD un par un, le scanner, les écrans du cockpit.</td></tr>
+<tr><td><b>Audio</b></td><td>Chaque volume, les alarmes, la musique (coupée au départ), la voix et l’oreille de TARS.</td></tr>
+<tr><td><b>Commandes</b></td><td>Clavier, manettes, HOTAS, vibrations, drone.</td></tr>
+<tr><td><b>Accessibilité</b></td><td>La taille de l’interface, des couleurs de marqueurs lisibles par les daltoniens, les sous-titres, moins d’animations.</td></tr>
+<tr><td><b>Interface</b></td><td>La langue, et les unités : métriques ou impériales.</td></tr>
+<tr><td><b>Réseau</b></td><td>Le jeu à plusieurs et les droits de l’équipage.</td></tr>
+<tr><td><b>Hors ligne</b></td><td>Les zones gardées sur cet appareil.</td></tr>
+</tbody>
+</table>
+<ul>
+<li><k>C-KeyK</k> cherche un réglage par son nom. La touche <k>KeyR</k> remet l’onglet par défaut.</li>
+<li>Le <b>Labo</b> contient tous les autres contrôles, pour les curieux et les experts. Rien n’y est nécessaire pour jouer.</li>
+<li>Si l’image saccade, baissez le <b>Préréglage de qualité</b> avant tout le reste.</li>
+</ul>
+<h4>Changer une touche</h4>
+<p>Onglet <b>Commandes</b>, puis <b>Clavier et souris</b> : choisissez l’action, pressez la nouvelle touche. Si elle servait ailleurs, les deux actions échangent leurs touches. <b>Tout réinitialiser</b> revient au départ. Ce guide montre les touches d’origine.</p>
+<h4>Manette, manche et palonnier</h4>
+<p>Branchez l’appareil, puis pressez un de ses boutons : le navigateur ne le montre qu’à ce moment. Une manette Xbox ou PlayStation marche aussitôt. Pour un <g-mot def="Manche et manette des gaz séparés, comme dans un avion de chasse.">HOTAS</g-mot> ou un palonnier, ouvrez <b>Manettes et HOTAS</b> : chaque axe s’y voit bouger, s’affecte en le bougeant, se calibre et s’inverse. Le levier des gaz ne reprend la main qu’en passant par la valeur en cours : poussez-le jusqu’à ce qu’il « accroche ».</p>
+<h4>Tablette et téléphone</h4>
+<p>Sur un écran tactile, un manche apparaît en bas à gauche, le levier des gaz et le roulis en bas à droite. Tout le reste passe par les boutons de l’écran ; sur un téléphone, une partie de la barre est rangée sous ⋯. Tenez l’appareil en largeur.</p>
+<h4>Jouer hors ligne</h4>
+<p>Le relief et les photos aériennes viennent d’Internet pendant le vol. Pour voler sans réseau, gardez une zone : <b>Pause</b>, <b>Monde</b>, <b>Garder cette zone hors ligne</b>, puis un lieu, un profil et un rayon. La taille est estimée avant de télécharger. Hors ligne, pas de trafic réel ni de salle, pas de météo réelle nouvelle, et TARS revient à ses phrases écrites.</p>
+
+<h3 id="autour-pupitre">Le pupitre Circuit Playground</h3>
+<p>Une petite carte ronde d’Adafruit, la <b>Circuit Playground Express</b>, peut devenir un vrai pupitre : ses dix voyants montrent le vol, ses boutons commandent l’appareil. Sans la carte, le même pupitre est dessiné à l’écran et se clique. Il se trouve dans les réglages, onglet <b>Commandes</b>, <b>Circuit Playground</b>.</p>
+<ol>
+<li><b>Une seule fois</b>, installez son programme. Pressez deux fois vite le bouton RESET : un disque CPLAYBOOT apparaît. Copiez-y le fichier proposé par l’écran du jeu.</li>
+<li><b>Connecter la carte…</b>, puis choisissez-la dans la fenêtre du navigateur. Il faut Chrome ou Edge, sur un ordinateur.</li>
+<li>Mettez l’interrupteur à droite pour piloter, à gauche pour seulement regarder.</li>
+</ol>
+<p>B passe à la page suivante. A fait ce que la page annonce, ou acquitte une alarme ; tenu, il rend les commandes comme <k do="stopFlight">Backspace</k>. Les pastilles A1 à A4 sont les commandes de l’appareil, A5 et A6 règlent moins ou plus. Un éclat vert dit que le jeu a pris l’ordre, deux battements ambre qu’il l’a refusé ; le rouge est réservé aux alarmes. La carte ne tire jamais d’arme.</p>
+</section>

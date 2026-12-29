@@ -76,6 +76,8 @@ refuses another `basisu` version).
   served there to other origins (`deploy/nginx.conf`); the server's image takes it back from main's build (the server job).
   **Since 27 Dec 2026** (944 MB with the Space Shuttle, 871 without it) the on-board computer's Debian image too
   (`obc/debian.erofs`, 77.8 MB since unkernel 0.3.0): `src/obc/distro-url.ts`, `tests/obc-distro-url.test.ts`; Alpine, the default, stays.
+- **The craft guides' pictures too (29 Dec 2026, Sam)**: `docs/guides/img/` (AVIF, Git LFS) stays out of the Pages site; `docs/guides/guide.js` takes from
+  samlepirate.org a picture its own site does not have, `deploy/nginx.conf` serves them to other origins, never cached a year.
   The Service Worker does not keep that copy (`src/pwa/rules.ts`: another origin's file passes); offline on the Pages site
   the sample rests on the GIS project's own copy (not checked). Witness: `tests/gis-samples-offpages.test.ts`.
 

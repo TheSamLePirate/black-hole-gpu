@@ -1,0 +1,998 @@
+<!--
+titre: Drones
+resume: Six drones, du minuscule whoop au drone photo de 720 g. Après ce guide, vous saurez les armer, les poser, voler en Acro, passer des portes, filmer à la nacelle et régler le contrôleur comme un pilote.
+heros: img/drone/heros.avif
+herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au soleil couchant
+-->
+<section id="appareil" court="Les six drones">
+<h2>Six drones, deux façons de voler</h2>
+<p class="chapo">Le jeu contient deux familles de drones. Quatre sont des <g-mot def="First Person View : le pilote voit par la caméra du drone, comme s’il était assis dedans.">FPV</g-mot> : vous commandez leur inclinaison, ils ne tiennent pas leur place seuls. Deux sont des drones photo : vous commandez des vitesses, et ils s’arrêtent dès que vous lâchez les manches. Le pilotage n’a presque rien en commun, d’où la première question : lequel prendre ?</p>
+
+<h3 id="lequel">Lequel choisir</h3>
+<g-rang>
+<g-fig src="img/drone/pres-5pouces.avif" alt="Le drone FPV 5 pouces posé au Champ-de-Mars">Le <b>FPV 5″ freestyle</b>. Course et voltige : le plus vif, celui des leçons.</g-fig>
+<g-fig src="img/drone/pres-7pouces.avif" alt="Le drone longue portée de 7 pouces, de même silhouette que le 5 pouces">Le <b>Longue portée 7″</b>. Même silhouette, un tiers plus grand. Une demi-heure en l’air, une flèche qui montre le retour.</g-fig>
+<g-fig src="img/drone/pres-cinewhoop.avif" alt="Le cinewhoop de 3 pouces, ses hélices dans des anneaux">Le <b>Cinewhoop 3″</b>. Des hélices dans des anneaux, pour filmer près des façades.</g-fig>
+</g-rang>
+<g-rang>
+<g-fig src="img/drone/pres-whoop.avif" alt="Le tiny whoop de 65 millimètres et ses hélices carénées">Le <b>Tiny whoop 65 mm</b>. Le même principe en minuscule, 25 g : pour se glisser entre les arbres.</g-fig>
+<g-fig src="img/drone/pres-photo250.avif" alt="Le drone photo de 250 grammes, sa caméra sous le nez">Le <b>Drone photo 250 g</b>. Le plus simple pour commencer.</g-fig>
+<g-fig src="img/drone/pres-photo720.avif" alt="Le drone photo de 720 grammes, sa caméra sous le nez">Le <b>Drone photo 720 g</b>. Plus grand, plus rapide, plus stable dans le vent.</g-fig>
+</g-rang>
+<p>Chaque photo est cadrée sur son drone : le whoop tiendrait dans la main, le 7″ fait près de cinquante centimètres d’hélice à hélice.</p>
+<table>
+<thead><tr><th>Drone</th><th>Masse</th><th>Batterie</th><th>Hélices</th><th>Vitesse</th><th>En stationnaire</th><th>Prenez-le pour</th></tr></thead>
+<tbody>
+<tr><td><b>FPV 5″ freestyle</b></td><td>650 g</td><td>6S, 1 208 mAh</td><td>5″</td><td>17 m/s en Angle, 43 m/s en Acro</td><td>16 min</td><td>les leçons, les courses, les figures</td></tr>
+<tr><td><b>Tiny whoop 65 mm</b></td><td>25 g</td><td>1S, 306 mAh</td><td>1,2″</td><td>12 m/s en Angle, 14 m/s en Acro</td><td>4 min</td><td>les passages étroits, à basse vitesse</td></tr>
+<tr><td><b>Cinewhoop 3″</b></td><td>286 g</td><td>4S, 841 mAh</td><td>3″</td><td>16 m/s en Angle, 39 m/s en Acro</td><td>14 min</td><td>les travellings près des murs</td></tr>
+<tr><td><b>Longue portée 7″</b></td><td>895 g</td><td>6S, 3 920 mAh</td><td>7″</td><td>27 m/s en Angle, 34 m/s en Acro</td><td>plus d’une demi-heure</td><td>partir loin et revenir</td></tr>
+<tr><td><b>Drone photo 250 g</b></td><td>249 g</td><td>2S, 2 590 mAh</td><td>6″</td><td>12 m/s en normal, 16 m/s en sport</td><td>33 min</td><td>débuter, filmer</td></tr>
+<tr><td><b>Drone photo 720 g</b></td><td>724 g</td><td>4S, 4 285 mAh</td><td>8,7″</td><td>15 m/s en normal, 19 m/s en sport</td><td>plus de 40 min</td><td>filmer vite, filmer dans le vent</td></tr>
+</tbody>
+</table>
+<p>Vitesses et durées sont celles du modèle de vol du jeu, par air calme, avec les réglages d’origine : manche à fond et hauteur tenue en Angle, plein gaz et nez vers le sol en Acro. « 6S » veut dire six <g-mot def="Une cellule de batterie au lithium : environ 4,2 V pleine, 3,5 V quand il faut rentrer.">éléments</g-mot> en série : la tension du pack est six fois celle d’un élément.</p>
+<g-note type="astuce" titre="Le bon ordre pour apprendre"><p>Un quart d’heure au drone photo 250 g pour les vues, la carte et la batterie. Puis le 5″, en mode Angle, avec les cinq leçons. L’Acro vient ensuite. Le whoop est petit et pardonne les chocs lents, mais il réagit mollement et n’a pas de tenue d’altitude : gardez-le pour plus tard.</p></g-note>
+
+<h3 id="sait-faire">Ce qu’ils savent faire, et pas faire</h3>
+<div class="colonnes">
+<div><h4>Tous</h4><ul>
+<li>voler partout sur la Terre, sur le vrai relief et entre les vrais bâtiments ;</li>
+<li>heurter les arbres, les murs, les clôtures, les ponts, le sol, et y laisser une hélice ;</li>
+<li>passer sous un pont ou par un portail ouvert, se poser sur un toit ;</li>
+<li>subir le vent, la turbulence et une batterie qui faiblit.</li></ul></div>
+<div><h4>Les FPV seulement</h4><ul>
+<li>les modes Angle, Horizon et Acro, les figures ;</li>
+<li>se retourner seuls après une chute : la tortue ;</li>
+<li>les courses, les leçons, la démonstration ;</li>
+<li>vos propres réglages, ou ceux de votre vrai drone.</li></ul></div>
+<div><h4>Les drones photo seulement</h4><ul>
+<li>tenir leur place, leur hauteur et leur cap, manches lâchés ;</li>
+<li>une nacelle à trois axes, qui garde l’horizon droit ;</li>
+<li>le pourcentage de batterie et la distance au départ à l’écran.</li></ul></div>
+</div>
+<g-note type="jeu"><p>Le jeu ne simule ni retour automatique, ni atterrissage forcé, ni évitement d’obstacles, ni zones interdites, ni plafond légal, ni trajets programmés. Personne ne ramènera le drone à votre place. Les drones ne volent que sur la Terre.</p></g-note>
+<g-note type="reel"><p>Le contrôleur des FPV reproduit celui de <g-mot def="Le logiciel libre qui équipe la plupart des vrais drones FPV.">Betaflight</g-mot> : les mêmes modes, les mêmes refus d’armer, les mêmes réglages. Ce que vous apprenez ici sert donc sur un vrai drone. Les vitesses et les freinages du drone photo de 720 g viennent de 104 vols réels. Restent estimés : les dégâts, la fin de batterie et le son.</p></g-note>
+</section>
+
+<section id="premier-vol" court="Premier vol">
+<h2>Le premier vol, en cinq minutes</h2>
+<p class="chapo">Ce vol se fait au clavier avec le drone photo 250 g, au Champ-de-Mars. Il tient sa place dès que vous lâchez tout : vous pouvez vous arrêter pour lire l’étape suivante. À la manette, les gestes sont donnés entre parenthèses.</p>
+<g-etapes>
+<li><h4>Choisir le drone et le lieu</h4><p>À l’écran-titre, <b>En drone</b>. En haut, l’onglet <b>Photo 250 g</b>. Dans la liste <b>Où voler</b>, <b>Paris — le Champ-de-Mars</b>.</p><voir>Le drone est posé sur la chaussée, au milieu du Champ-de-Mars, la tour Eiffel devant vous. En haut, un N : le mode normal. Au milieu, DÉSARMÉ.</voir></li>
+<li><h4>Passer derrière le drone</h4><p>Appuyez sur <k do="mount">KeyV</k> jusqu’à lire <b>Poursuite</b> dans la barre du haut : la caméra se place derrière le drone et le garde à l’image. (Manette : LB.)</p></li>
+<li><h4>Armer</h4><p><k do="auto:takeoff">KeyU</k>, une fois. Les hélices tournent, le drone reste au sol. (Manette : A.) Si un refus s’affiche, attendez la fin des cinq secondes de démarrage, puis appuyez deux fois : une fois pour baisser l’interrupteur, une fois pour le relever.</p><voir>« Drone armé », et le chronomètre part en bas à gauche.</voir></li>
+<li><h4>Monter à dix mètres</h4><p>Tenez <k do="held:throttleUp">ArrowUp</k> trois secondes environ, puis lâchez. Le drone s’arrête à la hauteur où vous l’avez laissé et n’en bouge plus. (Manette : manche gauche poussé, puis lâché.)</p><voir>La hauteur, en bas à droite, se fige vers 10 m.</voir></li>
+<li><h4>Avancer, s’arrêter</h4><p>Tenez <k do="held:pitchDown">KeyW</k> deux secondes : il s’incline et avance. Lâchez : il se cabre, freine et reste sur place. Refaites-le avec <k do="held:pitchUp">KeyS</k> pour reculer, <k do="held:rollLeft">KeyQ</k> et <k do="held:rollRight">KeyE</k> pour glisser de côté.</p><voir>La vitesse retombe à 0 en deux ou trois secondes, sur une quinzaine de mètres.</voir></li>
+<li><h4>Tourner</h4><p><k do="held:yawLeft">KeyA</k> et <k do="held:yawRight">KeyD</k> font pivoter le nez. Gardez la tour Eiffel au centre pendant que vous glissez de côté : c’est votre premier mouvement de caméra.</p></li>
+<li><h4>Voir par la caméra</h4><p><k do="mount">KeyV</k> jusqu’à <b>Cockpit</b> : vous êtes dans la nacelle. <k>PageDown</k> la baisse, <k>PageUp</k> la relève. L’horizon reste droit, même quand le drone penche.</p></li>
+<li><h4>Se poser</h4><p>Revenez en poursuite. Tenez <k do="held:throttleDown">ArrowDown</k> : il descend. Sous trois mètres, appuyez par petits coups pour toucher doucement. Au sol, <k do="auto:takeoff">KeyU</k> coupe les moteurs.</p><voir>DÉSARMÉ. Vous avez volé.</voir></li>
+</g-etapes>
+<g-note type="astuce"><p>Tout s’est mal passé ? <k do="jetSystem:recover">S-KeyX</k> repose le drone là où il a commencé, désarmé, avec une batterie et des hélices neuves. C’est la touche la plus utile de ce guide.</p></g-note>
+
+<h3 id="premier-fpv">Le même vol avec un FPV</h3>
+<p>Le 5″ ne s’arrête pas quand vous lâchez : il se remet à plat et continue sur son élan. Volez-le d’abord dans un grand espace vide.</p>
+<g-etapes>
+<li><h4>Le Bourget, en 5″</h4><p><b>En drone</b>, onglet <b>FPV 5″</b>, <b>Le Bourget — la piste 07/25</b>. Trois kilomètres de piste pour vous.</p><voir>En haut au centre, ANGL : le mode Angle, celui des débutants.</voir></li>
+<li><h4>Attendre, puis armer</h4><p>L’écran dit <b>ARMEMENT REFUSÉ BOOTGRACE</b> pendant cinq secondes : le contrôleur démarre. Gaz en bas, <k do="auto:takeoff">KeyU</k>.</p></li>
+<li><h4>Trouver le stationnaire</h4><p>Donnez de petits coups de <k do="held:throttleUp">ArrowUp</k>. Contrairement au drone photo, les gaz restent où vous les laissez. Vers 25 à 30 %, le 5″ décolle.</p><voir>THR, en haut à droite, affiche les gaz en pour cent.</voir></li>
+<li><h4>Demander de l’aide au baromètre</h4><p>À cinq mètres, <k do="sas">KeyT</k> : ALT HOLD tient la hauteur. Les gaz relâchés, il reste à niveau ; il ne vous reste que la direction.</p><voir>ALTH remplace ANGL.</voir></li>
+<li><h4>Avancer par petites touches</h4><p>Au clavier, une touche est un manche poussé à fond : 60° d’inclinaison, 12 m/s en deux secondes. Appuyez brièvement sur <k do="held:pitchDown">KeyW</k>, puis sur <k do="held:pitchUp">KeyS</k> pour casser l’élan.</p></li>
+<li><h4>Se poser</h4><p>Coupez ALT HOLD (<k do="sas">KeyT</k>), baissez les gaz par petits coups jusqu’à une descente lente, touchez, puis <k do="auto:takeoff">KeyU</k>.</p></li>
+</g-etapes>
+<g-note type="danger"><p><k do="auto:takeoff">KeyU</k> désarme aussi <b>en vol</b>, sans demander confirmation : les moteurs s’arrêtent et le drone tombe comme une pierre. De quatre mètres, il abîme ses quatre hélices.</p></g-note>
+</section>
+
+<section id="monter-a-bord" court="Prendre un drone">
+<h2>Prendre un drone, choisir son terrain</h2>
+<p class="chapo">Le chemin normal passe par l’écran-titre : tout y est, les six drones, trois lieux, les courses et les leçons. On peut aussi sortir un drone de n’importe quel appareil posé ou en vol près du sol.</p>
+
+<h3 id="titre">Par l’écran « En drone »</h3>
+<p>Depuis le titre, choisissez <b>En drone</b>. Depuis une partie : <k do="pause">Escape</k>, <b>Changer de mode</b>, <b>En drone</b>. C’est le même écran.</p>
+<g-planche src="img/drone/titre-drone.avif" alt="L’écran En drone du jeu : les onglets des six drones, la fiche, les lieux, les courses et les leçons" legende="L’écran En drone. Aux flèches et Entrée, à la souris, ou à la manette.">
+<p-t at="41,12.9" nom="Les six drones">Un onglet chacun. <k>KeyQ</k> et <k>KeyE</k>, ou LB et RB à la manette, passent de l’un à l’autre.</p-t>
+<p-t at="30.2,21.5" nom="La fiche">À quoi il sert, sa masse, sa batterie, ses hélices, et s’il a ALT HOLD.</p-t>
+<p-t at="12,33.7" nom="Où voler">Trois lieux de vol libre.</p-t>
+<p-t at="12,54.3" nom="Courses">Deux circuits, avec le temps à battre pour l’or.</p-t>
+<p-t at="12,72" nom="Leçons">Les cinq leçons, leur difficulté et leur mode. Une croix : fermé aux drones photo.</p-t>
+<p-t at="77,18" nom="L’aperçu">Ce que lance l’entrée choisie.</p-t>
+</g-planche>
+<table>
+<thead><tr><th>Lieu</th><th>Ce qu’on y trouve</th><th>Bon pour</th></tr></thead>
+<tbody>
+<tr><td><b>Paris — le Champ-de-Mars</b></td><td>La tour Eiffel à 370 m environ, des pelouses, des allées d’arbres, la Seine derrière la tour.</td><td>Filmer, frôler des obstacles.</td></tr>
+<tr><td><b>Le Bourget — la piste 07/25</b></td><td>Une piste de trois kilomètres, rien à heurter.</td><td>Apprendre, voler vite, les figures.</td></tr>
+<tr><td><b>Le lac Blanc — face au Mont-Blanc</b></td><td>2 352 m d’altitude, le massif en face.</td><td>Le drone photo et le 7″. L’air y est plus léger : il faut plus de gaz.</td></tr>
+</tbody>
+</table>
+<g-note type="jeu" titre="La vraie tour Eiffel"><p>Lancé à Paris, le jeu allume <b>Données SIG</b> en vol et le dit : la tour est alors un modèle exact, poutre par poutre. Elle demande du travail à la carte graphique. Si l’image saccade, coupez <b>Données SIG</b> : une tour simplifiée la remplace.</p></g-note>
+
+<h3 id="autres-entrees">Depuis un autre appareil</h3>
+<ul>
+<li><b>Réglages</b>, onglet <b>Jeu</b>, ligne <b>Engin</b> : <b>Drone FPV</b>. Le drone se pose au sol devant la caméra : à trois mètres, ou jusqu’à douze mètres si vous étiez dans un avion, pour dégager son nez.</li>
+<li>TARS connecté à OpenRouter comprend « prends le drone », « arme le drone », « mets le drone en Acro ». Il ne tient jamais les manches.</li>
+<li>L’Atlas (<k do="atlas">F8</k>) n’a pas d’entrée pour les drones. Pour voler ailleurs que dans les trois lieux, faites-y poser un vaisseau (<b>Y poser le vaisseau</b>), puis prenez le drone par les réglages.</li>
+</ul>
+<p>« Le drone attend que le sol soit chargé » veut dire que le relief n’est pas encore arrivé : patientez. « Le drone ne vole que sur la Terre » se passe d’explication.</p>
+<p>Quitter le drone pour un autre appareil le gare : il est désarmé et posé au sol sous lui, moteurs arrêtés. Repris à moins de vingt kilomètres, il est là où vous l’avez laissé, avec la même batterie. Plus loin, il est reposé devant vous. Garé, il n’est pas visible.</p>
+
+<h3 id="changer-modele">Changer de modèle en jeu</h3>
+<g-zoom src="img/drone/menu-modeles.avif" at="58,0,17,31" alt="Le menu de l’appareil dans la barre du haut, avec les six modèles de drone">Dans la barre du haut, le nom du drone ouvre la liste des six modèles. Un clic, ou <k do="vessel:-1">BracketLeft</k> et <k do="vessel:1">BracketRight</k>, passe au modèle voisin.</g-zoom>
+<p>Le nouveau drone est posé là où le précédent avait commencé, désarmé, batterie neuve. Il lui faut ses cinq secondes de démarrage. La ligne <b>Drone</b> des réglages fait le même choix, mais elle attend votre prochaine relance.</p>
+
+<h3 id="conditions">L’heure, la météo, le vent</h3>
+<p>L’heure et la météo se changent comme pour tout appareil (<a href="#autour-temps">le temps</a>, <a href="#autour-meteo">la météo</a>). Pour un drone, un seul réglage compte vraiment : <b>Réglages</b>, onglet <b>Jeu</b>, <b>Vent</b>. Il a quatre positions : <b>Calme</b>, <b>Léger</b> (4 m/s), <b>Modéré</b> (9 m/s avec rafales) et <b>Fort</b> (15 m/s). Commencez en Calme. Un whoop de 25 g ne remonte pas un vent fort.</p>
+<p>L’accélération du temps est limitée à ×4 dans l’air. Ne vous en servez pas : le drone réagit alors quatre fois plus vite que vous.</p>
+</section>
+
+<section id="cockpit" court="La vue du pilote">
+<h2>Voir comme le drone : la vue FPV et son affichage</h2>
+<p class="chapo">Un drone n’a pas de poste de pilotage : vous êtes au sol, et sa caméra est votre pare-brise. Les chiffres posés sur l’image s’appellent l’<g-mot def="On-Screen Display : les informations dessinées par-dessus l’image de la caméra.">OSD</g-mot>. Il remplace le HUD des autres appareils dans toutes les vues.</p>
+
+<h3 id="osd-fpv">L’affichage d’un FPV</h3>
+<g-planche src="img/drone/osd-fpv.avif" alt="La vue FPV du 5 pouces au-dessus du Champ-de-Mars avec son affichage" legende="Le 5″ en Angle au-dessus du Champ-de-Mars, vu par sa caméra.">
+<p-t at="10,9.9" nom="Tension du pack">La batterie entière. 25 V pleine pour le 5″ (six éléments à 4,2 V).</p-t>
+<p-t at="13,12.6" nom="Tension d’un élément">Le chiffre à surveiller, le même sur tous les drones : 4,2 V plein, 3,5 V il faut rentrer.</p-t>
+<p-t at="10.5,15.8" nom="Charge consommée">En mAh. Le 5″ en a 1 208 : prenez le chemin du retour vers 900.</p-t>
+<p-t at="53.6,31" nom="Mode de vol">ANGL, HOR, AIR, ALTH ou TURTLE. Juste dessous s’écrivent les alertes et les refus d’armer.</p-t>
+<p-t at="89.6,9.9" nom="Gaz">THR, de 0 à 100. « 3D THR » quand les gaz ont leur zéro au milieu : négatif, les moteurs poussent à l’envers.</p-t>
+<p-t at="53.8,49.8" nom="Croix de visée">L’axe de la caméra. Pas la direction du vol : la caméra est relevée de 30°.</p-t>
+<p-t at="28,72.2" nom="Horizon artificiel">La ligne en tirets. Elle penche quand le drone penche et disparaît quand l’horizon sort de l’image.</p-t>
+<p-t at="82,50" nom="Carte tactique">Le sol vu de dessus, le cap en haut.</p-t>
+<p-t at="10,86.1" nom="Chronomètre">Le temps passé armé.</p-t>
+<p-t at="90,83.3" nom="Hauteur">Au-dessus du point de décollage, pas du sol sous vous.</p-t>
+<p-t at="87.4,86.6" nom="Vitesse">Par rapport au sol.</p-t>
+</g-planche>
+<g-rang>
+<g-zoom src="img/drone/osd-fpv.avif" at="4,8,14,9" alt="24,8 volts, 4,13 volts, 40 milliampères-heures">En haut à gauche, la batterie : 24,8 V en tout, 4,13 V par élément, 40 mAh consommés. Elle est presque pleine.</g-zoom>
+<g-zoom src="img/drone/osd-fpv.avif" at="83,39,13,22" alt="La petite carte ronde, la flèche du drone, sa trace verte et le H du départ">La carte : la flèche est le drone, le H son départ, la ligne verte son chemin.</g-zoom>
+<g-zoom src="img/drone/osd-fpv.avif" at="85,81,13,8" alt="19 mètres, 4 mètres par seconde">En bas à droite : 19 m au-dessus du départ, 4 m/s.</g-zoom>
+</g-rang>
+<g-note type="attention"><p>La hauteur affichée part du décollage. Si vous partez du haut d’une colline et survolez la vallée, elle peut rester à 10 m avec cent mètres de vide dessous, ou l’inverse face à une pente qui monte. Regardez l’image.</p></g-note>
+<h4>Les lettres du mode</h4>
+<table>
+<thead><tr><th>Affiché</th><th>Mode</th><th>Remarque</th></tr></thead>
+<tbody>
+<tr><td><b>ANGL</b></td><td>Angle</td><td>Il se remet à plat seul.</td></tr>
+<tr><td><b>HOR</b></td><td>Horizon</td><td>À plat au centre des manches, libre au bout.</td></tr>
+<tr><td><b>AIR</b></td><td>Acro</td><td>C’est bien l’Acro : AIR rappelle que la stabilisation reste active à gaz réduits, comme sur Betaflight.</td></tr>
+<tr><td><b>ALTH</b></td><td>ALT HOLD</td><td>Hauteur tenue, en Angle.</td></tr>
+<tr><td><b>TURTLE</b></td><td>Tortue</td><td>Moteurs à l’envers pour se retourner au sol.</td></tr>
+</tbody>
+</table>
+
+<h3 id="osd-photo">L’affichage d’un drone photo</h3>
+<table><thead><tr><th>Chiffre</th><th>Où</th><th>Ce qu’il dit</th></tr></thead><tbody>
+<tr><td><b>Batterie</b></td><td>En haut à gauche</td><td>En pour cent de la charge.</td></tr>
+<tr><td><b>Tension du pack</b></td><td>En haut à gauche</td><td>Quatre éléments sur le 720 g, deux sur le 250 g.</td></tr>
+<tr><td><b>Distance au départ</b></td><td>En haut à gauche</td><td>D, puis des mètres, mesurés à plat.</td></tr>
+<tr><td><b>Mode</b></td><td>Au centre</td><td>C lent, N normal, S sport, ATTI.</td></tr>
+<tr><td><b>Montée et nacelle</b></td><td>En haut à droite</td><td>VS : la vitesse verticale. NACELLE : l’angle de la caméra, 0° à l’horizontale, −90° droit vers le sol.</td></tr>
+<tr><td><b>Chemin du retour</b></td><td>En bas, au centre</td><td>Une flèche tournée vers le départ, et la distance. Le 7″ l’a aussi.</td></tr>
+<tr><td><b>Hauteur et vitesse</b></td><td>En bas à droite</td><td>Comme sur un FPV.</td></tr>
+</tbody></table>
+<p>La flèche se lit depuis le nez : vers le haut, le départ est droit devant ; à droite, tournez à droite. Elle s’efface à moins de deux mètres. Le 5″, le whoop et le cinewhoop n’ont pas de <g-mot def="Récepteur de satellites : il donne au drone sa position.">GPS</g-mot> : pour eux, le retour se lit sur la carte.</p>
+
+<h3 id="vues">Les vues utiles</h3>
+<p><k do="mount">KeyV</k> passe à la vue suivante, <k do="mount">S-KeyV</k> à la précédente. À la manette, LB. La liste est celle de tous les appareils ; quatre vues servent à un drone.</p>
+<table>
+<thead><tr><th>Vue</th><th>Ce qu’elle montre</th><th>Pour</th></tr></thead>
+<tbody>
+<tr><td><b>Cockpit</b></td><td>La caméra du drone : fixe et relevée sur un FPV, stabilisée sur un drone photo.</td><td>Voler vite, passer une porte, filmer.</td></tr>
+<tr><td><b>Poursuite</b></td><td>Derrière et un peu au-dessus, à la taille du drone. L’horizon reste droit pendant les figures.</td><td>Débuter, se poser, voir une figure de l’extérieur.</td></tr>
+<tr><td><b>Autour</b></td><td>Glissez pour tourner autour, la molette règle la distance.</td><td>Regarder le drone, vérifier ses hélices.</td></tr>
+<tr><td><b>Survol</b></td><td>La caméra attend au bord du trajet et suit le passage.</td><td>Un passage rapide, un souvenir.</td></tr>
+</tbody>
+</table>
+<g-fig src="img/drone/poursuite.avif" alt="Le drone 5 pouces vu de derrière en vol au-dessus de Paris">La poursuite. On voit l’inclinaison du drone et ce qui l’entoure, moins bien les distances devant lui.</g-fig>
+<p>Le manche droit de la manette pilote le drone : il ne tourne jamais le regard. <k do="resetShipView">S-KeyR</k> remet la vue à sa place.</p>
+
+<h3 id="camera-fpv">L’inclinaison de la caméra FPV</h3>
+<p>Un quadricoptère avance en se penchant. Une caméra fixée à plat regarderait donc le sol dès qu’il accélère. On la relève : à 30°, elle voit droit devant quand le drone est penché de 30°.</p>
+<g-schema legende="Même vitesse, deux réglages de caméra. Trop peu inclinée, elle filme le sol ; bien réglée, elle voit la route." alt="Deux drones penchés de 30 degrés : la caméra à 0 degré regarde le sol, la caméra relevée de 30 degrés regarde l’horizon">
+<svg viewBox="0 0 900 300" font-size="16">
+<path class="tr" stroke-width="2" d="M30 262H420M480 262H870"/>
+<g transform="translate(130 110) rotate(30)"><path d="M-62 0H62" stroke="var(--encre)" stroke-width="9" stroke-linecap="round"/><path class="tr" stroke-width="4" d="M-88 -14H-36M36 -14H88"/><path fill="var(--vif)" fill-opacity=".22" d="M66 0L290 -46V46Z"/><path class="tv" stroke-width="3" d="M66 0H290"/></g>
+<text class="g" x="40" y="40">Caméra à 0°, drone penché de 30°</text><text class="v" x="60" y="238">elle regarde le sol</text>
+<g transform="translate(580 110) rotate(30)"><path d="M-62 0H62" stroke="var(--encre)" stroke-width="9" stroke-linecap="round"/><path class="tr" stroke-width="4" d="M-88 -14H-36M36 -14H88"/><g transform="translate(66 0) rotate(-30)"><path fill="var(--vif)" fill-opacity=".22" d="M0 0L222 -46V46Z"/><path class="tv" stroke-width="3" d="M0 0H222"/></g></g>
+<text class="g" x="490" y="40">Caméra à 30°, même inclinaison</text><text class="v" x="700" y="96">elle voit l’horizon</text>
+</svg></g-schema>
+<table>
+<thead><tr><th>Usage</th><th>Inclinaison</th><th>Effet au stationnaire</th></tr></thead>
+<tbody>
+<tr><td>Whoop, vol lent, premières heures</td><td>10 à 20°</td><td>L’horizon reste près du centre.</td></tr>
+<tr><td>Freestyle</td><td>20 à 35° (30° à l’origine)</td><td>Vous voyez surtout le ciel, l’horizon est bas.</td></tr>
+<tr><td>Course</td><td>35 à 60°</td><td>Aveugle à l’arrêt, net à pleine vitesse.</td></tr>
+</tbody>
+</table>
+<p>Elle se règle en vol à la manette (croix ↑ et ↓, par pas de 5°, de 0 à 60°), ou dans <b>Réglages</b>, <b>Commandes</b>, <b>Drone : châssis et caméra</b>, avec le <b>Champ de la caméra FPV</b> (110° à l’origine, de 70 à 140°). Ces deux réglages sont pris tout de suite et valent pour les quatre FPV.</p>
+</section>
+
+<section id="hud" court="Carte et alertes">
+<h2>La carte tactique, les alertes, les fenêtres</h2>
+<p class="chapo">La carte ronde à droite de l’image répond à la question que tout le monde se pose après une minute de FPV : où est passé mon point de départ ?</p>
+
+<h3 id="carte-tactique">La carte tactique</h3>
+<g-planche src="img/drone/carte.avif" alt="La carte tactique du drone en plein écran, avec la trace colorée du vol" legende="La carte en plein écran, après un aller et un demi-tour au Champ-de-Mars. Le drone vole vers le sud : le N est en bas.">
+<p-t at="52.4,49" nom="Le drone">Toujours au centre, le nez vers le haut. C’est la carte qui tourne.</p-t>
+<p-t at="53.4,55.8" nom="La trace">Colorée par la hauteur au-dessus du décollage : verte au ras du sol, jaune vers 60 m, rouge à 120 m, bleue en dessous du départ.</p-t>
+<p-t at="43.6,43.8" nom="Le départ">Un H dans un cercle. C’est là que la relance vous ramène.</p-t>
+<p-t at="49.4,85" nom="Le nord">Un N, qui tourne au bord.</p-t>
+<p-t at="34.4,89.6" nom="La portée">Du centre au bord le plus proche. Le cercle marque la moitié.</p-t>
+</g-planche>
+<g-zoom src="img/drone/carte.avif" at="38,38,26,26" alt="La trace du drone en vert, son point jaune et orange au demi-tour, le H du départ">La trace en grand. Elle part du H, verte. Au demi-tour, là où le drone est monté, elle vire au jaune et à l’orange.</g-zoom>
+<p>En course ou en leçon, elle montre aussi les portes. La prochaine y est jaune, alors qu’elle est verte dans le paysage. En salle, les autres drones sont des points roses avec leur nom.</p>
+<ul>
+<li><k do="map">'m</k> l’ouvre en plein écran, et la remet dans son coin.</li>
+<li>La portée va de 50 m à 2 km : croix ← et → à la manette, ou <b>Drone : portée de la carte</b> dans les réglages, onglet <b>Commandes</b>.</li>
+<li>L3 (le manche gauche enfoncé) l’affiche ou la cache ; au clavier, c’est le réglage <b>Drone : carte tactique</b>.</li>
+</ul>
+<p>Le fond de carte vient d’Internet. Sans réseau, il reste sombre, mais la trace, le départ et les portes s’affichent. Pour rentrer : tournez jusqu’à ce que le H soit en haut de la carte, puis avancez. La trace s’efface à chaque relance.</p>
+
+<h3 id="alertes">Les alertes de l’affichage</h3>
+<p>Elles s’écrivent sous le mode, au centre. Les graves clignotent. Le drone n’a ni voix ni sirène : lisez.</p>
+<table>
+<thead><tr><th>Texte</th><th>Ce qu’il veut dire</th><th>Que faire</th></tr></thead>
+<tbody>
+<tr><td><b>DÉSARMÉ</b></td><td>Prêt, moteurs coupés.</td><td>Gaz en bas, <k do="auto:takeoff">KeyU</k>.</td></tr>
+<tr><td><b>ARMEMENT REFUSÉ …</b></td><td>Le contrôleur ne veut pas démarrer les moteurs ; le mot dit pourquoi.</td><td><a href="#refus">Chaque refus</a>.</td></tr>
+<tr><td><b>BATTERIE FAIBLE</b></td><td>Un élément est passé sous 3,5 V.</td><td>Relâchez les gaz. S’il reste affiché en stationnaire, posez-vous.</td></tr>
+<tr><td><b>ALT HOLD : MONTEZ LES GAZ POUR L’ENGAGER</b></td><td>L’interrupteur est mis, mais les gaz n’ont pas encore dépassé 25 % depuis l’armement.</td><td>Donnez des gaz.</td></tr>
+<tr><td><b>HÉLICE ABÎMÉE</b>, <b>×2</b>…</td><td>Une hélice pousse moins et fait vibrer le drone.</td><td>Rentrez doucement, puis <k do="jetSystem:recover">S-KeyX</k>.</td></tr>
+<tr><td><b>HÉLICE CASSÉE</b></td><td>Plus de poussée de ce côté.</td><td><k do="jetSystem:recover">S-KeyX</k>.</td></tr>
+</tbody>
+</table>
+<p>Un « BATTERIE FAIBLE » bref pendant une forte accélération est normal : la tension chute sous l’effort et remonte ensuite. Le 7″ l’affiche plus tôt que les autres, parce que ses éléments <g-mot def="Lithium-ion : plus d’énergie par gramme qu’une batterie LiPo, mais moins de puissance.">Li-ion</g-mot> passent sous 3,5 V alors qu’il reste environ un quart de la charge.</p>
+
+<h3 id="barre-haut">La barre du haut et les fenêtres</h3>
+<p>Aux commandes d’un drone, la barre du haut montre son nom et sa vue, sans les voyants des avions. Le reste (le temps, le monde, l’image, les réglages) est décrit dans <a href="#autour-barre">Autour du vol</a>. L’OSD n’a ni styles ni densités : <k do="toggleUi">S-KeyH</k> cache toute l’interface d’un coup.</p>
+<p>La fenêtre <b>Défis, courses et combats</b> réunit les courses et les leçons sans repasser par le titre : maintenez <k>Tab</k>, puis <b>École et défis</b>, <b>Défis</b>.</p>
+<g-note type="jeu"><p>La roue de <k>Tab</k> est celle des vaisseaux. Avec un drone, ne vous servez que de <b>École et défis</b> et de <b>Caméra</b> ; ses maintiens et ses autopilotes répondent « Pas sur le drone ».</p></g-note>
+</section>
+
+<section id="touches" court="Les commandes">
+<h2>Quatre façons de tenir les manches</h2>
+<p class="chapo">Clavier, manette, vraie radiocommande, écran tactile. Un drone se pilote avec des manches qui dosent : la manette ou la radio changent tout, surtout en Acro. Le clavier suffit au drone photo et au mode Angle.</p>
+
+<h3 id="quatre-axes">Les quatre axes</h3>
+<g-schema legende="Le mode 2, le plus courant et celui du jeu à l’origine : gaz et lacet à gauche, tangage et roulis à droite." alt="Deux manches vus de face avec leurs quatre axes">
+<svg viewBox="0 0 900 350" font-size="17">
+<g><circle class="tr" stroke-width="2" cx="230" cy="180" r="92"/><circle cx="230" cy="180" r="26" fill="var(--c-moteur)"/><path class="tr" stroke-width="2" d="M230 100V145M230 215V260M150 180H195M265 180H310"/>
+<text x="230" y="40" text-anchor="middle" font-weight="700">Manche gauche</text><text class="v" x="230" y="76" text-anchor="middle">gaz : monter</text><text class="g" x="230" y="304" text-anchor="middle">moins de gaz : descendre</text><text class="g" x="126" y="186" text-anchor="end">nez à gauche</text><text class="g" x="334" y="186">nez à droite</text></g>
+<g><circle class="tr" stroke-width="2" cx="650" cy="180" r="92"/><circle cx="650" cy="180" r="26" fill="var(--c-vol)"/><path class="tr" stroke-width="2" d="M650 100V145M650 215V260M570 180H615M685 180H730"/>
+<text x="650" y="40" text-anchor="middle" font-weight="700">Manche droit</text><text class="v" x="650" y="76" text-anchor="middle">tangage : avancer</text><text class="g" x="650" y="304" text-anchor="middle">reculer, freiner</text><text class="g" x="546" y="186" text-anchor="end">à gauche</text><text class="g" x="754" y="186">à droite</text></g>
+<text class="g" x="230" y="334" text-anchor="middle">Le lacet fait pivoter sur place.</text><text class="g" x="650" y="334" text-anchor="middle">Le roulis penche, donc déplace de côté.</text>
+</svg></g-schema>
+<p>Le réglage <b>Drone : mode des manches</b> offre les quatre dispositions des radiocommandes. Il ne change que les manettes de jeu.</p>
+<table>
+<thead><tr><th>Mode</th><th>Manche gauche</th><th>Manche droit</th></tr></thead>
+<tbody>
+<tr><td>Mode 1</td><td>tangage et lacet</td><td>gaz et roulis</td></tr>
+<tr><td><b>Mode 2</b></td><td>gaz et lacet</td><td>tangage et roulis</td></tr>
+<tr><td>Mode 3</td><td>tangage et roulis</td><td>gaz et lacet</td></tr>
+<tr><td>Mode 4</td><td>gaz et roulis</td><td>tangage et lacet</td></tr>
+</tbody>
+</table>
+
+<h3 id="clavier">Le clavier</h3>
+<g-clavier id="clavier-fpv" titre="Un drone FPV">
+<t k="KeyW KeyS" do="held:pitchDown held:pitchUp" c="vol" tenu>Tangage : en avant, en arrière.</t>
+<t k="KeyQ KeyE" do="held:rollLeft held:rollRight" c="vol" tenu>Roulis : à gauche, à droite.</t>
+<t k="KeyA KeyD" do="held:yawLeft held:yawRight" c="vol" tenu>Lacet : le nez à gauche, à droite.</t>
+<t k="ArrowUp ShiftLeft" do="held:throttleUp" c="moteur" tenu>Plus de gaz. De 0 à 100 % en 1,25 s, puis ils restent là. Préférez la flèche : Maj sert aussi aux raccourcis.</t>
+<t k="ArrowDown AltLeft" do="held:throttleDown" c="moteur" tenu>Moins de gaz.</t>
+<t k="KeyZ" do="throttleFull" c="moteur">Plein gaz d’un coup. Un 5″ part alors à la verticale : à éviter.</t>
+<t k="KeyX" do="throttleCut" c="moteur">Gaz à zéro d’un coup.</t>
+<t k="KeyU" do="auto:takeoff" c="systeme">Armer, désarmer. En vol aussi : le drone tombe.</t>
+<t k="KeyF" do="flightMode" c="auto">Mode suivant : Angle, Horizon, Acro.</t>
+<t k="KeyT" do="sas" c="auto">ALT HOLD : tenir la hauteur.</t>
+<t k="KeyG" do="gear" c="systeme">La tortue : se retourner au sol.</t>
+<t k="S-KeyX" do="jetSystem:recover" c="systeme">Relancer : reposé au départ, désarmé, batterie et hélices neuves.</t>
+<t k="Backspace" do="stopFlight" c="auto">Couper ALT HOLD, la tortue, la démonstration. Le mode de vol et l’armement restent.</t>
+<t k="'m" do="map" c="nav">Carte tactique en plein écran.</t>
+<t k="BracketLeft BracketRight" do="vessel:-1 vessel:1" c="jeu">Modèle de drone précédent, suivant.</t>
+<t k="KeyV S-KeyV" do="mount" c="vue">Vue suivante, précédente.</t>
+<t k="S-KeyR" do="resetShipView" c="vue">Vue remise à sa place.</t>
+<t k="S-KeyH" do="toggleUi" c="vue">Cacher ou montrer l’interface.</t>
+<t k="Escape" do="pause" c="jeu">Pause : tout s’arrête, le drone aussi.</t>
+<t k="F6" do="tars" c="jeu">TARS.</t>
+</g-clavier>
+<g-clavier id="clavier-photo" titre="Ce qui change avec un drone photo">
+<t k="KeyW KeyS" do="held:pitchDown held:pitchUp" c="vol" tenu>Avancer, reculer. Lâchée : il freine et reste là.</t>
+<t k="KeyQ KeyE" do="held:rollLeft held:rollRight" c="vol" tenu>Glisser à gauche, à droite.</t>
+<t k="KeyA KeyD" do="held:yawLeft held:yawRight" c="vol" tenu>Tourner. Lâchée : le cap est tenu.</t>
+<t k="ArrowUp ArrowDown" do="held:throttleUp held:throttleDown" c="moteur" tenu>Monter, descendre. Lâchée : la hauteur est tenue.</t>
+<t k="PageUp PageDown" src="src/controller/droneflight.ts" c="vue" tenu>Nacelle : relever, baisser. De +60° à −90°.</t>
+<t k="KeyU" do="auto:takeoff" c="systeme">Armer, désarmer.</t>
+<t k="KeyF KeyT" do="flightMode sas" c="auto">Mode suivant : lent, normal, sport, ATTI.</t>
+<t k="S-KeyX" do="jetSystem:recover" c="systeme">Relancer au point de départ.</t>
+<t k="Backspace" do="stopFlight" c="auto">Lâcher les tenues de place, de hauteur et de cap. Il les reprend là où il se trouve.</t>
+</g-clavier>
+<g-note type="astuce" titre="Rendre le clavier plus doux"><p>Une touche est un manche à fond : 60° de penché et 670°/s de rotation. Deux réglages calment un FPV au clavier. <b>Lacet : rate / max</b> à 25, dans <b>Commandes</b>, ralentit les pivots. <b>Inclinaison max en Angle</b> à 25 ou 30° limite la vitesse ; elle est au Labo, et <k>C-KeyK</k> la trouve par son nom.</p></g-note>
+
+<h3 id="manette">La manette de jeu</h3>
+<g-manette titre="Un drone FPV (mode 2)">
+<b-t b="LS">Gaz (haut et bas) et lacet</b-t><b-t b="RS">Tangage et roulis</b-t>
+<b-t b="A">Armer, désarmer</b-t><b-t b="B">Tortue</b-t><b-t b="X">Mode suivant</b-t><b-t b="Y">Relancer au départ</b-t>
+<b-t b="RT">Gaz, si le réglage est « Gâchette droite »</b-t><b-t b="RB">ALT HOLD</b-t><b-t b="LB">Vue suivante</b-t>
+<b-t b="UP DOWN">Inclinaison de la caméra, ± 5°</b-t><b-t b="LEFT RIGHT">Portée de la carte : plus loin, plus près</b-t>
+<b-t b="L3">Carte affichée ou cachée</b-t><b-t b="R3">Une photo, enregistrée en PNG</b-t>
+<b-t b="VIEW">Couper les automatismes</b-t><b-t b="MENU">Pause</b-t>
+</g-manette>
+<g-manette titre="Un drone photo">
+<b-t b="LS">Monter, descendre et lacet</b-t><b-t b="RS">Avancer, reculer, glisser de côté</b-t>
+<b-t b="LT">Relever la nacelle</b-t><b-t b="RT">Baisser la nacelle</b-t>
+<b-t b="A">Armer, désarmer</b-t><b-t b="X RB">Mode suivant : lent, normal, sport, ATTI</b-t><b-t b="Y">Relancer au départ</b-t><b-t b="LB">Vue suivante</b-t>
+<b-t b="UP DOWN">Nacelle à l’horizontale, droit vers le bas</b-t><b-t b="LEFT RIGHT">Portée de la carte</b-t>
+<b-t b="L3">Carte affichée ou cachée</b-t><b-t b="R3">Une photo en PNG</b-t><b-t b="VIEW">Lâcher les tenues</b-t><b-t b="MENU">Pause</b-t>
+</g-manette>
+
+<h4>Où sont les gaz ? Trois réponses</h4>
+<p>Une manette ramène ses manches au centre, une vraie radio laisse les gaz où on les pose. Le réglage <b>Drone : gaz à la manette</b> (<b>Commandes</b>, groupe <b>Drone</b>) propose trois solutions pour les FPV.</p>
+<table>
+<thead><tr><th>Choix</th><th>Manche lâché</th><th>Pour armer</th><th>À savoir</th></tr></thead>
+<tbody>
+<tr><td><b>Manche centré (3D)</b>, à l’origine</td><td>Aucune poussée</td><td>Manche au centre</td><td>Vers le haut, la poussée ; vers le bas, les moteurs s’inversent et poussent dans l’autre sens. Le 5″ tient en l’air vers <b>3D THR 22</b>.</td></tr>
+<tr><td><b>Gâchette droite</b></td><td>Aucune poussée</td><td>Gâchette relâchée</td><td>Dosage fin, pas d’inversion. Le plus facile pour débuter sur une manette.</td></tr>
+<tr><td><b>Son manche</b></td><td>Mi-gaz</td><td>Manche tiré en bas</td><td>Comme une radio, mais le ressort remonte à 50 % : un 5″ s’envole si vous lâchez.</td></tr>
+</tbody>
+</table>
+<g-zoom src="img/drone/reglages-drone.avif" at="4,17,68,68" alt="Les réglages Commandes, le groupe Drone, la ligne des gaz à la manette choisie">Réglages, onglet <b>Commandes</b>. Chaque ligne s’explique à droite.</g-zoom>
+<g-note type="attention" titre="Le mode 3D surprend"><p>Avec le réglage d’origine, tirer le manche des gaz vers le bas ne réduit pas la puissance : cela plaque le drone au sol à pleine puissance. Pour descendre, <b>relâchez vers le centre</b>, ne tirez pas. Ce mode est pris drone désarmé. Les drones photo et la radiocommande ne l’utilisent jamais.</p></g-note>
+
+<h3 id="radio">Une vraie radiocommande</h3>
+<p>Une radio sous <g-mot def="Le logiciel libre de la plupart des radiocommandes récentes : RadioMaster, Jumper…">EdgeTX</g-mot> ou OpenTX branchée en USB est vue comme un joystick. Le jeu la reconnaît, la réserve au drone, et elle prend la place des autres commandes. Aucun avion ne bougera avec elle.</p>
+<h4>Sans rien régler</h4>
+<table>
+<thead><tr><th>Voie</th><th>Fonction</th></tr></thead>
+<tbody>
+<tr><td>1, 2, 3, 4</td><td>roulis, tangage, gaz, lacet (l’ordre AETR)</td></tr>
+<tr><td>5 (AUX1)</td><td>en haut : armé</td></tr>
+<tr><td>6 (AUX2)</td><td>en bas Angle, au milieu Horizon, en haut Acro</td></tr>
+<tr><td>7 (AUX3)</td><td>en haut : tortue</td></tr>
+</tbody>
+</table>
+<p>Si votre radio est câblée ainsi, volez. Sinon, calibrez-la : deux minutes, une seule fois par modèle de radio.</p>
+<h4>La calibrer</h4>
+<g-etapes>
+<li><h4>Brancher et ouvrir l’assistant</h4><p>Radio allumée, en mode joystick USB. <b>Réglages</b>, <b>Commandes</b>, <b>Manettes et HOTAS</b>, votre radio, <b>Calibrer la radio</b>. Tant que cet écran est ouvert, la radio ne pilote rien.</p></li>
+<li><h4>Repos, puis butées</h4><p>Manches au centre, gaz en bas, interrupteurs au repos : <b>Suivant</b>. Puis les deux manches font le tour complet de leur course, deux ou trois fois.</p></li>
+<li><h4>Un manche à la fois</h4><p>Gaz à fond, tenus : <b>Suivant</b>. Puis roulis à droite, tangage en avant, lacet à droite. Le bouton ne s’allume qu’une fois le geste vu.</p><voir>« Gaz : CH3 », ou « (inversée) » si la voie est à l’envers. Le jeu la remet à l’endroit.</voir></li>
+<li><h4>Les interrupteurs</h4><p>L’armement sur « armé ». Puis le mode de vol par toutes ses positions, et la tortue. Ces deux derniers peuvent être passés.</p><voir>« Radio calibrée : le drone la lit ainsi ».</voir></li>
+</g-etapes>
+<g-zoom src="img/drone/radio.avif" at="25.5,30.5,49,39" alt="L’assistant de calibrage d’une radio EdgeTX, à l’étape de l’interrupteur de mode">L’assistant. En bas, chaque fonction, sa voie, sa valeur en microsecondes ; un interrupteur actif s’allume.</g-zoom>
+<ul>
+<li>Le mode des manches (1 à 4) se règle <b>sur la radio</b>, pas dans le jeu.</li>
+<li>La radio possède l’armement et le mode : <k do="auto:takeoff">KeyU</k> et <k do="flightMode">KeyF</k> répondent « Sur votre radio ». ALT HOLD reste sur <k do="sas">KeyT</k>.</li>
+<li>Après une relance, baissez l’interrupteur d’armement avant de le relever : comme sur un vrai drone, le contrôleur refuse de partir interrupteur déjà haut.</li>
+<li><b>Profil d’origine</b> oublie le calibrage. <k>Escape</k> arrête un calibrage en cours sans fermer l’écran.</li>
+</ul>
+
+<h3 id="flypad">La Parrot Flypad</h3>
+<p>Cette manette Bluetooth passe par l’application <b>Flypad Studio</b> (macOS), qui la partage sur l’ordinateur ou le réseau local. Allumez <b>Parrot Flypad (Flypad Studio)</b> dans <b>Réglages</b>, <b>Commandes</b>, <b>Manettes réseau</b>. Elle vaut alors une manette de jeu pour tous les appareils.</p>
+<g-zoom src="img/drone/flypad.avif" at="25.5,39.5,49,21" alt="L’écran des manettes avec la Parrot Flypad branchée, ses axes et ses boutons">La Flypad dans l’écran des manettes : ses axes et ses boutons bougent en direct.</g-zoom>
+<table>
+<thead><tr><th>Flypad</th><th>Équivalent</th><th>Sur un drone FPV</th></tr></thead>
+<tbody>
+<tr><td>A, B</td><td>A, B</td><td>armer, tortue</td></tr>
+<tr><td>1, 2</td><td>X, Y</td><td>mode, relancer</td></tr>
+<tr><td>L1, R1</td><td>LB, RB</td><td>vue suivante, ALT HOLD</td></tr>
+<tr><td>L2, R2</td><td>LT, RT</td><td>la nacelle d’un drone photo</td></tr>
+<tr><td>Start</td><td>Menu</td><td>pause</td></tr>
+</tbody>
+</table>
+<p>Ses gâchettes n’ont pas de course : si vous choisissez « Gâchette droite » pour les gaz, le jeu prend son manche. Elle n’a ni croix, ni View, ni clic de manche.</p>
+
+<h3 id="tactile">L’écran tactile</h3>
+<p>Sur une tablette, un manche apparaît en bas à gauche (tangage et lacet), le levier des gaz en bas à droite, avec deux boutons de roulis à côté. Le levier garde sa position. Aucun bouton n’arme le drone ni ne change son mode : demandez-le à TARS connecté à OpenRouter (« arme le drone »), ou passez par la <a href="#equipage">console Crew</a>.</p>
+<g-note type="attention"><p>Le levier tactile ne commande que les FPV hors ALT HOLD. Avec un drone photo, ou en ALT HOLD, il ne fait ni monter ni descendre : branchez une manette ou un clavier à la tablette.</p></g-note>
+</section>
+
+<section id="piloter" court="Piloter">
+<h2>Ce que fait le manche dans chaque mode</h2>
+<p class="chapo">Un quadricoptère n’a ni aile ni gouverne. Ses quatre hélices poussent toujours vers le dessus du drone. Pour avancer, il se penche : une partie de la poussée le tire en avant, le reste le porte. Toute la suite découle de là.</p>
+<g-schema legende="Penché, il avance, et il lui faut plus de gaz pour rester à la même hauteur : la part qui porte diminue." alt="Un drone à plat dont la poussée le porte entièrement, et un drone penché dont la poussée se partage entre porter et avancer">
+<svg viewBox="0 0 900 300" font-size="16">
+<g transform="translate(220 180)"><path d="M-70 0H70" stroke="var(--encre)" stroke-width="10" stroke-linecap="round"/><path class="tr" stroke-width="4" d="M-98 -14H-42M42 -14H98"/><path class="tv" stroke-width="4" d="M0 -20V-118M-9 -104L0 -120L9 -104"/><path stroke="var(--c-moteur)" stroke-width="4" fill="none" d="M0 14V96M-9 82L0 98L9 82"/></g>
+<text class="v" x="236" y="80">poussée</text><text x="236" y="268" fill="var(--c-moteur)">poids</text><text class="g" x="120" y="34">À plat : il reste en l’air</text>
+<g transform="translate(620 180)"><g transform="rotate(35)"><path d="M-70 0H70" stroke="var(--encre)" stroke-width="10" stroke-linecap="round"/><path class="tr" stroke-width="4" d="M-98 -14H-42M42 -14H98"/><path class="tv" stroke-width="4" d="M0 -20V-128M-9 -114L0 -130L9 -114"/></g>
+<path stroke="var(--c-vol)" stroke-width="3" stroke-dasharray="6 6" fill="none" d="M12 -16H84M72 -24L86 -16L72 -8"/><path stroke="var(--c-moteur)" stroke-width="4" fill="none" d="M0 14V96M-9 82L0 98L9 82"/></g>
+<text class="v" x="706" y="72">poussée</text><text x="722" y="170" fill="var(--c-vol)">il avance</text><text x="636" y="268" fill="var(--c-moteur)">poids</text><text class="g" x="500" y="34">Penché : il avance, mais porte moins</text>
+</svg></g-schema>
+
+<h3 id="modes-fpv">Les trois modes d’un FPV</h3>
+<p><k do="flightMode">KeyF</k> (X à la manette, un interrupteur sur la radio) passe d’Angle à Horizon, puis à Acro. Le changement est immédiat, en vol aussi.</p>
+<table>
+<thead><tr><th></th><th>Angle</th><th>Horizon</th><th>Acro</th></tr></thead>
+<tbody>
+<tr><td>Le manche demande</td><td>une inclinaison</td><td>une inclinaison au centre, une rotation au bout</td><td>une vitesse de rotation</td></tr>
+<tr><td>Manche au milieu de sa course</td><td>penché, stable</td><td>penché, puis de moins en moins retenu</td><td>il tourne sans s’arrêter</td></tr>
+<tr><td>Manche lâché</td><td>il se remet à plat</td><td>il se remet à plat</td><td>il garde la position où il est</td></tr>
+<tr><td>Limite</td><td>60°</td><td>aucune, figures possibles</td><td>aucune</td></tr>
+<tr><td>Pour</td><td>débuter, se poser, passer des portes lentement</td><td>le slalom, les premiers flips</td><td>tout le reste, une fois appris</td></tr>
+</tbody>
+</table>
+<g-schema legende="La même séquence de manche, trois réponses. En Acro, remettre à plat est votre travail : il faut un second coup de manche, en sens inverse." alt="Quatre courbes : la position du manche et l’angle du drone en Angle, en Horizon et en Acro">
+<svg viewBox="0 0 900 360" font-size="16">
+<path class="tr" stroke-dasharray="3 6" d="M190 70H870M190 160H870M190 250H870M190 332H870"/>
+<text class="g" x="20" y="54">Le manche</text><path stroke="var(--c-jeu)" stroke-width="4" fill="none" d="M190 70H300V30H480V70H870"/>
+<text class="g" x="20" y="144">Angle</text><path stroke="var(--c-auto)" stroke-width="4" fill="none" d="M190 160H300C330 160 330 116 360 116H480C510 116 510 160 545 160H870"/><text class="g" x="640" y="148">à plat tout seul</text>
+<text class="g" x="20" y="234">Horizon</text><path stroke="var(--c-vol)" stroke-width="4" fill="none" d="M190 250H300C340 250 340 196 390 192S470 182 480 182C520 182 530 250 580 250H870"/><text class="g" x="640" y="238">à plat aussi, plus tard</text>
+<text class="g" x="20" y="318">Acro</text><path class="tv" stroke-width="4" d="M190 332H300L480 276H870"/><text class="v" x="640" y="302">il reste penché</text>
+</svg></g-schema>
+<p>Ce que cela change dans les doigts :</p>
+<ul>
+<li><b>En Angle</b>, on tient le manche pour avancer. Lâcher remet le drone à plat, mais ne le freine pas : il glisse encore. Lancé à pleine vitesse, le 5″ met environ sept secondes et une trentaine de mètres à s’arrêter seul. Un bref coup dans l’autre sens l’arrête bien plus court.</li>
+<li><b>En Acro</b>, on donne un petit coup de manche, puis on revient au centre. Le drone vole penché sans que vous touchiez à rien. Rien ne le redresse : regardez l’horizon en permanence.</li>
+<li><b>Le lacet</b> est une vitesse de rotation dans les trois modes.</li>
+</ul>
+
+<h3 id="gaz">Les gaz</h3>
+<p>Aucun mode ne règle les gaz à votre place, sauf ALT HOLD. Le stationnaire se trouve autour de 25 % pour le 5″ et le 7″, 30 % pour le cinewhoop, 50 % pour le whoop. Trois règles :</p>
+<ul>
+<li>Plus vous penchez, plus il faut de gaz pour garder la hauteur.</li>
+<li>Corrigez tôt et peu. Une correction met une demi-seconde à se voir ; attendez-la avant d’en donner une autre.</li>
+<li>Pour descendre, réduisez légèrement. Couper les gaz fait tomber dans votre propre <a href="#air">sillage</a>.</li>
+</ul>
+
+<h3 id="modes-photo">Les quatre modes d’un drone photo</h3>
+<p>Ici, le manche demande une <b>vitesse</b>. À mi-course il avance doucement, au bout à la vitesse du mode. Lâché, il freine et verrouille sa place, sa hauteur et son cap. <k do="flightMode">KeyF</k> parcourt lent, normal, sport et ATTI.</p>
+<table>
+<thead><tr><th>Mode</th><th>À l’écran</th><th>250 g : avant, côté, vertical, rotation</th><th>720 g : avant, côté, vertical, rotation</th><th>Pour</th></tr></thead>
+<tbody>
+<tr><td><b>Lent</b></td><td>C</td><td>12 m/s, 7,5 m/s, 3 m/s, 30°/s</td><td>5 m/s, 5 m/s, 3 m/s, 25°/s</td><td>filmer</td></tr>
+<tr><td><b>Normal</b></td><td>N</td><td>12 m/s, 7,5 m/s, 5 m/s, 75°/s</td><td>15 m/s, 9,4 m/s, 6 m/s, 60°/s</td><td>se déplacer</td></tr>
+<tr><td><b>Sport</b></td><td>S</td><td>16 m/s, 10 m/s, 5 m/s, 130°/s</td><td>19 m/s, 12 m/s, 10 m/s, 100°/s</td><td>suivre, lutter contre le vent</td></tr>
+<tr><td><b>ATTI</b></td><td>ATTI</td><td colspan="2">le manche demande une inclinaison, 30° au bout ; hauteur et cap tenus, place non tenue</td><td>sentir la dérive</td></tr>
+</tbody>
+</table>
+<p>Ce sont les vitesses demandées manche à fond. En lent, le 250 g penche peu (15°) et n’atteint en fait que 10 m/s environ. Le freinage depuis la pleine vitesse demande deux à quatre secondes : 5 m en lent pour le 720 g, 20 m en normal, près de 30 m en sport. Gardez cette marge devant un mur.</p>
+<g-note type="astuce" titre="À quoi sert ATTI"><p>En ATTI, le drone photo se comporte comme s’il avait perdu ses satellites : il reste à plat et à sa hauteur, mais le vent l’emporte. C’est un excellent exercice avant le FPV, et rien ne presse : un appui sur <k do="flightMode">KeyF</k> le ramène en lent, et il s’arrête où il est.</p></g-note>
+
+<h3 id="gestes">Les gestes de base</h3>
+<h4>Le virage coordonné</h4>
+<p>Un drone qui penche à droite glisse à droite, le nez toujours devant. Un drone qui tourne le nez continue tout droit sur son élan. Pour un virage propre, faites les deux ensemble : roulis et lacet du même côté, un peu de gaz pour compenser. En FPV, l’image vous guide : le point que vous visez doit rester au centre.</p>
+<h4>Le freinage</h4>
+<p>Tirez le tangage en arrière en réduisant les gaz : le drone se cabre et monte si vous gardez la puissance. Remettez les gaz du stationnaire dès que la vitesse tombe, sinon il s’enfonce.</p>
+<h4>L’approche d’un obstacle</h4>
+<p>Une caméra grand angle éloigne tout. Une porte de deux mètres paraît loin, puis arrive d’un coup. Ralentissez avant, alignez-vous, passez au centre, regardez déjà la suivante.</p>
+</section>
+
+<section id="automatismes" court="Les aides">
+<h2>Les aides au pilotage, et leurs limites</h2>
+<p class="chapo">Un drone n’a pas d’autopilote qui le mène quelque part. Il a des tenues, une fonction pour se retourner et une démonstration. <k do="stopFlight">Backspace</k> les coupe toutes d’un coup et dit lesquelles.</p>
+<table>
+<thead><tr><th>Vous voulez</th><th>L’aide</th><th>Touche</th><th>Sur</th><th>Elle ne fait pas</th></tr></thead>
+<tbody>
+<tr><td>qu’il se remette à plat</td><td>mode Angle</td><td><k do="flightMode">KeyF</k>, X</td><td>FPV</td><td>freiner, tenir la hauteur</td></tr>
+<tr><td>qu’il garde sa hauteur</td><td>ALT HOLD</td><td><k do="sas">KeyT</k>, RB</td><td>5″, cinewhoop, 7″</td><td>tenir sa place, éviter le relief</td></tr>
+<tr><td>qu’il reste sur place</td><td>le drone photo, manches lâchés</td><td>aucune</td><td>drones photo</td><td>éviter un obstacle</td></tr>
+<tr><td>le remettre sur ses pieds</td><td>tortue</td><td><k do="gear">KeyG</k>, B</td><td>FPV</td><td>réparer</td></tr>
+<tr><td>tout recommencer</td><td>relance</td><td><k do="jetSystem:recover">S-KeyX</k>, Y</td><td>tous</td><td></td></tr>
+<tr><td>voir le circuit volé</td><td>démonstration</td><td>le panneau des courses</td><td>FPV</td><td>entrer au classement</td></tr>
+<tr><td>retrouver le départ</td><td>flèche du retour</td><td>aucune</td><td>7″ et drones photo</td><td>vous ramener</td></tr>
+</tbody>
+</table>
+
+<h3 id="alt-hold">ALT HOLD, la tenue de hauteur</h3>
+<p>Le contrôleur lit son <g-mot def="Capteur de pression de l’air : l’air est plus dense en bas, donc la pression donne la hauteur.">baromètre</g-mot> et dose les gaz à votre place. Il impose le mode Angle. Le whoop n’a pas de baromètre : le jeu répond « Pas de baromètre sur la carte de ce drone ». Les drones photo tiennent toujours leur hauteur ; la touche passe alors au mode suivant.</p>
+<g-etapes>
+<li><h4>Décoller et monter</h4><p>Les gaz doivent avoir dépassé 25 % au moins une fois depuis l’armement.</p></li>
+<li><h4>L’engager</h4><p><k do="sas">KeyT</k>, ou RB.</p><voir>ALTH en haut de l’affichage, et « ALT HOLD : la hauteur tenue ».</voir></li>
+<li><h4>Changer de hauteur</h4><p>Le manche des gaz devient un ascenseur. Poussé, il monte, à 5 m/s au plus ; tiré, il descend ; au centre, il tient. Il ne se passe rien tant que le manche reste à moins de 20 % du centre. Au clavier : flèche tenue, flèche lâchée. À la manette, c’est le manche gauche, même si vos gaz sont à la gâchette.</p></li>
+<li><h4>Le couper</h4><p><k do="sas">KeyT</k> à nouveau.</p><voir>« ALT HOLD coupé : les gaz sont de nouveau à vous ». Ils sont là où la tenue les avait mis : le drone ne tombe pas.</voir></li>
+</g-etapes>
+<ul>
+<li>Engagé en pleine montée, il dépasse la hauteur visée sur son élan (une douzaine de mètres à 17 m/s), puis redescend.</li>
+<li>La hauteur tenue est celle du baromètre, pas celle du sol. Face à une pente, il va droit dedans.</li>
+<li>Coupez-le avant de vous poser : gaz à zéro, il ne descend pas.</li>
+</ul>
+
+<h3 id="tortue">La tortue</h3>
+<g-fig src="img/drone/tortue.avif" alt="Le drone 5 pouces retourné sur la chaussée, le refus d’armer affiché">Sur le dos, le drone refuse de s’armer : ANGLE. C’est le moment de la tortue.</g-fig>
+<g-etapes>
+<li><h4>Désarmer</h4><p>Si l’affichage ne dit pas déjà DÉSARMÉ ou ARMEMENT REFUSÉ : <k do="auto:takeoff">KeyU</k>.</p></li>
+<li><h4>Allumer la tortue</h4><p><k do="gear">KeyG</k>, ou B.</p><voir>« Tortue : armez, puis le manche de roulis ou de tangage le retourne ».</voir></li>
+<li><h4>Armer</h4><p><k do="auto:takeoff">KeyU</k>. Les moteurs tourneront à l’envers.</p><voir>TURTLE.</voir></li>
+<li><h4>Basculer</h4><p>Tenez <k do="held:rollRight">KeyE</k> ou <k do="held:rollLeft">KeyQ</k> jusqu’à ce qu’il retombe sur ses pieds. Inutile de doser : la puissance se coupe seule une fois à l’endroit.</p></li>
+<li><h4>Repartir</h4><p><k do="gear">KeyG</k> coupe la tortue et désarme. <k do="auto:takeoff">KeyU</k> réarme.</p></li>
+</g-etapes>
+<p>Allumée alors que le drone est armé, elle n’agit pas : il faut désarmer, puis réarmer. Elle a besoin d’hélices : avec deux hélices cassées du même côté, relancez. Un drone photo n’a pas de tortue.</p>
+
+<h3 id="relance">La relance</h3>
+<p><k do="jetSystem:recover">S-KeyX</k> repose le drone à son point de départ, à l’endroit, désarmé. Batterie neuve, hélices neuves, chronomètre à zéro, trace effacée. Une course ou une leçon en cours recommence du début. C’est aussi à ce moment que sont pris un changement de modèle, de châssis ou de filtres ; le contrôleur redémarre alors, avec ses cinq secondes.</p>
+<g-note type="attention"><p>Maj sert aussi à monter les gaz. Si vous montez avec Maj et touchez X, le drone est relancé en plein vol. Prenez l’habitude de monter avec <k do="held:throttleUp">ArrowUp</k>.</p></g-note>
+</section>
+
+<section id="procedures" court="Procédures">
+<h2>Les listes de vérification</h2>
+<p class="chapo">Un vol de drone dure un quart d’heure. Trois listes courtes évitent la plupart des chutes : avant d’armer, avant de s’éloigner, avant de se poser.</p>
+
+<g-liste id="avant-armer" titre="Avant d’armer" quand="Drone posé, moteurs coupés">
+<l r="CONNU">Le modèle<pq>Son nom est dans la barre du haut. Un drone photo et un FPV ne se pilotent pas pareil.</pq></l>
+<l r="4,2 V">Tension d’un élément<pq>Plus bas, la batterie a déjà servi : relancez.</pq></l>
+<l r="ANGL ou N">Mode de vol <k do="flightMode">KeyF</k><pq>Jamais un premier décollage du jour en Acro.</pq></l>
+<l r="DÉGAGÉ">Dix mètres autour et au-dessus<pq>Les branches cassent les hélices dès 2 m/s.</pq></l>
+<l r="À ZÉRO">Gaz <k do="throttleCut">KeyX</k><pq>Au centre si votre manette est en « Manche centré (3D) ».</pq></l>
+<l r="VU">Le H sur la carte<pq>Repérez un détail du paysage près du départ : vous le chercherez au retour.</pq></l>
+<l r="ARMÉ">Armer <k do="auto:takeoff">KeyU</k></l>
+</g-liste>
+<g-liste id="eloigner" titre="Avant de s’éloigner" quand="En vol, au-dessus du départ">
+<l r="TENU">Stationnaire à 5 m, dix secondes<pq>S’il dérive, il y a du vent : notez de quel côté.</pq></l>
+<l r="NOTÉ">Gaz du stationnaire<pq>S’ils ne suffisent plus, la batterie baisse ou une hélice est abîmée.</pq></l>
+<l r="FACE">Le vent<pq>Partez contre le vent. Le retour se fera avec lui, batterie faible.</pq></l>
+<l r="FIXÉE">La charge de retour<pq>Partez avec l’idée de rentrer aux deux tiers consommés : 800 mAh pour le 5″, 200 pour le whoop, 560 pour le cinewhoop, 2 600 pour le 7″.</pq></l>
+</g-liste>
+<g-liste id="se-poser" titre="Avant de se poser" quand="À moins de 20 m du point choisi">
+<l r="ANGL ou N">Mode de vol</l>
+<l r="COUPÉ">ALT HOLD <k do="sas">KeyT</k><pq>Il refuse de descendre gaz à zéro.</pq></l>
+<l r="PLAT">Le sol choisi<pq>Une pente de plus de 25° empêche de réarmer.</pq></l>
+<l r="NULLE">Vitesse horizontale<pq>Un drone qui glisse au contact bascule.</pq></l>
+<l r="SOUS 1 m/s">Descente<pq>Les derniers centimètres, il flotte : c’est l’effet de sol. Réduisez encore un peu.</pq></l>
+<l r="DÉSARMÉ">Au contact, <k do="auto:takeoff">KeyU</k></l>
+</g-liste>
+
+<h3 id="refus">Pourquoi il refuse d’armer</h3>
+<p>Le contrôleur vérifie sept points avant de laisser tourner les moteurs. L’affichage montre le premier qui bloque, avec le mot de Betaflight. La cause la plus fréquente est la première du tableau.</p>
+<table>
+<thead><tr><th>ARMEMENT REFUSÉ…</th><th>Cause</th><th>Remède</th></tr></thead>
+<tbody>
+<tr><td><b>BOOTGRACE</b></td><td>Le contrôleur démarre : cinq secondes après la mise sous tension, ou après un changement de modèle.</td><td>Attendre, jeu non en pause : ce temps ne passe pas en pause.</td></tr>
+<tr><td><b>THROTTLE</b></td><td>Les gaz ne sont pas à zéro. En mode 3D, le manche n’est pas au centre.</td><td><k do="throttleCut">KeyX</k> au clavier ; relâcher la gâchette ; lâcher le manche en 3D.</td></tr>
+<tr><td><b>ANGLE</b></td><td>Penché de plus de 25° : sur le dos, contre un muret, dans une pente.</td><td>La <a href="#tortue">tortue</a>, ou la relance.</td></tr>
+<tr><td><b>ARMSWITCH</b></td><td>L’interrupteur est resté levé après un refus, une relance ou une prise du drone.</td><td>Le baisser, puis le relever : <k do="auto:takeoff">KeyU</k> deux fois.</td></tr>
+<tr><td><b>CRASHFLIP</b></td><td>La tortue vient d’être coupée, l’interrupteur d’armement est encore levé.</td><td>Le baisser, puis le relever.</td></tr>
+<tr><td><b>NOT_DISARMED</b></td><td>L’interrupteur était déjà levé à la mise sous tension. Surtout avec une radio.</td><td>Le baisser.</td></tr>
+<tr><td><b>RXLOSS</b></td><td>Le contrôleur ne reçoit pas les commandes depuis assez longtemps. Bref, au démarrage.</td><td>Attendre une demi-seconde.</td></tr>
+</tbody>
+</table>
+<g-note type="astuce"><p>Un refus ne s’annule pas tout seul. Appuyer trop tôt laisse l’interrupteur levé : la cause disparaît, puis ARMSWITCH prend le relais. Le réflexe : <k do="auto:takeoff">KeyU</k> pour baisser, une seconde, <k do="auto:takeoff">KeyU</k> pour armer.</p></g-note>
+
+<h3 id="poser-precis">Se poser sur un point précis</h3>
+<g-etapes>
+<li><h4>S’arrêter au-dessus</h4><p>À trois mètres, en poursuite, à l’aplomb du point. Attendez l’arrêt complet.</p></li>
+<li><h4>Descendre par paliers</h4><p>Trois mètres, un mètre, trente centimètres. Corrigez la position à chaque palier, pas entre deux.</p></li>
+<li><h4>Finir sans hésiter</h4><p>Sous trente centimètres, l’air se comprime sous les hélices et retient le drone. Réduisez encore et laissez-le s’asseoir.</p><voir>La vitesse affiche 0, le drone ne rebondit pas.</voir></li>
+<li><h4>Désarmer</h4><p>Tant que les moteurs tournent, une touche effleurée peut retourner le drone.</p></li>
+</g-etapes>
+<h3 id="toit">Se poser sur un toit, passer sous un pont</h3>
+<p>Les toits, les murets et les tabliers de pont portent le drone comme le sol. Sur un toit, la hauteur affichée reste mesurée depuis le départ. Sous un pont, le dessus est aussi dur que les piles : volez bas, en ALT HOLD, et visez la lumière de l’autre côté.</p>
+</section>
+
+<section id="systemes" court="Batterie, hélices, air">
+<h2>Batterie, hélices et air : ce qui peut vous faire tomber</h2>
+<p class="chapo">Un quadricoptère n’a pas de secours. S’il perd une hélice, sa batterie ou son air, il tombe. Le jeu simule les trois ; voici comment les lire à temps.</p>
+
+<h3 id="batterie">La batterie</h3>
+<p>Chaque élément de batterie donne une tension qui baisse avec la charge, et qui chute un peu plus quand les moteurs tirent fort. Moins de tension, moins de poussée : en fin de batterie, le même manche fait monter moins vite, et il faut plus de gaz pour tenir en l’air.</p>
+<table>
+<thead><tr><th>Tension d’un élément</th><th>Charge restante au repos (5″)</th><th>Conduite</th></tr></thead>
+<tbody>
+<tr><td>4,2 V</td><td>pleine</td><td>volez</td></tr>
+<tr><td>3,8 V</td><td>la moitié</td><td>pensez au retour si vous êtes loin</td></tr>
+<tr><td>3,6 V</td><td>un cinquième</td><td>rentrez</td></tr>
+<tr><td>3,5 V</td><td>un dixième</td><td>BATTERIE FAIBLE : posez-vous maintenant</td></tr>
+<tr><td>3,0 V</td><td>rien</td><td>la tension s’effondre, il descend quoi que vous fassiez</td></tr>
+</tbody>
+</table>
+<p>Sur un FPV, comptez surtout les mAh : ils disent ce qui est consommé, sans être trompés par l’effort. Chaque coup de gaz coûte bien plus que le stationnaire ; les durées du premier tableau sont donc des maximums. Un drone photo affiche le pourcentage. Il ne rentre pas seul et ne se pose pas de force : à 0 %, un dernier sursaut, puis la chute.</p>
+
+<h3 id="chocs">Les chocs et les hélices</h3>
+<p>Le drone touche ce que le jeu dessine : troncs, feuillages, murs, toits, tabliers de pont, clôtures, haies, poteaux de portes. Le corps rebondit sans dommage ; ce sont les hélices qui paient.</p>
+<table>
+<thead><tr><th>Matière</th><th>Hélice abîmée au-delà de</th><th>Hélice cassée au-delà de</th></tr></thead>
+<tbody>
+<tr><td>Mur, toit, tronc, sol</td><td>4 m/s</td><td>8 m/s</td></tr>
+<tr><td>Feuillage</td><td>2 m/s</td><td>4 m/s</td></tr>
+</tbody>
+</table>
+<ul>
+<li><b>Abîmée</b>, une hélice ne garde que 60 % de sa poussée. Le drone vibre, tire de ce côté, mais rentre si vous restez doux.</li>
+<li><b>Cassée</b>, elle ne pousse plus. Il part en toupie : coupez les moteurs avec <k do="auto:takeoff">KeyU</k>, laissez-le tomber, puis relancez.</li>
+<li>Plus lent que cela, un contact ne casse rien. C’est tout l’intérêt d’un whoop, qui se pilote à deux ou trois mètres par seconde.</li>
+</ul>
+<g-note type="jeu"><p>Une chute n’arrête pas la partie : pas d’écran d’accident, pas de réparation à payer. Le drone se pose aussi sur l’eau comme sur un sol ; il ne coule pas. Il traverse les avions, les autres drones et les objets des cartes <g-mot def="Système d’information géographique : les couches de données (tours, bâtiments, tracés) que le jeu sait afficher sur la carte et dans la vue.">SIG</g-mot>.</p></g-note>
+
+<h3 id="air">L’air autour des hélices</h3>
+<h4>Le vent</h4>
+<p>Le vent grandit avec la hauteur et souffle par rafales. Un FPV n’a aucune idée de sa position : manches au centre, il part avec le vent, presque à sa vitesse. Penchez-le contre le vent, juste assez pour rester en place, et gardez cette inclinaison. Un drone photo le fait seul, tant que le vent ne dépasse pas ce que son mode lui permet : passez en sport s’il recule.</p>
+<g-schema legende="Tenir sa place dans le vent : le drone reste penché. L’inclinaison vous dit d’où vient le vent, et combien." alt="Un drone à plat emporté par le vent et un drone penché contre le vent qui reste sur place">
+<svg viewBox="0 0 900 230" font-size="16">
+<path stroke="var(--c-vol)" stroke-width="3" fill="none" d="M30 60H130M118 52L132 60L118 68M30 110H130M118 102L132 110L118 118M30 160H130M118 152L132 160L118 168"/><text x="30" y="34" fill="var(--c-vol)">vent</text>
+<g transform="translate(250 110)"><path d="M-60 0H60" stroke="var(--encre)" stroke-width="9" stroke-linecap="round"/><path class="tr" stroke-width="4" d="M-86 -13H-34M34 -13H86"/></g><path class="tr" stroke-width="2" stroke-dasharray="6 6" d="M350 110H440M428 102L442 110L428 118"/><text class="g" x="190" y="180">à plat : il est emporté</text>
+<g transform="translate(660 110) rotate(-20)"><path d="M-60 0H60" stroke="var(--encre)" stroke-width="9" stroke-linecap="round"/><path class="tr" stroke-width="4" d="M-86 -13H-34M34 -13H86"/><path class="tv" stroke-width="4" d="M0 -18V-78M-8 -66L0 -80L8 -66"/></g><text class="v" x="566" y="196">penché vers le vent : il reste</text>
+</svg></g-schema>
+<h4>Le coussin du sol</h4>
+<p>À moins d’une trentaine de centimètres du sol pour un 5″, l’air se comprime sous les hélices et la poussée augmente, jusqu’à 14 % au ras du sol. Le drone flotte au moment de se poser. C’est aussi vrai au-dessus d’un toit ou d’un pont. L’effet disparaît avec la vitesse.</p>
+<h4>Le sillage : pourquoi il secoue en descendant</h4>
+<p>Un drone qui descend droit retombe dans l’air qu’il vient de souffler. Vers 7 m/s pour un 5″, ses hélices perdent jusqu’à un cinquième de leur poussée et tremblent : c’est le <g-mot def="Les secousses d’un drone dont les hélices traversent l’air déjà brassé par elles.">propwash</g-mot>. Si vous remettez les gaz au dernier moment, ils manquent. Deux remèdes : descendre lentement, ou <b>descendre en avançant</b>, à 7 m/s ou plus, pour sortir du sillage.</p>
+
+<h3 id="urgences">Quand ça tourne mal</h3>
+<table>
+<thead><tr><th>Situation</th><th>Faites</th></tr></thead>
+<tbody>
+<tr><td>Désorienté en Acro</td><td><k do="flightMode">KeyF</k> : après l’Acro vient l’Angle, il se remet à plat aussitôt. Puis des gaz.</td></tr>
+<tr><td>Il monte sans s’arrêter</td><td>Baissez les gaz (<k do="held:throttleDown">ArrowDown</k>). Ne désarmez pas.</td></tr>
+<tr><td>Il vibre et tire d’un côté</td><td>Une hélice est abîmée. Angle, vitesse réduite, posez-vous au plus près.</td></tr>
+<tr><td>Il tourne en toupie</td><td>Une hélice est cassée : <k do="auto:takeoff">KeyU</k>, puis <k do="jetSystem:recover">S-KeyX</k>.</td></tr>
+<tr><td>Vous avez perdu le départ</td><td><k do="map">'m</k> : le H et la trace. Faites passer le H en haut de la carte, avancez.</td></tr>
+<tr><td>Batterie presque vide, loin</td><td>Oubliez le départ. Posez-vous où c’est plat, tant qu’il reste de quoi freiner la descente.</td></tr>
+<tr><td>Bloqué dans un arbre</td><td><k do="auto:takeoff">KeyU</k> pour le laisser tomber, ou la relance.</td></tr>
+</tbody>
+</table>
+<h3 id="son">Écouter le drone</h3>
+<p>Le son est calculé à partir de chaque moteur. Un bourdonnement qui monte : plus de gaz. Un battement régulier : une hélice abîmée. Un souffle rugueux en descente : le sillage. Avec un casque, il vous arrive avant le chiffre.</p>
+</section>
+
+<section id="reglages" court="Régler son drone">
+<h2>Régler son drone comme sous Betaflight</h2>
+<p class="chapo">Les réglages d’origine volent bien : ne touchez à rien avant quelques heures de vol. Puis commencez par les rates, la seule partie qui se sent tout de suite dans les doigts. Tout se trouve dans <b>Réglages</b>, onglet <b>Commandes</b>, sauf le contrôleur, au Labo.</p>
+
+<h3 id="rates">Les rates : la réponse des manches</h3>
+<p>Les <g-mot def="Les nombres qui transforment la position du manche en vitesse de rotation.">rates</g-mot> disent à quelle vitesse le drone tourne pour une position de manche. Trois nombres par axe, dans la sorte <b>Actual</b>, celle d’origine :</p>
+<ul>
+<li><b>RC rate / centre</b> : la sensibilité près du centre. Plus il est haut, plus le drone répond au moindre mouvement du doigt ; bas, il permet de viser finement.</li>
+<li><b>Rate / max</b> : la vitesse manche à fond, en dizaines de degrés par seconde. À 67, 670°/s : un tour complet en un peu plus d’une demi-seconde.</li>
+<li><b>Expo</b> : en pour cent, aplatit encore le centre sans changer le maximum.</li>
+</ul>
+<g-zoom src="img/drone/reglages-rates.avif" at="4,17,68,68" alt="La page des rates : la courbe du roulis réglée à 900 degrés par seconde">La courbe à droite est celle que le drone volera. Ses chiffres sont écrits dessous.</g-zoom>
+<table>
+<thead><tr><th>Pour</th><th>Centre</th><th>Max</th><th>Expo</th></tr></thead>
+<tbody>
+<tr><td>Origine</td><td>7</td><td>67</td><td>0</td></tr>
+<tr><td>Freestyle</td><td>10 à 20</td><td>80 à 100</td><td>50 à 70</td></tr>
+<tr><td>Course</td><td>15 à 25</td><td>60 à 80</td><td>40 à 60</td></tr>
+<tr><td>Whoop</td><td>25</td><td>110</td><td>55</td></tr>
+</tbody>
+</table>
+<p>Ces fourchettes sont celles que les pilotes donnent d’ordinaire. Les quatre autres sortes, <b>Betaflight</b>, <b>Quick</b>, <b>KISS</b> et <b>RaceFlight</b>, servent à retrouver vos propres nombres ; la courbe montre toujours le résultat. <b>Milieu des gaz</b> et <b>Expo des gaz</b> aplatissent la réponse des gaz autour d’un point : mettez ce point au stationnaire, pour le doser plus finement.</p>
+
+<h3 id="chassis">Le châssis et la caméra</h3>
+<table>
+<thead><tr><th>Réglage</th><th>Origine</th><th>Plage</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td>Masse sans la batterie</td><td>441 g</td><td>250 à 1 500 g</td><td>Plus lourd : plus lent à lancer, plus lent à arrêter.</td></tr>
+<tr><td>Éléments de la batterie</td><td>6S</td><td>3 à 6S</td><td>La tension, donc la puissance.</td></tr>
+<tr><td>Capacité de la batterie</td><td>1 300 mAh</td><td>450 à 3 000</td><td>Plus de durée, plus de poids.</td></tr>
+<tr><td>KV des moteurs</td><td>1 790</td><td>1 000 à 3 500</td><td>Plus haut : plus vifs et plus gourmands.</td></tr>
+<tr><td>Inclinaison, champ de la caméra</td><td>30°, 110°</td><td>0 à 60°, 70 à 140°</td><td><a href="#camera-fpv">La vue FPV</a>.</td></tr>
+</tbody>
+</table>
+<p>Les quatre premières lignes sont celles du 5″. Les autres FPV volent tels que construits, avec vos rates et votre caméra. Un drone photo n’en prend aucune : son contrôleur est le sien.</p>
+
+<h3 id="controleur">Le contrôleur (Labo)</h3>
+<p>Le <g-mot def="Le calcul qui compare la rotation voulue à la rotation mesurée et corrige les moteurs, 8 000 fois par seconde.">PID</g-mot> fait suivre au drone la rotation demandée. Au Labo, ses réglages sont dans le groupe <b>Drone : contrôleur</b> ; <k>C-KeyK</k> les trouve par leur nom.</p>
+<table>
+<thead><tr><th>Réglage</th><th>Ce qu’il fait</th><th>Trop bas</th><th>Trop haut</th></tr></thead>
+<tbody>
+<tr><td><b>P</b></td><td>rappelle vers la rotation demandée</td><td>mou, imprécis</td><td>oscille vite</td></tr>
+<tr><td><b>I</b></td><td>corrige une erreur qui dure : vent, hélice abîmée</td><td>dérive dans les virages</td><td>raide, rebondit lentement</td></tr>
+<tr><td><b>D</b>, <b>D max</b></td><td>amortit</td><td>dépasse, secoue dans le sillage</td><td>amplifie les vibrations</td></tr>
+<tr><td><b>F</b></td><td>anticipe le mouvement du manche</td><td>un léger retard</td><td>nerveux</td></tr>
+<tr><td><b>TPA</b></td><td>baisse D à forts gaz</td><td colspan="2">contre les oscillations plein gaz</td></tr>
+<tr><td><b>Anti-gravité</b></td><td>renforce I quand les gaz bougent vite</td><td colspan="2">garde le nez stable dans un coup de gaz</td></tr>
+<tr><td><b>Inclinaison max en Angle</b></td><td>60° à l’origine</td><td colspan="2">20 à 30° : un drone d’école</td></tr>
+</tbody>
+</table>
+<p>Changez un nombre à la fois, de 10 %, et refaites la même figure. La <b>Boucle du contrôleur</b>, à 8 kHz, peut descendre à 4 kHz pour soulager un ordinateur lent.</p>
+
+<h3 id="quand">Quand un réglage est-il pris ?</h3>
+<table>
+<thead><tr><th>Réglage</th><th>Pris</th></tr></thead>
+<tbody>
+<tr><td>Rates, gaz, PID, forces d’Angle et d’Horizon, caméra</td><td>à la reprise du vol, sans désarmer</td></tr>
+<tr><td>Modèle, masse, batterie, KV, boucle, filtres</td><td>à la prochaine relance ; le jeu prévient</td></tr>
+<tr><td>Hélices 3D symétriques, gaz en mode 3D</td><td>au prochain désarmement</td></tr>
+</tbody>
+</table>
+<p>Ouvrir les réglages met le jeu en pause : modifiez en vol, fermez, sentez la différence.</p>
+
+<h3 id="betaflight">Importer son vrai drone</h3>
+<g-zoom src="img/drone/diff.avif" at="4,5,68,76" alt="L’écran des profils du drone, après la lecture d’un diff de Betaflight">L’écran <b>Drone : profils et Betaflight</b> après un import : ce qui est pris, ce que le jeu ne connaît pas.</g-zoom>
+<g-etapes>
+<li><h4>Sur votre ordinateur</h4><p>Dans Betaflight Configurator, onglet <b>CLI</b>, tapez <code>diff all</code> et copiez tout le texte.</p></li>
+<li><h4>Dans le jeu</h4><p><b>Réglages</b>, <b>Commandes</b>, <b>Drone : profils et Betaflight</b>. Donnez d’abord un nom à vos réglages actuels, puis <b>Garder</b>.</p></li>
+<li><h4>Coller</h4><p>Collez dans <b>Coller un diff de Betaflight</b>, puis <b>Prendre le diff</b>.</p><voir>La liste des réglages pris, celle des réglages non modélisés, et les valeurs bornées.</voir></li>
+<li><h4>Voler</h4><p>Relancez le drone pour prendre aussi les filtres et la boucle.</p></li>
+</g-etapes>
+<p>Rates, PID, filtres et boucle viennent du diff ; ce qu’il ne nomme pas revient au défaut de Betaflight ; le châssis et la caméra restent les vôtres. Le chemin inverse existe : <b>Écrire les réglages en diff de Betaflight</b>. Les profils s’exportent et s’importent aussi en fichier JSON, et <b>Revenir aux réglages par défaut</b> remet tout en place.</p>
+</section>
+
+<section id="figures" court="Les figures">
+<h2>Les figures, une par une</h2>
+<p class="chapo">Toutes se volent en Acro, avec le 5″, au-dessus du Bourget. Montez à 25 m la première fois : une figure ratée à cette hauteur se rattrape. Une manette ou une radio est nécessaire pour les boucles ; au clavier, seuls les tours complets passent bien, car une touche est un manche à fond.</p>
+<g-note type="astuce" titre="Avant la première figure"><p>Volez dix minutes en Acro sans figure : un huit large autour de deux repères, à hauteur constante. Quand vous ne pensez plus à remettre le drone à plat, vous êtes prêt. Gardez <k do="flightMode">KeyF</k> sous le doigt : un appui depuis l’Acro ramène en Angle.</p></g-note>
+
+<h3 id="tonneau">Le tonneau et le flip</h3>
+<g-schema legende="Le tonneau, vu de derrière. L’élan pris avant le tour porte le drone pendant qu’il est sur le dos." alt="Cinq positions d’un drone qui prend de la hauteur, tourne d’un tour complet et se remet à plat">
+<svg viewBox="0 0 900 260" font-size="16">
+<defs><g id="dr"><path d="M-46 0H46" stroke="var(--encre)" stroke-width="8" stroke-linecap="round"/><path stroke="var(--vif)" stroke-width="4" fill="none" d="M-64 -12H-28M28 -12H64"/><path fill="var(--c-vol)" d="M-7 -4L0 -18L7 -4Z"/></g></defs>
+<path class="tr" stroke-width="2" stroke-dasharray="5 7" d="M80 200C160 190 190 100 280 80S560 62 640 100S760 150 820 150"/>
+<use href="#dr" x="80" y="200"/><g transform="translate(250 88) rotate(60)"><use href="#dr"/></g><g transform="translate(430 64) rotate(180)"><use href="#dr"/></g><g transform="translate(610 88) rotate(300)"><use href="#dr"/></g><use href="#dr" x="800" y="150"/>
+<text class="g" x="36" y="240">1. gaz</text><text class="g" x="200" y="172">2. roulis à fond</text><text class="g" x="372" y="122">3. sur le dos</text><text class="g" x="560" y="172">4. relâcher à 300°</text><text class="g" x="746" y="200">5. rattraper</text>
+</svg></g-schema>
+<g-etapes>
+<li><h4>Prendre de l’élan</h4><p>En stationnaire, 50 à 60 % de gaz pendant une demi-seconde. Le drone monte vite.</p></li>
+<li><h4>Réduire, puis tourner</h4><p>Gaz au stationnaire, roulis à fond d’un côté. Le tour dure 0,55 s avec les rates d’origine.</p></li>
+<li><h4>Relâcher un peu avant la fin</h4><p>Revenez au centre quand l’horizon est presque droit. Le contrôleur arrête la rotation presque net.</p></li>
+<li><h4>Rattraper</h4><p>Corrigez l’inclinaison, remettez des gaz.</p><voir>L’horizon est droit et vous êtes au moins aussi haut qu’au départ.</voir></li>
+</g-etapes>
+<p>Sans élan, le même tour coûte cher : dans le modèle du jeu, un tonneau lancé d’un simple stationnaire perd jusqu’à huit mètres. Avec une demi-seconde de gaz, il finit plus haut qu’il n’a commencé. Le <b>flip</b> est la même figure en tangage : poussez ou tirez au lieu de pencher. Au clavier, tenez <k do="held:rollRight">KeyE</k> une demi-seconde.</p>
+<g-fig src="img/drone/flip.avif" alt="Le drone 5 pouces presque sur le dos au milieu d’un tonneau, vu en poursuite devant la tour Eiffel">Au milieu du tonneau, vu en poursuite. AIR, au centre, veut dire Acro. L’horizon de cette vue reste droit : c’est la meilleure pour comprendre une figure.</g-fig>
+
+<h3 id="split-s">Le split-S : demi-tour vers le bas</h3>
+<g-schema legende="Le split-S, vu de côté : on échange de la hauteur contre un demi-tour." alt="Un drone qui se retourne sur le dos puis redescend en demi-boucle et repart dans l’autre sens, plus bas">
+<svg viewBox="0 0 900 320" font-size="16">
+<path class="tv" stroke-width="3" d="M90 70H520C660 70 720 120 720 170S650 262 520 262H120M136 252L118 262L136 272"/>
+<use href="#dr" x="170" y="66"/><g transform="translate(380 70) rotate(90)"><use href="#dr"/></g><g transform="translate(530 70) rotate(180)"><use href="#dr"/></g><g transform="translate(718 170) rotate(-90)"><use href="#dr"/></g><use href="#dr" x="430" y="258"/>
+<text class="g" x="110" y="34">1. à plat</text><text class="g" x="330" y="164">2. demi-tonneau</text><text class="g" x="556" y="42">3. sur le dos, gaz réduits</text><text class="g" x="740" y="176">4. tirer</text><text class="g" x="330" y="304">5. gaz, demi-tour fini</text>
+</svg></g-schema>
+<g-etapes>
+<li><h4>Avoir de la hauteur</h4><p>Vingt mètres au moins : la figure en consomme une dizaine.</p></li>
+<li><h4>Se mettre sur le dos</h4><p>Demi-tonneau : roulis à fond pendant un quart de seconde, puis centre.</p></li>
+<li><h4>Réduire et tirer</h4><p>Gaz sous le stationnaire. Tangage en arrière à mi-course : le nez passe par le sol.</p></li>
+<li><h4>Ressortir</h4><p>Quand l’horizon revient à l’endroit, lâchez le tangage et remettez les gaz.</p><voir>Vous volez dans l’autre sens, plus bas.</voir></li>
+</g-etapes>
+<p>Sur le dos, la poussée vous tire vers le sol. Si vous oubliez de réduire les gaz, la figure descend bien plus vite.</p>
+
+<h3 id="boucle">La boucle motorisée (power loop)</h3>
+<g-schema legende="La boucle motorisée, vue de côté : beaucoup de gaz en montant, presque rien au sommet." alt="Un drone qui fait une boucle complète autour d’un obstacle, avec la position des gaz à chaque quart">
+<svg viewBox="0 0 900 380" font-size="16">
+<path class="tv" stroke-width="3" d="M60 320H430C560 320 610 250 610 185S550 62 450 62S290 120 290 185S340 318 470 326H820M804 316L822 326L804 336"/>
+<rect x="420" y="160" width="60" height="60" rx="4" fill="var(--creux)" stroke="var(--trait)" stroke-width="2"/><text class="g" x="450" y="250" text-anchor="middle" font-size="14">l’obstacle</text>
+<use href="#dr" x="150" y="316"/><g transform="translate(610 190) rotate(-90)"><use href="#dr"/></g><g transform="translate(450 62) rotate(180)"><use href="#dr"/></g><g transform="translate(290 190) rotate(90)"><use href="#dr"/></g><use href="#dr" x="730" y="322"/>
+<text class="g" x="80" y="362">1. lancé, bas</text><text class="v" x="690" y="180">2. gaz 60 à 70 %</text><text class="g" x="690" y="204">tirer sans à-coup</text><text class="g" x="370" y="26">3. au sommet : 20 %</text><text class="g" x="90" y="190">4. laisser tomber</text><text class="g" x="650" y="362">5. gaz pour ressortir</text>
+</svg></g-schema>
+<g-etapes>
+<li><h4>Arriver lancé</h4><p>Six mètres par seconde ou plus, à douze mètres du sol pour les premières. L’obstacle viendra plus tard.</p></li>
+<li><h4>Monter</h4><p>60 à 70 % de gaz, et tangage en arrière un peu moins qu’à mi-course, sans bouger.</p></li>
+<li><h4>Alléger au sommet</h4><p>Sur le dos, réduisez à 20 %. Sinon les hélices vous poussent vers le sol.</p></li>
+<li><h4>Fermer la boucle</h4><p>Gardez le tangage. Dès que l’horizon revient, remettez des gaz : la descente est rapide.</p></li>
+</g-etapes>
+<p>Dans le modèle du jeu, entrée à 12 m et à 6 m/s, la boucle monte vers 20 m et ressort de trois à sept mètres sous l’entrée, selon le moment où les gaz reviennent. C’est la marge à garder. Une fois propre, faites-la autour d’une branche ou d’un portique.</p>
+
+<h3 id="autres-figures">Trois autres à essayer</h3>
+<table>
+<thead><tr><th>Figure</th><th>Comment</th><th>Ce qui rate</th></tr></thead>
+<tbody>
+<tr><td><b>Vol sur le dos</b></td><td>Manette en « Manche centré (3D) » : demi-tonneau, puis tirez le manche des gaz sous le centre. Les moteurs s’inversent et portent le drone à l’envers.</td><td>Les hélices mettent un dixième de seconde à changer de sens : prenez de la hauteur avant.</td></tr>
+<tr><td><b>L’orbite</b></td><td>En Angle ou en Acro, roulis d’un côté, lacet de l’autre : le nez reste sur l’objet pendant que vous tournez autour.</td><td>Trop de roulis : le cercle s’agrandit.</td></tr>
+<tr><td><b>Le plongeon</b></td><td>Le long d’une façade, nez vers le bas, gaz réduits, puis redresser en remettant les gaz tôt.</td><td>Descendre droit et à plat : le sillage vous secoue.</td></tr>
+</tbody>
+</table>
+<g-note type="reel"><p>Avec les <b>hélices 3D symétriques</b>, allumées à l’origine, un FPV pousse autant à l’envers qu’à l’endroit. Sur un vrai drone, ces hélices rendent un peu moins bien à l’endroit ; le jeu ne le compte pas. Coupez le réglage pour des hélices ordinaires.</p></g-note>
+</section>
+
+<section id="filmer" court="Filmer">
+<h2>Filmer avec la nacelle</h2>
+<p class="chapo">Le drone photo sépare le pilotage et le cadrage. Le drone penche, freine, se bat contre le vent ; la caméra, sur sa nacelle, garde l’horizon droit. Vous dosez trois choses : la vitesse, le cap, l’angle de la nacelle.</p>
+
+<h3 id="nacelle">La nacelle</h3>
+<ul>
+<li>Elle va de −90° (droit vers le sol) à +60°, à 100°/s au plus. <k>PageDown</k> et <k>PageUp</k>, ou les gâchettes, qui dosent la vitesse du mouvement.</li>
+<li>Croix ↑ la remet à l’horizontale, croix ↓ droit vers le bas.</li>
+<li>Elle ne tourne pas à gauche ni à droite : le cadre horizontal, c’est le nez du drone. Un plan qui pivote se fait au lacet, en mode lent.</li>
+<li>Son champ est de 70° environ, plus serré que les 110° d’un FPV : les lignes restent droites.</li>
+</ul>
+
+<h3 id="plans">Six plans à savoir faire</h3>
+<table>
+<thead><tr><th>Plan</th><th>Les manches</th><th>Mode</th></tr></thead>
+<tbody>
+<tr><td><b>Le travelling avant</b></td><td>Tangage en avant, constant. Nacelle à −10°.</td><td>lent</td></tr>
+<tr><td><b>La révélation</b></td><td>Nacelle vers le bas au départ, avancez, puis relevez-la lentement jusqu’à l’horizon.</td><td>lent ou normal</td></tr>
+<tr><td><b>Le travelling latéral</b></td><td>Roulis seul. Le cap est tenu : le nez ne tourne pas.</td><td>lent</td></tr>
+<tr><td><b>L’orbite</b></td><td>Roulis d’un côté, lacet de l’autre, dosés pour garder le sujet au centre.</td><td>normal</td></tr>
+<tr><td><b>La grue</b></td><td>Gaz seuls. Baissez la nacelle pendant que vous montez, pour garder le sujet.</td><td>lent</td></tr>
+<tr><td><b>La vue de dessus</b></td><td>Nacelle à −90°, puis montée ou lacet lent.</td><td>lent</td></tr>
+</tbody>
+</table>
+<g-note type="astuce"><p>Un bon plan commence et finit immobile. Donnez le mouvement, tenez-le sans corriger, puis relâchez doucement. Au clavier, une touche est un manche à fond : restez en lent, sur le 720 g, dont le mode lent plafonne à 5 m/s.</p></g-note>
+
+<h3 id="enregistrer">Garder l’image</h3>
+<ul>
+<li><b>Une photo</b> : R3 à la manette enregistre la vue en PNG. Au clavier, le mode Photo (<k do="gameMode:photo">F4</k>) fait mieux : exposition, profondeur de champ, rendu fin.</li>
+<li><b>Un film</b> : ● dans la barre du haut enregistre ce que vous faites, puis le jeu recalcule chaque image. La méthode est dans <a href="#autour-photo">Photo, vidéo et Studio</a>.</li>
+<li><b>Le cinewhoop</b> filme aussi, en Angle ou en Acro ; réglez sa caméra vers 15°. Son image penche avec lui : c’est son style.</li>
+</ul>
+<p>La bonne lumière : une heure avant le coucher du soleil, qui se règle avec l’horloge du jeu. Le sujet entre vous et le soleil devient une silhouette ; de côté, il prend du relief.</p>
+</section>
+
+<section id="jouer" court="Jouer">
+<h2>Leçons, courses et salles</h2>
+<p class="chapo">Les leçons et les courses se volent avec un FPV : elles demandent Angle, Horizon ou Acro, que les drones photo n’ont pas. Tout se lance depuis l’écran <b>En drone</b>, ou en vol par la fenêtre <b>Défis, courses et combats</b>.</p>
+<g-zoom src="img/drone/panneau.avif" at="27,56,46,41" alt="La fenêtre Défis, courses et combats : les deux courses de drone et les premières leçons">Les deux circuits, puis les leçons ; faites défiler pour les deux dernières. <b>Démonstration</b> fait voler le circuit par le jeu, <b>Courir</b> vous donne les manches. Chaque carte garde votre meilleur résultat.</g-zoom>
+
+<h3 id="lecons">L’école : cinq leçons notées</h3>
+<p>Une leçon se vole là où est le drone, sans interrompre le vol. Il est reposé, désarmé, batterie neuve, et les portes ou la cible apparaissent autour de lui. L’étape en cours s’écrit en bas de l’écran : <b>LEÇON 2/5</b>, et la consigne. La suivante s’affiche dès que la précédente est réussie. À la fin, une note sur 100.</p>
+<g-fig src="img/drone/lecon-carre.avif" alt="La leçon du carré : les portes autour du drone, la consigne en bas de l’écran">Le carré. La porte verte est la prochaine.</g-fig>
+<table>
+<thead><tr><th>Leçon</th><th>Mode</th><th>Ce qu’elle demande</th><th>La note</th></tr></thead>
+<tbody>
+<tr><td><b>Décoller et tenir sa place</b></td><td>Angle</td><td>Armer ; monter à 2 m et y rester 2 s ; tenir 8 s à moins de 1,5 m du départ ; se poser ; désarmer.</td><td>60 pour la place, 40 pour la douceur du toucher</td></tr>
+<tr><td><b>Le carré</b></td><td>Angle</td><td>Quatre portes en carré de 12 m, puis retour par la première.</td><td>70 pour le temps (plein à 14 s, nul à 45 s), 30 pour la propreté</td></tr>
+<tr><td><b>Le slalom en Horizon</b></td><td>Horizon</td><td>Cinq portes en zigzag, à 3 m de chaque côté de l’axe.</td><td>70 pour le temps (plein à 9 s, nul à 30 s), 30 pour la propreté</td></tr>
+<tr><td><b>Le premier flip</b></td><td>Acro</td><td>Monter à 10 m, passer en Acro, un tonneau complet, revenir à plat une seconde.</td><td>40 pour la vitesse du tour, 40 pour la hauteur gardée, 20 pour le retour à plat</td></tr>
+<tr><td><b>Se poser sur la cible</b></td><td>Angle</td><td>Décoller, puis se poser au centre d’une cible à 12 m devant.</td><td>50 pour la précision, 30 pour la douceur, 20 pour l’immobilité</td></tr>
+</tbody>
+</table>
+<h4>Comment avoir une bonne note</h4>
+<ul>
+<li><b>Tenir sa place</b> : l’étape des 2 m veut une hauteur entre 1,5 et 2,5 m. ALT HOLD est permis et change tout. Corrigez tôt : la moyenne de vos écarts compte, pas le plus grand. Coupez-le avant de vous poser.</li>
+<li><b>Le carré</b> : chaque porte manquée ôte dix points, chaque choc vingt. Un tour lent et propre vaut mieux qu’un tour rapide et raté. Tournez le nez vers la porte suivante avant d’avoir quitté la précédente.</li>
+<li><b>Le slalom</b> : passez en Horizon <b>avant</b> d’armer. Restez dans la moitié centrale du manche ; au bout, le drone se retourne.</li>
+<li><b>Le flip</b> : une demi-seconde de gaz avant de tourner. Le tour vaut tous ses points en 0,6 s, ce que donnent les rates d’origine manche à fond.</li>
+<li><b>La cible</b> : arrivez au-dessus, arrêtez-vous, descendez. Toute la précision est là : 30 cm du centre donnent tous les points, 4 m n’en donnent aucun. Touchez à moins de 0,5 m/s.</li>
+</ul>
+<p><k do="jetSystem:recover">S-KeyX</k> recommence la leçon à sa première étape. <b>Quitter la leçon</b> est dans la fenêtre des défis.</p>
+
+<h3 id="courses">Les courses de portes</h3>
+<g-planche src="img/drone/course-fpv.avif" alt="La course du Champ-de-Mars vue en FPV, une porte verte devant" legende="En course au Champ-de-Mars. Ici, la démonstration tient les manches.">
+<p-t at="42,67" nom="La prochaine porte">Verte. Les autres sont orange, celle du départ est en damier.</p-t>
+<p-t at="58,77.8" nom="Tour et chrono">Au centième, quelle que soit la fluidité de l’image.</p-t>
+<p-t at="58,82.6" nom="Porte, record, écart">Dès le deuxième tour, MEILL : le meilleur tour. L’écart du dernier tour suit, + ou −. DÉMO quand le jeu pilote.</p-t>
+<p-t at="82,50" nom="Les portes sur la carte">Des barres. La prochaine est jaune.</p-t>
+</g-planche>
+<g-etapes>
+<li><h4>Courir</h4><p>Le drone est posé derrière la porte de départ, désarmé. L’affichage dit <b>VERS LA PORTE DE DÉPART</b>.</p></li>
+<li><h4>Passer la ligne</h4><p>Le chrono part quand vous traversez la porte en damier, pas au décollage : prenez votre élan.</p></li>
+<li><h4>Trois tours</h4><p>Les portes se passent dans l’ordre, dans le cadre et dans le bon sens. À côté ou au-dessus, elle est <b>manquée</b> et reste à passer : le jeu dit de combien et de quel côté. Faites demi-tour.</p></li>
+<li><h4>Finir</h4><p>La porte de départ est aussi l’arrivée de chaque tour.</p><voir>Votre temps, votre médaille, votre rang dans les dix meilleurs tours de ce navigateur.</voir></li>
+</g-etapes>
+<p>Les portes sont solides : un poteau heurté fait rebondir le drone et peut casser une hélice. <k do="jetSystem:recover">S-KeyX</k> remet au départ, chrono en attente.</p>
+<table>
+<thead><tr><th>Circuit</th><th>Portes</th><th>Or</th><th>Argent</th><th>Bronze</th></tr></thead>
+<tbody>
+<tr><td><b>La piste du Bourget</b></td><td>6, de 2 m</td><td>26 s</td><td>29,9 s</td><td>35,1 s</td></tr>
+<tr><td><b>Le Champ-de-Mars</b></td><td>5, de 1,5 m</td><td>21 s</td><td>24,2 s</td><td>28,4 s</td></tr>
+</tbody>
+</table>
+<g-schema legende="Le Bourget, vu de dessus. 150 m de long, 20 m de large. La hauteur est celle du centre de la porte : la quatrième est à 4 m, elle se prend en montant dès la sortie du virage." alt="Plan du circuit du Bourget avec ses six portes numérotées et leurs hauteurs">
+<svg viewBox="0 0 960 270" font-size="16">
+<path class="tr" stroke-width="2" d="M40 40H920M40 230H920"/><path class="tv" stroke-width="2.5" stroke-dasharray="8 6" d="M250 75H620C780 75 866 90 866 135S780 195 610 195H294C130 195 86 180 86 135S140 75 250 75"/>
+<g stroke="var(--c-moteur)" stroke-width="6" stroke-linecap="round"><path stroke="var(--c-auto)" d="M294 60V90"/><path d="M606 60V90M851 135H881M606 180V210M294 180V210M71 135H101"/></g>
+<path fill="var(--vif)" d="M438 67L456 75L438 83ZM462 187L444 195L462 203Z"/>
+<g text-anchor="middle"><text x="294" y="30">1 · départ · 1,5 m</text><text x="606" y="30">2 · 2,5 m</text><text x="800" y="140">3 · 2 m</text><text class="v" x="606" y="256">4 · 4 m</text><text x="294" y="256">5 · 1,5 m</text><text x="152" y="140">6 · 2 m</text></g>
+</svg></g-schema>
+<g-schema legende="Le Champ-de-Mars, vu de dessus. Des portes plus petites, un virage serré au bout, puis la porte haute. La tour Eiffel est derrière vous au départ." alt="Plan du circuit du Champ-de-Mars avec ses cinq portes numérotées et leurs hauteurs">
+<svg viewBox="0 0 960 270" font-size="16">
+<path class="tv" stroke-width="2.5" stroke-dasharray="8 6" d="M230 75H600C760 75 830 95 830 135S740 195 560 195H240C110 195 70 180 70 135S120 75 230 75"/>
+<g stroke="var(--c-moteur)" stroke-width="6" stroke-linecap="round"><path stroke="var(--c-auto)" d="M270 62V88"/><path d="M585 62V88M817 135H843M550 182V208M57 135H83"/></g>
+<path fill="var(--vif)" d="M428 67L446 75L428 83ZM402 187L384 195L402 203Z"/>
+<g text-anchor="middle"><text x="270" y="36">1 · départ · 1,5 m</text><text x="585" y="36">2 · 2,5 m</text><text x="764" y="140">3 · 2 m</text><text class="v" x="550" y="244">4 · 3,5 m</text><text x="136" y="140">5 · 2 m</text></g><text class="g" x="20" y="30">← la tour Eiffel</text>
+</svg></g-schema>
+<h4>Le fantôme et la démonstration</h4>
+<p>Votre meilleur tour est rejoué par un drone translucide, contre le chrono du tour en cours. S’il passe devant, vous savez où vous perdez du temps. Battez-le : il est remplacé.</p>
+<p><b>Démonstration</b> fait voler le circuit par le jeu, avec les mêmes manches que vous, sur une ligne prudente : environ 50 secondes par tour au Bourget. Regardez-la une fois en FPV. Son tour devient un premier fantôme, mais n’entre pas au classement. Touchez un manche, ou <k do="stopFlight">Backspace</k> : vous avez la main, gaz au même endroit.</p>
+<g-fig src="img/drone/course-fantome.avif" alt="La course vue en poursuite, le fantôme translucide du meilleur tour à côté du drone">Au deuxième tour, le fantôme du premier vole avec vous.</g-fig>
+<g-zoom src="img/drone/course-fantome.avif" at="42,62,24,22" alt="Le drone, et juste à sa droite le fantôme translucide qui le devance">En grand : à droite du drone, le fantôme translucide a pris un peu d’avance. Dessous, le chrono du tour et le meilleur temps.</g-zoom>
+<h4>Gagner des secondes</h4>
+<ul>
+<li>Élargissez l’entrée d’un virage pour sortir aligné sur la porte suivante. Une porte prise de biais est souvent manquée.</li>
+<li>Gardez une hauteur constante et changez-la entre les portes, pas dedans.</li>
+<li>La porte haute se prépare dès la sortie du virage.</li>
+<li>Relevez la caméra de 5 ou 10° quand vous allez plus vite.</li>
+</ul>
+
+<h3 id="en-salle">À plusieurs</h3>
+<p>Créer et rejoindre une salle est expliqué dans <a href="#autour-plusieurs">Jouer à plusieurs</a>. Ce qui est propre aux drones :</p>
+<ul>
+<li>Quatre pilotes au plus. Chacun voit le vrai modèle des autres et entend leurs hélices à moins de 300 m : une seule à la fois, celle du plus proche.</li>
+<li>Les drones se traversent : vous ne pouvez pas vous percuter.</li>
+<li><b>À côté</b> vous pose au sol près d’un autre pilote. On ne monte pas à bord d’un drone, et un drone ne suit pas en patrouille.</li>
+<li>L’orientation de la nacelle d’un drone photo n’est pas transmise.</li>
+</ul>
+<h4>La course de salle</h4>
+<g-etapes>
+<li><h4>La préparer</h4><p>Dans le panneau de la salle, onglet <b>Match</b>, choisissez <b>Course de drones</b>, le circuit, puis <b>Lancer le match</b>.</p></li>
+<li><h4>Le départ</h4><p>Un compte à rebours de huit secondes. Le jeu prend votre drone et le pose sur la ligne, à deux mètres du voisin.</p></li>
+<li><h4>Voler</h4><p>Votre chrono ne part qu’à la porte de départ. Partir premier ne sert à rien, seul le total des trois tours compte.</p></li>
+<li><h4>Le classement</h4><p>Il s’affiche quand tous ont fini, ou à la fin du temps du match. Un tour volé par la démonstration vous classe « pas arrivé ».</p></li>
+</g-etapes>
+
+<h3 id="equipage">Un équipier sur une tablette</h3>
+<p>La <a href="#autour-crew">console Crew</a> a sa version drone. Une personne à côté de vous lit l’affichage, la batterie, les hélices, la distance au départ et la carte. Elle peut aussi armer, désarmer, changer le mode, tenir la hauteur, bouger la nacelle, reposer le drone, lancer une course ou une leçon, mais jamais toucher aux manches. C’est la meilleure façon de filmer à deux : l’un pilote, l’autre cadre en hauteur avec la nacelle.</p>
+</section>
+
+<g-inclure f="autour"/>
+
+<section id="pieges" court="Pièges et questions">
+<h2>Les erreurs de tout le monde</h2>
+<p class="chapo">Si le drone ne fait pas ce que vous voulez, la réponse est probablement dans ce tableau.</p>
+<table>
+<thead><tr><th>Symptôme</th><th>Cause</th><th>Remède</th></tr></thead>
+<tbody>
+<tr><td>Rien ne se passe quand j’arme</td><td>Démarrage pas fini, ou gaz ouverts.</td><td>Attendre cinq secondes, gaz à zéro, <k do="auto:takeoff">KeyU</k> deux fois.</td></tr>
+<tr><td>À la manette, il refuse d’armer manche en bas</td><td>Le mode 3D met le zéro au centre.</td><td>Lâchez le manche, ou choisissez « Gâchette droite ».</td></tr>
+<tr><td>À la manette, il plonge quand je réduis</td><td>Manche sous le centre : moteurs inversés.</td><td>Relâcher vers le centre, ne pas tirer.</td></tr>
+<tr><td>Il ne s’arrête pas quand je lâche</td><td>C’est un FPV : rien ne tient sa place.</td><td>Un coup de manche contraire. Ou un drone photo.</td></tr>
+<tr><td>Il part tout seul de côté</td><td>Le vent, ou une hélice abîmée.</td><td>Penchez contre le vent ; lisez l’alerte.</td></tr>
+<tr><td>Il s’enfonce en avançant</td><td>Penché, il porte moins.</td><td>Un peu plus de gaz, ou ALT HOLD.</td></tr>
+<tr><td>En Acro, il se retourne</td><td>Manche tenu : il tourne tant que vous poussez.</td><td>Coup bref, retour au centre, contre-coup.</td></tr>
+<tr><td>Je ne vois que le ciel en FPV</td><td>La caméra est relevée de 30°.</td><td>Normal à l’arrêt. Réduisez l’inclinaison, ou avancez.</td></tr>
+<tr><td>Il secoue en descendant</td><td>Il traverse son sillage.</td><td>Descendre plus lentement, ou en avançant.</td></tr>
+<tr><td>ALT HOLD ne répond pas</td><td>Whoop sans baromètre, ou gaz jamais montés.</td><td>Autre drone, ou donnez des gaz.</td></tr>
+<tr><td>Il ne se pose pas</td><td>ALT HOLD est allumé.</td><td><k do="sas">KeyT</k>, puis réduire.</td></tr>
+<tr><td>Mon réglage ne change rien</td><td>Le châssis et les filtres attendent la relance.</td><td><k do="jetSystem:recover">S-KeyX</k>.</td></tr>
+<tr><td>Courses et leçons barrées d’une croix</td><td>Un drone photo est choisi.</td><td>Prendre un FPV.</td></tr>
+<tr><td>Le jeu dit « Sur votre radio »</td><td>La radio branchée possède cet interrupteur.</td><td>Utilisez-le, ou débranchez-la.</td></tr>
+</tbody>
+</table>
+<h3 id="questions">Vérifiez vos acquis</h3>
+<g-quiz>
+<q-t q="Vous lâchez tout en plein vol. Que fait un drone photo ? Un 5″ en Angle ? Un 5″ en Acro ?"><p>Le drone photo freine et reste sur place. Le 5″ en Angle se remet à plat mais glisse sur son élan, et ses gaz ne bougent pas. Le 5″ en Acro garde son inclinaison et continue.</p></q-t>
+<q-t q="L’écran affiche ARMEMENT REFUSÉ ARMSWITCH. Que faire ?"><p>Baisser l’interrupteur d’armement, puis le relever : <k do="auto:takeoff">KeyU</k> deux fois.</p></q-t>
+<q-t q="Le mode affiché est AIR. Dans quel mode volez-vous ?"><p>En Acro. AIR rappelle que la stabilisation reste active à gaz réduits.</p></q-t>
+<q-t q="Quelle tension par élément impose de se poser ?"><p>3,5 V, si elle persiste en stationnaire. Une baisse brève pendant une accélération est normale.</p></q-t>
+<q-t q="Le drone est sur le dos dans l’herbe, hélices entières. Quelles touches, dans quel ordre ?"><p><k do="gear">KeyG</k>, <k do="auto:takeoff">KeyU</k>, puis roulis tenu jusqu’à ce qu’il soit à l’endroit, <k do="gear">KeyG</k>, <k do="auto:takeoff">KeyU</k>.</p></q-t>
+<q-t q="Pourquoi relever la caméra d’un FPV pour aller plus vite ?"><p>Parce que le drone se penche en avant pour avancer. Plus il va vite, plus il penche, et plus une caméra à plat regarderait le sol.</p></q-t>
+<q-t q="Vous survolez une vallée à « 10 m » en ALT HOLD, face à une colline. Risque ?"><p>La hauteur est celle au-dessus du décollage, et la tenue ne voit pas le relief : le drone va droit dans la pente.</p></q-t>
+<q-t q="Quel geste avant un tonneau évite de perdre de la hauteur ?"><p>Une demi-seconde de gaz, à 50 ou 60 %, puis retour au stationnaire au moment de tourner.</p></q-t>
+<q-t q="Vous avez passé une porte trop à droite. La course continue-t-elle ?"><p>Le chrono, oui. Mais la porte est manquée et reste à passer : il faut faire demi-tour.</p></q-t>
+<q-t q="Vous partez loin par vent modéré. Dans quel sens ?"><p>Contre le vent d’abord, pour rentrer avec lui quand la batterie sera basse.</p></q-t>
+</g-quiz>
+</section>
+
+<section id="fiche" class="fiche" court="Fiche de genou">
+<h2>Fiche de genou : les drones</h2>
+<button type="button" class="b-imprimer">Imprimer la fiche</button>
+<div class="colonnes">
+<div><h4>Touches</h4><ul>
+<li><k do="auto:takeoff">KeyU</k> armer, désarmer</li>
+<li><k do="flightMode">KeyF</k> mode suivant</li>
+<li><k do="sas">KeyT</k> ALT HOLD</li>
+<li><k do="gear">KeyG</k> tortue</li>
+<li><k do="jetSystem:recover">S-KeyX</k> relancer</li>
+<li><k do="stopFlight">Backspace</k> couper les aides</li>
+<li><k do="held:throttleUp">ArrowUp</k> <k do="held:throttleDown">ArrowDown</k> gaz</li>
+<li><k do="held:pitchDown">KeyW</k> <k do="held:pitchUp">KeyS</k> tangage</li>
+<li><k do="held:rollLeft">KeyQ</k> <k do="held:rollRight">KeyE</k> roulis</li>
+<li><k do="held:yawLeft">KeyA</k> <k do="held:yawRight">KeyD</k> lacet</li>
+<li><k>PageUp</k> <k>PageDown</k> nacelle</li>
+<li><k do="map">'m</k> carte, <k do="mount">KeyV</k> vue</li>
+<li><k do="vessel:-1">BracketLeft</k> <k do="vessel:1">BracketRight</k> modèle</li>
+</ul></div>
+<div><h4>Manette, mode 2</h4><ul>
+<li>Gauche : gaz et lacet</li>
+<li>Droite : tangage et roulis</li>
+<li>A armer, B tortue, X mode, Y relancer</li>
+<li>RB ALT HOLD, LB vue</li>
+<li>Croix ↑ ↓ caméra ou nacelle, ← → carte</li>
+<li>L3 carte, R3 photo</li>
+<li>LT, RT nacelle (drones photo)</li>
+<li>Manche centré (3D) : zéro au milieu</li>
+</ul>
+<h4>Vol</h4><ul>
+<li>Démarrage : 5 s avant d’armer</li>
+<li>Stationnaire : 25 % (5″, 7″), 30 % (cinewhoop), 50 % (whoop)</li>
+<li>ALT HOLD : gaz &gt; 25 % d’abord, 5 m/s au plus</li>
+<li>Couper ALT HOLD avant de se poser</li>
+</ul></div>
+<div><h4>Batterie</h4><ul>
+<li>4,2 V plein · 3,6 V rentrer · 3,5 V se poser</li>
+<li>Rentrer à : 5″ 800 mAh, whoop 200, cinewhoop 560, 7″ 2 600</li>
+</ul>
+<h4>Hélices</h4><ul>
+<li>Abîmées à 4 m/s, cassées à 8 m/s</li>
+<li>Feuillage : 2 et 4 m/s</li>
+</ul>
+<h4>Refus d’armer</h4><ul>
+<li>BOOTGRACE : attendre</li>
+<li>THROTTLE : gaz à zéro, ou manche au centre en 3D</li>
+<li>ANGLE : tortue ou relance</li>
+<li>ARMSWITCH : baisser, relever</li>
+</ul></div>
+<div><h4>Drones photo, à fond</h4><ul>
+<li>250 g : lent 12, normal 12, sport 16 m/s</li>
+<li>720 g : lent 5, normal 15, sport 19 m/s</li>
+<li>ATTI : hauteur et cap tenus, place non tenue</li>
+</ul>
+<h4>Courses, or par tour</h4><ul>
+<li>Le Bourget 26 s, le Champ-de-Mars 21 s</li>
+<li>Argent + 15 %, bronze + 35 %</li>
+</ul>
+<h4>Tonneau</h4><ul>
+<li>Gaz 0,5 s, roulis à fond 0,55 s, centre, gaz</li>
+</ul></div>
+</div>
+</section>

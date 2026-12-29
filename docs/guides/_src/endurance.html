@@ -1,0 +1,1332 @@
+<!--
+titre: Endurance
+resume: Mener un vaisseau de neuf cents tonnes sans jamais toucher un sol : faire tourner son anneau, changer d’orbite, accueillir le Ranger et le Lander, partir vers une autre planète, traverser le trou de ver et tenir son orbite devant Gargantua.
+heros: img/endurance/heros.avif
+herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à son moyeu
+-->
+
+<section id="appareil" court="L’appareil">
+<h2>Un vaisseau-mère, pas un avion</h2>
+<p class="chapo">L’Endurance est le grand vaisseau en anneau d’<i>Interstellar</i>. Elle a été assemblée en orbite et n’en descend jamais. Elle porte l’équipage, l’air, l’énergie et les ergols ; deux navettes plus petites, le Ranger et le Lander, font les allers-retours avec le sol.</p>
+
+<g-chiffres>
+<c-t nom="Masse, réservoirs pleins">900<small>t</small></c-t>
+<c-t nom="Diamètre de l’anneau">60<small>m environ</small></c-t>
+<c-t nom="Poussée, seule">0,24<small>g</small></c-t>
+<c-t nom="Charge limite">1,5<small>g</small></c-t>
+<c-t nom="Coque">700<small>K</small></c-t>
+<c-t nom="Batterie">2 000<small>kWh</small></c-t>
+<c-t nom="Équipage">12</c-t>
+<c-t nom="Ports d’amarrage">2</c-t>
+</g-chiffres>
+<p>Une poussée de 0,24 <g-mot def="Un g vaut la pesanteur terrestre, 9,81 m/s². À 0,24 g, on gagne 2,35 m/s chaque seconde.">g</g-mot> paraît faible. Elle suffit : dans le vide, rien ne freine, et une manœuvre courante demande quelques dizaines de mètres par seconde. Elle ne suffit pas pour quitter un sol, ni pour rester immobile au-dessus d’un astre lourd.</p>
+
+<g-planche src="img/endurance/anneau.avif" alt="L’Endurance vue de face : l’anneau, ses douze modules, le bras et le moyeu" legende="L’Endurance vue de face.">
+<p-t at="50,43" nom="Le moyeu">Le centre du vaisseau, sur son axe. Il porte les deux ports d’amarrage et le poste de pilotage.</p-t>
+<p-t at="46.500,51" nom="Le Ranger">Amarré au port avant. Il cache le centre du moyeu, tourne et se déplace avec le vaisseau.</p-t>
+<p-t at="50,14" nom="Un module">Il y en a douze, en cercle, à trente mètres de l’axe. C’est là que la rotation se sent.</p-t>
+<p-t at="62,50" nom="Le bras">Une seule passerelle relie le moyeu à l’anneau. Plus on s’éloigne de l’axe, plus la gravité artificielle est forte.</p-t>
+<p-t at="67.500,28" nom="Les nœuds">Ils joignent les modules entre eux.</p-t>
+</g-planche>
+
+<h3 id="sait-faire">Ce qu’elle sait faire, et ce qu’elle ne fait pas</h3>
+<table>
+<thead><tr><th>Elle sait</th><th>Comment</th></tr></thead>
+<tbody>
+<tr><td>Changer d’orbite, rejoindre un vaisseau, partir vers la Lune ou une planète</td><td>Avec l’ordinateur de vol : <b>PLANIFIER</b>, puis <b>EXÉCUTER</b>.</td></tr>
+<tr><td>Faire tourner tout son corps pour créer une pesanteur</td><td><k do="spaceSystem:ringUp">S-BracketRight</k> et <k do="spaceSystem:ringDown">S-BracketLeft</k>.</td></tr>
+<tr><td>Recevoir deux vaisseaux à la fois et remplir leurs réservoirs</td><td>Par le port avant et le port arrière du moyeu.</td></tr>
+<tr><td>Se placer à côté d’un autre engin et y rester</td><td><k do="spaceSystem:keep">S-Digit8</k>, à moins de cinq kilomètres.</td></tr>
+<tr><td>Traverser le trou de ver, voler autour de Gargantua</td><td>Avec un plan, ou en partant directement de l’autre côté.</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th>Elle ne fait pas</th><th>Pourquoi</th></tr></thead>
+<tbody>
+<tr><td>Se poser, décoller</td><td>Pas de train, pas assez de poussée. Le jeu refuse : « Endurance ne se pose jamais — il a été construit en orbite (le Ranger et le Lander se posent) ».</td></tr>
+<tr><td>Voler dans l’air, rentrer dans une atmosphère</td><td>Aucun bouclier. Sa coque lâche à 700 kelvins, une température que l’air donne déjà vers cent kilomètres au-dessus de la Terre.</td></tr>
+<tr><td>Combattre, se ravitailler en vol comme un avion</td><td>Elle n’a ni arme, ni radar de chasse, ni panier. C’est elle qui ravitaille.</td></tr>
+</tbody>
+</table>
+
+<g-fig src="img/endurance/profil.avif" alt="L’Endurance vue de profil : le moyeu dépasse à l’avant et à l’arrière de l’anneau, le Ranger est amarré à l’avant">De profil. L’anneau est mince ; le moyeu dépasse des deux côtés, un port à chaque bout.</g-fig>
+
+<g-note type="reel"><p>Aucun vaisseau de ce genre n’existe. La gravité par rotation, elle, est de la physique simple, et le jeu la calcule. Le moteur est une invention : il éjecte ses gaz à un dixième de la vitesse de la lumière, si bien que les réservoirs pleins donnent près de 89 000 km/s. Un vrai vaisseau dispose de quelques kilomètres par seconde. Les orbites, les marées, la chaleur de l’air et la relativité sont calculées.</p></g-note>
+
+<h3 id="ce-qui-limite">Ce qui limite vraiment un vol</h3>
+<ul>
+<li><b>Le temps de poussée.</b> Gagner 100 m/s prend 45 secondes. Partir vers la Lune en demande plus de vingt minutes. Il faut commencer tôt et viser juste.</li>
+<li><b>L’air.</b> Il n’y a pas de marge : sous 110 km au-dessus de la Terre, le vaisseau est presque perdu.</li>
+<li><b>La taille.</b> L’anneau passe à trente mètres de l’axe. Près d’un autre vaisseau, regardez-le autant que le port.</li>
+<li><b>La rotation.</b> Un anneau qui tourne donne un poids à l’équipage, mais complique tout amarrage. Au-delà de sept tours par minute, le jeu prévient que la structure sort de son confort.</li>
+</ul>
+</section>
+
+<section id="premier-vol" court="Premier vol">
+<h2>Premier vol : un tour d’anneau, une orbite plus haute, un amarrage</h2>
+<p class="chapo">Comptez une quinzaine de minutes. Vous partez en orbite, à 800 km au-dessus de la Terre, avec le Ranger amarré à l’avant. Vous donnez une pesanteur au vaisseau, vous montez à 1 000 km, puis vous lâchez le Ranger et vous le reprenez. Rien ne peut tomber : si vous vous perdez, lâchez tout, et l’orbite continue.</p>
+
+<g-etapes>
+<li><h4>Choisir le départ</h4><p>À l’écran-titre, ouvrez <b>En vaisseau</b>, puis l’onglet <b>Endurance</b>. Dans les scènes, prenez <b>L’Endurance à 800 km</b>.</p><voir>La Terre, l’anneau, le Ranger au moyeu. En haut à gauche, un panneau <b>ENDURANCE</b>.</voir></li>
+<li><h4>Prendre l’aide qu’il faut</h4><p>Tenez <k do="target">Tab</k> : la roue s’ouvre. Visez <b>Vaisseau</b>, puis <b>Assistance</b>, puis <b>Assisté</b>. Le vaisseau annulera ses rotations dès que vous lâchez les commandes.</p></li>
+<li><h4>Se placer dehors</h4><p><k do="mount">KeyV</k> passe à la vue suivante. Prenez <b>Poursuite</b> : elle montre tous les instruments. Glissez la souris pour tourner la vue.</p></li>
+<li><h4>Sentir l’inertie</h4><p>Tenez <k do="held:yawRight">KeyD</k> pendant une seconde, puis lâchez.</p><voir>Le nez part après un court retard et file à près de vingt degrés par seconde. Une fois la touche lâchée, le vaisseau met un moment à s’arrêter.</voir></li>
+<li><h4>Pointer le sens de la marche</h4><p>Appuyez sur <k do="hold:prograde">Digit1</k>.</p><voir>Le vaisseau tourne seul et s’arrête, le nez sur le cercle jaune de la boule, en moins de dix secondes.</voir></li>
+<li><h4>Donner une pesanteur</h4><p>Appuyez cinq fois sur <k do="spaceSystem:ringUp">S-BracketRight</k>.</p><voir>Le panneau écrit <b>ANNEAU</b>, la vitesse atteinte et la vitesse demandée. Cinquante secondes plus tard, cinq tours par minute et 0,84 g dans les modules. Le Ranger tourne avec vous.</voir></li>
+<li><h4>Arrêter l’anneau</h4><p>Appuyez cinq fois sur <k do="spaceSystem:ringDown">S-BracketLeft</k>. Tourner ne gêne pas une poussée dans l’axe, mais vos premières manœuvres seront plus lisibles à l’arrêt.</p></li>
+<li><h4>Demander une orbite plus haute</h4><p>Appuyez sur <k do="map">'m</k> : la carte s’ouvre, avec la tablette. Dans <b>Ordinateur</b>, onglet <b>ORBITE</b>, cherchez <b>Transfert de Hohmann</b>. Réglez l’altitude sur 1 000 km et cliquez sur <b>PLANIFIER</b>.</p><voir>Une carte de résultat : deux poussées d’environ 51 m/s, à une cinquantaine de minutes l’une de l’autre.</voir></li>
+<li><h4>Laisser voler le plan</h4><p>Cliquez sur <b>EXÉCUTER</b>, puis refermez la carte. L’autopilote accélère le temps, pointe le nez, pousse une vingtaine de secondes, attend, recommence.</p><voir>Le HUD annonce la poussée et compte à rebours. À la fin, <b>AP</b> et <b>PE</b> sont tous deux proches de 1 000 km.</voir></li>
+<li><h4>Laisser partir le Ranger</h4><p>Appuyez sur <k do="spaceSystem:keep">S-Digit8</k>. Le port le lâche, l’Endurance recule de trente mètres et s’arrête à côté.</p><voir><b>Désamarré</b>, puis <b>Maintien à poste</b> et le nom du Ranger.</voir></li>
+<li><h4>Le reprendre</h4><p>Prenez le Ranger pour cible avec <k do="target">Tab</k>, en appuis brefs, puis appuyez sur <k do="auto:dock">KeyB</k>. Regardez la carte du hub : distance, vitesse, écart.</p><voir><b>Amarré</b>, une minute et demie plus tard, à moins de dix centimètres par seconde.</voir></li>
+<li><h4>Tout couper</h4><p>Appuyez sur <k do="stopFlight">Backspace</k> : le vaisseau est à vous, moteur éteint. Il tourne autour de la Terre et ne demande plus rien.</p></li>
+</g-etapes>
+
+<g-note type="astuce" titre="Et maintenant ?"><p>Refaites la montée à la main avec le chapitre « Comprendre l’orbite », puis l’amarrage à la main avec le chapitre « Vaisseau-mère ».</p></g-note>
+</section>
+
+<section id="monter-a-bord" court="Monter à bord">
+<h2>Prendre l’Endurance</h2>
+<p class="chapo">On prend l’Endurance là où elle est, ou on la place où l’on veut. Aucun sol ne lui est ouvert ; tous les ciels le sont.</p>
+
+<h3 id="titre-vaisseau">Depuis l’écran-titre</h3>
+<g-planche src="img/endurance/hangar.avif" alt="L’écran En vaisseau, onglet Endurance : la fiche, les destinations et les scènes" legende="L’écran « En vaisseau », onglet Endurance.">
+<p-t at="31.500,12.900" nom="Les onglets">Un par vaisseau.</p-t>
+<p-t at="28.500,23" nom="La fiche">Sa masse, sa poussée comparée à celle du Ranger, ce qu’elle peut faire.</p-t>
+<p-t at="21.500,34" nom="Les destinations">Les orbites où la placer.</p-t>
+<p-t at="24,45.500" nom="Un lieu fermé">Grisé : l’Endurance ne se pose pas.</p-t>
+<p-t at="27.500,84" nom="Les scènes">Des situations prêtes, avec d’autres vaisseaux autour.</p-t>
+</g-planche>
+<table>
+<thead><tr><th>Destination</th><th>Où vous êtes</th><th>Bon pour</th></tr></thead>
+<tbody>
+<tr><td>Orbite basse terrestre</td><td>400 km au-dessus de la Terre</td><td>Apprendre, rejoindre l’ISS</td></tr>
+<tr><td>Orbite lunaire</td><td>100 km au-dessus de la Lune</td><td>Servir de base au Lander</td></tr>
+<tr><td>Orbite martienne</td><td>300 km au-dessus de Mars</td><td>Une planète à visiter en Ranger</td></tr>
+<tr><td>Près de Saturne</td><td>150 000 km de la planète</td><td>Les anneaux, les lunes, le chemin du trou de ver</td></tr>
+<tr><td>Le trou de ver</td><td>Devant la bouche, de notre côté</td><td>Traverser tout de suite</td></tr>
+<tr><td>Du côté de Gargantua</td><td>De l’autre côté</td><td>Le trou noir sans le voyage</td></tr>
+</tbody>
+</table>
+<p>Les lieux posés sont grisés, avec la raison : « L’Endurance ne se pose jamais — aucun sol ne lui est ouvert ».</p>
+<p>Deux scènes la mettent en valeur. <b>L’Endurance à 800 km</b> vous donne la flotte entière : le Ranger amarré à l’avant, le Lander plus bas et loin devant, la station spatiale dans le même plan d’orbite. <b>L’Endurance devant Gargantua</b> est un plan de cinéma : on la regarde, on ne la pilote pas.</p>
+
+<h3 id="en-jeu">Depuis une partie</h3>
+<ul>
+<li><b>Les crochets.</b> <k do="vessel:-1">BracketLeft</k> et <k do="vessel:1">BracketRight</k> passent d’un vaisseau à l’autre. Celui que vous quittez garde son orbite et sa rotation, ou reste amarré.</li>
+<li><b>La roue.</b> Tenez <k do="target">Tab</k>, secteur <b>Flotte</b> : tous les vaisseaux y sont, le vôtre allumé.</li>
+<li><b>Le menu de l’engin.</b> Dans la barre du haut, le nom du vaisseau ouvre la même liste. Elle dit qui est amarré à qui.</li>
+<li><b>Placer.</b> Roue, secteur <b>Navigation</b>, <b>Placer</b>. <b>En orbite</b> demande un astre et une hauteur, <b>Auprès</b> un engin et une distance, <b>Trou de ver</b> un côté. <b>Au sol</b> lui est refusé.</li>
+<li><b>TARS.</b> Avec une clé : <k do="tars">F6</k>, puis « prends l’Endurance ».</li>
+</ul>
+<p>L’Atlas <k do="atlas">F8</k> montre les astres et vous y emmène en caméra ou en vaisseau. La fenêtre « Préparer un vol », avec son carburant, ses charges et sa météo, est réservée aux avions.</p>
+
+<h3 id="depart-reglages">Régler la partie avant de partir</h3>
+<p>Dans <b>Réglages</b>, <b>Jeu</b>, les groupes <b>Engins spatiaux</b> et <b>Ranger</b> valent pour tous les vaisseaux.</p>
+<table>
+<thead><tr><th>Réglage</th><th>Ce qu’il change</th><th>Conseil</th></tr></thead>
+<tbody>
+<tr><td>Assistance</td><td>Manuel, Réaliste, Assisté, Débutant : ce que le vaisseau corrige seul</td><td>Assisté pour vos premières heures</td></tr>
+<tr><td>Protections automatiques</td><td>Freiner devant un vaisseau qu’on approche trop vite</td><td>Allumé</td></tr>
+<tr><td>Consommables</td><td>L’électricité, l’oxygène et l’air se vident</td><td>Allumé : elle a de grandes réserves</td></tr>
+<tr><td>Pannes</td><td>Aucune, rares, réalistes, difficiles</td><td>Aucune, puis réalistes une fois les listes connues</td></tr>
+<tr><td>Ergols infinis</td><td>La jauge ne baisse plus</td><td>Inutile avec elle : la jauge bouge à peine</td></tr>
+<tr><td>Moteur du Ranger</td><td><b>Équipage</b> : 0,24 g pour l’Endurance. <b>Cinéma</b> : une poussée immense, sans charge ressentie</td><td>Équipage. Cinéma pour voyager autour de Gargantua</td></tr>
+</tbody>
+</table>
+<p>Le dernier réglage porte le nom du Ranger, mais il commande tous les vaisseaux. Le chapitre sur Gargantua dit quand le changer. La ligne <b>Moteur Équipage</b> règle sa puissance, 2 g d’origine pour le Ranger ; l’Endurance en reçoit toujours 12 %.</p>
+<p>La date et l’heure se changent depuis la barre du haut. Elles décident de l’éclairage, de la place des planètes, et donc du prix d’un voyage. La météo ne la concerne pas.</p>
+</section>
+
+<section id="cockpit" court="Le poste">
+<h2>Le poste de pilotage</h2>
+<p class="chapo">Le poste se trouve dans le moyeu, sur l’axe. Quand l’anneau tourne, vous tournez sur vous-même et le ciel défile en rond devant vous. Le jeu y installe la cabine du Ranger : même tableau, mêmes écrans, mêmes boutons. Quelques commandes ne servent donc pas à l’Endurance.</p>
+
+<g-planche src="img/endurance/cockpit.avif" alt="Le poste de pilotage de l’Endurance en orbite, vu du siège de gauche" legende="Le poste, vu du siège avant gauche. Les inscriptions sont en anglais.">
+<p-t at="48,10" nom="Les hublots">La vue vers l’avant, dans l’axe du moyeu.</p-t>
+<p-t at="13.300,54" nom="Le panneau A">GEAR, FLAPS, SPD BRK : train, volets, aérofrein. Sans effet ici.</p-t>
+<p-t at="36,54" nom="Le panneau B">L’éclairage de la cabine et les feux.</p-t>
+<p-t at="50.500,51" nom="L’écran d’attitude">La page PFD, devant vous.</p-t>
+<p-t at="61,55" nom="L’écran voisin">Ici, la page NAV : la cible et sa distance.</p-t>
+<p-t at="78.500,50" nom="Le panneau C">Les autopilotes et les maintiens. Le SAS y est allumé, en vert.</p-t>
+<p-t at="56,80" nom="Le manche">Il suit vos commandes.</p-t>
+</g-planche>
+
+<h3 id="regarder">Regarder, viser, cliquer</h3>
+<table>
+<thead><tr><th>Geste</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td>Glisser avec le bouton droit, ou avec Maj</td><td>Tourne la tête, même au-dessus d’une commande</td></tr>
+<tr><td>Survoler une commande</td><td>Elle s’éclaire ; une bulle donne son nom, son état et sa touche</td></tr>
+<tr><td>Cliquer</td><td>Bascule l’interrupteur, enfonce le bouton, choisit un onglet d’écran</td></tr>
+<tr><td>Molette</td><td>Tourne un bouton, avance un levier d’un cran</td></tr>
+<tr><td>Cliquer dans le ciel</td><td>Prend l’astre ou le vaisseau visé pour cible</td></tr>
+<tr><td><k do="resetShipView">S-KeyR</k></td><td>Regard droit devant</td></tr>
+</tbody>
+</table>
+<p>La vue <b>Cabine</b> détache votre tête du siège : les touches de vol la déplacent, et le vaisseau continue seul. Revenez à la vue <b>Cockpit</b> avec <k do="mount">KeyV</k> pour reprendre les commandes.</p>
+
+<h3 id="panneau-droit">Le panneau des autopilotes</h3>
+<g-planche src="img/endurance/panneau-autopilotes.avif" alt="Le panneau C : les boutons lumineux des autopilotes et des maintiens" legende="Le panneau C. Un bouton reste allumé tant que son mode vole." cote>
+<p-t at="17.500,28" nom="TKOFF · CIRC · APPR">Décoller (refusé), arrondir l’orbite, approcher la cible.</p-t>
+<p-t at="21,44" nom="PRO · RETRO · TGT">Nez dans le sens de la marche, à l’opposé, vers la cible.</p-t>
+<p-t at="26,59" nom="ASSIST · ENTRY · LAND">Le mode assisté. Rentrée et atterrissage sont refusés.</p-t>
+<p-t at="29,75" nom="SAS · CHRONO · AP OFF">Stabilisation, chronomètre, tout couper.</p-t>
+<p-t at="41,90" nom="RCS TRANS · MASTER">Les petits propulseurs en translation ; l’alarme principale, à cliquer pour l’acquitter.</p-t>
+</g-planche>
+
+<h3 id="ecrans">Les écrans et leurs pages</h3>
+<g-planche src="img/endurance/ecrans-pres.avif" alt="Les écrans du tableau de bord de l’Endurance vus de près" legende="Le panneau B et deux écrans, de près. Chaque écran peut montrer n’importe quelle page.">
+<p-t at="16.700,35" nom="CABIN">L’éclairage de la cabine. À droite, NIGHT le passe au rouge.</p-t>
+<p-t at="23,68" nom="NAV, STROBE, LAND LT">Les feux extérieurs du Ranger. Rien ici.</p-t>
+<p-t at="51.400,38" nom="PFD">L’horizon. Bleu : le ciel. Dessous, l’inclinaison du nez et le roulis. Anneau lancé, l’image tourne.</p-t>
+<p-t at="45,78" nom="SPD et ALT">La vitesse et l’altitude.</p-t>
+<p-t at="72,8" nom="NAV">La page de la cible, ici la Terre.</p-t>
+<p-t at="63.300,22" nom="RANGE RATE">La vitesse à laquelle la distance change.</p-t>
+<p-t at="63.300,50" nom="SOI">L’astre qui domine, et l’étendue de son influence.</p-t>
+</g-planche>
+<p>Passez la souris sur un écran : ses onglets apparaissent. Un clic choisit une page et la garde. Un second clic sur la même page rend l’écran à son choix automatique.</p>
+<table>
+<thead><tr><th>Page</th><th>Ce que vous y lisez</th><th>Elle sert surtout à</th></tr></thead>
+<tbody>
+<tr><td>PFD</td><td>L’attitude, la vitesse, la hauteur</td><td>Savoir où est le haut</td></tr>
+<tr><td>ORB</td><td>L’orbite et ses chiffres. Près de Gargantua : le temps ralenti et les rayons à ne pas passer</td><td>Surveiller une poussée</td></tr>
+<tr><td>NAV</td><td>La cible, sa distance, le rapprochement</td><td>Un rendez-vous</td></tr>
+<tr><td>SYS</td><td>Moteur, ergols, autopilote ; quatre boutons : SAS, RCS TR, PRO, RETRO</td><td>Tout le temps</td></tr>
+<tr><td>DCK</td><td>Le port en face : distance, écart, angle, vitesse</td><td>S’amarrer</td></tr>
+<tr><td>PLN</td><td>La prochaine poussée en grand et le graphique de l’autopilote</td><td>Un voyage</td></tr>
+<tr><td>CLK</td><td>La date, votre horloge, l’accélération du temps, l’écart avec la Terre, le chronomètre</td><td>Gargantua</td></tr>
+<tr><td>LOG</td><td>Les messages du vol</td><td>Relire ce qu’un autopilote a dit</td></tr>
+<tr><td>CKL</td><td>La liste de la panne en cours ; sinon les listes normales</td><td>Une urgence</td></tr>
+<tr><td>ECS</td><td>Batterie, oxygène, épurateurs, équipage</td><td>Un long séjour</td></tr>
+<tr><td>APP, LDG</td><td>Une piste, un atterrissage</td><td>Rien à bord de l’Endurance</td></tr>
+<tr><td>OBC</td><td>Un petit ordinateur Linux de bord</td><td>Programmer, si cela vous amuse</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="hud" court="Le HUD">
+<h2>Lire le HUD</h2>
+<p class="chapo">Le <g-mot def="Head-up display : les instruments dessinés par-dessus la vue.">HUD</g-mot> complet s’affiche dans les vues <b>Poursuite</b> et <b>Dorsale</b>. Dans le poste, les écrans le remplacent. Il répond à quatre questions : où va mon orbite, où pointe mon nez, qui vole, et que fait mon anneau.</p>
+
+<g-planche src="img/endurance/hud-espace.avif" alt="Le HUD Espace de l’Endurance en orbite, l’anneau en rotation, le Ranger amarré" legende="L’Endurance à 800 km, anneau en rotation, Ranger amarré à l’avant.">
+<p-t at="5,27" nom="Le panneau ENDURANCE">L’anneau, les deux ports du moyeu et leur occupant, la masse de l’ensemble, les ergols de chaque vaisseau.</p-t>
+<p-t at="41.200,20.500" nom="L’anneau">Sa rotation, celle que vous demandez, la pesanteur dans les modules.</p-t>
+<p-t at="57.500,13" nom="La carte AMARRÉ">Qui est au port, et le bouton pour le lâcher.</p-t>
+<p-t at="83,10" nom="L’état">L’assemblage et sa masse, l’astre, l’altitude, la vitesse, l’orbite en résumé.</p-t>
+<p-t at="13,10" nom="La cible">Sa direction, sa distance, et si elle se rapproche.</p-t>
+<p-t at="4,54" nom="La vitesse">Par rapport à l’astre. Dessous, en fraction de celle de la lumière.</p-t>
+<p-t at="96.500,54" nom="L’altitude">Les repères Pe et Ap montrent où elle va monter et descendre.</p-t>
+<p-t at="68.200,41" nom="L’orbite en chiffres">AP, PE, le temps pour y arriver, l’inclinaison, la cible.</p-t>
+<p-t at="7.800,91" nom="L’orbite dessinée">Votre place sur le tour, le point haut, le point bas.</p-t>
+<p-t at="71.800,67" nom="Le radar de rendez-vous">Vous au centre, l’avant vers le haut. Il montre le Lander et la navette spatiale.</p-t>
+<p-t at="50,88.500" nom="La boule">La sphère d’attitude et ses marqueurs. Le repère fixe du centre est votre nez.</p-t>
+<p-t at="43.500,83" nom="ATTITUDE">Neuf boutons, un par maintien.</p-t>
+<p-t at="57,83" nom="PILOTE AUTO">Le SAS et l’alignement, ici allumés, puis les autopilotes.</p-t>
+<p-t at="58,98" nom="Gaz et ergols">La poussée, celle que donne le plein gaz, le réservoir, le Δv qui reste.</p-t>
+</g-planche>
+
+<h3 id="panneau-anneau">Le panneau ENDURANCE</h3>
+<p>Deux affichages n’existent que pour elle. En haut, au centre : <b>ANNEAU 4.4 TR/MIN → 5 · 0.66 G</b>. Lisez trois morceaux : la rotation présente, la rotation demandée, la pesanteur que ressent l’équipage dans les modules. Le texte passe à l’ambre au-delà de sept tours par minute.</p>
+<p>À gauche, le panneau <b>ENDURANCE</b> répète la rotation. <b>MOYEU, AVANT</b> et <b>MOYEU, ARRIÈRE</b> nomment le vaisseau qui occupe chaque port, ou écrivent <b>libre</b>. Viennent la masse de l’ensemble, puis un pourcentage par vaisseau : ce qu’il reste dans son réservoir. Regardez-le avant de laisser partir une navette.</p>
+
+<g-rang>
+<g-zoom src="img/endurance/hud-espace.avif" at="6,21,15.500,12.500" alt="Le panneau ENDURANCE de près : anneau, moyeu avant, moyeu arrière, masse, ergols">Le panneau ENDURANCE. Le port arrière est libre.</g-zoom>
+<g-zoom src="img/endurance/hud-espace.avif" at="41.500,11.500,17,11" alt="La carte AMARRÉ et la ligne de l’anneau">Le visiteur, et l’anneau en train de monter vers cinq tours par minute.</g-zoom>
+<g-zoom src="img/endurance/hud-espace.avif" at="83.500,4.600,16,20.600" alt="La carte d’état : en orbite autour de la Terre, 800 km, 7 451 m/s">L’état : l’assemblage, l’altitude, la vitesse, l’orbite.</g-zoom>
+</g-rang>
+
+<h3 id="orbite-hud">Les chiffres de l’orbite</h3>
+<table>
+<thead><tr><th>Symbole</th><th>Sens</th><th>Ce qu’il faut en retenir</th></tr></thead>
+<tbody>
+<tr><td>AP</td><td><g-mot def="Le point le plus haut de l’orbite, où l’on va le moins vite.">Apoapside</g-mot></td><td>Il monte quand vous poussez vers l’avant</td></tr>
+<tr><td>PE</td><td><g-mot def="Le point le plus bas de l’orbite, où l’on va le plus vite.">Périapside</g-mot></td><td>Autour de la Terre, gardez-le au-dessus de 200 km</td></tr>
+<tr><td>INC</td><td>L’inclinaison sur l’équateur</td><td>Deux vaisseaux doivent partager le même plan pour se rejoindre</td></tr>
+<tr><td>e</td><td><g-mot def="La forme de l’orbite : 0 pour un cercle, entre 0 et 1 pour une ellipse, 1 et plus pour une trajectoire qui ne revient pas.">Excentricité</g-mot></td><td>0 : un cercle. 1 : vous partez</td></tr>
+<tr><td>P</td><td>La période, durée d’un tour</td><td>101 minutes à 800 km</td></tr>
+<tr><td>TGT</td><td>La cible, sa distance, son rapprochement</td><td>Un signe moins : la distance diminue</td></tr>
+<tr><td>Δv</td><td>La vitesse que le réservoir peut encore donner</td><td>Plein, il s’écrit en fraction de la vitesse de la lumière</td></tr>
+</tbody>
+</table>
+
+<h3 id="marqueurs">Les marqueurs de la boule</h3>
+<table>
+<thead><tr><th>Marqueur</th><th>Dessin</th><th>Touche</th></tr></thead>
+<tbody>
+<tr><td><b>Prograde</b> : le sens de la marche</td><td>Cercle jaune à trois branches</td><td><k do="hold:prograde">Digit1</k></td></tr>
+<tr><td><b>Rétrograde</b> : l’arrière</td><td>Cercle jaune barré</td><td><k do="hold:retrograde">Digit2</k></td></tr>
+<tr><td><b>Radial extérieur</b>, <b>intérieur</b> : loin de l’astre, vers lui</td><td>Cyan</td><td><k do="hold:radialOut">Digit3</k> <k do="hold:radialIn">Digit4</k></td></tr>
+<tr><td><b>Normal</b>, <b>anti-normal</b> : perpendiculaires à l’orbite</td><td>Triangles magenta</td><td><k do="hold:normal">Digit5</k> <k do="hold:antinormal">Digit6</k></td></tr>
+<tr><td><b>Cible</b></td><td>Cercle orange à quatre branches</td><td><k do="hold:target">Digit7</k></td></tr>
+<tr><td><b>Nœud</b> : la prochaine poussée prévue</td><td>Losange bleu</td><td>Bouton de l’anneau</td></tr>
+</tbody>
+</table>
+
+<h3 id="hub">Le hub et ses cartes</h3>
+<p>Le hub est le bas de l’écran : la boule, ses deux rangées de boutons et, dès qu’un autopilote vole, une <b>carte</b>. Cette carte dit la phase en cours, les chiffres qui comptent, ce que la manœuvre va donner, et qui règle le temps. Elle porte un petit graphique ; un clic l’agrandit.</p>
+<table>
+<thead><tr><th>Graphique</th><th>Il montre</th><th>Tout va bien si</th></tr></thead>
+<tbody>
+<tr><td>Poussée</td><td>La vitesse qui reste à donner, en fonction du temps</td><td>La poussée est à cheval sur l’heure prévue</td></tr>
+<tr><td>Approche</td><td>La vitesse de rapprochement et la distance</td><td>Vous pouvez encore freiner avant la cible</td></tr>
+<tr><td>Amarrage</td><td>La même chose, dans les derniers mètres</td><td>Votre point suit le profil dessiné</td></tr>
+</tbody>
+</table>
+<p>Le bouton <b>AUTO</b> ou <b>ASSISTÉ</b> de la carte change de pilote : la machine, ou vous avec un repère à suivre. <k do="assist">S-F4</k> fait la même chose. Le bouton de l’accélération du temps rend ce réglage à l’autopilote ou à vous.</p>
+
+<h3 id="styles-hud">Alléger ou changer le HUD</h3>
+<p><k do="hudDensity">Backquote</k> passe du HUD complet au minimal, puis à la vue épurée. <k do="hudKind">S-Backquote</k> impose un HUD : automatique, <b>Atmosphère</b>, <b>Espace</b>, <b>Approche</b>. Pour l’Endurance, restez en automatique ou en Espace. <k do="toggleUi">S-KeyH</k> cache toute l’interface.</p>
+
+<h3 id="alertes">Les alertes</h3>
+<p>Une alerte s’écrit en haut du champ, ambre puis rouge. Cliquez dessus : le jeu dit pourquoi elle est là et quoi faire. <k do="ack">Enter</k> éteint le voyant et le son, pas la cause.</p>
+<table>
+<thead><tr><th>Alerte</th><th>Sens</th><th>Réaction</th></tr></thead>
+<tbody>
+<tr><td>TRAJECTOIRE DE COLLISION</td><td>L’orbite touche l’astre</td><td>Remontez PE : prograde au point le plus haut</td></tr>
+<tr><td>COQUE… K</td><td>L’air chauffe la coque</td><td>Prograde, plein gaz, tout de suite</td></tr>
+<tr><td>RAPPROCHEMENT… LIMITE…</td><td>Trop vite près d’un vaisseau</td><td>Freinez aux petits propulseurs</td></tr>
+<tr><td>Voyant MASTER</td><td>Une panne ou un consommable bas</td><td>Acquittez, puis lisez la page des systèmes</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="touches" court="Touches">
+<h2>Toutes les commandes</h2>
+<p class="chapo">La main gauche tourne le vaisseau, la droite le déplace, les chiffres le pointent. Les touches se prennent par leur place : l’étiquette change avec votre clavier, pas le geste. Choisissez votre disposition en haut de cette page.</p>
+
+<g-clavier id="clavier-vol" titre="Piloter l’Endurance">
+<t k="KeyW KeyS" do="held:pitchDown held:pitchUp" c="vol" tenu>Baisser le nez, lever le nez.</t>
+<t k="KeyA KeyD" do="held:yawLeft held:yawRight" c="vol" tenu>Tourner le nez à gauche, à droite.</t>
+<t k="KeyQ KeyE" do="held:rollLeft held:rollRight" c="vol" tenu>Rouler. Sans effet durable tant que l’anneau est commandé.</t>
+<t k="CapsLock" do="precision" c="vol">Commandes fines, plus douces.</t>
+<t k="KeyT" do="sas" c="vol">SAS : arrête les rotations et tient l’attitude.</t>
+<t k="KeyR" do="roll" c="vol">Alignement en roulis pendant un maintien.</t>
+<t k="S-KeyX" do="jetSystem:recover" c="vol">Récupérer : tout couper, arrêter la rotation, se remettre prograde.</t>
+<t k="KeyI KeyK" do="held:rcsDown held:rcsUp" c="moteur" tenu>Petits propulseurs : vers le bas, vers le haut.</t>
+<t k="KeyJ KeyL" do="held:rcsLeft held:rcsRight" c="moteur" tenu>Petits propulseurs : à gauche, à droite.</t>
+<t k="KeyH KeyN" do="held:rcsForward held:rcsBack" c="moteur" tenu>Petits propulseurs : en avant, en arrière.</t>
+<t k="S-Digit9" do="spaceSystem:rcsMode" c="moteur">Les touches de rotation deviennent des touches de translation, et inversement.</t>
+<t k="ShiftLeft AltLeft" do="held:throttleUp held:throttleDown" c="moteur" tenu>Plus de gaz, moins de gaz. La manette reste où vous la laissez.</t>
+<t k="ArrowUp ArrowDown" do="held:throttleUp held:throttleDown" c="moteur" tenu>La même chose, aux flèches.</t>
+<t k="KeyZ" do="throttleFull" c="moteur">Plein gaz.</t>
+<t k="KeyX" do="throttleCut" c="moteur">Moteur coupé.</t>
+<t k="S-BracketLeft S-BracketRight" do="spaceSystem:ringDown spaceSystem:ringUp" c="config">Anneau : un tour par minute de moins, de plus.</t>
+<t k="Digit1 Digit2" do="hold:prograde hold:retrograde" c="auto">Maintien prograde, rétrograde.</t>
+<t k="Digit3 Digit4" do="hold:radialOut hold:radialIn" c="auto">Maintien radial extérieur, intérieur.</t>
+<t k="Digit5 Digit6" do="hold:normal hold:antinormal" c="auto">Maintien normal, anti-normal.</t>
+<t k="Digit7" do="hold:target" c="auto">Maintien vers la cible.</t>
+<t k="Digit8" do="auto:hover" c="auto">Point fixe.</t>
+<t k="S-Digit8" do="spaceSystem:keep" c="auto">Maintien à poste. Amarré : désamarrer et reculer de 30 m.</t>
+<t k="Digit9" do="auto:circularize" c="auto">Circulariser l’orbite.</t>
+<t k="Digit0" do="auto:approach" c="auto">Approcher la cible et s’arrêter à côté.</t>
+<t k="S-Digit0" do="auto:orbit" c="auto">Se mettre en orbite autour de la cible.</t>
+<t k="KeyB" do="auto:dock" c="auto">S’amarrer ; au-delà de trois kilomètres, tout le rendez-vous.</t>
+<t k="S-F4" do="assist" c="auto">L’autopilote vole, ou il vous guide.</t>
+<t k="Backspace" do="stopFlight" c="auto">Tout couper : plan, maintien, autopilote.</t>
+<t k="KeyO" do="missions" c="nav">L’ordinateur de vol, onglet MISSION.</t>
+<t k="S-KeyO" do="route" c="nav">Le plan de mission.</t>
+<t k="'m" do="map" c="nav">La carte en trois dimensions et la tablette.</t>
+<t k="Tab" do="target" c="nav">Brève : cible suivante. Tenue : la roue.</t>
+<t k="S-KeyY" do="pathInView" c="nav">La trajectoire future dessinée dans la vue.</t>
+<t k="F8" do="atlas" c="nav">L’Atlas.</t>
+<t k="Enter" do="ack" c="systeme">Acquitter l’alarme.</t>
+<t k="S-KeyK" do="leaveShip" c="systeme">Amarré à un autre joueur : passer à son bord.</t>
+<t k="BracketLeft BracketRight" do="vessel:-1 vessel:1" c="systeme">Le vaisseau précédent, le suivant.</t>
+<t k="KeyV" do="mount" c="vue">Vue suivante ; avec Maj, la précédente.</t>
+<t k="S-KeyR" do="resetShipView" c="vue">Regard droit devant.</t>
+<t k="Backslash" do="cineShot" c="vue">La vue Réalisateur et son plan suivant.</t>
+<t k="Backquote" do="hudDensity" c="vue">Densité du HUD.</t>
+<t k="S-Backquote" do="hudKind" c="vue">Type de HUD.</t>
+<t k="S-KeyH" do="toggleUi" c="vue">Interface cachée, montrée.</t>
+<t k="Space" do="playPause" c="jeu">Le temps s’arrête, repart.</t>
+<t k="Comma Period" do="warp:-1 warp:1" c="jeu">Temps plus lent, plus rapide.</t>
+<t k="Slash" do="realTime" c="jeu">Temps réel.</t>
+<t k="F5 F9" do="quickSave quickLoad" c="jeu">Sauvegarde rapide, chargement rapide.</t>
+<t k="F6" do="tars" c="jeu">TARS : brève pour écrire, tenue pour parler.</t>
+<t k="Escape" do="pause" c="jeu">Fermer la fenêtre du dessus, puis le menu pause.</t>
+</g-clavier>
+
+<p>Les touches du train, des volets, du décollage, de l’atterrissage et de la rentrée existent dans le jeu, mais elles ne font rien ici, ou répondent par un refus.</p>
+<g-note type="attention" titre="Les crochets, avec et sans Maj"><p><k do="spaceSystem:ringUp">S-BracketRight</k> accélère l’anneau. <k do="vessel:1">BracketRight</k> seul vous fait changer de vaisseau. Si le décor change d’un coup, vous avez oublié Maj : l’autre crochet vous ramène, et l’Endurance n’a pas bougé de son orbite.</p></g-note>
+
+<h3 id="mode-rcs">Tourner ou se déplacer</h3>
+<p>Le <g-mot def="Reaction control system : les petits propulseurs répartis sur la coque.">RCS</g-mot> pousse le vaisseau sans le tourner. Les six touches de droite le font toujours. <k do="spaceSystem:rcsMode">S-Digit9</k> donne le même pouvoir à la main gauche :</p>
+<table>
+<thead><tr><th>Touche</th><th>En rotation</th><th>En translation</th></tr></thead>
+<tbody>
+<tr><td><k>KeyW</k> <k>KeyS</k></td><td>Baisser, lever le nez</td><td>Monter, descendre</td></tr>
+<tr><td><k>KeyA</k> <k>KeyD</k></td><td>Nez à gauche, à droite</td><td>Aller à gauche, à droite</td></tr>
+<tr><td><k>ShiftLeft</k> <k>AltLeft</k></td><td>Gaz plus, gaz moins</td><td>Avancer, reculer</td></tr>
+<tr><td><k>KeyQ</k> <k>KeyE</k></td><td>Rouler</td><td>Rouler</td></tr>
+</tbody>
+</table>
+
+<h3 id="roue">La roue</h3>
+<p>Tenez <k do="target">Tab</k> : onze secteurs s’ouvrent. Visez, relâchez. Un secteur qui en contient d’autres ouvre sa propre roue ; le centre ramène en arrière.</p>
+<g-rang>
+<g-fig src="img/endurance/roue.avif" alt="La roue de l’Endurance : onze secteurs">La roue de l’Endurance.</g-fig>
+<g-fig src="img/endurance/roue-systemes.avif" alt="La roue Systèmes : mode RCS, rotation, anneau plus et moins">Le secteur <b>Systèmes</b> porte les deux commandes de l’anneau.</g-fig>
+</g-rang>
+<table>
+<thead><tr><th>Secteur</th><th>Ce qu’il contient</th></tr></thead>
+<tbody>
+<tr><td>SAS</td><td>La stabilisation, marche ou arrêt</td></tr>
+<tr><td>Maintiens</td><td>Ceux des chiffres, <b>Dos à la cible</b>, <b>Nœud de manœuvre</b>, et <b>Manuel</b> pour lâcher</td></tr>
+<tr><td>Autopilotes</td><td>Circulariser, exécuter le nœud, transfert, approche, orbiter la cible, rendez-vous et amarrage, maintien à poste, stationnaire, coupé</td></tr>
+<tr><td>Ordinateur de vol</td><td>Ses onglets, le plan de mission, <b>Exécuter</b> quand un plan attend</td></tr>
+<tr><td>Systèmes</td><td>Mode RCS, page des systèmes, acquitter, stopper la rotation, <b>Anneau +</b>, <b>Anneau −</b></td></tr>
+<tr><td>Amarrage</td><td>Amarrer, maintien à poste. Amarré : désamarrer, faire le plein, désamarrer et tenir à 30 m, caméras de l’amarrage</td></tr>
+<tr><td>Flotte</td><td>Les vaisseaux à prendre. En salle, les ordres aux autres joueurs</td></tr>
+<tr><td>Navigation</td><td>Carte, placer, cible suivante</td></tr>
+<tr><td>École et défis</td><td>École de vol, missions, défis</td></tr>
+<tr><td>Caméra</td><td>Vue suivante, photo, replay, bande-annonce</td></tr>
+<tr><td>Vaisseau</td><td>L’assistance, le HUD, les commandes fines</td></tr>
+</tbody>
+</table>
+
+<h3 id="manette">À la manette</h3>
+<g-manette titre="L’Endurance à la manette">
+<b-t b="LS">Tangage et lacet. En translation : haut, bas, gauche, droite.</b-t>
+<b-t b="RS">Le regard. Roue ouverte : vise un secteur.</b-t>
+<b-t b="RT LT">Plus, moins de gaz. En translation : avant, arrière.</b-t>
+<b-t b="LB RB">Rouler à gauche, à droite.</b-t>
+<b-t b="L3">Petits propulseurs : rotation ou translation.</b-t>
+<b-t b="R3">Regard droit devant.</b-t>
+<b-t b="A">SAS. Roue ouverte : fait le secteur visé.</b-t>
+<b-t b="B">Brève : acquitter. Tenue : récupérer. Roue ouverte : retour.</b-t>
+<b-t b="X">Brève : s’amarrer. Tenue : maintien à poste.</b-t>
+<b-t b="Y">Brève : cible suivante. Tenue : la roue.</b-t>
+<b-t b="UP DOWN">Maintien prograde, rétrograde.</b-t>
+<b-t b="LEFT">Maintien vers la cible.</b-t>
+<b-t b="RIGHT">Radial extérieur, intérieur, normal, anti-normal, tour à tour.</b-t>
+<b-t b="VIEW">Brève : vue suivante. Tenue : la carte.</b-t>
+<b-t b="MENU">Brève : pause. Tenue : le plan de mission.</b-t>
+</g-manette>
+<p>Un appui devient « tenu » après quatre dixièmes de seconde. L’anneau n’a pas de bouton : passez par la roue, secteur <b>Systèmes</b>.</p>
+
+<h3 id="hotas-tactile">HOTAS et écran tactile</h3>
+<p>Avec un <g-mot def="Hands on throttle and stick : un manche et une manette des gaz séparés.">HOTAS</g-mot>, ouvrez l’écran <b>Manettes</b> et choisissez <b>Profil vaisseau 6 DDL</b> : le manche tourne le vaisseau, le mini-manche le déplace. Sur un écran tactile, la boule, ses boutons et les gaz se touchent directement. La roue donne le reste, l’anneau compris.</p>
+</section>
+
+<section id="piloter" court="Piloter">
+<h2>Piloter une grande masse</h2>
+<p class="chapo">L’Endurance obéit, mais en retard, et ne s’arrête jamais toute seule. Le bon pilote ne corrige pas : il prévoit, agit une fois, regarde ce que cela donne.</p>
+
+<h3 id="vide">Dans le vide, tourner et avancer sont deux choses</h3>
+<p>Aucun air ne ramène le nez dans le sens de la marche. Vous pouvez filer vers l’est en regardant le sud. Le nez ne sert qu’à diriger la poussée du moteur principal. Toute manœuvre se fait donc en trois temps : <b>tourner</b>, <b>pousser</b>, <b>couper</b>.</p>
+<g-schema alt="Trois temps d’une manœuvre : le vaisseau tourne, pousse, puis coupe ; la vitesse continue" legende="Le nez dirige la poussée, pas la trajectoire. Moteur coupé, la vitesse acquise reste.">
+<svg viewBox="0 0 900 300">
+<g transform="translate(150 140)"><ellipse class="tr" rx="16" ry="52" stroke-width="7"/><path class="tr" d="M-26 0h52" stroke-width="10"/><path class="tv" d="M18 -78A80 80 0 0 1 76 -26" stroke-width="3"/><path d="M80 -14l-13-11 16-6z" fill="var(--vif)"/></g>
+<text x="150" y="250" text-anchor="middle" font-size="18">1 · tourner</text><text class="g" x="150" y="276" text-anchor="middle" font-size="15">la route ne change pas</text>
+<g transform="translate(450 140)"><ellipse class="tr" rx="16" ry="52" stroke-width="7"/><path class="tr" d="M-26 0h52" stroke-width="10"/><path d="M-34 -9L-84 0L-34 9z" fill="var(--c-moteur)"/><path class="tv" d="M40 0h64" stroke-width="4"/><path d="M118 0l-16-8v16z" fill="var(--vif)"/></g>
+<text x="450" y="250" text-anchor="middle" font-size="18">2 · pousser</text><text class="g" x="450" y="276" text-anchor="middle" font-size="15">2,35 m/s de plus chaque seconde</text>
+<g transform="translate(730 140)"><ellipse class="tr" rx="16" ry="52" stroke-width="7"/><path class="tr" d="M-26 0h52" stroke-width="10"/><path class="tv" d="M40 0h84" stroke-width="4"/><path d="M138 0l-16-8v16z" fill="var(--vif)"/></g>
+<text x="740" y="250" text-anchor="middle" font-size="18">3 · couper</text><text class="g" x="740" y="276" text-anchor="middle" font-size="15">la vitesse acquise reste</text>
+</svg>
+</g-schema>
+
+<h3 id="inertie">Ce que veut dire neuf cents tonnes</h3>
+<table>
+<thead><tr><th>Vous faites</th><th>Il se passe</th></tr></thead>
+<tbody>
+<tr><td>Lacet à fond</td><td>18° par seconde après une seconde, puis 26° par seconde au plus</td></tr>
+<tr><td>Passer de prograde à rétrograde</td><td>Un demi-tour complet et l’arrêt en neuf secondes, par le maintien</td></tr>
+<tr><td>Plein gaz dix secondes, puis couper</td><td>19 m/s pendant la poussée, 3 m/s de plus après la coupure</td></tr>
+<tr><td>Petits propulseurs vers l’avant, dix secondes</td><td>1,8 m/s</td></tr>
+</tbody>
+</table>
+<p>Retenez la troisième ligne. Le moteur met une seconde et demie à suivre la manette, à la montée comme à la descente. Coupez donc un peu <b>avant</b> le chiffre voulu : 3 m/s avant si vous étiez à plein gaz. Pour les derniers mètres par seconde, baissez la manette à un dixième ou finissez aux petits propulseurs.</p>
+<p>Un vaisseau amarré ajoute sa masse. Avec le Ranger, l’ensemble pèse 940 tonnes et gagne 2,25 m/s par seconde au lieu de 2,35. Vous ne sentirez pas la différence à la main ; l’ordinateur, lui, en tient compte.</p>
+
+<h3 id="deux-moteurs">Le moteur et les petits propulseurs</h3>
+<table>
+<thead><tr><th></th><th>Moteur principal</th><th>Petits propulseurs</th></tr></thead>
+<tbody>
+<tr><td>Commande</td><td><k do="held:throttleUp">ShiftLeft</k> <k do="held:throttleDown">AltLeft</k> <k do="throttleFull">KeyZ</k> <k do="throttleCut">KeyX</k></td><td><k do="held:rcsForward">KeyH</k> <k do="held:rcsBack">KeyN</k> <k do="held:rcsLeft">KeyJ</k> <k do="held:rcsRight">KeyL</k> <k do="held:rcsDown">KeyI</k> <k do="held:rcsUp">KeyK</k></td></tr>
+<tr><td>Direction</td><td>Celle du nez</td><td>Six directions, sans tourner</td></tr>
+<tr><td>Force</td><td>0,24 g</td><td>Un douzième de cela</td></tr>
+<tr><td>Usage</td><td>Changer d’orbite</td><td>S’approcher, corriger, s’amarrer</td></tr>
+</tbody>
+</table>
+<g-note type="astuce"><p>Près d’un vaisseau, laissez le moteur principal éteint. Il est vingt fois trop brutal pour les derniers mètres, et il ne sait pas freiner sans un demi-tour.</p></g-note>
+
+<h3 id="sas-maintiens">Le SAS et les maintiens</h3>
+<p>Le <g-mot def="Stability augmentation system : le système qui amortit les rotations.">SAS</g-mot> arrête les rotations quand vous lâchez les commandes. <k do="sas">KeyT</k> l’allume ou l’éteint. Sans lui, la moindre impulsion fait tourner le vaisseau pour toujours.</p>
+<p>Un <b>maintien</b> fait davantage : il pointe le nez vers une direction et l’y garde pendant que l’orbite avance. <k do="hold:prograde">Digit1</k> à <k do="hold:target">Digit7</k> en donnent sept. L’anneau de boutons <b>ATTITUDE</b> ajoute <b>Dos à la cible</b>, pour freiner en arrivant, et <b>Nœud de manœuvre</b>, pour la prochaine poussée prévue. Toucher au manche rend la main ; <b>Manuel</b>, dans la roue, fait de même.</p>
+<p>Un maintien n’arrête pas l’anneau. Le vaisseau continue de tourner autour de son axe, et cet axe reste pointé.</p>
+
+<h3 id="assistance">Les quatre niveaux d’assistance</h3>
+<table>
+<thead><tr><th>Niveau</th><th>Ce que le vaisseau fait seul</th><th>Pour qui</th></tr></thead>
+<tbody>
+<tr><td>Manuel</td><td>Rien. Pas de SAS, pas de protection</td><td>Comprendre la physique nue</td></tr>
+<tr><td>Réaliste</td><td>Le SAS que vous allumez, les protections</td><td>Le réglage d’origine</td></tr>
+<tr><td>Assisté</td><td>Le SAS reste allumé ; à moins d’un kilomètre d’un vaisseau, la dérive s’annule quand vous lâchez</td><td>Vos premières heures, les amarrages</td></tr>
+<tr><td>Débutant</td><td>La même chose dès deux kilomètres, des rotations deux fois plus lentes, aucune panne</td><td>Une première fois, un enfant</td></tr>
+</tbody>
+</table>
+<p>Il se change en vol : roue, <b>Vaisseau</b>, <b>Assistance</b>.</p>
+
+<h3 id="recuperer">Récupérer</h3>
+<p><k do="jetSystem:recover">S-KeyX</k> est la sortie de secours. Il coupe le moteur, l’autopilote et le maintien, arrête la rotation, puis remet le nez dans le sens de la marche. Près d’un autre vaisseau, il annule plutôt la dérive. Il refuse à une station ou au port d’un autre joueur : l’assemblage y est déjà tenu.</p>
+<p><k do="stopFlight">Backspace</k> est différent : il rend la main tout de suite et n’arrête rien. Le vaisseau garde ses mouvements.</p>
+
+<h3 id="air">L’air, votre seul vrai danger près d’un astre</h3>
+<p>L’orbite la plus sûre est celle qui ne descend pas. Voici une chute réelle dans le jeu, depuis une orbite dont le point bas était à 50 km :</p>
+<g-schema alt="Trois hauteurs au-dessus de la Terre et la chaleur de la coque : 130 km, 110 km, 99 km, puis la perte à 98 km" legende="La chaleur de la coque, en part de sa limite. Trente-deux kilomètres séparent un léger échauffement de la perte.">
+<svg viewBox="0 0 900 330">
+<path d="M60 262H840V300H60z" fill="var(--c-vol)" opacity=".22"/><text x="450" y="288" text-anchor="middle" font-size="16">Atmosphère dense</text>
+<path class="tr" d="M60 262H840" stroke-width="2"/>
+<path class="tv" d="M90 60C300 90 520 150 760 250" stroke-width="4"/>
+<circle cx="170" cy="72" r="7" fill="var(--c-auto)"/><text x="170" y="48" text-anchor="middle" font-size="17">130 km</text><text class="g" x="170" y="104" text-anchor="middle" font-size="15">37 %</text>
+<circle cx="414" cy="129" r="7" fill="var(--c-moteur)"/><text x="430" y="104" text-anchor="middle" font-size="17">110 km</text><text class="g" x="404" y="164" text-anchor="middle" font-size="15">68 %</text>
+<circle cx="618" cy="195" r="7" fill="var(--c-combat)"/><text x="646" y="172" text-anchor="middle" font-size="17">99 km</text><text class="g" x="602" y="230" text-anchor="middle" font-size="15">94 %</text>
+<path d="M752 238l20 20m0-20l-20 20" stroke="var(--c-combat)" stroke-width="5"/><text class="v" x="790" y="236" font-size="17">98 km</text>
+</svg>
+</g-schema>
+<p>Si l’alerte de coque apparaît, une seule réponse : <k do="hold:prograde">Digit1</k>, puis <k do="throttleFull">KeyZ</k>. Autour de Mars, de Vénus ou d’une planète géante, la règle est la même à d’autres hauteurs. La Lune n’a pas d’air : vous pouvez l’approcher, sans la toucher.</p>
+</section>
+
+<section id="anneau-chapitre" court="L’anneau">
+<h2>L’anneau et la gravité artificielle</h2>
+<p class="chapo">En orbite, on flotte. Sur un voyage de deux ans, le corps ne le supporte pas : les os et les muscles fondent. L’Endurance tourne donc sur elle-même, et ses modules poussent l’équipage vers le centre. C’est cette poussée que l’on ressent comme un poids.</p>
+
+<g-schema alt="L’anneau vu de face, avec sa rotation, et un module où l’équipage est debout, la tête vers le moyeu" legende="Le sol des modules est du côté extérieur. La tête de chacun pointe vers le moyeu.">
+<svg viewBox="0 0 900 400">
+<circle class="tr" cx="270" cy="200" r="140" stroke-width="22" opacity=".5"/>
+<circle class="tr" cx="270" cy="200" r="24" stroke-width="8"/>
+<path class="tr" d="M294 200H398" stroke-width="12"/>
+<path class="tv" d="M330 36A174 174 0 0 1 432 138" stroke-width="4"/><path d="M438 154l-16-12 17-8z" fill="var(--vif)"/>
+<path d="M270 226V322" stroke="var(--vif)" stroke-width="3" stroke-dasharray="8 6"/><text x="286" y="284" font-size="18">30 m</text>
+<text class="v" x="452" y="98" font-size="18">rotation</text>
+<path class="tr" d="M600 300H840" stroke-width="12"/><path class="tr" d="M600 110H840" stroke-width="4" stroke-dasharray="8 8"/>
+<circle cx="720" cy="176" r="13" fill="var(--encre)"/><path d="M720 190V250M720 206L694 230M720 206L746 230M720 250L700 292M720 250L740 292" stroke="var(--encre)" stroke-width="7" fill="none"/>
+<path class="tv" d="M800 180V262" stroke-width="4"/><path d="M800 278l-8-17h16z" fill="var(--vif)"/><text class="v" x="816" y="226" font-size="17">poids</text>
+<text class="g" x="720" y="96" text-anchor="middle" font-size="16">vers le moyeu</text><text class="g" x="720" y="338" text-anchor="middle" font-size="16">sol, côté extérieur de l’anneau</text>
+</svg>
+</g-schema>
+
+<h3 id="regler-anneau">Le régler</h3>
+<p><k do="spaceSystem:ringUp">S-BracketRight</k> demande un tour par minute de plus, <k do="spaceSystem:ringDown">S-BracketLeft</k> un de moins, de 0 à 10. La roue <b>Systèmes</b> a les mêmes boutons. Le vaisseau accélère ensuite tout seul, lentement : environ dix secondes par tour par minute.</p>
+<table>
+<thead><tr><th>Tours par minute</th><th>Pesanteur dans les modules</th><th>Cela ressemble à</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0,03 g</td><td>Presque rien : les objets tombent très lentement</td></tr>
+<tr><td>2</td><td>0,13 g</td><td>Un peu moins que la Lune (0,17 g)</td></tr>
+<tr><td>3</td><td>0,30 g</td><td>Un peu moins que Mars (0,38 g)</td></tr>
+<tr><td>4</td><td>0,54 g</td><td>La moitié de la Terre</td></tr>
+<tr><td>5</td><td>0,84 g</td><td>Le meilleur choix pour un voyage</td></tr>
+<tr><td>5,5</td><td>1 g</td><td>La Terre. Le réglage se fait par tours entiers : on passe de 0,84 à 1,21 g</td></tr>
+<tr><td>6</td><td>1,21 g</td><td>Lourd</td></tr>
+<tr><td>7</td><td>1,64 g</td><td>Très lourd</td></tr>
+<tr><td>8</td><td>2,15 g</td><td>Le jeu prévient : « au-delà du confort de sa structure »</td></tr>
+<tr><td>10</td><td>3,36 g</td><td>Le maximum que l’on peut demander</td></tr>
+</tbody>
+</table>
+<p>Pourquoi un tour de plus change-t-il autant ? Parce que la pesanteur suit le <b>carré</b> de la rotation : deux fois plus vite, quatre fois plus lourd. Elle suit aussi la distance à l’axe. Au moyeu, là où vous pilotez, il n’y a presque rien.</p>
+<g-schema alt="Courbe de la pesanteur dans les modules selon la vitesse de rotation, de 0 à 8 tours par minute" legende="La pesanteur dans les modules. Le trait pointillé marque 1 g ; dans la bande, le jeu prévient que c’est trop.">
+<svg viewBox="0 0 900 380">
+<path d="M720 40H840V320H720z" fill="var(--c-combat)" opacity=".14"/><text class="g" x="780" y="300" text-anchor="middle" font-size="15">trop vite</text>
+<path class="tr" d="M90 40V320H840" stroke-width="2"/>
+<path class="tr" d="M90 205H840" stroke-width="2" stroke-dasharray="7 7"/><text class="g" x="80" y="210" text-anchor="end" font-size="16">1 g</text><text class="g" x="80" y="325" text-anchor="end" font-size="16">0</text><text class="g" x="80" y="95" text-anchor="end" font-size="16">2 g</text>
+<path class="tv" d="M90 320C190 319 230 311 270 304.600C330 294 370 279 450 258.500C500 243 530 227 540 223.500C590 203 610 189 630 181C670 162 700 144 720 131C760 104 790 84 810 73" stroke-width="4"/>
+<circle cx="540" cy="223.500" r="8" fill="var(--vif)"/><text class="v" x="556" y="250" font-size="17">5 tr/min : 0,84 g</text>
+<circle cx="360" cy="285" r="6" fill="var(--vif)"/><text x="350" y="268" text-anchor="end" font-size="16">3 tr/min : 0,30 g</text>
+<text class="g" x="180" y="346" text-anchor="middle" font-size="16">1</text><text class="g" x="270" y="346" text-anchor="middle" font-size="16">2</text><text class="g" x="360" y="346" text-anchor="middle" font-size="16">3</text><text class="g" x="450" y="346" text-anchor="middle" font-size="16">4</text><text class="g" x="540" y="346" text-anchor="middle" font-size="16">5</text><text class="g" x="630" y="346" text-anchor="middle" font-size="16">6</text><text class="g" x="720" y="346" text-anchor="middle" font-size="16">7</text><text class="g" x="810" y="346" text-anchor="middle" font-size="16">8</text>
+<text class="g" x="840" y="370" text-anchor="end" font-size="16">tours par minute</text>
+</svg>
+</g-schema>
+
+<h3 id="piloter-tournant">Piloter pendant que l’anneau tourne</h3>
+<ul>
+<li><b>Le vaisseau entier tourne</b>, moyeu, port, poste et Ranger compris. Il n’y a pas de partie fixe.</li>
+<li><b>La poussée reste possible.</b> L’axe de rotation est l’axe du moteur : les poussées du plan se font anneau en marche.</li>
+<li><b>Le roulis n’est plus à vous.</b> La commande de l’anneau tient la rotation. Ramenez-la à 0 pour retrouver le manche.</li>
+<li><b>Le tangage et le lacet deviennent lents à lire</b> depuis le poste, puisque l’horizon tourne. Passez en <b>Poursuite</b>, ou laissez un maintien pointer le nez.</li>
+<li><b>Un visiteur doit tourner avec vous.</b> À cinq tours par minute, un module file à 16 m/s. Arrêtez l’anneau avant un amarrage à la main.</li>
+</ul>
+<p>Pour l’arrêter, demandez 0 avec <k do="spaceSystem:ringDown">S-BracketLeft</k>, ou <k do="jetSystem:recover">S-KeyX</k>, plus radical. Le message <b>Anneau : arrêt de sa rotation</b> confirme.</p>
+<g-note type="reel"><p>Sur un vrai anneau de trente mètres, cinq tours par minute donneraient le mal de mer à une partie de l’équipage : la tête, plus près de l’axe, pèse moins que les pieds, et tout objet lancé dévie. Le jeu calcule la pesanteur, pas le malaise. Il ne simule pas non plus la vie dans les modules : aucune cabine de l’anneau ne se visite.</p></g-note>
+</section>
+
+<section id="orbites" court="Comprendre l’orbite">
+<h2>Comprendre l’orbite</h2>
+<p class="chapo">Ce chapitre tient en une phrase : une orbite est une chute qui manque le sol. Le reste en découle, et l’Endurance passe sa vie à cela.</p>
+
+<h3 id="tomber">Tomber à côté</h3>
+<p>À 800 km, la Terre vous attire presque autant qu’au sol. Si vous étiez immobile, vous tomberiez. Mais vous filez à 7,45 km/s de côté : pendant que vous tombez, le sol courbe se dérobe d’autant. Vous tombez sans arriver, un tour toutes les 101 minutes, moteur éteint.</p>
+<p>Deux conséquences surprennent toujours :</p>
+<ul>
+<li><b>Plus haut, on va moins vite.</b> 7,67 km/s à 400 km, 7,45 km/s à 800 km.</li>
+<li><b>Pousser en avant ne vous fait pas arriver plus tôt.</b> Cela vous fait monter, donc ralentir.</li>
+</ul>
+
+<h3 id="regle-or">La règle d’or : ça change en face</h3>
+<g-schema alt="À gauche, une poussée prograde soulève le côté opposé de l’orbite. À droite, un transfert de Hohmann en deux poussées" legende="À gauche, une poussée soulève le côté opposé. À droite, une seconde poussée, en haut, arrondit l’orbite.">
+<svg viewBox="0 0 900 400">
+<circle class="tr" cx="230" cy="215" r="88" stroke-width="2"/><circle cx="230" cy="215" r="44" fill="var(--c-vol)" opacity=".28"/><circle class="tr" cx="230" cy="215" r="44" stroke-width="2"/>
+<ellipse class="tv" cx="230" cy="180" rx="112" ry="123" stroke-width="3" stroke-dasharray="9 7"/>
+<circle cx="230" cy="303" r="7" fill="var(--vif)"/><path class="tv" d="M240 303h72" stroke-width="4"/><path d="M322 303l-16-8v16z" fill="var(--vif)"/>
+<text class="v" x="230" y="338" text-anchor="middle" font-size="17">Poussée prograde ici</text>
+<text x="230" y="42" text-anchor="middle" font-size="17">Ce côté monte</text>
+<circle class="tr" cx="660" cy="200" r="76" stroke-width="2"/><circle class="tr" cx="660" cy="200" r="152" stroke-width="2"/><circle cx="660" cy="200" r="36" fill="var(--c-vol)" opacity=".28"/><circle class="tr" cx="660" cy="200" r="36" stroke-width="2"/>
+<path class="tv" d="M660 276A107.500 114 0 0 0 660 48" stroke-width="3" stroke-dasharray="9 7"/>
+<circle cx="660" cy="276" r="7" fill="var(--vif)"/><circle cx="660" cy="48" r="7" fill="var(--vif)"/>
+<text class="v" x="650" y="302" text-anchor="end" font-size="17">1 · départ</text><text class="v" x="660" y="30" text-anchor="middle" font-size="17">2 · arrondir, une demi-orbite plus tard</text>
+<text class="g" x="660" y="384" text-anchor="middle" font-size="16">de 800 à 2 000 km : 282 puis 271 m/s</text>
+</svg>
+</g-schema>
+<p>L’endroit où vous poussez ne bouge pas : vous y repasserez au tour suivant. C’est le point opposé qui monte ou descend. Pour changer toute l’orbite, il faut donc deux poussées, une demi-orbite d’écart. C’est le <g-mot def="Le passage le moins cher entre deux orbites rondes : une demi-ellipse et deux poussées.">transfert de Hohmann</g-mot>.</p>
+<table>
+<thead><tr><th>Vous poussez</th><th>Effet</th><th>À quoi ça sert</th></tr></thead>
+<tbody>
+<tr><td>Prograde <k do="hold:prograde">Digit1</k></td><td>Le côté opposé monte</td><td>Monter, partir vers un autre astre</td></tr>
+<tr><td>Rétrograde <k do="hold:retrograde">Digit2</k></td><td>Le côté opposé descend</td><td>Descendre, se laisser capturer</td></tr>
+<tr><td>Normal, anti-normal <k do="hold:normal">Digit5</k> <k do="hold:antinormal">Digit6</k></td><td>L’orbite bascule</td><td>Changer de plan</td></tr>
+<tr><td>Radial <k do="hold:radialOut">Digit3</k> <k do="hold:radialIn">Digit4</k></td><td>L’ellipse se déplace</td><td>De petites corrections</td></tr>
+</tbody>
+</table>
+
+<h3 id="delta-v">Le Δv et le temps de poussée</h3>
+<p>Le <b>Δv</b> (« delta-v ») est le changement de vitesse d’une manœuvre. Pour la plupart des vaisseaux, c’est le prix en carburant. Pour l’Endurance, dont le réservoir est immense, c’est surtout une <b>durée</b>. Divisez par 2,35 et vous avez les secondes.</p>
+<table>
+<thead><tr><th>Manœuvre</th><th>Δv</th><th>Temps à plein gaz</th></tr></thead>
+<tbody>
+<tr><td>De 800 à 1 000 km</td><td>51 + 51 m/s</td><td>deux fois 22 s</td></tr>
+<tr><td>De 800 à 400 km</td><td>108 + 109 m/s</td><td>deux fois 46 s</td></tr>
+<tr><td>De 800 à 2 000 km</td><td>282 + 271 m/s</td><td>deux fois 2 min</td></tr>
+<tr><td>Basculer l’orbite de 10° à 800 km</td><td>1 300 m/s</td><td>plus de 9 min</td></tr>
+<tr><td>De 800 km à la Lune</td><td>3 107 m/s, puis 879 m/s à l’arrivée</td><td>23 min, puis 6 min 30</td></tr>
+</tbody>
+</table>
+<g-schema alt="Une poussée longue centrée sur son nœud : elle commence avant l’heure prévue et finit après" legende="Une poussée longue se partage de part et d’autre de l’heure prévue. L’autopilote le fait seul.">
+<svg viewBox="0 0 900 230">
+<path class="tr" d="M60 150H850" stroke-width="3"/>
+<path d="M300 92H620V150H300z" fill="var(--c-moteur)" opacity=".4"/>
+<path class="tv" d="M460 60V170" stroke-width="3"/><path d="M460 138l12 12-12 12-12-12z" fill="var(--vif)"/>
+<text class="v" x="460" y="44" text-anchor="middle" font-size="18">nœud : l’heure calculée</text>
+<text x="380" y="128" text-anchor="middle" font-size="16">moitié avant</text><text x="540" y="128" text-anchor="middle" font-size="16">moitié après</text>
+<text class="g" x="300" y="184" text-anchor="middle" font-size="16">allumage</text><text class="g" x="620" y="184" text-anchor="middle" font-size="16">coupure</text>
+<text class="g" x="170" y="184" text-anchor="middle" font-size="16">pointer le nez</text>
+</svg>
+</g-schema>
+<p>À la main, faites de même : pour une poussée de deux minutes, allumez une minute avant le point voulu. Si vous attendez d’y être, toute la poussée arrive en retard et l’orbite sort penchée.</p>
+
+<h3 id="plan">Changer de plan coûte cher</h3>
+<p>Basculer une orbite veut dire faire tourner une vitesse de plusieurs kilomètres par seconde. Dix degrés demandent plus de Δv que monter de mille kilomètres. Faites-le là où les deux plans se croisent, haut si possible, car on y va lentement. Ces croisements s’appellent les <b>nœuds</b> : AN en montant, DN en descendant.</p>
+
+<h3 id="rattraper">Rattraper quelqu’un : descendre pour aller plus vite</h3>
+<p>Votre cible est devant vous, sur la même orbite. Pousser vers elle vous ferait monter, ralentir, et la perdre. Il faut <b>freiner</b> : vous descendez, votre tour devient plus court, vous gagnez du terrain. Puis vous remontez au bon moment.</p>
+<g-schema alt="Une cible sur une orbite haute, l’Endurance sur une orbite plus basse qui la rattrape" legende="En bas, on tourne plus vite. Le rendez-vous se gagne par-dessous.">
+<svg viewBox="0 0 900 330">
+<path class="tr" d="M60 300A620 620 0 0 1 840 300" stroke-width="2"/>
+<path class="tv" d="M100 322A690 690 0 0 1 560 172C620 166 640 172 676 192" stroke-width="3" stroke-dasharray="9 7"/>
+<circle cx="696" cy="206" r="9" fill="var(--c-auto)"/><text x="712" y="190" font-size="18">Cible</text>
+<circle cx="228" cy="258" r="8" fill="var(--vif)"/><text class="v" x="240" y="286" font-size="18">Vous : plus bas, plus rapide</text>
+<text class="g" x="236" y="190" text-anchor="middle" font-size="16">1 · freiner</text>
+<text class="g" x="470" y="140" text-anchor="middle" font-size="16">2 · rattraper</text>
+<text class="g" x="660" y="250" text-anchor="middle" font-size="16">3 · égaliser</text>
+</svg>
+</g-schema>
+<p>Cette règle s’efface dans le dernier kilomètre : là, viser et pousser doucement suffit.</p>
+
+<h3 id="soi">Changer d’astre</h3>
+<p>Chaque astre domine autour de lui un volume d’espace, sa <b>sphère d’influence</b>. Le HUD et la carte changent de référence quand vous y entrez. Partir vers la Lune, c’est allonger son orbite jusqu’à ce volume, puis freiner au plus près d’elle pour y rester. Sans ce freinage, on passe et on repart : c’est un <b>survol</b>.</p>
+</section>
+
+<section id="automatismes" court="Automatismes">
+<h2>Tout ce qui pilote à votre place</h2>
+<p class="chapo">Un <b>maintien</b> tient le nez, vous gardez les gaz. Un <b>autopilote</b> fait la manœuvre entière. Une <b>protection</b> n’agit que si vous allez trop loin. <k do="stopFlight">Backspace</k> coupe les trois.</p>
+
+<h3 id="quel-automatisme">Quel automatisme pour quoi</h3>
+<table>
+<thead><tr><th>Je veux…</th><th>J’utilise</th><th>Il s’arrête quand</th></tr></thead>
+<tbody>
+<tr><td>Arrêter de tourner</td><td><k do="jetSystem:recover">S-KeyX</k> récupérer</td><td>Le vaisseau est stable</td></tr>
+<tr><td>Pousser droit</td><td>Un maintien, <k>Digit1</k> à <k>Digit7</k></td><td>Vous le lâchez</td></tr>
+<tr><td>Donner un poids à l’équipage</td><td><k do="spaceSystem:ringUp">S-BracketRight</k> l’anneau</td><td>Vous demandez 0</td></tr>
+<tr><td>Arrondir mon orbite</td><td><k do="auto:circularize">Digit9</k> circulariser</td><td>L’orbite est ronde</td></tr>
+<tr><td>Rejoindre une cible proche</td><td><k do="auto:approach">Digit0</k> approche</td><td>Vous êtes à côté, ou en orbite si c’est un astre</td></tr>
+<tr><td>Tourner autour d’elle</td><td><k do="auto:orbit">S-Digit0</k> orbiter</td><td>Vous le coupez</td></tr>
+<tr><td>Rester près d’un vaisseau</td><td><k do="spaceSystem:keep">S-Digit8</k> maintien à poste</td><td>Vous le coupez, ou au-delà de dix kilomètres</td></tr>
+<tr><td>M’amarrer</td><td><k do="auto:dock">KeyB</k> amarrage</td><td>Le port vous tient</td></tr>
+<tr><td>Rester au-dessus d’un point</td><td><k do="auto:hover">Digit8</k> point fixe</td><td>Vous le coupez</td></tr>
+<tr><td>Faire un voyage</td><td>Un plan, puis <b>EXÉCUTER</b></td><td>La dernière poussée est faite</td></tr>
+</tbody>
+</table>
+
+<h3 id="ap-circ">Circulariser <k do="auto:circularize">Digit9</k></h3>
+<p>Il choisit la prochaine extrémité de l’orbite, accélère le temps jusque-là, tourne, pousse, puis ajuste à 0,2 m/s près. C’est la façon la plus simple de finir une manœuvre faite à la main. Un cercle parfait n’affiche pas deux hauteurs égales : la Terre est aplatie, et la hauteur change un peu le long du tour.</p>
+
+<h3 id="ap-approche">Approche <k do="auto:approach">Digit0</k> et orbite de la cible <k do="auto:orbit">S-Digit0</k></h3>
+<p>Choisissez d’abord une cible : <k do="target">Tab</k> brève, ou un clic dans la vue ou sur la carte. L’approche vole vers elle, freine et s’arrête à distance. Elle ne cherche pas l’économie, et avec 0,24 g elle n’est pas rapide : gardez-la pour une cible proche. L’orbite de la cible reste autour d’elle. Vers un <a href="#lagrange">point de Lagrange</a>, elle vole une boucle qu’on appelle orbite Halo.</p>
+
+<h3 id="ap-poste">Maintien à poste <k do="spaceSystem:keep">S-Digit8</k></h3>
+<p>À moins de cinq kilomètres d’un vaisseau, d’une station ou d’une sonde, il vous fige par rapport à elle, aux petits propulseurs. Il revient au point à 1 m/s au plus et limite l’accélération du temps à ×10. Il marche aussi sur un point de Lagrange. Trop loin, il répond : « Maintien à poste : à moins de 5 km d’un vaisseau ou de la station ».</p>
+<p>Amarré, la même touche désamarre, recule de trente mètres et tient là. C’est la bonne façon de lâcher un visiteur sans le heurter.</p>
+
+<h3 id="ap-amarrer">Rendez-vous et amarrage <k do="auto:dock">KeyB</k></h3>
+<p>À moins de trois kilomètres, il s’amarre. Au-delà, il prépare et vole d’abord tout le rendez-vous. Le chapitre « Vaisseau-mère » détaille ses étapes.</p>
+
+<h3 id="ap-fixe">Point fixe <k do="auto:hover">Digit8</k></h3>
+<p>Il annule la vitesse par rapport au sol et porte le poids du vaisseau avec le moteur. Ce n’est pas une orbite. Avec 0,24 g, l’Endurance en est capable à 100 km de la Lune, où l’on pèse 0,15 g. Elle en est incapable à 800 km de la Terre, où l’on pèse encore 0,79 g : elle tomberait. Ne l’engagez pas en orbite terrestre.</p>
+<g-note type="danger"><p>Si vous avez engagé le point fixe par erreur au-dessus de la Terre, il freine votre orbite. Appuyez sur <k do="stopFlight">Backspace</k>, puis <k do="hold:prograde">Digit1</k> et <k do="throttleFull">KeyZ</k> jusqu’à retrouver un PE au-dessus de 200 km.</p></g-note>
+
+<h3 id="ap-refus">Ceux qu’elle refuse</h3>
+<p>Décollage, atterrissage et rentrée sont dans la liste commune à tous les vaisseaux. L’Endurance les refuse et le dit. Rien ne se passe : votre maintien en cours continue.</p>
+
+<h3 id="ap-assiste">Voler assisté <k do="assist">S-F4</k></h3>
+<p>L’autopilote calcule tout, mais c’est vous qui pilotez. Un anneau montre où pointer le nez, un texte donne la suite : <b>ALLUMAGE DANS…</b>, <b>Δv RESTANT</b>, <b>COUPEZ LE MOTEUR</b>. L’anneau devient vert quand vous êtes à moins de 3°. Un nouvel appui rend le vol à la machine, là où vous en êtes.</p>
+<g-note type="astuce"><p>Faites chaque manœuvre deux fois : la première en regardant l’autopilote, la seconde en suivant son anneau. Avec un vaisseau aussi lent, vous aurez le temps de comprendre chaque étape.</p></g-note>
+
+<h3 id="protections">Les protections</h3>
+<p><b>La sphère d’exclusion.</b> À moins de 200 m d’un vaisseau, votre vitesse de rapprochement est limitée : environ 1 m/s à 200 m, 0,1 m/s à dix mètres. À une fois et demie la limite, une alerte. À deux fois, le vaisseau prend la main et s’arrête à poste. Une approche lente dans l’axe d’un port ne la déclenche pas.</p>
+<p><b>Ce qu’il n’y a pas.</b> La protection qui empêche les autres vaisseaux de percuter le sol ne vaut pas pour l’Endurance. Aucun automatisme ne la sortira de l’air : surveillez PE vous-même. En assistance <b>Manuel</b>, aucune protection n’agit.</p>
+
+<h3 id="temps-auto">Le temps sous autopilote</h3>
+<p>Pendant un plan, l’autopilote règle l’accélération du temps : vite pendant l’attente, lente ou réelle pendant une poussée. Le bouton de la carte du hub, ou le réglage <b>Accélération du temps auto en manœuvre</b>, vous rend ce choix. Vous ne pourrez jamais aller plus vite que ce que la manœuvre permet. Dans l’air, rien ne dépasse ×4.</p>
+</section>
+
+<section id="ordinateur" court="Voyager">
+<h2>Voyager : l’ordinateur de vol et la carte</h2>
+<p class="chapo">L’Endurance est faite pour les longs trajets. Vous ne les pilotez pas à la main : vous choisissez une destination, vous vérifiez la route, et vous la laissez voler pendant que le temps accélère.</p>
+
+<h3 id="carte-3d">La carte en trois dimensions <k do="map">'m</k></h3>
+<g-planche src="img/endurance/carte-lune.avif" alt="La carte plein écran, l’onglet MISSION et un trajet vers la Lune tracé" legende="La carte, l’onglet MISSION et un trajet vers la Lune.">
+<p-t at="20.200,7.800" nom="La tablette">Huit pages : Ordinateur, Vaisseau, Systèmes, Télémétrie, Cartes, Caméra, Ciel, Journal.</p-t>
+<p-t at="20.200,15.800" nom="Les onglets">ORBITE, CIBLE, ATTERRIR, MISSION. ATTERRIR ne sert pas à l’Endurance.</p-t>
+<p-t at="20.200,45.500" nom="La destination">Choisie dans la liste, avec sa distance.</p-t>
+<p-t at="20.200,55.700" nom="L’arrivée">Orbite, survol ou retour libre, puis l’altitude.</p-t>
+<p-t at="37.500,55" nom="La trajectoire">En pointillé orange, votre route avec les poussées du plan.</p-t>
+<p-t at="62.800,53.700" nom="La poussée choisie">Son heure, son Δv, sa durée : vingt-trois minutes.</p-t>
+<p-t at="89,7.300" nom="L’analyse">L’orbite et la cible en chiffres, le budget de Δv.</p-t>
+<p-t at="81.500,63.300" nom="Le plan">Chaque poussée, à modifier au chiffre près.</p-t>
+<p-t at="42,91.100" nom="La frise du temps">Glissez-la : les astres et le vaisseau avancent. Présent y revient.</p-t>
+<p-t at="50.700,96.500" nom="Les autopilotes">Les mêmes que dans le hub, sans fermer la carte.</p-t>
+</g-planche>
+<table>
+<thead><tr><th>Geste</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td>Glisser</td><td>Tourner autour du centre</td></tr>
+<tr><td>Bouton droit, ou Maj et glisser</td><td>Déplacer la vue</td></tr>
+<tr><td>Molette</td><td>Zoomer, d’une orbite basse à tout le Système solaire</td></tr>
+<tr><td>Cliquer un astre ou un vaisseau</td><td>Le prendre pour cible</td></tr>
+<tr><td>Double-cliquer un astre</td><td>Le mettre au centre</td></tr>
+<tr><td>Cliquer sur la trajectoire</td><td>Y poser une poussée, un <b>nœud</b></td></tr>
+</tbody>
+</table>
+<p>Les menus du haut changent le plan de référence (<b>Système</b>, <b>Équateur</b>, <b>Orbite</b>, <b>Cible</b>), l’angle de vue et l’échelle. <b>Multi-échelle</b> montre sur une même image une orbite basse et la Lune. <b>Cadrer</b> remet tout dans l’écran.</p>
+
+<h3 id="planifier">Planifier, vérifier, exécuter</h3>
+<g-etapes>
+<li><h4>Régler</h4><p>Une destination, une hauteur, une inclinaison, selon l’onglet. Sur les boutons + et −, Maj multiplie le pas par dix, Alt le divise par dix.</p></li>
+<li><h4>PLANIFIER</h4><p>L’ordinateur calcule. Un long voyage prend quelques secondes.</p><voir>Une carte de résultat : chaque poussée, son échéance, son Δv, l’orbite obtenue.</voir></li>
+<li><h4>Vérifier</h4><p>Regardez le point le plus bas de la route. Dans l’air ou sous le sol, ne partez pas.</p></li>
+<li><h4>EXÉCUTER</h4><p>Le plan est adopté et volé. <b>AU PLAN</b> l’adopte sans le voler. <b>ABANDONNER</b> l’efface.</p></li>
+</g-etapes>
+
+<h3 id="onglet-orbite">L’onglet ORBITE</h3>
+<g-fig src="img/endurance/ordinateur.avif" alt="L’onglet ORBITE de l’ordinateur de vol, un transfert de Hohmann planifié">Un transfert de Hohmann planifié : deux poussées, leur valeur, leur heure.</g-fig>
+<g-zoom src="img/endurance/ordinateur.avif" at="1,81,18.200,17.800" alt="La carte de résultat : deux poussées de 50,9 et 50,8 m/s, puis les boutons">La carte de résultat, de 800 à 1 000 km. <b>Après</b> donne l’orbite obtenue.</g-zoom>
+<table>
+<thead><tr><th>Opération</th><th>Vous réglez</th><th>Elle fait</th></tr></thead>
+<tbody>
+<tr><td>Circulariser</td><td>AT AP, AT PE ou NOW</td><td>Un cercle, au point haut, au point bas, ou tout de suite</td></tr>
+<tr><td>Apoapside</td><td>Une hauteur</td><td>Une poussée au point bas</td></tr>
+<tr><td>Périapside</td><td>Une hauteur</td><td>Une poussée au point haut</td></tr>
+<tr><td>Transfert de Hohmann</td><td>Une hauteur</td><td>Deux poussées vers un cercle</td></tr>
+<tr><td>Inclinaison</td><td>Un angle</td><td>Le plan tourné au croisement le moins cher</td></tr>
+<tr><td>Orbite résonante</td><td>Un rapport de périodes</td><td>Vous ramène au même endroit tous les quelques tours</td></tr>
+</tbody>
+</table>
+<p><b>Mise en orbite</b>, en haut de l’onglet, est un décollage : elle ne concerne pas l’Endurance.</p>
+
+<h3 id="onglet-cible">L’onglet CIBLE</h3>
+<p>Il sert quand la cible tourne autour du même astre que vous : le Lander, l’ISS, une lune.</p>
+<table>
+<thead><tr><th>Opération</th><th>À quoi elle sert</th></tr></thead>
+<tbody>
+<tr><td>Approcher la cible, Maintien de position</td><td>Les autopilotes du chapitre précédent</td></tr>
+<tr><td>Aligner les plans</td><td>À faire en premier si vos orbites sont inclinées l’une par rapport à l’autre</td></tr>
+<tr><td>Rendez-vous</td><td>Compare un grand nombre de départs et de durées, garde le moins cher. Son tableau de couleurs s’appelle un <g-mot def="Une carte du coût en Δv selon l’heure de départ et la durée du vol. Les zones bon marché ont la forme d’une côtelette.">porkchop</g-mot> : cliquez une case pour la choisir</td></tr>
+<tr><td>Interception</td><td>Passer près de la cible sans s’y arrêter</td></tr>
+<tr><td>Égaliser les vitesses</td><td>S’arrêter par rapport à elle, au plus près</td></tr>
+<tr><td>Affiner l’approche</td><td>Une petite poussée qui rapproche le passage</td></tr>
+</tbody>
+</table>
+
+<h3 id="onglet-mission">L’onglet MISSION <k do="missions">KeyO</k></h3>
+<p>Il mène d’un astre à un autre. Les destinations sont rangées par groupes : planètes, lunes, engins autour de la Terre, points de Lagrange et sondes, et <b>Au-delà</b>, où se trouve le trou de ver. La liste écrit les astres en anglais : la Lune y est <b>Moon</b>, la Terre <b>Earth</b>. Choisissez ensuite l’arrivée :</p>
+<ul>
+<li><b>ORBITE</b> : une poussée de capture, à la hauteur demandée ;</li>
+<li><b>SURVOL</b> : vous passez à cette distance et repartez, avec la vitesse que l’astre vous donne ;</li>
+<li><b>RETOUR LIBRE</b> : vous contournez l’astre et sa gravité vous ramène.</li>
+</ul>
+<p>Vers la station ou un vaisseau, la mission prévoit le rendez-vous, puis lance l’amarrage.</p>
+
+<h3 id="longue-poussee">Le long voyage, avec un moteur faible</h3>
+<p>Un départ vers Mars calculé depuis 800 km demande 3,8 km/s, donc vingt-sept minutes de poussée, puis dix mois de route et 2 km/s pour s’arrêter. L’ordinateur attend aussi la bonne date : plusieurs semaines dans cet exemple. Trois conséquences :</p>
+<ul>
+<li><b>Le départ se fait près de l’astre</b>, à grande vitesse. Pendant la poussée, vous parcourez un quart de tour. L’autopilote l’étale de part et d’autre de l’heure calculée et corrige ensuite.</li>
+<li><b>Une petite correction en route est normale.</b> Une poussée longue n’est jamais aussi précise qu’un coup bref. Le plan ajoute la correction et la supprime si elle n’est plus utile.</li>
+<li><b>Partez d’une orbite assez haute.</b> 800 km conviennent. À 400 km, une poussée mal orientée fait plonger PE dans l’air.</li>
+</ul>
+<g-planche src="img/endurance/plan-mission.avif" alt="Le plan de mission vers la Lune : la chronologie des poussées et le budget" legende="Le plan de mission d’un trajet vers la Lune.">
+<p-t at="55.500,43" nom="Le budget">Le Δv prévu, celui des réservoirs, la marge.</p-t>
+<p-t at="29,50.300" nom="Le départ">Il attend le bon moment : ici, vingt-huit heures.</p-t>
+<p-t at="46,54.500" nom="Les changements d’astre">Le moment où la Lune prend le relais de la Terre.</p-t>
+<p-t at="29,56.700" nom="La capture">La poussée qui freine et met en orbite.</p-t>
+<p-t at="48.500,63.800" nom="Les boutons">Exécuter, Effacer, ou retourner à l’ordinateur de vol.</p-t>
+</g-planche>
+<g-zoom src="img/endurance/plan-mission.avif" at="29.300,33.500,41.400,33" alt="Le plan de mission de près : départ, correction, entrée dans la sphère de la Lune, capture, orbite">Les lignes du plan : quand, combien, combien de temps de poussée. Une correction à 0 ne sera pas volée.</g-zoom>
+<p><k do="route">S-KeyO</k> ouvre cette fenêtre. Elle se lit de haut en bas, comme un programme de bord.</p>
+
+<h3 id="temps-voyage">Le temps qui passe</h3>
+<p><k do="warp:1">Period</k> accélère le temps, <k do="warp:-1">Comma</k> le ralentit, <k do="realTime">Slash</k> revient au temps réel. Pendant un plan, l’autopilote s’en charge : trois jours et demi vers la Lune passent en quelques minutes. Rien ne vous oblige à regarder : la carte, le plan de mission et la page LOG racontent ce qui s’est passé.</p>
+<p>Avant un long voyage, demandez cinq tours par minute à l’anneau, lisez vos réserves dans la page Systèmes, et sauvegardez avec <k do="quickSave">F5</k>.</p>
+
+<h3 id="noeuds">Poser une poussée soi-même</h3>
+<p>Cliquez la trajectoire sur la carte : un <b>nœud</b> apparaît. Tirez ses poignées, la route se redessine. Dans le panneau <b>ANALYSE</b>, chaque valeur se règle au chiffre près : <b>Prograde</b>, <b>Normale</b>, <b>Radial</b>, <b>Temps</b>. Des accroches le placent sur AP, PE, AN ou DN, et <b>+1 ORBITE</b> et <b>−1 ORBITE</b> le décalent d’un tour. <b>EXÉCUTER</b> le vole ; <b>SUPPRIMER LA POUSSÉE</b> l’enlève.</p>
+
+<h3 id="lagrange">Les points de Lagrange</h3>
+<p>En cinq endroits autour de deux astres, les gravités s’équilibrent. Un vaisseau y accompagne les deux presque sans pousser. L’onglet MISSION les propose avec trois arrivées : <b>HALO (JWST)</b>, une grande boucle autour du point ; <b>LIBRATION</b>, le point lui-même, puis le maintien à poste ; <b>SURVOL</b>. C’est un bon mouillage pour un vaisseau-mère : loin de l’air, avec vue sur deux mondes.</p>
+</section>
+
+<section id="vaisseau-mere" court="Vaisseau-mère">
+<h2>Vaisseau-mère : ports, visiteurs et flotte</h2>
+<p class="chapo">L’Endurance reste là-haut ; ses navettes travaillent. Elle leur donne un endroit où revenir, du carburant et un point de rendez-vous. Ce chapitre explique comment les laisser partir, les reprendre et passer de l’une à l’autre.</p>
+
+<h3 id="ports">Deux ports, sur l’axe</h3>
+<g-planche src="img/endurance/moyeu.avif" alt="Le moyeu de l’Endurance de près, le Ranger amarré à l’avant" legende="Le moyeu, avec le Ranger au port avant.">
+<p-t at="39.700,62" nom="Le port avant">Neuf mètres devant le centre. Le Ranger y est amarré dans les scènes de départ.</p-t>
+<p-t at="57.800,39" nom="Le port arrière">Onze mètres derrière, au bout de ce tube. Le Lander s’y amarre d’habitude.</p-t>
+<p-t at="47,51" nom="Le moyeu">Les deux ports sont sur l’axe de rotation : le seul endroit qui tourne sans se déplacer.</p-t>
+<p-t at="71,63" nom="Le bras">Il balaie un cercle complet à chaque tour. Un visiteur doit arriver bien au centre pour l’éviter.</p-t>
+<p-t at="24,75" nom="Le Ranger">Il se présente en marche arrière : son écoutille est entre ses moteurs.</p-t>
+</g-planche>
+<p>Un port porte un seul vaisseau. Le Ranger et le Lander peuvent donc être là ensemble. Un ensemble amarré se comporte comme un seul corps : sa masse, son inertie et son centre de gravité sont recalculés, et la poussée du vaisseau piloté pousse le tout.</p>
+
+<h3 id="flotte">Changer de vaisseau</h3>
+<p><k do="vessel:1">BracketRight</k> et <k do="vessel:-1">BracketLeft</k> passent au suivant, au précédent. Voici ce que devient celui que vous quittez :</p>
+<table>
+<thead><tr><th>Il était…</th><th>Il devient…</th></tr></thead>
+<tbody>
+<tr><td>En orbite libre</td><td>Il continue sur son orbite, sans pilote et sans moteur</td></tr>
+<tr><td>En rotation, anneau compris</td><td>Il continue de tourner</td></tr>
+<tr><td>Amarré</td><td>Il reste amarré et suit l’ensemble</td></tr>
+<tr><td>Sous autopilote</td><td>L’autopilote s’arrête. Le nouvel engin commence sans aucun</td></tr>
+</tbody>
+</table>
+<g-note type="attention"><p>Finissez votre poussée avant de changer. Un vaisseau abandonné au milieu d’une manœuvre reste sur l’orbite inachevée, et personne ne la corrigera.</p></g-note>
+
+<h3 id="lacher">Laisser partir une navette</h3>
+<g-liste id="depart-navette" titre="Départ du Ranger ou du Lander" quand="L’ensemble est en orbite, moteur éteint">
+<l r="ARRÊTÉ">Anneau <k do="spaceSystem:ringDown">S-BracketLeft</k><pq>À l’arrêt, la navette part droit. En rotation, elle emporte la vitesse de l’anneau et tourne avec lui.</pq></l>
+<l r="LU">Réservoir de la navette<pq>Le panneau ENDURANCE donne son pourcentage. S’il est bas, faites le plein d’abord.</pq></l>
+<l r="PRIS">Le vaisseau qui part <k do="vessel:1">BracketRight</k><pq>Pilotez celui qui doit s’éloigner : c’est lui qui manœuvre, pas les neuf cents tonnes.</pq></l>
+<l r="À 30 M">Désamarrer et reculer <k do="spaceSystem:keep">S-Digit8</k><pq>Les ressorts du port écartent les deux vaisseaux de cinq centimètres par seconde, puis le maintien à poste recule et s’arrête.</pq></l>
+<l r="LIBRE">Autopilote <k do="stopFlight">Backspace</k></l>
+</g-liste>
+<p>Le bouton <b>DÉSAMARRER</b> de la carte <b>AMARRÉ</b> fait la même chose sans le recul. Si vous l’utilisez à bord de l’Endurance, il lâche <b>tous</b> les vaisseaux qui lui sont amarrés.</p>
+
+<h3 id="reprendre">Reprendre une navette</h3>
+<p>Deux façons, selon qui bouge.</p>
+<p><b>La navette vient</b> : c’est la bonne, car elle est légère. Prenez-la avec les crochets, prenez l’Endurance pour cible, appuyez sur <k do="auto:dock">KeyB</k>. Elle rejoint le port libre le plus commode.</p>
+<p><b>L’Endurance va la chercher</b> : à bord de l’Endurance, prenez la navette pour cible et appuyez sur <k do="auto:dock">KeyB</k>. Dans un essai avec le Lander à 150 mètres derrière, l’amarrage a pris deux minutes et le contact s’est fait à 9 centimètres par seconde.</p>
+<g-schema alt="Le couloir d’amarrage : 220 m, 20 m, 10 m, puis le contact, avec les vitesses" legende="Les étapes de l’autopilote. Plus on est près, plus on est lent.">
+<svg viewBox="0 0 900 320">
+<path d="M80 60L800 146V174L80 260z" fill="var(--c-auto)" opacity=".13"/>
+<path class="tr" d="M80 160H790" stroke-width="2" stroke-dasharray="10 8"/>
+<path class="tr" d="M800 60V260" stroke-width="12" opacity=".6"/><path class="tr" d="M790 160H850" stroke-width="16"/>
+<circle cx="130" cy="160" r="9" fill="var(--vif)"/><text class="v" x="130" y="136" text-anchor="middle" font-size="17">220 m</text><text class="g" x="130" y="196" text-anchor="middle" font-size="15">arrêt, 30 s</text>
+<circle cx="520" cy="160" r="9" fill="var(--vif)"/><text class="v" x="520" y="136" text-anchor="middle" font-size="17">20 m</text><text class="g" x="520" y="196" text-anchor="middle" font-size="15">arrêt, 20 s</text>
+<circle cx="640" cy="160" r="9" fill="var(--vif)"/><text class="v" x="640" y="136" text-anchor="middle" font-size="17">10 m</text><text class="g" x="640" y="196" text-anchor="middle" font-size="15">alignement</text>
+<circle cx="772" cy="160" r="9" fill="var(--c-combat)"/><text x="780" y="246" text-anchor="end" font-size="17">contact : 0,1 m/s</text>
+<text class="g" x="320" y="136" text-anchor="middle" font-size="15">3 m/s au plus, puis de moins en moins</text>
+<text x="800" y="290" text-anchor="middle" font-size="16">Endurance</text>
+</svg>
+</g-schema>
+<p>L’autopilote contourne d’abord l’anneau si le port est de l’autre côté. Le temps accélère loin du port, et redevient réel dans les quatre derniers mètres.</p>
+
+<h3 id="amarrer-main">S’amarrer à la main</h3>
+<g-planche src="img/endurance/amarrage-hud.avif" alt="La caméra d’amarrage à quelques mètres du port de l’Endurance, les écarts affichés" legende="La caméra d’amarrage, à l’approche de l’Endurance.">
+<p-t at="46.500,53" nom="Le port">Au centre des deux cercles. Ils marquent 5 et 10 m autour de l’axe. Gardez le port dedans.</p-t>
+<p-t at="53,52" nom="La mire">Votre axe et celui du port. Le chiffre COAS donne l’angle entre les deux.</p-t>
+<p-t at="42.500,17" nom="La carte AMARRAGE">Le port visé, la distance, le rapprochement, le décalage et la dérive, l’angle des axes. Le bouton arrête l’autopilote.</p-t>
+<p-t at="83,52" nom="Le viseur rond">Le point vert est votre écart à l’axe. Au centre, vous êtes en face.</p-t>
+<p-t at="57,75" nom="La carte du hub">La phase en cours, et la zone : ici, la sphère d’exclusion.</p-t>
+<p-t at="57,92" nom="Le graphique">La vitesse selon la distance. Votre point doit rester dans la bande verte.</p-t>
+<p-t at="70,50" nom="L’Endurance">Elle tourne à trois tours par minute, et paraît immobile : la caméra tourne avec elle.</p-t>
+</g-planche>
+<g-rang>
+<g-zoom src="img/endurance/amarrage-hud.avif" at="43,11.500,14,14.300" alt="La carte AMARRAGE de près">La carte AMARRAGE. Les chiffres verts sont bons pour l’amarrage.</g-zoom>
+<g-zoom src="img/endurance/amarrage-hud.avif" at="57.700,72.400,17,25.200" alt="La carte du hub et son graphique">La carte du hub : le trait blanc est votre passé, le point votre présent.</g-zoom>
+</g-rang>
+<g-etapes>
+<li><h4>S’arrêter devant</h4><p>À une centaine de mètres dans l’axe du port, vitesse nulle. Passez à la vue <b>Amarrage</b> avec <k do="mount">KeyV</k>.</p></li>
+<li><h4>Pointer</h4><p>Maintien vers la cible <k do="hold:target">Digit7</k>, puis petites corrections au manche avec <k do="precision">CapsLock</k>.</p><voir>L’angle passe sous 10°.</voir></li>
+<li><h4>Se recentrer</h4><p>Avec <k do="held:rcsLeft">KeyJ</k> <k do="held:rcsRight">KeyL</k> <k do="held:rcsDown">KeyI</k> <k do="held:rcsUp">KeyK</k>. Annulez la dérive avant de corriger la position.</p></li>
+<li><h4>Avancer</h4><p>Une brève pression sur <k do="held:rcsForward">KeyH</k>. Un demi-mètre par seconde à cinquante mètres, un dixième pour finir.</p></li>
+<li><h4>Laisser le port prendre</h4><p>Le port vous saisit si vous arrivez à moins de 30 cm de l’axe, à moins de 10° et à moins de 0,5 m/s.</p><voir><b>Amarré</b>. Sinon, <b>Rebond sur un port</b> : reculez de dix mètres et recommencez.</voir></li>
+</g-etapes>
+
+<h3 id="plein">Une fois amarré</h3>
+<p>La carte <b>AMARRÉ</b> donne le nom du vaisseau, son réservoir et le bouton <b>DÉSAMARRER</b>. À bord de la navette, elle propose aussi <b>FAIRE LE PLEIN</b> : l’Endurance remplit le vaisseau que vous pilotez. Prenez donc la navette pour l’utiliser. Le réservoir de l’Endurance vaut vingt-deux fois celui du Ranger.</p>
+
+<h3 id="tourne">S’amarrer à l’Endurance qui tourne</h3>
+<p>C’est la scène du film : l’anneau est lancé, personne ne peut l’arrêter, et le port tourne sur lui-même. Le principe est simple. Le port est sur l’axe ; il tourne, mais ne se déplace pas. Il suffit de tourner à la même vitesse que lui, et tout redevient immobile.</p>
+<g-fig src="img/endurance/amarrage.avif" alt="Le Ranger dans l’axe de l’Endurance en rotation, à quelques mètres du port">Le Ranger s’aligne sur l’axe de l’Endurance, qui tourne à trois tours par minute.</g-fig>
+<g-schema alt="À gauche, un visiteur sur l’axe tourne avec le port. À droite, un visiteur à côté de l’axe est heurté par le bras" legende="Sur l’axe, on tourne avec le vaisseau. À côté, le bras repasse à chaque tour, toutes les vingt secondes.">
+<svg viewBox="0 0 900 340">
+<circle class="tr" cx="230" cy="160" r="112" stroke-width="16" opacity=".5"/><path class="tr" d="M250 160H342" stroke-width="9"/><circle class="tr" cx="230" cy="160" r="20" stroke-width="6"/>
+<path d="M230 142l15 26h-30z" fill="var(--c-auto)"/><path class="tv" d="M262 132A42 42 0 1 1 214 121" stroke-width="3"/><path d="M222 113l-6 17-12-13z" fill="var(--vif)"/>
+<text x="230" y="312" text-anchor="middle" font-size="18">Sur l’axe, même rotation : immobile</text>
+<circle class="tr" cx="660" cy="160" r="112" stroke-width="16" opacity=".5"/><path class="tr" d="M660 140V48" stroke-width="9"/><circle class="tr" cx="660" cy="160" r="20" stroke-width="6"/>
+<path d="M716 96l15 26h-30z" fill="var(--c-combat)"/><path class="tv" d="M764 86A128 128 0 0 1 788 160" stroke-width="3"/><path d="M788 174l-8-16h16z" fill="var(--vif)"/>
+<text x="660" y="312" text-anchor="middle" font-size="18">À côté : le bras arrive</text>
+</svg>
+</g-schema>
+<g-etapes>
+<li><h4>Se placer dans l’axe</h4><p>À cent mètres au moins devant le port, hors du cercle balayé par l’anneau.</p></li>
+<li><h4>Regarder par la caméra d’amarrage</h4><p>Le port tourne au centre de l’image. S’il décrit un cercle, vous n’êtes pas dans l’axe.</p></li>
+<li><h4>Rouler avec lui</h4><p>Tenez <k do="held:rollLeft">KeyQ</k> ou <k do="held:rollRight">KeyE</k> jusqu’à ce que le port semble fixe. C’est le ciel qui tourne maintenant.</p></li>
+<li><h4>Avancer lentement</h4><p>Un dixième de mètre par seconde pour finir. Au contact, l’écart de rotation doit rester sous 3° par seconde.</p><voir><b>Amarré à Endurance</b>, avec le nom du port et la vitesse du contact.</voir></li>
+<li><h4>Arrêter l’ensemble</h4><p>Prenez l’Endurance avec <k do="vessel:1">BracketRight</k> et appuyez sur <k do="jetSystem:recover">S-KeyX</k>. Sa force arrête la rotation en quelques secondes. Le Ranger seul n’y arrive pas : neuf cents tonnes sont trop lourdes pour ses propulseurs, et sa récupération abandonne après trente secondes.</p></li>
+</g-etapes>
+<p>L’autopilote <k do="auto:dock">KeyB</k> sait le faire seul, en trois minutes au plus depuis 150 mètres. Regardez-le une fois avant d’essayer.</p>
+<p>Si vous êtes à bord de l’Endurance, ne demandez pas cet exploit à votre visiteur : arrêtez l’anneau.</p>
+</section>
+
+<section id="gargantua" court="Trou de ver et Gargantua">
+<h2>Le trou de ver et Gargantua</h2>
+<p class="chapo">Le trou de ver relie deux régions très éloignées. De notre côté, il se trouve près de Saturne. De l’autre, il s’ouvre dans le système de Gargantua, un trou noir de cent millions de soleils. L’Endurance est faite pour ce voyage, et pour tenir une orbite là-bas.</p>
+
+<h3 id="bouche">À quoi ressemble la bouche</h3>
+<!-- ATTEND SA PRISE <g-fig src="img/endurance/trou-de-ver.avif" alt="L’Endurance devant la bouche du trou de ver, une sphère où se voit un autre ciel">La bouche. Ce que l’on voit dedans est le ciel de l’autre côté.</g-fig> -->
+<p>Ce n’est pas un trou plat, mais une <b>sphère</b>. On y entre par n’importe quel côté. Son rayon est de 7,4 millions de kilomètres, plus de dix fois celui du Soleil. Elle paraît petite parce que vous en êtes loin.</p>
+<g-schema alt="Le trajet : une sphère de notre côté, un court tunnel, une sphère du côté de Gargantua" legende="Une sphère à chaque bout, un tunnel très court entre les deux.">
+<svg viewBox="0 0 900 300">
+<circle cx="230" cy="150" r="96" fill="var(--c-vol)" opacity=".2"/><circle class="tr" cx="230" cy="150" r="96" stroke-width="3"/>
+<circle cx="670" cy="150" r="96" fill="var(--c-moteur)" opacity=".2"/><circle class="tr" cx="670" cy="150" r="96" stroke-width="3"/>
+<path class="tr" d="M326 128H574M326 172H574" stroke-width="3" stroke-dasharray="9 7"/>
+<path class="tv" d="M40 150H838" stroke-width="4"/><path d="M856 150l-18-9v18z" fill="var(--vif)"/>
+<text x="230" y="36" text-anchor="middle" font-size="18">Notre côté, près de Saturne</text><text x="670" y="36" text-anchor="middle" font-size="18">Le système de Gargantua</text>
+<text class="g" x="450" y="114" text-anchor="middle" font-size="16">tunnel : 74 000 km</text>
+<text class="g" x="230" y="276" text-anchor="middle" font-size="16">rayon : 7,4 millions de km</text><text class="g" x="670" y="276" text-anchor="middle" font-size="16">à 300 M du trou noir</text>
+</svg>
+</g-schema>
+
+<h3 id="traverser">Traverser, pas à pas</h3>
+<g-etapes>
+<li><h4>Se placer devant</h4><p>À l’écran-titre, <b>En vaisseau</b>, <b>Endurance</b>, <b>Le trou de ver</b>. Ou, en jeu, roue <b>Navigation</b>, <b>Placer</b>, <b>Trou de ver</b>. Vous êtes immobile, le nez sur la bouche, à une trentaine de millions de kilomètres de son centre.</p></li>
+<li><h4>Demander la route</h4><p><k do="missions">KeyO</k>, groupe <b>Au-delà</b>, <b>Le trou de ver</b>, puis <b>PLANIFIER</b>. La même commande marche depuis l’orbite terrestre, pour un voyage de neuf à dix ans : un départ de 10,3 km/s, à attendre plusieurs mois.</p></li>
+<li><h4>EXÉCUTER</h4><p>Avec 0,24 g, la traversée demande de longues heures de poussée. L’autopilote accélère le temps.</p><voir>La sphère grandit jusqu’à remplir la vue.</voir></li>
+<li><h4>Laisser faire dans le tunnel</h4><p>Ne touchez à rien. Dans la gorge, aucune manœuvre n’est possible ; la carte écrit <b>Dans le tunnel</b> et un pourcentage.</p><voir>« Plan de vol suspendu : les manœuvres sont indisponibles dans le tunnel ». Les deux ciels se partagent la vue.</voir></li>
+<li><h4>Sortir</h4><p>Un message annonce le système de Gargantua. Quand vous quittez la région du trou de ver, le temps revient au temps réel et le message donne votre distance au trou noir.</p></li>
+</g-etapes>
+<g-fig src="img/endurance/tunnel.avif" alt="La carte pendant la traversée du trou de ver, l’Endurance dans la gorge">Pendant la traversée. La carte montre la gorge et votre place dedans.</g-fig>
+<p>À la main, c’est possible : <k do="hold:target">Digit7</k> sur le trou de ver, plein gaz, et de la patience. Il faut une quarantaine d’heures de poussée depuis le point de départ, en temps accéléré. Visez le centre et ne freinez pas. Les vaisseaux amarrés traversent avec vous.</p>
+<p>Le retour se fait de la même façon, dans l’autre sens.</p>
+
+<h3 id="distances-m">Compter en M</h3>
+<p>Autour de Gargantua, les distances se donnent en <b>M</b>, une longueur propre au trou noir. Ici, 1 M vaut 148 millions de kilomètres, presque la distance de la Terre au Soleil. La lumière met huit minutes à le parcourir.</p>
+<g-schema alt="Les distances autour de Gargantua, de l’horizon à la bouche du trou de ver" legende="L’échelle est comprimée : chaque pas égal multiplie la distance.">
+<svg viewBox="0 0 900 270">
+<path class="tr" d="M50 140H860" stroke-width="3"/>
+<circle cx="58" cy="140" r="26" fill="var(--encre)" opacity=".85"/>
+<path d="M84 140H330" stroke="var(--c-moteur)" stroke-width="10" opacity=".55"/><text class="g" x="236" y="112" text-anchor="middle" font-size="16">disque, jusqu’à 7,5 M</text>
+<text class="g" x="58" y="96" text-anchor="middle" font-size="15">1,06 M</text><text x="58" y="76" text-anchor="middle" font-size="15">horizon</text>
+<circle cx="376" cy="140" r="9" fill="var(--c-vol)"/><text class="g" x="376" y="180" text-anchor="middle" font-size="15">10 M</text><text class="v" x="376" y="206" text-anchor="middle" font-size="17">Miller</text>
+<circle cx="458" cy="140" r="9" fill="var(--c-auto)"/><text class="g" x="458" y="180" text-anchor="middle" font-size="15">18 M</text><text class="v" x="466" y="112" text-anchor="middle" font-size="17">Endurance</text>
+<circle cx="568" cy="140" r="9" fill="var(--c-vol)"/><text class="g" x="568" y="180" text-anchor="middle" font-size="15">40 M</text><text class="v" x="568" y="206" text-anchor="middle" font-size="17">Mann</text>
+<circle cx="848" cy="140" r="11" fill="var(--vif)"/><text class="g" x="848" y="180" text-anchor="middle" font-size="15">300 M</text><text class="v" x="858" y="112" text-anchor="end" font-size="17">Trou de ver</text>
+</svg>
+</g-schema>
+<p>La planète d’Edmunds n’est pas sur ce dessin : elle tourne autour d’une autre étoile, beaucoup plus loin.</p>
+
+<h3 id="hud-gargantua">Lire le HUD près du trou noir</h3>
+<p>Une boîte n’existe qu’ici : <b>RELATIVITÉ</b>. Elle réunit ce qu’il faut surveiller.</p>
+<table>
+<thead><tr><th>Ligne</th><th>Sens</th></tr></thead>
+<tbody>
+<tr><td>dτ/dt</td><td>Le rythme de votre horloge, comparé à celle d’un observateur lointain</td></tr>
+<tr><td>v, γ</td><td>Votre vitesse, en fraction de celle de la lumière, et l’étirement du temps qu’elle cause</td></tr>
+<tr><td>E</td><td><b>LIÉE</b> : vous tournez autour du trou. Sinon, vous en partez pour toujours</td></tr>
+<tr><td>r, ISCO</td><td>Votre distance, et la dernière orbite stable</td></tr>
+</tbody>
+</table>
+<!-- ATTEND SA PRISE <g-planche src="img/endurance/gargantua-hud.avif" alt="Le HUD de l’Endurance en orbite autour de Gargantua" legende="L’Endurance sur son orbite, à 18 M, le Ranger amarré.">
+<p-t at="20,30" nom="RELATIVITÉ">Une boîte qui n’existe qu’ici. Elle réunit les chiffres ci-dessous.</p-t>
+<p-t at="20,35" nom="dτ/dt">Le rythme de votre horloge, comparé à celle d’un observateur lointain.</p-t>
+<p-t at="20,40" nom="v et γ">Votre vitesse, en fraction de celle de la lumière, et l’étirement du temps qu’elle cause.</p-t>
+<p-t at="20,45" nom="LIÉE ou libération">Si vous tournez autour du trou, ou si vous en partez pour toujours.</p-t>
+<p-t at="20,50" nom="r et ISCO">Votre distance, et la dernière orbite stable.</p-t>
+<p-t at="60,40" nom="Gargantua">Le disque passe derrière, mais la lumière courbée le montre au-dessus et au-dessous.</p-t>
+</g-planche> -->
+<p>La même boîte donne la <b>marée</b>, la différence d’attraction entre les deux bouts du vaisseau. Autour d’un trou noir aussi massif, elle reste faible.</p>
+
+<h3 id="orbites-trou">Les orbites et leurs limites</h3>
+<ul>
+<li><b>L’<g-mot def="Innermost stable circular orbit : le plus petit cercle où une orbite tient encore.">ISCO</g-mot> est à 1,24 M</b> si vous tournez dans le sens du trou noir. En sens contraire, elle est à 9 M. Plus bas, un souffle vous fait tomber.</li>
+<li><b>Sous 2 M, l’espace tourne.</b> Rester immobile y est impossible, quelle que soit la poussée.</li>
+<li><b>À 1,06 M, l’horizon.</b> Rien n’en revient, pas même un message.</li>
+<li><b>Le disque</b> va jusqu’à 7,5 M. Il est superbe de loin.</li>
+</ul>
+<g-rang>
+<g-fig src="img/endurance/gargantua.avif" alt="L’Endurance devant Gargantua et son disque de gaz brillant">Sur l’orbite de l’Endurance.</g-fig>
+<g-fig src="img/endurance/film.avif" alt="Le plan large du film : l’Endurance minuscule devant l’anneau de lumière de Gargantua">Le plan du film, à ouvrir depuis l’écran-titre.</g-fig>
+</g-rang>
+
+<h3 id="temps-ralenti">Votre horloge et celle de la Terre</h3>
+<p>Près d’une masse énorme, et à grande vitesse, le temps passe moins vite. Le tableau donne la durée écoulée au loin pendant une heure à bord, sur une orbite circulaire.</p>
+<table>
+<thead><tr><th>Orbite à</th><th>Une heure à bord vaut, au loin</th></tr></thead>
+<tbody>
+<tr><td>40 M (Mann)</td><td>1 h 02</td></tr>
+<tr><td>18 M (Endurance)</td><td>1 h 06</td></tr>
+<tr><td>10 M (Miller)</td><td>1 h 11</td></tr>
+<tr><td>2 M</td><td>près de 3 h</td></tr>
+<tr><td>1,5 M</td><td>5 h 15</td></tr>
+<tr><td>1,3 M</td><td>8 h 30</td></tr>
+</tbody>
+</table>
+<p>La page CLK d’un écran additionne l’écart. À 18 M, un tour de Gargantua prend 66 heures à près d’un quart de la vitesse de la lumière.</p>
+<g-note type="jeu" titre="Et les sept ans par heure du film ?"><p>Dans le film, une heure sur Miller vaut sept ans sur Terre. Il faut pour cela une planète presque collée à un trou noir qui tourne à un cheveu du maximum. Dans le jeu, Miller est à 10 M, pour qu’on puisse s’y rendre et en repartir. Les textes de l’école et des missions citent les sept ans du film ; l’affichage, lui, donne l’écart calculé.</p></g-note>
+
+<h3 id="voyager-trou">Voyager autour de Gargantua</h3>
+<p>Ici, passer d’un monde à l’autre demande des milliers de kilomètres par seconde. Avec le moteur <b>Équipage</b>, à 0,24 g, il faudrait des mois de poussée. Vous avez trois solutions :</p>
+<ol>
+<li><b>Rester en orbite</b> et envoyer le Ranger, huit fois plus vif que l’Endurance. C’est le choix du film.</li>
+<li><b>Choisir le moteur Cinéma</b> dans <b>Réglages</b>, <b>Jeu</b>, groupe <b>Ranger</b>. Sa poussée est énorme, il ne vide pas de réservoir et l’équipage n’en ressent pas la charge. Les plans se volent alors en temps raisonnable.</li>
+<li><b>Se placer</b> directement : roue <b>Navigation</b>, <b>Placer</b>.</li>
+</ol>
+<g-fig src="img/endurance/ordinateur-kerr.avif" alt="La carte et l’ordinateur de vol autour de Gargantua">L’ordinateur de vol autour du trou noir : les distances sont en M. Miller et Mann ont leurs orbites, la vôtre est en pointillé.</g-fig>
+<g-rang>
+<g-zoom src="img/endurance/ordinateur-kerr.avif" at="0.600,10,19,13" alt="Le haut de l’ordinateur de vol : 1 M, l’horizon et l’ISCO">Les repères du trou noir, rappelés en haut : la valeur de 1 M, l’horizon, l’ISCO.</g-zoom>
+<g-zoom src="img/endurance/ordinateur-kerr.avif" at="82,5.500,17.700,22.500" alt="Le panneau ANALYSE : une orbite de 18 M, 2,8 jours">L’orbite de l’Endurance : 18 M, un tour en 2,8 jours, liée au trou noir.</g-zoom>
+</g-rang>
+<p>L’onglet MISSION y propose deux arrivées : <b>EN ORBITE</b> et <b>À CÔTÉ</b>. <k do="auto:circularize">Digit9</k> tient un cercle autour du trou et ne s’arrête pas de lui-même. <k do="auto:dock">KeyB</k> marche à moins de cinq kilomètres. Le maintien à poste n’y est pas disponible.</p>
+<g-note type="attention" titre="Changer de vaisseau de ce côté"><p>Les crochets ne vous donnent un autre vaisseau que s’il est amarré au vôtre ou à moins de dix kilomètres. Avant d’envoyer le Ranger au loin, sachez que vous ne pourrez pas reprendre l’Endurance avant d’être revenu près d’elle.</p></g-note>
+</section>
+
+<section id="procedures" court="Procédures">
+<h2>Les procédures, dans l’ordre d’un voyage</h2>
+<p class="chapo">Chaque liste se lit de haut en bas : la commande à gauche, l’état attendu à droite. Cochez les lignes ; la page s’en souvient. L’Endurance laisse du temps : prenez-le.</p>
+
+<h3 id="liste-prise">Prendre le vaisseau en main</h3>
+<g-liste id="prise-en-main" titre="Prise en main" quand="Vous arrivez à bord, en orbite">
+<l r="COUPÉ">Moteur <k do="throttleCut">KeyX</k></l>
+<l r="ALLUMÉ">SAS <k do="sas">KeyT</k></l>
+<l r="RAPPEL">HUD complet, vue Poursuite <k do="mount">KeyV</k></l>
+<l r="AU-DESSUS DE 200 KM">PE<pq>Autour de la Terre. En dessous, l’air vous freine et la coque chauffe.</pq></l>
+<l r="LUS">Panneau ENDURANCE, réserves<pq>Qui est amarré, combien il reste dans les réservoirs.</pq></l>
+<l r="PROGRADE">Maintien <k do="hold:prograde">Digit1</k></l>
+</g-liste>
+
+<h3 id="liste-poussee">Une poussée à la main</h3>
+<g-liste id="poussee-main" titre="Changer d’orbite soi-même" quand="AP ou PE à moins de cinq minutes">
+<l r="CALCULÉE">Durée de poussée<pq>Le Δv divisé par 2,35 donne les secondes.</pq></l>
+<l r="POINTÉ">Nez, prograde pour monter, rétrograde pour descendre <k do="hold:prograde">Digit1</k> <k do="hold:retrograde">Digit2</k><pq>Faites-le une minute avant : un demi-tour prend neuf secondes.</pq></l>
+<l r="RÉEL">Temps <k do="realTime">Slash</k><pq>En temps accéléré, une seconde d’inattention vaut une minute de poussée.</pq></l>
+<l r="PLEIN">Gaz, une demi-durée avant le point <k do="throttleFull">KeyZ</k></l>
+<l r="SURVEILLÉ">Le côté opposé de l’orbite<pq>Vers l’avant au point bas : regardez AP monter. Au point haut : PE.</pq></l>
+<l r="COUPÉ">Moteur, un peu avant le chiffre voulu <k do="throttleCut">KeyX</k><pq>Il en reste 3 m/s à venir après la coupure.</pq></l>
+<l r="AJUSTÉ">Le reste aux petits propulseurs <k do="held:rcsForward">KeyH</k> <k do="held:rcsBack">KeyN</k></l>
+</g-liste>
+
+<h3 id="aller-lune">Aller vers la Lune et y rester</h3>
+<g-liste id="vers-lune" titre="De l’orbite terrestre à l’orbite lunaire" quand="Orbite ronde, 800 km">
+<l r="AMARRÉ">Le Lander, si vous voulez vous poser<pq>L’Endurance attendra en haut. Sans Lander ni Ranger, vous ne verrez le sol que de loin.</pq></l>
+<l r="LUNE">Destination <k do="missions">KeyO</k></l>
+<l r="ORBITE, 100 KM">Arrivée</l>
+<l r="VÉRIFIÉ">PLANIFIER<pq>Le départ demande 3,1 km/s, donc vingt-trois minutes de poussée. L’ordinateur peut attendre plus d’un jour que la Lune soit bien placée.</pq></l>
+<l r="SAUVÉ">Partie <k do="quickSave">F5</k></l>
+<l r="VOLÉ">EXÉCUTER</l>
+<l r="5 TR/MIN">Anneau, pendant les trois jours et demi de route <k do="spaceSystem:ringUp">S-BracketRight</k></l>
+<l r="ARRÊTÉ">Anneau, une fois en orbite lunaire <k do="spaceSystem:ringDown">S-BracketLeft</k></l>
+</g-liste>
+<p>Prenez ensuite le Lander avec les crochets, désamarrez et descendez. Pour le retour, il lui suffit de prendre l’Endurance pour cible et <k do="auto:dock">KeyB</k>.</p>
+
+<h3 id="liste-visiteur">Recevoir un visiteur</h3>
+<g-liste id="recevoir" titre="Un vaisseau vient s’amarrer" quand="Il est à moins d’un kilomètre">
+<l r="0 TR/MIN">Anneau <k do="spaceSystem:ringDown">S-BracketLeft</k></l>
+<l r="STABLE">Attitude, SAS allumé <k do="sas">KeyT</k><pq>Un port qui bouge est beaucoup plus difficile à prendre.</pq></l>
+<l r="COUPÉ">Moteur <k do="throttleCut">KeyX</k></l>
+<l r="LIBRE">Le port qu’il vise<pq>Un seul vaisseau par port.</pq></l>
+<l r="RÉEL">Temps <k do="realTime">Slash</k></l>
+<l r="AFFICHÉ">AMARRÉ, puis le plein s’il en a besoin</l>
+</g-liste>
+
+<h3 id="liste-air">Sortir de l’air</h3>
+<g-liste id="urgence-air" titre="La coque chauffe" quand="Alerte COQUE, ou PE sous 130 km autour de la Terre">
+<l r="COUPÉ">Autopilote <k do="stopFlight">Backspace</k></l>
+<l r="PROGRADE">Maintien <k do="hold:prograde">Digit1</k></l>
+<l r="PLEIN">Gaz <k do="throttleFull">KeyZ</k></l>
+<l r="AU-DESSUS DE 200 KM">PE<pq>Chaque seconde de poussée relève le point opposé. Ne poussez pas vers le haut : cela gaspille le peu de force que vous avez.</pq></l>
+<l r="CIRC">Orbite, au point haut <k do="auto:circularize">Digit9</k></l>
+</g-liste>
+
+<h3 id="liste-rotation">Une rotation que l’on ne maîtrise plus</h3>
+<g-liste id="urgence-rotation" titre="Le vaisseau tourne tout seul" quand="Le ciel défile et le manche ne suffit pas">
+<l r="LÂCHÉES">Commandes</l>
+<l r="COUPÉ">Moteur <k do="throttleCut">KeyX</k><pq>Une poussée pendant une rotation part dans tous les sens.</pq></l>
+<l r="LANCÉE">Récupération <k do="jetSystem:recover">S-KeyX</k></l>
+<l r="LUE">Page Systèmes, si cela recommence<pq>Un propulseur bloqué fait tourner le vaisseau. Il faut isoler son bloc.</pq></l>
+</g-liste>
+</section>
+
+<section id="systemes" court="Systèmes et pannes">
+<h2>Systèmes, réserves et pannes</h2>
+<p class="chapo">L’Endurance a des réserves pour des années. Vous n’en viendrez pas à bout sans accélérer beaucoup le temps. Mais une panne peut les vider vite, et c’est là que les listes servent.</p>
+
+<h3 id="consommables">Ce qui se consomme</h3>
+<g-planche src="img/endurance/systemes.avif" alt="La page Systèmes de la tablette : une panne de propulseur et sa liste" legende="La page Systèmes de la tablette, pendant une panne de propulseur.">
+<p-t at="31.300,8.600" nom="L’alarme">Le nom de la panne et ses étapes, en bref. Faire taire coupe le son.</p-t>
+<p-t at="19.500,14" nom="Les réserves">Batterie, oxygène, épurateurs, et ce que chacun dure encore.</p-t>
+<p-t at="19.200,22.500" nom="La panne">Une carte rouge par panne en cours.</p-t>
+<p-t at="18,27.300" nom="Les étapes">Une case chacune. Cochez-les dans l’ordre.</p-t>
+<p-t at="16.500,32" nom="L’action">Le bouton reste inactif tant que toutes les cases ne sont pas cochées.</p-t>
+<p-t at="17,38" nom="Les listes normales">Un menu les propose toutes, hors panne aussi.</p-t>
+</g-planche>
+<g-rang>
+<g-zoom src="img/endurance/systemes.avif" at="0.800,10.600,18.600,23.300" alt="Les réserves et la carte de la panne de propulseur">Les réserves pleines, et la panne avec ses trois étapes.</g-zoom>
+<g-zoom src="img/endurance/systemes.avif" at="31,5,38,7" alt="Le bandeau de l’alarme générale">Le bandeau de l’alarme.</g-zoom>
+</g-rang>
+<table>
+<thead><tr><th>Réserve</th><th>Contenance</th><th>Elle dure</th><th>À zéro</th></tr></thead>
+<tbody>
+<tr><td>Ergols</td><td>22 fois le réservoir du Ranger</td><td>Bien plus que tous vos voyages</td><td>Plus de poussée</td></tr>
+<tr><td>Batterie</td><td>2 000 kWh</td><td>Sans fin : les générateurs donnent 40 kW, le vaisseau en prend 25. L’effort des propulseurs en ajoute jusqu’à 60</td><td>Plus de petits propulseurs ni de roues, jusqu’à 5 % de recharge</td></tr>
+<tr><td>Oxygène</td><td>8 t</td><td>Plus de deux ans à douze</td><td>Une alarme</td></tr>
+<tr><td>Épurateurs de CO₂</td><td>730 jours</td><td>Deux ans</td><td>Une alarme</td></tr>
+</tbody>
+</table>
+<g-note type="jeu"><p>Le jeu ne simule pas l’asphyxie : manquer d’oxygène allume une alarme, sans tuer l’équipage. Il ne simule ni les repas, ni l’eau, ni l’usure des modules, ni un réservoir à part pour les petits propulseurs.</p></g-note>
+
+<h3 id="pannes">Les pannes</h3>
+<p>Elles sont coupées au départ. Le réglage <b>Pannes</b> va de <b>Rares</b>, environ une en vingt heures, à <b>Difficile</b>, environ une et demie par heure. Une panne allume l’alarme. Faites toujours la même chose :</p>
+<ol>
+<li>acquittez avec <k do="ack">Enter</k> ;</li>
+<li>arrêtez ce que vous faisiez, moteur compris ;</li>
+<li>ouvrez la page <b>Systèmes</b> de la tablette, ou la page <b>CKL</b> d’un écran ;</li>
+<li>cochez les étapes, puis appuyez sur l’action et attendez.</li>
+</ol>
+<table>
+<thead><tr><th>Panne</th><th>Ce que vous voyez</th><th>L’action</th><th>Durée et reste</th></tr></thead>
+<tbody>
+<tr><td>Moteur principal éteint</td><td>Plus de poussée, l’orbite reste</td><td><b>RALLUMER</b></td><td>30 s. Une fois sur trois, il ne rend que la moitié</td></tr>
+<tr><td>Propulseur bloqué ouvert</td><td>Le vaisseau tourne ou dérive seul</td><td><b>ISOLER LE BLOC</b></td><td>2 s. Il reste 75 % des petits propulseurs</td></tr>
+<tr><td>Dérive de la centrale inertielle</td><td>Le nez tenu glisse lentement</td><td><b>PASSER SUR LA CENTRALE DE SECOURS</b></td><td>5 s</td></tr>
+<tr><td>Court-circuit</td><td>La consommation triple, la batterie baisse</td><td><b>COUPLAGE DES BUS</b></td><td>3 s</td></tr>
+<tr><td>Fuite d’oxygène</td><td>L’oxygène se vide en six heures</td><td><b>FERMER LA VANNE</b></td><td>60 s</td></tr>
+<tr><td>Épurateur en panne</td><td>Son alarme</td><td><b>MONTER LA CARTOUCHE DE SECOURS</b></td><td>20 s</td></tr>
+</tbody>
+</table>
+<p>La plus gênante est la panne de moteur au milieu d’une longue poussée. L’orbite obtenue n’est ni celle du départ, ni celle voulue. Rallumez, effacez le plan, puis planifiez de nouveau depuis là où vous êtes.</p>
+
+<h3 id="equipage">L’équipage</h3>
+<p>Le jeu compte toujours douze personnes à bord, à 0,84 kg d’oxygène chacune par jour. En salle, l’Endurance peut donner de l’électricité et de l’oxygène à un vaisseau amarré : le partage s’arrête quand il lui reste un quart de sa réserve.</p>
+
+<h3 id="vaisseau-perdu">Quand le vaisseau est perdu</h3>
+<p>Seul, le jeu s’arrête et dit la cause : la coque a brûlé, un choc, un sol. Il propose de reprendre un peu plus tôt, de continuer ou de recommencer la scène. À plusieurs, la partie des autres continue.</p>
+</section>
+
+<section id="jouer" court="Jouer">
+<h2>Que faire avec l’Endurance</h2>
+<p class="chapo">Peu d’exercices se volent depuis son poste : elle est le décor, la base et l’enjeu de beaucoup d’autres. Voici ce qui la concerne, à bord et autour.</p>
+
+<h3 id="missions">Les missions à bord</h3>
+<g-fig src="img/endurance/missions.avif" alt="La fenêtre des missions, avec leurs objectifs">La fenêtre des missions : roue <b>École et défis</b>, puis <b>Missions</b>.</g-fig>
+<p>La campagne raconte <i>Interstellar</i> en sept chapitres. Un chapitre réussi ouvre le suivant. Deux se jouent avec l’Endurance.</p>
+<table>
+<thead><tr><th>Chapitre</th><th>Ce qu’il demande</th><th>Conseil</th></tr></thead>
+<tbody>
+<tr><td><b>2 · L’Endurance</b></td><td>Lancer l’anneau au-delà de quatre tours par minute, puis planifier le départ</td><td>Cinq appuis sur <k do="spaceSystem:ringUp">S-BracketRight</k>, puis <k do="missions">KeyO</k></td></tr>
+<tr><td><b>6 · La fronde</b></td><td>Partir de 40 M de Gargantua, descendre sous 8 M, remonter au-delà de 40 M</td><td>Lisez la note ci-dessous</td></tr>
+</tbody>
+</table>
+<g-note type="attention" titre="Réussir la fronde">
+<p>Choisissez d’abord le moteur <b>Cinéma</b> : avec le moteur Équipage, le vaisseau tombe dans le trou noir.</p>
+<p>Vous partez immobile. Poussez de côté, dans le sens où tourne le disque, jusqu’à environ 0,075 fois la vitesse de la lumière. Coupez et laissez-vous tomber. Vers 4 M, au plus près, poussez dans le sens de la marche : le vaisseau remonte au-delà de 40 M.</p>
+</g-note>
+
+<h3 id="autour-delle">Celles qui se jouent autour d’elle</h3>
+<table>
+<thead><tr><th>Exercice</th><th>Votre vaisseau</th><th>Le but</th></tr></thead>
+<tbody>
+<tr><td>Mission <b>Le sauvetage</b></td><td>Ranger</td><td>S’amarrer à l’Endurance en vrille ; un propulseur se bloque en route. 25 minutes</td></tr>
+<tr><td>Chapitre <b>5 · Mann</b></td><td>Ranger</td><td>La scène du film : s’amarrer malgré la rotation. 25 minutes</td></tr>
+<tr><td>Leçon <b>L’amarrage à l’Endurance qui tourne</b></td><td>Ranger</td><td>Apprendre la même chose, étape par étape</td></tr>
+<tr><td>Défi <b>L’Endurance en vrille</b></td><td>Ranger</td><td>Le plus vite possible : or 3 min, argent 5 min, bronze 8 min</td></tr>
+</tbody>
+</table>
+<p>L’école spatiale se vole en Ranger et en Lander. Rien ne vous empêche de l’ouvrir depuis l’Endurance : le jeu vous donne le vaisseau qu’il faut. Les leçons sur le rendez-vous, le changement de plan et les urgences vous serviront à bord d’elle.</p>
+
+<h3 id="libre">Des vols libres à essayer</h3>
+<ul>
+<li><b>La tournée des ports.</b> À 800 km, avec le Ranger à l’avant, allez chercher le Lander à 500 km. Alignez les plans, faites le rendez-vous, amarrez-le à l’arrière. L’Endurance est alors complète.</li>
+<li><b>La base lunaire.</b> Emmenez le Lander en orbite lunaire, descendez avec lui, remontez, refaites le plein.</li>
+<li><b>Le grand mouillage.</b> Rejoignez le point L2 du Soleil et de la Terre et tenez-y une orbite Halo.</li>
+<li><b>Le plus lent des amarrages.</b> À la main, l’Endurance vers le Lander, contact sous 0,05 m/s.</li>
+<li><b>Deux horloges.</b> Près de Gargantua, lancez le chronomètre, faites un tour, comparez avec la page CLK.</li>
+</ul>
+
+<h3 id="creer-mission">Créer une mission</h3>
+<p>Placez le vaisseau comme vous le voulez, ouvrez les missions et choisissez <b>Créer une mission d’ici…</b>. Donnez une consigne et une suite d’objectifs. Un lien l’envoie à un ami, qui part du même point.</p>
+
+<h3 id="notes">Ce qui est noté</h3>
+<p>Même en vol libre, le jeu juge vos amarrages et vos manœuvres sur vingt et dit pourquoi : la vitesse au contact, l’écart, le Δv dépensé. Relisez ces comptes rendus, ils disent plus que la note.</p>
+
+<h3 id="a-plusieurs">À plusieurs</h3>
+<p>L’Endurance est le vaisseau du jeu qui gagne le plus à être partagé : l’un la tient, les autres vont et viennent.</p>
+<table>
+<thead><tr><th>Ce que vous voulez</th><th>Comment</th></tr></thead>
+<tbody>
+<tr><td>Faire venir quelqu’un</td><td>Roue, <b>Flotte</b> : <b>Rejoins-moi</b>, <b>Maintiens-toi sur moi</b>, <b>Amarre-toi à moi</b>. L’autre a trente secondes pour accepter ou refuser</td></tr>
+<tr><td>Accueillir un vaisseau</td><td>Arrêtez l’anneau, tenez l’attitude. Il s’amarre avec <k do="auto:dock">KeyB</k></td></tr>
+<tr><td>Passer à bord de l’autre</td><td>Amarrés, <k do="leaveShip">S-KeyK</k></td></tr>
+<tr><td>Partager</td><td>Ergols, électricité, oxygène, entre vaisseaux amarrés. Le donneur garde toujours un quart de sa réserve</td></tr>
+<tr><td>Viser ensemble</td><td>La cible et le plan de mission se partagent</td></tr>
+<tr><td>Quitter l’Endurance</td><td>Elle reste sur son orbite. <b>Reprendre mon engin</b> vous y ramène</td></tr>
+</tbody>
+</table>
+<p>Une fois à bord, un ami peut être votre <b>copilote</b> : il allume le SAS, choisit un maintien, règle l’anneau, exécute le plan. Il peut aussi demander les commandes, et vous acceptez ou non. Un écran qui écrit « non reçu » attend une donnée que l’autre jeu n’envoie pas : ce n’est pas une panne.</p>
+<p>Le temps est le même pour tous. Prévenez avant de l’accélérer.</p>
+<p>Deux missions se jouent ensemble. Dans <b>La Lune ensemble</b>, l’Endurance garde une orbite de 120 km autour de la Lune, l’anneau à plus de deux tours par minute, pendant que les autres descendent. Dans <b>Le sauvetage ensemble</b>, c’est vous qui êtes dans l’Endurance en vrille : arrêtez-la avec <k do="jetSystem:recover">S-KeyX</k> pour que l’autre puisse s’amarrer.</p>
+
+<h3 id="crew-endurance">Un équipage sur tablette</h3>
+<p>Avec Crew, un proche rejoint le vol depuis une tablette ou un téléphone. Sa console prend le nom <b>VAISSEAU · ENDURANCE</b> et montre un panneau <b>Anneau</b> qu’aucun autre vaisseau n’a.</p>
+<table>
+<thead><tr><th>Poste</th><th>Où</th><th>Son travail</th></tr></thead>
+<tbody>
+<tr><td>Copilote</td><td>À bord</td><td>Maintiens, SAS, autopilotes, listes</td></tr>
+<tr><td>Navigateur</td><td>À bord</td><td>La carte du système, le plan, la cible</td></tr>
+<tr><td>Ingénieur</td><td>À bord</td><td>Réserves, pannes, anneau</td></tr>
+<tr><td>Contrôle au sol</td><td>Sur Terre</td><td>Directeur de vol, trajectoire, guidage, systèmes, voix avec l’équipage</td></tr>
+</tbody>
+</table>
+<p>Les postes à bord agissent si le pilote l’accepte. Le sol subit le délai de la lumière : 1,3 seconde depuis la Lune, bien plus depuis une planète. Derrière le trou de ver, il n’entend plus rien : la console garde votre dernier mot et écrit <b>Liaison coupée</b>.</p>
+
+<h3 id="tars-endurance">TARS aux commandes</h3>
+<p>TARS connaît les mêmes autopilotes que vous. Ouvrez-le avec <k do="tars">F6</k>. Des demandes utiles :</p>
+<ul>
+<li>sans clé : « Circularise », « Vise le Lander », « Amarre-nous », « Désamarre », « Coupe l’autopilote » ;</li>
+<li>avec une clé : « Mets l’anneau à cinq tours par minute », « Planifie un transfert vers la Lune et dis-moi combien de temps dure la poussée ».</li>
+</ul>
+</section>
+
+<g-inclure f="autour"/>
+
+<section id="pieges" court="Pièges et questions">
+<h2>Pièges fréquents, et questions pour vérifier</h2>
+<p class="chapo">Avec ce vaisseau, les erreurs arrivent lentement. C’est leur défaut : quand on les voit, elles ont déjà une minute.</p>
+<table>
+<thead><tr><th>Symptôme</th><th>Cause</th><th>Remède</th></tr></thead>
+<tbody>
+<tr><td>Le vaisseau continue après la coupure</td><td>Le moteur s’éteint en une seconde et demie</td><td>Coupez 3 m/s avant ; finissez aux petits propulseurs</td></tr>
+<tr><td>Je suis passé dans un autre vaisseau</td><td>Crochet sans Maj</td><td>L’autre crochet vous ramène</td></tr>
+<tr><td>Le roulis ne répond plus</td><td>L’anneau est commandé</td><td>Ramenez l’anneau à 0</td></tr>
+<tr><td>Le nez ne tourne plus du tout</td><td>Le mode RCS est en translation</td><td><k do="spaceSystem:rcsMode">S-Digit9</k></td></tr>
+<tr><td>Le manche lutte contre moi</td><td>Un maintien est engagé</td><td><k do="stopFlight">Backspace</k></td></tr>
+<tr><td>J’ai poussé vers la cible et elle s’éloigne</td><td>En orbite, avancer fait monter et ralentir</td><td>L’onglet CIBLE, <b>Rendez-vous</b></td></tr>
+<tr><td>La poussée finie, l’orbite est penchée</td><td>Poussée longue commencée trop tard</td><td>Partez une demi-durée avant, ou laissez <b>EXÉCUTER</b></td></tr>
+<tr><td>« Endurance ne se pose jamais »</td><td>Atterrir ou décoller demandé</td><td>Prenez le Ranger ou le Lander</td></tr>
+<tr><td>Le maintien à poste refuse</td><td>Rien à moins de cinq kilomètres, ou vous êtes chez Gargantua</td><td>Approchez d’abord ; là-bas, tenez à la main</td></tr>
+<tr><td>Un visiteur n’arrive pas à s’amarrer</td><td>L’anneau tourne, ou le port est pris</td><td>Anneau à 0 ; vérifiez le panneau ENDURANCE</td></tr>
+<tr><td>Rebond sur un port</td><td>Trop vite, trop de travers ou trop de côté</td><td>Reculez de dix mètres, annulez la dérive, recommencez</td></tr>
+<tr><td>Le temps ne m’obéit plus</td><td>L’autopilote le règle</td><td>Le bouton de temps de la carte du hub</td></tr>
+<tr><td>Point fixe engagé, je tombe</td><td>0,24 g ne porte pas le poids près de la Terre</td><td><k do="stopFlight">Backspace</k>, prograde, plein gaz</td></tr>
+<tr><td>Transfert dans la roue ne fait rien</td><td>Il attend un plan à faible poussée</td><td>Passez par l’onglet MISSION, puis <b>EXÉCUTER</b></td></tr>
+</tbody>
+</table>
+
+<h3 id="questions">Dix questions</h3>
+<g-quiz>
+<q-t q="Pourquoi l’Endurance ne peut-elle pas se poser, même sur la Lune où elle pèse peu ?"><p>Sa poussée la porterait au-dessus de la Lune, mais elle n’a ni train ni structure pour toucher un sol. Le jeu refuse l’atterrissage partout. C’est le travail du Ranger et du Lander.</p></q-t>
+<q-t q="Combien de tours par minute pour 0,84 g, et combien de temps pour y arriver ?"><p>Cinq tours par minute, atteints en une cinquantaine de secondes.</p></q-t>
+<q-t q="Vous passez de deux à quatre tours par minute. La pesanteur double-t-elle ?"><p>Non, elle quadruple : elle suit le carré de la rotation. De 0,13 à 0,54 g.</p></q-t>
+<q-t q="Vous voulez gagner 94 m/s. Combien de temps poussez-vous, et quand commencez-vous ?"><p>94 divisé par 2,35 : quarante secondes. Vous commencez vingt secondes avant le point voulu, et vous coupez vers 91 m/s.</p></q-t>
+<q-t q="Vous poussez vers l’avant au point le plus bas. Qu’est-ce qui change ?"><p>AP monte. PE, l’endroit où vous êtes, ne bouge pas.</p></q-t>
+<q-t q="PE descend à 120 km autour de la Terre. Que faites-vous ?"><p>Prograde et plein gaz tout de suite. L’air chauffe déjà la coque, et sous 100 km le vaisseau est perdu. Aucune protection ne le fera à votre place.</p></q-t>
+<q-t q="Le Ranger veut s’amarrer pendant que l’anneau tourne. Que lui répondez-vous ?"><p>« Attends. » Vous ramenez l’anneau à 0, vous tenez l’attitude, puis il approche. S’il n’a pas le choix, il doit se mettre dans l’axe et tourner à la même vitesse.</p></q-t>
+<q-t q="Vous pilotez l’Endurance et vous cliquez sur DÉSAMARRER. Qui s’en va ?"><p>Tous les vaisseaux amarrés à elle. Pour n’en laisser partir qu’un, prenez d’abord ses commandes.</p></q-t>
+<q-t q="Vous quittez l’Endurance avec le crochet, au milieu d’une poussée. Que devient-elle ?"><p>Son autopilote s’arrête. Elle continue sur l’orbite inachevée, sans moteur, en gardant sa rotation.</p></q-t>
+<q-t q="Une heure sur l’orbite de l’Endurance, à 18 M de Gargantua : combien au loin ?"><p>Une heure et six minutes environ. Pour un écart de plusieurs fois, il faut descendre tout près de l’horizon.</p></q-t>
+</g-quiz>
+</section>
+
+<section id="fiche" class="fiche" court="Fiche de genou">
+<h2>Fiche de genou : Endurance</h2>
+<button type="button" class="b-imprimer">Imprimer la fiche</button>
+<div class="colonnes">
+<div><h4>Les chiffres</h4>
+<ul>
+<li>900 t, 940 t avec le Ranger</li>
+<li>0,24 g : 2,35 m/s par seconde</li>
+<li>100 m/s : 45 s de poussée</li>
+<li>Après la coupure : encore 3 m/s</li>
+<li>Demi-tour : 9 s</li>
+<li>Coque : 700 K. PE au-dessus de 200 km</li>
+</ul></div>
+<div><h4>L’anneau</h4>
+<ul>
+<li>Plus, moins : <k do="spaceSystem:ringUp">S-BracketRight</k> <k do="spaceSystem:ringDown">S-BracketLeft</k></li>
+<li>3 tr/min : 0,30 g · 4 : 0,54 g</li>
+<li>5 tr/min : 0,84 g, en 50 s</li>
+<li>6 tr/min : 1,21 g</li>
+<li>0 avant tout amarrage</li>
+</ul></div>
+<div><h4>Pointer</h4>
+<ul>
+<li>Prograde, rétrograde : <k>Digit1</k> <k>Digit2</k></li>
+<li>Radial : <k>Digit3</k> <k>Digit4</k></li>
+<li>Normal : <k>Digit5</k> <k>Digit6</k></li>
+<li>Cible : <k>Digit7</k></li>
+<li>SAS : <k do="sas">KeyT</k> · Commandes fines : <k do="precision">CapsLock</k></li>
+</ul></div>
+<div><h4>Pousser</h4>
+<ul>
+<li>Plein, coupé : <k do="throttleFull">KeyZ</k> <k do="throttleCut">KeyX</k></li>
+<li>Avant, arrière : <k>KeyH</k> <k>KeyN</k></li>
+<li>Gauche, droite : <k>KeyJ</k> <k>KeyL</k></li>
+<li>Bas, haut : <k>KeyI</k> <k>KeyK</k></li>
+</ul></div>
+<div><h4>Autopilotes</h4>
+<ul>
+<li>Circulariser : <k do="auto:circularize">Digit9</k></li>
+<li>Approche : <k do="auto:approach">Digit0</k></li>
+<li>À poste (5 km) : <k do="spaceSystem:keep">S-Digit8</k></li>
+<li>Amarrer : <k do="auto:dock">KeyB</k></li>
+<li>Assisté : <k do="assist">S-F4</k></li>
+<li>Tout couper : <k do="stopFlight">Backspace</k></li>
+</ul></div>
+<div><h4>Voyager</h4>
+<ul>
+<li>Carte : <k do="map">'m</k> · MISSION : <k do="missions">KeyO</k></li>
+<li>Plan : <k do="route">S-KeyO</k></li>
+<li>PLANIFIER, vérifier PE, EXÉCUTER</li>
+<li>Temps : <k do="warp:-1">Comma</k> <k do="warp:1">Period</k>, réel <k do="realTime">Slash</k></li>
+</ul></div>
+<div><h4>Amarrage</h4>
+<ul>
+<li>30 cm de l’axe, 10°, 0,5 m/s au plus</li>
+<li>50 m : 0,5 m/s · contact : 0,1 m/s</li>
+<li>Port avant, port arrière, un vaisseau chacun</li>
+<li>Désamarrer et reculer : <k do="spaceSystem:keep">S-Digit8</k></li>
+</ul></div>
+<div><h4>Urgence</h4>
+<ul>
+<li>Coque chaude : prograde, plein gaz</li>
+<li>Rotation : <k do="jetSystem:recover">S-KeyX</k></li>
+<li>Panne : <k do="ack">Enter</k>, liste, action</li>
+<li>Perdu : lâchez tout, l’orbite tient</li>
+</ul></div>
+<div><h4>Gargantua</h4>
+<ul>
+<li>1 M : 148 millions de km</li>
+<li>Endurance 18 M · Miller 10 M · Mann 40 M</li>
+<li>ISCO 1,24 M · horizon 1,06 M</li>
+<li>Transferts : moteur Cinéma, ou le Ranger</li>
+</ul></div>
+</div>
+</section>

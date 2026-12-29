@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="fr" data-guide="index">
+<head>
+<!-- Page fabriquée par scripts/build-guides.ts depuis docs/guides/_src/index.html : modifier la source, pas cette page. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guides de pilotage de KERR</title>
+<meta name="description" content="Neuf appareils, neuf guides. Du premier décollage à l’orbite de Gargantua, chacun apprend tout de son appareil à qui n’a jamais volé.">
+<link rel="preload" href="fonts/rajdhani-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<a class="saut" href="#contenu">Aller au contenu</a>
+<header class="barre">
+<a class="marque" href="index.html">Guides de pilotage</a>
+
+<div class="outils">
+
+<label class="disposition"><span>Clavier</span><select id="disposition"><option value="mac">AZERTY Mac</option><option value="pc">AZERTY PC</option><option value="qw">QWERTY</option></select></label>
+</div>
+</header>
+<div class="resultats" id="resultats" hidden></div>
+<div class="heros"><img src="../img/showcase/ship-endurance-gargantua.webp" alt="Un vaisseau et l’Endurance devant le trou noir Gargantua et son disque de matière incandescente" width="1920" height="1080" fetchpriority="high"><div class="heros-texte"><h1>Guides de pilotage</h1><p>Neuf appareils, neuf guides. Du premier décollage à l’orbite de Gargantua, chacun apprend tout de son appareil à qui n’a jamais volé.</p></div></div>
+<div class="corps"><main id="contenu">
+<section id="choisir" court="Choisir son appareil">
+<h2>Choisir son appareil</h2>
+<p class="chapo">Tous les guides partent de zéro et se suffisent : prenez l’appareil qui vous fait envie. La difficulté indiquée est celle d’un premier vol complet, avec les aides du jeu.</p>
+
+<h3 id="les-avions">Les avions</h3>
+<div class="rang">
+<figure class="carte"><a href="f35.html"><img src="img/f35/heros.avif" alt="Un F-35 en vol" width="1920" height="950" loading="lazy" decoding="async"></a><figcaption><b><a href="f35.html">F-35B et F-35C</a></b> <span class="tag">Moyenne</span><br>L’avion de combat : école de vol, voltige, radar et missiles, porte-avions. Il pardonne beaucoup, car ses calculateurs l’empêchent de partir en vrille ; c’est la vitesse à laquelle tout arrive qui surprend.</figcaption></figure>
+<figure class="carte"><img src="img/a320/heros.avif" alt="Un Airbus A320 en vol devant une chaîne de montagnes enneigées" width="1600" height="900" loading="lazy" decoding="async"><figcaption><b>Airbus A320</b> <span class="tag">Guide à venir</span><br>L’avion de ligne : plan de vol, pilote automatique, approche aux instruments. Le pilotage est doux, mais il y a beaucoup de boutons et un ordre à respecter.</figcaption></figure>
+</div>
+
+<h3 id="helicos-drones">Les hélicoptères et les drones</h3>
+<div class="rang">
+<figure class="carte"><a href="h145.html"><img src="img/h145/heros.avif" alt="Un hélicoptère H145 en vol devant des sommets enneigés" width="1600" height="900" loading="lazy" decoding="async"></a><figcaption><b><a href="h145.html">H145</a></b> <span class="tag">Exigeante</span><br>L’hélicoptère de secours : treuil, élingue, vol de nuit. Le stationnaire se tient seul au départ ; ce sont les missions en montagne qui demandent de la précision.</figcaption></figure>
+<figure class="carte"><a href="ec130.html"><img src="img/ec130/heros.avif" alt="Un hélicoptère EC130 en vol" width="1920" height="1080" loading="lazy" decoding="async"></a><figcaption><b><a href="ec130.html">EC130</a></b> <span class="tag">Facile</span><br>L’hélicoptère de promenade : une cabine vitrée et un seul moteur. Manche lâché, il reste où il est : on a le temps de comprendre.</figcaption></figure>
+<figure class="carte"><img src="img/drone/heros.avif" alt="Un drone en vol près de la tour Eiffel" width="1440" height="810" loading="lazy" decoding="async"><figcaption><b>Drones</b> <span class="tag">Guide à venir</span><br>Le drone photo tient sa place tout seul. Le drone de course ne tient rien : en mode Acro, il garde l’inclinaison que vous lui laissez.</figcaption></figure>
+</div>
+
+<h3 id="les-vaisseaux">Les vaisseaux</h3>
+<div class="rang">
+<figure class="carte"><img src="img/ranger/heros.avif" alt="Le Ranger en orbite au-dessus de la Terre" width="1653" height="930" loading="lazy" decoding="async"><figcaption><b>Ranger</b> <span class="tag">Guide à venir</span><br>Le vaisseau à tout faire : il décolle d’une piste, monte en orbite, se pose sur la Lune et revient en planant. Ses autopilotes volent chaque étape ; reste à comprendre l’orbite.</figcaption></figure>
+<figure class="carte"><img src="img/lander/heros.avif" alt="Le Lander au-dessus du sol lunaire, ses moteurs allumés" width="1500" height="844" loading="lazy" decoding="async"><figcaption><b>Lander</b> <span class="tag">Guide à venir</span><br>L’atterrisseur : quatre fois la masse du Ranger, fait pour descendre sur la Lune ou Mars. Sur la Lune, sans air pour le ralentir, il n’a que son moteur : il faut s’y prendre tôt.</figcaption></figure>
+<figure class="carte"><a href="navette.html"><img src="img/navette/heros.avif" alt="La navette spatiale" width="1920" height="1080" loading="lazy" decoding="async"></a><figcaption><b><a href="navette.html">Navette spatiale</a></b> <span class="tag">Très exigeante</span><br>Du pas de tir à la piste : lancement, soute, bras, rentrée. Elle revient sans moteur : une seule approche, pas de second essai.</figcaption></figure>
+<figure class="carte"><img src="img/endurance/heros.avif" alt="L’Endurance" width="1800" height="1169" loading="lazy" decoding="async"><figcaption><b>Endurance</b> <span class="tag">Guide à venir</span><br>Le vaisseau-mère : il ne se pose jamais et relie les mondes, jusqu’à Gargantua. Peu de gestes, mais des trajets à préparer.</figcaption></figure>
+</div>
+</section>
+
+<section id="envie" court="Que voulez-vous faire ?">
+<h2>Que voulez-vous faire ?</h2>
+<div class="defile tableau"><table>
+<thead><tr><th>Votre envie</th><th>L’appareil</th></tr></thead>
+<tbody>
+<tr><td>Voler tout de suite, sans rien apprendre d’abord</td><td>Un drone photo (à venir) ou <a href="ec130.html">l’EC130</a></td></tr>
+<tr><td>Survoler sa ville ou une montagne, lentement et de près</td><td><a href="ec130.html">EC130</a>, drones (à venir)</td></tr>
+<tr><td>Apprendre à piloter un avion, leçon après leçon</td><td><a href="f35.html">F-35</a></td></tr>
+<tr><td>Aller d’un aéroport à un autre comme un équipage</td><td>A320 (à venir)</td></tr>
+<tr><td>Se battre, seul ou contre des amis</td><td><a href="f35.html">F-35</a></td></tr>
+<tr><td>Se poser sur un porte-avions</td><td><a href="f35.html">F-35B à la verticale, F-35C avec la crosse</a></td></tr>
+<tr><td>Secourir quelqu’un</td><td><a href="h145.html">H145</a></td></tr>
+<tr><td>Courir entre des portes, faire des figures</td><td>Drones de course (à venir), <a href="f35.html">F-35</a></td></tr>
+<tr><td>Se mettre en orbite et rejoindre la station spatiale</td><td>Ranger (à venir), <a href="navette.html">navette</a></td></tr>
+<tr><td>Marcher sur la Lune ou sur Mars</td><td>Ranger (à venir), Lander (à venir)</td></tr>
+<tr><td>Vivre un lancement et une rentrée complets</td><td><a href="navette.html">Navette spatiale</a></td></tr>
+<tr><td>Traverser le trou de ver et approcher Gargantua</td><td>Ranger (à venir), Endurance (à venir)</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section id="parcours" court="Un parcours d’apprentissage">
+<h2>Un parcours, du plus simple au plus complet</h2>
+<p class="chapo">Rien n’oblige à suivre cet ordre. Il évite seulement d’apprendre deux choses difficiles à la fois : chaque étape prépare la suivante.</p>
+<ol class="etapes">
+<li><h4>Un drone photo : les axes et la caméra</h4><p>Monter, tourner, avancer, sans peur de tomber. Vous apprenez aussi l’interface du jeu. Guide des drones (à venir)</p></li>
+<li><h4>L’EC130 : le stationnaire et l’approche</h4><p>La machine a maintenant un poids et un élan. Vous apprenez à regarder loin et à ralentir à temps. <a href="ec130.html">Guide de l’EC130</a></p></li>
+<li><h4>Le F-35 : l’air, la vitesse, la piste</h4><p>Suivez son école de vol : premier vol, tour de piste, atterrissage. <a href="f35.html">Guide du F-35</a></p></li>
+<li><h4>L’A320 : les procédures</h4><p>Préparer un vol, confier la route au pilote automatique, finir aux instruments. Guide de l’A320 (à venir)</p></li>
+<li><h4>Le H145 : la précision</h4><p>Tenir au mètre près au-dessus d’une personne, avec du vent et du relief. <a href="h145.html">Guide du H145</a></p></li>
+<li><h4>Le Ranger : l’orbite</h4><p>Accélérer pour monter, freiner pour descendre, s’amarrer, puis revenir. Guide du Ranger (à venir)</p></li>
+<li><h4>Le Lander : se poser sans air</h4><p>Une descente au moteur, où chaque seconde de retard coûte du carburant. Guide du Lander (à venir)</p></li>
+<li><h4>La navette : tout à la fois</h4><p>Une montée de fusée, un travail en orbite, un atterrissage de planeur. <a href="navette.html">Guide de la navette</a></p></li>
+<li><h4>L’Endurance : les grands voyages</h4><p>Préparer un trajet entre les mondes, et ramener tout le monde à bord. Guide de l’Endurance (à venir)</p></li>
+</ol>
+</section>
+
+<section id="lire" court="Lire un guide">
+<h2>Comment lire un guide</h2>
+<div class="colonnes">
+<div><h3 id="lire-clavier">Votre clavier</h3><p>Choisissez-le en haut à droite : AZERTY Mac, AZERTY PC ou QWERTY. Toutes les touches de la page suivent. Avancer, par exemple, s’écrit ici <kbd class="kl" data-mac="Z" data-pc="Z" data-qw="W">Z</kbd>. Le jeu lit les touches de vol par leur place : la main se pose au même endroit sur tous les claviers.</p></div>
+<div><h3 id="lire-ordre">Dans quel ordre</h3><p>Lisez <b>L’appareil</b>, puis faites le <b>Premier vol</b> avec le jeu ouvert à côté. Revenez ensuite au cockpit, aux touches et aux automatismes, selon ce qui vous a manqué.</p></div>
+<div><h3 id="lire-chercher">Chercher</h3><p>La case <b>Chercher dans le guide</b> trouve un mot, un sigle ou une alarme. Un mot souligné en pointillé s’explique d’un clic. <b>Agrandir</b>, sur une image, la montre en grand.</p></div>
+<div><h3 id="lire-planches">Les planches</h3><p>Une image numérotée va avec sa liste : touchez un numéro, son explication s’allume, et l’inverse. Le clavier dessiné marche de même.</p></div>
+<div><h3 id="lire-listes">Les listes à cocher</h3><p>Les vérifications se cochent, et le guide s’en souvient. <b>Tout décocher</b> les prépare pour le vol suivant.</p></div>
+<div><h3 id="lire-fiche">La fiche de genou</h3><p>Le dernier chapitre tient sur une page : vitesses, touches, procédures. Imprimez-la et posez-la près du clavier.</p></div>
+</div>
+<aside class="note astuce"><b>Astuce</b><div><p>Le chapitre <b>Autour du vol</b> est commun à tous les guides : la barre du haut, le temps, la météo, les sauvegardes, TARS, le jeu à plusieurs. Une seule lecture suffit pour les neuf appareils.</p></div></aside>
+</section>
+</main></div>
+<footer class="pied"><p>Guide de KERR, à jour du 28 décembre 2026. Toutes les images viennent du jeu. <a href="../../">Ouvrir le jeu</a></p></footer>
+<script src="guide.js"></script>
+</body>
+</html>

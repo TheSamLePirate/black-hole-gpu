@@ -1,0 +1,878 @@
+<!--
+titre: Airbus A320
+resume: L’avion de ligne du jeu, de la porte à la porte. Après cette lecture, vous saurez démarrer l’avion éteint, programmer son MCDU, lire ses écrans, voler à la main et au pilote automatique, vous poser par tous les temps et traiter ses pannes.
+heros: img/a320/heros.avif
+herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du massif du Mont-Blanc
+-->
+<section id="appareil" court="L’appareil"><h2>Un avion de ligne qui se pilote par ses écrans</h2>
+<p class="chapo">L’A320 emmène des passagers d’un aéroport à un autre. Dans le jeu, c’est l’appareil le plus procédurier : son poste compte 583 commandes modélisées, dont environ 360 agissent. C’est aussi l’un des plus faciles à voler, parce que ses commandes électriques tiennent la trajectoire quand vous lâchez le manche.</p>
+<p>La version du jeu est un A320-214, avec deux réacteurs CFM56-5B4 de 120 kN chacun. Vous pouvez prendre l’avion prêt au bout de la piste et décoller d’une seule touche, ou le trouver éteint à son poste de stationnement et tout faire vous-même : batteries, <g-mot def="Auxiliary Power Unit : la petite turbine de la queue. Elle fournit le courant et l’air au sol, moteurs arrêtés.">APU</g-mot>, plan de vol, démarrage, repoussage et roulage.</p>
+<g-chiffres><c-t nom="Longueur">37,57<small>m</small></c-t><c-t nom="Masse par défaut">64,8<small>t</small></c-t><c-t nom="Carburant par défaut">8<small>t</small></c-t><c-t nom="Vitesse maximale (VMO)">350<small>kt</small></c-t><c-t nom="Mach maximal (MMO)">0,82</c-t><c-t nom="Poussée">2 × 120<small>kN</small></c-t><c-t nom="Rotation à la masse par défaut">135<small>kt</small></c-t><c-t nom="Piste la plus courte choisie d’office">2 000<small>m</small></c-t></g-chiffres>
+<g-note type="jeu" titre="Des nœuds et des pieds"><p>Le reste du jeu parle en mètres et en km/h. Les écrans de l’A320 affichent, comme les vrais, des <b>nœuds</b> (kt) et des <b>pieds</b> (ft). Ce guide reprend l’unité de l’écran. Pour convertir : 100 kt font 185 km/h, 1 000 ft font 305 m, et un niveau de vol FL340 veut dire 34 000 ft. Avec les unités métriques du jeu, le PFD écrit aussi l’altitude en mètres, suivie d’un M.</p></g-note>
+
+<h3 id="appareil-sait">Ce qu’il sait faire, ce qu’il ne sait pas faire</h3>
+<div class="colonnes"><div><h4>Il sait</h4><ul>
+<li>voler seul un plan de vol, de la montée à la descente, avec ses contraintes d’altitude ;</li>
+<li>se poser seul sur un <g-mot def="Instrument Landing System : deux faisceaux radio. Le localizer donne l’axe de la piste, le glide donne la pente de descente, en général 3°.">ILS</g-mot>, puis freiner et garder l’axe ;</li>
+<li>vous protéger du décrochage, de l’inclinaison excessive et de la survitesse ;</li>
+<li>subir 76 pannes, et vous dire quoi faire sur son écran central ;</li>
+<li>ravitailler des F-35 en vol, avec deux tuyaux déroulés sous les ailes.</li></ul></div>
+<div><h4>Il ne sait pas</h4><ul>
+<li>se poser court : la piste choisie d’office par le jeu mesure au moins 2 000 m ;</li>
+<li>faire de la voltige : l’inclinaison s’arrête à 67°, le nez à 30° vers le haut ;</li>
+<li>reculer seul : il faut un tracteur ;</li>
+<li>vous éjecter : il n’a pas de siège pour cela ;</li>
+<li>suivre les leçons, les défis et les missions de combat de l’école : ils prennent tous le F-35.</li></ul></div></div>
+
+<h3 id="appareil-livrees">Six livrées, trois états au sol, deux niveaux d’aide</h3>
+<p>Tout se règle dans <b>Réglages</b> › <b>Affichage</b> › <b>L’A320</b>. Le choix est gardé d’une partie à l’autre.</p>
+<table><thead><tr><th>Réglage</th><th>Valeurs</th><th>Ce que cela change</th></tr></thead><tbody>
+<tr><td>Livrée</td><td>Kerr, Blanc, Swiss, Austrian, Delta, American</td><td>La peinture seulement. La livrée Kerr porte l’anneau de Gargantua sur la dérive.</td></tr>
+<tr><td>Assistance</td><td>Réaliste, Assisté</td><td>Réaliste : rien n’est fait à votre place. Assisté : le train, les volets, les manettes, AP1 et les spoilers se font à leur moment. Voir <a href="#auto-assistance">les niveaux d’assistance</a>.</td></tr>
+<tr><td>A320 : piste et glide dans le poste</td><td>Oui, non</td><td>Dessine la piste, son axe et le point visé sur la vue du poste.</td></tr>
+<tr><td>Au sol : son état</td><td>Froid et éteint, APU en marche, Prêt au décollage</td><td>L’état dans lequel vous trouvez l’avion chaque fois qu’il est placé au sol. « Prêt au décollage » est la valeur de départ.</td></tr>
+<tr><td>Effets dans l’air et au sol</td><td>Oui, non</td><td>La vapeur sur l’aile, la fumée des pneus, les gerbes sur piste mouillée.</td></tr></tbody></table>
+<g-note type="reel"><p>L’enveloppe, la masse et les moteurs suivent ceux du vrai avion, et la plupart des systèmes viennent de l’A320 du simulateur libre FlightGear. Le jeu ne modélise qu’un pilote : vous faites le travail des deux. Il ne vérifie pas la masse maximale au décollage, et une survitesse déclenche des alarmes sans abîmer l’avion.</p></g-note>
+</section>
+
+<section id="premier-vol" court="Premier vol"><h2>Décoller, faire un tour, se poser : un quart d’heure</h2>
+<p class="chapo">Pour ce premier vol, l’avion fait l’essentiel et vous regardez. Vous partez de Paris – Le Bourget, vous décollez avec l’aide « Décollage facile », puis vous demandez l’approche automatique.</p>
+<g-etapes>
+<li><h4>Réglez l’aide</h4><p>Au titre, ouvrez <b>Réglages</b> › <b>Affichage</b> › <b>L’A320</b>. Mettez <b>Assistance</b> sur <b>Assisté</b> et laissez <b>Au sol : son état</b> sur <b>Prêt au décollage</b>.</p><voir>Les deux valeurs sont allumées.</voir></li>
+<li><h4>Choisissez l’avion et le terrain</h4><p>Revenez au titre, puis <b>En avion</b> › <b>Vol libre</b>. Avion : <b>Airbus A320</b>. Aérodrome : <b>LFPB · Paris – Le Bourget</b>. Départ : <b>Sur la piste</b>. Heure : <b>Matin</b>. Météo : <b>Clair</b>. Cliquez sur <b>Lancer le vol</b>.</p><voir>Vous êtes assis à gauche dans le poste, la piste devant vous, les moteurs au ralenti.</voir></li>
+<li><h4>Regardez autour de vous</h4><p>Glissez la souris dans la vue pour tourner la tête, et utilisez la molette loin de toute commande pour zoomer. <k do="resetShipView">S-KeyR</k> remet la tête droite.</p><voir>Les deux écrans devant vous : le PFD à gauche, le ND à sa droite.</voir></li>
+<li><h4>Lancez le décollage facile</h4><p>Pressez <k do="auto:takeoff">KeyU</k>. L’avion sort ses volets, lâche le frein de parc et pousse les manettes à fond. Gardez l’axe de la piste avec <k do="held:yawLeft">KeyA</k> et <k do="held:yawRight">KeyD</k>, par petites touches.</p><voir>En haut du PFD : <span class="val">MAN TOGA</span>, <span class="val">SRS</span>, <span class="val">RWY</span>.</voir></li>
+<li><h4>Laissez-le monter</h4><p>À <g-mot def="Vitesse de rotation : celle à laquelle on lève le nez.">VR</g-mot>, environ 135 kt, il lève le nez à 12°. Le train rentre, AP1 s’engage à 400 ft, les manettes reviennent au cran CL à 1 500 ft et les volets rentrent. Ne touchez plus au manche : au-delà de la moitié de sa course, il coupe le pilote automatique.</p><voir><span class="val">AP1</span> et <span class="val">A/THR</span> à droite du bandeau, le train et les volets rentrés sur l’écran central.</voir></li>
+<li><h4>Volez un peu</h4><p>Pressez <k do="mount">KeyV</k> pour voir l’avion de l’extérieur, puis encore jusqu’à revenir au poste. Tenez <k do="target">Tab</k> : la roue s’ouvre. Dans <b>FCU</b> › <b>Cap</b>, changez le cap de quelques dizaines de degrés.</p><voir>L’avion s’incline de 25° au plus et prend le nouveau cap.</voir></li>
+<li><h4>Demandez l’atterrissage</h4><p>Pressez <k do="auto:land">F7</k>. L’avion choisit une piste équipée, tourne pour se placer sur son axe, descend, freine et sort ses volets et son train au bon moment.</p><voir><span class="val">LOC</span> puis <span class="val">G/S</span> passent en vert dans le bandeau : vous êtes sur l’axe et sur la pente.</voir></li>
+<li><h4>Laissez-le se poser</h4><p>Sous 400 ft le bandeau écrit <span class="val">LAND</span>, à 50 ft <span class="val">FLARE</span>, puis <span class="val">ROLL OUT</span> sur la piste. En mode Assisté, les inverseurs s’ouvrent et l’autofrein ralentit l’avion.</p><voir>Un message donne votre note sur 20 et l’endroit du toucher.</voir></li>
+<li><h4>Rangez l’avion</h4><p>Sous 40 kt, la tour vous attribue un poste libre et une ligne au sol y conduit. Poussez un peu les manettes avec <k do="held:throttleUp">ShiftLeft</k>, suivez la ligne au palonnier, à 10 kt en virage. Une fois au poste, serrez le frein de parc : roue, <b>Configuration</b> › <b>Frein de parc</b>.</p><voir>« Poste … : frein de parc, moteurs coupés ». Vous venez de voler de bout en bout.</voir></li>
+</g-etapes>
+<g-note type="astuce" titre="Si quelque chose tourne mal"><p><k do="stopFlight">Backspace</k> coupe tous les automatismes. L’avion garde alors sa trajectoire, manche lâché : vous avez le temps de réfléchir. <k do="pause">Escape</k> met en pause.</p></g-note>
+<p>Au deuxième vol, passez à la main dès le décollage (<a href="#piloter-decollage">le décollage à la main</a>). Au troisième, volez un vrai trajet avec un plan de vol (<a href="#porte-a-porte">de la porte à la porte</a>).</p>
+</section>
+
+<section id="monter-a-bord" court="Monter à bord"><h2>Prendre l’avion, et d’où partir</h2>
+<p class="chapo">Il y a plusieurs portes d’entrée. Le titre suffit pour partir de la piste. Pour partir d’un poste de stationnement, il faut la fiche « Préparer un vol ».</p>
+<g-fig src="img/a320/titre.avif" alt="L’écran En avion du titre, l’Airbus A320 choisi">Le titre, <b>En avion</b> › <b>Vol libre</b>. Les flèches de chaque ligne changent sa valeur ; un clic sur l’aérodrome ouvre la recherche.</g-fig>
+<table><thead><tr><th>Où</th><th>Comment</th><th>Ce que vous choisissez</th></tr></thead><tbody>
+<tr><td>Titre</td><td><b>En avion</b> › <b>Vol libre</b>, Avion : Airbus A320</td><td>N’importe quel aéroport du monde (code, nom ou ville), départ sur la piste, en finale à 15 km ou en croisière à 40 km, heure, météo, carburant de 25 à 100 %</td></tr>
+<tr><td>« Préparer un vol — A320 »</td><td>En vol dans l’A320, demandez à TARS : « ouvre la préparation du vol »</td><td>Les mêmes choix, et en plus le départ <b>Au poste</b>, le numéro du poste et la destination du plan de vol</td></tr>
+<tr><td>TARS</td><td><k do="tars">F6</k>, puis une phrase</td><td>« Mets-moi en finale au Bourget dans l’A320, de nuit, sous la pluie »</td></tr>
+<tr><td>Flotte</td><td>Roue, <b>Flotte</b> › <b>Ajouter un A320</b>, puis <b>Incarner</b></td><td>Un second A320 vole avec vous ; vous prenez sa place en vol</td></tr></tbody></table>
+<g-note type="attention" titre="Où se trouve « Préparer un vol »"><p>La roue de l’A320 n’a pas cette entrée. En dehors de TARS, passez en caméra libre avec <k do="gameMode:free">F3</k>, tenez <k do="target">Tab</k> et choisissez <b>Voler en F-35</b> : malgré son nom, elle ouvre la fiche de l’avion en cours, donc celle de l’A320.</p></g-note>
+<g-fig src="img/a320/hub.avif" alt="La fiche Préparer un vol — A320, le départ Au poste choisi">La fiche s’ouvre par-dessus le vol en cours, qui n’est perdu qu’au clic sur <b>Voler</b>.</g-fig>
+<g-zoom src="img/a320/hub.avif" at="29,22.5,42,55" alt="La fiche Préparer un vol — A320 agrandie">De haut en bas : l’aérodrome ou son code, le départ, le numéro du poste, l’heure locale, la météo, le carburant et la destination du plan de vol.</g-zoom>
+
+<h3 id="bord-departs">Les quatre départs</h3>
+<table><thead><tr><th>Départ</th><th>Vous êtes</th><th>Idéal pour</th></tr></thead><tbody>
+<tr><td>Au poste</td><td>Garé, frein de parc serré. Les données de l’aéroport viennent d’OpenStreetMap et se chargent en quelques secondes. Si elles manquent, vous êtes aligné sur la piste et un message le dit.</td><td>Le vol complet</td></tr>
+<tr><td>Sur la piste</td><td>Aligné face au vent, moteurs au ralenti (ou éteints, selon <b>Au sol : son état</b>)</td><td>S’entraîner au décollage</td></tr>
+<tr><td>En finale</td><td>À 15 km de la piste et 900 m de haut, train sorti, volets au cran 2</td><td>S’entraîner à l’atterrissage</td></tr>
+<tr><td>En croisière</td><td>À 40 km du terrain et 6 000 m de haut, avion lisse</td><td>Découvrir le FCU, le MCDU, la descente</td></tr></tbody></table>
+<p>Au poste, le champ <b>Poste</b> reçoit un numéro comme <span class="val">C07</span> ; laissé vide, le jeu prend le plus proche du milieu de l’aéroport. Le carburant est un pourcentage de 8 tonnes, la charge normale du jeu, pas de la capacité des réservoirs.</p>
+<g-note type="astuce" titre="Quel aéroport choisir"><p>Une piste d’au moins 2 000 m, un ILS et, pour le départ au poste, un aéroport bien cartographié : Paris-CDG (LFPG), Nice (LFMN), Toulouse (LFBO), Zurich (LSZH), San Francisco (KSFO). Les procédures de départ et d’arrivée publiées (SID et STAR) n’existent dans le jeu que pour les États-Unis.</p></g-note>
+</section>
+
+<section id="cockpit" court="Le poste"><h2>Le poste, panneau par panneau</h2>
+<p class="chapo">Le poste de l’A320 suit une règle simple : un voyant éteint veut dire « tout va bien ». Cherchez ce qui est allumé, pas ce qui est éteint. Vous êtes assis à gauche, à la place du commandant ; la place de droite répète les mêmes écrans.</p>
+<g-planche src="img/a320/poste.avif" alt="Vue d’ensemble du poste de l’A320 depuis le siège gauche" legende="Le poste en croisière. Ces huit zones suffisent pour voler.">
+<p-t at="50,13" nom="Plafond">Au-dessus de votre tête : les systèmes. Vous n’y touchez presque pas en vol.</p-t>
+<p-t at="50,51.5" nom="FCU">Le bandeau sous le pare-brise : vitesse, cap, altitude, pilote automatique. Vous y passez vos ordres.</p-t>
+<p-t at="30.3,63.5" nom="PFD">L’écran de pilotage : assiette, vitesse, altitude, modes engagés.</p-t>
+<p-t at="37.7,63.5" nom="ND">L’écran de navigation : la route, le vent, le trafic.</p-t>
+<p-t at="50.4,63" nom="E/WD">En haut au centre : moteurs, carburant, volets, alarmes.</p-t>
+<p-t at="50.4,73.5" nom="SD">En bas au centre : une page par système.</p-t>
+<p-t at="43.2,82" nom="MCDU">Le clavier et l’écran du plan de vol.</p-t>
+<p-t at="49.6,91" nom="Manettes">Une par moteur, avec des crans. Vous les bougez ensemble.</p-t>
+</g-planche>
+
+<h3 id="cockpit-souris">Regarder, viser, cliquer, tourner</h3>
+<p>Posez le pointeur sur une commande : une bulle donne son nom et son état. Tout se fait ensuite à la souris.</p>
+<table><thead><tr><th>Geste</th><th>Effet</th><th>Exemple</th></tr></thead><tbody>
+<tr><td>Clic</td><td>Presse un poussoir, pousse un bouton du FCU, avance une autre commande d’un cran, ouvre un cache</td><td>AP1, une pompe, ENG MASTER</td></tr>
+<tr><td>Molette</td><td>Tourne un bouton, bascule un interrupteur ou déplace un levier, dans les deux sens</td><td>Volets, échelle du ND</td></tr>
+<tr><td>Glisser</td><td>Tourne aussi : un cran tous les 14 pixels</td><td>Altitude du FCU</td></tr>
+<tr><td>Maj + clic, Alt + clic ou bouton du milieu</td><td>Tire un bouton du FCU</td><td>Cap choisi par vous</td></tr>
+<tr><td>Glisser hors d’une commande</td><td>Tourne la tête</td><td>Lever les yeux vers le plafond</td></tr>
+<tr><td>Molette hors d’une commande</td><td>Zoome</td><td>Lire un écran</td></tr></tbody></table>
+<g-note type="attention" titre="Ce que dit la bulle"><p>« Pas encore relié : son système viendra plus tard » signale une commande décorative : la radio, le transpondeur, le radar météo, l’horloge. Il y a des exceptions : <b>CLR</b>, <b>RCL</b>, <b>T.O CONFIG</b> et le voyant <b>Annuler l’alarme</b> portent cette bulle à tort. Ils marchent.</p></g-note>
+<g-note type="attention" titre="La poignée du frein de parc"><p>Au poste, elle ne fait que <b>serrer</b> le frein. Pour le lâcher : roue, <b>Configuration</b> › <b>Frein de parc</b>, ou le bouton du Pupitre Assisté Visuel.</p></g-note>
+<p>Pour vous rapprocher d’un panneau, prenez la vue <b>Cabine, libre — les touches s’y déplacent</b> avec <k do="mount">KeyV</k> : les touches de vol déplacent alors votre œil dans l’avion, qui continue sa trajectoire. Engagez le pilote automatique avant, et revenez au siège pour piloter.</p>
+
+<h3 id="cockpit-fcu">Le FCU : vos ordres au pilote automatique</h3>
+<p>Le <g-mot def="Flight Control Unit : le bandeau de boutons sous le pare-brise.">FCU</g-mot> porte quatre boutons rotatifs. Chacun se tourne, se pousse et se tire, et tout l’avion se comprend avec cette seule règle :</p>
+<ul><li><b>Pousser</b>, c’est confier la tâche à l’avion : il suit le plan de vol. On dit <b>managé</b> (le jeu écrit aussi « géré »). La fenêtre montre des tirets et un point blanc.</li>
+<li><b>Tirer</b>, c’est donner votre ordre : l’avion prend le chiffre de la fenêtre. On dit <b>sélecté</b>.</li></ul>
+<p>Moyen de le retenir : je pousse vers l’avion, il s’en occupe ; je tire vers moi, je m’en occupe.</p>
+<g-planche src="img/a320/fcu.avif" alt="Le FCU de près, avec ses quatre fenêtres et ses boutons" legende="Le FCU et, à gauche, le panneau EFIS du commandant.">
+<p-t at="1.8,57" nom="QNH et STD">La molette règle la pression du terrain en hPa ; un clic passe en standard (STD, 1013).</p-t>
+<p-t at="3.2,74" nom="FD et LS">Les barres du directeur de vol, et les échelles d’ILS sur le PFD.</p-t>
+<p-t at="17,57" nom="Mode et échelle du ND">ILS, VOR, NAV, ARC, PLAN ; de 10 à 320 milles nautiques.</p-t>
+<p-t at="28.7,49" nom="SPD/MACH">Affiche la vitesse en nœuds ou en Mach.</p-t>
+<p-t at="33,55" nom="SPD">Vitesse. Poussée : celle du plan. Tirée : la vôtre, de 100 à 399 kt.</p-t>
+<p-t at="41,55" nom="HDG">Cap, au degré. Poussé : la route. Tiré : votre cap.</p-t>
+<p-t at="40.8,73" nom="LOC">Arme la capture de l’axe seul.</p-t>
+<p-t at="50,62" nom="AP1, AP2, A/THR">Les deux pilotes automatiques et l’auto-poussée. Allumés : engagés.</p-t>
+<p-t at="58.5,55" nom="ALT">Altitude, de 100 à 49 000 ft. La bague change le pas : 100 ou 1 000 ft.</p-t>
+<p-t at="68,55" nom="V/S">Vitesse verticale par 100 ft/min, ou pente en degrés.</p-t>
+<p-t at="67.8,73" nom="APPR">Arme l’axe et la pente : c’est le bouton de l’atterrissage automatique.</p-t>
+</g-planche>
+<table><thead><tr><th>Bouton</th><th>Pousser</th><th>Tirer</th><th>À savoir</th></tr></thead><tbody>
+<tr><td>SPD</td><td>Vitesse du plan : V2+10, 250 kt sous 10 000 ft, vitesse économique, vitesse d’approche</td><td>La vitesse affichée si vous venez de la tourner (moins de 10 s), sinon la vitesse actuelle</td><td>La cible est magenta sur le PFD quand elle est managée, cyan quand elle est sélectée</td></tr>
+<tr><td>HDG</td><td>Arme ou engage <span class="val">NAV</span> : l’avion suit la route</td><td>Prend le cap affiché s’il a été tourné dans les 45 s, sinon le cap actuel</td><td>Inclinaison limitée à 25°</td></tr>
+<tr><td>ALT</td><td><span class="val">CLB</span> ou <span class="val">DES</span> : monte ou descend en respectant les contraintes du plan</td><td><span class="val">OP CLB</span> ou <span class="val">OP DES</span> : va droit à l’altitude, sans tenir compte des contraintes</td><td>Tourner le bouton en palier ne fait rien : il faut pousser ou tirer. Tirer est ignoré à moins de 250 ft de l’altitude visée</td></tr>
+<tr><td>V/S</td><td>Se met en palier tout de suite</td><td>Prend la vitesse verticale actuelle, à corriger ensuite à la molette</td><td>L’avion ne protège pas votre vitesse d’un V/S trop fort : surveillez-la</td></tr></tbody></table>
+<p>Les autres boutons : <b>HDG-V/S / TRK-FPA</b> remplace le cap par la route au sol et la vitesse verticale par la pente ; <b>METRIC ALT</b> montre ou cache l’altitude en mètres ; <b>CSTR</b>, <b>WPT</b>, <b>VOR.D</b>, <b>NDB</b>, <b>ARPT</b> ajoutent une couche au ND, une à la fois. Il n’y a pas de bouton EXPED (montée ou descente rapide) au poste : il est dans la roue, <b>Pilote auto</b> › <b>EXPED</b>.</p>
+
+<h3 id="cockpit-pfd">Le PFD : l’écran de pilotage</h3>
+<p>Si vous ne deviez lire qu’un écran, ce serait le <g-mot def="Primary Flight Display : l’écran principal de pilotage.">PFD</g-mot>. Le haut dit ce que l’automatisme fait ; le reste dit ce que l’avion fait.</p>
+<g-planche src="img/a320/pfd.avif" alt="Le PFD en croisière" legende="Le PFD en croisière, au pilote automatique." cote>
+<p-t at="25,3.5" nom="Bandeau des modes (FMA)">Cinq colonnes : poussée, vertical, latéral, approche, engagement. À relire après chaque geste.</p-t>
+<p-t at="16,41" nom="Vitesse">En nœuds. La flèche jaune annonce la vitesse dans 10 s.</p-t>
+<p-t at="43.5,38" nom="Horizon et maquette">Les barres noires et jaunes sont l’avion. Les barres vertes sont les ordres du directeur de vol : centrez-les.</p-t>
+<p-t at="79.5,30" nom="Altitude">En pieds. La cible du FCU est cyan, une contrainte est magenta.</p-t>
+<p-t at="96,33" nom="Vitesse verticale">L’aiguille passe à l’ambre au-delà des limites.</p-t>
+<p-t at="50,88" nom="Cap">Le trait est le cap, le losange vert la route au sol.</p-t>
+</g-planche>
+<g-rang>
+<g-zoom src="img/a320/pfd.avif" at="0,0,100,14" alt="Le bandeau des modes agrandi : SPEED, ALT, NAV, AP1, 1 FD 2, A/THR">Le FMA de près : l’auto-poussée tient la vitesse (<b>SPEED</b>), l’avion tient son altitude (<b>ALT</b>) et suit la route (<b>NAV</b>). À droite, ce qui est engagé.</g-zoom>
+<g-zoom src="img/a320/pfd.avif" at="0,24,50,34" alt="La bande de vitesse agrandie : 245 kt, bande rouge et noire en haut">La bande de vitesse : 245 kt en face du triangle magenta, la vitesse managée. La bande rouge et noire est la limite à ne pas dépasser.</g-zoom>
+</g-rang>
+<p>La bande de vitesse porte vos limites. De bas en haut :</p>
+<table><thead><tr><th>Repère</th><th>Ce que c’est</th><th>Que faire</th></tr></thead><tbody>
+<tr><td>Bande rouge, en bas</td><td>α max : l’incidence maximale. L’avion refuse d’aller au-delà.</td><td>Poussez le manche, mettez des gaz</td></tr>
+<tr><td>Bande noire et ambre</td><td>α prot : la protection d’incidence commence</td><td>Reprenez de la vitesse</td></tr>
+<tr><td>Bande ambre, VLS</td><td>La plus petite vitesse normale, 1,23 fois la vitesse de décrochage de la configuration</td><td>Ne volez pas dessous</td></tr>
+<tr><td>F, S, rond vert</td><td>Les vitesses de rentrée des volets, des becs, et la meilleure vitesse avion lisse</td><td>Elles vous disent quand changer de cran</td></tr>
+<tr><td>Double trait ambre</td><td>La vitesse maximale du cran de volets suivant</td><td>Passez dessous avant de sortir le cran</td></tr>
+<tr><td>Bande rouge et noire, en haut</td><td>VMAX : la vitesse maximale dans cet état</td><td>Réduisez</td></tr></tbody></table>
+<p>À l’approche, le PFD ajoute les échelles de l’ILS (losanges magenta : l’axe en bas, la pente à droite) et, sous 2 500 ft, la hauteur radiosonde au bas de l’horizon, ambre sous 400 ft. En descente managée, un rond magenta à gauche de l’altitude dit où se trouve la pente calculée.</p>
+
+<h3 id="cockpit-nd">Le ND : la carte</h3>
+<g-planche src="img/a320/nd.avif" alt="Le ND en mode ARC en croisière" legende="Le ND en mode ARC, sur la route de Nice." cote>
+<p-t at="20,9" nom="Vitesses et vent">GS, la vitesse au sol ; TAS, la vitesse dans l’air ; dessous, la direction et la force du vent.</p-t>
+<p-t at="84,13" nom="Point suivant">Son nom, le cap pour y aller, la distance et l’heure d’arrivée.</p-t>
+<p-t at="44,45" nom="Route">Verte. Elle passe par les points du plan de vol.</p-t>
+<p-t at="50,81" nom="Votre avion">Le symbole jaune. La carte tourne autour de lui.</p-t>
+<p-t at="19.5,62.5" nom="Échelle">Les arcs donnent la distance. L’échelle se règle au panneau EFIS ou dans la roue, Instruments.</p-t>
+</g-planche>
+<g-rang>
+<g-zoom src="img/a320/nd.avif" at="0,0,40,10" alt="Le coin haut gauche du ND : GS 439, TAS 439">En haut à gauche : 439 kt au sol et dans l’air. Dessous, le vent ; des tirets quand il est nul.</g-zoom>
+<g-zoom src="img/a320/nd.avif" at="60,0,40,13" alt="Le coin haut droit du ND : LFMN, 139 degrés, 117 NM, 09:17">En haut à droite : prochain point Nice (LFMN), au 139°, à 117 milles, atteint à 09:17, heure universelle.</g-zoom>
+</g-rang>
+<table><thead><tr><th>Mode</th><th>Il montre</th><th>Quand</th></tr></thead><tbody>
+<tr><td>ARC</td><td>Ce qui est devant, sur 90°</td><td>En vol, presque toujours</td></tr>
+<tr><td>NAV (rose)</td><td>Le tour complet, l’avion au centre</td><td>Trafic derrière vous, attente, zone terminale</td></tr>
+<tr><td>ILS</td><td>L’axe, la pente, l’identifiant et la fréquence de l’ILS, la distance</td><td>Pour contrôler une approche</td></tr>
+<tr><td>VOR</td><td>L’écart par rapport à une balise</td><td>Navigation à l’ancienne</td></tr>
+<tr><td>PLAN</td><td>La route, le nord en haut</td><td>Relire le plan de vol au sol</td></tr></tbody></table>
+<p>Sur la route, vous verrez aussi <span class="val">T/C</span> (fin de montée) et <span class="val">T/D</span> (début de descente), le rond <span class="val">D</span> où l’avion ralentit pour l’approche, les contraintes d’altitude cerclées de magenta (ambre si l’avion va les manquer), les dix derniers milles de l’approche en tirets blancs et l’approche interrompue en tirets cyan. Les autres avions sont des losanges avec leur écart d’altitude en centaines de pieds ; un rond ambre demande de les chercher des yeux, un carré rouge de les éviter. Au sol, le ND devient une carte de l’aéroport avec votre itinéraire en magenta.</p>
+
+<h3 id="cockpit-ecam">L’ECAM : deux écrans qui surveillent l’avion</h3>
+<p>L’<g-mot def="Electronic Centralised Aircraft Monitor : le système qui surveille l’avion, affiche les alarmes et les procédures.">ECAM</g-mot> occupe le centre. L’écran du haut (E/WD) reste le même ; celui du bas (SD) change de page seul, selon la phase du vol.</p>
+<g-planche src="img/a320/ecam.avif" alt="Les deux écrans de l’ECAM en croisière" legende="À gauche l’E/WD, à droite le SD à la page CRUISE. Dans le poste, l’E/WD est au-dessus du SD." cote>
+<p-t at="25,17" nom="Moteurs">N1 (la soufflante) donne la poussée ; EGT, la température des gaz ; N2, le corps haute pression ; FF, le débit de carburant.</p-t>
+<p-t at="41,5.5" nom="Limite de poussée">Le mode et le N1 permis : CLB, FLX, TOGA…</p-t>
+<p-t at="20,62.5" nom="Carburant à bord">FOB, en kilogrammes.</p-t>
+<p-t at="40,59.5" nom="Becs et volets">La position réelle et le cran demandé. Cyan pendant le mouvement.</p-t>
+<p-t at="20,76" nom="Messages">À gauche, les alarmes et leurs actions, ou les rappels verts quand tout va bien. À droite, les mentions comme T.O. INHIBIT.</p-t>
+<p-t at="75,50" nom="SD">La page de système. Ici, la croisière.</p-t>
+</g-planche>
+<g-rang>
+<g-zoom src="img/a320/ecam.avif" at="0,0,50,55" alt="Les cadrans des moteurs agrandis">Les moteurs. L’aiguille verte est le N1 ; le petit rond bleu, celui que demandent les manettes ; le trait ambre, le maximum.</g-zoom>
+<g-zoom src="img/a320/ecam.avif" at="50,52,50,48" alt="Le bas de la page CRUISE agrandi : cabine, températures, masse">Le bas du SD ne change jamais : température de l’air, heure, masse de l’avion. Au-dessus, ici, la cabine.</g-zoom>
+</g-rang>
+<p>Pour appeler une page, pressez son bouton sur le pylône ; pressez-le encore pour revenir au choix automatique. Le bouton <b>ALL</b> ne fait rien au poste.</p>
+<g-fig src="img/a320/sd-pages.avif" alt="Douze pages du SD en mosaïque">Les boutons du pylône, dans l’ordre : ENG, BLEED, PRESS, ELEC ; HYD, FUEL, APU, COND ; DOOR, WHEEL, F/CTL, puis la page de croisière.</g-fig>
+<p>PRESS et HYD ne s’affichent pas pour le moment : l’écran montre CRUISE ou WHEEL à leur place.</p>
+<table><thead><tr><th>Page</th><th>Ce qu’elle montre</th><th>Quand l’ouvrir, ou quand elle s’ouvre seule</th></tr></thead><tbody>
+<tr><td>ENG</td><td>Carburant brûlé, huile, vibrations, démarreur</td><td>À appeler au démarrage ; s’ouvre seule au décollage</td></tr>
+<tr><td>BLEED</td><td>L’air prélevé sur les moteurs et l’APU, les packs</td><td>Panne d’air, démarrage d’un moteur</td></tr>
+<tr><td>PRESS</td><td>L’altitude de la cabine, sa variation, la différence de pression</td><td>Fuite de pressurisation</td></tr>
+<tr><td>ELEC</td><td>Batteries, bus, générateurs</td><td>Mise en route, panne électrique</td></tr>
+<tr><td>HYD</td><td>Les trois circuits vert, bleu, jaune et leurs pompes, 3 000 psi en temps normal</td><td>Fuite, pompe perdue</td></tr>
+<tr><td>FUEL</td><td>Les réservoirs, les pompes, la vanne de liaison</td><td>Fuite, déséquilibre</td></tr>
+<tr><td>APU</td><td>Sa vitesse, sa température, son générateur, <span class="val">AVAIL</span></td><td>À appeler pendant son démarrage</td></tr>
+<tr><td>COND</td><td>Les températures du poste et de la cabine</td><td>Confort</td></tr>
+<tr><td>DOOR</td><td>Les portes et les soutes, l’oxygène</td><td>À appeler avant de repousser</td></tr>
+<tr><td>WHEEL</td><td>Le train, les freins et leur température, l’autofrein, les spoilers</td><td>S’ouvre seule au roulage et à l’approche, train sorti</td></tr>
+<tr><td>F/CTL</td><td>Chaque gouverne et les calculateurs ELAC, SEC</td><td>S’ouvre seule quand vous testez les commandes au sol</td></tr>
+<tr><td>CRUISE</td><td>Le carburant brûlé, les vibrations, la cabine</td><td>S’ouvre seule en croisière</td></tr></tbody></table>
+<p>Il existe aussi une page <b>STS</b> : après une panne, elle résume ce qui ne marche plus et ce que cela change pour l’atterrissage.</p>
+
+<h3 id="cockpit-pylone">Le pylône et les manettes de poussée</h3>
+<g-planche src="img/a320/pylone.avif" alt="Le pylône central vu de haut" legende="Le pylône, entre les deux sièges.">
+<p-t at="31.8,14.8" nom="MCDU">Un par pilote. Voir plus bas.</p-t>
+<p-t at="50,18.8" nom="Panneau ECAM">Une touche par page, et CLR, RCL, STS, T.O CONFIG.</p-t>
+<p-t at="50,32" nom="Manettes de poussée">Molette ou glisser. Les petites palettes devant sont les inverseurs.</p-t>
+<p-t at="50,57.5" nom="ENG MASTER 1 et 2">Clic ou molette vers le haut : ON. Molette vers le bas : OFF.</p-t>
+<p-t at="50,63" nom="ENG MODE">CRANK, NORM, IGN/START.</p-t>
+<p-t at="40.8,66" nom="Aérofreins">Clic : arme les spoilers sol. Molette : moitié, puis pleins.</p-t>
+<p-t at="59,66" nom="Volets">0, 1, 2, 3, FULL. Molette vers vous : un cran de plus ; vers l’avant : un cran de moins.</p-t>
+<p-t at="51.8,90" nom="Frein de parc">La poignée PARK BRK. Un clic la serre.</p-t>
+</g-planche>
+<g-schema legende="Les crans des manettes. Le pourcentage est la course du levier, celle que montre la touche ou votre manette des gaz." alt="Course des manettes de poussée avec les crans inverseur, ralenti, CL, FLX MCT et TOGA"><svg viewBox="0 0 900 330">
+<rect x="60" y="150" width="780" height="34" rx="6" style="fill:var(--panneau)" class="tr"/>
+<line x1="60" y1="167" x2="840" y2="167" class="tr" stroke-width="2"/>
+<g class="tv" stroke-width="5"><line x1="180" y1="140" x2="180" y2="194"/><line x1="546" y1="140" x2="546" y2="194"/><line x1="674" y1="140" x2="674" y2="194"/><line x1="820" y1="140" x2="820" y2="194"/></g>
+<text x="180" y="120" text-anchor="middle" font-size="22" font-weight="700">Ralenti</text><text x="180" y="222" text-anchor="middle" font-size="16" class="v">0 %</text>
+<text x="546" y="120" text-anchor="middle" font-size="22" font-weight="700">CL</text><text x="546" y="222" text-anchor="middle" font-size="16" class="v">60 %</text>
+<text x="674" y="120" text-anchor="middle" font-size="22" font-weight="700">FLX/MCT</text><text x="674" y="222" text-anchor="middle" font-size="16" class="v">78 à 83 %</text>
+<text x="820" y="120" text-anchor="middle" font-size="22" font-weight="700">TOGA</text><text x="820" y="222" text-anchor="middle" font-size="16" class="v">dès 95 %</text>
+<text x="102" y="222" text-anchor="middle" font-size="16" class="g">Inverseurs</text><text x="102" y="243" text-anchor="middle" font-size="15" class="g">au sol</text>
+<path d="M190 262 H540" class="tr" stroke-width="2"/><path d="M190 256 V268 M540 256 V268" class="tr" stroke-width="2"/>
+<text x="365" y="288" text-anchor="middle" font-size="16">A/THR règle la poussée</text>
+<path d="M552 262 H822" class="tr" stroke-width="2"/><path d="M552 256 V268 M822 256 V268" class="tr" stroke-width="2"/>
+<text x="687" y="288" text-anchor="middle" font-size="16">C’est vous : décollage, remise de gaz</text>
+<text x="450" y="50" text-anchor="middle" font-size="18" class="g">Le levier fixe un plafond. L’auto-poussée travaille au-dessous.</text>
+</svg></g-schema>
+<ul>
+<li><b>CL</b> (climb) : le cran de tout le vol, de 1 500 ft à l’arrondi. L’auto-poussée y est active et choisit elle-même la poussée. Les leviers ne bougent pas : c’est normal.</li>
+<li><b>FLX/MCT</b> : décollage à poussée réduite si vous avez entré une température au MCDU, ou poussée continue maximale sur un seul moteur.</li>
+<li><b>TOGA</b> : toute la poussée. En approche, y pousser les manettes remet les gaz.</li>
+<li><b>Ralenti</b> : l’auto-poussée se coupe dès que les roues sont au sol. En vol, y ramener les leviers la rend inactive.</li></ul>
+
+<h3 id="cockpit-mcdu">Le MCDU : le plan de vol</h3>
+<p>Le <g-mot def="Multipurpose Control and Display Unit : l’écran et le clavier du système de gestion du vol.">MCDU</g-mot> est l’ordinateur où vous écrivez le vol. Le principe : tapez un texte, il s’inscrit en bas (le « brouillon »), puis pressez la touche de ligne à gauche ou à droite de la case à remplir. Ces touches s’appellent L1 à L6 et R1 à R6.</p>
+<g-planche src="img/a320/mcdu.avif" alt="Le MCDU du commandant, page F-PLN" legende="Le MCDU de gauche à la page F-PLN." cote>
+<p-t at="49,12.7" nom="Titre et numéro de page">Les flèches ← et → du clavier passent à la page voisine.</p-t>
+<p-t at="25,29" nom="Touches de ligne">Six à gauche, six à droite. Elles valident, ou ouvrent la ligne.</p-t>
+<p-t at="45,43.5" nom="Brouillon">Ce que vous tapez. CLR l’efface.</p-t>
+<p-t at="44,50.3" nom="Touches de page">DIR, PROG, PERF, INIT, DATA, F-PLN, RAD NAV, FUEL PRED, MCDU.</p-t>
+<p-t at="57,74" nom="Clavier">Lettres, chiffres, barre oblique, point, +/−, OVFY.</p-t>
+</g-planche>
+<g-rang>
+<g-zoom src="img/a320/mcdu.avif" at="29,9,40,38" alt="L’écran du MCDU agrandi, page F-PLN">La page F-PLN : départ de Paris, début de descente <b>(T/D)</b>, ralentissement <b>(DECEL)</b>, arrivée à Nice. Sur chaque ligne, l’heure et l’altitude prévues ; en bas, la distance restante et le carburant prévu à l’arrivée, en tonnes.</g-zoom>
+<g-zoom src="img/a320/mcdu.avif" at="26,47,45,43" alt="Le clavier du MCDU agrandi">Sous l’écran, deux rangées de touches de page, de DIR à MCDU. Plus bas, les flèches et les chiffres à gauche, les lettres à droite, CLR en bas à droite.</g-zoom>
+</g-rang>
+<p>Cliquer les lettres une à une est long. Deux moyens de taper avec votre vrai clavier :</p>
+<ul><li><b>Cliquez sur l’écran du MCDU.</b> Un badge « Libérer » apparaît : vos touches vont au MCDU. <k>Escape</k> ou un clic ailleurs rend le clavier au vol.</li>
+<li><b>Le petit bouton au-dessus du MCDU</b> (« MCDU : saisie au clavier »), à cliquer. En plus des lettres, <k>F1</k> à <k>F6</k> valent L1 à L6, et avec <kbd>Maj</kbd> R1 à R6. <k>Escape</k> pour en sortir.</li></ul>
+<p>Dans les deux cas, <k>Backspace</k> vaut CLR et les flèches font défiler. Attention : tant que le clavier est au MCDU, il ne pilote plus.</p>
+<g-fig src="img/a320/mcdu-pages.avif" alt="Huit pages du MCDU en mosaïque">Les pages utiles : INIT A, INIT B, F-PLN, PERF TAKE OFF ; PERF APPR, ARRIVAL, RADIO NAV, PROG.</g-fig>
+<table><thead><tr><th>Page</th><th>Ce que vous y entrez</th></tr></thead><tbody>
+<tr><td>INIT A</td><td>FROM/TO en R1 (<span class="val">LFPG/LFMN</span>), aéroport de secours, numéro de vol en L3 (la tour l’emploie), indice de coût en L5, niveau de croisière en L6 (<span class="val">FL340</span>)</td></tr>
+<tr><td>INIT B (flèche →)</td><td>La masse sans carburant et le centrage en R1, le carburant au bloc en R2. Le MCDU s’en sert pour calculer les vitesses ; cela ne change pas la masse réelle de l’avion</td></tr>
+<tr><td>F-PLN</td><td>La route. Un point tapé sur une touche de gauche s’insère avant la ligne. CLR puis la touche l’efface. À droite, une contrainte : <span class="val">250/FL100</span>, <span class="val">/+5000</span> (au-dessus), <span class="val">/-FL120</span> (au-dessous)</td></tr>
+<tr><td>LAT REV</td><td>S’ouvre par la touche de gauche d’un point, brouillon vide : aller direct à ce point (DIR TO), point suivant, nouvelle destination, voie aérienne (<span class="val">UN872/LESDO</span>), DEPARTURE au départ, ARRIVAL à l’arrivée</td></tr>
+<tr><td>ARRIVAL</td><td>L’approche, sa transition (VIA), et aux États-Unis la STAR. <span class="val">INSERT*</span> valide</td></tr>
+<tr><td>DIR</td><td>Aller directement à un point, tout de suite</td></tr>
+<tr><td>PERF</td><td>Une page par phase : TAKE OFF (V1, VR, V2, volets, température FLEX, altitudes de réduction), CLB, CRZ, DES, APPR (QNH, vent, minima, volets d’atterrissage, VAPP), GO AROUND</td></tr>
+<tr><td>PROG</td><td>Où vous en êtes : niveau, écart vertical, distance</td></tr>
+<tr><td>FUEL PRED</td><td>Le carburant prévu à l’arrivée</td></tr>
+<tr><td>RAD NAV</td><td>L’ILS et les balises écoutées</td></tr>
+<tr><td>DATA</td><td>L’état de l’avion et de sa base de données</td></tr>
+<tr><td>MCDU MENU</td><td>L’accès aux sous-systèmes, dont l’ordinateur Linux du bord (OBC LINK)</td></tr></tbody></table>
+<g-note type="astuce" titre="Trois réflexes au MCDU"><p>Une touche de ligne pressée, brouillon vide, sur V1, VR ou V2 prend la valeur calculée, une fois la masse et le carburant entrés. Un aéroport lointain peut répondre <span class="val">NOT IN DATA BASE</span> au premier essai : ses données arrivent, validez de nouveau. Les pages SEC F-PLN et ATC COMM sont inertes.</p></g-note>
+
+<h3 id="cockpit-plafond">Le plafond, panneau par panneau</h3>
+<p>Levez les yeux. Les poussoirs du plafond sont allumés seulement quand ils ne sont pas en position normale : <span class="val">OFF</span> en blanc, <span class="val">FAULT</span> en ambre. En vol, il doit être presque noir. Ses boutons ne portent pas d’inscription lisible : la bulle donne leur nom. Sur l’image, le bas est du côté du pare-brise.</p>
+<g-planche src="img/a320/plafond.avif" alt="Le plafond de l’A320" legende="Le plafond : trois colonnes, les systèmes essentiels au centre.">
+<p-t at="19,15" nom="ADIRS">Trois centrales inertielles : OFF, NAV, ATT. À mettre sur NAV pour aligner.</p-t>
+<p-t at="21,36.1" nom="Calculateurs de vol">ELAC, SEC, FAC. Ne les coupez que sur ordre de l’ECAM.</p-t>
+<p-t at="46,9.5" nom="Feu">Une poignée par moteur et une pour l’APU, sous cache, avec les agents extincteurs et les tests.</p-t>
+<p-t at="53,24" nom="Hydraulique">Pompes verte, bleue, jaune, le PTU et l’éolienne de secours (RAT).</p-t>
+<p-t at="50,36.3" nom="Carburant">Six pompes, la liaison X FEED, le mode manuel ou auto.</p-t>
+<p-t at="50,47.5" nom="Électricité">BAT 1 et 2, EXT PWR, APU GEN, GEN 1 et 2, BUS TIE.</p-t>
+<p-t at="50,64" nom="Air">Packs, prélèvements des moteurs et de l’APU, températures.</p-t>
+<p-t at="50,76.7" nom="Antigivrage">Ailes, moteur 1, moteur 2, sondes et pare-brise.</p-t>
+<p-t at="40,89.5" nom="Feux extérieurs">Éclats, balise, ailes, navigation, atterrissage, nez.</p-t>
+<p-t at="50,87.5" nom="APU">MASTER SW, puis START.</p-t>
+<p-t at="60,93.3" nom="Consignes">Ceintures, non-fumeurs, issues de secours.</p-t>
+</g-planche>
+<table><thead><tr><th>Panneau</th><th>Commandes qui agissent</th><th>Position en vol</th></tr></thead><tbody>
+<tr><td>ADIRS</td><td>IR 1, 2, 3 (OFF, NAV, ATT), ADR 1, 2, 3</td><td>NAV, ADR sans lumière</td></tr>
+<tr><td>Commandes de vol</td><td>ELAC 1-2, SEC 1-2-3, FAC 1-2</td><td>Sans lumière</td></tr>
+<tr><td>GPWS (alarme de proximité du sol)</td><td>TERR, SYS, G/S MODE, FLAP MODE, LDG FLAP 3</td><td>Sans lumière. LDG FLAP 3 pour se poser en CONF 3</td></tr>
+<tr><td>Oxygène</td><td>Équipage, masques des passagers sous cache</td><td>Équipage : sans lumière</td></tr>
+<tr><td>Feu</td><td>ENG 1, APU, ENG 2 FIRE sous cache, AGENT 1 et 2, TEST</td><td>Caches fermés</td></tr>
+<tr><td>Hydraulique</td><td>Pompes moteur verte et jaune, électriques bleue et jaune, PTU, RAT</td><td>Sans lumière, pompe électrique jaune arrêtée</td></tr>
+<tr><td>Carburant</td><td>Gauche 1-2, centre 1-2, droite 1-2, X FEED, mode</td><td>Pompes en marche, X FEED fermée</td></tr>
+<tr><td>Électricité</td><td>BAT 1-2, EXT PWR, GEN 1-2, APU GEN, BUS TIE, AC ESS FEED, IDG 1-2 sous cache, GALLEY</td><td>Sans lumière</td></tr>
+<tr><td>Air</td><td>PACK 1-2, débit, prélèvements ENG 1-2 et APU, X BLEED, HOT AIR, RAM AIR sous cache, trois températures</td><td>X BLEED sur AUTO, APU BLEED coupé après le démarrage</td></tr>
+<tr><td>Antigivrage</td><td>Ailes, moteurs 1 et 2, sondes et pare-brise</td><td>Selon la température et les nuages</td></tr>
+<tr><td>Pressurisation</td><td>Mode, DITCHING sous cache</td><td>AUTO</td></tr>
+<tr><td>Feux extérieurs</td><td>STROBE, BEACON, WING, NAV & LOGO, RWY TURN OFF, LAND, NOSE</td><td>Voir les listes de vérification</td></tr>
+<tr><td>APU</td><td>MASTER SW, START</td><td>Coupée après le démarrage des moteurs</td></tr>
+<tr><td>Consignes et lumière</td><td>SEAT BELTS, NO SMOKING, EMER EXIT LT, DOME, éclairages, test des voyants</td><td>EMER EXIT LT : ARM</td></tr>
+<tr><td>Moteurs</td><td>Démarrage manuel 1 et 2 sous cache</td><td>Sans lumière</td></tr>
+<tr><td>Soutes</td><td>Extincteurs avant et arrière sous cache, test</td><td>Caches fermés</td></tr></tbody></table>
+<p>Les commandes sans effet : les appels à l’équipage de cabine, l’évacuation, l’enregistreur phonique, la ventilation avionique, le chauffage des soutes et l’anti-pluie. Les essuie-glaces, eux, marchent, et les pare-soleil se rabattent.</p>
+
+<h3 id="cockpit-planche">Sous les écrans : train, autofrein, instruments de secours</h3>
+<p>Au centre de la planche de bord se trouvent le levier du train, les trois poussoirs de l’autofrein (<b>LO</b>, <b>MED</b>, <b>MAX</b>), les ventilateurs de freins, et l’<g-mot def="Integrated Standby Instrument System : un petit instrument autonome qui donne assiette, vitesse et altitude si les grands écrans s’éteignent.">ISIS</g-mot>. Presser de nouveau un poussoir d’autofrein allumé le désarme. <b>TERR ON ND</b> dessine le relief sur le ND. Les tablettes repliables et les repose-pieds fonctionnent aussi, pour le plaisir.</p>
+</section>
+
+<section id="hud" court="L’affichage"><h2>Ce que le jeu dessine par-dessus la vue</h2>
+<p class="chapo">Le vrai A320 n’a pas de collimateur. Dans le poste, ce sont donc ses écrans qui font foi, et le jeu n’ajoute que des repères d’approche et quelques messages. À l’extérieur, un affichage complet prend le relais.</p>
+<g-planche src="img/a320/glide-poste.avif" alt="La finale de Nice vue du poste, avec les repères d’approche dessinés sur la vue" legende="Finale de Nice à 4,4 km du seuil, au pilote automatique.">
+<p-t at="46.5,36" nom="Piste">Son contour, à sa vraie place, même dans la brume ou la nuit. Le nom de chaque piste est à côté.</p-t>
+<p-t at="50,33" nom="VISÉE">Le point de la piste où mène la pente. C’est là que l’avion doit aller.</p-t>
+<p-t at="37.3,40" nom="Cadres magenta">Ils jalonnent la descente jusqu’à la piste : passez dedans.</p-t>
+<p-t at="50.3,57" nom="Axe prolongé">Il part du seuil et recule de 15 km. S’il est incliné, vous êtes à côté.</p-t>
+<p-t at="20,50.5" nom="Carte de la piste">La distance, l’écart à l’axe et à la pente, et le PAPI.</p-t>
+<p-t at="68.5,45" nom="Échelle EL">La pente. Le losange magenta au centre : vous êtes dessus.</p-t>
+<p-t at="45,67" nom="Échelle AZ">L’axe, de la même façon.</p-t>
+<p-t at="65,75" nom="Fenêtre de l’approche">Distance, hauteur, temps avant l’arrondi, et le profil volé en blanc sur le profil idéal en vert.</p-t>
+</g-planche>
+<g-rang>
+<g-zoom src="img/a320/glide-poste.avif" at="14,45,12,11" alt="La carte de la piste agrandie : 4,4 km, dans l’axe, TRAJ 0,0 degré, PAPI deux blancs deux rouges">À 4,4 km, dans l’axe, sur la pente. Le <g-mot def="Quatre lampes au bord de la piste, qui donnent la pente à vue.">PAPI</g-mot> le confirme : deux blanches et deux rouges. Plus de blanches, vous êtes trop haut ; plus de rouges, trop bas.</g-zoom>
+<g-zoom src="img/a320/glide-poste.avif" at="57.5,67,15.5,30" alt="La fenêtre de l’approche agrandie">La fenêtre de l’approche : ce qui reste à parcourir, et le profil de la finale.</g-zoom>
+</g-rang>
+<p>Près du sol, l’aide écrit <span class="val">FLARE</span> : c’est le moment d’arrondir. Pour voler avec les seuls instruments, coupez « A320 : piste et glide dans le poste » dans <b>Réglages</b> › <b>Affichage</b> › <b>L’A320</b>.</p>
+
+<p>En haut, les voyants AP, A/THR et NAV de la barre restent éteints sur l’A320, même engagés : lisez le FMA.</p>
+
+<h3 id="hud-exterieur">De l’extérieur</h3>
+<p>Les vues extérieures montrent l’affichage vert commun aux avions du jeu : bande de vitesse, bande d’altitude, cap, Mach, facteur de charge, incidence, vitesse verticale, modes du pilote automatique. Il suit <em>vos</em> unités : en métrique, il compte en km/h et en mètres pendant que le PFD reste en nœuds et en pieds. Ce sont les mêmes valeurs.</p>
+<p><k do="hudDensity">Backquote</k> réduit l’affichage : complet, minimal, vue épurée. <k do="hudKind">S-Backquote</k> change son style. L’A320 ajoute trois vues : <b>Passager, à un hublot au-dessus de l’aile</b>, <b>Train principal, sous le ventre</b> et <b>Haut de la dérive, vers l’avant</b>. Parcourez-les avec <k do="mount">KeyV</k> et <k do="mount">S-KeyV</k>.</p>
+
+<h3 id="hud-roulage">Au sol : la ligne et le panneau de roulage</h3>
+<g-planche src="img/a320/roulage.avif" alt="Roulage vu du poste avec la ligne magenta au sol" legende="Le roulage guidé, après la clairance de la tour.">
+<p-t at="50,44" nom="Ligne au sol">Votre itinéraire. Elle commence devant le nez, à 18 m, et va jusqu’à 400 m.</p-t>
+<p-t at="50,10" nom="Panneau">Le côté, la distance du virage, le prochain taxiway et la vitesse conseillée, dans vos unités.</p-t>
+<p-t at="55,77" nom="ND">La carte de l’aéroport, votre route en magenta.</p-t>
+<p-t at="74,92" nom="SD">La page WHEEL, avec la température des freins.</p-t>
+</g-planche>
+
+<h3 id="hud-roue">La roue de l’A320</h3>
+<g-fig src="img/a320/roue.avif" alt="La roue de commandes de l’A320 ouverte dans le poste">La roue, <b>Tab</b> tenue. Visez un secteur et relâchez ; un secteur marqué ▸ ouvre une seconde roue.</g-fig>
+<p>Tenez <k do="target">Tab</k>. La roue passe par les mêmes commandes que le poste : ce qu’elle change bouge aussi sur le plafond ou le FCU. C’est la meilleure solution quand vous ne trouvez pas un bouton.</p>
+<table><thead><tr><th>Secteur</th><th>Contenu</th></tr></thead><tbody>
+<tr><td>Pilote auto</td><td>AP1, A/THR, FD, LOC, APPR, EXPED, NAV (plan de vol)</td></tr>
+<tr><td>FCU</td><td>Vitesse, Cap, Altitude, V/S : des pas en plus ou en moins, puis <b>Sélectée</b> (tirer) ou <b>Gérée</b> (pousser)</td></tr>
+<tr><td>Configuration</td><td>Train, volets par cran, aérofreins et <b>Armer les spoilers sol</b>, autofrein, inverseurs, frein de parc</td></tr>
+<tr><td>Approche</td><td>Terrain, piste, approche et entrée, <b>Armer l’approche</b>, remise de gaz, affichages</td></tr>
+<tr><td>Instruments</td><td>Mode et échelle du ND, baro STD ou QNH</td></tr>
+<tr><td>Décollage facile</td><td>Le décollage fait à votre place</td></tr>
+<tr><td>Assistance</td><td>Réaliste ou Assisté, sans passer par les Réglages</td></tr>
+<tr><td>Vue</td><td>La vue suivante</td></tr>
+<tr><td>Flotte, Interception, Ravitailleur</td><td>Voir <a href="#jouer">ce qu’on joue avec lui</a></td></tr></tbody></table>
+
+<h3 id="hud-pupitre">Le Pupitre Assisté Visuel</h3>
+<p>Ce bandeau, à activer dans <b>Réglages</b> › <b>Affichage</b>, garde les automatismes à portée de clic et explique chacun au survol : AP1, A/THR, NAV, EXPED, les quatre valeurs du FCU avec <b>Pousser</b> et <b>Tirer</b>, le train, les volets, l’autofrein, le frein de parc, et <b>⛔ Manuel (Retour arr.)</b>. Il aide beaucoup pendant les premiers vols.</p>
+<g-note type="attention"><p>Ses boutons <b>FD</b>, <b>LOC</b> et <b>APPR</b> ne répondent pas : passez par le FCU ou la roue.</p></g-note>
+<p>Le pas de l’altitude suit la bague du FCU : 100 ou 1 000 ft par clic.</p>
+
+<h3 id="hud-alertes">Les alertes</h3>
+<table><thead><tr><th>Ce que vous voyez ou entendez</th><th>Sens</th><th>Réponse</th></tr></thead><tbody>
+<tr><td>Voyant rouge, sonnerie répétée</td><td>Alarme : danger, action immédiate</td><td>Lisez l’E/WD, agissez, puis coupez la sonnerie en cliquant le voyant</td></tr>
+<tr><td>Voyant ambre, un seul coup de gong</td><td>Avertissement : à traiter sans urgence</td><td><k do="ack">Enter</k> l’acquitte, puis lisez l’E/WD</td></tr>
+<tr><td>« SINK RATE », « PULL UP »</td><td>Vous descendez trop vite vers le sol</td><td>Tirez, TOGA</td></tr>
+<tr><td>« TERRAIN »</td><td>Le relief se rapproche</td><td>Montez</td></tr>
+<tr><td>« TOO LOW, GEAR » ou « FLAPS »</td><td>Près du sol sans le train ou sans les volets d’atterrissage</td><td>Remettez les gaz si vous êtes en finale</td></tr>
+<tr><td>« GLIDESLOPE »</td><td>Sous 1 000 ft, plus de 1,3 point sous la pente</td><td>Revenez sur la pente ou remettez les gaz</td></tr>
+<tr><td>« DON’T SINK »</td><td>Vous perdez de l’altitude après le décollage</td><td>Reprenez la montée</td></tr>
+<tr><td>« BANK ANGLE »</td><td>Plus de 35° d’inclinaison</td><td>Lâchez le manche, puis redressez</td></tr>
+<tr><td>« 500… 50, 40, 30 »</td><td>Votre hauteur en pieds</td><td>Rythmez l’arrondi dessus</td></tr>
+<tr><td>« RETARD »</td><td>20 ft : manettes au ralenti (10 ft en atterrissage automatique)</td><td><k do="throttleCut">KeyX</k></td></tr></tbody></table>
+</section>
+
+<section id="touches" court="Les touches"><h2>Les touches, la manette, le reste</h2>
+<p class="chapo">Une quinzaine de touches suffisent pour voler. Elles sont données ici pour votre clavier, que vous pouvez choisir en haut de la page. Tout se règle dans <b>Réglages</b> › <b>Commandes</b>.</p>
+<g-clavier id="clavier-vol" titre="En vol et au sol">
+<t k="KeyW KeyS" do="held:pitchDown held:pitchUp" c="vol" tenu>Le mini-manche : baisser, lever le nez. Lâché, l’avion garde sa pente.</t>
+<t k="KeyQ KeyE" do="held:rollLeft held:rollRight" c="vol" tenu>Incliner à gauche, à droite. Lâché, l’inclinaison reste.</t>
+<t k="KeyA KeyD" do="held:yawLeft held:yawRight" c="vol" tenu>Le palonnier. Au sol, il tourne aussi la roue avant.</t>
+<t k="CapsLock" do="precision" c="vol">Commandes fines : le manche au quart de sa course, les manettes quatre fois plus lentes.</t>
+<t k="ShiftLeft AltLeft" do="held:throttleUp held:throttleDown" c="moteur" tenu>Avancer, reculer les manettes. Le cran CL est à 60 %.</t>
+<t k="ArrowUp ArrowDown" do="held:throttleUp held:throttleDown" c="moteur" tenu>Les mêmes.</t>
+<t k="KeyZ" do="throttleFull" c="moteur">TOGA : toute la poussée. En approche, c’est la remise des gaz.</t>
+<t k="KeyX" do="throttleCut" c="moteur">Manettes au ralenti.</t>
+<t k="S-KeyZ" do="jetSystem:ab" c="moteur">Inverseurs de poussée, au sol seulement. Encore : rentrés.</t>
+<t k="KeyG" do="gear" c="config">Train d’atterrissage.</t>
+<t k="KeyP" do="flaps" c="config">Volets : un cran de plus, puis de FULL à 0. Pour rentrer d’un cran, prenez le levier du poste ou la roue.</t>
+<t k="S-KeyP" do="airBrake" c="config">Aérofreins : pleins ou rentrés.</t>
+<t k="S-KeyB" do="jetSystem:stovl" c="config">Autofrein : arrêt, LO, MED, MAX (MAX au sol seulement).</t>
+<t k="End" do="pushback" c="config">Repoussage : appeler le tracteur, repousser droit, arrêter, dételer.</t>
+<t k="Quote" do="jetSystem:ap" c="auto">AP1 : le pilote automatique.</t>
+<t k="S-Quote" do="jetSystem:athr" c="auto">A/THR : l’auto-poussée. Le décollage l’arme déjà : une pression la couperait.</t>
+<t k="S-KeyM" do="jetSystem:nav" c="auto">NAV : suivre le plan de vol. Engage AP1 au besoin.</t>
+<t k="KeyU" do="auto:takeoff" c="auto">Décollage facile, au sol.</t>
+<t k="F7" do="auto:land" c="auto">Armer l’approche automatique.</t>
+<t k="Backspace" do="stopFlight" c="auto">Couper tous les automatismes.</t>
+<t k="S-KeyO" do="route" c="nav">Le panneau du plan de vol.</t>
+<t k="'m" do="map" c="nav">La carte et la tablette : pannes, check-lists, services.</t>
+<t k="F8" do="atlas" c="nav">L’Atlas : la carte du monde.</t>
+<t k="Enter" do="ack" c="systeme">Acquitter l’avertissement.</t>
+<t k="F6" do="tars" c="systeme">TARS : écrire (appui bref) ou parler (appui tenu).</t>
+<t k="F11" do="obcConsole" c="systeme">L’ordinateur Linux du bord.</t>
+<t k="KeyV" do="mount" c="vue">Vue suivante ; avec Maj, la précédente.</t>
+<t k="S-KeyV" do="mount" c="vue">Vue précédente.</t>
+<t k="S-KeyR" do="resetShipView" c="vue">Tête droite.</t>
+<t k="Backquote" do="hudDensity" c="vue">Densité de l’affichage.</t>
+<t k="S-IntlBackslash" do="scanner" c="vue">Le scanner.</t>
+<t k="Tab" do="target" c="jeu" tenu>Tenue : la roue de l’A320.</t>
+<t k="S-KeyK" do="leaveShip" c="jeu">Sortir à pied, avion arrêté.</t>
+<t k="Space" do="playPause" c="jeu">Arrêter, reprendre le temps.</t>
+<t k="Escape" do="pause" c="jeu">Fermer ce qui est ouvert, puis la pause.</t>
+</g-clavier>
+<g-note type="attention" titre="Ce qui n’a pas de touche"><p>Le <b>frein de parc</b> et l’<b>armement des spoilers sol</b> n’ont pas de touche. Prenez la roue (<b>Configuration</b>) ou le Pupitre Assisté Visuel. Un clic sur le levier des aérofreins arme aussi les spoilers. Les touches des autres avions, comme <k>KeyF</k> (mode de vol) ou <k>KeyT</k> (stabilisation), ne changent rien ici : l’A320 vole toujours par ses propres lois.</p></g-note>
+<g-manette titre="La manette, disposition d’avion de ligne">
+<b-t b="LS">Mini-manche : tangage et roulis</b-t><b-t b="RS">Tourner la tête ; elle revient quand vous lâchez</b-t><b-t b="R3">Zoom, tenu</b-t>
+<b-t b="RT LT">Manettes de poussée : plus, moins</b-t><b-t b="LB RB">Palonnier et roue avant</b-t><b-t b="L3">Inverseurs, au sol</b-t>
+<b-t b="A">A/THR</b-t><b-t b="B">Acquitter</b-t><b-t b="X">Autofrein, à tour de rôle</b-t><b-t b="Y">Repoussage, au sol</b-t>
+<b-t b="UP">Train</b-t><b-t b="DOWN">Volets, un cran de plus</b-t><b-t b="RIGHT">Aérofreins</b-t>
+<b-t b="VIEW">Vue suivante</b-t><b-t b="MENU">Bref : AP1. Long : les réglages</b-t>
+</g-manette>
+
+<h3 id="touches-hotas">Manche, manette des gaz, palonnier</h3>
+<p>Branchez-les puis ouvrez <b>Réglages</b> › <b>Commandes</b> et l’écran des manettes pour calibrer et affecter les axes. Le levier de gaz est <b>absolu</b> : sa position donne celle des manettes. Le bas de course a un cran de 4 % qui garantit le vrai ralenti, indispensable pour les spoilers et l’autofrein. Marquez 60 % (CL) et 80 % (FLX) d’un repère sur votre levier.</p>
+<p>Si vous avez bougé les manettes au clavier, le levier ne les reprend qu’en repassant par leur valeur : elles ne sautent pas.</p>
+<h3 id="touches-tactile">Écran tactile</h3>
+<p>Un manche apparaît en bas à gauche, qui commande le tangage et le <b>palonnier</b>, un levier de poussée en bas à droite et deux boutons pour le roulis. C’est suffisant pour surveiller un vol automatique ; pour voler à la main, préférez une manette. Les commandes du poste se touchent comme elles se cliquent.</p>
+</section>
+
+<section id="piloter" court="Piloter"><h2>Piloter à la main</h2>
+<p class="chapo">Le mini-manche de l’A320 ne commande pas les gouvernes. Il commande une trajectoire, et l’ordinateur trouve les gouvernes. Lâchez-le : l’avion continue exactement où il allait.</p>
+<h3 id="piloter-lois">Les trois lois de pilotage</h3>
+<p>En <b>loi normale</b>, tirer ou pousser demande un facteur de charge, entre −1 g et 2,5 g ; incliner demande une vitesse de roulis, 15° par seconde à fond. Vous n’avez rien à compenser : l’avion règle son plan horizontal seul. Des pannes le font passer dans une loi plus simple, avec moins de protections.</p>
+<g-schema legende="Ce que vous gardez et ce que vous perdez quand les pannes s’additionnent." alt="Les lois normale, alternate et directe comparées"><svg viewBox="0 0 900 360">
+<g class="tr" stroke-width="1.5"><rect x="20" y="20" width="270" height="320" rx="6" style="fill:var(--fond)"/><rect x="315" y="20" width="270" height="320" rx="6" style="fill:var(--fond)"/><rect x="610" y="20" width="270" height="320" rx="6" style="fill:var(--fond)"/></g>
+<g font-size="24" font-weight="700"><text x="40" y="58" style="fill:var(--ok)">Loi normale</text><text x="335" y="58" style="fill:var(--ambre)">Loi alternate</text><text x="630" y="58" style="fill:var(--rouge)">Loi directe</text></g>
+<g font-size="15" class="g"><text x="40" y="84">Tout va bien</text><text x="335" y="84">Deux circuits hydrauliques,</text><text x="335" y="104">deux ELAC, deux ADR perdus…</text><text x="630" y="84">Alternate et train sorti, ou</text><text x="630" y="104">tous les ELAC et SEC perdus</text></g>
+<g font-size="16"><text x="40" y="146">Le manche donne une pente</text><text x="40" y="176">Inclinaison limitée à 67°</text><text x="40" y="206">Nez entre +30° et −15°</text><text x="40" y="236">Décrochage impossible</text><text x="40" y="266">Survitesse contrée</text><text x="40" y="306" class="g">PFD : traits verts « = »</text>
+<text x="335" y="146">Le manche donne une pente</text><text x="335" y="176">Plus de limite d’inclinaison</text><text x="335" y="206">Plus de limite d’assiette</text><text x="335" y="236">Le décrochage est possible</text><text x="335" y="306" class="g">PFD : croix ambre « × »</text>
+<text x="630" y="146">Manche = gouvernes</text><text x="630" y="176">Aucune protection</text><text x="630" y="206">L’avion devient vif :</text><text x="630" y="230">petits gestes, et patience</text><text x="630" y="306" class="g">PFD : croix ambre « × »</text></g>
+</svg></g-schema>
+<p>Près du sol, sous 50 ft à la main, une loi d’arrondi remplace la loi normale : l’avion ne garde plus tout à fait sa pente et vous devez tirer un peu, comme sur un avion classique.</p>
+
+<h3 id="piloter-protections">Les protections</h3>
+<table><thead><tr><th>Protection</th><th>Elle agit quand</th><th>Ce que vous sentez</th></tr></thead><tbody>
+<tr><td>Incidence (α)</td><td>La vitesse descend dans la bande ambre et noire</td><td>Tirer davantage ne cabre plus : l’avion tient son incidence maximale</td></tr>
+<tr><td><g-mot def="Poussée maximale commandée d’office quand l’incidence devient trop forte.">α floor</g-mot></td><td>L’incidence passe un seuil : 9,5° avion lisse, 13° en FULL</td><td>TOGA d’office, même manettes au ralenti. FMA : <span class="val">A.FLOOR</span>, puis <span class="val">TOGA LK</span></td></tr>
+<tr><td>Inclinaison</td><td>Au-delà de 33°</td><td>Lâchez le manche : l’avion revient à 33°. À fond, il s’arrête à 67°</td></tr>
+<tr><td>Assiette</td><td>30° vers le haut (25° en FULL à basse vitesse), 15° vers le bas</td><td>Le nez s’arrête</td></tr>
+<tr><td>Survitesse</td><td>6 kt au-delà de VMO, ou Mach 0,83</td><td>L’avion lève un peu le nez</td></tr></tbody></table>
+<g-note type="astuce" titre="Sortir de TOGA LK"><p>Après α floor, la poussée reste bloquée à fond. Mettez les manettes sur TOGA, coupez l’A/THR avec <k do="jetSystem:athr">S-Quote</k>, ramenez les manettes où il faut, puis réengagez-la.</p></g-note>
+
+<h3 id="piloter-gestes">Les gestes de base</h3>
+<ul>
+<li><b>Virer.</b> Inclinez à 25° avec <k do="held:rollLeft">KeyQ</k> ou <k do="held:rollRight">KeyE</k>, puis lâchez. L’avion tient l’inclinaison et l’altitude. Inclinez à l’inverse pour sortir, 5° avant le cap.</li>
+<li><b>Monter, descendre.</b> Une petite pression, puis lâchez et regardez la vitesse verticale. Corrigez par touches brèves. L’erreur du débutant est de tenir la touche.</li>
+<li><b>Tenir la vitesse.</b> Laissez l’A/THR active, manettes sur CL, même quand vous pilotez à la main.</li>
+<li><b>Ralentir.</b> Un A320 lisse ralentit mal en descendant. Passez en palier, sortez les aérofreins, ou sortez le train sous 250 kt.</li>
+<li><b>Palonnier.</b> Inutile en vol. Il sert au sol, et à aligner l’avion juste avant le toucher par vent de travers.</li></ul>
+<table><thead><tr><th>Cran</th><th>Becs / volets</th><th>Vitesse maximale</th><th>Usage</th></tr></thead><tbody>
+<tr><td>0</td><td>0° / 0°</td><td>350 kt ou Mach 0,82</td><td>Montée, croisière, descente</td></tr>
+<tr><td>1</td><td>18° / 0°</td><td>230 kt</td><td>Début d’approche</td></tr>
+<tr><td>1+F</td><td>18° / 10°</td><td>215 kt</td><td>Décollage. C’est le même cran 1, choisi au sol ou sous 100 kt ; les volets rentrent seuls vers 210 kt</td></tr>
+<tr><td>2</td><td>22° / 15°</td><td>200 kt</td><td>Approche, ou décollage court</td></tr>
+<tr><td>3</td><td>22° / 20°</td><td>185 kt</td><td>Approche, remise des gaz</td></tr>
+<tr><td>FULL</td><td>27° / 35°</td><td>177 kt</td><td>Atterrissage. Comptez 30 s pour tout sortir depuis 0</td></tr></tbody></table>
+<p>Le train se sort sous 250 kt environ ; l’alarme de train sorti sonne à 284 kt.</p>
+
+<h3 id="piloter-decollage">Décoller à la main</h3>
+<g-etapes>
+<li><h4>Configurez</h4><p>Volets au cran 1 avec <k do="flaps">KeyP</k>. Autofrein sur <b>MAX</b> avec <k do="jetSystem:stovl">S-KeyB</k>, trois pressions. Armez les spoilers sol : clic sur le levier des aérofreins, ou roue. Ces deux derniers réglages servent si vous interrompez le décollage. Désarmez-les après l’envol.</p><voir>Sur l’E/WD, les lignes du mémo T.O deviennent vertes l’une après l’autre.</voir></li>
+<li><h4>Affichez l’altitude</h4><p>Tournez ALT au FCU, par exemple 5 000 ft. Si un plan de vol existe, NAV s’arme.</p><voir>Le chiffre cyan au-dessus de l’altitude du PFD.</voir></li>
+<li><h4>Poussez</h4><p>Lâchez le frein de parc s’il est serré (roue, <b>Configuration</b>). Montez les manettes à mi-course, attendez que les deux N1 s’égalisent, puis <k do="throttleFull">KeyZ</k>.</p><voir><span class="val">MAN TOGA</span> <span class="val">SRS</span> <span class="val">RWY</span>, <span class="val">A/THR</span> en cyan (armée).</voir></li>
+<li><h4>Roulez</h4><p>Gardez l’axe au palonnier. À 100 kt, jetez un œil aux moteurs. <g-mot def="Vitesse de décision. Avant, on peut encore s’arrêter ; après, on décolle quoi qu’il arrive.">V1</g-mot> est annoncée : vous ne vous arrêtez plus.</p><voir>Le trait V1 de la bande de vitesse passe.</voir></li>
+<li><h4>Levez le nez</h4><p>À VR, tirez avec <k do="held:pitchUp">KeyS</k>, environ 3° par seconde, jusqu’à 15°. Puis suivez la barre horizontale verte.</p><voir>La vitesse verticale devient positive.</voir></li>
+<li><h4>Train</h4><p>Vitesse verticale positive : <k do="gear">KeyG</k>.</p><voir>Page WHEEL du SD : le train est rentré, les trappes fermées.</voir></li>
+<li><h4>Réduisez</h4><p>À 1 500 ft, <span class="val">LVR CLB</span> clignote : ramenez les manettes à 60 %, le cran CL.</p><voir><span class="val">THR CLB</span>, et A/THR en blanc : active.</voir></li>
+<li><h4>Rentrez les volets</h4><p>Au-dessus de F, cran 1 ; au-dessus de S, cran 0. Avec 1+F au décollage, une seule manœuvre suffit : cran 0 au-dessus de S. Prenez le levier du poste ou la roue, car <k do="flaps">KeyP</k> ne rentre jamais d’un seul cran.</p><voir>L’indicateur de volets de l’E/WD est revenu à 0.</voir></li>
+</g-etapes>
+<h4>Le décollage FLX, à poussée réduite</h4>
+<p>Une compagnie n’use pas ses moteurs à pleine poussée sur une longue piste. Au MCDU, page <b>PERF TAKE OFF</b>, entrez une température fictive en R4, par exemple <span class="val">55</span>. Au décollage, poussez alors les manettes au cran FLX (78 à 83 %) au lieu de TOGA. Le FMA écrit <span class="val">MAN FLX 55</span>. Sans température entrée, ce cran donne la poussée MCT. Tout le reste est identique, la piste parcourue est plus longue, et TOGA reste disponible à tout moment.</p>
+<p>Pour un décollage interrompu avant V1 : <k do="throttleCut">KeyX</k>. Si les spoilers sont armés et la vitesse supérieure à 72 kt, ils sortent et l’autofrein MAX freine au maximum. Ajoutez les inverseurs avec <k do="jetSystem:ab">S-KeyZ</k>.</p>
+
+<h3 id="piloter-atterrissage">Se poser à la main</h3>
+<g-schema legende="La finale type, à 64,8 t. Une pente de 3° descend d’environ 320 ft par mille nautique." alt="Profil d’approche avec les crans de volets, le train et les hauteurs"><svg viewBox="0 0 900 400">
+<path d="M40 330 H870" class="tr" stroke-width="2"/><path d="M40 90 H330 L760 330 H860" class="tv" stroke-width="4"/>
+<rect x="720" y="331" width="140" height="8" style="fill:var(--vif)"/>
+<g class="tr" stroke-width="1.5" stroke-dasharray="5 5"><path d="M95 90 V330"/><path d="M225 90 V330"/><path d="M330 90 V330"/><path d="M430 146 V330"/><path d="M545 210 V330"/><path d="M690 291 V330"/></g>
+<g font-size="17" font-weight="700" text-anchor="middle"><text x="95" y="76">Volets 1</text><text x="225" y="76">Volets 2</text><text x="380" y="80">Pente captée : train</text><text x="478" y="140">Volets 3</text><text x="596" y="200">FULL</text><text x="730" y="280">Arrondi</text></g>
+<g font-size="15" text-anchor="middle" class="g"><text x="95" y="354">sous 225 kt</text><text x="225" y="354">sous 200 kt</text><text x="330" y="354">sous 230 kt</text><text x="430" y="354">sous 185 kt</text><text x="545" y="354">sous 177 kt</text><text x="690" y="354">30 ft</text></g>
+<text x="160" y="40" text-anchor="middle" font-size="15" class="g">Palier : l’axe d’abord</text><text x="760" y="385" text-anchor="middle" font-size="15" class="g">toucher : 150 à 900 m</text><text x="545" y="376" text-anchor="middle" font-size="15" class="v">stabilisé à 1 000 ft</text>
+</svg></g-schema>
+<g-etapes>
+<li><h4>Préparez</h4><p>Armez les spoilers sol (clic sur le levier des aérofreins, ou roue <b>Configuration</b> › <b>Aérofreins</b> › <b>Armer les spoilers sol</b>). Autofrein sur <b>LO</b>, ou <b>MED</b> si la piste est courte ou mouillée.</p><voir>Mémo <span class="val">SPLRS ARM</span> sur l’E/WD.</voir></li>
+<li><h4>Stabilisez</h4><p>À 1 000 ft : dans l’axe, sur la pente, train sorti, volets FULL, vitesse VAPP. Si ce n’est pas le cas, remettez les gaz.</p><voir>Les deux losanges magenta centrés, la vitesse sur son triangle.</voir></li>
+<li><h4>Coupez le pilote automatique</h4><p><k do="jetSystem:ap">Quote</k>. Gardez l’A/THR et les manettes sur CL. Visez le même point de la piste jusqu’au bout.</p><voir>« 1 FD 2 » reste affiché, AP1 a disparu.</voir></li>
+<li><h4>Arrondissez</h4><p>Vers 30 ft, tirez une à deux secondes pour lever le nez de 2 à 3°. À « RETARD », manettes au ralenti : <k do="throttleCut">KeyX</k>.</p><voir>La vitesse verticale tombe sous 600 ft/min.</voir></li>
+<li><h4>Freinez</h4><p>Roues au sol, manettes au ralenti : les spoilers sortent et l’autofrein agit. Inverseurs avec <k do="jetSystem:ab">S-KeyZ</k>, à rentrer vers 70 kt.</p><voir>Page WHEEL du SD : spoilers verts, autofrein actif.</voir></li></g-etapes>
+<g-note type="attention" titre="Spoilers non armés : l’avion ne freine pas"><p>Sans armement ni inverseurs, les spoilers sol restent rentrés, l’aile porte encore et l’autofrein choisi ne fait rien. Pire, un autofrein choisi remplace le freinage du ralenti. L’avion file jusqu’au bout de la piste. Sortez tout de suite les inverseurs : ils font sortir les spoilers et l’autofrein se met à freiner. Autre issue : <k do="jetSystem:stovl">S-KeyB</k> jusqu’à « arrêt », et les roues freinent au ralenti.</p></g-note>
+<g-fig src="img/a320/freinage.avif" alt="L’A320 au freinage sur la piste de Nice, spoilers sol sortis">Au freinage : les panneaux levés sur l’aile sont les spoilers sol. Aile vidée de sa portance, les roues freinent.</g-fig>
+</section>
+
+<section id="automatismes" court="Automatismes"><h2>Les automatismes : qui pilote en ce moment ?</h2>
+<p class="chapo">Trois aides indépendantes se partagent le vol. Le <b>directeur de vol</b> montre où aller, le <b>pilote automatique</b> y va, l’<b>auto-poussée</b> tient la vitesse. Le bandeau en haut du PFD, le FMA, dit à tout moment laquelle fait quoi.</p>
+<table><thead><tr><th>Aide</th><th>Engager</th><th>Ce qu’elle fait</th><th>Limites</th></tr></thead><tbody>
+<tr><td>FD, directeur de vol</td><td>Boutons FD du panneau EFIS</td><td>Deux barres vertes à centrer</td><td>Il ne touche à rien</td></tr>
+<tr><td>AP1</td><td><k do="jetSystem:ap">Quote</k> ou bouton du FCU</td><td>Suit les modes du FCU</td><td>Au sol, ou 5 s après l’envol et au-dessus de 100 ft. Un manche tiré au-delà de la moitié le coupe</td></tr>
+<tr><td>AP2</td><td>Bouton du FCU</td><td>Le second pilote automatique</td><td>Les deux ensemble seulement en approche ILS</td></tr>
+<tr><td>A/THR, auto-poussée</td><td>S’arme seule au décollage ; <k do="jetSystem:athr">S-Quote</k> pour l’armer ou la couper</td><td>Tient une vitesse, ou une poussée</td><td>Active entre le ralenti et le cran CL. Au-dessus de CL, elle n’est qu’armée</td></tr>
+<tr><td>NAV</td><td><k do="jetSystem:nav">S-KeyM</k>, ou HDG poussé</td><td>Suit la route du plan de vol</td><td>Il faut un plan de deux points au moins</td></tr>
+<tr><td>Décollage facile</td><td><k do="auto:takeoff">KeyU</k> ou la roue</td><td>Du lâcher des freins à l’avion lisse</td><td>Aligné, au sol. Vous gardez l’axe</td></tr>
+<tr><td>Approche automatique</td><td><k do="auto:land">F7</k> ou la roue</td><td>Rejoint l’axe, configure l’avion, le pose</td><td>Voir <a href="#auto-approche">plus bas</a></td></tr>
+<tr><td>Niveau Assisté</td><td>Réglages ou roue</td><td>Les gestes de l’équipage</td><td>Ne choisit ni le cap ni l’altitude</td></tr></tbody></table>
+<h3 id="auto-couper">Reprendre la main</h3>
+<p><k do="stopFlight">Backspace</k> coupe tout d’un coup : AP, A/THR, approche, NAV, ordres de l’ordinateur de bord. Pour ne couper que le pilote automatique, pressez <k do="jetSystem:ap">Quote</k> ou bougez franchement le manche. L’avion garde alors sa trajectoire et l’A/THR sa vitesse. Quand l’A/THR se coupe, la poussée devient celle des leviers : vérifiez leur position avant.</p>
+
+<h3 id="auto-fma">Lire le FMA</h3>
+<p>Première ligne : le mode <b>actif</b>, en vert. Deuxième ligne : le mode <b>armé</b>, en cyan, qui prendra la suite tout seul. Un cadre blanc entoure chaque nouveau mode pendant 10 s. Prenez l’habitude de lire à voix haute ce qui vient de changer.</p>
+<g-fig src="img/a320/decollage-ecrans.avif" alt="PFD, ND et E/WD pendant un décollage FLX">Au décollage FLX. À gauche le PFD et son bandeau, au centre le ND, à droite l’E/WD avec la limite de poussée.</g-fig>
+<h4>Colonne 1 : la poussée</h4>
+<table><thead><tr><th>Annonce</th><th>Sens</th></tr></thead><tbody>
+<tr><td>MAN TOGA, MAN FLX, MAN MCT, MAN THR</td><td>Poussée réglée par les leviers, à ce cran (FLX suivi de la température)</td></tr>
+<tr><td>THR CLB, THR IDLE</td><td>L’auto-poussée tient la poussée de montée, ou le ralenti ; la vitesse est tenue par l’assiette</td></tr>
+<tr><td>SPEED, MACH</td><td>L’auto-poussée tient la vitesse</td></tr>
+<tr><td>LVR CLB (clignotant)</td><td>Mettez les leviers sur CL</td></tr>
+<tr><td>A.FLOOR (ambre), TOGA LK</td><td>Protection d’incidence, puis poussée bloquée à fond</td></tr></tbody></table>
+<h4>Colonne 2 : le vertical</h4>
+<table><thead><tr><th>Annonce</th><th>Sens</th></tr></thead><tbody>
+<tr><td>SRS</td><td>Décollage ou remise de gaz : monte à la bonne vitesse</td></tr>
+<tr><td>CLB, DES</td><td>Montée, descente managées, avec les contraintes</td></tr>
+<tr><td>OP CLB, OP DES</td><td>Montée, descente directes vers l’altitude du FCU</td></tr>
+<tr><td>EXP CLB, EXP DES</td><td>Les mêmes, demandées avec EXPED</td></tr>
+<tr><td>ALT*, ALT</td><td>Capture, puis tenue de l’altitude</td></tr>
+<tr><td>ALT CST*, ALT CST</td><td>Les mêmes, sur une contrainte du plan</td></tr>
+<tr><td>V/S, FPA</td><td>Vitesse verticale, ou pente, choisie par vous</td></tr>
+<tr><td>G/S*, G/S</td><td>Capture, puis suivi de la pente de l’ILS</td></tr>
+<tr><td>MORE DRAG (blanc)</td><td>Trop vite sur la pente de descente : sortez les aérofreins</td></tr></tbody></table>
+<h4>Colonne 3 : le latéral, et les modes communs</h4>
+<table><thead><tr><th>Annonce</th><th>Sens</th></tr></thead><tbody>
+<tr><td>RWY, RWY TRK</td><td>Axe de la piste au décollage, au sol puis en l’air</td></tr>
+<tr><td>NAV</td><td>Route du plan de vol</td></tr>
+<tr><td>HDG, TRK</td><td>Cap, ou route au sol, choisi par vous</td></tr>
+<tr><td>LOC*, LOC</td><td>Capture, puis suivi de l’axe de l’ILS</td></tr>
+<tr><td>GA TRK</td><td>Remise de gaz : garde la route</td></tr>
+<tr><td>LAND, FLARE, ROLL OUT</td><td>Occupent les deux colonnes : atterrissage automatique sous 400 ft, arrondi à 50 ft, roulage sur l’axe</td></tr></tbody></table>
+<h4>À droite : ce qui est engagé</h4>
+<table><thead><tr><th>Annonce</th><th>Sens</th></tr></thead><tbody>
+<tr><td>AP1, AP2, AP1+2</td><td>Pilotes automatiques engagés. Rien : c’est vous</td></tr>
+<tr><td>1 FD 2</td><td>Directeurs de vol en marche</td></tr>
+<tr><td>A/THR blanc, cyan</td><td>Auto-poussée active, ou seulement armée</td></tr></tbody></table>
+<g-note type="attention"><p>Un mode armé n’est pas un mode engagé. <span class="val">G/S</span> en cyan veut dire que l’avion <em>attend</em> la pente. S’il est au-dessus d’elle, il peut l’attendre jusqu’au bout de la piste.</p></g-note>
+
+<h3 id="auto-vitesses">Les vitesses managées</h3>
+<table><thead><tr><th>Phase</th><th>Vitesse visée, bouton SPD poussé</th></tr></thead><tbody>
+<tr><td>Décollage</td><td>V2 + 10 kt</td></tr>
+<tr><td>Sous 10 000 ft</td><td>250 kt</td></tr>
+<tr><td>Montée</td><td>289 kt avec l’indice de coût par défaut (30), puis Mach 0,77</td></tr>
+<tr><td>Croisière</td><td>Mach 0,77</td></tr>
+<tr><td>Descente</td><td>282 kt, puis 250 sous 10 000 ft</td></tr>
+<tr><td>Approche</td><td>Point vert (environ 215 kt), puis S, F et VAPP à mesure que les volets sortent</td></tr></tbody></table>
+<p>L’<g-mot def="Nombre entré à la page INIT du MCDU : 0 économise le carburant, 100 gagne du temps.">indice de coût</g-mot> règle ces chiffres. VAPP vaut VLS plus un tiers du vent de face, avec 5 kt au moins et 15 kt au plus.</p>
+
+<h3 id="auto-assistance">Réaliste ou Assisté</h3>
+<table><thead><tr><th>Moment</th><th>Réaliste</th><th>Assisté</th></tr></thead><tbody>
+<tr><td>Après l’envol</td><td>Vous</td><td>Train rentré dès que l’avion monte, AP1 à 400 ft</td></tr>
+<tr><td>1 500 ft</td><td>Vous</td><td>Manettes au cran CL</td></tr>
+<tr><td>En accélérant</td><td>Vous</td><td>Volets rentrés, cran par cran</td></tr>
+<tr><td>Descente trop rapide</td><td>Vous</td><td>Aérofreins sortis, puis rentrés</td></tr>
+<tr><td>Approche du plan de vol</td><td>Vous</td><td>APPR armé, volets, train, autofrein LO, spoilers sol armés</td></tr>
+<tr><td>20 ft, à la main</td><td>Vous</td><td>Manettes au ralenti</td></tr>
+<tr><td>Roulage à l’atterrissage</td><td>Vous</td><td>Autofrein MED si aucun n’est armé, inverseurs jusqu’à 70 kt</td></tr></tbody></table>
+<p>Le Décollage facile et l’Approche automatique marchent dans les deux niveaux.</p>
+
+<h3 id="auto-approche">L’approche automatique et l’atterrissage</h3>
+<p><k do="auto:land">F7</k> suffit : le jeu choisit la piste. Pour choisir vous-même, tenez <k do="target">Tab</k> et ouvrez <b>Approche</b>.</p>
+<ul><li><b>Terrain</b>, <b>Piste</b>, <b>Approche</b> : laissez Auto ou précisez. Une piste sans ILS réel reçoit une pente de 3° construite par le jeu.</li>
+<li><b>Entrée</b> : Auto, <b>Guidage radar</b> (le jeu vous amène en virages vers la finale) ou une transition publiée. Les deux lignes <b>Attente</b> sont faites pour le F-35 ; l’A320 ne les vole pas.</li>
+<li><b>Armer l’approche</b> : l’avion la commence tout de suite. <b>Désarmer</b> l’annule, <b>Remise de gaz</b> l’interrompt en vol.</li></ul>
+<p>L’avion tourne alors lui-même les boutons de cap et d’altitude du FCU, 300 m au moins au-dessus du relief, sort les volets selon la distance et la vitesse, le train sur la pente ou à 12 km, arme les spoilers sol et l’autofrein (LO, ou MED si la piste fait moins de 2 500 m), et se pose. Il n’a besoin de vous que pour deux choses : les manettes au ralenti à « RETARD » si l’A/THR est coupée, et les inverseurs en mode Réaliste.</p>
+<p>Établi sur l’ILS, vous lisez <b>LOC</b> et <b>G/S</b> en vert au FMA, et les deux losanges magenta du PFD sont centrés. La <a href="#hud">vue de la finale</a> montre le même moment.</p>
+<p>Vous pouvez couper AP1 pendant l’approche : le jeu continue de régler le FCU et la configuration, les barres vertes montrent la route, et c’est vous qui pilotez. Il ne reprend jamais la main de lui-même.</p>
+<h4>Par le poste, comme un équipage</h4>
+<ol><li>MCDU : l’arrivée insérée dans le plan (F-PLN, touche de la destination, <b>ARRIVAL</b>, approche, <span class="val">INSERT*</span>).</li>
+<li>En vue de l’axe, à moins de 90° de son cap et <b>sous</b> la pente : bouton <b>APPR</b>. LOC et G/S passent en cyan.</li>
+<li>Bouton <b>AP2</b> : les deux pilotes automatiques, <span class="val">AP1+2</span>.</li>
+<li>Volets, train, spoilers et autofrein : à vous, d’après la liste « Approche ».</li></ol>
+
+<h4>La remise des gaz</h4>
+<p>Pas stabilisé à 1 000 ft, piste non visible au minimum, avion sur la piste : <k do="throttleFull">KeyZ</k>. Le FMA passe à <span class="val">MAN TOGA</span>, <span class="val">SRS</span>, <span class="val">GA TRK</span>. Rentrez les volets d’un cran, le train dès que l’avion monte, puis manettes sur CL quand <span class="val">LVR CLB</span> clignote. Refaites ensuite <k do="auto:land">F7</k>.</p>
+
+<h3 id="auto-choix">Quel automatisme pour quoi</h3>
+<table><thead><tr><th>Vous voulez…</th><th>Faites</th></tr></thead><tbody>
+<tr><td>Souffler un instant</td><td>AP1, puis V/S poussé (palier)</td></tr>
+<tr><td>Prendre le cap 240</td><td>HDG : tournez à 240, tirez</td></tr>
+<tr><td>Monter au FL200 sans plan de vol</td><td>ALT : 20 000, tirez (<span class="val">OP CLB</span>)</td></tr>
+<tr><td>Descendre doucement</td><td>ALT plus bas, puis V/S : tirez, tournez à −1 500</td></tr>
+<tr><td>Suivre le plan de vol et ses altitudes</td><td>HDG poussé, SPD poussé, ALT poussé</td></tr>
+<tr><td>Commencer la descente au bon endroit</td><td>Avant T/D, ALT à l’altitude basse, poussez : <span class="val">DES</span> s’arme, l’avion descend seul au T/D</td></tr>
+<tr><td>Vous poser sans rien faire</td><td><k do="auto:land">F7</k></td></tr>
+<tr><td>Vous poser vous-même avec de l’aide</td><td><k do="auto:land">F7</k>, puis coupez AP1 sur l’axe et suivez les barres vertes</td></tr></tbody></table>
+</section>
+
+<section id="porte-a-porte" court="De la porte à la porte"><h2>Un vol complet : Paris-CDG vers Nice</h2>
+<p class="chapo">Voici un vrai vol d’équipage, avec tous ses gestes. Comptez une heure et demie, ou un peu plus de deux si l’avion part éteint. Chaque étape renvoie à sa <a href="#procedures">liste de vérification</a>.</p>
+<h3 id="porte-poste">1. Au poste</h3>
+<p>Dans « Préparer un vol — A320 » : code <span class="val">LFPG</span>, départ <b>Au poste</b>, poste <span class="val">C07</span>, matin, temps clair. Laissez la destination sur « Aucun » : vous écrirez le plan au MCDU. Avant, réglez <b>Au sol : son état</b> sur <b>APU en marche</b> pour cette première fois.</p>
+<g-fig src="img/a320/porte.avif" alt="L’A320 à son poste, entouré des véhicules de service">Au poste C07 : escaliers, groupe de parc, camion-citerne, commissariat, tapis à bagages.</g-fig>
+<p>Ouvrez la carte avec <k do="map">'m</k>, puis l’onglet <b>Systèmes</b>. La partie <b>Au sol</b> appelle les véhicules. Ils ne viennent qu’à l’arrêt et s’en vont si l’avion bouge.</p>
+<g-fig src="img/a320/tablette-sol.avif" alt="La page Systèmes de la tablette, avec les services au sol">La page <b>Systèmes</b> : services au sol, repoussage, pannes, sortie du train par gravité, check-lists.</g-fig>
+<g-rang>
+<g-zoom src="img/a320/tablette-sol.avif" at="0.4,11,19.4,28" alt="Les boutons des services au sol et du repoussage agrandis">Les services : un bouton allumé est un véhicule en place. Dessous, l’avitaillement en cours et <b>Appeler le tracteur</b>.</g-zoom>
+<g-zoom src="img/a320/tablette-sol.avif" at="0.4,38.5,19.4,28" alt="La partie Pannes de la tablette agrandie">Les pannes : la famille, la panne, le moment, puis <b>Déclencher</b>.</g-zoom>
+</g-rang>
+<table><thead><tr><th>Service</th><th>À quoi il sert</th></tr></thead><tbody>
+<tr><td>Escalier porte avant, porte arrière</td><td>L’embarquement. Rien ne vous oblige à l’attendre</td></tr>
+<tr><td>Groupe de parc (GPU)</td><td>Le courant sans APU : pressez ensuite EXT PWR au plafond</td></tr>
+<tr><td>Camion-citerne</td><td>1 000 kg par minute, jusqu’aux 19 400 kg des réservoirs pleins. Rappuyez pour l’arrêter : le trajet vers Nice demande bien moins</td></tr>
+<tr><td>Commissariat avant, arrière ; tapis à bagages</td><td>La vie de l’escale</td></tr>
+<tr><td>Cales</td><td>Bloquent les roues, frein de parc lâché</td></tr>
+<tr><td>Dégivrage</td><td>90 s, par temps de gel</td></tr></tbody></table>
+<h3 id="porte-mcdu">2. Écrire le plan de vol</h3>
+<p>Cliquez sur l’écran du MCDU de gauche pour taper avec votre clavier.</p>
+<g-etapes>
+<li><h4>INIT A</h4><p>Touche <b>INIT</b>. Tapez <span class="val">LFPG/LFMN</span>, puis R1. Si le MCDU répond <span class="val">NOT IN DATA BASE</span>, attendez une seconde, effacez et recommencez. Numéro de vol en L3, indice de coût <span class="val">30</span> en L5, niveau <span class="val">FL340</span> en L6.</p><voir>Une route verte apparaît sur le ND.</voir></li>
+<li><h4>INIT B</h4><p>Flèche →. Tapez <span class="val">/56.8</span> puis R1 (masse sans carburant), <span class="val">8.0</span> puis R2 (carburant).</p><voir>Le MCDU affiche la masse au décollage.</voir></li>
+<li><h4>PERF</h4><p>Touche <b>PERF</b>. Volets <span class="val">1</span> en R3. Pressez L1, L2, L3 brouillon vide : V1, VR, V2 se remplissent. Température FLEX <span class="val">55</span> en R4 si vous voulez un décollage réduit.</p><voir>V1, VR et V2 viennent sur la bande de vitesse.</voir></li>
+<li><h4>F-PLN</h4><p>Ajoutez des points si vous le voulez : tapez leur nom, puis la touche de gauche de la ligne qui suivra. Relisez la route avec le ND en mode PLAN.</p><voir>Les lignes (T/C) et (T/D) montrent où finit la montée et où commence la descente.</voir></li></g-etapes>
+<p>Rendez le clavier au vol avec <k>Escape</k>. Au FCU : ALT à 34 000 (bague sur 1 000), SPD et HDG poussés.</p>
+<h3 id="porte-moteurs">3. Repousser et démarrer</h3>
+<g-etapes>
+<li><h4>Appelez le tracteur</h4><p>Congédiez les véhicules. <k do="pushback">End</k> appelle le tracteur, qui s’attelle en 6 s. Allumez <b>BEACON</b> au plafond.</p><voir>« Repoussage relié : cales retirées, lâchez les freins ».</voir></li>
+<li><h4>Repoussez</h4><p><k do="pushback">End</k> encore pour partir droit, puis lâchez le frein de parc. Pour partir queue à gauche ou à droite, utilisez les boutons <b>Repoussage</b> de la page Systèmes. Le tracteur suit les voies de l’aéroport à 5,5 km/h.</p><voir>L’avion recule. <k do="pushback">End</k> l’arrête quand vous voulez.</voir></li>
+<li><h4>Démarrez le moteur 2</h4><p>APU en marche, <b>APU BLEED</b> pressé, pompes carburant en marche. <b>ENG MODE</b> sur <b>IGN/START</b>, puis <b>ENG MASTER 2</b>.</p><voir>Page ENG, à appeler au pylône : N2 monte, l’allumage vient à 16 %, le démarreur se coupe à 50 %, ralenti à 58 % après environ 47 s.</voir></li>
+<li><h4>Démarrez le moteur 1</h4><p><b>ENG MASTER 1</b>, de la même façon. Puis ENG MODE sur <b>NORM</b>, APU BLEED et APU MASTER SW coupés.</p><voir>Les deux moteurs au même ralenti.</voir></li>
+<li><h4>Libérez-vous</h4><p>Serrez le frein de parc quand le message le demande, puis <k do="pushback">End</k> pour dételer.</p><voir>Le tracteur s’éloigne.</voir></li></g-etapes>
+<g-fig src="img/a320/repoussage.avif" alt="Le tracteur pousse l’A320 hors de son poste">Le repoussage : la barre relie le tracteur à la roue avant.</g-fig>
+<h3 id="porte-roulage">4. Rouler</h3>
+<p>Mettez les volets au cran 1. Lâchez le frein de parc : moteurs en marche et tracteur parti, la tour donne la clairance et la ligne magenta apparaît. Avancez un peu les manettes, puis ne gardez qu’un filet de poussée. <b>Au sol, manettes au ralenti complet, les roues freinent</b> : <k do="throttleCut">KeyX</k> est donc votre pédale de frein. Roulez à 30 kt en ligne droite, 10 en virage, 5 près du poste ; le ND affiche votre vitesse au sol, GS.</p>
+<p>Pendant le roulage, bougez le manche dans tous les sens : la page F/CTL s’ouvre et montre chaque gouverne. Armez les spoilers et pressez <b>T.O CONFIG</b>. Une fois arrêté devant la piste, mettez l’autofrein sur MAX, pas avant : tant qu’il est armé, le ralenti ne freine plus. Le mémo du décollage doit être entièrement vert.</p>
+<h3 id="porte-decollage">5. Décoller et monter</h3>
+<p>Alignez-vous, feux d’atterrissage et <b>STROBE</b> allumés, et suivez <a href="#piloter-decollage">le décollage à la main</a>. AP1 au-dessus de 100 ft, manettes sur CL à 1 500 ft. Avec les trois boutons poussés, l’avion suit la route (<span class="val">NAV</span>), monte (<span class="val">CLB</span>) et accélère : 250 kt jusqu’à 10 000 ft, puis davantage. Pressez alors le bouton de baromètre pour passer en <b>STD</b> à l’altitude de transition, et éteignez les phares d’atterrissage à 10 000 ft.</p>
+<h3 id="porte-croisiere">6. En croisière</h3>
+<g-fig src="img/a320/croisiere.avif" alt="L’A320 en croisière au-dessus des Alpes">Au FL340. Le jeu ne vous demande plus rien : c’est le moment de préparer l’arrivée.</g-fig>
+<p>L’avion se met en palier (<span class="val">ALT*</span> puis <span class="val">ALT</span>) et tient Mach 0,77. Vérifiez le carburant à la page FUEL PRED. Puis préparez l’arrivée bien avant le T/D :</p>
+<ol><li>F-PLN, touche de gauche de <span class="val">LFMN</span>, <b>ARRIVAL</b> : choisissez l’approche, une VIA si elle existe, puis <span class="val">INSERT*</span>.</li>
+<li>PERF, page APPR : le QNH, le vent, le minimum (BARO, ou RADIO) et les volets d’atterrissage.</li>
+<li>Autofrein : LO, ou MED sur piste courte ou mouillée.</li></ol>
+<p>Vous pouvez aussi accélérer le temps avec <k do="warp:1">Period</k> et revenir au temps réel avec <k do="realTime">Slash</k>. Revenez au temps réel avant le T/D.</p>
+<h3 id="porte-descente">7. Descendre</h3>
+<p>Une quinzaine de milles avant <span class="val">T/D</span>, tournez ALT à l’altitude de début d’approche et <b>poussez</b> : <span class="val">DES</span> s’arme en cyan. Au T/D, les moteurs passent au ralenti et l’avion descend. Le rond magenta près de l’altitude montre la pente calculée. S’il écrit <span class="val">MORE DRAG</span>, sortez les aérofreins avec <k do="airBrake">S-KeyP</k>, et rentrez-les ensuite. À 10 000 ft : 250 kt, phares, ceintures ; au niveau de transition, molette du baromètre sur le QNH.</p>
+<g-note type="attention"><p>Si vous oubliez de tourner ALT, l’avion passe le T/D en palier et devient trop haut. Tournez ALT, tirez (<span class="val">OP DES</span>) et sortez les aérofreins.</p></g-note>
+<h3 id="porte-approche">8. Approcher et se poser</h3>
+<p>Au point <span class="val">D</span> du ND, la vitesse descend vers le point vert. Pressez <b>APPR</b>, puis <b>AP2</b>. Volets 1, puis 2. À la capture de la pente : train, volets 3, FULL, spoilers armés. À 1 000 ft, tout est stable, ou vous remettez les gaz. Laissez l’avion se poser, ou coupez AP1 et <a href="#piloter-atterrissage">posez-le</a>.</p>
+<g-fig src="img/a320/finale.avif" alt="L’A320 en courte finale à Nice">Courte finale à Nice, train sorti. L’air humide se condense au bout des ailes.</g-fig>
+<h3 id="porte-arrivee">9. Rejoindre la porte</h3>
+<p>Sous 40 kt, coupez AP1 s’il est encore engagé et quittez la piste. La tour vous donne un poste libre et la ligne magenta y mène. Rentrez les volets, les spoilers et éteignez les phares d’atterrissage. Lancez l’APU si vous voulez du courant après l’arrêt. Au poste : frein de parc, <b>ENG MASTER 1 et 2</b> sur OFF, <b>BEACON</b> éteint. Rappelez les escaliers depuis la tablette : le vol est fini.</p>
+</section>
+
+<section id="procedures" court="Check-lists"><h2>Les listes de vérification, dans l’ordre du vol</h2>
+<p class="chapo">Une liste de vérification se lit après avoir fait les gestes, pour s’assurer que rien ne manque. Le jeu porte les siennes, en anglais, dans la tablette. Celles-ci en reprennent l’essentiel en français et laissent de côté les cases sans effet : transpondeur, radar météo, volumes radio.</p>
+<p>Dans le jeu : <k do="map">'m</k>, onglet <b>Systèmes</b>, partie <b>Checklists</b>. Le groupe <b>Procédures</b> compte onze listes détaillées, le groupe <b>Normales</b> neuf listes courtes, à la manière d’un équipage. Le rond ◎ d’une ligne entoure la commande concernée dans le poste : c’est la meilleure façon d’apprendre où sont les boutons.</p>
+<table><thead><tr><th>Groupe</th><th>Listes du jeu</th></tr></thead><tbody>
+<tr><td>Procédures</td><td>Power-On, Pre-Start / Engine-Start, After-Start, Taxi, Takeoff, Climb / Cruise, Descent, Approach, Landing, Go-Around, Parking</td></tr>
+<tr><td>Normales</td><td>Before start, After start, Taxi / Before takeoff, After takeoff / Climb, Approach, Landing, After landing, Parking, Securing the aircraft</td></tr></tbody></table>
+
+<h3 id="listes-sol">Au sol, avant le vol</h3>
+<g-liste id="mise-en-route" titre="Mise en route" quand="Avion froid et éteint (Power-On)">
+<l r="OFF">ENG MASTER 1 et 2</l><l r="NORM">ENG MODE</l><l r="SERRÉ">Frein de parc</l><l r="SORTI">Levier du train</l><l r="OFF">Essuie-glaces</l>
+<l r="ON">BAT 1 et BAT 2<pq>Les premiers écrans s’allument. Les batteries seules ne durent pas : enchaînez.</pq></l>
+<l r="ON">EXT PWR, si un groupe de parc est branché</l>
+<l r="TESTÉ">Feu APU<pq>Le bouton TEST allume la poignée. Relâchez : elle s’éteint.</pq></l>
+<l r="ON">APU MASTER SW<pq>Attendez que le volet d’entrée d’air s’ouvre, une douzaine de secondes.</pq></l>
+<l r="AVAIL">APU START<pq>Un peu moins d’une minute.</pq></l>
+<l r="ON">Oxygène de l’équipage</l>
+<l r="NAV">ADIRS 1, 2 et 3<pq>L’alignement prend 5 min à l’équateur, environ 10 min à Paris. L’avion ne doit pas bouger.</pq></l>
+<l r="ON">NAV & LOGO</l><l r="AUTO">SEAT BELTS et NO SMOKING</l><l r="ARM">EMER EXIT LT</l>
+<l r="ON">APU BLEED</l><l r="ON">PACK 1 et 2</l><l r="ON">Les six pompes carburant</l>
+<l r="TESTÉS">Feu moteurs 1 et 2</l><l r="NOIR">Plafond : aucune lumière blanche</l>
+<l r="NORMAL">ECAM : RCL puis STS</l></g-liste>
+<g-liste id="avant-demarrage" titre="Avant et pendant le démarrage" quand="Pre-Start / Engine-Start">
+<l r="ENTRÉ">MCDU : FROM/TO, route, masse, carburant</l><l r="ENTRÉS">V1, VR, V2, volets, température FLEX<pq>Page PERF TAKE OFF.</pq></l>
+<l r="RETIRÉS">Services au sol</l><l r="ON">BEACON<pq>Il prévient le personnel que les moteurs vont tourner.</pq></l>
+<l r="ON">Pompes carburant</l><l r="AVAIL">APU, APU BLEED pressé</l><l r="FERMÉES">Portes<pq>Page DOOR du SD : tout en vert.</pq></l>
+<l r="RALENTI">Manettes <k do="throttleCut">KeyX</k></l><l r="ON">SEAT BELTS, NO SMOKING</l>
+<l r="ON">FD 1 et 2</l><l r="AFFICHÉE">Altitude au FCU</l>
+<l r="IGN/START">ENG MODE</l><l r="ON">ENG MASTER 2, attendre le ralenti</l><l r="ON">ENG MASTER 1, attendre le ralenti</l></g-liste>
+<g-liste id="apres-demarrage" titre="Après le démarrage" quand="After-Start">
+<l r="NORM">ENG MODE</l><l r="SELON LE TEMPS">Antigivrage moteurs et ailes<pq>Nuages ou précipitations par temps froid : moteurs ON.</pq></l>
+<l r="ARMÉS">Spoilers sol</l><l r="1">Volets <k do="flaps">KeyP</k></l>
+<l r="OFF">APU BLEED, puis APU MASTER SW</l><l r="DÉBRANCHÉ">EXT PWR</l><l r="NORMAL">ECAM : RCL et STS</l>
+<l r="LIBRES">Commandes de vol<pq>Manche à fond dans chaque sens, palonnier : la page F/CTL suit.</pq></l><l r="RÉGLÉ">QNH</l></g-liste>
+<g-liste id="roulage" titre="Roulage" quand="Taxi">
+<l r="REÇUE">Clairance</l><l r="TAXI">NOSE</l><l r="ON">RWY TURN OFF</l><l r="RETIRÉES">Cales</l><l r="LÂCHÉ">Frein de parc</l>
+<l r="VÉRIFIÉS">Freins<pq>Manettes au ralenti complet dès que l’avion bouge : il doit ralentir.</pq></l>
+<l r="VERT">T.O CONFIG, mémo du décollage</l></g-liste>
+
+<h3 id="listes-vol">En vol</h3>
+<g-liste id="avant-decollage" titre="Avant le décollage" quand="Arrêté devant la piste (Takeoff)">
+<l r="MAX">Autofrein <k do="jetSystem:stovl">S-KeyB</k></l><l r="OFF">Ventilateurs de freins</l><l r="DÉGAGÉES">Piste et finale</l><l r="ON">STROBE</l><l r="T.O">NOSE</l><l r="ON">RWY TURN OFF, LAND gauche et droit</l>
+<l r="STABLES À 50 %">N1 des deux moteurs</l><l r="LÂCHÉ">Frein de parc</l><l r="FLX ou TOGA">Manettes</l><l r="LU">FMA : MAN, SRS, RWY, A/THR cyan</l></g-liste>
+<g-liste id="apres-decollage" titre="Après le décollage" quand="Vitesse verticale positive">
+<l r="RENTRÉ">Train <k do="gear">KeyG</k></l><l r="CL">Manettes, à 1 500 ft</l><l r="0">Volets, au-dessus de S</l><l r="DÉSARMÉS">Spoilers sol</l><l r="OFF">NOSE, RWY TURN OFF</l><l r="ENGAGÉ">AP1 <k do="jetSystem:ap">Quote</k></l></g-liste>
+<g-liste id="montee-croisiere" titre="Montée et croisière" quand="Climb / Cruise">
+<l r="STD">Baromètre, à l’altitude de transition</l><l r="RETRACT">Phares d’atterrissage, à 10 000 ft</l><l r="SELON BESOIN">SEAT BELTS</l><l r="SELON LE TEMPS">Antigivrage</l><l r="SURVEILLÉS">ECAM, carburant</l></g-liste>
+<g-liste id="descente" titre="Préparer la descente" quand="Avant le T/D (Descent)">
+<l r="INSÉRÉE">Arrivée au MCDU, page ARRIVAL</l><l r="ENTRÉS">PERF APPR : QNH, vent, minimum, volets</l><l r="LO ou MED">Autofrein</l><l r="CSTR">Couche du ND</l>
+<l r="AFFICHÉE">Altitude basse au FCU, bouton poussé</l><l r="ON">À 10 000 ft : LAND, SEAT BELTS, bouton LS</l><l r="QNH">Baromètre, au niveau de transition</l></g-liste>
+<g-liste id="approche" titre="Approche ILS et atterrissage automatique" quand="Approach">
+<l r="POINT VERT">Vitesse</l><l r="ARMÉ">APPR</l><l r="AP1+2">Pilotes automatiques</l><l r="1">Volets, 3 milles avant la pente</l><l r="2">Volets, à 6 milles de la piste au plus tard</l>
+<l r="AFFICHÉE">Altitude de remise des gaz, pente captée</l><l r="SORTI">Train</l><l r="VÉRIFIÉ">Autofrein</l><l r="ARMÉS">Spoilers sol</l><l r="3, puis FULL">Volets</l><l r="T.O">NOSE</l>
+<l r="VERT">Mémo d’atterrissage<pq>LDG GEAR DN, SIGNS ON, SPLRS ARM, FLAPS FULL : plus une ligne en cyan.</pq></l><l r="STABLE">À 1 000 ft : axe, pente, vitesse, configuration</l></g-liste>
+<g-liste id="atterrissage" titre="Atterrissage" quand="Landing">
+<l r="RALENTI">Manettes, à 30 ft ou à « RETARD »</l><l r="SORTIS">Spoilers sol<pq>S’ils ne sortent pas : inverseurs, tout de suite.</pq></l><l r="OUVERTS">Inverseurs <k do="jetSystem:ab">S-KeyZ</k></l><l r="RENTRÉS">Inverseurs, à 70 kt</l><l r="ARRÊT">Autofrein, à vitesse de roulage</l></g-liste>
+<g-liste id="remise-gaz" titre="Remise des gaz" quand="Go-Around">
+<l r="TOGA">Manettes <k do="throttleFull">KeyZ</k></l><l r="UN CRAN DE MOINS">Volets<pq>De FULL à 3, au levier du poste ou par la roue. P les rentrerait tous.</pq></l><l r="RENTRÉ">Train, vitesse verticale positive</l><l r="CL">Manettes, quand LVR CLB clignote</l><l r="0">Volets, en accélérant</l><l r="DÉSARMÉS">Spoilers sol</l></g-liste>
+
+<h3 id="listes-fin">Après le vol</h3>
+<g-liste id="apres-atterrissage" titre="Après l’atterrissage" quand="Piste dégagée">
+<l r="DÉSARMÉS">Spoilers sol</l><l r="AUTO">STROBE</l><l r="RETRACT">LAND</l><l r="TAXI">NOSE</l><l r="0">Volets</l><l r="ARRÊT">Autofrein<pq>Sinon le ralenti ne freine pas.</pq></l><l r="ON">APU MASTER SW, puis START</l></g-liste>
+<g-liste id="parking" titre="Au poste" quand="Parking">
+<l r="SERRÉ">Frein de parc</l><l r="OFF">Antigivrage</l><l r="ON">APU BLEED</l><l r="OFF">ENG MASTER 1 et 2</l><l r="OFF">BEACON, WING, SEAT BELTS</l><l r="OFF">Pompes carburant</l><l r="EN PLACE">Cales, puis frein lâché</l></g-liste>
+<g-liste id="quitter" titre="Quitter l’avion" quand="Securing">
+<l r="OFF">ADIRS 1, 2, 3</l><l r="OFF">Oxygène de l’équipage</l><l r="OFF">Feux extérieurs</l><l r="OFF">APU BLEED, puis APU MASTER SW</l><l r="OFF">EMER EXIT LT, consignes</l><l r="OFF">BAT 1 et 2, en dernier</l></g-liste>
+
+<h3 id="procedures-froid">Démarrer un avion entièrement éteint</h3>
+<p>Réglez <b>Au sol : son état</b> sur <b>Froid et éteint</b> et partez du poste ou de la piste. Trois idées suffisent pour ne pas se perdre :</p>
+<ol><li><b>Du courant.</b> Batteries, puis groupe de parc ou APU. Les batteries donnent juste assez pour lancer l’APU.</li>
+<li><b>De l’air.</b> Un réacteur se lance à l’air comprimé. L’APU le fournit, d’où APU BLEED avant ENG MASTER.</li>
+<li><b>Du carburant et une étincelle.</b> Pompes en marche, ENG MODE sur IGN/START, puis ENG MASTER.</li></ol>
+<p>Le moteur 2 démarre en premier par habitude : son circuit hydraulique jaune alimente les freins de secours. Les attitudes reviennent sur le PFD une vingtaine de secondes après avoir mis les ADIRS sur NAV ; la carte du ND attend la fin de l’alignement.</p>
+</section>
+
+<section id="systemes" court="Systèmes et pannes"><h2>Les systèmes, l’ECAM et les pannes</h2>
+<p class="chapo">Le jeu fait tourner l’électricité, l’hydraulique, le carburant, l’air, les centrales inertielles, l’APU et la protection incendie de l’A320. Une panne a donc de vraies conséquences, et l’ECAM vous guide.</p>
+<h3 id="sys-energie">Ce qui fait vivre l’avion</h3>
+<table><thead><tr><th>Système</th><th>D’où il vient</th><th>Ce qu’il alimente</th></tr></thead><tbody>
+<tr><td>Hydraulique verte</td><td>Moteur 1</td><td>Train, freins normaux et autofrein, inverseur 1, une partie des gouvernes</td></tr>
+<tr><td>Hydraulique jaune</td><td>Moteur 2, ou une pompe électrique</td><td>Direction de la roue avant, freins de secours, inverseur 2, gouvernes</td></tr>
+<tr><td>Hydraulique bleue</td><td>Pompe électrique, ou l’éolienne RAT</td><td>Gouvernes de secours</td></tr>
+<tr><td>PTU</td><td>Lie le vert et le jaune</td><td>L’un entraîne la pompe de l’autre, sans échanger de liquide. C’est lui qui aboie au sol</td></tr>
+<tr><td>Électricité</td><td>Un générateur par moteur, celui de l’APU, le groupe de parc, les batteries, la RAT</td><td>Un seul générateur suffit pour rentrer</td></tr>
+<tr><td>Air</td><td>Prélevé sur les moteurs ou l’APU</td><td>Démarrage, pressurisation, température, antigivrage</td></tr>
+<tr><td>Carburant</td><td>Cinq réservoirs, 19 400 kg au total</td><td>Un vol commence avec 8 000 kg au plus ; le camion-citerne complète. Le réservoir central se vide en premier</td></tr></tbody></table>
+
+<h3 id="sys-ecam">Traiter une alarme : la méthode</h3>
+<g-etapes>
+<li><h4>Pilotez</h4><p>Avant tout, l’avion vole. AP1 engagé si possible, palier, vitesse stable.</p></li>
+<li><h4>Coupez la sonnerie</h4><p>Cliquez le voyant rouge ; pour un avertissement ambre, <k do="ack">Enter</k>.</p></li>
+<li><h4>Lisez l’E/WD</h4><p>Le titre donne la panne, rouge ou ambre. Dessous, en <b>cyan</b>, les actions à faire, dans l’ordre.</p></li>
+<li><h4>Faites chaque ligne</h4><p>Quand l’action est faite, la ligne disparaît. Le SD ouvre souvent la page du système touché.</p><voir>Il ne reste que le titre.</voir></li>
+<li><h4>Effacez, puis lisez STS</h4><p><b>CLR</b> passe à la suite. La page <b>STS</b> dit ce que vous avez perdu : volets lents, distance d’atterrissage plus longue, loi alternate.</p></li>
+<li><h4>Rappelez si besoin</h4><p><b>RCL</b> fait revenir les alarmes effacées. Avant une descente, c’est une bonne habitude.</p></li></g-etapes>
+<p>Pendant le décollage et sous 800 ft environ à l’atterrissage, l’ECAM retient les alarmes secondaires : il ne dérange pas pour rien. Le bouton <b>EMER CANC</b>, qui éteint une fausse alarme, est sous son cache au poste et ne se presse pas ; il existe sur la console Crew et TARS sait le faire.</p>
+
+<h3 id="sys-feu">Feu moteur</h3>
+<g-fig src="img/a320/feu.avif" alt="L’E/WD et le SD pendant un feu du moteur 1">Feu du moteur 1 : en rouge le titre, en cyan les actions. À droite, <b>LAND ASAP</b> demande de se poser au plus tôt. Le SD ouvre la page des moteurs.</g-fig>
+<g-zoom src="img/a320/feu.avif" at="0,69,50,24" alt="Les lignes de l’E/WD agrandies : ENG 1 FIRE et ses actions">La procédure telle que l’écran la donne. Chaque ligne cyan se lit « commande … position à lui donner » et s’efface une fois faite.</g-zoom>
+<g-liste id="feu-moteur" titre="Feu du moteur 1 en vol" quand="Titre rouge ENG 1 FIRE, sonnerie">
+<l r="RALENTI">Manette du moteur touché<pq>Dans le jeu, les deux manettes bougent ensemble : réduisez, faites la suite, puis remettez de la poussée pour le moteur sain.</pq></l>
+<l r="OFF">ENG MASTER 1<pq>Molette vers le bas. Relisez le numéro avant : couper le bon moteur, c’est toute la procédure.</pq></l>
+<l r="PRESSÉE">Poignée ENG 1 FIRE<pq>Au plafond, sous un cache : un clic ouvre le cache, un second presse la poignée. Elle isole le moteur.</pq></l>
+<l r="PERCUTÉ">AGENT 1<pq>Dix secondes après, l’ECAM le demande.</pq></l>
+<l r="PERCUTÉ">AGENT 2, si le feu dure encore 30 s plus tard</l>
+<l r="LU">STS, puis atterrir au plus près</l></g-liste>
+<p>Un seul moteur suffit pour voler, monter doucement et se poser. Laissez l’autre au cran FLX/MCT si nécessaire et corrigez le lacet au palonnier.</p>
+
+<h3 id="sys-pannes">S’entraîner aux 76 pannes</h3>
+<p>Page <b>Systèmes</b> de la tablette, partie <b>Pannes</b>. Choisissez la panne puis le moment : <b>Tout de suite</b>, <b>À V1</b>, <b>Au décollage</b> ou <b>Dans les 10 min</b>. Le bouton dit <b>Déclencher</b> ou <b>Armer</b> selon ce choix. <b>Tout effacer</b> répare l’avion.</p>
+<table><thead><tr><th>Famille</th><th>Nombre</th><th>Exemples</th><th>Ce qu’on apprend</th></tr></thead><tbody>
+<tr><td>Moteurs</td><td>5</td><td>Extinction, moteur bloqué, panne des deux</td><td>Voler avec un moteur, ou en planeur</td></tr>
+<tr><td>Feu et fumée</td><td>6</td><td>Moteurs, APU, soutes, toilettes</td><td>La procédure de feu</td></tr>
+<tr><td>Hydraulique</td><td>11</td><td>Fuite d’un circuit, pompes, PTU, deux circuits perdus</td><td>La loi alternate, le train par gravité</td></tr>
+<tr><td>Électricité</td><td>18</td><td>Générateurs, IDG, bus, perte totale</td><td>Ce qui reste sur la RAT</td></tr>
+<tr><td>Commandes de vol</td><td>10</td><td>ELAC, SEC, FAC, plan horizontal bloqué</td><td>Les lois dégradées</td></tr>
+<tr><td>Données air</td><td>7</td><td>Pitot givrés, ADR</td><td>La vitesse douteuse : piloter à l’assiette et à la poussée</td></tr>
+<tr><td>Pressurisation</td><td>2</td><td>Fuite, décompression</td><td>La descente d’urgence</td></tr>
+<tr><td>Pneumatique</td><td>5</td><td>Prélèvements, packs, liaison</td><td>La gestion de l’air</td></tr>
+<tr><td>Carburant</td><td>8</td><td>Pompes, fuite d’une aile</td><td>X FEED</td></tr>
+<tr><td>Train</td><td>3</td><td>Pas de sortie normale, freins, antipatinage</td><td>La gravité, un freinage plus long</td></tr>
+<tr><td>APU</td><td>1</td><td>Arrêt automatique</td><td>Le groupe de parc</td></tr></tbody></table>
+<h4>Trois situations à répéter</h4>
+<ul><li><b>Panne moteur à V1.</b> Vous continuez. Gardez l’axe au palonnier, levez le nez à VR, un peu moins haut que d’habitude (12°), rentrez le train, laissez les manettes sur TOGA. AP1 dès 100 ft. Traitez l’ECAM au-dessus de 1 500 ft.</li>
+<li><b>Train qui refuse de sortir.</b> Ralentissez, puis page Systèmes, <b>Sortie du train par gravité</b>. Il tombe en 25 s environ et ne rentre plus.</li>
+<li><b>Décompression.</b> ALT au FCU à 10 000 ft, tirez, vitesse à la limite, aérofreins pleins : l’avion y descend au ralenti. La page CRUISE donne l’altitude de la cabine, CAB ALT.</li></ul>
+<g-note type="reel"><p>Le jeu n’a ni compagnie ni passagers à qui parler : la radio, les annonces cabine et l’évacuation restent muettes. La tour, elle, parle : clairances de roulage et poste d’arrivée. Le vent et les turbulences agissent sur l’avion.</p></g-note>
+</section>
+
+<section id="jouer" court="Jouer"><h2>Ce qu’on fait avec l’A320</h2>
+<p class="chapo">L’A320 n’a pas de leçons à lui dans l’école de vol. Son terrain de jeu, c’est la ligne : des trajets, des approches notées, des pannes, et une flotte autour de vous.</p>
+<h3 id="jouer-vols">Des vols à essayer</h3>
+<table><thead><tr><th>Vol</th><th>Réglages</th><th>Ce qu’il apprend</th></tr></thead><tbody>
+<tr><td>Le tour de piste</td><td>Le Bourget, sur la piste, 50 % de carburant</td><td>Décoller, revenir par <k do="auto:land">F7</k>, puis à la main</td></tr>
+<tr><td>Dix finales</td><td>Nice, en finale, matin clair</td><td>L’arrondi. Recommencez jusqu’à toucher sous 1,8 m/s</td></tr>
+<tr><td>Le brouillard</td><td>Paris-CDG, en finale, brouillard</td><td>Faire confiance à l’autoland, AP1+2</td></tr>
+<tr><td>Le vent</td><td>En finale, vent fort</td><td>Le crabe, le décrabage au palonnier, la remise des gaz</td></tr>
+<tr><td>La ligne</td><td>Paris-CDG vers Nice, au poste</td><td><a href="#porte-a-porte">Le vol complet</a></td></tr>
+<tr><td>Les procédures publiées</td><td>San Francisco vers Los Angeles</td><td>SID et STAR au MCDU, contraintes d’altitude</td></tr>
+<tr><td>La panne surprise</td><td>N’importe où, une panne « Dans les 10 min »</td><td>La méthode ECAM</td></tr></tbody></table>
+<h3 id="jouer-note">La note d’atterrissage</h3>
+<p>Après une approche armée par <k do="auto:land">F7</k> ou par la roue, un message donne une note sur 20, que vous ayez gardé ou coupé AP1.</p>
+<table><thead><tr><th>Défaut</th><th>Points perdus</th></tr></thead><tbody>
+<tr><td>Toucher à plus de 1,8 m/s de descente (350 ft/min)</td><td>2</td></tr>
+<tr><td>Toucher à plus de 3 m/s (590 ft/min)</td><td>6</td></tr>
+<tr><td>À plus de 5 m de l’axe</td><td>2</td></tr>
+<tr><td>À plus de 10 m de l’axe</td><td>6</td></tr>
+<tr><td>Toucher à moins de 150 m ou plus de 900 m du seuil</td><td>4</td></tr></tbody></table>
+<p>Au-delà de 4,5 m/s, l’avion est perdu.</p>
+<h3 id="jouer-flotte">Flotte, interception, ravitaillement</h3>
+<ul><li><b>Flotte.</b> Roue, <b>Flotte</b> : ajoutez un A320 ou un F-35. Chacun reçoit des ordres : en formation, tenir ici, orbite, me suivre, mon plan de vol, atterrir. <b>Incarner</b> vous met à ses commandes pendant que le vôtre continue seul.</li>
+<li><b>Interception.</b> Vous jouez l’avion intercepté. Choisissez <b>Demander : escorte</b>, <b>Demander : détournement</b> ou <b>Demander : moteur détruit</b> : des F-35 arrivent. Lors d’un détournement, <b>Obéir</b> arme l’approche automatique du terrain imposé. Si vous n’obéissez pas, ils avertissent au bout de 90 s, puis tirent sur un moteur à 150 s.</li>
+<li><b>Ravitailleur.</b> <b>Dérouler les tuyaux</b> prend 8 s. <b>Hippodrome au pilote automatique</b> fait tourner l’avion vers 6 100 m, à 140 m/s. <b>Ailiers au ravitaillement</b> appelle vos F-35, qui prennent 20 kg/s. À plusieurs, un ami en F-35 peut s’y brancher.</li></ul>
+<h3 id="jouer-crew">Un copilote sur tablette</h3>
+<p>Un ami, ou vous-même, peut ouvrir la console Crew sur un téléphone ou une tablette (<a href="#autour">comment la brancher</a>). Pour l’A320 elle donne le FCU entier et le FMA, l’ECAM dont chaque ligne cyan se fait d’un doigt (<b>FAIRE</b>), les manettes par cran (<b>IDLE</b>, <b>CL</b>, <b>FLX/MCT</b>, <b>TOGA</b>), et le pylône : volets, aérofreins, spoilers sol, autofrein, frein de parc, inverseurs. Le manche et le palonnier restent au pilote. S’il bouge les manettes, l’équipage doit attendre 5 s avant d’y toucher.</p>
+<g-note type="jeu"><p>Un défi, une leçon ou une mission se lance depuis l’A320, mais vous passe aux commandes du F-35. Votre A320 n’y participe pas.</p></g-note>
+</section>
+
+<g-inclure f="autour"/>
+
+<section id="pieges" court="Pièges et quiz"><h2>Les erreurs fréquentes</h2>
+<p class="chapo">Presque tous les ennuis en A320 viennent d’un automatisme que l’on croit engagé, ou d’un levier mal placé. Relisez le FMA d’abord.</p>
+<table><thead><tr><th>Symptôme</th><th>Cause</th><th>Remède</th></tr></thead><tbody>
+<tr><td>L’avion n’avance pas</td><td>Frein de parc serré, ou cales</td><td>Roue, Configuration › Frein de parc</td></tr>
+<tr><td>Il ne freine pas au roulage</td><td>L’autofrein est resté armé, ou les manettes ne sont pas au ralenti complet</td><td><k do="jetSystem:stovl">S-KeyB</k> jusqu’à l’arrêt, puis <k do="throttleCut">KeyX</k></td></tr>
+<tr><td>Il ne freine pas à l’atterrissage</td><td>Spoilers sol non armés</td><td>Inverseurs : <k do="jetSystem:ab">S-KeyZ</k></td></tr>
+<tr><td>AP1 refuse de s’engager</td><td>Moins de 5 s de vol, ou moins de 100 ft</td><td>Attendez, réessayez</td></tr>
+<tr><td>AP1 se coupe tout seul</td><td>Vous avez bougé le manche au-delà de la moitié</td><td>Lâchez, réengagez</td></tr>
+<tr><td>L’A/THR ne tient pas la vitesse</td><td>Manettes au-dessus de CL ou au ralenti : elle n’est qu’armée</td><td>Manettes à 60 %, A/THR en blanc</td></tr>
+<tr><td>L’altitude tournée au FCU est ignorée</td><td>Le bouton n’a été ni poussé ni tiré</td><td>Tirez pour y aller tout de suite</td></tr>
+<tr><td>L’avion ne suit pas la route</td><td>FMA sur HDG</td><td>Poussez HDG, lisez NAV</td></tr>
+<tr><td>Il ne descend pas au T/D</td><td>L’altitude basse n’a pas été affichée et poussée</td><td>ALT plus bas, tirez, aérofreins</td></tr>
+<tr><td>G/S reste cyan</td><td>Vous êtes au-dessus de la pente</td><td>V/S vers −1 500, aérofreins, ou remise des gaz</td></tr>
+<tr><td>La poussée reste à fond</td><td>TOGA LK après α floor</td><td>Coupez l’A/THR, replacez les manettes</td></tr>
+<tr><td>Les volets rentrent d’un coup</td><td>P depuis FULL va à 0</td><td>Prenez le levier du poste ou la roue</td></tr>
+<tr><td>Trop vite, impossible de ralentir</td><td>L’avion lisse plane bien</td><td>Palier, aérofreins, train sous 250 kt</td></tr>
+<tr><td>Le clavier ne pilote plus</td><td>Il est capté par le MCDU</td><td><k>Escape</k></td></tr>
+<tr><td>NOT IN DATA BASE</td><td>L’aéroport n’est pas encore chargé, ou le code est faux</td><td>CLR, attendez, recommencez</td></tr>
+<tr><td>Les écrans sont noirs</td><td>L’avion est froid et éteint</td><td>Batteries, puis APU ; ou « Prêt au décollage » dans les Réglages</td></tr></tbody></table>
+<h3 id="quiz">Vérifiez vos acquis</h3>
+<g-quiz>
+<q-t q="Vous voulez que l’avion prenne le cap 180 tout de suite. Que faites-vous au FCU ?"><p>Tournez HDG jusqu’à 180, puis <b>tirez</b>. Pousser rendrait la main au plan de vol.</p></q-t>
+<q-t q="Le FMA montre G/S en cyan. L’avion descend-il sur la pente ?"><p>Non. Cyan veut dire armé : il attend la pente. Il la suivra quand G/S passera en vert.</p></q-t>
+<q-t q="Où sont les manettes pendant toute la croisière ?"><p>Au cran CL, à 60 %. L’A/THR règle la poussée, les leviers ne bougent pas.</p></q-t>
+<q-t q="LVR CLB clignote. Que demande l’avion ?"><p>De ramener les manettes de TOGA ou FLX au cran CL. L’A/THR devient alors active.</p></q-t>
+<q-t q="Que faut-il pour que l’autofrein freine à l’atterrissage ?"><p>Un niveau choisi, les manettes au ralenti complet et les spoilers sol sortis, donc armés avant le toucher, ou les inverseurs ouverts.</p></q-t>
+<q-t q="Quelle différence entre OP DES et DES ?"><p>OP DES descend directement, moteurs au ralenti, sans regarder les contraintes. DES suit la pente calculée et respecte les contraintes du plan.</p></q-t>
+<q-t q="À quoi voit-on que l’avion a perdu ses protections ?"><p>Sur le PFD, les petits traits verts « = » deviennent des croix ambre « × ». L’ECAM le dit aussi.</p></q-t>
+<q-t q="Vous êtes à 1 000 ft, 20 kt trop vite, volets 2. Que faites-vous ?"><p>Une remise des gaz : l’approche n’est pas stabilisée. TOGA, volets d’un cran de moins, train dès que l’avion monte.</p></q-t>
+<q-t q="Feu au moteur 2. Dans quel ordre ?"><p>Manette au ralenti, ENG MASTER 2 sur OFF, poignée ENG 2 FIRE, AGENT 1, puis AGENT 2 si le feu dure encore 30 s.</p></q-t>
+<q-t q="Pourquoi presser APU BLEED avant de démarrer un moteur ?"><p>Parce que le démarreur tourne à l’air comprimé, et que l’APU le fournit.</p></q-t>
+<q-t q="Vous venez de sortir les volets au cran 3. Comment revenir au cran 2 ?"><p>Par le levier du poste, molette vers l’avant, ou par la roue. La touche des volets ne sait qu’en ajouter.</p></q-t>
+</g-quiz>
+</section>
+
+<section id="fiche" class="fiche" court="Fiche de genou"><h2>A320 : la fiche de genou</h2>
+<button type="button" class="b-imprimer">Imprimer la fiche</button>
+<div class="colonnes">
+<div><h3>Touches</h3><table><tbody>
+<tr><td><k do="held:throttleUp">ShiftLeft</k> <k do="held:throttleDown">AltLeft</k></td><td>Manettes + / −</td></tr>
+<tr><td><k do="throttleFull">KeyZ</k> <k do="throttleCut">KeyX</k></td><td>TOGA / ralenti</td></tr>
+<tr><td><k do="jetSystem:ab">S-KeyZ</k></td><td>Inverseurs</td></tr>
+<tr><td><k do="gear">KeyG</k> <k do="flaps">KeyP</k></td><td>Train / volets, un cran de plus</td></tr>
+<tr><td><k do="airBrake">S-KeyP</k> <k do="jetSystem:stovl">S-KeyB</k></td><td>Aérofreins / autofrein</td></tr>
+<tr><td><k do="jetSystem:ap">Quote</k> <k do="jetSystem:athr">S-Quote</k> <k do="jetSystem:nav">S-KeyM</k></td><td>AP1 / A/THR / NAV</td></tr>
+<tr><td><k do="auto:takeoff">KeyU</k> <k do="auto:land">F7</k></td><td>Décollage facile / approche auto</td></tr>
+<tr><td><k do="pushback">End</k> <k do="target">Tab</k></td><td>Repoussage / roue (tenue)</td></tr>
+<tr><td><k do="stopFlight">Backspace</k></td><td>Tout couper</td></tr></tbody></table></div>
+<div><h3>Vitesses, à 64,8 t</h3><table><tbody>
+<tr><td>V1 / VR / V2</td><td>132 / 135 / 139 kt environ</td></tr>
+<tr><td>Point vert</td><td>215 kt</td></tr>
+<tr><td>Volets 1 / 1+F / 2 / 3 / FULL</td><td>230 / 215 / 200 / 185 / 177 kt</td></tr>
+<tr><td>Sous 10 000 ft</td><td>250 kt</td></tr>
+<tr><td>VMO / MMO</td><td>350 kt / 0,82</td></tr>
+<tr><td>Roulage</td><td>30 droit, 10 virage, 5 au poste</td></tr></tbody></table>
+<h3>Manettes</h3><p>Ralenti 0 · CL 60 % · FLX/MCT 78 à 83 % · TOGA 95 %</p></div>
+<div><h3>FCU</h3><p>Pousser : l’avion s’en occupe. Tirer : je m’en occupe. ALT tourné sans pousser ni tirer : rien.</p>
+<h3>Décollage</h3><p>Volets 1 · spoilers armés · autofrein MAX · ALT affichée · TOGA · VR 15° · train · 1 500 ft : CL · S : volets 0 · spoilers désarmés</p></div>
+<div><h3>Atterrissage</h3><p>Spoilers armés · autofrein LO/MED · APPR · AP1+2 · volets 1, 2 · pente : train, 3, FULL · 1 000 ft : stable ou remise des gaz · 20 ft : ralenti · inverseurs jusqu’à 70 kt</p>
+<h3>Alarme</h3><p>Piloter · couper la sonnerie · lire l’E/WD · faire le cyan · CLR · STS</p>
+<h3>Remise des gaz</h3><p>TOGA · volets −1 · train · LVR CLB : CL · F7</p></div>
+</div>
+</section>
