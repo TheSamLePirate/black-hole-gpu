@@ -66,6 +66,9 @@ test("a mission made: its link read back (never a chapter), what is wrong in one
   expect(spaceMissionFromHash("#scene=x")).toBeNull();
   expect(checkSpaceMission({ ...M, objectives: [{ done: { warp: 1 } }] }).errors).toEqual(["objectives[0]"]);
   expect(checkSpaceMission({ ...M, start: { vessel: "f35" } }).errors).toEqual(["start.vessel"]);
+  expect(checkSpaceMission({ ...M, also: ["ranger"] }).errors).toEqual([]);
+  expect(checkSpaceMission({ ...M, also: ["f35"] }).errors).toEqual(["also"]);
+  expect(checkSpaceMission({ ...M, also: 3 }).errors).toEqual(["also"]);
   expect(checkSpaceMission({ ...M, budget: { dv: -1 } }).errors).toEqual(["budget"]);
   expect(doneText({ altBelow: 5 })).toBe("Below 5 km");
   expect(doneText({ soi: "moon" })).toBe("In the sphere of the Moon");
@@ -158,6 +161,64 @@ test("a chapter flown whole opens the next; a failure injected at its time; a Δ
     resetFlights();
   }
 }, 120_000);
+
+test("another craft taken: the mission stopped, said by its name, not failed — no report; one that asks for that craft goes on", async () => {
+  const { CameraController } = await import("../src/controls");
+  const { fleet, fleetStart } = await import("../src/fleet");
+  const { VESSELS } = await import("../src/vessels");
+  const { defaultSettings, presets } = await import("../src/settings");
+  const { setSceneTime } = await import("../src/wormhole");
+  const { t, tf } = await import("../src/i18n");
+  const { resetFlights } = await import("./helpers/flight");
+  // (the Endurance and the Ranger, docked on our side, 150 m apart on Gargantua's: controller/fleet.ts, controller/holeendurance.ts)
+  const activePose = fleet.activePose;
+  for (const preset of ["Earth: the Endurance, 800 km up", "Gargantua: the Ranger by the Endurance"]) {
+    try {
+      resetFlights();
+      const P = presets[preset]!;
+      const from = (P.vessel ?? "ranger") as "endurance" | "ranger";
+      const to = from === "endurance" ? "ranger" : "endurance";
+      fleet.active = from;
+      const s = { ...defaultSettings(), ...P, vessel: from, ship: true, animate: true };
+      const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
+      c.time = P.time ?? 0;
+      setSceneTime(c.time);
+      c.setPilot(true);
+      c.newFlight();
+      c.sync();
+      fleet.activePose = () => c.activePoseNow();
+      const at = fleetStart(c.time, from);
+      if (P.pose === "enduranceHole") c.placeByHoleEndurance(150, c.time);
+      else c.flyFrom(at[from]);
+      let reports = 0;
+      const told: unknown[] = [];
+      const said: string[] = [];
+      c.onFlightReport = (r) => void (r && reports++);
+      c.onMissionProgress = (p) => void told.push(p);
+      c.onPilotMessage = (x) => void said.push(x);
+      const M = { ...SPACE_MISSIONS.find((m) => m.id === "rescue")!, start: { vessel: from } } as SpaceMission;
+      // (one that asks for it: on it goes)
+      c.spaceMissionBegin({ ...M, also: [to] });
+      expect([preset, c.switchVessel(to)]).toEqual([preset, null]);
+      expect([fleet.active as string, !!c.spaceMission]).toEqual([to, true]);
+      expect(c.switchVessel(from)).toBeNull();
+      expect(!!c.spaceMission).toBe(true);
+      // (ours: stopped)
+      c.spaceMissionBegin(M);
+      said.length = told.length = 0;
+      expect(c.switchVessel(to)).toBeNull();
+      expect([preset, c.spaceMission, reports]).toEqual([preset, null, 0]);
+      expect(said.at(-1)).toContain(tf("mission stopped: {0} (it is flown in the {1})", t(M.title), VESSELS[from].name));
+      expect(told).toEqual([{ id: "rescue", i: 0, n: 1, ended: false, ok: false, left: true }]);
+      // (nothing under way: nothing said of it)
+      expect(c.switchVessel(from)).toBeNull();
+      expect(said.at(-1)).not.toContain(t("The rescue"));
+    } finally {
+      fleet.activePose = activePose;
+      resetFlights();
+    }
+  }
+}, 60_000);
 
 test("the slingshot: flown with either engine, cold — inside 8 M, thrown out past 40 M; at rest there, the crew's engine falls in", async () => {
   // (before 29 Dec 2026 the Endurance began at rest 40 M from the hole and its scene set the crew's 2 g engine: whatever was done it fell

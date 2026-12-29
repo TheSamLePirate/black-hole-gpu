@@ -8542,7 +8542,7 @@ async function main() {
     const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
     camera.spaceCourseOff();
     camera.spaceChal = null;
-    camera.spaceMission = null;
+    camera.spaceMissionStop();
     // (a flight saved — a mission made where one flew: just that)
     if (S.save) {
       tools.load(S.save, { quiet: true });

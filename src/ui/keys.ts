@@ -52,12 +52,14 @@ function escapeFront(): number {
   for (let i = 0; i < stack.length; i++) if (best < 0 || layerOf(stack[i]!) >= layerOf(stack[best]!)) best = i;
   return best;
 }
-const closeFront = () => {
+const closeFront = (): boolean => {
   const x = stack[escapeFront()];
-  if (!x || x.close() === STAYS) return;
+  if (!x) return false;
+  if (x.close() === STAYS) return true;
   // (closed: off the stack, if its close has not taken it off itself)
   const i = stack.lastIndexOf(x);
   if (i >= 0) stack.splice(i, 1);
+  return true;
 };
 
 const priorityStack: (() => boolean)[] = [];

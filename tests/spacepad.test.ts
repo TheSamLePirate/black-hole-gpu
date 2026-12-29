@@ -87,6 +87,7 @@ const state = (o: Partial<SpaceWheelState> = {}): SpaceWheelState => ({
   vessel: "ranger",
   planeMode: false,
   lands: true,
+  transfer: false,
   sas: true,
   hold: "none",
   auto: "none",

@@ -36,6 +36,8 @@ export interface SpaceMission {
   title: string;
   brief: string;
   start: SpaceStart;
+  /** the other craft it asks to fly: taken, the mission goes on (none: another craft taken stops it — controller/activity.ts) */
+  also?: SpaceStart["vessel"][];
   objectives: SpaceObjective[];
   /** the Δv it may spend [m/s], the time it may take [s] (none: no limit) */
   budget?: { dv?: number; timeS?: number };
@@ -354,6 +356,7 @@ export function checkSpaceMission(x: unknown): { M: SpaceMission | null; errors:
   if (!o || typeof o !== "object") return { M: null, errors: ["not a mission"] };
   if (typeof o.title !== "string" || !o.title.trim()) errors.push("title");
   if (!o.start || !VESSELS.includes(o.start.vessel)) errors.push("start.vessel");
+  if (o.also !== undefined && (!Array.isArray(o.also) || o.also.some((v) => !VESSELS.includes(v)))) errors.push("also");
   if (!Array.isArray(o.objectives) || !o.objectives.length) errors.push("objectives");
   else
     o.objectives.forEach((ob, i) => {

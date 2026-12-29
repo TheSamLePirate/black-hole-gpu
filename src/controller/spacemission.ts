@@ -18,8 +18,10 @@ declare module "../controls" {
   interface CameraController {
     spaceMissionBegin: typeof spaceMissionBegin;
     spaceMissionFrame: typeof spaceMissionFrame;
-    /** a mission's progress — an objective reached, its end (PLAN-VAISSEAUX N5: a co-op role's, told to the room) */
-    onMissionProgress?: (p: { id: string; i: number; n: number; ended: boolean; ok: boolean }) => void;
+    spaceMissionStop: typeof spaceMissionStop;
+    /** a mission's progress — an objective reached, its end, or its being left unfinished (`left`:
+     *  stopped, not failed) (PLAN-VAISSEAUX N5: a co-op role's, told to the room) */
+    onMissionProgress?: (p: { id: string; i: number; n: number; ended: boolean; ok: boolean; left?: boolean }) => void;
   }
 }
 
@@ -47,6 +49,13 @@ function spaceMissionBegin(this: CameraController, id: SpaceMissionId | SpaceMis
   this.spaceMission = { M, i: 0, t: 0, spent0: this.spent, held: 0, injected: 0, said: 0, results: [] };
   this.onLessonSay?.(tf("Objective: {0}", objText(M.objectives[0]!)));
   return tf("Mission: {0}", t(M.title));
+}
+
+/** The mission stopped — another craft taken, another activity begun, « leave » —: not a failure, no report. */
+function spaceMissionStop(this: CameraController) {
+  const R = this.spaceMission;
+  this.spaceMission = null;
+  if (R) this.onMissionProgress?.({ id: R.M.id, i: R.i, n: R.M.objectives.length, ended: false, ok: false, left: true });
 }
 
 /** One frame of the mission (main.ts, with the flight's status). */
@@ -115,5 +124,5 @@ const fmtT = (s: number) => (s < 120 ? `${Math.round(s)} s` : s < 7200 ? `${Math
 
 /** Puts these methods on the controller's prototype (controls.ts, once). */
 export function installSpaceMission(C: { prototype: CameraController }) {
-  Object.assign(C.prototype, { spaceMissionBegin, spaceMissionFrame });
+  Object.assign(C.prototype, { spaceMissionBegin, spaceMissionFrame, spaceMissionStop });
 }

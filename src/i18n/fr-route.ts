@@ -88,6 +88,7 @@ export default {
   "Flown in the F-35, which cannot be taken here: {0}": "Se vole en F-35, impossible à prendre ici : {0}",
   "another craft taken": "autre appareil pris",
   "what was flown in the craft left has ended": "l'activité de l'appareil quitté est terminée",
+  "mission stopped: {0} (it is flown in the {1})": "mission arrêtée : {0} (elle se vole en {1})",
   GOLD: "OR",
   SILVER: "ARGENT",
   BRONZE: "BRONZE",

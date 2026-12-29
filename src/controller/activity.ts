@@ -8,8 +8,8 @@
 // Composed by design, and only these: an activity's own world of combat (a mission's, a lesson's, the tanker's — its
 // `def.mission`, not a fight), a figure lesson's own figure (the same id), the qualification a mission's objective began.
 import type { CameraController } from "../controls";
-import { t } from "../i18n";
-import type { VesselId } from "../vessels";
+import { t, tf } from "../i18n";
+import { VESSELS, type VesselId } from "../vessels";
 
 export type ActivityId = "mission" | "combat" | "course" | "challenge" | "qual" | "aero" | "spaceMission" | "spaceChal" | "spaceCourse";
 
@@ -29,7 +29,7 @@ export const ACTIVITIES: readonly ActivityOwner[] = [
   { id: "challenge", on: (c) => !!c.chal, off: (c) => c.challengeAbort() },
   { id: "qual", on: (c) => !!c.qual, off: (c) => c.qualStop() },
   { id: "aero", on: (c) => !!c.aero || !!c.aeroPending, off: (c) => ((c.aeroPending = null), c.aeroStop()) },
-  { id: "spaceMission", on: (c) => !!c.spaceMission, off: (c) => (c.spaceMission = null) },
+  { id: "spaceMission", on: (c) => !!c.spaceMission, off: (c) => c.spaceMissionStop() },
   { id: "spaceChal", on: (c) => !!c.spaceChal, off: (c) => (c.spaceChal = null) },
   { id: "spaceCourse", on: (c) => !!c.spaceCourse, off: (c) => (c.spaceCourse = null) },
 ];
@@ -66,24 +66,25 @@ export function takeActivity(c: CameraController, id: ActivityId, o: ActivityPar
   for (const a of ACTIVITIES) if (a.id !== id && a.on(c) && !activityComposed(c, a.id)) a.off(c);
 }
 
-/** The aircraft's own: judged on the craft that began them. */
-const AIR: ReadonlySet<ActivityId> = new Set(["mission", "combat", "course", "challenge", "qual", "aero"]);
-
-/** The craft changed for `to` (controller/fleet.ts switchVessel): an air activity begun in another one ends — a challenge begun in
- *  the F-35 went on timing the helicopter taken after it (28 Dec 2026). Which ended. (Not a craft of the air fleet taken over in the
- *  fight: the fight and the mission go on in it — airfleet.ts.) */
-export function activitiesLeft(c: CameraController, to: VesselId): ActivityId[] {
-  if (c.activityCraft === to) return [];
-  const was: ActivityId[] = [];
+/** The craft changed for `to` (controller/fleet.ts switchVessel, holeendurance.ts holeSwitch): an activity begun in another one ends
+ *  — a challenge begun in the F-35 went on timing the helicopter taken after it (28 Dec 2026); a spacecraft's mission is stopped, not
+ *  failed (Sam, 29 Dec 2026), but one that asks for that craft (`also`). What to say of it, "" when nothing ended. (Not a craft of
+ *  the air fleet taken over in the fight: the fight and the mission go on in it — airfleet.ts.) */
+export function activitiesLeft(c: CameraController, to: VesselId): string {
+  if (c.activityCraft === to) return "";
+  const M = c.spaceMission?.M;
+  if ((M?.also as VesselId[] | undefined)?.includes(to)) return "";
+  let any = false;
   for (const a of ACTIVITIES) {
     // (a figure asked for, not begun: the start under way sets its craft — ui/challengepanel.ts flyFigure; a challenge over: its result
     // stays its seconds)
-    if (!AIR.has(a.id) || !a.on(c) || (a.id === "aero" && !c.aero) || (a.id === "challenge" && c.chal!.status !== "run")) continue;
+    if (!a.on(c) || (a.id === "aero" && !c.aero) || (a.id === "challenge" && c.chal!.status !== "run")) continue;
     if (a.id === "challenge") c.challengeFail(t("another craft taken"));
     else a.off(c);
-    was.push(a.id);
+    any = true;
   }
-  return was;
+  if (M) return ` — ${tf("mission stopped: {0} (it is flown in the {1})", t(M.title), VESSELS[M.start.vessel as VesselId].name)}`;
+  return any ? ` — ${t("what was flown in the craft left has ended")}` : "";
 }
 
 /** Every activity ended (the pause's « leave the activity »): which were. */

@@ -115,7 +115,9 @@ function spaceRecoverStart(this: CameraController): string {
     }
   }
   // (docked to one far heavier: its thrusters would take minutes to stop the whole — the Ranger's on the turning Endurance, given up at 30 s)
-  const big = fleet.assembly(fleet.active).find((v) => v !== fleet.active && v !== "iss" && (VESSELS[v as VesselId]?.mass ?? 0) > 5 * V.mass);
+  const big = fleet
+    .assembly(fleet.active)
+    .find((v) => v !== fleet.active && v !== "iss" && (VESSELS[v as VesselId]?.mass ?? 0) > 5 * V.mass);
   if (big) return tf("Recovery: docked to the {0} — take it ([ ]), then ⇧X: its thrusters stop the whole", VESSELS[big as VesselId].name);
   if (V.lands && groundBelow(this) < SPACE_ASSIST.hoverBelow) {
     this.spaceRecover = null;

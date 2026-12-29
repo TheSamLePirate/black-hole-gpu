@@ -161,6 +161,7 @@ export class PadsScreen {
         return STAYS;
       }
       this.close(true);
+      return undefined;
     });
     this.shownModels = "";
     // (nothing flown from the devices while they are being set)

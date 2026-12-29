@@ -256,6 +256,7 @@ export class BenchScreen {
         return STAYS;
       }
       this.close();
+      return undefined;
     }, this.root);
     this.intro();
   }

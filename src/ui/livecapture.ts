@@ -107,12 +107,12 @@ export class LiveCapture {
       if (this.running) {
         this.stop = true;
         return STAYS;
-      } else {
-        this.root?.remove();
-        this.root = null;
-        this.unEscape?.();
-        this.unEscape = null;
       }
+      this.root?.remove();
+      this.root = null;
+      this.unEscape?.();
+      this.unEscape = null;
+      return undefined;
     });
     const was = this.d.hold();
     const started = performance.now();
