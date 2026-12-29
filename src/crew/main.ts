@@ -26,7 +26,7 @@ import { panelOf } from "./panel";
 import { CraftParts, siteChanged } from "./craft/index";
 import { type PanelHost, ToldDesk } from "./craft/host";
 import { consoleFor, type PartId } from "./craft-table";
-import { craftTiles, craftViews, type CrewProfile, profileOf, stripOf, type TileKey, viewIn } from "./profile";
+import { craftTiles, craftViews, type CrewProfile, profileNow, stripOf, type TileKey, viewIn } from "./profile";
 import { type FlightPhase, phaseOf, phaseView, postViews } from "./post";
 import { tileValue } from "./tile-value";
 import { profileBadge, stationWhere } from "./badge";
@@ -861,7 +861,8 @@ const ICONS: Record<CrewView, string> = {
 };
 /** the header's badge: the profile and the craft followed (F-35 · TACTIQUE, VAISSEAU · ENDURANCE) */
 function syncBadge() {
-  const c = snapNow()?.craft;
+  const own = model.own();
+  const c = snapNow()?.craft ?? (own && (own.snapshot || own.age <= 3) ? lastCraft : null);
   // (a spacecraft's console: the station, aboard or on the ground — and the light's time from there)
   const link = model.selected !== null ? model.linkOf(model.selected) : { delay: 0, cut: false };
   // (aboard on the pilot's agreement: waiting for it, or refused — then on the ground, its light's time)
@@ -870,7 +871,8 @@ function syncBadge() {
   const where = stationWhere(station.place, accepted, asked, link);
   $("profile-badge").textContent = profileBadge(
     profile,
-    c?.name,
+    // (no craft: said — « F-35 » stood there, whatever had been left)
+    c || snapNow() ? c?.name : L("sans appareil", "no craft"),
     station.call,
     where,
     // (a phase of the craft told, never the one left)
@@ -896,8 +898,12 @@ function partNow(): PartId | null {
 let craftKey = "";
 const keyOf = (c: { id?: string; lands?: boolean; ring?: boolean } | null | undefined) => `${c?.id ?? ""}:${!!c?.lands}:${!!c?.ring}`;
 const SHARED_VIEWS: ReadonlySet<CrewView> = new Set(["globe", "map", "nd", "school", "telemetry", "command", "obc"]);
+/** the last craft its pilot's snapshots named: its console stays when they stop (profile.ts profileNow) */
+let lastCraft: NonNullable<InstrumentSnapshot["craft"]> | null = null;
 function setProfile(p: CrewProfile) {
-  const craft = snapNow()?.craft;
+  const now = snapNow();
+  if (now) lastCraft = now.craft ?? null;
+  const craft = now ? now.craft : lastCraft && consoleFor(p, lastCraft.id).profile === p ? lastCraft : undefined;
   const key = keyOf(craft);
   if (p === profile && key === craftKey) return;
   // (another kind of craft: a view of every craft's — the map, the globe… — is kept, not one that says another thing on each)
@@ -2635,7 +2641,7 @@ function refresh() {
       pilot.append(o);
     }
   }
-  setProfile(profileOf(own?.snapshot));
+  setProfile(profileNow(own, profile));
   phaseStep(own?.snapshot ?? null);
   askAboard();
   syncBadge();

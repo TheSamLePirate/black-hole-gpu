@@ -43,7 +43,9 @@ const KEYS: (keyof Smoothed)[] = [
   "acc",
 ];
 
-export function targets(own: CrewCraft | null): Smoothed {
+export function targets(craft: CrewCraft | null): Smoothed {
+  // (nothing from it any more, not a link cut: no figures — the last speed of a craft left stayed on its flight screen, 29 Dec 2026)
+  const own = craft && !craft.snapshot && craft.age > 3 ? null : craft;
   const s = own?.snapshot,
     f = s?.flight,
     m = own?.metrics ?? {};

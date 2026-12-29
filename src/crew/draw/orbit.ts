@@ -61,6 +61,12 @@ export function drawOrbit(
   const o = conicOf(st.r, st.v, st.mu);
   if (!o) return null;
   const R = st.radius;
+  // (its heights over the ground's true figure: the pilot's own, the tiles' — the conic's less the equator's radius read 340 km beside a
+  // tile's 345, 29 Dec 2026; a pilot's snapshot without them, the conic's)
+  const told = sc.snap?.orbit && Math.abs(sc.snap.orbit.radius - R) < 1 ? sc.snap.orbit : null;
+  const altM = sc.own?.metrics.alt;
+  const lowKm = told?.pe ?? o.rp - R,
+    highKm = told?.ap ?? o.ra - R;
   const rNow = Math.hypot(...st.r);
   // the scale: the whole ellipse (or a hyperbola's arm to twice the craft's distance), the body seen
   const rMax = o.e < 1 ? Math.min(o.ra, Math.max(st.soi || Infinity, rNow * 1.3)) : Math.max(rNow * 2, o.rp * 4);
@@ -88,16 +94,16 @@ export function drawOrbit(
   p.path(pts);
   p.glow(o.rp < R ? C.amber : C.cyan, 1.6);
   // its periapsis and apoapsis
-  const mark = (nu: number, name: string, col: string) => {
+  const mark = (nu: number, name: string, col: string, h: number) => {
     const rr = radiusAt(o, nu);
     if (!Number.isFinite(rr)) return;
     const [x, y] = S([rr * Math.cos(nu), rr * Math.sin(nu)]);
     p.circle(x, y, 4);
     p.fill(col);
-    p.text(`${name} ${km(rr - R)}`, x + 8, y + 4, { col, size: 11, weight: 700, bg: "#050a0ec0" });
+    p.text(`${name} ${km(h)}`, x + 8, y + 4, { col, size: 11, weight: 700, bg: "#050a0ec0" });
   };
-  mark(0, "Pe", o.rp < R ? C.red : C.green);
-  if (o.e < 1) mark(Math.PI, "Ap", C.green);
+  mark(0, "Pe", lowKm < 0 ? C.red : C.green, lowKm);
+  if (o.e < 1) mark(Math.PI, "Ap", C.green, highKm);
   // the free path's other pieces (a sphere left: drawn in its body's frame no more — only this sphere's)
   const seg = sc.snap?.traj?.free.find((s) => s.body === st.body);
   if (seg && o.e >= 1) {
@@ -153,13 +159,13 @@ export function drawOrbit(
       y += 24;
     };
     p.text(`${L("ORBITE", "ORBIT")} · ${bodyName(st.body).toUpperCase()}`, x0, r.y + 16, { col: C.cyan, size: 11, weight: 700 });
-    row(L("Périapside", "Periapsis"), km(o.rp - R), o.rp < R ? C.red : C.text);
-    row(L("Apoapside", "Apoapsis"), o.e < 1 ? km(o.ra - R) : L("libre", "escape"), o.e >= 1 ? C.amber : C.text);
+    row(L("Périapside", "Periapsis"), km(lowKm), lowKm < 0 ? C.red : C.text);
+    row(L("Apoapside", "Apoapsis"), o.e < 1 ? km(highKm) : L("libre", "escape"), o.e >= 1 ? C.amber : C.text);
     row(L("Excentricité", "Eccentricity"), fmt(o.e, 4));
     row(L("Inclinaison", "Inclination"), `${fmt((o.inc * 180) / Math.PI, 2)}°`);
     row(L("Demi-grand axe", "Semi-major axis"), Number.isFinite(o.a) ? km(Math.abs(o.a)) : "∞");
     row(L("Période", "Period"), dur(o.period));
-    row("Altitude", km(rNow - R));
+    row("Altitude", km(told && altM != null ? altM / 1000 : rNow - R));
     row(L("Vitesse", "Speed"), `${fmt(Math.hypot(...st.v), 3)} km/s`);
     const nx = sc.snap?.next;
     if (nx) row(L("Prochain", "Next"), `${nx.name || nx.kind} · ${dur(nx.in)}`, C.amber);

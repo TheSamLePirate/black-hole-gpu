@@ -50,6 +50,16 @@ export function profileOf(s: Pick<InstrumentSnapshot, "craft" | "caps" | "sys"> 
   return "jet";
 }
 
+/** The console to show: his snapshot's; none — his craft left, his game paused —: the craft he left's, by its kind, else the one shown
+ *  (`was`). Before 29 Dec 2026 it fell back on the F-35's: the Shuttle left for the free camera, its crew had the AP and the STOVL. */
+export function profileNow(
+  own: { snapshot: Parameters<typeof profileOf>[0]; kind: string } | null | undefined,
+  was: CrewProfile | null,
+): CrewProfile {
+  if (own?.snapshot) return profileOf(own.snapshot);
+  return (own && consoleOf(own.kind)?.profile) || was || "jet";
+}
+
 /** Each profile's views, in their order. */
 export const PROFILE_VIEWS = Object.fromEntries(Object.entries(PLAIN).map(([k, c]) => [k, [...c.views]])) as Record<
   CrewProfile,
