@@ -199,21 +199,21 @@ export const HELI_TASKS: readonly HeliTask[] = [
     level: 3,
     title: { fr: "L'autorotation", en: "The autorotation" },
     brief: {
-      fr: "À 400 m, les deux moteurs s'arrêtent : levier en bas, 120 km/h, l'arrondi, le levier au dernier moment.",
-      en: "At 400 m both engines stop: lever down, 120 km/h, the flare, the lever at the last moment.",
+      fr: "À 400 m, plus de moteur : levier en bas, 120 km/h, l'arrondi, le levier au dernier moment.",
+      en: "At 400 m, no engine any more: lever down, 120 km/h, the flare, the lever at the last moment.",
     },
     air: { agl: 400, speed: 35 },
     places: {},
     steps: [
       {
-        say: { fr: "En palier, 120 km/h. Les moteurs vont s'arrêter", en: "Level, 120 km/h. The engines are about to stop" },
+        say: { fr: "En palier, 120 km/h. La panne arrive", en: "Level, 120 km/h. The failure is coming" },
         until: () => true,
         hold: 5,
       },
       {
         say: {
-          fr: "Moteurs arrêtés ! Levier en bas, gardez 120 km/h ; à 30 m cabrez, puis levier en haut pour toucher",
-          en: "Engines out! Lever down, keep 120 km/h; at 30 m raise the nose, then the lever up to touch",
+          fr: "Plus de moteur ! Levier en bas, gardez 120 km/h ; à 30 m cabrez, puis levier en haut pour toucher",
+          en: "No engine! Lever down, keep 120 km/h; at 30 m raise the nose, then the lever up to touch",
         },
         act: "cut",
         until: landed,

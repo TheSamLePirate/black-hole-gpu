@@ -262,6 +262,6 @@ test("another craft taken: the tanker's world goes with the F-35 — its weapons
   const { c } = cruise(6000, 215, 0.7);
   expect(c.tankerStart({ near: true })).toMatch(/TEXACO 11/);
   expect(c.combat?.def.id).toBe("tanker");
-  expect(activitiesLeft(c, "lander")).toEqual(["combat"]);
+  expect(activitiesLeft(c, "lander")).toContain("what was flown in the craft left has ended");
   expect(c.combat).toBeNull();
 });

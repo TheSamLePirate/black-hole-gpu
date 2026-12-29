@@ -4,6 +4,7 @@ import { afterEach, expect, test } from "bun:test";
 import type { CameraController } from "../src/controls";
 import { entryRecordStep } from "../src/controller/entry-record";
 import { setLang, tf } from "../src/i18n";
+import { dapAuto } from "../src/shuttle/du/data";
 import { CHUTE, ShuttleFlight } from "../src/shuttle/flight";
 import { resetFlights } from "./helpers/flight";
 import { glideFrom } from "./helpers/glide";
@@ -98,4 +99,26 @@ test("the chute as it is seen: its lines out, held reefed, open, then left behin
   expect(f.trail!.away).toBeGreaterThan(10);
   f.step({ dt: 3, brake: 1, gear: true, mains: true, three: true, speed: 30 });
   expect(f.trail).toBeNull();
+});
+
+test("a glider: full throttle on its approach goes round nothing; ⇧X gives the glide to its landing guidance, never a hover (29 Dec 2026)", () => {
+  const { c, fly, msgs } = glideFrom({ ...ON_FINAL, alongKm: -9, hKm: 2.6, speed: 160 }, "shuttle");
+  fly(1);
+  expect(c.pilot.auto).toBe("entry");
+  expect(c.goAround()).toBe(true);
+  expect(msgs.at(-1)).toMatch(/^No go-around: the Shuttle glides/);
+  expect(c.entryRun!.ga).toBeFalsy();
+  c.pilot.setAuto("entry");
+  expect(c.pilot.auto).toBe("none");
+  expect(dapAuto(c)).toBe(!!c.entryRun);
+  expect(c.recoverStart()).toMatch(/landing guidance takes the glide/);
+  expect(c.pilot.auto as string).toBe("entry");
+  fly(5);
+  expect(c.pilot.auto as string).toBe("entry");
+  expect(dapAuto(c)).toBe(true);
+  // (the witness: the Ranger, its engines alive, goes round)
+  const r = glideFrom({ ...ON_FINAL, alongKm: -9, hKm: 2.6, speed: 160 }, "ranger");
+  r.fly(1);
+  expect(r.c.goAround()).toBe(true);
+  expect(r.c.entryRun!.ga).toBeTruthy();
 });

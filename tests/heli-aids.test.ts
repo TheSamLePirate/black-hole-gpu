@@ -5,6 +5,8 @@ import { stripOn } from "../src/controller/heliaids";
 import type { HeliRun } from "../src/controller/heliflight";
 import { cylinder } from "../src/drone/colliders";
 import { heliApi } from "../src/heli/api";
+import { t } from "../src/i18n";
+import { alertsOf } from "../src/ui/hud/alerts";
 import { HeliFlight } from "../src/heli/flight";
 import { MACHINES } from "../src/heli/machines";
 import { clearStrip, GO, keepClear, KEEP, STRIP, type StripPlan, type StripSeen, stripCost, tourSpeed, tourStep } from "../src/heli/nav";
@@ -481,5 +483,77 @@ describe("its orders in the game", () => {
     expect(until(60, () => N().onGround || !!N().lost)).toBe(true);
     expect([N().lost, N().heading > 40 && N().heading < 140]).toEqual([null, true]);
     expect(N().touch).toBeLessThan(3);
+  });
+});
+
+describe("the EC130, one engine (29 Dec 2026, found writing the guides)", () => {
+  const ec130 = () => {
+    const X = taken();
+    expect(X.api.fly("ec130")).toBeNull();
+    X.run.fly(0.1);
+    expect(X.N().machine).toBe("ec130");
+    return X;
+  };
+  test("its grip back to idle in flight: it flies itself down, whole; back to « flight » on the way: it flies on", () => {
+    const { run, api, N } = ec130();
+    const alerts = () => alertsOf({ heli: N(), animate: true } as never).map((a) => a.text);
+    api.air({ ...HOME, h: 700, hdg: 0, speed: 35 });
+    run.fly(2);
+    expect([N().fall, N().driven]).toEqual([null, true]);
+    api.switch("engine1", 1);
+    run.fly(2);
+    expect([N().engines, N().driven, N().fall]).toEqual([[true], false, "glide"]);
+    expect(alerts()).toContain(t("ENGINE AT IDLE — IT LANDS ITSELF"));
+    api.switch("engine1", 2);
+    run.fly(4);
+    expect([N().fall, N().driven]).toEqual([null, true]);
+    api.switch("engine1", 1);
+    expect(run.fly(240, () => N().onGround || !!N().lost)).toBeLessThan(240);
+    expect([N().onGround, N().lost]).toEqual([true, null]);
+  });
+  test("its display's flow is what its tank loses", () => {
+    const { run, api, N } = ec130();
+    api.air({ ...HOME, h: 700, hdg: 0, speed: 50 });
+    run.fly(10);
+    // (a minute's, said at each second: its lever is never still)
+    const from = N().fuel;
+    let said = 0;
+    for (let k = 0; k < 60; k++) {
+      run.fly(1);
+      said += run.c.heliRun!.sys.flow[0] / 60;
+    }
+    const lost = (from - N().fuel) * 60;
+    expect(lost).toBeGreaterThan(60);
+    expect(Math.abs(said - lost) / lost).toBeLessThan(0.02);
+  });
+  test("its alerts are of one engine, its hull turned to the left without its tail; over its VNE it says so, the H145 too", () => {
+    const { N } = ec130();
+    const H = { ...N(), onGround: false, agl: 200 };
+    const of = (o: Partial<typeof H>) => alertsOf({ heli: { ...H, ...o }, animate: true } as never);
+    const T = H.trouble;
+    const all = [
+      ...of({ trouble: { ...T, tail: true } }),
+      ...of({ trouble: { ...T, fire: [true, false] } }),
+      ...of({ engines: [false], driven: false }),
+    ];
+    for (const a of all) expect([a.id, /both engines|other engine|BOTH/i.test(`${a.text} ${a.why} ${a.todo}`)]).toEqual([a.id, false]);
+    const tail = (machine: "h145" | "ec130") => of({ machine, trouble: { ...T, tail: true } })[0]!.why;
+    expect(tail("ec130")).toBe(t("Nothing holds the hull against the rotor's torque any more: it turns to the left on itself."));
+    expect(tail("h145")).toBe(t("Nothing holds the hull against the rotor's torque any more: it turns to the right on itself."));
+    for (const machine of ["h145", "ec130"] as const) {
+      expect(of({ machine, ias: H.vne + 2 }).map((a) => a.id)).toContain("heli-vne");
+      expect(of({ machine, ias: H.vne - 2 }).map((a) => a.id)).not.toContain("heli-vne");
+    }
+  });
+  test("its floats out: set down again folds them, as it says", () => {
+    const { run, api, N } = ec130();
+    api.switch("floats", 1);
+    api.floats();
+    run.fly(3);
+    expect(N().floats).toBe(1);
+    expect(api.floats()).toBe(t("Its floats are out: ⇧X, set down again, folds them"));
+    api.relaunch();
+    run.fly(0.2);
+    expect(N().floats).toBe(0);
   });
 });

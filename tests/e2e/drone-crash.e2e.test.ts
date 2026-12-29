@@ -186,7 +186,8 @@ test.skipIf(!E2E)(
 
       // ---------------------------------------------------------------- 4
       await app.step("4 · un mur");
-      await app.press("KeyX", "X", { shift: true });
+      // (twice: in flight the first only cuts the throttle)
+      for (let k = 0; k < 2; k++) await app.press("KeyX", "X", { shift: true });
       await Bun.sleep(400);
       const s4a = await state();
       check(s4a.props.every((h) => h === 1) && s4a.hits.count === 0, "relaunched by ⇧X: new props");
@@ -284,7 +285,8 @@ test.skipIf(!E2E)(
 
       // ---------------------------------------------------------------- 5
       await app.step("5 · sous un pont");
-      await app.press("KeyX", "X", { shift: true });
+      // (twice: in flight the first only cuts the throttle)
+      for (let k = 0; k < 2; k++) await app.press("KeyX", "X", { shift: true });
       const here = await state();
       await app.js(
         `window.__put(${(IENA.lon - here.lon) * 111320 * Math.cos((here.lat * Math.PI) / 180)}, ${(IENA.lat - here.lat) * 111132}, 300)`,
@@ -324,7 +326,8 @@ test.skipIf(!E2E)(
 
       // ---------------------------------------------------------------- 6
       await app.step("6 · la tortue");
-      await app.press("KeyX", "X", { shift: true });
+      // (twice: in flight the first only cuts the throttle)
+      for (let k = 0; k < 2; k++) await app.press("KeyX", "X", { shift: true });
       await Bun.sleep(400);
       // (back on the Champ de Mars' lawn — clear ground, no pier nor water under it —, upside down there, on its back)
       const h6 = await state();

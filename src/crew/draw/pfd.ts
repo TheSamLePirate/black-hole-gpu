@@ -63,7 +63,7 @@ function fma(p: Pen, r: Rect, sc: Scene) {
   // (the refuelling: its phase in place of the flight's mode — the pilot's HUD says it so)
   const aar = sc.snap?.aar;
   if (aar) cells.push(["AAR", aarPhaseName(aar.phase), aarColour(aar)]);
-  else if (r.w > 520 && !F && !H && !Dr) cells.push(["MODE", (a?.mode || sc.own?.kind || "—").toUpperCase(), C.text]);
+  else if (r.w > 520 && !F && !H && !Dr) cells.push(["MODE", (a?.mode || (sc.snap ? sc.own?.kind : "") || "—").toUpperCase(), C.text]);
   const w = r.w / cells.length;
   const fs = clamp(r.h * 0.42, 9, 14);
   cells.forEach(([k, v, col], i) => {

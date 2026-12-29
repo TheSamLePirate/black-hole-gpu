@@ -86,8 +86,9 @@ export class HeliDeck {
     P["heli/ap/vs-on"] = on(U?.vs);
     P["heli/ap/crht-on"] = on(U?.crht);
     P["heli/ap/alta-on"] = P["heli/ap/alt-on"] = on(U?.alt);
-    P["heli/ap/ap1"] = P["heli/ap/ap2"] = N.mode === "off" ? 0 : 1;
-    P["heli/ap/atrim"] = N.mode === "gtc" || N.mode === "att" ? 1 : 0;
+    // (these three say OFF, in yellow, and nothing when on — a dark panel in flight; ALT says ON. Lit the other way round until 29 Dec 2026)
+    P["heli/ap/ap1"] = P["heli/ap/ap2"] = live && N.mode === "off" ? 1 : 0;
+    P["heli/ap/atrim"] = live && N.mode !== "gtc" && N.mode !== "att" ? 1 : 0;
     P["heli/key/hld"] = N.holds.place ? 1 : 0;
     // (its sticks; its transmitter's lamp, a flash a second)
     P["heli/lever"] = N.blades.collective;
@@ -284,6 +285,7 @@ export function heliTip(c: DeckControl, P: Props, pages: HeliPages): { name: str
   const v = c.labelProp !== undefined ? Number(P[c.labelProp] ?? 0) : null;
   const at = v === null ? "" : (c.states?.[String(Math.round(v * 1000) / 1000)] ?? "");
   const turned = c.type === "knob" && v !== null && !c.states && Math.abs(v) <= 1 ? `${Math.round(v * 100)} %` : "";
-  const key = /^Landing light/.test(raw) ? "L" : /^Autopilot disconnect/.test(raw) ? "'" : null;
+  // (no key of its own for the landing light: the wheel, « Engines & systems »)
+  const key = /^Autopilot disconnect/.test(raw) ? "'" : null;
   return { name: nameOf(raw), state: at || turned, key };
 }

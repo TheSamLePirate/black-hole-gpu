@@ -5,7 +5,7 @@
 
 import "./aero";
 import type { AeroOut, V3 } from "../aero";
-import { type EntryCraft, type EntryEnv, type EntryResult, type EntryState, miss, planDeorbit, predictEntry } from "../entry";
+import { type EntryCraft, type EntryEnv, type EntryResult, type EntryState, miss, PLANE_REACH, planDeorbit, predictEntry } from "../entry";
 import { add, cross, dot, len, scale } from "../math/vec3";
 import { ENTRY_CYCLE, type EntryOut, entryAlpha, entryDeadband, ShuttleEntry, V_TAEM } from "./entry-guidance";
 import { HAC, type Way, wayFrom } from "./taem";
@@ -26,7 +26,7 @@ export const TAEM_SHORT = 88e3;
 /** … and by the way round its alignment cone [m]: where the guidance hands over */
 const TAEM_WAY = 93e3;
 /** the way across the orbit's plane its entry flies to [m] (the orbiter's: 2 000 km; less a margin) */
-export const SHUTTLE_REACH = 1300e3;
+export const SHUTTLE_REACH = PLANE_REACH.shuttle;
 
 /** the entry interface [m]: 400 000 ft; how steeply its deorbit meets it [rad] (flown: 1.2° to 1.5° down), steeper from a high orbit: its
  *  periapsis no higher than this over the ground [m] — at 1.4° from 400 or 560 km, the air now and then let it out again */

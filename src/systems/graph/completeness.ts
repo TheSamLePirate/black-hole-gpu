@@ -1025,7 +1025,7 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
       "c.missionAbort()",
       "c.combatEnd()",
       "c.courseOff()",
-      "c.spaceMission = null",
+      "c.spaceMissionStop()",
       "c.challengeAbort()",
       "c.spaceChal = null",
       "c.spaceCourse = null",

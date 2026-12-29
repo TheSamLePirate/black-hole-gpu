@@ -79,8 +79,8 @@ export const SCENARIOS: Scenario[] = [
     id: "drones",
     title: { fr: "Chasse aux drones", en: "Drone hunt" },
     brief: {
-      fr: "Cinq drones cibles au-dessus du lac Rogers. Radar (Tab), AIM-120 au-delà de 15 km, AIM-9X de près, canon (Ctrl) pour finir.",
-      en: "Five target drones over Rogers Dry Lake. Radar (Tab), AIM-120 beyond 15 km, AIM-9X close in, the gun (Ctrl) to finish.",
+      fr: "Cinq drones cibles au-dessus du lac Rogers. Radar (Tab), AIM-120 au-delà de 15 km, AIM-9X de près, canon (Espace) pour finir.",
+      en: "Five target drones over Rogers Dry Lake. Radar (Tab), AIM-120 beyond 15 km, AIM-9X close in, the gun (Space) to finish.",
     },
     anchor: { lat: 34.95, lon: -117.8 },
     start: { e: -30_000, n: -22_000, agl: 4500, hdg: 50, speed: 240 },

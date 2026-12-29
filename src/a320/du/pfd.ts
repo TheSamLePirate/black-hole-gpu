@@ -454,7 +454,10 @@ export class Pfd extends Display {
     e("FMA_man").setVisible(manual);
     e("FMA_man_box").setVisible(manual);
     if (manual) {
-      e("FMA_manmode").show().setText(f.thrust.slice(4));
+      // (FLX: its own word beside its temperature — « MAN FLXFLX+55 », 29 Dec 2026)
+      e("FMA_manmode")
+        .setVisible(f.thrust !== "MAN FLX")
+        .setText(f.thrust.slice(4));
       e("FMA_man_box").setColor(GREY);
     } else e("FMA_manmode").hide();
     e("FMA_flx_box").setVisible(f.thrust === "MAN FLX");

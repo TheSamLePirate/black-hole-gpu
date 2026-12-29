@@ -262,7 +262,7 @@ export function heliWheel(S: HeliWheelState, A: HeliWheelActions): WheelItem[] {
       on: S.armed,
       run: () => A.arm(!S.armed),
     },
-    ...(S.armed && !S.floats ? [does("floats", "Sortir les flotteurs", "Floats out", "B")] : []),
+    ...(S.armed && !S.floats ? [does("floats", "Sortir les flotteurs", "Floats out", "⇧P")] : []),
   ];
   const kinds = [
     ["rescue", "Secours", "Rescues"],

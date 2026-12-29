@@ -15,7 +15,7 @@ import { A320Systems, type StartState, type SysFrame } from "../src/a320/systems
 
 const FILES: Record<string, string> = {
   elecPage: "sd-elec.svg",
-  hydPage: "sd-hyd.svg",
+  hydraulicPage: "sd-hyd.svg",
   fctlPage: "sd-fctl.svg",
   apuPage: "sd-apu.svg",
   bleedPage: "sd-bleed.svg",
@@ -23,7 +23,7 @@ const FILES: Record<string, string> = {
   enginePage: "sd-eng.svg",
   wheelPage: "sd-wheel.svg",
   doorPage: "sd-door.svg",
-  pressPage: "sd-press.svg",
+  cabPressPage: "sd-press.svg",
   condPage: "sd-cond.svg",
   cruisePage: "sd-crz.svg",
   statusPage: "sd-status.svg",
@@ -108,6 +108,10 @@ const AMBER = css("amber"),
   GREEN = css("green");
 
 describe("A320 SD pages on the systems", () => {
+  test("every page the ECAM asks for is drawn: its names are the screen's (PRESS and HYD opened CRUISE until 29 Dec 2026)", async () => {
+    const { PAGES: asked } = await import("../src/a320/ecam/sd");
+    expect(Object.keys(asked).filter((k) => !PAGES[k])).toEqual([]);
+  });
   test("cold and dark, the batteries on: ELEC's AC buses amber, DC BAT powered; HYD's pressures amber", async () => {
     const { P } = parked("cold", { "controls/electrical/switches/bat-1": 1, "controls/electrical/switches/bat-2": 1 });
     const elec = await page("elecPage", du(P, false));
@@ -118,7 +122,7 @@ describe("A320 SD pages on the systems", () => {
     expect(elec.get("BAT1-OFF").visible).toBeFalse();
     expect(elec.get("GEN1-content").visible).toBeTrue();
     expect(elec.get("ELEC-Line-GEN1-AC1").visible).toBeFalse();
-    const hyd = await page("hydPage", du(P, false));
+    const hyd = await page("hydraulicPage", du(P, false));
     for (const s of ["Green", "Blue", "Yellow"]) expect(colourOf(hyd, `Press-${s}`)).toBe(AMBER);
     // (the batteries off: DC BAT XX, their OFF shown)
     const off = parked("cold");
@@ -126,7 +130,7 @@ describe("A320 SD pages on the systems", () => {
     expect(e2.get("ELEC-DCBAT-label").getText()).toBe("XX");
     expect(e2.get("BAT1-OFF").visible).toBeTrue();
     // (no DC ESS SHED: the pressures XX)
-    const h2 = await page("hydPage", du(off.P, false));
+    const h2 = await page("hydraulicPage", du(off.P, false));
     expect(h2.get("Press-Green").getText()).toBe("XX");
   });
 
@@ -139,7 +143,7 @@ describe("A320 SD pages on the systems", () => {
     expect(elec.get("ELEC-Line-GEN1-AC1").visible).toBeTrue();
     expect(elec.get("ELEC-Line-TR1-DC1").visible).toBeTrue();
     expect(elec.get("TR1Volt").getText()).toBe("28");
-    const hyd = await page("hydPage", du(P, true));
+    const hyd = await page("hydraulicPage", du(P, true));
     for (const s of ["Green", "Blue", "Yellow"]) {
       expect(hyd.get(`Press-${s}`).getText()).toBe("3000");
       expect(colourOf(hyd, `Press-${s}`)).toBe(GREEN);
@@ -166,7 +170,7 @@ describe("A320 SD pages on the systems", () => {
     const g = Number(P["systems/hydraulic/green-psi"]);
     console.log(`  green ${g.toFixed(0)} psi, qty ${Number(P["systems/hydraulic/green-qty"]).toFixed(1)} l`);
     expect(g).toBeLessThan(1450);
-    const hyd = await page("hydPage", du(P, true));
+    const hyd = await page("hydraulicPage", du(P, true));
     expect(colourOf(hyd, "Press-Green")).toBe(AMBER);
     expect(hyd.get("Pump-LOPR-Green").visible).toBeTrue();
     expect(colourOf(hyd, "Press-Blue")).toBe(GREEN);
@@ -229,7 +233,7 @@ describe("A320 SD pages on the systems", () => {
     expect(door.get("Cabin1LeftSlide").visible).toBeFalse();
     expect(door.get("Cabin1RightSlide").visible).toBeTrue();
     // (in cruise at FL350: the cabin at some 7 000 ft, ΔP ≈ 8 psi)
-    const press = await page("pressPage", du(P, true, { onGround: false, alt: 35000, vs: 0 }));
+    const press = await page("cabPressPage", du(P, true, { onGround: false, alt: 35000, vs: 0 }));
     const alt = Number(press.get("PRESS-Cab-Alt").getText());
     const dp = Number(press.get("PRESS-deltaP").getText());
     console.log(`  FL350: cabin ${alt} ft, ΔP ${dp} psi`);
@@ -239,7 +243,7 @@ describe("A320 SD pages on the systems", () => {
     expect(dp).toBeLessThan(8.6);
     // (a leak: the pressurization's own altitude above the schedule — shown, red past 9 550 ft)
     P["systems/pressurization/cabinalt"] = 14000;
-    const leak = await page("pressPage", du(P, true, { onGround: false, alt: 35000, vs: 0 }));
+    const leak = await page("cabPressPage", du(P, true, { onGround: false, alt: 35000, vs: 0 }));
     expect(leak.get("PRESS-Cab-Alt").getText()).toBe("14000");
     expect(colourOf(leak, "PRESS-Cab-Alt")).toBe(css("red"));
     // (STATUS: NORMAL alone; the ECAM's lines in their colours)

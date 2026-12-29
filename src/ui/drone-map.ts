@@ -7,6 +7,7 @@
 // The drawing's geometry is pure (droneMapAt, heightColour, stepRange — tests/dronesim-map.test.ts); the canvas only paints it.
 
 import { mercX, mercY, metresPerPx, night, TILE_CREDIT, Tiles } from "../crew/draw/tiles";
+import { NEXT_GATE_RGB } from "../drone/gate-model";
 import { t } from "../i18n";
 import type { Units } from "./unitsys";
 
@@ -195,7 +196,7 @@ export class DroneMap {
       const [x, y] = at(g.lat, g.lon);
       const a = (g.hdg * Math.PI) / 180 + rot;
       const L = Math.max(4, (g.w / this.rangeM) * half * 0.5);
-      c.strokeStyle = g.next ? "#ffd23c" : "rgba(255, 140, 60, 0.75)";
+      c.strokeStyle = g.next ? `rgb(${NEXT_GATE_RGB.join(", ")})` : "rgba(255, 140, 60, 0.75)";
       c.lineWidth = g.next ? 3 : 2;
       c.beginPath();
       c.moveTo(x - Math.cos(a) * L, y - Math.sin(a) * L);

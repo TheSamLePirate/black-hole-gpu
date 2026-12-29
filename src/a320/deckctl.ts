@@ -163,6 +163,23 @@ export function runBindings(
   return live;
 }
 
+/** Which way a click turns a knob: on (+1) — but one of two places only (the parking brake's handle, a guard) back when it is at
+ *  its second: a click sets it, a click lets it go. */
+export function clickWay(bs: DeckBinding[], P: Props): 1 | -1 {
+  for (const b of bs) {
+    const now = Number(P[b.property ? clean(b.property) : ""] ?? 0);
+    if (b.command === "property-cycle" && Array.isArray(b.value) && b.value.length === 2)
+      return Math.abs(now - num(b.value[1])) < 1e-6 ? -1 : 1;
+    if (b.command === "property-adjust" && b.wrap !== "true" && b.min !== undefined && b.max !== undefined) {
+      const lo = num(b.min),
+        hi = num(b.max),
+        notch = Math.abs(num(b.step ?? b.factor, 1));
+      if (hi - lo <= notch) return now > (lo + hi) / 2 ? -1 : 1;
+    }
+  }
+  return 1;
+}
+
 /** what the pointer is over, as the cabin's pointer says it (cockpit/pointer.ts's kinds) */
 export type DeckTarget =
   | { kind: "control"; id: string; t: number }
@@ -227,13 +244,15 @@ export class DeckControls {
     return c.actions.filter((a) => a.button.includes(button));
   }
 
-  /** A knob's turn (+1 increase, −1 decrease): its increase / decrease actions, or its plain one by ±1. */
+  /** A knob's turn (+1 increase, −1 decrease): its increase / decrease actions, its plain one by ±1, its wheel's — or its click's,
+   *  a knob the deck only clicks (the parking brake's handle): turned back, it lets go. */
   private turn(i: number, dir: number) {
     const c = this.mesh.controls[i]!;
     const kind = dir > 0 ? "increase" : "decrease";
     let acts = c.actions.filter((a) => a.kind === kind);
     if (!acts.length) acts = c.actions.filter((a) => !a.kind && !a.button.length);
     if (!acts.length) acts = this.actionsFor(c, dir > 0 ? 3 : 4);
+    if (!acts.length) acts = c.actions.filter((a) => !a.kind && a.button.includes(0));
     let live = false;
     for (const a of acts) live = runBindings(a.bindings, this.P, this.host, a.kind ? 1 : dir, true) || live;
     if (live) this.live.add(i);
@@ -248,7 +267,8 @@ export class DeckControls {
     let live = button === 0 && !!this.host.pressed?.(c);
     const ups: DeckBinding[] = [];
     for (const a of acts) {
-      live = runBindings(a.bindings, this.P, this.host, 1, button >= 3) || live;
+      const way = c.type === "knob" && button === 0 ? clickWay(a.bindings, this.P) : 1;
+      live = runBindings(a.bindings, this.P, this.host, way, button >= 3) || live;
       if (a.up) ups.push(...a.up);
     }
     if (live) this.live.add(i);
@@ -297,7 +317,8 @@ export class DeckControls {
     if (h.ups?.length) runBindings(h.ups, this.P, this.host);
     this.P[SHIFT] = 0;
     const c = this.mesh.controls[h.i]!;
-    if (click && c.type === "knob" && !this.actionsFor(c, 0).length && Math.hypot(h.dx, h.dy) < 5) this.turn(h.i, 1);
+    if (click && c.type === "knob" && !this.actionsFor(c, 0).length && Math.hypot(h.dx, h.dy) < 5)
+      this.turn(h.i, clickWay(c.actions.find((a) => !a.kind && !a.button.length)?.bindings ?? [], this.P));
   }
 
   /** The wheel over a control [notches, + towards the user: down]: a knob turned, a pick's wheel buttons. */

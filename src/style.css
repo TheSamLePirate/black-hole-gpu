@@ -2411,6 +2411,17 @@ body.has-topbar #sky-pop, body.piloting #sky-pop { top: calc(var(--tb-bottom, 52
   background: var(--hud-bg); border: 1px solid var(--hud-edge);
 }
 .tf-thr.on { border-color: var(--hud-amber); }
+/* (a drone's switches: over its stick) */
+.tf-keys {
+  position: fixed; left: calc(22px + env(safe-area-inset-left)); bottom: calc(172px + env(safe-area-inset-bottom));
+  display: flex; flex-wrap: wrap; gap: 8px; max-width: 220px;
+}
+.tf-keys[hidden], .tf-key[hidden] { display: none; }
+.tf-key {
+  all: unset; box-sizing: border-box; min-height: 44px; padding: 0 14px; border-radius: 10px; display: grid; place-items: center;
+  font: 700 12px var(--hud-font); letter-spacing: 0.08em; color: var(--hud-text); background: var(--hud-bg); border: 1px solid var(--hud-edge);
+}
+.tf-key.on { color: #fff; background: rgba(255, 179, 92, 0.3); border-color: var(--hud-amber); }
 .tf-fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, rgba(255, 179, 92, 0.65), rgba(255, 179, 92, 0.25)); }
 .tf-thrk { position: absolute; top: 6px; left: 0; right: 0; text-align: center; font: 700 11px var(--hud-font); letter-spacing: 0.14em; color: rgba(214, 226, 242, 0.7); }
 .tf-thrv { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font: 600 11px var(--mono); color: #fff; text-shadow: 0 1px 3px #000; }
@@ -2827,6 +2838,15 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 /* (the bottom corners over the data's credits — they stand at the bottom right, three lines —; the e2e drone-model saw the speed under them) */
 .dosd-bl { left: 5vw; bottom: calc(6vh + 72px); }
 .dosd-br { right: 5vw; bottom: calc(6vh + 72px); text-align: right; }
+/* (flown by the fingers: the time, the height and the speed beside the stick and the lever, not under them; held upright, over them) */
+body.touch-flight .dosd-bl { left: calc(184px + env(safe-area-inset-left)); }
+body.touch-flight .dosd-br { right: calc(150px + env(safe-area-inset-right)); }
+/* (a phone lying down: the round map over the lever and the roll keys, not on them) */
+@media (max-height: 500px) { body.touch-flight .dosd-map:not(.big) { top: calc(var(--tb-bottom, 52px) + 4vh + 1.8em); transform: none; width: 112px; } }
+@media (max-width: 700px) {
+  body.touch-flight .dosd-bl { left: 5vw; bottom: calc(290px + env(safe-area-inset-bottom)); }
+  body.touch-flight .dosd-br { right: 5vw; bottom: calc(186px + env(safe-area-inset-bottom)); }
+}
 body.topbar-hidden .dosd-tl, body.topbar-hidden .dosd-tr { top: 4vh; }
 body.topbar-hidden .dosd-tm { top: max(30vh, 150px, var(--ask-low, 0px)); }
 .dosd-cross { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0.9; }

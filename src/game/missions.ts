@@ -75,12 +75,12 @@ export const MISSIONS: Mission[] = [
     objectives: [
       { fr: "Décoller (U : l'autopilote, ou à la main)", en: "Take off (U: the autopilot, or by hand)" },
       { fr: "Circulariser en orbite basse (9)", en: "Circularize in a low orbit (9)" },
-      { fr: "Se reposer (G)", en: "Land again (G)" },
+      { fr: "Se reposer (F7)", en: "Land again (F7)" },
     ],
     keys: [
       ["U", { fr: "décollage automatique", en: "automatic take-off" }],
       ["9", { fr: "circulariser", en: "circularize" }],
-      ["G", { fr: "atterrissage automatique", en: "automatic landing" }],
+      ["F7", { fr: "atterrissage automatique", en: "automatic landing" }],
       ["⇧ · Alt", { fr: "gaz plus · moins", en: "throttle up · down" }],
     ],
     difficulty: 1,

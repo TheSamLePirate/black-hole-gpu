@@ -37,8 +37,8 @@ export interface CapcomInput {
   plasma: number;
   /** stopped on the ground (not rolling) */
   stopped: boolean;
-  /** down on its engines, not on wheels down a runway (the Lander; anything on a world without air) */
-  onEngines?: boolean;
+  /** down on its legs or its engines, no wheels to stop (the Lander; anything on a world without air) */
+  legs?: boolean;
   docked: boolean;
   /** the last landing's grade (A … F), when its report is out */
   grade: string | null;
@@ -74,8 +74,26 @@ export class Capcom {
   private failSaid = false;
   /** down, still rolling: a skip back into the air is no lift-off */
   private rolling = false;
+  /** the lines on their way, each until it arrives */
+  private due: Timed[] = [];
+
+  /** This frame's: what has just arrived. `i` null: nothing for mission control to follow — nobody flies, a helicopter, another's craft —:
+   *  its history and the lines on their way are dropped, as at a change of craft. (An H145 on its field heard « Atlantis, Houston. You're
+   *  on your way »: the Shuttle left a moment before, 29 Dec 2026.) */
+  hear(i: CapcomInput | null): VoiceLine[] {
+    if (!i) {
+      this.reset();
+      return [];
+    }
+    if (this.prev && this.prev.callsign !== i.callsign) this.reset();
+    this.due.push(...this.update(i));
+    const now = this.due.filter((x) => x.at <= i.now);
+    this.due = this.due.filter((x) => x.at > i.now);
+    return now.map((x) => x.line);
+  }
 
   reset() {
+    this.due = [];
     this.rolling = false;
     this.prev = null;
     this.blackout = false;
@@ -177,8 +195,8 @@ export class Capcom {
       };
       houston(
         "wheels",
-        i.onEngines
-          ? tf("{0}, Houston. We copy you down. {1}", cs, word[i.grade] ?? "")
+        i.legs
+          ? tf("{0}, Houston. Contact, engines stopped. {1}", cs, word[i.grade] ?? "")
           : tf("{0}, Houston. Wheels stop. {1}", cs, word[i.grade] ?? ""),
       );
     }

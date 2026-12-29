@@ -92,5 +92,7 @@ describe("A320 FMS", () => {
     expect(F.thrust).toBe("THR CLB");
     expect(Math.abs(I.ias - 250)).toBeLessThan(8);
     expect(I.ias).toBeGreaterThan(200 * (KT / KT));
+    // (the top bar's lamps: the flight management's — read from the F-35's modes, dark, until 29 Dec 2026)
+    expect(c.flightInfo().jet!.lit).toEqual({ ap: true, athr: true, nav: F.lat === "NAV" });
   }, 300_000);
 });

@@ -11,7 +11,7 @@ import type { A320Fcs } from "./fcs";
 import type { DeckBinding, DeckControl } from "./deck";
 import { nasalCalls, type NasalCall } from "./deckctl";
 import { SYS_CALLS, sysProp } from "./systems";
-import { type Ecam, ecamCall } from "./ecam";
+import { type Ecam, ECAM_CALLS, ecamCall } from "./ecam";
 import type { Props } from "./rig";
 import type { Fmgc, FmgcIn } from "./fmgc/fmgc";
 import type { McduApi } from "./mcdu/types";
@@ -53,11 +53,11 @@ const SD_PAGES = new Set([
   "apuPage",
   "bleedPage",
   "condPage",
-  "pressPage",
+  "cabPressPage",
   "doorPage",
   "elecPage",
   "wheelPage",
-  "hydPage",
+  "hydraulicPage",
   "fctlPage",
   "fuelPage",
 ]);
@@ -87,6 +87,13 @@ const CALLS = new Set([
   "core.toggleSTD",
   "core.toggleSTDIESI",
 ]);
+/** the calls the wheel sends by their name (ui/a320wheel.ts): typed, a name the deck does not answer does not compile */
+export type WheelCall =
+  | `fcu.FCUController.${"SPD" | "HDG" | "ALT" | "VS"}${"Push" | "Pull" | "Adjust"}`
+  | `fcu.FCUController.${"AP1" | "AP2" | "ATHR" | "ATDisc" | "FD1" | "FD2" | "IASMach" | "LOCButton" | "APPRButton" | "TRKFPA"}`
+  | "fcu.setCptND"
+  | "fcu.setNDRange"
+  | "core.toggleSTD";
 /** the FCU's (FlightGear's FCU.nas): its knobs pushed, pulled, turned; its buttons */
 const FCU =
   /^fcu\.FCUController\.(SPD|HDG|ALT|VS)(Push|Pull|Adjust)$|^fcu\.FCUController\.(AP1|AP2|ATHR|ATDisc|FD1|FD2|IASMach|LOCButton|APPRButton|TRKFPA)$/;
@@ -412,16 +419,24 @@ export function deckWired(c: DeckControl): boolean {
             FCU.test(x.fn) ||
             x.fn.startsWith("mcdu.") ||
             SYS_CALLS.test(x.fn) ||
+            ECAM_CALLS.has(x.fn) ||
             (x.fn === "setprop" && (FOLLOWED.has(String(x.args[0])) || sysProp(String(x.args[0])))),
         )
       : !!b.property && (FOLLOWED.has(norm(b.property)) || sysProp(norm(b.property))),
   );
 }
 
+/** FlightGear's labels that say something else than what a click does here (and name keys the game has not) */
+const SAID: Record<string, string> = {
+  "Hard AP1 disconnect (Shift - D for soft disconnect)": "Autopilot 1: engage or let go",
+  "Hard AP2 disconnect (Shift - D for soft disconnect)": "Autopilot 2: engage or let go",
+  "Hard ATHR disconnect (Ctrl - D for soft disconnect)": "Autothrust: arm or let go",
+};
+
 /** a control's name for the tooltip: FlightGear's label (in French: src/i18n/fr-a320-deck.ts), else from its object —
  *  the MCDUs' keys, the fire tests and agents, the IDGs… */
 export function deckName(c: DeckControl): string {
-  if (c.label) return t(c.label).replace("%s", "");
+  if (c.label) return t(SAID[c.label] ?? c.label).replace("%s", "");
   const o = c.objects[0] ?? "";
   const m = /^(.{1,12})\.(cpt|fo)$/.exec(o);
   if (m) {

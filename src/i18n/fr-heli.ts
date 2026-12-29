@@ -236,6 +236,21 @@ export default {
     "Plus rien ne retient la cabine contre le couple du rotor : elle tourne à droite sur elle-même.",
   "Lever down, speed up to 120 km/h: the fin holds it; land running on a runway, or cut both engines low over the ground.":
     "Levier en bas, prenez 120 km/h : la dérive la tient ; posez-vous en roulant sur une piste, ou coupez les deux moteurs près du sol.",
+  "Nothing holds the hull against the rotor's torque any more: it turns to the left on itself.":
+    "Plus rien ne retient la cabine contre le couple du rotor : elle tourne à gauche sur elle-même.",
+  "Lever down, speed up to 120 km/h: the fin holds it; land running on a runway, or cut the engine low over the ground.":
+    "Levier en bas, prenez 120 km/h : la dérive la tient ; posez-vous en roulant sur une piste, ou coupez le moteur près du sol.",
+  "Come down at once, lever down; its fuel cut, then the bottle: from there no engine carries you, autorotate.":
+    "Descendez tout de suite, levier en bas ; carburant coupé, puis l'extincteur : dès lors, plus de moteur, c'est l'autorotation.",
+  "ENGINE AT IDLE — IT LANDS ITSELF": "MOTEUR AU RALENTI — IL SE POSE SEUL",
+  "ENGINE AT IDLE — AUTOROTATE": "MOTEUR AU RALENTI — AUTOROTATION",
+  "The engine back to « flight » (the grip, or its main switch): it carries it again.":
+    "Remettez le moteur sur « vol » (la poignée, ou son interrupteur) : il le porte de nouveau.",
+  "TOO FAST — VNE": "TROP VITE — VNE",
+  "Faster than it may ever fly: the blade that goes back meets the air too slowly, the rotor shakes, then stalls.":
+    "Plus vite que sa vitesse à ne jamais dépasser : la pale qui recule rencontre l'air trop lentement, le rotor vibre, puis décroche.",
+  "Nose up a little, the lever eased down, until the speed is out of the red.":
+    "Le nez un peu haut, le levier relâché, jusqu'à ce que la vitesse quitte le rouge.",
   "The main gearbox runs dry: it is proved for half an hour so.":
     "La boîte principale tourne à sec : elle est prouvée pour une demi-heure ainsi.",
   "Land as soon as you can.": "Posez-vous dès que possible.",
@@ -267,7 +282,7 @@ export default {
   "Something stands there: landing {0} beside it": "Quelque chose s'y dresse : atterrissage {0} à côté",
   "No carrier at sea: send one first": "Pas de porte-avions en mer : envoyez-en un d'abord",
   "Its deck is still loading": "Son pont se charge encore",
-  "Its floats are out: folded again on the ground only": "Ses flotteurs sont sortis : ils ne se replient qu'au sol",
+  "Its floats are out: ⇧X, set down again, folds them": "Ses flotteurs sont sortis : ⇧X, qui le repose, les replie",
   "The floats are not armed: their switch first": "Les flotteurs ne sont pas armés : leur interrupteur d'abord",
   "The floats: under 150 km/h only": "Les flotteurs : sous 150 km/h seulement",
   "Emergency floats out": "Flotteurs de secours sortis",

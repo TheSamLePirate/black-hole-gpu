@@ -36,6 +36,8 @@ export interface SpaceMission {
   title: string;
   brief: string;
   start: SpaceStart;
+  /** the other craft it asks to fly: taken, the mission goes on (none: another craft taken stops it — controller/activity.ts) */
+  also?: SpaceStart["vessel"][];
   objectives: SpaceObjective[];
   /** the Δv it may spend [m/s], the time it may take [s] (none: no limit) */
   budget?: { dv?: number; timeS?: number };
@@ -229,8 +231,10 @@ export const SPACE_MISSIONS: SpaceMission[] = [
     id: "c6-slingshot",
     chapter: 6,
     title: "6 · The slingshot",
-    brief: "Too little fuel to reach Edmunds: fall close to Gargantua and let it throw us out.",
-    start: { vessel: "endurance", preset: "Gargantua: the Ranger by the Endurance", near: { body: "gargantua", rM: 40 } },
+    brief:
+      "Too little fuel to reach Edmunds: fall close to Gargantua and let it throw us out. The Endurance is on its way in: speed the time up, leave the engines cold — or push it, at the closest, to leave faster.",
+    // (already on its fall, whatever its engine: at rest there, the crew's 2 g left it no way but into the hole — 29 Dec 2026)
+    start: { vessel: "endurance", preset: "Gargantua: the Ranger by the Endurance", flyby: { rM: 40, peM: 7.75 } },
     objectives: [
       { text: "Dive toward Gargantua (inside 8 M)", done: { kerrBelow: 8 } },
       { text: "Thrown out (past 40 M)", done: { kerrAbove: 40 } },
@@ -353,6 +357,7 @@ export function checkSpaceMission(x: unknown): { M: SpaceMission | null; errors:
   if (!o || typeof o !== "object") return { M: null, errors: ["not a mission"] };
   if (typeof o.title !== "string" || !o.title.trim()) errors.push("title");
   if (!o.start || !VESSELS.includes(o.start.vessel)) errors.push("start.vessel");
+  if (o.also !== undefined && (!Array.isArray(o.also) || o.also.some((v) => !VESSELS.includes(v)))) errors.push("also");
   if (!Array.isArray(o.objectives) || !o.objectives.length) errors.push("objectives");
   else
     o.objectives.forEach((ob, i) => {

@@ -5,12 +5,18 @@
 // piloting on a screen whose pointer is coarse; the rest of the HUD — SAS, holds, autopilots, the
 // planner — is its buttons.
 
+import { t } from "../i18n";
 import { el as h } from "./kit";
 export interface TouchFlightDeps {
   /** the fingers' commands, read each frame by the flight computer (−1…1) */
   input: { pitch: number; yaw: number; roll: number; climb?: number };
-  /** a helicopter flown: whether its lever comes back to its middle, let go — a climb asked, not a setting —; null: another craft */
-  heli?(): { sprung: boolean } | null;
+  /** a helicopter or a drone flown — the stick tilts it, the side buttons turn it —: whether its lever comes back to its middle, let go — a
+   *  climb asked, not a setting —; null: another craft */
+  hover?(): { sprung: boolean } | null;
+  /** a drone flown: its two switches as they are now, their words; null: another craft. A keyboard's U and F, else out of a finger's reach */
+  drone?(): { armed: boolean; mode: string } | null;
+  /** its arm switch, its next flight mode, set down again (offered disarmed) */
+  droneDo?(what: "arm" | "mode" | "relaunch"): void;
   throttle(): number;
   setThrottle(t: number): void;
 }
@@ -30,10 +36,13 @@ export class TouchFlight {
   private thrLabel = h("b", "tf-thrv");
   private shown = false;
   private lastThr = NaN;
+  private keys = h("div", "tf-keys");
+  private keyNow = "";
+  private key = { arm: this.droneKey("arm"), mode: this.droneKey("mode"), relaunch: this.droneKey("relaunch") };
 
   constructor(private d: TouchFlightDeps) {
     this.stick.append(h("i", "tf-ring"), this.knob);
-    this.stick.append(...["▲", "▼", "◀", "▶"].map((t, i) => h("span", `tf-arrow a${i}`, t)));
+    this.stick.append(...["▲", "▼", "◀", "▶"].map((a, i) => h("span", `tf-arrow a${i}`, a)));
     this.stickInput();
 
     const right = h("div", "tf-right");
@@ -47,13 +56,13 @@ export class TouchFlight {
       const off = () => {
         if (this.d.input.roll === v) this.d.input.roll = 0;
         // (a helicopter's: its nose turned on the spot)
-        if (this.d.heli?.() && this.d.input.yaw === v) this.d.input.yaw = 0;
+        if (this.d.hover?.() && this.d.input.yaw === v) this.d.input.yaw = 0;
         b.classList.remove("on");
       };
       b.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         b.setPointerCapture(e.pointerId);
-        this.d.input[this.d.heli?.() ? "yaw" : "roll"] = v;
+        this.d.input[this.d.hover?.() ? "yaw" : "roll"] = v;
         b.classList.add("on");
       });
       b.addEventListener("pointerup", off);
@@ -64,9 +73,36 @@ export class TouchFlight {
     this.thr.append(this.fill, h("span", "tf-thrk", "THR"), this.thrLabel);
     this.thrInput();
     right.append(rolls, this.thr);
-    this.el.append(this.stick, right);
+    this.keys.hidden = true;
+    this.keys.append(this.key.arm, this.key.mode, this.key.relaunch);
+    this.el.append(this.stick, this.keys, right);
     this.el.hidden = true;
     this.el.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+
+  private droneKey(what: "arm" | "mode" | "relaunch") {
+    const b = h("button", "tf-key");
+    b.dataset.testid = `tf-${what}`;
+    b.addEventListener("click", () => {
+      this.d.droneDo?.(what);
+      this.update(this.shown, true);
+    });
+    return b;
+  }
+  /** the drone's switches: their words as they are now (nothing written when nothing changed) */
+  private droneKeys() {
+    const D = this.d.drone?.() ?? null;
+    const now = D ? `${D.armed}|${D.mode}` : "";
+    if (now === this.keyNow) return;
+    this.keyNow = now;
+    this.keys.hidden = !D;
+    if (!D) return;
+    this.key.arm.textContent = D.armed ? t("DISARM") : t("ARM");
+    this.key.arm.classList.toggle("on", D.armed);
+    this.key.mode.textContent = D.mode;
+    this.key.mode.setAttribute("aria-label", t("Next flight mode"));
+    this.key.relaunch.textContent = t("SET DOWN AGAIN");
+    this.key.relaunch.hidden = D.armed;
   }
 
   private stickInput() {
@@ -83,13 +119,13 @@ export class TouchFlight {
       this.knob.style.transform = `translate(${x}px, ${y}px)`;
       // (pulled back, the nose up; to the right, yaw right)
       this.d.input.pitch = shape(y / R);
-      this.d.input[this.d.heli?.() ? "roll" : "yaw"] = shape(x / R);
+      this.d.input[this.d.hover?.() ? "roll" : "yaw"] = shape(x / R);
     };
     const end = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
       id = -1;
       this.knob.style.transform = "";
-      this.d.input.pitch = this.d.input[this.d.heli?.() ? "roll" : "yaw"] = 0;
+      this.d.input.pitch = this.d.input[this.d.hover?.() ? "roll" : "yaw"] = 0;
       s.classList.remove("on");
     };
     s.addEventListener("pointerdown", (e) => {
@@ -106,13 +142,13 @@ export class TouchFlight {
   }
 
   private thrInput() {
-    const t = this.thr;
+    const lever = this.thr;
     let id = -1;
     const set = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
-      const r = t.getBoundingClientRect();
+      const r = lever.getBoundingClientRect();
       const v = Math.max(0, Math.min(1, 1 - (e.clientY - r.top - 8) / (r.height - 16)));
-      if (this.d.heli?.()?.sprung) {
+      if (this.d.hover?.()?.sprung) {
         this.d.input.climb = shape(2 * v - 1);
         return this.update(true, true);
       }
@@ -120,23 +156,23 @@ export class TouchFlight {
       this.d.setThrottle(v > 0.97 ? 1 : v < 0.03 ? 0 : v);
       this.update(true, true);
     };
-    t.addEventListener("pointerdown", (e) => {
+    lever.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       id = e.pointerId;
-      t.setPointerCapture(id);
-      t.classList.add("on");
+      lever.setPointerCapture(id);
+      lever.classList.add("on");
       set(e);
     });
-    t.addEventListener("pointermove", set);
+    lever.addEventListener("pointermove", set);
     const end = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
       id = -1;
       this.d.input.climb = 0;
-      t.classList.remove("on");
+      lever.classList.remove("on");
       this.update(this.shown, true);
     };
-    t.addEventListener("pointerup", end);
-    t.addEventListener("pointercancel", end);
+    lever.addEventListener("pointerup", end);
+    lever.addEventListener("pointercancel", end);
   }
 
   /** Shown or not (piloting on a touch screen), the throttle's lever where the pilot's is. */
@@ -153,7 +189,8 @@ export class TouchFlight {
       }
     }
     if (!show) return;
-    const climb = this.d.heli?.()?.sprung ? (this.d.input.climb ?? 0) : null;
+    this.droneKeys();
+    const climb = this.d.hover?.()?.sprung ? (this.d.input.climb ?? 0) : null;
     const v = climb === null ? this.d.throttle() : (climb + 1) / 2;
     if (!force && v === this.lastThr) return;
     this.lastThr = v;

@@ -16,7 +16,9 @@ export const GATE_BAR = 0.12;
 const LEG = 0.05;
 
 const ORANGE = col(236, 112, 24);
-const GREEN = col(60, 220, 90);
+/** the gate to pass next: on the ground and on the tactical map alike (it was yellow there until 29 Dec 2026) */
+export const NEXT_GATE_RGB = [60, 220, 90] as const;
+const GREEN = col(...NEXT_GATE_RGB);
 const WHITE = col(235, 235, 230);
 const BLACK = col(22, 22, 24);
 const LEG_GREY = col(70, 72, 76);
