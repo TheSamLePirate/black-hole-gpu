@@ -846,10 +846,15 @@ Dossiers : `remote-results/20261125-185006-prc2`, `…-185010-br2`, `…-185012-
   Un enregistrement symétrique se lit comme avant. Taille inlinée et coût GPU **non mesurés** (une comparaison et un produit
   vectoriel par segment de route proche).
 - **Raccord des relevés en cours d'arrivée (`tile-seams.ts`, `earth-tiles.ts writeHeights`, hors GPU, 29 déc. 2026)** : une tuile de relevé
-  dont la voisine est encore mondiale, à plus de 2 m (ou 0,75 texel) d'écart moyen le long de leur bord, part vers `terrain` sur une copie amenée à la
+  dont la voisine est encore mondiale, à plus de 2 m (ou deux texels) d'écart moyen le long de leur bord, part vers `terrain` sur une copie amenée à la
   hauteur de la voisine en 48 texels ; ses propres hauteurs restent en mémoire (`pubOwn`) et repartent quand la voisine a son relevé. Même
-  texture, même format ; une page de plus par raccord, sous le budget de publication. `seamStats` les compte. Calcul par tuile, M1 Max chargé :
-  0,04 ms sans raccord, 0,6 ms pour un côté, 1,7 ms pour quatre. Coût d'image non mesuré.
+  texture, même format ; une page de plus par raccord, sous le budget de publication. `seamStats` les compte. **Les relevés d'un même niveau sont posés ensemble** (`EarthTiles.holdForGroup` / `putGroups` : un relevé qui
+  aurait un raccord attend ses voisins 0,4 s au plus, `HOLD_MS`) : posés un par un, ils faisaient réécrire leurs voisines et recuire le cache du sol plusieurs fois.
+  **Mesuré** (kerr-mini, 1600 × 900, plein écran, tuiles sur disque, sonde `relief-seams`, `90ac90e02` sans raccord contre `5f84fd148`, 29 déc. 2026 ; Mer de Glace 22
+  passages contre 8, Nice 10 contre 4) — pire image, moyenne des passages, relief immobile : 57,4 → 56,0 ms et 67,1 → 62,7 ms ; en vol : 53,8 → 57,7 et
+  52,0 → 51,4 ms. Médiane : 18,4 → 18,1 et 16,8 → 16,9 ms ; en vol 31,7 → 31,6 et 17,4 → 17,8 ms. Relief fini : 24,5 → 24,1 s et 23,1 → 22,9 s. Envoyé au GPU :
+  +15 % et +5 % immobile, +33 % et +10 % en vol. `joined` : 270 ms en tout au plus près du glacier (pire appel 2,6 ms, 3,5 en vol) ; `joinAround` : 57 ms (pire 2,7).
+  Témoin A/A (trois séries du même code sans raccord, glacier immobile) : 48,8, 51,8 et 69,5 ms de pire image — un écart de moins d'une quinzaine de ms ne s'y lit pas.
 - **Relief national (`earth-tiles.ts nationalHeights`, `street-level.ts`, hors GPU) — `c87fb232`** : chaque tuile z ≥ 15 nivelée
   sous les routes des cellules « rue » en cache autour d'elle avant d'être gardée — le sol unique de la cache du raster et du
   contact : profil `roadProfile` le long de la route, dévers `roadBank` en travers (nul en ville), trottoirs une bordure de 0,12 m

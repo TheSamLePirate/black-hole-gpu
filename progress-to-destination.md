@@ -24599,5 +24599,10 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   [tile-seams](tests/tile-seams.test.ts) (16 tuiles à 40 m d'écart arrivées dans le désordre : aucun mur à aucun moment), 82 essais de trajectoires,
   `check:proofs`, et `fleet`, `vessel`, `mission`, `runtime`, `modes` et `surfaces-parity` explorés. kerr-mini : la Mer de Glace volée en entier, sans
   mur (job `20261229-082249-heli-rescue`, `911598fff`, avant la fusion), le chapitre 2 sur le code fusionné (`20261229-083600-missions-entieres`, `589556654`)
-- **Limites** : 1 525 pages de relief réécrites pendant les 14 minutes du secours en montagne ; leur effet sur la durée du chargement et le coût d'image
-  ne sont pas mesurés. Le raccord ne se fait pas quand l'imagerie n'est pas filtrée (ancienne texture groupée).
+- **Complément, 10:10 UTC : le raccord mesuré, puis allégé** (`9f99a0ea0`, `b7ab42323`, `5f84fd148`). Les bords seuls sont lus pour savoir s'il en faut un, rien
+  sous deux texels, et les relevés d'un même niveau sont posés ensemble (0,4 s au plus). kerr-mini, sans raccord (`90ac90e02`) → avec, sonde
+  [relief-seams](tests/e2e/probes/relief-seams.e2e.test.ts), Mer de Glace (22 passages contre 8) puis Nice (10 contre 4), relief immobile : pire image
+  57,4 → 56,0 et 67,1 → 62,7 ms, relief fini en 24,5 → 24,1 et 23,1 → 22,9 s ; en vol : pire image 53,8 → 57,7 et 52,0 → 51,4 ms. Octets envoyés au GPU : +5 à
+  +33 %. Aucun gain ni perte de cadence à en tirer : trois séries du même code sans raccord vont de 48,8 à 69,5 ms de pire image. La première version envoyait
+  +52 % d'octets au glacier et montait sa médiane de 18 à 31 ms (2 passages). La Mer de Glace revolée sur le code fusionné, sans mur (`20261229-105347-heli-rescue`, `ac7246c6b`).
+- **Limites** : coût non mesuré sur M1 Max. Le raccord ne se fait pas quand l'imagerie n'est pas filtrée (ancienne texture groupée).
