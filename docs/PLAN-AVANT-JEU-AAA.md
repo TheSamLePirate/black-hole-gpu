@@ -58,11 +58,15 @@ C'est un trou noir sans rotation, dessiné pour l'intro ; celui du jeu (Kerr) ga
 
 | quoi | rendu par | assemblé par |
 |---|---|---|
-| les manières de jouer, les avions, heures, météos, lieux, aéroports (`assets/title/*.webp`) | `scripts/title-keyart.ts` | `scripts/build-title-keyart.py` |
-| les scènes en grand (`assets/stage/`) | `scripts/title-stills.ts` | `scripts/build-title-stills.py` |
-| les vaisseaux (`assets/title/turn-*.mp4`) | `scripts/title-turntables.ts` | le même |
+| les manières de jouer, les avions, heures, météos (`assets/title/*.webp`), les lieux et les aéroports (`assets/far/`) | `scripts/title-keyart.ts` | `scripts/build-title-keyart.py` |
+| 29 scènes en grand (`assets/far/far-stage-*.webp`) | `scripts/title-stills.ts` | `scripts/build-title-stills.py` |
+| les films des vaisseaux (`assets/far/far-turn-*.mp4`) | `scripts/title-turntables.ts` | le même |
 | les globes (`assets/title/globe-*.webp`) | — | `scripts/build-title-globes.py` |
 | la Voie lactée (`assets/title/milkyway-soft.webp`) | — | `scripts/build-title-sky.py` |
+
+**Le poids** : le site GitHub Pages est à 895 Mo pour 900. `assets/far/` (5,3 Mo : films, lieux, aéroports, scènes) n'y va pas : `pages.yml` le retire,
+l'image du serveur le reprend, et la page de GitHub Pages le demande à samlepirate.org ([far.ts](../src/ui/title/far.ts)). Sans réponse, ou hors
+ligne, l'image déjà présente reste. En local, rien n'est jamais demandé au serveur.
 
 Films, globes et scènes sont sous Git LFS. Rien de tout cela n'est dans le précache du Service Worker : une image se télécharge quand on la
 regarde.
@@ -74,3 +78,17 @@ regarde.
   `splash.keepBehind` (`src/main.ts`).
 - Le nom de l'onglet du navigateur : « KERR — A flight through spacetime ».
 
+## Mesures (29 décembre 2026)
+
+| quoi | machine | avant (`89fb21c96`) | après |
+|---|---|---|---|
+| titre utilisable, à froid / à chaud (médiane de 3, `boot-time`) | kerr-mini | 461 / 120 ms | 456 / 100 ms |
+| première image, à froid / à chaud | kerr-mini | 1 887 / 454 ms | 1 907 / 445 ms |
+| chargé avant le titre, sans compression | M1 Max | 12,85 Mo | 12,83 Mo |
+| images de la scène dessinées en 3 s sous le titre (`title`) | les deux | non mesuré (plafonné à 60/s) | 6 |
+| GPU d'une image du trou noir (`intro`) | M1 Max / kerr-mini | — | 1,2 à 1,6 ms / 3,1 ms |
+
+Non mesuré : la consommation et la chaleur du titre, Safari, l'iPad, un PC Windows, un vrai téléphone (les tailles d'écran sont simulées).
+Les e2e `settings` (2 tests), `gpu-startup` (1) et `menu-ahead` (1) échouent aussi sur `89fb21c96`.
+
+![Avant et après](progress/avant-jeu/avant-apres.jpg)

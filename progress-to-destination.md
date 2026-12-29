@@ -39,6 +39,8 @@ les sons, mesurer le coût en images par seconde.
 
 **Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Les défauts qu'ils ont montrés se corrigent par lots : vingt déjà réglés dans l'espace et sur le F-35, dont le Lander posé pour de vrai au sol et le plan vers la Lune qui arrive à 100 km. Reste : les hélicoptères, l'A320, la navette, les drones, les textes en anglais, puis reprendre les phrases et les images des guides.
 
+**L'avant-jeu (29 déc., `feat/avant-jeu-aaa`)** — Intro, titre, pages, chargement et écran d'échec refaits autour d'un vrai trou noir relativiste ; une image du jeu par mission et par lieu ; première image pas retardée (kerr-mini), et le traceur au repos sous le titre. Reste : Safari, iPad, Windows, un vrai téléphone ([PLAN-AVANT-JEU-AAA](docs/PLAN-AVANT-JEU-AAA.md)).
+
 **Pupitre Circuit Playground (29 déc., cinq lots)** — la petite carte USB de Sam porte un programme du jeu, le lot 1 essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode, vingt-trois événements, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md)). En option, éteints par défaut : penchée, un doigt sur A7, elle est un manche ; et ses quelques sons. Amarrage, combat, sauvetage et marche joués avec la carte simulée. Reste : ces pages, le manche et les sons sur la vraie carte ; son coût sur machine calme.
 
 **Calculs du processeur (29 déc., mini M1)** — la forêt d’Edmunds se place hors de l’image : pire image de 140–197 à 85–87 ms, mêmes arbres ; à l’arrivée à Nice, l’eau des tuiles se calcule presque quatre fois plus vite (2,7 → 0,7 s), à résultat identique. En vol, la cadence ne change pas. Un blocage du calcul des tuiles, vu trois fois sous le profileur, n’est pas revenu en huit arrivées depuis sa correction ; cause probable, pas prouvée.
@@ -24304,3 +24306,20 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   [planche avant/après](docs/progress/guides-defauts/lot-1.html).
 - **Limites** : la fin du Transfert n'est pas volée en jeu (seulement son départ, de 30 à 34 M). Les taches orange sous le Lander sont le reflet de
   l'astronaute dans la coque : lot 3. Coût des images non mesuré : aucun shader touché.
+
+### 2026-12-29 05:37 UTC — L'avant-jeu refait : intro, titre, pages, chargement, échec (`feat/avant-jeu-aaa`)
+
+- **Contribution à la destination** (§19, expérience complète : premier contact, chargements) : ce que le joueur voit avant de jouer est au niveau
+  du jeu, sans retarder la première image.
+- **Réalisé** ([PLAN-AVANT-JEU-AAA](docs/PLAN-AVANT-JEU-AAA.md)) : un trou noir relativiste en WebGL2 dans le Worker de l'intro, lancé avant le script du
+  jeu, qui reste derrière le titre ([src/intro/hole.ts](src/intro/hole.ts)) ; des pages dont l'image remplit l'écran, un globe pour choisir où
+  marcher, des films pour les vaisseaux, une image du jeu pour chaque mission, leçon, défi et aéroport ; écran de chargement et écran d'échec
+  refaits ; téléphone et écran large mis en page.
+- **Le traceur ne dessine plus sous le titre** : 2 images par seconde au lieu de 60 (`titleCovers`, `src/main.ts`).
+- **Mesuré** (kerr-mini, 3 démarrages) : titre 461 → 456 ms à froid, première image 1 887 → 1 907 ms ; le trou noir coûte 3,1 ms de GPU par image, 30 fois
+  par seconde. [Planche avant/après](docs/progress/avant-jeu/avant-apres.jpg).
+- **Preuves** : `tests/intro-hole.test.ts` (déviation d'Einstein, rayon critique, caméra sans saut), `title-globe`, `title-far` ; e2e `intro`, `title`,
+  `title-plane`, `title-ship`, `title-foot`, `title-drone`, `title-more`, `entry`, `pause`, `pad`, `a11y`, `gpu-help`.
+- **Limites** : Safari, iPad, Windows et vrai téléphone pas essayés ; chaleur du titre non mesurée. Deux défauts d'image du jeu trouvés en route et
+  inscrits à [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+
