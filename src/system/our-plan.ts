@@ -910,13 +910,32 @@ function planFromParking(
   el: ReturnType<typeof elementsOf>,
   o: PlanOptions,
 ): OurPlanResult {
+  // (this crossing of the orbit's plane, else the next ones: a plan that misses its body is not one)
+  let first: OurPlanResult | null = null;
+  for (let skip = 0; skip < 3; skip++) {
+    const p = planParkingAt(X, V, t, goal, home, el, o, skip);
+    if (!("error" in p)) return p;
+    first ??= p;
+  }
+  return first!;
+}
+
+function planParkingAt(
+  X: Vec3,
+  V: Vec3,
+  t: number,
+  goal: OurGoal,
+  home: string,
+  el: ReturnType<typeof elementsOf>,
+  o: PlanOptions,
+  skip: number,
+): OurPlanResult {
   const hb = info(home)!;
   const mu = hb.mass;
   const P0 = stateOf(home, t);
   const r0v = sub(X, P0.pos),
     v0v = sub(V, P0.vel);
   const r0 = norm(r0v);
-  const hh = unit(el.h);
   const rT = norm(sub(stateOf(goal.target, t).pos, P0.pos));
   const Ttgt = 2 * Math.PI * Math.sqrt(rT ** 3 / mu);
   const tofH = Math.PI * Math.sqrt(((r0 + rT) / 2) ** 3 / mu);
@@ -924,15 +943,19 @@ function planFromParking(
   const rel = (tt: number) => sub(stateOf(goal.target, tt).pos, stateOf(home, tt).pos);
   // the arrival: the first crossing of the orbit's plane by the target (or now, if it stays in it)
   const tA0 = t + o.lead + el.period + tof;
-  const off = (tt: number) => dot(rel(tt), hh) / rT;
+  // (the orbit's plane as it will be when the ship leaves: its node turns, some 5° a day in a low orbit — a wait of
+  // eight days in today's plane left the Moon tens of degrees out of it: « Moon periapsis 154,403 km » for 100 asked, 29 Dec 2026)
+  const planeAt = (tt: number) => normalAt(home, mu, el, t, tt - tof);
+  const off = (tt: number) => dot(rel(tt), planeAt(tt)) / rT;
+  let left = skip;
   let tArr = tA0;
   const nS = 240;
   let prev = off(tA0);
-  if (Math.abs(prev) > 0.01) {
-    for (let i = 1; i <= nS; i++) {
+  if (Math.abs(prev) > 0.01 || skip > 0) {
+    for (let i = 1; i <= nS * (1 + skip); i++) {
       const tt = tA0 + (Ttgt * i) / nS;
       const cur = off(tt);
-      if (Math.sign(cur) !== Math.sign(prev)) {
+      if (Math.sign(cur) !== Math.sign(prev) && left-- <= 0) {
         let lo = tt - Ttgt / nS,
           hi = tt;
         for (let k = 0; k < 50; k++) {
@@ -946,6 +969,7 @@ function planFromParking(
       prev = cur;
     }
   }
+  const hh = planeAt(tArr);
   // the ellipse from r0 that reaches the target's distance in tof (its apoapsis a little beyond)
   const rArr = norm(rel(tArr));
   let lo = rArr * 1.0001,
@@ -1428,6 +1452,15 @@ function aimAndBuild(X: Vec3, V: Vec3, t: number, m: OurMission, t1: number, dv0
       const tIn = path.fate === "wormhole" ? path.times[path.times.length - 1]! : tCa;
       nodes.push({ t: tIn, dv: [0, 0, 0], role: "arrive", body: goal.target });
     }
+  }
+  if (!result.ok && tb.mass > 0 && m.type !== "parent") {
+    // (what the corrections in flight can take up: some radii of the body; past it, the path does not go there)
+    const ca = bPlane(path, goal.target, 0, o.mouthR)?.ca.d ?? Infinity;
+    const miss = Math.abs(ca - tb.radius - goal.altM / M_METRES);
+    if (miss > Math.max(5 * tb.radius, 1000 * KM))
+      return {
+        error: `Transfer: the aim at ${tb.name} did not converge (it would pass ${km(ca - tb.radius)} away) — try another date or another orbit`,
+      };
   }
   if (!result.ok) note += " (aim rough — corrections will refine it)";
   return { nodes, mission: m, note, path };

@@ -91,7 +91,8 @@ export function planMode(s: ModeState, to: GameMode, near: { hatch: boolean } = 
       // (flying: out of the landed craft; the spectator: down where it looks from — its view the walker's —, else
       // back to the landed craft and out of it; the free camera: down on the world below)
       if (base === "ship" && s.landedStill) return { steps: [...steps, "disembark"] };
-      if (s.groundBelow) return { steps: [...steps, "walkHere"] };
+      // (a craft in flight is not left: the explorer would be put down under it, the craft flying on)
+      if (s.groundBelow && base !== "ship") return { steps: [...steps, "walkHere"] };
       if (s.spectating && s.landedStill) return { steps: [...steps, "stopSpectator", "disembark"] };
       return {
         refused: s.ship

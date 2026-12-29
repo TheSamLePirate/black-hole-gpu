@@ -207,7 +207,8 @@ export const SPACE_MISSIONS: SpaceMission[] = [
     id: "c4-miller",
     chapter: 4,
     title: "4 · Miller's planet",
-    brief: "Every hour here is seven years on Earth. Down to the sea, back up before the wave.",
+    brief:
+      "“Every hour here is seven years on Earth”, says the film; by this game's physics, about 1 h 11 min. Down to the sea, back up before the wave.",
     start: { vessel: "ranger", preset: "Gargantua: the Ranger by the Endurance", near: { body: "miller", altKm: 50 } },
     objectives: [
       { text: "Down to the sea (below 5 km)", done: { altBelow: 5 } },

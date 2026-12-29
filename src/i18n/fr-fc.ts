@@ -123,6 +123,8 @@ export default {
     "Aucun site d'atterrissage sur ce corps pour la rentrée guidée — un monde avec un sol et ses sites (Terre, Mars, Lune, Titan, Miller, Mann, Edmunds)",
   "Reach across the track: {0} (the entry's lift) · passes over the next 16 orbits":
     "Portée latérale : {0} (la portance de la rentrée) · passages sur les 16 prochaines orbites",
+  "Reach across the track: {0} (the engines, no air here) · passes over the next 16 orbits":
+    "Portée latérale : {0} (au moteur, pas d'air ici) · passages sur les 16 prochaines orbites",
   "no orbit to pass over it": "aucune orbite ne le survole",
   "▸ pass in {0} · {1} off": "▸ passage dans {0} · à {1}",
   "out of reach · closest {0}": "hors de portée · au plus près {0}",
@@ -413,7 +415,18 @@ export default {
   "over the propellant left ({0})": "au-delà des ergols restants ({0})",
   "≈ {0}% of the tank": "≈ {0} % du réservoir",
   "Low thrust at {0} g: {1} · Δv ≈ {2} c, ≥ {3} d of burning": "Faible poussée à {0} g : {1} · Δv ≈ {2} c, ≥ {3} j de poussée",
-  "No low-thrust transfer planned (PLAN with the Crew engine)": "Aucun transfert à faible poussée planifié (PLAN avec le moteur Crew)",
+  "No low-thrust transfer planned: near Gargantua, with the Crew engine, the flight computer's PLAN":
+    "Aucun transfert à faible poussée planifié : près de Gargantua, avec le moteur Crew, par le PLANIFIER de l'ordinateur de vol",
+  "Low-thrust transfer: a circle": "Transfert à faible poussée : un cercle",
+  "Low-thrust transfer: the target": "Transfert à faible poussée : la cible",
+  "Low-thrust transfer: the wormhole": "Transfert à faible poussée : le trou de ver",
+  "The Crew engine's: a spiral of days to this radius, circular on arrival — flown by the Transfer autopilot":
+    "Celui du moteur Crew : une spirale de plusieurs jours jusqu'à ce rayon, circulaire à l'arrivée — volée par le pilote automatique Transfert",
+  "The Crew engine's: the spiral out, the way to the target, then beside it — flown by the Transfer autopilot":
+    "Celui du moteur Crew : la spirale vers l'extérieur, le trajet jusqu'à la cible, puis à côté d'elle — volé par le pilote automatique Transfert",
+  "The Crew engine's: the spiral out, then the way to the mouth — flown by the Transfer autopilot":
+    "Celui du moteur Crew : la spirale vers l'extérieur, puis le trajet jusqu'à la bouche — volé par le pilote automatique Transfert",
+  "FLY THE TRANSFER": "VOLER LE TRANSFERT",
   "Low-thrust transfer: only around the black hole": "Transfert à faible poussée : seulement autour du trou noir",
   "Transfer stopped: the tank is empty": "Transfert interrompu : le réservoir est vide",
   "Transfer done — circular orbit at {0} M": "Transfert terminé — orbite circulaire à {0} M",

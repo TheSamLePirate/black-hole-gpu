@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Vec3 } from "../src/physics";
+import { ourOrbitPose } from "../src/game/place";
 import { earthStart } from "../src/system/our-side";
 import { predictOurs } from "../src/system/our-predict";
 import { bPlane, keplerProp, lambert, planOurOrbit, planOurTransfer, refineOurNode, returnPerigee } from "../src/system/our-plan";
@@ -110,6 +111,34 @@ test("a Moon transfer's departure re-aimed onto another meeting: the correction 
   const bp = bPlane(path, "moon")!;
   expect(Math.abs((bp.ca.d - solarBody("moon")!.radius) / KM - 100)).toBeLessThan(15);
 }, 480_000);
+
+/** a 400 km orbit about `home` on a date, days after the scenes' own (the guides' scan, 29 Dec 2026) */
+const orbitAt = (home: string, days: number, inc: number, raan: number, nu: number) => {
+  const t = 109.6 + days * DAY;
+  const q = ourOrbitPose({ body: home, altKm: 400, inc, raan, nu }, t);
+  return { t, X: q.X, V: q.vel };
+};
+const goalOf = (target: string) => ({ kind: "transfer" as const, target, arrival: "orbit" as const, altM: 100e3, returnAltM: 0 });
+
+test("a wait of days for the Moon: aimed in the orbit's plane as it will have turned, the pass near the 100 km asked", () => {
+  // (the plane of the day it was asked kept: 102 774 km here, 154 403 km in the guides' capture, a 3.9 km/s burn — flown, its correction
+  // found nothing either)
+  const s = orbitAt("earth", 15.5, 28.5, 335, 200);
+  const p = planOurTransfer(s.X, s.V, s.t, goalOf("moon"), o);
+  if ("error" in p) throw new Error(p.error);
+  const pass = (bPlane(p.path, "moon")!.ca.d - solarBody("moon")!.radius) / KM;
+  const wait = (p.nodes[0]!.t - s.t) / DAY;
+  console.log(`  the Moon: ${wait.toFixed(1)} days of wait, passes at ${pass.toFixed(0)} km · ${p.note}`);
+  expect(wait).toBeGreaterThan(2);
+  expect(Math.abs(pass - 100)).toBeLessThan(30);
+  expect(Math.hypot(...p.nodes[0]!.dv) * C).toBeLessThan(3200);
+}, 240_000);
+
+test("an aim that does not get there is refused, with how far it passes — never sold as « rough »", () => {
+  const s = orbitAt("mars", 0, 51.6, 0, 0);
+  const p = planOurTransfer(s.X, s.V, s.t, goalOf("phobos"), o);
+  expect("error" in p && p.error).toMatch(/Phobos did not converge \(it would pass [\d,]+ km away\)/);
+}, 240_000);
 
 test("Artemis II: a free return round the Moon, the pass at 7 000 km, back to a 200 km perigee", () => {
   const t0 = 109.6;

@@ -74,7 +74,7 @@ export class FlightHub {
             ? t("Prepare a flight — H145")
             : fleet.active === "ec130"
               ? t("Prepare a flight — EC130")
-              : t("Prepare a flight — F-35B"),
+              : tf("Prepare a flight — {0}", VESSELS.f35.name),
       body: [root],
       cls: "fhb-frame",
       testid: "flight-hub",

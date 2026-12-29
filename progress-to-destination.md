@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 03:56 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 04:40 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -37,7 +37,7 @@ A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vu
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
 
-**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Reste : reprendre les phrases et les images quand un défaut est corrigé.
+**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Les défauts qu'ils ont montrés se corrigent par lots : vingt déjà réglés dans l'espace et sur le F-35, dont le Lander posé pour de vrai au sol et le plan vers la Lune qui arrive à 100 km. Reste : les hélicoptères, l'A320, la navette, les drones, les textes en anglais, puis reprendre les phrases et les images des guides.
 
 **Pupitre Circuit Playground (29 déc., cinq lots)** — la petite carte USB de Sam porte un programme du jeu, le lot 1 essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode, vingt-trois événements, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md)). En option, éteints par défaut : penchée, un doigt sur A7, elle est un manche ; et ses quelques sons. Amarrage, combat, sauvetage et marche joués avec la carte simulée. Reste : ces pages, le manche et les sons sur la vraie carte ; son coût sur machine calme.
 
@@ -24287,3 +24287,20 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   Lune ; une orbite à 400 km continue ; témoin sans la règle), `fleet`, `fleet-coast`, `save-storage`, `crew-space`.
 - **Limites** : il est tenu immobile, pas piloté ; pas vu en jeu ni dans une salle.
 - **Suite** : tenu par son pilote automatique pendant qu'on suit un autre joueur (`feat/appareil-tenu`).
+
+### 2026-12-29 04:45 UTC — Défauts vus en écrivant les guides, lot 1 : l'espace et le F-35 (`fix/defauts-guides-2`)
+
+- **Contribution à la destination** (§19 : lisibilité des instruments, réponse des commandes) : ce que l'écran dit est vrai, et rien ne s'y superpose.
+- **Fait** : vingt entrées du registre, dont le Lander posé qui touche le sol ([gear.ts](src/gear.ts)), les panneaux du F-35 qui ne se couvrent plus
+  ([symbology.ts](src/ui/hud/symbology.ts)), un écran pour l'autopilote « Transfert » ([computer.ts](src/ui/fc/computer.ts)), une seule portée d'un site
+  pour l'ordinateur de vol, la rentrée et la descente ([entry.ts](src/entry.ts) `siteReach`), la hauteur au-dessus du sol sur la carte près d'un sol.
+- **Plan vers la Lune, volé d'abord sans navigateur** : 3 dates sur 14 donnaient un passage à 90 000 à 114 000 km, que rien ne rattrapait en route.
+  Cause : l'orbite de départ tourne pendant l'attente, le plan ne le comptait pas ([our-plan.ts](src/system/our-plan.ts)). Il passe maintenant à 92 à
+  110 km sur 28 dates vers la Lune et 5 vers Europe ; Phobos est refusé une fois, avec la raison.
+- **Miller** : la phrase du film reste, avec la valeur du jeu à côté (une heure là-bas, 1 h 11 au loin), calculée par un test (décision de Sam).
+- **Trouvé par l'essai en jeu, corrigé** : le ravitailleur du F-35 laissait ses armes et son radar à l'écran du Lander, sur la Lune.
+- **Preuves** : `tests/craft-on-ground` (tout appareil posé touche le sol), `hud-panels` (aucun texte sur un autre, à cinq hauteurs de fenêtre),
+  `pcd-figures`, `miller-hour`, `site-reach`, `fc-host`, chacun avec son défaut injecté ; e2e `guides-defects-1`, 4/4 sur kerr-mini et sur ce Mac ;
+  [planche avant/après](docs/progress/guides-defauts/lot-1.html).
+- **Limites** : la fin du Transfert n'est pas volée en jeu (seulement son départ, de 30 à 34 M). Les taches orange sous le Lander sont le reflet de
+  l'astronaute dans la coque : lot 3. Coût des images non mesuré : aucun shader touché.

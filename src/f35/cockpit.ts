@@ -19,6 +19,7 @@ import type { F35Pose } from "./model";
 import type { PcdData, PcdField } from "./pcd";
 import { STOVL } from "./stovl";
 import { GUN } from "../game/combat";
+import { gcDist } from "../game/flightplan";
 import { rwrScan } from "../game/rwr";
 import { ground } from "../controller/gcas";
 import { SENSOR } from "../radar/picture";
@@ -275,7 +276,13 @@ export function pcdData(
           active: c.nav.lnav?.active ?? 1,
           l: c.nav.on.l,
           v: c.nav.on.v,
-          dist: c.nav.last.l?.dist ?? NaN,
+          // (the plan not followed: the way there all the same)
+          dist:
+            c.nav.last.l?.dist ??
+            gcDist(
+              { lat: (geo.lat * 180) / Math.PI, lon: (geo.lon * 180) / Math.PI },
+              c.nav.route.wps[Math.min(c.nav.lnav?.active ?? 1, c.nav.route.wps.length - 1)]!,
+            ),
           ete: c.nav.last.l?.ete ?? NaN,
           xtk: c.nav.last.l?.xtk ?? 0,
         }
