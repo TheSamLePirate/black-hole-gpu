@@ -28,7 +28,8 @@ export interface CalloutIn {
   flapLever: number;
   gsDots: number | null;
   bank: number;
-  /** the game's ground warnings (game/gpws.ts): the ground ahead (a pull-up), the sink rate past its envelope */
+  /** the game's ground warnings (game/gpws.ts): the ground ahead (a pull-up); whether the sink rate is called at all — its envelope
+   *  is `sinkingFast`, here */
   pullUp: boolean;
   sinkRate: boolean;
   terrain?: boolean;
@@ -63,6 +64,10 @@ const WARN: { id: keyof Flags; file: string; every: number }[] = [
   { id: "glideslope", file: "glideslope", every: 3 },
   { id: "bankAngle", file: "bank-angle", every: 3 },
 ];
+/** The EGPWS's mode 1, FlightGear's MK VIII's line (mk_viii.cxx is_sink_rate): the radio altitude [ft] under what the vertical speed
+ *  [ft/min] allows. (Until 29 Dec 2026 `sinkRate`, « it may be called », was read as « it sinks too fast »: SINK RATE every two seconds
+ *  under 3 000 m, level or climbing.) */
+export const sinkingFast = (ra: number, vs: number) => ra < 2450 && ra < -572 - 0.6035 * vs;
 /** how long a warning is on after its last call [s]: a little past the longest repeat, one call to the next without a gap */
 export const GPWS_HOLD_S = 3.3;
 type Flags = Record<"pullUp" | "terrain" | "sinkRate" | "tooLowGear" | "tooLowFlaps" | "dontSink" | "glideslope" | "bankAngle", boolean>;
@@ -155,7 +160,7 @@ export class A320Callouts {
     return {
       pullUp: air && i.pullUp,
       terrain: air && !!i.terrain && !i.pullUp,
-      sinkRate: air && i.sinkRate && !i.pullUp,
+      sinkRate: air && i.sinkRate && !i.pullUp && sinkingFast(ra, i.vs),
       tooLowGear: air && !takeoff && ra < 500 && !i.gearDown && i.ias < 190 && i.vs < 0,
       tooLowFlaps: air && !takeoff && ra < 245 && i.gearDown && i.flapLever < 3 && i.ias < 159 && i.vs < 0,
       dontSink: air && takeoff && ra < 1500 && i.vs < -300 && ra < this.climbMax - 50,

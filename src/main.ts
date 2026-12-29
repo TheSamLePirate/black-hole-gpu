@@ -13123,6 +13123,16 @@ async function main() {
   const trafficCredit = Object.assign(document.createElement("div"), { className: "scenery-credit traffic-credit", hidden: true });
   trafficCredit.dataset.testid = "traffic-credit";
   hudRails["rail-br"].append(trafficCredit);
+  // (a phone held upright, flown by the fingers: the credits' lines lay on the stick, their links under the thumb — folded under a
+  // « © » between the stick and the roll keys, a tap opens them over the controls; style.css shows it there alone)
+  const creditsFold = Object.assign(document.createElement("button"), { className: "credits-fold", textContent: "©" });
+  creditsFold.dataset.testid = "credits-fold";
+  creditsFold.setAttribute("aria-label", t("Data credits"));
+  creditsFold.setAttribute("aria-expanded", "false");
+  creditsFold.addEventListener("click", () =>
+    creditsFold.setAttribute("aria-expanded", String(document.body.classList.toggle("credits-open"))),
+  );
+  document.body.append(creditsFold);
   // (the airport view's broadcast caption — controller/airportview.ts, PLAN-AEROPORT-AAA)
   const airportCap = Object.assign(document.createElement("div"), { className: "airport-caption", hidden: true });
   airportCap.dataset.testid = "airport-caption";
