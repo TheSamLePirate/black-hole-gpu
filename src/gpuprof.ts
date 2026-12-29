@@ -85,6 +85,28 @@ export class GpuProfiler {
     return { ...d, timestampWrites: { querySet: this.qs!, beginningOfPassWriteIndex: 2 * k, endOfPassWriteIndex: 2 * k + 1 } };
   }
 
+  /** A guest's work timed with the frame's: what it does at once (`f`) opens its passes on encoders of its own, each a row of its label. */
+  guest<R>(f: () => R): R {
+    if (!this.active || !this.on || !this.qs) return f();
+    const E = GPUCommandEncoder.prototype,
+      c = E.beginComputePass,
+      r = E.beginRenderPass;
+    const name = (d: { label?: string } | undefined) => `near sea: ${d?.label?.replace(/^(near sea: |water )/, "") || "drawing"}`;
+    const timed = <T extends GPUComputePassDescriptor | GPURenderPassDescriptor>(d: T): T => (d.timestampWrites ? d : this.pass(name(d), d));
+    E.beginComputePass = function (this: GPUCommandEncoder, d?: GPUComputePassDescriptor) {
+      return c.call(this, timed(d ?? {}));
+    };
+    E.beginRenderPass = function (this: GPUCommandEncoder, d: GPURenderPassDescriptor) {
+      return r.call(this, timed(d));
+    };
+    try {
+      return f();
+    } finally {
+      E.beginComputePass = c;
+      E.beginRenderPass = r;
+    }
+  }
+
   /** At the end of the frame's encoder: resolves the timestamps. */
   end(enc: GPUCommandEncoder) {
     const done = this.timedDone;

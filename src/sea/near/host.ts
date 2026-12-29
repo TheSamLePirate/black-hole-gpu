@@ -70,8 +70,8 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
   scene.add(sun, sun.target);
 
   // ---- the backdrop: the game's image, at its distances
-  const none = device.createTexture({ size: [1, 1], format: "rgba16float", usage: GPUTextureUsage.TEXTURE_BINDING });
-  const back = texture(lent(none, "the game's scene"), vec2(0));
+  const none = device.createTexture({ size: [1, 1], format: "rgba32float", usage: GPUTextureUsage.TEXTURE_BINDING });
+  const back = texture(lent(none, "the game's scene", T.NearestFilter, T.FloatType), vec2(0));
   const backdrop = new T.NodeMaterial();
   Object.assign(backdrop, { name: "near sea: the game's scene", fog: false, lights: false, toneMapped: false });
   backdrop.depthFunc = T.AlwaysDepth;
@@ -179,7 +179,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     if (out?.width === width && out.height === height) return;
     out?.dispose();
     out = new T.RenderTarget(width, height, {
-      type: T.HalfFloatType,
+      type: T.FloatType,
       depthBuffer: false,
       minFilter: T.NearestFilter,
       magFilter: T.NearestFilter,
@@ -216,7 +216,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       if (given !== f.scene) {
         given = f.scene;
         back.value.dispose();
-        back.value = lent(f.scene, "the game's scene");
+        back.value = lent(f.scene, "the game's scene", T.NearestFilter, T.FloatType);
       }
       const [x, y, z] = f.camera.position;
       sun.target.position.set(x, 0, z);

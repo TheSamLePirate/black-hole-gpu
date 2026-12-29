@@ -1,0 +1,315 @@
+// The near sea in the game (docs/PLAN-MER-PROCHE-AAA.md): within some hundred metres of the Earth's sea, the water of src/sea/near/ —
+// breakers, foam, the wash on the sand, the view under water — takes the place of the game's own, which keeps the rest of it out to the
+// horizon. This part decides when, reads the coast (near-coast.ts), hands the frame over and lays the water's image back; the water
+// itself, its Three.js host and its workers are fetched the first time they serve (/near-sea/index.js).
+import shader from "../shaders/near-sea.wgsl" with { type: "text" };
+import type { NearCamera, NearSeaQuality, NearSeaState, Vec3 } from "./near/frame";
+import type { NearSea } from "./near/host";
+import { Coast, type CoastAnchor, type CoastSource, coastAnchor, toLocal } from "./near-coast";
+
+/** drawn whole under this height over the sea, gone at the second [m] */
+export const NEAR_SEA_TOP = [170, 260] as const;
+/** its image gives way to the game's sea between these distances [m] */
+export const NEAR_SEA_FAR = [700, 1500] as const;
+/** a new anchor past this way from the last [m]: single floats hold the water's places to some millimetres until there */
+const ANCHOR_REACH = 30_000;
+/** no sea nearer than this: none of it [m] */
+const SHORE_REACH = 900;
+
+type NearModule = typeof import("./near/index");
+const moduleUrl = () => new URL("near-sea/index.js", document.baseURI).href;
+
+export interface NearSeaView {
+  /** the camera's place [rad], and its height over the mean sea [m] */
+  lat: number;
+  lon: number;
+  h: number;
+  /** the camera on the local axes (x east, y up, z south): its place is filled in here */
+  camera: Omit<NearCamera, "position">;
+  /** the scene's clock [s], and the page's */
+  time: number;
+  now: number;
+  sun: Vec3;
+  /** the Sun's light on a face turned to it, in the image's units (the exposure's scale in it) */
+  sunlight: Vec3;
+  sea: NearSeaState;
+  quality: NearSeaQuality;
+  /** metres a unit of the scene's depths */
+  mPerM: number;
+  probe: { texture: GPUTexture; axes: [Vec3, Vec3, Vec3]; scale: number; at: number } | null;
+  /** the image's units a unit of radiance (the pre-exposure) */
+  pre: number;
+}
+export interface NearSeaTarget {
+  width: number;
+  height: number;
+  hdr: GPUTexture;
+  moments: GPUBuffer;
+  sceneDepth: GPUBuffer;
+  /** the moving surfaces' motion, asked when the water is drawn (renderer.ts sceneMotion) */
+  motion: () => GPUTexture;
+}
+type Profile = (label: string) => GPUComputePassDescriptor;
+
+const FLOATS = 20 + 28;
+const vec = (v: readonly number[]) => v.map((x) => +x.toFixed(2)).join();
+/** the sea's key: a new one, a new water */
+const keyOf = (s: NearSeaState, q: string) => `${q}|${vec(s.wind.map((x) => Math.round(x)))}|${s.swell.map((w) => `${Math.round(w.height * 4)},${Math.round(w.period)},${w.towards.map((x) => Math.round(x * 6))}`)}`;
+
+export class NearSeaLayer {
+  /** a measure's lever, and the player's setting */
+  on = true;
+  /** why there is none now, or "drawn" */
+  state: string = "off";
+  coast: Coast | null = null;
+  private anchor: CoastAnchor | null = null;
+  private module: Promise<NearModule> | null = null;
+  private sea: { water: NearSea; key: string; coast: Coast; clock: number; born: number } | null = null;
+  private making = false;
+  private failed = 0;
+  private share = 0;
+  private lastNow = 0;
+  private lastTime: number | null = null;
+  private skyAt = -1e9;
+  private before: { right: Vec3; up: Vec3; ahead: Vec3; at: Vec3 } | null = null;
+  private pipes: { in: GPUComputePipeline; out: GPUComputePipeline; sky: GPUComputePipeline } | null = null;
+  private asked = false;
+  private U = new Float32Array(FLOATS);
+  private uni: GPUBuffer;
+  private samp: GPUSampler;
+  private skyTex: GPUTexture;
+  private target: { scene: GPUTexture; hdr: GPUTexture; hdr0: GPUTextureView; width: number; height: number } | null = null;
+
+  constructor(
+    private device: GPUDevice,
+    private source: CoastSource,
+  ) {
+    this.uni = device.createBuffer({ label: "near sea", size: FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.samp = device.createSampler({ addressModeU: "repeat", magFilter: "linear", minFilter: "linear" });
+    this.skyTex = device.createTexture({
+      label: "near sea: the sky",
+      size: [128, 64],
+      format: "rgba16float",
+      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+    });
+  }
+  /** the water, for what floats and moves in it (its places on `coast.anchor`'s axes); null: none drawn */
+  get water(): NearSea | null {
+    return this.sea?.water ?? null;
+  }
+  /** metres of water over the lens; null: none known */
+  get under(): number | null {
+    return this.state === "drawn" ? (this.sea?.water.under ?? null) : null;
+  }
+  get drawn() {
+    return this.state === "drawn";
+  }
+  groundChanged() {
+    this.coast?.forget();
+  }
+
+  private prepare() {
+    if (this.asked) return;
+    this.asked = true;
+    const module = this.device.createShaderModule({ label: "near sea", code: shader });
+    const make = (entryPoint: string) =>
+      this.device.createComputePipelineAsync({ label: `near sea: ${entryPoint}`, layout: "auto", compute: { module, entryPoint } });
+    void Promise.all([make("sceneIn"), make("sceneOutMain"), make("skyIn")]).then(
+      ([a, b, c]) => (this.pipes = { in: a!, out: b!, sky: c! }),
+      () => (this.asked = false),
+    );
+  }
+
+  /** What to do this frame, before it is encoded: the coast kept, the water asked. Whether it will be drawn. */
+  update(v: NearSeaView | null): boolean {
+    const dt = v ? Math.min(Math.max((v.now - this.lastNow) / 1000, 0), 0.2) : 0;
+    if (v) this.lastNow = v.now;
+    if (!v || !this.on || v.h > NEAR_SEA_TOP[1] || v.h < -60) {
+      this.state = !this.on ? "off" : !v ? "not here" : "too high";
+      this.share = 0;
+      this.lastTime = null;
+      if (this.sea && (!v || v.h > 1500)) this.release();
+      return false;
+    }
+    if (!this.anchor || Math.hypot(...toLocal(this.anchor, v.lat, v.lon)) > ANCHOR_REACH) {
+      this.anchor = coastAnchor(v.lat, v.lon);
+      this.coast = new Coast(this.anchor, this.source);
+    }
+    this.prepare();
+    const coast = this.coast!,
+      [x, z] = toLocal(this.anchor, v.lat, v.lon);
+    // (the first window hurried: nothing is drawn before it)
+    const renewed = coast.follow(x, z, coast.ready ? 1.2 : 5);
+    if (renewed && this.sea?.coast === coast) this.sea.water.groundChanged();
+    if (!coast.ready) {
+      this.state = "reading the coast";
+      return false;
+    }
+    if (coast.sea < 0.002 || coast.toShore(x, z) < -SHORE_REACH) {
+      this.state = "no sea near";
+      return false;
+    }
+    const key = keyOf(v.sea, v.quality);
+    if ((!this.sea || this.sea.key !== key || this.sea.coast !== coast) && !this.making && this.failed < 3) this.make(v, coast, key, [x, v.h, z]);
+    if (!this.sea || this.sea.coast !== coast || !this.pipes || !v.probe) {
+      this.state = this.failed >= 3 ? "failed" : "making the water";
+      this.share = 0;
+      return false;
+    }
+    const want = 1 - Math.min(Math.max((v.h - NEAR_SEA_TOP[0]) / (NEAR_SEA_TOP[1] - NEAR_SEA_TOP[0]), 0), 1);
+    this.share = Math.min(want, this.share + dt / 0.6);
+    this.state = "drawn";
+    return this.share > 0;
+  }
+  private make(v: NearSeaView, coast: Coast, key: string, position: Vec3) {
+    this.making = true;
+    this.module ??= import(/* @vite-ignore */ moduleUrl()) as Promise<NearModule>;
+    const ground = {
+      height: (x: number, z: number) => coast.height(x, z, true),
+      read: async (
+        { origin, cell, width, height }: { origin: [number, number]; cell: number; width: number; height: number },
+        work?: { turn(): Promise<void> },
+      ) => {
+        const out = new Float32Array(width * height),
+          fine = cell <= 2;
+        for (let j = 0, c = 0; j < height; j++) {
+          for (let i = 0; i < width; i++, c++) out[c] = coast.height(origin[0] + (i + 0.5) * cell, origin[1] + (j + 0.5) * cell, fine);
+          if (!(j & 7)) await work?.turn();
+        }
+        return out;
+      },
+    };
+    this.module
+      .then((m) => m.createNearSea(this.device, { ground, sea: v.sea, quality: v.quality, camera: { ...v.camera, position }, tideMost: 1 }))
+      .then(
+        (water) => {
+          const old = this.sea;
+          this.sea = { water, key, coast, clock: old?.clock ?? 100, born: v.now };
+          this.skyAt = -1e9;
+          // (freed once the frames that read it are done)
+          if (old) setTimeout(() => old.water.dispose(), 500);
+          this.failed = 0;
+        },
+        (e) => {
+          this.failed++;
+          this.module = null;
+          console.error("near sea:", e);
+        },
+      )
+      .finally(() => {
+        this.making = false;
+      });
+  }
+  release() {
+    this.sea?.water.dispose();
+    this.sea = null;
+    this.target?.scene.destroy();
+    this.target = null;
+  }
+
+  /**
+   * The water into the image: after everything opaque of the scene, before its histories. `split` hands the frame's commands so far to
+   * the queue: the water submits its own.
+   */
+  encode(enc: GPUCommandEncoder, split: () => void, t: NearSeaTarget, v: NearSeaView, pass: Profile, timed: <R>(f: () => R) => R) {
+    const s = this.sea,
+      p = this.pipes;
+    if (!s || !p || !v.probe) return;
+    const d = this.device;
+    if (this.target?.width !== t.width || this.target.height !== t.height || this.target.hdr !== t.hdr) {
+      this.target?.scene.destroy();
+      this.target = {
+        width: t.width,
+        height: t.height,
+        hdr: t.hdr,
+        hdr0: t.hdr.createView({ baseMipLevel: 0, mipLevelCount: 1 }),
+        scene: d.createTexture({
+          label: "near sea: the scene",
+          size: [t.width, t.height],
+          format: "rgba32float",
+          usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+        }),
+      };
+    }
+    const T = this.target!,
+      [x, z] = toLocal(s.coast.anchor, v.lat, v.lon);
+    const most = Math.max(...v.sunlight, 1e-9);
+    // (a sunlit white near 1 in the near sea: its half floats, and what it counts as dazzling; by night the sky's own light)
+    const light = Math.max(most / 4, v.pre * 1e-4);
+    const under = (s.water.under ?? -1) > 0;
+    const A = v.probe.axes;
+    this.U.set([t.width, t.height, v.mPerM, light, this.share, ...NEAR_SEA_FAR, under ? 1 : 0], 0);
+    this.U.set([...A[0], v.probe.scale * (light / v.pre), ...A[1], 0, ...A[2], 0], 8);
+    // (this frame's camera and the last one's: the axes over the half-view's tangents, so that a point's place in the image is two dots)
+    const ty = Math.tan(v.camera.fov / 2),
+      tx = (ty * t.width) / t.height,
+      over = (a: Vec3, k: number) => a.map((c) => c * k) as Vec3;
+    const c = v.camera,
+      now = { right: over(c.right, 1 / tx), up: over(c.up, 1 / ty), ahead: c.ahead, at: [x, v.h, z] as Vec3 },
+      was = this.before && Math.hypot(...now.at.map((q, k) => q - this.before!.at[k]!)) < 50 ? this.before : now;
+    this.before = now;
+    this.U.set([...over(c.right, tx), x, ...over(c.up, ty), v.h, ...c.ahead, z], 20);
+    this.U.set([...was.right, now.at[0] - was.at[0], ...was.up, now.at[1] - was.at[1], ...was.ahead, now.at[2] - was.at[2], ...c.jitter, 0, 0], 32);
+    d.queue.writeBuffer(this.uni, 0, this.U);
+    const group = (pipe: GPUComputePipeline, entries: [number, GPUBindingResource][]) =>
+      d.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [[0, { buffer: this.uni }] as [number, GPUBindingResource], ...entries].map(([binding, resource]) => ({ binding, resource })) });
+    const run = (label: string, pipe: GPUComputePipeline, bind: GPUBindGroup, w: number, h: number) => {
+      const c = enc.beginComputePass(pass(label));
+      c.setPipeline(pipe);
+      c.setBindGroup(0, bind);
+      c.dispatchWorkgroups(Math.ceil(w / 8), Math.ceil(h / 8));
+      c.end();
+    };
+    // (under the water the game's probe stands in the dark: the sky as it was above)
+    const fresh = v.now - this.skyAt > 1500 && (v.h > 0.6 || this.skyAt < 0);
+    if (fresh)
+      run("near sea: the sky in", p.sky, group(p.sky, [[9, v.probe.texture.createView({ baseMipLevel: 0, mipLevelCount: 1 })], [10, this.samp], [11, this.skyTex.createView()]]), 128, 64);
+    run(
+      "near sea: the scene in",
+      p.in,
+      group(p.in, [[1, T.hdr0], [2, { buffer: t.moments }], [3, { buffer: t.sceneDepth }], [4, T.scene.createView()]]),
+      t.width,
+      t.height,
+    );
+    split();
+    // (the scene's clock while it runs like a clock; stood still or turned fast, the water goes by its own)
+    const gone = this.lastTime === null ? 0 : v.time - this.lastTime;
+    this.lastTime = v.time;
+    s.clock += Math.min(Math.max(gone, 0), 0.1);
+    timed(() => {
+      if (fresh) {
+        s.water.sky(this.skyTex);
+        this.skyAt = v.now;
+      }
+      s.water.render({
+        camera: { ...v.camera, position: [x, v.h, z] },
+        width: t.width,
+        height: t.height,
+        time: s.clock,
+        sun: v.sun,
+        sunlight: v.sunlight.map((c) => c / light) as Vec3,
+        scale: light,
+        scene: T.scene,
+      });
+    });
+    const out = s.water.output;
+    if (!out) return;
+    run(
+      "near sea: over the scene",
+      p.out,
+      group(p.out, [[5, out.createView()], [6, T.scene.createView()], [7, T.hdr0], [8, { buffer: t.sceneDepth }], [12, t.motion().createView()]]),
+      t.width,
+      t.height,
+    );
+  }
+  /** The bed's height over the mean sea [m] at a place [rad] where the near sea is drawn — how deep a camera may dive —; null elsewhere. */
+  bedAt(lat: number, lon: number): number | null {
+    const s = this.sea;
+    if (!this.drawn || !s) return null;
+    const [x, z] = toLocal(s.coast.anchor, lat, lon);
+    return s.coast.toShore(x, z) > 0 ? s.coast.height(x, z) : null;
+  }
+  stats() {
+    return { state: this.state, share: this.share, sea: this.coast?.sea ?? 0, under: this.under, water: this.sea?.water.stats() ?? null };
+  }
+}

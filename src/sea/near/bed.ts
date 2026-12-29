@@ -5,8 +5,8 @@ import * as TSL from "../../../vendor/overclock/three/build/three.tsl.js";
 import * as T from "../../../vendor/overclock/three/build/three.webgpu.js";
 import type { NearGround, Vec3 } from "./frame";
 
-const { Fn, If, Discard, attribute, cameraPosition, float, ivec2, mix, mx_noise_float, positionWorld, positionView } = TSL;
-const { screenCoordinate, smoothstep, textureLoad, transformNormalToView, uniform, uniformArray, varying, vec2, vec3, vec4 } = TSL;
+const { Fn, If, Discard, attribute, float, ivec2, mix, mx_noise_float, positionWorld, positionView } = TSL;
+const { screenCoordinate, smoothstep, textureLoad, transformNormalToView, uniformArray, varying, vec2, vec3, vec4 } = TSL;
 
 /** samples a side of a square, and each square's cell [m] */
 export const BED_SIDE = 257;

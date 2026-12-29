@@ -137,6 +137,8 @@ import { sphericalFrame } from "./wormhole";
 import traceWGSL from "./shaders/trace.wgsl" with { type: "text" };
 import seafftWGSL from "./shaders/seafft.wgsl" with { type: "text" };
 import { FOAM_SIZES, type FoamFrame, SEA_TEXTURE_LIMIT, SeaFft } from "./sea/fft-gpu";
+import type { NearSeaQuality } from "./sea/near/frame";
+import { NearSeaLayer, type NearSeaView } from "./sea/near-sea";
 import { SEA_GRID, SEA_LEAF, SEA_MAX_NODES, SEA_RANGE, seaNodes } from "./sea/surface-nodes";
 import {
   CASCADES,
@@ -189,6 +191,7 @@ import {
   setGiantMapLuminance,
 } from "./system/giant-clouds";
 import { anchorTileCoord } from "./system/earth-tiles";
+import { splitEncoder } from "./util/split-encoder";
 import { AsyncResource, CompileQueue } from "./util/async-resource";
 import { visibleTimeout } from "./util/visible-timeout";
 import {
@@ -419,6 +422,7 @@ import {
   setGroundHeights,
   setGroundHere,
   setGroundRelief,
+  setSeaBed,
 } from "./system/our-surface";
 import {
   EARTH_RM,
@@ -2467,13 +2471,12 @@ export class Renderer {
         // tier, hence the hardware's on a weak one, deliberately: quality-policy.ts, earthMapQuality)
         if (maps.heights) {
           const { map, W, H } = maps.heights;
-          setGroundRelief(
-            "earth",
-            // (the runways graded: the gear rolls on them — game/sites.ts)
-            // (J2-2: the contact ground — the drawn one wherever it holds the contact's level, the world's tiles held round the
-            // flown craft else: never the camera's choice — earth-tiles.ts groundAt, setAnchors)
-            earthHeightSampler(map, W, H, (q, foot) => this.earthTiles.groundAt(q, foot), runwayGrade),
-          );
+          // (the runways graded: the gear rolls on them — game/sites.ts)
+          // (J2-2: the contact ground — the drawn one wherever it holds the contact's level, the world's tiles held round the
+          // flown craft else: never the camera's choice — earth-tiles.ts groundAt, setAnchors)
+          const ground = earthHeightSampler(map, W, H, (q, foot) => this.earthTiles.groundAt(q, foot), runwayGrade);
+          setGroundRelief("earth", ground);
+          this.earthGroundOf = ground;
           // (a craft put there waits for it: the contact's level in — one coarser near enough —, its cell's buildings)
           setGroundHere("earth", (lat, lon) => {
             const at = this.earthTiles.contactAt(lat, lon);
@@ -6887,6 +6890,7 @@ export class Renderer {
       this.ship.encodeEnv(enc);
       // (the sea's mirrored sky — PLAN-MER-WEBGPU S5 —: the probe's GGX levels, into the sea's texture array)
       // (with this frame's scale, the one the probe's kernel has just written it with — trace.wgsl apScale)
+      this.probeScale = this.aerialPreExposed ? preExposure(this.ev(s)) : 1;
       if (this.seaFft && this.seaHere && this.seaHere.weight > 0)
         this.seaFft.takeSky(enc, this.ship.envSpecTexture, this.aerialPreExposed ? preExposure(this.ev(s)) : 1);
     }
@@ -10744,6 +10748,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       // (the flown craft's own beams: its landing lights, a helicopter's searchlight)
       if (s && i === r0) this.encodeCraftBeams(enc, t, s);
       if (s && inScene) this.encodeShipNow(enc, t, s, true, motionNow);
+      // (the near sea over all that stands in it — PLAN-MER-PROCHE-AAA —: the land, the walker, the craft, before the histories)
+      if (s && i === r0 && t === this.live) this.encodeNearSea(enc, t, s, motionNow);
       if (s && i === r0 && t === this.live && this.encodeTemporal(enc, t, s) && s.motionBlur > 0 && !this.costViewMode)
         this.encodeMotionBlur(enc, t);
       if (trace) trace(enc);
@@ -14239,6 +14245,100 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   get rasterRateNow() {
     return this.rasterRate;
   }
+  /** the near sea (src/sea/near-sea.ts, PLAN-MER-PROCHE-AAA): breakers, foam, the wash, the view under water, near the Earth's sea */
+  nearSea: NearSeaLayer | null = null;
+  /** the setting: its water's quality, "off" none */
+  nearSeaQuality: NearSeaQuality | "off" = "medium";
+  private frameSplit: (() => void) | null = null;
+  /** the ground the game lands on, at a geodetic normal [m over the ellipsoid] */
+  private earthGroundOf: ((g: Vec3, foot?: number) => number) | null = null;
+  /** the scale the light probe is stored at, and the Sun's light on a face turned to it, the probe's own (ship.shBuf, read back) [radiance] */
+  private probeScale = 0;
+  private keyLight: { rgb: Vec3; at: number } | null = null;
+  private keyBusy = false;
+  private readKeyLight() {
+    const now = this.frameMs();
+    // (under the water the probe stands in the dark: the Sun as it was above)
+    if (this.keyBusy || (this.keyLight && (now - this.keyLight.at < 250 || (this.seaSurf?.hc ?? 1) < 0.6))) return;
+    this.keyBusy = true;
+    const stage = this.device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const e = this.device.createCommandEncoder();
+    e.copyBufferToBuffer(this.ship.shBuf, 44 * 4, stage, 0, 16);
+    this.device.queue.submit([e.finish()]);
+    stage
+      .mapAsync(GPUMapMode.READ)
+      .then(() => {
+        const k = new Float32Array(stage.getMappedRange());
+        this.keyLight = { rgb: k[3]! > 0.5 ? [k[0]!, k[1]!, k[2]!] : [0, 0, 0], at: now };
+        stage.unmap();
+        stage.destroy();
+      })
+      .catch(() => {})
+      .finally(() => (this.keyBusy = false));
+  }
+  /** The camera, the light and the sea on the near sea's axes (x east, y up, z south); null: no Earth's sea by the camera. */
+  private nearSeaView(t: Target, s: Settings): NearSeaView | null {
+    const near = this.lastNear,
+      cam = this.lastCam,
+      H = this.seaHere,
+      S = this.seaSurf;
+    if (!near || !cam || !H || H.world || !S || !this.rasterLiteNow || this.bodyRasterNow || this.lastBodies[near.index]?.id !== "earth") return null;
+    if (this.nearSeaQuality === "off" || !this.earthGroundOf) return null;
+    const g = patchGeodetic(near, WGS84_F);
+    const n = g.normal,
+      e: Vec3 = [-Math.sin(g.lon), Math.cos(g.lon), 0],
+      south: Vec3 = [Math.sin(g.lat) * Math.cos(g.lon), Math.sin(g.lat) * Math.sin(g.lon), -Math.cos(g.lat)];
+    // (a direction of the camera's rest frame on the local axes)
+    const local = (v: readonly number[]): Vec3 => {
+      const b = near.axes.map((a) => a[0] * v[0]! + a[1] * v[1]! + a[2] * v[2]!) as Vec3;
+      return [dot3(b, e), dot3(b, n), dot3(b, south)];
+    };
+    this.readKeyLight();
+    const pre = preExposure(this.ev(s));
+    const j = this.rasterHaltonNow ? this.haltonNdc(t) : [0, 0];
+    const st = this.seaState,
+      goes = (to: number): [number, number] => [Math.sin(to), -Math.cos(to)];
+    const wind = goes(H.to).map((x) => x * H.U) as [number, number];
+    const swell = st && st.swell.hs > 0.12 ? [{ height: Math.min(st.swell.hs, 4.5), period: Math.min(Math.max(st.swell.tp, 4), 16), towards: goes(st.swell.to), spread: 12 }] : [];
+    const P = this.shipProbeAxes;
+    return {
+      lat: g.lat,
+      lon: g.lon,
+      h: S.hc,
+      camera: { right: local(cam.right), up: local(cam.up), ahead: local(cam.fwd), fov: (s.fov * Math.PI) / 180, jitter: [(-j[0]! * t.width) / 2, (j[1]! * t.height) / 2] },
+      time: this.seaFftT,
+      now: this.frameMs(),
+      sun: local(near.light),
+      sunlight: (this.keyLight?.rgb ?? [0, 0, 0]).map((x) => x * pre) as Vec3,
+      sea: { wind, swell },
+      quality: this.nearSeaQuality,
+      mPerM: 1476.625 * (s.massSolar || 1),
+      probe: this.probeScale > 0 && this.keyLight ? { texture: this.ship.envSpecTexture, axes: [local(P[0]), local(P[1]), local(P[2])], scale: this.probeScale, at: this.envAt } : null,
+      pre,
+    };
+  }
+  private encodeNearSea(enc: GPUCommandEncoder, t: Target, s: Settings, motion: () => GPUTexture) {
+    const view = this.nearSeaView(t, s);
+    if (!this.nearSea) {
+      if (!view || view.h > 400) return;
+      this.nearSea = new NearSeaLayer(this.device, {
+        land: (lat, lon) => {
+          const c = Math.cos(lat);
+          return this.earthGroundOf!([c * Math.cos(lon), c * Math.sin(lon), Math.sin(lat)], 2) - geoidN(lat, lon);
+        },
+        // (Terrarium's bathymetry: its levels up to z 10, the sea a flat 0 finer — trace.wgsl seaDepthAt)
+        depth: (lat, lon) => {
+          const c = Math.cos(lat);
+          const h = this.earthTiles.heightAt([c * Math.cos(lon), c * Math.sin(lon), Math.sin(lat)], 160).h;
+          return { depth: Math.max(-h, 0), sure: h < -0.5 ? 1 : 0 };
+        },
+      });
+      setSeaBed((lat, lon) => this.nearSea?.bedAt(lat, lon) ?? null);
+    }
+    if (!this.nearSea.update(view) || !view || !this.frameSplit) return;
+    this.craftMotionOn = true;
+    this.nearSea.encode(enc, this.frameSplit, { width: t.width, height: t.height, hdr: t.hdr, moments: t.moments, sceneDepth: t.sceneDepth, motion }, view, (label) => this.prof.pass(label), (f) => this.prof.guest(f));
+  }
   /** the raster's sub-pixel jitter: "gauss" — each ray its own, the raster unjittered —, or "halton" — one offset a frame
    *  for the raster's projection and its rays (trace.wgsl rasterJitter). Measured in motion (tests/e2e/raster-motion): the
    *  whole image moved half a pixel a frame and the history, reprojecting the pixels' centres, blurred it — 32.2 → 27.1 dB
@@ -16428,7 +16528,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.prof.begin();
     this.updateWarp(s, time);
     this.probePlanets(t, s, time);
-    const enc = this.device.createCommandEncoder();
+    // (the near sea submits its own commands in the frame's midst: an encoder that can be cut there)
+    const cut = this.nearSea?.water && t === this.live ? splitEncoder(this.device) : null;
+    this.frameSplit = cut?.split ?? null;
+    const enc = cut?.encoder ?? this.device.createCommandEncoder();
     // (the near body's horizon maps: a band of their bake — H1 —, sized on the profiler's measure of the last one)
     {
       const hdBody = this.hdMap.name ? SOLAR_BODIES.find((b) => b.map === this.hdMap.name) : undefined;

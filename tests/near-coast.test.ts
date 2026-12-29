@@ -1,0 +1,80 @@
+import { expect, test } from "bun:test";
+import { bedDepth, CELL, Coast, coastAnchor, nearest, toGeodetic, toLocal } from "../src/sea/near-coast";
+
+const A = coastAnchor(0.75, 0.1);
+/** a straight shore along x at z = 0: land to the south, rising at `slope` from `edge` */
+const shore = (slope: number, edge = 0.7, depth = 0, sure = 0) =>
+  new Coast(A, {
+    land: (lat, lon) => {
+      const [, z] = toLocal(A, lat, lon);
+      return z > 0 ? edge + slope * z : 0;
+    },
+    depth: () => ({ depth, sure }),
+  });
+const settle = (c: Coast, x = 0, z = 0) => {
+  for (let i = 0; i < 1000 && !c.follow(x, z, 1e9); i++);
+};
+
+test("the anchor's metres go there and back, on the ellipsoid", () => {
+  const [x, z] = toLocal(A, ...toGeodetic(A, 1234, -987));
+  expect(x).toBeCloseTo(1234, 6);
+  expect(z).toBeCloseTo(-987, 6);
+  // (one degree of latitude at 43°: 111.1 km)
+  expect((A.north * Math.PI) / 180).toBeCloseTo(111_100, -2);
+});
+
+test("the nearest set cell, exact against the plain search", () => {
+  const n = 40,
+    mask = new Uint8Array(n * n);
+  for (const c of [5, 777, 1201, 1599]) mask[c] = 1;
+  const got = nearest(mask, n);
+  for (let c = 0; c < n * n; c++) {
+    let best = 1e9;
+    for (const s of [5, 777, 1201, 1599]) best = Math.min(best, Math.hypot((c % n) - (s % n), Math.floor(c / n) - Math.floor(s / n)));
+    expect(got.distance[c]!).toBeCloseTo(best, 4);
+    expect(mask[got.cell[c]!]).toBe(1);
+  }
+});
+
+test("a gentle shore: a bed that falls away, a bar where the swell breaks", () => {
+  expect(bedDepth(0, 1)).toBe(0);
+  expect(bedDepth(88, 1)).toBeLessThan(bedDepth(50, 1));
+  expect(bedDepth(300, 1)).toBeGreaterThan(5);
+  // (a cliff's foot: deeper at once, no bar)
+  expect(bedDepth(20, 30)).toBeGreaterThan(2 * bedDepth(20, 1));
+  expect(bedDepth(88, 30)).toBeGreaterThan(bedDepth(50, 30));
+});
+
+test("land, strand and bed meet without a step", () => {
+  const c = shore(0.05);
+  settle(c);
+  expect(c.ready).toBe(true);
+  expect(c.sea).toBeGreaterThan(0.4);
+  expect(c.toShore(0, -200)).toBeCloseTo(200, -1);
+  let last = c.height(3, -120);
+  for (let z = -120; z < 60; z += 0.25) {
+    const h = c.height(3, z);
+    expect(Math.abs(h - last)).toBeLessThan(0.12);
+    last = h;
+  }
+  expect(c.height(0, 50)).toBeCloseTo(0.7 + 2.5, 1);
+  // the water's edge lies off the land's: a strand to run up
+  expect(c.height(0, -2)).toBeGreaterThan(0);
+  expect(c.height(0, -40)).toBeLessThan(-1);
+});
+
+test("the measured depth offshore, not at the shore", () => {
+  const c = shore(0.05, 0.7, 35, 1);
+  settle(c);
+  expect(c.height(0, -900)).toBeCloseTo(-35, 0);
+  expect(c.height(0, -30)).toBeGreaterThan(-4);
+});
+
+test("the window follows the eye, and gives the same heights from one to the next", () => {
+  const c = shore(0.05);
+  settle(c);
+  const before = [-400, -100, -10, 5, 80].map((z) => c.height(200, z));
+  settle(c, 700, 0);
+  [-400, -100, -10, 5, 80].forEach((z, i) => expect(c.height(200, z)).toBeCloseTo(before[i]!, 2));
+  expect(c.follow(700 + CELL, 0, 1e9)).toBe(false);
+});

@@ -30,7 +30,7 @@ import {
   figureUp,
   fromBodyFixed,
   gearHeight,
-  groundAboveSphere,
+  cameraFloor, groundAboveSphere,
   groundVelocity,
   solidBody,
   toBodyFixed,
@@ -324,15 +324,16 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
     // (not below the surface: a metre above its ground — the figure, its relief where known —, its sphere else)
     const r = sub3(X, ref!.C);
     const l = Math.hypot(...r);
-    let g = 0;
-    if (l < ref!.R * 1.01 && w.ours && solidBody(ref!.id)) g = groundAboveSphere(ref!.id, toBodyFixed(ref!.id, X, t));
+    // (and into the near sea's water, down to its bed — PLAN-MER-PROCHE-AAA MP4)
+    let g = 1;
+    if (l < ref!.R * 1.01 && w.ours && solidBody(ref!.id)) g = cameraFloor(ref!.id, toBodyFixed(ref!.id, X, t));
     // (a giant of ours: no ground — its clouds' decks under its 1 bar level: the floor a hundredth of its radius under its
     // ellipsoid, ~700 km — PLAN-PLANETES-AAA P11 D2)
     if (w.ours && solarBody(ref!.id)?.surface === "gas") {
       const h = altitudeOver(ref!.id, X, t) / mR + 0.01 * ref!.R;
       return h < 0 ? lin(ref!.C, 1, r, (l - h) / l) : X;
     }
-    const m = ref!.R + (g + 1) / mR;
+    const m = ref!.R + g / mR;
     return l < m ? lin(ref!.C, 1, r, m / l) : X;
   };
   if (mode === "free") {

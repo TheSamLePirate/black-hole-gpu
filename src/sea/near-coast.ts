@@ -1,0 +1,348 @@
+// The coast as the near sea runs over it (docs/PLAN-MER-PROCHE-AAA.md MP2): the ground's height over the mean sea, land and bed, about
+// the camera — the game's Earth draws no bed, its sea is flat on its relief. On land, the relief the game draws and lands on
+// (our-surface.ts groundRelief); under the sea, a depth from the distance to the shore (Dean's equilibrium profile, a sand bar where the
+// shore is gentle, steeper off a steep one), given over to the measured bathymetry offshore; between them, the strand: the land's edge
+// carried down under the water.
+//
+// Axes: x east, z south [m] from an anchor (`local`), heights over the geoid. Pure: what it reads is handed in.
+import { WGS84_A, WGS84_F } from "../system/ellipsoid";
+
+export interface CoastAnchor {
+  /** its place [rad] */
+  lat: number;
+  lon: number;
+  /** metres a radian of longitude and of latitude there */
+  east: number;
+  north: number;
+}
+/** The anchor's metres a radian, on the ellipsoid (the radii of curvature there). */
+export function coastAnchor(lat: number, lon: number): CoastAnchor {
+  const e2 = WGS84_F * (2 - WGS84_F),
+    w = 1 - e2 * Math.sin(lat) ** 2;
+  return { lat, lon, east: (WGS84_A / Math.sqrt(w)) * Math.cos(lat), north: (WGS84_A * (1 - e2)) / w ** 1.5 };
+}
+export const toLocal = (a: CoastAnchor, lat: number, lon: number): [number, number] => {
+  let d = lon - a.lon;
+  if (d > Math.PI) d -= 2 * Math.PI;
+  else if (d < -Math.PI) d += 2 * Math.PI;
+  return [d * a.east, -(lat - a.lat) * a.north];
+};
+export const toGeodetic = (a: CoastAnchor, x: number, z: number): [number, number] => [a.lat - z / a.north, a.lon + x / a.east];
+
+/** a land node stands so high over the sea [m] (the shore's rule everywhere: earth-shore.ts) */
+export const LAND_M = 0.6;
+/** a chunk's samples a side, its cell [m] */
+export const CHUNK = 32;
+export const CELL = 4;
+/** a window's cells a side: 2 km, the shore's distance true to half of it less the eye's way */
+export const SIDE = 512;
+/** the distance past which the shore does not count [m] */
+const REACH = 900;
+/** the strand's edge: land carried under the water from no higher than so much [m] */
+const STRAND_MOST = 2.4;
+
+const smooth = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * The bed's depth [m] so far off the shore [m], under a land so steep (its rise over 40 m [m]): Dean 1991, h = A x^(2/3), A from fine
+ * sand's 0.1 to a boulder shore's 0.35, no steeper than the slope at the water's edge; a bar near 90 m where the shore is gentle —
+ * where a swell breaks —, a trough within it.
+ */
+export function bedDepth(d: number, steep: number, bar = 1): number {
+  if (d <= 0) return 0;
+  const k = smooth(2, 14, steep);
+  const A = 0.13 + 0.26 * k;
+  let depth = Math.min((0.075 + 0.5 * k) * d, A * d ** (2 / 3) + 0.02);
+  const sand = (1 - k) * bar;
+  if (sand > 0) depth += sand * (0.45 * Math.exp(-(((d - 46) / 16) ** 2)) - 0.95 * Math.exp(-(((d - 88) / 20) ** 2)));
+  return Math.max(depth, 0.02 * Math.min(d, 1));
+}
+
+/** Exact squared distances along one line (Felzenszwalb & Huttenlocher 2012), and the nearest site of each cell. */
+function line(f: Float64Array, n: number, d: Float64Array, from: Int32Array, v: Int32Array, z: Float64Array) {
+  let k = 0;
+  v[0] = 0;
+  z[0] = -1e20;
+  z[1] = 1e20;
+  for (let q = 1; q < n; q++) {
+    let s: number;
+    do {
+      const p = v[k]!;
+      s = (f[q]! + q * q - (f[p]! + p * p)) / (2 * q - 2 * p);
+    } while (s <= z[k]! && --k > -1);
+    k++;
+    v[k] = q;
+    z[k] = s;
+    z[k + 1] = 1e20;
+  }
+  k = 0;
+  for (let q = 0; q < n; q++) {
+    while (z[k + 1]! < q) k++;
+    const p = v[k]!;
+    d[q] = (q - p) * (q - p) + f[p]!;
+    from[q] = p;
+  }
+}
+/** For each cell of an n × n mask, the distance to the nearest set cell [cells], and that cell. */
+export function nearest(mask: Uint8Array, n: number): { distance: Float32Array; cell: Int32Array } {
+  const INF = 1e12,
+    f = new Float64Array(n),
+    d = new Float64Array(n),
+    from = new Int32Array(n),
+    v = new Int32Array(n),
+    z = new Float64Array(n + 1);
+  const column = new Float64Array(n * n),
+    row = new Int32Array(n * n);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) f[j] = mask[j * n + i] ? 0 : INF;
+    line(f, n, d, from, v, z);
+    for (let j = 0; j < n; j++) {
+      column[j * n + i] = d[j]!;
+      row[j * n + i] = from[j]!;
+    }
+  }
+  const distance = new Float32Array(n * n),
+    cell = new Int32Array(n * n);
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) f[i] = column[j * n + i]!;
+    line(f, n, d, from, v, z);
+    for (let i = 0; i < n; i++) {
+      const c = j * n + i;
+      distance[c] = Math.min(Math.sqrt(d[i]!), 1e5);
+      cell[c] = row[j * n + from[i]!]! * n + from[i]!;
+    }
+  }
+  return { distance, cell };
+}
+
+export interface CoastSource {
+  /** the land's height over the sea as the game draws it, at a footprint [m]; 0 on the sea */
+  land(lat: number, lon: number): number;
+  /** the measured depth [m], and how sure it is (0 … 1) */
+  depth(lat: number, lon: number): { depth: number; sure: number };
+}
+interface Window {
+  /** its first cell on the world's lattice */
+  i: number;
+  j: number;
+  land: Float32Array;
+  /** to the shore [m]: over nothing at sea, under it on land */
+  signed: Float32Array;
+  /** at sea: the land's edge nearest [m over the sea], and its rise over the next 40 m */
+  edge: Float32Array;
+  steep: Float32Array;
+  offshore: Float32Array;
+  sure: Float32Array;
+  sea: number;
+}
+
+/** The coast about the camera: chunks of the land's heights kept as they are read, a window over them. */
+export class Coast {
+  private chunks = new Map<string, Float32Array>();
+  private window: Window | null = null;
+  private job: Generator<void, Window> | null = null;
+  private stale = false;
+  constructor(
+    readonly anchor: CoastAnchor,
+    private source: CoastSource,
+  ) {}
+  /** the window in: heights can be asked */
+  get ready() {
+    return !!this.window;
+  }
+  /** the share of the window that is sea */
+  get sea() {
+    return this.window?.sea ?? 0;
+  }
+  /** the ground has changed: read again */
+  forget() {
+    this.chunks.clear();
+    this.stale = true;
+  }
+  /** The window kept about a place, at most `ms` of work now; true when a new one is in. */
+  follow(x: number, z: number, ms: number, now: () => number = () => performance.now()): boolean {
+    const w = this.window,
+      ci = Math.floor(x / CELL / CHUNK) * CHUNK,
+      cj = Math.floor(z / CELL / CHUNK) * CHUNK;
+    const off = w ? Math.max(Math.abs(ci - w.i - SIDE / 2), Math.abs(cj - w.j - SIDE / 2)) : 1e9;
+    if (!this.job && (off > 2 * CHUNK || this.stale)) {
+      this.stale = false;
+      this.job = this.make(ci - SIDE / 2, cj - SIDE / 2);
+    }
+    if (!this.job) return false;
+    const stop = now() + ms;
+    do {
+      const step = this.job.next();
+      if (step.done) {
+        this.window = step.value;
+        this.job = null;
+        // (the chunks far behind are given back)
+        if (this.chunks.size > 900)
+          for (const key of this.chunks.keys()) {
+            const [a, b] = key.split(",").map(Number) as [number, number];
+            if (Math.abs(a - ci) > SIDE || Math.abs(b - cj) > SIDE) this.chunks.delete(key);
+          }
+        return true;
+      }
+    } while (now() < stop);
+    return false;
+  }
+  private chunk(i: number, j: number): Float32Array {
+    const key = `${i},${j}`;
+    let c = this.chunks.get(key);
+    if (c) return c;
+    c = new Float32Array(CHUNK * CHUNK);
+    for (let v = 0, k = 0; v < CHUNK; v++)
+      for (let u = 0; u < CHUNK; u++, k++) c[k] = this.source.land(...toGeodetic(this.anchor, (i + u + 0.5) * CELL, (j + v + 0.5) * CELL));
+    this.chunks.set(key, c);
+    return c;
+  }
+  private *make(i0: number, j0: number): Generator<void, Window> {
+    const n = SIDE,
+      land = new Float32Array(n * n),
+      mask = new Uint8Array(n * n);
+    for (let j = 0; j < n; j += CHUNK)
+      for (let i = 0; i < n; i += CHUNK) {
+        const c = this.chunk(i0 + i, j0 + j);
+        for (let v = 0; v < CHUNK; v++) land.set(c.subarray(v * CHUNK, (v + 1) * CHUNK), (j + v) * n + i);
+        yield;
+      }
+    // (a lone wet cell inland is no sea, nor a lone dry one an island: a cell goes with most of the nine about it)
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        let dry = 0;
+        for (let v = -1; v <= 1; v++)
+          for (let u = -1; u <= 1; u++)
+            if (land[Math.min(Math.max(j + v, 0), n - 1) * n + Math.min(Math.max(i + u, 0), n - 1)]! > LAND_M) dry++;
+        mask[j * n + i] = dry >= 5 ? 1 : 0;
+      }
+    yield;
+    const toLand = nearest(mask, n);
+    yield;
+    const wet = mask.map((m) => 1 - m);
+    const toSea = nearest(wet, n);
+    yield;
+    const signed = new Float32Array(n * n),
+      edge = new Float32Array(n * n),
+      steep = new Float32Array(n * n),
+      offshore = new Float32Array(n * n),
+      sure = new Float32Array(n * n);
+    let sea = 0;
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const c = j * n + i;
+        if (mask[c]) {
+          signed[c] = -(toSea.distance[c]! - 0.5) * CELL;
+          continue;
+        }
+        sea++;
+        const d = (toLand.distance[c]! - 0.5) * CELL;
+        signed[c] = d;
+        const at = toLand.cell[c]!,
+          ai = at % n,
+          aj = (at / n) | 0;
+        edge[c] = d < 1e4 ? land[at]! : 0;
+        // (the land behind its edge, on the way that leads there)
+        const l = Math.hypot(ai - i, aj - j) || 1,
+          back = 40 / CELL,
+          bi = Math.min(Math.max(Math.round(ai + ((ai - i) / l) * back), 0), n - 1),
+          bj = Math.min(Math.max(Math.round(aj + ((aj - j) / l) * back), 0), n - 1);
+        steep[c] = d < 1e4 ? Math.max(land[bj * n + bi]!, land[at]!) : 0;
+        if (!(i & 7) && !(j & 7)) {
+          const m = this.source.depth(...toGeodetic(this.anchor, (i0 + i + 4) * CELL, (j0 + j + 4) * CELL));
+          offshore[c] = m.depth;
+          sure[c] = m.sure;
+        }
+      }
+      if (!(j & 7)) yield;
+    }
+    // (the edges and the slopes jump where one nearest point gives way to another: evened out over some cells)
+    yield* even(edge, mask, n, 3);
+    yield* even(steep, mask, n, 5);
+    return { i: i0, j: j0, land, signed, edge, steep, offshore, sure, sea: sea / (n * n) };
+  }
+  /** To the shore [m]: over nothing at sea, under it on land. */
+  toShore(x: number, z: number): number {
+    const w = this.window;
+    return w ? read(w.signed, x / CELL - 0.5 - w.i, z / CELL - 0.5 - w.j) : REACH;
+  }
+  /** The ground's height over the mean sea [m]. fine: the land asked of the game itself, not of the window's cells. */
+  height(x: number, z: number, fine = false): number {
+    const w = this.window;
+    if (!w) return -20;
+    const u = x / CELL - 0.5 - w.i,
+      v = z / CELL - 0.5 - w.j;
+    const inside = Math.min(u, v, SIDE - 1 - u, SIDE - 1 - v);
+    const d = read(w.signed, u, v);
+    const land = fine && d < 6 && inside > 0 ? this.source.land(...toGeodetic(this.anchor, x, z)) : read(w.land, u, v);
+    if (d <= -CELL) return Math.max(land, 0.05);
+    const off = Math.max(d, 0),
+      e = Math.min(read(w.edge, u, v), STRAND_MOST),
+      s = read(w.steep, u, v);
+    // the strand: the land's edge runs down to the water within a few times its height
+    const carried = e * Math.exp(-off / (6 * e + 2));
+    let bed = -bedDepth(off, s) + carried;
+    // the bathymetry offshore, on its own cells of 32 m; never shallower than a metre there
+    const gi = Math.min(Math.max(u / 8 - 0.5, 0), SIDE / 8 - 1.001),
+      gj = Math.min(Math.max(v / 8 - 0.5, 0), SIDE / 8 - 1.001);
+    const far = coarse(w.offshore, w.sure, gi, gj);
+    const k = smooth(150, 700, off) * far.sure;
+    if (k > 0) bed += (-Math.max(far.depth, 1.5) - bed) * k;
+    if (d >= 0) return bed;
+    // within a cell of the shore, on its land side: from the one into the other
+    const t = smooth(-CELL, 0, d);
+    return Math.max(land, 0.05) * (1 - t) + bed * t;
+  }
+}
+function* even(a: Float32Array, mask: Uint8Array, n: number, r: number): Generator<void> {
+  const b = new Float32Array(a.length);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let j = 0; j < n; j++) {
+      let sum = 0,
+        count = 0;
+      const at = (i: number) => (pass ? i * n + j : j * n + i);
+      const add = (i: number, k: number) => {
+        if (i < 0 || i >= n || mask[at(i)]) return;
+        sum += k * a[at(i)]!;
+        count += k;
+      };
+      for (let i = -r; i < n; i++) {
+        add(i + r, 1);
+        if (i < 0) continue;
+        b[at(i)] = count ? sum / count : a[at(i)]!;
+        add(i - r, -1);
+      }
+    }
+    a.set(b);
+    yield;
+  }
+}
+function read(a: Float32Array, u: number, v: number): number {
+  const i = Math.min(Math.max(Math.floor(u), 0), SIDE - 2),
+    j = Math.min(Math.max(Math.floor(v), 0), SIDE - 2),
+    f = Math.min(Math.max(u - i, 0), 1),
+    g = Math.min(Math.max(v - j, 0), 1),
+    c = j * SIDE + i;
+  return (a[c]! * (1 - f) + a[c + 1]! * f) * (1 - g) + (a[c + SIDE]! * (1 - f) + a[c + SIDE + 1]! * f) * g;
+}
+/** the bathymetry's cells, one in eight of the window's each way; those on land, or unknown, do not count */
+function coarse(depth: Float32Array, sure: Float32Array, u: number, v: number): { depth: number; sure: number } {
+  const i = Math.floor(u),
+    j = Math.floor(v),
+    f = u - i,
+    g = v - j;
+  let sum = 0,
+    all = 0;
+  for (let k = 0; k < 4; k++) {
+    const a = k & 1,
+      b = k >> 1,
+      c = (j + b) * 8 * SIDE + (i + a) * 8,
+      w = (a ? f : 1 - f) * (b ? g : 1 - g) * sure[c]!;
+    sum += w * depth[c]!;
+    all += w;
+  }
+  return { depth: all > 0 ? sum / all : 0, sure: Math.min(all, 1) };
+}
