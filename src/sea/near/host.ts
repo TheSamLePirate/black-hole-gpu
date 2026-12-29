@@ -49,6 +49,8 @@ export interface NearSea {
   sand(sand: [number, number, number] | null, rock: [number, number, number] | null): void;
   /** the ground has changed in a box [x0, z0, x1, z1], or everywhere */
   groundChanged(box?: [number, number, number, number]): void;
+  /** the sea stands so far over the level its ground counts from [m, −1 … 1], within so many seconds */
+  rise(metres: number, over: number): void;
   readonly under: number | null;
   /** its bed read whole on the ground as it is now */
   readonly settled: boolean;
@@ -336,6 +338,9 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       bed.changed();
       laid.add(box ?? null);
       bent.add(box ?? null);
+    },
+    rise(metres, over) {
+      water.change({ "sea.level": metres }, over ? { over } : {});
     },
     get under() {
       return water.below.depth;

@@ -32,6 +32,7 @@ import { holeFleet } from "./holefleet";
 import { SceneryHitboxes } from "./ui/scenery-hitboxes";
 import { planetFrame, toLocal } from "./landing";
 import { cartToGeodetic, flatteningOf, geodeticToCart, WGS84_A, WGS84_F } from "./system/ellipsoid";
+import { seaTide } from "./sea/tide";
 import { geoidN } from "./system/geoid";
 import { setSceneryContact } from "./system/scenery-contact";
 import { GIANT_LAYERS, GiantThunder, giantLevel, isGiant } from "./system/giant-clouds";
@@ -1363,7 +1364,7 @@ async function main() {
       seaAt: (lat, lon) => {
         if (!geoidMap()) return null;
         const h = groundRelief("earth", bodyFixedOf("earth", lat, lon, 0));
-        return Number.isFinite(h) ? h - geoidDeg(lat, lon) <= 0.5 : null;
+        return Number.isFinite(h) ? h - geoidDeg(lat, lon) - seaTide() <= 0.5 : null;
       },
       // (the e2e harness's alone: its data from the e2e's disk — the WMS-R's spacing lifted; never a player's)
       wmsSpacingLifted: () => (globalThis as { __e2eWmsSpacingLifted?: boolean }).__e2eWmsSpacingLifted === true,

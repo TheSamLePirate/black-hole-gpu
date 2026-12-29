@@ -7,6 +7,7 @@ struct NearSeaU {
   fade: vec4f,
   // the probe's axes (right, up, ahead) on the near sea's (x east, y up, z south), w of the first: the probe's scale
   px: vec4f,
+  // (w: 1 the tide off its mean level, its shore lies on any ground — a marsh, a road, a flat —: the game's own, no beach of ours)
   py: vec4f,
   pz: vec4f,
   // the camera's axes (right, up, ahead) on the near sea's, the first two times the half-view's tangents; w: its place
@@ -40,7 +41,8 @@ fn toShore(p: vec2f) -> vec2f {
   let i = vec2i(u);
   let f = u - vec2f(i);
   let a = mix(textureLoad(shore, i, 0).rg, textureLoad(shore, i + vec2i(1, 0), 0).rg, f.x);
-  return mix(a, mix(textureLoad(shore, i + vec2i(0, 1), 0).rg, textureLoad(shore, i + vec2i(1, 1), 0).rg, f.x), f.y);
+  let s = mix(a, mix(textureLoad(shore, i + vec2i(0, 1), 0).rg, textureLoad(shore, i + vec2i(1, 1), 0).rg, f.x), f.y);
+  return vec2f(s.x, max(s.y, N.py.w));
 }
 
 // The scene for the near sea: its light, and how far it lies [m] — −1 where the game drew its own water at the sea's level (trace.wgsl
@@ -62,7 +64,9 @@ fn sceneIn(@builtin(global_invocation_id) g: vec3u) {
   let bare = depthIn[i] >= own * 0.999;
   // (a lake's, a river's behind the shore: the game's)
   let s = toShore(vec2f(N.right.w, N.ahead.w) + d * w.xz);
-  let sea = marked && abs(y) < 4.0 && bare && (s.x > STRAND.x || d > 900.0);
+  // (and what the game left to it unshaded, black, a puddle some way up the shore: its bed there)
+  let left = marked && bare && all(textureLoad(img, vec2i(g.xy), 0).rgb == vec3f(0.0));
+  let sea = marked && abs(y) < 4.0 && bare && (s.x > STRAND.x || d > 900.0 || left);
   // (from under the water the game's flat sea is a lid: whatever lies at its level gives way too)
   // (and all the game drew of the Earth itself, whose ground ends at the sea's level: only what was drawn over it stays, a hull, a diver)
   let lid = N.fade.w > 0.5 && (y > -0.6 || bare);
@@ -96,7 +100,8 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
   if (!under && b.w > 0.0 && b.w < 900.0) {
     let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
     let s = toShore(vec2f(N.right.w, N.ahead.w) + b.w * w.xz);
-    k *= max(smoothstep(STRAND.x, STRAND.y, s.x), s.y);
+    let left = a.w < 0.0 && all(a.rgb == vec3f(0.0));
+    k *= select(max(smoothstep(STRAND.x, STRAND.y, s.x), s.y), 1.0, left);
   }
   let bad = any((bitcast<vec4u>(b) & vec4u(0x7f800000u)) == vec4u(0x7f800000u));
   if (bad) { k = 0.0; }
@@ -137,8 +142,8 @@ fn beachIn() {
       let y = N.up.w + d * w.y;
       let s = toShore(vec2f(N.right.w, N.ahead.w) + d * w.xz);
       let c = vec4f(min(textureLoad(img, p, 0).rgb / N.size.w, vec3f(8.0)), 1.0);
-      if (s.y > 0.6 && y > 0.4 && y < 9.0 && s.x > -22.0) { cliff += c; }
-      if (y < 0.2 || y > 5.0 || s.x > -8.0 || s.x < -26.0 || s.y > 0.3) { continue; }
+      if (s.y > 0.6 && N.py.w < 0.5 && y > 0.4 && y < 9.0 && s.x > -22.0) { cliff += c; }
+      if (y < 0.2 || y > 5.0 || s.x > -8.0 || s.x < -26.0 || (s.y > 0.3 && N.py.w < 0.5)) { continue; }
       sum += c;
     }
   }

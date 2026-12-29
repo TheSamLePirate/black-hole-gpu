@@ -147,7 +147,8 @@ struct Params {
   scenery: array<vec4f, 8>,
   walk: array<vec4f,5>, // camera-relative shared walking heightfield, in the existing table buffer
   // the ships' wakes near the camera (renderer: wakeParams; seaWake): [0] their count, then (y) how far the near sea's image covers the
-  // water whole [m] (src/sea/near-sea.ts; 0: nowhere — shadeWater leaves what lies nearer to it); then two each — the ship
+  // water whole [m] (src/sea/near-sea.ts; 0: nowhere — shadeWater leaves what lies nearer to it), (z) the tide [m over the mean sea]
+  // (src/sea/tide.ts: the heights read below count from it, the geoid's table holds it), (w) how far it goes there at the most [m]; then two each — the ship
   // from the camera on the Earth's axes [m] and its length [m]; its bow's way (its length its beam [m]) and its
   // speed [m/s]
   wake: array<vec4f, 17>,
@@ -8910,7 +8911,7 @@ fn demFine(q: vec3f, foot: f32, cheap: bool) -> f32 {
 fn earthH(q: vec3f, foot: f32, cheap: bool) -> vec2f {
   cost(1u);
   let texelA = EARTH_RM * TAU / f32(textureDimensions(earthElev).x);
-  if (P.tiles.w < 0.5) { return vec2f(earthH0(q, foot), texelA); }
+  if (P.tiles.w < 0.5) { return vec2f(overSea(earthH0(q, foot), texelA), texelA); }
   let cosLat = sqrt(max(1.0 - q.z * q.z, 1e-12));
   // (from the reference — the camera's place —: tileHeightCoord)
   let tc = tileHeightCoord(q);
@@ -8942,7 +8943,22 @@ fn earthH(q: vec3f, foot: f32, cheap: bool) -> vec2f {
     h += rem * earthH0(q, foot);
     res += rem * texelA;
   }
-  return vec2f(h, res);
+  return vec2f(overSea(h, res), res);
+}
+// A height over the mean sea [m] counted from the tide's level, as every height below: the geoid's table holds the tide too (geoidN), so
+// the sea lies at 0 and the ground stays where it is. A relief too coarse to know its sea's bed has it flat at 0: that is the sea still,
+// no plateau over a low one. (MP10; the CPU's: src/sea/tide.ts standsAt)
+fn overSea(h: f32, res: f32) -> f32 {
+  let tide = P.wake[0].z;
+  if (tide < 0.0 && res > SHORE_RES_M && h <= 0.1) { return min(h, 0.0); }
+  return h - tide;
+}
+// What stands there, over the sea now [m]: the ground, or the water (0) — but a land the map has dry keeps its own height, a mean sea's at
+// least, under a high one (under 0 then: a polder, a marsh behind its dune).
+fn seaClamp(h: f32, q: vec3f) -> f32 {
+  let tide = P.wake[0].z;
+  if (tide != 0.0 && h + tide < max(tide, 0.0) && tileDry(q)) { return max(h + tide, 0.0) - tide; }
+  return max(h, 0.0);
 }
 // The sea's depth at q [m] (geodetic; foot its footprint, unused: the depths are smooth) and how sure it is (0: no tile here —
 // the deep sea assumed). Terrarium's bathymetry (ETOPO1, GEBCO) goes up to z 10 alone — finer, SRTM's, the sea a flat 0 —:
@@ -8996,7 +9012,7 @@ fn seaDepthAt(q: vec3f, foot: f32) -> vec2f {
     if (x > 0.0 && x < 9e4) { return vec2f(max(0.1 * pow(x, 2.0 / 3.0), 0.3), 0.85); }
   }
   if (wsum < 0.05) { return vec2f(1e4, 0.0); }
-  return vec2f(acc / wsum, smoothstep(0.05, 0.6, wsum));
+  return vec2f(max(acc / wsum + P.wake[0].z, 0.0), smoothstep(0.05, 0.6, wsum));
 }
 // The geoid's height N over the ellipsoid [m] at a geodetic direction g (system/geoid.ts geoidN: the same map, read
 // the same way): the mean sea's surface, and what the heights above the sea are raised by. 0 until the map is in.
@@ -9117,14 +9133,14 @@ fn earthHeightExactG(q: vec3f, foot: f32) -> f32 {
   let hr = earthH(q, foot, false);
   // (a runway's airfield graded: at its level, its detail off — and under its approaches' funnels (w) —: the gear's ground the same)
   var g = vec4f(0.0);
-  if (HAS_RWY) { g = runwayGrade(q); }
+  if (HAS_RWY) { g = runwayGrade(q); g.z -= P.wake[0].z; }
   let h0 = mix(hr.x, g.z, runwayLevelOver(g.y, hr.x));
-  if (g.w >= 1.0) { return max(h0, 0.0); }
-  if (NEAR_DETAIL) { return max(h0 + (1.0 - g.w) * earthDetail(q, h0, foot, hr.y), 0.0); }
-  return max(h0, 0.0);
+  if (g.w >= 1.0) { return seaClamp(h0, q); }
+  if (NEAR_DETAIL) { return seaClamp(h0 + (1.0 - g.w) * earthDetail(q, h0, foot, hr.y), q); }
+  return seaClamp(h0, q);
 }
 // BEGIN_TERRAIN_CACHE (system/terrain-cache.ts supplies the existing table lookup)
-fn terrainCachedHeight(q: vec3f, foot: f32) -> f32 { return -1.0; }
+fn terrainCachedHeight(q: vec3f, foot: f32) -> f32 { return -1e3; }
 // (H5: the Earth's horizon's sine towards L at a ground point gq, h [m] — and its blockers' distance [m]; x −2: none known)
 fn earthHorizonSin(gq: vec3f, h: f32, L: vec3f) -> vec2f { return vec2f(-2.0, 0.0); }
 // (Q4 L2b: the share of the sky's light a ground point still receives over its relief — 1: all, or none known)
@@ -9136,7 +9152,8 @@ fn earthHeightG(q: vec3f, foot: f32) -> f32 {
     // (the cache is the natural relief, its detail whole: where a runway takes any off — w — the exact height)
     if (!HAS_RWY || runwayGrade(q).w <= 0.0) {
       let h = terrainCachedHeight(q, foot);
-      if (h >= 0.0) { return h + geoidN(q); }
+      // (a dry land under a high tide stands under 0: seaClamp)
+      if (h > -100.0) { return h + geoidN(q); }
     }
   }
   return earthHeightExactG(q, foot) + geoidN(q);
@@ -9155,29 +9172,29 @@ fn earthHeightStep(q: vec3f, foot: f32) -> f32 { let g = geoQ(q); let h = earthH
 // the only one with falls —: zero, for 38 % of the kernel's code (23 Dec 2026).
 fn earthReliefStepG(q: vec3f, foot: f32) -> f32 {
   var g = vec4f(0.0);
-  if (HAS_RWY) { g = runwayGrade(q); }
+  if (HAS_RWY) { g = runwayGrade(q); g.z -= P.wake[0].z; }
   var h = 0.0;
   if (P.tiles.w > 0.5) { h = earthH(q, foot, true).x; }
   else {
     let texelM = EARTH_RM * TAU / f32(textureDimensions(earthElev).x);
-    h = textureSampleLevel(earthElev, bgSamp, earthUV(q), max(log2(max(foot, 1.0) / texelM), 0.0)).r;
+    h = overSea(textureSampleLevel(earthElev, bgSamp, earthUV(q), max(log2(max(foot, 1.0) / texelM), 0.0)).r, texelM);
   }
-  return max(mix(h, g.z, runwayLevelOver(g.y, h)), 0.0);
+  return seaClamp(mix(h, g.z, runwayLevelOver(g.y, h)), q);
 }
 fn earthHeightStepG(q: vec3f, foot: f32) -> f32 {
   var g = vec4f(0.0);
-  if (HAS_RWY) { g = runwayGrade(q); }
+  if (HAS_RWY) { g = runwayGrade(q); g.z -= P.wake[0].z; }
   if (P.tiles.w > 0.5) {
     let hr = earthH(q, foot, true);
     let h1 = mix(hr.x, g.z, runwayLevelOver(g.y, hr.x));
-    if (NEAR_DETAIL) { return max(h1 + (1.0 - g.w) * earthDetail(q, h1, max(foot * 4.0, 1.0), hr.y), 0.0); }
-    return max(h1, 0.0);
+    if (NEAR_DETAIL) { return seaClamp(h1 + (1.0 - g.w) * earthDetail(q, h1, max(foot * 4.0, 1.0), hr.y), q); }
+    return seaClamp(h1, q);
   }
   let texelM = EARTH_RM * TAU / f32(textureDimensions(earthElev).x);
-  let hm = textureSampleLevel(earthElev, bgSamp, earthUV(q), max(log2(max(foot, 1.0) / texelM), 0.0)).r;
+  let hm = overSea(textureSampleLevel(earthElev, bgSamp, earthUV(q), max(log2(max(foot, 1.0) / texelM), 0.0)).r, texelM);
   let h0 = mix(hm, g.z, runwayLevelOver(g.y, hm));
-  if (NEAR_DETAIL) { return max(h0 + (1.0 - g.w) * earthDetail(q, h0, max(foot * 4.0, 1.0), texelM), 0.0); }
-  return max(h0, 0.0);
+  if (NEAR_DETAIL) { return seaClamp(h0 + (1.0 - g.w) * earthDetail(q, h0, max(foot * 4.0, 1.0), texelM), q); }
+  return seaClamp(h0, q);
 }
 // the relief's own normal at q, no finer than the footprint
 // The relief's slopes from a survey's tiles at q (geodetic, unit) for a footprint foot [m], measured in the finest level's
@@ -17769,12 +17786,15 @@ fn liteWater(gq: vec3f, fx: vec3f, fy: vec3f, hG: f32, fpM: f32, nW: vec3f, dirW
   // read the lower of the mesh's height and the data's at the point — read only where the mesh is over the sea's level on a
   // low coast of the global map, or where its mask has some sea within its kilometre: the cliffs — the Calanques' far rings,
   // their 150–600 m nodes tying a 300 m cliff to the sea, stood plates out over it (the coast-flight e2e) —; inland nothing)
-  if (hW > 0.3 && (rel0.w < 50.0 || rel0.b > 0.02)) {
+  // (where the tide bares and floods: read on every ground out of the water. A flat rises a metre in two hundred, and the slack alone
+  // made water of it, in specks by the shore and whole far off)
+  if ((hW > 0.3 || (P.wake[0].w > 1.0 && hG > 0.02)) && (rel0.w < 50.0 || rel0.b > 0.02)) {
     let terrain = earthH(gq, max(fpM, 1.0), true);
     // Survey heights are sampled at the point, without the mesh depth jitter.
     let known = terrain.y < SHORE_RES_M && fpM < SHORE_RES_M;
     hW = select(min(hW, max(terrain.x - slack, 0.0)), max(terrain.x, 0.0), terrain.y < TILE_RES_MIN || known);
-    shoreTop = select(shoreTop, vec2f(0.35, 0.65), known);
+    // (where the tide plays, the relief has the flat itself, no water's surface in it: its edge at the water's)
+    shoreTop = select(shoreTop, select(vec2f(0.35, 0.65), vec2f(0.05, 0.15), P.wake[0].w > 1.0), known);
   }
   // (as low as the sea and dry on the map: a polder — Texel's fields were water to the horizon)
   let polder = hW < 0.65 && fpM < SHORE_RES_M && rel0.w < 50.0 && tileDry(gq);
@@ -18145,6 +18165,17 @@ fn barrierLook(cg: f32, sp: vec3f, nL: vec3f, fpM: f32, tc: f32) -> vec4f {
 const STEP_FACE_M = 300.0;
 // (its material: the colour — the day's map, the imagery, the surface, the orthophotos, snow, the map's roads, slopes, detail scans,
 // the cliffs' faces, runways, buildings, meshes, cars, turbines, pylons, the rain's wet — and its normals, the rest the light reads)
+// What the tide bares (MP10): photographed under a high sea, the flat has the water's green or blue in its picture. Wet sand and mud there
+// instead — darker by the water —, where the picture is water's; a sand, a mud, a rock seen dry keep their own. hG: over the sea now [m].
+fn baredGround(A: vec3f, hG: f32, gq: vec3f, foot: f32) -> vec3f {
+  let most = max(A.r, max(A.g, A.b));
+  var watery = smoothstep(0.05, 0.35, (max(A.g, A.b) - A.r) / max(most, 1e-4));
+  if (watery <= 0.0 || tileDry(gq)) { return A; }
+  // (the data's own height: a far ring's nodes, a hundred metres apart, stand metres off a flat)
+  watery *= 1.0 - smoothstep(1.0, 1.5, min(hG, earthH(gq, max(foot, 1.0), true).x) + P.wake[0].z);
+  let sand = vec3f(0.25, 0.22, 0.18) * mix(0.62, 1.0, smoothstep(0.0, 1.5, hG)) * mix(0.85, 1.15, clamp(4.0 * most / max(P.earth2.z, 1e-6), 0.0, 1.0));
+  return mix(A, sand * P.earth2.z, watery);
+}
 fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32, fp: f32, fx: vec3f, fy: vec3f, tn: vec3f, hG: f32,
     Ls: vec3f, Lp: vec3f, Li: vec3f, E: vec3f, isTree: bool, anchored: bool, at: RasterAttr) -> LiteMat {
   // (the colour: the day's map, the tiles' imagery over it, the regional surface, the orthophotos over all)
@@ -18197,6 +18228,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   A = mix(A, surface.c * P.earth2.z, surface.w);
   A = mix(A, img.c.rgb * P.earth2.z, img.o);
   if (surface.w > 0.0) { A *= mix(vec3f(1.0), surfaceMaterial(gq, surface.cover, max(length(fx), length(fy)) * EARTH_RM), surface.w * (1.0 - img.o)); }
+  if (P.wake[0].w > 1.0 && hG + P.wake[0].z < 8.0 && !isTree && (LITE_TILES == 2u || !atMesh(at))) { A = baredGround(A, hG, gq, fp * EARTH_RM); }
   // (the normal: the ground's smooth one — its level's slopes at its nodes, interpolated: T5, no facets —, else the mesh's (a
   // building's, a runway's graded ground), else the ellipsoid's; a tree's its own, its colour its look. The mesh's kept for the
   // scenery's shadows — ng: the point lifted off its own triangles —, the smooth one lights)

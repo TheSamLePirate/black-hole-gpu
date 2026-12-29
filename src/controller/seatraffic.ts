@@ -23,6 +23,7 @@ import type { Vec3 } from "../math/vec3";
 import type { CameraController } from "../controls";
 import { fleet } from "../fleet";
 import { isDroneCraft } from "../vessels";
+import { seaTide } from "../sea/tide";
 import { geoidDeg } from "../system/geoid-grid";
 import { bodyFixedOf, groundRelief, reliefKnown } from "../system/our-surface";
 import { seaGen, simShips } from "../game/seasim";
@@ -159,7 +160,7 @@ function craftAt(
   const sog = Math.hypot(ve, vn);
   const m = shipMotion(Z.len, Z.beam, hs, td, q.mmsi);
   // (afloat: the sea's surface at the geoid)
-  const P = placeOf(lat, lon, e, n, m.heave + geoidDeg(lat, lon));
+  const P = placeOf(lat, lon, e, n, m.heave + geoidDeg(lat, lon) + seaTide());
   const la = lat + n / (D * R_EQ),
     lo = lon + e / (D * R_EQ * Math.cos(lat * D));
   const L = enuAt(la, lo);
@@ -295,7 +296,7 @@ export const SIM_SHIP_LAND_M = 2;
 export function simShipOnLand(lat: number, lon: number): boolean {
   if (!reliefKnown("earth")) return false;
   const h = groundRelief("earth", bodyFixedOf("earth", lat, lon, 0));
-  return h - geoidDeg(lat, lon) > SIM_SHIP_LAND_M;
+  return h - geoidDeg(lat, lon) - seaTide() > SIM_SHIP_LAND_M;
 }
 
 /** A frame of the sea's traffic: its radar source (surface contacts, neutral, their AIS answering). */

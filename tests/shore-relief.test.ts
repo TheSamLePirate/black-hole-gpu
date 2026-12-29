@@ -9,6 +9,7 @@ import {
   DEPTH_N,
   DEPTH_SIDE,
   depthGrid,
+  fromLowWater,
   depthUrls,
   dryMask,
   floatTiff,
@@ -16,6 +17,7 @@ import {
   markDry,
   SEA_NOISE_M,
   shapeShore,
+  toMeanSea,
   shoreChart,
 } from "../src/system/shore-relief";
 import { decodeTile } from "../src/system/tile-decode";
@@ -143,6 +145,7 @@ test("the measured depths offshore, a slope to them from the shore; where the gr
   // (30 m deep west of the tile's quarter, the grid's land from there: it knows no better than its 150 m)
   const v = new Float32Array(w * w);
   for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) v[j * w + i] = i < 33 ? -30 : 12;
+  toMeanSea(v, 0);
   const h = new Float32Array(T * T).fill(24);
   shape(h, v);
   expect(h[at(20)]).toBeCloseTo(-30, 3);
@@ -216,6 +219,11 @@ test("no sea, no chart; the rules' own bounds", () => {
   expect(shoreChart(tile({}))).toBeNull();
   expect(bedUnder(0, -30)).toBeCloseTo(-0.3, 6);
   expect(bedUnder(1000, -30)).toBe(-30);
+  // (a flat the tide bares, far enough from the land to be no mixed cell; nothing told: a gentle bed; a lagoon's own metre of water)
+  expect(bedUnder(1000, 2.5)).toBe(2.5);
+  expect(bedUnder(40, 2.5)).toBeLessThan(-0.3);
+  expect(bedUnder(1000, 0)).toBeCloseTo(-4.3, 6);
+  expect(bedUnder(1000, -1.2)).toBeCloseTo(-1.2, 6);
   expect(bedUnder(1000, Number.NaN)).toBeCloseTo(-4.3, 6);
   for (let d = 1; d < 400; d++) expect(bedUnder(d, -12)).toBeLessThanOrEqual(bedUnder(d - 1, -12));
   expect(landOver(1000, -3)).toBe(-3);
@@ -350,4 +358,18 @@ test("the depths at their place: EMODnet's degrees brought to the tile's own pix
   // (Europe asks EMODnet first, the rest of the world NOAA alone)
   expect(depthUrls(z, x, y).map((u) => new URL(u).hostname)).toEqual(["ows.emodnet-bathymetry.eu", "gis.ngdc.noaa.gov"]);
   expect(depthUrls(12, 1556, 2318).map((u) => new URL(u).hostname)).toEqual(["gis.ngdc.noaa.gov"]);
+});
+
+test("EMODnet's heights count from the lowest water: brought to the mean sea, its flats kept, the land its cells mix in told as nothing", () => {
+  const [first, other] = depthUrls(12, 2030, 1410);
+  expect(fromLowWater(first!)).toBe(true);
+  expect(fromLowWater(other!)).toBe(false);
+  // (off the Mont-Saint-Michel, the tide 6.6 m either way: a marsh at the highest water, a flat, a channel, the cliffs)
+  const bay = new Float32Array([13, 7.5, 4.5, -3, 55, Number.NaN]);
+  toMeanSea(bay, 6.6);
+  expect([...bay].map((h) => +h.toFixed(1))).toEqual([6.4, 0.9, -2.1, -9.6, 0, Number.NaN]);
+  // (the Mediterranean: what stands over the water is the shore's, no flat)
+  const beach = new Float32Array([0.5, -0.4, -8]);
+  toMeanSea(beach, 0.2);
+  expect([...beach].map((h) => +h.toFixed(1))).toEqual([0, -0.6, -8.2]);
 });

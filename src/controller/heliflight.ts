@@ -12,6 +12,7 @@ import { AFCS_MODES, type AfcsMode, ASKED, levelPitch, noUpper, vertical } from 
 import { HeliFlight, type HeliLoss, standing } from "../heli/flight";
 import { hang, HOIST, HOOK, lean, type LoadKind, LOADS } from "../heli/line";
 import { GO, GO_TOPS, type Go, goStep, newGo, type StripPlan } from "../heli/nav";
+import { seaTide } from "../sea/tide";
 import { geoidN } from "../system/geoid";
 import { unitsFor } from "../ui/unitsys";
 import {
@@ -214,7 +215,7 @@ const worldOf = (c: CameraController): HeliWorld => {
       if (h === null) return false;
       // (the scenery's own water, else the sea's level where nothing is known of the ground — a polder is no sea)
       const S = sceneryContact();
-      return S ? S.water(geodeticToCart(WGS84_A, WGS84_F, lat, lon, h)) : h - geoidN(lat, lon) <= SEA_M;
+      return S ? S.water(geodeticToCart(WGS84_A, WGS84_F, lat, lon, h)) : h - geoidN(lat, lon) - seaTide() <= SEA_M;
     },
   };
 };

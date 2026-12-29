@@ -3,6 +3,7 @@ import type { NearSeaState, Vec3 } from "../src/sea/near/frame";
 import { coastAnchor, toGeodetic } from "../src/sea/near-coast";
 import {
   beachAlbedo,
+  coastLevel,
   coastWater,
   inMediterranean,
   NEAR_SEA_TOP,
@@ -11,6 +12,7 @@ import {
   seaChanged,
   swellJumped,
 } from "../src/sea/near-sea";
+import { seaTide, setSeaTide } from "../src/sea/tide";
 import { pickedSea, windSea } from "../src/sea/marine";
 import { coastKd, kdOfByte, WATER_H, WATER_W, waterTable } from "../src/system/water-kd";
 import { splitEncoder } from "../src/util/split-encoder";
@@ -42,7 +44,7 @@ const source = {
   land: (lat: number, lon: number) => {
     const x = (lon - A.lon) * A.east;
     void lat;
-    return x < shore.at ? 0.8 + (shore.at - x) / 20 : 0;
+    return x < shore.at ? 0.8 + (shore.at - x) / 20 : seaTide();
   },
   depth: () => ({ depth: 8, sure: 1 }),
 };
@@ -301,4 +303,42 @@ test("swellJumped: the player's other sea at once; the weather's drift waits", (
   expect(swellJumped({ ...CALM, swell: [] }, with_(0.6))).toBe(true);
   expect(swellJumped(with_(1.5), with_(1.5, [0, 1]))).toBe(true);
   expect(swellJumped(with_(1.5), with_(1.9))).toBe(false);
+});
+
+test("the tide jumps: the game's own sea at once, never the water of the other shore; a small one, the water rises on its own coast", async () => {
+  shore.at = 0;
+  const { L, water, finish } = layer();
+  const rises: number[] = [];
+  Object.assign(water, { rise: (m: number) => rises.push(m) });
+  let t = run(L, 30, 2, 1000, 400);
+  await finish();
+  t = run(L, 30, 2, t, 10);
+  expect(L.covers).toBe(700);
+  const was = L.coast;
+  // (a hand's width: the same coast)
+  setSeaTide(0.3);
+  t = run(L, 30, 2.3, t, 10, { tide: 0.3 });
+  expect(L.covers).toBe(700);
+  expect(L.coast).toBe(was);
+  // (metres: asked before the frame's update already, it covers nothing — black, 29 Dec 2026)
+  setSeaTide(-5);
+  expect(L.covers).toBe(0);
+  t = run(L, 30, -3, t, 400, { tide: -5 });
+  expect(L.state).toBe("another tide");
+  expect(L.covers).toBe(0);
+  expect(L.coast!.level).toBe(-5);
+  await finish();
+  t = run(L, 30, -3, t, 10, { tide: -5 });
+  expect(L.state).toBe("drawn");
+  expect(L.covers).toBe(700);
+  setSeaTide(0);
+});
+
+test("the level its coast is read at: kept while the water can rise to the tide", () => {
+  expect(coastLevel(0.12, null)).toBe(0);
+  expect(coastLevel(-0.15, 0)).toBe(-0.5);
+  expect(coastLevel(-0.03, 0)).toBe(0);
+  expect(coastLevel(0.6, 0)).toBe(0);
+  expect(coastLevel(0.7, 0)).toBe(0.5);
+  for (let tide = -6; tide <= 6; tide += 0.05) expect(Math.abs(tide - coastLevel(tide, null))).toBeLessThan(0.55);
 });

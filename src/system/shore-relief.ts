@@ -52,6 +52,16 @@ export function depthUrls(z: number, x: number, y: number): string[] {
     );
   return out;
 }
+/** Whether a depths' file counts from the lowest astronomical tide (EMODnet's), not from a mean sea. */
+export const fromLowWater = (url: string) => url.includes("emodnet");
+/** Its heights counted from the mean sea, the tide going `reach` [m] either way: what stands over the highest water — or over the mean
+ *  one where it hardly moves — is no bed, but the land its cells mix with the sea: 0, nothing told. In place. */
+export function toMeanSea(g: Float32Array, reach: number) {
+  for (let c = 0; c < g.length; c++) {
+    const h = g[c]! - reach;
+    if (!Number.isNaN(h)) g[c] = h > (reach < 1 ? 0 : reach + 0.5) ? 0 : h;
+  }
+}
 /** A depths' file on a tile's own pixels (DEPTH_N a side, its margins with them): the heights over the sea, NaN unknown; null: not one,
  *  or nothing known in it. */
 export function depthGrid(file: ArrayBuffer, z: number, x: number, y: number): Float32Array | null {
@@ -277,10 +287,12 @@ export function markDry(h: Float32Array, dry: Uint8Array) {
   for (let c = 0; c < u.length; c++) u[c] = (u[c]! & ~2) | (((dry[c >> 3]! >> (c & 7)) & 1) << 1);
 }
 
-/** The bed so far off the shore [m], under a measured height there [m over the sea] (NaN, or over it: none). */
+/** The bed so far off the shore [m], a height measured there [m over the mean sea] (NaN, 0: none). Near the shore a measure, 60 to 450 m
+ *  a cell, has the land in it: a gentle bed at least; farther out it is the bed, a flat over the mean sea too. */
 export function bedUnder(toLand: number, measured: number): number {
-  const shelf = 0.3 + 0.02 * Math.min(toLand, 200);
-  return -Math.min(Math.max(measured < 0 ? -measured : 0, shelf), 0.3 + 0.5 * toLand);
+  const shelf = 0.3 + 0.02 * Math.min(toLand, 200),
+    near = -Math.min(Math.max(measured < 0 ? -measured : 0, shelf), 0.3 + 0.5 * toLand);
+  return Math.abs(measured) > 0.01 ? near + (measured - near) * smooth(80, 250, toLand) : near;
 }
 /** A drowned land's height so far from the sea [m], what the relief gives there `h`. */
 export function landOver(toSea: number, h: number): number {
@@ -347,7 +359,9 @@ export function shapeShore(
       if (sea[c]! >= 0.5) {
         // (a survey's breakwater, a flat the tide bares: its own)
         if (survey && was > SEA_NOISE_M) continue;
-        const measured = depth ? depthAt(depth, ((i + 0.5) / TILE + at.x) * part, ((j + 0.5) / TILE + at.y) * part) : was;
+        const measured = depth ? depthAt(depth, ((i + 0.5) / TILE + at.x) * part, ((j + 0.5) / TILE + at.y) * part) : Math.min(was, 0);
+        // (a survey that has the bed itself, not the water over it: finer than the measure)
+        if (depth && survey && Math.abs(was) > 0.3 && Math.abs(was - measured) < 1) continue;
         to = bedUnder(read(chart.toLand, N, u, v) * metre, measured);
       } else if (!survey) {
         const cell = Math.min(Math.max(Math.round(v), 0), N - 1) * N + Math.min(Math.max(Math.round(u), 0), N - 1);

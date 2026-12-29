@@ -106,7 +106,7 @@ test("the surface cache's bake over a survey: its tiles as the pixels read them,
   expect(bake).toContain("let fine = earthH(q, 1.0, false);");
   // (the footprint's reading over the sea's level, as h: the coarse bathymetry never added back under a survey's texel at sea —
   // the needle off Big Sur, 6 Nov 2026)
-  expect(bake).toContain(`if (fine.y < ${SURVEY_RES}) { h = max(h + fine.x - max(earthH(q, U.scale.y, false).x, 0.0), 0.0); }`);
+  expect(bake).toContain(`if (fine.y < ${SURVEY_RES}) { h = seaClamp(h + fine.x - max(earthH(q, U.scale.y, false).x, 0.0), q); }`);
   // (a survey's resolution its texel's, under 20 m at the finest held; the global data's never under 25 m: France alone)
   expect(SURVEY_RES).toBeGreaterThan(13);
   expect(SURVEY_RES).toBeLessThan(25);

@@ -48,7 +48,7 @@ la mer proche dessine. Budget visé : **+6 ms au plus** au bord de l'eau en qual
 | MP7 | Réglage « La mer de près », tests, preuves, e2e, docs | fait ; mutation et explorateur dédiés non écrits |
 | MP8 | Trait de côte et fonds mesurés du monde entier | fait (ci-dessous) |
 | MP9 | Réglages de la mer dans le panneau météo : état de la mer, sens de la houle, mer de près et sa qualité, vagues du large, vie en mer, remise à zéro | fait |
-| MP10 | Marée : vraie, haute, basse ou sans ; estrans découverts et recouverts | à faire |
+| MP10 | Marée : vraie, haute, basse ou sans ; estrans découverts et recouverts | fait (ci-dessous) ; coût non mesuré |
 | MP11 | Ce qui flotte : bateaux, sillages, appareils posés sur l'eau, objets | à faire |
 | MP12 | Porte-avions dans la mer proche : flottaison, vague d'étrave, sillage | à faire |
 | MP13 | La nuit : Lune, faisceaux des phares, feux du rivage et des navires sur l'eau | à faire |
@@ -115,7 +115,20 @@ de la mer proche. Le reste est dans l'eau elle-même : simulation 2,3 ms, forme 
 `seaFrom` (d'où vient la houle), lus par toute la mer du jeu, de près comme au large (`marine.ts pickedSea`). Une houle choisie change l'eau en 7 à 8 s au lieu
 de 30. Vu à l'Almanarre : tempête de 6 m, mer plate. L'image de « tempête » au large et le vent qui va avec ne sont pas réglés ici : c'est MP14.
 
+**MP10, la marée** (29 déc. 2026, `src/sea/tide.ts`, e2e `near-tide`, [Mont-Saint-Michel](progress/mer-proche/maree-montsaintmichel.jpg), [Saint-Malo](progress/mer-proche/maree-saintmalo.jpg)) :
+
+- **D'où elle vient** : le niveau de la mer du modèle marin d'Open-Meteo, un mois d'heures par case de 0,25°, décomposé en huit ondes (M2, S2, N2, K1, O1, M4,
+  MS4, M6) dont les vitesses sont connues. Elles donnent la marée de n'importe quelle date. Lu le 29 déc. : ±6 m au Mont-Saint-Michel, ±3 m à Brest, ±0,15 m à
+  Hyères, ±0,1 m à Bora Bora ; écart restant de 3 à 41 cm, où se trouve la surcote de la météo, qui est laissée de côté, comme le niveau moyen.
+- **Un seul niveau pour tous** : la table du géoïde des shaders porte la marée, et chaque hauteur lue dans le relief (`earthH`) compte depuis elle ; le sol de contact,
+  les navires, le porte-avions, l'eau des hélicoptères et la mer proche lisent `seaTide()`. Les altitudes affichées restent au-dessus du niveau moyen.
+- **Une terre sèche sur la carte** (polder, marais derrière sa dune) garde sa hauteur sous une mer haute. Un relief trop grossier pour connaître le fond reste de la mer.
+- **La mer proche** lit sa côte par paliers de 0,5 m et monte entre deux ; un saut de plus d'un mètre refait l'eau, et la mer du jeu reste dessinée en attendant
+  (c'était noir pendant plusieurs secondes, vu par Sam ; l'e2e l'interdit). Là où la marée dépasse 1 m, le fond est le relief lui-même, sans plage de synthèse.
+- **EMODnet compte depuis les plus basses mers** : ses hauteurs étaient 6 à 7 m trop hautes au Mont. Ramenées au niveau moyen avec l'amplitude du lieu ; ses bancs émergent.
+- **La photo aérienne prise à marée haute** met du vert ou du bleu sur le sable découvert : du sable mouillé à la place, là où la photo est couleur d'eau.
+
 **Reste, par ordre d'intérêt** : 1. ~~l'accord de Sam sur Three.js~~ donné ; 2. le coût, à mesurer Mac froid, puis kerr-mini ; 3. ~~de vrais fonds~~
 faits ; mieux encore : Litto3D du SHOM (1 à 5 m) sur la France, préparé et servi par nous, ce qui ôterait aussi la dépendance à EMODnet ; 4. la cassure
-d'En-Vau (à revoir depuis MP8) ; 5. marée, son, flotteurs ; 6. la marche tout en raster (Sam, 29 déc. : « à terme,
+d'En-Vau (à revoir depuis MP8) ; 5. ~~marée~~ faite, son, flotteurs ; 6. la marche tout en raster (Sam, 29 déc. : « à terme,
 elle ne devra plus être tracée du tout ») : ici elle l'est au bord de la mer seulement.

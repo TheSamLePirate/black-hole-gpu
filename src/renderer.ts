@@ -156,6 +156,7 @@ import {
   TITAN_WIND,
 } from "./sea/spectrum";
 import { MarineFeed, pickedSea, type SeaState, windSea } from "./sea/marine";
+import { pickedTide, seaTide, setSeaTide, TIDAL_M, tideReach, tideStep, tides } from "./sea/tide";
 import { forestSource } from "./forest-shader";
 import { lampsOf } from "./cockpit/lights";
 import { EARTH_RUNWAYS, gradedGrounds, landingEnd, PAD_GRADES, runwayGrade, runwayPaved, visitGroundNow } from "./game/sites";
@@ -351,7 +352,7 @@ import {
   type EarthMaps,
   type EarthTier,
 } from "./system/earth-maps";
-import { GEOID_MAX, geoidN, geoidTable, geoidUnder, loadGeoid } from "./system/geoid";
+import { GEOID_MAX, geoidMap, geoidN, geoidTable, geoidUnder, loadGeoid } from "./system/geoid";
 import { coastKd, loadWaterKd } from "./system/water-kd";
 import { RefrTableBuilder } from "./system/refraction-gpu";
 import { LIFT_FADE, liftPolynomial } from "./system/refraction-lift";
@@ -2446,7 +2447,7 @@ export class Renderer {
         .catch((e) => console.warn("The sea's water map unavailable:", e));
     const job = Promise.all([loadEarthMaps(this.device, tier, fetcher, light), geoidJob]).then(([maps, geoid]) => {
       if (geoid && !this.geoidIn) {
-        this.device.queue.writeBuffer(this.bodyBuf, TABLE_GEOID * 16, geoidTable(geoid));
+        this.device.queue.writeBuffer(this.bodyBuf, TABLE_GEOID * 16, geoidTable(geoid, seaTide()));
         this.geoidIn = true;
       }
       return maps;
@@ -2475,7 +2476,14 @@ export class Renderer {
           // (the runways graded: the gear rolls on them — game/sites.ts)
           // (J2-2: the contact ground — the drawn one wherever it holds the contact's level, the world's tiles held round the
           // flown craft else: never the camera's choice — earth-tiles.ts groundAt, setAnchors)
-          const ground = earthHeightSampler(map, W, H, (q, foot) => this.earthTiles.groundAt(q, foot), runwayGrade);
+          const ground = earthHeightSampler(
+            map,
+            W,
+            H,
+            (q, foot) => this.earthTiles.groundAt(q, foot),
+            runwayGrade,
+            (q) => !!this.earthTiles.dryAt(Math.asin(Math.min(Math.max(q[2], -1), 1)), Math.atan2(q[1], q[0])),
+          );
           setGroundRelief("earth", ground);
           this.earthGroundOf = ground;
           // (a craft put there waits for it: the contact's level in — one coarser near enough —, its cell's buildings)
@@ -5115,6 +5123,8 @@ export class Renderer {
     f.fill(0, wat, wat + WAKE_VEC4S * 4);
     // (the water under the near sea's image left unshaded: trace.wgsl shadeWater)
     if (!o.probe && t === this.live) f[wat + 1] = this.nearSea?.covers ?? 0;
+    f[wat + 2] = seaTide();
+    f[wat + 3] = this.tideMost;
     if (!o.probe && this.seaWakes.length && near?.index === earthK && altKm < 30) {
       // (the camera on the Earth's axes [m]: the trace's own — seaParams's —, not the craft's: an orbiting view's eye
       // is a hundred metres off it)
@@ -6154,7 +6164,7 @@ export class Renderer {
       return out;
     }
     // (the sea's surface at the geoid: the ground never under it)
-    const ground = Math.max(groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)), geoidN(surface.lat, surface.lon));
+    const ground = Math.max(groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)), geoidN(surface.lat, surface.lon) + seaTide());
     // (a fog's valleys' floor: the relief's lowest on rings 2–18 km about the camera, found again every 2 km)
     if (
       w.fogTop > 0 &&
@@ -6168,7 +6178,10 @@ export class Renderer {
             lo = lon + ((km / 111.2) * Math.sin(a)) / Math.max(Math.cos((lat * Math.PI) / 180), 0.1);
           h = Math.min(
             h,
-            Math.max(groundRelief("earth", bodyFixedOf("earth", la, lo, 0)), geoidN((la * Math.PI) / 180, (lo * Math.PI) / 180)),
+            Math.max(
+              groundRelief("earth", bodyFixedOf("earth", la, lo, 0)),
+              geoidN((la * Math.PI) / 180, (lo * Math.PI) / 180) + seaTide(),
+            ),
           );
         }
       this.fogFloor = { lat, lon, h };
@@ -6254,6 +6267,33 @@ export class Renderer {
    * float32), the twelve trains — the resolved half of Cox–Munk's slope variance shared among them, cut
    * above the wind sea's peak (Pierson–Moskowitz: λp ≈ 0.83 U² m) — and their phases now (ω = √(g k)).
    */
+  /** the tide about the camera (sea/tide.ts): its level taken by steps, by all its readers at once — the geoid's table, the shaders'
+   *  heights (P.wake[0].z), the relief's caches (their revision), the ground, the ships, the near sea */
+  private followTide(s: Settings, lat: number, lon: number, ms: number) {
+    const tide = tides.peek(lat, lon),
+      want = this.tideOverride ?? pickedTide(s.tide, tide, ms);
+    if (tide) this.tideMost = tideReach(tide);
+    if (want === null) return;
+    const at = this.frameMs(),
+      next = tideStep(seaTide(), want, at - this.tideAt);
+    if (next === null) return;
+    this.tideAt = at;
+    const jumped = Math.abs(next - seaTide()) > 0.3;
+    setSeaTide(next);
+    const map = geoidMap();
+    if (map && this.geoidIn) this.device.queue.writeBuffer(this.bodyBuf, TABLE_GEOID * 16, geoidTable(map, next));
+    // (a step of a hand's width shows as the water's own move; another tide is another image)
+    if (jumped) this.invalidate("tide");
+  }
+  private tideAt = -1e9;
+  /** how far the tide goes about there at the most, either way [m] */
+  private tideMost = 0;
+  /** the sea's level over the mean one now [m] (sea/tide.ts) */
+  get tide() {
+    return seaTide();
+  }
+  /** a tide imposed [m over the mean sea] (the tests'); null: the setting's */
+  tideOverride: number | null = null;
   private seaParams(
     near: ReturnType<typeof localPatch>,
     bodies: GpuBody[],
@@ -6299,6 +6339,7 @@ export class Renderer {
     const U = Math.max(wx.u10, 0.5);
     const weight = Math.min(Math.max((30 - altKm) / 15, 0), 1);
     this.seaHere = { U, to, lat, lon, weight };
+    this.followTide(s, lat, lon, utcOf(time));
     const uc = cb[0]! * tu[0]! + cb[1]! * tu[1]! + cb[2]! * tu[2]!;
     const cc = cb[0]! * tc[0]! + cb[1]! * tc[1]! + cb[2]! * tc[2]!;
     const u0 = Math.round(uc / 1024) * 1024,
@@ -6312,7 +6353,7 @@ export class Renderer {
     // Earth's radius there, its place on the anchored axes — and the view's axis in it)
     {
       const dot3 = (a: number[], b: number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
-      const hc = altKm * 1000 - geoidN(surface.lat, surface.lon);
+      const hc = altKm * 1000 - geoidN(surface.lat, surface.lon) - seaTide();
       const k = dot3(tu, camUp);
       let tuC = [tu[0]! - k * camUp[0]!, tu[1]! - k * camUp[1]!, tu[2]! - k * camUp[2]!];
       const lt = Math.hypot(...tuC) || 1;
@@ -8950,7 +8991,8 @@ export class Renderer {
         enc,
         at,
         // (T4: the tiles' changes apart — each level baked again where one shows in its ring —; the global maps' tier whole)
-        `${this.earthMaps.tier}`,
+        // (and the tide: the heights baked count from it)
+        `${this.earthMaps.tier}|${seaTide()}`,
         () => this.prof.pass("terrain surface cache"),
         this.terrainRasterRequested ? this.terrainRasterLevel : -1,
         // (the tiles' reference as the tracer has it this frame: the bake's nodes read from it exactly)
@@ -11782,7 +11824,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const Xc = homeOf(w, cam.ell, cam.n);
     // (the height over the sea, its surface at the geoid)
     const Xb = toBodyFixed("earth", Xc, time);
-    const sea = geoidUnder(Xb);
+    const sea = geoidUnder(Xb) + seaTide();
     const h = altitudeOver("earth", Xc, time) - sea;
     if (!(h < 20_000) || !(h > -50)) return null;
     const upH = figureUp("earth", Xc, time);
@@ -14377,7 +14419,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       drawable: this.rasterLiteNow,
       lat: g.lat,
       lon: g.lon,
-      h: S.hc,
+      h: S.hc + seaTide(),
+      tide: seaTide(),
       camera: {
         right: local(cam.right),
         up: local(cam.up),
@@ -14412,15 +14455,18 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       if (!view || view.h > 400) return;
       this.nearSea = new NearSeaLayer(this.device, {
         land: (lat, lon) => {
-          const c = Math.cos(lat);
-          const h = this.earthGroundOf!([c * Math.cos(lon), c * Math.sin(lon), Math.sin(lat)], 2) - geoidN(lat, lon);
+          const c = Math.cos(lat),
+            q: Vec3 = [c * Math.cos(lon), c * Math.sin(lon), Math.sin(lat)];
+          const own = this.tideMost > TIDAL_M ? this.earthTiles.heightAt(q, 2) : null;
+          const h = own && own.rem < 1e-3 ? own.h : this.earthGroundOf!(q, 2) - geoidN(lat, lon);
           // (as low as the sea and the map has it dry — a polder, a quay awash —: land)
-          return h <= LAND_M && this.earthTiles.dryAt(lat, lon) ? LAND_M + 0.05 : h;
+          return h <= LAND_M + seaTide() && this.earthTiles.dryAt(lat, lon) ? LAND_M + 0.05 + Math.max(seaTide(), 0) : h;
         },
+        tidal: () => this.tideMost > TIDAL_M,
         // (the surveys' — shore-relief.ts —; their grid's land over the sea, 100 to 450 m a cell, tells nothing)
         depth: (lat, lon) => {
           const d = this.earthTiles.measuredDepth(lat, lon) ?? 0;
-          return { depth: Math.max(d, 0), sure: d > 0.3 ? 1 : 0 };
+          return { depth: d, sure: d > 0.3 || (d !== 0 && seaTide() > 0.3 - d) ? 1 : 0 };
         },
       });
       setSeaBed((lat, lon) => this.nearSea?.bedAt(lat, lon) ?? null);

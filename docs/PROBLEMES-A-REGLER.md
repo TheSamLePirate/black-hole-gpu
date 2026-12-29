@@ -32,6 +32,16 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Mesuré** (EMODnet, `depth_sample`) : 15,6 m d'eau à 200 m de la plage de Cavalière ; notre profil de sable en met 4 à 5. Notre bathymétrie mondiale donne
   1,5 à 3,8 m jusqu'à 900 m de l'Almanarre. **Piste** : EMODnet ou Litto3D (SHOM), préparés hors du jeu.
 
+### Marée basse : au-delà de 4 à 5 km, l'estran reste en partie peint en mer
+
+- **Où** : `TIDE_SPOTS=montsaintmichel bun run e2e near-tide` (29 déc. 2026), bande bleue derrière le Mont. **Cause** (lue) : les tuiles de plus de 40 m par pixel ne connaissent pas le fond ;
+  on y garde la mer plutôt que d'en faire un plateau. **Piste** : porter les fonds aux niveaux z 10 et 11.
+
+### Marée : le bord de l'eau se mouchette sur un estran presque plat
+
+- **Où** : Saint-Malo à basse mer ([capture](progress/mer-proche/maree-saintmalo.jpg)), une dizaine de mètres au-dessus de l'eau. **Cause** (supposée) : le micro-relief au mètre, d'un côté et de
+  l'autre du niveau, quand la mer proche décide par cases de 4 m.
+
 ### Polders : les champs sous le niveau de la mer sont inondés par l'eau du jeu
 
 - **Où** : `WORLD_SPOTS=texel bun run e2e near-sea-world`, 53,04° N 4,86° E ([capture](progress/mer-proche/monde-texel-above.jpg)). **Vu** : de l'eau plate entre les maisons, jusqu'à l'horizon.

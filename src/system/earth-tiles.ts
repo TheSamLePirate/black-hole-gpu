@@ -27,9 +27,10 @@
 // their windows' 6–20 km), EOX's where it has none.
 
 import type { Vec3 } from "../physics";
+import { tideReach, tides } from "../sea/tide";
 import { cartToGeodetic, geodeticDirAt, squashedScale, WGS84_A, WGS84_F } from "./ellipsoid";
 import { IGN_GATE_SW } from "./scenery-data";
-import { DEPTH_Z, depthAt, depthGrid, depthUrls, SHORE_TOP_M, SHORE_Z0 } from "./shore-relief";
+import { DEPTH_Z, depthAt, depthGrid, depthUrls, fromLowWater, SHORE_TOP_M, SHORE_Z0, toMeanSea } from "./shore-relief";
 import {
   insideOutline,
   isLuxWinter,
@@ -4655,6 +4656,11 @@ function seaDepths(key: string): Promise<Float32Array | null> {
         }
         const grid = file && depthGrid(file, z, x, y);
         if (!grid) continue;
+        const n = Math.PI * (1 - (2 * (y + 0.5)) / 2 ** z),
+          low = fromLowWater(url)
+            ? tideReach(await tides.ask(Math.atan(Math.sinh(n)) * (180 / Math.PI), ((x + 0.5) / 2 ** z) * 360 - 180))
+            : 0;
+        toMeanSea(grid, low);
         depthIn.set(key, grid);
         for (const tell of onDepths) tell(key);
         return grid;

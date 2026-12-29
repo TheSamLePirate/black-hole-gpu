@@ -49,6 +49,9 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
   en raster (`walkRasterNow`).
 - **Profileur** : `prof.busyMs` et `own` (`gpuprof.ts shares`) partagent les horodatages qui se chevauchent ; la somme des passes, elle, comptait dix fois une
   chaîne de mips. 192 passes au plus (64 avant : une image au bord de l'eau en perdait).
+- **La marée** (29 déc., `src/sea/tide.ts`) : `P.wake[0].z` = son niveau [m], `.w` = son amplitude au lieu ; la table du géoïde (`TABLE_GEOID`) est réécrite avec elle, et
+  `earthH` rend des hauteurs comptées depuis la mer du moment (`overSea`, `seaClamp`). Le cache de relief se refait à chaque pas (sa révision la contient) : 10 cm au moins,
+  4 s au plus vite. `baredGround` colore le sable découvert. Aucune passe ni cible nouvelle ; coût non mesuré.
 - **Quand le sol change** : `near/host.ts` groupe les changements (1,5 s de calme, 6 au plus) avant de refaire les dalles, 5 s avant de replier la houle ; 2 ms de
   page par image, et autant entre deux images tant qu'il reste des dalles.
 - **Coût** : +4 à +11 ms selon la vue, jusqu'à +20 quand le Mac a chauffé davantage (tableaux : [PLAN-MER-PROCHE-AAA](PLAN-MER-PROCHE-AAA.md) §5, avec machine et conditions).

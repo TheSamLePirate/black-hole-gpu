@@ -64,7 +64,7 @@ describe.skipIf(!E2E)("the weather's panel", () => {
     expect(await app.js<boolean>("__bh.settings.volumetricClouds")).toBe(false);
     await app.click(".wx-air summary");
     expect(await edit("wind", "3")).toBe(3);
-    expect(await app.js<number>("document.querySelectorAll('.wx-field').length")).toBe(41);
+    expect(await app.js<number>("document.querySelectorAll('.wx-field').length")).toBe(42);
     expect(await app.js<string>("document.querySelector('.wx-band').textContent")).toContain("400–9000 m");
     await app.click("[data-testid=weather-volumetricClouds]");
     await app.shot("remote-results/weather-panel/cloud-controls.png");

@@ -146,6 +146,8 @@ export function ledges(x: number, z: number): number {
 export interface CoastSource {
   /** the land's height over the sea as the game draws it, at a footprint [m]; 0 on the sea */
   land(lat: number, lon: number): number;
+  /** whether the tide bares and floods the shore there: `land` is then the ground itself, under the water too, and the bed is it */
+  tidal?(): boolean;
   /** the measured depth [m], and how sure it is (0 … 1) */
   depth(lat: number, lon: number): { depth: number; sure: number };
 }
@@ -177,10 +179,28 @@ export class Coast {
   /** where the last window in brought other heights than the one before [x0, z0, x1, z1]: where the two differ by more than a hand, and
    *  all it holds that the old one did not */
   changed: Box[] = [];
+  private source: CoastSource;
+  /** the tide bares and floods this shore: the relief knows its flats, its channels, its marsh — no beach of ours laid over them */
+  readonly tidal: boolean;
+  /** what stands so high over the level is land [m]: a survey's own water stands some decimetres over the mean sea, a flat's edge does not */
+  private readonly dryAt: number;
+  /** `level`: the sea's over the mean one [m] (the tide): its heights, its depths and its shore count from there */
   constructor(
     readonly anchor: CoastAnchor,
-    private source: CoastSource,
-  ) {}
+    source: CoastSource,
+    readonly level = 0,
+  ) {
+    this.tidal = source.tidal?.() ?? false;
+    this.dryAt = this.tidal ? 0.12 : LAND_M;
+    this.source = {
+      land: (lat, lon) => source.land(lat, lon) - level,
+      depth: (lat, lon) => {
+        const { depth, sure } = source.depth(lat, lon);
+        // (a flat the tide bares: no depth there)
+        return { depth: Math.max(depth + level, 0), sure: depth + level > 0.3 ? sure : 0 };
+      },
+    };
+  }
   /** the window in: heights can be asked */
   get ready() {
     return !!this.window;
@@ -301,7 +321,7 @@ export class Coast {
         let dry = 0;
         for (let v = -1; v <= 1; v++)
           for (let u = -1; u <= 1; u++)
-            if (land[Math.min(Math.max(j + v, 0), n - 1) * n + Math.min(Math.max(i + u, 0), n - 1)]! > LAND_M) dry++;
+            if (land[Math.min(Math.max(j + v, 0), n - 1) * n + Math.min(Math.max(i + u, 0), n - 1)]! > this.dryAt) dry++;
         mask[j * n + i] = dry >= 5 ? 1 : 0;
       }
     yield;
@@ -378,11 +398,11 @@ export class Coast {
   private beyond(x: number, z: number): number {
     const place = toGeodetic(this.anchor, x, z),
       land = this.source.land(...place);
-    if (land > LAND_M) return land;
+    if (land > this.dryAt || this.tidal) return land;
     const { depth, sure } = this.source.depth(...place);
     return -(sure > 0 ? Math.max(depth, 0.8) : 3);
   }
-  /** The ground's height over the mean sea [m]. fine: the land asked of the game itself, not of the window's cells. */
+  /** The ground's height over the coast's level [m]. fine: the land asked of the game itself, not of the window's cells. */
   height(x: number, z: number, fine = false): number {
     const w = this.window;
     if (!w) return -20;
@@ -391,6 +411,7 @@ export class Coast {
     const inside = Math.min(u, v, SIDE - 1 - u, SIDE - 1 - v);
     if (inside < 0) return this.beyond(x, z);
     const d = read(w.signed, u, v);
+    if (this.tidal) return fine && Math.abs(d) < 40 && inside > 0 ? this.source.land(...toGeodetic(this.anchor, x, z)) : read(w.land, u, v);
     const land = fine && d < 6 && inside > 0 ? this.source.land(...toGeodetic(this.anchor, x, z)) : read(w.land, u, v);
     if (d <= -CELL) return Math.max(land, 0.05);
     const off = Math.max(d, 0),

@@ -528,6 +528,7 @@ export interface Settings extends DroneTuning {
   seaLife: boolean; // the sea's own life where the AIS shows no ship near (game/seasim.ts): cargo ships, tankers, ferries, fishing and sailing boats, at anchor
   nearSea: "off" | "low" | "medium" | "high"; // the sea up close (sea/near-sea.ts): breakers, foam, the wash on the sand, the view under water
   seaState: "auto" | "calm" | "slight" | "moderate" | "rough" | "storm"; // the Earth's sea: as the weather raises it, or the player's own (sea/marine.ts pickedSea)
+  tide: "auto" | "high" | "low" | "mean"; // the Earth's tide: the place's and the date's (sea/tide.ts), the fortnight's highest or lowest water, none
   seaFrom: number; // where a chosen swell comes from [° true]
   seaFft: boolean; // the sea's waves by FFT (sea/fft-gpu.ts: three cascades, their foam and relief) — off: the twelve trains
   tcas: boolean; // the TCAS for every craft in the air (PLAN-RADAR-AAA RD4): the transponders about graded, TA and RA shown and said
@@ -1024,6 +1025,7 @@ export function defaultSettings(): Settings {
     tcas: true,
     nearSea: "medium",
     seaState: "auto",
+    tide: "auto",
     seaFrom: 270,
     seaFft: true,
     f35EnemyMissiles: true,
@@ -2659,6 +2661,7 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   tcas: "pref",
   nearSea: "pref",
   seaState: "pref",
+  tide: "pref",
   seaFrom: "pref",
   seaFft: "pref",
   f35EnemyMissiles: "pref",

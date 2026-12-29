@@ -5683,6 +5683,22 @@ export const SCHEMA: ControlDef[] = [
     keywords: "sea swell direction bearing mer houle direction provenance",
   },
   {
+    key: "tide",
+    type: "choice",
+    section: "sky",
+    group: "The Earth",
+    label: "Tide",
+    options: [
+      { value: "auto", label: "Real tide" },
+      { value: "high", label: "High water" },
+      { value: "low", label: "Low water" },
+      { value: "mean", label: "No tide" },
+    ],
+    effect: "none",
+    help: "The sea's level where you are. Real: the tide of the place at the game's date, worked out from a month of the marine model's levels. High and low water: the fortnight's highest and lowest there — six metres either way at Mont-Saint-Michel, a hand's width in the Mediterranean. It bares and floods the flats, and carries the ships. Offline, or where no tide is known: the mean sea.",
+    keywords: "sea tide level ebb flood high low water flats mer marée niveau haute basse estran grève",
+  },
+  {
     key: "seaFft",
     type: "toggle",
     section: "sky",
@@ -6087,7 +6103,7 @@ export const WEATHER_CONTROLS = {
   preset: ["weather"],
   clouds: ["cloudForm", "cloudDetail", "earthClouds", "volumetricClouds", "sunShafts"],
   manual: WEATHER_DIAL_KEYS,
-  sea: ["seaState", "seaFrom", "nearSea", "seaFft", "seaLife"],
+  sea: ["seaState", "seaFrom", "tide", "nearSea", "seaFft", "seaLife"],
   air: ["wind", "earthGrassWind", "refraction", "mirage", "auroraLive", "aurora"],
 } as const satisfies Record<string, readonly (keyof Settings)[]>;
 

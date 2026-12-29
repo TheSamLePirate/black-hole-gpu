@@ -58,6 +58,13 @@ export default {
   "Storm swell — 6 m": "Houle de tempête — 6 m",
   "The swell on the Earth's seas. As the weather: what the wind raises, and with the real weather the swell measured there. The others: your own, whatever the weather — the wind's own waves stay on it, but for the flat calm.":
     "La houle des mers de la Terre. Selon la météo : ce que le vent lève et, avec la météo réelle, la houle prévue sur place. Les autres : la vôtre, quel que soit le temps ; les vagues du vent restent dessus, sauf par calme plat.",
+  Tide: "Marée",
+  "Real tide": "Marée réelle",
+  "No tide": "Sans marée",
+  "High water": "Pleine mer",
+  "Low water": "Basse mer",
+  "The sea's level where you are. Real: the tide of the place at the game's date, worked out from a month of the marine model's levels. High and low water: the fortnight's highest and lowest there — six metres either way at Mont-Saint-Michel, a hand's width in the Mediterranean. It bares and floods the flats, and carries the ships. Offline, or where no tide is known: the mean sea.":
+    "Le niveau de la mer là où vous êtes. Réelle : la marée du lieu à la date du jeu, tirée d'un mois de niveaux du modèle marin. Pleine et basse mer : la plus haute et la plus basse de la quinzaine sur place, six mètres de part et d'autre au Mont-Saint-Michel, une main en Méditerranée. Elle découvre et recouvre les grèves, et porte les navires. Hors ligne, ou là où aucune marée n'est connue : la mer moyenne.",
   "Swell from": "Houle venant du",
   "Where a chosen swell comes from, in degrees from the north: 270 rolls in from the west. It breaks on the shores that face it. No effect when the sea follows the weather.":
     "D'où vient la houle choisie, en degrés depuis le nord : 270 arrive de l'ouest. Elle casse sur les rivages qui lui font face. Sans effet quand la mer suit la météo.",

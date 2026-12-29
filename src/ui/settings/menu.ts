@@ -167,6 +167,7 @@ export const PLAYER_MENU: PlayerGroup[] = [
       "nearSea",
       "seaState",
       "seaFrom",
+      "tide",
       "seaFft",
       "refraction",
       "mirage",

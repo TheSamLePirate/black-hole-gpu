@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 17:22 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 19:20 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -37,7 +37,7 @@ A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vu
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Suivre un joueur au sol depuis l'orbite montre la scène tout de suite (0 ms de noir sur trois coupes, kerr-mini) ; reste un relief grossier 1 à 2 s au premier passage. Ouverts au registre : les dégâts en combat libre pendant un suivi, les interrupteurs du poste d'un autre. Pendant qu'on suit un joueur, notre appareil vole sous son pilote automatique, vu des autres et gardé du relief ; ⇧K le reprend là où il est, ⌫ coupe tout ; la salle continue d'entendre notre appareil (sa sorte, ses équipiers, sa mission) et nos bilans attendent le retour ; l'éjection, les missions et la console de Crew continuent aussi (e2e 8/8 sur kerr-mini, H145, drone posé et Ranger vus en jeu ; 0,98 ms par image en moyenne, 1,4 au pire). Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde. Ordinateur de vol : il prévient avant le départ quand le voyage dépasse la batterie, l'oxygène ou les épurateurs du vaisseau ; à bord d'un aéronef il est fermé, avec sa raison. Outils du jeu : fenêtre en français ; 34 phrases anglaises restent au cliquet.
 
-**La mer de près (29 déc., branche `feat/mer-aaa`, pas sur `main`)** — Au bord de l'eau, une vraie mer : rouleaux sur la barre, écume, sable mouillé, roches battues, fond et herbiers à travers l'eau, vue sous l'eau ; on y entre à pied jusqu'à la taille, et un rotor la blanchit. Le relief du monde entier suit maintenant le trait de côte d'OpenStreetMap et les fonds mesurés (EMODnet, NOAA) : plus de murs à Copacabana ni à Reynisfjara, le cap Nègre plonge à 25 m à 200 m du bord. Coût sur M1 Max : +4 à +11 ms par image selon la vue, davantage quand le Mac chauffe, au-dessus des 6 visés ; kerr-mini non mesuré. Restent les polders inondés par l'eau du jeu, la marée, le son. Three.js hébergé pour cette seule passe : accepté par Sam ; la fusion attend son accord ([PLAN-MER-PROCHE-AAA](docs/PLAN-MER-PROCHE-AAA.md)).
+**La mer de près (29 déc., branche `feat/mer-aaa`, pas sur `main`)** — Au bord de l'eau, une vraie mer : rouleaux sur la barre, écume, sable mouillé, roches battues, fond et herbiers à travers l'eau, vue sous l'eau ; on y entre à pied jusqu'à la taille, et un rotor la blanchit. Le relief du monde entier suit maintenant le trait de côte d'OpenStreetMap et les fonds mesurés (EMODnet, NOAA) : plus de murs à Copacabana ni à Reynisfjara, le cap Nègre plonge à 25 m à 200 m du bord. Coût sur M1 Max : +4 à +11 ms par image selon la vue, davantage quand le Mac chauffe, au-dessus des 6 visés ; kerr-mini non mesuré. Le panneau météo règle la mer : son état, d'où vient la houle, la marée, la mer de près et sa qualité. La vraie marée du lieu et de la date découvre et recouvre les grèves : ±6 m au Mont-Saint-Michel. Restent les polders inondés par l'eau du jeu, le son. Three.js hébergé pour cette seule passe : accepté par Sam ; la fusion attend son accord ([PLAN-MER-PROCHE-AAA](docs/PLAN-MER-PROCHE-AAA.md)).
 
 **Relief et croisière (29 déc.)** — En montagne, un relevé précis arrivé à côté d'une tuile encore mondiale lui est raccordé : plus de murs sur la Mer de Glace (`src/system/tile-seams.ts`) ; pire image et durée de chargement inchangées au bruit près sur kerr-mini, 5 à 33 % d'octets envoyés en plus ; M1 Max non mesuré. Vol à forte accélération : le vol, la flotte, la carte et les plans partagent la même croisière (`src/system/cruise.ts`), 371 km d'écart au lieu de 58 924 vers Saturne à deux jours par image.
 
@@ -387,6 +387,21 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-29 19:20 UTC — La marée, une pour tout le jeu (branche `feat/mer-aaa`)
+
+- Contribution à la destination : un seul niveau de la mer pour le rendu, la simulation et le contact (§7), monde vivant (§19).
+- Réalisé : `src/sea/tide.ts` tire les ondes de marée du lieu d'un mois de niveaux du modèle marin ; relief des shaders, sol de contact, navires, porte-avions et mer proche la suivent. Réglage `tide` : réelle, pleine mer, basse mer, sans. EMODnet ramené des plus basses mers au niveau moyen. Sable mouillé là où la photo aérienne montre de l'eau.
+- Preuves : `tests/tide.test.ts` 6, `shore-relief` 11, `near-sea` 16 ; e2e `near-tide` vert au Mont-Saint-Michel et à Saint-Malo, images regardées, jamais plus de 0 % de noir pendant que l'eau se refait (la sonde lit 99,7 % sur la capture du défaut signalé par Sam). 121 shaders compilés.
+- Limites : coût propre de la marée non mesuré ; aucune tâche longue de la page à Saint-Malo (trois vues de 5 s) ; estran encore bleu au-delà de 4 à 5 km ; bord de l'eau moucheté sur un estran plat ; surcote de la météo non rendue.
+- Suite : MP11, ce qui flotte.
+
+### 2026-12-29 18:10 UTC — Les réglages de la mer dans le panneau météo (branche `feat/mer-aaa`)
+
+- Contribution à la destination : une seule houle pour tous les lecteurs de la mer (§7), réglages accessibles à l'interface, à `__bh` et à TARS (§19).
+- Réalisé : `seaState` et `seaFrom` (`marine.ts pickedSea`), section « Mer » du panneau, sa remise à zéro ; une houle choisie refait l'eau sans attendre la règle des 30 s.
+- Preuves : e2e `weather-panel` 6 verts, explorateurs touchés sans échec, `check:tests` 1 232 verts. Observé à l'Almanarre : 6 m et mer plate, eau refaite en 7 à 8 s.
+- Limites : la houle choisie ne change ni le vent ni le ciel ; coût non remesuré.
 
 ### 2026-12-29 17:22 UTC — Le vrai trait de côte et les fonds mesurés, partout dans le monde (branche `feat/mer-aaa`)
 
