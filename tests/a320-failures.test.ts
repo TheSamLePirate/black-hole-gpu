@@ -282,14 +282,19 @@ test("the levers at idle brake while taxiing, the autobrake armed or not; rollin
     A.step(fcsIn({ lever: 0, ias: groundSpeed * 1.94, groundSpeed, onGround: true, airborne: false, groundSpoilers: false, ...o }));
     return A.idleBrakes;
   };
-  expect([at(8), at(40)]).toEqual([true, true]);
+  expect([at(8), at(40)]).toEqual([1, 1]);
   A.autobrake = 2;
   // (taxiing; a landing roll before its spoilers; braking by itself, then to the stop)
-  expect(at(8)).toBeTrue();
-  expect(at(60)).toBeFalse();
-  expect([at(60, { groundSpoilers: true }), A.abActive]).toEqual([false, true]);
-  expect([at(8, { groundSpoilers: true }), A.abActive]).toEqual([false, true]);
+  expect(at(8)).toBe(1);
+  expect(at(60)).toBe(0);
+  // (never taken over: brought in, not slammed on, as it comes under 40 kt)
+  const first = at(20);
+  expect(first).toBeWithin(0.001, 0.3);
+  for (let k = 0; k < 60; k++) at(18);
+  expect(at(18)).toBe(1);
+  expect([at(60, { groundSpoilers: true }), A.abActive]).toEqual([0, true]);
+  expect([at(8, { groundSpoilers: true }), A.abActive]).toEqual([0, true]);
   // (let go by the levers, idle again: taxiing)
-  at(8, { lever: 0.3 });
-  expect([A.abActive, at(8)]).toEqual([false, true]);
+  for (let k = 0; k < 60; k++) at(8, { lever: 0.3 });
+  expect([A.abActive, at(8)]).toEqual([false, 1]);
 });

@@ -24283,3 +24283,13 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   proche, jamais sur un lac. La pente réelle au lac Blanc n'est pas mesurée : cause supposée, à voir en jeu.
 - **Preuves** : [dronesim-hands](tests/dronesim-hands.test.ts), neuf essais sur le vrai contrôleur ; la pente échoue sans le correctif.
 - **Limites** : rien vu à l'image encore ; coût non mesuré.
+
+### 2026-12-29 05:05 UTC — A320 : freiner au roulage, autofrein armé (`fix/defauts-guides`)
+
+- **Contribution à la destination** (§19 : commandes) : manettes au ralenti, l'avion s'arrête au roulage, quel que soit l'autofrein (décision de Sam).
+- **Règle** : sous 40 kt, la vitesse sous laquelle l'autofrein ne s'engage plus. Engagé avant, il garde sa décélération jusqu'à l'arrêt. S'il ne s'est
+  pas engagé, le freinage du ralenti arrive en 1,5 s au lieu d'un coup.
+- **Preuves** (vrai contrôleur, sans affichage, [a320-rolling](tests/a320-rolling.test.ts)) : 8 m/s à l'arrêt en 2,6 s dans les quatre réglages ; LO à
+  1,71 m/s² jusqu'à l'arrêt ; aucun frein au décollage ; décollage interrompu à 3,7 m/s² en MAX. GRD-6 et son témoin dans l'explorateur de
+  l'A320 au sol (84 passages).
+- **Limite** : pas vu en jeu ; les phases de vol complètes de l'A320 (`a320-phases-explore`) reviennent à la CI.

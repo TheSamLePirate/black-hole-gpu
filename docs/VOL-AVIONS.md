@@ -1224,7 +1224,9 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
   sinon ils restent rentrés, et l'autofrein ne freine pas. Armer : tirer le levier d'aérofrein, la roue (Aérofreins › Armer les
   spoilers sol), la console Crew ou TARS ; l'approche automatique, le décollage facile et le niveau assisté les arment seuls. Ils tiennent
   pendant un rebond ; remettre des gaz ou désarmer les rentre ; autofrein LO 1,7, MED 3,0, MAX m/s² ;
-  manettes au ralenti sous 40 kt, l'avion freine de lui-même au roulage, **même autofrein armé** (`a320/fcs.ts` `idleBrakes`) ;
+  manettes au ralenti sous 40 kt, l'avion freine de lui-même au roulage, **même autofrein armé** (`a320/fcs.ts` `idleBrakes`). 40 kt est la vitesse
+  sous laquelle l'autofrein ne s'engage plus ; engagé avant, il garde sa décélération jusqu'à l'arrêt. S'il ne s'est pas engagé (spoilers non armés),
+  l'avion roule libre au-dessus de 40 kt, puis ce freinage arrive en 1,5 s. Sans autofrein, le ralenti freine à toute vitesse ;
   frein de parc `a320Park`.
 - **Sol** : repoussage (`a320/pushback.ts`, port d'Autopush ; touche Fin), services (escaliers, GPU, camion de
   carburant 1 000 kg/min, cales…), roulage par le réseau OSM de l'aéroport (`controller/a320taxi.ts`). ⌫ ne touche pas au

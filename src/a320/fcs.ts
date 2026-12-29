@@ -82,6 +82,8 @@ const toward = (x: number, to: number, rate: number, dt: number) => x + clamp(to
 
 /** the autobrake brakes from this ground speed on [m/s]: 40 kt */
 const AB_FROM = 20.6;
+/** the idle levers' braking brought in once the autobrake leaves it to them [s] */
+const IDLE_IN = 1.5;
 
 export class A320Fcs {
   surfaces: A320Surfaces = restSurfaces();
@@ -109,9 +111,10 @@ export class A320Fcs {
   autobrake = 0;
   abActive = false;
   brake = 0;
-  /** the wheels braked with the levers at idle, as with the autobrake off: disarmed, or armed and not braking, under its 40 kt — Sam, 29 Dec
-   *  2026: armed, it left the aircraft rolling on at idle while taxiing */
-  idleBrakes = true;
+  /** how much of the wheels' braking the levers at idle ask, 0…1: all of it with the autobrake off, at any speed; armed, none while it brakes
+   *  or may still take over — above its 40 kt —, all of it under (Sam, 29 Dec 2026: armed, the aircraft rolled on at idle while taxiing),
+   *  brought in over IDLE_IN when a roll out it did not brake comes down through that speed */
+  idleBrakes = 1;
   private abI = 0;
   decel = 0;
   private lastSpeed = Number.NaN;
@@ -140,7 +143,7 @@ export class A320Fcs {
     const H = i.powered ?? null;
     // (the autobrake works on the normal brakes only — the green's)
     if (!i.onGround || i.lever > 0.05 || this.autobrake === 0 || (H && !H.brakes.normal)) this.abActive = false;
-    this.idleBrakes = !this.abActive && (this.autobrake === 0 || i.groundSpeed <= AB_FROM);
+    this.idleBrakes = this.autobrake === 0 ? 1 : this.abActive || i.groundSpeed > AB_FROM ? 0 : Math.min(1, this.idleBrakes + dt / IDLE_IN);
     if (this.abActive) {
       const target = [0, 1.7, 3, 12][this.autobrake]!;
       const e = target - this.decel;
