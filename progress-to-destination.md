@@ -25,14 +25,14 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 23:27 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 00:05 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
 pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320 (ses spoilers sol s'arment pour de vrai), et l'École de chaque appareil ; plan terminé (L1 à L6). Une liste ouverte n’y bouge plus sous le doigt. Un défi, une mission ou une leçon se lance depuis n'importe quel appareil près de la Terre et finit avec lui ; à pied, l'altitude est au-dessus de la mer. Reste : iPad et téléphone à essayer.
 Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; le
-même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
+même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). `tars "question"` y revient : chaque requête réservée à son coût maximal dans l’heure de TARS, sans rien de sa mémoire ni la voix du pilote (OBC-7). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. la vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
@@ -24174,3 +24174,17 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   ([src/crew/press.ts](src/crew/press.ts) `SteadyList`) ; à l'École, « Quitter l'exercice » passe après les listes.
 - **Preuves** : `tests/crew-told.test.ts`, `tests/crew-press.test.ts` ; `crew-local` mesure la place de la leçon avant et après.
 - **Limites** : une panne ou un pilote qui arrive allonge encore la liste par la fin ; si elle a la place, ses lignes montent d'autant.
+
+### 2026-12-28 23:11 UTC — Ordinateur de bord : `tars "question"` revient, son coût réservé avant de partir (`feat/tars-shell-credit`)
+
+- **Contribution à la destination** (§19 expérience complète) : un programme de bord parle à TARS sans pouvoir dépasser l'heure payée par le
+  joueur (décision de Sam, 28 déc.).
+- **Réalisé** : chaque requête du tour (étapes et reprises) réserve son coût maximal avant de partir ; coupée, ou son programme tué, elle est
+  comptée à ce maximum ([src/obc/ai-credit.ts](src/obc/ai-credit.ts) `guestPurse`, [src/ai/openrouter.ts](src/ai/openrouter.ts) `Purse`).
+  4 Kio au plus par question ; refus pendant que TARS répond ; le pilote qui parle coupe le tour d'un programme ; pas de sous-agents.
+- **Trouvé en le faisant** : ce tour aurait emporté la mémoire de TARS (ce qu'il sait du joueur) vers un programme qui a le réseau, et se
+  serait présenté comme la parole du pilote. Rien de la mémoire ne part, et une seule ligne du tour y entre.
+- **Preuves** : `obc-explore` OBC-7 (1 711 états : questions, `ai`, reprises, coupures, programmes tués, heures), le contournement du 28 déc. en
+  témoin positif ; [tests/obc-credit.test.ts](tests/obc-credit.test.ts). Aucun appel payant réel : le service est joué.
+- **Limites** : pas essayé avec le vrai modèle. La réserve compte un jeton par octet : avec un modèle cher (Sonnet) et 0,05 $ par heure, une
+  question est refusée, en clair.
