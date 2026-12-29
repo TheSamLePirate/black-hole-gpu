@@ -7,8 +7,10 @@
 const N = 256;
 /** the width of the join [texels] */
 export const SEAM = 48;
-/** the mean step a side may keep, untouched: steeper than a wall's 37° over its texel, and 2 m at least */
-export const seamStep = (texelM: number) => Math.max(2, 0.75 * texelM);
+/** the mean step a side may keep, untouched [m]: 2 at least, and two texels — a level is drawn where its texel is about a pixel, so two
+ *  pixels high. (At 0.75 the far levels, z 11 … 14, joined steps under a pixel: over the mountains 80 % more pages sent while the relief
+ *  came, the median image 20 → 27 ms, kerr-mini, 29 Dec 2026) */
+export const seamStep = (texelM: number) => Math.max(2, 2 * texelM);
 /** half the window the step is averaged over along the side [texels]: its bias corrected, not the ground's detail drawn out in streaks */
 const SMOOTH = 6;
 

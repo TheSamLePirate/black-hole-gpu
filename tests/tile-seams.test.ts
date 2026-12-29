@@ -3,7 +3,7 @@ import { withGpuStubs } from "./lib/gpu-stubs";
 import { published } from "./lib/published-tiles";
 import { EarthTiles, isFine, markFine, TILE, Z0 } from "../src/system/earth-tiles";
 import { geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
-import { SEAM, seamed } from "../src/system/tile-seams";
+import { SEAM, seamed, seamSides, sideBit } from "../src/system/tile-seams";
 
 // The survey's tiles joined to those still in the global data (src/system/tile-seams.ts): the Mer de Glace, 20.6 m lower in the IGN's
 // survey than in the global data, stood in square pits walled at right angles while its tiles came (kerr-mini, 29 Dec 2026).
@@ -54,6 +54,11 @@ test("left as they are — the same array —: the same source, two that agree, 
   expect(seamed(s, () => tile(true, () => 140), 1)).toBe(s);
   expect(seamed(s, () => tile(false, () => 101), 1)).toBe(s);
   expect(seamed(s, () => null, 1)).toBe(s);
+  // (a far level's texel, 53 m: 40 m is under a pixel there; which neighbours, by the edges alone)
+  const low = (dx: number, dy: number) => (dx === 1 && dy === 0 ? tile(false, () => 140) : null);
+  expect(seamed(s, low, 53)).toBe(s);
+  expect(seamSides(s, low, 53)).toBe(0);
+  expect(seamSides(s, low, 1)).toBe(sideBit(1, 0));
   const g = tile(false, () => 100);
   expect(seamed(g, () => tile(true, () => 140), 1)).toBe(g);
 });
