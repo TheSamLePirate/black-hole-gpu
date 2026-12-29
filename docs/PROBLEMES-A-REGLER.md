@@ -398,6 +398,16 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : « ENTRY » en tête d'une carte écrite en français. Attendu : « RENTRÉE ». **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : l'ajouter aux traductions. Guide à relire : `navette`, `ranger`, `lander`.
 - À vérifier au même endroit : la carte annonce un toucher 760 m après le seuil, `docs/VOL-VAISSEAUX.md` dit 380 à 600 m. Ce même document (leçon 8 ter) place les vannes des moteurs orbitaux au plafond à gauche ; elles sont à droite, sur O8.
 
+### Secours en montagne : l'aire de départ flotte au-dessus du sol (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : exercice « L'alpiniste de la Mer de Glace », au départ, H145 posé sur l'aire ronde.
+- **Vu** : le disque de l'aire est en l'air, son ombre décollée dessous, bien visible depuis la vue Poursuite. Attendu : une aire posée sur le terrain. **Preuve** : vu sur une capture du jeu (`secours-depart`). **Cause** : non cherchée. **Piste** : la hauteur du sol lue sous l'aire avant que le relief fin soit chargé, ou un disque plat sur une pente. Guide à relire : `h145`.
+
+### Barre du haut : « Saturne » à côté de la vue, en vol au-dessus de Chamonix (relevé le 29 décembre 2026, guides)
+
+- **Où** : barre du haut, bouton de la vue : « POURSUITE · Saturne » en H145, « POURSUITE · Lune » dans d'autres vols.
+- **Vu** : le nom d'un astre sans rapport avec le vol. Attendu : la Terre, ou rien près du sol. **Preuve** : vu sur toutes les captures du H145 où la barre est visible. **Cause** : non cherchée ; supposée : la cible gardée d'une scène précédente. **Piste** : ne montrer la cible qu'en vol spatial. Guide à relire : `h145`.
+
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
 - `docs/VOL-HELICOPTERES.md` : B pour les flotteurs ; protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
