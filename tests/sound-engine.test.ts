@@ -379,12 +379,14 @@ describe("the director's alarms", () => {
     flying?: boolean;
     craft?: CraftVoice[] | null;
     air?: boolean;
+    left?: boolean;
     craftAlert?: (id: string) => { text: string };
   }
   const fly = (o: Flight = {}) => {
     page.advance(0.1);
     const info = {
       landed: !!o.landed,
+      left: !!o.left,
       sas: false,
       hold: "none",
       auto: "none",
@@ -431,6 +433,9 @@ describe("the director's alarms", () => {
       return fly(o);
     };
     expect(held({ ...high, impact: 45 }).shown).toEqual([]);
+    // (its pilot gone by the seat: the wreck's fall is nobody's to be warned of, high or low)
+    expect(held({ ...high, impact: 7, left: true }).shown).toEqual([]);
+    expect(held({ alt: 300, vVert: -90, ahead: 1.5, impact: 3, left: true }).shown).toEqual([]);
     expect(fly({ ...high, impact: 44.4 }).shown).toEqual([]);
     expect(held({ ...high, impact: 44.4 })).toMatchObject({ heard: "collision", shown: [{ text: "Impact in 44 s" }] });
     // (on its wings above 3 km the free fall is not flown: the Shuttle's steep final, 100 m/s down, silent; a dive 9 s from the ground rings)

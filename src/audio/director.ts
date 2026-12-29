@@ -53,6 +53,8 @@ export interface FlightSnapshot {
   } | null;
   /** another player's craft, followed: no alarm of ours on it */
   followed?: boolean;
+  /** its pilot has left it (controller/telemetry.ts) */
+  left?: boolean;
   /** the pilot's body (game/gstrain.ts): the load felt [g], passed out */
   body?: { felt: number; gloc: boolean } | null;
   /** the approach flown (its final), the straight flight path's seconds to the ground (game/gpws.ts) */
@@ -191,7 +193,8 @@ export class SoundDirector {
     // dive's ground within 10 s (highImpact).
     // (a craft with its own EGPWS — the A320's recordings: src/a320/sound/callouts.ts —, a drone, whose pilot reads its OSD: none)
     const followed = !!info?.followed;
-    if (o.flying && info && !info.landed && !followed && fleet.active !== "a320" && !isLocalFlyer(fleet.active)) {
+    // (nor to a pilot who has left it, under his canopy)
+    if (o.flying && info && !info.landed && !followed && !info.left && fleet.active !== "a320" && !isLocalFlyer(fleet.active)) {
       const impact = status?.next?.kind === "impact" ? status.next.inS : Number.POSITIVE_INFINITY;
       const g = gpwsOf(info as GpwsFlight, alertsOf(s.vessel, s.groundAlerts ?? "reduced"));
       if (info.path?.fate === "horizon")

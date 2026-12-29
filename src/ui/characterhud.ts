@@ -63,6 +63,8 @@ export class CharacterHud {
     touch.append(jump);
     this.root.append(touch);
   }
+  /** another player followed as a spectator (main.ts) */
+  elsewhere: () => boolean = () => false;
   update(now: number, force = false) {
     if (!force && now - this.at < 100) return;
     this.at = now;
@@ -71,7 +73,9 @@ export class CharacterHud {
       landed = !!this.c.ourLanded || this.c.landed;
     document.body.classList.toggle("on-foot", on);
     // (on a launch pad: its own card — ui/padcard.ts —; rolling: not until the door may open, character.ts disembark)
-    this.root.hidden = !(on || (this.c.piloting && landed && !this.c.pads.on && (this.c.airInfo?.()?.speed ?? 0) <= STILL));
+    // (another's craft looked at: his door, not ours to leave by)
+    this.root.hidden =
+      this.elsewhere() || !(on || (this.c.piloting && landed && !this.c.pads.on && (this.c.airInfo?.()?.speed ?? 0) <= STILL));
     if (this.root.hidden) return;
     const distance = on ? ch.accessDistance() : 0,
       near = Number.isFinite(distance) && distance <= 3;

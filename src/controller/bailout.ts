@@ -8,11 +8,11 @@ import { fleet } from "../fleet";
 import { type Ejection, ejectStep, freeFall, type Tumbling } from "../game/eject";
 import { t, tf } from "../i18n";
 import { onShip, aboard, BAILOUT, type Glide, glideStep, HATCH, startGlide, startJump } from "../shuttle/bailout";
-import { cartToGeodetic, geodeticNormal, WGS84_A, WGS84_F } from "../system/ellipsoid";
+import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { geoidN } from "../system/geoid-grid";
 import { unitsFor } from "../ui/unitsys";
 import { isOpenSea } from "./aborts";
-import { type EjectRun, fallAir } from "./eject";
+import { type EjectRun, fallAir, leftPose } from "./eject";
 
 type V3 = [number, number, number];
 
@@ -65,13 +65,8 @@ export function bailOut(c: CameraController): string | null {
   c.pilot.auto = "none";
   c.pilot.throttle = c.pilot.engineNow = 0;
   c.entryRun = null;
-  // (placed as it glides; at the sea, gone under it)
-  c.puppet = () => {
-    const n = G.end ? geodeticNormal(WGS84_A, WGS84_F, G.end) : null;
-    return n
-      ? c.netPlaceEarth([G.p[0] - n[0] * 60, G.p[1] - n[1] * 60, G.p[2] - n[2] * 60], [0, 0, 0], G.fwd, G.up)
-      : c.netPlaceEarth(G.p, G.v, G.fwd, G.up);
-  };
+  // (placed as it glides; at the sea, gone under it — controller/eject.ts)
+  c.puppet = () => leftPose(c, R);
   // (the eye off its left side, where the hatch is and where they fall)
   c.s.shipMount = "around";
   Object.assign(c.outside, { yaw: 62, pitch: 4, dist: 48 });

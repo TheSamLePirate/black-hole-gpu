@@ -73,7 +73,7 @@ Chaque case dit ce que **les autres joueurs** voient ou ce que le pilote peut fa
 
 ## 5. A7 : notre appareil tenu pendant qu'on en suit un autre
 
-**État : plan relu et accepté le 29 décembre 2026, voie 3 (l'échange). A7a et A7b faits et vérifiés ; A7c reste à faire.** La cause (§5.1) est partie seule.
+**État : plan relu et accepté le 29 décembre 2026, voie 3 (l'échange). A7a, A7b et A7c faits.** La cause (§5.1) est partie seule.
 
 **Décision de Sam (29 déc. 2026)** : quand un joueur en suit un autre, son propre appareil en vol est tenu par son pilote automatique.
 Vrai modèle de vol, visible des autres, repris là où il est arrivé, relief évité, une ligne brève avec la touche pour reprendre, ⌫ coupe
@@ -115,6 +115,7 @@ et `unfollow`, puis à chaque image juste avant `puppetStep`. `simPeer` n'est qu
 **Coût, mesuré sur kerr-mini** (29 déc. 2026, F-35, pendant l'e2e `net-held`, machine non isolée) : le pas de vol tenu prend **0,97 ms** en moyenne, 1,6 ms au
 pire, sans GPU. Pendant un suivi, la page ne vole plus l'autre appareil : son étape de vol passe de **1,49 ms** (nous aux commandes) à **1,14 ms** en tout. Sous le
 seuil de 1 ms, donc aucun allègement de plus. Le radar et les montures de vue de l'appareil tenu ne tournent pas : personne ne les voit.
+- **Repris au calme** (même jour, seul travail de la machine) : 0,96 ms en moyenne, 1,4 ms au pire ; l'étape de vol passe de 1,29 ms à 1,12 ms.
 - Le sol gardé (`setAnchors`) : 7 tuiles tenues pour les deux appareils, 144 chargements demandés pour elles en 100 s de vol à 210 m/s.
 - Rien quand on ne suit personne.
 
@@ -127,6 +128,7 @@ Un pilote automatique engagé **le reste, avec ses consignes** : c'est le même 
 | F-35, A320 | cap, altitude et vitesse du moment (`apSet`, FMGC) ; ailes remises à plat d'abord. F-35 en vol vertical : son stationnaire |
 | H145, EC130 | le stationnaire s'il volait à moins de 5 m/s, sinon cap, hauteur et vitesse |
 | Drone photo | sa place |
+| Pilote éjecté, équipage évacué | il continue de descendre, vu des autres ; la roue de la flotte ou le bilan attendent le retour |
 | Drone FPV | à plat, hauteur tenue (ALT HOLD). Il n'a pas de tenue de place : il **dérive avec le vent**, et la ligne le dit |
 | Ranger, Lander | en orbite, son orbite et son attitude ; dans l'air, le stationnaire (`hover`), ou cap et altitude en mode avion |
 | Endurance | son orbite, son anneau |
@@ -222,12 +224,14 @@ La question : quels messages de la session lisent le contrôleur de la page alor
 | `xask`, `xgive`, `xtgt`, `xplan` (carburant, cible, plan) | sur l'appareil suivi | sur le nôtre |
 | `order`, `assign`, `spi` (ordre d'un chef, cible, point désigné) | sur l'appareil suivi | sur le nôtre |
 | `sorder`, `helm-ask` (ordre à un vaisseau, passer les commandes) | exécutés sur l'appareil suivi | refusés avec la raison (HELD-8) |
-| `stel` (vaisseau dans la flotte de la salle) | arrêté | envoyé ; astre, hauteur et état restent ceux d'avant le suivi |
+| `stel` (vaisseau dans la flotte de la salle) | arrêté | envoyé, calculé sur le nôtre |
 | `l16` (pistes du radar) | celles du radar de l'autre, données pour les nôtres | rien pendant un suivi |
 | `cv` (porte-avions), pas de tir des autres | perdus au suivi ou au retour | communs aux deux |
 | « Près de lui » | décidé avec la sorte de l'appareil suivi | notre appareil rendu d'abord |
 | État gardé de la navette | pas écrit | écrit |
-| Instruments envoyés à Crew | rien n'est envoyé | **inchangé**, au registre des problèmes |
+| Instruments envoyés à Crew | rien n'est envoyé | ceux de l'appareil tenu, quatre fois par seconde, avec `held` : la console écrit « Tenu par son pilote automatique : le pilote suit un autre joueur ». Son radar ne tourne que si une console le lit |
+| Mission, défi et leçon de vaisseau (`coopst`) | leur horloge s'arrêtait | elle continue, sur l'état de l'appareil tenu |
+| Phases notées (montée, rentrée) | celles de l'appareil suivi pouvaient être prises pour les nôtres (lu dans le code) | les nôtres seules |
 | Combat libre (`cs`, `hit`) | pas de combat | **inchangé**, au registre des problèmes |
 
 ### 5.10 Découpage
@@ -236,7 +240,7 @@ La question : quels messages de la session lisent le contrôleur de la page alor
 |---|---|---|
 | **A7a** (fait) | l'échange, deux états de flotte, l'envoi à la salle, le retour, ⇧K et ⌫, la ligne ; avions et vaisseaux ; tout posé. HELD-1, 2, 4, 5, 7 | oui : l'essentiel de la demande |
 | **A7b** (fait ; navette en rentrée et près de Gargantua non essayées, drone à court de batterie non traité) | hélicoptères, drone, navette en montée et en rentrée ; relief, carburant, missile, amarrage, collision. HELD-3 | oui, après A7a. D'ici là, ces appareils gardent la tenue immobile de §5.1, et la ligne le dit |
-| **A7c** | nos écrans par `OwnLoss` (HELD-6), « pilote automatique » dans l'étiquette, TARS, documents, e2e `net-held` complet | oui |
+| **A7c** (fait) | nos écrans par `OwnLoss` (HELD-6), « pilote automatique » dans l'étiquette, TARS, documents, e2e `net-held` complet | oui |
 
 Le relief (A7b) suit A7a de près : entre les deux, un avion tenu bas vers une montagne n'aurait que l'Auto-GCAS du F-35, l'A320 rien. **A7a et A7b sont donc à publier ensemble**,
 relus séparément.

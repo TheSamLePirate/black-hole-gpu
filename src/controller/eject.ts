@@ -103,17 +103,7 @@ function eject(this: CameraController): string | null {
   this.pilot.auto = "none";
   this.pilot.throttle = this.pilot.engineNow = 0;
   const R = this.ejection;
-  const put = () => {
-    const W = R.wreck;
-    if (!W) return null;
-    // (crashed: buried under its crater — nothing of it left to draw; its smoke tells it)
-    if (W.end) {
-      const n = geodeticNormal(WGS84_A, WGS84_F, W.end);
-      return this.netPlaceEarth([W.end[0] - n[0] * 60, W.end[1] - n[1] * 60, W.end[2] - n[2] * 60], [0, 0, 0], W.fwd, W.up);
-    }
-    return this.netPlaceEarth(W.p, W.v, W.fwd, W.up);
-  };
-  this.puppet = put;
+  this.puppet = () => leftPose(this, R);
   // (the fleet's craft no longer led — their leader a wreck —: each wingman circling over the pilot at its height, 2.5 km out, as a
   // flight covers a downed pilot; said on the radio — and still flying when he lands, to be taken over from the wheel)
   const g = cartToGeodetic(WGS84_A, WGS84_F, s.p);
@@ -139,6 +129,18 @@ function eject(this: CameraController): string | null {
   this.s.shipMount = "chase";
   this.onPilotMessage?.(t("EJECT — EJECT — EJECT"));
   return null;
+}
+
+/** Where the craft left is, for the controller that shows it: falling, or crashed — buried under its crater, or gone under the sea, nothing of it
+ *  left to draw; its smoke tells it. Null: it stands where it was left. */
+export function leftPose(c: CameraController, R: EjectRun) {
+  const W = R.bail?.G ?? R.wreck;
+  if (!W) return null;
+  if (!W.end) return c.netPlaceEarth(W.p, W.v, W.fwd, W.up);
+  // (the orbiter comes to rest where it is, the wreck where it ended)
+  const at = R.bail ? W.p : W.end;
+  const n = geodeticNormal(WGS84_A, WGS84_F, W.end);
+  return c.netPlaceEarth([at[0] - n[0] * 60, at[1] - n[1] * 60, at[2] - n[2] * 60], [0, 0, 0], W.fwd, W.up);
 }
 
 /** The game's mean wind where someone falls, on the Earth's own axes [m/s]: under a canopy he drifts with it — the turbulence, the gusts are

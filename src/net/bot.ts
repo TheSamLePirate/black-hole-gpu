@@ -102,6 +102,8 @@ export interface BotOptions {
   flight?: BotFlight;
   /** the craft it flies (its samples' kind): the F-35 by default — a spacecraft for the room's docking (V8) */
   kind?: (typeof KINDS)[number];
+  /** its samples' flags (net/proto.ts): 3, on the ground and still — its circle's speed then 0 */
+  flags?: number;
 }
 
 /** Joins the room and flies; returns its client and its stop. */
@@ -122,7 +124,7 @@ export async function runBot(o: BotOptions) {
         frame: FRAME_FIXED,
         body: BODIES.indexOf("earth"),
         kind: KINDS.indexOf(o.kind ?? "f35"),
-        flags: 0,
+        flags: o.flags ?? 0,
         ...s,
         vis: { ...emptyVisual(), throttle: 0.8, mach: 0.6, alpha: 4, cl: 0.4 },
       });

@@ -222,7 +222,8 @@ voice received by the other at −8 to −12 dBFS, shown speaking, two Quindar t
   called at 10 and 3 minutes; an aircraft does not land by itself. **⇧K** takes it back where it has come to, its autopilot still on; **⌫** takes it
   back and cuts everything; any other order to it is refused, and says why. In a match or a fight you cannot begin to follow (shot down in a
   match, you can); a Shuttle gliding by hand must be given to its landing autopilot first. Your AI wingmen fly on with it and a shared mission goes
-  on; its debrief, a lesson's or a landing's report is said in a line and opens at your return.
+  on; its debrief, a lesson's or a landing's report is said in a line and opens at your return. Ejected, your pilot comes down meanwhile, the wheel to
+  take a wingman over waiting for you. A crew's console goes on showing your craft, and says its autopilot flies it. TARS follows a player, says how your craft is held and gives it back.
 - **A spectator** (the room link with `&role=spectator`, or the panel's role) follows the first pilot at once;
   **an instruments screen** (`&role=instruments`) too, in his cockpit.
 - **The kill cam**: shot down in a match by another, your crash seen, then his craft followed until you fly again.

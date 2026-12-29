@@ -24473,6 +24473,23 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : Safari, iPad, Windows et vrai téléphone pas essayés ; chaleur du titre non mesurée. Deux défauts d'image du jeu trouvés en route et
   inscrits à [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
 
+### 2026-12-29 08:20 UTC — L'appareil tenu, la fin : écrans, éjection, console de Crew, TARS (`feat/appareil-tenu-suite`, A7c, §19)
+
+- **Contribution à la destination** (§19 : passer d'un joueur à l'autre sans rien perdre du sien) : suivre un joueur ne coupe plus rien chez soi.
+- **Fait** : un pilote éjecté continue de descendre et la roue pour reprendre un équipier attend le retour ; la console de Crew montre l'appareil tenu et le
+  dit ; missions, défis et leçons de vaisseau gardent leur horloge ; TARS et `__bh.net` savent suivre, reprendre et dire comment l'appareil est tenu
+  ([netsession.ts](src/ui/netsession.ts), [heldcraft.ts](src/game/heldcraft.ts), [eject.ts](src/controller/eject.ts)).
+- **Défauts vus sur les captures, corrigés** : « PULL UP », « COLLISION COURSE » et le combat libre pour un pilote sous son parachute ; « quitter le vaisseau » sur l'appareil d'un
+  autre ; au retour, un pilote automatique annoncé pour un drone posé ; la garde du relief de l'hélicoptère comparait deux hauteurs comptées de points différents.
+- **Preuves** : `room-held-told-explore` (vrai serveur) : éjection, Endurance et Lander garés retrouvés, A320 suivi posé sans faux atterrissage, console, crête
+  devant un H145 (99 m au plus bas), TARS ; `heldcraft` : une navette en vol plané automatique depuis 13 km se pose au même endroit que sans suivi, à 10 cm près ;
+  e2e `net-held-craft` et `net-held` sur kerr-mini ([planche](docs/progress/reseau-appareils/tenu-autres-appareils.jpg)).
+- **Coût mesuré** (kerr-mini, F-35, seul travail de la machine pendant `net-held`, 29 déc.) : l'appareil tenu prend 0,96 ms par image, 1,4 ms au pire ; l'étape de vol
+  entière 1,12 ms pendant le suivi, contre 1,29 ms aux commandes. Sous le seuil de 1 ms en moyenne. Une console ouverte ajoute un calcul d'environ 1 ms quatre fois
+  par seconde (mesuré sans navigateur sur le M1 Max, machine occupée : indicatif).
+- **Limites** : la navette plus haut que le vol plané et le vol près de Gargantua ne sont pas essayés ; la batterie du drone n'est pas suivie ; en combat libre,
+  l'appareil tenu ne prend pas de dégâts ; suivre un joueur au sol depuis l'orbite donne quelques secondes d'image noire (au registre).
+
 ### 2026-12-29 06:50 UTC — Missions volées en entier, planche avant/après (`fix/missions-entieres`)
 
 - **Contribution à la destination** (§19 : l'expérience complète) : les chapitres 2 et 3, l'ISS, le sauvetage et les trois secours en hélicoptère vont du
