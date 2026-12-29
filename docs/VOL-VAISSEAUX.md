@@ -1398,8 +1398,8 @@ Détails utiles :
   angle < 2°), « FINAL ». Toute manette ou RCS amarré **désamarre**.
 - **entry** : phases `plan → wait → (trim) → burn → entry → glide` (Ranger) ou `→ land` (Lander). Désorbitation
   cherchée par un worker : 16 orbites (Ranger, périgée 45 km, portée 600 km) ou 96 (Lander, 30 km, **portée 30 km**).
-  L'ordinateur de vol, onglet ATTERRIR, lit la même portée (`src/entry.ts` `siteReach`) ; sans air, 30 km pour tous : ce que la descente au moteur
-  corrige une fois lente. Au-delà, elle se pose où elle est, et le dit.
+  L'ordinateur de vol, onglet ATTERRIR, lit la même portée (`src/entry.ts` `siteReach`) ; sans air, 45 km pour tous, ce que le
+  freinage rattrape depuis une orbite basse (volé : le Ranger ne l'a plus à 70 km, le Lander à 100). Trop loin, la descente se pose où elle est, et le dit.
   Guidage d'inclinaison toutes les **2 s de temps simulé** ; incidence 40° (Ranger) / 65° (Lander) ; plafond 2,4 g
   (Ranger) / 0,85·gMax (Lander). Passation sous Mach 2,5 (Ranger) / 1,4 (Lander). Plané vers la piste : pente raide de 12,6°
   (≤ 19°) vers un point visé ≈ 3 km avant le seuil, ressource à 90 m sur 1,5°, arrondi à 12 m, toucher 450 m après, **remise de gaz** à la hauteur de décision (2 automatiques au plus), plein gaz = TOGA.
