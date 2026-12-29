@@ -328,6 +328,13 @@ let seaBed: ((lat: number, lon: number) => number | null) | null = null;
 export const setSeaBed = (f: typeof seaBed) => {
   seaBed = f;
 };
+/** The water's height over the mean sea [m] at a place [rad], its waves with it, where the game draws them one by one (the near sea);
+ *  null elsewhere. What floats rides them. */
+let seaWave: ((lat: number, lon: number) => number | null) | null = null;
+export const setSeaWave = (f: typeof seaWave) => {
+  seaWave = f;
+};
+export const seaWaveAt = (lat: number, lon: number): number | null => seaWave?.(lat, lon) ?? null;
 /** The free camera's floor over a body's sphere [m]: a metre over its ground; under the near sea, a hand's breadth over the bed. */
 export function cameraFloor(id: string, q: Vec3): number {
   const g = groundAboveSphere(id, q);

@@ -42,6 +42,16 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Où** : Saint-Malo à basse mer ([capture](progress/mer-proche/maree-saintmalo.jpg)), une dizaine de mètres au-dessus de l'eau. **Cause** (supposée) : le micro-relief au mètre, d'un côté et de
   l'autre du niveau, quand la mer proche décide par cases de 4 m.
 
+### La nuit, les feux du rivage et des navires ne se reflètent pas dans la mer proche
+
+- **Où** : `LIFE_VIEWS=night bun run e2e near-life` (29 déc. 2026, [planche](progress/mer-proche/meteo-nuit.jpg)). **Vu** : la ville brille à l'horizon, l'eau devant elle reste noire ; seuls la
+  Lune et les phares y font un chemin. **Piste** : la passe `lighthouse glints` étendue aux feux des navires et à une somme des feux de la ville par direction.
+
+### Pluie et tempête : les montagnes lointaines restent bleues, un liseré clair court sur l'horizon
+
+- **Où** : `LIFE_VIEWS=storm,rain bun run e2e near-life` ([planche](progress/mer-proche/meteo-nuit.jpg)). **Cause** (supposée) : l'air du jeu entre l'œil et le relief est éclairé par le Soleil
+  d'un ciel sans nuages, et la mer lointaine du jeu de même. **Preuve** : une vue de chaque ; présent hors de la mer proche, non vérifié mer proche éteinte.
+
 ### Polders : les champs sous le niveau de la mer sont inondés par l'eau du jeu
 
 - **Où** : `WORLD_SPOTS=texel bun run e2e near-sea-world`, 53,04° N 4,86° E ([capture](progress/mer-proche/monde-texel-above.jpg)). **Vu** : de l'eau plate entre les maisons, jusqu'à l'horizon.

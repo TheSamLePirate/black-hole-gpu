@@ -85,5 +85,40 @@ export function shipMotion(len: number, beam: number, hs: number, t: number, see
   return { roll, pitch, heave };
 }
 
+/**
+ * A hull on the water as it stands (`water`: its height over the mean sea [m] at a place [rad]; null: not known there): the plane that
+ * lies on it under the waterline — what a long ship spans evens out, a boat goes up and down each wave. Null where the water is not known.
+ */
+export function rideWaves(
+  water: (lat: number, lon: number) => number | null,
+  lat: number,
+  lon: number,
+  heading: number,
+  len: number,
+  beam: number,
+): { roll: number; pitch: number; heave: number; level: number } | null {
+  const N = [Math.cos(heading), Math.sin(heading)] as const;
+  let sum = 0,
+    a = 0,
+    aa = 0,
+    b = 0,
+    bb = 0;
+  for (const u of [-0.42, -0.21, 0, 0.21, 0.42])
+    for (const v of [-0.35, 0.35]) {
+      const x = u * len,
+        y = v * beam;
+      const h = water(lat + (x * N[0] - y * N[1]) / 6_371_000, lon + (x * N[1] + y * N[0]) / (6_371_000 * Math.cos(lat)));
+      if (h === null) return null;
+      sum += h;
+      a += x * h;
+      aa += x * x;
+      b += y * h;
+      bb += y * y;
+    }
+  // (up at the bow +; down at starboard +)
+  const most = (s: number, m: number) => Math.min(Math.max(Math.atan(s), -m), m);
+  return { pitch: most(a / aa, 0.35), roll: -most(b / bb, 0.45), heave: 0, level: sum / 10 };
+}
+
 /** Its radar cross-section [m²]: a ship's grows with its size (a big merchant some 10⁴). */
 export const shipRcs = (len: number) => Math.max(5, 0.4 * len ** 2);

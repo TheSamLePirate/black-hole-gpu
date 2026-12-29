@@ -490,6 +490,54 @@ export function lightAt(c: Character, t: number, bearing = 0): { level: number; 
   return { level: last.level, colour: last.colour };
 }
 
+/** A lamp's rise and fall [s] (a shutter's, a filament's, an LED's driver), at most half its shortest flash or eclipse. */
+export const LAMP_RAMP_S = 0.2;
+/** A turning beam's profile across [°]: the flash's width the beam's full width at its 1/e², never narrower than a real lens's. */
+export const BEAM_SIGMA_MIN_DEG = 0.5;
+export const beamSigmaDeg = (widthDeg: number) => Math.max(widthDeg / 2 / 1.2, BEAM_SIGMA_MIN_DEG);
+
+/** The light as an eye sees it at time t [s]: `lightAt`'s, its edges rounded. A turning optic's flash rises and falls with the
+ *  profile of the beam that passes (beams.ts draws the same one: the lamp, its reflection and its beam agree); a light that does
+ *  not turn takes LAMP_RAMP_S to come on and to go out. `lightAt` keeps the notation's steps (the character, its duty). */
+export function lampAt(c: Character, t: number, bearing = 0): { level: number; colour: number } {
+  const P = c.period;
+  if (!c.timeline.length || !(P > 0)) return lightAt(c, t, bearing);
+  let ramp = LAMP_RAMP_S;
+  if (!c.rotating) for (const s of c.timeline) if (s.dur > 0) ramp = Math.min(ramp, s.dur / 2);
+  let x = (t + (c.rotating ? (bearing / 360) * P : 0)) % P;
+  if (x < 0) x += P;
+  let level = 0,
+    top = 0,
+    colour = lightAt(c, t, bearing).colour,
+    x0 = 0;
+  for (const s of c.timeline) {
+    const x1 = x0 + s.dur;
+    if (s.level > 0) {
+      let v = 0;
+      if (c.rotating) {
+        let away = Math.abs(x - (x0 + x1) / 2);
+        away = Math.min(away, P - away);
+        const u = ((away / P) * 360) / beamSigmaDeg((s.dur / P) * 360);
+        // (1e-4 of the flash taken off all along: the dark between is dark, and reached without a step — 1e-4 of a great light a few
+        // kilometres away is still a bright star)
+        v = (s.level * Math.max(Math.exp(-u * u) - 1e-4, 0)) / (1 - 1e-4);
+        level = Math.max(level, v);
+      } else {
+        // (the part of the ramp's window, centred on now, that this phase holds — the period's neighbours included)
+        for (const k of [-P, 0, P]) v += Math.max(Math.min(x1 + k, x + ramp / 2) - Math.max(x0 + k, x - ramp / 2), 0);
+        v = (v / ramp) * s.level;
+        level += v;
+      }
+      if (v > top) {
+        top = v;
+        colour = s.colour;
+      }
+    }
+    x0 = x1;
+  }
+  return { level: Math.min(level, 1), colour };
+}
+
 /** The share of the period the light shows (its duty: a rotating optic's beams' share of the turn). */
 export function dutyOf(c: Character): number {
   return c.timeline.reduce((a, s) => a + s.dur * s.level, 0) / c.period;

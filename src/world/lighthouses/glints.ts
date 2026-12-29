@@ -8,9 +8,11 @@
 // haze on both legs (e^{−σ(R + t)}). The sea: a sphere through the sea level under the eye (its local radius of curvature) met
 // analytically; the scene's depth stops the ray only where what it meets stands over the sea (land, a ship) — as the beams'.
 // A lamp in its eclipse sends nothing (its flashes reflected in step); its intensity is the one it sends the eye (the glitter path
-// lies between the two: within a few degrees of that bearing). lighthouse-glints.wgsl is its mirror; tests/lighthouses-glints.test.ts.
+// lies between the two: within a few degrees of that bearing). lighthouse-glints.wgsl is its mirror, but for the waves
+// it reads in the scene's depth near the eye (waveAt); tests/lighthouses-glints.test.ts.
 
 import { WGS84_A, WGS84_F } from "../../system/ellipsoid";
+import { BEAM_SIGMA_V } from "./beams";
 import type { Lamp } from "./lamps";
 
 type V3 = [number, number, number];
@@ -69,6 +71,9 @@ function smithLambda(mu: number, m2: number): number {
   const a = mu / Math.sqrt(m2 * Math.max(1 - mu * mu, 1e-9));
   return a >= 1.6 ? 0 : (1 - 1.259 * a + 0.396 * a * a) / (3.535 * a + 2.181 * a * a);
 }
+
+/** What a Fresnel lens sends down at an angle of sine `s` under its level sheet, of what goes level: a hundredth at the least, strayed. */
+export const sheetShare = (s: number) => Math.max(Math.exp(-0.5 * (s / BEAM_SIGMA_V) ** 2), 0.01);
 
 /** Where a ray of the eye meets the sea: its distance [m], or Infinity (over the horizon). `eye` the eye's offset from the view's
  *  origin. Written without the Earth's radius squared (f32 in the shader): c = 2R·h' + h'², b = (R + h')·(d·up) + d·eye. */
@@ -129,7 +134,7 @@ export function glintRadiance(glints: readonly Glint[], sea: GlintSea, d: V3, tm
     const vh = Math.max(dot(v, h), 0);
     const rho = 0.02 + 0.98 * (1 - vh) ** 5;
     const G = 1 / (1 + smithLambda(mv, m2) + smithLambda(ml, m2));
-    const L = (rho * (g.cd / (R * R)) * p * G * Math.exp(-sigma * (R + t))) / (4 * mv * cb2 * cb2);
+    const L = (rho * ((g.cd * sheetShare(ml)) / (R * R)) * p * G * Math.exp(-sigma * (R + t))) / (4 * mv * cb2 * cb2);
     out[0] += g.rgb[0] * L;
     out[1] += g.rgb[1] * L;
     out[2] += g.rgb[2] * L;

@@ -425,6 +425,7 @@ import {
   setGroundHere,
   setGroundRelief,
   setSeaBed,
+  setSeaWave,
 } from "./system/our-surface";
 import {
   EARTH_RM,
@@ -14365,7 +14366,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       const yaw = Math.atan2(dot3(w.fwd, south as Vec3), dot3(w.fwd, east as Vec3));
       if (w.len >= 0) {
         const g = cartToGeodetic(WGS84_A, WGS84_F, w.p);
-        bodies.push({ lat: g.lat, lon: g.lon, h: -0.045 * w.len, yaw, size: [w.len, 0.045 * w.len + 6, w.beam], feet: false });
+        bodies.push({ lat: g.lat, lon: g.lon, h: -0.045 * w.len, yaw, size: [w.len, 0.045 * w.len + 6, w.beam], feet: false, speed: w.U });
         continue;
       }
       // (−1 less its jets' share of its weight, −3 less a rotor's: seatraffic.ts ourWake; its place where it is drawn)
@@ -14433,6 +14434,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       sun: local(near.light),
       sunlight: (this.keyLight?.rgb ?? [0, 0, 0]).map((x) => x * pre) as Vec3,
       sea: { wind, swell, look: coastWater(coastKd(g.lat, g.lon)), meadow: inMediterranean(g.lat, g.lon) ? 1 : 0 },
+      weather: this.nearSeaWeather(S.hc),
       quality,
       mPerM: 1476.625 * (s.massSolar || 1),
       probe:
@@ -14447,6 +14449,17 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           : null,
       pre,
     };
+  }
+  /** the weather over the near sea, from the shaders' own figures (trace.wgsl wx; weather.ts weatherGpu) */
+  private nearSeaWeather(h: number) {
+    const f = this.paramsF,
+      w = PARAMS.wx,
+      weight = f[w]!;
+    if (!(weight > 0)) return { cover: 0, veil: 0, rain: 0 };
+    const cover = Math.max(f[w + 6]!, f[w + 10]!, f[w + 14]!) * weight,
+      // (the fog lies on the sea: from over it, its own sheet hides the water already)
+      fog = f[w + 2]! > 0 && h < f[w + 3]! - f[w + 16]! ? f[w + 2]! : 0;
+    return { cover, veil: (f[w + 1]! + fog) * weight, rain: Math.min(f[w + 21]!, 1) * weight };
   }
   private lastShipLook: [number, number] = [0, 0];
   private encodeNearSea(enc: GPUCommandEncoder, t: Target, s: Settings, motion: () => GPUTexture) {
@@ -14470,6 +14483,13 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         },
       });
       setSeaBed((lat, lon) => this.nearSea?.bedAt(lat, lon) ?? null);
+      setSeaWave((lat, lon) => {
+        const S = this.seaHere;
+        // (as far as its image goes: past it the waves are another sea's)
+        return S && Math.hypot((lat * 180) / Math.PI - S.lat, ((lon * 180) / Math.PI - S.lon) * Math.cos(lat)) * 111_200 < 650
+          ? (this.nearSea?.waveAt(lat, lon) ?? null)
+          : null;
+      });
     }
     if (view) this.nearSea.groundStamp(this.earthTiles.stamp, view.now);
     if (!this.nearSea.update(view) || !view || !this.frameSplit) return;

@@ -1476,7 +1476,7 @@ The other members tests read:
 |---|---|---|
 | `firstFrameDoneAt` | number | performance.now ms when the first GPU frame finished (0 before) |
 | `seaSurfaceOn` | boolean (read/write) | the sea's surface drawn as a displaced mesh (PLAN-MER-WEBGPU S2; default true); false: the flat sea, as before — an A/B's switch |
-| `nearSea` | NearSeaLayer \| null | the sea up close (src/sea/near-sea.ts; null until a sea was near): `on` (read/write, an A/B's switch), `state` ("drawn", or why not), `near`, `settled` (coast and bed read on the relief that is in), `covers` [m], `coast` (`toShore(x, z)`, `height(x, z)`), `groundAt(lat, lon)` [rad → m over the sea], `stats()` |
+| `nearSea` | NearSeaLayer \| null | the sea up close (src/sea/near-sea.ts; null until a sea was near): `on` (read/write, an A/B's switch), `state` ("drawn", or why not), `near`, `settled` (coast and bed read on the relief that is in), `covers` [m], `coast` (`toShore(x, z)`, `height(x, z)`), `groundAt(lat, lon)` [rad → m over the sea], `waveAt(lat, lon)` [rad → m over the mean sea, the waves with it; null where it is not drawn], `skyScale` (its sky's match to the one shown under clouds), `stats()` |
 | `earthTiles.measuredDepth(lat, lon)`, `earthTiles.dryAt(lat, lon)` | (radians) | the sea's measured depth there [m] (null: none in), and whether the map has the place dry whatever its height (null: not known) — `system/shore-relief.ts` |
 | `tide` | number | the sea's level over the mean one now [m] (src/sea/tide.ts): what the ground, the ships and the water stand on |
 | `tideOverride` | number \| null (read/write) | a tide imposed [m]; null (default): the setting `tide`'s — the place's real one, its highest or lowest water, none |

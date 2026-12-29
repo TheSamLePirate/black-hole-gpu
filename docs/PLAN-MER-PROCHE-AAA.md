@@ -49,10 +49,10 @@ la mer proche dessine. Budget visé : **+6 ms au plus** au bord de l'eau en qual
 | MP8 | Trait de côte et fonds mesurés du monde entier | fait (ci-dessous) |
 | MP9 | Réglages de la mer dans le panneau météo : état de la mer, sens de la houle, mer de près et sa qualité, vagues du large, vie en mer, remise à zéro | fait |
 | MP10 | Marée : vraie, haute, basse ou sans ; estrans découverts et recouverts | fait (ci-dessous) ; coût non mesuré |
-| MP11 | Ce qui flotte : bateaux, sillages, appareils posés sur l'eau, objets | à faire |
-| MP12 | Porte-avions dans la mer proche : flottaison, vague d'étrave, sillage | à faire |
-| MP13 | La nuit : Lune, faisceaux des phares, feux du rivage et des navires sur l'eau | à faire |
-| MP14 | La météo : vent, pluie, brume, tempête, mêmes règles que le reste du jeu | à faire |
+| MP11 | Ce qui flotte : bateaux, sillages, appareils posés sur l'eau, objets | navires et sillages faits (ci-dessous) ; hydravion et objets à la dérive : à faire |
+| MP12 | Porte-avions dans la mer proche : flottaison, vague d'étrave, sillage | fait |
+| MP13 | La nuit : Lune, faisceaux des phares, feux du rivage et des navires sur l'eau | Lune et phares faits ; feux du rivage et des navires sur l'eau : à faire |
+| MP14 | La météo : vent, pluie, brume, tempête, mêmes règles que le reste du jeu | fait ; la tempête à juger par Sam |
 
 MP10 à MP14 et les réglages : demande de Sam du 29 décembre 2026 (« en plus des marées et ce qui flotte, les phares, les bateaux, porte avions, la nuit, la meteo », « ajouter des reglages pour la mer […] peut etre dans le panneau météo »).
 
@@ -127,6 +127,19 @@ de 30. Vu à l'Almanarre : tempête de 6 m, mer plate. L'image de « tempête »
   (c'était noir pendant plusieurs secondes, vu par Sam ; l'e2e l'interdit). Là où la marée dépasse 1 m, le fond est le relief lui-même, sans plage de synthèse.
 - **EMODnet compte depuis les plus basses mers** : ses hauteurs étaient 6 à 7 m trop hautes au Mont. Ramenées au niveau moyen avec l'amplitude du lieu ; ses bancs émergent.
 - **La photo aérienne prise à marée haute** met du vert ou du bleu sur le sable découvert : du sable mouillé à la place, là où la photo est couleur d'eau.
+
+**MP11 à MP14, ce qui vit sur cette mer** (29 déc. 2026, e2e `near-life`, [navires](progress/mer-proche/navires.jpg), [temps et nuit](progress/mer-proche/meteo-nuit.jpg),
+[un éclat de phare](progress/mer-proche/phare-eclat.jpg)) :
+
+- **Un navire tient sur les vagues dessinées** : dix hauteurs d'eau sous sa coque donnent son assiette (`rideWaves`). Écart mesuré par l'e2e : 0,13 à 0,14 m en moyenne ; il
+  refuse plus de 0,35. Un chalutier était avalé par sa propre vague d'étrave : la coque pousse désormais comme une coque, pas comme une boîte.
+- **Étrave et sillage** : de l'écume dessinée par la passe finale pour les huit navires en route les plus proches (le solveur d'Overclock ne connaît que 64 m autour de l'œil).
+- **La nuit** : chemin de Lune ; les reflets des phares suivent les vagues dessinées. Saint-Mathieu ne tournait pas : le jeu choisissait son feu fixe, de même portée que son éclat ; le feu
+  tournant passe devant (19 phares au monde). La lampe et son reflet montent et redescendent avec le faisceau au lieu de s'allumer d'un coup (Sam, 29 déc.) : au plus
+  2,3 % de l'éclat d'une image à l'autre, l'e2e refuse plus de 20 %.
+- **Le temps** : la sonde de lumière du jeu ignorait les nuages de la météo, l'eau d'une tempête était éclairée par un beau temps. Elle les a maintenant ; la mer proche
+  accorde en plus son ciel à celui qui est montré, avec le dégradé d'un ciel couvert (trois fois plus clair au zénith). Pluie sur l'eau, brume entre l'œil et l'eau.
+- **Coût** : non mesuré pour ce lot.
 
 **Reste, par ordre d'intérêt** : 1. ~~l'accord de Sam sur Three.js~~ donné ; 2. le coût, à mesurer Mac froid, puis kerr-mini ; 3. ~~de vrais fonds~~
 faits ; mieux encore : Litto3D du SHOM (1 à 5 m) sur la France, préparé et servi par nous, ce qui ôterait aussi la dépendance à EMODnet ; 4. la cassure

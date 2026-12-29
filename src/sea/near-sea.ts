@@ -25,7 +25,7 @@ export interface NearSeaView {
   drawable: boolean;
   /** what moves in it: its place [rad], its foot over the mean sea [m], the way it points (from east towards south) [rad], its box
    *  along, up, across [m]; feet: it walks */
-  bodies: { lat: number; lon: number; h: number; yaw: number; size: Vec3; feet: boolean }[];
+  bodies: { lat: number; lon: number; h: number; yaw: number; size: Vec3; feet: boolean; speed?: number }[];
   /** a rotor or jets pressing on it: from the camera on the local axes [m], its span [m], the share of its weight they hold */
   press: { from: Vec3; span: number; share: number; rotor: boolean } | null;
   /** the camera's place [rad], its height over the mean sea [m], and the tide there [m] */
@@ -42,6 +42,8 @@ export interface NearSeaView {
   /** the Sun's light on a face turned to it, in the image's units (the exposure's scale in it) */
   sunlight: Vec3;
   sea: NearSeaState;
+  /** the weather over it: how much of it there is (0 … 1), its haze's and fog's extinction [1/m], its rain (0 … 1) */
+  weather?: { cover: number; veil: number; rain: number };
   quality: NearSeaQuality;
   /** metres a unit of the scene's depths */
   mPerM: number;
@@ -101,7 +103,7 @@ export function inMediterranean(lat: number, lon: number): boolean {
     a > 30.2 && a < 45.9 && o > -5.6 && o < 36.4 && !(a > 40.3 && o > 26.2) && !(a > 42.6 && o < 2.6) && !(a < 31 && o > 32.2 && o < 34)
   );
 }
-const FLOATS = 20 + 28;
+const FLOATS = 20 + 28 + 4 + 64 + 4;
 /** the ground's news is read again no sooner than this after the last [ms] */
 const AGAIN_MS = 2500;
 
@@ -125,6 +127,13 @@ export function seaChanged(a: NearSeaState, b: NearSeaState): boolean {
   return a.look.absorption.some((c, i) => Math.abs(c - b.look.absorption[i]!) > 0.25 * c);
 }
 
+/** The match of the near sea's sky to the one that is seen: `ratio` the seen one over ours, ours made `madeWith` that match; a share of the
+ *  way there (1: at once), its limits a storm's night and a sky twice the probe's. */
+export function matchSky(now: number, madeWith: number, ratio: number, share: number): number {
+  if (!(ratio > 0)) return now;
+  const to = madeWith * ratio;
+  return Math.min(Math.max(now * (to / now) ** share, 0.015), 2);
+}
 /** Another swell altogether — a half more or less of it, by more than 40 cm, or turned by 25° —: the player's choice, not the weather's
  *  drift; not waited for. */
 export function swellJumped(a: NearSeaState, b: NearSeaState): boolean {
@@ -166,6 +175,14 @@ export class NearSeaLayer {
   private beach: { out: GPUBuffer; back: GPUBuffer; busy: boolean; at: number };
   /** the beach's sand [albedo], from the game's own; null: none seen yet */
   sand: Vec3 | null = null;
+  /** weather over it: the sky's light it is given is matched to the one shown, by so much */
+  private cloudy = false;
+  private skyScale = 1;
+  /** the match its sky was last made with; null: no reading of it yet since the weather came */
+  private skyWith = 1;
+  private skyMatched = false;
+  /** the sky's light on level water [the near sea's units] */
+  private skyLight: Vec3 = [0, 0, 0];
   /** the shore's rock, as the sand */
   stone: Vec3 | null = null;
   private U = new Float32Array(FLOATS);
@@ -187,8 +204,8 @@ export class NearSeaLayer {
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
     });
     this.beach = {
-      out: device.createBuffer({ label: "near sea beach", size: 48, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC }),
-      back: device.createBuffer({ label: "near sea beach back", size: 48, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }),
+      out: device.createBuffer({ label: "near sea beach", size: 64, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC }),
+      back: device.createBuffer({ label: "near sea beach back", size: 64, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }),
       busy: false,
       at: -1e9,
     };
@@ -206,12 +223,19 @@ export class NearSeaLayer {
   private readBeach(sun: Vec3, sunlight: Vec3) {
     const b = this.beach;
     b.busy = true;
+    const skyWith = this.skyWith;
     void b.back
       .mapAsync(GPUMapMode.READ)
       .then(() => {
         const f = new Float32Array(b.back.getMappedRange().slice(0)),
           of = (k: number) => [f[k]!, f[k + 1]!, f[k + 2]!] as Vec3;
         b.back.unmap();
+        this.skyLight = of(4);
+        // (under clouds the probe has them flat, all of one grey: brought to the sky that is seen, step by step)
+        if (this.cloudy && f[14]! > 0.02 && f[13]! > 0) {
+          this.skyScale = matchSky(this.skyScale, skyWith, f[12]! / f[13]!, this.skyMatched ? 0.6 : 1);
+          this.skyMatched = true;
+        }
         if (sun[1] < 0.06) return;
         const nearer = (had: Vec3 | null, seen: Vec3) => (had ? (had.map((c, i) => c + (seen[i]! - c) * 0.35) as Vec3) : seen);
         if (f[3]! >= 0.004) this.sand = nearer(this.sand, beachAlbedo(of(0), of(4), sun[1], sunlight));
@@ -264,7 +288,8 @@ export class NearSeaLayer {
       if (!f) {
         f = { position: { x, y: 0, z }, yaw: b.yaw, size: b.size, seen: true };
         this.followed.push(f);
-        W.follow(f, { size: b.size, feet: b.feet, solid: b.feet ? 0.3 : 0.8 });
+        // (a hull is fine at its ends: a box's push threw a wall of water over a trawler's own wheelhouse — 29 Dec 2026)
+        W.follow(f, { size: b.size, feet: b.feet, solid: b.feet ? 0.3 : 0.25 });
       }
       f.seen = true;
       Object.assign(f.position, { x, y: b.h - s.coast.level + b.size[1] / 2, z });
@@ -314,6 +339,8 @@ export class NearSeaLayer {
   private pace = 0;
   /** how far the water was told to stand over its coast's level [m]; null: nothing told yet */
   private rise: number | null = null;
+  /** how hard it was told that it rains (0 … 1) */
+  private rain: number | null = null;
   /** The ground's height over the mean sea [m] about the shore: the beach once the coast is read, the bed where its water is drawn;
    *  null: elsewhere. */
   groundAt(lat: number, lon: number): number | null {
@@ -469,6 +496,7 @@ export class NearSeaLayer {
           this.coastNew = true;
           this.before = null;
           this.rise = null;
+          this.rain = null;
           // (the relief came in finer while the water was being made: made over both, its waves break where the shore no longer is)
           if (this.reads !== read) water.groundChanged();
           water.sand(this.sand ?? (coast.tidal ? FLAT_SAND : null), this.stone);
@@ -526,7 +554,13 @@ export class NearSeaLayer {
     const under = (s.water.under ?? -1) > 0;
     const A = v.probe.axes;
     this.U.set([t.width, t.height, v.mPerM, light, this.share, ...NEAR_SEA_FAR, under ? 1 : 0], 0);
-    this.U.set([...A[0], v.probe.scale * (light / v.pre), ...A[1], s.coast.tidal ? 1 : 0, ...A[2], 0], 8);
+    this.cloudy = (v.weather?.cover ?? 0) > 0;
+    if (!this.cloudy) {
+      this.skyScale = 1;
+      this.skyMatched = false;
+    }
+    const veil = v.weather?.veil ?? 0;
+    this.U.set([...A[0], (v.probe.scale * (light / v.pre)) / this.skyScale, ...A[1], s.coast.tidal ? 1 : 0, ...A[2], veil], 8);
     // (this frame's camera and the last one's: the axes over the half-view's tangents, so that a point's place in the image is two dots)
     const ty = Math.tan(v.camera.fov / 2),
       tx = (ty * t.width) / t.height,
@@ -555,6 +589,18 @@ export class NearSeaLayer {
       for (let c = 0; c < SIDE * SIDE; c++) (two[2 * c] = s.coast.signed[c]!), (two[2 * c + 1] = s.coast.rocks[c]!);
       d.queue.writeTexture({ texture: this.shore }, two, { bytesPerRow: SIDE * 8 }, [SIDE, SIDE]);
     }
+    // (white water: nearly all the light that falls on it, as a sheet of paper)
+    const lit = v.sunlight.map((c, k) => (0.75 / Math.PI) * ((c / light) * Math.max(v.sun[1], 0) + this.skyLight[k]!));
+    this.U.fill(0, 48);
+    this.U.set([Math.min(v.weather?.cover ?? 0, 1), v.weather?.rain ?? 0], 116);
+    this.U.set([...lit, s.clock % 4096], 48);
+    let n = 0;
+    for (const b of v.bodies) {
+      if (b.feet || n >= 8) continue;
+      const [bx, bz] = toLocal(s.coast.anchor, b.lat, b.lon);
+      if (Math.hypot(bx - x, bz - z) > 6 * b.size[0] + 1700) continue;
+      this.U.set([bx, bz, Math.cos(b.yaw), Math.sin(b.yaw), b.speed ?? 0, b.size[0], b.size[2], 0], 52 + 8 * n++);
+    }
     d.queue.writeBuffer(this.uni, 0, this.U);
     const group = (pipe: GPUComputePipeline, entries: [number, GPUBindingResource][]) =>
       d.createBindGroup({
@@ -573,6 +619,7 @@ export class NearSeaLayer {
     };
     // (under the water the game's probe stands in the dark: the sky as it was above)
     const fresh = v.now - this.skyAt > 1500 && (v.h - (v.tide ?? 0) > 0.6 || this.skyAt < 0);
+    if (fresh) this.skyWith = this.skyScale;
     if (fresh)
       run(
         "near sea: the sky in",
@@ -615,7 +662,7 @@ export class NearSeaLayer {
         1,
         1,
       );
-      enc.copyBufferToBuffer(this.beach.out, 0, this.beach.back, 0, 48);
+      enc.copyBufferToBuffer(this.beach.out, 0, this.beach.back, 0, 64);
     }
     split();
     if (look) this.readBeach(v.sun, v.sunlight.map((c) => c / light) as Vec3);
@@ -633,6 +680,11 @@ export class NearSeaLayer {
       if (this.rise === null || Math.abs(rise - this.rise) > 0.02) {
         s.water.rise(rise, this.rise === null ? 0 : 3);
         this.rise = rise;
+      }
+      const rain = Math.min(Math.max(v.weather?.rain ?? 0, 0), 1);
+      if (this.rain === null || Math.abs(rain - this.rain) > 0.05) {
+        s.water.rain(rain);
+        this.rain = rain;
       }
       this.move(v, s, [x, y, z], this.pace);
       s.water.render({
@@ -658,10 +710,19 @@ export class NearSeaLayer {
         [8, { buffer: t.sceneDepth }],
         [12, t.motion().createView()],
         [13, this.shore.createView()],
+        [15, this.skyTex.createView()],
       ]),
       t.width,
       t.height,
     );
+  }
+  /** The water's height over the mean sea [m] at a place [rad], its waves with it, where the near sea is drawn whole; null elsewhere. */
+  waveAt(lat: number, lon: number): number | null {
+    const s = this.sea;
+    if (!this.covers || !s) return null;
+    const [x, z] = toLocal(s.coast.anchor, lat, lon);
+    const y = s.water.level(x, z);
+    return y === null ? null : y + s.coast.level;
   }
   /** The bed's height over the mean sea [m] at a place [rad] where the near sea is drawn — how deep a camera may dive —; null elsewhere. */
   bedAt(lat: number, lon: number): number | null {

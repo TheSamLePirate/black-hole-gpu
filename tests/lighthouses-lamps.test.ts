@@ -49,6 +49,23 @@ describe("sectors", () => {
     // the eye north of the light: from seaward 180° → obscured
     expect(lightFacing(l.lights, 0)).toBeNull();
   });
+
+  test("a fixed light and a turning one of the same range (Saint-Mathieu): the turning one, a far stronger fixed one all the same", () => {
+    const both = house({
+      L: [
+        { c: "F W", r: 28 },
+        { c: "Fl W 15s", r: 28 },
+      ],
+    });
+    for (let b = 0; b < 360; b += 30) expect(lightFacing(both.lights, b)!.ch.rotating).toBe(true);
+    const aids = house({
+      L: [
+        { c: "F W", r: 25 },
+        { c: "Fl R 4s", r: 5 },
+      ],
+    });
+    expect(lightFacing(aids.lights, 0)!.ch.rotating).toBe(false);
+  });
 });
 
 describe("lamps", () => {

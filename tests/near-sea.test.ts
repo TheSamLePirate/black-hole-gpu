@@ -1,10 +1,11 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import type { NearSeaState, Vec3 } from "../src/sea/near/frame";
 import { coastAnchor, toGeodetic } from "../src/sea/near-coast";
 import {
   beachAlbedo,
   coastLevel,
   coastWater,
+  matchSky,
   inMediterranean,
   NEAR_SEA_TOP,
   NearSeaLayer,
@@ -341,4 +342,28 @@ test("the level its coast is read at: kept while the water can rise to the tide"
   expect(coastLevel(0.6, 0)).toBe(0);
   expect(coastLevel(0.7, 0)).toBe(0.5);
   for (let tide = -6; tide <= 6; tide += 0.05) expect(Math.abs(tide - coastLevel(tide, null))).toBeLessThan(0.55);
+});
+
+// (Sam's near sea under a grey sky, 29 Dec 2026: the water black in the rain, a storm's match kept after the storm)
+describe("the sky it mirrors matched to the one that is seen", () => {
+  test("a first reading goes there at once, the next ones a share of the way, and it stays where it is right", () => {
+    expect(matchSky(1, 1, 0.1, 1)).toBeCloseTo(0.1, 9);
+    expect(matchSky(0.1, 0.1, 1, 0.6)).toBeCloseTo(0.1, 9);
+    const half = matchSky(0.1, 0.1, 4, 0.6);
+    expect(half).toBeGreaterThan(0.1);
+    expect(half).toBeLessThan(0.4);
+  });
+  test("readings that come late do not make it swing: they count from the sky they saw", () => {
+    let now = 1;
+    for (let k = 0; k < 12; k++) now = matchSky(now, 1, 0.2, 0.6); // (the same old sky read twelve times)
+    expect(now).toBeCloseTo(0.2, 3);
+  });
+  test("from a storm back to a fair day; nothing without a reading; never dark for good", () => {
+    let now = 0.015;
+    for (let k = 0; k < 12; k++) now = matchSky(now, now, 1 / now, 0.6);
+    expect(now).toBeCloseTo(1, 2);
+    expect(matchSky(0.3, 0.3, 0, 1)).toBe(0.3);
+    expect(matchSky(0.3, 0.3, Number.NaN, 1)).toBe(0.3);
+    expect(matchSky(0.02, 0.02, 1e-6, 1)).toBe(0.015);
+  });
 });

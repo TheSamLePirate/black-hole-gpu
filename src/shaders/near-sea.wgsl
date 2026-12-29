@@ -9,6 +9,7 @@ struct NearSeaU {
   px: vec4f,
   // (w: 1 the tide off its mean level, its shore lies on any ground — a marsh, a road, a flat —: the game's own, no beach of ours)
   py: vec4f,
+  // (w: the haze's and the fog's extinction [1/m])
   pz: vec4f,
   // the camera's axes (right, up, ahead) on the near sea's, the first two times the half-view's tangents; w: its place
   right: vec4f,
@@ -20,6 +21,57 @@ struct NearSeaU {
   wasAhead: vec4f,
   // xy the frame's shift of a part of a pixel [px], zw the shore map's corner [m]
   jitter: vec4f,
+  // white water as lit (near sea's units), w the clock [s]; the ships under way about it: xy their middle, zw their bow's way [the near
+  // sea's x, z], then their speed [m/s], length and beam [m] (0: none)
+  white: vec4f,
+  ships: array<vec4f, 16>,
+  // x how much of the sky is overcast (0 … 1), y the rain (0 … 1)
+  cloud: vec4f,
+}
+fn grain(p: vec2f) -> f32 {
+  let i = floor(p);
+  let f = p - i;
+  let u = f * f * (3.0 - 2.0 * f);
+  let q = vec4u(vec4i(vec2i(i), vec2i(i) + 1) + 65536);
+  let h = fract(vec4f((vec4u(q.x, q.z, q.x, q.z) * 0x27d4eb2du) ^ (vec4u(q.y, q.y, q.w, q.w) * 0x165667b1u)) * vec4f(2.3283064e-10) * 977.0);
+  return mix(mix(h.x, h.y, u.x), mix(h.z, h.w, u.x), u.y);
+}
+// The white water of the ships under way at a place: the bow's, along the hull, and the lane astern (trace.wgsl seaWake's figures: the
+// game's own sea has them; the near sea's solver, 64 m about the eye, does not know of a ship farther off).
+fn shipFoam(p: vec2f, foot: f32) -> f32 {
+  var foam = 0.0;
+  for (var i = 0u; i < 8u; i++) {
+    let A = N.ships[2u * i];
+    let B = N.ships[2u * i + 1u];
+    if (B.y <= 0.0) { continue; }
+    let L = B.y;
+    let beam = B.z;
+    let rel = p - (A.xy + A.zw * (0.5 * L));
+    let x = -dot(rel, A.zw);
+    let c = dot(rel, vec2f(-A.w, A.z));
+    let y = abs(c);
+    if (x < -0.05 * L || x > 5.0 * L + 200.0 || y > 0.3 * max(x, 0.0) + 2.0 * beam + 12.0) { continue; }
+    let churn = smoothstep(1.0, 5.0, B.x) * (0.7 + 0.3 * smoothstep(15.0, 80.0, L));
+    // (a lace that stands on the water, drawn out along the course; its mean where the pixel no longer has it)
+    let q = vec2f(dot(p, A.zw), c);
+    let lace = 0.6 * grain(q * vec2f(0.24, 0.8) + N.white.w * 0.05) + 0.4 * grain(q * vec2f(0.9, 2.3) - N.white.w * 0.11);
+    let fine = smoothstep(1.6, 0.4, foot);
+    // (the waterline: a hull fine at its bow, full from a fifth of its length)
+    let hull = 0.5 * beam * smoothstep(-0.02, 0.22, x / L);
+    let along = smoothstep(-0.01, 0.02, x / L) * smoothstep(1.02, 0.9, x / L);
+    let out = 0.05 * x + 0.8 + 0.12 * B.x;
+    let bow = along * smoothstep(hull + out, hull, y) * (0.35 + 0.65 * smoothstep(0.5 * L, 0.03 * L, x));
+    // (the crest the bow throws, drawn away from the hull)
+    let arm = 0.5 * beam * 0.35 + 0.24 * x;
+    let crest = smoothstep(1.4 + 0.035 * x, 0.0, abs(y - arm)) * smoothstep(0.0, 0.05 * L, x) * smoothstep(1.1 * L, 0.2 * L, x);
+    let xs = x - 0.96 * L;
+    let xw = max(xs, 0.0);
+    let w = 0.55 * beam * sqrt(1.0 + xw / (4.0 * beam));
+    let lane = smoothstep(-2.0, 3.0, xs) * smoothstep(w, 0.4 * w, y) * exp(-xw / (3.0 * L + 80.0));
+    let much = churn * max(max(0.95 * bow, 0.55 * crest), 0.9 * lane);
+    foam = max(foam, mix(0.7 * much, smoothstep(0.98 - 0.85 * much, 1.2 - 0.6 * much, lace), fine) * smoothstep(0.0, 0.08, much));
+  }
+  return clamp(foam, 0.0, 1.0);
 }
 fn way(p: vec2f) -> vec3f {
   let q = p / N.size.xy * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
@@ -79,6 +131,24 @@ fn sceneIn(@builtin(global_invocation_id) g: vec3u) {
   textureStore(sceneOut, g.xy, vec4f(clamp(c, vec3f(0.0), vec3f(6.0e4)), far));
 }
 
+@group(0) @binding(15) var sky: texture_2d<f32>;
+// the sky as the near sea has it (skyIn), towards a direction of its axes
+fn skySeen(d: vec3f) -> vec3f {
+  let size = vec2f(textureDimensions(sky));
+  let uv = vec2f(atan2(d.z, d.x) / 6.28318530718 + 0.5, asin(clamp(normalize(d).y, -1.0, 1.0)) / 3.14159265359 + 0.5);
+  // (between its texels, 3° wide: read whole they stood as upright bands in the fog; it closes on itself round the horizon)
+  let q = uv * size - 0.5;
+  let i = vec2i(floor(q));
+  let f = q - floor(q);
+  let W = i32(size.x);
+  let x0 = (i.x + W) % W;
+  let x1 = (i.x + 1 + W) % W;
+  let y0 = clamp(i.y, 0, i32(size.y) - 1);
+  let y1 = clamp(i.y + 1, 0, i32(size.y) - 1);
+  let low = mix(textureLoad(sky, vec2i(x0, y0), 0).rgb, textureLoad(sky, vec2i(x1, y0), 0).rgb, f.x);
+  let high = mix(textureLoad(sky, vec2i(x0, y1), 0).rgb, textureLoad(sky, vec2i(x1, y1), 0).rgb, f.x);
+  return mix(low, high, f.y);
+}
 @group(0) @binding(5) var near: texture_2d<f32>;
 @group(0) @binding(6) var was: texture_2d<f32>;
 @group(0) @binding(7) var imgOut: texture_storage_2d<rgba16float, write>;
@@ -103,9 +173,27 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
     let left = a.w < 0.0 && all(a.rgb == vec3f(0.0));
     k *= select(max(smoothstep(STRAND.x, STRAND.y, s.x), s.y), 1.0, left);
   }
+  var seen = b.rgb;
+  if (N.ships[1].y > 0.0 && b.w > 0.0 && b.w < 1500.0 && !under && (a.w < 0.0 || b.w < a.w * 0.998 - 0.02)) {
+    let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
+    let foot = b.w * length(N.up.xyz) * 2.0 / N.size.y;
+    seen = mix(seen, N.white.rgb, 0.92 * shipFoam(vec2f(N.right.w, N.ahead.w) + b.w * w.xz, foot));
+  }
+  // (the haze and the fog between: the horizon's own light, the way it is looked at)
+  // (its water's alone: the scene's own pixels, clouds among them, have the game's air already)
+  if (N.pz.w > 0.0 && b.w > 0.0 && !under && (a.w < 0.0 || b.w < a.w * 0.998 - 0.02)) {
+    let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
+    // (the probe's texels are few and noisy: nine of them along the horizon, the middle ones the most)
+    var hz = vec3f(0.0);
+    for (var q = -4; q <= 4; q++) {
+      let t = 0.25 * f32(q);
+      hz += (5.0 - abs(f32(q))) / 25.0 * skySeen(vec3f(w.x * cos(t) - w.z * sin(t), 0.06, w.x * sin(t) + w.z * cos(t)));
+    }
+    seen = mix(hz, seen, exp(-N.pz.w * b.w));
+  }
   let bad = any((bitcast<vec4u>(b) & vec4u(0x7f800000u)) == vec4u(0x7f800000u));
   if (bad) { k = 0.0; }
-  textureStore(imgOut, g.xy, vec4f(min(mix(a.rgb, b.rgb, k) * N.size.w, vec3f(6.0e4)), 1.0));
+  textureStore(imgOut, g.xy, vec4f(min(mix(a.rgb, seen, k) * N.size.w, vec3f(6.0e4)), 1.0));
   // The water moves: its pixels taken whole, some of a frame before under them where that place was (post.wgsl meshMotion: z a moving
   // surface's, w its share of this frame — craftAlpha), or the histories would draw its foam out into smears.
   let water = k > 0.02 && (a.w < 0.0 || under || b.w < a.w * 0.998 - 0.02);
@@ -124,19 +212,28 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
 
 // What the near sea's own sand goes by: the game's beach beside the shore, as lit — its mean colour, the share of the samples that were
 // beach —, the sky's light on level ground (both in the near sea's units), and the rocks' colour above the water, as the first.
-@group(0) @binding(14) var<storage, read_write> beach: array<vec4f, 3>;
-@group(0) @binding(15) var sky: texture_2d<f32>;
+@group(0) @binding(14) var<storage, read_write> beach: array<vec4f, 4>;
 @compute @workgroup_size(1)
 fn beachIn() {
   let W = u32(N.size.x);
   let size = vec2u(N.size.xy);
   var sum = vec4f(0.0);
   var cliff = vec4f(0.0);
+  var clouds = vec4f(0.0);
   for (var j = 0u; j < 40u; j++) {
     for (var i = 0u; i < 64u; i++) {
       let p = (vec2u(2u * i + 1u, 2u * j + 1u) * size) / vec2u(128u, 80u);
       let n = p.y * W + p.x;
       let d = depthIn[n] * N.size.z;
+      // (the sky as the game shows it, its clouds' own volume, and as the probe has it the same way)
+      let up = way(vec2f(p) + 0.5);
+      // (a low ceiling is a few hundred metres off: what stands 150 m over the sea, and not near, is the sky;
+      // the rain writes its drops' own depth over it, so under it every pixel up there that is no ground counts. The higher, the more:
+      // the light on the water comes from overhead, and a ceiling's rim is far darker)
+      if (up.y > 0.1 && (N.cloud.y > 0.0 || !(d > 0.0) || d > 700.0 || (d > 250.0 && N.up.w + d * up.y > 150.0)) && marks[n].x < 1.0e29) {
+        let shown = dot(min(textureLoad(img, p, 0).rgb / N.size.w, vec3f(8.0)), vec3f(0.2126, 0.7152, 0.0722));
+        clouds += vec4f(vec2f(shown, dot(skySeen(up), vec3f(0.2126, 0.7152, 0.0722))) * up.y * up.y, 1.0, 0.0);
+      }
       if (!(d > 0.5) || d > 160.0 || marks[n].x > 3.5e30 || depthIn[n] < marks[n].y * 0.999) { continue; }
       let w = way(vec2f(p) + 0.5);
       let y = N.up.w + d * w.y;
@@ -155,6 +252,8 @@ fn beachIn() {
   }
   beach[0] = vec4f(sum.rgb / max(sum.w, 1.0), sum.w / 2560.0);
   beach[1] = vec4f(E, 1.0);
+  beach[3] = clouds / max(clouds.z, 1.0);
+  beach[3].z = clouds.z / 2560.0;
   beach[2] = vec4f(cliff.rgb / max(cliff.w, 1.0), cliff.w / 2560.0);
 }
 
@@ -175,6 +274,8 @@ fn skyIn(@builtin(global_invocation_id) g: vec3u) {
   let c = vec3f(dot(d, N.px.xyz), dot(d, N.py.xyz), dot(d, N.pz.xyz));
   let u = atan2(c.x, c.z) / 6.28318530718 + 0.5;
   let v = acos(clamp(c.y, -1.0, 1.0)) / 3.14159265359;
-  let L = textureSampleLevel(probe, probeSamp, vec2f(u, v), 0.0).rgb / N.px.w;
+  // (the probe has the clouds flat and of one grey: an overcast sky is thrice as bright overhead as along the horizon — CIE's (1 + 2 sin h) / 3,
+  // 1 at the 10° where the sky that is seen is compared; without it the water, lit by the ceiling, was black under a grey sky)
+  let L = textureSampleLevel(probe, probeSamp, vec2f(u, v), 0.0).rgb / N.px.w * mix(1.0, (1.0 + 2.0 * max(d.y, 0.0)) / 1.35, N.cloud.x);
   textureStore(skyOut, g.xy, vec4f(clamp(L, vec3f(0.0), vec3f(400.0)), 1.0));
 }

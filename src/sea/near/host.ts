@@ -51,6 +51,10 @@ export interface NearSea {
   groundChanged(box?: [number, number, number, number]): void;
   /** the sea stands so far over the level its ground counts from [m, −1 … 1], within so many seconds */
   rise(metres: number, over: number): void;
+  /** how high its water stands at a place now [m over the ground's level]; null: none there */
+  level(x: number, z: number): number | null;
+  /** how hard it rains on it (0 … 1) */
+  rain(share: number): void;
   readonly under: number | null;
   /** its bed read whole on the ground as it is now */
   readonly settled: boolean;
@@ -341,6 +345,10 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     },
     rise(metres, over) {
       water.change({ "sea.level": metres }, over ? { over } : {});
+    },
+    level: (x, z) => water.at(x, z)?.level ?? null,
+    rain(share) {
+      water.change({ rain: share }, { over: 2 });
     },
     get under() {
       return water.below.depth;

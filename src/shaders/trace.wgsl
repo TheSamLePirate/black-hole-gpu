@@ -17497,9 +17497,23 @@ fn cloudsFallback(ro: vec3f, rd: vec3f, tEnd: f32, Ls: vec3f, E: vec3f) -> Earth
     let sk = skySeen(q, Ls);
     let amb = max(0.7 * skyFlatFactor(q, hm, E, mu0, sk), nightFloor(sk, mu0) * CLOUD_NIGHT_FLOOR);
     let top = 0.85 / PI * (E * Ts * wrap + E * amb);
-    cs = cloudsAdd(cs, EarthClouds(a, select(top, top * 0.35, below), t, t));
+    cs = cloudsAdd(cs, EarthClouds(a, select(top, top * CLOUD_UNDER, below), t, t));
   }
   return cs;
+}
+// a flat layer's light from under it, of its top's
+const CLOUD_UNDER = 0.35;
+// The share of the day's light that comes through the weather's layers over the camera (weather.ts weatherGpu's light: the same).
+fn wxLightUnder() -> f32 {
+  let h = airHeight(nearCam());
+  var v = 1.0;
+  for (var i = 0u; i < 3u; i++) {
+    let L = P.wx[1u + i];
+    if (L.z <= 0.0) { continue; }
+    let c = L.z * P.wx[0].x * clamp((L.y - h) / max(L.y - L.x, 1.0), 0.0, 1.0);
+    v *= 1.0 - c * (1.0 - 1.0 / (1.0 + 0.1125 * L.w));
+  }
+  return max(v, 0.05);
 }
 fn liteFinish(idx: u32, centre: vec2f, pos: vec2f, G: vec3f, rd: vec3f, tH: f32, tM: f32, Ls: vec3f, E: vec3f, k: u32, blend: bool, water: bool) {
   let flags = P.frame.z;
@@ -20383,6 +20397,14 @@ fn env(@builtin(global_invocation_id) gid: vec3u) {
     let g1 = normalize(cross(rd, select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), abs(rd.z) > 0.9)));
     let e = earthLook(kn, nearCam(), rd, select(t, t * mn, t > 0.0), normalize(squashed(toBody(lt.dir), abn)), lt.e, g1, cross(rd, g1), 0.0, PI / f32(ENV_H), h.w, false);
     col = select(col * e.T + e.col, e.col, t > 0.0);
+    // (the weather's layers, flat — their volume is the camera's alone (earthClouds, volume) —: without them a storm's craft and sea were
+    // lit by a fair day's blue, 29 Dec 2026)
+    if (HAS_WX && isEarth(kn) && P.wx[0].x > 0.0 && t <= 0.0) {
+      WX_W = P.wx[0].x;
+      WX_Q = normalize(nearCam());
+      let cs = cloudsFallback(nearCam(), rd, -1.0, normalize(squashed(toBody(lt.dir), abn)), lt.e);
+      col = mix(col, cs.cl * (wxLightUnder() / CLOUD_UNDER), cs.alpha);
+    }
   } else if (solid && t > 0.0) {
     BODYW = mat3x3f(P.near1.xyz, P.near2.xyz, P.near3.xyz);
     let nc = normalize(look * t - P.near0.xyz);
