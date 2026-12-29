@@ -240,14 +240,14 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 ### De l'anglais dans l'interface française (relevé le 29 décembre 2026, guides)
 
 - **Où** : Interface française.
-- **Vu** : « IN FLIGHT », « IN ORBIT » (pause, Continuer), « rpm », « shuttle », « Warp managed by the hub… », « 7,178 km ». Attendu : du français.
+- **Vu** : « IN FLIGHT », « IN ORBIT » (pause, Continuer), « rpm », « shuttle », « Warp managed by the hub… », « 7,178 km » ; TARS hors ligne : « 1.5 kilomètres au-dessus de Terre. IN FLIGHT. » (`src/game/tars.ts:241`). Attendu : du français.
 - **Preuve** : vu sur une capture du jeu. **Piste** : les traductions de `src/game/orbit.ts:238` existent déjà ; ajouter les autres, et la virgule française. Guide à relire : `commun`, `endurance`.
 
-### Atlas : des grues dans la couche des phares (relevé le 29 décembre 2026, guides)
+### Atlas : des grues mêlées aux phares, aux noms bruts d'OpenStreetMap (relevé le 29 décembre 2026, guides)
 
-- **Où** : Atlas, couche Phares.
-- **Vu** : Des grues (« Tower crane · node/… »). Attendu : des phares.
-- **Preuve** : vu sur une capture du jeu. **Piste** : filtrer la couche sur les phares, écarter les noms bruts d'OpenStreetMap. Guide à relire : `commun`.
+- **Où** : Atlas ; couche d'exemple « Cranes of the World », allumée par défaut (`src/gis/samples.ts:46`, `defaultOn: true`).
+- **Vu** : des grues (« Tower crane · node/… ») parmi les phares ; elles restent même quand Phares est éteint. Attendu : rien que ce que le joueur a demandé, avec des noms lisibles.
+- **Preuve** : vu sur une capture du jeu. **Piste** : éteindre cette couche par défaut, ou lui donner sa case et des noms en français (corrigé le 29 décembre : l'entrée accusait d'abord la couche des phares). Guide à relire : `commun`.
 
 ### « Secours en montagne » n'est jamais affiché au titre (relevé le 29 décembre 2026, guides)
 
