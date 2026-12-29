@@ -361,6 +361,18 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : un paquet de pixels rouges, blancs et bleus sous la coque, et des points rouges le long de ses arêtes. Attendu : une ombre unie.
 - **Preuve** : vu sur une capture du jeu (`a-pied`, guide Lander). **Cause** : non cherchée ; supposée : un reflet de l'image à l'écran qui prend les couleurs de la combinaison. **Piste** : la même vue sans l'astronaute, puis sans les reflets.
 
+### Ordinateur de vol et plan de mission : des noms et des phrases en anglais (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : onglet MISSION (`src/controller/plan.ts:651` et suivantes, `solarBody(…).name`) ; fenêtre Plan de mission (`src/system/our-plan.ts:994` et `:1432`).
+- **Vu** : « Depuis : Earth », « Lunes de Earth », « Vers Moon », « Saturn » ; « Moon in the orbit's plane in 11.4 d · 3.14 km/s burn… (aim rough — corrections will refine it) » ; étapes « depart », « mcc », « capture » sur la carte. Attendu : du français, comme les lignes du tableau (« Départ », « Capture · Lune »).
+- **Preuve** : vu sur des captures du jeu et lu dans le code. **Piste** : le nom traduit des astres, déjà utilisé ailleurs ; une note faite de morceaux traduits. Guide à relire : `ranger`.
+
+### Plan vers la Lune : un point bas annoncé à 154 403 km (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : Ranger en orbite terrestre basse, ordinateur de vol, MISSION, vers la Lune, orbite demandée à 100 km ; `src/system/our-plan.ts:1432`.
+- **Vu** : le plan dit « Moon periapsis 154,403 km », « aim rough — corrections will refine it », et la correction prévue vaut 0,0 m/s. Attendu : un point bas proche des 100 km demandés, ou un refus.
+- **Preuve** : vu sur une capture du jeu ; le plan n'a pas été volé, il est donc possible qu'une correction en route le rattrape. **Piste** : voler ce plan une fois ; sinon refuser un plan dont la visée n'a pas convergé, ou proposer la date suivante. Guide à relire : `ranger`.
+
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
 - `docs/VOL-HELICOPTERES.md` : B pour les flotteurs ; protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
