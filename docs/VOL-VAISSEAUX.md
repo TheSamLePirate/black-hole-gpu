@@ -1228,8 +1228,8 @@ Pas du repère home (`motion.ts` `stepOf`) : vide `0,025·tDyn` ; air `0,01·tDy
 avec aérodynamique ≤ `0,05/aAir` ; **train à moins de 12 m du sol : 4 ms**. Budget de sous-pas par image :
 `round(400 × clamp(dt·60, 1, 6))` ; épuisé, l'horloge du vaisseau prend du retard et la scène la suit.
 
-La carte et les plans (`predictOurs`, `src/system/our-predict.ts`) prennent le même schéma, pas `0,02·tDyn`, plus court en passant vite près
-d'un astre (`2,5·r/v`). Au-delà de 0,05 jour par pas, le trajet se calcule autour du Soleil : le repère home suit Saturne, que ses lunes
+La carte et les plans (`predictOurs`, `src/system/our-predict.ts`) prennent le même schéma, pas `0,02·tDyn`. Pour tous, le pas est plus court
+en passant vite près d'un astre (`2,5·r/v`), et au-delà de 0,05 jour par pas le trajet se calcule autour du Soleil (`src/system/cruise.ts`) : le repère home suit Saturne, que ses lunes
 secouent (Titan : 1,3 m/s), et des pas de plusieurs jours liraient cette secousse au hasard.
 
 Rails : moteur coupé, orbite stable (liée, périgée > 1,01 R + haut de l'air, apogée < 0,25 SOI), image > 2 % de

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { symmetricStep, YOSHIDA } from "../src/system/our-predict";
+import { symmetricStep, YOSHIDA } from "../src/system/cruise";
 
 // The coast's integrator (phase 2, audit P6): Yoshida's composition at a step a fraction of the fall
 // time. Chosen at the step's start alone the steps break the symplecticity — a transfer orbit's energy

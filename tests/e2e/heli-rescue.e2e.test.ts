@@ -152,6 +152,8 @@ describe.skipIf(!E2E)("the H145's rescues", () => {
       await until("trouvée", "s.task.person !== 'waiting'");
       await shot(`${id}-3-faisceau`, "around", o.yaw, 24, 40);
     } else await shot(`${id}-2-fumigene`, "around", o.yaw, 12, 70);
+    // (the survey's tiles joined to the global data's while they come: no square pit on the glacier — tile-seams.ts)
+    console.log(`   raccords : ${await app.js<string>("JSON.stringify(__bh.renderer.earthTiles.seamStats)")}`);
     await say(`__bh.heli.go({ lat: ${P.person[0]}, lon: ${P.person[1]}, name: "PERSON", hover: 15 })`);
     await until("stationnaire", "s.task.dist < 5 && (!s.go || s.go.phase === 'hover')", 2);
     await shot(`${id}-4-dessus`, "around", o.yaw, 8, 34);

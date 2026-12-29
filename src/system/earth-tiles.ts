@@ -68,6 +68,7 @@ import type { DelightStats } from "./ortho-delight";
 import { STREET_CELL_Z } from "./street-level";
 import { StreetLevelBook, SURVEYS_KEPT } from "./street-level-book";
 import { type DecodeReply, type DecodeRequest, decodeTile, ORTHO_FIT, pixels as decodePixels } from "./tile-decode";
+import { seamed } from "./tile-seams";
 import { loadTrace } from "../load/trace";
 import { LOAD_STATE, type LoadLevel } from "../scanner/load-map";
 export { EOX_FIT, eoxColour, ORTHO_FIT, orthoColour } from "./tile-decode";
@@ -245,6 +246,8 @@ export function markFine(h: Float32Array, fine: boolean) {
   for (let i = 0; i < u.length; i++) u[i] = fine ? u[i]! | 1 : u[i]! & ~1;
 }
 export const isFine = (h: number) => ((BITS[0] = h), (BITS_U[0]! & 1) === 1);
+/** a tile with a survey's heights in it (two corners and its middle looked at) */
+const surveyed = (h: Float32Array) => isFine(h[0]!) || isFine(h[TILE * TILE - 1]!) || isFine(h[(TILE / 2) * (TILE + 1)]!);
 /** a tile's heights the survey's alone — the others' (the global data's, filling its holes) NaN: what an overground stands on */
 export const surveyOnly = (h: Float32Array) => h.map((v) => (isFine(v) ? v : Number.NaN));
 
@@ -499,6 +502,8 @@ interface Level {
    *  its generation (12 bits, bumped at each write of the slot) */
   pubKey: (string | null)[];
   pubData: (Float32Array | null)[];
+  /** the same page's own heights: pubData, but for a tile joined to its neighbours (tile-seams.ts) */
+  pubOwn: (Float32Array | null)[];
   pubGen: Uint16Array;
 }
 
@@ -2036,6 +2041,7 @@ export class EarthTiles {
         stale: false,
         pubKey: new Array(n * n).fill(null),
         pubData: new Array(n * n).fill(null),
+        pubOwn: new Array(n * n).fill(null),
         pubGen: new Uint16Array(n * n),
       });
     }
@@ -2129,6 +2135,7 @@ export class EarthTiles {
       L.imgKey = new Array(L.span * L.span).fill("");
       L.pubKey = new Array(L.span * L.span).fill(null);
       L.pubData = new Array(L.span * L.span).fill(null);
+      L.pubOwn = new Array(L.span * L.span).fill(null);
       L.pubGen = new Uint16Array(L.span * L.span);
     }
     // (J2-1: the pages waiting and the mips gathered were for the textures just replaced)
@@ -3261,8 +3268,68 @@ export class EarthTiles {
     }
     return n;
   }
+  /** the slots drawn joined to a neighbour still in the global data (tile-seams.ts), and the tiles joined, drawn again since the start */
+  private seams = new Set<string>();
+  readonly seamStats = { joined: 0, again: 0 };
+  /** a tile's heights as drawn: a survey's beside the global data's joined to it — no wall where the two disagree */
+  private joined(L: Level, s: number, x: number, y: number, h: Float32Array): Float32Array {
+    const slot = `${L.z}/${s}`;
+    this.seams.delete(slot);
+    // (the packed texture's page, its imagery not held: it could not be drawn again once its neighbours are in — left as it is)
+    if (!surveyed(h) || (!this.filtered && !L.col[s])) return h;
+    const n = this.ownAt(L);
+    const d = seamed(h, (dx, dy) => n(x + dx, y + dy), this.texelAt(L, y));
+    if (d !== h) {
+      this.seams.add(slot);
+      this.seamStats.joined++;
+    }
+    return d;
+  }
+  /** a level's texel at a row of tiles [m] */
+  private texelAt(L: Level, y: number): number {
+    return (TAU * R) / (L.n * TILE) / Math.cosh(Math.PI * (1 - (2 * (y + 0.5)) / L.n));
+  }
+  /** the heights published in a level's window, tile by tile, their own — not as joined (null: none there) */
+  private ownAt(L: Level) {
+    return (x: number, y: number): Float32Array | null => {
+      if (!inside(L.want, x, y)) return null;
+      const s = this.slotOf(L, x, y);
+      return L.pubKey[s] === this.keyOf(L, x, y) ? (L.pubOwn[s] ?? null) : null;
+    };
+  }
+  /** a tile's own heights new: its neighbours joined to what it was, or to be joined to what it is, drawn again (publish, in its turn) */
+  private joinAround(L: Level, x: number, y: number) {
+    const at = this.ownAt(L);
+    const now = performance.now();
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const [nx, ny] = [x + dx, y + dy];
+        const h = at(nx, ny);
+        if (!h || !surveyed(h)) continue;
+        const s = this.slotOf(L, nx, ny);
+        if (!this.seams.has(`${L.z}/${s}`) && seamed(h, (ax, ay) => at(nx + ax, ny + ay), this.texelAt(L, ny)) === h) continue;
+        // (newer heights waiting for their turn: joined then; without its imagery held, the packed texture's page is left as it is)
+        const k = this.keyOf(L, nx, ny);
+        const col = L.col[s] ?? null;
+        if (L.data[s] !== h || L.key[s] !== k || (!this.filtered && !col)) continue;
+        this.seamStats.again++;
+        const bytes = (this.filtered ? 1 : 2) * TILE * TILE * 4;
+        this.pages.queue(
+          `${L.z}/${s}`,
+          L.z,
+          nx,
+          ny,
+          "heights",
+          bytes,
+          () => this.timed(() => this.writeHeights(L, s, nx, ny, k, h, col)),
+          now,
+        );
+      }
+  }
   /** J2-1: a page's heights written to the GPU (publish), the slot's page now that tile's */
-  private writeHeights(L: Level, s: number, x: number, y: number, k: string, h: Float32Array, col: Uint32Array | null) {
+  private writeHeights(L: Level, s: number, x: number, y: number, k: string, own: Float32Array, col: Uint32Array | null) {
+    const h = this.joined(L, s, x, y, own);
     // (the same tile's heights again, drawn already — the IGN's over the Terrarium's, the far silhouettes' overground on its
     // ground —: logged, the relief cache's rings over it baked again; only the rectangle's changes were, the cache kept the
     // first heights — a city's SRTM, its blocks' tops — until a window moved)
@@ -3303,6 +3370,10 @@ export class EarthTiles {
     this.pubWrote(texels.byteLength);
     L.pubKey[s] = k;
     L.pubData[s] = h;
+    if (L.pubOwn[s] !== own) {
+      L.pubOwn[s] = own;
+      this.joinAround(L, x, y);
+    }
     L.pubGen[s] = (L.pubGen[s]! + 1) & 0xfff;
     if (this.pubProbe) this.pubNow.tiles++;
   }
