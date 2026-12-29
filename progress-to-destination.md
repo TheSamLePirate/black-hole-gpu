@@ -65,6 +65,10 @@ qui dérive au vent, flammes qui éclairent la fumée, le pas et la mer, de jour
 les anneaux de vapeur à Mach 1, les nuages éclairés par les flammes. **Un moteur perdu ne perd plus la navette** : retour à Kennedy avec demi-tour moteurs
 allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul tour de la Terre pour rentrer à White Sands, ou orbite basse, au choix du guidage ou de l'équipage ; ce retour se vole aussi à la main, sur l'anneau, jusqu'à la piste. **Deux non plus** : elle plane vers une piste de la côte, ou ses sept occupants sautent en parachute. Ses écrans suivent chaque phase, du compte à l'arrêt. **Elle fait tout en un choix** (roue › Tout automatique) : en orbite, à l'ISS, Hubble, retour sur une piste. **Elle s'amarre à l'ISS** : le tour complet sous la station, le contact à 3 cm/s, en automatique, à la main ou filmé. **Son bras prend Hubble** et le pose dans la soute, en automatique ou à la main. Sa mécanique s'entend, sa rentrée rougeoie au nez et aux bords d'attaque. **Elle s'apprend en cinq leçons et se joue en cinq missions. Elle part de Kennedy, s'amarre à l'ISS et rentre se poser, en un seul vol.** Vue de dehors, elle ne coûte pas plus que l'A320. Plus aucun fichier GPL v3. Plan : [navette puis hélicoptères](docs/PLAN-NAVETTE-HELICOPTERES.md).
 
+**[Les cartes AAA](docs/PLAN-CARTES-AAA.md) (30 déc., branche `feat/cartes-aaa`, mode speed)** — la carte du vol est peinte par le jeu : relief, mers, routes, noms toujours droits, trois fonds, le relief
+dangereux en rouge. En grand : plan, objectifs, recherche, tout lieu cliquable, profil du terrain ; elle suit l'appareil au parking, en vol et en orbite, et se relie au globe par le zoom. La scène
+cachée derrière la carte ne coûte presque plus rien. L'ordinateur de bord a ses instruments (orbite dessinée, cadran de phase, jauge de Δv). Pas encore dans `main` ; M1 Max, tactile et manette non vérifiés.
+
 **« SOHO — Trente et un ans face au Soleil », le film (29 déc.)** — le documentaire de la sonde, raconté en français : 15 min 19 en 63 plans, et une version courte de 3 min 56, en HDR10 et en
 SDR. Le jeu filme la sonde, son lancement et la Terre ; le Soleil, les éruptions et les comètes sont les images de SOHO. Un film HDR10 se tourne presque trois fois plus vite qu'avant, et le
 lancement de SOHO s'entend enfin quand on le filme. Mode d'emploi : [VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §15.
@@ -389,6 +393,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-29 23:23 UTC — Les cartes du vol et l'ordinateur de bord, première version AAA (§19, §18)
+
+- Contribution à la destination : expérience complète (§19), données préparées avant l'image (worker), une carte commune à la place d'une image assombrie.
+- Réalisé (branche `feat/cartes-aaa`, plan [PLAN-CARTES-AAA](docs/PLAN-CARTES-AAA.md), lots C1 à C4 et première version de C8) : moteur `src/ui/chart/` (vue, peinture, chargement,
+  worker `chart-worker.js`) ; `src/ui/jetmap.ts` refait dessus ; globe et planisphère zoomés et reliés à la carte ; scène 3D ramenée à 4 images/s sous la carte en grand ;
+  instruments de l'ordinateur de vol `src/ui/fc/instruments.ts` ; TARS `mapBase`, `mapRange`, `mapLat`, `mapLon`, `mapFollow` ; banc `scripts/map-bench/`. Aucune passe ni pipeline GPU ajoutés.
+- Preuves : unitaires `chart` 11/11 et `fc-instruments` 4/4, `check:tests` 697/697 ; e2e sans fenêtre sur le Mac mini : `cartes` 4/4, `jetmap` 5/5, `jetmap-approach` 3/3, avant C8. Mesuré : 60,3 images/s
+  de la page sous la carte en grand (3 s), 4,7 ms en médiane par tracé. C8 n'est vu que sur le banc, avec une orbite inventée.
+- Limites : pas d'A/B ; M1 Max, iPad, tactile, manette, hors-ligne, `ui-explore` et `ui-walk` non vérifiés ; hors-ligne, la carte n'a que les tuiles déjà vues.
+- Suite : jugement de Sam sur C8, puis ses réponses aux questions du plan (§6).
 
 ### 2026-12-29 19:30 UTC — Le film de SOHO, et des films HDR10 presque trois fois plus rapides (§19)
 

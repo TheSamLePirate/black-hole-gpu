@@ -10,7 +10,7 @@ spheres of influence — `paint.ts`, drawn there or on the canvas alike); a Canv
 warp included) and handed over in pixels with their view depth. Without WebGPU, or if its pipelines are
 refused, the canvas draws everything itself (`src/ui/map3d/`: `camera.ts` the eased orbit camera, `scene.ts` what each universe holds,
 `map3d.ts` the drawing, gestures and bar). The flight HUD's map panel (`src/ui/flighthud.ts`) puts
-it under three tabs — **3D**, **Globe**, **Planisphere** (see *The ground track* below). The Earth's flat maps — the
+it with three other views — **3D**, **Globe**, **Planisphere** (see *The ground track* below), **Tactical** (see *The flight's chart*). The Earth's flat maps — the
 flight plan, the mission map and the mission editor — are at the end (*The Earth's flat maps*).
 
 ## Wormhole crossings
@@ -47,8 +47,11 @@ at the end of the Dneg region respects a warp value manually changed by the pilo
 
 ## Full screen
 
-**M** opens the map over the whole screen; the flight HUD's instruments are hidden but for the top bar.
-The flight computer on the left, its analysis on the right (each folds to a tab), a compact **strip**
+**M** opens the map over the whole screen; the flight HUD's instruments are hidden but for the top bar, and the scene behind it is
+drawn four times a second only (the flight goes on). The **Tablet** button shows or puts away the onboard computer — at first shown aboard a
+spacecraft, put away aboard an aircraft or a helicopter. On the left the tablet: a rail of its pages, the flight computer's programs one line each (its sign,
+its lamp; one open at a time), figures set on a graduated tape; on the right the analysis: the orbit drawn in its plane (a low orbit's heights enlarged, the
+factor written on the planet), the target's phase on a dial, the Δv gauge, the plan. A compact **strip**
 along the bottom — the orbit's state, altitude, speed, periapsis and apoapsis (r in M about Gargantua),
 the hub's actions (HOLD POS, CIRC, APPROACH, LAND, TAKE OFF, ENTRY: the flight computer's own operations).
 The map frames itself in the free middle (its bar, its timeline, its footer there; nothing over anything,
@@ -200,6 +203,36 @@ Cost: ~1 ms a frame on the main thread (the orbits cached and re-sampled a few a
 on the GPU, four draw calls (the stars, the bodies' depth, the bodies, the lines — a few thousand
 segments) and a fifth for the marks. Full screen at 1600×900 holds 60 frames a second (16.7 ms median and
 95th percentile, Earth or the whole system in view).
+
+Both zoom and are dragged (the wheel, a pinch, the rail's buttons; a double click: the ship again). Zoomed to their end over the Earth,
+the flight's chart opens at that place; the chart zoomed out to its end gives the globe back.
+
+## The flight's chart
+
+The **Tactical** view (`src/ui/jetmap.ts`, its ground `src/ui/chart/` — [PLAN-CARTES-AAA](PLAN-CARTES-AAA.md)): over the Earth, flying, rolling,
+parked or in orbit (up to 3 000 km). The ground is painted by the game from OpenStreetMap's vector tiles (OpenFreeMap) and Terrarium's
+heights: relief, seas by depth, towns, roads, airports; its names always upright. Three grounds: **Night**, **Relief**, **Satellite**.
+
+| | |
+|---|---|
+| Wheel, pinch, + and − | closer, farther (continuous) |
+| Drag | looks elsewhere; the round button calls the map back to the craft |
+| Needle | heading up or north up |
+| AUTO (the panel) | the range follows the speed; the wheel takes it back |
+| Click a track, an airfield, an approach | its card and its actions |
+| Click a place (full screen), right-click or hold (anywhere) | its height, bearing, distance and time; **Fly to**, **Add to the plan** |
+| Drag a point of the plan (full screen) | moves it |
+| Layers | the ground; terrain warning, names, airfields, civil traffic, trails, range rings |
+| Profile | the terrain ahead under the craft's way; an approach's profile when one is chosen |
+
+The terrain warning lights in red the ground that reaches the craft's height, in amber the ground up to 300 m under it; near the ground that
+margin shrinks to 0.6 of the height, so a flat field stays dark on the way to its runway. Heights are over the sea on both sides. It is an aid
+of the game, not a certified ground proximity system.
+
+Full screen, the plan and the mission's objectives stand at the left, a search at the top (an airport's code, a navigation aid, a place,
+coordinates), the flight's figures and what lies under the pointer at the foot. What matters off the map — the next point, the selected or
+locked track, the craft — is an arrow at its edge with its distance. In orbit: the ground track ahead, the plan's, the landing sites, the
+station and the fleet's craft. TARS: `interface` with `mapTab: "tac"`, `mapBase`, `mapRange`, `mapLat` and `mapLon`, `mapFollow`.
 
 ## The Earth's flat maps
 

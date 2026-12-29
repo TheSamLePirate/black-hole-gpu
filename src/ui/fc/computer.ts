@@ -25,7 +25,7 @@ import {
   type OpResult,
   type Porkchop,
 } from "../../fc/ops";
-import { elements, len, nodesAgainst, timeTo, type Elements, type V3 } from "../../fc/kepler";
+import { elements, len, nodesAgainst, propagate, timeTo, type Elements, type V3 } from "../../fc/kepler";
 import { type Site, siteName } from "../../game/sites";
 import type { KerrOrbit } from "../../fc/kerr-ops";
 import { alignOverSite, firstReachable, sitePasses, type Pass, type SiteTrack } from "../../fc/land-ops";
@@ -35,10 +35,11 @@ import { isProbe, PROBES } from "../../system/probes";
 import { BODY_NAMES } from "../../targeting";
 import { G0 } from "../../units";
 import { store } from "../../util/storage";
-import { numLocale, t, tf } from "../../i18n";
+import { numLocale, t, tf, tr } from "../../i18n";
 import { el as h } from "../kit";
 import { dur, km, ms, part, rM, transferAt } from "./format";
 import { VESSEL_IDS } from "../../vessels";
+import { drawOrbit, drawPhase, GLYPH, type Glyph } from "./instruments";
 
 /** What the computer needs from the flight (controls.ts). */
 export interface FcHost {
@@ -113,9 +114,18 @@ export interface FcHost {
   say(t: string): void;
 }
 
+const AUTO_GLYPH: Record<string, Glyph> = {
+  hover: "hold",
+  circularize: "circ",
+  approach: "target",
+  land: "land",
+  takeoff: "launch",
+  entry: "land",
+};
+
 export type Tab = "orbit" | "target" | "land" | "mission";
 const D = 180 / Math.PI;
-/** A number field with its unit and steppers (⇧ ×10, ⌥ ×0.1). */
+/** A figure set as on an instrument: its steppers (⇧ ×10, ⌥ ×0.1), typed, or its tape drawn along. */
 function numField(
   label: string,
   value: number,
@@ -124,20 +134,26 @@ function numField(
   onChange: (v: number) => void,
   o: { min?: number; max?: number; digits?: number; clamped?: (asked: number, kept: number) => string } = {},
 ) {
-  const w = h("label", "fc-num");
+  const w = h("div", "fc-num");
   const l = h("span", "fc-num-l", label);
   const inp = h("input");
   inp.type = "number";
   inp.step = String(step);
+  inp.setAttribute("aria-label", unit ? `${label} [${unit}]` : label);
   inp.value = value.toFixed(o.digits ?? 0);
   const u = h("span", "fc-num-u", unit);
+  const tape = h("div", "fc-tape");
   // (a value brought into the field's range: said under it, not silently — `clamped` words it)
   const warn = h("span", "fc-num-warn fc-warnc");
-  const set = (v: number) => {
+  /** px of tape a step */
+  const PX = 7;
+  const roll = () => tape.style.setProperty("--x", `${(-(Number(inp.value) / step) * PX) % (PX * 10)}px`);
+  const set = (v: number, tell = true) => {
     const c = Math.min(Math.max(v, o.min ?? -Infinity), o.max ?? Infinity);
     inp.value = c.toFixed(o.digits ?? 0);
     warn.textContent = o.clamped && Number.isFinite(v) && c !== v ? o.clamped(v, c) : "";
-    onChange(c);
+    roll();
+    if (tell) onChange(c);
   };
   const bump = (k: number) => (e: MouseEvent) => set(Number(inp.value) + k * step * (e.shiftKey ? 10 : e.altKey ? 0.1 : 1));
   const minus = h("button", "fc-step", "−");
@@ -146,9 +162,34 @@ function numField(
   plus.onclick = bump(1);
   inp.onchange = () => set(Number(inp.value));
   inp.onkeydown = (e) => e.stopPropagation();
-  w.append(l, minus, inp, plus, u);
+  // (the tape drawn along: the value follows the hand, told once it is let go)
+  let from: { x: number; v: number } | null = null;
+  tape.addEventListener("pointerdown", (e) => {
+    tape.setPointerCapture(e.pointerId);
+    from = { x: e.clientX, v: Number(inp.value) };
+  });
+  tape.addEventListener("pointermove", (e) => {
+    if (from) set(from.v - ((e.clientX - from.x) / PX) * step, false);
+  });
+  const done = () => {
+    if (from) set(Number(inp.value));
+    from = null;
+  };
+  tape.addEventListener("pointerup", done);
+  tape.addEventListener("pointercancel", done);
+  roll();
+  const val = h("span", "fc-num-v");
+  val.append(inp, u);
+  w.append(l, minus, val, plus, tape);
   if (o.clamped) w.append(warn);
-  return { el: w, get: () => Number(inp.value), set: (v: number) => (inp.value = v.toFixed(o.digits ?? 0)) };
+  return {
+    el: w,
+    get: () => Number(inp.value),
+    set: (v: number) => {
+      inp.value = v.toFixed(o.digits ?? 0);
+      roll();
+    },
+  };
 }
 
 export class FlightComputer {
@@ -203,7 +244,7 @@ export class FlightComputer {
     this.ops.append(head, tb, this.body, this.result);
     // the analysis
     const sec = (title: string, id: string) => {
-      const s = h("div", "fc-sec");
+      const s = h("div", `fc-sec fc-sec-${id}`);
       s.append(h("div", "fc-sec-t", title));
       const b = h("div", "fc-sec-b");
       s.append(b);
@@ -214,7 +255,7 @@ export class FlightComputer {
       h("div", "fc-info-head", t("ANALYSIS")),
       sec(t("ORBIT"), "orbit"),
       sec(t("TARGET"), "target"),
-      sec(t("Δv BUDGET"), "budget"),
+      sec(tr({ fr: "Budget Δv", en: "Δv budget" }), "budget"),
       sec("PLAN", "plan"),
     );
     this.root.append(this.ops, this.info);
@@ -268,7 +309,12 @@ export class FlightComputer {
   }
 
   /** The autopilots' rows' buttons, kept up to date (engaged, why not) a few times a second. */
-  private autoBtns: { a: "hover" | "circularize" | "approach" | "land" | "takeoff" | "entry"; b: HTMLButtonElement; verb: string }[] = [];
+  private autoBtns: {
+    a: "hover" | "circularize" | "approach" | "land" | "takeoff" | "entry";
+    b: HTMLButtonElement;
+    verb: string;
+    row: HTMLElement;
+  }[] = [];
 
   /**
    * An autopilot's row — the same as the hub's button: ENGAGE (the hub's lit button the same), its
@@ -282,12 +328,6 @@ export class FlightComputer {
     go?: () => string | null,
     verb = t("ENGAGE"),
   ) {
-    const r = h("div", "fc-op fc-auto");
-    const head = h("div", "fc-op-t", title);
-    head.append(h("span", "fc-hub", "HUB"));
-    const p = h("div", "fc-op-h", help);
-    const f = h("div", "fc-op-f");
-    f.append(...fields);
     const b = h("button", "fc-go", verb);
     b.onclick = () => {
       const st = this.host.autoState(a);
@@ -298,15 +338,54 @@ export class FlightComputer {
       const e = go ? go() : this.host.engage(a);
       if (e) this.host.say(e);
     };
-    r.append(head, p, f, b);
-    this.body.append(r);
-    this.autoBtns.push({ a, b, verb });
+    const r = this.program(title, help, fields, b, AUTO_GLYPH[a] ?? "hold");
+    r.classList.add("fc-auto");
+    this.autoBtns.push({ a, b, verb, row: r });
   }
 
+  /**
+   * A program of the computer: a line — its sign, its name, its lamp — that opens on what it does, its settings, its key. One open at a
+   * time: the whole list stays in view.
+   */
+  private program(title: string, help: string, fields: HTMLElement[], key: HTMLElement, glyph: Glyph) {
+    const r = h("div", "fc-op");
+    const head = h("button", "fc-op-t");
+    const sign = h("i", "fc-op-g");
+    sign.innerHTML = GLYPH[glyph];
+    head.append(h("span", "", title), sign, h("b", "fc-lamp"));
+    const inner = h("div", "fc-op-b");
+    const f = h("div", "fc-op-f");
+    f.append(...fields);
+    inner.append(h("div", "fc-op-h", help), f, key);
+    const show = (on: boolean) => {
+      r.classList.toggle("open", on);
+      head.setAttribute("aria-expanded", String(on));
+    };
+    head.onclick = () => {
+      const on = !r.classList.contains("open");
+      for (const x of this.body.querySelectorAll(".fc-op.open")) {
+        x.classList.remove("open");
+        x.querySelector(".fc-op-t")?.setAttribute("aria-expanded", "false");
+      }
+      show(on);
+      this.opened[this.tab] = on ? title : "";
+      if (on) r.scrollIntoView({ block: "nearest" });
+    };
+    r.append(head, inner);
+    this.body.append(r);
+    const was = this.opened[this.tab];
+    show(was === undefined ? !this.body.querySelector(".fc-op.open") : was === title);
+    return r;
+  }
+  /** the program left open in each tab */
+  private opened: Partial<Record<Tab, string>> = {};
+
   private syncAutos() {
-    for (const { a, b, verb } of this.autoBtns) {
+    for (const { a, b, verb, row } of this.autoBtns) {
       if (!b.isConnected) continue;
       const st = this.host.autoState(a);
+      row.classList.toggle("lit", st.on);
+      row.classList.toggle("cannot", !st.on && !!st.why);
       const txt = st.on ? t("ENGAGED — DISENGAGE") : verb;
       if (b.textContent !== txt) b.textContent = txt;
       b.classList.toggle("fc-on", st.on);
@@ -318,13 +397,9 @@ export class FlightComputer {
   }
 
   /** An operation's row: its title, help, fields, and the button that plans it. */
-  private op(title: string, help: string, fields: HTMLElement[], plan: () => OpResult | string | null, verb = t("PLAN")) {
-    const r = h("div", "fc-op");
-    const head = h("div", "fc-op-t", title);
-    const p = h("div", "fc-op-h", help);
-    const f = h("div", "fc-op-f");
-    f.append(...fields);
+  private op(title: string, help: string, fields: HTMLElement[], plan: () => OpResult | string | null, verb = t("PLAN"), glyph?: Glyph) {
     const b = h("button", "fc-go", verb);
+    const r = this.program(title, help, fields, b, glyph ?? (this.tab === "mission" ? "mission" : this.tab === "land" ? "land" : "target"));
     b.onclick = () => {
       // (the result under its operation, in view)
       r.after(this.result);
@@ -333,8 +408,6 @@ export class FlightComputer {
       else if (res) this.preview(res);
       this.result.scrollIntoView({ block: "nearest", behavior: "smooth" });
     };
-    r.append(head, p, f, b);
-    this.body.append(r);
   }
 
   private ctxOrSay(): { ctx: FcContext; R: number } | null {
@@ -401,12 +474,21 @@ export class FlightComputer {
         const x = this.ctxOrSay();
         return x && circularize(x.ctx, where);
       },
+      undefined,
+      "circ",
     );
     const ap = numField(t("Apoapsis"), el ? alt(el.ra === Infinity ? el.rp * 2 : el.ra) : 400, "km", 10, () => {}, { min: 0 });
-    this.op(t("Apoapsis"), t("A burn at the periapsis (or now) raises or lowers the far side"), [ap.el], () => {
-      const x = this.ctxOrSay();
-      return x && setApoapsis(x.ctx, x.R + ap.get() * 1e3, "pe");
-    });
+    this.op(
+      t("Apoapsis"),
+      t("A burn at the periapsis (or now) raises or lowers the far side"),
+      [ap.el],
+      () => {
+        const x = this.ctxOrSay();
+        return x && setApoapsis(x.ctx, x.R + ap.get() * 1e3, "pe");
+      },
+      undefined,
+      "ap",
+    );
     const pe = numField(t("Periapsis"), el ? alt(el.rp) : 200, "km", 10, () => {}, { min: -100 });
     this.op(
       t("Periapsis"),
@@ -416,17 +498,33 @@ export class FlightComputer {
         const x = this.ctxOrSay();
         return x && setPeriapsis(x.ctx, x.R + pe.get() * 1e3, "ap");
       },
+      undefined,
+      "pe",
     );
     const ho = numField(t("Altitude"), el ? alt(el.a) * 2 : 1000, "km", 50, () => {}, { min: 0 });
-    this.op(t("Hohmann transfer"), t("Two burns to a circular orbit: from one apsis, circularize at the other"), [ho.el], () => {
-      const x = this.ctxOrSay();
-      return x && hohmann(x.ctx, x.R + ho.get() * 1e3);
-    });
+    this.op(
+      t("Hohmann transfer"),
+      t("Two burns to a circular orbit: from one apsis, circularize at the other"),
+      [ho.el],
+      () => {
+        const x = this.ctxOrSay();
+        return x && hohmann(x.ctx, x.R + ho.get() * 1e3);
+      },
+      undefined,
+      "hohmann",
+    );
     const inc = numField(t("Inclination"), el ? el.i * D : 0, "°", 1, () => {}, { min: 0, max: 180, digits: 1 });
-    this.op(t("Inclination"), t("The plane turned at the cheaper node (the farther, slower one)"), [inc.el], () => {
-      const x = this.ctxOrSay();
-      return x && setInclination(x.ctx, inc.get() / D);
-    });
+    this.op(
+      t("Inclination"),
+      t("The plane turned at the cheaper node (the farther, slower one)"),
+      [inc.el],
+      () => {
+        const x = this.ctxOrSay();
+        return x && setInclination(x.ctx, inc.get() / D);
+      },
+      undefined,
+      "inc",
+    );
     const rs = numField(t("Period ×"), 1.333, "", 0.25, () => {}, { min: 0.2, max: 20, digits: 3 });
     this.op(
       t("Resonant orbit"),
@@ -436,6 +534,8 @@ export class FlightComputer {
         const x = this.ctxOrSay();
         return x && resonant(x.ctx, rs.get());
       },
+      undefined,
+      "res",
     );
   }
 
@@ -1161,35 +1261,46 @@ export class FlightComputer {
       const el = elements(x.mu, x.r, x.v, x.pole);
       const R = x.R;
       const nd = nodesAgainst(el, x.pole ?? [0, 0, 1]);
-      const rows: [string, string][] = [
-        [t("Apoapsis"), `${km(el.ra - R)} · T− ${dur(el.e < 1 ? timeTo(el, Math.PI) : Infinity)}`],
-        [t("Periapsis"), `${km(el.rp - R)} · T− ${dur(timeTo(el, 0))}`],
-        [t("Altitude"), km(len(x.r) - R)],
-        [t("Speed"), ms(len(x.v))],
-        [t("Period"), dur(el.T)],
+      const tT = x.target ? elements(x.mu, x.target.r, x.target.v, x.pole) : null;
+      const P = this.host.plan();
+      const O = this.instrument(E.orbit!, "orbit");
+      drawOrbit(O.cv, O.w, 214, {
+        el,
+        r: x.r,
+        v: x.v,
+        R,
+        name: c.bodyName,
+        target: x.target && tT ? { name: c.targetName ?? "", r: x.target.r, el: tT } : null,
+        burns: (P?.burns ?? []).filter((q) => q.t > 0 && q.t < 5 * el.T).map((q) => propagate(x.mu, x.r, x.v, q.t).r),
+        km,
+      });
+      O.set("ap", km(el.ra - R), `T− ${dur(el.e < 1 ? timeTo(el, Math.PI) : Infinity)}`);
+      O.set("pe", km(el.rp - R), `T− ${dur(timeTo(el, 0))}`);
+      O.set("alt", km(len(x.r) - R));
+      O.set("spd", ms(len(x.v)));
+      O.set("T", dur(el.T));
+      O.set("i", `${(el.i * D).toFixed(2)}°`);
+      O.more([
         ["a · e", `${km(el.a)} · ${el.e.toFixed(5)}`],
-        [t("Inclination"), `${(el.i * D).toFixed(3)}°`],
         [t("Node · periapsis"), `${(el.raan * D).toFixed(2)}° · ${(el.argp * D).toFixed(2)}°`],
         [t("True anomaly"), `${(el.nu * D).toFixed(2)}°`],
         [t("Equator AN · DN"), nd ? `T− ${dur(timeTo(el, nd.an))} · ${dur(timeTo(el, nd.dn))}` : "—"],
-      ];
-      E.orbit!.innerHTML = rows.map(([a, b]) => `<div class="fc-kv"><span>${a}</span><b>${b}</b></div>`).join("");
+      ]);
       const rel = x.target ? relation(x) : null;
-      E.target!.innerHTML = rel
-        ? [
-            [t("Target"), c.targetName ?? ""],
-            [t("Distance"), km(rel.distance)],
-            [t("Relative speed"), ms(rel.vRel)],
-            [t("Rel. inclination"), `${(rel.relInc * D).toFixed(3)}°`],
-            [t("To AN · DN"), `${dur(rel.toAN)} · ${dur(rel.toDN)}`],
-            [t("Phase angle"), tf("{0}° (Hohmann: {1}°)", (rel.phase * D).toFixed(1), (rel.phaseWant * D).toFixed(1))],
-            [t("Window"), `T− ${dur(rel.window)}`],
-            [t("Synodic period"), dur(rel.synodic)],
-            [t("Closest approach"), tf("{0} in {1}", km(rel.ca.dist), dur(rel.ca.t))],
-          ]
-            .map(([a, b]) => `<div class="fc-kv"><span>${a}</span><b>${b}</b></div>`)
-            .join("")
-        : `<div class="fc-empty">${c.targetName ? tf("{0}: not about {1}", c.targetName, c.bodyName) : t("No target")}</div>`;
+      if (rel) {
+        const G = this.instrument(E.target!, "target");
+        drawPhase(G.cv, 92, rel.phase, rel.phaseWant);
+        G.set("name", c.targetName ?? "", km(rel.distance));
+        G.set("win", `T− ${dur(rel.window)}`);
+        G.set("ca", km(rel.ca.dist), `T− ${dur(rel.ca.t)}`);
+        G.more([
+          [t("Relative speed"), ms(rel.vRel)],
+          [t("Rel. inclination"), `${(rel.relInc * D).toFixed(3)}°`],
+          [t("To AN · DN"), `${dur(rel.toAN)} · ${dur(rel.toDN)}`],
+          [t("Phase angle"), tf("{0}° (Hohmann: {1}°)", (rel.phase * D).toFixed(1), (rel.phaseWant * D).toFixed(1))],
+          [t("Synodic period"), dur(rel.synodic)],
+        ]);
+      } else this.plain(E.target!, c.targetName ? tf("{0}: not about {1}", c.targetName, c.bodyName) : t("No target"));
     } else if (k && this.host.kerrInfo()) {
       // about the hole: the orbit as its geodesic has it
       const I = this.host.kerrInfo()!;
@@ -1209,17 +1320,92 @@ export class FlightComputer {
         ["ISCO · horizon", `${isco(o.prograde ? Math.abs(I.a) : -Math.abs(I.a)).toFixed(2)} M · ${horizon(I.a).toFixed(2)} M`],
         [t("Fate"), o.fate === "horizon" ? t("into the horizon") : o.fate === "escape" ? t("an escape") : t("bound")],
       ];
+      this.dropInstruments();
       E.orbit!.innerHTML = rows.map(([a, b]) => `<div class="fc-kv"><span>${a}</span><b>${b}</b></div>`).join("");
       E.target!.innerHTML = `<div class="fc-empty">${k.target && k.target !== "hole" ? tf("Target: {0}", BODY_NAMES[k.target as keyof typeof BODY_NAMES] ?? k.target) : t("No target")}</div>`;
     } else {
+      this.dropInstruments();
       E.orbit!.innerHTML = `<div class="fc-empty">${k ? tf("About Gargantua: r = {0} M (the map's apsides)", k.r.toFixed(2)) : t("Far from any body")}</div>`;
       E.target!.innerHTML = "";
     }
     const B = this.host.budget();
     const P = this.host.plan();
     const need = P ? P.burns.reduce((a, b) => a + len(b.dv), 0) : 0;
-    E.budget!.innerHTML = `<div class="fc-budget"><i><b style="width:${Number.isFinite(B.dv) ? Math.min(100, (need / Math.max(B.dv, 1e-9)) * 100) : 0}%" class="${need > B.dv ? "hot" : ""}"></b></i><span>${Number.isFinite(B.dv) ? tf("{0} left", ms(B.dv)) : t("no gauge")} · ${tf("plan {0}", ms(need))} · ${(B.accel / G0).toFixed(2)} g</span></div>`;
+    const share = Number.isFinite(B.dv) ? Math.min(100, (need / Math.max(B.dv, 1e-9)) * 100) : 0;
+    E.budget!.innerHTML =
+      `<div class="fc-fuel${need > B.dv ? " hot" : ""}${Number.isFinite(B.dv) ? "" : " none"}"><i style="width:${share.toFixed(1)}%"></i></div>` +
+      `<div class="fc-fuelr"><b>${Number.isFinite(B.dv) ? tf("{0} left", ms(B.dv)) : t("no gauge")}</b><span>${tf("plan {0}", ms(need))}</span><span>${(B.accel / G0).toFixed(2)} g</span></div>`;
     this.drawPlan(P);
+  }
+
+  /** The instruments of the analysis' two first parts: made once, their figures written in place. */
+  private gauges = new Map<
+    string,
+    { cv: HTMLCanvasElement; w: number; set: (k: string, v: string, sub?: string) => void; more: (rows: [string, string][]) => void }
+  >();
+  private dropInstruments() {
+    this.gauges.clear();
+  }
+  private plain(at: HTMLElement, said: string) {
+    this.gauges.delete("target");
+    if (at.textContent !== said) at.replaceChildren(h("div", "fc-empty", said));
+  }
+  private instrument(at: HTMLElement, id: "orbit" | "target") {
+    const had = this.gauges.get(id);
+    if (had) {
+      had.w = at.clientWidth || had.w;
+      return had;
+    }
+    const cv = h("canvas", `fc-inst fc-inst-${id}`);
+    const cells = new Map<string, [HTMLElement, HTMLElement]>();
+    const cell = (k: string, label: string, cls = "") => {
+      const e = h("div", `fc-cell ${cls}`);
+      const v = h("b"),
+        sub = h("small");
+      e.append(h("span", "", label), v, sub);
+      cells.set(k, [v, sub]);
+      return e;
+    };
+    const rows = h("div", "fc-kvs");
+    const more = h("details", "fc-more") as HTMLDetailsElement;
+    more.append(h("summary", "", tr({ fr: "Détails", en: "Details" })), rows);
+    more.open = store.get(`kerr.fc-more.${id}`) === "1";
+    more.ontoggle = () => store.set(`kerr.fc-more.${id}`, more.open ? "1" : "0");
+    if (id === "orbit") {
+      const big = h("div", "fc-big");
+      big.append(cell("ap", t("Apoapsis")), cell("pe", t("Periapsis")));
+      const small = h("div", "fc-cells");
+      small.append(cell("alt", t("Altitude")), cell("spd", t("Speed")), cell("T", t("Period")), cell("i", t("Inclination")));
+      at.replaceChildren(cv, big, small, more);
+    } else {
+      const row = h("div", "fc-tgtrow"),
+        side = h("div", "fc-tgtside");
+      side.append(cell("name", t("Target"), "fc-tname"), cell("win", t("Window")), cell("ca", t("Closest approach")));
+      row.append(cv, side);
+      at.replaceChildren(row, more);
+    }
+    const text = (e: HTMLElement, v: string) => e.textContent !== v && (e.textContent = v);
+    const made = {
+      cv,
+      w: at.clientWidth || 300,
+      set: (k: string, v: string, sub = "") => {
+        const e = cells.get(k)!;
+        text(e[0], v);
+        text(e[1], sub);
+      },
+      more: (list: [string, string][]) => {
+        if (!more.open) return;
+        rows.replaceChildren(
+          ...list.map(([a, b]) => {
+            const e = h("div", "fc-kv");
+            e.append(h("span", "", a), h("b", "", b));
+            return e;
+          }),
+        );
+      },
+    };
+    this.gauges.set(id, made);
+    return made;
   }
 
   private planSig = "";

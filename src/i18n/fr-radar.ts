@@ -31,6 +31,7 @@ export default {
     "La carte tactique autour de l'appareil : sa trace et sa trajectoire prévue, le plan de vol, les terrains, l'image radar (molette : la portée ; clic : sélectionner une piste)",
   "In the Earth's air": "Dans l'air de la Terre",
   "Drag: the map's size": "Glisser : la taille de la carte",
+  airfield: "aérodrome",
   "Range: closer": "Portée : plus près",
   "Range: farther": "Portée : plus loin",
   HDG: "CAP",

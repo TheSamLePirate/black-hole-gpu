@@ -221,6 +221,12 @@ const server = Bun.serve({
       if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
       return new Response(await r.outputs[0]!.text(), { headers: { "content-type": "text/javascript" } });
     },
+    // (the flight's chart: its tiles painted — src/ui/chart/worker.ts)
+    "/chart-worker.js": async () => {
+      const r = await Bun.build({ entrypoints: ["./src/ui/chart/worker.ts"], target: "browser", minify: !dev });
+      if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
+      return new Response(await r.outputs[0]!.text(), { headers: { "content-type": "text/javascript" } });
+    },
     "/gis-model-worker.js": async () => {
       const r = await Bun.build({ entrypoints: ["./src/gis/model-worker.ts"], target: "browser", minify: !dev });
       if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
@@ -352,6 +358,7 @@ const server = Bun.serve({
         "earth-surface-worker.js",
         "wgsl-specialise-worker.js",
         "tile-decode-worker.js",
+        "chart-worker.js",
         "lux-cog-worker.js",
         "gis-model-worker.js",
         "tree-asset-worker.js",

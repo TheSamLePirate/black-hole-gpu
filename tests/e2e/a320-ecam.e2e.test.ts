@@ -83,6 +83,8 @@ describe.skipIf(!E2E)("the A320's ECAM and its failures", () => {
   test("an engine fire from the tablet: the master warning, ENG 1 FIRE and its procedure, the ENG page", async () => {
     expect(await app.js<boolean>(`__bh.camera.a320Ecam.masterWarning`)).toBeFalse();
     await app.press("KeyM");
+    // (the tablet put away at first for a craft of the air — PLAN-CARTES-AAA C8)
+    if (await app.js<boolean>(`!!document.querySelector(".fl-root.tab-off")`)) await app.click("[data-testid=map-tablet]");
     await app.click("[data-testid=tablet-systems]");
     await app.waitFor(`!!document.querySelector("[data-testid=a320-page]")`, 5000);
     await choose("a320-fail-cat", "fire");
@@ -137,6 +139,8 @@ describe.skipIf(!E2E)("the A320's ECAM and its failures", () => {
     await app.js(`(__bh.camera.a320Fail.clearAll(__bh.camera.a320Props), true)`);
     await app.js(`(__bh.camera.setLook(0, -10), true)`);
     await app.press("KeyM");
+    // (the tablet put away at first for a craft of the air — PLAN-CARTES-AAA C8)
+    if (await app.js<boolean>(`!!document.querySelector(".fl-root.tab-off")`)) await app.click("[data-testid=map-tablet]");
     await app.click("[data-testid=tablet-systems]");
     await choose("a320-checklist", "Procedures|0");
     // (Power-On's ENG MODE: its eye)

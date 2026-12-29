@@ -149,6 +149,8 @@ export interface GameHost {
   replay?(what: "open" | "trailer" | "video" | "close", shot?: string): string | null;
   skyGoTo(kind: "constellation" | "star", index: number): void;
   map(on: boolean, tab?: "orbit" | "globe" | "map" | "tac"): void;
+  /** the tactical chart: its ground, its range [km], a place it is taken to, the craft followed again */
+  chart(o: { base?: "night" | "relief" | "satellite"; rangeKm?: number; lat?: number; lon?: number; follow?: boolean }): void;
   localMap?: { state(): unknown; zoom(value: number): number };
   hudDensity(n: 0 | 1 | 2): void;
   open(panel: Panel): void;
@@ -1979,13 +1981,23 @@ function allTools(h: GameHost): Tool[] {
     {
       name: "interface",
       description:
-        "The interface: open a panel (settings, place, time, weather, eclipses — the eclipse calculator's page —, scenes, photo — the photo mode —, controls, help, pause, planner: the flight computer's MISSION tab over the map, sky, camera, music — the music console —, sound — the mixer and the alarms —, render — the offline render dialog, atlas, skyevents, observe — the observatory —, multiexposure, flighthub — the F-35's flight preparation —, route — its flight plan —, challenges, title — the title screen, loads — the loads debugger: compiles, predictions, preloads, tiles, workers, GPU memory on a live timeline) or close the one on top; the map (open, tab: orbit/globe/map; on the ground: local planisphere, mapZoom 0–21, default 18); HUD density 0 full, 1 minimal, 2 clean; the ship's HUD (hudKind: auto — by the flight —, atmo, space, approach) and where it shows (hudViews: chaseDorsal — the default —, outside, all; in the cockpit the cabin's screens); a screenshot (PNG download).",
+        "The interface: open a panel (settings, place, time, weather, eclipses — the eclipse calculator's page —, scenes, photo — the photo mode —, controls, help, pause, planner: the flight computer's MISSION tab over the map, sky, camera, music — the music console —, sound — the mixer and the alarms —, render — the offline render dialog, atlas, skyevents, observe — the observatory —, multiexposure, flighthub — the F-35's flight preparation —, route — its flight plan —, challenges, title — the title screen, loads — the loads debugger: compiles, predictions, preloads, tiles, workers, GPU memory on a live timeline) or close the one on top; the map (open, tab: orbit/globe/map/tac — tac: the tactical chart, over the Earth: mapBase, mapRange, mapLat with mapLon, mapFollow —; on the ground: local planisphere, mapZoom 0–21, default 18); HUD density 0 full, 1 minimal, 2 clean; the ship's HUD (hudKind: auto — by the flight —, atmo, space, approach) and where it shows (hudViews: chaseDorsal — the default —, outside, all; in the cockpit the cabin's screens); a screenshot (PNG download).",
       params: {
         open: { type: "string", enum: PANELS },
         close: { type: "boolean" },
         map: { type: "boolean" },
         // (tac: the tactical map about the craft — before 9 Dec 2026 out of TARS's reach, its tab the UI's only: V10 lot 11)
         mapTab: { type: "string", enum: ["orbit", "globe", "map", "tac"] },
+        mapBase: { type: "string", enum: ["night", "relief", "satellite"], description: "The tactical chart's ground." },
+        mapRange: {
+          type: "number",
+          minimum: 0.3,
+          maximum: 5000,
+          description: "The tactical chart's range, its middle to its nearer edge [km].",
+        },
+        mapLat: { type: "number", minimum: -84, maximum: 84, description: "With mapLon: the tactical chart taken to that place [°]." },
+        mapLon: { type: "number", minimum: -180, maximum: 180 },
+        mapFollow: { type: "boolean", description: "The tactical chart back on the craft." },
         mapZoom: {
           type: "number",
           minimum: 0,
@@ -2010,6 +2022,14 @@ function allTools(h: GameHost): Tool[] {
         }
         if (a.open !== undefined) h.open(a.open as Panel);
         if (a.map !== undefined || a.mapTab !== undefined) h.map((a.map as boolean) ?? true, a.mapTab as never);
+        if ([a.mapBase, a.mapRange, a.mapLat, a.mapLon, a.mapFollow].some((v) => v !== undefined))
+          h.chart({
+            base: a.mapBase as "night",
+            rangeKm: a.mapRange as number,
+            lat: a.mapLat as number,
+            lon: a.mapLon as number,
+            follow: a.mapFollow as boolean,
+          });
         if (a.mapZoom !== undefined) {
           h.map(true, "map");
           h.localMap?.zoom(Number(a.mapZoom));

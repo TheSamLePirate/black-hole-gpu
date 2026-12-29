@@ -736,6 +736,19 @@ async function main() {
   const TITLE_IDLE_MS = 5000;
   // (never before the game's first image: the intro waits for it)
   const titleCovers = () => firstFrame && titleScreen.isOpen && (titlePageFull || splash.behindTitle);
+  // (the full-screen map hides it as well — PLAN-CARTES-AAA C2 —: the flight goes on, the map has the machine; an image each
+  // MAP_COVERED_MS for what its frames carry on going. Not while an image is made for a file, or measured)
+  const MAP_COVERED_MS = 250;
+  const mapCovers = () =>
+    firstFrame &&
+    flightHud.mapView &&
+    flightHud.visible &&
+    !renderer.offlineActive &&
+    !filmHold.on &&
+    !recs.recorder.active &&
+    !recs.play &&
+    !replay.active &&
+    !bench.running;
   const titleScreen = new TitleScreen({
     version: () => appVersion,
     hold: (on) => titleHold(on),
@@ -4171,16 +4184,18 @@ async function main() {
       this.frames = this.draws = this.ms = this.max = this.up = this.read = 0;
     },
   };
-  const flightHud = new FlightHud(settings, {
+  const flightHud: FlightHud = new FlightHud(settings, {
     // (the tactical map — ui/jetmap.ts, PLAN-RADAR-AAA RD15: the craft over the Earth in its air, its trace, its path
     // ahead, its plan, the airfields, the picture)
-    jetMap: () => {
+    jetMap: (): import("./ui/jetmap").JetMapData | null => {
       // (a helicopter: on the ground too — it goes where its map says)
       const heli = camera.piloting ? camera.heliNow() : null;
       // (another player's craft looked at: placed, not flown — his place on the map all the same, not ours where we left it)
-      if (!camera.piloting || !(camera.airFlight.inAir || heli || (camera.followsOther && !camera.landed))) return null;
+      // (PLAN-CARTES-AAA C3: any craft over the Earth — flying, rolling, parked, in orbit —; before, in its air alone)
+      if (!camera.piloting) return null;
       const g = camera.geoNow();
-      if (!g) return null;
+      if (!g || g.alt > 3e6) return null;
+      const orbiting = !camera.airFlight.inAir && !heli && !camera.landed && !camera.ourLanded && !camera.rolling && g.alt > 60_000;
       const att = camera.attitudeNow() as { heading?: number };
       const N = camera.nav;
       const active = N.last.l?.active ?? -1;
@@ -4194,7 +4209,17 @@ async function main() {
         hdg: att.heading !== undefined && Number.isFinite(att.heading) ? att.heading : g.track,
         gs: g.gs,
         trail: camera.ownTrack.pts,
-        pred: camera.ownPrediction(ahead, ahead > 120 ? 10 : 5),
+        pred: orbiting || g.gs < 2 ? [] : camera.ownPrediction(ahead, ahead > 120 ? 10 : 5),
+        vs: g.vs,
+        orbit: orbiting ? flightHud.chartOver() : null,
+        editable: !heli && !camera.followsOther,
+        nav: N.on.l,
+        marks: camera.missionMarks(),
+        objectives: camera.mission?.run.spec.objectives.map((o) => ({
+          text: o.text,
+          state: camera.mission!.run.state[o.id] ?? "waiting",
+          optional: o.optional,
+        })),
         tracks: camera.picture?.tracks ?? [],
         trailT: camera.trailT,
         // (W13e — the team and their targets: the map's lines, its track cards' buttons)
@@ -4223,6 +4248,37 @@ async function main() {
               t("map"),
             );
       panel.toast(said);
+    },
+    // (a place of the tactical map — PLAN-CARTES-AAA C2 —: the mission map's « Fly to », or one point more at the plan's end)
+    placeAction: (action, name, lat, lon) => {
+      if (action === "go") return void panel.toast(camera.routeFlyTo(name, lat, lon));
+      const W = camera.nav.route.wps;
+      const g = camera.geoNow();
+      // (a plan begun: from here, as « Fly to » begins it)
+      if (!W.length && g) W.push({ name: "PPOS", lat: g.lat, lon: g.lon });
+      W.push({ name: name.slice(0, 12), lat, lon });
+      camera.routeChanged();
+      panel.toast(tf("{0} added to the flight plan", name));
+    },
+    waypointAction: (action, i, at) => {
+      const W = camera.nav.route.wps;
+      const w = W[i];
+      if (!w) return;
+      if (action === "direct") {
+        const g = camera.geoNow();
+        if (!camera.nav.lnav) camera.routeChanged();
+        if (g) camera.nav.lnav?.directTo(i, g);
+        return void panel.toast(tf("Direct {0}", w.name));
+      }
+      if (action === "remove") W.splice(i, 1);
+      else if (at) {
+        w.lat = at.lat;
+        w.lon = at.lon;
+        delete w.field;
+        // (the guidance made again once it is let go, not under the hand)
+        if (!at.done) return;
+      }
+      camera.routeChanged();
     },
     fieldCard: (f) => camera.approachCard(f),
     prefChanged: () => scheduleUrlSave(),
@@ -4460,6 +4516,7 @@ async function main() {
   openMissions = () => {
     if (!flightHud.mapView) flightHud.toggleMapView();
     flightComputer.show(true);
+    flightHud.showTablet();
     tablet.setPage("computer");
     flightComputer.openTab("mission");
   };
@@ -6771,6 +6828,7 @@ async function main() {
         computer: (tab) => {
           if (!flightHud.mapView) flightHud.toggleMapView();
           flightComputer.show(true);
+          flightHud.showTablet();
           tablet.setPage("computer");
           flightComputer.openTab(tab);
         },
@@ -6799,6 +6857,7 @@ async function main() {
         align: () => say(camera.orbiterAlign()),
         systems: () => {
           if (!flightHud.mapView) flightHud.toggleMapView();
+          flightHud.showTablet();
           tablet.setPage("systems");
         },
         ack: () => void alarms.silence(),
@@ -11484,6 +11543,7 @@ async function main() {
       if (flightHud.mapView !== on) flightHud.toggleMapView();
       if (on && tab) flightHud.setMapTab(tab);
     },
+    chart: (o) => flightHud.tacMap.apply(o),
     localMap: {
       state: () => flightHud.ground.localMap.state(),
       zoom: (value) => {
@@ -11863,6 +11923,7 @@ async function main() {
       const page = pages[name];
       if (page) {
         map();
+        flightHud.showTablet();
         tablet.setPage(page);
         if (page === "computer") flightComputer.show(true);
         return `tablet: ${page}`;
@@ -13960,6 +14021,7 @@ async function main() {
     const capped =
       filmWaits ||
       (now - renderedAt < (splash.idle ? TITLE_IDLE_MS : TITLE_COVERED_MS) && titleCovers()) ||
+      (now - renderedAt < MAP_COVERED_MS && mapCovers()) ||
       (fpsCap > 0 &&
         !renderer.offlineActive &&
         (capN > 0 ? (now - renderedAt) / rfMs < capN - 0.5 : now - renderedAt < 1000 / fpsCap - 0.25 * (rfMs || 4)));
@@ -14402,6 +14464,8 @@ async function main() {
     // (the network's light and the loading dots, moved with the images: ui/image-paced.ts)
     imagePaced.pulse = dataMeter.dataset.state === "loading" && !dataMeter.hidden ? pulseDots : null;
     imagePaced.step(now, !!st);
+    // (the map's images counted: what the player sees)
+    if (!st && mapCovers()) fpsN++;
     if (st) {
       renderedAt = now;
       fpsN++;
@@ -14410,7 +14474,7 @@ async function main() {
       displayChanged = false;
       lastStats = st;
       if (st.offline) renderDialog.update((lastOffline = st.offline));
-      governor.measure();
+      if (!mapCovers()) governor.measure();
     }
     if (jitterProbe.active) {
       const stepped = session.runs ? (jitterStep ?? dt) : 0;
@@ -14655,7 +14719,8 @@ async function main() {
         // shown, not a pose one or two frames ahead of it)
         // (the benchmark measures the image alone: the HUD hidden and not drawn)
         // (not while the drone is flown without the map: the HUD hidden, its OSD instead — not drawn for nothing)
-        if ((st || !flightHud.drawn) && !bench.running && (fleet.active !== "drone" || flightHud.mapView))
+        // (under the full-screen map the scene is hardly drawn: the map is, at the page's own rate)
+        if ((st || !flightHud.drawn || mapCovers()) && !bench.running && (fleet.active !== "drone" || flightHud.mapView))
           cpuProf.time(
             "flight HUD (total)",
             () => (
