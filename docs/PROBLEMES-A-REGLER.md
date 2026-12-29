@@ -438,6 +438,25 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - Vu une fois aussi, au Champ-de-Mars : le 5 pouces enfoncé dans le sol en vue Poursuite, seule la batterie dépasse (`menu-modeles`).
 - À Paris, un repère « LUNE · 0.00 M » reste affiché en vol (`flip`, `lecon-carre`), sans doute la même cause que « Saturne » dans la barre du haut.
 
+### A320 : les pages PRESS et HYD de l'ECAM ne s'ouvrent jamais (relevé le 29 décembre 2026, guides)
+
+- **Où** : boutons PRESS et HYD de l'ECAM. Ils demandent `cabPressPage` et `hydraulicPage` (`src/a320/ecam/sd.ts:15` et `:23`) ; le dessin connaît `pressPage` et `hydPage` (`src/a320/du/sd-pages.ts:1074`).
+- **Vu** : la page CRUISE s'affiche à la place. Attendu : la pressurisation, l'hydraulique. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : les mêmes noms des deux côtés ; un essai qui presse chaque bouton et lit la page. Guide à relire : `a320`.
+
+### A320 : AP, A/THR et NAV restent éteints dans la barre du haut (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : `src/ui/flighthud.ts:2225` à `:2228`, qui lit les modes du F-35 (`i.jet.modes`).
+- **Vu** : pilote automatique et auto-manette engagés, les voyants restent éteints. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : lire le FMGC quand l'appareil est l'A320. Guide à relire : `a320`.
+
+### A320, FMA au décollage : « MAN FLXFLX+55 » (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : `src/a320/du/pfd.ts:457` et `:461` : le mode est écrit deux fois en poussée réduite. Attendu : « MAN FLX +55 ». **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : n'écrire que MAN dans la première case. Guide à relire : `a320`.
+
+### A320 : la route du ND reste en tirets avec NAV engagé (relevé le 29 décembre 2026, guides)
+
+- **Où** : `src/a320/du/nd-data.ts:210` lit `N.on.l`, que la touche NAV de l'A320 ne met pas. Attendu : un trait plein quand l'avion suit la route. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : lire le mode latéral du FMGC. Guide à relire : `a320`.
+- Au même endroit, à trancher : la page DOOR au poste et la page APU au démarrage ne s'ouvrent pas seules (`src/a320/du/sd.ts`, `pageFor`), au contraire du vrai avion ; lu dans le code.
+
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
 - `docs/VOL-HELICOPTERES.md` : B pour les flotteurs ; protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
