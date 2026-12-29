@@ -601,6 +601,7 @@ export const GAME_FILE_OWNERS: Record<string, PillarOwner> = {
   "missiontools.ts": "activities-graph",
   "mls.ts": "sim-graph",
   "modes.ts": "sim-graph",
+  "node-names.ts": "sim-graph",
   "orbit.ts": "sim-graph",
   "orders.ts": "sim-graph",
   "others-between.ts": "sim-graph",
