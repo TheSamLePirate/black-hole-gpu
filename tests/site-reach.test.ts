@@ -1,8 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
 import { STALL_MACH } from "../src/aero";
-import { CAPSULE, DESCENT_REACH, PLANE_REACH, siteReach } from "../src/entry";
+import { BRAKING_REACH, CAPSULE, PLANE_REACH, siteReach } from "../src/entry";
+import { orbitOver, ourOrbitPose } from "../src/game/place";
+import { bodyFixedOf, setGroundRelief } from "../src/system/our-surface";
 import { shownHeight } from "../src/ui/hud/model";
-import { resetFlights } from "./helpers/flight";
+import { apart, flight, resetFlights, TRANQUILITY } from "./helpers/flight";
 
 // One reach for a landing site, whoever says it (the flight computer's list, the entry's plan, the powered descent), and one height near a
 // ground, whichever instrument shows it (the guides' findings, 29 Dec 2026).
@@ -13,10 +15,28 @@ test("a site's reach: the entry's own figure in the air, the powered descent's w
   expect(siteReach("lander", true)).toBe(CAPSULE.reach);
   expect(siteReach("ranger", true)).toBe(PLANE_REACH.ranger);
   expect(siteReach("shuttle", true)).toBe(PLANE_REACH.shuttle);
-  for (const v of ["lander", "ranger", "shuttle"] as const) expect(siteReach(v, false)).toBe(DESCENT_REACH);
+  for (const v of ["lander", "ranger", "shuttle"] as const) expect(siteReach(v, false)).toBe(BRAKING_REACH);
   // (Tranquility, 147.8 km aside of the Lander's track: out of it)
   expect(siteReach("lander", false)).toBeLessThan(147.8e3);
 });
+
+/** From 50 km over the Moon, an orbit passing `km` aside of Tranquility: how far from it the craft lands [km]. */
+function landedAside(vessel: "lander" | "ranger", km: number): number {
+  setGroundRelief("moon", () => -2000);
+  const site = { body: "moon", name: "Tranquility Base", ...TRANQUILITY };
+  const w = orbitOver("moon", bodyFixedOf("moon", site.lat + km / 30.32, site.lon, 0), 0, { inc: 12, argPe: 0, retrograde: false });
+  const { c, fly } = flight(ourOrbitPose({ body: "moon", altKm: 50, inc: w.inc, raan: w.raan, nu: w.nu - 90 }, 0), false, vessel);
+  c.pilot.auto = "none";
+  c.pilot.setAuto("land");
+  c.landRun = { body: "moon", site, q: null, heading: null, cmd: null };
+  fly(3600, () => !!c.ourLanded && c.pilot.auto === "none");
+  return apart(c.ourLanded!.q, bodyFixedOf("moon", site.lat, site.lon, 0)) / 1000;
+}
+test("without air, the reach announced is the one flown: on the site from its edge; twice past it, not", () => {
+  for (const v of ["ranger", "lander"] as const) expect(landedAside(v, BRAKING_REACH / 1e3)).toBeLessThan(0.05);
+  // (the witness: the 150 km the computer used to call « in reach »)
+  expect(landedAside("lander", 100)).toBeGreaterThan(30);
+}, 90_000);
 
 type Shown = Parameters<typeof shownHeight>[0];
 const over = (vessel: string, altKm: number, alt: number | null) =>
