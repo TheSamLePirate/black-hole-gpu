@@ -457,6 +457,11 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Où** : `src/a320/du/nd-data.ts:210` lit `N.on.l`, que la touche NAV de l'A320 ne met pas. Attendu : un trait plein quand l'avion suit la route. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : lire le mode latéral du FMGC. Guide à relire : `a320`.
 - Au même endroit, à trancher : la page DOOR au poste et la page APU au démarrage ne s'ouvrent pas seules (`src/a320/du/sd.ts`, `pageFor`), au contraire du vrai avion ; lu dans le code.
 
+### Endurance : la boîte RELATIVITÉ disparaît dès qu'un vaisseau est amarré (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : HUD d'espace près de Gargantua ; `src/ui/hud/declutter.ts:58` et `:69` : « amarré » y vaut « en train de s'amarrer ».
+- **Vu** : avec le Ranger au port, donc presque toujours, l'Endurance perd la boîte RELATIVITÉ, l'horizon, le cap et la trajectoire. Attendu : l'affichage normal une fois l'amarrage fini. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : ne garder ce tri que pendant l'approche du port. Guide à relire : `endurance`.
+
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
 - `docs/VOL-HELICOPTERES.md` : B pour les flotteurs ; protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
