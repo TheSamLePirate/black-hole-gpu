@@ -14,7 +14,7 @@ export const BED_CELLS = [0.5, 2, 8, 32] as const;
 /** a square is read anew when the eye has gone so many of its cells from its middle */
 const SLACK = 24;
 
-export function seaBed(ground: NearGround, scene: Loose) {
+export function seaBed(ground: NearGround, scene: Loose, meadow = 0) {
   const n = BED_SIDE,
     levels = BED_CELLS.length;
   // (its height [m], how much of it is rock)
@@ -67,7 +67,7 @@ export function seaBed(ground: NearGround, scene: Loose) {
   // (its sand as the game's own beach there: black, white, brown — sand())
   const tint = uniform(new T.Vector3(1, 1, 1)),
     stoneTint = uniform(new T.Vector3(1, 1, 1));
-  const { colour, relief } = sand(p, far, tint, rock, stoneTint);
+  const { colour, relief } = sand(p, far, tint, rock, stoneTint, meadow);
   material.normalNode = transformNormalToView(normal.sub(vec3(relief.x, 0, relief.y)).normalize());
   material.colorNode = Fn(() => {
     // (only where the game shows none of its own ground)
@@ -145,6 +145,10 @@ export function seaBed(ground: NearGround, scene: Loose) {
     changed() {
       stale = new Set(BED_CELLS.keys());
     },
+    /** every square read on the ground as it is now */
+    get settled() {
+      return !busy && !stale.size;
+    },
     dispose() {
       geometry.dispose();
       material.dispose();
@@ -157,7 +161,7 @@ export function seaBed(ground: NearGround, scene: Loose) {
 const SAND: Vec3 = [0.48, 0.385, 0.263];
 const STONE: Vec3 = [0.4, 0.38, 0.335];
 /** Sand: its colour, and the slope of its ripples; all of it gives way before it is finer than a pixel. */
-function sand(p: Loose, far: Loose, tint: Loose, rock: Loose, stoneTint: Loose) {
+function sand(p: Loose, far: Loose, tint: Loose, rock: Loose, stoneTint: Loose, meadow: number) {
   const n = mx_noise_float;
   const broad = n(p.xz.mul(0.045)).mul(0.5).add(0.5),
     patch = n(p.xz.mul(0.6)).mul(0.5).add(0.5);
@@ -182,7 +186,15 @@ function sand(p: Loose, far: Loose, tint: Loose, rock: Loose, stoneTint: Loose) 
   const turf = mix(vec3(0.075, 0.08, 0.04), vec3(0.2, 0.18, 0.115), broad.mul(0.4).add(patch.mul(0.6)));
   const bare = mix(vec3(0.33, 0.31, 0.27), vec3(0.47, 0.45, 0.4), patch).mul(stoneTint);
   const wet = smoothstep(0.35, -0.1, p.y.add(patch.sub(0.5).mul(0.35)));
-  const colour = mix(dry, mix(bare, mix(turf, bare, smoothstep(0.72, 0.9, patch).mul(0.55)), wet), stone);
+  // (posidonia: dark meadows from some 3 m down to 35, lanes of bare sand winding through them — as a drone sees them off Six-Fours)
+  const lanes = n(p.xz.mul(0.017).add(broad.mul(0.8))).abs();
+  const grown = smoothstep(0.05, 0.11, lanes.add(n(p.xz.mul(0.11)).mul(0.05)))
+    .mul(smoothstep(-2.6, -4.2, p.y.add(patch)))
+    .mul(smoothstep(-37, -31, p.y))
+    .mul(meadow);
+  const leaves = mix(vec3(0.028, 0.042, 0.018), vec3(0.06, 0.075, 0.032), patch);
+  const floor_ = mix(dry, leaves, grown.mul(0.92));
+  const colour = mix(floor_, mix(bare, mix(turf, bare, smoothstep(0.72, 0.9, patch).mul(0.55)), wet), stone);
   // (under water the waves draw ripples in it, a hand's breadth and more apart)
   const heightOf = (q: Loose) => {
     const bend = n(q.mul(0.35)).mul(2.2);

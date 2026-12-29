@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import type { NearSeaState, Vec3 } from "../src/sea/near/frame";
 import { coastAnchor, toGeodetic } from "../src/sea/near-coast";
-import { beachAlbedo, coastWater, NEAR_SEA_TOP, NearSeaLayer, type NearSeaView, seaChanged } from "../src/sea/near-sea";
+import { beachAlbedo, coastWater, inMediterranean, NEAR_SEA_TOP, NearSeaLayer, type NearSeaView, seaChanged } from "../src/sea/near-sea";
+import { coastKd, kdOfByte, WATER_H, WATER_W, waterTable } from "../src/system/water-kd";
 import { splitEncoder } from "../src/util/split-encoder";
 
 // The near sea's decisions (src/sea/near-sea.ts; docs/PLAN-MER-PROCHE-AAA.md): when it is drawn, on what coast, what it leaves of the
@@ -191,7 +192,53 @@ test("coastWater: murkier with Kd490, bounded, a clear coast when unknown", () =
   expect(blue(0.1)).toBeLessThan(blue(0.4));
   expect(coastWater(3)).toEqual(coastWater(0.5));
   expect(coastWater(0)).toEqual(coastWater(0.063));
-  expect(coastWater(0.063)).toEqual({ absorption: [0.36, 0.062, 0.034], scattering: [0.01, 0.018, 0.022] });
+  expect(coastWater(0.07)).toEqual({ absorption: [0.36, 0.062, 0.034], scattering: [0.01, 0.018, 0.022] });
+});
+
+test("coastKd: one clear cell does not clear a murky bay, nor one murky cell a clear coast; 0 before the map is in", () => {
+  const all = (byte: (n: number) => number) => {
+    const b = new Uint8Array(WATER_W * WATER_H);
+    for (let n = 0; n < b.length; n++) b[n] = byte(n);
+    return waterTable(b);
+  };
+  const at = Math.floor(WATER_H / 4) * WATER_W + 2000,
+    lat = (0.5 - (Math.floor(at / WATER_W) + 0.5) / WATER_H) * Math.PI,
+    lon = (((at % WATER_W) + 0.5) / WATER_W - 0.5) * 2 * Math.PI;
+  expect(coastKd(lat, lon, null)).toBe(0);
+  expect(
+    coastKd(
+      lat,
+      lon,
+      all((n) => (n === at + 1 ? 40 : 150)),
+    ),
+  ).toBeCloseTo(kdOfByte(150), 6);
+  expect(
+    coastKd(
+      lat,
+      lon,
+      all((n) => (n === at ? 200 : 50)),
+    ),
+  ).toBeCloseTo(kdOfByte(50), 6);
+});
+
+test("inMediterranean: its shores, not the Atlantic's, the Black Sea's, the Channel's", () => {
+  const D = Math.PI / 180;
+  for (const [a, o] of [
+    [43.1, 5.8],
+    [36.7, -4.4],
+    [31.3, 30],
+    [35.2, 33.5],
+    [45.4, 12.4],
+  ] as const)
+    expect(inMediterranean(a * D, o * D)).toBe(true);
+  for (const [a, o] of [
+    [43.5, -1.6],
+    [36.5, -6.3],
+    [41.2, 29.1],
+    [49.7, 0.2],
+    [27.2, 34],
+  ] as const)
+    expect(inMediterranean(a * D, o * D)).toBe(false);
 });
 
 test("beachAlbedo: the sand found again under its light; a lawn is not taken for one", () => {

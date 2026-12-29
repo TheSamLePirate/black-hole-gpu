@@ -16,6 +16,8 @@ const { perspectiveDepthToViewZ, rtt } = TSL;
 /** the lens's plane and the farthest drawn [m]: the plane where the water cuts the lens; past the last, the game's own sea */
 export const NEAR = 0.12;
 export const FAR = 9000;
+/** the water in motion reaches so far from the eye [m] (vendor/overclock water.js WATER_QUALITY: the wider square's half, and its slack) */
+const LIVE = 170;
 
 /** a texture of the game's in Three's hands: neither uploaded nor freed by it */
 function lent(gpu: GPUTexture, name: string, filter: Loose = T.NearestFilter, type: Loose = T.HalfFloatType): Loose {
@@ -48,6 +50,8 @@ export interface NearSea {
   /** the ground has changed in a box [x0, z0, x1, z1], or everywhere */
   groundChanged(box?: [number, number, number, number]): void;
   readonly under: number | null;
+  /** its bed read whole on the ground as it is now */
+  readonly settled: boolean;
   stats(): unknown;
   dispose(): void;
 }
@@ -110,7 +114,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
   scene.add(behind);
 
   // ---- the bed and the strand under the water, where the game has none
-  const bed = seaBed(options.ground, back);
+  const bed = seaBed(options.ground, back, options.sea.meadow ?? 0);
   scene.add(bed.mesh);
 
   // ---- the sky it mirrors
@@ -151,6 +155,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
         upTo: options.tideMost,
         wind: options.sea.wind,
         swell: options.sea.swell,
+        curl: options.sea.curl ?? 1,
         seed: options.sea.seed ?? 1,
         look: { of: "sea", ...options.sea.look },
       },
@@ -227,6 +232,25 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     vapour.setSize(w, h);
   }
 
+  // The water in motion keeps its columns when the ground under it is laid anew: a bed risen by three metres threw it to seventeen, and it
+  // never came down (Six-Fours, 29 Dec 2026, the relief coming in finer). It starts again from rest on the new ground, tile after tile, until
+  // all of them are made.
+  let anew = false,
+    tiles = -1;
+  function onNewGround() {
+    if (!anew) return;
+    const { made } = water.pager.stats();
+    if (made !== tiles) {
+      tiles = made;
+      water.live.reset();
+      water.wide?.reset();
+    }
+    if (!water.pager.busy && bed.settled) {
+      anew = false;
+      water.live.reset();
+      water.wide?.reset();
+    }
+  }
   let given: GPUTexture | null = null;
   await water.settled();
   return {
@@ -259,6 +283,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       sun.updateMatrixWorld();
       sun.color.setRGB(...f.sunlight);
       bed.follow(x, y, z, f.sun);
+      onNewGround();
       water.update(f.time);
       renderer.setRenderTarget(out);
       post.render();
@@ -267,10 +292,16 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     sand: (sand, rock) => bed.sand(sand, rock),
     groundChanged(box) {
       bed.changed();
+      // (only what lies under the water in motion about the eye starts it again)
+      const [x, , z] = [camera.position.x, 0, camera.position.z];
+      if (!box || (box[0] < x + LIVE && box[2] > x - LIVE && box[1] < z + LIVE && box[3] > z - LIVE)) anew = true;
       water.plan.ground.changed({ box });
     },
     get under() {
       return water.below.depth;
+    },
+    get settled() {
+      return bed.settled;
     },
     stats: () => water.stats(),
     dispose() {

@@ -60,12 +60,12 @@ type Profile = (label: string) => GPUComputePassDescriptor;
 
 /**
  * The coast's water from its Kd490 [1/m] (system/water-kd.ts; 0: unknown, a clear coast): Overclock's own open ocean, lagoon and sea
- * (vendor/overclock water/looks.js) stand at the Kd490 their numbers make (absorption + back-scatter at 490 nm: 0.036, 0.063, 0.118);
+ * (vendor/overclock water/looks.js) stand near the Kd490 their numbers make (absorption + back-scatter at 490 nm: 0.036, 0.063, 0.118);
  * the last, a silty bay, from the game's far sea at 0.5 (trace.wgsl seaWaterOf). Between two, by the log of Kd490.
  */
 const WATERS: [number, Vec3, Vec3][] = [
-  [0.036, [0.34, 0.05, 0.025], [0.003, 0.0065, 0.0085]],
-  [0.063, [0.36, 0.062, 0.034], [0.01, 0.018, 0.022]],
+  [0.036, [0.34, 0.05, 0.025], [0.0009, 0.0028, 0.0036]],
+  [0.07, [0.36, 0.062, 0.034], [0.01, 0.018, 0.022]],
   [0.118, [0.38, 0.088, 0.098], [0.014, 0.022, 0.023]],
   [0.5, [0.4, 0.34, 0.65], [0.17, 0.24, 0.2]],
 ];
@@ -88,6 +88,14 @@ export function beachAlbedo(seen: Vec3, sky: Vec3, height: number, sunlight: Vec
     to = Math.min(Math.max(mean, 0.06), 0.62);
   // (its hue within what sands have: a lawn's or a lit wall's does not tint it whole)
   return a.map((c, i) => to * Math.min(Math.max(c / mean, [0.95, 0.85, 0.5][i]!), [1.35, 1.08, 1.02][i]!)) as Vec3;
+}
+/** A place [rad] on the Mediterranean, by its bounds: Gibraltar to the Levant, neither the Atlantic, the Black Sea nor the Red Sea. */
+export function inMediterranean(lat: number, lon: number): boolean {
+  const a = lat * (180 / Math.PI),
+    o = lon * (180 / Math.PI);
+  return (
+    a > 30.2 && a < 45.9 && o > -5.6 && o < 36.4 && !(a > 40.3 && o > 26.2) && !(a > 42.6 && o < 2.6) && !(a < 31 && o > 32.2 && o < 34)
+  );
 }
 const FLOATS = 20 + 28;
 /** the ground's news is read again no sooner than this after the last [ms] */
@@ -203,6 +211,10 @@ export class NearSeaLayer {
   /** the distance within which its image leaves nothing of the game's own water [m]; 0: nowhere (not drawn, or coming in) */
   get covers(): number {
     return this.state !== "drawn" || this.share < 1 ? 0 : (this.sea?.water.under ?? -1) > 0 ? 1e6 : NEAR_SEA_FAR[0];
+  }
+  /** the coast and the bed read on the relief that is in: nothing left to come */
+  get settled() {
+    return !!this.coast?.ready && this.coast.idle && !this.making && !!this.sea?.water.settled;
   }
   get drawn() {
     return this.state === "drawn";
@@ -334,8 +346,8 @@ export class NearSeaLayer {
     const renewed = coast.follow(x, z, coast.ready ? 1.2 : 5);
     if (renewed) this.coastNew = true;
     if (renewed) this.bedStamp++;
-    if (renewed && coast.changed) this.reads++;
-    if (renewed && coast.changed && this.sea?.coast === coast) this.sea.water.groundChanged(coast.changed);
+    if (renewed && coast.changed.length) this.reads++;
+    if (renewed && this.sea?.coast === coast) for (const box of coast.changed) this.sea.water.groundChanged(box);
     if (!coast.ready) {
       this.state = "reading the coast";
       return false;
@@ -373,6 +385,8 @@ export class NearSeaLayer {
   private make(v: NearSeaView, coast: Coast, position: Vec3) {
     this.making = true;
     const read = this.reads;
+    // (on rocks a wave bursts, it does not roll over: the vendored water's rolls are a beach's, and stood cut off short before a cliff)
+    const sea = { ...v.sea, curl: 1 - coast.rock(position[0], position[2]) };
     this.module ??= import(/* @vite-ignore */ moduleUrl()) as Promise<NearModule>;
     const ground = {
       height: (x: number, z: number) => coast.height(x, z, true),
@@ -391,7 +405,7 @@ export class NearSeaLayer {
       },
     };
     this.module
-      .then((m) => m.createNearSea(this.device, { ground, sea: v.sea, quality: v.quality, camera: { ...v.camera, position }, tideMost: 1 }))
+      .then((m) => m.createNearSea(this.device, { ground, sea, quality: v.quality, camera: { ...v.camera, position }, tideMost: 1 }))
       .then(
         (water) => {
           const old = this.sea;

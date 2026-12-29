@@ -37,19 +37,20 @@ export function loadWaterKd(get: (url: string) => Promise<Response> = (u) => fet
   return loading;
 }
 /**
- * The water's Kd490 [1/m] by a coast [rad]: the clearest cell within two of it (some 15 km) — in shallows the satellites take the bed's
- * light for the water's and read it murkier than it is; a murky coast is murky all around. 0: not in yet.
+ * The water's Kd490 [1/m] by a coast [rad]: the clear quarter of the cells within two of it (some 15 km) — in shallows the satellites
+ * take the bed's light for the water's and read it murkier than it is. Not the clearest one: a single clear cell off the
+ * Mont-Saint-Michel made a lagoon of its bay. 0: not in yet.
  */
 export function coastKd(lat: number, lon: number, t: Float32Array | null = table): number {
   if (!t) return 0;
   const i = Math.floor((lon / (2 * Math.PI) + 0.5) * WATER_W),
     j = Math.floor((0.5 - lat / Math.PI) * WATER_H);
-  let least = 255;
+  const seen: number[] = [];
   for (let v = -2; v <= 2; v++)
     for (let u = -2; u <= 2; u++) {
       const row = Math.min(Math.max(j + v, 0), WATER_H - 1),
         col = (((i + u) % WATER_W) + WATER_W) % WATER_W;
-      least = Math.min(least, waterCell(t, row * WATER_W + col));
+      seen.push(waterCell(t, row * WATER_W + col));
     }
-  return kdOfByte(least);
+  return kdOfByte(seen.sort((a, b) => a - b)[6]!);
 }

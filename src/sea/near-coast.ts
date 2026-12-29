@@ -149,6 +149,8 @@ export interface CoastSource {
   /** the measured depth [m], and how sure it is (0 … 1) */
   depth(lat: number, lon: number): { depth: number; sure: number };
 }
+/** x0, z0, x1, z1 [m] */
+export type Box = [number, number, number, number];
 interface Window {
   /** its first cell on the world's lattice */
   i: number;
@@ -172,8 +174,9 @@ export class Coast {
   private window: Window | null = null;
   private job: Generator<void, Window> | null = null;
   private stale = false;
-  /** where the last window in differs from the one before, by more than a hand [x0, z0, x1, z1]; null: nowhere */
-  changed: [number, number, number, number] | null = null;
+  /** where the last window in brought other heights than the one before [x0, z0, x1, z1]: where the two differ by more than a hand, and
+   *  all that lay outside the old one, only guessed from its edge until then */
+  changed: Box[] = [];
   constructor(
     readonly anchor: CoastAnchor,
     private source: CoastSource,
@@ -205,7 +208,15 @@ export class Coast {
     this.chunks.clear();
     this.stale = true;
   }
-  private differs(a: Window, b: Window): [number, number, number, number] | null {
+  private news(a: Window, b: Window): Box[] {
+    const far = 1e6,
+      [x0, z0, x1, z1] = [a.i * CELL, a.j * CELL, (a.i + SIDE) * CELL, (a.j + SIDE) * CELL],
+      differs = this.differs(a, b);
+    const out: Box[] = differs ? [differs] : [];
+    if (a.i !== b.i || a.j !== b.j) out.push([-far, -far, x0, far], [x1, -far, far, far], [x0, -far, x1, z0], [x0, z1, x1, far]);
+    return out;
+  }
+  private differs(a: Window, b: Window): Box | null {
     let x0 = 1e9,
       z0 = 1e9,
       x1 = -1e9,
@@ -242,7 +253,7 @@ export class Coast {
     do {
       const step = this.job.next();
       if (step.done) {
-        this.changed = w ? this.differs(w, step.value) : null;
+        this.changed = w ? this.news(w, step.value) : [];
         this.window = step.value;
         this.job = null;
         // (the chunks far behind are given back)

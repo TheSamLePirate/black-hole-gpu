@@ -78,3 +78,20 @@ test("the window follows the eye, and gives the same heights from one to the nex
   [-400, -100, -10, 5, 80].forEach((z, i) => expect(c.height(200, z)).toBeCloseTo(before[i]!, 2));
   expect(c.follow(700 + CELL, 0, 1e9)).toBe(false);
 });
+
+test("a window that has moved tells all that lay outside the old one, only guessed until then; one read again unchanged, nothing", () => {
+  const c = new Coast(coastAnchor(0.75, 0.1), { land: () => 0, depth: () => ({ depth: 8, sure: 1 }) });
+  const read = (x: number) => {
+    for (let i = 0; i < 5000; i++) if (c.follow(x, 0, 1e9)) return;
+  };
+  read(0);
+  expect(c.changed).toEqual([]);
+  c.again();
+  read(0);
+  expect(c.changed).toEqual([]);
+  read(600);
+  const told = (x: number, z: number) => c.changed.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+  expect(told(1500, 0)).toBe(true);
+  expect(told(0, 1500)).toBe(true);
+  expect(told(600, 0)).toBe(false);
+});

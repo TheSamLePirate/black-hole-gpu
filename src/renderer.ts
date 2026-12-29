@@ -138,7 +138,7 @@ import traceWGSL from "./shaders/trace.wgsl" with { type: "text" };
 import seafftWGSL from "./shaders/seafft.wgsl" with { type: "text" };
 import { FOAM_SIZES, type FoamFrame, SEA_TEXTURE_LIMIT, SeaFft } from "./sea/fft-gpu";
 import type { NearSeaQuality } from "./sea/near/frame";
-import { coastWater, NearSeaLayer, type NearSeaView } from "./sea/near-sea";
+import { coastWater, inMediterranean, NearSeaLayer, type NearSeaView } from "./sea/near-sea";
 import { SEA_GRID, SEA_LEAF, SEA_MAX_NODES, SEA_RANGE, seaNodes } from "./sea/surface-nodes";
 import {
   CASCADES,
@@ -14383,7 +14383,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       now: this.frameMs(),
       sun: local(near.light),
       sunlight: (this.keyLight?.rgb ?? [0, 0, 0]).map((x) => x * pre) as Vec3,
-      sea: { wind, swell, look: coastWater(coastKd(g.lat, g.lon)) },
+      sea: { wind, swell, look: coastWater(coastKd(g.lat, g.lon)), meadow: inMediterranean(g.lat, g.lon) ? 1 : 0 },
       quality,
       mPerM: 1476.625 * (s.massSolar || 1),
       probe:

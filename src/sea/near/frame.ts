@@ -27,6 +27,10 @@ export interface NearSeaState {
   swell: { height: number; period: number; towards: Vec2; spread?: number }[];
   /** what the water holds, a metre of it: the light it takes and the light it sends back, red green blue [1/m] */
   look: { absorption: Vec3; scattering: Vec3 };
+  /** how readily its waves roll over where they break: 0 they only crumble … 1 as the ground makes them */
+  curl?: number;
+  /** seagrass meadows on its bed (0 none … 1: the Mediterranean's posidonia) */
+  meadow?: number;
   seed?: number;
 }
 export type NearSeaQuality = "low" | "medium" | "high";

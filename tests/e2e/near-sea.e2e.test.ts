@@ -34,6 +34,8 @@ const SPOTS: Record<string, { lat: number; lon: number; sea: number; to: number;
   almanarre: { lat: 43.0669, lon: 6.1296, sea: 268, to: 1.2, views: VIEWS },
   sugiton: { lat: 43.2112, lon: 5.4578, sea: 175, to: 0.15, views: ROCKS },
   cavaliere: { lat: 43.1525, lon: 6.4291, sea: 165, to: 0, views: VIEWS },
+  // (the other one, Six-Fours: Sam's photograph, 29 Dec 2026 — the shelf, the meadows, the drop)
+  sixfours: { lat: 43.10051, lon: 5.80464, sea: 250, to: 1.2, views: ROCKS },
   // (the cape itself, Le Lavandou: the IGN's place for its name)
   capnegre: { lat: 43.14226, lon: 6.43898, sea: 180, to: 0.1, views: ROCKS },
   envau: { lat: 43.2042, lon: 5.4982, sea: 190, to: 0.15, views: ROCKS },
@@ -41,6 +43,23 @@ const SPOTS: Record<string, { lat: number; lon: number; sea: number; to: number;
 };
 const SPOT = process.env.NEAR_SPOT ?? "almanarre";
 const BEACH = SPOTS[SPOT]!;
+/** page code: how high the water within 150 m stands over the mean sea [m], but for one pixel in a thousand (its spray); null: none seen */
+const HIGHEST = `(async () => {
+  const R = __bh.renderer, n = R.nearSea, D = R.device;
+  const read = async (t) => {
+    const w = t.width, h = t.height, row = Math.ceil((w * 16) / 256) * 256, b = D.createBuffer({ size: row * h, usage: 9 }), e = D.createCommandEncoder();
+    e.copyTextureToBuffer({ texture: t }, { buffer: b, bytesPerRow: row }, [w, h]); D.queue.submit([e.finish()]);
+    await b.mapAsync(1); const a = new Float32Array(b.getMappedRange().slice(0)); b.destroy(); return { a, w, h, s: row / 4 };
+  };
+  const [o, s] = await Promise.all([read(n.water.output), read(n.target.scene)]);
+  const v = R.nearSeaView(R.live, __bh.settings), c = v.camera, ty = Math.tan(c.fov / 2), tx = (ty * o.w) / o.h, ys = [];
+  for (let j = 0; j < o.h; j += 2) for (let i = 0; i < o.w; i += 2) {
+    const d = o.a[j * o.s + i * 4 + 3], g = s.a[j * s.s + i * 4 + 3];
+    if (!(d > 0.5 && d < 150) || (g > 0 && d > g * 0.98)) continue;
+    const x = ((i / o.w) * 2 - 1) * tx, y = (1 - (j / o.h) * 2) * ty;
+    ys.push(v.h + (d * (c.ahead[1] + c.right[1] * x + c.up[1] * y)) / Math.hypot(1, x, y));
+  }
+  ys.sort((a, b) => a - b); return ys.length ? +ys[Math.floor(ys.length * 0.999)].toFixed(1) : null; })()`;
 interface Stats {
   state: string;
   share: number;
@@ -158,12 +177,17 @@ test.skipIf(!E2E)(
           await Bun.sleep(400);
           st = await stats();
         }
-        // (the coast read on the relief that is in now)
+        // (the whole relief about the view in — Sam, 29 Dec 2026 —, then the coast and the bed read on it; what is still missing is said)
+        await app
+          .dataSettled(`near sea ${name}: the relief`, { maxMs: 60_000 })
+          .catch((e) => console.log(`(not settled: ${String(e).slice(0, 200)})`));
         const read = () =>
           app.js<boolean>(
-            "(() => { const n = __bh.renderer.nearSea; __bh.touch(); return n.stamp === __bh.renderer.earthTiles.stamp && n.coast.idle; })()",
+            "(() => { const n = __bh.renderer.nearSea; __bh.touch(); return n.stamp === __bh.renderer.earthTiles.stamp && n.settled; })()",
           );
-        for (let since = Date.now(); Date.now() - since < 25_000 && !(await read()); ) await Bun.sleep(300);
+        const since = Date.now();
+        while (Date.now() - since < 30_000 && !(await read())) await Bun.sleep(300);
+        if (!(await read())) console.log("(the coast or the bed still being read)");
         await Bun.sleep(3000);
         st = await stats();
         console.log(
@@ -180,6 +204,11 @@ test.skipIf(!E2E)(
         await app.shot(`${OUT}/${name}.png`);
         if (process.env.NEAR_JS) console.log(JSON.stringify(await app.js(await Bun.file(process.env.NEAR_JS).text())));
         expect(st?.state).toBe("drawn");
+        // (no water stands higher than a swell of 1.6 m can throw it: its columns stood to 17 m, for good, once the ground under them had
+        // been laid anew — Six-Fours, 29 Dec 2026)
+        const highest = await app.js<number | null>(HIGHEST);
+        console.log(JSON.stringify({ name, highest }));
+        if (highest !== null) expect(highest).toBeLessThan(8);
         if (process.env.NEAR_COST !== "0")
           for (const on of [true, false]) {
             const r = await app.js<{ gpu: number[]; passes: [string, number][] }>(`(async () => {
