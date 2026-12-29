@@ -10,8 +10,9 @@ import { unitsFor } from "../ui/unitsys";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
 import { isAircraft, isHeli, VESSELS } from "../vessels";
 
-/** How it is held: standing where it is; flown by an autopilot; on the way its speed gives it; at its height, the wind carrying it. */
-export type Held = "ground" | "auto" | "orbit" | "drift";
+/** How it is held: standing where it is; flown by an autopilot; on the way its speed gives it; at its height, the wind carrying it; left by its
+ *  pilot, who comes down. */
+export type Held = "ground" | "auto" | "orbit" | "drift" | "ejected";
 
 /** over the relief ahead, kept by an aircraft and by a helicopter [m]: far from our craft the ground known is the world map's, coarse */
 export const CLEAR = { plane: 300, heli: 100 } as const;
@@ -30,7 +31,7 @@ const standing = (c: CameraController) =>
  *  fight of a room, always on in an armed F-35, is none: controller/combat.ts `free`.) */
 export function fighting(c: CameraController): "match" | "war" | null {
   const C = c.combat;
-  if (C?.status !== "run" || C.free || standing(c)) return null;
+  if (C?.status !== "run" || C.free || standing(c) || c.ejection) return null;
   if (C.net) return "match";
   const foe = C.world.targets.some((q) => q.alive && !q.friendly && q.peer === undefined && ["fighter", "sam", "aaa"].includes(q.kind));
   return foe || C.world.missiles.some((m) => m.alive && m.owner === "red") ? "war" : null;
@@ -38,7 +39,7 @@ export function fighting(c: CameraController): "match" | "war" | null {
 
 /** An aircraft in the air that nothing flies: no hold, no route, no approach. */
 export function handsOff(c: CameraController): boolean {
-  if (!isAircraft(fleet.active) || standing(c) || !c.airFlight.inAir || c.stovl.on || guidanceOn(c).length) return false;
+  if (!isAircraft(fleet.active) || c.ejection || standing(c) || !c.airFlight.inAir || c.stovl.on || guidanceOn(c).length) return false;
   return fleet.active === "a320" ? !c.a320Fmgc?.ap : c.jetModes.alt === null && c.jetModes.hdg === null;
 }
 
@@ -78,6 +79,7 @@ function falls(c: CameraController): string | null {
 export function holdNow(c: CameraController): Held {
   // (on another's wing: his place is the page's, not read here)
   if (c.form && c.form.slot >= 0) c.formOff();
+  if (c.ejection) return "ejected";
   if (standing(c)) return "ground";
   const P = c.pilot;
   if (isAircraft(fleet.active)) {
@@ -118,6 +120,7 @@ export function holdNow(c: CameraController): Held {
 /** Said once, as we look away. `key`: what takes it back. */
 export function heldSaid(c: CameraController, how: Held, key: string): string {
   const name = VESSELS[fleet.active].name;
+  if (how === "ejected") return tf("You have ejected: {0} takes you back to your canopy", key);
   if (how === "ground") return tf("Your {0} stays where it stands. {1}: take it back", name, key);
   if (how === "orbit") return tf("Your {0} goes on along its orbit. {1}: take it back", name, key);
   if (how === "drift") return tf("Your {0} holds its height and drifts with the wind. {1}: take it back", name, key);
@@ -167,7 +170,7 @@ export class HeldGuard {
     // (the room's clock may be set back: not a wait for the hour to come round again)
     if (s >= this.at && s - this.at < 0.5) return;
     this.at = s;
-    if (standing(c) || c.airFlight.failure) return;
+    if (standing(c) || c.airFlight.failure || c.ejection) return;
     // (its autopilot refused as we looked away — the A320's, in the five seconds after its lift-off —, or tripped since: asked again)
     if (handsOff(c)) holdPlane(c);
     // (a fight come to it: said, the view left where it is — Sam's coordinator, 29 Dec 2026)
@@ -203,7 +206,8 @@ export class HeldGuard {
     const h = c.geoNow()?.alt;
     if (h === undefined) return;
     if (heli) {
-      if (heli.height() - heli.afcs.up.alt! > -R.up) c.heliAp({ alt: h + R.up });
+      // (its height asked is counted from where its flight is reckoned)
+      if (heli.height() - (heli.afcs.up.alt! + heli.anchor.h) > -R.up) c.heliAp({ alt: h + R.up });
     } else if ((c.jetModes.alt ?? -Infinity) < h + R.up || fleet.active === "a320") c.apSet({ alt: Math.ceil((h + R.up) / 50) * 50 });
   }
 

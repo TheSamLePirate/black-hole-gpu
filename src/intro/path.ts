@@ -126,6 +126,12 @@ export function lean(p: HolePose, x: number, y: number): HolePose {
   return { ...p, incl: p.incl + 1.5 * y, roll: p.roll - 1.1 * x, x: p.x - 0.012 * x, y: p.y - 0.008 * y };
 }
 
+/** nobody there for this long [s]: the picture slows to a stop in SLOW_S, then nothing is drawn until someone moves */
+export const IDLE_S = 40;
+export const SLOW_S = 6;
+/** how fast its time runs, `idle` seconds after the player's last move: 1, then down to 0 */
+export const pace = (idle: number) => 1 - smooth(IDLE_S, IDLE_S + SLOW_S, idle);
+
 /** whether the camera still travels (the picture then drawn at the screen's rate, else at 30 images a second) */
 export const travelling = (t: number, version: IntroVersion, dock: number | null) =>
   version !== "still" && (t < (version === "full" ? 6.2 : 2) || (dock !== null && dock < 2.3));

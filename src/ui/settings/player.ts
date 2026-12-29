@@ -7,6 +7,7 @@
 // keys, the pads) from its Controls tab; the Offline tab built by hand (ui/settings/offline.ts — I8b). Which settings
 // it shows: ui/settings/menu.ts — the schema the one source.
 
+import { onHover } from "../menu/hover";
 import { lang, onLangChange, setLang, t, type Text, tr } from "../../i18n";
 import { QUALITY, type Quality, type Settings } from "../../settings";
 import { button, el, h } from "../kit";
@@ -543,7 +544,7 @@ export class PlayerSettings {
       change(e.clientX > 0 && d?.type !== "toggle" && e.clientX < r.left + r.width * 0.55 ? -1 : 1);
     });
     b.addEventListener("focus", () => this.explain(explain, k));
-    b.addEventListener("pointerenter", () => this.explain(explain, k));
+    onHover(b, () => this.explain(explain, k));
     render();
     this.rowsShown.set(b, () => {
       if (!sameValue(drawn, now())) render();

@@ -2,10 +2,12 @@ import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test
 import { fleet } from "../src/fleet";
 import { advanceFrameClock } from "../src/frameclock";
 import { CRAFT_SETTINGS, HeldCraft, PAGE_FIELDS, TOLD, UNTOLD } from "../src/game/heldcraft";
+import { FREE, waitView } from "../src/load/wait-view";
 import { setGroundRelief, toBodyFixed } from "../src/system/our-surface";
 import { M_METRES } from "../src/units";
 import type { VesselId } from "../src/vessels";
 import { resetFlights, type Run } from "./helpers/flight";
+import { glideFrom } from "./helpers/glide";
 import { teardownWorld, WORLDS } from "./verify/flight-world";
 
 // Our craft held by its autopilot while another player is followed (docs/PLAN-RESEAU-APPAREILS.md §5, HELD-2): the flight given to the second
@@ -111,6 +113,74 @@ for (const [id, his] of [
     expect(given.jet).toEqual(never.jet);
     expect(given.ap).toEqual(never.ap);
   });
+
+// (29 Dec 2026, probes/follow-ground on a cold cache: the cockpit a compile had forced as he left to look at another came back with his craft, and
+// stayed, the view he had chosen lost)
+test("a player followed while a wait forces the cockpit: the view given back with our craft is the one chosen; one chosen itself is kept", () => {
+  const back = (forced: boolean) => {
+    const run = world("air-A320");
+    try {
+      const c = run.c;
+      c.s.shipMount = "chase";
+      const i = { flying: true, craft: "aircraft" as const, worldMissing: forced };
+      for (const now of [0, 1000]) {
+        const m = waitView.step({ ...i, now, mount: c.s.shipMount });
+        if (m) c.s.shipMount = m as typeof c.s.shipMount;
+      }
+      const shown = c.s.shipMount;
+      const H = new HeldCraft({ camera: () => c, lost: () => {}, say: () => {}, key: () => "⇧K" });
+      follow(run, H, "f35");
+      frame(run, H);
+      for (const now of [2000, 3000]) waitView.step({ ...i, now, worldMissing: false, mount: c.s.shipMount });
+      expect(H.end()).toBe(true);
+      return [shown, c.s.shipMount];
+    } finally {
+      waitView.state = { ...FREE };
+      teardownWorld(run);
+    }
+  };
+  expect(back(true)).toEqual(["cockpit", "chase"]);
+  expect(back(false)).toEqual(["chase", "chase"]);
+});
+
+test("our Shuttle gliding home by its autopilot, an A320 followed all the way: on the runway where it lands never given, its report told once", () => {
+  const fly = (held: boolean) => {
+    const run = glideFrom({ alongKm: -40, acrossKm: 4, hKm: 13, speed: 330, vs: -70, psiDeg: 0 }, "shuttle");
+    try {
+      const reports: string[] = [];
+      run.c.onFlightReport = (r) => void (r && reports.push(`${r.title} ${r.letter}`));
+      for (let i = 0; i < 60; i++) frame(run, null);
+      const lost: string[] = [];
+      const H = new HeldCraft({ camera: () => run.c, lost: (why) => void lost.push(why), say: () => {}, key: () => "⇧K" });
+      if (held) follow(run, H, "a320");
+      const ours = <T>(f: (c: Run["c"]) => T): T => (H.c ? (H.run(f) as T) : f(run.c));
+      let s = 0;
+      while (s++ < 30 * 600 && !ours((c) => !!c.ourLanded || !!c.airFlight.failure)) frame(run, H);
+      expect(H.how).toBe(held ? "auto" : "ground");
+      if (held) expect(H.end()).toBe(true);
+      expect(fleet.active).toBe("shuttle");
+      return {
+        lost,
+        reports,
+        landed: !!run.c.ourLanded,
+        at: at(run),
+        chute: run.c.shuttle.chute,
+        s: s / 30,
+        td: run.c.entryLog!.summary().touchdown,
+      };
+    } finally {
+      teardownWorld(run);
+    }
+  };
+  const [never, given] = [fly(false), fly(true)];
+  console.log(`  down ${given.s.toFixed(0)} s later, ${given.td?.along.toFixed(0)} m past the threshold; ${given.reports.join(", ")}`);
+  expect([given.lost, given.landed, given.chute]).toEqual([[], true, "gone"]);
+  expect(given.reports).toEqual(never.reports);
+  expect(given.reports.length).toBe(1);
+  // (stopped at the same place, to what a last bit makes of 230 s of guidance: 0.09 m apart on the M1 Max, 3.2 m on GitHub's machines,
+  // 33 m with one sine in 7919 off by its last bit — the flights of ten seconds above hold the centimetre)
+  expect(apart(never.at, given.at)).toBeLessThan(100);
+});
 
 test("what stays with the page's controller exists on it: a field renamed is not silently taken for the flight's", () => {
   const run = world("air-B");

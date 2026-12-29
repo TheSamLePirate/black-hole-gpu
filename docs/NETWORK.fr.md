@@ -230,6 +230,9 @@ de chacun reçue par l'autre à −8 à −12 dBFS, allumée « parle », deux b
   au-dessus du relief devant eux, ou font demi-tour. Le carburant est annoncé à 10 min puis à 3 min ; l'avion ne se pose pas seul.
   - **⇧K** le reprend là où il est arrivé, pilote automatique encore engagé ; **⌫** le reprend et coupe tout.
   - Les autres ordres (touches de vol, TARS, équipage, Linux) sont refusés, avec la raison.
+  - Si vous vous êtes éjecté, votre pilote continue de descendre ; la roue pour reprendre un équipier s'ouvre à votre retour.
+  - Une console d'équipage continue de montrer votre appareil et dit qu'il est tenu par son pilote automatique.
+  - TARS peut suivre un joueur, dire comment votre appareil est tenu et vous le rendre.
   - Vos équipiers IA volent avec lui, une mission partagée continue. Son bilan, celui d'une leçon ou le compte rendu d'un atterrissage est annoncé en une ligne,
     et s'ouvre à votre retour.
   - En plein match ou en plein combat, on ne peut pas commencer à suivre quelqu'un ; abattu dans un match, si. Un combat qui commence pendant ce temps

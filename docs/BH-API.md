@@ -2607,9 +2607,9 @@ const p = __bh.game.perf(); [p.loopFps, p.worstLoopMs, p.tier]
 ```
 *Used in:* `scripts/ipad.ts` (`loopFps`, `worstLoopMs`, `tier`).
 
-### `__bh.game.pilotState()` → string
+### `__bh.game.pilotState(shown?)` → string
 
-The pilot's modes in one line, e.g. `"SAS · auto hover · throttle 0 % · landed"` (the hold appears only when one is set), or `"not flying (the Ranger off)"`.
+The pilot's modes in one line, in English for a model; `shown` true: in the player's language, as the game tools and TARS's panel show it, e.g. `"SAS · auto hover · throttle 0 % · landed"` (the hold appears only when one is set), or `"not flying (the Ranger off)"`.
 
 ```js
 __bh.game.pilotState()
@@ -2948,7 +2948,7 @@ use are tabled below; the rest are internal. Most functions are synchronous and 
 | `fcExecute()` | → string \| null | starts the planned burns (node autopilot on our side or about the hole; the "burns" autopilot elsewhere). Returns null when started, else why not ("No burns planned"). |
 | `fcSetPlan(burns, note)` | → string \| null | adopts a plan (as returned by a planner: `burns` with `t`, `dv`, `label`). Same return convention. |
 | `fcKerrInfo()` | → `{o, t, Msec, Mm, a}` \| null | the orbit about the hole (Kerr): `Msec` [s per M], `Mm` [m per M], `a` = spin. Null unless about the hole. |
-| `missionPlan(spec)` | → Promise `{ok, note, burns, dvTotal, arrive, afterText}` \| `{ok:false, note}` | plans a mission: `spec = {target, arrival?: "orbit" \| "flyby" \| "freeReturn", altKm?, retKm?, orbit?}`. Async. |
+| `missionPlan(spec)` | → Promise `{ok, note, burns, dvTotal, arrive, afterText, warn}` \| `{ok:false, note}` | plans a mission: `spec = {target, arrival?: "orbit" \| "flyby" \| "freeReturn", altKm?, retKm?, orbit?}`. Async. `warn`: what runs out before the arrival (its battery, its oxygen, its scrubbers — `camera.tripWarning(days)`), said again by `fcExecute()`; in flight, `camera.systemsInfo().short` and the alert `sys-trip`; null: it lasts. |
 | `missionCommit()` | → string \| null | adopts the previewed mission into the plan (null: done; string: why not). |
 | `undock()` | → void | releases the flown craft from its links; the springs push it 5 cm/s off the first port. Nothing if not docked. |
 | `runwayView()` | → RunwayView \| null | the runway in reach as the eye sees it (`RunwayView`, src/controls.ts: directions in camera coordinates, distances [m]: `name`, `along`, `across`, `agl`, `papi`, `fix`, `wind`, `mls`, `site`, `fixes`, …). Cached 100 ms. |
@@ -3830,6 +3830,9 @@ loaded on demand; in the solo game `net`, `session`, `match` and `voice` stay nu
 | `leave()` | out of the room: back to the solo game |
 | `teleport(slot, gap?)` | Beside: our craft put beside another's (on foot, beside him on foot); what is said |
 | `formation(slot, { side?, gap?, back?, up? }?)` | formation flight on another's craft (again on the same slot: off). Far (> 20 km) or not flying: Beside first. With no option, our place is the first free on his wing (`session.freePlace`); all taken, trailing him. What is said |
+| `follow(slot)` | every view on another pilot's craft, ours flown on by its autopilot meanwhile (29 Dec 2026); what is said, or why not (a fight, a Shuttle gliding by hand) |
+| `takeBack()` | our own craft in our hands again, where it has come to, its autopilot still on (⇧K); what is said |
+| `held()` | our craft while it is held: `craft`, `how` (`"auto"`, `"orbit"`, `"ground"`, `"drift"`, `"ejected"`), `asked` (`altM`, `headingDeg`, `autopilot`), `altM` over the sea, `headingDeg`, `speedMps`, `fuelKg`, `danger` (`{ said, agoS }`), `lost` — null: in our hands |
 | `radar()` | the others on the F-35's radar this frame |
 | `crewLink(code?)`, `showCrew()`, `link(code)` | the crew console's link (`crew/#join=`), its panel, the game's `#join=` link |
 | `net` | the client (`src/net/client.ts`): `room` (`code`, `slot`, `name`, `role`, `members` — each with `away: true` while out of view, 13 Nov 2026 —, `clock.warp`, `wants`), **`presence(away)`** (out of view or back, told to the room — what the page does itself on `visibilitychange`, `src/game/out-of-view.ts`; false when the server lacks the `"presence"` feature), `clock.synced`, `roomNow()` (the room's clock [s]), `roomWarp`, `remotes.track(slot)` (another's interpolated craft), `mesh` (the direct links), `mine`, `iceServers`, `event(e)`, **`inbound`** (the input boundary, src/net/inbound.ts: `events` taken, `rejected` dropped as malformed, `failed` listeners or network frame steps that threw, `samplesRejected`, `lastRejected`, `lastFailure` — RD1, 13 Nov 2026) |

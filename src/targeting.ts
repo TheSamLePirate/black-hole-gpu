@@ -57,10 +57,10 @@ export const isCraftLike = (b: Body | string) => isCraft(b as Body) || b === "is
 /**
  * Whether the camera's target is worth a name on screen: flying a craft that never leaves the Earth — an aeroplane, a helicopter, a
  * drone —, a planet is not where it goes (« Saturne » stood beside the view's name over Chamonix, « LUNE · 0.00 M » over Paris, 29 Dec
- * 2026). Shown still when the view is locked on it, and for another craft.
+ * 2026) — nor a probe a million kilometres off. Shown still when the view is locked on it, and for another craft.
  */
 export const targetShown = (s: { ship: boolean; vessel: VesselId; lookAt: boolean; target: Body | string }) =>
-  !s.ship || isSpacecraft(s.vessel) || s.lookAt || isCraftLike(s.target);
+  !s.ship || isSpacecraft(s.vessel) || s.lookAt || (isCraftLike(s.target) && !isProbe(s.target));
 
 /** A Lagrange libration point target ("lag:<secondary>:<1..5>") */
 export const isLagrangeTarget = (b: Body | string) => isLagrangeId(b);

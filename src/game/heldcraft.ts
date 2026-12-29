@@ -6,8 +6,10 @@
 // The fleet (fleet.ts) and whose mounts are drawn (mounts.ts) are the module's, one for both: each has its own, ours put in place for the time of
 // what runs on our craft (`run`), his the rest of the time. No page here: the explorer of the rooms runs this very code.
 import { CameraController } from "../controls";
+import { leftPose } from "../controller/eject";
 import { type Fleet, fleet } from "../fleet";
 import { mountVesselNow, setMountVessel } from "../mounts";
+import { waitView } from "../load/wait-view";
 import type { Settings } from "../settings";
 import type { VesselId } from "../vessels";
 import { type Held, HeldGuard, holdNow } from "./heldpilot";
@@ -45,6 +47,7 @@ export const WORLD_FIELDS = [
  *  a co-op role's progress —, told as from our own controls (its screens wait for our return: game/ownloss.ts `show`). */
 export const TOLD = [
   ...["onMissionState", "onMissionProgress", "onMissionEnd", "onInstrDebrief", "onHeliTaskDone", "onWingCrash", "onFlightReport"],
+  "onEjectLanded",
 ] as const;
 /** What it does not: words of the moment, said over another's view for nothing; the page's own hooks for its pilot's hands, his seat, his placings;
  *  the room's contacts, which go by the docking's module and not by the controller. (Its loss is `lost`'s.) */
@@ -52,7 +55,7 @@ export const UNTOLD = [
   ...["onPilotMessage", "onRadio", "onMissionSay", "onInstrCall", "onCourseSay", "onCourseFigure", "onLessonSay", "onSpaceCourseAct"],
   ...["onJetTouch", "onCockpitScreenPointer", "onCockpitScreenWheel", "onRadarWheel", "onPadKeyAction", "onPadAction", "onTrackPick"],
   ...["onJetPadAction", "onDronePadAction", "onSpacePadAction", "onJetStart", "onPossess", "onCraftBack", "onCut", "onAirborne"],
-  ...["onAirEntry", "onCatEnd", "onProxyDown", "onProxyHit", "onEjectView", "onEjectLanded", "onEva", "onDock", "onUndock", "onBump"],
+  ...["onAirEntry", "onCatEnd", "onProxyDown", "onProxyHit", "onEjectView", "onEva", "onDock", "onUndock", "onBump"],
 ] as const;
 
 /** The settings that are our craft's while it is held: its place and look, its kind, how it flies. The rest — the player's own, the scene's, the
@@ -101,6 +104,8 @@ export class HeldCraft {
   why: string | null = null;
   /** how it is held */
   how: Held = "ground";
+  /** a crew's console reads it: its radar runs */
+  watched = false;
   private guard = new HeldGuard();
   private count = 0;
 
@@ -110,18 +115,25 @@ export class HeldCraft {
   begin(): boolean {
     const c = this.host.camera();
     if (this.c) return true;
-    // (an ejection's wreck, a crew's bail-out: placed, not flown — a puppet of the page's controller)
-    if (!c.piloting || !c.s.ship || c.character.active || c.puppet || c.ejection) return false;
+    // (another's puppet already: none of ours — but the craft we ejected from, placed as it falls: its pilot comes down all the same)
+    if (!c.piloting || !c.s.ship || c.character.active || (c.puppet && !c.ejection)) return false;
     if (c.spectator) c.stopSpectator();
     // (the room's free fight, always on in an armed F-35, is the page's: begun again at our return — ui/netmatch.ts freeStep)
     if (c.combat?.net) c.combat = null;
     const h = new CameraController(c.canvas, structuredClone(c.s), () => {}, true);
+    // (the view he had chosen, not the cockpit a wait has forced meanwhile — load/wait-view.ts —: given back at our return as if it were his choice,
+    // it stayed for good, 29 Dec 2026)
+    const { phase, before: chosen } = waitView.state;
+    if (phase === "forced" && chosen) h.s.shipMount = chosen as Settings["shipMount"];
     // (no pad, no key of the player's: they are for what he looks at)
     h.scripted = true;
     // (nor a screen: its radar's picture — unless it intercepts — and its cameras' easing are drawn for nobody, a third of its frame)
-    if (!c.icpt) h.radarStep = () => {};
+    if (!c.icpt) h.radarStep = (dt) => void (this.watched && CameraController.prototype.radarStep.call(h, dt));
     h.stepMount = () => {};
     exchange(c, h);
+    c.puppet = null;
+    const left = h.ejection;
+    if (left) h.puppet = () => leftPose(h, left);
     for (const k of WORLD_FIELDS) (c as unknown as Fields)[k] = (h as unknown as Fields)[k];
     this.sources = h.radarSources;
     Object.assign(h, { radarSources: new Map() });
@@ -136,7 +148,7 @@ export class HeldCraft {
       this.host.lost(why);
     };
     // (a report taken off the screen — a new flight's first word — is none)
-    for (const k of TOLD) (h as unknown as Fields)[k] = (x: unknown, ...more: unknown[]) => x && this.tell(k, [x, ...more]);
+    for (const k of TOLD) (h as unknown as Fields)[k] = (...x: unknown[]) => (x[0] ?? null) !== null && this.tell(k, x);
     // his fleet: ours as it was left, without the craft we fly
     const F = fleet as unknown as Fields;
     this.left = structuredClone(fleet.free);
@@ -229,6 +241,10 @@ export class HeldCraft {
     for (const k of CRAFT_SETTINGS) page[k] = own[k];
     this.other = {};
     this.left = {};
+    // (the pilot ejected: the craft he left placed again as it falls, the eye on him)
+    const left = c.ejection;
+    if (left) c.puppet = () => leftPose(c, left);
+    if (left?.onPilot) c.onEjectView?.();
     return true;
   }
 }

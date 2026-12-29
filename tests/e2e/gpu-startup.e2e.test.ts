@@ -242,10 +242,11 @@ describe.skipIf(!E2E)("WebGPU startup and quality failures", () => {
       let pill = false;
       const t0 = Date.now();
       for (;;) {
-        const s = await app.js<{ key: number; rt: boolean; shown: boolean }>(
-          "({ key: __bh.renderer.cameraKey, rt: !!__bh.renderer.variants.get(__bh.renderer.cameraKey)?.rt, shown: __bh.renderer.sceneTracerShown })",
+        const s = await app.js<{ key: number; rt: boolean; shown: boolean; said: boolean }>(
+          // (said: the scene's pill, or — another kernel drawing it meanwhile — the compile under way in the compiles' line)
+          "({ key: __bh.renderer.cameraKey, rt: !!__bh.renderer.variants.get(__bh.renderer.cameraKey)?.rt, shown: __bh.renderer.sceneTracerShown, said: __bh.renderer.compilingNow.length > 0 })",
         );
-        pill ||= s.shown;
+        pill ||= s.shown || (s.key !== first && s.said);
         if (s.key !== first && s.rt && !s.shown) break;
         if (Date.now() - t0 > 60_000) throw new Error(`the new scene never drawn: ${JSON.stringify(s)}`);
         await new Promise((r) => setTimeout(r, 250));

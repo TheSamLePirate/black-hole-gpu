@@ -150,7 +150,7 @@ struct Params {
   // from the camera on the Earth's axes [m] and its length [m]; its bow's way (its length its beam [m]) and its
   // speed [m/s]
   wake: array<vec4f, 17>,
-  // the sea's FFT waves (renderer: seaFftParams; sea/fft-gpu.ts; seaWavesFft): [0] on, choppiness, the height's
+  // the sea's FFT waves (renderer: seaFftParams; sea/fft-gpu.ts; seaWavesFft): [0] on, the mirrored sky's copy's scale, the height's
   // standard deviation [m], the dominant peak period [s]; [1] the four cascades' periods [m]; [2] the slopes' variance finer
   // than the cascades computed (along the wind, across it: Cox–Munk's share, and the cascades left out), the whitecaps'
   // Jacobian threshold and its spread; [3] the nearest carrier's sphere in the ship's shadow map (shipShadow: its right half),
@@ -10372,9 +10372,10 @@ fn seaSkyRadiance(d: vec3f, alpha: f32) -> vec3f {
   let lod = clamp(alpha * 5.0, 0.0, 5.0);
   let rows = 256.0 / exp2(ceil(lod));
   let v = clamp(acos(clamp(c.y, -1.0, 1.0)) / PI * 0.5, 0.5 / rows, 0.5 - 0.5 / rows);
-  // (the probe's GGX levels are stored × the pre-exposure — ship.wgsl envCopy —: back to radiance; the frame's own, the copy's within
-  // a few frames of it)
-  return textureSampleLevel(seaFft, seaSamp, vec2f(u, v), i32(SEA_SKY_LAYER), lod).rgb / apScale();
+  // (the probe's GGX levels are stored × the pre-exposure of the frame that copied them — ship.wgsl envCopy —: back to radiance by that
+  // one, P.seafft[0].y. By this frame's own, a cut from the night to the day — 15 stops at once — drew the sea 2^15 too bright for a few
+  // frames: the light meter shut on it, and the whole picture stayed black for ten seconds, 29 Dec 2026)
+  return textureSampleLevel(seaFft, seaSamp, vec2f(u, v), i32(SEA_SKY_LAYER), lod).rgb / select(apScale(), P.seafft[0].y, P.seafft[0].y > 0.0);
 }
 // (seaSkyRadiance end)
 fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: vec3f, footM: f32, calm: f32, mirror: vec4f) -> vec3f {

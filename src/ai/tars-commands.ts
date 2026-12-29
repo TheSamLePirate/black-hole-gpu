@@ -133,7 +133,7 @@ export async function runCommand(h: CommandHost, c: { name: string; arg: string;
         ...(st.next
           ? [{ label: tr({ fr: "Ensuite", en: "Next" }), value: `${st.next.kind} ${st.next.name} · ${Math.round(st.next.inS)} s` }]
           : []),
-        { label: tr({ fr: "Pilote", en: "Pilot" }), value: h.tools.pilotState() },
+        { label: tr({ fr: "Pilote", en: "Pilot" }), value: h.tools.pilotState(true) },
       ]);
       return say("L'état du vol est à l'écran.", "The flight state is on screen.");
     }

@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 07:35 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 08:10 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -34,12 +34,12 @@ Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, le
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; le
 même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). `tars "question"` y revient : chaque requête réservée à son coût maximal dans l’heure de TARS, sans rien de sa mémoire ni la voix du pilote (OBC-7). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
-allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Pendant qu'on suit un joueur, notre appareil vole sous son pilote automatique, vu des autres et gardé du relief ; ⇧K le reprend là où il est, ⌫ coupe tout ; la salle continue d'entendre notre appareil (sa sorte, ses équipiers, sa mission) et nos bilans attendent le retour (16/16 sur kerr-mini avant fusion ; hélicoptère, drone et vaisseau tenus prouvés, pas encore vus dans la page ; coût à mesurer au calme). Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
-les sons, mesurer le coût en images par seconde.
+allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Suivre un joueur au sol depuis l'orbite montre la scène tout de suite (0 ms de noir sur trois coupes, kerr-mini) ; reste un relief grossier 1 à 2 s au premier passage. Ouverts au registre : les dégâts en combat libre pendant un suivi, les interrupteurs du poste d'un autre. Pendant qu'on suit un joueur, notre appareil vole sous son pilote automatique, vu des autres et gardé du relief ; ⇧K le reprend là où il est, ⌫ coupe tout ; la salle continue d'entendre notre appareil (sa sorte, ses équipiers, sa mission) et nos bilans attendent le retour ; l'éjection, les missions et la console de Crew continuent aussi (e2e 8/8 sur kerr-mini, H145, drone posé et Ranger vus en jeu ; 0,98 ms par image en moyenne, 1,4 au pire). Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
+les sons, mesurer le coût en images par seconde. Ordinateur de vol : il prévient avant le départ quand le voyage dépasse la batterie, l'oxygène ou les épurateurs du vaisseau ; à bord d'un aéronef il est fermé, avec sa raison. Outils du jeu : fenêtre en français ; 34 phrases anglaises restent au cliquet.
 
-**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Les défauts qu'ils ont montrés se corrigent par lots : vingt déjà réglés dans l'espace et sur le F-35, dont le Lander posé pour de vrai au sol et le plan vers la Lune qui arrive à 100 km avec tous les moteurs du jeu, volé jusqu'à l'orbite lunaire avec l'Endurance, un départ trop cher étant refusé avec sa raison ; puis l'interface française : l'ordinateur de vol, le plan de mission et les noms d'astres sont traduits, et une garde voit toute phrase anglaise affichée ; TARS dit le carburant en kilogrammes. Cinquante et une entrées de plus : hélicoptères, navette, A320, drones, console Crew ; la campagne spatiale finissable jusqu'au bout pour ses chapitres 1, 4, 5, 6 et 7 avec les deux moteurs. Les chapitres 2 et 3, l'ISS, le sauvetage et les trois secours sont volés en entier sur kerr-mini, et le plan vers Saturne aboutit depuis douze points de l'orbite sur douze. Vu de dehors, plus de cadre sombre autour de l'appareil, plus de tache autour du H145 posé sur l'eau, plus de points sous le Lander, et des fumées sans coupure nette. Reste : l'écart en vol à très forte accélération du temps, puis reprendre les phrases et les images des guides.
+**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Les défauts qu'ils ont montrés se corrigent par lots : vingt déjà réglés dans l'espace et sur le F-35, dont le Lander posé pour de vrai au sol et le plan vers la Lune qui arrive à 100 km avec tous les moteurs du jeu, volé jusqu'à l'orbite lunaire avec l'Endurance, un départ trop cher étant refusé avec sa raison, et vu en jeu (prix annoncé et brûlé égaux) ; les plans vers le JWST et les points de Lagrange, qui attendent le bon jour (3,1 à 3,2 km/s) ; puis l'interface française : l'ordinateur de vol, le plan de mission et les noms d'astres sont traduits, et une garde voit toute phrase anglaise affichée ; TARS dit le carburant en kilogrammes. Cinquante et une entrées de plus : hélicoptères, navette, A320, drones, console Crew ; la campagne spatiale finissable jusqu'au bout pour ses chapitres 1, 4, 5, 6 et 7 avec les deux moteurs. Les chapitres 2 et 3, l'ISS, le sauvetage et les trois secours sont volés en entier sur kerr-mini, et le plan vers Saturne aboutit depuis douze points de l'orbite sur douze. Vu de dehors, plus de cadre sombre autour de l'appareil, plus de tache autour du H145 posé sur l'eau, plus de points sous le Lander, et des fumées sans coupure nette. Reste : l'écart en vol à très forte accélération du temps, puis reprendre les phrases et les images des guides.
 
-**L'avant-jeu (29 déc., `feat/avant-jeu-aaa`)** — Intro, titre, pages, chargement et écran d'échec refaits autour d'un vrai trou noir relativiste ; une image du jeu par mission et par lieu ; première image pas retardée (kerr-mini), et le traceur au repos sous le titre. Reste : Safari, iPad, Windows, un vrai téléphone ([PLAN-AVANT-JEU-AAA](docs/PLAN-AVANT-JEU-AAA.md)).
+**L'avant-jeu (29 déc., `feat/avant-jeu-aaa`)** — Intro, titre, pages, chargement et écran d'échec refaits autour d'un vrai trou noir relativiste ; une image du jeu par mission et par lieu ; première image pas retardée (kerr-mini) ; le GPU au repos quand personne n'est devant le titre. Reste : Safari, iPad, Windows, un vrai téléphone ([PLAN-AVANT-JEU-AAA](docs/PLAN-AVANT-JEU-AAA.md)).
 
 **Pupitre Circuit Playground (29 déc., cinq lots)** — la petite carte USB de Sam porte un programme du jeu, le lot 1 essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode, vingt-trois événements, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md)). En option, éteints par défaut : penchée, un doigt sur A7, elle est un manche ; et ses quelques sons. Amarrage, combat, sauvetage et marche joués avec la carte simulée. Reste : ces pages, le manche et les sons sur la vraie carte ; son coût sur machine calme.
 
@@ -24466,12 +24466,30 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   marcher, des films pour les vaisseaux, une image du jeu pour chaque mission, leçon, défi et aéroport ; écran de chargement et écran d'échec
   refaits ; téléphone et écran large mis en page.
 - **Le traceur ne dessine plus sous le titre** : 2 images par seconde au lieu de 60 (`titleCovers`, `src/main.ts`).
+  *(Corrigé le 29 déc., lot 2 : « 60 » n'était pas mesuré ; l'ancienne scène, une fois affinée, ne se redessinait plus. Voir l'entrée de 2026-12-29 07:52.)*
 - **Mesuré** (kerr-mini, 3 démarrages) : titre 461 → 456 ms à froid, première image 1 887 → 1 907 ms ; le trou noir coûte 3,1 ms de GPU par image, 30 fois
   par seconde. [Planche avant/après](docs/progress/avant-jeu/avant-apres.jpg).
 - **Preuves** : `tests/intro-hole.test.ts` (déviation d'Einstein, rayon critique, caméra sans saut), `title-globe`, `title-far` ; e2e `intro`, `title`,
   `title-plane`, `title-ship`, `title-foot`, `title-drone`, `title-more`, `entry`, `pause`, `pad`, `a11y`, `gpu-help`.
 - **Limites** : Safari, iPad, Windows et vrai téléphone pas essayés ; chaleur du titre non mesurée. Deux défauts d'image du jeu trouvés en route et
   inscrits à [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+
+### 2026-12-29 08:20 UTC — L'appareil tenu, la fin : écrans, éjection, console de Crew, TARS (`feat/appareil-tenu-suite`, A7c, §19)
+
+- **Contribution à la destination** (§19 : passer d'un joueur à l'autre sans rien perdre du sien) : suivre un joueur ne coupe plus rien chez soi.
+- **Fait** : un pilote éjecté continue de descendre et la roue pour reprendre un équipier attend le retour ; la console de Crew montre l'appareil tenu et le
+  dit ; missions, défis et leçons de vaisseau gardent leur horloge ; TARS et `__bh.net` savent suivre, reprendre et dire comment l'appareil est tenu
+  ([netsession.ts](src/ui/netsession.ts), [heldcraft.ts](src/game/heldcraft.ts), [eject.ts](src/controller/eject.ts)).
+- **Défauts vus sur les captures, corrigés** : « PULL UP », « COLLISION COURSE » et le combat libre pour un pilote sous son parachute ; « quitter le vaisseau » sur l'appareil d'un
+  autre ; au retour, un pilote automatique annoncé pour un drone posé ; la garde du relief de l'hélicoptère comparait deux hauteurs comptées de points différents.
+- **Preuves** : `room-held-told-explore` (vrai serveur) : éjection, Endurance et Lander garés retrouvés, A320 suivi posé sans faux atterrissage, console, crête
+  devant un H145 (99 m au plus bas), TARS ; `heldcraft` : une navette en vol plané automatique depuis 13 km se pose au même endroit que sans suivi, à 10 cm près ;
+  e2e `net-held-craft` et `net-held` sur kerr-mini ([planche](docs/progress/reseau-appareils/tenu-autres-appareils.jpg)).
+- **Coût mesuré** (kerr-mini, F-35, seul travail de la machine pendant `net-held`, 29 déc.) : l'appareil tenu prend 0,96 ms par image, 1,4 ms au pire ; l'étape de vol
+  entière 1,12 ms pendant le suivi, contre 1,29 ms aux commandes. Sous le seuil de 1 ms en moyenne. Une console ouverte ajoute un calcul d'environ 1 ms quatre fois
+  par seconde (mesuré sans navigateur sur le M1 Max, machine occupée : indicatif).
+- **Limites** : la navette plus haut que le vol plané et le vol près de Gargantua ne sont pas essayés ; la batterie du drone n'est pas suivie ; en combat libre,
+  l'appareil tenu ne prend pas de dégâts ; suivre un joueur au sol depuis l'orbite donne quelques secondes d'image noire (au registre).
 
 ### 2026-12-29 06:50 UTC — Missions volées en entier, planche avant/après (`fix/missions-entieres`)
 
@@ -24510,6 +24528,62 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   [planche avant/après](docs/progress/guides-defauts/lot-3.html).
 - **Limites** : coût non mesuré (aucune passe de plus ; la boucle de l'eau lit une trace de moins quand l'appareil est à l'arrêt). Le relevé du pupitre (0,25 ms, 20
   fois par seconde) reste tel quel : au mieux 0,1 ms par image à gagner sur le mini (estimé), contre une demi-seconde de retard sur les chiffres.
+
+### 2026-12-29 07:45 UTC — Vers le JWST et les points de Lagrange, le plan attend le bon jour (`fix/plan-lagrange`, §19)
+
+- **Contribution à la destination** (§19, parcours complets : préparer, voler, arriver) : un voyage vers le JWST coûte ce qu'il doit coûter, et y arrive.
+- **Vu** : le départ partait dans le tour, quel que soit le plan de l'orbite : 6,8 à 8,0 km/s vers le JWST, 3,5 à 4,3 vers L1 et L4 Terre–Lune, 5,9 + 7,7 vers L4
+  Soleil–Terre ; un plan depuis la Lune annonçait 854 m/s et manquait L2 de 1,7 million de km.
+- **Fait** ([lagrange-plan.ts](src/system/lagrange-plan.ts)) : une seule poussée dans le sens de la marche, sa taille, son heure et l'heure d'arrivée libres, le jour où le
+  point traverse le plan de l'orbite ; les points lointains cherchent leur fenêtre comme les planètes ; un plan qui n'arrive pas est refusé. En vol, le départ
+  est recalé sur l'endroit prévu de l'orbite avant d'être revisé. Départ tangent et fenêtre partagés avec le plan vers la Lune et les planètes
+  ([our-plan.ts](src/system/our-plan.ts)), qui ne cherchent plus jamais leur départ dans le passé.
+- **Preuves** : [lagrange-plan](tests/lagrange-plan.test.ts) (huit cas, quatre moteurs, 3,06 à 3,20 km/s ; témoin : partir dans le tour coûte plus de 1,4 fois ce prix) ;
+  [endurance-jwst](tests/endurance-jwst.test.ts), le vol entier sans affichage : 3 187 + 484 m/s, 1,6 km du télescope, maintien à poste.
+- **Vu en jeu** (kerr-mini, e2e `endurance-moon`, par les boutons de l'ordinateur de vol) : l'Endurance vers la Lune, 3 103 m/s annoncés et brûlés, 3 936 en tout, en
+  orbite à 208 km pour 200 demandés, rapport 20/20 ; vers le JWST, 3 188 annoncés et brûlés, 3 651 en tout, maintien à poste. `lagrange-jwst` 4/4.
+  [Planche](docs/progress/plan-lagrange/planche.html).
+- **Limites** : le Lander n'a que douze jours de batterie en croisière et rien ne le dit (au registre). Un plan vers L4 ou L5 du Soleil demande une dizaine de secondes de calcul.
+
+### 2026-12-29 07:52 UTC — L'avant-jeu, lot 2 : réglages et pause sur grand écran, le GPU au repos (`feat/avant-jeu-aaa`)
+
+- **Contribution à la destination** (§19 ; §8, tenue thermique) : les menus se lisent sur un grand écran, et un titre laissé ouvert ne chauffe plus.
+- **Mesuré, et contraire à ce que j'avais écrit** (kerr-mini, GPU médian, titre ouvert) : avant le lot 1, 0,1 W ; avec le trou noir animé, 0,8 W. L'ancienne
+  scène, une fois affinée, ne se redessinait plus.
+- **Réalisé** : après 40 s sans un geste, le trou noir ralentit et s'arrête, le traceur caché passe à une image toutes les 5 s : 0,1 W mesuré à 75 s
+  ([path.ts](src/intro/path.ts) `pace`). Réglages et pause à l'échelle de l'écran. Un pointeur immobile ne choisit plus une ligne à l'ouverture
+  d'une page ([hover.ts](src/ui/menu/hover.ts)). En drone et Caméra libre en haute définition.
+- **E2e rouges avant l'avant-jeu, réparés** : `settings`, `menu-ahead`, `gpu-startup`, `pad`, `title-foot` ; un seul défaut était dans le jeu, le pointeur.
+- **Preuves** : `tests/menu-hover.test.ts`, `intro-hole` ; e2e `title`, `title-plane`, `title-ship`, `title-foot`, `title-drone`, `title-more`, `intro`,
+  `settings` (les deux Macs), `ui-walk`, `settings-parity`, `heli-rescue`, `menus-campaign`. En ligne, dans Chrome : le film du Ranger et l'image d'une
+  mission arrivent de samlepirate.org, aucune erreur.
+- **Limites** : Safari, iPad, Windows et vrai téléphone pas essayés.
+
+### 2026-12-29 08:45 UTC — Suivre un joueur au sol depuis l'orbite : plus d'image noire ; la boîte RELATIVITÉ revient (`fix/fin-reseau`, §19)
+
+- **Contribution à la destination** (§19, l'expérience complète ; §7, un facteur d'exposition pour chaque historique) : une coupe de la nuit au jour montre tout de suite la scène.
+- **Cause de l'image noire, établie** : la mer reflète une copie du ciel, rangée multipliée par l'exposition de l'image où elle est prise. Elle la divisait par
+  l'exposition de l'image courante. L'exposition tombant de 30,9 à 15,3 à la coupe, la mer brillait 2¹⁵ fois trop pendant quelques images ; le posemètre se
+  fermait et se rouvrait en plusieurs secondes. Ni chargement ni compilation.
+- **Réalisé** : l'échelle reste avec la copie ([fft-gpu.ts](src/sea/fft-gpu.ts) `skyScale`, [trace.wgsl](src/shaders/trace.wgsl) `seaSkyRadiance`, `seafft[0].y`,
+  un mot que rien ne lisait). Hors des coupes, l'échelle est la même qu'avant.
+- **Mesuré** (kerr-mini, sonde [follow-ground](tests/e2e/probes/follow-ground.e2e.test.ts), trois coupes, vue de poursuite) : avant, 2,8 s et 4,1 s de noir sur deux coupes, l’exposition jusqu’à 9,1 et 6,2 pour 15,3 juste (la troisième y échappe) ; après, 0 ms aux trois, jamais sous 15,27 ([image](docs/progress/reseau-appareils/suivi-image-noire.jpg), avant à gauche).
+- **Réalisé aussi** : un vaisseau amarré garde l'affichage de ce qu'il fait ([phase.ts](src/game/phase.ts) `at`, [declutter.ts](src/ui/hud/declutter.ts)) : l'Endurance
+  retrouve RELATIVITÉ près de Gargantua, le cap, l'horizon et la trajectoire en orbite, vus sur kerr-mini ; guide et ses deux images refaits.
+- **Trouvé en route, corrigé** : suivre un joueur pendant une compilation rendait notre appareil en vue cockpit, la vue choisie perdue ([heldcraft.ts](src/game/heldcraft.ts)).
+- **Preuves** : `tests/sea-sky-layer.test.ts`, `tests/declutter.test.ts`, `tests/heldcraft.test.ts` (rouge sans le correctif) ; `check:tests`, `check:proofs`, 120 shaders compilés.
+- **Limites** : au premier suivi d'un endroit jamais chargé, un relief grossier couvre l'avion une à deux secondes (au registre). Coût d'image non mesuré : une division, comme avant.
+
+### 2026-12-29 08:38 UTC — L'ordinateur de vol prévient, et la fenêtre des outils parle français (`fix/fin-unkernel`, §19)
+
+- **Contribution à la destination** (§19, instruments et parcours complets) : un voyage trop long pour son vaisseau se sait avant de partir.
+- **Autonomie** ([systems.ts](src/controller/systems.ts) `tripWarning`) : le plan de mission compare sa durée à la batterie, à l'oxygène et aux épurateurs ; il prévient avant
+  l'exécution, la redit au départ, et une alerte reste allumée jusqu'à l'arrivée. TARS la reçoit avec le plan. Le modèle physique n'a pas changé.
+- **Ordinateur de vol** : à bord d'un avion, d'un hélicoptère ou d'un drone, il ne donne plus d'orbite et dit pourquoi ; la barre sous la carte y lit la vitesse au sol, sans apsides
+  (un H145 posé y lisait 324,1 m/s, la rotation de la Terre). Le nom du JWST ne reste plus affiché à bord d'un aéronef.
+- **Fenêtre des outils** : ses huit onglets, son contrôle et la page Vaisseau de la tablette en français ([fr-tools.ts](src/i18n/fr-tools.ts)) ; cliquet des phrases anglaises de 39 à 34.
+- **Preuves** : [trip-lasting](tests/trip-lasting.test.ts) (la batterie du Lander vidée pas à pas en 12,5 jours, le JWST prévenu, L1 non), i18n ; e2e `guides-defects-2` étendu, joué sur kerr-mini ([planche](docs/progress/fin-unkernel/planche.html)).
+- **Limites** : l'épuisement de l'oxygène reste une alerte, sans effet sur l'équipage ; restent en anglais les erreurs brutes du navigateur et les noms des passes et des sections mesurées, ceux du code.
 
 ### 2026-12-29 07:50 UTC — Vol à forte accélération, plan de vol, relief en cours d'arrivée (`fix/derniers-defauts`)
 

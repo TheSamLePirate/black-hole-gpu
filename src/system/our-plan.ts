@@ -79,6 +79,8 @@ export interface OurMission {
   /** Lagrange Halo orbit phase0 [rad] and branch (+1 northern, −1 southern like JWST) */
   haloPhase0?: number;
   haloBranch?: 1 | -1;
+  /** a departure waited for: where on the orbit it burns (from home, a unit vector) — its time is found again there (placeAgain) */
+  depAt?: Vec3;
 }
 
 export interface OurPlanOk {
@@ -211,7 +213,7 @@ export function coastOrbit(body: string, mu: number, r0: Vec3, v0: Vec3, dt: num
  * An orbit's normal at tt: its plane turned about its body's pole by the oblateness's node regression
  * since t (the ISS's 5° a day) — what a departure weeks away has to leave from.
  */
-function normalAt(body: string, mu: number, el: ReturnType<typeof elementsOf>, t: number, tt: number): Vec3 {
+export function normalAt(body: string, mu: number, el: ReturnType<typeof elementsOf>, t: number, tt: number): Vec3 {
   const z0 = ZONAL[body];
   const h = unit(el.h);
   if (!z0 || !Number.isFinite(el.a)) return h;
@@ -229,7 +231,7 @@ function normalAt(body: string, mu: number, el: ReturnType<typeof elementsOf>, t
  * (the oblateness's short-period terms — kilometres in a low orbit — with it: a free return's aim needs
  * them), two-body with the secular drift beyond (the corrections in flight take the rest).
  */
-function coastState(body: string, mu: number, X: Vec3, V: Vec3, t: number, ts: number): { r: Vec3; v: Vec3 } {
+export function coastState(body: string, mu: number, X: Vec3, V: Vec3, t: number, ts: number): { r: Vec3; v: Vec3 } {
   const B0 = stateOf(body, t);
   if (ts - t <= 3 * DAY) {
     const p = predictOurs(X, V, t, [], { tMax: ts - t, maxSteps: 400000, step: 0.02 });
@@ -240,6 +242,34 @@ function coastState(body: string, mu: number, X: Vec3, V: Vec3, t: number, ts: n
     }
   }
   return coastOrbit(body, mu, sub(X, B0.pos), sub(V, B0.vel), ts - t, t);
+}
+
+/** Where a free orbit about `home` has the ship at t1, from home: a unit vector. */
+export function placeAt(home: string, X: Vec3, V: Vec3, t: number, t1: number): Vec3 {
+  const S = stateOf(home, t);
+  return unit(coastOrbit(home, info(home)!.mass, sub(X, S.pos), sub(V, S.vel), t1 - t, t).r);
+}
+
+/**
+ * When the ship is at that place (placeAt) again, nearest tn: after weeks in a low orbit it is a good part of a turn from where the
+ * coast had it — a quarter, 26 days on —, and a departure re-aimed from the wrong side of the orbit paid 800 m/s for it (29 Dec 2026).
+ */
+export function placeAgain(home: string, X: Vec3, V: Vec3, t: number, place: Vec3, tn: number, earliest: number): number {
+  const mu = info(home)!.mass,
+    S = stateOf(home, t);
+  const r = sub(X, S.pos),
+    v = sub(V, S.vel);
+  const { period, e } = elementsOf(mu, r, v);
+  if (!Number.isFinite(period) || e > 0.5) return tn;
+  let best = tn,
+    bc = -2;
+  for (let i = -120; i <= 120; i++) {
+    const tt = tn + (period * i) / 240;
+    if (tt < earliest) continue;
+    const c = dot(unit(coastOrbit(home, mu, r, v, tt - t, t).r), place);
+    if (c > bc) (bc = c), (best = tt);
+  }
+  return best;
 }
 
 export function stateAt(p: OurPath, t: number): { X: Vec3; V: Vec3 } | null {
@@ -1036,6 +1066,61 @@ function planFromParking(
   return first!;
 }
 
+/**
+ * The burn along the velocity, from a low round orbit (r0v, v0v at t), whose ellipse is at `rel` — the target from home — at tArr, `tof`
+ * after it: its time, within half a turn of the one that suits (the ship is where its orbit has it), and its velocity there from home, the
+ * angle it has turned (nu).
+ */
+export function tangentDeparture(
+  home: string,
+  mu: number,
+  r0v: Vec3,
+  v0v: Vec3,
+  period: number,
+  t: number,
+  rel: Vec3,
+  hh: Vec3,
+  tArr: number,
+  tof: number,
+  o: PlanOptions,
+): { t1: number; dv0: Vec3; half: number; v2: Vec3; nu: number } {
+  const r0 = norm(r0v);
+  // the ellipse from r0 that reaches the target's distance in tof (its apoapsis a little beyond)
+  const rArr = norm(rel);
+  let lo = rArr * 1.0001,
+    hi = rArr * 50;
+  const tofAt = (ra: number) => timeToRadius(mu, (r0 + ra) / 2, (ra - r0) / (ra + r0), rArr);
+  for (let k = 0; k < 80; k++) {
+    const mid = Math.sqrt(lo * hi);
+    if (tofAt(mid) > tof) lo = mid;
+    else hi = mid;
+  }
+  const ra = Math.sqrt(lo * hi);
+  const a = (r0 + ra) / 2,
+    e = (ra - r0) / (ra + r0);
+  const nu = Math.acos(Math.max(-1, Math.min(1, ((a * (1 - e * e)) / rArr - 1) / e)));
+  // the burn's place: the target's direction at the arrival, in the plane, turned back by ν
+  const u = unit(sub(rel, scale(hh, dot(rel, hh))));
+  const ph = add(scale(u, Math.cos(nu)), cross(hh, u), -Math.sin(nu));
+  const tAim = tArr - tofAt(ra);
+  // (the burn's first half before t1: time for it)
+  const half = 1.2 * halfBurn(Math.sqrt(mu * (2 / r0 - 1 / a)) - Math.sqrt(mu / r0), o);
+  // (never in the past: a window open now, the turn to come is searched)
+  const mid = Math.max(tAim, t + o.lead + half + 0.5 * period);
+  let t1 = mid,
+    bc = -2;
+  for (let i = -120; i <= 120; i++) {
+    const tt = mid + (period * i) / 240;
+    const c = dot(unit(coastOrbit(home, mu, r0v, v0v, tt - t, t).r), ph);
+    if (c > bc) (bc = c), (t1 = tt);
+  }
+  const k1 = coastOrbit(home, mu, r0v, v0v, t1 - t, t);
+  const r1 = norm(k1.r);
+  const vp = Math.sqrt(mu * (2 / r1 - 2 / (r1 + ra)));
+  const q = scale(add(scale(ph, -Math.sin(nu)), cross(hh, ph), e + Math.cos(nu)), Math.sqrt(mu / (a * (1 - e * e))));
+  return { t1, dv0: [vp - norm(k1.v), 0, 0], half, v2: q, nu };
+}
+
 function planParkingAt(
   X: Vec3,
   V: Vec3,
@@ -1085,39 +1170,7 @@ function planParkingAt(
       prev = cur;
     }
   }
-  const hh = planeAt(tArr);
-  // the ellipse from r0 that reaches the target's distance in tof (its apoapsis a little beyond)
-  const rArr = norm(rel(tArr));
-  let lo = rArr * 1.0001,
-    hi = rArr * 50;
-  const tofAt = (ra: number) => timeToRadius(mu, (r0 + ra) / 2, (ra - r0) / (ra + r0), rArr);
-  for (let k = 0; k < 80; k++) {
-    const mid = Math.sqrt(lo * hi);
-    if (tofAt(mid) > tof) lo = mid;
-    else hi = mid;
-  }
-  const ra = Math.sqrt(lo * hi);
-  const a = (r0 + ra) / 2,
-    e = (ra - r0) / (ra + r0);
-  const nu = Math.acos(Math.max(-1, Math.min(1, ((a * (1 - e * e)) / rArr - 1) / e)));
-  // the burn's place: the target's direction at the arrival, in the plane, turned back by ν
-  const u = unit(sub(rel(tArr), scale(hh, dot(rel(tArr), hh))));
-  const ph = add(scale(u, Math.cos(nu)), cross(hh, u), -Math.sin(nu));
-  const tAim = tArr - tofAt(ra);
-  // (the burn's first half before t1: time for it)
-  const half = 1.2 * halfBurn(Math.sqrt(mu * (2 / r0 - 1 / a)) - Math.sqrt(mu / r0), o);
-  let t1 = tAim,
-    bc = -2;
-  for (let i = -120; i <= 120; i++) {
-    const tt = tAim + (el.period * i) / 240;
-    if (tt < t + o.lead + half) continue;
-    const c = dot(unit(coastOrbit(home, mu, r0v, v0v, tt - t, t).r), ph);
-    if (c > bc) (bc = c), (t1 = tt);
-  }
-  const k1 = coastOrbit(home, mu, r0v, v0v, t1 - t, t);
-  const r1 = norm(k1.r);
-  const vp = Math.sqrt(mu * (2 / r1 - 2 / (r1 + ra)));
-  const dv0: Vec3 = [vp - norm(k1.v), 0, 0];
+  const { t1, dv0, half } = tangentDeparture(home, mu, r0v, v0v, el.period, t, rel(tArr), planeAt(tArr), tArr, tof, o);
   const mission: OurMission = {
     goal,
     home,
@@ -1181,6 +1234,115 @@ function planToParent(X: Vec3, V: Vec3, t: number, goal: OurGoal, home: string, 
   return aimAndBuild(X, V, t, mission, bestT, dv0, o);
 }
 
+/** A way out of home's sphere: when it leaves it, how long it flies, and its velocity there from home. */
+export interface Departure {
+  td: number;
+  tof: number;
+  vinfD: Vec3;
+}
+
+/**
+ * The cheapest way from a low orbit about `home` to a moving state `to` (a planet, a Lagrange point) round the body both turn about: the
+ * departures over `span`, the flights between `tofs`, by Lambert's arcs — the burn out of the orbit, its plane as it will be that day,
+ * and `arr`, what the speed left at the arrival costs.
+ */
+export function departureWindow(
+  home: string,
+  el: ReturnType<typeof elementsOf>,
+  r0: number,
+  t: number,
+  to: (tt: number) => { pos: Vec3; vel: Vec3 },
+  arr: (vinfA: number) => number,
+  span: number,
+  tofs: [number, number],
+  o: PlanOptions,
+  central = info(home)!.parent!,
+): Departure | null {
+  const hb = info(home)!,
+    par = info(central)!;
+  const cost = (td: number, tof: number) => {
+    const Pd = stateOf(par.id, td),
+      Pa = stateOf(par.id, td + tof);
+    const Ad = stateOf(home, td),
+      Ba = to(td + tof);
+    const L = lambert(par.mass, sub(Ad.pos, Pd.pos), sub(Ba.pos, Pa.pos), tof, unit(cross(sub(Ad.pos, Pd.pos), sub(Ad.vel, Pd.vel))));
+    if (!L) return null;
+    const vinfD = sub(L.v1, sub(Ad.vel, Pd.vel));
+    const vinfA = norm(sub(L.v2, sub(Ba.vel, Pa.vel)));
+    // (from the ship's orbit as it is: a way out off its plane costs a turn of the hyperbola there)
+    const vpH = Math.sqrt(dot(vinfD, vinfD) + (2 * hb.mass) / r0);
+    // (the plane as it will be at the departure: turned by the node's regression meanwhile)
+    const dec = Math.abs(dot(unit(vinfD), normalAt(home, hb.mass, el, t, td)));
+    return { c: vpH - Math.sqrt(hb.mass / r0) + vpH * dec + arr(vinfA), td, tof, vinfD };
+  };
+  let best: (Departure & { c: number }) | null = null;
+  const nD = 120,
+    nF = 14,
+    [f0, f1] = tofs;
+  const t0 = t + o.lead + el.period;
+  for (let i = 0; i < nD; i++)
+    for (let j = 0; j < nF; j++) {
+      const q = cost(t0 + (span * i) / nD, f0 + ((f1 - f0) * j) / (nF - 1));
+      if (q && (!best || q.c < best.c)) best = q;
+    }
+  if (!best) return null;
+  // (finer, around the best)
+  for (let pass = 0; pass < 2; pass++) {
+    const dT = span / nD / (pass ? 8 : 2),
+      dF = (f1 - f0) / (nF - 1) / (pass ? 8 : 2);
+    const b0: Departure = best;
+    for (let i = -4; i <= 4; i++) {
+      for (let j = -4; j <= 4; j++) {
+        const td = Math.max(b0.td + (i * dT) / 4, t + o.lead + 0.5 * el.period);
+        const tof = b0.tof + (j * dF) / 4;
+        if (tof <= 0) continue;
+        const q = cost(td, tof);
+        if (q && q.c < best.c) best = q;
+      }
+    }
+  }
+  return best;
+}
+
+/** The burn along the velocity that leaves a low orbit (r0v, v0v at t) on that way out: where the hyperbola's asymptote points along it. */
+export function escapeDeparture(
+  home: string,
+  el: ReturnType<typeof elementsOf>,
+  r0v: Vec3,
+  v0v: Vec3,
+  t: number,
+  way: Departure,
+  o: PlanOptions,
+): { t1: number; dv0: Vec3; half: number } {
+  const mu = info(home)!.mass;
+  const r0 = norm(r0v);
+  // the escape: the periapsis where the hyperbola's way out points along v∞ (projected on the orbit)
+  const vinf = norm(way.vinfD);
+  const S = unit(way.vinfD);
+  const hh = normalAt(home, mu, el, t, way.td);
+  const e = 1 + (r0 * vinf * vinf) / mu;
+  const phi = Math.atan2(e - 1 / e, -Math.sqrt(1 - 1 / (e * e)));
+  const Sp = unit(sub(S, scale(hh, dot(S, hh))));
+  const ph = add(scale(Sp, Math.cos(phi)), cross(hh, Sp), -Math.sin(phi));
+  // (the ship's orbit carried on by two-body mechanics to the window: the burn where it passes ph
+  // about a day of escape before the departure)
+  const tEsc = Math.min(2 * DAY * Math.sqrt(mu / info("earth")!.mass), 0.3 * way.tof);
+  const tAim = way.td - tEsc;
+  const half = 1.2 * halfBurn(Math.sqrt(vinf * vinf + (2 * mu) / r0) - Math.sqrt(mu / r0), o);
+  // (never in the past: a window open now, the turn to come is searched)
+  const mid = Math.max(tAim, t + o.lead + half + 0.5 * el.period);
+  let t1 = mid,
+    bc = -2;
+  for (let i = -90; i <= 90; i++) {
+    const tt = mid + (el.period * i) / 180;
+    const k = coastOrbit(home, mu, r0v, v0v, tt - t, t);
+    const c = dot(unit(k.r), ph);
+    if (c > bc) (bc = c), (t1 = tt);
+  }
+  const k1 = coastOrbit(home, mu, r0v, v0v, t1 - t, t);
+  return { t1, dv0: [Math.sqrt(vinf * vinf + (2 * mu) / norm(k1.r)) - norm(k1.v), 0, 0], half };
+}
+
 /**
  * Home and the target go round the same body (the Earth → Mars; Io → Europa): the least-Δv Lambert
  * transfer over a synodic period (the launch window), the escape hyperbola from the ship's orbit
@@ -1202,80 +1364,14 @@ function planSibling(X: Vec3, V: Vec3, t: number, goal: OurGoal, home: string, o
   const tofH = Math.PI * Math.sqrt(((rA + rB) / 2) ** 3 / mu);
   const r0 = norm(sub(X, A0.pos));
   const rp = tb.radius + goal.altM / M_METRES;
-  const cost = (td: number, tof: number) => {
-    const Pd = stateOf(par.id, td),
-      Pa = stateOf(par.id, td + tof);
-    const Ad = stateOf(home, td),
-      Ba = stateOf(goal.target, td + tof);
-    const r1 = sub(Ad.pos, Pd.pos),
-      r2 = sub(Ba.pos, Pa.pos);
-    const L = lambert(mu, r1, r2, tof, orbitNormal(home, td));
-    if (!L) return null;
-    const vinfD = sub(L.v1, sub(Ad.vel, Pd.vel));
-    const vinfA = norm(sub(L.v2, sub(Ba.vel, Pa.vel)));
-    // (from the ship's orbit as it is: a way out off its plane costs a turn of the hyperbola there)
-    const vpH = Math.sqrt(dot(vinfD, vinfD) + (2 * hb.mass) / r0);
-    // (the plane as it will be at the departure: turned by the node's regression meanwhile)
-    const dec = Math.abs(dot(unit(vinfD), normalAt(home, hb.mass, el, t, td)));
-    const dep = vpH - Math.sqrt(hb.mass / r0) + vpH * dec;
-    const arr = goal.arrival === "orbit" && tb.mass > 0 ? Math.sqrt(vinfA * vinfA + (2 * tb.mass) / rp) - Math.sqrt(tb.mass / rp) : 0;
-    return { c: dep + arr, vinfD, dep, arr };
-  };
-  let best: { c: number; td: number; tof: number } | null = null;
-  const nD = 120,
-    nF = 14;
-  const t0 = t + o.lead + el.period;
-  for (let i = 0; i < nD; i++) {
-    const td = t0 + (syn * i) / nD;
-    for (let j = 0; j < nF; j++) {
-      const tof = tofH * (0.5 + j / (nF - 1));
-      const q = cost(td, tof);
-      if (q && (!best || q.c < best.c)) best = { c: q.c, td, tof };
-    }
-  }
+  // (from the ship's orbit as it is: the target's own well at the arrival)
+  const arr = (vinfA: number) =>
+    goal.arrival === "orbit" && tb.mass > 0 ? Math.sqrt(vinfA * vinfA + (2 * tb.mass) / rp) - Math.sqrt(tb.mass / rp) : 0;
+  const best = departureWindow(home, el, r0, t, (tt) => stateOf(goal.target, tt), arr, syn, [0.5 * tofH, 1.5 * tofH], o);
   if (!best) return { error: tf("Transfer: no path to {0} found", nameOf(tb)) };
-  // (finer, around the best)
-  for (let pass = 0; pass < 2; pass++) {
-    const dT = syn / nD / (pass ? 8 : 2),
-      dF = tofH / (nF - 1) / (pass ? 8 : 2);
-    const b0: { c: number; td: number; tof: number } = best;
-    for (let i = -4; i <= 4; i++) {
-      for (let j = -4; j <= 4; j++) {
-        const td: number = Math.max(b0.td + (i * dT) / 4, t + o.lead + 0.5 * el.period);
-        const tof: number = b0.tof + (j * dF) / 4;
-        if (tof <= 0) continue;
-        const q = cost(td, tof);
-        if (q && q.c < best.c) best = { c: q.c, td, tof };
-      }
-    }
-  }
-  const q = cost(best.td, best.tof)!;
-  // the escape: the periapsis where the hyperbola's way out points along v∞ (projected on the orbit)
-  const vinf = norm(q.vinfD);
-  const S = unit(q.vinfD);
-  const hh = unit(el.h);
-  const e = 1 + (r0 * vinf * vinf) / hb.mass;
-  const phi = Math.atan2(e - 1 / e, -Math.sqrt(1 - 1 / (e * e)));
-  const Sp = unit(sub(S, scale(hh, dot(S, hh))));
-  const ph = add(scale(Sp, Math.cos(phi)), cross(hh, Sp), -Math.sin(phi));
-  // (the ship's orbit carried on by two-body mechanics to the window: the burn where it passes ph
-  // about a day of escape before the departure)
-  const tEsc = Math.min(2 * DAY * Math.sqrt(hb.mass / info("earth")!.mass), 0.3 * best.tof);
-  const tAim = best.td - tEsc;
   const r0v = sub(X, A0.pos),
     v0v = sub(V, A0.vel);
-  const half = 1.2 * halfBurn(Math.sqrt(vinf * vinf + (2 * hb.mass) / r0) - Math.sqrt(hb.mass / r0), o);
-  let tb1 = tAim,
-    bc = -2;
-  for (let i = -90; i <= 90; i++) {
-    const tt = tAim + (el.period * i) / 180;
-    if (tt < t + o.lead + half) continue;
-    const k = coastOrbit(home, hb.mass, r0v, v0v, tt - t, t);
-    const c = dot(unit(k.r), ph);
-    if (c > bc) (bc = c), (tb1 = tt);
-  }
-  const k1 = coastOrbit(home, hb.mass, r0v, v0v, tb1 - t, t);
-  const dv0: Vec3 = [Math.sqrt(vinf * vinf + (2 * hb.mass) / norm(k1.r)) - norm(k1.v), 0, 0];
+  const { t1: tb1, dv0, half } = escapeDeparture(home, el, r0v, v0v, t, best, o);
   const mission: OurMission = {
     goal,
     home,
@@ -1283,7 +1379,7 @@ function planSibling(X: Vec3, V: Vec3, t: number, goal: OurGoal, home: string, o
     bDir: [1, 0],
     tEnd: best.td + best.tof * 1.05,
     tArrive: best.td + best.tof,
-    vinf: q.vinfD,
+    vinf: best.vinfD,
   };
   // (aimed from a quarter turn before the burn — months of a low orbit are not integrated)
   const ts = Math.max(t, tb1 - Math.max(0.25 * el.period, 1.5 * half));

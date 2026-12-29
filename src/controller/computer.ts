@@ -421,6 +421,10 @@ function localPlanNow(this: CameraController) {
 
 /** Flies the plan: the node autopilot (our side), the flight computer's burns (Gargantua's worlds). */
 function fcExecute(this: CameraController): string | null {
+  // (a voyage longer than its stocks last: said again as it begins, before the time is sped up)
+  const short = this.plan.nodes.length ? this.systemsInfo()?.short : null;
+  const warn = short ? this.tripWarning(short.trip) : null;
+  if (warn) this.onPilotMessage?.(warn);
   const nav = this.ourNav(cameraFrame(this.s));
   if (nav) {
     if (!this.plan.nodes.length) return t("No burns planned");

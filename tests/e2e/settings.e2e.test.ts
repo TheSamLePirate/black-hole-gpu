@@ -57,6 +57,9 @@ describe.skipIf(!E2E)("the player's settings", () => {
     await app.press("KeyE", "e");
     await settle();
     expect(await tab()).toBe("graphics");
+    // (its first row: which graphics card draws — 22 Dec 2026 —; the quality under it)
+    expect(await focused()).toBe("settings-gpu");
+    await app.press("ArrowDown");
     expect(await focused()).toBe("setting-quality");
     const q0 = await s<string>("quality");
     await app.press("ArrowRight");

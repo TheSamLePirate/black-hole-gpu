@@ -1,12 +1,15 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
+import { assertInGame } from "./lib/ui";
 
 // contract — The guides' findings, second lot (docs/PROBLEMES-A-REGLER.md, 29 Dec 2026), the interface in French, read from the page itself:
 //   1 the title: the aeroplanes' Challenges tab holds the helicopters' rescues, and none of the flights names an F-35 for an A320;
 //   2 the flight computer's four pages and the mission's plan, over the Moon: no English word left in what is written;
+//     The Lander's plan to JWST, over the Earth, says its battery will not last; the game tools' window, its eight tabs in French;
 //   3 the Atlas: the cranes' and monuments' points hidden at first, shown by their own box, and named;
-//   4 the H145's rescue of the Mer de Glace: no planet beside the view's name; its pad on the ground as it is drawn.
+//   4 the H145's rescue of the Mer de Glace: no planet beside the view's name; its pad on the ground as it is drawn; the
+//     flight computer aboard it: shut, and why.
 // It passes: what the texts' guards hold in the source is what the player reads. It fails: the words, the page, the heights.
 // Shots in remote-results/guides-defects-2/.
 // Duration: ~3 min on kerr-mini.
@@ -89,6 +92,47 @@ describe.skipIf(!E2E)("the guides' findings, lot 2", () => {
     expect(reach).toMatch(/45\.0 km.*moteur/);
   }, 200_000);
 
+  test("the Lander for JWST: warned that its battery will not last; the game tools' window in French", async () => {
+    await app.js(`(__bh.game.orbit("earth", { altKm: 400, inc: 28.5 }), 1)`);
+    await Bun.sleep(1500);
+    await app.js(`(document.querySelectorAll(".fc-tabs button")[3].click(), 1)`);
+    await app.js(`([...document.querySelectorAll(".fc-dest")].find((b) => /JWST/.test(b.textContent)).click(), 1)`);
+    await Bun.sleep(400);
+    await app.js(`([...document.querySelectorAll(".fc-op")].at(-1).querySelector(".fc-go").click(), 1)`);
+    await app.waitFor(`!!document.querySelector(".fc-result .fc-card, .fc-result .fc-err")`, 60_000);
+    const warned = await app.js<string>(`document.querySelector("[data-testid=fc-warn]")?.textContent ?? ""`);
+    console.log(`  ${warned}`);
+    expect(warned).toContain("sa batterie tient");
+    await app.js(`(document.querySelector("[data-testid=fc-warn]").scrollIntoView({ block: "center" }), 1)`);
+    await shot("ordinateur-batterie");
+    await app.js(`([...document.querySelectorAll(".fc-result .fc-go")][1].click(), 1)`);
+    await app.waitFor(`__bh.camera.systemsInfo().short?.what === "battery"`, 10_000);
+    await app.press("KeyM", "m");
+    await Bun.sleep(1500);
+    await shot("alerte-batterie");
+    await app.js("(__bh.camera.clearPlan(), 1)");
+    const left: Record<string, string[]> = {};
+    await assertInGame(app, "before the tools' window");
+    await app.js(`(__bh.ui.open("gametools"), 1)`);
+    await app.waitFor(`!!document.querySelector(".gt-root")?.checkVisibility()`, 5000);
+    for (let k = 0; k < 8; k++) {
+      const name = await app.js<string>(
+        `(() => { const b = document.querySelectorAll(".gt-tab")[${k}]; b.click(); return b.textContent; })()`,
+      );
+      await Bun.sleep(600);
+      left[name] = await app.js<string[]>(ENGLISH(".gt-root"));
+      await shot(`outils-${k + 1}`);
+    }
+    console.log(`  English left: ${JSON.stringify(left)}`);
+    await app.js(`(document.querySelector(".gt-x").click(), 1)`);
+    // (the passes and the sections measured keep the names the code gives them)
+    expect(
+      Object.entries(left)
+        .filter(([k]) => k !== "Performances")
+        .flatMap(([, v]) => v),
+    ).toEqual([]);
+  }, 150_000);
+
   test("the Atlas: the 3D examples' points asked for by their box", async () => {
     await app.step("l'Atlas");
     await app.press("F8", "F8");
@@ -129,5 +173,18 @@ describe.skipIf(!E2E)("the guides' findings, lot 2", () => {
     expect(Math.abs(at.pad - at.anchor - at.about[0]!)).toBeLessThan(0.1);
     await shot("secours");
     expect(await app.js<boolean>(`document.querySelector("#btn-camera .cam-target").checkVisibility()`)).toBe(false);
+    await app.press("KeyM", "m");
+    await app.waitFor(`!!document.querySelector(".fc-tabs")?.checkVisibility()`, 10_000);
+    await Bun.sleep(1500);
+    const shut = await app.js<string>(`document.querySelector(".fc-ops").textContent`);
+    await shot("ordinateur-helicoptere");
+    expect(shut).toContain("aucune orbite à calculer");
+    expect(shut).not.toMatch(/−\d+ (m|km)/);
+    expect(await app.js<boolean>(`document.querySelector(".fc-info").checkVisibility()`)).toBe(false);
+    // (the map's own strip: its speed over the ground, no apsides)
+    const strip = await app.js<string>(`document.querySelector(".fl-ms-read").innerText`);
+    console.log(`  strip: ${JSON.stringify(strip)}`);
+    expect(strip).toMatch(/VITESSE · SOL\s+0\.\d m\/s/);
+    expect(strip).not.toContain("PSIDE");
   }, 240_000);
 });

@@ -189,8 +189,9 @@ export class SeaFft {
   }
 
   /** The sky the sea mirrors, from a probe's roughness levels (`src`: 2 : 1, rgba16float, level l at roughness l / 5 — the ship's
-   *  envSpec) into the sky layer's top half, level by level; its own mips past them left as they are (read no coarser). */
-  takeSky(enc: GPUCommandEncoder, src: GPUTexture) {
+   *  envSpec) into the sky layer's top half, level by level; its own mips past them left as they are (read no coarser). `scale`: what
+   *  its radiance is multiplied by, this frame's pre-exposure (ship.wgsl envCopy) — kept with the copy: its readers divide by it. */
+  takeSky(enc: GPUCommandEncoder, src: GPUTexture, scale: number) {
     const levels = Math.min(src.mipLevelCount, SEA_LEVELS);
     for (let l = 0; l < levels; l++) {
       const w = Math.max(1, src.width >> l),
@@ -198,9 +199,12 @@ export class SeaFft {
       enc.copyTextureToTexture({ texture: src, mipLevel: l }, { texture: this.texture, mipLevel: l, origin: [0, 0, SKY_LAYER] }, [w, h, 1]);
     }
     this.skyLevels = levels;
+    this.skyScale = scale;
   }
   /** the sky layer's levels written (0: none yet) */
   skyLevels = 0;
+  /** the scale the sky layer's radiance is stored at (0: none yet): the exposure's of the frame it was copied in, not of the one reading it */
+  skyScale = 0;
 
   /** A new sea: its cascades' amplitudes uploaded. */
   setSpectrum(s: SeaCascades) {
