@@ -30,7 +30,7 @@ import { PHOTO_LAWS, PHOTO_MODES, type PhotoMode, PhotoPilot } from "../drone/ph
 import { droneMesh } from "../drone/model";
 import { type Airframe, hasGps } from "../drone/airframe";
 import type { MountPose } from "../mounts";
-import { anchorAt, DroneFlight, type GroundProbe, type Placement } from "../drone/flight";
+import { anchorAt, DroneFlight, gentlePlace, type GroundProbe, type Placement } from "../drone/flight";
 import { droneVoice, type RotorVoice } from "../audio/drone-voice";
 import { staticKt } from "../drone/prop";
 import { type WorldSources, worldColliders } from "../drone/world-colliders";
@@ -390,7 +390,8 @@ declare module "../controls" {
 
 /** The drone set down at a place, disarmed on the ground: its flight made the first time (Angle by default), else placed there;
  *  its take-off place and height that place's. */
-function droneSetDown(this: CameraController, place: Placement) {
+function droneSetDown(this: CameraController, asked: Placement) {
+  const place = gentlePlace(earthGround, asked);
   const prev = this.droneRun;
   if (prev) {
     // (DS6: its airframe, loop or filters set since it was made: made anew here)

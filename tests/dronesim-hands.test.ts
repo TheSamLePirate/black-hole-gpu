@@ -4,9 +4,11 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { droneSprung } from "../src/controller/droneflight";
 import { droneApi } from "../src/drone/api";
+import { gentlePlace } from "../src/drone/flight";
 import { AIRFRAME_PRESETS } from "../src/drone/presets";
 import { camTiltTaken, type DronePresetId } from "../src/drone/tuning";
 import { ourGroundPose } from "../src/game/place";
+import { WGS84_A } from "../src/system/ellipsoid";
 import { setGroundRelief } from "../src/system/our-surface";
 import { droneWheel, type DroneWheelActions, type DroneWheelState } from "../src/ui/dronewheel";
 import type { WheelItem } from "../src/ui/wheel";
@@ -112,6 +114,44 @@ describe("the FPV camera's tilt", () => {
     c.s.dronePreset = whoop.id as DronePresetId;
     d.relaunch();
     expect([c.droneRun!.flight.af.id, c.s.droneCamTilt]).toEqual([whoop.id, 42]);
+  });
+});
+
+describe("set down on a slope", () => {
+  const D = 180 / Math.PI;
+  const at = { lat: 45.9794 / D, lon: 6.8908 / D, heading: 187 / D };
+  const north = (lat: number) => (lat - at.lat) * WGS84_A;
+  test("too steep: the nearest gentle ground, never a lake's face; gentle, or steep all round: where it was asked", () => {
+    const hill = (deg: number) => (lat: number) => 2352 + north(lat) * Math.tan(deg / D);
+    expect(gentlePlace(hill(15), at)).toEqual(at);
+    expect(gentlePlace(hill(45), at)).toEqual(at);
+    expect(gentlePlace(() => null, at)).toEqual(at);
+    // (a 45° side; a shelf of 5° from 10 m south; a lake from 8 m north)
+    const shelf = (lat: number) => {
+      const n = north(lat);
+      return n > 8 ? 2360 : n > -10 ? 2352 + n : 2342 + (n + 10) * Math.tan(5 / D);
+    };
+    const p = gentlePlace(shelf, at);
+    expect(north(p.lat)).toBeLessThan(-10);
+    expect(Math.hypot(north(p.lat), (p.lon - at.lon) * WGS84_A * Math.cos(at.lat))).toBeLessThan(25);
+    expect(p.heading).toBe(at.heading);
+  });
+  test("a 52° side in the game: level enough to arm once set down (it lay on its back, 29 Dec 2026)", () => {
+    const { c, d, run } = drone("fpv5-freestyle");
+    const k = Math.tan(52 / D);
+    setGroundRelief("earth", (q) => {
+      // (the ellipsoid's normal there: its geodetic latitude)
+      const n = north(Math.asin(q[2] / Math.hypot(...q)));
+      return n > -10 ? 2352 + n * k : 2352 - 10 * k + (n + 10) * Math.tan(5 / D);
+    });
+    c.droneArm(false);
+    run.fly(0.2);
+    c.droneSetDown(at);
+    run.fly(0.5);
+    const S = d.state()!;
+    expect(Math.max(Math.abs(S.rollDeg), Math.abs(S.pitchDeg))).toBeLessThan(15);
+    run.fly(1);
+    expect(d.state()!.armingDisabled).not.toContain("ANGLE");
   });
 });
 
