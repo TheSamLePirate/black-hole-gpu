@@ -60,7 +60,8 @@ describe.skipIf(!E2E)("the approach charts", () => {
         svgs: [...p.querySelectorAll("svg")].map((s) => Math.round(s.getBoundingClientRect().height)),
       };
     })()`);
-    expect(page.head).toContain("RWY 22");
+    // (its published designation — game/sites.ts, OurAirports —: 23L)
+    expect(page.head).toContain("RWY 23L");
     expect(page.head).toContain("Edwards");
     expect(page.rows).toEqual(["IAF", "FAF", "PU", "DH", "TD", "MA", "MAHF"]);
     expect(page.svgs.length).toBe(2);

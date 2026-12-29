@@ -1,7 +1,7 @@
 # Les cartes AAA — le panneau, la carte en grand, le globe, le planisphère, la carte tactique
 
 *Plan daté du 29 décembre 2026, branche `feat/cartes-aaa`, demandé par Sam. **Mode speed.** État : C1 à C4 écrits et vus dans le jeu (§5) ; C8
-en première version, vu sur le banc. C8, demandé par Sam, passe avant C5 à C7, qui attendent ses réponses (§6).*
+en première version, vu dans le jeu. C8, demandé par Sam, passe avant C5 à C7, qui attendent ses réponses (§6).*
 
 ## 1. Ce qui n'allait pas (lu dans le code, vu sur le banc)
 
@@ -104,7 +104,9 @@ apparaissent plus.
   identiques à celles du décor, hauteurs, marge de l'alerte, noms sans chevauchement.
 - `scripts/map-bench/shoot.ts` : la carte seule sur des données inventées, dans un Chrome sans GPU ; il ne gêne aucun autre test.
 - `tests/e2e/cartes.e2e.test.ts` : dans le jeu, en entrées réelles.
-  29 déc. 2026, ce Mac mini (M1), sans fenêtre, 1600×1000 : `cartes` 4/4, `jetmap` 5/5, `jetmap-approach` 3/3.
+  30 déc. 2026, ce Mac mini (M1), sans fenêtre, 1600×1000 : `cartes` 4/4 (C8 compris), `smoke` 17/17, `telemetry` 1/1, `a320-ecam` 3/3 ; la veille, avant C8 :
+  `jetmap` 5/5, `jetmap-approach` 3/3. `approach-charts` 1/2 : le test attendait « RWY 22 » pour une piste que `sites.ts` nomme 23L ; attente corrigée, pas relancée.
+  Après ces lancements, deux retouches non revues dans le jeu : l'orbite d'une cible inclinée et la barre du bas. Captures : [progress/cartes/](progress/cartes/).
 - **Mesuré le même jour, dans le même e2e :** 60,3 images/s de la page sous la carte tactique en grand (3 s, F-35 au-dessus des Alpes) ; un tracé
   de la carte en grand : 4,7 ms en médiane, 5,3 au pire. Avant de presque arrêter la scène cachée derrière la carte (4 images/s), le compteur du
   jeu affichait 12 à 23 images/s sur les captures ; ce n'est pas un A/B, la scène chargeait encore.

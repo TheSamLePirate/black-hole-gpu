@@ -400,8 +400,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Réalisé (branche `feat/cartes-aaa`, plan [PLAN-CARTES-AAA](docs/PLAN-CARTES-AAA.md), lots C1 à C4 et première version de C8) : moteur `src/ui/chart/` (vue, peinture, chargement,
   worker `chart-worker.js`) ; `src/ui/jetmap.ts` refait dessus ; globe et planisphère zoomés et reliés à la carte ; scène 3D ramenée à 4 images/s sous la carte en grand ;
   instruments de l'ordinateur de vol `src/ui/fc/instruments.ts` ; TARS `mapBase`, `mapRange`, `mapLat`, `mapLon`, `mapFollow` ; banc `scripts/map-bench/`. Aucune passe ni pipeline GPU ajoutés.
-- Preuves : unitaires `chart` 11/11 et `fc-instruments` 4/4, `check:tests` 697/697 ; e2e sans fenêtre sur le Mac mini : `cartes` 4/4, `jetmap` 5/5, `jetmap-approach` 3/3, avant C8. Mesuré : 60,3 images/s
-  de la page sous la carte en grand (3 s), 4,7 ms en médiane par tracé. C8 n'est vu que sur le banc, avec une orbite inventée.
+- Preuves : unitaires `chart` 11/11 et `fc-instruments` 4/4, `check:tests` 697/697 ; e2e sans fenêtre sur le Mac mini : `cartes` 4/4, `smoke` 17/17, `telemetry` 1/1, `a320-ecam` 3/3 avec C8 ; `jetmap` 5/5, `jetmap-approach` 3/3 avant C8. Mesuré : 60,3 images/s
+  de la page sous la carte en grand (3 s), 4,7 ms en médiane par tracé.
 - Limites : pas d'A/B ; M1 Max, iPad, tactile, manette, hors-ligne, `ui-explore` et `ui-walk` non vérifiés ; hors-ligne, la carte n'a que les tuiles déjà vues.
 - Suite : jugement de Sam sur C8, puis ses réponses aux questions du plan (§6).
 

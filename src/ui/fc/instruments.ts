@@ -70,7 +70,13 @@ export function drawOrbit(cv: HTMLCanvasElement, w: number, h: number, p: OrbitP
   const ax = el.P,
     ay = el.Q;
   const semi = el.rp * (1 + el.e);
-  const flat = (q: V3): [number, number] => [dot(q, ax), dot(q, ay)];
+  // (a point out of the plane — an inclined target's —: laid into it at its own distance, or its orbit would cross the world)
+  const flat = (q: V3): [number, number] => {
+    const x = dot(q, ax),
+      y = dot(q, ay);
+    const k = len(q) / (Math.hypot(x, y) || 1);
+    return [x * k, y * k];
+  };
   const open1 = !(el.e < 1);
   const far = open1 ? Math.max(3 * el.rp, 1.4 * len(p.r)) : el.ra;
   // (the target's orbit within reach: in the picture; far beyond: its direction alone)

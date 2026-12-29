@@ -2630,6 +2630,8 @@ body.map-open .scenery-credit { display: none !important; }
 /* (as narrow as the space between the panels: the state, then the buttons' names, then the apsides go) */
 .fl-root.mapview .fl-mapstrip { container-type: inline-size; container-name: strip; }
 @container strip (max-width: 1020px) { .fl-ms-state { display: none; } }
+/* (no figure cut in two: the apsides first, drawn beside in the analysis) */
+@container strip (max-width: 960px) { .fl-ms-cell:nth-child(n+3) { display: none; } }
 @container strip (max-width: 800px) { .fl-ms-auto { width: 40px; } .fl-ms-auto span { display: none; } .fl-ms-read { gap: 12px; } }
 @container strip (max-width: 620px) { .fl-ms-cell:nth-child(n+3) { display: none; } }
 
