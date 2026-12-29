@@ -506,9 +506,16 @@ export class PlanetCharacter {
               : 9;
   }
   accessDistance() {
-    if ((this.c.ourLanded?.body ?? this.c.local?.F.id) !== this.body) return Infinity;
-    const points = this.accessPoints();
-    return points.length ? Math.min(...points.map((p) => len(sub(this.q, p)))) : Infinity;
+    return this.access()?.m ?? Infinity;
+  }
+  /** The nearest way aboard: how far [m], and its azimuth from the north [°] — not the hull's middle, where the walk ends against it. */
+  access(): { m: number; deg: number } | null {
+    if ((this.c.ourLanded?.body ?? this.c.local?.F.id) !== this.body) return null;
+    const ways = this.accessPoints().map((p) => sub(p, this.q));
+    if (!ways.length) return null;
+    const d = ways.reduce((a, b) => (len(b) < len(a) ? b : a));
+    const up = this.up();
+    return { m: len(d), deg: azimuthDeg(up, tangent(up, d)) };
   }
   board() {
     if (!this.active) return null;

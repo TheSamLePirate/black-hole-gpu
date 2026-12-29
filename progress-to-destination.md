@@ -25,21 +25,21 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 23:27 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 00:55 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
 pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320 (ses spoilers sol s'arment pour de vrai), et l'École de chaque appareil ; plan terminé (L1 à L6). Une liste ouverte n’y bouge plus sous le doigt. Un défi, une mission ou une leçon se lance depuis n'importe quel appareil près de la Terre et finit avec lui ; à pied, l'altitude est au-dessus de la mer. Reste : iPad et téléphone à essayer.
 Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; le
-même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
+même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). `tars "question"` y revient : chaque requête réservée à son coût maximal dans l’heure de TARS, sans rien de sa mémoire ni la voix du pilote (OBC-7). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. la vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
 
-**Pupitre Circuit Playground (28 déc., lots 1 à 4)** — la petite carte USB de Sam porte un programme du jeu, essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode et vingt-trois événements, qui répondent aux doigts, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md), [plan](docs/PLAN-PUPITRE-CPX.md)). Éteint par défaut. Suite : l'inclinaison, les sons.
+**Pupitre Circuit Playground (29 déc., cinq lots)** — la petite carte USB de Sam porte un programme du jeu, le lot 1 essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode, vingt-trois événements, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md)). En option, éteints par défaut : penchée, un doigt sur A7, elle est un manche ; et ses quelques sons. Amarrage, combat, sauvetage et marche joués avec la carte simulée. Reste : ces pages, le manche et les sons sur la vraie carte ; son coût sur machine calme.
 
-**Calculs du processeur (28 déc.)** — la forêt d'Edmunds se place hors de l'image : pire image de 161 à 89 ms sur le mini ; à l'arrivée à Nice, le tracé de l'eau prend 0,7 s au lieu de 5,2, à résultat identique. En vol, la cadence ne change pas.
+**Calculs du processeur (29 déc., mini M1)** — la forêt d’Edmunds se place hors de l’image : pire image de 140–197 à 85–87 ms, mêmes arbres ; à l’arrivée à Nice, l’eau des tuiles se calcule presque quatre fois plus vite (2,7 → 0,7 s), à résultat identique. En vol, la cadence ne change pas. Un blocage du calcul des tuiles, vu trois fois sous le profileur, n’est pas revenu en huit arrivées depuis sa correction ; cause probable, pas prouvée.
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
 le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
@@ -83,10 +83,6 @@ les reflets du Soleil sur les coques sont continus ; aluminium, acier et or ont 
 Ses rayons (la couronne) ne se voient plus qu'à l'éclipse. [Planche](docs/progress/soleil-2026-12-28/planche.png). Coût sur ce Mac : +0,4 ms en orbite, +0,2 ms en vol. À voir encore : les autres machines, la sortie HDR.
 
 **Sol proche (28 déc., Mac mini M1)** — le sol au ras de l'horizon n'est plus en dalles et murets : ses sommets sont placés par un sinus exact. [Avant et après](docs/progress/sol-dalles-2026-12-28/avant-apres.jpg).
-
-**Forêt d'Edmunds (28 déc., Mac mini M1, branche `perf/calculs-cpu`)** — voler au-dessus ne fige plus l'image : les arbres sont placés hors de l'image, et ce sont les mêmes. Pire image d'un vol : 161 → 89 ms. [Avant et après](docs/progress/edmunds-foret-worker-2026-12-28/avant-apres.jpg).
-
-**Calculs de la Terre (28 déc., Mac mini M1, branche `perf/calculs-cpu`)** — l'eau des tuiles se calcule sept fois plus vite à l'arrivée à Nice (5,2 → 0,7 s dans le worker des tuiles), à résultat identique. En vol, la cadence ne change pas.
 
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
@@ -384,7 +380,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-29 00:44 UTC — Edmunds et Nice revérifiés sur le code fusionné : vols, images, arbres, lecture des tuiles (§8)
+
+- Contribution à la destination : la preuve des lots du 28 décembre (forêt hors de l'image, eau des tuiles), demandée par la session qui coordonne. Aucun code changé ici.
+- Mesuré, Mac mini M1, `8c05cc6aa` contre `ddb0b9e55`, deux vols par version, dans l'ordre avant, après, après, avant ([mesures](docs/progress/verif-calculs-2026-12-29/mesures.json)) :
+  - Edmunds : images de plus de 100 ms 7 et 7 → 0 et 0 ; pire image 140 et 197 → 85 et 87 ms ; médiane inchangée (16 ms).
+  - Nice : `waterMask` à l'arrivée 2,7 et 2,6 → 0,7 s ; images en 20 s de vol 935 et 939 → 933 et 944. **Le « sept fois » du 28 décembre (5,2 → 0,7 s) était trop flatteur** : l'écart est de 3,7 fois.
+- Blocage du worker des tuiles, sous le profileur : 3 arrivées sur 13 (53 à 57 s) avant `1cc19c19e`, 0 sur 8 après. Un tel écart peut encore venir du hasard (environ une chance sur cinq). Sans profileur : aucun blocage en 9 arrivées, monde complet en 37 à 41 s.
+- Images figées, toutes horloges tenues, pixel à pixel ([planche](docs/progress/verif-calculs-2026-12-29/images-figees.jpg)) : à l'oasis, seul le compteur d'images diffère de façon visible (0,012 % des pixels de plus de 8 niveaux, comme entre deux lancements identiques) ; le témoin, 1 % des arbres ôtés, en donne 0,875 %.
+  À Nice, 0,15 à 0,41 % entre versions et 0,21 à 0,39 % entre lancements identiques : les voitures. Le témoin, l'eau décalée d'un texel, donne 0,60 et 2,39 %.
+- Limites : en sous-bois, l'herbe bouge d'un lancement à l'autre et le témoin ne se voit pas ; hors de l'herbe, l'écart entre versions (0,04 à 0,13 %) dépasse celui de deux lancements identiques (0,003 %), en points épars dans le ciel et le feuillage, cause non établie. M1 Max, PC et iPad non mesurés. Les cinq explorateurs touchés par la lecture des tuiles n'ont pas été lancés ici.
+- Suite : le bord de la forêt avance encore par pas d'environ 200 m, défaut ancien.
+
 ### 2026-12-28 23:07 UTC — Tuiles : la lecture des coordonnées ne fait plus échouer l'optimiseur de Chrome en boucle (§8)
+
 
 - Contribution à la destination : préparation des tuiles régulière (§8). Trouvé en vérifiant à Nice le nouveau calcul de l'eau, déjà en ligne.
 - Trouvé : sous le profileur, deux arrivées à Nice de la version en ligne ont occupé le worker des tuiles 53 et 57 s, au lieu de 7. Le temps y est dans `readSVarint` et `loadGeometry`, les bibliothèques qui lisent les tuiles, pas dans `fillRings` (0,1 et 0,3 s).
@@ -410,7 +419,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Réalisé : `water-mask.ts` lit chaque segment sur ses seules lignes ; `roofs.ts` `apexDistance` ne recherche plus chaque pan dans une liste ; `bridge-notable.ts` `nearEndOf` calcule ses cosinus une fois ;
   `physics.ts` `blackbodyXYZ` garde sa dernière température.
 - Preuves : `tests/earth-cpu-same.test.ts` et `tests/water-mask.test.ts` comparent au bit près avec l'ancien calcul, témoin compris. Hors du jeu, sur 500 vraies tuiles et 2 500 masques : 0 différence, 4,3 → 1,7 s, la pire 115 → 13 ms.
-  Dans le jeu, un passage par version : `waterMask` 5,2 → 0,7 s à l'arrivée, 0,56 → 0,33 s sur 20 s de vol. [Profils](docs/progress/terre-calculs-2026-12-28/nice.json).
+  Dans le jeu, un passage par version : `waterMask` 5,2 → 0,7 s à l'arrivée (**périmé** : 2,7 → 0,7 s, environ quatre fois, revérifié le 29 décembre avec deux passages par version), 0,56 → 0,33 s sur 20 s de vol. [Profils](docs/progress/terre-calculs-2026-12-28/nice.json).
 - Limites : aucun gain de cadence (929 et 927 images en 20 s). Le worker des tuiles entier passe de 14,2 à 6,9 s, mais l'eau n'en explique que 4,4 ; le reste peut venir de la charge de la machine. Temps jusqu'au monde complet non mesuré ; M1 Max et PC non plus. Mesures faites avant la fusion d'`origin/main`, non refaites depuis.
 - Suite : le fil principal n'a plus de gros poste isolé ; le HUD et l'encodage de l'image en sont les premiers.
 
@@ -24174,3 +24183,53 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   ([src/crew/press.ts](src/crew/press.ts) `SteadyList`) ; à l'École, « Quitter l'exercice » passe après les listes.
 - **Preuves** : `tests/crew-told.test.ts`, `tests/crew-press.test.ts` ; `crew-local` mesure la place de la leçon avant et après.
 - **Limites** : une panne ou un pilote qui arrive allonge encore la liste par la fin ; si elle a la place, ses lignes montent d'autant.
+
+### 2026-12-28 23:11 UTC — Ordinateur de bord : `tars "question"` revient, son coût réservé avant de partir (`feat/tars-shell-credit`)
+
+- **Contribution à la destination** (§19 expérience complète) : un programme de bord parle à TARS sans pouvoir dépasser l'heure payée par le
+  joueur (décision de Sam, 28 déc.).
+- **Réalisé** : chaque requête du tour (étapes et reprises) réserve son coût maximal avant de partir ; coupée, ou son programme tué, elle est
+  comptée à ce maximum ([src/obc/ai-credit.ts](src/obc/ai-credit.ts) `guestPurse`, [src/ai/openrouter.ts](src/ai/openrouter.ts) `Purse`).
+  4 Kio au plus par question ; refus pendant que TARS répond ; le pilote qui parle coupe le tour d'un programme ; pas de sous-agents.
+- **Trouvé en le faisant** : ce tour aurait emporté la mémoire de TARS (ce qu'il sait du joueur) vers un programme qui a le réseau, et se
+  serait présenté comme la parole du pilote. Rien de la mémoire ne part, et une seule ligne du tour y entre.
+- **Preuves** : `obc-explore` OBC-7 (1 711 états : questions, `ai`, reprises, coupures, programmes tués, heures), le contournement du 28 déc. en
+  témoin positif ; [tests/obc-credit.test.ts](tests/obc-credit.test.ts). Aucun appel payant réel : le service est joué.
+- **Limites** : pas essayé avec le vrai modèle. La réserve compte un jeton par octet : avec un modèle cher (Sonnet) et 0,05 $ par heure, une
+  question est refusée, en clair.
+
+### 2026-12-28 23:02 UTC — Le pupitre Circuit Playground, lot 5 : la carte penchée est un manche, ses sons (`feat/pupitre-cpx`)
+
+- **Contribution à la destination** (§19 : commandes) : un axe de plus dans le chemin commun des manettes, sans chemin de vol à part.
+- **Fait** : [stick.ts](src/pupitre/stick.ts), un doigt sur A7 et l'interrupteur à droite, la position au toucher prise pour milieu, zone morte et
+  courbe ; ajouté aux axes du joueur dans `PadControls` ; jamais pour les drones. Sons brefs de la carte. Les deux réglages sont éteints au départ.
+- **Défaut vu par l'explorateur, corrigé** : après ⌫ ou un changement d'appareil, le dernier ordre de la carte durait jusqu'à un battement.
+- **Preuves** : CPX-8 dans `pupitre-explore`, son défaut injecté vu ; huit façons d'arrêter le manche ; le vrai F-35 s'incline du côté demandé ;
+  e2e `pupitre`.
+- **Limites** : le sens de l'accéléromètre de la vraie carte attend la réponse de Sam ; les sons ne sont pas encore écoutés.
+- **Suite** : ce que Sam dira de l'essai.
+
+### 2026-12-28 23:14 UTC — Le pupitre Circuit Playground essayé par Sam sur sa carte (`feat/pupitre-cpx`)
+
+- **Contribution à la destination** (§19 : commandes, instruments) : le pupitre est confirmé par un joueur, sur le vrai matériel.
+- **Observé** (28 déc., vers 22:50 UTC, M1 Max, le lot 1, `25d4b6baf`) : Sam, « 1 : ok c'est le bon coté / 2 : tout marche bien ». Le sens de
+  l'inclinaison, noté « à vérifier » dans les entrées des lots 1 à 5, est le bon ; connexion, voyants, pages, interrupteur et actions marchent.
+  Intensité et seuils des pastilles : rien de signalé, valeurs gardées.
+- **Limites** : pages des modes, manche par inclinaison et sons pas encore essayés avec la carte ; coût sur machine calme non mesuré.
+
+### 2026-12-28 23:33 UTC — Le pupitre Circuit Playground : amarrer à la main montre le port (`feat/pupitre-cpx`)
+
+- **Contribution à la destination** (§19 : instruments) : la page du moment suit ce que fait le joueur, pas seulement ce que fait l'autopilote.
+- **Défaut vu par l'explorateur, corrigé** ([link.ts](src/pupitre/link.ts)) : l'interrupteur mis sur « je regarde » puis remis, un doigt resté sur A6
+  ou A7 redonnait la manette des gaz ou le manche. Il faut maintenant le reposer ; deux témoins dans `pupitre-explore`, 1 718 états sans contre-exemple.
+- **Défaut corrigé** ([sense.ts](src/pupitre/sense.ts)) : la page « port » ne venait que si l'autopilote amarrait ; à la main, jamais. Elle vient à
+  moins de 200 m du port.
+- **Essai en jeu** (kerr-mini, `20261229-010905-pupitre-modes`, carte simulée) : `pupitre-modes` 4/4, [planche](docs/progress/pupitre-cpx/planche-en-jeu.html).
+  Amarrage à la main, le voyant du côté du port ; combat, l'ambre sur les bandits, un leurre lâché ; sauvetage, 5,4 m de câble descendus ; à pied,
+  revenu de 15,6 m à 2,8 m de l'écoutille en ne suivant que le voyant, puis à bord. `pupitre` 4/4 et `character` 2/2 au même passage.
+- **Preuves** : [tests/pupitre-sense.test.ts](tests/pupitre-sense.test.ts), le Ranger devant l'ISS sur le vrai contrôleur : poussé à droite puis en
+  haut par ses propulseurs, le voyant du port part à gauche puis en bas.
+- **Défaut vu par l'essai en jeu, corrigé** ([character.ts](src/controller/character.ts) `access`) : à pied, le voyant menait au milieu de l'appareil,
+  donc contre sa coque, à 9 m de l'écoutille. Il mène maintenant à l'écoutille la plus proche.
+- **Refus du modèle aux programmes de bord** : le message dit pourquoi et quoi faire (monter le budget, ou le modèle par défaut).
+- **Limites** : les pages des modes, le manche et les sons pas encore essayés par Sam sur sa carte ; coût sur machine calme non mesuré.

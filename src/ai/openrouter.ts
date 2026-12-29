@@ -257,14 +257,22 @@ export type Answer =
   | { type: "score"; score: number; confidence: number };
 
 /** The calls, the session's cost. */
+/** What a turn may spend, looked at before each request leaves — the retries too (a program of the on-board computer's: src/obc/ai-credit.ts).
+ *  The most the request can cost is set aside: how long its answer may be, or null: it does not leave. Closed on what it cost; null: not
+ *  known (cut, no figure) — the most is counted. */
+export interface Purse {
+  open(model: string, bytes: number, maxTokens: number): { maxTokens: number; close(usd: number | null): void } | null;
+}
+
 /** why a call to OpenRouter failed */
-export type Failure = "key" | "credit" | "rate" | "server" | "network" | "timeout" | "refused";
+export type Failure = "budget" | "key" | "credit" | "rate" | "server" | "network" | "timeout" | "refused";
 const failureOf = (status: number): Failure =>
   status === 401 || status === 403 ? "key" : status === 402 ? "credit" : status === 429 ? "rate" : status >= 500 ? "server" : "refused";
 
 /** The failure said to the pilot, in his language. */
 export function failureLine(f: Failure, lang: "fr" | "en"): string {
   const L: Record<Failure, [string, string]> = {
+    budget: ["le budget de l'heure ne paie pas cette question", "the hour's budget does not pay for this question"],
     key: ["ma clé OpenRouter est refusée (Réglages › TARS)", "my OpenRouter key is refused (Settings › TARS)"],
     credit: ["le crédit OpenRouter est épuisé", "the OpenRouter credit is spent"],
     rate: ["OpenRouter me demande de ralentir — réessayez dans un instant", "OpenRouter asks me to slow down — try again in a moment"],
@@ -275,6 +283,9 @@ export function failureLine(f: Failure, lang: "fr" | "en"): string {
   };
   return L[f][lang === "fr" ? 0 : 1];
 }
+
+/** a request the purse does not pay for: it did not leave */
+class PurseShut extends Error {}
 
 export class OpenRouter {
   /** what the session has cost [USD], and the calls made */
@@ -327,9 +338,9 @@ export class OpenRouter {
     return text.includes(model) && /not a valid model|no endpoints found|not found|does not exist|unknown model/i.test(text);
   }
 
-  /** What a call cost and how much of it came from the cache. */
-  private count(u: { cost?: number; prompt_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } | undefined) {
-    this.spent += u?.cost ?? 0;
+  /** What a call cost and how much of it came from the cache. `paid`: a purse counts its cost. */
+  private count(u: Usage | undefined, paid = false) {
+    if (!paid) this.spent += u?.cost ?? 0;
     this.promptTokens += u?.prompt_tokens ?? 0;
     this.cachedTokens += u?.prompt_tokens_details?.cached_tokens ?? 0;
   }
@@ -408,7 +419,14 @@ export class OpenRouter {
     tools: unknown[],
     /** `onText`: the answer's words so far as they are written (the reply streamed): his first sentence said before the
      *  rest is written — 0.3–1.4 s measured (audit TA-04) */
-    o: { signal?: AbortSignal; timeoutMs?: number; maxTokens?: number; model?: string; onText?: (soFar: string) => void } = {},
+    o: {
+      signal?: AbortSignal;
+      timeoutMs?: number;
+      maxTokens?: number;
+      model?: string;
+      onText?: (soFar: string) => void;
+      purse?: Purse;
+    } = {},
   ): Promise<{
     content: string | null;
     tool_calls?: { id: string; type?: "function"; function: { name: string; arguments: string } }[];
@@ -418,25 +436,41 @@ export class OpenRouter {
     const timeout = AbortSignal.timeout(o.timeoutMs ?? 40_000);
     const signal = o.signal ? AbortSignal.any([o.signal, timeout]) : timeout;
     let stream = !!o.onText;
+    /** the request under way, in the purse: closed once, whatever becomes of it */
+    let held: ReturnType<Purse["open"]> = null;
+    const settle = (usd: number | null) => {
+      held?.close(usd);
+      held = null;
+    };
     try {
       let maxTokens = o.maxTokens ?? 600;
-      const ask = () =>
-        this.fetchFn(`${BASE}/api/v1/chat/completions`, {
-          method: "POST",
-          headers: this.headers(k),
-          body: JSON.stringify({
-            model: o.model ?? this.model(),
-            ...this.caching(o.model ?? this.model()),
+      const ask = () => {
+        const model = o.model ?? this.model();
+        const body = (most: number) =>
+          JSON.stringify({
+            model,
+            ...this.caching(model),
             messages,
             ...(tools.length ? { tools, tool_choice: "auto" } : {}),
-            max_tokens: maxTokens,
+            max_tokens: most,
             temperature: 0.4,
             usage: { include: true },
             ...(stream ? { stream: true } : {}),
             ...(this.noReasoning ? { reasoning: { effort: "low" } } : {}),
-          }),
+          });
+        if (o.purse) {
+          // (one asked before, refused by the service: it cost nothing)
+          settle(0);
+          held = o.purse.open(model, new TextEncoder().encode(body(maxTokens)).length, maxTokens);
+          if (!held) throw new PurseShut();
+        }
+        return this.fetchFn(`${BASE}/api/v1/chat/completions`, {
+          method: "POST",
+          headers: this.headers(k),
+          body: body(held?.maxTokens ?? maxTokens),
           signal,
         });
+      };
       let r = await ask();
       // (the model retired — renamed, withdrawn —: the default asked, for the session, said; before 13 Nov 2026 every turn
       // failed on it — audit TA-20. Looked at first: its 400 is no refusal of the brief reasoning)
@@ -453,12 +487,14 @@ export class OpenRouter {
       }
       this.calls++;
       if (!r.ok) {
+        settle(0);
         this.lastFailure = { why: failureOf(r.status), status: r.status };
         return null;
       }
       this.lastFailure = null;
       let j = await readReply(r, stream ? o.onText : undefined);
-      this.count(j.usage);
+      this.count(j.usage, !!o.purse);
+      settle(j.usage?.cost ?? null);
       // (cut by the token limit — a tool call's arguments half written, « not valid JSON », the model trying again at the whole
       // context's price: asked again once, with room — audit TA-12, 13 Nov 2026)
       if (j.choices?.[0]?.finish_reason === "length") {
@@ -469,15 +505,19 @@ export class OpenRouter {
         this.calls++;
         if (r2.ok) {
           j = await readReply(r2);
-          this.count(j.usage);
-        }
+          this.count(j.usage, !!o.purse);
+          settle(j.usage?.cost ?? null);
+        } else settle(0);
       }
       const m = j.choices?.[0]?.message;
       if (!m) return null;
       return { content: m.content ?? null, tool_calls: m.tool_calls?.length ? m.tool_calls : undefined };
-    } catch {
+    } catch (e) {
+      // (gone, its cost not known: the most it could be)
+      settle(null);
       // (aborted by the pilot — a new question, « stop » —: no failure; the clock's: a timeout; else the network)
-      if (!o.signal?.aborted) this.lastFailure = { why: timeout.aborted ? "timeout" : "network" };
+      if (e instanceof PurseShut) this.lastFailure = { why: "budget" };
+      else if (!o.signal?.aborted) this.lastFailure = { why: timeout.aborted ? "timeout" : "network" };
       return null;
     }
   }

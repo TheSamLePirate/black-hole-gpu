@@ -11,7 +11,14 @@ import { FlashGuard } from "./flash-guard";
 import type { BoardLink, Gesture, LinkConfig } from "./link";
 import { MODE_LINES, pagesNow } from "./modes";
 import type { Ring } from "./protocol";
+import { ALARM, EVENT_SOUNDS, GAP_MS, REFUSED, type Sound, TAKEN } from "./sounds";
+import { type Stick, Tilt } from "./stick";
 import type { Act, Do, Page, View } from "./view";
+
+export interface PanelConfig extends LinkConfig {
+  /** the board's few sounds */
+  sound: boolean;
+}
 
 export interface PupitreDeps {
   view(nowS: number): View;
@@ -26,6 +33,8 @@ const ANSWER_S = 0.9;
 const GREEN_S = 0.45;
 /** a repeated touch, the finger kept on A5 or A6 [s] */
 const REPEAT_S = 0.25;
+/** a stick's order this old is no order: the panel beats twenty times a second */
+const STALE_MS = 200;
 const PAGE_S = 0.8;
 
 const ACK: Act = {
@@ -48,6 +57,8 @@ export interface PupitreState {
   mode: View["mode"];
   /** the switch: nothing commands the craft */
   watching: boolean;
+  /** flown by the board's tilt now */
+  stick: Stick | null;
   /** what just happened, shown for a moment (events.ts) */
   event: EventId | null;
   said: { act: string; how: "asked" | "taken" | "refused" | "watching" } | null;
@@ -57,9 +68,16 @@ export interface PupitreState {
 const padsNow = (v: View): CraftLine["pads"] | null =>
   !MODE_LINES[v.mode].own && Object.hasOwn(CRAFT_PAGES, v.t.vessel_id) ? CRAFT_PAGES[v.t.vessel_id as VesselId].pads : null;
 
+/** a craft that takes a stick: a drone's are its pilot's radio, its pad (controller/droneflight.ts) */
+const tiltFlies = (v: View) => !MODE_LINES[v.mode].own && v.t.activity === "flight" && v.t.vessel_kind !== "drone";
+
 export class Pupitre {
   readonly links = new Set<BoardLink>();
-  config: LinkConfig = { bright: 40, autoLight: true, tilt: false };
+  config: PanelConfig = { bright: 40, autoLight: true, tilt: false, sound: false };
+  /** the board tilted, a finger on A7: the stick's order, at the last beat [ms]; null: none */
+  private flown: { stick: Stick; at: number; vessel: string } | null = null;
+  private tilts = new WeakMap<BoardLink, Tilt>();
+  private soundAt = Number.NEGATIVE_INFINITY;
   /** the lights given instead of the page (their test) */
   override: Ring | null = null;
   ring: Ring = new Paint().ring;
@@ -84,15 +102,43 @@ export class Pupitre {
     const v = this.d.view(s);
     if (v.t.vessel_id !== this.lastVessel) {
       // (another craft: a finger left on a pad does not work the new one's)
-      if (this.lastVessel) for (const l of this.links) l.disarm();
+      if (this.lastVessel) this.letGo();
       this.lastVessel = v.t.vessel_id;
       this.waiting = null;
     }
     for (const l of this.links) for (const g of l.take(now)) this.gesture(g, l, v, s);
     this.repeat(v, s);
     this.answer(v, s);
+    const flies = this.config.tilt && tiltFlies(v);
+    this.tilt(flies, v.t.vessel_id, now);
     this.ring = this.guard.pass(this.override ?? this.draw(v, s), now);
-    for (const l of this.links) l.show(this.ring, this.config, now);
+    for (const l of this.links) l.show(this.ring, { ...this.config, tilt: flies }, now);
+  }
+
+  private tilt(flies: boolean, vessel: string, now: number) {
+    this.flown = null;
+    for (const l of this.links) {
+      const T = this.tilts.get(l) ?? new Tilt();
+      this.tilts.set(l, T);
+      const stick = T.read(flies && l.phase === "live" && l.held("A7") && l.state?.left === false, l.state);
+      if (stick) this.flown = { stick, at: now, vessel };
+    }
+  }
+  /** Everything the boards hold, let go now, not at the next beat: Backspace, another craft, the page gone. */
+  letGo() {
+    this.flown = null;
+    for (const l of this.links) l.disarm();
+  }
+  /** The stick's order now, for this craft; null: none — no finger on A7, the panel's beats held up, another craft since: nothing old is flown. */
+  stick(now: number, vessel: string): Stick | null {
+    const F = this.flown;
+    return F && F.vessel === vessel && now - F.at <= STALE_MS ? F.stick : null;
+  }
+
+  private play(x: Sound | undefined, now: number) {
+    if (!x || !this.config.sound || now - this.soundAt < GAP_MS) return;
+    this.soundAt = now;
+    for (const l of this.links) l.sound(...x);
   }
 
   private key(v: View) {
@@ -120,7 +166,7 @@ export class Pupitre {
       if (g.how === "tap") this.do(v.alarm.fresh ? ACK : page.a, v, s, watching);
       else if (g.how === "long") {
         this.do(RELEASE, v, s, watching);
-        for (const x of this.links) x.disarm();
+        this.letGo();
       }
       return;
     }
@@ -156,14 +202,12 @@ export class Pupitre {
   private do(a: Act, v: View, s: number, watching: boolean) {
     const name = a.name.en;
     if (watching && !a.safe) {
-      this.said = { act: name, how: "watching" };
-      this.pulse = { c: C.amber, at: s, slow: true };
+      this.refused(name, "watching", s);
       return;
     }
     const before = a.seen(v);
     if (this.d.ask(a.do, v) !== null) {
-      this.said = { act: name, how: "refused" };
-      this.pulse = { c: C.amber, at: s, slow: true };
+      this.refused(name, "refused", s);
       this.waiting = null;
       return;
     }
@@ -172,7 +216,13 @@ export class Pupitre {
     if (before === null || this.d.pretend) this.taken(s);
     else this.waiting = { act: a, before, at: s };
   }
+  private refused(act: string, how: "refused" | "watching", s: number) {
+    this.said = { act, how };
+    this.pulse = { c: C.amber, at: s, slow: true };
+    this.play(REFUSED, s * 1000);
+  }
   private taken(s: number) {
+    this.play(TAKEN, s * 1000);
     this.said = this.said && { ...this.said, how: "taken" };
     this.pulse = { c: C.green, at: s, slow: false };
     this.waiting = null;
@@ -183,8 +233,7 @@ export class Pupitre {
     if (!Object.is(W.act.seen(v), W.before)) this.taken(s);
     else if (s - W.at > ANSWER_S) {
       this.waiting = null;
-      this.said = { act: W.act.name.en, how: "refused" };
-      this.pulse = { c: C.amber, at: s, slow: true };
+      this.refused(W.act.name.en, "refused", s);
     }
   }
 
@@ -202,12 +251,20 @@ export class Pupitre {
     // (what just happened, for a moment)
     for (const id of this.was ? eventsBetween(this.was, v) : [])
       if (!this.event || rank(id) >= rank(this.event.id) || s - this.event.at > EVENTS[this.event.id].s) this.event = { id, at: s };
+    if (this.event?.at === s) this.play(EVENT_SOUNDS[this.event.id], s * 1000);
+    if (v.alarm.fresh && this.was?.alarm.fresh === false) this.play(ALARM, s * 1000);
     this.was = v;
     const E = this.event;
     if (E) {
       const k = (s - E.at) / EVENTS[E.id].s;
       if (k >= 1 || k < 0) this.event = null;
       else EVENTS[E.id].draw(p, k);
+    }
+    // (flown by the tilt: where it leans, over the page dimmed)
+    const T = this.flown?.stick;
+    if (T) {
+      p.all([0, 0, 0], 0.55);
+      p.offset(T.roll, T.pitch, C.white, C.blue);
     }
     const P = this.pulse;
     if (P) {
@@ -243,6 +300,7 @@ export class Pupitre {
       auto: this.now(v).auto,
       mode: v.mode,
       watching: [...this.links].every((l) => l.state?.left ?? true),
+      stick: this.flown?.stick ?? null,
       event: this.event?.id ?? null,
       said: this.said,
     };

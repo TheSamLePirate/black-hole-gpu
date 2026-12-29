@@ -43,6 +43,8 @@ export class Reading {
 }
 
 const DEG = 180 / Math.PI;
+/** a port this near is what is being done, whoever flies [m] */
+const PORT_NEAR_M = 200;
 /** steps and an end: the activities' own words for it, one shape */
 const goal = (step: number, steps: number, state: "on" | "won" | "lost" = "on") => ({ step, steps, state });
 function goalOf(c: CameraController, t: ObcTelemetry): Extras["goal"] {
@@ -107,10 +109,8 @@ function extras(c: CameraController, t: ObcTelemetry, mode: PupitreMode, p: Page
       break;
     case "foot": {
       const at = c.character.place();
-      const w = c.rigWorld();
-      const s = at && w ? c.character.skyAzEl(w.X) : null;
-      const m = c.character.accessDistance();
-      if (at && s && Number.isFinite(m)) x.craft = { deg: s.az - at.viewDeg, m, reach: m <= 3 };
+      const A = c.character.access();
+      if (at && A) x.craft = { deg: A.deg - at.viewDeg, m: A.m, reach: A.m <= 3 };
       break;
     }
     case "race":
@@ -157,7 +157,8 @@ export function senseView(c: CameraController, s: Settings, t: ObcTelemetry, p: 
     onGround: t.flight.on_ground,
     launch: S?.phase === "pad" || S?.phase === "climb" || S?.phase === "abort",
     entry: S?.phase === "entry" || (flies && !!c.entryRun && c.entryRun.phase === "entry"),
-    docking: flies && t.systems.autopilot === "dock",
+    // (flown by hand too, once the port is near)
+    docking: flies && (t.systems.autopilot === "dock" || (!!c.dockInfo && !c.dockInfo.docked && c.dockInfo.range < PORT_NEAR_M)),
     blackhole: t.body === "gargantua",
     aircraft: isAircraft(fleet.active),
     runway: !!R && height < 1500 && Math.abs(R.loc_deg) < 30 && R.dist_m < 25_000 && t.flight.vertical_speed_mps < 1,

@@ -1,6 +1,7 @@
 // The Circuit Playground panel's mind and its pages (docs/PLAN-PUPITRE-CPX.md): every craft and every mode has its own, each page draws and
 // acts, the grammar is one; the port opened by a click alone, one owner at a time; no light ever flashes more than three times a second.
 import { describe, expect, test } from "bun:test";
+import { PadControls } from "../src/input/devices";
 import { KEYMAP } from "../src/input/keymap";
 import { CRAFT_PAGES } from "../src/pupitre/crafts";
 import { type DemoCraft, demoView } from "../src/pupitre/demo";
@@ -320,6 +321,102 @@ describe("the grammar", () => {
     await w.connected();
     for (const c of ["A1", "A2", "A3", "A4", "A7", "A", "B"] as const) await w.press(c);
     expect(w.names()).toEqual(["menu:ok", "menu:next"]);
+  });
+});
+
+describe("flown by the tilt", () => {
+  const lean = (w: PanelWorld, ax: number, ay: number) => Object.assign(w.board.fingers, { ax, ay });
+  const flying = async () => {
+    const w = new PanelWorld();
+    w.tilt = true;
+    await w.connected();
+    // (lying askew on the table: that is the middle)
+    lean(w, 12, -8);
+    await w.run(200);
+    expect(w.host.stick()).toBeNull();
+    w.finger("A7", true);
+    await w.run(150);
+    expect(w.host.stick()).toEqual({ pitch: 0, roll: 0 });
+    return w;
+  };
+
+  test("a finger on A7: the way it lies is the middle, right side down banks right, the socket up raises the nose; the finger lifted, nothing", async () => {
+    const w = await flying();
+    lean(w, 12 - 40, -8);
+    await w.run(150);
+    const right = w.host.stick()!;
+    expect([right.roll > 0.3, right.roll < 1, Math.abs(right.pitch)]).toEqual([true, true, 0]);
+    lean(w, 12, -8 + 80);
+    await w.run(150);
+    expect(w.host.stick()).toEqual({ pitch: 1, roll: 0 });
+    // (a tremble is no order)
+    lean(w, 12 + 8, -8 - 8);
+    await w.run(150);
+    expect([w.host.stick()!.pitch, w.host.stick()!.roll].map(Math.abs)).toEqual([0, 0]);
+    lean(w, 80, 80);
+    w.finger("A7", false);
+    await w.run(100);
+    expect(w.host.stick()).toBeNull();
+    // (touched again: the middle is where it lies now)
+    w.finger("A7", true);
+    await w.run(150);
+    expect(w.host.stick()).toEqual({ pitch: 0, roll: 0 });
+    expect(w.asked).toEqual([]);
+  });
+
+  test("whatever stops it stops the stick: the switch, Backspace, the cable, a mute board, a page held up, a drone, the option", async () => {
+    const stops: [string, (w: PanelWorld) => void | Promise<void>, number][] = [
+      ["the switch on « I watch »", (w) => void (w.board.fingers.left = true), 100],
+      ["Backspace", (w) => w.host.pilotTakes(), 100],
+      ["the cable out", async (w) => (w.board.pull(), await flushAll(w)), 25],
+      ["a board gone mute", (w) => void (w.board.frozen = true), 2100],
+      ["the page held up", (w) => void (w.stuck = true), 250],
+      ["a drone taken", (w) => void (w.craft = "drone"), 100],
+      ["the option off", (w) => void (w.tilt = false), 100],
+      ["a menu", (w) => void (w.mode = "title"), 100],
+    ];
+    for (const [what, stop, ms] of stops) {
+      const w = await flying();
+      lean(w, -60, -8);
+      await w.run(150);
+      expect([what, w.host.stick()!.roll]).toEqual([what, 1]);
+      await stop(w);
+      await w.run(ms);
+      expect([what, w.host.stick()]).toEqual([what, null]);
+      if (what !== "Backspace") continue;
+      // (the finger still there: nothing until it is lifted)
+      await w.run(500);
+      expect(w.host.stick()).toBeNull();
+    }
+  });
+
+  test("a stick among the player's own: added to them, never past the full", () => {
+    const P = new PadControls(() => []);
+    P.panel = () => ({ pitch: 0.4, roll: -1 });
+    expect(P.read().commands.axes).toEqual({ pitch: 0.4, roll: -1 });
+    P.panel = () => null;
+    expect(P.read().commands.axes).toEqual({});
+    P.panel = () => ({ pitch: 1, roll: 1 });
+    P.suspended = true;
+    expect(P.read().commands.axes).toEqual({});
+  });
+});
+
+describe("the sounds", () => {
+  test("none unless asked for; then short, one at a time", async () => {
+    const heard = async (on: boolean) => {
+      const w = new PanelWorld();
+      w.sound = on;
+      await w.connected();
+      for (let i = 0; i < 6; i++) await w.press("A1", 50);
+      w.refuses = true;
+      await w.press("A1", 50);
+      await w.run(1200);
+      return w.board.heard.filter((l) => l.startsWith(">T"));
+    };
+    expect(await heard(false)).toEqual([]);
+    const on = await heard(true);
+    expect([on.length > 2, on.length <= 7, on.at(-1)!.startsWith(">T 196 140")]).toEqual([true, true, true]);
   });
 });
 

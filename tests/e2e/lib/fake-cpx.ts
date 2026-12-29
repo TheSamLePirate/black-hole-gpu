@@ -19,6 +19,8 @@ setInterval(() => board.step(), 10);
 (globalThis as Record<string, unknown>).__cpx = {
   board,
   asked: () => asked,
+  /** allowed on an earlier day: taken up by itself once its setting is on */
+  allow: () => void asked++,
   finger(c: (typeof CONTACTS)[number], down: boolean) {
     const f = board.fingers;
     const i = CONTACTS.indexOf(c);
