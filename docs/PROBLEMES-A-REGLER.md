@@ -334,6 +334,33 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Où** : `src/vessels.ts`, `src/ui/flighthub.ts`.
 - **Preuve** : lu dans le code. **Piste** : un plein de 425 kg, ou « moitié » dans la fiche. Guide à relire : `ec130`.
 
+### Vu de l'extérieur, un rectangle d'un pixel entoure l'appareil (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : vue extérieure en vol, ciel ou relief derrière l'appareil : F-35 devant le mont Blanc, A320 en croisière.
+- **Vu** : un trait sombre d'un pixel, droit, dessine une partie d'un cadre autour de l'appareil. F-35, image de 1 920 × 950 : bord gauche à x = 113, haut à y = 214, bas à y = 896, le bas s'arrête à x = 1 649. A320 : bord gauche à x = 289. Aucun trait trouvé sur les vues extérieures du H145 et de l'EC130.
+- **Cause (supposée)** : le bord de la boîte où l'appareil est dessiné à part. Elle est arrondie à 128 pixels (`src/ship.ts`, `up`, vers la ligne 4507) et le cadre du F-35 mesure 1 536 pixels de large, soit 12 × 128. Sa composition, ou l'affichage qui relit `shipRect` (`src/renderer.ts:10668`), assombrirait la première rangée.
+- **Preuve** : vu et mesuré sur deux captures du jeu ; la cause n'est pas essayée. **Piste** : laisser un pixel de marge à la boîte, ou borner la lecture à l'intérieur ; un essai qui cherche une colonne plus sombre que ses deux voisines. Images des guides à refaire ensuite : `f35` (`heros`), `a320` (`croisiere`).
+
+### Au large de Porquerolles, une tache claire à bord droit dans la mer (relevé le 29 décembre 2026, guides)
+
+- **Où** : 42,97° N, 6,30° E, le 10 juillet 2026 à 15 h 30 UTC, un H145 posé sur ses flotteurs, vue extérieure à 17 m.
+- **Vu** : la mer passe d'un coup du bleu profond à un beige clair ; la limite est nette et droite, sur toute la largeur de l'image derrière l'appareil. Attendu : un passage continu, selon la profondeur.
+- **Preuve** : vu sur une capture du jeu (`flotteurs`, guide H145). **Cause** : non cherchée ; supposée : deux données de profondeur qui se touchent sans raccord, ou un fond clair vu sous une eau trop mince. Voir aussi les entrées sur la bathymétrie dans ce fichier.
+- **Piste** : lire la profondeur de part et d'autre du bord. Guide à relire : `h145` (image reprise plus au large).
+
+### Le Lander posé flotte à 6 m du sol (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : tout atterrissage du Lander ; `src/gear.ts`, `GEARS.lander` : `height: 6`, quatre appuis à y = −6,15.
+- **Vu** : sur la Lune, posé (« POSÉ », 0,0 m), le vaisseau reste en l'air, son ombre loin dessous ; très net à pied à côté de lui. Attendu : il repose sur ses quatre blocs d'angle.
+- **Cause (lue dans le code)** : le bas du modèle (`assets/lander/lander.bin`) est à y = 0, le contact est donc 6 m plus bas, et aucune jambe n'est dessinée. Le même défaut a été corrigé chez le Ranger (commentaire de `GEARS.ranger`, 6 m ramenés à 1,8 m).
+- **Preuve** : vu sur deux captures du jeu et lu dans le code. **Piste** (non essayée) : ramener `height` vers 0 avec les appuis sous les quatre blocs, ou dessiner des jambes. La hauteur du centre de masse et l'angle de basculement changent : revoler les atterrissages. Guide à relire : `lander`.
+
+### Points rouges et blancs sous le ventre du Lander (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : Lander posé sur la Lune, coque dans l'ombre, astronaute en combinaison orange debout devant.
+- **Vu** : un paquet de pixels rouges, blancs et bleus sous la coque, et des points rouges le long de ses arêtes. Attendu : une ombre unie.
+- **Preuve** : vu sur une capture du jeu (`a-pied`, guide Lander). **Cause** : non cherchée ; supposée : un reflet de l'image à l'écran qui prend les couleurs de la combinaison. **Piste** : la même vue sans l'astronaute, puis sans les reflets.
+
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
 - `docs/VOL-HELICOPTERES.md` : B pour les flotteurs ; protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
