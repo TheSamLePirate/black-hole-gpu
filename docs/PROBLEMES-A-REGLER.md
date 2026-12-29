@@ -373,6 +373,19 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : le plan dit « Moon periapsis 154,403 km », « aim rough — corrections will refine it », et la correction prévue vaut 0,0 m/s. Attendu : un point bas proche des 100 km demandés, ou un refus.
 - **Preuve** : vu sur une capture du jeu ; le plan n'a pas été volé, il est donc possible qu'une correction en route le rattrape. **Piste** : voler ce plan une fois ; sinon refuser un plan dont la visée n'a pas convergé, ou proposer la date suivante. Guide à relire : `ranger`.
 
+### Manettes : Échap pendant un calibrage laisse l'écran ouvert et les commandes coupées (relevé le 29 décembre 2026, guides)
+
+- **Où** : écran MANETTES, assistant d'une radio ou écoute d'un bouton (`src/ui/pads-screen.ts:155`, `src/ui/keys.ts`, `closeFront`).
+- **Vu** : Échap annule l'étape en cours, mais retire aussi l'écran de la pile d'Échap : un second Échap ne le ferme plus. Tant qu'il est ouvert, manettes et radios restent suspendues ; seul le bouton Retour en sort. Attendu : un Échap annule l'étape, le suivant ferme l'écran.
+- **Preuve** : lu et relu dans le code ; une capture montre cet écran resté ouvert en vol, ce qui va dans ce sens. **Piste** : se réinscrire dans la pile quand l'écran reste ouvert, ou prendre l'annulation par `onEscapePriority`. Guide à relire : `drone`.
+
+### Drone, profils : le champ du nom est un grand rectangle gris (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : Réglages, drone, profils et Betaflight (`src/ui/settings/drone-profiles.ts:108`).
+- **Vu** : le champ « Nom du profil » occupe un grand bloc gris de plusieurs lignes, sans le style des autres champs. Attendu : une ligne, comme la recherche des réglages.
+- **Cause (lue dans le code)** : il porte la classe `pls-search` sans `tt-search` ; `src/ui/menus.css:141` lui donne alors 260 px dans le sens de la hauteur.
+- **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : les deux classes, comme `src/ui/settings/player.ts:316`. Guide à relire : `drone` (`diff`).
+
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
 - `docs/VOL-HELICOPTERES.md` : B pour les flotteurs ; protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
