@@ -146,7 +146,8 @@ struct Params {
   // clock [s] — forest.wgsl forestSway)
   scenery: array<vec4f, 8>,
   walk: array<vec4f,5>, // camera-relative shared walking heightfield, in the existing table buffer
-  // the ships' wakes near the camera (renderer: wakeParams; seaWake): [0] their count; then two each — the ship
+  // the ships' wakes near the camera (renderer: wakeParams; seaWake): [0] their count, then (y) how far the near sea's image covers the
+  // water whole [m] (src/sea/near-sea.ts; 0: nowhere — shadeWater leaves what lies nearer to it); then two each — the ship
   // from the camera on the Earth's axes [m] and its length [m]; its bow's way (its length its beam [m]) and its
   // speed [m/s]
   wake: array<vec4f, 17>,
@@ -19504,6 +19505,20 @@ fn shadeWater(@builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_id) l
   var tM = moments[idx].y / bodyRadius(k) * EARTH_RM;
   if (tM <= 0.0) { tM = terrainRasterHint(pos); }
   if (tM <= 0.0) { tM = terrainRasterHint(centre); }
+  // (under the near sea's image: nothing to shade, a finished pixel all the same — left as it was, what the passes keep in it between
+  // them went into the image, a blaze along the horizon)
+  if (tM > 0.0 && tM < P.wake[0].y) {
+    accum[idx] = vec4f(0.0, 0.0, 0.0, 1.0);
+    moments[idx] = vec2f(rasterMark(0.0, 1.0), tM / EARTH_RM * bodyRadius(k));
+    stamps[idx] = P.frame.x;
+    if (WATER_PAIR_ON) {
+      let pair = WATER_PAIR.y * W + WATER_PAIR.x;
+      accum[pair] = accum[idx];
+      moments[pair] = moments[idx];
+      stamps[pair] = P.frame.x;
+    }
+    return;
+  }
   let ray = rasterRay(pos, k);
   // (R6a-ciel: a ray the mirage's air turns back up before this sea — the tracer's sky there, main's)
   if (mirageEscapes(ray.look)) { return; }

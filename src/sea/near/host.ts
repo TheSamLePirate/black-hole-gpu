@@ -35,6 +35,8 @@ function wholeImage(): Loose {
 export interface NearSea {
   /** the sea's image, in the backdrop's units: colour, and in w how far the water lies [m], 0 where there is none before the scene */
   readonly output: GPUTexture | null;
+  /** its scene, for a measure: what each part of it costs */
+  readonly scene: Loose;
   /** the vendored water itself: its level, its waves, its breakers, what moves in it */
   readonly water: Loose;
   /** the sky it mirrors: an equirect image of ours (rows from the zenith down), read when it is told anew */
@@ -50,7 +52,18 @@ export interface NearSea {
   dispose(): void;
 }
 
-export async function createNearSea(device: GPUDevice, options: NearSeaOptions): Promise<NearSea> {
+/**
+ * Three on a device, once: what the vendored water shares between two of its waters (its foam's pictures, its pipelines: gpu-kit.js once)
+ * is held by the renderer it was first made with — disposed of with the first water, it left the second one drawing destroyed textures.
+ */
+const guests = new WeakMap<GPUDevice, Promise<Loose>>();
+function guestOf(device: GPUDevice): Promise<Loose> {
+  let g = guests.get(device);
+  if (!g) guests.set(device, (g = makeGuest(device)));
+  g.catch(() => guests.delete(device));
+  return g;
+}
+async function makeGuest(device: GPUDevice): Promise<Loose> {
   const canvas = new OffscreenCanvas(16, 16) as Loose;
   canvas.style = {};
   const heard = device.onuncapturederror;
@@ -65,7 +78,11 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
   renderer.toneMapping = T.NoToneMapping;
   renderer.shadowMap.enabled = false;
   renderer.autoClear = true;
+  return renderer;
+}
 
+export async function createNearSea(device: GPUDevice, options: NearSeaOptions): Promise<NearSea> {
+  const renderer = await guestOf(device);
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(50, 1, NEAR, FAR);
   const sun = new T.DirectionalLight(0xffffff, 1);
@@ -216,6 +233,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     get output() {
       return out ? renderer.backend.get(out.texture).texture : null;
     },
+    scene,
     water,
     sky(equirect) {
       if (sky?.sourceTexture !== equirect) {
@@ -266,7 +284,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       pmrem.dispose();
       sky?.dispose();
       none.destroy();
-      renderer.dispose();
+      sun.dispose();
     },
   };
 }

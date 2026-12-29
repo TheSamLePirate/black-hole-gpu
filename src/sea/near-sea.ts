@@ -85,10 +85,26 @@ export function beachAlbedo(seen: Vec3, sky: Vec3, height: number, sunlight: Vec
 const FLOATS = 20 + 28;
 /** the ground's news is read again no sooner than this after the last [ms] */
 const AGAIN_MS = 2500;
-const vec = (v: readonly number[]) => v.map((x) => +x.toFixed(2)).join();
-/** the sea's key: a new one, a new water */
-const keyOf = (s: NearSeaState, q: string) =>
-  `${q}|${s.look.scattering[2].toFixed(3)}|${vec(s.wind.map((x) => Math.round(x)))}|${s.swell.map((w) => `${Math.round(w.height * 4)},${Math.round(w.period)},${w.towards.map((x) => Math.round(x * 6))}`)}`;
+
+/** the waves are laid anew no sooner than this after the last [ms]: some seconds of work beside the page, and another sea's crests */
+const SEA_KEPT_MS = 30_000;
+const turned = (a: readonly number[], b: readonly number[]) =>
+  Math.acos(
+    Math.min(Math.max((a[0]! * b[0]! + a[1]! * b[1]!) / Math.max(Math.hypot(a[0]!, a[1]!) * Math.hypot(b[0]!, b[1]!), 1e-9), -1), 1),
+  );
+/** The sea has become another one, that a watcher would see: the wind, a swell, the water itself — not a tenth of a knot more. */
+export function seaChanged(a: NearSeaState, b: NearSeaState): boolean {
+  const ua = Math.hypot(...a.wind),
+    ub = Math.hypot(...b.wind);
+  if (Math.abs(ua - ub) > Math.max(1.5, 0.25 * ua) || (Math.min(ua, ub) > 3 && turned(a.wind, b.wind) > 0.45)) return true;
+  if (a.swell.length !== b.swell.length) return true;
+  for (const [i, p] of a.swell.entries()) {
+    const q = b.swell[i]!;
+    if (Math.abs(p.height - q.height) > Math.max(0.25, 0.2 * p.height) || Math.abs(p.period - q.period) > 1.5) return true;
+    if (turned(p.towards, q.towards) > 0.3) return true;
+  }
+  return a.look.absorption.some((c, i) => Math.abs(c - b.look.absorption[i]!) > 0.25 * c);
+}
 
 export class NearSeaLayer {
   /** a measure's lever, and the player's setting */
@@ -98,7 +114,7 @@ export class NearSeaLayer {
   coast: Coast | null = null;
   private anchor: CoastAnchor | null = null;
   private module: Promise<NearModule> | null = null;
-  private sea: { water: NearSea; key: string; coast: Coast; clock: number; born: number } | null = null;
+  private sea: { water: NearSea; quality: NearSeaQuality; state: NearSeaState; coast: Coast; clock: number; born: number } | null = null;
   private making = false;
   private failed = 0;
   private share = 0;
@@ -173,6 +189,10 @@ export class NearSeaLayer {
   get under(): number | null {
     return this.state === "drawn" ? (this.sea?.water.under ?? null) : null;
   }
+  /** the distance within which its image leaves nothing of the game's own water [m]; 0: nowhere (not drawn, or coming in) */
+  get covers(): number {
+    return this.state !== "drawn" || this.share < 1 ? 0 : (this.sea?.water.under ?? -1) > 0 ? 1e6 : NEAR_SEA_FAR[0];
+  }
   get drawn() {
     return this.state === "drawn";
   }
@@ -228,9 +248,13 @@ export class NearSeaLayer {
       this.state = "no sea near";
       return false;
     }
-    const key = keyOf(v.sea, v.quality);
-    if ((!this.sea || this.sea.key !== key || this.sea.coast !== coast) && !this.making && this.failed < 3)
-      this.make(v, coast, key, [x, v.h, z]);
+    const s = this.sea;
+    if (
+      !this.making &&
+      this.failed < 3 &&
+      (!s || s.coast !== coast || s.quality !== v.quality || (v.now - s.born > SEA_KEPT_MS && seaChanged(s.state, v.sea)))
+    )
+      this.make(v, coast, [x, v.h, z]);
     if (!this.sea || this.sea.coast !== coast || !this.pipes || !v.probe) {
       this.state = this.failed >= 3 ? "failed" : "making the water";
       this.share = 0;
@@ -241,7 +265,7 @@ export class NearSeaLayer {
     this.state = "drawn";
     return this.share > 0;
   }
-  private make(v: NearSeaView, coast: Coast, key: string, position: Vec3) {
+  private make(v: NearSeaView, coast: Coast, position: Vec3) {
     this.making = true;
     this.module ??= import(/* @vite-ignore */ moduleUrl()) as Promise<NearModule>;
     const ground = {
@@ -264,7 +288,7 @@ export class NearSeaLayer {
       .then(
         (water) => {
           const old = this.sea;
-          this.sea = { water, key, coast, clock: old?.clock ?? 100, born: v.now };
+          this.sea = { water, quality: v.quality, state: v.sea, coast, clock: old?.clock ?? 100, born: v.now };
           this.skyAt = -1e9;
           if (this.sand) water.sand(this.sand);
           // (freed once the frames that read it are done)

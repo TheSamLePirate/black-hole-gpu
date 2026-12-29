@@ -5112,6 +5112,8 @@ export class Renderer {
     // the ships' wakes (controller/seatraffic.ts seaWakes): each from the eye on the Earth's axes [m] (float64 here)
     const wat = PARAMS.wake;
     f.fill(0, wat, wat + WAKE_VEC4S * 4);
+    // (the water under the near sea's image left unshaded: trace.wgsl shadeWater)
+    if (!o.probe && t === this.live) f[wat + 1] = this.nearSea?.covers ?? 0;
     if (!o.probe && this.seaWakes.length && near?.index === earthK && altKm < 30) {
       // (the camera on the Earth's axes [m]: the trace's own — seaParams's —, not the craft's: an orbiting view's eye
       // is a hundred metres off it)
@@ -6701,7 +6703,8 @@ export class Renderer {
     if (!this.seaFft || !s.seaFft || !H || H.weight <= 0) return out;
     // (the raster drawing the water and no sea of it for a while — over Paris, 150 km inland —: the waves not computed, ~2 ms
     // on an M1; back within a probe's frames once some sea is drawn, its far trains meanwhile)
-    if (this.rasterWaterNow && this.frameStamp - this.seaSeenStamp > SEA_UNSEEN_FRAMES) return out;
+    // (under the near sea's image no water is shaded, so none is seen: its clock and its state are still asked)
+    if (this.rasterWaterNow && this.frameStamp - this.seaSeenStamp > SEA_UNSEEN_FRAMES && !this.nearSea?.covers) return out;
     const miller = H.world === "miller";
     // (Miller: its wind's chop held by the depth — a breaking wave is no higher than ~0.8 of it —, no swell but the giant waves';
     // Titan: a fully developed sea at its gravity — Pierson–Moskowitz's Hs 0.21 U²/g, Tp 7.16 U/g: centimetres, seconds)
@@ -9186,6 +9189,8 @@ export class Renderer {
       F = this.seaFftLast;
     this.seaSurfaceDrawn = false;
     if (!this.seaSurfaceOn || !S || !F || !this.seaFft?.ready || !this.terrainRaster || F[0]! < 0.5) return;
+    // (the near sea's own waves stand there)
+    if (this.nearSea?.covers) return;
     if (!(S.hc < 3000) || S.weight <= 0) return;
     const st = this.seaFft.stats;
     const amp = 4 * Math.sqrt(st.height) + 1;

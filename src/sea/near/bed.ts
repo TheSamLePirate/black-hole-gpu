@@ -152,9 +152,18 @@ function sand(p: Loose, far: Loose, tint: Loose) {
   const n = mx_noise_float;
   const broad = n(p.xz.mul(0.045)).mul(0.5).add(0.5),
     patch = n(p.xz.mul(0.6)).mul(0.5).add(0.5);
-  const grain = n(p.xz.mul(210))
-    .mul(float(1).sub(smoothstep(1.5, 6, far)))
-    .mul(0.14);
+  // (what the distance leaves nothing of is not worked out: eight of the eleven noises, 1.3 ms from 40 m up)
+  const grain = Fn(() => {
+    const g = float(0).toVar();
+    If(far.lessThan(6), () => {
+      g.assign(
+        n(p.xz.mul(210))
+          .mul(float(1).sub(smoothstep(1.5, 6, far)))
+          .mul(0.14),
+      );
+    });
+    return g;
+  })();
   const colour = mix(vec3(0.42, 0.33, 0.215), vec3(0.54, 0.44, 0.31), broad.mul(0.65).add(patch.mul(0.35)))
     .mul(grain.add(1))
     .mul(tint);
@@ -170,9 +179,13 @@ function sand(p: Loose, far: Loose, tint: Loose) {
     return ripple.mul(smoothstep(-0.2, -0.9, p.y)).mul(float(1).sub(smoothstep(7, 22, far)));
   };
   const e = 0.015;
-  const relief = vec2(
-    heightOf(p.xz.add(vec2(e, 0))).sub(heightOf(p.xz.sub(vec2(e, 0)))),
-    heightOf(p.xz.add(vec2(0, e))).sub(heightOf(p.xz.sub(vec2(0, e)))),
-  ).div(2 * e);
+  const relief = Fn(() => {
+    const s = vec2(0).toVar();
+    If(far.lessThan(22).and(p.y.lessThan(-0.2)), () => {
+      const here = heightOf(p.xz).toVar();
+      s.assign(vec2(heightOf(p.xz.add(vec2(e, 0))).sub(here), heightOf(p.xz.add(vec2(0, e))).sub(here)).div(e));
+    });
+    return s;
+  })();
   return { colour, relief };
 }
