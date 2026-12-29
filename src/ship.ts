@@ -476,6 +476,20 @@ export interface ShipCompose {
   stars: GPUBuffer;
 }
 
+/**
+ * The craft's box as an enlarging display may read it: a pixel in from its own edges, but where they are the image's. Its image is kept
+ * from frame to frame and written in its box alone: the pixels beside it are an older view's — the cockpit's, dark and opaque —, and the
+ * display's filter took a share of them along the box, a dark line about the craft (29 Dec 2026). The box has two pixels of margin or
+ * more round the craft: nothing of it is left out.
+ */
+export function innerBox([x, y, w, h]: readonly number[], W: number, H: number): [number, number, number, number] {
+  const x0 = x! > 0 ? x! + 1 : 0,
+    y0 = y! > 0 ? y! + 1 : 0;
+  const x1 = x! + w! < W ? x! + w! - 1 : x! + w!,
+    y1 = y! + h! < H ? y! + h! - 1 : y! + h!;
+  return [x0, y0, Math.max(x1 - x0, 0), Math.max(y1 - y0, 0)];
+}
+
 export interface ShipView {
   /** Camera translation near a walking observer needs a fresh map each frame. */
   forceShadow?: boolean;
@@ -3220,7 +3234,7 @@ export class ShipRenderer {
    *  shadow map's second half — shadowed by their own parts (a tower's lattice on its floors) and their shadows on the ground under
    *  them (trace.wgsl shipShadow) — when the one the view looks at; false: none (their shadows' cost, tests/e2e/gis-eiffel) */
   gisCast = true;
-  /** (a measuring mask, 0 in play — ship.wgsl fs, S.air.x): 1 no shadow map read, 2 no screen reflection, 4 no probe specular, 8 no shading
+  /** (a measuring mask, 0 in play but its 2 with a walker out — ship.wgsl fs, S.air.x): 1 no shadow map read, 2 no screen reflection, 4 no probe specular, 8 no shading
    *  at all (a flat grey: the geometry's cost alone) — the
    *  hull's shading's parts priced by A/B (tests/e2e/perf-ab.e2e.test.ts SET=ship); a uniform, no recompile */
   debugFs = 0;
@@ -4100,7 +4114,10 @@ export class ShipRenderer {
     // (y: the GIS objects' dither's frame — ship.wgsl gisDither)
     this.ditherFrame = (this.ditherFrame + 1) % 64;
     const shut = this.flown ? bayDark(v.shuttle) : 0;
-    this.device.queue.writeBuffer(this.uniform, AIR_AT, new Float32Array([this.debugFs, this.ditherFrame, v.airOn ? 1 : 0, shut]));
+    // (someone on foot: the image holds what is no scene at infinity — the hull mirrored the astronaut's orange suit on the Moon,
+    // 29 Dec 2026 —: the probe's reflections alone)
+    const fs = v.forceShadow ? this.debugFs | 2 : this.debugFs;
+    this.device.queue.writeBuffer(this.uniform, AIR_AT, new Float32Array([fs, this.ditherFrame, v.airOn ? 1 : 0, shut]));
     // (the flown craft's x and y axes in C — the columns of R —, else the camera's: S.shRefA/B, read by no shader since the map's
     // frame went back to the camera's, 5 Nov — its slots kept for the layout; to retire with the uniform's next reshuffle)
     this.device.queue.writeBuffer(

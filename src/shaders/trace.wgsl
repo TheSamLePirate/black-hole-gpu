@@ -9987,6 +9987,9 @@ fn seaCraftWake(o: ptr<function, SeaWake>, A: vec4f, B: vec4f, up: vec3f, footM:
   let press = -A.w - select(1.0, 11.0, cam);
   let rotor = press > 1.5;
   let hover = clamp(press - select(0.0, 2.0, rotor), 0.0, 1.0);
+  // (a wing carries it, its engines push aft: in flight only, never a rotor's — a helicopter lying on its floats, its rotor
+  // unloaded, had a fighter's exhaust and a wing's lane on the water about it: a pale straight-edged patch, 29 Dec 2026)
+  let wing = select(smoothstep(20.0, 45.0, U), 0.0, rotor);
   let at = select(A.xyz, toBody(A.x * P.camRight.xyz + A.y * P.camUp.xyz + A.z * P.camFwd.xyz), cam);
   let rel = SEA_D - at;
   let h = -dot(rel, up);
@@ -10006,9 +10009,9 @@ fn seaCraftWake(o: ptr<function, SeaWake>, A: vec4f, B: vec4f, up: vec3f, footM:
   let age = max(x - aft, 0.0) / max(U, 1.0);
   let r = length(vec2f(x - aft, y));
   // (the lane: the vortices' pair spreading out along the water at ~1.5 m/s, the ruffle fading over ~8 s)
-  if (x > aft - span) {
+  if (!rotor && x > aft - span) {
     let half = 0.45 * span + 0.6 * hh + 1.5 * age;
-    let lane = smoothstep(half * 1.25, half * 0.6, abs(y)) * smoothstep(aft - span, aft, x) * exp(-age / 8.0) * (1.0 - hover);
+    let lane = smoothstep(half * 1.25, half * 0.6, abs(y)) * smoothstep(aft - span, aft, x) * exp(-age / 8.0) * (1.0 - hover) * wing;
     (*o).rough = max((*o).rough, 0.15 * s0 * lane);
     // (the ripples run out from its edges: capillary-gravity waves of ~1.5 m, faded where the pixel does not resolve them)
     let edge = abs(abs(y) - half);
@@ -10016,7 +10019,7 @@ fn seaCraftWake(o: ptr<function, SeaWake>, A: vec4f, B: vec4f, up: vec3f, footM:
     let ripple = sin(k * edge - TAU * 1.0 * tclock) * exp(-edge / 6.0) * smoothstep(3.0, 0.75, footM) * lane;
     (*o).g += 0.08 * s0 * ripple * sign(y) * side;
     // (the spray: within ~0.6 span the sheet thrown up behind it, whitest where the downwash first strikes)
-    let spray = smoothstep(1.4 * span, 0.2 * span, hh) * smoothstep(half * 1.1, half * 0.3, abs(y)) * exp(-age / 1.5) * smoothstep(aft - 0.5 * span, aft + span, x);
+    let spray = smoothstep(1.4 * span, 0.2 * span, hh) * smoothstep(half * 1.1, half * 0.3, abs(y)) * exp(-age / 1.5) * smoothstep(aft - 0.5 * span, aft + span, x) * max(hover, wing);
     let pn = noise01(anchor + vec3i(0, 0, 8), vec3f(x / 3.0, y / 2.0, tclock * 0.6));
     (*o).foam = max((*o).foam, spray * clamp(0.4 + 0.8 * pn, 0.0, 1.0));
     (*o).bub = max((*o).bub, lane * s0 * smoothstep(1.2 * span, 0.3 * span, hh));
@@ -10024,9 +10027,9 @@ fn seaCraftWake(o: ptr<function, SeaWake>, A: vec4f, B: vec4f, up: vec3f, footM:
   // (the engine's exhaust: its plume — aimed down by the angle of attack, its edge spreading at ~11° — reaches the water some
   // 3.7 h behind the tail, its centreline speed fallen as u₀ 6 D / x (a turbulent jet: ~400 m/s, D 1.2 m): at 15 m still ~30 m/s —
   // a narrow lane of torn spray and churned, aerated water, the trail a fast low pass leaves; above ~40 m too weak to show)
-  if (hover < 1.0) {
+  if (hover < 1.0 && wing > 0.0) {
     let dEx = 3.7 * hh;
-    let jet = smoothstep(12.0, 40.0, 2900.0 / max(dEx, 1.0)) * (1.0 - hover);
+    let jet = smoothstep(12.0, 40.0, 2900.0 / max(dEx, 1.0)) * (1.0 - hover) * wing;
     if (jet > 0.0 && x > dEx - 15.0) {
       let ageE = max(x - dEx, 0.0) / max(U, 1.0);
       let halfE = 0.12 * dEx + 1.0 + 1.2 * ageE;

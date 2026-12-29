@@ -420,7 +420,7 @@ export const SPACE_LESSONS: SpaceLesson[] = [
         demoSay: "The docking autopilot: Waypoint 2, then the final approach.",
       },
     ],
-    end: "Hard dock. Closing under 0.3 m/s, within 30 cm of the axis.",
+    end: "Hard dock. Closing under 0.5 m/s, within 30 cm of the axis.",
   },
   {
     id: "entry",

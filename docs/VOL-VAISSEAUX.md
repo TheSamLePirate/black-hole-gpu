@@ -779,7 +779,7 @@ vers l'horizon (le *virage gravitationnel*) pour prendre la vitesse orbitale (~7
 Lune). Mesuré (VAISSEAUX.fr.md) : de Tranquillité vers 100 km, 2 042 m/s pour un minimum théorique de 1 718.
 
 **Au clavier** : **U** — sans objectif, la montée vise **3 % du rayon hors de l'air** (≈ **52 km** sur la Lune, rayon
-1 737 km) ; l'onglet LAUNCH de l'ordinateur de vol propose 200 km ; 100 km est l'objectif de la leçon de l'école.
+1 737 km) ; la rubrique « Décoller » de l'ordinateur de vol propose 200 km ; 100 km est l'objectif de la leçon de l'école.
 Par code : `c.launchGoal = { altKm: 100, incDeg: null }` **avant** `setAuto("takeoff")` — il reste d'un vol à l'autre.
 Puis la bascule et la circularisation.
 Sur une piste avec de l'air, le Ranger roule, se cabre à 110 m/s et monte. Le compte rendu donne une note sur 20
@@ -1320,8 +1320,9 @@ en assisté). Les réglages de manette de l'interface (levier tactile, hub) **te
 est absolue mais « reprise » comme un fader : elle ne prend la main qu'en croisant la valeur courante. Les touches sont
 ignorées dans la vue extérieure libre, la vue cabine, et avec un spectateur.
 
-Manette de jeu (`src/input/spacepad.ts`) : stick gauche tangage et lacet, LB/RB roulis, RT/LT manette, A SAS, X/Y
-prograde/rétrograde, B couper.
+Manette de jeu (`src/input/spacepad.ts`) : stick gauche tangage et lacet, LB/RB roulis, RT/LT manette (en mode RCS, clic du stick
+gauche : translation), A SAS, croix ▲ prograde, ▼ rétrograde, ◀ vers la cible, ▶ radial puis normal ; appui bref ou long : B acquitter / arrêter la
+rotation, X s'amarrer / tenir sa place, Y cible suivante / la roue, View vue suivante / la carte, Menu la pause / le plan de mission.
 
 ### 3.3 Loi de rotation
 
