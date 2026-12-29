@@ -56,8 +56,8 @@ export default {
   "Spin the ring up past 4 rpm (⇧])": "Faire tourner l'anneau au-delà de 4 tr/min (⇧])",
   "Plan the departure (the map, MISSION)": "Planifier le départ (la carte, MISSION)",
   "3 · The wormhole": "3 · Le trou de ver",
-  "Near Saturn, before the sphere in space: through it to another galaxy.":
-    "Près de Saturne, devant la sphère dans l'espace : la traverser vers une autre galaxie.",
+  "Near Saturn, before the sphere in space, thirty million kilometres off: through it to another galaxy. Hold the target, full throttle, speed the time up — an autopilot would stop short of it.":
+    "Près de Saturne, devant la sphère dans l'espace, à trente millions de kilomètres : la traverser vers une autre galaxie. Maintenez le nez sur la cible, plein gaz, accélérez le temps — un autopilote s'arrêterait avant.",
   "Through the wormhole to Gargantua's side": "À travers le trou de ver, du côté de Gargantua",
   "4 · Miller's planet": "4 · La planète de Miller",
   "“Every hour here is seven years on Earth”, says the film; by this game's physics, about 1 h 11 min. Down to the sea, back up before the wave.":

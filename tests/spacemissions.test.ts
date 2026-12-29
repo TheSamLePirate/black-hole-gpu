@@ -371,3 +371,73 @@ test("the campaign's landings end, with either engine: the Moon and Mars touched
     resetFlights();
   }
 }, 120_000);
+
+test("docked is the craft flown's, not another's of the fleet: « The rescue » won in a second until 29 Dec 2026", async () => {
+  // (the tumbling Endurance's start has the Lander on its aft port: a link of the fleet, not the Ranger's)
+  const { fleet, fleetSpinStart } = await import("../src/fleet");
+  const { overPlace, resetFlights } = await import("./helpers/flight");
+  const { fixOf } = await import("../src/controller/spacecourse");
+  try {
+    const { c } = overPlace("earth", 0, 0, 300, false);
+    fleetSpinStart(c.nowTime());
+    expect(fleet.links.length).toBe(1);
+    expect(fixOf(c, null).docked).toBe(false);
+    fleet.links.push({ ...fleet.links[0]!, a: "endurance", b: "ranger", pa: 0, pb: 0 });
+    expect(fixOf(c, null).docked).toBe(true);
+    // (flown from the other side of the joint too)
+    fleet.active = "endurance";
+    expect(fixOf(c, null).docked).toBe(true);
+  } finally {
+    fleet.links = [];
+    resetFlights();
+  }
+});
+
+test("the wormhole, as its brief says: the target held, full throttle, the time sped up — through it with either engine", async () => {
+  const { CameraController } = await import("../src/controls");
+  const { fleet } = await import("../src/fleet");
+  const { rangerStatus } = await import("../src/game/status");
+  const { GameTools } = await import("../src/game/tools");
+  const { defaultSettings, presets } = await import("../src/settings");
+  const { setSceneTime } = await import("../src/wormhole");
+  const { M_SECONDS } = await import("../src/units");
+  const { resetFlights } = await import("./helpers/flight");
+  const M = SPACE_MISSIONS.find((x) => x.id === "c3-wormhole")!;
+  try {
+    for (const engine of ["crew", "cinema"] as const) {
+      fleet.active = "ranger";
+      const P = { ...presets["game:interstellar"]!, ...presets[M.start.preset!]! };
+      const s = { ...defaultSettings(), ...P, engine, vessel: "ranger" as const, ship: true, animate: true, timeSpeed: 1 / M_SECONDS };
+      const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
+      c.time = P.time ?? 0;
+      const step = () => {
+        setSceneTime(c.time);
+        c.flyShip(1 / 30, null as never);
+        if (Number.isFinite(c.shipTime)) c.time = c.shipTime;
+      };
+      setSceneTime(c.time);
+      c.setPilot(true);
+      c.newFlight();
+      c.sync();
+      const no = () => {};
+      const tools = { settings: s, camera: c, time: () => c.nowTime(), changed: no, refresh: no, toast: no };
+      new GameTools(tools as unknown as import("../src/game/tools").GameContext).wormhole("ours");
+      let score: number | null = null;
+      c.onFlightReport = (r) => r?.kind === "mission" && void (score = r.score);
+      c.spaceMissionBegin(M);
+      c.pilot.auto = "none";
+      c.pilot.setHold("target");
+      for (let i = 0; i < 300; i++) step();
+      c.pilot.throttle = 1;
+      s.timeSpeed = 1000 / M_SECONDS;
+      for (let i = 0; i < 6000 && score === null; i++) {
+        step();
+        c.spaceMissionFrame(1 / 30, rangerStatus(s, c, c.flightInfo(), c.time));
+      }
+      expect([engine, score]).toEqual([engine, 20]);
+      resetFlights();
+    }
+  } finally {
+    resetFlights();
+  }
+}, 60_000);
