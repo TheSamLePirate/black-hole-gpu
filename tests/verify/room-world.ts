@@ -44,11 +44,13 @@ export function startRooms(tag: string) {
   };
 }
 
-/** `f` true within `ms` (polled); its last value */
+/** `f` true within `ms` (polled): whether it was. (Not asked once more after: a frame run again, a craft at 7 km/s was past the tolerance it had just
+ *  been seen within — room-pads-explore's launch, one run in forty, 29 Dec 2026) */
 export const until = async (f: () => boolean, ms: number) => {
-  const t0 = Date.now();
-  while (!f() && Date.now() - t0 < ms) await Bun.sleep(5);
-  return f();
+  for (const t0 = Date.now(); ; await Bun.sleep(5)) {
+    if (f()) return true;
+    if (Date.now() - t0 >= ms) return false;
+  }
 };
 
 /** The pilot's NetSession on `run`'s controller over `net`: the game's tools for the crew (TARS's, their host reduced to the

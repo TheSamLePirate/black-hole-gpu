@@ -748,7 +748,21 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   match, on ne peut pas commencer à suivre : le cas n'existe pas.
 - **À faire** : porter le combat libre sur l'appareil tenu, ou y appliquer les dégâts reçus.
 
-## Le bilan d'une mission ou de l'instructeur reste sur la vue de l'autre joueur suivi (supposé : lu dans le code, le 29 décembre 2026)
+## ~~Pendant qu'on suit un joueur, la salle entend mal parler de notre appareil~~ (lu dans le code, le 29 décembre 2026) — corrigé le jour même (`feat/appareil-tenu`)
+
+- **Où** : `src/ui/netsession.ts`. Notre place était envoyée, mais d'autres messages lisaient encore le contrôleur de la page, qui montre l'autre.
+- **Effet** : la salle nous croyait aux commandes de l'appareil suivi ; nos équipiers disparaissaient chez les autres au bout de trois secondes ; une mission
+  partagée n'avançait plus, dans un sens comme dans l'autre ; un plan, une cible ou du carburant envoyés par un autre allaient à l'appareil suivi ; le bilan
+  d'une mission finie pendant ce temps était perdu. Les trois premiers existaient avant que l'appareil soit tenu.
+- **Correctif** : tout ce qui parle de notre appareil passe par lui (`ours`), la revue complète est au §5.9 du [plan](PLAN-RESEAU-APPAREILS.md) ; HELD-5 élargi, HELD-6.
+
+## Les écrans de l'équipage (Crew) ne reçoivent plus rien pendant que le pilote suit un autre joueur (lu dans le code, le 29 décembre 2026)
+
+- **Où** : `src/ui/netsession.ts` `crewWaits` : aucun envoi des instruments tant qu'on suit quelqu'un.
+- **Effet attendu, pas encore vu** : les écrans gardent les derniers chiffres, sans le dire, alors que notre appareil vole. Les ordres, eux, sont refusés avec la raison.
+- **À faire** : envoyer les instruments de l'appareil tenu, ou dire « le pilote suit un autre joueur » sur la console (périmètre de Crew).
+
+## ~~Le bilan d'une mission ou de l'instructeur reste sur la vue de l'autre joueur suivi~~ (supposé : lu dans le code, le 29 décembre 2026) — corrigé le jour même (`src/game/ownloss.ts`, HELD-6) ; la roue après une éjection reste à faire
 
 - Ces deux fenêtres (`mission-debrief`, `instructor-debrief`), ouvertes avant de suivre quelqu'un, ne se ferment que par le joueur. La roue qui propose de
   reprendre un équipier après une éjection peut aussi s'ouvrir pendant le suivi (`src/main.ts` `onEjectLanded`). Le compte rendu de vol, lui,

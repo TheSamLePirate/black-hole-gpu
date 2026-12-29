@@ -444,7 +444,14 @@ export class NetSession {
   private lastCoast: { t: number; body: number; p: Vec3; v: Vec3 } | null = null;
 
   constructor(private d: NetSessionDeps) {
-    this.theatre = new NetTheatre({ camera: d.camera, net: () => d.panel.net });
+    // (our craft held: its mission goes on in its own controller, and is shared from there)
+    const craft = () => this.held.c ?? d.camera;
+    this.theatre = new NetTheatre({
+      get camera() {
+        return craft();
+      },
+      net: () => d.panel.net,
+    });
     // the others' craft as targets (R6): the HUD's, the rendezvous', the map's
     const slotOf = (id: Body) => Number(String(id).slice(4));
     netTargets.list = () => this.ships.filter((s) => !s.ghost).map((s) => netTargetId(s.slot));
@@ -600,45 +607,14 @@ export class NetSession {
     c.spiSink ??= (s) => {
       if (this.net?.room) this.net.event({ kind: "spi", s });
     };
-    // (our AI wingmen sent to the room, 20 times a second — we fly them; the others' heard, a stale host's dropped)
-    // (and our pilot ejected — W5 —: his seat, his canopy, his landing seen by the room)
-    if ((c.wing?.list.length || c.ejection) && now - this.wingSent > 0.05) {
-      this.wingSent = now;
-      net.event({ kind: "wng", w: wingsOut(c) });
-    }
     for (const [slot, R] of c.remoteWings) if (now - R.at > 3) c.remoteWings.delete(slot);
-    // (the craft we fly — W10: a possession told to the room at once, again every 10 s for those joining —: its type, a taken-over airliner's
-    // callsign; the others' picture names us by it)
-    const fk = `${fleet.active}|${fleet.active === "a320" ? (c.possessCs ?? "") : ""}`;
-    if (fk !== this.fliesSent.key || now - this.fliesSent.at > 10) {
-      const was = this.fliesSent.key;
-      this.fliesSent = { key: fk, at: now };
-      net.event({ kind: "pos", t: fleet.active, cs: fleet.active === "a320" ? (c.possessCs ?? null) : null, swap: !!was && was !== fk });
-    }
-    // (our place in a formation on a room player told — at once when it changes, else every 2 s; the others' kept 6 s)
-    const on = this.placeOn();
-    const fl = on?.slot ?? -1;
-    const fp = on?.pos ?? 0;
-    if (fl !== this.formSent.lead || fp !== this.formSent.pos || (fl >= 0 && now - this.formSent.at > 2)) {
-      this.formSent = { lead: fl, pos: fp, at: now };
-      net.event({ kind: "fml", lead: fl, pos: fp });
-    }
     for (const [slot, F] of this.formOf) if (now - F.at > 6) this.formOf.delete(slot);
-    // (those on our wing: the protections' leave them be — controller/gcas.ts)
-    const me = net.room?.slot;
-    c.formWithMe = new Set([...this.formOf].filter(([, F]) => F.lead === me).map(([slot]) => slot));
+    this.ours((own) => this.tellFlight(own, now));
     // (the carriers at sea sent to the room every 5 s — their course a function of the room's clock: the same
     // carrier on every page, one joining later told too)
     if (c.carriers?.length && now - this.cvSent > 5) {
       this.cvSent = now;
       net.event({ kind: "cv", list: c.carriers });
-    }
-    // (a mission we lead sent to the room — P1: again every 10 s, for those joining later —; what one has done in it
-    // shared as it is done)
-    const M = c.mission;
-    if (M?.lead && !M.ended && !M.pending.length && (M.run.spec.id !== this.msnSent.id || now - this.msnSent.at > 10)) {
-      this.msnSent = { id: M.run.spec.id, at: now };
-      net.event({ kind: "msn", spec: M.run.spec });
     }
     c.onMissionState = (st) => this.net?.room && this.net.event({ kind: "mst", st });
     if (!c.radarSources.has("rwg"))
@@ -793,18 +769,19 @@ export class NetSession {
             if (!had || x.t0 < had.t0) mine.set(x.kind, { ...x });
           }
           cam.carriers = [...mine.values()];
+          if (this.held.c) this.held.c.carriers = cam.carriers;
         } else if (e.kind === "msn") {
           // (another's mission — P1: flown with him once, unless we fly it already)
           const { spec } = checkMission((ev as unknown as { spec?: unknown }).spec);
-          const cam = this.d.camera;
-          if (!spec || cam.mission?.run.spec.id === spec.id || this.msnJoined === spec.id) return;
+          // (ours held: not placed in it while we look elsewhere — told again every ten seconds, it is joined at our return)
+          if (!spec || this.held.c || this.d.camera.mission?.run.spec.id === spec.id || this.msnJoined === spec.id) return;
           this.msnJoined = spec.id;
           this.d.missionJoin?.(spec, from, this.nameOf(from));
         } else if (e.kind === "mst") {
           // (what another has done in our shared mission)
           const st = (ev as unknown as { st?: MissionShared }).st;
           if (!st || typeof st.id !== "string" || !st.state || typeof st.state !== "object") return;
-          this.d.camera.missionApply(st);
+          this.ours((c) => c.missionApply(st));
         } else if (e.kind === "radio") {
           // (another's roles on the flight's radio — I4: his wingmen, his carrier, its LSO)
           const r = ev as unknown as { role?: unknown; text?: unknown };
@@ -820,10 +797,10 @@ export class NetSession {
           const o = orderOf((ev as unknown as { o: unknown }).o);
           if (!o) return;
           const cam = this.d.camera;
-          const said = cam.orderHeard(o, { name: this.nameOf(from), slot: from });
+          const said = this.ours((c) => c.orderHeard(o, { name: this.nameOf(from), slot: from }));
           cam.onPilotMessage?.(said);
           cam.onRadio?.(said);
-          if (o.id === "rejoin" && cam.form?.slot !== from && VESSELS[fleet.active].flies) this.formation(from);
+          if (o.id === "rejoin" && !this.held.c && cam.form?.slot !== from && VESSELS[fleet.active].flies) this.formation(from);
         } else if (e.kind === "assign" && e.to === net.room?.slot) {
           // (W13e — a target a leader gave us: its track selected on our picture, said; null: let go)
           const w = (ev as unknown as { a?: unknown }).a;
@@ -836,10 +813,8 @@ export class NetSession {
           if (!ok) return;
           const a = w as import("../controller/assign").AssignWire | null;
           const cam = this.d.camera;
-          const said = cam.assignHeard(a && { ...a, target: a.target.slice(0, 40), name: a.name.slice(0, 40), kind: a.kind.slice(0, 12) }, {
-            name: this.nameOf(from),
-            slot: from,
-          });
+          const given = a && { ...a, target: a.target.slice(0, 40), name: a.name.slice(0, 40), kind: a.kind.slice(0, 12) };
+          const said = this.ours((c) => c.assignHeard(given, { name: this.nameOf(from), slot: from }));
           cam.onPilotMessage?.(said);
           cam.onRadio?.(said);
         } else if (e.kind === "spi") {
@@ -853,9 +828,8 @@ export class NetSession {
               ["lat", "lon", "h"].every((k) => Number.isFinite((w as Record<string, unknown>)[k])));
           if (!ok) return;
           const s = w as import("../controller/spi").SpiWire | null;
-          const cam = this.d.camera;
-          const said = cam.spiHeard(s && { ...s, name: s.name.slice(0, 40) }, { name: this.nameOf(from), slot: from });
-          cam.onPilotMessage?.(said);
+          const said = this.ours((c) => c.spiHeard(s && { ...s, name: s.name.slice(0, 40) }, { name: this.nameOf(from), slot: from }));
+          this.d.camera.onPilotMessage?.(said);
         } else if (e.kind === "board" && typeof e.to === "number") {
           this.aboard.set(from, e.to);
           // (his craft handed over — N3: gone, his last samples no craft any more; the one he boards flown again)
@@ -871,14 +845,14 @@ export class NetSession {
           const d = ev as unknown as { port: number; ownPort: number; c: Vec3; ax: [Vec3, Vec3, Vec3] };
           this.links.set(from, { host: e.to, port: d.port, ownPort: d.ownPort, c: d.c, ax: d.ax });
           if (e.to === net.room?.slot && !(ev as unknown as { again?: unknown }).again)
-            this.d.toast(tf("{0} docked to your {1}", this.nameOf(from), VESSELS[fleet.active].name));
+            this.d.toast(tf("{0} docked to your {1}", this.nameOf(from), VESSELS[this.ours(() => fleet.active)].name));
         } else if (e.kind === "undock") {
           if (this.links.get(from)?.host === net.room?.slot) this.d.toast(tf("{0} undocked", this.nameOf(from)));
           this.links.delete(from);
         } else if (e.kind === "bump" && e.to === net.room?.slot) {
           const dv = (ev as unknown as { dv: Vec3 }).dv;
           if (Array.isArray(dv) && dv.length === 3) {
-            this.d.camera.netBumped(dv);
+            this.ours((c) => c.netBumped(dv));
             this.bumped++;
           }
         } else if (e.kind === "stel") {
@@ -907,8 +881,10 @@ export class NetSession {
           if (!isSpaceOrder(o)) return;
           const who = this.nameOf(from);
           const answer = (yes: boolean) => {
-            if (yes) this.d.toast(this.carryOrder(from, o));
-            this.net?.event({ kind: "sorder-ack", to: from, o, yes });
+            // (ours held: the order is refused, said why)
+            const no = yes ? this.heldRefusal() : null;
+            if (yes) this.d.toast(no ?? this.carryOrder(from, o));
+            this.net?.event({ kind: "sorder-ack", to: from, o, yes: yes && !no });
           };
           if (this.d.ask) this.d.ask(orderAsk(o, who), answer, "net-order");
           else this.d.toast(orderAsk(o, who));
@@ -960,7 +936,7 @@ export class NetSession {
           const id = (ev as unknown as { id?: unknown }).id;
           if (typeof id !== "string" || id.length > 40) return;
           const mine = id === String(netTargetId(net.room!.slot)) ? String(netTargetId(from)) : id;
-          this.d.camera.selectTarget(mine as never);
+          this.ours((c) => c.selectTarget(mine as never));
           const named = isNetTarget(mine) ? netTargets.name(mine as never) : (BODY_NAMES[mine as Body] ?? mine);
           this.d.toast(tf("{0} sent their target: {1}", this.nameOf(from), named));
         } else if (e.kind === "xplan" && e.to === net.room?.slot) {
@@ -970,8 +946,7 @@ export class NetSession {
           const ok = (n: { t?: unknown; dv?: unknown }) =>
             Number.isFinite(n?.t) && Array.isArray(n.dv) && n.dv.length === 3 && n.dv.every((x) => Number.isFinite(x));
           if (!nodes.every(ok)) return;
-          const c = this.d.camera;
-          const now = c.nowTime();
+          const now = this.d.camera.nowTime();
           const ROLES = new Set(["depart", "mcc", "capture", "deorbit", "brake"]);
           const THENS = new Set(["orbit", "land", "keep"]);
           const ahead = (nodes as ManeuverNode[])
@@ -984,9 +959,11 @@ export class NetSession {
               return out;
             });
           if (!ahead.length) return this.d.toast(tf("{0}'s plan: its burns are past", this.nameOf(from)));
-          c.clearPlan();
-          c.plan = { nodes: ahead, path: null, at: now, note: tf("{0}'s plan", this.nameOf(from)) };
-          c.refreshPlan(true);
+          this.ours((c) => {
+            c.clearPlan();
+            c.plan = { nodes: ahead, path: null, at: now, note: tf("{0}'s plan", this.nameOf(from)) };
+            c.refreshPlan(true);
+          });
           this.d.toast(tf("{0} sent their plan: {1} burn(s)", this.nameOf(from), ahead.length));
         } else if (e.kind === "crew-ack" && e.to === net.room?.slot && this.follow?.why === "passenger") {
           // (our copilot's order answered by the pilot — N3)
@@ -1003,7 +980,10 @@ export class NetSession {
           if (this.aboard.get(from) !== net.room!.slot) return;
           const who = this.nameOf(from);
           const answer = (yes: boolean) => {
-            if (!yes) return void this.net?.event({ kind: "helm-no", to: from });
+            // (ours held: nobody at its controls to hand them over)
+            const no = yes ? this.heldRefusal() : null;
+            if (no) this.d.toast(no);
+            if (!yes || no) return void this.net?.event({ kind: "helm-no", to: from });
             this.d.toast(this.handOver(from));
           };
           if (this.d.ask) this.d.ask(tf("{0} asks to take the controls", who), answer, "net-helm");
@@ -1111,13 +1091,15 @@ export class NetSession {
     // (a craft there: a player's in the room, or one the world keeps of a player away — its slot from 200, R7 —, docked to)
     const there = (slot: number) => net.room!.members.some((m) => m.slot === slot) || this.awayNames.has(slot);
     for (const [g, l] of this.links) if (!there(g) || !there(l.host)) this.links.delete(g);
-    c.netHosting = [...this.links.values()].some((l) => l.host === net.room!.slot);
     this.coopNearStep();
     this.coopCheck();
-    // (held to the craft of a player gone: let go — before 9 Dec 2026 carried 3 s on his last samples, the link already dropped,
-    // and a link to a craft away dropped while held to it; V8's RDOCK-1/2)
-    const ND = c.netDocked;
-    if (ND && !there(Number(String(ND.id).slice(4)))) c.netUndock();
+    this.ours((own) => {
+      own.netHosting = [...this.links.values()].some((l) => l.host === net.room!.slot);
+      // (held to the craft of a player gone: let go — before 9 Dec 2026 carried 3 s on his last samples, the link already dropped,
+      // and a link to a craft away dropped while held to it; V8's RDOCK-1/2)
+      const ND = own.netDocked;
+      if (ND && !there(Number(String(ND.id).slice(4)))) own.netUndock();
+    });
     for (const [p, q] of this.aboard)
       if (!net.room.members.some((m) => m.slot === p) || !net.room.members.some((m) => m.slot === q)) this.aboard.delete(p);
     // (a spectator, an instruments screen: the first pilot followed — the instruments in his cockpit)
@@ -1397,6 +1379,49 @@ export class NetSession {
     else if (!this.follow) this.sendOurs(c, now, ground, false);
   }
 
+  /** What is about our own craft, read and done on it with our fleet in place: in our hands or held by its autopilot — the page's controller shows
+   *  another's then. Every message about our craft goes through here, the room's to it and ours to the room (HELD-5, HELD-8). */
+  private ours<T>(f: (c: CameraController) => T): T {
+    return this.held.c ? (this.held.run(f) as T) : f(this.d.camera);
+  }
+
+  /** What goes with our craft besides its place, told to the room: its wingmen, its type, whose wing it flies on, the mission it leads. */
+  private tellFlight(c: CameraController, now: number) {
+    const net = this.net!;
+    // (our AI wingmen sent to the room, 20 times a second — we fly them; the others' heard, a stale host's dropped)
+    // (and our pilot ejected — W5 —: his seat, his canopy, his landing seen by the room)
+    if ((c.wing?.list.length || c.ejection) && now - this.wingSent > 0.05) {
+      this.wingSent = now;
+      net.event({ kind: "wng", w: wingsOut(c) });
+    }
+    // (the craft we fly — W10: a possession told to the room at once, again every 10 s for those joining —: its type, a taken-over airliner's
+    // callsign; the others' picture names us by it)
+    const fk = `${fleet.active}|${fleet.active === "a320" ? (c.possessCs ?? "") : ""}`;
+    if (fk !== this.fliesSent.key || now - this.fliesSent.at > 10) {
+      const was = this.fliesSent.key;
+      this.fliesSent = { key: fk, at: now };
+      net.event({ kind: "pos", t: fleet.active, cs: fleet.active === "a320" ? (c.possessCs ?? null) : null, swap: !!was && was !== fk });
+    }
+    // (our place in a formation on a room player told — at once when it changes, else every 2 s; the others' kept 6 s)
+    const on = this.placeOn();
+    const fl = on?.slot ?? -1;
+    const fp = on?.pos ?? 0;
+    if (fl !== this.formSent.lead || fp !== this.formSent.pos || (fl >= 0 && now - this.formSent.at > 2)) {
+      this.formSent = { lead: fl, pos: fp, at: now };
+      net.event({ kind: "fml", lead: fl, pos: fp });
+    }
+    // (those on our wing: the protections' leave them be — controller/gcas.ts)
+    const me = net.room?.slot;
+    c.formWithMe = new Set([...this.formOf].filter(([, F]) => F.lead === me).map(([slot]) => slot));
+    // (a mission we lead sent to the room — P1: again every 10 s, for those joining later —; what one has done in it
+    // shared as it is done)
+    const M = c.mission;
+    if (M?.lead && !M.ended && !M.pending.length && (M.run.spec.id !== this.msnSent.id || now - this.msnSent.at > 10)) {
+      this.msnSent = { id: M.run.spec.id, at: now };
+      net.event({ kind: "msn", spec: M.run.spec });
+    }
+  }
+
   /** Ours held and another's hull through it, two frames running, both in the Earth's air: lost, as with its pilot at the controls. */
   private heldTouch(h: CameraController, ground: boolean) {
     const own = h.netOwn();
@@ -1584,10 +1609,10 @@ export class NetSession {
       net.event({ kind: "sts", v: arm });
     }
     // (our spacecraft for the room's fleet — N1: once a second)
-    // (held: as it was last told — its status is read from the page's figures, the followed one's)
-    if (!held && now - this.stelAt > 1) {
+    // (held: its body, its height and its status as last told — read from the page's figures, the followed one's —, its stores as they are)
+    if (now - this.stelAt > 1) {
       this.stelAt = now;
-      const v = this.ourSpaceTel();
+      const v = this.ourSpaceTel(c, held ? (this.spaceTel.get(net.room!.slot) ?? null) : null);
       if (v) {
         net.event({ kind: "stel", v });
         this.spaceTel.set(net.room!.slot, v);
@@ -1596,8 +1621,7 @@ export class NetSession {
   }
 
   /** Our spacecraft as the room's fleet shows it (null: not flying one). */
-  private ourSpaceTel(): SpaceTel | null {
-    const c = this.d.camera;
+  private ourSpaceTel(c: CameraController, told: SpaceTel | null): SpaceTel | null {
     const v = fleet.active;
     if (!this.d.settings.ship || !SPACE_VESSELS.includes(v as never)) return null;
     const st = this.lastStatus;
@@ -1614,6 +1638,7 @@ export class NetSession {
       o2h: sys && Number.isFinite(sys.o2Hours) ? Math.round(Math.min(sys.o2Hours, 1e6) * 10) / 10 : null,
       bat: sys && Number.isFinite(sys.battery) ? Math.round(clamp(sys.battery, 0, 1) * 100) / 100 : null,
       side: st?.side ?? "ours",
+      ...(told ? { body: told.body, alt: told.alt, st: told.st, side: told.side } : {}),
     };
   }
 
@@ -1664,6 +1689,8 @@ export class NetSession {
 
   /** Another's craft our target (the fleet's Target). What to say. */
   target(slot: number): string {
+    const no = this.heldRefusal();
+    if (no) return no;
     this.d.camera.selectTarget(netTargetId(slot) as never);
     return tf("Target: {0}", this.nameOf(slot));
   }
@@ -1719,7 +1746,8 @@ export class NetSession {
     const M = COOP_MISSIONS.find((m) => m.id === C.id);
     const slot = C.roles.get(N.role)?.slot ?? null;
     const his = M?.roles.find((r) => r.id === N.role)?.start.vessel;
-    if (slot === null || this.d.camera.spaceMission?.M.id !== `coop:${C.id}:${C.mine}`) return;
+    // (ours held: at our return)
+    if (slot === null || this.held.c || this.d.camera.spaceMission?.M.id !== `coop:${C.id}:${C.mine}`) return;
     if (!this.ships.some((s) => s.slot === slot && s.id === his && !s.ghost)) return;
     this.coopNear = null;
     this.d.toast(this.placeAtPort(slot, N.m));
@@ -1830,34 +1858,34 @@ export class NetSession {
   dockedWith(slot: number): boolean {
     const me = this.net?.room?.slot;
     if (me === undefined) return false;
-    return this.links.get(slot)?.host === me || this.links.get(me)?.host === slot || this.d.camera.netDocked?.id === `net:${slot}`;
+    return this.links.get(slot)?.host === me || this.links.get(me)?.host === slot || this.ours((c) => c.netDocked?.id === `net:${slot}`);
   }
 
   /** The flown craft's store of a consumable: what it has, what it holds (null: not counted — an aircraft, the
    *  propellant not counted in the scene). */
   private consumable(what: ShareWhat): { have: number; cap: number } | null {
-    const c = this.d.camera;
-    const v = fleet.active;
-    if (!SPACE_VESSELS.includes(v as never)) return null;
-    if (what === "prop") {
-      const p = fuelOn(this.d.settings) ? fleet.propellant(v) : null;
-      return p && { have: p.kg, cap: p.full };
-    }
-    const S = c.systemsOf(v);
-    if (!S) return null;
-    const spec = SYSTEMS[v as keyof typeof SYSTEMS];
-    return what === "power" ? { have: S.battery, cap: spec.batteryKWh } : { have: S.o2, cap: spec.o2Kg };
+    return this.ours((c) => {
+      const v = fleet.active;
+      if (!SPACE_VESSELS.includes(v as never)) return null;
+      if (what === "prop") {
+        const p = fuelOn(this.d.settings) ? fleet.propellant(v) : null;
+        return p && { have: p.kg, cap: p.full };
+      }
+      const S = c.systemsOf(v);
+      if (!S) return null;
+      const spec = SYSTEMS[v as keyof typeof SYSTEMS];
+      return what === "power" ? { have: S.battery, cap: spec.batteryKWh } : { have: S.o2, cap: spec.o2Kg };
+    });
   }
   private setConsumable(what: ShareWhat, x: number) {
-    const v = fleet.active;
-    if (what === "prop") {
-      fleet.setPropellant(v, x);
-      return;
-    }
-    const S = this.d.camera.systemsOf(v);
-    if (!S) return;
-    if (what === "power") S.battery = Math.max(0, x);
-    else S.o2 = Math.max(0, x);
+    this.ours((c) => {
+      const v = fleet.active;
+      if (what === "prop") return void fleet.setPropellant(v, x);
+      const S = c.systemsOf(v);
+      if (!S) return;
+      if (what === "power") S.battery = Math.max(0, x);
+      else S.o2 = Math.max(0, x);
+    });
   }
 
   /** Something asked of the craft docked to ours (N2): as much as ours can hold. What to say. */
@@ -1883,7 +1911,7 @@ export class NetSession {
   /** Our mission plan sent to another (N2): its burns, his to fly. What to say. */
   sharePlan(slot: number): string {
     if (!this.net?.room) return t("Not in a room");
-    const nodes = this.d.camera.plan.nodes
+    const nodes = this.ours((c) => c.plan.nodes)
       .filter((n) => !n.goal)
       .map((n) => ({
         t: n.t,
@@ -1901,7 +1929,7 @@ export class NetSession {
   spaceOrder(slot: number, o: SpaceOrder): string {
     const net = this.net;
     if (!net?.room) return t("Not in a room");
-    if (!SPACE_VESSELS.includes(fleet.active as never)) return t("Orders to the fleet: from a spacecraft");
+    if (!SPACE_VESSELS.includes(this.ours(() => fleet.active) as never)) return t("Orders to the fleet: from a spacecraft");
     if (!this.spaceTel.has(slot)) return t("Not a spacecraft of the room");
     this.orderAnswers.delete(slot);
     net.event({ kind: "sorder", to: slot, o });
@@ -2159,11 +2187,13 @@ export class NetSession {
    *  (ui/netpanel.ts). The last eight rooms'. */
   keepShuttle(now = performance.now() / 1000) {
     const code = this.net?.room?.code;
-    if (!code || this.net!.room!.role !== "pilot" || this.follow || !this.d.settings.ship || fleet.active !== "shuttle") return;
+    if (!code || this.net!.room!.role !== "pilot" || (this.follow && !this.held.c) || !this.d.settings.ship) return;
+    const own = this.ours((c) => (fleet.active === "shuttle" ? captureShuttle(c) : null));
+    if (!own) return;
     this.keptAt = now;
     const rooms = Object.entries(store.getJSON<Record<string, KeptShuttle>>(SHUTTLES_KEY, {})).filter(([k]) => k !== code);
     rooms.sort(([, p], [, q]) => q.at - p.at);
-    store.setJSON(SHUTTLES_KEY, Object.fromEntries([[code, { at: Date.now(), own: captureShuttle(this.d.camera) }], ...rooms.slice(0, 7)]));
+    store.setJSON(SHUTTLES_KEY, Object.fromEntries([[code, { at: Date.now(), own }], ...rooms.slice(0, 7)]));
   }
 
   /**
@@ -2278,7 +2308,7 @@ export class NetSession {
     const drop = (slot: number) => {
       // (his slot another device's now: what was docked with him is not with the newcomer — V8)
       for (const [g, l] of this.links) if (g === slot || l.host === slot) this.links.delete(g);
-      if (slot !== mine && this.d.camera.netDocked?.id === `net:${slot}`) this.d.camera.netUndock();
+      if (slot !== mine) this.ours((c) => c.netDocked?.id === `net:${slot}` && c.netUndock());
       this.tel.delete(slot);
       this.handed.delete(slot);
       if (slot !== mine) this.spaceTel.delete(slot);
@@ -2618,6 +2648,8 @@ export class NetSession {
   placeAtPort(slot: number, dist = 20, closing = 0): string {
     const N = netDock.targets().find((q) => q.id === `net:${slot}`);
     if (!N) return t("No such player in the room");
+    // (ours held: in our hands first — it is the one placed)
+    if (this.held.c) this.setFollow(null);
     const t0 = this.d.camera.nowTime();
     const H = N.pose(t0);
     const k = VESSELS[N.kind].ports.findIndex((_, i) => !N.used.has(i));
@@ -2719,8 +2751,7 @@ export class NetSession {
   }
   /** (a helicopter's is its flight to a place that goes with him — controller/heliform.ts) */
   private placeOn(): { slot: number; pos: number } | null {
-    const c = this.d.camera;
-    const on = c.form ?? (isHeli(fleet.active) ? c.heliRun?.go?.to[0]?.wing : null);
+    const on = this.ours((c) => c.form ?? (isHeli(fleet.active) ? c.heliRun?.go?.to[0]?.wing : null));
     return on ? { slot: on.slot, pos: on.pos ?? 0 } : null;
   }
 
@@ -2872,6 +2903,8 @@ export class NetSession {
     if (!this.net?.clock.synced || this.timedRoom !== this.net.room?.code) return t("The room's clock is still being set — a moment");
     const o = this.others().find((x) => x.slot === slot);
     if (!o) return t("No such player in the room");
+    // (ours held: in our hands first — what it can do beside him is its kind's, not the followed one's)
+    if (this.held.c) this.setFollow(null);
     // (he walks: we walk beside him — our craft parked by his, if his stands on that ground)
     const W = this.net.remotes.track(slot, true)?.at(this.d.sceneTime());
     if (W && !W.ghost) return this.besideOnFoot(o.name, W, o.state);

@@ -33,11 +33,26 @@ export const WORLD_FIELDS = [
   "traffic",
   "roomTasks",
   "remoteWings",
+  "carriers",
   "weatherReal",
   "weatherRealInfo",
   "time",
   "prevTime",
   "seaSwell",
+] as const;
+
+/** What our flight tells the page while it is held: what counts beyond this moment — a mission's end, a landing's or a lesson's mark, a wingman down,
+ *  a co-op role's progress —, told as from our own controls (its screens wait for our return: game/ownloss.ts `show`). */
+export const TOLD = [
+  ...["onMissionState", "onMissionProgress", "onMissionEnd", "onInstrDebrief", "onHeliTaskDone", "onWingCrash", "onFlightReport"],
+] as const;
+/** What it does not: words of the moment, said over another's view for nothing; the page's own hooks for its pilot's hands, his seat, his placings;
+ *  the room's contacts, which go by the docking's module and not by the controller. (Its loss is `lost`'s.) */
+export const UNTOLD = [
+  ...["onPilotMessage", "onRadio", "onMissionSay", "onInstrCall", "onCourseSay", "onCourseFigure", "onLessonSay", "onSpaceCourseAct"],
+  ...["onJetTouch", "onCockpitScreenPointer", "onCockpitScreenWheel", "onRadarWheel", "onPadKeyAction", "onPadAction", "onTrackPick"],
+  ...["onJetPadAction", "onDronePadAction", "onSpacePadAction", "onJetStart", "onPossess", "onCraftBack", "onCut", "onAirborne"],
+  ...["onAirEntry", "onCatEnd", "onProxyDown", "onProxyHit", "onEjectView", "onEjectLanded", "onEva", "onDock", "onUndock", "onBump"],
 ] as const;
 
 /** The settings that are our craft's while it is held: its place and look, its kind, how it flies. The rest — the player's own, the scene's, the
@@ -120,6 +135,8 @@ export class HeldCraft {
       this.why = why;
       this.host.lost(why);
     };
+    // (a report taken off the screen — a new flight's first word — is none)
+    for (const k of TOLD) (h as unknown as Fields)[k] = (x: unknown, ...more: unknown[]) => x && this.tell(k, [x, ...more]);
     // his fleet: ours as it was left, without the craft we fly
     const F = fleet as unknown as Fields;
     this.left = structuredClone(fleet.free);
@@ -137,6 +154,11 @@ export class HeldCraft {
     this.guard = new HeldGuard();
     this.how = this.run(holdNow)!;
     return true;
+  }
+
+  /** The page's own listener, whoever its controller shows. */
+  private tell(k: (typeof TOLD)[number], args: unknown[]) {
+    (this.host.camera() as unknown as Record<string, ((...a: unknown[]) => void) | undefined>)[k]?.(...args);
   }
 
   private swap() {
@@ -199,6 +221,8 @@ export class HeldCraft {
     exchange(c, h);
     // (the scene's clock is where the page's has come to, its frame over; ours was at its start)
     Object.assign(c, { time, prevTime });
+    // (the others' launch pads as heard meanwhile)
+    c.pads.room = h.pads.room;
     fleet.activePose = () => c.activePoseNow();
     const page = c.s as unknown as Fields,
       own = h.s as unknown as Fields;

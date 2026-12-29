@@ -1,7 +1,8 @@
 // Our own craft lost, and another player followed (docs/PLAN-RESEAU-APPAREILS.md): his view is not ours to cover. The screen of our loss
 // (ui/craftlost.ts) — or an ejection's debrief — goes off the picture while we follow somebody, and comes back as it was, with its choices, over
 // our own craft given back as it was lost: following changes the craft flown to his kind, and our helicopter's wreck was set upright by it. A loss
-// told meanwhile is said in a line. No page here: the drawing, the placing and the clock are the host's (main.ts), so that the explorer of the rooms
+// told meanwhile is said in a line. Our other screens too — the debrief of a mission, of a lesson, a landing's report, the wheel after an
+// ejection (`show`) —: up as we begin to follow, put away and drawn again at our return; come meanwhile, said in a line and drawn then. No page here: the drawing, the placing and the clock are the host's (main.ts), so that the explorer of the rooms
 // (tests/verify/room-heli-explore.test.ts) runs this very code.
 import { captureCraft, type CraftSave, restoreCraft } from "../controller/craftsave";
 import type { CameraController } from "../controls";
@@ -22,6 +23,12 @@ export interface LossHost<C> {
   hold(): void;
 }
 
+/** One of our screens as drawn: put away, and whether the player still has it there. */
+export interface Shown {
+  close(): void;
+  up(): boolean;
+}
+
 /** our craft as it was when we began to follow somebody */
 interface Kept {
   kind: VesselId;
@@ -38,6 +45,7 @@ export class OwnLoss<C extends { why: string }> {
   private away = false;
   private kept: Kept | null = null;
   private owed: { kind: VesselId; f: () => void } | null = null;
+  private screens = new Map<string, { draw: () => Shown | null; on: Shown | null }>();
 
   constructor(private host: LossHost<C>) {}
 
@@ -48,6 +56,26 @@ export class OwnLoss<C extends { why: string }> {
   /** … it waits */
   get waits() {
     return !!this.card && this.away;
+  }
+
+  /** Another screen of ours, one at a time under its `id`: drawn now, or at our return — said in a line meanwhile. `draw` null: nothing to show. */
+  show(id: string, line: string, draw: () => Shown | null) {
+    this.shut(id);
+    this.screens.set(id, { draw, on: this.away ? null : draw() });
+    if (this.away) this.host.say(line);
+  }
+  /** It is over with: off the picture, waited for no more. */
+  shut(id: string) {
+    const S = this.screens.get(id);
+    this.screens.delete(id);
+    if (S?.on?.up()) S.on.close();
+  }
+  /** Our other screens on the picture now, and those that wait for our return (HELD-6). */
+  get shown() {
+    return [...this.screens].filter(([, S]) => S.on?.up()).map(([id]) => id);
+  }
+  get waiting() {
+    return this.away ? [...this.screens.keys()] : [];
   }
 
   raise(card: C) {
@@ -73,6 +101,12 @@ export class OwnLoss<C extends { why: string }> {
   begin(held = false) {
     if (this.away) return;
     this.away = true;
+    for (const [id, S] of this.screens) {
+      // (read and closed: over with)
+      if (!S.on?.up()) this.screens.delete(id);
+      else S.on.close();
+      S.on = null;
+    }
     if (!this.card) return;
     this.host.erase();
     if (held) return;
@@ -98,6 +132,14 @@ export class OwnLoss<C extends { why: string }> {
   end() {
     if (!this.away) return;
     this.away = false;
+    try {
+      this.endLoss();
+    } finally {
+      for (const S of [...this.screens.values()]) S.on = S.draw();
+    }
+  }
+
+  private endLoss() {
     const K = this.kept;
     const owed = this.owed;
     this.kept = this.owed = null;

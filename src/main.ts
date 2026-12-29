@@ -4589,7 +4589,9 @@ async function main() {
   camera.onCraftLost = (why) => events.emit("craftLost", { why, t: sim.time });
   // (the flight's end graded — game/report.ts —: the HUD's card, a line in the journal)
   camera.onFlightReport = (r) => {
-    flightHud.showReport(r);
+    // (earned by our craft held while another player is followed: its card at our return)
+    if (r) ownLoss.show("report", tf("{0}: {1}/20", r.title, r.score.toFixed(1)), () => flightHud.showReport(r));
+    else flightHud.showReport(null);
     if (r) {
       lastReport = r;
       tarsEvent({ kind: "report", to: r.letter, detail: `${r.title} — ${r.score.toFixed(1)}/20` });
@@ -8663,9 +8665,11 @@ async function main() {
   camera.onCourseFigure = (id) => flyFigure(challengeHost, id as FigureId, "judge");
   camera.onInstrDebrief = (last) => {
     // (a demonstration — the autopilot all along —: its mark said, no debrief to read)
-    if (last.auto) panel.toast(tf("Demonstration: {0}/20", last.debrief.score.toFixed(1)));
-    else if ((settings.f35Instructor ?? "full") === "full") debriefInstr(instrHost, last);
-    else panel.toast(tf("Instructor: {0}/20", last.debrief.score.toFixed(1)));
+    const mark = last.debrief.score.toFixed(1);
+    if (last.auto) panel.toast(tf("Demonstration: {0}/20", mark));
+    else if ((settings.f35Instructor ?? "full") === "full")
+      ownLoss.show("instructor", tf("Instructor: {0}/20", mark), () => debriefInstr(instrHost, last));
+    else panel.toast(tf("Instructor: {0}/20", mark));
   };
   const missionMap = new MissionMap({ camera, toast: (s) => panel.toast(s) });
   // (made, edited — P3)
@@ -8692,7 +8696,8 @@ async function main() {
     else voice.say({ text, speaker: "tower", priority: 2 });
   };
   camera.onMissionEnd = (last) => {
-    debriefMission(last);
+    const line = last.status === "won" ? tf("Mission accomplished: {0}", last.spec.title) : tf("Mission failed: {0}", last.why);
+    ownLoss.show("mission", line, () => debriefMission(last));
     tarsEvent({ kind: "report", to: last.brief.letter, detail: `${last.spec.title} — ${last.brief.twenty.toFixed(1)}/20` });
   };
   const missionSpec = (x: string | unknown) => {
@@ -8904,6 +8909,7 @@ async function main() {
     // (the manoeuvre the instructor watched left behind: not judged — its debrief, if shown, closed)
     camera.instr = null;
     closeDebrief();
+    ownLoss.shut("instructor");
     // (the craft lost — its screen up, the time stopped —: a new place is a new flight)
     if (ownLoss.pending) {
       ownLoss.drop();

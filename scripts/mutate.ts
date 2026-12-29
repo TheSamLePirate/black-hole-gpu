@@ -1446,7 +1446,7 @@ const ROOMHELI_DOMAIN: Domain = {
   mutants: (read) => [
     ...["heliSlot", "wingAt", "wingSet", "wingGuide"].flatMap((f) => stepMutants(read, "src/controller/heliform.ts", f, { flips: false })),
     ...["readTaskTold", "RoomTasks.hear"].flatMap((f) => stepMutants(read, "src/controller/helinet.ts", f, { flips: false })),
-    ...["raise", "owe", "drop", "begin", "left", "end", "giveBack"].flatMap((f) =>
+    ...["show", "shut", "raise", "owe", "drop", "begin", "left", "end", "endLoss", "giveBack"].flatMap((f) =>
       stepMutants(read, "src/game/ownloss.ts", `OwnLoss.${f}`, { flips: false }),
     ),
   ],
@@ -1459,6 +1459,7 @@ const ROOMHELD_DOMAIN: Domain = {
   verify: [
     ["bun", "test", "tests/heldcraft.test.ts"],
     ["bun", "test", "tests/verify/room-held-explore.test.ts", "-t", "witnesses|a fight:|saved while|a ridge ahead"],
+    ["bun", "test", "tests/verify/room-held-told-explore.test.ts", "-t", "its type, its two wingmen|witnesses"],
   ],
   mutants: (read) => [
     ...["begin", "step", "end"].flatMap((f) => stepMutants(read, "src/game/heldcraft.ts", `HeldCraft.${f}`, { flips: false })),

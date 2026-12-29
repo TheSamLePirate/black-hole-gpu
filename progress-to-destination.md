@@ -24339,3 +24339,21 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   kerr-mini ; sept captures des guides refaites ; [planche avant/après](docs/progress/guides-defauts/lot-2.html).
 - **Limites** : la fiche d'un lieu de l'Atlas est corrigée sans capture nouvelle. Deux défauts trouvés en route, au registre : la fenêtre des outils en anglais,
   l'ordinateur de vol resté ouvert qui donne une orbite à un hélicoptère posé.
+
+### 2026-12-29 05:50 UTC — Ce que la salle entend de notre appareil pendant un suivi (`feat/appareil-tenu`, §19)
+
+- **Contribution à la destination** (§19 : une salle cohérente, quel que soit ce que chacun regarde) : pendant qu'on suit un joueur, tout ce qui est dit de notre
+  appareil vient de lui, et tout ce qui lui est adressé lui parvient.
+- **Le manque** : l'échantillon de vol était le bon, mais la sorte annoncée, les équipiers, la mission partagée, les échanges de carburant, de cible et de plan
+  lisaient le contrôleur de la page, qui montre l'autre joueur. Trouvé en relisant, après la livraison d'A7a et A7b.
+- **Fait** : un seul chemin, `NetSession.ours` ([netsession.ts](src/ui/netsession.ts)) ; les fins de mission, de leçon, d'atterrissage et les pertes d'équipier
+  transmises par l'appareil tenu (`TOLD`, [heldcraft.ts](src/game/heldcraft.ts)) ; nos écrans écartés de la vue de l'autre et rendus au retour
+  ([ownloss.ts](src/game/ownloss.ts)). La revue des vingt messages : [plan §5.9](docs/PLAN-RESEAU-APPAREILS.md).
+- **Preuves** : HELD-5 élargi et HELD-6 ; `room-held-told-explore` (vrai serveur : 15 états, 66 transitions, 0 défaut), qui échoue quand on remet la sorte et
+  les équipiers sur la page, la mission sur la page, ou le bilan tu ; un test range chaque écouteur du contrôleur, pour qu'un nouveau ne soit pas oublié.
+- **Un essai instable réparé** (`room-held-explore`, le relief devant le F-35) : la règle « rien envoyé depuis 1,5 s » comptait en temps de vol simulé, l'envoi se
+  cadence à l'horloge murale. Mesuré sans navigateur : 1,1 s de vol passe en 31 ms, et le plus long trou réel est de 35 ms. Une seule horloge désormais :
+  on compte les images où un envoi était dû et n'est pas parti. Un second, plus ancien (`room-pads-explore`, le lancement, une fois sur quarante) : l'attente
+  des essais relisait sa condition après l'avoir vue vraie, et la navette à 7 km/s était déjà sortie de la tolérance. Elle ne la relit plus.
+- **Limites** : pas vu dans la page. Les écrans de l'équipage ne reçoivent rien pendant un suivi, et le combat libre n'abîme pas l'appareil tenu : au registre.
+  Reste d'A7c : la roue après une éjection, « suivre » et « reprendre » pour TARS, l'e2e complet.

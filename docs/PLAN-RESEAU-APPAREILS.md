@@ -179,7 +179,7 @@ La même règle vaut pour un appareil **de même sorte** que celui suivi : les d
 | HELD-2 | le vol tenu est celui d'un vol jamais échangé, mêmes consignes, à 1 cm près en 60 s ; carburant et réglages de l'autre jamais dans les nôtres | la flotte non séparée, carburant suivi différent |
 | HELD-3 | jamais sous le sol sans perte dite | la garde du relief coupée devant une montagne |
 | HELD-4 | rendu là où il est, pilote automatique engagé ; ⌫ : tout coupé, aux commandes | l'automatique coupé au retour |
-| HELD-5 | la salle reçoit nos échantillons, à notre place et de notre sorte | l'envoi arrêté, la sorte de l'autre envoyée |
+| HELD-5 | la salle reçoit nos échantillons, à notre place et de notre sorte ; la sorte annoncée, les équipiers et la mission partagée sont les nôtres (§5.9) | l'envoi arrêté, la sorte de l'autre envoyée ou annoncée, les équipiers ou la mission tus |
 | HELD-6 | aucun de nos écrans sur sa vue, aucun perdu au retour | le bilan de mission laissé |
 | HELD-9 | un avion tenu en l'air n'est jamais plus de 6 s sans pilote automatique | l'autopilote refusé, sans nouvel essai |
 | HELD-7 | après le suivi, aucun appareil de plus dans notre flotte, aucun compte rendu d'atterrissage | la copie laissée |
@@ -204,7 +204,33 @@ avancer et monter au-dessus d'une crête, on reprend à la place vue par lui, à
 **Changé en codant** : on ne peut pas commencer à suivre quelqu'un pendant un combat (« votre appareil a besoin de vous »). L'appareil tenu ne sait ni esquiver ni
 tirer, et le combat est attaché au contrôleur principal. L'éjecté, le piéton et le passager gardent le chemin d'avant : rien n'y vole.
 
-### 5.9 Découpage
+### 5.9 Ce qui est dit de notre appareil, message par message (revue du 29 déc. 2026)
+
+La question : quels messages de la session lisent le contrôleur de la page alors qu'ils parlent de **notre** appareil ? Tout passe désormais par
+`NetSession.ours` (notre contrôleur et notre flotte, que nous volions ou qu'il soit tenu).
+
+| Message | Avant | Maintenant |
+|---|---|---|
+| `pos` (sorte, indicatif) | celle de l'appareil suivi | la nôtre |
+| `wng` (équipiers IA, éjecté) | rien | envoyés |
+| `fml` (place en patrouille), `formWithMe` | ceux de la page | les nôtres |
+| `msn`, `mst`, `thr`, `thw`, `thh` (mission et théâtre partagés) | arrêtés, dans les deux sens | envoyés et appliqués à la nôtre |
+| `msn` d'un autre joueur | nous plaçait dans sa mission, donc coupait le suivi | attend le retour (répété toutes les 10 s) |
+| `coopst`, `rpt`, `wingCrash` (rôle, note, équipier perdu) | perdus | transmis (`HeldCraft` `TOLD`) |
+| `hitWing` (tir sur un équipier) | perdu | appliqué |
+| `bump`, `dock`, départ d'un joueur amarré | sur l'appareil suivi | sur le nôtre |
+| `xask`, `xgive`, `xtgt`, `xplan` (carburant, cible, plan) | sur l'appareil suivi | sur le nôtre |
+| `order`, `assign`, `spi` (ordre d'un chef, cible, point désigné) | sur l'appareil suivi | sur le nôtre |
+| `sorder`, `helm-ask` (ordre à un vaisseau, passer les commandes) | exécutés sur l'appareil suivi | refusés avec la raison (HELD-8) |
+| `stel` (vaisseau dans la flotte de la salle) | arrêté | envoyé ; astre, hauteur et état restent ceux d'avant le suivi |
+| `l16` (pistes du radar) | celles du radar de l'autre, données pour les nôtres | rien pendant un suivi |
+| `cv` (porte-avions), pas de tir des autres | perdus au suivi ou au retour | communs aux deux |
+| « Près de lui » | décidé avec la sorte de l'appareil suivi | notre appareil rendu d'abord |
+| État gardé de la navette | pas écrit | écrit |
+| Instruments envoyés à Crew | rien n'est envoyé | **inchangé**, au registre des problèmes |
+| Combat libre (`cs`, `hit`) | pas de combat | **inchangé**, au registre des problèmes |
+
+### 5.10 Découpage
 
 | Lot | Contenu | Livrable seul |
 |---|---|---|

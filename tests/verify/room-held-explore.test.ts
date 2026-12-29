@@ -1,23 +1,29 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { gameTools } from "../../src/ai/game-tools";
-import { kindOf } from "../../src/controller/netcraft";
 import { fleet } from "../../src/fleet";
-import { droneApi } from "../../src/drone/api";
-import { ourGroundPose } from "../../src/game/place";
-import { heliApi } from "../../src/heli/api";
-import { add, scale } from "../../src/math/vec3";
 import { HeldGuard, handsOff } from "../../src/game/heldpilot";
-import { runBot } from "../../src/net/bot";
-import { NetClient } from "../../src/net/client";
-import { gearHeight, groundVelocity, setGroundRelief, toBodyFixed } from "../../src/system/our-surface";
-import { C_MPS, M_METRES, M_SECONDS } from "../../src/units";
-import type { VesselId } from "../../src/vessels";
+import { add, scale } from "../../src/math/vec3";
+import { setGroundRelief } from "../../src/system/our-surface";
+import { C_MPS, M_SECONDS } from "../../src/units";
 import { type HeldSeen, heldViolations } from "../../src/verify/roomheld-invariants";
-import { advanceFrameClock } from "../../src/frameclock";
-import { flight, overPlace, resetFlights, type Run } from "../helpers/flight";
+import { resetFlights } from "../helpers/flight";
 import { type ExploreAction, exploreAsync } from "./explorer";
-import { teardownWorld } from "./flight-world";
-import { type NetSessionT, page, pilotSession, startRooms, until } from "./room-world";
+import {
+  AT,
+  ask,
+  frame,
+  frames,
+  GROUND,
+  look,
+  mine,
+  OURS,
+  type Ours,
+  place,
+  setup as world,
+  teardown,
+  type V3,
+  type W,
+} from "./room-held-world";
+import { startRooms, until } from "./room-world";
 
 // Our craft held by its autopilot while another player is followed (docs/PLAN-RESEAU-APPAREILS.md §5), through the REAL room server: our own
 // NetSession on our craft's controller — a jet, an airliner, a helicopter, a drone in the air over Edwards, a jet standing there, a Ranger in orbit —
@@ -27,197 +33,13 @@ import { type NetSessionT, page, pilotSession, startRooms, until } from "./room-
 setDefaultTimeout(230_000);
 const DEPTH = Number(process.env.EXPLORE_DEPTH ?? 2);
 const { url, stop } = startRooms("held");
-const AT = { lat: 34.905, lon: -117.884 };
-const GROUND = 700;
+const setup = (ours: Ours, h?: number) => world(url, ours, h);
 afterAll(async () => {
   setGroundRelief("earth", null);
   resetFlights();
   await stop();
 });
 
-type V3 = [number, number, number];
-const OURS = ["f35", "a320", "h145", "drone", "parked", "orbit"] as const;
-type Ours = (typeof OURS)[number];
-interface W {
-  ours: Ours;
-  kind: VesselId;
-  run: Run;
-  ns: NetSessionT;
-  pilot: NetClient;
-  ana: Awaited<ReturnType<typeof runBot>>;
-  slot: number;
-  here: boolean;
-  tools: ReturnType<typeof gameTools>;
-  said: string[];
-  left: string[];
-  /** our place last looked at, when [s of the scene flown] */
-  was: V3 | null;
-  flown: number;
-  wasAt: number;
-  sent: HeldSeen["sent"];
-  sentAt: number;
-  report: string | null;
-  idle: number;
-  seenAt: number;
-  order: HeldSeen["order"];
-}
-let devices = 0;
-
-/** in the air at 200 m/s eastwards, `h` over the ground */
-function airborne(id: VesselId, h: number, speed = 200): Run {
-  const run = overPlace("earth", AT.lat, AT.lon, h / 1e3, false, id);
-  const s = run.s;
-  const P = run.c.activePoseNow()!;
-  const g = groundVelocity("earth", P.X, P.t);
-  s.flightMode = "plane";
-  const v = add(g, scale(P.ax[2], speed / C_MPS)) as V3;
-  run.c.gearInit = true;
-  run.c.gearDown = false;
-  run.c.gearExt = 0;
-  run.c.setPilot(true);
-  const { setHomePose } = require("../../src/camera") as typeof import("../../src/camera");
-  setHomePose(s, P.X, P.ax[2], P.ax[1], v);
-  run.c.sync();
-  return run;
-}
-
-function ourCraft(ours: Ours, h = 2300): Run {
-  resetFlights();
-  setGroundRelief("earth", () => GROUND);
-  if (ours === "f35" || ours === "a320") {
-    const run = airborne(ours, h);
-    run.c.pilot.throttle = 0.6;
-    return run;
-  }
-  if (ours === "orbit") {
-    const run = overPlace("earth", 10, 20, 420, false, "ranger");
-    const P = run.c.activePoseNow()!;
-    const { setHomePose } = require("../../src/camera") as typeof import("../../src/camera");
-    const g = groundVelocity("earth", P.X, P.t);
-    setHomePose(run.s, P.X, P.ax[2], P.ax[1], add(g, scale(P.ax[2], 7200 / C_MPS)) as V3);
-    run.c.sync();
-    return run;
-  }
-  const g = ourGroundPose("earth", AT.lat, AT.lon, 0);
-  const run = flight({ ...g, landed: g.landed }, false, "f35");
-  run.c.onJetStart = () => {};
-  run.fly(0.1);
-  if (ours === "h145") {
-    const why = heliApi(run.c).fly("h145") ?? heliApi(run.c).air({ lat: AT.lat, lon: AT.lon, h: 1500, hdg: 0, speed: 40 });
-    if (why) throw new Error(why);
-  }
-  if (ours === "drone") {
-    const D = droneApi(run.c);
-    const why = D.fly();
-    if (why) throw new Error(why);
-    // (up some metres, its motors turning)
-    run.fly(1);
-    D.arm(true);
-    run.fly(0.3);
-    run.c.pilot.throttle = 0.6;
-    run.fly(2);
-  }
-  return run;
-}
-
-async function setup(ours: Ours, h?: number): Promise<W> {
-  const run = ourCraft(ours, h);
-  const c = run.c;
-  c.onJetStart = () => {};
-  const id = ++devices;
-  const pilot = new NetClient({ url, build: "test", id: { device: `held-${id}`, name: "Pia", colour: "#ff8800" } });
-  const { code } = await pilot.create(`HELD${id}`, c.nowTime() * M_SECONDS);
-  const ana = await runBot({ url, room: code, name: "Ana", kind: "a320", flight: { ...AT, alt: 4000, radius: 6000, speed: 200 } });
-  const slot = ana.net.room!.slot;
-  if (!(await until(() => pilot.clock.synced && !!pilot.remotes.track(slot), 5000))) throw new Error("Ana not heard");
-  const ns = pilotSession(run, pilot);
-  // (a craft chosen is set down on a runway by the page: a placing, which gives ours back — game/tools.ts placeAt)
-  c.onJetStart = () => ns.setFollow(null);
-  const w = { ours, kind: fleet.active, run, ns, pilot, ana, slot, here: true, said: [], left: Object.keys(fleet.free) } as unknown as W;
-  Object.assign(w, { was: null, flown: 0, wasAt: 0, sent: null, sentAt: 0, idle: 0, seenAt: Number.NaN, report: null, order: null });
-  const d = (ns as unknown as { d: Record<string, unknown> }).d;
-  d.toast = (s: string) => void w.said.push(s);
-  // (his kind taken as the page's tools take it)
-  d.tools = {
-    ...(d.tools as object),
-    set: (k: string, v: VesselId) => void ((c.s as unknown as Record<string, unknown>)[k] = v),
-  };
-  c.onFlightReport = (r) => void (r && w.ours !== "parked" && (w.report = r.title));
-  const send = pilot.sendCraft.bind(pilot);
-  pilot.sendCraft = (s) => {
-    if (s.kind !== 4) (w.sent = s.frame === 0 ? { kind: kindOf(s.kind) ?? "?", p: s.p } : null), (w.sentAt = w.flown);
-    return send(s);
-  };
-  w.tools = gameTools({
-    ...{ settings: c.s, camera: c, tools: {}, log: () => [], autoWhy: () => "", key: () => {} },
-    heldRefusal: () => ns.heldRefusal(),
-  } as unknown as Parameters<typeof gameTools>[0]);
-  frames(w, 3);
-  return w;
-}
-function teardown(w: W) {
-  w.ana.stop();
-  w.pilot.close();
-  page(() => w.ns.frame(1 / 60));
-  teardownWorld(w.run);
-}
-/** a frame of the page (sim.ts step, then the session's) */
-const frame = (w: W, dt = 1 / 30) => {
-  const c = w.run.c;
-  advanceFrameClock(dt * 1000);
-  w.ns.held.step(dt, c.time);
-  if (!c.puppetStep(dt)) c.flyShip(dt, null as never);
-  if (Number.isFinite(c.shipTime)) c.time = c.shipTime;
-  w.flown += dt;
-  // (of the scene's time: the room eases our clock onto its own, and these frames run faster than its hour)
-  const now = c.nowTime() * M_SECONDS;
-  const gone = Math.min(Math.max(now - w.seenAt, 0), dt * 2);
-  w.seenAt = now;
-  w.idle = w.ns.held.run(handsOff) ? w.idle + (gone || 0) : 0;
-  page(() => w.ns.frame(dt));
-};
-const frames = (w: W, n: number) => {
-  for (let k = 0; k < n; k++) frame(w);
-};
-
-/** ours, whoever flies it */
-const mine = <T>(w: W, f: (c: Run["c"]) => T): T => w.ns.held.run(f) ?? f(w.run.c);
-const place = (w: W) =>
-  mine(w, (c) => {
-    const P = c.activePoseNow();
-    return P && { p: toBodyFixed("earth", P.X, P.t).map((x) => x * M_METRES) as V3, agl: gearHeight("earth", P.X, P.t) };
-  });
-/** another kind followed: `was` the place at the last look, moved on */
-const look = (w: W): HeldSeen => {
-  const now = place(w);
-  const H = w.ns.held;
-  const seen: HeldSeen = {
-    ...{ page: w.run.c, held: H.c, following: !!w.ns.follow && w.run.c.followsOther },
-    ...{ ours: w.kind, flown: fleet.active, heldKind: H.run(() => fleet.active) },
-    ...{ at: now?.p ?? null, was: w.was, dt: w.flown - w.wasAt, vMax: w.ours === "orbit" ? 9000 : 420 },
-    ...{
-      agl: w.ours === "parked" || mine(w, (c) => !!c.droneRun?.flight.onGround) ? 0 : (now?.agl ?? 0),
-      lost: !!H.why || !!mine(w, (c) => c.airFlight.failure),
-    },
-    ...{ free: Object.keys(fleet.free), left: w.left },
-    ...{ sent: w.pilot.room ? w.sent : null, sentAgo: w.flown - w.sentAt, report: w.report, order: w.order, idle: w.idle },
-  };
-  w.was = now?.p ?? null;
-  w.wasAt = w.flown;
-  return seen;
-};
-const ask = async (w: W) => {
-  if (!w.ns.held.c) return;
-  const before = w.run.c.pilot.throttle;
-  const tool = w.tools.find((x) => x.name === "controls")!;
-  let refused = false;
-  try {
-    await tool.run({ throttle: 0.91 }, new AbortController().signal);
-  } catch (e) {
-    refused = String((e as Error).message).length > 20;
-  }
-  w.order = { refused, did: w.run.c.pilot.throttle !== before };
-};
 const ACTIONS: ExploreAction<W>[] = [
   { id: "follow", run: (w) => (w.ns.setFollow(w.slot), frames(w, 3)) },
   { id: "unfollow", run: (w) => w.ns.setFollow(null) },
@@ -491,7 +313,16 @@ describe("A7 — what the autopilot does for the one who looks elsewhere", () =>
       look(w);
       // HELD-5: his kind told for ours; nothing told
       expect(ids({ sent: { ...w.sent!, kind: "a320" } })).toEqual(["HELD-5:TOLD"]);
-      expect(ids({ sentAgo: 5 })).toEqual(["HELD-5:TOLD"]);
+      expect(ids({ sentMissed: 3 })).toEqual(["HELD-5:TOLD"]);
+      // (seconds of flight run in a blink of the wall's clock: nothing was due)
+      expect(ids({ sentAgo: 5, sentMissed: 0 })).toEqual([]);
+      // (and for good: its samples no longer sent, seen within the second)
+      const S = w.ns as unknown as { sendOurs: unknown };
+      const send = S.sendOurs;
+      S.sendOurs = () => {};
+      expect(await until(() => (frame(w), ids().includes("HELD-5:TOLD")), 1000)).toBe(true);
+      S.sendOurs = send;
+      expect(await until(() => (frame(w), !ids().length), 1000)).toBe(true);
       // HELD-9: let go in the air, nobody to take it
       expect(ids({ idle: 8 })).toEqual(["HELD-9:HANDS"]);
       // HELD-8: an order on the one followed
