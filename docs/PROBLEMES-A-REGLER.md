@@ -736,7 +736,20 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - Les autres joueurs voient le secours, la victime et la fumée, mais un seul équipage le mène ; aucun rôle pour un second hélicoptère
   ([PLAN-RESEAU-APPAREILS](PLAN-RESEAU-APPAREILS.md), « Coop et missions ensemble »).
 
-## Notre appareil laissé en vol pour suivre un autre joueur : personne ne le pilote, et il est perdu de vue (relevé le 29 décembre 2026, ce Mac)
+## Une sonde `zz-*` envoyée au mini n'y arrive jamais, et on ne l'apprend qu'à son tour (relevé le 29 décembre 2026, job `20261229-011605-zz-carte`)
+
+- **Vu** : l'essai a attendu 16 minutes, puis s'est arrêté aussitôt : « no e2e file matches "tests/e2e/zz-carte.e2e.test.ts" ».
+- **Cause** : les sondes `tests/e2e/zz-*` sont dans `.gitignore`, et `scripts/remote.ts` n'envoie que ce que `git ls-files --exclude-standard` donne.
+- **À faire** : `bun run e2e --remote` refuse tout de suite un fichier ignoré, en le nommant. En attendant : une sonde se joue ici
+  ([E2E.md](E2E.md)).
+
+## Notre appareil laissé en vol pour suivre un autre joueur : personne ne le pilote (relevé le 29 décembre 2026, ce Mac)
+
+- **Réglé le 29 décembre (`fix/appareil-laisse`)** : il ne s'éloigne plus de la Terre. Un appareil laissé en l'air reste à sa place au-dessus du
+  sol, tel qu'il était, et repart à sa vitesse quand on le reprend (`src/fleet.ts` `heldOver`, `tests/fleet-held.test.ts`). Vrai aussi sur la
+  Lune, où il partait à 300 km en dix minutes. Une orbite continue comme avant.
+- **Décidé par Sam le 29 décembre 2026** : pendant qu'on suit un autre joueur, notre appareil est tenu par son pilote automatique ; il continue de
+  voler, les autres le voient, et on le reprend là où il est arrivé (`feat/appareil-tenu`). Ce qui suit est le relevé d'origine.
 
 - **Vu dans le jeu** (page à deux joueurs, essai non gardé) : notre F-35 vole à 1 500 m, à 200 m/s, cap à l'est, au large des calanques. On suit
   l'A320 d'un autre une trentaine de secondes, on arrête, on reprend le F-35 : il est à 45,98° N, 17,91° E, à un millier de kilomètres de là.
@@ -746,8 +759,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   Soleil, et la Terre s'en éloigne à quelque 25 km/s. Tout changement d'appareil en vol passe par là, pas seulement le suivi.
 - **De même sorte que le nôtre** (non mesuré, lu) : rien n'est gardé de notre place ; en arrêtant de suivre, on vole à la sienne. D'une autre sorte,
   on reste aussi dans un appareil de sa sorte, à sa place, sans pilote automatique.
-- **À décider par Sam** : ce que devient notre appareil en vol pendant qu'on regarde un autre (tenu par un pilote automatique, mis en pause, rendu
-  au retour). Dans tous les cas, l'appareil laissé doit rester attaché à la Terre.
+
 
 ## ~~En suivant l'appareil d'un autre au ras de la mer, des plaques noires et blanches sur l'eau~~ (relevé le 28 décembre 2026, e2e `net-follow`, ce Mac) — cause trouvée et corrigée le jour même (`fix/mer-suivi`)
 
