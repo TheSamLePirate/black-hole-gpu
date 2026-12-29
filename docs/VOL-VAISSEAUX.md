@@ -296,7 +296,8 @@ suivent l'angle du couple : la même à toute date, et le jeu, la carte, l'équi
   0,6 à 0,9 à L1 Terre–Lune, 1,1 à L2 Terre–Lune (`tests/lagrange-plan.test.ts` ; volé sans affichage par le vrai
   contrôleur, l'Endurance jusqu'au JWST : 3 187 + 484 m/s, `tests/endurance-jwst.test.ts` ; revu en jeu par l'e2e `endurance-moon`).
   Un plan trop cher, qui n'arrive pas ou qu'un moteur trop faible ne peut voler est refusé avec sa raison. Le Lander n'a que
-  12 jours de batterie en croisière : pas pour ces voyages-là.
+  12 jours de batterie en croisière (le Ranger, 12 jours d'oxygène) : le plan le dit avant l'exécution, puis une alerte tout le long
+  (« BATTERIE POUR 12 J · ARRIVÉE DANS 61 J »).
 - À l'insertion, l'**autopilote Halo** prend la suite (HALO : `orbit` avec l'amplitude et la phase du plan) ou le
   **maintien à poste** (LIBRATION, JWST : `keep`).
 - **⇧0 — l'autopilote Halo à la main** : la cible étant un point de Lagrange, à moins de max(3,5 × A_z, 40 000 km) du point

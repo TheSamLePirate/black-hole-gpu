@@ -10,4 +10,7 @@ test("a planet is named only where one goes to it: a spacecraft, the free camera
   expect(targetShown({ ...s, vessel: "h145", lookAt: true })).toBe(true);
   // (another craft: always worth its name)
   expect(targetShown({ ...s, vessel: "f35", target: "net:2" })).toBe(true);
+  // (but a probe out by the Lagrange points: no helicopter goes there)
+  expect(targetShown({ ...s, vessel: "h145", target: "jwst" })).toBe(false);
+  expect(targetShown({ ...s, vessel: "lander", target: "jwst" })).toBe(true);
 });

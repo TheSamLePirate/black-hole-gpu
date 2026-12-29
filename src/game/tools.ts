@@ -65,6 +65,7 @@ import {
 } from "./place";
 import { autosave, downloadSave, parseSave, saveToHash, slots, type GameSave } from "./save";
 import { num, t, tf } from "../i18n";
+import { AUTO_NAMES, HOLD_NAMES } from "../pilot";
 import { activityNow, captureCraft, restoreCraft } from "../controller/craftsave";
 import { gameLog } from "./log";
 import { runAudit, type AuditReport } from "./audit";
@@ -188,7 +189,8 @@ export class GameTools {
   /** Called every HUD tick: journal the changes of sphere of influence and of status. */
   watch(st: RangerStatus) {
     const prev = this.lastStatus;
-    if (prev && prev.soi !== st.soi) this.log.add("soi", `Sphere of influence: ${nameOf(prev.soi)} → ${st.soiName}`, this.ctx.time());
+    if (prev && prev.soi !== st.soi)
+      this.log.add("soi", `${t("Sphere of influence")} · ${nameOf(prev.soi)} → ${st.soiName}`, this.ctx.time());
     if (prev && prev.status !== st.status && prev.soi === st.soi) this.log.add("status", `${st.soiName}: ${t(st.label)}`, this.ctx.time());
     this.lastStatus = { soi: st.soi, status: st.status };
   }
@@ -198,10 +200,20 @@ export class GameTools {
   }
 
   /** The pilot's modes in a line. */
-  pilotState() {
+  /** what the pilot has engaged, in short: English for a model, `shown` in the player's language */
+  pilotState(shown = false) {
     const c = this.ctx.camera,
       p = c.pilot;
-    if (!c.piloting) return "not flying (the Ranger off)";
+    if (!c.piloting) return shown ? tf("not flying") : "not flying (the Ranger off)";
+    if (shown)
+      return [
+        p.sas ? "SAS" : tf("SAS off"),
+        ...(p.hold !== "none" ? [tf("hold: {0}", HOLD_NAMES[p.hold])] : []),
+        ...(p.auto !== "none" ? [tf("autopilot: {0}", AUTO_NAMES[p.auto])] : []),
+        tf("throttle {0} %", Math.round(100 * p.throttle)),
+        ...(c.plan.nodes.length ? [tf("burns planned: {0}", c.plan.nodes.length)] : []),
+        ...(c.landed ? [tf("landed")] : []),
+      ].join(" · ");
     const parts = [p.sas ? "SAS" : "SAS off"];
     if (p.hold !== "none") parts.push(`hold ${p.hold}`);
     if (p.auto !== "none") parts.push(`auto ${p.auto}`);
@@ -1037,7 +1049,7 @@ export class GameTools {
   }
   preset(name: string) {
     this.ctx.preset(name);
-    this.log.add("info", `Scene: ${name}`, this.ctx.time());
+    this.log.add("info", tf("Scene: {0}", name), this.ctx.time());
   }
 
   // ------------------------------------------------------------------------------ saved games
@@ -1191,7 +1203,7 @@ export class GameTools {
     if (save.character) c.character.restore(save.character);
     this.ctx.scene?.set(save.scene ?? null);
     this.ctx.refresh();
-    if (!o.quiet) this.log.add("save", `Loaded "${save.name}" — ${save.summary}`, save.time);
+    if (!o.quiet) this.log.add("save", tf("Save loaded: {0} — {1}", save.name, save.summary), save.time);
     // (an activity under way when saved is not in the save: said, not resumed half)
     if (save.activity && !o.quiet) this.ctx.toast(tf("“{0}” is not resumed by a save — start it again", save.activity.title));
     return save.summary;
@@ -1208,7 +1220,7 @@ export class GameTools {
     this.savedAt = Date.now();
     // (an activity under way is not in it: said now, not discovered at the load)
     if (g.activity) this.ctx.toast(tf("Saved without “{0}”: an activity under way is not resumed by a save", g.activity.title));
-    this.log.add("save", `Saved "${g.name}" — ${g.summary}`, g.time);
+    this.log.add("save", tf("Saved: {0} — {1}", g.name, g.summary), g.time);
     return g.name;
   }
   saves() {
@@ -1216,7 +1228,7 @@ export class GameTools {
   }
   deleteSave(name: string) {
     slots.remove(name);
-    this.log.add("save", `Deleted "${name}"`, this.ctx.time());
+    this.log.add("save", tf("Save deleted: {0}", name), this.ctx.time());
   }
   exportSave(name?: string) {
     const g = name ? (name === "autosave" ? autosave.get() : slots.get(name)) : this.snapshot("ranger");
@@ -1229,7 +1241,8 @@ export class GameTools {
     const g = parseSave(json);
     if (store) {
       g.name = slots.free(g.name);
-      if (slots.put(g) !== "ok") this.log.add("warn", `Not kept: "${g.name}" (storage full or private mode)`, this.ctx.time());
+      if (slots.put(g) !== "ok")
+        this.log.add("warn", tf("Save not kept: {0} (storage full, or a private window)", g.name), this.ctx.time());
     }
     return this.load(g);
   }
@@ -1348,7 +1361,7 @@ export class GameTools {
     this.lastAudit = rep;
     this.log.add(
       "audit",
-      `Audit: ${rep.counts.pass} pass, ${rep.counts.warn} warn, ${rep.counts.fail} fail, ${rep.counts.skip} skipped`,
+      tf("Audit: {0} pass · {1} to watch · {2} fail · {3} skipped", rep.counts.pass, rep.counts.warn, rep.counts.fail, rep.counts.skip),
       this.ctx.time(),
       rep,
     );

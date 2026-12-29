@@ -42,6 +42,8 @@ import { VESSEL_IDS } from "../../vessels";
 
 /** What the computer needs from the flight (controls.ts). */
 export interface FcHost {
+  /** why it has nothing to give (the craft flown is no spacecraft: no orbit, no burn); null: a spacecraft */
+  shut(): string | null;
   /** the craft about the body of its sphere: the context (SI), the body's name and radius, the
    *  universe; null far from any body (or about Gargantua itself: see kerr) */
   context(): { ctx: FcContext; body: string; bodyName: string; targetName: string | null; universe: "ours" | "gargantua" } | null;
@@ -87,7 +89,15 @@ export interface FcHost {
     retKm?: number;
     orbit?: boolean;
   }): Promise<
-    | { ok: true; note: string; burns: Burn[]; dvTotal: number; arrive: { body: string; t: number } | null; afterText: string }
+    | {
+        ok: true;
+        note: string;
+        burns: Burn[];
+        dvTotal: number;
+        arrive: { body: string; t: number } | null;
+        afterText: string;
+        warn: string | null;
+      }
     | { ok: false; note: string }
   >;
   missionCommit(): string | null;
@@ -239,6 +249,16 @@ export class FlightComputer {
     this.pending = null;
     this.landRefresh = null;
     this.host.preview(null, "");
+    // (a craft of the air: its « orbit » was −9 867 m high about the Earth's centre, for a helicopter on its field — 29 Dec 2026)
+    const shut = this.host.shut();
+    this.info.hidden = !!shut;
+    for (const b of Object.values(this.tabs)) b.disabled = !!shut;
+    if (shut) {
+      const no = h("div", "fc-empty", shut);
+      no.dataset.testid = "fc-shut";
+      this.body.append(no);
+      return;
+    }
     const k = this.host.kerr();
     if (k && t !== "land" && t !== "mission") return this.buildKerr(t);
     if (t === "orbit") this.buildOrbit();
@@ -804,7 +824,7 @@ export class FlightComputer {
             else this.result.replaceChildren();
             return;
           }
-          this.preview({ ok: true, note: r.note, burns: r.burns, dvTotal: r.dvTotal, afterText: r.afterText, mission: true });
+          this.preview({ ok: true, note: r.note, burns: r.burns, dvTotal: r.dvTotal, afterText: r.afterText, warn: r.warn, mission: true });
         });
       return null;
     });
@@ -945,7 +965,7 @@ export class FlightComputer {
         void this.host.missionPlan({ target, orbit }).then((r) => {
           if (this.tab !== "target") return;
           if (!r.ok) return r.note ? this.preview({ ok: false, note: r.note, burns: [], dvTotal: 0 }) : this.result.replaceChildren();
-          this.preview({ ok: true, note: r.note, burns: r.burns, dvTotal: r.dvTotal, afterText: r.afterText, mission: true });
+          this.preview({ ok: true, note: r.note, burns: r.burns, dvTotal: r.dvTotal, afterText: r.afterText, warn: r.warn, mission: true });
         });
         return null;
       };
@@ -1007,6 +1027,11 @@ export class FlightComputer {
         ),
       );
     } else if (r.afterText) card.append(h("div", "fc-after", r.afterText));
+    if (r.warn) {
+      const w = h("div", "fc-after fc-warnc", `⚠ ${r.warn}`);
+      w.dataset.testid = "fc-warn";
+      card.append(w);
+    }
     const ok = r.dvTotal <= B.dv;
     const bar = h("div", "fc-budget");
     bar.innerHTML = `<i><b style="width:${Number.isFinite(B.dv) ? Math.min(100, (r.dvTotal / Math.max(B.dv, 1e-9)) * 100) : 0}%" class="${ok ? "" : "hot"}"></b></i><span>${Number.isFinite(B.dv) ? tf("{0} of {1} left", ms(r.dvTotal), ms(B.dv)) : tf("{0} · no propellant gauge", ms(r.dvTotal))}</span>`;
@@ -1104,6 +1129,12 @@ export class FlightComputer {
     const now = performance.now();
     if (now - this.lastInfo < 250) return;
     this.lastInfo = now;
+    const shut = this.host.shut();
+    if (shut) {
+      if (this.sig !== shut) (this.sig = shut), this.setTab(this.tab);
+      this.ctxLine.textContent = "";
+      return;
+    }
     this.syncAutos();
     const c = this.host.context();
     const k = this.host.kerr();

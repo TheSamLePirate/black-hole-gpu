@@ -19,7 +19,6 @@ test("every interface text has its French", async () => {
 const BARE: Record<string, string> = {
   "src/ui/crew-": "the crew console's own refusals (Crew's session)",
   "src/net/crewcmd.ts": "the crew console's own refusals (Crew's session)",
-  "src/ui/gametools.ts": "the developer's window, English whole (docs/PROBLEMES-A-REGLER.md)",
   "src/system/refraction-weather.ts": "the mirage's reason, read by a developer",
   "src/system/magnetic-fields.ts": "the models' references",
   "src/system/bodies.ts": "a note of the code's",
@@ -36,7 +35,7 @@ test("no sentence is written straight to the player in English, out of the dicti
   expect(bare.filter((b) => !known(b.at))).toEqual([]);
   // (the list only shortens)
   expect(Object.keys(BARE).filter((k) => !bare.some((b) => b.at.startsWith(k)))).toEqual([]);
-  expect(bare.length).toBeLessThanOrEqual(39);
+  expect(bare.length).toBeLessThanOrEqual(34);
 }, 60_000);
 
 test("a bare sentence is seen — a value in it, a plain one the dictionary has not —; a translated one, a pair, a code are not", () => {

@@ -2607,9 +2607,9 @@ const p = __bh.game.perf(); [p.loopFps, p.worstLoopMs, p.tier]
 ```
 *Used in:* `scripts/ipad.ts` (`loopFps`, `worstLoopMs`, `tier`).
 
-### `__bh.game.pilotState()` → string
+### `__bh.game.pilotState(shown?)` → string
 
-The pilot's modes in one line, e.g. `"SAS · auto hover · throttle 0 % · landed"` (the hold appears only when one is set), or `"not flying (the Ranger off)"`.
+The pilot's modes in one line, in English for a model; `shown` true: in the player's language, as the game tools and TARS's panel show it, e.g. `"SAS · auto hover · throttle 0 % · landed"` (the hold appears only when one is set), or `"not flying (the Ranger off)"`.
 
 ```js
 __bh.game.pilotState()
@@ -2948,7 +2948,7 @@ use are tabled below; the rest are internal. Most functions are synchronous and 
 | `fcExecute()` | → string \| null | starts the planned burns (node autopilot on our side or about the hole; the "burns" autopilot elsewhere). Returns null when started, else why not ("No burns planned"). |
 | `fcSetPlan(burns, note)` | → string \| null | adopts a plan (as returned by a planner: `burns` with `t`, `dv`, `label`). Same return convention. |
 | `fcKerrInfo()` | → `{o, t, Msec, Mm, a}` \| null | the orbit about the hole (Kerr): `Msec` [s per M], `Mm` [m per M], `a` = spin. Null unless about the hole. |
-| `missionPlan(spec)` | → Promise `{ok, note, burns, dvTotal, arrive, afterText}` \| `{ok:false, note}` | plans a mission: `spec = {target, arrival?: "orbit" \| "flyby" \| "freeReturn", altKm?, retKm?, orbit?}`. Async. |
+| `missionPlan(spec)` | → Promise `{ok, note, burns, dvTotal, arrive, afterText, warn}` \| `{ok:false, note}` | plans a mission: `spec = {target, arrival?: "orbit" \| "flyby" \| "freeReturn", altKm?, retKm?, orbit?}`. Async. `warn`: what runs out before the arrival (its battery, its oxygen, its scrubbers — `camera.tripWarning(days)`), said again by `fcExecute()`; in flight, `camera.systemsInfo().short` and the alert `sys-trip`; null: it lasts. |
 | `missionCommit()` | → string \| null | adopts the previewed mission into the plan (null: done; string: why not). |
 | `undock()` | → void | releases the flown craft from its links; the springs push it 5 cm/s off the first port. Nothing if not docked. |
 | `runwayView()` | → RunwayView \| null | the runway in reach as the eye sees it (`RunwayView`, src/controls.ts: directions in camera coordinates, distances [m]: `name`, `along`, `across`, `agl`, `papi`, `fix`, `wind`, `mls`, `site`, `fixes`, …). Cached 100 ms. |

@@ -808,7 +808,15 @@ export class FlightHud {
     const ht = shownHeight(i);
     set("altLabel", ht.ground ? t("ALTITUDE · GROUND") : t("ALTITUDE"));
     set("alt", st ? (st.kerr ? `r ${st.kerr.r.toFixed(2)} M` : km(ht.m / 1e3)) : "—");
-    set("spd", st ? ms(st.speed) : "—");
+    // (the card's own speed: over the ground or through the air near it — an H145 standing on its pad read 324.1 m/s here,
+    // the Earth's turn, 29 Dec 2026)
+    const sp = shownSpeed(i, this.phase);
+    const surf = sp.mode === "SRF";
+    set("spdLabel", surf ? `${t("SPEED")} · ${sp.ref.toUpperCase()}` : t("SPEED"));
+    set("spd", st ? ms(surf ? sp.v * C_MPS : st.speed) : "—");
+    // (no apsides aboard an aircraft: it flies no orbit)
+    const space = isSpacecraft(i.vessel);
+    for (const k of ["pe", "ap"]) if (E[k]) E[k]!.parentElement!.hidden = !space;
     const ko = st?.kerr ? this.kerrApsides?.() : null;
     const r = (x: number) => (Number.isFinite(x) ? `${x.toFixed(2)} M` : "∞");
     // (a near-circular orbit: the circle it flies in the mean and its swing — the osculating apsides of
