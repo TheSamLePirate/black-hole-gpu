@@ -12,6 +12,7 @@ import { utcHourAt } from "../game/quals";
 import type { GameTools } from "../game/tools";
 import { t, tf } from "../i18n";
 import { bodyFixedOf, groundRelief } from "../system/our-surface";
+import type { Shown } from "../game/ownloss";
 import { VESSELS } from "../vessels";
 import type { WeatherPreset } from "../weather";
 import { button, el as h, modal } from "./kit";
@@ -159,7 +160,7 @@ export function briefMission(spec: MissionSpec, go: () => void, watch?: () => vo
 }
 
 /** The debrief: the result, each objective and when, the score. */
-export function debriefMission(last: NonNullable<CameraController["missionLast"]>) {
+export function debriefMission(last: NonNullable<CameraController["missionLast"]>): Shown {
   const b = last.brief;
   const body = h("div", "msn-brief");
   body.append(
@@ -184,6 +185,7 @@ export function debriefMission(last: NonNullable<CameraController["missionLast"]
   const row = h("div", "msn-row");
   row.append(button({ label: t("Close"), kind: "primary", onClick: () => m.close() }));
   body.append(row);
+  return { close: m.close, up: () => m.root.isConnected };
 }
 
 /** The objectives on screen while a mission is flown (top left): each with its state, the clock. */

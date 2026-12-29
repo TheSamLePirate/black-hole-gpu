@@ -2433,6 +2433,19 @@ body.has-topbar #sky-pop, body.piloting #sky-pop { top: calc(var(--tb-bottom, 52
 
 /* (flown by the fingers: the data's credits beside the lever and its buttons, not on them) */
 body.touch-flight .hud-rail-br { right: calc(150px + env(safe-area-inset-right)); }
+/* (held upright: no room beside them — folded under « © », opened over the controls) */
+.credits-fold { display: none; }
+@media (max-width: 700px), (max-height: 500px) {
+  body.touch-flight:has(.hud-rail-br > .scenery-credit:not([hidden])) .credits-fold {
+    all: unset; box-sizing: border-box; position: fixed; z-index: 45; left: calc(172px + env(safe-area-inset-left)); bottom: calc(22px + env(safe-area-inset-bottom));
+    width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; font: 600 16px var(--hud-font); color: var(--hud-text); background: var(--hud-bg); border: 1px solid var(--hud-edge);
+  }
+  body.touch-flight .hud-rail-br { display: none; }
+  body.touch-flight.credits-open .hud-rail-br { display: flex; left: 12px; right: 12px; bottom: calc(250px + env(safe-area-inset-bottom)); align-items: stretch; }
+}
+/* (lying down: opened between the stick and the roll keys) */
+@media (max-height: 500px) { body.touch-flight.credits-open .hud-rail-br { left: calc(228px + env(safe-area-inset-left)); right: calc(150px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); } }
+body.photo .credits-fold, .hide-ui .credits-fold, .map-open .credits-fold { display: none !important; }
 /* (no keys to tell of) */
 body.touch-flight .kh { display: none; }
 /* (a tablet: the map in that corner lifted over the lever and the buttons — it lay on them, 27 Dec 2026) */

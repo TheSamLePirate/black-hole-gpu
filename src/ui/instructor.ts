@@ -10,6 +10,7 @@ import "./instructor.css";
 import type { CameraController } from "../controls";
 import { type SpaceLesson, SPACE_LESSONS, type SpaceLessonId } from "../game/spacecourse";
 import { CHANNELS, type InstrDebrief, type InstrRun } from "../game/instructor";
+import type { Shown } from "../game/ownloss";
 import { ILS } from "../game/ils";
 import { type Lesson, type LessonId, LESSONS, stepAt } from "../game/lessons";
 import { t, tf } from "../i18n";
@@ -398,7 +399,7 @@ export function closeDebrief() {
   debriefOpen = null;
 }
 
-export function debriefInstr(host: InstructorHost, last: { run: InstrRun; debrief: InstrDebrief }) {
+export function debriefInstr(host: InstructorHost, last: { run: InstrRun; debrief: InstrDebrief }): Shown {
   closeDebrief();
   const { run: R, debrief: B } = last;
   const body = h("div", "ins-debrief");
@@ -469,6 +470,7 @@ export function debriefInstr(host: InstructorHost, last: { run: InstrRun; debrie
   if (L) row.append(button({ label: t("The lesson's card"), onClick: () => (m.close(), lessonCard(host, L)) }));
   row.append(button({ label: t("Close"), onClick: () => m.close() }));
   body.append(row);
+  return { close: m.close, up: () => m.root.isConnected };
 }
 
 // ------------------------------------------------------------------------------------------- the flight school

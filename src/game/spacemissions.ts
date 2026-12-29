@@ -201,7 +201,9 @@ export const SPACE_MISSIONS: SpaceMission[] = [
     id: "c3-wormhole",
     chapter: 3,
     title: "3 · The wormhole",
-    brief: "Near Saturn, before the sphere in space: through it to another galaxy.",
+    // (30 million km from it, and the approach autopilot stops short, « arrived » — nothing said how to go through until 29 Dec 2026)
+    brief:
+      "Near Saturn, before the sphere in space, thirty million kilometres off: through it to another galaxy. Hold the target, full throttle, speed the time up — an autopilot would stop short of it.",
     start: { vessel: "ranger", preset: "game:artemis", wormhole: "ours" },
     objectives: [{ text: "Through the wormhole to Gargantua's side", done: { side: "gargantua" } }],
   },

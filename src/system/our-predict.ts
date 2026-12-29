@@ -11,7 +11,7 @@ import { withinBody } from "./ellipsoid";
 import { altitudeOver } from "./our-surface";
 import type { Vec3 } from "../physics";
 import { referenceBody, soiOf } from "./our-side";
-import { M_METRES, mouthAccel, SOLAR_BODIES, solarBody, solarState, spinVector } from "./solar";
+import { M_METRES, M_SECONDS, mouthAccel, SOLAR_BODIES, solarBody, solarState, spinVector, sunAccel } from "./solar";
 import { airAt, airTop } from "../aero";
 import { add, cross, dot, sub } from "../math/vec3";
 import { followDv } from "../fc/kepler";
@@ -68,6 +68,17 @@ export const YOSHIDA = [Y1, 1 - 2 * Y1, Y1];
  */
 export const symmetricStep = (s: number, tDyn: number, tDot: number) => (s * tDyn) / Math.max(1 - 0.5 * s * tDot, 0.5);
 
+const dist2 = (a: Vec3, b: Vec3) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+/** A body passed at v at a distance r pulls for a time about r/v: its share of the fall time (2.5: a parabola's own fall time is
+ *  shorter — nothing bound is stepped finer), for the bodies whose pull counts (over 10⁻⁴ of the strongest). Leaving the Earth's
+ *  sphere for Saturn, the Sun's fall time alone gave steps of 1.2 days, 540 000 km: the Earth's last pull was missed by m/s,
+ *  tens of millions of km at Saturn, at random from one trial of an aim to the next (29 Dec 2026). */
+const PASS = 2.5;
+const PULLS = 1e-4;
+/** The steps past which a coast is integrated about the Sun [M]: 0.05 day. The frame's own acceleration follows Saturn's centre,
+ *  shaken by its moons (Titan: 1.3 m/s in 16 days, the inner ones in 1 to 5): steps of days sampled it at random — the same noise. */
+const CRUISE_STEP = (0.05 * 86400) / M_SECONDS;
+
 /** The pull at X, time t, from a body set (the frame's own acceleration taken off); with V, the rate the fall time changes at. */
 function pull(X: Vec3, t: number, set: typeof SOLAR_BODIES, V?: Vec3) {
   const f = mouthAccel(t);
@@ -75,6 +86,8 @@ function pull(X: Vec3, t: number, set: typeof SOLAR_BODIES, V?: Vec3) {
   let tDyn = Infinity,
     tDot = 0;
   let hit: string | null = null;
+  let most = 0;
+  for (const b of set) most = Math.max(most, b.mass / dist2(solarState(b.id, t).pos, X));
   for (const b of set) {
     const S = solarState(b.id, t);
     const P = S.pos;
@@ -94,6 +107,14 @@ function pull(X: Vec3, t: number, set: typeof SOLAR_BODIES, V?: Vec3) {
       tDyn = td;
       // (dτ/dt = 3/2 τ ṙ/r, ṙ the speed away from the body)
       tDot = V && !within ? (-1.5 * td * dot(d, sub(V, S.vel))) / (r * r) : 0;
+    }
+    if (V && !within && b.mass / (r * r) > PULLS * most) {
+      const w = sub(V, S.vel);
+      const v = Math.hypot(...w);
+      if (PASS * r < tDyn * v) {
+        tDyn = (PASS * r) / v;
+        tDot = (-PASS * dot(d, w)) / (r * v);
+      }
     }
   }
   return { a, tDyn, tDot, hit };
@@ -212,7 +233,28 @@ export function predictOurs(
       // (coasting: Yoshida's composition of three velocity-Verlet steps — fourth order, still
       // symplectic: months between the planets stay within a few km)
       const tn = t + dt;
-      for (let k = 0; k < 3; k++) {
+      // (across the planets: about the Sun, back in the frame at the step's end)
+      const cruise = dt > CRUISE_STEP;
+      if (cruise) {
+        const S = solarState("sun", t);
+        let x = sub(X, S.pos),
+          v = sub(V, S.vel);
+        // (g.a is the pulls less the frame's acceleration: that one given back, the Sun's taken)
+        const about = () => add(add(g.a, mouthAccel(t)), sunAccel(t), -1);
+        for (let k = 0; k < 3; k++) {
+          const h = YOSHIDA[k]! * dt;
+          v = add(v, about(), h / 2);
+          x = add(x, v, h);
+          t = k === 2 ? tn : t + h;
+          const Q = solarState("sun", t);
+          X = add(x, Q.pos);
+          V = add(v, Q.vel);
+          g = pull(X, t, set, V);
+          v = add(v, about(), h / 2);
+          if (k === 2) V = add(v, Q.vel);
+        }
+      }
+      for (let k = 0; !cruise && k < 3; k++) {
         const h = YOSHIDA[k]! * dt;
         V = add(V, g.a, h / 2);
         X = add(X, V, h);

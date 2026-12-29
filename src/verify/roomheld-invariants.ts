@@ -33,6 +33,16 @@ export interface HeldSeen {
   /** the last sample sent to the room: its kind, its place [m]; since how long [s] */
   sent: { kind: string; p: readonly number[] } | null;
   sentAgo: number;
+  /** the frames run, one after the other, that began with a sample due and sent none. The samples go by the wall's clock (thirty a second in flight),
+   *  a world's frames by the scene's, faster or slower than the hour: seconds without a sample say nothing, a frame that should have sent one does */
+  sentMissed: number;
+  /** what goes with it, as last told to the room: its type; how many AI wingmen fly with us and since how long none was told [s]; the shared mission we
+   *  lead, and since how long it was not told [s] */
+  flies: string | null;
+  wings: { n: number; ago: number };
+  mission: { id: string; ago: number } | null;
+  /** our screens (a debrief, a report): those on the picture, those come that the player has not closed */
+  screens: { up: string[]; owed: string[] };
   /** a landing's report shown that no flight of ours earned */
   report: string | null;
   /** how long our aircraft, held in the air, has been flown by nothing [s] */
@@ -59,10 +69,17 @@ export function heldViolations(x: HeldSeen): Violation[] {
   if (x.idle > 6) say("HELD-9:HANDS", `our ${x.ours} in the air for ${x.idle.toFixed(0)} s, no autopilot on it`);
   if (x.sent && x.at && !x.lost) {
     if (x.sent.kind !== x.ours) say("HELD-5:TOLD", `the room told a ${x.sent.kind} for our ${x.ours}`);
-    if (x.sentAgo > 1.5) say("HELD-5:TOLD", `nothing told for ${x.sentAgo.toFixed(1)} s`);
+    if (x.sentMissed > 2) say("HELD-5:TOLD", `nothing told in ${x.sentMissed} frames where our craft was due`);
     const d = far(x.sent.p, x.at);
     if (d > x.vMax * (x.sentAgo + 0.1) + 60) say("HELD-5:TOLD", `the room told ${d.toFixed(0)} m from our craft`);
   }
+  if (x.flies && x.flies !== x.ours) say("HELD-5:TOLD", `the room told we fly a ${x.flies}, ours is a ${x.ours}`);
+  // (the others let our wingmen go after three seconds, and hear of a mission every ten)
+  if (x.wings.n && x.wings.ago > 1) say("HELD-5:TOLD", `our ${x.wings.n} wingmen not told for ${x.wings.ago.toFixed(1)} s`);
+  if (x.mission && x.mission.ago > 12) say("HELD-5:TOLD", `the mission we lead not told for ${x.mission.ago.toFixed(1)} s`);
+  if (x.following && x.screens.up.length) say("HELD-6:SCREENS", `over the view of the one followed: ${x.screens.up.join(", ")}`);
+  const lost = x.following ? [] : x.screens.owed.filter((id) => !x.screens.up.includes(id));
+  if (lost.length) say("HELD-6:SCREENS", `ours again, and not shown: ${lost.join(", ")}`);
   const more = x.free.filter((k) => !x.left.includes(k));
   if (!x.held && more.length) say("HELD-7:COPY", `a copy of the one followed left among ours: ${more.join(", ")}`);
   if (x.report) say("HELD-7:COPY", `a report of no flight of ours: ${x.report}`);

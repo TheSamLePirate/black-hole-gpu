@@ -30,7 +30,7 @@ import { PHOTO_LAWS, PHOTO_MODES, type PhotoMode, PhotoPilot } from "../drone/ph
 import { droneMesh } from "../drone/model";
 import { type Airframe, hasGps } from "../drone/airframe";
 import type { MountPose } from "../mounts";
-import { anchorAt, DroneFlight, gentlePlace, type GroundProbe, type Placement } from "../drone/flight";
+import { anchorAt, DroneFlight, gentlePlace, type GroundProbe, type Placement, tooSteep } from "../drone/flight";
 import { droneVoice, type RotorVoice } from "../audio/drone-voice";
 import { staticKt } from "../drone/prop";
 import { type WorldSources, worldColliders } from "../drone/world-colliders";
@@ -76,6 +76,9 @@ export interface DroneRun {
   homeH: number;
   /** where it was set down: its relaunch's place */
   home: Placement;
+  /** set down, not armed since: the place asked and the one found there (`home`, until a race or a lesson gives its own) — read again
+   *  as the ground's fine relief comes (droneReseat), `s` since the last reading [s] */
+  asked?: { from: Placement; at: Placement; s: number } | null;
   /** the pad's throttle last frame (its absolute throttle taken while held or moved — DS3) */
   padThr?: number;
   /** (DS7) a photo drone's gimbal tilt [°] (0 level, −90 straight down, +60 up: C1-18) — the pilot's, at most GIMBAL_DPS */
@@ -401,6 +404,7 @@ function droneSetDown(this: CameraController, asked: Placement) {
     prev.homeH = prev.flight.geodetic().h;
     // (DS13: its trace begun again where it is set down)
     prev.trail = [];
+    prev.asked = { from: asked, at: place, s: 0 };
   } else {
     const radio = idleRadio();
     // (Angle by default: the drone levels itself — the player's own choice after, DS2e)
@@ -420,9 +424,29 @@ function droneSetDown(this: CameraController, asked: Placement) {
       home: place,
       tuned: tun,
       craft: tun,
+      asked: { from: asked, at: place, s: 0 },
     };
   }
 }
+
+/** Set down and not armed yet, its place turned steep as the fine relief came: set down again on gentle ground. (The lac Blanc,
+ *  29 Dec 2026: chosen on the coarse relief, 30° once the fine one was there — « not armed: ANGLE », and no way out of it.) */
+function droneReseat(c: CameraController, R: DroneRun, sec: number) {
+  const A = R.asked;
+  if (!A) return;
+  if (R.flight.fc.arming.armed || R.home !== A.at) {
+    R.asked = null;
+    return;
+  }
+  A.s += sec;
+  if (A.s < RESEAT_EVERY_S) return;
+  A.s = 0;
+  if (!tooSteep(earthGround, A.at)) return;
+  const p = gentlePlace(earthGround, A.from);
+  if (p.lat !== A.at.lat || p.lon !== A.at.lon) c.droneSetDown(A.from);
+}
+/** how often its place is read again before it is armed [s] */
+const RESEAT_EVERY_S = 0.5;
 
 declare module "../controls" {
   interface CameraController {
@@ -1016,6 +1040,7 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   droneRaceFly(this, R, inp, sec);
   droneRetune(this, R);
   droneWind(this, R.flight, sec);
+  droneReseat(this, R, sec);
   R.flight.advance(sec, R.radio);
   // (DS10: the race's judge fed the frame's move)
   droneRaceStep(this, R, sec);

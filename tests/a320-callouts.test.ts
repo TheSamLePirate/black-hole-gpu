@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { A320Callouts, type CalloutIn } from "../src/a320/sound/callouts";
+import { gpwsOf } from "../src/game/gpws";
 
 // The A320's automatic callouts (docs/PLAN-A320.md, A12 — src/a320/sound/callouts.ts): an approach flown down at
 // 700 ft/min from 3 000 ft to the runway — the heights in order, each once, HUNDRED ABOVE and MINIMUM at a 200 ft DH,
@@ -59,5 +60,31 @@ describe("A320 callouts", () => {
     const s2: string[] = [];
     for (let t = 0; t < 4.1; t += 0.1) s2.push(...S.step(base({ ra: 1500, vs: -4000, sinkRate: true, t })));
     expect(s2.filter((s) => s === "sink-rate").length).toBe(3);
+  });
+
+  test("the sink rate allowed is not the sink rate too fast: silent level, climbing, on a normal final; called in a dive (29 Dec 2026)", () => {
+    // (as the page gives them: the game's own warnings of the same flight)
+    const said = (agl: number, vz: number, gearDown: boolean) => {
+      const G = gpwsOf(
+        {
+          surface: { alt: agl, vVert: vz },
+          air: { inAir: true, q: 5000, stalled: false, mode: "plane", gearDown, flaps: gearDown ? 1 : 0 },
+        },
+        "full",
+      );
+      expect(G.sinkRate).toBe(true);
+      const C = new A320Callouts();
+      const out: string[] = [];
+      const i = { ra: agl / 0.3048, vs: vz * 196.85, gearDown, sinkRate: G.sinkRate, pullUp: G.pullUp };
+      for (let t = 0; t < 4; t += 0.1) out.push(...C.step(base({ ...i, t })));
+      return out.includes("sink-rate");
+    };
+    expect(said(2900, 0, false)).toBe(false);
+    expect(said(500, 10, false)).toBe(false);
+    expect(said(300, -3.6, true)).toBe(false);
+    expect(said(30, -3.6, true)).toBe(false);
+    // (the witnesses: 4 000 ft/min at 1 500 ft, 1 500 ft/min at 200 ft)
+    expect(said(457, -20.3, true)).toBe(true);
+    expect(said(61, -7.6, true)).toBe(true);
   });
 });

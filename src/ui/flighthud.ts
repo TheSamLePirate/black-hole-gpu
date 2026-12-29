@@ -61,6 +61,7 @@ import { noteUnclonable } from "./hud/clone-probe";
 import { hudMode, nearGround, shownHeight, shownSpeed } from "./hud/model";
 import { numLocale, t, tf, dayU, auU } from "../i18n";
 import { drawGraph, type AssistGraph, type GraphPalette } from "./hud/graph";
+import type { Shown } from "../game/ownloss";
 import type { FlightReport } from "../game/report";
 import { Trends } from "./hud/trend";
 
@@ -586,7 +587,7 @@ export class FlightHud {
    * The flight's report: its grade (the letter, out of 20), each figure judged (green, amber, red); 20 s
    * on screen, or closed by ✕ or Escape.
    */
-  showReport(r: FlightReport | null) {
+  showReport(r: FlightReport | null): Shown | null {
     clearTimeout(this.reportTimer);
     const c = this.reportClose;
     this.reportClose = null;
@@ -594,7 +595,7 @@ export class FlightHud {
     const R = this.report;
     if (!r) {
       R.hidden = true;
-      return;
+      return null;
     }
     const esc = (x: string) => x.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch]!);
     R.innerHTML =
@@ -610,8 +611,9 @@ export class FlightHud {
     R.setAttribute("role", "dialog");
     R.hidden = false;
     R.querySelector<HTMLButtonElement>(".fl-gb-x")!.onclick = () => this.showReport(null);
-    this.reportClose = onEscape(() => this.showReport(null));
+    this.reportClose = onEscape(() => void this.showReport(null));
     this.reportTimer = window.setTimeout(() => this.showReport(null), 20_000);
+    return { close: () => void this.showReport(null), up: () => !R.hidden };
   }
 
   /** The hub's graph opened large, or closed (Escape too); the hub without a graph closes it. */
