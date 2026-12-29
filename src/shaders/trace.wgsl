@@ -17734,6 +17734,8 @@ fn bodyLiteAir(gid: vec2u, k: u32) {
 // z its kind (0 sea, 1 river, 2 lake), w 1 when the sea there is open and deep (no bed shows: shadeWater needs no ground under it).
 // (25 Nov 2026) a footprint [m] for the water's polygon whose cover, whole, says a point lies well inside it (liteWater)
 const WATER_INNER_M = 14.0;
+// a tile this fine has its coast drawn from the coastline [m a texel] (shore-relief.ts SHORE_Z0)
+const SHORE_RES_M = 40.0;
 fn liteWater(gq: vec3f, fx: vec3f, fy: vec3f, hG: f32, fpM: f32, nW: vec3f, dirW: vec3f, tM: f32, lvl: f32) -> vec4f {
     let rel0 = earthRelief(gq, fx, fy);
   // (the point's height known to half a footprint: the ray jittered within its pixel, the distance read at its centre — at
@@ -17742,6 +17744,9 @@ fn liteWater(gq: vec3f, fx: vec3f, fy: vec3f, hG: f32, fpM: f32, nW: vec3f, dirW
   // Near a coast, a horizontal footprint is not a vertical tide. Keep full jitter slack offshore.
   let slack = min(0.5 * fpM, mix(0.5, 0.5 * max(fpM, 1.0), smoothstep(0.95, 1.0, rel0.b)));
   var hW = max(hG - slack, 0.0);
+  // (29 Dec 2026: the tiles of 40 m a texel and finer know their coast — shore-relief.ts: the sea under it, the land 0.8 m over —; the
+  // map of kilometres a texel and the ramp it needs no longer make water of a beach)
+  var shoreTop = vec2f(0.5, 2.0);
   // (the mesh behind its data: a level baked before its tiles came — a change under the finer levels rebaked 10 s later (T4a),
   // a coarse level's island smeared over kilometres — stands metres over a sea the data already have at its level: shown as
   // land, plates out of the sea while the world loads (Toulon-Hyères, Porquerolles, the coast-loading e2e). The sea's tests
@@ -17751,9 +17756,11 @@ fn liteWater(gq: vec3f, fx: vec3f, fy: vec3f, hG: f32, fpM: f32, nW: vec3f, dirW
   if (hW > 0.3 && (rel0.w < 50.0 || rel0.b > 0.02)) {
     let terrain = earthH(gq, max(fpM, 1.0), true);
     // Survey heights are sampled at the point, without the mesh depth jitter.
-    hW = select(min(hW, max(terrain.x - slack, 0.0)), max(terrain.x, 0.0), terrain.y < TILE_RES_MIN);
+    let known = terrain.y < SHORE_RES_M && fpM < SHORE_RES_M;
+    hW = select(min(hW, max(terrain.x - slack, 0.0)), max(terrain.x, 0.0), terrain.y < TILE_RES_MIN || known);
+    shoreTop = select(shoreTop, vec2f(0.35, 0.65), known);
   }
-  var sea0 = smoothstep(0.35, 0.65, rel0.b) * (1.0 - smoothstep(0.5, 2.0, hW));
+  var sea0 = smoothstep(0.35, 0.65, rel0.b) * (1.0 - smoothstep(shoreTop.x, shoreTop.y, hW));
   // (the sea the relief map's coarse mask misses — its texels of kilometres call the sea by a coast land: the water there shaded
   // as ground, black, a staircase across a gulf —: a surface at the sea's level over a bottom the fine bathymetry finds deeper
   // than ~10 m — seaDepthAt, the windows z 10…8 —; a polder, a marsh at the sea's level, a few metres under it: land)
@@ -17804,7 +17811,7 @@ fn liteWater(gq: vec3f, fx: vec3f, fy: vec3f, hG: f32, fpM: f32, nW: vec3f, dirW
     }
     // (the tiles' cover as it is — filtered, a texel's share: its bank the filter's, a river under the pixel a share of it, fading —;
     // the scene's polygon's sharpened)
-    osm.x = select(smoothstep(0.35, 0.65, osm.x), osm.x, tileW) * flat * select(1.0, 1.0 - smoothstep(0.5, 2.0, hW), osm.y < 0.3);
+    osm.x = select(smoothstep(0.35, 0.65, osm.x), osm.x, tileW) * flat * select(1.0, 1.0 - smoothstep(shoreTop.x, shoreTop.y, hW), osm.y < 0.3);
   }
   let water = max(sea0, osm.x) * (1.0 - lvl);
   let calm = osm.x * (1.0 - max(sea0, seaBed)) * osm.y;

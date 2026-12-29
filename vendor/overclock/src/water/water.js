@@ -232,7 +232,7 @@ export async function createWater({renderer,scene,camera,sun=null,quality='high'
   let coming=null,failed=false
   function bendWaves([x,z]){
     const have=swell.shaped
-    if(!coming&&!failed&&!(have&&charts.from(have.key,x,z,tide())<.58))coming=charts.get(x,z,tide()).then(chart=>{
+    if(!coming&&!failed&&!(have&&!have.old&&charts.from(have.key,x,z,tide())<.58))coming=charts.get(x,z,tide()).then(chart=>{
       if(!have)swell.grow=frames?8:0
       swell.shape(chart);coming=null
     },error=>{coming=null;failed=true;throw error})

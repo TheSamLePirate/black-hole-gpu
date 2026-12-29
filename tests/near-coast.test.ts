@@ -79,7 +79,25 @@ test("the window follows the eye, and gives the same heights from one to the nex
   expect(c.follow(700 + CELL, 0, 1e9)).toBe(false);
 });
 
-test("a window that has moved tells all that lay outside the old one, only guessed until then; one read again unchanged, nothing", () => {
+test("depths that come in after the land are told, and taken; out of the window, the land and the depths as given", () => {
+  let depth = 0;
+  const c = new Coast(A, {
+    land: (lat, lon) => (toLocal(A, lat, lon)[1] > 0 ? 3 : 0),
+    depth: () => ({ depth, sure: depth ? 1 : 0 }),
+  });
+  settle(c);
+  expect(c.height(0, -500)).toBeGreaterThan(-20);
+  expect(c.height(0, -2500)).toBe(-3);
+  expect(c.height(0, 2500)).toBe(3);
+  depth = 30;
+  c.again();
+  settle(c);
+  expect(c.height(0, -500)).toBeCloseTo(-30, 3);
+  expect(c.height(0, -2500)).toBe(-30);
+  expect(c.changed.some(([x0, z0, x1, z1]) => x0 <= 0 && x1 >= 0 && z0 <= -500 && z1 >= -500)).toBe(true);
+});
+
+test("a window that has moved tells what it holds that the old one did not; one read again unchanged, nothing", () => {
   const c = new Coast(coastAnchor(0.75, 0.1), { land: () => 0, depth: () => ({ depth: 8, sure: 1 }) });
   const read = (x: number) => {
     for (let i = 0; i < 5000; i++) if (c.follow(x, 0, 1e9)) return;
@@ -92,6 +110,8 @@ test("a window that has moved tells all that lay outside the old one, only guess
   read(600);
   const told = (x: number, z: number) => c.changed.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
   expect(told(1500, 0)).toBe(true);
-  expect(told(0, 1500)).toBe(true);
+  expect(told(1500, 900)).toBe(true);
+  // (further than either: read from the source itself, before as after)
+  expect(told(4000, 0)).toBe(false);
   expect(told(600, 0)).toBe(false);
 });

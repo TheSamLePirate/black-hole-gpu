@@ -1,5 +1,6 @@
 // The near sea's water engine (docs/PLAN-MER-PROCHE-AAA.md): the files of Overclock.js (MIT) that its water reads, and the Three.js r187
-// it ships, copied into vendor/overclock/ — never edited by hand, made again by this script from a checkout of its repository:
+// it ships, copied into vendor/overclock/ — never edited by hand, made again by this script from a checkout of its repository, our few
+// changes (OURS) made on the way:
 //   bun scripts/vendor-overclock.ts <checkout> [--check]
 // Only what the entries below reach is taken. Three's `node_modules` folder becomes `three/` (ours ignores node_modules), the imports
 // follow. --check: nothing written, an error where the copy differs.
@@ -19,6 +20,34 @@ const ENTRIES = [
   "engine/src/water/sea-worker.js",
   "engine/src/render/three-adapter.js",
 ];
+/**
+ * What we change in it: a file, a piece of its text found there once, what takes its place.
+ * - (29 Dec 2026) the ground under a sea can change: a game's relief comes in finer. Theirs bends its waves on the ground of the first
+ *   moment, for good: a chart may be told so (`changed`), is then `old`, and another takes its place the way one coast gives way to the next.
+ */
+const OURS: [file: string, from: string, to: string][] = [
+  ["engine/src/water/sea-ground.js", "const near=new Map(),wide=new Map(),", "let news=0\n  const near=new Map(),wide=new Map(),"],
+  [
+    "engine/src/water/sea-ground.js",
+    "const [a,b,t]=key.split(',').map(Number),level=t*TIDE_STEP\n    // (The wide",
+    "const [a,b,t]=key.split(',').map(Number),level=t*TIDE_STEP,since=news\n    // (The wide",
+  ],
+  [
+    "engine/src/water/sea-ground.js",
+    "    here.push(chart)\n",
+    "    chart.old=news!==since\n    for(let k=here.length-1;k>=0;k--)if(here[k].key===key)here.splice(k,1)\n    here.push(chart)\n",
+  ],
+  [
+    "engine/src/water/sea-ground.js",
+    "    state,keyOf,get here(){return here},\n",
+    "    state,keyOf,get here(){return here},\n    // The ground changed in a box [x0, z0, x1, z1]: the squares over it, and those bent within them, are to be made anew.\n    changed(box=null){\n      const meets=(a,b)=>!box||(a+1)*W>box[0]&&(a-1)*W<box[2]&&(b+1)*W>box[1]&&(b-1)*W<box[3]\n      let any=false\n      for(const k of [...wide.keys()])if(meets(...k.split(',').map(Number)))wide.delete(k)\n      for(const k of [...near.keys()])if(meets(...k.split(',').slice(0,2).map(v=>Math.round(v*N/W)))){near.delete(k);any=true}\n      if(any)news++\n      for(const c of here)if(!near.has(c.key))c.old=true\n    },\n",
+  ],
+  [
+    "engine/src/water/water.js",
+    "!(have&&charts.from(have.key,x,z,tide())<.58)",
+    "!(have&&!have.old&&charts.from(have.key,x,z,tide())<.58)",
+  ],
+];
 /** where a file of theirs goes in our copy */
 const place = (f: string) => f.replace(/^engine\/node_modules\/three\//, "three/").replace(/^engine\//, "");
 const files = new Map<string, string>();
@@ -26,7 +55,12 @@ const queue = [...ENTRIES];
 while (queue.length) {
   const f = queue.pop()!;
   if (files.has(f)) continue;
-  const text = await Bun.file(join(from, f)).text();
+  let text = await Bun.file(join(from, f)).text();
+  for (const [file, was, is] of OURS) {
+    if (file !== f) continue;
+    if (text.split(was).length !== 2) throw new Error(`${f}: our change no longer finds its place: ${was.slice(0, 60)}`);
+    text = text.replace(was, () => is);
+  }
   const here = place(f);
   const next = (spec: string) => {
     const target = normalize(join(dirname(f), spec));

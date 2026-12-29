@@ -1,0 +1,295 @@
+import { expect, test } from "bun:test";
+import { PbfWriter } from "pbf";
+import { isFine, markFine } from "../src/system/earth-tiles";
+import {
+  beachTop,
+  bedUnder,
+  DEPTH_MARGIN,
+  DEPTH_N,
+  DEPTH_SIDE,
+  depthGrid,
+  depthUrls,
+  floatTiff,
+  landOver,
+  SEA_NOISE_M,
+  shapeShore,
+  shoreChart,
+} from "../src/system/shore-relief";
+import { waterMask } from "../src/system/water-mask";
+
+// The coast's own line and depths given to the relief (shore-relief.ts — PLAN-MER-PROCHE-AAA MP8). A pass teaches that a radar's walls over
+// the sea go, its drowned islands come out, a survey's ground stays; without the step (`raw`) each witness fails.
+const T = 256;
+const zz = (n: number) => (n << 1) ^ (n >> 31);
+type Feat = { props: Record<string, string>; box: [number, number, number, number] };
+/** a vector tile (extent 4096) of rectangles x0, y0, x1, y1 */
+function tile(layers: Record<string, Feat[]>): Uint8Array {
+  const pbf = new PbfWriter();
+  for (const [name, feats] of Object.entries(layers)) {
+    const keys = [...new Set(feats.flatMap((f) => Object.keys(f.props)))],
+      values = [...new Set(feats.flatMap((f) => Object.values(f.props)))];
+    pbf.writeMessage(
+      3,
+      (_: null, p: PbfWriter) => {
+        p.writeVarintField(15, 2);
+        p.writeStringField(1, name);
+        for (const { props, box } of feats)
+          p.writeMessage(
+            2,
+            (_: null, f: PbfWriter) => {
+              f.writePackedVarint(
+                2,
+                Object.entries(props).flatMap(([k, v]) => [keys.indexOf(k), values.indexOf(v)]),
+              );
+              f.writeVarintField(3, 3);
+              const [x0, y0, x1, y1] = box;
+              f.writePackedVarint(4, [9, zz(x0), zz(y0), (3 << 3) | 2, zz(x1 - x0), 0, 0, zz(y1 - y0), zz(x0 - x1), 0, 15]);
+            },
+            null,
+          );
+        for (const k of keys) p.writeStringField(3, k);
+        for (const v of values) p.writeMessage(4, (_: null, q: PbfWriter) => q.writeStringField(1, v), null);
+        p.writeVarintField(5, 4096);
+      },
+      null,
+    );
+  }
+  return pbf.finish();
+}
+const WHOLE = { k: 0, x: 0, y: 0 };
+/** the sea west of the middle, a beach 5 texels wide along it, the rest a town; 10 m a texel */
+const COAST = tile({
+  water: [
+    { props: { class: "ocean" }, box: [-64, -64, 2048, 4160] },
+    { props: { class: "lake" }, box: [3200, 3200, 3600, 3600] },
+  ],
+  landcover: [{ props: { class: "sand", subclass: "beach" }, box: [2048, -64, 2128, 4160] }],
+});
+const MPP = 10;
+const shape = (h: Float32Array, depth: Float32Array | null = null, mvt = COAST) =>
+  shapeShore(h, waterMask(mvt, MPP, WHOLE, false, true)!, shoreChart(mvt)!, WHOLE, MPP, depth, WHOLE);
+const at = (x: number, y = 128) => y * T + x;
+
+test("a radar's wall over the sea goes under it; the front row's height comes down to the beach, the town behind it kept", () => {
+  const h = new Float32Array(T * T).fill(24);
+  shape(h);
+  for (const x of [0, 60, 120, 126, 127]) expect(h[at(x)]!).toBeLessThan(0);
+  // (no wall left at the water's edge: 1 to 2 m of beach, its slope, then the town)
+  expect(h[at(128)]!).toBeLessThan(1.6);
+  expect(h[at(131)]!).toBeLessThan(3.5);
+  for (let x = 129; x < 170; x++) expect(h[at(x)]!).toBeGreaterThanOrEqual(h[at(x - 1)]! - 1e-3);
+  expect(h[at(200)]).toBe(24);
+});
+
+test("an island the radar drowned comes out; a polder far from the sea, a lake's bed and a cliff without a beach stay", () => {
+  const h = new Float32Array(T * T).fill(-206);
+  shape(h);
+  expect(h[at(130)]!).toBeGreaterThan(0.7);
+  expect(h[at(250)]!).toBeGreaterThan(0.7);
+  // (the lake: 3200 … 3600 of 4096)
+  expect(h[at(212, 212)]).toBe(-206);
+  const low = new Float32Array(T * T).fill(-2.5);
+  shape(low);
+  expect(low[at(130)]!).toBeGreaterThan(0.7);
+  expect(low[at(200)]).toBe(-2.5);
+  const cliff = new Float32Array(T * T).fill(60);
+  shape(cliff, null, tile({ water: [{ props: { class: "ocean" }, box: [-64, -64, 2048, 4160] }] }));
+  expect(cliff[at(128)]).toBe(60);
+  expect(cliff[at(127)]!).toBeLessThan(0);
+});
+
+test("a survey's breakwater, its land and its marks kept; the water's own surface in it is no floor (Nice's bay, 25 Nov 2026)", () => {
+  const h = new Float32Array(T * T).fill(0.43);
+  h[at(40, 40)] = 3.5;
+  h[at(50, 50)] = 0.99 * SEA_NOISE_M;
+  markFine(h, true);
+  const town = h[at(200)]!;
+  shape(h);
+  expect(h[at(40, 40)]!).toBeCloseTo(3.5, 5);
+  expect(h[at(60)]!).toBeLessThan(0);
+  expect(h[at(50, 50)]!).toBeLessThan(0);
+  expect(isFine(h[at(60)]!)).toBe(true);
+  expect(h[at(200)]).toBe(town);
+  const world = new Float32Array(T * T).fill(24);
+  shape(world);
+  for (const x of [60, 128, 131]) expect(isFine(world[at(x)]!)).toBe(false);
+});
+
+test("the measured depths offshore, a slope to them from the shore; where the grid says land, a gentle bed", () => {
+  const w = DEPTH_N;
+  // (30 m deep west of the tile's quarter, the grid's land from there: it knows no better than its 150 m)
+  const v = new Float32Array(w * w);
+  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) v[j * w + i] = i < 33 ? -30 : 12;
+  const h = new Float32Array(T * T).fill(24);
+  shape(h, v);
+  expect(h[at(20)]).toBeCloseTo(-30, 3);
+  expect(h[at(100)]!).toBeLessThan(-3.9);
+  expect(h[at(100)]!).toBeGreaterThan(-5);
+  expect(h[at(127)]!).toBeGreaterThan(-4.5);
+  // (an unknown is no depth)
+  const none = new Float32Array(T * T).fill(24);
+  shape(
+    none,
+    v.map(() => Number.NaN),
+  );
+  expect(none[at(20)]!).toBeGreaterThan(-5);
+});
+
+test("the same bed on both sides of two tiles' edge", () => {
+  // (the tile's two halves as two tiles a level finer)
+  const w = DEPTH_N,
+    v = Float32Array.from({ length: w * w }, (_, c) => -5 - 0.2 * (c % w) - 0.1 * Math.floor(c / w));
+  const run = (x: number) => {
+    const h = new Float32Array(T * T).fill(24),
+      sub = { k: 1, x, y: 0 };
+    shapeShore(h, waterMask(COAST, MPP / 2, sub, false, true)!, shoreChart(COAST)!, sub, MPP / 2, v, sub);
+    return h;
+  };
+  // (the first's bottom row against the second's top one, a texel apart: no step past the slope's)
+  const a = run(0);
+  const sub = { k: 1, x: 0, y: 1 };
+  const b = new Float32Array(T * T).fill(24);
+  shapeShore(b, waterMask(COAST, MPP / 2, sub, false, true)!, shoreChart(COAST)!, sub, MPP / 2, v, sub);
+  for (const x of [10, 100, 200, 240]) expect(Math.abs(a[at(x, 255)]! - b[at(x, 0)]!)).toBeLessThan(0.1);
+});
+
+test("no sea, no chart; the rules' own bounds", () => {
+  expect(shoreChart(tile({ water: [{ props: { class: "lake" }, box: [0, 0, 4096, 4096] }] }))).toBeNull();
+  expect(shoreChart(tile({}))).toBeNull();
+  expect(bedUnder(0, -30)).toBeCloseTo(-0.3, 6);
+  expect(bedUnder(1000, -30)).toBe(-30);
+  expect(bedUnder(1000, Number.NaN)).toBeCloseTo(-4.3, 6);
+  for (let d = 1; d < 400; d++) expect(bedUnder(d, -12)).toBeLessThanOrEqual(bedUnder(d - 1, -12));
+  expect(landOver(1000, -3)).toBe(-3);
+  expect(landOver(20, 5)).toBe(5);
+  expect(beachTop(30, 200)).toBe(Number.POSITIVE_INFINITY);
+});
+
+/** a float TIFF as the services write them: in strips or in tiles, tied to a place in degrees or not (west, north, a cell's sides) */
+function tiff(
+  w: number,
+  h: number,
+  value: (x: number, y: number) => number,
+  tiled: boolean,
+  place?: [number, number, number, number],
+  le = true,
+) {
+  const tw = tiled ? 16 : w,
+    th = tiled ? 16 : 2;
+  const across = Math.ceil(w / tw),
+    count = across * Math.ceil(h / th);
+  const entries: [number, 3 | 4 | 12, number[]][] = [
+    [256, 3, [w]],
+    [257, 3, [h]],
+    [258, 3, [32]],
+    [259, 3, [1]],
+    [277, 3, [1]],
+    [339, 3, [3]],
+  ];
+  if (place && !le) entries.push([34264, 12, [place[2], 0, 0, place[0], 0, -place[3], 0, place[1], 0, 0, 0, 0, 0, 0, 0, 1]]);
+  else if (place) entries.push([33550, 12, [place[2], place[3], 0]], [33922, 12, [0, 0, 0, place[0], place[1], 0]]);
+  const size = { 3: 2, 4: 4, 12: 8 };
+  let head = 8 + 2 + 12 * (entries.length + (tiled ? 3 : 2)) + 4;
+  const data = head + 4 * count + 160;
+  const at = Array.from({ length: count }, (_, k) => data + k * tw * th * 4);
+  if (tiled) entries.push([322, 3, [tw]], [323, 3, [th]], [324, 4, at]);
+  else entries.push([273, 4, at], [278, 3, [th]]);
+  const b = new ArrayBuffer(data + count * tw * th * 4),
+    d = new DataView(b);
+  d.setUint16(0, le ? 0x4949 : 0x4d4d);
+  d.setUint16(2, 42, le);
+  d.setUint32(4, 8, le);
+  d.setUint16(8, entries.length, le);
+  for (const [i, [tag, type, vals]] of entries.entries()) {
+    const e = 10 + 12 * i;
+    d.setUint16(e, tag, le);
+    d.setUint16(e + 2, type, le);
+    d.setUint32(e + 4, vals.length, le);
+    let p = e + 8;
+    if (vals.length * size[type] > 4) {
+      d.setUint32(p, head, le);
+      p = head;
+      head += vals.length * size[type];
+    }
+    for (const [k, v] of vals.entries())
+      if (type === 3) d.setUint16(p + 2 * k, v, le);
+      else if (type === 4) d.setUint32(p + 4 * k, v, le);
+      else d.setFloat64(p + 8 * k, v, le);
+  }
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      d.setFloat32(at[Math.floor(y / th) * across + Math.floor(x / tw)]! + 4 * ((y % th) * tw + (x % tw)), value(x, y), le);
+  return b;
+}
+
+test("a depths' file read, in strips and in tiles; anything else refused", () => {
+  for (const [tiled, le] of [
+    [false, true],
+    [true, true],
+    [true, false],
+  ] as const) {
+    const r = floatTiff(tiff(20, 18, (x, y) => y * 100 + x, tiled, undefined, le))!;
+    expect([r.w, r.h, r.place]).toEqual([20, 18, null]);
+    expect(Array.from(r.v)).toEqual(Array.from({ length: 360 }, (_, c) => Math.floor(c / 20) * 100 + (c % 20)));
+  }
+  expect(floatTiff(new TextEncoder().encode("<html>busy</html>").buffer as ArrayBuffer)).toBeNull();
+  expect(floatTiff(tiff(20, 18, () => 0, true).slice(0, 60))).toBeNull();
+});
+
+test("the depths at their place: EMODnet's degrees brought to the tile's own pixels, its holes unknown, NOAA's as asked", () => {
+  // (12/2121/1493 holds 43.1°…, 6.4…6.5° E: heights that say where they are)
+  const [z, x, y] = [12, 2121, 1500];
+  const lonOf = (u: number) => ((x + u) / 2 ** z) * 360 - 180,
+    latOf = (v: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + v)) / 2 ** z))) * 180) / Math.PI;
+  const step = 1 / 960,
+    west = Math.floor(lonOf(0) / step - 2) * step,
+    north = Math.ceil(latOf(0) / step + 2) * step;
+  const f = (lon: number, lat: number) => -10 - 100 * (lon - west) - 300 * (north - lat);
+  for (const le of [true, false]) {
+    const file = tiff(
+      96,
+      80,
+      (i, j) => (i > 60 ? -99999 : f(west + (i + 0.5) * step, north - (j + 0.5) * step)),
+      true,
+      [west, north, step, step],
+      le,
+    );
+    const g = depthGrid(file, z, x, y)!;
+    for (const [i, j] of [
+      [1, 1],
+      [40, 90],
+      [70, 128],
+    ] as const) {
+      const u = (i - DEPTH_MARGIN + 0.5) / DEPTH_SIDE,
+        v = (j - DEPTH_MARGIN + 0.5) / DEPTH_SIDE;
+      expect(g[j * DEPTH_N + i]!).toBeCloseTo(f(lonOf(u), latOf(v)), 2);
+    }
+    expect(g[60 * DEPTH_N + 128]).toBeNaN();
+  }
+  const own = depthGrid(
+    tiff(DEPTH_N, DEPTH_N, (i, j) => -i - j / 1000, false),
+    z,
+    x,
+    y,
+  )!;
+  expect(own[3 * DEPTH_N + 7]!).toBeCloseTo(-7.003, 4);
+  expect(
+    depthGrid(
+      tiff(DEPTH_N, DEPTH_N, () => -3.4e38, false),
+      z,
+      x,
+      y,
+    ),
+  ).toBeNull();
+  expect(
+    depthGrid(
+      tiff(20, 20, () => -5, false),
+      z,
+      x,
+      y,
+    ),
+  ).toBeNull();
+  // (Europe asks EMODnet first, the rest of the world NOAA alone)
+  expect(depthUrls(z, x, y).map((u) => new URL(u).hostname)).toEqual(["ows.emodnet-bathymetry.eu", "gis.ngdc.noaa.gov"]);
+  expect(depthUrls(12, 1556, 2318).map((u) => new URL(u).hostname)).toEqual(["gis.ngdc.noaa.gov"]);
+});

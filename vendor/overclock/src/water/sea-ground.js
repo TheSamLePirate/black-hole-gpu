@@ -96,6 +96,7 @@ async function bend(state,grid,outer,work){
 // winds: how hard it blows where and when (sea-winds.js), or null.
 const STAY=10e3
 export function seaCharts({state,ground,work=idle,kept=2,winds=null}){
+  let news=0
   const near=new Map(),wide=new Map(),here=[],N=stepOf(CHARTS.near),W=stepOf(CHARTS.wide),open=seaAt({state,winds})
   const take=(map,most,key,make)=>{
     let e=map.get(key)
@@ -119,7 +120,7 @@ export function seaCharts({state,ground,work=idle,kept=2,winds=null}){
     return out
   }
   const get=key=>take(near,kept,key,async()=>{
-    const [a,b,t]=key.split(',').map(Number),level=t*TIDE_STEP
+    const [a,b,t]=key.split(',').map(Number),level=t*TIDE_STEP,since=news
     // (The wide square whose middle is nearest to that of the fine one.)
     const at=[a,b].map(v=>Math.round(v*N/W)),grid=await chartGround(ground,CHARTS.near,[a,b],{level,work})
     const around=await take(wide,2,at+','+t,async()=>{
@@ -128,6 +129,8 @@ export function seaCharts({state,ground,work=idle,kept=2,winds=null}){
     })
     const own=matters(state,grid)?await bend(state,grid,around,work):null,maps=[own,around].filter(Boolean)
     const chart={key,maps,level,sea:seaAt({state,maps,winds})}
+    chart.old=news!==since
+    for(let k=here.length-1;k>=0;k--)if(here[k].key===key)here.splice(k,1)
     here.push(chart)
     for(let k=here.length-1;k>=0;k--)if(!near.has(here[k].key))here.splice(k,1)
     return chart
@@ -152,6 +155,15 @@ export function seaCharts({state,ground,work=idle,kept=2,winds=null}){
   }
   return {
     state,keyOf,get here(){return here},
+    // The ground changed in a box [x0, z0, x1, z1]: the squares over it, and those bent within them, are to be made anew.
+    changed(box=null){
+      const meets=(a,b)=>!box||(a+1)*W>box[0]&&(a-1)*W<box[2]&&(b+1)*W>box[1]&&(b-1)*W<box[3]
+      let any=false
+      for(const k of [...wide.keys()])if(meets(...k.split(',').map(Number)))wide.delete(k)
+      for(const k of [...near.keys()])if(meets(...k.split(',').slice(0,2).map(v=>Math.round(v*N/W)))){near.delete(k);any=true}
+      if(any)news++
+      for(const c of here)if(!near.has(c.key))c.old=true
+    },
     get:(x,z,level=0)=>get(keyOf(x,z,level)),
     // How far a place lies from the middle of a square, and a level from its
     // tide, in steps: from .5 on another one is nearer.

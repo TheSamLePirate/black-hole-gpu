@@ -234,23 +234,61 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
 
   // The water in motion keeps its columns when the ground under it is laid anew: a bed risen by three metres threw it to seventeen, and it
   // never came down (Six-Fours, 29 Dec 2026, the relief coming in finer). It starts again from rest on the new ground, tile after tile, until
-  // all of them are made.
-  let anew = false,
-    tiles = -1;
+  // all of those under it are made.
+  let waiting = 0;
   function onNewGround() {
-    if (!anew) return;
-    const { made } = water.pager.stats();
-    if (made !== tiles) {
-      tiles = made;
-      water.live.reset();
-      water.wide?.reset();
-    }
-    if (!water.pager.busy && bed.settled) {
-      anew = false;
-      water.live.reset();
-      water.wide?.reset();
-    }
+    if (!waiting) return;
+    const [x, , z] = camera.position.toArray();
+    let left = 0;
+    for (const { ready, stale, box } of water.pager.tiles.values())
+      if ((!ready || stale) && box[0] < x + LIVE && box[2] > x - LIVE && box[1] < z + LIVE && box[3] > z - LIVE) left++;
+    if (left === waiting) return;
+    waiting = left;
+    water.live.reset();
+    water.wide?.reset();
   }
+  // What has changed is told once it has been still for a while, or has waited long enough: a relief on its way comes in ten pieces, each
+  // of them half the tiles anew (half a second each, 2 ms a frame). The swell bends on it later still: three seconds of a worker each time.
+  type Box = [number, number, number, number] | null;
+  const later = (still: number, most: number, tell: (box: Box) => void) => {
+    let boxes: Box[] = [],
+      last = 0,
+      first = 0;
+    return {
+      add(box: Box) {
+        last = performance.now();
+        if (!boxes.length) first = last;
+        boxes.push(box);
+      },
+      turn(now: number) {
+        if (!boxes.length || (now - last < still && now - first < most)) return;
+        for (const box of boxes.includes(null) ? [null] : boxes) tell(box);
+        boxes = [];
+      },
+      get empty() {
+        return !boxes.length;
+      },
+    };
+  };
+  const laid = later(1500, 6000, (box) => {
+    water.plan.ground.changed({ box });
+    // (until 29 Dec 2026 the tiles were not told: they kept the relief of the first moment — 70 m of land in the bay of Cavalière)
+    water.pager.changed(box);
+    const [x, , z] = camera.position.toArray();
+    if (!box || (box[0] < x + LIVE && box[2] > x - LIVE && box[1] < z + LIVE && box[3] > z - LIVE)) waiting = -1;
+  });
+  const bent = later(5000, 15_000, (box) => water.shared?.charts?.changed(box));
+  // (tiles to make: the page gives them as much again between two frames)
+  let more = false;
+  function hurry() {
+    if (more || !water.pager.busy) return;
+    more = true;
+    setTimeout(() => {
+      more = false;
+      if (!gone) water.pager.update([camera.position.x, camera.position.z]);
+    }, 4);
+  }
+  let gone = false;
   let given: GPUTexture | null = null;
   await water.settled();
   return {
@@ -284,6 +322,10 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       sun.color.setRGB(...f.sunlight);
       bed.follow(x, y, z, f.sun);
       onNewGround();
+      const now = performance.now();
+      laid.turn(now);
+      bent.turn(now);
+      hurry();
       water.update(f.time);
       renderer.setRenderTarget(out);
       post.render();
@@ -292,19 +334,18 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     sand: (sand, rock) => bed.sand(sand, rock),
     groundChanged(box) {
       bed.changed();
-      // (only what lies under the water in motion about the eye starts it again)
-      const [x, , z] = [camera.position.x, 0, camera.position.z];
-      if (!box || (box[0] < x + LIVE && box[2] > x - LIVE && box[1] < z + LIVE && box[3] > z - LIVE)) anew = true;
-      water.plan.ground.changed({ box });
+      laid.add(box ?? null);
+      bent.add(box ?? null);
     },
     get under() {
       return water.below.depth;
     },
     get settled() {
-      return bed.settled;
+      return bed.settled && laid.empty && !water.pager.busy;
     },
     stats: () => water.stats(),
     dispose() {
+      gone = true;
       water.dispose();
       bed.dispose();
       post.dispose();

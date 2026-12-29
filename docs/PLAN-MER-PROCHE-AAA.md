@@ -22,7 +22,7 @@ Démonstration de référence : `~/Documents/DEV/overclock-plage`.
   (`vendor/overclock/`, copie faite par `scripts/vendor-overclock.ts`, jamais modifiée à la main) et son hôte (`src/sea/near/`).
 - **Three.js r187 hébergé sur notre `GPUDevice`**, pour cette seule passe : les matériaux de l'eau sont écrits en TSL. Ce n'est pas un second
   renderer du monde : la scène du jeu y entre finie (couleur et distance), l'eau en ressort dans `hdr` et `sceneDepth`. C'est un choix de la
-  session, réversible ; il s'écarte de §18.7 de la stratégie (pas de Three comme renderer) et doit être confirmé par Sam avant `main`.
+  session, réversible ; il s'écarte de §18.7 de la stratégie (pas de Three comme renderer). **Sam l'a accepté le 29 décembre 2026** (« ok garde Three.js »).
   **Transition** : chaque matériau peut passer en WGSL propre ensuite (surface, dessous, sable mouillé, embruns) ; Three part avec le dernier.
 - **Repère local** : x est, z sud, y hauteur sur la mer (géoïde), autour d'une ancre géodésique ; la courbure est prise dans y (0,3 m à 2 km).
 - **Place dans la frame** : après `occlusion depth` (E9), avant l'appareil (E12a) et `temporal` (E5).
@@ -83,6 +83,6 @@ hauteur) ; le relief affiné pendant la création de l'eau était perdu (`tests/
 
 **Lot suivant (MP8, le monde)** : murs du relief mondial, trait de côte OSM ou WorldCover, fonds EMODnet ou GEBCO, marée, puis le coût.
 
-**Reste, par ordre d'intérêt** : 1. l'accord de Sam sur Three.js hébergé (§2) ; 2. le coût, puis kerr-mini ; 3. de vrais fonds (EMODnet, ou Litto3D
+**Reste, par ordre d'intérêt** : 1. ~~l'accord de Sam sur Three.js~~ donné ; 2. le coût, puis kerr-mini ; 3. de vrais fonds (EMODnet, ou Litto3D
 du SHOM) au lieu du profil ; 4. la cassure d'En-Vau (PROBLEMES) ; 5. marée, son, flotteurs ; 6. la marche tout en raster (Sam, 29 déc. : « à terme,
 elle ne devra plus être tracée du tout ») : ici elle l'est au bord de la mer seulement.

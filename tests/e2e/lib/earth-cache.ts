@@ -211,6 +211,8 @@ function patterns(tiles: boolean, refuse: string[] = []) {
     "*esa-worldcover*",
     "*tiles.maps.eox.at*",
     "*overturemaps*",
+    "*gis.ngdc.noaa.gov*",
+    "*ows.emodnet-bathymetry.eu*",
     "*geo.admin.ch*",
     "*basemap.nationalmap.gov*",
     "*tiles.mapterhorn.com*",

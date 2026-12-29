@@ -175,7 +175,7 @@ export class Coast {
   private job: Generator<void, Window> | null = null;
   private stale = false;
   /** where the last window in brought other heights than the one before [x0, z0, x1, z1]: where the two differ by more than a hand, and
-   *  all that lay outside the old one, only guessed from its edge until then */
+   *  all it holds that the old one did not */
   changed: Box[] = [];
   constructor(
     readonly anchor: CoastAnchor,
@@ -209,12 +209,18 @@ export class Coast {
     this.stale = true;
   }
   private news(a: Window, b: Window): Box[] {
-    const far = 1e6,
-      [x0, z0, x1, z1] = [a.i * CELL, a.j * CELL, (a.i + SIDE) * CELL, (a.j + SIDE) * CELL],
+    const box = (w: Window): Box => [w.i * CELL, w.j * CELL, (w.i + SIDE) * CELL, (w.j + SIDE) * CELL],
+      [x0, z0, x1, z1] = box(a),
+      [u0, v0, u1, v1] = box(b),
       differs = this.differs(a, b);
-    const out: Box[] = differs ? [differs] : [];
-    if (a.i !== b.i || a.j !== b.j) out.push([-far, -far, x0, far], [x1, -far, far, far], [x0, -far, x1, z0], [x0, z1, x1, far]);
-    return out;
+    // (what the new one holds and the old one did not)
+    const fresh: Box[] = [
+      [u0, v0, Math.min(x0, u1), v1],
+      [Math.max(x1, u0), v0, u1, v1],
+      [Math.max(x0, u0), v0, Math.min(x1, u1), Math.min(z0, v1)],
+      [Math.max(x0, u0), Math.max(z1, v0), Math.min(x1, u1), v1],
+    ];
+    return [...(differs ? [differs] : []), ...fresh.filter((r) => r[2] > r[0] && r[3] > r[1])];
   }
   private differs(a: Window, b: Window): Box | null {
     let x0 = 1e9,
@@ -227,7 +233,9 @@ export class Coast {
       for (let i = Math.max(0, -di); i < Math.min(SIDE, SIDE - di); i++) {
         const p = j * SIDE + i,
           q = (j + dj) * SIDE + i + di;
-        if (Math.abs(a.land[q]! - b.land[p]!) < 0.1 && a.signed[q]! > 0 === b.signed[p]! > 0) continue;
+        // (the depths too: read a cell in eight each way, they may come in after the land)
+        const deep = (i + b.i) & 7 || (j + b.j) & 7 ? 0 : Math.abs(a.offshore[q]! * a.sure[q]! - b.offshore[p]! * b.sure[p]!);
+        if (Math.abs(a.land[q]! - b.land[p]!) < 0.1 && a.signed[q]! > 0 === b.signed[p]! > 0 && deep < 0.4) continue;
         x0 = Math.min(x0, i);
         x1 = Math.max(x1, i);
         z0 = Math.min(z0, j);
@@ -366,6 +374,14 @@ export class Coast {
       v = z / CELL - 0.5 - w.j;
     return read(w.rock, u, v) * (1 - 0.85 * smooth(25, 110, read(w.signed, u, v)));
   }
+  /** Out of the window: the land and the depths as they are given, no shore between them. */
+  private beyond(x: number, z: number): number {
+    const place = toGeodetic(this.anchor, x, z),
+      land = this.source.land(...place);
+    if (land > LAND_M) return land;
+    const { depth, sure } = this.source.depth(...place);
+    return -(sure > 0 ? Math.max(depth, 0.8) : 3);
+  }
   /** The ground's height over the mean sea [m]. fine: the land asked of the game itself, not of the window's cells. */
   height(x: number, z: number, fine = false): number {
     const w = this.window;
@@ -373,6 +389,7 @@ export class Coast {
     const u = x / CELL - 0.5 - w.i,
       v = z / CELL - 0.5 - w.j;
     const inside = Math.min(u, v, SIDE - 1 - u, SIDE - 1 - v);
+    if (inside < 0) return this.beyond(x, z);
     const d = read(w.signed, u, v);
     const land = fine && d < 6 && inside > 0 ? this.source.land(...toGeodetic(this.anchor, x, z)) : read(w.land, u, v);
     if (d <= -CELL) return Math.max(land, 0.05);
@@ -387,14 +404,14 @@ export class Coast {
     // boulders and ledges at a rock's foot, under the water
     const r = this.rock(x, z);
     if (r > 0.02) bed += r * Math.min(0.4 * depth, 1.5) * ledges(x, z);
-    // the bathymetry offshore, on its own cells of 32 m; never shallower than a metre there
+    // the bathymetry offshore, on its own cells of 32 m, soon the only one
     const gi = Math.min(Math.max(u / 8 - 0.5, 0), SIDE / 8 - 1.001),
       gj = Math.min(Math.max(v / 8 - 0.5, 0), SIDE / 8 - 1.001);
     const far = coarse(w.offshore, w.sure, gi, gj);
-    const k = smooth(150, 700, off) * far.sure;
-    // (the world's bathymetry, 150 m a sample, runs a coast's zeros far out to sea — 1.5 m of water 200 m off the Almanarre, 2.9 at 550,
-    // where the swell would die on it: no shallower than two thirds of what a shore of sand makes)
-    if (k > 0) bed += (-Math.max(far.depth, (2 / 3) * (0.13 + 1.02 * k0) * off ** (2 / 3), 1.5) - bed) * k;
+    // (measured: EMODnet's 115 m, NOAA's 60 to 450 — nothing of the first tens of metres, right from there: cap Nègre 16 m at 100,
+    // Cavalière 9 at 200 and 20 at 300, Bora Bora's lagoon a metre or two for a kilometre)
+    const k = smooth(30, 200, off) * far.sure;
+    if (k > 0) bed += (-Math.max(far.depth, 0.8) - bed) * k;
     if (d >= 0) return bed;
     // within a cell of the shore, on its land side: from the one into the other
     const t = smooth(-CELL, 0, d);

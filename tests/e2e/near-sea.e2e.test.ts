@@ -5,7 +5,7 @@ import { App, E2E, stopServer } from "./lib/app";
 // no GPU error, a shot, the frame's GPU time with it and without. What a pass teaches: the module loads, runs on the game's device and
 // stands in its image; a failure: the state says which step it stopped at.
 // Duration: ~2 min. NEAR_VIEWS=edge,under: some of them; NEAR_COST=0: no timings; NEAR_JS: a file of page code run at each view,
-// its answer printed.
+// its answer printed and the view taken again after it.
 afterAll(stopServer);
 const OUT = process.env.NEAR_OUT ?? `remote-results/near-sea${process.env.NEAR_SPOT ? `-${process.env.NEAR_SPOT}` : ""}`;
 /** metres off the shore, height over the sea [m], the heading's turn from the open sea [°], pitch [°] */
@@ -44,6 +44,15 @@ const SPOTS: Record<string, { lat: number; lon: number; sea: number; to: number;
 const SPOT = process.env.NEAR_SPOT ?? "almanarre";
 const BEACH = SPOTS[SPOT]!;
 /** page code: how high the water within 150 m stands over the mean sea [m], but for one pixel in a thousand (its spray); null: none seen */
+/** the water's own bed against the coast's, over its wider tiles: the cells compared, the share off by more than 5 m */
+const BED = `(() => { const n = __bh.renderer.nearSea, w = n.sea.water.water, c = n.coast, W = c.window; let cells = 0, off = 0, most = 0;
+  for (const t of w.pager.tiles.values()) { const r = t.water?.region; if (!r || t.t < 1) continue;
+    for (let j = 7; j < r.height; j += 16) for (let i = 7; i < r.width; i += 16) {
+      const x = r.origin[0] + (i + 0.5) * r.cell, z = r.origin[1] + (j + 0.5) * r.cell, u = x / 4 - W.i, v = z / 4 - W.j;
+      if (Math.min(u, v, 511 - u, 511 - v) < 8) continue;
+      const has = r.bed[j * r.width + i] / 1000, is = c.height(x, z, r.cell <= 2); if (Math.min(has, is) > 0.5) continue;
+      const d = Math.abs(has - is); cells++; most = Math.max(most, d); if (d > 5) off++; } }
+  return { cells, off: +(off / Math.max(cells, 1)).toFixed(4), most: +most.toFixed(1) }; })()`;
 const HIGHEST = `(async () => {
   const R = __bh.renderer, n = R.nearSea, D = R.device;
   const read = async (t) => {
@@ -165,10 +174,14 @@ test.skipIf(!E2E)(
         if (first) {
           // (from some 500 m out at sea: over a cliff the camera is held above the ground)
           const way = (BEACH.sea * Math.PI) / 180;
-          await at(BEACH.lat + (500 * Math.cos(way)) / 111_100, BEACH.lon + (500 * Math.sin(way)) / 81_000, 160, BEACH.sea + 180, -10);
+          const offshore = () =>
+            at(BEACH.lat + (500 * Math.cos(way)) / 111_100, BEACH.lon + (500 * Math.sin(way)) / 81_000, 160, BEACH.sea + 180, -10);
+          await offshore();
           await app
             .dataSettled(`near sea ${name}`, { maxMs: 90_000 })
             .catch((e) => console.log(`(not settled: ${String(e).slice(0, 200)})`));
+          // (put there again: the first relief, coarse, may have held the camera above a cliff smeared out to sea)
+          await offshore();
           const hc = await app.js<number>(
             "(async () => { for (let i = 0; i < 6; i++) { __bh.touch(); await new Promise((r) => requestAnimationFrame(r)); } return __bh.renderer.seaSurf?.hc ?? NaN; })()",
           );
@@ -214,7 +227,10 @@ test.skipIf(!E2E)(
           }),
         );
         await app.shot(`${OUT}/${name}.png`);
-        if (process.env.NEAR_JS) console.log(JSON.stringify(await app.js(await Bun.file(process.env.NEAR_JS).text())));
+        if (process.env.NEAR_JS) {
+          console.log(JSON.stringify(await app.js(await Bun.file(process.env.NEAR_JS).text())));
+          await app.shot(`${OUT}/${name}-js.png`);
+        }
         expect(st?.state).toBe("drawn");
         // (under water in truth: put there before the bed was known, the camera was held a metre over the sea, and a cost "under water" was
         // read above it — 29 Dec 2026)
@@ -224,6 +240,12 @@ test.skipIf(!E2E)(
         const highest = await app.js<number | null>(HIGHEST);
         console.log(JSON.stringify({ name, highest }));
         if (highest !== null) expect(highest).toBeLessThan(8);
+        // (the bed its tiles hold is the coast's: never told that the relief had changed, they kept 70 m of land in the bay of Cavalière,
+        // drawn as a sand bank — cap Nègre, 29 Dec 2026)
+        const bed = await app.js<{ cells: number; off: number; most: number }>(BED);
+        console.log(JSON.stringify({ name, bed }));
+        expect(bed.cells).toBeGreaterThan(200);
+        if (!process.env.NEAR_JS) expect(bed.off).toBeLessThan(0.03);
         if (process.env.NEAR_COST !== "0")
           for (const on of [true, false]) {
             const r = await app.js<{ gpu: number[]; passes: [string, number][] }>(`(async () => {

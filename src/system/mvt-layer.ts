@@ -108,7 +108,7 @@ export class InfrastructureCache {
 // Cache misses too, especially common for waterways. Lifetime follows the bytes.
 type TileBytes = Uint8Array | ArrayBuffer;
 const layersByPayload = new WeakMap<TileBytes, Map<string, VectorTileLayer | undefined>>();
-export function maskLayer(raw: TileBytes, name: "water" | "waterway" | "transportation") {
+export function maskLayer(raw: TileBytes, name: "water" | "waterway" | "transportation" | "landcover") {
   let layers = layersByPayload.get(raw);
   if (!layers) {
     layers = new Map();

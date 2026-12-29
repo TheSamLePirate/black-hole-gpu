@@ -112,7 +112,8 @@ test.skipIf(!E2E)(
             await app.js("__bh.renderer.nearSea.on = true");
           }
           report[view] = `${st.state} ${st.busy} ms`;
-          if (st.state !== "drawn") wrong.push(`${name} ${view}: ${st.state}`);
+          // (the flats about the Mont-Saint-Michel stand metres over the mean sea: dry while the game has no tide)
+          if (st.state !== (name === "montsaintmichel" ? "no sea near" : "drawn")) wrong.push(`${name} ${view}: ${st.state}`);
         }
         console.log(JSON.stringify({ ...report, s: Math.round((Date.now() - t0) / 1000) }));
       }

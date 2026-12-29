@@ -22,7 +22,7 @@ const TILE = 256;
 const SS = 4;
 /** OpenMapTiles' `water` classes left out: the sea's (the game's own) and the pools */
 const WATER_SKIP = new Set(["ocean", "sea", "swimming_pool"]);
-/** (25 Nov 2026) the sea's own classes — `sea` asks their coverage alone (water-flatten.ts clearSeaNoise) */
+/** (25 Nov 2026) the sea's own classes — `sea` asks their coverage alone (shore-relief.ts) */
 const SEA_CLASSES = new Set(["ocean", "sea"]);
 /** each `waterway` class's width [m] (OpenMapTiles gives none): a river's, a canal's, a stream's, a ditch's */
 export const WATERWAY_WIDTH_M: Record<string, number> = { river: 14, canal: 8, stream: 3, drain: 2, ditch: 1.5 };
@@ -54,7 +54,7 @@ export function waterMask(
   sub: { k: number; x: number; y: number } = { k: 0, x: 0, y: 0 },
   /** (25 Nov 2026) the bridges' decks cut out (the water seen from afar); false: the bed under them the river's (water-flatten.ts) */
   cutBridges = true,
-  /** (25 Nov 2026) the sea's coverage instead (its `ocean`/`sea` polygons alone: no line, no deck cut) — water-flatten.ts clearSeaNoise */
+  /** (25 Nov 2026) the sea's coverage instead (its `ocean`/`sea` polygons alone: no line, no deck cut) — shore-relief.ts */
   sea = false,
   hydro?: HydroWidth,
 ): Float32Array | null {

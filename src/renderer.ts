@@ -14409,11 +14409,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           const c = Math.cos(lat);
           return this.earthGroundOf!([c * Math.cos(lon), c * Math.sin(lon), Math.sin(lat)], 2) - geoidN(lat, lon);
         },
-        // (Terrarium's bathymetry: its levels up to z 10, the sea a flat 0 finer — trace.wgsl seaDepthAt)
+        // (the surveys' — shore-relief.ts —; their grid's land over the sea, 100 to 450 m a cell, tells nothing)
         depth: (lat, lon) => {
-          const c = Math.cos(lat);
-          const h = this.earthTiles.heightAt([c * Math.cos(lon), c * Math.sin(lon), Math.sin(lat)], 160).h;
-          return { depth: Math.max(-h, 0), sure: h < -0.5 ? 1 : 0 };
+          const d = this.earthTiles.measuredDepth(lat, lon) ?? 0;
+          return { depth: Math.max(d, 0), sure: d > 0.3 ? 1 : 0 };
         },
       });
       setSeaBed((lat, lon) => this.nearSea?.bedAt(lat, lon) ?? null);
