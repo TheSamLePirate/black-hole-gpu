@@ -95,7 +95,7 @@ pour cette manette (« personnalisée » dans l'écran des manettes) garde la pr
 | Y | appui bref : verrouiller la cible suivante (en combat, sinon la piste radar suivante) · maintenu : l'interception |
 | Croix | ▲ train · ▼ volets · ◀ leurres · ▶ aérofrein |
 | View | appui bref : la vue suivante · maintenu : la tête verrouillée sur la cible (comme ⇧L) |
-| Menu | appui bref : les tenues du pilote automatique (altitude et cap) · maintenu : les réglages |
+| Menu | appui bref : les tenues du pilote automatique (altitude et cap) · maintenu : la pause (les réglages y sont) |
 
 - **La tête est un ressort** : elle suit le stick droit, adoucie sur 0,09 s (la course un peu plus forte au bord
   du stick), et revient à zéro dès qu'il est lâché.
@@ -127,7 +127,7 @@ actions du clavier et leurs gardes (les inverseurs au sol seulement, l'AP par le
 | L3 | les inverseurs de poussée (au sol) |
 | Croix | ▲ train · ▼ volets (un cran) · ▶ aérofreins |
 | View | la vue suivante |
-| Menu | appui bref : l'AP (AP1) · maintenu : les réglages |
+| Menu | appui bref : l'AP (AP1) · maintenu : la pause (les réglages y sont) |
 
 ## Le curseur de désignation (TDC)
 

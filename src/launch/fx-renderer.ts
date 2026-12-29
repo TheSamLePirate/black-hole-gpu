@@ -54,6 +54,8 @@ const ATLAS = 8;
 const MAX_PUFFS = 900;
 const MAX_CUTS = 24_000;
 const MAX_ITEMS = 420;
+/** the points a trail fades over once its flames are out */
+const TRAIL_TAIL = 6;
 const TILE = 8;
 const MAX_LIST = 90_000;
 const PUFF_F = 12;
@@ -539,7 +541,9 @@ export class LaunchFxRenderer {
           k = Math.min(a / 0.7, 1) * Math.max(1 - a / KICK_SEEN, 0) ** 1.6;
         const l = 10 + 34 * a ** 0.7;
         const end = f.at.map((x, j) => x + f.dir[j]! * l) as V3;
-        push(f.at, 1.2 + 5 * a, end, 5 + 16 * a, f.dir, 0.16 * k, f.dir, 0.05 * k, [0, i * 40, i * 40 + l, 1], [a, 0, I.air, 0]);
+        // (thinner as it swells; nothing left of it at its end — nor at its start: launch-fx.wgsl, the last 1 —: cut there while
+        // still thick, it showed the flat faces of its cone — 29 Dec 2026)
+        push(f.at, 1.2 + 5 * a, end, 5 + 16 * a, f.dir, (0.2 * k) / (1 + 2.5 * a), f.dir, 0, [0, i * 40, i * 40 + l, 1], [a, 0, I.air, 1]);
       }
       if (!(f.level > 0.02)) continue;
       const { len, r1 } = flameShape(f, I.air);
@@ -560,6 +564,10 @@ export class LaunchFxRenderer {
       );
     }
     const T = fx.trailNow(MAX_ITEMS - 180);
+    // (the flames out, the trail ends in the open: thinned to nothing over its last points, not cut square)
+    const tail = Math.min(TRAIL_TAIL, T.length);
+    if (!I.flames.some((f) => f.kind !== "ssme" && f.kind !== "sep" && f.level > 0.02))
+      for (let k = 0; k < tail; k++) T[T.length - 1 - k]!.sig *= k / tail;
     const tan = T.map((q, i) => {
       const a = T[Math.max(i - 1, 0)]!.p,
         b = T[Math.min(i + 1, T.length - 1)]!.p;

@@ -110,12 +110,15 @@ const KIND = [
   { life: 40, w0: 1.6, spread: 4, tau: 2.8, wRef: 1.8, form: 0.03 },
   // (a distress signal's orange smoke — a helicopter's rescue, controller/helitask.ts —: a plume drawn whole each step)
   { life: 0.3, w0: 1.1, spread: 0, tau: 2.4, wRef: 1.1, form: 0.01 },
+  // (a short burst's white smoke — an ejection seat's rocket, a second long —: balls, one a point, swelling where they are)
+  { life: 14, w0: 0.8, spread: 1.7, tau: 2.2, wRef: 1.2, form: 0.04 },
 ] as const;
 
 /** The trails' kinds: 0 an engine's, 1 a wingtip's, 2 a wing's vapour sheet, 3 a fighter's wingtip thread, 4 a
  *  missile's (or a fire's) smoke, 5 a flare's smoke, 6 a chaff bundle's cloud, 7 a wet runway's spray, 8 a tyre's
- *  smoke, 9 an airliner's wing's veil, 10 a burning engine's black smoke (W4), 11 a distress signal's orange smoke. */
-export type TrailKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+ *  smoke, 9 an airliner's wing's veil, 10 a burning engine's black smoke (W4), 11 a distress signal's orange smoke,
+ *  12 a short burst's white smoke. */
+export type TrailKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
 /** The most points a trail keeps, the most segments drawn. */
 const MAX_PTS = 700;
@@ -295,13 +298,15 @@ export class Contrails {
           ? 12
           : s.kind === 2 || s.kind === 9
             ? 0.8
-            : s.kind === 4 || s.kind === 10
-              ? 8
-              : s.kind === 5
-                ? 2
-                : s.kind === 8
-                  ? 1
-                  : 1.5;
+            : s.kind === 12
+              ? 2.5
+              : s.kind === 4 || s.kind === 10
+                ? 8
+                : s.kind === 5
+                  ? 2
+                  : s.kind === 8
+                    ? 1
+                    : 1.5;
       if (!head || !prev || dist(head.p, prev.p) > step || now - prev.t > 0.5)
         P.push({ p: s.p, t: now, str: s.str, s: head ? head.s + dist(head.p, s.p) : 0, side: s.side });
       else {
@@ -372,6 +377,19 @@ export class Contrails {
       const tr = e.tr;
       const P = tr.pts;
       if (e.i < 0) return;
+      // (a short burst's smoke, kind 12: a ball at each of its points, swelling and thinning with its age — the oldest first)
+      if (tr.kind === 12) {
+        for (const q of P) {
+          if (n >= MAX_SEGMENTS) break;
+          const look = trailLook(12, now - q.t, q.str);
+          if (look.tau < 1e-3) continue;
+          const c = toShip(q.p);
+          const id = Math.round(q.s * 10) % 997;
+          out.set([...c, look.w, ...c, look.w, look.tau, look.tau, 4 * id, 4 * id + 2, 12, 0, 0, 0], n++ * SEG_FLOATS);
+        }
+        e.i = -1;
+        return;
+      }
       // (a smoke's puffs: one each, turned to the eye — ship.wgsl trailVs; its rank and where across it, in one figure)
       if (tr.kind === 11) {
         for (const q of P) {

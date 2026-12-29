@@ -573,7 +573,7 @@ atterrissage automatique, roulage —, en sachant ce que fait l'automatisme à c
 - **Le levier de poussée a des crans** : ralenti 0, **CL** 0,6 (montée : l'A/THR y travaille), **FLX/MCT** 0,78–0,83,
   **TOGA** ≥ 0,95. On décolle en FLX ou TOGA, on ramène en CL à l'altitude de réduction, l'A/THR gère alors la vitesse.
 - **Le FMA** (la bande du haut du PFD) dit ce que fait l'automatisme : poussée (`MAN FLX`, `THR CLB`, `SPEED`,
-  `IDLE`), vertical (`SRS`, `CLB`, `ALT*`, `ALT`, `V/S`, `G/S*`, `G/S`, `LAND`, `FLARE`), latéral (`RWY`, `NAV`,
+  `THR IDLE`), vertical (`SRS`, `CLB`, `ALT*`, `ALT`, `V/S`, `G/S*`, `G/S`, `LAND`, `FLARE`), latéral (`RWY`, `NAV`,
   `HDG`, `LOC*`, `LOC`, `ROLL OUT`), et `AP1`, `A/THR`. **Lire le FMA après chaque action.**
 - **Les vitesses du FMGC** : au décollage **V1 ≈ VR − 3**, **VR ≈ VS1G(1+F) × 1,13 − 4** (≈ 135 kt à la masse par
   défaut, 64,8 t),
@@ -1064,7 +1064,7 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
   sol, les touches de manette la vitesse verticale (±4 m/s) ; lâché, le point est tenu.
 - **A320** (`a320/fbw.ts`) — loi normale : le stick commande un facteur de charge +2,5/−1 g (+2/0 g volets sortis) ;
   lâché, pente tenue, inclinaison tenue jusqu'à 33° ; roulis 15°/s ; inclinaison max 67° (45° en protection) ; tables
-  α prot / α max par Mach et configuration ; α floor de 9,5° (lisse) à 13° (FULL) ; protection de grande vitesse ;
+  α prot / α max par Mach et configuration ; α floor de 9,5° en lisse, 15° en CONF 1 et 2, 14° en CONF 3, 13° en FULL ; protection de grande vitesse ;
   assiette +30°/−15° ; mode arrondi sous 50 ft en manuel ; THS automatique en l'air. Lois alternée et directe selon les
   pannes (`failures.ts`). Au sol : loi avion générique.
 - Trim : aucun pour le pilote du F-35 (la loi directe se trimme seule) ; THS automatique pour l'A320.
@@ -1210,8 +1210,9 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
   engagé (une seule fois ; gardée au sol jusqu'au décollage pour un touch-and-go). Phases (`Fmgc.phase`) : preflight,
   takeoff, climb, cruise, descent, approach, go around, done. Le vol passe en done une fois posé sous 30 kt, depuis toute
   phase de vol. La machine déclarée est `src/verify/machines/a320-phases.ts`, explorée par `a320-phases-explore`.
-  EXPED ne fait que renommer ; `cstr` est
-  toujours nul (ALT CST jamais produit). Vitesse gérée : V2+10 au décollage, 250 kt sous FL100, ECON (indice de coût 30),
+  EXPED ne fait que renommer ; `cstr`, la
+  contrainte d'altitude du plan, arrête une montée ou une descente gérée avant l'altitude du FCU (ALT CST*, puis ALT CST), et le mode reprend
+  une fois le point passé. Vitesse gérée : V2+10 au décollage, 250 kt sous FL100, ECON (indice de coût 30),
   vitesses d'approche par configuration. FCU par code : `spdTurn/Push/Pull`, `hdgTurn…`, `altTurn…`, `vsTurn…`,
   `ap1Toggle`, `athrToggle`, `locToggle`, `apprToggle`… (SPD 100–399 kt, ALT 100–49 000 ft).
 - **ND** (`a320/du/nd.ts`, `nd-data.ts`) : le plan (vert, l'arrivée publiée comprise), les terrains, le trafic, la carte du

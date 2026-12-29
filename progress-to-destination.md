@@ -24464,3 +24464,20 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   `title-plane`, `title-ship`, `title-foot`, `title-drone`, `title-more`, `entry`, `pause`, `pad`, `a11y`, `gpu-help`.
 - **Limites** : Safari, iPad, Windows et vrai téléphone pas essayés ; chaleur du titre non mesurée. Deux défauts d'image du jeu trouvés en route et
   inscrits à [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+
+### 2026-12-29 05:50 UTC — Défauts vus en écrivant les guides, lot 3 : le rendu (`fix/defauts-guides-2`)
+
+- **Contribution à la destination** (§19 : qualité d'image en mouvement et aux raccords) : cinq défauts d'image retirés, sans passe ni programme de plus.
+- **Le cadre autour de l'appareil** : son image garde d'anciens pixels hors de sa boîte, que l'agrandissement mêlait à la première rangée. L'affichage la lit un
+  pixel en dedans ([ship.ts](src/ship.ts) `innerBox`).
+- **La tache autour du H145 posé sur l'eau** : le shader de la mer donnait à un rotor déchargé l'échappement et le sillage d'aile d'un chasseur. Réservés à une
+  aile en vol ; un appareil qui n'appuie pas sur l'eau (à l'arrêt, un drone) n'y laisse plus rien ([seatraffic.ts](src/controller/seatraffic.ts) `marksSea`).
+- **Les points sous le Lander** : le reflet de l'astronaute, pris dans l'image comme s'il était à l'infini ; coupé quand quelqu'un est à pied près de l'appareil.
+- **Les fumées coupées net** : celle des boosters s'efface à ses deux bouts ; celle du siège éjectable, un ruban devenu plus large que long, est faite de
+  bouffées rondes ([contrails.ts](src/contrails.ts), genre 12).
+- **Documents en retard** corrigés : manette des vaisseaux et des hélicoptères, ALT CST de l'A320, capture à 0,5 m/s, textes de l'OSD, F-35, HOTAS, menus.
+- **Preuves** : `ship-box`, `contrails`, `ships`, chacun avec son défaut injecté ; e2e `craft-box` et `launch-fx` sur kerr-mini (le bord de la boîte : 13,5 niveaux
+  plus sombre que ses voisins sans la correction, 0,2 avec) ; 120 shaders compilés ;
+  [planche avant/après](docs/progress/guides-defauts/lot-3.html).
+- **Limites** : coût non mesuré (aucune passe de plus ; la boucle de l'eau lit une trace de moins quand l'appareil est à l'arrêt). Le relevé du pupitre (0,25 ms, 20
+  fois par seconde) reste tel quel : au mieux 0,1 ms par image à gagner sur le mini (estimé), contre une demi-seconde de retard sur les chiffres.

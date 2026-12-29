@@ -18,8 +18,8 @@ const T = {
   pads: { fr: "Manettes et HOTAS…", en: "Controllers and HOTAS…" },
   custom: { fr: "modifié", en: "changed" },
   pad: {
-    fr: "Manette : stick gauche tangage et lacet · LB RB roulis · RT LT gaz · A SAS · X/Y pro/rétrograde · Start pause",
-    en: "Pad: left stick pitch and yaw · LB RB roll · RT LT throttle · A SAS · X/Y pro/retrograde · Start pause",
+    fr: "Manette : stick gauche tangage et lacet · LB RB roulis · RT LT gaz · A SAS · X amarrage · Y cible · croix ▲▼ pro/rétrograde · Start pause",
+    en: "Pad: left stick pitch and yaw · LB RB roll · RT LT throttle · A SAS · X dock · Y target · D-pad ▲▼ pro/retrograde · Start pause",
   },
 } satisfies Record<string, Text>;
 

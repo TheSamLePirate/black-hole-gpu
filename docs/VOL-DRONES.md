@@ -28,7 +28,7 @@ Pour les avions : [VOL-AVIONS.md](VOL-AVIONS.md) ; pour les vaisseaux : [VOL-VAI
   mode Angle (il se remet à plat seul). Pris depuis le siège d'un avion, il est posé 12 m devant, au-delà de son nez, ou à 9, 6
   puis 3 m si un mur du monde se trouve là (`DRONE_CLEAR_STEPS`).
 - Comme un vrai contrôleur Betaflight, il refuse de s'armer pendant ses 5 s de démarrage (`BOOTGRACE`), gaz levés (`THROTTLE`) ou
-  trop penché (`ANGLE`). L'OSD l'écrit au milieu de l'écran : « ARM DISABLED » suivi du nom du refus.
+  trop penché (`ANGLE`). L'OSD l'écrit au milieu de l'écran : « ARMEMENT REFUSÉ » (« ARM DISABLED » en anglais) suivi du nom du refus.
 - Ses 5 s de démarrage comptent sur le temps du drone : en pause, elles ne passent pas.
 - Les gaz restent où on les laisse : la touche les fait monter ou descendre, de 0 à 100 % en 1,25 s.
 
@@ -40,8 +40,8 @@ Pour les avions : [VOL-AVIONS.md](VOL-AVIONS.md) ; pour les vaisseaux : [VOL-VAI
    lancement allume « Données SIG » en vol (et le dit) : la vraie tour de l'exemple du SIG remplace la boîte des bâtiments ; elle
    coûte ≈ 10 à 15 ms d'image sur un M1 Max — la couper (« Données SIG », barre du haut ou Paramètres) rend ces images. En vol : **Drone
    FPV** dans le choix de l'appareil (Paramètres), le demander à TARS (« prends le drone »), ou `__bh.drone.fly()`.
-2. Attendre que « ARM DISABLED BOOTGRACE » disparaisse, gaz en bas.
-3. **U** : l'interrupteur d'armement. L'OSD perd « DISARMED », le chronomètre part.
+2. Attendre que « ARMEMENT REFUSÉ BOOTGRACE » disparaisse, gaz en bas.
+3. **U** : l'interrupteur d'armement. L'OSD perd « DÉSARMÉ », le chronomètre part.
 4. Monter les gaz doucement : vers 30 %, il décolle. La hauteur au-dessus du décollage s'affiche en bas à droite.
 5. **F** : Angle → Horizon → Acro (ANGL, HOR, AIR ou ACRO en haut de l'OSD).
 6. **⇧X** : la relance (en vol, deux fois : la première coupe les gaz, comme X seul). Le drone est reposé à l'endroit où il avait été posé, désarmé, avec une batterie neuve et le chronomètre à 0.
@@ -365,7 +365,7 @@ aller loin et revenir.
   plus vifs au centre (250 / 1 100 / 0,55) et sa caméra peu inclinée (10–15°) : à régler soi-même.
 - **Le cinewhoop** (286 g, 4S) : poussée sept fois son poids, une dizaine de minutes de vol ; ses conduits sont dessinés mais ne
   changent pas sa poussée (les mesures publiées ne montrent pas de gain à sa vitesse d'hélice : κ = 1).
-- **Le 7″** (895 g, 6S Li-ion) : une demi-heure en stationnaire selon le jeu (les bancs disent plutôt 18 min : le jeu est trop
+- **Le 7″** (895 g, 6S Li-ion) : près de 40 minutes en stationnaire selon le jeu (38 mesurées le 29 décembre 2026 ; les bancs disent plutôt 18 min : le jeu est trop
   optimiste, voir la référence). Il a un **GPS** : son OSD montre **le chemin du retour**, une flèche tournée vers le point de
   départ depuis le nez et la distance, comme les éléments « home » de Betaflight. Le whoop et le 5″ n'en ont pas.
 - **La poursuite** se met à la taille du drone : un whoop est suivi de près (un tiers des distances du 5″), un 7″ de plus loin.
@@ -609,7 +609,7 @@ batteries mesurées ; inerties, traînées et inerties de rotor **estimées**). 
 châssis de Paramètres restent celles du 5″ (`airframeOf`). Leurs écarts connus (§9 de l'annexe, tests `dronesim-presets-ds8`) :
 - le whoop consomme 3,7 A en stationnaire (le banc : 3,78 A ; 4 min de pack) grâce à un courant à vide **effectif** (1,21 A) qui
   ferme le banc — sa poussée à fond en est sous-estimée (3,4 fois son poids, 4,05 avec le courant à vide physique) ;
-- le 7″ tient 30 min en stationnaire où les bancs disent 18 : son CT pris aux hauts régimes surestime la poussée au bas régime du
+- le 7″ tient 38 min en stationnaire (mesuré le 29 décembre 2026) où les bancs disent 18 : son CT pris aux hauts régimes surestime la poussée au bas régime du
   stationnaire (à établir : CT selon le régime) ; sa traînée est une **estimation** réduite (0,010 m², 0,159 s⁻¹), celle de
   l'annexe le faisant croiser penché de 43° ; le plafond de courant de ses éléments (45 A) n'est pas modélisé ;
 - les conduits : κ = 1 (aucun gain de poussée), dessinés seulement.
@@ -851,7 +851,7 @@ vaisseaux) :
   - la tension du pack et par élément, les mAh consommés, les gaz ;
   - la hauteur au-dessus du décollage (son zéro suit le sol tant que le drone est posé et désarmé, puis reste au point
     d'armement, comme l'altitude de Betaflight — DS14), la vitesse sol, le temps armé ;
-  - les alertes : « ARM DISABLED » avec le nom du refus, « DISARMED », « LOW BATTERY » sous 3,5 V par élément, « ALT HOLD :
+  - les alertes : « ARMEMENT REFUSÉ » avec le nom du refus, « DÉSARMÉ », « BATTERIE FAIBLE » sous 3,5 V par élément, « ALT HOLD :
     MONTEZ LES GAZ POUR L'ENGAGER » (DS13) ; le mode **ALTH** sous ALT HOLD ;
   - l'horizon artificiel, à l'échelle de la lentille ;
   - **la carte tactique (DS13, `src/ui/drone-map.ts`)** : un disque à droite au milieu (plein écran sur M), toile 2D redessinée

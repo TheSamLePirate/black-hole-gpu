@@ -1720,8 +1720,8 @@ export default {
   "Drag · double-click": "Glisser · double-clic",
   "Look around from the attach point · look ahead": "Regarder autour depuis le point d'attache · regarder devant",
   Pad: "Manette",
-  "Left stick pitch/yaw · LB RB roll · RT LT throttle · A SAS · X/Y pro/retrograde · B cut · D-pad ▲▼ camera":
-    "Stick gauche tangage/lacet · LB RB roulis · RT LT gaz · A SAS · X/Y pro/rétrograde · B coupure · croix ▲▼ caméra",
+  "Left stick pitch/yaw · LB RB roll · RT LT throttle · A SAS · X dock · Y target (held: the wheel) · B acknowledge · D-pad ▲▼ pro/retrograde · L3 RCS mode · View camera":
+    "Stick gauche tangage/lacet · LB RB roulis · RT LT gaz · A SAS · X amarrage · Y cible (tenu : la roue) · B acquitter · croix ▲▼ pro/rétrograde · L3 mode RCS · View caméra",
   "Controller (Xbox · PlayStation)": "Manette (Xbox · PlayStation)",
   "Left stick": "Stick gauche",
   "Fly: forward · back · sideways (L3 held: boost)": "Voler : avant · arrière · de côté (L3 maintenu : boost)",
