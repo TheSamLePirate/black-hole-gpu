@@ -65,16 +65,6 @@ const SHOTS: Record<string, [setup: string, camera: string]> = {
   ],
   // ---- the ways to play
   "mode-airport": [runway("a320", "KSFO", "2026-07-11T02:20:00Z"), around(212, 3.5, 48, 40)],
-  // (on foot: the massif at sunset, the astronaut some 40 m from the Lander, turned to the Sun)
-  "mode-foot": [
-    `__bh.game.setDate("2026-07-10T19:05:00Z"); __bh.settings.vessel = "lander"; __bh.settings.wingmen = 0; __bh.game.set("weather", "fair");
-     ${step(8)} __bh.game.walk("earth", 45.879, 6.887); ${step(60)}
-     const ch = __bh.camera.character;
-     const aim = () => { const e = ch.skyAzEl(__bh.ourState("sun", __bh.camera.nowTime()).pos), p = ch.place();
-       if (e) ch.yaw += ((((e.az - p.viewDeg) % 360) + 540) % 360 - 180) * Math.PI / 180; };
-     aim(); ch.move(1, 0, 10, true); ${step(300)} ch.move(0, 0, 0); ${step(30)} aim(); ch.yaw += 0.18; ch.pitch = 0.06; ch.distance = 6; __bh.settings.fov = 40; ${step(30)}`,
-    "",
-  ],
   // ---- the hours of a day, the weathers: the same framing off Nice
   ...Object.fromEntries(
     (

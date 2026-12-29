@@ -14,7 +14,7 @@ only = set(sys.argv[1].split(",")) if len(sys.argv) > 1 else None
 CARDS = {
     "mode-plane": "mode-plane",
     "mode-airport": "mode-airport",
-    "mode-foot": "mode-foot",
+    "mode-drone": "mode-drone",
     "mode-ship": "mode-ship",
     "mode-free": "mode-free",
 }
@@ -22,7 +22,9 @@ CARDS = {
 GAIN = {"at-carrier-night": 0.7, "hour-night": 0.72}
 # (the subject's middle in the render, when it is not the picture's own; and where the wide picture puts it)
 # (mode-ship.png: a view of the Ranger's film — scripts/title-turntables.ts, view 160 —, scaled up)
-AT = {"mode-ship": (0.57, 0.66)}
+# (mode-drone.png: scripts/title-art.ts at ART_W=2560 ART_H=1440; mode-free.png: __bh.captureScenes of the film's close pass, 2560 × 1440.
+# On foot keeps October's: the same place taken again stood too close to the astronaut)
+AT = {"mode-ship": (0.57, 0.66), "mode-drone": (0.56, 0.67), "mode-free": (0.34, 0.4)}
 
 
 def crop(im, w, h, cx, tx, cy=0.5):
