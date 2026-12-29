@@ -7,6 +7,7 @@
 // and it says so. Going back to the title asks first when more than five minutes went unsaved. Screens by
 // ui/menu/router.ts (the focus in two dimensions, the controller's every button), as the title's.
 
+import { onHover } from "./menu/hover";
 import { downloadGpuDiagnostic } from "../gpu-diagnostics";
 import { autosave, slots } from "../game/save";
 import type { GameTools } from "../game/tools";
@@ -395,7 +396,7 @@ export class PauseMenu {
               show(id, true);
             });
             b.addEventListener("focus", () => show(id, false));
-            b.addEventListener("pointerenter", () => show(id, false));
+            onHover(b, () => show(id, false));
           } else {
             b.addEventListener("click", go);
             b.addEventListener("focus", hide);

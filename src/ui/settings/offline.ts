@@ -8,6 +8,7 @@
 // while shown. A zone's place chosen on a map too (the Atlas's — ui/mapview.ts —, in this screen: the pad's there), its
 // circle at its radius over the zones kept; a zone's sheet shows it there. The pages' side of the zones: src/pwa-zones.ts; the worker's: src/sw.ts.
 
+import { onHover } from "../menu/hover";
 import { geocode, parseCoords } from "../../game/geocode";
 import { POIS } from "../../game/pois";
 import { lang, type Text, tr } from "../../i18n";
@@ -439,7 +440,7 @@ export class OfflineTab {
       explain();
     });
     b.addEventListener("focus", explain);
-    b.addEventListener("pointerenter", explain);
+    onHover(b, explain);
     b.render();
     return b;
   }
