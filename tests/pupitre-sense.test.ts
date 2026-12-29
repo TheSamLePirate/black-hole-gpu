@@ -169,6 +169,31 @@ describe("the panel on the real controller", () => {
     expect(byIssMode(400)).not.toBe("docking");
   }, 60_000);
 
+  test("on foot: the light leads back to the hatch, the walk done by it alone", () => {
+    for (const v of ["ranger", "lander"] as VesselId[]) {
+      resetFlights();
+      const run = flight(ourGroundPose("moon", TRANQUILITY.lat, TRANQUILITY.lon, 0), true, v);
+      const ch = run.c.character;
+      expect(ch.disembark()).toBeNull();
+      const walk = (fwd: number, right: number, s: number) => {
+        ch.move(fwd, right, s, false);
+        for (let i = 0; i < s * 60; i++) ch.step(1 / 60, run.c.time, null);
+      };
+      const read = reader(run);
+      expect([read().mode, read().x.craft?.reach]).toEqual(["foot", true]);
+      walk(0.8, 0.6, 12);
+      const far = read().x.craft!;
+      expect([v, far.reach, far.m > 10]).toEqual([v, false, true]);
+      let n = 0;
+      for (; n < 60 && !read().x.craft!.reach; n++) {
+        const a = (read().x.craft!.deg * Math.PI) / 180;
+        walk(Math.cos(a), Math.sin(a), 0.5);
+      }
+      // (straight to it: no longer a way back than the way out, a little to turn)
+      expect([v, n < 32, read().x.craft!.reach]).toEqual([v, true, true]);
+    }
+  }, 60_000);
+
   test("the board tilted flies the craft: the stick's own way, the bank it asks", () => {
     const run = start("f35");
     const bank = () => (run.c.attitudeNow()!.bank * 180) / Math.PI;

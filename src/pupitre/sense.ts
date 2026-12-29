@@ -109,10 +109,8 @@ function extras(c: CameraController, t: ObcTelemetry, mode: PupitreMode, p: Page
       break;
     case "foot": {
       const at = c.character.place();
-      const w = c.rigWorld();
-      const s = at && w ? c.character.skyAzEl(w.X) : null;
-      const m = c.character.accessDistance();
-      if (at && s && Number.isFinite(m)) x.craft = { deg: s.az - at.viewDeg, m, reach: m <= 3 };
+      const A = c.character.access();
+      if (at && A) x.craft = { deg: A.deg - at.viewDeg, m: A.m, reach: A.m <= 3 };
       break;
     }
     case "race":

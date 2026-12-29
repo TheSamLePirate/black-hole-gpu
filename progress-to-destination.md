@@ -24180,4 +24180,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   moins de 200 m du port.
 - **Preuves** : [tests/pupitre-sense.test.ts](tests/pupitre-sense.test.ts), le Ranger devant l'ISS sur le vrai contrôleur : poussé à droite puis en
   haut par ses propulseurs, le voyant du port part à gauche puis en bas.
-- **Limites** : l'essai e2e `pupitre-modes` (amarrage à la main, combat, sauvetage, marche) est écrit, pas encore passé.
+- **Défaut vu par l'essai en jeu, corrigé** ([character.ts](src/controller/character.ts) `access`) : à pied, le voyant menait au milieu de l'appareil,
+  donc contre sa coque, à 9 m de l'écoutille. Il mène maintenant à l'écoutille la plus proche.
+- **Refus du modèle aux programmes de bord** : le message dit pourquoi et quoi faire (monter le budget, ou le modèle par défaut).
