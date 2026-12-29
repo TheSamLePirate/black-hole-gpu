@@ -8,11 +8,11 @@
 //      • "flyby": passes through the Lagrange point / Halo point with no insertion burn
 //      • "jwst": 200 m standoff beside JWST on its Sun–Earth L2 Southern Halo orbit
 //  - Generates a smart physical first-guess transfer:
-//      • From Earth LEO to Sun–Earth L1/L2 (or a space probe): Ariane-5 / JWST-style high-energy transfer ellipse
-//        (≈ 3.18 km/s from 400 km LEO, ~28–32 day flight time) phased along the parking orbit!
-//      • From Earth LEO to Earth–Moon L1–L5: trans-lunar transfer ellipse (~3.5–5 days)!
-//      • From any planetary orbit or heliocentric space to any Lagrange point: Lambert + patched escape!
-//  - Refines the departure burn (t, dv) via Levenberg–Marquardt directly on the full N-body predictor
+//      • From a low orbit to a point near its body (Sun–Earth L1/L2 or a probe there, 21–35 days; Earth–Moon L1–L5, 3–4.2 days): one
+//        burn along the velocity, the day the point crosses the orbit's plane — waited for (3.06–3.20 km/s from a low Earth orbit)
+//      • From a low orbit to a far point (Sun–Earth L3–L5, Mars's L2): the window and flight of least cost, then the escape
+//      • From free space: Lambert's arc
+//  - Refines the departure burn (its size, its time, the arrival's) via Levenberg–Marquardt directly on the full N-body predictor
 //    `predictOurs`, adds a mid-course correction (`mcc`) re-aimed in flight, and an insertion burn
 //    (`capture`) that matches the exact Halo/Lagrange velocity and hands over to the Halo orbit autopilot!
 
@@ -24,9 +24,16 @@ import { solarBody, solarState } from "./solar";
 import { referenceBody } from "./our-side";
 import { nodeDvComponents, predictOurs, type OurPath } from "./our-predict";
 import {
+  coastState,
+  departureWindow,
+  escapeDeparture,
   fairBurn,
   halfBurn,
   longBurn,
+  normalAt,
+  placeAgain,
+  placeAt,
+  tangentDeparture,
   tooDear,
   tooWeak,
   coastOrbit,
@@ -179,7 +186,7 @@ function firstGuessLagrange(
   arrival: string,
   altM: number,
   o: PlanOptions,
-): { t1: number; dv0: Vec3; tArrive: number; phase0: number; azM: number } | null {
+): { t1: number; dv0: Vec3; tArrive: number; phase0: number; azM: number; local?: boolean } | null {
   const probe = isProbe(target) ? PROBES[target] : null;
   const parsed = parseLagrangeId(probe ? probe.lagrange : target);
   if (!parsed) return null;
@@ -206,7 +213,7 @@ function firstGuessLagrange(
     const dist = norm(sub(L0.pos, h0.pos));
     const aGuess = (norm(r0) + dist) / 2;
     tof = Math.PI * Math.sqrt(aGuess ** 3 / hb.mass);
-    if (home === "earth" && parsed.secondary === "moon") tof = 4.2 * DAY;
+    if (home === "earth" && parsed.secondary === "moon") tof = Math.min(4.2 * DAY, 0.86 * tof); // (the direct way up: short of the ellipse's top — L1, nearer than the Moon)
   } else {
     // Interplanetary / cross-system (e.g. Earth -> Sun–Mars L2, Earth -> Sun–Earth L4/L5)
     const sun = solarBody("sun")!;
@@ -232,71 +239,65 @@ function firstGuessLagrange(
   // Case 1: Local transfer within home's gravity well (Earth -> SE-L1/L2/JWST, Earth -> EM-L1..L5, Moon -> EM-L1/L2)
   const local = home === parsed.primary || (home === parsed.secondary && parsed.index <= 2);
   if (local && inParking) {
-    // Scan one parking orbit for the departure whose two-body Lambert arc (around `home`, `tof`) reaches the arrival
-    // point the cheapest: its departure burn plus its velocity left to match at the arrival (the insertion's)
+    // As to the Moon (our-plan.ts planParkingAt): one burn along the velocity, when the point to meet crosses the orbit's plane — both
+    // turn, the point with its body, the orbit's node by the oblateness — so that no plane change is paid. It once left within the turn
+    // whatever the plane: 7.3 km/s to JWST, 4.7 to the Moon's L1, for 3.2 (29 Dec 2026). Leaving now is weighed too: a point near the plane
+    // is worth no wait.
     const period = el.period;
-    const nScan = 48;
-    const scan = (phase0: number) => {
-      const goalAt = (ta: number) => lagrangeGoalState(target, arrival, azM, ta, phase0, -1)!;
-      const tgt = goalAt(tArr0);
-      const hArr = solarState(home, tArr0);
-      const targetDir = unit(sub(tgt.pos, hArr.pos));
-      const targetDist = norm(sub(tgt.pos, hArr.pos));
-      let bestT1 = t + o.lead;
-      let bestDv: Vec3 = [0, 0, 0];
-      let bestScore = Infinity;
-      for (let k = 0; k <= nScan; k++) {
-        const tk = t + o.lead + (period * k) / nScan;
-        const st = coastOrbit(home, hb.mass, r0, v0, tk - t, t);
-        const hk = solarState(home, tk);
-        const Xk = add(hk.pos, st.r);
-        const Vk = add(hk.vel, st.v);
-        const rMag = norm(st.r);
-        // Departure apsis is opposite to targetDir (periapsis on the far side from L2/Moon!)
-        // Use Lambert around `home` from st.r to targetVec in tof!
-        const gK = goalAt(tk + tof);
-        const hKArr = solarState(home, tk + tof);
-        const r2 = sub(gK.pos, hKArr.pos);
-        const orbN = unit(cross(st.r, st.v));
-        const lam = lambert(hb.mass, st.r, r2, tof, orbN);
-        if (lam) {
-          const dvHome = sub(lam.v1, st.v);
-          const dvMag = norm(dvHome);
-          // Penalize dives into the planet
-          const elL = elementsOf(hb.mass, st.r, lam.v1);
-          const pen = elL.rp < hb.radius * 1.01 ? 1e3 : 0;
-          const ins = arrival === "flyby" ? 0 : norm(sub(add(hKArr.vel, lam.v2), gK.vel));
-          const score = dvMag + ins + pen;
-          if (score < bestScore) {
-            bestScore = score;
-            bestT1 = tk;
-            bestDv = nodeDvComponents(Xk, Vk, tk, dvHome);
+    // (half a turn of the pair, and a little: the point has crossed the plane by then)
+    const pair = norm(sub(solarState(parsed.secondary, t).pos, solarState(parsed.primary, t).pos));
+    const Ttgt = 2 * Math.PI * Math.sqrt(pair ** 3 / solarBody(parsed.primary)!.mass);
+    const horizon = 0.55 * Ttgt,
+      nW = 110;
+    const best = { score: Infinity } as { t1: number; dv0: Vec3; tArrive: number; phase0: number; azM: number; score: number };
+    const tA0 = t + o.lead + period + tof;
+    const weigh = (phaseAt: (ta: number) => number) => {
+      const rel = (ta: number) => sub(lagrangeGoalState(target, arrival, azM, ta, phaseAt(ta), -1)!.pos, solarState(home, ta).pos);
+      const off = (ta: number) => dot(unit(rel(ta)), normalAt(home, hb.mass, el, t, ta - tof));
+      // (now; the first crossing; and, of an orbit it never crosses, the day it comes nearest)
+      const when = [tA0];
+      let prev = off(tA0),
+        near = tA0,
+        least = Math.abs(prev);
+      for (let i = 1; i <= nW; i++) {
+        const ta = tA0 + (horizon * i) / nW,
+          cur = off(ta);
+        if (Math.sign(cur) !== Math.sign(prev)) {
+          let lo = ta - horizon / nW,
+            hi = ta;
+          for (let k = 0; k < 40; k++) {
+            const mid = (lo + hi) / 2;
+            if (Math.sign(off(mid)) === Math.sign(prev)) lo = mid;
+            else hi = mid;
           }
-        } else {
-          // Fallback: analytical Hohmann-like tangential burn when r_hat ≈ -targetDir
-          const align = dot(unit(st.r), targetDir);
-          const aT = (rMag + targetDist) / 2;
-          const vNeed = Math.sqrt(Math.max(hb.mass * (2 / rMag - 1 / aT), 0));
-          const dvMag = Math.abs(vNeed - norm(st.v)) + (1 + align) * 0.01;
-          if (dvMag < bestScore) {
-            bestScore = dvMag;
-            bestT1 = tk;
-            bestDv = [vNeed - norm(st.v), 0, 0];
-          }
+          near = (lo + hi) / 2;
+          break;
         }
+        if (Math.abs(cur) < least) (least = Math.abs(cur)), (near = ta);
+        prev = cur;
       }
-      return { t1: bestT1, dv0: bestDv, tArrive: bestT1 + tof, phase0, azM, score: bestScore };
+      if (near !== tA0) when.push(near);
+      for (const ta of when) {
+        const phase0 = phaseAt(ta);
+        const goal = lagrangeGoalState(target, arrival, azM, ta, phase0, -1)!;
+        const d = tangentDeparture(home, hb.mass, r0, v0, period, t, rel(ta), normalAt(home, hb.mass, el, t, ta - tof), ta, tof, o);
+        const vc = norm(coastOrbit(home, hb.mass, r0, v0, d.t1 - t, t).v),
+          vp = vc + d.dv0[0];
+        // (the point off the plane, met near half a turn from the burn: the arc's own plane leans much more)
+        const turn = Math.asin(Math.min(1, Math.abs(off(ta)) / Math.max(Math.sin(d.nu), 0.05)));
+        const dep = Math.sqrt(vp * vp + vc * vc - 2 * vp * vc * Math.cos(turn));
+        const ins = arrival === "flyby" ? 0 : norm(sub(add(solarState(home, ta).vel, d.v2), goal.vel));
+        // (a day of wait: 2 m/s, so that a month is not spent for nothing)
+        const score = dep + ins + (2 * MS * (d.t1 - t)) / DAY;
+        if (score < best.score) Object.assign(best, { t1: d.t1, dv0: d.dv0, tArrive: ta, phase0, azM, score });
+      }
     };
-    if (!(haloArrival && parsed.index <= 3)) return scan(probe ? probe.halo.phase0 : 0);
     // A Halo arrival: the arrival's phase chosen too — the orbit's clock runs with the pair's synodic angle, so each
-    // phase τ at tArr0 has its phase0 (haloPhase0At); twelve tried, the cheapest kept (from LEO to Sun–Earth L2 the
-    // insertion where the transfer meets the loop: ≈ 3.3 km/s + 0.4 km/s, against 6.7 + 0.5 at the x–z crossing)
-    let best: ReturnType<typeof scan> | null = null;
-    for (let k = 0; k < 12; k++) {
-      const s = scan(haloPhase0At(target, tArr0, (k / 12) * 2 * Math.PI, { azM, branch: -1 }));
-      if (!best || s.score < best.score) best = s;
-    }
-    return best!;
+    // phase has its phase0 at each time (haloPhase0At); twelve tried, the cheapest kept
+    if (haloArrival && parsed.index <= 3)
+      for (let k = 0; k < 12; k++) weigh((ta) => haloPhase0At(target, ta, (k / 12) * 2 * Math.PI, { azM, branch: -1 }));
+    else weigh(() => (probe ? probe.halo.phase0 : 0));
+    return { ...best, local: true };
   }
   const phase0 = probe ? probe.halo.phase0 : haloArrival && parsed.index <= 3 ? haloPhase0At(target, tArr0, 0, { azM, branch: -1 }) : 0;
 
@@ -313,41 +314,20 @@ function firstGuessLagrange(
   const r2 = sub(gArr.pos, c2.pos);
   const nRef = norm(cross(r1, sub(s1.V, c1.vel))) > 1e-25 ? unit(cross(r1, sub(s1.V, c1.vel))) : ([0, 0, 1] as Vec3);
 
-  // If leaving a planet's parking orbit for a heliocentric Lagrange point (e.g. Earth -> Mars L2 or Earth -> SE-L4)
+  // From a parking orbit to a point far off (the Earth → Mars's L2, or its own L4): the window and the flight that cost the least, as to a
+  // planet (our-plan.ts departureWindow) — a point that keeps its place from home (its own L3–L5) has no window but the orbit's plane
   if (inParking && central === "sun") {
-    const pStart = sub(solarState(home, t1).pos, c1.pos);
-    const vHomeHelio = sub(solarState(home, t1).vel, c1.vel);
-    const lam = lambert(cb.mass, pStart, r2, tof, [0, 0, 1]);
-    if (!lam) return null;
-    const vinf = sub(lam.v1, vHomeHelio);
-    const vinfMag = norm(vinf);
-    const vinfDir = unit(vinf);
-    // Scan parking orbit for hyperbola departure whose outgoing asymptote aligns with vinfDir
-    const period = el.period;
-    let bestT1 = t1;
-    let bestDv: Vec3 = [0, 0, 0];
-    let bestMis = Infinity;
-    for (let k = 0; k <= 48; k++) {
-      const tk = t + o.lead + (period * k) / 48;
-      const st = coastOrbit(home, hb.mass, r0, v0, tk - t, t);
-      const rm = norm(st.r);
-      const vp = Math.sqrt(vinfMag * vinfMag + (2 * hb.mass) / rm);
-      const hDir = unit(cross(st.r, st.v));
-      const tang = unit(cross(hDir, st.r));
-      const vEsc = scale(tang, vp);
-      const eHyp = 1 + (rm * vinfMag * vinfMag) / hb.mass;
-      const turn = Math.acos(Math.min(1, Math.max(-1, -1 / eHyp)));
-      // Outgoing asymptote direction
-      const asym = unit(add(scale(unit(st.r), Math.cos(turn)), tang, Math.sin(turn)));
-      const mis = norm(sub(asym, vinfDir));
-      if (mis < bestMis) {
-        bestMis = mis;
-        bestT1 = tk;
-        const hk = solarState(home, tk);
-        bestDv = nodeDvComponents(add(hk.pos, st.r), add(hk.vel, st.v), tk, sub(vEsc, st.v));
-      }
-    }
-    return { t1: bestT1, dv0: bestDv, tArrive: bestT1 + tof, phase0, azM };
+    const period = (id: string) => 2 * Math.PI * Math.sqrt(norm(sub(solarState(id, t).pos, solarState("sun", t).pos)) ** 3 / cb.mass);
+    const T0 = period(home),
+      Ts = period(parsed.secondary);
+    const own = Math.abs(Ts / T0 - 1) < 0.02;
+    const span = own ? 40 * DAY : Math.min(1 / Math.abs(1 / T0 - 1 / Ts), 3 * 365.25 * DAY);
+    const arr = (v: number) => (arrival === "flyby" ? 0 : v);
+    const to = (tt: number) => lagrangeGoalState(target, arrival, azM, tt, phase0, -1)!;
+    const way = departureWindow(home, el, norm(r0), t, to, arr, span, own ? [0.35 * T0, 1.6 * T0] : [0.5 * tof, 1.6 * tof], o, central);
+    if (!way) return null;
+    const d = escapeDeparture(home, el, r0, v0, t, way, o);
+    return { t1: d.t1, dv0: d.dv0, tArrive: way.td + way.tof, phase0, azM };
   }
 
   const lam = lambert(cb.mass, r1, r2, tof, nRef);
@@ -405,10 +385,110 @@ function aimLagrangeBurn(
 }
 
 /**
+ * The same aim by a burn along the velocity alone: its size, its time, and the arrival's — moved to when the point crosses the plane the
+ * ship really leaves in, the Sun's and the Moon's pulls counted. The cheapest departure there is; when the orbit's plane does not meet the
+ * point about then, what it stayed off by.
+ */
+function aimTangent(
+  X: Vec3,
+  V: Vec3,
+  t: number,
+  tn: number,
+  size: number,
+  m: { target: string; arrival: string; azM: number; phase0: number; tArrive: number },
+  o: PlanOptions,
+  tolKm: number,
+): { t: number; dv: Vec3; tArrive: number; path: OurPath; missKm: number; ok: boolean } | { off: Vec3 } | null {
+  const span = Math.max(m.tArrive - tn, 0);
+  const run = (x: number[]) =>
+    predictOurs(X, V, t, [{ t: tn + x[1]!, dv: [x[0]!, 0, 0] }], {
+      tMax: m.tArrive + x[2]! - t + 0.05 * DAY,
+      maxSteps: 120000,
+      mouthR: o.mouthR,
+      accel: o.accel,
+      step: 0.025,
+    });
+  const residuals = (x: number[]): number[] | null => {
+    if (tn + x[1]! < t || Math.abs(x[2]!) > 0.3 * span || m.tArrive + x[2]! < t) return null;
+    const p = run(x),
+      ta = m.tArrive + x[2]!;
+    if (p.fate === "impact") return null;
+    const st = stateAt(p, ta);
+    const g = st && lagrangeGoalState(m.target, m.arrival, m.azM, ta, m.phase0, -1);
+    return g ? sub(st.X, g.pos) : null;
+  };
+  const tol = tolKm * KM;
+  const res = solveLM(residuals, [size, 0, 0], [0.1 * MS, 2 / M_SECONDS, 0.0007 * span], [tol, tol, tol], 14);
+  if (!res) return null;
+  if (!res.ok) return { off: res.r as Vec3 };
+  const [dv, dt, da] = res.x as [number, number, number];
+  return {
+    t: tn + dt,
+    dv: [dv, 0, 0],
+    tArrive: m.tArrive + da,
+    path: run(res.x),
+    missKm: (Math.hypot(...res.r) * M_METRES) / 1e3,
+    ok: true,
+  };
+}
+
+/**
+ * That departure looked for about t1, then on the days before and after: the orbit's node turns some degrees a day, and the pulls of the Sun
+ * and the Moon set the right day off the two bodies' by some hours, a day or two at most. The ship is carried to a quarter turn before each
+ * burn — the days of wait are not integrated at each try —; the state it was aimed from comes with it. `flown`: dv0 is the
+ * engine's own burn already, of a plan made, not lengthened twice.
+ */
+function leaveAlong(
+  X: Vec3,
+  V: Vec3,
+  t: number,
+  home: string,
+  t1: number,
+  dv0: Vec3,
+  m: { target: string; arrival: string; azM: number; phase0: number; tArrive: number },
+  o: PlanOptions,
+  tolKm: number,
+  flown = false,
+): { t: number; dv: Vec3; tArrive: number; path: OurPath; missKm: number; ok: boolean; from: { X: Vec3; V: Vec3; t: number } } | null {
+  const mu = solarBody(home)!.mass,
+    B0 = solarState(home, t);
+  const { period } = elementsOf(mu, sub(X, B0.pos), sub(V, B0.vel));
+  const half = 1.2 * halfBurn(norm(dv0), o);
+  const earliest = t + o.lead + half;
+  const place = placeAt(home, X, V, t, t1);
+  // (the miss left on each side, in days from t1: a fifth of a day either way, then on towards the lesser)
+  const miss = new Map<number, number>();
+  const at = (days: number) => miss.get(days) ?? Infinity;
+  for (let k = 0; k < 6; k++) {
+    const days = k === 0 ? 0 : k === 1 ? 0.2 : k === 2 ? -0.2 : (at(0.2) <= at(-0.2) ? 1 : -1) * [0.5, 1, 2][k - 3]!;
+    const turns = Math.max(Math.round((days * DAY) / period), Math.ceil((earliest - t1) / period));
+    if (days < 0 && turns >= 0) continue;
+    const tb = turns ? placeAgain(home, X, V, t, place, t1 + turns * period, earliest) : t1;
+    const from = carried(X, V, t, home, tb, half, period);
+    const long = flown ? { t: tb, dv: dv0 } : longBurn(from.X, from.V, from.t, home, tb, dv0, o);
+    if (!long) return null;
+    const a = aimTangent(from.X, from.V, from.t, long.t, norm(long.dv), { ...m, tArrive: m.tArrive + tb - t1 }, o, tolKm);
+    if (a && "ok" in a && norm(a.dv) <= fairBurn(norm(dv0))) return { ...a, from };
+    miss.set(days, a && "off" in a ? norm(a.off) : Infinity);
+  }
+  return null;
+}
+
+/** The ship carried along its low orbit to a quarter turn before a burn at t1 (its half before it counted). */
+function carried(X: Vec3, V: Vec3, t: number, home: string, t1: number, half: number, period: number) {
+  const ts = Math.max(t, t1 - Math.max(0.25 * period, 1.5 * half));
+  if (!(ts > t)) return { X, V, t };
+  const k = coastState(home, solarBody(home)!.mass, X, V, t, ts),
+    B = solarState(home, ts);
+  return { X: add(B.pos, k.r), V: add(B.vel, k.v), t: ts };
+}
+
+/**
  * Plans a full N-body transfer to any Lagrange point (`lag:<sec>:<1..5>`) or a space probe (`jwst`, `soho`),
  * with Halo orbit insertion (JWST-style), direct libration-point insertion, or flyby!
  */
 export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal, o: PlanOptions): OurPlanResult {
+  const tNow = t;
   const target = goal.target;
   const probe = isProbe(target) ? PROBES[target] : null;
   if (!probe && !isLagrangeId(target)) return { error: tf("Unknown Lagrange target: {0}", target) };
@@ -419,17 +499,30 @@ export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal,
   // (the impulse of the first guess, then the burn this engine makes of it — our-plan.ts longBurn —, begun after now)
   const ideal = norm(guess.dv0);
   const el = elementsOf(solarBody(home)!.mass, sub(X, solarState(home, t).pos), sub(V, solarState(home, t).vel));
-  if (home !== "sun" && el.e < 0.5) {
-    if (guess.t1 - 1.2 * halfBurn(ideal, o) < t && Number.isFinite(el.period)) guess.t1 += el.period;
+  const tolKm = probe ? 5 : goal.target.startsWith("lag:moon:") ? 50 : 500;
+  let dep: ReturnType<typeof aimLagrangeBurn> = null;
+  if (guess.local) {
+    const m = { target, arrival: goal.arrival, azM: guess.azM, phase0: guess.phase0, tArrive: guess.tArrive };
+    const along = leaveAlong(X, V, t, home, guess.t1, guess.dv0, m, o, tolKm);
+    if (along) {
+      dep = along;
+      guess.tArrive = along.tArrive;
+      ({ X, V, t } = along.from);
+    }
+  }
+  if (!dep && home !== "sun" && el.e < 0.5) {
+    const half = 1.2 * halfBurn(ideal, o);
+    if (guess.t1 - half < t) guess.t1 += el.period;
+    // (aimed from a quarter turn before the burn: days of wait in a low orbit are not integrated)
+    ({ X, V, t } = carried(X, V, t, home, guess.t1, half, el.period));
     const long = longBurn(X, V, t, home, guess.t1, guess.dv0, o);
     if (!long || norm(long.dv) > fairBurn(ideal)) return tooWeak(home, ideal, o);
     guess.t1 = long.t;
     guess.dv0 = long.dv;
   }
 
-  const tolKm = probe ? 5 : goal.target.startsWith("lag:moon:") ? 50 : 500;
   // Aim departure burn in full N-body gravity
-  let dep = aimLagrangeBurn(X, V, t, guess.t1, guess.dv0, target, goal.arrival, guess.azM, guess.phase0, guess.tArrive, o, true, tolKm);
+  dep ??= aimLagrangeBurn(X, V, t, guess.t1, guess.dv0, target, goal.arrival, guess.azM, guess.phase0, guess.tArrive, o, true, tolKm);
   if (!dep) {
     // Fallback without time variable if LM hit a planet during time step
     dep = aimLagrangeBurn(X, V, t, guess.t1, guess.dv0, target, goal.arrival, guess.azM, guess.phase0, guess.tArrive, o, false, tolKm * 4);
@@ -439,6 +532,7 @@ export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal,
   if (norm(dep.dv) > fairBurn(ideal)) return tooDear(probe ? probe.name : lagrangeName(target), norm(dep.dv), ideal);
 
   const t1 = dep.t;
+  const depAt = home !== "sun" && el.e < 0.5 ? placeAt(home, X, V, t, t1) : undefined;
   const tArrive = guess.tArrive;
   const tMcc = t1 + 0.4 * (tArrive - t1);
 
@@ -462,7 +556,7 @@ export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal,
       false,
       probe ? 0.2 : 10,
     );
-    if (mcc && norm(mcc.dv) < 500 * MS) {
+    if (mcc && norm(mcc.dv) < 800 * MS) {
       mccDv = mcc.dv;
       fullPath = predictOurs(
         X,
@@ -477,6 +571,20 @@ export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal,
     }
   }
 
+  // (never sold: a path that does not go there — a plan to the Sun–Earth L2 from a lunar orbit once missed it by 1.7 million km)
+  const at = stateAt(fullPath, tArrive),
+    there = lagrangeGoalState(target, goal.arrival, guess.azM, tArrive, guess.phase0, -1)!;
+  const missM = at ? norm(sub(at.X, there.pos)) * M_METRES : Infinity;
+  // (what the corrections in flight take up: two thousandths of the way there)
+  if (missM > Math.max(1e6, 2e-3 * M_METRES * norm(sub(there.pos, solarState(home, tArrive).pos))))
+    return {
+      error: tf(
+        "Transfer: the aim at {0} did not converge (it would pass {1} away) — try another date or another orbit",
+        probe ? probe.name : lagrangeName(target),
+        kmTxt(missM),
+      ),
+    };
+
   // Insertion burn at arrival to match the exact Halo orbit velocity (or L-point / JWST velocity)
   const sArr = stateAt(fullPath, tArrive);
   const gArr = lagrangeGoalState(target, goal.arrival, guess.azM, tArrive, guess.phase0, -1)!;
@@ -484,10 +592,13 @@ export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal,
     { t: t1, dv: dep.dv, role: "depart" },
     { t: tMcc, dv: mccDv, role: "mcc" },
   ];
+  // (a probe is met, not passed by: a last look a day before — flown, the first correction left the Endurance 10 km from JWST, out of the
+  // station keeping's reach)
+  if (probe) nodes.push({ t: tArrive - 0.04 * (tArrive - t1), dv: [0, 0, 0], role: "mcc" });
 
   const isFlyby = goal.arrival === "flyby";
   const labelName = probe ? probe.name : lagrangeName(target);
-  let note = `${tf("{0} burn in {1}", kms(norm(dep.dv)), days(t1 - t))} · ${tf("{0} at +{1}", labelName, days(tArrive - t1))}`;
+  let note = `${tf("{0} burn in {1}", kms(norm(dep.dv)), days(t1 - tNow))} · ${tf("{0} at +{1}", labelName, days(tArrive - t1))}`;
 
   if (!isFlyby && sArr) {
     const dvInsertHome = sub(gArr.vel, sArr.V);
@@ -525,9 +636,36 @@ export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal,
     tArrive,
     haloPhase0: guess.phase0,
     haloBranch: -1,
+    depAt,
   };
 
   return { nodes, mission, note, path: finalPath };
+}
+
+/**
+ * A departure waited for in a low orbit, found again as it nears (a turn and a half before it, or more): the wait has left the orbit's plane
+ * some tenths of a degree from where it was expected — met half a turn on, six times that. So the plan's own burn, still along the velocity,
+ * is aimed again with its time and the arrival's free, a few hours off. Null: nothing better than the plan's.
+ */
+function leaveAgain(
+  X: Vec3,
+  V: Vec3,
+  t: number,
+  m: OurMission,
+  node: PlanNode,
+  tn: number,
+  tolKm: number,
+  o: PlanOptions,
+): PlanNode | null {
+  if (Math.hypot(node.dv[1], node.dv[2]) > 1 * MS) return null;
+  const S = solarState(m.home, t);
+  const { period } = elementsOf(solarBody(m.home)!.mass, sub(X, S.pos), sub(V, S.vel));
+  if (!(tn - t > 1.5 * period)) return null;
+  const { target, arrival, altM: azM } = m.goal;
+  const goal = { target, arrival, azM, phase0: m.haloPhase0 ?? 0, tArrive: m.tArrive };
+  const res = leaveAlong(X, V, t, m.home, tn, node.dv, goal, o, tolKm, true);
+  if (!res || norm(res.dv) > norm(node.dv) + 100 * MS) return null;
+  return { ...node, t: res.t, dv: res.dv, tArrive: res.tArrive, aim: { ok: true, passKm: res.missKm } };
 }
 
 /**
@@ -558,24 +696,18 @@ export function refineLagrangeNode(X: Vec3, V: Vec3, t: number, m: OurMission, n
   }
 
   // depart or mcc
-  const tn = Math.max(node.t, t + o.lead);
+  let tn = Math.max(node.t, t + o.lead);
+  if (node.role === "depart" && m.depAt) tn = placeAgain(m.home, X, V, t, m.depAt, tn, t + o.lead);
   const tolKm = isProbe(target) ? 0.5 : 20;
-  const res = aimLagrangeBurn(
-    X,
-    V,
-    t,
-    tn,
-    node.role === "depart" ? node.dv : [0, 0, 0],
-    target,
-    m.goal.arrival,
-    azM,
-    phase0,
-    tArrive,
-    o,
-    node.role === "depart",
-    tolKm,
-  );
+  const depart = node.role === "depart";
+  if (depart && m.depAt) {
+    const again = leaveAgain(X, V, t, m, node, tn, tolKm, o);
+    if (again) return again;
+  }
+  const res = aimLagrangeBurn(X, V, t, tn, depart ? node.dv : [0, 0, 0], target, m.goal.arrival, azM, phase0, tArrive, o, depart, tolKm);
   if (!res) return { ...node, t: tn };
+  // (a departure re-aimed far over the one planned: the plan's own kept, as our-plan.ts refineOurNode)
+  if (node.role === "depart" && norm(res.dv) > fairBurn(norm(node.dv))) return { ...node, t: tn };
   if (node.role === "mcc" && norm(res.dv) < 0.05 * MS) return res.ok ? null : { ...node, t: tn };
   if (node.role === "mcc" && norm(res.dv) > 800 * MS) return { ...node, t: tn };
   return { ...node, t: res.t, dv: res.dv, aim: { ok: res.ok, passKm: res.missKm } };

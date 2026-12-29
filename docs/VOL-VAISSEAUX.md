@@ -286,12 +286,17 @@ suivent l'angle du couple : la même à toute date, et le jeu, la carte, l'équi
   (Soleil–Terre L2 : 15 000 à 980 000 km ; Terre–Lune L2 : ≈ 650 à 42 000 km) : une valeur hors de cette plage est
   ramenée au bord, **avec un message sous le champ** ; la note du plan dit l'amplitude retenue (« A_z 260,000 km ») et,
   si elle a été ramenée, celle demandée.
-- **PLAN** puis **EXÉCUTER** : trois poussées — le départ (choisi sur une révolution de l'orbite de parking et, pour une
-  Halo, à la phase d'arrivée la moins chère), une correction à mi-route (à 40 % du trajet, revisée en vol), l'insertion à
-  l'arrivée. Durées : Terre → L1/L2 Soleil–Terre ou JWST ≈ 29 jours ; Terre → L1–L5 Terre–Lune ≈ 4,2 jours. Calculé par le
-  planificateur (tests unitaires, pas encore revolé en jeu) : depuis 400 km, **3,32 km/s** de départ et **0,39 km/s**
-  d'insertion vers la Halo de L2 Soleil–Terre (4,1 km/s au total le 24 novembre 2026), arrivée à quelques kilomètres de
-  l'orbite ; vers la Halo de L2 Terre–Lune depuis 300 km : 3,9 + 1,1 km/s.
+- **PLAN** puis **EXÉCUTER** : trois poussées — le départ, une correction à mi-route (à 40 % du trajet, revisée en vol ;
+  vers une sonde, une seconde un jour avant l'arrivée), l'insertion à l'arrivée. **Le plan attend le bon jour** : celui où le
+  point traverse le plan de votre orbite (le nœud d'une orbite basse tourne de quelques degrés par jour), pour ne payer
+  aucun changement de plan. La note dit l'attente (« poussée de 3,16 km/s dans 26,1 j ») : de quelques heures à un mois, deux
+  sur une orbite très inclinée. La poussée est toujours dans le sens de la marche. Durées : Terre → L1/L2 Soleil–Terre ou
+  JWST, 21 à 35 jours ; Terre → L1–L5 Terre–Lune, 3 à 4,2 jours ; L4 et L5 Soleil–Terre, 10 à 13 mois. Coûts depuis une orbite
+  basse, avec tous les moteurs : **3,06 à 3,20 km/s** de départ ; insertion 0,3 à 0,65 km/s à L1/L2 Soleil–Terre et au JWST,
+  0,6 à 0,9 à L1 Terre–Lune, 1,1 à L2 Terre–Lune (`tests/lagrange-plan.test.ts` ; volé sans affichage par le vrai
+  contrôleur, l'Endurance jusqu'au JWST : 3 187 + 484 m/s, `tests/endurance-jwst.test.ts` ; revu en jeu par l'e2e `endurance-moon`).
+  Un plan trop cher, qui n'arrive pas ou qu'un moteur trop faible ne peut voler est refusé avec sa raison. Le Lander n'a que
+  12 jours de batterie en croisière : pas pour ces voyages-là.
 - À l'insertion, l'**autopilote Halo** prend la suite (HALO : `orbit` avec l'amplitude et la phase du plan) ou le
   **maintien à poste** (LIBRATION, JWST : `keep`).
 - **⇧0 — l'autopilote Halo à la main** : la cible étant un point de Lagrange, à moins de max(3,5 × A_z, 40 000 km) du point

@@ -861,6 +861,8 @@ function ourRefineTick(
       // (a departure re-aimed onto another meeting: the mission's, for its corrections and capture)
       const M = this.ourMission;
       if (M && r.node.tArrive !== undefined) {
+        // (a point met as the orbit's plane passes it: the corrections still to come go with the meeting)
+        if (M.type === "lagrange") for (const q of this.plan.nodes.slice(i + 1)) q.t += r.node.tArrive - M.tArrive;
         M.tEnd += r.node.tArrive - M.tArrive;
         M.tArrive = r.node.tArrive;
       }
