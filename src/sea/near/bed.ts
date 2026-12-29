@@ -17,9 +17,10 @@ const SLACK = 24;
 export function seaBed(ground: NearGround, scene: Loose) {
   const n = BED_SIDE,
     levels = BED_CELLS.length;
-  const heights = new Float32Array(n * n * levels).fill(-60);
+  // (its height [m], how much of it is rock)
+  const heights = new Float32Array(2 * n * n * levels).fill(-60);
   const map = new T.DataArrayTexture(heights, n, n, levels);
-  Object.assign(map, { name: "near sea: the bed", type: T.FloatType, format: T.RedFormat, colorSpace: T.NoColorSpace });
+  Object.assign(map, { name: "near sea: the bed", type: T.FloatType, format: T.RGFormat, colorSpace: T.NoColorSpace });
   map.minFilter = map.magFilter = T.NearestFilter;
   map.needsUpdate = true;
   // x, z: a square's corner [m]; its cell [m]; 1 once it is read
@@ -56,6 +57,7 @@ export function seaBed(ground: NearGround, scene: Loose) {
   );
   const normal = varying(vec3(slope.x.negate(), 1, slope.y.negate()), "bedNormal");
   const level = varying(spot.z, "bedLevel");
+  const rock = varying(textureLoad(map, ivec2(i, j), 0).depth(k).g.clamp(0, 1), "bedRock");
 
   const material = new T.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 });
   material.name = "near sea: the bed";
@@ -63,8 +65,9 @@ export function seaBed(ground: NearGround, scene: Loose) {
   const p = positionWorld,
     far = positionView.z.negate();
   // (its sand as the game's own beach there: black, white, brown — sand())
-  const tint = uniform(new T.Vector3(1, 1, 1));
-  const { colour, relief } = sand(p, far, tint);
+  const tint = uniform(new T.Vector3(1, 1, 1)),
+    stoneTint = uniform(new T.Vector3(1, 1, 1));
+  const { colour, relief } = sand(p, far, tint, rock, stoneTint);
   material.normalNode = transformNormalToView(normal.sub(vec3(relief.x, 0, relief.y)).normalize());
   material.colorNode = Fn(() => {
     // (only where the game shows none of its own ground)
@@ -108,7 +111,11 @@ export function seaBed(ground: NearGround, scene: Loose) {
       cz = Math.round(z / cell / 8) * 8 * cell;
     const origin: [number, number] = [cx - ((n - 1) / 2) * cell, cz - ((n - 1) / 2) * cell];
     const h = await ground.read({ origin: [origin[0] - cell / 2, origin[1] - cell / 2], cell, width: n, height: n });
-    heights.set(h, level * n * n);
+    const at = 2 * level * n * n;
+    for (let c = 0; c < n * n; c++) {
+      heights[at + 2 * c] = h[c]!;
+      heights[at + 2 * c + 1] = ground.rock?.(origin[0] + (c % n) * cell, origin[1] + Math.floor(c / n) * cell) ?? 0;
+    }
     map.addLayerUpdate?.(level);
     map.needsUpdate = true;
     squares[level]!.set(origin[0], origin[1], cell, 1);
@@ -116,9 +123,10 @@ export function seaBed(ground: NearGround, scene: Loose) {
   }
   return {
     mesh,
-    /** the sand's albedo there, dry */
-    sand(albedo: Vec3) {
-      tint.value.set(...(albedo.map((c, i) => c / SAND[i]!) as Vec3));
+    /** the sand's albedo there and the rock's, dry */
+    sand(sand: Vec3 | null, rock: Vec3 | null) {
+      if (sand) tint.value.set(...(sand.map((c, i) => c / SAND[i]!) as Vec3));
+      if (rock) stoneTint.value.set(...(rock.map((c, i) => c / STONE[i]!) as Vec3));
     },
     follow(x: number, _y: number, z: number, _sun: Vec3) {
       if (busy) return;
@@ -147,8 +155,9 @@ export function seaBed(ground: NearGround, scene: Loose) {
 
 /** the mean of sand()'s own two colours */
 const SAND: Vec3 = [0.48, 0.385, 0.263];
+const STONE: Vec3 = [0.4, 0.38, 0.335];
 /** Sand: its colour, and the slope of its ripples; all of it gives way before it is finer than a pixel. */
-function sand(p: Loose, far: Loose, tint: Loose) {
+function sand(p: Loose, far: Loose, tint: Loose, rock: Loose, stoneTint: Loose) {
   const n = mx_noise_float;
   const broad = n(p.xz.mul(0.045)).mul(0.5).add(0.5),
     patch = n(p.xz.mul(0.6)).mul(0.5).add(0.5);
@@ -164,9 +173,16 @@ function sand(p: Loose, far: Loose, tint: Loose) {
     });
     return g;
   })();
-  const colour = mix(vec3(0.42, 0.33, 0.215), vec3(0.54, 0.44, 0.31), broad.mul(0.65).add(patch.mul(0.35)))
+  const dry = mix(vec3(0.42, 0.33, 0.215), vec3(0.54, 0.44, 0.31), broad.mul(0.65).add(patch.mul(0.35)))
     .mul(grain.add(1))
     .mul(tint);
+  // (rock where it is, its edge broken by the noise: pale limestone in the air, a dark belt of weed at the water's edge, brown turf on it
+  // deeper down, the pale stone showing through here and there)
+  const stone = smoothstep(0.38, 0.62, rock.add(patch.sub(0.5).mul(0.5)));
+  const turf = mix(vec3(0.075, 0.08, 0.04), vec3(0.2, 0.18, 0.115), broad.mul(0.4).add(patch.mul(0.6)));
+  const bare = mix(vec3(0.33, 0.31, 0.27), vec3(0.47, 0.45, 0.4), patch).mul(stoneTint);
+  const wet = smoothstep(0.35, -0.1, p.y.add(patch.sub(0.5).mul(0.35)));
+  const colour = mix(dry, mix(bare, mix(turf, bare, smoothstep(0.72, 0.9, patch).mul(0.55)), wet), stone);
   // (under water the waves draw ripples in it, a hand's breadth and more apart)
   const heightOf = (q: Loose) => {
     const bend = n(q.mul(0.35)).mul(2.2);

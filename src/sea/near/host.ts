@@ -43,8 +43,8 @@ export interface NearSea {
   sky(equirect: GPUTexture): void;
   /** its own passes, then the image; submits its own work: the game's encoder is submitted before */
   render(frame: NearFrame): void;
-  /** the bed's sand, its albedo dry */
-  sand(albedo: [number, number, number]): void;
+  /** the bed's sand and its rock, their albedos dry (null: its own) */
+  sand(sand: [number, number, number] | null, rock: [number, number, number] | null): void;
   /** the ground has changed in a box [x0, z0, x1, z1], or everywhere */
   groundChanged(box?: [number, number, number, number]): void;
   readonly under: number | null;
@@ -264,7 +264,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       post.render();
       renderer.setRenderTarget(null);
     },
-    sand: (albedo) => bed.sand(albedo),
+    sand: (sand, rock) => bed.sand(sand, rock),
     groundChanged(box) {
       bed.changed();
       water.plan.ground.changed({ box });

@@ -15,6 +15,8 @@ export interface GridArea {
 }
 /** the ground: the bed under the sea, the land beside it */
 export interface NearGround {
+  /** how much of the ground under the water is rock there (0 sand … 1); none said: sand */
+  rock?(x: number, z: number): number;
   /** the height at one place, now */
   height(x: number, z: number): number;
   read(area: GridArea, work?: { turn(): Promise<void> }): Float32Array | Promise<Float32Array>;

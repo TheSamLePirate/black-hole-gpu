@@ -46,16 +46,18 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** How much of a rock's shore it is (0 sand, 1 rock), by its land's rise over 40 m [m]. */
+export const rocky = (steep: number) => smooth(2, 14, steep);
 /**
- * The bed's depth [m] so far off the shore [m], under a land so steep (its rise over 40 m [m]): Dean 1991, h = A x^(2/3), A from fine
- * sand's 0.1 to a boulder shore's 0.35, no steeper than the slope at the water's edge; a bar near 90 m where the shore is gentle —
- * where a swell breaks —, a trough within it.
+ * The bed's depth [m] so far off the shore [m], under a land so steep (its rise over 40 m [m]): Dean 1991, h = A x^(2/3), A of fine sand
+ * 0.13; off rocks the deep comes at once — 5 m of water 10 m out, 8 at 20, 15 at 50 (Cap Nègre, by one who knows it: "rocks, and soon
+ * deep"; no survey is read) —, no steeper than the slope at the water's edge; a bar near 90 m where the shore is gentle — where a swell breaks —, a trough within it.
  */
 export function bedDepth(d: number, steep: number, bar = 1): number {
   if (d <= 0) return 0;
-  const k = smooth(2, 14, steep);
-  const A = 0.13 + 0.26 * k;
-  let depth = Math.min((0.075 + 0.5 * k) * d, A * d ** (2 / 3) + 0.02);
+  const k = rocky(steep);
+  const A = 0.13 + 1.02 * k;
+  let depth = Math.min((0.075 + 1.5 * k) * d, A * d ** (2 / 3) + 0.02);
   const sand = (1 - k) * bar;
   if (sand > 0) depth += sand * (0.45 * Math.exp(-(((d - 46) / 16) ** 2)) - 0.95 * Math.exp(-(((d - 88) / 20) ** 2)));
   return Math.max(depth, 0.02 * Math.min(d, 1));
@@ -118,6 +120,29 @@ export function nearest(mask: Uint8Array, n: number): { distance: Float32Array; 
   return { distance, cell };
 }
 
+/** Boulders and ledges: −1 … 1, the same at a place for everyone. */
+export function ledges(x: number, z: number): number {
+  let sum = 0;
+  for (const [size, share] of [
+    [7.3, 0.65],
+    [2.6, 0.35],
+  ] as const) {
+    const u = x / size,
+      v = z / size,
+      i = Math.floor(u),
+      j = Math.floor(v),
+      f = smooth(0, 1, u - i),
+      g = smooth(0, 1, v - j);
+    const at = (a: number, b: number) => {
+      let h = (Math.imul(i + a, 0x27d4eb2d) ^ Math.imul(j + b, 0x165667b1)) >>> 0;
+      h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+      return ((h ^ (h >>> 13)) >>> 0) / 2147483648 - 1;
+    };
+    sum += share * ((at(0, 0) * (1 - f) + at(1, 0) * f) * (1 - g) + (at(0, 1) * (1 - f) + at(1, 1) * f) * g);
+  }
+  return sum;
+}
+
 export interface CoastSource {
   /** the land's height over the sea as the game draws it, at a footprint [m]; 0 on the sea */
   land(lat: number, lon: number): number;
@@ -134,6 +159,8 @@ interface Window {
   /** at sea: the land's edge nearest [m over the sea], and its rise over the next 40 m */
   edge: Float32Array;
   steep: Float32Array;
+  /** how much of a rock's shore the nearest one is, on both its sides (0 … 1) */
+  rock: Float32Array;
   offshore: Float32Array;
   sure: Float32Array;
   sea: number;
@@ -166,6 +193,9 @@ export class Coast {
   /** the way to the shore of each cell [m] (see toShore), and the window's corner [m] */
   get signed() {
     return this.window!.signed;
+  }
+  get rocks() {
+    return this.window!.rock;
   }
   get corner(): [number, number] {
     return this.window ? [this.window.i * CELL, this.window.j * CELL] : [0, 0];
@@ -264,8 +294,11 @@ export class Coast {
     const signed = new Float32Array(n * n),
       edge = new Float32Array(n * n),
       steep = new Float32Array(n * n),
+      rock = new Float32Array(n * n),
       offshore = new Float32Array(n * n),
       sure = new Float32Array(n * n);
+    const high = highest(land, n, 28 / CELL);
+    yield;
     let sea = 0;
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
@@ -283,10 +316,16 @@ export class Coast {
         edge[c] = d < 1e4 ? land[at]! : 0;
         // (the land behind its edge, on the way that leads there)
         const l = Math.hypot(ai - i, aj - j) || 1,
-          back = 40 / CELL,
-          bi = Math.min(Math.max(Math.round(ai + ((ai - i) / l) * back), 0), n - 1),
-          bj = Math.min(Math.max(Math.round(aj + ((aj - j) / l) * back), 0), n - 1);
-        steep[c] = d < 1e4 ? Math.max(land[bj * n + bi]!, land[at]!) : 0;
+          behind = (m: number) =>
+            Math.min(Math.max(Math.round(aj + ((aj - j) / l) * (m / CELL)), 0), n - 1) * n +
+            Math.min(Math.max(Math.round(ai + ((ai - i) / l) * (m / CELL)), 0), n - 1);
+        // (its rise over 40 m; a wall's shows over 12 already, with the sea again behind it. And what the sea has on every side within
+        // some metres is a rock: sand does not stand there)
+        let inland = 0;
+        for (let m = 0; m <= 48; m += 8) inland = Math.max(inland, toSea.distance[behind(m)]!);
+        steep[c] = d < 1e4 ? (inland < 14 / CELL ? 14 : Math.max(land[behind(40)]!, 2.5 * land[behind(12)]! - 3, land[at]!)) : 0;
+        // (a cove among rocks is rocks too: what stands within 28 m of its edge counts, unless a beach lies behind it — low for 40 m)
+        if (d < 1e4 && !(land[behind(28)]! < 2.5 && land[behind(40)]! < 3.5)) steep[c] = Math.max(steep[c]!, high[at]!);
         if (!(i & 7) && !(j & 7)) {
           const m = this.source.depth(...toGeodetic(this.anchor, (i0 + i + 4) * CELL, (j0 + j + 4) * CELL));
           offshore[c] = m.depth;
@@ -298,12 +337,23 @@ export class Coast {
     // (the edges and the slopes jump where one nearest point gives way to another: evened out over some cells)
     yield* even(edge, mask, n, 3);
     yield* even(steep, mask, n, 5);
-    return { i: i0, j: j0, land, signed, edge, steep, offshore, sure, sea: sea / (n * n) };
+    for (let c = 0; c < n * n; c++) if (!mask[c]) rock[c] = rocky(steep[c]!);
+    for (let c = 0; c < n * n; c++) if (mask[c]) rock[c] = toSea.distance[c]! < 1e4 ? rock[toSea.cell[c]!]! : 0;
+    yield;
+    return { i: i0, j: j0, land, signed, edge, steep, rock, offshore, sure, sea: sea / (n * n) };
   }
   /** To the shore [m]: over nothing at sea, under it on land. */
   toShore(x: number, z: number): number {
     const w = this.window;
     return w ? read(w.signed, x / CELL - 0.5 - w.i, z / CELL - 0.5 - w.j) : REACH;
+  }
+  /** How much of the bed is rock (0 … 1): a rock's shore, less and less of it out on the sand. */
+  rock(x: number, z: number): number {
+    const w = this.window;
+    if (!w) return 0;
+    const u = x / CELL - 0.5 - w.i,
+      v = z / CELL - 0.5 - w.j;
+    return read(w.rock, u, v) * (1 - 0.85 * smooth(25, 110, read(w.signed, u, v)));
   }
   /** The ground's height over the mean sea [m]. fine: the land asked of the game itself, not of the window's cells. */
   height(x: number, z: number, fine = false): number {
@@ -316,11 +366,16 @@ export class Coast {
     const land = fine && d < 6 && inside > 0 ? this.source.land(...toGeodetic(this.anchor, x, z)) : read(w.land, u, v);
     if (d <= -CELL) return Math.max(land, 0.05);
     const off = Math.max(d, 0),
-      e = Math.min(read(w.edge, u, v), STRAND_MOST),
-      s = read(w.steep, u, v);
-    // the strand: the land's edge runs down to the water within a few times its height
-    const carried = e * Math.exp(-off / (6 * e + 2));
-    let bed = -bedDepth(off, s) + carried;
+      s = read(w.steep, u, v),
+      e = Math.min(read(w.edge, u, v), STRAND_MOST - 1.6 * rocky(s));
+    // the strand: the land's edge runs down to the water within a few times its height — a rock's falls into it
+    const k0 = rocky(s),
+      carried = e * Math.exp(-off / ((6 - 5.4 * k0) * e + 2 - 1.2 * k0)),
+      depth = bedDepth(off, s);
+    let bed = -depth + carried;
+    // boulders and ledges at a rock's foot, under the water
+    const r = this.rock(x, z);
+    if (r > 0.02) bed += r * Math.min(0.4 * depth, 1.5) * ledges(x, z);
     // the bathymetry offshore, on its own cells of 32 m; never shallower than a metre there
     const gi = Math.min(Math.max(u / 8 - 0.5, 0), SIDE / 8 - 1.001),
       gj = Math.min(Math.max(v / 8 - 0.5, 0), SIDE / 8 - 1.001);
@@ -328,12 +383,29 @@ export class Coast {
     const k = smooth(150, 700, off) * far.sure;
     // (the world's bathymetry, 150 m a sample, runs a coast's zeros far out to sea — 1.5 m of water 200 m off the Almanarre, 2.9 at 550,
     // where the swell would die on it: no shallower than two thirds of what a shore of sand makes)
-    if (k > 0) bed += (-Math.max(far.depth, (2 / 3) * 0.13 * off ** (2 / 3), 1.5) - bed) * k;
+    if (k > 0) bed += (-Math.max(far.depth, (2 / 3) * (0.13 + 1.02 * k0) * off ** (2 / 3), 1.5) - bed) * k;
     if (d >= 0) return bed;
     // within a cell of the shore, on its land side: from the one into the other
     const t = smooth(-CELL, 0, d);
     return Math.max(land, 0.05) * (1 - t) + bed * t;
   }
+}
+/** The highest within so many cells, each way. */
+function highest(a: Float32Array, n: number, r: number): Float32Array {
+  let from = a;
+  for (let pass = 0; pass < 2; pass++) {
+    const to = new Float32Array(n * n),
+      step = pass ? n : 1;
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        let most = -1e9;
+        const c = pass ? i * n + j : j * n + i;
+        for (let q = Math.max(-r, -i); q <= Math.min(r, n - 1 - i); q++) most = Math.max(most, from[c + q * step]!);
+        to[c] = most;
+      }
+    from = to;
+  }
+  return from;
 }
 function* even(a: Float32Array, mask: Uint8Array, n: number, r: number): Generator<void> {
   const b = new Float32Array(a.length);

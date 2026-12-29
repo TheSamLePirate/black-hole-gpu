@@ -7,7 +7,7 @@ import { App, E2E, stopServer } from "./lib/app";
 // Duration: ~2 min. NEAR_VIEWS=edge,under: some of them; NEAR_COST=0: no timings; NEAR_JS: a file of page code run at each view,
 // its answer printed.
 afterAll(stopServer);
-const OUT = process.env.NEAR_OUT ?? "remote-results/near-sea";
+const OUT = process.env.NEAR_OUT ?? `remote-results/near-sea${process.env.NEAR_SPOT ? `-${process.env.NEAR_SPOT}` : ""}`;
 /** metres off the shore, height over the sea [m], the heading's turn from the open sea [°], pitch [°] */
 const VIEWS: Record<string, [number, number, number, number]> = {
   edge: [-3, 2.8, 22, -9],
@@ -20,8 +20,27 @@ const VIEWS: Record<string, [number, number, number, number]> = {
   // (a helicopter in the hover, seen from outside: its rotor's wash on the water)
   hover: [60, 9, 90, 0],
 };
-/** the beach: a place on it, the open sea's heading there [°] */
-const BEACH = { lat: 43.0669, lon: 6.1296, sea: 268 };
+// Among rocks (the calanques of Marseille, Sam, 29 Dec 2026): from the water, facing the cliff's foot (a turn near 180: to the land).
+const ROCKS: typeof VIEWS = {
+  foot: [28, 3.2, 150, -4],
+  along: [10, 2.6, 82, -8],
+  swell: [70, 9, 168, -9],
+  above: [75, 48, 170, -30],
+  under: [16, -2.6, 140, 2],
+  wide: [190, 62, 178, -15],
+};
+/** The shores: a place on the land, the open sea's heading there [°], where the swell goes [rad], the views. NEAR_SPOT, the Almanarre's beach by default. */
+const SPOTS: Record<string, { lat: number; lon: number; sea: number; to: number; views: typeof VIEWS }> = {
+  almanarre: { lat: 43.0669, lon: 6.1296, sea: 268, to: 1.2, views: VIEWS },
+  sugiton: { lat: 43.2112, lon: 5.4578, sea: 175, to: 0.15, views: ROCKS },
+  cavaliere: { lat: 43.1525, lon: 6.4291, sea: 165, to: 0, views: VIEWS },
+  // (the cape itself, Le Lavandou: the IGN's place for its name)
+  capnegre: { lat: 43.14226, lon: 6.43898, sea: 180, to: 0.1, views: ROCKS },
+  envau: { lat: 43.2042, lon: 5.4982, sea: 190, to: 0.15, views: ROCKS },
+  morgiou: { lat: 43.2035, lon: 5.4545, sea: 200, to: 0.25, views: ROCKS },
+};
+const SPOT = process.env.NEAR_SPOT ?? "almanarre";
+const BEACH = SPOTS[SPOT]!;
 interface Stats {
   state: string;
   share: number;
@@ -35,7 +54,7 @@ test.skipIf(!E2E)(
     try {
       await app.js(`(() => { Object.assign(__bh.settings, { traffic: false, autosave: false, weather: "fair", earthClouds: 0.25 });
         __bh.game.setDate("2026-07-10T15:30:00Z");
-        __bh.renderer.seaOverride = { wind: { hs: 0.4, tp: 3.5, to: 0.785 }, swell: { hs: 1.6, tp: 10, to: 1.2 }, source: "marine" };
+        __bh.renderer.seaOverride = { wind: { hs: 0.4, tp: 3.5, to: 0.785 }, swell: { hs: 1.6, tp: 10, to: ${BEACH.to} }, source: "marine" };
         document.body.classList.add("hide-ui"); return 1; })()`);
       const at = async (lat: number, lon: number, altM: number, heading: number, pitch: number) => {
         const why = await app.js(`__bh.viewAt(${lat}, ${lon}, { altM: ${altM}, heading: ${heading}, pitch: ${pitch}, fov: 55 }) ?? null`);
@@ -61,6 +80,8 @@ test.skipIf(!E2E)(
       const walk = async (off: number, turn: number) => {
         const from = await offShore(-6),
           to = await offShore(off);
+        // (the near sea just switched on again by the timings: its coast is what he may stand on)
+        await app.waitFor("__bh.touch(), __bh.renderer.nearSea.near", 20_000);
         const why = await app.js(`__bh.camera.character.start("earth", ${from[0]}, ${from[1]}) ?? null`);
         if (why) throw new Error(`walk: ${why}`);
         const r = await app.js<{ off: number; bed: number; state: string; at: number; stopped: string | null }>(`(async () => {
@@ -111,11 +132,13 @@ test.skipIf(!E2E)(
       const wanted = process.env.NEAR_VIEWS?.split(",");
       let first = true,
         geoid = 0;
-      for (const [name, v] of Object.entries(VIEWS)) {
+      for (const [name, v] of Object.entries(BEACH.views)) {
         if (wanted && !wanted.includes(name)) continue;
         // (viewAt's height is over the ellipsoid: the sea's own there is asked of the game once the camera is there)
         if (first) {
-          await at(BEACH.lat, BEACH.lon - 0.0006, 60, BEACH.sea, -10);
+          // (from some 500 m out at sea: over a cliff the camera is held above the ground)
+          const way = (BEACH.sea * Math.PI) / 180;
+          await at(BEACH.lat + (500 * Math.cos(way)) / 111_100, BEACH.lon + (500 * Math.sin(way)) / 81_000, 160, BEACH.sea + 180, -10);
           await app
             .dataSettled(`near sea ${name}`, { maxMs: 90_000 })
             .catch((e) => console.log(`(not settled: ${String(e).slice(0, 200)})`));
@@ -123,10 +146,10 @@ test.skipIf(!E2E)(
             "(async () => { for (let i = 0; i < 6; i++) { __bh.touch(); await new Promise((r) => requestAnimationFrame(r)); } return __bh.renderer.seaSurf?.hc ?? NaN; })()",
           );
           expect(Number.isFinite(hc)).toBe(true);
-          geoid = 60 - hc;
+          geoid = 160 - hc;
           first = false;
         }
-        if (name === "foot") await walk(v[0], v[2]);
+        if (SPOT === "almanarre" && name === "foot") await walk(v[0], v[2]);
         else if (name === "hover") await hover(v);
         else await place(v);
         const t0 = Date.now();

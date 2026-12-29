@@ -136,6 +136,8 @@ export class NearSeaLayer {
   private beach: { out: GPUBuffer; back: GPUBuffer; busy: boolean; at: number };
   /** the beach's sand [albedo], from the game's own; null: none seen yet */
   sand: Vec3 | null = null;
+  /** the shore's rock, as the sand */
+  stone: Vec3 | null = null;
   private U = new Float32Array(FLOATS);
   private uni: GPUBuffer;
   private samp: GPUSampler;
@@ -155,15 +157,15 @@ export class NearSeaLayer {
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
     });
     this.beach = {
-      out: device.createBuffer({ label: "near sea beach", size: 32, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC }),
-      back: device.createBuffer({ label: "near sea beach back", size: 32, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }),
+      out: device.createBuffer({ label: "near sea beach", size: 48, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC }),
+      back: device.createBuffer({ label: "near sea beach back", size: 48, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }),
       busy: false,
       at: -1e9,
     };
     this.shore = device.createTexture({
       label: "near sea shore",
       size: [SIDE, SIDE],
-      format: "r32float",
+      format: "rg32float",
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
   }
@@ -177,13 +179,15 @@ export class NearSeaLayer {
     void b.back
       .mapAsync(GPUMapMode.READ)
       .then(() => {
-        const [r, g, bl, share, ...E] = new Float32Array(b.back.getMappedRange().slice(0));
+        const f = new Float32Array(b.back.getMappedRange().slice(0)),
+          of = (k: number) => [f[k]!, f[k + 1]!, f[k + 2]!] as Vec3;
         b.back.unmap();
-        if (share! < 0.004 || sun[1] < 0.06) return;
-        const seen = beachAlbedo([r!, g!, bl!], E as unknown as Vec3, sun[1], sunlight),
-          had = this.sand;
-        this.sand = had ? (had.map((c, i) => c + (seen[i]! - c) * 0.35) as Vec3) : seen;
-        this.sea?.water.sand(this.sand);
+        if (sun[1] < 0.06) return;
+        const nearer = (had: Vec3 | null, seen: Vec3) => (had ? (had.map((c, i) => c + (seen[i]! - c) * 0.35) as Vec3) : seen);
+        if (f[3]! >= 0.004) this.sand = nearer(this.sand, beachAlbedo(of(0), of(4), sun[1], sunlight));
+        // (a rock's faces stand every way: half the Sun it would have level)
+        if (f[11]! >= 0.004) this.stone = nearer(this.stone, beachAlbedo(of(8), of(4), 0.5, sunlight));
+        this.sea?.water.sand(this.sand, this.stone);
       })
       .catch(() => {})
       .finally(() => (b.busy = false));
@@ -372,6 +376,7 @@ export class NearSeaLayer {
     this.module ??= import(/* @vite-ignore */ moduleUrl()) as Promise<NearModule>;
     const ground = {
       height: (x: number, z: number) => coast.height(x, z, true),
+      rock: (x: number, z: number) => coast.rock(x, z),
       read: async (
         { origin, cell, width, height }: { origin: [number, number]; cell: number; width: number; height: number },
         work?: { turn(): Promise<void> },
@@ -396,7 +401,7 @@ export class NearSeaLayer {
           this.skyAt = -1e9;
           // (the relief came in finer while the water was being made: made over both, its waves break where the shore no longer is)
           if (this.reads !== read) water.groundChanged();
-          if (this.sand) water.sand(this.sand);
+          water.sand(this.sand, this.stone);
           // (freed once the frames that read it are done)
           if (old) setTimeout(() => old.water.dispose(), 500);
           this.failed = 0;
@@ -475,7 +480,9 @@ export class NearSeaLayer {
     );
     if (this.coastNew) {
       this.coastNew = false;
-      d.queue.writeTexture({ texture: this.shore }, s.coast.signed as Float32Array<ArrayBuffer>, { bytesPerRow: SIDE * 4 }, [SIDE, SIDE]);
+      const two = new Float32Array(2 * SIDE * SIDE);
+      for (let c = 0; c < SIDE * SIDE; c++) (two[2 * c] = s.coast.signed[c]!), (two[2 * c + 1] = s.coast.rocks[c]!);
+      d.queue.writeTexture({ texture: this.shore }, two, { bytesPerRow: SIDE * 8 }, [SIDE, SIDE]);
     }
     d.queue.writeBuffer(this.uni, 0, this.U);
     const group = (pipe: GPUComputePipeline, entries: [number, GPUBindingResource][]) =>
@@ -537,7 +544,7 @@ export class NearSeaLayer {
         1,
         1,
       );
-      enc.copyBufferToBuffer(this.beach.out, 0, this.beach.back, 0, 32);
+      enc.copyBufferToBuffer(this.beach.out, 0, this.beach.back, 0, 48);
     }
     split();
     if (look) this.readBeach(v.sun, v.sunlight.map((c) => c / light) as Vec3);
