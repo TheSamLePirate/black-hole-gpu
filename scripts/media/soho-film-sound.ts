@@ -56,7 +56,7 @@ export const SCORE: Cue[] = [
   { theme: "new-worlds", from: "tempete-vigie", to: "tempete-aurore-sol", db: -10, at: 20, in: 4, fadeIn: 4, fadeOut: 4 },
   { theme: "deep-space", from: "cometes-mcnaught", to: "cometes-amateurs", db: -11, at: 30, fadeIn: 3, fadeOut: 3 },
   { theme: "event-horizon", from: "trente-cycle", to: "trente-tout", db: -9, at: 36, fadeIn: 3, fadeOut: 4 },
-  { theme: "orbit-drift", from: "epilogue-visite", to: "epilogue-fin", db: -8, at: 14, out: -21, fadeIn: 3, fadeOut: 20 },
+  { theme: "orbit-drift", from: "epilogue-visite", to: "epilogue-regarde", db: -8, at: 14, out: -21, fadeIn: 3, fadeOut: 20 },
 ];
 
 const wavOf = (L: Float32Array, R: Float32Array) => {

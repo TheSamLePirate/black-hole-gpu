@@ -143,8 +143,8 @@ const PARTS: Part[] = [
   },
   {
     id: "fin",
-    of: "epilogue-fin",
-    from: -17.5,
+    of: "epilogue-regarde",
+    from: -18.5,
     d: 17,
     say: [
       [1.4, "On l'avait construite pour deux ans."],
