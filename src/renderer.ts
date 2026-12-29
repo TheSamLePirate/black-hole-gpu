@@ -138,6 +138,7 @@ import traceWGSL from "./shaders/trace.wgsl" with { type: "text" };
 import seafftWGSL from "./shaders/seafft.wgsl" with { type: "text" };
 import { FOAM_SIZES, type FoamFrame, SEA_TEXTURE_LIMIT, SeaFft } from "./sea/fft-gpu";
 import type { NearSeaQuality } from "./sea/near/frame";
+import { LAND_M } from "./sea/near-coast";
 import { coastWater, inMediterranean, NearSeaLayer, type NearSeaView } from "./sea/near-sea";
 import { SEA_GRID, SEA_LEAF, SEA_MAX_NODES, SEA_RANGE, seaNodes } from "./sea/surface-nodes";
 import {
@@ -14407,7 +14408,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       this.nearSea = new NearSeaLayer(this.device, {
         land: (lat, lon) => {
           const c = Math.cos(lat);
-          return this.earthGroundOf!([c * Math.cos(lon), c * Math.sin(lon), Math.sin(lat)], 2) - geoidN(lat, lon);
+          const h = this.earthGroundOf!([c * Math.cos(lon), c * Math.sin(lon), Math.sin(lat)], 2) - geoidN(lat, lon);
+          // (as low as the sea and the map has it dry — a polder, a quay awash —: land)
+          return h <= LAND_M && this.earthTiles.dryAt(lat, lon) ? LAND_M + 0.05 : h;
         },
         // (the surveys' — shore-relief.ts —; their grid's land over the sea, 100 to 450 m a cell, tells nothing)
         depth: (lat, lon) => {

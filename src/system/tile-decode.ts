@@ -7,7 +7,7 @@ import type { OrthoFit } from "./national";
 import { roadLightByte, roadMask, spreadLights, tileMetresPerPixel } from "./night-roads";
 import { bridgeMask, hasWaterways, waterMask } from "./water-mask";
 import { clearOverBridges, clearOverWater, flattenUnderWater } from "./water-flatten";
-import { DEPTH_Z, type ShoreChart, shapeShore, shoreChart } from "./shore-relief";
+import { DEPTH_Z, dryMask, markDry, type ShoreChart, shapeShore, shoreChart } from "./shore-relief";
 import { cellFootBoxesKept, cellLevelRoadsKept, levelTileMarked } from "./street-level";
 import { type DelightIn, type DelightStats, delightTile } from "./ortho-delight";
 
@@ -251,7 +251,8 @@ export type DecodeReply = {
   delight?: DelightStats;
   /** (op "level") the pixels moved */
   moved?: number;
-  /** (op "shore", "flatten") the tile has some sea: its depths are worth asking */
+  /** (op "shore", "flatten") where the tile is dry (shore-relief.ts dryMask); whether it has some sea: its depths are worth asking */
+  dry?: Uint8Array;
   sea?: boolean;
   error?: string;
 };
@@ -273,7 +274,7 @@ function chartOf(name: string, mvt: ArrayBuffer) {
   }
   return c;
 }
-/** A relief tile's ground brought to its coast, in place; whether it has some sea. */
+/** A relief tile's ground brought to its coast, in place; where it is dry, and whether it has some sea. */
 function toShore(q: {
   heights: Float32Array;
   mvt: ArrayBuffer;
@@ -281,22 +282,34 @@ function toShore(q: {
   y: number;
   sub: { k: number; x: number; y: number };
   shore: ShoreIn;
-}) {
+}): { dry: Uint8Array; sea: boolean } {
   const chart = chartOf(q.shore.mvt, q.mvt);
-  if (!chart) return false;
   const mpp = tileMetresPerPixel(q.z, q.y);
-  const sea = waterMask(q.mvt, mpp, q.sub, false, true);
-  if (!sea) return false;
+  const sea = chart && waterMask(q.mvt, mpp, q.sub, false, true);
+  // (no sea in the whole vector tile: none here, however low — the polders behind the coast)
+  if (!sea) {
+    const dry = new Uint8Array((TILE * TILE) / 8).fill(255);
+    markDry(q.heights, dry);
+    return { dry, sea: false };
+  }
   const k = Math.max(q.z - DEPTH_Z, 0),
     n = 1 << k;
   shapeShore(q.heights.subarray(0, TILE * TILE), sea, chart, q.sub, mpp, q.shore.depth, { k, x: q.shore.x % n, y: q.y % n });
-  return sea.some((v) => v >= 0.5);
+  const dry = dryMask(sea, chart, q.sub, mpp);
+  markDry(q.heights, dry);
+  return { dry, sea: sea.some((v) => v >= 0.5) };
 }
 
 /** The request's work, wherever it runs: the arrays it gives (to be handed over, not copied) */
-export async function decodeTile(
-  q: DecodeRequest,
-): Promise<{ heights?: Float32Array; words?: Uint32Array; water?: Uint8Array; delight?: DelightStats; moved?: number; sea?: boolean }> {
+export async function decodeTile(q: DecodeRequest): Promise<{
+  heights?: Float32Array;
+  words?: Uint32Array;
+  water?: Uint8Array;
+  delight?: DelightStats;
+  moved?: number;
+  dry?: Uint8Array;
+  sea?: boolean;
+}> {
   if (q.op === "terrarium") return { heights: terrariumHeights(await pixels(q.blob)) };
   if (q.op === "level") {
     const roads = q.streets.flatMap(cellLevelRoadsKept);
@@ -304,7 +317,7 @@ export async function decodeTile(
     const moved = levelTileMarked(q.heights, TILE, q.z, q.x, q.y, roads, boxes);
     return { heights: q.heights, moved };
   }
-  if (q.op === "shore") return { sea: toShore(q), heights: q.heights };
+  if (q.op === "shore") return { ...toShore(q), heights: q.heights };
   if (q.op === "flatten") {
     const cover = waterMask(q.mvt, tileMetresPerPixel(q.z, q.y), q.sub, false, false, await hydroOf(q));
     const T2 = 256 * 256;
@@ -316,8 +329,7 @@ export async function decodeTile(
       if (decks) clearOverBridges(q.heights.subarray(T2, 2 * T2), decks);
     }
     // (25 Nov 2026: the ground in the sea where the survey held the water's surface just over it; 29 Dec: the whole shore)
-    const sea = q.level !== false && !!q.shore && toShore({ ...q, shore: q.shore });
-    return { heights: q.heights, sea };
+    return { ...(q.level !== false && q.shore ? toShore({ ...q, shore: q.shore }) : {}), heights: q.heights };
   }
   if (q.op === "terrarium512") {
     // (read whole at its size, no scaling: an interpolated Terrarium byte is a wrong height)

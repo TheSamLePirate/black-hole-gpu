@@ -9,12 +9,15 @@ import {
   DEPTH_SIDE,
   depthGrid,
   depthUrls,
+  dryMask,
   floatTiff,
   landOver,
+  markDry,
   SEA_NOISE_M,
   shapeShore,
   shoreChart,
 } from "../src/system/shore-relief";
+import { decodeTile } from "../src/system/tile-decode";
 import { waterMask } from "../src/system/water-mask";
 
 // The coast's own line and depths given to the relief (shore-relief.ts — PLAN-MER-PROCHE-AAA MP8). A pass teaches that a radar's walls over
@@ -151,6 +154,41 @@ test("the same bed on both sides of two tiles' edge", () => {
   const b = new Float32Array(T * T).fill(24);
   shapeShore(b, waterMask(COAST, MPP / 2, sub, false, true)!, shoreChart(COAST)!, sub, MPP / 2, v, sub);
   for (const x of [10, 100, 200, 240]) expect(Math.abs(a[at(x, 255)]! - b[at(x, 0)]!)).toBeLessThan(0.1);
+});
+
+test("dry is what the map has dry, whatever its height: a polder is, a lake and the sea are not", () => {
+  const dry = dryMask(waterMask(COAST, MPP, WHOLE, false, true)!, shoreChart(COAST)!, WHOLE, MPP);
+  const is = (x: number, y = 128) => ((dry[at(x, y) >> 3]! >> (at(x, y) & 7)) & 1) === 1;
+  // (by the water its own height tells: 10 m a texel, the shore at 128)
+  expect([is(20), is(126), is(129), is(133), is(200), is(212, 212)]).toEqual([false, false, false, true, true, false]);
+  // (written in the heights, the survey's mark kept, none moved by a hair)
+  const h = new Float32Array(T * T).fill(-2.5);
+  markFine(h, true);
+  markDry(h, dry);
+  const bits = new Uint32Array(h.buffer);
+  expect([bits[at(200)]! & 3, bits[at(20)]! & 3]).toEqual([3, 1]);
+  expect(h[at(200)]!).toBeCloseTo(-2.5, 5);
+});
+
+test("the decode worker's step: a coast's tile, and one inland whose fields lie under the sea's level", async () => {
+  const ask = (mvt: Uint8Array, name: string) =>
+    decodeTile({
+      id: 0,
+      op: "shore",
+      heights: new Float32Array(T * T).fill(-2.5),
+      mvt: mvt.slice().buffer as ArrayBuffer,
+      z: 13,
+      y: 2700,
+      sub: WHOLE,
+      shore: { mvt: name, x: 4000, depth: null },
+    });
+  const coast = await ask(COAST, "a"),
+    inland = await ask(tile({ water: [{ props: { class: "lake" }, box: [0, 0, 64, 64] }] }), "b");
+  expect([coast.sea, inland.sea]).toEqual([true, false]);
+  const bit = (h: Float32Array, c: number) => (new Uint32Array(h.buffer)[c]! >> 1) & 1;
+  expect([bit(coast.heights!, at(20)), bit(coast.heights!, at(200)), bit(inland.heights!, at(20))]).toEqual([0, 1, 1]);
+  expect(inland.heights![at(20)]!).toBeCloseTo(-2.5, 5);
+  expect(inland.dry!.every((b) => b === 255)).toBe(true);
 });
 
 test("no sea, no chart; the rules' own bounds", () => {

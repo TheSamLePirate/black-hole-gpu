@@ -241,12 +241,13 @@ function swGateCheck() {
 export const IGN_LIDAR = "IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G";
 /** A height's source, in its float's last bit (the tracer's tiles the same: trace.wgsl tileFine): 1 a survey's (the IGN's —
  *  its resolution its texel's), 0 the global data's (Terrarium: SRTM's 25–30 m under its texel — whose k/256 values never
- *  set that bit). The mark moves a height by one ulp: a tenth of a millimetre at 1 000 m. */
+ *  set that bit). The mark moves a height by one ulp: a tenth of a millimetre at 1 000 m. The bit before it: the map has the place dry
+ *  (shore-relief.ts markDry, set last; trace.wgsl tileDry) — 0 here: not known. */
 const BITS = new Float32Array(1),
   BITS_U = new Uint32Array(BITS.buffer);
 export function markFine(h: Float32Array, fine: boolean) {
   const u = new Uint32Array(h.buffer, h.byteOffset, h.length);
-  for (let i = 0; i < u.length; i++) u[i] = fine ? u[i]! | 1 : u[i]! & ~1;
+  for (let i = 0; i < u.length; i++) u[i] = (u[i]! & ~3) | (fine ? 1 : 0);
 }
 export const isFine = (h: number) => ((BITS[0] = h), (BITS_U[0]! & 1) === 1);
 /** a survey in, held for its neighbours' (EarthTiles.holdForGroup): `over` the heights it takes the place of */
@@ -595,6 +596,7 @@ async function decodeOff(
   water?: Uint8Array;
   delight?: DelightStats;
   moved?: number;
+  dry?: Uint8Array;
   sea?: boolean;
   ms?: number;
 }> {
@@ -3187,6 +3189,27 @@ export class EarthTiles {
     for (const one of todo) if (gen === this.gen && shallow.has(one[4])) await this.deepen(...one);
   }
   private readonly tellDepths = (place: string) => void this.depthsIn(place);
+  /** Whether the map has a place dry (radians), whatever its height — a polder, a quay awash —; null: not known. */
+  dryAt(lat: number, lon: number): boolean | null {
+    const u = (((lon / TAU + 0.5) % 1) + 1) % 1,
+      sin = Math.sin(lat);
+    for (let k = this.levels.length - 1; k >= 0; k--) {
+      const L = this.levels[k]!;
+      if (L.z < SHORE_Z0) break;
+      const fy = mercY(sin, L.n),
+        fx = u * L.n,
+        x = Math.floor(fx),
+        y = Math.floor(fy);
+      const s = this.slotOf(L, x, y);
+      const h = L.key[s] === this.keyOf(L, x, y) ? L.data[s] : null;
+      if (!h) continue;
+      const dry = dryOf.get(h);
+      if (!dry) return null;
+      const c = Math.floor((fy - y) * TILE) * TILE + Math.floor((fx - x) * TILE);
+      return ((dry[c >> 3]! >> (c & 7)) & 1) === 1;
+    }
+    return null;
+  }
   /** The sea's measured depth at a place (radians) [m under the sea: under 0 the grid's land]; null: none in there. */
   measuredDepth(lat: number, lon: number): number | null {
     const n = 2 ** DEPTH_Z,
@@ -3469,7 +3492,7 @@ export class EarthTiles {
       for (let i = 0; i < hb.length; i++) {
         if (over && over[i]! > 0 && !cut?.[i]) {
           BITS[0] = h[i]! + over[i]!;
-          texels[per * i] = (BITS_U[0]! & ~1) | (hb[i]! & 1);
+          texels[per * i] = (BITS_U[0]! & ~3) | (hb[i]! & 3);
         } else texels[per * i] = hb[i]!;
         if (per === 2) texels[2 * i + 1] = col ? col[i]! : 0;
       }
@@ -4604,6 +4627,8 @@ export const FLATTEN_Z0 = 13;
 /** the depths, the last tiles' kept, a few asked at once: public services, about a second each */
 const depthAsked = new Map<string, Promise<Float32Array | null>>();
 const depthIn = new Map<string, Float32Array>();
+/** whether some measured depths are in (their credit) */
+export const depthsRead = () => depthIn.size > 0;
 let depthActive = 0;
 const depthQueue: (() => void)[] = [];
 /** the depths' tile over a relief's */
@@ -4655,9 +4680,12 @@ function seaDepths(key: string): Promise<Float32Array | null> {
 const onDepths = new Set<(key: string) => void>();
 /** the heights brought to their coast without their depths: the depths' tile they lack */
 const shallow = new WeakMap<Float32Array, string>();
-function coasted(h: Float32Array, z: number, x: number, y: number, deep: boolean) {
+/** where the heights brought to their coast are dry (shore-relief.ts dryMask) */
+const dryOf = new WeakMap<Float32Array, Uint8Array>();
+function coasted(h: Float32Array, z: number, x: number, y: number, deep: boolean, r: { dry?: Uint8Array; sea?: boolean }) {
+  if (r.dry) dryOf.set(h, r.dry);
   shallow.delete(h);
-  if (deep) return;
+  if (deep || !r.sea) return;
   const place = depthPlace(z, x, y);
   shallow.set(h, place);
   void seaDepths(place);
@@ -4678,10 +4706,10 @@ async function toCoast(z: number, x: number, y: number, h: Float32Array, signal:
     if (!mvt || signal.aborted) return false;
     const shore = shoreIn(z, x, y);
     const r = await decodeOff({ op: "shore", heights: h.slice(0, TILE * TILE), mvt, z, y, sub, shore });
-    if (!r.sea || !r.heights) return false;
+    if (!r.heights) return false;
     h.set(r.heights, 0);
-    coasted(h, z, x, y, !!shore.depth);
-    return true;
+    coasted(h, z, x, y, !!shore.depth, r);
+    return !!r.sea;
   } catch {
     return false;
   }
@@ -4714,7 +4742,7 @@ async function flattenInland(
     if (!mvt || signal.aborted) return h;
     const shore = level ? shoreIn(z, x, y) : undefined;
     const r = await decodeOff({ op: "flatten", heights: h.slice(), mvt, z, y, sub, level, hydroX: ign ? x : undefined, shore });
-    if (r.sea) coasted(h, z, x, y, !!shore?.depth);
+    coasted(h, z, x, y, !!shore?.depth, r);
     if (r.heights && r.heights.length === h.length) h.set(r.heights, 0);
   } catch {
     /* the heights as they came */

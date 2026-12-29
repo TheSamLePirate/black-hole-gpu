@@ -60,14 +60,15 @@ fn sceneIn(@builtin(global_invocation_id) g: vec3u) {
   // not read at the same point of the pixel, and a far beach was hatched)
   let own = min(marks[i].y, select(marks[i].y, marks[min(i + W, arrayLength(&marks) - 1u)].y, d > 60.0));
   let bare = depthIn[i] >= own * 0.999;
-  let sea = marked && abs(y) < 4.0 && bare;
+  // (a lake's, a river's behind the shore: the game's)
+  let s = toShore(vec2f(N.right.w, N.ahead.w) + d * w.xz);
+  let sea = marked && abs(y) < 4.0 && bare && (s.x > STRAND.x || d > 900.0);
   // (from under the water the game's flat sea is a lid: whatever lies at its level gives way too)
   // (and all the game drew of the Earth itself, whose ground ends at the sea's level: only what was drawn over it stays, a hull, a diver)
   let lid = N.fade.w > 0.5 && (y > -0.6 || bare);
   // (the game's ground beyond the shore, flat at the sea's level: the bed lies under it; from STRAND on land to the water the two sands
   // pass into one another — sceneOutMain)
   // (a rock's: the game's own, down to the water; only its flat sheet at the sea's level gives way)
-  let s = toShore(vec2f(N.right.w, N.ahead.w) + d * w.xz);
   let strand = d < 900.0 && y < mix(3.0, 0.25, s.y) && bare && s.x > mix(STRAND.x, -2.0, s.y);
   let far = select(d, -1.0, sea || lid || strand || !(d > 0.0) || d > 2.0e5);
   let c = textureLoad(img, vec2i(g.xy), 0).rgb / N.size.w;

@@ -410,8 +410,10 @@ export class Coast {
     const far = coarse(w.offshore, w.sure, gi, gj);
     // (measured: EMODnet's 115 m, NOAA's 60 to 450 — nothing of the first tens of metres, right from there: cap Nègre 16 m at 100,
     // Cavalière 9 at 200 and 20 at 300, Bora Bora's lagoon a metre or two for a kilometre)
-    const k = smooth(30, 200, off) * far.sure;
-    if (k > 0) bed += (-Math.max(far.depth, 0.8) - bed) * k;
+    // (shallower than a shore of this kind makes: at once — a lagoon under a mountain is no cape's foot)
+    const measured = Math.max(far.depth, 0.8);
+    const k = (measured < depth ? smooth(0, 40, off) : smooth(30, 200, off)) * far.sure;
+    if (k > 0) bed += (-measured - bed) * k;
     if (d >= 0) return bed;
     // within a cell of the shore, on its land side: from the one into the other
     const t = smooth(-CELL, 0, d);

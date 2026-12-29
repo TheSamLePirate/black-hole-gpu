@@ -5,14 +5,16 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 ## Relevés en faisant la mer de près (29 décembre 2026, branche `feat/mer-aaa`, M1 Max)
 
-### Copacabana, Reynisfjara : le relief mondial dresse des murs sur la mer
+### ~~Copacabana, Reynisfjara : le relief mondial dresse des murs sur la mer~~ réglé sur `feat/mer-aaa` (`shore-relief.ts`, 29 déc.)
+
+- **Cause trouvée** : les tuiles Terrarium elles-mêmes, +20 à +27 m de terre au large ; pas leur raccord. Le trait de côte d'OpenStreetMap les corrige.
 
 - **Où** : `WORLD_BEFORE=1 WORLD_SPOTS=copacabana,reynisfjara bun run e2e near-sea-world` ([Copacabana](progress/mer-proche/monde-copacabana-above-before.jpg),
   [Reynisfjara](progress/mer-proche/monde-reynisfjara-above-before.jpg)). **Vu** : la mer en plateau d'une trentaine de mètres, à parois verticales, le long de la plage ; un canal
   entre deux murs en Islande. **Preuve** : vu mer proche allumée **et éteinte** : le défaut n'est pas le sien. **Cause** : non cherchée ; à regarder d'abord : les tuiles
   mondiales sur la mer et leur raccord (`src/system/tile-seams.ts`, entré le 29 décembre). Tant qu'il est là, aucune mer n'y est juste.
 
-### Hors des relevés nationaux, le rivage est lu trop grossièrement
+### ~~Hors des relevés nationaux, le rivage est lu trop grossièrement~~ réglé sur `feat/mer-aaa` (OpenStreetMap, 29 déc.)
 
 - **Vu** : Bora Bora (sable et lagon du jeu en travers de l'eau), Nazaré (liserés clairs au pied des rochers). **Piste** : le trait de côte d'OpenStreetMap ou de
   WorldCover comme vérité terre / mer, au lieu de « plus haut que 0,6 m ».
@@ -22,10 +24,26 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Où** : `NEAR_SPOT=envau NEAR_VIEWS=above bun run e2e near-sea`. **Vu** : un haut-fond sableux battu par la houle, bordé d'une arête droite côté large.
 - **Preuve** : une vue. **Cause** : non cherchée ; supposée : la côte la plus proche change d'une cellule à l'autre (roche, sable) dans `near-coast.ts`.
 
-### Les fonds près des côtes sont devinés
+### ~~Les fonds près des côtes sont devinés~~ réglé sur `feat/mer-aaa` (EMODnet, NOAA, 29 déc.)
 
 - **Mesuré** (EMODnet, `depth_sample`) : 15,6 m d'eau à 200 m de la plage de Cavalière ; notre profil de sable en met 4 à 5. Notre bathymétrie mondiale donne
   1,5 à 3,8 m jusqu'à 900 m de l'Almanarre. **Piste** : EMODnet ou Litto3D (SHOM), préparés hors du jeu.
+
+### Polders : les champs sous le niveau de la mer sont inondés par l'eau du jeu
+
+- **Où** : `WORLD_SPOTS=texel bun run e2e near-sea-world`, 53,04° N 4,86° E ([capture](progress/mer-proche/monde-texel-above.jpg)). **Vu** : de l'eau plate entre les maisons, jusqu'à l'horizon.
+- **Preuve** : le shader la dit eau calme (peint une fois), la carte et `earthTiles.dryAt` la disent sèche ; présent hors de la mer proche. **Cause** : non trouvée ; la
+  règle « sec sur la carte » écarte la mer et les lacs, pas ce que `sceneryWaterAt` ou `tileWaterAt` rendent là. À regarder d'abord : les fossés, très serrés.
+
+### Derrière les plages du monde, le sol porte encore les toits du front de mer
+
+- **Vu** : Copacabana, des collines de 10 à 20 m sous les immeubles ([capture](progress/mer-proche/monde-copacabana-above.jpg)). **Cause** (lue) : le radar mesure les toits.
+  La correction s'arrête à 80 m derrière la plage. **Piste** : un relief sans bâtiments (licence à vérifier).
+
+### EMODnet répond lentement et parfois pas
+
+- **Mesuré** (29 déc., quinze lectures) : 0,3 à 12 s la tuile, des erreurs 502 passagères. Le jeu ne l'attend pas, les fonds arrivent après. **Piste** : préparer nos propres
+  tuiles de fonds et les servir (Litto3D en France).
 
 ### Des rochers bas de moins de 4 m manquent ou s'arrondissent
 

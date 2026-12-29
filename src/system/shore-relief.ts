@@ -253,6 +253,29 @@ const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+/** so near the sea the ground's own height says where it ends [m]: the map's line and a survey's differ by some metres at a rock's foot */
+const SHORE_OWN_M = 30;
+/** Where a tile is dry — neither the sea nor a lake, some way from it, whatever its height: a polder —, a bit a texel. */
+export function dryMask(sea: Float32Array, chart: ShoreChart, sub: { k: number; x: number; y: number }, mpp: number): Uint8Array {
+  const out = new Uint8Array((TILE * TILE) / 8),
+    scale = SIDE / TILE / 2 ** sub.k,
+    away = (SHORE_OWN_M * ONE * scale) / mpp;
+  for (let j = 0, c = 0; j < TILE; j++) {
+    const v = Math.floor((j + 0.5) * scale + sub.y * SIDE * 2 ** -sub.k + EDGE) * N;
+    for (let i = 0; i < TILE; i++, c++) {
+      const cell = v + Math.floor((i + 0.5) * scale + sub.x * SIDE * 2 ** -sub.k + EDGE);
+      if (sea[c]! < 0.5 && chart.water[cell] !== 2 && chart.toSea[cell]! > away) out[c >> 3]! |= 1 << (c & 7);
+    }
+  }
+  return out;
+}
+
+/** Each height's last bit but one: the map has it dry (the shaders': a polder under the sea's level is no sea — trace.wgsl tileDry). */
+export function markDry(h: Float32Array, dry: Uint8Array) {
+  const u = new Uint32Array(h.buffer, h.byteOffset, TILE * TILE);
+  for (let c = 0; c < u.length; c++) u[c] = (u[c]! & ~2) | (((dry[c >> 3]! >> (c & 7)) & 1) << 1);
+}
+
 /** The bed so far off the shore [m], under a measured height there [m over the sea] (NaN, or over it: none). */
 export function bedUnder(toLand: number, measured: number): number {
   const shelf = 0.3 + 0.02 * Math.min(toLand, 200);

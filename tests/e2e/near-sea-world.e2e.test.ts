@@ -18,9 +18,10 @@ const SPOTS: Record<string, [number, number]> = {
   bora: [-16.543, -151.741],
   nazare: [39.6055, -9.0755],
   reynisfjara: [63.4035, -19.0445],
-  geiranger: [62.103, 7.202],
+  geiranger: [62.1045, 7.1965],
   copacabana: [-22.9735, -43.184],
   sydney: [-33.8915, 151.2775],
+  texel: [53.0395, 4.8575],
 };
 test.skipIf(!E2E)(
   "the near sea on every kind of shore",
@@ -104,6 +105,7 @@ test.skipIf(!E2E)(
             const t0 = performance.now(); while (performance.now() - t0 < 1500) { __bh.touch(); await f(); if (R.prof.frames !== last) { last = R.prof.frames; b.push(R.prof.busyMs); } } b.sort((x, y) => x - y);
             return { state: R.nearSea.state, busy: +(b[b.length >> 1] ?? 0).toFixed(1) }; })()`);
           await app.shot(`${OUT}/${name}-${view}.png`);
+          if (process.env.WORLD_JS) console.log(JSON.stringify(await app.js(await Bun.file(process.env.WORLD_JS).text())));
           // (the game's own sea and ground there, the near sea off: whose fault a wall on the water is)
           if (process.env.WORLD_BEFORE) {
             await app.js("__bh.renderer.nearSea.on = false");

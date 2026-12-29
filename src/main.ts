@@ -546,7 +546,7 @@ import { FORMATION_IDS, FORMATIONS } from "./game/formations";
 import { FEED as TRAFFIC_FEED, TrafficFeed } from "./traffic/feed";
 import { TrafficFocus } from "./traffic/focus";
 import { unitsFor } from "./ui/unitsys";
-import { TILE_REACH, ZG1 } from "./system/earth-tiles";
+import { depthsRead, TILE_REACH, ZG1 } from "./system/earth-tiles";
 import { DETAIL_REACH } from "./system/scenery-data";
 
 /** The craft lost to the air's screen (ui/craftlost.ts), drawn through `ownLoss` (game/ownloss.ts), which keeps it off another player's view. */
@@ -13092,6 +13092,16 @@ async function main() {
   cadastreCredit.dataset.testid = "cadastre-credit";
   cadastreCredit.append(" · ", creditLink("© DGFiP — cadastre (Etalab)", "https://cadastre.data.gouv.fr/"));
   sceneryCredit.append(cadastreCredit);
+  // (the sea's measured depths — shore-relief.ts —: credited once some are in)
+  const depthCredit = Object.assign(document.createElement("span"), { hidden: true });
+  depthCredit.dataset.testid = "depth-credit";
+  depthCredit.append(
+    " · ",
+    creditLink("© EMODnet Bathymetry", "https://emodnet.ec.europa.eu/en/bathymetry"),
+    " / ",
+    creditLink("NOAA NCEI", "https://www.ncei.noaa.gov/"),
+  );
+  sceneryCredit.append(depthCredit);
   const hudRails = getHudRails();
   hudRails["rail-br"].append(sceneryCredit);
   // (the IGN's orthophotos drawn — I1 —: their source credited while they are)
@@ -14518,6 +14528,8 @@ async function main() {
     if (overtureCredit.hidden !== hideOverture) overtureCredit.hidden = hideOverture;
     const hideCadastre = !showLic || renderer.earthScenery.plausibleBarriers === 0;
     if (cadastreCredit.hidden !== hideCadastre) cadastreCredit.hidden = hideCadastre;
+    const hideDepth = !depthsRead();
+    if (depthCredit.hidden !== hideDepth) depthCredit.hidden = hideDepth;
     // (a national source's tiles drawn — orthophotos, its relief's finer levels —: the one under the camera credited)
     const nationalDrawn = showLic && (renderer.earthTiles.orthoFinest > 0 || renderer.earthTiles.finest > ZG1);
     const hideOrthoCredit = !nationalDrawn || renderer.earthTiles.nationalAt !== "ign";

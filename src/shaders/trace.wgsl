@@ -8381,6 +8381,22 @@ fn tileAt(l: u32, i: vec2i) -> vec2u {
 fn tileTexel(l: u32, i: vec2i) -> f32 { return bitcast<f32>(tileAt(l, i).x); }
 // whether a level's texel at i is a survey's height (the IGN's: its float's last bit — earth-tiles.ts markFine)
 fn tileFine(l: u32, i: vec2i) -> bool { return (tileAt(l, i).x & 1u) == 1u; }
+// whether the map has a place dry, whatever its height — a polder —: the finest level's there, its last bit but one (shore-relief.ts
+// markDry); false: the sea, a lake, or not known
+fn tileDry(q: vec3f) -> bool {
+  let tc = tileHeightCoord(q);
+  for (var li = 0; li < i32(TILE_LEVELS); li++) {
+    let l = TILE_LEVELS - 1u - u32(li);
+    if (l + TILE_Z0 < 12u) { break; }
+    let a = P.tileL[2u * l];
+    let b = P.tileL[2u * l + 1u];
+    if (b.w < 0.5) { continue; }
+    let p = a.xy + vec2f(tc.x, -tc.y) * b.z;
+    if (min(min(p.x, p.y), min(b.x - p.x, b.y - p.y)) < 16.0) { continue; }
+    return (tileAt(l, vec2i(floor(p))).x & 2u) == 2u;
+  }
+  return false;
+}
 fn tileImage(l: u32, i: vec2i) -> u32 { return tileAt(l, i).y; }
 const TILE_IMG_LEVELS = 9u; // (z 6 … 14: src/system/earth-tiles.ts, IMG_Z1)
 // The tiles' imagery at q for a footprint foot [m] (src/system/earth-tiles.ts: GIBS, EOX's Sentinel-2): the finest level
@@ -17760,14 +17776,16 @@ fn liteWater(gq: vec3f, fx: vec3f, fy: vec3f, hG: f32, fpM: f32, nW: vec3f, dirW
     hW = select(min(hW, max(terrain.x - slack, 0.0)), max(terrain.x, 0.0), terrain.y < TILE_RES_MIN || known);
     shoreTop = select(shoreTop, vec2f(0.35, 0.65), known);
   }
-  var sea0 = smoothstep(0.35, 0.65, rel0.b) * (1.0 - smoothstep(shoreTop.x, shoreTop.y, hW));
+  // (as low as the sea and dry on the map: a polder — Texel's fields were water to the horizon)
+  let polder = hW < 0.65 && fpM < SHORE_RES_M && rel0.w < 50.0 && tileDry(gq);
+  var sea0 = select(smoothstep(0.35, 0.65, rel0.b) * (1.0 - smoothstep(shoreTop.x, shoreTop.y, hW)), 0.0, polder);
   // (the sea the relief map's coarse mask misses — its texels of kilometres call the sea by a coast land: the water there shaded
   // as ground, black, a staircase across a gulf —: a surface at the sea's level over a bottom the fine bathymetry finds deeper
   // than ~10 m — seaDepthAt, the windows z 10…8 —; a polder, a marsh at the sea's level, a few metres under it: land)
   // (seaBed: a bed the bathymetry finds under a surface at the sea's level at all — the OSM's harbours, its bays drawn as lakes
   // — Sydney's Port Jackson, the T7 survey —: the sea, not a lake's calm)
   var seaBed = 0.0;
-  if (sea0 < 0.99 && hW < 0.3) {
+  if (sea0 < 0.99 && hW < 0.3 && !polder) {
     let dz = seaDepthAt(gq, max(length(fx), length(fy)) * EARTH_RM);
     seaBed = smoothstep(0.0, 0.25, dz.y) * (1.0 - smoothstep(0.1, 0.3, hW));
     sea0 = max(sea0, smoothstep(6.0, 12.0, dz.x) * seaBed);
@@ -17785,6 +17803,8 @@ fn liteWater(gq: vec3f, fx: vec3f, fy: vec3f, hG: f32, fpM: f32, nW: vec3f, dirW
   let dry = max(-osm.y, 0.0);
   sea0 *= 1.0 - dry;
   osm.y = max(osm.y, 0.0);
+  // (nor a lake: the scenery's lakes took Texel's fields too, where the map has none)
+  if (polder && (osm.y < 0.3 || osm.y > 0.8)) { osm.x = 0.0; }
   var tileW = false;
   if (TUNE_TILE_WATER > 0.5 && farW > 0.0 && osm.x < 0.999) {
     let tw = tileWaterAt(imageryUv(gq), max(length(fx), length(fy)) * EARTH_RM, sqrt(max(1.0 - gq.z * gq.z, 1e-12)));
@@ -19310,6 +19330,13 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
   let anchored = tM < TILE_ANCHOR_M && P.nearCam1.w > 0.5 && P.tiles.w > 0.5;
   if (anchored) { TILE_AT = tileAnchor(P.nearCam1.xyz + ray.rd * tH); }
   let hG = max(airHeight(ph) - geoidN(gq), 0.0);
+  // (seen from under the near sea's water, all of the Earth's own ground gives way to its bed: a finished pixel, as shadeWater leaves it)
+  if (P.wake[0].y >= 1e6 && !isTree && (LITE_TILES == 2u || !terrainRasterMesh(centre))) {
+    accum[idx] = vec4f(0.0, 0.0, 0.0, 1.0);
+    moments[idx] = vec2f(rasterMark(0.0, 1.0), tM / EARTH_RM * bodyRadius(k));
+    stamps[idx] = P.frame.x;
+    return;
+  }
   // (the light: the Sun's — its direction in the squashed space for the air's functions, physical for the surface's —, E)
   let lt = nearLight(k);
   let Ls = normalize(squashed(toBody(lt.dir), ab));
@@ -19340,6 +19367,13 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
     if (rwyCount() > 0u) { lvl0 = runwayLevelOver(runwayGrade(gq).y, hG); }
     let nW = select(gq, tn, dot(tn, tn) > 0.5);
     wat = liteWater(gq, fx, fy, hG, fp * EARTH_RM, nW, dirW0, tM, lvl0);
+    // (under the near sea's image, all of it water: it draws its own bed there, nothing of this ground is read — 29 Dec 2026)
+    if (tM > 0.0 && tM < P.wake[0].y && wat.x >= 0.999 && wat.y <= 0.0) {
+      accum[idx] = vec4f(0.0, 0.0, 0.0, 1.0);
+      moments[idx] = vec2f(rasterMark(0.0, 1.0), tM / EARTH_RM * bodyRadius(k));
+      stamps[idx] = P.frame.x;
+      return;
+    }
     // (liteSkip 1073741824 — an A/B —: the open sea's ground read anyway, as before PLAN-MER-WEBGPU S2)
     let early = P.sea[1].w >= 0.999 && rasterWaterOn() && (liteSkip() & 1536u) == 0u && (liteSkip() & 1073741824u) == 0u;
     if (wat.w > 0.5 && early) {
@@ -19514,7 +19548,8 @@ fn shadeWater(@builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_id) l
   if (tM <= 0.0) { tM = terrainRasterHint(centre); }
   // (under the near sea's image: nothing to shade, a finished pixel all the same — left as it was, what the passes keep in it between
   // them went into the image, a blaze along the horizon)
-  if (tM > 0.0 && tM < P.wake[0].y) {
+  // (a lake's or a river's, behind the shore, are not under it: shaded)
+  if (tM > 0.0 && tM < P.wake[0].y && (calm <= 0.0 || P.wake[0].y >= 1e6)) {
     accum[idx] = vec4f(0.0, 0.0, 0.0, 1.0);
     moments[idx] = vec2f(rasterMark(0.0, 1.0), tM / EARTH_RM * bodyRadius(k));
     stamps[idx] = P.frame.x;

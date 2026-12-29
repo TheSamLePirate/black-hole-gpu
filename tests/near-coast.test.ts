@@ -79,6 +79,16 @@ test("the window follows the eye, and gives the same heights from one to the nex
   expect(c.follow(700 + CELL, 0, 1e9)).toBe(false);
 });
 
+test("a lagoon at a mountain's foot is as shallow as it was measured; a cape's foot falls to what was", () => {
+  const lagoon = shore(1.2, 0.7, 1.5, 1),
+    cape = shore(1.2, 0.7, 40, 1);
+  settle(lagoon);
+  settle(cape);
+  for (const z of [-60, -100, -300]) expect(lagoon.height(0, z)).toBeGreaterThan(-3.2);
+  expect(cape.height(0, -60)).toBeLessThan(-14);
+  expect(cape.height(0, -300)).toBeCloseTo(-40, 0);
+});
+
 test("depths that come in after the land are told, and taken; out of the window, the land and the depths as given", () => {
   let depth = 0;
   const c = new Coast(A, {

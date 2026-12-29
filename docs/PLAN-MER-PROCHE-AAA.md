@@ -1,6 +1,6 @@
 # PLAN-MER-PROCHE-AAA — la mer d'Overclock.js près du rivage, au-dessus et sous l'eau
 
-**État (29 décembre 2026)** : la mer est dans le jeu, sur la branche ; reste l'accord de Sam, le coût et de vrais fonds (§5). Ouvert à la demande de Sam (« beaucoup mieux que la mer du jeu », « tous les effets, vue sous l'eau »,
+**État (29 décembre 2026)** : la mer est dans le jeu, sur la branche, avec le trait de côte et les fonds mesurés du monde entier (MP8). Three.js gardé (accord de Sam). Reste le coût (§5) et l'accord de Sam pour `main`. Ouvert à la demande de Sam (« beaucoup mieux que la mer du jeu », « tous les effets, vue sous l'eau »,
 « qualité et performance »). Branche `feat/mer-aaa`, worktree `black-hole-gpu-mer`. Travail et mesures **sur le M1 Max seulement**
 (kerr-mini est pris par une autre session). Rien n'est poussé sur `main` sans l'accord de Sam. Mode normal.
 
@@ -69,20 +69,40 @@ verte) ; l'eau en mouvement gardait ses colonnes quand le sol changeait dessous 
 hauteur) ; le relief affiné pendant la création de l'eau était perdu (`tests/near-sea.test.ts`).
 
 **Références** : cap Nègre du Lavandou (photos de Sam et de Wikimedia Commons ; sa parole : « des rochers, avec rapidement du fond »). EMODnet donne
-20 m d'eau à 50 m du cap, 28 à 200 m, 52 à 500 m ; notre profil 15, 38. Cavalière : 15,6 m à 200 m, 29 à 500 m ; notre sable y est trop plat.
+20 m d'eau à 50 m du cap, 28 à 200 m, 52 à 500 m ; notre profil d'alors 15, 38. Cavalière : 15,6 m à 200 m, 29 à 500 m ; notre sable y était trop plat. Depuis MP8, ce sont ces fonds qui sont lus.
 
 **Tous les littoraux de France et du monde** (demande de Sam, 29 déc. ; `tests/e2e/near-sea-world.e2e.test.ts`, rivage trouvé par le test) :
 
 | Lieu | Constat (vu en capture) |
 |---|---|
 | Étretat, Biarritz, Nice, pointe du Raz | bon, sans réglage |
-| Nazaré | bon ; liserés clairs au pied des rochers |
-| Bora Bora | eau juste, plage et lagon du jeu mal raccordés |
-| Copacabana, Reynisfjara | faux : murs du relief mondial, présents aussi mer proche éteinte |
-| Pilat, Mont-Saint-Michel, Geiranger, Sydney | **non vus** : le test lisait la côte du lieu d'avant ; corrigé, pas rejoués |
+| Nazaré | bon ; liserés clairs au pied des rochers (non revu depuis MP8) |
+| Copacabana, Reynisfjara | **bon depuis MP8** : les murs ont disparu, la plage reprend sa pente ; à Reynisfjara, la bande de sable de la mer proche reste trop claire |
+| Bora Bora | lagon à sa vraie profondeur (1 à 2 m) ; la plage porte la photo du lagon, bosselée |
+| Sydney (Bondi), Pilat | bon |
+| Mont-Saint-Michel | à sec : les grèves sont au-dessus du niveau moyen, et le jeu n'a pas de marée |
+| Texel (polders) | mer juste ; les champs sous le niveau de la mer restent inondés par l'eau du jeu (PROBLEMES) |
+| Geiranger | **non vu** : le point choisi est tenu trop haut par la falaise |
 
-**Lot suivant (MP8, le monde)** : murs du relief mondial, trait de côte OSM ou WorldCover, fonds EMODnet ou GEBCO, marée, puis le coût.
+**MP8, le monde** (29 déc. 2026, `src/system/shore-relief.ts`) :
 
-**Reste, par ordre d'intérêt** : 1. ~~l'accord de Sam sur Three.js~~ donné ; 2. le coût, puis kerr-mini ; 3. de vrais fonds (EMODnet, ou Litto3D
-du SHOM) au lieu du profil ; 4. la cassure d'En-Vau (PROBLEMES) ; 5. marée, son, flotteurs ; 6. la marche tout en raster (Sam, 29 déc. : « à terme,
+- **La cause des murs** : hors relevés nationaux, le relief est celui d'un radar. Il met 20 à 27 m de terre à 50–200 m au large de Copacabana (les
+  immeubles du front de mer, étalés), 26 m devant Reynisfjara, et −206 m sur les îlots de Bora Bora. Rien dans les hauteurs ne le dit.
+- **Le trait de côte** : celui d'OpenStreetMap, dans la tuile vectorielle que les rues lisent déjà. À la préparation de chaque tuile de relief (z ≥ 12),
+  une fois pour tous les lecteurs : la mer passe sous l'eau, une terre noyée ressort, une plage reprend sa pente. Un relevé national garde ses hauteurs.
+- **Les fonds** : EMODnet (115 m) en Europe et aux Antilles, la mosaïque de la NOAA ailleurs. La NOAA seule ne suffisait pas : elle met 57 m d'eau au
+  Mont-Saint-Michel. EMODnet répond en 0,3 à 12 s, parfois 502 : rien ne l'attend, les tuiles sont reprises quand les fonds arrivent.
+- **La mer proche** prend ces fonds dès 30 m du bord, son profil ne servant plus que tout près. Cap Nègre : 25 m à 200 m, 34 à 300, 50 à 500.
+- **Un vieux défaut trouvé au passage** : quand le relief s'affinait, les dalles de l'eau et sa houle n'étaient jamais prévenues. Elles gardaient le relief du
+  premier instant : 70 m de terre dans la baie de Cavalière, dessinés en banc de sable. Prouvé (18 % des cellules fausses à Sugiton, 0 sur 1 298 après) ;
+  l'e2e l'exige (`bed.off`). Cinq lignes de l'eau vendorisée changent pour cela : `scripts/vendor-overclock.ts OURS`.
+
+**Coût après MP8** (M1 Max, 29 déc., pression thermique « Heavy », temps GPU occupé, trois allers-retours, sans → avec) : bord 12,5 → 20,2 ms, 40 m
+12,8 → 23,6, sous l'eau 12,4 → 16,4. Une heure plus tard, Mac plus chaud, les mêmes vues donnent 13,0 → 30,2, 15,5 → 35,4 et 11,4 → 24,6 : **la machine
+fait plus varier le chiffre que le code**. La cible de +6 ms n'est tenue que sous l'eau, Mac tiède. Gagné : le sol du jeu n'est plus calculé sous l'eau
+de la mer proche. Le reste est dans l'eau elle-même : simulation 2,3 ms, forme de l'eau 1,3 (bord) à 5,1 (40 m), lointain 1,0 à 1,4, écume 0,5 à 1,1.
+
+**Reste, par ordre d'intérêt** : 1. ~~l'accord de Sam sur Three.js~~ donné ; 2. le coût, à mesurer Mac froid, puis kerr-mini ; 3. ~~de vrais fonds~~
+faits ; mieux encore : Litto3D du SHOM (1 à 5 m) sur la France, préparé et servi par nous, ce qui ôterait aussi la dépendance à EMODnet ; 4. la cassure
+d'En-Vau (à revoir depuis MP8) ; 5. marée, son, flotteurs ; 6. la marche tout en raster (Sam, 29 déc. : « à terme,
 elle ne devra plus être tracée du tout ») : ici elle l'est au bord de la mer seulement.
