@@ -24510,3 +24510,20 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   [planche avant/après](docs/progress/guides-defauts/lot-3.html).
 - **Limites** : coût non mesuré (aucune passe de plus ; la boucle de l'eau lit une trace de moins quand l'appareil est à l'arrêt). Le relevé du pupitre (0,25 ms, 20
   fois par seconde) reste tel quel : au mieux 0,1 ms par image à gagner sur le mini (estimé), contre une demi-seconde de retard sur les chiffres.
+
+### 2026-12-29 07:50 UTC — Vol à forte accélération, plan de vol, relief en cours d'arrivée (`fix/derniers-defauts`)
+
+- **Contribution à la destination** (§19 : l'expérience complète ; §7 : un modèle commun à plusieurs lecteurs) : le vol, la flotte, la carte et les
+  plans calculent la croisière par la même fonction, `src/system/cruise.ts`.
+- **Vol** : à 2 jours de jeu par image, 400 jours vers Saturne, l'écart au trajet de la carte passe de 58 924 à 371 km ; à 8 jours, de 289 263 à 654 km.
+  Coût d'une image de vol libre, M1 Max chargé : 0,18 à 0,20 ms avant, 0,18 à 0,21 après à 2 jours ; 0,11 → 0,13 ms à 0,02 jour.
+- **Ordinateur de vol** : une ligne par poussée (son nom, son heure, sa taille), ses composantes dessous pour celles qui comptent. Rien ne déborde.
+- **Relief** : une tuile de relevé dont la voisine est encore mondiale la rejoint en 48 texels (`src/system/tile-seams.ts`). Sur la Mer de Glace, les
+  données mondiales sont 20,6 m au-dessus de l'IGN : c'étaient les murs. Le sol final est celui du relevé, à l'identique.
+  [Avant](docs/progress/guides-defauts/mer-de-glace-avant.jpg), [après](docs/progress/guides-defauts/mer-de-glace-apres.jpg).
+- **Preuves** : [fleet-coast](tests/fleet-coast.test.ts) (175 692 km sans le correctif, 146 avec, vol piloté et flotte),
+  [tile-seams](tests/tile-seams.test.ts) (16 tuiles à 40 m d'écart arrivées dans le désordre : aucun mur à aucun moment), 82 essais de trajectoires,
+  `check:proofs`, et `fleet`, `vessel`, `mission`, `runtime`, `modes` et `surfaces-parity` explorés. kerr-mini : la Mer de Glace volée en entier, sans
+  mur (job `20261229-082249-heli-rescue`, `911598fff`, avant la fusion), le chapitre 2 sur le code fusionné (`20261229-083600-missions-entieres`, `589556654`)
+- **Limites** : 1 525 pages de relief réécrites pendant les 14 minutes du secours en montagne ; leur effet sur la durée du chargement et le coût d'image
+  ne sont pas mesurés. Le raccord ne se fait pas quand l'imagerie n'est pas filtrée (ancienne texture groupée).
