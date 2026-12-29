@@ -71,6 +71,18 @@ hauteur) ; le relief affiné pendant la création de l'eau était perdu (`tests/
 **Références** : cap Nègre du Lavandou (photos de Sam et de Wikimedia Commons ; sa parole : « des rochers, avec rapidement du fond »). EMODnet donne
 20 m d'eau à 50 m du cap, 28 à 200 m, 52 à 500 m ; notre profil 15, 38. Cavalière : 15,6 m à 200 m, 29 à 500 m ; notre sable y est trop plat.
 
+**Tous les littoraux de France et du monde** (demande de Sam, 29 déc. ; `tests/e2e/near-sea-world.e2e.test.ts`, rivage trouvé par le test) :
+
+| Lieu | Constat (vu en capture) |
+|---|---|
+| Étretat, Biarritz, Nice, pointe du Raz | bon, sans réglage |
+| Nazaré | bon ; liserés clairs au pied des rochers |
+| Bora Bora | eau juste, plage et lagon du jeu mal raccordés |
+| Copacabana, Reynisfjara | faux : murs du relief mondial, présents aussi mer proche éteinte |
+| Pilat, Mont-Saint-Michel, Geiranger, Sydney | **non vus** : le test lisait la côte du lieu d'avant ; corrigé, pas rejoués |
+
+**Lot suivant (MP8, le monde)** : murs du relief mondial, trait de côte OSM ou WorldCover, fonds EMODnet ou GEBCO, marée, puis le coût.
+
 **Reste, par ordre d'intérêt** : 1. l'accord de Sam sur Three.js hébergé (§2) ; 2. le coût, puis kerr-mini ; 3. de vrais fonds (EMODnet, ou Litto3D
 du SHOM) au lieu du profil ; 4. la cassure d'En-Vau (PROBLEMES) ; 5. marée, son, flotteurs ; 6. la marche tout en raster (Sam, 29 déc. : « à terme,
 elle ne devra plus être tracée du tout ») : ici elle l'est au bord de la mer seulement.

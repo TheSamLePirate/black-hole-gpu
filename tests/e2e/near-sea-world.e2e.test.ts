@@ -52,8 +52,11 @@ test.skipIf(!E2E)(
         const shore = await app
           .js<{ lat: number; lon: number; sea: number; rock: number; off: number; depths: number[]; kd: number } | string>(`(async () => {
           const R = __bh.renderer, f = () => new Promise((q) => requestAnimationFrame(q)), D = Math.PI / 180, t0 = performance.now();
-          while (performance.now() - t0 < 25000 && !(R.nearSea?.coast?.ready && R.nearSea.stamp === R.earthTiles.stamp && R.nearSea.coast.idle)) { __bh.touch(); await f(); }
-          const c = R.nearSea?.coast; if (!c?.ready) return "no coast read: " + R.nearSea?.state;
+          const here = () => { const c = R.nearSea?.coast, w = c?.window; if (!w) return false; const u = ((${lon} * D - c.anchor.lon) * c.anchor.east) / 4 - w.i, v = (-(${lat} * D - c.anchor.lat) * c.anchor.north) / 4 - w.j; return Math.min(u, v, 512 - u, 512 - v) > 180; };
+          for (let i = 0; i < 6; i++) { __bh.touch(); await f(); }
+          // (the coast of this place, not the one before's still standing)
+          while (performance.now() - t0 < 25000 && !(here() && R.nearSea?.coast?.ready && R.nearSea.stamp === R.earthTiles.stamp && R.nearSea.coast.idle)) { __bh.touch(); await f(); }
+          const c = R.nearSea?.coast; if (!c?.ready || !here()) return "no coast read: " + R.nearSea?.state;
           const A = c.anchor, x0 = (${lon} * D - A.lon) * A.east, z0 = -(${lat} * D - A.lat) * A.north; let best = null, least = 1e9;
           for (let dz = -900; dz <= 900; dz += 6) for (let dx = -900; dx <= 900; dx += 6) { const d = Math.hypot(dx, dz); if (d >= least) continue;
             const s = c.toShore(x0 + dx, z0 + dz); if (s > 1 && s < 9) { least = d; best = [x0 + dx, z0 + dz]; } }
@@ -101,6 +104,13 @@ test.skipIf(!E2E)(
             const t0 = performance.now(); while (performance.now() - t0 < 1500) { __bh.touch(); await f(); if (R.prof.frames !== last) { last = R.prof.frames; b.push(R.prof.busyMs); } } b.sort((x, y) => x - y);
             return { state: R.nearSea.state, busy: +(b[b.length >> 1] ?? 0).toFixed(1) }; })()`);
           await app.shot(`${OUT}/${name}-${view}.png`);
+          // (the game's own sea and ground there, the near sea off: whose fault a wall on the water is)
+          if (process.env.WORLD_BEFORE) {
+            await app.js("__bh.renderer.nearSea.on = false");
+            await Bun.sleep(1500);
+            await app.shot(`${OUT}/${name}-${view}-before.png`);
+            await app.js("__bh.renderer.nearSea.on = true");
+          }
           report[view] = `${st.state} ${st.busy} ms`;
           if (st.state !== "drawn") wrong.push(`${name} ${view}: ${st.state}`);
         }

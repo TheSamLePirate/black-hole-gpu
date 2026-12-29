@@ -5,6 +5,18 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 ## Relevés en faisant la mer de près (29 décembre 2026, branche `feat/mer-aaa`, M1 Max)
 
+### Copacabana, Reynisfjara : le relief mondial dresse des murs sur la mer
+
+- **Où** : `WORLD_BEFORE=1 WORLD_SPOTS=copacabana,reynisfjara bun run e2e near-sea-world` ([Copacabana](progress/mer-proche/monde-copacabana-above-before.jpg),
+  [Reynisfjara](progress/mer-proche/monde-reynisfjara-above-before.jpg)). **Vu** : la mer en plateau d'une trentaine de mètres, à parois verticales, le long de la plage ; un canal
+  entre deux murs en Islande. **Preuve** : vu mer proche allumée **et éteinte** : le défaut n'est pas le sien. **Cause** : non cherchée ; à regarder d'abord : les tuiles
+  mondiales sur la mer et leur raccord (`src/system/tile-seams.ts`, entré le 29 décembre). Tant qu'il est là, aucune mer n'y est juste.
+
+### Hors des relevés nationaux, le rivage est lu trop grossièrement
+
+- **Vu** : Bora Bora (sable et lagon du jeu en travers de l'eau), Nazaré (liserés clairs au pied des rochers). **Piste** : le trait de côte d'OpenStreetMap ou de
+  WorldCover comme vérité terre / mer, au lieu de « plus haut que 0,6 m ».
+
 ### En-Vau : le fond casse net, en ligne droite, à l'entrée de la calanque
 
 - **Où** : `NEAR_SPOT=envau NEAR_VIEWS=above bun run e2e near-sea`. **Vu** : un haut-fond sableux battu par la houle, bordé d'une arête droite côté large.
