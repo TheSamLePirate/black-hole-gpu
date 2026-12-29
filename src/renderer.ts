@@ -265,6 +265,7 @@ import {
   type ShipMeshId,
   type ShipView,
   type Thrust,
+  innerBox,
 } from "./ship";
 import { isHeli, type VesselId } from "./vessels";
 import type { F35Pose } from "./f35/model";
@@ -10668,8 +10669,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // (the own mask drawn this frame: the next realtime trace's cockpit mask — encodeCockpitMask)
     if (t === this.live) this.ownMaskStamp = this.ship.ownDrawn ? this.frameStamp : -1;
     // (where it was drawn: the display reads its image there, the bloom too)
-    const rect = new Float32Array(this.ship.rectFor(t.hdr));
-    this.device.queue.writeBuffer(this.displayBuf, 112, rect);
+    const box = this.ship.rectFor(t.hdr);
+    const rect = new Float32Array(box);
+    // (debugSkip "box-rim": the box to its very edges, as before 29 Dec 2026 — the e2e craft-box's witness)
+    const read = this.ship.debugSkip.has("box-rim") ? rect : new Float32Array(innerBox(box, t.hdr.width, t.hdr.height));
+    this.device.queue.writeBuffer(this.displayBuf, 112, read);
     this.device.queue.writeBuffer(t.shipRect, 0, rect);
     if (inScene) this.craftMotionOn ||= this.ship.composed;
   }

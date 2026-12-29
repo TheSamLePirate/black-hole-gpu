@@ -357,6 +357,35 @@ export default {
       apres: (t) => t.close(),
     },
     {
+      // (a tablet's page: 1280 × 720 at 1.5, the picture's own size)
+      name: "tactile",
+      avant: "depart",
+      do: async (t) => {
+        await modele(t, "photo-720");
+        await vue(t, "cockpit");
+        const page = (width: number, height: number, deviceScaleFactor: number, mobile: boolean) =>
+          t.app.cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor, mobile });
+        await page(1280, 720, 1.5, true);
+        await t.app.cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+        await t.app.waitFor(`document.querySelector("[data-testid=tf-arm]")?.offsetParent != null`, 10_000);
+        if (!(await t.js<boolean>("__g.arm()"))) throw new Error("pas armé");
+        await t.js("(__bh.camera.touchInput.climb = 0.7, 1)");
+        await t.app.waitFor("(__bh.touch(), (__bh.drone.state().agl ?? 0) > 14)", 30_000);
+        await t.js("(__bh.camera.touchInput.climb = 0, 1)");
+        await wait(t, 3000);
+        await t.ready(60_000);
+        await fige(t);
+        await etat(t);
+        await t.pieces();
+      },
+      apres: async (t) => {
+        await t.app.cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+        await t.app.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+        await libre(t);
+        await t.js("(__g.off(), 1)");
+      },
+    },
+    {
       name: "course-fpv",
       avant: "depart",
       do: async (t) => {

@@ -200,12 +200,12 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 <table>
 <thead><tr><th>Usage</th><th>Inclinaison</th><th>Effet au stationnaire</th></tr></thead>
 <tbody>
-<tr><td>Whoop, vol lent, premières heures</td><td>10 à 20°</td><td>L’horizon reste près du centre.</td></tr>
-<tr><td>Freestyle</td><td>20 à 35° (30° à l’origine)</td><td>Vous voyez surtout le ciel, l’horizon est bas.</td></tr>
+<tr><td>Whoop, cinewhoop, vol lent, premières heures</td><td>10 à 20° (15° à l’origine)</td><td>L’horizon reste près du centre.</td></tr>
+<tr><td>Freestyle</td><td>20 à 35° (30° à l’origine sur le 5″, 25° sur le 7″)</td><td>Vous voyez surtout le ciel, l’horizon est bas.</td></tr>
 <tr><td>Course</td><td>35 à 60°</td><td>Aveugle à l’arrêt, net à pleine vitesse.</td></tr>
 </tbody>
 </table>
-<p>Elle se règle en vol à la manette (croix ↑ et ↓, par pas de 5°, de 0 à 60°), ou dans <b>Réglages</b>, <b>Commandes</b>, <b>Drone : châssis et caméra</b>, avec le <b>Champ de la caméra FPV</b> (110° à l’origine, de 70 à 140°). Ces deux réglages sont pris tout de suite et valent pour les quatre FPV.</p>
+<p>Elle se règle en vol à la manette (croix ↑ et ↓, par pas de 5°, de 0 à 60°), ou dans <b>Réglages</b>, <b>Commandes</b>, <b>Drone : châssis et caméra</b>, avec le <b>Champ de la caméra FPV</b> (110° à l’origine, de 70 à 140°). Ces deux réglages sont pris tout de suite. En changeant de modèle, l’inclinaison passe à celle du nouveau ; si vous en avez choisi une autre, comme 20 ou 40°, c’est la vôtre qui reste.</p>
 </section>
 
 <section id="hud" court="Carte et alertes">
@@ -221,7 +221,7 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 <p-t at="34.4,89.6" nom="La portée">Du centre au bord le plus proche. Le cercle marque la moitié.</p-t>
 </g-planche>
 <g-zoom src="img/drone/carte.avif" at="38,38,26,26" alt="La trace du drone en vert, son point jaune et orange au demi-tour, le H du départ">La trace en grand. Elle part du H, verte. Au demi-tour, là où le drone est monté, elle vire au jaune et à l’orange.</g-zoom>
-<p>En course ou en leçon, elle montre aussi les portes. La prochaine y est jaune, alors qu’elle est verte dans le paysage. En salle, les autres drones sont des points roses avec leur nom.</p>
+<p>En course ou en leçon, elle montre aussi les portes. La prochaine y est verte, comme dans le paysage. En salle, les autres drones sont des points roses avec leur nom.</p>
 <ul>
 <li><k do="map">'m</k> l’ouvre en plein écran, et la remet dans son coin.</li>
 <li>La portée va de 50 m à 2 km : croix ← et → à la manette, ou <b>Drone : portée de la carte</b> dans les réglages, onglet <b>Commandes</b>.</li>
@@ -246,8 +246,23 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 
 <h3 id="barre-haut">La barre du haut et les fenêtres</h3>
 <p>Aux commandes d’un drone, la barre du haut montre son nom et sa vue, sans les voyants des avions. Le reste (le temps, le monde, l’image, les réglages) est décrit dans <a href="#autour-barre">Autour du vol</a>. L’OSD n’a ni styles ni densités : <k do="toggleUi">S-KeyH</k> cache toute l’interface d’un coup.</p>
-<p>La fenêtre <b>Défis, courses et combats</b> réunit les courses et les leçons sans repasser par le titre : maintenez <k>Tab</k>, puis <b>École et défis</b>, <b>Défis</b>.</p>
-<g-note type="jeu"><p>La roue de <k>Tab</k> est celle des vaisseaux. Avec un drone, ne vous servez que de <b>École et défis</b> et de <b>Caméra</b> ; ses maintiens et ses autopilotes répondent « Pas sur le drone ».</p></g-note>
+
+<h3 id="roue-drone">La roue du drone</h3>
+<p>Maintenez <k do="target">Tab</k>, visez un secteur, relâchez. Tout ce qui sert en vol y est, sans touche à retenir.</p>
+<g-fig src="img/drone/roue.avif" alt="La roue du drone ouverte, avec ses secteurs : armer, mode de vol, reposer, modèle, école, courses">Un secteur marqué ▸ ouvre une seconde roue. Le secteur allumé est ce qui est engagé.</g-fig>
+<table>
+<thead><tr><th>Secteur</th><th>Contenu</th></tr></thead>
+<tbody>
+<tr><td><b>Armer</b> ou <b>Désarmer</b></td><td>L’interrupteur des moteurs</td></tr>
+<tr><td><b>Mode de vol</b></td><td>En FPV : Angle, Horizon, Acro, Tenue de hauteur, Tortue. En drone photo : Lent, Normal, Sport, ATTI</td></tr>
+<tr><td><b>Reposer</b></td><td>La <a href="#relance">relance</a> : au départ, batterie neuve</td></tr>
+<tr><td><b>Modèle</b></td><td>Les six drones</td></tr>
+<tr><td><b>École</b>, <b>Courses</b></td><td>Les cinq leçons ; les deux circuits et, une fois en course, leur démonstration. On les quitte au même endroit</td></tr>
+<tr><td><b>Caméra et carte</b></td><td>Vue suivante, caméra plus haute ou plus basse (ou nacelle à l’horizontale, vers le sol), carte tactique, photo, revoir le vol</td></tr>
+<tr><td><b>Partir d’ailleurs</b></td><td>Choisir un lieu, prendre un hélicoptère, le F-35 ou l’A320</td></tr>
+<tr><td><b>Réglages du drone</b></td><td>Les <a href="#reglages">réglages</a></td></tr>
+</tbody>
+</table>
 </section>
 
 <section id="touches" court="Les commandes">
@@ -287,7 +302,7 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 <t k="KeyF" do="flightMode" c="auto">Mode suivant : Angle, Horizon, Acro.</t>
 <t k="KeyT" do="sas" c="auto">ALT HOLD : tenir la hauteur.</t>
 <t k="KeyG" do="gear" c="systeme">La tortue : se retourner au sol.</t>
-<t k="S-KeyX" do="jetSystem:recover" c="systeme">Relancer : reposé au départ, désarmé, batterie et hélices neuves.</t>
+<t k="S-KeyX" do="jetSystem:recover" c="systeme">Relancer : reposé au départ, désarmé, batterie et hélices neuves. En vol, deux fois de suite.</t>
 <t k="Backspace" do="stopFlight" c="auto">Couper ALT HOLD, la tortue, la démonstration. Le mode de vol et l’armement restent.</t>
 <t k="'m" do="map" c="nav">Carte tactique en plein écran.</t>
 <t k="BracketLeft BracketRight" do="vessel:-1 vessel:1" c="jeu">Modèle de drone précédent, suivant.</t>
@@ -305,7 +320,7 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 <t k="PageUp PageDown" src="src/controller/droneflight.ts" c="vue" tenu>Nacelle : relever, baisser. De +60° à −90°.</t>
 <t k="KeyU" do="auto:takeoff" c="systeme">Armer, désarmer.</t>
 <t k="KeyF KeyT" do="flightMode sas" c="auto">Mode suivant : lent, normal, sport, ATTI.</t>
-<t k="S-KeyX" do="jetSystem:recover" c="systeme">Relancer au point de départ.</t>
+<t k="S-KeyX" do="jetSystem:recover" c="systeme">Relancer au point de départ. En vol, deux fois de suite.</t>
 <t k="Backspace" do="stopFlight" c="auto">Lâcher les tenues de place, de hauteur et de cap. Il les reprend là où il se trouve.</t>
 </g-clavier>
 <g-note type="astuce" titre="Rendre le clavier plus doux"><p>Une touche est un manche à fond : 60° de penché et 670°/s de rotation. Deux réglages calment un FPV au clavier. <b>Lacet : rate / max</b> à 25, dans <b>Commandes</b>, ralentit les pivots. <b>Inclinaison max en Angle</b> à 25 ou 30° limite la vitesse ; elle est au Labo, et <k>C-KeyK</k> la trouve par son nom.</p></g-note>
@@ -384,8 +399,14 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 <p>Ses gâchettes n’ont pas de course : si vous choisissez « Gâchette droite » pour les gaz, le jeu prend son manche. Elle n’a ni croix, ni View, ni clic de manche.</p>
 
 <h3 id="tactile">L’écran tactile</h3>
-<p>Sur une tablette, un manche apparaît en bas à gauche (tangage et lacet), le levier des gaz en bas à droite, avec deux boutons de roulis à côté. Le levier garde sa position. Aucun bouton n’arme le drone ni ne change son mode : demandez-le à TARS connecté à OpenRouter (« arme le drone »), ou passez par la <a href="#equipage">console Crew</a>.</p>
-<g-note type="attention"><p>Le levier tactile ne commande que les FPV hors ALT HOLD. Avec un drone photo, ou en ALT HOLD, il ne fait ni monter ni descendre : branchez une manette ou un clavier à la tablette.</p></g-note>
+<p>Sur une tablette ou un téléphone, les commandes apparaissent sous vos doigts.</p>
+<g-fig src="img/drone/tactile.avif" alt="Le drone photo piloté sur une tablette : touches DÉSARMER et NORMAL au-dessus du manche, levier des gaz à droite">Un drone photo sur une tablette. À gauche le manche et les touches du drone, à droite le levier.</g-fig>
+<ul>
+<li><b>Le manche</b>, en bas à gauche : tangage et roulis. Il revient seul au centre.</li>
+<li><b>Les deux boutons</b> à côté du levier : le lacet, à gauche et à droite.</li>
+<li><b>Le levier</b>, en bas à droite. Avec un FPV, il règle les gaz et garde sa position. Avec un drone photo, ou en ALT HOLD, il fait monter ou descendre, et revient au milieu quand vous le lâchez : la hauteur est alors tenue.</li>
+<li><b>Les touches</b>, au-dessus du manche : <b>ARMER</b> ou <b>DÉSARMER</b>, le mode de vol en cours (une pression passe au suivant) et, désarmé, <b>REPOSER</b>.</li>
+</ul>
 </section>
 
 <section id="piloter" court="Piloter">
@@ -501,7 +522,7 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 
 <h3 id="relance">La relance</h3>
 <p><k do="jetSystem:recover">S-KeyX</k> repose le drone à son point de départ, à l’endroit, désarmé. Batterie neuve, hélices neuves, chronomètre à zéro, trace effacée. Une course ou une leçon en cours recommence du début. C’est aussi à ce moment que sont pris un changement de modèle, de châssis ou de filtres ; le contrôleur redémarre alors, avec ses cinq secondes.</p>
-<g-note type="attention"><p>Maj sert aussi à monter les gaz. Si vous montez avec Maj et touchez X, le drone est relancé en plein vol. Prenez l’habitude de monter avec <k do="held:throttleUp">ArrowUp</k>.</p></g-note>
+<g-note type="jeu" titre="En vol, il faut le vouloir deux fois"><p>Maj monte aussi les gaz, et X les coupe. En l’air, un premier <k do="jetSystem:recover">S-KeyX</k> coupe donc seulement les gaz ; un drone photo ou un FPV en ALT HOLD reste où il est. Un second, dans les deux secondes, repose le drone.</p></g-note>
 </section>
 
 <section id="procedures" court="Procédures">
@@ -655,7 +676,7 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 <tr><td>Éléments de la batterie</td><td>6S</td><td>3 à 6S</td><td>La tension, donc la puissance.</td></tr>
 <tr><td>Capacité de la batterie</td><td>1 300 mAh</td><td>450 à 3 000</td><td>Plus de durée, plus de poids.</td></tr>
 <tr><td>KV des moteurs</td><td>1 790</td><td>1 000 à 3 500</td><td>Plus haut : plus vifs et plus gourmands.</td></tr>
-<tr><td>Inclinaison, champ de la caméra</td><td>30°, 110°</td><td>0 à 60°, 70 à 140°</td><td><a href="#camera-fpv">La vue FPV</a>.</td></tr>
+<tr><td>Inclinaison, champ de la caméra</td><td>30° (15 à 25° sur les autres), 110°</td><td>0 à 60°, 70 à 140°</td><td><a href="#camera-fpv">La vue FPV</a>.</td></tr>
 </tbody>
 </table>
 <p>Les quatre premières lignes sont celles du 5″. Les autres FPV volent tels que construits, avec vos rates et votre caméra. Un drone photo n’en prend aucune : son contrôleur est le sien.</p>
@@ -794,7 +815,7 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 <ul>
 <li><b>Une photo</b> : R3 à la manette enregistre la vue en PNG. Au clavier, le mode Photo (<k do="gameMode:photo">F4</k>) fait mieux : exposition, profondeur de champ, rendu fin.</li>
 <li><b>Un film</b> : ● dans la barre du haut enregistre ce que vous faites, puis le jeu recalcule chaque image. La méthode est dans <a href="#autour-photo">Photo, vidéo et Studio</a>.</li>
-<li><b>Le cinewhoop</b> filme aussi, en Angle ou en Acro ; réglez sa caméra vers 15°. Son image penche avec lui : c’est son style.</li>
+<li><b>Le cinewhoop</b> filme aussi, en Angle ou en Acro, sa caméra relevée de 15° seulement. Son image penche avec lui : c’est son style.</li>
 </ul>
 <p>La bonne lumière : une heure avant le coucher du soleil, qui se règle avec l’horloge du jeu. Le sujet entre vous et le soleil devient une silhouette ; de côté, il prend du relief.</p>
 </section>
@@ -832,7 +853,7 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 <p-t at="42,67" nom="La prochaine porte">Verte. Les autres sont orange, celle du départ est en damier.</p-t>
 <p-t at="58,77.8" nom="Tour et chrono">Au centième, quelle que soit la fluidité de l’image.</p-t>
 <p-t at="58,82.6" nom="Porte, record, écart">Dès le deuxième tour, MEILL : le meilleur tour. L’écart du dernier tour suit, + ou −. DÉMO quand le jeu pilote.</p-t>
-<p-t at="82,50" nom="Les portes sur la carte">Des barres. La prochaine est jaune.</p-t>
+<p-t at="82,50" nom="Les portes sur la carte">Des barres. La prochaine est verte.</p-t>
 </g-planche>
 <g-etapes>
 <li><h4>Courir</h4><p>Le drone est posé derrière la porte de départ, désarmé. L’affichage dit <b>VERS LA PORTE DE DÉPART</b>.</p></li>
@@ -910,7 +931,7 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 <tr><td>Il part tout seul de côté</td><td>Le vent, ou une hélice abîmée.</td><td>Penchez contre le vent ; lisez l’alerte.</td></tr>
 <tr><td>Il s’enfonce en avançant</td><td>Penché, il porte moins.</td><td>Un peu plus de gaz, ou ALT HOLD.</td></tr>
 <tr><td>En Acro, il se retourne</td><td>Manche tenu : il tourne tant que vous poussez.</td><td>Coup bref, retour au centre, contre-coup.</td></tr>
-<tr><td>Je ne vois que le ciel en FPV</td><td>La caméra est relevée de 30°.</td><td>Normal à l’arrêt. Réduisez l’inclinaison, ou avancez.</td></tr>
+<tr><td>Je ne vois que le ciel en FPV</td><td>La caméra est relevée, de 15 à 30° selon le modèle.</td><td>Normal à l’arrêt. Réduisez l’inclinaison, ou avancez.</td></tr>
 <tr><td>Il secoue en descendant</td><td>Il traverse son sillage.</td><td>Descendre plus lentement, ou en avançant.</td></tr>
 <tr><td>ALT HOLD ne répond pas</td><td>Whoop sans baromètre, ou gaz jamais montés.</td><td>Autre drone, ou donnez des gaz.</td></tr>
 <tr><td>Il ne se pose pas</td><td>ALT HOLD est allumé.</td><td><k do="sas">KeyT</k>, puis réduire.</td></tr>
@@ -943,7 +964,8 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 <li><k do="flightMode">KeyF</k> mode suivant</li>
 <li><k do="sas">KeyT</k> ALT HOLD</li>
 <li><k do="gear">KeyG</k> tortue</li>
-<li><k do="jetSystem:recover">S-KeyX</k> relancer</li>
+<li><k do="jetSystem:recover">S-KeyX</k> relancer (en vol : deux fois)</li>
+<li><k do="target">Tab</k> la roue du drone</li>
 <li><k do="stopFlight">Backspace</k> couper les aides</li>
 <li><k do="held:throttleUp">ArrowUp</k> <k do="held:throttleDown">ArrowDown</k> gaz</li>
 <li><k do="held:pitchDown">KeyW</k> <k do="held:pitchUp">KeyS</k> tangage</li>

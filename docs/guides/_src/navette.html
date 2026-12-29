@@ -473,7 +473,7 @@ herosalt: La navette Atlantis quitte son pas de tir au lever du jour, sur la fla
 <t k="KeyH KeyN" do="held:rcsForward held:rcsBack" c="moteur" tenu>Translater en avant, en arrière.</t>
 <t k="KeyZ" do="throttleFull" c="moteur">Allumer les moteurs OMS.</t>
 <t k="KeyX" do="throttleCut" c="moteur">Couper les moteurs OMS.</t>
-<t k="S-KeyX" do="jetSystem:recover" c="auto">Arrêter toute rotation et tenir le sens du mouvement.</t>
+<t k="S-KeyX" do="jetSystem:recover" c="auto">En orbite, arrêter toute rotation et tenir le sens du mouvement. Dans l’air, rendre le plané au guidage.</t>
 <t k="KeyT" do="sas" c="auto">SAS : tenir l’attitude quand vous lâchez.</t>
 <t k="Digit1 Digit2" do="hold:prograde hold:retrograde" c="auto">Tenir le nez vers l’avant de l’orbite, vers l’arrière.</t>
 <t k="Digit3 Digit4" do="hold:radialOut hold:radialIn" c="auto">Tenir le nez loin de la Terre, vers elle.</t>
@@ -610,7 +610,7 @@ herosalt: La navette Atlantis quitte son pas de tir au lever du jour, sur la fla
 <li><b>Tournez doucement.</b> Au-dessus de Mach 1, le lacet n’a que ses petits propulseurs pour suivre le roulis. Un dérapage de plus d’un degré et demi à Mach 5 brise la navette.</li>
 <li><b>Ne tirez pas fort.</b> Au-delà de 3,8 g, elle se brise aussi.</li>
 <li><b>L’aérofrein est votre seule manette des gaz.</b> Trop vite ou trop haut : ouvrez-le. Trop court : fermez-le et ne traînez pas en virage.</li>
-<li><b>Il n’y a pas de remise des gaz.</b> Si l’approche est ratée, sauvez l’atterrissage, pas le style.</li>
+<li><b>Il n’y a pas de remise des gaz.</b> Les moteurs sont éteints : la touche plein gaz est refusée, et le jeu le dit. Si l’approche est ratée, sauvez l’atterrissage, pas le style.</li>
 </ul>
 
 <h3 id="piloter-assistance">Les niveaux d’assistance</h3>
@@ -623,7 +623,7 @@ herosalt: La navette Atlantis quitte son pas de tir au lever du jour, sur la fla
 <tr><td><b>Débutant</b></td><td>De même, à moins de 2 km, et deux fois plus lentement.</td></tr>
 </tbody>
 </table>
-<p>On les choisit dans <b>Réglages</b>, <b>Jeu</b>, <b>Engins spatiaux</b>, ou dans la roue, <b>Vaisseau</b>, <b>Assistance</b>. <k do="jetSystem:recover">S-KeyX</k> marche à tous les niveaux : la rotation s’arrête, puis la navette se remet dans le sens de sa route. Ce geste est fait pour l’orbite. Dans l’air, reprenez plutôt l’autopilote avec <k do="auto:entry">S-KeyG</k>.</p>
+<p>On les choisit dans <b>Réglages</b>, <b>Jeu</b>, <b>Engins spatiaux</b>, ou dans la roue, <b>Vaisseau</b>, <b>Assistance</b>. <k do="jetSystem:recover">S-KeyX</k> marche à tous les niveaux. En orbite, la rotation s’arrête, puis la navette se remet dans le sens de sa route. Dans l’air, la même touche rend le plané au guidage d’atterrissage, comme <k do="auto:entry">S-KeyG</k>.</p>
 </section>
 
 <section id="automatismes" court="Automatismes">
@@ -813,7 +813,7 @@ herosalt: La navette Atlantis quitte son pas de tir au lever du jour, sur la fla
 <g-fig src="img/navette/siege-montee.avif" alt="La montée vue du siège du commandant, les écrans allumés">La montée à T+51 s, vue du siège. En bas à gauche, la carte de la montée ; en haut à droite, celle de l’autopilote.</g-fig>
 <g-rang>
 <g-zoom src="img/navette/siege-montee.avif" at="1,78,17.4,20.2" alt="La carte de la montée à T+51 s">La carte de la montée : l’horloge, ce qui brûle, puis les boutons. <b>Perdre un moteur</b> sert à s’entraîner.</g-zoom>
-<g-zoom src="img/navette/siege-montee.avif" at="84.5,6.7,15.4,21.6" alt="La carte Décoller pendant la montée">La carte de l’autopilote : hauteur, vitesse, charge, temps avant la séparation.</g-zoom>
+<g-zoom src="img/navette/siege-montee.avif" at="84.5,6.7,15.4,31" alt="La carte Décoller pendant la montée">La carte de l’autopilote : hauteur, vitesse, charge, temps avant la séparation.</g-zoom>
 </g-rang>
 
 <h3 id="lancement-iss">Partir vers l’ISS</h3>
@@ -1263,7 +1263,7 @@ herosalt: La navette Atlantis quitte son pas de tir au lever du jour, sur la fla
 <tr><td><b>Le décollage de la navette</b></td><td>Le compte, la montée, ses étapes.</td></tr>
 <tr><td><b>La navette vers la station</b></td><td>Le tour sous l’ISS, l’axe, le contact.</td></tr>
 <tr><td><b>Hubble pris avec le bras</b></td><td>L’approche, la saisie, le berceau.</td></tr>
-<tr><td><b>Poser la navette</b></td><td>Le cône, la pente raide, la ressource, le toucher. La consigne y demande le train à 90 mètres : à la main, sortez-le plus tôt sans attendre, il met huit secondes.</td></tr>
+<tr><td><b>Poser la navette</b></td><td>Le cône, la pente raide, la ressource, le toucher. Le train se sort avant 600 mètres : il met huit secondes.</td></tr>
 </tbody>
 </table>
 

@@ -27,6 +27,9 @@ const DAY: Shot[] = [
   { name: "5-roulis", t: 14, around: { yaw: 40, pitch: 6, dist: 230 } },
   { name: "6-colonne", t: 45, from: [3200, 3600, 3], at: [0, 0, 2600] },
   { name: "7-air-mince", t: 70, around: { yaw: 60, pitch: 10, dist: 260 } },
+  // (the boosters let go: their little motors' smoke, the end of the trail — no flat face, 29 Dec 2026)
+  { name: "8-separation", t: 125.2, around: { yaw: 110, pitch: 6, dist: 150 } },
+  { name: "9-apres", t: 126.4, around: { yaw: 110, pitch: 6, dist: 220 } },
 ];
 const NIGHT: Shot[] = [
   { name: "nuit-1-moteurs", t: -3.2, from: [70, -75, 30], at: [0, -3, 28] },

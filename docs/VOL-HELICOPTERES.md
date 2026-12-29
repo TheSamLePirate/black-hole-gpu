@@ -82,8 +82,8 @@ Pendant que vous pilotez, avec le stationnaire tenu, **ses protections veillent*
 ## Leçon 5 — Le laisser voler
 
 1. **U** : il décolle seul et tient le stationnaire à 12 m.
-2. **⇧,** (⇧M en QWERTY) : il suit le plan de vol (carte **M**, ou l'ordinateur de vol) et se pose au dernier point. Un lieu choisi sur la carte avec
-   « voler vers » suffit. En route il garde 60 m au-dessus du relief qu'il voit venir, ralentit devant une pente trop raide, et freine
+2. **⇧,** (⇧M en QWERTY) : il suit le plan de vol (carte **M**, ou l'ordinateur de vol) et se pose au dernier point. Un seul point suffit :
+   dans le plan de vol, cliquer la carte à l'endroit voulu. En route il garde 60 m au-dessus du relief qu'il voit venir, ralentit devant une pente trop raide, et freine
    à temps pour s'arrêter.
 3. **F7** : il se pose là où il est, après s'être arrêté.
 4. **ù** (' en QWERTY) en vol : il tient le cap, la vitesse et l'altitude qu'il a. Chaque axe est indépendant : pencher le manche lui reprend le cap,
@@ -213,7 +213,7 @@ l'autre garde la place et la vitesse.
 | Levier | ↑ ↓ | RT · LT | la manette des gaz ; en stationnaire tenu, son milieu tient la hauteur |
 | Niveau d'aide | F | A | une touche |
 | Stabiliser : à plat, arrêté, tenu | T | — | une touche |
-| La roue : tout ce qu'il sait faire | Tab | la roue des avions | — |
+| La roue : tout ce qu'il sait faire | Tab | — (au clavier seulement) | « Cible suivante », maintenue |
 | Portes coulissantes (sous 110 km/h) | ⇧B | X | une touche |
 | Décoller seul · se poser seul | U · F7 | — | une touche |
 | Autopilote : tenir, lâcher | ù (' en QWERTY) | Menu | une touche |
@@ -288,4 +288,4 @@ vent, pente de 5 %), toucher le plus dur 1,8 m/s ; 8 cas sur 8 au-dessus d'une b
 
 **Limites du jeu, à ce jour.** Les autres navires que les porte-avions n'ont pas de pont où se poser ; les vagues ne le font pas rouler sur l'eau. Les chiffres des moteurs autres que le couple
 (N1, TOT, huile, débit) sont estimés d'après lui. L'essuie-glace et les prises de la cabine
-se manœuvrent sans effet dehors. Une charge ne heurte que le sol. En réseau, les autres ne voient ni la charge, ni le sauveteur, ni le faisceau. Les niveaux du son sont estimés, sans enregistrement de référence. Pas de givrage ni de masque de vent.
+se manœuvrent sans effet dehors. Une charge ne heurte que le sol. En salle, les autres voient ce qui pend au treuil ou à l'élingue, les flotteurs et le projecteur. Les niveaux du son sont estimés, sans enregistrement de référence. Pas de givrage ni de masque de vent.

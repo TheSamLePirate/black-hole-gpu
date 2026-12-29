@@ -90,11 +90,11 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 
 <h3 id="titre-vaisseau">Depuis l’écran-titre</h3>
 <g-planche src="img/endurance/hangar.avif" alt="L’écran En vaisseau, onglet Endurance : la fiche, les destinations et les scènes" legende="L’écran « En vaisseau », onglet Endurance.">
-<p-t at="31.500,12.900" nom="Les onglets">Un par vaisseau.</p-t>
-<p-t at="28.500,23" nom="La fiche">Sa masse, sa poussée comparée à celle du Ranger, ce qu’elle peut faire.</p-t>
-<p-t at="21.500,34" nom="Les destinations">Les orbites où la placer.</p-t>
-<p-t at="24,45.500" nom="Un lieu fermé">Grisé : l’Endurance ne se pose pas.</p-t>
-<p-t at="27.500,84" nom="Les scènes">Des situations prêtes, avec d’autres vaisseaux autour.</p-t>
+<p-t at="38.500,13.200" nom="Les onglets">Un par vaisseau.</p-t>
+<p-t at="83.500,76.500" nom="La fiche">Sa masse, sa poussée comparée à celle du Ranger, ce qu’elle peut faire.</p-t>
+<p-t at="25,25" nom="Les destinations">Les orbites où la placer. Celle qui est choisie s’écrit sous la fiche.</p-t>
+<p-t at="29,37.700" nom="Un lieu fermé">Grisé : l’Endurance ne se pose pas.</p-t>
+<p-t at="24.500,84" nom="Les scènes">Des situations prêtes, avec d’autres vaisseaux autour.</p-t>
 </g-planche>
 <table>
 <thead><tr><th>Destination</th><th>Où vous êtes</th><th>Bon pour</th></tr></thead>
@@ -697,8 +697,9 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <p-t at="20.200,15.800" nom="Les onglets">ORBITE, CIBLE, ATTERRIR, MISSION. ATTERRIR ne sert pas à l’Endurance.</p-t>
 <p-t at="20.200,45.500" nom="La destination">Choisie dans la liste, avec sa distance.</p-t>
 <p-t at="20.200,55.700" nom="L’arrivée">Orbite, survol ou retour libre, puis l’altitude.</p-t>
-<p-t at="37.500,55" nom="La trajectoire">En pointillé orange, votre route avec les poussées du plan.</p-t>
+<p-t at="38,62" nom="La trajectoire">En pointillé orange, votre route avec les poussées du plan.</p-t>
 <p-t at="62.800,53.700" nom="La poussée choisie">Son heure, son Δv, sa durée : vingt-trois minutes.</p-t>
+<p-t at="51,14.500" nom="Le résumé">Il s’affiche un instant après <b>Planifier</b>.</p-t>
 <p-t at="89,7.300" nom="L’analyse">L’orbite et la cible en chiffres, le budget de Δv.</p-t>
 <p-t at="81.500,63.300" nom="Le plan">Chaque poussée, à modifier au chiffre près.</p-t>
 <p-t at="42,91.100" nom="La frise du temps">Glissez-la : les astres et le vaisseau avancent. Présent y revient.</p-t>
@@ -773,12 +774,13 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 </ul>
 <g-planche src="img/endurance/plan-mission.avif" alt="Le plan de mission vers la Lune : la chronologie des poussées et le budget" legende="Le plan de mission d’un trajet vers la Lune.">
 <p-t at="55.500,43" nom="Le budget">Le Δv prévu, celui des réservoirs, la marge.</p-t>
-<p-t at="29,50.300" nom="Le départ">Il attend le bon moment : ici, vingt-huit heures.</p-t>
+<p-t at="29,50.300" nom="Le départ">Il attend le bon moment : ici, vingt et une heures.</p-t>
 <p-t at="46,54.500" nom="Les changements d’astre">Le moment où la Lune prend le relais de la Terre.</p-t>
-<p-t at="39,57" nom="La capture">La poussée qui freine et met en orbite.</p-t>
+<p-t at="38,56.700" nom="La capture">La poussée qui freine et met en orbite.</p-t>
 <p-t at="48.500,63.800" nom="Les boutons">Exécuter, Effacer, ou retourner à l’ordinateur de vol.</p-t>
 </g-planche>
 <g-zoom src="img/endurance/plan-mission.avif" at="29.300,33.500,41.400,33" alt="Le plan de mission de près : départ, correction, entrée dans la sphère de la Lune, capture, orbite">Les lignes du plan : quand, combien, combien de temps de poussée. Une correction à 0 ne sera pas volée.</g-zoom>
+<p>Si le départ coûterait bien plus que la normale, l’ordinateur refuse et dit pourquoi. Planifiez alors un autre jour, ou depuis une autre orbite.</p>
 <p><k do="route">S-KeyO</k> ouvre cette fenêtre. Elle se lit de haut en bas, comme un programme de bord.</p>
 
 <h3 id="temps-voyage">Le temps qui passe</h3>
@@ -891,7 +893,7 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <li><h4>Regarder par la caméra d’amarrage</h4><p>Le port tourne au centre de l’image. S’il décrit un cercle, vous n’êtes pas dans l’axe.</p></li>
 <li><h4>Rouler avec lui</h4><p>Tenez <k do="held:rollLeft">KeyQ</k> ou <k do="held:rollRight">KeyE</k> jusqu’à ce que le port semble fixe. C’est le ciel qui tourne maintenant.</p></li>
 <li><h4>Avancer lentement</h4><p>Un dixième de mètre par seconde pour finir. Au contact, l’écart de rotation doit rester sous 3° par seconde.</p><voir><b>Amarré à Endurance</b>, avec le nom du port et la vitesse du contact.</voir></li>
-<li><h4>Arrêter l’ensemble</h4><p>Prenez l’Endurance avec <k do="vessel:1">BracketRight</k> et appuyez sur <k do="jetSystem:recover">S-KeyX</k>. Sa force arrête la rotation en quelques secondes. Le Ranger seul n’y arrive pas : neuf cents tonnes sont trop lourdes pour ses propulseurs, et sa récupération abandonne après trente secondes.</p></li>
+<li><h4>Arrêter l’ensemble</h4><p>Prenez l’Endurance avec <k do="vessel:1">BracketRight</k> et appuyez sur <k do="jetSystem:recover">S-KeyX</k>. Sa force arrête la rotation en quelques secondes. Depuis le Ranger, la même touche marche aussi, mais lentement : neuf cents tonnes sont lourdes pour ses propulseurs. Il annonce les minutes qu’il lui faut, et continue tant que la rotation baisse.</p></li>
 </g-etapes>
 <p>L’autopilote <k do="auto:dock">KeyB</k> sait le faire seul, en trois minutes au plus depuis 150 mètres. Regardez-le une fois avant d’essayer.</p>
 <p>Si vous êtes à bord de l’Endurance, ne demandez pas cet exploit à votre visiteur : arrêtez l’anneau.</p>
@@ -997,7 +999,7 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 </tbody>
 </table>
 <p>La page CLK d’un écran additionne l’écart. À 18 M, un tour de Gargantua prend 66 heures à près d’un quart de la vitesse de la lumière.</p>
-<g-note type="jeu" titre="Et les sept ans par heure du film ?"><p>Dans le film, une heure sur Miller vaut sept ans sur Terre. Il faut pour cela une planète presque collée à un trou noir qui tourne à un cheveu du maximum. Dans le jeu, Miller est à 10 M, pour qu’on puisse s’y rendre et en repartir. Les textes de l’école et des missions citent les sept ans du film ; l’affichage, lui, donne l’écart calculé.</p></g-note>
+<g-note type="jeu" titre="Et les sept ans par heure du film ?"><p>Dans le film, une heure sur Miller vaut sept ans sur Terre. Il faut pour cela une planète presque collée à un trou noir qui tourne à un cheveu du maximum. Dans le jeu, Miller est à 10 M, pour qu’on puisse s’y rendre et en repartir. Une heure y vaut environ 1 h 11 au loin. L’école et les missions citent la phrase du film, puis donnent cette valeur.</p></g-note>
 
 <h3 id="voyager-trou">Voyager autour de Gargantua</h3>
 <p>Ici, passer d’un monde à l’autre demande des milliers de kilomètres par seconde. Avec le moteur <b>Équipage</b>, à 0,24 g, il faudrait des mois de poussée. Vous avez trois solutions :</p>
@@ -1045,7 +1047,7 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <l r="AMARRÉ">Le Lander, si vous voulez vous poser<pq>L’Endurance attendra en haut. Sans Lander ni Ranger, vous ne verrez le sol que de loin.</pq></l>
 <l r="LUNE">Destination <k do="missions">KeyO</k></l>
 <l r="ORBITE, 100 KM">Arrivée</l>
-<l r="VÉRIFIÉ">PLANIFIER<pq>Le départ demande 3,1 km/s, donc vingt-trois minutes de poussée. L’ordinateur peut attendre plus d’un jour que la Lune soit bien placée.</pq></l>
+<l r="VÉRIFIÉ">PLANIFIER<pq>Le départ demande 3,1 km/s, donc vingt-trois minutes de poussée. L’ordinateur peut attendre plus d’un jour que la Lune soit bien placée.</pq></l>
 <l r="SAUVÉ">Partie <k do="quickSave">F5</k></l>
 <l r="VOLÉ">EXÉCUTER</l>
 <l r="5 TR/MIN">Anneau, pendant les trois jours et demi de route <k do="spaceSystem:ringUp">S-BracketRight</k></l>
@@ -1146,13 +1148,13 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <table>
 <thead><tr><th>Chapitre</th><th>Ce qu’il demande</th><th>Conseil</th></tr></thead>
 <tbody>
-<tr><td><b>2 · L’Endurance</b></td><td>Lancer l’anneau au-delà de quatre tours par minute, puis planifier le départ</td><td>Cinq appuis sur <k do="spaceSystem:ringUp">S-BracketRight</k>, puis <k do="missions">KeyO</k></td></tr>
-<tr><td><b>6 · La fronde</b></td><td>Partir de 40 M de Gargantua, descendre sous 8 M, remonter au-delà de 40 M</td><td>Lisez la note ci-dessous</td></tr>
+<tr><td><b>2 · L’Endurance</b></td><td>Lancer l’anneau au-delà de quatre tours par minute, puis planifier le départ</td><td>Cinq appuis sur <k do="spaceSystem:ringUp">S-BracketRight</k>, puis <k do="missions">KeyO</k>, onglet <b>MISSION</b>, Saturne, <b>PLANIFIER</b> et <b>AU PLAN</b>. La hauteur d’arrivée est relevée au-dessus des anneaux</td></tr>
+<tr><td><b>6 · La fronde</b></td><td>Tomber de 40 M vers Gargantua, passer sous 8 M, ressortir au-delà de 40 M</td><td>Moteurs coupés, accélérez le temps. Voir la note ci-dessous</td></tr>
 </tbody>
 </table>
-<g-note type="attention" titre="Réussir la fronde">
-<p>Choisissez d’abord le moteur <b>Cinéma</b> : avec le moteur Équipage, le vaisseau tombe dans le trou noir.</p>
-<p>Vous partez immobile. Poussez de côté, dans le sens où tourne le disque, jusqu’à environ 0,075 fois la vitesse de la lumière. Coupez et laissez-vous tomber. Vers 4 M, au plus près, poussez dans le sens de la marche : le vaisseau remonte au-delà de 40 M.</p>
+<g-note type="astuce" titre="Réussir la fronde">
+<p>L’Endurance est déjà lancée sur la bonne trajectoire : sans toucher aux moteurs, elle passe à moins de 8 M, tourne autour de Gargantua et repart. Accélérez le temps et regardez.</p>
+<p>Pour repartir plus vite, poussez dans le sens de la marche au plus près du trou noir : c’est là qu’une poussée rapporte le plus. N’y freinez pas : elle part avec juste assez d’élan pour ressortir.</p>
 </g-note>
 
 <h3 id="autour-delle">Celles qui se jouent autour d’elle</h3>
@@ -1241,7 +1243,7 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <tr><td>Rebond sur un port</td><td>Trop vite, trop de travers ou trop de côté</td><td>Reculez de dix mètres, annulez la dérive, recommencez</td></tr>
 <tr><td>Le temps ne m’obéit plus</td><td>L’autopilote le règle</td><td>Le bouton de temps de la carte du hub</td></tr>
 <tr><td>Point fixe engagé, je tombe</td><td>0,24 g ne porte pas le poids près de la Terre</td><td><k do="stopFlight">Backspace</k>, prograde, plein gaz</td></tr>
-<tr><td>Transfert dans la roue ne fait rien</td><td>Il attend un plan à faible poussée</td><td>Passez par l’onglet MISSION, puis <b>EXÉCUTER</b></td></tr>
+<tr><td>Transfert dans la roue ne fait rien</td><td>Aucun transfert à faible poussée n’est planifié</td><td>Près de Gargantua, avec le moteur Équipage : ordinateur de vol, <b>PLANIFIER</b>, puis <b>VOLER LE TRANSFERT</b>. Ailleurs, l’onglet MISSION, puis <b>EXÉCUTER</b></td></tr>
 </tbody>
 </table>
 
