@@ -434,7 +434,7 @@ test("the wormhole, as its brief says: the target held, full throttle, the time 
         step();
         c.spaceMissionFrame(1 / 30, rangerStatus(s, c, c.flightInfo(), c.time));
       }
-      expect([engine, score]).toEqual([engine, 20]);
+      expect(`${engine} ${score}`).toBe(`${engine} 20`);
       resetFlights();
     }
   } finally {
