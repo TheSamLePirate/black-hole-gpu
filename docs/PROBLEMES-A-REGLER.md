@@ -610,7 +610,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   « FREON LOOP » vient du terminal de l'ordinateur de bord, copie de celui du pilote : il reste dans la langue du pilote, exprès.
 - **Piste** : envoyer l'identifiant et laisser le jeu du pilote trouver le nom dans sa langue.
 
-## ~~Crew, navette : des chiffres collés à leur nom, en °F et en psi sous « MÉTRIQUE » (relevé le 29 décembre 2026, e2e `crew-shuttle`, kerr-mini)~~ — réglé le 29 décembre 2026 (`835288921`) ; garde `tests/crew-shuttle.test.ts`
+## ~~Crew, navette : des chiffres collés à leur nom, en °F et en psi sous « MÉTRIQUE » (relevé le 29 décembre 2026, e2e `crew-shuttle`, kerr-mini)~~ — réglé le 29 décembre 2026 (`835288921`, `4931521ba`) ; garde `tests/crew-shuttle.test.ts`
 
 - **Vu** (`2-systemes.png`, `4-rentree.png`, 1180 × 820) : « huile70 °F », « temp202 °F », « carb.100 % » sans espace. Les températures sont en °F,
   les pressions en psi et le fréon en lb/h alors que la console est en métrique.
@@ -638,7 +638,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Cause** : les avis, la boussole, le mode et la pastille partagent le haut du centre de l'écran. La carte range déjà les alertes et l'écran
   du drone sous elle (`src/ui/netask.ts`, `--ask-low`), pas le mode de l'hélicoptère.
 
-## ~~Une mission spatiale continuerait dans un autre appareil (relevé le 28 décembre 2026, session Crew, lu dans le code)~~ — réglé le 29 décembre 2026 (`75f2e08ed`), décision de Sam : arrêtée et dite, pas un échec ; `ACT-3` de `activities-explore`, `tests/spacemissions.test.ts`
+## ~~Une mission spatiale continuerait dans un autre appareil (relevé le 28 décembre 2026, session Crew, lu dans le code)~~ — réglé le 29 décembre 2026 (`75f2e08ed`, `4931521ba`), décision de Sam : arrêtée et dite, pas un échec ; `ACT-3` de `activities-explore`, `tests/spacemissions.test.ts`
 
 - **Supposé, non essayé** : `activitiesLeft` (`src/controller/activity.ts`) ne termine que les activités aériennes au changement d'appareil.
   Une mission, un défi ou une leçon d'un vaisseau n'y est pas, et leurs contrôleurs ne lisent pas l'appareil piloté pour finir.

@@ -24373,3 +24373,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves** (vrai contrôleur, sans affichage) : chapitres 1, 4, 5, 6 et 7, Lune et Mars à 20/20 avec le moteur Équipage et avec le Cinéma ;
   essai permanent dans [spacemissions](tests/spacemissions.test.ts), rouge sans l'un ou l'autre correctif.
 - **Limites** : les chapitres 2 et 3, l'ISS et le secours n'ont pas été volés jusqu'au bout ; rien de cela vu à l'image.
+- **Décisions de Sam complétées** : console Crew de la navette, l'autre unité entre parenthèses dans les deux systèmes (207 bar (3000 psi), ou
+  3000 psi (207 bar)) ; la mission arrêtée au changement d'appareil dit de la relancer depuis Missions, `ACT-3` a ses deux témoins.
+- **`origin/main` intégré** (`2285d998e`) : trois défauts corrigés des deux côtés, une seule version gardée de chacun.
