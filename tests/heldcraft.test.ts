@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { fleet } from "../src/fleet";
 import { advanceFrameClock } from "../src/frameclock";
-import { CRAFT_SETTINGS, HeldCraft, PAGE_FIELDS } from "../src/game/heldcraft";
+import { CRAFT_SETTINGS, HeldCraft, PAGE_FIELDS, TOLD, UNTOLD } from "../src/game/heldcraft";
 import { setGroundRelief, toBodyFixed } from "../src/system/our-surface";
 import { M_METRES } from "../src/units";
 import type { VesselId } from "../src/vessels";
@@ -123,4 +123,16 @@ test("what stays with the page's controller exists on it: a field renamed is not
   } finally {
     teardownWorld(run);
   }
+});
+
+test("every word a controller has for its page is sorted: told by the craft held (TOLD), or not, for a reason (UNTOLD)", async () => {
+  const words = new Set<string>();
+  const src = `${import.meta.dir}/../src`;
+  for (const f of ["controls.ts", ...new Bun.Glob("controller/*.ts").scanSync(src)])
+    for (const m of (await Bun.file(`${src}/${f}`).text()).matchAll(/^\s+(on[A-Z]\w*)(\?:|: \(\() /gm)) words.add(m[1]!);
+  // (its loss: the host's `lost`)
+  const known = [...TOLD, ...UNTOLD, "onCraftLost"] as string[];
+  expect([...words].filter((k) => !known.includes(k)).sort()).toEqual([]);
+  expect(words.size).toBeGreaterThan(30);
+  expect(TOLD.filter((k) => (UNTOLD as readonly string[]).includes(k))).toEqual([]);
 });

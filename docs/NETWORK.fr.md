@@ -230,6 +230,8 @@ de chacun reçue par l'autre à −8 à −12 dBFS, allumée « parle », deux b
   au-dessus du relief devant eux, ou font demi-tour. Le carburant est annoncé à 10 min puis à 3 min ; l'avion ne se pose pas seul.
   - **⇧K** le reprend là où il est arrivé, pilote automatique encore engagé ; **⌫** le reprend et coupe tout.
   - Les autres ordres (touches de vol, TARS, équipage, Linux) sont refusés, avec la raison.
+  - Vos équipiers IA volent avec lui, une mission partagée continue. Son bilan, celui d'une leçon ou le compte rendu d'un atterrissage est annoncé en une ligne,
+    et s'ouvre à votre retour.
   - En plein match ou en plein combat, on ne peut pas commencer à suivre quelqu'un ; abattu dans un match, si. Un combat qui commence pendant ce temps
     est annoncé. Une navette qui plane à la main doit d'abord être confiée à son atterrissage automatique.
 - **Un spectateur** (le lien de la salle avec `&role=spectator`, ou le rôle du panneau) suit aussitôt le premier

@@ -299,7 +299,10 @@ export class NetMatch {
       return this.crashSeen(`w${from}:${String(ev.k)}`, !!ev.broke, at, null);
     }
     if (kind === "hitWing" && ev.to === this.me) {
-      this.d.camera.wingHurt(Number(ev.k), Number(ev.dmg) || 0, this.nameOf(from));
+      // (ours held: our wingmen are with it)
+      const hurt = (c: CameraController) => c.wingHurt(Number(ev.k), Number(ev.dmg) || 0, this.nameOf(from));
+      if (this.d.session.held.c) this.d.session.held.run(hurt);
+      else hurt(this.d.camera);
       this.addFeed(`${this.nameOf(from)} → ${String(ev.k)}`, this.colourOf(from));
       return;
     }
@@ -651,7 +654,8 @@ export class NetMatch {
     c.l16Me = this.me;
     c.l16InMatch = !!this.match;
     const now = performance.now();
-    if (!net?.room || now - this.l16At < 500 || fleet.active !== "f35") return;
+    // (another followed: the radar on the page is his)
+    if (!net?.room || now - this.l16At < 500 || fleet.active !== "f35" || this.d.session.follow) return;
     if (net.room.members.filter((m) => m.role === "pilot").length < 2) return;
     this.l16At = now;
     const tr: [string, number][] = [];
