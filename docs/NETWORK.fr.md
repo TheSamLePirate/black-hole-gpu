@@ -9,7 +9,7 @@ reste entier : rien ne se connecte tant que le joueur ne demande pas une salle, 
 
 ## Démarrer
 
-1. **Ouvrir le panneau Réseau** : **Échap** (le menu pause) → **Réseau — jouer ensemble** ; ou **Tab maintenu**
+1. **Ouvrir le panneau Réseau** : **Échap** (le menu pause) → **Jouer ensemble** ; ou **Tab maintenu**
    (la roue) → **Réseau**. (Le panneau peut être masqué : Réglages › Réseau.)
 2. **Votre nom et votre couleur** en haut du panneau.
 3. **Créer une salle** (un nom, un mot de passe facultatifs) → son **code de six lettres** s'affiche, avec
@@ -25,7 +25,7 @@ reste entier : rien ne se connecte tant que le joueur ne demande pas une salle, 
 
 ## Les salles (R0)
 
-- **Réseau — jouer ensemble** (le menu pause, la roue) : un pseudo et une couleur ; **Créer une salle**
+- **Jouer ensemble** (le menu pause, la roue) : un pseudo et une couleur ; **Créer une salle**
   (un nom et un mot de passe, tous deux facultatifs) ou en **Rejoindre** une par son code, comme pilote,
   spectateur ou écran instruments ; **Vos salles** : celles que l'appareil connaît, rejointes d'un clic,
   supprimées par leur propriétaire.

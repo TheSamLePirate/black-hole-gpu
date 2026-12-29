@@ -1968,12 +1968,19 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
           }
         }
       }
-      // (an ejection — W5 —: the seat's rocket's smoke, its first second; the wreck's crash, a column of black smoke rising a minute
+      // (an ejection — W5 —: the seat's rocket's smoke, its first second — balls (kind 12): a ribbon ten metres wide and
+      // no longer was a square with dotted seams, 29 Dec 2026 —; the wreck's crash, a column of black smoke rising a minute
       // and a half)
       if (EJ) {
         if (EJ.E.t < 1.2 && EJ.E.t > 0.15) {
           const q = here(EJ.E.p.map((v, k) => v - EJ.E.up[k]! * 0.5));
-          if (q) src.push({ key: "ejr", p: q, kind: 4, str: EJ.E.t < 0.6 ? 1 : 0.4 });
+          if (q)
+            src.push({
+              key: "ejr",
+              p: q,
+              kind: 12,
+              str: Math.min((EJ.E.t - 0.15) / 0.1, 1) * (EJ.E.t < 0.6 ? 1 : 0.4 * (1 - (EJ.E.t - 0.6) / 0.6)),
+            });
         }
         const C = EJ.crash;
         const age = C ? EJ.t - C.t : -1;

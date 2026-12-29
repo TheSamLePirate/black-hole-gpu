@@ -2755,7 +2755,7 @@ struct Seg {
   k: vec4f, // optical depths at a and b, distances along the trail [m]
   m: vec4f, // kind (0 an engine's, 1 a wingtip's, 2 a wing's vapour sheet, 3 a fighter's wingtip thread, 4 a missile's smoke,
             // 5 a flare's, 6 a chaff bundle's cloud, 7 a wet runway's spray, 8 a tyre's smoke, 9 an airliner's wing's
-            // veil — contrails.ts TrailKind); yzw a sheet's span (ship frame; zero: the ribbon turned to the eye)
+            // veil, 10 a burning engine's, 11 a distress signal's puffs, 12 a short burst's — contrails.ts TrailKind); yzw a sheet's span (ship frame; zero: the ribbon turned to the eye)
 };
 @group(0) @binding(19) var<storage, read> segs: array<Seg>;
 
@@ -2793,7 +2793,7 @@ fn trailVs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   let w = mix(G.a.w, G.b.w, e);
   var o: TOut;
   o.p = p + side * (sd * w);
-  // (a distress signal's smoke: a puff, turned to the eye)
+  // (a distress signal's smoke, a short burst's: a puff, turned to the eye)
   if (G.m.x > 10.5) {
     let f = normalize(pa);
     let r = normalize(cross(vec3f(0.0, 1.0, 0.0), f));
@@ -2833,7 +2833,9 @@ fn smokePuff(in: TOut, room: f32) -> vec4f {
   // (its bumps by the noise too: the light wraps round it, dimmed through its thickness)
   let lit = clamp(0.5 + 0.5 * dot(n, l) + 0.9 * (nz - 0.5), 0.0, 1.0);
   let Ea = 0.5 * (irradiance(n) + irradiance(-n));
-  let L = (vec3f(0.86, 0.2, 0.03) / PI) * (Ek * (0.05 + 0.19 * lit * lit) + 0.7 * Ea);
+  // (its dye; a rocket's burst: white)
+  let dye = select(vec3f(0.86, 0.2, 0.03), vec3f(0.8), in.kind > 11.5);
+  let L = (dye / PI) * (Ek * (0.05 + 0.19 * lit * lit) + 0.7 * Ea);
   return shipAir(in.p, vec4f(L * S.light.x * a, a));
 }
 @fragment

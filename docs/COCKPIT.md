@@ -17,7 +17,7 @@ Dans le cockpit du Ranger (vue « Cockpit »), le pilote travaille au tableau av
 | `src/cockpit/lights.ts` | l'éclairage de la cabine : les plafonniers, les écrans comme lumières (groupés, leur couleur moyenne) |
 | `src/ship-lights.ts` | les feux du Ranger : navigation, anticollision, atterrissage ; posés sur la coque, leur rythme, leur uniforme |
 | `src/gear.ts`, `src/gear-mesh.ts` | le train : sa hauteur par appareil, sa sortie en 8 s, son alarme, le ventre ; ses jambes et ses trappes dessinées |
-| `src/ui/cockpitscreens.ts` | les écrans : dix pages pour chacun des huit affichages, leurs onglets, le chronomètre sur CLOCKS |
+| `src/ui/cockpitscreens.ts` | les écrans : treize pages pour chacun des huit affichages, leurs onglets, le chronomètre sur CLOCKS |
 | `src/shaders/ship.wgsl` | `ctlVs` et la matière 73 (les commandes, leurs lampes, le survol) ; `cabinShade` (plafonniers, nuit, écrans) ; `lampVs`/`lampFs` (le halo des feux) |
 
 ## Le pointeur
@@ -57,7 +57,7 @@ souris ─ ship.cabinRay (la caméra de la dernière image) ─ cockpitTarget �
 
 ## Les écrans
 
-Dix pages pour chacun des huit affichages : PFD, ORB, NAV, SYS, DCK, PLN, CLK, LOG, APP (l'approche), LDG (l'atterrissage).
+Treize pages pour chacun des huit affichages (`PAGES`) : PFD, ORB, NAV, SYS, DCK, PLN, CLK, LOG, APP (l'approche), LDG (l'atterrissage), CKL (les listes), EECOM (l'équipage et l'énergie), OBC (l'ordinateur de bord).
 - **Les onglets** n'apparaissent que sous le pointeur. Un clic choisit la page ; ce choix est gardé (réglage `cockpitPages`).
 - **Un clic sur la page déjà choisie** rend l'écran à sa page à lui, automatique : NAV redevient APPROACH près d'une piste, DOCKING redevient LANDING quand on est bas et lent.
 - **Le chronomètre** s'affiche sur CLOCKS à la place de l'heure locale : vert quand il tourne, ambre quand il est arrêté (au dixième).

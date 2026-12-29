@@ -90,7 +90,7 @@ export default {
   "Docking by hand (six degrees of freedom)": "L'amarrage à la main (six degrés de liberté)",
   "The ISS 60 m off: the axes aligned, the drift killed, closing at 0.1 m/s.":
     "L'ISS à 60 m : les axes alignés, la dérive annulée, l'approche à 0,1 m/s.",
-  "Hard dock. Closing under 0.3 m/s, within 30 cm of the axis.": "Amarré. Moins de 0,3 m/s, à moins de 30 cm de l'axe.",
+  "Hard dock. Closing under 0.5 m/s, within 30 cm of the axis.": "Amarré. Moins de 0,5 m/s, à moins de 30 cm de l'axe.",
   "The COAS": "Le COAS",
   "The reticle: a cross on our port's axis, the station's port a circle — green under one degree.":
     "Le réticule : une croix sur l'axe de notre port, le port de la station un cercle — vert sous un degré.",
