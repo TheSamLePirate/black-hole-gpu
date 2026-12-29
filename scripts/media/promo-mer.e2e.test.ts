@@ -111,7 +111,7 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
   /** the scene of a shot set, its data waited for, the clock held */
   const stage = async (t: Take) => {
     const ms = momentOf(t);
-    await app.js(`(() => { __bh.freeze(false); __bh.camera.spectator = null;
+    await app.js(`(() => { __bh.freeze(false); __bh.camera.spectator = null; __bh.camera.carrierClear();
       Object.assign(__bh.settings, { damage: true, sound: true, dof: false, traffic: true, trafficDelay: 0, seaLife: false, autosave: false, tide: "mean", weather: "custom", cloudForm: "cumulus", cloudDetail: "ultra",
         volumetricClouds: true, earthPipeline: "raster", detailReach: "veryFar", earthScenery: "high", earthOrtho: true, earthOverture: true, wind: 1, nearSea: "high", heliAssist: "gtc", heliProtect: true,
         sunShafts: ${t.shafts ?? 100}, exposure: ${t.ev ?? 0}, cabinLight: 0.6 }, ${JSON.stringify(SKIES[t.sky])});
@@ -161,6 +161,16 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
         __bh.camera.traffic.ships = ships; __bh.camera.trafficClock = () => window.__T; return ships.size; };
       return __shipsAt(${t.before ?? 3}); })()`);
     const lead = t.before ?? 3;
+    if (t.carrier) {
+      const V = t.carrier,
+        d = V.turn * D2R;
+      // (as far behind as it steams unseen)
+      const p = at([V.at[0] - Math.cos(d) * V.speed * lead, V.at[1] - Math.sin(d) * V.speed * lead, 0]);
+      const hdg = (((edge.sea + V.turn) % 360) + 360) % 360;
+      await app.js(
+        `(__bh.freeze(true), __bh.camera.carrierSpawn(${JSON.stringify(V.kind)}, { lat: ${p.lat}, lon: ${p.lon}, heading: ${hdg}, speed: ${V.speed} }), 1)`,
+      );
+    }
     if (t.heli) {
       const H = t.heli.sunward ? sunward(t.heli, az - edge.sea) : t.heli,
         hd = H.turn * D2R;

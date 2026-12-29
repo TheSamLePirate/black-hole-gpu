@@ -48,6 +48,8 @@ export interface Take {
   };
   /** ships: AIS type, length, beam [m], place, heading from the sea's bearing [°], speed [m/s] */
   boats?: { type: number; len: number; beam: number; at: At; turn: number; speed: number }[];
+  /** an aircraft carrier: which, where, its heading from the sea's bearing [°], its speed [m/s] */
+  carrier?: { kind: "cdg" | "ford"; at: At; turn: number; speed: number };
   /** the exposure over the meter's [EV]; the crepuscular rays' strength [%] */
   ev?: number;
   shafts?: number;
@@ -217,15 +219,15 @@ export const TAKES: Take[] = [
   },
   {
     name: "navire",
-    label: "a ship's bow wave, the H145 over it, the Sun behind",
-    ...{ hold: 9, place: CAVALIERE, sea: 180, day: JUILLET, sun: 9, sky: "aube", swell: [1.2, 9], shafts: 140, before: 6 },
-    heli: { kind: "h145", at: [478, -128, 40], turn: 90, speed: 13 },
-    boats: [{ type: 60, len: 128, beam: 21, at: [505, -150, 0], turn: 90, speed: 9 }],
+    label: "the Charles de Gaulle at dusk, the H145 beside it (the traffic's ferry, seen near, is a toy)",
+    ...{ hold: 9, place: CAVALIERE, sea: 180, day: JUILLET, sun: 8, sky: "aube", swell: [1.2, 9], shafts: 150, before: 6 },
+    heli: { kind: "h145", at: [742, -70, 44], turn: 90, speed: 13 },
+    carrier: { kind: "cdg", at: [820, -100, 0], turn: 90, speed: 10 },
     shot: (s) =>
       path(s, 9, "navire", [
-        { u: 0, at: [586, -24, 4.5], look: [508, -98, 16], fov: 50 },
-        { u: 0.5, at: [592, -22, 10], look: [505, -52, 20], fov: 52 },
-        { u: 1, at: [598, -58, 22], look: [496, 62, 22], fov: 50 },
+        { u: 0, at: [958, 118, 5], look: [812, -20, 26], fov: 50 },
+        { u: 0.5, at: [946, 40, 13], look: [806, 10, 28], fov: 52 },
+        { u: 1, at: [930, -70, 34], look: [760, 90, 26], fov: 54 },
       ]),
   },
   {
@@ -316,7 +318,7 @@ export const EDIT: {
   { name: "dessous", part: "jour", bars: 1.5, surf: 0 },
   // (the evening's theme begins as the eye comes out of the water)
   { name: "dessous", part: "soir", bars: 2, on: true, fade: true, surf: 0.35 },
-  { name: "navire", part: "soir", bars: 3, surf: 0.35, cap: ["Cavalière", "Var, le soir"] },
+  { name: "navire", part: "soir", bars: 3, surf: 0.35, cap: ["Le Charles-de-Gaulle", "Au large de Cavalière, Var"] },
   { name: "raz", part: "soir", bars: 3, surf: 0.8, cap: ["Pointe du Raz", "Finistère"] },
   { name: "nuages", part: "soir", bars: 3, fade: true, surf: 0 },
   { name: "rayons", part: "soir", bars: 3, fade: true, surf: 0.6 },
