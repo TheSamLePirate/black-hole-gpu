@@ -414,7 +414,7 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     file: "pupitre-explore.test.ts",
     title:
       "Le pupitre Circuit Playground : la carte branchée, débranchée, muette, bavarde, ses lignes fausses, la page cachée ou bloquée, " +
-      "l'interrupteur, l'alarme, ⌫, un autre appareil : aucun ordre sans doigt ni ordre qui reste, rien de périmé, trois éclats par seconde au plus (CPX-1…7)",
+      "l'interrupteur, l'alarme, ⌫, un autre appareil : aucun ordre sans doigt ni ordre qui reste, rien de périmé, trois éclats par seconde au plus (CPX-1…8)",
     lot: "CPX-1",
     guards: [
       "src/pupitre/host.ts",
@@ -428,6 +428,7 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
       "src/pupitre/crafts.ts",
       "src/pupitre/moments.ts",
       "src/pupitre/events.ts",
+      "src/pupitre/stick.ts",
       "src/pupitre/draw.ts",
     ],
   },

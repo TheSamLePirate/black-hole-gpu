@@ -25,19 +25,19 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 23:27 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 00:42 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
 pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320 (ses spoilers sol s'arment pour de vrai), et l'École de chaque appareil ; plan terminé (L1 à L6). Une liste ouverte n’y bouge plus sous le doigt. Un défi, une mission ou une leçon se lance depuis n'importe quel appareil près de la Terre et finit avec lui ; à pied, l'altitude est au-dessus de la mer. Reste : iPad et téléphone à essayer.
 Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; le
-même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
+même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). `tars "question"` y revient : chaque requête réservée à son coût maximal dans l’heure de TARS, sans rien de sa mémoire ni la voix du pilote (OBC-7). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. la vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
 
-**Pupitre Circuit Playground (28 déc., lots 1 à 4)** — la petite carte USB de Sam porte un programme du jeu, essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode et vingt-trois événements, qui répondent aux doigts, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md), [plan](docs/PLAN-PUPITRE-CPX.md)). Éteint par défaut. Suite : l'inclinaison, les sons.
+**Pupitre Circuit Playground (29 déc., cinq lots)** — la petite carte USB de Sam porte un programme du jeu, le lot 1 essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode, vingt-trois événements, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md)). En option, éteints par défaut : penchée, un doigt sur A7, elle est un manche ; et ses quelques sons. Amarrage, combat, sauvetage et marche joués avec la carte simulée. Reste : ces pages, le manche et les sons sur la vraie carte ; son coût sur machine calme.
 
 **Calculs du processeur (28 déc.)** — la forêt d'Edmunds se place hors de l'image : pire image de 161 à 89 ms sur le mini ; à l'arrivée à Nice, le tracé de l'eau prend 0,7 s au lieu de 5,2, à résultat identique. En vol, la cadence ne change pas.
 
@@ -24197,3 +24197,53 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   ([src/crew/press.ts](src/crew/press.ts) `SteadyList`) ; à l'École, « Quitter l'exercice » passe après les listes.
 - **Preuves** : `tests/crew-told.test.ts`, `tests/crew-press.test.ts` ; `crew-local` mesure la place de la leçon avant et après.
 - **Limites** : une panne ou un pilote qui arrive allonge encore la liste par la fin ; si elle a la place, ses lignes montent d'autant.
+
+### 2026-12-28 23:11 UTC — Ordinateur de bord : `tars "question"` revient, son coût réservé avant de partir (`feat/tars-shell-credit`)
+
+- **Contribution à la destination** (§19 expérience complète) : un programme de bord parle à TARS sans pouvoir dépasser l'heure payée par le
+  joueur (décision de Sam, 28 déc.).
+- **Réalisé** : chaque requête du tour (étapes et reprises) réserve son coût maximal avant de partir ; coupée, ou son programme tué, elle est
+  comptée à ce maximum ([src/obc/ai-credit.ts](src/obc/ai-credit.ts) `guestPurse`, [src/ai/openrouter.ts](src/ai/openrouter.ts) `Purse`).
+  4 Kio au plus par question ; refus pendant que TARS répond ; le pilote qui parle coupe le tour d'un programme ; pas de sous-agents.
+- **Trouvé en le faisant** : ce tour aurait emporté la mémoire de TARS (ce qu'il sait du joueur) vers un programme qui a le réseau, et se
+  serait présenté comme la parole du pilote. Rien de la mémoire ne part, et une seule ligne du tour y entre.
+- **Preuves** : `obc-explore` OBC-7 (1 711 états : questions, `ai`, reprises, coupures, programmes tués, heures), le contournement du 28 déc. en
+  témoin positif ; [tests/obc-credit.test.ts](tests/obc-credit.test.ts). Aucun appel payant réel : le service est joué.
+- **Limites** : pas essayé avec le vrai modèle. La réserve compte un jeton par octet : avec un modèle cher (Sonnet) et 0,05 $ par heure, une
+  question est refusée, en clair.
+
+### 2026-12-28 23:02 UTC — Le pupitre Circuit Playground, lot 5 : la carte penchée est un manche, ses sons (`feat/pupitre-cpx`)
+
+- **Contribution à la destination** (§19 : commandes) : un axe de plus dans le chemin commun des manettes, sans chemin de vol à part.
+- **Fait** : [stick.ts](src/pupitre/stick.ts), un doigt sur A7 et l'interrupteur à droite, la position au toucher prise pour milieu, zone morte et
+  courbe ; ajouté aux axes du joueur dans `PadControls` ; jamais pour les drones. Sons brefs de la carte. Les deux réglages sont éteints au départ.
+- **Défaut vu par l'explorateur, corrigé** : après ⌫ ou un changement d'appareil, le dernier ordre de la carte durait jusqu'à un battement.
+- **Preuves** : CPX-8 dans `pupitre-explore`, son défaut injecté vu ; huit façons d'arrêter le manche ; le vrai F-35 s'incline du côté demandé ;
+  e2e `pupitre`.
+- **Limites** : le sens de l'accéléromètre de la vraie carte attend la réponse de Sam ; les sons ne sont pas encore écoutés.
+- **Suite** : ce que Sam dira de l'essai.
+
+### 2026-12-28 23:14 UTC — Le pupitre Circuit Playground essayé par Sam sur sa carte (`feat/pupitre-cpx`)
+
+- **Contribution à la destination** (§19 : commandes, instruments) : le pupitre est confirmé par un joueur, sur le vrai matériel.
+- **Observé** (28 déc., vers 22:50 UTC, M1 Max, le lot 1, `25d4b6baf`) : Sam, « 1 : ok c'est le bon coté / 2 : tout marche bien ». Le sens de
+  l'inclinaison, noté « à vérifier » dans les entrées des lots 1 à 5, est le bon ; connexion, voyants, pages, interrupteur et actions marchent.
+  Intensité et seuils des pastilles : rien de signalé, valeurs gardées.
+- **Limites** : pages des modes, manche par inclinaison et sons pas encore essayés avec la carte ; coût sur machine calme non mesuré.
+
+### 2026-12-28 23:33 UTC — Le pupitre Circuit Playground : amarrer à la main montre le port (`feat/pupitre-cpx`)
+
+- **Contribution à la destination** (§19 : instruments) : la page du moment suit ce que fait le joueur, pas seulement ce que fait l'autopilote.
+- **Défaut vu par l'explorateur, corrigé** ([link.ts](src/pupitre/link.ts)) : l'interrupteur mis sur « je regarde » puis remis, un doigt resté sur A6
+  ou A7 redonnait la manette des gaz ou le manche. Il faut maintenant le reposer ; deux témoins dans `pupitre-explore`, 1 718 états sans contre-exemple.
+- **Défaut corrigé** ([sense.ts](src/pupitre/sense.ts)) : la page « port » ne venait que si l'autopilote amarrait ; à la main, jamais. Elle vient à
+  moins de 200 m du port.
+- **Essai en jeu** (kerr-mini, `20261229-010905-pupitre-modes`, carte simulée) : `pupitre-modes` 4/4, [planche](docs/progress/pupitre-cpx/planche-en-jeu.html).
+  Amarrage à la main, le voyant du côté du port ; combat, l'ambre sur les bandits, un leurre lâché ; sauvetage, 5,4 m de câble descendus ; à pied,
+  revenu de 15,6 m à 2,8 m de l'écoutille en ne suivant que le voyant, puis à bord. `pupitre` 4/4 et `character` 2/2 au même passage.
+- **Preuves** : [tests/pupitre-sense.test.ts](tests/pupitre-sense.test.ts), le Ranger devant l'ISS sur le vrai contrôleur : poussé à droite puis en
+  haut par ses propulseurs, le voyant du port part à gauche puis en bas.
+- **Défaut vu par l'essai en jeu, corrigé** ([character.ts](src/controller/character.ts) `access`) : à pied, le voyant menait au milieu de l'appareil,
+  donc contre sa coque, à 9 m de l'écoutille. Il mène maintenant à l'écoutille la plus proche.
+- **Refus du modèle aux programmes de bord** : le message dit pourquoi et quoi faire (monter le budget, ou le modèle par défaut).
+- **Limites** : les pages des modes, le manche et les sons pas encore essayés par Sam sur sa carte ; coût sur machine calme non mesuré.

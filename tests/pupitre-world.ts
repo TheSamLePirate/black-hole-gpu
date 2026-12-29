@@ -81,6 +81,8 @@ export class PanelWorld {
   hidden = false;
   on = true;
   bright = 40;
+  tilt = false;
+  sound = false;
   /** the game refuses everything */
   refuses = false;
   /** the page itself held up: its timer does not run */
@@ -118,8 +120,9 @@ export class PanelWorld {
         this.taken++;
         return null;
       },
-      config: () => ({ on: this.on, bright: this.bright, autoLight: true, tilt: false }),
+      config: () => ({ on: this.on, bright: this.bright, autoLight: true, tilt: this.tilt, sound: this.sound }),
       onBright: (x) => (this.bright = Math.min(Math.max(this.bright + x, 1), 255)),
+      vessel: () => (this.craft === "photo-drone" ? "drone" : this.craft),
       clock: () => this.t,
       serial,
       hidden: () => this.hidden,

@@ -5247,6 +5247,26 @@ export const SCHEMA: ControlDef[] = [
     help: "The panel's own light sensor dims its lights in a dark room.",
     keywords: "circuit playground panel light sensor dark",
   },
+  {
+    key: "pupitreTilt",
+    type: "toggle",
+    section: "game",
+    group: "Circuit Playground",
+    label: "Fly by tilting the panel",
+    effect: "none",
+    help: "The board tilted is a stick, only while a finger is on its A7 pad and its switch is on the right: the way it lies when you touch A7 is the middle, right side down banks right, its USB side up raises the nose. The finger lifted, the board mute or Backspace: nothing. Not for the drones, flown by their own sticks.",
+    keywords: "circuit playground panel tilt stick accelerometer motion",
+  },
+  {
+    key: "pupitreSound",
+    type: "toggle",
+    section: "game",
+    group: "Circuit Playground",
+    label: "Panel's sounds",
+    effect: "none",
+    help: "A few short sounds from the board itself: an action taken or refused, a new alarm, touchdown, docked, a step done.",
+    keywords: "circuit playground panel sound speaker beep",
+  },
   // (DS13: the drone's tactical map — ui/drone-map.ts)
   {
     key: "droneMap",

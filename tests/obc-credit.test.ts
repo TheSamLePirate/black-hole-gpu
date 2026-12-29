@@ -1,11 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { Budget } from "../src/ai/budget";
-import type { Tool } from "../src/ai/agent";
-import { type MemoryData, TarsMemory } from "../src/ai/memory";
 import { OpenRouter, openRouterKey } from "../src/ai/openrouter";
-import { TarsAgent } from "../src/ai/tars-agent";
 import { ANSWER_MAX, PlayerCredit } from "../src/obc/ai-credit";
 import { type Asked, obcShell } from "./helpers/obc-shell";
+import { obcTars, setBh } from "./helpers/obc-tars";
 
 // The on-board computer's programs and the player's OpenRouter credit (Sam, 28 Dec 2026): TARS's own ceiling and his own count, through the
 // shell's real commands (`ai`, `tars`), the model's service replaced by one whose price is known here.
@@ -70,6 +68,8 @@ test("two calls that go past the ceiling: the second is refused in clear, the pl
     const r = await run("ai", ["again"]);
     expect([r.code, r.out]).toEqual([1, ""]);
     expect(r.err).toContain("0.05 $");
+    // (and what to do about it: the budget raised, or the default model)
+    expect([r.err.includes("budget per hour (Settings › TARS)"), r.err.includes("GLM-5.3 Flash")]).toEqual([true, true]);
   }
   expect([sent.length, told.length]).toEqual([1, 1]);
   now += HOUR + 1;
@@ -203,45 +203,144 @@ test("ai killed while it is answered: what it may have cost is counted, by progr
   expect(spent).toBeLessThanOrEqual(0.05);
 });
 
-test("tars from the shell asks no model: 51 questions, each cutting the one before, send nothing; a simple order still flies", async () => {
-  const g = globalThis as unknown as { __bh?: unknown };
-  const prev = g.__bh;
-  const did: unknown[] = [];
-  const tools = [
-    { name: "controls", description: "", params: { gear: { type: "boolean" } }, run: (a: unknown) => (did.push(a), "done") },
-  ] as Tool[];
-  // (his real agent, his real client of OpenRouter; the service never answers: before 28 Dec 2026, 51 requests left and none was counted)
-  let asked = 0;
+// ── `tars "question"`: his real agent, his real client of OpenRouter, the service played here ──
+interface Req {
+  model: string;
+  max_tokens: number;
+  messages: { role: string; content: string }[];
+}
+/** the shell with TARS online: his requests as they left (their bytes), answered by `reply` */
+function online(C: PlayerCredit, reply: (q: Req, n: number, init: RequestInit) => Response | Promise<Response>, model = GLM) {
+  const asked: { q: Req; bytes: number }[] = [];
   const or = new OpenRouter(
     () => KEY,
-    (_u, init) => {
-      asked++;
-      return new Promise((_, no) => init!.signal!.addEventListener("abort", () => no(new DOMException("aborted", "AbortError"))));
+    async (_u, init) => {
+      const body = String(init!.body);
+      const q = JSON.parse(body) as Req;
+      asked.push({ q, bytes: new TextEncoder().encode(body).length });
+      return reply(q, asked.length, init!);
     },
+    () => model,
   );
-  let data: MemoryData | null = null;
-  const agent = new TarsAgent({
-    ...{ or, tools: () => tools, lang: () => "en" as const, say: () => {}, onAction: () => {}, onBusy: () => {} },
-    memory: new TarsMemory({ get: () => data, set: (d: MemoryData) => void (data = d) } as never),
-    personality: () => ({ humour: 0.6, honesty: 0.9 }) as never,
-    flight: () => ({}) as never,
+  const T = obcTars(or);
+  undo.push(setBh(T.bh));
+  return { ...T, or, asked, run: shell(C, answer(0)) };
+}
+const undo: (() => void)[] = [];
+afterEach(() => {
+  for (const f of undo.splice(0)) f();
+});
+const says = (content: string, cost?: number, finish = "stop") =>
+  Response.json({ choices: [{ message: { content }, finish_reason: finish }], ...(cost === undefined ? {} : { usage: { cost } }) });
+const calls = (name: string, args: object, cost: number) =>
+  Response.json({
+    choices: [
+      { message: { content: null, tool_calls: [{ id: "1", type: "function", function: { name, arguments: JSON.stringify(args) } }] } },
+    ],
+    usage: { cost },
   });
-  g.__bh = { tars: { agent, tools: () => tools } };
-  try {
-    const run = shell(credit(0.05).C, answer(0));
-    const all = [];
-    for (let i = 0; i < 51; i++) {
-      all.push(run("tars", ["how", "far", "is", "Mars", String(i)]));
-      await Bun.sleep(1);
-    }
-    agent.stop();
-    const said = await Promise.all(all);
-    expect(asked).toBe(0);
-    expect(new Set(said.map((r) => r.code))).toEqual(new Set([1]));
-    expect(said[0]!.err).toContain("console");
-    const order = await run("tars", ["gear", "down"]);
-    expect([order.code, asked, did]).toEqual([0, 0, [{ gear: true }]]);
-  } finally {
-    g.__bh = prev;
+const hangs = (init: RequestInit) =>
+  new Promise<Response>((_, no) => init.signal!.addEventListener("abort", () => no(new DOMException("aborted", "AbortError"))));
+
+test("a question to TARS from the shell: answered in the terminal, counted once; a simple order still flies with no model", async () => {
+  const { C } = credit(0.05);
+  const w = online(C, () => says("Mars is far.", 0.004));
+  const r = await w.run("tars", ["how", "far", "is", "Mars"]);
+  expect([r.code, r.out.trim(), r.err]).toEqual([0, "Mars is far.", ""]);
+  // (counted by the purse, not a second time by his client)
+  expect([w.or.spent, spent]).toEqual([0, 0.004]);
+  expect(w.aloud).toEqual([]);
+  const order = await w.run("tars", ["gear", "down"]);
+  expect([order.code, w.asked.length, w.did]).toEqual([0, 1, [{ gear: true }]]);
+});
+
+test("a program's question is not the pilot's: his memory is not sent with it, one line of it is kept, and never a paid summary", async () => {
+  const { C } = credit(1);
+  const w = online(C, () => says("Noted.\nAnd\nmore.", 0));
+  w.memory.add({ at: 1, user: "my wife is called Anna", tars: "Noted.", did: [] });
+  w.memory.remember("Anna flies the A320");
+  for (let i = 0; i < 40; i++) await w.run("tars", [`question ${i}: ${"long\n".repeat(200)}`]);
+  expect(w.asked.length).toBe(40);
+  for (const { q } of w.asked) {
+    expect(JSON.stringify(q)).not.toContain("Anna");
+    expect(q.messages.at(-1)!.content).toContain("No pilot is speaking");
+    expect(q.messages.at(-1)!.content).not.toContain("Pilot:");
   }
+  const kept = w.memory.turns.at(-1)!;
+  expect(kept.user).toStartWith("(asked by a program of the on-board computer");
+  expect([kept.user.length < 260, /\n/.test(kept.user + kept.tars)]).toEqual([true, false]);
+  // (his memory not filled by it)
+  expect([w.memory.turns.length, w.memory.turns[0]!.user]).toEqual([25, "my wife is called Anna"]);
+});
+
+test("a question over 4 KiB, or while TARS answers: refused, nothing sent; the turn under way goes on", async () => {
+  const { C } = credit(0.05);
+  let go = (_: Response) => {};
+  const w = online(C, () => new Promise<Response>((r) => (go = r)));
+  const long = await w.run("tars", ["é".repeat(2049)]);
+  expect([long.code, long.err.includes("4098"), w.asked.length]).toEqual([1, true, 0]);
+  const first = w.run("tars", ["x".repeat(4096)]);
+  while (!w.asked.length) await Bun.sleep(1);
+  const second = await w.run("tars", ["and", "Venus?"]);
+  expect([second.code, second.err.includes("already"), w.asked.length]).toEqual([1, true, 1]);
+  go(says("Far.", 0.001));
+  expect((await first).out.trim()).toBe("Far.");
+});
+
+test("each request of his turn is set aside before it leaves: steps and retries; what is left does not pay, it does not leave", async () => {
+  const { C } = credit(0.05);
+  let left = Number.POSITIVE_INFINITY;
+  const most = (x: { q: Req; bytes: number }) => (x.bytes * 0.1 + x.q.max_tokens * 0.5) / 1e6;
+  const w = online(C, (_q, n) => {
+    left = Math.min(left, C.left());
+    if (n === 1) return Response.json({ error: "reasoning is mandatory" }, { status: 400 });
+    if (n === 2) return says("cut sh", 0.0001, "length");
+    return calls("controls", { gear: true }, 0.012);
+  });
+  const r = await w.run("tars", ["check", "the", "wheels"]);
+  expect(r.code).toBe(1);
+  expect(r.err).toContain("0.05 $");
+  expect(told.length).toBe(1);
+  // (the brief reasoning refused, asked again; the answer cut short, asked again longer; then his steps, until the hour is spent)
+  expect(w.asked.length).toBeGreaterThan(4);
+  expect(w.asked[2]!.q.max_tokens).toBeGreaterThan(w.asked[1]!.q.max_tokens);
+  expect(spent).toBeLessThanOrEqual(0.05);
+  expect(left).toBeGreaterThanOrEqual(0);
+  expect(most(w.asked[0]!)).toBeLessThan(0.05);
+});
+
+test("cut, its program killed, the pilot asking over it, a cost not said: counted at the most it could be", async () => {
+  for (const how of ["killed", "pilot", "silent"] as const) {
+    spent = seen = 0;
+    const { C } = credit(0.05);
+    const w = online(C, (_q, n, init) => (how === "silent" || n > 1 ? says("Far.") : hangs(init)), GLM);
+    const ctl = new AbortController();
+    const p = w.run("tars", ["how", "far?"], {}, ctl.signal);
+    while (!w.asked.length) await Bun.sleep(1);
+    if (how === "killed") ctl.abort();
+    if (how === "pilot") expect(await w.agent.ask("hello")).toBe("Far.");
+    expect((await p).code).toBe(how === "silent" ? 0 : 1);
+    expect(w.agent.busy).toBe(false);
+    const x = w.asked[0]!;
+    expect(spent, how).toBeGreaterThanOrEqual((x.q.max_tokens * 0.5) / 1e6);
+    expect(C.left(), how).toBeCloseTo(0.05 - spent, 9);
+  }
+});
+
+test("51 questions, each killed for the next: the hour's ceiling holds (28 Dec 2026: 51 requests left, none counted)", async () => {
+  const { C } = credit(0.05);
+  const w = online(C, (_q, _n, init) => hangs(init), SONNET);
+  let most = 0;
+  for (let i = 0; i < 51; i++) {
+    const n = w.asked.length;
+    const ctl = new AbortController();
+    const p = w.run("tars", ["how", "far", "is", "Mars", String(i)], {}, ctl.signal);
+    await Bun.sleep(1);
+    ctl.abort();
+    expect((await p).code).toBe(1);
+    if (w.asked.length > n) most += (w.asked.at(-1)!.q.max_tokens * 10) / 1e6;
+  }
+  expect(w.asked.length).toBeGreaterThan(0);
+  expect(w.asked.length).toBeLessThan(8);
+  expect([most <= 0.05, spent <= 0.05, spent >= most]).toEqual([true, true, true]);
 });

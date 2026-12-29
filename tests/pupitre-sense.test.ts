@@ -16,6 +16,7 @@ import { EVENTS, type EventId, eventsBetween } from "../src/pupitre/events";
 import { MODE_LINES, pagesNow } from "../src/pupitre/modes";
 import { type PageState, senseView } from "../src/pupitre/sense";
 import type { Act, PupitreMode, View } from "../src/pupitre/view";
+import { issStart } from "../src/system/iss";
 import { setGroundRelief } from "../src/system/our-surface";
 import { VESSEL_IDS, type VesselId } from "../src/vessels";
 import { flight, overPlace, resetFlights, type Run, TRANQUILITY } from "./helpers/flight";
@@ -65,6 +66,17 @@ function reader(run: Run) {
   let s = 0;
   return (p: Partial<PageState> = {}): View => senseView(run.c, run.s, obc.sampleTelemetry(), { ...PAGE, ...p }, (s += 0.05));
 }
+/** the Ranger in front of the station's port, by hand */
+function byIss(dist: number): Run {
+  resetFlights();
+  const P = issStart(0, dist)!;
+  return flight({ X: P.X, fwd: P.fwd, up: P.up, vel: P.vel } as never, false, "ranger");
+}
+const byIssMode = (dist: number) => {
+  const run = byIss(dist);
+  run.fly(0.3);
+  return reader(run)().mode;
+};
 const drawn = (v: View) => {
   for (const p of pagesNow(v).pages) {
     const P = new Paint();
@@ -133,6 +145,68 @@ describe("the panel on the real controller", () => {
     expect([v.mode, v.x.goal?.step, (v.x.goal?.steps ?? 0) > 5]).toEqual(["race", 0, true]);
     drawn(v);
   }, 60_000);
+
+  test("docked by hand: the port's page comes near the station, its light goes the way the port does", () => {
+    const run = byIss(60);
+    const read = reader(run);
+    run.fly(0.3);
+    const v = read();
+    expect([v.mode, v.t.systems.autopilot, pagesNow(v).pages[0]!.id]).toEqual(["docking", "none", "port"]);
+    expect(Math.abs(v.x.port!.range - 60)).toBeLessThan(5);
+    drawn(v);
+    // (pushed right, then up, by its thrusters: the port goes left, then down)
+    for (const [k, way] of [
+      ["tx", "right"],
+      ["ty", "up"],
+    ] as const) {
+      const was = read().x.port![way];
+      const own = run.c.pilotInput.bind(run.c);
+      run.c.pilotInput = (pad) => ({ ...own(pad), [k]: 1 });
+      run.fly(3);
+      run.c.pilotInput = own;
+      expect([k, read().x.port![way] < was - 0.3]).toEqual([k, true]);
+    }
+    expect(byIssMode(400)).not.toBe("docking");
+  }, 60_000);
+
+  test("on foot: the light leads back to the hatch, the walk done by it alone", () => {
+    for (const v of ["ranger", "lander"] as VesselId[]) {
+      resetFlights();
+      const run = flight(ourGroundPose("moon", TRANQUILITY.lat, TRANQUILITY.lon, 0), true, v);
+      const ch = run.c.character;
+      expect(ch.disembark()).toBeNull();
+      const walk = (fwd: number, right: number, s: number) => {
+        ch.move(fwd, right, s, false);
+        for (let i = 0; i < s * 60; i++) ch.step(1 / 60, run.c.time, null);
+      };
+      const read = reader(run);
+      expect([read().mode, read().x.craft?.reach]).toEqual(["foot", true]);
+      walk(0.8, 0.6, 12);
+      const far = read().x.craft!;
+      expect([v, far.reach, far.m > 10]).toEqual([v, false, true]);
+      let n = 0;
+      for (; n < 60 && !read().x.craft!.reach; n++) {
+        const a = (read().x.craft!.deg * Math.PI) / 180;
+        walk(Math.cos(a), Math.sin(a), 0.5);
+      }
+      // (straight to it: no longer a way back than the way out, a little to turn)
+      expect([v, n < 32, read().x.craft!.reach]).toEqual([v, true, true]);
+    }
+  }, 60_000);
+
+  test("the board tilted flies the craft: the stick's own way, the bank it asks", () => {
+    const run = start("f35");
+    const bank = () => (run.c.attitudeNow()!.bank * 180) / Math.PI;
+    const was = bank();
+    run.c.padControls.panel = () => ({ pitch: 0, roll: 0.6 });
+    // (the page's frame reads the player's hands before it flies: controller/lens.ts)
+    run.c.padControls.read();
+    run.fly(1.5);
+    const right = bank() - was;
+    run.c.padControls.panel = null;
+    run.c.padControls.read();
+    expect(right).toBeGreaterThan(8);
+  }, 30_000);
 
   test("everything a contact asks of a tool is a tool the game has, its arguments taken", () => {
     const tools = gameTools({ log: () => [] } as unknown as GameHost);

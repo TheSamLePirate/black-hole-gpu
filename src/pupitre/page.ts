@@ -64,16 +64,26 @@ export function makePupitre(d: PupitrePageDeps): PupitreHost {
     (now) => senseView(d.camera, S, d.telemetry(), d.page(), now),
     () => (d.camera.piloting && !isLocalFlyer(fleet.active) ? radAttitudeToDeg(d.camera.attitudeNow()) : null),
   );
-  return new PupitreHost({
+  const P = new PupitreHost({
     view: (now) => reading.view(now),
     ask: (what, v) => {
       reading.asked(v.now);
       return askGame(d, what, v);
     },
-    config: () => ({ on: S.pupitre, bright: Math.round(S.pupitreBright * 2.55), autoLight: S.pupitreAutoLight, tilt: false }),
+    config: () => ({
+      on: S.pupitre,
+      bright: Math.round(S.pupitreBright * 2.55),
+      autoLight: S.pupitreAutoLight,
+      tilt: S.pupitreTilt,
+      sound: S.pupitreSound,
+    }),
     onBright: (x) => d.setBright(Math.min(Math.max(S.pupitreBright + Math.sign(x) * 4, 1), 100)),
+    vessel: () => fleet.active,
     hidden: () => document.hidden,
   });
+  // (the board tilted: a stick among the player's own, read each frame with them — input/devices.ts)
+  d.camera.padControls.panel = () => (d.closed() ? null : P.stick());
+  return P;
 }
 
 /** The panel for TARS and `__bh`: its state, its pages, its lights' test — never its port, which only the player's click opens. */

@@ -1923,11 +1923,14 @@ const PUPITRE_DOMAIN: Domain = {
   ],
   mutants: (read) => [
     ...["hear", "fingers", "letGo", "disarm", "take", "listen", "show", "bye"].flatMap((f) => stepMutants(read, "src/pupitre/link.ts", f)),
-    ...["gesture", "adjust", "repeat", "do", "answer"].flatMap((f) => stepMutants(read, "src/pupitre/pupitre.ts", f)),
+    ...["gesture", "adjust", "repeat", "do", "answer", "tilt", "stick", "play"].flatMap((f) =>
+      stepMutants(read, "src/pupitre/pupitre.ts", f),
+    ),
     ...stepMutants(read, "src/pupitre/flash-guard.ts", "pass", { flips: false }),
     ...["drop", "tick", "rest"].flatMap((f) => stepMutants(read, "src/pupitre/host.ts", f)),
     ...stepMutants(read, "src/pupitre/modes.ts", "modeOf"),
     ...stepMutants(read, "src/pupitre/events.ts", "eventsBetween"),
+    ...stepMutants(read, "src/pupitre/stick.ts", "read"),
   ],
 };
 

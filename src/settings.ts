@@ -719,6 +719,9 @@ export interface Settings extends DroneTuning {
   pupitre: boolean;
   pupitreBright: number;
   pupitreAutoLight: boolean;
+  // the board tilted flies the craft while a finger is on A7; its few sounds
+  pupitreTilt: boolean;
+  pupitreSound: boolean;
   dynamicResolution: boolean; // lower the render scale when the GPU cannot keep the frame budget
   /** the drone on a game pad (input/dronepad.ts — PLAN-DRONE-SIM-AAA DS3): its stick mode, as a radio's; its throttle on the
    *  right trigger, on its stick, or its stick centred as a 3D drone's (released no thrust, down reversed — 21 Dec 2026, the
@@ -1201,6 +1204,8 @@ export function defaultSettings(): Settings {
     pupitre: false,
     pupitreBright: 16,
     pupitreAutoLight: true,
+    pupitreTilt: false,
+    pupitreSound: false,
     droneStickMode: "2",
     droneThrottle: "centre",
     droneProps3d: true,
@@ -2830,6 +2835,8 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   pupitre: "pref",
   pupitreBright: "pref",
   pupitreAutoLight: "pref",
+  pupitreTilt: "pref",
+  pupitreSound: "pref",
   dynamicResolution: "pref",
   droneStickMode: "pref",
   droneThrottle: "pref",
