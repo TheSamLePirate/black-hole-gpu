@@ -9,31 +9,31 @@ Une cinquantaine de défauts relevés par les rédacteurs de `docs/guides/`, du 
 lu dans le code, constaté en exécutant le code, vu sur une capture, ou supposé. Les lignes sont celles de `7ab8338ef`, à quelques lignes près. Les guides
 décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relire le guide nommé.
 
-### A320 : la poignée du frein de parc serre et ne lâche jamais (relevé le 29 décembre 2026, guides)
+### ~~A320 : la poignée du frein de parc serre et ne lâche jamais (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`, `src/a320/deckctl.ts`), avec le capot de l'IDG 1, même défaut ; `tests/deck-returns.test.ts` manipule chaque commande des quatre postes
 
 - **Où** : A320, poignée du frein de parc (`src/a320/deckctl.ts:134`).
 - **Vu** : Elle serre, elle ne lâche jamais ; seule la roue le fait. Attendu : un clic ou la molette la serre, un autre la lâche.
 - **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : dans `property-adjust` ou `property-cycle`, revenir à 0 depuis 1 ; un essai qui clique deux fois. Guide à relire : `a320`.
 
-### Hélicoptères : l'aide et la roue donnent B pour les flotteurs, la vraie touche est Maj+P (relevé le 29 décembre 2026, guides)
+### ~~Hélicoptères : l'aide et la roue donnent B pour les flotteurs, la vraie touche est Maj+P (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`), garde `tests/named-keys.test.ts`
 
 - **Où** : Hélicoptères, flotteurs (`src/ui/keyhints.ts`, `src/ui/heliwheel.ts:265`).
 - **Vu** : L'aide et la roue disent B, qui répond « Pas sur l'hélicoptère » ; la vraie touche est Maj+P. Attendu : la touche annoncée les arme.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : écrire Maj+P aux deux endroits, ou lire la touche par `keyFor` ; un test qui compare l'aide au clavier. Guide à relire : `h145`, `ec130`.
 
-### Mission « La fronde » : perdue avec le moteur Équipage, la mission suivante reste fermée (relevé le 29 décembre 2026, guides)
+### ~~Mission « La fronde » : perdue avec le moteur Équipage, la mission suivante reste fermée (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`) : l'Endurance part sur sa trajectoire de fronde (`theirFlybyPose`), 20/20 avec les deux moteurs. Elle échouait pour tous : sa scène impose le moteur Équipage
 
 - **Où** : Mission « 6 · La fronde » (`src/game/spacemissions.ts`, `c6-slingshot`).
 - **Vu** : Le vaisseau tombe dans le trou noir en 43 h et la mission 7 reste fermée ; avec le moteur Cinéma, elle réussit. Attendu : elle se réussit avec le moteur Équipage.
 - **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : rejouer la mission avec les deux moteurs ; élargir la fenêtre de passage, ou exiger le moteur Cinéma dans l'énoncé. Guide à relire : `endurance`.
 
-### Mission « décoller, circulariser, se reposer » : elle dit G pour se poser, c'est F7 (relevé le 29 décembre 2026, guides)
+### ~~Mission « décoller, circulariser, se reposer » : elle dit G pour se poser, c'est F7 (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`), garde `tests/named-keys.test.ts`
 
 - **Où** : Mission « décoller, circulariser, se reposer » (`src/game/missions.ts:78`, `:83`).
 - **Vu** : Elle dit G, qui est le train. Attendu : la touche de l'atterrissage automatique : F7.
 - **Preuve** : lu et relu dans le code, pas vu dans le jeu. **Piste** : F7 dans l'objectif et dans la liste des touches. Guide à relire : `ranger`.
 
-### A320, pupitre Assisté Visuel : FD, LOC et APPR ne font rien (relevé le 29 décembre 2026, guides)
+### ~~A320, pupitre Assisté Visuel : FD, LOC et APPR ne font rien (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`) : ordres typés du FCU (`fcuAct`), chaque bouton essayé (`tests/crew-fcu.test.ts`)
 
 - **Où** : A320, pupitre Assisté Visuel : FD, LOC, APPR (`src/ui/visual-assist.ts:198` à `:202`).
 - **Vu** : Rien : ils envoient `FD`, `LOC`, `APPR`, le poste attend `FD1`, `LOCButton`, `APPRButton` (`src/a320/deckgame.ts:92`). Attendu : les boutons engagent les directeurs et l'approche.
@@ -45,7 +45,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Il repart à son premier point : engagé à 296 m, réengagé à 221 m, il remonte à 296 m. Attendu : le vaisseau tient là où il est.
 - **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : effacer `ourAnchor` quand le stationnaire est coupé. Guide à relire : `lander`.
 
-### « Chasse aux drones » : le texte donne Ctrl pour le canon, c'est Espace (relevé le 29 décembre 2026, guides)
+### ~~« Chasse aux drones » : le texte donne Ctrl pour le canon, c'est Espace (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`), garde `tests/named-keys.test.ts`
 
 - **Où** : Combat « Chasse aux drones » (`src/game/scenarios.ts:82`).
 - **Vu** : Le texte dit Ctrl. Attendu : la touche du canon : Espace.
@@ -141,13 +141,13 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : « Sept ans ». Attendu : ce que la physique du jeu donne : environ 1 h 11.
 - **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : changer les textes, ou le dire comme la phrase du film. À trancher par Sam. Guide à relire : `ranger`, `endurance`.
 
-### Leçon spatiale 1 : « les flèches » tournent le nez, or elles règlent les gaz (relevé le 29 décembre 2026, guides)
+### ~~Leçon spatiale 1 : « les flèches » tournent le nez, or elles règlent les gaz (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`c598fef56`)
 
 - **Où** : Espace, leçon 1 (`src/i18n/fr-spaceschool.ts:14`).
 - **Vu** : « Les flèches » : haut et bas règlent les gaz. Attendu : les touches qui tournent le nez.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : nommer les vraies touches par `keyFor`. Guide à relire : `ranger`.
 
-### Posé, « le pilote automatique : 7 » au lieu de F7 (relevé le 29 décembre 2026, guides)
+### ~~Posé, « le pilote automatique : 7 » au lieu de F7 (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`c598fef56`), garde `tests/named-keys.test.ts`
 
 - **Où** : `src/i18n/fr-fc.ts:567` (et l'anglais).
 - **Vu** : « le pilote automatique : 7 ». Attendu : F7.
@@ -159,7 +159,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : 15 et 40 km, ceux d'un avion. Attendu : 5 et 15 km.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : les distances selon l'appareil. Guide à relire : `h145`, `ec130`.
 
-### Hélicoptères : l'infobulle du phare donne la touche L, qui n'existe pas (relevé le 29 décembre 2026, guides)
+### ~~Hélicoptères : l'infobulle du phare donne la touche L, qui n'existe pas (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`c598fef56`), sur les deux appareils ; garde `tests/named-keys.test.ts`
 
 - **Où** : Hélicoptères, infobulle du phare (`src/heli/deck.ts:287`).
 - **Vu** : L, qui ne fait rien. Attendu : une touche qui existe.
@@ -207,7 +207,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : « Déconnexion ». Attendu : engager, couper.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : « engager ou couper ». Guide à relire : `a320`.
 
-### A320, Assisté Visuel : « ±1000 » fait 100 ft, « rentrez les volets (P) » les sort (relevé le 29 décembre 2026, guides)
+### ~~A320, Assisté Visuel : « ±1000 » fait 100 ft, « rentrez les volets (P) » les sort (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`, `c598fef56`)
 
 - **Où** : A320, Assisté Visuel (`src/ui/visual-assist.ts:273`, `visual-assist-pure.ts:126`).
 - **Vu** : 100 ft si le pas est à 100 ; P ne fait que les sortir. Attendu : ±1000 ft ; rentrer les volets.
@@ -285,7 +285,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Jaune sur la carte, verte dans le paysage.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : une seule couleur. Guide à relire : `drone`.
 
-### Roue hors vol : « Guide d'ombre » marqué G, c'est Maj+J (relevé le 29 décembre 2026, guides)
+### ~~Roue hors vol : « Guide d'ombre » marqué G, c'est Maj+J (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`), garde `tests/named-keys.test.ts`
 
 - **Où** : Roue hors vol, « Guide d'ombre ».
 - **Vu** : Marqué G ; c'est Maj+J.
@@ -373,7 +373,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : le plan dit « Moon periapsis 154,403 km », « aim rough — corrections will refine it », et la correction prévue vaut 0,0 m/s. Attendu : un point bas proche des 100 km demandés, ou un refus.
 - **Preuve** : vu sur une capture du jeu ; le plan n'a pas été volé, il est donc possible qu'une correction en route le rattrape. **Piste** : voler ce plan une fois ; sinon refuser un plan dont la visée n'a pas convergé, ou proposer la date suivante. Guide à relire : `ranger`.
 
-### Manettes : Échap pendant un calibrage laisse l'écran ouvert et les commandes coupées (relevé le 29 décembre 2026, guides)
+### ~~Manettes : Échap pendant un calibrage laisse l'écran ouvert et les commandes coupées (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`) : `STAYS` dans `src/ui/keys.ts` ; le banc de mesure et la capture en direct avaient le même défaut ; invariant UI-ESC-3 et son témoin
 
 - **Où** : écran MANETTES, assistant d'une radio ou écoute d'un bouton (`src/ui/pads-screen.ts:155`, `src/ui/keys.ts`, `closeFront`).
 - **Vu** : Échap annule l'étape en cours, mais retire aussi l'écran de la pile d'Échap : un second Échap ne le ferme plus. Tant qu'il est ouvert, manettes et radios restent suspendues ; seul le bouton Retour en sort. Attendu : un Échap annule l'étape, le suivant ferme l'écran.
@@ -388,12 +388,12 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
-- `docs/VOL-HELICOPTERES.md` : B pour les flotteurs ; protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
+- `docs/VOL-HELICOPTERES.md` : protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
 - `docs/VOL-VAISSEAUX.md` : §3.2, ancienne manette (`src/input/spacepad.ts` fait foi, comme pour la ligne « Pad » de `keymap.ts`) ; onglet « LAUNCH » ; les sept ans de Miller.
 - `docs/VOL-AVIONS.md` : ALT CST dit jamais produit ; `IDLE` pour `THR IDLE` ; seuil α floor des CONF 1 et 2 absent.
 - `docs/VOL-DRONES.md` : 30 min de stationnaire au 7 pouces (38 mesurées) ; textes de l'OSD cités en anglais. `CLAUDE.md` cite `tests/e2e/apprendre-drones`, absent.
 - `docs/F35.fr.md` : 13 missions et dix secteurs de roue (21 et 14). `docs/HOTAS.md` : Menu tenu ouvre la pause.
-- `docs/COCKPIT.md`, `docs/VAISSEAUX.fr.md` : dix ou douze pages d'écran (13) ; F4 pour ASSIST (Maj+F4).
+- `docs/COCKPIT.md`, `docs/VAISSEAUX.fr.md` : dix ou douze pages d'écran (13).
 - `docs/MENUS.fr.md` : quatre façons de jouer (six). `docs/NETWORK.fr.md` : l'entrée s'appelle « Jouer ensemble ». `docs/comment-jouer.html` : observatoire sur Maj+Y (Maj+F7), ancien titre.
 - `docs/spatial/fr/rendezvous-docking.md` et la leçon 7 : capture à 0,3 m/s (0,5, `src/controller/docking.ts:538`).
 - **Preuve** : lus face au code. **Piste** : corriger chaque document dans le lot qui touche son sujet.

@@ -149,7 +149,7 @@ Demandez-les à TARS (« mets-moi une panne du rotor de queue ») ou par `__bh.h
 4. **Un navire.** Au-dessus du pont, à moins de 30 m et à peu près à sa vitesse, vos vitesses se comptent par rapport à lui : manche lâché, vous restez au-dessus
    du pont. **F7** en mer va s'y poser seul. **⇧X** vous y repose, où qu'il soit.
 5. **L'eau.** Armez les flotteurs (leur interrupteur, sur le tableau) avant une traversée. Au contact, ils se gonflent en une seconde. Sans eux, l'appareil coule.
-   **B** les sort à la main, sous 150 km/h. Ils ne se replient qu'au sol.
+   **⇧P** les sort à la main, sous 150 km/h. Une fois sortis, ils le restent : **⇧X** (reposer l'hélicoptère) les range.
 
 ## Leçon 10 — L'école et les secours
 
@@ -219,7 +219,7 @@ l'autre garde la place et la vitesse.
 | Crochet : prendre, lâcher | P | croix bas | une touche |
 | Treuil : descendre, arrêter, remonter | G | croix haut | une touche |
 | Projecteur | ⇧F | — | — |
-| Flotteurs de secours (armés d'abord) | B | — | — |
+| Flotteurs de secours (armés d'abord) | ⇧P | — | — |
 | Reposer, réservoirs pleins (un exercice : recommencer) | ⇧X | — | une touche |
 | Phare d'atterrissage | la touche des avions | — | — |
 

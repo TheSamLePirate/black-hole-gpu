@@ -24233,3 +24233,16 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   donc contre sa coque, à 9 m de l'écoutille. Il mène maintenant à l'écoutille la plus proche.
 - **Refus du modèle aux programmes de bord** : le message dit pourquoi et quoi faire (monter le budget, ou le modèle par défaut).
 - **Limites** : les pages des modes, le manche et les sons pas encore essayés par Sam sur sa carte ; coût sur machine calme non mesuré.
+
+### 2026-12-29 03:46 UTC — Défauts relevés par les guides, lot 1 (`fix/defauts-guides`)
+
+- **Contribution à la destination** (§19 : commandes, aide, missions) : ce que le jeu dit de faire est ce qui marche.
+- **Corrigé** : poignée du frein de parc de l'A320 (et capot de l'IDG 1), flotteurs des hélicoptères, « La fronde », touche F7 pour se poser, pupitre
+  « Assisté visuel » (FD, LOC, APPR, ±1 000 ft, un seul bouton AP au lieu de deux identiques sur F-35), Échap pendant un calibrage. Douze entrées
+  barrées dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+- **« La fronde »** : la scène impose le moteur Équipage ; immobile à 40 M, l'Endurance tombait dans le trou en 314 M de temps, pleine poussée comprise.
+  Elle part maintenant sur une géodésique qui passe à 7,75 M et ressort : 20/20 avec les deux moteurs, sans pousser.
+- **Trois gardes** : [named-keys](tests/named-keys.test.ts) appuie sur chaque touche nommée par le jeu (360 noms ; six défauts que personne n'avait relevés) ;
+  [deck-returns](tests/deck-returns.test.ts) manipule les 1 759 commandes des quatre postes, aucune ne reste coincée ; UI-ESC-3 couvre un écran qui
+  arrête quelque chose en lui et reste ouvert. Chacune a son témoin. Les ordres du pupitre et de la roue sont typés : un nom inconnu ne compile pas.
+- **Limites** : pas encore vu en jeu (l'e2e groupé vient à la fin) ; les autres missions, avec chaque moteur, restent à voler.

@@ -292,8 +292,9 @@ const wordsUnder = (n: ts.Node): string => {
 };
 
 const SPEAKS = /\btf?\(|\bfr: /;
+// (in a line with a string: `(G)`, `(9)` after a space — a call's bracket follows its name —, « : F7) », a wheel's `key:`)
 const MAY_NAME = new RegExp(
-  String.raw`\(\s*${KEY}\s*[):·/,—a-zà-ÿ]|[⇧]|\bkey: ["'\`]|\b([Pp]ress|[Hh]it|[Tt]ouche|[Aa]ppuyez sur|[Pp]ressez)\s${KEY}`,
+  String.raw`["'\`].*(?:\s\(\s*${KEY}\s*[):·/,—a-zà-ÿ]|: ${KEY}\)|\b(?:[Pp]ress|[Hh]it|[Tt]ouche|[Aa]ppuyez sur|[Pp]ressez)\s${KEY})|⇧|\bkey: ["'\`]|\? "."`,
 );
 /** A source's named keys: in its sentences, and as the key of a labelled thing — `{ label, key }`, a call `f("floats", …, "⇧P")`. */
 export function namedIn(file: string, source: string): Named[] {

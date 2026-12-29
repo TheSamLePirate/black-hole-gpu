@@ -2490,6 +2490,14 @@ __bh.game.near("gargantua", { rM: 12 });   // a static observer 12 M from Gargan
 ```
 *Used in:* `assist-approach.e2e.test.ts`, `assist-descent.e2e.test.ts`, `assist-handover.e2e.test.ts`, `place-docked.e2e.test.ts`, `tests/flight/scenarios/orbit.ts`.
 
+### `__bh.game.flyby(rM = 40, peM = 7.75)` → string
+
+Places the flown craft `rM` [M] from Gargantua, on its way in along the prograde equatorial geodesic whose closest pass is `peM` [M], barely unbound (E = 1.001): the engines cold, it goes round and out past `rM` again. The hole targeted, no autopilot engaged. The start of the campaign's « 6 · The slingshot ».
+
+```js
+__bh.game.flyby();        // 40 M out, 7.75 M at the closest: about 47 h of flight
+```
+
 ### `__bh.game.now()` → number
 
 The scene's time now [M] (`ctx.time()`).

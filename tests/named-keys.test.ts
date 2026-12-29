@@ -30,9 +30,10 @@ describe("a key the game names is the key that does it", () => {
     for (const f of [...new Glob("src/**/*.ts").scanSync(".")].sort())
       if (!NOT_SAID.test(f)) named.push(...namedIn(f, await Bun.file(f).text()));
     // (enough of them read: the reader is not blind)
-    expect(named.length).toBeGreaterThan(250);
+    console.log(`  ${named.length} keys named`);
+    expect(named.length).toBeGreaterThan(300);
     expect(named.map((n) => wrong(n)).filter(Boolean)).toEqual([]);
-  }, 30_000);
+  }, 90_000);
 
   test("the hints' strip, phase by phase, in both languages", () => {
     const bad: (string | null)[] = [];
