@@ -71,7 +71,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 
 ### ~~Mer de Glace : des murs droits d'une vingtaine de mètres pendant que le relief se charge (relevé le 29 décembre 2026, e2e `heli-rescue`, kerr-mini)~~ — réglé le 29 décembre 2026 (`SHA_FIN`) : le relevé est raccordé à ses voisines encore mondiales sur 48 texels, puis rendu tel quel quand elles arrivent (`src/system/tile-seams.ts`) ; `tests/tile-seams.test.ts`
 
-- **Où** : secours « L'alpiniste de la Mer de Glace », en arrivant sur le glacier par ses propres moyens. **Vu** : [un carré de glacier plus bas que ses voisins, bordé de murs](progress/guides-defauts/mer-de-glace-murs.jpg), « Relief · 177 tiles » en cours ; plus rien une minute après.
+- **Où** : secours « L'alpiniste de la Mer de Glace », en arrivant sur le glacier par ses propres moyens. **Vu** : [un carré de glacier plus bas que ses voisins, bordé de murs](progress/guides-defauts/mer-de-glace-avant.jpg), « Relief · 177 tiles » en cours ; plus rien une minute après.
 - **Cause** : mesurée. Chaque tuile arrive en données mondiales, puis son relevé national la remplace, une par une ; ici les données mondiales sont 20,6 m au-dessus du RGE ALTI de l'IGN (médiane d'une tuile z 17). Le fondu n'existait qu'au bord d'un niveau, pas entre deux tuiles du même niveau.
 
 ### ~~Une mission spatiale commençait derrière la carte laissée ouverte ; « Depuis : sun » et « AU » en français (relevé le 29 décembre 2026, e2e `missions-entieres`, kerr-mini)~~ — réglé le 29 décembre 2026 (`efe9df28b`) : la carte se ferme au départ (`placeSpaceStart`), l'ordinateur dit « Soleil » et « UA »

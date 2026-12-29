@@ -90,6 +90,10 @@ describe.skipIf(!E2E)("the spacecraft's missions, whole", () => {
     expect(
       await app.js<number>(`(() => { const c = document.querySelector(".fc-result .fc-card"); return c.scrollWidth - c.clientWidth; })()`),
     ).toBe(0);
+    // (and its buttons in sight, without scrolling)
+    const low =
+      "(() => { const b = document.querySelector('.fc-result .fc-exec').getBoundingClientRect(), p = document.querySelector('.fc-ops').getBoundingClientRect(); return p.bottom - b.bottom; })()";
+    expect(await app.js<number>(low)).toBeGreaterThan(0);
     expect(await app.js<string>(`document.querySelector(".fc-result .fc-burnlist").textContent`)).toMatch(/Départ.*km\/s/);
     expect(await button("AU PLAN")).toBe(true);
     await whole("c2-endurance");

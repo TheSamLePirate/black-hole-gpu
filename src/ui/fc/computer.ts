@@ -985,14 +985,17 @@ export class FlightComputer {
     const shown = ["PRO", "NRM", "RAD"]
       .map((x, k) => [x, k] as const)
       .filter(([, k]) => !k || r.burns.some((b) => Math.abs(b.dv[k]!) >= 0.02 * top));
-    // (two lines a burn: seven columns ran out of the panel's 330 px, the size and the time of each burn out of sight, 29 Dec 2026)
+    // (its name, its time, its size; its parts under it for the burns that count: seven columns ran out of the panel's 330 px, the size and
+    // the length of each burn out of sight, 29 Dec 2026)
     const list = h("div", "fc-burnlist");
+    const parts = (b: Burn) =>
+      `<p>${shown.map(([x, k]) => `<span><i>${x}</i> ${part(b.dv[k]!, big)}</span>`).join("")}` +
+      `${B.accel > 0 ? `<span><i>${t("BURN")}</i> ${dur(len(b.dv) / B.accel)}</span>` : ""}</p>`;
     list.innerHTML = r.burns
       .map(
         (b, i) =>
-          `<div><span>◆${i + 1} ${b.label}</span><b>${big ? `${part(len(b.dv), true)} km/s` : ms(len(b.dv))}</b></div>` +
-          `<p><span>T− ${dur(b.t)}</span>${shown.map(([x, k]) => `<span><i>${x}</i> ${part(b.dv[k]!, big)}</span>`).join("")}` +
-          `${B.accel > 0 ? `<span><i>${t("BURN")}</i> ${dur(len(b.dv) / B.accel)}</span>` : ""}</p>`,
+          `<div><span>◆${i + 1} ${b.label}</span><small>${dur(b.t)}</small><b>${big ? `${part(len(b.dv), true)} km/s` : ms(len(b.dv))}</b></div>` +
+          `${len(b.dv) >= 0.02 * top ? parts(b) : ""}`,
       )
       .join("");
     card.append(list);
