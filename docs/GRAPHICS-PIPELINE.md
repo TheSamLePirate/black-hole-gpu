@@ -845,6 +845,16 @@ Dossiers : `remote-results/20261125-185006-prc2`, `…-185010-br2`, `…-185012-
   trottoir du mot (6 bits, dm, ≤ 6,3 m), à gauche `size.x` (`pavement-reach.ts facadeSides/widenRecordSides`, worker du décor).
   Un enregistrement symétrique se lit comme avant. Taille inlinée et coût GPU **non mesurés** (une comparaison et un produit
   vectoriel par segment de route proche).
+- **Raccord des relevés en cours d'arrivée (`tile-seams.ts`, `earth-tiles.ts writeHeights`, hors GPU, 29 déc. 2026)** : une tuile de relevé
+  dont la voisine est encore mondiale, à plus de 2 m (ou deux texels) d'écart moyen le long de leur bord, part vers `terrain` sur une copie amenée à la
+  hauteur de la voisine en 48 texels ; ses propres hauteurs restent en mémoire (`pubOwn`) et repartent quand la voisine a son relevé. Même
+  texture, même format ; une page de plus par raccord, sous le budget de publication. `seamStats` les compte. **Les relevés d'un même niveau sont posés ensemble** (`EarthTiles.holdForGroup` / `putGroups` : un relevé qui
+  aurait un raccord attend ses voisins 0,4 s au plus, `HOLD_MS`) : posés un par un, ils faisaient réécrire leurs voisines et recuire le cache du sol plusieurs fois.
+  **Mesuré** (kerr-mini, 1600 × 900, plein écran, tuiles sur disque, sonde `relief-seams`, `90ac90e02` sans raccord contre `5f84fd148`, 29 déc. 2026 ; Mer de Glace 22
+  passages contre 8, Nice 10 contre 4) — pire image, moyenne des passages, relief immobile : 57,4 → 56,0 ms et 67,1 → 62,7 ms ; en vol : 53,8 → 57,7 et
+  52,0 → 51,4 ms. Médiane : 18,4 → 18,1 et 16,8 → 16,9 ms ; en vol 31,7 → 31,6 et 17,4 → 17,8 ms. Relief fini : 24,5 → 24,1 s et 23,1 → 22,9 s. Envoyé au GPU :
+  +15 % et +5 % immobile, +33 % et +10 % en vol. `joined` : 270 ms en tout au plus près du glacier (pire appel 2,6 ms, 3,5 en vol) ; `joinAround` : 57 ms (pire 2,7).
+  Témoin A/A (trois séries du même code sans raccord, glacier immobile) : 48,8, 51,8 et 69,5 ms de pire image — un écart de moins d'une quinzaine de ms ne s'y lit pas.
 - **Relief national (`earth-tiles.ts nationalHeights`, `street-level.ts`, hors GPU) — `c87fb232`** : chaque tuile z ≥ 15 nivelée
   sous les routes des cellules « rue » en cache autour d'elle avant d'être gardée — le sol unique de la cache du raster et du
   contact : profil `roadProfile` le long de la route, dévers `roadBank` en travers (nul en ville), trottoirs une bordure de 0,12 m
@@ -3188,7 +3198,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-29T08:28:26Z sur `79e94b307` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-29T09:26:22Z sur `5f84fd148` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **180 sites de création de pipeline** (123 rendu, 57 calcul, dont 136 asynchrones) et 71 `createShaderModule` dans 54 fichiers ; **70 programmes WGSL** (33 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **82 libellés de passes** du profileur GPU (+ 20 sites à libellé dynamique).
 
@@ -3371,9 +3381,9 @@ _Généré le 2026-12-29T08:28:26Z sur `79e94b307` (arbre de travail). Ne pas é
 | `src/system/earth-maps.ts:307` | render async | `the Earth` | `vs`, `entry` |
 | `src/system/earth-shore.ts:245` | compute async | — | — |
 | `src/system/earth-shore.ts:272` | compute async | `earth shore bake` | — |
-| `src/system/earth-tiles.ts:1198` | render async | `imagery mips` | `vs`, `fs` |
-| `src/system/earth-tiles.ts:1573` | compute async | — | `main` |
-| `src/system/earth-tiles.ts:1574` | compute async | `bc7 study: a layer` | `main` |
+| `src/system/earth-tiles.ts:1213` | render async | `imagery mips` | `vs`, `fs` |
+| `src/system/earth-tiles.ts:1588` | compute async | — | `main` |
+| `src/system/earth-tiles.ts:1589` | compute async | `bc7 study: a layer` | `main` |
 | `src/system/giant-tile.ts:244` | compute async | `giant tile` | `e` |
 | `src/system/gtao.ts:118` | compute async | — | `gtao` |
 | `src/system/hd-maps.ts:305` | render async | — | `vs`, `entry` |
@@ -3504,14 +3514,14 @@ _Généré le 2026-12-29T08:28:26Z sur `79e94b307` (arbre de travail). Ne pas é
 | `src/system/screen-tiles.ts:26` | 24 | sort (c), launch (c) |
 | `src/shaders/mips.wgsl` | 23 | vs (v), fs (f) |
 | `src/system/thermal-view.ts:114` | 21 | meshVs (v), meshFs (f) |
-| `src/system/earth-tiles.ts:432` | 18 | vs (v), fs (f) |
+| `src/system/earth-tiles.ts:445` | 18 | vs (v), fs (f) |
 | `src/system/thermal-view.ts:138` | 18 | fullVs (v), insetFs (f) |
 | `src/vegetation/tree-impostors.ts:130` | 16 | down (c) |
 | `src/soho/renderer.ts:17` | 14 | main (c) |
-| `src/system/earth-tiles.ts:1556` | 14 | main (c) |
+| `src/system/earth-tiles.ts:1571` | 14 | main (c) |
 | `src/renderer.ts:9329` | 10 | main (c) |
 | `src/system/terrain-cache.ts:165` | 9 | main (c) |
-| `src/system/earth-tiles.ts:1546` | 8 | main (c) |
+| `src/system/earth-tiles.ts:1561` | 8 | main (c) |
 
 #### A.3 Libellés du profileur GPU (`gpuprof.ts`)
 
@@ -3676,9 +3686,9 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | compute pass | `src/system/bc-encode.ts:224` |
 | render pass | `src/system/day-clouds.ts:208` |
 | render pass | `src/system/earth-maps.ts:330` |
-| compute pass | `src/system/earth-tiles.ts:1599` |
-| compute pass | `src/system/earth-tiles.ts:1630` |
-| imagery mips | `src/system/earth-tiles.ts:3915` |
+| compute pass | `src/system/earth-tiles.ts:1614` |
+| compute pass | `src/system/earth-tiles.ts:1645` |
+| imagery mips | `src/system/earth-tiles.ts:4047` |
 | render pass | `src/system/hd-maps.ts:326` |
 | horizon mips | `src/system/horizon-maps.ts:783` |
 | render pass | `src/system/scenery-raster.ts:2778` |

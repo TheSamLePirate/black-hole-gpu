@@ -998,24 +998,27 @@ export class FlightComputer {
     const B = this.host.budget();
     const card = h("div", "fc-card");
     card.append(h("div", "fc-card-t", r.note));
-    const tab = h("table", "fc-burns");
     // (about the hole the burns are fractions of c: their parts in km/s)
     const big = r.burns.some((b) => len(b.dv) >= 1e5);
-    // (the normal and radial columns only when a burn has them)
+    // (the normal and radial parts only when a burn has them)
     const top = Math.max(...r.burns.map((b) => len(b.dv)), 1e-9);
-    const tiny = (k: number) => r.burns.every((b) => Math.abs(b.dv[k]!) < 0.02 * top);
-    const showN = !tiny(1),
-      showR = !tiny(2);
-    const col = (on: boolean, x: string) => (on ? x : "");
-    tab.innerHTML =
-      `<tr><th>${big ? "km/s" : ""}</th><th>T−</th><th>PRO</th>${col(showN, "<th>NRM</th>")}${col(showR, "<th>RAD</th>")}<th>|Δv|</th><th>${t("BURN")}</th></tr>` +
-      r.burns
-        .map(
-          (b, i) =>
-            `<tr><td>◆${i + 1} ${b.label}</td><td>${dur(b.t)}</td><td>${part(b.dv[0], big)}</td>${col(showN, `<td>${part(b.dv[1], big)}</td>`)}${col(showR, `<td>${part(b.dv[2], big)}</td>`)}<td><b>${big ? part(len(b.dv), true) : ms(len(b.dv))}</b></td><td>${B.accel > 0 ? dur(len(b.dv) / B.accel) : "—"}</td></tr>`,
-        )
-        .join("");
-    card.append(tab);
+    const shown = ["PRO", "NRM", "RAD"]
+      .map((x, k) => [x, k] as const)
+      .filter(([, k]) => !k || r.burns.some((b) => Math.abs(b.dv[k]!) >= 0.02 * top));
+    // (its name, its time, its size; its parts under it for the burns that count: seven columns ran out of the panel's 330 px, the size and
+    // the length of each burn out of sight, 29 Dec 2026)
+    const list = h("div", "fc-burnlist");
+    const parts = (b: Burn) =>
+      `<p>${shown.map(([x, k]) => `<span><i>${x}</i> ${part(b.dv[k]!, big)}</span>`).join("")}` +
+      `${B.accel > 0 ? `<span><i>${t("BURN")}</i> ${dur(len(b.dv) / B.accel)}</span>` : ""}</p>`;
+    list.innerHTML = r.burns
+      .map(
+        (b, i) =>
+          `<div><span>◆${i + 1} ${b.label}</span><small>${dur(b.t)}</small><b>${big ? `${part(len(b.dv), true)} km/s` : ms(len(b.dv))}</b></div>` +
+          `${len(b.dv) >= 0.02 * top ? parts(b) : ""}`,
+      )
+      .join("");
+    card.append(list);
     const a = r.after;
     if (a && c) {
       const R = c.ctx.R;

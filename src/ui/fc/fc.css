@@ -50,6 +50,14 @@
 .fc-result { margin-top: 8px; }
 .fc-card { border: 1px solid rgba(111, 210, 255, 0.28); border-radius: 8px; padding: 9px 10px; background: rgba(20, 40, 70, 0.28); display: flex; flex-direction: column; gap: 7px; }
 .fc-card-t { font: 700 12px var(--hud-font); letter-spacing: 0.06em; color: #fff; }
+.fc-burnlist { font: 500 11px "JetBrains Mono", monospace; }
+.fc-burnlist > div { display: flex; justify-content: space-between; gap: 8px; padding-top: 4px; border-top: 1px solid rgba(160, 210, 255, 0.08); }
+.fc-burnlist > div > span { flex: 1; }
+.fc-burnlist > div > :is(b, small) { white-space: nowrap; }
+.fc-burnlist > div > small { font-size: inherit; color: rgba(214, 226, 242, 0.72); }
+.fc-burnlist > p { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0; padding: 1px 0 4px; color: rgba(214, 226, 242, 0.72); }
+.fc-burnlist > p > span { white-space: nowrap; }
+.fc-burnlist i { font-style: normal; color: #ffb35c; }
 .fc-burns { width: 100%; border-collapse: collapse; font: 500 11px "JetBrains Mono", monospace; }
 .fc-burns th { text-align: right; color: #ffb35c; font-weight: 600; padding: 2px 3px; }
 .fc-burns td { text-align: right; padding: 2px 3px; border-top: 1px solid rgba(160, 210, 255, 0.08); white-space: nowrap; }

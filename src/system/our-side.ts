@@ -15,6 +15,7 @@ import { bodyState } from "./ephemeris";
 import { ephemerisVersion } from "./de440";
 import { poleOfDate, zonalAccel } from "./geopotential";
 import { withinBody } from "./ellipsoid";
+import { shortenForPass, strongestPull } from "./cruise";
 import { mouthAccel, SOLAR_BODIES, solarState, spinVector } from "./solar";
 import { bodyFixedOf, figureUp, fromBodyFixed, groundPointOf, groundVelocity, toBodyFixed } from "./our-surface";
 import { M_METRES } from "../units";
@@ -78,6 +79,7 @@ function pullAt(X: Vec3, t: number, V?: Vec3): HomePull {
   let inside: string | null = null;
   let tDyn = Infinity,
     tDot = 0;
+  const most = V ? strongestPull(OUR_BODIES, X, t) : 0;
   for (const b of OUR_BODIES) {
     const S = solarState(b.id, t);
     const P = S.pos;
@@ -98,6 +100,11 @@ function pullAt(X: Vec3, t: number, V?: Vec3): HomePull {
       tDyn = td;
       // (with V: the rate the fall time changes at — a time-symmetric step: our-predict's symmetricStep)
       tDot = V && !within ? (-1.5 * td * (d[0] * (V[0] - S.vel[0]) + d[1] * (V[1] - S.vel[1]) + d[2] * (V[2] - S.vel[2]))) / (r * r) : 0;
+    }
+    if (V && !within) {
+      const q = { tDyn, tDot };
+      shortenForPass(q, b.mass, d, [V[0] - S.vel[0], V[1] - S.vel[1], V[2] - S.vel[2]], r, most);
+      ({ tDyn, tDot } = q);
     }
   }
   return { acc: a, inside, tDyn, tDot };

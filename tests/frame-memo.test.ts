@@ -18,8 +18,10 @@ test("gravityHome kept without V: the pull with V (never kept) gives the same ac
     [E[0], E[1] + 4.4e-5, E[2] - 1e-6],
     [E[0] - 3e-4, E[1] + 2e-4, E[2]],
   ];
-  const V: Vec3 = [1e-5, 0, 0];
   for (const t of [1000, 1000.5, 1000]) {
+    // (at rest by the Earth; a craft passing it at 30 km/s and more has a shorter step — cruise.ts —, the same pull)
+    const V = ourState("earth", t).vel;
+    const fast: Vec3 = [V[0] + 2e-4, V[1], V[2]];
     for (const X of pts) {
       const kept = gravityHome(X, t);
       const again = gravityHome(X, t);
@@ -29,6 +31,9 @@ test("gravityHome kept without V: the pull with V (never kept) gives the same ac
       expect(kept.inside).toBe(fresh.inside);
       expect(kept.tDyn).toBe(fresh.tDyn);
       expect(kept.tDot).toBe(0);
+      const passing = gravityHome(X, t, fast);
+      expect(passing.acc).toEqual(kept.acc);
+      expect(passing.tDyn).toBeLessThan(kept.tDyn);
       // (a caller's change to its copy does not reach the next one)
       kept.acc[0] = 42;
       expect(gravityHome(X, t).acc[0]).toBe(fresh.acc[0]);

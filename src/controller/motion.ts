@@ -24,7 +24,7 @@ import { fleet } from "../fleet";
 import { VESSELS } from "../vessels";
 import { flyDneg, holeToRep, mouth, radius, repToHole, sphericalFrame, toMouth, type Dneg } from "../wormhole";
 import { gravityHome, homeOf, OUR_BODIES, ourGravity, ourState, referenceBody, repToHomeVec } from "../system/our-side";
-import { symmetricStep, YOSHIDA } from "../system/our-predict";
+import { CRUISE_STEP, cruiseStep, symmetricStep, YOSHIDA } from "../system/cruise";
 import { railsCoast, stableOrbitOf } from "../system/our-coast";
 import {
   airDensity as ourAir,
@@ -649,7 +649,12 @@ function flyHome(this: CameraController, p: ReturnType<typeof repPose>, vRep: Ve
     // integrator; the flight follows its plans over months)
     let last = dt;
     const tn = t + dt;
-    if (!airy && !(ground && gearHeight(ground, X, t) < 1e5)) {
+    if (!airy && dt > CRUISE_STEP) {
+      // (across the planets, at a high warp: about the Sun, as the map's path — cruise.ts)
+      ({ X, V } = cruiseStep(X, V, t, tn, a, (x, v, tq) => gravityHome(x, tq, v).acc));
+      t = tn;
+      last = 0;
+    } else if (!airy && !(ground && gearHeight(ground, X, t) < 1e5)) {
       for (const w of YOSHIDA.slice(0, 2)) {
         const h = w * dt;
         V = lin(V, 1, a, h / 2);

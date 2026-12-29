@@ -68,6 +68,7 @@ import type { DelightStats } from "./ortho-delight";
 import { STREET_CELL_Z } from "./street-level";
 import { StreetLevelBook, SURVEYS_KEPT } from "./street-level-book";
 import { type DecodeReply, type DecodeRequest, decodeTile, ORTHO_FIT, pixels as decodePixels } from "./tile-decode";
+import { sameEdges, seamed, seamSides, sideBit } from "./tile-seams";
 import { loadTrace } from "../load/trace";
 import { LOAD_STATE, type LoadLevel } from "../scanner/load-map";
 export { EOX_FIT, eoxColour, ORTHO_FIT, orthoColour } from "./tile-decode";
@@ -245,6 +246,18 @@ export function markFine(h: Float32Array, fine: boolean) {
   for (let i = 0; i < u.length; i++) u[i] = fine ? u[i]! | 1 : u[i]! & ~1;
 }
 export const isFine = (h: number) => ((BITS[0] = h), (BITS_U[0]! & 1) === 1);
+/** a survey in, held for its neighbours' (EarthTiles.holdForGroup): `over` the heights it takes the place of */
+interface HeldTile {
+  x: number;
+  y: number;
+  key: string;
+  h: Float32Array;
+  col: Uint32Array | null;
+  gen: number;
+  over: Float32Array | null;
+}
+/** a tile with a survey's heights in it (two corners and its middle looked at) */
+const surveyed = (h: Float32Array) => isFine(h[0]!) || isFine(h[TILE * TILE - 1]!) || isFine(h[(TILE / 2) * (TILE + 1)]!);
 /** a tile's heights the survey's alone — the others' (the global data's, filling its holes) NaN: what an overground stands on */
 export const surveyOnly = (h: Float32Array) => h.map((v) => (isFine(v) ? v : Number.NaN));
 
@@ -499,6 +512,8 @@ interface Level {
    *  its generation (12 bits, bumped at each write of the slot) */
   pubKey: (string | null)[];
   pubData: (Float32Array | null)[];
+  /** the same page's own heights: pubData, but for a tile joined to its neighbours (tile-seams.ts) */
+  pubOwn: (Float32Array | null)[];
   pubGen: Uint16Array;
 }
 
@@ -2036,6 +2051,7 @@ export class EarthTiles {
         stale: false,
         pubKey: new Array(n * n).fill(null),
         pubData: new Array(n * n).fill(null),
+        pubOwn: new Array(n * n).fill(null),
         pubGen: new Uint16Array(n * n),
       });
     }
@@ -2129,6 +2145,7 @@ export class EarthTiles {
       L.imgKey = new Array(L.span * L.span).fill("");
       L.pubKey = new Array(L.span * L.span).fill(null);
       L.pubData = new Array(L.span * L.span).fill(null);
+      L.pubOwn = new Array(L.span * L.span).fill(null);
       L.pubGen = new Uint16Array(L.span * L.span);
     }
     // (J2-1: the pages waiting and the mips gathered were for the textures just replaced)
@@ -2246,7 +2263,7 @@ export class EarthTiles {
       if (!L.want) continue;
       for (let y = L.want.y0; y < L.want.y1; y++) for (let x = L.want.x0; x < L.want.x1; x++) if (this.waiting(L, x, y)) return true;
     }
-    return this.pages.count((j) => j.slot[0] !== "o") > 0;
+    return this.groups.size > 0 || this.pages.count((j) => j.slot[0] !== "o") > 0;
   }
   get pending() {
     let k = 0;
@@ -2257,6 +2274,8 @@ export class EarthTiles {
       if (!L.want) continue;
       for (let y = L.want.y0; y < L.want.y1; y++) for (let x = L.want.x0; x < L.want.x1; x++) if (this.waiting(L, x, y)) k++;
     }
+    // (in, held for their neighbours')
+    for (const g of this.groups.values()) k += g.tiles.length;
     // (J2-1: in, not yet published — queued for an image's publication)
     return k + this.pages.count((j) => j.slot[0] !== "o");
   }
@@ -2883,7 +2902,8 @@ export class EarthTiles {
       }
       // (J2-2: a craft's ground keeps them, whatever the windows)
       this.anchorSeen(key, h);
-      if (L.key[this.slotOf(L, x, y)] === key) this.put(L.z, x, y, h, col);
+      if (!ground && this.holdForGroup(L, x, y, key, h, col, gen)) step("group");
+      else if (L.key[this.slotOf(L, x, y)] === key) this.put(L.z, x, y, h, col);
       else if (this.cache.has(key)) this.keep(key, h, col);
       if (!ground && surface && (src.id === "ign" || src.id === "lux")) nextPass = h;
     } catch {
@@ -3261,8 +3281,112 @@ export class EarthTiles {
     }
     return n;
   }
+  /** the slots drawn joined to neighbours still in the global data (tile-seams.ts): to which, a bit each (sideBit); and, since the
+   *  start, the tiles joined and those drawn again for a neighbour's arrival */
+  private seams = new Map<string, number>();
+  readonly seamStats = { joined: 0, again: 0 };
+  /** a tile's heights as drawn: a survey's beside the global data's joined to it — no wall where the two disagree */
+  private joined(L: Level, s: number, x: number, y: number, h: Float32Array): Float32Array {
+    const slot = `${L.z}/${s}`;
+    this.seams.delete(slot);
+    // (the packed texture's page, its imagery not held: it could not be drawn again once its neighbours are in — left as it is)
+    if (!surveyed(h) || (!this.filtered && !L.col[s])) return h;
+    const at = this.ownAt(L);
+    const around = (dx: number, dy: number) => at(x + dx, y + dy);
+    const texel = this.texelAt(L, y);
+    const sides = seamSides(h, around, texel);
+    if (!sides) return h;
+    this.seams.set(slot, sides);
+    this.seamStats.joined++;
+    return seamed(h, around, texel);
+  }
+  /** a level's texel at a row of tiles [m] */
+  private texelAt(L: Level, y: number): number {
+    return (TAU * R) / (L.n * TILE) / Math.cosh(Math.PI * (1 - (2 * (y + 0.5)) / L.n));
+  }
+  /** A level's surveys come in and waiting to be put together: those that would be joined to a neighbour (tile-seams.ts) held HOLD_MS at
+   *  most for the neighbours' own — each put alone had its neighbours drawn again two or three times, and the ground's cache baked again
+   *  after each (terrain-cache.ts): the worst image of a glacier's arrival 9 ms longer (kerr-mini, 29 Dec 2026). */
+  private groups = new Map<Level, { at: number; tiles: HeldTile[] }>();
+  static readonly HOLD_MS = 400;
+  /** a survey just in: held with its level's group if it is to be joined; false: put it now */
+  private holdForGroup(L: Level, x: number, y: number, key: string, h: Float32Array, col: Uint32Array | null, gen: number): boolean {
+    const s = this.slotOf(L, x, y);
+    if (L.key[s] !== key || !surveyed(h)) return false;
+    const at = this.ownAt(L);
+    if (!seamSides(h, (dx, dy) => at(x + dx, y + dy), this.texelAt(L, y))) return false;
+    const g = this.groups.get(L) ?? { at: performance.now(), tiles: [] };
+    this.groups.set(L, g);
+    g.tiles.push({ x, y, key, h, col, gen, over: L.data[s] ?? null });
+    return true;
+  }
+  /** the groups held long enough, or whose level waits for no other survey, put (publish, at an image's start) */
+  private putGroups(now: number) {
+    if (!this.groups.size) return;
+    const coming = new Set<Level>();
+    for (const r of this.refining.values()) if (!r.surface && r.step !== "group") coming.add(r.L);
+    for (const [L, g] of [...this.groups]) {
+      if (now - g.at < EarthTiles.HOLD_MS && coming.has(L)) continue;
+      this.groups.delete(L);
+      for (const t of g.tiles) {
+        if (t.gen !== this.gen) continue;
+        const s = this.slotOf(L, t.x, t.y);
+        // (its slot given to another tile, or newer heights of its own — its overground's pass — put since: not over them)
+        if (L.key[s] === t.key && L.data[s] === t.over) this.put(L.z, t.x, t.y, t.h, t.col);
+        else if (L.key[s] !== t.key && this.cache.has(t.key)) this.keep(t.key, t.h, t.col);
+      }
+    }
+  }
+  /** the heights a level's window draws, tile by tile, their own — not as joined; a survey put and about to be published, already
+   *  (null: none there) */
+  private ownAt(L: Level) {
+    return (x: number, y: number): Float32Array | null => {
+      if (!inside(L.want, x, y)) return null;
+      const s = this.slotOf(L, x, y);
+      const k = this.keyOf(L, x, y);
+      const next = L.key[s] === k ? L.data[s] : null;
+      if (next && next !== L.pubOwn[s] && surveyed(next)) return next;
+      return L.pubKey[s] === k ? (L.pubOwn[s] ?? null) : null;
+    };
+  }
+  /** a tile's own heights new: its neighbours joined to what it was, or to be joined to what it is, drawn again (publish, in its turn) */
+  private joinAround(L: Level, x: number, y: number) {
+    const at = this.ownAt(L);
+    const now = performance.now();
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const [nx, ny] = [x + dx, y + dy];
+        const h = at(nx, ny);
+        if (!h || !surveyed(h)) continue;
+        const s = this.slotOf(L, nx, ny);
+        // (not drawn yet: joined when it is)
+        if (L.pubOwn[s] !== h) continue;
+        // (its edges looked at, no more: drawn again only if it is, or was, joined to this very tile, or its other joins change with it)
+        const was = this.seams.get(`${L.z}/${s}`) ?? 0;
+        const sides = seamSides(h, (ax, ay) => at(nx + ax, ny + ay), this.texelAt(L, ny));
+        if (sides === was && !(sides & sideBit(-dx, -dy))) continue;
+        // (newer heights waiting for their turn: joined then; without its imagery held, the packed texture's page is left as it is)
+        const k = this.keyOf(L, nx, ny);
+        const col = L.col[s] ?? null;
+        if (L.data[s] !== h || L.key[s] !== k || (!this.filtered && !col)) continue;
+        this.seamStats.again++;
+        const bytes = (this.filtered ? 1 : 2) * TILE * TILE * 4;
+        this.pages.queue(
+          `${L.z}/${s}`,
+          L.z,
+          nx,
+          ny,
+          "heights",
+          bytes,
+          () => this.timed(() => this.writeHeights(L, s, nx, ny, k, h, col)),
+          now,
+        );
+      }
+  }
   /** J2-1: a page's heights written to the GPU (publish), the slot's page now that tile's */
-  private writeHeights(L: Level, s: number, x: number, y: number, k: string, h: Float32Array, col: Uint32Array | null) {
+  private writeHeights(L: Level, s: number, x: number, y: number, k: string, own: Float32Array, col: Uint32Array | null) {
+    const h = this.joined(L, s, x, y, own);
     // (the same tile's heights again, drawn already — the IGN's over the Terrarium's, the far silhouettes' overground on its
     // ground —: logged, the relief cache's rings over it baked again; only the rectangle's changes were, the cache kept the
     // first heights — a city's SRTM, its blocks' tops — until a window moved)
@@ -3301,8 +3425,15 @@ export class EarthTiles {
       [TILE, TILE, 1],
     );
     this.pubWrote(texels.byteLength);
+    const was = L.pubKey[s];
     L.pubKey[s] = k;
     L.pubData[s] = h;
+    const old = L.pubOwn[s];
+    if (old !== own) {
+      L.pubOwn[s] = own;
+      // (its overground's pass: the same ground, its neighbours as they are)
+      if (was !== k || !old || !sameEdges(old, own)) this.joinAround(L, x, y);
+    }
     L.pubGen[s] = (L.pubGen[s]! + 1) & 0xfff;
     if (this.pubProbe) this.pubNow.tiles++;
   }
@@ -3832,6 +3963,7 @@ export class EarthTiles {
     // returns before it —; the publication takes what the starts since have left)
     if (!this.frameOpened) this.frame.begin(p0);
     this.frameOpened = false;
+    this.putGroups(p0);
     if (!this.pages.size && this.mips.empty) return 0;
     const budget =
       budgetMs ??

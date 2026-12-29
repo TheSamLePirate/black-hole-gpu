@@ -8,7 +8,7 @@
 import { airTop } from "../aero";
 import type { Vec3 } from "../physics";
 import { cross, dot, lin, sub } from "../math/vec3";
-import { symmetricStep, YOSHIDA } from "./our-predict";
+import { CRUISE_STEP, cruiseStep, symmetricStep, YOSHIDA } from "./cruise";
 import { gravityHome, ourState, referenceBody, soiOf } from "./our-side";
 import { altitudeOver, dragAccel, gearHeight, groundVelocity, solidBody } from "./our-surface";
 import { buildMeanOrbit, type MeanOrbit, meanOrbitState } from "./mean-orbit";
@@ -131,7 +131,12 @@ export function coastHome(X: Vec3, V: Vec3, t0: number, simDt: number, subCap = 
     dt = t + Math.min(dt, tEnd - t) - t;
     let last = dt;
     const tn = t + dt;
-    if (!airy && !(ground && gearHeight(ground, X, t) < 1e5)) {
+    if (!airy && dt > CRUISE_STEP) {
+      // (across the planets, at a high warp: about the Sun, as the map's path — cruise.ts)
+      ({ X, V } = cruiseStep(X, V, t, tn, a, (x, v, tq) => gravityHome(x, tq, v).acc));
+      t = tn;
+      last = 0;
+    } else if (!airy && !(ground && gearHeight(ground, X, t) < 1e5)) {
       for (const w of YOSHIDA.slice(0, 2)) {
         const h = w * dt;
         V = lin(V, 1, a, h / 2);
