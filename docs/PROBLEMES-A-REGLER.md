@@ -334,6 +334,13 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Où** : `src/vessels.ts`, `src/ui/flighthub.ts`.
 - **Preuve** : lu dans le code. **Piste** : un plein de 425 kg, ou « moitié » dans la fiche. Guide à relire : `ec130`.
 
+### Vu de l'extérieur, un rectangle d'un pixel entoure l'appareil (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : vue extérieure en vol, ciel ou relief derrière l'appareil : F-35 devant le mont Blanc, A320 en croisière.
+- **Vu** : un trait sombre d'un pixel, droit, dessine une partie d'un cadre autour de l'appareil. F-35, image de 1 920 × 950 : bord gauche à x = 113, haut à y = 214, bas à y = 896, le bas s'arrête à x = 1 649. A320 : bord gauche à x = 289. Aucun trait trouvé sur les vues extérieures du H145 et de l'EC130.
+- **Cause (supposée)** : le bord de la boîte où l'appareil est dessiné à part. Elle est arrondie à 128 pixels (`src/ship.ts`, `up`, vers la ligne 4507) et le cadre du F-35 mesure 1 536 pixels de large, soit 12 × 128. Sa composition, ou l'affichage qui relit `shipRect` (`src/renderer.ts:10668`), assombrirait la première rangée.
+- **Preuve** : vu et mesuré sur deux captures du jeu ; la cause n'est pas essayée. **Piste** : laisser un pixel de marge à la boîte, ou borner la lecture à l'intérieur ; un essai qui cherche une colonne plus sombre que ses deux voisines. Images des guides à refaire ensuite : `f35` (`heros`), `a320` (`croisiere`).
+
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
 - `docs/VOL-HELICOPTERES.md` : B pour les flotteurs ; protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
