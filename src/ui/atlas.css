@@ -40,8 +40,8 @@
 .at-card-title { margin: 0 0 4px; font: 700 15px var(--hud-font); letter-spacing: 0.06em; color: #fff; }
 .at-card-about { margin: 0 0 6px; font: 500 12.5px/1.4 var(--font, Inter, sans-serif); color: var(--k-text); }
 .at-card-place, .at-card-dist, .at-card-sun { margin: 0 0 2px; font: 500 11.5px var(--mono); color: var(--k-dim); }
-.at-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
-.at-actions .k-btn { justify-content: center; font-size: 12px; }
+.at-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.at-actions .k-btn { justify-content: center; font-size: 12px; white-space: normal; text-align: center; min-width: 0; overflow-wrap: anywhere; letter-spacing: 0.06em; }
 
 /* ---- the map */
 .at-map { position: relative; flex: 1; min-width: 0; border: 1px solid var(--k-line); border-radius: 4px; overflow: hidden; background: #04070d; }

@@ -31,7 +31,8 @@ import { displayColours } from "../cockpit/lights";
 import { shownSpeed } from "./hud/model";
 import { drawGraph, type AssistGraph, type GraphPalette } from "./hud/graph";
 import { CHECKLISTS, NORMAL_CHECKLISTS } from "../game/systems";
-import { t as tx } from "../i18n";
+import { numLocale, t as tx } from "../i18n";
+import { nodeName } from "../game/node-names";
 import { drawObcSurface } from "../obc/fb-renderer";
 import { obc } from "../obc/runtime";
 
@@ -111,7 +112,7 @@ const fmtKm = (km: number) =>
     : Math.abs(km) >= 1e6
       ? `${(km / 1e6).toFixed(2)} Gm`
       : Math.abs(km) >= 1e4
-        ? `${Math.round(km).toLocaleString("en-US")} km`
+        ? `${Math.round(km).toLocaleString(numLocale())} km`
         : Math.abs(km) >= 10
           ? `${km.toFixed(1)} km`
           : `${(km * 1000).toFixed(0)} m`;
@@ -1493,7 +1494,7 @@ export class CockpitScreens {
       const dv = Math.hypot(...(n.dv as number[])) * C;
       const t = (n.t - d.time) * M_SECONDS;
       return [
-        `${k + 1} ${(n.role ?? "node").toUpperCase()}`,
+        `${k + 1} ${(nodeName(n.role) ?? tx("node")).toUpperCase()}`,
         `T−${fmtDur(t)} · ${dv >= 1000 ? `${(dv / 1000).toFixed(2)} km/s` : `${dv.toFixed(1)} m/s`}`,
         k === 0 && p.burning ? AMBER : TEXT,
       ];
@@ -1559,7 +1560,7 @@ export class CockpitScreens {
     g.fillStyle = "rgba(255, 220, 160, 0.6)";
     g.font = `600 20px ${FONT}`;
     g.fillText("WARP", 22, 423);
-    big(warp >= 1000 ? `×${Math.round(warp).toLocaleString("en-US")}` : `×${warp.toFixed(warp < 10 ? 1 : 0)}`, 480);
+    big(warp >= 1000 ? `×${Math.round(warp).toLocaleString(numLocale())}` : `×${warp.toFixed(warp < 10 ? 1 : 0)}`, 480);
     g.fillStyle = "rgba(255, 220, 160, 0.6)";
     g.font = `600 20px ${FONT}`;
     // (the chronometer running or held: in the local time's place — near Gargantua, the ship's clock rate)

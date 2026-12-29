@@ -9,7 +9,7 @@
 //   the air brake under the centre (the gear up low, in red).
 // Each box placed where no panel stands (hud/layout.ts fit), told to the layout as drawn.
 
-import { t, tf } from "../../i18n";
+import { t, tf, dayU } from "../../i18n";
 import { drawn, fit, type Box } from "./layout";
 import { jetUnits, type JetUnits } from "./jethud";
 import { MONO } from "../hudkit";
@@ -31,7 +31,7 @@ export function hudDur(s: number): string {
   if (a < 60) return `${a.toFixed(0)} s`;
   if (a < 3600) return `${Math.floor(a / 60)}:${String(Math.floor(a % 60)).padStart(2, "0")}`;
   if (a < 86400) return `${Math.floor(a / 3600)} h ${String(Math.floor((a % 3600) / 60)).padStart(2, "0")}`;
-  return `${(a / 86400).toFixed(1)} d`;
+  return `${(a / 86400).toFixed(1)} ${dayU()}`;
 }
 
 /** A height on the HUD [km]: 412.3 km, 38 400 km, 1.2 M km. */

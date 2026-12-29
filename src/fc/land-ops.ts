@@ -14,6 +14,7 @@
 // every arrival within the span: the cheapest kept — Δv = 2 v_t sin(Δi / 2) the impulse, v_t Δi as the
 // autopilot flies it (along the turning orbital frame: kepler.ts followDv).
 
+import { num, tf } from "../i18n";
 import { add, cross, dot, elements, followDv, len, propagate, scale, toPNR, unit, type V3 } from "./kepler";
 import type { FcContext, OpResult } from "./ops";
 
@@ -44,7 +45,7 @@ const fmt = (s: number) => {
   if (s < 3600) return `${Math.floor(s / 60)} min`;
   return `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, "0")}`;
 };
-const km = (m: number) => (m >= 1e4 ? `${Math.round(m / 1e3).toLocaleString("en-US")} km` : `${(m / 1e3).toFixed(1)} km`);
+const km = (m: number) => `${num(m / 1e3, m >= 1e4 ? 0 : 1)} km`;
 
 /**
  * The passes near a site over the coming orbits (span: so many of them, 16 — about a day in a low Earth
@@ -106,8 +107,8 @@ export const firstReachable = (passes: Pass[], reach: number) => passes.find((p)
 export function alignOverSite(c: FcContext, site: SiteTrack, o: { orbits?: number; lead?: number } = {}): OpResult {
   const fail = (note: string): OpResult => ({ ok: false, note, burns: [], dvTotal: 0 });
   const el = elements(c.mu, c.r, c.v, c.pole ?? [0, 0, 1]);
-  if (!(el.e < 1)) return fail("A bound orbit first (circularize)");
-  if (el.rp < c.R) return fail("The orbit meets the ground — raise the periapsis first");
+  if (!(el.e < 1)) return fail(tf("A bound orbit first (circularize)"));
+  if (el.rp < c.R) return fail(tf("The orbit meets the ground — raise the periapsis first"));
   const orbits = o.orbits ?? 16;
   const T = el.T,
     nMean = (2 * Math.PI) / T,
@@ -154,7 +155,7 @@ export function alignOverSite(c: FcContext, site: SiteTrack, o: { orbits?: numbe
       if (!best || cost < best.dv + (best.ta / 3600) * 0.2) best = { tb, ta, r: s.r, v: s.v, vNew, dv, di };
     }
   }
-  if (!best) return fail(`No plane through ${site.name} within ${orbits} orbits`);
+  if (!best) return fail(tf("No plane through {0} within {1} orbits", site.name, orbits));
   // refined: the pass the new orbit really makes (Kepler, not the mean motion) gives the arrival — the
   // site where it is then — and the plane through it again, a few times
   const rb = unit(best.r);
@@ -184,8 +185,8 @@ export function alignOverSite(c: FcContext, site: SiteTrack, o: { orbits?: numbe
   const after = { ...c, r: best.r, v: best.vNew };
   const passes = sitePasses(after, { ...site, at: (dt) => site.at(dt + best!.tb) }, { orbits }).map((p) => ({ ...p, t: p.t + best!.tb }));
   const hit = passes.reduce<Pass | null>((a, p) => (!a || Math.abs(p.t - best!.ta) < Math.abs(a.t - best!.ta) ? p : a), null);
-  const pre = already ? `In reach already (a pass in ${fmt(already.t)}, ${km(already.across)} off) — this lines it up: ` : "";
-  const note = `${pre}over ${site.name}: the plane turned ${((best.di * 180) / Math.PI).toFixed(2)}° in ${fmt(best.tb)}, the pass over it in ${fmt(hit?.t ?? best.ta)}${hit ? `, ${km(hit.across)} off` : ""}`;
+  const pre = already ? `${tf("In reach already (a pass in {0}, {1} off) — this lines it up:", fmt(already.t), km(already.across))} ` : "";
+  const note = `${pre}${tf("over {0}: the plane turned {1}° in {2}, the pass over it in {3}", site.name, num((best.di * 180) / Math.PI, 2), fmt(best.tb), fmt(hit?.t ?? best.ta))}${hit ? `, ${tf("{0} off", km(hit.across))}` : ""}`;
   // (the cost as the autopilot flies it: the velocity turned along the orbital frame — the arc v·Δi,
   // a little more than the chord)
   return {

@@ -1704,11 +1704,11 @@ export default {
   "Landing gear: down · up (8 s; locked down on the ground; an alarm if it is up low and slow)":
     "Train d'atterrissage : sorti · rentré (8 s ; verrouillé sorti au sol ; une alarme s'il est rentré bas et lent)",
   "Entry & landing: from orbit the deorbit burn for a site (the flight computer's LAND tab chooses it), the guided entry, the glide and the landing":
-    "Rentrée et atterrissage : depuis l'orbite, la poussée de désorbitation vers un site (choisi dans l'onglet LAND de l'ordinateur de vol), la rentrée guidée, le plané et l'atterrissage",
+    "Rentrée et atterrissage : depuis l'orbite, la poussée de désorbitation vers un site (choisi dans l'onglet ATTERRIR de l'ordinateur de vol), la rentrée guidée, le plané et l'atterrissage",
   "The future path in the view": "La trajectoire future dans la vue",
   "HUD density: full · minimal · clean view": "Densité du HUD : complète · minimale · vue dégagée",
   "The flight computer's MISSION tab, over the map: a destination, a transfer, a rendezvous, through the wormhole — PLAN, then EXECUTE":
-    "L'onglet MISSION de l'ordinateur de vol, sur la carte : une destination, un transfert, un rendez-vous, à travers le trou de ver — PLAN, puis EXECUTE",
+    "L'onglet MISSION de l'ordinateur de vol, sur la carte : une destination, un transfert, un rendez-vous, à travers le trou de ver — PLANIFIER, puis EXÉCUTER",
   "⌫ Backspace": "⌫ Retour arrière",
   "Releases the controls: stops the mission, the hold and the autopilot":
     "Relâche les commandes : arrête la mission, le maintien et le pilote auto",

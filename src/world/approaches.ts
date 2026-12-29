@@ -162,7 +162,7 @@ export function decisionHeight(kind: ApproachKind, cat: string | undefined, appr
   }
   if (kind === "VIS") return { m: 250 * FT, why: "built: 250 ft" };
   if (kind === "RNAV" && cat === "V") return { m: 250 * FT, why: "RNAV with a vertical path: 250 ft" };
-  return { m: 400 * FT, why: `${kind}, no glide: 400 ft` };
+  return { m: 400 * FT, why: kind === "LOC" ? "LOC, no glide: 400 ft" : kind === "RNAV" ? "RNAV, no glide: 400 ft" : "no glide: 400 ft" };
 }
 
 /** The runway's end named `rwy` of the field: its threshold, the far one, its landing course [° true]. */

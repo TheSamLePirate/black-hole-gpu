@@ -3,7 +3,7 @@
 
 import { runPlan, type PlanRequest } from "./plan-worker";
 import { ephemerisUrls, sohoOrbitUrl } from "./ephemeris-files";
-import { t } from "../i18n";
+import { lang, t } from "../i18n";
 
 type Req = PlanRequest extends infer R ? (R extends { id: number } ? Omit<R, "id"> : never) : never;
 type Answer = (r: unknown) => void;
@@ -62,7 +62,7 @@ const wormhole = new LatestOnly<{ q: Req; id: number; answer: Answer }>(
       clearTimeout(timeout);
       job.answer(r);
     });
-    worker?.postMessage({ ...job.q, id: job.id });
+    worker?.postMessage({ ...job.q, id: job.id, lang });
   },
   () => ({ error: t("Wormhole prediction replaced by a newer one") }),
 );
@@ -86,10 +86,10 @@ function getWorker(): Worker | null {
       // (no worker there: answer what waits here, and from now on)
       failed = true;
       worker = null;
-      for (const [id, f] of waiting) f({ error: `Planner worker unavailable (${id})` });
+      for (const f of waiting.values()) f({ error: t("Planner worker unavailable") });
       waiting.clear();
       wormholeJob = null;
-      wormhole.fail({ error: "Planner worker unavailable" });
+      wormhole.fail({ error: t("Planner worker unavailable") });
     };
   } catch {
     failed = true;
@@ -107,6 +107,6 @@ export function plan<T>(q: Req): Promise<T> {
     const answer = resolve as Answer;
     if (q.kind === "wormholePath") return wormhole.submit({ q, id, answer });
     waiting.set(id, answer);
-    w.postMessage({ ...q, id });
+    w.postMessage({ ...q, id, lang });
   });
 }

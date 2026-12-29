@@ -24304,3 +24304,17 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   [planche avant/après](docs/progress/guides-defauts/lot-1.html).
 - **Limites** : la fin du Transfert n'est pas volée en jeu (seulement son départ, de 30 à 34 M). Les taches orange sous le Lander sont le reflet de
   l'astronaute dans la coque : lot 3. Coût des images non mesuré : aucun shader touché.
+
+### 2026-12-29 05:15 UTC — Défauts vus en écrivant les guides, lot 2 : l'interface (`fix/defauts-guides-2`)
+
+- **Contribution à la destination** (§19 : lisibilité, une seule langue à l'écran) : l'interface française ne laisse plus passer d'anglais sans qu'une garde le voie.
+- **Fait** : dix entrées du registre. Ordinateur de vol, plan de mission et noms de sites traduits jusque dans le worker, avec les articles (« autour de
+  la Terre ») ; le carburant dit par TARS en kilogrammes et en minutes ([tars.ts](src/game/tars.ts)) ; les objets 3D de l'Atlas ont leur case ; un astre
+  n'est nommé dans la barre que s'il compte pour la vue ([targeting.ts](src/targeting.ts) `targetShown`) ; l'aire de départ d'un secours suit le sol.
+- **Gardes nouvelles** : [check-bare-words.ts](scripts/check-bare-words.ts) lit l'arbre du code et trouve toute phrase anglaise affichée sans passer par la
+  traduction (39 restent, au cliquet : console de Crew, fenêtre d'outils, notes de données, noms propres) ; un texte d'aide nomme nos boutons par leur nom français.
+- **Cause de l'aire qui flottait** : le relief fin arrive 2,3 m plus bas que le premier lu, et l'aire n'était replacée que toutes les deux secondes, jamais jeu figé.
+- **Preuves** : `i18n`, `tars-fuel`, `target-shown`, `gis-body`, `heli-tasks`, `guides`, chacun avec son défaut injecté ; e2e `guides-defects-2`, 4/4 sur
+  kerr-mini ; sept captures des guides refaites ; [planche avant/après](docs/progress/guides-defauts/lot-2.html).
+- **Limites** : la fiche d'un lieu de l'Atlas est corrigée sans capture nouvelle. Deux défauts trouvés en route, au registre : la fenêtre des outils en anglais,
+  l'ordinateur de vol resté ouvert qui donne une orbite à un hélicoptère posé.

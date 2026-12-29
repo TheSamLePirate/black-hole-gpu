@@ -1,7 +1,7 @@
 // The CameraController — a planet's frame: flight by Gargantua's worlds.
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import { blToCartesian, cameraFrame } from "../camera";
-import { t, tf } from "../i18n";
+import { num, t, tf } from "../i18n";
 import type { Vec3 } from "../physics";
 import { SYSTEM_BODIES, type SystemBody } from "../settings";
 import { availableBodies, bodyCentre, BODY_NAMES, type Body, bodyHill } from "../targeting";
@@ -129,8 +129,8 @@ function surfaceInfo(this: CameraController) {
 function surfaceWant(this: CameraController, cam: ReturnType<typeof cameraFrame>, say: (t: string) => null): Want | null {
   const P = this.pilot;
   const lf = this.local;
-  const what = P.auto === "land" ? "Landing" : "Take-off";
-  if (!lf || cam.region !== "hole") return say(`${what}: get into the planet's sphere of influence first (orbit it)`);
+  const what = P.auto === "land" ? tf("Landing") : tf("Take-off");
+  if (!lf || cam.region !== "hole") return say(tf("{0}: get into the planet's sphere of influence first (orbit it)", what));
   const { F, L } = lf;
   const name = BODY_NAMES[F.id as Body];
   const c = C_MPS;
@@ -141,7 +141,7 @@ function surfaceWant(this: CameraController, cam: ReturnType<typeof cameraFrame>
   const thr = this.thrustMax();
   if (thr < 1.05 * g) {
     const gU = F.aUnit / G0;
-    return say(`${what}: the engine (${(thr * gU).toFixed(1)} g) cannot hold the weight on ${name} (${(g * gU).toFixed(2)} g)`);
+    return say(tf("{0}: the engine ({1} g) cannot hold the weight on {2} ({3} g)", what, num(thr * gU, 1), name, num(g * gU, 2)));
   }
   let want: Vec3;
   if (P.auto === "land") {
@@ -223,7 +223,7 @@ function surfaceWant(this: CameraController, cam: ReturnType<typeof cameraFrame>
 function localCircWant(this: CameraController, cam: ReturnType<typeof cameraFrame>, say: (t: string) => null) {
   const P = this.pilot;
   const lf = this.local;
-  if (!lf || cam.region !== "hole") return say("Circularize: get into the planet's sphere of influence first");
+  if (!lf || cam.region !== "hole") return say(tf("{0}: get into the planet's sphere of influence first (orbit it)", tf("Circularize")));
   const { F, L } = lf;
   const name = BODY_NAMES[F.id as Body] ?? F.id;
   const d = Math.hypot(...L.xi);

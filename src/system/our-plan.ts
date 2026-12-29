@@ -18,6 +18,7 @@ import { isLagrangeId } from "./lagrange";
 import { isProbe } from "./probes";
 import { planLagrangeTransfer, refineLagrangeNode } from "./lagrange-plan";
 import { C_MPS } from "../units";
+import { num, numLocale, tf } from "../i18n";
 import { add, cross, dot, len as norm, scale, sub, unit } from "../math/vec3";
 
 const C = C_MPS;
@@ -682,20 +683,22 @@ function parking(X: Vec3, V: Vec3, t: number) {
   return { ref, b, el: elementsOf(b.mass, sub(X, st.pos), sub(V, st.vel)) };
 }
 
-const km = (d: number) => `${Math.round(d / KM).toLocaleString("en-US")} km`;
-const kms = (v: number) => (v * C >= 1000 ? `${((v * C) / 1000).toFixed(2)} km/s` : `${(v * C).toFixed(0)} m/s`);
-const days = (dt: number) => (dt >= 2 * DAY ? `${(dt / DAY).toFixed(1)} d` : `${(dt / (DAY / 24)).toFixed(1)} h`);
+/** a body's name in the player's language */
+const nameOf = (b: { name: string } | null | undefined) => tf(b?.name ?? "its planet");
+const km = (d: number) => `${Math.round(d / KM).toLocaleString(numLocale())} km`;
+const kms = (v: number) => (v * C >= 1000 ? `${num((v * C) / 1000, 2)} km/s` : `${(v * C).toFixed(0)} m/s`);
+const days = (dt: number) => (dt >= 2 * DAY ? tf("{0} d", num(dt / DAY, 1)) : `${num(dt / (DAY / 24), 1)} h`);
 
 /** A circular orbit at a height around the reference body: two burns (Hohmann), or one. */
 export function planOurOrbit(X: Vec3, V: Vec3, t: number, altM0: number, o: PlanOptions): OurPlanResult {
   const { ref, b } = parking(X, V, t);
   const altM = clearOfRings(ref, altM0).altM;
-  if (ref === "sun" && !(altM > 0)) return { error: "Orbit: near a body first" };
+  if (ref === "sun" && !(altM > 0)) return { error: tf("Orbit: near a body first") };
   const rt = b.radius + altM / M_METRES;
   const t1 = t + o.lead;
   const free = predictOurs(X, V, t, [], { tMax: o.lead * 1.2 + 1e-3, maxSteps: 20000, mouthR: o.mouthR, accel: o.accel });
   const s1 = stateAt(free, t1);
-  if (!s1) return { error: "Orbit: no path to plan from" };
+  if (!s1) return { error: tf("Orbit: no path to plan from") };
   const P = stateOf(ref, t1);
   const r = sub(s1.X, P.pos),
     v = sub(s1.V, P.vel);
@@ -718,7 +721,7 @@ export function planOurOrbit(X: Vec3, V: Vec3, t: number, altM0: number, o: Plan
     const dv = nodeDvComponents(s1.X, s1.V, t1, sub(circularVelocity(ref, b.mass, r, v, t1).v, v));
     const nodes: PlanNode[] = [{ t: t1, dv, role: "circ", body: ref, then: "circularize" }];
     const path = predictOurs(X, V, t, nodes, { mouthR: o.mouthR, accel: o.accel, maxSteps: 4000 });
-    return { nodes, mission, path, note: `circular orbit at ${km(R - b.radius)} around ${b.name} · Δv ${kms(norm(dv))}` };
+    return { nodes, mission, path, note: tf("circular orbit at {0} around {1} · Δv {2}", km(R - b.radius), nameOf(b), kms(norm(dv))) };
   }
   const a = (R + rt) / 2;
   // (the transfer's far apsis on the path the ship will fly — the oblateness's pull, the Moon's: two bodies
@@ -775,7 +778,14 @@ export function planOurOrbit(X: Vec3, V: Vec3, t: number, altM0: number, o: Plan
     nodes,
     mission,
     path,
-    note: `Hohmann to ${km(rt - b.radius)} around ${b.name} · ${kms(norm(dv1))} then ${kms(Math.abs(dv2[0]))} in ${days(t2 - t1)}`,
+    note: tf(
+      "Hohmann to {0} around {1} · {2} then {3} in {4}",
+      km(rt - b.radius),
+      nameOf(b),
+      kms(norm(dv1)),
+      kms(Math.abs(dv2[0])),
+      days(t2 - t1),
+    ),
   };
 }
 
@@ -786,7 +796,7 @@ function clearOfRings(id: string, altM: number) {
   const ring = b?.rings;
   if (!b || !ring) return { altM, note: "" };
   const min = (ring.outer * 1.08 - 1) * b.radius * M_METRES;
-  return altM >= min ? { altM, note: "" } : { altM: min, note: ` · raised above the rings to ${km(min / M_METRES)}` };
+  return altM >= min ? { altM, note: "" } : { altM: min, note: ` · ${tf("raised above the rings to {0}", km(min / M_METRES))}` };
 }
 
 export function planOurTransfer(X: Vec3, V: Vec3, t: number, goal0: OurGoal, o: PlanOptions): OurPlanResult {
@@ -802,10 +812,10 @@ export function planOurTransfer(X: Vec3, V: Vec3, t: number, goal0: OurGoal, o: 
 function planOurTransferRaw(X: Vec3, V: Vec3, t: number, goal: OurGoal, home: string, o: PlanOptions): OurPlanResult {
   const tb = info(goal.target, o.mouthR);
   const hb = info(home)!;
-  if (!tb) return { error: "Transfer: select a target (Tab, or a click on the map)" };
+  if (!tb) return { error: tf("Transfer: select a target (Tab, or a click on the map)") };
   if (goal.target === home) return planOurOrbit(X, V, t, goal.altM, o);
   if (goal.arrival === "freeReturn" && tb.parent !== home)
-    return { error: `Free return: from an orbit around ${info(tb.parent ?? "sun")?.name ?? "its planet"} (a moon's)` };
+    return { error: tf("Free return: from an orbit around {0} (a moon's)", nameOf(info(tb.parent ?? "sun"))) };
   if (tb.parent === home) return planDirect(X, V, t, goal, home, o);
   if (hb.parent === goal.target) return planToParent(X, V, t, goal, home, o);
   if (tb.parent && tb.parent === hb.parent) return planSibling(X, V, t, goal, home, o);
@@ -819,13 +829,17 @@ function planOurTransferRaw(X: Vec3, V: Vec3, t: number, goal: OurGoal, home: st
       home,
       o,
     );
-    return "error" in r ? r : { ...r, note: `first to ${info(tb.parent)!.name}: ${r.note} — then plan ${tb.name} from there` };
+    return "error" in r
+      ? r
+      : { ...r, note: tf("first to {0}: {1} — then plan {2} from there", nameOf(info(tb.parent)), r.note, nameOf(tb)) };
   }
   if (hb.parent && hb.parent !== "sun") {
     const r = planToParent(X, V, t, { ...goal, target: hb.parent, arrival: "orbit", altM: 400e3 }, home, o);
-    return "error" in r ? r : { ...r, note: `first back to ${info(hb.parent)!.name}: ${r.note} — then plan ${tb.name} from there` };
+    return "error" in r
+      ? r
+      : { ...r, note: tf("first back to {0}: {1} — then plan {2} from there", nameOf(info(hb.parent)), r.note, nameOf(tb)) };
   }
-  return { error: `Transfer: no plan from ${hb.name} to ${tb.name}` };
+  return { error: tf("Transfer: no plan from {0} to {1}", nameOf(hb), nameOf(tb)) };
 }
 
 /**
@@ -874,7 +888,7 @@ function planDirect(X: Vec3, V: Vec3, t: number, goal: OurGoal, home: string, o:
       if (!best || cost < best.cost) best = { cost, t1, tof, dv: dvH, X1: s1.X, V1: s1.V };
     }
   }
-  if (!best) return { error: `Transfer: no path to ${tb.name} found` };
+  if (!best) return { error: tf("Transfer: no path to {0} found", nameOf(tb)) };
   const mission: OurMission = {
     goal,
     home,
@@ -1015,7 +1029,7 @@ function planParkingAt(
   const As = stateOf(home, ts);
   const plan = aimAndBuild(add(As.pos, k0.r), add(As.vel, k0.v), ts, mission, t1, dv0, o, t);
   if ("error" in plan) return plan;
-  if (t1 - t > 0.5 * DAY) plan.note = `${info(goal.target)!.name} in the orbit's plane in ${days(t1 - t)} · ${plan.note}`;
+  if (t1 - t > 0.5 * DAY) plan.note = tf("{0} in the orbit's plane in {1} · {2}", nameOf(info(goal.target)), days(t1 - t), plan.note);
   return plan;
 }
 
@@ -1029,7 +1043,7 @@ function planToParent(X: Vec3, V: Vec3, t: number, goal: OurGoal, home: string, 
   const A = stateOf(home, t),
     B = stateOf(goal.target, t);
   const el = elementsOf(hb.mass, sub(X, A.pos), sub(V, A.vel));
-  if (!Number.isFinite(el.period)) return { error: `Transfer: in an orbit around ${hb.name} first` };
+  if (!Number.isFinite(el.period)) return { error: tf("Transfer: in an orbit around {0} first", nameOf(hb)) };
   const rA = norm(sub(A.pos, B.pos));
   const vA = sub(A.vel, B.vel);
   const rpT = tb.radius + goal.altM / M_METRES;
@@ -1074,7 +1088,7 @@ function planSibling(X: Vec3, V: Vec3, t: number, goal: OurGoal, home: string, o
   const mu = par.mass;
   const A0 = stateOf(home, t);
   const el = elementsOf(hb.mass, sub(X, A0.pos), sub(V, A0.vel));
-  if (!Number.isFinite(el.period)) return { error: `Transfer: in an orbit around ${hb.name} first` };
+  if (!Number.isFinite(el.period)) return { error: tf("Transfer: in an orbit around {0} first", nameOf(hb)) };
   const rA = norm(sub(A0.pos, stateOf(par.id, t).pos));
   const rB = norm(sub(stateOf(goal.target, t).pos, stateOf(par.id, t).pos));
   const TA = 2 * Math.PI * Math.sqrt(rA ** 3 / mu),
@@ -1114,7 +1128,7 @@ function planSibling(X: Vec3, V: Vec3, t: number, goal: OurGoal, home: string, o
       if (q && (!best || q.c < best.c)) best = { c: q.c, td, tof };
     }
   }
-  if (!best) return { error: `Transfer: no path to ${tb.name} found` };
+  if (!best) return { error: tf("Transfer: no path to {0} found", nameOf(tb)) };
   // (finer, around the best)
   for (let pass = 0; pass < 2; pass++) {
     const dT = syn / nD / (pass ? 8 : 2),
@@ -1171,7 +1185,7 @@ function planSibling(X: Vec3, V: Vec3, t: number, goal: OurGoal, home: string, o
   const As = stateOf(home, ts);
   const plan = aimAndBuild(add(As.pos, k0.r), add(As.vel, k0.v), ts, mission, tb1, dv0, o, t);
   if ("error" in plan) return plan;
-  plan.note = `window ${tb1 - t > 2 * DAY ? `in ${days(tb1 - t)}` : "now"} · ${plan.note}`;
+  plan.note = tb1 - t > 2 * DAY ? tf("window in {0} · {1}", days(tb1 - t), plan.note) : tf("window now · {0}", plan.note);
   return plan;
 }
 
@@ -1318,7 +1332,7 @@ function aimAndBuild(X: Vec3, V: Vec3, t: number, m: OurMission, t1: number, dv0
     // first correction aimed on the target's B-plane (from there, not from the low orbit: 1 m/s
     // at the burn is ~10⁵ km at Mars)
     let esc = aim(m, X, V, t, t1, dv0, "escape", o, true);
-    if (!esc) return { error: `Transfer: no escape towards ${tb.name} found` };
+    if (!esc) return { error: tf("Transfer: no escape towards {0} found", nameOf(tb)) };
     const exitAt = (p: OurPath) => {
       for (let i = 0; i < p.pts.length; i++)
         if (norm(sub(p.pts[i]!, stateOf(m.home, p.times[i]!).pos)) > 1.5 * soiOf(m.home, p.times[i]!)) return p.times[i]!;
@@ -1331,7 +1345,7 @@ function aimAndBuild(X: Vec3, V: Vec3, t: number, m: OurMission, t1: number, dv0
     for (let k = 0; k < 4; k++) {
       const tx = exitAt(esc.path);
       const s0 = tx !== null ? stateAt(esc.path, tx) : null;
-      if (!s0 || tx === null) return { error: `Transfer: the escape towards ${tb.name} does not leave ${hb.name}` };
+      if (!s0 || tx === null) return { error: tf("Transfer: the escape towards {0} does not leave {1}", nameOf(tb), nameOf(hb)) };
       if (k === 0) {
         const side = predictOurs(s0.X, s0.V, tx, [], { tMax: (m.tEnd - tx) * 1.15, maxSteps: 60000, mouthR: o.mouthR, accel: o.accel });
         const bp0 = bPlane(side, goal.target, 0, o.mouthR);
@@ -1369,7 +1383,7 @@ function aimAndBuild(X: Vec3, V: Vec3, t: number, m: OurMission, t1: number, dv0
     };
   } else if (goal.arrival === "freeReturn") {
     const fr = freeReturnSearch(m, X, V, t, t1, dv0[0], o);
-    if (!fr) return { error: `Free return: no path round ${tb.name} and back found from this orbit` };
+    if (!fr) return { error: tf("Free return: no path round {0} and back found from this orbit", nameOf(tb)) };
     t1 = fr.t;
     m.bDir = [fr.side, 0];
     m.retSign = fr.sign;
@@ -1390,12 +1404,12 @@ function aimAndBuild(X: Vec3, V: Vec3, t: number, m: OurMission, t1: number, dv0
     }
     result = aim(m, X, V, t, t1, dv0, "out", o, true);
   }
-  if (!result) return { error: `Transfer: the aim at ${tb.name} did not converge` };
+  if (!result) return { error: tf("Transfer: the aim at {0} did not converge", nameOf(tb)) };
   const { dv, path } = result;
   t1 = result.t;
   // what the path does: the pass, the way home
   const nodes: PlanNode[] = [{ t: t1, dv, role: "depart" }];
-  let note = `${kms(norm(dv))} burn in ${days(t1 - tNow)}`;
+  let note = tf("{0} burn in {1}", kms(norm(dv)), days(t1 - tNow));
   if (m.type === "parent") {
     const rp = returnPerigee(path, m.home, goal.target);
     const pe = rp?.pe;
@@ -1405,17 +1419,24 @@ function aimAndBuild(X: Vec3, V: Vec3, t: number, m: OurMission, t1: number, dv0
     m.tEnd = tPe + 0.1 * (tPe - t1);
     nodes.push({ t: tExit + 0.3 * (tPe - tExit), dv: [0, 0, 0], role: "mccReturn" });
     if (goal.arrival === "orbit") nodes.push({ t: tPe, dv: [0, 0, 0], role: "captureHome", body: goal.target, then: "circularize" });
-    note += ` · ${tb.name} perigee ${km((rp?.rp ?? 0) - tb.radius)} at +${days(tPe - t1)}`;
+    note += ` · ${tf("{0}: perigee {1} at +{2}", nameOf(tb), km((rp?.rp ?? 0) - tb.radius), days(tPe - t1))}`;
   } else {
     const bp = bPlane(path, goal.target, 0, o.mouthR);
     const ca = bp?.ca ?? { d: Infinity, i: -1 };
     const tCa = ca.i >= 0 ? path.times[ca.i]! : m.tArrive;
     m.tArrive = tCa;
-    const hit = path.fate === "wormhole" ? " · into the wormhole" : "";
-    note += ` · ${tb.name} ${goal.target === "wormhole" ? "reached" : `${goal.arrival === "orbit" ? "periapsis" : "pass"} ${km(ca.d - tb.radius)}`} at +${days(tCa - t1)}${hit}`;
+    const hit = path.fate === "wormhole" ? ` · ${tf("into the wormhole")}` : "";
+    const [at, over] = [days(tCa - t1), km(ca.d - tb.radius)];
+    const met =
+      goal.target === "wormhole"
+        ? tf("{0} reached at +{1}", nameOf(tb), at)
+        : goal.arrival === "orbit"
+          ? tf("{0}: periapsis {1} at +{2}", nameOf(tb), over, at)
+          : tf("{0}: pass at {1}, +{2}", nameOf(tb), over, at);
+    note += ` · ${met}${hit}`;
     if (mcc) {
       nodes.push(mcc);
-      note += ` · correction ${kms(norm(mcc.dv))}`;
+      note += ` · ${tf("correction {0}", kms(norm(mcc.dv)))}`;
     } else nodes.push({ t: t1 + 0.3 * (tCa - t1), dv: [0, 0, 0], role: "mcc" });
     // (across the planets, two more: four fifths of the way, and the last few days — the pass's height
     // as the flight's own fall has it; Mars's 300 km orbit once ended at 338)
@@ -1426,7 +1447,7 @@ function aimAndBuild(X: Vec3, V: Vec3, t: number, m: OurMission, t1: number, dv0
       const vp = norm(sub(path.vels[ca.i]!, st.vel));
       const dvc = Math.sqrt(tb.mass / ca.d) - vp;
       nodes.push({ t: tCa, dv: [dvc, 0, 0], role: "capture", body: goal.target, then: "circularize" });
-      note += ` · capture ${kms(Math.abs(dvc))}`;
+      note += ` · ${tf("capture {0}", kms(Math.abs(dvc)))}`;
       m.tEnd = tCa;
     } else if (goal.arrival === "freeReturn") {
       const rp = returnPerigee(path, goal.target, m.home);
@@ -1442,9 +1463,9 @@ function aimAndBuild(X: Vec3, V: Vec3, t: number, m: OurMission, t1: number, dv0
         const vp = norm(sub(path.vels[pe.i]!, hs.vel));
         const dvc = Math.sqrt(hb.mass / pe.d) - vp;
         nodes.push({ t: tPe, dv: [dvc, 0, 0], role: "captureHome", body: m.home, then: "circularize" });
-        cap = ` · capture ${kms(Math.abs(dvc))}`;
+        cap = ` · ${tf("capture {0}", kms(Math.abs(dvc)))}`;
       }
-      note += ` · back to ${hb.name} perigee ${km(peM)} at +${days(tPe - t1)}${cap}`;
+      note += ` · ${tf("back home: {0}, perigee {1} at +{2}", nameOf(hb), km(peM), days(tPe - t1))}${cap}`;
     } else {
       m.tEnd = tCa + 0.05 * (tCa - t1);
       // (no capture — a pass, or the mouth: the arrival itself, a node with no burn the flight coasts
@@ -1459,10 +1480,14 @@ function aimAndBuild(X: Vec3, V: Vec3, t: number, m: OurMission, t1: number, dv0
     const miss = Math.abs(ca - tb.radius - goal.altM / M_METRES);
     if (miss > Math.max(5 * tb.radius, 1000 * KM))
       return {
-        error: `Transfer: the aim at ${tb.name} did not converge (it would pass ${km(ca - tb.radius)} away) — try another date or another orbit`,
+        error: tf(
+          "Transfer: the aim at {0} did not converge (it would pass {1} away) — try another date or another orbit",
+          nameOf(tb),
+          km(ca - tb.radius),
+        ),
       };
   }
-  if (!result.ok) note += " (aim rough — corrections will refine it)";
+  if (!result.ok) note += ` ${tf("(aim rough — corrections will refine it)")}`;
   return { nodes, mission: m, note, path };
 }
 

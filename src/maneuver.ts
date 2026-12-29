@@ -18,6 +18,7 @@
 //   plane alignment                    at the cheaper of the next two crossings of the target plane
 //                                      (ascending / descending node), the velocity turned into it
 
+import { num, tf } from "./i18n";
 import { advance, fromZamo, predict, step, thrust, toZamo, type Lens, type Lenses, type Massive } from "./geodesic";
 import { horizon, zamo, type Vec3 } from "./physics";
 import { add, cross, dot, len, scale, sub, unit as norm } from "./math/vec3";
@@ -255,7 +256,7 @@ export function planCircular(st0: Massive, r2: number, w: World): { nodes: Maneu
       { t: s1.t, dv: [dv1, 0, 0] },
       { t: t2, dv: matchDv(s2, bc, w.a), then: "circularize" },
     ],
-    note: `transfer to a circular orbit at ${r2.toFixed(1)} M`,
+    note: tf("transfer to a circular orbit at {0} M", num(r2, 1)),
   };
 }
 
@@ -368,7 +369,10 @@ export function planRendezvous(
       { t: best.t1, dv: dv1 },
       { t: m.t, dv: matchDv(s2, betaT, w.a), then },
     ],
-    note: `${body.orbit ? "orbit insertion" : "rendezvous"}: closest approach ${m.d < 0.01 ? `${(m.d * 1e4).toFixed(2)}·10⁻⁴` : m.d.toFixed(1)} M`,
+    note: tf(
+      body.orbit ? "orbit insertion: closest approach {0} M" : "rendezvous: closest approach {0} M",
+      m.d < 0.01 ? `${num(m.d * 1e4, 2)}·10⁻⁴` : num(m.d, 1),
+    ),
     miss: m.d,
   };
 }
@@ -587,7 +591,7 @@ export function planIntercept(
   const fixes = o.at === undefined && arrive.length ? [mcc(0.02), mcc(0.3), mcc(0.8), mcc(0.96)] : [];
   return {
     nodes: [{ t: sol.t1, dv: sol.dv, ...(o.at === undefined ? {} : { role: "mcc" as const, body: "wormhole" }) }, ...fixes, ...arrive],
-    note: `intercept: passes ${sol.miss.toFixed(2)} M from the centre`,
+    note: tf("intercept: passes {0} M from the centre", num(sol.miss, 2)),
     miss: sol.miss,
   };
 }

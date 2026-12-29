@@ -309,6 +309,19 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Un pan coupé net ; un carré pointillé.
 - **Preuve** : vu sur une capture du jeu. **Piste** : adoucir le bord du volume de fumée. Guide à relire : `navette`, `f35`.
 
+### La fenêtre des outils du jeu est en anglais (relevé le 29 décembre 2026, session Unkernel)
+
+- **Où** : `src/ui/gametools.ts`, ses huit onglets (« Place », « Time », « Saves », « Journal »…).
+- **Vu** : lu dans le code ; la garde des phrases en anglais en compte cinq, les libellés d'un mot lui échappent. Attendu : du français, ou une fenêtre
+  gardée pour le développement et dite telle.
+- **Piste** : la passer par `t()` comme les autres, environ soixante textes.
+
+### L'ordinateur de vol resté ouvert donne des chiffres d'orbite à un hélicoptère posé (relevé le 29 décembre 2026, e2e `guides-defects-2`, kerr-mini)
+
+- **Vu** : ordinateur ouvert dans le Lander, puis H145 pris : « Altitude −9867 m », « Périapside −6373 km », et « Portée latérale : 30 km (la portance de la
+  rentrée) » pour un hélicoptère posé à Chamonix. Attendu : l'ordinateur fermé, ou la page d'un aéronef.
+- **Piste** : le fermer au changement pour un appareil qui n'est pas un vaisseau. L'appareil était pris par une commande de l'essai ; pas refait par les menus.
+
 ### ~~F2 en vol près d'un sol : le joueur serait posé à pied sous l'appareil~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : confirmé puis refusé en l'air, avec sa raison
 
 - **Où** : `src/game/modes.ts`, `planMode` : le cas sans sol dessous est refusé, l'autre non.

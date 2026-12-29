@@ -8,7 +8,7 @@ import type { GameTools } from "../game/tools";
 import type { Settings } from "../settings";
 import { EPOCH_DATE, M_SECONDS } from "../system/solar";
 import { fmtClock, hasCalendar } from "../clock";
-import { t, tr } from "../i18n";
+import { numLocale, t, tr } from "../i18n";
 import { dateNow } from "../util/now";
 import { button, el as h, modal } from "./kit";
 
@@ -137,7 +137,7 @@ export class TimePanel {
         for (const rate of [1, 10, 100, 1000, 10000] as const) {
           warps.append(
             button({
-              label: `×${rate.toLocaleString("en-US")}`,
+              label: `×${rate.toLocaleString(numLocale())}`,
               testid: `time-warp-${rate}`,
               onClick: () => H.setWarp!(rate),
             }),

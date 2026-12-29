@@ -451,7 +451,7 @@ tenue sur l'horizon.
 - **Pylône central, ORBITAL DAP** : **A** tourne à 2°/s, **B** à 0,5°/s. **INRTL** tient les étoiles, **LVLH** l'horizon, **FREE** laisse dériver, **AUTO** suit
   la tenue. **PULSE** : une petite impulsion à chaque appui. Le même clavier est à l'arrière. **VERN** : 0,2°/s, presque sans ergols.
 - **OMS ENG**, au même endroit : **OFF** désarme un moteur. Un moteur désarmé ne s'allume pas.
-- **Au plafond, à gauche** : les vannes. Une vanne d'hélium fermée, le réservoir ne pousse plus que sur sa pression restante. Les vannes **CROSSFEED** font
+- **Au plafond** : les vannes — celles des propulseurs au panneau **O7**, celles des moteurs orbitaux au panneau **O8**, à droite. Une vanne d'hélium fermée, le réservoir ne pousse plus que sur sa pression restante. Les vannes **CROSSFEED** font
   boire une nacelle dans l'autre, ou les propulseurs dans les réservoirs des moteurs.
 - **Clavier** : `SPEC 23 PRO` montre les réservoirs, les vannes et les propulseurs qui tirent ; `RESUME` revient. Pendant l'attente de la désorbitation,
   `ITEM 2 EXEC` choisit le moteur gauche (1 : les deux, 3 : le droit, 4 : les propulseurs arrière).
@@ -484,8 +484,8 @@ dernier. La page illustrée viendra à l'étape N14 du [plan](PLAN-NAVETTE-HELIC
 - Sous Mach 2,5, le guidage va au **cône d'alignement** : un cercle de 5 à 9 km de rayon, tangent à l'axe entre 9 et 13 km avant le seuil. Il
   choisit le côté et la longueur qui conviennent à l'énergie, et l'**aérofrein** (la gouverne fendue) mange ce qui reste. S'il reste trop
   d'énergie pour l'aérofrein, il s'écarte d'abord : un virage en S, puis il revient au cône.
-- La finale est **très raide : 20°** à 295 kt, vers un point 2,2 km avant la piste. Ressource vers 600 m sur 1,5°, arrondi, toucher vers **200 kt**,
-  entre 380 et 600 m après le seuil dans les essais.
+- La finale est **très raide : 20°** à 295 kt, vers un point 2,2 km avant la piste. Ressource vers 600 m sur 1,5°, arrondi, toucher vers **200 kt**.
+  La carte du pilote automatique écrit le point **visé**, 760 m après le seuil ; dans les essais, la navette touche entre 380 et 600 m, un peu avant.
 - **Les feux de la piste vous guident**, de jour comme de nuit. Dans la pente raide : deux rangées de quatre feux avant la piste, **deux blancs et deux
   rouges** entre 18 et 20° ; plus de rouge, trop bas. Dans la pente douce : à gauche de la piste, une **barre rouge** et une **balle blanche**. La
   balle sur la barre : vous êtes sur la pente ; au-dessous, trop haut ; au-dessus, trop bas.

@@ -18,7 +18,7 @@ import type { Target } from "../settings";
 import { bodyCentre, BODY_NAMES, type Body, bodyVelocity, isCraft } from "../targeting";
 import { fuelOn } from "../engine";
 import { attitudeFor, siteReach } from "../entry";
-import { siteDir, type Site } from "../game/sites";
+import { siteDir, siteName, type Site } from "../game/sites";
 import { MISSED_HOLD, MISSED_SIDE, MISSED_TOP_H, MISSED_TURN_H, RUNWAY_DH, unstableWhy } from "../game/procedures";
 import type { SiteTrack } from "../fc/land-ops";
 import { elements as kepElements, fromPNR, propagate as kepProp, type V3 as KV3 } from "../fc/kepler";
@@ -62,6 +62,7 @@ import { C_MPS, M_METRES, M_SECONDS } from "../units";
 import { cross, dot as dot3, lin, sub as sub3 } from "../math/vec3";
 import { frameNow } from "../frameclock";
 import { t, tf } from "../i18n";
+import { nodeName } from "../game/node-names";
 import { unitsOf } from "../ui/unitsys";
 
 import { netFrame } from "./netcraft";
@@ -195,7 +196,7 @@ function fcSiteTrack(this: CameraController, site: Site): SiteTrack | null {
   if (!c || c.body !== site.body) return null;
   const lift = airTopKm(site.body) > 0,
     reach = siteReach(fleet.active, lift);
-  const name = site.name.split(",")[0]!;
+  const name = siteName(site).split(",")[0]!;
   const cam = cameraFrame(this.s);
   const nav = this.ourNav(cam);
   if (nav) {
@@ -454,7 +455,7 @@ function fcPlan(this: CameraController): { burns: Burn[]; note: string; executin
       burns: this.plan.nodes.map((n, i) => ({
         t: (n.t - nav.t) * Msec,
         dv: [n.dv[0] * c, n.dv[1] * c, n.dv[2] * c] as KV3,
-        label: (n as { role?: string }).role ?? tf("node {0}", i + 1),
+        label: nodeName((n as { role?: string }).role) ?? tf("node {0}", i + 1),
       })),
       note: this.plan.note,
       executing: this.pilot.auto === "node",

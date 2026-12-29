@@ -5,6 +5,7 @@
 // Nothing is copied: each source is read from its own server when added (direct, or through the game's GIS proxy), under its
 // own terms — its credit given here and in the source's attribution.
 
+import { tf } from "../i18n";
 import type { GisBody } from "./body";
 import { builtinMissionDoc } from "./planetary-places";
 import type { GisService } from "./service";
@@ -734,7 +735,7 @@ export function catalogueSource(g: GisService, e: CatalogueEntry): string | null
  *  its source's id and why not (null: done). */
 export async function addFromCatalogue(g: GisService, id: string): Promise<{ sourceId: string | null; why: string | null }> {
   const e = GIS_CATALOGUE.find((x) => x.id === id);
-  if (!e) return { sourceId: null, why: `no « ${id} » in the catalogue` };
+  if (!e) return { sourceId: null, why: tf("no « {0} » in the catalogue", id) };
   const b = e.body ?? "earth";
   g.setBody(b);
   const builtin = builtinMissionDoc(e.url);
@@ -744,12 +745,12 @@ export async function addFromCatalogue(g: GisService, id: string): Promise<{ sou
       ? await g.addFile(`${e.id}.geojson`, builtin.text, { kind: "geojson", title: e.title, body: b })
       : await g.addUrl(e.url, { body: b, ...(e.proxy ? { proxy: true } : {}) }));
   const s = g.sources.get(sid);
-  if (!s || s.state === "error") return { sourceId: sid, why: s?.error ?? "not read" };
+  if (!s || s.state === "error") return { sourceId: sid, why: s?.error ?? tf("not read") };
   // (its name and credit in the tree: the catalogue's, not a template's host)
   if (s.title !== e.title) g.describe(sid, { title: e.title, attribution: e.credit });
   if (e.layer) {
     const L = [...g.layers.values()].find((l) => l.sourceId === sid && l.name === e.layer);
-    if (!L) return { sourceId: sid, why: `no layer « ${e.layer} » in this service any more` };
+    if (!L) return { sourceId: sid, why: tf("no layer « {0} » in this service any more", e.layer) };
     for (const r of s.layers) g.setVisible(r, false, false);
     g.setVisible(L.id, true);
   } else for (const r of s.layers) g.setVisible(r, true);
