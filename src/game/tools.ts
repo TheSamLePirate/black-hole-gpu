@@ -63,7 +63,7 @@ import {
   type Pose,
 } from "./place";
 import { autosave, downloadSave, parseSave, saveToHash, slots, type GameSave } from "./save";
-import { t, tf } from "../i18n";
+import { num, t, tf } from "../i18n";
 import { activityNow, captureCraft, restoreCraft } from "../controller/craftsave";
 import { gameLog } from "./log";
 import { runAudit, type AuditReport } from "./audit";
@@ -186,7 +186,7 @@ export class GameTools {
   watch(st: RangerStatus) {
     const prev = this.lastStatus;
     if (prev && prev.soi !== st.soi) this.log.add("soi", `Sphere of influence: ${nameOf(prev.soi)} → ${st.soiName}`, this.ctx.time());
-    if (prev && prev.status !== st.status && prev.soi === st.soi) this.log.add("status", `${st.soiName}: ${st.label}`, this.ctx.time());
+    if (prev && prev.status !== st.status && prev.soi === st.soi) this.log.add("status", `${st.soiName}: ${t(st.label)}`, this.ctx.time());
     this.lastStatus = { soi: st.soi, status: st.status };
   }
 
@@ -466,7 +466,7 @@ export class GameTools {
     return this.placeAt({
       ...g,
       fwd: [f[0] / l, f[1] / l, f[2] / l],
-      note: `${site.name}: lined up, runway ${runwayDesignation(site)}${alongM > alongM0 + 1 ? ` — ${Math.round(alongM)} m down it, clear of a parked craft` : ""}`,
+      note: `${tf("{0}: lined up, runway {1}", site.name, runwayDesignation(site))}${alongM > alongM0 + 1 ? ` — ${tf("{0} m down it, clear of a parked craft", num(alongM))}` : ""}`,
     });
   }
 
@@ -498,7 +498,7 @@ export class GameTools {
     // (set on its wheels as the apron's relief has them — not level on its reference point: its legs sunk to their
     // stops by the relief's metre-high bumps, let go by the tug, flung up)
     const g = ourGroundPoseOn("earth", P.lat, P.lon, t, GEARS[fleet.active]?.legs ?? null, P.hdg, GEAR);
-    const note = this.placeAt({ ...g, note: `${site.name}: stand ${stand.ref ?? "—"}` });
+    const note = this.placeAt({ ...g, note: tf("{0}: stand {1}", site.name, stand.ref ?? "—") });
     const c = this.ctx.camera;
     c.a320Park = true;
     if (fleet.active === "a320") c.a320TaxiOut(code, net, stand);
@@ -518,7 +518,7 @@ export class GameTools {
     const end = P.pts.at(-1)!;
     const t = this.ctx.time();
     const g = ourGroundPoseOn("earth", end.lat, end.lon, t, GEARS[fleet.active]?.legs ?? null, P.hdgEnd, GEAR);
-    const note = this.placeAt({ ...g, note: `pushed back from stand ${T.stand.ref ?? "—"}` });
+    const note = this.placeAt({ ...g, note: tf("pushed back from stand {0}", T.stand.ref ?? "—") });
     c.a320Park = true;
     c.a320Taxi = { ...T, cue: null };
     return note;
@@ -584,7 +584,9 @@ export class GameTools {
       vel,
       fwd,
       up: dir,
-      note: `${site.name}: ${distKm} km out${o.acrossKm ? `, ${o.acrossKm} km across` : ""}, ${altKm} km up, ${speed} m/s — the approach`,
+      note: o.acrossKm
+        ? tf("{0}: {1} km out, {2} km across, {3} km up, {4} m/s — the approach", site.name, distKm, o.acrossKm, altKm, speed)
+        : tf("{0}: {1} km out, {2} km up, {3} m/s — the approach", site.name, distKm, altKm, speed),
     });
     const c = this.ctx.camera;
     c.entrySite = site;
@@ -631,7 +633,15 @@ export class GameTools {
       vel: [g[0] + fwd[0] * k, g[1] + fwd[1] * k, g[2] + fwd[2] * k],
       fwd,
       up,
-      note: `${nameOf(body)}: ${Math.round(aglM)} m over ${lat.toFixed(3)}°, ${lon.toFixed(3)}°, heading ${Math.round(headingDeg)}°, ${Math.round(speed)} m/s`,
+      note: tf(
+        "{0}: {1} m over {2}°, {3}°, heading {4}°, {5} m/s",
+        nameOf(body),
+        num(aglM),
+        num(lat, 3),
+        num(lon, 3),
+        Math.round(headingDeg),
+        num(speed),
+      ),
     });
     const c = this.ctx.camera;
     if (c.pilot.auto !== "none") c.pilot.setAuto(c.pilot.auto);
@@ -660,7 +670,7 @@ export class GameTools {
       vel: groundVelocity(body, X, t),
       fwd: g.fwd,
       up: g.up,
-      note: `${nameOf(body)}: ${altKm} km over ${lat.toFixed(2)}°, ${lon.toFixed(2)}° — hovering`,
+      note: tf("{0}: {1} km over {2}°, {3}° — hovering", nameOf(body), altKm, num(lat, 2), num(lon, 2)),
     });
     this.hover();
     return note;
@@ -927,7 +937,7 @@ export class GameTools {
     c.sync();
     ground?.(t1);
     this.ctx.refresh();
-    const note = `Clock set to ${fmtDate(t1)}${planned ? " — the plan made on the old clock dropped" : ""}`;
+    const note = tf("Clock set to {0}", fmtDate(t1)) + (planned ? ` — ${tf("the plan made on the old clock dropped")}` : "");
     this.log.add("info", note, t1);
     return { date: fmtDate(t1), planDropped: planned };
   }
@@ -971,7 +981,7 @@ export class GameTools {
         const bearing = ((Math.atan2(be, bn) * 180) / Math.PI + 360) % 360;
         const D = 180 / Math.PI;
         this.land("miller", Math.asin(Math.max(-1, Math.min(1, q[2]))) * D, Math.atan2(q[1], q[0]) * D);
-        const note = `The giant wave: ${(tr.amp / 1000).toFixed(1)} km high, ${(tr.s / 1000).toFixed(1)} km away`;
+        const note = tf("The giant wave: {0} km high, {1} km away", num(tr.amp / 1000, 1), num(tr.s / 1000, 1));
         this.log.add("warn", note, t);
         return {
           inSec: sec,
@@ -1026,7 +1036,7 @@ export class GameTools {
         Number.isFinite(st.altKm) && st.side === "ours"
           ? ` ${st.altKm >= 1e5 ? `${(st.altKm / 1.496e8).toFixed(2)} AU` : `${Math.round(st.altKm)} km`}`
           : "";
-      summary = `${st.soiName} · ${st.label}${alt} · ${fmtDate(this.ctx.time())}`;
+      summary = `${st.soiName} · ${t(st.label)}${alt} · ${fmtDate(this.ctx.time())}`;
     } catch {
       summary = fmtDate(this.ctx.time());
     }

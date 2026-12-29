@@ -11,6 +11,7 @@ import { predict, type Massive } from "../geodesic";
 import { lensesOf } from "../lenses";
 import { predictWormhole } from "./wormhole-predict";
 import type { Settings } from "../settings";
+import { type Lang, setLang } from "../i18n";
 import { EntryGuidance, planDeorbit, type EntryCraft, type EntryState } from "../entry";
 import { envOf, type EnvDesc } from "../entry-env";
 import type { V3 } from "../aero";
@@ -138,7 +139,7 @@ if (typeof g.document === "undefined" && typeof (globalThis as { WorkerGlobalSco
   // where the models put it, thousands of km from where DE440 does, would not be the page's)
   // (the page sends the files' URLs first: this bundle's own would not be served)
   let ready: Promise<void> = new Promise(() => {});
-  g.onmessage = (e: MessageEvent<PlanRequest | { kind: "ephemeris"; urls: string[]; soho?: string }>) => {
+  g.onmessage = (e: MessageEvent<(PlanRequest & { lang?: Lang }) | { kind: "ephemeris"; urls: string[]; soho?: string }>) => {
     if (e.data.kind === "ephemeris") {
       const { urls, soho } = e.data;
       ready = Promise.all([loadEphemerides(urls), soho ? loadSohoOrbit(soho) : undefined]).then(() => undefined);
@@ -146,6 +147,8 @@ if (typeof g.document === "undefined" && typeof (globalThis as { WorkerGlobalSco
     }
     const q = e.data;
     void ready.then(() => {
+      // (its words in the page's language: a worker has no storage to read it from)
+      if (q.lang) setLang(q.lang);
       try {
         g.postMessage({ id: q.id, result: runPlan(q) });
       } catch (err) {

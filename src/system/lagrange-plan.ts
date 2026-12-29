@@ -19,6 +19,7 @@
 import type { Vec3 } from "../physics";
 import { add, cross, dot, len as norm, scale, sub, unit } from "../math/vec3";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
+import { num, numLocale, tf } from "../i18n";
 import { solarBody, solarState } from "./solar";
 import { referenceBody } from "./our-side";
 import { nodeDvComponents, predictOurs, type OurPath } from "./our-predict";
@@ -41,9 +42,9 @@ const MS = 1 / C;
 const KM = 1e3 / M_METRES;
 const DAY = 86400 / M_SECONDS;
 
-const kms = (v: number) => (v * C >= 1000 ? `${((v * C) / 1000).toFixed(2)} km/s` : `${(v * C).toFixed(0)} m/s`);
-const days = (dt: number) => (dt >= 2 * DAY ? `${(dt / DAY).toFixed(1)} d` : `${(dt / (DAY / 24)).toFixed(1)} h`);
-const kmTxt = (m: number) => `${Math.round(m / 1e3).toLocaleString("en")} km`;
+const kms = (v: number) => (v * C >= 1000 ? `${num((v * C) / 1000, 2)} km/s` : `${(v * C).toFixed(0)} m/s`);
+const days = (dt: number) => (dt >= 2 * DAY ? tf("{0} d", num(dt / DAY, 1)) : `${num(dt / (DAY / 24), 1)} h`);
+const kmTxt = (m: number) => `${Math.round(m / 1e3).toLocaleString(numLocale())} km`;
 
 export interface LagrangeArrivalState {
   pos: Vec3;
@@ -405,10 +406,10 @@ function aimLagrangeBurn(
 export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal, o: PlanOptions): OurPlanResult {
   const target = goal.target;
   const probe = isProbe(target) ? PROBES[target] : null;
-  if (!probe && !isLagrangeId(target)) return { error: `Unknown Lagrange target: ${target}` };
+  if (!probe && !isLagrangeId(target)) return { error: tf("Unknown Lagrange target: {0}", target) };
   const home = referenceBody(X, t);
   const guess = firstGuessLagrange(X, V, t, home, target, goal.arrival, goal.altM, o);
-  if (!guess) return { error: `Transfer: no trajectory to ${probe ? probe.name : lagrangeName(target)} found` };
+  if (!guess) return { error: tf("Transfer: no path to {0} found", probe ? probe.name : lagrangeName(target)) };
 
   const tolKm = probe ? 5 : goal.target.startsWith("lag:moon:") ? 50 : 500;
   // Aim departure burn in full N-body gravity
@@ -417,7 +418,7 @@ export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal,
     // Fallback without time variable if LM hit a planet during time step
     dep = aimLagrangeBurn(X, V, t, guess.t1, guess.dv0, target, goal.arrival, guess.azM, guess.phase0, guess.tArrive, o, false, tolKm * 4);
   }
-  if (!dep) return { error: `Transfer: N-body aim to ${probe ? probe.name : lagrangeName(target)} did not converge` };
+  if (!dep) return { error: tf("Transfer: the aim at {0} did not converge", probe ? probe.name : lagrangeName(target)) };
 
   const t1 = dep.t;
   const tArrive = guess.tArrive;
@@ -468,19 +469,20 @@ export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal,
 
   const isFlyby = goal.arrival === "flyby";
   const labelName = probe ? probe.name : lagrangeName(target);
-  let note = `${kms(norm(dep.dv))} burn in ${days(t1 - t)} · ${labelName} at +${days(tArrive - t1)}`;
+  let note = `${tf("{0} burn in {1}", kms(norm(dep.dv)), days(t1 - t))} · ${tf("{0} at +{1}", labelName, days(tArrive - t1))}`;
 
   if (!isFlyby && sArr) {
     const dvInsertHome = sub(gArr.vel, sArr.V);
     const dvInsert = nodeDvComponents(sArr.X, sArr.V, tArrive, dvInsertHome);
     const thenMode = probe ? "keep" : goal.arrival === "station" ? "keep" : "orbit";
     nodes.push({ t: tArrive, dv: dvInsert, role: "capture", body: target, then: thenMode as PlanNode["then"] });
-    note += ` · ${probe ? "rendezvous" : goal.arrival === "station" ? "insertion" : "Halo insertion"} ${kms(norm(dvInsert))}`;
+    const v = kms(norm(dvInsert));
+    note += ` · ${probe ? tf("rendezvous {0}", v) : goal.arrival === "station" ? tf("insertion {0}", v) : tf("Halo insertion {0}", v)}`;
     // (the amplitude flown, said — and the one asked when the model's range changed it: never silently)
     if (!probe && goal.arrival !== "station") {
       const A = haloAzOf(target, goal.altM);
       note += ` · A_z ${kmTxt(A.azM)}`;
-      if (A.clamped) note += ` (asked ${kmTxt(goal.altM)}: valid ${kmTxt(A.minM)}–${kmTxt(A.maxM)})`;
+      if (A.clamped) note += ` ${tf("(asked {0}: valid {1}–{2})", kmTxt(goal.altM), kmTxt(A.minM), kmTxt(A.maxM))}`;
     }
   } else {
     nodes.push({ t: tArrive, dv: [0, 0, 0], role: "arrive", body: target });

@@ -5,6 +5,7 @@
 // EMER CANC, the master lights), the extinguisher (controller/damage.ts — the F-35's bottle, the A320's agents). One place for the crew's
 // orders (ui/crew-exec.ts sys.ecam, sys.extinguish) and TARS's (ai/game-tools.ts ecam, flight_action).
 
+import { tf } from "../i18n";
 import { ECAM_PROPS, ecamAction, type EcamRow } from "../a320/ecam-acts";
 import { failureById } from "../a320/failures";
 import type { CameraController } from "../controls";
@@ -78,17 +79,17 @@ export function jsysState(c: CameraController): InstrumentJsys | null {
 
 /** An ECAM procedure's line done (its index on the E/WD and its text, as the tablet saw them). What was done, or why not. */
 export function ecamDo(c: CameraController, a: { line: number; text: string }): string | { ok: false; note: string } {
-  if (fleet.active !== "a320" || !c.a320Ecam) return { ok: false, note: "The ECAM: the A320's" };
+  if (fleet.active !== "a320" || !c.a320Ecam) return { ok: false, note: tf("The ECAM: the A320's") };
   const rows = ecamRows(c);
   // (the line as the tablet saw it: its index moved — a warning cleared above —, found again by its text)
   const i = rows[a.line]?.t === a.text ? a.line : rows.findIndex((r) => r.t === a.text);
-  if (i < 0) return { ok: false, note: `No longer on the ECAM: ${a.text.trim()}` };
+  if (i < 0) return { ok: false, note: tf("No longer on the ECAM: {0}", a.text.trim()) };
   const D = ecamAction(rows, i);
-  if (!D) return { ok: false, note: `Not a switch: ${a.text.trim()}` };
-  if (D.kind === "pilot") return { ok: false, note: `${D.what}: the pilot's hand (the thrust levers)` };
+  if (!D) return { ok: false, note: tf("Not a switch: {0}", a.text.trim()) };
+  if (D.kind === "pilot") return { ok: false, note: tf("{0}: the pilot's hand (the thrust levers)", D.what) };
   const P = c.a320Props;
   for (const s of D.set) {
-    if (!ECAM_PROPS.has(s.prop)) return { ok: false, note: `Not an ECAM switch: ${s.prop}` };
+    if (!ECAM_PROPS.has(s.prop)) return { ok: false, note: tf("Not an ECAM switch: {0}", s.prop) };
     P[s.prop] = s.value;
     // (a pushbutton let go once the systems have seen it pressed — controller/a320.ts: its next press another edge)
     if (s.pulse) (c.a320Pulses ??= []).push(s.prop);
@@ -98,7 +99,7 @@ export function ecamDo(c: CameraController, a: { line: number; text: string }): 
 
 /** The ECAM's control panel and the master lights. */
 export function ecamPress(c: CameraController, b: EcamButton): string | { ok: false; note: string } {
-  if (fleet.active !== "a320" || !c.a320Ecam) return { ok: false, note: "The ECAM: the A320's" };
+  if (fleet.active !== "a320" || !c.a320Ecam) return { ok: false, note: tf("The ECAM: the A320's") };
   c.a320Ecam.button(b);
   return {
     clr: "ECAM CLR",

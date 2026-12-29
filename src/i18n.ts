@@ -101,7 +101,39 @@ export function addFrench(d: Record<string, string>) {
 export const t = (en: string) => (lang === "fr" ? (FR.get(en) ?? en) : en);
 
 /** With values: {0}, {1}… in the English and in its translation. */
-export const tf = (en: string, ...v: (string | number)[]) => t(en).replace(/\{(\d)\}/g, (_, i: string) => String(v[Number(i)]));
+export const tf = (en: string, ...v: (string | number)[]) => {
+  let said = t(en);
+  if (lang === "fr" && v.some((x) => typeof x === "string" && (ARTICLE[x] || ELIDED.has(x))))
+    said = said.replace(/(?<![\p{L}'’])(de|à|sur|sous|vers|dans|avec|depuis) \{(\d)\}/giu, (_, prep: string, i: string) =>
+      frWith(prep, String(v[Number(i)])),
+    );
+  return said.replace(/\{(\d)\}/g, (_, i: string) => String(v[Number(i)]));
+};
+
+/** The bodies French gives an article, and those it elides before: « au-dessus de Terre » was read on 29 Dec 2026. */
+const ARTICLE: Record<string, "la" | "le"> = { Terre: "la", Lune: "la", Soleil: "le" };
+const ELIDED = new Set(["Europe", "Encelade", "Io", "Uranus", "Obéron", "Ariel", "Umbriel"]);
+/** A preposition and what follows it, as French says them: « de la Terre », « du Soleil », « au Soleil », « d'Europe ». */
+export function frWith(prep: string, x: string): string {
+  const a = ARTICLE[x];
+  const p = prep.toLowerCase();
+  if (a === "le" && p === "de") return `${prep[0]}u ${x}`;
+  if (a === "le" && p === "à") return `${prep === "À" ? "Au" : "au"} ${x}`;
+  if (a) return `${prep} ${a} ${x}`;
+  if (p === "de" && ELIDED.has(x)) return `${prep[0]}'${x}`;
+  return `${prep} ${x}`;
+}
+
+/** the language's way of writing numbers: « 7,178 » in English, « 7 178 » in French */
+export const numLocale = () => (lang === "fr" ? "fr-FR" : "en-US");
+/** a number in the interface's language: so many decimals, the thousands apart */
+export const num = (x: number, digits = 0) =>
+  x.toLocaleString(numLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+/** the units French writes its own way: a day « j », an astronomical unit « UA », a light-year « al » */
+export const dayU = () => (lang === "fr" ? "j" : "d");
+export const auU = () => (lang === "fr" ? "UA" : "AU");
+export const lyU = () => (lang === "fr" ? "al" : "ly");
 
 /** Is there French for it (the tests: what is left to translate). */
 export const hasFrench = (en: string) => FR.has(en);
@@ -123,6 +155,7 @@ export function translateTo(text: string, to: Lang, depth = 0): string {
     shapes = [];
     for (const [en, fr] of FR) {
       if (!back.has(fr)) back.set(fr, en);
+      if (ARTICLE[fr]) back.set(`${ARTICLE[fr]} ${fr}`, en);
       // (a value twice in one text: no pattern for it — named groups are unique)
       if (/\{\d\}/.test(en))
         try {

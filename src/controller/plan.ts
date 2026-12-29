@@ -62,6 +62,7 @@ import { AU_M, C_MPS, DAY_S, G0, M_METRES, M_SECONDS } from "../units";
 import { add as axpy, dot as dot3, lin, sub as sub3 } from "../math/vec3";
 import { frameNow } from "../frameclock";
 import { t, tf } from "../i18n";
+import { nodeName } from "../game/node-names";
 
 import type { CameraController } from "../controls";
 import { add3, clamp, fmtDur } from "./util";
@@ -407,20 +408,11 @@ async function missionPlan(
   const fail = (note: string) => ({ ok: false as const, note });
   const gen = ++this.planGen;
   this.pendingMission = null;
-  const roleName: Record<string, string> = {
-    depart: t("departure"),
-    circ: t("circularize"),
-    mcc: t("correction"),
-    capture: t("capture"),
-    mccReturn: t("return correction"),
-    captureHome: t("capture home"),
-    arrive: t("arrival"),
-  };
   const burnsOf = (nodes: { t: number; dv: Vec3; role?: string }[], t0: number): Burn[] =>
     nodes.map((n, k) => ({
       t: (n.t - t0) * Msec,
       dv: [n.dv[0] * c, n.dv[1] * c, n.dv[2] * c] as KV3,
-      label: roleName[n.role ?? ""] ?? tf("burn {0}", k + 1),
+      label: nodeName(n.role) ?? tf("burn {0}", k + 1),
     }));
   const sum = (b: Burn[]) => b.reduce((q, x) => q + Math.hypot(...x.dv), 0);
   const name = (id: string) =>
@@ -648,8 +640,8 @@ function missionTargets(this: CameraController): {
     const dist = (X: Vec3) => Math.hypot(...sub3(X, nav.X)) * M_METRES;
     for (const b of SOLAR_BODIES) {
       if (b.kind === "star") continue;
-      const group = b.parent === "sun" ? t("Planets") : tf("{0}'s moons", solarBody(b.parent!)?.name ?? b.parent ?? "");
-      list.push({ id: b.id, name: b.name, group, far: fmt(dist(solarState(b.id, nav.t).pos)) });
+      const group = b.parent === "sun" ? t("Planets") : tf("Moons: {0}", t(solarBody(b.parent!)?.name ?? b.parent ?? ""));
+      list.push({ id: b.id, name: t(b.name), group, far: fmt(dist(solarState(b.id, nav.t).pos)) });
     }
     if (nav.ref === "earth") {
       if (s.iss) list.push({ id: "iss", name: "ISS", group: t("Craft about the Earth"), far: "" });

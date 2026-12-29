@@ -5,6 +5,7 @@
 //  - the Endurance's MOTHERSHIP: its ring's turn and weight, its hub's ports (free, or who is docked), its assembly's
 //    mass, the propellant of each craft docked.
 // Pure: the figures in, the rows out (ui/hud/symbology.ts draws them).
+import { num, t } from "../i18n";
 
 export type PanelTone = "norm" | "dim" | "warn" | "bad" | "good";
 export interface CraftPanel {
@@ -88,7 +89,7 @@ export function mothershipPanel(d: MothershipIn, loc: (s: string) => string): Cr
     rows: [
       {
         label: loc("RING"),
-        value: `${d.rpm.toFixed(1)} rpm · ${d.g.toFixed(2)} g`,
+        value: `${num(d.rpm, 1)} ${t("rpm")} · ${num(d.g, 2)} g`,
         tone: d.rpm > 7.05 ? "warn" : d.rpm > 0.05 ? "good" : "dim",
       },
       ...d.ports.map((p) => ({

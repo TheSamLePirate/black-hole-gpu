@@ -6,7 +6,7 @@
 import "./systemspage.css";
 import type { SystemsInfo } from "../controller/systems";
 import { CHECKLISTS, type FailureKind, NORMAL_CHECKLISTS } from "../game/systems";
-import { t, tf } from "../i18n";
+import { t, tf, dayU } from "../i18n";
 import { SHUTTLE_LIGHTS } from "./hud/alerts";
 import { button, el, h } from "./kit";
 
@@ -19,7 +19,7 @@ export interface SystemsDeps {
 }
 
 const fmtH = (hrs: number) =>
-  !Number.isFinite(hrs) ? "∞" : hrs >= 48 ? `${(hrs / 24).toFixed(0)} d` : `${hrs.toFixed(hrs < 10 ? 1 : 0)} h`;
+  !Number.isFinite(hrs) ? "∞" : hrs >= 48 ? `${(hrs / 24).toFixed(0)} ${dayU()}` : `${hrs.toFixed(hrs < 10 ? 1 : 0)} h`;
 
 export class SystemsPage {
   el = h("div", { class: "sy", "data-testid": "systems-page" });

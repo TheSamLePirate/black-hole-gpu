@@ -148,7 +148,9 @@ export function heliTaskStep(c: CameraController, R: HeliRun, sec: number): void
   X.pad.in -= sec;
   const pad = X.task.pad ? X.places[X.task.pad] : null;
   if (pad && X.pad.in <= 0) {
-    X.pad.in = 2;
+    // (often until the lift-off: the fine relief comes in under it then — at the DZ des Bois 2.3 m lower than the first read, the pad left
+    // in the air for two seconds, and in every picture taken meanwhile, 29 Dec 2026)
+    X.pad.in = X.run.step === 0 ? 0.2 : 2;
     X.pad.h = floorOf(F, pad);
   }
   const S = F.sensed();

@@ -1,3 +1,4 @@
+import { dayU } from "../i18n";
 import type { Vec3 } from "../physics";
 import { radius, type Dneg } from "../wormhole";
 import { solarBody, spinVector, poleOfDate } from "../system/solar";
@@ -141,7 +142,7 @@ export function fmtDur(s: number): string {
     const m = Math.round(s / 60);
     return `${Math.floor(m / 60)} h ${m % 60} min`;
   }
-  return `${(s / 86400).toFixed(1)} d`;
+  return `${(s / 86400).toFixed(1)} ${dayU()}`;
 }
 
 /** v turned by ang about the unit axis k (Rodrigues) */

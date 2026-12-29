@@ -813,7 +813,7 @@ export class SettingsPanel {
       "button",
       {
         class: "sp-icon small",
-        title: `Reset ${groupName.toLowerCase()} to defaults`,
+        title: tf("Reset {0} to defaults", t(groupName).toLowerCase()),
         onclick: () => {
           const d = this.o.defaults();
           this.begin();

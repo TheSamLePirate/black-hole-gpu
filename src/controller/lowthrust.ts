@@ -29,7 +29,7 @@ import { accelToG, fuelOn } from "../engine";
 import { epicycle, rendezvousPush, type State6 } from "../lowthrust";
 import { mlsReading } from "../game/mls";
 import { procedureFor } from "../game/procedures";
-import { EARTH_RUNWAYS, RUNWAY_HALF_WIDTH, RUNWAY_LENGTH, runwayWind, type Site, SITES } from "../game/sites";
+import { EARTH_RUNWAYS, RUNWAY_HALF_WIDTH, RUNWAY_LENGTH, runwayWind, type Site, siteName, SITES } from "../game/sites";
 import { elements as kepElements, fromPNR, propagate as kepProp, type V3 as KV3 } from "../fc/kepler";
 import { circularize as fcCircularize, type Burn } from "../fc/ops";
 import { timeTo as kepTimeTo } from "../fc/kepler";
@@ -896,7 +896,7 @@ function landWant(
   const sitePlace = (q: { lat: number; lon: number }) => fromBodyFixed(id, groundPointOf(id, q.lat, q.lon), t0);
   const vhSI = Math.hypot(...lin(va, 1, up, -dot3(va, up))) * C;
   if (L.site && vhSI < 200 && Math.hypot(...sub3(sitePlace(L.site), nav.X)) * M_METRES > DESCENT_REACH) {
-    this.onPilotMessage?.(tf("Landing: {0} out of reach — down here", L.site.name));
+    this.onPilotMessage?.(tf("Landing: {0} out of reach — down here", siteName(L.site)));
     L.site = null;
   }
   // (here: the place under the craft held once it is slow)
@@ -2052,7 +2052,7 @@ function hubCompute(this: CameraController): HubInfo | null {
   }
   if (a === "entry") {
     const R = this.entryRun;
-    const site = R?.site ? R.site.name.split(",")[0]! : t("the nearest site");
+    const site = R?.site ? siteName(R.site).split(",")[0]! : t("the nearest site");
     if (!R) return base(t("ENTRY"), t("starting"));
     if (R.phase === "plan") return base(t("ENTRY"), tf("planning the deorbit to {0}", site));
     const nowS = this.nowTime() * Msec;
@@ -2062,7 +2062,7 @@ function hubCompute(this: CameraController): HubInfo | null {
     if (R.phase === "wait")
       return {
         ...base(
-          "ENTRY",
+          t("ENTRY"),
           t("coasting to the deorbit burn, the time sped up"),
           [
             [t("Burn in"), dur(R.tBurn - nowS)],
@@ -2077,7 +2077,7 @@ function hubCompute(this: CameraController): HubInfo | null {
       const D = this.deorbitAssist(R, nowS);
       return {
         ...base(
-          "ENTRY",
+          t("ENTRY"),
           D.cue?.cut ? t("Δv delivered — cut the engine") : t("the deorbit burn, retrograde"),
           [
             ["Δv", `${R.done.toFixed(0)} / ${R.dv.toFixed(0)} m/s`],
@@ -2134,7 +2134,7 @@ function hubCompute(this: CameraController): HubInfo | null {
         ]);
       return {
         ...base(
-          "ENTRY",
+          t("ENTRY"),
           LA && LA.out.q > 50 ? t("the guided entry — the bank flown to the site") : t("falling to the air"),
           rows,
           miss ? `→ ${tf("hand-over {0} from its aim (Mach {1})", km(miss.dist), R.handover)}` : heat,
@@ -2188,7 +2188,7 @@ function hubCompute(this: CameraController): HubInfo | null {
     const rw = R.leg === "final" ? this.runwayView() : null;
     return {
       ...base(
-        "ENTRY",
+        t("ENTRY"),
         phase,
         rows,
         app
@@ -2204,7 +2204,7 @@ function hubCompute(this: CameraController): HubInfo | null {
     const vs = sf.vVert ?? 0;
     const L = this.landRun;
     const D = L?.cmd ?? null;
-    const site = L?.site?.name ?? null;
+    const site = L?.site ? siteName(L.site) : null;
     // (its phase: the coast to the braking, the descent orbit's burn, the braking, the way to the pad, the touchdown)
     const phase = sf.landed
       ? t("down")

@@ -5,7 +5,7 @@
 // tip, and whether the rest is towards or away from the eye (⊙ / ⊗); under it the closest approach on
 // straight lines, or the time to impact. Off the screen: an arrow at its edge, the name and distance.
 
-import { t } from "../i18n";
+import { numLocale, t, dayU, auU, lyU } from "../i18n";
 import type { Vec3 } from "../physics";
 import { AU_M, C_MPS } from "../units";
 
@@ -35,9 +35,9 @@ export function fmtDistance(m: number) {
   if (a < 1000) return `${m.toFixed(1)} m`;
   if (a < 1e4) return `${(m / 1e3).toFixed(2)} km`;
   if (a < 1e6) return `${(m / 1e3).toFixed(1)} km`;
-  if (a < 1.5e9) return `${Math.round(m / 1e3).toLocaleString("en-US")} km`;
-  if (a < 9.46e14) return `${(m / AU_M).toFixed(a < 1.5e11 ? 3 : 2)} AU`;
-  return `${(m / 9.4607e15).toFixed(2)} ly`;
+  if (a < 1.5e9) return `${Math.round(m / 1e3).toLocaleString(numLocale())} km`;
+  if (a < 9.46e14) return `${(m / AU_M).toFixed(a < 1.5e11 ? 3 : 2)} ${auU()}`;
+  return `${(m / 9.4607e15).toFixed(2)} ${lyU()}`;
 }
 
 /** A speed for the eye: m/s, km/s, then fractions of c. */
@@ -54,7 +54,7 @@ export function fmtTime(s: number) {
   if (s < 60) return `${s.toFixed(s < 10 ? 1 : 0)} s`;
   if (s < 3600) return `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`;
-  return `${(s / 86400).toFixed(1)} d`;
+  return `${(s / 86400).toFixed(1)} ${dayU()}`;
 }
 
 /**

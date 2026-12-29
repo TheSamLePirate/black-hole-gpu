@@ -3,6 +3,7 @@
 // craft is now. The data are the hub's (controller/lowthrust.ts hubCompute); drawn by the HUD's panel
 // beside the hub's card and by the cockpit's PLAN screen, each with its own palette.
 
+import { dayU } from "../../i18n";
 /** An assistant's graph, in its own units (the axes'). */
 export interface AssistGraph {
   /** what it plots: the e2e's handle, the cockpit's choice */
@@ -59,7 +60,7 @@ export function fmtAxis(v: number, unit: GraphAxis["unit"]): string {
     if (a < 120) return `${sg}${a.toFixed(0)} s`;
     if (a < 7200) return `${sg}${(a / 60).toFixed(a < 600 ? 1 : 0)} min`;
     if (a < 172800) return `${sg}${(a / 3600).toFixed(1)} h`;
-    return `${sg}${(a / 86400).toFixed(1)} d`;
+    return `${sg}${(a / 86400).toFixed(1)} ${dayU()}`;
   }
   if (unit === "m/s") return a >= 1e4 ? `${(v / 1e3).toFixed(a >= 1e5 ? 0 : 1)} km/s` : `${v.toFixed(a < 10 ? 1 : 0)} m/s`;
   if (unit === "km/s") return `${v.toFixed(a < 10 ? 1 : 0)} km/s`;

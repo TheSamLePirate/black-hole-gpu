@@ -318,6 +318,7 @@ import {
   ourLook,
   isCraft,
   isCraftLike,
+  targetShown,
   isNetTarget,
   isOurBody,
   netTargets,
@@ -436,7 +437,7 @@ import { Capcom } from "./game/capcom";
 import { Music } from "./audio/music";
 import { MusicPanel } from "./ui/musicpanel";
 import { type Context, flightIntensity, type Moment, ScoreDirector } from "./audio/score";
-import { Tars, type TarsMoment, type TarsState } from "./game/tars";
+import { FuelRate, Tars, type TarsMoment, type TarsState } from "./game/tars";
 import { TarsPanel, type TarsPanelHost } from "./ui/tars-panel";
 import { AGENT_MODELS, connect as orConnect, finishFromFragment, OpenRouter, openRouterKey } from "./ai/openrouter";
 import { TarsOnline } from "./ai/tars-online";
@@ -532,7 +533,7 @@ import { installVramHook, vram, vramCensus } from "./bench/vram";
 import { BenchScreen } from "./ui/bench";
 import { setSteady } from "./ui/clock";
 import { applyPalette } from "./ui/hudkit";
-import { lang, onLangChange, t, tf, tr } from "./i18n";
+import { numLocale, lang, onLangChange, t, tf, tr } from "./i18n";
 import { ORDERS, type OrderId } from "./game/orders";
 import { FORMATION_IDS, FORMATIONS } from "./game/formations";
 import { FEED as TRAFFIC_FEED, TrafficFeed } from "./traffic/feed";
@@ -1392,6 +1393,7 @@ async function main() {
   /** the music's cue this frame (the flight's moment, context and intensity — set where they are known) */
   let musicCue: { m: Moment | null; context: Context | null; intensity: number } = { m: null, context: null, intensity: 0.5 };
   // TARS (PLAN-TARS T5b): asked by F6, answering from the flight's state; his remarks unasked
+  const tarsFuelRate = new FuelRate();
   const tars = new Tars(Math.floor(Math.random() * 2 ** 31));
   let tarsView: TarsState | null = null;
   let tarsMoment: string | null = null;
@@ -1596,7 +1598,7 @@ async function main() {
     if (a !== "none") {
       const s = Math.round((performance.now() - tarsFollow.at) / 1000);
       tarsPanel.progress(
-        `${AUTO_NAMES[a as Auto] ?? a} · ${st.soiName} · ${st.label} · ${st.altKm < 100 ? st.altKm.toFixed(2) : Math.round(st.altKm).toLocaleString("en")} km · ${Math.round(st.speed).toLocaleString("en")} m/s · ${s} s`,
+        `${AUTO_NAMES[a as Auto] ?? a} · ${st.soiName} · ${t(st.label)} · ${st.altKm < 100 ? st.altKm.toFixed(2) : Math.round(st.altKm).toLocaleString(numLocale())} km · ${Math.round(st.speed).toLocaleString(numLocale())} m/s · ${s} s`,
       );
       if (tarsPanel.currentState === "idle") tarsPanel.setState("acting");
       return;
@@ -3799,7 +3801,9 @@ async function main() {
         ? { orbit: t("Auto-orbit"), dive: t("Dive"), journey: t("Journey") }[camera.cinematic]
         : VIEW_LABEL[view()];
     btn.querySelector(".cam-mode")!.textContent = `${v}${settings.telescope ? " · 🔭" : ""}`;
-    btn.querySelector(".cam-target")!.textContent = BODY_NAMES[settings.target];
+    const tgt = btn.querySelector<HTMLElement>(".cam-target")!;
+    tgt.textContent = BODY_NAMES[settings.target];
+    tgt.hidden = !targetShown(settings);
     btn.classList.toggle("locked", settings.lookAt || (!settings.ship && view() === "orbit"));
     btn.style.setProperty("--body", `rgb(${BODY_COLOURS[settings.target] ?? "200, 200, 200"})`);
     btn.classList.toggle("active", camPanel?.open ?? false);
@@ -5002,7 +5006,7 @@ async function main() {
             // (a distance in the units shown, its thousands grouped: "400 km", "147 094 163 km")
             const far = (m: number) => `${Math.round(u.dist(m)).toLocaleString(lang)} ${u.distName.toLowerCase()}`;
             figures.push(
-              [tr({ fr: "État", en: "Status" }), st.label],
+              [tr({ fr: "État", en: "Status" }), t(st.label)],
               [tr({ fr: "Altitude", en: "Altitude" }), st.altKm > 20 ? far(st.altKm * 1000) : u.fAlt(st.altKm * 1000)],
               [tr({ fr: "Vitesse", en: "Speed" }), u.fSpd(st.speed)],
             );
@@ -7376,7 +7380,11 @@ async function main() {
       },
       { label: { fr: "Piloter", en: "Fly" }, key: "K", run: () => actions["btn-ship"]!() },
       { label: { fr: "Placer le vaisseau", en: "Place the ship" }, run: () => placePanel.open() },
-      { label: { fr: "Voler en F-35", en: "Fly the F-35" }, run: () => flightHub.open() },
+      // (the aircraft the hub prepares: the one flown, else the F-35 — « Voler en F-35 » with an A320 until 29 Dec 2026)
+      (() => {
+        const name = VESSELS[isAircraft(fleet.active) || isHeli(fleet.active) ? fleet.active : "f35"].name;
+        return { label: { fr: `Voler en ${name}`, en: `Fly the ${name}` }, run: () => flightHub.open() };
+      })(),
       ...(settings.netMenu ? [{ label: { fr: "Réseau", en: "Network" }, run: openNetwork }] : []),
       { label: { fr: "Défis et courses", en: "Challenges and races" }, run: () => challengePanel.open() },
       {
@@ -8284,7 +8292,7 @@ async function main() {
     } else fleet.fuel[q.type] = q.fuel;
     const place = camera.netPlaceEarth(q.p, q.v, q.fwd, q.up);
     if (!place) return t("Near the Earth only");
-    tools.placeAt({ ...place, frame: "ours", note: "the air fleet: a craft taken over" });
+    tools.placeAt({ ...place, frame: "ours", note: t("the air fleet: a craft taken over") });
     if (camera.pilot.auto !== "none") camera.pilot.setAuto(camera.pilot.auto);
     camera.pilot.auto = "none";
     camera.gearInit = true;
@@ -9865,7 +9873,7 @@ async function main() {
       settings.timeSpeed = rate;
       if (!settings.animate) playPause(true);
       onSettingsChange(["timeSpeed"]);
-      panel.toast(`×${rate.toLocaleString("en-US")}`);
+      panel.toast(`×${rate.toLocaleString(numLocale())}`);
     },
     playPause: (on) => playPause(on),
     openEclipses: () => eclipses.open(),
@@ -14601,6 +14609,10 @@ async function main() {
             speed: Number.isFinite(status.speed) ? status.speed : null,
             fuel: fuel ? fuel.fraction : null,
             dv: fuel ? fuel.dvLeft * C_MPS : null,
+            ...(() => {
+              const kg = isSpacecraft(fleet.active) ? null : (fleet.fuel[fleet.active] ?? null);
+              return { fuelKg: kg, fuelMin: kg === null ? null : tarsFuelRate.minutes(fleet.active, kg, sim.time * M_SECONDS) };
+            })(),
             target: status.target ? { name: status.target.name, distKm: status.target.distKm } : null,
             next: status.next ? { kind: status.next.kind, name: status.next.name, inS: status.next.inS } : null,
             stage: ph2?.stage ?? null,
@@ -15252,7 +15264,7 @@ async function main() {
     statsEl.innerHTML = lines.join("<br>");
     const cam = cameraFrame(settings);
     readoutEl.innerHTML = physicalReadouts(settings.spin, settings.massSolar, cam)
-      .map((r) => `<div class="row"${r.hint ? ` title="${r.hint}"` : ""}><span>${r.label}</span><span>${r.value}</span></div>`)
+      .map((r) => `<div class="row"${r.hint ? ` title="${t(r.hint)}"` : ""}><span>${t(r.label)}</span><span>${r.value}</span></div>`)
       .join("");
     $("spin-badge").textContent =
       `a = ${settings.spin.toFixed(3)} · r₊ = ${horizon(settings.spin).toFixed(3)} M · ISCO = ${isco(settings.spin).toFixed(3)} M`;

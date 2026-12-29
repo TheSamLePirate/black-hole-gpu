@@ -10,6 +10,7 @@ import { CHALLENGES } from "../../game/challenges";
 import { LESSONS } from "../../game/lessons";
 import { SCENARIOS } from "../../game/scenarios";
 import { SITES } from "../../game/sites";
+import { HELI_TASKS } from "../../heli/tasks";
 import { lang, t, type Text, tr } from "../../i18n";
 import { store } from "../../util/storage";
 import type { WeatherPreset } from "../../weather";
@@ -181,7 +182,7 @@ export function lessonItems(): PlaneItem[] {
   return LESSONS.map((x) => ({ id: `lesson:${x.id}`, title: t(x.title), text: t(x.summary) }));
 }
 
-/** Challenges: the courses and landings (their best medal), the figures (their best /20), the aerobatic box. */
+/** Challenges: the courses and landings (their best medal), the helicopters' rescues, the figures (their best /20), the aerobatic box. */
 export function challengeItems(): PlaneItem[] {
   const B = store.getJSON<Record<string, { score: number; medal?: string | null }>>("kerr.challenges", {});
   const A = store.getJSON<Record<string, number>>("kerr.aero.best", {});
@@ -210,7 +211,14 @@ export function challengeItems(): PlaneItem[] {
     text: L({ fr: "Cinq figures d'affilée, chacune jugée, notées sur 100", en: "Five figures in a row, each judged, marked out of 100" }),
     mark: A.box !== undefined ? `${A.box.toFixed(0)}/100` : undefined,
   };
-  return [...chal, ...figs, box];
+  // (the helicopters' rescues: defined for the title, shown on no screen until 29 Dec 2026)
+  const rescues = HELI_TASKS.filter((x) => x.kind === "rescue").map((x, i) => ({
+    id: `heli:${x.id}`,
+    title: tr(x.title),
+    text: tr(x.brief),
+    group: i === 0 ? L({ fr: "Secours en hélicoptère", en: "Helicopter rescues" }) : undefined,
+  }));
+  return [...chal, ...rescues, ...figs, box];
 }
 
 export const LESSON_HOWS: { id: LessonHow; label: Text }[] = [
