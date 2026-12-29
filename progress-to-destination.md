@@ -24256,3 +24256,20 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves** : quatre essais du vrai vol dans [heli-aids](tests/heli-aids.test.ts) ; HELI-17 exige l'autorotation dès qu'aucun moteur ne porte, avec son
   témoin (l'explorateur de l'hélicoptère n'est pas encore repassé en entier : machine chargée).
 - **Limites** : voyants AP1 et A.TRIM du H145 à regarder à l'image ; « 100 % » = 215 kg à l'EC130 laissé tel quel, son origine écrite au registre.
+
+### 2026-12-29 04:30 UTC — Défauts relevés par les guides, lot 3 : navette, A320, console Crew (`fix/defauts-guides`)
+
+- **Contribution à la destination** (§19 : instruments justes, commandes, équipage) : un écran ne dit plus autre chose que le voisin.
+- **Navette** : plein gaz en plané refusé, Maj+X sous 3 km rend au guidage, voyants AUTO pendant tout ce qui la pilote seule, une seule portée (1 300 km),
+  « Mise en orbite » à son orbite, et des hauteurs d'orbite au-dessus de l'ellipsoïde (les cartes les mesuraient sur le rayon de l'équateur, 4,9 km de
+  trop peu à Kennedy).
+- **A320** : pages PRESS et HYD de l'ECAM, voyants AP, A/THR et NAV de la barre du haut, « MAN FLX +55 », route pleine du ND avec NAV, freinage au ralenti
+  au roulage même autofrein armé (choix de Sam), infobulles, roue.
+- **Missions spatiales** : changer d'appareil arrête la mission et le dit, ce n'est pas un échec (choix de Sam). Près de Gargantua, le changement
+  n'arrêtait rien. Un rôle coopératif quitté est rendu à la salle.
+- **Console Crew** : console du dernier appareil gardée et « SANS APPAREIL » au lieu d'un F-35, « POSTE AU SOL » au lieu de « SOL », unités métriques avec
+  celles du poste entre parenthèses, colonnes sans textes collés, avis dans la langue du pilote. Houston suit l'appareil piloté.
+- **Preuves** : tests cités au registre, `ACT-3` étendu aux activités spatiales, contrôle des textes collés avec son témoin (les quatre anciens défauts vus).
+  `heli-explore` repassé en entier : 14/14 (lot 2, avant l'inversion des voyants OFF).
+- **Limites** : rien de ce lot vu à l'image encore (e2e groupé à la fin) ; les missions `c1`, `c4`, `c5`, `c7`, Mars, l'ISS et le secours restent à voler
+  avec chaque moteur ; coût non mesuré.

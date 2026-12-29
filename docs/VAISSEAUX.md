@@ -61,7 +61,8 @@ really act: the tooltip says what each one is and where it stands.
 ## Getting in
 
 - **K** (or the wheel off flight, Tab held › **Fly**) flies the Ranger; **[ · ]** (^ · $ on a French AZERTY)
-  switch to the Lander and the Endurance — the craft left coast on, turning as they were. Near Gargantua, [ ] go
+  switch to the Lander and the Endurance — the craft left coast on, turning as they were; a mission, a challenge or a lesson begun in the
+  craft left is stopped, and said, not failed (`controller/activity.ts` `activitiesLeft`; a mission's `also` names the craft it goes on in). Near Gargantua, [ ] go
   only to a craft docked to the one flown or within 10 km.
 - **Place the ship** (the wheel off flight): an orbit, a ground, a site — the place panel.
 - **The scenes** (the gallery's presets) set a craft in its situation: *Earth: docking to the ISS*, *Earth: the

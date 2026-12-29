@@ -446,7 +446,7 @@ tenue sur l'horizon.
 - **Pylône central, ORBITAL DAP** : **A** tourne à 2°/s, **B** à 0,5°/s. **INRTL** tient les étoiles, **LVLH** l'horizon, **FREE** laisse dériver, **AUTO** suit
   la tenue. **PULSE** : une petite impulsion à chaque appui. Le même clavier est à l'arrière. **VERN** : 0,2°/s, presque sans ergols.
 - **OMS ENG**, au même endroit : **OFF** désarme un moteur. Un moteur désarmé ne s'allume pas.
-- **Au plafond, à gauche** : les vannes. Une vanne d'hélium fermée, le réservoir ne pousse plus que sur sa pression restante. Les vannes **CROSSFEED** font
+- **Au plafond, à droite** (panneau O8) : les vannes. Une vanne d'hélium fermée, le réservoir ne pousse plus que sur sa pression restante. Les vannes **CROSSFEED** font
   boire une nacelle dans l'autre, ou les propulseurs dans les réservoirs des moteurs.
 - **Clavier** : `SPEC 23 PRO` montre les réservoirs, les vannes et les propulseurs qui tirent ; `RESUME` revient. Pendant l'attente de la désorbitation,
   `ITEM 2 EXEC` choisit le moteur gauche (1 : les deux, 3 : le droit, 4 : les propulseurs arrière).
