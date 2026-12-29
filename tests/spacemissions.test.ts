@@ -290,3 +290,79 @@ test("the slingshot: flown with either engine, cold — inside 8 M, thrown out p
     resetFlights();
   }
 }, 120_000);
+
+test("the campaign's landings end, with either engine: the Moon and Mars touched, Edmunds' world counted as landed on", async () => {
+  // (before 29 Dec 2026: the Cinema's engine held the craft 5 cm over the last 3 m of the Moon and Mars for ever — descent.ts AV_MAX,
+  // follow —, and a craft down on Edmunds' world was never « landed » for its mission — its local frame holds it, not `ourLanded`)
+  const { CameraController } = await import("../src/controls");
+  const { fleet } = await import("../src/fleet");
+  const { rangerStatus } = await import("../src/game/status");
+  const { GameTools } = await import("../src/game/tools");
+  const { defaultSettings, presets } = await import("../src/settings");
+  const { setSceneTime } = await import("../src/wormhole");
+  const { M_SECONDS } = await import("../src/units");
+  const { overPlace, resetFlights, TRANQUILITY } = await import("./helpers/flight");
+  const { fixOf } = await import("../src/controller/spacecourse");
+  type C = InstanceType<typeof CameraController>;
+  const landed: SpaceMission = {
+    id: "m-down",
+    title: "Down",
+    brief: "",
+    start: { vessel: "ranger" },
+    objectives: [{ text: "Landed", done: { landed: true } }],
+  };
+  /** the landing autopilot flown until the mission ends (or so many seconds) */
+  const land = (c: C, step: () => void, seconds: number) => {
+    let score: number | null = null;
+    c.onFlightReport = (r) => r?.kind === "mission" && void (score = r.score);
+    c.spaceMissionBegin(landed);
+    c.pilot.setAuto("land");
+    for (let i = 0; i < seconds * 30 && score === null; i++) {
+      step();
+      if (i % 3 === 0) c.spaceMissionFrame(0.1, rangerStatus(c.s, c, c.flightInfo(), c.time));
+    }
+    return score as number | null;
+  };
+  try {
+    for (const engine of ["crew", "cinema"] as const) {
+      for (const [body, vessel] of [
+        ["moon", "lander"],
+        ["mars", "ranger"],
+      ] as const) {
+        const { c, fly, msgs } = overPlace(body, TRANQUILITY.lat, TRANQUILITY.lon, 1, true, vessel);
+        c.s.engine = engine;
+        expect([engine, body, land(c, () => void fly(1 / 30), 150)]).toEqual([engine, body, 20]);
+        expect(msgs.join()).toMatch(/Touchdown on (Moon|Mars) · 0\.\d m\/s down/);
+        resetFlights();
+      }
+      // Edmunds' world, 1.5 km over its mean ground (its relief rises past 400 m)
+      const P = presets[CAMPAIGN[6]!.start.preset!]!;
+      fleet.active = "ranger";
+      const s = { ...defaultSettings(), ...P, engine, vessel: "ranger" as const, ship: true, animate: true, timeSpeed: 1 / M_SECONDS };
+      const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
+      c.time = P.time ?? 0;
+      setSceneTime(c.time);
+      c.setPilot(true);
+      c.newFlight();
+      c.sync();
+      const no = () => {};
+      const tools = { settings: s, camera: c, time: () => c.nowTime(), changed: no, refresh: no, toast: no };
+      new GameTools(tools as unknown as import("../src/game/tools").GameContext).near("edmunds", { altKm: 1.5 });
+      const step = () => {
+        c.flyShip(1 / 30, null as never);
+        if (Number.isFinite(c.shipTime)) c.time = c.shipTime;
+        setSceneTime(c.time);
+      };
+      step();
+      expect(fixOf(c, null).landed).toBe(false);
+      expect([engine, "edmunds", land(c, step, 300)]).toEqual([engine, "edmunds", 20]);
+      // (down a slope it rolls on a little, then rests)
+      let rest = 0;
+      while (!c.local?.L.landed && rest++ < 1800) step();
+      expect([c.ourLanded, c.local?.L.landed, fixOf(c, null).landed, fixOf(c, null).stopped]).toEqual([null, true, true, true]);
+      resetFlights();
+    }
+  } finally {
+    resetFlights();
+  }
+}, 120_000);

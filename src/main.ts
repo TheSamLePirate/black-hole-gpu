@@ -14638,7 +14638,7 @@ async function main() {
             body: status.soiName ?? null,
             altKm: Number.isFinite(status.altKm) ? status.altKm : null,
             status: status.label ?? null,
-            landed: !!camera.ourLanded,
+            landed: !!(camera.ourLanded || camera.local?.L.landed),
             docked: !!info.links.length,
             speed: Number.isFinite(status.speed) ? status.speed : null,
             fuel: fuel ? fuel.fraction : null,

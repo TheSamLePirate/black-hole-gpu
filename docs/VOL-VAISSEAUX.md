@@ -1379,7 +1379,7 @@ Détails utiles :
   `min(vmax, √(1,2·thr·reste))` ; accélération pour arriver en ~8 s.
 - **land** (notre côté, `src/descent.ts`) : croisière (accélération ≤ ×1 000, temps réel ~25 s avant le freinage) →
   poussée d'orbite de descente si le périgée est à plus de 16 km du point → freinage → translation ≤ 25 m/s → porte à
-  40 m → **toucher à 0,8 m/s** sur les 3 derniers mètres. Désignateur de point d'atterrissage sous 5 km (le stick déplace
+  40 m → **toucher à 0,8 m/s** sur les 3 derniers mètres. Le freinage vertical ne demande jamais plus de 2 g (`AV_MAX`), même au moteur Cinéma. Désignateur de point d'atterrissage sous 5 km (le stick déplace
   le point). Mondes de Gargantua : descente `−max(min(√(2·0,5·(thr−g)·h), h/60 s, 0,02 c), 1,5 m/s)`.
 - **takeoff** (notre côté) : sommet `R + max(18 H, 0,03 R, altKm)`, montée dans l'air (traînée < 30 % de la poussée,
   q ≤ 35 kPa), virage gravitationnel ; Ranger sur piste : roule, rotation à 110 m/s à 12° ; Lander posé : départ vertical
