@@ -236,6 +236,8 @@ export interface Named {
 }
 /** a digit is a key's name among the holds, the autopilots, the qualities — else a value (« 0: off », « density (0, 1, 2) ») */
 const DIGITS = [WORDS.hold, WORDS.auto].flatMap((w) => Object.values(w as Record<string, Said>).map((s) => s.is));
+/** (« (5 s and 100 ft after the lift-off) »: a digit before its unit) */
+const UNIT = /^(s|min|h|m|km|ft|nm|kt|kg|t|g|%|°)\s/i;
 const isValue = (key: string, text: string) =>
   /^\d$/.test(key) && (/^(none|off|rigid|a hover)\b/.test(text) || !DIGITS.some((r) => r.test(text)));
 /** no sentence: a shader's text, a colour, a game pad's buttons named as such */
@@ -258,7 +260,8 @@ export function keysIn(text: string, at = ""): Named[] {
   }
   // (« (F7 lands it) »: the key, then its verb)
   for (const m of text.matchAll(new RegExp(String.raw`\((${KEY})\s(?!ou\b|or\b)([a-zà-ÿ][^()]*)\)`, "g")))
-    if (!/^[AI]$/.test(m[1]!) && !isValue(m[1]!, m[2]!)) out.push({ key: m[1]!, text: m[2]!, at });
+    if (!/^[AI]$/.test(m[1]!) && !isValue(m[1]!, m[2]!) && !(/^\d$/.test(m[1]!) && UNIT.test(m[2]!)))
+      out.push({ key: m[1]!, text: m[2]!, at });
   // (« (the autopilot: F7) »: the words, then the key)
   for (const m of text.matchAll(new RegExp(String.raw`\(([^()]*[a-zà-ÿ]) ?: (${KEY})\)`, "g")))
     if (/^\d$/.test(m[2]!) ? /autopilot|pilote auto/i.test(m[1]!) : true) out.push({ key: m[2]!, text: `${before(m.index)} ${m[1]!}`, at });

@@ -83,6 +83,8 @@ describe("a key the game names is the key that does it", () => {
     expect(say("Se reposer (G)")).toEqual([false]);
     expect(say("AIM-9X close in, the gun (Ctrl) to finish.")).toEqual([false]);
     expect(say("over a place of a ground, hovering (G lands it)")).toEqual([false]);
+    // (a time, no key)
+    expect(say("AP1: not now (5 s and 100 ft after the lift-off)")).toEqual([]);
     expect(say("Target (3)", true)).toEqual([false]);
     expect(say("Land (L)", true)).toEqual([false]);
     expect(say("Assist (F4)", true)).toEqual([false]);
