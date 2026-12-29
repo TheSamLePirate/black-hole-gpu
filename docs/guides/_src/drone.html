@@ -162,15 +162,15 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 </table>
 
 <h3 id="osd-photo">L’affichage d’un drone photo</h3>
-<g-planche src="img/drone/photo-nacelle.avif" alt="La vue de la nacelle du drone photo de 720 grammes au-dessus du lac Blanc" legende="Le drone photo 720 g, vu par sa nacelle.">
-<p-t at="6,9.3" nom="Batterie">En pour cent de la charge.</p-t>
-<p-t at="6,11.5" nom="Tension du pack">Quatre éléments sur le 720 g, deux sur le 250 g.</p-t>
-<p-t at="6,13.7" nom="Distance au départ">D, puis des mètres, mesurés à plat.</p-t>
-<p-t at="50,31" nom="Mode">C lent, N normal, S sport, ATTI.</p-t>
-<p-t at="90,9.3" nom="Montée et nacelle">VS : la vitesse verticale. NACELLE : l’angle de la caméra, 0° à l’horizontale, −90° droit vers le sol.</p-t>
-<p-t at="50,86.5" nom="Chemin du retour">Une flèche tournée vers le départ, et la distance. Le 7″ l’a aussi.</p-t>
-<p-t at="93.3,85.7" nom="Hauteur et vitesse">Comme sur un FPV.</p-t>
-</g-planche>
+<table><thead><tr><th>Chiffre</th><th>Où</th><th>Ce qu’il dit</th></tr></thead><tbody>
+<tr><td><b>Batterie</b></td><td>En haut à gauche</td><td>En pour cent de la charge.</td></tr>
+<tr><td><b>Tension du pack</b></td><td>En haut à gauche</td><td>Quatre éléments sur le 720 g, deux sur le 250 g.</td></tr>
+<tr><td><b>Distance au départ</b></td><td>En haut à gauche</td><td>D, puis des mètres, mesurés à plat.</td></tr>
+<tr><td><b>Mode</b></td><td>Au centre</td><td>C lent, N normal, S sport, ATTI.</td></tr>
+<tr><td><b>Montée et nacelle</b></td><td>En haut à droite</td><td>VS : la vitesse verticale. NACELLE : l’angle de la caméra, 0° à l’horizontale, −90° droit vers le sol.</td></tr>
+<tr><td><b>Chemin du retour</b></td><td>En bas, au centre</td><td>Une flèche tournée vers le départ, et la distance. Le 7″ l’a aussi.</td></tr>
+<tr><td><b>Hauteur et vitesse</b></td><td>En bas à droite</td><td>Comme sur un FPV.</td></tr>
+</tbody></table>
 <p>La flèche se lit depuis le nez : vers le haut, le départ est droit devant ; à droite, tournez à droite. Elle s’efface à moins de deux mètres. Le 5″, le whoop et le cinewhoop n’ont pas de <g-mot def="Récepteur de satellites : il donne au drone sa position.">GPS</g-mot> : pour eux, le retour se lit sur la carte.</p>
 
 <h3 id="vues">Les vues utiles</h3>
@@ -370,7 +370,7 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 
 <h3 id="flypad">La Parrot Flypad</h3>
 <p>Cette manette Bluetooth passe par l’application <b>Flypad Studio</b> (macOS), qui la partage sur l’ordinateur ou le réseau local. Allumez <b>Parrot Flypad (Flypad Studio)</b> dans <b>Réglages</b>, <b>Commandes</b>, <b>Manettes réseau</b>. Elle vaut alors une manette de jeu pour tous les appareils.</p>
-<g-fig src="img/drone/flypad.avif" alt="L’écran des manettes avec la Parrot Flypad branchée, ses axes et ses boutons">La Flypad dans l’écran des manettes : ses axes et ses boutons bougent en direct.</g-fig>
+<g-zoom src="img/drone/flypad.avif" at="25.5,39.5,49,21" alt="L’écran des manettes avec la Parrot Flypad branchée, ses axes et ses boutons">La Flypad dans l’écran des manettes : ses axes et ses boutons bougent en direct.</g-zoom>
 <table>
 <thead><tr><th>Flypad</th><th>Équivalent</th><th>Sur un drone FPV</th></tr></thead>
 <tbody>
@@ -766,7 +766,6 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 <section id="filmer" court="Filmer">
 <h2>Filmer avec la nacelle</h2>
 <p class="chapo">Le drone photo sépare le pilotage et le cadrage. Le drone penche, freine, se bat contre le vent ; la caméra, sur sa nacelle, garde l’horizon droit. Vous dosez trois choses : la vitesse, le cap, l’angle de la nacelle.</p>
-<g-fig src="img/drone/photo-poursuite.avif" alt="Le drone photo de 720 grammes en vol devant le massif du Mont-Blanc">Le drone penche pour avancer ; la caméra, sous son nez, reste à l’horizontale.</g-fig>
 
 <h3 id="nacelle">La nacelle</h3>
 <ul>
@@ -866,6 +865,7 @@ herosalt: Un drone FPV de 5 pouces penché en avant dans le ciel de Paris, au so
 <p>Votre meilleur tour est rejoué par un drone translucide, contre le chrono du tour en cours. S’il passe devant, vous savez où vous perdez du temps. Battez-le : il est remplacé.</p>
 <p><b>Démonstration</b> fait voler le circuit par le jeu, avec les mêmes manches que vous, sur une ligne prudente : environ 50 secondes par tour au Bourget. Regardez-la une fois en FPV. Son tour devient un premier fantôme, mais n’entre pas au classement. Touchez un manche, ou <k do="stopFlight">Backspace</k> : vous avez la main, gaz au même endroit.</p>
 <g-fig src="img/drone/course-fantome.avif" alt="La course vue en poursuite, le fantôme translucide du meilleur tour à côté du drone">Au deuxième tour, le fantôme du premier vole avec vous.</g-fig>
+<g-zoom src="img/drone/course-fantome.avif" at="42,62,24,22" alt="Le drone, et juste à sa droite le fantôme translucide qui le devance">En grand : à droite du drone, le fantôme translucide a pris un peu d’avance. Dessous, le chrono du tour et le meilleur temps.</g-zoom>
 <h4>Gagner des secondes</h4>
 <ul>
 <li>Élargissez l’entrée d’un virage pour sortir aligné sur la porte suivante. Une porte prise de biais est souvent manquée.</li>

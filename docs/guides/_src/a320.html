@@ -184,17 +184,18 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 <g-zoom src="img/a320/ecam.avif" at="50,52,50,48" alt="Le bas de la page CRUISE agrandi : cabine, températures, masse">Le bas du SD ne change jamais : température de l’air, heure, masse de l’avion. Au-dessus, ici, la cabine.</g-zoom>
 </g-rang>
 <p>Pour appeler une page, pressez son bouton sur le pylône ; pressez-le encore pour revenir au choix automatique. Le bouton <b>ALL</b> ne fait rien au poste.</p>
-<g-fig src="img/a320/sd-pages.avif" alt="Douze pages du SD en mosaïque">Les douze pages, de gauche à droite et de haut en bas : ENG, BLEED, PRESS, ELEC ; HYD, FUEL, APU, COND ; DOOR, WHEEL, F/CTL, CRUISE.</g-fig>
+<g-fig src="img/a320/sd-pages.avif" alt="Douze pages du SD en mosaïque">Les boutons du pylône, dans l’ordre : ENG, BLEED, PRESS, ELEC ; HYD, FUEL, APU, COND ; DOOR, WHEEL, F/CTL, puis la page de croisière.</g-fig>
+<p>PRESS et HYD ne s’affichent pas pour le moment : l’écran montre CRUISE ou WHEEL à leur place.</p>
 <table><thead><tr><th>Page</th><th>Ce qu’elle montre</th><th>Quand l’ouvrir, ou quand elle s’ouvre seule</th></tr></thead><tbody>
-<tr><td>ENG</td><td>Carburant brûlé, huile, vibrations, démarreur</td><td>Au démarrage et au décollage</td></tr>
+<tr><td>ENG</td><td>Carburant brûlé, huile, vibrations, démarreur</td><td>À appeler au démarrage ; s’ouvre seule au décollage</td></tr>
 <tr><td>BLEED</td><td>L’air prélevé sur les moteurs et l’APU, les packs</td><td>Panne d’air, démarrage d’un moteur</td></tr>
 <tr><td>PRESS</td><td>L’altitude de la cabine, sa variation, la différence de pression</td><td>Fuite de pressurisation</td></tr>
 <tr><td>ELEC</td><td>Batteries, bus, générateurs</td><td>Mise en route, panne électrique</td></tr>
 <tr><td>HYD</td><td>Les trois circuits vert, bleu, jaune et leurs pompes, 3 000 psi en temps normal</td><td>Fuite, pompe perdue</td></tr>
 <tr><td>FUEL</td><td>Les réservoirs, les pompes, la vanne de liaison</td><td>Fuite, déséquilibre</td></tr>
-<tr><td>APU</td><td>Sa vitesse, sa température, son générateur, <span class="val">AVAIL</span></td><td>S’ouvre seule pendant son démarrage</td></tr>
+<tr><td>APU</td><td>Sa vitesse, sa température, son générateur, <span class="val">AVAIL</span></td><td>À appeler pendant son démarrage</td></tr>
 <tr><td>COND</td><td>Les températures du poste et de la cabine</td><td>Confort</td></tr>
-<tr><td>DOOR</td><td>Les portes et les soutes, l’oxygène</td><td>S’ouvre seule au poste</td></tr>
+<tr><td>DOOR</td><td>Les portes et les soutes, l’oxygène</td><td>À appeler avant de repousser</td></tr>
 <tr><td>WHEEL</td><td>Le train, les freins et leur température, l’autofrein, les spoilers</td><td>S’ouvre seule au roulage et à l’approche, train sorti</td></tr>
 <tr><td>F/CTL</td><td>Chaque gouverne et les calculateurs ELAC, SEC</td><td>S’ouvre seule quand vous testez les commandes au sol</td></tr>
 <tr><td>CRUISE</td><td>Le carburant brûlé, les vibrations, la cabine</td><td>S’ouvre seule en croisière</td></tr></tbody></table>
@@ -493,7 +494,7 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 <li><h4>Arrondissez</h4><p>Vers 30 ft, tirez une à deux secondes pour lever le nez de 2 à 3°. À « RETARD », manettes au ralenti : <k do="throttleCut">KeyX</k>.</p><voir>La vitesse verticale tombe sous 600 ft/min.</voir></li>
 <li><h4>Freinez</h4><p>Roues au sol, manettes au ralenti : les spoilers sortent et l’autofrein agit. Inverseurs avec <k do="jetSystem:ab">S-KeyZ</k>, à rentrer vers 70 kt.</p><voir>Page WHEEL du SD : spoilers verts, autofrein actif.</voir></li></g-etapes>
 <g-note type="attention" titre="Spoilers non armés : l’avion ne freine pas"><p>Sans armement ni inverseurs, les spoilers sol restent rentrés, l’aile porte encore et l’autofrein choisi ne fait rien. Pire, un autofrein choisi remplace le freinage du ralenti. L’avion file jusqu’au bout de la piste. Sortez tout de suite les inverseurs : ils font sortir les spoilers et l’autofrein se met à freiner. Autre issue : <k do="jetSystem:stovl">S-KeyB</k> jusqu’à « arrêt », et les roues freinent au ralenti.</p></g-note>
-<g-rang><g-fig src="img/a320/decollage.avif" alt="L’A320 juste après l’envol">L’envol à Nice, le train encore sorti.</g-fig><g-fig src="img/a320/freinage.avif" alt="L’A320 au freinage sur la piste de Nice, spoilers sol sortis">Au freinage : les panneaux levés sur l’aile sont les spoilers sol. Aile vidée de sa portance, les roues freinent.</g-fig></g-rang>
+<g-fig src="img/a320/freinage.avif" alt="L’A320 au freinage sur la piste de Nice, spoilers sol sortis">Au freinage : les panneaux levés sur l’aile sont les spoilers sol. Aile vidée de sa portance, les roues freinent.</g-fig>
 </section>
 
 <section id="automatismes" court="Automatismes"><h2>Les automatismes : qui pilote en ce moment ?</h2>
@@ -573,7 +574,7 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 <li><b>Entrée</b> : Auto, <b>Guidage radar</b> (le jeu vous amène en virages vers la finale) ou une transition publiée. Les deux lignes <b>Attente</b> sont faites pour le F-35 ; l’A320 ne les vole pas.</li>
 <li><b>Armer l’approche</b> : l’avion la commence tout de suite. <b>Désarmer</b> l’annule, <b>Remise de gaz</b> l’interrompt en vol.</li></ul>
 <p>L’avion tourne alors lui-même les boutons de cap et d’altitude du FCU, 300 m au moins au-dessus du relief, sort les volets selon la distance et la vitesse, le train sur la pente ou à 12 km, arme les spoilers sol et l’autofrein (LO, ou MED si la piste fait moins de 2 500 m), et se pose. Il n’a besoin de vous que pour deux choses : les manettes au ralenti à « RETARD » si l’A/THR est coupée, et les inverseurs en mode Réaliste.</p>
-<g-fig src="img/a320/approche-ecrans.avif" alt="Le PFD et le ND établis sur l’ILS de Nice">Établi sur l’ILS : <b>LOC</b> et <b>G/S</b> en vert, les deux losanges magenta centrés, la piste droit devant sur le ND.</g-fig>
+<p>Établi sur l’ILS, vous lisez <b>LOC</b> et <b>G/S</b> en vert au FMA, et les deux losanges magenta du PFD sont centrés. La <a href="#hud">vue de la finale</a> montre le même moment.</p>
 <p>Vous pouvez couper AP1 pendant l’approche : le jeu continue de régler le FCU et la configuration, les barres vertes montrent la route, et c’est vous qui pilotez. Il ne reprend jamais la main de lui-même.</p>
 <h4>Par le poste, comme un équipage</h4>
 <ol><li>MCDU : l’arrivée insérée dans le plan (F-PLN, touche de la destination, <b>ARRIVAL</b>, approche, <span class="val">INSERT*</span>).</li>
@@ -626,7 +627,7 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 <g-etapes>
 <li><h4>Appelez le tracteur</h4><p>Congédiez les véhicules. <k do="pushback">End</k> appelle le tracteur, qui s’attelle en 6 s. Allumez <b>BEACON</b> au plafond.</p><voir>« Repoussage relié : cales retirées, lâchez les freins ».</voir></li>
 <li><h4>Repoussez</h4><p><k do="pushback">End</k> encore pour partir droit, puis lâchez le frein de parc. Pour partir queue à gauche ou à droite, utilisez les boutons <b>Repoussage</b> de la page Systèmes. Le tracteur suit les voies de l’aéroport à 5,5 km/h.</p><voir>L’avion recule. <k do="pushback">End</k> l’arrête quand vous voulez.</voir></li>
-<li><h4>Démarrez le moteur 2</h4><p>APU en marche, <b>APU BLEED</b> pressé, pompes carburant en marche. <b>ENG MODE</b> sur <b>IGN/START</b>, puis <b>ENG MASTER 2</b>.</p><voir>Page ENG : N2 monte, l’allumage vient à 16 %, le démarreur se coupe à 50 %, ralenti à 58 % après environ 47 s.</voir></li>
+<li><h4>Démarrez le moteur 2</h4><p>APU en marche, <b>APU BLEED</b> pressé, pompes carburant en marche. <b>ENG MODE</b> sur <b>IGN/START</b>, puis <b>ENG MASTER 2</b>.</p><voir>Page ENG, à appeler au pylône : N2 monte, l’allumage vient à 16 %, le démarreur se coupe à 50 %, ralenti à 58 % après environ 47 s.</voir></li>
 <li><h4>Démarrez le moteur 1</h4><p><b>ENG MASTER 1</b>, de la même façon. Puis ENG MODE sur <b>NORM</b>, APU BLEED et APU MASTER SW coupés.</p><voir>Les deux moteurs au même ralenti.</voir></li>
 <li><h4>Libérez-vous</h4><p>Serrez le frein de parc quand le message le demande, puis <k do="pushback">End</k> pour dételer.</p><voir>Le tracteur s’éloigne.</voir></li></g-etapes>
 <g-fig src="img/a320/repoussage.avif" alt="Le tracteur pousse l’A320 hors de son poste">Le repoussage : la barre relie le tracteur à la roue avant.</g-fig>
@@ -743,7 +744,7 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 <li><h4>Pilotez</h4><p>Avant tout, l’avion vole. AP1 engagé si possible, palier, vitesse stable.</p></li>
 <li><h4>Coupez la sonnerie</h4><p>Cliquez le voyant rouge ; pour un avertissement ambre, <k do="ack">Enter</k>.</p></li>
 <li><h4>Lisez l’E/WD</h4><p>Le titre donne la panne, rouge ou ambre. Dessous, en <b>cyan</b>, les actions à faire, dans l’ordre.</p></li>
-<li><h4>Faites chaque ligne</h4><p>Quand l’action est faite, la ligne disparaît. Le SD montre déjà la page du système touché.</p><voir>Il ne reste que le titre.</voir></li>
+<li><h4>Faites chaque ligne</h4><p>Quand l’action est faite, la ligne disparaît. Le SD ouvre souvent la page du système touché.</p><voir>Il ne reste que le titre.</voir></li>
 <li><h4>Effacez, puis lisez STS</h4><p><b>CLR</b> passe à la suite. La page <b>STS</b> dit ce que vous avez perdu : volets lents, distance d’atterrissage plus longue, loi alternate.</p></li>
 <li><h4>Rappelez si besoin</h4><p><b>RCL</b> fait revenir les alarmes effacées. Avant une descente, c’est une bonne habitude.</p></li></g-etapes>
 <p>Pendant le décollage et sous 800 ft environ à l’atterrissage, l’ECAM retient les alarmes secondaires : il ne dérange pas pour rien. Le bouton <b>EMER CANC</b>, qui éteint une fausse alarme, est sous son cache au poste et ne se presse pas ; il existe sur la console Crew et TARS sait le faire.</p>
@@ -777,7 +778,7 @@ herosalt: L’A320 à la livrée Kerr en vol au-dessus des sommets enneigés du 
 <h4>Trois situations à répéter</h4>
 <ul><li><b>Panne moteur à V1.</b> Vous continuez. Gardez l’axe au palonnier, levez le nez à VR, un peu moins haut que d’habitude (12°), rentrez le train, laissez les manettes sur TOGA. AP1 dès 100 ft. Traitez l’ECAM au-dessus de 1 500 ft.</li>
 <li><b>Train qui refuse de sortir.</b> Ralentissez, puis page Systèmes, <b>Sortie du train par gravité</b>. Il tombe en 25 s environ et ne rentre plus.</li>
-<li><b>Décompression.</b> ALT au FCU à 10 000 ft, tirez, vitesse à la limite, aérofreins pleins : l’avion y descend au ralenti. La page PRESS montre la cabine.</li></ul>
+<li><b>Décompression.</b> ALT au FCU à 10 000 ft, tirez, vitesse à la limite, aérofreins pleins : l’avion y descend au ralenti. La page CRUISE donne l’altitude de la cabine, CAB ALT.</li></ul>
 <g-note type="reel"><p>Le jeu n’a ni compagnie ni passagers à qui parler : la radio, les annonces cabine et l’évacuation restent muettes. La tour, elle, parle : clairances de roulage et poste d’arrivée. Le vent et les turbulences agissent sur l’avion.</p></g-note>
 </section>
 

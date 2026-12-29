@@ -227,6 +227,8 @@ export default {
       vite: true,
       coupe: { x: 0, y: 0, w: 1920, h: 640 },
       do: async (t) => {
+        // (frozen whatever ran before: live, it took off by itself while the displays were waited for — over the town at 242 kt)
+        await t.freeze();
         await terrain(t, "LFMN");
         await t.js(
           `(() => { __bh.settings.a320Start = "ready"; __bh.camera.a320Fmgc = null; __bh.game.setDate("2026-07-10T07:20:00Z"); __bh.game.lineUp("LFMN"); __bh.settings.shipMount = "cockpit"; __bh.refresh(); return 1; })()`,

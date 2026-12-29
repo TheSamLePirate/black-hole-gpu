@@ -90,7 +90,7 @@ try {
     return [...document.querySelectorAll("main *, .heros *, .pied *")].filter((e) => e.getBoundingClientRect().right > w + 1 && !e.closest(".defile")).slice(0, 6)
       .map((e) => e.tagName + "." + e.className + " " + e.textContent.trim().slice(0, 40)); })()`);
   const broken = await js<string[]>("[...document.images].filter((i) => !i.naturalWidth).map((i) => i.getAttribute('src'))");
-  // (the contrast of each text on the first opaque ground behind it: 4.5, 3 for a large one)
+  // (the contrast of each text on the first ground behind it, opaque or nearly — the marks on a picture are at 90 % —: 4.5, 3 for a large one)
   const pale = await js<string[]>(`(() => {
     const rgb = (c) => { const x = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };
     const memo = new Map(), of = (c) => memo.get(c) ?? (memo.set(c, rgb(c)), memo.get(c));
@@ -98,7 +98,7 @@ try {
     const out = new Set();
     for (const e of document.querySelectorAll("main *, .barre *, .pied *")) {
       if (![...e.childNodes].some((t) => t.nodeType === 3 && t.textContent.trim()) || !e.getClientRects().length || e.closest("svg") || e.closest(".kc:not(.on)")) continue;
-      let g = e, bg = null; while (g) { const c = of(getComputedStyle(g).backgroundColor); if (c[3] > 250) { bg = c; break; } g = g.parentElement; }
+      let g = e, bg = null; while (g) { const c = of(getComputedStyle(g).backgroundColor); if (c[3] > 200) { bg = c; break; } g = g.parentElement; }
       const s = getComputedStyle(e), a = lum(of(s.color)), b = lum(bg ?? [255, 255, 255]), r = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), px = parseFloat(s.fontSize);
       if (r < (px >= 24 ? 3 : 4.5)) out.add(r.toFixed(1) + " " + e.tagName + "." + e.className + " « " + e.textContent.trim().slice(0, 30) + " »");
     }

@@ -281,8 +281,9 @@ export default {
       name: "hud-orbite",
       do: async (t) => {
         await matinLune(t);
+        // (flying east, held retrograde: the nose to the west, the Sun behind the chase camera)
         await t.js(
-          `(() => { __bh.game.orbitOver("moon", 4, 34, { altKm: 50, inc: 12, retrograde: true }); __bh.game.target("moon"); const p = __bh.camera.pilot; p.hold = "none"; p.setHold("retrograde"); return 1; })()`,
+          `(() => { __bh.game.orbitOver("moon", 4, 34, { altKm: 50, inc: 12 }); __bh.game.target("moon"); const p = __bh.camera.pilot; p.hold = "none"; p.setHold("retrograde"); return 1; })()`,
         );
         await t.step(300);
         await t.mount("chase");
@@ -430,7 +431,7 @@ export default {
       do: async (t) => {
         await iss(t);
         await auto(t, "dock");
-        await jusque(t, "(c.dockGeometry()?.along ?? 99) < 14", 900);
+        await jusque(t, "((g) => g && g.along > 3 && g.along < 25 && g.lateral < 2)(c.dockGeometry())", 1200);
         await t.step(60);
         await t.mount("dock");
         await t.pieces();

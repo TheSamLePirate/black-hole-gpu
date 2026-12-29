@@ -268,6 +268,7 @@ herosalt: Le Lander juste au-dessus de la mer de la Tranquillité, ses propulseu
 
 <h3 id="hud-orbite">En orbite</h3>
 <g-fig src="img/lander/hud-orbite.avif" alt="Le HUD Espace autour de la Lune à 50 km, rétrograde tenu" large>Le HUD Espace à 50 km au-dessus de la Lune. À droite du centre, le bloc cyan résume l’orbite.</g-fig>
+<g-zoom src="img/lander/hud-orbite.avif" at="66.4,35.3,12.4,10" alt="Le bloc ORBITE · LUNE">Le bloc de l’orbite : un cercle à 50 km, parcouru en 1 h 53 min.</g-zoom>
 <p>Le bloc de l’orbite donne <b>AP</b> et <b>PE</b> avec le temps qui vous en sépare, l’inclinaison, l’excentricité, la période, et l’impact en rouge si votre route coupe le sol. Une route qui coupe le sol est normale pendant une descente.</p>
 <p>La <b>boule d’attitude</b>, en bas au centre, montre le ciel en bleu et le sol en brun autour du nez. Ses marques :</p>
 <table>
@@ -742,8 +743,22 @@ herosalt: Le Lander juste au-dessus de la mer de la Tranquillité, ses propulseu
 <h3 id="auto-ordinateur">L’ordinateur de vol et ses quatre onglets</h3>
 <p><k do="map">'m</k> ouvre la carte en plein écran ; l’ordinateur de vol est à gauche, son <b>ANALYSE</b> à droite. <k do="missions">KeyO</k> ouvre directement l’onglet MISSION. Chaque opération suit le même ordre : réglez, <b>PLANIFIER</b>, regardez le trajet violet sur la carte et la dépense, puis <b>EXÉCUTER</b>, <b>AU PLAN</b> ou <b>ABANDONNER</b>.</p>
 <g-planche src="img/lander/ordinateur-atterrir.avif" alt="L’ordinateur de vol ouvert à l’onglet ATTERRIR autour de la Lune, la carte au centre" legende="L’onglet ATTERRIR depuis une orbite lunaire de 50 km.">
-<p-t at="50,50" nom="À placer">En attente de l’image.</p-t>
+<p-t at="12.2,13.4" nom="L’onglet ATTERRIR">Au-dessus, les autres pages de la tablette.</p-t>
+<p-t at="17.6,20.3" nom="La portée latérale">L’écart que l’onglet accepte entre votre trace au sol et un site.</p-t>
+<p-t at="17.5,25.6" nom="Le plus proche">Laisse le jeu choisir : ici, Tranquillité.</p-t>
+<p-t at="17.5,31.2" nom="Un site à portée">En vert : l’heure du passage et l’écart. Ici, 147,8 km, c’est beaucoup : alignez d’abord l’orbite.</p-t>
+<p-t at="17.5,37" nom="Un site hors de portée">En ambre : Shackleton est au pôle, l’orbite passe trop loin.</p-t>
+<p-t at="6.8,54.9" nom="Désorbitation, rentrée et atterrissage">Engage tout, vers le site choisi.</p-t>
+<p-t at="6.8,64.9" nom="Atterrir ici">La même chose que la touche F7, sans site.</p-t>
+<p-t at="68.6,58.8" nom="Votre vaisseau">La flèche orange, tout près de la Lune.</p-t>
+<p-t at="86.6,7.3" nom="L’analyse">Votre orbite chiffrée : ici, un cercle à 50 km.</p-t>
+<p-t at="87,37.8" nom="Le budget Δv">Ce que vos réservoirs permettent encore, et ce que le plan demande.</p-t>
+<p-t at="49.5,96.3" nom="Le bandeau du bas">L’état du vol, et les mêmes autopilotes que la couronne du HUD.</p-t>
 </g-planche>
+<g-rang>
+<g-zoom src="img/lander/ordinateur-atterrir.avif" at="0.7,14,18.7,26" alt="Les onglets et la liste des sites lunaires">Les sites. Leurs noms restent en anglais : <b>Tranquility Base</b> est la base de la Tranquillité.</g-zoom>
+<g-zoom src="img/lander/ordinateur-atterrir.avif" at="81.9,5.8,17.5,24.3" alt="L’analyse de l’orbite">L’analyse. T- donne le temps qui reste avant chaque point.</g-zoom>
+</g-rang>
 <table>
 <thead><tr><th>Onglet</th><th>Ce qu’il contient</th><th>Avec le Lander</th></tr></thead>
 <tbody>
@@ -753,12 +768,12 @@ herosalt: Le Lander juste au-dessus de la mer de la Tranquillité, ses propulseu
 <tr><td><b>MISSION</b></td><td>Une destination, l’arrivée en orbite, en survol ou en retour libre, la hauteur</td><td>Aller d’un monde à l’autre.</td></tr>
 </tbody>
 </table>
-<p><b>Se poser sur un site depuis l’orbite.</b> Dans <b>ATTERRIR</b>, chaque site affiche « passage dans … » s’il est à portée, ou « hors de portée ». Choisissez-le. S’il est hors de portée, <b>Aligner l’orbite sur le site</b> calcule la poussée qui fait passer l’orbite au-dessus. Engagez ensuite <b>Désorbitation, rentrée et atterrissage</b> : sur un monde sans air, le vaisseau passe tout de suite à la descente motorisée vers ce site.</p>
+<p><b>Se poser sur un site depuis l’orbite.</b> Dans <b>ATTERRIR</b>, chaque site affiche « passage dans … · à … km » s’il est à portée, ou « hors de portée ». L’onglet compte comme à portée tout écart de moins de 150 km, mais la rentrée du Lander n’en corrige que 30. Choisissez le site ; si l’écart dépasse 30 km, <b>Aligner l’orbite sur le site</b> calcule la poussée qui fait passer l’orbite au-dessus. Engagez ensuite <b>Désorbitation, rentrée et atterrissage</b> : sur un monde sans air, le vaisseau passe tout de suite à la descente motorisée vers ce site.</p>
 <g-note type="jeu"><p>La Lune n’a que deux sites enregistrés : la base de la Tranquillité et le bord du cratère Shackleton. Pour un autre endroit, faites passer l’orbite au-dessus avec <b>Placer le vaisseau</b>, ou descendez puis déplacez le point.</p></g-note>
 
 <h3 id="auto-carte">La carte 3D</h3>
-<p>La même touche <k do="map">'m</k> montre votre orbite en vraie grandeur. Glissez pour tourner, clic droit pour déplacer, molette pour zoomer. Un clic sur un corps le prend pour cible, un double-clic le centre. Un clic sur votre trajectoire y pose une poussée : tirez ses poignées pour la régler. Sous la carte, une bande rappelle l’altitude, la vitesse, Pe, Ap et les autopilotes.</p>
-<g-fig src="img/lander/carte.avif" alt="La carte 3D autour de la Lune, l’ordinateur de vol à l’onglet ORBITE et l’analyse de l’orbite">La carte et l’onglet ORBITE. Les lignes cyan sont votre chute libre, les lignes orange le trajet du plan.</g-fig>
+<p>La même touche <k do="map">'m</k> montre votre orbite en vraie grandeur. Glissez pour tourner, clic droit pour déplacer, molette pour zoomer. Un clic sur un corps le prend pour cible, un double-clic le centre. Les lignes cyan sont votre chute libre, les lignes orange le trajet du plan. Un clic sur votre trajectoire y pose une poussée : tirez ses poignées pour la régler. Sous la carte, une bande rappelle l’altitude, la vitesse, Pe, Ap et les autopilotes.</p>
+<g-fig src="img/lander/carte.avif" alt="La carte 3D : la Terre au centre, l’orbite de la Lune, l’ordinateur de vol à l’onglet ORBITE et l’analyse">La carte et l’onglet ORBITE. Elle montre ici la Terre, l’orbite de la Lune et votre vaisseau auprès d’elle : un double-clic sur la Lune la met au centre.</g-fig>
 <p>Les autres pages de la tablette, à gauche, sont Vaisseau, Systèmes, Télémétrie, Cartes, Caméra, Ciel et Journal.</p>
 
 <h3 id="auto-tars">TARS, Crew et l’ordinateur Linux</h3>
@@ -857,9 +872,18 @@ herosalt: Le Lander juste au-dessus de la mer de la Tranquillité, ses propulseu
 <text class="g" x="430" y="252" text-anchor="middle" font-size="16">dans l’axe, 3 m/s au plus, puis de moins en moins vite : 8 cm/s au contact</text>
 </svg>
 </g-schema>
-<g-planche src="img/lander/amarrage.avif" alt="La vue d’amarrage du Lander : le port de la station dans l’axe de l’écoutille, le guide et la carte d’amarrage" legende="La caméra d’écoutille du Lander, vers le haut du vaisseau, pendant l’approche automatique.">
-<p-t at="50,50" nom="À placer">En attente de l’image.</p-t>
+<g-planche src="img/lander/amarrage.avif" alt="La vue d’amarrage du Lander : le port de la station dans l’axe de l’écoutille, le guide et la carte d’amarrage" legende="La caméra d’écoutille du Lander, vers le haut du vaisseau, pendant l’approche automatique. À 1,9 km, la station est encore hors du champ : la flèche verte, en haut, montre où elle est." cote>
+<p-t at="37.2,7.8" nom="L’annonce">Le port visé et sa distance.</p-t>
+<p-t at="57.4,20.4" nom="La carte AMARRAGE">Distance, rapprochement, décalage par rapport à l’axe, angle entre les ports.</p-t>
+<p-t at="79.6,51.9" nom="La mire">Le port est au centre. Le point est votre place par rapport à son axe : ramenez-le au milieu.</p-t>
+<p-t at="81.8,59.7" nom="Les écarts">La vitesse vers le port ou loin de lui, puis le décalage, la vitesse de côté et l’angle.</p-t>
+<p-t at="56.3,75" nom="La carte de l’autopilote">Sa phase, et la zone où vous êtes : dehors, ou dans la sphère d’exclusion.</p-t>
+<p-t at="56.3,91" nom="Le graphique">La vitesse demandée à chaque distance du port.</p-t>
 </g-planche>
+<g-rang>
+<g-zoom src="img/lander/amarrage.avif" at="43.8,12.5,12.5,15.5" alt="La carte AMARRAGE · ISS">Un rapprochement négatif : l’autopilote s’éloigne d’abord pour contourner la station et prendre l’axe du port.</g-zoom>
+<g-zoom src="img/lander/amarrage.avif" at="69,43,11.6,18" alt="La mire d’amarrage">La mire, au même instant : le point est hors du cercle, le vaisseau loin de l’axe.</g-zoom>
+</g-rang>
 <h4>À la main</h4>
 <g-etapes>
 <li><h4>S’arrêter à distance</h4><p>Vers 60 m dans l’axe du port, engagez <k do="spaceSystem:keep">S-Digit8</k>.</p><voir>Dérive proche de zéro.</voir></li>
@@ -935,6 +959,7 @@ herosalt: Le Lander juste au-dessus de la mer de la Tranquillité, ses propulseu
 <p>La limite pratique d’un séjour est donc l’épurateur. Batterie à plat, les petits propulseurs et les roues qui orientent le vaisseau s’arrêtent jusqu’à ce qu’elle remonte à 5 %. Le moteur principal marche encore, mais vous ne pouvez plus le viser. Amarré à un autre joueur, vous pouvez lui demander des ergols, de l’électricité ou de l’oxygène.</p>
 <p>Les réglages <b>Consommables</b> et <b>Ergols infinis</b> suppriment ces soucis. Un épurateur à bout ou un oxygène épuisé donnent une alarme ; le jeu ne simule pas l’asphyxie de l’équipage.</p>
 <g-fig src="img/lander/systemes.avif" alt="La page Systèmes de la tablette avec un propulseur bloqué ouvert et sa liste">La page Systèmes de la tablette, pendant une panne de propulseur : les étapes à cocher, puis l’action.</g-fig>
+<g-zoom src="img/lander/systemes.avif" at="0.7,10.6,18.7,24" alt="Batterie, oxygène, épurateurs, et la panne avec ses trois étapes">En haut, les trois réserves. Dessous, la panne en cours : trois étapes, puis <b>ISOLER LE BLOC</b>.</g-zoom>
 
 <h3 id="systemes-pannes">Les pannes</h3>
 <p>Le réglage <b>Pannes</b> est désactivé au départ. Vous pouvez les choisir rares (environ une en vingt heures), réalistes (une en trois heures) ou difficiles (trois en deux heures). Le niveau Débutant n’en a jamais.</p>
@@ -976,6 +1001,7 @@ herosalt: Le Lander juste au-dessus de la mer de la Tranquillité, ses propulseu
 <h3 id="jouer-ecole">L’école de vol spatial</h3>
 <p>Chaque leçon se vole de trois façons. <b>Voir la démonstration</b> : TARS fait tout. <b>Guidé : TARS, puis vous</b> : il vole ses étapes et vous laisse les vôtres. <b>Essayer seul</b> : vous seul. La note sur 20 se partage entre vos étapes réussies.</p>
 <g-fig src="img/lander/ecole.avif" alt="La fenêtre de l’école de vol, la liste des leçons spatiales">L’école de vol. La leçon du Lander est « La descente motorisée lunaire ».</g-fig>
+<g-zoom src="img/lander/ecole.avif" at="25.3,22.5,49.5,31" alt="Les leçons du milieu de la liste, dont La descente motorisée lunaire (Lander)">Les leçons du milieu de la liste.</g-zoom>
 <table>
 <thead><tr><th>Leçon</th><th>Vaisseau</th><th>Ce qu’elle vous apporte pour le Lander</th></tr></thead>
 <tbody>

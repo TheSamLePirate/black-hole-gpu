@@ -85,7 +85,7 @@ Attributs toujours entre guillemets doubles (donc `’` ou `&quot;` dedans). Les
   x et y en % de l'image. `cote` place la liste à droite (planche de moins de 8 repères). Repères : 5 à 14. **Vérifier chaque repère sur l'image rendue.**
 - **Image** : `<g-fig src="…" alt="…">légende</g-fig>` ; côte à côte : `<g-rang> … deux ou trois g-fig … </g-rang>`.
 - **Carte d'un appareil** (page d'accueil) : `<g-carte id="lander" niveau="Exigeante" alt="…">texte</g-carte>` montre son `heros.avif` et mène à
-  son guide. Avec le mot `a-venir` en plus (`<g-carte id="lander" … a-venir>`), le guide n'est pas encore publié : la carte dit « Guide à venir »,
+  son guide (`image="heros-soir"` : une autre image de son dossier). Avec le mot `a-venir` en plus (`<g-carte id="lander" … a-venir>`), le guide n'est pas encore publié : la carte dit « Guide à venir »,
   plus aucune page n'a de lien vers lui (un lien écrit ailleurs devient « … (à venir) »), et son image peut manquer. Après avoir ajouté ou retiré
   ce mot, refaire **toutes** les pages : `bun scripts/build-guides.ts`.
 - **Détail agrandi** : `<g-zoom src="img/ranger/hud.avif" at="x,y,l,h" alt="…">légende</g-zoom>` montre une partie de l'image (coin haut gauche, largeur, hauteur,

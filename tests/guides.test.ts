@@ -1,7 +1,17 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { boldWords, buildGuide, drawnLabel, gameWords, GUIDES, GUIDES_DIR, keyMismatch, parseKey } from "../scripts/build-guides";
+import {
+  agrandirAt,
+  boldWords,
+  buildGuide,
+  drawnLabel,
+  gameWords,
+  GUIDES,
+  GUIDES_DIR,
+  keyMismatch,
+  parseKey,
+} from "../scripts/build-guides";
 
 // The craft's guides (docs/guides/, scripts/build-guides.ts): every key they name is what the game does with it (KEYMAP, HELD_DEFAULTS),
 // on the three keyboards; every picture, anchor and link is there; the pages are the ones their sources make.
@@ -29,6 +39,28 @@ test("the drawn keyboards: the corner key and the one beside W where each has th
 test("the interface's words: a label the game shows is known, an invented one is not (witnesses)", () => {
   expect(gameWords().has("réglages")).toBe(true);
   expect(boldWords("<p><b>Réglages</b> puis <b>Paramètres du jeu</b></p>")).toEqual({ shown: ["Réglages"], others: ["Paramètres du jeu"] });
+});
+
+test("a guide to come: said on its card, linked from nowhere; published: linked", () => {
+  const links = (h: string) => h.includes('href="lander.html');
+  const later = buildGuide("index", new Set(["lander"]));
+  expect(links(later.html)).toBe(false);
+  expect(later.html).toContain("Guide à venir");
+  expect(links(buildGuide("f35", new Set(["lander"])).html)).toBe(false);
+  const out = buildGuide("index", new Set());
+  expect(links(out.html)).toBe(true);
+  expect(out.html).not.toContain("à venir");
+});
+
+test("a plate's « Agrandir » hides no point: the corner without one", () => {
+  expect(agrandirAt([[10, 50]])).not.toContain("bas");
+  expect(agrandirAt([[95, 10]])).toContain('"agrandir bas"');
+  expect(
+    agrandirAt([
+      [95, 10],
+      [95, 90],
+    ]),
+  ).toContain('"agrandir bas gauche"');
 });
 
 for (const { id } of [{ id: "index" }, ...GUIDES])

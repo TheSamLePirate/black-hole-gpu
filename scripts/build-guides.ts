@@ -439,7 +439,7 @@ ${at.legende ? `<figcaption>${at.legende}</figcaption>` : ""}</figure>`;
     const g = GUIDES.find((x) => x.id === at.id);
     if (!g) problems.push(`${id}: carte d'un appareil inconnu « ${at.id} »`);
     const later = venir.has(at.id ?? "");
-    const src2 = `img/${at.id}/heros.avif`;
+    const src2 = `img/${at.id}/${at.image ?? "heros"}.avif`;
     // (a picture that leads to its guide, not one to look at larger)
     const shown = existsSync(join(GUIDES_DIR, src2)) || !later;
     const im = shown ? img(src2, at.alt ?? "", 'loading="lazy" decoding="async"') : "";

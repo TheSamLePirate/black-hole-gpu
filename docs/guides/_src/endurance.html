@@ -90,12 +90,11 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 
 <h3 id="titre-vaisseau">Depuis l’écran-titre</h3>
 <g-planche src="img/endurance/hangar.avif" alt="L’écran En vaisseau, onglet Endurance : la fiche, les destinations et les scènes" legende="L’écran « En vaisseau », onglet Endurance.">
-<p-t at="33.500,12" nom="Les onglets">Un par vaisseau.</p-t>
-<p-t at="28.500,22" nom="La fiche">Sa masse, sa poussée comparée à celle du Ranger, ce qu’elle peut faire.</p-t>
-<p-t at="22,31" nom="Les destinations">Les orbites où la placer.</p-t>
-<p-t at="26,43" nom="Un lieu fermé">Grisé : l’Endurance ne se pose pas.</p-t>
-<p-t at="26,79" nom="Les scènes">Des situations prêtes, avec d’autres vaisseaux autour.</p-t>
-<p-t at="28.500,90.500" nom="Ailleurs">Les missions et la campagne.</p-t>
+<p-t at="31.500,12.900" nom="Les onglets">Un par vaisseau.</p-t>
+<p-t at="28.500,23" nom="La fiche">Sa masse, sa poussée comparée à celle du Ranger, ce qu’elle peut faire.</p-t>
+<p-t at="21.500,34" nom="Les destinations">Les orbites où la placer.</p-t>
+<p-t at="24,45.500" nom="Un lieu fermé">Grisé : l’Endurance ne se pose pas.</p-t>
+<p-t at="27.500,84" nom="Les scènes">Des situations prêtes, avec d’autres vaisseaux autour.</p-t>
 </g-planche>
 <table>
 <thead><tr><th>Destination</th><th>Où vous êtes</th><th>Bon pour</th></tr></thead>
@@ -597,7 +596,7 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <tr><td>De 800 à 400 km</td><td>108 + 109 m/s</td><td>deux fois 46 s</td></tr>
 <tr><td>De 800 à 2 000 km</td><td>282 + 271 m/s</td><td>deux fois 2 min</td></tr>
 <tr><td>Basculer l’orbite de 10° à 800 km</td><td>1 300 m/s</td><td>plus de 9 min</td></tr>
-<tr><td>Partir vers la Lune</td><td>environ 3 000 m/s</td><td>21 min</td></tr>
+<tr><td>De 800 km à la Lune</td><td>3 107 m/s, puis 879 m/s à l’arrivée</td><td>23 min, puis 6 min 30</td></tr>
 </tbody>
 </table>
 <g-schema alt="Une poussée longue centrée sur son nœud : elle commence avant l’heure prévue et finit après" legende="Une poussée longue se partage de part et d’autre de l’heure prévue. L’autopilote le fait seul.">
@@ -694,11 +693,16 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 
 <h3 id="carte-3d">La carte en trois dimensions <k do="map">'m</k></h3>
 <g-planche src="img/endurance/carte-lune.avif" alt="La carte plein écran, l’onglet MISSION et un trajet vers la Lune tracé" legende="La carte, l’onglet MISSION et un trajet vers la Lune.">
-<p-t at="10,30" nom="La tablette">Huit pages : Ordinateur, Vaisseau, Systèmes, Télémétrie, Cartes, Caméra, Ciel, Journal.</p-t>
-<p-t at="15,20" nom="Les onglets">ORBITE, CIBLE, ATTERRIR, MISSION. ATTERRIR ne sert pas à l’Endurance.</p-t>
-<p-t at="50,40" nom="La trajectoire">Votre route avec les poussées du plan.</p-t>
-<p-t at="85,40" nom="L’analyse">L’orbite et la cible en chiffres, le budget de Δv, le plan à modifier.</p-t>
-<p-t at="50,90" nom="La frise du temps">Glissez-la : les astres et le vaisseau avancent. Présent y revient.</p-t>
+<p-t at="20.200,7.800" nom="La tablette">Huit pages : Ordinateur, Vaisseau, Systèmes, Télémétrie, Cartes, Caméra, Ciel, Journal.</p-t>
+<p-t at="20.200,15.800" nom="Les onglets">ORBITE, CIBLE, ATTERRIR, MISSION. ATTERRIR ne sert pas à l’Endurance.</p-t>
+<p-t at="20.200,45.500" nom="La destination">Choisie dans la liste, avec sa distance.</p-t>
+<p-t at="20.200,55.700" nom="L’arrivée">Orbite, survol ou retour libre, puis l’altitude.</p-t>
+<p-t at="37.500,55" nom="La trajectoire">En pointillé orange, votre route avec les poussées du plan.</p-t>
+<p-t at="62.800,53.700" nom="La poussée choisie">Son heure, son Δv, sa durée : vingt-trois minutes.</p-t>
+<p-t at="89,7.300" nom="L’analyse">L’orbite et la cible en chiffres, le budget de Δv.</p-t>
+<p-t at="81.500,63.300" nom="Le plan">Chaque poussée, à modifier au chiffre près.</p-t>
+<p-t at="42,91.100" nom="La frise du temps">Glissez-la : les astres et le vaisseau avancent. Présent y revient.</p-t>
+<p-t at="50.700,96.500" nom="Les autopilotes">Les mêmes que dans le hub, sans fermer la carte.</p-t>
 </g-planche>
 <table>
 <thead><tr><th>Geste</th><th>Effet</th></tr></thead>
@@ -723,6 +727,7 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 
 <h3 id="onglet-orbite">L’onglet ORBITE</h3>
 <g-fig src="img/endurance/ordinateur.avif" alt="L’onglet ORBITE de l’ordinateur de vol, un transfert de Hohmann planifié">Un transfert de Hohmann planifié : deux poussées, leur valeur, leur heure.</g-fig>
+<g-zoom src="img/endurance/ordinateur.avif" at="1,81,18.200,17.800" alt="La carte de résultat : deux poussées de 50,9 et 50,8 m/s, puis les boutons">La carte de résultat, de 800 à 1 000 km. <b>Après</b> donne l’orbite obtenue.</g-zoom>
 <table>
 <thead><tr><th>Opération</th><th>Vous réglez</th><th>Elle fait</th></tr></thead>
 <tbody>
@@ -751,7 +756,7 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 </table>
 
 <h3 id="onglet-mission">L’onglet MISSION <k do="missions">KeyO</k></h3>
-<p>Il mène d’un astre à un autre. Les destinations sont rangées par groupes : planètes, lunes, engins autour de la Terre, points de Lagrange et sondes, et <b>Au-delà</b>, où se trouve le trou de ver. Choisissez ensuite l’arrivée :</p>
+<p>Il mène d’un astre à un autre. Les destinations sont rangées par groupes : planètes, lunes, engins autour de la Terre, points de Lagrange et sondes, et <b>Au-delà</b>, où se trouve le trou de ver. La liste écrit les astres en anglais : la Lune y est <b>Moon</b>, la Terre <b>Earth</b>. Choisissez ensuite l’arrivée :</p>
 <ul>
 <li><b>ORBITE</b> : une poussée de capture, à la hauteur demandée ;</li>
 <li><b>SURVOL</b> : vous passez à cette distance et repartez, avec la vitesse que l’astre vous donne ;</li>
@@ -767,15 +772,17 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <li><b>Partez d’une orbite assez haute.</b> 800 km conviennent. À 400 km, une poussée mal orientée fait plonger PE dans l’air.</li>
 </ul>
 <g-planche src="img/endurance/plan-mission.avif" alt="Le plan de mission vers la Lune : la chronologie des poussées et le budget" legende="Le plan de mission d’un trajet vers la Lune.">
-<p-t at="30,30" nom="La chronologie">Chaque poussée, son rôle, sa durée, son compte à rebours.</p-t>
-<p-t at="30,50" nom="Les changements d’astre">L’entrée dans la sphère d’influence de la Lune.</p-t>
-<p-t at="70,30" nom="Le budget">Le Δv prévu, celui du réservoir, la marge.</p-t>
-<p-t at="70,70" nom="Les boutons">Exécuter et Effacer.</p-t>
+<p-t at="55.500,43" nom="Le budget">Le Δv prévu, celui des réservoirs, la marge.</p-t>
+<p-t at="29,50.300" nom="Le départ">Il attend le bon moment : ici, vingt-huit heures.</p-t>
+<p-t at="46,54.500" nom="Les changements d’astre">Le moment où la Lune prend le relais de la Terre.</p-t>
+<p-t at="29,56.700" nom="La capture">La poussée qui freine et met en orbite.</p-t>
+<p-t at="48.500,63.800" nom="Les boutons">Exécuter, Effacer, ou retourner à l’ordinateur de vol.</p-t>
 </g-planche>
+<g-zoom src="img/endurance/plan-mission.avif" at="29.300,33.500,41.400,33" alt="Le plan de mission de près : départ, correction, entrée dans la sphère de la Lune, capture, orbite">Les lignes du plan : quand, combien, combien de temps de poussée. Une correction à 0 ne sera pas volée.</g-zoom>
 <p><k do="route">S-KeyO</k> ouvre cette fenêtre. Elle se lit de haut en bas, comme un programme de bord.</p>
 
 <h3 id="temps-voyage">Le temps qui passe</h3>
-<p><k do="warp:1">Period</k> accélère le temps, <k do="warp:-1">Comma</k> le ralentit, <k do="realTime">Slash</k> revient au temps réel. Pendant un plan, l’autopilote s’en charge : trois jours vers la Lune passent en quelques minutes. Rien ne vous oblige à regarder : la carte, le plan de mission et la page LOG racontent ce qui s’est passé.</p>
+<p><k do="warp:1">Period</k> accélère le temps, <k do="warp:-1">Comma</k> le ralentit, <k do="realTime">Slash</k> revient au temps réel. Pendant un plan, l’autopilote s’en charge : trois jours et demi vers la Lune passent en quelques minutes. Rien ne vous oblige à regarder : la carte, le plan de mission et la page LOG racontent ce qui s’est passé.</p>
 <p>Avant un long voyage, demandez cinq tours par minute à l’anneau, lisez vos réserves dans la page Systèmes, et sauvegardez avec <k do="quickSave">F5</k>.</p>
 
 <h3 id="noeuds">Poser une poussée soi-même</h3>
@@ -800,7 +807,6 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <p>Un port porte un seul vaisseau. Le Ranger et le Lander peuvent donc être là ensemble. Un ensemble amarré se comporte comme un seul corps : sa masse, son inertie et son centre de gravité sont recalculés, et la poussée du vaisseau piloté pousse le tout.</p>
 
 <h3 id="flotte">Changer de vaisseau</h3>
-<g-fig src="img/endurance/roue-flotte.avif" alt="La roue Flotte : les vaisseaux que l’on peut prendre">La roue <b>Flotte</b>. Vous prenez les commandes de celui que vous visez.</g-fig>
 <p><k do="vessel:1">BracketRight</k> et <k do="vessel:-1">BracketLeft</k> passent au suivant, au précédent. Voici ce que devient celui que vous quittez :</p>
 <table>
 <thead><tr><th>Il était…</th><th>Il devient…</th></tr></thead>
@@ -896,7 +902,7 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <p class="chapo">Le trou de ver relie deux régions très éloignées. De notre côté, il se trouve près de Saturne. De l’autre, il s’ouvre dans le système de Gargantua, un trou noir de cent millions de soleils. L’Endurance est faite pour ce voyage, et pour tenir une orbite là-bas.</p>
 
 <h3 id="bouche">À quoi ressemble la bouche</h3>
-<g-fig src="img/endurance/trou-de-ver.avif" alt="L’Endurance devant la bouche du trou de ver, une sphère où se voit un autre ciel">La bouche. Ce que l’on voit dedans est le ciel de l’autre côté.</g-fig>
+<!-- ATTEND SA PRISE <g-fig src="img/endurance/trou-de-ver.avif" alt="L’Endurance devant la bouche du trou de ver, une sphère où se voit un autre ciel">La bouche. Ce que l’on voit dedans est le ciel de l’autre côté.</g-fig> -->
 <p>Ce n’est pas un trou plat, mais une <b>sphère</b>. On y entre par n’importe quel côté. Son rayon est de 7,4 millions de kilomètres, plus de dix fois celui du Soleil. Elle paraît petite parce que vous en êtes loin.</p>
 <g-schema alt="Le trajet : une sphère de notre côté, un court tunnel, une sphère du côté de Gargantua" legende="Une sphère à chaque bout, un tunnel très court entre les deux.">
 <svg viewBox="0 0 900 300">
@@ -939,14 +945,24 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <p>La planète d’Edmunds n’est pas sur ce dessin : elle tourne autour d’une autre étoile, beaucoup plus loin.</p>
 
 <h3 id="hud-gargantua">Lire le HUD près du trou noir</h3>
-<g-planche src="img/endurance/gargantua-hud.avif" alt="Le HUD de l’Endurance en orbite autour de Gargantua" legende="L’Endurance sur son orbite, à 18 M, le Ranger amarré.">
+<p>Une boîte n’existe qu’ici : <b>RELATIVITÉ</b>. Elle réunit ce qu’il faut surveiller.</p>
+<table>
+<thead><tr><th>Ligne</th><th>Sens</th></tr></thead>
+<tbody>
+<tr><td>dτ/dt</td><td>Le rythme de votre horloge, comparé à celle d’un observateur lointain</td></tr>
+<tr><td>v, γ</td><td>Votre vitesse, en fraction de celle de la lumière, et l’étirement du temps qu’elle cause</td></tr>
+<tr><td>E</td><td><b>LIÉE</b> : vous tournez autour du trou. Sinon, vous en partez pour toujours</td></tr>
+<tr><td>r, ISCO</td><td>Votre distance, et la dernière orbite stable</td></tr>
+</tbody>
+</table>
+<!-- ATTEND SA PRISE <g-planche src="img/endurance/gargantua-hud.avif" alt="Le HUD de l’Endurance en orbite autour de Gargantua" legende="L’Endurance sur son orbite, à 18 M, le Ranger amarré.">
 <p-t at="20,30" nom="RELATIVITÉ">Une boîte qui n’existe qu’ici. Elle réunit les chiffres ci-dessous.</p-t>
 <p-t at="20,35" nom="dτ/dt">Le rythme de votre horloge, comparé à celle d’un observateur lointain.</p-t>
 <p-t at="20,40" nom="v et γ">Votre vitesse, en fraction de celle de la lumière, et l’étirement du temps qu’elle cause.</p-t>
 <p-t at="20,45" nom="LIÉE ou libération">Si vous tournez autour du trou, ou si vous en partez pour toujours.</p-t>
 <p-t at="20,50" nom="r et ISCO">Votre distance, et la dernière orbite stable.</p-t>
 <p-t at="60,40" nom="Gargantua">Le disque passe derrière, mais la lumière courbée le montre au-dessus et au-dessous.</p-t>
-</g-planche>
+</g-planche> -->
 <p>La même boîte donne la <b>marée</b>, la différence d’attraction entre les deux bouts du vaisseau. Autour d’un trou noir aussi massif, elle reste faible.</p>
 
 <h3 id="orbites-trou">Les orbites et leurs limites</h3>
@@ -1023,10 +1039,10 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <l r="AMARRÉ">Le Lander, si vous voulez vous poser<pq>L’Endurance attendra en haut. Sans Lander ni Ranger, vous ne verrez le sol que de loin.</pq></l>
 <l r="LUNE">Destination <k do="missions">KeyO</k></l>
 <l r="ORBITE, 100 KM">Arrivée</l>
-<l r="VÉRIFIÉ">PLANIFIER<pq>Le départ demande environ 3 km/s : une vingtaine de minutes de poussée.</pq></l>
+<l r="VÉRIFIÉ">PLANIFIER<pq>Le départ demande 3,1 km/s, donc vingt-trois minutes de poussée. L’ordinateur peut attendre plus d’un jour que la Lune soit bien placée.</pq></l>
 <l r="SAUVÉ">Partie <k do="quickSave">F5</k></l>
 <l r="VOLÉ">EXÉCUTER</l>
-<l r="5 TR/MIN">Anneau, pendant les trois jours de route <k do="spaceSystem:ringUp">S-BracketRight</k></l>
+<l r="5 TR/MIN">Anneau, pendant les trois jours et demi de route <k do="spaceSystem:ringUp">S-BracketRight</k></l>
 <l r="ARRÊTÉ">Anneau, une fois en orbite lunaire <k do="spaceSystem:ringDown">S-BracketLeft</k></l>
 </g-liste>
 <p>Prenez ensuite le Lander avec les crochets, désamarrez et descendez. Pour le retour, il lui suffit de prendre l’Endurance pour cible et <k do="auto:dock">KeyB</k>.</p>
@@ -1065,13 +1081,17 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 
 <h3 id="consommables">Ce qui se consomme</h3>
 <g-planche src="img/endurance/systemes.avif" alt="La page Systèmes de la tablette : une panne de propulseur et sa liste" legende="La page Systèmes de la tablette, pendant une panne de propulseur.">
-<p-t at="30,8" nom="L’alarme">Le nom de la panne et ses étapes, en bref. Faire taire coupe le son.</p-t>
-<p-t at="20.700,14.500" nom="Les réserves">Batterie, oxygène, épurateurs, et ce que chacun dure encore.</p-t>
-<p-t at="19,20.800" nom="La panne">Une carte rouge par panne en cours.</p-t>
-<p-t at="19.500,24.700" nom="Les étapes">Une case chacune. Cochez-les dans l’ordre.</p-t>
-<p-t at="17,29" nom="L’action">Le bouton reste inactif tant que toutes les cases ne sont pas cochées.</p-t>
-<p-t at="17,35" nom="Les listes normales">Un menu les propose toutes, hors panne aussi.</p-t>
+<p-t at="31.300,8.600" nom="L’alarme">Le nom de la panne et ses étapes, en bref. Faire taire coupe le son.</p-t>
+<p-t at="19.500,14" nom="Les réserves">Batterie, oxygène, épurateurs, et ce que chacun dure encore.</p-t>
+<p-t at="19.200,22.500" nom="La panne">Une carte rouge par panne en cours.</p-t>
+<p-t at="18,27.300" nom="Les étapes">Une case chacune. Cochez-les dans l’ordre.</p-t>
+<p-t at="16.500,32" nom="L’action">Le bouton reste inactif tant que toutes les cases ne sont pas cochées.</p-t>
+<p-t at="17,38" nom="Les listes normales">Un menu les propose toutes, hors panne aussi.</p-t>
 </g-planche>
+<g-rang>
+<g-zoom src="img/endurance/systemes.avif" at="0.800,10.600,18.600,23.300" alt="Les réserves et la carte de la panne de propulseur">Les réserves pleines, et la panne avec ses trois étapes.</g-zoom>
+<g-zoom src="img/endurance/systemes.avif" at="31,5,38,7" alt="Le bandeau de l’alarme générale">Le bandeau de l’alarme.</g-zoom>
+</g-rang>
 <table>
 <thead><tr><th>Réserve</th><th>Contenance</th><th>Elle dure</th><th>À zéro</th></tr></thead>
 <tbody>

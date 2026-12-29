@@ -565,11 +565,25 @@ export default {
         await lance(t, "photo-720", "drone-montblanc");
         await jour(t, "2026-07-10T08:30:00Z");
         await vue(t, "cockpit");
-        if (!(await t.js<boolean>("__g.arm()")))
-          throw new Error(`pas armé : ${await t.js<string>("__bh.drone.state().armingDisabled.join(' ')")}`);
-        // (over the bushes: its height read, not a time — the mini's frames are slow)
-        await t.js("(__g.axes({ 1: -1 }), 1)");
-        if (!(await t.js<boolean>("__g.until((s) => (s.agl ?? 0) > 40, 40_000)"))) throw new Error("pas monté à 40 m");
+        // (the launch place slopes among the bushes: the drone was found on its back there before it was ever armed — drone-7.log, roll
+        // 158°. Set down again, armed and lifted within the same second; from the fourth try, a few metres aside. Its height is read,
+        // not a time: the mini's frames are slow)
+        const essai =
+          await t.js<number>(`(async () => { const D = Math.PI / 180, image = () => new Promise((q) => requestAnimationFrame(q));
+          await __g.until((s) => !s.armingDisabled.includes("BOOTGRACE"), 12_000);
+          for (let k = 0; k < 9; k++) { __g.off();
+            if (k < 3) __bh.drone.relaunch();
+            else __bh.camera.droneSetDown({ lat: (45.9794 + 0.00012 * k * Math.cos(k)) * D, lon: (6.8908 + 0.00017 * k * Math.sin(k)) * D, heading: 187 * D });
+            for (let n = 0; n < 3; n++) { __bh.touch(); await image(); }
+            __bh.drone.arm(true);
+            if (!(await __g.until((s) => s.armed, 1200))) { __bh.drone.arm(false); await __g.wait(200); continue; }
+            __g.axes({ 1: -1 });
+            if (await __g.until((s) => !s.armed || (s.agl ?? 0) > 40, 40_000) && __bh.drone.state().armed) return k;
+            __g.axes({ 1: 0 }); __bh.drone.arm(false); await __g.wait(200); }
+          return -1; })()`);
+        await etat(t);
+        if (essai < 0) throw new Error(`pas en l'air : ${await t.js<string>("__bh.drone.state().armingDisabled.join(' ')")}`);
+        console.log(`    en l'air au ${essai + 1}ᵉ essai`);
         await t.js("(__g.axes({ 1: 0 }), __bh.drone.gimbal(-8), 1)");
         await wait(t, 3000);
         await t.js("(__g.axes({ 3: -0.7 }), 1)");
@@ -588,6 +602,8 @@ export default {
       avant: "photo-nacelle",
       nu: true,
       do: async (t) => {
+        if (!(await t.js<boolean>("(__bh.drone.state().armed && (__bh.drone.state().agl ?? 0) > 20)")))
+          throw new Error("le drone n'est pas en l'air");
         await autour(t, 50, -2, 1.4, 50);
         await t.js("(__g.axes({ 3: -0.8 }), 1)");
         await wait(t, 1600);

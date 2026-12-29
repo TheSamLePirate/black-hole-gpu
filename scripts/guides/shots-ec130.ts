@@ -36,7 +36,8 @@ const reperes = async (t: Tour) => {
     return [...S].map(([o, a]) => o + " @" + (a[0] / a[2]).toFixed(1) + "," + (a[1] / a[2]).toFixed(1) + " (" + a[2] + ")"); })()`);
   console.log(`    objets : ${l.join(" · ")}`);
 };
-const page = (t: Tour, js: string) => t.js(`(() => { const D = __bh.heliDeck, V = D.pages.vemd, G = D.pages.gtn[0]; ${js}; __bh.step(1 / 30); return 1; })()`);
+const page = (t: Tour, js: string) =>
+  t.js(`(() => { const D = __bh.heliDeck, V = D.pages.vemd, G = D.pages.gtn[0]; ${js}; __bh.step(1 / 30); return 1; })()`);
 
 export default {
   debut: async (t) => {
@@ -153,7 +154,9 @@ export default {
       name: "ecole",
       avant: "heros",
       do: async (t) => {
-        await t.js(`(() => { const D = Math.PI / 180; __bh.camera.heliSet({ lat: ${DZ.lat} * D, lon: ${DZ.lon} * D, heading: 215 * D }); return 1; })()`);
+        await t.js(
+          `(() => { const D = Math.PI / 180; __bh.camera.heliSet({ lat: ${DZ.lat} * D, lon: ${DZ.lon} * D, heading: 215 * D }); return 1; })()`,
+        );
         await t.ready();
         await jusque(t, "!N().waits && N().onGround", 30);
         console.log(`    ${await t.js(`__bh.heli.task("hover")`)}`);
@@ -213,7 +216,9 @@ export default {
       avant: "calanques",
       nu: true,
       do: async (t) => {
-        await t.js(`(() => { const s = __bh.heli.state(); __bh.heli.air({ lat: ${ENVAU.lat}, lon: ${ENVAU.lon}, h: s.h - s.agl + 9, hdg: 235, speed: 0 }); __bh.heli.switch("floats", 1); __bh.camera.keys.add("ArrowDown"); return 1; })()`);
+        await t.js(
+          `(() => { const s = __bh.heli.state(); __bh.heli.air({ lat: ${ENVAU.lat}, lon: ${ENVAU.lon}, h: s.h - s.agl + 9, hdg: 235, speed: 0 }); __bh.heli.switch("floats", 1); __bh.camera.keys.add("ArrowDown"); return 1; })()`,
+        );
         await jusque(t, `N().on === "water" || N().lost`, 40);
         await t.js(`(__bh.camera.keys.clear(), 1)`);
         await jusque(t, "N().floats === 1", 8);
@@ -237,10 +242,18 @@ export default {
       vite: true,
       do: async (t) => {
         await t.freeze(false);
-        await t.js(`(localStorage.setItem("kerr.title.flight", JSON.stringify({ aircraft: "ec130", field: "LFMI", start: "runway", hour: "morning", weather: "fair", fuel: 1 })), __bh.menu.title("plane"), 1)`);
-        await t.app.waitFor(`!!document.querySelector(".tt-root [data-mode=plane]")`, 10_000);
-        await t.js(`(document.querySelector("[data-testid=title-tab-free]")?.click(), 1)`);
-        await t.wait(2500);
+        await t.js(`(__bh.menu.title("plane"), 1)`);
+        const row = `document.querySelector("[data-testid=title-flight-aircraft]")`;
+        await t.app.waitFor(`!!${row}`, 20_000);
+        for (let k = 0; k < 6; k++) {
+          if (/EC130/.test((await t.js<string>(`${row}.textContent`)) ?? "")) break;
+          await t.js(`(${row}.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })), 1)`);
+          await t.wait(200);
+        }
+        const said = await t.js<string>(`${row}.textContent`);
+        if (!/EC130/.test(said ?? "")) throw new Error(`titre : l'appareil choisi est « ${said} »`);
+        await t.js(`(${row}.focus(), 1)`);
+        await t.wait(1500);
       },
     },
   ],
