@@ -13,7 +13,7 @@
 //  - the generation: the release's date (« 2025-10-22.0 » → 20251022); the source key: Overture's `id` (stable across releases);
 //  - no use in the registry's sense (Overture's `class` is not the BD TOPO's usage): left empty.
 import { classifyRings, VectorTile } from "@mapbox/vector-tile";
-import { PbfReader } from "pbf";
+import { TileReader } from "./tile-reader";
 import { CellSource, type CellRecord, cellOrigin, encodeCell, RecordFlag, sourceKey, toCell } from "./building-cells";
 import type { PreparedCell } from "./cell-prep";
 import { OVERTURE_Z } from "./pmtiles";
@@ -54,7 +54,7 @@ export interface OvertureOwned {
  * walls); the parts (`building_part`) by their building's id — the near scene draws those in its stead.
  */
 export function overtureOwned(bytes: ArrayBuffer | Uint8Array, x14: number, y14: number) {
-  const layers = bytes.byteLength ? new VectorTile(new PbfReader(bytes)).layers : undefined;
+  const layers = bytes.byteLength ? new VectorTile(new TileReader(bytes)).layers : undefined;
   const layer = layers?.building;
   const cells = [0, 1, 2, 3].map((k) => {
     const x = x14 * 2 + (k % 2),

@@ -294,6 +294,7 @@ function build(host: PanelHost, view: string): HTMLElement[] {
     ),
     list,
   ]);
+  shown.closes(school, () => X()?.race?.id ?? X()?.lesson?.id ?? "");
   if (view === "osd") school.classList.add("featured");
   const row = h("div", "mcp-sw");
   row.append(

@@ -72,6 +72,7 @@ Anglais et français (`.fr.md`) quand les deux existent. Ils décrivent les touc
 | [RADAR.md](RADAR.md) / [RADAR.fr.md](RADAR.fr.md) | Radar, image tactique, pistes |
 | [SCANNER.md](SCANNER.md) / [SCANNER.fr.md](SCANNER.fr.md) | Le scanner (⇧@) : l'onde, le scan tenu, ses cinq modes, son bandeau, ses réglages, TARS |
 | [HUD.md](HUD.md), [COCKPIT.md](COCKPIT.md), [HOTAS.md](HOTAS.md), [MAP.md](MAP.md) | HUD, cockpit interactif, manettes, carte 3D |
+| [PUPITRE-CPX.md](PUPITRE-CPX.md) | le pupitre Circuit Playground : l'installer, le brancher, s'en servir ; ses fichiers |
 | [TARS.md](TARS.md), [AUDIO.md](AUDIO.md), [SOUND.md](SOUND.md) | Voix, musique, TARS ; le son : l'unique mixeur, les alarmes nommées, leur coût et leurs preuves, le son spatial et la synthèse |
 | [CREW.md](CREW.md) | La console équipage (`crew/`), son API `__crew` |
 | [GAME-TOOLS.md](GAME-TOOLS.md) | Fenêtre des outils (F2), placement, date, sauvegardes, `__bh.game` |
@@ -154,7 +155,7 @@ Les plans terminés restent comme historique des décisions. Avant de reprendre 
 [PLAN-AURORES-MAGNETOSPHERES](PLAN-AURORES-MAGNETOSPHERES.md), [PLAN-CAPTEURS-CAMERA-SECONDAIRE](PLAN-CAPTEURS-CAMERA-SECONDAIRE.md)
 (rien d'implémenté), [PLAN-PLANETES-AAA](PLAN-PLANETES-AAA.md), [PLAN-AVIATION-AAA](PLAN-AVIATION-AAA.md),
 [PLAN-IMAGE-VIPER11](PLAN-IMAGE-VIPER11.md), [PLAN-SERVICES-SERVEUR-AAA](PLAN-SERVICES-SERVEUR-AAA.md) et
-[PLAN-LINUX-OBC](PLAN-LINUX-OBC.md) (l'ordinateur de bord Linux embarqué AAA, nov. 2026), [PLAN-DRONE-AAA](PLAN-DRONE-AAA.md)
+[PLAN-LINUX-OBC](PLAN-LINUX-OBC.md) (l'ordinateur de bord Linux embarqué AAA, nov. 2026), [PLAN-PUPITRE-CPX](PLAN-PUPITRE-CPX.md) (la carte Circuit Playground de Sam en petit poste de pilotage, déc. 2026), [PLAN-DRONE-AAA](PLAN-DRONE-AAA.md)
 (les vols, photos et scans d'un drone dans le SIG, avec l'atelier hors dépôt ; plan du 10 déc. 2026, branche `sig-drone`, rien
 d'implémenté). Abandonné : PLAN-ELECTRON (pas de fichier). Les autres sont terminés ou absorbés ; leur état figure en tête.
 

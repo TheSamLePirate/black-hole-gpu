@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ToldDesk } from "../src/crew/craft/host";
+import { Shown, ToldDesk } from "../src/crew/craft/host";
 import type { NetSession } from "../src/ui/netsession";
 
 // What a crew's console is told: of the craft followed only (src/crew/craft/host.ts ToldDesk) — the spacecraft's lessons were listed for
@@ -85,4 +85,27 @@ test("on foot, a console there: worked out once a sending, not once a frame", as
   await Bun.sleep(260);
   for (let i = 0; i < 600; i++) s.frame();
   expect([s.worked(), s.sent.length]).toEqual([2, 2]);
+});
+
+test("a list open under the finger: nothing comes nor goes in it; closed when an exercise begins", () => {
+  const pop = { open: true };
+  const el = () => ({ hidden: false, inert: false, closest: () => (pop.open ? pop : null) }) as unknown as HTMLElement;
+  let race = "bourget";
+  const S = new Shown();
+  const leave = S.while(() => !!race, el());
+  const other = S.while(() => !race, el());
+  S.closes(pop as never, () => race);
+  expect([leave.hidden, other.hidden]).toEqual([false, true]);
+  // (the race over, the list still open: « Leave the race » in its place, no press; what gains a use waits)
+  race = "";
+  S.sync();
+  expect([pop.open, leave.hidden, leave.inert, other.hidden]).toEqual([true, false, true, true]);
+  pop.open = false;
+  S.sync();
+  expect([leave.hidden, leave.inert, other.hidden]).toEqual([true, false, false]);
+  // (one begun: the list closed, what leaves it there at once)
+  pop.open = true;
+  race = "champ-de-mars";
+  S.sync();
+  expect([pop.open, leave.hidden, leave.inert, other.hidden]).toEqual([false, false, false, true]);
 });

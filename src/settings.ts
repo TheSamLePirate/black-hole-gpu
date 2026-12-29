@@ -714,6 +714,11 @@ export interface Settings extends DroneTuning {
   radioVoiceEn: string; // their Deepgram voice in English
   tarsBudget: number; // what his own initiatives may cost an hour [USD] (B1)
   haptics: number; // the controllers' vibrations, 0 (none) … 1
+  // the Circuit Playground panel (src/pupitre, docs/PUPITRE-CPX.md): a board the player has allowed once taken up again by itself, its
+  // lights' strength 1…100 %, following the light of the room or not
+  pupitre: boolean;
+  pupitreBright: number;
+  pupitreAutoLight: boolean;
   dynamicResolution: boolean; // lower the render scale when the GPU cannot keep the frame budget
   /** the drone on a game pad (input/dronepad.ts — PLAN-DRONE-SIM-AAA DS3): its stick mode, as a radio's; its throttle on the
    *  right trigger, on its stick, or its stick centred as a 3D drone's (released no thrust, down reversed — 21 Dec 2026, the
@@ -1193,6 +1198,9 @@ export function defaultSettings(): Settings {
     radioVoiceEn: "aura-2-orpheus-en",
     tarsBudget: 0.05,
     haptics: 0.6,
+    pupitre: false,
+    pupitreBright: 16,
+    pupitreAutoLight: true,
     droneStickMode: "2",
     droneThrottle: "centre",
     droneProps3d: true,
@@ -2819,6 +2827,9 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   radioVoiceEn: "pref",
   tarsBudget: "pref",
   haptics: "pref",
+  pupitre: "pref",
+  pupitreBright: "pref",
+  pupitreAutoLight: "pref",
   dynamicResolution: "pref",
   droneStickMode: "pref",
   droneThrottle: "pref",

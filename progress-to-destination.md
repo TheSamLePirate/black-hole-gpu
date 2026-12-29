@@ -25,17 +25,19 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 22:20 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 23:27 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
-pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320 (ses spoilers sol s'arment pour de vrai), et l'École de chaque appareil ; plan terminé (L1 à L6). Un défi, une mission ou une leçon se lance depuis n'importe quel appareil près de la Terre et finit avec lui ; à pied, l'altitude est au-dessus de la mer. Reste : iPad et téléphone à essayer.
+pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320 (ses spoilers sol s'arment pour de vrai), et l'École de chaque appareil ; plan terminé (L1 à L6). Une liste ouverte n’y bouge plus sous le doigt. Un défi, une mission ou une leçon se lance depuis n'importe quel appareil près de la Terre et finit avec lui ; à pied, l'altitude est au-dessus de la mer. Reste : iPad et téléphone à essayer.
 Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; le
 même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. la vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
+
+**Pupitre Circuit Playground (28 déc., lots 1 à 4)** — la petite carte USB de Sam porte un programme du jeu, essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode et vingt-trois événements, qui répondent aux doigts, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md), [plan](docs/PLAN-PUPITRE-CPX.md)). Éteint par défaut. Suite : l'inclinaison, les sons.
 
 **Calculs du processeur (28 déc.)** — la forêt d'Edmunds se place hors de l'image : pire image de 161 à 89 ms sur le mini ; à l'arrivée à Nice, le tracé de l'eau prend 0,7 s au lieu de 5,2, à résultat identique. En vol, la cadence ne change pas.
 
@@ -381,6 +383,25 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 23:07 UTC — Tuiles : la lecture des coordonnées ne fait plus échouer l'optimiseur de Chrome en boucle (§8)
+
+- Contribution à la destination : préparation des tuiles régulière (§8). Trouvé en vérifiant à Nice le nouveau calcul de l'eau, déjà en ligne.
+- Trouvé : sous le profileur, deux arrivées à Nice de la version en ligne ont occupé le worker des tuiles 53 et 57 s, au lieu de 7. Le temps y est dans `readSVarint` et `loadGeometry`, les bibliothèques qui lisent les tuiles, pas dans `fillRings` (0,1 et 0,3 s).
+  Chrome optimise `readSVarint` pour des entiers, l'abandonne, puis la réoptimise de la même façon : 5 807 à 6 512 abandons par arrivée normale. L'ancien calcul de l'eau en fait autant (5 680).
+- Réalisé : `src/system/tile-reader.ts` lit ces nombres en entiers ; les cinq lecteurs de tuiles du jeu l'utilisent.
+- Preuves : `tests/tile-reader.test.ts` compare au bit près avec la bibliothèque, jusqu'à 41 bits et sur deux vraies tuiles, témoin compris. Dans le jeu, une arrivée : 5 abandons au lieu de 6 512.
+  Hors du jeu, 969 tuiles autour de Nice, 9 690 masques : aucun écart entre l'ancien et le nouveau calcul de l'eau, 3 ms au pire contre 30.
+- Limites : le lien entre ces abandons et le blocage de 53 s est probable, pas prouvé. Le blocage n'a été vu que sous le profileur, jamais dans une arrivée jouée normalement (une seule mesurée avant correction, monde complet en 38 s).
+- Suite : répéter les arrivées avec et sans la correction.
+
+### 2026-12-28 22:45 UTC — Edmunds : plus d'arbres en retard en vol rapide (§8, §19)
+
+- Contribution à la destination : rien ne manque à l'image quand la préparation sort de l'image. Vérification demandée par la session qui coordonne.
+- Trouvé : depuis que les arbres sont placés hors de l'image, la zone suivante arrivait trop tard en vol rapide. À 300 m/s et 70 m du sol, l'ancienne restait dessinée jusqu'à 260 m de son centre, contre 222 m avant.
+- Réalisé : `src/off-frame-patch.ts` demande la zone suivante plus tôt, selon la vitesse et la durée des derniers placements.
+- Preuves : `tests/off-frame-patch.test.ts` vole à 60, 150, 300 et 600 m/s, avec le défaut remis comme témoin. Dans le jeu, Mac mini M1, un vol par vitesse : 205, 203 et 220 m au pire à 60, 150 et 300 m/s.
+- Limites : à 300 m/s, 2 images sur 564 dépassent encore 210 m (10 sur 500 quand l'image plaçait les arbres). Le bord de la forêt avance toujours par pas d'environ 200 m, comme avant : ce défaut est ancien et reste ouvert.
 
 ### 2026-12-28 21:45 UTC — Quatre calculs de la Terre allégés, à résultat identique (§8)
 
@@ -2999,6 +3020,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   - Vue de nuit confiée à un agent, résultat à suivre. **Coût non mesuré.**
 - Limites : ombre du relief sur le pinceau, courbure de la Terre.
 - Suite : vue de nuit et de jour, puis PH6 (les phares patrimoniaux).
+
 ### 2026-12-20 00:05 UTC — Earth Detail, deuxième réalisation montée (§19)
 
 - Douze plans de 5 s à visée mobile (toits → tour, montée du treillis, Hirtshals, Glasgow, Pomier en quatre plans jusqu’au
@@ -3132,6 +3154,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   - Bruit A/A de 4,4 % à 12 m (arbre, lampadaires) entre deux reconstructions du décor, à examiner hors de ce plan.
 - Suite : mesure `gpuTimes` sur kerr-mini, couleur du scanner, CP5 (contact, portails), CP6 (cellules rue, cadastre, LiDAR) sur
   décision de Sam.
+
 ### 2026-12-19 18:15 UTC — Plafond au-dessus d'un passage entre deux emprises IGN (§19)
 
 - Contribution : un monde au sol fidèle (§19), sur la même responsabilité que la découpe (`building-passages.ts`).
@@ -4020,6 +4043,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Preuve** : témoin `pipeline-cache` 4/4, tests SIG, télescope, trafic, `load-graph` (288 tests), `load-graph --check`, tsc, Biome,
   `check:proofs`. **Non mesuré** : la durée des à-coups retirés (jamais mesurés).
 - **Suite** : les 19 sites restants, dont ceux dont le résultat est attendu tout de suite (mipgen, BC7, bruit 3D).
+
 ### 2026-12-16 11:40 UTC — EW2 (second lot) : ce que le corps proche ne peut pas être, hors de ses noyaux — les lunes et les mondes à air deux fois plus vite sur D3D12
 
 - **Destination** : §8/§15 (compilations courtes, un PC Windows modeste) ; PLAN-REGLAGES-MACHINES E, EW2 ; suite de
@@ -7187,6 +7211,7 @@ rapport.
 - **Limites** : la carte ne couvre pas encore les états qui cachent, grisent ou réorganisent la barre (titre, rejeu, pause,
   mobile, salon, aéroport). La fuite de `check:explore` en série complète reste ouverte.
 - **Suite** : ces états, puis la carte croisée avec les touches et TARS, puis les questions de réorganisation à Sam.
+
 ### 2026-12-10 00:25 UTC — M2 : KLAX sur l'iPad — la page de Safari est la charge, deux allègements, l'e2e iPad outillé, un registre des essais
 
 - **Destination** : §19 (parcours complet sur petite machine), §8 (mémoire) ; PLAN-REGLAGES-MACHINES M2.
@@ -21844,6 +21869,7 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   l'utilisent toutes deux. Paris compte 190 cellules, Toulon-Hyères 146.
 - **Preuves :** tests unitaires des zones verts ; vérifié statiquement que les deux appellent la même fonction. Aucun vol relancé de
   ma part.
+
 ### 2026-11-17 04:05 UTC — PLAN-J8 J8-A : les virages serrés dans la zone en couloir (session des approches, 1feb2f7f)
 
 - **Constat** (`j8a-paris-strict` et `-2`, session du rendu, kerr-mini) : 140 puis 174 requêtes réseau en vol, des orthophotos z18 à
@@ -24126,3 +24152,48 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : les bilans de mission et d'instructeur ouverts avant de suivre restent sur la vue jusqu'à ce qu'on les ferme (lu dans le code). Notre
   appareil laissé en vol est perdu de vue : noté dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
 - **Suite** : l'appareil tenu par son pilote automatique (`feat/appareil-tenu`).
+
+### 2026-12-28 22:37 UTC — Le pupitre Circuit Playground, lot 1 : la carte, le protocole, cinquante pages (`feat/pupitre-cpx`)
+
+- **Contribution à la destination** (§19 expérience complète : commandes, instruments) : la petite carte ronde de Sam devient un poste de
+  pilotage ; les mêmes actions, refus et chiffres que le reste du jeu, par le chemin des touches et des outils de TARS.
+- **Fait** :
+  - programme de la carte et sa construction, deux fois le même fichier de 45 Ko ([devices/circuit-playground](devices/circuit-playground/build.sh)) ;
+  - cinq pages par appareil, dix jeux de pages, et une ligne par mode ([crafts.ts](src/pupitre/crafts.ts), [modes.ts](src/pupitre/modes.ts)) : un
+    appareil ou un mode ajouté sans la sienne ne compile pas ;
+  - carte dessinée et cliquable dans Paramètres › Commandes, sans matériel ; `__bh.pupitre` et l'outil `panel` de TARS, sans droit d'ouvrir le port ;
+  - mode d'emploi [PUPITRE-CPX](docs/PUPITRE-CPX.md), planche animée `docs/progress/pupitre-cpx/planche.html`.
+- **Défauts vus par les preuves, corrigés** : l'horizon penchait du mauvais côté ; page cachée, la carte passait du noir à l'ambre en
+  boucle ; un clic plus court qu'un battement se perdait sur la carte dessinée.
+- **Preuves** : le code de la carte compilé sur l'ordinateur et son jumeau donnent les mêmes lignes et les mêmes couleurs sur 12 000 pas ;
+  `pupitre-explore` (CPX-1 à 7), 829 états, cinq défauts injectés vus ; e2e `pupitre` avec une fausse carte.
+- **Limites** : jamais essayé sur la vraie carte (sauvegarde de son programme d'abord, puis double appui de Sam sur RESET) ; sens de
+  l'accéléromètre et seuils des pastilles à vérifier dessus ; coût par image non mesuré sur machine calme.
+- **Suite** : l'essai avec Sam, puis les visuels et les événements propres à chaque mode (lots 2 à 4), le manche par inclinaison et les sons (lot 5).
+
+### 2026-12-28 22:47 UTC — Le pupitre Circuit Playground : sur la vraie carte, et une page par mode (`feat/pupitre-cpx`, lots 2 à 4)
+
+- **Contribution à la destination** (§19 : commandes, instruments, lisibilité) : chaque mode du jeu a son affichage sur la carte, tiré des
+  figures du jeu et non d'un second calcul.
+- **Fait** :
+  - carte de Sam : contenu d'origine gardé et relu (524 288 octets), puis notre programme ; elle répond, 130 lignes reçues, aucune fausse ;
+  - pages propres aux modes ([moments.ts](src/pupitre/moments.ts)) : menaces, panier, port d'amarrage, figure, leçon, objectifs, sauvetage, course,
+    temps ralenti, chemin de l'appareil à pied, joueurs de la salle ;
+  - vingt-trois événements brefs ([events.ts](src/pupitre/events.ts)), lus entre deux relevés ; planche `planche-modes.html`.
+- **Preuves** : `pupitre-sense` sur le vrai contrôleur (neuf appareils ; ravitaillement, voltige, défi, leçon, course) et chaque ordre accepté
+  par le vrai outil ; chaque événement vu seul entre ses deux relevés ; explorateur étendu à un combat.
+- **Limites** : le combat, l'amarrage, le sauvetage et la marche ne sont éprouvés qu'avec des chiffres de démonstration ; sens de l'inclinaison
+  et pastilles à confirmer par Sam ; coût sur machine calme non mesuré.
+- **Suite** : lot 5, manche par inclinaison et sons.
+
+### 2026-12-28 23:15 UTC — Crew : une liste ouverte ne bouge plus sous le doigt (`feat/crew-tous-appareils`, §19)
+
+- **Contribution à la destination** (§19, réponse des commandes) : la console donne l'ordre touché, jamais celui d'à côté.
+- **Constat** (e2e `crew-local`, kerr-mini, `74f5adb63`) : une course de drones quittée, deux boutons disparaissaient de la liste ouverte, tout
+  remontait, et la leçon voisine de celle pressée commençait.
+- **Réalisé** : dans une liste ouverte, ce qui n'a plus d'usage reste à sa place, inerte, jusqu'à la fermeture ; une liste d'exercices se
+  ferme quand l'un d'eux commence ([src/crew/craft/host.ts](src/crew/craft/host.ts) `Shown` : drones, hélicoptères, navette). Même faute
+  trouvée et corrigée pour les contacts de la carte et du radar, triés par distance, les pannes et les ordres à la flotte
+  ([src/crew/press.ts](src/crew/press.ts) `SteadyList`) ; à l'École, « Quitter l'exercice » passe après les listes.
+- **Preuves** : `tests/crew-told.test.ts`, `tests/crew-press.test.ts` ; `crew-local` mesure la place de la leçon avant et après.
+- **Limites** : une panne ou un pilote qui arrive allonge encore la liste par la fin ; si elle a la place, ses lignes montent d'autant.

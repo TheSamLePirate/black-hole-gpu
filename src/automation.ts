@@ -167,6 +167,8 @@ export interface BhContext {
   localProfile: () => LocalProfileAction | null;
   /** SOHO's visit (soho/api.ts): the same as TARS's `soho` and the page's */
   soho: import("./soho/api").SohoApi;
+  /** the Circuit Playground panel (src/pupitre): the same as TARS's `panel` */
+  pupitre: import("./pupitre/page").PupitreApi;
   /** PLAN-PHARES-AAA — the lighthouses (world/lighthouses/api.ts): the same as TARS's `lighthouses` and the card */
   lighthouses: import("./world/lighthouses/api").LighthouseApi;
   /** PLAN-SCANNER-AAA — the scanner's verbs (main.ts scannerApi): the same as ⇧@, its wheel and TARS */
@@ -1058,6 +1060,9 @@ export function installBh(c: BhContext) {
       /** PLAN-PHARES-AAA — the lighthouses: `state()`, `near(n)`, `info(id)`, `find(query, n)`, `look(id, { dist, bearing, up })`
        *  (docs/BH-API.md) */
       lighthouses: c.lighthouses,
+      /** the Circuit Playground panel (docs/PUPITRE-CPX.md): `status()`, `pages()`, `page(id | null)`, `test()`. Its port is opened by the
+       *  player's click alone, in Settings › Controls */
+      pupitre: c.pupitre,
       /** which GPU the game draws on, and the help for a Windows laptop on its integrated one (gpu-choice.ts, ui/gpu-tip.ts):
        *  `state()` the verdict ({ kind: "integrated" | "fixed" | "ok", label, … }, null before the adapter), `dismiss()` the
        *  title's card put away (the title's « Don't show again »), `reset()` all forgotten, `simulate(adapter, userAgent?)` a lever

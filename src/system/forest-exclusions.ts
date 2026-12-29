@@ -7,7 +7,7 @@
 // footprint the cell's tile holds (its buffer's neighbours too). The scene's budgets (its surfaces kept nearest first) do not apply: a
 // cell keeps all of its own. Pure: the cells' workers give the tiles' bytes.
 import { classifyRings, VectorTile } from "@mapbox/vector-tile";
-import { PbfReader } from "pbf";
+import { TileReader } from "./tile-reader";
 import { toCell } from "./building-cells";
 import type { Vec3 } from "../physics";
 import type { Primitive } from "./scenery-data";
@@ -24,7 +24,7 @@ const SQUARE = 64;
 export function omtSurfaces(bytes: ArrayBuffer | Uint8Array, x14: number, y14: number, origin: { lat: number; lon: number }): Primitive[] {
   const out: Primitive[] = [];
   if (!bytes.byteLength) return out;
-  const layers = new VectorTile(new PbfReader(bytes)).layers;
+  const layers = new VectorTile(new TileReader(bytes)).layers;
   const n = 2 ** 14;
   for (const name of ["water", "waterway", "transportation", "aeroway"]) {
     const l = layers[name];

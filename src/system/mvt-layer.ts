@@ -1,10 +1,10 @@
 // Vector tiles include large name and tag dictionaries unrelated to the
 // infrastructure we draw. Read only the requested layer with Mapbox's usual decoder.
 import { VectorTileLayer } from "@mapbox/vector-tile";
-import { PbfReader } from "pbf";
+import { TileReader } from "./tile-reader";
 
 export function mvtLayer(bytes: Uint8Array | ArrayBuffer, name: string): VectorTileLayer | undefined {
-  const p = new PbfReader(bytes);
+  const p = new TileReader(bytes);
   let result: VectorTileLayer | undefined;
   while (p.pos < p.length) {
     const tag = p.readVarint();

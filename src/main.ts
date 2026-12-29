@@ -268,7 +268,7 @@ import { airOfModel } from "./system/refraction-layered";
 import { MISSIONS } from "./game/missions";
 import { KeyHints } from "./ui/keyhints";
 import { TaxiGuide } from "./ui/taxiguide";
-import { MenuPad } from "./ui/padnav";
+import { menuKey, MenuPad } from "./ui/padnav";
 import { spaceWheel } from "./ui/spacewheel";
 import { SPACE_LESSONS, type SpaceLessonId, type SpaceStart } from "./game/spacecourse";
 import { SPACE_CHALLENGES, type SpaceChallengeId } from "./game/spacechallenges";
@@ -419,6 +419,7 @@ import type { Vec3 } from "./physics";
 import { SoundEngine, sound } from "./audio/engine";
 import { filmMixOf, renderCalls } from "./audio/film-sound";
 import { alarms } from "./audio/alarmdesk";
+import { makePupitre, pupitreApi } from "./pupitre/page";
 import { prefixOf } from "./a320/sound/alarms";
 import { ecamPress } from "./controller/jsys-acts";
 import { AlarmStrip } from "./ui/alarmstrip";
@@ -4806,6 +4807,7 @@ async function main() {
     // (a GIS track played — PLAN-DRONE-AAA D2 —: stopped, the camera left where it stands)
     droneStop();
     // (the on-board computer's programs: their commands refused until the pilot turns to it again — obc/authority.ts)
+    pupitre.pilotTakes();
     if (obc.pilotTakes()) let_.push(t("the on-board computer's commands"));
     if (let_.length) panel.toast(tf("You have the controls — {0} off", let_.join(", ")));
   };
@@ -4820,6 +4822,34 @@ async function main() {
   });
   // the player's settings (ui/settings/player.ts, PLAN-TITRE-AAA E9): the screen of the settings a player changes —
   // the panel's drawer, every control, is the Lab now (⇧M, its LAB ›, the search)
+  // the Circuit Playground panel (src/pupitre, docs/PLAN-PUPITRE-CPX.md): nothing of it runs without a board, the settings' or the real one
+  const pupitre = makePupitre({
+    camera,
+    settings,
+    telemetry: () => obc.telemetry(),
+    page: () => ({
+      title: titleScreen.isOpen,
+      // (its own screen open: what it shows is the game under it)
+      menu: !pupitre.drawn && (playerSettings.isOpen || controlsScreen.isOpen || padsScreen.isOpen),
+      paused: !pupitre.drawn && (!!pauseMenu?.isOpen || session.paused),
+      photo: !!photoMode?.isOpen,
+      inRoom: !!netPanel.net?.room,
+      players: netPanel.net?.room?.members.length ?? 0,
+    }),
+    key: (a, arg) => keyActions[a]?.(new KeyboardEvent("keydown"), arg),
+    cockpit: (id) => cockpitAct(cockpitDeps, id),
+    menu: menuKey,
+    tools: () => tarsTools,
+    closed: () =>
+      renderer.offlineActive
+        ? t("An offline render is running: stop it first")
+        : pupitre.drawn
+          ? t("The game is paused: close the settings to fly")
+          : null,
+    toast: (s) => panel.toast(s),
+    setBright: (v) => panel.setValue("pupitreBright", v),
+  });
+  if (settings.pupitre) void pupitre.resume();
   // Settings › Offline (I8b): the storage, the automatic cache, the zones — the position now its adding's default
   const offlineTab = new OfflineTab({
     pwa: () => (pwa.registration ? pwa : null),
@@ -4853,6 +4883,7 @@ async function main() {
     connectController: HidPads.supported ? () => connectController() : undefined,
     // (DS6: the drone's profiles and Betaflight's diff — its handle, made later in this module)
     drone: () => droneHandle ?? null,
+    pupitre,
     // (in a room the common clock does not stop: nothing held — the session's own rule, game/session.ts)
     hold: (on) => {
       session.holdPause("settings", on);
@@ -11379,6 +11410,7 @@ async function main() {
     loads: loadsAction,
     scanner: scannerApi,
     lighthouses: lighthouseApi,
+    pupitre: pupitreApi(pupitre),
     soho: sohoTour,
     loadsDebug: {
       cards: () => debugCards(loadsDebugSources()),
@@ -12484,6 +12516,7 @@ async function main() {
     localProfile: () => localProfile,
     scanner: scannerApi,
     lighthouses: lighthouseApi,
+    pupitre: pupitreApi(pupitre),
     soho: sohoTour,
     mission,
     cockpitScreens,
