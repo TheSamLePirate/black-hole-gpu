@@ -5,6 +5,7 @@
 //
 //   bun scripts/media/soho-film-cut.ts --out <dir> [--sdr | --hdr] [--draft] [--sound] <chapter dir>…     (a shot is taken in the first folder that has it)
 //   --short: the version of three minutes and a half (soho-film-short.ts), its names « soho-court-… ».
+//   --cards: the titles' pictures alone; --cards-made: those in OUT/cards taken as they are (the Mac mini has no ImageMagick).
 //   --draft: 720p, fast; the shots not filmed yet left out, said. --sound: the sound alone.
 import { existsSync, mkdirSync } from "node:fs";
 import { cpus } from "node:os";
@@ -77,6 +78,7 @@ const cut = EDIT.flatMap(({ name, chapter, first, shot, of, from }) => {
 });
 await Promise.all(
   srcs.map(async (s) => {
+    if (flag("--cards")) return;
     const heads = new Set(s.shots.flatMap((x) => Array.from({ length: HEAD }, (_, k) => x.frames[0]! - 1 + k)));
     // (odd.json: a frame seen at the review, too little unlike to be told — from 0)
     const seen = existsSync(join(s.dir, "odd.json")) ? ((await Bun.file(join(s.dir, "odd.json")).json()) as number[]) : [];
@@ -164,13 +166,14 @@ const overs = (i: number, kind: string): Over[] => {
   return out;
 };
 async function cards(kind: "sdr" | "hdr") {
+  if (flag("--cards-made")) return;
   const g = kind === "hdr" ? 150 : 255;
   const f = (x: string) => join(OUT, "cards", `${kind}-${x}.png`);
   const jobs: (() => Promise<void>)[] = [
     () =>
       drawn(f("film"), [
-        ...text("Avenir-Light", 190, 74, white(g), "Center", "+37-40", "SOHO"),
-        ...text("Avenir-Next-Regular", 34, 9, white(g, 0.86), "Center", "+0+92", "Trente et un ans face au Soleil"),
+        ...text("Avenir-Light", 190, 74, white(g), "Center", "+0+262", "SOHO"),
+        ...text("Avenir-Next-Regular", 34, 9, white(g, 0.86), "Center", "+0+392", "Trente et un ans face au Soleil"),
       ]),
     ...FILM.filter((c) => c.title && cut.some((x) => x.chapter.id === c.id)).map((c) => () => {
       const [n, t] = c.title!.split(" — ") as [string, string];
@@ -435,6 +438,10 @@ const placed: Placed[] = cut.map((c, i) => ({
 }));
 const total = sec(TOTAL_F);
 console.log(`${cut.length} shots, ${Math.floor(total / 60)} min ${(total % 60).toFixed(0)} s`);
+if (flag("--cards")) {
+  for (const kind of ["sdr", "hdr"] as const) await cards(kind);
+  process.exit(0);
+}
 const SOUND = await filmSound({
   shots: placed,
   score: BRIEF ? SHORT_SCORE : SCORE,
