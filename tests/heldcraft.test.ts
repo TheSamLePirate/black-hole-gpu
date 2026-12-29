@@ -1,0 +1,126 @@
+import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { fleet } from "../src/fleet";
+import { advanceFrameClock } from "../src/frameclock";
+import { CRAFT_SETTINGS, HeldCraft, PAGE_FIELDS } from "../src/game/heldcraft";
+import { setGroundRelief, toBodyFixed } from "../src/system/our-surface";
+import { M_METRES } from "../src/units";
+import type { VesselId } from "../src/vessels";
+import { resetFlights, type Run } from "./helpers/flight";
+import { teardownWorld, WORLDS } from "./verify/flight-world";
+
+// Our craft held by its autopilot while another player is followed (docs/PLAN-RESEAU-APPAREILS.md §5, HELD-2): the flight given to the second
+// controller and given back is the flight never given — the same model, the same autopilots, the same orders —, and nothing of the one followed
+// comes into ours. The page's controller shows him meanwhile, as in a room: his puppet, his kind, his fuel.
+
+setDefaultTimeout(120_000);
+// (the craft another file left parked, not taken for ours in the first of the two flights compared)
+beforeEach(() => resetFlights());
+afterEach(() => {
+  setGroundRelief("earth", null);
+  resetFlights();
+});
+
+const world = (id: string): Run => {
+  const run = WORLDS.find((w) => w.id === id)!.setup();
+  // (a helicopter is shown over a known ground only)
+  setGroundRelief("earth", () => 700);
+  return run;
+};
+/** a frame of the page: ours held flown first, then the page's controller (sim.ts step) */
+const frame = (run: Run, H: HeldCraft | null) => {
+  const c = run.c;
+  advanceFrameClock(1000 / 30);
+  if (H?.c) {
+    H.step(1 / 30, c.time);
+    c.puppetStep(1 / 30);
+  } else c.update(1 / 30, c.time);
+  if (Number.isFinite(c.shipTime)) c.time = c.shipTime;
+};
+/** as ui/netsession.ts puppetFrame: his kind, his place, his fuel */
+const follow = (run: Run, H: HeldCraft, his: VesselId) => {
+  const c = run.c;
+  const P = c.activePoseNow()!;
+  expect(H.begin()).toBe(true);
+  c.s.vessel = his;
+  c.onJetStart = () => {};
+  c.puppet = () => {
+    const now = H.run((h) => h.activePoseNow());
+    const Q = now ?? P;
+    return { X: [Q.X[0] + 5000 / M_METRES, Q.X[1], Q.X[2]], vel: Q.V, fwd: Q.ax[2], up: Q.ax[1] };
+  };
+  c.followsOther = true;
+  c.puppetStep(1 / 30);
+  fleet.fuel[his] = 1234;
+  c.pilot.throttle = 0.123;
+};
+const at = (run: Run) => {
+  const P = run.c.activePoseNow()!;
+  return toBodyFixed("earth", P.X, P.t).map((x) => x * M_METRES);
+};
+const apart = (a: number[], b: number[]) => Math.hypot(...a.map((x, k) => x - b[k]!));
+
+for (const [id, his] of [
+  ["air-B", "a320"],
+  ["air-B", "f35"],
+  ["air-A320", "h145"],
+  ["air-A320", "a320"],
+] as [string, VesselId][])
+  test(`${id}, a ${his} followed ten seconds: ours where it would have come to, its fuel, its lever, its holds its own`, () => {
+    const fly = (held: boolean) => {
+      const run = world(id);
+      try {
+        const kind = fleet.active;
+        for (let i = 0; i < 60; i++) frame(run, null);
+        run.c.apSet({ ap: true, athr: true });
+        for (let i = 0; i < 60; i++) frame(run, null);
+        const H = new HeldCraft({ camera: () => run.c, lost: (why) => expect(why).toBe(""), say: () => {}, key: () => "⇧K" });
+        const settings = run.c.s;
+        if (held) follow(run, H, his);
+        for (let i = 0; i < 300; i++) frame(run, H);
+        if (held) {
+          expect(fleet.active).toBe(his);
+          expect(H.end()).toBe(true);
+        }
+        // (the page's settings object, everyone's: still the same one, our craft's again)
+        expect(run.c.s).toBe(settings);
+        expect(fleet.active).toBe(kind);
+        expect(settings.vessel).toBe(kind);
+        const free = Object.keys(fleet.free);
+        const back = at(run);
+        for (let i = 0; i < 60; i++) frame(run, null);
+        return {
+          back,
+          free,
+          after: at(run),
+          fuel: fleet.fuel[kind],
+          throttle: run.c.pilot.throttle,
+          jet: { ...run.c.jetModes },
+          ap: run.c.a320Fmgc?.ap,
+        };
+      } finally {
+        teardownWorld(run);
+      }
+    };
+    const [never, given] = [fly(false), fly(true)];
+    expect(apart(never.back, given.back)).toBeLessThan(0.01);
+    expect(apart(never.after, given.after)).toBeLessThan(0.01);
+    // (no copy of the one followed among ours)
+    expect(given.free).toEqual(never.free);
+    expect(given.fuel).toBeCloseTo(never.fuel ?? 0, 3);
+    expect(given.throttle).toBeCloseTo(never.throttle, 4);
+    expect(given.jet).toEqual(never.jet);
+    expect(given.ap).toEqual(never.ap);
+  });
+
+test("what stays with the page's controller exists on it: a field renamed is not silently taken for the flight's", () => {
+  const run = world("air-B");
+  try {
+    const own = new Set(Object.keys(run.c));
+    // (set by the page alone: main.ts)
+    const pages = new Set(["trafficRigVisible", "radioRead"]);
+    expect([...PAGE_FIELDS].filter((k) => !own.has(k) && !pages.has(k))).toEqual([]);
+    expect(CRAFT_SETTINGS.filter((k) => !(k in run.c.s))).toEqual([]);
+  } finally {
+    teardownWorld(run);
+  }
+});

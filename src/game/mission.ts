@@ -6,6 +6,7 @@
 // its debrief. Pure: the world's state each frame in (controller/mission.ts reads it), the actions out. JSON: a link,
 // a file, the editor, TARS.
 
+import { tf } from "../i18n";
 import type { CarrierId } from "./carrier";
 import ROUTES from "./war-routes.json";
 
@@ -297,7 +298,7 @@ export function missionStep(R: MissionRun, W: MissionWorld, dt: number): Out[] {
     out.push({ fail: why });
   };
   if (W.own.lost) {
-    fail("the aircraft lost");
+    fail(tf("the aircraft lost"));
     return out;
   }
   // the objectives

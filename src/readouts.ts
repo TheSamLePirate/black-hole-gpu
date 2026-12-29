@@ -1,3 +1,4 @@
+import { num, tf } from "./i18n";
 import type { CameraFrame } from "./camera";
 import { horizon, isco, photonOrbits } from "./physics";
 
@@ -33,8 +34,8 @@ function fmtTime(sec: number): string {
   if (sec < 120) return fmt(sec, "s");
   if (sec < 7200) return fmt(sec / 60, "min");
   if (sec < 172800) return fmt(sec / 3600, "h");
-  if (sec < 3.15e7 * 2) return fmt(sec / 86400, "days");
-  return fmt(sec / 3.156e7, "yr");
+  if (sec < 3.15e7 * 2) return fmt(sec / 86400, tf("days"));
+  return fmt(sec / 3.156e7, tf("yr"));
 }
 
 function fmtLength(m: number): string {
@@ -77,10 +78,10 @@ export function physicalReadouts(spin: number, massSolar: number, cam: CameraFra
     { label: "inner horizon r₋", value: `${rm.toFixed(3)} M` },
     { label: "ergosphere (equator)", value: "2.000 M" },
     { label: "photon orbits (pro / retro)", value: `${po.pro.toFixed(3)} / ${po.retro.toFixed(3)} M` },
-    { label: "ISCO", value: `${rI.toFixed(3)} M · period ${fmtTime(tIsco)}` },
+    { label: "ISCO", value: `${rI.toFixed(3)} M · ${tf("period {0}", fmtTime(tIsco))}` },
     { label: "radiative efficiency η", value: `${(eta * 100).toFixed(1)} %`, hint: "1 − E_isco (Novikov–Thorne)" },
     { label: "horizon angular velocity Ω_H", value: `${fmt(omegaH / tg / (2 * Math.PI), "Hz")}` },
-    { label: "irreducible mass", value: `${Mirr.toFixed(4)} M`, hint: `extractable rotational energy ${((1 - Mirr) * 100).toFixed(1)} %` },
+    { label: "irreducible mass", value: `${Mirr.toFixed(4)} M`, hint: tf("extractable rotational energy {0} %", num((1 - Mirr) * 100, 1)) },
     { label: "Hawking temperature", value: fmt(TH, "K") },
     { label: "Bekenstein–Hawking entropy", value: `${fmt(S / KB)} k_B` },
     { label: "evaporation time (a=0 est.)", value: fmtTime(evap) },

@@ -4,6 +4,7 @@
 // and what it shows: its windows, its lamps, the FMA's columns. One place for the crew console's order (ui/crew-exec.ts ap.fcu) and TARS's
 // tool (ai/game-tools.ts jet_autopilot fcu*). Never the throttle levers.
 
+import { tf } from "../i18n";
 import { fleet } from "../fleet";
 import type { CameraController } from "../controls";
 import { Fmgc } from "../a320/fmgc/fmgc";
@@ -76,7 +77,7 @@ export function fcuWindow(c: CameraController, knob: string, v: number): number 
 
 /** An FCU ask done on the A320's FMGC. What it did, or why not (`ok: false`). */
 export function fcuAct(c: CameraController, a: FcuAsk): string | { ok: false; note: string } {
-  if (fleet.active !== "a320") return { ok: false, note: "The FCU: the A320's" };
+  if (fleet.active !== "a320") return { ok: false, note: tf("The FCU: the A320's") };
   const F = (c.a320Fmgc ??= new Fmgc());
   const i = c.a320FmgcIn ?? undefined;
   if (a.button) {
@@ -119,7 +120,7 @@ export function fcuAct(c: CameraController, a: FcuAsk): string | { ok: false; no
     }
     // (an AP refused — on the ground before the take-off's RWY, under 100 ft after the lift-off —: said so)
     if ((B === "ap1" || B === "ap2") && JSON.stringify(fcuState(c)) === before)
-      return { ok: false, note: `${B.toUpperCase()}: not now (5 s and 100 ft after the lift-off)` };
+      return { ok: false, note: tf("{0}: not now (5 s and 100 ft after the lift-off)", B.toUpperCase()) };
     const s = fcuState(c)!;
     const lamp: Record<FcuButton, () => string> = {
       ap1: () => `AP1 ${s.ap1 ? "on" : "off"}`,
@@ -137,7 +138,7 @@ export function fcuAct(c: CameraController, a: FcuAsk): string | { ok: false; no
     return lamp[B]();
   }
   const K = a.knob;
-  if (!K) return { ok: false, note: "FCU: a knob or a button" };
+  if (!K) return { ok: false, note: tf("FCU: a knob or a button") };
   const op = a.op ?? (a.value !== undefined ? "set" : a.n !== undefined ? "turn" : "pull");
   const U = K.toUpperCase();
   if (op === "turn" || op === "set") {
@@ -149,7 +150,7 @@ export function fcuAct(c: CameraController, a: FcuAsk): string | { ok: false; no
       else F.vsTurn(n);
     } else {
       const v = Number(a.value);
-      if (!Number.isFinite(v)) return { ok: false, note: `FCU ${U}: a value` };
+      if (!Number.isFinite(v)) return { ok: false, note: tf("FCU {0}: a value", U) };
       // (set: the window to it, as so many notches would — the knob's own clamps and steps)
       if (K === "spd") {
         if (F.machMode) F.spdTurn(Math.round((clamp(v, 0.1, 0.99) - F.mach) / 0.01));
@@ -179,7 +180,7 @@ export function fcuAct(c: CameraController, a: FcuAsk): string | { ok: false; no
   if (op === "push") {
     if (K === "spd") F.spdPush();
     else if (K === "hdg") {
-      if (!c.nav.route.wps.length || c.nav.route.wps.length < 2) return { ok: false, note: "HDG push (NAV): no flight plan" };
+      if (!c.nav.route.wps.length || c.nav.route.wps.length < 2) return { ok: false, note: tf("HDG push (NAV): no flight plan") };
       F.hdgPush();
     } else if (K === "alt") F.altPush(i);
     else F.vsPush(i);

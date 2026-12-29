@@ -1,6 +1,8 @@
 // By plane's lists and the airports offered, each where it is flown (docs/PLAN-AVANT-JEU-AAA.md): the pictures the game made there
 // (scripts/title-keyart.ts, scripts/build-title-keyart.py; on GitHub Pages, from the game's server: ui/title/far.ts). An entry without a picture of its own takes the way to play's.
 
+import ec130 from "../../../assets/title/plane-ec130.webp";
+import h145 from "../../../assets/title/plane-h145.webp";
 import atAjaccio from "../../../assets/far/far-at-ajaccio.webp";
 import atAlps from "../../../assets/far/far-at-alps.webp";
 import atCarrier from "../../../assets/far/far-at-carrier.webp";
@@ -100,5 +102,8 @@ const PLANE_ART: Record<string, string> = {
   "challenge:vertical": atEdwardsRunway,
 };
 
-/** An entry's picture: its own, a figure's or a lesson of aerobatics' the open sky, null: none (the way to play's). */
-export const planeArt = (id: string): string | null => PLANE_ART[id] ?? (/^(figure|lesson|challenge):/.test(id) ? atSky : null);
+/** An entry's picture: its own, a figure's or a lesson of aerobatics' the open sky, a helicopter's
+ *  the helicopter; null: none (the way to play's). */
+export const planeArt = (id: string): string | null =>
+  PLANE_ART[id] ??
+  (id.startsWith("heli:") ? (/school|lesson/.test(id) ? ec130 : h145) : /^(figure|lesson|challenge):/.test(id) ? atSky : null);

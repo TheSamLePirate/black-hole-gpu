@@ -147,7 +147,8 @@ export default {
   "Grass on foot": "Herbe à pied",
   "The living ground on foot on Earth: every blade made on the GPU each frame where WorldCover says something grows — meadows with flowers and seed heads, crops in rows with their ears, reeds in wetlands, tufts on scrub and bare ground, a forest floor, moss — coloured by the satellite's image, bare on roads, buildings, water and runways. The weather's wind travels over it, the astronaut pushes it aside and leaves footprints that rise again; lit like the suit, with the trees', the vessel's and the astronaut's shadows. Needs the terrain and the world scenery; nothing runs in flight.":
     "Le sol vivant à pied sur Terre : chaque brin créé sur le GPU à chaque image là où WorldCover dit que quelque chose pousse — prairies fleuries avec leurs épillets, cultures en rangs avec leurs épis, roseaux des zones humides, touffes sur la garrigue et les sols nus, sous-bois, mousse —, teinté par l’image satellite, nu sur les routes, les bâtiments, l’eau et les pistes. Le vent de la météo le parcourt, l’astronaute l’écarte et y laisse des traces de pas qui se relèvent ; éclairé comme la combinaison, avec les ombres des arbres, du vaisseau et de l’astronaute. Demande le relief et le décor mondial ; rien ne tourne en vol.",
-  "Disembark / board a landed craft (on foot: approach its access)": "Sortir / entrer dans un vaisseau posé (à pied : approcher son accès)",
+  "Disembark / board a landed craft (on foot: approach its access); looking at another player's: take yours back":
+    "Sortir / entrer dans un vaisseau posé (à pied : approcher son accès) ; en suivant un autre joueur : reprendre le vôtre",
   "On foot": "À pied",
   "W A S D · Shift": "W A S D · Maj",
   "Walk relative to the camera · run (remappable free-camera movement keys)":
@@ -1704,11 +1705,11 @@ export default {
   "Landing gear: down · up (8 s; locked down on the ground; an alarm if it is up low and slow)":
     "Train d'atterrissage : sorti · rentré (8 s ; verrouillé sorti au sol ; une alarme s'il est rentré bas et lent)",
   "Entry & landing: from orbit the deorbit burn for a site (the flight computer's LAND tab chooses it), the guided entry, the glide and the landing":
-    "Rentrée et atterrissage : depuis l'orbite, la poussée de désorbitation vers un site (choisi dans l'onglet LAND de l'ordinateur de vol), la rentrée guidée, le plané et l'atterrissage",
+    "Rentrée et atterrissage : depuis l'orbite, la poussée de désorbitation vers un site (choisi dans l'onglet ATTERRIR de l'ordinateur de vol), la rentrée guidée, le plané et l'atterrissage",
   "The future path in the view": "La trajectoire future dans la vue",
   "HUD density: full · minimal · clean view": "Densité du HUD : complète · minimale · vue dégagée",
   "The flight computer's MISSION tab, over the map: a destination, a transfer, a rendezvous, through the wormhole — PLAN, then EXECUTE":
-    "L'onglet MISSION de l'ordinateur de vol, sur la carte : une destination, un transfert, un rendez-vous, à travers le trou de ver — PLAN, puis EXECUTE",
+    "L'onglet MISSION de l'ordinateur de vol, sur la carte : une destination, un transfert, un rendez-vous, à travers le trou de ver — PLANIFIER, puis EXÉCUTER",
   "⌫ Backspace": "⌫ Retour arrière",
   "Releases the controls: stops the mission, the hold and the autopilot":
     "Relâche les commandes : arrête la mission, le maintien et le pilote auto",

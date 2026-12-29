@@ -2538,7 +2538,7 @@ export class Map3D {
       const Bp = solarState(E.body, tView).pos;
       const at = (x: V3): V3 => FA([Bp[0] + x[0], Bp[1] + x[1], Bp[2] + x[2]], tView);
       if (E.path && E.path.length > 1) line(E.path.map(at), "255, 154, 74", 0.95, 2.2, [7, 4]);
-      if (E.site) tag(at(E.site.X), `◎ ${E.site.name}`, "255, 210, 122", true, 4);
+      if (E.site) tag(at(E.site.X), `◎ ${t(E.site.name)}`, "255, 210, 122", true, 4);
     }
     // (an apsis a few pixels from its body's centre — an orbit too small on the screen: its label unread)
     const apart = (body: string, X: V3, t: number) => {

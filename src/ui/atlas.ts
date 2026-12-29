@@ -75,6 +75,8 @@ export interface AtlasGis {
   deepZoom(body?: MapBody): number;
   /** its vector features drawn over the map for `body` */
   draw(ctx: CanvasRenderingContext2D, to: ToScreen, W: number, H: number, worldPx: number, body?: MapBody): void;
+  /** the shipped 3D objects' points (monuments, cranes): over the map when asked for */
+  objects?: { on: boolean; any(body?: MapBody): boolean };
   /** the feature nearest a click on `body`, within `tolM` [m]: selected, its place for the card; null: none */
   pick(lat: number, lon: number, tolM: number, body?: MapBody): AtlasPlace | null;
   /** told when the project changes (the map redrawn) */
@@ -242,6 +244,21 @@ export class AtlasPage {
         "atlas-lighthouses",
       );
       b.classList.toggle("on", LH.on);
+    }
+    const O = this.d.gis?.objects;
+    if (O?.any()) {
+      const b = tool(
+        t("3D objects"),
+        t("The monuments and the tower cranes of the world, set in 3D at their real place"),
+        () => {
+          O.on = !O.on;
+          b.classList.toggle("on", O.on);
+          this.map.deepZoom = this.d.gis!.deepZoom(this.body);
+          this.map.request();
+        },
+        "atlas-objects",
+      );
+      b.classList.toggle("on", O.on);
     }
     const mapBox = h("div", { class: "at-map" }, this.map.canvas, tools, this.cursor, this.attrib, this.status);
     const root = h("div", { class: "at" }, side, mapBox);

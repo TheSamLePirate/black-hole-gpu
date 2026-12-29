@@ -4,7 +4,7 @@
 
 import type { Burn, FcContext, OpResult } from "../../fc/ops";
 import * as kep from "../../fc/kepler";
-import { t, tf } from "../../i18n";
+import { t, tf, dayU, auU } from "../../i18n";
 import { AU_M, C_MPS } from "../../units";
 
 /** A distance: m, km (one decimal under 1 000 km), AU from a million km. */
@@ -12,7 +12,7 @@ export const km = (m: number) =>
   !Number.isFinite(m)
     ? "∞"
     : Math.abs(m) >= 1e9
-      ? `${(m / AU_M).toFixed(3)} AU`
+      ? `${(m / AU_M).toFixed(3)} ${auU()}`
       : Math.abs(m) >= 1e6
         ? `${(m / 1e3).toFixed(0)} km`
         : Math.abs(m) >= 1e4
@@ -33,7 +33,7 @@ export const dur = (s: number) => {
     return `${sg}${Math.floor(a / 3600)} h ${Math.round((a % 3600) / 60)
       .toString()
       .padStart(2, "0")} min`;
-  return `${sg}${(a / 86400).toFixed(a < 864000 ? 1 : 0)} d`;
+  return `${sg}${(a / 86400).toFixed(a < 864000 ? 1 : 0)} ${dayU()}`;
 };
 
 /** A speed: m/s, km/s, fractions of c. */

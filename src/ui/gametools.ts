@@ -2,6 +2,7 @@
 // the target and the spheres of influence, time, saved games, the audit and the journal — over the
 // same tools as the console's __bh.game (src/game/tools.ts).
 
+import { numLocale, dayU, auU } from "../i18n";
 import type { GameTools } from "../game/tools";
 import { fmtDate } from "../game/tools";
 import { defaultAltKm, universeOf } from "../game/place";
@@ -82,9 +83,9 @@ const fmtKm = (km: number) =>
   !Number.isFinite(km)
     ? "∞"
     : Math.abs(km) >= 1e7
-      ? `${(km / 1.495978707e8).toFixed(3)} AU`
+      ? `${(km / 1.495978707e8).toFixed(3)} ${auU()}`
       : Math.abs(km) >= 1e4
-        ? `${Math.round(km).toLocaleString("en")} km`
+        ? `${Math.round(km).toLocaleString(numLocale())} km`
         : `${km.toFixed(1)} km`;
 const fmtMs = (v: number) => (!Number.isFinite(v) ? "—" : Math.abs(v) >= 1e4 ? `${(v / 1e3).toFixed(2)} km/s` : `${v.toFixed(1)} m/s`);
 export const fmtS = (s: number) => {
@@ -94,7 +95,7 @@ export const fmtS = (s: number) => {
   if (a < 120) return `${sign}${a.toFixed(0)} s`;
   if (a < 7200) return `${sign}${Math.floor(a / 60)} min ${Math.round(a % 60)} s`;
   if (a < 2 * 86400) return `${sign}${Math.floor(a / 3600)} h ${Math.round((a % 3600) / 60)} min`;
-  if (a < 800 * 86400) return `${sign}${(a / 86400).toFixed(1)} d`;
+  if (a < 800 * 86400) return `${sign}${(a / 86400).toFixed(1)} ${dayU()}`;
   return `${sign}${(a / (365.25 * 86400)).toFixed(2)} y`;
 };
 

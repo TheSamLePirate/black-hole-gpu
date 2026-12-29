@@ -2296,6 +2296,7 @@ body.has-topbar:not(.topbar-hidden) #panel.sp.collapsed { display: none; }
 #topbar #btn-camera > span { display: inline; }
 #topbar #btn-camera .cam-mode { font: 700 11.5px var(--hud-font, system-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
 #topbar #btn-camera .cam-target { display: inline-flex; align-items: center; gap: 6px; }
+#topbar #btn-camera .cam-target[hidden] { display: none; }
 #topbar #btn-camera .cam-target::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--body, #ccc); opacity: 0.5; }
 #topbar #btn-camera.locked .cam-target::before { opacity: 1; box-shadow: 0 0 6px var(--body, #ccc); }
 

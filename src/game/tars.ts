@@ -8,8 +8,28 @@
 // a "probably" — never on a danger (fuel nearly gone, the ground coming: said as it is whatever the setting).
 // Humour higher: a dry quip now and then, a joke when asked; at 0, none.
 
-import { t, tf } from "../i18n";
+import { num, numLocale, t, tf } from "../i18n";
 import { compassPoint, fmtLatLon } from "./geo";
+
+/** How fast an aircraft drinks, from its tanks' own weight: read over half a minute, forgotten when it is refuelled or another is flown. */
+export class FuelRate {
+  private from: { t: number; kg: number; id: string } | null = null;
+  private rate: number | null = null;
+  /** the weight now [kg] at a time [s]; how many minutes it lasts at the present rate (null: not known yet, or nothing drunk) */
+  minutes(id: string, kg: number, t: number): number | null {
+    const F = this.from;
+    if (!F || F.id !== id || t < F.t || kg > F.kg + 0.5) {
+      this.from = { t, kg, id };
+      this.rate = null;
+      return null;
+    }
+    if (t - F.t >= 30) {
+      this.rate = (F.kg - kg) / (t - F.t);
+      this.from = { t, kg, id };
+    } else if (this.rate === null && t - F.t >= 5) return F.kg - kg > 0 ? kg / ((F.kg - kg) / (t - F.t)) / 60 : null;
+    return this.rate !== null && this.rate > 0 ? kg / this.rate / 60 : null;
+  }
+}
 
 export interface TarsState {
   /** the body we are by (its name), the height over it [km], how we fly (the status' label) */
@@ -24,6 +44,9 @@ export interface TarsState {
   /** the propellant left (0…1) and the Δv it gives [m/s]; null: not counted */
   fuel: number | null;
   dv: number | null;
+  /** an aircraft's: the fuel left [kg], how long it lasts at the present rate [min] (null: not known yet) — it has no Δv to speak of */
+  fuelKg?: number | null;
+  fuelMin?: number | null;
   /** the target and its distance [km] */
   target: { name: string; distKm: number } | null;
   /** the next event on the path and in how long [s] */
@@ -85,6 +108,8 @@ export interface Reply {
 export type TarsMoment = "landed-A" | "landed-F" | "wormhole" | "gargantua" | "miller" | "fuel-low" | "liftoff" | "docked";
 
 const pct = (x: number) => Math.round(x);
+/** the flight's state, « IN FLIGHT », as a sentence says it */
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 const fmtDur = (s: number) =>
   s < 90
     ? tf("{0} seconds", Math.round(s))
@@ -121,9 +146,9 @@ export class Tars {
   private figure(x: number, p: Personality): string {
     // (a height under the datum, a descent: negative — its size decides the digits)
     const a = Math.abs(x);
-    if (p.honesty >= 80) return a >= 100 ? Math.round(x).toLocaleString("en-US") : a >= 10 ? x.toFixed(0) : x.toFixed(1);
+    if (p.honesty >= 80) return num(x, a >= 10 ? 0 : 1);
     const mag = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(Math.abs(x), 1))) - (p.honesty >= 40 ? 1 : 0));
-    return (Math.round(x / mag) * mag).toLocaleString("en-US");
+    return (Math.round(x / mag) * mag).toLocaleString(numLocale());
   }
 
   /** A quip after a plain answer, now and then, as the humour has it. */
@@ -184,6 +209,16 @@ export class Tars {
     // the fuel
     if (/fuel|propellant|carbur|ergol|delta|reserv|tank|reservoir/.test(x)) {
       if (s.fuel === null) return { text: t("The propellant isn't counted on this engine. Burn all you like.") };
+      // (an aircraft, a helicopter: kilograms and minutes — « 0.0 metres per second of delta-v » until 29 Dec 2026)
+      if (s.fuelKg != null) {
+        const low = s.fuel < 0.1;
+        const [share, kg] = low ? [pct(s.fuel * 100), Math.round(s.fuelKg)] : [this.figure(s.fuel * 100, p), this.figure(s.fuelKg, p)];
+        const base =
+          s.fuelMin != null && Number.isFinite(s.fuelMin)
+            ? tf("Fuel at {0} percent: {1} kilograms, about {2} minutes at this rate.", share, kg, Math.round(s.fuelMin))
+            : tf("Fuel at {0} percent: {1} kilograms.", share, kg);
+        return { text: low ? `${base} ${t("Time to land.")}` : base + (p.honesty < 50 ? ` ${t("Plenty. Probably.")}` : "") + this.quip(p) };
+      }
       // (a danger: said as it is, whatever the setting)
       if (s.fuel < 0.1)
         return {
@@ -238,7 +273,9 @@ export class Tars {
       if (s.landed) return { text: tf("On the ground at {0}. Solid. I checked.", s.body ?? t("somewhere")) };
       if (s.docked) return { text: t("Docked. Going nowhere until you say so.") };
       if (s.altKm === null || !s.body) return { text: t("Far from everything. That's the short answer.") };
-      return { text: tf("{0} kilometres above {1}. {2}.", this.figure(s.altKm, p), s.body, s.status ?? "") + this.quip(p) };
+      return {
+        text: tf("{0} kilometres above {1}. {2}.", this.figure(s.altKm, p), s.body, s.status ? sentence(t(s.status)) : "") + this.quip(p),
+      };
     }
     // how long, what's next
     if (/how long|when|next|combien de temps|quand|prochain|eta|arrive/.test(x)) {
@@ -266,7 +303,7 @@ export class Tars {
       return {
         text: tf(
           "Every hour aboard is {0} hours far away. Spend them wisely.",
-          h < 10 ? h.toFixed(2) : Math.round(h).toLocaleString("en-US"),
+          h < 10 ? h.toFixed(2) : Math.round(h).toLocaleString(numLocale()),
         ),
       };
     }

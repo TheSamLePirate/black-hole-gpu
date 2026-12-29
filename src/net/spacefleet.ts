@@ -4,7 +4,7 @@
 // me, hold on me, dock to me — proposed, accepted or refused); the proximity warning. Pure: the session sends and
 // hears, the panel draws.
 
-import { t, tf } from "../i18n";
+import { numLocale, t, tf } from "../i18n";
 
 export const SPACE_VESSELS = ["ranger", "lander", "endurance", "shuttle"] as const;
 
@@ -158,7 +158,7 @@ export function fleetRows(
 
 /** A Δv left said: m/s, km/s past 10 km/s (the game's craft's tanks), ∞ when not counted. */
 export const dvText = (dv: number | null) =>
-  dv === null ? "∞" : dv >= 1e4 ? `${Math.round(dv / 1e3).toLocaleString("en")} km/s` : `${Math.round(dv)} m/s`;
+  dv === null ? "∞" : dv >= 1e4 ? `${Math.round(dv / 1e3).toLocaleString(numLocale())} km/s` : `${Math.round(dv)} m/s`;
 
 /** A distance said short. */
 export const rangeText = (m: number) =>

@@ -126,7 +126,8 @@ describe.skipIf(!E2E)("on another player's wing, and in their view", () => {
     // (his own craft again)
     await b.js(`(() => { __bh.net.session.setFollow(null); __bh.settings.vessel = "ec130"; __bh.refresh(); return 1; })()`);
     await b.waitFor(`__bh.fleet.active === "ec130" && !!__bh.heli.state() && !__bh.net.session.followed`, 30_000);
-    expect(await b.js<unknown>(`__bh.renderer.followLamps`)).toBeNull();
+    // (at the next picture: ours is given back at once since 29 Dec 2026)
+    await b.waitFor(`__bh.renderer.followLamps === null`, 3000);
     expect(ana.errors).toEqual([]);
   }, 200_000);
 

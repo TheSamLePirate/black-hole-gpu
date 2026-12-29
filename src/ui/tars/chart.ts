@@ -3,6 +3,8 @@
 // date, a descent profile) —: a soft area under each line, the line lit, its last value at its end, its
 // least and its most; the axis written once, at the bottom. Canvas, drawn at the device's resolution.
 
+import { numLocale, dayU } from "../../i18n";
+
 export interface Series {
   label: string;
   unit?: string;
@@ -21,7 +23,7 @@ export function fmtValue(v: number, unit = "") {
     a >= 1e6
       ? v.toExponential(2)
       : a >= 100
-        ? Math.round(v).toLocaleString("en")
+        ? Math.round(v).toLocaleString(numLocale())
         : a >= 10
           ? v.toFixed(1)
           : a >= 1
@@ -38,7 +40,7 @@ export function fmtX(x: number, time: boolean, unit = "") {
   if (a < 120) return `${s}${a.toFixed(0)} s`;
   if (a < 7200) return `${s}${(a / 60).toFixed(a < 600 ? 1 : 0)} min`;
   if (a < 172800) return `${s}${(a / 3600).toFixed(1)} h`;
-  return `${s}${(a / 86400).toFixed(1)} d`;
+  return `${s}${(a / 86400).toFixed(1)} ${dayU()}`;
 }
 
 export function drawChart(

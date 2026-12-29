@@ -10,6 +10,7 @@
 //   turtle   — the turtle's switch (may be skipped).
 // A step goes on only once what it waits for was seen; what it saw is said (`why`).
 
+import { tf } from "../i18n";
 import type { DeviceSnapshot } from "./axes";
 import { type AuxRange, type ChannelCal, type RadioProfile, type StickFn, toUs } from "./radio";
 
@@ -141,11 +142,11 @@ export class RadioCalibration {
       this.seen = { fn: s, axis, positions: ps.length };
     }
     if (s === "rest") {
-      this.why = `${this.rest.length} channels at rest`;
+      this.why = tf("{0} channels at rest", this.rest.length);
       this.seen = { fn: s, channels: this.rest.length };
     }
     if (s === "sweep") {
-      this.why = "the ends learnt";
+      this.why = tf("the ends learnt");
       this.seen = { fn: s };
     }
     this.step = CAL_STEPS[CAL_STEPS.indexOf(s) + 1]!;

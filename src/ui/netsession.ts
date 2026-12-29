@@ -52,7 +52,10 @@ import { bankAccel, formationBank } from "../game/formation";
 import { BODY_NAMES, type Body, isNetTarget, netTargetId, netTargets } from "../targeting";
 import { fleet } from "../fleet";
 import type { JetInputs } from "../f35/pose";
-import type { GameTools } from "../game/tools";
+import { keyFor } from "../input/bindings";
+import { HeldCraft } from "../game/heldcraft";
+import { cannotHold, heldSaid } from "../game/heldpilot";
+import { type GameTools, overGround } from "../game/tools";
 import { t, tf } from "../i18n";
 import { shipToCamera } from "../mounts";
 import type { CraftState } from "../net/remote";
@@ -86,7 +89,9 @@ import { NetTheatre } from "./nettheatre";
 import { roomCraft } from "../net/spacefleet";
 import { unitsFor } from "./unitsys";
 import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
-import { reliefKnown } from "../system/our-surface";
+import { cameraFrame, setHomePose } from "../camera";
+import { ourState } from "../system/our-side";
+import { gearHeight, reliefKnown, solidBody } from "../system/our-surface";
 import { captureShuttle, checkShuttle, restoreShuttle } from "../controller/craftsave";
 import { type HeliLead, heliSlot, WING, WING_LOST } from "../controller/heliform";
 import { formatAge, keplerOf, parkedAt, pertOf, steady } from "./netsession-pure";
@@ -189,8 +194,11 @@ export interface NetSessionDeps {
   sceneTime(): number;
   /** a mid-air collision with another's craft (main.ts: destroyed — a match's: shot down by it) */
   onCollide(slot: number, name: string): void;
-  /** another player followed from now: before our craft becomes his kind (main.ts: our own loss's screen put away — game/ownloss.ts) */
-  onFollow?(): void;
+  /** another player followed from now: before our craft becomes his kind (main.ts: our own loss's screen put away — game/ownloss.ts);
+   *  `held`: ours goes on by itself meanwhile (game/heldcraft.ts) */
+  onFollow?(held: boolean): void;
+  /** our own craft in our hands again, its settings the page's; `lost`: why it was lost while its autopilot held it */
+  onBack?(lost: string | null): void;
   /** another's mission heard (P1): flown with him, on his wing */
   missionJoin?(spec: MissionSpec, from: number, name: string): void;
   /** the game's tools, which the crew's orders run through (main.ts: TARS's — called directly) */
@@ -206,6 +214,14 @@ export interface NetSessionDeps {
 }
 
 const clamp = (x: number, a: number, b: number) => Math.min(Math.max(x, a), b);
+
+/** The engines of a craft no renderer draws, from what its pilot fired last (sim.ts makes the drawn one's). */
+const thrustOf = (c: CameraController) => {
+  const F = c.pilot.fired;
+  return F.throttle > 0.01 ? { throttle: F.throttle, boost: c.jetThrust(), levels: F.levels } : null;
+};
+
+type OursSent = Parameters<NonNullable<NetSession["net"]>["sendCraft"]>[0];
 
 export class NetSession {
   private crewSent = -Infinity;
@@ -498,6 +514,8 @@ export class NetSession {
     const R = this.d.renderer;
     if (!net?.room) {
       if (this.follow) this.unfollow();
+      // (the same room joined again is a room joined: its hour, its time running — a craft lost alone meanwhile left ours stopped in it)
+      this.timedRoom = "";
       // (a formation on another player — not on an airliner of the traffic, slot −1 —: let go out of the room)
       if (this.d.camera.form && this.d.camera.form.slot >= 0) this.d.camera.formOff(t("Formation off — out of the room"));
       else if (this.formSlot() !== null) {
@@ -684,6 +702,7 @@ export class NetSession {
           // times; behind a delay, a timer each)
           if (e.to === net.room?.slot && !this.crewInbox.pass(from, performance.now())) return;
           if (G?.cut) return void this.crewExec.refuseCut(net, from, ev);
+          if (this.held.c) return this.refuseCrew(from, ev);
           if (G && G.delay > 0.05) {
             if (!this.crewInbox.hold(from)) return;
             setTimeout(() => {
@@ -1067,6 +1086,11 @@ export class NetSession {
           r.ended = !!c2.ended;
           r.ok = !!c2.ok;
           this.coopCheck();
+        } else if (e.kind === "hit" && e.to === net.room?.slot && this.held.c) {
+          // (shot at while its autopilot holds it: said, one line in ten seconds; the free fight's shots do it no harm meanwhile)
+          const at = performance.now() / 1000;
+          if (at - this.shotAt > 10) this.d.toast(tf("Your craft is shot at: {0} takes it back", this.backKey()));
+          this.shotAt = at;
         } else if (e.kind === "alight") {
           if (this.aboard.get(from) === net.room?.slot) this.d.toast(tf("{0} got off", this.nameOf(from)));
           this.aboard.delete(from);
@@ -1109,7 +1133,9 @@ export class NetSession {
     const all = c.netShips(
       states
         .filter((s) => (!this.hidden.has(s.slot) && !this.handed.has(s.slot)) || s.slot === this.follow?.slot)
-        .map((s) => (this.ghostOf(s.slot) ? { ...s, ghost: true } : s)),
+        .map((s) => (this.ghostOf(s.slot) ? { ...s, ghost: true } : s))
+        // (our own, held by its autopilot: seen beside him as the others see it)
+        .concat(this.oursSeen() ?? []),
       dt,
       Infinity,
       attached,
@@ -1264,6 +1290,8 @@ export class NetSession {
           // (A2: its countdown)
           ...[s.id === "shuttle" ? padClock(c, s.slot) : null, c.roomTasks.title(s.slot)].filter((x): x is string => !!x),
           ...[...this.aboard].filter(([, q]) => q === s.slot).map(([p]) => tf("{0} aboard", members.get(p)?.name ?? `#${p}`)),
+          // (its pilot looks at another's: A7)
+          ...(this.tel.get(s.slot)?.ap || s.slot === net.room!.slot ? [t("flown by its autopilot")] : []),
         ].join(" · "),
       };
     });
@@ -1358,8 +1386,39 @@ export class NetSession {
           break;
         }
       }
-    // ours, when due (not while our craft is another's puppet)
-    if (net.room.role !== "pilot" || this.follow) return;
+    // ours, when due — held by its autopilot too, while another is followed (A7: game/heldcraft.ts) —, not while our craft is another's puppet
+    if (net.room.role !== "pilot") return;
+    if (this.held.c)
+      this.held.run((h) => {
+        const g = onGround(h, h.netOwn()?.h);
+        this.heldTouch(h, g);
+        this.sendOurs(h, now, g, true);
+      });
+    else if (!this.follow) this.sendOurs(c, now, ground, false);
+  }
+
+  /** Ours held and another's hull through it, two frames running, both in the Earth's air: lost, as with its pilot at the controls. */
+  private heldTouch(h: CameraController, ground: boolean) {
+    const own = h.netOwn();
+    const net = this.net!;
+    if (!own || ground || own.h > 100_000 || h.airFlight.failure) return this.touch.clear();
+    for (const m of net.room!.members) {
+      const s = m.slot === net.room!.slot ? null : net.remotes.shown(m.slot, this.d.sceneTime());
+      const id = s && !s.ghost && s.frame === 0 && s.body === 0 && !(s.flags & 1) && s.ahead < 0.3 ? kindOf(s.kind) : null;
+      const reach = id ? 0.55 * (vesselHulls[id].radius + vesselHulls[fleet.active].radius) : 0;
+      const n = id && Math.hypot(...own.p.map((x, k) => x - s!.p[k]!)) < reach ? (this.touch.get(m.slot) ?? 0) + 1 : 0;
+      this.touch.set(m.slot, n);
+      if (n < 2) continue;
+      const why = tf("Mid-air collision with {0}", this.nameOf(m.slot));
+      h.airFlight.failure = why;
+      h.onCraftLost?.(why);
+      return;
+    }
+  }
+
+  /** Our craft told to the room, when due: `c` the controller flying it, `held` by itself (the renderer's figures are then the followed one's). */
+  private sendOurs(c: CameraController, now: number, ground: boolean, held: boolean) {
+    const net = this.net!;
     const own = c.netOwnState();
     if (!own) {
       this.prev = null;
@@ -1394,8 +1453,8 @@ export class NetSession {
     // (on the Earth: its ground as the collisions read it; landed elsewhere — the Moon, Mars —: on it)
     const onGnd = own.frame === 0 && (own.body === 0 ? ground : true);
     const parked = onGnd && speed < 0.5;
-    const near = this.ships.some((s) => s.dist < 5000);
-    const th = this.d.renderer.shipThrust;
+    const near = !held && this.ships.some((s) => s.dist < 5000);
+    const th = held ? thrustOf(c) : this.d.renderer.shipThrust;
     // (in space, no thrust: its orbit carries it — a sample a second, the others propagate it; at once when it
     // changes — docs/PLAN-RESEAU.md R6)
     const coast = own.frame === 1 && (th?.throttle ?? 0) < 0.005 && !c.pilot.engineNow;
@@ -1423,7 +1482,7 @@ export class NetSession {
     this.toldAt = { kind: fleet.active, frame: own.frame, p: [...own.p] };
     this.coastSent = coast;
     const L = c.airFlight.last;
-    const J = this.d.jetIn();
+    const J = held ? null : this.d.jetIn();
     const cmd = (k: number) => (J ? clamp(0.55 * J.torque[k]! + 0.75 * J.rates[k]!, -1, 1) : 0);
     const boost = th?.boost ?? 1;
     this.lastCoast = coast ? { t: st, body: own.body, p: own.p, v: own.v } : null;
@@ -1431,7 +1490,7 @@ export class NetSession {
     const dn = fleet.active === "drone" ? c.droneNet() : null;
     // (a helicopter: its rotor, its sticks as its blades have them, its doors)
     const hl = c.heliNow();
-    net.sendCraft({
+    const sample = {
       // (stamped with our scene's time: the pose's)
       t: this.d.sceneTime(),
       frame: own.frame,
@@ -1469,9 +1528,9 @@ export class NetSession {
         alpha: ((L?.out.alpha ?? 0) * 180) / Math.PI,
         cl: L?.out.cl ?? 0,
         mach: L?.out.mach ?? 0,
-        lamps: lampsSent(this.d.settings, c.heliRun?.search && hl ? this.d.renderer.searchWay : null),
+        lamps: lampsSent(this.d.settings, c.heliRun?.search && hl && !held ? this.d.renderer.searchWay : null),
         ...(dn ? { drone: dn.drone } : {}),
-        ...(fleet.active === "shuttle" ? { shuttle: shuttleShown(c, this.d.renderer.shuttlePose ?? null) } : {}),
+        ...(fleet.active === "shuttle" ? { shuttle: shuttleShown(c, held ? null : (this.d.renderer.shuttlePose ?? null)) } : {}),
         ...(hl
           ? {
               ...{ throttle: hl.blades.collective, fan: Math.min(hl.nr, 1), pitch: hl.blades.fore, roll: -hl.blades.left },
@@ -1479,7 +1538,9 @@ export class NetSession {
             }
           : {}),
       },
-    });
+    } as OursSent;
+    net.sendCraft(sample);
+    this.oursAs = sample;
     this.sent++;
     if (now - this.keptAt > 5) this.keepShuttle(now);
     // (our instruments' figures for those who follow us: 4 times a second)
@@ -1496,6 +1557,7 @@ export class NetSession {
           brake: c.airFlight.cfg.brake ?? 0,
           // (our proper time's rate against the room's clock — R8: by Gargantua, slow)
           tau: Math.round(c.netClockRate() * 1e4) / 1e4,
+          ...(held ? { ap: 1 } : {}),
         },
       });
     }
@@ -1522,7 +1584,8 @@ export class NetSession {
       net.event({ kind: "sts", v: arm });
     }
     // (our spacecraft for the room's fleet — N1: once a second)
-    if (now - this.stelAt > 1) {
+    // (held: as it was last told — its status is read from the page's figures, the followed one's)
+    if (!held && now - this.stelAt > 1) {
       this.stelAt = now;
       const v = this.ourSpaceTel();
       if (v) {
@@ -1877,7 +1940,7 @@ export class NetSession {
       this.wantSent = Number.NaN;
       const off = tr - this.d.sceneTime();
       if (Number.isFinite(tr) && Math.abs(off) > 0.25) {
-        this.d.tools.setDate(tr / M_SECONDS);
+        this.setClock(tr / M_SECONDS);
         if (Math.abs(off) > 60) this.d.toast(t("The scene set on the room's hour"));
       }
       // (the room's pace taken as ours: our ask is the room's — nobody slowed by our coming)
@@ -1904,12 +1967,12 @@ export class NetSession {
       this.back = null;
       if (Math.abs(e) > 0.25) {
         this.resyncAt = now;
-        this.d.tools.setDate(tr / M_SECONDS);
+        this.setClock(tr / M_SECONDS);
         this.d.toast(tf("Back in view after {0}: the scene set on the room's hour", awayWords(awayS)));
       }
     } else if (Math.abs(e) > Math.max(30, 10 * W) && now - this.resyncAt > 5) {
       this.resyncAt = now;
-      this.d.tools.setDate(tr / M_SECONDS);
+      this.setClock(tr / M_SECONDS);
       this.d.toast(t("The scene set on the room's hour"));
     }
     roomPace.cap = W * rt;
@@ -1992,8 +2055,92 @@ export class NetSession {
   /** Follow another player (our craft his puppet), or stop. */
   setFollow(slot: number | null, why: "spectate" | "killcam" | "passenger" = "spectate") {
     if (slot === null) return this.unfollow();
-    if (!this.follow) this.d.onFollow?.();
+    // (in a fight ours needs its pilot: not left to its autopilot under fire; shot down, the kill cam is not refused)
+    const no = why === "spectate" && !this.follow && this.d.settings.ship ? cannotHold(this.d.camera) : null;
+    if (no) return this.d.toast(no);
+    // (ridden in, the one who shot us: our own craft parked, or lost — back first)
+    if (why !== "spectate") this.giveBack();
+    if (!this.follow) this.d.onFollow?.(why === "spectate");
     this.follow = { slot, why };
+  }
+
+  /** Our craft flown on by itself while we look at another's (docs/PLAN-RESEAU-APPAREILS.md §5) */
+  readonly held = new HeldCraft({
+    camera: () => this.d.camera,
+    lost: (why) => {
+      this.net?.event({ kind: "crash", why });
+      this.d.toast(tf("Your own craft: {0}", why));
+    },
+    say: (line) => this.d.toast(line),
+    key: () => this.backKey(),
+  });
+  private shotAt = -Infinity;
+  /** What takes our craft back: the key that leaves another's (⇧K as set at first). */
+  private backKey = () => keyFor("leaveShip") ?? "⇧K";
+  /** Why an order about the craft goes no further while ours is held — the picture's is his, not ours to command —, or null (HELD-8). */
+  heldRefusal(): string | null {
+    return this.held.c
+      ? tf("Your own craft is flown by its autopilot while you follow another player: {0} takes it back", this.backKey())
+      : null;
+  }
+  /** the sample of ours last sent */
+  private oursAs: OursSent | null = null;
+
+  /** The followed craft left: ours in our hands again, where it has come to. */
+  private giveBack() {
+    const why = this.held.why;
+    if (!this.held.end()) return;
+    this.prev = null;
+    this.d.onBack?.(why);
+  }
+
+  /** A crew's order while ours is held: not carried out on the one we look at — refused, said why, in its console's language. */
+  private refuseCrew(from: number, raw: unknown) {
+    const r = raw as { id?: unknown; act?: unknown; lang?: unknown };
+    if (typeof r.id !== "string") return;
+    const act = String(r.act ?? "").slice(0, 32);
+    const msg =
+      r.lang === "en"
+        ? "The pilot is following another player: their craft is flown by its autopilot"
+        : "Le pilote suit un autre joueur : son appareil est tenu par son pilote automatique";
+    this.net?.event({ kind: "crew-ack", v: 1, id: r.id.slice(0, 40), to: from, act, ok: false, msg, what: act });
+  }
+
+  /** Our own craft beside the one followed, as the room sees it: placed for this frame (null: not held, not told yet). */
+  private oursSeen(): CraftState | null {
+    const S = this.oursAs;
+    const own = S && this.held.run((h) => h.netOwnState());
+    if (!S || !own || !this.net?.room) return null;
+    return {
+      ...{ slot: this.net.room.slot, t: this.d.sceneTime(), kind: S.kind, flags: S.flags, vis: S.vis, w: S.w, ahead: 0, ghost: false },
+      ...{ frame: own.frame, body: own.body, p: own.p, v: own.v, q: axesQuat(own.fwd, own.up, own.right) },
+    };
+  }
+
+  /** The scene's clock set on the room's: our craft held stays over the same ground, as the one flown does (game/tools.ts jumpTo). */
+  private setClock(t: number) {
+    const carry = this.held.run((h) => {
+      const t0 = h.nowTime();
+      const nav = h.ourNav(cameraFrame(h.s));
+      if (!nav || nav.ref === "sun") return null;
+      const p = h.activePoseNow();
+      if (!p) return null;
+      if (solidBody(nav.ref) && gearHeight(nav.ref, p.X, t0) < 1e5) return overGround(h, nav.ref, t0);
+      // (in orbit: about its world as it was, the world where it is by then)
+      const a = ourState(nav.ref, t0);
+      const ax = h.camAxesHome();
+      return (t1: number) => {
+        const b = ourState(nav.ref, t1);
+        const on = (x: readonly number[], y: readonly number[], z: readonly number[]) =>
+          [0, 1, 2].map((i) => x[i]! - y[i]! + z[i]!) as Vec3;
+        if (ax) setHomePose(h.s, on(p.X, a.pos, b.pos), ax[2], ax[1], on(p.V, a.vel, b.vel));
+      };
+    });
+    this.d.tools.setDate(t);
+    this.held.run((h) => {
+      h.time = h.shipTime = t;
+      carry?.(t);
+    });
   }
 
   private nameOf(slot: number) {
@@ -2091,6 +2238,11 @@ export class NetSession {
     const net = this.net;
     if (!net?.room) return undefined;
     if (this.follow?.why === "passenger") return this.alight();
+    if (this.follow?.why === "spectate") {
+      const held = !!this.held.c;
+      this.setFollow(null);
+      return held ? t("Your craft is yours again: its autopilot flies it until you touch the controls") : t("Back to your craft");
+    }
     const c = this.d.camera;
     // (docked to another's craft in space — N3: through the hatch, aboard it)
     const host = c.netDocked ? Number(String(c.netDocked.id).slice(4)) : -1;
@@ -2387,13 +2539,15 @@ export class NetSession {
     this.followed = null;
     this.d.camera.puppet = null;
     this.d.camera.followsOther = false;
+    this.giveBack();
   }
 
   /** The followed craft as ours this frame: his kind, his pose (the puppet's), his surfaces and flame, his figures. */
   private puppetFrame(sh: NetShip | null, st: CraftState | null) {
     const c = this.d.camera;
     if (!this.follow || !st) {
-      if (this.follow && !st) {
+      // (his place not told a moment, ours held: he stays where he was last seen — the page's controller has no craft of ours to fly)
+      if (this.follow && !st && !this.held.c) {
         c.puppet = null;
         c.followsOther = false;
       }
@@ -2402,8 +2556,14 @@ export class NetSession {
       this.followed = null;
       return;
     }
+    // (seen for the first time: ours goes on by itself from now, before the page's controller becomes his)
+    if (this.follow.why === "spectate" && !c.followsOther && this.held.begin())
+      this.d.toast(this.held.run((h) => heldSaid(h, this.held.how, this.backKey()))!);
     if (!this.d.settings.ship) this.d.tools.set("ship", true);
     const kind = kindOf(st.kind);
+    // (our last flight's report off the screen: not a word on his)
+    if (!c.followsOther) c.onFlightReport?.(null);
+    c.followsOther = true;
     if (kind && fleet.active !== kind) {
       try {
         this.d.tools.set("vessel", kind);
@@ -2412,14 +2572,13 @@ export class NetSession {
       }
     }
     const ground = (st.flags & 1) !== 0;
-    // (our last flight's report off the screen: not a word on his)
-    if (!c.followsOther) c.onFlightReport?.(null);
-    c.followsOther = true;
     // (called at the next frame, for the instant it is drawn: his place read then, not a frame's flight behind the others')
     const slot = this.follow.slot;
+    let last: ReturnType<CameraController["netPlaceBeside"]> = null;
     c.puppet = () => {
       const P = c.netPlaceBeside(this.net?.remotes.shown(slot, c.nowTime() * M_SECONDS) ?? st, 0);
-      return P && { ...P, ground };
+      last = P ?? (this.held.c ? last : null);
+      return last && { ...last, ground };
     };
     this.followJet = sh?.jet ?? null;
     this.followThrust = sh?.thrust ?? null;

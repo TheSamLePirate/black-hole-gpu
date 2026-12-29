@@ -3,6 +3,7 @@ import { GRADE_REACH, type Grade, gradeAt } from "./runway-grade";
 import { type WeatherPreset, type WeatherState, weatherAt, windFromAt } from "../weather";
 import type { WindLevel } from "../wind";
 import { LAUNCH_SITES, PAD_FLAG, PAD_STRIP } from "../launch/sites";
+import { t } from "../i18n";
 
 // Places to come down on: each world's runways, landing sites and the film's — latitude and east
 // longitude [°] (our bodies: on their own turning axes; Gargantua's worlds: on their frames' axes, x away
@@ -33,6 +34,9 @@ export interface Site {
    *  is its magnetic heading's — its true heading's tens may differ by one */
   des?: readonly [string, string];
 }
+
+/** A site's name as shown: in the player's language where it has one there; the table's own name stays the key. */
+export const siteName = (s: Pick<Site, "name">): string => t(s.name);
 
 export const SITES: Site[] = [
   // (the Earth's: each on a real runway — OurAirports' (assets/runways/v1, public domain): the threshold of the end the game
