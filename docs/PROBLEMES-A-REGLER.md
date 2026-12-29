@@ -27,6 +27,26 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Le vaisseau tombe dans le trou noir en 43 h et la mission 7 reste fermée ; avec le moteur Cinéma, elle réussit. Attendu : elle se réussit avec le moteur Équipage.
 - **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : rejouer la mission avec les deux moteurs ; élargir la fenêtre de passage, ou exiger le moteur Cinéma dans l'énoncé. Guide à relire : `endurance`.
 
+### ~~Drone au doigt : l'altitude, la vitesse et le chronomètre passent sous le manche et la manette des gaz (relevé le 29 décembre 2026, e2e `guides-fixes`, kerr-mini)~~ — réglé le 29 décembre 2026 (`a62ee8581`) : ces chiffres se rangent à côté, ou au-dessus sur un téléphone tenu droit
+
+- **Où** : `.dosd-bl` et `.dosd-br` de `src/style.css`, sous `body.touch-flight`.
+- **Vu** : sur une tablette (1180 × 820), « 8.5M » coupé par la manette des gaz et « 00:01 » sous le manche.
+- **Preuve** : captures du mini ; l'e2e `guides-fixes` vérifie maintenant qu'aucun chiffre ne touche une commande, en trois tailles d'écran.
+
+### ~~Mission 7, Edmunds : posé, et la mission ne se termine jamais (relevé le 29 décembre 2026, session Crew, en volant la campagne)~~ — réglé le 29 décembre 2026 (`441a96eea`) : la mission lit aussi l'appareil posé sur un monde de Gargantua ; `tests/spacemissions.test.ts`
+
+- **Où** : `src/controller/spacecourse.ts` (`fixOf`, objectif « posé »), dernier chapitre `c7-edmunds`. TARS avait le même trou (`src/main.ts`).
+- **Vu** : « Landed on Edmunds · 1.5 m/s », puis plus de neuf heures de vol sans fin. Sur Miller, Mann et Edmunds, l'appareil posé est tenu par le
+  repère local du monde, pas par `ourLanded`, que la mission lisait seul.
+- **Preuve** : le vrai contrôleur, sans affichage, avec chaque moteur ; l'essai échoue sans le correctif.
+
+### ~~Moteur Cinéma : l'atterrissage automatique reste suspendu à 3 m de la Lune et de Mars (relevé le 29 décembre 2026, session Crew, en volant les missions)~~ — réglé le 29 décembre 2026 (`441a96eea`) : courbe de freinage bornée à 2 g, sa correction effacée sous 0,8 m/s ; `tests/spacemissions.test.ts`
+
+- **Où** : `src/descent.ts` (`brakingAccels`, `follow`) ; missions `moon-landing` et `mars-landing`, touche F7 partout.
+- **Vu** : l'appareil tressaute à 5 cm au-dessus des 3 derniers mètres, 5 284 s de suite. Le moteur Cinéma (environ 1 000 g) demandait une courbe de
+  4 110 m/s², que 30 images par seconde ne savent pas suivre.
+- **Preuve** : le vrai contrôleur, sans affichage : toucher à 0,8 m/s sur la Lune et sur Mars, avec chaque moteur. L'essai échoue sans le correctif.
+
 ### ~~Mission « décoller, circulariser, se reposer » : elle dit G pour se poser, c'est F7 (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`), garde `tests/named-keys.test.ts`
 
 - **Où** : Mission « décoller, circulariser, se reposer » (`src/game/missions.ts:78`, `:83`).

@@ -24293,3 +24293,12 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   1,71 m/s² jusqu'à l'arrêt ; aucun frein au décollage ; décollage interrompu à 3,7 m/s² en MAX. GRD-6 et son témoin dans l'explorateur de
   l'A320 au sol (84 passages).
 - **Limite** : pas vu en jeu ; les phases de vol complètes de l'A320 (`a320-phases-explore`) reviennent à la CI.
+
+### 2026-12-29 06:15 UTC — La campagne spatiale se termine avec les deux moteurs (`fix/defauts-guides`)
+
+- **Contribution à la destination** (§19 : l'expérience complète) : les sept chapitres et les atterrissages sur la Lune et Mars vont à leur fin.
+- **Trouvé en volant les missions** : sur Edmunds, posé, la mission ne finissait jamais (l'état « posé » des mondes de Gargantua n'était pas lu) ; avec
+  le moteur Cinéma, l'atterrissage automatique restait suspendu à 3 m de la Lune et de Mars (courbe de freinage trop raide pour 30 images/s).
+- **Preuves** (vrai contrôleur, sans affichage) : chapitres 1, 4, 5, 6 et 7, Lune et Mars à 20/20 avec le moteur Équipage et avec le Cinéma ;
+  essai permanent dans [spacemissions](tests/spacemissions.test.ts), rouge sans l'un ou l'autre correctif.
+- **Limites** : les chapitres 2 et 3, l'ISS et le secours n'ont pas été volés jusqu'au bout ; rien de cela vu à l'image.
