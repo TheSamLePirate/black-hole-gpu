@@ -240,7 +240,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 ### De l'anglais dans l'interface française (relevé le 29 décembre 2026, guides)
 
 - **Où** : Interface française.
-- **Vu** : « IN FLIGHT », « IN ORBIT » (pause, Continuer), « rpm », « shuttle », « Warp managed by the hub… », « 7,178 km » ; TARS hors ligne : « 1.5 kilomètres au-dessus de Terre. IN FLIGHT. » (`src/game/tars.ts:241`). Attendu : du français.
+- **Vu** : « IN FLIGHT », « IN ORBIT » (pause, Continuer), « rpm », « shuttle », « Warp managed by the hub… », « 7,178 km » ; TARS hors ligne : « 1.5 kilomètres au-dessus de Terre. IN FLIGHT. » (`src/game/tars.ts:241`) ; ordinateur de vol : « AT AP », « AT PE », « NOW » (`src/ui/fc/computer.ts:355`, `:831`), noms des sites. Attendu : du français.
 - **Preuve** : vu sur une capture du jeu. **Piste** : les traductions de `src/game/orbit.ts:238` existent déjà ; ajouter les autres, et la virgule française. Guide à relire : `commun`, `endurance`.
 
 ### Atlas : des grues mêlées aux phares, aux noms bruts d'OpenStreetMap (relevé le 29 décembre 2026, guides)
