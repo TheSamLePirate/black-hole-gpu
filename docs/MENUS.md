@@ -57,7 +57,8 @@ The prompts at the foot of each screen follow the device used last (`ui/menu/gly
   **the surface in front closes** — the highest layer, the latest among equals. A surface registered with its element
   (`onEscape(close, el)`) is at its real z in the page (computed): the windows of the WindowManager (40–47, the one clicked or
   just opened on top), the Lab (4, under every window), the photo bar (40), the telescope (60, over the modals); one without
-  element is at the modals' layer (`--z-modal`, 50: the pause, the screens, the kit's modals), the wheel at `--z-popover`. A
+  element is at the modals' layer (`--z-modal`, 50: the pause, the screens, the kit's modals), the wheel at `--z-popover` (Tab held; each craft
+  has its own: the F-35's, `a320wheel.ts`, `heliwheel.ts`, `dronewheel.ts`, `spacewheel.ts`). A
   window is brought to the front when it opens. The real layers were measured by the e2e `ui-explore` (V5c). Before,
   Escape closed in opening order: a window behind the one clicked, a window opened under the pause before the pause. Proved
   by the explorer over the real `keys.ts` and WindowManager (`tests/verify/ui-escape.test.ts`, UI-ESC-1..5 and the declared

@@ -20,7 +20,7 @@ describe.skipIf(!E2E)("the guides' defects, put right", () => {
     app = await App.boot({ width: 1600, height: 1000, hash: "scene=game:artemis", tiles: true });
     app.steps(["la roue du drone", "le drone au doigt", "le nom d'un profil", "l'A320", "le H145"]);
     await app.waitFor("__bh.camera.piloting", 60_000);
-    await app.js(`(Object.assign(__bh.settings, { language: "fr", weather: "fair", wind: 0, traffic: false }), 1)`);
+    await app.js(`(Object.assign(__bh.settings, { weather: "fair", wind: 0, traffic: false }), 1)`);
   }, 400_000);
   afterAll(() => {
     app?.close();
@@ -40,8 +40,8 @@ describe.skipIf(!E2E)("the guides' defects, put right", () => {
     await shot("1-roue-drone");
     await app.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...tab });
     console.log(`  the wheel: ${L.join(" | ")}`);
-    expect(L.some((x) => x.startsWith("Armer"))).toBe(true);
-    expect(L.filter((x) => /orbit|amarr|SAS|prograde/i.test(x))).toEqual([]);
+    expect(L.some((x) => x.startsWith("Arm"))).toBe(true);
+    expect(L.filter((x) => /orbit|dock|SAS|prograde/i.test(x))).toEqual([]);
     await app.waitFor(`!document.querySelector("[data-testid=wheel]")`, 10_000);
     await app.stepDone(`${L.length} secteurs`);
   }, 150_000);
@@ -87,8 +87,12 @@ describe.skipIf(!E2E)("the guides' defects, put right", () => {
     const h = await app.js<number>(`document.querySelector("[data-testid=drone-profiles-name]").getBoundingClientRect().height`);
     await shot("4-profils");
     expect(h).toBeWithin(20, 60);
-    await app.press("Escape");
-    await app.press("Escape");
+    // (every screen closed: time stops under them, and a craft is taken with time running)
+    for (let k = 0; k < 5 && (await app.js<boolean>(`(() => { const m = __bh.menu.state(); return !!(m.settings || m.pause); })()`)); k++) {
+      await app.press("Escape");
+      await Bun.sleep(300);
+    }
+    expect(await app.js<unknown[]>(`(() => { const m = __bh.menu.state(); return [m.settings, m.pause]; })()`)).toEqual([null, null]);
     await app.stepDone(`${h.toFixed(0)} px`);
   }, 60_000);
 
