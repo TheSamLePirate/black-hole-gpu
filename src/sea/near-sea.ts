@@ -5,7 +5,7 @@
 import shader from "../shaders/near-sea.wgsl" with { type: "text" };
 import type { NearCamera, NearSeaQuality, NearSeaState, Vec3 } from "./near/frame";
 import type { NearSea } from "./near/host";
-import { Coast, type CoastAnchor, type CoastSource, coastAnchor, SIDE, toLocal } from "./near-coast";
+import { CELL, Coast, type CoastAnchor, type CoastSource, coastAnchor, SIDE, toLocal } from "./near-coast";
 
 /** drawn whole under this height over the sea, gone at the second [m] */
 export const NEAR_SEA_TOP = [170, 260] as const;
@@ -20,6 +20,13 @@ type NearModule = typeof import("./near/index");
 const moduleUrl = () => new URL("near-sea/index.js", document.baseURI).href;
 
 export interface NearSeaView {
+  /** the raster draws the frame: the water can lie in it (else only whether there is a sea near is kept) */
+  drawable: boolean;
+  /** what moves in it: its place [rad], its foot over the mean sea [m], the way it points (from east towards south) [rad], its box
+   *  along, up, across [m]; feet: it walks */
+  bodies: { lat: number; lon: number; h: number; yaw: number; size: Vec3; feet: boolean }[];
+  /** a rotor or jets pressing on it: from the camera on the local axes [m], its span [m], the share of its weight they hold */
+  press: { from: Vec3; span: number; share: number; rotor: boolean } | null;
   /** the camera's place [rad], and its height over the mean sea [m] */
   lat: number;
   lon: number;
@@ -199,6 +206,88 @@ export class NearSeaLayer {
   private stamp = -1;
   private readAt = -1e9;
   /** The relief has a new stamp: the coast read again, beside the frames, once it has been still for a while or long enough. */
+  /** by the sea, whatever draws it */
+  near = false;
+  /** the bed's and the strand's stamp: another one, other heights */
+  bedStamp = 0;
+  /** what is followed in the water, found again by its place from one frame to the next */
+  private followed: { position: { x: number; y: number; z: number }; yaw: number; size: Vec3; seen: boolean }[] = [];
+  private move(v: NearSeaView, s: { water: NearSea; coast: Coast }, eye: Vec3, dt: number) {
+    const W = s.water.water;
+    for (const f of this.followed) f.seen = false;
+    for (const b of v.bodies) {
+      const [x, z] = toLocal(s.coast.anchor, b.lat, b.lon);
+      if (Math.hypot(x - eye[0], z - eye[2]) - b.size[0] > 180) continue;
+      let f = this.followed.find(
+        (f) => !f.seen && Math.abs(f.size[0] - b.size[0]) < 0.01 && Math.hypot(f.position.x - x, f.position.z - z) < 10 + 60 * dt,
+      );
+      if (!f) {
+        f = { position: { x, y: 0, z }, yaw: b.yaw, size: b.size, seen: true };
+        this.followed.push(f);
+        W.follow(f, { size: b.size, feet: b.feet, solid: b.feet ? 0.3 : 0.8 });
+      }
+      f.seen = true;
+      Object.assign(f.position, { x, y: b.h + b.size[1] / 2, z });
+      f.yaw = b.yaw;
+    }
+    this.followed = this.followed.filter((f) => {
+      if (!f.seen) W.unfollow(f);
+      return f.seen;
+    });
+    // (a rotor's column spreads to a ring a radius or so out, a jet's foot strikes hard and narrow; both hollow the water, drive it out
+    // and whiten it, less with height)
+    const p = v.press;
+    if (!p) return;
+    const h = eye[1] + p.from[1],
+      reach = (p.rotor ? 2.5 : 4) * p.span;
+    if (h < 0 || h > reach || dt <= 0) return;
+    const k = p.share * (1 - h / reach) ** 2,
+      x = eye[0] + p.from[0],
+      z = eye[2] + p.from[2],
+      wide = p.rotor ? 0.5 * p.span + 0.25 * h : 1.6 + 0.12 * h;
+    const pace = Math.min(dt * 30, 1);
+    W.push({
+      x,
+      z,
+      radius: wide,
+      lift: -(p.rotor ? 0.02 : 0.12) * k * pace,
+      spread: (p.rotor ? 0.5 : 1.6) * k * pace,
+      foam: (p.rotor ? 0.12 : 0.5) * k * pace,
+    });
+    // (the gusts at the column's edge, here and there: cat's paws running out, spray torn off)
+    for (let n = 0; n < 3; n++) {
+      const a = 2.39996 * (this.gust = (this.gust + 1) % 4096),
+        r = wide * (0.8 + 0.7 * ((n * 0.37 + this.gust * 0.6180339) % 1));
+      W.push({
+        x: x + Math.cos(a) * r,
+        z: z + Math.sin(a) * r,
+        radius: 0.12 * p.span,
+        lift: -0.03 * k * pace,
+        pushX: Math.cos(a) * 1.4 * k * pace,
+        pushZ: Math.sin(a) * 1.4 * k * pace,
+        spread: 0,
+        foam: 0.25 * k * pace,
+      });
+    }
+  }
+  private gust = 0;
+  private pace = 0;
+  /** The ground's height over the mean sea [m] about the shore: the beach once the coast is read, the bed where its water is drawn;
+   *  null: elsewhere. */
+  groundAt(lat: number, lon: number): number | null {
+    const c = this.coast;
+    if (!this.near || !c?.ready) return null;
+    const [x, z] = toLocal(c.anchor, lat, lon),
+      d = c.toShore(x, z);
+    return d > -60 && (d < 0 || this.drawn) ? c.height(x, z, true) : null;
+  }
+  /** How far the bed or the strand lies under the ground the game draws there [m]; 0 where they are one. */
+  sinkAt(lat: number, lon: number): number {
+    const s = this.sea;
+    if (!s) return 0;
+    const [x, z] = toLocal(s.coast.anchor, lat, lon);
+    return s.coast.toShore(x, z) > -CELL ? this.source.land(lat, lon) - s.coast.height(x, z, true) : 0;
+  }
   groundStamp(stamp: number, now: number) {
     if (stamp === this.stamp || now - this.readAt < AGAIN_MS || !this.coast?.idle) return;
     this.stamp = stamp;
@@ -222,6 +311,7 @@ export class NearSeaLayer {
   update(v: NearSeaView | null): boolean {
     const dt = v ? Math.min(Math.max((v.now - this.lastNow) / 1000, 0), 0.2) : 0;
     if (v) this.lastNow = v.now;
+    this.near = false;
     if (!v || !this.on || v.h > NEAR_SEA_TOP[1] || v.h < -60) {
       this.state = !this.on ? "off" : !v ? "not here" : "too high";
       this.share = 0;
@@ -239,6 +329,8 @@ export class NearSeaLayer {
     // (the first window hurried: nothing is drawn before it)
     const renewed = coast.follow(x, z, coast.ready ? 1.2 : 5);
     if (renewed) this.coastNew = true;
+    if (renewed) this.bedStamp++;
+    if (renewed && coast.changed) this.reads++;
     if (renewed && coast.changed && this.sea?.coast === coast) this.sea.water.groundChanged(coast.changed);
     if (!coast.ready) {
       this.state = "reading the coast";
@@ -248,6 +340,7 @@ export class NearSeaLayer {
       this.state = "no sea near";
       return false;
     }
+    this.near = true;
     const s = this.sea;
     if (
       !this.making &&
@@ -261,12 +354,21 @@ export class NearSeaLayer {
       return false;
     }
     const want = 1 - Math.min(Math.max((v.h - NEAR_SEA_TOP[0]) / (NEAR_SEA_TOP[1] - NEAR_SEA_TOP[0]), 0), 1);
+    if (!v.drawable) {
+      this.state = "not drawn by the raster";
+      this.share = 0;
+      return false;
+    }
     this.share = Math.min(want, this.share + dt / 0.6);
     this.state = "drawn";
+    this.pace = dt;
     return this.share > 0;
   }
+  /** the coast's readings that brought other heights */
+  private reads = 0;
   private make(v: NearSeaView, coast: Coast, position: Vec3) {
     this.making = true;
+    const read = this.reads;
     this.module ??= import(/* @vite-ignore */ moduleUrl()) as Promise<NearModule>;
     const ground = {
       height: (x: number, z: number) => coast.height(x, z, true),
@@ -288,8 +390,12 @@ export class NearSeaLayer {
       .then(
         (water) => {
           const old = this.sea;
+          this.followed = [];
+          this.bedStamp++;
           this.sea = { water, quality: v.quality, state: v.sea, coast, clock: old?.clock ?? 100, born: v.now };
           this.skyAt = -1e9;
+          // (the relief came in finer while the water was being made: made over both, its waves break where the shore no longer is)
+          if (this.reads !== read) water.groundChanged();
           if (this.sand) water.sand(this.sand);
           // (freed once the frames that read it are done)
           if (old) setTimeout(() => old.water.dispose(), 500);
@@ -444,6 +550,7 @@ export class NearSeaLayer {
         s.water.sky(this.skyTex);
         this.skyAt = v.now;
       }
+      this.move(v, s, [x, v.h, z], this.pace);
       s.water.render({
         camera: { ...v.camera, position: [x, v.h, z] },
         width: t.width,

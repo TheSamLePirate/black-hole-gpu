@@ -1650,8 +1650,9 @@ async function main() {
   setSceneryContact(() => camera.character.contact());
   // (the air's bending as the frame draws it, for the telescope's aim)
   setDrawnRefractivity(() => (settings.refraction ? renderer.refractivity(camera.viewSettings()) : 0));
-  camera.character.terrainRevision = () => renderer.earthTiles.stamp;
-  camera.character.surface = (body, q) => body !== "earth" || renderer.earthLandAt(q);
+  camera.character.terrainRevision = () => renderer.walkedStamp;
+  camera.character.surface = (body, q) => body !== "earth" || renderer.wadeAt(q) || renderer.earthLandAt(q);
+  camera.character.sink = (q) => renderer.strandSink(q);
   camera.character.hullBounds = () => renderer.ship.hullBound(settings.vessel);
   camera.character.obstacles = (q, r) => renderer.characterRenderer.stoneBlocks(q, r);
   camera.character.onEvent = (to, detail) => tarsEvent({ kind: "character", to, detail });

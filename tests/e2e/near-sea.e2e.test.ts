@@ -15,6 +15,8 @@ const VIEWS: Record<string, [number, number, number, number]> = {
   breakers: [34, 1.6, 60, -1],
   drone: [-25, 40, 15, -26],
   under: [120, -1.9, 25, 3],
+  // (on foot, there: the walker wades)
+  foot: [7, 0, 60, 0],
 };
 /** the beach: a place on it, the open sea's heading there [°] */
 const BEACH = { lat: 43.0669, lon: 6.1296, sea: 268 };
@@ -38,7 +40,7 @@ test.skipIf(!E2E)(
         if (why) throw new Error(`viewAt: ${why}`);
       };
       /** the place so far off the shore, on the line from the beach to the open sea */
-      const place = async ([off, h, turn, pitch]: [number, number, number, number]) => {
+      const offShore = async (off: number) => {
         const p = await app.js<[number, number] | null>(`(() => {
           const c = __bh.renderer.nearSea.coast, A = c.anchor, R = Math.PI / 180, a = ${BEACH.sea} * R;
           const x0 = (${BEACH.lon} * R - A.lon) * A.east, z0 = -(${BEACH.lat} * R - A.lat) * A.north;
@@ -47,7 +49,34 @@ test.skipIf(!E2E)(
           for (let s = from - 60; s < from + 600; s += 0.5) { const x = x0 + Math.sin(a) * s, z = z0 - Math.cos(a) * s, d = Math.abs(c.toShore(x, z) - ${off}); if (d < least) { least = d; best = [x, z]; } }
           return best && [(A.lat - best[1] / A.north) / R, (A.lon + best[0] / A.east) / R]; })()`);
         if (!p) throw new Error("no shore found");
+        return p;
+      };
+      const place = async ([off, h, turn, pitch]: [number, number, number, number]) => {
+        const p = await offShore(off);
         await at(p[0], p[1], h + geoid, BEACH.sea + turn, pitch);
+      };
+      /** the walker put on the dry sand, then walked to so far off the shore */
+      const walk = async (off: number, turn: number) => {
+        const from = await offShore(-6),
+          to = await offShore(off);
+        const why = await app.js(`__bh.camera.character.start("earth", ${from[0]}, ${from[1]}) ?? null`);
+        if (why) throw new Error(`walk: ${why}`);
+        const r = await app.js<{ off: number; bed: number; state: string; at: number; stopped: string | null }>(`(async () => {
+          const c = __bh.camera.character, R = __bh.renderer, n = R.nearSea, D = Math.PI / 180, f = () => new Promise((q) => requestAnimationFrame(q));
+          const t0 = performance.now(); while (performance.now() - t0 < 20000 && !(n.drawn && n.share >= 1 && performance.now() - t0 > 2500)) { __bh.touch(); await f(); }
+          // (east and north there, body-fixed: the way to the mark; then he turns along the shore)
+          const la = ${from[0]} * D, lo = ${from[1]} * D, a = Math.atan2((${to[1]} - ${from[1]}) * Math.cos(la), ${to[0]} - ${from[0]});
+          const way = (a) => { const e = [-Math.sin(lo), Math.cos(lo), 0], m = [-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)]; return e.map((x, k) => x * Math.sin(a) + m[k] * Math.cos(a)); };
+          const geo = () => { const [x, y, z] = c.q, p = Math.hypot(x, y); return [Math.atan2(z, p * (1 - 0.00669438)), Math.atan2(y, x)]; };
+          const off = () => { const [la, lo] = geo(), A = n.coast.anchor; return n.coast.toShore((lo - A.lon) * A.east, -(la - A.lat) * A.north); };
+          c.heading = way(a); c.yaw = 0; let stopped = null; const t1 = performance.now();
+          while (performance.now() - t1 < 25000 && off() < ${off}) { stopped = c.move(1, 0, 0.3) ?? stopped; __bh.touch(); await f(); }
+          c.heading = way(a + ${turn} * D); c.move(0.6, 0, 1.2); const t2 = performance.now(); while (performance.now() - t2 < 1000) { __bh.touch(); await f(); }
+          const [la2, lo2] = geo(); return { off: +off().toFixed(2), bed: +(n.groundAt(la2, lo2) ?? NaN).toFixed(2), state: n.state, at: Math.round(t2 - t1), stopped }; })()`);
+        console.log(JSON.stringify({ walk: r }));
+        // (he wades: past the water's edge, on the bed under the sea's level)
+        expect(r.off).toBeGreaterThan(off - 1.5);
+        expect(r.bed).toBeLessThan(0);
       };
       const stats = () => app.js<Stats | null>(`(() => { __bh.touch(); return __bh.renderer.nearSea?.stats() ?? null; })()`);
       const wanted = process.env.NEAR_VIEWS?.split(",");
@@ -68,7 +97,8 @@ test.skipIf(!E2E)(
           geoid = 60 - hc;
           first = false;
         }
-        await place(v);
+        if (name === "foot") await walk(v[0], v[2]);
+        else await place(v);
         const t0 = Date.now();
         let st = await stats();
         while (Date.now() - t0 < 45_000 && !(st?.state === "drawn" && st.share >= 1)) {

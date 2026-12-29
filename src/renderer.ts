@@ -5092,7 +5092,7 @@ export class Renderer {
     if (!this.sceneryTraceOn) (scp[3] = 0), (scp[11] = 0);
     f.set(scp, PARAMS.scenery);
     if (!o.probe && this.character?.active && this.character.body === "earth")
-      this.character.groundPatch.build(this.character.q, this.character.up(), (q) => this.character!.rawHeight(q), this.earthTiles.stamp);
+      this.character.groundPatch.build(this.character.q, this.character.up(), (q) => this.character!.rawHeight(q), this.walkedStamp);
     const walking = this.character?.active && this.character.ours && this.character.body === "earth" ? this.character.groundPatch : null;
     const at = PARAMS.walk;
     f.fill(0, at, at + 20);
@@ -5100,7 +5100,7 @@ export class Renderer {
       const eye = homePosition(s)!;
       const q = toBodyFixed("earth", eye, time).map((v) => v * M_METRES) as Vec3;
       const delta = q.map((v, i) => v - walking.origin[i]!) as Vec3;
-      f.set([dot3(delta, walking.right), dot3(delta, walking.up), dot3(delta, walking.forward), this.walkRasterOn ? 2 : 1], at);
+      f.set([dot3(delta, walking.right), dot3(delta, walking.up), dot3(delta, walking.forward), this.walkRasterNow ? 2 : 1], at);
       f.set([...walking.right, TABLE_WALK], at + 4);
       f.set([...walking.up, walking.size], at + 8);
       f.set([...walking.forward, walking.step], at + 12);
@@ -5212,7 +5212,7 @@ export class Renderer {
       s.band === "visible" &&
       s.renderMode === "physical" &&
       (this.tuneKey === 0 || rasterWanted) &&
-      (!walking || this.walkRasterOn) &&
+      (!walking || this.walkRasterNow) &&
       earthSurface &&
       Math.abs(earthSurface.lat) <= TERRAIN_CACHE_MAX_LAT &&
       // (D16: in a band — 102 km to leave the raster, 98 to enter it —, not a plain 100 km each frame)
@@ -14282,13 +14282,64 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       .finally(() => (this.keyBusy = false));
   }
   /** The camera, the light and the sea on the near sea's axes (x east, y up, z south); null: no Earth's sea by the camera. */
+  /** on foot by the sea: the walk drawn by the raster, which the near sea lies in — traced, as elsewhere, it would stop at a flat sheet */
+  private get walkRasterNow() {
+    return this.walkRasterOn || !!this.nearSea?.near;
+  }
+  /** the walker may stand there, in the water: over a bed known, no deeper than his waist (main.ts: character.surface) */
+  wadeAt(q: Vec3): boolean {
+    const g = cartToGeodetic(WGS84_A, WGS84_F, q),
+      h = this.nearSea?.groundAt(g.lat, g.lon);
+    return h !== null && h !== undefined && h > -1.05;
+  }
+  /** how far the strand and the bed lie under the ground the game draws there [m] (character.ts rawHeight), and their stamp */
+  strandSink(q: Vec3): number {
+    const n = this.nearSea;
+    if (!n?.drawn) return 0;
+    const g = cartToGeodetic(WGS84_A, WGS84_F, q);
+    return n.sinkAt(g.lat, g.lon);
+  }
+  /** the stamp of the ground he walks on: the relief's, and the near sea's strand and bed */
+  get walkedStamp() {
+    return this.earthTiles.stamp + (this.nearSea?.drawn ? this.nearSea.bedStamp + 1 : 0) * 1e7;
+  }
+  /** What moves in the near sea: the ships under way and the walker, by their boxes; the flown craft's jets or rotor over it. */
+  private nearSeaMovers(
+    axes: readonly (readonly number[])[],
+    ahead: { cam: { right: Vec3; up: Vec3; fwd: Vec3 }; local: (v: readonly number[]) => Vec3 },
+  ) {
+    const bodies: NearSeaView["bodies"] = [],
+      east = axes[0]!,
+      south = axes[2]!;
+    let press: NearSeaView["press"] = null;
+    for (const w of this.seaWakes) {
+      const yaw = Math.atan2(dot3(w.fwd, south as Vec3), dot3(w.fwd, east as Vec3));
+      if (w.len >= 0) {
+        const g = cartToGeodetic(WGS84_A, WGS84_F, w.p);
+        bodies.push({ lat: g.lat, lon: g.lon, h: -0.045 * w.len, yaw, size: [w.len, 0.045 * w.len + 6, w.beam], feet: false });
+        continue;
+      }
+      // (−1 less its jets' share of its weight, −3 less a rotor's: seatraffic.ts ourWake; its place where it is drawn)
+      const rotor = w.len < -2.5,
+        share = -w.len - (rotor ? 3 : 1);
+      const c = this.ship.ready && this.shipPose ? shipToCamera(this.shipPose, this.lastShipLook[0], this.lastShipLook[1]).t : null;
+      if (!c || share < 0.05) continue;
+      const at = ahead.local([0, 1, 2].map((k) => c[0]! * ahead.cam.right[k]! + c[1]! * ahead.cam.up[k]! + c[2]! * ahead.cam.fwd[k]!));
+      press = { from: at, span: w.beam, share, rotor };
+    }
+    const walker = this.character;
+    if (walker?.active && walker.ours && walker.body === "earth") {
+      const g = cartToGeodetic(WGS84_A, WGS84_F, walker.q);
+      bodies.push({ lat: g.lat, lon: g.lon, h: g.h - geoidN(g.lat, g.lon), yaw: 0, size: [0.5, 1.8, 0.4], feet: true });
+    }
+    return { bodies, press };
+  }
   private nearSeaView(t: Target, s: Settings): NearSeaView | null {
     const near = this.lastNear,
       cam = this.lastCam,
       H = this.seaHere,
       S = this.seaSurf;
-    if (!near || !cam || !H || H.world || !S || !this.rasterLiteNow || this.bodyRasterNow || this.lastBodies[near.index]?.id !== "earth")
-      return null;
+    if (!near || !cam || !H || H.world || !S || this.bodyRasterNow || this.lastBodies[near.index]?.id !== "earth") return null;
     if (this.nearSeaQuality === "off" || !this.earthGroundOf) return null;
     const g = patchGeodetic(near, WGS84_F);
     const n = g.normal,
@@ -14309,7 +14360,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       st && st.swell.hs > 0.12
         ? [{ height: Math.min(st.swell.hs, 4.5), period: Math.min(Math.max(st.swell.tp, 4), 16), towards: goes(st.swell.to), spread: 12 }]
         : [];
+    this.lastShipLook = [s.shipLookYaw, s.shipLookPitch];
     return {
+      ...this.nearSeaMovers([e, n, south], { cam, local }),
+      drawable: this.rasterLiteNow,
       lat: g.lat,
       lon: g.lon,
       h: S.hc,
@@ -14340,6 +14394,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       pre,
     };
   }
+  private lastShipLook: [number, number] = [0, 0];
   private encodeNearSea(enc: GPUCommandEncoder, t: Target, s: Settings, motion: () => GPUTexture) {
     const view = this.nearSeaView(t, s);
     if (!this.nearSea) {
@@ -14361,6 +14416,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     if (view) this.nearSea.groundStamp(this.earthTiles.stamp, view.now);
     if (!this.nearSea.update(view) || !view || !this.frameSplit) return;
     this.craftMotionOn = true;
+    // (the walker's and the grass's distance with the scene's: they stand in the water, not under it — the craft's is there already)
+    const stands = this.characterRenderer.occluder;
+    if (stands) this.layerDepth.mergeBox(enc, 3, t.sceneDepth, t.width, t.height, stands.depth, 0, 0, view.mPerM);
     this.nearSea.encode(
       enc,
       this.frameSplit,
