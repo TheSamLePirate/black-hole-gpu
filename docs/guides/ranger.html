@@ -546,7 +546,7 @@
 <li>ailleurs, il lâche tout, coupe le moteur et arrête la rotation ;</li>
 <li>en orbite, il finit nez prograde ; près d’un autre vaisseau, il annule la dérive et garde son attitude.</li>
 </ul>
-<p>Il renonce au bout de trente secondes. Reprendre le manche l’annule.</p>
+<p>Il continue tant que la rotation baisse, et renonce si elle ne baisse plus pendant trente secondes. Reprendre le manche l’annule. Amarré à un gros vaisseau, il annonce les minutes qu’il lui faut.</p>
 <aside class="note attention"><b>Attention</b><div><p>En avion, au-dessus de 3 km, cette touche coupe le moteur. Elle arrête la rotation, elle ne remet pas en palier : reprenez aussitôt le manche et les gaz.</p></div></aside>
 </section>
 
@@ -974,6 +974,7 @@
 <li><b>Les vitesses changent d’échelle.</b> L’Endurance file à près d’un quart de la vitesse de la lumière. Un transfert se planifie avec l’ordinateur de vol, jamais à l’œil.</li>
 </ul>
 <p>Pour aller d’un monde à l’autre, ouvrez l’onglet <b>MISSION</b> : il liste ceux de Gargantua, avec deux arrivées, <b>EN ORBITE</b> et <b>À CÔTÉ</b>. <kbd>0</kbd> et <span class="combo"><kbd>Maj</kbd><kbd>0</kbd></span> marchent aussi. Autour d’un de ces mondes, CIRC, le décollage et l’atterrissage fonctionnent comme ailleurs.</p>
+<p>Avec le moteur <b>Équipage</b>, l’ordinateur de vol propose aussi le <b>transfert à faible poussée</b> : onglet <b>ORBITE</b> pour un cercle plus grand ou plus petit, onglet <b>CIBLE</b> pour un vaisseau, un monde ou le trou de ver. Il pousse pendant des jours, en spirale. <b>PLANIFIER</b>, puis <b>VOLER LE TRANSFERT</b> : l’autopilote <b>Transfert</b> de la roue s’en charge.</p>
 
 <h3 id="temps-ralenti">Votre horloge et celle de la Terre</h3>
 <p>Près d’une masse énorme, et à grande vitesse, le temps passe moins vite. Le HUD donne ce rapport, <b>dτ/dt</b> : à 0,85, il s’écoule 51 minutes pour vous pendant qu’une heure passe au loin. La page CLK du cockpit additionne l’écart.</p>
@@ -986,7 +987,7 @@
 <tr><td>6 M</td><td>0,75</td><td>1 h 20</td></tr>
 </tbody>
 </table></div>
-<aside class="note jeu"><b>Et les sept ans par heure du film ?</b><div><p>Dans le film, une heure sur Miller vaut sept ans sur Terre. Il faut pour cela une planète collée à un trou noir qui tourne à un cheveu du maximum. Le jeu a placé Miller plus loin, à 10 M, pour qu’on puisse s’y rendre et en repartir. Ses horloges sont celles de cette orbite. L’école et les missions citent les sept ans du film : fiez-vous à l’affichage.</p></div></aside>
+<aside class="note jeu"><b>Et les sept ans par heure du film ?</b><div><p>Dans le film, une heure sur Miller vaut sept ans sur Terre. Il faut pour cela une planète collée à un trou noir qui tourne à un cheveu du maximum. Le jeu a placé Miller plus loin, à 10 M, pour qu’on puisse s’y rendre et en repartir. Ses horloges sont celles de cette orbite : une heure y vaut environ 1 h 11 au loin. L’école et les missions citent la phrase du film, puis donnent cette valeur.</p></div></aside>
 </section>
 
 <section id="systemes" court="Systèmes et pannes">
@@ -1165,7 +1166,7 @@
 <thead><tr><th>Mode</th><th>Touche</th><th>Ce que vous y faites</th></tr></thead>
 <tbody>
 <tr><td><b>Vaisseau</b></td><td><kbd>F1</kbd></td><td>Vous êtes aux commandes, quel que soit l’appareil : avion, hélicoptère, drone ou vaisseau.</td></tr>
-<tr><td><b>À pied</b></td><td><kbd>F2</kbd></td><td>Vous sortez de l’appareil posé et arrêté, ou vous descendez sur le sol qui est sous la caméra.</td></tr>
+<tr><td><b>À pied</b></td><td><kbd>F2</kbd></td><td>Vous sortez de l’appareil posé et arrêté. En caméra libre, vous descendez sur le sol qui est dessous. En vol, le jeu refuse : posez-vous d’abord.</td></tr>
 <tr><td><b>Caméra libre</b></td><td><kbd>F3</kbd></td><td>Vous quittez l’appareil des yeux. Il continue son vol, avec ses automatismes et son plan.</td></tr>
 <tr><td><b>Photo</b></td><td><kbd>F4</kbd></td><td>La vue seule, l’objectif, l’exposition, les rendus et les vidéos.</td></tr>
 </tbody>
