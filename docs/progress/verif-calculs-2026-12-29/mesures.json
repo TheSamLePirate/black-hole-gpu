@@ -1,0 +1,737 @@
+{
+ "machine": "Mac mini M1 (kerr-mini)",
+ "avant": "8c05cc6aa",
+ "apres": "ddb0b9e55",
+ "edmunds": {
+  "avant1": {
+   "images": 1037,
+   "mediane": 15.9,
+   "p95": 61.6,
+   "pire": 140.3,
+   "plusDe50": 148,
+   "plusDe100": 7,
+   "placements": [
+    [
+     "near",
+     3.56,
+     127.3
+    ],
+    [
+     "near",
+     7.1,
+     115.5
+    ],
+    [
+     "near",
+     10.63,
+     126.6
+    ],
+    [
+     "near",
+     14.14,
+     123.6
+    ],
+    [
+     "near",
+     17.65,
+     130.3
+    ],
+    [
+     "near",
+     21.22,
+     124.5
+    ],
+    [
+     "near",
+     24.74,
+     133.8
+    ]
+   ]
+  },
+  "apres1": {
+   "images": 1063,
+   "mediane": 16.3,
+   "p95": 61.6,
+   "pire": 85.1,
+   "plusDe50": 152,
+   "plusDe100": 0,
+   "placements": [
+    [
+     "near",
+     3.6,
+     61.9
+    ],
+    [
+     "near",
+     7.22,
+     72.9
+    ],
+    [
+     "near",
+     10.79,
+     64.8
+    ],
+    [
+     "near",
+     14.23,
+     60.1
+    ],
+    [
+     "near",
+     17.85,
+     70.3
+    ],
+    [
+     "near",
+     21.33,
+     66.5
+    ],
+    [
+     "near",
+     24.86,
+     60.5
+    ]
+   ]
+  },
+  "apres2": {
+   "images": 1069,
+   "mediane": 16.1,
+   "p95": 60.3,
+   "pire": 87.3,
+   "plusDe50": 150,
+   "plusDe100": 0,
+   "placements": [
+    [
+     "near",
+     3.61,
+     62.4
+    ],
+    [
+     "near",
+     7.26,
+     60.2
+    ],
+    [
+     "near",
+     10.74,
+     57.6
+    ],
+    [
+     "near",
+     14.32,
+     70.1
+    ],
+    [
+     "near",
+     17.88,
+     72.1
+    ],
+    [
+     "near",
+     21.43,
+     69.9
+    ],
+    [
+     "near",
+     24.96,
+     66.3
+    ]
+   ]
+  },
+  "avant2": {
+   "images": 1036,
+   "mediane": 16.2,
+   "p95": 62.8,
+   "pire": 197.4,
+   "plusDe50": 150,
+   "plusDe100": 7,
+   "placements": [
+    [
+     "near",
+     3.55,
+     135.3
+    ],
+    [
+     "near",
+     7.05,
+     135.2
+    ],
+    [
+     "near",
+     10.61,
+     137.2
+    ],
+    [
+     "near",
+     14.17,
+     133.6
+    ],
+    [
+     "near",
+     17.7,
+     129.4
+    ],
+    [
+     "near",
+     21.2,
+     124.7
+    ],
+    [
+     "near",
+     24.74,
+     134.5
+    ]
+   ]
+  }
+ },
+ "nice": {
+  "avant1": {
+   "vol": {
+    "frames": 935,
+    "alt": 593.8835462495613,
+    "median": 16.700000047683716,
+    "p95": 23.700000047683716,
+    "worst": 38.799999952316284,
+    "over50": 0,
+    "over100": 0
+   },
+   "arrivee": {
+    "occupeMs": 9654,
+    "incl": [
+     "9654 (root) :0",
+     "8471 decodeTile tile-decode-worker.js:3364",
+     "2717 waterMask tile-decode-worker.js:2002",
+     "2082 g.onmessage tile-decode-worker.js:3444",
+     "1417 levelTileMarked tile-decode-worker.js:2893",
+     "1408 imageryWords tile-decode-worker.js:3332",
+     "1279 levelTile tile-decode-worker.js:2682",
+     "1104 flattenUnderWater tile-decode-worker.js:2144",
+     "1020 pass tile-decode-worker.js:2179",
+     "964 loadGeometry tile-decode-worker.js:1160",
+     "872 run tile-decode-worker.js:2162",
+     "777 roadMask tile-decode-worker.js:1848"
+    ],
+    "self": [
+     "2240 waterMask tile-decode-worker.js:2002",
+     "758 readSVarint tile-decode-worker.js:1449",
+     "554 imageryWords tile-decode-worker.js:3332",
+     "499 levelTile tile-decode-worker.js:2682",
+     "462 run tile-decode-worker.js:2162",
+     "459 (garbage collector) :0",
+     "344 orthoWord tile-decode-worker.js:3292",
+     "232 getImageData :0"
+    ]
+   },
+   "enVol": {
+    "occupeMs": 2652
+   }
+  },
+  "apres1": {
+   "vol": {
+    "frames": 933,
+    "alt": 594.538121004636,
+    "median": 16.59999990463257,
+    "p95": 23.5,
+    "worst": 31,
+    "over50": 0,
+    "over100": 0
+   },
+   "arrivee": {
+    "occupeMs": 7086,
+    "incl": [
+     "7086 (root) :0",
+     "6052 decodeTile tile-decode-worker.js:3403",
+     "1989 g.onmessage tile-decode-worker.js:3483",
+     "1438 imageryWords tile-decode-worker.js:3371",
+     "1277 levelTileMarked tile-decode-worker.js:2932",
+     "1191 levelTile tile-decode-worker.js:2721",
+     "985 flattenUnderWater tile-decode-worker.js:2183",
+     "926 pass tile-decode-worker.js:2218",
+     "844 orthoWord tile-decode-worker.js:3331",
+     "793 run tile-decode-worker.js:2201",
+     "760 loadGeometry tile-decode-worker.js:1160",
+     "721 waterMask tile-decode-worker.js:2002"
+    ],
+    "self": [
+     "576 readSVarint tile-decode-worker.js:1449",
+     "483 levelTile tile-decode-worker.js:2721",
+     "426 run tile-decode-worker.js:2201",
+     "397 imageryWords tile-decode-worker.js:3371",
+     "361 orthoWord tile-decode-worker.js:3331",
+     "330 (garbage collector) :0",
+     "230 getImageData :0",
+     "207 smooth2 tile-decode-worker.js:3327"
+    ]
+   },
+   "enVol": {
+    "occupeMs": 2072
+   }
+  },
+  "apres2": {
+   "vol": {
+    "frames": 944,
+    "alt": 594.2129880575487,
+    "median": 16.699999809265137,
+    "p95": 23.699999809265137,
+    "worst": 32.200000047683716,
+    "over50": 0,
+    "over100": 0
+   },
+   "arrivee": {
+    "occupeMs": 56524,
+    "incl": [
+     "56524 (root) :0",
+     "56288 decodeTile tile-decode-worker.js:3403",
+     "50015 loadGeometry tile-decode-worker.js:1160",
+     "47461 waterMask tile-decode-worker.js:2002",
+     "42833 readSVarint tile-decode-worker.js:1449",
+     "4223 bridgeMask tile-decode-worker.js:2065",
+     "2545 VectorTileLayer tile-decode-worker.js:1316",
+     "2545 mvtLayer tile-decode-worker.js:1676",
+     "2545 maskLayer tile-decode-worker.js:1771",
+     "2545 readValueMessage tile-decode-worker.js:1355",
+     "1964 g.onmessage tile-decode-worker.js:3483",
+     "1873 roadMask tile-decode-worker.js:1848"
+    ],
+    "self": [
+     "42831 readSVarint tile-decode-worker.js:1449",
+     "9726 loadGeometry tile-decode-worker.js:1160",
+     "1743 levelTile tile-decode-worker.js:2721",
+     "574 waterMask tile-decode-worker.js:2002",
+     "139 imageryWords tile-decode-worker.js:3371",
+     "139 orthoWord tile-decode-worker.js:3331",
+     "121 fillRings tile-decode-worker.js:2095",
+     "108 clearOverBridges tile-decode-worker.js:2275"
+    ]
+   },
+   "enVol": {
+    "occupeMs": 1924
+   }
+  },
+  "avant2": {
+   "vol": {
+    "frames": 939,
+    "alt": 594.5378666839679,
+    "median": 16.5,
+    "p95": 23.5,
+    "worst": 36.700000047683716,
+    "over50": 0,
+    "over100": 0
+   },
+   "arrivee": {
+    "occupeMs": 9036,
+    "incl": [
+     "9036 (root) :0",
+     "8024 decodeTile tile-decode-worker.js:3364",
+     "2621 waterMask tile-decode-worker.js:2002",
+     "2017 g.onmessage tile-decode-worker.js:3444",
+     "1307 levelTileMarked tile-decode-worker.js:2893",
+     "1297 imageryWords tile-decode-worker.js:3332",
+     "1181 levelTile tile-decode-worker.js:2682",
+     "1036 flattenUnderWater tile-decode-worker.js:2144",
+     "965 pass tile-decode-worker.js:2179",
+     "887 loadGeometry tile-decode-worker.js:1160",
+     "836 run tile-decode-worker.js:2162",
+     "699 orthoWord tile-decode-worker.js:3292"
+    ],
+    "self": [
+     "2077 waterMask tile-decode-worker.js:2002",
+     "635 readSVarint tile-decode-worker.js:1449",
+     "476 levelTile tile-decode-worker.js:2682",
+     "475 run tile-decode-worker.js:2162",
+     "427 imageryWords tile-decode-worker.js:3332",
+     "364 orthoWord tile-decode-worker.js:3292",
+     "340 (garbage collector) :0",
+     "260 loadGeometry tile-decode-worker.js:1160"
+    ]
+   },
+   "enVol": {
+    "occupeMs": 2740
+   }
+  }
+ },
+ "arbresEnRetard": {
+  "image": {
+   "v60": {
+    "images": 802,
+    "pireM": 211.4,
+    "p95M": 199.5,
+    "plusDe210": 1
+   },
+   "v150": {
+    "images": 778,
+    "pireM": 218,
+    "p95M": 203.4,
+    "plusDe210": 9
+   },
+   "v300": {
+    "images": 500,
+    "pireM": 222.3,
+    "p95M": 202.8,
+    "plusDe210": 10
+   }
+  },
+  "ddb0b9e55": {
+   "v60": {
+    "images": 842,
+    "pireM": 221.3,
+    "p95M": 205.3,
+    "plusDe210": 28
+   },
+   "v150": {
+    "images": 839,
+    "pireM": 237.2,
+    "p95M": 215.2,
+    "plusDe210": 61
+   },
+   "v300": {
+    "images": 575,
+    "pireM": 260.3,
+    "p95M": 232.1,
+    "plusDe210": 86
+   }
+  },
+  "6441b869d": {
+   "v60": {
+    "images": 842,
+    "pireM": 205.4,
+    "p95M": 184.4,
+    "plusDe210": 0
+   },
+   "v150": {
+    "images": 830,
+    "pireM": 203.4,
+    "p95M": 186.1,
+    "plusDe210": 0
+   },
+   "v300": {
+    "images": 564,
+    "pireM": 219.5,
+    "p95M": 185.6,
+    "plusDe210": 2
+   }
+  }
+ },
+ "images": {
+  "note": "part des pixels [%] ; A = avant (deux lancements), B = après (B3 : avec 1cc19c19e), T = témoin défectueux : 1 % des arbres ôtés, l'eau décalée d'un texel",
+  "edmunds-oasis": {
+   "A1-A2": {
+    "any": 2.568,
+    "over8": 0.012,
+    "over24": 0.01,
+    "mean": 0.0184,
+    "max": 218
+   },
+   "B1-B2": {
+    "any": 2.154,
+    "over8": 0.012,
+    "over24": 0.01,
+    "mean": 0.0168,
+    "max": 218
+   },
+   "A1-B1": {
+    "any": 0.844,
+    "over8": 0.012,
+    "over24": 0.01,
+    "mean": 0.0122,
+    "max": 218
+   },
+   "A2-B3": {
+    "any": 1.871,
+    "over8": 0.012,
+    "over24": 0.01,
+    "mean": 0.0159,
+    "max": 218
+   },
+   "A2-T": {
+    "any": 5.306,
+    "over8": 0.875,
+    "over24": 0.431,
+    "mean": 0.2344,
+    "max": 218
+   }
+  },
+  "edmunds-sous-bois": {
+   "A1-A2": {
+    "any": 9.637,
+    "over8": 0.34,
+    "over24": 0.002,
+    "mean": 0.1289,
+    "max": 27
+   },
+   "B1-B2": {
+    "any": 17.104,
+    "over8": 1.074,
+    "over24": 0.071,
+    "mean": 0.2955,
+    "max": 82
+   },
+   "A1-B1": {
+    "any": 18.255,
+    "over8": 1.119,
+    "over24": 0.072,
+    "mean": 0.3066,
+    "max": 82
+   },
+   "A2-B3": {
+    "any": 21.838,
+    "over8": 1.739,
+    "over24": 0.166,
+    "mean": 0.4252,
+    "max": 82
+   },
+   "A2-T": {
+    "any": 11.36,
+    "over8": 0.388,
+    "over24": 0.004,
+    "mean": 0.1428,
+    "max": 84
+   }
+  },
+  "nice-var": {
+   "A1-A2": {
+    "any": 2.222,
+    "over8": 0.208,
+    "over24": 0.093,
+    "mean": 0.059,
+    "max": 201
+   },
+   "B1-B2": {
+    "any": 2.962,
+    "over8": 0.332,
+    "over24": 0.141,
+    "mean": 0.0927,
+    "max": 204
+   },
+   "A1-B1": {
+    "any": 2.755,
+    "over8": 0.406,
+    "over24": 0.19,
+    "mean": 0.1095,
+    "max": 204
+   },
+   "A2-B3": {
+    "any": 2.065,
+    "over8": 0.286,
+    "over24": 0.118,
+    "mean": 0.0688,
+    "max": 204
+   },
+   "A2-T": {
+    "any": 4.443,
+    "over8": 0.597,
+    "over24": 0.243,
+    "mean": 0.1454,
+    "max": 204
+   }
+  },
+  "nice-promenade": {
+   "A1-A2": {
+    "any": 5.724,
+    "over8": 0.39,
+    "over24": 0.137,
+    "mean": 0.0798,
+    "max": 179
+   },
+   "B1-B2": {
+    "any": 5.532,
+    "over8": 0.343,
+    "over24": 0.128,
+    "mean": 0.0725,
+    "max": 104
+   },
+   "A1-B1": {
+    "any": 5.455,
+    "over8": 0.148,
+    "over24": 0.051,
+    "mean": 0.0431,
+    "max": 99
+   },
+   "A2-B3": {
+    "any": 5.6,
+    "over8": 0.289,
+    "over24": 0.108,
+    "mean": 0.0644,
+    "max": 179
+   },
+   "A2-T": {
+    "any": 12.276,
+    "over8": 2.39,
+    "over24": 1.056,
+    "mean": 0.4645,
+    "max": 179
+   }
+  }
+ },
+ "arriveesProfilees": [
+  {
+   "version": "ddb0b9e55+6441b869d",
+   "i": 1,
+   "occupeMs": 8339,
+   "self": [
+    "680 readSVarint tile-decode-worker.js:1449",
+    "650 levelTile tile-decode-worker.js:2721",
+    "558 run tile-decode-worker.js:2201"
+   ]
+  },
+  {
+   "version": "ddb0b9e55+6441b869d",
+   "i": 2,
+   "occupeMs": 10768,
+   "self": [
+    "1035 levelTile tile-decode-worker.js:2721",
+    "1020 run tile-decode-worker.js:2201",
+    "937 readSVarint tile-decode-worker.js:1449"
+   ]
+  },
+  {
+   "version": "ddb0b9e55+6441b869d",
+   "i": 3,
+   "occupeMs": 9255,
+   "self": [
+    "892 levelTile tile-decode-worker.js:2721",
+    "675 readSVarint tile-decode-worker.js:1449",
+    "629 run tile-decode-worker.js:2201"
+   ]
+  },
+  {
+   "version": "ddb0b9e55+6441b869d",
+   "i": 4,
+   "occupeMs": 11015,
+   "self": [
+    "1079 levelTile tile-decode-worker.js:2721",
+    "968 readSVarint tile-decode-worker.js:1449",
+    "903 run tile-decode-worker.js:2201"
+   ]
+  },
+  {
+   "version": "ddb0b9e55+6441b869d",
+   "i": 5,
+   "occupeMs": 10570,
+   "self": [
+    "1018 levelTile tile-decode-worker.js:2721",
+    "816 run tile-decode-worker.js:2201",
+    "787 readSVarint tile-decode-worker.js:1449"
+   ]
+  },
+  {
+   "version": "ddb0b9e55+6441b869d",
+   "i": 6,
+   "occupeMs": 54083,
+   "self": [
+    "42479 readSVarint tile-decode-worker.js:1449",
+    "8422 loadGeometry tile-decode-worker.js:1160",
+    "411 waterMask tile-decode-worker.js:2002"
+   ]
+  },
+  {
+   "version": "ddb0b9e55+6441b869d",
+   "i": 7,
+   "occupeMs": 7098,
+   "self": [
+    "524 levelTile tile-decode-worker.js:2721",
+    "498 readSVarint tile-decode-worker.js:1449",
+    "427 imageryWords tile-decode-worker.js:3371"
+   ]
+  },
+  {
+   "version": "ddb0b9e55+6441b869d",
+   "i": 8,
+   "occupeMs": 6906,
+   "self": [
+    "489 run tile-decode-worker.js:2201",
+    "468 levelTile tile-decode-worker.js:2721",
+    "451 readSVarint tile-decode-worker.js:1449"
+   ]
+  },
+  {
+   "version": "1cc19c19e",
+   "i": 1,
+   "occupeMs": 9416,
+   "self": [
+    "1013 levelTile tile-decode-worker.js:2731",
+    "775 run tile-decode-worker.js:2211",
+    "482 (anon) tile-decode-worker.js:2597"
+   ]
+  },
+  {
+   "version": "1cc19c19e",
+   "i": 2,
+   "occupeMs": 9058,
+   "self": [
+    "870 levelTile tile-decode-worker.js:2731",
+    "856 run tile-decode-worker.js:2211",
+    "440 (anon) tile-decode-worker.js:2597"
+   ]
+  },
+  {
+   "version": "1cc19c19e",
+   "i": 3,
+   "occupeMs": 6687,
+   "self": [
+    "512 levelTile tile-decode-worker.js:2731",
+    "457 run tile-decode-worker.js:2211",
+    "450 imageryWords tile-decode-worker.js:3381"
+   ]
+  },
+  {
+   "version": "1cc19c19e",
+   "i": 4,
+   "occupeMs": 6667,
+   "self": [
+    "499 levelTile tile-decode-worker.js:2731",
+    "456 imageryWords tile-decode-worker.js:3381",
+    "434 run tile-decode-worker.js:2211"
+   ]
+  },
+  {
+   "version": "1cc19c19e",
+   "i": 5,
+   "occupeMs": 6730,
+   "self": [
+    "564 imageryWords tile-decode-worker.js:3381",
+    "499 levelTile tile-decode-worker.js:2731",
+    "422 run tile-decode-worker.js:2211"
+   ]
+  },
+  {
+   "version": "1cc19c19e",
+   "i": 6,
+   "occupeMs": 9029,
+   "self": [
+    "827 levelTile tile-decode-worker.js:2731",
+    "815 run tile-decode-worker.js:2211",
+    "486 imageryWords tile-decode-worker.js:3381"
+   ]
+  },
+  {
+   "version": "1cc19c19e",
+   "i": 7,
+   "occupeMs": 8316,
+   "self": [
+    "825 levelTile tile-decode-worker.js:2731",
+    "666 run tile-decode-worker.js:2211",
+    "543 imageryWords tile-decode-worker.js:3381"
+   ]
+  },
+  {
+   "version": "1cc19c19e",
+   "i": 8,
+   "occupeMs": 6892,
+   "self": [
+    "524 levelTile tile-decode-worker.js:2731",
+    "480 run tile-decode-worker.js:2211",
+    "480 imageryWords tile-decode-worker.js:3381"
+   ]
+  }
+ ],
+ "arriveesJoueesS": [
+  41.1,
+  38.6,
+  36.6,
+  36.6,
+  38.5,
+  38.2,
+  38.4
+ ]
+}

@@ -80,9 +80,9 @@ Ses rayons (la couronne) ne se voient plus qu'à l'éclipse. [Planche](docs/prog
 
 **Sol proche (28 déc., Mac mini M1)** — le sol au ras de l'horizon n'est plus en dalles et murets : ses sommets sont placés par un sinus exact. [Avant et après](docs/progress/sol-dalles-2026-12-28/avant-apres.jpg).
 
-**Forêt d'Edmunds (28 déc., Mac mini M1, branche `perf/calculs-cpu`)** — voler au-dessus ne fige plus l'image : les arbres sont placés hors de l'image, et ce sont les mêmes. Pire image d'un vol : 161 → 89 ms. [Avant et après](docs/progress/edmunds-foret-worker-2026-12-28/avant-apres.jpg).
+**Forêt d'Edmunds (28 déc., Mac mini M1, branche `perf/calculs-cpu`)** — voler au-dessus ne fige plus l'image : les arbres sont placés hors de l'image, et ce sont les mêmes. Pire image d'un vol : 140–197 → 85–87 ms. [Avant et après](docs/progress/edmunds-foret-worker-2026-12-28/avant-apres.jpg).
 
-**Calculs de la Terre (28 déc., Mac mini M1, branche `perf/calculs-cpu`)** — l'eau des tuiles se calcule sept fois plus vite à l'arrivée à Nice (5,2 → 0,7 s dans le worker des tuiles), à résultat identique. En vol, la cadence ne change pas.
+**Calculs de la Terre (28 déc., Mac mini M1, branche `perf/calculs-cpu`)** — l'eau des tuiles se calcule presque quatre fois plus vite à l'arrivée à Nice (2,7 → 0,7 s dans le worker des tuiles), à résultat identique. En vol, la cadence ne change pas. Un blocage de ce worker, vu 3 fois sous le profileur, n'est pas revenu en 8 arrivées depuis la correction de la lecture des tuiles ; sa cause reste probable, pas prouvée.
 
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
@@ -380,7 +380,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-29 00:44 UTC — Edmunds et Nice revérifiés sur le code fusionné : vols, images, arbres, lecture des tuiles (§8)
+
+- Contribution à la destination : la preuve des lots du 28 décembre (forêt hors de l'image, eau des tuiles), demandée par la session qui coordonne. Aucun code changé ici.
+- Mesuré, Mac mini M1, `8c05cc6aa` contre `ddb0b9e55`, deux vols par version, dans l'ordre avant, après, après, avant ([mesures](docs/progress/verif-calculs-2026-12-29/mesures.json)) :
+  - Edmunds : images de plus de 100 ms 7 et 7 → 0 et 0 ; pire image 140 et 197 → 85 et 87 ms ; médiane inchangée (16 ms).
+  - Nice : `waterMask` à l'arrivée 2,7 et 2,6 → 0,7 s ; images en 20 s de vol 935 et 939 → 933 et 944. **Le « sept fois » du 28 décembre (5,2 → 0,7 s) était trop flatteur** : l'écart est de 3,7 fois.
+- Blocage du worker des tuiles, sous le profileur : 3 arrivées sur 13 (53 à 57 s) avant `1cc19c19e`, 0 sur 8 après. Un tel écart peut encore venir du hasard (environ une chance sur cinq). Sans profileur : aucun blocage en 9 arrivées, monde complet en 37 à 41 s.
+- Images figées, toutes horloges tenues, pixel à pixel ([planche](docs/progress/verif-calculs-2026-12-29/images-figees.jpg)) : à l'oasis, seul le compteur d'images diffère de façon visible (0,012 % des pixels de plus de 8 niveaux, comme entre deux lancements identiques) ; le témoin, 1 % des arbres ôtés, en donne 0,875 %.
+  À Nice, 0,15 à 0,41 % entre versions et 0,21 à 0,39 % entre lancements identiques : les voitures. Le témoin, l'eau décalée d'un texel, donne 0,60 et 2,39 %.
+- Limites : en sous-bois, l'herbe bouge d'un lancement à l'autre et le témoin ne se voit pas ; hors de l'herbe, l'écart entre versions (0,04 à 0,13 %) dépasse celui de deux lancements identiques (0,003 %), en points épars dans le ciel et le feuillage, cause non établie. M1 Max, PC et iPad non mesurés. Les cinq explorateurs touchés par la lecture des tuiles n'ont pas été lancés ici.
+- Suite : le bord de la forêt avance encore par pas d'environ 200 m, défaut ancien.
+
 ### 2026-12-28 23:07 UTC — Tuiles : la lecture des coordonnées ne fait plus échouer l'optimiseur de Chrome en boucle (§8)
+
 
 - Contribution à la destination : préparation des tuiles régulière (§8). Trouvé en vérifiant à Nice le nouveau calcul de l'eau, déjà en ligne.
 - Trouvé : sous le profileur, deux arrivées à Nice de la version en ligne ont occupé le worker des tuiles 53 et 57 s, au lieu de 7. Le temps y est dans `readSVarint` et `loadGeometry`, les bibliothèques qui lisent les tuiles, pas dans `fillRings` (0,1 et 0,3 s).
