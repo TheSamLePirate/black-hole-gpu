@@ -61,6 +61,7 @@ import { C_MPS, M_METRES, M_SECONDS } from "../units";
 import { cross, dot as dot3, lin, sub as sub3 } from "../math/vec3";
 import { frameNow } from "../frameclock";
 import { t, tf } from "../i18n";
+import { SHUTTLE_REACH } from "../shuttle/entry-law";
 import { unitsOf } from "../ui/unitsys";
 
 import { netFrame } from "./netcraft";
@@ -193,8 +194,8 @@ function fcContext(
 function fcSiteTrack(this: CameraController, site: Site): SiteTrack | null {
   const c = this.fcContext();
   if (!c || c.body !== site.body) return null;
-  // (the Shuttle's crossrange: 1 085 nautical miles, its delta wing made for it)
-  const reach = fleet.active === "shuttle" ? 2000e3 : fleet.active === "ranger" ? 600e3 : 150e3;
+  // (the Shuttle's crossrange: what its entry's planner flies to — of its 1 085 nautical miles)
+  const reach = fleet.active === "shuttle" ? SHUTTLE_REACH : fleet.active === "ranger" ? 600e3 : 150e3;
   const name = site.name.split(",")[0]!;
   const cam = cameraFrame(this.s);
   const nav = this.ourNav(cam);
@@ -1224,6 +1225,11 @@ function approach(
 function goAround(this: CameraController, why: { what: "axis" | "high" | "low"; by: number } | null = null): boolean {
   const R = this.entryRun;
   if (this.pilot.auto !== "entry" || !R || R.phase !== "glide" || !R.site?.runway || R.ga || this.rolling) return false;
+  // (a glider: no engine to go around on — the pilot's key refused, in words; its minima missed, it lands as it can)
+  if (fleet.active === "shuttle") {
+    if (!why) this.onPilotMessage?.(t("No go-around: the Shuttle glides, its engines are dead — this approach is the one"));
+    return !why;
+  }
   R.ga = { phase: "climb" };
   R.gaN = (R.gaN ?? 0) + 1;
   R.gOuter = R.prof = R.trkInt = R.gRise = R.aglPrev = R.flareTau = R.spiral = R.side = undefined;

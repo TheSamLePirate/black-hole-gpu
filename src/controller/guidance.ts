@@ -156,7 +156,7 @@ export const GUIDANCE: readonly GuidanceOwner[] = [
     f35Only: true,
     airborne: true,
     label: () => t("orbit"),
-    refusal: () => t("Orbit: the F-35's — the A320 flies its FCU (a heading) or its MCDU's hold"),
+    refusal: () => t("Orbit: the F-35's — the A320 turns by its FCU (a heading), or holds before an approach (the wheel, Approach)"),
   },
   {
     id: "hold",
@@ -165,7 +165,7 @@ export const GUIDANCE: readonly GuidanceOwner[] = [
     f35Only: true,
     airborne: true,
     label: () => t("tactical order"),
-    refusal: () => t("Hold: the A320's is its MCDU's (HOLD at a fix of its plan)"),
+    refusal: () => t("Hold here: the F-35's — the A320 holds before an approach (the wheel, Approach: hold)"),
   },
   {
     id: "break",

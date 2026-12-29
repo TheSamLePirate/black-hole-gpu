@@ -2,7 +2,9 @@ import { afterEach, expect, test } from "bun:test";
 import { driftHold, SPACE_ASSIST, spaceRateLaw } from "../src/controller/spaceassist";
 import { unitOf } from "../src/controller/motion";
 import { overPlace, resetFlights, TRANQUILITY } from "./helpers/flight";
+import { cameraFrame } from "../src/camera";
 import { CameraController } from "../src/controls";
+import { altitudeOver } from "../src/system/our-surface";
 import { fleet, fleetSpinStart, fleetStart } from "../src/fleet";
 import { lin } from "../src/math/vec3";
 import { defaultSettings, presets } from "../src/settings";
@@ -132,3 +134,29 @@ test("assisted near a craft: the RCS let go holds the drift against it at nothin
   expect(a.v1).toBeLessThan(0.01);
   expect(r.v1).toBeGreaterThan(0.2);
 }, 120_000);
+
+test("the hover let go, then engaged lower: held where the craft is, not back up where it first was (29 Dec 2026)", () => {
+  const { c, fly } = overPlace("moon", TRANQUILITY.lat, TRANQUILITY.lon, 1, true, "lander");
+  const up = () => c.ourNav(cameraFrame(c.s))!;
+  const h = () => altitudeOver("moon", up().X, up().t);
+  fly(10);
+  const first = h();
+  c.pilot.setAuto("hover");
+  expect(c.pilot.auto).toBe("none");
+  fly(12);
+  c.pilot.setAuto("hover");
+  const again = h();
+  expect(first - again).toBeGreaterThan(60);
+  fly(40);
+  // (its fall stopped first, below; then up to the place it took, never to the first)
+  expect(Math.abs(h() - again)).toBeLessThan(25);
+}, 60_000);
+
+test("⇧X in the Ranger docked to the Endurance: told to take the Endurance — its own thrusters would take minutes", () => {
+  const { c } = overPlace("earth", 0, 0, 400, false);
+  fleet.links = [{ a: "endurance", pa: 0, b: "ranger", pb: 0 } as never];
+  expect(c.recoverStart()).toBe("Recovery: docked to the Endurance — take it ([ ]), then ⇧X: its thrusters stop the whole");
+  expect(c.spaceRecover).toBeFalsy();
+  fleet.links = [];
+  expect(c.recoverStart()).toMatch(/stopping the turn/);
+});

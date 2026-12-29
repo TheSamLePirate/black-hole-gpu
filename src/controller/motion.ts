@@ -540,7 +540,7 @@ function flyHome(this: CameraController, p: ReturnType<typeof repPose>, vRep: Ve
   // (pushed back by its tug: not braked at idle — controller/a320ground.ts)
   const pushed = !!ab && !!this.a320PushOut && this.a320Push?.phase !== "idle";
   const idleBrake =
-    this.pilot.throttle <= 0 && this.pilot.auto === "none" && allDown && !pushed && !(ab && (ab.autobrake > 0 || this.a320Reverse > 0))
+    this.pilot.throttle <= 0 && this.pilot.auto === "none" && allDown && !pushed && !(ab && (!ab.idleBrakes || this.a320Reverse > 0))
       ? 1
       : 0;
   // (its parking brake set, its chocks: braked hard)

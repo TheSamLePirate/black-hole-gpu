@@ -5,11 +5,11 @@
 // stable craft at a key (⇧X, the F-35's) — the turn stopped, then over a ground a hover, in orbit prograde held.
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import { fleet } from "../fleet";
-import { t } from "../i18n";
+import { t, tf } from "../i18n";
 import { cameraFrame } from "../camera";
 import { dot as dot3 } from "../math/vec3";
 import { gearHeight, solidBody } from "../system/our-surface";
-import { isAircraft, VESSELS } from "../vessels";
+import { isAircraft, type VesselId, VESSELS } from "../vessels";
 import type { FlightContext, PilotInput } from "../pilot";
 import type { CameraController } from "../controls";
 
@@ -105,6 +105,18 @@ function spaceRecoverStart(this: CameraController): string {
   if (this.docked) return t("Recovery: docked — the assembly is held");
   if (this.landed || this.rolling) return t("Recovery: on the ground");
   const V = VESSELS[fleet.active];
+  if (fleet.active === "shuttle") {
+    if (this.ascent) return t("Recovery: the Shuttle is climbing — U gives it back to its guidance");
+    // (a glider in the air: no hover, no engine — its landing guidance flies the glide, wings and speed; 29 Dec 2026: it « hovered »)
+    if (this.airFlight.inAir) {
+      this.spaceRecover = null;
+      if (P.auto !== "entry") P.setAuto("entry");
+      return t("Recovery: the landing guidance takes the glide");
+    }
+  }
+  // (docked to one far heavier: its thrusters would take minutes to stop the whole — the Ranger's on the turning Endurance, given up at 30 s)
+  const big = fleet.assembly(fleet.active).find((v) => v !== fleet.active && v !== "iss" && (VESSELS[v as VesselId]?.mass ?? 0) > 5 * V.mass);
+  if (big) return tf("Recovery: docked to the {0} — take it ([ ]), then ⇧X: its thrusters stop the whole", VESSELS[big as VesselId].name);
   if (V.lands && groundBelow(this) < SPACE_ASSIST.hoverBelow) {
     this.spaceRecover = null;
     if (P.auto !== "hover") P.setAuto("hover");
@@ -136,6 +148,8 @@ function spaceAssistStep(this: CameraController, inp: PilotInput, dt: number, re
   this.systemsStep(inp, real);
   // (station keeping let go: its held point forgotten — controller/stationkeep.ts)
   if (this.pilot.auto !== "keep") this.keepRun = null;
+  // (the hover let go: its place too — engaged again, it holds where the craft then is, not where it first was — 29 Dec 2026)
+  if (this.pilot.auto !== "hover") this.ourAnchor = null;
   if (isAircraft(fleet.active)) {
     this.spaceRate = null;
     this.spaceRecover = null;

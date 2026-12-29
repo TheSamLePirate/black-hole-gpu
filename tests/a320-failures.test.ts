@@ -275,3 +275,21 @@ describe("A320 failures", () => {
     expect(FAILURES.flatMap((f) => f.props).every((p) => P[p] === 0)).toBeTrue();
   }, 60_000);
 });
+
+test("the levers at idle brake while taxiing, the autobrake armed or not; rolling out, armed, they leave it to the autobrake (Sam, 29 Dec 2026)", () => {
+  const A = new A320Fcs();
+  const at = (groundSpeed: number, o: Partial<Parameters<typeof fcsIn>[0]> = {}) => {
+    A.step(fcsIn({ lever: 0, ias: groundSpeed * 1.94, groundSpeed, onGround: true, airborne: false, groundSpoilers: false, ...o }));
+    return A.idleBrakes;
+  };
+  expect([at(8), at(40)]).toEqual([true, true]);
+  A.autobrake = 2;
+  // (taxiing; a landing roll before its spoilers; braking by itself, then to the stop)
+  expect(at(8)).toBeTrue();
+  expect(at(60)).toBeFalse();
+  expect([at(60, { groundSpoilers: true }), A.abActive]).toEqual([false, true]);
+  expect([at(8, { groundSpoilers: true }), A.abActive]).toEqual([false, true]);
+  // (let go by the levers, idle again: taxiing)
+  at(8, { lever: 0.3 });
+  expect([A.abActive, at(8)]).toEqual([false, true]);
+});

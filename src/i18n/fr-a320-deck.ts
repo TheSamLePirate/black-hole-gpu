@@ -28,9 +28,9 @@ export default {
     "Molette : cap visé — clic : pousser (managé), Maj-clic ou bouton du milieu : tirer (sélecté)",
   "Arm LOC mode": "Armer le mode LOC",
   "Toggle heading / track and vs / fpa": "HDG-V/S / TRK-FPA",
-  "Hard AP1 disconnect (Shift - D for soft disconnect)": "Déconnexion de l'AP1",
-  "Hard AP2 disconnect (Shift - D for soft disconnect)": "Déconnexion de l'AP2",
-  "Hard ATHR disconnect (Ctrl - D for soft disconnect)": "Déconnexion de l'A/THR",
+  "Autopilot 1: engage or let go": "Pilote automatique 1 : engager ou couper",
+  "Autopilot 2: engage or let go": "Pilote automatique 2 : engager ou couper",
+  "Autothrust: arm or let go": "Auto-poussée : armer ou couper",
   "Scroll for altitude target, click to push, shift-click or middle mouse to pull":
     "Molette : altitude visée — clic : pousser (managé), Maj-clic ou bouton du milieu : tirer (sélecté)",
   "Altitude select 100 / 1000ft": "Pas de l'altitude : 100 / 1000 ft",

@@ -826,7 +826,7 @@ export const SPACE_LESSONS: SpaceLesson[] = [
       {
         who: "you",
         name: "On the runway",
-        say: "Shift G: the landing autopilot — or follow the ring by hand. Gear at 90 metres, the nose up, wheels at 200 knots.",
+        say: "Shift G: the landing autopilot — or follow the ring by hand. Gear by 600 metres, it takes eight seconds; the nose up, wheels at 200 knots.",
         done: { landed: true },
         max: 900,
         auto: [{ auto: "entry" }],

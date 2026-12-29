@@ -117,6 +117,8 @@ import { Fmgc } from "./a320/fmgc/fmgc";
 import { Mcdu } from "./a320/mcdu/mcdu";
 import type { McduHost } from "./a320/mcdu/types";
 import { DeckPicker } from "./a320/deckpick";
+import { GOAL as ASCENT_GOAL } from "./controller/ascent";
+import { dapAuto } from "./shuttle/du/data";
 import { fcuAct } from "./controller/fcu-acts";
 import { type DeckGame, deckCall, deckChanged, deckTip, deckWired } from "./a320/deckgame";
 import { lostOf } from "./shuttle/aborts";
@@ -4403,7 +4405,11 @@ async function main() {
       if (camera.pilot.auto !== "takeoff") pilotAuto("takeoff");
       return null;
     },
-    launchGoal: () => ({ ...camera.launchGoal }),
+    // (the Shuttle's own when none is asked: the orbit its guidance aims at)
+    launchGoal: () => {
+      const g = camera.launchGoal;
+      return fleet.active === "shuttle" ? { altKm: g.altKm ?? ASCENT_GOAL.altKm, incDeg: g.incDeg ?? ASCENT_GOAL.incDeg } : { ...g };
+    },
     missionTargets: () => camera.missionTargets(),
     missionPlan: (spec) => camera.missionPlan(spec),
     missionCommit: () => camera.missionCommit(),
@@ -5760,8 +5766,9 @@ async function main() {
   const shuttleGame: ShuttleDeckGame = {
     gearDown: () => camera.gearDown,
     setGear: (down) => setGear(down),
-    auto: () => camera.pilot.auto === "entry" || camera.pilot.auto === "land",
-    setAuto: (on) => void (on ? pilotAuto("entry") : pilotAuto(camera.pilot.auto)),
+    // (as its flight display says it: src/shuttle/du/data.ts dapAuto)
+    auto: () => dapAuto(camera),
+    setAuto: (on) => void (on ? pilotAuto(camera.ascent ? "takeoff" : "entry") : pilotAuto(camera.pilot.auto)),
     bay: () => camera.shuttleBay,
     setBay: (open) => panel.toast(camera.shuttleBaySet(open)),
     chuteOut: () => camera.shuttle.chute !== "stowed" && camera.shuttle.chute !== "gone",
@@ -6701,6 +6708,7 @@ async function main() {
         navLights: settings.navLights,
         landingLights: settings.landingLights,
         nodes: camera.plan.nodes.length,
+        transfer: !!camera.transfer || P.auto === "transfer",
         mapOpen: flightHud.mapView,
         ringRpm: ring ? ring.rpm : null,
         vessels,
@@ -6925,6 +6933,12 @@ async function main() {
         easyTakeoff: () => say(camera.a320EasyTakeoff()),
         assist: (level) => panel.setValue("a320Assist", level),
         nextView: () => nextView(1),
+        hub: () => flightHub.open(),
+        place: () => placePanel.open(),
+        school: () => flightSchool(instrHost),
+        challenges: () => challengePanel.open(),
+        photo: openPhoto,
+        replay: replayOpen,
       },
     );
   };
@@ -7390,7 +7404,10 @@ async function main() {
       },
       { label: { fr: "Piloter", en: "Fly" }, key: "K", run: () => actions["btn-ship"]!() },
       { label: { fr: "Placer le vaisseau", en: "Place the ship" }, run: () => placePanel.open() },
-      { label: { fr: "Voler en F-35", en: "Fly the F-35" }, run: () => flightHub.open() },
+      // (the aircraft set up there: the one left, else the F-35 — ui/flighthub.ts prepareFlight)
+      ((n) => ({ label: { fr: `Voler en ${n}`, en: `Fly the ${n}` }, run: () => flightHub.open() }))(
+        VESSELS[fleet.active === "a320" || isHeli(fleet.active) ? fleet.active : "f35"].name,
+      ),
       ...(settings.netMenu ? [{ label: { fr: "Réseau", en: "Network" }, run: openNetwork }] : []),
       { label: { fr: "Défis et courses", en: "Challenges and races" }, run: () => challengePanel.open() },
       {

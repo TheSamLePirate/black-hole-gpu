@@ -708,8 +708,15 @@ export default {
   "A brick with wings": "Une brique avec des ailes",
   "It falls six times steeper than an airliner. Speed is all we have: the speed brake spends it, the turns lose the height.":
     "Elle tombe six fois plus raide qu'un avion de ligne. La vitesse est tout ce que nous avons : l'aérofrein la dépense, les virages perdent la hauteur.",
-  "Shift G: the landing autopilot — or follow the ring by hand. Gear at 90 metres, the nose up, wheels at 200 knots.":
-    "Maj G : l'autopilote d'atterrissage — ou suivez l'anneau à la main. Le train à 90 mètres, le nez haut, les roues à 200 nœuds.",
+  "Shift G: the landing autopilot — or follow the ring by hand. Gear by 600 metres, it takes eight seconds; the nose up, wheels at 200 knots.":
+    "Maj G : le pilote automatique d'atterrissage — ou suivez l'anneau à la main. Le train avant 600 mètres, il met huit secondes ; nez haut, roues à 200 nœuds.",
+  "No go-around: the Shuttle glides, its engines are dead — this approach is the one":
+    "Pas de remise de gaz : la Navette plane, moteurs éteints — cette approche est la bonne",
+  "Recovery: the Shuttle is climbing — U gives it back to its guidance": "Rétablissement : la Navette monte — U la rend à son guidage",
+  "Recovery: the landing guidance takes the glide": "Rétablissement : le guidage d'atterrissage prend le plané",
+  "Recovery: docked to the {0} — take it ([ ]), then ⇧X: its thrusters stop the whole":
+    "Rétablissement : amarré à l'{0} — prenez ses commandes ([ ]), puis ⇧X : ses propulseurs arrêtent l'ensemble",
+  ENTRY: "RENTRÉE",
   "The autopilot flies the cone, the steep final, the flare.": "L'autopilote vole le cône, la finale raide, l'arrondi.",
   Stopped: "Arrêtée",
   "The drag chute comes by itself. Keep it straight, brake below 140 knots.":

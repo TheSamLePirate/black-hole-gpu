@@ -2062,7 +2062,7 @@ function hubCompute(this: CameraController): HubInfo | null {
     if (R.phase === "wait")
       return {
         ...base(
-          "ENTRY",
+          t("ENTRY"),
           t("coasting to the deorbit burn, the time sped up"),
           [
             [t("Burn in"), dur(R.tBurn - nowS)],
@@ -2077,7 +2077,7 @@ function hubCompute(this: CameraController): HubInfo | null {
       const D = this.deorbitAssist(R, nowS);
       return {
         ...base(
-          "ENTRY",
+          t("ENTRY"),
           D.cue?.cut ? t("Δv delivered — cut the engine") : t("the deorbit burn, retrograde"),
           [
             ["Δv", `${R.done.toFixed(0)} / ${R.dv.toFixed(0)} m/s`],
@@ -2134,7 +2134,7 @@ function hubCompute(this: CameraController): HubInfo | null {
         ]);
       return {
         ...base(
-          "ENTRY",
+          t("ENTRY"),
           LA && LA.out.q > 50 ? t("the guided entry — the bank flown to the site") : t("falling to the air"),
           rows,
           miss ? `→ ${tf("hand-over {0} from its aim (Mach {1})", km(miss.dist), R.handover)}` : heat,
@@ -2188,7 +2188,7 @@ function hubCompute(this: CameraController): HubInfo | null {
     const rw = R.leg === "final" ? this.runwayView() : null;
     return {
       ...base(
-        "ENTRY",
+        t("ENTRY"),
         phase,
         rows,
         app

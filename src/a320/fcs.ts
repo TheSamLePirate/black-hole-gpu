@@ -80,6 +80,9 @@ export interface FcsInputs {
 const clamp = (x: number, a: number, b: number) => Math.min(Math.max(x, a), b);
 const toward = (x: number, to: number, rate: number, dt: number) => x + clamp(to - x, -rate * dt, rate * dt);
 
+/** the autobrake brakes from this ground speed on [m/s]: 40 kt */
+const AB_FROM = 20.6;
+
 export class A320Fcs {
   surfaces: A320Surfaces = restSurfaces();
   /** each spoiler panel L1…L5, R1…R5 [deg] */
@@ -106,6 +109,9 @@ export class A320Fcs {
   autobrake = 0;
   abActive = false;
   brake = 0;
+  /** the wheels braked with the levers at idle, as with the autobrake off: disarmed, or armed and not braking, under its 40 kt — Sam, 29 Dec
+   *  2026: armed, it left the aircraft rolling on at idle while taxiing */
+  idleBrakes = true;
   private abI = 0;
   decel = 0;
   private lastSpeed = Number.NaN;
@@ -130,10 +136,11 @@ export class A320Fcs {
     if (Number.isFinite(this.lastSpeed) && dt > 0)
       this.decel += ((this.lastSpeed - i.groundSpeed) / dt - this.decel) * Math.min(dt / 0.3, 1);
     this.lastSpeed = i.groundSpeed;
-    if (this.autobrake && i.onGround && i.groundSpoilers && i.lever <= 0.01 && i.groundSpeed > 20.6) this.abActive = true;
+    if (this.autobrake && i.onGround && i.groundSpoilers && i.lever <= 0.01 && i.groundSpeed > AB_FROM) this.abActive = true;
     const H = i.powered ?? null;
     // (the autobrake works on the normal brakes only — the green's)
     if (!i.onGround || i.lever > 0.05 || this.autobrake === 0 || (H && !H.brakes.normal)) this.abActive = false;
+    this.idleBrakes = !this.abActive && (this.autobrake === 0 || i.groundSpeed <= AB_FROM);
     if (this.abActive) {
       const target = [0, 1.7, 3, 12][this.autobrake]!;
       const e = target - this.decel;

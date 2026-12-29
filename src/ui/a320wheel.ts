@@ -66,6 +66,13 @@ export interface A320WheelActions {
   easyTakeoff(): void;
   assist(level: "realistic" | "assisted"): void;
   nextView(): void;
+  /** a flight prepared, a place; the school, the challenges; a photo, the replay (its trailer) — as the F-35's wheel has them */
+  hub(): void;
+  place(): void;
+  school(): void;
+  challenges(): void;
+  photo(): void;
+  replay(trailer: boolean): void;
 }
 
 const pad3 = (n: number) => String(Math.round(n)).padStart(3, "0");
@@ -263,7 +270,24 @@ export function a320Wheel(S: A320WheelState, A: A320WheelActions): WheelItem[] {
         },
       ],
     },
-    { label: { fr: "Vue", en: "View" }, key: "V", run: () => A.nextView() },
+    {
+      label: { fr: "Vol et école", en: "Flight & school" },
+      sub: [
+        { label: { fr: "Préparer un vol", en: "Prepare a flight" }, run: A.hub },
+        { label: { fr: "Placer", en: "Place" }, run: A.place },
+        { label: { fr: "École de vol", en: "Flight school" }, run: A.school },
+        { label: { fr: "Défis, combats, missions", en: "Challenges, fights, missions" }, run: A.challenges },
+      ],
+    },
+    {
+      label: { fr: "Caméra", en: "Camera" },
+      sub: [
+        { label: { fr: "Vue suivante", en: "Next view" }, key: "V", run: () => A.nextView() },
+        { label: { fr: "Photo", en: "Photo" }, run: A.photo },
+        { label: { fr: "Replay", en: "Replay" }, run: () => A.replay(false) },
+        { label: { fr: "Bande-annonce", en: "Trailer" }, run: () => A.replay(true) },
+      ],
+    },
   ];
   return items;
 }
