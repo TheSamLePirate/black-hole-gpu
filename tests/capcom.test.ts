@@ -78,7 +78,7 @@ test("put on orbit, or in the air, from the ground: no lift-off said — it went
 test("down on its engines: no wheels said to the Lander (29 Dec 2026)", () => {
   const down: Partial<CapcomInput> = { mode: "landed", stage: "ground", callsign: "Lander", stopped: true, grade: "A", height: 0 };
   const flown: Partial<CapcomInput> = { stage: "approach", callsign: "Lander" };
-  expect(fly([flown, { ...down, onEngines: true }]).out.map((x) => x.text)).toEqual(["Lander, Houston. We copy you down. Textbook."]);
+  expect(fly([flown, { ...down, legs: true }]).out.map((x) => x.text)).toEqual(["Lander, Houston. Contact, engines stopped. Textbook."]);
   // (the witness: on a runway, the wheels)
   expect(fly([flown, down]).out.map((x) => x.text)).toEqual(["Lander, Houston. Wheels stop. Textbook."]);
 });

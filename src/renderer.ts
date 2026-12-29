@@ -1173,6 +1173,8 @@ export class Renderer {
   shipFocus: { body: string; c: Vec3; altKm: number } | null = null;
   /** PLAN-J2 J2-2: the craft the free camera follows (main.ts subjectFocus) — its ground held as the flown craft's */
   subjectFocus: { body: string; c: Vec3; altKm: number } | null = null;
+  /** our own craft flown on by its autopilot while another player is followed (game/heldcraft.ts): its ground held too, far from the view */
+  heldFocus: { body: string; c: Vec3; altKm: number } | null = null;
   /** its ground held (true); false: the flown craft's alone, as before (the e2e's comparison — j2-contact-camera, phase ai) */
   anchorSubject = true;
   /**
@@ -4889,7 +4891,8 @@ export class Renderer {
       // contact level's tiles round it, the windows following the camera still; strategy §19.4)
       // (Sam, 12 Nov 2026: and the craft the free camera follows — each led along its own motion)
       if (t === this.live) {
-        const held = s.earthTerrain && this.earthMaps.tier ? [this.shipFocus, this.anchorSubject ? this.subjectFocus : null] : [];
+        const held =
+          s.earthTerrain && this.earthMaps.tier ? [this.heldFocus, this.shipFocus, this.anchorSubject ? this.subjectFocus : null] : [];
         const R = solarBody("earth")!.radius;
         this.earthTiles.setAnchors(
           held
@@ -4897,7 +4900,7 @@ export class Renderer {
             .map((C) => ({
               c: C.c,
               agl: heightOverGround("earth", C.c.map((x) => x * R) as Vec3),
-              id: C === this.shipFocus ? "ship" : "subject",
+              id: C === this.shipFocus ? "ship" : C === this.heldFocus ? "held" : "subject",
             })),
         );
       }

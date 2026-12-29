@@ -198,7 +198,7 @@ export function lessonItems(): PlaneItem[] {
   ];
 }
 
-/** Challenges: the helicopters' rescues, the courses and landings (their best medal), the figures (their best /20), the aerobatic box. */
+/** Challenges: the courses and landings (their best medal), the helicopters' rescues, the figures (their best /20), the aerobatic box. */
 export function challengeItems(): PlaneItem[] {
   const B = store.getJSON<Record<string, { score: number; medal?: string | null }>>("kerr.challenges", {});
   const A = store.getJSON<Record<string, number>>("kerr.aero.best", {});
@@ -227,7 +227,8 @@ export function challengeItems(): PlaneItem[] {
     text: L({ fr: "Cinq figures d'affilée, chacune jugée, notées sur 100", en: "Five figures in a row, each judged, marked out of 100" }),
     mark: A.box !== undefined ? `${A.box.toFixed(0)}/100` : undefined,
   };
-  return [...heliItems("rescue", { fr: "Secours en hélicoptère", en: "Helicopter rescues" }), ...chal, ...figs, box];
+  // (the helicopters' rescues: defined for the title, shown on no screen until 29 Dec 2026)
+  return [...chal, ...heliItems("rescue", { fr: "Secours en hélicoptère", en: "Helicopter rescues" }), ...figs, box];
 }
 
 export const LESSON_HOWS: { id: LessonHow; label: Text }[] = [

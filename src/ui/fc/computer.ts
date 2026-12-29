@@ -26,7 +26,7 @@ import {
   type Porkchop,
 } from "../../fc/ops";
 import { elements, len, nodesAgainst, timeTo, type Elements, type V3 } from "../../fc/kepler";
-import type { Site } from "../../game/sites";
+import { type Site, siteName } from "../../game/sites";
 import type { KerrOrbit } from "../../fc/kerr-ops";
 import { alignOverSite, firstReachable, sitePasses, type Pass, type SiteTrack } from "../../fc/land-ops";
 import { horizon, isco } from "../../physics";
@@ -35,7 +35,7 @@ import { isProbe, PROBES } from "../../system/probes";
 import { BODY_NAMES } from "../../targeting";
 import { G0 } from "../../units";
 import { store } from "../../util/storage";
-import { t, tf } from "../../i18n";
+import { numLocale, t, tf } from "../../i18n";
 import { el as h } from "../kit";
 import { dur, km, ms, part, rM, transferAt } from "./format";
 import { VESSEL_IDS } from "../../vessels";
@@ -355,9 +355,9 @@ export class FlightComputer {
     let where: "ap" | "pe" | "now" = "ap";
     const seg = h("div", "fc-seg");
     for (const [w, l] of [
-      ["ap", "AT AP"],
-      ["pe", "AT PE"],
-      ["now", "NOW"],
+      ["ap", t("AT AP")],
+      ["pe", t("AT PE")],
+      ["now", t("NOW")],
     ] as ["ap" | "pe" | "now", string][]) {
       const b = h("button", w === where ? "on" : "", l);
       b.onclick = () => {
@@ -524,7 +524,7 @@ export class FlightComputer {
     const nearest = (inf: typeof info) => {
       const soonest = inf.filter((x) => x.first).sort((a, b) => a.first!.t - b.first!.t)[0];
       return soonest
-        ? tf("the site the orbit passes nearest — now {0}", soonest.st.name.split(",")[0]!)
+        ? tf("the site the orbit passes nearest — now {0}", siteName(soonest.st).split(",")[0]!)
         : t("the site the orbit passes nearest");
     };
     const list = h("div", "fc-sites");
@@ -539,7 +539,7 @@ export class FlightComputer {
     for (const x of info) {
       const s = x.st;
       const b = h("button", "fc-site" + (cur && cur.name === s.name ? " on" : ""));
-      b.innerHTML = `<b>${s.name}</b><small>${Math.abs(s.lat).toFixed(2)}° ${s.lat >= 0 ? "N" : "S"} · ${Math.abs(s.lon).toFixed(2)}° ${s.lon >= 0 ? "E" : "W"}${s.runway ? ` · ${tf("runway {0}", String(Math.round((s.rwy ?? 0) / 10) % 36 || 36).padStart(2, "0"))}` : ""}</small><small>${status(x)}</small>`;
+      b.innerHTML = `<b>${siteName(s)}</b><small>${Math.abs(s.lat).toFixed(2)}° ${s.lat >= 0 ? "N" : "S"} · ${Math.abs(s.lon).toFixed(2)}° ${s.lon >= 0 ? "E" : "W"}${s.runway ? ` · ${tf("runway {0}", String(Math.round((s.rwy ?? 0) / 10) % 36 || 36).padStart(2, "0"))}` : ""}</small><small>${status(x)}</small>`;
       lines.push(b.lastElementChild as HTMLElement);
       b.onclick = () => {
         this.host.setSite(s);
@@ -552,7 +552,7 @@ export class FlightComputer {
     const sel = cur ? info.find((x) => x.st.name === cur.name) : null;
     if (sel && sel.tr) {
       const card = h("div", "fc-card");
-      card.append(h("div", "fc-card-t", tf("{0} — the next passes", sel.st.name.split(",")[0]!)));
+      card.append(h("div", "fc-card-t", tf("{0} — the next passes", siteName(sel.st).split(",")[0]!)));
       const tab = h("table", "fc-burns");
       const none = h("div", "fc-after", t("No pass: the craft is not on a closed orbit about this world"));
       const table = (x: (typeof info)[number]) => {
@@ -581,7 +581,7 @@ export class FlightComputer {
         t("Align the orbit over the site"),
         tf(
           "A plane change that puts a pass right over {0} within a day — the burn's point along the next orbit and the arrival chosen for the least Δv (v Δi, the velocity turned); then the entry finds that pass",
-          sel.st.name.split(",")[0]!,
+          siteName(sel.st).split(",")[0]!,
         ),
         [],
         () => {
@@ -721,10 +721,10 @@ export class FlightComputer {
             clamped: (asked, kept) =>
               tf(
                 "A_z {0} km is outside this point's orbits ({1}–{2} km): {3} km kept",
-                Math.round(asked).toLocaleString(),
-                azMinKm.toLocaleString(),
-                azMaxKm.toLocaleString(),
-                Math.round(kept).toLocaleString(),
+                Math.round(asked).toLocaleString(numLocale()),
+                azMinKm.toLocaleString(numLocale()),
+                azMaxKm.toLocaleString(numLocale()),
+                Math.round(kept).toLocaleString(numLocale()),
               ),
           }).el,
         );
@@ -874,9 +874,9 @@ export class FlightComputer {
       let where: "ap" | "pe" | "now" = "ap";
       const seg = h("div", "fc-seg");
       for (const [w, l] of [
-        ["ap", "AT AP"],
-        ["pe", "AT PE"],
-        ["now", "NOW"],
+        ["ap", t("AT AP")],
+        ["pe", t("AT PE")],
+        ["now", t("NOW")],
       ] as ["ap" | "pe" | "now", string][]) {
         const b = h("button", w === where ? "on" : "", l);
         b.onclick = () => {

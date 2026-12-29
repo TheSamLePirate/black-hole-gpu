@@ -7,7 +7,7 @@
 
 import type { HeliTaskId } from "../../heli/tasks";
 import markUrl from "../../../assets/title/kerr-mark.webp";
-import { lang, onLangChange, setLang, tr, type Text } from "../../i18n";
+import { lang, onLangChange, setLang, tr, type Text, dayU } from "../../i18n";
 import { autosave, type GameSave, slots } from "../../game/save";
 import { button, el, h } from "../kit";
 import type { MenuAction } from "../menu/actions";
@@ -214,7 +214,7 @@ export function agoText(ms: number, l = lang): string {
         ? `${Math.round(s / 3600)} h`
         : fr
           ? `${Math.round(s / 86400)} j`
-          : `${Math.round(s / 86400)} d`;
+          : `${Math.round(s / 86400)} ${dayU()}`;
   return (fr ? T.ago.fr : T.ago.en).replace("{0}", v);
 }
 

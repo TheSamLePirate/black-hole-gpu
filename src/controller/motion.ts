@@ -7,7 +7,7 @@ import { terrainAhead } from "../game/gpws";
 import { gradeLanding } from "../game/report";
 import { advanceToMouth, driftToGlue } from "../system/wormhole-flight";
 import { BELLY, GEARS, gearForces, mulM3, tippedOver, touchdownVerdict, worldTensor, type GearOut } from "../gear";
-import { t, tf } from "../i18n";
+import { num, t, tf } from "../i18n";
 import { unitsOf } from "../ui/unitsys";
 import { inv3 } from "../pilot";
 import { blToCartesian, cameraFrame, repPose, repToHolePose, setHolePose, setHomePose, setRepPose } from "../camera";
@@ -230,7 +230,7 @@ function fallStep(this: CameraController, simDt: number, keys: Vec3, fast: boole
         const name = BODY_NAMES[F.id as Body];
         const v = r.impact;
         this.onPilotMessage?.(
-          v > TUNING.crashSpeed ? `Crashed on ${name} at ${v.toFixed(0)} m/s` : `Landed on ${name} · ${v.toFixed(1)} m/s`,
+          v > TUNING.crashSpeed ? tf("Crashed on {0} at {1} m/s", name, num(v)) : tf("Landed on {0} · {1} m/s", name, num(v, 1)),
         );
         if (v > TUNING.crashSpeed) this.crashed(`${VESSELS[fleet.active].name}: crashed on ${name} at ${v.toFixed(0)} m/s`);
         if (this.pilot.auto !== "none" && this.pilot.auto !== "takeoff") this.pilot.setAuto(this.pilot.auto);
@@ -934,7 +934,7 @@ function flyHome(this: CameraController, p: ReturnType<typeof repPose>, vRep: Ve
       const nav = this.ourNav(cameraFrame(s));
       if (nav) this.levelShip(nav.radial);
       this.onPilotMessage?.(
-        v > TUNING.crashSpeed ? `Crashed on ${name} at ${v.toFixed(0)} m/s` : `Landed on ${name} · ${v.toFixed(1)} m/s`,
+        v > TUNING.crashSpeed ? tf("Crashed on {0} at {1} m/s", name, num(v)) : tf("Landed on {0} · {1} m/s", name, num(v, 1)),
       );
       if (v > TUNING.crashSpeed) this.crashed(`${VESSELS[fleet.active].name}: crashed on ${name} at ${v.toFixed(0)} m/s`);
     }

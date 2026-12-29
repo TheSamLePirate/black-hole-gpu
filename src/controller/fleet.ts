@@ -162,6 +162,22 @@ function groundBody(this: CameraController): string | undefined {
 function switchVessel(this: CameraController, id: VesselId, o: { takenOver?: boolean } = {}): string | null {
   const s = this.s;
   if (id === fleet.active) return null;
+  // (another player's kind, to look at his: placed where he is, never set down on a runway as a craft of ours chosen — that placing gave our own,
+  // held meanwhile, back at once: the followed view never came, 29 Dec 2026, net-held on kerr-mini)
+  // (nor « Flying the H145 »: he flies it)
+  if (this.followsOther) {
+    const [start, say] = [this.onJetStart, this.onPilotMessage];
+    this.onJetStart = start && (() => {});
+    this.onPilotMessage = undefined;
+    this.followsOther = false;
+    try {
+      return this.switchVessel(id, o);
+    } finally {
+      this.onJetStart = start;
+      this.onPilotMessage = say;
+      this.followsOther = true;
+    }
+  }
   // (climbing on its tank: its crew stays with it to the orbit — controller/ascent.ts)
   if (this.ascent) return t_("The Shuttle is climbing: its crew stays aboard to the orbit");
   const cam = cameraFrame(s);

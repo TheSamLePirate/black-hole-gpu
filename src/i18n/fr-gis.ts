@@ -1,5 +1,9 @@
 // French for the GIS viewer (docs/PLAN-GIS-VIEWER-AAA.md): the explorer (ui/gis-panel.ts), its button, the 3D marks.
 export default {
+  "3D objects": "Objets 3D",
+  "The monuments and the tower cranes of the world, set in 3D at their real place":
+    "Les monuments et les grues à tour du monde, posés en 3D à leur vraie place",
+  "Tower crane": "Grue à tour",
   "GIS viewer": "Visualiseur SIG",
   "GIS viewer — WMS, WMTS, XYZ and KML layers over the Earth (the free camera without a craft)":
     "Visualiseur SIG — couches WMS, WMTS, XYZ et KML sur la Terre (caméra libre, sans appareil)",
@@ -372,4 +376,49 @@ export default {
   "Frame at {0} m": "Cadre à {0} m",
   Curtain: "Rideau",
   "Back to the camera before": "Revenir à la caméra d'avant",
+  "document not kept: add it again": "document non conservé : ajoutez-le à nouveau",
+  "over {0} documents": "plus de {0} documents",
+  "deeper than {0}": "plus de {0} niveaux de liens",
+  "missing in the archive": "absent de l'archive",
+  "document over 64 MB": "document de plus de 64 Mo",
+  "no ground in the middle of the view to put it on": "aucun sol au milieu de la vue où le poser",
+  "could not read it ({0})": "lecture impossible ({0})",
+  "no « {0} » in the catalogue": "« {0} » n'est pas au catalogue",
+  "not read": "non lu",
+  "no layer « {0} » in this service any more": "ce service n'a plus de couche « {0} »",
+  "Global 1:5M stratigraphic geologic units, basins and crater ejecta (Fortezzo et al. 2020)":
+    "Unités géologiques stratigraphiques au 1:5 000 000, bassins et éjectas de cratères, sur toute la Lune (Fortezzo et al. 2020)",
+  "Subsurface mass concentrations (mascons) under lunar basins, measured by GRAIL":
+    "Concentrations de masse (mascons) sous les bassins lunaires, mesurées par GRAIL",
+  "Permanently shadowed cold traps & illumination near the lunar South Pole (65°S–90°S)":
+    "Pièges froids toujours à l'ombre et éclairement près du pôle Sud de la Lune (65°S–90°S)",
+  "Sub-metre LRO Narrow Angle Camera orthomosaic of the Apollo 15 landing site & Rima Hadley":
+    "Orthomosaïque submétrique de la caméra NAC de LRO : le site d'Apollo 15 et Rima Hadley",
+  "Global LOLA colour hypsometry over Tycho and the southern highlands":
+    "Altitudes en couleurs par LOLA, sur Tycho et les hautes terres du sud",
+  "Stylised lunar topographic map with official IAU crater & mare labels":
+    "Carte topographique stylisée de la Lune, cratères et mers nommés par l'UAI",
+  "Every historic and modern soft landing on the Moon, with mission attributes (offline GeoJSON)":
+    "Tous les atterrissages en douceur sur la Lune, anciens et récents, avec leur mission (GeoJSON hors ligne)",
+  "Live Perseverance rover drive path across Jezero Crater delta, direct from NASA JPL MMGIS":
+    "Le trajet de Perseverance dans le delta du cratère Jezero, en direct de MMGIS (NASA JPL)",
+  "Every Perseverance rover stop with sol, RMC and drive telemetry, live from NASA JPL":
+    "Chaque arrêt de Perseverance avec son sol, son RMC et sa télémétrie, en direct du JPL de la NASA",
+  "Live Curiosity rover path climbing Mount Sharp in Gale Crater, from NASA JPL MMGIS":
+    "Le trajet de Curiosity sur le mont Sharp, dans le cratère Gale, en direct de MMGIS (NASA JPL)",
+  "Every Curiosity rover stop in Gale Crater with sol and distance telemetry":
+    "Chaque arrêt de Curiosity dans le cratère Gale, avec son sol et sa distance",
+  "25 cm/pixel HiRISE orthomosaic of Perseverance's landing site and river delta (40× sharper than CTX)":
+    "Orthomosaïque HiRISE à 25 cm par pixel du site de Perseverance et de son delta (40 fois plus fine que CTX)",
+  "Ultra-high-resolution HiRISE mosaic of Bradbury Landing and Mount Sharp foothills":
+    "Mosaïque HiRISE à très haute résolution de Bradbury Landing et du pied du mont Sharp",
+  "Global Martian chronostratigraphy: Noachian, Hesperian and Amazonian units (Tanaka et al. 2014)":
+    "Chronostratigraphie de Mars : unités noachiennes, hespériennes et amazoniennes (Tanaka et al. 2014)",
+  "Global surface thermal inertia derived from Mars Global Surveyor TES":
+    "Inertie thermique du sol de Mars, tirée du spectromètre TES de Mars Global Surveyor",
+  "Colour hypsometry from Olympus Mons (+21 km) to Hellas Planitia (−8 km)":
+    "Altitudes en couleurs, d'Olympus Mons (+21 km) à Hellas Planitia (−8 km)",
+  "Stylised Martian topographic map with official IAU names": "Carte topographique stylisée de Mars, avec les noms de l'UAI",
+  "Every successful surface mission on Mars, with agency, year and notes (offline GeoJSON)":
+    "Toutes les missions de surface réussies sur Mars : agence, année, notes (GeoJSON hors ligne)",
 };

@@ -1,3 +1,4 @@
+import { num, tf } from "../i18n";
 import type { CameraFrame } from "../camera";
 import { zamo } from "../physics";
 import { properBodyAxes } from "../system/local-patch";
@@ -111,7 +112,13 @@ export function ourOrbitPose(p: OrbitPlacement, t: number): Pose {
   const B = solarState(p.body, t);
   const X = add(B.pos, r);
   const el = elements(b.mass, r, v, equatorAxes(p.body, t));
-  const note = `${b.name}: orbit ${Math.round((el.rp - R) / KM)} × ${Math.round((el.ra - R) / KM)} km, i ${((el.i * 180) / Math.PI).toFixed(1)}°`;
+  const note = tf(
+    "{0}: orbit {1} × {2} km, i {3}°",
+    tf(b.name),
+    num((el.rp - R) / KM),
+    num((el.ra - R) / KM),
+    num((el.i * 180) / Math.PI, 1),
+  );
   return { frame: "ours", X, vel: add(B.vel, v), fwd: unit(v), up: unit(r), note };
 }
 
@@ -132,7 +139,7 @@ export function ourGroundPose(id: string, lat: number, lon: number, t: number): 
     fwd: unit(east),
     up,
     landed: { body: id, q },
-    note: `${b.name}: landed at ${lat.toFixed(2)}°, ${lon.toFixed(2)}°`,
+    note: tf("{0}: landed at {1}°, {2}°", tf(b.name), num(lat, 2), num(lon, 2)),
   };
 }
 
@@ -151,7 +158,7 @@ export function ourLevelPose(id: string, lat: number, lon: number, t: number): P
     vel: groundVelocity(id, X, t),
     fwd: unit(east),
     up,
-    note: `${b.name}: over ${lat.toFixed(2)}°, ${lon.toFixed(2)}°`,
+    note: tf("{0}: over {1}°, {2}°", tf(b.name), num(lat, 2), num(lon, 2)),
   };
 }
 
@@ -355,7 +362,7 @@ export function theirOrbitPose(p: OrbitPlacement & { rM?: number }, t: number, s
       vel,
       fwd: p.retrograde ? (f.ep.map((c) => -c) as Vec3) : f.ep,
       up: f.er,
-      note: `Gargantua: circular orbit at ${r.toFixed(2)} M (${o.vZamo.toFixed(3)} c)`,
+      note: tf("Gargantua: circular orbit at {0} M ({1} c)", num(r, 2), num(o.vZamo, 3)),
     };
   }
   const def = sysBody(GARGANTUA_SYSTEM, p.body);
@@ -384,7 +391,7 @@ export function theirOrbitPose(p: OrbitPlacement & { rM?: number }, t: number, s
     vel: cart(b),
     fwd: unit(rel),
     up,
-    note: `${def.name}: orbit ${Math.round(((rp - F.R) * mPerM) / 1e3)} × ${Math.round(((ra - F.R) * mPerM) / 1e3)} km`,
+    note: tf("{0}: orbit {1} × {2} km", tf(def.name), num(((rp - F.R) * mPerM) / 1e3), num(((ra - F.R) * mPerM) / 1e3)),
   };
 }
 
@@ -429,7 +436,7 @@ export function theirFlightPose(p: OrbitPlacement, t: number, spin: number, mass
     vel: cart(b),
     fwd,
     up,
-    note: `${sysBody(GARGANTUA_SYSTEM, p.body).name}: flying ${Math.round(alt / 1e3)} km up at ${speed} m/s`,
+    note: tf("{0}: flying {1} km up at {2} m/s", tf(sysBody(GARGANTUA_SYSTEM, p.body).name), num(alt / 1e3), speed),
   };
 }
 
@@ -504,7 +511,7 @@ export function theirGroundPose(body: string, el: number, az: number, t: number,
     fwd: direction(h),
     up: direction(nUp),
     localLanded: { body, xi },
-    note: `${def.name}: on the ground, Gargantua ${el}° up`,
+    note: tf("{0}: on the ground, Gargantua {1}° up", tf(def.name), el),
   };
 }
 
@@ -605,7 +612,7 @@ export function theirSitePose(
     fwd: direction(h),
     up: direction(q),
     localLanded: landed ? { body, xi } : undefined,
-    note: `${def.name}: ${lat.toFixed(1)}°, ${lon.toFixed(1)}° (${Math.round(altM)} m)`,
+    note: `${tf(def.name)}: ${num(lat, 1)}°, ${num(lon, 1)}° (${num(altM)} m)`,
   };
 }
 
@@ -635,7 +642,7 @@ export function ourNearPose(id: string, t: number, altKm?: number): Pose {
     vel: B.vel,
     fwd,
     up,
-    note: `${b.name}: ${Math.round((r - b.radius) / KM)} km above it, at rest`,
+    note: tf("{0}: {1} km above it, at rest", tf(b.name), num((r - b.radius) / KM)),
   };
 }
 
@@ -649,7 +656,7 @@ export function ourMouthPose(s: Parameters<typeof mouth>[0], t: number, d?: numb
   const dir = unit(solarState("sun", t).pos);
   const fwd: Vec3 = [-dir[0], -dir[1], -dir[2]];
   const up = unit(sub([0, 0, 1], fwd.map((q) => q * fwd[2]) as Vec3));
-  return { frame: "ours", X: dir.map((q) => q * r) as Vec3, vel: [0, 0, 0], fwd, up, note: "Before the wormhole (our side), at rest" };
+  return { frame: "ours", X: dir.map((q) => q * r) as Vec3, vel: [0, 0, 0], fwd, up, note: tf("Before the wormhole (our side), at rest") };
 }
 
 /**
@@ -665,7 +672,7 @@ export function theirMouthPose(s: Parameters<typeof mouth>[0], t: number, d?: nu
     vel: [0, 0, 0],
     fwd: [1, 0, 0],
     up: [0, 0, 1],
-    note: "Before the wormhole (Gargantua's side), at rest",
+    note: tf("Before the wormhole (Gargantua's side), at rest"),
   };
 }
 
@@ -712,7 +719,7 @@ export function theirFlybyPose(rM: number, peM: number, spin: number): Pose {
 export function theirNearPose(body: string, t: number, spin: number, massSolar: number, altKm?: number, rM = 12): Pose {
   if (body === "gargantua") {
     const X: Vec3 = [rM, 0, 0];
-    return { frame: "hole", X, vel: [0, 0, 0], fwd: [-1, 0, 0], up: [0, 0, 1], note: `Gargantua: ${rM} M from it, static` };
+    return { frame: "hole", X, vel: [0, 0, 0], fwd: [-1, 0, 0], up: [0, 0, 1], note: tf("Gargantua: {0} M from it, static", rM) };
   }
   const F = planetFrame(body, t, spin, massSolar);
   const def = sysBody(GARGANTUA_SYSTEM, body);
@@ -736,6 +743,6 @@ export function theirNearPose(body: string, t: number, spin: number, massSolar: 
     vel: cart(b),
     fwd,
     up,
-    note: `${def.name}: ${Math.round(((r - F.R) * F.mPerM) / 1e3)} km above it, at rest`,
+    note: tf("{0}: {1} km above it, at rest", tf(def.name), num(((r - F.R) * F.mPerM) / 1e3)),
   };
 }

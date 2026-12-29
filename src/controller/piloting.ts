@@ -17,7 +17,7 @@ import { AIR_WARP } from "../flightair";
 import { brakingAccels } from "../descent";
 import { attitudeFor, CAPSULE, EntryGuidance, heightOf, type EntryCraft, type EntryResult, type EntryState } from "../entry";
 import { envOf, type EnvDesc } from "../entry-env";
-import { landingEnd, siteDir, sitesOf, type Site } from "../game/sites";
+import { landingEnd, siteDir, siteName, sitesOf, type Site } from "../game/sites";
 import { cartToGeodetic, flatteningOf } from "../system/ellipsoid";
 import { aeroForces, airAt, airTop, entryInterface, highAlphaAuthority } from "../aero";
 import { giantWindAt } from "../system/giant-winds";
@@ -2157,7 +2157,7 @@ function entryStep(
         }
         if (P.auto === "entry") P.setAuto("none");
         this.entryRun = null;
-        this.onPilotMessage?.(tf("Entry: no deorbit to {0} within a day of orbits — the orbit never passes near it", site.name));
+        this.onPilotMessage?.(tf("Entry: no deorbit to {0} within a day of orbits — the orbit never passes near it", siteName(site)));
         return;
       }
       R.phase = "wait";
@@ -2171,7 +2171,7 @@ function entryStep(
       R.waited ??= wait;
       if (again) {
         this.onPilotMessage?.(
-          tf("Entry to {0}: the deorbit re-aimed — the burn in {1}, {2} m/s", site.name, fmtDur(wait), plan.dv.toFixed(0)),
+          tf("Entry to {0}: the deorbit re-aimed — the burn in {1}, {2} m/s", siteName(site), fmtDur(wait), plan.dv.toFixed(0)),
         );
         return;
       }
@@ -2180,7 +2180,7 @@ function entryStep(
       this.onPilotMessage?.(
         tf(
           "Entry to {0}: the deorbit burn in {1} min {2} s, {3} m/s — then {4} W/cm², {5} g, the shield {6} K at most",
-          site.name,
+          siteName(site),
           mm,
           ss,
           plan.dv.toFixed(0),
@@ -2207,7 +2207,7 @@ function entryStep(
             VESSELS[fleet.active].name,
             (CAPSULE.reach / 1e3).toFixed(0),
             fmtDur(wait),
-            site.name,
+            siteName(site),
           ),
         );
     });
@@ -2264,7 +2264,7 @@ function entryStep(
       P.auto = "none";
       P.setAuto("land");
       this.landRun = { body: fr.body, site, q: null, heading: null, cmd: null };
-      this.onPilotMessage?.(tf("{0} has no air: a powered descent to {1}", name, site.name));
+      this.onPilotMessage?.(tf("{0} has no air: a powered descent to {1}", name, siteName(site)));
       return null;
     }
     // (above the air but already falling into it — the deorbit flown: its periapsis deep in the air —: no
@@ -2296,15 +2296,15 @@ function entryStep(
           plan: RS.plan ?? undefined,
         });
         this.onPilotMessage?.(
-          tf("Entry to {0}: the deorbit burn in {1}, {2} m/s", site.name, fmtDur(Math.max(RS.tBurn - fr.now, 0)), RS.dv.toFixed(0)),
+          tf("Entry to {0}: the deorbit burn in {1}, {2} m/s", siteName(site), fmtDur(Math.max(RS.tBurn - fr.now, 0)), RS.dv.toFixed(0)),
         );
       } else {
-        this.onPilotMessage?.(tf("Entry to {0}: planning the deorbit…", site.name));
+        this.onPilotMessage?.(tf("Entry to {0}: planning the deorbit…", siteName(site)));
         planBurn(this.entryRun, site, ranger ? 16 : 96, false);
       }
     } else
       this.onPilotMessage?.(
-        site ? tf("Entry: guided to {0}", site.name) : tf("Entry: no site on {0} — lift up, the controls yours when slow", name),
+        site ? tf("Entry: guided to {0}", siteName(site)) : tf("Entry: no site on {0} — lift up, the controls yours when slow", name),
       );
   }
   const R = this.entryRun!;
@@ -2474,7 +2474,7 @@ function entryStep(
       }
       R.phase = "glide";
       R.alpha = LA.out.alpha;
-      this.onPilotMessage?.(tf("Mach {0}: gliding to {1}", LA.out.mach.toFixed(1), R.site.name));
+      this.onPilotMessage?.(tf("Mach {0}: gliding to {1}", LA.out.mach.toFixed(1), siteName(R.site)));
     }
     // (the guidance's bank, its phugoid damped as it predicts it — entry.ts EntryGuidance.flown)
     const bank = R.law ? R.law.bank : R.guid ? R.guid.flown(R.bank, fr.env, fr.s) : R.bank;

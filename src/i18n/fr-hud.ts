@@ -602,4 +602,6 @@ export default {
   "Entry · {0}": "Rentrée · {0}",
   "Greatest heat flux": "Flux thermique maximal",
   "Off the site": "Écart au site",
+  rpm: "tr/min",
+  "click: target": "clic : cible",
 } satisfies Record<string, string>;

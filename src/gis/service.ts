@@ -5,6 +5,7 @@
 // `gis`) and `__bh.gis`. It owns the project's state and its keeping (gis/store.ts); the game's camera, ground and view
 // are asked of its host. No DOM: tested under `bun test`.
 
+import { tf } from "../i18n";
 import {
   parseWmsCaps,
   parseWmtsCaps,
@@ -370,7 +371,7 @@ export class GisService {
           } else if (doc) await this.readKmz(s, new Uint8Array(doc), true);
           else {
             s.state = "error";
-            s.error = "document not kept: add it again";
+            s.error = tf("document not kept: add it again");
           }
         } catch (e) {
           s.state = "error";
@@ -602,8 +603,8 @@ export class GisService {
       if (!s.notes.includes(`network links not read (${why})`)) s.notes.push(`network links not read (${why})`);
     };
     const docs = [...this.links.values()].filter((q) => q.sourceId === s.id && q.state === "ready").length;
-    if (docs >= MAX_LINK_DOCS) return fail(`over ${MAX_LINK_DOCS} documents`);
-    if (L.depth >= MAX_LINK_DEPTH) return fail(`deeper than ${MAX_LINK_DEPTH}`);
+    if (docs >= MAX_LINK_DOCS) return fail(tf("over {0} documents", MAX_LINK_DOCS));
+    if (L.depth >= MAX_LINK_DEPTH) return fail(tf("deeper than {0}", MAX_LINK_DEPTH));
     try {
       let text: string;
       let resolve: (h: string) => string;
@@ -613,13 +614,13 @@ export class GisService {
         const archive = href.slice(4, i),
           path = href.slice(i + 1);
         const bytes = this.archives.get(archive)?.get(path);
-        if (!bytes) return fail("missing in the archive");
+        if (!bytes) return fail(tf("missing in the archive"));
         text = new TextDecoder().decode(bytes);
         resolve = this.kmzResolver(archive, path, s.url);
       } else {
         const res = await gisFetch(href, s.access);
         const bytes = new Uint8Array(await res.arrayBuffer());
-        if (bytes.length > MAX_DOC) return fail("document over 64 MB");
+        if (bytes.length > MAX_DOC) return fail(tf("document over 64 MB"));
         if (isZip(bytes)) {
           const archive = `${s.id}~${this.archives.size}`;
           const files = await unzip(bytes);
@@ -648,7 +649,7 @@ export class GisService {
       this.addLinks(s.id, r.links, L.depth + 1);
       this.emit("changed");
     } catch (e) {
-      fail(e instanceof ZipError || e instanceof GisFetchError ? e.message : `could not read it (${(e as Error).message})`);
+      fail(e instanceof ZipError || e instanceof GisFetchError ? e.message : tf("could not read it ({0})", (e as Error).message));
     }
   }
 
@@ -762,7 +763,7 @@ export class GisService {
       s.error =
         e instanceof ServiceError || e instanceof GisFetchError || e instanceof ZipError || e instanceof FormatError
           ? e.message
-          : `could not read it (${(e as Error).message})`;
+          : tf("could not read it ({0})", (e as Error).message);
     }
     await this.save();
     this.emit("changed");
@@ -994,7 +995,7 @@ export class GisService {
     this.sources.set(id, s);
     if (!at) {
       s.state = "error";
-      s.error = "no ground in the middle of the view to put it on";
+      s.error = tf("no ground in the middle of the view to put it on");
     } else {
       this.readModelFile(s, name, bytes);
       s.state = "ready";

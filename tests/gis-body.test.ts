@@ -5,6 +5,7 @@ import { parseWmtsCaps } from "../src/gis/capabilities";
 import { drapeGeo, drapeLevels, pixelGeo, pixelGeoExact, polarToLatLon, polarXY } from "../src/gis/drape-math";
 import { boxAround, boxRadius, frameBox } from "../src/gis/frame";
 import { ellipsoidArea, geodesicDistance, pathLength } from "../src/gis/measure";
+import { GIS_SAMPLES } from "../src/gis/samples";
 import { GisService } from "../src/gis/service";
 import { memoryStore } from "../src/gis/store";
 import { eqTilesForMerc, tileRequest } from "../src/gis/tiles";
@@ -248,6 +249,24 @@ describe("LM1 · equirectangular WMTS (NASA Trek) and multi-body 2D Atlas", () =
     expect(ag.pick(18.44, 77.45, 5000, "mars")?.name).toBe("Jezero");
     expect(ag.pick(18.44, 77.45, 5000, "mars")?.body).toBe("mars");
   });
+});
+
+test("the Atlas shows a player's own layers at once, the game's 3D examples only when their box is ticked; a crane has a name, not a number", async () => {
+  const g = new GisService(memoryStore(), null);
+  const at = (name: string, lon: number, lat: number) =>
+    `<kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><name>${name}</name><Point><coordinates>${lon},${lat}</coordinates></Point></Placemark></Document></kml>`;
+  const cranes = GIS_SAMPLES.find((x) => x.id === "osm-tower-cranes")!;
+  // (a KML in the example's own file name: what decides is where it comes from)
+  await g.addFile(cranes.file.replace(".kmz", ".kml"), at("Mine", 6.87, 45.92));
+  await g.addFile("cranes.kml", at("Tower crane · node/322037858", 7.5, 50.3));
+  const src = [...g.sources.values()].find((x) => x.url === "file:cranes.kml")!;
+  src.url = `file:${cranes.file}`;
+  const ag = atlasGis(g);
+  expect(ag.objects!.any()).toBe(true);
+  expect(ag.pick(45.92, 6.87, 5000)?.name).toBe("Mine");
+  expect(ag.pick(50.3, 7.5, 5000)).toBeNull();
+  ag.objects!.on = true;
+  expect(ag.pick(50.3, 7.5, 5000)?.name).toBe("Tower crane");
 });
 
 describe("LM3 & LM4 · offline planetary nomenclature and verified Moon/Mars catalogues", () => {

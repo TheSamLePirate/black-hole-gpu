@@ -7,7 +7,8 @@
 import "./missionplan.css";
 import type { CameraController } from "../controls";
 import { buildTimeline, type Timeline, type TimelineEvent } from "../game/missiontimeline";
-import { t, tf } from "../i18n";
+import { t, tf, dayU } from "../i18n";
+import { nodeName } from "../game/node-names";
 import { BODY_NAMES } from "../targeting";
 import { C_MPS, M_SECONDS } from "../units";
 import { button, el, h, modal } from "./kit";
@@ -19,15 +20,6 @@ export interface MissionPlanHost {
   planner(): void;
 }
 
-const ROLE: Record<string, string> = {
-  depart: t("Departure"),
-  circ: t("Circularization"),
-  mcc: t("Course correction"),
-  capture: t("Capture"),
-  mccReturn: t("Return correction"),
-  captureHome: t("Capture home"),
-  arrive: t("Arrival"),
-};
 const THEN: Record<string, string> = {
   dock: t("then the docking autopilot"),
   circularize: t("then a circular orbit"),
@@ -43,7 +35,7 @@ export function fmtIn(s: number): string {
   if (a < 60) return `${sign}${Math.round(a)} s`;
   if (a < 3600) return `${sign}${Math.floor(a / 60)} min ${String(Math.round(a % 60)).padStart(2, "0")} s`;
   if (a < 86400 * 3) return `${sign}${Math.floor(a / 3600)} h ${String(Math.floor((a % 3600) / 60)).padStart(2, "0")} min`;
-  return `${sign}${(a / 86400).toFixed(1)} d`;
+  return `${sign}${(a / 86400).toFixed(1)} ${dayU()}`;
 }
 /** A burn's length (1 min 05 s, 41 s); none for a burn of nothing. */
 export function fmtLen(s: number | undefined): string {
@@ -184,7 +176,7 @@ export class MissionPlanPanel {
   private row(e: TimelineEvent, next: boolean): HTMLElement {
     const what =
       e.kind === "burn"
-        ? `${e.label ?? (e.role ? ROLE[e.role] : undefined) ?? t("Burn")}${e.body ? ` · ${name(e.body)}` : ""}`
+        ? `${e.label ?? nodeName(e.role) ?? t("Burn")}${e.body ? ` · ${name(e.body)}` : ""}`
         : e.kind === "soi"
           ? tf("Into {0}'s sphere", name(e.body))
           : e.kind === "impact"

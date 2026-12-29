@@ -19,7 +19,7 @@ import { isProbe, PROBES, probesShown } from "./system/probes";
 import { isLagrangeId, lagrangeIdsFor, lagrangeName, lagrangeState } from "./system/lagrange";
 import { fleet } from "./fleet";
 import { vesselHulls } from "./system/collide";
-import { VESSEL_IDS, VESSELS, type VesselId } from "./vessels";
+import { isSpacecraft, VESSEL_IDS, VESSELS, type VesselId } from "./vessels";
 import { GARGANTUA_SYSTEM, body as sysBody } from "./system/bodies";
 import { bodyTrack } from "./system/ephemeris";
 import { cameraRay, zamoToCamera } from "./shadow";
@@ -54,6 +54,14 @@ export const netTargets: {
 export const isSubject = (b: Body | string) => typeof b === "string" && /^(trf|ais|wing|ejc|cbt|msl|drn):/.test(b);
 /** Any craft one can follow with the camera: the fleet's, the station, JWST, another player's, the traffic's, a ship */
 export const isCraftLike = (b: Body | string) => isCraft(b as Body) || b === "iss" || isProbe(b) || isNetTarget(b) || isSubject(b);
+/**
+ * Whether the camera's target is worth a name on screen: flying a craft that never leaves the Earth — an aeroplane, a helicopter, a
+ * drone —, a planet is not where it goes (« Saturne » stood beside the view's name over Chamonix, « LUNE · 0.00 M » over Paris, 29 Dec
+ * 2026). Shown still when the view is locked on it, and for another craft.
+ */
+export const targetShown = (s: { ship: boolean; vessel: VesselId; lookAt: boolean; target: Body | string }) =>
+  !s.ship || isSpacecraft(s.vessel) || s.lookAt || isCraftLike(s.target);
+
 /** A Lagrange libration point target ("lag:<secondary>:<1..5>") */
 export const isLagrangeTarget = (b: Body | string) => isLagrangeId(b);
 /**
@@ -93,21 +101,14 @@ const NAMES: Record<string, string> = Object.fromEntries(
     iss: "ISS",
     jwst: "JWST",
     soho: "SOHO",
-    ranger: "Ranger",
-    lander: "Lander",
-    endurance: "Endurance",
-    f35: "F-35B",
-    a320: "A320",
-    h145: "H145",
-    ec130: "EC130",
     ...(Object.fromEntries(SOLAR_BODIES.map((b) => [b.id, b.name])) as Record<OurBody, string>),
   }).map(([k, v]) => [k, t(v)]),
 );
 export const BODY_NAMES = new Proxy(NAMES, {
   get: (o, k: string) =>
-    // (the F-35's: the version flown, B or C)
-    k === "f35"
-      ? VESSELS.f35.name
+    // (a craft of the fleet: its own name — the F-35's version flown, B or C; « shuttle », its id, on the view until 29 Dec 2026)
+    (VESSEL_IDS as string[]).includes(k)
+      ? t(VESSELS[k as VesselId].name)
       : typeof k === "string" && k.startsWith("net:")
         ? netTargets.name(k as Body)
         : isSubject(k)

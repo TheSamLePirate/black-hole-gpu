@@ -185,6 +185,16 @@ describe("the lessons, flown", () => {
     until(150, () => T().state !== "flown");
     done(75);
   });
+  test("the fine relief come in lower under it, before the lift-off: its pad goes down with the ground at once (29 Dec 2026)", () => {
+    let ground = GROUND + 2.3;
+    setGroundRelief("earth", () => ground);
+    api.task("mountain");
+    run.fly(1);
+    expect(run.c.heliTask!.pad.h!).toBeCloseTo(GROUND + 2.3, 1);
+    ground = GROUND;
+    run.fly(0.4);
+    expect(run.c.heliTask!.pad.h!).toBeCloseTo(GROUND, 1);
+  });
   test("the autorotation: the engines out by themselves; flown down by hand, whole", () => {
     begin("autorotation");
     expect(S().agl).toBeGreaterThan(380);

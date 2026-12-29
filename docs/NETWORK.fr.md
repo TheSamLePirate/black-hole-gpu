@@ -222,8 +222,16 @@ de chacun reçue par l'autre à −8 à −12 dBFS, allumée « parle », deux b
   est à chaque image, son type, ses gouvernes, son train, sa tuyère et sa flamme, ses instruments (sa
   télémétrie quatre fois par seconde : le carburant, la manette, le train, les volets, l'aérofrein) —, **toutes
   les vues** du jeu sur lui (le cockpit et son écran panoramique, la poursuite, le fly-by, la vue libre autour
-  de lui…) ; vos propres échantillons ne sont pas envoyés. Votre appareil perdu avant : son écran s'efface pendant ce temps, et revient avec
+  de lui…). Votre appareil perdu avant : son écran s'efface pendant ce temps, et revient avec
   vos commandes, sur votre appareil tel qu'il s'est perdu, avec ses choix.
+- **Pendant ce temps, votre appareil est tenu par son pilote automatique** (29 déc. 2026). Il continue de voler, les autres le voient, avec « pilote
+  automatique » sur son étiquette. Un pilote automatique déjà engagé garde ses consignes ; sinon l'avion tient cap, altitude et vitesse, l'hélicoptère sa place
+  (ou son cap s'il allait vite), un vaisseau son orbite. Un drone FPV tient sa hauteur et dérive avec le vent. L'avion et l'hélicoptère passent
+  au-dessus du relief devant eux, ou font demi-tour. Le carburant est annoncé à 10 min puis à 3 min ; l'avion ne se pose pas seul.
+  - **⇧K** le reprend là où il est arrivé, pilote automatique encore engagé ; **⌫** le reprend et coupe tout.
+  - Les autres ordres (touches de vol, TARS, équipage, Linux) sont refusés, avec la raison.
+  - En plein match ou en plein combat, on ne peut pas commencer à suivre quelqu'un ; abattu dans un match, si. Un combat qui commence pendant ce temps
+    est annoncé. Une navette qui plane à la main doit d'abord être confiée à son atterrissage automatique.
 - **Un spectateur** (le lien de la salle avec `&role=spectator`, ou le rôle du panneau) suit aussitôt le premier
   pilote ; **un écran instruments** (`&role=instruments`) aussi, dans son cockpit.
 - **La caméra de mort** : abattu en match par un autre, on suit son avion jusqu'à ce qu'on revole.

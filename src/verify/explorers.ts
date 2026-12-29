@@ -203,6 +203,27 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     ],
   },
   {
+    // (29 Dec 2026, docs/PLAN-RESEAU-APPAREILS.md §5)
+    file: "room-held-explore.test.ts",
+    title:
+      "Notre appareil tenu par son pilote automatique pendant qu'on en suit un autre : avion, hélicoptère, drone, posé, en orbite ; relief, combat, sauvegarde, ordres refusés (HELD-1, 3 à 5, 7, 8)",
+    lot: "A7",
+    guards: [
+      "src/game/heldcraft.ts",
+      "src/game/heldpilot.ts",
+      "src/ui/netsession.ts",
+      "src/net/",
+      "server/",
+      "src/controls.ts",
+      "src/fleet.ts",
+      "src/controller/netcraft.ts",
+      "src/controller/jet.ts",
+      "src/controller/heliflight.ts",
+      "src/controller/droneflight.ts",
+      "src/verify/roomheld-invariants.ts",
+    ],
+  },
+  {
     file: "settings-parity.test.ts",
     title: "Les 405 réglages à leurs bornes : ce que l'UI règle, TARS le règle, et seulement cela (PAR-1…4)",
     lot: "V9",

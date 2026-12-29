@@ -63,6 +63,11 @@ test("the tabs' entries: missions then fights, the lessons, the challenges then 
   expect(ids(lessons)).toEqual(HELI_TASKS.filter((x) => x.kind === "lesson").map((x) => x.id));
   expect(ids(challengeItems())).toEqual(["mountain", "sea", "night"]);
   const ch = challengeItems();
+  // (the helicopters' rescues, under their own name — defined, shown nowhere until 29 Dec 2026)
+  expect(ch.filter((x) => x.id.startsWith("heli:")).map((x) => x.id)).toEqual(
+    HELI_TASKS.filter((x) => x.kind === "rescue").map((x) => `heli:${x.id}`),
+  );
+  expect(ch.some((x) => x.id === "heli:mountain")).toBe(true);
   expect(ch.some((x) => x.id.startsWith("challenge:"))).toBe(true);
   expect(ch.some((x) => x.id.startsWith("figure:") && x.id !== "figure:box")).toBe(true);
   expect(ch.at(-1)!.id).toBe("figure:box");

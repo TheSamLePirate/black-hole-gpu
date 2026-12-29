@@ -59,7 +59,7 @@ import { safeFrame } from "./hud/safe";
 import { type Box, fit, remeasure } from "./hud/layout";
 import { noteUnclonable } from "./hud/clone-probe";
 import { hudMode, nearGround, shownHeight, shownSpeed } from "./hud/model";
-import { t, tf } from "../i18n";
+import { numLocale, t, tf, dayU, auU } from "../i18n";
 import { drawGraph, type AssistGraph, type GraphPalette } from "./hud/graph";
 import type { FlightReport } from "../game/report";
 import { Trends } from "./hud/trend";
@@ -796,7 +796,7 @@ export class FlightHud {
       !Number.isFinite(x)
         ? "∞"
         : Math.abs(x) >= 1e7
-          ? `${(x / 1.495978707e8).toFixed(2)} AU`
+          ? `${(x / 1.495978707e8).toFixed(2)} ${auU()}`
           : Math.abs(x) >= 1e4
             ? `${Math.round(x).toLocaleString("en").replace(/,/g, " ")} km`
             : `${x.toFixed(1)} km`;
@@ -1041,7 +1041,7 @@ export class FlightHud {
           ? ""
           : far < 1000
             ? `${far.toFixed(0)} m`
-            : `${(far / 1000).toLocaleString("en-US", { maximumFractionDigits: far < 1e5 ? 1 : 0 })} km`;
+            : `${(far / 1000).toLocaleString(numLocale(), { maximumFractionDigits: far < 1e5 ? 1 : 0 })} km`;
         const docked = fleet.links
           .filter((l) => l.a === id || l.b === id)
           .map((l) => (l.a === id ? l.b : l.a))
@@ -1855,7 +1855,8 @@ export class FlightHud {
       ctx.stroke();
     }
     // the apsides: flags with their heights
-    const km = (x: number) => (Math.abs(x) >= 1e5 ? `${Math.round(x / 1e3).toLocaleString("en")}k` : Math.round(x).toLocaleString("en"));
+    const km = (x: number) =>
+      Math.abs(x) >= 1e5 ? `${Math.round(x / 1e3).toLocaleString(numLocale())}k` : Math.round(x).toLocaleString(numLocale());
     const flag = (x: number, y: number, txt: string, left: boolean) => {
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
@@ -1917,7 +1918,7 @@ export class FlightHud {
       !Number.isFinite(x)
         ? "∞"
         : Math.abs(x) >= 1e7
-          ? `${(x / 1.495978707e8).toFixed(3)} AU`
+          ? `${(x / 1.495978707e8).toFixed(3)} ${auU()}`
           : Math.abs(x) >= 1e4
             ? `${Math.round(x).toLocaleString("en").replace(/,/g, " ")} km`
             : `${x.toFixed(1)} km`;
@@ -2268,7 +2269,7 @@ export class FlightHud {
       T.alt!.parentElement!.hidden = false;
       T.vv!.parentElement!.hidden = false;
       const km = i.ourAlt * 1.476625e8;
-      T.alt!.textContent = `${km >= 1e6 ? `${(km / 1.495978707e8).toFixed(3)} AU` : `${km.toFixed(km >= 1e4 ? 0 : 1)} km`} · ${BODY_NAMES[i.ref as Target] ?? i.ref}`;
+      T.alt!.textContent = `${km >= 1e6 ? `${(km / 1.495978707e8).toFixed(3)} ${auU()}` : `${km.toFixed(km >= 1e4 ? 0 : 1)} km`} · ${BODY_NAMES[i.ref as Target] ?? i.ref}`;
       T.vv!.textContent = `${i.ourVr >= 0 ? "▲" : "▼"} ${kms(i.ourVr)} km/s`;
       T.vv!.className = "";
     }
@@ -2351,7 +2352,7 @@ export class FlightHud {
         !Number.isFinite(x)
           ? "∞"
           : Math.abs(x) >= 1e7
-            ? `${(x / 1.495978707e8).toFixed(2)} AU`
+            ? `${(x / 1.495978707e8).toFixed(2)} ${auU()}`
             : `${Math.round(x).toLocaleString("en").replace(/,/g, " ")} km`;
       O.course!.textContent = `${t(ks.label)} · ${ks.soiName.toUpperCase()}`;
       O.course!.classList.toggle("hot", ks.status === "suborbital" && !!ks.next && ks.next.kind === "impact");
@@ -2362,7 +2363,7 @@ export class FlightHud {
       O.el!.textContent = ks.orbit
         ? circ
           ? // (short: the panel's width — "circular 291 km ± 10.2 km (mean) · i 28.5" ran past its edge)
-            `${tf("circ. {0} ± {1} km", Math.round(circ.km).toLocaleString("en"), circ.swingKm.toFixed(0))} · i ${ks.orbit.incDeg.toFixed(1)}°`
+            `${tf("circ. {0} ± {1} km", Math.round(circ.km).toLocaleString(numLocale()), circ.swingKm.toFixed(0))} · i ${ks.orbit.incDeg.toFixed(1)}°`
           : `i ${ks.orbit.incDeg.toFixed(1)}° · e ${ks.orbit.ecc.toFixed(3)}`
         : "—";
     }
@@ -3444,7 +3445,7 @@ export class FlightHud {
       !Number.isFinite(x)
         ? "∞"
         : Math.abs(x) >= 1e7
-          ? `${(x / 1.495978707e8).toFixed(2)} AU`
+          ? `${(x / 1.495978707e8).toFixed(2)} ${auU()}`
           : Math.abs(x) >= 1e4
             ? `${Math.round(x).toLocaleString("en").replace(/,/g, " ")} km`
             : `${x.toFixed(1)} km`;
@@ -3726,7 +3727,7 @@ export class FlightHud {
     ctx.textBaseline = "middle";
     const fmt = (h: number) => {
       const u = km ? h / 1e3 : h;
-      return u >= 100 || Number.isInteger(u) ? Math.round(u).toLocaleString("en") : u.toFixed(1);
+      return u >= 100 || Number.isInteger(u) ? Math.round(u).toLocaleString(numLocale()) : u.toFixed(1);
     };
     for (let h = 0; h <= hmax * 1.0001; h += step / 2) {
       const major = Math.abs(h / step - Math.round(h / step)) < 1e-6;
@@ -3771,7 +3772,7 @@ export class FlightHud {
     const body = near ? (BODY_NAMES[sf!.body as Target] ?? sf!.body) : (st?.soiName ?? "");
     label(ctx, x0, top - 16 * dpr, tf("ALTITUDE · {0}", unit), near && sf!.landed ? tf("landed · {0}", body) : tf("above {0}", body), dpr);
     const u = km ? alt / 1e3 : alt;
-    const main = u >= 1000 ? Math.round(u).toLocaleString("en") : u >= 100 ? u.toFixed(0) : u.toFixed(1);
+    const main = u >= 1000 ? Math.round(u).toLocaleString(numLocale()) : u >= 100 ? u.toFixed(0) : u.toFixed(1);
     const vtxt = `${vv >= 0 ? "▲" : "▼"} ${Math.abs(vv) >= 1e3 ? `${(Math.abs(vv) / 1e3).toFixed(2)} km/s` : `${Math.abs(vv).toFixed(1)} m/s`}`;
     valueBox(ctx, x0 - 12 * dpr, Math.max(top + 12 * dpr, Math.min(bot - 12 * dpr, y(alt))), main, unit, vtxt, "right", dpr);
   }
@@ -4321,7 +4322,7 @@ export class FlightHud {
       R.eng.textContent = hl
         ? `${tf("TORQUE {0} %", Math.round(Math.max(...hl.torque) * 100))} · ${tf("ROTOR {0} %", Math.round(hl.nr * 100))} · ${tf("FUEL {0} kg", Math.round(hl.fuel))} · ${hl.go ? `${t("AUTO")} → ${hl.go.name}` : hl.ap ? t("AUTOPILOT") : t(HELI_SHORT[hl.mode])}`
         : je
-          ? `F135 · ${je.kg <= 0 ? t("FLAMEOUT") : tf("FUEL {0} kg", Math.round(je.kg).toLocaleString())}`
+          ? `F135 · ${je.kg <= 0 ? t("FLAMEOUT") : tf("FUEL {0} kg", Math.round(je.kg).toLocaleString(numLocale()))}`
           : `${i.engine.kind === "crew" ? t("CREW") : t("CINEMA")} ${fmtG(i.engine.max * gUnit)}${fu ? ` · ${fu.empty ? t("TANK EMPTY") : `${t("PROP")} ${Math.round(fu.fraction * 100)}% · Δv ${fmtDvLeft(fu.dvLeft)}`}` : ""}`;
       R.eng.classList.toggle("hot", hl ? hl.over > 1.04 || hl.fuel < 48 : !!fu && (fu.empty || fu.fraction < 0.15));
     }
@@ -4556,7 +4557,7 @@ function fmtM(t: number, s: Settings) {
         ? `${(sec / 60).toFixed(0)} min`
         : sec < 172800
           ? `${(sec / 3600).toFixed(1)} h`
-          : `${(sec / 86400).toFixed(1)} d`;
+          : `${(sec / 86400).toFixed(1)} ${dayU()}`;
   return `${t.toFixed(0)} M (${d})`;
 }
 

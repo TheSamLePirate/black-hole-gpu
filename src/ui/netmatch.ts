@@ -499,6 +499,8 @@ export class NetMatch {
     this.begun = true;
     const i = m.pilots.indexOf(this.me);
     if (i < 0 || this.net?.room?.role !== "pilot") return;
+    // (we take our place at its start: our own craft in our hands, if we were looking at another's)
+    if (this.d.session.follow) this.d.session.setFollow(null);
     const T = this.d.tools;
     const C = this.d.camera;
     // (DS11: a drone race — each his drone set down on its course, his lane abreast of the others; the clock his own from the start
@@ -679,6 +681,8 @@ export class NetMatch {
       !!net?.room &&
       net.room.role === "pilot" &&
       fleet.active === "f35" &&
+      // (another's F-35 looked at, ours held: not his fight)
+      this.d.session.follow?.why !== "spectate" &&
       c.s.netFreeFight !== false &&
       !c.mission &&
       !c.course &&

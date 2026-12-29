@@ -1,4 +1,5 @@
 // Shared by the flight HUD and the map: colours, fonts, the markers, number formats.
+import { numLocale, dayU, auU } from "../i18n";
 import type { Settings } from "../settings";
 import { AU_M, M_METRES } from "../units";
 
@@ -179,14 +180,14 @@ export function fmtShort(t: number) {
 export function fmtLen(d: number, s: Settings) {
   if (d >= 0.1) return `${d.toFixed(1)} M`;
   const m = d * 1476.625 * s.massSolar;
-  return m >= 1e4 ? `${Math.round(m / 1000).toLocaleString("en-US")} km` : `${Math.round(m).toLocaleString("en-US")} m`;
+  return m >= 1e4 ? `${Math.round(m / 1000).toLocaleString(numLocale())} km` : `${Math.round(m).toLocaleString(numLocale())} m`;
 }
 
 /** A length [M] as the side reads it: km and AU on ours, M and km near the hole. */
 export function fmtDist(d: number, ours: boolean, s: Settings) {
   if (!ours) return fmtLen(d, s);
   const k = (d * M_METRES) / 1e3;
-  if (k >= 1e7) return `${((k * 1e3) / AU_M).toFixed(k >= 1.5e9 ? 1 : 3)} AU`;
+  if (k >= 1e7) return `${((k * 1e3) / AU_M).toFixed(k >= 1.5e9 ? 1 : 3)} ${auU()}`;
   return `${GROUPED.format(Math.round(k))} km`;
 }
 /** (one formatter kept: toLocaleString builds one a call — dozens of labels a frame) */
@@ -206,6 +207,6 @@ export function fmtDur(t: number, s: Settings) {
   if (sec < 120) return `${sec.toFixed(0)} s`;
   if (sec < 7200) return `${Math.floor(sec / 60)}m${String(Math.floor(sec % 60)).padStart(2, "0")}s`;
   if (sec < 172800) return `${Math.floor(sec / 3600)}h${String(Math.floor((sec % 3600) / 60)).padStart(2, "0")}`;
-  if (sec < 365.25 * 86400 * 2) return `${(sec / 86400).toFixed(1)} d`;
+  if (sec < 365.25 * 86400 * 2) return `${(sec / 86400).toFixed(1)} ${dayU()}`;
   return `${(sec / (365.25 * 86400)).toFixed(1)} y`;
 }

@@ -182,7 +182,7 @@ import { lin as lin3, sub as sub3 } from "./math/vec3";
 import { theirEyePose, theirFlightPose, theirGroundPose, theirOrbitPose, theirSitePose, universeOf } from "./game/place";
 import { CameraController, isTyping } from "./controls";
 import { effectiveBindings, freeCameraKeys } from "./input/bindings";
-import { matchKey, type KeyAction } from "./input/keymap";
+import { HELD_KEYS, matchKey, type KeyAction } from "./input/keymap";
 import { installBh } from "./automation";
 import { obc } from "./obc/runtime";
 import { CockpitScreenCapture, shouldSuppressCameraDblClick } from "./obc/screen-capture";
@@ -323,6 +323,7 @@ import {
   ourLook,
   isCraft,
   isCraftLike,
+  targetShown,
   isNetTarget,
   isOurBody,
   netTargets,
@@ -378,7 +379,8 @@ import { setupRenderDialog } from "./renderdialog";
 import { VideoPreview } from "./ui/videopreview";
 import { h } from "./ui/kit";
 import { SHOTS as SHOT_IDS, type Shot } from "./photo/videoplan";
-import { fmtDate, GameTools } from "./game/tools";
+
+import { fmtDate, type GameContext, GameTools } from "./game/tools";
 import { rangerStatus, type RangerStatus } from "./game/status";
 import { GameToolsWindow, rangerView } from "./ui/gametools";
 import { applyTuning } from "./game/tuning";
@@ -441,7 +443,7 @@ import { Capcom } from "./game/capcom";
 import { Music } from "./audio/music";
 import { MusicPanel } from "./ui/musicpanel";
 import { type Context, flightIntensity, type Moment, ScoreDirector } from "./audio/score";
-import { Tars, type TarsMoment, type TarsState } from "./game/tars";
+import { FuelRate, Tars, type TarsMoment, type TarsState } from "./game/tars";
 import { TarsPanel, type TarsPanelHost } from "./ui/tars-panel";
 import { AGENT_MODELS, connect as orConnect, finishFromFragment, OpenRouter, openRouterKey } from "./ai/openrouter";
 import { TarsOnline } from "./ai/tars-online";
@@ -537,7 +539,7 @@ import { installVramHook, vram, vramCensus } from "./bench/vram";
 import { BenchScreen } from "./ui/bench";
 import { setSteady } from "./ui/clock";
 import { applyPalette } from "./ui/hudkit";
-import { lang, onLangChange, t, tf, tr, translateTo } from "./i18n";
+import { numLocale, lang, onLangChange, t, tf, tr, translateTo } from "./i18n";
 import { ORDERS, type OrderId } from "./game/orders";
 import { FORMATION_IDS, FORMATIONS } from "./game/formations";
 import { FEED as TRAFFIC_FEED, TrafficFeed } from "./traffic/feed";
@@ -1396,6 +1398,7 @@ async function main() {
   /** the music's cue this frame (the flight's moment, context and intensity — set where they are known) */
   let musicCue: { m: Moment | null; context: Context | null; intensity: number } = { m: null, context: null, intensity: 0.5 };
   // TARS (PLAN-TARS T5b): asked by F6, answering from the flight's state; his remarks unasked
+  const tarsFuelRate = new FuelRate();
   const tars = new Tars(Math.floor(Math.random() * 2 ** 31));
   let tarsView: TarsState | null = null;
   let tarsMoment: string | null = null;
@@ -1600,7 +1603,7 @@ async function main() {
     if (a !== "none") {
       const s = Math.round((performance.now() - tarsFollow.at) / 1000);
       tarsPanel.progress(
-        `${AUTO_NAMES[a as Auto] ?? a} · ${st.soiName} · ${st.label} · ${st.altKm < 100 ? st.altKm.toFixed(2) : Math.round(st.altKm).toLocaleString("en")} km · ${Math.round(st.speed).toLocaleString("en")} m/s · ${s} s`,
+        `${AUTO_NAMES[a as Auto] ?? a} · ${st.soiName} · ${t(st.label)} · ${st.altKm < 100 ? st.altKm.toFixed(2) : Math.round(st.altKm).toLocaleString(numLocale())} km · ${Math.round(st.speed).toLocaleString(numLocale())} m/s · ${s} s`,
       );
       if (tarsPanel.currentState === "idle") tarsPanel.setState("acting");
       return;
@@ -2510,12 +2513,16 @@ async function main() {
     panel.toast(sightLook(camera, sighting(camera) && camera.arm.sight.mount === at ? "off" : at));
     refreshGui();
   };
+  /** our craft held while another player is followed (the room's session, made below) */
+  let toolsHeld: GameContext["held"];
   function applyPreset(name: string) {
     // (SOHO's scene is its visit: the game set aside, the visit begun — soho/api.ts —; its own host asks the scene itself)
     if (name === SOHO_SCENE && !sohoEntering) {
       void sohoTour.start().then((why) => why && panel.toast(why));
       return;
     }
+    // (another player followed: the scene is our own flight's)
+    toolsHeld?.back();
     currentScene = presets[name] ? name : null;
     if (camera.spectating) setSpectator(false);
     renderer.resetTemporal(); // (another scene: no history carried into it)
@@ -3735,8 +3742,8 @@ async function main() {
   }
 
   /** The flown ship's body and its place on the body's axes [radii], its height [km] (the renderer keeps its ground streamed). */
-  function shipFocus() {
-    const p = camera.activePoseNow();
+  function shipFocus(c: CameraController = camera) {
+    const p = c.activePoseNow();
     if (!p) return null;
     const id = referenceBody(p.X, sim.time);
     const b = solarBody(id);
@@ -3802,7 +3809,9 @@ async function main() {
         ? { orbit: t("Auto-orbit"), dive: t("Dive"), journey: t("Journey") }[camera.cinematic]
         : VIEW_LABEL[view()];
     btn.querySelector(".cam-mode")!.textContent = `${v}${settings.telescope ? " · 🔭" : ""}`;
-    btn.querySelector(".cam-target")!.textContent = BODY_NAMES[settings.target];
+    const tgt = btn.querySelector<HTMLElement>(".cam-target")!;
+    tgt.textContent = BODY_NAMES[settings.target];
+    tgt.hidden = !targetShown(settings);
     btn.classList.toggle("locked", settings.lookAt || (!settings.ship && view() === "orbit"));
     btn.style.setProperty("--body", `rgb(${BODY_COLOURS[settings.target] ?? "200, 200, 200"})`);
     btn.classList.toggle("active", camPanel?.open ?? false);
@@ -4155,7 +4164,8 @@ async function main() {
     jetMap: () => {
       // (a helicopter: on the ground too — it goes where its map says)
       const heli = camera.piloting ? camera.heliNow() : null;
-      if (!camera.piloting || !(camera.airFlight.inAir || heli)) return null;
+      // (another player's craft looked at: placed, not flown — his place on the map all the same, not ours where we left it)
+      if (!camera.piloting || !(camera.airFlight.inAir || heli || (camera.followsOther && !camera.landed))) return null;
       const g = camera.geoNow();
       if (!g) return null;
       const att = camera.attitudeNow() as { heading?: number };
@@ -4803,6 +4813,8 @@ async function main() {
   };
   let scanPose: number | null = null;
   const releaseControls = () => {
+    // (another player followed: our own craft in our hands first — it is the one whose automatisms are cut)
+    toolsHeld?.back();
     mission.stop(t("Mission stopped — you have the controls"));
     // (the scanner's held scan off too — Backspace cuts every automatism: PLAN-SCANNER-AAA §2)
     scannerApi.stop();
@@ -5018,7 +5030,7 @@ async function main() {
             // (a distance in the units shown, its thousands grouped: "400 km", "147 094 163 km")
             const far = (m: number) => `${Math.round(u.dist(m)).toLocaleString(lang)} ${u.distName.toLowerCase()}`;
             figures.push(
-              [tr({ fr: "État", en: "Status" }), st.label],
+              [tr({ fr: "État", en: "Status" }), t(st.label)],
               [tr({ fr: "Altitude", en: "Altitude" }), st.altKm > 20 ? far(st.altKm * 1000) : u.fAlt(st.altKm * 1000)],
               [tr({ fr: "Vitesse", en: "Speed" }), u.fSpd(st.speed)],
             );
@@ -7458,10 +7470,11 @@ async function main() {
       },
       { label: { fr: "Piloter", en: "Fly" }, key: "K", run: () => actions["btn-ship"]!() },
       { label: { fr: "Placer le vaisseau", en: "Place the ship" }, run: () => placePanel.open() },
-      // (the aircraft set up there: the one left, else the F-35 — ui/flighthub.ts prepareFlight)
-      ((n) => ({ label: { fr: `Voler en ${n}`, en: `Fly the ${n}` }, run: () => flightHub.open() }))(
-        VESSELS[fleet.active === "a320" || isHeli(fleet.active) ? fleet.active : "f35"].name,
-      ),
+      // (the aircraft the hub prepares: the one flown, else the F-35 — « Voler en F-35 » with an A320 until 29 Dec 2026)
+      (() => {
+        const name = VESSELS[isAircraft(fleet.active) || isHeli(fleet.active) ? fleet.active : "f35"].name;
+        return { label: { fr: `Voler en ${name}`, en: `Fly the ${name}` }, run: () => flightHub.open() };
+      })(),
       ...(settings.netMenu ? [{ label: { fr: "Réseau", en: "Network" }, run: openNetwork }] : []),
       { label: { fr: "Défis et courses", en: "Challenges and races" }, run: () => challengePanel.open() },
       {
@@ -7871,6 +7884,9 @@ async function main() {
 
   // -------------------------------------------------------------------- the game's tools (F2, __bh.game)
   const tools = new GameTools({
+    get held() {
+      return toolsHeld;
+    },
     settings,
     camera,
     renderer,
@@ -8369,7 +8385,7 @@ async function main() {
     } else fleet.fuel[q.type] = q.fuel;
     const place = camera.netPlaceEarth(q.p, q.v, q.fwd, q.up);
     if (!place) return t("Near the Earth only");
-    tools.placeAt({ ...place, frame: "ours", note: "the air fleet: a craft taken over" });
+    tools.placeAt({ ...place, frame: "ours", note: t("the air fleet: a craft taken over") });
     if (camera.pilot.auto !== "none") camera.pilot.setAuto(camera.pilot.auto);
     camera.pilot.auto = "none";
     camera.gearInit = true;
@@ -8855,7 +8871,21 @@ async function main() {
     crewTools: () => tarsTools,
     // (a mid-air collision: in a match's fight, shot down; else the craft destroyed — the room's way: craftLost)
     onCollide: (slot, name) => collide(slot, name),
-    onFollow: () => ownLoss.begin(),
+    onFollow: (held) => ownLoss.begin(held),
+    // (ours in our hands again, flown on meanwhile — game/heldcraft.ts —: the view, the panel, the menus its own; lost on the way: its alarm now)
+    onBack: (lost) => {
+      // (redrawn as a loaded game is, not told key by key: a changed `anchor` re-expresses the camera about the chosen object, and our F-35 came
+      // back by Gargantua — 29 Dec 2026, net-held on kerr-mini)
+      refreshGui();
+      touch();
+      touchDisplay();
+      sim.timeDirty = true;
+      // (its loss's screen: at the frame, with the room's leave — ownLoss.end, left)
+      // (said to the room when it happened)
+      lossTold = !!lost;
+      if (lost) camera.onCraftLost?.(lost);
+      lossTold = false;
+    },
     // (another's radio roles — I4 —: heard, his name before)
     radioHeard: (role, text, name) => {
       if (settings.f35RadioRoles !== false) voice.say({ text: `${name} — ${text}`, speaker: role, priority: 2, radio: true, ttl: 15_000 });
@@ -8871,6 +8901,24 @@ async function main() {
     },
   });
   netPanel.session = netSession;
+  // (HELD-8: the orders to a craft — the keys', the pads', the cockpit's — while ours is held: the picture's is another player's)
+  for (const k of HELD_KEYS) {
+    const go = keyActions[k];
+    keyActions[k] = (e, arg) => {
+      const why = netSession.heldRefusal();
+      if (!why) return go(e, arg);
+      if (!e.repeat) panel.toast(why);
+    };
+  }
+  sim.beforeStep = (dt, time) => {
+    if (netSession.held.c) cpuProf.time("our craft held (heldcraft)", () => netSession.held.step(dt, time));
+  };
+  toolsHeld = {
+    run: (f) => netSession.held.run(f),
+    back: () => {
+      if (netSession.held.c) netSession.setFollow(null);
+    },
+  };
   let helmSeen = netSession.helmTaken;
   let wasInRoom = false;
   // a match in the room (ui/netmatch.ts — docs/PLAN-RESEAU.md R3): fights, teams, races, landings together
@@ -8896,6 +8944,8 @@ async function main() {
   });
   /** the other craft we went through (said with our loss: his side goes down too) */
   let collidedWith: number | null = null;
+  /** our loss already told to the room: it happened while its autopilot held our craft */
+  let lossTold = false;
   /** A mid-air collision (either side's finding): in a match's fight, shot down; else the craft destroyed, whatever
    *  the damage setting — two craft through each other. */
   const collide = (slot: number, name: string) => {
@@ -9951,7 +10001,7 @@ async function main() {
       settings.timeSpeed = rate;
       if (!settings.animate) playPause(true);
       onSettingsChange(["timeSpeed"]);
-      panel.toast(`×${rate.toLocaleString("en-US")}`);
+      panel.toast(`×${rate.toLocaleString(numLocale())}`);
     },
     playPause: (on) => playPause(on),
     openEclipses: () => eclipses.open(),
@@ -11354,6 +11404,7 @@ async function main() {
   }
   // TARS's tools (PLAN-TARS-AGENT A2): the whole game — the closures above, the panels, every key
   tarsTools = gameTools({
+    heldRefusal: () => netSession.heldRefusal(),
     settings,
     camera,
     tools,
@@ -12027,7 +12078,7 @@ async function main() {
       netMatch.log.push(`${net.roomNow().toFixed(1)} lost: ${why}`);
       camera.onPilotMessage?.(why);
       panel.toast(tf("{0} — back on the nearest runway in 4 s", why));
-      net.event({ kind: "crash", why, with: collidedWith });
+      if (!lossTold) net.event({ kind: "crash", why, with: collidedWith });
       collidedWith = null;
       // (placed again meanwhile — beside another, the Place panel, the atlas —: that place kept, no runway)
       const placed = tools.placings;
@@ -13897,6 +13948,8 @@ async function main() {
       else if (arrival.key) arrival.cancel();
     }
     renderer.subjectFocus = subjectFocus();
+    // (our own craft flown on by its autopilot while another player is followed: its ground too — game/heldcraft.ts)
+    renderer.heldFocus = netSession.held.run((c) => shipFocus(c));
     // (CM3: the departure while the title or the entry's veil holds it, or while a voyage goes there)
     if (departure?.by === "title" && !titleScreen.isOpen && !gameEntry.busy) departure = null;
     if (departure?.by === "voyage") {
@@ -14502,6 +14555,8 @@ async function main() {
     keyHints.update(
       settings.keyHints &&
         !camera.character.active &&
+        // (another player's craft looked at: its keys fly nothing)
+        !camera.followsOther &&
         !camera.ejection &&
         !session.paused &&
         !document.body.classList.contains("hide-ui") &&
@@ -14630,7 +14685,7 @@ async function main() {
                   plasma: A?.inAir ? Math.min(Math.max((Math.log10(Math.max(A.heat, 1)) - 4.6) / 1.7, 0), 1) : 0,
                   stopped: !!camera.ourLanded && !camera.rolling,
                   docked: !!info.links.length,
-                  onEngines: !isPlane(fleet.active) || (!!info.surface && !airTopKm(info.surface.body)),
+                  legs: !isPlane(fleet.active) || (!!info.surface && !airTopKm(info.surface.body)),
                   grade: lastGrade,
                   failed: !!camera.airFlight.failure,
                   lightS: earthLight.s,
@@ -14682,6 +14737,10 @@ async function main() {
             speed: Number.isFinite(status.speed) ? status.speed : null,
             fuel: fuel ? fuel.fraction : null,
             dv: fuel ? fuel.dvLeft * C_MPS : null,
+            ...(() => {
+              const kg = isSpacecraft(fleet.active) ? null : (fleet.fuel[fleet.active] ?? null);
+              return { fuelKg: kg, fuelMin: kg === null ? null : tarsFuelRate.minutes(fleet.active, kg, sim.time * M_SECONDS) };
+            })(),
             target: status.target ? { name: status.target.name, distKm: status.target.distKm } : null,
             next: status.next ? { kind: status.next.kind, name: status.next.name, inS: status.next.inS } : null,
             stage: ph2?.stage ?? null,
@@ -15333,7 +15392,7 @@ async function main() {
     statsEl.innerHTML = lines.join("<br>");
     const cam = cameraFrame(settings);
     readoutEl.innerHTML = physicalReadouts(settings.spin, settings.massSolar, cam)
-      .map((r) => `<div class="row"${r.hint ? ` title="${r.hint}"` : ""}><span>${r.label}</span><span>${r.value}</span></div>`)
+      .map((r) => `<div class="row"${r.hint ? ` title="${t(r.hint)}"` : ""}><span>${t(r.label)}</span><span>${r.value}</span></div>`)
       .join("");
     $("spin-badge").textContent =
       `a = ${settings.spin.toFixed(3)} · r₊ = ${horizon(settings.spin).toFixed(3)} M · ISCO = ${isco(settings.spin).toFixed(3)} M`;

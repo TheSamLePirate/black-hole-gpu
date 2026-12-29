@@ -33,7 +33,7 @@ import { planetFrame, toLocal } from "../landing";
 import type { Settings } from "../settings";
 import { cross, dot, sub as sub3 } from "../math/vec3";
 import { el as h } from "./kit";
-import { t, tf } from "../i18n";
+import { numLocale, t, tf } from "../i18n";
 import { daysOf } from "../system/solar";
 import type { WeatherState } from "../weather";
 import { WeatherMapLayer } from "./weather-map";
@@ -57,7 +57,11 @@ const fromLatLon = (lat: number, lon: number): V3 => [Math.cos(lat) * Math.cos(l
 const fmtLat = (r: number) => `${Math.abs(r / D).toFixed(2)}° ${r >= 0 ? "N" : "S"}`;
 const fmtLon = (r: number) => `${Math.abs(r / D).toFixed(2)}° ${r >= 0 ? "E" : "W"}`;
 const fmtKm = (km: number) =>
-  !Number.isFinite(km) ? "—" : Math.abs(km) >= 1e4 ? `${Math.round(km).toLocaleString("en-US")} km` : `${km.toFixed(km < 100 ? 1 : 0)} km`;
+  !Number.isFinite(km)
+    ? "—"
+    : Math.abs(km) >= 1e4
+      ? `${Math.round(km).toLocaleString(numLocale())} km`
+      : `${km.toFixed(km < 100 ? 1 : 0)} km`;
 
 /** Gargantua's worlds (their frame's ξ: x away from the hole, z its pole): their tints. */
 const THEIRS: Record<string, [number, number, number]> = { miller: [70, 150, 170], mann: [215, 225, 238], edmunds: [196, 150, 104] };
@@ -1004,7 +1008,7 @@ export class GroundTrack {
       ctx.font = `${st.chosen ? 700 : 600} ${(st.chosen ? 10.5 : 9) * dpr}px ${FONT}`;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(st.name.split(",")[0]!, p[0] + 7 * dpr, p[1]);
+      ctx.fillText(t(st.name).split(",")[0]!, p[0] + 7 * dpr, p[1]);
     }
     // the space station: its ground track an orbit ahead, where it is (brighter when it is the target)
     if (sc.iss) {

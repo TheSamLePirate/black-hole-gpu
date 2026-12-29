@@ -24,7 +24,7 @@ export default {
   "That one was firm.": "Celui-là était ferme.",
   "We'll talk about that landing later.": "On reparlera de cet atterrissage.",
   "{0}, Houston. Wheels stop. {1}": "{0}, Houston. Arrêt des roues. {1}",
-  "{0}, Houston. We copy you down. {1}": "{0}, Houston. Bien reçu, vous êtes posés. {1}",
+  "{0}, Houston. Contact, engines stopped. {1}": "{0}, Houston. Contact, moteurs coupés. {1}",
   "{0}, Houston. Hard dock confirmed.": "{0}, Houston. Amarrage confirmé.",
   "Clean separation, {0}.": "Séparation propre, {0}.",
   "{0}, Houston… {0}, do you copy?": "{0}, Houston… {0}, vous nous recevez ?",
@@ -344,4 +344,8 @@ export default {
     "Ce que ses propres initiatives (réflexes, réveils) et les programmes de l'ordinateur de bord (ai, tars) peuvent coûter en une heure par votre clé, ensemble ; au plafond, il attend que l'heure tourne et ces programmes sont refusés. Ce que vous lui demandez reçoit toujours sa réponse. 0,05 $ ≈ 300 réveils avec GLM-5.3 Flash.",
   "OpenRouter no longer offers TARS's model {0}: {1} instead (his console's settings to choose another)":
     "OpenRouter ne propose plus le modèle de TARS {0} : {1} à la place (les réglages de sa console pour en choisir un autre)",
+  "Fuel at {0} percent: {1} kilograms, about {2} minutes at this rate.":
+    "Carburant à {0} pour cent : {1} kilogrammes, environ {2} minutes à ce régime.",
+  "Fuel at {0} percent: {1} kilograms.": "Carburant à {0} pour cent : {1} kilogrammes.",
+  "Time to land.": "Il est temps de se poser.",
 } as Record<string, string>;

@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 04:40 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 05:35 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -34,10 +34,10 @@ Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, le
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; le
 même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). `tars "question"` y revient : chaque requête réservée à son coût maximal dans l’heure de TARS, sans rien de sa mémoire ni la voix du pilote (OBC-7). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
-allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
+allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Pendant qu'on suit un joueur, notre appareil vole sous son pilote automatique, vu des autres et gardé du relief ; ⇧K le reprend là où il est, ⌫ coupe tout (16/16 sur kerr-mini avant fusion ; hélicoptère, drone et vaisseau tenus prouvés, pas encore vus dans la page ; coût à mesurer au calme). Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
 
-**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Les défauts qu'ils ont montrés se corrigent par lots : vingt déjà réglés dans l'espace et sur le F-35, dont le Lander posé pour de vrai au sol et le plan vers la Lune qui arrive à 100 km. Reste : les hélicoptères, l'A320, la navette, les drones, les textes en anglais, puis reprendre les phrases et les images des guides.
+**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Les défauts qu'ils ont montrés se corrigent par lots : vingt déjà réglés dans l'espace et sur le F-35, dont le Lander posé pour de vrai au sol et le plan vers la Lune qui arrive à 100 km ; puis l'interface française : l'ordinateur de vol, le plan de mission et les noms d'astres sont traduits, et une garde voit toute phrase anglaise affichée ; TARS dit le carburant en kilogrammes. Reste : les hélicoptères, l'A320, la navette, les drones, les défauts d'image, puis reprendre les phrases et les images des guides.
 
 **Pupitre Circuit Playground (29 déc., cinq lots)** — la petite carte USB de Sam porte un programme du jeu, le lot 1 essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode, vingt-trois événements, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md)). En option, éteints par défaut : penchée, un doigt sur A7, elle est un manche ; et ses quelques sons. Amarrage, combat, sauvetage et marche joués avec la carte simulée. Reste : ces pages, le manche et les sons sur la vraie carte ; son coût sur machine calme.
 
@@ -24288,6 +24288,27 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : il est tenu immobile, pas piloté ; pas vu en jeu ni dans une salle.
 - **Suite** : tenu par son pilote automatique pendant qu'on suit un autre joueur (`feat/appareil-tenu`).
 
+### 2026-12-29 05:14 UTC — Notre appareil vole pendant qu'on en suit un autre (`feat/appareil-tenu`, A7a et A7b, §19)
+
+- **Contribution à la destination** (§19, continuité ; la simulation possède l'état de chaque appareil, la vue n'en décide pas) : regarder un autre joueur
+  n'arrête ni ne perd plus notre vol.
+- **Avant** : suivre quelqu'un faisait de notre appareil le sien ; le nôtre était laissé en l'air, sans pilote.
+- **Réalisé** : [src/game/heldcraft.ts](src/game/heldcraft.ts) passe tout notre vol à un second contrôleur sans écran, avec notre flotte à part, et le rend
+  par l'échange inverse. [src/game/heldpilot.ts](src/game/heldpilot.ts) le fait tenir selon l'appareil, monter au-dessus du relief ou faire demi-tour,
+  dire le carburant et un combat proche. La salle continue de le recevoir, avec « pilote automatique » ; ⇧K le reprend, ⌫ coupe tout ; les autres ordres
+  sont refusés avec la raison ; la sauvegarde garde le nôtre ; le sol sous lui reste chargé (`setAnchors`).
+- **Dépendance retirée** : la copie de l'appareil suivi laissée dans notre partie, et le faux compte rendu d'atterrissage au retour, n'ont plus de cause : la flotte
+  et le vol de l'autre sont jetés à la fin.
+- **Preuves** : `tests/heldcraft.test.ts` (vol donné puis rendu : à moins d'1 cm d'un vol jamais donné, quatre appareils suivis) ;
+  `room-held-explore` (HELD-1, 3 à 5, 7 à 9, avec témoins ; crête et mur, et la perte sans la garde ; combat, sauvegarde, ordres) ; e2e `net-held` sur
+  kerr-mini : 20 km volés en 90 s, la Sainte-Baume passée à 697 m au moins, repris à 0 m d'où l'autre le voit
+  ([pendant](docs/progress/reseau-appareils/tenu-pendant.jpg), [repris](docs/progress/reseau-appareils/tenu-repris.jpg)).
+- **Coût** (kerr-mini, pendant l'e2e, machine non isolée) : 0,97 ms par image pour l'appareil tenu ; l'étape de vol de la page, 1,14 ms en tout pendant un suivi contre
+  1,49 ms aux commandes.
+- **Limites** : en combat libre, l'appareil tenu ne prend pas de dégâts ; un avion à sec ne se pose pas ; hélicoptère, drone et vaisseaux tenus pas vus dans la
+  page ; navette en rentrée et près de Gargantua non essayés ; pas écouté.
+- **Suite** : A7c (bilans et roue par `OwnLoss`, TARS et `__bh`, cours).
+
 ### 2026-12-29 04:45 UTC — Défauts vus en écrivant les guides, lot 1 : l'espace et le F-35 (`fix/defauts-guides-2`)
 
 - **Contribution à la destination** (§19 : lisibilité des instruments, réponse des commandes) : ce que l'écran dit est vrai, et rien ne s'y superpose.
@@ -24304,6 +24325,20 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   [planche avant/après](docs/progress/guides-defauts/lot-1.html).
 - **Limites** : la fin du Transfert n'est pas volée en jeu (seulement son départ, de 30 à 34 M). Les taches orange sous le Lander sont le reflet de
   l'astronaute dans la coque : lot 3. Coût des images non mesuré : aucun shader touché.
+
+### 2026-12-29 05:15 UTC — Défauts vus en écrivant les guides, lot 2 : l'interface (`fix/defauts-guides-2`)
+
+- **Contribution à la destination** (§19 : lisibilité, une seule langue à l'écran) : l'interface française ne laisse plus passer d'anglais sans qu'une garde le voie.
+- **Fait** : dix entrées du registre. Ordinateur de vol, plan de mission et noms de sites traduits jusque dans le worker, avec les articles (« autour de
+  la Terre ») ; le carburant dit par TARS en kilogrammes et en minutes ([tars.ts](src/game/tars.ts)) ; les objets 3D de l'Atlas ont leur case ; un astre
+  n'est nommé dans la barre que s'il compte pour la vue ([targeting.ts](src/targeting.ts) `targetShown`) ; l'aire de départ d'un secours suit le sol.
+- **Gardes nouvelles** : [check-bare-words.ts](scripts/check-bare-words.ts) lit l'arbre du code et trouve toute phrase anglaise affichée sans passer par la
+  traduction (39 restent, au cliquet : console de Crew, fenêtre d'outils, notes de données, noms propres) ; un texte d'aide nomme nos boutons par leur nom français.
+- **Cause de l'aire qui flottait** : le relief fin arrive 2,3 m plus bas que le premier lu, et l'aire n'était replacée que toutes les deux secondes, jamais jeu figé.
+- **Preuves** : `i18n`, `tars-fuel`, `target-shown`, `gis-body`, `heli-tasks`, `guides`, chacun avec son défaut injecté ; e2e `guides-defects-2`, 4/4 sur
+  kerr-mini ; sept captures des guides refaites ; [planche avant/après](docs/progress/guides-defauts/lot-2.html).
+- **Limites** : la fiche d'un lieu de l'Atlas est corrigée sans capture nouvelle. Deux défauts trouvés en route, au registre : la fenêtre des outils en anglais,
+  l'ordinateur de vol resté ouvert qui donne une orbite à un hélicoptère posé.
 
 ### 2026-12-29 03:46 UTC — Défauts relevés par les guides, lot 1 (`fix/defauts-guides`)
 

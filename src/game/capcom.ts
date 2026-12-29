@@ -37,8 +37,8 @@ export interface CapcomInput {
   plasma: number;
   /** stopped on the ground (not rolling) */
   stopped: boolean;
-  /** down on its engines, not on wheels down a runway (the Lander; anything on a world without air) */
-  onEngines?: boolean;
+  /** down on its legs or its engines, no wheels to stop (the Lander; anything on a world without air) */
+  legs?: boolean;
   docked: boolean;
   /** the last landing's grade (A … F), when its report is out */
   grade: string | null;
@@ -195,8 +195,8 @@ export class Capcom {
       };
       houston(
         "wheels",
-        i.onEngines
-          ? tf("{0}, Houston. We copy you down. {1}", cs, word[i.grade] ?? "")
+        i.legs
+          ? tf("{0}, Houston. Contact, engines stopped. {1}", cs, word[i.grade] ?? "")
           : tf("{0}, Houston. Wheels stop. {1}", cs, word[i.grade] ?? ""),
       );
     }
