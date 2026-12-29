@@ -33,6 +33,7 @@ describe.skipIf(!E2E)("the spacecraft's missions, whole", () => {
     await app.waitFor(`__bh.camera.spaceMission?.M.id === "${id}"`, 40_000);
     await Bun.sleep(1500);
     expect(await app.js<number | null>("__bh.camera.spaceMission?.i ?? null")).toBe(0);
+    expect(await app.js<boolean>(`document.body.classList.contains("map-open")`)).toBe(false);
     await shot(`${id}-1-depart`);
   };
   /** its report: every objective reached */
@@ -93,7 +94,7 @@ describe.skipIf(!E2E)("the spacecraft's missions, whole", () => {
     expect(await app.js<string>("__bh.camera.pilot.hold")).toBe("target");
     await Bun.sleep(4000);
     await app.press("KeyZ");
-    for (let k = 0; k < 3; k++) await app.press("Period", ".");
+    for (let k = 0; k < 14 && (await app.js<number>("__bh.settings.timeSpeed * 492.5")) < 900; k++) await app.press("Period", ".");
     await Bun.sleep(1500);
     await shot("c3-wormhole-2-en-route");
     console.log(

@@ -8641,6 +8641,8 @@ async function main() {
     camera.spaceCourseOff();
     camera.spaceChal = null;
     camera.spaceMissionStop();
+    // (the map left open by what was flown before: the new flight is seen, not its map)
+    if (flightHud.mapView) flightHud.toggleMapView();
     // (a flight saved — a mission made where one flew: just that)
     if (S.save) {
       tools.load(S.save, { quiet: true });

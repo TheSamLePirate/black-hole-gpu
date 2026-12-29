@@ -61,7 +61,7 @@ import { burnOf, fullTanks } from "../shuttle/propulsion";
 import { AU_M, C_MPS, DAY_S, G0, M_METRES, M_SECONDS } from "../units";
 import { add as axpy, dot as dot3, lin, sub as sub3 } from "../math/vec3";
 import { frameNow } from "../frameclock";
-import { t, tf } from "../i18n";
+import { t, tf, tr } from "../i18n";
 import { nodeName } from "../game/node-names";
 
 import type { CameraController } from "../controls";
@@ -629,7 +629,7 @@ function missionTargets(this: CameraController): {
   const nav = this.ourNav(cam);
   const fmt = (m: number) =>
     m >= 1.495978707e10
-      ? `${(m / AU_M).toFixed(2)} AU`
+      ? `${(m / AU_M).toFixed(2)} ${tr({ fr: "UA", en: "AU" })}`
       : m >= 1e7
         ? `${Math.round(m / 1e3)
             .toLocaleString("en")
