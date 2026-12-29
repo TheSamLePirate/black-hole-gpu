@@ -194,7 +194,8 @@ export function filmPage(port: number) {
   /** a shot begun, `t` seconds into it */
   const cut = (shot: any, t = 0) => {
     S = { ...shot, say: { fr: "", en: "" }, end: shot.end ?? shot.from };
-    S.lock ??= S.frame === "probe" ? 14.95 : S.frame === "still" ? 14.8 : undefined;
+    // (its way drawn over the sky: the night's own exposure — held at the sunlit probe's, not a star)
+    S.lock ??= S.frame === "probe" ? 14.95 : S.frame === "still" ? 14.8 : S.frame === "space" ? 30.85 : undefined;
     v.mode = "guided";
     v.playing = false;
     v.card = null;

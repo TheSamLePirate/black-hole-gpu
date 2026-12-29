@@ -58,6 +58,9 @@ for (const dir of SOURCES) {
   srcs.push({ dir, shots: (await Bun.file(join(dir, "shots.json")).json()).shots, peak: cuts.render?.hdr?.peakNits ?? 1000, mend: "" });
 }
 const sdrOf = (dir: string) => join(dir, existsSync(join(dir, "film-sdr-apercu.mp4")) ? "film-sdr-apercu.mp4" : "film.mp4");
+/** a shot begins this many frames after its cut: its first is the last view's, its second blurred by the jump, and for some ten frames the light
+ *  settles by fits (its pictures' fade, the foil's reflections) */
+const HEAD = 11;
 const cut = EDIT.flatMap(({ name, chapter, first, shot, of, from }) => {
   const src = srcs.find((s) => s.shots.some((x) => x.name === of));
   if (!src) {
@@ -67,16 +70,17 @@ const cut = EDIT.flatMap(({ name, chapter, first, shot, of, from }) => {
   }
   const f = src.shots.find((x) => x.name === of)!.frames;
   const want = Math.round(shotSeconds(name, shot, takes) * FPS);
-  // (a view's first frame is the last view's, its second still blurred by the jump: a shot begins at its third)
-  const whole = f[2]! - f[0]! - 1;
+  const whole = f[2]! - f[0]! + 1 - HEAD;
   const into = Math.max(0, from < 0 ? whole + Math.round(from * FPS) : Math.round(from * FPS));
-  if (whole - into < want - 3) console.log(`! ${name}: ${whole - into} frames filmed, ${want} asked by its words`);
-  return [{ name, chapter, first, shot, src, of, into, a: f[0]! + 1 + into, n: Math.min(whole - into, want) }];
+  if (whole - into < want - HEAD - 1) console.log(`! ${name}: ${whole - into} frames filmed, ${want} asked by its words`);
+  return [{ name, chapter, first, shot, src, of, into, a: f[0]! - 1 + HEAD + into, n: Math.min(whole - into, want) }];
 });
 await Promise.all(
   srcs.map(async (s) => {
-    const heads = new Set(s.shots.flatMap((x) => [x.frames[0]! - 1, x.frames[0]!]));
-    const odd = (await oddFramesOf(sdrOf(s.dir))).filter((n) => !heads.has(n));
+    const heads = new Set(s.shots.flatMap((x) => Array.from({ length: HEAD }, (_, k) => x.frames[0]! - 1 + k)));
+    // (odd.json: a frame seen at the review, too little unlike to be told — from 0)
+    const seen = existsSync(join(s.dir, "odd.json")) ? ((await Bun.file(join(s.dir, "odd.json")).json()) as number[]) : [];
+    const odd = [...new Set([...(await oddFramesOf(sdrOf(s.dir))), ...seen])].filter((n) => !heads.has(n)).sort((x, y) => x - y);
     s.mend = mendFilter(odd, FPS);
     if (odd.length) console.log(`${s.dir.split("/").pop()}: frames mended ${odd.map((n) => n + 1).join(", ")}`);
   }),
@@ -420,7 +424,7 @@ await Bun.write(
 const placed: Placed[] = cut.map((c, i) => ({
   name: c.name,
   of: c.of,
-  into: sec(c.into),
+  into: sec(c.into + HEAD),
   shot: c.shot,
   at: sec(start[i]!),
   s: sec(c.n),
