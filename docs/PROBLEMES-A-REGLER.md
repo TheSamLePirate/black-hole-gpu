@@ -343,7 +343,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 
 ### Un H145 posé sur l'eau : une tache claire à bord droit dans la mer, autour de lui (relevé le 29 décembre 2026, guides)
 
-- **Où** : H145 sur ses flotteurs, le 10 juillet 2026 à 15 h 30 UTC, vue extérieure à 17 m, face au Soleil : à 42,97° N, 6,30° E, puis plus au large, à 42,97° N, 6,3° E.
+- **Où** : H145 sur ses flotteurs, le 10 juillet 2026 à 15 h 30 UTC, vue extérieure à 17 m, face au Soleil : à 43,03° N, 6,27° E, puis 7 km plus au sud, à 42,97° N, 6,30° E.
 - **Vu** : la mer passe du bleu profond à un beige clair entre l'appareil et la caméra ; les limites sont droites, l'une part de la queue. Attendu : un reflet du Soleil continu. Rien de tel sur l'EC130 posé dans les calanques, sous une autre lumière.
 - **Preuve** : vu sur deux captures du jeu, à deux endroits : la tache suit donc l'appareil, ce n'est pas la profondeur de la mer. **Cause** : non cherchée ; supposée : le reflet du Soleil, coupé par la boîte des reflets ou de l'ombre de l'appareil.
 - **Piste** : la même vue sans reflets à l'écran, puis sans l'ombre de l'appareil. Guide à relire : `h145` (`flotteurs`).
