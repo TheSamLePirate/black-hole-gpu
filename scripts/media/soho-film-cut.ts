@@ -6,6 +6,7 @@
 //   bun scripts/media/soho-film-cut.ts --out <dir> [--sdr | --hdr] [--draft] [--sound] <chapter dir>…     (a shot is taken in the first folder that has it)
 //   --short: the version of three minutes and a half (soho-film-short.ts), its names « soho-court-… ».
 //   --cards: the titles' pictures alone; --cards-made: those in OUT/cards taken as they are (the Mac mini has no ImageMagick).
+//   --where <n,…>: which shot, and which frame of its folder's film (from 0, as odd.json has them), each of the film's frames is.
 //   --draft: 720p, fast; the shots not filmed yet left out, said. --sound: the sound alone.
 import { existsSync, mkdirSync } from "node:fs";
 import { cpus } from "node:os";
@@ -22,7 +23,7 @@ const OUT = resolve(args[args.indexOf("--out") + 1]!);
 const DRAFT = flag("--draft");
 const BRIEF = flag("--short");
 const EDIT = BRIEF ? SHORT : FILM_SHOTS.map((x) => ({ ...x, of: x.name, from: 0 }));
-const SOURCES = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--out").map((d) => resolve(d));
+const SOURCES = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--out" && args[i - 1] !== "--where").map((d) => resolve(d));
 const DATA = process.env.SOHO_DATA ?? `${process.env.HOME}/Documents/DEV/soho-data/film`;
 const FPS = 24;
 const [W, H] = DRAFT ? [1280, 720] : [1920, 1080];
@@ -437,6 +438,16 @@ const placed: Placed[] = cut.map((c, i) => ({
   fadeOut: passage(i) === "cut" ? 0.03 : sec(OUT_F),
 }));
 const total = sec(TOTAL_F);
+if (flag("--where")) {
+  for (const n of args[args.indexOf("--where") + 1]!.split(",").map(Number)) {
+    const i = start.findLastIndex((t) => t <= n);
+    const c = cut[i];
+    console.log(
+      c && n < start[i]! + c.n ? `${n}: ${c.name}, ${c.src.dir.split("/").pop()} ${c.a + n - start[i]!}` : `${n}: a card or the black`,
+    );
+  }
+  process.exit(0);
+}
 console.log(`${cut.length} shots, ${Math.floor(total / 60)} min ${(total % 60).toFixed(0)} s`);
 if (flag("--cards")) {
   for (const kind of ["sdr", "hdr"] as const) await cards(kind);
