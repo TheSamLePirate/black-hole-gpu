@@ -94,7 +94,6 @@ herosalt: Le H145 blanc et bleu nuit en vol devant le massif du Mont-Blanc, dans
 <li><b>Carburant.</b> 100 % correspond à 360 kg, soit la moitié des réservoirs (723 kg). C’est voulu : plein, il porterait moins.</li>
 <li><b>Plan de vol vers</b> : une ligne droite vers un autre aérodrome, à modifier ensuite avec <k do="route">S-KeyO</k>.</li>
 </ul>
-<g-note type="attention"><p>Les libellés des départs en l’air sont ceux des avions (« 15 km », « 40 km »). L’hélicoptère part plus près et plus bas : les distances ci-dessus sont les siennes.</p></g-note>
 
 <h3 id="autonomie">Combien de temps tient-il en l’air ?</h3>
 <p>Avec les 360 kg du départ et 2 710 kg de masse totale, voici ce que consomment les moteurs du jeu au niveau de la mer.</p>
@@ -292,7 +291,7 @@ herosalt: Le H145 blanc et bleu nuit en vol devant le massif du Mont-Blanc, dans
 <p-t at="71,70" nom="La tête du levier">Un clic dessus allume ou éteint le phare.</p-t>
 </g-planche>
 <g-zoom src="img/h145/fnd.avif" at="37,17,31,17" alt="Le haut de la page de vol : ALT 5810, HDG 049, IAS 97 en vert">Au même moment, sur la page de vol : ce qui est tenu, en vert.</g-zoom>
-<p>Pour savoir ce qui tient, lisez la page de vol : le mot OFF éclairé sur A.TRIM et AP1 n’indique pas qu’ils sont coupés.</p>
+<p>Les touches suivent la règle du panneau noir : <b>A.TRIM</b>, <b>AP1</b> et <b>AP2</b> restent éteintes quand tout va bien et n’allument leur OFF jaune qu’une fois coupées. Un maintien, lui, allume son point vert ou son ON.</p>
 <p>Un chiffre réglé sans être poussé attend : il ne commande rien. Une fois tenu, le tourner change le vol aussitôt. Les pas sont ceux de l’équipage : 1°, 1 kt, 100 ft, 100 ft/min, et 10 ft pour la hauteur sol.</p>
 <g-note type="danger" titre="AP1 et AP2 ne sont pas des boutons « pause »"><p>Un clic sur l’un des deux coupe toute la stabilisation : l’appareil passe au niveau <b>Nu</b> et part sans attendre. Un second clic remet le stationnaire tenu. Pour lâcher seulement les maintiens, utilisez le bouton plat du panneau ou <k do="jetSystem:ap">Quote</k>.</p></g-note>
 
@@ -424,6 +423,7 @@ herosalt: Le H145 blanc et bleu nuit en vol devant le massif du Mont-Blanc, dans
 <tr><td><b>PRESSION D’HUILE DE LA BOÎTE</b> (rouge)</td><td>L’huile est partie</td><td>Se poser dès que possible</td></tr>
 <tr><td><b>HYDRAULIQUE PERDUE</b> (rouge)</td><td>Les deux circuits à zéro</td><td>Gestes petits, longue approche</td></tr>
 <tr><td><b>SUR LA BATTERIE SEULE</b> (ambre)</td><td>Aucune génératrice ne donne</td><td>Délester, se poser</td></tr>
+<tr><td><b>TROP VITE — VNE</b> (rouge)</td><td>Plus de 278 km/h ; 204 sur un seul moteur, 167 sans moteur</td><td>Nez un peu haut, levier un peu baissé</td></tr>
 <tr><td><b>COUPLE … %</b> (ambre)</td><td>Plus de 104 % de la limite</td><td>Baisser doucement le levier</td></tr>
 <tr><td><b>EAU — FLOTTEURS NON ARMÉS</b> (ambre)</td><td>De l’eau à moins de 12 m, en descente</td><td>Armer les flotteurs, ou remonter</td></tr>
 <tr><td><b>CARBURANT BAS … kg</b> (ambre)</td><td>Moins de 48 kg ; rouge à zéro</td><td>Se poser</td></tr>
@@ -470,7 +470,7 @@ herosalt: Le H145 blanc et bleu nuit en vol devant le massif du Mont-Blanc, dans
 <t k="F6" do="tars" c="jeu">TARS : une pression pour écrire, tenue pour parler.</t>
 </g-clavier>
 
-<p>Les flotteurs sortent avec <k do="airBrake">S-KeyP</k>, ou par la roue : <b>Au travail</b> › <b>Sortir les flotteurs</b>. L’aide affichée dans le jeu indique <k>KeyB</k> par erreur.</p>
+<p>Les flotteurs sortent avec <k do="airBrake">S-KeyP</k>, ou par la roue : <b>Au travail</b> › <b>Sortir les flotteurs</b>, une fois armés.</p>
 <p>Le phare d’atterrissage n’a pas de touche. Cliquez la tête du levier dans le poste, ou passez par la roue : <b>Moteurs et systèmes</b> › <b>Phares</b>.</p>
 
 <g-manette titre="À la manette">
@@ -868,7 +868,8 @@ herosalt: Le H145 blanc et bleu nuit en vol devant le massif du Mont-Blanc, dans
 <h3 id="lancer-exercice">Lancer un exercice</h3>
 <g-fig src="img/h145/defis.avif" alt="Le panneau Défis, courses et combats, avec les secours et les leçons d’hélicoptère">Le panneau des défis : les secours, les leçons, vos meilleures notes.</g-fig>
 <ul>
-<li><b>Par la roue</b> : <k>Tab</k> tenue › <b>École et secours</b>.</li>
+<li><b>Par le titre</b> : <b>En avion</b>, onglet <b>École de vol</b> pour les leçons, <b>Défis</b> pour les secours.</li>
+<li><b>Par la roue</b> : <k>Tab</k> tenue › <b>École et secours</b>.</li>
 <li><b>Par le panneau</b> « Défis, courses et combats », depuis n’importe quel appareil : le jeu vous met dans l’hélicoptère.</li>
 <li><b>Par TARS</b> : « lance la leçon du stationnaire », « lance le secours en montagne ».</li>
 <li><b>Par Crew</b> ou par une salle, comme expliqué plus bas.</li>

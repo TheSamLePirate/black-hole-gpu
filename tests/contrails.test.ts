@@ -199,3 +199,36 @@ test("persistent trails: none in a clear sky, whole under the model's high cirru
   expect(p.tau).toBeGreaterThan(0);
   expect(p.w).toBeGreaterThan(250);
 });
+
+test("a short burst's smoke (kind 12): a ball at each point, never a ribbon — as wide as long, it was a square with dotted seams", () => {
+  const draw = (kind: 4 | 12) => {
+    const C = new Contrails();
+    // (an ejection seat's rocket: a second at 150 m/s, then nothing)
+    for (let k = 0; k <= 60; k++) C.step(k / 60, "earth", (p) => p, [{ key: "ejr", p: [0, 0, (150 * k) / 60], kind, str: 1 }]);
+    C.step(4, "earth", (p) => p, []);
+    const out = new Float32Array(MAX_SEGMENTS * SEG_FLOATS);
+    const n = C.view(
+      4,
+      [0, 0, 0],
+      [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ],
+      out,
+    );
+    return Array.from({ length: n }, (_, i) => [...out.slice(i * SEG_FLOATS, (i + 1) * SEG_FLOATS)]);
+  };
+  const long = (s: number[]) => Math.hypot(s[0]! - s[4]!, s[1]! - s[5]!, s[2]! - s[6]!);
+  const balls = draw(12);
+  expect(balls.length).toBeGreaterThan(20);
+  for (const s of balls) {
+    expect(long(s)).toBe(0);
+    expect(s[3]).toBe(s[7]!);
+    expect(s[12]).toBe(12);
+  }
+  // (each its own rank, whatever has gone before it)
+  expect(new Set(balls.map((s) => s[10])).size).toBe(balls.length);
+  // (the witness: the ribbon it was, its pieces shorter than they are wide)
+  expect(draw(4).some((s) => s[3]! * 2 > long(s))).toBe(true);
+});

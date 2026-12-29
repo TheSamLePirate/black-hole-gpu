@@ -332,12 +332,20 @@ export function bPlane(p: OurPath, id: string, from = 0, mouthR = 0) {
     }
     tj = hi;
   }
+  // (the closest approach between its samples too — the pass's height without the samples' ripple)
+  const near = closestBetween(p, id, ca);
+  // (outside the sphere: at that approach itself, not at its nearest sample, days apart across the planets — the sample jumped from
+  // one trial to the next, the Jacobian was noise and a correction to Saturn stopped at its first step, 95 million km off: one
+  // departure in three refused, 29 Dec 2026)
+  if (b.mass > 0 && j === ca.i) {
+    const q = stateAt(p, near.t);
+    if (q) (tj = near.t), (sj = q);
+  }
   const st = stateOf(id, tj);
   const r = sub(sj.X, st.pos),
     v = sub(sj.V, st.vel);
   let S: Vec3, B: Vec3, vinf: number;
-  // (the closest approach between its samples too — the pass's height without the samples' ripple)
-  const caD = closestBetween(p, id, ca);
+  const caD = near.d;
   let rpOsc = caD;
   const vi2 = dot(v, v) - (2 * b.mass) / norm(r);
   if (b.mass > 0 && vi2 > 0) {
@@ -381,8 +389,9 @@ export function bPlane(p: OurPath, id: string, from = 0, mouthR = 0) {
 
 /** The closest approach's distance between the samples about it (a ternary search on Hermite's
  *  interpolation): the sampled one ripples by the step's chord as the path moves. */
-function closestBetween(p: OurPath, id: string, ca: { d: number; i: number }): number {
-  if (ca.i <= 0 || ca.i >= p.pts.length - 1) return ca.d;
+function closestBetween(p: OurPath, id: string, ca: { d: number; i: number }): { d: number; t: number } {
+  const at = { d: ca.d, t: p.times[ca.i]! };
+  if (ca.i <= 0 || ca.i >= p.pts.length - 1) return at;
   const dist = (t: number) => {
     const q = stateAt(p, t);
     return q ? norm(sub(q.X, stateOf(id, t).pos)) : Infinity;
@@ -395,7 +404,9 @@ function closestBetween(p: OurPath, id: string, ca: { d: number; i: number }): n
     if (dist(a) < dist(b)) hi = b;
     else lo = a;
   }
-  return Math.min(dist((lo + hi) / 2), ca.d);
+  const t = (lo + hi) / 2,
+    d = dist(t);
+  return d < ca.d ? { d, t } : at;
 }
 
 /** The impact parameter that gives a periapsis radius rp at a body (gravity's focusing). */

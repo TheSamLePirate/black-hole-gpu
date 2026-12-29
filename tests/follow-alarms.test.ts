@@ -97,6 +97,15 @@ test("our drone on the ground, another's followed: neither its OSD nor its rotor
   expect(run.c.droneOsdState()).not.toBeNull();
 });
 
+test("our jet on fire, then ejected from: its warnings lit, then none to the man under his canopy", () => {
+  const run = parked();
+  run.s.damage = true;
+  run.c.damageHit("eng1", 1, "gun", { fire: true });
+  expect(lit(run)).toContain("dmg-fire0");
+  expect(run.c.eject()).toBeNull();
+  expect(lit(run)).toEqual([]);
+});
+
 test("the ground's warnings: his heights called, no « pull up » of ours over his dive", () => {
   const dive = {
     surface: { alt: 300, vVert: -90 },
@@ -105,4 +114,6 @@ test("the ground's warnings: his heights called, no « pull up » of ours over h
   };
   expect(gpwsOf(dive, "full")).toMatchObject({ low: true, pullUp: true, terrain: true, sinkRate: true, heights: true });
   expect(gpwsOf({ ...dive, followed: true }, "full")).toEqual({ low: true, pullUp: false, terrain: false, sinkRate: false, heights: true });
+  // (its pilot under his canopy: « PULL UP » over his raft, 29 Dec 2026, net-held-craft on kerr-mini)
+  expect(gpwsOf({ ...dive, left: true }, "full")).toEqual({ low: false, pullUp: false, terrain: false, sinkRate: false, heights: false });
 });

@@ -130,8 +130,9 @@ export const numLocale = () => (lang === "fr" ? "fr-FR" : "en-US");
 export const num = (x: number, digits = 0) =>
   x.toLocaleString(numLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-/** the units French writes its own way: a day « j », an astronomical unit « UA », a light-year « al » */
+/** the units French writes its own way: a day « j », years « ans », an astronomical unit « UA », a light-year « al » */
 export const dayU = () => (lang === "fr" ? "j" : "d");
+export const yearU = () => (lang === "fr" ? "ans" : "y");
 export const auU = () => (lang === "fr" ? "UA" : "AU");
 export const lyU = () => (lang === "fr" ? "al" : "ly");
 

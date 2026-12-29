@@ -232,6 +232,8 @@ export interface InstrumentSnapshot extends InstrumentSpace {
   sts?: InstrumentShuttle | null;
   /** the flown drone beyond its OSD (absent: another craft) */
   drx?: InstrumentDrx | null;
+  /** the pilot follows another player: his craft is flown by its autopilot, its orders refused (absent: he flies it, or an older pilot) */
+  held?: boolean;
   /** the pilot on foot, out of his craft (absent: aboard) */
   foot?: InstrumentFoot | null;
   /** the autopilot at work as the pilot's own card shows it — its phase, its figures, its graph (null: none; absent: an older pilot) */
@@ -659,6 +661,7 @@ export function readInstruments(x: unknown): InstrumentSnapshot | null {
   const msn = record(x.msn) && finite(x.msn.brg) && finite(x.msn.dist) ? x.msn : null;
   return {
     ...readSpace(x),
+    ...(x.held === true ? { held: true } : {}),
     v: 1,
     t: x.t,
     body: label(x.body),

@@ -1,5 +1,6 @@
 // French for the flight HUD and its panels (keyed by the English: see src/i18n.ts).
 export default {
+  "Data credits": "Crédits des données",
   // ---- the flight HUD (ui/flighthud.ts)
   "Fold / unfold": "Replier / déplier",
   "Distance to the target, centre to centre": "Distance à la cible, de centre à centre",

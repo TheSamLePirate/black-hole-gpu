@@ -241,6 +241,9 @@ export default {
         await t.step(30 * 14);
         await t.js(`(__bh.camera.pilot.throttle = 0.8, 1)`);
         await jusqua(t, "i.ias > 100", 60);
+        // (its displays are drawn only with the deck in view, and once its programs are compiled: black, the first picture of a page)
+        await assis(t);
+        await t.ready(120_000);
         await dessine(t, 12);
         await dis(t);
         await garde(t, "PFD1", "ND1", "UECAM");

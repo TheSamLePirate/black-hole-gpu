@@ -2678,17 +2678,22 @@ function refresh() {
                   `Nothing for ${dur(own.age)}: the craft left, or the game paused`,
                 )
               : L(`Position ancienne · ${Math.round(own.age)} s`, `Old position · ${Math.round(own.age)} s`)
-            : own.snapshot
-              ? model.selected !== null && model.linkOf(model.selected).delay >= 0.5
-                ? L(
-                    `Mesures du pilote · différées de ${dur(model.linkOf(model.selected).delay)} (lumière)`,
-                    `The pilot's measures · ${dur(model.linkOf(model.selected).delay)} late (light)`,
-                  )
-                : L("Mesures du pilote · direct", "The pilot's measures · live")
-              : L(
-                  "Position seule · appareil laissé par son pilote, ou film en cours",
-                  "Position only · the craft left by its pilot, or a film running",
-                );
+            : own.snapshot?.held
+              ? L(
+                  "Tenu par son pilote automatique : le pilote suit un autre joueur",
+                  "Flown by its autopilot: the pilot is following another player",
+                )
+              : own.snapshot
+                ? model.selected !== null && model.linkOf(model.selected).delay >= 0.5
+                  ? L(
+                      `Mesures du pilote · différées de ${dur(model.linkOf(model.selected).delay)} (lumière)`,
+                      `The pilot's measures · ${dur(model.linkOf(model.selected).delay)} late (light)`,
+                    )
+                  : L("Mesures du pilote · direct", "The pilot's measures · live")
+                : L(
+                    "Position seule · appareil laissé par son pilote, ou film en cours",
+                    "Position only · the craft left by its pilot, or a film running",
+                  );
   $("freshness").classList.toggle("stale", net.status === "offline" || (!!own && own.age > 3));
   const rk = JSON.stringify(room?.members);
   if (rk !== rosterKey) {

@@ -8,7 +8,7 @@ import { OwnLoss } from "../../src/game/ownloss";
 import { ourGroundPose } from "../../src/game/place";
 import { heliApi } from "../../src/heli/api";
 import { add, scale } from "../../src/math/vec3";
-import { runBot } from "../../src/net/bot";
+import { type BotOptions, runBot } from "../../src/net/bot";
 import { NetClient } from "../../src/net/client";
 import type { NetEvent } from "../../src/net/proto";
 import { gearHeight, groundVelocity, setGroundRelief, toBodyFixed } from "../../src/system/our-surface";
@@ -130,14 +130,28 @@ export const raise = (w: W, id: string) => {
 /** … closed by the player */
 export const shut = (w: W, id: string) => void (w.owed.delete(id), w.drawn.delete(id));
 
-export async function setup(url: string, ours: Ours, h?: number): Promise<W> {
+/** `his`: what Ana flies instead of her A320 on its circle; `before`: what ours finds as the room is joined */
+export async function setup(
+  url: string,
+  ours: Ours,
+  h?: number,
+  o: { his?: Partial<BotOptions>; before?: (run: Run) => void } = {},
+): Promise<W> {
   const run = ourCraft(ours, h);
   const c = run.c;
+  o.before?.(run);
   c.onJetStart = () => {};
   const id = ++devices;
   const pilot = new NetClient({ url, build: "test", id: { device: `held-${id}`, name: "Pia", colour: "#ff8800" } });
   const { code } = await pilot.create(`HELD${id}`, c.nowTime() * M_SECONDS);
-  const ana = await runBot({ url, room: code, name: "Ana", kind: "a320", flight: { ...AT, alt: 4000, radius: 6000, speed: 200 } });
+  const ana = await runBot({
+    url,
+    room: code,
+    name: "Ana",
+    kind: "a320",
+    flight: { ...AT, alt: 4000, radius: 6000, speed: 200 },
+    ...o.his,
+  });
   const slot = ana.net.room!.slot;
   if (!(await until(() => pilot.clock.synced && !!pilot.remotes.track(slot), 5000))) throw new Error("Ana not heard");
   const ns = pilotSession(run, pilot);
@@ -172,6 +186,7 @@ export async function setup(url: string, ours: Ours, h?: number): Promise<W> {
   });
   d.onFollow = (held: boolean) => w.screens.begin(held);
   c.onMissionEnd = () => raise(w, "mission");
+  c.onEjectLanded = () => raise(w, "ejected");
   const tell = pilot.event.bind(pilot);
   pilot.event = (ev) => {
     w.told.set(ev.kind, { ev, at: performance.now(), n: (w.told.get(ev.kind)?.n ?? 0) + 1 });
@@ -249,7 +264,7 @@ export const look = (w: W): HeldSeen => {
     ...{ at: now?.p ?? null, was: w.was, dt: w.flown - w.wasAt, vMax: w.ours === "orbit" ? 9000 : 420 },
     ...{
       agl: w.ours === "parked" || mine(w, (c) => !!c.droneRun?.flight.onGround) ? 0 : (now?.agl ?? 0),
-      lost: !!H.why || !!mine(w, (c) => c.airFlight.failure),
+      lost: !!H.why || !!mine(w, (c) => c.airFlight.failure || c.ejection),
     },
     ...{ free: Object.keys(fleet.free), left: w.left },
     ...{ sent: w.pilot.room ? w.sent : null, sentAgo: w.flown - w.sentAt, report: w.report, order: w.order, idle: w.idle },

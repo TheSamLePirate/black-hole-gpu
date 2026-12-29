@@ -49,14 +49,55 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : sur une tablette (1180 × 820), « 8.5M » coupé par la manette des gaz et « 00:01 » sous le manche.
 - **Preuve** : captures du mini ; l'e2e `guides-fixes` vérifie maintenant qu'aucun chiffre ne touche une commande, en trois tailles d'écran.
 
-### A320 : « GROUND PROXIMITY · SINK RATE » à 3 000 m, juste après un placement en vol (relevé le 29 décembre 2026, e2e `guides-fixes`, kerr-mini)
+### ~~Vers Saturne : le plan refusé une fois sur trois, « la visée n'a pas abouti » ; le chapitre 2 bloqué (relevé le 29 décembre 2026, e2e `missions-entieres`, kerr-mini)~~ — réglé le 29 décembre 2026 (`3d541b5f5`) ; deux tests de `tests/our-plan.test.ts`
 
-- **Où** : `__bh.game.flyAt` depuis la piste ; l'alarme au bandeau du haut.
-- **Vu** : passé de la piste du Bourget à 3 000 m, en palier, pilote automatique engagé, l'alarme est affichée quelques secondes plus tard.
-- **Supposé** : un taux de descente calculé à travers le saut de position. Jamais vu dans un vol continu. **Piste** : oublier l'état du GPWS au placement.
-- **Preuve** : capture du mini (job `20261229-061434-guides-fixes`, `6-a320-barre.png`).
+- **Où** : ordinateur de vol, onglet MISSION, depuis une orbite terrestre à 800 km (`src/system/our-predict.ts`, `our-plan.ts`).
+- **Vu** : 4 départs sur 12, pris autour de la même orbite, refusés (passage annoncé entre 0,4 et 95 millions de km) ; les autres à 15 000 km près.
+- **Cause** : mesurée. Le repère du jeu suit Saturne, que ses lunes secouent (Titan : 1,3 m/s en 16 jours) ; des pas de plusieurs jours lisaient cette secousse au hasard, et le premier pas hors de la sphère de la Terre faisait 540 000 km. Deux calculs du même trajet finissaient à 7 millions de km l'un de l'autre après 1 500 jours.
+- **Réglé** : la croisière se calcule autour du Soleil, le pas suit aussi le temps de passage près d'un astre, et le passage au plus près se lit entre deux points. 12 départs sur 12, à 40 km de la hauteur demandée, correction de 0 m/s.
 
-### Téléphone tenu droit : les crédits des données recouvrent le manche tactile (relevé le 29 décembre 2026, e2e `guides-fixes`, kerr-mini)
+### Le même bruit en vol, au-delà d'une demi-journée de jeu par image (relevé le 29 décembre 2026, session Crew)
+
+- **Où** : `coastHome` (`src/system/our-coast.ts`) et le vol libre (`src/controller/motion.ts`), qui gardent le repère de Saturne.
+- **Vu** : `coastHome` exécuté sans affichage, 400 jours vers Saturne, écart au trajet de la carte : 40 km jusqu'à 0,1 jour par image, 2 600 km à 0,5 jour, 59 000 km à 2 jours, 289 000 km à 8 jours. Les corrections en route devraient le reprendre (supposé). **Piste** : le même changement de repère que `predictOurs` (`CRUISE_STEP`).
+
+### ~~Le plan vers Saturne annonçait « sur une orbite de 200 km » en visant 91 904 km ; « 7.1 y » sur la carte en français (relevé le 29 décembre 2026, e2e `missions-entieres`, kerr-mini)~~ — réglé le 29 décembre 2026 (`d0184bd75`) ; `tests/clock.test.ts`, `tests/our-plan.test.ts`
+
+- **Vu** : la hauteur demandée est relevée au-dessus des anneaux, la ligne d'arrivée gardait celle demandée.
+
+### Ordinateur de vol : le tableau des poussées est coupé à droite (relevé le 29 décembre 2026, e2e `missions-entieres`, kerr-mini)
+
+- **Où** : onglet MISSION, un plan prévisualisé, fenêtre de 1600 × 900. **Vu** : [les colonnes après PRO sortent de la carte](progress/guides-defauts/plan-saturne-apres.jpg). **Piste** : des colonnes plus étroites, ou les corrections sur deux lignes.
+
+### Mer de Glace : des murs droits d'une vingtaine de mètres pendant que le relief se charge (relevé le 29 décembre 2026, e2e `heli-rescue`, kerr-mini)
+
+- **Où** : secours « L'alpiniste de la Mer de Glace », en arrivant sur le glacier par ses propres moyens. **Vu** : [un carré de glacier plus bas que ses voisins, bordé de murs](progress/guides-defauts/mer-de-glace-murs.jpg), « Relief · 177 tiles » en cours ; plus rien une minute après.
+- **Cause** : supposée. Le relevé fin est plus récent que le relief lointain, et le glacier a fondu entre les deux. **Piste** : garder la tuile d'avant jusqu'à ce que ses voisines soient fines, ou raccorder les bords.
+
+### ~~Une mission spatiale commençait derrière la carte laissée ouverte ; « Depuis : sun » et « AU » en français (relevé le 29 décembre 2026, e2e `missions-entieres`, kerr-mini)~~ — réglé le 29 décembre 2026 (`efe9df28b`) : la carte se ferme au départ (`placeSpaceStart`), l'ordinateur dit « Soleil » et « UA »
+
+- **Vu** : après le chapitre 2, planifié sur la carte, les chapitres 3, l'ISS et le secours commençaient sans qu'on voie le vaisseau.
+
+### ~~« Le secours » gagné en une seconde : l'amarrage du Lander comptait pour le nôtre (relevé le 29 décembre 2026, session Crew, en volant la mission)~~ — réglé le 29 décembre 2026 (`569c27ae5`) ; `tests/spacemissions.test.ts`
+
+- **Où** : `src/controller/spacecourse.ts` (`fixOf`, objectif « amarré »), lu par les missions, les défis, les leçons et les rôles coopératifs.
+- **Vu** : l'Endurance en vrille part avec le Lander sur son port arrière ; n'importe quel amarrage de la flotte validait l'objectif.
+- **Preuve** : l'essai échoue sans le correctif. La mission se vole ensuite en entier : amarrée en 2 min, 20/20 avec chaque moteur.
+
+### ~~Chapitre 3, le trou de ver : rien ne dit comment le traverser (relevé le 29 décembre 2026, session Crew, en volant la campagne)~~ — réglé le 29 décembre 2026 (`569c27ae5`) : l'énoncé le dit ; `tests/spacemissions.test.ts`
+
+- **Vu** : le vaisseau part à 29,5 millions de km de la sphère. L'autopilote d'approche annonce « Arrivé » et s'arrête à 22 millions de km ; au moteur
+  Équipage et au temps réel, la traversée demande une journée.
+- **Preuve** : nez sur la cible, plein gaz, temps accéléré : traversé, 20/20 avec chaque moteur.
+
+### ~~A320 : « SINK RATE » sonnait toutes les deux secondes sous 3 000 m, même en palier ou en montée (relevé le 29 décembre 2026, e2e `guides-fixes`, kerr-mini)~~ — réglé le 29 décembre 2026 (`2641dda65`) ; `tests/a320-callouts.test.ts`
+
+- **Où** : `src/a320/sound/callouts.ts`, alertes sol complètes. Relevé d'abord comme un effet du placement à 3 000 m : c'était à tout moment.
+- **Vu** : le jeu dit si l'annonce est permise (`gpwsOf().sinkRate`), l'A320 le lisait comme « il descend trop vite ».
+- **Correctif** : l'enveloppe du mode 1 de l'EGPWS, celle du MK VIII de FlightGear, d'où viennent ces sons.
+- **Preuve** : silence en palier, en montée et en finale normale ; annonce à 4 000 ft/min à 1 500 ft et à 1 500 ft/min à 200 ft.
+
+### ~~Téléphone tenu droit : les crédits des données recouvrent le manche tactile (relevé le 29 décembre 2026, e2e `guides-fixes`, kerr-mini)~~ — réglé le 29 décembre 2026 (`2641dda65`) : repliés sous « © » entre le manche et les touches de roulis ; vérifié par `guides-fixes`
 
 - **Où** : `.hud-rail-br` de `src/style.css`, sous `body.touch-flight`, écran de 390 × 844.
 - **Vu** : les mentions « ESA, OpenStreetMap, IGN… » passent sur six lignes et couvrent le bas du manche ; ses liens peuvent prendre le doigt.
@@ -352,7 +393,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Les boutons de droite débordent sur la carte.
 - **Preuve** : vu sur une capture du jeu. **Piste** : passer les boutons sur deux lignes. Guide à relire : `commun`.
 
-### Fumées coupées net : séparation des boosters, éjection (relevé le 29 décembre 2026, guides)
+### ~~Fumées coupées net : séparation des boosters, éjection~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`1ce3884f4`) : boosters : le cône de fumée s'efface à ses deux bouts et s'éclaircit en gonflant ; éjection : un ruban plus large que long, devenu des bouffées rondes (genre 12, `tests/contrails.test.ts`)
 
 - **Où** : Fumées : séparation des boosters, éjection.
 - **Vu** : Un pan coupé net ; un carré pointillé.
@@ -399,14 +440,14 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **D'où vient 215 kg** (lu le 29 décembre) : c'est la charge de départ, choisie à la moitié du réservoir quand l'appareil a été fait (`50c0a19e7` ; le commentaire de
   `src/vessels.ts` dit « half its fuel »). Le H145 fait de même : 360 kg sur 723. La fiche « Préparer un vol » prend cette charge pour « 100 % ». Rien n'est changé : à trancher.
 
-### Vu de l'extérieur, un rectangle d'un pixel entoure l'appareil (relevé le 29 décembre 2026, guides, kerr-mini)
+### ~~Vu de l'extérieur, un rectangle d'un pixel entoure l'appareil~~ (relevé le 29 décembre 2026, guides, kerr-mini) — réglé le 29 décembre (`1ce3884f4`) : l'image de l'appareil garde d'anciens pixels hors de sa boîte, que l'agrandissement mêlait à sa première rangée ; l'affichage la lit un pixel en dedans (`innerBox`, `tests/ship-box.test.ts`, e2e `craft-box` avec son témoin)
 
 - **Où** : vue extérieure en vol, ciel ou relief derrière l'appareil : F-35 devant le mont Blanc, A320 en croisière.
 - **Vu** : un trait sombre d'un pixel, droit, dessine une partie d'un cadre autour de l'appareil. F-35, image de 1 920 × 950 : bord gauche à x = 113, haut à y = 214, bas à y = 896, le bas s'arrête à x = 1 649. A320 : bord gauche à x = 289. Aucun trait trouvé sur les vues extérieures du H145 et de l'EC130.
 - **Cause (supposée)** : le bord de la boîte où l'appareil est dessiné à part. Elle est arrondie à 128 pixels (`src/ship.ts`, `up`, vers la ligne 4507) et le cadre du F-35 mesure 1 536 pixels de large, soit 12 × 128. Sa composition, ou l'affichage qui relit `shipRect` (`src/renderer.ts:10668`), assombrirait la première rangée.
 - **Preuve** : vu et mesuré sur deux captures du jeu ; la cause n'est pas essayée. **Piste** : laisser un pixel de marge à la boîte, ou borner la lecture à l'intérieur ; un essai qui cherche une colonne plus sombre que ses deux voisines. Images des guides à refaire ensuite : `f35` (`heros`), `a320` (`croisiere`).
 
-### Un H145 posé sur l'eau : une tache claire à bord droit dans la mer, autour de lui (relevé le 29 décembre 2026, guides)
+### ~~Un H145 posé sur l'eau : une tache claire à bord droit dans la mer, autour de lui~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`1ce3884f4`) : ni la profondeur ni les reflets : le shader de la mer donnait à un rotor déchargé l'échappement et le sillage d'aile d'un chasseur ; réservés à une aile en vol, et un appareil qui n'appuie pas sur l'eau n'y laisse plus rien (`marksSea`)
 
 - **Où** : H145 sur ses flotteurs, le 10 juillet 2026 à 15 h 30 UTC, vue extérieure à 17 m, face au Soleil : à 43,03° N, 6,27° E, puis 7 km plus au sud, à 42,97° N, 6,30° E.
 - **Vu** : la mer passe du bleu profond à un beige clair entre l'appareil et la caméra ; les limites sont droites, l'une part de la queue. Attendu : un reflet du Soleil continu. Rien de tel sur l'EC130 posé dans les calanques, sous une autre lumière.
@@ -420,7 +461,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Cause (lue dans le code)** : le bas du modèle (`assets/lander/lander.bin`) est à y = 0, le contact est donc 6 m plus bas, et aucune jambe n'est dessinée. Le même défaut a été corrigé chez le Ranger (commentaire de `GEARS.ranger`, 6 m ramenés à 1,8 m).
 - **Preuve** : vu sur deux captures du jeu et lu dans le code. **Piste** (non essayée) : ramener `height` vers 0 avec les appuis sous les quatre blocs, ou dessiner des jambes. La hauteur du centre de masse et l'angle de basculement changent : revoler les atterrissages. Guide à relire : `lander`.
 
-### Points rouges et blancs sous le ventre du Lander (relevé le 29 décembre 2026, guides, kerr-mini)
+### ~~Points rouges et blancs sous le ventre du Lander~~ (relevé le 29 décembre 2026, guides, kerr-mini) — réglé le 29 décembre (`1ce3884f4`) : le reflet de l'astronaute dans la coque, pris dans l'image comme s'il était à l'infini ; quelqu'un à pied près de l'appareil coupe ce reflet
 
 - **Où** : Lander posé sur la Lune, coque dans l'ombre, astronaute en combinaison orange debout devant.
 - **Vu** : un paquet de pixels rouges, blancs et bleus sous la coque, et des points rouges le long de ses arêtes. Attendu : une ombre unie.
@@ -504,6 +545,8 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 
 ### ~~Drone photo au lac Blanc : sur le dos avant d'être armé (relevé le 29 décembre 2026, guides, kerr-mini)~~ — réglé le 29 décembre 2026 (`4df399f33`) : posé sur la place douce la plus proche (jusqu'à 64 m) ; sur 52°, il finissait à 133° de roulis ; les deux relevés ci-dessous restent ouverts
 
+- **Suite, le 29 décembre (`34376f4ed`)** : encore refusé (« ANGLE », 30° de pente) sur le mini : la place était choisie avant l'arrivée du relief fin. Elle est relue tant qu'il n'est pas armé ; `tests/dronesim-hands.test.ts`.
+
 - **Où** : départ « lac Blanc », sol en pente.
 - **Vu** : roulis de 158° avant tout ordre, armement refusé (THROTTLE, ANGLE). Attendu : posé à plat, prêt à partir. **Preuve** : lu dans le journal d'une capture et vu à l'image ; cause non prouvée, supposée : la pente au point de départ. **Piste** : chercher une place plate autour du point. Guide à relire : `drone`.
 - Vu une fois aussi, au Champ-de-Mars : le 5 pouces enfoncé dans le sol en vue Poursuite, seule la batterie dépasse (`menu-modeles`).
@@ -545,7 +588,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Correction** : `longBurn` cherche d'abord la poussée longue qui donne l'orbite de l'impulsion ; un départ qui coûte plus de 1,3 fois l'impulsion et 150 m/s
   est refusé avec sa raison, au plan comme en vol. Un moteur trop faible pour une seule poussée (la navette, 0,055 g) est refusé et le dit.
 
-### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
+### ~~Des documents en retard sur le code~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`1ce3884f4`) : les documents cités corrigés, avec la ligne « Manette » de l'aide et la leçon 7 (capture à 0,5 m/s) ; `CLAUDE.md` ne cite plus `apprendre-drones`
 
 - `docs/VOL-HELICOPTERES.md` : ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
 - `docs/VOL-VAISSEAUX.md` : §3.2, ancienne manette (`src/input/spacepad.ts` fait foi, comme pour la ligne « Pad » de `keymap.ts`) ; onglet « LAUNCH » ; les sept ans de Miller.
@@ -809,7 +852,24 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   (`src/controller/fleet.ts` `switchVessel`). Le nôtre de la même sorte, s'il était garé ailleurs, est pris à sa place.
 - **Corrigé seulement** quand notre appareil s'était perdu avant (`src/game/ownloss.ts`) ; le cas général va avec l'appareil tenu.
 
-## En cessant de suivre un appareil posé, un faux compte rendu d'atterrissage (relevé le 29 décembre 2026, e2e `net-cockpit`, kerr-mini)
+## En suivant un joueur au sol depuis l'orbite, l'image reste noire les premières secondes (relevé le 29 décembre 2026, e2e `net-held-craft`, kerr-mini, deux passages)
+
+- **Vu** : de notre Ranger à 400 km, suivre un A320 posé à Marseille, en plein jour : le sol et le ciel noirs, un trait gris à l'horizon, les tuiles en
+  chargement ; dix secondes plus tard, l'image est normale. Depuis un F-35 ou un H145 voisins, rien de tel.
+- **Cause non établie** : chargement du sol, ou exposition réglée pour l'espace. La durée exacte n'est pas mesurée.
+
+## ~~Éjecté, l'alarme de relief et le combat libre continuent~~ (relevé le 29 décembre 2026, e2e `net-held-craft`, kerr-mini) — corrigé le jour même
+
+- **Vu** : « TERRAIN AHEAD », « PULL UP », puis « COLLISION COURSE, impact in 0 s » par-dessus le pilote sous son parachute, et « Free fight, every craft a target » alors qu'il est à l'eau.
+- **Cause** : l'épave tombe encore à la place de l'appareil, et les alarmes comme le combat libre d'une salle la prenaient pour un avion piloté.
+- **Correctif** : `src/game/gpws.ts`, `src/ui/hud/alerts.ts`, `src/audio/director.ts` et `src/controller/telemetry.ts` (`left`), `src/ui/netmatch.ts`. La console de Crew lit la même donnée.
+
+## ~~En suivant un appareil posé, « ⇧K, quitter le vaisseau »~~ (relevé le 29 décembre 2026, e2e `net-held-craft`, kerr-mini) — corrigé le jour même
+
+- **Vu** : le bandeau de notre propre porte, sur l'A320 d'un autre ; la touche, elle, nous rend notre appareil.
+- **Correctif** : pas de bandeau quand on suit quelqu'un en spectateur (`src/ui/characterhud.ts`). Le passager garde le sien.
+
+## ~~En cessant de suivre un appareil posé, un faux compte rendu d'atterrissage~~ (relevé le 29 décembre 2026, e2e `net-cockpit`, kerr-mini) — corrigé, revu avec un A320 suivi posé (`room-held-told-explore`, e2e `net-held-craft`)
 
 - **Vu** : « Touchdown on Earth », puis « FLIGHT REPORT, Landing, A 20,0 / 20, 1 s de vol », alors que nous n'avons rien posé
   ([carte-en-suivant.jpg](progress/reseau-appareils/carte-en-suivant.jpg), 3ᵉ image).
@@ -831,13 +891,13 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   d'une mission finie pendant ce temps était perdu. Les trois premiers existaient avant que l'appareil soit tenu.
 - **Correctif** : tout ce qui parle de notre appareil passe par lui (`ours`), la revue complète est au §5.9 du [plan](PLAN-RESEAU-APPAREILS.md) ; HELD-5 élargi, HELD-6.
 
-## Les écrans de l'équipage (Crew) ne reçoivent plus rien pendant que le pilote suit un autre joueur (lu dans le code, le 29 décembre 2026)
+## ~~Les écrans de l'équipage (Crew) ne reçoivent plus rien pendant que le pilote suit un autre joueur~~ (lu dans le code, le 29 décembre 2026) — corrigé le jour même : la console montre l'appareil tenu et le dit
 
 - **Où** : `src/ui/netsession.ts` `crewWaits` : aucun envoi des instruments tant qu'on suit quelqu'un.
 - **Effet attendu, pas encore vu** : les écrans gardent les derniers chiffres, sans le dire, alors que notre appareil vole. Les ordres, eux, sont refusés avec la raison.
 - **À faire** : envoyer les instruments de l'appareil tenu, ou dire « le pilote suit un autre joueur » sur la console (périmètre de Crew).
 
-## ~~Le bilan d'une mission ou de l'instructeur reste sur la vue de l'autre joueur suivi~~ (supposé : lu dans le code, le 29 décembre 2026) — corrigé le jour même (`src/game/ownloss.ts`, HELD-6) ; la roue après une éjection reste à faire
+## ~~Le bilan d'une mission ou de l'instructeur reste sur la vue de l'autre joueur suivi~~ (supposé : lu dans le code, le 29 décembre 2026) — corrigé le jour même (`src/game/ownloss.ts`, HELD-6), la roue après une éjection comprise
 
 - Ces deux fenêtres (`mission-debrief`, `instructor-debrief`), ouvertes avant de suivre quelqu'un, ne se ferment que par le joueur. La roue qui propose de
   reprendre un équipier après une éjection peut aussi s'ouvrir pendant le suivi (`src/main.ts` `onEjectLanded`). Le compte rendu de vol, lui,

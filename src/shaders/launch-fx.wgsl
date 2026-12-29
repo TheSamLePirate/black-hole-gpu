@@ -225,7 +225,7 @@ struct Item {
   na: vec4f, // the plane that cuts it at its start; its extinction there
   nb: vec4f, // at its end
   k: vec4f,  // what it is (0 the trail, 1 a booster's flame, 2 a main engine's, 3 water); the arc's length at both ends; its level
-  m: vec4f,  // its age (or its exit's radius); its seed; the air's pressure; spare
+  m: vec4f,  // its age (or its exit's radius); its seed; the air's pressure; 1 for a lone puff of the trail's kind (srb: soot)
 };
 @group(0) @binding(14) var<storage, read> items: array<Item>;
 /** for each tile: where its list starts, how long; then the lists */
@@ -410,13 +410,15 @@ fn trailMarch(I: Item, s: vec2f, ro: vec3f, rd: vec3f, jit: f32) {
     let bite = (1.0 - N.g) * 1.05 + (1.0 - fine) * 0.3;
     let e = clamp((body * 1.6 - bite) * 3.4, 0.0, 1.0);
     if (e <= 0.0) { continue; }
-    let sig = mix(I.na.w, I.nb.w, h) * e * 1.6;
+    // (a lone puff — a separation motor's —: thinned at its start too, or the plane that cuts it shows, a flat face in the open)
+    let ext = mix(I.na.w, I.nb.w, h) * select(1.0, smoothstep(0.0, 0.6, h), I.m.w > 0.5);
+    let sig = ext * e * 1.6;
     // (towards the Sun: out of the tube, then a neighbour of the noise — each billow its own shade)
     var tau = 0.0;
     if (ls > 1e-3) {
       let b = dot(off, lsun);
       let out = (-b + sqrt(max(b * b + ls * (r * r - dot(off, off)), 0.0))) / ls;
-      tau = out * mix(I.na.w, I.nb.w, h) * 0.62;
+      tau = out * ext * 0.62;
     } else { tau = 3.0; }
     let side = textureSampleLevel(noiseTex, noiseSamp, c0 + u.sun.xyz * (0.3 * r * s0), 0.0).g;
     tau = tau * 0.45 + max(side - N.g + 0.12, 0.0) * 3.6;

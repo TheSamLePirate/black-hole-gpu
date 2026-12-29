@@ -486,7 +486,7 @@ export const KEYMAP: KeySection[] = [
       { keys: "Drag · double-click", text: "Look around from the attach point · look ahead" },
       {
         keys: "Pad",
-        text: "Left stick pitch/yaw · LB RB roll · RT LT throttle · A SAS · X/Y pro/retrograde · B cut · D-pad ▲▼ camera",
+        text: "Left stick pitch/yaw · LB RB roll · RT LT throttle · A SAS · X dock · Y target (held: the wheel) · B acknowledge · D-pad ▲▼ pro/retrograde · L3 RCS mode · View camera",
       },
     ],
   },

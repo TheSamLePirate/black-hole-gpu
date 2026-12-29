@@ -453,6 +453,30 @@ export class NetPanel {
     return said;
   }
 
+  /** Every view on another's craft, ours flown on by its autopilot meanwhile (the member's « Follow », TARS's); what is said. */
+  follow(slot: number) {
+    const S = this.session;
+    const m = this.net?.room?.members.find((x) => x.slot === slot && x.role === "pilot" && x.slot !== this.net?.room?.slot);
+    if (!S || !m) return t("No such player in the room");
+    const said = S.setFollow(slot) ?? tf("Every view on {0}'s craft, his instruments", m.name);
+    this.render();
+    return said;
+  }
+
+  /** Back in our own craft, where its autopilot has taken it (⇧K); what is said. */
+  takeBack() {
+    if (!this.session?.follow) return t("Nobody is followed: your craft is in your hands");
+    const said = this.session.boardToggle() ?? "";
+    this.host.toast(said);
+    this.render();
+    return said;
+  }
+
+  /** Our craft held while another player is followed (ui/netsession.ts heldNow); null: in our hands. */
+  held() {
+    return this.session?.heldNow() ?? null;
+  }
+
   /** The same exercise proposed to every pilot of the room (TARS's). */
   challenge(id: string) {
     const said = this.session?.proposeChallenge(id) ?? t("Not in a room");
@@ -960,8 +984,8 @@ export class NetPanel {
             title: tf("Every view on {0}'s craft, his instruments", m.name),
             testid: `net-follow-${m.slot}`,
             onClick: () => {
-              this.session?.setFollow(following ? null : m.slot);
-              this.render();
+              if (following) this.takeBack();
+              else this.follow(m.slot);
             },
           }),
         );

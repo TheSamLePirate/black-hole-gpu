@@ -70,6 +70,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
     "title-open",
     "topbar-hidden",
     "touch-flight",
+    "credits-open",
   ],
   menus: [
     // Title sub-screens

@@ -653,7 +653,7 @@ export class FlightComputer {
         tf(
           "From: {0}",
           T.here
-            ? (T.list.find((x) => x.id === T.here)?.name ?? T.here)
+            ? (T.list.find((x) => x.id === T.here)?.name ?? t(BODY_NAMES[T.here as keyof typeof BODY_NAMES] ?? "Sun"))
             : T.universe === "ours"
               ? t("our solar system")
               : t("Gargantua's orbit"),

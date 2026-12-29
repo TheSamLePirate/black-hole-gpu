@@ -22,6 +22,7 @@ import type { Ship } from "../traffic/feed";
 import type { Vec3 } from "../math/vec3";
 import type { CameraController } from "../controls";
 import { fleet } from "../fleet";
+import { isDroneCraft } from "../vessels";
 import { geoidDeg } from "../system/geoid-grid";
 import { bodyFixedOf, groundRelief, reliefKnown } from "../system/our-surface";
 import { seaGen, simShips } from "../game/seasim";
@@ -378,13 +379,17 @@ function seaWakes(this: CameraController, view: CameraController = this): { p: V
     return { p: c.p as Vec3, fwd: unit(f) as Vec3, U: c.sog, len: c.len, beam: c.beam };
   });
 }
+/** Does a craft low over the sea press on it: a rotor or lift jets by the share of its weight they hold, a wing once it flies [m/s]. */
+export const marksSea = (c: { drone: boolean; rotor: boolean; share: number; gs: number }) =>
+  !c.drone && (c.share >= 0.02 || (!c.rotor && c.gs >= 20));
 /**
  * The flown craft's own mark on the sea (renderer.seaWakes' first; trace.wgsl seaWake: its downwash, its trail, its spray):
  * its place fixed to the Earth [m] (the eye's — the shader takes the craft's own where it is drawn), its course and speed over the ground (geoNow's track and ground speed), its span as the
  * beam, and — a negative length, the marker of a craft — how much of its weight its jets hold up straight down (−1 − share:
  * an F-35B converted to STOVL, its lift fan and nozzle turned down on the water — controller/stovl.ts: the conversion times
- * the nozzle's swivel —; a helicopter's rotor all of it, 2 more to say it is one (−3 − share); any other craft none, slow or parked: its engines push aft). None when it is not low
- * over the Earth.
+ * the nozzle's swivel —; a helicopter's rotor all of it, 2 more to say it is one (−3 − share); any other craft none: its engines push aft). None when it is not low
+ * over the Earth, nor when nothing of it presses on the water: a rotor unloaded (its floats carry it), a wing slower than it flies
+ * (parked on a deck), a drone's few hundred grams.
  */
 export function ourWake(c: CameraController): { p: Vec3; fwd: Vec3; U: number; len: number; beam: number }[] {
   const g = c.geoNow();
@@ -403,6 +408,7 @@ export function ourWake(c: CameraController): { p: Vec3; fwd: Vec3; U: number; l
     : S?.on
       ? Math.min(Math.max(S.conv * Math.max(S.swivel, S.clutch), 0), 1)
       : 0;
+  if (!marksSea({ drone: isDroneCraft(fleet.active), rotor: !!F, share: hover, gs: g.gs })) return [];
   // (its span: the downwash's and the trail's width — the A320's 35.8 m, the F-35's 10.7, the H145's rotor)
   return [{ p: [...p] as Vec3, fwd, U: g.gs, len: (F ? -3 : -1) - hover, beam: fleet.active === "a320" ? 35.8 : F ? 10.8 : 10.7 }];
 }

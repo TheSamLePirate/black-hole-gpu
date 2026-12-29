@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { SHIP_MESH, shipKindOf, shipLights, shipMotion, shipSize } from "../src/game/shiptypes";
+import { marksSea } from "../src/controller/seatraffic";
 import { cartToGeodetic, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
 import type { Ship, TrafficFeed } from "../src/traffic/feed";
 import { cruise } from "./helpers/envelope";
@@ -13,6 +14,17 @@ import { resetFlights } from "./helpers/flight";
 afterEach(resetFlights);
 
 const D = Math.PI / 180;
+
+test("a craft marks the sea only when it presses on it: not a rotor unloaded on its floats, a jet parked on a deck, a drone", () => {
+  const at = (c: Partial<Parameters<typeof marksSea>[0]>) => marksSea({ drone: false, rotor: false, share: 0, gs: 0, ...c });
+  expect(at({ rotor: true, share: 0.005, gs: 0.3 })).toBe(false);
+  expect(at({ gs: 12 })).toBe(false);
+  expect(at({ drone: true, share: 1 })).toBe(false);
+  // (the witnesses: a rotor in the hover, an F-35B on its lift fan, a jet low and fast)
+  expect(at({ rotor: true, share: 1 })).toBe(true);
+  expect(at({ share: 0.9 })).toBe(true);
+  expect(at({ gs: 230 })).toBe(true);
+});
 
 describe("the ships' kinds", () => {
   test("cargo, tanker, passenger, fishing, sailing, tug; unknown by its length; the AIS's size bounded", () => {

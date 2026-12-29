@@ -77,10 +77,10 @@ herosalt: Le Ranger en orbite au-dessus de l’Europe, en plein jour
 
 <h3 id="titre-hangar">Depuis l’écran-titre</h3>
 <g-planche src="img/ranger/titre-hangar.avif" alt="Le hangar de l’écran-titre, onglet Ranger" legende="L’écran En vaisseau, onglet Ranger.">
-<p-t at="31.5,12.8" nom="Les onglets">Un par vaisseau. <k>KeyQ</k> et <k>KeyE</k> passent de l’un à l’autre.</p-t>
-<p-t at="28.8,22" nom="La fiche">Son rôle, sa masse, sa poussée, s’il se pose, s’il vole dans l’air.</p-t>
-<p-t at="20.8,33.5" nom="Les destinations">Huit départs libres. Le vaisseau y est placé, réservoirs pleins.</p-t>
-<p-t at="54,20" nom="L’aperçu">L’appareil et la destination choisie. Une mission y montre son briefing.</p-t>
+<p-t at="38.5,13.2" nom="Les onglets">Un par vaisseau. <k>KeyQ</k> et <k>KeyE</k> passent de l’un à l’autre.</p-t>
+<p-t at="83.5,76.5" nom="La fiche">Son rôle, sa masse, sa poussée, s’il se pose, s’il vole dans l’air.</p-t>
+<p-t at="25,25" nom="Les destinations">Huit départs libres. Le vaisseau y est placé, réservoirs pleins.</p-t>
+<p-t at="72,84.3" nom="Le départ choisi">Où vous serez placé. Une mission y montre son briefing.</p-t>
 </g-planche>
 <table>
 <thead><tr><th>Destination</th><th>Où vous arrivez</th><th>Bon pour apprendre</th></tr></thead>
@@ -300,7 +300,7 @@ herosalt: Le Ranger en orbite au-dessus de l’Europe, en plein jour
 <p-t at="58.5,16.2" nom="PLASMA">Le flux de chaleur et Mach.</p-t>
 </g-planche>
 <g-rang>
-<g-zoom src="img/ranger/hud-rentree.avif" at="57.3,58.4,15.8,38.8" alt="La carte de la rentrée, agrandie">2 169 km à faire, incliné de 41° à gauche, 0,6 g. Le bouclier est à 65 % de sa limite. Prochaine inversion dans 2 min 28.</g-zoom>
+<g-zoom src="img/ranger/hud-rentree.avif" at="57.3,58.4,15.8,38.8" alt="La carte de la rentrée, agrandie">2 168 km à faire, incliné de 41° à gauche, 0,6 g. Le bouclier est à 65 % de sa limite. Prochaine inversion dans 2 min 11.</g-zoom>
 <g-zoom src="img/ranger/hud-rentree.avif" at="25.5,91.5,17.5,8.5" alt="La carte de l’air pendant la rentrée, agrandie">Mach 20, 40° d’incidence. Le bouclier est à 1 276 K, la coque à 404 K.</g-zoom>
 </g-rang>
 <p>Un clic sur le petit graphique l’ouvre en grand, avec ses axes et une légende. Quand votre point sort du couloir, une ligne dessous dit quoi faire. Un clic sur son titre le replie.</p>
@@ -630,7 +630,7 @@ herosalt: Le Ranger en orbite au-dessus de l’Europe, en plein jour
 <li>ailleurs, il lâche tout, coupe le moteur et arrête la rotation ;</li>
 <li>en orbite, il finit nez prograde ; près d’un autre vaisseau, il annule la dérive et garde son attitude.</li>
 </ul>
-<p>Il renonce au bout de trente secondes. Reprendre le manche l’annule.</p>
+<p>Il continue tant que la rotation baisse, et renonce si elle ne baisse plus pendant trente secondes. Reprendre le manche l’annule. Amarré à un gros vaisseau, il annonce les minutes qu’il lui faut.</p>
 <g-note type="attention"><p>En avion, au-dessus de 3 km, cette touche coupe le moteur. Elle arrête la rotation, elle ne remet pas en palier : reprenez aussitôt le manche et les gaz.</p></g-note>
 </section>
 
@@ -719,7 +719,7 @@ herosalt: Le Ranger en orbite au-dessus de l’Europe, en plein jour
 <g-planche src="img/ranger/carte.avif" alt="La carte plein écran, l’onglet MISSION ouvert, un trajet vers la Lune tracé" legende="La carte et l’onglet MISSION, un trajet vers la Lune planifié.">
 <p-t at="20.5,7.7" nom="La tablette">Huit pages : Ordinateur, Vaisseau, Systèmes, Télémétrie, Cartes, Caméra, Ciel, Journal.</p-t>
 <p-t at="20.5,15.8" nom="Les onglets">ORBITE, CIBLE, ATTERRIR, MISSION.</p-t>
-<p-t at="53.8,60" nom="La trajectoire">Cyan : votre chute libre. Orange : la route avec les poussées du plan. Violet : un aperçu pas encore adopté.</p-t>
+<p-t at="45.4,57" nom="La trajectoire">Cyan : votre chute libre. Orange : la route avec les poussées du plan. Violet : un aperçu pas encore adopté.</p-t>
 <p-t at="91,7.3" nom="L’analyse">L’orbite et la cible en chiffres, le budget de Δv.</p-t>
 <p-t at="45,91" nom="La ligne de temps">Glissez-la : tous les astres et votre vaisseau avancent.</p-t>
 <p-t at="50.2,96.5" nom="La bande du bas">Les autopilotes, sans fermer la carte.</p-t>
@@ -809,7 +809,7 @@ herosalt: Le Ranger en orbite au-dessus de l’Europe, en plein jour
 <p>Sa carte permet de régler chaque valeur au chiffre près, de le retarder d’une orbite et de l’exécuter. L’autopilote allume le moteur une demi-durée avant l’heure du nœud : une poussée longue est ainsi centrée sur lui.</p>
 
 <h3 id="plan-mission">Le plan de mission <k do="route">S-KeyO</k></h3>
-<g-zoom src="img/ranger/plan-mission.avif" at="29.3,35.4,41.5,29.3" alt="Le plan de mission : la chronologie des poussées et le budget de Δv">Un aller vers la Lune : 4 183 m/s en tout, le départ dans onze jours, la capture dans quatorze.</g-zoom>
+<g-zoom src="img/ranger/plan-mission.avif" at="29.3,34,41.5,33.5" alt="Le plan de mission : la chronologie des poussées et le budget de Δv">Un aller vers la Lune : 3 913 m/s en tout, le départ dans sept jours et demi, la capture dans onze.</g-zoom>
 <p>La même route, en liste : chaque poussée avec son rôle et sa durée, chaque changement de sphère d’influence, un impact s’il y en a un, et ce que fera l’autopilote à la fin. Dessous, le Δv prévu, celui des réservoirs et la marge, rouge si elle manque. <b>Exécuter</b> et <b>Effacer</b> sont là aussi.</p>
 <g-note type="attention"><p>Changer la date après avoir planifié annule le plan : les astres ne sont plus où l’ordinateur les attendait.</p></g-note>
 </section>
@@ -1102,6 +1102,7 @@ herosalt: Le Ranger en orbite au-dessus de l’Europe, en plein jour
 <li><b>Les vitesses changent d’échelle.</b> L’Endurance file à près d’un quart de la vitesse de la lumière. Un transfert se planifie avec l’ordinateur de vol, jamais à l’œil.</li>
 </ul>
 <p>Pour aller d’un monde à l’autre, ouvrez l’onglet <b>MISSION</b> : il liste ceux de Gargantua, avec deux arrivées, <b>EN ORBITE</b> et <b>À CÔTÉ</b>. <k do="auto:approach">Digit0</k> et <k do="auto:orbit">S-Digit0</k> marchent aussi. Autour d’un de ces mondes, CIRC, le décollage et l’atterrissage fonctionnent comme ailleurs.</p>
+<p>Avec le moteur <b>Équipage</b>, l’ordinateur de vol propose aussi le <b>transfert à faible poussée</b> : onglet <b>ORBITE</b> pour un cercle plus grand ou plus petit, onglet <b>CIBLE</b> pour un vaisseau, un monde ou le trou de ver. Il pousse pendant des jours, en spirale. <b>PLANIFIER</b>, puis <b>VOLER LE TRANSFERT</b> : l’autopilote <b>Transfert</b> de la roue s’en charge.</p>
 
 <h3 id="temps-ralenti">Votre horloge et celle de la Terre</h3>
 <p>Près d’une masse énorme, et à grande vitesse, le temps passe moins vite. Le HUD donne ce rapport, <b>dτ/dt</b> : à 0,85, il s’écoule 51 minutes pour vous pendant qu’une heure passe au loin. La page CLK du cockpit additionne l’écart.</p>
@@ -1114,7 +1115,7 @@ herosalt: Le Ranger en orbite au-dessus de l’Europe, en plein jour
 <tr><td>6 M</td><td>0,75</td><td>1 h 20</td></tr>
 </tbody>
 </table>
-<g-note type="jeu" titre="Et les sept ans par heure du film ?"><p>Dans le film, une heure sur Miller vaut sept ans sur Terre. Il faut pour cela une planète collée à un trou noir qui tourne à un cheveu du maximum. Le jeu a placé Miller plus loin, à 10 M, pour qu’on puisse s’y rendre et en repartir. Ses horloges sont celles de cette orbite. L’école et les missions citent les sept ans du film : fiez-vous à l’affichage.</p></g-note>
+<g-note type="jeu" titre="Et les sept ans par heure du film ?"><p>Dans le film, une heure sur Miller vaut sept ans sur Terre. Il faut pour cela une planète collée à un trou noir qui tourne à un cheveu du maximum. Le jeu a placé Miller plus loin, à 10 M, pour qu’on puisse s’y rendre et en repartir. Ses horloges sont celles de cette orbite : une heure y vaut environ 1 h 11 au loin. L’école et les missions citent la phrase du film, puis donnent cette valeur.</p></g-note>
 </section>
 
 <section id="systemes" court="Systèmes et pannes">
@@ -1243,7 +1244,7 @@ herosalt: Le Ranger en orbite au-dessus de l’Europe, en plein jour
 <p>L’écran-titre en propose d’autres : le <b>décollage lunaire</b>, le plus facile ; l’<b>amarrage à l’ISS</b> ; <b>Ranger : approche de Gargantua</b> ; et <b>Interstellar — le voyage</b>, une heure de vol de la Floride au trou noir. « À travers le trou de ver » se regarde : tout y est automatique.</p>
 
 <h3 id="campagne">La campagne Interstellar</h3>
-<p>Sept chapitres suivent le film. Cinq se volent avec le Ranger : <b>Le décollage</b> (en orbite avec moins de 11 000 m/s), <b>Le trou de ver</b>, <b>La planète de Miller</b> (descendre sous 5 km, remonter au-dessus de 60, en trente minutes), <b>Mann</b> (s’amarrer à l’Endurance qui tourne, en vingt-cinq minutes) et <b>Edmunds</b> (se poser). Les deux autres vous mettent aux commandes de l’Endurance. Un chapitre réussi ouvre le suivant.</p>
+<p>Sept chapitres suivent le film. Cinq se volent avec le Ranger : <b>Le décollage</b> (en orbite avec moins de 11 000 m/s), <b>Le trou de ver</b> (il est à trente millions de kilomètres : <k do="hold:target">Digit7</k>, plein gaz et temps accéléré, car l’autopilote d’approche s’arrête avant), <b>La planète de Miller</b> (descendre sous 5 km, remonter au-dessus de 60, en trente minutes), <b>Mann</b> (s’amarrer à l’Endurance qui tourne, en vingt-cinq minutes) et <b>Edmunds</b> (se poser). Les deux autres vous mettent aux commandes de l’Endurance. Un chapitre réussi ouvre le suivant.</p>
 
 <h3 id="creer-mission">Créer une mission</h3>
 <p>Placez le vaisseau comme vous le voulez, puis choisissez <b>Créer une mission d’ici…</b>. Donnez un nom, une consigne et une suite d’objectifs : une hauteur, une orbite, un amarrage, un astre, une durée ou un Δv maximal. <b>Copier son lien</b> l’envoie à un ami, qui part du même point.</p>

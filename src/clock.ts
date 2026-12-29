@@ -2,7 +2,7 @@
 // its ladder (the keys , . / and the transport bar step along it), and how the clock reads — a date in
 // the game's world (the solar system and Gargantua's, 10⁸ M☉), a time in M elsewhere.
 
-import { t } from "./i18n";
+import { dayU, t, yearU } from "./i18n";
 import type { Settings } from "./settings";
 import { EPOCH_DATE, M_SECONDS } from "./system/solar";
 
@@ -62,15 +62,15 @@ export function fmtWarp(s: Pick<Settings, "massSolar" | "timeSpeed" | "animate">
   return Math.abs(x - 1) < 1e-6 ? t("×1 real time") : fmtFactor(x);
 }
 
-/** A duration [s] in its largest units: 42 s, 3 min 20 s, 5 h 12 min, 12 d 4 h, 3.2 yr. */
+/** A duration [s] in its largest units: 42 s, 3 min 20 s, 5 h 12 min, 12 d 4 h, 3.2 y. */
 export function fmtSeconds(sec: number): string {
   const a = Math.abs(sec),
     sg = sec < 0 ? "−" : "";
   if (a < 60) return `${sg}${a < 10 ? a.toFixed(1) : a.toFixed(0)} s`;
   if (a < 3600) return `${sg}${Math.floor(a / 60)} min ${Math.floor(a % 60)} s`;
   if (a < 86400) return `${sg}${Math.floor(a / 3600)} h ${Math.floor((a % 3600) / 60)} min`;
-  if (a < 365.25 * 86400) return `${sg}${Math.floor(a / 86400)} d ${Math.floor((a % 86400) / 3600)} h`;
-  return `${sg}${(a / (365.25 * 86400)).toPrecision(3)} yr`;
+  if (a < 365.25 * 86400) return `${sg}${Math.floor(a / 86400)} ${dayU()} ${Math.floor((a % 86400) / 3600)} h`;
+  return `${sg}${(a / (365.25 * 86400)).toPrecision(3)} ${yearU()}`;
 }
 
 /** The game's world: the scene's time is a date (solar.ts: EPOCH_DATE at t = 0, M_SECONDS per M). */

@@ -9,7 +9,7 @@ reste entier : rien ne se connecte tant que le joueur ne demande pas une salle, 
 
 ## Démarrer
 
-1. **Ouvrir le panneau Réseau** : **Échap** (le menu pause) → **Réseau — jouer ensemble** ; ou **Tab maintenu**
+1. **Ouvrir le panneau Réseau** : **Échap** (le menu pause) → **Jouer ensemble** ; ou **Tab maintenu**
    (la roue) → **Réseau**. (Le panneau peut être masqué : Réglages › Réseau.)
 2. **Votre nom et votre couleur** en haut du panneau.
 3. **Créer une salle** (un nom, un mot de passe facultatifs) → son **code de six lettres** s'affiche, avec
@@ -25,7 +25,7 @@ reste entier : rien ne se connecte tant que le joueur ne demande pas une salle, 
 
 ## Les salles (R0)
 
-- **Réseau — jouer ensemble** (le menu pause, la roue) : un pseudo et une couleur ; **Créer une salle**
+- **Jouer ensemble** (le menu pause, la roue) : un pseudo et une couleur ; **Créer une salle**
   (un nom et un mot de passe, tous deux facultatifs) ou en **Rejoindre** une par son code, comme pilote,
   spectateur ou écran instruments ; **Vos salles** : celles que l'appareil connaît, rejointes d'un clic,
   supprimées par leur propriétaire.
@@ -230,6 +230,9 @@ de chacun reçue par l'autre à −8 à −12 dBFS, allumée « parle », deux b
   au-dessus du relief devant eux, ou font demi-tour. Le carburant est annoncé à 10 min puis à 3 min ; l'avion ne se pose pas seul.
   - **⇧K** le reprend là où il est arrivé, pilote automatique encore engagé ; **⌫** le reprend et coupe tout.
   - Les autres ordres (touches de vol, TARS, équipage, Linux) sont refusés, avec la raison.
+  - Si vous vous êtes éjecté, votre pilote continue de descendre ; la roue pour reprendre un équipier s'ouvre à votre retour.
+  - Une console d'équipage continue de montrer votre appareil et dit qu'il est tenu par son pilote automatique.
+  - TARS peut suivre un joueur, dire comment votre appareil est tenu et vous le rendre.
   - Vos équipiers IA volent avec lui, une mission partagée continue. Son bilan, celui d'une leçon ou le compte rendu d'un atterrissage est annoncé en une ligne,
     et s'ouvre à votre retour.
   - En plein match ou en plein combat, on ne peut pas commencer à suivre quelqu'un ; abattu dans un match, si. Un combat qui commence pendant ce temps

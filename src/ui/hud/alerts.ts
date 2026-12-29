@@ -357,7 +357,7 @@ export type AlertInput = Pick<
   FlightInfo,
   "path" | "landed" | "surface" | "air" | "ergo" | "region" | "r" | "photon" | "isco" | "auto" | "target" | "engine"
 > &
-  Partial<Pick<FlightInfo, "vessel" | "followed" | "spaceGuard" | "ring" | "systems" | "damage" | "launch" | "heli">> & {
+  Partial<Pick<FlightInfo, "vessel" | "followed" | "left" | "spaceGuard" | "ring" | "systems" | "damage" | "launch" | "heli">> & {
     status?: { soi: string; status: string } | null;
     landedOn?: FlightInfo["landedOn"];
     /** the time running */
@@ -440,6 +440,11 @@ export function alertsOf(i: AlertInput): Alert[] {
   // (another player followed: his figures are not told, ours are not his — « REACTANTS 1 % » over another's Shuttle, 28 Dec 2026)
   if (i.followed) {
     if (i.landed) add("landed", "advisory", i.surface?.pad ? t("ON THE LAUNCH PAD") : t("LANDED"));
+    if (!i.animate) add("paused", "advisory", t("PAUSED"));
+    return out;
+  }
+  // (its pilot under his canopy, its crew out by the hatch: « COLLISION COURSE, impact in 0 s » to a man in his raft — 29 Dec 2026)
+  if (i.left) {
     if (!i.animate) add("paused", "advisory", t("PAUSED"));
     return out;
   }

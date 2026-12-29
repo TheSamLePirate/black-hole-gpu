@@ -415,7 +415,7 @@ import { type SimState, simStateOf, type ViewPose, viewPoseOf } from "./game/vie
 import { autosave, saveFromHash, slots, type GameSave } from "./game/save";
 import { ResumePoints } from "./game/resume-point";
 import { CraftLost, type CraftLostActions, type CraftLostCard } from "./ui/craftlost";
-import { OwnLoss } from "./game/ownloss";
+import { OwnLoss, type Shown } from "./game/ownloss";
 import { applyF35Variant } from "./f35/variant";
 import { FlightComputer } from "./ui/fc/computer";
 import { sitesOf, SITES } from "./game/sites";
@@ -8300,7 +8300,10 @@ async function main() {
     settings.subjectView = vc.s.subjectView = "chase";
     Object.assign(vc.subject, { yaw: 150, pitch: 12, zoom: 1.6 });
   };
-  camera.onEjectLanded = (water) => {
+  camera.onEjectLanded = (water) =>
+    // (another player followed meanwhile: at our return, from what our fleet is by then)
+    ownLoss.show("ejected", water ? t("In the water — the raft out") : t("On the ground"), () => afterEject(water));
+  const afterEject = (water: boolean): Shown | null => {
     // (the eye on the pilot landed: a little higher and farther — he, his canopy lying by him, his raft)
     if (camera.spectating) Object.assign(camera.viewController().subject, { yaw: 135, pitch: 24, zoom: 2.6 });
     // (those flying: a member on the ground cannot be taken from here)
@@ -8320,7 +8323,7 @@ async function main() {
           ? { fr: "À l'eau — la flotte", en: "In the water — the fleet" }
           : { fr: "Au sol — la flotte", en: "On the ground — the fleet" },
       );
-      return;
+      return { close: () => wheel.close(), up: () => wheel.isOpen };
     }
     // (none: the debrief — the pilot safe, the flight's figures; resumed before the handle, or the scene again — no loss's alarm)
     const I = camera.ejectInfo();
@@ -8334,8 +8337,8 @@ async function main() {
         : t("Ejected — landed safely");
     const u = unitsFor(settings);
     const mmss = (x: number) => `${Math.floor(x / 60)} min ${String(Math.round(x % 60)).padStart(2, "0")} s`;
-    // (another player followed meanwhile: the room's time, not ours to stop)
-    if (!camera.followsOther) {
+    // (in a room: its time, not ours to stop)
+    if (!netPanel.net?.room) {
       settings.animate = false;
       onSettingsChange(["animate"]);
     }
@@ -8379,6 +8382,7 @@ async function main() {
           : [],
       },
     });
+    return null;
   };
   camera.onPossess = (q) => {
     // (the wheel that offered it — the ejection's, the fleet's — closed: the pilot in his craft again)
@@ -8656,6 +8660,8 @@ async function main() {
     camera.spaceCourseOff();
     camera.spaceChal = null;
     camera.spaceMissionStop();
+    // (the map left open by what was flown before: the new flight is seen, not its map)
+    if (flightHud.mapView) flightHud.toggleMapView();
     // (a flight saved — a mission made where one flew: just that)
     if (S.save) {
       tools.load(S.save, { quiet: true });
@@ -8919,6 +8925,7 @@ async function main() {
     },
   });
   netPanel.session = netSession;
+  characterHud.elsewhere = () => netSession.follow?.why === "spectate" || netSession.follow?.why === "killcam";
   // (HELD-8: the orders to a craft — the keys', the pads', the cockpit's — while ours is held: the picture's is another player's)
   for (const k of HELD_KEYS) {
     const go = keyActions[k];
@@ -13142,6 +13149,16 @@ async function main() {
   const trafficCredit = Object.assign(document.createElement("div"), { className: "scenery-credit traffic-credit", hidden: true });
   trafficCredit.dataset.testid = "traffic-credit";
   hudRails["rail-br"].append(trafficCredit);
+  // (a phone held upright, flown by the fingers: the credits' lines lay on the stick, their links under the thumb — folded under a
+  // « © » between the stick and the roll keys, a tap opens them over the controls; style.css shows it there alone)
+  const creditsFold = Object.assign(document.createElement("button"), { className: "credits-fold", textContent: "©" });
+  creditsFold.dataset.testid = "credits-fold";
+  creditsFold.setAttribute("aria-label", t("Data credits"));
+  creditsFold.setAttribute("aria-expanded", "false");
+  creditsFold.addEventListener("click", () =>
+    creditsFold.setAttribute("aria-expanded", String(document.body.classList.toggle("credits-open"))),
+  );
+  document.body.append(creditsFold);
   // (the airport view's broadcast caption — controller/airportview.ts, PLAN-AEROPORT-AAA)
   const airportCap = Object.assign(document.createElement("div"), { className: "airport-caption", hidden: true });
   airportCap.dataset.testid = "airport-caption";
@@ -14854,7 +14871,8 @@ async function main() {
           });
         }
         // (a spacecraft's phases reported as they end — PLAN-VAISSEAUX X8: ascent, insertion, rendezvous, entry)
-        camera.phaseReportStep(status ?? null);
+        // (another player followed: his ascent, his entry are not ours to be graded on; ours held: ui/netsession.ts heldFigures)
+        if (!camera.followsOther) camera.phaseReportStep(status ?? null);
         // (a space lesson's frame — X9 —, a challenge's — X10)
         camera.spaceCourseFrame(dt, status ?? null);
         camera.spaceChallengeFrame(dt, status ?? null);
