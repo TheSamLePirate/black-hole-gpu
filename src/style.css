@@ -2837,6 +2837,13 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 /* (the bottom corners over the data's credits — they stand at the bottom right, three lines —; the e2e drone-model saw the speed under them) */
 .dosd-bl { left: 5vw; bottom: calc(6vh + 72px); }
 .dosd-br { right: 5vw; bottom: calc(6vh + 72px); text-align: right; }
+/* (flown by the fingers: the time, the height and the speed beside the stick and the lever, not under them; held upright, over them) */
+body.touch-flight .dosd-bl { left: calc(184px + env(safe-area-inset-left)); }
+body.touch-flight .dosd-br { right: calc(150px + env(safe-area-inset-right)); }
+@media (max-width: 700px) {
+  body.touch-flight .dosd-bl { left: 5vw; bottom: calc(290px + env(safe-area-inset-bottom)); }
+  body.touch-flight .dosd-br { right: 5vw; bottom: calc(186px + env(safe-area-inset-bottom)); }
+}
 body.topbar-hidden .dosd-tl, body.topbar-hidden .dosd-tr { top: 4vh; }
 body.topbar-hidden .dosd-tm { top: max(30vh, 150px, var(--ask-low, 0px)); }
 .dosd-cross { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0.9; }

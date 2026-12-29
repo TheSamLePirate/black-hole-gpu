@@ -72,6 +72,25 @@ describe.skipIf(!E2E)("the guides' defects, put right", () => {
     await Bun.sleep(4000);
     const S = await app.js<{ climbMs: number; onGround: boolean }>(`__bh.drone.state()`);
     expect([Math.abs(S.climbMs) < 0.4, S.onGround]).toEqual([true, false]);
+    // (its figures beside the stick and the lever, never under them — a tablet, a phone lying down, held upright)
+    for (const [width, height] of [
+      [1180, 820],
+      [844, 390],
+      [390, 844],
+    ] as const) {
+      await app.cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
+      await app.waitFor(`innerWidth === ${width} && document.querySelector(".tf-thr").offsetParent != null`, 5000);
+      await Bun.sleep(700);
+      await shot(`3b-drone-${width}`);
+      const under = await app.js<string[]>(`(() => {
+        const R = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent && getComputedStyle(e).visibility !== "hidden").map((e) => [e.className, e.getBoundingClientRect()]);
+        const out = [];
+        for (const [a, p] of R(".dosd-tl, .dosd-tr, .dosd-bl, .dosd-br, .dosd-home"))
+          for (const [b, q] of R(".tf-stick, .tf-thr, .tf-roll, .tf-key"))
+            if (p.width && q.width && p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) out.push(a + " × " + b);
+        return out; })()`);
+      expect([width, under]).toEqual([width, []]);
+    }
     await app.js(`(__bh.drone.relaunch(), 1)`);
     await app.cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
     await app.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
