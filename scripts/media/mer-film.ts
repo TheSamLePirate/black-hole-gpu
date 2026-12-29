@@ -221,7 +221,7 @@ export const TAKES: Take[] = [
     name: "navire",
     label: "the Charles de Gaulle at dusk, the H145 beside it (the traffic's ferry, seen near, is a toy)",
     ...{ hold: 9, place: CAVALIERE, sea: 180, day: JUILLET, sun: 8, sky: "aube", swell: [1.2, 9], shafts: 150, before: 6 },
-    heli: { kind: "h145", at: [742, -70, 44], turn: 90, speed: 13 },
+    heli: { kind: "h145", at: [872, -36, 45], turn: 90, speed: 13 },
     carrier: { kind: "cdg", at: [820, -100, 0], turn: 90, speed: 10 },
     shot: (s) =>
       path(s, 9, "navire", [
