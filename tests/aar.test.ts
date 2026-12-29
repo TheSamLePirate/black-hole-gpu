@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { activitiesLeft } from "../src/controller/activity";
 import { gcasForget } from "../src/controller/gcas";
 import { advanceFrameClock } from "../src/frameclock";
 import { AAR, aarNew, aarStep, basketFree, gapOf, hoseDir, trailPoint } from "../src/game/aar";
@@ -256,3 +257,11 @@ test("assisted with continuous throttle, high altitude (10 km) and windy auto, a
     expect(podErr).toBeLessThan(0.1);
   }
 }, 300_000);
+
+test("another craft taken: the tanker's world goes with the F-35 — its weapons stood over the Lander's HUD on the Moon (29 Dec 2026)", () => {
+  const { c } = cruise(6000, 215, 0.7);
+  expect(c.tankerStart({ near: true })).toMatch(/TEXACO 11/);
+  expect(c.combat?.def.id).toBe("tanker");
+  expect(activitiesLeft(c, "lander")).toContain("what was flown in the craft left has ended");
+  expect(c.combat).toBeNull();
+});

@@ -51,7 +51,7 @@ export default {
   "{0}: the flight plan's end — heading and altitude held": "{0} : fin du plan de vol — cap et altitude maintenus",
   "A plane's flight plan: NAV — the autopilot flying it (LNAV the route, VNAV its altitudes and speeds; the stick takes them off) · the flight plan's panel: its waypoints edited on the map, its fuel, the bingo; a spacecraft: its mission plan — the burns, the spheres crossed, the Δv against the tanks', executed from it":
     "Plan de vol d'un avion : NAV — l'autopilote le suit (LNAV la route, VNAV ses altitudes et vitesses ; le manche les coupe) · le panneau du plan : ses points édités sur la carte, son carburant, le bingo ; un vaisseau : son plan de mission — les poussées, les sphères traversées, le Δv face aux réservoirs, exécuté depuis lui",
-  "Prepare a flight — F-35B": "Préparer un vol — F-35B",
+  "Prepare a flight — {0}": "Préparer un vol — {0}",
   Airfield: "Aérodrome",
   Start: "Départ",
   "On the runway": "Sur la piste",
@@ -153,7 +153,7 @@ export default {
     "La loi de pilotage du vrai F-35 (ses limites, ses 50° d'incidence, à l'abri des départs en vrille), ou le manche directement sur les gouvernes, sans calculateur : décrochages, vrilles et super-décrochages possibles — ce n'est plus le vrai avion.",
   "The real F-35's: carefree, its limits held": "Celle du vrai F-35 : sans souci, ses limites tenues",
   "The stick on the surfaces, no computer: spins possible": "Le manche sur les gouvernes, sans calculateur : vrilles possibles",
-  "The flight control laws' load limit [g] (the F-35B's: 7). Higher: tighter turns, the grey-out sooner.":
+  "The flight control laws' load limit [g] (the F-35's: 7). Higher: tighter turns, the grey-out sooner.":
     "La limite de charge des commandes de vol [g] (celle du F-35B : 7). Plus haut : des virages plus serrés, le voile gris plus tôt.",
   "Infinite fuel": "Carburant infini",
   "The tanks never empty: the afterburner as long as one likes.":

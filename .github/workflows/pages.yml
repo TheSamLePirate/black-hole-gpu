@@ -514,6 +514,9 @@ jobs:
           # (27 Dec 2026 — 944 MB with the Space Shuttle: Debian's image for the on-board computer, 72.6 MB, the same way —
           # src/obc/distro-url.ts)
           rm -f _site/obc/debian.erofs
+          # (29 Dec 2026 — 892 MB before them: the craft guides' pictures, the same way — docs/guides/guide.js takes from the server an
+          # image its own site answers 404)
+          rm -rf _site/docs/guides/img
           preview=no
           ineptie=no
           for kind in test ineptie; do
@@ -670,6 +673,7 @@ jobs:
           rm -rf pages-artifact
           tar -xf site-main/site-main.tar -C _site --wildcards './world-monuments-*.kmz'
           tar -xf site-main/site-main.tar -C _site ./obc/debian.erofs
+          tar -xf site-main/site-main.tar -C _site ./docs/guides/img
           rm -rf site-main
           if [ -n "$PREVIEW_PATH" ]; then rm -rf "_site/$PREVIEW_PATH"; fi
           if [ -n "$INEPTIE_PATH" ]; then rm -rf "_site/$INEPTIE_PATH"; fi

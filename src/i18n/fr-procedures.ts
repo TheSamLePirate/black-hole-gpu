@@ -78,6 +78,8 @@ export default {
   "Recovery: stable — prograde held": "Rétablissement : stable — prograde maintenu",
   "Recovery: stable — the drift held": "Rétablissement : stable — dérive annulée",
   "Recovery: stable — the turn stopped": "Rétablissement : stable — rotation arrêtée",
+  "Recovery: a heavy assembly, about {0} min to stop the turn":
+    "Rétablissement : assemblage lourd, environ {0} min pour arrêter la rotation",
   "Recovery: given up — the turn could not be stopped": "Rétablissement abandonné — la rotation n'a pas pu être arrêtée",
   MANUAL: "MANUEL",
   "Station keeping": "Maintien à poste",

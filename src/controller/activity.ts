@@ -71,10 +71,14 @@ export function takeActivity(c: CameraController, id: ActivityId, o: ActivityPar
  *  failed (Sam, 29 Dec 2026), but one that asks for that craft (`also`). What to say of it, "" when nothing ended. (Not a craft of
  *  the air fleet taken over in the fight: the fight and the mission go on in it — airfleet.ts.) */
 export function activitiesLeft(c: CameraController, to: VesselId): string {
-  if (c.activityCraft === to) return "";
+  // (the tanker's own world, no activity by itself: the F-35's weapons and radar stayed over the Lander's HUD on the Moon, 29 Dec 2026)
+  const tanker = c.combat?.def.id === "tanker";
+  if (tanker) c.combatEnd();
+  const ended = ` — ${t("what was flown in the craft left has ended")}`;
+  if (c.activityCraft === to) return tanker ? ended : "";
   const M = c.spaceMission?.M;
-  if ((M?.also as VesselId[] | undefined)?.includes(to)) return "";
-  let any = false;
+  if ((M?.also as VesselId[] | undefined)?.includes(to)) return tanker ? ended : "";
+  let any = tanker;
   for (const a of ACTIVITIES) {
     // (a figure asked for, not begun: the start under way sets its craft — ui/challengepanel.ts flyFigure; a challenge over: its result
     // stays its seconds)
@@ -84,7 +88,7 @@ export function activitiesLeft(c: CameraController, to: VesselId): string {
     any = true;
   }
   if (M) return ` — ${tf("mission stopped: {0} (it is flown in the {1})", t(M.title), VESSELS[M.start.vessel as VesselId].name)}`;
-  return any ? ` — ${t("what was flown in the craft left has ended")}` : "";
+  return any ? ended : "";
 }
 
 /** Every activity ended (the pause's « leave the activity »): which were. */

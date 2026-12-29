@@ -85,7 +85,7 @@ describe.skipIf(!E2E)("the guides' defects, put right", () => {
       const under = await app.js<string[]>(`(() => {
         const R = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent && getComputedStyle(e).visibility !== "hidden").map((e) => [e.className, e.getBoundingClientRect()]);
         const out = [];
-        for (const [a, p] of R(".dosd-tl, .dosd-tr, .dosd-bl, .dosd-br, .dosd-home"))
+        for (const [a, p] of R(".dosd-tl, .dosd-tr, .dosd-bl, .dosd-br, .dosd-home, .dosd-map"))
           for (const [b, q] of R(".tf-stick, .tf-thr, .tf-roll, .tf-key"))
             if (p.width && q.width && p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) out.push(a + " × " + b);
         return out; })()`);
@@ -130,7 +130,14 @@ describe.skipIf(!E2E)("the guides' defects, put right", () => {
       expect(await app.js<string>(`__bh.camera.a320Ecam.sd.page`)).toBe(page);
       await shot(`5-ecam-${page}`);
     }
-    await app.js(`(() => { const F = __bh.camera.a320Fmgc; F.ap1 = true; F.athr = true; return 1; })()`);
+    // (in the air: on the ground its autopilot does not engage; its autothrust with it)
+    await app.js(`(__bh.settings.a320Start = "ready", __bh.game.flyAt(48.97, 2.44, 3000, 250, 160), 1)`);
+    await app.waitFor("!__bh.camera.rolling && !__bh.camera.ourLanded && __bh.camera.airInfo().speed > 100", 10_000);
+    await Bun.sleep(1500);
+    console.log(`  AP: ${await app.js<string>(`__bh.camera.jetToggle("ap")`)}`);
+    if (!(await app.js<boolean>(`!!__bh.camera.a320Fmgc.athr`)))
+      console.log(`  A/THR: ${await app.js<string>(`__bh.camera.jetToggle("athr")`)}`);
+    console.log(`  ${await app.js<string>(`JSON.stringify([__bh.camera.a320Fmgc.ap1, __bh.camera.a320Fmgc.athr])`)}`);
     await app.waitFor(
       `["ap", "athr"].every((k) => document.querySelector("[data-testid=tb-chip-" + k + "]")?.classList.contains("on"))`,
       3000,
@@ -146,12 +153,12 @@ describe.skipIf(!E2E)("the guides' defects, put right", () => {
     await app.js(`(__bh.heli.air({ lat: 48.97, lon: 2.44, h: 900, hdg: 70, speed: 30 }), __bh.heli.ap({ alt: 900 }), 1)`);
     await app.settled(60_000);
     const look = `(() => {
-      const m = __bh.renderer.ship.deckOf("h145"), k = m.objects.findIndex((o) => /^ap1#/.test(o)), p = [0, 0, 0];
+      const m = __bh.renderer.ship.deckOf("h145"), k = m.objects.indexOf("hdg"), p = [0, 0, 0];
       let n = 0;
       for (let t = 0; t < m.triObj.length; t++) if (m.triObj[t] === k) for (let c = 0; c < 3; c++) { const v = 10 * m.idx[3 * t + c]; for (let a = 0; a < 3; a++) p[a] += m.verts[v + a]; n++; }
       const d = [p[0] / n + 0.385, p[1] / n - 1.5, p[2] / n - 2.02], D = 180 / Math.PI;
       __bh.camera.setLook(Math.atan2(-d[0], d[2]) * D, Math.atan2(d[1], Math.hypot(d[0], d[2])) * D + 4);
-      __bh.camera.setFov(22);
+      __bh.camera.setFov(30);
       return m.objects[k] ?? null; })()`;
     expect(await app.js<string | null>(look)).not.toBeNull();
     await Bun.sleep(1500);

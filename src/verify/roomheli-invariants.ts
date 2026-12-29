@@ -7,7 +7,8 @@
 //   RHELI-4:FOLLOWED  the craft shown as followed is the one followed, of the kind we show, its pilot in our room — else none;
 //   RHELI-5:TOLD      what we tell of our rescue is read whole by the others' pages;
 //   RHELI-6:DOCK      a helicopter flown has no docking aid: the last craft's gone with it;
-//   RHELI-7:QUIET     another's craft followed: said to be his, and no alarm of ours on it — no warning, no caution, no system's figure.
+//   RHELI-7:QUIET     another's craft followed: said to be his, and no alarm of ours on it — no warning, no caution, no system's figure;
+//   RHELI-8:CARD      the screen of our own loss never over another's view; back at our controls it is up again, over our craft, still lost.
 import type { CameraController } from "../controls";
 import { WING_LOST } from "../controller/heliform";
 import { readTaskTold, taskTold } from "../controller/helinet";
@@ -23,6 +24,8 @@ export interface HeliRoomSeen {
   followed: NetShip | null;
   /** whose view we follow */
   follow: number | null;
+  /** the screen of our loss (game/ownloss.ts): there is one, it is on the picture, whose craft it is about (null: the pilot took another) */
+  loss?: { pending: boolean; drawn: boolean; kind: string | null };
 }
 export function heliRoomViolations(c: CameraController, seen: HeliRoomSeen): { id: string; why: string }[] {
   const out: { id: string; why: string }[] = [];
@@ -55,6 +58,16 @@ export function heliRoomViolations(c: CameraController, seen: HeliRoomSeen): { i
     const A = alertsOf({ ...c.flightInfo(), animate: true, fmtM: () => "" }).filter((a) => a.level !== "advisory");
     if (A.length) say("RHELI-7:QUIET", `${A.map((a) => a.id).join(", ")} over slot ${seen.follow}'s craft`);
     if (c.systemsInfo()) say("RHELI-7:QUIET", `our ${fleet.active}'s systems shown for his`);
+  }
+  const L = seen.loss;
+  if (L) {
+    if (seen.follow !== null && L.drawn) say("RHELI-8:CARD", `our loss over slot ${seen.follow}'s view`);
+    if (seen.follow === null && L.drawn !== L.pending)
+      say("RHELI-8:CARD", L.pending ? "our loss waits, nobody followed" : "a screen of no loss");
+    if (seen.follow === null && L.pending && L.kind) {
+      if (fleet.active !== L.kind) say("RHELI-8:CARD", `the ${L.kind} lost, a ${fleet.active} under its screen`);
+      else if (!c.airFlight.failure || (F && !F.lost)) say("RHELI-8:CARD", `the ${L.kind} under its screen is not lost`);
+    }
   }
   const mine = taskTold(c);
   if (mine && JSON.stringify(readTaskTold(JSON.parse(JSON.stringify(mine)))) !== JSON.stringify(mine))

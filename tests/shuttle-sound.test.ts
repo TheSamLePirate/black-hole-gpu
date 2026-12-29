@@ -116,7 +116,7 @@ test("on the real controller: Hubble taken, its arm heard, its snare shut; anoth
   expect(shuttleNoise(f.c, pose, 1 / 30)).toBeNull();
   fleet.active = "shuttle";
   expect(shuttleNoise(f.c, null, 1 / 30)).toBeNull();
-}, 60_000);
+}, 180_000); // (a guard against a hang, not a speed: a shared Mac took 63 s, 29 Dec 2026)
 
 test("what a message tells, in English and in French; an order refused tells nothing", async () => {
   for (const l of ["en", "fr"] as const) {

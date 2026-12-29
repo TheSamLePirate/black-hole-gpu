@@ -714,8 +714,6 @@ export default {
     "Pas de remise de gaz : la Navette plane, moteurs éteints — cette approche est la bonne",
   "Recovery: the Shuttle is climbing — U gives it back to its guidance": "Rétablissement : la Navette monte — U la rend à son guidage",
   "Recovery: the landing guidance takes the glide": "Rétablissement : le guidage d'atterrissage prend le plané",
-  "Recovery: docked to the {0} — take it ([ ]), then ⇧X: its thrusters stop the whole":
-    "Rétablissement : amarré à l'{0} — prenez ses commandes ([ ]), puis ⇧X : ses propulseurs arrêtent l'ensemble",
   ENTRY: "RENTRÉE",
   "The autopilot flies the cone, the steep final, the flare.": "L'autopilote vole le cône, la finale raide, l'arrondi.",
   Stopped: "Arrêtée",

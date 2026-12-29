@@ -615,7 +615,7 @@ export const SPACE_LESSONS: SpaceLesson[] = [
       {
         who: "tars",
         name: "The cost of an hour",
-        say: "Near Miller an hour here is seven years on Earth. Every burn there is paid in years.",
+        say: "“One hour here is seven years on Earth”, says the film. By this hole's true physics, an hour on Miller is about 1 h 11 min far away.",
         done: { time: 12 },
       },
     ],

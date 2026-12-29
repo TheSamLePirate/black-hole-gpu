@@ -13,6 +13,7 @@ import { CHANNELS, type InstrDebrief, type InstrRun } from "../game/instructor";
 import { ILS } from "../game/ils";
 import { type Lesson, type LessonId, LESSONS, stepAt } from "../game/lessons";
 import { t, tf } from "../i18n";
+import { drawn } from "./hud/layout";
 import { type AssistGraph, drawGraph, type GraphPalette } from "./hud/graph";
 import { button, el as h, modal } from "./kit";
 
@@ -123,6 +124,9 @@ function traceOf(R: InstrRun): [number, number][] {
 
 // ------------------------------------------------------------------------------------------- the live panel
 
+/** The panel's top [px]: 200, or under the avionics' box when it goes lower. Pure. */
+export const insTop = (avionics?: { y: number; h: number }) => Math.max(200, avionics ? Math.ceil(avionics.y + avionics.h + 8) : 0);
+
 /** The instructor's live panel (left, between the avionics and the radar): shown while a manoeuvre is watched. */
 export class InstructorPanel {
   private el = h("div", "ins-panel");
@@ -152,6 +156,9 @@ export class InstructorPanel {
     this.at = now;
     this.key = id;
     this.el.hidden = false;
+    // (under the avionics' box, whatever its lines: over its last ones until 29 Dec 2026)
+    const av = drawn.find((b) => b.id === "avionics");
+    this.el.style.setProperty("--ins-top", `${insTop(av)}px`);
     const L = lessonOf(id);
     const S = R?.samples[R.samples.length - 1];
     const parts: (HTMLElement | string)[] = [];

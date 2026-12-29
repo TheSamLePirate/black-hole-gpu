@@ -36,6 +36,8 @@ export interface GearDef {
   mu: number;
   muBrake: number;
   roll: number;
+  /** the lean it falls over at [rad], where the legs' reach does not tell it (a low, broad hull) */
+  tip?: number;
 }
 
 const G0 = 9.80665;
@@ -44,7 +46,7 @@ const G0 = 9.80665;
 const legY = (height: number, stroke: number, sag: number) => -(height + sag * stroke);
 
 /** The craft's gears: the Ranger's tricycle (a nose wheel that steers, two braked mains), the Lander's
- *  four pads. The legs reach the gear's height below the reference point (the belly), plus their sag. */
+ *  four corner blocks. The legs reach the gear's height below the reference point (the belly), plus their sag. */
 export const GEARS: Record<string, GearDef> = {
   ranger: {
     // (1.8 m: the Ranger at its own scale on the runway — its gear 6 m long, invisible, set it floating)
@@ -111,13 +113,18 @@ export const GEARS: Record<string, GearDef> = {
     roll: 0.015,
   },
   lander: {
-    height: 6,
+    // (it stands on its hull's four corner blocks, flat underneath at y = 0 — read on the model: x 5.1…7.2, z 3.3…5.7 and
+    // −5.7…−2.5 —, a pad under each, even about the centre of mass at z 0.5. Until 29 Dec 2026 on legs 6 m long nobody drew:
+    // set down, it floated 6 m over its shadow)
+    height: 0,
     legs: [
-      { at: [4.2, -6.15, 4.2], stroke: 0.5, share: 0.25, wheel: false },
-      { at: [-4.2, -6.15, 4.2], stroke: 0.5, share: 0.25, wheel: false },
-      { at: [4.2, -6.15, -4.2], stroke: 0.5, share: 0.25, wheel: false },
-      { at: [-4.2, -6.15, -4.2], stroke: 0.5, share: 0.25, wheel: false },
+      { at: [6.1, legY(0, 0.5, 0.3), 4.6], stroke: 0.5, share: 0.25, wheel: false },
+      { at: [-6.1, legY(0, 0.5, 0.3), 4.6], stroke: 0.5, share: 0.25, wheel: false },
+      { at: [6.1, legY(0, 0.5, 0.3), -3.6], stroke: 0.5, share: 0.25, wheel: false },
+      { at: [-6.1, legY(0, 0.5, 0.3), -3.6], stroke: 0.5, share: 0.25, wheel: false },
     ],
+    // (its blocks 4.1 m ahead of and behind a centre of mass 2.75 m up)
+    tip: Math.atan2(4.1, 2.75),
     sag: 0.3,
     zeta: 0.7,
     mu: 0.7,
@@ -343,7 +350,7 @@ export function gearForces(def: GearDef, i: GearInput, ground: Ground): GearOut 
 export function tippedOver(def: GearDef, up: V3, n: V3, comY = 0): boolean {
   const half = Math.min(...def.legs.map((l) => Math.hypot(l.at[0], l.at[2]) || Infinity).filter((x) => x > 0.5));
   const height = Math.abs(def.legs[0]!.at[1]) + comY;
-  const limit = Math.atan2(half, height);
+  const limit = def.tip ?? Math.atan2(half, height);
   return Math.acos(Math.min(1, Math.max(-1, dot(up, n)))) > Math.max(limit, 0.35);
 }
 

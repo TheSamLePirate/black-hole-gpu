@@ -182,8 +182,8 @@ export default {
   "Hold prograde": "Tenir prograde",
   "Hold prograde — key 1 — and watch the clocks drift apart.": "Tenez prograde — touche 1 — et regardez les horloges s'écarter.",
   "The cost of an hour": "Le prix d'une heure",
-  "Near Miller an hour here is seven years on Earth. Every burn there is paid in years.":
-    "Près de Miller, une heure ici, c'est sept ans sur Terre. Chaque poussée là-bas se paie en années.",
+  "“One hour here is seven years on Earth”, says the film. By this hole's true physics, an hour on Miller is about 1 h 11 min far away.":
+    "« Une heure ici, c'est sept ans sur Terre », dit le film. Par la vraie physique de ce trou noir, une heure sur Miller vaut environ 1 h 11 au loin.",
   Emergencies: "Les urgences",
   "A thruster stuck open, the engine out: the alarm, its checklist, its action.":
     "Un propulseur bloqué ouvert, le moteur éteint : l'alarme, sa checklist, son action.",

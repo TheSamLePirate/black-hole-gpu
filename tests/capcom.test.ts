@@ -75,6 +75,14 @@ test("put on orbit, or in the air, from the ground: no lift-off said — it went
   expect(fly([ground, { stage: "air", height: 900, warp: 10 }]).out.map((x) => x.id)).toEqual(["liftoff"]);
 });
 
+test("down on its engines: no wheels said to the Lander (29 Dec 2026)", () => {
+  const down: Partial<CapcomInput> = { mode: "landed", stage: "ground", callsign: "Lander", stopped: true, grade: "A", height: 0 };
+  const flown: Partial<CapcomInput> = { stage: "approach", callsign: "Lander" };
+  expect(fly([flown, { ...down, onEngines: true }]).out.map((x) => x.text)).toEqual(["Lander, Houston. We copy you down. Textbook."]);
+  // (the witness: on a runway, the wheels)
+  expect(fly([flown, down]).out.map((x) => x.text)).toEqual(["Lander, Houston. Wheels stop. Textbook."]);
+});
+
 test("lift-off, a good orbit, the escape: Houston's, with the light's delay", () => {
   const { out } = fly([
     { mode: "landed", stage: "ground" },
@@ -87,14 +95,6 @@ test("lift-off, a good orbit, the escape: Houston's, with the light's delay", ()
   expect(out[1]!.text).toBe("Ranger, Houston. Good orbit: 410 by 395 kilometres.");
   // (from the Moon's distance, 1.3 s late)
   expect(out[2]!.at - 400).toBeCloseTo(1300, 6);
-});
-
-test("landed on legs: no wheels to stop (the Lander on the Moon, 29 Dec 2026)", () => {
-  const down = { mode: "landed", stage: "ground", stopped: true, grade: "A" } as const;
-  const said = (legs: boolean) => fly([{ stage: "air" }, { ...down, legs }]).out.find((x) => x.id === "wheels")!.text;
-  expect(said(false)).toContain("Wheels stop");
-  expect(said(true)).toContain("Contact, engines stopped. Textbook.");
-  expect(said(true)).not.toContain("Wheels");
 });
 
 test("the craft left, or another taken: neither the lines on their way nor a moment astride the two (29 Dec 2026)", () => {

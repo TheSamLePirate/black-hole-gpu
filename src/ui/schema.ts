@@ -292,7 +292,7 @@ export const SCHEMA: ControlDef[] = [
       { value: "lander", label: "Lander", hint: "The Lander (when another craft is flown): 500 km up at the start" },
       { value: "endurance", label: "Endurance", hint: "The Endurance (when another craft is flown): 800 km up at the start" },
       { value: "shuttle", label: "Space Shuttle", hint: "The Space Shuttle (when another craft is flown): 340 km up at the start" },
-      { value: "f35", label: "F-35B", hint: "The F-35B (when another craft is flown): where it was left" },
+      { value: "f35", label: "F-35", hint: "The F-35 (when another craft is flown): where it was left" },
       { value: "a320", label: "A320", hint: "The A320 (when another craft is flown): where it was left" },
       { value: "h145", label: "H145", hint: "The H145 (when another craft is flown): where it was left" },
       { value: "ec130", label: "EC130", hint: "The EC130 (when another craft is flown): where it was left" },
@@ -3258,8 +3258,8 @@ export const SCHEMA: ControlDef[] = [
       },
       {
         value: "f35",
-        label: "F-35B",
-        hint: "The F-35B Lightning II: 20 t, a fighter for the Earth's air — chosen, it waits lined up on the nearest runway",
+        label: "F-35",
+        hint: "The F-35 Lightning II (B or C, its version below): 20 t, a fighter for the Earth's air — chosen, it waits lined up on the nearest runway",
       },
       {
         value: "a320",
@@ -5390,7 +5390,7 @@ export const SCHEMA: ControlDef[] = [
     step: 0.5,
     effect: "none",
     enabled: (s) => s.ship && s.vessel === "f35",
-    help: "The flight control laws' load limit [g] (the F-35B's: 7). Higher: tighter turns, the grey-out sooner.",
+    help: "The flight control laws' load limit [g] (the F-35's: 7). Higher: tighter turns, the grey-out sooner.",
     keywords: "g limit load factor fly by wire fcs",
   },
   {

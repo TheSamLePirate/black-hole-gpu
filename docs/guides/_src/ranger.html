@@ -1,0 +1,1397 @@
+<!--
+titre: Ranger
+resume: Décoller d’une piste, rejoindre l’orbite, s’amarrer, marcher sur la Lune, rentrer dans un manteau de plasma et se poser en planant : tout ce que sait faire le Ranger, geste par geste.
+heros: img/ranger/heros.avif
+herosalt: Le Ranger en orbite au-dessus de l’Europe, en plein jour
+-->
+
+<section id="appareil" court="L’appareil">
+<h2>Un avion qui va en orbite</h2>
+<p class="chapo">Le Ranger est le vaisseau de Cooper dans <i>Interstellar</i> : une aile plate de quinze mètres qui décolle d’une piste, monte en orbite sans étage, se pose sur la Lune avec ses moteurs et revient planer jusqu’à une piste. C’est l’appareil le plus complet du jeu, et le meilleur pour apprendre l’espace.</p>
+
+<g-chiffres>
+<c-t nom="Masse, réservoirs pleins">40<small>t</small></c-t>
+<c-t nom="Longueur et envergure">14,8 × 8,3<small>m</small></c-t>
+<c-t nom="Poussée maximale dans le vide">2<small>g</small></c-t>
+<c-t nom="Facteur de charge limite">9<small>g</small></c-t>
+<c-t nom="Bouclier thermique">1 950<small>K</small></c-t>
+<c-t nom="Batterie">60<small>kWh</small></c-t>
+<c-t nom="Équipage">4</c-t>
+<c-t nom="Radar de nez">90<small>km</small></c-t>
+</g-chiffres>
+<p>La poussée est donnée en <g-mot def="Un g vaut la pesanteur terrestre, 9,81 m/s². À 2 g, on gagne environ 20 m/s chaque seconde.">g</g-mot> : à fond, le Ranger gagne près de 20 m/s chaque seconde. Près du sol terrestre, l’air en retire un dixième. Il en reste assez pour tenir en l’air sans aile.</p>
+
+<g-fig src="img/ranger/dehors-dos.avif" alt="Le Ranger vu de derrière en orbite : ses deux moteurs, ses dérives, le sas arrière">Vu de derrière. Entre les deux moteurs, le sas : c’est par là que le Ranger s’amarre, en marche arrière.</g-fig>
+
+<h3 id="sait-faire">Ce qu’il sait faire, et ce qu’il ne sait pas faire</h3>
+<table>
+<thead><tr><th>Il sait</th><th>Comment</th></tr></thead>
+<tbody>
+<tr><td>Décoller d’une piste et rejoindre l’orbite</td><td>Seul avec <k do="auto:takeoff">KeyU</k>, ou à la main.</td></tr>
+<tr><td>Changer d’orbite, aller vers la Lune, Mars, Saturne</td><td>Avec l’ordinateur de vol : <b>PLANIFIER</b>, puis <b>EXÉCUTER</b>.</td></tr>
+<tr><td>S’amarrer à l’ISS ou à l’Endurance</td><td>Par son sas arrière, avec <k do="auto:dock">KeyB</k> ou aux petits propulseurs.</td></tr>
+<tr><td>Se poser sous moteur sur un monde sans air</td><td><k do="auto:land">F7</k>, ou à la main.</td></tr>
+<tr><td>Rentrer dans une atmosphère et se poser sur une piste</td><td><k do="auto:entry">S-KeyG</k>, ou à la main dans les derniers kilomètres.</td></tr>
+<tr><td>Traverser le trou de ver et voler autour de Gargantua</td><td>La traversée se fait sans autopilote ; l’autre côté a les siens.</td></tr>
+</tbody>
+</table>
+<p>Il n’a pas d’arme. Il ne se ravitaille pas en vol comme un avion : il fait le plein amarré à un autre vaisseau. Il n’a pas de plancher sur une planète géante : Jupiter et Saturne n’ont pas de sol, et la pesanteur de Jupiter dépasse sa poussée.</p>
+
+<g-note type="reel"><p>Aucun vaisseau réel ne fait tout cela. La navette spatiale avait besoin de deux fusées d’appoint et d’un réservoir largable pour atteindre l’orbite, et revenait sans moteur. Dans le jeu, le moteur du Ranger éjecte ses gaz à un dixième de la vitesse de la lumière : ses réservoirs valent des milliers de voyages vers la Lune. La mécanique orbitale, l’air, la chaleur et la relativité, eux, sont calculés.</p></g-note>
+
+<h3 id="ce-qui-limite">Ce qui limite vraiment un vol</h3>
+<p>Avec les réservoirs du jeu, vous ne tomberez presque jamais en panne d’ergols dans le Système solaire. Quatre autres choses peuvent perdre le vaisseau :</p>
+<ul>
+<li><b>La charge.</b> Au-delà de 9 g pendant un quart de seconde, la structure casse. Le moteur seul ne peut pas y arriver ; une rentrée trop raide, si.</li>
+<li><b>La chaleur.</b> Le bouclier couvre le ventre et le nez. Il tient 1 950 K. Le reste de la coque ne tient que 1 150 K.</li>
+<li><b>Le sol.</b> Jusqu’à 3 m/s de chute, le poser est propre. Jusqu’à 4,5 m/s, il endommage le train. Au-delà, le vaisseau est perdu.</li>
+<li><b>Le temps.</b> L’oxygène dure près de douze jours pour quatre personnes. Près d’un trou noir, le temps de la Terre file plus vite que le vôtre.</li>
+</ul>
+</section>
+
+<section id="premier-vol" court="Premier vol">
+<h2>Premier vol : de la Lune à l’orbite, et retour</h2>
+<p class="chapo">Dix minutes suffisent pour décoller, faire le tour de la Lune et vous reposer. Les automatismes pilotent ; vous apprenez à lire, à commander et à reprendre la main. La Lune est le bon endroit pour commencer : pas d’air, pas de vent, une pesanteur six fois plus faible.</p>
+
+<g-etapes>
+<li><h4>Choisir le départ</h4><p>À l’écran-titre, ouvrez <b>En vaisseau</b>, l’onglet <b>Ranger</b>, puis la destination <b>Posé sur la Lune</b>. Vous êtes dans la mer de la Tranquillité, là où Apollo 11 s’est posé.</p><voir>Le Ranger sur son train, un sol gris, un ciel noir. En bas au centre, une sphère entourée de boutons.</voir></li>
+<li><h4>Prendre l’aide qu’il faut</h4><p>Ouvrez la roue : tenez <k do="target">Tab</k>, visez <b>Vaisseau</b>, puis <b>Assistance</b>, et choisissez <b>Assisté</b>. Relâchez sur un secteur pour le choisir. Le vaisseau arrêtera ses rotations tout seul dès que vous lâchez les commandes.</p></li>
+<li><h4>Regarder autour</h4><p>Glissez la souris pour tourner la vue. <k do="mount">KeyV</k> passe à la vue suivante, <k do="resetShipView">S-KeyR</k> remet le regard droit devant. Choisissez la vue <b>Poursuite</b> : c’est elle qui montre tous les instruments.</p></li>
+<li><h4>Décoller</h4><p>Appuyez sur <k do="auto:takeoff">KeyU</k>. L’autopilote monte à la verticale, puis penche le nez vers l’horizon pour prendre de la vitesse. Ne touchez à rien.</p><voir>Le bouton <b>DÉCOLLER</b> allumé, une carte qui donne la hauteur, la pente et le temps avant la coupure. Le train rentre à quinze mètres.</voir></li>
+<li><h4>Laisser l’orbite se refermer</h4><p>Le moteur se coupe, puis se rallume plus haut pour arrondir l’orbite. Entre les deux, le jeu accélère le temps tout seul.</p><voir>Le bouton <b>CIRC</b> s’éteint : vous tournez autour de la Lune, à une cinquantaine de kilomètres. Le HUD écrit <b>ORBITE · MOON</b> et deux hauteurs voisines, <b>AP</b> et <b>PE</b>.</voir></li>
+<li><h4>Essayer les commandes</h4><p>Tournez le nez avec <k do="held:pitchDown">KeyW</k> <k do="held:pitchUp">KeyS</k> (baisser, lever) et <k do="held:yawLeft">KeyA</k> <k do="held:yawRight">KeyD</k> (gauche, droite). Le paysage tourne, mais votre route ne change pas : seul le moteur change la trajectoire. Appuyez sur <k do="hold:prograde">Digit1</k> : le nez se remet dans le sens de la marche.</p></li>
+<li><h4>Se perdre et se retrouver</h4><p>Faites tourner le vaisseau n’importe comment, puis appuyez sur <k do="jetSystem:recover">S-KeyX</k>. C’est la touche « je suis perdu » : la rotation s’arrête et le nez revient dans le sens de la marche.</p></li>
+<li><h4>Redescendre</h4><p>Appuyez sur <k do="auto:land">F7</k>. L’autopilote choisit un point sous votre route, freine, vient se placer au-dessus et descend.</p><voir>La carte du bas écrit « en vol libre jusqu’au freinage », puis « freinage », « vers l’aire, en descente », « descente sur l’aire ». Le toucher se fait à 0,8 m/s.</voir></li>
+<li><h4>Sortir marcher</h4><p>Posé et immobile, appuyez sur <k do="leaveShip">S-KeyK</k> : vous descendez à pied. Revenez à moins de trois mètres de l’accès et appuyez de nouveau pour remonter.</p></li>
+</g-etapes>
+
+<g-note type="astuce" titre="La touche qui rend la main"><p><k do="stopFlight">Backspace</k> coupe la mission, le maintien et l’autopilote en cours. À tout moment, vous repartez d’un vaisseau que rien ne pilote. En orbite, ce n’est jamais dangereux : un vaisseau sans pilote continue de tourner.</p></g-note>
+
+<h3 id="deuxieme-vol">Le deuxième vol : revenir sur Terre</h3>
+<p>Choisissez la destination <b>Orbite basse terrestre</b>, puis appuyez sur <k do="auto:entry">S-KeyG</k>. L’autopilote cherche le passage au-dessus d’un site, attend, freine, traverse l’air dans son plasma, plane et se pose sur la piste. Regardez-le une fois en entier. Ensuite, lisez le chapitre <a href="#rentree-chapitre">sur la rentrée</a> pour savoir ce qu’il faisait.</p>
+</section>
+
+<section id="monter-a-bord" court="Monter à bord">
+<h2>Toutes les façons de prendre le Ranger</h2>
+<p class="chapo">Le Ranger est le vaisseau par défaut du jeu. Depuis le titre, la roue ou la carte, il vous attend sur une piste, en orbite, sur la Lune ou devant Gargantua.</p>
+
+<h3 id="titre-hangar">Depuis l’écran-titre</h3>
+<g-planche src="img/ranger/titre-hangar.avif" alt="Le hangar de l’écran-titre, onglet Ranger" legende="L’écran En vaisseau, onglet Ranger.">
+<p-t at="31.5,12.8" nom="Les onglets">Un par vaisseau. <k>KeyQ</k> et <k>KeyE</k> passent de l’un à l’autre.</p-t>
+<p-t at="28.8,22" nom="La fiche">Son rôle, sa masse, sa poussée, s’il se pose, s’il vole dans l’air.</p-t>
+<p-t at="20.8,33.5" nom="Les destinations">Huit départs libres. Le vaisseau y est placé, réservoirs pleins.</p-t>
+<p-t at="54,20" nom="L’aperçu">L’appareil et la destination choisie. Une mission y montre son briefing.</p-t>
+</g-planche>
+<table>
+<thead><tr><th>Destination</th><th>Où vous arrivez</th><th>Bon pour apprendre</th></tr></thead>
+<tbody>
+<tr><td>Orbite basse terrestre</td><td>400 km au-dessus de la Terre</td><td>Les maintiens, les poussées, la rentrée</td></tr>
+<tr><td>Orbite lunaire</td><td>100 km au-dessus de la Lune</td><td>La descente sous moteur</td></tr>
+<tr><td>Posé sur la Lune</td><td>Mer de la Tranquillité</td><td>Le décollage, la marche</td></tr>
+<tr><td>Orbite martienne</td><td>300 km au-dessus de Mars</td><td>La rentrée dans un air très mince</td></tr>
+<tr><td>Posé sur Mars</td><td>Cratère Gale</td><td>Le décollage dans un peu d’air</td></tr>
+<tr><td>Près de Saturne</td><td>À 150 000 km, au repos</td><td>Les anneaux, l’approche d’une lune</td></tr>
+<tr><td>Le trou de ver</td><td>Devant sa bouche, de notre côté</td><td>La traversée</td></tr>
+<tr><td>Du côté de Gargantua</td><td>Devant l’autre bouche</td><td>Les orbites autour du trou noir</td></tr>
+</tbody>
+</table>
+<p>Sous les destinations, le titre range les <b>missions</b> du Ranger (la difficulté et la durée sont écrites à droite), puis l’école spatiale, les défis et <b>Placer le vaisseau…</b>.</p>
+
+<h3 id="en-jeu">Depuis une partie</h3>
+<table>
+<thead><tr><th>Moyen</th><th>Geste</th><th>Ce qui se passe</th></tr></thead>
+<tbody>
+<tr><td>La touche</td><td><k do="ship">'k</k> en caméra libre</td><td>Vous prenez le vaisseau de la scène.</td></tr>
+<tr><td>La liste des engins</td><td><k do="vessel:-1">BracketLeft</k> <k do="vessel:1">BracketRight</k></td><td>Vous passez d’un appareil à l’autre. Celui que vous quittez poursuit sa route.</td></tr>
+<tr><td>La roue</td><td><k do="target">Tab</k> tenue, <b>Flotte</b></td><td>Même choix, par le nom.</td></tr>
+<tr><td>Placer</td><td><k do="target">Tab</k> tenue, <b>Navigation</b>, <b>Placer</b></td><td>Une fenêtre pour mettre le Ranger en orbite, au sol, auprès d’un astre ou devant le trou de ver. Quatre raccourcis : orbite terrestre basse, pas de tir du KSC, orbite lunaire basse, devant le trou de ver.</td></tr>
+<tr><td>L’Atlas</td><td><k do="atlas">F8</k></td><td>Les cartes de la Terre, de la Lune et de Mars. Choisissez un lieu : en orbite au-dessus, ou posé.</td></tr>
+<tr><td>TARS</td><td><k do="tars">F6</k></td><td>Demandez : « place-nous en orbite à 300 kilomètres autour de Mars ».</td></tr>
+</tbody>
+</table>
+<g-note type="attention"><p>Un placement recommence le vol : moteur coupé, aucun plan, réservoirs pleins. Près de Gargantua, les touches <k do="vessel:-1">BracketLeft</k> <k do="vessel:1">BracketRight</k> ne mènent qu’à un vaisseau amarré au vôtre ou à moins de dix kilomètres.</p></g-note>
+
+<h3 id="hub-avion">Préparer un vol dans l’air</h3>
+<p>Quand le Ranger vole en avion, la roue <b>Navigation</b> gagne <b>Plan de vol</b>, <b>Carte de mission</b> et <b>Préparer un vol</b>. Vous y choisissez l’aérodrome, le départ, l’heure et la météo, comme pour un avion. Le vent compte : le Ranger se pose face à lui, sur le bon bout de la piste.</p>
+
+<h3 id="depart-reglages">Régler la difficulté avant de partir</h3>
+<p>Dans <b>Réglages</b>, onglet <b>Jeu</b>, le groupe <b>Engins spatiaux</b> tient cinq choix. Ils valent pour tous les vols suivants.</p>
+<table>
+<thead><tr><th>Réglage</th><th>Au départ</th><th>Ce qu’il change</th></tr></thead>
+<tbody>
+<tr><td>Assistance</td><td>Réaliste</td><td>Manuel, Réaliste, Assisté, Débutant : voir <a href="#assistance">les quatre niveaux</a>.</td></tr>
+<tr><td>Protections automatiques</td><td>Activées</td><td>Le vaisseau s’arrête seul devant le sol ou devant une station.</td></tr>
+<tr><td>Pannes</td><td>Désactivé</td><td>Rares : une en vingt heures. Réalistes : une en trois heures. Difficile : une et demie par heure.</td></tr>
+<tr><td>Consommables</td><td>Comptés</td><td>La batterie, l’oxygène et les épurateurs s’usent.</td></tr>
+<tr><td>Ergols infinis</td><td>Non</td><td>Les réservoirs ne se vident plus.</td></tr>
+</tbody>
+</table>
+<p>Deux autres réglages changent les suites d’une erreur. <b>Dégâts</b>, coupé, ne laisse que des alarmes : plus rien ne casse dans l’air. <b>Vitesse d’écrasement</b> fixe la chute que le train supporte, 4,5 m/s au départ.</p>
+</section>
+
+<section id="cockpit" court="Le poste">
+<h2>Le poste de pilotage</h2>
+<p class="chapo">Quatre sièges, des écrans tactiles, trois panneaux de commandes. Vous êtes à la place avant gauche. Tout ce que montre le tableau de bord vient du vol en cours, et chaque commande fait la même chose que sa touche.</p>
+
+<g-planche src="img/ranger/cockpit.avif" alt="Le poste de pilotage du Ranger, vu du siège de gauche" legende="Le poste, de jour, en orbite. Les inscriptions du tableau sont en anglais, comme sur un vrai appareil.">
+<p-t at="49,17" nom="Les hublots">La vue vers l’avant. Aucun symbole n’est projeté dessus : dans le poste, les écrans sont les instruments.</p-t>
+<p-t at="19.8,60" nom="Le panneau A">Le train, les volets, l’aérofrein.</p-t>
+<p-t at="50.5,56" nom="L’écran d’attitude">La page PFD : l’horizon, le cap, la vitesse, la hauteur.</p-t>
+<p-t at="59.6,60" nom="L’écran de navigation">La page NAV : la cible, puis la piste. D’autres écrans entourent les quatre sièges.</p-t>
+<p-t at="38,60" nom="Le panneau B">Les lumières du poste et du vaisseau.</p-t>
+<p-t at="74.5,57" nom="Le panneau C">Les autopilotes et les maintiens, une touche lumineuse par mode.</p-t>
+</g-planche>
+
+<h3 id="regarder">Regarder, viser, cliquer</h3>
+<table>
+<thead><tr><th>Geste</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td>Glisser avec le bouton droit, ou avec Maj</td><td>Tourne la tête, même au-dessus d’une commande.</td></tr>
+<tr><td>Survoler une commande</td><td>Elle s’éclaire. Une bulle donne son nom, son état et sa touche : « Aérofrein · 50 % ».</td></tr>
+<tr><td>Cliquer</td><td>Un interrupteur bascule, un bouton s’enfonce, un levier avance d’un cran.</td></tr>
+<tr><td>Glisser un levier</td><td>Il suit la main et se cale sur ses crans.</td></tr>
+<tr><td>Molette</td><td>Tourne le bouton d’éclairage ou avance un levier d’un cran.</td></tr>
+<tr><td>Cliquer dans le ciel, par un hublot</td><td>Choisit l’astre ou l’engin visé comme cible.</td></tr>
+<tr><td><k do="resetShipView">S-KeyR</k></td><td>Le regard revient droit devant.</td></tr>
+</tbody>
+</table>
+<p>La vue <b>Cabine</b> vous détache du siège : les touches de vol déplacent alors votre tête dans le vaisseau, et le Ranger continue sans vous. Pour reprendre les commandes, revenez à la vue <b>Cockpit</b> avec <k do="mount">KeyV</k>.</p>
+
+<h3 id="panneaux">Les trois panneaux</h3>
+<g-planche src="img/ranger/panneau-gauche.avif" alt="Le panneau A à gauche et le panneau B, celui des lumières" legende="À gauche du pilote : la configuration de vol, puis les lumières.">
+<p-t at="28,37" nom="GEAR">Le levier à roue du train. Rouge pendant la manœuvre, clignotant si vous êtes bas et lent train rentré.</p-t>
+<p-t at="34,41" nom="FLAPS">Les volets : rentrés, à moitié, pleins.</p-t>
+<p-t at="40.5,44" nom="SPD BRK">L’aérofrein, de 0 à 100 %. À la souris, il se dose ; au clavier, il est sorti ou rentré.</p-t>
+<p-t at="57,42" nom="CABIN">L’éclairage de la cabine, à la molette.</p-t>
+<p-t at="69.5,43" nom="NIGHT">La cabine en rouge, pour garder l’œil habitué au noir.</p-t>
+<p-t at="62.3,64" nom="NAV, STROBE, LAND LT">Les feux de position, les éclats blancs anticollision, les phares sous le nez.</p-t>
+</g-planche>
+<g-planche src="img/ranger/panneau-droit.avif" alt="Le panneau C : quatorze boutons lumineux d’autopilote et de maintien" legende="À droite : tout ce qui pilote à votre place. Un bouton reste allumé tant que son mode vole.">
+<p-t at="38,29" nom="TKOFF, CIRC, APPR">Décoller vers l’orbite, arrondir l’orbite, approcher la cible.</p-t>
+<p-t at="39.3,40.5" nom="PRO, RETRO, TGT">Tenir le nez dans le sens de la marche, à l’opposé, vers la cible.</p-t>
+<p-t at="40.6,52.5" nom="ASSIST, ENTRY, LAND">Le mode assisté ; rentrer et se poser ; atterrir sous moteur.</p-t>
+<p-t at="42,64.5" nom="SAS, CHRONO, AP OFF">La stabilisation ; le chronomètre ; tout couper.</p-t>
+<p-t at="46.2,75.5" nom="RCS TRANS, MASTER">Les petits propulseurs en translation (ambre quand c’est actif) ; l’alarme principale, rouge clignotante tant qu’une panne court.</p-t>
+</g-planche>
+
+<h3 id="ecrans">Les écrans et leurs pages</h3>
+<g-planche src="img/ranger/ecrans.avif" alt="Les deux écrans face au pilote, vus de près" legende="Les deux écrans face au pilote. Le poste en compte huit, et treize pages : chacun a la sienne, qui change seule selon le vol.">
+<p-t at="24.5,48" nom="PFD">L’attitude : l’horizon, le cap, l’inclinaison, la vitesse et la hauteur.</p-t>
+<p-t at="75.8,48" nom="NAV">La cible : sa distance, le rapprochement (RANGE RATE), l’instant où elle sera le plus près.</p-t>
+</g-planche>
+<p>Passez la souris sur un écran : ses onglets apparaissent en bas. Un clic choisit la page, et ce choix est gardé. Un second clic sur la page choisie rend l’écran à sa page automatique.</p>
+<table>
+<thead><tr><th>Onglet</th><th>Ce que vous y lisez</th></tr></thead>
+<tbody>
+<tr><td>PFD</td><td>L’horizon, l’inclinaison, le cap, la vitesse, la hauteur. Dans l’air : le vecteur vitesse, l’incidence et le décrochage, la glissade, l’énergie.</td></tr>
+<tr><td>ORB</td><td>L’orbite dessinée, son point haut, son point bas, son inclinaison, sa période. Près de Gargantua : le temps ralenti, la vitesse, l’énergie, les rayons à ne pas passer.</td></tr>
+<tr><td>NAV</td><td>La cible, sa distance, le rapprochement. À moins de 40 km d’une piste, l’écran devient APPROACH.</td></tr>
+<tr><td>SYS</td><td>La poussée, l’accélération, les ergols, le SAS, le maintien et l’autopilote. Quatre boutons tactiles : SAS, RCS TR, PRO, RETRO.</td></tr>
+<tr><td>DCK</td><td>Le port en face, vu dans l’axe : distance, rapprochement, écart, angle. Bas et lent sans port en vue, l’écran devient LANDING.</td></tr>
+<tr><td>PLN</td><td>La prochaine poussée en grand, et le graphique de l’autopilote en cours.</td></tr>
+<tr><td>CLK</td><td>La date, votre horloge, l’accélération du temps, le temps de mission, l’avance de la Terre, le chronomètre.</td></tr>
+<tr><td>LOG</td><td>Les messages du vol, le dernier en bas.</td></tr>
+<tr><td>APP</td><td>La piste vue de dessus, votre écart à l’axe et à la pente.</td></tr>
+<tr><td>LDG</td><td>La dérive au sol, la vitesse verticale, le moment du freinage.</td></tr>
+<tr><td>CKL</td><td>La liste de la panne en cours, une étape par bouton, puis l’action. Sans panne : les listes normales, l’une après l’autre.</td></tr>
+<tr><td>ECS</td><td>Batterie, oxygène, épurateurs, équipage, pannes.</td></tr>
+<tr><td>OBC</td><td>Un petit ordinateur Linux de bord. Le vol n’en a pas besoin.</td></tr>
+</tbody>
+</table>
+<p>La nuit, les plafonniers baissent d’eux-mêmes quand le Soleil se cache, et la lumière des écrans suffit à éclairer la cabine.</p>
+</section>
+
+<section id="hud" court="Le HUD">
+<h2>Lire le HUD</h2>
+<p class="chapo">Le <g-mot def="Head-up display : les instruments dessinés par-dessus la vue.">HUD</g-mot> complet s’affiche dans les vues <b>Poursuite</b> et <b>Dorsale</b>. Dans le poste et dans les autres vues, il ne reste que les alertes, la carte de l’autopilote et l’aide à l’amarrage. Un réglage, <b>HUD dans les vues</b>, permet de l’avoir partout.</p>
+
+<h3 id="trois-hud">Trois HUD pour trois milieux</h3>
+<p>Le jeu choisit seul le HUD qui convient et attend une seconde et demie avant d’en changer. <k do="hudKind">S-Backquote</k> l’impose à votre place : automatique, <b>Atmosphère</b>, <b>Espace</b>, <b>Approche</b>. <k do="hudDensity">Backquote</k> l’allège : complet, minimal, vue épurée.</p>
+<table>
+<thead><tr><th>HUD</th><th>Quand</th><th>Ce qu’il met en avant</th></tr></thead>
+<tbody>
+<tr><td>Espace</td><td>En orbite, en croisière, au-dessus d’un monde sans air</td><td>L’orbite, la prochaine poussée, la cible</td></tr>
+<tr><td>Atmosphère</td><td>Dans l’air, pendant la rentrée</td><td>La vitesse, l’altitude, Mach, la charge, l’incidence</td></tr>
+<tr><td>Approche</td><td>En finale, près du sol à faible vitesse, posé</td><td>La hauteur et la vitesse verticale en grand, la piste, le train et les volets</td></tr>
+</tbody>
+</table>
+
+<h3 id="hud-espace">Le HUD Espace</h3>
+<g-planche src="img/ranger/hud-espace.avif" alt="Le HUD Espace au-dessus de l’Europe, un trajet vers la Lune planifié" legende="En orbite, nez dans le sens de la marche, un trajet vers la Lune prêt à partir.">
+<p-t at="79.3,40.5" nom="Le bloc orbite">AP, le point le plus haut, et PE, le plus bas, avec le temps pour y arriver. Dessous : l’inclinaison, l’<g-mot def="La forme de l’orbite : 0 pour un cercle, entre 0 et 1 pour une ellipse, 1 et plus pour une trajectoire qui ne revient pas.">excentricité</g-mot> et la période.</p-t>
+<p-t at="16.3,14" nom="La cible">Son nom, sa distance, et la vitesse à laquelle cette distance change. Un signe moins, en vert : vous vous rapprochez.</p-t>
+<p-t at="50,87.5" nom="La boule">La sphère d’attitude. Bleu au-dessus de l’horizon, brun au-dessous. Le repère fixe du centre est votre nez.</p-t>
+<p-t at="42.6,86" nom="L’anneau ATTITUDE">Les neuf maintiens, à cliquer.</p-t>
+<p-t at="57.6,86" nom="L’anneau PILOTE AUTO">Le SAS, l’alignement en roulis, les neuf autopilotes, puis le choix de la vitesse affichée.</p-t>
+<p-t at="25.3,63" nom="La prochaine poussée">Son compte à rebours, sa valeur en m/s, sa durée à plein gaz.</p-t>
+<p-t at="92,84" nom="La minicarte">La carte en trois dimensions, le globe ou le planisphère, au choix.</p-t>
+<p-t at="54,28.5" nom="Prograde">Le sens de la marche, et la route à venir en pointillé.</p-t>
+<p-t at="71.5,60.5" nom="Le radar de rendez-vous">Les autres vaisseaux, en orbite avec vous.</p-t>
+<p-t at="7.5,47.5" nom="La vitesse">Par rapport à la Terre, en km/s.</p-t>
+<p-t at="93.3,47.5" nom="L’altitude">Avec AP et PE sur la même échelle.</p-t>
+</g-planche>
+<g-rang>
+<g-zoom src="img/ranger/hud-espace.avif" at="65,34.5,15.5,12" alt="Le bloc orbite, agrandi">Point haut à 413 km dans 6 min 08, point bas à 400 km. Un tour prend 1 h 32. La Lune est à 361 313 km et s’éloigne.</g-zoom>
+<g-zoom src="img/ranger/hud-espace.avif" at="17.7,52.6,15.5,12" alt="La carte de la prochaine poussée, agrandie">Le départ vers la Lune : dans 274 heures, 3,14 km/s, 2 min 40 à plein gaz. VISÉE 0,0° : le nez est dans l’axe.</g-zoom>
+</g-rang>
+
+<h4>La boule et ses marqueurs</h4>
+<p>Tout vol spatial tient dans six directions. Le chapitre <a href="#orbites">sur les orbites</a> explique à quoi chacune sert.</p>
+<table>
+<thead><tr><th>Marqueur</th><th>Dessin</th><th>Touche</th></tr></thead>
+<tbody>
+<tr><td><b>Prograde</b> : le sens de la marche</td><td>Cercle jaune à trois branches</td><td><k do="hold:prograde">Digit1</k></td></tr>
+<tr><td><b>Rétrograde</b> : l’arrière</td><td>Cercle jaune barré</td><td><k do="hold:retrograde">Digit2</k></td></tr>
+<tr><td><b>Radial extérieur</b> : à l’opposé de l’astre</td><td>Cyan, rayons vers le dehors</td><td><k do="hold:radialOut">Digit3</k></td></tr>
+<tr><td><b>Radial intérieur</b> : vers l’astre</td><td>Cyan, rayons vers le dedans</td><td><k do="hold:radialIn">Digit4</k></td></tr>
+<tr><td><b>Normal</b> et <b>anti-normal</b> : perpendiculaires à l’orbite</td><td>Triangles magenta</td><td><k do="hold:normal">Digit5</k> <k do="hold:antinormal">Digit6</k></td></tr>
+<tr><td><b>Cible</b></td><td>Cercle orange à quatre branches</td><td><k do="hold:target">Digit7</k></td></tr>
+<tr><td><b>Nœud</b> : la prochaine poussée prévue</td><td>Losange bleu</td><td>Bouton de l’anneau</td></tr>
+</tbody>
+</table>
+<p>Les chiffres se prennent à leur place, sur la rangée du haut, sans Maj. Quand un marqueur sort de l’écran, une flèche au bord indique de quel côté tourner.</p>
+
+<h3 id="hud-air">Le HUD Atmosphère</h3>
+<g-planche src="img/ranger/hud-avion.avif" alt="Le HUD Atmosphère : le Ranger vole en avion près de Paris" legende="Le Ranger en avion au-dessus de l’Île-de-France, son radar de nez allumé.">
+<p-t at="30.6,46" nom="La vitesse">À gauche, la vitesse dans l’air. Dessous : Mach, la charge et son maximum, l’incidence.</p-t>
+<p-t at="69.4,46" nom="L’altitude">À droite, au-dessus de la mer. Dessous : la vitesse verticale, et la hauteur sur le sol quand vous êtes bas.</p-t>
+<p-t at="53.2,11" nom="Le cap">La bande du haut. Le curseur ambre est votre nez, le vert votre route.</p-t>
+<p-t at="46.4,44" nom="Le vecteur vitesse">Là où vous allez vraiment. Mettez-le sur ce que vous voulez atteindre.</p-t>
+<p-t at="57,29.5" nom="L’échelle de tangage">Un barreau tous les cinq degrés, plein au-dessus de l’horizon, pointillé au-dessous.</p-t>
+<p-t at="7.5,72.5" nom="Le radar">Les avions captés, le vôtre au centre.</p-t>
+<p-t at="19.7,44.5" nom="La piste la plus proche">Son nom, sa distance, le vent de face ou arrière, le vent de travers.</p-t>
+<p-t at="34,89" nom="La carte de l’air">Le mode de vol, Mach, l’incidence, la chaleur, les volets, le train et les freins.</p-t>
+</g-planche>
+<g-rang>
+<g-zoom src="img/ranger/hud-avion.avif" at="37,37.5,14,11" alt="Le vecteur vitesse et ses aides, agrandis">En vert, le vecteur vitesse ; au-dessus en ambre, le nez. L’écart entre les deux est l’incidence : 1,6°.</g-zoom>
+<g-zoom src="img/ranger/hud-avion.avif" at="25.5,90,17.5,9.9" alt="La carte de l’air, agrandie">Mode avion, Mach 0,86, 1,01 g. Le bouclier et la coque sont froids. Le train est rentré.</g-zoom>
+</g-rang>
+<p>Autour du vecteur vitesse, quatre petites aides servent au vol plané :</p>
+<ul>
+<li>un <b>crochet vert</b> marque l’incidence où l’aile porte le mieux ; un trait ambre annonce le décrochage, un trait rouge le place ;</li>
+<li>un <b>chevron</b> à côté de l’aile du symbole : au-dessus, vous gagnez de la vitesse ; au-dessous, vous en perdez ;</li>
+<li>une <b>bille</b> sous le symbole : décentrée, le vaisseau vole de travers ;</li>
+<li>la <b>charge</b> apparaît dès qu’elle s’écarte de 1 g, ambre à 70 % de la limite, rouge à 90 %.</li>
+</ul>
+
+<h3 id="hud-approche">Le HUD Approche</h3>
+<g-planche src="img/ranger/hud-approche.avif" alt="Le HUD Approche en finale vers une piste" legende="La finale : la piste dessinée, l’axe, la hauteur et la vitesse verticale en grand.">
+<p-t at="55.5,42" nom="La piste">Son contour, son seuil, son axe prolongé de quinze kilomètres.</p-t>
+<p-t at="49.8,59.2" nom="Le point de visée">Le losange. Tenez le vecteur vitesse dessus : vous êtes sur la pente.</p-t>
+<p-t at="25.4,47.5" nom="La carte de piste">La distance au seuil, l’écart à l’axe, l’erreur de pente, le vent de face et de travers.</p-t>
+<p-t at="72.6,49.2" nom="Hauteur et vitesse verticale">En grand : ce sont les deux chiffres de l’arrondi.</p-t>
+<p-t at="43.4,72.7" nom="Train, volets, frein">Le train rentré à basse hauteur passe au rouge.</p-t>
+<p-t at="64.6,59" nom="Les cadres">Le chemin de la finale, en perspective. Passez au milieu.</p-t>
+</g-planche>
+<g-rang>
+<g-zoom src="img/ranger/hud-approche.avif" at="41,40.5,25,27" alt="Le centre du HUD en finale, agrandi">Le vecteur vitesse est posé sur le losange VISÉE : la pente est bonne. Plus loin, la hauteur de décision (60 m), puis le toucher.</g-zoom>
+<g-zoom src="img/ranger/hud-approche.avif" at="13.5,45,13,14" alt="La carte de piste, agrandie">Six kilomètres du seuil, dans l’axe, aucune erreur de pente.</g-zoom>
+</g-rang>
+
+<h3 id="hub">Le hub et sa carte</h3>
+<p>Le hub est l’ensemble du bas de l’écran : la boule, ses deux anneaux de boutons et, dès qu’un autopilote vole, une <b>carte</b> à côté. C’est elle qu’il faut lire pour comprendre ce que fait la machine.</p>
+<g-planche src="img/ranger/hud-rentree.avif" alt="La carte du hub pendant la rentrée, avec son graphique du couloir" legende="La carte du hub pendant une rentrée.">
+<p-t at="56.5,60.2" nom="Le titre">L’autopilote et la phase en cours, en une phrase.</p-t>
+<p-t at="66.7,56.6" nom="AUTO ou ASSISTÉ">Qui pilote. Un clic change de main, comme <k do="assist">S-F4</k>.</p-t>
+<p-t at="70.3,56.6" nom="WARP">Qui règle l’accélération du temps, l’autopilote ou vous.</p-t>
+<p-t at="56.5,72" nom="Les lignes">Les chiffres du moment. Une flèche dit s’ils montent ou descendent. Ambre : à surveiller. Rouge : hors limites.</p-t>
+<p-t at="56.5,82.8" nom="La flèche de prédiction">Ce que donnera la manœuvre si rien ne change.</p-t>
+<p-t at="56.5,92" nom="Le graphique">La trajectoire idéale en pointillé, le couloir coloré, votre trace, votre point.</p-t>
+<p-t at="58.5,16.2" nom="PLASMA">Le flux de chaleur et Mach.</p-t>
+</g-planche>
+<g-rang>
+<g-zoom src="img/ranger/hud-rentree.avif" at="57.3,58.4,15.8,38.8" alt="La carte de la rentrée, agrandie">2 169 km à faire, incliné de 41° à gauche, 0,6 g. Le bouclier est à 65 % de sa limite. Prochaine inversion dans 2 min 28.</g-zoom>
+<g-zoom src="img/ranger/hud-rentree.avif" at="25.5,91.5,17.5,8.5" alt="La carte de l’air pendant la rentrée, agrandie">Mach 20, 40° d’incidence. Le bouclier est à 1 276 K, la coque à 404 K.</g-zoom>
+</g-rang>
+<p>Un clic sur le petit graphique l’ouvre en grand, avec ses axes et une légende. Quand votre point sort du couloir, une ligne dessous dit quoi faire. Un clic sur son titre le replie.</p>
+<table>
+<thead><tr><th>Graphique</th><th>Il compare</th><th>Vous êtes bien si…</th></tr></thead>
+<tbody>
+<tr><td>Montée</td><td>La hauteur et la distance parcourue au sol</td><td>le point suit la courbe ; trop à droite, relevez le nez</td></tr>
+<tr><td>Poussée</td><td>La vitesse qui reste à donner et le temps</td><td>la poussée est centrée sur le nœud</td></tr>
+<tr><td>Couloir de rentrée</td><td>La hauteur et la vitesse</td><td>vous restez entre le rebond (en haut) et la surchauffe (en bas)</td></tr>
+<tr><td>Finale</td><td>La hauteur et la distance au seuil</td><td>vous êtes à moins d’un degré du profil</td></tr>
+<tr><td>Descente verticale</td><td>La vitesse de chute et la hauteur</td><td>vous êtes plus lent que la courbe</td></tr>
+<tr><td>Approche</td><td>Le rapprochement et la distance</td><td>vous pouvez encore freiner</td></tr>
+<tr><td>Amarrage</td><td>Le rapprochement et la distance au port</td><td>vous êtes entre la moitié et une fois et demie le profil</td></tr>
+</tbody>
+</table>
+
+<h3 id="alertes">Les alertes</h3>
+<p>Une alerte s’écrit en haut du champ, ambre puis rouge. Cliquez dessus : le jeu explique <b>pourquoi</b> elle est là et <b>que faire</b>. <k do="ack">Enter</k> éteint le voyant et la sirène, pas la cause.</p>
+<table>
+<thead><tr><th>Alerte</th><th>Sens</th><th>Réaction</th></tr></thead>
+<tbody>
+<tr><td>TRAJECTOIRE DE COLLISION — IMPACT…</td><td>Votre route touche le sol.</td><td>Remontez le point bas, ou engagez l’atterrissage si c’est voulu.</td></tr>
+<tr><td>BOUCLIER THERMIQUE… K</td><td>Le bouclier approche de sa limite.</td><td>Moins d’inclinaison, ventre face au flux.</td></tr>
+<tr><td>COQUE… K</td><td>La peau chauffe là où le bouclier ne la cache pas.</td><td>Levez le nez, ralentissez.</td></tr>
+<tr><td>CHARGE… g</td><td>La structure approche de 9 g.</td><td>Relâchez le manche.</td></tr>
+<tr><td>DÉCROCHAGE</td><td>L’aile ne porte plus.</td><td>Baissez le nez, remettez des gaz, ailes à plat.</td></tr>
+<tr><td>PLASMA… MACH…</td><td>L’air s’ionise autour du vaisseau.</td><td>Rien : c’est normal pendant une rentrée.</td></tr>
+<tr><td>TRAIN RENTRÉ · TROP BAS</td><td>Sous 152 m et 98 m/s, en descente, train rentré.</td><td><k do="gear">KeyG</k>, ou remontez : il faut huit secondes.</td></tr>
+<tr><td>TAUX DE CHUTE… ARRÊT… M</td><td>Le moteur peut à peine arrêter la descente.</td><td>Plein gaz, maintenant.</td></tr>
+<tr><td>AUTO-PROTECTION · SOL</td><td>Le vaisseau a pris la main et s’arrête.</td><td>Laissez-le finir, puis reprenez.</td></tr>
+<tr><td>RAPPROCHEMENT… LIMITE…</td><td>Trop vite près d’une station.</td><td>Freinez aux propulseurs.</td></tr>
+<tr><td>ERGOLS BAS</td><td>Il reste moins d’un dixième du réservoir.</td><td>Vérifiez le budget avant la prochaine poussée.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="touches" court="Touches">
+<h2>Toutes les commandes</h2>
+<p class="chapo">Au clavier, la main gauche tourne le vaisseau, la droite le translate, les chiffres le pointent. Les touches de vol se prennent par leur place : l’étiquette change avec votre clavier, pas le geste. Choisissez votre disposition en haut de cette page.</p>
+
+<g-clavier id="clavier-vol" titre="Piloter le Ranger">
+<t k="KeyW KeyS" do="held:pitchDown held:pitchUp" c="vol" tenu>Baisser le nez, lever le nez.</t>
+<t k="KeyA KeyD" do="held:yawLeft held:yawRight" c="vol" tenu>Tourner le nez à gauche, à droite.</t>
+<t k="KeyQ KeyE" do="held:rollLeft held:rollRight" c="vol" tenu>Rouler à gauche, à droite.</t>
+<t k="CapsLock" do="precision" c="vol">Commandes fines : quatre fois plus douces.</t>
+<t k="KeyT" do="sas" c="vol">SAS : amortit les rotations et tient l’attitude.</t>
+<t k="KeyR" do="roll" c="vol">Alignement en roulis : les ailes restent dans le plan de l’orbite pendant un maintien.</t>
+<t k="S-KeyX" do="jetSystem:recover" c="vol">Récupérer un vaisseau stable.</t>
+<t k="KeyI KeyK" do="held:rcsDown held:rcsUp" c="moteur" tenu>Petits propulseurs : vers le bas, vers le haut.</t>
+<t k="KeyJ KeyL" do="held:rcsLeft held:rcsRight" c="moteur" tenu>Petits propulseurs : à gauche, à droite.</t>
+<t k="KeyH KeyN" do="held:rcsForward held:rcsBack" c="moteur" tenu>Petits propulseurs : en avant, en arrière.</t>
+<t k="S-Digit9" do="spaceSystem:rcsMode" c="moteur">Les touches de rotation deviennent des touches de translation, et inversement.</t>
+<t k="ShiftLeft AltLeft" do="held:throttleUp held:throttleDown" c="moteur" tenu>Plus de gaz, moins de gaz. La manette reste où vous la laissez.</t>
+<t k="ArrowUp ArrowDown" do="held:throttleUp held:throttleDown" c="moteur" tenu>La même chose, aux flèches.</t>
+<t k="KeyZ" do="throttleFull" c="moteur">Plein gaz. En approche automatique : remise de gaz.</t>
+<t k="KeyX" do="throttleCut" c="moteur">Moteur coupé.</t>
+<t k="KeyG" do="gear" c="config">Train sorti, rentré : huit secondes.</t>
+<t k="KeyP" do="flaps" c="config">Volets : rentrés, à moitié, pleins.</t>
+<t k="S-KeyP" do="airBrake" c="config">Aérofrein sorti, rentré.</t>
+<t k="KeyF" do="flightMode" c="config">Façon de voler dans l’air : fusée, avion, ordinateur.</t>
+<t k="S-KeyF" do="antigrav" c="config">Antigravité, avec l’ordinateur.</t>
+<t k="Digit1 Digit2" do="hold:prograde hold:retrograde" c="auto">Maintien prograde, rétrograde.</t>
+<t k="Digit3 Digit4" do="hold:radialOut hold:radialIn" c="auto">Maintien radial extérieur, intérieur.</t>
+<t k="Digit5 Digit6" do="hold:normal hold:antinormal" c="auto">Maintien normal, anti-normal.</t>
+<t k="Digit7" do="hold:target" c="auto">Maintien vers la cible.</t>
+<t k="Digit8" do="auto:hover" c="auto">Vol stationnaire.</t>
+<t k="S-Digit8" do="spaceSystem:keep" c="auto">Maintien à poste près d’un vaisseau. Amarré : désamarrer et reculer.</t>
+<t k="Digit9" do="auto:circularize" c="auto">Circulariser l’orbite.</t>
+<t k="Digit0" do="auto:approach" c="auto">Approcher la cible et s’arrêter à côté.</t>
+<t k="S-Digit0" do="auto:orbit" c="auto">Se mettre en orbite autour de la cible.</t>
+<t k="KeyU" do="auto:takeoff" c="auto">Décoller vers l’orbite.</t>
+<t k="F7" do="auto:land" c="auto">Descendre et se poser sous moteur.</t>
+<t k="S-KeyG" do="auto:entry" c="auto">Rentrer dans l’air et se poser.</t>
+<t k="KeyB" do="auto:dock" c="auto">S’amarrer ; au-delà de 3 km, tout le rendez-vous.</t>
+<t k="S-F4" do="assist" c="auto">L’autopilote vole, ou il vous guide.</t>
+<t k="Backspace" do="stopFlight" c="auto">Tout couper : mission, maintien, autopilote.</t>
+<t k="KeyO" do="missions" c="nav">L’ordinateur de vol, onglet MISSION.</t>
+<t k="S-KeyO" do="route" c="nav">Le plan de mission. En avion dans l’air : le plan de vol.</t>
+<t k="'m" do="map" c="nav">La carte en trois dimensions.</t>
+<t k="Tab" do="target" c="nav">Brève : cible suivante. Tenue : la roue.</t>
+<t k="S-KeyY" do="pathInView" c="nav">La trajectoire future dessinée dans la vue.</t>
+<t k="Enter" do="ack" c="systeme">Acquitter l’alarme principale.</t>
+<t k="S-KeyK" do="leaveShip" c="systeme">Descendre du vaisseau posé, y remonter.</t>
+<t k="BracketLeft BracketRight" do="vessel:-1 vessel:1" c="systeme">L’engin précédent, le suivant.</t>
+<t k="KeyV" do="mount" c="vue">Vue suivante ; avec Maj, la précédente.</t>
+<t k="S-KeyR" do="resetShipView" c="vue">Regard droit devant.</t>
+<t k="Backslash" do="cineShot" c="vue">La vue Réalisateur et son plan suivant.</t>
+<t k="Backquote" do="hudDensity" c="vue">Densité du HUD.</t>
+<t k="S-Backquote" do="hudKind" c="vue">Type de HUD.</t>
+<t k="Space" do="playPause" c="jeu">Le temps s’arrête, repart.</t>
+<t k="Comma Period" do="warp:-1 warp:1" c="jeu">Temps plus lent, plus rapide.</t>
+<t k="Slash" do="realTime" c="jeu">Temps réel.</t>
+<t k="F5 F9" do="quickSave quickLoad" c="jeu">Sauvegarde rapide, chargement rapide.</t>
+<t k="F6" do="tars" c="jeu">TARS : brève pour écrire, tenue pour parler.</t>
+<t k="Escape" do="pause" c="jeu">Fermer la fenêtre du dessus, puis le menu pause.</t>
+</g-clavier>
+
+<g-note type="attention" titre="Maj a deux rôles"><p>Seule, <k do="held:throttleUp">ShiftLeft</k> pousse les gaz après un dixième de seconde. Avec une autre touche, elle fait un raccourci et ne touche pas à la manette. Après un raccourci, vérifiez quand même que la manette est à zéro : une poussée oubliée change l’orbite.</p></g-note>
+
+<h3 id="deux-propulseurs">Le mode RCS : tourner ou se déplacer</h3>
+<p>Le <g-mot def="Reaction control system : les petits propulseurs répartis sur la coque.">RCS</g-mot> pousse le vaisseau dans une direction sans le tourner. <k do="held:rcsDown">KeyI</k> <k do="held:rcsUp">KeyK</k> <k do="held:rcsLeft">KeyJ</k> <k do="held:rcsRight">KeyL</k> <k do="held:rcsForward">KeyH</k> <k do="held:rcsBack">KeyN</k> le font toujours. Avec <k do="spaceSystem:rcsMode">S-Digit9</k>, la main gauche le fait aussi, ce qui repose pendant un amarrage :</p>
+<table>
+<thead><tr><th>Touche</th><th>En rotation</th><th>En translation</th></tr></thead>
+<tbody>
+<tr><td><k>KeyW</k> <k>KeyS</k></td><td>Baisser, lever le nez</td><td>Monter, descendre</td></tr>
+<tr><td><k>KeyA</k> <k>KeyD</k></td><td>Nez à gauche, à droite</td><td>Aller à gauche, à droite</td></tr>
+<tr><td><k>ShiftLeft</k> <k>AltLeft</k></td><td>Gaz plus, gaz moins</td><td>Avancer, reculer</td></tr>
+<tr><td><k>KeyQ</k> <k>KeyE</k></td><td>Rouler</td><td>Rouler, comme avant</td></tr>
+</tbody>
+</table>
+<p>La puce <b>SAS</b> du HUD écrit alors <b>RCS TRANSL.</b> Revenez en rotation dès que vous avez fini : c’est la première cause de « le vaisseau ne tourne plus ».</p>
+
+<h3 id="roue">La roue</h3>
+<p>Tenez <k do="target">Tab</k> : onze secteurs s’ouvrent autour du pointeur. Visez, relâchez. Un secteur marqué ▸ ouvre sa propre roue ; le centre ramène en arrière ; <k>Escape</k> ferme. Tout ce que fait le Ranger s’y trouve, avec la touche rappelée au centre.</p>
+<g-rang>
+<g-zoom src="img/ranger/roue.avif" at="29,12.5,42,75" alt="La roue du Ranger ouverte : onze secteurs">La roue du Ranger. En bleu, ce qui est actif.</g-zoom>
+<g-zoom src="img/ranger/roue-autopilotes.avif" at="29,12.5,42,75" alt="La roue Autopilotes ouverte">Le secteur <b>Autopilotes</b>. Ici aucun ne vole : <b>Coupé</b> est allumé.</g-zoom>
+</g-rang>
+<table>
+<thead><tr><th>Secteur</th><th>Ce qu’il contient</th></tr></thead>
+<tbody>
+<tr><td>SAS</td><td>La stabilisation, marche ou arrêt.</td></tr>
+<tr><td>Maintiens</td><td>Les sept des chiffres, <b>Dos à la cible</b>, <b>Nœud de manœuvre</b>, et <b>Manuel</b> pour lâcher.</td></tr>
+<tr><td>Autopilotes</td><td>Circulariser, exécuter le nœud, transfert, approche, orbiter la cible, rendez-vous et amarrage, maintien à poste, stationnaire, descente et atterrissage, décollage, rentrée, coupé.</td></tr>
+<tr><td>Ordinateur de vol</td><td>Ses onglets, le plan de mission, et <b>Exécuter</b> quand un plan attend.</td></tr>
+<tr><td>Systèmes</td><td>Mode RCS, page des systèmes, acquitter, stopper la rotation, train, feux de navigation, phares.</td></tr>
+<tr><td>Amarrage</td><td>Amarrer, maintien à poste ; une fois amarré : désamarrer, faire le plein, désamarrer et tenir à 30 m.</td></tr>
+<tr><td>Flotte</td><td>Les engins que vous pouvez prendre.</td></tr>
+<tr><td>Navigation</td><td>Carte, placer, cible suivante ; en avion : plan de vol, carte de mission, approche ILS, préparer un vol.</td></tr>
+<tr><td>École et défis</td><td>L’école de vol, les missions, les défis.</td></tr>
+<tr><td>Caméra</td><td>Vue suivante, photo, replay, bande-annonce.</td></tr>
+<tr><td>Vaisseau</td><td>L’assistance, le mode de vol dans l’air, le HUD, les commandes fines.</td></tr>
+</tbody>
+</table>
+
+<h3 id="manette">À la manette</h3>
+<g-manette titre="Le Ranger à la manette">
+<b-t b="LS">Tangage et lacet. En translation : haut, bas, gauche, droite.</b-t>
+<b-t b="RS">Le regard. Roue ouverte : vise un secteur.</b-t>
+<b-t b="RT LT">Plus, moins de gaz. En translation : avant, arrière.</b-t>
+<b-t b="LB RB">Rouler à gauche, à droite.</b-t>
+<b-t b="L3">RCS : rotation ou translation.</b-t>
+<b-t b="R3">Regard droit devant.</b-t>
+<b-t b="A">SAS. Roue ouverte : fait le secteur visé.</b-t>
+<b-t b="B">Brève : acquitter l’alarme. Tenue : récupérer un vaisseau stable. Roue ouverte : retour.</b-t>
+<b-t b="X">Brève : s’amarrer. Tenue : maintien à poste.</b-t>
+<b-t b="Y">Brève : cible suivante. Tenue : la roue ; relâchée, elle fait le secteur.</b-t>
+<b-t b="UP DOWN">Maintien prograde, rétrograde.</b-t>
+<b-t b="LEFT">Maintien vers la cible.</b-t>
+<b-t b="RIGHT">Radial extérieur, radial intérieur, normal, anti-normal, tour à tour.</b-t>
+<b-t b="VIEW">Brève : vue suivante. Tenue : la carte.</b-t>
+<b-t b="MENU">Brève : pause. Tenue : le plan de mission.</b-t>
+</g-manette>
+<p>Un appui devient « tenu » au bout de quatre dixièmes de seconde.</p>
+
+<h3 id="hotas-tactile">HOTAS et écran tactile</h3>
+<p>Avec un <g-mot def="Hands on throttle and stick : un manche et une manette des gaz séparés.">HOTAS</g-mot>, ouvrez l’écran <b>Manettes</b> et choisissez <b>Profil vaisseau 6 DDL</b>. Le manche tourne le vaisseau, le mini-manche de la manette le déplace. Une manette des gaz réelle ne reprend la main qu’en passant par la valeur affichée : poussez-la jusqu’à la rejoindre. Sur un écran tactile, la boule, ses boutons et l’arc des gaz se touchent directement.</p>
+</section>
+
+<section id="orbites" court="Comprendre l’orbite">
+<h2>La mécanique orbitale en dix minutes</h2>
+<p class="chapo">Un avion va là où pointe son nez. Un vaisseau tombe, en permanence, autour d’un astre. Le moteur ne le fait pas « avancer » : il change sa vitesse, donc la forme de sa chute. Une fois cette idée prise, tout le reste suit.</p>
+
+<h3 id="tomber">Être en orbite, c’est tomber à côté</h3>
+<p>À 400 km de la Terre, le Ranger file à 7,66 km/s. Il tombe vers le sol, mais si vite de côté que le sol se dérobe à mesure. Il fait le tour en 92 minutes, moteur coupé. Autour de la Lune, à 100 km, 1,63 km/s suffisent et un tour prend 118 minutes.</p>
+<p>L’orbite a un point bas, le <b>périapside</b> (PE), et un point haut, l’<b>apoapside</b> (AP). On va le plus vite au point bas, le plus lentement au point haut. Si le point bas est dans l’air ou sous le sol, vous n’êtes pas en orbite : vous rentrez.</p>
+
+<g-schema alt="Une orbite elliptique avec son périapside, son apoapside et les six directions du vaisseau" legende="Les six directions, prises sur le vaisseau. Normal sort de la page vers vous, anti-normal s’y enfonce.">
+<svg viewBox="0 -14 900 440">
+<ellipse class="tr" cx="440" cy="215" rx="330" ry="165" stroke-width="2"/>
+<circle cx="240" cy="215" r="62" fill="var(--c-vol)" opacity=".28"/><circle class="tr" cx="240" cy="215" r="62" stroke-width="2"/>
+<text class="g" x="240" y="221" text-anchor="middle" font-size="17">Astre</text>
+<circle cx="110" cy="215" r="6" fill="var(--vif)"/><text class="v" x="96" y="198" text-anchor="end" font-size="18">PE</text>
+<text class="g" x="96" y="222" text-anchor="end" font-size="15">le plus vite</text>
+<circle cx="770" cy="215" r="6" fill="var(--vif)"/><text class="v" x="786" y="210" font-size="18">AP</text><text class="g" x="786" y="232" font-size="15">le plus lent</text>
+<g transform="translate(440 50)">
+<path class="tv" d="M0 0h-150" stroke-width="4"/><path d="M-156 0l16-8v16z" fill="var(--vif)"/>
+<path class="tr" d="M0 0h150" stroke-width="3"/><path d="M156 0l-16-8v16z" fill="var(--gris)"/>
+<path d="M0 0l-92 76" stroke="var(--c-systeme)" stroke-width="3" fill="none"/><path d="M-99 82l6-17 11 13z" fill="var(--c-systeme)"/>
+<path d="M0 0l40 -33" stroke="var(--c-systeme)" stroke-width="3" fill="none"/><path d="M47 -39l-6 17 -11 -13z" fill="var(--c-systeme)"/>
+<circle r="8" fill="var(--encre)"/>
+<text class="v" x="-166" y="-4" text-anchor="end" font-size="18">Prograde</text>
+<text class="g" x="166" y="-4" font-size="18">Rétrograde</text>
+<text x="-64" y="96" font-size="17">Radial intérieur</text>
+<text x="56" y="-28" font-size="17">Radial extérieur</text>
+</g>
+<text class="g" x="440" y="412" text-anchor="middle" font-size="16">Sens de la marche : contraire aux aiguilles d’une montre</text>
+</svg>
+</g-schema>
+
+<h3 id="regle-or">La règle d’or : ça change en face</h3>
+<p>Une poussée change l’orbite <b>de l’autre côté</b>. Poussez dans le sens de la marche : le point opposé monte. Freinez : il descend. L’endroit où vous êtes, lui, ne bouge pas : vous y repasserez au tour suivant.</p>
+<table>
+<thead><tr><th>Vous poussez</th><th>Effet</th><th>À quoi ça sert</th></tr></thead>
+<tbody>
+<tr><td>Prograde <k do="hold:prograde">Digit1</k></td><td>Le côté opposé monte</td><td>Monter, partir vers un autre astre</td></tr>
+<tr><td>Rétrograde <k do="hold:retrograde">Digit2</k></td><td>Le côté opposé descend</td><td>Descendre, se faire capturer, rentrer</td></tr>
+<tr><td>Normal, anti-normal <k do="hold:normal">Digit5</k> <k do="hold:antinormal">Digit6</k></td><td>L’orbite bascule</td><td>Changer de plan</td></tr>
+<tr><td>Radial <k do="hold:radialOut">Digit3</k> <k do="hold:radialIn">Digit4</k></td><td>L’ellipse pivote</td><td>De petites corrections ; coûteux pour le reste</td></tr>
+</tbody>
+</table>
+
+<g-schema alt="Deux dessins : une poussée prograde qui soulève le côté opposé, puis un transfert de Hohmann en deux poussées" legende="À gauche, une seule poussée soulève le côté opposé. À droite, une seconde poussée en haut arrondit l’orbite : c’est le transfert de Hohmann, le plus économique entre deux cercles.">
+<svg viewBox="0 0 900 400">
+<circle class="tr" cx="230" cy="215" r="88" stroke-width="2"/><circle cx="230" cy="215" r="44" fill="var(--c-vol)" opacity=".28"/><circle class="tr" cx="230" cy="215" r="44" stroke-width="2"/>
+<ellipse class="tv" cx="230" cy="180" rx="112" ry="123" stroke-width="3" stroke-dasharray="9 7"/>
+<circle cx="230" cy="303" r="7" fill="var(--vif)"/><path class="tv" d="M240 303h72" stroke-width="4"/><path d="M322 303l-16-8v16z" fill="var(--vif)"/>
+<text class="v" x="230" y="334" text-anchor="middle" font-size="17">Poussée prograde ici</text>
+<path class="tr" d="M230 122V62" stroke-width="2"/><path d="M230 58l-7 14h14z" fill="var(--gris)"/>
+<text x="230" y="42" text-anchor="middle" font-size="17">Ce côté monte</text>
+<circle class="tr" cx="660" cy="200" r="76" stroke-width="2"/><circle class="tr" cx="660" cy="200" r="152" stroke-width="2"/><circle cx="660" cy="200" r="36" fill="var(--c-vol)" opacity=".28"/><circle class="tr" cx="660" cy="200" r="36" stroke-width="2"/>
+<path class="tv" d="M660 276A107.5 114 0 0 0 660 48" stroke-width="3" stroke-dasharray="9 7"/>
+<circle cx="660" cy="276" r="7" fill="var(--vif)"/><circle cx="660" cy="48" r="7" fill="var(--vif)"/>
+<text class="v" x="650" y="302" text-anchor="end" font-size="17">1 · départ</text><text class="v" x="660" y="30" text-anchor="middle" font-size="17">2 · arrondir, une demi-orbite plus tard</text>
+<text class="g" x="660" y="384" text-anchor="middle" font-size="16">de 400 à 800 km : environ 104 puis 103 m/s</text>
+</svg>
+</g-schema>
+
+<h3 id="delta-v">Le Δv, la monnaie de l’espace</h3>
+<p>Le <b>Δv</b> (« delta-v ») est le changement de vitesse qu’une manœuvre demande. Une distance ne dit rien ; un Δv dit tout. L’ordinateur de vol affiche celui de chaque poussée, le total du plan et ce qu’il reste.</p>
+<table>
+<thead><tr><th>Trajet</th><th>Δv</th></tr></thead>
+<tbody>
+<tr><td>Du sol de la Terre à l’orbite basse</td><td>environ 9,4 km/s</td></tr>
+<tr><td>Monter de 400 à 800 km</td><td>207 m/s, en deux poussées</td></tr>
+<tr><td>Incliner une orbite basse d’un degré</td><td>134 m/s</td></tr>
+<tr><td>De l’orbite basse à l’orbite de la Lune</td><td>environ 3,1 km/s au départ, 0,8 à 1 km/s à l’arrivée</td></tr>
+<tr><td>Du sol de la Lune à 100 km</td><td>environ 2 040 m/s</td></tr>
+</tbody>
+</table>
+
+<h3 id="plan">Changer de plan coûte cher</h3>
+<p>Deux orbites de même hauteur peuvent être inclinées l’une sur l’autre. Pour passer de l’une à l’autre, il faut pousser <b>normal</b> ou <b>anti-normal</b>, exactement là où elles se croisent. Ces points s’appellent les nœuds. En orbite basse, un changement de 45° coûte plus qu’un aller vers la Lune. Changez de plan haut et lentement, ou choisissez le bon plan dès le décollage.</p>
+
+<h3 id="rattraper">Rattraper un vaisseau : ralentir pour aller plus vite</h3>
+<p>L’ISS est vingt kilomètres devant vous, sur la même orbite. Si vous poussez vers elle, votre orbite monte, devient plus longue, et vous prenez du retard. Il faut faire l’inverse : freiner un peu, descendre sur une orbite plus courte et plus rapide, rattraper par-dessous, puis remonter.</p>
+<g-schema alt="Une cible sur une orbite haute, un poursuivant sur une orbite plus basse qui la rattrape" legende="En bas, on tourne plus vite. Le rendez-vous se gagne par-dessous, puis une seconde poussée égalise les vitesses.">
+<svg viewBox="0 100 900 210">
+<path class="tr" d="M40 260A760 760 0 0 1 860 260" stroke-width="2"/>
+<path class="tv" d="M93 229C225 163 330 202 450 202S648 151 783 217" stroke-width="3.5" stroke-dasharray="9 7"/>
+<circle cx="93" cy="229" r="9" fill="var(--vif)"/><text class="v" x="84" y="206" text-anchor="middle" font-size="18">Vous</text>
+<circle cx="292" cy="157" r="9" fill="var(--c-auto)"/><text x="292" y="134" text-anchor="middle" font-size="18">Cible, au départ</text>
+<circle cx="783" cy="217" r="9" fill="var(--c-auto)"/><circle cx="783" cy="217" r="15" fill="none" stroke="var(--vif)" stroke-width="3"/><text x="800" y="190" text-anchor="middle" font-size="18">Rendez-vous</text>
+<text class="g" x="112" y="256" font-size="16">1 · freiner</text>
+<text class="g" x="450" y="236" text-anchor="middle" font-size="16">2 · plus bas, plus rapide : vous la rattrapez</text>
+<text class="g" x="760" y="262" text-anchor="end" font-size="16">3 · égaliser les vitesses</text>
+</svg>
+</g-schema>
+<p>Cette règle s’efface dans les derniers kilomètres. À moins d’un kilomètre, et à moins d’un mètre par seconde, vous pouvez viser la cible et pousser vers elle.</p>
+
+<h3 id="soi">Changer d’astre</h3>
+<p>Chaque astre commande dans une bulle autour de lui, sa <g-mot def="La région où la gravité de cet astre l’emporte sur celle des autres. 924 000 km pour la Terre, 66 000 km pour la Lune.">sphère d’influence</g-mot>. Le HUD calcule toujours votre orbite autour de l’astre qui commande. Quand vous entrez dans la sphère de la Lune, les chiffres AP et PE changent d’un coup : c’est normal, ils parlent maintenant de la Lune.</p>
+<p>Un voyage se compose de trois temps : une poussée pour quitter le premier astre, une longue chute, une poussée pour être capturé par le second. Sans cette dernière, vous passez à côté et repartez.</p>
+</section>
+
+<section id="piloter" court="Piloter">
+<h2>Piloter à la main</h2>
+<p class="chapo">Le Ranger se pilote de quatre façons, selon ce qui l’entoure. Dans le vide, le manche commande une rotation et rien d’autre. Dans l’air, il peut voler comme une fusée, comme un avion, ou confier sa trajectoire à un ordinateur.</p>
+
+<h3 id="vide">Dans le vide : tourner, puis pousser</h3>
+<p>Trois gestes suffisent, toujours dans cet ordre :</p>
+<ol>
+<li><b>Pointer.</b> Mettez le nez dans la direction voulue, à la main ou avec un maintien.</li>
+<li><b>Attendre l’arrêt.</b> Une rotation qui dure disperse la poussée.</li>
+<li><b>Pousser.</b> Montez les gaz, surveillez un seul chiffre (AP ou PE), coupez.</li>
+</ol>
+<p>Rien ne freine et rien ne siffle : seuls les chiffres disent votre vitesse. Le nez n’indique pas non plus la route ; le marqueur prograde, si.</p>
+<g-note type="attention" titre="Coupez un peu avant"><p>Le moteur met environ une demi-seconde à s’éteindre. À pleine poussée, il ajoute encore 8 m/s, soit 25 à 30 km d’apoapside en orbite basse. Pour viser 600 km, coupez vers 570.</p></g-note>
+
+<h4>Le SAS</h4>
+<p>Le <b>SAS</b> (<k do="sas">KeyT</k>) arrête les rotations dès que vous lâchez le manche et garde le nez en place. Coupez-le une fois pour voir : une impulsion de roulis, et le Ranger tourne sans fin. Il tourne jusqu’à 43° par seconde. Pour les derniers mètres d’un amarrage, <k do="precision">CapsLock</k> divise tout par quatre.</p>
+
+<h4>L’alignement en roulis</h4>
+<p>Avec <k do="roll">KeyR</k>, les ailes restent dans le plan de l’orbite pendant qu’un maintien tient le nez. L’horizon ne bascule plus, les vidéos sont plus belles, et vous gardez vos repères.</p>
+
+<h3 id="assistance">Les quatre niveaux d’assistance</h3>
+<table>
+<thead><tr><th>Niveau</th><th>Manche lâché</th><th>Près d’un vaisseau, propulseurs lâchés</th><th>Protections</th></tr></thead>
+<tbody>
+<tr><td><b>Manuel</b></td><td>La rotation continue.</td><td>Vous dérivez.</td><td>Alerte seulement</td></tr>
+<tr><td><b>Réaliste</b></td><td>Le SAS l’arrête, si vous l’avez mis.</td><td>Vous dérivez.</td><td>Selon le réglage, actives au départ</td></tr>
+<tr><td><b>Assisté</b></td><td>Elle s’arrête toujours.</td><td>À moins de 1 km, la dérive s’annule seule.</td><td>Toujours actives</td></tr>
+<tr><td><b>Débutant</b></td><td>Elle s’arrête, rotations deux fois plus lentes.</td><td>La même chose dès 2 km.</td><td>Toujours actives ; aucune panne</td></tr>
+</tbody>
+</table>
+<p>Changez de niveau en vol par la roue, <b>Vaisseau</b> puis <b>Assistance</b>. Commencez en Assisté, passez en Réaliste quand l’amarrage à la main vous amuse. Le Manuel sert à comprendre, pas à voyager.</p>
+
+<h3 id="air">Dans l’air : trois lois de vol</h3>
+<p><k do="flightMode">KeyF</k> les fait tourner. La physique ne change pas : même portance, même traînée, même chaleur. Seule change la façon dont vos commandes sont comprises.</p>
+<table>
+<thead><tr><th></th><th>Fusée</th><th>Avion</th><th>Ordinateur</th></tr></thead>
+<tbody>
+<tr><td><b>Le manche</b></td><td>Fait tourner le vaisseau, comme dans l’espace.</td><td>Demande une vitesse de rotation : 20°/s en tangage, 70°/s en roulis.</td><td>Règle la pente et le cap de la route.</td></tr>
+<tr><td><b>Manche lâché</b></td><td>L’attitude est tenue, pas la route.</td><td>La pente et l’inclinaison sont tenues, le virage coordonné, le décrochage évité.</td><td>La route et la vitesse sont tenues.</td></tr>
+<tr><td><b>Les gaz</b></td><td>Poussent dans l’axe du nez.</td><td>Poussent dans l’axe du nez.</td><td>Règlent une vitesse. Zéro : vol stationnaire.</td></tr>
+<tr><td><b>Le roulis</b></td><td>Roule.</td><td>Incline pour tourner.</td><td>Fait glisser de côté.</td></tr>
+<tr><td><b>Pour</b></td><td>La montée, le vide, un monde sans air</td><td>Le vol, le plané, la piste</td><td>Se promener bas, se poser partout, débuter</td></tr>
+</tbody>
+</table>
+<p>Le Ranger part en mode <b>Avion</b>. Hors de l’air, ce mode se comporte comme la fusée. Il ne prend effet que lorsque l’air est assez dense pour que les gouvernes mordent, et seulement sans maintien ni autopilote. Au-dessus de Mach 4, il tient l’incidence plutôt que la pente, pour garder le bouclier face au flux.</p>
+
+<h4>L’ordinateur de vol en pilotage direct</h4>
+<p>Vous ne tournez plus un vaisseau, vous dirigez une vitesse. L’ordinateur choisit l’attitude et pousse dans toutes les directions. Sous 80 m, il ralentit la descente de lui-même, jusqu’à 0,8 m/s au sol. Il marche au-dessus de tout monde, jusqu’à une centaine de kilomètres.</p>
+<p>Avec <k do="antigrav">S-KeyF</k>, l’<b>antigravité</b> tient le poids et la traînée gratuitement : plus de moteur, plus d’ergols pour rester en l’air. C’est de la science-fiction assumée, très pratique pour visiter un canyon.</p>
+
+<h3 id="avion">Voler en avion</h3>
+<p>Le Ranger est un <g-mot def="Un appareil dont le fuselage entier porte, plutôt que des ailes fines.">fuselage porteur</g-mot> : 91 m² de surface, une aile courte. Il plane mal. Moteur coupé, il avance d’environ six mètres pour un mètre perdu en vol lent, quatre à deux en supersonique. Gardez de la hauteur ou des gaz.</p>
+<ul>
+<li><b>Virer</b> : roulez avec <k do="held:rollLeft">KeyQ</k> <k do="held:rollRight">KeyE</k>, lâchez, tirez un peu. L’inclinaison reste où vous la laissez. Presque à plat, elle revient à zéro.</li>
+<li><b>Monter, descendre</b> : une pression brève, lâchez. La nouvelle pente est tenue. Placez le vecteur vitesse là où vous voulez aller.</li>
+<li><b>Ralentir</b> : coupez les gaz, puis sortez l’aérofrein (<k do="airBrake">S-KeyP</k>).</li>
+<li><b>Vol lent</b> : volets à moitié, puis pleins (<k do="flaps">KeyP</k>). Près de 98 m/s, comptez 16° d’incidence.</li>
+</ul>
+<g-note type="astuce"><p>Sur ses roues, manette à zéro, le Ranger freine tout seul. C’est voulu : à l’atterrissage, coupez les gaz et tenez l’axe. Pour rouler, laissez un filet de gaz.</p></g-note>
+
+<h3 id="stationnaire-main">Tenir en l’air sur le moteur</h3>
+<p>Nez vers le ciel, la poussée porte le poids. Sur la Lune, 8 % des gaz suffisent ; sur Terre, un peu plus de la moitié. <k do="auto:hover">Digit8</k> le fait bien mieux que vous, à plat, en orientant la poussée. À la main, gardez ces deux règles :</p>
+<ul>
+<li>la <b>poussée sur le poids</b> doit rester au-dessus de 1, sinon vous descendez quoi que vous fassiez ;</li>
+<li>la distance d’arrêt croît avec le carré de la vitesse : deux fois plus vite, quatre fois plus loin. Le HUD la calcule : <b>POUSSÉE DANS…</b> puis <b>POUSSÉE IMMÉDIATE</b>.</li>
+</ul>
+
+<h3 id="recuperer">Récupérer</h3>
+<p><k do="jetSystem:recover">S-KeyX</k> rend un vaisseau stable, à tout niveau d’assistance :</p>
+<ul>
+<li>à moins de 3 km d’un sol, il passe en vol stationnaire ;</li>
+<li>ailleurs, il lâche tout, coupe le moteur et arrête la rotation ;</li>
+<li>en orbite, il finit nez prograde ; près d’un autre vaisseau, il annule la dérive et garde son attitude.</li>
+</ul>
+<p>Il renonce au bout de trente secondes. Reprendre le manche l’annule.</p>
+<g-note type="attention"><p>En avion, au-dessus de 3 km, cette touche coupe le moteur. Elle arrête la rotation, elle ne remet pas en palier : reprenez aussitôt le manche et les gaz.</p></g-note>
+</section>
+
+<section id="automatismes" court="Automatismes">
+<h2>Tout ce qui pilote à votre place</h2>
+<p class="chapo">Un <b>maintien</b> tient le nez, vous gardez les gaz. Un <b>autopilote</b> fait la manœuvre entière. Une <b>protection</b> n’agit que si vous allez casser le vaisseau. Dans les trois cas, <k do="stopFlight">Backspace</k> coupe tout.</p>
+
+<h3 id="quel-automatisme">Lequel pour quoi</h3>
+<table>
+<thead><tr><th>Je veux…</th><th>J’utilise</th><th>Il s’arrête quand…</th></tr></thead>
+<tbody>
+<tr><td>Arrêter de tourner</td><td><k do="jetSystem:recover">S-KeyX</k></td><td>le vaisseau est stable</td></tr>
+<tr><td>Pousser droit</td><td>Un maintien, <k>Digit1</k> à <k>Digit7</k></td><td>vous le lâchez</td></tr>
+<tr><td>Rester sur place</td><td><k do="auto:hover">Digit8</k> stationnaire</td><td>vous le coupez, ou au toucher</td></tr>
+<tr><td>Arrondir mon orbite</td><td><k do="auto:circularize">Digit9</k> circulariser</td><td>l’orbite est ronde</td></tr>
+<tr><td>Rejoindre la cible</td><td><k do="auto:approach">Digit0</k> approche</td><td>vous êtes à côté, ou en orbite si c’est un astre</td></tr>
+<tr><td>Tourner autour d’elle</td><td><k do="auto:orbit">S-Digit0</k> orbiter</td><td>vous le coupez</td></tr>
+<tr><td>Rester près d’un vaisseau</td><td><k do="spaceSystem:keep">S-Digit8</k> maintien à poste</td><td>vous le coupez, ou au-delà de 10 km</td></tr>
+<tr><td>M’amarrer</td><td><k do="auto:dock">KeyB</k> amarrage</td><td>le port vous tient</td></tr>
+<tr><td>Quitter un sol</td><td><k do="auto:takeoff">KeyU</k> décollage</td><td>il passe la main à CIRC</td></tr>
+<tr><td>Me poser sans air</td><td><k do="auto:land">F7</k> atterrissage</td><td>vous êtes posé</td></tr>
+<tr><td>Rentrer et me poser sur une piste</td><td><k do="auto:entry">S-KeyG</k> rentrée</td><td>les roues touchent</td></tr>
+<tr><td>Voler un plan</td><td><b>EXÉCUTER</b></td><td>la dernière poussée est faite</td></tr>
+</tbody>
+</table>
+
+<h3 id="maintiens">Les maintiens</h3>
+<p>Neuf directions : les sept des chiffres, plus <b>Dos à la cible</b> et <b>Nœud de manœuvre</b> dans l’anneau et la roue. Le nez y va au plus vite et y reste. Il est aligné à moins de 5°. Un second appui sur la même touche lâche le maintien. En engager un coupe l’autopilote en cours, sauf en mode assisté.</p>
+
+<h3 id="ap-stationnaire">Stationnaire <k do="auto:hover">Digit8</k></h3>
+<p>Près d’un sol, il annule la vitesse et tient un point fixe, vaisseau à plat. Loin d’un sol, il s’arrête par rapport à l’astre qui commande : ce n’est pas une orbite, et le moteur doit porter le poids en permanence. La carte donne l’écart au point et la dérive.</p>
+
+<h3 id="ap-circ">Circulariser <k do="auto:circularize">Digit9</k></h3>
+<p>Il choisit la prochaine extrémité de l’orbite au-dessus de l’air, attend en accélérant le temps, tourne, pousse, puis ajuste à 0,2 m/s près. Il refuse une orbite dont le point haut est dans l’air : relevez-la d’abord. Près de Gargantua, il tient un cercle autour du trou et ne s’arrête pas de lui-même.</p>
+<p>Un cercle parfait n’affiche pas deux hauteurs égales : la Terre est aplatie, et une orbite ronde inclinée passe 21 km plus haut aux pôles qu’à l’équateur. Le HUD écrit alors <b>CIRCULAIRE (MOYENNE)</b> et l’écart.</p>
+
+<h3 id="ap-approche">Approche <k do="auto:approach">Digit0</k> et orbite de la cible <k do="auto:orbit">S-Digit0</k></h3>
+<p>Choisissez d’abord une cible : <k do="target">Tab</k> brève, un clic dans la vue ou sur la carte. L’approche vole vers elle, freine et s’arrête à distance. Vers un astre, elle finit en orbite basse. Elle pousse sans chercher l’économie : gardez-la pour une cible proche, et prenez l’ordinateur de vol pour un voyage.</p>
+<p>L’orbite de la cible tient la hauteur où vous l’engagez. Vers un <a href="#lagrange">point de Lagrange</a>, elle vole une orbite Halo.</p>
+
+<h3 id="ap-poste">Maintien à poste <k do="spaceSystem:keep">S-Digit8</k></h3>
+<p>À moins de 5 km d’une station ou d’un vaisseau, il vous fige par rapport à lui, aux petits propulseurs. Il revient au point à 1 m/s au plus et limite l’accélération du temps à ×10. Amarré, la même touche désamarre, recule de 30 m dans l’axe et tient là. C’est la bonne façon de quitter une station.</p>
+
+<h3 id="ap-decollage">Décollage <k do="auto:takeoff">KeyU</k></h3>
+<p>Sur un monde sans air, il monte droit puis penche. Dans l’air, le Ranger roule d’abord sur sa piste, lève le nez à 110 m/s et grimpe. La montée limite la pression de l’air et la traînée, puis bascule vers l’horizon : c’est le <g-mot def="On penche peu à peu vers l’horizon pour que la gravité courbe elle-même la trajectoire.">virage gravitationnel</g-mot>. Hors de l’air, à 99,5 % de la vitesse voulue, il passe la main à CIRC.</p>
+<p>Sans consigne, il vise juste au-dessus de l’air ou des reliefs : une cinquantaine de kilomètres sur la Lune. Pour choisir, ouvrez l’ordinateur de vol, onglet <b>ORBITE</b>, bloc <b>Mise en orbite</b> : une altitude, une inclinaison, ou <b>Plein est</b>, qui profite de la rotation du sol. Puis <b>LANCER</b>. Ce choix reste d’un vol à l’autre.</p>
+
+<h3 id="ap-atterrissage">Atterrissage <k do="auto:land">F7</k></h3>
+<p>Il attend, freine, vient au-dessus du point à 25 m/s au plus, descend et se pose à 0,8 m/s. Sous cinq kilomètres, vous pouvez déplacer le point sans reprendre la main : c’est le <g-mot def="Landing point designator : le système qui permettait à l’équipage d’Apollo de choisir où se poser.">désignateur</g-mot>.</p>
+<ul>
+<li><k>KeyW</k> <k>KeyS</k> l’avancent et le reculent, <k>KeyA</k> <k>KeyD</k> le décalent.</li>
+<li>Une croix dans un cercle le montre au sol, verte tant qu’il est celui de l’autopilote, ambre une fois déplacé.</li>
+<li>Plus vous êtes haut, plus il glisse vite. Il ne s’éloigne jamais de plus que votre hauteur.</li>
+</ul>
+<p>Il refuse un astre sans sol, et un monde où la poussée ne dépasse pas le poids de 5 %.</p>
+
+<h3 id="ap-assiste">Voler assisté <k do="assist">S-F4</k></h3>
+<p>C’est la meilleure école du jeu. L’autopilote calcule tout, mais <b>vous</b> pilotez : un anneau montre où pointer le nez, un texte donne les gaz. Vert, vous êtes à moins de 3°. Un nouvel appui rend le vol à la machine, là où vous en êtes.</p>
+<table>
+<thead><tr><th>Manœuvre</th><th>Ce que dit le directeur</th></tr></thead>
+<tbody>
+<tr><td>Une poussée</td><td>ALLUMAGE DANS…, Δv RESTANT, COUPEZ LE MOTEUR</td></tr>
+<tr><td>La montée</td><td>PENTE… ROUTE…, VIRAGE GRAVITATIONNEL DANS…, COUPURE DANS…</td></tr>
+<tr><td>La rentrée</td><td>INTERFACE DE RENTRÉE DANS…, INCLINAISON… GAUCHE ou DROITE, INVERSION DANS…</td></tr>
+<tr><td>La finale</td><td>PROFIL et l’écart en degrés, ARRONDI DANS…</td></tr>
+<tr><td>La descente sous moteur</td><td>DESCENTE, la vitesse volée et la vitesse demandée, DÉRIVE</td></tr>
+<tr><td>L’amarrage</td><td>APPROCHE, ÉCART et CÔNE, PORTS, CONTACT DANS…</td></tr>
+</tbody>
+</table>
+<p>Faites chaque manœuvre deux fois : la première en regardant l’autopilote, la seconde en suivant son anneau.</p>
+
+<h3 id="protections">Les protections</h3>
+<p><b>Le sol.</b> Si vous descendez plus vite que le moteur ne peut encore vous arrêter, une alerte ambre annonce la distance d’arrêt. Si vous insistez, le vaisseau passe en stationnaire de lui-même. Le calcul garde 10 % de poussée, deux secondes de réaction et vingt mètres.</p>
+<p><b>La sphère d’exclusion.</b> À moins de 200 m d’une station ou d’un vaisseau, votre vitesse de rapprochement est limitée : 1 m/s au bord, 0,1 m/s à dix mètres. Une fois et demie la limite : alerte. Deux fois : maintien à poste. Une approche lente dans l’axe d’un port ne la déclenche pas.</p>
+<p>Les protections se taisent sous un autopilote, amarré, posé, et quand le Ranger vole sur ses ailes. <b>En avion, rien n’empêche de percuter une montagne.</b></p>
+
+<h3 id="temps-auto">Le temps sous autopilote</h3>
+<p>Pendant une manœuvre, l’autopilote règle l’accélération du temps : vite pendant l’attente, réelle à l’allumage. Vos touches ne font alors rien, et le jeu le dit. Le bouton <b>WARP : HUB</b> de la carte du hub vous rend ce réglage, sans jamais dépasser ce que la manœuvre permet. Dans l’air, rien ne dépasse ×4.</p>
+</section>
+
+<section id="ordinateur" court="Ordinateur et carte">
+<h2>L’ordinateur de vol et la carte</h2>
+<p class="chapo">Le voyage se prépare sur la carte. <k do="map">'m</k> l’ouvre en plein écran : au milieu l’espace, à gauche la tablette et son ordinateur de vol, à droite l’analyse de l’orbite. <k do="missions">KeyO</k> y mène droit à l’onglet MISSION.</p>
+
+<h3 id="carte-3d">La carte en trois dimensions</h3>
+<g-planche src="img/ranger/carte.avif" alt="La carte plein écran, l’onglet MISSION ouvert, un trajet vers la Lune tracé" legende="La carte et l’onglet MISSION, un trajet vers la Lune planifié.">
+<p-t at="20.5,7.7" nom="La tablette">Huit pages : Ordinateur, Vaisseau, Systèmes, Télémétrie, Cartes, Caméra, Ciel, Journal.</p-t>
+<p-t at="20.5,15.8" nom="Les onglets">ORBITE, CIBLE, ATTERRIR, MISSION.</p-t>
+<p-t at="53.8,60" nom="La trajectoire">Cyan : votre chute libre. Orange : la route avec les poussées du plan. Violet : un aperçu pas encore adopté.</p-t>
+<p-t at="91,7.3" nom="L’analyse">L’orbite et la cible en chiffres, le budget de Δv.</p-t>
+<p-t at="45,91" nom="La ligne de temps">Glissez-la : tous les astres et votre vaisseau avancent.</p-t>
+<p-t at="50.2,96.5" nom="La bande du bas">Les autopilotes, sans fermer la carte.</p-t>
+<p-t at="20.5,30" nom="Les destinations">Les planètes, les lunes, les points de Lagrange, les vaisseaux.</p-t>
+<p-t at="62.5,53.5" nom="Le nœud">La poussée choisie : son échéance, son Δv, sa durée.</p-t>
+<p-t at="80.8,66" nom="Le plan">Les poussées dans l’ordre, puis le réglage fin de celle qui est choisie.</p-t>
+</g-planche>
+<table>
+<thead><tr><th>Geste</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td>Glisser</td><td>Tourner autour du centre</td></tr>
+<tr><td>Bouton droit, ou Maj et glisser</td><td>Déplacer la vue</td></tr>
+<tr><td>Molette</td><td>Zoomer vers le pointeur, d’une orbite basse à tout le Système solaire</td></tr>
+<tr><td>Cliquer un astre ou un vaisseau</td><td>Le prendre pour cible</td></tr>
+<tr><td>Double-cliquer un astre</td><td>Le mettre au centre ; dans le vide : cadrage automatique</td></tr>
+<tr><td>Cliquer sur la trajectoire</td><td>Y poser un nœud de manœuvre</td></tr>
+</tbody>
+</table>
+<p>La barre du haut change le plan de référence (le système, l’équateur, votre orbite, celle de la cible), l’angle de vue et l’échelle. L’échelle multiple montre sur une même image une orbite basse et la Lune. La légende explique chaque trait.</p>
+<p>La carte garde aussi, en petit, le coin de l’écran en vol, avec deux autres onglets : le <b>Globe</b> et le <b>Planisphère</b>, où se lit votre trace au sol.</p>
+
+<h3 id="planifier">Planifier, vérifier, exécuter</h3>
+<p>Toutes les opérations suivent le même chemin :</p>
+<g-etapes>
+<li><h4>Régler</h4><p>Une destination, une hauteur, une inclinaison, selon l’onglet.</p></li>
+<li><h4>PLANIFIER</h4><p>L’ordinateur calcule. Un long voyage prend quelques secondes.</p><voir>La trajectoire violette, et une carte : chaque poussée, son échéance, son Δv, l’orbite obtenue.</voir></li>
+<li><h4>Vérifier</h4><p>Regardez deux choses : la marge de Δv, et le point le plus bas de la route. S’il est dans l’air ou sous le sol, ne partez pas.</p></li>
+<li><h4>EXÉCUTER</h4><p>Le plan est adopté et volé : attente, orientation, poussées, puis l’arrivée. <b>AU PLAN</b> l’adopte sans le voler. <b>ABANDONNER</b> l’efface.</p></li>
+</g-etapes>
+
+<h3 id="onglet-orbite">L’onglet ORBITE</h3>
+<g-rang>
+<g-zoom src="img/ranger/ordinateur-orbite.avif" at="0.6,10.5,18.8,50" alt="L’onglet ORBITE de l’ordinateur de vol">L’onglet ORBITE : une opération par bloc, chacune avec son bouton.</g-zoom>
+<g-zoom src="img/ranger/ordinateur-atterrir.avif" at="0.6,10.5,18.8,50" alt="L’onglet ATTERRIR : la liste des sites et leurs prochains passages">L’onglet ATTERRIR. En vert, un passage à portée. Un site qui n’en a pas passe à l’ambre.</g-zoom>
+</g-rang>
+<table>
+<thead><tr><th>Opération</th><th>Vous réglez</th><th>Elle fait</th></tr></thead>
+<tbody>
+<tr><td>Mise en orbite</td><td>Altitude, inclinaison ou plein est</td><td>Le décollage automatique vers cette orbite</td></tr>
+<tr><td>Circulariser</td><td>AT AP, AT PE ou NOW</td><td>Un cercle à cette hauteur ; NOW : tout de suite, là où vous êtes</td></tr>
+<tr><td>Apoapside</td><td>Une hauteur</td><td>Une poussée au point bas</td></tr>
+<tr><td>Périapside</td><td>Une hauteur</td><td>Une poussée au point haut ; dans l’air, c’est une rentrée</td></tr>
+<tr><td>Transfert de Hohmann</td><td>Une hauteur</td><td>Deux poussées vers un cercle</td></tr>
+<tr><td>Inclinaison</td><td>Un angle</td><td>Le plan tourné au nœud le moins cher</td></tr>
+<tr><td>Orbite résonante</td><td>Un rapport de périodes</td><td>Vous ramène au même endroit tous les quelques tours</td></tr>
+</tbody>
+</table>
+
+<h3 id="onglet-cible">L’onglet CIBLE</h3>
+<p>Il sert quand la cible tourne autour du même astre que vous : l’ISS, l’Endurance, une lune.</p>
+<table>
+<thead><tr><th>Opération</th><th>À quoi elle sert</th></tr></thead>
+<tbody>
+<tr><td>Approcher la cible</td><td>L’autopilote d’approche.</td></tr>
+<tr><td>Aligner les plans</td><td>À faire en premier si l’inclinaison relative n’est pas presque nulle.</td></tr>
+<tr><td>Rendez-vous</td><td>Compare des milliers de départs et de durées, garde le moins cher. Le tableau de couleurs qui s’affiche s’appelle un <g-mot def="Une carte du coût en Δv selon la date de départ et la durée du vol. Les zones bon marché ont la forme d’une côtelette.">porkchop</g-mot> : cliquez une case pour la choisir.</td></tr>
+<tr><td>Interception</td><td>Passe près de la cible sans s’y arrêter.</td></tr>
+<tr><td>Égaliser les vitesses</td><td>S’arrête par rapport à elle au plus près.</td></tr>
+<tr><td>Affiner l’approche</td><td>Une petite poussée qui rapproche le passage.</td></tr>
+</tbody>
+</table>
+
+<h3 id="onglet-atterrir">L’onglet ATTERRIR</h3>
+<p>Votre orbite reste fixe pendant que la Terre tourne dessous. Un site ne passe donc à portée que de temps en temps. L’onglet liste chaque site, son prochain passage et l’écart. <b>Aligner l’orbite sur le site</b> dépense un peu de Δv pour en créer un dans la journée. <b>Désorbitation, rentrée et atterrissage</b> lance <k do="auto:entry">S-KeyG</k> vers le site choisi.</p>
+<p>Sur Terre : Kennedy, Edwards, Kourou, Baïkonour, Le Bourget, Tanegashima, Woomera et d’autres. Sur Mars : Jezero, Gale, Utopia Planitia. Titan, Miller, Mann et Edmunds ont aussi les leurs.</p>
+
+<h3 id="onglet-mission">L’onglet MISSION</h3>
+<p>Il mène d’un astre à un autre. Choisissez la destination dans la liste, puis l’arrivée :</p>
+<ul>
+<li><b>ORBITE</b> : une poussée de capture à la hauteur demandée ;</li>
+<li><b>SURVOL</b> : vous passez à cette distance et repartez, avec la vitesse que l’astre vous donne ;</li>
+<li><b>RETOUR LIBRE</b> : vous contournez l’astre et sa gravité vous ramène, sans autre poussée. C’est la route d’Artemis II.</li>
+</ul>
+<p>Vers la station ou un vaisseau, il prévoit un rendez-vous à 200 m d’un port libre, puis lance l’amarrage. Vers le trou de ver, il vise le centre de la bouche.</p>
+
+<h3 id="lagrange">Les points de Lagrange</h3>
+<p>En cinq endroits autour de deux astres, les gravités s’équilibrent : un vaisseau y accompagne les deux sans presque pousser. Ce sont les <b>points de Lagrange</b>, L1 à L5. Le télescope James-Webb tourne autour du point L2 du Soleil et de la Terre. L’onglet MISSION les propose, avec trois arrivées :</p>
+<ul>
+<li><b>HALO (JWST)</b> : une grande boucle autour du point, comme celle du télescope. Vous en réglez l’ampleur ;</li>
+<li><b>LIBRATION</b> : le point lui-même, puis le maintien à poste ;</li>
+<li><b>SURVOL</b> : un passage.</li>
+</ul>
+<p>Comptez 29 jours et 3,7 km/s depuis l’orbite basse pour L2, quatre jours pour ceux de la Terre et de la Lune. À l’arrivée, l’autopilote tient la boucle. L1, L2 et L3 sont instables : sans lui, vous vous en éloignez peu à peu.</p>
+
+<h3 id="noeuds">Les nœuds de manœuvre</h3>
+<p>Un <b>nœud</b> est une poussée prévue : une heure, et trois valeurs de Δv, prograde, normale et radiale. Cliquez la trajectoire sur la carte pour en poser un. Tirez ses poignées : la route se redessine. Glissez-le le long de l’orbite pour changer l’heure. La touche Suppr ou un clic droit l’enlève.</p>
+<p>Sa carte permet de régler chaque valeur au chiffre près, de le retarder d’une orbite et de l’exécuter. L’autopilote allume le moteur une demi-durée avant l’heure du nœud : une poussée longue est ainsi centrée sur lui.</p>
+
+<h3 id="plan-mission">Le plan de mission <k do="route">S-KeyO</k></h3>
+<g-zoom src="img/ranger/plan-mission.avif" at="29.3,35.4,41.5,29.3" alt="Le plan de mission : la chronologie des poussées et le budget de Δv">Un aller vers la Lune : 4 183 m/s en tout, le départ dans onze jours, la capture dans quatorze.</g-zoom>
+<p>La même route, en liste : chaque poussée avec son rôle et sa durée, chaque changement de sphère d’influence, un impact s’il y en a un, et ce que fera l’autopilote à la fin. Dessous, le Δv prévu, celui des réservoirs et la marge, rouge si elle manque. <b>Exécuter</b> et <b>Effacer</b> sont là aussi.</p>
+<g-note type="attention"><p>Changer la date après avoir planifié annule le plan : les astres ne sont plus où l’ordinateur les attendait.</p></g-note>
+</section>
+
+<section id="procedures" court="Procédures">
+<h2>Les procédures, dans l’ordre d’un voyage</h2>
+<p class="chapo">Ces listes suivent un vol complet : quitter la Terre, tourner, partir, se poser, repartir. Cochez les lignes à mesure. L’amarrage, la rentrée et Gargantua ont chacun leur chapitre, plus loin.</p>
+
+<h3 id="decoller-terre">Décoller de la Terre</h3>
+<g-liste id="avant-lancement" titre="Avant le lancement" quand="Sur la piste, freins tenus">
+<l r="AU VERT">Ergols<pq>Sur le HUD, ou page Systèmes de la tablette. Un placement fait le plein.</pq></l>
+<l r="MARCHE">SAS <k do="sas">KeyT</k></l>
+<l r="ZÉRO">Manette des gaz <k do="throttleCut">KeyX</k><pq>Une manette oubliée fait rouler le vaisseau dès que vous lâchez la pause.</pq></l>
+<l r="RÉGLÉ">Objectif : altitude et inclinaison<pq>Ordinateur de vol, onglet ORBITE, Mise en orbite. Sans réglage, l’orbite sera juste au-dessus de l’air.</pq></l>
+<l r="TEMPS RÉEL">Accélération du temps <k do="realTime">Slash</k></l>
+</g-liste>
+<g-etapes>
+<li><h4>Lancer</h4><p><k do="auto:takeoff">KeyU</k>, ou <b>LANCER</b> dans l’ordinateur de vol.</p><voir>Le Ranger roule et prend de la vitesse.</voir></li>
+<li><h4>Rotation</h4><p>À 110 m/s, le nez se lève à 12°. Le train rentre à quinze mètres.</p></li>
+<li><h4>Traverser l’air</h4><p>La montée garde la traînée et la pression dans des limites. Ne touchez pas aux gaz.</p><voir>Sur le graphique de la montée, votre point suit la courbe.</voir></li>
+<li><h4>Pencher</h4><p>Plus l’air est mince, plus le nez descend vers l’horizon : c’est la vitesse de côté qui fait l’orbite, pas la hauteur.</p></li>
+<li><h4>Coupure et arrondi</h4><p>Le moteur s’éteint quand l’apoapside est à la bonne hauteur. CIRC prend la suite et pousse là-haut.</p><voir>AP et PE à quelques kilomètres l’un de l’autre, tous deux au-dessus de l’air.</voir></li>
+</g-etapes>
+<p>Un compte rendu note la montée sur 20 : quelle part de votre Δv est restée dans l’orbite, quelle part l’air et la pesanteur ont prise. À 85 % d’efficacité, c’est 20.</p>
+<g-note type="astuce" titre="À la main"><p>Engagez le décollage, puis <k do="assist">S-F4</k> : suivez l’anneau. Sans lui, gardez une seule idée : penchez peu à peu vers l’horizon à mesure que l’air s’amincit, et surveillez AP. Coupez quand il atteint la hauteur voulue, puis arrondissez là-haut.</p></g-note>
+
+<h3 id="liste-orbite">En orbite</h3>
+<g-liste id="mise-en-orbite" titre="Mise en orbite" quand="Moteur coupé, au-dessus de l’air">
+<l r="COUPÉ">Moteur, à l’apoapside visée</l>
+<l r="FAIT">Circularisation <k do="auto:circularize">Digit9</k></l>
+<l r="AU-DESSUS DE L’AIR">Périapside<pq>Pour la Terre, au moins 150 km. Plus bas, l’air vous freine à chaque tour.</pq></l>
+<l r="STABLE">Batterie<pq>Page ECS. Les générateurs couvrent la consommation normale.</pq></l>
+</g-liste>
+
+<h3 id="aller-lune">Aller vers la Lune</h3>
+<g-etapes>
+<li><h4>Partir d’une orbite propre</h4><p>Un cercle entre 300 et 500 km, l’assistance de votre choix, le temps réel.</p></li>
+<li><h4>Planifier</h4><p><k do="missions">KeyO</k>, onglet <b>MISSION</b>, destination la Lune, arrivée <b>ORBITE</b> à 100 km, <b>PLANIFIER</b>.</p><voir>Deux poussées principales : environ 3,1 km/s pour partir, 0,8 à 1 km/s pour être capturé. L’ordinateur attend que la Lune coupe le plan de votre orbite : le départ peut tomber dans dix jours.</voir></li>
+<li><h4>Exécuter</h4><p>L’attente se passe en accéléré. La poussée de départ dure un peu plus de deux minutes et demie.</p><voir>L’orbite s’étire jusqu’à croiser celle de la Lune.</voir></li>
+<li><h4>La croisière</h4><p>Plusieurs jours, qui passent en quelques minutes pour vous. Une petite correction à mi-route, si elle est utile.</p><voir>Le HUD change d’astre : les hauteurs sont maintenant données au-dessus de la Lune.</voir></li>
+<li><h4>La capture</h4><p>Quarante à cinquante secondes de poussée rétrograde au plus près. Si elle est manquée, vous passez derrière la Lune et repartez : replanifiez aussitôt.</p></li>
+</g-etapes>
+<p>Pour Mars, la marche à suivre est la même. L’ordinateur attend la bonne position des planètes. Laissez-le choisir la date, et comptez en mois.</p>
+
+<h3 id="poser-lune">Se poser sur la Lune</h3>
+<g-liste id="atterrissage-propulse" titre="Atterrissage propulsé" quand="En orbite basse, avant la descente">
+<l r="CHOISI">Site, dans l’onglet ATTERRIR<pq>Sans choix, l’autopilote se pose sous votre route.</pq></l>
+<l r="AU VERT">Ergols</l>
+<l r="SORTI">Train <k do="gear">KeyG</k><pq>Huit secondes. Sous autopilote, il descend seul sous 600 m.</pq></l>
+<l r="VU">Point d’atterrissage<pq>La croix au sol. Déplacez-la si elle tombe dans une pente ou sur un rocher.</pq></l>
+<l r="MOINS DE 1 M/S">Dérive, sous 30 m</l>
+<l r="COUPÉ">Moteur, au contact</l>
+</g-liste>
+<g-schema alt="Le profil d’une descente lunaire : orbite, poussée de désorbitation, freinage, verticale" legende="La descente sous moteur. L’essentiel du travail est horizontal : il faut d’abord perdre 1,6 km/s de côté.">
+<svg viewBox="0 0 930 360">
+<path d="M0 320Q225 306 450 318T930 313V360H0z" fill="var(--panneau)"/><path class="tr" d="M0 320Q225 306 450 318T930 313" stroke-width="2"/>
+<path class="tr" d="M30 62C140 52 210 58 280 76" stroke-width="3" stroke-dasharray="9 7"/>
+<path class="tv" d="M280 76C460 122 600 176 690 238" stroke-width="4"/>
+<path d="M690 238C716 256 724 268 724 312" stroke="var(--c-auto)" stroke-width="4" fill="none"/>
+<circle cx="130" cy="54" r="6" fill="var(--vif)"/><circle cx="280" cy="76" r="6" fill="var(--vif)"/><circle cx="690" cy="238" r="6" fill="var(--vif)"/><circle cx="724" cy="312" r="6" fill="var(--c-auto)"/>
+<text class="v" x="120" y="36" font-size="17">1 · désorbiter</text><text class="g" x="60" y="90" font-size="15">le point bas près du site</text>
+<text class="v" x="300" y="66" font-size="17">2 · freiner</text><text class="g" x="420" y="100" font-size="15">nez en arrière, plein gaz</text>
+<text class="v" x="700" y="222" font-size="17">3 · la porte, à 40 m</text><text class="g" x="740" y="248" font-size="15">au plus 25 m/s de côté</text>
+<text x="742" y="290" font-size="17">4 · verticale</text><text class="g" x="742" y="344" font-size="15">toucher à 0,8 m/s</text>
+</svg>
+</g-schema>
+<p>À la main, volez-la d’abord assistée : <k do="auto:land">F7</k>, puis <k do="assist">S-F4</k>. Trois règles :</p>
+<ul>
+<li>arrêtez d’abord le mouvement de côté, la descente ensuite ;</li>
+<li>à toute hauteur, gardez une vitesse de chute que le moteur peut encore annuler ;</li>
+<li>sous trente mètres, ne corrigez plus que de petites dérives. Un toucher de travers renverse le vaisseau au-delà d’une soixantaine de degrés.</li>
+</ul>
+<g-fig src="img/ranger/hud-lune.avif" alt="Le HUD pendant la descente vers la Lune, la carte d’atterrissage ouverte">La descente automatique. La carte écrit la phase, la chute et le point visé.</g-fig>
+<g-rang>
+<g-zoom src="img/ranger/hud-lune.avif" at="57.3,71.8,15.8,25.8" alt="La carte d’atterrissage, agrandie">La carte : 1,3 km de hauteur, 95 m/s de chute, rien de côté. Le point vert suit la bande.</g-zoom>
+<g-zoom src="img/ranger/hud-lune.avif" at="70,44,13,18" alt="Le cadran de dérive, agrandi">Le cadran de dérive, à zéro. Le freinage commence dans onze secondes.</g-zoom>
+</g-rang>
+
+<h3 id="sortir">Sortir, marcher, revenir</h3>
+<p>Posé et arrêté, <k do="leaveShip">S-KeyK</k> vous met à pied près de l’accès. Le vaisseau reste là, sur son train. Pour remonter, approchez à moins de trois mètres et appuyez de nouveau. Amarré, la même touche vous fait passer dans l’autre vaisseau.</p>
+<g-fig src="img/ranger/a-pied.avif" alt="Un astronaute à pied près du Ranger sur la Lune">À pied sur la Lune. Le Ranger vous attend.</g-fig>
+
+<h3 id="repartir">Repartir</h3>
+<g-liste id="depart-lune" titre="Décollage d’un monde sans air" quand="Posé, à bord">
+<l r="À BORD">Pilote <k do="leaveShip">S-KeyK</k></l>
+<l r="100 KM">Objectif, onglet ORBITE</l>
+<l r="PLEIN EST">Inclinaison<pq>La rotation du sol donne un peu de vitesse gratuite.</pq></l>
+<l r="ENGAGÉ">Décollage <k do="auto:takeoff">KeyU</k></l>
+<l r="VÉRIFIÉS">AP et PE, une fois CIRC éteint</l>
+</g-liste>
+<p>Il monte droit, bascule, coupe, puis arrondit. Depuis la Lune, l’orbite de 100 km demande environ 2 040 m/s. Pour rentrer sur Terre, l’onglet MISSION vous y ramène ; visez une orbite, puis rentrez comme au chapitre <a href="#rentree-chapitre">sur la rentrée</a>.</p>
+</section>
+
+<section id="amarrage" court="S’amarrer">
+<h2>Rendez-vous et amarrage</h2>
+<p class="chapo">S’amarrer, c’est poser un vaisseau sur un autre à quelques centimètres par seconde, pendant que tous deux filent à 7,7 km/s. L’autopilote le fait très bien. À la main, c’est l’exercice le plus satisfaisant du jeu.</p>
+
+<g-planche src="img/ranger/amarrage.avif" alt="Le Ranger approche du port de l’ISS, la carte d’amarrage ouverte" legende="La dernière centaine de mètres, vers l’ISS.">
+<p-t at="45.3,43" nom="Le port visé">Un cercle, vert quand les deux axes sont à moins d’un degré.</p-t>
+<p-t at="50,55.5" nom="Votre axe">La croix. Amenez-la dans le cercle.</p-t>
+<p-t at="56.5,72.5" nom="La carte AMARRAGE">La phase, la distance, le rapprochement, l’écart et l’angle.</p-t>
+<p-t at="56.5,91" nom="Le graphique">Le rapprochement contre la distance. Restez dans la bande verte.</p-t>
+<p-t at="79.5,52" nom="Le cadran d’écart">Votre place par rapport à l’axe du port. Le point au centre : vous y êtes.</p-t>
+</g-planche>
+<g-rang>
+<g-zoom src="img/ranger/amarrage.avif" at="57.3,70.4,15.8,26.8" alt="La carte d’amarrage, agrandie">20,6 m du port, 2 cm d’écart, 3 cm/s : l’arrêt du point d’attente à 20 m.</g-zoom>
+<g-zoom src="img/ranger/amarrage.avif" at="69,42.5,13,19" alt="Le cadran d’écart, agrandi">Les mêmes chiffres près du cadran : distance, rapprochement, écart, angle.</g-zoom>
+</g-rang>
+
+<h3 id="ap-amarrer">Avec l’autopilote <k do="auto:dock">KeyB</k></h3>
+<p>Prenez la station pour cible, puis appuyez une fois. À plus de trois kilomètres, le jeu planifie tout le rendez-vous : alignement, transfert, corrections, arrivée. Il refuse si le trajet coûterait plus de 10 km/s ; changez alors de date ou d’orbite. Plus près, il va droit au port libre.</p>
+<g-schema alt="Le couloir d’amarrage avec ses points d’attente à 220, 20 et 10 mètres" legende="Le couloir. Trois arrêts permettent de vérifier avant de s’engager.">
+<svg viewBox="0 0 900 300">
+<path d="M770 100L60 30V260L770 190z" fill="var(--c-auto)" opacity=".13"/><path class="tr" d="M770 100L60 30M770 190L60 260" stroke-width="2" stroke-dasharray="7 7"/>
+<path class="tv" d="M80 145H770" stroke-width="3"/>
+<rect x="770" y="84" width="26" height="122" rx="4" fill="var(--panneau)"/><rect class="tr" x="770" y="84" width="26" height="122" rx="4" stroke-width="2"/><text x="808" y="151" font-size="18">Port</text>
+<circle cx="150" cy="145" r="9" fill="var(--vif)"/><circle cx="600" cy="145" r="9" fill="var(--vif)"/><circle cx="690" cy="145" r="9" fill="var(--c-auto)"/>
+<text class="v" x="150" y="122" text-anchor="middle" font-size="18">220 m</text><text class="g" x="150" y="178" text-anchor="middle" font-size="15">attente 30 s</text>
+<text class="v" x="600" y="122" text-anchor="middle" font-size="18">20 m</text><text class="g" x="600" y="172" text-anchor="middle" font-size="15">attente 20 s</text>
+<text x="690" y="126" text-anchor="middle" font-size="18">10 m</text><path class="tr" d="M690 158v56" stroke-width="1.5"/><text class="g" x="694" y="232" text-anchor="middle" font-size="15">aligné, ou il attend</text>
+<text class="g" x="370" y="178" text-anchor="middle" font-size="15">dans l’axe, de plus en plus lentement</text>
+</svg>
+</g-schema>
+<p>À dix mètres, il n’avance que si l’écart est sous dix centimètres et l’angle sous 2°. La dernière approche se fait à une dizaine de centimètres par seconde.</p>
+
+<h3 id="amarrer-main">À la main</h3>
+<p>Entraînez-vous avec la leçon « L’amarrage à la main » : elle vous place à soixante mètres de l’ISS.</p>
+<g-etapes>
+<li><h4>Prendre la bonne vue</h4><p><k do="mount">KeyV</k> jusqu’à <b>Caméra d’amarrage, sas arrière</b>. Le Ranger recule vers le port : dans les autres vues, tout paraît inversé.</p></li>
+<li><h4>Adoucir</h4><p><k do="precision">CapsLock</k> pour les commandes fines, SAS en marche.</p></li>
+<li><h4>S’arrêter</h4><p>Commencez par annuler toute vitesse par rapport à la station. <k do="spaceSystem:keep">S-Digit8</k> le fait et vous laisse respirer.</p></li>
+<li><h4>Aligner les axes</h4><p>En rotation, amenez la croix dans le cercle. Puis ajustez le roulis.</p><voir>Le cercle passe au vert, sous un degré.</voir></li>
+<li><h4>Passer en translation</h4><p><k do="spaceSystem:rcsMode">S-Digit9</k>. Désormais, vous glissez sans tourner.</p></li>
+<li><h4>Annuler l’écart</h4><p>Amenez l’écart latéral vers zéro, par petites impulsions. Chaque impulsion en demande une autre, contraire, pour s’arrêter.</p></li>
+<li><h4>Approcher</h4><p>Reculez avec <k do="held:rcsBack">KeyN</k> : 0,5 m/s au plus dans le couloir, 0,1 m/s dans les dix derniers mètres.</p><voir>La carte écrit la distance et l’arrivée. Puis le contact, et les verrous.</voir></li>
+</g-etapes>
+<table>
+<thead><tr><th>Au contact</th><th>Il faut moins de</th></tr></thead>
+<tbody>
+<tr><td>Écart à l’axe</td><td><span class="val">0,3 m</span></td></tr>
+<tr><td>Angle entre les ports</td><td><span class="val">10°</span></td></tr>
+<tr><td>Vitesse relative</td><td><span class="val">0,5 m/s</span></td></tr>
+<tr><td>Rotation relative</td><td><span class="val">3°/s</span></td></tr>
+</tbody>
+</table>
+<p>Si une seule valeur dépasse, le vaisseau rebondit et le message dit laquelle. Reculez de vingt mètres et recommencez : l’ergol ne manque pas.</p>
+
+<h3 id="amarre-ensuite">Une fois amarré</h3>
+<g-fig src="img/ranger/amarre.avif" alt="Le Ranger amarré à la Station spatiale internationale">Amarré. Le Ranger partage maintenant la route et la rotation de la station.</g-fig>
+<ul>
+<li><b>Le plein</b> : roue <b>Amarrage</b>, <b>Faire le plein</b>, auprès d’un vaisseau ou d’une station qui a des ergols.</li>
+<li><b>Changer de vaisseau</b> : <k do="leaveShip">S-KeyK</k>, vers l’Endurance par exemple.</li>
+<li><b>Repartir</b> : <b>Désamarrer et tenir à 30 m</b>, ou <k do="spaceSystem:keep">S-Digit8</k>. Le désamarrage simple vous éloigne à 5 cm/s.</li>
+</ul>
+<g-note type="attention"><p>Amarré, ne touchez ni aux gaz ni aux petits propulseurs : la moindre poussée désamarre.</p></g-note>
+
+<h3 id="endurance-tourne">L’Endurance qui tourne</h3>
+<p>L’Endurance porte un anneau qui tourne pour donner du poids à son équipage. Son port est au centre, sur l’axe. Il faut donc tourner aussi vite qu’elle avant d’entrer. <k do="auto:dock">KeyB</k> le fait : il se place dans l’axe, prend sa rotation, puis avance. C’est la scène du film. Un défi demande de la réussir contre la montre, et la leçon 12 l’enseigne.</p>
+<p>À la main, alignez-vous d’abord sur l’axe, loin. Roulez ensuite jusqu’à ce que l’Endurance semble immobile et que ce soit le ciel qui tourne. À ce moment, c’est un amarrage ordinaire.</p>
+
+<h3 id="radar-rdv">Le radar et les capteurs de rendez-vous</h3>
+<p>Dans l’espace, le radar du HUD devient un écran de rendez-vous, centré sur vous. Ses anneaux valent 1, 10 et 100 km. L’axe vertical suit la marche de l’orbite, l’axe horizontal sa normale. Il montre les vaisseaux et les stations captés : le radar de rendez-vous porte à plus de cent kilomètres sur une station, le télémètre laser à cinq.</p>
+<p>Dans l’air, le radar de nez cherche les avions : 90 km pour un chasseur, le double pour un avion de ligne, dans un cône de 60° de chaque côté. Il s’éteint au-dessus de 1 500 m/s. Un clic choisit un écho, un second le verrouille.</p>
+</section>
+
+<section id="rentree-chapitre" court="Rentrer et se poser">
+<h2>La rentrée et l’atterrissage en planeur</h2>
+<p class="chapo">Pour revenir d’orbite, il faut perdre 7,7 km/s. Le moteur en retire à peine cent mètres par seconde ; l’air fait le reste. Toute la manœuvre consiste à le laisser freiner ni trop fort, ni trop peu.</p>
+
+<g-fig src="img/ranger/rentree.avif" alt="Le Ranger dans son plasma pendant la rentrée atmosphérique">Ventre en avant, nez à 40° : le bouclier prend la chaleur.</g-fig>
+
+<h3 id="couloir">Le couloir</h3>
+<g-schema alt="Trois trajectoires de rentrée : trop raide, dans le couloir, trop plate" legende="Trop raide : la charge et la chaleur montent. Trop plate : le vaisseau rebondit et retombe plus loin, plus raide.">
+<svg viewBox="0 0 900 360">
+<path d="M0 340Q450 210 900 330V360H0z" fill="var(--panneau)"/><path class="tr" d="M0 340Q450 210 900 330" stroke-width="2"/>
+<path class="tr" d="M0 190Q450 60 900 180" stroke-width="2" stroke-dasharray="6 7"/><text class="g" x="8" y="216" font-size="16">sommet de l’air,</text><text class="g" x="8" y="236" font-size="16">vers 125 km</text>
+<path d="M40 60C210 96 260 150 300 262" stroke="var(--c-systeme)" stroke-width="4" fill="none"/><text x="316" y="246" font-size="17">Trop raide</text>
+<path class="tv" d="M40 60C220 94 360 166 520 200S700 236 760 290" stroke-width="5"/><text class="v" x="720" y="232" font-size="18">Le couloir</text>
+<path class="tr" d="M40 60C230 92 380 176 520 170S740 70 860 50" stroke-width="3"/><text class="g" x="760" y="60" text-anchor="end" font-size="17">Trop plate : rebond</text>
+</svg>
+</g-schema>
+<p>L’autopilote <k do="auto:entry">S-KeyG</k> règle l’entrée dès la poussée de freinage, une demi-orbite à l’avance : il vise un point bas de 45 km. Ensuite, trois réglages :</p>
+<ul>
+<li><b>L’incidence</b> reste à 40°. Le ventre freine fort et haut, là où l’air est mince.</li>
+<li><b>L’inclinaison</b> règle la distance. Ailes à plat, le vaisseau porte et va plus loin. Incliné, il s’enfonce et freine plus.</li>
+<li><b>Les inversions.</b> Incliné, il tourne. De temps en temps, il bascule de l’autre côté pour revenir dans l’axe du site.</li>
+</ul>
+<p>Il limite la charge à 2,4 g. Sur la carte, elle passe à l’ambre à 2,5 g et au rouge à 4 g. La structure casse à 9 g ; le bouclier cède à 1 950 K. Pendant le plasma, le halo cache la vue : pilotez aux chiffres.</p>
+
+<h3 id="rentree-auto">La rentrée automatique, étape par étape</h3>
+<g-liste id="desorbitation" titre="Désorbitation et rentrée" quand="En orbite basse, ergols et batterie vérifiés">
+<l r="CHOISI">Site et piste, onglet ATTERRIR<pq>Il doit être à moins de 600 km de votre route. Sans choix, le jeu prend le meilleur.</pq></l>
+<l r="RENTRÉ">Train</l>
+<l r="ENGAGÉE">Rentrée <k do="auto:entry">S-KeyG</k></l>
+<l r="RÉTROGRADE">Poussée de désorbitation<pq>L’attente se passe en accéléré.</pq></l>
+<l r="40°">Incidence, à l’entrée dans l’air</l>
+<l r="SORTI">Train, avant 500 m</l>
+</g-liste>
+<g-fig src="img/ranger/finale-dehors.avif" alt="Le Ranger en finale vu de l’extérieur, train sorti">La fin de la pente, train sorti.</g-fig>
+
+<h3 id="finale">La finale</h3>
+<g-schema alt="Le profil de la finale : pente raide, ressource, pente douce, arrondi, toucher" legende="Le profil de la finale. La pente raide garde de la vitesse, la pente douce la dépense.">
+<svg viewBox="0 0 900 380">
+<path class="tr" d="M0 320H900" stroke-width="2"/><rect x="610" y="316" width="280" height="10" rx="3" fill="var(--gris)"/><text class="g" x="876" y="350" text-anchor="end" font-size="16">piste</text>
+<path class="tv" d="M40 50L420 256" stroke-width="5"/><path class="tr" d="M420 256L500 300" stroke-width="2" stroke-dasharray="6 6"/>
+<path d="M420 256C456 274 480 280 520 286L650 308" stroke="var(--c-auto)" stroke-width="5" fill="none"/><path d="M650 308Q680 314 716 316" stroke="var(--c-systeme)" stroke-width="5" fill="none"/>
+<text class="v" x="250" y="118" font-size="18">Pente raide : 12,6°, 160 m/s</text><text class="g" x="250" y="142" font-size="15">nez vers un point 3 km avant la piste</text>
+<circle cx="420" cy="256" r="7" fill="var(--vif)"/><text x="436" y="222" font-size="17">Ressource, à 90 m</text>
+<text x="560" y="252" font-size="17">Pente douce : 1,5°, 130 m/s</text>
+<circle cx="650" cy="308" r="6" fill="var(--c-systeme)"/><text class="g" x="662" y="294" font-size="15">arrondi, à 12 m</text>
+<circle cx="716" cy="316" r="6" fill="var(--c-systeme)"/><text x="716" y="350" text-anchor="middle" font-size="15">toucher, 450 m après le seuil</text>
+<path class="tr" d="M500 300v32" stroke-width="2"/><text class="g" x="478" y="350" text-anchor="middle" font-size="15">point visé</text>
+</svg>
+</g-schema>
+<p>Le Ranger arrive sans moteur, comme la navette. S’il est trop haut, sa pente peut aller jusqu’à 19°, et il sort l’aérofrein. À soixante mètres, l’autopilote juge : plus de 45 m à côté de l’axe ou plus de 30 m hors de la pente, et il remet les gaz. Il monte, fait le tour et revient. Deux fois au plus.</p>
+
+<h3 id="finale-main">Poser le Ranger soi-même</h3>
+<p>La leçon « Le plané et la piste » part à 25 km de haut, face à Kennedy. Volez-la d’abord assistée.</p>
+<g-etapes>
+<li><h4>Prendre la main</h4><p><k do="stopFlight">Backspace</k> coupe l’autopilote. Le Ranger est déjà en mode Avion : lâché, il garde sa pente.</p></li>
+<li><h4>S’aligner tôt</h4><p>Rejoignez l’axe prolongé avant les quinze derniers kilomètres. Virez à 30 ou 40° d’inclinaison, pas plus.</p></li>
+<li><h4>Descendre raide</h4><p>Mettez le vecteur vitesse sur le losange, trois kilomètres avant la piste. Vitesse 160 m/s. Trop vite : aérofrein <k do="airBrake">S-KeyP</k>. Trop lent : un peu de gaz.</p></li>
+<li><h4>Sortir le train</h4><p><k do="gear">KeyG</k> avant 500 m. Il lui faut huit secondes.</p></li>
+<li><h4>La ressource</h4><p>Vers cent mètres, tirez doucement jusqu’à voir le seuil sous le vecteur vitesse.</p></li>
+<li><h4>L’arrondi</h4><p>À quatorze mètres, levez un peu le nez. Visez moins de 3 m/s de descente, ailes à plat.</p><voir>Les roues touchent. Le journal écrit la vitesse du toucher.</voir></li>
+<li><h4>Freiner</h4><p>Gaz à zéro : les freins agissent seuls. Tenez l’axe avec <k do="held:yawLeft">KeyA</k> <k do="held:yawRight">KeyD</k>.</p></li>
+</g-etapes>
+<p>Mal parti ? <k do="throttleFull">KeyZ</k> met plein gaz. Contrairement à la navette, vous avez des moteurs : une remise de gaz ne coûte rien. Sous l’autopilote de rentrée, la même touche lui demande de refaire un tour.</p>
+
+<h3 id="rentree-mars">Rentrer ailleurs</h3>
+<p>Mars a cent fois moins d’air que la Terre : le freinage commence plus tard et finit plus bas. Ses sites sont dans l’onglet ATTERRIR, comme ceux de Titan et des mondes de Gargantua. Sur Vénus, la coque résiste à la pression du sol. Sur un monde sans air, il n’y a pas de rentrée : prenez <k do="auto:land">F7</k>.</p>
+</section>
+
+<section id="gargantua" court="Gargantua">
+<h2>Le trou de ver et Gargantua</h2>
+<p class="chapo">De l’autre côté du trou de ver, la gravité de Newton ne suffit plus. Le jeu calcule le mouvement du Ranger avec la relativité générale, autour d’un trou noir de cent millions de soleils qui tourne presque au maximum possible.</p>
+
+<h3 id="traverser">Traverser</h3>
+<g-rang>
+<g-fig src="img/ranger/trou-de-ver.avif" alt="La bouche du trou de ver, une sphère au milieu des étoiles">La bouche : une sphère, pas un trou plat. On y entre de n’importe quel côté.</g-fig>
+<g-fig src="img/ranger/trou-de-ver-pres.avif" alt="La bouche remplit la vue ; Gargantua se voit au centre">Tout près, elle remplit la vue. Dedans, le ciel de l’autre côté, et Gargantua au centre.</g-fig>
+<g-fig src="img/ranger/trou-de-ver-gorge.avif" alt="La sortie de la gorge, face à Gargantua">Dans la gorge : le ciel de Gargantua s’ouvre tout autour.</g-fig>
+</g-rang>
+<g-etapes>
+<li><h4>S’y rendre</h4><p>Au titre, destination <b>Le trou de ver</b>. Depuis la Terre, onglet <b>MISSION</b>, <b>Le trou de ver</b> : il se trouve du côté de Saturne.</p></li>
+<li><h4>Viser le centre</h4><p>Prenez-le pour cible, tenez <k do="hold:target">Digit7</k>, puis poussez. L’ordinateur de vol sait aussi viser le centre pour vous.</p></li>
+<li><h4>Laisser faire dans la gorge</h4><p>Aucun autopilote ne vole à l’intérieur. Gardez votre vitesse et ne tournez pas.</p><voir>Le ciel s’enroule, puis se retourne. Un message annonce le système de Gargantua et le temps redevient réel.</voir></li>
+</g-etapes>
+<p>Le retour se fait de la même façon, dans l’autre sens. La mission « À travers le trou de ver » vole la traversée toute seule : regardez-la une fois.</p>
+
+<h3 id="distances-m">Compter en M</h3>
+<p>Autour de Gargantua, les distances se donnent en <b>M</b>, une longueur propre au trou noir. Ici, 1 M vaut 148 millions de kilomètres, presque la distance de la Terre au Soleil.</p>
+<g-schema alt="Les distances autour de Gargantua, de l’horizon à la bouche du trou de ver" legende="L’échelle est comprimée : plus on va vers la droite, plus les distances réelles sont grandes.">
+<svg viewBox="0 50 900 170">
+<path class="tr" d="M50 140H860" stroke-width="3"/>
+<circle cx="58" cy="140" r="26" fill="var(--encre)" opacity=".85"/>
+<path d="M84 140H152" stroke="var(--c-systeme)" stroke-width="8"/>
+<circle cx="152" cy="140" r="7" fill="var(--c-systeme)"/><text class="g" x="152" y="180" text-anchor="middle" font-size="15">2 M</text><text x="152" y="202" text-anchor="middle" font-size="15">ergosphère</text>
+<text class="g" x="58" y="96" text-anchor="middle" font-size="15">1,06 M</text><text x="58" y="76" text-anchor="middle" font-size="15">horizon</text>
+<circle cx="376" cy="140" r="9" fill="var(--c-vol)"/><text class="g" x="376" y="180" text-anchor="middle" font-size="15">10 M</text><text class="v" x="376" y="112" text-anchor="middle" font-size="17">Miller</text>
+<circle cx="458" cy="140" r="7" fill="var(--c-auto)"/><text class="g" x="458" y="180" text-anchor="middle" font-size="15">18 M</text><text x="466" y="112" text-anchor="middle" font-size="17">Endurance</text>
+<circle cx="568" cy="140" r="9" fill="var(--c-vol)"/><text class="g" x="568" y="180" text-anchor="middle" font-size="15">40 M</text><text class="v" x="568" y="112" text-anchor="middle" font-size="17">Mann</text>
+<circle cx="848" cy="140" r="11" fill="var(--vif)"/><text class="g" x="848" y="180" text-anchor="middle" font-size="15">300 M</text><text x="858" y="112" text-anchor="end" font-size="17">Trou de ver</text>
+</svg>
+</g-schema>
+<table>
+<thead><tr><th>Lieu</th><th>À quoi vous attendre</th></tr></thead>
+<tbody>
+<tr><td><b>La planète de Miller</b></td><td>1,3 g, un océan, de l’air. Des vagues de plus d’un kilomètre passent. Ne restez pas posé.</td></tr>
+<tr><td><b>L’Endurance</b></td><td>Votre base, sur son orbite. Le plein et le rendez-vous du retour.</td></tr>
+<tr><td><b>La planète de Mann</b></td><td>1 g, de la glace, et des nuages gelés, solides : ils flottent autour de deux kilomètres. Contournez-les.</td></tr>
+<tr><td><b>La planète d’Edmunds</b></td><td>1 g, un sol calme, autour d’une autre étoile, très loin du trou noir.</td></tr>
+</tbody>
+</table>
+<g-rang>
+<g-fig src="img/ranger/gargantua.avif" alt="Le Ranger devant Gargantua et son disque de gaz brillant">Gargantua. Le disque passe derrière, mais la lumière courbée le montre au-dessus et au-dessous.</g-fig>
+<g-fig src="img/ranger/miller.avif" alt="Le Ranger au-dessus de l’océan de la planète de Miller">L’océan de Miller.</g-fig>
+</g-rang>
+
+<h3 id="voler-pres">Voler près du trou noir</h3>
+<g-fig src="img/ranger/hud-gargantua.avif" alt="Le HUD près de Gargantua : distances en M, vitesse, horloges">Le HUD près de Gargantua : la distance en M, la vitesse en fraction de celle de la lumière, le rythme de votre horloge.</g-fig>
+<g-rang>
+<g-zoom src="img/ranger/hud-gargantua.avif" at="20,33.8,15.8,10.5" alt="Le bloc Relativité, agrandi">Sur l’orbite de l’Endurance : votre horloge bat à 0,915, vous filez à 0,241 fois la vitesse de la lumière. Plus bas, les rayons à ne pas franchir.</g-zoom>
+<g-zoom src="img/ranger/hud-gargantua.avif" at="0.6,82.8,13.4,16" alt="La courbe du potentiel, agrandie">Le potentiel. Votre point est au fond du creux : l’orbite est liée et ronde.</g-zoom>
+</g-rang>
+<ul>
+<li><b>Il y a une dernière orbite.</b> Plus bas que la <g-mot def="Innermost stable circular orbit : le plus petit cercle où une orbite tient encore.">ISCO</g-mot>, aucune ne tient : un souffle vous fait tomber. Pour ce trou noir, qui tourne très vite, elle est à 1,24 M, tout contre l’horizon, si vous tournez dans son sens. En sens contraire, elle est à 9 M environ.</li>
+<li><b>Il vous entraîne.</b> Sous 2 M, l’espace tourne avec lui : rester immobile devient impossible, quelle que soit la poussée.</li>
+<li><b>L’horizon ne rend rien.</b> Passé 1,06 M, aucune manœuvre ne vous ramène.</li>
+<li><b>Les vitesses changent d’échelle.</b> L’Endurance file à près d’un quart de la vitesse de la lumière. Un transfert se planifie avec l’ordinateur de vol, jamais à l’œil.</li>
+</ul>
+<p>Pour aller d’un monde à l’autre, ouvrez l’onglet <b>MISSION</b> : il liste ceux de Gargantua, avec deux arrivées, <b>EN ORBITE</b> et <b>À CÔTÉ</b>. <k do="auto:approach">Digit0</k> et <k do="auto:orbit">S-Digit0</k> marchent aussi. Autour d’un de ces mondes, CIRC, le décollage et l’atterrissage fonctionnent comme ailleurs.</p>
+
+<h3 id="temps-ralenti">Votre horloge et celle de la Terre</h3>
+<p>Près d’une masse énorme, et à grande vitesse, le temps passe moins vite. Le HUD donne ce rapport, <b>dτ/dt</b> : à 0,85, il s’écoule 51 minutes pour vous pendant qu’une heure passe au loin. La page CLK du cockpit additionne l’écart.</p>
+<table>
+<thead><tr><th>Orbite circulaire à</th><th>Rythme de votre horloge</th><th>Une heure à bord vaut, au loin</th></tr></thead>
+<tbody>
+<tr><td>40 M (Mann)</td><td>0,96</td><td>1 h 02</td></tr>
+<tr><td>18 M (Endurance)</td><td>0,92</td><td>1 h 06</td></tr>
+<tr><td>10 M (Miller)</td><td>0,85</td><td>1 h 11</td></tr>
+<tr><td>6 M</td><td>0,75</td><td>1 h 20</td></tr>
+</tbody>
+</table>
+<g-note type="jeu" titre="Et les sept ans par heure du film ?"><p>Dans le film, une heure sur Miller vaut sept ans sur Terre. Il faut pour cela une planète collée à un trou noir qui tourne à un cheveu du maximum. Le jeu a placé Miller plus loin, à 10 M, pour qu’on puisse s’y rendre et en repartir. Ses horloges sont celles de cette orbite. L’école et les missions citent les sept ans du film : fiez-vous à l’affichage.</p></g-note>
+</section>
+
+<section id="systemes" court="Systèmes et pannes">
+<h2>Systèmes, consommables et pannes</h2>
+<p class="chapo">Le Ranger consomme trois choses : des ergols, de l’électricité et de l’air. Les deux dernières s’oublient facilement, parce qu’elles durent des jours. En temps accéléré, des jours passent vite.</p>
+
+<h3 id="consommables">Ce qui se consomme</h3>
+<g-rang>
+<g-zoom src="img/ranger/systemes.avif" at="0.6,10,18.8,46" alt="La page Systèmes de la tablette du Ranger">La page <b>Systèmes</b> de la tablette : les réserves, la panne en cours, les listes. Le cockpit montre la même chose sur ses pages ECS et CKL.</g-zoom>
+<g-zoom src="img/ranger/systemes.avif" at="31,5.3,38,15" alt="L’alarme générale : un propulseur bloqué ouvert">L’alarme générale. Elle donne déjà les étapes et l’action.</g-zoom>
+</g-rang>
+<table>
+<thead><tr><th>Réserve</th><th>Contenance</th><th>Elle dure</th><th>À zéro</th></tr></thead>
+<tbody>
+<tr><td>Ergols</td><td>38 t</td><td>Bien plus qu’un tour du Système solaire</td><td>Plus de moteur ni de petits propulseurs</td></tr>
+<tr><td>Batterie</td><td>60 kWh</td><td>Sans fin : les générateurs donnent 4 kW, le vaisseau en prend 2,6</td><td>Plus de propulseurs ni de roues, jusqu’à 5 % de recharge</td></tr>
+<tr><td>Oxygène</td><td>40 kg</td><td>Près de 12 jours à quatre</td><td>Une alarme</td></tr>
+<tr><td>Épurateurs de CO₂</td><td>14 jours</td><td>14 jours</td><td>Une alarme</td></tr>
+</tbody>
+</table>
+<p>L’effort des propulseurs ajoute jusqu’à 6 kW : tourner sans cesse vide la batterie. Lâchez le manche, elle remonte.</p>
+<g-note type="jeu"><p>Le jeu ne simule pas l’asphyxie : manquer d’oxygène allume une alarme, sans tuer l’équipage. Il ne simule pas non plus les circuits hydrauliques du Ranger, ni un réservoir distinct pour les petits propulseurs.</p></g-note>
+
+<h3 id="moteurs">Moteurs et réservoirs</h3>
+<ul>
+<li>La poussée suit la manette avec environ une demi-seconde de retard.</li>
+<li>Les petits propulseurs donnent 8 % de la poussée du moteur. Ils boivent dans les mêmes réservoirs.</li>
+<li>Un vaisseau qui se vide devient plus léger, donc plus vif. Le jeu réduit alors les gaz pour rester sous la charge limite.</li>
+<li>Pour refaire le plein : amarré, roue <b>Amarrage</b>, <b>Faire le plein</b> ; ou un nouveau placement. Le réglage <b>Ergols infinis</b> supprime la question.</li>
+</ul>
+
+<h3 id="pannes">Les pannes</h3>
+<p>Elles sont coupées au départ. Activez-les dans <b>Réglages</b>, <b>Jeu</b>, <b>Engins spatiaux</b>. Une panne allume l’alarme principale. Éteignez-la avec <k do="ack">Enter</k>, puis ouvrez sa liste : page <b>CKL</b> d’un écran, ou page <b>Systèmes</b> de la tablette. Cochez chaque étape ; le bouton de réparation ne s’allume qu’à la dernière.</p>
+<table>
+<thead><tr><th>Panne</th><th>Ce que vous voyez</th><th>Les étapes, puis l’action</th><th>Durée</th></tr></thead>
+<tbody>
+<tr><td><b>MOTEUR PRINCIPAL ÉTEINT</b></td><td>Plus aucune poussée</td><td>Gaz à zéro, pression d’alimentation, attendre 30 s, allumeurs armés, puis <b>RALLUMER</b></td><td>30 s ; une fois sur trois, il ne rend que la moitié</td></tr>
+<tr><td><b>PROPULSEUR RCS BLOQUÉ OUVERT</b></td><td>Le vaisseau dérive ou tourne seul</td><td>Identifier le bloc, tenir au SAS, fermer les vannes, puis <b>ISOLER LE BLOC</b></td><td>2 s ; il reste 75 % des propulseurs</td></tr>
+<tr><td><b>DÉRIVE DE LA CENTRALE INERTIELLE</b></td><td>L’attitude tenue glisse lentement</td><td>Comparer aux étoiles, relâcher les maintiens, puis <b>PASSER SUR LA CENTRALE DE SECOURS</b></td><td>5 s</td></tr>
+<tr><td><b>COURT-CIRCUIT DU BUS PRINCIPAL</b></td><td>La consommation triple, la batterie baisse</td><td>Délester, ouvrir le disjoncteur, basculer sur le bus B, puis <b>COUPLAGE DES BUS</b></td><td>3 s</td></tr>
+<tr><td><b>FUITE D’OXYGÈNE CABINE</b></td><td>L’oxygène se vide en six heures</td><td>Scaphandres, trouver la fuite, fermer l’intercommunication, puis <b>FERMER LA VANNE</b></td><td>60 s</td></tr>
+<tr><td><b>ÉPURATEUR DE CO₂ EN PANNE</b></td><td>Son alarme</td><td>Vérifier le CO₂, monter l’adaptateur, relancer le ventilateur, puis <b>MONTER LA CARTOUCHE DE SECOURS</b></td><td>20 s</td></tr>
+</tbody>
+</table>
+
+<h3 id="urgences">Les urgences de pilotage</h3>
+<g-liste id="urgence-sol" titre="Le sol monte trop vite" quand="POUSSÉE IMMÉDIATE, ou TAUX DE CHUTE">
+<l r="VERS LE HAUT">Nez<pq>Le moteur pousse dans l’axe du nez. À l’envers, il vous enfonce.</pq></l>
+<l r="PLEIN">Gaz <k do="throttleFull">KeyZ</k></l>
+<l r="ENGAGÉ">Stationnaire <k do="auto:hover">Digit8</k> ou récupération <k do="jetSystem:recover">S-KeyX</k></l>
+<l r="SORTI">Train, si vous avez huit secondes <k do="gear">KeyG</k></l>
+</g-liste>
+<g-liste id="urgence-moteur" titre="Panne de moteur près de la Lune" quand="Plus de poussée, trajectoire vers le sol">
+<l r="ZÉRO">Gaz <k do="throttleCut">KeyX</k></l>
+<l r="VERS LE HAUT">Petits propulseurs <k do="held:rcsUp">KeyK</k><pq>Ils ne portent pas le poids : ils font gagner quelques secondes.</pq></l>
+<l r="FAITE">Liste de la panne, puis RALLUMER</l>
+<l r="PLEIN">Gaz, nez vers le haut, dès le rallumage</l>
+</g-liste>
+<g-liste id="urgence-air" titre="Départ en vrille ou décrochage dans l’air" quand="DÉCROCHAGE, l’horizon tourne">
+<l r="LÂCHÉ">Manche</l>
+<l r="BAISSÉ">Nez</l>
+<l r="PLEIN">Gaz <k do="throttleFull">KeyZ</k></l>
+<l r="À PLAT">Ailes, puis ressource douce</l>
+</g-liste>
+
+<h3 id="vaisseau-perdu">Quand le vaisseau est perdu</h3>
+<p>Seul, le jeu s’arrête et dit la cause : charge, bouclier, coque, pression, train, choc. Il propose de reprendre avant la rentrée ou quelques secondes plus tôt, de continuer sans dégâts, ou de recommencer la scène. À plusieurs, la partie continue : vous êtes remis sur une piste proche après quelques secondes.</p>
+</section>
+
+<section id="jouer" court="Jouer">
+<h2>Que faire avec le Ranger</h2>
+<p class="chapo">L’école vous apprend les gestes un par un. Les défis les chronomètrent. Les missions les enchaînent. La campagne raconte le film. Tout se trouve dans la roue, <b>École et défis</b>, et sous l’onglet Ranger de l’écran-titre. Vous pouvez commencer de n’importe quel appareil : le jeu vous donne le bon. Un seul exercice tourne à la fois ; en commencer un autre met fin au précédent.</p>
+
+<h3 id="ecole">L’école spatiale</h3>
+<g-zoom src="img/ranger/ecole.avif" at="25.2,0,49.6,64" alt="La fenêtre de l’école : les vingt leçons de l’école spatiale">Les leçons de l’école spatiale. Les quinze premières se volent ici ; les cinq dernières sont pour la navette.</g-zoom>
+<p>Chaque leçon vous place dans la bonne situation. Trois modes :</p>
+<ul>
+<li><b>Guidé : TARS, puis vous</b> : TARS montre un geste et vous laisse le suivant ;</li>
+<li><b>Démonstration</b> : TARS vole tout, vous regardez ;</li>
+<li><b>Essayer seul</b> : c’est à vous, du début à la fin. C’est le mode qui compte.</li>
+</ul>
+<p>Une étape est réussie quand ce qu’elle demande tient un instant. À la fin, une note sur 20.</p>
+<table>
+<thead><tr><th>Leçon</th><th>Ce que vous faites</th><th>La clé</th></tr></thead>
+<tbody>
+<tr><td>1. L’attitude et le RCS</td><td>Arrêter une vrille, tourner de 90°, glisser</td><td><k do="jetSystem:recover">S-KeyX</k>, puis <k do="spaceSystem:rcsMode">S-Digit9</k></td></tr>
+<tr><td>2. Les maintiens et le SAS</td><td>Prograde, rétrograde, normal, relâcher</td><td><k do="hold:prograde">Digit1</k> <k do="hold:retrograde">Digit2</k> <k do="hold:normal">Digit5</k></td></tr>
+<tr><td>3. Monter et descendre</td><td>Porter AP à 600 km, le ramener sous 450</td><td>Coupez vers 570 km</td></tr>
+<tr><td>4. Circulariser, Hohmann</td><td>De 400 à 800 km</td><td>Deux poussées, une demi-orbite d’écart</td></tr>
+<tr><td>5. Le changement de plan</td><td>De 51,6 à 45°</td><td>Au nœud : environ 880 m/s</td></tr>
+<tr><td>6. Le rendez-vous</td><td>De 20 km derrière l’ISS à moins d’un kilomètre</td><td>Ne poussez pas vers elle</td></tr>
+<tr><td>7. L’amarrage à la main</td><td>Les soixante derniers mètres</td><td>Aligner, annuler, approcher à 0,1 m/s</td></tr>
+<tr><td>8. La désorbitation et la rentrée</td><td>PE sous 60 km, puis le plasma</td><td>Rétrograde, puis <k do="auto:entry">S-KeyG</k></td></tr>
+<tr><td>9. Le plané et la piste</td><td>De 25 km de haut à la piste de Kennedy</td><td>Train avant 500 m, arrondi à 14 m</td></tr>
+<tr><td>10. La descente lunaire</td><td>Se vole avec le Lander</td><td>Déplacer le point d’atterrissage</td></tr>
+<tr><td>11. Le décollage et l’ascension</td><td>De la Lune à 100 km</td><td><k do="auto:takeoff">KeyU</k>, ou à la main</td></tr>
+<tr><td>12. L’Endurance qui tourne</td><td>La scène du film</td><td>Tourner avec elle d’abord</td></tr>
+<tr><td>13. L’assistance gravitationnelle</td><td>Un survol de la Lune</td><td>MISSION, la Lune, SURVOL</td></tr>
+<tr><td>14. Voler près de Gargantua</td><td>Regarder deux horloges s’écarter</td><td>dτ/dt sur le HUD</td></tr>
+<tr><td>15. Les urgences</td><td>Deux pannes à traiter</td><td>La liste d’abord, l’action ensuite</td></tr>
+</tbody>
+</table>
+<p>Prenez les leçons 1 à 4 dans l’ordre, puis les 6 et 7. Gardez la 9 pour le jour où l’autopilote de rentrée n’a plus de secret pour vous.</p>
+
+<h3 id="defis">Les défis</h3>
+<table>
+<thead><tr><th>Défi</th><th>Le but</th><th>Or</th><th>Argent</th><th>Bronze</th></tr></thead>
+<tbody>
+<tr><td>L’amarrage contre la montre</td><td>S’amarrer à l’ISS, à soixante mètres</td><td>120 s</td><td>200 s</td><td>320 s</td></tr>
+<tr><td>Le couloir de rentrée</td><td>Rentrer en gardant la charge la plus faible</td><td>3 g</td><td>4 g</td><td>5,5 g</td></tr>
+<tr><td>Le rendez-vous au Δv minimal</td><td>Rejoindre l’ISS, à vingt kilomètres</td><td>25 m/s</td><td>50 m/s</td><td>100 m/s</td></tr>
+<tr><td>L’Endurance en vrille</td><td>S’amarrer malgré sa rotation</td><td>180 s</td><td>300 s</td><td>480 s</td></tr>
+</tbody>
+</table>
+<p>D’autres défis se volent avec le Lander ou la navette.</p>
+
+<h3 id="missions">Les missions</h3>
+<table>
+<thead><tr><th>Mission</th><th>Ce qu’elle demande</th><th>Sa limite</th></tr></thead>
+<tbody>
+<tr><td>Artemis II</td><td>Le tour de la Lune et le retour, sur une route qui revient d’elle-même</td><td>4 000 m/s</td></tr>
+<tr><td>Vers l’ISS</td><td>Le rendez-vous, puis l’amarrage</td><td>150 m/s et deux heures</td></tr>
+<tr><td>Le sauvetage</td><td>S’amarrer à une Endurance qui tourne et tombe en panne ; un de vos propulseurs se bloque en route</td><td>25 minutes</td></tr>
+</tbody>
+</table>
+<p>L’écran-titre en propose d’autres : le <b>décollage lunaire</b>, le plus facile ; l’<b>amarrage à l’ISS</b> ; <b>Ranger : approche de Gargantua</b> ; et <b>Interstellar — le voyage</b>, une heure de vol de la Floride au trou noir. « À travers le trou de ver » se regarde : tout y est automatique.</p>
+
+<h3 id="campagne">La campagne Interstellar</h3>
+<p>Sept chapitres suivent le film. Cinq se volent avec le Ranger : <b>Le décollage</b> (en orbite avec moins de 11 000 m/s), <b>Le trou de ver</b>, <b>La planète de Miller</b> (descendre sous 5 km, remonter au-dessus de 60, en trente minutes), <b>Mann</b> (s’amarrer à l’Endurance qui tourne, en vingt-cinq minutes) et <b>Edmunds</b> (se poser). Les deux autres vous mettent aux commandes de l’Endurance. Un chapitre réussi ouvre le suivant.</p>
+
+<h3 id="creer-mission">Créer une mission</h3>
+<p>Placez le vaisseau comme vous le voulez, puis choisissez <b>Créer une mission d’ici…</b>. Donnez un nom, une consigne et une suite d’objectifs : une hauteur, une orbite, un amarrage, un astre, une durée ou un Δv maximal. <b>Copier son lien</b> l’envoie à un ami, qui part du même point.</p>
+
+<h3 id="notes">Ce qui est noté</h3>
+<p>Même en vol libre, le jeu juge vos phases sur 20 et dit pourquoi : la montée sur son efficacité, la rentrée sur la charge et la chaleur, le toucher sur sa douceur, l’amarrage sur la vitesse et l’écart. Relisez ces comptes rendus : ils disent plus que la note.</p>
+
+<h3 id="a-plusieurs">À plusieurs</h3>
+<ul>
+<li><b>Se rejoindre.</b> Choisissez un autre joueur pour cible, puis <k do="auto:dock">KeyB</k>. Deux vaisseaux de joueurs s’amarrent comme à une station.</li>
+<li><b>Monter chez l’autre.</b> Amarrés, <k do="leaveShip">S-KeyK</k> vous fait passer à son bord. Vous pouvez devenir son copilote, ou lui demander les commandes. Un écran qui écrit « non reçu » attend une donnée que l’autre jeu n’envoie pas : ce n’est pas une panne.</li>
+<li><b>Partager.</b> Un vaisseau amarré peut donner des ergols à l’autre, s’il lui en reste assez.</li>
+<li><b>Le temps.</b> Il est le même pour tous. L’accélération suit le plus lent.</li>
+<li><b>Le sauvetage ensemble.</b> Une mission à deux : l’un tient l’Endurance, l’autre vient s’y amarrer en Ranger. Dans <b>Une visite à la navette</b>, le Ranger est le visiteur.</li>
+</ul>
+
+<h3 id="crew-ranger">Un équipage au sol</h3>
+<p>Avec Crew, un proche devient votre contrôle de mission sur une tablette. Sa console prend le nom <b>VAISSEAU · RANGER</b>. Elle montre l’orbite, la carte du système, la boule, l’amarrage, le Δv, les réserves, la chronologie du plan et les deux horloges. Pendant une descente, il peut toucher la carte du sol pour déplacer votre point d’atterrissage. Quand le Ranger vole dans l’air, la console prend celle d’un avion.</p>
+
+<h3 id="tars-ranger">TARS aux commandes</h3>
+<p>TARS connaît les mêmes autopilotes que vous. Ouvrez-le avec <k do="tars">F6</k>. Des demandes utiles à bord du Ranger :</p>
+<ul>
+<li>« Circularise », « Amarre-nous », « Vise la Lune » ;</li>
+<li>« Tiens rétrograde », « Coupe l’autopilote » ;</li>
+<li>avec une clé : « Planifie un transfert vers la Lune et dis-moi ce qu’il coûte », « Préviens-moi quand l’apoapside atteint 600 km ».</li>
+</ul>
+<p>Demandez-lui <b>pourquoi</b> aussi souvent que <b>fais-le</b>. C’est un bon instructeur.</p>
+</section>
+
+<g-inclure f="autour"/>
+
+<section id="pieges" court="Pièges et questions">
+<h2>Les pièges, et de quoi vous tester</h2>
+<p class="chapo">Presque tous les ennuis viennent d’une commande oubliée ou d’une habitude d’avion. Cherchez le symptôme, le remède est en face.</p>
+
+<table>
+<thead><tr><th>Symptôme</th><th>Cause</th><th>Remède</th></tr></thead>
+<tbody>
+<tr><td>Le vaisseau tourne sans fin</td><td>Le SAS est coupé.</td><td><k do="sas">KeyT</k>, ou <k do="jetSystem:recover">S-KeyX</k></td></tr>
+<tr><td>Le manche ne fait plus tourner</td><td>Les propulseurs sont en translation.</td><td><k do="spaceSystem:rcsMode">S-Digit9</k></td></tr>
+<tr><td>Tout répond mollement</td><td>Les commandes fines sont actives.</td><td><k do="precision">CapsLock</k></td></tr>
+<tr><td>L’orbite change toute seule</td><td>La manette des gaz n’est pas à zéro.</td><td><k do="throttleCut">KeyX</k></td></tr>
+<tr><td>Je pousse vers l’ISS et je m’en éloigne</td><td>Une poussée vers l’avant fait monter, donc ralentir.</td><td><k do="auto:dock">KeyB</k>, ou passez par-dessous.</td></tr>
+<tr><td>Le temps accéléré ne répond pas</td><td>L’autopilote le règle, ou vous êtes dans l’air (×4 au plus).</td><td>Bouton <b>WARP : HUB</b> de la carte, ou patience.</td></tr>
+<tr><td>Un autopilote refuse</td><td>Pas de cible, trop loin, pas de sol, orbite dans l’air.</td><td>Lisez le message : il nomme la raison.</td></tr>
+<tr><td>L’autopilote ne fait rien</td><td>Le jeu est en pause.</td><td><k do="playPause">Space</k></td></tr>
+<tr><td>Désamarré sans le vouloir</td><td>Vous avez touché aux gaz ou aux propulseurs.</td><td>Réengagez <k do="auto:dock">KeyB</k>.</td></tr>
+<tr><td>Rebond sur le port</td><td>Trop vite ou de travers.</td><td>Reculez de vingt mètres, lisez la valeur fautive.</td></tr>
+<tr><td>Cassé pendant la rentrée</td><td>Entrée trop raide, ou nez trop bas.</td><td>Désorbitez moins fort ; 40° d’incidence.</td></tr>
+<tr><td>Trop court pour la piste</td><td>Un planeur n’allonge pas sa route en tirant.</td><td>Des gaz, tout de suite.</td></tr>
+<tr><td>Renversé après le toucher</td><td>Il restait de la vitesse de côté.</td><td>Annulez la dérive avant trente mètres.</td></tr>
+<tr><td>Le plan a disparu</td><td>La date a changé.</td><td>Planifiez de nouveau.</td></tr>
+<tr><td>Le stationnaire vide les réservoirs</td><td>Il porte le poids en permanence.</td><td>Mettez-vous en orbite, ou prenez l’antigravité.</td></tr>
+</tbody>
+</table>
+
+<h3 id="tester">Vérifier vos acquis</h3>
+<p>Répondez avant d’ouvrir. Si trois réponses vous échappent, relisez le chapitre sur l’orbite.</p>
+<g-quiz>
+<q-t q="Vous poussez dans le sens de la marche. Quelle partie de l’orbite monte ?"><p>Le côté opposé. L’endroit où vous êtes reste à la même hauteur.</p></q-t>
+<q-t q="L’ISS est 20 km devant vous, sur la même orbite. Dans quel sens pousser ?"><p>En arrière. Vous descendez un peu, vous tournez plus vite et vous la rattrapez par-dessous.</p></q-t>
+<q-t q="Quelle est la différence entre un maintien et un autopilote ?"><p>Un maintien tient le nez et vous laisse les gaz. Un autopilote fait la manœuvre entière.</p></q-t>
+<q-t q="Le nez ne tourne plus, mais le vaisseau glisse de côté. Pourquoi ?"><p>Les propulseurs sont en translation. <k do="spaceSystem:rcsMode">S-Digit9</k> les remet en rotation.</p></q-t>
+<q-t q="Quelles limites pour qu’un port vous prenne ?"><p>Moins de 0,3 m d’écart, 10° d’angle, 0,5 m/s et 3°/s de rotation relative.</p></q-t>
+<q-t q="Pourquoi le Ranger s’amarre-t-il en marche arrière ?"><p>Son sas est à l’arrière, entre les moteurs. La vue Caméra d’amarrage regarde dans cette direction.</p></q-t>
+<q-t q="Pendant la rentrée, comment l’autopilote raccourcit-il la route ?"><p>Il incline le vaisseau. L’aile porte moins vers le haut, le Ranger s’enfonce et freine plus. L’incidence, elle, reste à 40°.</p></q-t>
+<q-t q="À quelle hauteur sortir le train en finale, et pourquoi si tôt ?"><p>Avant 500 m. Il met huit secondes à descendre, et vous perdez trente-cinq mètres par seconde sur la pente raide.</p></q-t>
+<q-t q="Vous êtes en finale, trop court. Que faites-vous ?"><p>Des gaz. Tirer sur le manche ralentit le vaisseau et le fait tomber plus tôt.</p></q-t>
+<q-t q="Votre PE est à 40 km au-dessus de la Terre. Êtes-vous en orbite ?"><p>Non. Ce point est dans l’air : vous rentrez. Poussez prograde à l’apoapside pour le relever.</p></q-t>
+<q-t q="Quelle touche rend toujours la main, et laquelle rend le vaisseau stable ?"><p><k do="stopFlight">Backspace</k> coupe tout ce qui pilote. <k do="jetSystem:recover">S-KeyX</k> arrête la rotation, ou met en stationnaire près du sol.</p></q-t>
+<q-t q="Au bord de Gargantua, sur l’orbite de Miller, combien vaut une heure à bord ?"><p>Environ 1 h 11 au loin, avec le trou noir du jeu. Le HUD l’affiche sous la forme dτ/dt.</p></q-t>
+</g-quiz>
+</section>
+
+<section id="fiche" class="fiche" court="Fiche de genou">
+<h2>Fiche de genou du Ranger</h2>
+<p><button type="button" class="b-imprimer">Imprimer la fiche</button></p>
+<div class="colonnes">
+<div>
+<h4>Toujours</h4>
+<table><tbody>
+<tr><td><k do="stopFlight">Backspace</k></td><td>Rend la main</td></tr>
+<tr><td><k do="jetSystem:recover">S-KeyX</k></td><td>Stabilise</td></tr>
+<tr><td><k do="throttleCut">KeyX</k> <k do="throttleFull">KeyZ</k></td><td>Gaz coupés, plein gaz</td></tr>
+<tr><td><k do="target">Tab</k></td><td>Brève : cible. Tenue : roue</td></tr>
+<tr><td><k do="map">'m</k> <k do="missions">KeyO</k></td><td>Carte, ordinateur de vol</td></tr>
+<tr><td><k do="realTime">Slash</k></td><td>Temps réel</td></tr>
+</tbody></table>
+</div>
+<div>
+<h4>Pointer</h4>
+<table><tbody>
+<tr><td><k do="hold:prograde">Digit1</k> <k do="hold:retrograde">Digit2</k></td><td>Prograde, rétrograde</td></tr>
+<tr><td><k do="hold:radialOut">Digit3</k> <k do="hold:radialIn">Digit4</k></td><td>Radial extérieur, intérieur</td></tr>
+<tr><td><k do="hold:normal">Digit5</k> <k do="hold:antinormal">Digit6</k></td><td>Normal, anti-normal</td></tr>
+<tr><td><k do="hold:target">Digit7</k></td><td>Cible</td></tr>
+<tr><td><k do="sas">KeyT</k> <k do="precision">CapsLock</k></td><td>SAS, commandes fines</td></tr>
+<tr><td><k do="spaceSystem:rcsMode">S-Digit9</k></td><td>Tourner ou glisser</td></tr>
+</tbody></table>
+</div>
+<div>
+<h4>Autopilotes</h4>
+<table><tbody>
+<tr><td><k do="auto:hover">Digit8</k> <k do="spaceSystem:keep">S-Digit8</k></td><td>Stationnaire, à poste</td></tr>
+<tr><td><k do="auto:circularize">Digit9</k></td><td>Circulariser</td></tr>
+<tr><td><k do="auto:approach">Digit0</k> <k do="auto:orbit">S-Digit0</k></td><td>Approcher, orbiter</td></tr>
+<tr><td><k do="auto:dock">KeyB</k></td><td>Rendez-vous, amarrage</td></tr>
+<tr><td><k do="auto:takeoff">KeyU</k> <k do="auto:land">F7</k></td><td>Décoller, se poser</td></tr>
+<tr><td><k do="auto:entry">S-KeyG</k></td><td>Rentrer, piste</td></tr>
+<tr><td><k do="assist">S-F4</k></td><td>Assisté ou automatique</td></tr>
+</tbody></table>
+</div>
+<div>
+<h4>Dans l’air</h4>
+<table><tbody>
+<tr><td><k do="flightMode">KeyF</k></td><td>Fusée, avion, ordinateur</td></tr>
+<tr><td><k do="gear">KeyG</k> <k do="flaps">KeyP</k></td><td>Train, volets</td></tr>
+<tr><td><k do="airBrake">S-KeyP</k></td><td>Aérofrein</td></tr>
+<tr><td><k do="antigrav">S-KeyF</k></td><td>Antigravité</td></tr>
+</tbody></table>
+</div>
+<div>
+<h4>Limites</h4>
+<table><tbody>
+<tr><td>Charge</td><td>9 g</td></tr>
+<tr><td>Bouclier, coque</td><td>1 950 K, 1 150 K</td></tr>
+<tr><td>Toucher</td><td>3 m/s propre, 4,5 au plus</td></tr>
+<tr><td>Capture</td><td>0,3 m · 10° · 0,5 m/s · 3°/s</td></tr>
+<tr><td>Train</td><td>8 s ; avant 500 m</td></tr>
+</tbody></table>
+</div>
+<div>
+<h4>Finale</h4>
+<table><tbody>
+<tr><td>Pente raide</td><td>12,6°, 160 m/s</td></tr>
+<tr><td>Ressource</td><td>90 m, puis 1,5° à 130 m/s</td></tr>
+<tr><td>Arrondi</td><td>12 à 14 m</td></tr>
+<tr><td>Remise de gaz</td><td><k do="throttleFull">KeyZ</k></td></tr>
+</tbody></table>
+</div>
+<div>
+<h4>Repères</h4>
+<table><tbody>
+<tr><td>Orbite basse</td><td>7,66 km/s, 92 min</td></tr>
+<tr><td>Vers la Lune</td><td>3,1 km/s, puis 0,8 à 1</td></tr>
+<tr><td>Orbite lunaire</td><td>1,63 km/s, 118 min</td></tr>
+<tr><td>Du sol lunaire à 100 km</td><td>2 040 m/s</td></tr>
+</tbody></table>
+</div>
+</div>
+</section>

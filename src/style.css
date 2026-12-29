@@ -2840,6 +2840,8 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 /* (flown by the fingers: the time, the height and the speed beside the stick and the lever, not under them; held upright, over them) */
 body.touch-flight .dosd-bl { left: calc(184px + env(safe-area-inset-left)); }
 body.touch-flight .dosd-br { right: calc(150px + env(safe-area-inset-right)); }
+/* (a phone lying down: the round map over the lever and the roll keys, not on them) */
+@media (max-height: 500px) { body.touch-flight .dosd-map:not(.big) { top: calc(var(--tb-bottom, 52px) + 4vh + 1.8em); transform: none; width: 112px; } }
 @media (max-width: 700px) {
   body.touch-flight .dosd-bl { left: 5vw; bottom: calc(290px + env(safe-area-inset-bottom)); }
   body.touch-flight .dosd-br { right: 5vw; bottom: calc(186px + env(safe-area-inset-bottom)); }

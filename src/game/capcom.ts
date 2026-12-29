@@ -37,11 +37,11 @@ export interface CapcomInput {
   plasma: number;
   /** stopped on the ground (not rolling) */
   stopped: boolean;
+  /** down on its engines, not on wheels down a runway (the Lander; anything on a world without air) */
+  onEngines?: boolean;
   docked: boolean;
   /** the last landing's grade (A … F), when its report is out */
   grade: string | null;
-  /** it stands on legs, no wheels to stop (the Lander) */
-  legs?: boolean;
   /** the craft lost (crashed, burnt up) */
   failed: boolean;
   /** the light's time from the Earth [s] and the flight's time per wall second (the warp) */
@@ -193,10 +193,11 @@ export class Capcom {
         D: t("That one was firm."),
         F: t("We'll talk about that landing later."),
       };
-      const said = word[i.grade] ?? "";
       houston(
         "wheels",
-        i.legs ? tf("{0}, Houston. Contact, engines stopped. {1}", cs, said) : tf("{0}, Houston. Wheels stop. {1}", cs, said),
+        i.onEngines
+          ? tf("{0}, Houston. We copy you down. {1}", cs, word[i.grade] ?? "")
+          : tf("{0}, Houston. Wheels stop. {1}", cs, word[i.grade] ?? ""),
       );
     }
 

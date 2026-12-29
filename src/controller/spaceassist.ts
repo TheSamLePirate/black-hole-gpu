@@ -9,7 +9,7 @@ import { t, tf } from "../i18n";
 import { cameraFrame } from "../camera";
 import { dot as dot3 } from "../math/vec3";
 import { gearHeight, solidBody } from "../system/our-surface";
-import { isAircraft, type VesselId, VESSELS } from "../vessels";
+import { isAircraft, VESSELS } from "../vessels";
 import type { FlightContext, PilotInput } from "../pilot";
 import type { CameraController } from "../controls";
 
@@ -28,6 +28,8 @@ export const SPACE_ASSIST = {
   still: 0.2 * D,
   stillFor: 0.5,
   hoverBelow: 3000,
+  /** (the turn no slower for this long — a heavy assembly slows for minutes: docked to the Endurance spinning, 17.8 → 16.6 °/s in
+   *  30 s, it was given up on while it worked until 29 Dec 2026) */
   giveUp: 30,
 };
 
@@ -36,7 +38,7 @@ export type SpaceAssistLevel = "manual" | "realistic" | "assisted" | "beginner";
 declare module "../controls" {
   interface CameraController {
     /** back to a stable craft (a spacecraft's): since when [s], how long it has been still [s] */
-    spaceRecover?: { t: number; still: number } | null;
+    spaceRecover?: { t: number; still: number; w0?: number; best?: number; at?: number; told?: boolean } | null;
     /** the level's SAS law this frame (the flight computer's FlightContext.rate), the RCS holding the drift */
     spaceRate?: FlightContext["rate"];
     spaceDrift?: boolean;
@@ -90,6 +92,16 @@ function rcsModeToggle(this: CameraController): string {
     : t("RCS: rotation — the attitude keys turn the craft");
 }
 
+/** Whether a recovery no longer slows the turn: 1 % slower at least once in `giveUp` seconds, else stalled. Keeps its best in `R`. */
+export function recoveryStalled(R: { t: number; w0?: number; best?: number; at?: number }, w: number): boolean {
+  R.w0 ??= w;
+  if (R.best === undefined || w < 0.99 * R.best) {
+    R.best = w;
+    R.at = R.t;
+  }
+  return R.t - R.at! > SPACE_ASSIST.giveUp;
+}
+
 /** Over a solid ground, how high the craft's gear is [m] (Infinity off one, or near none). */
 function groundBelow(c: CameraController): number {
   const nav = c.ourNav(cameraFrame(c.s));
@@ -114,11 +126,6 @@ function spaceRecoverStart(this: CameraController): string {
       return t("Recovery: the landing guidance takes the glide");
     }
   }
-  // (docked to one far heavier: its thrusters would take minutes to stop the whole — the Ranger's on the turning Endurance, given up at 30 s)
-  const big = fleet
-    .assembly(fleet.active)
-    .find((v) => v !== fleet.active && v !== "iss" && (VESSELS[v as VesselId]?.mass ?? 0) > 5 * V.mass);
-  if (big) return tf("Recovery: docked to the {0} — take it ([ ]), then ⇧X: its thrusters stop the whole", VESSELS[big as VesselId].name);
   if (V.lands && groundBelow(this) < SPACE_ASSIST.hoverBelow) {
     this.spaceRecover = null;
     if (P.auto !== "hover") P.setAuto("hover");
@@ -150,7 +157,7 @@ function spaceAssistStep(this: CameraController, inp: PilotInput, dt: number, re
   this.systemsStep(inp, real);
   // (station keeping let go: its held point forgotten — controller/stationkeep.ts)
   if (this.pilot.auto !== "keep") this.keepRun = null;
-  // (the hover let go: its place too — engaged again, it holds where the craft then is, not where it first was — 29 Dec 2026)
+  // (the hover let go: its place forgotten — engaged again elsewhere, it flew back to its first one until 29 Dec 2026)
   if (this.pilot.auto !== "hover") this.ourAnchor = null;
   if (isAircraft(fleet.active)) {
     this.spaceRate = null;
@@ -195,9 +202,15 @@ function spaceAssistStep(this: CameraController, inp: PilotInput, dt: number, re
           P.setHold("prograde");
           this.onPilotMessage?.(t("Recovery: stable — prograde held"));
         } else this.onPilotMessage?.(near ? t("Recovery: stable — the drift held") : t("Recovery: stable — the turn stopped"));
-      } else if (R.t > SPACE_ASSIST.giveUp) {
+      } else if (recoveryStalled(R, Math.hypot(...P.omega))) {
         this.spaceRecover = null;
         this.onPilotMessage?.(t("Recovery: given up — the turn could not be stopped"));
+      } else if (!R.told && R.t > 10) {
+        // (ten seconds of it: how long at this rate, when it is long — a heavy assembly)
+        R.told = true;
+        const w = Math.hypot(...P.omega);
+        const left = (w * R.t) / Math.max(R.w0! - w, 1e-9);
+        if (left > 60) this.onPilotMessage?.(tf("Recovery: a heavy assembly, about {0} min to stop the turn", Math.ceil(left / 60)));
       }
     }
   }

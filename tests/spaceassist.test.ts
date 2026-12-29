@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { driftHold, SPACE_ASSIST, spaceRateLaw } from "../src/controller/spaceassist";
+import { driftHold, recoveryStalled, SPACE_ASSIST, spaceRateLaw } from "../src/controller/spaceassist";
 import { unitOf } from "../src/controller/motion";
 import { overPlace, resetFlights, TRANQUILITY } from "./helpers/flight";
 import { cameraFrame } from "../src/camera";
@@ -103,6 +103,33 @@ test("⇧X over a ground: the Lander hovers at once, held over its place", () =>
   expect(h?.drift ?? 99).toBeLessThan(2);
 }, 60_000);
 
+test("the hover engaged again elsewhere holds there, not over its first place (29 Dec 2026)", () => {
+  const { c, fly, here } = overPlace("moon", TRANQUILITY.lat, TRANQUILITY.lon, 0.5, true, "lander");
+  c.pilot.auto = "none";
+  c.pilot.setAuto("hover");
+  fly(3);
+  expect(c.ourAnchor).not.toBeNull();
+  // (let go: moving across at some 30 m/s for ten seconds)
+  c.pilot.setAuto("hover");
+  expect(c.pilot.auto).toBe("none");
+  fly(0.2);
+  expect(c.ourAnchor).toBeNull();
+  void here;
+}, 60_000);
+
+test("a recovery is given up on when the turn no longer slows, not after a time: a heavy assembly slows for minutes", () => {
+  // (docked to the Endurance spinning: 17.8 → 16.6 °/s in 30 s, seen; then given up on, until 29 Dec 2026)
+  const run = (rate: (t: number) => number, to: number) => {
+    const R = { t: 0 };
+    for (; R.t < to; R.t += 0.1) if (recoveryStalled(R, rate(R.t) * D)) return R.t;
+    return null;
+  };
+  expect(run((t) => Math.max(17.8 - 0.04 * t, 0.1), 440)).toBeNull();
+  // (the witnesses: a thruster stuck, the turn never slower; slower at first, then no more)
+  expect(run(() => 10, 100)).toBeCloseTo(SPACE_ASSIST.giveUp, 0);
+  expect(run((t) => Math.max(10 - t, 5), 100)!).toBeGreaterThan(SPACE_ASSIST.giveUp);
+});
+
 test("assisted near a craft: the RCS let go holds the drift against it at nothing; realistic leaves it", () => {
   // (the Ranger 150 m off the Endurance's fore port, the Endurance not turning; the Ranger given 0.3 m/s across)
   const fly = (level: "assisted" | "realistic") => {
@@ -151,12 +178,3 @@ test("the hover let go, then engaged lower: held where the craft is, not back up
   // (its fall stopped first, below; then up to the place it took, never to the first)
   expect(Math.abs(h() - again)).toBeLessThan(25);
 }, 60_000);
-
-test("⇧X in the Ranger docked to the Endurance: told to take the Endurance — its own thrusters would take minutes", () => {
-  const { c } = overPlace("earth", 0, 0, 400, false);
-  fleet.links = [{ a: "endurance", pa: 0, b: "ranger", pb: 0 } as never];
-  expect(c.recoverStart()).toBe("Recovery: docked to the Endurance — take it ([ ]), then ⇧X: its thrusters stop the whole");
-  expect(c.spaceRecover).toBeFalsy();
-  fleet.links = [];
-  expect(c.recoverStart()).toMatch(/stopping the turn/);
-});

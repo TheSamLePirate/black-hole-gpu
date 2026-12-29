@@ -17,8 +17,7 @@ import type { Vec3 } from "../physics";
 import type { Target } from "../settings";
 import { bodyCentre, BODY_NAMES, type Body, bodyVelocity, isCraft } from "../targeting";
 import { fuelOn } from "../engine";
-import { attitudeFor, CAPSULE } from "../entry";
-import { airTopKm } from "../game/place";
+import { attitudeFor, siteReach } from "../entry";
 import { siteDir, type Site } from "../game/sites";
 import { MISSED_HOLD, MISSED_SIDE, MISSED_TOP_H, MISSED_TURN_H, RUNWAY_DH, unstableWhy } from "../game/procedures";
 import type { SiteTrack } from "../fc/land-ops";
@@ -47,10 +46,11 @@ import {
 import { issOrbit } from "../system/iss";
 import { isProbe, PROBES } from "../system/probes";
 import { isLagrangeId, lagrangeName, lagrangeState, parseLagrangeId } from "../system/lagrange";
-import { aeroForces, airAt } from "../aero";
+import { aeroForces, airAt, STALL_MACH } from "../aero";
 import { GEAR, groundR, toGlobal } from "../landing";
 import { planPath, type ManeuverNode } from "../maneuver";
 import { fleet } from "../fleet";
+import { airTopKm } from "../game/place";
 import { isPlane, VESSELS, type VesselId } from "../vessels";
 import { mouth } from "../wormhole";
 import { ourState } from "../system/our-side";
@@ -62,7 +62,6 @@ import { C_MPS, M_METRES, M_SECONDS } from "../units";
 import { cross, dot as dot3, lin, sub as sub3 } from "../math/vec3";
 import { frameNow } from "../frameclock";
 import { t, tf } from "../i18n";
-import { SHUTTLE_REACH } from "../shuttle/entry-law";
 import { unitsOf } from "../ui/unitsys";
 
 import { netFrame } from "./netcraft";
@@ -189,15 +188,13 @@ function fcContext(
  * A landing site as the flight computer's LAND tab follows it (fc/land-ops.ts): where it will be in
  * the context's axes (fcContext's: body-centred, not turning — the body turning the site under the
  * orbit: ours on their own axes, Gargantua's worlds with their frame) at dt seconds from now, and the
- * craft's reach across its track (the entry's crossrange: the Ranger's lift ~600 km, the Lander's
- * through an air 30 km, its entry's own — entry.ts CAPSULE —, ~150 km under its engines where there is none). Null away from its body.
+ * craft's reach across its track (entry.ts siteReach: the entry's crossrange, or the powered descent's). Null away from its body.
  */
 function fcSiteTrack(this: CameraController, site: Site): SiteTrack | null {
   const c = this.fcContext();
   if (!c || c.body !== site.body) return null;
-  // (the Shuttle's crossrange: what its entry's planner flies to — of its 1 085 nautical miles)
-  const reach =
-    fleet.active === "shuttle" ? SHUTTLE_REACH : fleet.active === "ranger" ? 600e3 : airTopKm(c.body) > 0 ? CAPSULE.reach : 150e3;
+  const lift = airTopKm(site.body) > 0,
+    reach = siteReach(fleet.active, lift);
   const name = site.name.split(",")[0]!;
   const cam = cameraFrame(this.s);
   const nav = this.ourNav(cam);
@@ -208,6 +205,7 @@ function fcSiteTrack(this: CameraController, site: Site): SiteTrack | null {
     return {
       name,
       reach,
+      lift,
       at: (dt) => {
         const t = t0 + dt / M_SECONDS;
         const X = sub3(fromBodyFixed(id, bf, t), solarState(id, t).pos);
@@ -224,6 +222,7 @@ function fcSiteTrack(this: CameraController, site: Site): SiteTrack | null {
   return {
     name,
     reach,
+    lift,
     at: (dt) => {
       const a = n * dt;
       return [(d0[0] * Math.cos(a) - d0[1] * Math.sin(a)) * Rm, (d0[0] * Math.sin(a) + d0[1] * Math.cos(a)) * Rm, d0[2] * Rm];
@@ -1478,7 +1477,11 @@ function airInfo(this: CameraController) {
     buffet: L?.out.buffet ?? 0,
     aoaWarn: !!L && fleet.active === "f35" && this.s.f35Law === "direct" && Math.abs(L.out.alpha) > 0.52,
     // (past the wing's lift peak — but the F-35 on its own law flies there under control, to 50°: no stall to say)
-    stalled: (L?.out.stalled ?? false) && !(fleet.active === "f35" && this.s.f35Law === "normal" && this.flightModeNow() === "plane"),
+    // (nor in the entry: 40° held on purpose, the alarm red all the way down — 29 Dec 2026)
+    stalled:
+      (L?.out.stalled ?? false) &&
+      (L?.out.mach ?? 0) < STALL_MACH &&
+      !(fleet.active === "f35" && this.s.f35Law === "normal" && this.flightModeNow() === "plane"),
     h: L?.h ?? NaN,
     speed: L?.speed ?? 0,
     airT: L?.air.T ?? NaN,
@@ -1524,8 +1527,8 @@ function airInfo(this: CameraController) {
     ...this.attitudeNow(),
     // (the wing's incidences, for the HUD's angle-of-attack cues: the stall; the best lift-to-drag —
     // where the induced drag equals the zero-lift one, C_L = √(C_D0 π AR e))
-    stallA: V.wing?.stall ?? null,
-    bestA: V.wing ? Math.sqrt((V.cdA0 / V.wing.S) * Math.PI * V.wing.AR * V.wing.e) / V.wing.cla : null,
+    stallA: (L?.out.mach ?? 0) < STALL_MACH ? (V.wing?.stall ?? null) : null,
+    bestA: V.wing && (L?.out.mach ?? 0) < STALL_MACH ? Math.sqrt((V.cdA0 / V.wing.S) * Math.PI * V.wing.AR * V.wing.e) / V.wing.cla : null,
   };
 }
 

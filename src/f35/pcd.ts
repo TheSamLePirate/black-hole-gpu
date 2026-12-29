@@ -11,6 +11,8 @@ import { drawFields } from "../world/runwaydraw";
 import { type Airfield, fieldShown } from "../world/runways";
 import { drawSym, PAL, type SymSide, symColour } from "../radar/symbols";
 import { PCD_H, PCD_W } from "./pcd-size";
+import { approachSpeed } from "../game/trap";
+import { VESSELS } from "../vessels";
 import * as K from "./pcd-kit";
 import { identified, sourcesOf, trackQuality } from "./fusion";
 import { defenseCue } from "../game/defense";
@@ -443,9 +445,10 @@ const C = {
 
 const TOP = 58;
 /** (the dashboard's face is notched at its bottom corners — the centre console's: the portals end at 83 % of the
- *  height, the flight's state below them in the notch's middle, from 29 % to 62 % across) */
+ *  height, the flight's state below them in the notch's middle, seen from 32.5 % to 67.5 % across — read on the mesh, tests/pcd-figures.test.ts;
+ *  drawn from 29 to 62 % until 29 Dec 2026, its first column cut) */
 const PORTAL_END = Math.round(PCD_H * 0.83);
-const NOTCH = [Math.round(PCD_W * 0.295), Math.round(PCD_W * 0.615)] as const;
+export const NOTCH = [Math.round(PCD_W * 0.33), Math.round(PCD_W * 0.67)] as const;
 const GAP = 8;
 /** (the portals kept off the display's outer edge: its bezel's lip hides it) */
 const SIDE = 28;
@@ -2179,7 +2182,7 @@ export class Pcd {
           360;
         const ete = Number.isFinite(rt.ete) ? `${Math.floor(rt.ete / 60)}:${String(Math.floor(rt.ete % 60)).padStart(2, "0")}` : "--:--";
         this.text(
-          `${rt.l ? "LNAV" : "RTE"}${rt.v ? "/VNAV" : ""} ▸ ${w.name}  ${String(Math.round(brg)).padStart(3, "0")}°  ${this.u.dist(rt.dist).toFixed(1)} ${this.u.distName}  ${ete}`,
+          `${rt.l ? "LNAV" : "RTE"}${rt.v ? "/VNAV" : ""} ▸ ${w.name}  ${String(Math.round(brg)).padStart(3, "0")}°  ${Number.isFinite(rt.dist) ? this.u.dist(rt.dist).toFixed(1) : "--"} ${this.u.distName}  ${ete}`,
           r.x + 16,
           r.y + 58,
           C.magenta,
@@ -4699,6 +4702,9 @@ export class Pcd {
 
   /** The checklists: each item checked from the flight's state. */
   private ckl(r: PcdRect, d: PcdData) {
+    // (the approach's speed at this weight, the automatic landing's own — controller/ils.ts —, and a margin: 82.3 m/s for every
+    //  weight until 29 Dec 2026, under the C's approach, its item never checked)
+    const vMax = approachSpeed(d.mass, VESSELS.f35.aero!.wing!.S) + 8;
     const lists: { title: string; items: [string, boolean][] }[] = d.onGround
       ? [
           {
@@ -4731,7 +4737,7 @@ export class Pcd {
               items: [
                 ["GEAR DOWN (G)", d.gear > 0.99],
                 ["FLAPS FULL (P)", d.flaps >= 1],
-                [`SPEED < ${Math.round(this.u.spd(82.3))} ${this.u.spdName}`, d.tas < 82.3],
+                [`SPEED < ${Math.round(this.u.spd(vMax))} ${this.u.spdName}`, d.tas < vMax],
                 ["AOA 10–14°", d.alpha > 10 * D && d.alpha < 14 * D],
                 ["FUEL > BINGO", d.fuel > 0.2 * d.fuelFull],
               ],

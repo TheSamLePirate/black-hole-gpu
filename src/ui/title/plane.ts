@@ -25,10 +25,10 @@ export type Aircraft = "f35" | "a320" | "h145" | "ec130";
 export const AIRCRAFT: { id: Aircraft; label: Text; text: Text }[] = [
   {
     id: "f35",
-    label: { fr: "F-35B Lightning II", en: "F-35B Lightning II" },
+    label: { fr: "F-35 Lightning II", en: "F-35 Lightning II" },
     text: {
-      fr: "Chasseur furtif à décollage court et atterrissage vertical : poste de pilotage complet, casque, armement, ravitaillement en vol.",
-      en: "Short take-off, vertical landing stealth fighter: the full cockpit, the helmet, the weapons, air refuelling.",
+      fr: "Chasseur furtif, à décollage court et atterrissage vertical (B) ou de porte-avions (C) : poste de pilotage complet, casque, armement, ravitaillement en vol.",
+      en: "Stealth fighter, short take-off and vertical landing (B) or the carrier's (C): the full cockpit, the helmet, the weapons, air refuelling.",
     },
   },
   {

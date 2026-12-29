@@ -132,6 +132,11 @@ const M = {
   game: { fr: "Le jeu", en: "The game" },
   howTo: { fr: "Comment jouer", en: "How to play" },
   howToHint: { fr: "Le guide, mode par mode (une page à part)", en: "The guide, mode by mode (a page of its own)" },
+  guides: { fr: "Guides des appareils", en: "Craft guides" },
+  guidesHint: {
+    fr: "Un guide complet par appareil : poste, HUD, touches, automatismes, procédures, modes de jeu (une page à part)",
+    en: "A complete guide for each craft: cockpit, HUD, keys, autopilots, procedures, game modes (a page of its own, in French)",
+  },
   discover: { fr: "Découvrir", en: "Discover" },
   discoverHint: {
     fr: "La physique derrière les images : Kerr, le disque, le trou de ver",
@@ -1768,6 +1773,7 @@ export class TitleScreen {
         M.learn,
         [
           { id: "more-howto", title: M.howTo, hint: M.howToHint, art: MODE_ART.foot.wide, go: docs("comment-jouer.html") },
+          { id: "more-guides", title: M.guides, hint: M.guidesHint, art: MODE_ART.plane.wide, go: docs("guides/index.html") },
           {
             id: "more-discover",
             title: M.discover,

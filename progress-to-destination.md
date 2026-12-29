@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 00:55 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 04:40 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -34,8 +34,10 @@ Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, le
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; le
 même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). `tars "question"` y revient : chaque requête réservée à son coût maximal dans l’heure de TARS, sans rien de sa mémoire ni la voix du pilote (OBC-7). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
-allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. la vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
+allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
+
+**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Les défauts qu'ils ont montrés se corrigent par lots : vingt déjà réglés dans l'espace et sur le F-35, dont le Lander posé pour de vrai au sol et le plan vers la Lune qui arrive à 100 km. Reste : les hélicoptères, l'A320, la navette, les drones, les textes en anglais, puis reprendre les phrases et les images des guides.
 
 **Pupitre Circuit Playground (29 déc., cinq lots)** — la petite carte USB de Sam porte un programme du jeu, le lot 1 essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode, vingt-trois événements, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md)). En option, éteints par défaut : penchée, un doigt sur A7, elle est un manche ; et ses quelques sons. Amarrage, combat, sauvetage et marche joués avec la carte simulée. Reste : ces pages, le manche et les sons sur la vraie carte ; son coût sur machine calme.
 
@@ -379,6 +381,22 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-29 04:13 UTC — Les cinq autres guides ouverts : A320, drones, Ranger, Lander, Endurance (§19)
+
+- Contribution à la destination : chaque appareil du jeu a son guide complet, du premier vol aux pannes (§19).
+- Réalisé : les cinq pages de [docs/guides/](docs/guides/index.html), 24 à 29 images propres à chacune ; au téléphone, un clavier ou un tableau qui dépasse montre qu'il défile. Ce qu'on doit reprendre dans les pages quand un défaut est corrigé est noté dans [suivi-defauts](docs/progress/guides/suivi-defauts.md).
+- Preuves : `build-guides` sans défaut sur les dix pages ; rendu regardé à 1440 et 390 px (script, largeur, images, contrastes) ; faits lus dans le code. Non fait : les vols décrits n'ont pas été volés un par un d'après le guide.
+- Défauts : une trentaine de plus au registre, dont les pages PRESS et HYD de l'A320, le Lander qui flotte à 6 m et le plan vers la Lune qui vise à 154 403 km.
+- Suite : refaire les images marquées dans le suivi après chaque correction.
+
+### 2026-12-29 03:56 UTC — Un guide complet par appareil : premier groupe (§19)
+
+- Contribution à la destination : l'expérience complète (§19), un joueur peut apprendre chaque appareil sans aide extérieure.
+- Réalisé : [docs/guides/](docs/guides/index.html), neuf pages en français fabriquées par `scripts/build-guides.ts` depuis `docs/guides/_src/` : poste, HUD, touches (lues dans le code, trois claviers), automatismes, procédures à cocher, pannes, modes de jeu, chapitre commun. Images prises dans le jeu par `scripts/guide-shots.ts`. F-35, navette, EC130 et H145 sont ouverts ; A320, drones, Ranger, Lander et Endurance sont marqués « à venir » sur l'accueil. Entrée au titre : Plus… › Apprendre › Guides des appareils. Les images (17 Mo) sont servies par samlepirate.org et retirées de GitHub Pages.
+- Preuves : `bun test tests/guides.test.ts` 16 sur 16 (dont témoins positifs), `tsc` sans erreur, chaque page regardée rendue à 1440 et 390 px ; faits lus dans le code. Non fait : les recettes des guides n'ont pas été volées une par une, et la nouvelle ligne du titre n'a pas d'e2e.
+- Défauts trouvés en route : une soixantaine d'entrées dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md), « Relevés en écrivant les guides de pilotage ».
+- Suite : ouvrir les cinq guides restants ; reprendre les phrases et images qui décrivent un défaut quand il est corrigé.
 
 ### 2026-12-29 00:44 UTC — Edmunds et Nice revérifiés sur le code fusionné : vols, images, arbres, lecture des tuiles (§8)
 
@@ -3029,6 +3047,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   - Vue de nuit confiée à un agent, résultat à suivre. **Coût non mesuré.**
 - Limites : ombre du relief sur le pinceau, courbure de la Terre.
 - Suite : vue de nuit et de jour, puis PH6 (les phares patrimoniaux).
+
 ### 2026-12-20 00:05 UTC — Earth Detail, deuxième réalisation montée (§19)
 
 - Douze plans de 5 s à visée mobile (toits → tour, montée du treillis, Hirtshals, Glasgow, Pomier en quatre plans jusqu’au
@@ -3162,6 +3181,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   - Bruit A/A de 4,4 % à 12 m (arbre, lampadaires) entre deux reconstructions du décor, à examiner hors de ce plan.
 - Suite : mesure `gpuTimes` sur kerr-mini, couleur du scanner, CP5 (contact, portails), CP6 (cellules rue, cadastre, LiDAR) sur
   décision de Sam.
+
 ### 2026-12-19 18:15 UTC — Plafond au-dessus d'un passage entre deux emprises IGN (§19)
 
 - Contribution : un monde au sol fidèle (§19), sur la même responsabilité que la découpe (`building-passages.ts`).
@@ -4050,6 +4070,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Preuve** : témoin `pipeline-cache` 4/4, tests SIG, télescope, trafic, `load-graph` (288 tests), `load-graph --check`, tsc, Biome,
   `check:proofs`. **Non mesuré** : la durée des à-coups retirés (jamais mesurés).
 - **Suite** : les 19 sites restants, dont ceux dont le résultat est attendu tout de suite (mipgen, BC7, bruit 3D).
+
 ### 2026-12-16 11:40 UTC — EW2 (second lot) : ce que le corps proche ne peut pas être, hors de ses noyaux — les lunes et les mondes à air deux fois plus vite sur D3D12
 
 - **Destination** : §8/§15 (compilations courtes, un PC Windows modeste) ; PLAN-REGLAGES-MACHINES E, EW2 ; suite de
@@ -7217,6 +7238,7 @@ rapport.
 - **Limites** : la carte ne couvre pas encore les états qui cachent, grisent ou réorganisent la barre (titre, rejeu, pause,
   mobile, salon, aéroport). La fuite de `check:explore` en série complète reste ouverte.
 - **Suite** : ces états, puis la carte croisée avec les touches et TARS, puis les questions de réorganisation à Sam.
+
 ### 2026-12-10 00:25 UTC — M2 : KLAX sur l'iPad — la page de Safari est la charge, deux allègements, l'e2e iPad outillé, un registre des essais
 
 - **Destination** : §19 (parcours complet sur petite machine), §8 (mémoire) ; PLAN-REGLAGES-MACHINES M2.
@@ -21874,6 +21896,7 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   l'utilisent toutes deux. Paris compte 190 cellules, Toulon-Hyères 146.
 - **Preuves :** tests unitaires des zones verts ; vérifié statiquement que les deux appellent la même fonction. Aucun vol relancé de
   ma part.
+
 ### 2026-11-17 04:05 UTC — PLAN-J8 J8-A : les virages serrés dans la zone en couloir (session des approches, 1feb2f7f)
 
 - **Constat** (`j8a-paris-strict` et `-2`, session du rendu, kerr-mini) : 140 puis 174 requêtes réseau en vol, des orthophotos z18 à
@@ -24139,6 +24162,24 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   Refus : test sur le vrai contrôleur près de Gargantua (`tests/verify/activities-explore.test.ts`).
 - **Limites** : le refus n'a pas été joué dans la page.
 
+### 2026-12-29 00:50 UTC — En suivant un autre joueur, l'écran de notre perte ne couvre plus sa vue (`fix/carte-en-suivant`, §19)
+
+- **Contribution à la destination** (§19, transitions et lisibilité) : la vue d'un autre joueur ne porte rien qui parle de nous, et notre partie nous
+  attend telle quelle.
+- **Vu en jeu** : sur kerr-mini, « CRAFT LOST, The tail struck the ground » par-dessus le F-35 suivi. **Cause prouvée** : l'écran d'une perte
+  survenue seul restait affiché quand on entrait dans une salle puis suivait quelqu'un. Ce qui avait fait tomber cet hélicoptère ce jour-là
+  n'est pas établi ; `net-cockpit` note désormais chaque perte avec son lieu.
+- **Réalisé** : [src/game/ownloss.ts](src/game/ownloss.ts) écarte cet écran, et le bilan d'une éjection, pendant qu'on suit ; il revient avec nos
+  commandes, sur notre appareil rendu tel qu'il s'est perdu, avec ses choix. Une perte dite entre-temps est une ligne brève. Un troisième
+  joueur qui traverse celui qu'on suit n'est plus compté comme une collision de notre appareil ([src/ui/netsession.ts](src/ui/netsession.ts)).
+- **Preuves** : `tests/ownloss.test.ts` ; explorateur de salle, RHELI-8, 43 états, 0 défaut, avec ses témoins (écran laissé, appareil non rendu,
+  collision sans la garde) ; e2e `net-cockpit` sur le M1 Max : un EC130 vraiment perdu, son écran absent des cinq postes et revenu entre chacun,
+  son bouton encore bon, et l'ancien comportement remis pour témoin ([planche](docs/progress/reseau-appareils/carte-en-suivant.jpg)).
+  Rejoué sur kerr-mini sur la version finale : 9/9. Mutants du module : 24 jugés sur 40, 24 vus ; le reste à la CI.
+- **Limites** : les bilans de mission et d'instructeur ouverts avant de suivre restent sur la vue jusqu'à ce qu'on les ferme (lu dans le code). Notre
+  appareil laissé en vol est perdu de vue : noté dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+- **Suite** : l'appareil tenu par son pilote automatique (`feat/appareil-tenu`).
+
 ### 2026-12-28 22:37 UTC — Le pupitre Circuit Playground, lot 1 : la carte, le protocole, cinquante pages (`feat/pupitre-cpx`)
 
 - **Contribution à la destination** (§19 expérience complète : commandes, instruments) : la petite carte ronde de Sam devient un poste de
@@ -24233,6 +24274,36 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   donc contre sa coque, à 9 m de l'écoutille. Il mène maintenant à l'écoutille la plus proche.
 - **Refus du modèle aux programmes de bord** : le message dit pourquoi et quoi faire (monter le budget, ou le modèle par défaut).
 - **Limites** : les pages des modes, le manche et les sons pas encore essayés par Sam sur sa carte ; coût sur machine calme non mesuré.
+
+### 2026-12-29 03:55 UTC — Un appareil laissé en l'air reste avec sa planète (`fix/appareil-laisse`, §19)
+
+- **Contribution à la destination** (§19, continuité ; la simulation possède l'état de chaque appareil) : quitter un appareil en vol pour un autre
+  ne le perd plus.
+- **Avant** : un F-35 laissé à 1 500 m était 34 km sous la mer cinq secondes plus tard, et repris à un millier de kilomètres : sa chute n'étant
+  pas calculable, il restait fixe par rapport au Soleil, et la Terre s'en allait à 25 km/s.
+- **Réalisé** : [src/fleet.ts](src/fleet.ts) reconnaît un appareil qui ne pourrait que tomber (à moins de 100 km du sol, son orbite touchant le sol
+  ou un air qui freine) et le tient à sa place au-dessus du sol, son nez et sa vitesse propre gardés, jusqu'à ce qu'on le reprenne.
+- **Preuves** : `tests/fleet-held.test.ts` (F-35, A320, navette, Ranger, de 0 à 6 h ; repris une minute après par le vrai contrôleur ; sur la
+  Lune ; une orbite à 400 km continue ; témoin sans la règle), `fleet`, `fleet-coast`, `save-storage`, `crew-space`.
+- **Limites** : il est tenu immobile, pas piloté ; pas vu en jeu ni dans une salle.
+- **Suite** : tenu par son pilote automatique pendant qu'on suit un autre joueur (`feat/appareil-tenu`).
+
+### 2026-12-29 04:45 UTC — Défauts vus en écrivant les guides, lot 1 : l'espace et le F-35 (`fix/defauts-guides-2`)
+
+- **Contribution à la destination** (§19 : lisibilité des instruments, réponse des commandes) : ce que l'écran dit est vrai, et rien ne s'y superpose.
+- **Fait** : vingt entrées du registre, dont le Lander posé qui touche le sol ([gear.ts](src/gear.ts)), les panneaux du F-35 qui ne se couvrent plus
+  ([symbology.ts](src/ui/hud/symbology.ts)), un écran pour l'autopilote « Transfert » ([computer.ts](src/ui/fc/computer.ts)), une seule portée d'un site
+  pour l'ordinateur de vol, la rentrée et la descente ([entry.ts](src/entry.ts) `siteReach`), la hauteur au-dessus du sol sur la carte près d'un sol.
+- **Plan vers la Lune, volé d'abord sans navigateur** : 3 dates sur 14 donnaient un passage à 90 000 à 114 000 km, que rien ne rattrapait en route.
+  Cause : l'orbite de départ tourne pendant l'attente, le plan ne le comptait pas ([our-plan.ts](src/system/our-plan.ts)). Il passe maintenant à 92 à
+  110 km sur 28 dates vers la Lune et 5 vers Europe ; Phobos est refusé une fois, avec la raison.
+- **Miller** : la phrase du film reste, avec la valeur du jeu à côté (une heure là-bas, 1 h 11 au loin), calculée par un test (décision de Sam).
+- **Trouvé par l'essai en jeu, corrigé** : le ravitailleur du F-35 laissait ses armes et son radar à l'écran du Lander, sur la Lune.
+- **Preuves** : `tests/craft-on-ground` (tout appareil posé touche le sol), `hud-panels` (aucun texte sur un autre, à cinq hauteurs de fenêtre),
+  `pcd-figures`, `miller-hour`, `site-reach`, `fc-host`, chacun avec son défaut injecté ; e2e `guides-defects-1`, 4/4 sur kerr-mini et sur ce Mac ;
+  [planche avant/après](docs/progress/guides-defauts/lot-1.html).
+- **Limites** : la fin du Transfert n'est pas volée en jeu (seulement son départ, de 30 à 34 M). Les taches orange sous le Lander sont le reflet de
+  l'astronaute dans la coque : lot 3. Coût des images non mesuré : aucun shader touché.
 
 ### 2026-12-29 03:46 UTC — Défauts relevés par les guides, lot 1 (`fix/defauts-guides`)
 

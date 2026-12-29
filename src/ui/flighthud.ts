@@ -58,7 +58,7 @@ import type { BarPiece } from "./topbar";
 import { safeFrame } from "./hud/safe";
 import { type Box, fit, remeasure } from "./hud/layout";
 import { noteUnclonable } from "./hud/clone-probe";
-import { hudMode, shownSpeed } from "./hud/model";
+import { hudMode, nearGround, shownHeight, shownSpeed } from "./hud/model";
 import { t, tf } from "../i18n";
 import { drawGraph, type AssistGraph, type GraphPalette } from "./hud/graph";
 import type { FlightReport } from "../game/report";
@@ -198,6 +198,8 @@ const AUTO_KEYS: [Auto, string, string][] = [
   ["keep", t("KEEP"), "⇧8"],
 ];
 
+/** An orbit's markers, drawn on the view for a spacecraft. */
+const ORBITAL_MARKS = ["prograde", "retrograde", "burn", "maneuver", "tgtPrograde", "tgtRetrograde", "dock"] as const;
 const GLYPH: Record<string, string> = {
   prograde: "prograde",
   retrograde: "retrograde",
@@ -240,7 +242,6 @@ export interface FlightHudActions {
   pathInView(): void;
   /** the sound, on / off */
   sound(): void;
-  plan(goal: "orbit" | "star" | "wormhole", r2: number, orbitStar: boolean): void;
   /** our universe: an orbit around the reference body, a transfer to the target or the mouth */
   planOur(kind: "orbit" | "target" | "wormhole", arrival: Arrival, altKm: number, retKm: number): void;
   align(goal: "orbit" | "star" | "wormhole"): void;
@@ -802,7 +803,9 @@ export class FlightHud {
     const ms = (v: number) => (!Number.isFinite(v) ? "—" : Math.abs(v) >= 1e4 ? `${(v / 1e3).toFixed(2)} km/s` : `${v.toFixed(1)} m/s`);
     const set = (k: string, v: string) => E[k] && E[k]!.textContent !== v && (E[k]!.textContent = v);
     set("state", st ? `${t(st.label)} · ${st.soiName}` : "—");
-    set("alt", st ? (st.kerr ? `r ${st.kerr.r.toFixed(2)} M` : km(st.altKm)) : "—");
+    const ht = shownHeight(i);
+    set("altLabel", ht.ground ? t("ALTITUDE · GROUND") : t("ALTITUDE"));
+    set("alt", st ? (st.kerr ? `r ${st.kerr.r.toFixed(2)} M` : km(ht.m / 1e3)) : "—");
     set("spd", st ? ms(st.speed) : "—");
     const ko = st?.kerr ? this.kerrApsides?.() : null;
     const r = (x: number) => (Number.isFinite(x) ? `${x.toFixed(2)} M` : "∞");
@@ -2882,7 +2885,8 @@ export class FlightHud {
           ctx.stroke();
         }
     }
-    for (const k of ["prograde", "retrograde", "burn", "maneuver", "tgtPrograde", "tgtRetrograde", "dock"] as const) {
+    // (the spacecraft's: an aircraft has its flight path marker above — an orbit's yellow one stayed beside it until 29 Dec 2026)
+    for (const k of isSpacecraft(i.vessel) ? ORBITAL_MARKS : []) {
       if (k === "maneuver" && i.dirs.burn) continue;
       const p = proj(i.dirs[k]);
       if (!p) continue;
@@ -3458,8 +3462,9 @@ export class FlightHud {
       ctx.fillText(t, S(x), S(y), S(W / 2 - 6));
     };
     // height and speed
-    small(t("ALTITUDE"), 2, 11);
-    big(st.kerr ? `r ${st.kerr.r.toFixed(2)} M` : km(st.altKm), 2, 29);
+    const ht = shownHeight(i);
+    small(ht.ground && !st.kerr ? t("ALTITUDE · GROUND") : t("ALTITUDE"), 2, 11);
+    big(st.kerr ? `r ${st.kerr.r.toFixed(2)} M` : km(ht.m / 1e3), 2, 29);
     // (the speed the tapes show: over the ground or through the air near it — a Lander standing on its pad
     // once read 408.6 m/s, the Earth's turn —, relative to the body in space)
     const sp = shownSpeed(i, this.phase);
@@ -3678,7 +3683,7 @@ export class FlightHud {
     // the height [m] and the vertical speed [m/s]: the ground's figures near it, else the orbit's
     // (a giant's: no ground — its surface's height infinite —: the orbit's figures; an infinite scale's ticks never ended,
     // the page hung in a giant's clouds — P11 D5)
-    const near = !!sf && Number.isFinite(sf.alt) && (!st || st.kerr || !Number.isFinite(st.altKm) || st.altKm < 50);
+    const near = nearGround(i);
     const alt = Math.max(0, near ? sf!.alt : (st?.altKm ?? 0) * 1e3);
     if (!Number.isFinite(alt)) return;
     const vv = near ? sf!.vVert : (st?.vVert ?? 0);

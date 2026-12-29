@@ -19,7 +19,7 @@ import { isProbe, PROBES, probesShown } from "./system/probes";
 import { isLagrangeId, lagrangeIdsFor, lagrangeName, lagrangeState } from "./system/lagrange";
 import { fleet } from "./fleet";
 import { vesselHulls } from "./system/collide";
-import { VESSEL_IDS, type VesselId } from "./vessels";
+import { VESSEL_IDS, VESSELS, type VesselId } from "./vessels";
 import { GARGANTUA_SYSTEM, body as sysBody } from "./system/bodies";
 import { bodyTrack } from "./system/ephemeris";
 import { cameraRay, zamoToCamera } from "./shadow";
@@ -105,13 +105,16 @@ const NAMES: Record<string, string> = Object.fromEntries(
 );
 export const BODY_NAMES = new Proxy(NAMES, {
   get: (o, k: string) =>
-    typeof k === "string" && k.startsWith("net:")
-      ? netTargets.name(k as Body)
-      : isSubject(k)
-        ? craftSubjects.name(k as Body)
-        : isLagrangeId(k)
-          ? lagrangeName(k)
-          : o[k],
+    // (the F-35's: the version flown, B or C)
+    k === "f35"
+      ? VESSELS.f35.name
+      : typeof k === "string" && k.startsWith("net:")
+        ? netTargets.name(k as Body)
+        : isSubject(k)
+          ? craftSubjects.name(k as Body)
+          : isLagrangeId(k)
+            ? lagrangeName(k)
+            : o[k],
 }) as Record<Body, string>;
 
 const isSystem = (b: Body): b is SystemBody => (SYSTEM_BODIES as string[]).includes(b);

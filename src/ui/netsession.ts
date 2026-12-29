@@ -189,6 +189,8 @@ export interface NetSessionDeps {
   sceneTime(): number;
   /** a mid-air collision with another's craft (main.ts: destroyed — a match's: shot down by it) */
   onCollide(slot: number, name: string): void;
+  /** another player followed from now: before our craft becomes his kind (main.ts: our own loss's screen put away — game/ownloss.ts) */
+  onFollow?(): void;
   /** another's mission heard (P1): flown with him, on his wing */
   missionJoin?(spec: MissionSpec, from: number, name: string): void;
   /** the game's tools, which the crew's orders run through (main.ts: TARS's — called directly) */
@@ -1352,7 +1354,8 @@ export class NetSession {
     if (ownNow && this.ownAt && Math.hypot(...ownNow.p.map((x, k) => x - this.ownAt![k]!)) > 500) this.placedAt = now;
     this.ownAt = ownNow?.p ?? null;
     // (in the Earth's air only: in space a touch is the docking's contact — its bounce, its share of the blow)
-    if (!ground && ownNow && ownNow.h < 100_000 && now - this.collidedAt > 5 && now - this.placedAt > 2)
+    // (another followed: the craft at that place is his — it was our crash that was told when a third flew by him)
+    if (!this.follow && !ground && ownNow && ownNow.h < 100_000 && now - this.collidedAt > 5 && now - this.placedAt > 2)
       for (const sh of this.ships) {
         if (sh.state.frame !== 0) continue;
         const reach = 0.55 * (vesselHulls[sh.id].radius + vesselHulls[fleet.active].radius);
@@ -2012,6 +2015,7 @@ export class NetSession {
   /** Follow another player (our craft his puppet), or stop. */
   setFollow(slot: number | null, why: "spectate" | "killcam" | "passenger" = "spectate") {
     if (slot === null) return this.unfollow();
+    if (!this.follow) this.d.onFollow?.();
     this.follow = { slot, why };
   }
 

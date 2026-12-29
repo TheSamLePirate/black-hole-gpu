@@ -73,7 +73,7 @@ import type { CameraController, FutureView, HubInfo, HubRow, LowThrust, RunwayVi
 import { LANDING, clamp, fmtDur, jetProfile, landingProfile, smoothstep, spinAxis, unitV, type LandingFix, type LandingSpec } from "./util";
 import { SHUTTLE_LANDING, shuttleProfile } from "../shuttle/taem";
 import { burnGraph, type AssistGraph } from "../ui/hud/graph";
-import { entryCorridor, heightOf as heightOfEntry } from "../entry";
+import { DESCENT_REACH, entryCorridor, heightOf as heightOfEntry } from "../entry";
 import { entryAlpha } from "../shuttle/entry-guidance";
 import { brakingAccels, descentCommand, descentCurve, V_TD, V_TRANS } from "../descent";
 
@@ -291,7 +291,7 @@ function transferWant(
 ): { beta: Vec3; ff: Vec3 } | null {
   const s = this.s;
   const T = this.transfer;
-  if (!T) return say(t("No low-thrust transfer planned (PLAN with the Crew engine)"));
+  if (!T) return say(t("No low-thrust transfer planned: near Gargantua, with the Crew engine, the flight computer's PLAN"));
   if (cam.region !== "hole") return say(t("Low-thrust transfer: only around the black hole"));
   const a = this.thrustMax();
   if (!(a > 0)) return say(t("Transfer stopped: the tank is empty"));
@@ -895,7 +895,7 @@ function landWant(
   // (a site too far for a hover's translation — and not an orbit's coast — let go: here)
   const sitePlace = (q: { lat: number; lon: number }) => fromBodyFixed(id, groundPointOf(id, q.lat, q.lon), t0);
   const vhSI = Math.hypot(...lin(va, 1, up, -dot3(va, up))) * C;
-  if (L.site && vhSI < 200 && Math.hypot(...sub3(sitePlace(L.site), nav.X)) * M_METRES > 30e3) {
+  if (L.site && vhSI < 200 && Math.hypot(...sub3(sitePlace(L.site), nav.X)) * M_METRES > DESCENT_REACH) {
     this.onPilotMessage?.(tf("Landing: {0} out of reach — down here", L.site.name));
     L.site = null;
   }

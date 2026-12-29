@@ -17,6 +17,7 @@ import { blinkOn } from "../clock";
 import type { HudItem } from "./declutter";
 import { safeFrame } from "./safe";
 import { type Box, drawn, fit } from "./layout";
+import { isLocalFlyer, isSpacecraft, type VesselId } from "../../vessels";
 import { drawJetHud, HMD_RGB, JET_GREEN, type JetHudInfo } from "./jethud";
 import type { avionicsData } from "../../f35/cockpit";
 import { alertsOf, type AlertInput } from "./alerts";
@@ -627,7 +628,10 @@ export function drawSymbology(F: SymFrame) {
               S[1]![0]! * A.u[0]! + S[1]![1]! * A.u[1]! + S[1]![2]! * A.u[2]!,
               S[2]![0]! * A.u[0]! + S[2]![1]! * A.u[1]! + S[2]![2]! * A.u[2]!,
             ])
-          : bearing(i.dirs.prograde);
+          : // (an aircraft standing or slow has no track: an orbit's direction is not its own)
+            isSpacecraft(s.vessel)
+            ? bearing(i.dirs.prograde)
+            : null;
       caret(bearing(i.dirs.target), COL.target!, true);
       // (the flight plan's active waypoint: magenta, the route's colour)
       caret(i.nav ? i.nav.brg : null, "#ff4fd8", true);
@@ -897,8 +901,8 @@ export function drawSymbology(F: SymFrame) {
   }
 
   // ---- the orbital markers the view lacked: radial, normal
-  // (not for the F-35: an orbit's directions mean nothing to it — its flight path marker is the air's)
-  if (s.hudMarkers && on(F, "markers") && !i.avionics && !i.heli) {
+  // (the spacecraft's: an orbit's directions mean nothing to an aircraft, a helicopter, a drone — their flight path marker is the air's)
+  if (s.hudMarkers && on(F, "markers") && isSpacecraft(s.vessel)) {
     const r = 11 * dpr;
     // (the target: the lock's ring, name, distance and edge arrow already — targethud.ts)
     for (const k of ["radialOut", "radialIn", "normal", "antinormal"] as const) {
@@ -912,7 +916,7 @@ export function drawSymbology(F: SymFrame) {
   }
 
   // ---- what leaves the screen: an arrow at its edge, its glyph beside it
-  if (s.hudEdge && on(F, "edge") && !i.avionics && !i.heli) {
+  if (s.hudEdge && on(F, "edge") && isSpacecraft(s.vessel)) {
     const m = 46 * dpr;
     // (the retrograde too when the prograde is off the screen as well — turned side-on, as before a
     // deorbit burn: the way to either end of the flight path)
@@ -1528,6 +1532,14 @@ function drawRunway(
     );
   });
   // the approach chart's fixes ahead (game/procedures.ts — A5): a waypoint's star, its name and height
+  // (their names one under the other when the points lie on each other, far out on the axis: the touchdown's, the pull-up's and the
+  // aim's were one blot, 29 Dec 2026)
+  const named: [number, number][] = [];
+  const nameY = (x: number, y: number) => {
+    while (named.some((q) => Math.abs(q[1] - y) < 13 * dpr && Math.abs(q[0] - x) < 100 * dpr)) y += 13 * dpr;
+    named.push([x, y]);
+    return y;
+  };
   for (const f of rw.fixes) {
     if (!front(f)) continue;
     const p = pr(f.d);
@@ -1550,7 +1562,7 @@ function drawRunway(
     );
     const name = f.id === "PU" ? t("PULL-UP") : f.id === "TD" ? t("TOUCHDOWN") : f.id;
     const hh = len(f.h);
-    text(`${name} ${hh}`, p![0] + R + 5 * dpr, p![1], "#9fe8ff", 10, "left", true);
+    text(`${name} ${hh}`, p![0] + R + 5 * dpr, nameY(p![0], p![1]), "#9fe8ff", 10, "left", true);
   }
   // the aim point
   const a = front(rw.aim) ? pr(rw.aim.d) : null;
@@ -1567,7 +1579,7 @@ function drawRunway(
       "#78ffaa",
       1.8,
     );
-    text(t("AIM"), a![0] + R + 6 * dpr, a![1], "#78ffaa", 10.5, "left", true);
+    text(t("AIM"), a![0] + R + 6 * dpr, nameY(a![0], a![1]), "#78ffaa", 10.5, "left", true);
   }
   // the box: the runway, the distance to its threshold, the offset across the axis, the glide path
   const dist = Math.max(-rw.along, 0);
@@ -1606,11 +1618,12 @@ function drawRunway(
     ? (() => {
         const off = Math.min(W * 0.3, Math.max(190 * dpr, Math.min(W, H) * 0.36));
         const half = Math.min(H * 0.22, 150 * dpr);
+        // (down to the throttle's bar on the left, the fuel on the right: 90 px under the tapes, their own height)
         return ([-1, 1] as const).map((sd) => ({
           x: (W / 2 + sd * off) / dpr - 90,
           y: (H / 2 - half) / dpr - 14,
           w: 180,
-          h: (2 * half) / dpr + 28,
+          h: (2 * half) / dpr + 28 + 90,
           id: `jet${sd}`,
         }));
       })()
@@ -1755,6 +1768,8 @@ function drawLpd(
   text(`LPD ${d}`, p[0] + r * 1.9, p[1] - r * 0.4, col, 11, "left", true);
 }
 
+/** Whether a craft comes down on its thrust: not an airliner, nor the Shuttle's glide, nor an F-35 on its wings. */
+export const landsOnThrust = (v: VesselId, stovl: boolean) => (v === "f35" ? stovl : v !== "a320" && v !== "shuttle" && !isLocalFlyer(v));
 function drawHover(
   F: SymFrame,
   sf: NonNullable<SymInfo["surface"]>,
@@ -1767,6 +1782,8 @@ function drawHover(
   const { ctx, dpr, W, H, i } = F;
   const U = unitsFor(F.s);
   const A = i.air;
+  // (a craft that lands on its wings: no stop burn to judge — « TWR < 1 · NO STOP » in red on a normal final until 29 Dec 2026)
+  if (!landsOnThrust(F.s.vessel, !!i.stovl?.on)) return;
   // (a hover, a vertical descent: low and slow — not the glide to a runway)
   if (!(sf.alt < 3000) || (A && A.speed && A.speed > 160 && A.q > 20)) return;
   const drift = i.dirs.drift ?? null;
@@ -2615,7 +2632,8 @@ function drawCombat(
   // the launch zone: a scale on the right — its least and its reach, the range now —, SHOOT in range
   const Z = K.zone;
   if (Z) {
-    const x = W - (F.compact ? 40 : 120) * dpr,
+    // (left of the weapons' list and of its arrow, whatever the list holds)
+    const x = W - (F.compact ? 40 : F.s.f35WeaponPanel ? 300 : 120) * dpr,
       y0 = H * 0.3,
       y1 = H * 0.62;
     const top = Math.max(Z.rMax * 1.3, Z.range * 1.05, 1);
@@ -3136,7 +3154,11 @@ function drawTcas(
   const U = unitsFor(F.s);
   const ra = a.level === "RA";
   const col = ra ? PAL.ra : PAL.ta;
-  const y = 150 * dpr;
+  // (the F-35's: under its modes, its plan's point and the fight's title — over « AAR CLEARED » until 29 Dec 2026)
+  // (refuelling: under its own panel — drawAar, at three tenths of the height —; over it, the alert lay on the fight's title in a
+  // window 900 px high)
+  const under = F.top + 240 * dpr;
+  const y = !F.i.avionics ? 150 * dpr : F.i.aar ? aarTop(F) + 76 * dpr : under;
   const dh = Math.round(U.alt(a.dh) / 100);
   const fig = `${U.dist(a.dist).toFixed(1)} ${U.distName} · ${dh >= 0 ? "+" : "−"}${String(Math.abs(dh)).padStart(2, "0")}${Number.isFinite(a.tau) ? ` · ${Math.round(a.tau)} s` : ""}`;
   if (ra) {
@@ -3299,6 +3321,9 @@ function drawIntercept(
   text(line, W / 2, H * 0.78, col, 11, "center", true);
 }
 
+/** The refuelling's panel: at three tenths of the height, under the fight's title and its damage in a low window [px]. */
+const aarTop = (F: SymFrame) => Math.max(F.H * 0.3, F.top + 238 * F.dpr);
+
 /**
  * The air refuelling's cues (controller/aar.ts): the basket's ring where it is (its size its own, its colour the pod's
  * light), the probe's tip a diamond, the line between them and the way to steer (the basket to the right, above);
@@ -3354,7 +3379,7 @@ function drawAar(
   }
   // the panel: above the centre, under the heading's annunciators (clear of the subtitles in the lower third)
   const x = W / 2,
-    y0 = H * 0.3;
+    y0 = aarTop(F);
   text(
     `AAR · ${A.phase} · ${A.mode === "auto" ? "AUTO" : A.mode === "assisted" ? "ASSIST" : "MAN"}`,
     x,
@@ -3625,6 +3650,8 @@ function drawAvionics(
   for (const a of al) row((y) => text(`▲ ${a.text}`, x, y, a.level === "warning" ? RED : AMB, 11, "left", true));
   // the panel behind, then its lines
   const h = (lines.length + 1) * lh;
+  // (told: the instructor's panel stands under it — ui/instructor.ts)
+  drawn.push({ x: x / dpr - 8, y: y / dpr - 16, w: w / dpr + 16, h: h / dpr + 4, id: "avionics" });
   ctx.fillStyle = "rgba(2, 12, 8, 0.6)";
   ctx.fillRect(x - 8 * dpr, y - 16 * dpr, w + 16 * dpr, h + 4 * dpr);
   ctx.strokeStyle = G(0.35);

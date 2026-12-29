@@ -161,14 +161,14 @@ export const MODES: Mode[] = [
     id: "plane",
     title: { fr: "En avion", en: "By plane" },
     pitch: {
-      fr: "F-35B, A320 : vol libre partout, combat, leçons, défis",
-      en: "F-35B, A320: free flight anywhere, combat, lessons, challenges",
+      fr: "F-35, A320 : vol libre partout, combat, leçons, défis",
+      en: "F-35, A320: free flight anywhere, combat, lessons, challenges",
     },
     activities: [
       {
         id: "plane-takeoff",
         title: { fr: "Décoller maintenant", en: "Take off now" },
-        hint: { fr: "Le F-35B aligné sur la piste, moteur en route", en: "The F-35B lined up on the runway, engine running" },
+        hint: { fr: "Le F-35 aligné sur la piste, moteur en route", en: "The F-35 lined up on the runway, engine running" },
         run: (g) => g.jet(),
       },
       {

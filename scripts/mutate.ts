@@ -1431,15 +1431,24 @@ const PADROOM_DOMAIN: Domain = {
 
 const ROOMHELI_DOMAIN: Domain = {
   id: "roomheli",
-  text: "the helicopters in a room: controller/heliform.ts (heliSlot, wingAt, wingSet, wingGuide), controller/helinet.ts (readTaskTold, RoomTasks.hear)",
+  text: "the helicopters in a room: controller/heliform.ts (heliSlot, wingAt, wingSet, wingGuide), controller/helinet.ts (readTaskTold, RoomTasks.hear); our own loss kept off another's view: game/ownloss.ts (OwnLoss)",
   threshold: 0.9,
   verify: [
-    ["bun", "test", "tests/helinet.test.ts", "tests/heli-form.test.ts"],
-    ["bun", "test", "tests/verify/room-heli-explore.test.ts", "-t", "on her wing in real time|witnesses"],
+    ["bun", "test", "tests/helinet.test.ts", "tests/heli-form.test.ts", "tests/ownloss.test.ts"],
+    [
+      "bun",
+      "test",
+      "tests/verify/room-heli-explore.test.ts",
+      "-t",
+      "on her wing in real time|witnesses|lost, then another|told while another",
+    ],
   ],
   mutants: (read) => [
     ...["heliSlot", "wingAt", "wingSet", "wingGuide"].flatMap((f) => stepMutants(read, "src/controller/heliform.ts", f, { flips: false })),
     ...["readTaskTold", "RoomTasks.hear"].flatMap((f) => stepMutants(read, "src/controller/helinet.ts", f, { flips: false })),
+    ...["raise", "owe", "drop", "begin", "left", "end", "giveBack"].flatMap((f) =>
+      stepMutants(read, "src/game/ownloss.ts", `OwnLoss.${f}`, { flips: false }),
+    ),
   ],
 };
 

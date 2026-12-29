@@ -60,8 +60,8 @@ export default {
     "Près de Saturne, devant la sphère dans l'espace : la traverser vers une autre galaxie.",
   "Through the wormhole to Gargantua's side": "À travers le trou de ver, du côté de Gargantua",
   "4 · Miller's planet": "4 · La planète de Miller",
-  "Every hour here is seven years on Earth. Down to the sea, back up before the wave.":
-    "Chaque heure ici, c'est sept ans sur Terre. Descendre jusqu'à la mer, remonter avant la vague.",
+  "“Every hour here is seven years on Earth”, says the film; by this game's physics, about 1 h 11 min. Down to the sea, back up before the wave.":
+    "« Chaque heure ici, c'est sept ans sur Terre », dit le film ; par la physique du jeu, environ 1 h 11. Descendre jusqu'à la mer, remonter avant la vague.",
   "Down to the sea (below 5 km)": "Jusqu'à la mer (sous 5 km)",
   "Back up, away from the wave (above 60 km)": "Remonter, loin de la vague (au-dessus de 60 km)",
   "5 · Mann": "5 · Mann",

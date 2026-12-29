@@ -222,7 +222,8 @@ de chacun reçue par l'autre à −8 à −12 dBFS, allumée « parle », deux b
   est à chaque image, son type, ses gouvernes, son train, sa tuyère et sa flamme, ses instruments (sa
   télémétrie quatre fois par seconde : le carburant, la manette, le train, les volets, l'aérofrein) —, **toutes
   les vues** du jeu sur lui (le cockpit et son écran panoramique, la poursuite, le fly-by, la vue libre autour
-  de lui…) ; vos propres échantillons ne sont pas envoyés.
+  de lui…) ; vos propres échantillons ne sont pas envoyés. Votre appareil perdu avant : son écran s'efface pendant ce temps, et revient avec
+  vos commandes, sur votre appareil tel qu'il s'est perdu, avec ses choix.
 - **Un spectateur** (le lien de la salle avec `&role=spectator`, ou le rôle du panneau) suit aussitôt le premier
   pilote ; **un écran instruments** (`&role=instruments`) aussi, dans son cockpit.
 - **La caméra de mort** : abattu en match par un autre, on suit son avion jusqu'à ce qu'on revole.

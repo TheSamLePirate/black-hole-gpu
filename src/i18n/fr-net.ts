@@ -285,6 +285,8 @@ export default {
   "link cut": "liaison coupée",
   "{0}'s link to the server is cut — held a while": "La liaison de {0} au serveur est coupée — gardé un moment",
   "{0} is back": "{0} est de retour",
+  "Your own craft: {0}": "Votre appareil : {0}",
+  "Your craft, where it was lost": "Votre appareil, là où il s'est perdu",
   "NOT RECEIVED": "NON REÇU",
   "{0}'s displays": "les écrans de {0}",
 } satisfies Record<string, string>;

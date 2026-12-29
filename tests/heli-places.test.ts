@@ -13,7 +13,8 @@ import { flight, resetFlights, type Run } from "./helpers/flight";
 
 // H6 (docs/PLAN-NAVETTE-HELICOPTERES.md), in the game: where the H145 lands by itself — a roof, a ship under way, beside what stands there —,
 // what it flies over, the water with its floats and without. The buildings through the mesh cells' solids, the ship the carriers' own.
-setDefaultTimeout(60_000);
+// (a guard against a hang, not a speed: 10 to 30 s of computing, over a minute on a Mac shared by five sessions — 29 Dec 2026)
+setDefaultTimeout(180_000);
 const LAND = { lat: 34.905, lon: -117.884 };
 const SEA = { lat: 42.6, lon: 6.1 };
 const GROUND = 702;
