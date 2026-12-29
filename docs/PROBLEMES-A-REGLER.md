@@ -51,7 +51,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Le texte dit Ctrl. Attendu : la touche du canon : Espace.
 - **Preuve** : lu et relu dans le code, pas vu dans le jeu. **Piste** : « Espace ». Guide à relire : `f35`.
 
-### Drone au tactile : ni montée ni descente en ALT HOLD ou en drone photo, aucun bouton pour armer (relevé le 29 décembre 2026, guides)
+### ~~Drone au tactile : ni montée ni descente en ALT HOLD ou en drone photo, aucun bouton pour armer (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`624f2e53f`) : levier rappelé au milieu en ALT HOLD et sur un drone photo, touches ARMER, mode et REPOSER ; `tests/dronesim-hands.test.ts` ; à voir à l'image
 
 - **Où** : Drone, tactile (`src/ui/touchflight.ts`, `thrInput`).
 - **Vu** : Sans effet sur un drone photo ni en ALT HOLD ; aucun bouton pour armer. Attendu : le levier fait monter et descendre ; des boutons arment et changent de mode.
@@ -63,7 +63,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Aucun écran n'appelle la planification : l'entrée répond toujours que rien n'est planifié. Attendu : un transfert se planifie quelque part, puis s'exécute là.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : ajouter l'écran qui planifie, ou retirer l'entrée. Guide à relire : `ranger`, `endurance`.
 
-### Drone : Maj+X relance en plein vol quand Maj tient les gaz (relevé le 29 décembre 2026, guides)
+### ~~Drone : Maj+X relance en plein vol quand Maj tient les gaz (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`624f2e53f`) : en vol, coupe les gaz ; un second Maj+X repose ; `tests/dronesim-hands.test.ts`
 
 - **Où** : Drone : Maj monte les gaz, Maj+X relance.
 - **Vu** : Le drone est relancé en plein vol. Attendu : presser X, gaz tenus, coupe.
@@ -267,19 +267,19 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : L'entrée s'appelle « Voler en F-35 » (`src/main.ts`, vers 7386).
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : nommer l'appareil piloté. Guide à relire : `a320`.
 
-### Le drone reçoit la roue des vaisseaux (relevé le 29 décembre 2026, guides)
+### ~~Le drone reçoit la roue des vaisseaux (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`624f2e53f`) : `src/ui/dronewheel.ts`
 
 - **Où** : Drone.
 - **Vu** : Il reçoit la roue des vaisseaux, dont des fonctions lui sont refusées.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : une roue à lui : modèle, mode, école, courses. Guide à relire : `drone`.
 
-### Drones : l'inclinaison de caméra propre à chaque modèle ne sert pas (relevé le 29 décembre 2026, guides)
+### ~~Drones : l'inclinaison de caméra propre à chaque modèle ne sert pas (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`624f2e53f`) : `camTiltTaken` ; celle que le joueur a choisie reste
 
 - **Où** : Drones, inclinaison de la caméra (`src/drone/tuning.ts`).
 - **Vu** : Celle propre à chaque modèle ne sert jamais : 30° pour tous.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : lire l'inclinaison du modèle quand le réglage n'a pas été touché. Guide à relire : `drone`.
 
-### Course de drones : la prochaine porte est jaune sur la carte, verte dans le paysage (relevé le 29 décembre 2026, guides)
+### ~~Course de drones : la prochaine porte est jaune sur la carte, verte dans le paysage (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`624f2e53f`) : verte des deux côtés
 
 - **Où** : Prochaine porte d'une course.
 - **Vu** : Jaune sur la carte, verte dans le paysage.
@@ -382,7 +382,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Échap annule l'étape en cours, mais retire aussi l'écran de la pile d'Échap : un second Échap ne le ferme plus. Tant qu'il est ouvert, manettes et radios restent suspendues ; seul le bouton Retour en sort. Attendu : un Échap annule l'étape, le suivant ferme l'écran.
 - **Preuve** : lu et relu dans le code ; une capture montre cet écran resté ouvert en vol, ce qui va dans ce sens. **Piste** : se réinscrire dans la pile quand l'écran reste ouvert, ou prendre l'annulation par `onEscapePriority`. Guide à relire : `drone`.
 
-### Drone, profils : le champ du nom est un grand rectangle gris (relevé le 29 décembre 2026, guides, kerr-mini)
+### ~~Drone, profils : le champ du nom est un grand rectangle gris (relevé le 29 décembre 2026, guides, kerr-mini)~~ — réglé le 29 décembre 2026 (`624f2e53f`) ; à voir à l'image
 
 - **Où** : Réglages, drone, profils et Betaflight (`src/ui/settings/drone-profiles.ts:108`).
 - **Vu** : le champ « Nom du profil » occupe un grand bloc gris de plusieurs lignes, sans le style des autres champs. Attendu : une ligne, comme la recherche des réglages.
@@ -433,7 +433,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 
 - **Où** : HUD de rentrée du Ranger. **Vu** : 40° est l'incidence voulue, mais le rouge annonce une alarme. **Preuve** : relevé sur une capture du jeu par le rédacteur (`hud-rentree`), non relu dans le code. **Piste** : le seuil selon la phase. Guide à relire : `ranger`.
 
-### Drone photo au lac Blanc : sur le dos avant d'être armé (relevé le 29 décembre 2026, guides, kerr-mini)
+### ~~Drone photo au lac Blanc : sur le dos avant d'être armé (relevé le 29 décembre 2026, guides, kerr-mini)~~ — réglé le 29 décembre 2026 (`4df399f33`) : posé sur la place douce la plus proche (jusqu'à 64 m) ; sur 52°, il finissait à 133° de roulis ; les deux relevés ci-dessous restent ouverts
 
 - **Où** : départ « lac Blanc », sol en pente.
 - **Vu** : roulis de 158° avant tout ordre, armement refusé (THROTTLE, ANGLE). Attendu : posé à plat, prêt à partir. **Preuve** : lu dans le journal d'une capture et vu à l'image ; cause non prouvée, supposée : la pente au point de départ. **Piste** : chercher une place plate autour du point. Guide à relire : `drone`.

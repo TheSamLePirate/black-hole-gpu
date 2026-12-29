@@ -24273,3 +24273,13 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   `heli-explore` repassé en entier : 14/14 (lot 2, avant l'inversion des voyants OFF).
 - **Limites** : rien de ce lot vu à l'image encore (e2e groupé à la fin) ; les missions `c1`, `c4`, `c5`, `c7`, Mars, l'ISS et le secours restent à voler
   avec chaque moteur ; coût non mesuré.
+
+### 2026-12-29 05:10 UTC — Défauts relevés par les guides, lot 4 : les drones (`fix/defauts-guides`)
+
+- **Contribution à la destination** (§19 : commandes sur chaque support) : un drone se vole au doigt et a sa propre roue.
+- **Corrigé** : roue du drone (il recevait celle des vaisseaux), montée au doigt en ALT HOLD et sur un drone photo, touches ARMER, mode et REPOSER,
+  Maj+X en vol, inclinaison de caméra de chaque modèle, porte suivante verte sur la carte aussi, champ du nom de profil.
+- **Drone sur le dos au départ** : sur une pente de 52° il roulait à 133° avant d'être armé. Il se pose maintenant sur la place douce la plus
+  proche, jamais sur un lac. La pente réelle au lac Blanc n'est pas mesurée : cause supposée, à voir en jeu.
+- **Preuves** : [dronesim-hands](tests/dronesim-hands.test.ts), neuf essais sur le vrai contrôleur ; la pente échoue sans le correctif.
+- **Limites** : rien vu à l'image encore ; coût non mesuré.
