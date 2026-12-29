@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { presets } from "../src/settings";
 import { SCENE_THUMBS } from "../src/ui/scene-thumbs";
 import { AIRPORTS, localHour, MODES, MORE, type TitleGame, VESSELS } from "../src/ui/title/activities";
-import { framePosition, MODE_ART, TURNTABLES } from "../src/ui/title/art";
-import { agoText } from "../src/ui/title/title";
+import { MODE_ART, TURNTABLES } from "../src/ui/title/art";
+import { agoText, saveLine } from "../src/ui/title/title";
 
 // The title screen's catalogue (PLAN-TITRE-AAA E2): every picture and every scene it names exists, every entry
 // is in French and English, and each launch reaches the game by the call it says.
@@ -31,16 +31,13 @@ test("six modes, each with its picture and its entries, ids unique", () => {
   const at = Date.UTC(2026, 10, 26, 15, 49);
   expect(localHour(-118.41, at)).toEqual({ hhmm: "07:55", day: true });
   expect(localHour(139.78, at).day).toBeFalse();
-  for (const v of VESSELS) expect(TURNTABLES[v.id]).toBeTruthy();
+  for (const v of VESSELS) expect(TURNTABLES[v.id].film && TURNTABLES[v.id].first).toBeTruthy();
 });
 
-test("a turntable's sheet: 36 views, 6 a row, the frame wrapping round", () => {
-  expect(framePosition(0)).toBe("0% 0%");
-  expect(framePosition(5)).toBe("100% 0%");
-  expect(framePosition(6)).toBe("0% 20%");
-  expect(framePosition(35)).toBe("100% 100%");
-  expect(framePosition(36)).toBe("0% 0%");
-  expect(framePosition(-1)).toBe("100% 100%");
+test("a saved game's line: its state and its date in the page's language, the rest as it is", () => {
+  expect(saveLine("Gargantua · KERR ORBIT · 2067-01-01 00:00", "en")).toBe("Gargantua · KERR ORBIT · 1 Jan 2067, 00:00");
+  expect(saveLine("Earth · IN ORBIT 400 km · 2026-07-14 09:05", "en")).toBe("Earth · IN ORBIT 400 km · 14 Jul 2026, 09:05");
+  expect(saveLine("no date here", "fr")).toBe("no date here");
 });
 
 test("each launch calls the game as it says; the scenes it names exist", () => {

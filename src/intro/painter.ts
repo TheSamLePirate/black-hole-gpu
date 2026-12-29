@@ -1,123 +1,24 @@
-// The intro's pictures (PLAN-TITRE-AAA E1): the procedural background — a few layers of stars drifting, a faint
-// galactic haze in the disk's amber and night blue, a warm light behind the title's mark (the black hole itself is
-// that mark: the game's own, rendered — assets/title/kerr-mark.webp) — and the loading orb. Drawn in the
-// intro's Worker (src/intro/worker.ts, on OffscreenCanvas: never held up by the main thread compiling), or in the
-// page where there is no OffscreenCanvas. WebGL2 for the background; a 2D sky where there is none.
+// The intro's pictures (PLAN-TITRE-AAA E1; docs/PLAN-AVANT-JEU-AAA.md): the black hole behind the sequence and the title
+// (src/intro/hole.ts, WebGL2, its camera src/intro/path.ts) and the loading orb. Drawn in the intro's Worker (src/intro/worker.ts, on
+// OffscreenCanvas: never held up by the main thread compiling), or in the page where there is no OffscreenCanvas. A still sky in 2D
+// where there is no WebGL2 — the page then shows its emblem's picture. It keeps to its place: the screen's rate only while the
+// camera travels, 30 images a second after, none while a page hides it; its size lowered where the GPU cannot follow.
 
+import { HoleRenderer } from "./hole";
 import { drawOrb, type OrbState } from "./orb";
+import { holePose, type IntroVersion, lean, travelling } from "./path";
 
 type Canvas2D = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 type AnyCanvas = OffscreenCanvas | HTMLCanvasElement;
 
-/** the background drawn at this share of the screen's pixels (soft by nature: a haze, a few stars) */
-export const BG_SCALE = 0.5;
-/** the background's frame rate cap: it drifts, nothing in it needs more */
-const BG_FPS = 30;
-
-const VERT = `#version 300 es
-in vec2 p;
-void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
-
-const FRAG = `#version 300 es
-precision highp float;
-uniform vec2 uRes;
-uniform float uT;
-out vec4 o;
-
-float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
-}
-float fbm(vec2 p) {
-  float s = 0.0, a = 0.5;
-  for (int i = 0; i < 5; i++) { s += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
-  return s;
-}
-// one layer of stars: a few cells of a grid lit, each a soft point, its colour by its temperature
-vec3 stars(vec2 p, float scale, float density) {
-  vec2 g = p * scale, id = floor(g), f = fract(g) - 0.5;
-  if (h21(id) > density) return vec3(0.0);
-  vec2 off = vec2(h21(id + 3.1), h21(id + 7.7)) - 0.5;
-  float d = length(f - off * 0.7);
-  float mag = pow(h21(id + 1.3), 6.0);
-  float sig = 0.03 + 0.045 * mag;
-  float tw = 0.78 + 0.22 * sin(uT * (0.7 + 2.5 * h21(id + 5.0)) + h21(id) * 60.0);
-  vec3 tint = mix(vec3(1.0, 0.86, 0.7), vec3(0.74, 0.84, 1.0), h21(id + 9.0));
-  return tint * exp(-d * d / (2.0 * sig * sig)) * (0.3 + 1.4 * mag) * tw;
-}
-
-void main() {
-  vec2 uv = gl_FragCoord.xy / uRes;
-  float aspect = uRes.x / uRes.y;
-  vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
-  // (the sky drifting slowly; the black hole itself is the title's mark — the game's own, rendered)
-  vec2 src = p;
-  vec2 drift = vec2(uT * 0.0016, uT * 0.0004);
-
-  vec3 col = vec3(0.0);
-  // the galaxy's band: a slow haze, the disk's amber where it thickens, night blue elsewhere
-  vec2 q = src + drift * 2.0;
-  float band = exp(-pow(dot(q, normalize(vec2(0.42, 1.0))) * 2.4, 2.0));
-  float n = fbm(q * 1.6 + vec2(3.0, uT * 0.003));
-  float n2 = fbm(q * 4.2 - vec2(uT * 0.002, 1.0));
-  col += mix(vec3(0.018, 0.03, 0.075), vec3(0.2, 0.1, 0.035), smoothstep(0.45, 0.85, n)) * band * (0.4 + 0.9 * n * n2);
-  col += vec3(0.006, 0.01, 0.022) * (0.5 + n);
-  // the stars, three depths
-  col += stars(src + drift, 70.0, 0.10) * 0.55;
-  col += stars(src + drift * 1.8 + 11.3, 38.0, 0.07) * 0.8;
-  col += stars(src + drift * 3.0 + 27.1, 22.0, 0.035) * 0.8;
-  // a warm light behind the title's mark (the hero, above the centre)
-  col += vec3(1.0, 0.55, 0.22) * 0.05 * exp(-length((p - vec2(0.0, 0.1)) * vec2(0.8, 1.6)) / 0.22);
-
-  // the film: a vignette, a grain, a soft shoulder
-  vec2 v = uv - 0.5;
-  col *= 1.0 - 0.9 * dot(v, v);
-  col = 1.0 - exp(-col * 1.35);
-  col += (h21(gl_FragCoord.xy + fract(uT) * 97.0) - 0.5) * 0.018;
-  o = vec4(max(col, 0.0), 1.0);
-}`;
-
-/** The background: WebGL2, its one full-screen triangle. */
-class GlSky {
-  private gl: WebGL2RenderingContext;
-  private uRes: WebGLUniformLocation | null;
-  private uT: WebGLUniformLocation | null;
-
-  constructor(gl: WebGL2RenderingContext) {
-    this.gl = gl;
-    const sh = (type: number, src: string) => {
-      const s = gl.createShader(type)!;
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? "intro shader");
-      return s;
-    };
-    const prog = gl.createProgram()!;
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) ?? "intro program");
-    gl.useProgram(prog);
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(prog, "p");
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    this.uRes = gl.getUniformLocation(prog, "uRes");
-    this.uT = gl.getUniformLocation(prog, "uT");
-  }
-
-  draw(w: number, h: number, t: number) {
-    const gl = this.gl;
-    gl.viewport(0, 0, w, h);
-    gl.uniform2f(this.uRes, w, h);
-    gl.uniform1f(this.uT, t);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }
-}
+/** the picture's longest side [pixels]: the film's grain and the edges; the hole itself, at most SCENE_MAX (soft by nature) */
+const CANVAS_MAX = 2560;
+const SCENE_MAX = 1440;
+const SCENE_MIN = 0.35;
+/** the rate once the camera has settled [images/s] */
+const REST_FPS = 30;
+/** the GPU time a picture may take [ms]: past it, a smaller one (EXT_disjoint_timer_query_webgl2) */
+const BUDGET_MS = 5;
 
 /** Where there is no WebGL2: a still sky in 2D — the haze and the stars, drawn once per size. */
 function drawFlatSky(ctx: Canvas2D, w: number, h: number) {
@@ -144,37 +45,89 @@ export interface PainterInit {
   h: number;
   dpr: number;
   orbPx: number;
+  /** which sequence plays, and since when [ms since the epoch — the page's clock and the Worker's have their own origins] */
+  version: IntroVersion;
+  since: number;
+}
+
+const epoch = () => performance.timeOrigin + performance.now();
+
+/** The sequence's own clock: the time since the page began, hurried to its end when the player passes it. */
+export class SequenceClock {
+  private passedAt: number | null = null;
+  constructor(
+    private since: number,
+    private version: IntroVersion,
+  ) {}
+  /** the time where the sequence's camera has settled [s] */
+  private get end() {
+    return this.version === "full" ? 6 : 1.8;
+  }
+  pass(now: number) {
+    this.passedAt ??= now;
+  }
+  /** seconds into the sequence at `now` [ms, epoch] */
+  at(now: number): number {
+    const t = Math.max(0, (now - this.since) / 1000);
+    if (this.passedAt === null) return t;
+    const p = Math.max(0, (this.passedAt - this.since) / 1000);
+    if (p >= this.end) return t;
+    // (passed: what is left of it in 0.8 s)
+    const d = Math.max(0, (now - this.passedAt) / 1000);
+    const k = (this.end - p) / 0.8;
+    return d < 0.8 ? p + d * Math.max(k, 1) : Math.max(this.end + (d - 0.8), p + d);
+  }
 }
 
 /** The intro's two pictures and their loop. */
 export class IntroPainter {
-  private sky: GlSky | null = null;
+  private hole: HoleRenderer | null = null;
+  private gl: WebGL2RenderingContext | null = null;
   private flat: Canvas2D | null = null;
   private flatDrawn = "";
   private orbCtx: Canvas2D;
   private state: OrbState | null = null;
   private orbFade = 0;
   private t0 = performance.now();
+  private clock: SequenceClock;
+  private dockAt: number | null = null;
+  private resting = false;
   private lastBg = -1e9;
+  private lastFrame = 0;
   private raf = 0;
   private stopped = false;
   private o: PainterInit;
+  /** the GPU's time for the hole [ms], smoothed (0: not measured) */
+  gpuMs = 0;
+  private timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null = null;
+  private query: WebGLQuery | null = null;
+  private late = 0;
+  private share = 1;
   /** what drew the background: "webgl2", "2d", or "none" */
   readonly mode: "webgl2" | "2d" | "none";
 
   constructor(o: PainterInit) {
     this.o = o;
-    const gl = o.bg.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "low-power" }) as WebGL2RenderingContext | null;
+    this.clock = new SequenceClock(o.since, o.version);
+    const gl = o.bg.getContext("webgl2", {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: "low-power",
+    }) as WebGL2RenderingContext | null;
     let mode: "webgl2" | "2d" | "none" = "none";
     if (gl) {
       try {
-        this.sky = new GlSky(gl);
+        this.hole = new HoleRenderer(gl);
+        this.gl = gl;
+        this.timer = gl.getExtension("EXT_disjoint_timer_query_webgl2");
         mode = "webgl2";
-      } catch {
-        this.sky = null;
+      } catch (e) {
+        console.warn("The intro's black hole could not be drawn:", e);
+        this.hole = null;
       }
-    }
-    if (!this.sky) {
+    } else {
       this.flat = o.bg.getContext("2d") as Canvas2D | null;
       if (this.flat) mode = "2d";
     }
@@ -185,10 +138,47 @@ export class IntroPainter {
 
   size(w: number, h: number, dpr: number) {
     Object.assign(this.o, { w, h, dpr });
-    const k = Math.min(dpr, 2) * BG_SCALE;
-    this.o.bg.width = Math.max(1, Math.round(Math.min(w * k, 1600)));
-    this.o.bg.height = Math.max(1, Math.round((h * this.o.bg.width) / Math.max(w, 1)));
-    this.o.orb.width = this.o.orb.height = Math.round(this.o.orbPx * Math.min(dpr, 2));
+    const k = Math.min(dpr, 2);
+    const f = Math.min(1, CANVAS_MAX / Math.max(w * k, h * k, 1));
+    this.o.bg.width = Math.max(2, Math.round(w * k * f));
+    this.o.bg.height = Math.max(2, Math.round(h * k * f));
+    this.o.orb.width = this.o.orb.height = Math.round(this.o.orbPx * k);
+    this.rescale();
+    this.lastBg = -1e9;
+  }
+
+  private rescale() {
+    if (!this.hole) return;
+    const most = Math.max(this.o.bg.width, this.o.bg.height);
+    this.hole.scale = Math.min(1, SCENE_MAX / most) * this.share;
+  }
+
+  /** The Milky Way's picture has come. */
+  milkyWay(image: ImageBitmap) {
+    this.hole?.milkyWay(image, this.clock.at(epoch()));
+  }
+
+  /** The sequence passed: its end soon. */
+  skip() {
+    this.clock.pass(epoch());
+  }
+
+  /** The name handed over to the title: the camera glides to its place there. */
+  dock() {
+    this.dockAt ??= epoch();
+  }
+
+  /** The pointer over the title (none with reduced motion). */
+  look(x: number, y: number) {
+    if (this.o.version !== "still") this.lookTo = { x, y };
+  }
+  private lookTo = { x: 0, y: 0 };
+  private looked = { x: 0, y: 0 };
+
+  /** Hidden by a page over it (nothing drawn), or seen again. */
+  rest(on: boolean) {
+    this.resting = on;
+    if (on) this.hole?.rest();
     this.lastBg = -1e9;
   }
 
@@ -199,23 +189,65 @@ export class IntroPainter {
   }
   private orbTarget = 1;
 
-  /** One frame at `now` [ms]. */
+  /** The last picture's GPU time, when it is known: the next one smaller past the budget (never larger again: no pumping). */
+  private judge() {
+    const gl = this.gl!;
+    if (!this.query || !this.timer) return;
+    if (!gl.getQueryParameter(this.query, gl.QUERY_RESULT_AVAILABLE)) return;
+    const ms = gl.getQueryParameter(this.query, gl.QUERY_RESULT) / 1e6;
+    const bad = gl.getParameter(this.timer.GPU_DISJOINT_EXT);
+    gl.deleteQuery(this.query);
+    this.query = null;
+    if (bad || !(ms > 0)) return;
+    this.gpuMs = this.gpuMs ? this.gpuMs + (ms - this.gpuMs) * 0.15 : ms;
+    if (ms > BUDGET_MS) this.late++;
+    else this.late = Math.max(0, this.late - 1);
+    if (this.late >= 6 && this.share > SCENE_MIN) {
+      this.late = 0;
+      this.share = Math.max(SCENE_MIN, this.share * Math.max(0.6, Math.sqrt((BUDGET_MS * 0.8) / this.gpuMs)));
+      this.rescale();
+    }
+  }
+
+  /** One frame at `now` [ms, this scope's performance clock]. */
   frame(now: number) {
-    const t = (now - this.t0) / 1000;
-    if (now - this.lastBg >= 1000 / BG_FPS - 2) {
+    const at = performance.timeOrigin + now;
+    const t = this.clock.at(at);
+    const dock = this.dockAt === null ? null : Math.max(0, (at - this.dockAt) / 1000);
+    const { width: w, height: h } = this.o.bg;
+    // (the lean: towards the pointer, softly — at the screen's rate while it moves)
+    const dt = Math.min((now - this.lastFrame) / 1000, 0.1);
+    this.lastFrame = now;
+    const k = 1 - Math.exp(-dt * 2.6);
+    this.looked.x += (this.lookTo.x - this.looked.x) * k;
+    this.looked.y += (this.lookTo.y - this.looked.y) * k;
+    const leaning = Math.abs(this.lookTo.x - this.looked.x) + Math.abs(this.lookTo.y - this.looked.y) > 0.02;
+    const every = leaning || travelling(t, this.o.version, dock) ? 0 : 1000 / REST_FPS - 2;
+    if (!this.resting && now - this.lastBg >= every) {
       this.lastBg = now;
-      const { width: w, height: h } = this.o.bg;
-      if (this.sky) this.sky.draw(w, h, t);
-      else if (this.flat && this.flatDrawn !== `${w}×${h}`) {
+      if (this.hole && this.gl) {
+        const gl = this.gl;
+        this.judge();
+        const q = this.timer && !this.query ? gl.createQuery() : null;
+        if (q) gl.beginQuery(this.timer!.TIME_ELAPSED_EXT, q);
+        this.hole.draw(w, h, t, lean(holePose(t, this.o.version, dock, w / h), this.looked.x, this.looked.y));
+        if (q) {
+          gl.endQuery(this.timer!.TIME_ELAPSED_EXT);
+          this.query = q;
+        }
+      } else if (this.flat && this.flatDrawn !== `${w}×${h}`) {
         drawFlatSky(this.flat, w, h);
         this.flatDrawn = `${w}×${h}`;
       }
     }
+    if (this.orbTarget === 0 && this.orbFade === 0) return;
+    this.orbFade += (this.orbTarget - this.orbFade) * 0.08;
+    // (gone: cleared once, then nothing more to draw)
+    if (this.orbTarget === 0 && this.orbFade < 0.01) this.orbFade = 0;
     const ctx = this.orbCtx;
     const s = this.o.orb.width;
     ctx.clearRect(0, 0, s, s);
-    this.orbFade += (this.orbTarget - this.orbFade) * 0.08;
-    if (this.state && this.orbFade > 0.01) drawOrb(ctx, this.state, 0, 0, s, t, this.orbFade);
+    if (this.state && this.orbFade > 0.01) drawOrb(ctx, this.state, 0, 0, s, (now - this.t0) / 1000, this.orbFade);
   }
 
   /** Runs the loop (requestAnimationFrame where the scope has it — a Worker in Chrome does —, else a timer). */
@@ -235,5 +267,7 @@ export class IntroPainter {
   stop() {
     this.stopped = true;
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(this.raf);
+    // (its GPU memory given back at once, not at the next collection)
+    this.gl?.getExtension("WEBGL_lose_context")?.loseContext();
   }
 }

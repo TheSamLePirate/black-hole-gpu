@@ -2,11 +2,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { App, E2E, stopServer } from "./lib/app";
 
 // On foot and the free camera on the title (PLAN-TITRE-AAA E6), by real events: the worlds by Q / E (the weather
-// only on the Earth), the place pinned on the planisphere, the hour by → on its row; a place found by a search
+// only on the Earth), the globe turned to the place, a point of it clicked, the hour by → on its row; a place found by a search
 // ("eiffel": the Atlas's destination); a walk launched — the astronaut on the Moon at noon of its own day (the Sun
 // high: the probe's cosine), then at night (the Sun below); the free camera's gallery — its tabs by Q / E, a scene
 // launched, the free camera in it.
 // SHOTS=1: its screens captured in docs/progress/title-aaa.
+// Duration: ~2 min on kerr-mini
+// Done when: the free camera is in the scene launched from its gallery
 
 const SHOTS = process.env.SHOTS === "1" ? "docs/progress/title-aaa" : process.env.SHOTS;
 
@@ -56,17 +58,34 @@ describe.skipIf(!E2E)("on foot and the free camera, on the title", () => {
     expect(await value("title-foot-hour")).toBe(label);
   };
 
-  test("the worlds by Q / E; the place pinned on the planisphere; the hour by →", async () => {
+  test("the worlds by Q / E; the globe turned to the place, a point of it clicked a place too; the hour by →", async () => {
     await toMode("foot");
     expect(await world()).toBe("moon");
     expect(await focused()).toBe("title-foot-go");
     expect(await value("title-foot-place")).toMatch(/Apollo 11/);
-    // (Tranquility: 0.67° N 23.47° E — just right of the map's middle)
-    const pin = await app.js<{ x: number; y: number }>(
-      `(() => { const f = document.querySelector("[data-testid=title-foot-map]").getBoundingClientRect(), p = document.querySelector(".tt-map-pin").getBoundingClientRect(); return { x: (p.x + p.width / 2 - f.x) / f.width, y: (p.y + p.height / 2 - f.y) / f.height }; })()`,
+    // (the globe turned until the place is before us: its pin near the globe's middle — right of the page's, under its head)
+    await app.waitFor(`document.querySelector("[data-testid=title-foot-map]").dataset.state === "there"`, 20_000);
+    const box = await app.js<{ x: number; y: number; w: number; h: number }>(
+      `(() => { const p = document.querySelector(".tt-map-pin").getBoundingClientRect(); return { x: p.x + p.width / 2, y: p.y + p.height / 2, w: innerWidth, h: innerHeight }; })()`,
     );
-    expect(pin.x).toBeCloseTo(0.565, 2);
-    expect(pin.y).toBeCloseTo(0.496, 2);
+    expect(Math.abs(box.x - box.w * 0.655)).toBeLessThan(box.h * 0.13);
+    expect(Math.abs(box.y - box.h * 0.44)).toBeLessThan(box.h * 0.13);
+    // (a click to its left: a point to its west, near the same height; the arrow back to the listed places)
+    const x = box.x - box.h * 0.1;
+    await app.mouse("move", x, box.y);
+    await app.mouse("down", x, box.y);
+    await app.mouse("up", x, box.y);
+    await settle();
+    const at = await app.js<{ lat: number; lon: number; id: string }>(`JSON.parse(localStorage.getItem("kerr.title.foot")).place.moon`);
+    console.log(`  clicked: ${at.id}`);
+    expect(at.id).toMatch(/^pt:/);
+    expect(at.lon).toBeGreaterThan(-15);
+    expect(at.lon).toBeLessThan(18);
+    expect(Math.abs(at.lat)).toBeLessThan(10);
+    expect(await value("title-foot-place")).toMatch(/coordinates/i);
+    await app.js(`(document.querySelector("[data-testid=title-foot-place]").focus(), true)`);
+    await app.press("ArrowRight");
+    await settle();
     expect(await app.js<boolean>(`!!document.querySelector("[data-testid=title-foot-weather]")`)).toBe(false);
     await setHour("Noon");
     await shot("E6-1-a-pied-lune");

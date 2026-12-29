@@ -1,10 +1,13 @@
-// The intro (PLAN-TITRE-AAA E1), in place of the old loading screen: its sequence plays in CSS from the page's first
-// paint (index.html, intro.css) — black, the studio, the name, the logo —; this starts its Worker (the background,
-// the orb: src/intro/worker.ts), follows the boot's stages (the orb's state, the stage, the percentage, the detail
-// on a click), lets a key, a click or a touch pass the sequence, hands the name over to the title's logo when the
-// sequence ends, and lifts it all onto the live scene once its first image and the assets it needs (its sky) are in
-// — or on "Enter now". Afterwards, assets loaded on demand show in a small pill.
+// The intro (PLAN-TITRE-AAA E1, docs/PLAN-AVANT-JEU-AAA.md), in place of the old loading screen: its sequence plays from the page's
+// first paint — the words in CSS (index.html, intro.css), the black hole in its Worker, which index.html starts (src/intro/worker.ts)
+// —; this takes both over: follows the boot's stages (the orb's state, the stage, the percentage, the detail on a click), lets a
+// key, a click or a touch pass the sequence, hands the name over to the title's logo when the sequence ends, and lifts once the
+// game's first image and the assets it needs (its sky) are in — or on "Enter now". The black hole then stays behind the title, if
+// one is open (keepBehind), until the title closes: the game's own scene is there under it. Afterwards, assets loaded on demand
+// show in a small pill.
 
+import markUrl from "../../assets/title/kerr-mark.webp";
+import milkyWayUrl from "../../assets/title/milkyway-soft.webp";
 import { t, tf } from "../i18n";
 import { loading, type Stage } from "../loading";
 import { store } from "../util/storage";
@@ -12,18 +15,26 @@ import { drawOrb, type OrbState, orbStateFor } from "./orb";
 import { IntroPainter } from "./painter";
 import type { IntroMessage } from "./worker";
 
-/** the sequence's lengths [ms] (intro.css: the full one's last move ends at 6.8 s, the short one's at 1.6 s) */
-export const FULL_MS = 6500;
+/** the sequence's lengths [ms] (intro.css and path.ts keep the same clock: the full one's last move ends at 6.3 s, the short one's
+ *  at 1.6 s) */
+export const FULL_MS = 6400;
 export const SHORT_MS = 1500;
 /** after the first image: at most this long for the remaining assets [ms] */
 const MAX_WAIT = 12000;
 /** the orb's size in CSS pixels (intro.css .in-orb) */
-const ORB_PX = 64;
+const ORB_PX = 44;
 /** the mark kept once the full intro was seen, and the build it was seen in */
 const SEEN = "kerr.intro.seen";
 const SEEN_BUILD = "kerr.intro.build";
 
 const fmtMB = (b: number) => (b / 1048576).toFixed(b < 10 * 1048576 ? 1 : 0);
+
+/** what index.html's script left: the Worker started, since when, what it draws with (its "ready", if it came before this) */
+interface Started {
+  since: number;
+  worker: Worker | null;
+  mode: string | null;
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) {
   const e = document.createElement(tag);
@@ -43,6 +54,8 @@ export class Intro {
   private root: HTMLElement;
   private stageEl: HTMLElement;
   private pctEl: HTMLElement;
+  /** the thin line at the page's foot: how far the loading is */
+  private barEl: HTMLElement | null = null;
   private steps: HTMLElement;
   private orbBtn: HTMLButtonElement;
   private enter: HTMLButtonElement;
@@ -70,6 +83,8 @@ export class Intro {
 
   /** Where it stands (__bh.intro(): the tests). */
   status() {
+    // (the GPU's time: asked of the Worker now, said at the next call)
+    this.tell({ type: "stats" });
     return {
       bg: this.bgMode,
       orb: this.orb,
@@ -78,7 +93,69 @@ export class Intro {
       docked: this.docked,
       lifted: this.lifted,
       short: document.documentElement.classList.contains("intro-short"),
+      behindTitle: this.behindTitle,
+      gpuMs: this.gpuMs,
     };
+  }
+
+  /** the element the black hole stays behind once the intro has gone (the title's), or null: none open — it stops */
+  keepBehind: () => HTMLElement | null = () => null;
+  private kept: HTMLCanvasElement | null = null;
+  private bg: HTMLCanvasElement | null = null;
+
+  /** whether the black hole is what one sees behind the title: the game's own scene hidden under it */
+  get behindTitle() {
+    return this.kept !== null;
+  }
+
+  /** The title closed: its black hole gone towards us as the game comes (Continue; a launch: under the entry's veil already), then
+   *  stopped, the Worker ended. */
+  dropBackdrop() {
+    const sky = this.kept;
+    if (!sky) return;
+    this.kept = null;
+    removeEventListener("pointermove", this.onLook);
+    const end = () => {
+      sky.remove();
+      this.endPainter();
+    };
+    if (document.querySelector(".en-veil") || document.documentElement.classList.contains("intro-still")) return end();
+    sky.className = "tt-sky going";
+    document.body.append(sky);
+    void sky.offsetWidth;
+    sky.classList.add("gone");
+    setTimeout(end, 750);
+  }
+
+  /** the pointer over the title: the camera leans towards it (a finger's touch: no) */
+  private onLook = (e: PointerEvent) => {
+    if (e.pointerType === "touch") return;
+    this.tell({ type: "look", x: (2 * e.clientX) / innerWidth - 1, y: 1 - (2 * e.clientY) / innerHeight });
+  };
+
+  /** A page of the title over the whole black hole (nothing drawn meanwhile), or not any more. */
+  restBackdrop(on: boolean) {
+    this.tell({ type: "rest", on });
+  }
+
+  private tell(m: IntroMessage) {
+    if (this.worker) this.worker.postMessage(m);
+    else if (this.painter) {
+      if (m.type === "size") this.painter.size(m.w, m.h, m.dpr);
+      else if (m.type === "orb") this.painter.setOrb(m.state);
+      else if (m.type === "skip") this.painter.skip();
+      else if (m.type === "dock") this.painter.dock();
+      else if (m.type === "look") this.painter.look(m.x, m.y);
+      else if (m.type === "rest") this.painter.rest(m.on);
+    }
+  }
+
+  private endPainter() {
+    removeEventListener("resize", this.onResize);
+    this.worker?.postMessage({ type: "stop" } satisfies IntroMessage);
+    this.worker = null;
+    this.painter?.stop();
+    this.painter = null;
   }
 
   /** where the name and the emblem glide at the sequence's end (the title's), or null: no title open */
@@ -99,6 +176,7 @@ export class Intro {
     }
     this.stageEl = q(".ld-stage")!;
     this.pctEl = q(".ld-pct")!;
+    this.barEl = q(".in-bar");
     this.steps = q(".in-steps")!;
     this.orbBtn = q<HTMLButtonElement>(".in-orb-btn")!;
     this.enter = q<HTMLButtonElement>(".in-enter")!;
@@ -133,37 +211,57 @@ export class Intro {
     requestAnimationFrame(this.tick);
   }
 
-  /** The background and the orb: in a Worker on OffscreenCanvas, else in the page. */
+  /** The black hole and the orb: in the Worker index.html started, else in the page. */
   private startPainter(bg: HTMLCanvasElement, orb: HTMLCanvasElement) {
-    const size = { w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1 };
-    const offscreen = typeof bg.transferControlToOffscreen === "function" && typeof Worker === "function";
-    if (offscreen) {
-      try {
-        const w = new Worker(new URL("intro-worker.js", location.href), { type: "module" });
-        const ob = bg.transferControlToOffscreen();
-        const oo = orb.transferControlToOffscreen();
-        const init: IntroMessage = { type: "init", bg: ob, orb: oo, ...size, orbPx: ORB_PX };
-        w.postMessage(init, [ob, oo]);
-        w.onerror = (e) => console.warn("The intro's Worker failed — its background stays black:", e.message);
-        w.onmessage = (e: MessageEvent<{ type: string; mode?: string }>) => {
-          if (e.data.type === "ready") this.bgMode = this.root.dataset.bg = e.data.mode ?? "none";
-        };
-        this.worker = w;
-      } catch (e) {
-        console.warn("The intro's Worker could not start:", e);
-      }
+    this.bg = bg;
+    const began = (window as unknown as { __intro?: Started }).__intro;
+    const ready = (mode: string) => {
+      this.bgMode = this.root.dataset.bg = mode;
+      if (!mode.includes("webgl2")) this.showMark();
+    };
+    if (began?.worker) {
+      const w = began.worker;
+      this.worker = w;
+      w.onmessage = (e: MessageEvent<{ type: string; mode?: string; gpuMs?: number }>) => {
+        if (e.data.type === "ready") ready(e.data.mode ?? "none");
+        else if (e.data.type === "stats") this.gpuMs = e.data.gpuMs ?? 0;
+      };
+      w.onerror = (e) => {
+        console.warn("The intro's Worker failed — its background stays black:", e.message);
+        ready("none");
+      };
+      if (began.mode) ready(began.mode);
+      // (its Milky Way, now that the page's own script is in)
+      this.tell({ type: "sky", url: new URL(milkyWayUrl, location.href).href });
     } else {
-      this.painter = new IntroPainter({ bg, orb, ...size, orbPx: ORB_PX });
+      const html = document.documentElement.classList;
+      const version = html.contains("intro-still") ? "still" : html.contains("intro-short") ? "short" : "full";
+      const since = began?.since ?? performance.timeOrigin + performance.now();
+      const size = { w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1 };
+      this.painter = new IntroPainter({ bg, orb, ...size, orbPx: ORB_PX, version, since });
       this.painter.run();
-      this.bgMode = this.root.dataset.bg = `page ${this.painter.mode}`;
+      ready(`page ${this.painter.mode}`);
     }
     addEventListener("resize", this.onResize);
   }
 
+  /** the GPU's time for the black hole [ms], as last asked (status) */
+  private gpuMs = 0;
+
+  /** Where the hole cannot be drawn: the emblem's picture over the name. */
+  private showMark() {
+    const mark = this.root.querySelector<HTMLElement>(".in-mark");
+    if (!mark || mark.firstChild) return;
+    for (const cls of ["in-mark-glow", "in-mark-img"]) {
+      const img = el("img", cls);
+      img.src = markUrl;
+      img.alt = "";
+      mark.append(img);
+    }
+  }
+
   private onResize = () => {
-    const m: IntroMessage = { type: "size", w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1 };
-    this.worker?.postMessage(m);
-    this.painter?.size(m.w, m.h, m.dpr);
+    this.tell({ type: "size", w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1 });
   };
 
   private setOrb(state: OrbState | null) {
@@ -171,9 +269,7 @@ export class Intro {
     this.orb = state;
     // (on the element too: the tests read it before __bh is there)
     this.root.dataset.orb = state ?? "";
-    const m: IntroMessage = { type: "orb", state };
-    this.worker?.postMessage(m);
-    this.painter?.setOrb(state);
+    this.tell({ type: "orb", state });
   }
 
   private onKey = (e: KeyboardEvent) => {
@@ -187,6 +283,7 @@ export class Intro {
   skip() {
     if (this.ended) return;
     this.root.classList.add("skip");
+    this.tell({ type: "skip" });
     this.endSequence();
   }
 
@@ -209,6 +306,7 @@ export class Intro {
     const target = this.dockTo();
     if (!target?.name) return;
     this.docked = true;
+    this.tell({ type: "dock" });
     document.body.classList.add("intro-docking");
     this.root.classList.add("docking");
     // (each glides and scales onto its place: the same type, the same picture — they match there)
@@ -218,16 +316,16 @@ export class Intro {
       const b = to.getBoundingClientRect();
       if (!a.width) return;
       from.style.transformOrigin = "0 0";
-      from.style.transition = "transform 0.9s cubic-bezier(0.16, 1, 0.3, 1)";
+      from.style.transition = "transform 1.1s cubic-bezier(0.62, 0, 0.12, 1)";
       from.style.transform = `translate(${(b.left - a.left).toFixed(1)}px, ${(b.top - a.top).toFixed(1)}px) scale(${(b.width / a.width).toFixed(4)})`;
     };
     glide(this.root.querySelector<HTMLElement>(".in-name"), target.name);
-    glide(this.root.querySelector<HTMLElement>(".in-mark"), target.mark);
+    if (this.root.querySelector(".in-mark-img")) glide(this.root.querySelector<HTMLElement>(".in-mark"), target.mark);
     setTimeout(() => {
       this.root.classList.add("docked");
       this.root.dataset.docked = "1";
       document.body.classList.remove("intro-docking");
-    }, 900);
+    }, 1100);
   }
 
   /** A launch chosen on the title before the game is there: said under the orb until it runs (null: no more). */
@@ -288,6 +386,7 @@ export class Intro {
     this.shown = Math.max(this.shown, Math.min(p, this.imageAt ? 1 : 0.97));
     const pct = Math.floor(this.shown * 100);
     this.pctEl.textContent = `${pct} %`;
+    this.barEl?.style.setProperty("transform", `scaleX(${this.shown.toFixed(4)})`);
     this.root.setAttribute("aria-valuenow", String(pct));
     this.renderInfo(now);
     if (this.imageAt) {
@@ -296,6 +395,7 @@ export class Intro {
       // (in once the sequence has played, the image is there and its assets — its sky — too)
       if (this.ended && (!waiting || now - this.imageAt > MAX_WAIT)) {
         this.pctEl.textContent = "100 %";
+        this.barEl?.style.setProperty("transform", "scaleX(1)");
         this.lift();
         return;
       }
@@ -307,17 +407,21 @@ export class Intro {
     if (this.lifted) return;
     this.lifted = true;
     if (!this.ended) this.skip();
-    removeEventListener("resize", this.onResize);
+    // (behind the title from now on: the canvas moved there, at the same place — or gone with the rest)
+    const host = this.keepBehind();
+    if (host && this.bg && this.bgMode?.includes("webgl2")) {
+      this.kept = this.bg;
+      this.bg.className = "tt-sky";
+      host.prepend(this.bg);
+      addEventListener("pointermove", this.onLook, { passive: true });
+      this.root.classList.add("bare");
+    }
     this.root.classList.add("done");
     this.setOrb(null);
     this.pill.start();
     setTimeout(() => this.resolveGone(), 700);
     setTimeout(() => {
-      const stop: IntroMessage = { type: "stop" };
-      this.worker?.postMessage(stop);
-      this.worker = null;
-      this.painter?.stop();
-      this.painter = null;
+      if (!this.kept) this.endPainter();
       this.root.remove();
     }, 1300);
   }

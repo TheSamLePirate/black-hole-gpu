@@ -1061,8 +1061,10 @@ The intro (`src/intro/intro.ts`, PLAN-TITRE-AAA E1):
 - `ended`: the sequence played or was passed.
 - `skipped`: it was passed by a key, a click or a touch.
 - `docked`: its name has glided onto the title's logo.
-- `lifted`: it has given way to the live scene.
+- `lifted`: it has given way to the title or the live scene.
 - `short`: its short version, the intro already seen.
+- `behindTitle`: its black hole kept behind the title (the scene under it then drawn twice a second only).
+- `gpuMs`: the GPU's time for an image of that black hole [ms], smoothed, as measured at the call before (0: not measured).
 
 ```js
 __bh.intro().bg === "webgl2" && __bh.intro().lifted

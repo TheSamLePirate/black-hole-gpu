@@ -1,23 +1,44 @@
-/* The title screen (PLAN-TITRE-AAA E2, ui/title/title.ts), in the menus' language (ui/menu/menu.css): the emblem
-   and the name top left (the intro's, glided there), Continue, the four ways to play as cards, More… and Settings;
-   a mode's screen: its entries on the left, the one focused shown large on the right. */
+/* The title screen (PLAN-TITRE-AAA E2, docs/PLAN-AVANT-JEU-AAA.md, ui/title/title.ts), in the menus' language (ui/menu/menu.css): the
+   intro's black hole behind it all; the emblem and the name top left (the intro's name, glided there), Continue under them; along
+   the foot, the ways to play as cards, then More… and Settings. A way's screen: the picture of the thing focused fills the page
+   (ui/title/stage.ts), its menu on the left, its words over the picture's foot. Sizes in --r (src/intro/intro.css): a pixel of the
+   drawing at 1440 × 860, larger on a larger screen. */
 
 .tt-root {
   position: fixed;
   inset: 0;
   z-index: var(--z-modal);
   color: var(--m-ink);
-  /* the scene behind, darkened towards the menu's side and the foot */
-  background:
-    linear-gradient(90deg, rgba(2, 4, 9, 0.88) 0%, rgba(2, 4, 9, 0.6) 38%, rgba(2, 4, 9, 0.12) 72%, transparent 100%),
-    linear-gradient(0deg, rgba(2, 4, 9, 0.7) 0%, transparent 30%);
   overflow: hidden;
 }
+/* the page darkened towards the menu's side and the foot: over the black hole, or the live scene */
+.tt-root::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(2, 4, 9, 0.82) 0%, rgba(2, 4, 9, 0.5) 30%, rgba(2, 4, 9, 0) 60%),
+    linear-gradient(0deg, rgba(2, 4, 9, 0.88) 0%, rgba(2, 4, 9, 0.5) 26%, transparent 52%);
+  transition: opacity 1.4s ease;
+}
+body.intro-docking .tt-root::before { opacity: 0; transition: none; }
+/* (the intro's black hole, moved here when the intro goes) */
+.tt-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+}
+/* (the title closed on Continue: it goes by us, the game there under it) */
+.tt-sky.going { position: fixed; z-index: var(--z-modal); pointer-events: none; transform-origin: 70% 36%; transition: opacity 0.65s ease-in, transform 0.75s cubic-bezier(0.5, 0, 0.9, 0.5); }
+.tt-sky.going.gone { opacity: 0; transform: scale(2.3); }
 .tt-page {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  padding: var(--m-safe-y) var(--m-safe-x) calc(var(--m-safe-y) + 34px);
+  padding: var(--m-safe-y) var(--m-safe-x) calc(var(--m-safe-y) + 34 * var(--r));
   display: flex;
   flex-direction: column;
 }
@@ -25,14 +46,13 @@
 /* ---- the brand: the emblem, the name (cut by the disk, lit), the line */
 .tt-brand {
   display: grid;
-  grid-template-columns: auto auto;
-  justify-content: start;
+  grid-template-columns: auto 1fr;
   align-items: center;
-  column-gap: clamp(8px, 1.2vw, 18px);
+  column-gap: calc(14 * var(--r));
   justify-self: start;
 }
 .tt-mark {
-  width: clamp(104px, 9.5vw, 150px);
+  width: calc(118 * var(--r));
   height: auto;
   filter: drop-shadow(0 0 18px rgba(255, 150, 70, 0.35));
 }
@@ -42,7 +62,7 @@
   width: max-content;
   margin: 0 -0.32em 0 -0.5em;
   padding: 0.25em 0.5em;
-  font: 700 clamp(46px, 6.2vw, 88px) / 0.9 var(--m-f-title);
+  font: 700 calc(72 * var(--r)) / 0.9 var(--m-f-title);
   letter-spacing: 0.32em;
   color: var(--m-ink);
   white-space: nowrap;
@@ -54,26 +74,29 @@
   position: absolute;
   inset: 0.25em 0 0.25em 0.5em;
   color: var(--m-amber);
-  filter: blur(14px);
+  filter: blur(0.14em);
   opacity: 0.38;
 }
 .tt-tag {
   grid-column: 1 / -1;
-  margin: 10px 0 0;
-  font: 600 13px var(--m-f-title);
-  letter-spacing: 0.22em;
+  margin: calc(6 * var(--r)) 0 0;
+  font: 600 calc(13.5 * var(--r)) var(--m-f-title);
+  letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--m-amber);
+  text-shadow: 0 1px 10px rgba(2, 4, 9, 0.9);
 }
 
-/* ---- the menu */
+/* ---- the menu: Continue under the brand, the cards along the foot */
 .tt-menu {
-  margin-top: clamp(18px, 4.5vh, 48px);
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: calc(30 * var(--r));
   display: flex;
   flex-direction: column;
-  gap: clamp(12px, 2.2vh, 22px);
-  min-height: 0;
+  gap: calc(14 * var(--r));
 }
+.tt-main { padding-bottom: calc(var(--m-safe-y) * 0.6 + 10 * var(--r)); }
 
 /* Continue: the game saved last, its picture, its line, when */
 .tt-continue {
@@ -82,33 +105,53 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 16px;
-  width: min(620px, 100%);
-  padding: 10px 16px 10px 10px;
-  border: 1px solid var(--m-line);
+  gap: calc(18 * var(--r));
+  width: min(calc(440 * var(--r)), 100%);
+  padding: calc(9 * var(--r)) calc(18 * var(--r)) calc(9 * var(--r)) calc(9 * var(--r));
+  border: 1px solid rgba(214, 224, 238, 0.16);
   border-radius: 4px;
-  background: linear-gradient(90deg, rgba(8, 12, 22, 0.82), rgba(8, 12, 22, 0.45));
+  background: linear-gradient(90deg, rgba(8, 12, 22, 0.86), rgba(8, 12, 22, 0.58));
   cursor: pointer;
-  transition: border-color var(--m-fast) var(--m-ease), transform var(--m-mid) var(--m-ease), background var(--m-mid) var(--m-ease);
+  transition: border-color var(--m-fast) var(--m-ease), transform var(--m-mid) var(--m-ease), box-shadow var(--m-mid) var(--m-ease);
 }
 .tt-cont-art {
   flex: none;
-  width: 132px;
+  width: calc(128 * var(--r));
   aspect-ratio: 16 / 9;
   border-radius: 2px;
   background: #0a0f1a center / cover no-repeat;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
-.tt-cont-text { display: grid; gap: 3px; min-width: 0; }
-.tt-cont-text b { font: 600 18px var(--m-f-title); letter-spacing: 0.24em; text-transform: uppercase; color: var(--m-warm); }
-.tt-cont-line { font: 500 13px var(--m-f-text); color: var(--m-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tt-continue small { font: 500 11px var(--m-f-value); color: var(--m-faint); }
+.tt-cont-text { display: grid; gap: calc(4 * var(--r)); min-width: 0; }
+.tt-cont-text b { font: 600 calc(20 * var(--r)) var(--m-f-title); letter-spacing: 0.24em; text-transform: uppercase; color: var(--m-warm); }
+.tt-cont-line { font: 500 calc(13.5 * var(--r)) var(--m-f-text); color: var(--m-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-continue small { font: 500 calc(11.5 * var(--r)) var(--m-f-value); color: var(--m-hint); }
+.tt-continue::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  bottom: -1px;
+  width: 3px;
+  background: var(--m-amber);
+  box-shadow: 0 0 16px var(--m-amber);
+  transform: scaleY(0);
+  transition: transform var(--m-mid) var(--m-ease);
+}
+.tt-continue:is(:focus, :focus-visible, :hover) {
+  border-color: rgba(255, 179, 92, 0.6);
+  box-shadow: 0 0 calc(44 * var(--r)) rgba(255, 150, 70, 0.2), inset 0 0 calc(60 * var(--r)) rgba(255, 150, 70, 0.08);
+  transform: translateX(calc(6 * var(--r)));
+  outline: none;
+}
+.tt-continue:is(:focus, :focus-visible, :hover)::after { transform: scaleY(1); }
 
-/* the four ways to play */
+/* the ways to play */
 .tt-modes {
+  margin-top: auto;
   display: flex;
-  gap: clamp(8px, 1vw, 14px);
-  width: min(1120px, 100%);
+  gap: calc(11 * var(--r));
+  width: 100%;
 }
 .tt-card {
   all: unset;
@@ -116,13 +159,13 @@
   position: relative;
   flex: 1 1 0;
   min-width: 0;
-  height: clamp(190px, 34vh, 330px);
-  border: 1px solid rgba(214, 224, 238, 0.14);
+  height: clamp(150px, 34vh, calc(330 * var(--r)));
+  border: 1px solid rgba(214, 224, 238, 0.16);
   border-radius: 4px;
   overflow: hidden;
   background: #05080f;
   cursor: pointer;
-  transition: flex-grow var(--m-slow) var(--m-ease), border-color var(--m-fast) var(--m-ease), box-shadow var(--m-mid) var(--m-ease);
+  transition: flex-grow 0.55s var(--m-ease), border-color var(--m-fast) var(--m-ease), box-shadow var(--m-mid) var(--m-ease);
 }
 .tt-card-art {
   position: absolute;
@@ -130,25 +173,27 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scale(1.04);
-  transition: transform 6s linear, filter var(--m-mid) var(--m-ease);
-  filter: saturate(0.8) brightness(0.72);
+  transform: scale(1.03);
+  transition: transform 7s cubic-bezier(0.2, 0.6, 0.3, 1), filter 0.4s var(--m-ease);
+  filter: saturate(0.82) brightness(0.74);
 }
 .tt-card-shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(0deg, rgba(2, 4, 9, 0.92) 0%, rgba(2, 4, 9, 0.35) 45%, transparent 70%);
+  background: linear-gradient(0deg, rgba(2, 4, 9, 0.94) 0%, rgba(2, 4, 9, 0.62) 22%, rgba(2, 4, 9, 0.12) 52%, transparent 70%);
 }
+/* (its words at a constant width: the card opening uncovers them, their lines never reflow as it does) */
 .tt-card-text {
   position: absolute;
-  left: 16px;
-  right: 14px;
-  bottom: 16px;
+  left: calc(16 * var(--r));
+  bottom: calc(15 * var(--r));
+  width: calc(250 * var(--r));
   display: grid;
-  gap: 6px;
+  gap: calc(6 * var(--r));
 }
-.tt-card-text b { font: 600 clamp(15px, 1.35vw, 20px) var(--m-f-title); letter-spacing: 0.2em; text-transform: uppercase; color: var(--m-ink); }
-.tt-card-text small { font: 500 12.5px / 1.4 var(--m-f-text); color: var(--m-dim); opacity: 0.7; transition: opacity var(--m-mid) var(--m-ease); }
+.tt-card-text b { font: 600 min(calc(19 * var(--r)), 1.4vw) / 1.1 var(--m-f-title); letter-spacing: 0.18em; text-transform: uppercase; white-space: nowrap; color: var(--m-ink); text-shadow: 0 1px 12px rgba(2, 4, 9, 0.9); transition: translate 0.45s var(--m-ease), color var(--m-fast) var(--m-ease); }
+.tt-card-text small { font: 500 calc(13 * var(--r)) / 1.42 var(--m-f-text); color: var(--m-ink); min-height: 2.84em; opacity: 0; translate: 0 calc(10 * var(--r)); transition: opacity 0.3s ease, translate 0.45s var(--m-ease); }
+.tt-card:not(:focus, :hover) .tt-card-text b { translate: 0 calc(42 * var(--r)); }
 .tt-card::after {
   content: "";
   position: absolute;
@@ -157,104 +202,163 @@
   bottom: 0;
   height: 3px;
   background: var(--m-amber);
-  box-shadow: 0 0 14px var(--m-amber-glow);
+  box-shadow: 0 0 18px var(--m-amber);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform var(--m-mid) var(--m-ease);
+  transition: transform 0.45s var(--m-ease);
 }
 .tt-card:is(:focus, :focus-visible, :hover) {
-  flex-grow: 1.4;
-  border-color: rgba(255, 179, 92, 0.55);
-  box-shadow: 0 0 0 1px rgba(255, 179, 92, 0.25), 0 18px 50px rgba(0, 0, 0, 0.5);
+  flex-grow: 1.62;
+  border-color: rgba(255, 179, 92, 0.6);
+  box-shadow: 0 0 0 1px rgba(255, 179, 92, 0.2), 0 calc(18 * var(--r)) calc(60 * var(--r)) rgba(0, 0, 0, 0.6), 0 0 calc(50 * var(--r)) rgba(255, 150, 70, 0.16);
   outline: none;
 }
-.tt-card:is(:focus, :focus-visible, :hover) .tt-card-art { transform: scale(1.12); filter: saturate(1) brightness(0.9); }
-.tt-card:is(:focus, :focus-visible, :hover) .tt-card-text small { opacity: 1; color: var(--m-ink); }
+.tt-card:is(:focus, :focus-visible, :hover) .tt-card-art { transform: scale(1.13); filter: saturate(1.05) brightness(1); }
+.tt-card:is(:focus, :focus-visible, :hover) .tt-card-text small { opacity: 0.92; translate: none; transition-delay: 0.08s; }
+.tt-card:is(:focus, :focus-visible, :hover) .tt-card-text b { color: var(--m-warm); }
 .tt-card:is(:focus, :focus-visible, :hover)::after { transform: scaleX(1); }
-.tt-continue:is(:focus, :focus-visible, :hover) {
-  border-color: rgba(255, 179, 92, 0.55);
-  background: linear-gradient(90deg, rgba(40, 26, 12, 0.85), rgba(8, 12, 22, 0.5));
-  transform: translateX(6px);
-  outline: none;
-}
+/* (a card focused, another one under the pointer: one card open at a time — the pointer's) */
+.tt-modes:has(.tt-card:hover) .tt-card:not(:hover) { flex-grow: 1; }
 
-.tt-links { display: flex; gap: 6px; }
-.m-item.tt-link { font-size: 15px; padding: 9px 16px 9px 18px; }
+.tt-links { display: flex; gap: calc(6 * var(--r)); margin-left: calc(-22 * var(--r)); height: calc(36 * var(--r)); }
+.m-item.tt-link { font-size: calc(15 * var(--r)); padding: calc(9 * var(--r)) calc(16 * var(--r)) calc(9 * var(--r)) calc(22 * var(--r)); }
 
 /* ---- the foot */
 .tt-foot {
   position: absolute;
   left: var(--m-safe-x);
   right: var(--m-safe-x);
-  bottom: max(16px, calc(var(--m-safe-y) * 0.6));
+  bottom: calc(var(--m-safe-y) * 0.6);
   display: flex;
   align-items: center;
-  gap: 18px;
-  font: 500 11px var(--m-f-value);
-  color: var(--m-faint);
+  gap: calc(18 * var(--r));
+  min-height: calc(26 * var(--r));
+  font: 500 calc(11.5 * var(--r)) var(--m-f-value);
+  color: var(--m-hint);
 }
 .tt-credit { letter-spacing: 0.18em; font-family: var(--m-f-text); }
 .tt-lang { display: flex; gap: 4px; }
-.tt-lang .k-btn { padding: 3px 8px; }
+.tt-lang .k-btn { padding: calc(3 * var(--r)) calc(8 * var(--r)); font-size: calc(11 * var(--r)); }
+.tt-lang .k-btn.on { color: var(--m-warm); border-color: rgba(255, 179, 92, 0.6); background: rgba(255, 179, 92, 0.14); box-shadow: none; }
 .tt-foot .m-prompts { margin-left: auto; }
-.tt-version { margin-left: 8px; }
+.tt-version { margin-left: calc(8 * var(--r)); }
+/* (on the title itself: on the links' line, to their right; the loading's own words keep the corner while they are there) */
+.tt-main .tt-foot { left: auto; bottom: calc(var(--m-safe-y) * 0.6 + 15 * var(--r)); justify-content: flex-end; }
+.tt-main .tt-foot .m-prompts { margin: 0 calc(10 * var(--r)) 0 0; order: -1; }
+body:has(#loading:not(.done)) .tt-main .tt-foot { right: auto; left: 50%; transform: translateX(-50%); }
+body:has(#loading:not(.done)) .tt-main .tt-foot .m-prompts { display: none; }
 
-/* ---- a list: a mode's entries, More…, the saved games */
-.tt-list {
-  background: linear-gradient(90deg, rgba(2, 4, 9, 0.94) 0%, rgba(2, 4, 9, 0.84) 50%, rgba(2, 4, 9, 0.72) 100%);
+/* ---- a way to play's page: the picture of the thing focused, the whole page behind its menu */
+.tt-list { background: linear-gradient(90deg, rgba(2, 4, 9, 0.94) 0%, rgba(2, 4, 9, 0.84) 50%, rgba(2, 4, 9, 0.72) 100%); }
+.tt-full { background: #020409; isolation: isolate; }
+.tt-stage { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: #020409; }
+.tt-stage-layers { position: absolute; inset: 0; view-transition-name: tt-art; }
+.tt-preview-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: tt-drift 40s ease-in-out infinite alternate;
 }
-.tt-crumb { display: flex; align-items: center; gap: 12px; }
-.tt-crumb-mark { width: 54px; height: auto; }
-.tt-crumb-name { font: 700 20px var(--m-f-title); letter-spacing: 0.32em; color: var(--m-ink); }
-.tt-crumb-sep { color: var(--m-faint); font-size: 18px; }
-.tt-crumb-title { margin: 0; font: 600 20px var(--m-f-title); letter-spacing: 0.22em; text-transform: uppercase; color: var(--m-amber); }
+.tt-preview-art.soft { filter: blur(calc(7 * var(--r))); }
+.tt-preview-art.coming { animation: tt-in 0.55s ease both, tt-drift 40s ease-in-out infinite alternate; }
+@keyframes tt-in { from { opacity: 0; } }
+@keyframes tt-drift { from { transform: scale(1.015); } to { transform: scale(1.075) translate(-0.8%, 0.5%); } }
+.tt-stage-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(2, 4, 9, 0.95) 0%, rgba(2, 4, 9, 0.86) 24%, rgba(2, 4, 9, 0.42) 42%, rgba(2, 4, 9, 0) 62%),
+    linear-gradient(0deg, rgba(2, 4, 9, 0.92) 0%, rgba(2, 4, 9, 0.6) 20%, rgba(2, 4, 9, 0) 46%),
+    linear-gradient(180deg, rgba(2, 4, 9, 0.78) 0%, rgba(2, 4, 9, 0) 20%);
+}
+.tt-crumb { display: flex; align-items: center; gap: calc(12 * var(--r)); flex: none; }
+.tt-crumb-mark { width: calc(54 * var(--r)); height: auto; }
+.tt-crumb-name { font: 700 calc(20 * var(--r)) var(--m-f-title); letter-spacing: 0.32em; color: var(--m-ink); }
+.tt-crumb-sep { color: var(--m-hint); font-size: calc(18 * var(--r)); }
+.tt-crumb-title { margin: 0; font: 600 calc(20 * var(--r)) var(--m-f-title); letter-spacing: 0.22em; text-transform: uppercase; color: var(--m-amber); }
 .tt-list-body {
-  margin-top: clamp(18px, 5vh, 56px);
-  display: grid;
-  grid-template-columns: minmax(300px, 460px) minmax(0, 1fr);
-  gap: clamp(20px, 4vw, 64px);
-  align-items: start;
+  flex: 1 1 auto;
   min-height: 0;
+  margin-top: calc(18 * var(--r));
+  display: grid;
+  grid-template-columns: minmax(300px, calc(430 * var(--r))) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: calc(56 * var(--r));
 }
-.tt-list-side { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
-.tt-acts { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; max-height: calc(100vh - 260px); padding: 2px 8px 2px 2px; }
+.tt-list-side { display: flex; flex-direction: column; gap: calc(3 * var(--r)); min-height: 0; }
+.tt-acts {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2 * var(--r));
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 179, 92, 0.4) transparent;
+  padding: calc(6 * var(--r)) calc(10 * var(--r)) calc(14 * var(--r)) 0;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 calc(8 * var(--r)), #000 calc(100% - 26 * var(--r)), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 calc(8 * var(--r)), #000 calc(100% - 26 * var(--r)), transparent 100%);
+}
+.tt-acts > * { flex: none; }
 /* (the title's items as .m-item.tt-…: over the menus' own .m-item whatever order the CSS bundle gives the sheets) */
-.m-item.tt-act { width: 100%; box-sizing: border-box; font-size: 16px; }
-.tt-empty { margin: 8px 0; color: var(--m-dim); font: italic 500 13px var(--m-f-text); }
-.tt-preview { display: flex; flex-direction: column; gap: 12px; max-width: 820px; }
-.tt-preview-frame {
-  aspect-ratio: 16 / 9;
-  border-radius: 4px;
-  overflow: hidden;
-  border: 1px solid var(--m-line);
-  background: #05080f;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+.m-item.tt-act { width: 100%; box-sizing: border-box; font-size: calc(16 * var(--r)); padding: calc(10 * var(--r)) calc(14 * var(--r)) calc(10 * var(--r)) calc(20 * var(--r)); scroll-margin: calc(40 * var(--r)); }
+.tt-empty { margin: calc(8 * var(--r)) 0; color: var(--m-dim); font: italic 500 calc(13 * var(--r)) var(--m-f-text); }
+
+/* what is focused, said over the picture's foot */
+.tt-preview {
+  align-self: end;
+  justify-self: end;
+  width: min(100%, calc(640 * var(--r)));
+  padding-bottom: calc(14 * var(--r));
+  display: flex;
+  flex-direction: column;
+  gap: calc(9 * var(--r));
+  text-shadow: 0 1px 14px rgba(2, 4, 9, 0.95);
+  pointer-events: none;
 }
-.tt-preview-art { width: 100%; height: 100%; object-fit: cover; display: block; }
-/* the hangar's turntable (ui/title/art.ts): over the picture when a craft is shown, turned by a drag */
-.tt-preview-frame { position: relative; }
+.tt-preview p:empty { display: none; }
+.tt-preview-title { margin: 0; font: 700 calc(34 * var(--r)) / 1.08 var(--m-f-title); letter-spacing: 0.05em; color: var(--m-ink); text-wrap: balance; }
+.tt-preview-text { margin: 0; max-width: 62ch; font: 400 calc(15 * var(--r)) / 1.55 var(--m-f-text); color: rgba(228, 236, 247, 0.86); }
+.tt-preview-kind { margin: 0; font: 500 calc(12.5 * var(--r)) var(--m-f-value); letter-spacing: 0.04em; color: var(--m-dim); }
+.tt-preview-mark { margin: 0; font: 500 calc(13 * var(--r)) / 1.5 var(--m-f-value); color: var(--m-amber); }
+.tt-preview-mark.locked { color: #ff8a7a; }
+
+/* the hangar's turntable (ui/title/art.ts): the craft's film over the page's picture, its middle to the right of the menu; turned by
+   a drag anywhere on it */
 .tt-turn {
   position: absolute;
   inset: 0;
-  background-size: 600% 600%;
-  background-repeat: no-repeat;
   opacity: 0;
   pointer-events: none;
   cursor: grab;
-  transition: opacity var(--m-mid) var(--m-ease);
-  touch-action: none;
+  background: #000;
+  transition: opacity 0.5s ease;
+  touch-action: pan-y;
 }
-.tt-preview-frame.turning .tt-turn { opacity: 1; pointer-events: auto; }
-.tt-preview-frame.turning .tt-turn:active { cursor: grabbing; }
-.tt-preview-title { margin: 6px 0 0; font: 700 clamp(22px, 2.2vw, 32px) var(--m-f-title); letter-spacing: 0.06em; color: var(--m-ink); }
-.tt-preview-text { margin: 0; max-width: 62ch; font: 400 15px / 1.55 var(--m-f-text); color: var(--m-dim); }
+.tt-turn video {
+  position: absolute;
+  top: -9%;
+  left: 15%;
+  width: 100%;
+  height: 109%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.tt-stage.turning .tt-turn { opacity: 1; pointer-events: auto; }
+.tt-stage.turning .tt-turn:active { cursor: grabbing; }
+/* (over the stage the page's own boxes let the pointer through to it) */
+.tt-full, .tt-full .tt-list-body { pointer-events: none; }
+.tt-full > :not(.tt-stage, .tt-list-body), .tt-full .tt-list-side > *, .tt-stage.turning { pointer-events: auto; }
 
-/* ---- By plane (E4): its tabs, a setting's row (◂ value ▸), the groups, the best marks, the launch */
+/* ---- the tabs, a setting's row (◂ value ▸), the groups, the best marks, the launch */
 .tt-tabs {
   display: flex;
-  gap: 4px;
-  margin-top: clamp(14px, 3vh, 30px);
-  border-bottom: 1px solid var(--m-line);
+  gap: calc(4 * var(--r));
+  margin-top: calc(18 * var(--r));
+  border-bottom: 1px solid rgba(214, 224, 238, 0.16);
   /* (more tabs than the width: they scroll, never the page) */
   overflow-x: auto;
   scrollbar-width: none;
@@ -263,105 +367,118 @@
 .k-btn.tt-tab {
   all: unset;
   flex: none;
-  padding: 10px 18px 12px;
-  font: 600 14px var(--m-f-title);
+  padding: calc(9 * var(--r)) calc(18 * var(--r)) calc(12 * var(--r));
+  font: 600 calc(14.5 * var(--r)) var(--m-f-title);
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--m-dim);
   cursor: pointer;
   position: relative;
+  transition: color var(--m-fast) var(--m-ease);
 }
+.k-btn.tt-tab:first-child { padding-left: calc(4 * var(--r)); }
 .k-btn.tt-tab.on { color: var(--m-warm); background: transparent; border-color: transparent; box-shadow: none; }
-.k-btn.tt-tab.on::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; background: var(--m-amber); box-shadow: 0 0 10px var(--m-amber-glow); }
+.k-btn.tt-tab.on::after { content: ""; position: absolute; left: calc(12 * var(--r)); right: calc(12 * var(--r)); bottom: 0; height: 2px; background: var(--m-amber); box-shadow: 0 0 12px var(--m-amber); }
+.k-btn.tt-tab.on:first-child::after { left: 0; }
 .k-btn.tt-tab:hover { color: var(--m-ink); }
-.tt-plane .tt-list-body { margin-top: clamp(14px, 3vh, 30px); }
-/* (its head is taller — the tabs, a setting's row —: its lists scroll above the foot) */
-.tt-plane .tt-acts { max-height: calc(100vh - var(--m-safe-y) * 2 - 330px); }
 .m-item.tt-sel {
   width: 100%;
   box-sizing: border-box;
+  flex: none;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  font-size: 15px;
+  gap: calc(16 * var(--r));
+  padding: calc(13 * var(--r)) calc(12 * var(--r)) calc(13 * var(--r)) calc(20 * var(--r));
+  font-size: calc(15 * var(--r));
+  border-bottom: 1px solid rgba(214, 224, 238, 0.07);
 }
 .tt-sel-label { flex: none; }
-.tt-sel-val { display: flex; align-items: center; gap: 10px; min-width: 0; text-transform: none; letter-spacing: 0.02em; }
-.tt-sel-val b { font: 600 14px var(--m-f-text); color: var(--m-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tt-sel-val i { font-style: normal; color: var(--m-faint); }
+.tt-sel-val { display: flex; align-items: center; gap: calc(10 * var(--r)); min-width: 0; text-transform: none; letter-spacing: 0.02em; }
+.tt-sel-val b { font: 600 calc(14 * var(--r)) var(--m-f-text); color: var(--m-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-sel-val i { font-style: normal; color: var(--m-faint); transition: color var(--m-fast) var(--m-ease); }
 .m-item.tt-sel:is(:focus, :hover) .tt-sel-val i { color: var(--m-amber); }
 .m-item.tt-launch {
-  margin-top: 10px;
+  flex: none;
+  margin-top: calc(16 * var(--r));
   width: 100%;
   box-sizing: border-box;
+  font-size: calc(18 * var(--r));
+  padding: calc(15 * var(--r)) calc(20 * var(--r));
   color: var(--m-warm);
-  background: linear-gradient(90deg, rgba(255, 179, 92, 0.22), rgba(255, 179, 92, 0.04));
-  border: 1px solid rgba(255, 179, 92, 0.45);
+  background: linear-gradient(90deg, rgba(255, 160, 74, 0.34), rgba(255, 179, 92, 0.08));
+  border: 1px solid rgba(255, 179, 92, 0.5);
+  overflow: hidden;
 }
-.tt-group { margin: 14px 0 4px 22px; font: 600 11px var(--m-f-title); letter-spacing: 0.26em; text-transform: uppercase; color: var(--m-amber); }
-.tt-group:first-child { margin-top: 2px; }
-.tt-act-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; }
-.tt-act-mark { flex: none; white-space: nowrap; font: 600 11px var(--m-f-value); font-style: normal; letter-spacing: 0.04em; text-transform: none; color: var(--m-amber); }
+.m-item.tt-launch:is(:focus, :hover) { background: linear-gradient(90deg, rgba(255, 160, 74, 0.62), rgba(255, 179, 92, 0.2)); box-shadow: 0 0 calc(40 * var(--r)) rgba(255, 150, 70, 0.24); border-color: rgba(255, 196, 128, 0.85); }
+.m-item.tt-launch:is(:focus, :hover) small { color: rgba(255, 246, 232, 0.86); }
+/* (a light goes by when it takes the focus, once) */
+.m-item.tt-launch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 240, 216, 0.28) 48%, transparent 64%);
+  transform: translateX(-110%);
+}
+.m-item.tt-launch:is(:focus, :hover)::after { transform: translateX(110%); transition: transform 0.9s var(--m-ease); }
+.tt-group { margin: calc(16 * var(--r)) 0 calc(4 * var(--r)) calc(20 * var(--r)); font: 600 calc(11.5 * var(--r)) var(--m-f-title); letter-spacing: 0.26em; text-transform: uppercase; color: var(--m-amber); }
+.tt-group:first-child { margin-top: calc(6 * var(--r)); }
+.tt-act-row { display: flex; align-items: baseline; justify-content: space-between; gap: calc(12 * var(--r)); width: 100%; }
+.tt-act-mark { flex: none; white-space: nowrap; font: 600 calc(11 * var(--r)) var(--m-f-value); font-style: normal; letter-spacing: 0.04em; text-transform: none; color: var(--m-amber); }
 .m-item.tt-act small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.tt-preview-mark { margin: 0; font: 500 13px var(--m-f-value); color: var(--m-amber); }
 .m-item.tt-act.on { color: var(--m-warm); }
-.tt-picker-body { margin-top: clamp(14px, 3vh, 30px); max-width: 560px; }
+.tt-picker-body { margin-top: calc(24 * var(--r)); width: min(100%, calc(600 * var(--r))); flex: 1 1 auto; }
 .tt-search {
   box-sizing: border-box;
+  flex: none;
   width: 100%;
-  padding: 11px 14px;
-  border: 1px solid var(--m-line);
+  padding: calc(12 * var(--r)) calc(15 * var(--r));
+  border: 1px solid rgba(214, 224, 238, 0.2);
   border-radius: 3px;
-  background: rgba(8, 12, 22, 0.8);
+  background: rgba(8, 12, 22, 0.84);
   color: var(--m-ink);
-  font: 500 15px var(--m-f-text);
+  font: 500 max(16px, calc(15 * var(--r))) var(--m-f-text);
   outline: none;
 }
-.tt-search:focus { border-color: rgba(255, 179, 92, 0.55); }
-.tt-fields { max-height: calc(100vh - 300px); }
+.tt-search:focus { border-color: rgba(255, 179, 92, 0.65); box-shadow: 0 0 calc(30 * var(--r)) rgba(255, 150, 70, 0.14); }
 
-/* ---- By ship (E5): the craft's sheet, its name over the turntable, a destination closed to it */
-.tt-sheet {
-  padding: 12px 14px 12px 16px;
-  border-left: 2px solid var(--m-amber);
-  background: linear-gradient(90deg, rgba(255, 179, 92, 0.08), rgba(255, 179, 92, 0));
-}
-.tt-sheet-role { margin: 0 0 10px; font: 400 14px / 1.5 var(--m-f-text); color: var(--m-dim); }
-.tt-sheet-figs { display: grid; grid-template-columns: repeat(4, auto); gap: 4px 18px; margin: 0; justify-content: start; }
-.tt-sheet-fig dt { font: 600 10px var(--m-f-title); letter-spacing: 0.2em; text-transform: uppercase; color: var(--m-faint); }
-.tt-sheet-fig dd { margin: 2px 0 0; font: 600 15px var(--m-f-value); color: var(--m-ink); }
-.tt-ship .tt-acts { max-height: calc(100vh - var(--m-safe-y) * 2 - 300px); min-height: 180px; }
+/* ---- a craft's sheet, its name over it; a destination closed to it */
+.tt-sheet { margin-bottom: calc(10 * var(--r)); padding-bottom: calc(14 * var(--r)); border-bottom: 1px solid rgba(214, 224, 238, 0.18); }
+.tt-sheet-role { margin: 0 0 calc(12 * var(--r)); font: 400 calc(14 * var(--r)) / 1.5 var(--m-f-text); color: rgba(228, 236, 247, 0.8); max-width: 60ch; }
+.tt-sheet-figs { display: flex; flex-wrap: wrap; gap: calc(8 * var(--r)) calc(30 * var(--r)); margin: 0; }
+.tt-sheet-fig dt { font: 600 calc(10.5 * var(--r)) var(--m-f-title); letter-spacing: 0.2em; text-transform: uppercase; color: var(--m-dim); }
+.tt-sheet-fig dd { margin: calc(3 * var(--r)) 0 0; font: 600 calc(16 * var(--r)) var(--m-f-value); color: var(--m-ink); }
 .tt-craft-name {
-  position: absolute;
-  left: 22px;
-  bottom: 16px;
-  font: 700 clamp(22px, 2.6vw, 38px) var(--m-f-title);
-  letter-spacing: 0.34em;
+  font: 700 calc(58 * var(--r)) / 1 var(--m-f-title);
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--m-ink);
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--m-mid) var(--m-ease);
 }
-.tt-preview-frame.turning .tt-craft-name { opacity: 0.92; }
-.m-item.tt-act.locked { opacity: 0.45; }
-.m-item.tt-act.locked .tt-act-mark { color: var(--m-faint); }
-.tt-preview-mark.locked { color: #ff8a7a; }
+:is(.tt-ship, .tt-drone) .tt-preview-title { font-size: calc(24 * var(--r)); }
+.tt-drone .tt-craft-name { font-size: calc(40 * var(--r)); letter-spacing: 0.12em; }
+.m-item.tt-act.locked { opacity: 0.5; }
+.m-item.tt-act.locked .tt-act-mark { color: var(--m-hint); }
 
-/* ---- On foot (E6): the world's planisphere, the place pinned on it */
-.tt-map { aspect-ratio: 2 / 1; }
-.tt-map-art { object-fit: fill; }
+/* ---- On foot (E6): the world, the place marked on it */
+.tt-globe { position: absolute; inset: 0; cursor: grab; touch-action: pan-y; }
+.tt-globe:active { cursor: grabbing; }
+.tt-globe canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tt-world { pointer-events: auto; view-transition-name: tt-art; }
+/* (while its shader compiles, and where there is no WebGL2: the planisphere) */
+.tt-map-flat { position: absolute; right: 0; top: 14%; width: 68%; aspect-ratio: 2 / 1; }
+.tt-globe canvas { opacity: 0; transition: opacity 0.5s ease; }
+.tt-globe.round canvas { opacity: 1; }
 .tt-map-pin {
   position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
   width: 12px;
   height: 12px;
   margin: -6px 0 0 -6px;
   border-radius: 50%;
   background: var(--m-amber);
   box-shadow: 0 0 0 2px rgba(2, 4, 9, 0.85), 0 0 14px var(--m-amber-glow);
-  transition: left var(--m-mid) var(--m-ease), top var(--m-mid) var(--m-ease);
 }
 .tt-map-pin::after {
   content: "";
@@ -375,44 +492,28 @@
   from { transform: scale(0.4); opacity: 1; }
   to { transform: scale(2.2); opacity: 0; }
 }
-.tt-preview-kind { margin: -4px 0 0; font: 500 12px var(--m-f-value); letter-spacing: 0.04em; color: var(--m-faint); }
 
-/* ---- the free camera (E6): the gallery full screen, the scene focused large behind it */
-.tt-free { background: #02040a; }
-.tt-free-bg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.55;
-  filter: saturate(1.05);
-  pointer-events: none;
-}
-.tt-free-veil {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+/* ---- the free camera (E6): the gallery as a strip along the foot, the scene focused filling the page */
+.tt-free .tt-stage-shade {
   background:
-    linear-gradient(180deg, rgba(2, 4, 9, 0.88) 0%, rgba(2, 4, 9, 0.35) 34%, rgba(2, 4, 9, 0.55) 62%, rgba(2, 4, 9, 0.95) 100%),
-    linear-gradient(90deg, rgba(2, 4, 9, 0.6), rgba(2, 4, 9, 0) 60%);
+    linear-gradient(180deg, rgba(2, 4, 9, 0.84) 0%, rgba(2, 4, 9, 0) 24%),
+    linear-gradient(0deg, rgba(2, 4, 9, 0.95) 0%, rgba(2, 4, 9, 0.8) 34%, rgba(2, 4, 9, 0) 64%);
 }
-.tt-free > :not(.tt-free-bg, .tt-free-veil) { position: relative; }
-.tt-free-caption { margin-top: clamp(16px, 4vh, 40px); min-height: 92px; max-width: 72ch; }
-.tt-free-caption .tt-preview-text { color: var(--m-ink); opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tt-free-caption { margin-top: auto; max-width: calc(820 * var(--r)); display: grid; gap: calc(8 * var(--r)); text-shadow: 0 1px 14px rgba(2, 4, 9, 0.95); }
+.tt-free-caption .tt-preview-title { font-size: calc(42 * var(--r)); }
+.tt-free-caption .tt-preview-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tt-free-grid {
-  margin-top: 14px;
+  flex: none;
+  margin: calc(12 * var(--r)) calc(-1 * var(--m-safe-x)) 0;
+  padding: calc(10 * var(--r)) var(--m-safe-x) calc(14 * var(--r));
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(clamp(170px, 15vw, 250px), 1fr));
-  gap: 12px;
-  /* (the page's height left under the caption, above the foot) */
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 6px;
-  /* (clear of the foot, laid over the page's bottom) */
-  margin-bottom: 26px;
-  align-content: start;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, auto);
+  grid-auto-columns: calc(196 * var(--r));
+  gap: calc(12 * var(--r));
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding: 0 calc(var(--m-safe-x) + 40px);
 }
 .m-item.tt-scene {
   position: relative;
@@ -420,7 +521,7 @@
   padding: 0;
   border-radius: 4px;
   overflow: hidden;
-  border: 1px solid var(--m-line);
+  border: 1px solid rgba(214, 224, 238, 0.16);
   background: #05080f;
   transition: transform var(--m-fast) var(--m-ease), border-color var(--m-fast) var(--m-ease), box-shadow var(--m-fast) var(--m-ease);
 }
@@ -435,10 +536,10 @@
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 18px 10px 7px;
+  padding: calc(18 * var(--r)) calc(10 * var(--r)) calc(7 * var(--r));
   background: linear-gradient(180deg, rgba(2, 4, 9, 0), rgba(2, 4, 9, 0.88));
-  font: 600 11px var(--m-f-title);
-  letter-spacing: 0.12em;
+  font: 600 calc(11.5 * var(--r)) var(--m-f-title);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   text-align: left;
   color: var(--m-ink);
@@ -446,20 +547,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.m-item.tt-scene:is(:focus, :hover) { transform: scale(1.04); border-color: rgba(255, 179, 92, 0.75); box-shadow: 0 0 0 1px rgba(255, 179, 92, 0.5), 0 14px 40px rgba(0, 0, 0, 0.6); outline: none; z-index: 1; }
+.m-item.tt-scene:is(:focus, :hover) { transform: scale(1.045); border-color: rgba(255, 179, 92, 0.85); box-shadow: 0 0 0 1px rgba(255, 179, 92, 0.5), 0 14px 40px rgba(0, 0, 0, 0.6), 0 0 calc(34 * var(--r)) rgba(255, 150, 70, 0.22); outline: none; z-index: 1; }
 .m-item.tt-scene:is(:focus, :hover) .tt-scene-title { color: var(--m-warm); }
 
-/* ---- More… (E7): the emblem as a preview, the Kerr Bench's confirmation */
-/* (no tabs over it: its list takes the height down to the foot) */
-.tt-more .tt-acts { max-height: calc(100vh - var(--m-safe-y) * 2 - 190px); }
-.tt-preview-frame.tt-mark-frame { background: radial-gradient(circle at 50% 50%, #120c05, #03050a 70%); }
-.tt-preview-frame.tt-mark-frame .tt-preview-art { object-fit: contain; padding: 12%; box-sizing: border-box; }
-.tt-confirm-body { margin-top: clamp(24px, 8vh, 90px); max-width: 640px; display: flex; flex-direction: column; gap: 26px; }
-.tt-confirm-body .tt-preview-text { font-size: 17px; color: var(--m-ink); opacity: 0.85; }
-.tt-confirm-acts { display: flex; flex-direction: column; gap: 6px; max-width: 420px; }
+/* ---- More… (E7): the Kerr Bench's confirmation */
+.tt-confirm-body { margin-top: clamp(24px, 8vh, 90px); max-width: calc(640 * var(--r)); display: flex; flex-direction: column; gap: calc(26 * var(--r)); }
+.tt-confirm-body .tt-preview-text { font-size: calc(17 * var(--r)); color: var(--m-ink); opacity: 0.85; }
+.tt-confirm-acts { display: flex; flex-direction: column; gap: 6px; max-width: calc(420 * var(--r)); }
 
 /* ---- the credits (E7): a slow roll, centred, fading in at the bottom and out at the top */
-.tt-credits { background: radial-gradient(ellipse at 50% 120%, rgba(255, 150, 60, 0.08), rgba(2, 4, 9, 0) 60%), #020409; }
+/* (the black hole goes on behind it, far) */
+.tt-credits { background: rgba(2, 4, 9, 0.8); }
 .tt-roll {
   flex: 1 1 auto;
   min-height: 0;
@@ -483,23 +581,87 @@
 .tt-roll-end { margin-top: 10vh; width: clamp(80px, 9vw, 130px); opacity: 0.9; }
 .tt-roll-thanks { margin: 22px 0 0; font: 600 16px var(--m-f-title); letter-spacing: 0.3em; text-transform: uppercase; color: var(--m-ink); }
 
-/* ---- narrow screens: the cards two by two, the list over its picture */
+/* ---- a page comes in: its parts one after the other, a short step (the screen's own change: ui/menu/router.ts) */
+.tt-list-side > *, .tt-preview, .tt-free-caption, .tt-free-grid { animation: tt-rise 0.5s var(--m-ease) backwards; }
+.tt-preview, .tt-free-grid { animation-delay: 0.08s; }
+@keyframes tt-rise { from { opacity: 0; translate: 0 calc(12 * var(--r)); } }
+
+/* ---- narrow screens: the picture at the head, the words under it, the page's list scrolling whole */
 @media (max-width: 760px) {
-  .tt-modes { display: grid; grid-template-columns: 1fr 1fr; }
-  .tt-card { height: clamp(130px, 22vh, 200px); }
-  .tt-list-body { grid-template-columns: 1fr; }
-  .tt-preview { order: -1; }
-  .tt-preview-text { display: none; }
+  .tt-page { padding: calc(14px + env(safe-area-inset-top)) 16px 0; }
+  .tt-main { overflow-y: auto; scrollbar-width: none; }
+  .tt-root::before { background: linear-gradient(0deg, rgba(2, 4, 9, 0.92) 0%, rgba(2, 4, 9, 0.6) 55%, rgba(2, 4, 9, 0) 76%), linear-gradient(180deg, rgba(2, 4, 9, 0.8) 0%, rgba(2, 4, 9, 0) 22%); }
+  .tt-mark { width: 84px; }
+  .tt-name { font-size: 50px; }
+  .tt-tag { font-size: 11px; letter-spacing: 0.16em; line-height: 1.5; }
+  .tt-menu { flex: none; margin-top: 20vh; padding-bottom: 14px; gap: 12px; }
+  .tt-continue { width: 100%; }
+  .tt-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 0; }
+  .tt-card { height: clamp(118px, 17vh, 170px); }
+  .tt-card-text { left: 12px; right: 10px; bottom: 11px; width: auto; }
+  .tt-card-text b { font-size: 16px; }
+  .tt-card-text small { opacity: 0.85; translate: none; font-size: 11.5px; min-height: 0; }
+  .tt-card:not(:focus, :hover) .tt-card-text b { translate: none; }
+  .tt-main .tt-foot, body:has(#loading:not(.done)) .tt-main .tt-foot { position: static; transform: none; flex: none; justify-content: space-between; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  .tt-foot { left: 16px; right: 16px; bottom: 0; padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); }
+  .tt-full .tt-foot, .tt-picker .tt-foot { display: none; }
   .tt-foot .m-prompts, .tt-version { display: none; }
+  .tt-tabs { margin: 10px -16px 0; padding: 0 12px; }
+  .tt-list-body { display: flex; flex-direction: column; gap: 10px; margin: 0 -16px; padding: 27vh 16px calc(20px + env(safe-area-inset-bottom)); overflow-y: auto; pointer-events: auto; }
+  .tt-list-side { display: contents; }
+  .tt-list-side > * { order: 2; }
+  .tt-acts { overflow: visible; -webkit-mask-image: none; mask-image: none; padding: 0; }
+  .tt-preview { order: 1; flex: none; width: 100%; padding: 0; gap: 6px; }
+  .tt-preview-title { font-size: 25px; }
+  .tt-preview-text { font-size: 14px; }
+  .tt-craft-name { font-size: 36px; }
+  .tt-sheet { margin: 0; padding-bottom: 10px; }
+  .tt-stage { bottom: 42vh; }
+  .tt-turn video { left: 0; }
+  .tt-stage-shade { background: linear-gradient(180deg, rgba(2, 4, 9, 0.8) 0%, rgba(2, 4, 9, 0) 34%, rgba(2, 4, 9, 0) 48%, #020409 97%); }
+  .tt-picker .tt-acts { overflow-y: auto; }
+  .tt-picker-body { display: flex; }
+  .tt-free .tt-stage { bottom: 0; }
+  .tt-free-caption { margin-top: 26vh; }
+  .tt-free-caption .tt-preview-title { font-size: 26px; }
+  .tt-free-grid { flex: 1 1 auto; min-height: 0; grid-auto-flow: row; grid-template-rows: none; grid-template-columns: 1fr 1fr; overflow: hidden auto; align-content: start; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 }
-@media (max-height: 620px) {
+@media (max-height: 740px) and (min-width: 761px) {
+  .tt-sheet-role { display: none; }
+  .tt-craft-name { font-size: calc(42 * var(--r)); }
+}
+/* low windows (a telephone held across, a small laptop): the brand on one line, lower cards */
+@media (max-height: 620px) and (min-width: 761px) {
   .tt-tag { display: none; }
-  .tt-card { height: 150px; }
+  .tt-mark { width: 74px; }
+  .tt-name { font-size: 44px; }
+  .tt-menu { margin-top: 8px; gap: 8px; }
+  .tt-card { height: clamp(96px, 36vh, 220px); }
+  .tt-cont-art { width: 92px; }
+  .tt-craft-name { font-size: 34px; }
+  .tt-sheet-role { display: none; }
+  .tt-crumb-mark { width: 40px; }
+  .tt-tabs { margin-top: 4px; }
+  .tt-list-body { margin-top: 8px; gap: 24px; }
+  .m-item.tt-sel { padding-top: 8px; padding-bottom: 8px; }
+  .m-item.tt-launch { margin-top: 8px; padding: 8px 20px; }
+  .tt-free-grid { grid-template-rows: auto; }
+  .tt-list-side { overflow-y: auto; scrollbar-width: none; }
 }
+@media (max-height: 460px) and (min-width: 761px) {
+  .tt-card-text small, .tt-preview-text { display: none; }
+  .tt-card .tt-card-text b { translate: none !important; }
+  .tt-sheet { display: none; }
+  .tt-continue { position: absolute; right: var(--m-safe-x); top: var(--m-safe-y); width: min(46vw, 400px); }
+}
+/* (a touch screen: no focus follows the finger — every card says what it is) */
+:root[data-input="touch"] .tt-card-text small { opacity: 0.85; translate: none; }
+:root[data-input="touch"] .tt-card .tt-card-text b { translate: none; }
 @media (prefers-reduced-motion: reduce) {
-  .tt-card, .tt-card-art, .tt-continue, .tt-scene, .tt-map-pin { transition: none; }
-  .tt-map-pin::after { animation: none; }
+  .tt-card, .tt-card-art, .tt-card-text *, .tt-continue, .tt-scene { transition: none; }
+  .tt-map-pin::after, .tt-preview-art, .tt-preview-art.coming, .tt-list-side > *, .tt-preview, .tt-free-caption, .tt-free-grid { animation: none; }
 }
 /* the airport view's search (PLAN-AEROPORT-AAA V11): over the airports offered */
-.tt-airport-search { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.tt-airport-search { flex: none; display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .tt-airport-search .tt-fields:empty { display: none; }
+.tt-airport-search .tt-fields { max-height: 40vh; }

@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { App, E2E, stopServer } from "./lib/app";
 
-// The intro (PLAN-TITRE-AAA E1): its sequence played whole on a first visit — the studio, the name, the logo, the
-// background and the orb drawn by its Worker —, the title under it handed the name, a key passing it, the short
-// version the next time, and its lift onto the live scene only once the first image and the sky are in. Its
+// The intro (PLAN-TITRE-AAA E1): its sequence played whole on a first visit — the studio, the black hole and the orb drawn by its
+// Worker, the name —, the title under it handed the name, a key passing it, the short version the next time, and its lift only
+// once the first image and the sky are in, its black hole kept behind the title. Its
 // moments captured (SHOTS=<dir>, docs/progress/title-aaa by default when SHOTS=1).
+// Duration: ~1 min
+// Done when: the short version of a second visit is lifted, no error in the page
 
 const SHOTS = process.env.SHOTS === "1" ? "docs/progress/title-aaa" : process.env.SHOTS;
 const CLEAR = "(localStorage.removeItem('kerr.intro.seen'), true)";
@@ -50,7 +52,7 @@ describe.skipIf(!E2E)("the intro", () => {
       if (ms === 2100) expect(await opacity(".in-studio-name i:nth-child(1)")).toBeGreaterThan(0.9);
     }
     expect(await opacity(".in-name i")).toBe(0);
-    await at(4300);
+    await at(4900);
     await shot("E1-2-nom");
     expect(await opacity(".in-studio")).toBe(0);
     expect(await opacity(".in-name i:nth-child(4)")).toBeGreaterThan(0.9);
@@ -90,6 +92,10 @@ describe.skipIf(!E2E)("the intro", () => {
     expect(mark("splash-lifted")).toBeGreaterThan(b.firstImage);
     expect(mark("splash-lifted")).toBeGreaterThan(mark("sky done"));
     await app.waitFor(`!document.querySelector("#loading")`, 5000);
+    // (its black hole behind the title from now on; ended with it)
+    expect(await app.js<boolean>(`!!document.querySelector(".tt-root > canvas.tt-sky")`)).toBe(true);
+    const gpu = await app.js<number>("(__bh.intro(), new Promise((r) => setTimeout(() => r(__bh.intro().gpuMs), 600)))");
+    console.log(`  the black hole: ${gpu.toFixed(2)} ms of GPU an image`);
     await Bun.sleep(400);
     await shot("E1-7-scene");
   }, 180_000);

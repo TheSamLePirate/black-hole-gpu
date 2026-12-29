@@ -199,6 +199,7 @@ import { OfflineTab } from "./ui/settings/offline";
 import { PlayerSettings } from "./ui/settings/player";
 import type { PlayerTab } from "./ui/settings/menu";
 import { GameEntry } from "./ui/entry";
+import { showStartFailure } from "./ui/startfail";
 import { ControlsScreen } from "./ui/controls-screen";
 import { PadsScreen } from "./ui/pads-screen";
 import type { SceneGroup } from "./ui/schema";
@@ -609,17 +610,11 @@ if (benchPage || /[#&]vram\b/.test(location.hash)) installVramHook();
 
 function fail(msg: string) {
   document.getElementById("loading")?.remove();
-  errorEl.hidden = false;
-  errorEl.textContent = msg;
-  const diagnostic = document.createElement("button");
-  diagnostic.textContent = t("Download graphics diagnostic");
-  diagnostic.className = "error-reload";
-  diagnostic.onclick = downloadGpuDiagnostic;
-  const reload = document.createElement("button");
-  reload.textContent = t("Reload");
-  reload.className = "error-reload";
-  reload.onclick = () => location.reload();
-  errorEl.append(document.createElement("br"), diagnostic, reload);
+  showStartFailure(errorEl, msg, {
+    diagnostic: downloadGpuDiagnostic,
+    webgpu: !!navigator.gpu,
+    lost: document.body.classList.contains("gpu-lost"),
+  });
 }
 
 async function main() {
@@ -724,6 +719,13 @@ async function main() {
       departure = { by: "title", ...earthDeparture(site.lat, site.lon, (site.elev ?? 0) + up) };
     } else departure = { by: "title", ...earthDeparture(at.lat, at.lon, 2) };
   };
+  // (the title hides the whole scene — its page's own picture, or the intro's black hole behind it —: the tracer then draws for
+  // nobody; an image each TITLE_COVERED_MS keeps what its frames carry on going — the compiles ahead, the tiles —, no more:
+  // docs/PLAN-AVANT-JEU-AAA.md)
+  let titlePageFull = false;
+  const TITLE_COVERED_MS = 500;
+  // (never before the game's first image: the intro waits for it)
+  const titleCovers = () => firstFrame && titleScreen.isOpen && (titlePageFull || splash.behindTitle);
   const titleScreen = new TitleScreen({
     version: () => appVersion,
     hold: (on) => titleHold(on),
@@ -733,6 +735,11 @@ async function main() {
     entry: (show, launch) => gameEntry.play(show, launch, () => renderer.departureReady()),
     depart: titleDepart,
     toast: (s) => panel.toast(s),
+    closed: () => splash.dropBackdrop(),
+    covered: (on) => {
+      titlePageFull = on;
+      splash.restBackdrop(on);
+    },
   });
   {
     const p = new URLSearchParams(location.hash.slice(1));
@@ -753,6 +760,8 @@ async function main() {
           ? { name: document.querySelector<HTMLElement>(".tt-name"), mark: document.querySelector<HTMLElement>(".tt-mark") }
           : null;
       splash.dock();
+      // (the intro's black hole stays behind the title until it closes — docs/PLAN-AVANT-JEU-AAA.md)
+      splash.keepBehind = () => titleScreen.host;
       void splash.played.then(() => titleScreen.focusFirst());
       void splash.gone.then(() => titleScreen.focusFirst());
     }
@@ -859,10 +868,11 @@ async function main() {
     const giveUp = (reason: string) => {
       startupFailed = true;
       cancelWatchdog();
+      // (before the page: it says the card stopped, not that the game could not start)
+      document.body.classList.add("gpu-lost");
       fail(
         `${tf("The graphics device was reset ({0}). Reload the page to go on.", reason)}\n\n${t(saved ? "Your flight was saved." : "Your flight could not be saved automatically.")}`,
       );
-      document.body.classList.add("gpu-lost");
     };
     // (no new device in the page — Safari after a real loss gives it no adapter any more, the iPad, 9 Dec 2026 —: the page
     // reloaded on the flight just saved, `#resume=1`, no title; RELOADS_MAX in RELOADS_WINDOW_MS at most — gpu-loss.ts)
@@ -13740,6 +13750,7 @@ async function main() {
     const filmWaits = filmHold.on && filmHold.n <= 0;
     const capped =
       filmWaits ||
+      (now - renderedAt < TITLE_COVERED_MS && titleCovers()) ||
       (fpsCap > 0 &&
         !renderer.offlineActive &&
         (capN > 0 ? (now - renderedAt) / rfMs < capN - 0.5 : now - renderedAt < 1000 / fpsCap - 0.25 * (rfMs || 4)));

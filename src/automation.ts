@@ -600,7 +600,8 @@ export function installBh(c: BhContext) {
       },
       /** the boot's timeline: its stages (ms since the navigation), the main thread's long tasks and frame gaps */
       boot: () => c.boot(),
-      /** the intro: what drew its background, the orb's state, its sequence played / passed, docked, lifted */
+      /** the intro: what drew its background, the orb's state, its sequence played / passed, docked, lifted, its black hole kept behind
+       *  the title, the GPU's time an image of it [ms] (as measured at the call before) */
       intro: () => c.intro(),
       entry: c.entry,
       ui: c.ui

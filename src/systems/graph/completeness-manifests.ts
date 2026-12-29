@@ -414,6 +414,7 @@ export const UI_ROOT_OWNERS: Record<string, PillarOwner> = {
   "cockpitscreens.ts": "ui-graph",
   "controls-screen.ts": "actions-graph",
   "craftlost.ts": "ui-graph",
+  "startfail.ts": "ui-graph",
   "crew-answer.ts": "net-graph",
   "crew-exec.ts": "net-graph",
   "crew-exec-heli.ts": "net-graph",

@@ -273,6 +273,11 @@
 .cpx-show { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; font: 500 14px var(--m-f-text); color: var(--m-ink); }
 .pls-select { max-width: 60%; padding: 6px 10px; border-radius: 4px; border: 1px solid var(--m-hint); background: #10141c; color: var(--m-ink); font: 500 13.5px var(--m-f-text); }
 
+/* (the shaders compiled ahead, on the title: said at the page's foot, out of the menus' way) */
+body.title-open .fps-meter { display: none; }
+body.title-open .compile-meter { top: auto; bottom: 6px; opacity: 0.75; }
+@media (max-width: 760px) { body.title-open .compile-meter[data-compiling="1"] > :not(.cm-calib) { display: none; } }
+
 /* ---------------------------------------------------------------- the way into the game (PLAN-TITRE-AAA E10)
    The menu slides out, the black comes in (400 ms); a scene loading screen while its tracer compiles; the black
    lifts and the HUD lights up, element by element (600 ms). */
@@ -290,16 +295,44 @@
 }
 .en-veil.on { opacity: 1; }
 .en-veil.out { opacity: 0; transition: opacity 500ms ease-out; pointer-events: none; }
-.en-card { position: absolute; inset: 0; display: grid; place-items: center; animation: ts-in 400ms var(--m-ease) both; }
-.en-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.32; filter: blur(2px) saturate(0.9); }
-.en-card::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.85) 70%); }
-.en-front { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 0 24px; text-align: center; max-width: 720px; }
-.en-title { margin: 0; font: 700 clamp(22px, 2.6vw, 34px) var(--m-f-title); letter-spacing: 0.24em; text-transform: uppercase; color: var(--m-warm); }
-.en-orb { width: 96px; height: 96px; }
-.en-stage { margin: 0; font: 500 13px var(--m-f-value); color: var(--m-dim); }
-.en-first { margin: 0; max-width: 520px; font: 400 13px / 1.45 var(--m-f-text); color: var(--m-dim); }
+/* the scene's loading screen: the launch's picture, the whole page, drifting; its name and a tip over its foot, what loads to the
+   right with the orb, a hair of light along the edge */
+.en-card { position: absolute; inset: 0; overflow: hidden; animation: ts-in 700ms ease both; }
+.en-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: en-drift 60s ease-out both; }
+.en-art.soft { filter: blur(calc(6 * var(--r))); }
+.en-art-large { opacity: 0; transition: opacity 0.7s ease; }
+.en-art-large.in { opacity: 1; }
+@keyframes en-drift { from { transform: scale(1.02); } to { transform: scale(1.14); } }
+.en-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, rgba(2, 4, 9, 0.95) 0%, rgba(2, 4, 9, 0.72) 24%, rgba(2, 4, 9, 0.05) 58%, rgba(2, 4, 9, 0.35) 100%);
+}
+.en-front, .en-side { position: absolute; z-index: 1; bottom: calc(var(--m-safe-y) + 6 * var(--r)); text-shadow: 0 1px 14px rgba(2, 4, 9, 0.95); }
+.en-front { left: var(--m-safe-x); width: min(calc(760 * var(--r)), 62vw); display: flex; flex-direction: column; gap: calc(10 * var(--r)); }
+.en-kicker { margin: 0; font: 600 calc(14 * var(--r)) var(--m-f-title); letter-spacing: 0.3em; text-transform: uppercase; color: var(--m-amber); }
+.en-title { margin: 0; font: 700 calc(52 * var(--r)) / 1.02 var(--m-f-title); letter-spacing: 0.08em; text-transform: uppercase; color: var(--m-ink); text-wrap: balance; }
+.en-tip { margin: calc(12 * var(--r)) 0 0; display: flex; align-items: baseline; gap: calc(14 * var(--r)); font: 400 calc(16 * var(--r)) / 1.6 var(--m-f-text); color: rgba(228, 236, 247, 0.9); min-height: 3.2em; }
+.en-tip .pz-k { flex: none; }
+.en-tip-text { animation: ts-in 600ms ease both; }
+.en-tip .k-kbd { margin: 0 0.15em; font-size: 0.82em; color: var(--m-warm); border-color: rgba(255, 179, 92, 0.45); }
+.en-side { right: var(--m-safe-x); display: flex; align-items: center; gap: calc(16 * var(--r)); text-align: right; }
+.en-now { display: grid; gap: calc(6 * var(--r)); max-width: min(calc(380 * var(--r)), 34vw); }
+.en-orb { flex: none; width: calc(72 * var(--r)); height: calc(72 * var(--r)); }
+.en-stage { margin: 0; font: 500 calc(13 * var(--r)) / 1.4 var(--m-f-value); color: var(--m-ink); font-variant-numeric: tabular-nums; }
+.en-first { margin: 0; font: 400 calc(12.5 * var(--r)) / 1.45 var(--m-f-text); color: rgba(228, 236, 247, 0.72); }
 .en-first[hidden] { display: none; }
-.en-tip { margin: 22px 0 0; font: 400 15px / 1.5 var(--m-f-text); color: var(--m-ink); opacity: 0.85; }
+.en-bar { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 3px; transform: scaleX(0); transform-origin: left; background: linear-gradient(90deg, rgba(255, 140, 60, 0.35), #ffb35c 70%, #fff0d8); box-shadow: 0 0 14px rgba(255, 170, 90, 0.6); }
+@media (max-width: 760px) {
+  .en-front { left: 18px; right: 18px; width: auto; bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .en-title { font-size: 34px; }
+  .en-side { left: 18px; right: 18px; bottom: calc(20px + env(safe-area-inset-bottom)); justify-content: space-between; text-align: left; flex-direction: row-reverse; }
+  .en-now { max-width: none; flex: 1; }
+  .en-orb { width: 52px; height: 52px; }
+}
+@media (prefers-reduced-motion: reduce) { .en-art { animation: none; } }
 /* the HUD's start: each element lit in turn, with a flicker */
 body.hud-boot .fl-root > *, body.hud-boot canvas.fl-hud, body.hud-boot #topbar { animation: hud-on 520ms linear both; }
 body.hud-boot .fl-root > :nth-child(2) { animation-delay: 50ms; }

@@ -24,6 +24,11 @@ describe.skipIf(!E2E)("by ship, on the title", () => {
   const focused = () => app.js<string>("document.activeElement?.dataset.testid ?? ''");
   const vessel = () => app.js<string>(`document.querySelector(".tt-root [data-mode=ship]")?.dataset.vessel ?? ""`);
   const settle = () => Bun.sleep(500);
+  /** the turntable's film (one video in the page) */
+  const film = () =>
+    app.js<string>(
+      `(() => { const v = document.querySelectorAll("video"); return v.length === 1 ? v[0].currentSrc || v[0].src : v.length + " films"; })()`,
+    );
   const shot = async (name: string) => {
     if (!SHOTS) return;
     await Bun.sleep(400);
@@ -67,11 +72,16 @@ describe.skipIf(!E2E)("by ship, on the title", () => {
     expect(await focused()).toBe("title-ship-dest-earth-orbit");
     expect(await app.js<string>(`document.querySelector("[data-testid=title-ship-sheet]").textContent`)).toMatch(/40 t/);
     expect(await app.js<boolean>(`document.querySelector(".tt-preview-frame").classList.contains("turning")`)).toBe(true);
+    // (its film: playing — somewhere else in its turn a moment later —; one film in the page at a time)
+    await app.waitFor(`document.querySelector(".tt-turn video").readyState >= 3`, 15_000);
+    const at0 = await app.js<number>(`document.querySelector(".tt-turn").turn`);
+    await Bun.sleep(700);
+    expect(await app.js<number>(`document.querySelector(".tt-turn").turn`)).not.toBe(at0);
     await shot("E5-1-hangar");
     await app.press("KeyE", "e");
     await settle();
     expect(await vessel()).toBe("lander");
-    expect(await app.js<string>(`document.querySelector(".tt-turn").style.backgroundImage`)).toContain("turn-lander");
+    expect(await film()).toContain("turn-lander");
     expect(await app.js<string>(`document.querySelector("[data-testid=title-ship-sheet]").textContent`)).toMatch(/160 t/);
     await app.press("KeyE", "e");
     await settle();
@@ -79,7 +89,7 @@ describe.skipIf(!E2E)("by ship, on the title", () => {
     await app.press("KeyE", "e");
     await settle();
     expect(await vessel()).toBe("shuttle");
-    expect(await app.js<string>(`document.querySelector(".tt-turn").style.backgroundImage`)).toContain("turn-shuttle");
+    expect(await film()).toContain("turn-shuttle");
     expect(await app.js<string>(`document.querySelector("[data-testid=title-ship-sheet]").textContent`)).toMatch(/ t/);
     await shot("E5-1b-navette");
     // (a runway only: the Moon's ground closed, with why; its scene there)
