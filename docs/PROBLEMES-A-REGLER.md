@@ -46,11 +46,17 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 ## Suivre un autre joueur peut laisser une copie de son appareil dans notre partie (relevé le 29 décembre 2026, e2e `net-cockpit`, ce Mac)
 
-- **Vu** : la cabine d'un appareil suivi plus tôt à travers le poste du F-35 suivi au même endroit ([carte-en-suivant.jpg](progress/reseau-appareils/carte-en-suivant.jpg),
-  2ᵉ image) ; au retour, « Contact with the A320 ».
+- **Vu** : la cabine d'un appareil suivi plus tôt à travers le poste du F-35 suivi au même endroit ([copie-appareil-suivi.jpg](progress/reseau-appareils/copie-appareil-suivi.jpg)) ;
+  au retour, « Contact with the A320 ».
 - **Cause lue dans le code** : suivre un A320 fait de notre appareil un A320 ; en changer ensuite laisse cet A320 en place, comme si c'était le nôtre
   (`src/controller/fleet.ts` `switchVessel`). Le nôtre de la même sorte, s'il était garé ailleurs, est pris à sa place.
 - **Corrigé seulement** quand notre appareil s'était perdu avant (`src/game/ownloss.ts`) ; le cas général va avec l'appareil tenu.
+
+## En cessant de suivre un appareil posé, un faux compte rendu d'atterrissage (relevé le 29 décembre 2026, e2e `net-cockpit`, kerr-mini)
+
+- **Vu** : « Touchdown on Earth », puis « FLIGHT REPORT, Landing, A 20,0 / 20, 1 s de vol », alors que nous n'avons rien posé
+  ([carte-en-suivant.jpg](progress/reseau-appareils/carte-en-suivant.jpg), 3ᵉ image).
+- **Cause supposée** : l'appareil suivi est volé une image par nous avant que le nôtre soit rendu, et touche le sol. À traiter avec l'appareil tenu.
 
 ## Le bilan d'une mission ou de l'instructeur reste sur la vue de l'autre joueur suivi (supposé : lu dans le code, le 29 décembre 2026)
 

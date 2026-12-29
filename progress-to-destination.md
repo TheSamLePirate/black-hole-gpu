@@ -24148,7 +24148,7 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves** : `tests/ownloss.test.ts` ; explorateur de salle, RHELI-8, 43 états, 0 défaut, avec ses témoins (écran laissé, appareil non rendu,
   collision sans la garde) ; e2e `net-cockpit` sur le M1 Max : un EC130 vraiment perdu, son écran absent des cinq postes et revenu entre chacun,
   son bouton encore bon, et l'ancien comportement remis pour témoin ([planche](docs/progress/reseau-appareils/carte-en-suivant.jpg)).
-  Mutants du module : 24 jugés sur 40, 24 vus ; le reste à la CI.
+  Rejoué sur kerr-mini sur la version finale : 9/9. Mutants du module : 24 jugés sur 40, 24 vus ; le reste à la CI.
 - **Limites** : les bilans de mission et d'instructeur ouverts avant de suivre restent sur la vue jusqu'à ce qu'on les ferme (lu dans le code). Notre
   appareil laissé en vol est perdu de vue : noté dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
 - **Suite** : l'appareil tenu par son pilote automatique (`feat/appareil-tenu`).

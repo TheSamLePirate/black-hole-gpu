@@ -605,6 +605,7 @@ export const GAME_FILE_OWNERS: Record<string, PillarOwner> = {
   "orders.ts": "sim-graph",
   "others-between.ts": "sim-graph",
   "out-of-view.ts": "sim-graph",
+  "ownloss.ts": "net-graph",
   "persistence.ts": "sim-graph",
   "phase.ts": "sim-graph",
   "place.ts": "sim-graph",
