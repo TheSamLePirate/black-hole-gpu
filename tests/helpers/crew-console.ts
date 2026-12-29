@@ -91,22 +91,36 @@ export function wordsOf(
   view: CrewView,
   w = 1100,
   height = 700,
+  /** given: the texts written over, or against, one another — filled in */
+  glued: string[] = [],
+  units: "metric" | "imperial" = "metric",
 ) {
+  const boxes: { x: string; y: number; from: number; to: number }[] = [];
   setLang(l);
   const out: string[] = [];
+  // (a fixed-width face: 0.6 of its size a letter)
+  const wide = (x: string, t: Record<string, unknown>) => x.length * 0.6 * Number(/([\d.]+)px/.exec(String(t.font))?.[1] ?? 12);
   const ctx = new Proxy({} as Record<string, unknown>, {
     get: (t, k) => {
-      if (k === "fillText") return (x: string) => out.push(x);
-      if (k === "measureText") return (x: string) => ({ width: x.length * 7 });
+      if (k === "fillText")
+        return (x: string, px: number, py: number) => {
+          out.push(x);
+          const n = wide(x, t);
+          const from = t.textAlign === "right" ? px - n : t.textAlign === "center" ? px - n / 2 : px;
+          for (const b of boxes) if (Math.abs(b.y - py) < 6 && from < b.to + 2 && from + n > b.from - 2) glued.push(`${b.x} | ${x}`);
+          boxes.push({ x, y: py, from, to: from + n });
+        };
+      if (k === "measureText") return (x: string) => ({ width: wide(x, t) });
       if (k === "createLinearGradient" || k === "createRadialGradient") return () => ({ addColorStop() {} });
       return k in t ? t[k as string] : () => {};
     },
     set: (t, k, v) => ((t[k as string] = v), true),
   });
-  const sc = { snap: s, u: unitsOf("metric"), s: { hdg: 0 }, now: 0, own: null } as unknown as Scene;
+  const sc = { snap: s, u: unitsOf(units), s: { hdg: 0 }, now: 0, own: null } as unknown as Scene;
   const part = typeof draw === "function" ? null : draw;
   const r = { x: 0, y: 0, w, h: Math.max(height, part?.tall?.[view]?.(w, sc) ?? 0) };
   (part ? part.views![view]! : (draw as (p: Pen, r: object, sc: Scene) => void))(new Pen(ctx as never), r, sc);
+  if (process.env.GLUED) for (const x of glued) console.log("GLUED", view, w, x);
   for (const x of out) expect(x).not.toMatch(/NaN|undefined|null|Infinity|\[object/);
   return out;
 }

@@ -1,9 +1,9 @@
 // French for the A320 (docs/PLAN-A320.md: src/a320/, its cockpit, its avionics, its systems) — keyed by the English.
 export default {
-  "Hold: the A320's is its MCDU's (HOLD at a fix of its plan)":
-    "Attente : celle de l'A320 est celle de son MCDU (HOLD sur un point de son plan)",
-  "Orbit: the F-35's — the A320 flies its FCU (a heading) or its MCDU's hold":
-    "Orbite : celle du F-35 — l'A320 vole par son FCU (un cap) ou l'attente de son MCDU",
+  "Hold here: the F-35's — the A320 holds before an approach (the wheel, Approach: hold)":
+    "Attente ici : celle du F-35 — l'A320 attend avant une approche (la roue, Approche : attente)",
+  "Orbit: the F-35's — the A320 turns by its FCU (a heading), or holds before an approach (the wheel, Approach)":
+    "Orbite : celle du F-35 — l'A320 tourne par son FCU (un cap), ou attend avant une approche (la roue, Approche)",
   "Terrain following: the F-35's — the A320 holds the FCU's altitude": "Suivi de terrain : celui du F-35 — l'A320 tient l'altitude du FCU",
   "What the A320 does for its crew, through its own controls: realistic — nothing; assisted — the gear up at a positive climb, the flaps up as the speed builds, the levers to CL at 1 500 ft, AP1 once it may engage, the ground spoilers armed with the gear down, the levers to idle at 20 ft flown by hand. The easy take-off (the wheel: Tab held) at either level.":
     "Ce que l'A320 fait pour son équipage, par ses propres commandes : réaliste — rien ; assisté — le train rentré au vario positif, les volets rentrés à mesure que la vitesse monte, les manettes en CL à 1 500 ft, l'AP1 dès qu'il peut s'engager, les spoilers sol armés train sorti, les manettes au ralenti à 20 ft à la main. Le décollage facile (la roue : Tab maintenu) à l'un et l'autre niveau.",

@@ -253,4 +253,27 @@ describe("A320 flight deck's controls (A6)", () => {
     expect(deckWired(by("Connect battery 1 to busses"))).toBeTrue();
     expect(deckWired(by("Weather radar mode selector"))).toBeFalse();
   });
+
+  test("the ECAM's buttons are said to work, and do: each of its calls on the deck answered (29 Dec 2026: CLR, RCL, T.O CONFIG « not wired »)", async () => {
+    const m = await load();
+    const { deckName, deckWired } = await import("../src/a320/deckgame");
+    const { nasalCalls } = await import("../src/a320/deckctl");
+    const { Ecam, ECAM_CALLS, ecamCall } = await import("../src/a320/ecam");
+    const seen = new Set<string>();
+    const E = { F: { P: {} }, sd: { man() {} }, button() {} } as unknown as InstanceType<typeof Ecam>;
+    for (const c of m.controls)
+      for (const b of c.actions.flatMap((a) => [...a.bindings, ...(a.up ?? [])]))
+        for (const x of nasalCalls(b.script ?? "")) {
+          if (!x.fn.startsWith("ecam.")) continue;
+          seen.add(x.fn);
+          expect([x.fn, ECAM_CALLS.has(x.fn), ecamCall(E, x.fn, x.args, {})]).toEqual([x.fn, true, true]);
+          expect([c.label ?? c.objects[0], deckWired(c)]).toEqual([c.label ?? c.objects[0], true]);
+        }
+    expect(seen.size).toBeGreaterThan(4);
+    for (const fn of ECAM_CALLS) expect([fn, ecamCall(E, fn, [], {})]).toEqual([fn, true]);
+    // (what the AP's buttons say: what a click does)
+    const names = m.controls.map(deckName);
+    expect(names.filter((n) => /^Hard .* disconnect/.test(n))).toEqual([]);
+    expect(names).toContain("Autopilot 1: engage or let go");
+  });
 });

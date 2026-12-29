@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 05:35 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 07:05 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -34,10 +34,10 @@ Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, le
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; le
 même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). `tars "question"` y revient : chaque requête réservée à son coût maximal dans l’heure de TARS, sans rien de sa mémoire ni la voix du pilote (OBC-7). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
-allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Pendant qu'on suit un joueur, notre appareil vole sous son pilote automatique, vu des autres et gardé du relief ; ⇧K le reprend là où il est, ⌫ coupe tout (16/16 sur kerr-mini avant fusion ; hélicoptère, drone et vaisseau tenus prouvés, pas encore vus dans la page ; coût à mesurer au calme). Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
+allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Pendant qu'on suit un joueur, notre appareil vole sous son pilote automatique, vu des autres et gardé du relief ; ⇧K le reprend là où il est, ⌫ coupe tout ; la salle continue d'entendre notre appareil (sa sorte, ses équipiers, sa mission) et nos bilans attendent le retour (16/16 sur kerr-mini avant fusion ; hélicoptère, drone et vaisseau tenus prouvés, pas encore vus dans la page ; coût à mesurer au calme). Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
 
-**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Les défauts qu'ils ont montrés se corrigent par lots : vingt déjà réglés dans l'espace et sur le F-35, dont le Lander posé pour de vrai au sol et le plan vers la Lune qui arrive à 100 km ; puis l'interface française : l'ordinateur de vol, le plan de mission et les noms d'astres sont traduits, et une garde voit toute phrase anglaise affichée ; TARS dit le carburant en kilogrammes. Reste : les hélicoptères, l'A320, la navette, les drones, les défauts d'image, puis reprendre les phrases et les images des guides.
+**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Les défauts qu'ils ont montrés se corrigent par lots : vingt déjà réglés dans l'espace et sur le F-35, dont le Lander posé pour de vrai au sol et le plan vers la Lune qui arrive à 100 km avec tous les moteurs du jeu, volé jusqu'à l'orbite lunaire avec l'Endurance, un départ trop cher étant refusé avec sa raison ; puis l'interface française : l'ordinateur de vol, le plan de mission et les noms d'astres sont traduits, et une garde voit toute phrase anglaise affichée ; TARS dit le carburant en kilogrammes. Cinquante et une entrées de plus : hélicoptères, navette, A320, drones, console Crew ; la campagne spatiale finissable jusqu'au bout pour ses chapitres 1, 4, 5, 6 et 7 avec les deux moteurs. Reste : les défauts d'image, les chapitres 2 et 3, l'ISS et les secours à voler en entier, puis reprendre les phrases et les images des guides.
 
 **L'avant-jeu (29 déc., `feat/avant-jeu-aaa`)** — Intro, titre, pages, chargement et écran d'échec refaits autour d'un vrai trou noir relativiste ; une image du jeu par mission et par lieu ; première image pas retardée (kerr-mini), et le traceur au repos sous le titre. Reste : Safari, iPad, Windows, un vrai téléphone ([PLAN-AVANT-JEU-AAA](docs/PLAN-AVANT-JEU-AAA.md)).
 
@@ -24341,6 +24341,113 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   kerr-mini ; sept captures des guides refaites ; [planche avant/après](docs/progress/guides-defauts/lot-2.html).
 - **Limites** : la fiche d'un lieu de l'Atlas est corrigée sans capture nouvelle. Deux défauts trouvés en route, au registre : la fenêtre des outils en anglais,
   l'ordinateur de vol resté ouvert qui donne une orbite à un hélicoptère posé.
+
+### 2026-12-29 05:50 UTC — Ce que la salle entend de notre appareil pendant un suivi (`feat/appareil-tenu`, §19)
+
+- **Contribution à la destination** (§19 : une salle cohérente, quel que soit ce que chacun regarde) : pendant qu'on suit un joueur, tout ce qui est dit de notre
+  appareil vient de lui, et tout ce qui lui est adressé lui parvient.
+- **Le manque** : l'échantillon de vol était le bon, mais la sorte annoncée, les équipiers, la mission partagée, les échanges de carburant, de cible et de plan
+  lisaient le contrôleur de la page, qui montre l'autre joueur. Trouvé en relisant, après la livraison d'A7a et A7b.
+- **Fait** : un seul chemin, `NetSession.ours` ([netsession.ts](src/ui/netsession.ts)) ; les fins de mission, de leçon, d'atterrissage et les pertes d'équipier
+  transmises par l'appareil tenu (`TOLD`, [heldcraft.ts](src/game/heldcraft.ts)) ; nos écrans écartés de la vue de l'autre et rendus au retour
+  ([ownloss.ts](src/game/ownloss.ts)). La revue des vingt messages : [plan §5.9](docs/PLAN-RESEAU-APPAREILS.md).
+- **Preuves** : HELD-5 élargi et HELD-6 ; `room-held-told-explore` (vrai serveur : 15 états, 66 transitions, 0 défaut), qui échoue quand on remet la sorte et
+  les équipiers sur la page, la mission sur la page, ou le bilan tu ; un test range chaque écouteur du contrôleur, pour qu'un nouveau ne soit pas oublié.
+- **Un essai instable réparé** (`room-held-explore`, le relief devant le F-35) : la règle « rien envoyé depuis 1,5 s » comptait en temps de vol simulé, l'envoi se
+  cadence à l'horloge murale. Mesuré sans navigateur : 1,1 s de vol passe en 31 ms, et le plus long trou réel est de 35 ms. Une seule horloge désormais :
+  on compte les images où un envoi était dû et n'est pas parti. Un second, plus ancien (`room-pads-explore`, le lancement, une fois sur quarante) : l'attente
+  des essais relisait sa condition après l'avoir vue vraie, et la navette à 7 km/s était déjà sortie de la tolérance. Elle ne la relit plus.
+- **Limites** : pas vu dans la page. Les écrans de l'équipage ne reçoivent rien pendant un suivi, et le combat libre n'abîme pas l'appareil tenu : au registre.
+  Reste d'A7c : la roue après une éjection, « suivre » et « reprendre » pour TARS, l'e2e complet.
+
+### 2026-12-29 03:46 UTC — Défauts relevés par les guides, lot 1 (`fix/defauts-guides`)
+
+- **Contribution à la destination** (§19 : commandes, aide, missions) : ce que le jeu dit de faire est ce qui marche.
+- **Corrigé** : poignée du frein de parc de l'A320 (et capot de l'IDG 1), flotteurs des hélicoptères, « La fronde », touche F7 pour se poser, pupitre
+  « Assisté visuel » (FD, LOC, APPR, ±1 000 ft, un seul bouton AP au lieu de deux identiques sur F-35), Échap pendant un calibrage. Douze entrées
+  barrées dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+- **« La fronde »** : la scène impose le moteur Équipage ; immobile à 40 M, l'Endurance tombait dans le trou en 314 M de temps, pleine poussée comprise.
+  Elle part maintenant sur une géodésique qui passe à 7,75 M et ressort : 20/20 avec les deux moteurs, sans pousser.
+- **Trois gardes** : [named-keys](tests/named-keys.test.ts) appuie sur chaque touche nommée par le jeu (360 noms ; six défauts que personne n'avait relevés) ;
+  [deck-returns](tests/deck-returns.test.ts) manipule les 1 759 commandes des quatre postes, aucune ne reste coincée ; UI-ESC-3 couvre un écran qui
+  arrête quelque chose en lui et reste ouvert. Chacune a son témoin. Les ordres du pupitre et de la roue sont typés : un nom inconnu ne compile pas.
+- **Limites** : pas encore vu en jeu (l'e2e groupé vient à la fin) ; les autres missions, avec chaque moteur, restent à voler.
+
+### 2026-12-29 03:55 UTC — Défauts relevés par les guides, lot 2 : les hélicoptères (`fix/defauts-guides`)
+
+- **Contribution à la destination** (§19 : appareils, instruments, alertes) : l'EC130 se comporte et parle comme un appareil à une turbine.
+- **Corrigé** : moteur au ralenti en vol (il comptait encore comme porteur : pas d'autorotation automatique, pas d'alerte), bouton NAV du plan de vol,
+  sens du rotor de queue de l'EC130, textes de biturbine, débit affiché (il est maintenant ce que le réservoir perd, sur les deux appareils), alerte
+  « TROP VITE — VNE », distances de départ annoncées, message des flotteurs. Les secours et les leçons d'hélicoptère apparaissent au titre.
+- **Preuves** : quatre essais du vrai vol dans [heli-aids](tests/heli-aids.test.ts) ; HELI-17 exige l'autorotation dès qu'aucun moteur ne porte, avec son
+  témoin (l'explorateur de l'hélicoptère n'est pas encore repassé en entier : machine chargée).
+- **Limites** : voyants AP1 et A.TRIM du H145 à regarder à l'image ; « 100 % » = 215 kg à l'EC130 laissé tel quel, son origine écrite au registre.
+
+### 2026-12-29 04:30 UTC — Défauts relevés par les guides, lot 3 : navette, A320, console Crew (`fix/defauts-guides`)
+
+- **Contribution à la destination** (§19 : instruments justes, commandes, équipage) : un écran ne dit plus autre chose que le voisin.
+- **Navette** : plein gaz en plané refusé, Maj+X sous 3 km rend au guidage, voyants AUTO pendant tout ce qui la pilote seule, une seule portée (1 300 km),
+  « Mise en orbite » à son orbite, et des hauteurs d'orbite au-dessus de l'ellipsoïde (les cartes les mesuraient sur le rayon de l'équateur, 4,9 km de
+  trop peu à Kennedy).
+- **A320** : pages PRESS et HYD de l'ECAM, voyants AP, A/THR et NAV de la barre du haut, « MAN FLX +55 », route pleine du ND avec NAV, freinage au ralenti
+  au roulage même autofrein armé (choix de Sam), infobulles, roue.
+- **Missions spatiales** : changer d'appareil arrête la mission et le dit, ce n'est pas un échec (choix de Sam). Près de Gargantua, le changement
+  n'arrêtait rien. Un rôle coopératif quitté est rendu à la salle.
+- **Console Crew** : console du dernier appareil gardée et « SANS APPAREIL » au lieu d'un F-35, « POSTE AU SOL » au lieu de « SOL », unités métriques avec
+  celles du poste entre parenthèses, colonnes sans textes collés, avis dans la langue du pilote. Houston suit l'appareil piloté.
+- **Preuves** : tests cités au registre, `ACT-3` étendu aux activités spatiales, contrôle des textes collés avec son témoin (les quatre anciens défauts vus).
+  `heli-explore` repassé en entier : 14/14 (lot 2, avant l'inversion des voyants OFF).
+- **Limites** : rien de ce lot vu à l'image encore (e2e groupé à la fin) ; les missions `c1`, `c4`, `c5`, `c7`, Mars, l'ISS et le secours restent à voler
+  avec chaque moteur ; coût non mesuré.
+
+### 2026-12-29 05:10 UTC — Défauts relevés par les guides, lot 4 : les drones (`fix/defauts-guides`)
+
+- **Contribution à la destination** (§19 : commandes sur chaque support) : un drone se vole au doigt et a sa propre roue.
+- **Corrigé** : roue du drone (il recevait celle des vaisseaux), montée au doigt en ALT HOLD et sur un drone photo, touches ARMER, mode et REPOSER,
+  Maj+X en vol, inclinaison de caméra de chaque modèle, porte suivante verte sur la carte aussi, champ du nom de profil.
+- **Drone sur le dos au départ** : sur une pente de 52° il roulait à 133° avant d'être armé. Il se pose maintenant sur la place douce la plus
+  proche, jamais sur un lac. La pente réelle au lac Blanc n'est pas mesurée : cause supposée, à voir en jeu.
+- **Preuves** : [dronesim-hands](tests/dronesim-hands.test.ts), neuf essais sur le vrai contrôleur ; la pente échoue sans le correctif.
+- **Limites** : rien vu à l'image encore ; coût non mesuré.
+
+### 2026-12-29 05:05 UTC — A320 : freiner au roulage, autofrein armé (`fix/defauts-guides`)
+
+- **Contribution à la destination** (§19 : commandes) : manettes au ralenti, l'avion s'arrête au roulage, quel que soit l'autofrein (décision de Sam).
+- **Règle** : sous 40 kt, la vitesse sous laquelle l'autofrein ne s'engage plus. Engagé avant, il garde sa décélération jusqu'à l'arrêt. S'il ne s'est
+  pas engagé, le freinage du ralenti arrive en 1,5 s au lieu d'un coup.
+- **Preuves** (vrai contrôleur, sans affichage, [a320-rolling](tests/a320-rolling.test.ts)) : 8 m/s à l'arrêt en 2,6 s dans les quatre réglages ; LO à
+  1,71 m/s² jusqu'à l'arrêt ; aucun frein au décollage ; décollage interrompu à 3,7 m/s² en MAX. GRD-6 et son témoin dans l'explorateur de
+  l'A320 au sol (84 passages).
+- **Limite** : pas vu en jeu ; les phases de vol complètes de l'A320 (`a320-phases-explore`) reviennent à la CI.
+
+### 2026-12-29 06:15 UTC — La campagne spatiale se termine avec les deux moteurs (`fix/defauts-guides`)
+
+- **Contribution à la destination** (§19 : l'expérience complète) : les sept chapitres et les atterrissages sur la Lune et Mars vont à leur fin.
+- **Trouvé en volant les missions** : sur Edmunds, posé, la mission ne finissait jamais (l'état « posé » des mondes de Gargantua n'était pas lu) ; avec
+  le moteur Cinéma, l'atterrissage automatique restait suspendu à 3 m de la Lune et de Mars (courbe de freinage trop raide pour 30 images/s).
+- **Preuves** (vrai contrôleur, sans affichage) : chapitres 1, 4, 5, 6 et 7, Lune et Mars à 20/20 avec le moteur Équipage et avec le Cinéma ;
+  essai permanent dans [spacemissions](tests/spacemissions.test.ts), rouge sans l'un ou l'autre correctif.
+- **Limites** : les chapitres 2 et 3, l'ISS et le secours n'ont pas été volés jusqu'au bout.
+- **Décisions de Sam complétées** : console Crew de la navette, l'autre unité entre parenthèses dans les deux systèmes (207 bar (3000 psi), ou
+  3000 psi (207 bar)) ; la mission arrêtée au changement d'appareil dit de la relancer depuis Missions, `ACT-3` a ses deux témoins.
+- **Fusions** (`2285d998e`, `128dbecaf`) : les défauts corrigés des deux côtés n'ont plus qu'une version.
+- **Vu en jeu** (kerr-mini, job `20261229-061434-guides-fixes`) : `guides-fixes` 5/5, `crew-shuttle` 5/5 ; roue et commandes au doigt du drone, champ du
+  nom, pages PRESS et HYD, voyants AP et A/THR de l'A320, voyants OFF du H145, unités de la navette au téléphone. La campagne spatiale, elle, ne l'est pas.
+
+### 2026-12-29 06:40 UTC — Le plan vers la Lune, juste pour tous les moteurs du jeu (`fix/plan-lune-endurance`, §19)
+
+- **Contribution à la destination** (§19, parcours complets : préparer, voler, arriver) : un plan proposé par l'ordinateur de vol est un plan qui se vole, quel
+  que soit le vaisseau.
+- **Vu** : l'Endurance recevait un départ à 8,18 km/s, à 897 732 km/s, ou un refus. Le défaut était plus ancien que le lot 1, qui l'avait déplacé : la visée
+  partait d'une poussée instantanée, et les vingt minutes de poussée de l'Endurance (0,23 g) la laissaient sur une tout autre orbite.
+- **Fait** ([our-plan.ts](src/system/our-plan.ts)) : `longBurn` cherche d'abord la poussée longue qui vaut l'impulsion ; la hauteur d'un passage sous le sol se lit
+  en continu, ce qui arrêtait la visée ; un départ au-delà de 1,3 fois l'impulsion et 150 m/s est refusé avec sa raison, au plan comme en vol.
+- **Preuves** : `tests/our-plan` (cinq accélérations de 0,115 à 85 g, huit orbites et dates, vers la Lune ; retour de la Lune et Mars à 0,232 g ; la navette
+  refusée ; témoin : l'impulsion volée par ce moteur manque la Lune de plus de 20 000 km) et `tests/endurance-moon` : le vol entier sans navigateur, 3 103 m/s
+  pour 3,10 km/s prévus, puis en orbite lunaire. Un Lander volé de même est arrivé à 100 km.
+- **Moins de calcul** : 9 175 pas d'intégration contre 39 103 pour le même plan à 2 g.
+- **Aussi** : la même correction et la même garde vers les points de Lagrange et le JWST ([lagrange-plan.ts](src/system/lagrange-plan.ts)).
+- **Limites** : pas revu en jeu. Vers le JWST et L1 Terre–Lune, le départ reste trop cher à tous les moteurs (il part sans attendre le bon plan) : au registre.
 
 ### 2026-12-29 05:37 UTC — L'avant-jeu refait : intro, titre, pages, chargement, échec (`feat/avant-jeu-aaa`)
 

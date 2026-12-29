@@ -91,7 +91,7 @@ describe.skipIf(!E2E)("the crew's stations and the light delay (K5)", () => {
   test("FIDO on the ground: its call in the room, its snapshots 2 s late, its badge; a message arrives 2 s late", async () => {
     await app.waitFor("!!__crew.model.own()?.snapshot", 15_000);
     expect(await app.js<string>("__crew.net.o.id.name")).toBe("Brand · FIDO");
-    await app.waitFor(`document.getElementById("profile-badge").textContent.includes("FIDO · SOL +2")`, 5000);
+    await app.waitFor(`document.getElementById("profile-badge").textContent.includes("FIDO · POSTE AU SOL +2")`, 5000);
     // (what it shows: the pilot's time of 2 s ago)
     const lag = await app.js<number>(`(${t} + 0) - __crew.model.own().snapshot.t`);
     console.log(`  shown ${lag.toFixed(2)} s behind the pilot`);

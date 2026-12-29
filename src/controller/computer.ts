@@ -1227,6 +1227,11 @@ function approach(
 function goAround(this: CameraController, why: { what: "axis" | "high" | "low"; by: number } | null = null): boolean {
   const R = this.entryRun;
   if (this.pilot.auto !== "entry" || !R || R.phase !== "glide" || !R.site?.runway || R.ga || this.rolling) return false;
+  // (a glider: no engine to go around on — the pilot's key refused, in words; its minima missed, it lands as it can)
+  if (fleet.active === "shuttle") {
+    if (!why) this.onPilotMessage?.(t("No go-around: the Shuttle glides, its engines are dead — this approach is the one"));
+    return !why;
+  }
   R.ga = { phase: "climb" };
   R.gaN = (R.gaN ?? 0) + 1;
   R.gOuter = R.prof = R.trkInt = R.gRise = R.aglPrev = R.flareTau = R.spiral = R.side = undefined;

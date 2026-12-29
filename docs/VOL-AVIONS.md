@@ -645,7 +645,7 @@ sous ses vues PFD, tableau de bord, ND et approche ; ce sont les mêmes appels a
 **La roue de l'A320** (Tab maintenu, depuis le 26 nov. 2026 — avant, la roue des vaisseaux) : **Pilote auto ›** (AP1, A/THR, FD,
 LOC, APPR, EXPED, NAV), **FCU ›** (Vitesse, Cap, Altitude, V/S : des pas ±, **Sélectée/OP CLB…** = le bouton tiré, **Gérée/NAV/Palier**
 = poussé — les mêmes appels que les boutons du poste), **Configuration ›** (train, volets par cran 0–FULL, aérofreins, spoilers
-sol armés, autofrein LO/MED/MAX, inverseurs, frein de parc), **Approche ›**, **Instruments ›** (mode et échelle du ND, baro STD/QNH),
+sol armés, autofrein LO/MED/MAX, inverseurs, frein de parc — au poste, sa poignée : un clic la serre, un autre la lâche, la molette aussi —), **Approche ›**, **Instruments ›** (mode et échelle du ND, baro STD/QNH),
 **Décollage facile** (aligné : CONF 1+F, TOGA, rotation à VR jusqu'à 12°, train rentré au vario positif, AP1 à 400 ft, manettes en
 CL à 1 500 ft, volets rentrés — par les commandes de l'avion), **Assistance ›** (Réaliste : rien n'est fait à la place de
 l'équipage ; **Assisté** : train, volets, CL, AP1, spoilers sol et ralenti à 20 ft à leur moment — `settings.a320Assist`), **Vue**.
@@ -1229,6 +1229,9 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
   sinon ils restent rentrés, et l'autofrein ne freine pas. Armer : tirer le levier d'aérofrein, la roue (Aérofreins › Armer les
   spoilers sol), la console Crew ou TARS ; l'approche automatique, le décollage facile et le niveau assisté les arment seuls. Ils tiennent
   pendant un rebond ; remettre des gaz ou désarmer les rentre ; autofrein LO 1,7, MED 3,0, MAX m/s² ;
+  manettes au ralenti sous 40 kt, l'avion freine de lui-même au roulage, **même autofrein armé** (`a320/fcs.ts` `idleBrakes`). 40 kt est la vitesse
+  sous laquelle l'autofrein ne s'engage plus ; engagé avant, il garde sa décélération jusqu'à l'arrêt. S'il ne s'est pas engagé (spoilers non armés),
+  l'avion roule libre au-dessus de 40 kt, puis ce freinage arrive en 1,5 s. Sans autofrein, le ralenti freine à toute vitesse ;
   frein de parc `a320Park`.
 - **Sol** : repoussage (`a320/pushback.ts`, port d'Autopush ; touche Fin), services (escaliers, GPU, camion de
   carburant 1 000 kg/min, cales…), roulage par le réseau OSM de l'aéroport (`controller/a320taxi.ts`). ⌫ ne touche pas au

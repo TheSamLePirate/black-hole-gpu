@@ -69,6 +69,42 @@ test("our jet: its screen drawn, put away, back over it — placed, as it was se
   expect(took()).toEqual([]);
 });
 
+test("our other screens: put away and drawn again as they were; come meanwhile, said and drawn at our return; closed or over with, gone", () => {
+  const up = new Set<string>();
+  const show = (id: string, line = id) =>
+    loss.show(id, line, () => {
+      did.push(`draw ${id}`);
+      up.add(id);
+      return { close: () => void (did.push(`close ${id}`), up.delete(id)), up: () => up.has(id) };
+    });
+  show("mission");
+  show("lesson");
+  expect([took(), loss.shown, loss.waiting]).toEqual([["draw mission", "draw lesson"], ["mission", "lesson"], []]);
+  // (the lesson's closed by the player: not given back)
+  up.delete("lesson");
+  loss.begin();
+  expect([took(), loss.shown, loss.waiting]).toEqual([["close mission"], [], ["mission"]]);
+  show("report", "Landing: 18/20");
+  expect([took(), loss.shown, loss.waiting]).toEqual([["say Landing: 18/20"], [], ["mission", "report"]]);
+  // (told twice: once at our return; one over with meanwhile: not at all)
+  show("report", "Landing: 19/20");
+  loss.shut("mission");
+  took();
+  loss.end();
+  expect([took(), loss.shown, loss.waiting]).toEqual([["draw report"], ["report"], []]);
+  // (another in its place: the one before closed)
+  show("report");
+  expect(took()).toEqual(["close report", "draw report"]);
+  loss.shut("report");
+  expect([took(), loss.shown]).toEqual([["close report"], []]);
+  // (with our loss's own: that one first, then these)
+  loss.raise(CARD);
+  show("mission");
+  loss.begin(true);
+  loss.end();
+  expect(took()).toEqual([`draw ${CARD.why}`, "draw mission", "close mission", "erase", "hold", `draw ${CARD.why}`, "draw mission"]);
+});
+
 test("our helicopter: its wreck out of the switch's reach, shown again; a player of its own kind followed: no switch", () => {
   const { c } = run;
   const R = heli();

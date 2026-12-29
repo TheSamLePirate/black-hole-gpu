@@ -179,6 +179,12 @@ export default {
   // (the OSD — ui/drone-osd.ts, DS2e —: its few words; Betaflight's codes — ACRO, ANGL, THROTTLE, BOOTGRACE… — stay as they are)
   "ARM DISABLED": "ARMEMENT REFUSÉ",
   DISARMED: "DÉSARMÉ",
+  ARM: "ARMER",
+  DISARM: "DÉSARMER",
+  "SET DOWN AGAIN": "REPOSER",
+  "Next flight mode": "Mode de vol suivant",
+  "In flight: ⇧X again sets the drone down at its start": "En vol : encore ⇧X repose le drone à son départ",
+  "Throttle cut: ⇧X again sets the drone down at its start": "Gaz coupés : encore ⇧X repose le drone à son départ",
   "LOW BATTERY": "BATTERIE FAIBLE",
   // (DS4: its props)
   "On your radio: its turtle switch": "Sur votre radio : son interrupteur tortue",

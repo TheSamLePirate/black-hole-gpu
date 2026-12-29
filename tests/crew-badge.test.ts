@@ -12,10 +12,10 @@ test("where the station is: aboard agreed or waiting, the ground with its light'
   expect(stationWhere("aboard", true, "yes", near)).toBe("aboard");
   expect(stationWhere("aboard", false, "asked", near)).toBe("aboard · waiting for the pilot");
   // (refused aboard: on the ground)
-  expect(stationWhere("aboard", false, "no", near)).toBe("ground");
-  expect(stationWhere("ground", true, undefined, { delay: 1.3, cut: false })).toMatch(/^ground \+1/);
-  expect(stationWhere("ground", true, undefined, { delay: 0.2, cut: false })).toBe("ground");
-  expect(stationWhere("ground", true, undefined, { delay: 0, cut: true })).toBe("ground · link cut");
+  expect(stationWhere("aboard", false, "no", near)).toBe("ground post");
+  expect(stationWhere("ground", true, undefined, { delay: 1.3, cut: false })).toMatch(/^ground post \+1/);
+  expect(stationWhere("ground", true, undefined, { delay: 0.2, cut: false })).toBe("ground post");
+  expect(stationWhere("ground", true, undefined, { delay: 0, cut: true })).toBe("ground post · link cut");
   setLang("fr");
   expect(stationWhere("aboard", true, "yes", near)).toBe("à bord");
   setLang("en");

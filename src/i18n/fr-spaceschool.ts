@@ -11,8 +11,8 @@ export default {
   "The tumble stopped": "La vrille stoppée",
   "⇧X: the turn stopped, the craft steady again.": "⇧X : la rotation stoppée, le vaisseau de nouveau stable.",
   "Turn the nose 90°": "Tourner le nez de 90°",
-  "Your controls. Turn the nose ninety degrees — the arrows or the stick —, then stop it.":
-    "À vous. Tournez le nez de quatre-vingt-dix degrés — les flèches ou le manche —, puis arrêtez-le.",
+  "Your controls. Turn the nose ninety degrees — W S and A D, or the stick —, then stop it.":
+    "À vous. Tournez le nez de quatre-vingt-dix degrés — Z S et Q D, ou le manche —, puis arrêtez-le.",
   "I turn the nose to radial out: ninety degrees from prograde.":
     "Je tourne le nez vers le radial extérieur : quatre-vingt-dix degrés du prograde.",
   "Stop the turn": "Arrêter la rotation",
@@ -20,7 +20,7 @@ export default {
   "The RCS in translation": "Le RCS en translation",
   "⇧9: the RCS in translation — the attitude keys now move the craft. Push it up for two seconds.":
     "⇧9 : le RCS en translation — les touches d'attitude déplacent maintenant le vaisseau. Poussez-le vers le haut deux secondes.",
-  "⇧9: translation. W pushes the craft up, without turning it.": "⇧9 : translation. W pousse le vaisseau vers le haut, sans le tourner.",
+  "⇧9: translation. W pushes the craft up, without turning it.": "⇧9 : translation. Z pousse le vaisseau vers le haut, sans le tourner.",
   "The holds and the SAS": "Les maintiens et le SAS",
   "Prograde, retrograde, normal: the flight computer points the craft and keeps it there.":
     "Prograde, rétrograde, normal : l'ordinateur de vol oriente le vaisseau et l'y garde.",
@@ -130,7 +130,7 @@ export default {
     "F7 : l'autopilote d'atterrissage vole l'approche. Surveillez les secondes du panneau DESCENTE.",
   "Designate the point": "Désigner le point",
   "Your part: move the landing point — W A S D — to a flatter spot.":
-    "À vous : déplacez le point d'atterrissage — W A S D — vers un endroit plus plat.",
+    "À vous : déplacez le point d'atterrissage — Z Q S D — vers un endroit plus plat.",
   "I keep the point the autopilot chose.": "Je garde le point que l'autopilote a choisi.",
   Contact: "Contact",
   "Let the autopilot fly it down — or take over. Contact light.":

@@ -61,7 +61,8 @@ really act: the tooltip says what each one is and where it stands.
 ## Getting in
 
 - **K** (or the wheel off flight, Tab held › **Fly**) flies the Ranger; **[ · ]** (^ · $ on a French AZERTY)
-  switch to the Lander and the Endurance — the craft left coast on, turning as they were. Near Gargantua, [ ] go
+  switch to the Lander and the Endurance — the craft left coast on, turning as they were; a mission, a challenge or a lesson begun in the
+  craft left is stopped, and said, not failed (`controller/activity.ts` `activitiesLeft`; a mission's `also` names the craft it goes on in). Near Gargantua, [ ] go
   only to a craft docked to the one flown or within 10 km.
 - **Place the ship** (the wheel off flight): an orbit, a ground, a site — the place panel.
 - **The scenes** (the gallery's presets) set a craft in its situation: *Earth: docking to the ISS*, *Earth: the
@@ -368,7 +369,8 @@ budget, the time, the reason, the next chapter opened), its grade the share of o
 - **The Interstellar campaign**, seven chapters, each opened when the one before was flown whole (kept in
   `kerr.space.campaign`): 1 lift-off from Cape Canaveral to orbit · 2 the Endurance (the ring at 4 rpm, the
   departure planned) · 3 the wormhole · 4 Miller's planet (down to the sea, back up before the wave, 30 min) ·
-  5 Mann (dock to the turning Endurance) · 6 the slingshot (dive under 8 M of Gargantua, be thrown beyond 40 M) ·
+  5 Mann (dock to the turning Endurance) · 6 the slingshot (the Endurance already falling past Gargantua, 7.75 M at the closest: ride it under 8 M and out beyond 40 M, whatever its
+  engine — 47 h of flight, the time sped up) ·
   7 Edmunds (land there).
 - **The editor** (*Make a mission from here…*): the start is the flight as it is now, saved in the mission; the
   objectives chosen among thirteen conditions with their value or choice (body, side), the Δv and time budget,

@@ -15,7 +15,7 @@ import { cruiseBurn } from "../f35/cruise";
 import { FIELD_PATTERN, fuelPlan, gcLine, legs, type Waypoint } from "../game/flightplan";
 import { SITES } from "../game/sites";
 import { t, tf } from "../i18n";
-import { VESSELS } from "../vessels";
+import { isHeli, VESSELS } from "../vessels";
 import { MapView } from "./mapview";
 import { button, el as h, modal } from "./kit";
 import { unitsFor } from "./unitsys";
@@ -392,7 +392,9 @@ export class RoutePanel {
       testid: "rp-nav",
       title: t("The autopilot flies the plan (⇧M)"),
       onClick: () => {
-        this.host.toast(this.host.camera.navToggle());
+        // (a helicopter flies it by its own way — ⇧M's: controller/heliflight.ts)
+        const c = this.host.camera;
+        this.host.toast(isHeli(fleet.active) ? c.heliSystem("plan") : c.navToggle());
         this.summary();
       },
     });

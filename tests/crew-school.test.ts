@@ -10,7 +10,7 @@ import { SPACE_MISSIONS } from "../src/game/spacemissions";
 import { exerciseCraft, withSpaceLessons, withSpaceMissions } from "../src/game/exercises";
 import { part } from "../src/crew/craft/school";
 import { schoolLists } from "../src/net/crewcmd-school";
-import { crewSchool, exerciseNow } from "../src/ui/crew-school";
+import { crewSchool, exerciseNow, ownNamed } from "../src/ui/crew-school";
 import { setLang } from "../src/crew/lang";
 import { ourGroundPose } from "../src/game/place";
 import { setGroundRelief } from "../src/system/our-surface";
@@ -46,6 +46,17 @@ const drawn = (s: ReturnType<typeof sent>) => {
       wordsOf(s, l, part, "school", w, hh);
   return wordsOf(s, "fr", part, "school");
 };
+
+test("an order's exercise is named by the pilot's game, in its language — not by the console's words", () => {
+  const { c, fly } = atEdwards("f35");
+  fly(0.2);
+  const x = CHALLENGES[0]!;
+  const a = { list: "challenge", id: x.id, name: "autre langue", confirm: true };
+  expect(ownNamed(c, "school.start", a, "en").name).toBe(x.title.en);
+  expect(ownNamed(c, "school.start", a, "fr").name).toBe(x.title.fr);
+  expect(ownNamed(c, "school.start", { ...a, id: "unknown" }, "en").name).toBe("autre langue");
+  expect(ownNamed(c, "nav.target", { name: "MOON" }, "en").name).toBe("MOON");
+});
 
 test("no exercise: its lists drawn, the block none; each kind under way: its name, what is asked, its state", () => {
   const { c, fly } = atEdwards("f35");

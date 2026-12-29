@@ -1,3 +1,4 @@
+import { HeliFlight } from "../../src/heli/flight";
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { type GameHost, gameTools } from "../../src/ai/game-tools";
 import { putDeck } from "../../src/controller/carriers";
@@ -52,7 +53,7 @@ import { type ExploreAction, exploreAsync } from "./explorer";
 //          switches never the EC130's own; from one to the other whole, the new one is where the last was, in the air or on the ground (:PLACE);
 //   HELI-17:AIDS (H9) — steadied, home, to the nearest airfield, round a place: each takes the hands-on hover and is said by its state, never two at
 //          once, never with an upper mode, none on the ground's side of ⌫, of a hand, of a loss, of the craft left; asked where it cannot be, nothing
-//          changes; its protections follow their setting; it flies itself down with no engine turning only, protected, the exercise of it aside;
+//          changes; its protections follow their setting; it flies itself down with no engine carrying it only — none turning, or at idle (29 Dec 2026) —, and then always, protected, the exercise of it aside;
 //          a strip is sought in its glide only;
 //   HELI-10:HAND — the hand on a stick takes its axis back at once: the flight to a place let go and said, the upper mode of that axis.
 // (its widest space: 127 s on the M1 Max eight at a time, 324 on the site's builder)
@@ -260,8 +261,10 @@ function aidsOf(w: World, action: string, b: Before | undefined): string[] {
     if (R.assist !== w.run.s.heliAssist) out.push("its help is not its setting's");
     if ((c.keys.size || c.codes.size) && R.tour) out.push("a stick held, still going round");
     if (A.shield && (w.run.s.heliProtect === false || A.guide || A.fall)) out.push("the ground ahead cleared where it should not");
-    if (A.fall && (!safe || f.state.engines.some(Boolean) || A.mode === "sas" || A.mode === "off"))
+    if (A.fall && (!safe || f.driven || A.mode === "sas" || A.mode === "off"))
       out.push(`down by itself, engines ${f.state.engines}, ${A.mode}, protected ${safe}`);
+    if (!A.fall && !f.driven && safe && !f.onGround && (A.mode === "gtc" || A.mode === "att"))
+      out.push(`no engine carries it, engines ${f.state.engines} idle ${f.state.idle}, not down by itself`);
     if (A.fall !== "glide" && (R.stands.at.size || R.stands.plan)) out.push("a strip sought, not gliding");
     if (!A.fall && A.strip !== null) out.push("a strip kept, not falling");
   }
@@ -825,6 +828,24 @@ describe("the flown helicopter explored", () => {
         expect((await alongIn(only, p)).found).toEqual([]);
       const back = await alongIn(only, ["fly", "bh:go*220"]);
       expect(back.w.api.state()).toMatchObject({ onGround: true, lost: null, machine: "ec130" });
+      // (its grip turned to idle in flight: down by itself, whole — nothing did it before 29 Dec 2026: an idling engine counted as one that
+      //  carries it, the witness)
+      const grip = await alongIn(only, ["fly", "air*4", "idle1*160"]);
+      expect(grip.found).toEqual([]);
+      expect(grip.w.api.state()).toMatchObject({ machine: "ec130", onGround: true, lost: null });
+      const before = await alongIn(only, ["fly", "air*4", "idle1*4"], (w) => {
+        const fly = w.run.fly;
+        w.run.fly = (...a) => {
+          const R = F(w);
+          if (R)
+            Object.defineProperty(R, "sensed", {
+              value: () => ({ ...HeliFlight.prototype.sensed.call(R), power: true }),
+              configurable: true,
+            });
+          return fly(...a);
+        };
+      });
+      expect(before.found.some((x) => x.why.startsWith("no engine carries it"))).toBe(true);
       // (the witness: a second engine lit where there is none)
       const wrong = await alongIn(only, ["fly", "air*2"], (w) => {
         const fly = w.run.fly;

@@ -1149,6 +1149,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       modesAllowed: "all",
       userFacing: true,
       automation: { bh: "__bh.ui", tars: "interface.open:wheel" },
+      note: "What it offers is the craft's own: jetWheel (main.ts), a320wheel.ts, heliwheel.ts, dronewheel.ts, spacewheel.ts.",
     },
     {
       id: "photo-mode",
@@ -3286,6 +3287,16 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       from: "radial-wheel",
       to: "replay-bar",
       trigger: "Replay",
+      triggerKind: "wheel",
+      reversible: true,
+      returnTo: "game",
+    },
+    // (in every craft's wheel — the A320's since 29 Dec 2026)
+    {
+      id: "t-wheel-photo",
+      from: "radial-wheel",
+      to: "photo-mode",
+      trigger: "Photo",
       triggerKind: "wheel",
       reversible: true,
       returnTo: "game",

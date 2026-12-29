@@ -345,8 +345,8 @@ export function miss(from: EntryState, end: V3, place: V3): { along: number; acr
  */
 export const CAPSULE = { reach: 30e3, band: [2e3, 2, 0.03] as [number, number, number] };
 
-/** The Ranger's crossrange [m], and the Shuttle's (1 085 nautical miles, its delta wing made for it). */
-export const PLANE_REACH = { ranger: 600e3, shuttle: 2000e3 };
+/** The Ranger's crossrange [m], and the Shuttle's: what its entry's planner flies to (shuttle/entry-law.ts), of its 1 085 nautical miles. */
+export const PLANE_REACH = { ranger: 600e3, shuttle: 1300e3 };
 
 /** Without air: the way a powered descent goes across to a site once it is slow [m] — farther, it lands where it is (lowthrust.ts). */
 export const DESCENT_REACH = 30e3;

@@ -221,7 +221,8 @@ voice received by the other at −8 to −12 dBFS, shown speaking, two Quindar t
   spacecraft its orbit; an FPV drone holds its height and drifts with the wind. Relief ahead is climbed over, or turned back from; the fuel is
   called at 10 and 3 minutes; an aircraft does not land by itself. **⇧K** takes it back where it has come to, its autopilot still on; **⌫** takes it
   back and cuts everything; any other order to it is refused, and says why. In a match or a fight you cannot begin to follow (shot down in a
-  match, you can); a Shuttle gliding by hand must be given to its landing autopilot first.
+  match, you can); a Shuttle gliding by hand must be given to its landing autopilot first. Your AI wingmen fly on with it and a shared mission goes
+  on; its debrief, a lesson's or a landing's report is said in a line and opens at your return.
 - **A spectator** (the room link with `&role=spectator`, or the panel's role) follows the first pilot at once;
   **an instruments screen** (`&role=instruments`) too, in his cockpit.
 - **The kill cam**: shot down in a match by another, your crash seen, then his craft followed until you fly again.

@@ -4,13 +4,13 @@
 // challenges (the courses, the landings, the figures and the aerobatic box, with the best marks kept). Data only:
 // the screen is ui/title/title.ts's, the launches the game's (TitleGame).
 
+import { HELI_TASKS } from "../../heli/tasks";
 import { AIR_MISSIONS } from "../../game/airmissions";
 import { FIGURE_ORDER, FIGURES } from "../../game/aerobatics";
 import { CHALLENGES } from "../../game/challenges";
 import { LESSONS } from "../../game/lessons";
 import { SCENARIOS } from "../../game/scenarios";
 import { SITES } from "../../game/sites";
-import { HELI_TASKS } from "../../heli/tasks";
 import { lang, t, type Text, tr } from "../../i18n";
 import { store } from "../../util/storage";
 import type { WeatherPreset } from "../../weather";
@@ -78,11 +78,15 @@ export const FIELDS = SITES.filter((s) => s.body === "earth" && s.runway).map((s
   icao: s.icao ?? null,
 }));
 
-export const STARTS: { id: Start; label: Text }[] = [
-  { id: "runway", label: { fr: "Sur la piste", en: "On the runway" } },
-  { id: "final", label: { fr: "En finale (15 km)", en: "On final (15 km)" } },
-  { id: "cruise", label: { fr: "En croisière (40 km)", en: "Cruising (40 km out)" } },
-];
+/** the starts, each as far out as ui/flighthub.ts prepareFlight sets it: a helicopter nearer */
+export const startsOf = (a: Aircraft): { id: Start; label: Text }[] => {
+  const [final, cruise] = a === "h145" || a === "ec130" ? [5, 15] : [15, 40];
+  return [
+    { id: "runway", label: { fr: "Sur la piste", en: "On the runway" } },
+    { id: "final", label: { fr: `En finale (${final} km)`, en: `On final (${final} km)` } },
+    { id: "cruise", label: { fr: `En croisière (${cruise} km)`, en: `Cruising (${cruise} km out)` } },
+  ];
+};
 export const HOURS: { id: Hour; label: Text }[] = [
   { id: "now", label: { fr: "Maintenant", en: "Now" } },
   { id: "dawn", label: { fr: "Aube", en: "Dawn" } },
@@ -116,7 +120,7 @@ export function lastFlight(): FlightChoice {
     s.field = FIELDS.find((f) => f.id === DEFAULT.field)?.id ?? FIELDS[0]!.id;
     s.fieldName = undefined;
   }
-  if (!STARTS.some((x) => x.id === s.start)) s.start = DEFAULT.start;
+  if (!startsOf(s.aircraft).some((x) => x.id === s.start)) s.start = DEFAULT.start;
   if (!HOURS.some((x) => x.id === s.hour)) s.hour = DEFAULT.hour;
   if (!WEATHERS.some((x) => x.id === s.weather)) s.weather = DEFAULT.weather;
   if (!FUELS.includes(s.fuel)) s.fuel = DEFAULT.fuel;
@@ -143,7 +147,7 @@ export function flightLine(c: FlightChoice, l = lang): string {
   return [
     pick(AIRCRAFT, c.aircraft),
     fieldLabel(c),
-    pick(STARTS, c.start),
+    pick(startsOf(c.aircraft), c.start),
     pick(HOURS, c.hour),
     pick(WEATHERS, c.weather),
     `${Math.round(c.fuel * 100)} % ${l === "fr" ? "de carburant" : "fuel"}`,
@@ -177,9 +181,21 @@ export function combatItems(): PlaneItem[] {
   return [...missions, ...fights];
 }
 
-/** The flight school's lessons. */
+/** The helicopters' exercises — the lessons, or the rescues (heli/tasks.ts) —, begun in the one that can do them. */
+const heliItems = (kind: "lesson" | "rescue", group: Text): PlaneItem[] =>
+  HELI_TASKS.filter((x) => x.kind === kind).map((x, i) => ({
+    id: `heli:${x.id}`,
+    title: tr(x.title),
+    text: tr(x.brief),
+    group: i === 0 ? tr(group) : undefined,
+  }));
+
+/** The flight school's lessons, the helicopters' after them. */
 export function lessonItems(): PlaneItem[] {
-  return LESSONS.map((x) => ({ id: `lesson:${x.id}`, title: t(x.title), text: t(x.summary) }));
+  return [
+    ...LESSONS.map((x) => ({ id: `lesson:${x.id}`, title: t(x.title), text: t(x.summary) })),
+    ...heliItems("lesson", { fr: "Hélicoptère", en: "Helicopter" }),
+  ];
 }
 
 /** Challenges: the courses and landings (their best medal), the helicopters' rescues, the figures (their best /20), the aerobatic box. */
@@ -212,13 +228,7 @@ export function challengeItems(): PlaneItem[] {
     mark: A.box !== undefined ? `${A.box.toFixed(0)}/100` : undefined,
   };
   // (the helicopters' rescues: defined for the title, shown on no screen until 29 Dec 2026)
-  const rescues = HELI_TASKS.filter((x) => x.kind === "rescue").map((x, i) => ({
-    id: `heli:${x.id}`,
-    title: tr(x.title),
-    text: tr(x.brief),
-    group: i === 0 ? L({ fr: "Secours en hélicoptère", en: "Helicopter rescues" }) : undefined,
-  }));
-  return [...chal, ...rescues, ...figs, box];
+  return [...chal, ...heliItems("rescue", { fr: "Secours en hélicoptère", en: "Helicopter rescues" }), ...figs, box];
 }
 
 export const LESSON_HOWS: { id: LessonHow; label: Text }[] = [

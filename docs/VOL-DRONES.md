@@ -44,7 +44,7 @@ Pour les avions : [VOL-AVIONS.md](VOL-AVIONS.md) ; pour les vaisseaux : [VOL-VAI
 3. **U** : l'interrupteur d'armement. L'OSD perd « DISARMED », le chronomètre part.
 4. Monter les gaz doucement : vers 30 %, il décolle. La hauteur au-dessus du décollage s'affiche en bas à droite.
 5. **F** : Angle → Horizon → Acro (ANGL, HOR, AIR ou ACRO en haut de l'OSD).
-6. **⇧X** : la relance. Le drone est reposé à l'endroit où il avait été posé, désarmé, avec une batterie neuve et le chronomètre à 0.
+6. **⇧X** : la relance (en vol, deux fois : la première coupe les gaz, comme X seul). Le drone est reposé à l'endroit où il avait été posé, désarmé, avec une batterie neuve et le chronomètre à 0.
 
 **Par `__bh`.**
 
@@ -713,7 +713,7 @@ contrôleur (`fcConfigOf`) et le châssis (`airframeOf`) en dérivent.
 | rates | `droneRatesType` ; `drone{Roll,Pitch,Yaw}{RcRate,Rate,Expo}` ; `droneThrMid`, `droneThrExpo` | à l'image suivante (`rc.setRates`, comme un changement de profil de rates) |
 | gains | `drone{Roll,Pitch,Yaw}{P,I,D,F}`, `drone{Roll,Pitch}DMax`, `droneAngleStrength`, `droneHorizonStrength`, `droneAngleLimit`, `droneTrainerLimit`, `droneTpaRate`, `droneTpaBreakpoint`, `droneAntiGravity` | à l'image suivante (`pid.setGains` = `pidInitConfig` de Betaflight : filtres et intégrateurs gardés) |
 | craft | `droneLoopKhz`, `droneItermRelaxCutoff`, `droneGyroLpfHz`, `droneDtermLpfHz` ; `droneDryMassG`, `droneCells`, `droneCapacityMah`, `droneMotorKv` | à la relance ou à la reprise : le vol refait (« save and reboot ») |
-| view | `droneCamTilt`, `droneFov` | tout de suite |
+| view | `droneCamTilt`, `droneFov` | tout de suite ; au changement de modèle, l'inclinaison prend celle du modèle tant que le joueur n'a pas choisi la sienne (`camTiltTaken` ; 30° pour tous avant le 29 déc. 2026) |
 
 Les filtres réglés sont les passe-bas dynamiques de Betaflight : le minimum réglé, le maximum au double (le rapport des défauts,
 250/500 et 75/150), 0 les coupe. **Le châssis** suit des lois d'échelle depuis le 5″ :
@@ -788,7 +788,9 @@ vaisseaux) :
 |---|---|
 | **U** (décollage auto) | Armer ou désarmer. |
 | **F** (mode de vol) | Angle → Horizon → Acro. |
-| **⇧X** (récupération) | La relance. |
+| **⇧X** (récupération) | La relance. ⇧ monte aussi les gaz et X les coupe : en vol, un premier ⇧X coupe les gaz, un second dans les 2 s relance (`droneRelaunchKey`). Les autres entrées (roue, manette, `__bh`, TARS, Crew) relancent tout de suite. |
+| **Tab** tenu | Sa roue (`ui/dronewheel.ts`) : armer, mode, reposer, modèle, école, courses, caméra et carte, ailleurs, réglages. |
+| Écran tactile | Le manche l'incline, les deux boutons le tournent ; le levier règle les gaz, ou monte et descend autour de son milieu en ALT HOLD et sur un drone photo ; trois touches : ARMER, le mode, REPOSER (désarmé). |
 | **T** (SAS) | ALT HOLD (DS13) ; refusé sur le tiny whoop, le mode suivant sur un drone photo (RB). |
 | **M** (carte) | La carte tactique en plein écran (DS13) ; la carte du vol reste au menu de la barre. |
 

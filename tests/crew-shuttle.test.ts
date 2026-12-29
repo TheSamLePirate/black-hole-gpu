@@ -85,6 +85,9 @@ test("from the pad to the climb: set down, its count, its engines, an abort — 
   expect(s.sts?.asc?.stage).toBe("boosters");
   expect(s.sts!.asc!.h).toBeGreaterThan(2000);
   expect(s.sts!.asc!.h).toBeWithin(c.ascentNow()!.height - 2, c.ascentNow()!.height + 2);
+  // (its high point: the tile's and the card's the same, over the ellipsoid — the card said 0 km, over the equator's radius, 29 Dec 2026)
+  expect(s.orbit!.ap).toBeGreaterThan(s.sts!.asc!.h / 1e3);
+  expect(s.sts!.asc!.apo! / 1e3).toBeWithin(s.orbit!.ap - 0.2, s.orbit!.ap + 0.2);
   expect(s.guide?.graph?.kind).toBe("climb");
   const fr = words(s, "fr", "launch");
   expect(fr).toContain("BOOSTERS");
@@ -121,6 +124,30 @@ test("in orbit under Hubble: its propulsion, its autopilot's buttons, its arm, i
       expect(words(s, "fr", v, w, hh).length).toBeGreaterThan(8);
       words(s, "en", v, w, hh);
     }
+  // (no figure against its name — « huile70 °F », 29 Dec 2026 —, the APUs at their largest; the console's units first, the other in brackets)
+  const hot = structuredClone(s);
+  for (const a of hot.sts!.sys!.apus) Object.assign(a, { rpm: 103, psi: 3000, oil: 250 });
+  for (const u of ["metric", "imperial"] as const)
+    for (const l of ["fr", "en"] as const)
+      for (const v of ["arm", "eecom", "entry", "launch"] as const)
+        for (const [w, hh] of [
+          [1053, 440],
+          [760, 600],
+          [360, 420],
+        ] as const) {
+          const glued: string[] = [];
+          const said = wordsOf(hot, l, part, v, w, hh, glued, u);
+          expect([u, l, v, w, glued]).toEqual([u, l, v, w, []]);
+          if (v === "eecom") {
+            expect(said).toContain(u === "metric" ? "207 bar" : "3000 psi");
+            expect(said).toContain(u === "metric" ? "(3000 psi)" : "(207 bar)");
+          }
+        }
+  // (the witness: two words at one place are seen)
+  const over: string[] = [];
+  const twice = (p: import("../src/crew/draw/kit").Pen) => (p.text("huile", 0, 10), p.text("70 °F", 24, 10));
+  wordsOf(hot, "fr", twice as never, "eecom", 100, 20, over);
+  expect(over).toEqual(["huile | 70 °F"]);
   await yes("sts.engines", { use: "left" });
   await yes("sts.oms", { side: "right", on: false });
   for (const b of ["b", "vern", "lowz", "inrtl", "lvlh", "yaw-pulse", "x-pulse", "free", "a", "pri", "normz", "yaw-disc"])

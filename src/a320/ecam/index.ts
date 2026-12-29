@@ -626,6 +626,11 @@ const nextPage = (p: string) => ORDER[(ORDER.indexOf(p) + 1) % ORDER.length]!;
 
 /** The deck's Nasal calls for the ECAM (its control panel's bindings: ecam.ECAMControlPanel.sysPageBtn("apuPage"),
  *  clrBtn(), rclBtn(), stsBtn(nil), ecam.FWC.Btn.clr.setValue(1)…; ecam.shutUpYou()): true if answered. */
+/** the calls it answers (the deck's tooltips say which controls work — deckgame.ts deckWired; tests/a320-deck.test.ts holds the two together) */
+export const ECAM_CALLS: ReadonlySet<string> = new Set([
+  ...["sysPageBtn", "clrBtn", "rclBtn", "stsBtn", "allBtn", "toConfigBtn", "emerCancBtn"].map((k) => `ecam.ECAMControlPanel.${k}`),
+  ...["ecam.shutUpYou", "ecam.FWC.Btn.clr.setValue", "ecam.FWC.Btn.recall.setValue"],
+]);
 export function ecamCall(E: Ecam, fn: string, args: (number | string)[], P: Props): boolean {
   E.F.P = P;
   switch (fn) {

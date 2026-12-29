@@ -63,9 +63,10 @@ import { gisApi } from "./gis/api";
 import { droneApi } from "./drone/api";
 import { heliApi } from "./heli/api";
 import { type HeliTaskId, heliTaskOf } from "./heli/tasks";
-import { courseAside, courseById } from "./drone/courses";
+import { courseAside, courseById, DRONE_COURSES } from "./drone/courses";
 import { bailRefused } from "./controller/bailout";
-import { DRONE_WORLD } from "./controller/droneflight";
+import { DRONE_WORLD, droneSprung } from "./controller/droneflight";
+import { DRONE_LESSONS } from "./drone/lessons";
 import { worldColliders } from "./drone/world-colliders";
 import type { DroneAction, DronePadGameAction } from "./input/dronepad";
 import { RadioControls } from "./input/radios";
@@ -117,6 +118,9 @@ import { Fmgc } from "./a320/fmgc/fmgc";
 import { Mcdu } from "./a320/mcdu/mcdu";
 import type { McduHost } from "./a320/mcdu/types";
 import { DeckPicker } from "./a320/deckpick";
+import { GOAL as ASCENT_GOAL } from "./controller/ascent";
+import { dapAuto } from "./shuttle/du/data";
+import { fcuAct } from "./controller/fcu-acts";
 import { type DeckGame, deckCall, deckChanged, deckTip, deckWired } from "./a320/deckgame";
 import { lostOf } from "./shuttle/aborts";
 import { giveCrt } from "./shuttle/computers";
@@ -157,6 +161,7 @@ import { AirportUi } from "./ui/airportui";
 import { AirportAtc, type AtcLine, towerName } from "./traffic/atc";
 import { a320Wheel } from "./ui/a320wheel";
 import { heliWheel } from "./ui/heliwheel";
+import { droneWheel, PHOTO_MODE_WORD } from "./ui/dronewheel";
 import { heliTasks } from "./controller/helitask";
 import { VisualAssistDeck } from "./ui/visual-assist";
 import type { VisualAssistSnapshot } from "./ui/visual-assist-pure";
@@ -535,7 +540,7 @@ import { installVramHook, vram, vramCensus } from "./bench/vram";
 import { BenchScreen } from "./ui/bench";
 import { setSteady } from "./ui/clock";
 import { applyPalette } from "./ui/hudkit";
-import { numLocale, lang, onLangChange, t, tf, tr } from "./i18n";
+import { numLocale, lang, onLangChange, t, tf, tr, translateTo } from "./i18n";
 import { ORDERS, type OrderId } from "./game/orders";
 import { FORMATION_IDS, FORMATIONS } from "./game/formations";
 import { FEED as TRAFFIC_FEED, TrafficFeed } from "./traffic/feed";
@@ -1394,7 +1399,6 @@ async function main() {
   // mission control (PLAN-TARS T3): Houston and the tower on the flight's moments, the light's delay from the
   // Earth (measured every 2 s), the blackout's static; the last landing's grade for its word
   const capcom = new Capcom();
-  const capcomDue: { line: import("./audio/voice").VoiceLine; at: number }[] = [];
   let lastGrade: string | null = null;
   let lastReport: import("./game/report").FlightReport | null = null;
   let earthLight = { s: 0, at: -1e9 };
@@ -2552,7 +2556,6 @@ async function main() {
     voice.stop();
     callouts.reset();
     capcom.reset();
-    capcomDue.length = 0;
     score.reset();
     music.stop();
     lastGrade = null;
@@ -3445,7 +3448,7 @@ async function main() {
   function standOn(b?: Target): string | null {
     // (the spectator's camera stands where it is; the Ranger flown lands itself)
     if (settings.ship && !camera.spectating)
-      return t("The Ranger lands itself (the autopilot: 7); landed, ⇧K takes you out on foot and ⇧T sets the tripod there");
+      return t("The Ranger lands itself (the autopilot: F7); landed, ⇧K takes you out on foot and ⇧T sets the tripod there");
     releaseFollow();
     const vc = camera.viewController();
     const why = vc.standOn(b as Parameters<typeof vc.standOn>[0]);
@@ -3983,10 +3986,19 @@ async function main() {
   const touchFlight = new TouchFlight({
     input: camera.touchInput,
     // (a helicopter: the stick tilts it, the side buttons turn it; its lever sprung while its control system holds the height)
-    heli: () => {
+    hover: () => {
       const F = camera.flownHeli();
-      return F ? { sprung: F.afcs.mode === "gtc" } : null;
+      if (F) return { sprung: F.afcs.mode === "gtc" };
+      const R = camera.flownDrone() ? camera.droneRun : null;
+      return R ? { sprung: droneSprung(R) } : null;
     },
+    drone: () => {
+      const S = camera.flownDrone() ? droneHandle.state() : null;
+      return S
+        ? { armed: S.armed, mode: S.photo ? tr(PHOTO_MODE_WORD[S.photo.mode]!) : S.altHold?.switch ? "ALT HOLD" : S.mode.toUpperCase() }
+        : null;
+    },
+    droneDo: (what) => panel.toast(camera.droneSystem(what)),
     throttle: () => camera.pilot.throttle,
     setThrottle: (t) => {
       if (camera.pilot.auto !== "none") pilotAuto(camera.pilot.auto); // taking the throttle ends the autopilot
@@ -4416,7 +4428,11 @@ async function main() {
       if (camera.pilot.auto !== "takeoff") pilotAuto("takeoff");
       return null;
     },
-    launchGoal: () => ({ ...camera.launchGoal }),
+    // (the Shuttle's own when none is asked: the orbit its guidance aims at)
+    launchGoal: () => {
+      const g = camera.launchGoal;
+      return fleet.active === "shuttle" ? { altKm: g.altKm ?? ASCENT_GOAL.altKm, incDeg: g.incDeg ?? ASCENT_GOAL.incDeg } : { ...g };
+    },
     missionTargets: () => camera.missionTargets(),
     missionPlan: (spec) => camera.missionPlan(spec),
     missionCommit: () => camera.missionCommit(),
@@ -4600,7 +4616,9 @@ async function main() {
   camera.onCraftLost = (why) => events.emit("craftLost", { why, t: sim.time });
   // (the flight's end graded — game/report.ts —: the HUD's card, a line in the journal)
   camera.onFlightReport = (r) => {
-    flightHud.showReport(r);
+    // (earned by our craft held while another player is followed: its card at our return)
+    if (r) ownLoss.show("report", tf("{0}: {1}/20", r.title, r.score.toFixed(1)), () => flightHud.showReport(r));
+    else flightHud.showReport(null);
     if (r) {
       lastReport = r;
       tarsEvent({ kind: "report", to: r.letter, detail: `${r.title} — ${r.score.toFixed(1)}/20` });
@@ -5092,7 +5110,7 @@ async function main() {
   // (the drone's own keys — DS2e —: F its flight mode, U its arm switch, ⇧X its relaunch; none of the other crafts' there)
   const droneKey = (what: DroneAction) => {
     if (!camera.piloting || fleet.active !== "drone") return false;
-    panel.toast(camera.droneSystem(what));
+    panel.toast(what === "relaunch" ? camera.droneRelaunchKey() : camera.droneSystem(what));
     return true;
   };
   /** (a helicopter's: F its control system's help, ⇧X set down again where it took off — controller/heliflight.ts) */
@@ -5775,8 +5793,9 @@ async function main() {
   const shuttleGame: ShuttleDeckGame = {
     gearDown: () => camera.gearDown,
     setGear: (down) => setGear(down),
-    auto: () => camera.pilot.auto === "entry" || camera.pilot.auto === "land",
-    setAuto: (on) => void (on ? pilotAuto("entry") : pilotAuto(camera.pilot.auto)),
+    // (as its flight display says it: src/shuttle/du/data.ts dapAuto)
+    auto: () => dapAuto(camera),
+    setAuto: (on) => void (on ? pilotAuto(camera.ascent ? "takeoff" : "entry") : pilotAuto(camera.pilot.auto)),
     bay: () => camera.shuttleBay,
     setBay: (open) => panel.toast(camera.shuttleBaySet(open)),
     chuteOut: () => camera.shuttle.chute !== "stowed" && camera.shuttle.chute !== "gone",
@@ -6878,6 +6897,58 @@ async function main() {
       },
     );
   };
+  /** The drone's wheel (ui/dronewheel.ts): each item its handle's own action (drone/api.ts), said. */
+  const droneWheelNow = (): WheelItem[] => {
+    const N = droneHandle.state();
+    if (!N) return [];
+    const say = (m: string | null | undefined) => void (m && panel.toast(m));
+    const D = camera.onDronePadAction!;
+    return droneWheel(
+      {
+        ...{
+          armed: N.armed,
+          photo: !!N.photo,
+          mode: N.photo?.mode ?? N.mode,
+          turtle: N.flying === "turtle" || !!camera.droneRun?.radio.switches.crashflip,
+        },
+        altHold: N.altHold?.baro ? N.altHold.switch : null,
+        model: camera.droneRun!.craft.dronePreset,
+        models: DRONE_PRESET_IDS.map((id) => ({
+          id,
+          name: { fr: translateTo(DRONE_PRESET_TEXT[id].label, "fr"), en: DRONE_PRESET_TEXT[id].label },
+        })),
+        lessons: DRONE_LESSONS.map((x) => ({ id: x.id, name: x.title })),
+        races: DRONE_COURSES.map((x) => ({ id: x.id, name: x.title })),
+        ...{ lesson: N.lesson?.id ?? null, race: N.race?.course ?? null, demo: !!N.race?.demo, map: settings.droneMap },
+        vessels: (["h145", "ec130", "f35", "a320"] as const).map((id) => ({ id, name: VESSELS[id].name })),
+        room: !!netPanel.net?.room,
+      },
+      {
+        arm: () => say(camera.droneSystem("arm")),
+        mode: (m) => say(droneHandle.mode(m as Parameters<typeof droneHandle.mode>[0])),
+        altHold: () => say(camera.droneSystem("althold")),
+        turtle: () => say(camera.droneSystem("turtle")),
+        relaunch: () => say(camera.droneSystem("relaunch")),
+        model: (id) => say(droneModelTake(id as DronePresetId)),
+        lesson: (id) => say(droneHandle.lesson(id)),
+        race: (id) => say(droneHandle.race(id)),
+        demo: () => say(droneHandle.demo()),
+        tilt: (up) => D(up ? "tiltUp" : "tiltDown"),
+        map: () => D("map"),
+        nextView: () => D("view"),
+        photo: openPhoto,
+        replay: () => replayOpen(false),
+        settings: () => playerSettings.open(),
+        place: () => placePanel.open(),
+        vessel: (id) => {
+          settings.vessel = id;
+          refreshGui();
+          scheduleUrlSave();
+        },
+        roomFleet: () => netPanel.openTab("fleet"),
+      },
+    );
+  };
   // (the A320's own wheel — PLAN-A320-VOL-AAA W1: its FCU, its configuration, its instruments, the easy take-off, its assistance —
   // each item what a control of its deck does: FlightGear's call through deckCall, or its levers)
   const a320WheelNow = (): WheelItem[] => {
@@ -6940,6 +7011,12 @@ async function main() {
         easyTakeoff: () => say(camera.a320EasyTakeoff()),
         assist: (level) => panel.setValue("a320Assist", level),
         nextView: () => nextView(1),
+        hub: () => flightHub.open(),
+        place: () => placePanel.open(),
+        school: () => flightSchool(instrHost),
+        challenges: () => challengePanel.open(),
+        photo: openPhoto,
+        replay: replayOpen,
       },
     );
   };
@@ -6987,7 +7064,8 @@ async function main() {
             a320: {
               ap: !!F?.ap,
               athr: !!F?.athr,
-              fd: !!(F?.fd1 || F?.fd2),
+              fd1: !!F?.fd1,
+              fd2: !!F?.fd2,
               loc: !!(F && (F.locArm || F.lat === "LOC*" || F.lat === "LOC")),
               appr: !!(F && (F.apprArm || F.vert === "G/S*" || F.vert === "G/S")),
               exped: !!F?.exped,
@@ -6995,9 +7073,11 @@ async function main() {
               lat: F?.lat ?? "HDG",
               spd: F?.spd ?? 250,
               spdManaged: !!F?.spdManaged,
+              mach: F?.machMode ? F.mach : null,
               hdg: F?.hdg ?? 0,
               alt: F?.alt ?? 5000,
               vs: F?.vs ?? 0,
+              fpa: F?.trkFpa ? F.fpa : null,
               flapLever: Math.round((camera.airFlight.cfg.flaps ?? 0) * 4),
               gearDown: camera.gearDown,
               speedBrake: camera.airBrake,
@@ -7063,8 +7143,11 @@ async function main() {
         panel.setValue("visualAssist", false);
         visualAssistDeck.close();
       },
-      a320Nasal: (fn, ...args) => void deckCall(deckGame, deckPoser.props, { fn, args }),
-      a320Exped: () => camera.a320Fmgc?.expedToggle(),
+      // (what the FCU refuses — an AP on the ground, a NAV without a plan —: said)
+      a320Fcu: (ask) => {
+        const r = fcuAct(camera, ask);
+        if (typeof r !== "string") panel.toast(t(r.note));
+      },
       a320EasyTakeoff: () => panel.toast(camera.a320EasyTakeoff()),
       a320Nav: () => {
         const s = camera.navToggle();
@@ -7094,7 +7177,7 @@ async function main() {
       },
       f35Toggle: (mode) => {
         const say = (s: string | null) => s && panel.toast(s);
-        if (mode === "hdg" || mode === "alt") say(camera.jetToggle("ap"));
+        if (mode === "ap") say(camera.jetToggle("ap"));
         else if (mode === "spd") say(camera.jetToggle("athr"));
         else if (mode === "ab") say(camera.jetToggle("ab"));
         else if (mode === "nav") say(camera.navToggle());
@@ -7375,6 +7458,7 @@ async function main() {
       return [...fireItems(), ...jetWheel(), fleetSector(), interceptSector(), pcdSector(), ejectSector()];
     if (flying() && fleet.active === "a320") return [...fireItems(), ...a320WheelNow(), fleetSector(), interceptSector(), tankerSector()];
     if (flying() && isHeli(fleet.active)) return heliWheelNow();
+    if (camera.flownDrone()) return droneWheelNow();
     if (flying()) return spaceWheelNow();
     return [
       { label: { fr: "Vue", en: "View" }, key: "V", run: () => nextView(1) },
@@ -7392,7 +7476,7 @@ async function main() {
         sub: [
           { label: { fr: "Jet", en: "Jet" }, key: "J", on: settings.jet, run: () => toggle("jet") },
           { label: { fr: "Surface liquide", en: "Liquid surface" }, key: "L", on: settings.cinematic, run: () => actions["btn-cinema"]!() },
-          { label: { fr: "Guide d'ombre", en: "Shadow guide" }, key: "G", on: settings.shadowGuide, run: () => toggle("shadowGuide") },
+          { label: { fr: "Guide d'ombre", en: "Shadow guide" }, key: "⇧J", on: settings.shadowGuide, run: () => toggle("shadowGuide") },
           { label: { fr: "Son", en: "Sound" }, on: settings.sound, run: () => toggleSound() },
           { label: { fr: "Plein écran", en: "Fullscreen" }, key: "F", on: !!document.fullscreenElement, run: () => void fullscreen() },
         ],
@@ -8569,7 +8653,7 @@ async function main() {
     const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
     camera.spaceCourseOff();
     camera.spaceChal = null;
-    camera.spaceMission = null;
+    camera.spaceMissionStop();
     // (a flight saved — a mission made where one flew: just that)
     if (S.save) {
       tools.load(S.save, { quiet: true });
@@ -8599,6 +8683,7 @@ async function main() {
     if (S.glide) tools.glideTo(S.glide.site, S.glide.distKm, S.glide.altKm, S.glide.speed);
     if (S.hover) tools.hoverOver(S.hover.body, S.hover.lat, S.hover.lon, S.hover.altKm);
     if (S.near) tools.near(S.near.body, { altKm: S.near.altKm, rM: S.near.rM });
+    if (S.flyby) tools.flyby(S.flyby.rM, S.flyby.peM);
     if (S.wormhole) tools.wormhole(S.wormhole);
     if (S.target) tools.target(S.target);
     await wait(1200);
@@ -8674,9 +8759,11 @@ async function main() {
   camera.onCourseFigure = (id) => flyFigure(challengeHost, id as FigureId, "judge");
   camera.onInstrDebrief = (last) => {
     // (a demonstration — the autopilot all along —: its mark said, no debrief to read)
-    if (last.auto) panel.toast(tf("Demonstration: {0}/20", last.debrief.score.toFixed(1)));
-    else if ((settings.f35Instructor ?? "full") === "full") debriefInstr(instrHost, last);
-    else panel.toast(tf("Instructor: {0}/20", last.debrief.score.toFixed(1)));
+    const mark = last.debrief.score.toFixed(1);
+    if (last.auto) panel.toast(tf("Demonstration: {0}/20", mark));
+    else if ((settings.f35Instructor ?? "full") === "full")
+      ownLoss.show("instructor", tf("Instructor: {0}/20", mark), () => debriefInstr(instrHost, last));
+    else panel.toast(tf("Instructor: {0}/20", mark));
   };
   const missionMap = new MissionMap({ camera, toast: (s) => panel.toast(s) });
   // (made, edited — P3)
@@ -8703,7 +8790,8 @@ async function main() {
     else voice.say({ text, speaker: "tower", priority: 2 });
   };
   camera.onMissionEnd = (last) => {
-    debriefMission(last);
+    const line = last.status === "won" ? tf("Mission accomplished: {0}", last.spec.title) : tf("Mission failed: {0}", last.why);
+    ownLoss.show("mission", line, () => debriefMission(last));
     tarsEvent({ kind: "report", to: last.brief.letter, detail: `${last.spec.title} — ${last.brief.twenty.toFixed(1)}/20` });
   };
   const missionSpec = (x: string | unknown) => {
@@ -8915,6 +9003,7 @@ async function main() {
     // (the manoeuvre the instructor watched left behind: not judged — its debrief, if shown, closed)
     camera.instr = null;
     closeDebrief();
+    ownLoss.shut("instructor");
     // (the craft lost — its screen up, the time stopped —: a new place is a new flight)
     if (ownLoss.pending) {
       ownLoss.drop();
@@ -14578,7 +14667,8 @@ async function main() {
           }))
             voice.say(l);
         }
-        // (mission control — PLAN-TARS T3 —: its lines on the flight's moments, each when it arrives)
+        // (mission control — PLAN-TARS T3 —: its lines on the flight's moments, each when it arrives; the craft left: its history with it)
+        if (!settings.ship || !camera.piloting) capcom.hear(null);
         if (settings.ship && camera.piloting && !camera.spectating && status) {
           const wall = performance.now();
           const Msec = 4.925490947e-6 * settings.massSolar;
@@ -14595,40 +14685,34 @@ async function main() {
           const ph = phaseWatch.current;
           // (another's craft ours — a spectator's, a passenger's —: his flight, not ours to call)
           // (a helicopter: no Houston)
-          if (camera.puppet || camera.flownHeli()) capcom.reset();
-          else
-            capcomDue.push(
-              // (the Shuttle's launch has its own words for the lift-off: controller/ascent.ts)
-              ...capcom.update({
-                launch: !!camera.ascent,
-                units: settings.units,
-                now: wall,
-                side: status.side,
-                stage: ph?.stage ?? null,
-                mode: ph?.mode ?? null,
-                callsign: VESSELS[fleet.active].callsign ?? VESSELS[fleet.active].name,
-                height: info.surface?.alt ?? null,
-                orbit: status.orbit ? { apKm: status.orbit.apKm, peKm: status.orbit.peKm } : null,
-                entry: camera.entryRun?.phase ?? null,
-                site: camera.entryRun?.site?.name ?? null,
-                final: rv ? { rwy: rv.rwy, des: rv.des, wind: rv.wind ? { from: rv.wind.from, u10: rv.wind.u10 } : null } : null,
-                plasma: A?.inAir ? Math.min(Math.max((Math.log10(Math.max(A.heat, 1)) - 4.6) / 1.7, 0), 1) : 0,
-                stopped: !!camera.ourLanded && !camera.rolling,
-                onEngines: !isPlane(fleet.active) || (!!info.surface && !airTopKm(info.surface.body)),
-                docked: !!info.links.length,
-                grade: lastGrade,
-                failed: !!camera.airFlight.failure,
-                lightS: earthLight.s,
-                warp: settings.timeSpeed * Msec,
-                drone: fleet.active === "drone",
-              }),
-            );
-          const heard = camera.houstonHears();
-          for (let k = capcomDue.length - 1; k >= 0; k--)
-            if (capcomDue[k]!.at <= wall) {
-              const { line } = capcomDue.splice(k, 1)[0]!;
-              if (heard) voice.say(line);
-            }
+          const calls =
+            camera.puppet || camera.flownHeli()
+              ? capcom.hear(null)
+              : // (the Shuttle's launch has its own words for the lift-off: controller/ascent.ts)
+                capcom.hear({
+                  launch: !!camera.ascent,
+                  units: settings.units,
+                  now: wall,
+                  side: status.side,
+                  stage: ph?.stage ?? null,
+                  mode: ph?.mode ?? null,
+                  callsign: VESSELS[fleet.active].callsign ?? VESSELS[fleet.active].name,
+                  height: info.surface?.alt ?? null,
+                  orbit: status.orbit ? { apKm: status.orbit.apKm, peKm: status.orbit.peKm } : null,
+                  entry: camera.entryRun?.phase ?? null,
+                  site: camera.entryRun?.site?.name ?? null,
+                  final: rv ? { rwy: rv.rwy, des: rv.des, wind: rv.wind ? { from: rv.wind.from, u10: rv.wind.u10 } : null } : null,
+                  plasma: A?.inAir ? Math.min(Math.max((Math.log10(Math.max(A.heat, 1)) - 4.6) / 1.7, 0), 1) : 0,
+                  stopped: !!camera.ourLanded && !camera.rolling,
+                  docked: !!info.links.length,
+                  legs: !isPlane(fleet.active) || (!!info.surface && !airTopKm(info.surface.body)),
+                  grade: lastGrade,
+                  failed: !!camera.airFlight.failure,
+                  lightS: earthLight.s,
+                  warp: settings.timeSpeed * Msec,
+                  drone: fleet.active === "drone",
+                });
+          if (camera.houstonHears()) for (const line of calls) voice.say(line);
           // (the score: the moment's piece — none: silence)
           const ph2 = phaseWatch.current;
           const plasmaNow = A?.inAir ? Math.min(Math.max((Math.log10(Math.max(A.heat, 1)) - 4.6) / 1.7, 0), 1) : 0;
@@ -14668,7 +14752,7 @@ async function main() {
             body: status.soiName ?? null,
             altKm: Number.isFinite(status.altKm) ? status.altKm : null,
             status: status.label ?? null,
-            landed: !!camera.ourLanded,
+            landed: !!(camera.ourLanded || camera.local?.L.landed),
             docked: !!info.links.length,
             speed: Number.isFinite(status.speed) ? status.speed : null,
             fuel: fuel ? fuel.fraction : null,

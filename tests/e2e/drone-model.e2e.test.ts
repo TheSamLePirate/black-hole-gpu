@@ -267,7 +267,8 @@ test.skipIf(!E2E)(
       const m2 = (await osd()).mode;
       check(m1 === "HOR" && (m2 === "AIR" || m2 === "ACRO"), `F: Angle → Horizon → Acro on the OSD (${m1}, ${m2})`);
       await app.press("KeyF", "f");
-      await app.press("KeyX", "X", { shift: true });
+      // (twice: in flight the first only cuts the throttle)
+      for (let k = 0; k < 2; k++) await app.press("KeyX", "X", { shift: true });
       await frames(20);
       const back = await app.js<{
         h: number;

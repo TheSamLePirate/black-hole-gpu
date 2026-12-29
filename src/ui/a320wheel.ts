@@ -5,6 +5,7 @@
 // the A320's levers do (the gear, the flap lever, the speed brake, the autobrake, the reversers, the parking brake): the FCU's windows,
 // the FMA and the deck show it as if pressed there. Pure: the state and the actions in, the items out (ui/wheel.ts draws them).
 
+import type { WheelCall } from "../a320/deckgame";
 import type { WheelItem } from "./wheel";
 
 /** What the wheel reads of the A320 now. */
@@ -51,7 +52,7 @@ export interface A320WheelState {
 /** What its items do (main.ts's). */
 export interface A320WheelActions {
   /** a FlightGear call of the deck's, as its control makes it (deckgame.ts deckCall) */
-  nasal(fn: string, ...args: (number | string)[]): void;
+  nasal(fn: WheelCall, ...args: (number | string)[]): void;
   /** the FCU's EXPED button (no call of FlightGear's the deck routes: the FMGC's own) */
   exped(): void;
   gear(): void;
@@ -65,6 +66,13 @@ export interface A320WheelActions {
   easyTakeoff(): void;
   assist(level: "realistic" | "assisted"): void;
   nextView(): void;
+  /** a flight prepared, a place; the school, the challenges; a photo, the replay (its trailer) — as the F-35's wheel has them */
+  hub(): void;
+  place(): void;
+  school(): void;
+  challenges(): void;
+  photo(): void;
+  replay(trailer: boolean): void;
 }
 
 const pad3 = (n: number) => String(Math.round(n)).padStart(3, "0");
@@ -262,7 +270,24 @@ export function a320Wheel(S: A320WheelState, A: A320WheelActions): WheelItem[] {
         },
       ],
     },
-    { label: { fr: "Vue", en: "View" }, key: "V", run: () => A.nextView() },
+    {
+      label: { fr: "Vol et école", en: "Flight & school" },
+      sub: [
+        { label: { fr: "Préparer un vol", en: "Prepare a flight" }, run: A.hub },
+        { label: { fr: "Placer", en: "Place" }, run: A.place },
+        { label: { fr: "École de vol", en: "Flight school" }, run: A.school },
+        { label: { fr: "Défis, combats, missions", en: "Challenges, fights, missions" }, run: A.challenges },
+      ],
+    },
+    {
+      label: { fr: "Caméra", en: "Camera" },
+      sub: [
+        { label: { fr: "Vue suivante", en: "Next view" }, key: "V", run: () => A.nextView() },
+        { label: { fr: "Photo", en: "Photo" }, run: A.photo },
+        { label: { fr: "Replay", en: "Replay" }, run: () => A.replay(false) },
+        { label: { fr: "Bande-annonce", en: "Trailer" }, run: () => A.replay(true) },
+      ],
+    },
   ];
   return items;
 }

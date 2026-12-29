@@ -858,7 +858,7 @@ function heliSystem(this: CameraController, what: HeliAction): string {
   }
   if (what === "ship") return this.heliShip();
   if (what === "floats") {
-    if (F.floats > 0 || R.swelling) return t("Its floats are out: folded again on the ground only");
+    if (F.floats > 0 || R.swelling) return t("Its floats are out: ⇧X, set down again, folds them");
     if (R.sys.sw.floats === 0) return t("The floats are not armed: their switch first");
     if (Math.hypot(F.state.v[0]!, F.state.v[1]!) > FLOAT.most) return t("The floats: under 150 km/h only");
     R.swelling = true;
@@ -953,7 +953,7 @@ function systemsOn(c: CameraController, R: HeliRun, sec: number, drank: number) 
     c.onPilotMessage?.(t("Its autopilot computers have failed: damped at the best"));
   }
   // (nothing turns the rotor: its way let go, the rest is the pilot's)
-  if ((R.go || R.tour) && !s.engines.some(Boolean)) {
+  if ((R.go || R.tour) && !F.driven && !(F.onGround && s.engines.some(Boolean))) {
     c.heliGoOff();
     c.onPilotMessage?.(F.K.engines > 1 ? t("Autopilot off — both engines out") : t("Autopilot off — engine out"));
   }
@@ -1183,6 +1183,13 @@ function heliSound(this: CameraController): HeliVoice | null {
   });
 }
 
+/** The speed never to pass, with the engines that carry it [m/s]. */
+const vneOf = (F: HeliFlight): number => {
+  const L = F.K.limits;
+  const on = F.state.engines.slice(0, F.K.engines);
+  return !F.driven ? L.vneOff : on.every(Boolean) ? L.vne : L.vneOei;
+};
+
 /** What it says of itself (`__bh.heli`, TARS, the tests). */
 function heliNow(this: CameraController) {
   const F = this.flownHeli();
@@ -1201,6 +1208,9 @@ function heliNow(this: CameraController) {
     ...{ blades: { ...F.blades }, nr: o?.nr ?? 1, torque: o ? [...o.torque] : [0, 0], ring: o?.ring ?? 0, stall: o?.stall ?? 0 },
     ...{
       engines: F.state.engines.slice(0, F.K.engines),
+      driven: F.driven,
+      // (its speed as its dial says it, the most it may fly now [m/s])
+      ...{ ias: Math.max(S.air * Math.sqrt(F.air(g.h).rho / 1.225), 0), vne: vneOf(F) },
       fuel: F.state.fuel,
       mass: F.mass,
       onGround: F.onGround,

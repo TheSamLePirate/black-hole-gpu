@@ -224,6 +224,24 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     ],
   },
   {
+    // (29 Dec 2026, docs/PLAN-RESEAU-APPAREILS.md §5)
+    file: "room-held-told-explore.test.ts",
+    title:
+      "Ce qui est dit de notre appareil tenu pendant un suivi : sa sorte, ses équipiers, sa mission ; nos écrans écartés puis rendus (HELD-5, HELD-6)",
+    lot: "A7",
+    guards: [
+      "src/game/heldcraft.ts",
+      "src/game/ownloss.ts",
+      "src/ui/netsession.ts",
+      "src/ui/nettheatre.ts",
+      "src/net/",
+      "server/",
+      "src/controller/mission.ts",
+      "src/controller/wingmen.ts",
+      "src/verify/roomheld-invariants.ts",
+    ],
+  },
+  {
     file: "settings-parity.test.ts",
     title: "Les 405 réglages à leurs bornes : ce que l'UI règle, TARS le règle, et seulement cela (PAR-1…4)",
     lot: "V9",

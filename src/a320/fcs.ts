@@ -80,6 +80,11 @@ export interface FcsInputs {
 const clamp = (x: number, a: number, b: number) => Math.min(Math.max(x, a), b);
 const toward = (x: number, to: number, rate: number, dt: number) => x + clamp(to - x, -rate * dt, rate * dt);
 
+/** the autobrake brakes from this ground speed on [m/s]: 40 kt */
+const AB_FROM = 20.6;
+/** the idle levers' braking brought in once the autobrake leaves it to them [s] */
+const IDLE_IN = 1.5;
+
 export class A320Fcs {
   surfaces: A320Surfaces = restSurfaces();
   /** each spoiler panel L1…L5, R1…R5 [deg] */
@@ -106,6 +111,10 @@ export class A320Fcs {
   autobrake = 0;
   abActive = false;
   brake = 0;
+  /** how much of the wheels' braking the levers at idle ask, 0…1: all of it with the autobrake off, at any speed; armed, none while it brakes
+   *  or may still take over — above its 40 kt —, all of it under (Sam, 29 Dec 2026: armed, the aircraft rolled on at idle while taxiing),
+   *  brought in over IDLE_IN when a roll out it did not brake comes down through that speed */
+  idleBrakes = 1;
   private abI = 0;
   decel = 0;
   private lastSpeed = Number.NaN;
@@ -130,10 +139,11 @@ export class A320Fcs {
     if (Number.isFinite(this.lastSpeed) && dt > 0)
       this.decel += ((this.lastSpeed - i.groundSpeed) / dt - this.decel) * Math.min(dt / 0.3, 1);
     this.lastSpeed = i.groundSpeed;
-    if (this.autobrake && i.onGround && i.groundSpoilers && i.lever <= 0.01 && i.groundSpeed > 20.6) this.abActive = true;
+    if (this.autobrake && i.onGround && i.groundSpoilers && i.lever <= 0.01 && i.groundSpeed > AB_FROM) this.abActive = true;
     const H = i.powered ?? null;
     // (the autobrake works on the normal brakes only — the green's)
     if (!i.onGround || i.lever > 0.05 || this.autobrake === 0 || (H && !H.brakes.normal)) this.abActive = false;
+    this.idleBrakes = this.autobrake === 0 ? 1 : this.abActive || i.groundSpeed > AB_FROM ? 0 : Math.min(1, this.idleBrakes + dt / IDLE_IN);
     if (this.abActive) {
       const target = [0, 1.7, 3, 12][this.autobrake]!;
       const e = target - this.decel;

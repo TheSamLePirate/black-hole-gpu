@@ -166,6 +166,8 @@ export interface SpaceStart {
   /** beside a body at rest (ours or Gargantua's: its height [km], or its radius from the hole [M]); before the
    *  wormhole's mouth (the missions' — X11) */
   near?: { body: string; altKm?: number; rM?: number };
+  /** falling past Gargantua: from this radius, its closest pass [M] */
+  flyby?: { rM: number; peM: number };
   wormhole?: "ours" | "gargantua";
   target?: string;
   /** a flight saved (a mission made where one flew — X11's editor): loaded first */
@@ -209,7 +211,7 @@ export const SPACE_LESSONS: SpaceLesson[] = [
       {
         who: "you",
         name: "Turn the nose 90°",
-        say: "Your controls. Turn the nose ninety degrees — the arrows or the stick —, then stop it.",
+        say: "Your controls. Turn the nose ninety degrees — W S and A D, or the stick —, then stop it.",
         done: { turnAbove: 85 },
         max: 120,
         auto: [{ hold: "radialOut" }],
@@ -824,7 +826,7 @@ export const SPACE_LESSONS: SpaceLesson[] = [
       {
         who: "you",
         name: "On the runway",
-        say: "Shift G: the landing autopilot — or follow the ring by hand. Gear at 90 metres, the nose up, wheels at 200 knots.",
+        say: "Shift G: the landing autopilot — or follow the ring by hand. Gear by 600 metres, it takes eight seconds; the nose up, wheels at 200 knots.",
         done: { landed: true },
         max: 900,
         auto: [{ auto: "entry" }],

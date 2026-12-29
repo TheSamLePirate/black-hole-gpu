@@ -315,7 +315,7 @@ export function entryCards(p: Pen, sc: Scene, X: InstrumentShuttle): PageCard[] 
       if (!can) words(p, r, Lp(X.bail), r.y + 16, C.dim, 11);
     },
   };
-  return [way, ...graphCard(p, sc, ["entry", "glide", "descent", "approach", "burn"]), final, brakes, apuCard(p, X), out];
+  return [way, ...graphCard(p, sc, ["entry", "glide", "descent", "approach", "burn"]), final, brakes, apuCard(p, X, sc.u), out];
 }
 
 // ---- its arm: the bay from above and from its left side, its links where its joints put them
@@ -497,37 +497,68 @@ export function armCards(p: Pen, sc: Scene, X: InstrumentShuttle): PageCard[] {
 }
 
 // ---- its systems
-function apuCard(p: Pen, X: InstrumentShuttle): PageCard {
+/** A figure of the real panels, in the console's units first, the other in brackets: metric then the panel's own; imperial, the other way
+ *  round (Sam, 29 Dec 2026). */
+type Fig = readonly [string, string?];
+const own = (u: Scene["u"], metric: string, panel: string): Fig => (u.sys === "imperial" ? [panel, `(${metric})`] : [metric, `(${panel})`]);
+const degF = (u: Scene["u"], f: number) => own(u, `${fmt(((f - 32) * 5) / 9)} °C`, `${fmt(f)} °F`);
+const PSI = 68.94757;
+/** a hydraulic pressure, a cabin's */
+const psiBar = (u: Scene["u"], x: number) => own(u, `${fmt((x * PSI) / 1000)} bar`, `${Math.round(x)} psi`);
+const psiAir = (u: Scene["u"], x: number, d: number) => own(u, `${fmt(x * PSI)} hPa`, `${fmt(x, d)} psi`);
+const whole = (f: Fig) => f.filter(Boolean).join(" ");
+
+/** Three of one kind side by side — the cells, the APUs —: each its lamp and its column, the rows' names once at the left (a name before
+ *  each figure ran into it: « huile70 °F », 29 Dec 2026). */
+function trio(
+  p: Pen,
+  r: Rect,
+  lamps: readonly { on: boolean; text: string; col: string }[],
+  rows: readonly { name: string; at: readonly (readonly [Fig, string])[] }[],
+) {
+  const left = Math.min(42, r.w * 0.2);
+  const w = (r.w - left) / lamps.length;
+  lamps.forEach((l, k) => lamp(p, r.x + left + k * w, r.y, w - 4, l.on, l.text, l.col));
+  let y = r.y + 44;
+  for (const row of rows) {
+    p.text(row.name, r.x, y, { col: C.dim, size: 11 });
+    row.at.forEach(([[v, panel], col], k) => {
+      const x = r.x + left + k * w + (w - 4) / 2;
+      p.text(v, x, y, { col, size: Math.min(12, (12 * (w - 6)) / p.width(v, 12, 700)), align: "center", weight: 700 });
+      if (panel) p.text(panel, x, y + 12, { col: C.dim, size: 9, align: "center" });
+    });
+    y += row.at.some(([f]) => f[1]) ? 31 : 20;
+  }
+}
+function apuCard(p: Pen, X: InstrumentShuttle, u: Scene["u"]): PageCard {
   return {
     title: L("APU · HYDRAULIQUE", "APU · HYDRAULICS"),
     h: 190,
     draw(r) {
-      const w = r.w / 3;
-      X.sys?.apus.forEach((a, k) => {
-        const x = r.x + k * w;
-        const on = a.rpm > 10;
-        lamp(
-          p,
-          x,
-          r.y,
-          w - 6,
-          on || a.dead,
-          `${k + 1} · ${a.dead ? L("PANNE", "FAIL") : on ? `${fmt(a.rpm)} %` : L("ARRÊT", "OFF")}`,
-          a.dead ? C.red : C.green,
-        );
-        rowsOf(p, { x, y: r.y + 34, w: w - 6, h: r.h - 34 }, [
-          ["psi", fmt(a.psi), a.psi > 2400 ? C.green : on ? C.amber : C.text],
-          [L("carb.", "fuel"), `${fmt(a.fuel)} %`, a.fuel < 20 ? C.amber : C.text],
-          [L("eau", "water"), `${fmt(a.water)} %`, a.water < 20 ? C.amber : C.text],
-          [L("huile", "oil"), `${fmt(a.oil)} °F`, a.oil > 270 ? C.amber : C.text],
-        ]);
-      });
+      const A = X.sys?.apus ?? [];
+      const on = (a: { rpm: number }) => a.rpm > 10;
+      trio(
+        p,
+        r,
+        A.map((a, k) => ({
+          on: on(a) || a.dead,
+          text: `${k + 1} ${a.dead ? L("PANNE", "FAIL") : on(a) ? `${fmt(a.rpm)} %` : L("ARRÊT", "OFF")}`,
+          col: a.dead ? C.red : C.green,
+        })),
+        [
+          { name: L("hydr.", "hyd."), at: A.map((a) => [psiBar(u, a.psi), a.psi > 2400 ? C.green : on(a) ? C.amber : C.text]) },
+          { name: L("carb.", "fuel"), at: A.map((a) => [[`${fmt(a.fuel)} %`], a.fuel < 20 ? C.amber : C.text]) },
+          { name: L("eau", "water"), at: A.map((a) => [[`${fmt(a.water)} %`], a.water < 20 ? C.amber : C.text]) },
+          { name: L("huile", "oil"), at: A.map((a) => [degF(u, a.oil), a.oil > 270 ? C.amber : C.text]) },
+        ],
+      );
     },
   };
 }
 export function systemCards(p: Pen, sc: Scene, X: InstrumentShuttle, failures: (r: Rect) => void): PageCard[] {
   const S = X.sys,
-    P = X.prop;
+    P = X.prop,
+    u = sc.u;
   if (!S)
     return [
       {
@@ -543,44 +574,40 @@ export function systemCards(p: Pen, sc: Scene, X: InstrumentShuttle, failures: (
       title: L("PILES À COMBUSTIBLE", "FUEL CELLS"),
       h: 190,
       draw(r) {
-        const w = r.w / 3;
-        S.cells.forEach((c, k) => {
-          const x = r.x + k * w;
-          lamp(
-            p,
-            x,
-            r.y,
-            w - 6,
-            c.on || c.dead,
-            `${k + 1} · ${c.dead ? L("PANNE", "FAIL") : c.on ? `${fmt(c.kW, 1)} kW` : L("ARRÊT", "OFF")}`,
-            c.dead ? C.red : C.green,
-          );
-          rowsOf(p, { x, y: r.y + 34, w: w - 6, h: 60 }, [
-            ["bus", `${fmt(S.mains[k] ?? 0, 1)} V`, (S.mains[k] ?? 0) < 26 ? C.amber : C.text],
-            ["AC", `${fmt(S.ac[k] ?? 0)} V`, (S.ac[k] ?? 0) < 110 ? C.amber : C.text],
-            [L("temp.", "temp."), `${fmt(c.f)} °F`],
-          ]);
-        });
+        const c3 = S.cells;
+        trio(
+          p,
+          r,
+          c3.map((c, k) => ({
+            on: c.on || c.dead,
+            text: `${k + 1} ${c.dead ? L("PANNE", "FAIL") : c.on ? `${fmt(c.kW, 1)} kW` : L("ARRÊT", "OFF")}`,
+            col: c.dead ? C.red : C.green,
+          })),
+          [
+            { name: "bus", at: c3.map((_, k) => [[`${fmt(S.mains[k] ?? 0, 1)} V`], (S.mains[k] ?? 0) < 26 ? C.amber : C.text]) },
+            { name: "AC", at: c3.map((_, k) => [[`${fmt(S.ac[k] ?? 0)} V`], (S.ac[k] ?? 0) < 110 ? C.amber : C.text]) },
+            { name: "temp.", at: c3.map((c) => [degF(u, c.f), C.text]) },
+          ],
+        );
         p.text(`${fmt(S.kW, 1)} kW · ${fmt(S.days, 1)} ${L("j de réactifs", "d of reactants")}`, r.x, r.y + r.h - 6, {
           col: S.days < 2 ? C.amber : C.dim,
           size: 11,
         });
       },
     },
-    apuCard(p, X),
+    apuCard(p, X, u),
     {
       title: L("REFROIDISSEMENT", "COOLING"),
       h: 190,
       draw: (r) =>
         rowsOf(p, r, [
-          ...S.freon.map(
-            (f, k) =>
-              [
-                `${L("Fréon", "Freon")} ${k + 1}`,
-                `${fmt(f.f)} °F · ${fmt(f.flow)} lb/h`,
-                f.flow < 800 ? C.red : f.f > 60 ? C.amber : C.text,
-              ] as const,
-          ),
+          ...S.freon.flatMap((f, k) => {
+            const col = f.flow < 800 ? C.red : f.f > 60 ? C.amber : C.text;
+            return [
+              [`${L("Fréon", "Freon")} ${k + 1}`, whole(degF(u, f.f)), col],
+              [L("débit", "flow"), whole(own(u, `${fmt(f.flow * 0.45359237)} kg/h`, `${fmt(f.flow)} lb/h`)), col],
+            ] as const;
+          }),
           [L("Eau", "Water"), `${fmt(S.water)} kg`],
           [L("Ammoniac", "Ammonia"), S.nh3.map((x) => `${fmt(x)} kg`).join(" · ")],
           [
@@ -596,10 +623,10 @@ export function systemCards(p: Pen, sc: Scene, X: InstrumentShuttle, failures: (
       h: 190,
       draw: (r) =>
         rowsOf(p, r, [
-          [L("Pression", "Pressure"), `${fmt(S.psi, 1)} psi`, S.psi < 13.5 ? C.red : C.text],
-          ["O₂", `${fmt(S.o2, 2)} psi`, S.o2 < 2.8 ? C.red : C.text],
-          ["CO₂", `${fmt(S.co2, 1)} mmHg`, S.co2 > 7.6 ? C.amber : C.text],
-          [L("Température", "Temperature"), `${fmt(S.temp)} °F`],
+          [L("Pression", "Pressure"), whole(psiAir(u, S.psi, 1)), S.psi < 13.5 ? C.red : C.text],
+          ["O₂", whole(psiAir(u, S.o2, 2)), S.o2 < 2.8 ? C.red : C.text],
+          ["CO₂", whole(own(u, `${fmt(S.co2 * 1.333224, 1)} hPa`, `${fmt(S.co2, 1)} mmHg`)), S.co2 > 7.6 ? C.amber : C.text],
+          [L("Température", "Temperature"), whole(degF(u, S.temp))],
           [L("Fumée", "Smoke"), S.smoke.map((x) => fmt(x, 1)).join(" · "), S.smoke.some((x) => x > 2) ? C.red : C.text],
         ]),
     },

@@ -535,6 +535,7 @@ export const UI_ROOT_OWNERS: Record<string, PillarOwner> = {
   "weatherpanel.ts": "settings-graph",
   "wheel.ts": "maps-wheels-graph",
   "heliwheel.ts": "maps-wheels-graph",
+  "dronewheel.ts": "maps-wheels-graph",
 };
 
 export const GAME_FILE_OWNERS: Record<string, PillarOwner> = {

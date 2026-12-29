@@ -174,7 +174,8 @@ test.skipIf(!E2E)(
 
       // ---------------------------------------------------------------- 5
       await app.step("5 · ⇧X, ⌫, quitter");
-      await app.press("KeyX", "X", { shift: true });
+      // (twice: in flight the first only cuts the throttle)
+      for (let k = 0; k < 2; k++) await app.press("KeyX", "X", { shift: true });
       await app.waitFor(`(__bh.touch(), __bh.drone.state().race.status === "wait")`, 5_000);
       // (set down where the race began it — behind the start gate —; the demonstration, still on, arms and lifts at once: a
       // relaunch keeps the controller powered, no boot grace — 11 Dec 2026, the first run read it a moment late, armed at 1.8 m)

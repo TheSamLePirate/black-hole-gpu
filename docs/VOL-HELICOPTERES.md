@@ -43,7 +43,7 @@ Pour les avions : [VOL-AVIONS](VOL-AVIONS.md) ; les vaisseaux : [VOL-VAISSEAUX](
 
 Pendant que vous pilotez, avec le stationnaire tenu, **ses protections veillent** (réglage « Protections de l'hélicoptère », ou Tab › Aide au pilotage) :
 
-- **le relief, les arbres et les bâtiments devant** : il monte à temps, ou ralentit s'il ne peut pas. L'affichage le dit. Sous 30 km/h environ, rien ne vous
+- **le relief, les arbres et les bâtiments devant** : il monte à temps, ou ralentit s'il ne peut pas. L'affichage le dit. Sous 22 km/h environ, rien ne vous
   retient : vous vous posez où vous voulez ;
 - **les moteurs coupés** : il descend seul en autorotation, tourne vers le terrain le plus dégagé qu'il puisse atteindre, cabre et se pose sur ses patins. Votre manche
   le tourne ailleurs si vous préférez. Moteurs coupés entre 20 et 150 m sans vitesse, il ne peut rien : c'est la zone interdite des vrais hélicoptères. Dans une
@@ -74,6 +74,8 @@ Pendant que vous pilotez, avec le stationnaire tenu, **ses protections veillent*
 - **L'anneau tourbillonnaire** : descendre vite, sans vitesse, moteur en puissance, c'est tomber dans son propre souffle. L'alarme
   « ANNEAU TOURBILLONNAIRE » s'allume. Manche en avant pour en sortir ; tirer sur le levier aggrave la chute.
 - **Un moteur en panne** : il vole encore en palier à 120 km/h, mais ne tient plus le stationnaire à pleine charge.
+- **Trop vite** : au-dessus de la vitesse à ne jamais dépasser (VNE : 278 km/h au H145, 287 à l'EC130 ; moins sans moteur), l'alerte « TROP VITE — VNE » sonne. Nez un peu haut, levier relâché.
+- **Le moteur au ralenti en vol** (la poignée de l'EC130, ou les interrupteurs sur IDLE) : il ne porte plus l'appareil, comme une panne. Remis sur « vol », il le porte de nouveau.
 - **Les deux moteurs** : avec les protections, il se pose seul (plus haut). Sans elles, ou à l'exercice : levier en bas tout de suite, 120 km/h. L'air qui remonte à travers le rotor l'entraîne (autorotation, environ
   10 m/s de descente). Près du sol, cabrer, puis lever le levier pour amortir.
 
@@ -149,7 +151,7 @@ Demandez-les à TARS (« mets-moi une panne du rotor de queue ») ou par `__bh.h
 4. **Un navire.** Au-dessus du pont, à moins de 30 m et à peu près à sa vitesse, vos vitesses se comptent par rapport à lui : manche lâché, vous restez au-dessus
    du pont. **F7** en mer va s'y poser seul. **⇧X** vous y repose, où qu'il soit.
 5. **L'eau.** Armez les flotteurs (leur interrupteur, sur le tableau) avant une traversée. Au contact, ils se gonflent en une seconde. Sans eux, l'appareil coule.
-   **B** les sort à la main, sous 150 km/h. Ils ne se replient qu'au sol.
+   **⇧P** les sort à la main, sous 150 km/h. Une fois sortis, ils le restent : **⇧X** (reposer l'hélicoptère) les range.
 
 ## Leçon 10 — L'école et les secours
 
@@ -219,7 +221,7 @@ l'autre garde la place et la vitesse.
 | Crochet : prendre, lâcher | P | croix bas | une touche |
 | Treuil : descendre, arrêter, remonter | G | croix haut | une touche |
 | Projecteur | ⇧F | — | — |
-| Flotteurs de secours (armés d'abord) | B | — | — |
+| Flotteurs de secours (armés d'abord) | ⇧P | — | — |
 | Reposer, réservoirs pleins (un exercice : recommencer) | ⇧X | — | une touche |
 | Phare d'atterrissage | la touche des avions | — | — |
 

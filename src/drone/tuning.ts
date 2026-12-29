@@ -23,7 +23,7 @@ import type { Airframe } from "./airframe";
 import { type FcConfig, gameFcConfig } from "./fc/controller";
 import { clampRatesProfile, RATES_TYPES, type RatesType } from "./fc/rates";
 import { photoFcConfig } from "./photo";
-import { CINEWHOOP_3, FPV5_FREESTYLE, LONGRANGE_7, PHOTO_250, PHOTO_720, WHOOP_65 } from "./presets";
+import { AIRFRAME_PRESETS, CINEWHOOP_3, FPV5_FREESTYLE, LONGRANGE_7, PHOTO_250, PHOTO_720, WHOOP_65 } from "./presets";
 
 /** When a setting is taken (see the header). */
 export type TuningPart = "rates" | "gains" | "craft" | "view";
@@ -591,6 +591,21 @@ export function airframeOf(t: DroneTuning, base: Airframe = FPV5_FREESTYLE): Air
     },
     camera: { tiltDeg: v("droneCamTilt"), fovDeg: v("droneFov") },
   };
+}
+
+/**
+ * The FPV camera's tilt once the model `to` is taken [°]: its own while the player has left it alone — it is still the own tilt of a model
+ * (`from` null: the drone only just taken, still the setting's default) —, else the player's. Each model had its own and all flew at 30°
+ * until 29 Dec 2026. A photo drone's gimbal is not this setting's.
+ */
+export function camTiltTaken(from: string | null, to: string, tilt: number): number {
+  const P = presetOf(to as DroneTuning["dronePreset"]);
+  if (P.family === "photo" || from === to) return tilt;
+  const alone =
+    from === null
+      ? tilt === FPV5_FREESTYLE.camera.tiltDeg
+      : AIRFRAME_PRESETS.some((a) => a.family !== "photo" && a.camera.tiltDeg === tilt);
+  return alone ? P.camera.tiltDeg : tilt;
 }
 
 /** What differs between two settings, by when it is taken. */
