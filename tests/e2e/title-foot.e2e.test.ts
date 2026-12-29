@@ -125,7 +125,9 @@ describe.skipIf(!E2E)("on foot and the free camera, on the title", () => {
     expect(await value("title-foot-hour")).toBe("Noon");
     await app.click("[data-testid=title-foot-go]");
     await app.waitFor(`__bh.mode.get() === "foot" && __bh.camera.character.place()?.body === "moon"`, 60_000);
-    await Bun.sleep(4000);
+    // (his light read back once he is drawn: after the scene's kernel, whenever it is in)
+    await app.waitFor(`!!__bh.renderer.characterLight()`, 60_000);
+    await Bun.sleep(1500);
     const L = await app.js<{ cosine: number } | null>(`__bh.renderer.characterLight()`);
     console.log(`  noon: the Sun's cosine ${L?.cosine.toFixed(3)} · ${await app.js<string>(`__bh.game.date()`)}`);
     expect(L!.cosine).toBeGreaterThan(0.9);

@@ -5,6 +5,7 @@
 // meanwhile. Screens by ui/menu/router.ts (the focus in two dimensions, Escape / B back, the controller's every
 // button), prompts by the device used last.
 
+import { onHover } from "../menu/hover";
 import type { HeliTaskId } from "../../heli/tasks";
 import markUrl from "../../../assets/title/kerr-mark.webp";
 import { dayU, lang, onLangChange, setLang, t, tr, type Text } from "../../i18n";
@@ -700,7 +701,7 @@ export class TitleScreen {
       );
       b.addEventListener("click", () => this.choose(a));
       b.addEventListener("focus", () => show(a));
-      b.addEventListener("pointerenter", () => show(a));
+      onHover(b, () => show(a));
       list.append(b);
     });
     show(items[0] ?? null);
@@ -1110,7 +1111,7 @@ export class TitleScreen {
         el("span", "tt-scene-title", x.title),
       );
       b.addEventListener("focus", () => show(x));
-      b.addEventListener("pointerenter", () => show(x));
+      onHover(b, () => show(x));
       b.addEventListener("click", () =>
         this.choose({
           id: `free:${x.name}`,
@@ -1211,7 +1212,7 @@ export class TitleScreen {
         el("small", "", text),
       );
       b.addEventListener("focus", focus);
-      b.addEventListener("pointerenter", focus);
+      onHover(b, focus);
       b.addEventListener("click", go);
       list.append(b);
       return b;
@@ -1359,7 +1360,7 @@ export class TitleScreen {
         el("small", "", text),
       );
       b.addEventListener("focus", focus);
-      b.addEventListener("pointerenter", focus);
+      onHover(b, focus);
       b.addEventListener("click", go);
       list.append(b);
       return b;
@@ -1534,7 +1535,7 @@ export class TitleScreen {
     // (its value changed elsewhere: a point chosen on the globe)
     b.addEventListener("reread", render);
     b.addEventListener("focus", showArt);
-    b.addEventListener("pointerenter", showArt);
+    onHover(b, showArt);
     b.addEventListener("keydown", (e) => {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       e.preventDefault();
@@ -1671,7 +1672,7 @@ export class TitleScreen {
         show(it.title, it.text, it.mark ?? "");
       };
       b.addEventListener("focus", focus);
-      b.addEventListener("pointerenter", focus);
+      onHover(b, focus);
       b.addEventListener("click", () => {
         const [kind, id] = it.id.split(":") as [string, string];
         const title = { fr: it.title, en: it.title };
@@ -1879,7 +1880,7 @@ export class TitleScreen {
         );
         first = false;
         b.addEventListener("focus", () => show(r));
-        b.addEventListener("pointerenter", () => show(r));
+        onHover(b, () => show(r));
         b.addEventListener("click", r.go);
         list.append(b);
       }
@@ -1898,7 +1899,7 @@ export class TitleScreen {
     );
     const showLang = () => show({ title: M.language, hint: M.languageHint, art: thumb("Earth: the night side, Japan's lights") });
     langRow.addEventListener("focus", showLang);
-    langRow.addEventListener("pointerenter", showLang);
+    onHover(langRow, showLang);
     list.append(langRow);
     show(groups[0]![1][0]!);
     page.append(

@@ -54,7 +54,10 @@ describe.skipIf(!E2E)("B3 — a menu's kernels compiled ahead while it is open",
     expect(asked.length).toBeGreaterThan(0);
     expect(asked.length).toBeLessThanOrEqual(8);
     const t0 = Date.now();
-    await app.waitFor(`__bh.loads.anticipation().entries.some((e) => e.source === "menu" && e.readyAt !== null)`, 120_000);
+    await app.waitFor(
+      `__bh.loads.anticipation().entries.some((e) => e.source === "menu" && e.readyAt !== null && e.askedAt >= window.__menuMark)`,
+      120_000,
+    );
     console.log(`  the first in after ${((Date.now() - t0) / 1000).toFixed(1)} s, the gallery still open`);
     await app.press("Escape");
     await app.waitFor(`!document.querySelector(".sg-backdrop.show")`, 5000);

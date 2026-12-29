@@ -732,6 +732,8 @@ async function main() {
   // docs/PLAN-AVANT-JEU-AAA.md)
   let titlePageFull = false;
   const TITLE_COVERED_MS = 500;
+  /** …and nobody there (its black hole stopped too): rarer still, the GPU at rest */
+  const TITLE_IDLE_MS = 5000;
   // (never before the game's first image: the intro waits for it)
   const titleCovers = () => firstFrame && titleScreen.isOpen && (titlePageFull || splash.behindTitle);
   const titleScreen = new TitleScreen({
@@ -13953,7 +13955,7 @@ async function main() {
     if (splash.putBy && session.runs) splash.dropBackdrop();
     const capped =
       filmWaits ||
-      (now - renderedAt < TITLE_COVERED_MS && titleCovers()) ||
+      (now - renderedAt < (splash.idle ? TITLE_IDLE_MS : TITLE_COVERED_MS) && titleCovers()) ||
       (fpsCap > 0 &&
         !renderer.offlineActive &&
         (capN > 0 ? (now - renderedAt) / rfMs < capN - 0.5 : now - renderedAt < 1000 / fpsCap - 0.25 * (rfMs || 4)));
