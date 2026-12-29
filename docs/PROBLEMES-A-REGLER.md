@@ -352,7 +352,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Les boutons de droite débordent sur la carte.
 - **Preuve** : vu sur une capture du jeu. **Piste** : passer les boutons sur deux lignes. Guide à relire : `commun`.
 
-### Fumées coupées net : séparation des boosters, éjection (relevé le 29 décembre 2026, guides)
+### ~~Fumées coupées net : séparation des boosters, éjection~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`1ce3884f4`) : boosters : le cône de fumée s'efface à ses deux bouts et s'éclaircit en gonflant ; éjection : un ruban plus large que long, devenu des bouffées rondes (genre 12, `tests/contrails.test.ts`)
 
 - **Où** : Fumées : séparation des boosters, éjection.
 - **Vu** : Un pan coupé net ; un carré pointillé.
@@ -399,14 +399,14 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **D'où vient 215 kg** (lu le 29 décembre) : c'est la charge de départ, choisie à la moitié du réservoir quand l'appareil a été fait (`50c0a19e7` ; le commentaire de
   `src/vessels.ts` dit « half its fuel »). Le H145 fait de même : 360 kg sur 723. La fiche « Préparer un vol » prend cette charge pour « 100 % ». Rien n'est changé : à trancher.
 
-### Vu de l'extérieur, un rectangle d'un pixel entoure l'appareil (relevé le 29 décembre 2026, guides, kerr-mini)
+### ~~Vu de l'extérieur, un rectangle d'un pixel entoure l'appareil~~ (relevé le 29 décembre 2026, guides, kerr-mini) — réglé le 29 décembre (`1ce3884f4`) : l'image de l'appareil garde d'anciens pixels hors de sa boîte, que l'agrandissement mêlait à sa première rangée ; l'affichage la lit un pixel en dedans (`innerBox`, `tests/ship-box.test.ts`, e2e `craft-box` avec son témoin)
 
 - **Où** : vue extérieure en vol, ciel ou relief derrière l'appareil : F-35 devant le mont Blanc, A320 en croisière.
 - **Vu** : un trait sombre d'un pixel, droit, dessine une partie d'un cadre autour de l'appareil. F-35, image de 1 920 × 950 : bord gauche à x = 113, haut à y = 214, bas à y = 896, le bas s'arrête à x = 1 649. A320 : bord gauche à x = 289. Aucun trait trouvé sur les vues extérieures du H145 et de l'EC130.
 - **Cause (supposée)** : le bord de la boîte où l'appareil est dessiné à part. Elle est arrondie à 128 pixels (`src/ship.ts`, `up`, vers la ligne 4507) et le cadre du F-35 mesure 1 536 pixels de large, soit 12 × 128. Sa composition, ou l'affichage qui relit `shipRect` (`src/renderer.ts:10668`), assombrirait la première rangée.
 - **Preuve** : vu et mesuré sur deux captures du jeu ; la cause n'est pas essayée. **Piste** : laisser un pixel de marge à la boîte, ou borner la lecture à l'intérieur ; un essai qui cherche une colonne plus sombre que ses deux voisines. Images des guides à refaire ensuite : `f35` (`heros`), `a320` (`croisiere`).
 
-### Un H145 posé sur l'eau : une tache claire à bord droit dans la mer, autour de lui (relevé le 29 décembre 2026, guides)
+### ~~Un H145 posé sur l'eau : une tache claire à bord droit dans la mer, autour de lui~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`1ce3884f4`) : ni la profondeur ni les reflets : le shader de la mer donnait à un rotor déchargé l'échappement et le sillage d'aile d'un chasseur ; réservés à une aile en vol, et un appareil qui n'appuie pas sur l'eau n'y laisse plus rien (`marksSea`)
 
 - **Où** : H145 sur ses flotteurs, le 10 juillet 2026 à 15 h 30 UTC, vue extérieure à 17 m, face au Soleil : à 43,03° N, 6,27° E, puis 7 km plus au sud, à 42,97° N, 6,30° E.
 - **Vu** : la mer passe du bleu profond à un beige clair entre l'appareil et la caméra ; les limites sont droites, l'une part de la queue. Attendu : un reflet du Soleil continu. Rien de tel sur l'EC130 posé dans les calanques, sous une autre lumière.
@@ -420,7 +420,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Cause (lue dans le code)** : le bas du modèle (`assets/lander/lander.bin`) est à y = 0, le contact est donc 6 m plus bas, et aucune jambe n'est dessinée. Le même défaut a été corrigé chez le Ranger (commentaire de `GEARS.ranger`, 6 m ramenés à 1,8 m).
 - **Preuve** : vu sur deux captures du jeu et lu dans le code. **Piste** (non essayée) : ramener `height` vers 0 avec les appuis sous les quatre blocs, ou dessiner des jambes. La hauteur du centre de masse et l'angle de basculement changent : revoler les atterrissages. Guide à relire : `lander`.
 
-### Points rouges et blancs sous le ventre du Lander (relevé le 29 décembre 2026, guides, kerr-mini)
+### ~~Points rouges et blancs sous le ventre du Lander~~ (relevé le 29 décembre 2026, guides, kerr-mini) — réglé le 29 décembre (`1ce3884f4`) : le reflet de l'astronaute dans la coque, pris dans l'image comme s'il était à l'infini ; quelqu'un à pied près de l'appareil coupe ce reflet
 
 - **Où** : Lander posé sur la Lune, coque dans l'ombre, astronaute en combinaison orange debout devant.
 - **Vu** : un paquet de pixels rouges, blancs et bleus sous la coque, et des points rouges le long de ses arêtes. Attendu : une ombre unie.
@@ -545,7 +545,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Correction** : `longBurn` cherche d'abord la poussée longue qui donne l'orbite de l'impulsion ; un départ qui coûte plus de 1,3 fois l'impulsion et 150 m/s
   est refusé avec sa raison, au plan comme en vol. Un moteur trop faible pour une seule poussée (la navette, 0,055 g) est refusé et le dit.
 
-### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
+### ~~Des documents en retard sur le code~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`1ce3884f4`) : les documents cités corrigés, avec la ligne « Manette » de l'aide et la leçon 7 (capture à 0,5 m/s) ; `CLAUDE.md` ne cite plus `apprendre-drones`
 
 - `docs/VOL-HELICOPTERES.md` : ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
 - `docs/VOL-VAISSEAUX.md` : §3.2, ancienne manette (`src/input/spacepad.ts` fait foi, comme pour la ligne « Pad » de `keymap.ts`) ; onglet « LAUNCH » ; les sept ans de Miller.
