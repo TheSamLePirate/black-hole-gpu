@@ -90,11 +90,11 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 
 <h3 id="titre-vaisseau">Depuis l’écran-titre</h3>
 <g-planche src="img/endurance/hangar.avif" alt="L’écran En vaisseau, onglet Endurance : la fiche, les destinations et les scènes" legende="L’écran « En vaisseau », onglet Endurance.">
-<p-t at="31.500,12.900" nom="Les onglets">Un par vaisseau.</p-t>
-<p-t at="28.500,23" nom="La fiche">Sa masse, sa poussée comparée à celle du Ranger, ce qu’elle peut faire.</p-t>
-<p-t at="21.500,34" nom="Les destinations">Les orbites où la placer.</p-t>
-<p-t at="24,45.500" nom="Un lieu fermé">Grisé : l’Endurance ne se pose pas.</p-t>
-<p-t at="27.500,84" nom="Les scènes">Des situations prêtes, avec d’autres vaisseaux autour.</p-t>
+<p-t at="38.500,13.200" nom="Les onglets">Un par vaisseau.</p-t>
+<p-t at="83.500,76.500" nom="La fiche">Sa masse, sa poussée comparée à celle du Ranger, ce qu’elle peut faire.</p-t>
+<p-t at="25,25" nom="Les destinations">Les orbites où la placer. Celle qui est choisie s’écrit sous la fiche.</p-t>
+<p-t at="29,37.700" nom="Un lieu fermé">Grisé : l’Endurance ne se pose pas.</p-t>
+<p-t at="24.500,84" nom="Les scènes">Des situations prêtes, avec d’autres vaisseaux autour.</p-t>
 </g-planche>
 <table>
 <thead><tr><th>Destination</th><th>Où vous êtes</th><th>Bon pour</th></tr></thead>
@@ -697,8 +697,8 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <p-t at="20.200,15.800" nom="Les onglets">ORBITE, CIBLE, ATTERRIR, MISSION. ATTERRIR ne sert pas à l’Endurance.</p-t>
 <p-t at="20.200,45.500" nom="La destination">Choisie dans la liste, avec sa distance.</p-t>
 <p-t at="20.200,55.700" nom="L’arrivée">Orbite, survol ou retour libre, puis l’altitude.</p-t>
-<p-t at="38,42.800" nom="La trajectoire">En pointillé orange, votre route avec les poussées du plan.</p-t>
-<p-t at="62.800,53.700" nom="La poussée choisie">Son heure, son Δv, sa durée : une heure.</p-t>
+<p-t at="38,62" nom="La trajectoire">En pointillé orange, votre route avec les poussées du plan.</p-t>
+<p-t at="62.800,53.700" nom="La poussée choisie">Son heure, son Δv, sa durée : vingt-trois minutes.</p-t>
 <p-t at="51,14.500" nom="Le résumé">Il s’affiche un instant après <b>Planifier</b>.</p-t>
 <p-t at="89,7.300" nom="L’analyse">L’orbite et la cible en chiffres, le budget de Δv.</p-t>
 <p-t at="81.500,63.300" nom="Le plan">Chaque poussée, à modifier au chiffre près.</p-t>
@@ -774,13 +774,13 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 </ul>
 <g-planche src="img/endurance/plan-mission.avif" alt="Le plan de mission vers la Lune : la chronologie des poussées et le budget" legende="Le plan de mission d’un trajet vers la Lune.">
 <p-t at="55.500,43" nom="Le budget">Le Δv prévu, celui des réservoirs, la marge.</p-t>
-<p-t at="29,51.300" nom="Le départ">Il attend le bon moment : ici, vingt et une heures.</p-t>
-<p-t at="46,55.600" nom="Les changements d’astre">Le moment où la Lune prend le relais de la Terre.</p-t>
-<p-t at="38,57.700" nom="La capture">La poussée qui freine et met en orbite.</p-t>
+<p-t at="29,50.300" nom="Le départ">Il attend le bon moment : ici, vingt et une heures.</p-t>
+<p-t at="46,54.500" nom="Les changements d’astre">Le moment où la Lune prend le relais de la Terre.</p-t>
+<p-t at="38,56.700" nom="La capture">La poussée qui freine et met en orbite.</p-t>
 <p-t at="48.500,63.800" nom="Les boutons">Exécuter, Effacer, ou retourner à l’ordinateur de vol.</p-t>
 </g-planche>
 <g-zoom src="img/endurance/plan-mission.avif" at="29.300,33.500,41.400,33" alt="Le plan de mission de près : départ, correction, entrée dans la sphère de la Lune, capture, orbite">Les lignes du plan : quand, combien, combien de temps de poussée. Une correction à 0 ne sera pas volée.</g-zoom>
-<g-note type="attention" titre="Lisez toujours le prix du départ"><p>Avec le moteur Équipage, la poussée dure si longtemps que l’ordinateur vise mal certains jours. Vers la Lune, un bon départ coûte environ <b>3 km/s</b>. Celui de l’image en demande 8 : il est à refaire. Effacez, laissez passer un jour ou deux, planifiez de nouveau. Même conseil si l’ordinateur refuse en disant que la visée n’a pas convergé. Pressé ? Partez avec le Ranger : son moteur plus vif ne pose pas ce problème.</p></g-note>
+<p>Si le départ coûterait bien plus que la normale, l’ordinateur refuse et dit pourquoi. Planifiez alors un autre jour, ou depuis une autre orbite.</p>
 <p><k do="route">S-KeyO</k> ouvre cette fenêtre. Elle se lit de haut en bas, comme un programme de bord.</p>
 
 <h3 id="temps-voyage">Le temps qui passe</h3>
@@ -1047,7 +1047,7 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <l r="AMARRÉ">Le Lander, si vous voulez vous poser<pq>L’Endurance attendra en haut. Sans Lander ni Ranger, vous ne verrez le sol que de loin.</pq></l>
 <l r="LUNE">Destination <k do="missions">KeyO</k></l>
 <l r="ORBITE, 100 KM">Arrivée</l>
-<l r="VÉRIFIÉ">PLANIFIER<pq>Un bon départ demande 3,1 km/s, donc vingt-trois minutes de poussée. Beaucoup plus : <a href="#longue-poussee">planifiez un autre jour</a>. L’ordinateur peut attendre plus d’un jour que la Lune soit bien placée.</pq></l>
+<l r="VÉRIFIÉ">PLANIFIER<pq>Le départ demande 3,1 km/s, donc vingt-trois minutes de poussée. L’ordinateur peut attendre plus d’un jour que la Lune soit bien placée.</pq></l>
 <l r="SAUVÉ">Partie <k do="quickSave">F5</k></l>
 <l r="VOLÉ">EXÉCUTER</l>
 <l r="5 TR/MIN">Anneau, pendant les trois jours et demi de route <k do="spaceSystem:ringUp">S-BracketRight</k></l>
@@ -1148,7 +1148,7 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <table>
 <thead><tr><th>Chapitre</th><th>Ce qu’il demande</th><th>Conseil</th></tr></thead>
 <tbody>
-<tr><td><b>2 · L’Endurance</b></td><td>Lancer l’anneau au-delà de quatre tours par minute, puis planifier le départ</td><td>Cinq appuis sur <k do="spaceSystem:ringUp">S-BracketRight</k>, puis <k do="missions">KeyO</k></td></tr>
+<tr><td><b>2 · L’Endurance</b></td><td>Lancer l’anneau au-delà de quatre tours par minute, puis planifier le départ</td><td>Cinq appuis sur <k do="spaceSystem:ringUp">S-BracketRight</k>, puis <k do="missions">KeyO</k>, onglet <b>MISSION</b>, Saturne, <b>PLANIFIER</b> et <b>AU PLAN</b>. La hauteur d’arrivée est relevée au-dessus des anneaux</td></tr>
 <tr><td><b>6 · La fronde</b></td><td>Tomber de 40 M vers Gargantua, passer sous 8 M, ressortir au-delà de 40 M</td><td>Moteurs coupés, accélérez le temps. Voir la note ci-dessous</td></tr>
 </tbody>
 </table>
