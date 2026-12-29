@@ -56,20 +56,39 @@ const carte = async (t: Tour, on: boolean) => {
 };
 const onglet = (t: Tour, k: number) => t.js(`(document.querySelectorAll(".fc-tabs button")[${k}].click(), 1)`);
 /** an operation of the flight computer planned, by its title */
-const planifier = async (t: Tour, titre: string) => {
+const planifier = async (t: Tour, titre: string, dit: string) => {
   await t.js(`(() => { const r = [...document.querySelectorAll(".fc-op")].find((e) => e.querySelector(".fc-op-t")?.textContent.startsWith(${JSON.stringify(titre)}));
     if (!r) throw new Error("pas d'opération : " + [...document.querySelectorAll(".fc-op-t")].map((e) => e.textContent).join(" | ")); r.querySelector(".fc-go").click(); return 1; })()`);
-  await t.app.waitFor(`!!document.querySelector(".fc-result .fc-card, .fc-result .fc-err")`, 60_000);
+  await t.app.waitFor(`/${dit}/i.test(document.querySelector(".fc-result .fc-card, .fc-result .fc-err")?.textContent ?? "")`, 60_000);
   await t.wait(1200);
   console.log(`    plan : ${await t.js<string>(`document.querySelector(".fc-result").textContent.slice(0, 400)`)}`);
 };
-/** the figures of missions planned from here, printed (the guide's text) */
-const chiffres = async (t: Tour) => {
-  for (const spec of ['{ target: "lander" }', '{ target: "wormhole" }', '{ target: "mars", arrival: "orbit", altKm: 300 }'])
-    console.log(
-      `    mission ${spec} : ${await t.js<string>(`Promise.race([__bh.camera.missionPlan(${spec}), new Promise((r) => setTimeout(() => r({ note: "trop long" }), 40000))])
-        .then((r) => [r.note, r.afterText, Math.round(r.dvTotal ?? 0) + " m/s", ...(r.burns ?? []).map((b) => b.label + " " + Math.round(Math.hypot(...b.dv)) + " m/s dans " + Math.round(b.t / 60) + " min")].join(" | ")).catch((e) => String(e))`)}`,
-    );
+/** the wheel, its sectors aimed from the window's own centre (whatever its size) */
+const souris = (t: Tour, type: string, x: number, y: number) =>
+  t.app.cdp.send("Input.dispatchMouseEvent", { type, x, y, ...(type === "mouseMoved" ? {} : { button: "left", clickCount: 1 }) });
+const milieu = (t: Tour) => t.js<{ x: number; y: number }>("({ x: innerWidth / 2, y: innerHeight / 2 })");
+const roue = async (t: Tour, ...chemin: string[]) => {
+  const c = await milieu(t);
+  await t.wheel();
+  for (const p of chemin) {
+    const l = await t.js<string[]>(`[...document.querySelectorAll("[data-testid=wheel] .rw-label b")].map((b) => b.textContent)`);
+    const i = l.findIndex((x) => x.startsWith(p));
+    if (i < 0) throw new Error(`pas de « ${p} » dans la roue : ${l.join(" | ")}`);
+    const a = (i / l.length) * 2 * Math.PI;
+    for (const type of ["mouseMoved", "mousePressed", "mouseReleased"])
+      await souris(t, type, c.x + 150 * Math.sin(a), c.y - 150 * Math.cos(a));
+    await t.wait(400);
+  }
+  await souris(t, "mouseMoved", c.x, c.y);
+  await t.wait(300);
+};
+/** … closed with nothing picked (Tab let go over a sector does it: the Ranger was undocked so) */
+const fermer = async (t: Tour) => {
+  const c = await milieu(t);
+  await souris(t, "mouseMoved", c.x, c.y);
+  await t.app.press("Escape");
+  await t.wait(200);
+  await t.close();
 };
 const amarrer = (t: Tour, arret: string, max = 600) =>
   t
@@ -114,11 +133,11 @@ export default {
       name: "roue-systemes",
       avant: "hud-espace",
       vite: true,
-      do: async (t) => (await t.mount("chase"), await t.wheel("Systèmes")),
-      apres: (t) => t.close(),
+      do: async (t) => (await t.mount("chase"), await roue(t, "Systèmes")),
+      apres: fermer,
     },
-    { name: "roue-flotte", avant: "hud-espace", vite: true, do: (t) => t.wheel("Flotte"), apres: (t) => t.close() },
-    { name: "roue", avant: "hud-espace", vite: true, do: (t) => t.wheel(), apres: (t) => t.close() },
+    { name: "roue-flotte", avant: "hud-espace", vite: true, do: (t) => roue(t, "Flotte"), apres: fermer },
+    { name: "roue", avant: "hud-espace", vite: true, do: (t) => roue(t), apres: fermer },
     {
       name: "ordinateur",
       avant: "hud-espace",
@@ -126,7 +145,9 @@ export default {
       do: async (t) => {
         await carte(t, true);
         await onglet(t, 0);
-        await planifier(t, "Transfert de Hohmann");
+        await t.js(`(() => { const op = [...document.querySelectorAll(".fc-op")].find((e) => e.querySelector(".fc-op-t")?.textContent.startsWith("Transfert de Hohmann"));
+          const i = op.querySelector("input"); i.value = "1000"; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); return 1; })()`);
+        await planifier(t, "Transfert de Hohmann", "1000 km");
         await t.pieces();
       },
     },
@@ -136,10 +157,11 @@ export default {
       vite: true,
       do: async (t) => {
         await carte(t, true);
-        await chiffres(t);
         await onglet(t, 3);
-        await t.js(`([...document.querySelectorAll(".fc-dest")].find((b) => /^Lune/.test(b.textContent)).click(), 1)`);
-        await planifier(t, "Vers Lune");
+        await t.js(`(() => { const l = [...document.querySelectorAll(".fc-dest")], b = l.find((e) => /^(La )?(Lune|Moon)/i.test(e.textContent.trim()));
+          if (!b) throw new Error("pas de Lune : " + document.querySelector(".fc-root")?.textContent.slice(0, 600)); b.click(); return 1; })()`);
+        await t.wait(500);
+        await planifier(t, "Vers ", "lune|moon");
         await t.js(
           `([...document.querySelectorAll(".fc-result .fc-go")].find((b) => /PLAN/.test(b.textContent) && !/PLANIF/.test(b.textContent)).click(), 1)`,
         );
@@ -254,10 +276,10 @@ export default {
       vite: true,
       do: async (t) => {
         await scene(t, "Earth: the Endurance, 800 km up");
-        await t.wheel("École et défis", "Missions");
+        await roue(t, "École et défis", "Missions");
         await t.wait(1200);
       },
-      apres: (t) => t.close(),
+      apres: fermer,
     },
     {
       name: "film",

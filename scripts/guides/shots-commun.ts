@@ -6,18 +6,22 @@ import type { ShotList, Tour } from "../guide-shots";
 const seen = (testid: string) =>
   `(() => { const e = document.querySelector("[data-testid=${testid}]"); return !!e && !e.hidden && e.getBoundingClientRect().width > 0; })()`;
 
-/** in cruise off the Provence's coast, late afternoon, frozen, the holds on */
-const provence = async (t: Tour) => {
-  await t.craft("f35");
+/** in cruise at a place [°, m over the ground, m/s]: frozen, the engine and the holds as a pilot leaves them */
+const croisiere = async (t: Tour, o: { lat: number; lon: number; agl: number; hdg: number; v: number; date: string }) => {
+  if ((await t.js<string>("__bh.fleet.active")) !== "f35") await t.craft("f35");
   await t.freeze();
-  await t.js(`(() => { const c = __bh.camera; __bh.game.setDate("2026-07-10T15:30:00Z"); __bh.game.set("weather", "fair"); __bh.game.set("earthClouds", 0.25);
-    __bh.settings.shipMount = "cockpit"; __bh.game.flyAt(43.16, 5.45, 1500, 60, 200);
-    if (c.jetModes.alt === null) c.jetToggle("ap"); if (c.jetModes.spd === null) c.jetToggle("athr"); return 1; })()`);
-  await t.step(90);
+  await t.js(`(() => { __bh.game.setDate("${o.date}"); __bh.game.set("weather", "fair"); __bh.game.set("earthClouds", 0.25);
+    __bh.settings.shipMount = "cockpit"; __bh.game.flyAt(${o.lat}, ${o.lon}, ${o.agl}, ${o.hdg}, ${o.v}); return 1; })()`);
+  await t.ready();
+  await t.js(`(() => { const c = __bh.camera; c.pilot.throttle = c.pilot.engineNow = 0.55; for (let i = 0; i < 10; i++) __bh.step(1 / 30);
+    c.apSet({ ap: true, athr: true, alt: Math.round(c.geoNow().alt / 10) * 10, hdg: ${(o.hdg * Math.PI) / 180}, spd: ${o.v} }); return 1; })()`);
+  await t.step(120);
   await t.ready();
   await t.look(0, 0, 60);
   await t.step(6);
 };
+/** off the Provence's coast, late in the afternoon */
+const provence = (t: Tour) => croisiere(t, { lat: 43.16, lon: 5.45, agl: 1500, hdg: 60, v: 200, date: "2026-07-10T15:30:00Z" });
 
 export default {
   debut: async (t) => {
@@ -46,6 +50,8 @@ export default {
         await t.app.press("F8", "F8");
         await t.app.waitFor(seen("atlas"), 8000);
         await t.app.click("[data-testid=atlas-body-earth]");
+        // (the lighthouses' marks off: their names cover the map at this scale)
+        await t.app.click("[data-testid=atlas-lighthouses]");
         await t.js(
           `(() => { const i = document.querySelector("[data-testid=atlas] input"); i.value = "Mont Blanc"; i.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`,
         );
@@ -61,24 +67,12 @@ export default {
       },
     },
     {
-      // the bar with its « Monde » menu open: the top of the screen alone
-      name: "barre",
-      coupe: { x: 0, y: 0, w: 1920, h: 560 },
-      do: async (t) => {
-        await provence(t);
-        await t.app.click("[data-testid=topbar-menu-world]");
-        await t.wait(500);
-        await t.pieces();
-      },
-      apres: async (t) => {
-        await t.app.click("[data-testid=topbar-menu-world]");
-      },
-    },
-    {
       name: "pause",
-      avant: "barre",
       vite: true,
       do: async (t) => {
+        // (the Ranger in its orbit, a hold on: the menu offers to give the controls back)
+        await t.app.press("Digit1");
+        await t.wait(1500);
         await t.js(`(__bh.menu.pause(), 1)`);
         await t.app.waitFor(seen("pause"), 8000);
         await t.app.click("[data-testid=pause-group-world]");
@@ -90,7 +84,21 @@ export default {
         await t.wait(300);
         await t.app.press("Escape");
         await t.wait(500);
-        await t.freeze();
+        await t.app.press("Backspace", "Backspace");
+      },
+    },
+    {
+      // the bar with its « Monde » menu open: the top of the screen alone
+      name: "barre",
+      coupe: { x: 0, y: 0, w: 1920, h: 560 },
+      do: async (t) => {
+        await provence(t);
+        await t.app.click("[data-testid=topbar-menu-world]");
+        await t.wait(500);
+        await t.pieces();
+      },
+      apres: async (t) => {
+        await t.app.click("[data-testid=topbar-menu-world]");
       },
     },
     {
@@ -116,7 +124,7 @@ export default {
         await t.js(`(__bh.settings.voice = false, 1)`);
         await t.app.press("F6", "F6");
         await t.app.waitFor(seen("tars-panel"), 8000);
-        for (const q of ["Où sommes-nous ?", "Combien de carburant ?"]) {
+        for (const q of ["Où sommes-nous ?"]) {
           await t.app.click("[data-testid=tars-input]");
           await t.app.type(q);
           await t.app.press("Enter", "Enter");
@@ -149,10 +157,10 @@ export default {
       },
     },
     {
+      // over the Mont Blanc's range, the evening light
       name: "photo",
       do: async (t) => {
-        await provence(t);
-        await t.js(`(__bh.game.setDate("2026-07-10T18:50:00Z"), 1)`);
+        await croisiere(t, { lat: 45.95, lon: 6.72, agl: 2000, hdg: 110, v: 200, date: "2026-07-10T17:30:00Z" });
         await t.around(140, 6, 28, 40);
         await t.js(`(__bh.mode.set("photo"), 1)`);
         await t.wait(2500);
@@ -197,6 +205,9 @@ export default {
         await t.js(`(__bh.net.open(), 1)`);
         await t.app.waitFor(`!!document.querySelector("[data-testid=net-tab-screens]")`, 10_000);
         await t.app.click(`[data-testid="net-tab-screens"]`);
+        await t.js(
+          `(() => { const s = document.querySelector("[data-testid=net-screen-role]"); s.value = "instruments"; s.dispatchEvent(new Event("change", { bubbles: true })); return s.value; })()`,
+        );
         await t.wait(1200);
         await t.pieces();
       },
@@ -224,21 +235,16 @@ export default {
       },
     },
     {
+      // the Moon, where Apollo 11 set down, its morning
       name: "a-pied",
       do: async (t) => {
         await t.freeze(false);
-        await t.js(`(__bh.game.setDate("2026-07-10T16:30:00Z"), __bh.camera.character.start("earth", 45.9794, 6.8908), 1)`);
-        await t.app.waitFor(`__bh.camera.character.active`, 30_000);
+        await t.js(`(__bh.game.setDate("2026-10-01T10:50:00Z"), __bh.camera.character.start("mars", 18.44, 77.45), 1)`);
+        await t.app.waitFor(`__bh.camera.character.active && __bh.camera.character.body === "mars"`, 30_000);
+        await t.app.waitFor(`__bh.renderer.characterRenderer.model.ready`, 60_000);
         await t.step(30);
-        await t.ready(90_000);
-        // (turned about the walker until the view looks at the Mont Blanc, south-south-east)
-        const az = await t.js<number | null>(`(async () => { const c = __bh.camera.character; let best = 0, off = 999;
-          for (let i = 0; i < 24; i++) { c.yaw = (i * Math.PI) / 12; __bh.step(1 / 30); await new Promise((q) => requestAnimationFrame(q));
-            const v = __bh.mx.framedView(); if (!v) continue; const d = Math.abs(((v.az - 150 + 540) % 360) - 180); if (d < off) (off = d), (best = c.yaw); }
-          c.yaw = best; __bh.step(1 / 30); return __bh.mx.framedView()?.az ?? null; })()`);
-        console.log(`    regard : ${az}`);
         await t.ready(60_000);
-        await t.wait(2500);
+        await t.wait(4000);
         await t.pieces();
       },
     },

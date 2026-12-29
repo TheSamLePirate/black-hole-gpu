@@ -118,7 +118,6 @@ export default {
     },
     { name: "poste-gauche", avant: "hud-croisiere", nu: true, do: (t) => t.look(-42, -40, 70) },
     { name: "poste-droit", avant: "hud-croisiere", nu: true, do: (t) => t.look(42, -40, 70) },
-    { name: "dehors", avant: "hud-croisiere", nu: true, do: (t) => t.around(150, 8, 26, 40) },
     {
       name: "roue",
       avant: "hud-croisiere",
@@ -270,7 +269,9 @@ export default {
       name: "appontage-hud",
       do: async (t) => {
         await navire(t, "C");
-        await t.js(`(() => { const c = __bh.camera; c.carrierFinal("ford", 2500, 75); __bh.fleet.fuel.f35 = 3000; return 1; })()`);
+        await t.js(
+          `(() => { const c = __bh.camera; c.carrierFinal("ford", 2500, 75); c.airFlight.cfg.flaps = 1; __bh.fleet.fuel.f35 = 3000; return 1; })()`,
+        );
         for (
           let i = 0;
           i < 40 && !(await t.js<boolean>(`!!__bh.camera.trapRun || (__bh.camera.trapLand("ford"), !!__bh.camera.trapRun)`));
@@ -278,27 +279,21 @@ export default {
         )
           await t.wait(500);
         await until(t, `__bh.camera.trapRun?.ball === true`, 60);
-        await t.step(30 * 6);
-        await t.look(0, -3, 42);
+        // (some 600 m from the ramp: the deck, its lights)
+        await t.step(30 * 12);
+        await t.look(0, -5, 40);
+        await t.wait(1500);
         await net(t);
         await t.pieces();
       },
     },
     {
-      name: "brin",
-      avant: "appontage-hud",
-      nu: true,
-      do: async (t) => {
-        await until(t, `!!__bh.camera.trapWire || !__bh.camera.trapRun`, 90);
-        await t.around(230, 9, 46, 45);
-      },
-    },
-    {
       name: "combat-aim120",
       do: async (t) => {
-        await propre(t);
+        await propre(t, "2026-07-10T17:00:00Z");
         await combat(t, "drones");
-        await vers(t, `__bh.camera.combat.world.targets[0].p`, 24_000, 4200);
+        // (lower than it: its box above the shoot cue)
+        await vers(t, `__bh.camera.combat.world.targets[0].p`, 24_000, 2600);
         await until(t, `__bh.camera.radar.tracks.size >= 2`, 12);
         await t.js(
           `(() => { const c = __bh.camera, W = c.combat.world; for (let i = 0; i < 8 && !W.target(W.lock); i++) c.combatTrigger("lock"); for (let i = 0; i < 4 && c.combat.weapon !== "aim120"; i++) c.combatTrigger("weapon"); return 1; })()`,
@@ -310,34 +305,6 @@ export default {
         await net(t);
         await t.pieces();
       },
-    },
-    {
-      name: "combat-canon",
-      do: async (t) => {
-        await propre(t);
-        await combat(t, "drones");
-        const derriere = `(() => { const c = __bh.camera, C = c.combat, W = C.world, q = W.targets.find((x) => x.name === "BQM-1"), a = C.def.anchor;
-          const h = Math.hypot(q.v[0], q.v[1]), e = q.p[0] - (q.v[0] / h) * 480, n = q.p[1] - (q.v[1] / h) * 480;
-          const f = [q.p[0] + q.v[0] * 2.2 - e, q.p[1] + q.v[1] * 2.2 - n];
-          __bh.game.flyAt(a.lat + n / 111195, a.lon + e / (111195 * Math.cos((a.lat * Math.PI) / 180)), q.p[2] - W.groundZ(e, n), (Math.atan2(f[0], f[1]) * 180 / Math.PI + 360) % 360, h + 12);
-          c.pilot.throttle = c.pilot.engineNow = 0.6; c.radarSweep = true; return 1; })()`;
-        await t.js(derriere);
-        await t.ready(40_000);
-        await t.look(0, 0, 45);
-        // (placed again: the turning drone 480 m ahead, the radar swept at once, the lock on it)
-        await t.js(derriere);
-        await until(
-          t,
-          `__bh.camera.radar.tracks.size >= 1 && !!(__bh.camera.combat.world.target(__bh.camera.combat.world.lock) || __bh.camera.combatTrigger("lock"), __bh.camera.combat.world.target(__bh.camera.combat.world.lock)?.name === "BQM-1")`,
-          8,
-        );
-        await t.js(`(__bh.camera.gunTrigger = true, 1)`);
-        await t.step(34);
-        await net(t);
-        await t.wait(300);
-        await t.pieces();
-      },
-      apres: async (t) => void (await t.js(`(__bh.camera.gunTrigger = false, 1)`)),
     },
     {
       name: "pcd-defense",
@@ -391,16 +358,6 @@ export default {
         await t.look(6, 4, 55);
         await net(t);
         await t.pieces();
-      },
-    },
-    {
-      name: "ravito-dehors",
-      avant: "ravito-hud",
-      nu: true,
-      do: async (t) => {
-        await until(t, `__bh.camera.aar?.s.phase === "contact"`, 200);
-        await t.step(60);
-        await t.around(-150, 5, 26, 55);
       },
     },
     {

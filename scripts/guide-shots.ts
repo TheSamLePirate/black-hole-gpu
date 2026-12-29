@@ -120,7 +120,8 @@ export class Tour {
   async wheel(...path: string[]) {
     const labels = `[...document.querySelectorAll("[data-testid=wheel] .rw-label b")].map((b) => b.textContent)`;
     const { cdp } = this.app;
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 960, y: 540 });
+    const [W, H] = await this.js<[number, number]>("[innerWidth, innerHeight]");
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: W / 2, y: H / 2 });
     await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...TAB });
     await this.app.waitFor(`document.querySelectorAll("[data-testid=wheel] .rw-sector").length > 0`, 10_000);
     console.log(`    roue : ${(await this.js<string[]>(labels)).join(" | ")}`);
@@ -129,7 +130,7 @@ export class Tour {
       const i = l.findIndex((x) => x === p || x.startsWith(p));
       if (i < 0) throw new Error(`pas de « ${p} » dans la roue : ${l.join(" | ")}`);
       const a = (i / l.length) * 2 * Math.PI;
-      const at = { x: 960 + 150 * Math.sin(a), y: 540 - 150 * Math.cos(a) };
+      const at = { x: W / 2 + 150 * Math.sin(a), y: H / 2 - 150 * Math.cos(a) };
       await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
       await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...at, button: "left", clickCount: 1 });
       await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...at, button: "left", clickCount: 1 });
@@ -139,6 +140,10 @@ export class Tour {
   }
   /** the wheel let go of, everything open closed */
   async close() {
+    // (the pointer back to the middle first: Tab let go of over a sector does it)
+    const [W, H] = await this.js<[number, number]>("[innerWidth, innerHeight]");
+    await this.app.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: W / 2, y: H / 2 });
+    await pause(80);
     await this.app.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...TAB });
     for (let i = 0; i < 4; i++) {
       if (!(await this.js<boolean>(`!!document.querySelector("[data-testid=wheel], .k-modal")`))) break;
@@ -221,6 +226,8 @@ if (import.meta.main) {
     tiles: true,
     telemetry: false,
   });
+  // (the same page everywhere: a window on this Mac's screen is smaller — 1800 × 1169 —, its clicks and its cuts then off)
+  await app.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
   const t = new Tour(app, id);
   const said: string[] = [];
   try {

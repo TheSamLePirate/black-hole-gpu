@@ -19,13 +19,13 @@
 [data-guide=a320]{--fond:#293641;--panneau:#33424f;--creux:#1c262e;--trait:#4c6070;--gris:#bccad5;--vif:#5fd8f0;--sur-vif:#03222b}
 [data-guide=h145]{--fond:#1c1e26;--panneau:#272a35;--creux:#121319;--trait:#424758;--vif:#ff8a65;--sur-vif:#2b0d02}
 [data-guide=ec130]{color-scheme:light;--fond:#dde9ef;--panneau:#f3f8fa;--creux:#cbdce5;--encre:#122a36;--gris:#47606d;--trait:#a9c1cd;--vif:#a01f35;--sur-vif:#fff;
-  --c-vol:#0b62a0;--c-moteur:#a34405;--c-config:#7a5b00;--c-auto:#0d6b3f;--c-nav:#5f3aa8;--c-combat:#a8262b;--c-systeme:#0a6a70;--c-vue:#96306f;--c-jeu:#4a5863;--ok:#0d6b3f;--ambre:#8a5a00;--rouge:#a8262b}
+  --c-vol:#0b62a0;--c-moteur:#a34405;--c-config:#7a5b00;--c-auto:#0d6b3f;--c-nav:#5f3aa8;--c-combat:#a8262b;--c-systeme:#0a6a70;--c-vue:#96306f;--c-jeu:#4a5863;--ok:#0a5732;--ambre:#8a5a00;--rouge:#a8262b}
 [data-guide=drone]{--fond:#1b1723;--panneau:#262031;--creux:#110e17;--trait:#433a55;--gris:#b8b0c6;--vif:#ffe45c;--sur-vif:#221c00}
 [data-guide=navette]{--fond:#2b2926;--panneau:#383531;--creux:#1b1a18;--trait:#575249;--gris:#c5beb1;--vif:#ff9a57;--sur-vif:#2a1000}
 [data-guide=ranger]{--fond:#171c22;--panneau:#212830;--creux:#0e1216;--trait:#3a4550;--vif:#ffb35c;--sur-vif:#241400}
 [data-guide=lander]{--fond:#242220;--panneau:#302d2a;--creux:#161513;--trait:#4c4742;--gris:#bdb6ad;--vif:#e6d28f;--sur-vif:#231c05}
 [data-guide=endurance]{color-scheme:light;--fond:#e4e7e9;--panneau:#f6f7f8;--creux:#d1d6da;--encre:#181d22;--gris:#505b65;--trait:#b4bcc3;--vif:#a8410c;--sur-vif:#fff;
-  --c-vol:#0b62a0;--c-moteur:#a34405;--c-config:#7a5b00;--c-auto:#0d6b3f;--c-nav:#5f3aa8;--c-combat:#a8262b;--c-systeme:#0a6a70;--c-vue:#96306f;--c-jeu:#4a5863;--ok:#0d6b3f;--ambre:#8a5a00;--rouge:#a8262b}
+  --c-vol:#0b62a0;--c-moteur:#a34405;--c-config:#7a5b00;--c-auto:#0d6b3f;--c-nav:#5f3aa8;--c-combat:#a8262b;--c-systeme:#0a6a70;--c-vue:#96306f;--c-jeu:#4a5863;--ok:#0a5732;--ambre:#8a5a00;--rouge:#a8262b}
 
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:76px;-webkit-text-size-adjust:100%}
@@ -122,7 +122,7 @@ figcaption{margin-top:10px;font-size:14px;line-height:1.5;color:var(--gris);max-
 .pl-liste,.mn-liste{list-style:none;counter-reset:n;margin:18px 0 0!important;padding:0!important;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:4px 26px}
 .pl-liste li,.mn-liste li{counter-increment:n;position:relative;margin:0;padding:9px 8px 9px 44px;border-radius:6px;font-size:14.5px;line-height:1.5;cursor:pointer}
 .pl-liste li::before,.mn-liste li::before{content:counter(n);position:absolute;left:8px;top:9px;width:25px;height:25px;display:grid;place-items:center;border:1.5px solid var(--gris);border-radius:50%;font:700 12.5px/1 var(--texte)}
-.pl-liste b,.mn-liste b{display:block}
+.pl-liste li>b,.mn-liste li>b{display:block}
 .pl-liste li.on,.mn-liste li.on{background:var(--panneau)}
 .pl-liste li.on::before,.mn-liste li.on::before{background:var(--vif);border-color:var(--vif);color:var(--sur-vif)}
 @media (min-width:1180px){.planche.cote{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}.planche.cote .pl-liste{grid-template-columns:1fr;margin-top:0!important}.planche.cote figcaption{grid-column:1/-1;margin-top:0}}
@@ -233,6 +233,8 @@ tbody th{font-weight:700}
 .fiche ul{list-style:none;padding:0;margin:0}
 .fiche li{padding:5px 0;margin:0;border-bottom:1px solid var(--trait)}
 .b-imprimer{margin:6px 0 22px;height:44px;padding:0 20px;background:var(--vif);color:var(--sur-vif);border:0;border-radius:6px;font-weight:700;cursor:pointer}
+
+@media (max-width:640px){.li-tete p{flex:1 0 100%;order:3}.fiche .tableau{background:none}}
 
 /* le pied, les autres guides */
 .pied{background:var(--creux);padding:48px max(5vw,20px) 56px}
