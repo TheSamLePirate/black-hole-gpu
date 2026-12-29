@@ -488,6 +488,36 @@ describe("a half-dead link (NET-23)", () => {
     }
   }, 60_000);
 
+  test("the page held longer than that (a long compile, a tab behind): its pongs only wait — the link kept, the room not left", async () => {
+    const db = `/tmp/kerr-rooms-held-${process.pid}.sqlite`;
+    const r = createRooms({ db, build: "test" });
+    const srv = Bun.serve({ port: 0, fetch: (req, s) => r.upgrade(req, s as never), websocket: r.websocket as never });
+    // (the page's clock, put 20 s on in one go: what a frame that long does)
+    let skip = 0;
+    const a = new NetClient({
+      url: `ws://127.0.0.1:${srv.port}/`,
+      build: "test",
+      id: { device: "held-a", name: "Ana", colour: "#ff8800" },
+      now: () => performance.now() + skip,
+    });
+    const seen: string[] = [];
+    try {
+      await a.create("Held", 0);
+      await until(() => a.clock.count >= 10, 6000);
+      a.on("status", (s: string) => seen.push(s));
+      skip = 20_000;
+      const n = a.clock.count;
+      await until(() => a.clock.count >= n + 5, 3000);
+      expect(seen).toEqual([]);
+      expect(a.status).toBe("online");
+    } finally {
+      a.close();
+      r.close();
+      srv.stop(true);
+      await Bun.$`rm -f ${db} ${db}-wal ${db}-shm`.nothrow();
+    }
+  }, 30_000);
+
   test("a link piled up: our relayed samples skipped, not stacked behind (the direct links' rule, 64 kB)", () => {
     const sent: number[] = [];
     const link = {

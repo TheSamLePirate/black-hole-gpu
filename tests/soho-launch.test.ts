@@ -143,10 +143,13 @@ describe("its effects, a function of the date", () => {
     expect(S.at(12)!.puffs.length).toBe(b);
   });
   test("a jump costs no frame its time", () => {
-    const t0 = performance.now();
-    new SohoLaunchFx(F()).at(120);
-    // (a few milliseconds a minute: a wide margin for a busy machine)
-    expect(performance.now() - t0).toBeLessThan(400);
+    const jump = () => {
+      const t0 = performance.now();
+      new SohoLaunchFx(F()).at(120);
+      return performance.now() - t0;
+    };
+    // (a few milliseconds a minute: a wide margin for a busy machine — the best of five, the first pays the code's compilation)
+    expect(Math.min(...Array.from({ length: 5 }, jump))).toBeLessThan(400);
   });
   test("what burns when, and where: under its nozzles, down on the pad, the Castors in their pairs", () => {
     const lit = (t: number) => flames36(F(), t).flames.map((f) => f.level > 0.02);

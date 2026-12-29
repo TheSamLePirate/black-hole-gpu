@@ -72,6 +72,8 @@ const HELD_MAX = 32;
 
 /** no pong for this long: the link judged dead [ms] (the pings go every 2 s) — NET-23 */
 const DEAD_MS = 6000;
+/** a ping this late on its time: the page itself was held (a long compile, a tab behind) — its pongs may wait behind the timer */
+const HELD_MS = 1000;
 /** a link with more than this queued: our relayed samples skipped [bytes] (the direct links': 64 000) — NET-23 */
 const PILED_BYTES = 64_000;
 
@@ -142,6 +144,8 @@ export class NetClient {
   private retry = 0;
   /** the last pong's time [ms] (0: none awaited) — the dead link's guard */
   private pongAt = 0;
+  /** when the next ping is to leave (0: none sent on this link) */
+  private pingDue = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
   private welcomed: Promise<void> | null = null;
@@ -305,6 +309,9 @@ export class NetClient {
     // (no pong for DEAD_MS: the link judged dead — half-open, it would stay « online » until a TCP error, the samples piling
     // up — closed, so tried again; audit NET-23)
     const link = this.link;
+    // (the page held longer than DEAD_MS: the pongs come after this timer — the link judged dead was a live one, the room left and
+    // taken back for nothing; the silence counts from here — room-form-explore on a slow machine, 29 Dec 2026)
+    if (this.pongAt && this.pingDue && this.now() - this.pingDue > HELD_MS) this.pongAt = this.now();
     if (link?.open && this.pongAt && this.now() - this.pongAt > DEAD_MS) {
       this.pongAt = 0;
       link.close();
@@ -316,6 +323,7 @@ export class NetClient {
     this.sendMsg({ type: "ping", c: this.now() });
     // (a burst at first — 30 exchanges, settling —, then every 2 s)
     const n = this.clock.count < 30 ? 100 : 2000;
+    this.pingDue = this.now() + n;
     this.pingTimer = setTimeout(() => this.ping(), n);
   }
 
@@ -362,6 +370,7 @@ export class NetClient {
         this.setStatus("online");
         // (a new link: its own pongs awaited, not the last one's)
         this.pongAt = 0;
+        this.pingDue = 0;
         this.ping();
         this.welcome?.ok();
         this.welcome = null;
