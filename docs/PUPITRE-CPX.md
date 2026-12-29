@@ -61,7 +61,8 @@ celle qui convient au moment : la finale en approche, la phase de vol au lanceme
 Certains modes ont la leur, avant celles de l'appareil : les **menaces** en combat (de l'ambre du côté d'où elles viennent, battant pour un missile),
 le **panier** en ravitaillement et le **port** à l'amarrage (ramener le point au centre), la figure, la leçon, les objectifs, le sauvetage, la course,
 le temps ralenti près de Gargantua, le chemin de l'appareil à pied. Et vingt-trois événements passent un instant par-dessus : train sorti, posé,
-étage largué, arrimé, étape franchie, touché, réussi… Toutes sur la [planche des modes](progress/pupitre-cpx/planche-modes.html).
+étage largué, arrimé, étape franchie, touché, réussi… Toutes sur la [planche des modes](progress/pupitre-cpx/planche-modes.html) ; quatre modes
+vraiment joués, la vue du jeu et la carte ensemble : [planche en jeu](progress/pupitre-cpx/planche-en-jeu.html).
 
 ## 5. Si quelque chose ne va pas
 

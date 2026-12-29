@@ -24178,8 +24178,12 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   ou A7 redonnait la manette des gaz ou le manche. Il faut maintenant le reposer ; deux témoins dans `pupitre-explore`, 1 718 états sans contre-exemple.
 - **Défaut corrigé** ([sense.ts](src/pupitre/sense.ts)) : la page « port » ne venait que si l'autopilote amarrait ; à la main, jamais. Elle vient à
   moins de 200 m du port.
+- **Essai en jeu** (kerr-mini, `20261229-010905-pupitre-modes`, carte simulée) : `pupitre-modes` 4/4, [planche](docs/progress/pupitre-cpx/planche-en-jeu.html).
+  Amarrage à la main, le voyant du côté du port ; combat, l'ambre sur les bandits, un leurre lâché ; sauvetage, 5,4 m de câble descendus ; à pied,
+  revenu de 15,6 m à 2,8 m de l'écoutille en ne suivant que le voyant, puis à bord. `pupitre` 4/4 et `character` 2/2 au même passage.
 - **Preuves** : [tests/pupitre-sense.test.ts](tests/pupitre-sense.test.ts), le Ranger devant l'ISS sur le vrai contrôleur : poussé à droite puis en
   haut par ses propulseurs, le voyant du port part à gauche puis en bas.
 - **Défaut vu par l'essai en jeu, corrigé** ([character.ts](src/controller/character.ts) `access`) : à pied, le voyant menait au milieu de l'appareil,
   donc contre sa coque, à 9 m de l'écoutille. Il mène maintenant à l'écoutille la plus proche.
 - **Refus du modèle aux programmes de bord** : le message dit pourquoi et quoi faire (monter le budget, ou le modèle par défaut).
+- **Limites** : les pages des modes, le manche et les sons pas encore essayés par Sam sur sa carte ; coût sur machine calme non mesuré.
