@@ -341,6 +341,13 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Cause (supposée)** : le bord de la boîte où l'appareil est dessiné à part. Elle est arrondie à 128 pixels (`src/ship.ts`, `up`, vers la ligne 4507) et le cadre du F-35 mesure 1 536 pixels de large, soit 12 × 128. Sa composition, ou l'affichage qui relit `shipRect` (`src/renderer.ts:10668`), assombrirait la première rangée.
 - **Preuve** : vu et mesuré sur deux captures du jeu ; la cause n'est pas essayée. **Piste** : laisser un pixel de marge à la boîte, ou borner la lecture à l'intérieur ; un essai qui cherche une colonne plus sombre que ses deux voisines. Images des guides à refaire ensuite : `f35` (`heros`), `a320` (`croisiere`).
 
+### Au large de Porquerolles, une tache claire à bord droit dans la mer (relevé le 29 décembre 2026, guides)
+
+- **Où** : 42,97° N, 6,30° E, le 10 juillet 2026 à 15 h 30 UTC, un H145 posé sur ses flotteurs, vue extérieure à 17 m.
+- **Vu** : la mer passe d'un coup du bleu profond à un beige clair ; la limite est nette et droite, sur toute la largeur de l'image derrière l'appareil. Attendu : un passage continu, selon la profondeur.
+- **Preuve** : vu sur une capture du jeu (`flotteurs`, guide H145). **Cause** : non cherchée ; supposée : deux données de profondeur qui se touchent sans raccord, ou un fond clair vu sous une eau trop mince. Voir aussi les entrées sur la bathymétrie dans ce fichier.
+- **Piste** : lire la profondeur de part et d'autre du bord. Guide à relire : `h145` (image reprise plus au large).
+
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
 - `docs/VOL-HELICOPTERES.md` : B pour les flotteurs ; protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
