@@ -12,8 +12,9 @@ import { App, stopServer } from "../tests/e2e/lib/app";
 process.env.E2E_URL ??= "http://localhost:3000/";
 const mode = process.argv[2] === "final" ? "final" : "preview";
 const only = (process.argv[3] ?? "foot,plane,ship,free").split(",");
-const W = 1600,
-  H = 1200;
+// (ART_W, ART_H: another size — the drone's page, 2560 × 1440, 29 Dec 2026)
+const W = Number(process.env.ART_W ?? 1600),
+  H = Number(process.env.ART_H ?? 1200);
 
 interface Shot {
   name: string;
@@ -267,3 +268,5 @@ try {
   app.close();
   stopServer();
 }
+// (ended here: the process otherwise stayed, the machine's lock with it — 29 Dec 2026)
+process.exit(0);
