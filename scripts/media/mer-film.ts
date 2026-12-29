@@ -117,7 +117,7 @@ export const TAKES: Take[] = [
     label: "the helicopter comes out of the Sun",
     ...{ hold: 8, place: PAMPELONNE, day: JUILLET, sun: 4, rise: true, sky: "aube", swell: [0.7, 8], shafts: 160, before: 4 },
     heli: { kind: "ec130", sunward: true, at: [330, 0, 22], turn: 180, speed: 42 },
-    shot: () => ({ kind: "flyby", lead: 10, side: 9, up: -17, fov: [20, 46], hold: 8, label: "contrejour" }),
+    shot: () => ({ kind: "flyby", lead: 10.6, side: 9, up: -17, fov: [20, 46], hold: 8, label: "contrejour" }),
   },
   {
     name: "esterel",
@@ -278,12 +278,12 @@ export const TAKES: Take[] = [
   {
     name: "nuit",
     label: "the blue hour, Nice and its lights in the water",
-    ...{ hold: 9, place: NICE, day: JUILLET, sun: -8.5, sky: "aube", swell: [0.35, 6], before: 4 },
-    heli: { kind: "h145", at: [150, -120, 34], turn: 92, speed: 20 },
+    ...{ hold: 9, place: NICE, day: JUILLET, sun: -6.8, sky: "aube", swell: [0.35, 6], before: 4 },
+    heli: { kind: "h145", at: [150, 110, 34], turn: 92, speed: 20 },
     shot: (s) =>
       path(s, 9, "nuit", [
-        { u: 0, at: [330, -50, 3], look: [0, -20, 26], fov: 50 },
-        { u: 1, at: [300, 20, 12], look: [0, 60, 24], fov: 44 },
+        { u: 0, at: [340, 190, 3], look: [0, 230, 26], fov: 50 },
+        { u: 1, at: [310, 260, 12], look: [0, 310, 24], fov: 44 },
       ]),
   },
 ];
