@@ -77,11 +77,15 @@ export const FIELDS = SITES.filter((s) => s.body === "earth" && s.runway).map((s
   icao: s.icao ?? null,
 }));
 
-export const STARTS: { id: Start; label: Text }[] = [
-  { id: "runway", label: { fr: "Sur la piste", en: "On the runway" } },
-  { id: "final", label: { fr: "En finale (15 km)", en: "On final (15 km)" } },
-  { id: "cruise", label: { fr: "En croisière (40 km)", en: "Cruising (40 km out)" } },
-];
+/** the starts, each as far out as ui/flighthub.ts prepareFlight sets it: a helicopter nearer */
+export const startsOf = (a: Aircraft): { id: Start; label: Text }[] => {
+  const [final, cruise] = a === "h145" || a === "ec130" ? [5, 15] : [15, 40];
+  return [
+    { id: "runway", label: { fr: "Sur la piste", en: "On the runway" } },
+    { id: "final", label: { fr: `En finale (${final} km)`, en: `On final (${final} km)` } },
+    { id: "cruise", label: { fr: `En croisière (${cruise} km)`, en: `Cruising (${cruise} km out)` } },
+  ];
+};
 export const HOURS: { id: Hour; label: Text }[] = [
   { id: "now", label: { fr: "Maintenant", en: "Now" } },
   { id: "dawn", label: { fr: "Aube", en: "Dawn" } },
@@ -115,7 +119,7 @@ export function lastFlight(): FlightChoice {
     s.field = FIELDS.find((f) => f.id === DEFAULT.field)?.id ?? FIELDS[0]!.id;
     s.fieldName = undefined;
   }
-  if (!STARTS.some((x) => x.id === s.start)) s.start = DEFAULT.start;
+  if (!startsOf(s.aircraft).some((x) => x.id === s.start)) s.start = DEFAULT.start;
   if (!HOURS.some((x) => x.id === s.hour)) s.hour = DEFAULT.hour;
   if (!WEATHERS.some((x) => x.id === s.weather)) s.weather = DEFAULT.weather;
   if (!FUELS.includes(s.fuel)) s.fuel = DEFAULT.fuel;
@@ -142,7 +146,7 @@ export function flightLine(c: FlightChoice, l = lang): string {
   return [
     pick(AIRCRAFT, c.aircraft),
     fieldLabel(c),
-    pick(STARTS, c.start),
+    pick(startsOf(c.aircraft), c.start),
     pick(HOURS, c.hour),
     pick(WEATHERS, c.weather),
     `${Math.round(c.fuel * 100)} % ${l === "fr" ? "de carburant" : "fuel"}`,

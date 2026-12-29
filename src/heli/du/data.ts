@@ -85,7 +85,7 @@ export function heliDuData(c: CameraController, pages: HeliPages, date: Date, t:
     ...{ pitch: H.pitch, roll: H.bank, heading: H.heading },
     track: gs > 1 ? (Math.atan2(v[0]!, v[1]!) * D + 360) % 360 : H.heading,
     slip: F.sensed().slip,
-    ...{ ias: Math.max(H.air * Math.sqrt(F.air(H.h).rho / 1.225), 0) * KT, gs: gs * KT, ahead: H.ahead * KT, right: H.right * KT },
+    ...{ ias: H.ias * KT, gs: gs * KT, ahead: H.ahead * KT, right: H.right * KT },
     ...{ alt: sea * FT + (S.sw.baro - 1013.25) * 27.3, vs: H.climb * FT * 60 },
     ra: H.agl * FT < 2500 ? Math.max(H.agl, 0) * FT : null,
     baro: S.sw.baro,
@@ -93,7 +93,7 @@ export function heliDuData(c: CameraController, pages: HeliPages, date: Date, t:
     ...{ nr: H.nr * 100, torque: [H.torque[0]! * 100, H.torque[1]! * 100] },
     fli: [0, 1].map((k) => firstLimit(H.torque[k]! / most, S.tot[k as 0], S.n1[k as 0])) as [number, number],
     ...{ engines: H.engines, fuel: H.fuel, mass: H.mass, oat: oatOf(H.h) },
-    vne: (H.engines.every(Boolean) ? LIMITS.vne : H.engines.some(Boolean) ? LIMITS.vneOei : LIMITS.vneOff) * KT,
+    vne: H.vne * KT,
     ...{ mode: H.mode, holds: H.holds, onGround: H.onGround, doors: H.doors, lat: H.lat, lon: H.lon },
     ap: H.ap && {
       ...{ hdg: H.ap.hdg, ias: H.ap.ias === null ? null : H.ap.ias * KT, alt: H.ap.alt === null ? null : H.ap.alt * FT },

@@ -12,7 +12,7 @@ import {
   LESSON_HOWS,
   lastFlight,
   lessonItems,
-  STARTS,
+  startsOf,
   WEATHERS,
 } from "../src/ui/title/plane";
 
@@ -24,7 +24,11 @@ test("the free flight: the F-35 at Edwards on its runway, now, the weather as it
   expect(c).toEqual({ aircraft: "f35", field: "KEDW", start: "runway", hour: "now", weather: null, fuel: 1 });
   expect(FIELDS.length).toBeGreaterThan(5);
   expect(FIELDS.some((f) => f.id === "KEDW")).toBe(true);
-  expect(STARTS.map((s) => s.id)).toEqual(["runway", "final", "cruise"]);
+  expect(startsOf("f35").map((s) => s.id)).toEqual(["runway", "final", "cruise"]);
+  // (as far out as the flight is set: a helicopter's 5 and 15 km — ui/flighthub.ts prepareFlight)
+  expect(startsOf("a320").map((s) => s.label.en)).toEqual(["On the runway", "On final (15 km)", "Cruising (40 km out)"]);
+  for (const a of ["h145", "ec130"] as const)
+    expect(startsOf(a).map((s) => s.label.fr)).toEqual(["Sur la piste", "En finale (5 km)", "En croisière (15 km)"]);
   expect(HOURS).toHaveLength(6);
   expect(WEATHERS[0]!.id).toBeNull();
   expect(flightLine(c, "en")).toMatch(/^F-35B Lightning II — KEDW · .* — On the runway — Now — As it is — 100 % fuel$/);

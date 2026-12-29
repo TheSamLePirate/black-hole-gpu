@@ -143,6 +143,7 @@ export class FlightHub {
   }
 
   private build(root: HTMLElement) {
+    const heli = isHeli(fleet.active);
     const fieldItems = FIELDS.map((f) => [f.icao ?? f.name, f.icao ?? f.name, f.name] as [string, string, string]);
     root.append(
       this.seg(
@@ -167,8 +168,8 @@ export class FlightHub {
               ]
             : []),
           ["runway", t("On the runway"), t("Lined up on the runway in use, the engine at idle")],
-          ["final", t("On final"), t("15 km out, 900 m up, the runway ahead")],
-          ["cruise", t("Cruising"), t("40 km out, 6 000 m up, 230 m/s")],
+          ["final", t("On final"), heli ? t("5 km out, 300 m up, the runway ahead") : t("15 km out, 900 m up, the runway ahead")],
+          ["cruise", t("Cruising"), heli ? t("15 km out, 600 m up, 230 km/h") : t("40 km out, 6 000 m up, 230 m/s")],
         ],
         () => this.start,
         (v) => (this.start = v),

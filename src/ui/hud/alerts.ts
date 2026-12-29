@@ -329,6 +329,11 @@ function helpOf(id: string): { why: string; todo: string } {
         why: t("No generator gives current: some half an hour of battery."),
         todo: t("Shed what you can (the overhead panel), land before it dies: the autopilot goes with it."),
       };
+    case "heli-vne":
+      return {
+        why: t("Faster than it may ever fly: the blade that goes back meets the air too slowly, the rotor shakes, then stalls."),
+        todo: t("Nose up a little, the lever eased down, until the speed is out of the red."),
+      };
     case "heli-torque":
       return {
         why: t("The engines give more than their gearbox may take for long."),
@@ -369,38 +374,66 @@ const fBar = (pa: number) => `${(pa / 1e5).toFixed(0)} bar`;
 
 const RANK: Record<AlertLevel, number> = { warning: 0, caution: 1, advisory: 2 };
 
+type AddAlert = (id: string, level: AlertLevel, text: string, help?: Partial<{ why: string; todo: string }>) => void;
 /** A helicopter's (heli/machines.ts, its limits): its rotor slowed, its own ring under it, its torque over its limit, an engine out, its fuel. */
-function heliAlerts(h: NonNullable<AlertInput["heli"]>, add: (id: string, level: AlertLevel, text: string) => void) {
+function heliAlerts(h: NonNullable<AlertInput["heli"]>, add: AddAlert) {
   const flying = !h.onGround && !h.lost;
   const LIMITS = MACHINES[h.machine].limits;
   const on = h.engines.filter(Boolean).length;
+  const two = h.engines.length > 1;
   if (h.lost) return add("heli-lost", "warning", t("LOST — ⇧X: SET DOWN AGAIN"));
   const T = h.trouble;
   T.fire.forEach((x, k) => {
-    if (x) add("heli-fire", "warning", tf("ENGINE {0} FIRE", k + 1));
+    if (!x) return;
+    if (two) add("heli-fire", "warning", tf("ENGINE {0} FIRE", k + 1));
+    else
+      add("heli-fire", "warning", t("ENGINE FIRE"), {
+        todo: t("Come down at once, lever down; its fuel cut, then the bottle: from there no engine carries you, autorotate."),
+      });
   });
-  if (flying && T.tail) add("heli-tail", "warning", t("TAIL ROTOR LOST"));
+  if (flying && T.tail) add("heli-tail", "warning", t("TAIL ROTOR LOST"), {
+      // (against its rotor: the H145's turns to the left seen from above, the EC130's to the right)
+      why:
+        MACHINES[h.machine].turn > 0
+          ? t("Nothing holds the hull against the rotor's torque any more: it turns to the right on itself.")
+          : t("Nothing holds the hull against the rotor's torque any more: it turns to the left on itself."),
+      ...(two
+        ? {}
+        : { todo: t("Lever down, speed up to 120 km/h: the fin holds it; land running on a runway, or cut the engine low over the ground.") }),
+    });
   if (T.oil && h.nr > 0.5) add("heli-oil", "warning", t("GEARBOX OIL PRESSURE"));
   if (flying && T.heavy) add("heli-hydraulics", "warning", t("HYDRAULICS LOST"));
   if (flying && T.generators === 0) add("heli-battery", "caution", t("ON THE BATTERY ALONE"));
   // (its own autorotation spends the rotor's last turns on the touch: no alarm of that)
-  if (flying && (!h.fall || h.fall === "glide") && h.nr < (on ? LIMITS.nrMin : LIMITS.nrOffMin))
+  if (flying && (!h.fall || h.fall === "glide") && h.nr < (h.driven ? LIMITS.nrMin : LIMITS.nrOffMin))
     add("heli-rotor", "warning", tf("LOW ROTOR {0} %", Math.round(h.nr * 100)));
   if (flying && h.wet && h.agl < 12 && h.climb < 0 && !h.armed && !(h.floats > 0))
     add("heli-water", "caution", t("WATER — FLOATS NOT ARMED"));
   if (flying && h.ring > 0.45) add("heli-ring", "warning", t("VORTEX RING"));
-  if (flying && on === 0 && h.fall)
-    add("heli-fall", "warning", h.engines.length > 1 ? t("BOTH ENGINES OUT — IT LANDS ITSELF") : t("ENGINE OUT — IT LANDS ITSELF"));
-  else if (flying && on === 0)
-    add("heli-dead", "warning", h.engines.length > 1 ? t("BOTH ENGINES OUT — AUTOROTATE") : t("ENGINE OUT — AUTOROTATE"));
-  else if (on === 1 && h.engines.length > 1) add("heli-oei", "caution", tf("ENGINE {0} OUT", h.engines[0] ? 2 : 1));
-  if (flying && on > 0 && h.over > 1.04) add("heli-torque", "caution", tf("TORQUE {0} %", Math.round(Math.max(...h.torque) * 100)));
+  // (turning at idle, it carries nothing: the same fall, the way out said)
+  const idle = on > 0 && !h.driven;
+  const back = idle ? { todo: t("The engine back to « flight » (the grip, or its main switch): it carries it again.") } : undefined;
+  if (flying && !h.driven && h.fall)
+    add(
+      ...(["heli-fall", "warning"] as const),
+      idle ? t("ENGINE AT IDLE — IT LANDS ITSELF") : two ? t("BOTH ENGINES OUT — IT LANDS ITSELF") : t("ENGINE OUT — IT LANDS ITSELF"),
+      back,
+    );
+  else if (flying && !h.driven)
+    add(
+      ...(["heli-dead", "warning"] as const),
+      idle ? t("ENGINE AT IDLE — AUTOROTATE") : two ? t("BOTH ENGINES OUT — AUTOROTATE") : t("ENGINE OUT — AUTOROTATE"),
+      back,
+    );
+  else if (on === 1 && two) add("heli-oei", "caution", tf("ENGINE {0} OUT", h.engines[0] ? 2 : 1));
+  if (flying && h.ias > h.vne + 0.5) add("heli-vne", "warning", t("TOO FAST — VNE"));
+  if (flying && h.driven && h.over > 1.04) add("heli-torque", "caution", tf("TORQUE {0} %", Math.round(Math.max(...h.torque) * 100)));
   if (h.fuel < 48) add("heli-fuel", h.fuel <= 0 ? "warning" : "caution", tf("LOW FUEL {0} kg", Math.round(h.fuel)));
 }
 
 export function alertsOf(i: AlertInput): Alert[] {
   const out: Alert[] = [];
-  const add = (id: string, level: AlertLevel, text: string) => out.push({ id, level, text, ...helpOf(id) });
+  const add: AddAlert = (id, level, text, help) => out.push({ id, level, text, ...helpOf(id), ...help });
   // (another player followed: his figures are not told, ours are not his — « REACTANTS 1 % » over another's Shuttle, 28 Dec 2026)
   if (i.followed) {
     if (i.landed) add("landed", "advisory", i.surface?.pad ? t("ON THE LAUNCH PAD") : t("LANDED"));

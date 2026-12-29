@@ -59,6 +59,8 @@ export default {
   "On final": "En finale",
   "15 km out, 900 m up, the runway ahead": "À 15 km, 900 m de haut, la piste devant",
   Cruising: "En croisière",
+  "5 km out, 300 m up, the runway ahead": "À 5 km, 300 m de haut, la piste devant",
+  "15 km out, 600 m up, 230 km/h": "À 15 km, 600 m de haut, 230 km/h",
   "40 km out, 6 000 m up, 230 m/s": "À 40 km, 6 000 m d'altitude, 230 m/s",
   "Hour (the airfield's)": "Heure (locale de l'aérodrome)",
   "As it is": "Telle quelle",

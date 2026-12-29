@@ -456,8 +456,15 @@ export class HeliFlight {
       torque: o ? Math.max(o.torque[0], o.torque[1]) / most : 0,
       nr: o?.nr ?? 1,
       onGround: this.onGround,
-      power: s.fuel > 0 && s.engines.some(Boolean),
+      power: this.driven,
     };
+  }
+
+  /** an engine gives the rotor its power: fuel to burn, turning, on « flight » — at idle it carries nothing in the air (the EC130's grip
+   *  turned back in flight: before 29 Dec 2026 it counted as an engine, no autorotation came) */
+  get driven(): boolean {
+    const s = this.state;
+    return s.fuel > 0 && s.engines.some((on, k) => on && !s.idle[k]);
   }
 
   private step(u: Sticks) {

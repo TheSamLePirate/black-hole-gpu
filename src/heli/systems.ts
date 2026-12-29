@@ -375,6 +375,10 @@ export function stepSystems(S: HeliSystems, i: SystemsIn): void {
     else S.battery = Math.max(S.battery - (load * dt) / 3600 / BATTERY.ah, 0);
   }
 
+  // (what each drinks of what the flight's own engines did — heli/flight.ts —, by its torque and its idling [kg/h]: before 29 Dec 2026 a law
+  //  of its own, a fifth less than the tank lost on the EC130, its minutes left too many)
+  const thirst = [0, 1].map((k) => (i.engines[k] ? 0.19 + i.torque[k]! : 0));
+  const hourly = dt > 0 ? (i.drank / dt) * 3600 : 0;
   // ---- the engines' gas: with the torque asked, hotter as the air is; stopped, it runs down, cools
   for (const k of [0, 1] as const) {
     const q = i.torque[k];
@@ -391,7 +395,7 @@ export function stepSystems(S: HeliSystems, i: SystemsIn): void {
     if (S.fire[k]) S.burnt[k] += dt;
     S.oilT[k] = toward(S.oilT[k], run ? 70 + 22 * q + 0.3 * (i.oat - 15) : i.oat, dt * 0.01);
     S.oilP[k] = toward(S.oilP[k], S.n1[k] > 20 ? 2 + 0.03 * (S.n1[k] - 20) : 0, dt * 2);
-    S.flow[k] = toward(S.flow[k], run ? 48 + 150 * q : 0, dt * 2);
+    S.flow[k] = toward(S.flow[k], run ? (hourly * thirst[k]!) / (thirst[0]! + thirst[1]!) : 0, dt * 2);
   }
   // ---- what the rotor turns: the gearbox's oil, the two hydraulic pumps (one cut off by the test, on the ground)
   // (its oil lost: no pressure in twenty seconds, hotter and hotter — half an hour is what it is proved for)
