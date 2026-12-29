@@ -55,11 +55,20 @@ const fade = (d: number) => {
 };
 const FADE = Array.from({ length: SEAM }, (_, d) => fade(d));
 
-/**
- * A survey's tile `h` (256² heights, its overground after them or not) as drawn among its neighbours: `around(dx, dy)` their own heights
- * (null: none drawn there). The same array when nothing is to join; else a copy, its overground and its marks its own.
- */
-export function seamed(h: Float32Array, around: (dx: number, dy: number) => Float32Array | null, texelM: number): Float32Array {
+/** a side's or a corner's bit in `seamSides`: the neighbour's place, dx and dy −1 … 1 */
+export const sideBit = (dx: number, dy: number) => 1 << ((dy + 1) * 3 + dx + 1);
+type Around = (dx: number, dy: number) => Float32Array | null;
+interface Joins {
+  west: Float32Array | null;
+  east: Float32Array | null;
+  up: Float32Array | null;
+  down: Float32Array | null;
+  /** the corner's texel, its step */
+  corners: [number, number, number][];
+  sides: number;
+}
+/** what a survey's tile is to be joined to: the steps along its sides and at its corners — its edges alone read */
+function joinsOf(h: Float32Array, around: Around, texelM: number): Joins {
   const limit = seamStep(texelM);
   const last = N - 1;
   const [W, E, U, D] = [around(-1, 0), around(1, 0), around(0, -1), around(0, 1)];
@@ -99,24 +108,39 @@ export function seamed(h: Float32Array, around: (dx: number, dy: number) => Floa
       (k) => k,
       limit,
     );
-  // (a corner's neighbour alone, both sides beside it joined already: the tiles there are brought to it along those sides — here too)
+  let sides = (west ? sideBit(-1, 0) : 0) | (east ? sideBit(1, 0) : 0) | (up ? sideBit(0, -1) : 0) | (down ? sideBit(0, 1) : 0);
+  // (a corner's neighbour alone, neither side beside it joined: the tiles there are brought to it along those sides — here too)
   const hb = bitsOf(h);
-  const corner = (dx: number, dy: number, beside: boolean): number => {
-    if (beside) return 0;
-    const g = around(dx, dy);
-    if (!g) return 0;
-    const a = (dy < 0 ? 0 : last) * N + (dx < 0 ? 0 : last),
-      b = (dy < 0 ? last : 0) * N + (dx < 0 ? last : 0);
+  const corners: [number, number, number][] = [];
+  const corner = (dx: number, dy: number, beside: unknown) => {
+    const g = beside ? null : around(dx, dy);
+    if (!g) return;
+    const [ci, cj] = [dx < 0 ? 0 : last, dy < 0 ? 0 : last];
+    const a = cj * N + ci,
+      b = (last - cj) * N + (last - ci);
     const d = g[b]! - h[a]!;
-    return (hb[a]! & 1) === 1 && (bitsOf(g)[b]! & 1) === 0 && Math.abs(d) > limit ? d : 0;
+    if ((hb[a]! & 1) !== 1 || (bitsOf(g)[b]! & 1) !== 0 || Math.abs(d) <= limit) return;
+    corners.push([ci, cj, d]);
+    sides |= sideBit(dx, dy);
   };
-  const corners = [
-    [0, 0, corner(-1, -1, !!(west || up))],
-    [last, 0, corner(1, -1, !!(east || up))],
-    [0, last, corner(-1, 1, !!(west || down))],
-    [last, last, corner(1, 1, !!(east || down))],
-  ].filter((c) => c[2] !== 0) as [number, number, number][];
-  if (!west && !east && !up && !down && !corners.length) return h;
+  corner(-1, -1, west || up);
+  corner(1, -1, east || up);
+  corner(-1, 1, west || down);
+  corner(1, 1, east || down);
+  return { west, east, up, down, corners, sides };
+}
+/** the neighbours a survey's tile is to be joined to, a bit each (sideBit); 0: none — a look at its edges, no copy */
+export const seamSides = (h: Float32Array, around: Around, texelM: number): number => joinsOf(h, around, texelM).sides;
+
+/**
+ * A survey's tile `h` (256² heights, its overground after them or not) as drawn among its neighbours: `around(dx, dy)` their own heights
+ * (null: none drawn there). The same array when nothing is to join; else a copy, its overground and its marks its own.
+ */
+export function seamed(h: Float32Array, around: Around, texelM: number): Float32Array {
+  const { west, east, up, down, corners, sides } = joinsOf(h, around, texelM);
+  if (!sides) return h;
+  const last = N - 1;
+  const hb = bitsOf(h);
   const out = h.slice();
   const ob = bitsOf(out);
   for (let j = 0; j < N; j++) {

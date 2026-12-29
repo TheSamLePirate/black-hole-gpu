@@ -68,7 +68,7 @@ import type { DelightStats } from "./ortho-delight";
 import { STREET_CELL_Z } from "./street-level";
 import { StreetLevelBook, SURVEYS_KEPT } from "./street-level-book";
 import { type DecodeReply, type DecodeRequest, decodeTile, ORTHO_FIT, pixels as decodePixels } from "./tile-decode";
-import { seamed } from "./tile-seams";
+import { seamed, seamSides, sideBit } from "./tile-seams";
 import { loadTrace } from "../load/trace";
 import { LOAD_STATE, type LoadLevel } from "../scanner/load-map";
 export { EOX_FIT, eoxColour, ORTHO_FIT, orthoColour } from "./tile-decode";
@@ -3268,8 +3268,9 @@ export class EarthTiles {
     }
     return n;
   }
-  /** the slots drawn joined to a neighbour still in the global data (tile-seams.ts), and the tiles joined, drawn again since the start */
-  private seams = new Set<string>();
+  /** the slots drawn joined to neighbours still in the global data (tile-seams.ts): to which, a bit each (sideBit); and, since the
+   *  start, the tiles joined and those drawn again for a neighbour's arrival */
+  private seams = new Map<string, number>();
   readonly seamStats = { joined: 0, again: 0 };
   /** a tile's heights as drawn: a survey's beside the global data's joined to it — no wall where the two disagree */
   private joined(L: Level, s: number, x: number, y: number, h: Float32Array): Float32Array {
@@ -3277,13 +3278,14 @@ export class EarthTiles {
     this.seams.delete(slot);
     // (the packed texture's page, its imagery not held: it could not be drawn again once its neighbours are in — left as it is)
     if (!surveyed(h) || (!this.filtered && !L.col[s])) return h;
-    const n = this.ownAt(L);
-    const d = seamed(h, (dx, dy) => n(x + dx, y + dy), this.texelAt(L, y));
-    if (d !== h) {
-      this.seams.add(slot);
-      this.seamStats.joined++;
-    }
-    return d;
+    const at = this.ownAt(L);
+    const around = (dx: number, dy: number) => at(x + dx, y + dy);
+    const texel = this.texelAt(L, y);
+    const sides = seamSides(h, around, texel);
+    if (!sides) return h;
+    this.seams.set(slot, sides);
+    this.seamStats.joined++;
+    return seamed(h, around, texel);
   }
   /** a level's texel at a row of tiles [m] */
   private texelAt(L: Level, y: number): number {
@@ -3308,7 +3310,10 @@ export class EarthTiles {
         const h = at(nx, ny);
         if (!h || !surveyed(h)) continue;
         const s = this.slotOf(L, nx, ny);
-        if (!this.seams.has(`${L.z}/${s}`) && seamed(h, (ax, ay) => at(nx + ax, ny + ay), this.texelAt(L, ny)) === h) continue;
+        // (its edges looked at, no more: drawn again only if it is, or was, joined to this very tile, or its other joins change with it)
+        const was = this.seams.get(`${L.z}/${s}`) ?? 0;
+        const sides = seamSides(h, (ax, ay) => at(nx + ax, ny + ay), this.texelAt(L, ny));
+        if (sides === was && !(sides & sideBit(-dx, -dy))) continue;
         // (newer heights waiting for their turn: joined then; without its imagery held, the packed texture's page is left as it is)
         const k = this.keyOf(L, nx, ny);
         const col = L.col[s] ?? null;
