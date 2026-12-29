@@ -24233,3 +24233,20 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   donc contre sa coque, à 9 m de l'écoutille. Il mène maintenant à l'écoutille la plus proche.
 - **Refus du modèle aux programmes de bord** : le message dit pourquoi et quoi faire (monter le budget, ou le modèle par défaut).
 - **Limites** : les pages des modes, le manche et les sons pas encore essayés par Sam sur sa carte ; coût sur machine calme non mesuré.
+
+### 2026-12-29 04:45 UTC — Défauts vus en écrivant les guides, lot 1 : l'espace et le F-35 (`fix/defauts-guides-2`)
+
+- **Contribution à la destination** (§19 : lisibilité des instruments, réponse des commandes) : ce que l'écran dit est vrai, et rien ne s'y superpose.
+- **Fait** : vingt entrées du registre, dont le Lander posé qui touche le sol ([gear.ts](src/gear.ts)), les panneaux du F-35 qui ne se couvrent plus
+  ([symbology.ts](src/ui/hud/symbology.ts)), un écran pour l'autopilote « Transfert » ([computer.ts](src/ui/fc/computer.ts)), une seule portée d'un site
+  pour l'ordinateur de vol, la rentrée et la descente ([entry.ts](src/entry.ts) `siteReach`), la hauteur au-dessus du sol sur la carte près d'un sol.
+- **Plan vers la Lune, volé d'abord sans navigateur** : 3 dates sur 14 donnaient un passage à 90 000 à 114 000 km, que rien ne rattrapait en route.
+  Cause : l'orbite de départ tourne pendant l'attente, le plan ne le comptait pas ([our-plan.ts](src/system/our-plan.ts)). Il passe maintenant à 92 à
+  110 km sur 28 dates vers la Lune et 5 vers Europe ; Phobos est refusé une fois, avec la raison.
+- **Miller** : la phrase du film reste, avec la valeur du jeu à côté (une heure là-bas, 1 h 11 au loin), calculée par un test (décision de Sam).
+- **Trouvé par l'essai en jeu, corrigé** : le ravitailleur du F-35 laissait ses armes et son radar à l'écran du Lander, sur la Lune.
+- **Preuves** : `tests/craft-on-ground` (tout appareil posé touche le sol), `hud-panels` (aucun texte sur un autre, à cinq hauteurs de fenêtre),
+  `pcd-figures`, `miller-hour`, `site-reach`, `fc-host`, chacun avec son défaut injecté ; e2e `guides-defects-1`, 4/4 sur kerr-mini et sur ce Mac ;
+  [planche avant/après](docs/progress/guides-defauts/lot-1.html).
+- **Limites** : la fin du Transfert n'est pas volée en jeu (seulement son départ, de 30 à 34 M). Les taches orange sous le Lander sont le reflet de
+  l'astronaute dans la coque : lot 3. Coût des images non mesuré : aucun shader touché.

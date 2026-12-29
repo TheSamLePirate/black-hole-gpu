@@ -454,6 +454,8 @@ export interface HighAlpha {
 }
 
 const DEG = Math.PI / 180;
+/** Past this Mach number — the entry's hand-over to the glide — a wing's low-speed stall says nothing: the entry holds 40° there on purpose. */
+export const STALL_MACH = 2.4;
 const peaks = new WeakMap<HighAlpha, number>();
 /** the incidence of its lift's peak [deg] */
 function clPeak(H: HighAlpha): number {

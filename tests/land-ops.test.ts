@@ -20,6 +20,7 @@ function orbit(h: number, i: number, u: number): FcContext {
 const site = (lat: number, lon: number, reach = 600e3): SiteTrack => ({
   name: "the site",
   reach,
+  lift: true,
   at: (dt) => {
     const l = lon * D + w * dt;
     return [R * Math.cos(lat * D) * Math.cos(l), R * Math.cos(lat * D) * Math.sin(l), R * Math.sin(lat * D)];

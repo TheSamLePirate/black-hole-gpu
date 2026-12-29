@@ -358,7 +358,10 @@ export function spaceWheel(S: SpaceWheelState, A: SpaceWheelActions): WheelItem[
       sub: [
         auto("circularize", "Circulariser", "Circularize", "9"),
         auto("node", "Exécuter le nœud", "Execute the node", undefined, ["La prochaine poussée du plan", "The plan's next burn"]),
-        auto("transfer", "Transfert", "Transfer"),
+        auto("transfer", "Transfert", "Transfer", undefined, [
+          "Près de Gargantua, moteur Crew : planifié dans l'ordinateur de vol",
+          "Near Gargantua, Crew engine: planned in the flight computer",
+        ]),
         auto("approach", "Approche", "Approach", "0"),
         auto("orbit", "Orbiter la cible", "Orbit the target", "⇧0"),
         {

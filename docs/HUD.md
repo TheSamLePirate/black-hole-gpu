@@ -51,7 +51,7 @@ right from any mount); points (the future path, the runway, the docking gates) w
 
 | Aid | What |
 |---|---|
-| Angle of attack | Drawn where it is, along the arc from the flight path vector to the nose in the craft's plane of symmetry: a green bracket on the best lift-to-drag incidence (C_L = √(C_D0 π AR e), ±1.5°), an amber tick at 85 % of the stall, a red bar at the stall; the nose symbol among them shows the margin; α in figures. STALL flashes, AOA past 92 %. |
+| Angle of attack | Drawn where it is, along the arc from the flight path vector to the nose in the craft's plane of symmetry: a green bracket on the best lift-to-drag incidence (C_L = √(C_D0 π AR e), ±1.5°), an amber tick at 85 % of the stall, a red bar at the stall; the nose symbol among them shows the margin; α in figures. STALL flashes, AOA past 92 %. Past Mach 2.4 — an entry, 40° held on purpose — no stall is drawn nor told (`STALL_MACH`). |
 | Sideslip | A ball under the flight path vector, off centre by β (8° full scale). |
 | Energy | A chevron by the flight path's wing: the speed's rate as the flight path angle it would buy, atan(dV/dt / g) — above the wings gaining speed, below losing it. |
 | Load | In g when it departs from 1 g, amber at 70 % of the craft's limit, red at 90 %. |
@@ -283,8 +283,11 @@ is seen; the switch **Aids on the cockpit's screens**, each aid also by its own 
 
 In the air flown as a plane, from the pilot's seat (setting **Jet HUD**, `ui/hud/jethud.ts`), the ladder,
 the heading tape and the bank scale take the jet's green; the F-35's helmet (HMD — it has no head-up glass)
-takes the colour and brightness set in **Settings › Game › F-35** (green, amber, cyan, white). The F-35
-leaves out a spacecraft's markers (radial, normal, the edge arrows).
+takes the colour and brightness set in **Settings › Game › F-35** (green, amber, cyan, white). An orbit's
+markers (prograde, radial, normal, the edge arrows) are a spacecraft's only — never an aircraft's, a helicopter's, a drone's —, and the vertical
+landing's scope with its stop burn (« NO STOP ») only for what comes down on its thrust: a spacecraft, the F-35B converted
+(`landsOnThrust`). The panels keep clear of each other: the launch scale left of the weapons' list, the traffic alert over the refuelling's
+panel, a lesson's panel under the avionics' box whatever its lines (`tests/hud-panels.test.ts`).
 
 | Aid | What |
 |---|---|

@@ -85,6 +85,7 @@ export default {
   "MASTER CAUTION": "ALERTE GÉNÉRALE",
   "Acknowledge (Enter)": "Acquitter (Entrée)",
   ALTITUDE: "ALTITUDE",
+  "ALTITUDE · GROUND": "ALTITUDE · SOL",
   SPEED: "VITESSE",
   PERIAPSIS: "PÉRIAPSIDE",
   "CIRCULAR (MEAN)": "CIRCULAIRE (MOYENNE)",

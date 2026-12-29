@@ -190,7 +190,7 @@ export class ChallengePanel {
     if (this.host.droneRace) this.droneRaces(root);
     // (DS10b: the drone's lessons, flown where it is without a pause, and its graded challenge)
     if (this.host.droneLesson) this.droneLessonCards(root);
-    root.append(h("h4", "chp-h", t("F-35B")));
+    root.append(h("h4", "chp-h", VESSELS.f35.name));
     const B = bests();
     for (const d of CHALLENGES) {
       const card = h("div", "chp-card");

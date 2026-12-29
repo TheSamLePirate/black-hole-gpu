@@ -331,7 +331,7 @@ import { fleet, fleetSpinStart, fleetStart } from "./fleet";
 import { recorder } from "./game/recorder";
 import { shownSpeed } from "./ui/hud/model";
 import { CockpitScreens, tabAt } from "./ui/cockpitscreens";
-import { isAircraft, isHeli, isLocalFlyer, isSpacecraft, type SpacecraftId, type VesselId, VESSEL_IDS, VESSELS } from "./vessels";
+import { isAircraft, isHeli, isLocalFlyer, isPlane, isSpacecraft, type SpacecraftId, type VesselId, VESSEL_IDS, VESSELS } from "./vessels";
 import type { HeliAction } from "./controller/heliflight";
 import { FlightHud, flightAlerts } from "./ui/flighthud";
 import { AUTO_NAMES, type Auto, type Hold } from "./pilot";
@@ -470,7 +470,7 @@ import { TrailReplay } from "./game/trail-replay";
 import { othersBetween, sceneOthers } from "./game/others-between";
 import { ReplayPlayer } from "./ui/replay";
 import { BODY_COLOURS, CameraPanel, fmtHeight, VIEW_HELP, VIEW_LABEL, VIEWS, type View } from "./ui/camerapanel";
-import { defaultAltKm, ourMouthPose, ourOrbitPose } from "./game/place";
+import { airTopKm, defaultAltKm, ourMouthPose, ourOrbitPose } from "./game/place";
 import { bodyAxes, EPOCH_DATE, SOLAR_BODIES, solarBody, solarState, M_METRES, utcOf, type MapName } from "./system/solar";
 import { reliefOnly } from "./system/hd-maps";
 import { plan } from "./system/plan-client";
@@ -4270,7 +4270,6 @@ async function main() {
       if (camera.pilot.auto !== "none") pilotAuto(camera.pilot.auto); // taking the throttle ends the autopilot
       camera.pilot.throttle = t;
     },
-    plan: (goal, r2, orbitStar) => panel.toast(camera.planTransfer(goal, r2, { orbitStar })),
     planOur: (kind, arrival, altKm, retKm) => {
       panel.toast(t("Planning… (aiming the n-body paths)"));
       void camera.planOurs(kind, arrival, altKm, retKm).then((m) => m && panel.toast(m));
@@ -4352,17 +4351,14 @@ async function main() {
       const cam = cameraFrame(settings);
       return cam.region === "hole" ? { r: cam.r, target: settings.target } : null;
     },
+    lowThrust: () => settings.engine === "crew",
     kerrPlan: (kind, r) => {
-      const m =
-        kind === "circular"
-          ? camera.planTransfer("orbit", r ?? 30)
-          : kind === "align"
-            ? camera.planAlign("orbit")
-            : kind === "target"
-              ? camera.planTransfer("star")
-              : camera.planTransfer("wormhole");
-      panel.toast(m);
-      return null;
+      camera.transfer = null;
+      const note = camera.planTransfer(kind === "circular" ? "orbit" : kind === "target" ? "star" : "wormhole", r ?? 30);
+      return { ok: !!camera.transfer, note };
+    },
+    flyTransfer: () => {
+      if (camera.pilot.auto !== "transfer") pilotAuto("transfer");
     },
     kerrInfo: () => camera.fcKerrInfo(),
     kerrOp: (kind, x) => camera.fcKerrOp(kind, x),
@@ -4379,10 +4375,6 @@ async function main() {
     site: () => camera.entrySite,
     siteTrack: (st) => camera.fcSiteTrack(st),
     setSite: (st) => (camera.entrySite = st),
-    land: () => {
-      if (camera.pilot.auto !== "entry") pilotAuto("entry");
-      return null;
-    },
     // (the hub's autopilots: engaged — never toggled off by a second engage —, the same code)
     engage: (a, now) => {
       // (circularize NOW: the trim where the ship is, not the burn at the next apsis)
@@ -14502,6 +14494,7 @@ async function main() {
                 final: rv ? { rwy: rv.rwy, des: rv.des, wind: rv.wind ? { from: rv.wind.from, u10: rv.wind.u10 } : null } : null,
                 plasma: A?.inAir ? Math.min(Math.max((Math.log10(Math.max(A.heat, 1)) - 4.6) / 1.7, 0), 1) : 0,
                 stopped: !!camera.ourLanded && !camera.rolling,
+                onEngines: !isPlane(fleet.active) || (!!info.surface && !airTopKm(info.surface.body)),
                 docked: !!info.links.length,
                 grade: lastGrade,
                 failed: !!camera.airFlight.failure,
