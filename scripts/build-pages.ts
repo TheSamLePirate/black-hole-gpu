@@ -73,7 +73,8 @@ await $`cp docs/apprendre-avions.html docs/apprendre-vaisseaux.html _site/docs/ 
 // (the craft's guides — docs/guides/, made by scripts/build-guides.ts —: their pages, style, script, fonts and pictures, not their sources)
 await $`bun scripts/build-guides.ts --check`;
 await $`mkdir -p _site/docs/guides && cp -R docs/guides/fonts docs/guides/img _site/docs/guides/ && cp docs/guides/guide.css docs/guides/guide.js _site/docs/guides/`;
-for (const f of new Bun.Glob("*.html").scanSync({ cwd: "docs/guides", onlyFiles: true })) await $`cp ${`docs/guides/${f}`} _site/docs/guides/`;
+for (const f of new Bun.Glob("*.html").scanSync({ cwd: "docs/guides", onlyFiles: true }))
+  await $`cp ${`docs/guides/${f}`} _site/docs/guides/`;
 // (the game's presentation — docs/kerr.html — and its pictures, the game's own: scripts/showcase-shots.ts)
 await $`cp docs/kerr.html _site/docs/ && cp -R docs/img/showcase _site/docs/img/`;
 // (and the progress sheets' captures they show — docs/progress/…, named by their path relative to docs/: each one
