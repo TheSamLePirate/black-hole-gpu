@@ -33,14 +33,26 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : sur une tablette (1180 × 820), « 8.5M » coupé par la manette des gaz et « 00:01 » sous le manche.
 - **Preuve** : captures du mini ; l'e2e `guides-fixes` vérifie maintenant qu'aucun chiffre ne touche une commande, en trois tailles d'écran.
 
-### A320 : « GROUND PROXIMITY · SINK RATE » à 3 000 m, juste après un placement en vol (relevé le 29 décembre 2026, e2e `guides-fixes`, kerr-mini)
+### ~~« Le secours » gagné en une seconde : l'amarrage du Lander comptait pour le nôtre (relevé le 29 décembre 2026, session Crew, en volant la mission)~~ — réglé le 29 décembre 2026 (`569c27ae5`) ; `tests/spacemissions.test.ts`
 
-- **Où** : `__bh.game.flyAt` depuis la piste ; l'alarme au bandeau du haut.
-- **Vu** : passé de la piste du Bourget à 3 000 m, en palier, pilote automatique engagé, l'alarme est affichée quelques secondes plus tard.
-- **Supposé** : un taux de descente calculé à travers le saut de position. Jamais vu dans un vol continu. **Piste** : oublier l'état du GPWS au placement.
-- **Preuve** : capture du mini (job `20261229-061434-guides-fixes`, `6-a320-barre.png`).
+- **Où** : `src/controller/spacecourse.ts` (`fixOf`, objectif « amarré »), lu par les missions, les défis, les leçons et les rôles coopératifs.
+- **Vu** : l'Endurance en vrille part avec le Lander sur son port arrière ; n'importe quel amarrage de la flotte validait l'objectif.
+- **Preuve** : l'essai échoue sans le correctif. La mission se vole ensuite en entier : amarrée en 2 min, 20/20 avec chaque moteur.
 
-### Téléphone tenu droit : les crédits des données recouvrent le manche tactile (relevé le 29 décembre 2026, e2e `guides-fixes`, kerr-mini)
+### ~~Chapitre 3, le trou de ver : rien ne dit comment le traverser (relevé le 29 décembre 2026, session Crew, en volant la campagne)~~ — réglé le 29 décembre 2026 (`569c27ae5`) : l'énoncé le dit ; `tests/spacemissions.test.ts`
+
+- **Vu** : le vaisseau part à 29,5 millions de km de la sphère. L'autopilote d'approche annonce « Arrivé » et s'arrête à 22 millions de km ; au moteur
+  Équipage et au temps réel, la traversée demande une journée.
+- **Preuve** : nez sur la cible, plein gaz, temps accéléré : traversé, 20/20 avec chaque moteur.
+
+### ~~A320 : « SINK RATE » sonnait toutes les deux secondes sous 3 000 m, même en palier ou en montée (relevé le 29 décembre 2026, e2e `guides-fixes`, kerr-mini)~~ — réglé le 29 décembre 2026 (`2641dda65`) ; `tests/a320-callouts.test.ts`
+
+- **Où** : `src/a320/sound/callouts.ts`, alertes sol complètes. Relevé d'abord comme un effet du placement à 3 000 m : c'était à tout moment.
+- **Vu** : le jeu dit si l'annonce est permise (`gpwsOf().sinkRate`), l'A320 le lisait comme « il descend trop vite ».
+- **Correctif** : l'enveloppe du mode 1 de l'EGPWS, celle du MK VIII de FlightGear, d'où viennent ces sons.
+- **Preuve** : silence en palier, en montée et en finale normale ; annonce à 4 000 ft/min à 1 500 ft et à 1 500 ft/min à 200 ft.
+
+### ~~Téléphone tenu droit : les crédits des données recouvrent le manche tactile (relevé le 29 décembre 2026, e2e `guides-fixes`, kerr-mini)~~ — réglé le 29 décembre 2026 (`2641dda65`) : repliés sous « © » entre le manche et les touches de roulis ; vérifié par `guides-fixes`
 
 - **Où** : `.hud-rail-br` de `src/style.css`, sous `body.touch-flight`, écran de 390 × 844.
 - **Vu** : les mentions « ESA, OpenStreetMap, IGN… » passent sur six lignes et couvrent le bas du manche ; ses liens peuvent prendre le doigt.
