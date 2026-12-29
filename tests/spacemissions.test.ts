@@ -158,3 +158,69 @@ test("a chapter flown whole opens the next; a failure injected at its time; a Δ
     resetFlights();
   }
 }, 120_000);
+
+test("the slingshot: flown with either engine, cold — inside 8 M, thrown out past 40 M; at rest there, the crew's engine falls in", async () => {
+  // (before 29 Dec 2026 the Endurance began at rest 40 M from the hole and its scene set the crew's 2 g engine: whatever was done it fell
+  // in, chapter 7 shut for ever. It begins on its fall now)
+  const { cameraFrame } = await import("../src/camera");
+  const { CameraController } = await import("../src/controls");
+  const { fleet } = await import("../src/fleet");
+  const { rangerStatus } = await import("../src/game/status");
+  const { GameTools } = await import("../src/game/tools");
+  const { defaultSettings, presets } = await import("../src/settings");
+  const { setSceneTime } = await import("../src/wormhole");
+  const { M_SECONDS } = await import("../src/units");
+  const { resetFlights } = await import("./helpers/flight");
+  const M = SPACE_MISSIONS.find((x) => x.id === "c6-slingshot")!;
+  const run = (engine: "crew" | "cinema", atRest: boolean) => {
+    const P = presets[M.start.preset!]!;
+    fleet.active = "endurance";
+    const s = { ...defaultSettings(), ...P, engine, vessel: "endurance" as const, ship: true, animate: true, timeSpeed: 6 };
+    const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
+    c.time = P.time ?? 0;
+    setSceneTime(c.time);
+    c.setPilot(true);
+    c.newFlight();
+    c.sync();
+    const no = () => {};
+    const T = new GameTools({
+      settings: s,
+      camera: c,
+      time: () => c.nowTime(),
+      changed: no,
+      refresh: no,
+      toast: no,
+    } as unknown as import("../src/game/tools").GameContext);
+    if (atRest) T.near("gargantua", { rM: 40 });
+    else T.flyby(M.start.flyby!.rM, M.start.flyby!.peM);
+    let report: { score: number } | null = null;
+    c.onFlightReport = (r) => void (report = r);
+    c.spaceMissionBegin(M);
+    let least = 99;
+    for (let i = 0; i < 9000 && !report; i++) {
+      const t = c.time;
+      c.flyShip(1 / 30, null as never);
+      if (Number.isFinite(c.shipTime)) c.time = c.shipTime;
+      setSceneTime(c.time);
+      const r = cameraFrame(s).r;
+      least = Math.min(least, r);
+      if (r < 1.5) break;
+      c.spaceMissionFrame((c.time - t) * M_SECONDS, rangerStatus(s, c, c.flightInfo(), c.time));
+    }
+    return { least, score: (report as { score: number } | null)?.score ?? null };
+  };
+  try {
+    for (const engine of ["crew", "cinema"] as const) {
+      const r = run(engine, false);
+      expect([engine, r.score]).toEqual([engine, 20]);
+      expect(r.least).toBeGreaterThan(7.6);
+      expect(r.least).toBeLessThan(8);
+    }
+    // the witness: the start as it was
+    const was = run("crew", true);
+    expect(was.score).toBeNull();
+    expect(was.least).toBeLessThan(1.5);
+  } finally {
+    resetFlights();
+  }
+}, 120_000);

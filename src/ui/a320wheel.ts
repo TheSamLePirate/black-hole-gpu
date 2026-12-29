@@ -5,6 +5,7 @@
 // the A320's levers do (the gear, the flap lever, the speed brake, the autobrake, the reversers, the parking brake): the FCU's windows,
 // the FMA and the deck show it as if pressed there. Pure: the state and the actions in, the items out (ui/wheel.ts draws them).
 
+import type { WheelCall } from "../a320/deckgame";
 import type { WheelItem } from "./wheel";
 
 /** What the wheel reads of the A320 now. */
@@ -51,7 +52,7 @@ export interface A320WheelState {
 /** What its items do (main.ts's). */
 export interface A320WheelActions {
   /** a FlightGear call of the deck's, as its control makes it (deckgame.ts deckCall) */
-  nasal(fn: string, ...args: (number | string)[]): void;
+  nasal(fn: WheelCall, ...args: (number | string)[]): void;
   /** the FCU's EXPED button (no call of FlightGear's the deck routes: the FMGC's own) */
   exped(): void;
   gear(): void;

@@ -117,6 +117,7 @@ import { Fmgc } from "./a320/fmgc/fmgc";
 import { Mcdu } from "./a320/mcdu/mcdu";
 import type { McduHost } from "./a320/mcdu/types";
 import { DeckPicker } from "./a320/deckpick";
+import { fcuAct } from "./controller/fcu-acts";
 import { type DeckGame, deckCall, deckChanged, deckTip, deckWired } from "./a320/deckgame";
 import { lostOf } from "./shuttle/aborts";
 import { giveCrt } from "./shuttle/computers";
@@ -6971,7 +6972,8 @@ async function main() {
             a320: {
               ap: !!F?.ap,
               athr: !!F?.athr,
-              fd: !!(F?.fd1 || F?.fd2),
+              fd1: !!F?.fd1,
+              fd2: !!F?.fd2,
               loc: !!(F && (F.locArm || F.lat === "LOC*" || F.lat === "LOC")),
               appr: !!(F && (F.apprArm || F.vert === "G/S*" || F.vert === "G/S")),
               exped: !!F?.exped,
@@ -6979,9 +6981,11 @@ async function main() {
               lat: F?.lat ?? "HDG",
               spd: F?.spd ?? 250,
               spdManaged: !!F?.spdManaged,
+              mach: F?.machMode ? F.mach : null,
               hdg: F?.hdg ?? 0,
               alt: F?.alt ?? 5000,
               vs: F?.vs ?? 0,
+              fpa: F?.trkFpa ? F.fpa : null,
               flapLever: Math.round((camera.airFlight.cfg.flaps ?? 0) * 4),
               gearDown: camera.gearDown,
               speedBrake: camera.airBrake,
@@ -7047,8 +7051,11 @@ async function main() {
         panel.setValue("visualAssist", false);
         visualAssistDeck.close();
       },
-      a320Nasal: (fn, ...args) => void deckCall(deckGame, deckPoser.props, { fn, args }),
-      a320Exped: () => camera.a320Fmgc?.expedToggle(),
+      // (what the FCU refuses — an AP on the ground, a NAV without a plan —: said)
+      a320Fcu: (ask) => {
+        const r = fcuAct(camera, ask);
+        if (typeof r !== "string") panel.toast(t(r.note));
+      },
       a320EasyTakeoff: () => panel.toast(camera.a320EasyTakeoff()),
       a320Nav: () => {
         const s = camera.navToggle();
@@ -7078,7 +7085,7 @@ async function main() {
       },
       f35Toggle: (mode) => {
         const say = (s: string | null) => s && panel.toast(s);
-        if (mode === "hdg" || mode === "alt") say(camera.jetToggle("ap"));
+        if (mode === "ap") say(camera.jetToggle("ap"));
         else if (mode === "spd") say(camera.jetToggle("athr"));
         else if (mode === "ab") say(camera.jetToggle("ab"));
         else if (mode === "nav") say(camera.navToggle());
@@ -7376,7 +7383,7 @@ async function main() {
         sub: [
           { label: { fr: "Jet", en: "Jet" }, key: "J", on: settings.jet, run: () => toggle("jet") },
           { label: { fr: "Surface liquide", en: "Liquid surface" }, key: "L", on: settings.cinematic, run: () => actions["btn-cinema"]!() },
-          { label: { fr: "Guide d'ombre", en: "Shadow guide" }, key: "G", on: settings.shadowGuide, run: () => toggle("shadowGuide") },
+          { label: { fr: "Guide d'ombre", en: "Shadow guide" }, key: "⇧J", on: settings.shadowGuide, run: () => toggle("shadowGuide") },
           { label: { fr: "Son", en: "Sound" }, on: settings.sound, run: () => toggleSound() },
           { label: { fr: "Plein écran", en: "Fullscreen" }, key: "F", on: !!document.fullscreenElement, run: () => void fullscreen() },
         ],
@@ -8548,6 +8555,7 @@ async function main() {
     if (S.glide) tools.glideTo(S.glide.site, S.glide.distKm, S.glide.altKm, S.glide.speed);
     if (S.hover) tools.hoverOver(S.hover.body, S.hover.lat, S.hover.lon, S.hover.altKm);
     if (S.near) tools.near(S.near.body, { altKm: S.near.altKm, rM: S.near.rM });
+    if (S.flyby) tools.flyby(S.flyby.rM, S.flyby.peM);
     if (S.wormhole) tools.wormhole(S.wormhole);
     if (S.target) tools.target(S.target);
     await wait(1200);

@@ -23,7 +23,7 @@ import {
 import { type BenchProgress, benchEnvs, type KerrBench } from "../bench/runner";
 import { envPlace } from "../quality/env-places";
 import { store } from "../util/storage";
-import { onEscape } from "./keys";
+import { onEscape, STAYS } from "./keys";
 
 const T = {
   title: { fr: "Kerr Bench", en: "Kerr Bench" },
@@ -251,8 +251,11 @@ export class BenchScreen {
     document.body.append(this.root);
     document.body.classList.add("benching");
     this.unEscape = onEscape(() => {
-      if (this.bench.running) this.bench.cancel();
-      else this.close();
+      if (this.bench.running) {
+        this.bench.cancel();
+        return STAYS;
+      }
+      this.close();
     }, this.root);
     this.intro();
   }

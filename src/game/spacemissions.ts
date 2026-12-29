@@ -228,8 +228,10 @@ export const SPACE_MISSIONS: SpaceMission[] = [
     id: "c6-slingshot",
     chapter: 6,
     title: "6 · The slingshot",
-    brief: "Too little fuel to reach Edmunds: fall close to Gargantua and let it throw us out.",
-    start: { vessel: "endurance", preset: "Gargantua: the Ranger by the Endurance", near: { body: "gargantua", rM: 40 } },
+    brief:
+      "Too little fuel to reach Edmunds: fall close to Gargantua and let it throw us out. The Endurance is on its way in: speed the time up, leave the engines cold — or push it, at the closest, to leave faster.",
+    // (already on its fall, whatever its engine: at rest there, the crew's 2 g left it no way but into the hole — 29 Dec 2026)
+    start: { vessel: "endurance", preset: "Gargantua: the Ranger by the Endurance", flyby: { rM: 40, peM: 7.75 } },
     objectives: [
       { text: "Dive toward Gargantua (inside 8 M)", done: { kerrBelow: 8 } },
       { text: "Thrown out (past 40 M)", done: { kerrAbove: 40 } },

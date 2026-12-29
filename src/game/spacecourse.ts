@@ -166,6 +166,8 @@ export interface SpaceStart {
   /** beside a body at rest (ours or Gargantua's: its height [km], or its radius from the hole [M]); before the
    *  wormhole's mouth (the missions' — X11) */
   near?: { body: string; altKm?: number; rM?: number };
+  /** falling past Gargantua: from this radius, its closest pass [M] */
+  flyby?: { rM: number; peM: number };
   wormhole?: "ours" | "gargantua";
   target?: string;
   /** a flight saved (a mission made where one flew — X11's editor): loaded first */

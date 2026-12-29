@@ -87,6 +87,13 @@ const CALLS = new Set([
   "core.toggleSTD",
   "core.toggleSTDIESI",
 ]);
+/** the calls the wheel sends by their name (ui/a320wheel.ts): typed, a name the deck does not answer does not compile */
+export type WheelCall =
+  | `fcu.FCUController.${"SPD" | "HDG" | "ALT" | "VS"}${"Push" | "Pull" | "Adjust"}`
+  | `fcu.FCUController.${"AP1" | "AP2" | "ATHR" | "ATDisc" | "FD1" | "FD2" | "IASMach" | "LOCButton" | "APPRButton" | "TRKFPA"}`
+  | "fcu.setCptND"
+  | "fcu.setNDRange"
+  | "core.toggleSTD";
 /** the FCU's (FlightGear's FCU.nas): its knobs pushed, pulled, turned; its buttons */
 const FCU =
   /^fcu\.FCUController\.(SPD|HDG|ALT|VS)(Push|Pull|Adjust)$|^fcu\.FCUController\.(AP1|AP2|ATHR|ATDisc|FD1|FD2|IASMach|LOCButton|APPRButton|TRKFPA)$/;

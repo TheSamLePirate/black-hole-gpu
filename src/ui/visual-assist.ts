@@ -10,7 +10,8 @@ import "./visual-assist.css";
 import { t, tr } from "../i18n";
 import { el, h } from "./kit";
 import { onEscape } from "./keys";
-import { describeCraftStatus, type VisualAssistSnapshot } from "./visual-assist-pure";
+import type { FcuAsk } from "../controller/fcu-acts";
+import { A320_FCU, type A320FcuKey, describeCraftStatus, type VisualAssistSnapshot } from "./visual-assist-pure";
 import type { WindowManager } from "./wm/window-manager";
 
 export interface VisualAssistActions {
@@ -18,8 +19,7 @@ export interface VisualAssistActions {
   releaseAll(): void;
   close(): void;
   // A320
-  a320Nasal(fn: string, ...args: (number | string)[]): void;
-  a320Exped(): void;
+  a320Fcu(ask: FcuAsk): void;
   a320EasyTakeoff(): void;
   a320Nav(): void;
   a320Gear(): void;
@@ -29,7 +29,7 @@ export interface VisualAssistActions {
   a320Park(): void;
   a320Reverse(): void;
   // F-35
-  f35Toggle(mode: "hdg" | "alt" | "spd" | "nav" | "ab" | "stovl" | "gear" | "flaps" | "airBrake" | "ils" | "recover" | "autoTakeoff"): void;
+  f35Toggle(mode: "ap" | "spd" | "nav" | "ab" | "stovl" | "gear" | "flaps" | "airBrake" | "ils" | "recover" | "autoTakeoff"): void;
   // Spacecraft
   spaceToggle(
     mode:
@@ -172,6 +172,9 @@ export class VisualAssistDeck {
 
     if (snap.kind === "a320" && snap.a320) {
       const a = snap.a320;
+      const fcuKey = (k: A320FcuKey) => () => {
+        for (const ask of A320_FCU[k](a)) this.act.a320Fcu(ask);
+      };
       const apRow = h(
         "div",
         { class: "va-row" },
@@ -180,27 +183,27 @@ export class VisualAssistDeck {
           "AP1",
           a.ap,
           t("Autopilot 1: flies route, heading & altitude (available >100 ft AGL)"),
-          () => this.act.a320Nasal("fcu.FCUController.AP1"),
+          fcuKey("ap1"),
           "va-a320-ap1",
         ),
         btn(
           "A/THR",
           a.athr,
           t("Autothrust: automatically regulates engine thrust to hold target speed"),
-          () => this.act.a320Nasal("fcu.FCUController.ATHR"),
+          fcuKey("athr"),
           "va-a320-athr",
         ),
         btn(
           "FD",
-          a.fd,
+          a.fd1 || a.fd2,
           t("Flight Director: green guidance bars on the PFD"),
-          () => this.act.a320Nasal("fcu.FCUController.FD", 0),
+          fcuKey("fd"),
           "va-a320-fd",
         ),
         btn("NAV", a.lat === "NAV", t("Managed lateral navigation along your flight plan"), () => this.act.a320Nav(), "va-a320-nav"),
-        btn("LOC", a.loc, t("Localizer: captures the runway centerline"), () => this.act.a320Nasal("fcu.FCUController.LOC")),
-        btn("APPR", a.appr, t("Approach: captures ILS localizer + glide slope"), () => this.act.a320Nasal("fcu.FCUController.APPR")),
-        btn("EXPED", a.exped, t("Expedite climb or descent to target altitude"), () => this.act.a320Exped()),
+        btn("LOC", a.loc, t("Localizer: captures the runway centerline"), fcuKey("loc")),
+        btn("APPR", a.appr, t("Approach: captures ILS localizer + glide slope"), fcuKey("appr")),
+        btn("EXPED", a.exped, t("Expedite climb or descent to target altitude"), fcuKey("exped")),
         ...(snap.onGround || a.easyTakeoff
           ? [
               btn(
@@ -245,13 +248,13 @@ export class VisualAssistDeck {
         { class: "va-fcu" },
         knob(
           "SPD",
-          `${Math.round(a.spd)} kt${a.spdManaged ? " ●" : ""}`,
-          "−10",
-          "+10",
-          () => this.act.a320Nasal("fcu.FCUController.SPDAdjust", -10),
-          () => this.act.a320Nasal("fcu.FCUController.SPDAdjust", 10),
-          () => this.act.a320Nasal("fcu.FCUController.SPDPush"),
-          () => this.act.a320Nasal("fcu.FCUController.SPDPull"),
+          `${a.mach === null ? `${Math.round(a.spd)} kt` : `M ${a.mach.toFixed(2)}`}${a.spdManaged ? " ●" : ""}`,
+          a.mach === null ? "−10" : "−0.01",
+          a.mach === null ? "+10" : "+0.01",
+          fcuKey("spdDown"),
+          fcuKey("spdUp"),
+          fcuKey("spdPush"),
+          fcuKey("spdPull"),
           t("Push (Managed): FMGC chooses optimal speed"),
           t("Pull (Selected): holds your chosen speed"),
         ),
@@ -260,10 +263,10 @@ export class VisualAssistDeck {
           `${String(Math.round(a.hdg)).padStart(3, "0")}°${a.lat === "NAV" ? " ●" : ""}`,
           "−10°",
           "+10°",
-          () => this.act.a320Nasal("fcu.FCUController.HDGAdjust", -10),
-          () => this.act.a320Nasal("fcu.FCUController.HDGAdjust", 10),
-          () => this.act.a320Nasal("fcu.FCUController.HDGPush"),
-          () => this.act.a320Nasal("fcu.FCUController.HDGPull"),
+          fcuKey("hdgDown"),
+          fcuKey("hdgUp"),
+          fcuKey("hdgPush"),
+          fcuKey("hdgPull"),
           t("Push (Managed NAV): follows flight plan route"),
           t("Pull (Selected HDG): turns to your selected heading"),
         ),
@@ -272,22 +275,22 @@ export class VisualAssistDeck {
           `${Math.round(a.alt)} ft`,
           "−1000",
           "+1000",
-          () => this.act.a320Nasal("fcu.FCUController.ALTAdjust", -1),
-          () => this.act.a320Nasal("fcu.FCUController.ALTAdjust", 1),
-          () => this.act.a320Nasal("fcu.FCUController.ALTPush"),
-          () => this.act.a320Nasal("fcu.FCUController.ALTPull"),
+          fcuKey("altDown"),
+          fcuKey("altUp"),
+          fcuKey("altPush"),
+          fcuKey("altPull"),
           t("Push (Managed CLB/DES): respects route altitude constraints"),
           t("Pull (Open OP CLB/OP DES): climbs/descends directly to target altitude"),
         ),
         knob(
           "V/S",
-          `${a.vs >= 0 ? "+" : ""}${Math.round(a.vs)}`,
-          "−500",
-          "+500",
-          () => this.act.a320Nasal("fcu.FCUController.VSAdjust", -5),
-          () => this.act.a320Nasal("fcu.FCUController.VSAdjust", 5),
-          () => this.act.a320Nasal("fcu.FCUController.VSPush"),
-          () => this.act.a320Nasal("fcu.FCUController.VSPull"),
+          a.fpa === null ? `${a.vs >= 0 ? "+" : ""}${Math.round(a.vs)}` : `${a.fpa >= 0 ? "+" : ""}${a.fpa.toFixed(1)}°`,
+          a.fpa === null ? "−500" : "−0.5°",
+          a.fpa === null ? "+500" : "+0.5°",
+          fcuKey("vsDown"),
+          fcuKey("vsUp"),
+          fcuKey("vsPush"),
+          fcuKey("vsPull"),
           t("Push (Level Off): immediately levels off at 0 fpm"),
           t("Pull (Selected V/S): holds your chosen climb/descent rate"),
         ),
@@ -327,8 +330,8 @@ export class VisualAssistDeck {
           "div",
           { class: "va-row" },
           el("span", "va-group-label", t("Autopilot")),
-          btn("HDG", f.hdg !== null, t("Hold current heading"), () => this.act.f35Toggle("hdg"), "va-f35-hdg"),
-          btn("ALT", f.alt !== null, t("Hold current altitude"), () => this.act.f35Toggle("alt"), "va-f35-alt"),
+          // (one autopilot, both holds: two buttons did the same thing — 29 Dec 2026)
+          btn("AP", f.hdg !== null || f.alt !== null, t("Hold the heading and the altitude of now"), () => this.act.f35Toggle("ap"), "va-f35-ap"),
           btn("SPD", f.spd !== null, t("Hold current airspeed (A/THR)"), () => this.act.f35Toggle("spd"), "va-f35-spd"),
           btn("NAV", f.nav, t("Follow flight plan route"), () => this.act.f35Toggle("nav")),
           btn("ILS", f.ils, t("Auto ILS approach"), () => this.act.f35Toggle("ils")),
@@ -361,12 +364,12 @@ export class VisualAssistDeck {
           { class: "va-row" },
           el("span", "va-group-label", t("Guidance")),
           btn("SAS (T)", sp.sas, t("Stability Augmentation System: damps rotation (T)"), () => this.act.spaceToggle("sas"), "va-sp-sas"),
-          btn(t("Assist (F4)"), sp.assist, t("Flight assistance (F4)"), () => this.act.spaceToggle("assist")),
+          btn(t("Assist (⇧F4)"), sp.assist, t("Flight assistance (⇧F4)"), () => this.act.spaceToggle("assist")),
           btn("Prograde (1)", sp.hold === "prograde", t("Orient nose along velocity vector (1)"), () => this.act.spaceToggle("prograde")),
           btn("Retrograde (2)", sp.hold === "retrograde", t("Orient nose opposite velocity vector (2)"), () =>
             this.act.spaceToggle("retrograde"),
           ),
-          btn("Target (3)", sp.hold === "target", t("Point nose at selected target (3)"), () => this.act.spaceToggle("target")),
+          btn("Target (7)", sp.hold === "target", t("Point nose at selected target (7)"), () => this.act.spaceToggle("target")),
         ),
         h(
           "div",
@@ -377,7 +380,7 @@ export class VisualAssistDeck {
             this.act.spaceToggle("orbit"),
           ),
           btn("Approach (0)", sp.auto === "approach", t("Automated orbital approach (0)"), () => this.act.spaceToggle("approach")),
-          btn("Land (L)", sp.auto === "land", t("Automated landing (L)"), () => this.act.spaceToggle("land")),
+          btn("Land (F7)", sp.auto === "land", t("Automated landing (F7)"), () => this.act.spaceToggle("land")),
           btn("Entry (⇧G)", sp.auto === "entry", t("Atmospheric re-entry guidance (⇧G)"), () => this.act.spaceToggle("entry")),
           btn(
             `RCS ${sp.rcsMode === "translate" ? "TRANS" : "ROT"} (⇧9)`,

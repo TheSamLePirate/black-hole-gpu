@@ -52,6 +52,7 @@ import {
   ourNearPose,
   ourOrbitPose,
   theirMouthPose,
+  theirFlybyPose,
   theirNearPose,
   theirGroundAt,
   theirOrbitPose,
@@ -158,7 +159,7 @@ export class GameTools {
       "pad('place'|'start'|'hold'|'recycle'|'rss-close'|…, {pad, from})   the Space Shuttle on its launch pad (39A, 39B), its count, its towers, its climb to orbit",
       "walk(body, lat, lon)          on foot: the ship landed there, the astronaut out beside it (third person)",
       "near(body, {altKm, rM})       beside a body at rest (the hover autopilot holds it there)",
-      "hoverOver(body, lat, lon, altKm)   over a place of a ground, at rest over it, hovering (G lands it); a giant's: over its 1 bar level",
+      "hoverOver(body, lat, lon, altKm)   over a place of a ground, at rest over it, hovering (F7 lands it); a giant's: over its 1 bar level",
       "wormhole('ours'|'gargantua', dM)   before a mouth of the wormhole, at rest",
       "placeAt({frame, X, vel, fwd, up})   put it at a state (home frame / the hole's map)",
       "target(id) · targets()        select the target",
@@ -645,7 +646,7 @@ export class GameTools {
   /**
    * Over a place of one of our solid bodies (latitude, east longitude [°]), `altKm` above its ground, at
    * rest over it — carried by its turning —, the hover autopilot holding it there: the practice of a
-   * powered landing's last minutes (G lands it), as glideTo is of an entry's.
+   * powered landing's last minutes (F7 lands it), as glideTo is of an entry's.
    */
   hoverOver(body: string, lat: number, lon: number, altKm = 1.5) {
     if (universeOf(body) !== "ours") throw new Error("hoverOver: our worlds");
@@ -790,6 +791,16 @@ export class GameTools {
     const note = this.placeAt(u === "ours" ? ourNearPose(body, t, o.altKm) : theirNearPose(body, t, s.spin, s.massSolar, o.altKm, o.rM));
     this.target(body === "gargantua" ? "hole" : body);
     this.hover();
+    return note;
+  }
+
+  /** Falling past Gargantua from `rM`, `peM` [M] at the closest, thrown out again: the hole targeted, no autopilot — the engines cold,
+   *  it goes round and out by itself. */
+  flyby(rM = 40, peM = 7.75) {
+    const note = this.placeAt(theirFlybyPose(rM, peM, this.ctx.settings.spin));
+    this.target("hole");
+    this.ctx.camera.pilot.auto = "none";
+    this.ctx.camera.pilot.throttle = 0;
     return note;
   }
 

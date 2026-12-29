@@ -670,6 +670,40 @@ export function theirMouthPose(s: Parameters<typeof mouth>[0], t: number, d?: nu
 }
 
 /**
+ * Falling past Gargantua, thrown out again: at `rM` [M] from its centre on its equator, on the way in along the prograde geodesic whose
+ * closest pass is `peM` [M], barely unbound (E = 1.001: it goes out past where it came from by itself, the engines cold — a crew's
+ * engine has a thousandth of the speed a craft at rest there would need to miss the hole). Nose on its motion.
+ */
+export function theirFlybyPose(rM: number, peM: number, spin: number): Pose {
+  const E = 1.001;
+  // (the equator's metric: the static observers dragged round at ω, their clock's rate α, the circle's radius ϖ)
+  const at = (r: number) => {
+    const D = r * r - 2 * r + spin * spin;
+    const A = (r * r + spin * spin) ** 2 - spin * spin * D;
+    return { w: (2 * spin * r) / A, a: Math.sqrt((r * r * D) / A), c: Math.sqrt(A) / r };
+  };
+  // (turned round at the closest: all its speed along the circle, (E − ωL)² = α² (1 + L²/ϖ²), the prograde root)
+  const p = at(peM);
+  const q2 = p.w ** 2 - (p.a / p.c) ** 2,
+    q1 = -2 * E * p.w,
+    q0 = E * E - p.a ** 2;
+  const L = (-q1 - Math.sqrt(q1 * q1 - 4 * q2 * q0)) / (2 * q2);
+  const o = at(rM);
+  const gamma = (E - o.w * L) / o.a;
+  const vp = L / o.c / gamma;
+  const vr = -Math.sqrt(Math.max(1 - 1 / gamma ** 2 - vp * vp, 0));
+  const vel: Vec3 = [vr, vp, 0];
+  return {
+    frame: "hole",
+    X: [rM, 0, 0],
+    vel,
+    fwd: unit(vel),
+    up: [0, 0, 1],
+    note: `Gargantua: falling past it from ${rM} M, ${peM} M at the closest`,
+  };
+}
+
+/**
  * Beside one of Gargantua's worlds, at rest in its frame (turning with it, tidally locked): `altKm`
  * above it (by default two of its radii), between it and Gargantua and round along its orbit, nose on
  * it. Gargantua itself: a static observer `rM` [M] from its centre on its equator (the hover autopilot

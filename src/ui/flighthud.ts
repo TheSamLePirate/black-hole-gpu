@@ -536,7 +536,7 @@ export class FlightHud {
   toggleMapView() {
     this.mapView = !this.mapView;
     this.unEscapeMap?.();
-    this.unEscapeMap = this.mapView ? onEscape(() => this.mapView && this.toggleMapView()) : undefined;
+    this.unEscapeMap = this.mapView ? onEscape(() => void (this.mapView && this.toggleMapView())) : undefined;
     this.root.classList.toggle("mapview", this.mapView);
     this.hud.classList.toggle("mapview", this.mapView);
     document.body.classList.toggle("map-open", this.mapView);

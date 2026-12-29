@@ -9,7 +9,7 @@ import "./livecapture.css";
 import { t, tf } from "../i18n";
 import { VIDEO_EXT, VideoWriter } from "../video";
 import { button, el, h } from "./kit";
-import { onEscape } from "./keys";
+import { onEscape, STAYS } from "./keys";
 
 export interface LiveHost {
   /** the scene at a time [ms UTC], settled (`first`: the first exposure — the place's ground loaded) */
@@ -106,6 +106,7 @@ export class LiveCapture {
     this.unEscape = onEscape(() => {
       if (this.running) {
         this.stop = true;
+        return STAYS;
       } else {
         this.root?.remove();
         this.root = null;

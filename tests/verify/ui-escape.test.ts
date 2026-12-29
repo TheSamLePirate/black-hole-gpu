@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { escapeKey, escapeStack, onEscape, onEscapePriority, type EscapeOutcome } from "../../src/ui/keys";
+import { escapeKey, escapeStack, onEscape, onEscapePriority, STAYS, type EscapeOutcome } from "../../src/ui/keys";
 import { wm } from "../../src/ui/wm/window-manager";
 import { ESCAPE_MACHINE, type EscapeEvent, type EscapeState } from "../../src/verify/machines/escape";
 import { coverageOf, edgeKey } from "../../src/verify/coverage";
@@ -56,8 +56,13 @@ interface World {
   tool: (() => void) | null;
   seq: number;
   last: EscapeOutcome | null;
+  /** something under way inside the modal that its own Escape stops, the modal still open (pads-screen.ts: a button awaited, a
+   *  calibration; bench.ts and livecapture.ts: their run) */
+  inner?: boolean;
   /** the witness: windows registered without their element, as before V5 */
   bare?: boolean;
+  /** the witness: the modal stays open without saying so, as before 29 Dec 2026 */
+  mute?: boolean;
 }
 
 const winOpen = (w: World, id: Win) => !w.win[id].el.hidden;
@@ -83,13 +88,18 @@ function openModal(w: World) {
   const m: NonNullable<World["modal"]> = { el, seq: ++w.seq };
   // (kit/index.ts modal(): attached without z — the overlay's layer —, on the stack without element)
   m.detach = wm.attach({ id: "vfy:modal", el: el as never, manageZ: false, noDrag: true, noResize: true, lazyPosition: true });
-  m.un = onEscape(() => closeModal(w));
+  m.un = onEscape(() => {
+    if (!w.inner) return closeModal(w);
+    w.inner = false;
+    if (!w.mute) return STAYS;
+  });
   w.modal = m;
 }
 function closeModal(w: World) {
   const m = w.modal;
   if (!m) return;
   w.modal = null;
+  w.inner = false;
   m.detach?.();
   m.un?.();
   // (its inner tool ends with it — missioneditor.ts)
@@ -180,6 +190,8 @@ const ACTIONS: ExploreAction<World>[] = [
   { id: "open:modal", run: openModal },
   { id: "close:modal", run: closeModal },
   { id: "tool", run: startTool },
+  // (begun inside the modal already open: for the machine as a click in it — the surfaces as they were)
+  { id: "front:inner", run: (w: World) => void (w.inner = !!w.modal && !w.tool) },
   {
     id: "esc",
     run: (w: World) => {
@@ -239,11 +251,11 @@ function check(w: World, action: string, b?: unknown): { id: string; why: string
   return v;
 }
 
-const spec = (depth: number, bare = false) => ({
-  setup: () => Object.assign(setup(), { bare }),
+const spec = (depth: number, bare = false, mute = false) => ({
+  setup: () => Object.assign(setup(), { bare, mute }),
   teardown,
   actions: ACTIONS,
-  key: (w: World) => JSON.stringify({ s: stackNames(w), f: front(w), t: !!w.tool, p: !!w.pause }),
+  key: (w: World) => JSON.stringify({ s: stackNames(w), f: front(w), t: !!w.tool, i: !!w.inner, p: !!w.pause }),
   before: (w: World): Before => ({ front: front(w), open: openSet(w), state: stateOf(w), tool: !!w.tool }),
   check,
   settle: () => {},
@@ -278,6 +290,11 @@ describe("the Escape key, explored on the real keys.ts and WindowManager", () =>
     expect(ids).toContain("UI-ESC-1:CLOSES-FRONT");
     // (and the windows opened under the pause or a modal: the pause or the modal first — what the player sees)
     expect(r.counterexamples.some((c) => c.path.join() === "esc,open:w1,esc")).toBe(true);
+  });
+
+  test("positive witness: a screen that stops something inside it and stays open, without saying so, is off the stack (the pads' screen before)", () => {
+    const r = explore(spec(3, false, true));
+    expect(r.counterexamples.map((c) => `${c.invariant} ${c.path.join()}`)).toContain("UI-ESC-3:STACK-IS-OPEN open:modal,front:inner,esc");
   });
 
   test("the fields: a full search field cleared first, an empty one left and its surface closed; a select, the console keep Escape", () => {

@@ -12,10 +12,16 @@
 import { isTyping } from "../controller/util";
 import { escapeLink } from "./wm/escape-link";
 
+/** What a surface's Escape answers when it stopped something inside it and is still open — a pad's button awaited, a calibration, a
+ *  bench running —: it keeps its place on the stack, the next Escape its own again. (Before 29 Dec 2026 it was taken off whatever it
+ *  did: the next Escape opened the pause over the screen still open.) */
+export const STAYS = "stays";
+export type EscapeClose = () => void | typeof STAYS;
+
 /** A surface on the Escape stack: its close; for a window of the WindowManager its element (its z is its layer); else its
  *  layer when it is not the modals'. */
 interface EscapeEntry {
-  close: () => void;
+  close: EscapeClose;
   el?: Element;
   layer?: number;
 }
@@ -47,10 +53,11 @@ function escapeFront(): number {
   return best;
 }
 const closeFront = () => {
-  const i = escapeFront();
-  const [x] = stack.splice(i, 1);
-  x?.close();
-  return !!x;
+  const x = stack[escapeFront()];
+  if (!x || x.close() === STAYS) return;
+  // (closed: off the stack, if its close has not taken it off itself)
+  const i = stack.lastIndexOf(x);
+  if (i >= 0) stack.splice(i, 1);
 };
 
 const priorityStack: (() => boolean)[] = [];
@@ -70,7 +77,7 @@ export function onEscapePriority(cancel: () => boolean): () => void {
  * a window of the WindowManager's (the one given to wm.attach), or any surface whose layer is not the modals' (the Lab, the
  * photo bar, the telescope): its real z is its layer; `layer`: a surface without element under the modals' layer.
  */
-export function onEscape(close: () => void, el?: Element, layer?: number): () => void {
+export function onEscape(close: EscapeClose, el?: Element, layer?: number): () => void {
   const entry: EscapeEntry = { close, el, layer };
   stack.push(entry);
   // (a window opened comes to the front of the WindowManager too: on top of the stack, it must be on top of the screen —

@@ -8,7 +8,7 @@ import type { FlightPhase } from "../game/phase";
 import { el, kbd } from "./kit";
 import { currentKey, keyLabel, layout } from "../input/bindings";
 
-type Hint = [keys: string, what: Text];
+export type Hint = [keys: string, what: Text];
 
 /** A flight key as the player set it, as this keyboard prints it (W on AZERTY for QWERTY's Z). */
 const key = (code: string, qwerty: string) => {
@@ -16,7 +16,8 @@ const key = (code: string, qwerty: string) => {
   return k.code === code ? (layout.get(code) ?? qwerty) : keyLabel(k);
 };
 
-const HINTS = {
+/** each phase's (exported: tests/named-keys.test.ts reads every one against the keyboard) */
+export const HINTS = {
   // (the free camera, PLAN-MODES-AAA: its placements, the tripod and the sky's events, the Atlas, the other modes)
   free: (): Hint[] => [
     ["V", { fr: "vue suivante", en: "next view" }],
@@ -57,7 +58,7 @@ const HINTS = {
     ["M", { fr: "carte", en: "map" }],
   ],
   pad: (): Hint[] => [
-    ["R", { fr: "vue suivante", en: "next view" }],
+    ["V", { fr: "vue suivante", en: "next view" }],
     ["M", { fr: "carte", en: "map" }],
     [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
   ],
@@ -123,10 +124,10 @@ const HINTS = {
     [`⇧${key("KeyB", "B")} · ⇧${key("KeyF", "F")}`, { fr: "portes coulissantes · projecteur", en: "sliding doors · searchlight" }],
     hoist
       ? [
-          `${key("KeyP", "P")} · ${key("KeyG", "G")} · ${key("KeyB", "B")}`,
+          `${key("KeyP", "P")} · ${key("KeyG", "G")} · ⇧${key("KeyP", "P")}`,
           { fr: "crochet : prendre, lâcher · treuil · flotteurs", en: "hook: take, let go · hoist · floats" },
         ]
-      : [`${key("KeyP", "P")} · ${key("KeyB", "B")}`, { fr: "crochet : prendre, lâcher · flotteurs", en: "hook: take, let go · floats" }],
+      : [`${key("KeyP", "P")} · ⇧${key("KeyP", "P")}`, { fr: "crochet : prendre, lâcher · flotteurs", en: "hook: take, let go · floats" }],
     [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
   ],
   // (the drone — PLAN-DRONE-SIM-AAA DS2e —: its radio's switches on the keyboard, its throttle held, its views)

@@ -69,8 +69,8 @@ export default {
     "L'Endurance déchiré et tournoyant au-dessus des glaces de Mann : s'y amarrer. Ce n'est pas possible — non, c'est nécessaire.",
   "Docked to the spinning Endurance": "Amarré à l'Endurance en rotation",
   "6 · The slingshot": "6 · La fronde",
-  "Too little fuel to reach Edmunds: fall close to Gargantua and let it throw us out.":
-    "Trop peu de carburant pour atteindre Edmunds : tomber près de Gargantua et la laisser nous projeter.",
+  "Too little fuel to reach Edmunds: fall close to Gargantua and let it throw us out. The Endurance is on its way in: speed the time up, leave the engines cold — or push it, at the closest, to leave faster.":
+    "Trop peu de carburant pour atteindre Edmunds : tomber près de Gargantua et la laisser nous projeter. L'Endurance est déjà en chute : accélérez le temps, moteurs coupés — ou poussez au plus près, pour repartir plus vite.",
   "Dive toward Gargantua (inside 8 M)": "Plonger vers Gargantua (sous 8 M)",
   "Thrown out (past 40 M)": "Projeté au loin (au-delà de 40 M)",
   "7 · Edmunds": "7 · Edmunds",
