@@ -149,19 +149,19 @@ export class NearSeaLayer {
     this.uni = device.createBuffer({ label: "near sea", size: FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.samp = device.createSampler({ addressModeU: "repeat", magFilter: "linear", minFilter: "linear" });
     this.skyTex = device.createTexture({
-      label: "near sea: the sky",
+      label: "near sea sky",
       size: [128, 64],
       format: "rgba16float",
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
     });
     this.beach = {
-      out: device.createBuffer({ label: "near sea: the beach", size: 32, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC }),
-      back: device.createBuffer({ label: "near sea: the beach read", size: 32, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }),
+      out: device.createBuffer({ label: "near sea beach", size: 32, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC }),
+      back: device.createBuffer({ label: "near sea beach back", size: 32, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }),
       busy: false,
       at: -1e9,
     };
     this.shore = device.createTexture({
-      label: "near sea: the way to the shore",
+      label: "near sea shore",
       size: [SIDE, SIDE],
       format: "r32float",
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
@@ -435,7 +435,7 @@ export class NearSeaLayer {
         hdr: t.hdr,
         hdr0: t.hdr.createView({ baseMipLevel: 0, mipLevelCount: 1 }),
         scene: d.createTexture({
-          label: "near sea: the scene",
+          label: "near sea scene",
           size: [t.width, t.height],
           format: "rgba32float",
           usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,

@@ -1,0 +1,224 @@
+import { expect, test } from "bun:test";
+import type { NearSeaState, Vec3 } from "../src/sea/near/frame";
+import { coastAnchor, toGeodetic } from "../src/sea/near-coast";
+import { beachAlbedo, coastWater, NEAR_SEA_TOP, NearSeaLayer, type NearSeaView, seaChanged } from "../src/sea/near-sea";
+import { splitEncoder } from "../src/util/split-encoder";
+
+// The near sea's decisions (src/sea/near-sea.ts; docs/PLAN-MER-PROCHE-AAA.md): when it is drawn, on what coast, what it leaves of the
+// game's own sea, what the walker stands on. The GPU and the water itself are stubs here; its image is the e2e near-sea's.
+Object.assign(globalThis, {
+  GPUBufferUsage: { UNIFORM: 1, COPY_DST: 2, STORAGE: 4, COPY_SRC: 8, MAP_READ: 16 },
+  GPUTextureUsage: { STORAGE_BINDING: 1, TEXTURE_BINDING: 2, COPY_SRC: 4, COPY_DST: 8 },
+  GPUMapMode: { READ: 1 },
+});
+const device = {
+  createBuffer: () => ({}),
+  createSampler: () => ({}),
+  createTexture: () => ({ destroy() {} }),
+  createShaderModule: () => ({}),
+  createComputePipelineAsync: async () => ({}),
+} as unknown as GPUDevice;
+
+const CALM: NearSeaState = {
+  wind: [4, 0],
+  swell: [{ height: 1.6, period: 10, towards: [1, 0] }],
+  look: coastWater(0.08),
+};
+const A = coastAnchor(0.75, 0.1);
+/** a straight shore along the meridian: land west of it, `at` [m] east of the anchor, rising 1 in 20 */
+const shore = { at: 0 };
+const source = {
+  land: (lat: number, lon: number) => {
+    const x = (lon - A.lon) * A.east;
+    void lat;
+    return x < shore.at ? 0.8 + (shore.at - x) / 20 : 0;
+  },
+  depth: () => ({ depth: 8, sure: 1 }),
+};
+const view = (x: number, h: number, now: number, more: Partial<NearSeaView> = {}): NearSeaView => {
+  const [lat, lon] = toGeodetic(A, x, 0);
+  return {
+    ...{ drawable: true, bodies: [], press: null, lat, lon, h, time: now / 1000, now, sun: [0, 1, 0] as Vec3, sunlight: [1, 1, 1] as Vec3 },
+    ...{
+      camera: { right: [1, 0, 0], up: [0, 1, 0], ahead: [0, 0, -1], fov: 1, jitter: [0, 0] },
+      sea: CALM,
+      quality: "medium",
+      mPerM: 1476,
+    },
+    probe: {
+      texture: {} as GPUTexture,
+      axes: [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ],
+      scale: 1,
+      at: 0,
+    },
+    pre: 1,
+    ...more,
+  };
+};
+/** a layer whose water is a stub, its making held until `made` is called */
+function layer() {
+  const L = new NearSeaLayer(device, source);
+  const calls = { changed: 0, disposed: 0, asked: [] as string[] };
+  let made = () => {};
+  const water = {
+    under: -2 as number | null,
+    groundChanged: () => void calls.changed++,
+    sand() {},
+    dispose: () => void calls.disposed++,
+    stats: () => 0,
+  };
+  (L as unknown as { module: unknown }).module = Promise.resolve({
+    createNearSea: (_: unknown, o: { quality: string }) => {
+      calls.asked.push(o.quality);
+      return new Promise((done) => (made = () => done(water)));
+    },
+  });
+  return { L, calls, water, finish: async () => (await Bun.sleep(0), made(), await Bun.sleep(0)) };
+}
+/** frames from `now` on, until `done` or so many */
+const run = (L: NearSeaLayer, x: number, h: number, now: number, frames: number, more: Partial<NearSeaView> = {}) => {
+  for (let i = 0; i < frames; i++) L.update(view(x, h, now + i * 100, more));
+  return now + frames * 100;
+};
+
+test("by a shore: the coast read, the water made, then drawn; the game's own sea left out only once it is whole", async () => {
+  shore.at = 0;
+  const { L, finish } = layer();
+  expect(L.covers).toBe(0);
+  let t = run(L, 30, 2, 1000, 400);
+  expect(L.near).toBe(true);
+  expect(L.state).toBe("making the water");
+  await finish();
+  L.update(view(30, 2, t));
+  expect(L.state).toBe("drawn");
+  // (coming in: the game's water still shaded under it)
+  expect(L.covers).toBe(0);
+  t = run(L, 30, 2, t + 100, 10);
+  expect(L.covers).toBe(700);
+});
+
+test("not by the raster: known near, never drawn, nothing of the game's sea left out", async () => {
+  const { L, finish } = layer();
+  const t = run(L, 30, 2, 1000, 400, { drawable: false });
+  await finish();
+  run(L, 30, 2, t, 10, { drawable: false });
+  expect(L.near).toBe(true);
+  expect(L.state).toBe("not drawn by the raster");
+  expect(L.covers).toBe(0);
+});
+
+test("high over it, far inland, switched off: none", () => {
+  const { L } = layer();
+  run(L, 30, NEAR_SEA_TOP[1] + 1, 1000, 5);
+  expect([L.state, L.near]).toEqual(["too high", false]);
+  run(L, -5000, 2, 2000, 400);
+  expect([L.state, L.near]).toEqual(["no sea near", false]);
+  L.on = false;
+  run(L, 30, 2, 90_000, 5);
+  expect([L.state, L.near]).toEqual(["off", false]);
+});
+
+test("the relief finer while the water is made: the water told, once made", async () => {
+  shore.at = 0;
+  const { L, calls, finish } = layer();
+  let t = run(L, 30, 2, 1000, 400);
+  // (a new stamp, the shore 40 m farther out)
+  shore.at = 40;
+  L.groundStamp(1, t);
+  t = run(L, 30, 2, t, 400);
+  await finish();
+  expect(calls.changed).toBe(1);
+  // (the same relief again: read again, nothing to tell)
+  L.groundStamp(2, t + 5000);
+  run(L, 30, 2, t + 5000, 400);
+  expect(calls.changed).toBe(1);
+  shore.at = 0;
+});
+
+test("the walker: the beach underfoot before the water is in, the bed only where it is drawn; the sink is the difference", async () => {
+  shore.at = 0;
+  const { L, finish } = layer();
+  const at = (x: number) => toGeodetic(A, x, 0);
+  let t = run(L, 30, 2, 1000, 400);
+  expect(L.groundAt(...at(-20))).toBeGreaterThan(1);
+  expect(L.groundAt(...at(12))).toBeNull();
+  expect(L.sinkAt(...at(12))).toBe(0);
+  await finish();
+  t = run(L, 30, 2, t, 10);
+  const bed = L.groundAt(...at(12))!;
+  expect(bed).toBeLessThan(0);
+  expect(bed).toBeGreaterThan(-1.05);
+  expect(L.sinkAt(...at(12))).toBeCloseTo(-bed, 6);
+  expect(L.sinkAt(...at(-20))).toBe(0);
+  expect(L.groundAt(...at(-200))).toBeNull();
+});
+
+test("another quality: made anew at once; another sea: only one a watcher would see, and not too often", async () => {
+  const { L, calls, finish } = layer();
+  let t = run(L, 30, 2, 1000, 400);
+  await finish();
+  t = run(L, 30, 2, t, 5, { quality: "high" });
+  await finish();
+  expect(calls.asked).toEqual(["medium", "high"]);
+  const storm = { ...CALM, swell: [{ height: 4, period: 13, towards: [1, 0] as [number, number] }] };
+  t = run(L, 30, 2, t, 20, { quality: "high", sea: storm });
+  await Bun.sleep(0);
+  expect(calls.asked.length).toBe(2);
+  run(L, 30, 2, t + 31_000, 3, { quality: "high", sea: storm });
+  await Bun.sleep(0);
+  expect(calls.asked.length).toBe(3);
+});
+
+test("seaChanged: a knot more is the same sea; a storm, a turned swell, a murky bay are not", () => {
+  const sea = (o: Partial<NearSeaState>) => ({ ...CALM, ...o });
+  expect(seaChanged(CALM, CALM)).toBe(false);
+  expect(seaChanged(CALM, sea({ wind: [4.5, 0.3] }))).toBe(false);
+  expect(seaChanged(CALM, sea({ wind: [9, 0] }))).toBe(true);
+  expect(seaChanged(CALM, sea({ wind: [0, 4] }))).toBe(true);
+  expect(seaChanged(CALM, sea({ swell: [] }))).toBe(true);
+  expect(seaChanged(CALM, sea({ swell: [{ height: 1.7, period: 10.4, towards: [1, 0.1] }] }))).toBe(false);
+  expect(seaChanged(CALM, sea({ swell: [{ height: 1.6, period: 10, towards: [1, 1] }] }))).toBe(true);
+  expect(seaChanged(CALM, sea({ look: coastWater(0.4) }))).toBe(true);
+});
+
+test("coastWater: murkier with Kd490, bounded, a clear coast when unknown", () => {
+  const blue = (k: number) => coastWater(k).absorption[2];
+  expect(blue(0.05)).toBeLessThan(blue(0.1));
+  expect(blue(0.1)).toBeLessThan(blue(0.4));
+  expect(coastWater(3)).toEqual(coastWater(0.5));
+  expect(coastWater(0)).toEqual(coastWater(0.063));
+  expect(coastWater(0.063)).toEqual({ absorption: [0.36, 0.062, 0.034], scattering: [0.01, 0.018, 0.022] });
+});
+
+test("beachAlbedo: the sand found again under its light; a lawn is not taken for one", () => {
+  const sun: Vec3 = [4, 3.6, 3],
+    sky: Vec3 = [0.3, 0.4, 0.6],
+    lit = (a: Vec3) => a.map((c, i) => (c * (sun[i]! * 0.6 + sky[i]!)) / Math.PI) as Vec3;
+  const sand: Vec3 = [0.42, 0.35, 0.26];
+  beachAlbedo(lit(sand), sky, 0.6, sun).forEach((c, i) => expect(c).toBeCloseTo(sand[i]!, 6));
+  const [r, g] = beachAlbedo(lit([0.05, 0.2, 0.03]), sky, 0.6, sun);
+  expect(g).toBeLessThan(1.15 * r);
+});
+
+test("splitEncoder: what is encoded before the cut is submitted before the guest's, the rest after, in one encoder's hands", () => {
+  const log: string[] = [];
+  let n = 0;
+  const dev = {
+    createCommandEncoder: () => {
+      const id = ++n;
+      return { clearBuffer: () => log.push(`clear ${id}`), finish: () => (log.push(`finish ${id}`), id) };
+    },
+    queue: { submit: (b: unknown[]) => log.push(`submit ${b.join()}`) },
+  } as unknown as Pick<GPUDevice, "createCommandEncoder" | "queue">;
+  const s = splitEncoder(dev);
+  s.encoder.clearBuffer({} as GPUBuffer);
+  s.split();
+  log.push("guest");
+  s.encoder.clearBuffer({} as GPUBuffer);
+  s.encoder.finish();
+  expect(log).toEqual(["clear 1", "finish 1", "submit 1", "guest", "clear 2", "finish 2"]);
+});
