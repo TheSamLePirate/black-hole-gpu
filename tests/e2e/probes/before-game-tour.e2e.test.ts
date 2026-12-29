@@ -116,18 +116,22 @@ describe.skipIf(!E2E)("the pages before the game", () => {
     60_000,
   );
 
-  test.skipIf(!ONLY.includes("settings"))("the settings, from the title", async () => {
-    await click("title-settings");
-    await Bun.sleep(1200);
-    await shot("settings-1");
-    await app.press("KeyE", "e");
-    await Bun.sleep(700);
-    await shot("settings-2");
-    await app.press("Escape");
-    await screen("title");
-    await Bun.sleep(900);
-    await shot("settings-back");
-  }, 60_000);
+  test.skipIf(!ONLY.includes("settings"))(
+    "the settings, from the title",
+    async () => {
+      await click("title-settings");
+      await Bun.sleep(1200);
+      await shot("settings-1");
+      await app.press("KeyE", "e");
+      await Bun.sleep(700);
+      await shot("settings-2");
+      await app.press("Escape");
+      await screen("title");
+      await Bun.sleep(900);
+      await shot("settings-back");
+    },
+    60_000,
+  );
 
   test.skipIf(!ONLY.includes("entry"))(
     "the way in: the loading screen",

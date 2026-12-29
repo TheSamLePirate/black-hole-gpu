@@ -111,8 +111,8 @@ def save(im, name, q):
 # the Moon, Mars
 for world, gain in (("moon", 1500), ("mars", 1300)):
     size = (3072, 1536) if world == "moon" else (W, H)
-    save(Image.open(f"assets/planets-hd/{world}-color.jpg").convert("RGB").resize(size, Image.LANCZOS), f"globe-{world}", 46)
-    save(slopes(heights(f"assets/planets-hd/{world}-dem.bin"), gain), f"globe-{world}-n", 50)
+    save(Image.open(f"assets/planets-hd/{world}-color.jpg").convert("RGB").resize(size, Image.LANCZOS), f"globe-{world}", 38)
+    save(slopes(heights(f"assets/planets-hd/{world}-dem.bin"), gain), f"globe-{world}-n", 40)
 
 # the Earth: the cube's layout found on its small planisphere
 ref = np.asarray(Image.open("assets/planets/earth.jpg").convert("RGB").resize((512, 256), Image.LANCZOS), np.float32)

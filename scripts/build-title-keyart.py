@@ -51,12 +51,12 @@ for name in sorted({os.path.basename(p)[:-4] for p in glob.glob(f"{SRC}/*.png")}
     # (2000 wide keeps the subject at 0.64 without leaving the picture)
     wide = crop(im, 2000, 1125, cx, tx, 0.5).resize((1920, 1080), Image.LANCZOS)
     out = f"{OUT}/{CARDS.get(name, name)}{'-wide' if name in CARDS else ''}.webp"
-    wide.save(out, "WEBP", quality=78, method=6)
+    wide.save(out, "WEBP", quality=73, method=6)
     total += os.path.getsize(out)
     print(out, os.path.getsize(out) // 1024, "KB")
     if name in CARDS:
         card = f"{OUT}/{CARDS[name]}-card.webp"
-        crop(im, 1080, 1440, cx, 0.5).resize((720, 960), Image.LANCZOS).save(card, "WEBP", quality=78, method=6)
+        crop(im, 1080, 1440, cx, 0.5).resize((720, 960), Image.LANCZOS).save(card, "WEBP", quality=73, method=6)
         total += os.path.getsize(card)
         print(card, os.path.getsize(card) // 1024, "KB")
 print(f"{total / 1e6:.1f} MB")
