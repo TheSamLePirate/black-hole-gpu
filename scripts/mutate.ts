@@ -1452,6 +1452,22 @@ const ROOMHELI_DOMAIN: Domain = {
   ],
 };
 
+const ROOMHELD_DOMAIN: Domain = {
+  id: "roomheld",
+  text: "our craft held by its autopilot while another player is followed: game/heldcraft.ts (begin, step, end), game/heldpilot.ts (fighting, cannotHold, holdNow, reliefAhead, the guard)",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/heldcraft.test.ts"],
+    ["bun", "test", "tests/verify/room-held-explore.test.ts", "-t", "witnesses|a fight:|saved while|a ridge ahead"],
+  ],
+  mutants: (read) => [
+    ...["begin", "step", "end"].flatMap((f) => stepMutants(read, "src/game/heldcraft.ts", `HeldCraft.${f}`, { flips: false })),
+    ...["fighting", "cannotHold", "holdNow", "reliefAhead", "HeldGuard.relief", "HeldGuard.tank"].flatMap((f) =>
+      stepMutants(read, "src/game/heldpilot.ts", f, { flips: false }),
+    ),
+  ],
+};
+
 const PCD_DOMAIN: Domain = {
   id: "pcd",
   text: "the F-35's panoramic display: f35/pcd.ts show, keyList, press (the pages, their keys, the portals)",
@@ -1969,6 +1985,7 @@ export const DOMAINS: Domain[] = [
   ROOMS_DOMAIN,
   PADROOM_DOMAIN,
   ROOMHELI_DOMAIN,
+  ROOMHELD_DOMAIN,
   PCD_DOMAIN,
   CAMERA_RELEASE_DOMAIN,
   CRAFT_GUARDS_DOMAIN,

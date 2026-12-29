@@ -1,0 +1,72 @@
+// What holds of our craft while we follow another player (docs/PLAN-RESEAU-APPAREILS.md §5.7), read on the living state: the held craft's controller,
+// the page's, the fleet, what the room was sent. The explorer (tests/verify/room-held-explore.test.ts) judges by these; HELD-2 — the flight held is the
+// flight never given — is tests/heldcraft.test.ts's.
+import type { CameraController } from "../controls";
+import type { VesselId } from "../vessels";
+
+export interface Violation {
+  id: string;
+  why: string;
+}
+
+export interface HeldSeen {
+  /** the page's controller, ours if held */
+  page: CameraController;
+  held: CameraController | null;
+  /** a player followed as a spectator, seen */
+  following: boolean;
+  /** our craft's kind before, the kind flown now by the page, the kind of the craft held */
+  ours: VesselId;
+  flown: VesselId;
+  heldKind: VesselId | null;
+  /** our place in the Earth's frame [m], now and at the last look; the time between them [s]; the most it may fly [m/s] */
+  at: readonly number[] | null;
+  was: readonly number[] | null;
+  dt: number;
+  vMax: number;
+  /** our height over the ground [m], and whether a loss was said */
+  agl: number;
+  lost: boolean;
+  /** the crafts of ours standing about, and those we had left */
+  free: string[];
+  left: string[];
+  /** the last sample sent to the room: its kind, its place [m]; since how long [s] */
+  sent: { kind: string; p: readonly number[] } | null;
+  sentAgo: number;
+  /** a landing's report shown that no flight of ours earned */
+  report: string | null;
+  /** how long our aircraft, held in the air, has been flown by nothing [s] */
+  idle: number;
+  /** an order to a craft was given while ours was held: what came of it */
+  order: { refused: boolean; did: boolean } | null;
+}
+
+const far = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.map((x, k) => x - b[k]!));
+
+export function heldViolations(x: HeldSeen): Violation[] {
+  const out: Violation[] = [];
+  const say = (id: string, why: string) => void out.push({ id, why });
+  if (x.at && x.was && !x.lost) {
+    const d = far(x.at, x.was);
+    // (the frames' own grain, and a placing's metre)
+    if (d > x.vMax * x.dt + 60) say("HELD-1:JUMP", `our craft ${d.toFixed(0)} m away in ${x.dt.toFixed(1)} s`);
+  }
+  if (x.agl < -2 && !x.lost) say("HELD-3:GROUND", `our craft ${(-x.agl).toFixed(0)} m under the ground, no loss said`);
+  if (x.following && !x.held) say("HELD-4:HELD", "another followed, nobody flies our craft");
+  if (!x.following && x.held) say("HELD-4:HELD", "nobody followed, our craft not given back");
+  if (!x.following && x.flown !== x.ours) say("HELD-4:HELD", `our ${x.ours} given back as a ${x.flown}`);
+  if (x.held && x.heldKind !== x.ours) say("HELD-4:HELD", `our ${x.ours} held as a ${x.heldKind}`);
+  if (x.idle > 6) say("HELD-9:HANDS", `our ${x.ours} in the air for ${x.idle.toFixed(0)} s, no autopilot on it`);
+  if (x.sent && x.at && !x.lost) {
+    if (x.sent.kind !== x.ours) say("HELD-5:TOLD", `the room told a ${x.sent.kind} for our ${x.ours}`);
+    if (x.sentAgo > 1.5) say("HELD-5:TOLD", `nothing told for ${x.sentAgo.toFixed(1)} s`);
+    const d = far(x.sent.p, x.at);
+    if (d > x.vMax * (x.sentAgo + 0.1) + 60) say("HELD-5:TOLD", `the room told ${d.toFixed(0)} m from our craft`);
+  }
+  const more = x.free.filter((k) => !x.left.includes(k));
+  if (!x.held && more.length) say("HELD-7:COPY", `a copy of the one followed left among ours: ${more.join(", ")}`);
+  if (x.report) say("HELD-7:COPY", `a report of no flight of ours: ${x.report}`);
+  if (x.order && (!x.order.refused || x.order.did))
+    say("HELD-8:ORDER", x.order.did ? "an order carried out on the one followed" : "an order lost without a word");
+  return out;
+}

@@ -136,6 +136,29 @@ export default {
   Voice: "Voix",
   // following another (R4)
   "Stop following": "Ne plus suivre",
+  // (A7 — our own craft held by its autopilot meanwhile)
+  "In a match your craft needs you: follow another player after it, or once you are shot down":
+    "En plein match, votre appareil a besoin de vous : suivez un autre joueur après le match, ou une fois abattu",
+  "In a fight your craft needs you: follow another player once it is over":
+    "En plein combat, votre appareil a besoin de vous : suivez un autre joueur après le combat",
+  "A fight by your {0}: {1} takes it back": "Combat près de votre {0} : {1} le reprend",
+  "Your craft is shot at: {0} takes it back": "On tire sur votre appareil : {0} le reprend",
+  "Your Shuttle glides by hand: give it to its landing autopilot first, then follow another player":
+    "Votre navette plane à la main : confiez-la d'abord à son atterrissage automatique, puis suivez un autre joueur",
+  "Your {0} stays where it stands. {1}: take it back": "Votre {0} reste où il est posé. {1} : le reprendre",
+  "Your {0} goes on along its orbit. {1}: take it back": "Votre {0} continue sur son orbite. {1} : le reprendre",
+  "Your {0} holds its height and drifts with the wind. {1}: take it back":
+    "Votre {0} tient sa hauteur et dérive avec le vent. {1} : le reprendre",
+  "Your {0} is flown by its autopilot. {1}: take it back": "Votre {0} est tenu par son pilote automatique. {1} : le reprendre",
+  "Your {0} is flown by its autopilot, {1}, heading {2}°. {3}: take it back":
+    "Votre {0} est tenu par son pilote automatique, {1}, cap {2}°. {3} : le reprendre",
+  "Relief ahead of your craft: it turns back": "Relief devant votre appareil : il fait demi-tour",
+  "Your {0}: {1} min of fuel left": "Votre {0} : {1} min de carburant",
+  "Your own craft is flown by its autopilot while you follow another player: {0} takes it back":
+    "Votre appareil est tenu par son pilote automatique pendant que vous suivez un autre joueur : {0} le reprend",
+  "Your craft is yours again: its autopilot flies it until you touch the controls":
+    "Votre appareil est à vous : son pilote automatique le tient jusqu'à votre premier geste",
+  "flown by its autopilot": "pilote automatique",
   Follow: "Suivre",
   "Every view on {0}'s craft, his instruments": "Toutes les vues sur l'engin de {0}, ses instruments",
   "Add a screen": "Ajouter un écran",

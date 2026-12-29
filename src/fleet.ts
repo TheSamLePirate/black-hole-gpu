@@ -96,7 +96,7 @@ const inAxes = (A: [Vec3, Vec3, Vec3], v: Vec3): Vec3 => [dot(v, A[0]), dot(v, A
 
 /** The world a craft let go would fall on, not orbit (null: it orbits, or is high enough to be left to its arc): within 100 km of its ground, its
  *  orbit's lowest point under that ground or in air that slows it. */
-function fallsOn(f: FreeState): string | null {
+export function fallsOn(f: FreeState): string | null {
   const ref = referenceBody(f.X, f.t);
   if (!solidBody(ref)) return null;
   const h = gearHeight(ref, f.X, f.t);

@@ -112,6 +112,8 @@ export interface GameHost {
   settings: Settings;
   camera: CameraController;
   tools: GameTools;
+  /** our craft flown by its autopilot while another player is followed (ui/netsession.ts heldRefusal): why an order to it is refused, or null */
+  heldRefusal?(): string | null;
   /** the flight in a few figures (game/tars.ts TarsState), the phase, the HUD's alerts */
   flight(): object;
   phase(): FlightPhase | null;
@@ -654,7 +656,30 @@ export function isoTimes(v: unknown, key = ""): unknown {
 /** the weather_at tool's own requests (the game's feed is the real weather's) */
 const toolFeed = new OpenMeteoFeed();
 
+/** The tools that fly the craft or work its systems: refused while ours is held — the picture's is another player's (HELD-8). Those that put our craft
+ *  somewhere, a scene, a saved game give it back first (game/tools.ts `held.back`). */
+export const CRAFT_TOOLS: ReadonlySet<string> = new Set([
+  ...["autopilot", "hold", "controls", "flight_action", "plan_maneuver", "manage_plan", "flight_lead", "fleet", "weapons", "lesson"],
+  ...["jet_autopilot", "jet_mode", "approach", "launch_pad", "robot_arm", "shuttle_by_itself", "shuttle_television", "carrier"],
+  ...["flight_plan", "drone", "helicopter", "ecam", "pcd", "set_craft", "character", "plan_mission", "mission"],
+]);
+
 export function gameTools(h: GameHost): Tool[] {
+  return allTools(h).map((x) =>
+    CRAFT_TOOLS.has(x.name)
+      ? {
+          ...x,
+          run: (a, signal) => {
+            const why = h.heldRefusal?.();
+            if (why) throw new Error(why);
+            return x.run(a, signal);
+          },
+        }
+      : x,
+  );
+}
+
+function allTools(h: GameHost): Tool[] {
   const { camera, settings, tools } = h;
   /** what the game said since a mark (its journal's toasts and events) */
   const since = (mark: number) =>

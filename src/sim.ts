@@ -59,6 +59,9 @@ export class Simulation {
   /** More instances about the view for the craft's pass, in the free camera (main.ts: the GIS viewer's 3D objects — gis/models3d.ts) */
   viewObjects: ((vc: CameraController) => ReturnType<typeof approachLights>) | null = null;
 
+  /** Before the camera's own step: our craft flown on while another player is followed (game/heldcraft.ts) — at the same clock. */
+  beforeStep: ((dt: number, time: number) => void) | null = null;
+
   /** After each whole step — the loop's and __bh.step's —: what must see the step done, not half (main.ts: the points to
    *  resume a lost craft from, game/resume-point.ts) */
   afterStep: (() => void) | null = null;
@@ -77,6 +80,7 @@ export class Simulation {
   step(dt: number): boolean {
     const s = this.s;
     setSceneTime(this.time); // (an orbiting wormhole mouth: where it is now)
+    this.beforeStep?.(dt, this.time);
     const moved = this.camera.update(dt, this.time);
     this.mission?.update(dt);
     // (the launch pads' towers, arms and countdown, on the scene's clock — controller/launchpad.ts)

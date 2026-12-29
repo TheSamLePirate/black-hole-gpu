@@ -478,7 +478,11 @@ export const KEYMAP: KeySection[] = [
         text: "Acknowledges the master caution: the lamp out, the warning silent (in a fight: the weapon released)",
         bind: [fly("Enter", "ack")],
       },
-      { keys: "⇧K", text: "Disembark / board a landed craft (on foot: approach its access)", bind: [fly("KeyK", "leaveShip", on)] },
+      {
+        keys: "⇧K",
+        text: "Disembark / board a landed craft (on foot: approach its access); looking at another player's: take yours back",
+        bind: [fly("KeyK", "leaveShip", on)],
+      },
       { keys: "Drag · double-click", text: "Look around from the attach point · look ahead" },
       {
         keys: "Pad",
@@ -639,6 +643,13 @@ export const BINDINGS: KeyBind[] = KEYMAP.flatMap((s) => s.rows.flatMap((r) => r
 type KeyLike = Pick<KeyboardEvent, "code" | "key" | "shiftKey">;
 
 const keyOf = (e: KeyLike) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
+
+/** The actions that are orders to the craft: refused, said why, while ours is held by its autopilot and the picture's is another player's
+ *  (docs/PLAN-RESEAU-APPAREILS.md §5.8). The views, the map, the helps, taking it back (⇧K) and cutting everything (⌫) stay. */
+export const HELD_KEYS: readonly KeyAction[] = [
+  ...(["throttleFull", "throttleCut", "jetSystem", "pushback", "route", "combat", "orders", "designate", "precision", "sas"] as const),
+  ...(["roll", "hold", "auto", "spaceSystem", "assist", "vessel", "flightMode", "antigrav", "flaps", "airBrake", "gear", "eject"] as const),
+];
 
 /** The binding a key press triggers in one layer, if any. */
 export function matchIn(layer: KeyLayer, e: KeyLike, flying = false, list: KeyBind[] = BINDINGS): KeyBind | undefined {

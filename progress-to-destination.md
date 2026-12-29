@@ -24288,6 +24288,27 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : il est tenu immobile, pas piloté ; pas vu en jeu ni dans une salle.
 - **Suite** : tenu par son pilote automatique pendant qu'on suit un autre joueur (`feat/appareil-tenu`).
 
+### 2026-12-29 05:14 UTC — Notre appareil vole pendant qu'on en suit un autre (`feat/appareil-tenu`, A7a et A7b, §19)
+
+- **Contribution à la destination** (§19, continuité ; la simulation possède l'état de chaque appareil, la vue n'en décide pas) : regarder un autre joueur
+  n'arrête ni ne perd plus notre vol.
+- **Avant** : suivre quelqu'un faisait de notre appareil le sien ; le nôtre était laissé en l'air, sans pilote.
+- **Réalisé** : [src/game/heldcraft.ts](src/game/heldcraft.ts) passe tout notre vol à un second contrôleur sans écran, avec notre flotte à part, et le rend
+  par l'échange inverse. [src/game/heldpilot.ts](src/game/heldpilot.ts) le fait tenir selon l'appareil, monter au-dessus du relief ou faire demi-tour,
+  dire le carburant et un combat proche. La salle continue de le recevoir, avec « pilote automatique » ; ⇧K le reprend, ⌫ coupe tout ; les autres ordres
+  sont refusés avec la raison ; la sauvegarde garde le nôtre ; le sol sous lui reste chargé (`setAnchors`).
+- **Dépendance retirée** : la copie de l'appareil suivi laissée dans notre partie, et le faux compte rendu d'atterrissage au retour, n'ont plus de cause : la flotte
+  et le vol de l'autre sont jetés à la fin.
+- **Preuves** : `tests/heldcraft.test.ts` (vol donné puis rendu : à moins d'1 cm d'un vol jamais donné, quatre appareils suivis) ;
+  `room-held-explore` (HELD-1, 3 à 5, 7 à 9, avec témoins ; crête et mur, et la perte sans la garde ; combat, sauvegarde, ordres) ; e2e `net-held` sur
+  kerr-mini : 20 km volés en 90 s, la Sainte-Baume passée à 697 m au moins, repris à 0 m d'où l'autre le voit
+  ([pendant](docs/progress/reseau-appareils/tenu-pendant.jpg), [repris](docs/progress/reseau-appareils/tenu-repris.jpg)).
+- **Coût** (kerr-mini, pendant l'e2e, machine non isolée) : 0,97 ms par image pour l'appareil tenu ; l'étape de vol de la page, 1,14 ms en tout pendant un suivi contre
+  1,49 ms aux commandes.
+- **Limites** : en combat libre, l'appareil tenu ne prend pas de dégâts ; un avion à sec ne se pose pas ; hélicoptère, drone et vaisseaux tenus pas vus dans la
+  page ; navette en rentrée et près de Gargantua non essayés ; pas écouté.
+- **Suite** : A7c (bilans et roue par `OwnLoss`, TARS et `__bh`, cours).
+
 ### 2026-12-29 04:45 UTC — Défauts vus en écrivant les guides, lot 1 : l'espace et le F-35 (`fix/defauts-guides-2`)
 
 - **Contribution à la destination** (§19 : lisibilité des instruments, réponse des commandes) : ce que l'écran dit est vrai, et rien ne s'y superpose.
