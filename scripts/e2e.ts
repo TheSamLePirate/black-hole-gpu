@@ -28,7 +28,7 @@ import { shellJoin } from "./lib/shell";
 
 /** the variables a remote run carries to the machine's command (the dashboard's ENV_ALLOWED, the promo films' PROMO_*) — not this
  *  Mac's paths (E2E_SHOTS and its like) */
-const FORWARD = /^(UPDATE|RATCHET|SHOT|HUD_BOXES|TARS_LIVE|TARS_LONG|TARS_MODEL|E2E_CDP_TIMEOUT|E2E_RECORD|E2E_RECORD_BOOT|PROMO_[A-Z_]+)$/;
+const FORWARD = /^(UPDATE|RATCHET|SHOT|HUD_BOXES|TARS_LIVE|TARS_LONG|TARS_MODEL|E2E_CDP_TIMEOUT|E2E_RECORD|E2E_RECORD_BOOT|PLANCHE|WHOLE|PROMO_[A-Z_]+)$/;
 const quote = (v: string) => (/^[\w@%+=:,./-]*$/.test(v) ? v : `'${v.replace(/'/g, `'\\''`)}'`);
 
 // (every test recorded — its telemetry, frame rate, moments, a picture — under one root per run:
