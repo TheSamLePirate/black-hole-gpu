@@ -186,13 +186,19 @@ export const TAKES: Take[] = [
   },
   {
     name: "dessous",
-    label: "under the surface, the light in rays",
-    ...{ hold: 7, place: PORQUEROLLES, day: JUILLET, sun: 48, sky: "beau", swell: [0.5, 6], before: 5 },
-    boats: [{ type: 36, len: 14, beam: 4.4, at: [150, 4, 0], turn: 90, speed: 1.6 }],
+    label: "under the surface, the light in rays; then up through it, the helicopter over the sails (Sam, 29 Dec 2026)",
+    ...{ hold: 12, place: PORQUEROLLES, day: JUILLET, sun: 48, sky: "beau", swell: [0.5, 6], before: 5 },
+    heli: { kind: "ec130", at: [112, -150, 25], turn: 97, speed: 24 },
+    boats: [
+      { type: 36, len: 14, beam: 4.4, at: [136, 8, 0], turn: 88, speed: 0.8 },
+      { type: 36, len: 12, beam: 3.9, at: [84, 92, 0], turn: 100, speed: 2 },
+    ],
     shot: (s) =>
       path(s, 7, "dessous", [
-        { u: 0, at: [120, -18, -3.4], look: [150, 6, -0.6], fov: 58 },
-        { u: 1, at: [128, 2, -2.2], look: [152, 14, 0.4], fov: 54 },
+        { u: 0, at: [160, -24, -3.2], look: [137, 8, 0.6], fov: 60 },
+        { u: 0.4, at: [156, -13, -0.15], look: [132, 14, 3.5], fov: 56 },
+        { u: 0.58, at: [154, -8, 1.8], look: [124, 24, 6], fov: 54 },
+        { u: 1, at: [148, 4, 8], look: [100, 62, 9], fov: 48 },
       ]),
   },
   {
@@ -291,6 +297,8 @@ export const EDIT: {
   part: keyof typeof BAR;
   bars: number;
   fade?: boolean;
+  /** the shot before going on, under another theme */
+  on?: boolean;
   surf: number;
   cap?: [string, string];
   lift?: number;
@@ -307,7 +315,9 @@ export const EDIT: {
   { name: "voiliers", part: "jour", bars: 2.5, surf: 0.3, cap: ["Porquerolles", "Îles d'Hyères"] },
   { name: "porquerolles", part: "jour", bars: 2, surf: 0.25 },
   { name: "rouleaux", part: "jour", bars: 2, surf: 1, cap: ["Hossegor", "Landes"] },
-  { name: "dessous", part: "jour", bars: 2, surf: 0 },
+  { name: "dessous", part: "jour", bars: 1.5, surf: 0 },
+  // (the evening's theme begins as the eye comes out of the water)
+  { name: "dessous", part: "soir", bars: 2, on: true, fade: true, surf: 0.35 },
   { name: "navire", part: "soir", bars: 3, surf: 0.35, cap: ["Cavalière", "Var, le soir"] },
   { name: "raz", part: "soir", bars: 3, surf: 0.8, cap: ["Pointe du Raz", "Finistère"] },
   { name: "nuages", part: "soir", bars: 3, fade: true, surf: 0 },
@@ -318,8 +328,5 @@ export const EDIT: {
 export const FADE_F = 18;
 export const HEAD_F = 11;
 /** how long a shot is on the cut, and filmed: its bars, its passages, its start left out, a little over [s] */
-export const barsOf = (name: string) => {
-  const e = EDIT.find((x) => x.name === name)!;
-  return e.bars * BAR[e.part];
-};
+export const barsOf = (name: string) => EDIT.filter((x) => x.name === name).reduce((s, e) => s + e.bars * BAR[e.part], 0);
 export const holdOf = (name: string) => Math.ceil((barsOf(name) + (FADE_F + HEAD_F + 4) / 24) * 24) / 24;

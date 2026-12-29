@@ -256,8 +256,10 @@ export function pathAt(keys: readonly PathKey[], u: number) {
     return (2 * w3 - 3 * w2 + 1) * p1 + (w3 - 2 * w2 + w) * m1 + (-2 * w3 + 3 * w2) * p2 + (w3 - w2) * m2;
   };
   const ch = (f: (k: PathKey) => number) => cr(K.map(f));
+  // (a path that goes under the sea, or skims it: its height as it is — a log scale has no place there)
+  const high = K.every((k) => k.at.h >= 1);
   return {
-    at: { lat: ch((k) => k.at.lat), lon: cr(eyeLon), h: Math.exp(ch((k) => Math.log(Math.max(1, k.at.h)))) },
+    at: { lat: ch((k) => k.at.lat), lon: cr(eyeLon), h: high ? Math.exp(ch((k) => Math.log(k.at.h))) : ch((k) => k.at.h) },
     look: K[0]!.look ? { lat: ch((k) => k.look!.lat), lon: cr(lookLon), h: ch((k) => k.look!.h) } : null,
     heading: cr(head),
     pitch: ch((k) => k.pitch ?? 0),

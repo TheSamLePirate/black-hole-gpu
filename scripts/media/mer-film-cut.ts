@@ -97,6 +97,8 @@ interface Cut {
   n: number;
   fade: boolean;
   before: boolean;
+  /** the shot before going on */
+  on: boolean;
   part: keyof typeof BAR;
   surf: number;
   lift: number;
@@ -131,7 +133,7 @@ const starts: Record<string, number> = {};
     }
     const last = cut.at(-1);
     if (e.part !== part) {
-      origin = last ? last.at + last.n + GAP : LEAD;
+      origin = last ? last.at + last.n + (e.on ? 0 : GAP) : LEAD;
       part = e.part;
       bars = 0;
       starts[part] = origin;
@@ -141,12 +143,15 @@ const starts: Record<string, number> = {};
     const n = origin + Math.round(bars * BAR[e.part] * FPS) - at;
     const f = src.shots.find((x) => x.name === e.name)!.frames;
     const before = !!last?.fade && last.part === e.part;
-    const have = f[2]! - f[0]! + 1 - HEAD_F;
+    // (the shot before going on: from where it left off)
+    const into = e.on && last ? last.a + (last.before ? FADE_F / 2 : 0) + last.n - (f[0]! - 1 + HEAD_F) : 0;
+    const have = f[2]! - f[0]! + 1 - HEAD_F - into;
     if (have < n + (e.fade ? FADE_F / 2 : 0) + (before ? FADE_F / 2 : 0)) console.log(`! ${e.name}: ${have} frames filmed for ${n}`);
     cut.push({
       name: e.name,
       dir: src.dir,
-      a: f[0]! - 1 + HEAD_F,
+      on: !!e.on,
+      a: f[0]! - 1 + HEAD_F + into,
       at,
       n,
       fade: !!e.fade,
@@ -363,8 +368,8 @@ for (const kind of flag("--sdr") ? ["sdr"] : flag("--hdr") ? ["hdr"] : hdrThere 
     const pre = c.before ? FADE_F / 2 : 0,
       post = c.fade ? FADE_F / 2 : 0,
       len = pre + c.n + post;
-    const opens = !cut[i - 1] || cut[i - 1]!.part !== c.part,
-      closes = !cut[i + 1] || cut[i + 1]!.part !== c.part;
+    const opens = !c.on && (!cut[i - 1] || cut[i - 1]!.part !== c.part),
+      closes = !cut[i + 1]?.on && (!cut[i + 1] || cut[i + 1]!.part !== c.part);
     let name = `s${i}`;
     if (opens || closes) {
       const o = `f${i}`,
