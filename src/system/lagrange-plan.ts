@@ -24,6 +24,11 @@ import { solarBody, solarState } from "./solar";
 import { referenceBody } from "./our-side";
 import { nodeDvComponents, predictOurs, type OurPath } from "./our-predict";
 import {
+  fairBurn,
+  halfBurn,
+  longBurn,
+  tooDear,
+  tooWeak,
   coastOrbit,
   elementsOf,
   lambert,
@@ -411,6 +416,17 @@ export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal,
   const guess = firstGuessLagrange(X, V, t, home, target, goal.arrival, goal.altM, o);
   if (!guess) return { error: tf("Transfer: no path to {0} found", probe ? probe.name : lagrangeName(target)) };
 
+  // (the impulse of the first guess, then the burn this engine makes of it — our-plan.ts longBurn —, begun after now)
+  const ideal = norm(guess.dv0);
+  const el = elementsOf(solarBody(home)!.mass, sub(X, solarState(home, t).pos), sub(V, solarState(home, t).vel));
+  if (home !== "sun" && el.e < 0.5) {
+    if (guess.t1 - 1.2 * halfBurn(ideal, o) < t && Number.isFinite(el.period)) guess.t1 += el.period;
+    const long = longBurn(X, V, t, home, guess.t1, guess.dv0, o);
+    if (!long || norm(long.dv) > fairBurn(ideal)) return tooWeak(home, ideal, o);
+    guess.t1 = long.t;
+    guess.dv0 = long.dv;
+  }
+
   const tolKm = probe ? 5 : goal.target.startsWith("lag:moon:") ? 50 : 500;
   // Aim departure burn in full N-body gravity
   let dep = aimLagrangeBurn(X, V, t, guess.t1, guess.dv0, target, goal.arrival, guess.azM, guess.phase0, guess.tArrive, o, true, tolKm);
@@ -419,6 +435,8 @@ export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal,
     dep = aimLagrangeBurn(X, V, t, guess.t1, guess.dv0, target, goal.arrival, guess.azM, guess.phase0, guess.tArrive, o, false, tolKm * 4);
   }
   if (!dep) return { error: tf("Transfer: the aim at {0} did not converge", probe ? probe.name : lagrangeName(target)) };
+
+  if (norm(dep.dv) > fairBurn(ideal)) return tooDear(probe ? probe.name : lagrangeName(target), norm(dep.dv), ideal);
 
   const t1 = dep.t;
   const tArrive = guess.tArrive;

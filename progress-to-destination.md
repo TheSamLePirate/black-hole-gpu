@@ -24413,3 +24413,18 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Fusions** (`2285d998e`, `128dbecaf`) : les défauts corrigés des deux côtés n'ont plus qu'une version.
 - **Vu en jeu** (kerr-mini, job `20261229-061434-guides-fixes`) : `guides-fixes` 5/5, `crew-shuttle` 5/5 ; roue et commandes au doigt du drone, champ du
   nom, pages PRESS et HYD, voyants AP et A/THR de l'A320, voyants OFF du H145, unités de la navette au téléphone. La campagne spatiale, elle, ne l'est pas.
+
+### 2026-12-29 06:40 UTC — Le plan vers la Lune, juste pour tous les moteurs du jeu (`fix/plan-lune-endurance`, §19)
+
+- **Contribution à la destination** (§19, parcours complets : préparer, voler, arriver) : un plan proposé par l'ordinateur de vol est un plan qui se vole, quel
+  que soit le vaisseau.
+- **Vu** : l'Endurance recevait un départ à 8,18 km/s, à 897 732 km/s, ou un refus. Le défaut était plus ancien que le lot 1, qui l'avait déplacé : la visée
+  partait d'une poussée instantanée, et les vingt minutes de poussée de l'Endurance (0,23 g) la laissaient sur une tout autre orbite.
+- **Fait** ([our-plan.ts](src/system/our-plan.ts)) : `longBurn` cherche d'abord la poussée longue qui vaut l'impulsion ; la hauteur d'un passage sous le sol se lit
+  en continu, ce qui arrêtait la visée ; un départ au-delà de 1,3 fois l'impulsion et 150 m/s est refusé avec sa raison, au plan comme en vol.
+- **Preuves** : `tests/our-plan` (cinq accélérations de 0,115 à 85 g, huit orbites et dates, vers la Lune ; retour de la Lune et Mars à 0,232 g ; la navette
+  refusée ; témoin : l'impulsion volée par ce moteur manque la Lune de plus de 20 000 km) et `tests/endurance-moon` : le vol entier sans navigateur, 3 103 m/s
+  pour 3,10 km/s prévus, puis en orbite lunaire. Un Lander volé de même est arrivé à 100 km.
+- **Moins de calcul** : 9 175 pas d'intégration contre 39 103 pour le même plan à 2 g.
+- **Aussi** : la même correction et la même garde vers les points de Lagrange et le JWST ([lagrange-plan.ts](src/system/lagrange-plan.ts)).
+- **Limites** : pas revu en jeu. Vers le JWST et L1 Terre–Lune, le départ reste trop cher à tous les moteurs (il part sans attendre le bon plan) : au registre.

@@ -363,6 +363,10 @@ export default {
   "Free return: no path round {0} and back found from this orbit":
     "Retour libre : aucune trajectoire aller-retour trouvée depuis cette orbite ({0})",
   "Transfer: the aim at {0} did not converge": "Transfert : la visée n'a pas abouti ({0})",
+  "Transfer: the engine is too weak to leave {0} in one burn from this orbit ({1} of it for {2}) — a higher orbit, or more thrust":
+    "Transfert : moteur trop faible pour quitter {0} en une seule poussée depuis cette orbite ({1} de poussée pour {2}) — montez d'abord, ou plus de poussée",
+  "Transfer: the departure found towards {0} would cost {1}, the transfer is worth {2} — try another date or another orbit":
+    "Transfert : le départ trouvé vers {0} coûterait {1}, le transfert en vaut {2} — essayez une autre date ou une autre orbite",
   "Transfer: the aim at {0} did not converge (it would pass {1} away) — try another date or another orbit":
     "Transfert : la visée n'a pas abouti ({0} : passage à {1}) — essayez une autre date ou une autre orbite",
   "{0} burn in {1}": "poussée de {0} dans {1}",

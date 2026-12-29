@@ -416,6 +416,13 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : « Depuis : Earth », « Lunes de Earth », « Vers Moon », « Saturn » ; « Moon in the orbit's plane in 11.4 d · 3.14 km/s burn… (aim rough — corrections will refine it) » ; étapes « depart », « mcc », « capture » sur la carte. Attendu : du français, comme les lignes du tableau (« Départ », « Capture · Lune »).
 - **Preuve** : vu sur des captures du jeu et lu dans le code. **Piste** : le nom traduit des astres, déjà utilisé ailleurs ; une note faite de morceaux traduits. Guide à relire : `ranger`.
 
+### Vers le JWST ou un point L1 de la Lune : le départ part tout de suite, hors du plan, deux fois trop cher (relevé le 29 décembre 2026, session Unkernel)
+
+- **Où** : `src/system/lagrange-plan.ts`, `firstGuessLagrange` : le départ est cherché sur le premier tour de l'orbite seulement.
+- **Vu** (planificateur seul, 400 km à 28,5°, à 2 g) : 7,33 km/s vers le JWST, dont 7,05 en travers ; 4,71 km/s vers L1 Terre–Lune, pour environ 3,2 attendus. Le même
+  à 0,232 g : 7,71 et 5,69. Vers L2 Soleil–Terre en Halo : 3,23, juste.
+- **Piste** : attendre, comme vers la Lune (`planFromParking`), que l'arrivée passe dans le plan de l'orbite ; ou dire le surcoût et la date qui l'évite.
+
 ### ~~Plan vers la Lune : un point bas annoncé à 154 403 km~~ (relevé le 29 décembre 2026, guides, kerr-mini) — réglé le 29 décembre (`2d14a2c7a`) : volé d'abord : le plan passait vraiment à 102 000 km. L'orbite de départ tourne pendant l'attente, le plan ne le comptait pas ; il vise maintenant 92 à 110 km sur 28 dates, ou refuse avec sa raison
 
 - **Où** : Ranger en orbite terrestre basse, ordinateur de vol, MISSION, vers la Lune, orbite demandée à 100 km ; `src/system/our-plan.ts:1432`.
@@ -510,12 +517,17 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Où** : HUD d'espace près de Gargantua ; `src/ui/hud/declutter.ts:58` et `:69` : « amarré » y vaut « en train de s'amarrer ».
 - **Vu** : avec le Ranger au port, donc presque toujours, l'Endurance perd la boîte RELATIVITÉ, l'horizon, le cap et la trajectoire. Attendu : l'affichage normal une fois l'amarrage fini. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : ne garder ce tri que pendant l'approche du port. Guide à relire : `endurance`.
 
-### Endurance vers la Lune : le plan coûte 8,18 km/s au lieu de 3,11, ou des centaines de km/s, ou il est refusé (relevé le 29 décembre 2026, guides, kerr-mini)
+### ~~Endurance vers la Lune : le plan coûte 8,18 km/s au lieu de 3,11, ou des centaines de km/s, ou il est refusé~~ (relevé le 29 décembre 2026, guides, kerr-mini) — réglé le 29 décembre (`fix/plan-lune-endurance`) : 3,10 km/s, volé jusqu'à l'orbite lunaire (`tests/endurance-moon.test.ts`) ; balayage des moteurs dans `tests/our-plan.test.ts`
 
 - **Où** : `planParkingAt` et `aimAndBuild` (`src/system/our-plan.ts`), depuis `2d14a2c7a`. Endurance à 800 km, moteur Équipage, ordinateur de vol, MISSION, Lune, orbite à 200 km.
 - **Vu** : même scène et même date (1er octobre 2026), avant le lot 1 : départ à 3,11 km/s, tout en prograde, dans 27 h 48. Après : 8,18 km/s, dont 8,12 hors du plan de l'orbite, dans 20 h 52, soit une heure de poussée. Attendu : environ 3 km/s, ou un refus.
 - **Preuve** : deux captures du mini ; puis le vrai planificateur lancé sur une orbite de 800 km à 51,6°. À 2 g, 20 essais sur 20 donnent 2 982 à 3 004 m/s. À 0,232 g, celui de l'Endurance, cinq essais : quatre refus (la visée passerait à 155 941, 213 830, 217 969 et 286 903 km) et un plan accepté à 897 732 m/s (nœud à 133,6°, jour 0). Aucun n'a été volé.
 - **Supposé** : la poussée longue (une vingtaine de minutes sur une orbite de 101) met la visée en échec, et la recherche s'arrête sur une solution absurde. **Piste** : partir de la visée en impulsion puis l'allonger par paliers ; refuser un départ bien plus cher que le transfert de Hohmann. **Garde** : le même balayage à 0,232 g dans `tests/our-plan.test.ts`, coût borné. Guide à relire : `endurance` (note « Lisez toujours le prix du départ », images `carte-lune` et `plan-mission`).
+- **Cause** : plus ancienne que ce commit (le code d'avant donnait 5,54 km/s ou manquait la Lune de 217 000 km à la même accélération, sur d'autres dates). La
+  visée partait d'une poussée instantanée ; une poussée de vingt minutes laisse le vaisseau sur une tout autre orbite, et le calcul poursuivait une cible
+  hors d'atteinte. Une seconde cause arrêtait la visée : la hauteur d'un passage qui touche le sol était lue là où la trajectoire s'arrête.
+- **Correction** : `longBurn` cherche d'abord la poussée longue qui donne l'orbite de l'impulsion ; un départ qui coûte plus de 1,3 fois l'impulsion et 150 m/s
+  est refusé avec sa raison, au plan comme en vol. Un moteur trop faible pour une seule poussée (la navette, 0,055 g) est refusé et le dit.
 
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
