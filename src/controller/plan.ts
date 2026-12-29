@@ -61,7 +61,7 @@ import { burnOf, fullTanks } from "../shuttle/propulsion";
 import { AU_M, C_MPS, DAY_S, G0, M_METRES, M_SECONDS } from "../units";
 import { add as axpy, dot as dot3, lin, sub as sub3 } from "../math/vec3";
 import { frameNow } from "../frameclock";
-import { t, tf, tr } from "../i18n";
+import { auU, numLocale, t, tf } from "../i18n";
 import { nodeName } from "../game/node-names";
 
 import type { CameraController } from "../controls";
@@ -530,6 +530,8 @@ async function missionPlan(
       };
       const arrive = { body: target, t: res.mission.tArrive };
       this.fcPreview(burns, res.note, { ours: res.path, arrive });
+      // (the height flown: Saturn's asked under its rings is raised above them)
+      const flownKm = Math.round(res.mission.goal.altM / 1e3).toLocaleString(numLocale());
       const what = probe
         ? tf("rendezvous 200 m beside {0} on its Halo orbit ({1}), then station-keeping", probe.name, t(probe.place))
         : arrival === "halo"
@@ -537,10 +539,10 @@ async function missionPlan(
           : arrival === "station"
             ? t("station-keeping at the Lagrange point")
             : arrival === "orbit"
-              ? tf("into a {0} km orbit", spec.altKm ?? 200)
+              ? tf("into a {0} km orbit", flownKm)
               : arrival === "flyby"
-                ? tf("a flyby at {0} km", spec.altKm ?? 200)
-                : tf("round it at {0} km and back home to {1} km", spec.altKm ?? 200, spec.retKm ?? 200);
+                ? tf("a flyby at {0} km", flownKm)
+                : tf("round it at {0} km and back home to {1} km", flownKm, spec.retKm ?? 200);
       return {
         ok: true,
         note: res.note,
@@ -629,7 +631,7 @@ function missionTargets(this: CameraController): {
   const nav = this.ourNav(cam);
   const fmt = (m: number) =>
     m >= 1.495978707e10
-      ? `${(m / AU_M).toFixed(2)} ${tr({ fr: "UA", en: "AU" })}`
+      ? `${(m / AU_M).toFixed(2)} ${auU()}`
       : m >= 1e7
         ? `${Math.round(m / 1e3)
             .toLocaleString("en")

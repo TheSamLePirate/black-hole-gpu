@@ -2,7 +2,7 @@
 // against the scene's time — up to three chosen, stacked on one time axis; the window from a minute to
 // the whole flight; each curve's last value, its least and its most; the record exported as CSV.
 
-import { tr } from "../i18n";
+import { dayU, tr } from "../i18n";
 import { CHANNELS, type RecKey, recorder, type RecSample } from "../game/recorder";
 import { store } from "../util/storage";
 import { button, el, h } from "./kit";
@@ -44,7 +44,7 @@ function ago(s: number) {
   if (a < 120) return `−${a.toFixed(0)} s`;
   if (a < 7200) return `−${(a / 60).toFixed(a < 600 ? 1 : 0)} min`;
   if (a < 172800) return `−${(a / 3600).toFixed(1)} h`;
-  return `−${(a / 86400).toFixed(1)} d`;
+  return `−${(a / 86400).toFixed(1)} ${dayU()}`;
 }
 
 /** A value as a curve's labels write it. */

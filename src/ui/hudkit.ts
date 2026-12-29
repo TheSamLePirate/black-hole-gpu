@@ -1,5 +1,5 @@
 // Shared by the flight HUD and the map: colours, fonts, the markers, number formats.
-import { numLocale, dayU, auU } from "../i18n";
+import { numLocale, dayU, yearU, auU } from "../i18n";
 import type { Settings } from "../settings";
 import { AU_M, M_METRES } from "../units";
 
@@ -208,5 +208,5 @@ export function fmtDur(t: number, s: Settings) {
   if (sec < 7200) return `${Math.floor(sec / 60)}m${String(Math.floor(sec % 60)).padStart(2, "0")}s`;
   if (sec < 172800) return `${Math.floor(sec / 3600)}h${String(Math.floor((sec % 3600) / 60)).padStart(2, "0")}`;
   if (sec < 365.25 * 86400 * 2) return `${(sec / 86400).toFixed(1)} ${dayU()}`;
-  return `${(sec / (365.25 * 86400)).toFixed(1)} y`;
+  return `${(sec / (365.25 * 86400)).toFixed(1)} ${yearU()}`;
 }
