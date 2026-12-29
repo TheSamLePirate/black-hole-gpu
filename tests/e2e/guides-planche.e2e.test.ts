@@ -72,7 +72,7 @@ describe.skipIf(!E2E)("the guides' sheet", () => {
       W.push({ name: "ESSAI1", lat: g.lat + 0.12, lon: g.lon + 0.12 }, { name: "ESSAI2", lat: g.lat + 0.2, lon: g.lon + 0.35 }); c.routeChanged(); return 1; })()`);
     found.route = await app.js(`JSON.stringify(__bh.camera.nav.route.wps?.map((w) => w.name))`);
     await app.js(`(__bh.camera.navToggle(), 1)`).catch(() => {});
-    await app.waitFor(`/NAV/.test(String(__bh.camera.a320Fmgc.lat))`, 15_000).catch(() => {});
+    await app.waitOptional(`/NAV/.test(String(__bh.camera.a320Fmgc.lat))`, 15_000);
     await Bun.sleep(2000);
     await look(6, -15.6, 13);
     found.nav = await app.js(`__bh.camera.a320Fmgc.lat`);

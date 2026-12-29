@@ -124,7 +124,7 @@ describe.skipIf(!E2E)("the spacecraft's missions, whole", () => {
     await begin("rescue", 0);
     await app.press("KeyB");
     // (on its way: seen from under 120 m)
-    await app.waitFor("(__bh.camera.dockInfo?.range ?? 1e9) < 120", 60_000).catch(() => {});
+    await app.waitOptional("(__bh.camera.dockInfo?.range ?? 1e9) < 120", 60_000);
     await shot("rescue-2-approche");
     await until("!__bh.camera.spaceMission", 6);
     await whole("rescue");
