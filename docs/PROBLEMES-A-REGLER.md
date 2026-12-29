@@ -360,7 +360,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Où** : `src/game/modes.ts`, `planMode` : le cas sans sol dessous est refusé, l'autre non.
 - **Preuve** : supposé, lu dans le code, non essayé. **Piste** : l'essayer en vol à 100 m, puis refuser en l'air. Guide à relire : `commun`.
 
-### ~~A320 : un autofrein armé supprime le freinage au ralenti pendant le roulage (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`e968d4029`) : sous 40 kt, le ralenti freine même autofrein armé (choix de Sam) ; les quatre cas dans `tests/a320-rolling.test.ts`, GRD-6 dans l'explorateur de l'A320 au sol
+### ~~A320 : un autofrein armé supprime le freinage au ralenti pendant le roulage (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`e968d4029`, `71c4190a9`) : sous 40 kt, le ralenti freine même autofrein armé (choix de Sam) ; les quatre cas dans `tests/a320-rolling.test.ts`, GRD-6 dans l'explorateur de l'A320 au sol
 
 - **Où** : `src/controller/motion.ts:543`.
 - **Preuve** : lu dans le code ; peut-être voulu. **Piste** : à trancher par Sam ; le guide l'explique. Guide à relire : `a320`.
