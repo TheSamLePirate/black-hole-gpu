@@ -509,6 +509,33 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   Les essais ne sont pas touchés : chacun part avec sa propre copie. L'effet sur ce qui lit cette copie-là n'est pas cherché.
 - **Piste** : regarder ce qui y est modifié avant d'y toucher.
 
+## À l'arrivée à Nice, le worker des tuiles reste parfois occupé près d'une minute (relevé le 28 décembre 2026, sous le profileur, kerr-mini)
+
+- **Vu** : 3 arrivées sur 13 le tiennent 53 à 57 s, au lieu de 7 à 11 ([mesures](progress/verif-calculs-2026-12-29/mesures.json)). Les autres workers et la page gardent leur vitesse. Vu seulement sous le profileur : sans lui, 9 arrivées
+  sans blocage, monde complet en 37 à 41 s. L'ancien calcul de l'eau ne l'a pas montré, en 8 arrivées.
+- **Écarté** : la charge de la machine ; les tuiles (969 rejouées une par une, 3 ms au pire) ; `fillRings` (0,03 à 0,35 s pendant ces trois blocages).
+- **Cause supposée** : le temps passe dans `readSVarint` et `loadGeometry`, les bibliothèques qui lisent les tuiles. Chrome optimise `readSVarint`, l'abandonne et recommence, environ 6 000 fois par arrivée, avec l'ancien calcul de l'eau aussi.
+- **Fait** : `1cc19c19e` lit ces nombres en entiers (4 à 6 abandons). Aucun blocage en 8 arrivées depuis, mais le hasard seul donnerait ce résultat environ une fois sur cinq : **pas prouvé réglé**.
+- **Piste** : si le blocage revient, garder le profil brut et la trace `--js-flags=--trace-deopt` du même passage ; sinon, une vingtaine d'arrivées de plus sous le profileur.
+
+## Edmunds : le bord de la forêt avance par à-coups d'environ 200 m en vol bas (relevé le 29 décembre 2026, kerr-mini)
+
+- **Vu** : à 70 m du sol, un rang d'arbres apparaît d'un coup au bord, et les arbres proches changent de détail, chaque fois que la zone est replacée. Ancien : l'image qui plaçait les arbres elle-même le faisait aussi.
+- **Cause** (lue dans le code) : les arbres proches sont placés jusqu'à 720 m du centre de la zone, qui n'est refaite qu'après 210 m. Le bord n'est alors plus qu'à 510 m de la caméra, alors que le fondu des arbres commence vers 560 m (`src/edmunds-forest.ts`, `edmunds-forest.wgsl`).
+- **Piste** : placer les arbres 210 m plus loin que le fondu, ou refaire la zone plus souvent, maintenant que le placement est hors de l'image. Le nombre d'arbres est plafonné à 12 000 et la vue coûte déjà 81 ms de GPU : à mesurer.
+
+## Edmunds : les arbres lointains d'un versant sont là ou non selon l'endroit d'où la zone lointaine a été placée (relevé le 29 décembre 2026, kerr-mini)
+
+- **Vu** : même caméra, même heure, deux zones lointaines placées à des endroits différents : le versant du fond est couvert d'arbres dans une capture, nu dans l'autre.
+- **Cause supposée** (lue dans le code) : la couche dense s'arrête à 3 600 m du centre de la zone, qui n'est refaite qu'après 3 200 m (`src/edmunds-placement.ts`, `src/edmunds-forest.ts`). Devant la caméra, il peut n'en rester que 400 m.
+- **Piste** : refaire la zone lointaine plus tôt ; elle prend 52 à 64 ms dans le worker.
+
+## Edmunds au-dessus de la forêt : 81 ms de GPU par image sur le Mac mini (mesuré le 28 décembre 2026, e2e `edmunds-cost`)
+
+- **Mesuré** : vue « oasis », 81 à 83 ms au médian, avec l'ancien placement comme avec le nouveau. En vol, environ 150 rafraîchissements de plus de 50 ms en 25 s. La cible de cette machine est de 30 images/s, 33 ms.
+- **Où** : `body lite (raster)`, le sol, est le premier poste (52 ms relevés par le profileur, dont les passes se recouvrent). Le placement des arbres n'y est pour rien.
+
+
 ## ~~A320 : les spoilers sol « armés » en vol se désarment aussitôt (relevé le 28 décembre 2026, session Crew)~~ — réglé le 28 décembre (`a8e35cc03`, `src/a320/spoilers.ts`), le bouton de Crew remis
 
 - **Vu** : l'ordre « spoilers sol armés » de la console Crew ne tenait pas ; l'essai de l'A320 lit le bouton désarmé une demi-seconde après. Le
