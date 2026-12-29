@@ -2488,7 +2488,7 @@ function askAboard() {
   if (station.place !== "aboard" || to === null || !net.room || !model.holds(to) || model.aboardWith(to) || aboardAsked.has(to)) return;
   if (model.crafts().find((c) => c.member.slot === to)?.snapshot?.craft?.kind !== "spacecraft") return;
   aboardAsked.set(to, "asked");
-  net.event({ kind: "crew-aboard", v: 1, to, station: `${station.call} · ${Lp(station.title)}` });
+  net.event({ kind: "crew-aboard", v: 1, to, station: `${station.call} · ${Lp(station.title)}`, call: station.call, post: station.title });
   notice(L("Demande au pilote : à bord", "Asked the pilot: aboard"));
 }
 net.on("event", ({ from, ev }) => {

@@ -72,8 +72,26 @@ export class Capcom {
   private failSaid = false;
   /** down, still rolling: a skip back into the air is no lift-off */
   private rolling = false;
+  /** the lines on their way, each until it arrives */
+  private due: Timed[] = [];
+
+  /** This frame's: what has just arrived. `i` null: nothing for mission control to follow — nobody flies, a helicopter, another's craft —:
+   *  its history and the lines on their way are dropped, as at a change of craft. (An H145 on its field heard « Atlantis, Houston. You're
+   *  on your way »: the Shuttle left a moment before, 29 Dec 2026.) */
+  hear(i: CapcomInput | null): VoiceLine[] {
+    if (!i) {
+      this.reset();
+      return [];
+    }
+    if (this.prev && this.prev.callsign !== i.callsign) this.reset();
+    this.due.push(...this.update(i));
+    const now = this.due.filter((x) => x.at <= i.now);
+    this.due = this.due.filter((x) => x.at > i.now);
+    return now.map((x) => x.line);
+  }
 
   reset() {
+    this.due = [];
     this.rolling = false;
     this.prev = null;
     this.blackout = false;

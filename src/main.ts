@@ -1383,7 +1383,6 @@ async function main() {
   // mission control (PLAN-TARS T3): Houston and the tower on the flight's moments, the light's delay from the
   // Earth (measured every 2 s), the blackout's static; the last landing's grade for its word
   const capcom = new Capcom();
-  const capcomDue: { line: import("./audio/voice").VoiceLine; at: number }[] = [];
   let lastGrade: string | null = null;
   let lastReport: import("./game/report").FlightReport | null = null;
   let earthLight = { s: 0, at: -1e9 };
@@ -2536,7 +2535,6 @@ async function main() {
     voice.stop();
     callouts.reset();
     capcom.reset();
-    capcomDue.length = 0;
     score.reset();
     music.stop();
     lastGrade = null;
@@ -14491,7 +14489,8 @@ async function main() {
           }))
             voice.say(l);
         }
-        // (mission control — PLAN-TARS T3 —: its lines on the flight's moments, each when it arrives)
+        // (mission control — PLAN-TARS T3 —: its lines on the flight's moments, each when it arrives; the craft left: its history with it)
+        if (!settings.ship || !camera.piloting) capcom.hear(null);
         if (settings.ship && camera.piloting && !camera.spectating && status) {
           const wall = performance.now();
           const Msec = 4.925490947e-6 * settings.massSolar;
@@ -14508,39 +14507,33 @@ async function main() {
           const ph = phaseWatch.current;
           // (another's craft ours — a spectator's, a passenger's —: his flight, not ours to call)
           // (a helicopter: no Houston)
-          if (camera.puppet || camera.flownHeli()) capcom.reset();
-          else
-            capcomDue.push(
-              // (the Shuttle's launch has its own words for the lift-off: controller/ascent.ts)
-              ...capcom.update({
-                launch: !!camera.ascent,
-                units: settings.units,
-                now: wall,
-                side: status.side,
-                stage: ph?.stage ?? null,
-                mode: ph?.mode ?? null,
-                callsign: VESSELS[fleet.active].callsign ?? VESSELS[fleet.active].name,
-                height: info.surface?.alt ?? null,
-                orbit: status.orbit ? { apKm: status.orbit.apKm, peKm: status.orbit.peKm } : null,
-                entry: camera.entryRun?.phase ?? null,
-                site: camera.entryRun?.site?.name ?? null,
-                final: rv ? { rwy: rv.rwy, des: rv.des, wind: rv.wind ? { from: rv.wind.from, u10: rv.wind.u10 } : null } : null,
-                plasma: A?.inAir ? Math.min(Math.max((Math.log10(Math.max(A.heat, 1)) - 4.6) / 1.7, 0), 1) : 0,
-                stopped: !!camera.ourLanded && !camera.rolling,
-                docked: !!info.links.length,
-                grade: lastGrade,
-                failed: !!camera.airFlight.failure,
-                lightS: earthLight.s,
-                warp: settings.timeSpeed * Msec,
-                drone: fleet.active === "drone",
-              }),
-            );
-          const heard = camera.houstonHears();
-          for (let k = capcomDue.length - 1; k >= 0; k--)
-            if (capcomDue[k]!.at <= wall) {
-              const { line } = capcomDue.splice(k, 1)[0]!;
-              if (heard) voice.say(line);
-            }
+          const calls =
+            camera.puppet || camera.flownHeli()
+              ? capcom.hear(null)
+              : // (the Shuttle's launch has its own words for the lift-off: controller/ascent.ts)
+                capcom.hear({
+                  launch: !!camera.ascent,
+                  units: settings.units,
+                  now: wall,
+                  side: status.side,
+                  stage: ph?.stage ?? null,
+                  mode: ph?.mode ?? null,
+                  callsign: VESSELS[fleet.active].callsign ?? VESSELS[fleet.active].name,
+                  height: info.surface?.alt ?? null,
+                  orbit: status.orbit ? { apKm: status.orbit.apKm, peKm: status.orbit.peKm } : null,
+                  entry: camera.entryRun?.phase ?? null,
+                  site: camera.entryRun?.site?.name ?? null,
+                  final: rv ? { rwy: rv.rwy, des: rv.des, wind: rv.wind ? { from: rv.wind.from, u10: rv.wind.u10 } : null } : null,
+                  plasma: A?.inAir ? Math.min(Math.max((Math.log10(Math.max(A.heat, 1)) - 4.6) / 1.7, 0), 1) : 0,
+                  stopped: !!camera.ourLanded && !camera.rolling,
+                  docked: !!info.links.length,
+                  grade: lastGrade,
+                  failed: !!camera.airFlight.failure,
+                  lightS: earthLight.s,
+                  warp: settings.timeSpeed * Msec,
+                  drone: fleet.active === "drone",
+                });
+          if (camera.houstonHears()) for (const line of calls) voice.say(line);
           // (the score: the moment's piece — none: silence)
           const ph2 = phaseWatch.current;
           const plasmaNow = A?.inAir ? Math.min(Math.max((Math.log10(Math.max(A.heat, 1)) - 4.6) / 1.7, 0), 1) : 0;

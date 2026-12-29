@@ -4004,6 +4004,7 @@ from the Earth and dropped when that delay (the light's time divided by the warp
 | member | type | meaning |
 |---|---|---|
 | `update(input)` | `(i: CapcomInput) => Timed[]` | the frame's lines and when they arrive |
+| `hear(input)` | `(i: CapcomInput \| null) => VoiceLine[]` | the frame's lines that have just arrived, those on their way kept until they do; `null` (nobody flies, a helicopter, another's craft) or another `callsign`: the history and the lines on their way dropped — what main.ts calls |
 | `reset()` | `() => void` | forgets the flight's history (a new flight) |
 | `blackout` | `boolean` | in the plasma's blackout now (the lines held till it ends) |
 

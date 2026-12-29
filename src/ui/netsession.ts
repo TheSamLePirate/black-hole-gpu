@@ -696,7 +696,13 @@ export class NetSession {
           // (a crew screen asks for a station aboard: the pilot's agreement — its orders live then, no light's time)
           const m = net.room?.members.find((x) => x.slot === from);
           if (m?.role !== "instruments") return;
-          const st = String((ev as unknown as { station?: unknown }).station ?? "").slice(0, 24);
+          const s0 = ev as unknown as { station?: unknown; call?: unknown; post?: Partial<Record<"fr" | "en", unknown>> };
+          // (the post's name in our language; an older console's line, in its own)
+          const post = s0.post?.[lang];
+          const st = (typeof s0.call === "string" && typeof post === "string" ? `${s0.call} · ${post}` : String(s0.station ?? "")).slice(
+            0,
+            32,
+          );
           const answer = (yes: boolean) => {
             this.crewAboard.set(from, yes);
             this.net?.event({ kind: "crew-aboard-ok", to: from, ok: yes });

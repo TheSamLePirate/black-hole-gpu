@@ -89,6 +89,22 @@ test("lift-off, a good orbit, the escape: Houston's, with the light's delay", ()
   expect(out[2]!.at - 400).toBeCloseTo(1300, 6);
 });
 
+test("the craft left, or another taken: neither the lines on their way nor a moment astride the two (29 Dec 2026)", () => {
+  const ids = (frames: (Partial<CapcomInput> | null)[]) => {
+    const c = new Capcom();
+    return frames.flatMap((f, k) => c.hear(f && { ...base, now: k * 1000, ...f }).map((x) => x.id));
+  };
+  // (the witness: the same craft all along hears both, the second three seconds late)
+  const orbit = { stage: "orbit" },
+    away = { stage: "escape", lightS: 3 };
+  expect(ids([{ stage: "air" }, orbit, away, away, away, away])).toEqual(["orbit", "escape"]);
+  expect(ids([{ stage: "air" }, orbit, null, away, away, away, away])).toEqual(["orbit"]);
+  expect(ids([{ stage: "air" }, orbit, away, null, away, away, away])).toEqual(["orbit"]);
+  const other = { ...away, callsign: "Lander" };
+  expect(ids([{ stage: "air" }, orbit, other, other, other, other])).toEqual(["orbit"]);
+  expect(ids([{ stage: "air" }, orbit, away, other, other, other, other])).toEqual(["orbit"]);
+});
+
 test("the blackout: warned as it begins, silent in it, 'how do you read' after — what was said meanwhile after that", () => {
   const { out, c } = fly([
     { stage: "entry", entry: "entry", plasma: 0 },
