@@ -386,6 +386,18 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Cause (lue dans le code)** : il porte la classe `pls-search` sans `tt-search` ; `src/ui/menus.css:141` lui donne alors 260 px dans le sens de la hauteur.
 - **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : les deux classes, comme `src/ui/settings/player.ts:316`. Guide à relire : `drone` (`diff`).
 
+### Navette, montée automatique : les boutons du poste allument CSS (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : boutons PITCH et ROLL/YAW ; `src/main.ts:5762` (`auto` ne compte que `entry` et `land`), `src/shuttle/deckgame.ts:639`.
+- **Vu** : pendant la montée guidée, ils disent CSS (le pilote tient) alors que l'écran de vol dit « DAP: Auto ». Attendu : AUTO tant que le guidage vole.
+- **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : compter aussi la montée, les abandons et les autopilotes d'orbite. Guide à relire : `navette`.
+
+### Rentrée : la carte de l'autopilote est titrée « ENTRY » (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : `src/controller/lowthrust.ts:2056` à `:2191` ; aucune traduction de « ENTRY » dans `src/i18n/`.
+- **Vu** : « ENTRY » en tête d'une carte écrite en français. Attendu : « RENTRÉE ». **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : l'ajouter aux traductions. Guide à relire : `navette`, `ranger`, `lander`.
+- À vérifier au même endroit : la carte annonce un toucher 760 m après le seuil, `docs/VOL-VAISSEAUX.md` dit 380 à 600 m. Ce même document (leçon 8 ter) place les vannes des moteurs orbitaux au plafond à gauche ; elles sont à droite, sur O8.
+
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
 - `docs/VOL-HELICOPTERES.md` : B pour les flotteurs ; protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
