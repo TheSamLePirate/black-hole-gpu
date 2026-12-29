@@ -65,6 +65,10 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 
 - **Vu** : la hauteur demandée est relevée au-dessus des anneaux, la ligne d'arrivée gardait celle demandée.
 
+### Ordinateur de vol : le tableau des poussées est coupé à droite (relevé le 29 décembre 2026, e2e `missions-entieres`, kerr-mini)
+
+- **Où** : onglet MISSION, un plan prévisualisé, fenêtre de 1600 × 900. **Vu** : [les colonnes après PRO sortent de la carte](progress/guides-defauts/plan-saturne-apres.jpg). **Piste** : des colonnes plus étroites, ou les corrections sur deux lignes.
+
 ### Mer de Glace : des murs droits d'une vingtaine de mètres pendant que le relief se charge (relevé le 29 décembre 2026, e2e `heli-rescue`, kerr-mini)
 
 - **Où** : secours « L'alpiniste de la Mer de Glace », en arrivant sur le glacier par ses propres moyens. **Vu** : [un carré de glacier plus bas que ses voisins, bordé de murs](progress/guides-defauts/mer-de-glace-murs.jpg), « Relief · 177 tiles » en cours ; plus rien une minute après.

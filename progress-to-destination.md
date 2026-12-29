@@ -24446,3 +24446,24 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   `title-plane`, `title-ship`, `title-foot`, `title-drone`, `title-more`, `entry`, `pause`, `pad`, `a11y`, `gpu-help`.
 - **Limites** : Safari, iPad, Windows et vrai téléphone pas essayés ; chaleur du titre non mesurée. Deux défauts d'image du jeu trouvés en route et
   inscrits à [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+
+### 2026-12-29 06:50 UTC — Missions volées en entier, planche avant/après (`fix/missions-entieres`)
+
+- **Contribution à la destination** (§19 : l'expérience complète) : les chapitres 2 et 3, l'ISS, le sauvetage et les trois secours en hélicoptère vont du
+  choix de la mission à leur compte rendu, dans la page.
+- **Trouvé en les volant, et réglé** :
+  - le plan vers Saturne était refusé d'un point de l'orbite sur trois (`3d541b5f5`) : la croisière se calculait dans un repère que les lunes de Saturne
+    secouent, avec des pas de plusieurs jours. Elle se calcule autour du Soleil. Après 1 500 jours, l'écart à un calcul fin passe de 7,25 millions
+    de km à 1 756 km, pour 211 pas au lieu de 174 ; 12 départs sur 12, contre 8, à 40 km de la hauteur demandée ;
+  - « Le sauvetage » se gagnait en une seconde, l'amarrage du Lander comptant pour le nôtre ; le trou de ver n'avait pas de consigne ;
+  - une mission commençait derrière la carte laissée ouverte ; « sun », « AU », « y » et « 200 km » au lieu de 91 904 dans le plan en français ;
+  - le drone du lac Blanc, sur une pente de 30° quand le relief fin arrivait, refusait d'armer (`34376f4ed`) ;
+  - « SINK RATE » de l'A320 en palier, et les crédits des données sur le manche du téléphone (`2641dda65`, `efe9df28b`).
+- **Preuves** : kerr-mini, job `20261229-074629-guides-planche` (`a82c78987`, avant la fusion de l'intégration) : `missions-entieres` 4/4, `heli-rescue` 4/4 trajets
+  volés (`WHOLE=1` : 62, 100 et 98 sur 100), `guides-planche` 5/5 ; `guides-fixes` 5/5 au job `20261229-071026-guides-planche` (`c3961313f`). Ici : 77
+  essais de trajectoires, 17 explorateurs touchés dont celui du drone ; après la fusion (`a83fced89`), les 15 essais du planificateur, les
+  essais proches du changement, `check:proofs` et `tsc`. `flight-explore`, `flight-orders-explore` et `room-held-explore` reviennent à la CI
+- **Planche** : [lot-crew.html](docs/progress/guides-defauts/lot-crew.html), captures et mesures de kerr-mini.
+- **Limites** : le vol lui-même garde le repère de Saturne ; à plus d'une demi-journée de jeu par image, il s'écarte du trajet de la carte (59 000 km en
+  400 jours à 2 jours par image), au registre. Des murs droits se voient sur la Mer de Glace pendant que le relief se charge, au registre.
+  Coût d'image non mesuré.
