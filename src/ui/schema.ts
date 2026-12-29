@@ -5634,6 +5634,23 @@ export const SCHEMA: ControlDef[] = [
     keywords: "sea ships boats fishing sailing cargo ferry life mer bateaux navires pêche voiliers",
   },
   {
+    key: "nearSea",
+    type: "choice",
+    section: "sky",
+    group: "The Earth",
+    label: "The sea up close",
+    style: "segmented",
+    options: [
+      { value: "off", label: "Off" },
+      { value: "low", label: "Low" },
+      { value: "medium", label: "Medium" },
+      { value: "high", label: "High" },
+    ],
+    effect: "none",
+    help: "Within some hundred metres of the Earth's shores and seas: breakers on the bar, foam, the wash running up the sand, the bed through the water, and the view from under it. Lower: coarser waves and less spray. Off: the open sea's waves up to the shore, lighter for small GPUs.",
+    keywords: "sea beach shore breakers surf foam underwater mer plage rivage vagues rouleaux écume sous l'eau",
+  },
+  {
     key: "seaFft",
     type: "toggle",
     section: "sky",

@@ -164,6 +164,7 @@ export const PLAYER_MENU: PlayerGroup[] = [
       "earthSceneryShadows",
       "earthGrass",
       "earthGrassDensity",
+      "nearSea",
       "seaFft",
       "refraction",
       "mirage",

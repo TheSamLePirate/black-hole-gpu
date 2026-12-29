@@ -17,6 +17,8 @@ const VIEWS: Record<string, [number, number, number, number]> = {
   under: [120, -1.9, 25, 3],
   // (on foot, there: the walker wades)
   foot: [7, 0, 60, 0],
+  // (a helicopter in the hover, seen from outside: its rotor's wash on the water)
+  hover: [60, 9, 90, 0],
 };
 /** the beach: a place on it, the open sea's heading there [°] */
 const BEACH = { lat: 43.0669, lon: 6.1296, sea: 268 };
@@ -78,6 +80,33 @@ test.skipIf(!E2E)(
         expect(r.off).toBeGreaterThan(off - 1.5);
         expect(r.bed).toBeLessThan(0);
       };
+      /** a helicopter held there, seen from outside */
+      const hover = async ([off, h, turn]: [number, number, number, number]) => {
+        const p = await offShore(off);
+        await app.js(
+          `(() => { __bh.camera.character.active && __bh.camera.character.stop(); __bh.camera.spectator = null; __bh.settings.vessel = "h145"; return 1; })()`,
+        );
+        await app.waitFor(`__bh.fleet.active === "h145"`, 60_000);
+        const hdg = (BEACH.sea + turn) % 360;
+        // (heli.air's height is over the ellipsoid: the sea lies `geoid` over it — 48 m here, and it was put under the water; higher
+        // first, then its autopilot brings it down to the hover)
+        const why = await app.js(`__bh.heli.air({ lat: ${p[0]}, lon: ${p[1]}, h: ${h + 20 + geoid}, hdg: ${hdg}, speed: 0 }) ?? null`);
+        if (why) throw new Error(`hover: ${why}`);
+        await app.js(`(__bh.heli.go({ lat: ${p[0]}, lon: ${p[1]}, name: "SEA", hover: ${h} }), __bh.settings.shipMount = "quarter", 1)`);
+        const read = () =>
+          app.js<{ alt: number; gs: number; lost: string | null; wash: number[] }>(`(() => { __bh.touch(); const g = __bh.camera.geoNow();
+            return { alt: +g.alt.toFixed(1), gs: +g.gs.toFixed(1), lost: __bh.camera.heliNow().lost ?? null, wash: __bh.renderer.seaWakes.filter((w) => w.len < 0).map((w) => +w.len.toFixed(2)) }; })()`);
+        let now = await read();
+        for (const t0 = Date.now(); Date.now() - t0 < 40_000 && !now.lost && !(now.alt < h + 6 && now.gs < 1.5); now = await read())
+          await Bun.sleep(500);
+        console.log(JSON.stringify({ hover: now }));
+        // (whole, over the water and pressing on it: a craft lost or under the sea shows nothing of its wash)
+        expect(now.lost).toBeNull();
+        expect(now.alt).toBeGreaterThan(2);
+        expect(now.alt).toBeLessThan(h + 8);
+        expect(now.wash.length).toBe(1);
+        await Bun.sleep(4000);
+      };
       const stats = () => app.js<Stats | null>(`(() => { __bh.touch(); return __bh.renderer.nearSea?.stats() ?? null; })()`);
       const wanted = process.env.NEAR_VIEWS?.split(",");
       let first = true,
@@ -98,6 +127,7 @@ test.skipIf(!E2E)(
           first = false;
         }
         if (name === "foot") await walk(v[0], v[2]);
+        else if (name === "hover") await hover(v);
         else await place(v);
         const t0 = Date.now();
         let st = await stats();

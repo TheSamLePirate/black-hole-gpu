@@ -14253,7 +14253,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** the near sea (src/sea/near-sea.ts, PLAN-MER-PROCHE-AAA): breakers, foam, the wash, the view under water, near the Earth's sea */
   nearSea: NearSeaLayer | null = null;
   /** the setting: its water's quality, "off" none */
-  nearSeaQuality: NearSeaQuality | "off" = "medium";
+  /** a measure's own quality of the near sea; null: the setting's */
+  nearSeaQuality: NearSeaQuality | null = null;
   private frameSplit: (() => void) | null = null;
   /** the ground the game lands on, at a geodetic normal [m over the ellipsoid] */
   private earthGroundOf: ((g: Vec3, foot?: number) => number) | null = null;
@@ -14340,7 +14341,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       H = this.seaHere,
       S = this.seaSurf;
     if (!near || !cam || !H || H.world || !S || this.bodyRasterNow || this.lastBodies[near.index]?.id !== "earth") return null;
-    if (this.nearSeaQuality === "off" || !this.earthGroundOf) return null;
+    const quality = this.nearSeaQuality ?? s.nearSea;
+    // (its materials read twenty-odd textures and nine buffers in a stage: a device made with less keeps the game's own sea)
+    const L = this.device.limits;
+    if (quality === "off" || !this.earthGroundOf) return null;
+    if (L.maxSampledTexturesPerShaderStage < 32 || L.maxStorageBuffersPerShaderStage < 9) return null;
     const g = patchGeodetic(near, WGS84_F);
     const n = g.normal,
       e: Vec3 = [-Math.sin(g.lon), Math.cos(g.lon), 0],
@@ -14379,7 +14384,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       sun: local(near.light),
       sunlight: (this.keyLight?.rgb ?? [0, 0, 0]).map((x) => x * pre) as Vec3,
       sea: { wind, swell, look: coastWater(coastKd(g.lat, g.lon)) },
-      quality: this.nearSeaQuality,
+      quality,
       mPerM: 1476.625 * (s.massSolar || 1),
       probe:
         // (its image lies on the rest frame's own axes: trace.wgsl env, envX to envZ)
