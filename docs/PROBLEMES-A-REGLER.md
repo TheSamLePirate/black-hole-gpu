@@ -240,14 +240,14 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 ### De l'anglais dans l'interface française (relevé le 29 décembre 2026, guides)
 
 - **Où** : Interface française.
-- **Vu** : « IN FLIGHT », « IN ORBIT » (pause, Continuer), « rpm », « shuttle », « Warp managed by the hub… », « 7,178 km ». Attendu : du français.
+- **Vu** : « IN FLIGHT », « IN ORBIT » (pause, Continuer), « rpm », « shuttle », « Warp managed by the hub… », « 7,178 km » ; TARS hors ligne : « 1.5 kilomètres au-dessus de Terre. IN FLIGHT. » (`src/game/tars.ts:241`) ; ordinateur de vol : « AT AP », « AT PE », « NOW » (`src/ui/fc/computer.ts:355`, `:831`), noms des sites. Attendu : du français.
 - **Preuve** : vu sur une capture du jeu. **Piste** : les traductions de `src/game/orbit.ts:238` existent déjà ; ajouter les autres, et la virgule française. Guide à relire : `commun`, `endurance`.
 
-### Atlas : des grues dans la couche des phares (relevé le 29 décembre 2026, guides)
+### Atlas : des grues mêlées aux phares, aux noms bruts d'OpenStreetMap (relevé le 29 décembre 2026, guides)
 
-- **Où** : Atlas, couche Phares.
-- **Vu** : Des grues (« Tower crane · node/… »). Attendu : des phares.
-- **Preuve** : vu sur une capture du jeu. **Piste** : filtrer la couche sur les phares, écarter les noms bruts d'OpenStreetMap. Guide à relire : `commun`.
+- **Où** : Atlas ; couche d'exemple « Cranes of the World », allumée par défaut (`src/gis/samples.ts:46`, `defaultOn: true`).
+- **Vu** : des grues (« Tower crane · node/… ») parmi les phares ; elles restent même quand Phares est éteint. Attendu : rien que ce que le joueur a demandé, avec des noms lisibles.
+- **Preuve** : vu sur une capture du jeu. **Piste** : éteindre cette couche par défaut, ou lui donner sa case et des noms en français (corrigé le 29 décembre : l'entrée accusait d'abord la couche des phares). Guide à relire : `commun`.
 
 ### « Secours en montagne » n'est jamais affiché au titre (relevé le 29 décembre 2026, guides)
 
@@ -326,8 +326,9 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 
 ### H145 : voyants AP1 et A.TRIM, « OFF » allumé alors qu'ils sont engagés (relevé le 29 décembre 2026, guides)
 
-- **Où** : `src/heli/deck.ts:89`.
-- **Preuve** : supposé, lu dans le code, pas vu à l'image. **Piste** : regarder le poste, pilote automatique engagé. Guide à relire : `h145`.
+- **Où** : `src/heli/deck.ts:89` ; dessin des touches : `scripts/build-h145-cockpit.py:305`.
+- **Vu** : pilote automatique engagé (points verts sur HDG et TAS, ALT affiche « ON »), A.TRIM et AP1 affichent « OFF » en jaune.
+- **Preuve** : vu sur une capture du jeu (`console`) et lu dans le code. **Piste** : inverser l'état de ces touches, AP2 compris (caché sur l'image). Guide à relire : `h145`.
 
 ### EC130 : « 100 % » de carburant donne 215 kg dans un réservoir de 425 kg (relevé le 29 décembre 2026, guides)
 
@@ -397,6 +398,64 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Où** : `src/controller/lowthrust.ts:2056` à `:2191` ; aucune traduction de « ENTRY » dans `src/i18n/`.
 - **Vu** : « ENTRY » en tête d'une carte écrite en français. Attendu : « RENTRÉE ». **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : l'ajouter aux traductions. Guide à relire : `navette`, `ranger`, `lander`.
 - À vérifier au même endroit : la carte annonce un toucher 760 m après le seuil, `docs/VOL-VAISSEAUX.md` dit 380 à 600 m. Ce même document (leçon 8 ter) place les vannes des moteurs orbitaux au plafond à gauche ; elles sont à droite, sur O8.
+
+### Secours en montagne : l'aire de départ flotte au-dessus du sol (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : exercice « L'alpiniste de la Mer de Glace », au départ, H145 posé sur l'aire ronde.
+- **Vu** : le disque de l'aire est en l'air, son ombre décollée dessous, bien visible depuis la vue Poursuite. Attendu : une aire posée sur le terrain. **Preuve** : vu sur une capture du jeu (`secours-depart`). **Cause** : non cherchée. **Piste** : la hauteur du sol lue sous l'aire avant que le relief fin soit chargé, ou un disque plat sur une pente. Guide à relire : `h145`.
+
+### Barre du haut : « Saturne » à côté de la vue, en vol au-dessus de Chamonix (relevé le 29 décembre 2026, guides)
+
+- **Où** : barre du haut, bouton de la vue : « POURSUITE · Saturne » en H145, « POURSUITE · Lune » dans d'autres vols.
+- **Vu** : le nom d'un astre sans rapport avec le vol. Attendu : la Terre, ou rien près du sol. **Preuve** : vu sur toutes les captures du H145 où la barre est visible. **Cause** : non cherchée ; supposée : la cible gardée d'une scène précédente. **Piste** : ne montrer la cible qu'en vol spatial. Guide à relire : `h145`.
+
+### Lander : un site « à portée » à 150 km, la rentrée n'en corrige que 30 (relevé le 29 décembre 2026, guides)
+
+- **Où** : ordinateur de vol, ATTERRIR ; `src/controller/computer.ts:197` (150 km) contre `src/entry.ts:345` (`CAPSULE.reach`, 30 km).
+- **Vu** : Tranquillité annoncée à portée à 147,8 km. Attendu : la même portée des deux côtés. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : lire `CAPSULE.reach` ; sur un monde sans air, une autre règle (la descente à moteur). Guide à relire : `lander`.
+
+### Contrôle Mission dit « Arrêt des roues » au Lander, qui n'en a pas (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : `src/game/capcom.ts:176`, après un posé sur la Lune. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : « Contact » ou « Moteurs coupés » pour un appareil sans roues. Guide à relire : `lander`.
+
+### Descente sur la Lune : « ALTITUDE −0,6 km » sur la carte, 1,3 km sur l'échelle (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : HUD d'espace, carte RANGER en haut à droite et échelle d'altitude à droite.
+- **Vu** : deux hauteurs différentes sans dire leur référence (rayon moyen de la Lune d'un côté, sol dessous de l'autre). Attendu : la hauteur au-dessus du sol, ou la référence écrite. **Preuve** : vu sur une capture du jeu. **Piste** : écrire « sol » près du sol. Guide à relire : `ranger`, `lander`.
+
+### Finale : les étiquettes « VISÉE » et « RESSOURCE 90 m » l'une sur l'autre (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : HUD d'approche du Ranger, sur l'axe, vers 1,5 km de haut. **Preuve** : vu sur une capture du jeu (`hud-approche`). **Piste** : décaler l'une quand les deux points se touchent à l'écran. Guide à relire : `ranger`.
+
+### Rentrée normale : l'incidence de 40° affichée en rouge (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : HUD de rentrée du Ranger. **Vu** : 40° est l'incidence voulue, mais le rouge annonce une alarme. **Preuve** : relevé sur une capture du jeu par le rédacteur (`hud-rentree`), non relu dans le code. **Piste** : le seuil selon la phase. Guide à relire : `ranger`.
+
+### Drone photo au lac Blanc : sur le dos avant d'être armé (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : départ « lac Blanc », sol en pente.
+- **Vu** : roulis de 158° avant tout ordre, armement refusé (THROTTLE, ANGLE). Attendu : posé à plat, prêt à partir. **Preuve** : lu dans le journal d'une capture et vu à l'image ; cause non prouvée, supposée : la pente au point de départ. **Piste** : chercher une place plate autour du point. Guide à relire : `drone`.
+- Vu une fois aussi, au Champ-de-Mars : le 5 pouces enfoncé dans le sol en vue Poursuite, seule la batterie dépasse (`menu-modeles`).
+- À Paris, un repère « LUNE · 0.00 M » reste affiché en vol (`flip`, `lecon-carre`), sans doute la même cause que « Saturne » dans la barre du haut.
+
+### A320 : les pages PRESS et HYD de l'ECAM ne s'ouvrent jamais (relevé le 29 décembre 2026, guides)
+
+- **Où** : boutons PRESS et HYD de l'ECAM. Ils demandent `cabPressPage` et `hydraulicPage` (`src/a320/ecam/sd.ts:15` et `:23`) ; le dessin connaît `pressPage` et `hydPage` (`src/a320/du/sd-pages.ts:1074`).
+- **Vu** : la page CRUISE s'affiche à la place. Attendu : la pressurisation, l'hydraulique. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : les mêmes noms des deux côtés ; un essai qui presse chaque bouton et lit la page. Guide à relire : `a320`.
+
+### A320 : AP, A/THR et NAV restent éteints dans la barre du haut (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : `src/ui/flighthud.ts:2225` à `:2228`, qui lit les modes du F-35 (`i.jet.modes`).
+- **Vu** : pilote automatique et auto-manette engagés, les voyants restent éteints. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : lire le FMGC quand l'appareil est l'A320. Guide à relire : `a320`.
+
+### A320, FMA au décollage : « MAN FLXFLX+55 » (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : `src/a320/du/pfd.ts:457` et `:461` : le mode est écrit deux fois en poussée réduite. Attendu : « MAN FLX +55 ». **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : n'écrire que MAN dans la première case. Guide à relire : `a320`.
+
+### A320 : la route du ND reste en tirets avec NAV engagé (relevé le 29 décembre 2026, guides)
+
+- **Où** : `src/a320/du/nd-data.ts:210` lit `N.on.l`, que la touche NAV de l'A320 ne met pas. Attendu : un trait plein quand l'avion suit la route. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : lire le mode latéral du FMGC. Guide à relire : `a320`.
+- Au même endroit, à trancher : la page DOOR au poste et la page APU au démarrage ne s'ouvrent pas seules (`src/a320/du/sd.ts`, `pageFor`), au contraire du vrai avion ; lu dans le code.
 
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
