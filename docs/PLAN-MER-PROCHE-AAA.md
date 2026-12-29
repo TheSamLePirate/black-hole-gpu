@@ -59,9 +59,9 @@ lots roche, herbiers et eau remise au repos, non remesurés depuis :
 | Le long du rivage | 10,5 | 19,7 | +9,3 |
 | Dans les rouleaux | 10,0 | 17,8 | +7,8 |
 | À 40 m de haut | 11,0 | 21,8 | +10,8 |
-| Sous l'eau | 9,8 | 18,3 | +8,4 |
+| Sous l'eau (à −1,9 m, version précédente, deux allers-retours) | 11,3–11,8 | 16,5–18,8 | +4,7 à +7,5 |
 
-La première version coûtait +18 ms. Les plus lourdes : simulation 2,3–3,3, forme de l'eau 1–5 (à 40 m), visibilité 1–1,6. « Haute » : +7 à +21 ms de
+**Version finale, autre mesure** (temps d'image GPU médian, une série, Mac chaud) : bord 15,5 → 25,4 ms, sous l'eau 15,6 → 30,1 ms ; au bord, c'était 16,6 → 22,9 avant les roches et les herbiers : ces lots coûtent, combien exactement reste à mesurer. La première version coûtait +18 ms. Les plus lourdes : simulation 2,3–3,3, forme de l'eau 1–5 (à 40 m), visibilité 1–1,6. « Haute » : +7 à +21 ms de
 plus que « moyenne » selon la chauffe (une seule série) ; « basse » : proche de « moyenne » au bord, −2 à −3 à 40 m. kerr-mini, iPad, Windows : **non mesurés**.
 
 **Trois défauts trouvés et prouvés** : la sonde de lumière est rangée sur les axes du repère, pas de la caméra (le ciel était lu de travers, l'eau

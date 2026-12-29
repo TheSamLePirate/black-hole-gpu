@@ -178,7 +178,11 @@ test.skipIf(!E2E)(
         }
         if (SPOT === "almanarre" && name === "foot") await walk(v[0], v[2]);
         else if (name === "hover") await hover(v);
-        else await place(v);
+        else {
+          // (the near sea just switched on again by the timings: its bed is the camera's floor)
+          if (!first && v[1] < 0) await app.waitFor("__bh.touch(), __bh.renderer.nearSea.drawn", 20_000);
+          await place(v);
+        }
         const t0 = Date.now();
         let st = await stats();
         while (Date.now() - t0 < 45_000 && !(st?.state === "drawn" && st.share >= 1)) {
@@ -212,6 +216,9 @@ test.skipIf(!E2E)(
         await app.shot(`${OUT}/${name}.png`);
         if (process.env.NEAR_JS) console.log(JSON.stringify(await app.js(await Bun.file(process.env.NEAR_JS).text())));
         expect(st?.state).toBe("drawn");
+        // (under water in truth: put there before the bed was known, the camera was held a metre over the sea, and a cost "under water" was
+        // read above it — 29 Dec 2026)
+        if (v[1] < 0) expect(st?.under ?? -1).toBeGreaterThan(0.3);
         // (no water stands higher than a swell of 1.6 m can throw it: its columns stood to 17 m, for good, once the ground under them had
         // been laid anew — Six-Fours, 29 Dec 2026)
         const highest = await app.js<number | null>(HIGHEST);
