@@ -409,6 +409,35 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Où** : barre du haut, bouton de la vue : « POURSUITE · Saturne » en H145, « POURSUITE · Lune » dans d'autres vols.
 - **Vu** : le nom d'un astre sans rapport avec le vol. Attendu : la Terre, ou rien près du sol. **Preuve** : vu sur toutes les captures du H145 où la barre est visible. **Cause** : non cherchée ; supposée : la cible gardée d'une scène précédente. **Piste** : ne montrer la cible qu'en vol spatial. Guide à relire : `h145`.
 
+### Lander : un site « à portée » à 150 km, la rentrée n'en corrige que 30 (relevé le 29 décembre 2026, guides)
+
+- **Où** : ordinateur de vol, ATTERRIR ; `src/controller/computer.ts:197` (150 km) contre `src/entry.ts:345` (`CAPSULE.reach`, 30 km).
+- **Vu** : Tranquillité annoncée à portée à 147,8 km. Attendu : la même portée des deux côtés. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : lire `CAPSULE.reach` ; sur un monde sans air, une autre règle (la descente à moteur). Guide à relire : `lander`.
+
+### Contrôle Mission dit « Arrêt des roues » au Lander, qui n'en a pas (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : `src/game/capcom.ts:176`, après un posé sur la Lune. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : « Contact » ou « Moteurs coupés » pour un appareil sans roues. Guide à relire : `lander`.
+
+### Descente sur la Lune : « ALTITUDE −0,6 km » sur la carte, 1,3 km sur l'échelle (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : HUD d'espace, carte RANGER en haut à droite et échelle d'altitude à droite.
+- **Vu** : deux hauteurs différentes sans dire leur référence (rayon moyen de la Lune d'un côté, sol dessous de l'autre). Attendu : la hauteur au-dessus du sol, ou la référence écrite. **Preuve** : vu sur une capture du jeu. **Piste** : écrire « sol » près du sol. Guide à relire : `ranger`, `lander`.
+
+### Finale : les étiquettes « VISÉE » et « RESSOURCE 90 m » l'une sur l'autre (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : HUD d'approche du Ranger, sur l'axe, vers 1,5 km de haut. **Preuve** : vu sur une capture du jeu (`hud-approche`). **Piste** : décaler l'une quand les deux points se touchent à l'écran. Guide à relire : `ranger`.
+
+### Rentrée normale : l'incidence de 40° affichée en rouge (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : HUD de rentrée du Ranger. **Vu** : 40° est l'incidence voulue, mais le rouge annonce une alarme. **Preuve** : relevé sur une capture du jeu par le rédacteur (`hud-rentree`), non relu dans le code. **Piste** : le seuil selon la phase. Guide à relire : `ranger`.
+
+### Drone photo au lac Blanc : sur le dos avant d'être armé (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : départ « lac Blanc », sol en pente.
+- **Vu** : roulis de 158° avant tout ordre, armement refusé (THROTTLE, ANGLE). Attendu : posé à plat, prêt à partir. **Preuve** : lu dans le journal d'une capture et vu à l'image ; cause non prouvée, supposée : la pente au point de départ. **Piste** : chercher une place plate autour du point. Guide à relire : `drone`.
+- Vu une fois aussi, au Champ-de-Mars : le 5 pouces enfoncé dans le sol en vue Poursuite, seule la batterie dépasse (`menu-modeles`).
+- À Paris, un repère « LUNE · 0.00 M » reste affiché en vol (`flip`, `lecon-carre`), sans doute la même cause que « Saturne » dans la barre du haut.
+
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
 - `docs/VOL-HELICOPTERES.md` : B pour les flotteurs ; protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
