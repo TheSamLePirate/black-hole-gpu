@@ -218,7 +218,24 @@ describe.skipIf(!E2E)("on another player's wing, and in their view", () => {
       await around(150, 18, 1.6);
       await settled();
       await Bun.sleep(2000);
+      // (the eye's height the sea is drawn for, over two seconds: half a metre over her drone. The witness: placed for the frame's start, as
+      // until 28 Dec 2026 — controls.ts puppetStep —, the same sea drawn from hundreds of metres off, in black and white patches)
+      const eyes = () =>
+        b.js<[number, number]>(`(async () => { const h = []; const t = performance.now(); while (performance.now() - t < 2000) {
+          await new Promise((r) => requestAnimationFrame(r)); const s = __bh.renderer.seaSurf; if (s) h.push(s.hc); }
+          return [Math.min(...h), Math.max(...h)]; })()`);
+      await b.js(`(() => { const c = __bh.camera, f = c.puppetStep; c.puppetStep = () => f.call(c); return 1; })()`);
+      const was = await eyes();
+      await shot("5-son-drone-temoin");
+      await b.js(`(() => { delete __bh.camera.puppetStep; return 1; })()`);
+      await Bun.sleep(2000);
+      const eye = await eyes();
       await shot("5-son-drone");
+      const say = (r: number[]) => r.map((x) => x.toFixed(2)).join(" to ");
+      console.log(`  the eye over the sea drawn: ${say(eye)} m; the witness, placed a frame early: ${say(was)} m`);
+      expect(eye[0]).toBeGreaterThan(1);
+      expect(eye[1]).toBeLessThan(8);
+      expect(Math.max(...was.map(Math.abs))).toBeGreaterThan(20);
       const S = await b.js<{ rotors: number[]; mesh: string; osd: boolean }>(
         `(() => { const F = __bh.net.session.followed; return { rotors: F.drone.rotors, mesh: F.mesh, osd: !!__bh.camera.droneOsdState() }; })()`,
       );

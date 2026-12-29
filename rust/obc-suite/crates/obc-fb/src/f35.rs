@@ -2,8 +2,7 @@
 
 use crate::FbRunOpts;
 use anyhow::Result;
-use obc_core::{AvionicsBus, Framebuffer, RawKey, RawKeyReader, Telemetry, rgb};
-use serde_json::{Value, json};
+use obc_core::{AvionicsBus, Framebuffer, RawKey, RawKeyReader, Telemetry, Track, rgb};
 use std::fmt::Write as _;
 use std::time::Instant;
 
@@ -16,14 +15,6 @@ const C_AMB: u32 = rgb(255, 194, 64);
 const C_RED: u32 = rgb(255, 86, 78);
 const C_WHT: u32 = rgb(232, 248, 240);
 
-#[derive(Debug, Clone)]
-pub struct Track {
-    pub id: String,
-    pub brg_deg: f64,
-    pub dist_km: f64,
-    pub alt_m: f64,
-    pub hostile: bool,
-}
 
 #[allow(clippy::too_many_arguments)]
 pub fn render_f35_tsd(
@@ -151,56 +142,8 @@ pub fn render_f35_tsd(
     fb.draw_text(8, h - 17, scratch, C_WHT, 1);
 }
 
-fn fetch_tracks(bus: &AvionicsBus) -> Vec<Track> {
-    let Some(val) = bus.tars_tool("traffic", &json!({ "action": "list" })) else {
-        return Vec::new();
-    };
-    let arr = val
-        .get("aircraft")
-        .or_else(|| val.get("tracks"))
-        .and_then(Value::as_array)
-        .or_else(|| val.as_array());
-    let Some(list) = arr else {
-        return Vec::new();
-    };
-    list.iter()
-        .map(|item| {
-            let id = item
-                .get("callsign")
-                .or_else(|| item.get("id"))
-                .and_then(Value::as_str)
-                .unwrap_or("TRK")
-                .to_string();
-            let brg_deg = item
-                .get("bearing_deg")
-                .or_else(|| item.get("bearing"))
-                .and_then(Value::as_f64)
-                .unwrap_or(0.0);
-            let dist_km = item
-                .get("distance_km")
-                .or_else(|| item.get("dist_km"))
-                .and_then(Value::as_f64)
-                .or_else(|| item.get("dist_m").and_then(Value::as_f64).map(|m| m * 1e-3))
-                .unwrap_or(15.0);
-            let alt_m = item
-                .get("altitude_msl_m")
-                .or_else(|| item.get("alt_m"))
-                .and_then(Value::as_f64)
-                .unwrap_or(3000.0);
-            let hostile = item
-                .get("hostile")
-                .and_then(Value::as_bool)
-                .unwrap_or_else(|| id.starts_with("BOG") || id.starts_with("BND"));
-            Track {
-                id,
-                brg_deg,
-                dist_km,
-                alt_m,
-                hostile,
-            }
-        })
-        .collect()
-}
+/// The radar's modes as the craft's orders, in `modes`' order.
+const MODE_ORDERS: [&str; 3] = ["radar_rws", "radar_tws", "radar_stt"];
 
 pub fn run(args: &[String]) -> Result<()> {
     let opts = FbRunOpts::from_args(args);
@@ -213,7 +156,7 @@ pub fn run(args: &[String]) -> Result<()> {
     let mut rng_idx = 1usize;
     let modes = ["RWS", "TWS", "STT"];
     let mut mode_idx = 1usize;
-    let mut tracks = fetch_tracks(&bus);
+    let mut tracks = bus.tracks(24);
     let mut last_trk = Instant::now();
     let start = Instant::now();
     let mut frames = 0u32;
@@ -228,10 +171,14 @@ pub fn run(args: &[String]) -> Result<()> {
         }
         let t_frame = Instant::now();
         if last_trk.elapsed().as_secs_f64() >= 1.5 {
-            tracks = fetch_tracks(&bus);
+            tracks = bus.tracks(24);
             last_trk = Instant::now();
         }
         let tel = bus.telemetry().clone();
+        // (the radar's own mode: changed in the cockpit too)
+        if let Some(i) = tel.jet.as_ref().and_then(|j| modes.iter().position(|m| *m == j.radar_mode)) {
+            mode_idx = i;
+        }
         let sweep = (start.elapsed().as_secs_f64() * 2.2).sin() * 60.0;
         render_f35_tsd(
             &mut fb,
@@ -261,17 +208,17 @@ pub fn run(args: &[String]) -> Result<()> {
                 RawKey::Down | RawKey::Char('-' | '_') => rng_idx = rng_idx.saturating_sub(1),
                 RawKey::Right | RawKey::Char('r' | 'R') => {
                     mode_idx = (mode_idx + 1) % modes.len();
-                    let _ = bus.tars_tool("f35_radar", &json!({ "action": "mode", "mode": modes[mode_idx] }));
+                    let _ = bus.order(MODE_ORDERS[mode_idx], None);
                 }
                 RawKey::Left => {
                     mode_idx = (mode_idx + modes.len() - 1) % modes.len();
-                    let _ = bus.tars_tool("f35_radar", &json!({ "action": "mode", "mode": modes[mode_idx] }));
+                    let _ = bus.order(MODE_ORDERS[mode_idx], None);
                 }
                 RawKey::Enter | RawKey::Char('l' | 'L') => {
-                    let _ = bus.tars_tool("f35_radar", &json!({ "action": "lock_next" }));
+                    let _ = bus.order("lock", None);
                 }
                 RawKey::Char('c' | 'C') => {
-                    let _ = bus.tars_tool("f35_weapons", &json!({ "action": "countermeasures" }));
+                    let _ = bus.order("countermeasures", None);
                 }
                 _ => {}
             }

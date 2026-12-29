@@ -543,14 +543,22 @@ const CREW_CRAFT_DOMAIN: Domain = {
 
 const ACTIVITIES_DOMAIN: Domain = {
   id: "activities",
-  text: "the activities' one authority: controller/activity.ts (takeActivity, leaveActivities, the compositions), course.ts lessonFlying",
+  text: "the activities' one authority: controller/activity.ts (takeActivity, activitiesLeft, leaveActivities, the compositions), course.ts lessonFlying",
   threshold: 0.9,
   verify: [
     // (the explorer's own runs — not its witnesses, which want a cause —, then the graph's references)
-    ["bun", "test", "tests/verify/activities-explore.test.ts", "-t", "begun in every order|the starts reach|compositions by design"],
+    [
+      "bun",
+      "test",
+      "tests/verify/activities-explore.test.ts",
+      "-t",
+      "begun in every order|the starts reach|compositions by design|left for the airliner",
+    ],
   ],
   mutants: (read) => [
-    ...["partOf", "activityComposed", "takeActivity", "leaveActivities"].flatMap((f) => stepMutants(read, "src/controller/activity.ts", f)),
+    ...["partOf", "activityComposed", "takeActivity", "activitiesLeft", "leaveActivities"].flatMap((f) =>
+      stepMutants(read, "src/controller/activity.ts", f),
+    ),
     ...stepMutants(read, "src/controller/course.ts", "lessonFlying"),
   ],
 };
@@ -1858,7 +1866,65 @@ const BAILOUT_DOMAIN: Domain = {
   ],
 };
 
+// (28 Dec 2026, docs/PLAN-LINUX-OBC.md OBC-23: the Linux on-board computer at each craft's controls)
+const OBC_DOMAIN: Domain = {
+  id: "obc",
+  text: "the on-board computer's commands: obc/authority.ts (take, give, refusal), obc/craft.ts (orderCall, modeCall), obc/sim-adapter.ts (activityOf, apFlies, executeCommand, pilotTakes), obc/bh-rpc.ts guestRefusal, obc/ai-credit.ts (open, spentOut), obc/host-commands.ts askWithin",
+  threshold: 0.9,
+  covered: true,
+  verify: [
+    [
+      "bun",
+      "test",
+      "--bail",
+      "tests/obc-craft.test.ts",
+      "tests/obc-rpc.test.ts",
+      "tests/obc-guest-calls.test.ts",
+      "tests/obc-guard.test.ts",
+      "tests/obc-credit.test.ts",
+    ],
+    ["env", "OBC_DEPTH=2", "bun", "test", "--bail", "tests/verify/obc-explore.test.ts"],
+  ],
+  mutants: (read) => [
+    ...["take", "give", "refusal"].flatMap((f) => stepMutants(read, "src/obc/authority.ts", f)),
+    ...["orderCall", "modeCall"].flatMap((f) => stepMutants(read, "src/obc/craft.ts", f)),
+    ...["activityOf", "executeCommand", "pilotTakes"].flatMap((f) => stepMutants(read, "src/obc/sim-adapter.ts", f)),
+    ...stepMutants(read, "src/obc/bh-rpc.ts", "guestRefusal"),
+    ...["open", "spentOut"].flatMap((f) => stepMutants(read, "src/obc/ai-credit.ts", f)),
+    ...stepMutants(read, "src/obc/host-commands.ts", "askWithin"),
+  ],
+};
+
+// (28 Dec 2026, docs/PLAN-PUPITRE-CPX.md: the Circuit Playground panel)
+const PUPITRE_DOMAIN: Domain = {
+  id: "pupitre",
+  text: "the Circuit Playground panel (src/pupitre): link.ts (hear, fingers, letGo, disarm, take, listen, show, bye), pupitre.ts (gesture, adjust, repeat, do, answer), flash-guard.ts pass, host.ts (drop, tick, rest), modes.ts modeOf",
+  threshold: 0.9,
+  covered: true,
+  verify: [
+    [
+      "bun",
+      "test",
+      "--bail",
+      "tests/pupitre.test.ts",
+      "tests/pupitre-board.test.ts",
+      "tests/pupitre-sense.test.ts",
+      "tests/verify/pupitre-explore.test.ts",
+    ],
+  ],
+  mutants: (read) => [
+    ...["hear", "fingers", "letGo", "disarm", "take", "listen", "show", "bye"].flatMap((f) => stepMutants(read, "src/pupitre/link.ts", f)),
+    ...["gesture", "adjust", "repeat", "do", "answer"].flatMap((f) => stepMutants(read, "src/pupitre/pupitre.ts", f)),
+    ...stepMutants(read, "src/pupitre/flash-guard.ts", "pass", { flips: false }),
+    ...["drop", "tick", "rest"].flatMap((f) => stepMutants(read, "src/pupitre/host.ts", f)),
+    ...stepMutants(read, "src/pupitre/modes.ts", "modeOf"),
+    ...stepMutants(read, "src/pupitre/events.ts", "eventsBetween"),
+  ],
+};
+
 export const DOMAINS: Domain[] = [
+  PUPITRE_DOMAIN,
+  OBC_DOMAIN,
   BAILOUT_DOMAIN,
   LAUNCHPAD_DOMAIN,
   ORBITER_DOMAIN,
@@ -1924,7 +1990,7 @@ function makeCopy(): string {
   for (const p of ["src", "server", "tests", "scripts", "data", "package.json", "tsconfig.json", "bunfig.toml", "index.html"])
     if (existsSync(join(ROOT, p))) cpSync(join(ROOT, p), join(dir, p), { recursive: true });
   // (docs linked too: TARS's knowledge imports its pages — src/ai/knowledge.ts —, and the crew's domain builds his tools)
-  for (const p of ["node_modules", "assets", "docs"]) if (existsSync(join(ROOT, p))) symlinkSync(join(ROOT, p), join(dir, p));
+  for (const p of ["node_modules", "assets", "docs", "rust"]) if (existsSync(join(ROOT, p))) symlinkSync(join(ROOT, p), join(dir, p));
   return dir;
 }
 

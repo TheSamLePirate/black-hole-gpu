@@ -4,9 +4,16 @@ import { CameraController } from "../../src/controls";
 import { fleet } from "../../src/fleet";
 import { CHALLENGES } from "../../src/game/challenges";
 import { SCENARIOS } from "../../src/game/scenarios";
+import { type GameContext, GameTools } from "../../src/game/tools";
+import { t, tf } from "../../src/i18n";
+import { CraftRefused, flyMission } from "../../src/ui/airmission";
+import { type ChallengeHost, flyChallenge, flyFight, flyFigure } from "../../src/ui/challengepanel";
 import { flightViolations } from "../../src/verify/flight-invariants";
 import { flightKey } from "../../src/verify/flight-state";
-import type { Run } from "../helpers/flight";
+import { AIR_MISSIONS } from "../../src/game/airmissions";
+import { defaultSettings, presets } from "../../src/settings";
+import { VESSELS } from "../../src/vessels";
+import { type Run, resetFlights } from "../helpers/flight";
 import { type ExploreAction, type ExploreSpec, explore } from "./explorer";
 import { FLIGHT_ACTIONS, teardownWorld, WORLDS } from "./flight-world";
 
@@ -19,6 +26,8 @@ import { FLIGHT_ACTIONS, teardownWorld, WORLDS } from "./flight-world";
 //   HERE apart from the game's table (controller/activity.ts): a world of combat made for another one (`def.mission`), a figure
 //   lesson's own figure, a mission's own qualification;
 //   ACT-2:LEAVE-ALL — the pause's « leave the activity » leaves none;
+//   ACT-3:ITS-CRAFT — no activity goes on in another craft than the one that began it (28 Dec 2026: a challenge of the F-35 went on
+//   timing the helicopter; the mission, the fight and the qualification too), but in a craft of the fleet taken over in the fight;
 //   and the flight's FLT-1…7 (FLT-2: a lesson TARS flies is an automation — ⌫ ends it).
 // First run (9 Dec 2026, before controller/activity.ts): 26 pairs at once — a mission and a lesson, a challenge and a
 // qualification… — and ⌫ in a lesson's demonstration leaving the afterburner, set again by the lesson at its next frame.
@@ -97,6 +106,7 @@ interface Before {
 
 function spec(causes: Map<string, string[]>, depth = DEPTH): ExploreSpec<Run> {
   let path: string[] = [];
+  let left: string[] = [];
   return {
     setup: () => {
       path = [];
@@ -119,9 +129,15 @@ function spec(causes: Map<string, string[]>, depth = DEPTH): ExploreSpec<Run> {
       const out = flightViolations(r.c, { action: act, craftBefore: b?.craft }).filter((x) => !b?.broken.includes(x.id));
       const on = activeOf(r);
       if (on.length > 1 && !b?.over) out.push({ id: "ACT-1:ONE-ACTIVITY", why: `${act}: ${on.join(" + ")}` });
+      if (act === "switch:a320" && b && fleet.active !== b.craft && !action.endsWith(":settled")) left = [...on];
+      if (act === "switch:a320" && action.endsWith(":settled")) {
+        // (« under way »: a result shown for some seconds is not)
+        const going = on.filter((k) => left.includes(k) && !(k === "challenge" && r.c.chal!.status !== "run"));
+        if (going.length) out.push({ id: "ACT-3:ITS-CRAFT", why: `goes on in the ${fleet.active}: ${going.join(", ")}` });
+      }
       if (act === "leave" && on.length) out.push({ id: "ACT-2:LEAVE-ALL", why: `left after « leave »: ${on.join(", ")}` });
       for (const x of out) {
-        const k = `${x.id} ${act}`;
+        const k = `${x.id} ${act}${x.id.startsWith("ACT-3") ? ` ${x.why}` : ""}`;
         if (!causes.has(k)) causes.set(k, [...path, `(${x.why})`]);
       }
       return out;
@@ -205,6 +221,110 @@ describe("V10 — the activities, explored on the real controller", () => {
       swap(row("challenge"), "on", () => false),
       "ACT-1:ONE-ACTIVITY",
     ));
+  test("witness ACT-3: the change of craft that ends nothing (before 28 Dec 2026)", () => {
+    const real = CameraController.prototype.switchVessel;
+    witness(
+      swap(CameraController.prototype, "switchVessel", function (this: CameraController, id) {
+        return real.call(this, id, { takenOver: true });
+      }),
+      "ACT-3:ITS-CRAFT",
+    );
+  });
+  test("a challenge left for the airliner: over, and said; a craft of the fleet taken over keeps the mission; a start keeps its own", () => {
+    const r = WORLDS[0]!.setup();
+    const said: string[] = [];
+    try {
+      const { c } = r;
+      c.onPilotMessage = (x) => void said.push(x);
+      c.challengeStart(CHALLENGES[0]!);
+      expect(c.chal!.status).toBe("run");
+      expect(c.switchVessel("a320")).toBeNull();
+      expect([fleet.active as string, c.chal!.status as string]).toEqual(["a320", "failed"]);
+      expect(c.chal!.result!.text).toContain(t("another craft taken"));
+      const ended = t("what was flown in the craft left has ended");
+      expect(said.at(-1)).toContain(ended);
+      // (nothing under way: nothing said of it)
+      said.length = 0;
+      expect(c.switchVessel("f35")).toBeNull();
+      expect(said.at(-1)).not.toContain(ended);
+      // (the F-35 left with only its lost challenge's result on screen: nothing ends, the result stays)
+      const result = c.chal!.result!.text;
+      expect(c.switchVessel("a320")).toBeNull();
+      expect(said.at(-1)).not.toContain(ended);
+      expect(c.chal?.result?.text).toBe(result);
+      // (as a start does: its craft chosen, the activity begun, the switch made at the next frame)
+      c.s.vessel = "f35";
+      STARTS[0]!.run(r);
+      expect(c.switchVessel("f35")).toBeNull();
+      expect(!!c.mission).toBe(true);
+      // (the wingman's A320 taken over: the mission goes on in it, then ends with it)
+      expect(c.switchVessel("a320", { takenOver: true })).toBeNull();
+      expect(!!c.mission).toBe(true);
+      expect(c.switchVessel("f35")).toBeNull();
+      expect(!!c.mission).toBe(false);
+    } finally {
+      leaveActivities(r.c);
+      teardownWorld(r);
+    }
+  });
+  test("a challenge begun from another craft: the F-35 at its start and under way, the switch made before the placing", () => {
+    const r = WORLDS[0]!.setup();
+    try {
+      const { c } = r;
+      expect(c.switchVessel("a320")).toBeNull();
+      const none = () => {};
+      const tools = new GameTools({
+        settings: c.s,
+        camera: c,
+        time: () => c.nowTime(),
+        changed: none,
+        refresh: none,
+        toast: none,
+      } as unknown as GameContext);
+      // (the page's hook: an aircraft chosen, never flown, lined up on a runway)
+      delete fleet.free.f35;
+      let lined = 0;
+      c.onJetStart = () => void lined++;
+      const def = CHALLENGES.find((d) => d.id === "rainbow")!;
+      const start = def.start as { lat: number; lon: number };
+      flyChallenge({ tools, camera: c, toast: none } as unknown as ChallengeHost, def);
+      expect([fleet.active as string, lined]).toEqual(["f35", 1]);
+      // (a frame later: no switch left to undo the place)
+      r.fly(1 / 30);
+      const g = c.geoNow()!;
+      expect([c.chal?.status as string, lined]).toEqual(["run", 1]);
+      expect(Math.hypot(g.lat - start.lat, g.lon - start.lon)).toBeLessThan(0.01);
+    } finally {
+      leaveActivities(r.c);
+      teardownWorld(r);
+    }
+  });
+  test("what is flown in the F-35, asked for on Gargantua's side: refused in words, the flight as it was", () => {
+    const c = new CameraController(
+      {} as HTMLCanvasElement,
+      { ...defaultSettings(), ...presets["Gargantua: the Ranger by the Endurance"] },
+      () => {},
+      true,
+    );
+    fleet.active = c.s.vessel = "ranger";
+    const placed: string[] = [];
+    const tools = { set: () => placed.push("set"), flyAt: () => placed.push("flyAt"), glideTo: () => placed.push("glideTo") };
+    const host = { tools, camera: c, toast: () => {} } as unknown as ChallengeHost;
+    try {
+      for (const ask of [
+        () => flyChallenge(host, CHALLENGES[0]!),
+        () => flyFight(host, SCENARIOS[0]!),
+        () => flyFigure(host, "loop", "judge"),
+        () => void flyMission(host, AIR_MISSIONS[0]!.make()),
+      ]) {
+        expect(ask).toThrow(CraftRefused);
+        expect(ask).toThrow(tf("{0}: not on this side of the wormhole", VESSELS.f35.name));
+      }
+      expect([fleet.active as string, c.s.vessel as string, placed, activeOf({ c } as Run)]).toEqual(["ranger", "ranger", [], []]);
+    } finally {
+      resetFlights();
+    }
+  });
   test("witness ACT-2: the figure's end let go — the pause's « leave » leaves it flying", () =>
     witness(
       swap(CameraController.prototype, "aeroStop", () => {}),

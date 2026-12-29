@@ -13,7 +13,7 @@ import { CrewModel, METRICS, relative, valueText } from "./model";
 import { unitsOf } from "./units";
 import { wgs84Inverse } from "../system/ellipsoid";
 import { CrewRadio } from "./radio";
-import { PressGate, stepWhileHeld } from "./press";
+import { PressGate, steady, stepWhileHeld } from "./press";
 import { bindTalk } from "./ptt";
 import { CrewViews, viewName, type CrewView } from "./views";
 import { dur } from "./draw/kit";
@@ -675,7 +675,10 @@ function controls() {
           ["½", "a32.speedBrake", { pos: 0.5 }, () => A()?.brake === 0.5],
           [L("Pleins", "Full"), "a32.speedBrake", { pos: 1 }, () => A()?.brake === 1],
         ]),
-        // (no ground spoilers' arming: the game puts them out by itself at the touchdown, and holds no such lever in the air)
+        actGroup(L("Spoilers sol", "Ground spoilers"), [
+          [L("Armés", "Armed"), "a32.spoilers", { arm: true }, () => A()?.armed === true],
+          [L("Non", "Off"), "a32.spoilers", { arm: false }, () => A()?.armed === false],
+        ]),
         actGroup(
           L("Autofrein", "Autobrake"),
           A320_AUTOBRAKE.map((n, k) => [n, "a32.autobrake", { at: k }, () => A()?.auto === k]),
@@ -2291,10 +2294,11 @@ function syncFleet() {
   const me = model.selected;
   const others = model.crafts().filter((c) => c.member.slot !== me);
   const key = JSON.stringify([lang(), others.map((c) => [c.member.slot, c.member.name, c.snapshot?.craft?.id])]);
+  steady(box).sync();
   if (key === fleetKey) return;
   fleetKey = key;
   if (!others.length) {
-    box.replaceChildren(el("p", L("Aucun autre pilote dans la salle.", "No other pilot in the room."), "muted small"));
+    steady(box).set([["", el("p", L("Aucun autre pilote dans la salle.", "No other pilot in the room."), "muted small")]], lang());
     return;
   }
   const W: [string, string, string][] = [
@@ -2302,8 +2306,8 @@ function syncFleet() {
     ["hold", "Maintiens-toi sur moi", "Hold on me"],
     ["dock", "Amarre-toi à moi", "Dock to me"],
   ];
-  box.replaceChildren(
-    ...others.map((c) => {
+  steady(box).set(
+    others.map((c): [string, HTMLElement] => {
       const card = el("div", "", "fc-card");
       card.append(el("strong", `${c.member.name}${c.snapshot?.craft ? ` · ${c.snapshot.craft.name}` : ""}`));
       for (const [o, fr, en] of W)
@@ -2315,8 +2319,9 @@ function syncFleet() {
             `fleet-${o}-${c.member.slot}`,
           ),
         );
-      return card;
+      return [String(c.member.slot), card];
     }),
+    lang(),
   );
   syncActs();
 }
@@ -2342,6 +2347,7 @@ function syncSys() {
   // (built once a failure comes, goes or is under repair; a step ticked — here, on the pilot's tablet — is shown in place: built again
   // under the finger, the step touched just after was lost — 28 Dec 2026)
   const key = JSON.stringify([lang(), F.map((f) => [f.kind, f.fixing])]);
+  steady(box).sync();
   if (key === sysKey) {
     for (const f of F) {
       const ticks = new Set(f.ticks ?? []);
@@ -2358,11 +2364,11 @@ function syncSys() {
   }
   sysKey = key;
   if (!F.length) {
-    box.replaceChildren(el("p", L("Aucune panne — systèmes nominaux.", "No failure — systems nominal."), "muted small"));
+    steady(box).set([["", el("p", L("Aucune panne — systèmes nominaux.", "No failure — systems nominal."), "muted small")]], lang());
     return;
   }
-  box.replaceChildren(
-    ...F.map((f) => {
+  steady(box).set(
+    F.map((f): [string, HTMLElement] => {
       const cl = checklistOf(f.kind);
       const card = el("div", "", "fc-card");
       card.append(el("strong", cl?.title ?? f.kind));
@@ -2392,8 +2398,9 @@ function syncSys() {
       );
       sysHeld(b, f.fixing, all);
       card.append(b);
-      return card;
+      return [f.kind, card];
     }),
+    lang(),
   );
   syncActs();
 }
@@ -2793,26 +2800,24 @@ function refresh() {
           })),
         ];
     const signature = JSON.stringify([sensor, items]);
+    steady(listBox).sync();
     if (listBox.dataset.signature !== signature) {
       listBox.dataset.signature = signature;
-      listBox.replaceChildren();
-      for (const item of items)
-        listBox.append(
-          button(item.name, () => {
-            if (item.slot >= 0) select(item.slot);
-            else views.onContact(item.id);
-          }),
-        );
-      if (!items.length)
-        listBox.append(
-          el(
-            "p",
-            sensor
-              ? L("Aucune piste reçue du pilote.", "No track received from the pilot.")
-              : L("Aucun joueur ni trafic reçu.", "No player nor traffic received."),
-            "muted",
-          ),
-        );
+      const none = sensor
+        ? L("Aucune piste reçue du pilote.", "No track received from the pilot.")
+        : L("Aucun joueur ni trafic reçu.", "No player nor traffic received.");
+      steady(listBox).set(
+        items.length
+          ? items.map((item): [string, HTMLElement] => [
+              item.slot >= 0 ? `slot:${item.slot}` : item.id,
+              button(item.name, () => {
+                if (item.slot >= 0) select(item.slot);
+                else views.onContact(item.id);
+              }),
+            ])
+          : [["", el("p", none, "muted")]],
+        `${lang()}:${sensor}:${model.selected}`,
+      );
     }
   }
   const paint = JSON.stringify(crafts.map((c) => [c.member.slot, c.sample.seq, c.snapshot?.t, Math.floor(c.age)]));

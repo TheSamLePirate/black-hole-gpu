@@ -4,6 +4,8 @@
 // out, in the air, landed, on foot). Its intensity: how hard the flight is going (the engine, the plasma, the
 // speed through the air, the ground near, the load, an alarm). Pure.
 
+import { liftedOff } from "../game/phase";
+
 export type Moment = "liftoff" | "entry" | "final" | "wormhole" | "gargantua" | "miller" | "docking" | "lowpass";
 export const MOMENTS: Moment[] = ["liftoff", "entry", "final", "wormhole", "gargantua", "miller", "docking", "lowpass"];
 /** The flight's contexts between its moments (the adaptive mode). */
@@ -31,6 +33,8 @@ export interface ScoreInput {
   /** in the air: the speed through it [m/s] */
   inAir?: boolean;
   airspeed?: number;
+  /** the flight's seconds in one of the wall */
+  warp?: number;
   /** walking on a world */
   onFoot?: boolean;
   /** near a world (within a few of its radii: an orbit) */
@@ -67,7 +71,8 @@ export class ScoreDirector {
 
   moment(i: ScoreInput): Moment | null {
     if (this.prevMode === "flight" && i.mode === "landed") this.downAt = i.now;
-    if (this.prevMode === "landed" && i.mode === "flight" && i.now - this.downAt > SKIP_S) this.liftoffAt = i.now;
+    if (this.prevMode === "landed" && i.mode === "flight" && i.now - this.downAt > SKIP_S && liftedOff(i.agl, i.warp))
+      this.liftoffAt = i.now;
     if (i.mode === "landed") this.liftoffAt = -Infinity;
     this.prevMode = i.mode;
     if (i.mode !== "flight" && i.mode !== "landed" && i.mode !== "docked") {

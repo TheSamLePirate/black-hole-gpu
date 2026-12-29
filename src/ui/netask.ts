@@ -36,19 +36,39 @@ export function netAsk(text: string, answer: (yes: boolean) => void, testid = "n
   const tick = setInterval(() => {
     const s = Math.max(0, seconds - (performance.now() - t0) / 1000);
     left.textContent = `${Math.ceil(s)} s`;
+    // (the alarm strip opened or closed above it: moved, its size the same)
+    place();
     if (s <= 0) done(false);
   }, 250);
+  // (nothing over it nor under it: the toasts below its lower edge — netask.css —, the flight's warnings and the drone's below them —
+  // style.css .fl-warn, .dosd-tm)
+  const css = document.documentElement.style;
+  const toasts = document.querySelector<HTMLElement>(".sp-toasts");
+  const place = () => {
+    const bottom = Math.ceil(root.getBoundingClientRect().bottom);
+    css.setProperty("--ask-bottom", `${bottom}px`);
+    css.setProperty("--ask-low", `${bottom + 10 + (toasts?.offsetHeight ? toasts.offsetHeight + 8 : 0)}px`);
+  };
+  const size = new ResizeObserver(place);
   const done = (y: boolean) => {
     if (answered) return;
     answered = true;
     clearInterval(tick);
+    size.disconnect();
     root.remove();
-    if (open?.root === root) open = null;
+    if (open?.root === root) {
+      open = null;
+      css.removeProperty("--ask-bottom");
+      css.removeProperty("--ask-low");
+    }
     answer(y);
   };
   yes.addEventListener("click", () => done(true));
   no.addEventListener("click", () => done(false));
   left.textContent = `${seconds} s`;
   document.body.append(root);
+  place();
+  size.observe(root);
+  if (toasts) size.observe(toasts);
   open = { root, done };
 }

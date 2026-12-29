@@ -20,6 +20,7 @@ import { t } from "../i18n";
 import { capsuleInHull, hullDistance, outOfHull, placeHull, type VesselHull } from "./vessel-hull";
 import { damp, fbm, Spring3, type V3 } from "../cine/rig";
 import { cartToGeodetic, flatteningOf } from "../system/ellipsoid";
+import { geoidUnder } from "../system/geoid-grid";
 import { azimuthDeg, localAxes } from "../game/geo";
 import { airportState, airportStop } from "./airportview";
 
@@ -906,7 +907,7 @@ export class PlanetCharacter {
   }
   /**
    * Where the explorer stands, as a map and a compass read it: the latitude and longitude [°] (the Earth's
-   * geodetic), the height above the datum and above the ground [m], the datum's radius [m], the azimuths [°] he
+   * geodetic), the altitude (over the sea on the Earth, over the datum elsewhere) and the height above the ground [m], the datum's radius [m], the azimuths [°] he
    * faces and the camera looks along, his speed [m/s]. Null: not walking.
    */
   place() {
@@ -917,7 +918,8 @@ export class PlanetCharacter {
     if (this.ours) {
       radiusM = solarBody(this.body)!.radius * M_METRES;
       const g = cartToGeodetic(radiusM, flatteningOf(this.body), q);
-      [lat, lon, altM] = [g.lat * deg, g.lon * deg, g.h];
+      // (over the sea on the Earth, as every altitude shown: h − N — Edwards read 667 m instead of 699, the geoid 32 m under the ellipsoid)
+      [lat, lon, altM] = [g.lat * deg, g.lon * deg, this.body === "earth" ? g.h - geoidUnder(q) : g.h];
     } else {
       const F = this.planet(this.lastTime);
       radiusM = F.R * F.mPerM;

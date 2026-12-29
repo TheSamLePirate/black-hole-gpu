@@ -2,6 +2,8 @@
 // it to (pages.ts), its menu over its six keys. Dark when its power switch is off.
 
 import { type Ctx, DisplaySet, type DuDisplay } from "../../a320/du/set";
+import { drawObcSurface } from "../../obc/fb-renderer";
+import { obc } from "../../obc/runtime";
 import { BODY_FLAP } from "../pose";
 import { DISPLAY_BUS } from "../systems";
 import { Counters, type Strips } from "./counters";
@@ -17,12 +19,21 @@ export function flapPercent(rad: number): number {
   return Math.min(Math.max(((rad - up) / (down - up)) * 100, 0), 100);
 }
 
+/** the Linux on-board computer's page on a display [px of its 1 024]: over the menu's title and keys (main.ts gives the pointer there) */
+export const OBC_ON_MDU = { x: 12, y: 12, w: 1000, h: 896 } as const;
+
 const DRAW: Record<Exclude<MduShow, "dps">, { draw(x: Ctx, d: MedsData): void }> = {
   pfd: new Pfd(),
   orbit: new OrbitPfd(),
   oms: new OmsMps(),
   hyd: new HydApu(),
   spi: new Spi(),
+  obc: {
+    draw(x) {
+      const { x: l, y, w, h } = OBC_ON_MDU;
+      drawObcSurface(x, obc.drawSource(), l, y, w, h, "interstellar", { footer: true, hint: "EDGE KEY 2 ORDERS · 3 PICTURE" });
+    },
+  },
 };
 const DPS = new Dps();
 
@@ -35,7 +46,7 @@ class Mdu implements DuDisplay<MedsData> {
   draw(x: Ctx, d: MedsData) {
     const s = d.pages.mdu[this.name]!;
     // (what flies read 20 times a second, the surfaces 10, the systems and the computers 4)
-    this.hz = s.show === "pfd" || s.show === "orbit" ? 20 : s.show === "spi" ? 10 : 4;
+    this.hz = s.show === "pfd" || s.show === "orbit" ? 20 : s.show === "spi" || s.show === "obc" ? 10 : 4;
     if (s.show === "dps") DPS.draw(x, d, IDP[this.name] ?? 1);
     // (the flight instruments: the flight computers' figures; the subsystems' come by their own converters)
     else if (!d.gpc.fly && (s.show === "pfd" || s.show === "orbit")) crossed(x);
@@ -57,6 +68,10 @@ const KNOBS = ["L1", "L2", "C1", "C2", "C3", "C4", "C5", "R1", "R2", "A6", "R11"
 const HUD_CELL: [number, number, number, number] = [0.75, 0.5, 0.25, 0.25];
 
 export class ShuttleDu extends DisplaySet<MedsData> {
+  // (its head-up glass, its counters' windows: dark)
+  protected override wordsAt(name: string) {
+    return name === "HUD" || name === "WIN" ? null : super.wordsAt(name);
+  }
   /** `strips`: the counters' windows in their cell, « WIN » */
   constructor(cells: Record<string, [number, number, number, number]>, strips: Strips, atlas: number) {
     super(

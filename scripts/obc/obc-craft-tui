@@ -1,0 +1,5 @@
+#!/bin/sh
+# obc-craft-tui: the flown craft's own console: its figures and its orders. Keys: arrows, Enter, digits, q.
+if [ -x /obc/bin/obc-rs ]; then exec /obc/bin/obc-rs obc-craft-tui "$@"; fi
+echo "obc-craft-tui needs /obc/bin/obc-rs: restart the on-board computer" >&2
+exit 1

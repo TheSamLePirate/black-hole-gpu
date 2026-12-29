@@ -1,5 +1,8 @@
 /* a question from the room (ui/netask.ts) */
-.netask { position: fixed; top: 132px; left: 50%; transform: translateX(-50%); z-index: 60; width: min(440px, calc(100vw - 32px)); padding: 12px 14px; border: 1px solid var(--k-amber, #ffb84d); border-radius: var(--k-r, 4px); background: rgba(10, 16, 24, 0.92); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); color: var(--k-text, #e8eef4); font: 13px/1.4 var(--font, sans-serif); pointer-events: auto; }
+.netask { position: fixed; top: max(132px, calc(var(--tb-bottom, 52px) + 48px + var(--alarm-h, 0px))); left: 50%; transform: translateX(-50%); z-index: 60; box-sizing: border-box; width: min(470px, calc(100vw - 32px)); padding: 12px 14px; border: 1px solid var(--k-amber, #ffb84d); border-radius: var(--k-r, 4px); background: rgba(10, 16, 24, 0.92); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); color: var(--k-text, #e8eef4); font: 13px/1.4 var(--font, sans-serif); pointer-events: auto; }
+/* (the game's toasts under the card while it asks — --ask-bottom: its lower edge, ui/netask.ts —: they covered who asked and what,
+   28 Dec 2026. A dialog open: at the bottom as ever, menus.css) */
+body:has(> .netask):not(:has(.k-modal)) .sp-toasts { top: calc(var(--ask-bottom, 230px) + 10px) !important; }
 .netask p { margin: 0 0 10px; }
 .netask-row { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
 .netask-left { margin-right: auto; font: 600 12px/1 var(--mono, monospace); color: var(--k-dim, #8aa); font-style: normal; }

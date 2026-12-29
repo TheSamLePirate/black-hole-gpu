@@ -17,6 +17,13 @@ const UP = K("ArrowUp"),
   LEFT = K("ArrowLeft"),
   RIGHT = K("ArrowRight");
 
+/** A key of the menus given by another hand than the pad (the Circuit Playground panel): on the item in focus, as its own. */
+export function menuKey(what: "ok" | "next" | "back") {
+  const k = what === "ok" ? K("Enter") : what === "next" ? DOWN : K("Escape");
+  const target = what === "back" ? window : (document.activeElement ?? document.body);
+  target.dispatchEvent(new KeyboardEvent("keydown", { key: k.key, code: k.code, bubbles: true, cancelable: true }));
+}
+
 export class MenuPad {
   private heldDir: Key | null = null;
   private heldSince = 0;

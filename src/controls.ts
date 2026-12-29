@@ -16,6 +16,7 @@ import type { WeatherState } from "./weather";
 import type { FlightReport } from "./game/report";
 import { Weather } from "./wind";
 import type { Vec3 } from "./physics";
+import { timeRate } from "./clock";
 import type { Settings } from "./settings";
 import type { Body, Quat } from "./targeting";
 import { AirFlight } from "./flightair";
@@ -409,6 +410,13 @@ export class CameraController {
   undocking = false;
   /** the touch screen's flight controls (ui/touchflight.ts), −1…1: read with the keys (`climb`: a helicopter's lever, sprung) */
   readonly touchInput: { pitch: number; yaw: number; roll: number; climb?: number } = { pitch: 0, yaw: 0, roll: 0 };
+  /** the stick as a program of the on-board computer holds it (obc/sim-adapter.ts), on that craft alone, for the time it asked */
+  readonly computerStick: { vessel: VesselId | null; pitch: number; yaw: number; roll: number } = {
+    vessel: null,
+    pitch: 0,
+    yaw: 0,
+    roll: 0,
+  };
   /** Pilot messages (autopilot engaged, impossible manoeuvre…) for the app to show. */
   onPilotMessage?: (text: string) => void;
   /** a click in the F-35's cockpit (ndc): on its panoramic display, a touch — true: taken (main.ts) */
@@ -678,10 +686,20 @@ export class CameraController {
    *  about him — no alarm of ours on his flight. (An ejection's wreck, a crew's bail-out are puppets too: our own.) */
   followsOther = false;
 
-  /** The puppet's pose this frame set as the flown craft's (through the view's mount, as placeAt does); false: none. */
-  puppetStep(): boolean {
-    const P = this.puppet?.();
-    if (!P) return false;
+  /** The puppet's pose this frame set as the flown craft's (through the view's mount, as placeAt does); false: none. `dt`: the frame's
+   *  seconds — placed for the instant the frame is drawn, its end, this controller's clock there too as a flight's (shipClock). Placed for
+   *  its start until 28 Dec 2026, the Earth had moved on along its orbit by the time it was drawn: the eye 417 m off its place at 60
+   *  images/s, 1.25 km at 20 — under the sea, or far over it. */
+  puppetStep(dt = 0): boolean {
+    if (!this.puppet) return false;
+    const before = this.shipTime;
+    if (dt > 0 && this.s.animate && timeRate(this.s) > 0 && Number.isFinite(this.time))
+      this.shipTime = Number.isFinite(this.frameEnd) ? this.frameEnd : this.time + timeRate(this.s) * dt;
+    const P = this.puppet();
+    if (!P) {
+      this.shipTime = before;
+      return false;
+    }
     // (his craft's kind ours: the switch flyShip makes, made here — the puppet placed over it at once)
     if (this.s.vessel !== fleet.active) this.switchVessel(this.s.vessel);
     // (ours is not flown: its docking aid is not his)
@@ -1392,6 +1410,8 @@ export class CameraController {
   a320Reverse = 0;
   /** the A320's parking brake (its deck's handle — src/a320/deckgame.ts) */
   a320Park = false;
+  /** the A320's ground spoilers' arming (src/a320/spoilers.ts); `groundSpoilers` below: whether they are out */
+  a320Splr: import("./a320/spoilers").SplrArm = "off";
   /** the Shuttle's payload bay doors asked open (src/shuttle/pose.ts moves them, 63 s) */
   shuttleBay = false;
   /** its speed brake, body flap and drag chute (src/shuttle/flight.ts) — a new flight's, afresh */
@@ -1500,6 +1520,8 @@ export class CameraController {
   nav: NavState = noNav();
   /** a challenge flown (game/challenges.ts — controller/challenge.ts), null: none */
   chal: ChalState | null = null;
+  /** the craft the activity under way is flown in (controller/activity.ts) */
+  activityCraft: VesselId | null = null;
   /** a fight flown (game/combat.ts — controller/combat.ts), null: none */
   combat: CombatState | null = null;
   /** the gun's trigger held by another hand (a HOTAS's button, a touch) */

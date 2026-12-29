@@ -42,6 +42,8 @@ export interface HeliDeckHost {
   /** the messages read: the alarm's sound silenced */
   silence(): void;
   say(what: string): void;
+  /** the Linux on-board computer: started, its console of the craft, its picture */
+  obc?(what: "boot" | "tui" | "fb"): void;
 }
 
 /** a knob's notch: what it moves of the autopilot's figure [°, m/s, m]; the crew's units: a degree, a knot, 100 ft, 100 ft/min, 10 ft */
@@ -243,6 +245,7 @@ export class HeliDeck {
     else if (a === "baro+" || a === "baro-") say(H.switch("baro", baro + (a === "baro+" ? 1 : -1)));
     else if (a === "mode") say(H.mode());
     else if (a === "hover") say(H.mode("gtc"));
+    else if (a === "obc:boot" || a === "obc:tui" || a === "obc:fb") H.obc?.(a.slice(4) as "boot");
     else if (a) say(H.order(a));
     return true;
   }

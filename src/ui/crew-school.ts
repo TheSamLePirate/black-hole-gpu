@@ -36,6 +36,15 @@ const cut = (w: Both, n: number): Both => {
   return { fr: c(w.fr), en: c(w.en) };
 };
 const said = (s: string | null | undefined, n = 80) => (s ? cut(bothWords(s), n) : NONE);
+/** a challenge's result — « its title — 118.2 s · GOLD · best » —, its title off (shown above it), each part in both languages */
+const resultSaid = (text: string | null | undefined): Both => {
+  const w = (text ?? "")
+    .slice((text ?? "").indexOf(" — ") + 1)
+    .replace(/^— /, "")
+    .split(" · ")
+    .map(bothWords);
+  return cut({ fr: w.map((x) => x.fr).join(" · "), en: w.map((x) => x.en).join(" · ") }, 140);
+};
 type Goal = InstrumentExo["goals"][number];
 const steps = (names: Both[], at: number): Goal[] =>
   names.map((l, i) => ({ l: cut(l, 80), s: i < at ? "done" : i === at ? "now" : "todo", more: false }));
@@ -119,7 +128,7 @@ export function exerciseNow(c: CameraController): InstrumentExo | null {
       ...{ kind: "challenge", id: d.id, title: cut(d.title, 80), say: cut(d.brief, 200) },
       ...{ step: Math.min(X.next + 1, X.gates.length), steps: X.gates.length },
       t: some(d.kind === "gates" ? X.t + X.missed * MISS_PENALTY + X.over : X.t),
-      ...{ rows, over: X.status !== "run", result: said(X.result?.text, 140) },
+      ...{ rows, over: X.status !== "run", result: resultSaid(X.result?.text) },
       marks: X.result && d.kind !== "gates" ? some(X.result.score, 0) : null,
     };
   }

@@ -110,6 +110,8 @@ function releaseFlight(this: CameraController): string[] {
     P.setAuto(P.auto);
     let_.push(t("autopilot"));
   }
+  // (the on-board computer's hand off the stick; its orders refused from now on by main.ts: obc.pilotTakes)
+  this.computerStick.vessel = null;
   this.toStation = false;
   this.onceHome = null;
   // (waiting for its window to the station: the time it ran on given back, the count left there, asked for again)

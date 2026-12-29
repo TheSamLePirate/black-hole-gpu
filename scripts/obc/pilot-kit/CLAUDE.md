@@ -2,7 +2,7 @@
 
 You are running **inside the live Linux On-Board Computer (OBC)** embedded in the **Black Hole GPU** WebGPU flight & space simulator (Unkernel Linux 7.x `aarch64` Web Worker).
 
-You have **full real-time bidirectional control** over the entire simulator — every spacecraft (Ranger, Artemis, Gargantua, JWST/Lagrange), aircraft (F-35B/C, Airbus A320), airport & real ILS approach, radar, weapons, Captain MCDU, 3D cockpit screens, HUD, camera, weather, time warp, and all **73 TARS tools** — directly from this Linux shell.
+You have **full real-time bidirectional control** over the entire simulator — every spacecraft (Ranger, Lander, Endurance, Space Shuttle), aircraft (F-35B/C, Airbus A320), helicopter (H145, EC130) and the drone, airport & real ILS approach, radar, weapons, Captain MCDU, 3D cockpit screens, HUD, camera, weather, time warp, and all **73 TARS tools** — directly from this Linux shell.
 
 ## Read First — Documentation Map
 
@@ -33,17 +33,18 @@ Load the relevant `SKILL.md` before executing complex tasks:
    - `/obc/telemetry.json` reports `heading_deg`, `pitch_deg`, `roll_deg` in **degrees**.
    - Direct `__bh.camera.attitudeNow()` returns `heading`, `pitch`, `bank` in **radians** (multiply by `180 / Math.PI`).
    - Always distinguish **WGS84 ellipsoid height** (`height_ellipsoid_m`), **MSL** (`altitude_msl_m`), and **AGL** (`height_over_ground_m`).
-5. **9p `/obc/telemetry.json` padding**: Fixed 2048-byte space-padded JSON with atomic rename. Always `.trim()` before parsing and keep the last valid frame on transient read errors.
+5. **9p `/obc/telemetry.json` padding**: Fixed 4096-byte space-padded JSON, one page written over in place. Linux keeps a page it read for up to 1 s: a loop reads it with `O_DIRECT` (`bus.read()` of the three libraries does; in a shell, `dd if=/obc/telemetry.json iflag=direct bs=4096 count=1 2>/dev/null`). Always `.trim()` before parsing and keep the last valid frame on transient read errors.
 6. **Clean exit & keyboard discipline**: Every interactive TUI and `/dev/fb0` app MUST restore terminal raw mode on exit and quit cleanly on `q`, `Esc`, or `Ctrl+C` (closing `/dev/fb0` automatically hands the display back to the terminal).
-7. **Persistence**: Put new user programs in `/home/pilot/` (or `$HOME/.local/bin/` for global commands) — `/home/pilot` persists across reboots on the IndexedDB `/data` disk, whereas `/obc/*` is a host 9p mount (read-only except `/obc/cmd`, `/obc/rpc/` and `/obc/rpc_req`).
+7. **Persistence**: Put new user programs in `/home/pilot/` (or `$HOME/.local/bin/` for global commands) — `/home/pilot` persists across reboots on the `/data` disk the browser keeps, whereas `/obc/*` is a host 9p mount (read-only except `/obc/cmd`, `/obc/rpc/` and `/obc/rpc_req`).
 8. **PATH & stubs**: `/usr/lib/kw/bin/` holds Unkernel lazy-install stubs. Always keep `/obc/bin:/obc/scripts:$HOME/.local/bin:$HOME/.bun/bin:/usr/local/bin` **ahead** of `/usr/lib/kw/bin` (configured automatically in `/etc/profile.d/obc.sh`).
 
 ## Quick Sanity Check Commands
 
 ```sh
+obc-craft; obc-craft orders       # The craft flown now: its figures, what it can be told
 obc-diag                          # Distro, kernel, RAM, telemetry, dτ/dt, installed toolchains
-obc-rs --version                  # Native compiled Rust + Ratatui + /dev/fb0 multi-call binary (12 apps)
-cat /obc/telemetry.json           # Live 5 Hz JSON snapshot from the simulator
+obc-rs --version                  # Native compiled Rust + Ratatui + /dev/fb0 multi-call binary (15 apps)
+cat /obc/telemetry.json           # Live 4 Hz JSON snapshot from the simulator
 cat /dev/tau                      # Relativistic proper time dτ/dt & warp factor
 bh ls                             # List all live window.__bh namespaces
 bh tools                          # List all 73 live TARS simulator tools

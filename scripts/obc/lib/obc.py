@@ -36,6 +36,22 @@ _RPC_NONCE = os.urandom(4).hex()
 _RPC_SEQ = 0
 
 
+def read_live(path: str) -> str:
+    """The file as the simulator has it now. A plain read is given the copy Linux kept, up to a second old: O_DIRECT asks the host."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECT)
+        try:
+            with mmap.mmap(-1, 4096) as page:
+                if os.readv(fd, [page]) == 4096:
+                    return page[:].decode("utf-8")
+        finally:
+            os.close(fd)
+    except (OSError, AttributeError, ValueError):
+        pass
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
+
+
 def next_rpc_id() -> str:
     """A request id unique across processes: py-<pid>-<nonce>-<seq> (a safe file name)."""
     global _RPC_SEQ
@@ -67,6 +83,36 @@ TELEMETRY_FIELDS: Tuple[str, ...] = (
     "systems.gear", "systems.flaps", "systems.sas", "systems.autopilot", "systems.hold", "systems.rcs_mode",
     "nav.target", "nav.runway.ident", "nav.runway.name", "nav.runway.dist_m", "nav.runway.loc_deg",
     "nav.runway.gs_deg", "nav.runway.elev_m",
+    # each craft's own block: None for the others
+    "activity", "commands", "space.battery_frac", "space.battery_kw", "space.oxygen_h", "space.scrubber_days",
+    "space.crew", "space.engine_health", "space.thruster_health", "space.failures", "space.docked_to",
+    "space.ring_rpm", "space.ring_g", "shuttle.phase", "shuttle.clock_s", "shuttle.count_running",
+    "shuttle.count_held", "shuttle.next_event", "shuttle.next_event_s", "shuttle.stage",
+    "shuttle.engine_power_pct", "shuttle.tank_frac", "shuttle.cutoff_s", "shuttle.engines_out", "shuttle.abort",
+    "shuttle.ascent_apoapsis_m", "shuttle.ascent_periapsis_m", "shuttle.oms_dv_mps", "shuttle.oms_left_frac",
+    "shuttle.oms_right_frac", "shuttle.rcs_fwd_frac", "shuttle.dap", "shuttle.bay_doors_open", "shuttle.arm",
+    "shuttle.drag_chute", "shuttle.speed_brake_frac", "shuttle.computers_fly", "shuttle.fuel_cells_kw",
+    "shuttle.reactants_days", "shuttle.hydraulics", "shuttle.lights", "shuttle.plan", "shuttle.plan_stage",
+    "jet.variant", "jet.thrust_n", "jet.afterburner", "jet.fuel_flow_kgps", "jet.bingo_kg", "jet.g_limit",
+    "jet.stovl", "jet.ap_alt_m", "jet.ap_heading_deg", "jet.ap_speed_mps", "jet.nav_lateral", "jet.nav_vertical",
+    "jet.radar_mode", "jet.lock", "jet.weapon", "jet.armed", "jet.stores", "jet.damage", "airliner.ap",
+    "airliner.autothrust", "airliner.speed_mps", "airliner.mach", "airliner.speed_managed", "airliner.heading_deg",
+    "airliner.heading_managed", "airliner.altitude_m", "airliner.vertical_mps", "airliner.fma_thrust",
+    "airliner.fma_vertical", "airliner.fma_vertical_armed", "airliner.fma_lateral", "airliner.fma_lateral_armed",
+    "airliner.flight_phase", "airliner.flap_lever", "airliner.speed_brake_frac", "airliner.parking_brake",
+    "helicopter.mode", "helicopter.hold_place", "helicopter.hold_height", "helicopter.hold_heading",
+    "helicopter.rotor_frac", "helicopter.torque_1", "helicopter.torque_2", "helicopter.torque_over",
+    "helicopter.engines_running", "helicopter.engines", "helicopter.radio_altitude_m", "helicopter.ahead_mps",
+    "helicopter.right_mps", "helicopter.vortex_ring", "helicopter.mass_kg", "helicopter.ap_heading_deg",
+    "helicopter.ap_airspeed_mps", "helicopter.ap_altitude_m", "helicopter.ap_climb_mps", "helicopter.ap_height_m",
+    "helicopter.going_to", "helicopter.going_phase", "helicopter.going_m", "helicopter.load",
+    "helicopter.load_from", "helicopter.load_pull_n", "helicopter.cable_m", "helicopter.doors",
+    "helicopter.searchlight", "helicopter.floats", "helicopter.lamps", "helicopter.lost", "helicopter.task",
+    "drone.airframe", "drone.armed", "drone.mode", "drone.flying", "drone.arming_disabled", "drone.battery_v",
+    "drone.cell_v", "drone.used_mah", "drone.capacity_mah", "drone.armed_s", "drone.motor_1_rpm",
+    "drone.motor_2_rpm", "drone.motor_3_rpm", "drone.motor_4_rpm", "drone.worst_prop", "drone.strikes",
+    "drone.height_over_home_m", "drone.home_m", "drone.home_bearing_deg", "drone.altitude_hold",
+    "drone.gimbal_deg", "drone.photo", "drone.race", "drone.lesson",
 )
 
 
@@ -197,9 +243,7 @@ class AvionicsBus:
         if resp and isinstance(resp.get("telemetry"), dict):
             self._last = State(resp["telemetry"])
             return self._last
-        with open(TELEMETRY_PATH, "r", encoding="utf-8") as f:
-            raw = json.load(f)
-        self._last = State(raw)
+        self._last = State(json.loads(read_live(TELEMETRY_PATH)))
         return self._last
 
     @property
@@ -261,6 +305,18 @@ class AvionicsBus:
 
     def set_autopilot(self, mode: str) -> Dict[str, Any]:
         return self.send({"kind": "autopilot", "mode": str(mode)})
+
+    def craft(self) -> Dict[str, Any]:
+        """The craft flown now: its name, its orders with their numbers' bounds (/obc/craft.json)."""
+        with open("/obc/craft.json", encoding="utf-8") as f:
+            return json.loads(f.read())
+
+    def order(self, name: str, value: Optional[float] = None) -> Dict[str, Any]:
+        """One of the craft's own orders; {"ok": True, "result": what the game answers} or {"ok": False, "error": why}."""
+        req: Dict[str, Any] = {"op": "order", "name": str(name)}
+        if value is not None:
+            req["value"] = float(value)
+        return self.bh_rpc(req)
 
     def set_hold(self, mode: str) -> Dict[str, Any]:
         return self.send({"kind": "hold", "mode": str(mode)})

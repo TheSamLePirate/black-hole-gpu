@@ -592,7 +592,7 @@ atterrissage automatique, roulage —, en sachant ce que fait l'automatisme à c
 | 9 | Descente et approche | ALT du FCU plus bas, tirer : `OP DES` ; volets par étapes à **FULL** (becs 27°, volets 35° — ~30 s), **G** train ; Tab › **Approche** › **Armer l'approche** (AP8 ; avant : Navigation › Approche ILS) : le FMGC vole la jonction comme un contrôleur la donnerait (cap et altitude du FCU : dans l'axe, ou vent arrière et base, jamais au-dessus du terrain ; APPR armé sur la dernière branche) | FMA `HDG`, puis `LOC*`→`LOC`, `G/S*`→`G/S`, vitesse VAPP |
 | 9 bis | L'approche à la main | Pendant l'approche, couper l'AP1 (**'**, ou le mini-manche au-delà de la moitié : déconnexion instinctive) : l'approche **ne le réengage plus** (avant le 15 nov. 2026 elle le remettait à l'image suivante) ; elle règle toujours le FCU (cap, altitude, APPR), la configuration et l'A/THR — les **barres du FD** (vertes) suivent la jonction puis LOC et G/S : les centrer sur la maquette. Manettes au cran **CL** (l'A/THR tient la vitesse) ; tirer fort à basse vitesse déclenche l'**α floor** (TOGA LK) | FMA `HDG`/`ALT`, puis `LOC`, `G/S`, sans `AP1` ; FD `1 FD 2` |
 | 10 | Atterrissage | avec l'AP : `LAND` sous 400 ft, **`FLARE` à 50 ft (seulement avec l'AP)**, `ROLL OUT` ; manettes au **ralenti** au toucher | toucher < 3 m/s (≈ 600 ft/min) |
-| 11 | Freinage | **⇧Z** inverseurs (au sol, ralenti), **⇧B** autofrein (LO 1,7 · MED 3,0 · MAX m/s², MAX au sol seulement) ; spoilers sol automatiques | sorti de piste < 30 kt |
+| 11 | Freinage | **⇧Z** inverseurs (au sol, ralenti), **⇧B** autofrein (LO 1,7 · MED 3,0 · MAX m/s², MAX au sol seulement) ; spoilers sol : les **armer** en approche (mémo ECAM `SPLRS ARM`), sinon ils n'attendent que les inverseurs | sorti de piste < 30 kt |
 | 12 | Au poste | la tour donne un poste libre ; frein de parc | — |
 
 Remise de gaz : levier **TOGA** (Z — W en AZERTY) en approche → `GA TRK`, `SRS`, montée ; train et volets rentrés par étapes.
@@ -708,6 +708,12 @@ voltige, et la qualification qu'une mission commence. Le menu Pause › *Quitter
 sur le vrai contrôleur par l'explorateur des activités (`tests/verify/activities-explore.test.ts` : ACT-1, ACT-2, FLT-2),
 pas encore par un e2e. Avant, chaque menu n'arrêtait que les activités auxquelles il pensait : une mission et une leçon,
 ou un défi et une qualification, tournaient ensemble.
+
+**Une activité finit avec son appareil** (28 déc. 2026) : prendre un autre appareil termine la mission, le combat, le défi, la
+qualification ou la figure en cours, et le jeu le dit (« l'activité de l'appareil quitté est terminée » ; un défi affiche
+« autre appareil pris »). Avant, un défi du F-35 continuait de chronométrer l'hélicoptère. Une exception : reprendre un
+ailier de la flotte pendant le combat, même un A320, continue le combat et la mission. Vérifié par le même explorateur
+(ACT-3) et par `crew-school.e2e.test.ts`.
 
 **Par `__bh`** : `__bh.flight.school.open()`, `.demo(id)`, `.guided(id)`, `.tryIt(id)` (id : `"first"`, `"circuit"`,
 `"landing"`, `"ils"`, `"case1"`, `"formation"`, `"intercept"`, `"guns"`, ou une figure : `"loop"`, `"immelmann"`…),
@@ -1213,8 +1219,11 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
   freins alternés sur le jaune ; sortie par gravité 25 s. ECAM porté (doc : 759 messages).
 - **Configurations** : 1 = 18/0, 1+F = 18/10, 2 = 22/15, 3 = 22/20, FULL = 27/35 (becs/volets, en °) ; becs 1,0°/s,
   volets 1,17°/s (≈ 30 s jusqu'à FULL). `airFlight.cfg.flaps` = levier / 4.
-- **Spoilers et freins** : aérofrein = spoilers 2–4 jusqu'à 40° ; spoilers sol 50° — **ils sortent à tout toucher
-  manettes au ralenti, armés ou non** (l'armement est effacé au-dessus de 30 m) ; autofrein LO 1,7, MED 3,0, MAX m/s² ;
+- **Spoilers et freins** : aérofrein = spoilers 2–4 jusqu'à 40° ; spoilers sol 50° (`a320/spoilers.ts`, FCOM) — manettes au ralenti,
+  roues au sol, ils sortent **s'ils sont armés** (au-dessus de 72 kt : atterrissage ou décollage interrompu) ou **avec les inverseurs** ;
+  sinon ils restent rentrés, et l'autofrein ne freine pas. Armer : tirer le levier d'aérofrein, la roue (Aérofreins › Armer les
+  spoilers sol), la console Crew ou TARS ; l'approche automatique, le décollage facile et le niveau assisté les arment seuls. Ils tiennent
+  pendant un rebond ; remettre des gaz ou désarmer les rentre ; autofrein LO 1,7, MED 3,0, MAX m/s² ;
   frein de parc `a320Park`.
 - **Sol** : repoussage (`a320/pushback.ts`, port d'Autopush ; touche Fin), services (escaliers, GPU, camion de
   carburant 1 000 kg/min, cales…), roulage par le réseau OSM de l'aéroport (`controller/a320taxi.ts`). ⌫ ne touche pas au

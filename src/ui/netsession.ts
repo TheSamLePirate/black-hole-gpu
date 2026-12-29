@@ -123,6 +123,14 @@ const ACCESS: Record<VesselId, number> = {
 
 /** (A3) how far another's helicopter is heard [m] */
 const HELI_HEARD_M = 4000;
+
+/** our Space Shuttle's own state as we left it, by room (keepShuttle; util/storage.ts) */
+const SHUTTLES_KEY = "net.shuttles";
+interface KeptShuttle {
+  /** when [ms] */
+  at: number;
+  own: ReturnType<typeof captureShuttle>;
+}
 /** how large each craft is on a radar [m²] (ESTIMATED: its size's order — the F-35 made not to be seen, the drone a kilogram of plastic) */
 export const RCS: Record<VesselId, number> = {
   ...{ f35: 0.005, a320: 40, shuttle: 20, ranger: 20, lander: 20, endurance: 200 },
@@ -362,6 +370,11 @@ export class NetSession {
     door: Vec3 | null;
     fwd: Vec3;
   } | null = null;
+  /** What the displays of the followed craft's cockpit say: they are not sent — what the room is told is its pose, its rig, its engine —;
+   *  null: nobody followed, ours are ours. */
+  displaysWords(): readonly string[] | null {
+    return this.follow && this.d.camera.followsOther ? [t("NOT RECEIVED"), tf("{0}'s displays", this.nameOf(this.follow.slot))] : null;
+  }
   /** the followed craft's pose and engines this frame (main.ts: the renderer's flown craft's) */
   followJet: NetShip["jet"] | null = null;
   followThrust: NetShip["thrust"] | null = null;
@@ -408,6 +421,8 @@ export class NetSession {
   sent = 0;
   /** the last sample sent coasting (R6): whether, what — the orbit the others carry us on —, its other pulls */
   private coastSent = false;
+  /** the last place of ours told: which craft, its frame, where [m] */
+  private toldAt: { kind: VesselId; frame: number; p: number[] } | null = null;
   private lastCoast: { t: number; body: number; p: Vec3; v: Vec3 } | null = null;
 
   constructor(private d: NetSessionDeps) {
@@ -1396,8 +1411,13 @@ export class NetSession {
             return k && g ? Math.hypot(...k.p.map((x, i) => x + 0.5 * g[i]! * (st - LC.t) ** 2 - own.p[i]!)) : Infinity;
           })()
         : Infinity;
-    if (now - this.lastSend < 1 / rate - 0.002 && coast === this.coastSent && !(coast && off > 20)) return;
+    // (parked, told twice a second: put elsewhere, or in another craft, told at once — a drone set down on its race's line stood half a second
+    // more where its jet was, 221 m off, on the others' pages: 28 Dec 2026)
+    const T = this.toldAt;
+    const put = parked && !!T && (T.kind !== fleet.active || T.frame !== own.frame || Math.hypot(...own.p.map((x, k) => x - T.p[k]!)) > 5);
+    if (now - this.lastSend < 1 / rate - 0.002 && coast === this.coastSent && !(coast && off > 20) && !put) return;
     this.lastSend = now;
+    this.toldAt = { kind: fleet.active, frame: own.frame, p: [...own.p] };
     this.coastSent = coast;
     const L = c.airFlight.last;
     const J = this.d.jetIn();
@@ -1458,6 +1478,7 @@ export class NetSession {
       },
     });
     this.sent++;
+    if (now - this.keptAt > 5) this.keepShuttle(now);
     // (our instruments' figures for those who follow us: 4 times a second)
     if (now - this.telAt > 0.25) {
       this.telAt = now;
@@ -1980,6 +2001,20 @@ export class NetSession {
   /** the craft of those away (R7): their pseudo-slots' names and colours */
   awayNames = new Map<number, { name: string; colour: string }>();
 
+  /** when our Shuttle's own state was last kept [s] */
+  private keptAt = -Infinity;
+  /** Our Space Shuttle's own state kept on this machine for the room — its bay, its arm and what it holds, its systems, its tanks: the
+   *  room's world keeps its sample alone, and « Back to my craft » gave it back shut and full —: every five seconds told, and on leaving
+   *  (ui/netpanel.ts). The last eight rooms'. */
+  keepShuttle(now = performance.now() / 1000) {
+    const code = this.net?.room?.code;
+    if (!code || this.net!.room!.role !== "pilot" || this.follow || !this.d.settings.ship || fleet.active !== "shuttle") return;
+    this.keptAt = now;
+    const rooms = Object.entries(store.getJSON<Record<string, KeptShuttle>>(SHUTTLES_KEY, {})).filter(([k]) => k !== code);
+    rooms.sort(([, p], [, q]) => q.at - p.at);
+    store.setJSON(SHUTTLES_KEY, Object.fromEntries([[code, { at: Date.now(), own: captureShuttle(this.d.camera) }], ...rooms.slice(0, 7)]));
+  }
+
   /**
    * Back to our craft as we left it in this room (R7): its kind, its place — parked where it stood, or on its orbit
    * carried on to now. Says what it did.
@@ -2011,6 +2046,9 @@ export class NetSession {
     c.gearExt = c.gearDown ? 1 : 0;
     // (a helicopter in the air: its lever where its own balance put it)
     if (!isHeli(id)) c.pilot.throttle = 0;
+    // (the Shuttle's own, after the placing, which begins a flight anew; none kept — another machine's —: as a flight begins it)
+    const own = id === "shuttle" ? store.getJSON<Record<string, KeptShuttle>>(SHUTTLES_KEY, {})[net.room.code]?.own : undefined;
+    if (own && checkShuttle(own)) restoreShuttle(c, own);
     net.mine = null;
     this.prev = null;
     return t("Back to your craft");
@@ -2370,15 +2408,18 @@ export class NetSession {
       }
     }
     const ground = (st.flags & 1) !== 0;
+    // (our last flight's report off the screen: not a word on his)
+    if (!c.followsOther) c.onFlightReport?.(null);
     c.followsOther = true;
+    // (called at the next frame, for the instant it is drawn: his place read then, not a frame's flight behind the others')
+    const slot = this.follow.slot;
     c.puppet = () => {
-      const P = c.netPlaceBeside(st, 0);
+      const P = c.netPlaceBeside(this.net?.remotes.shown(slot, c.nowTime() * M_SECONDS) ?? st, 0);
       return P && { ...P, ground };
     };
     this.followJet = sh?.jet ?? null;
     this.followThrust = sh?.thrust ?? null;
     this.followed = sh && sh.id === fleet.active ? sh : null;
-    const slot = this.follow.slot;
     const T = this.tel.get(slot);
     if (T) {
       if (kind) fleet.fuel[kind] = T.fuel ?? fleet.fuel[kind];

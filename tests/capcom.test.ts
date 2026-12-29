@@ -10,6 +10,7 @@ const base: CapcomInput = {
   stage: "orbit",
   mode: "flight",
   callsign: "Ranger",
+  height: 3,
   orbit: { apKm: 410, peKm: 395 },
   entry: null,
   site: null,
@@ -62,6 +63,16 @@ test("a landing that skips on its wheels: no lift-off said; once stopped, the ne
   expect(fly([...down, ...again]).out.map((x) => x.id)).toEqual(["liftoff"]);
   // (stopped, then put 80 km out on its glide)
   expect(fly([again[0]!, { ...again[1]!, entry: "glide" }]).out).toEqual([]);
+});
+
+test("put on orbit, or in the air, from the ground: no lift-off said — it went up by itself or it did not (28 Dec 2026)", () => {
+  const ground: Partial<CapcomInput> = { mode: "landed", stage: "ground", height: 0, stopped: true };
+  expect(fly([ground, { height: null }, { height: null }]).out).toEqual([]);
+  expect(fly([ground, { height: 340_000 }]).out).toEqual([]);
+  expect(fly([ground, { stage: "air", height: 1000 }, { stage: "air", height: 1200 }]).out).toEqual([]);
+  // (the witness: off the ground, then climbing; and with the time ten times faster, higher at the first frame seen)
+  expect(fly([ground, { stage: "air", height: 2 }, { stage: "air", height: 900 }]).out.map((x) => x.id)).toEqual(["liftoff"]);
+  expect(fly([ground, { stage: "air", height: 900, warp: 10 }]).out.map((x) => x.id)).toEqual(["liftoff"]);
 });
 
 test("lift-off, a good orbit, the escape: Houston's, with the light's delay", () => {

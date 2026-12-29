@@ -3,6 +3,8 @@
 // altimeter's setting. From the same figures as the H145's (data.ts), its own pages (src/heli/deck130.ts).
 
 import { type Ctx, DisplaySet, type DuDisplay } from "../../a320/du/set";
+import { drawObcSurface } from "../../obc/fb-renderer";
+import { obc } from "../../obc/runtime";
 import { type Pages130, VEMD_PAGES } from "../deck130";
 import { EC130 } from "../ec130";
 import type { HeliDuData } from "./data";
@@ -179,6 +181,9 @@ function drawVemd(x: Ctx, d: Data130, k: 0 | 1) {
   if (V.bright < 1) box(x, 0, 0, W, H, `rgba(0, 0, 0, ${(1 - V.bright ** 1.6).toFixed(3)})`);
 }
 
+/** the Linux on-board computer's page on the navigator [px of its 1 024 × 560]: right of the frequencies (main.ts gives the pointer there) */
+export const OBC_ON_GPS = { x: 274, y: 2, w: W - 276, h: GH - 4 } as const;
+
 /** The navigator: its frequencies on the left, its page — the map, the plan, its needle's source and course. */
 function drawGps(x: Ctx, d: Data130) {
   const g = d.pages.gtn[0];
@@ -198,6 +203,11 @@ function drawGps(x: Ctx, d: Data130) {
   const G = d.pages.gps;
   text(x, G.needle === "GPS" ? "GPS" : `OBS ${deg3(G.course)}°`, 18, 522, 40, C.green, "left");
   line(x, C.line, 3, L, 0, L, GH);
+  if (g.page === "OBC") {
+    const { x: l, y, w, h } = OBC_ON_GPS;
+    drawObcSurface(x, obc.drawSource(), l, y, w, h, "a320", { hint: "CDI: ORDERS · RNG: PICTURE" });
+    return;
+  }
   if (g.page === "MAP") {
     const show = { north: false, terrain: false, traffic: true, fields: true };
     drawMap(x, d, { x: L + 2, y: 0, w: W - L - 2, h: GH, cx: 648, cy: 400, r: 350, range: g.range, ...show, size: 32 });
@@ -262,6 +272,9 @@ function drawXpdr(x: Ctx, d: Data130) {
 const plain = (hz: number, draw: (x: Ctx, d: Data130) => void): DuDisplay<Data130> => ({ hz, ready: () => true, draw });
 
 export class HeliDu130 extends DisplaySet<Data130> {
+  protected override wordsAt(name: string): [number, number, number] | null {
+    return name.startsWith("VEMD") ? [W / 2, H / 2, 76] : name === "GPS" ? super.wordsAt(name) : null;
+  }
   constructor(cells: Record<string, [number, number, number, number]>, atlas: number) {
     super(
       cells,

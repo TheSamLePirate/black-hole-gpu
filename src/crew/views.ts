@@ -765,7 +765,7 @@ export class CrewViews {
         break;
       }
       case "obc": {
-        this.obcActions = drawObcView(p, r, sc.snap?.obc ?? this.obcSnap);
+        this.obcActions = drawObcView(p, r, sc.snap?.obc ?? this.obcSnap, sc.snap?.craft?.id);
         break;
       }
     }

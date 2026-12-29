@@ -7,6 +7,7 @@ import { CameraController } from "../src/controls";
 import { defaultSettings } from "../src/settings";
 import { M_METRES } from "../src/system/solar";
 import { toBodyFixed } from "../src/system/our-surface";
+import { setGeoid } from "../src/system/geoid-grid";
 import { setSceneTime } from "../src/wormhole";
 import { len, sub } from "../src/math/vec3";
 import { flight, resetFlights } from "./helpers/flight";
@@ -34,6 +35,24 @@ test("walking is invariant at 30/60/120 Hz and diagonal speed is bounded", () =>
   expect(Math.max(...results) - Math.min(...results)).toBeLessThan(0.003);
   expect(results[0]).toBeLessThan(8.01);
   expect(results[0]).toBeGreaterThan(6.5);
+});
+test("the altitude on foot is over the sea on the Earth (h − N), over the datum elsewhere", () => {
+  // (a flat geoid 32 m under the ellipsoid, as at Edwards: the place read 667 m for 699, 28 Dec 2026)
+  const flat = { map: new Int16Array(8).fill(-3200), W: 4, H: 2 };
+  try {
+    for (const [body, n] of [
+      ["earth", 32],
+      ["moon", 0],
+    ] as const) {
+      const ch = walker(body, 34.9, -117.9).character;
+      setGeoid(null);
+      const over = ch.place()!.altM;
+      setGeoid(flat);
+      expect(ch.place()!.altM - over).toBeCloseTo(n, 6);
+    }
+  } finally {
+    setGeoid(null);
+  }
 });
 test("jump follows lunar and terrestrial gravity and lands", () => {
   const peaks = [];

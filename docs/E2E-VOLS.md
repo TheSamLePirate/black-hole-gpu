@@ -525,7 +525,7 @@ expect(r.log.some((l) => /Hard landing|collapsed|tipped/.test(l))).toBe(false);
 | `jetToggle` sans effet | pas en mode avion (`flightModeNow() !== "plane"`), au sol, ou page en pause | `settings.flightMode = "plane"`, en l'air, quelques pas, `pause(false)` |
 | L'avion cabre et monte tout seul en vol bas | GCAS ou autopilote de remontée (train rentré) | train sorti (`gearDown/gearExt/gearInit`, `autoGear = false`) |
 | Avion dans une montagne, retourné, ou 2 000 m trop haut | `flyAt` sur le relief grossier | `placeLow` (placer, 3 s de tuiles calmes, replacer) |
-| L'avion se retrouve au Bourget, ou sur une piste | le premier changement vers un avion fait `lineUp` après votre placement | attendre `fleet.active` avant de placer |
+| L'avion se retrouve au Bourget, ou sur une piste | le premier changement vers un avion fait `lineUp` après votre placement | depuis le 28 déc. 2026, un placement (`flyAt`, `placeAt`…) prend d'abord l'appareil choisi ; attendre `fleet.active` reste utile avant de lire son état |
 | Le test pilote le Ranger | `game:artemis` démarre avec le Ranger | `settings.vessel`, puis `fleet.active` |
 | Rien ne bouge, `body.paused`, écran « craft lost » | un crash a mis en pause ; ou Échap a ouvert le menu pause ; ou un `.k-modal` retiré à la main | détecter `.craft-lost` / `body.paused` ; `game.pause(false)` ; fermer les écrans par leur bouton ; `damage: false` si la casse n'est pas le sujet |
 | « … is not clickable: div#loading … / div.craft-lost / div.k-modal » | un calque (chargement, crash, pause) au-dessus | attendre la fin du chargement ; gérer le crash ; jamais `element.click()` |

@@ -472,7 +472,7 @@ The live settings of the view and the game: every field of `src/settings.ts` `Se
 | `anchor` | string | `"hole"`, `"wormhole"` | `"hole"` | what the camera orbits |
 | `whL` | number | M (< 0: our side) | -14 | camera position ℓ when orbiting the wormhole |
 | `ship` | boolean | | false | the spaceship carrying the camera |
-| `vessel` | string | `"ranger"`, `"lander"`, `"endurance"`, `"f35"`, `"a320"` | `"ranger"` | the craft wanted. Applied **at the next flight step with time running** (`switchVessel`, `controller/piloting.ts`): wait `__bh.fleet.active === "<id>"` before placing it. An aircraft chosen for the first time is lined up on the nearest runway (Edwards if none within 60 km), throttle 0 — a placement made before the switch lands is overwritten. A refused switch puts the setting back and says why through `__bh.camera.onPilotMessage`. Each craft keeps its own gear, flaps, brakes, air brake and STOVL while another is flown (`__bh.fleet.config[id]`, `controller/craftsave.ts` — since 13 Nov 2026, audit FX-14; a craft never flown: its gear by its height, flaps and brakes in); the jet's holds, the NAV and the spoilers are let go at a switch |
+| `vessel` | string | `"ranger"`, `"lander"`, `"endurance"`, `"f35"`, `"a320"` | `"ranger"` | the craft wanted. Applied **at the next flight step with time running** (`switchVessel`, `controller/piloting.ts`): wait `__bh.fleet.active === "<id>"` before placing it. An aircraft chosen for the first time is lined up on the nearest runway (Edwards if none within 60 km), throttle 0 — a placement (`placeAt`, `flyAt`, `glideTo`…) makes a switch still due at once, then places the craft wanted (since 28 Dec 2026; before, the switch overwrote it). A refused switch puts the setting back and says why through `__bh.camera.onPilotMessage`. Each craft keeps its own gear, flaps, brakes, air brake and STOVL while another is flown (`__bh.fleet.config[id]`, `controller/craftsave.ts` — since 13 Nov 2026, audit FX-14; a craft never flown: its gear by its height, flaps and brakes in); the jet's holds, the NAV and the spoilers are let go at a switch, and an air activity begun in the craft left ends, said (`activitiesLeft`, `controller/activity.ts`, since 28 Dec 2026) — but for a craft of the fleet taken over in the fight |
 | `f35Variant` | string | `"B"`, `"C"` | `"B"` | the F-35's variant (no F-35A) |
 | `crashSpeed` | number | m/s | 4.5 | touchdown sink rate: ≤ ⅔ landed, ≤ 1 hard, above crashed (F-35C: at least 8) |
 | `shipMount` | string | attach point (`ship.ts` MOUNTS: `"quarter"`, `"cockpit"`, `"cabin"`, `"dorsal"`, `"chase"`, `"dock"`…) | `"quarter"` | where the camera sits on the craft (`refresh()` after a change). Chosen as the game does (`main.ts setMount`: the look reset), set it with `__bh.camera.viewReset()` after: otherwise the look the scene turned (its `tilt`, its `look` onto a body) stays, and a chase view can leave the craft out of the image (`giant-entry.e2e.test.ts`) |
@@ -517,7 +517,7 @@ The live settings of the view and the game: every field of `src/settings.ts` `Se
 | `tarsRemarks` | boolean | | true | TARS speaks unasked at the flight's moments |
 | `tarsHonesty` | number | 0 … 100 % | 90 | his honesty |
 | `tarsHumour` | number | 0 … 100 % | 75 | his humour |
-| `tarsBudget` | number | USD per hour | 0.05 | what his own initiatives may cost |
+| `tarsBudget` | number | USD per hour | 0.05 | what his own initiatives and the on-board computer's programs (`ai`, `tars` of its shell) may cost, together |
 | `tarsEar` | string | `"auto"`, `"deepgram"`, `"browser"` | `"auto"` | what hears the pilot |
 | `tarsEarModel` | string | `"nova-3"`, `"nova-2"` | `"nova-3"` | Deepgram's recognition model |
 | `tarsEarLang` | string | `"game"`, `"fr"`, `"en"`, `"multi"` | `"game"` | the language heard |
@@ -1373,6 +1373,24 @@ page's `powerPreference`: the game sees it and says how to change it. The verdic
   Windows Chrome would give it (a Windows user agent by default), kept as a real start keeps it.
 
 *Used in:* `tests/e2e/gpu-help.e2e.test.ts`.
+
+### `__bh.pupitre` → object
+
+The Circuit Playground panel (docs/PUPITRE-CPX.md, `src/pupitre/page.ts`): the same verbs as TARS's `panel` tool. Its port is opened by the
+player's click alone, on its screen in Settings › Controls: no verb here does it.
+
+- `status()` → `{ supported, phase, board, error, state, reads, lines }` — `supported`: this browser has serial ports; `phase`: `off` ·
+  `opening` · `greeting` · `live` · `silent` (mute for two seconds: all it held let go) · `foreign` (not our program); `board`:
+  `{ version, id }`; `state`: `{ page, auto, mode, watching, said }`, null with no board, and `event`, what just happened while it shows (`src/pupitre/events.ts`) — `auto`: the game chooses the page, `watching`:
+  the switch lets nothing command the craft, `said`: the last action `{ act, how }`, `how` `asked` · `taken` · `refused` · `watching` —;
+  `reads`: its contacts and sensors now; `lines`: `{ heard, false, sent, dropped }`; `costMs`: what one of its twenty beats a second takes of the page.
+- `pages()` → the pages of the moment: `{ id, name, does }`, `does` what A asks there.
+- `page(id | null)` → puts one on; null: the game's choice again. False: no such page now.
+- `test()` → its lights tried for five seconds; false with no board.
+
+Settings: `pupitre` (a board already allowed taken up by itself, off), `pupitreBright` (1…100 %, 16), `pupitreAutoLight`.
+
+*Used in:* `tests/e2e/pupitre.e2e.test.ts`.
 
 ### `__bh.lighthouses` → object
 
@@ -2866,7 +2884,7 @@ The piloted vessel stays in place on the surface; `camera.piloting` can remain t
 | `vesselHull()` | The flown, landed vessel's box in the walk's metres (`centre`, `axes`, `half`), from its mesh with the gear out (`renderer.ship.hullBound`); the walk, the orbit camera and the exits keep out of it. Null when no vessel is landed on this body or its mesh is not loaded. |
 | `hullBounds` | `() => { lo, hi } \| null`: the vessel's box in its own frame (x left, y up, z nose) [m]; wired to `renderer.ship.hullBound(settings.vessel)` by the page. |
 | `active` / `body` / `q` | on foot now (the "on foot" wait, 18 files); the body walked; the body-fixed position [m] |
-| `place()` | `{ body, lat, lon, altM (geodetic, over the ellipsoid for ours; over the mean radius on Gargantua's worlds), aglM, radiusM, headingDeg, viewDeg, speedMs }` or null |
+| `place()` | `{ body, lat, lon, altM (on the Earth over the sea, h − N, since 28 Dec 2026; over the body's figure elsewhere of ours; over the mean radius on Gargantua's worlds), aglM, radiusM, headingDeg, viewDeg, speedMs }` or null |
 | `accessDistance()` | [m] to the landed craft's door, Infinity when none on this body |
 | `snapshot()` / `restore(saved)` | Save/restore position, heading, orientation, camera distance and vertical velocity. |
 | `frame()` | Camera-relative origin/axes in metres and body-fixed position, speed, phase, `airborne`, `dip` and time for the renderer. |
@@ -3034,6 +3052,7 @@ aircraft fly: [VOL-AVIONS.md](VOL-AVIONS.md); recipes: [E2E-VOLS.md](E2E-VOLS.md
 | `combat.world.bfmOf(id)` / `combat.world.targets[i].jet` / `.bfm` / `wing.list[i].bfm` / `combat.world.geo` | — (war-dogfight.e2e, bfm.test) | `bfmOf(id) → { move, seen } \| null` | the combat AI (PLAN-GUERRE-AAA W6, since 1 Dec 2026; `src/game/bfm.ts`): a fight's hostile fighters (not the drones, the airliners, the tankers, the friendly escorts) fly on the real flight model — an `AiJet` (`targets[i].jet`, the F-35's aerodynamics and engine) placed through the world's tangent frame at `geo` (`combatStart` sets the scenario's anchor) — and their brain's manoeuvres: `pursuit`, `lead`, `lag`, `highYoyo`, `lowYoyo`, `break`, `scissors`, `extend`, `guns`, `defendMissile`, `recover` (`move` the one flown, `seen` the counts); its level the fight's skill (`f35AiSkill` easy → novice, normal, ace: its share of its load, its decision's period, its aim, the manoeuvres it knows); its gun on the brain's trigger, its R-73 as before. The pilot's wingmen ordered to engage (`flightOrder("engage")`) fly the same brain (an ace's), their gun firing blue rounds in the world; their missiles as before. `AiJet` commands take a load `n` [g] (the lift vector flown as bank and pull). The fight « dogfight » (`game.fight("dogfight")`): two aggressors off Toulon |
 | `nav` / `mission` / `missionAbort()` | 5 / 7 / 4 | | the plane's flight plan; an **air** mission flown (not `__bh.mission`) |
 | `a320`, `a320Sys`, `a320Props`, `a320Park` | 6 / 5 / 6 / 6 | | the A320's FCS, systems, FlightGear property bag (`"systems/hydraulic/green-psi"`…), parking brake |
+| `a320Splr` | — (28 Dec 2026) | `"off"` \| `"armed"` \| `"auto"` | the A320's ground spoilers' arming (`src/a320/spoilers.ts`): the crew's (`armed`), or the approach's, the easy take-off's, the assisted level's (`auto`, off by itself once the roll is over). `groundSpoilers`: whether they are out — armed or reversed, the levers at idle, over 72 kt |
 | `a320EasyTakeoff()` / `a320To` / `a320Helped` / `a320AssistStep(inp, dt)` | — (a320-wheel.e2e) | `() → string` | the A320's easy take-off (PLAN-A320-VOL-AAA W1–W2, `controller/a320assist.ts`): lined up, CONF 1+F, TOGA, the side stick at VR to 12°, gear up at a positive climb, AP1 at 400 ft and 6 s, CL at 1 500 ft, the flaps up by speed — through the A320's own controls; again: stopped. `a320To` its phase (`roll` \| `rotate` \| `climb`, null when done); `a320Helped` the helpers done since the lift-off; the assisted level (`settings.a320Assist = "assisted"`) runs the same helpers after any take-off, arms the ground spoilers with the gear down and idles the levers at 20 ft flown by hand |
 | `deckPointerBusy` | — | getter boolean | a control of the A320's deck held or under the pointer: Shift/Alt then the knob's (pulled), not the thrust levers' (`piloting.ts modGate`) |
 | `shuttle` / `shuttleBay` | — (shuttle.e2e) | `ShuttleFlight` (`src/shuttle/flight.ts`) / boolean | the Space Shuttle's (since 25 Dec 2026): `brake` 0…1 and `flap` [rad] where their actuators are, `chute` (`"stowed" \| "mortar" \| "reefed" \| "full" \| "gone"`), `chuteT` [s in it], `canopy` 0…1, `trail` (what is drawn); the payload bay doors asked open (63 s to move) |
@@ -4380,7 +4399,7 @@ source readiness, pan metres and last CPU draw time. `interface({mapZoom:18})` o
 
 ## Linux On-Board Computer (`__bh.obc`)
 
-### `__bh.obc` → `{ status, boot, stop, reboot, suspend, resume, resetDataDisk, getConfig, setConfig, switchDistro, exec, write, readScreen, telemetry, openConsole, closeConsole, toggleConsole, runScript, installToolchain, setWispUrl, testWisp, listFiles, readGuestFile, writeGuestFile, captureFbDataUrl, scripts, resize, kernelStats, syncDisk, diskInfo, probeGuest, killProcess, routeToCockpit, screenCapture, releaseScreenCapture, getLogs, clearLogs, getProfile, listTabs, activeTabId, openTab, switchTab, closeTab, writeTab, resizeTab, warmupState, hostCommands }`
+### `__bh.obc` → `{ status, boot, stop, reboot, suspend, resume, resetDataDisk, getConfig, setConfig, switchDistro, exec, write, readScreen, telemetry, openConsole, closeConsole, toggleConsole, runScript, installToolchain, setWispUrl, testWisp, listFiles, readGuestFile, writeGuestFile, captureFbDataUrl, scripts, resize, kernelStats, syncDisk, diskInfo, probeGuest, killProcess, routeToCockpit, cockpitKey, craft, order, screenCapture, releaseScreenCapture, getLogs, clearLogs, getProfile, listTabs, activeTabId, openTab, switchTab, closeTab, writeTab, resizeTab, warmupState, hostCommands }`
 
 Embedded Linux On-Board Computer powered by Unkernel (Linux 7.x WASM + `kwemu` aarch64 JIT + Alpine 3.24 / Debian 13 in a dedicated Web Worker — see [PLAN-LINUX-OBC.md](PLAN-LINUX-OBC.md)). Lazy-booted on demand with zero startup cost.
 
@@ -4391,12 +4410,12 @@ Embedded Linux On-Board Computer powered by Unkernel (Linux 7.x WASM + `kwemu` a
 - `getConfig()` / `setConfig(patch)` — read or update persisted OBC configuration (`distro: "alpine" | "debian"`, `memoryMiB: 512 | 1024 | 2048 | 4096` (default `2048`), `cpus: 1 | 2 | 4`, `fbWidth`, `fbHeight`, `jit`, `shm`, `profile`, `persistData`, `diskGiB: 4 | 8 | 16 | 32` (grown, never shrunk), `swap: "off" | "zram" | "zswap"`, `wispMode`, `crtFx`, `soundEnabled`, `termMouse`, `theme`, `syncMode`, `fontSize`, `panelOpacity`).
 - `switchDistro(distro)` — switch between `"alpine"` (Alpine 3.24 musl) and `"debian"` (Debian 13 Trixie glibc), rebooting cleanly if currently running.
 - `exec(command, timeoutMs?)` — run a shell command non-interactively via `vm.exec()` and return `{ ok, code, stdout, stderr }`.
-- `write(input)` — send raw interactive input bytes/keys to the Linux console TTY.
+- `write(input, by = "pilot")` — send raw interactive input bytes/keys to the Linux console TTY. `"pilot"`: as his own typing, which gives the computer his leave to command again after Backspace; `"terminal"`: as the terminal's own answers (a cursor report), which leaves it as it is.
 - `resize(cols, rows)` — forward terminal size changes to Unkernel (`SIGWINCH` for Ratatui/TUI apps).
 - `readScreen()` — return the current 100×26 ANSI terminal mirror lines (plain text).
 - `telemetry()` — return the exact live `ObcTelemetry` snapshot exposed to Linux at `/obc/telemetry.json` and `AF_VSOCK:4747`.
 - `openConsole()` / `closeConsole()` / `toggleConsole()` — control the draggable & resizable in-game `xterm.js` + `/dev/fb0` + Linux Machine Manager + Script Editor HUD console overlay (`Ctrl+\`, `Ctrl+²`, `F11`).
-- `runScript(name)` — run a built-in avionics script (`"diag"`, `"orbit"`, `"reentry"`, `"ils"`, `"solar"`, `"fdr"`, `"fuel"`, `"nav"`, `"kerr"`, `"auto"`, `"top"`, `"mission-tui"`, `"fmc-tui"`, `"fb-demo"`, `"pfd-fb"`, `"radar-fb"`, `"kerr-fb"`, `"bh-tui"`, `"f35-tui"`, `"f35-fb"`, `"a320-tui"`, `"a320-fb"`, `"ils-fb"`).
+- `runScript(name)` — run a built-in avionics script (`"diag"`, `"orbit"`, `"reentry"`, `"ils"`, `"solar"`, `"fdr"`, `"fuel"`, `"nav"`, `"kerr"`, `"auto"`, `"top"`, `"mission-tui"`, `"fmc-tui"`, `"fb-demo"`, `"pfd-fb"`, `"radar-fb"`, `"kerr-fb"`, `"bh-tui"`, `"f35-tui"`, `"f35-fb"`, `"a320-tui"`, `"a320-fb"`, `"ils-fb"`, `"craft"`, `"craft-tui"`, `"craft-fb"`: the flown craft's, whichever it is).
 - `installToolchain(profile)` — install `"python"` (Python 3 + pip), `"node"` (Node.js + npm), `"bun"` (Bun + bunx), `"rust"` (rustc + cargo), `"pi"` (`@earendil-works/pi-coding-agent`), `"claude"` (Claude Code), `"full"` (Python + Node + Bun), or `"all"` on both Alpine & Debian over Wisp and persist in IndexedDB `/data`.
 - `setWispUrl(url)` / `testWisp(url?)` — configure/persist a custom Wisp v1 WebSocket proxy URL (empty uses local dev `/__wisp`) and test the live Wisp v1 handshake latency.
 - `listFiles(dir?)` / `readGuestFile(path)` / `writeGuestFile(path, content)` — list, read, and save executable pilot scripts in `/home/pilot/*`.
@@ -4405,7 +4424,14 @@ Embedded Linux On-Board Computer powered by Unkernel (Linux 7.x WASM + `kwemu` a
 - `kernelStats()` — return live Unkernel VM hardware & I/O counters (`uptimeMs`, `cpus`, `jit`, `block`, `net`, `vsock`, `display`, `sound`, `shm`, `cmdline`, `memory64`, `crossOriginIsolated`, `cpuLimit`: why fewer CPUs than asked).
 - `syncDisk()` / `diskInfo()` — flush the guest's filesystems to the saved `/data` disk (`vm.sync()`), and where that disk is: `backend`, `savedBytes`, `oldCopyBytes` (the IndexedDB copy still kept after its move to OPFS), the browser's storage quota.
 - `probeGuest()` / `killProcess(pid, signal?)` — inspect live guest OS RAM, uptime, mounts (`df`), processes (`ps`), and installed toolchains, or send `SIGTERM`/`SIGKILL` to a process (PID > 1).
-- `routeToCockpit(target)` — 1-click route Linux OBC onto `"ranger"` (MFD slot 2), `"f35"` (PCD), or `"a320"` (Captain MCDU + Lower ECAM).
+- `routeToCockpit(target?)` — put the computer on a display of a craft's cockpit: `"craft"` (the default: the one flown), `"ranger"` /
+  `"lander"` / `"endurance"` (MFD slot 2), `"shuttle"` (display C2), `"f35"` (PCD), `"a320"` (Captain MCDU + Lower ECAM), `"h145"` (its
+  middle display), `"ec130"` (its navigator). `{ ok, msg }`; the Shuttle and the helicopters must be flown, a drone has no cockpit: said so.
+- `cockpitKey("boot" | "tui" | "fb")` — a key of a cockpit display's computer page: started (or resumed), the flown craft's console, its picture.
+- `craft()` — the flown craft as the guest reads it (`/obc/craft.json`, `src/obc/craft.ts`): its name, kind, programs, and orders
+  (`id`, `says`, and `value: { min, max, unit }` for those that take a number); `null` without one.
+- `order(id, value?)` — an order of the flown craft, as a program of the guest gives it (`obc-craft do <id> [number]`): resolves to
+  `{ ok, msg }`. Refused with no craft flown, on foot, spectating, and after Backspace until the pilot types in the terminal or starts a program.
 - `screenCapture()` — the 3D cockpit screen that holds the keyboard and mouse now (`src/obc/screen-capture.ts`), or `null`:
   `{ id, label, kind: "obc" | "mcdu", side?, slot? }` (ids `"f35:pcd:obc"`, `"a320:lecam:obc"`, `"a320:mcdu<side>"` — or
   `"a320:mcdu<side>:obc"` on its OBC page, of kind `"obc"` —, `"cabin:slot<n>:obc"` for a Ranger/Lander/Endurance MFD). A captured OBC whose Linux is not ready yet (no `/dev/fb0` drawn either) does not take the keys:
@@ -4422,7 +4448,7 @@ Embedded Linux On-Board Computer powered by Unkernel (Linux 7.x WASM + `kwemu` a
 - `switchTab(id)` — show tab `id`; `false` if there is no such tab.
 - `closeTab(id)` — close a PTY tab (its shell gets the PTY's hangup) and fall back to `"main"` if it was shown; `false` for
   `"main"` or an unknown id.
-- `writeTab(id, input)` — send raw input to tab `id` (`"main"` = `write(input)`); ignored if the tab has exited.
+- `writeTab(id, input, by = "pilot")` — send raw input to tab `id` (`"main"` = `write(input)`); ignored if the tab has exited.
 - `resizeTab(id, cols, rows)` — resize tab `id`'s PTY (clamped to 40–240 columns, 10–80 rows; `"main"` = `resize`).
 - `warmupState()` — the page-cache pre-warm after boot (`"idle" | "warming" | "ready"`): `claude`, `bun`, `node`, `pi` and the
   V8 compile cache read once at low priority so their first launch skips the IndexedDB reads.

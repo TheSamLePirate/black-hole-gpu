@@ -391,9 +391,10 @@ describe("its displays' keys", () => {
   test("a page a key; the maps' range within its bounds; what a key asks; off, nothing", () => {
     const m = freshPages().mfd[0];
     PAGES.forEach((p, k) => {
-      expect(pressKey(m, `T${k + 1}`)).toBeNull();
+      expect(pressKey(m, `T${k + 1}`)).toBe(p === "OBC" ? "obc:boot" : null);
       expect(m.page).toBe(p);
     });
+    pressKey(m, "T4");
     for (let k = 0; k < 20; k++) pressKey(m, "L1");
     expect(m.range).toBe(60);
     for (let k = 0; k < 20; k++) pressKey(m, "L2");
@@ -406,7 +407,7 @@ describe("its displays' keys", () => {
     expect(m.bright).toBeCloseTo(0.2, 6);
     pressKey(m, "PWR");
     expect([m.on, pressKey(m, "T2")]).toEqual([false, false]);
-    expect(Object.keys(keysOf({ ...m, page: "VMS" }))).toEqual(["T1", "T2", "T3", "T4"]);
+    expect(Object.keys(keysOf({ ...m, page: "VMS" }))).toEqual(["T1", "T2", "T3", "T4", "T5"]);
     expect(rangeStep(8, -9)).toBe(2);
   });
   test("a navigator touched: its pages, its range, its frequencies; tuned by its knobs, in the band", () => {

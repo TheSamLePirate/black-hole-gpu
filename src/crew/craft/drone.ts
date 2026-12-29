@@ -294,6 +294,7 @@ function build(host: PanelHost, view: string): HTMLElement[] {
     ),
     list,
   ]);
+  shown.closes(school, () => X()?.race?.id ?? X()?.lesson?.id ?? "");
   if (view === "osd") school.classList.add("featured");
   const row = h("div", "mcp-sw");
   row.append(
@@ -325,7 +326,7 @@ function sync(host: PanelHost) {
     h("span", "seg-title", L("Courses", "Races")),
     ...t.races.map((r) =>
       item(
-        host.act(Lp(r.l), "dr.race", { id: r.id }, `dr-race-${r.id}`),
+        host.act(Lp(r.l), "dr.race", { id: r.id, name: Lp(r.l) }, `dr-race-${r.id}`),
         `${Lp(r.about)} · ${r.laps} ${L("tours", "laps")} · ${r.gates} ${L("portes", "gates")}${r.best ? ` · ${fmt(r.best, 2)} s` : ""}`,
         () => X()?.race?.id === r.id,
       ),
@@ -337,7 +338,7 @@ function sync(host: PanelHost) {
           h("span", "seg-title", L("Leçons", "Lessons")),
           ...t.lessons.map((l) =>
             item(
-              host.act(Lp(l.l), "dr.lesson", { id: l.id }, `dr-lesson-${l.id}`),
+              host.act(Lp(l.l), "dr.lesson", { id: l.id, name: Lp(l.l) }, `dr-lesson-${l.id}`),
               `${Lp(l.about)}${l.best !== null ? ` · ${l.best}/100` : ""}`,
               () => X()?.lesson?.id === l.id,
             ),

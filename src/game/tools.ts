@@ -266,6 +266,10 @@ export class GameTools {
       c = this.ctx.camera;
     this.placings++;
     this.shipOn();
+    // (another craft chosen, its switch due at the next frame: made now, it is the one placed. Left to that frame, it took the F-35 to
+    // the nearest runway over the place — a challenge begun from the helicopter: lost at once, 92 km from its start, 28 Dec 2026.
+    // Refused, at Gargantua: the craft flown placed, as before)
+    if (s.vessel !== fleet.active) c.switchVessel(s.vessel);
     const craft = p;
     // (the pose is the craft's — its nose, its top —: the camera's own axes from them through the view's
     // mount, as a craft flown to is placed — fleet.ts placeOnPose —; set as the camera's, the chase view's

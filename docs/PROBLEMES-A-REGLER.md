@@ -3,15 +3,59 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
-## À 3 m au-dessus de la mer, des plaques noires et blanches sur l'eau (relevé le 28 décembre 2026, e2e `net-follow`, ce Mac)
+## ~~A320 : les spoilers sol « armés » en vol se désarment aussitôt (relevé le 28 décembre 2026, session Crew)~~ — réglé le 28 décembre (`a8e35cc03`, `src/a320/spoilers.ts`), le bouton de Crew remis
+
+- **Vu** : l'ordre « spoilers sol armés » de la console Crew ne tenait pas ; l'essai de l'A320 lit le bouton désarmé une demi-seconde après. Le
+  bouton a été retiré de Crew : il mentait. Les autres commandes restent : le levier du cockpit (`src/a320/deckgame.ts:307`), la roue et le
+  menu (`src/main.ts:6845` et `6993`), qui annoncent « Spoilers sol armés » sans effet durable.
+- **Cause** (lue dans le code) : `src/controller/piloting.ts:1669-1676` se sert d'un seul état, `groundSpoilers`, pour « armés » et « sortis ».
+  Il passe à vrai sur les roues, et à faux à chaque image au-dessus de 30 m du sol ou dès que les gaz dépassent 5 %. Un armement en vol
+  est donc effacé à l'image suivante. L'approche assistée (`src/controller/a320assist.ts:200`, sous 2 000 ft) passe par le même état.
+- **Conséquence** : les spoilers sortent bien au toucher, armés ou non. Le vol n'est pas faux ; l'affichage et le geste du pilote le sont, et un
+  atterrissage sans les armer n'a pas la pénalité d'un vrai A320.
+- **Piste** : deux états, « armés » (le levier, gardé en vol) et « sortis » (au toucher, gaz réduits) ; le second dépend du premier pour l'A320
+  seulement. À proposer à Sam, car cela change l'atterrissage de qui oublie de les armer.
+
+## `f35-challenges` : le pilote de l'essai rate les portes du slalom de Rogers (relevé le 28 décembre 2026, ce Mac M1 Max)
+
+- **Vu** : 1 porte sur 8 passée, l'essai en demande 2. Porte 1 manquée de 14 m à gauche à 17,1 s, la 2 de 56 m à droite à 34,3 s. **Identique sur
+  `main`** (`8c05cc6aa`) et sur la branche Crew : au dixième de seconde et au mètre près. L'atterrissage noté du même fichier passe.
+- **Cause, non cherchée** : l'essai n'a pas changé depuis sa création (`5e624f9ad`) ; le vol du F-35, lui, a changé. Le défi se lance, se juge et
+  se termine bien : seul le petit pilote écrit dans l'essai (maintiens de cap et d'altitude, 30° d'inclinaison) est en cause à première vue.
+- **Piste** : comparer son rayon de virage et sa tenue de cap à celles d'octobre avant de retoucher le seuil.
+
+## `flight-transitions-fuzz` : le premier cas appelle une fonction interne (relevé le 28 décembre 2026, kerr-mini)
+
+- **Vu** : cas 1, « l'ILS engagé, puis le ravitaillement » : l'ILS est encore là quand l'essai l'attend coupé. Les trois autres cas passent.
+- **Cause** (lue dans le code) : l'essai appelle `camera.aarBegin(…)`. Depuis V4, c'est `tankerStart`, le seul appelant dans le jeu, qui coupe
+  les autres guidages (`src/controller/aar.ts:155`). Un joueur ne peut donc pas voir ce défaut ; l'essai est à écrire par `tankerStart`.
+
+## ~~Lancer un défi du F-35 depuis Gargantua (relevé le 28 décembre 2026, session Crew)~~ — réglé le 28 décembre : refusé avec sa raison (`src/ui/airmission.ts` `takeF35`)
+
+- **Constat d'origine** : `switchVessel` refuse le F-35 du côté de Gargantua ; le défi plaçait l'appareil piloté près de la Terre, puis le F-35
+  était aligné sur une piste et le défi perdu. Un défi, un combat, une figure, une leçon, une mission ou un match refuse désormais avant de
+  toucher au vol en cours, et dit pourquoi. Traverser d'abord reste au joueur.
+
+## ~~En suivant l'appareil d'un autre au ras de la mer, des plaques noires et blanches sur l'eau~~ (relevé le 28 décembre 2026, e2e `net-follow`, ce Mac) — cause trouvée et corrigée le jour même (`fix/mer-suivi`)
+
+- **Cause** : l'appareil suivi était placé pour le début de l'image, puis l'horloge avançait et l'image était dessinée pour sa fin. La Terre
+  avait alors avancé sur son orbite : l'œil était dessiné à 417 m de sa place à 60 images/s, à 1,25 km à 20 (mesuré par
+  `tests/puppet-clock.test.ts`), donc parfois sous la mer. Lu dans la page pour ce même drone : de 45 à 214 m sous l'eau.
+- **Correctif** : `puppetStep` (`src/controls.ts`) place l'appareil pour l'instant dessiné et y met l'horloge, comme un vol. L'œil lu est alors à
+  3,4–3,5 m au-dessus de l'eau. Avant, après : [mer-suivi.jpg](progress/reseau-appareils/mer-suivi.jpg). La même règle place l'épave d'une éjection
+  et la caméra de celui qui nous abat. Ce qui suit est le relevé d'origine.
 
 - **Vu** : large des calanques (43,12° N, 5,40° E), 21 juin 2026, 9 h UTC, vent nul, raster. Vue autour d'un drone à 3,3 m au-dessus de la mer,
   l'œil 0,5 m plus haut, à 1,6 m de lui (lacet 150°, tangage 18°) : l'eau proche est grise, avec des plaques noires à bord granuleux et, plus
-  loin, des plaques blanches ; image : [mer-noire-a-3m.jpg](progress/reseau-appareils/mer-noire-a-3m.jpg).
+  loin, des plaques blanches ; image : [mer-noire-a-3m.jpg](progress/reseau-appareils/mer-noire-a-3m.jpg), dernière case. Aussi depuis les
+  sièges d'un A320 et d'un F-35 suivis, posés au même point (e2e `net-cockpit`, premier passage).
+- **Pas avec le nôtre** : notre drone, tenu au même point et à la même hauteur (3,32 m), n'en montre pas, ni sans salle dans quatre
+  directions, ni dans une salle à nous (les quatre premières cases). Seule la vue d'un appareil suivi les montre.
 - **Quand** : sur les deux derniers passages de `net-follow` sur trois ; le premier montrait la même eau grise, sans plaques.
 - **Au même endroit**, en regardant vers l'horizon depuis un drone posé sur l'eau, la mer proche est grise aussi, sans plaques ; à 300 m, elle
   est normale.
-- **Cause** : inconnue, non cherchée. Sans rapport avec le réseau à première vue : seule la hauteur de l'œil est inhabituelle.
+- **Cause, supposée alors** : ce que la vue d'un appareil suivi (`puppetStep`) change pour la mer ou l'air proches ; le ciel y
+  est aussi plus gris qu'avec le nôtre.
 
 ## Un drone appuyé contre le montant d'une porte y reste, manette à zéro (relevé le 28 décembre 2026, e2e `drone-room`, ce Mac)
 
@@ -26,7 +70,11 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   en marche : une partie de ce comportement peut être fidèle. La posture exacte n'a pas été reproduite sans navigateur.
 - **À faire** : la reproduire depuis cette pose, puis lire la poussée et le frottement de chaque sphère de contact
   (`src/drone/flight.ts` `collide`) avant de toucher à la physique.
-- **Sans effet sur la course** : ⇧X relance ; le pilote de test de `drone-room` ne s'y appuie plus.
+- **Revu le 28 décembre 2026 à 21:22 UTC** (`e1bff9d7d`, même test, la machine chargée par d'autres contrôles) : au 2ᵉ tour, le drone de Ben
+  reste à 2,5 m du sol à la porte n° 4 sur au moins quatre relevés de suite, un toutes les 20 s, puis retombe. Contact avec la porte supposé, pas
+  lu dans l'état du vol.
+- **Dans la course** : ⇧X relance, mais depuis le premier tour. Le pilote de test de `drone-room` ne s'appuie plus au montant de départ ; il
+  peut encore toucher une autre porte.
 
 ## De jour, une ville vue du ciel scintille légèrement, image fixe (relevé le 28 décembre 2026, e2e `city-flicker`, kerr-mini M1)
 

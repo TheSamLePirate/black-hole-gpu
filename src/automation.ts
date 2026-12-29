@@ -167,6 +167,8 @@ export interface BhContext {
   localProfile: () => LocalProfileAction | null;
   /** SOHO's visit (soho/api.ts): the same as TARS's `soho` and the page's */
   soho: import("./soho/api").SohoApi;
+  /** the Circuit Playground panel (src/pupitre): the same as TARS's `panel` */
+  pupitre: import("./pupitre/page").PupitreApi;
   /** PLAN-PHARES-AAA — the lighthouses (world/lighthouses/api.ts): the same as TARS's `lighthouses` and the card */
   lighthouses: import("./world/lighthouses/api").LighthouseApi;
   /** PLAN-SCANNER-AAA — the scanner's verbs (main.ts scannerApi): the same as ⇧@, its wheel and TARS */
@@ -1058,6 +1060,9 @@ export function installBh(c: BhContext) {
       /** PLAN-PHARES-AAA — the lighthouses: `state()`, `near(n)`, `info(id)`, `find(query, n)`, `look(id, { dist, bearing, up })`
        *  (docs/BH-API.md) */
       lighthouses: c.lighthouses,
+      /** the Circuit Playground panel (docs/PUPITRE-CPX.md): `status()`, `pages()`, `page(id | null)`, `test()`. Its port is opened by the
+       *  player's click alone, in Settings › Controls */
+      pupitre: c.pupitre,
       /** which GPU the game draws on, and the help for a Windows laptop on its integrated one (gpu-choice.ts, ui/gpu-tip.ts):
        *  `state()` the verdict ({ kind: "integrated" | "fixed" | "ok", label, … }, null before the adapter), `dismiss()` the
        *  title's card put away (the title's « Don't show again »), `reset()` all forgotten, `simulate(adapter, userAgent?)` a lever
@@ -1982,7 +1987,7 @@ export function installBh(c: BhContext) {
         setConfig: (patch: Parameters<typeof obc.setConfig>[0]) => obc.setConfig(patch),
         switchDistro: (distro: "alpine" | "debian") => obc.switchDistro(distro),
         exec: (command: string, timeoutMs?: number) => obc.exec(command, timeoutMs),
-        write: (input: string) => obc.write(input),
+        write: (input: string, by?: "pilot" | "terminal") => obc.write(input, by),
         readScreen: () => obc.readScreen(),
         telemetry: () => obc.telemetry(),
         openConsole: () => obc.openConsole(),
@@ -2003,7 +2008,13 @@ export function installBh(c: BhContext) {
         diskInfo: () => obc.diskInfo(),
         probeGuest: () => obc.probeGuest(),
         killProcess: (pid: number, signal?: "TERM" | "KILL") => obc.killProcess(pid, signal),
-        routeToCockpit: (target: "ranger" | "f35" | "a320") => obc.routeToCockpit(target),
+        routeToCockpit: (target: Parameters<typeof obc.routeToCockpit>[0] = "craft") => obc.routeToCockpit(target),
+        /** a key of a cockpit's display on its computer page: "boot", the flown craft's console "tui", its picture "fb" */
+        cockpitKey: (what: "boot" | "tui" | "fb") => obc.cockpitKey(what),
+        /** the flown craft as the guest reads it (/obc/craft.json): its programs, its orders */
+        craft: () => obc.craft(),
+        /** an order of the flown craft, as a program of the guest gives it */
+        order: (id: string, value?: number) => obc.order(id, value),
         screenCapture: () => obc.screenCapture(),
         releaseScreenCapture: () => obc.releaseScreenCapture(),
         getLogs: () => obc.getLogs(),
@@ -2011,10 +2022,10 @@ export function installBh(c: BhContext) {
         getProfile: () => obc.getProfile(),
         listTabs: () => obc.listTabs(),
         activeTabId: () => obc.activeTabId(),
-        openTab: (opts?: Parameters<typeof obc.openTab>[0]) => obc.openTab(opts),
+        openTab: (opts?: Parameters<typeof obc.openTab>[0]) => obc.openTab(opts, "pilot"),
         switchTab: (id: string) => obc.switchTab(id),
         closeTab: (id: string) => obc.closeTab(id),
-        writeTab: (id: string, input: string) => obc.writeTab(id, input),
+        writeTab: (id: string, input: string, by?: "pilot" | "terminal") => obc.writeTab(id, input, by),
         resizeTab: (id: string, cols: number, rows: number) => obc.resizeTab(id, cols, rows),
         warmupState: () => obc.getWarmupState(),
         hostCommands: () => obc.getHostCommandNames(),

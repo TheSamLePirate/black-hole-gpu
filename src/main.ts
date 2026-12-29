@@ -133,6 +133,9 @@ import {
   shuttlePress,
   shuttleTip,
 } from "./shuttle/deckgame";
+import { OBC_ON_GPS } from "./heli/du/ec130";
+import { OBC_ON_MFD } from "./heli/du/index";
+import { OBC_ON_MDU } from "./shuttle/du/index";
 import { MedsPages } from "./shuttle/du/pages";
 import { gaugeOf, valveOpen } from "./shuttle/propulsion";
 import { ATK_LAYERS, type AtkLayer, Pcd, type PcdPage } from "./f35/pcd";
@@ -178,6 +181,7 @@ import { matchKey, type KeyAction } from "./input/keymap";
 import { installBh } from "./automation";
 import { obc } from "./obc/runtime";
 import { CockpitScreenCapture, shouldSuppressCameraDblClick } from "./obc/screen-capture";
+import { PlayerCredit } from "./obc/ai-credit";
 import { createSimObcAdapter } from "./obc/sim-adapter";
 import { ObcConsoleOverlay } from "./ui/obc-console";
 import { netParams } from "./net/load";
@@ -225,7 +229,7 @@ import { CREW_VOICES, ROLE_VOICE, roleOfLine } from "./game/radio";
 import { threatRole } from "./game/threats";
 import { findRunway, runwayOf } from "./controller/ils";
 import { MissionMap } from "./ui/missionmap";
-import { briefMission, debriefMission, flyMission, MissionHud } from "./ui/airmission";
+import { briefMission, CraftRefused, debriefMission, flyMission, MissionHud, takeF35 } from "./ui/airmission";
 import { AIR_MISSIONS } from "./game/airmissions";
 import { checkMission, type MissionSpec } from "./game/mission";
 import { ChallengePanel, type ChallengeHost, flyChallenge, flyFight, flyFigure } from "./ui/challengepanel";
@@ -264,7 +268,7 @@ import { airOfModel } from "./system/refraction-layered";
 import { MISSIONS } from "./game/missions";
 import { KeyHints } from "./ui/keyhints";
 import { TaxiGuide } from "./ui/taxiguide";
-import { MenuPad } from "./ui/padnav";
+import { menuKey, MenuPad } from "./ui/padnav";
 import { spaceWheel } from "./ui/spacewheel";
 import { SPACE_LESSONS, type SpaceLessonId, type SpaceStart } from "./game/spacecourse";
 import { SPACE_CHALLENGES, type SpaceChallengeId } from "./game/spacechallenges";
@@ -327,7 +331,7 @@ import { fleet, fleetSpinStart, fleetStart } from "./fleet";
 import { recorder } from "./game/recorder";
 import { shownSpeed } from "./ui/hud/model";
 import { CockpitScreens, tabAt } from "./ui/cockpitscreens";
-import { isAircraft, isHeli, isLocalFlyer, isSpacecraft, type SpacecraftId, VESSEL_IDS, VESSELS } from "./vessels";
+import { isAircraft, isHeli, isLocalFlyer, isSpacecraft, type SpacecraftId, type VesselId, VESSEL_IDS, VESSELS } from "./vessels";
 import type { HeliAction } from "./controller/heliflight";
 import { FlightHud, flightAlerts } from "./ui/flighthud";
 import { AUTO_NAMES, type Auto, type Hold } from "./pilot";
@@ -414,6 +418,7 @@ import type { Vec3 } from "./physics";
 import { SoundEngine, sound } from "./audio/engine";
 import { filmMixOf, renderCalls } from "./audio/film-sound";
 import { alarms } from "./audio/alarmdesk";
+import { makePupitre, pupitreApi } from "./pupitre/page";
 import { prefixOf } from "./a320/sound/alarms";
 import { ecamPress } from "./controller/jsys-acts";
 import { AlarmStrip } from "./ui/alarmstrip";
@@ -1504,6 +1509,12 @@ async function main() {
     clear: () => store.remove(TARS_TRIGGERS_KEY),
   });
   const tarsBudget = new Budget(() => settings.tarsBudget);
+  /** what OpenRouter cost since the last look: the budget's */
+  let tarsSpentSeen = 0;
+  const tarsCount = () => {
+    tarsBudget.add(openRouter.spent - tarsSpentSeen);
+    tarsSpentSeen = openRouter.spent;
+  };
   // (his own channels — the attitude, the commands —, sampled twice a second while flying: his charts — B2)
   const tarsSampler = new AttitudeSampler();
   setInterval(() => camera.piloting && tarsSampler.sample(sim.time * 4.925490947e-6 * settings.massSolar, camera), 500);
@@ -1651,11 +1662,8 @@ async function main() {
   let tarsVideoDone = false;
   /** the last video Render › Video made (__bh.studio.rec reads it) */
   let lastVideoDone: import("./renderdialog").VideoDone | null = null;
-  let tarsSpentSeen = 0;
   setInterval(() => {
-    // (what OpenRouter cost since: the budget's)
-    tarsBudget.add(openRouter.spent - tarsSpentSeen);
-    tarsSpentSeen = openRouter.spent;
+    tarsCount();
     const mapKey = `${flightHud.mapView}:${flightHud.ground.localMap.zoom}`;
     if (tarsMapSeen !== null && mapKey !== tarsMapSeen) tarsEvent({ kind: "map", from: tarsMapSeen, to: mapKey });
     tarsMapSeen = mapKey;
@@ -4797,6 +4805,9 @@ async function main() {
     camera.releaseCamera();
     // (a GIS track played — PLAN-DRONE-AAA D2 —: stopped, the camera left where it stands)
     droneStop();
+    // (the on-board computer's programs: their commands refused until the pilot turns to it again — obc/authority.ts)
+    pupitre.pilotTakes();
+    if (obc.pilotTakes()) let_.push(t("the on-board computer's commands"));
     if (let_.length) panel.toast(tf("You have the controls — {0} off", let_.join(", ")));
   };
   // the controls screen (ui/controls-screen.ts): from the pause menu, back to it
@@ -4810,6 +4821,34 @@ async function main() {
   });
   // the player's settings (ui/settings/player.ts, PLAN-TITRE-AAA E9): the screen of the settings a player changes —
   // the panel's drawer, every control, is the Lab now (⇧M, its LAB ›, the search)
+  // the Circuit Playground panel (src/pupitre, docs/PLAN-PUPITRE-CPX.md): nothing of it runs without a board, the settings' or the real one
+  const pupitre = makePupitre({
+    camera,
+    settings,
+    telemetry: () => obc.telemetry(),
+    page: () => ({
+      title: titleScreen.isOpen,
+      // (its own screen open: what it shows is the game under it)
+      menu: !pupitre.drawn && (playerSettings.isOpen || controlsScreen.isOpen || padsScreen.isOpen),
+      paused: !pupitre.drawn && (!!pauseMenu?.isOpen || session.paused),
+      photo: !!photoMode?.isOpen,
+      inRoom: !!netPanel.net?.room,
+      players: netPanel.net?.room?.members.length ?? 0,
+    }),
+    key: (a, arg) => keyActions[a]?.(new KeyboardEvent("keydown"), arg),
+    cockpit: (id) => cockpitAct(cockpitDeps, id),
+    menu: menuKey,
+    tools: () => tarsTools,
+    closed: () =>
+      renderer.offlineActive
+        ? t("An offline render is running: stop it first")
+        : pupitre.drawn
+          ? t("The game is paused: close the settings to fly")
+          : null,
+    toast: (s) => panel.toast(s),
+    setBright: (v) => panel.setValue("pupitreBright", v),
+  });
+  if (settings.pupitre) void pupitre.resume();
   // Settings › Offline (I8b): the storage, the automatic cache, the zones — the position now its adding's default
   const offlineTab = new OfflineTab({
     pwa: () => (pwa.registration ? pwa : null),
@@ -4843,6 +4882,7 @@ async function main() {
     connectController: HidPads.supported ? () => connectController() : undefined,
     // (DS6: the drone's profiles and Betaflight's diff — its handle, made later in this module)
     drone: () => droneHandle ?? null,
+    pupitre,
     // (in a room the common clock does not stop: nothing held — the session's own rule, game/session.ts)
     hold: (on) => {
       session.holdPause("settings", on);
@@ -5520,15 +5560,16 @@ async function main() {
               slot,
             });
             panel.toast("Linux OBC");
-          } else if (a.op === "script" && a.script) {
-            void obc.runScript(a.script, "pilot");
+          } else if (a.op === "tui" || a.op === "fb" || (a.op === "script" && a.script)) {
+            if (a.op === "script") void obc.runScript(a.script!, "pilot");
+            else obc.cockpitKey(a.op);
             cockpitScreenCapture.attach({
               id: `cabin:slot${slot}:obc`,
               label: `${settings.vessel.toUpperCase()} OBC #${slot + 1}`,
               kind: "obc",
               slot,
             });
-            panel.toast(`OBC: ${a.script}`);
+            panel.toast(`OBC: ${a.op === "tui" ? "ORDERS" : a.op === "fb" ? "PICTURE" : a.script}`);
           } else if (a.op === "console") {
             cockpitScreenCapture.release();
             obcConsole.toggle();
@@ -5561,11 +5602,11 @@ async function main() {
       set airBrake(v) {
         camera.airBrake = v;
       },
-      get groundSpoilers() {
-        return camera.groundSpoilers;
+      get a320Splr() {
+        return camera.a320Splr;
       },
-      set groundSpoilers(v) {
-        camera.groundSpoilers = v;
+      set a320Splr(v) {
+        camera.a320Splr = v;
       },
       get a320Reverse() {
         return camera.a320Reverse;
@@ -5814,6 +5855,7 @@ async function main() {
     return shuttleCtl;
   };
   shuttleDeck.sync = (P) => shuttleDeckSync(shuttleGame, P);
+  shuttleGame.pages.obc = (what) => obc.cockpitKey(what);
   const inShuttle = () => settings.vessel === "shuttle" && !!renderer.ship.deckMats;
   // the H145's, the same (src/heli/deck.ts)
   const heliHost = {
@@ -5841,6 +5883,7 @@ async function main() {
     touched: () => heliControls()?.lastHit?.screen ?? null,
     silence: () => void alarms.silence(),
     say: (what) => panel.toast(what),
+    obc: (what) => obc.cockpitKey(what),
   } satisfies HeliDeckHost;
   // (the EC130's: src/heli/deck130.ts)
   const heliDecks = {
@@ -5875,6 +5918,34 @@ async function main() {
     return heliCtls[id] ?? null;
   };
   const inHeli = () => isHeli(settings.vessel) && !!renderer.ship.deckMats;
+  // (the Linux on-board computer put on one of their displays: the Shuttle's C2, the H145's middle one, the EC130's navigator)
+  obc.setCockpitRouter((v) => {
+    if (settings.vessel !== v || !camera.piloting) return null;
+    if (v === "shuttle") Object.assign(shuttleGame.pages.mdu.C2!, { show: "obc", menu: "obc" });
+    else if (v === "h145") heliDecks.h145.pages.mfd[1].page = "OBC";
+    else heliDecks.ec130.pages.gtn[0].page = "OBC";
+    if (settings.shipMount !== "cockpit" && settings.shipMount !== "cabin") setMount("cockpit");
+    const at: Partial<Record<VesselId, string>> = {
+      shuttle: "the Shuttle's display C2",
+      h145: "the H145's middle display",
+      ec130: "the EC130's navigator",
+    };
+    return at[v] ?? null;
+  });
+  /** Where the pointer is on a deck's display that shows the computer: its name, its place 0…1 on the computer's surface. */
+  const obcOnDeck = (nx: number, ny: number): { name: string; u: number; v: number } | null => {
+    const t = (inShuttle() ? shuttleControls() : inHeli() ? heliControls() : null)?.target(nx, ny);
+    if (t?.kind !== "screen") return null;
+    const place = (R: { x: number; y: number; w: number; h: number }, W: number, H: number) => {
+      const [u, v] = [(t.u * W - R.x) / R.w, (t.v * H - R.y) / R.h];
+      return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? { name: t.name, u, v } : null;
+    };
+    if (inShuttle()) return shuttleGame.pages.mdu[t.name]?.show === "obc" ? place(OBC_ON_MDU, 1024, 1024) : null;
+    if (heliNamed() === "ec130")
+      return t.name === "GPS" && heliDecks.ec130.pages.gtn[0].page === "OBC" ? place(OBC_ON_GPS, 1024, 560) : null;
+    const k = ["MFD0", "MFD1", "MFD2"].indexOf(t.name);
+    return k >= 0 && heliDecks.h145.pages.mfd[k as 0]?.page === "OBC" ? place(OBC_ON_MFD, 776, 1024) : null;
+  };
   camera.cockpit = {
     get input() {
       return (onDeck() && deckControls()) || (inShuttle() && shuttleControls()) || (inHeli() && heliControls()) || cockpitInput;
@@ -6817,7 +6888,7 @@ async function main() {
         flapLever: Math.round((camera.airFlight.cfg.flaps ?? 0) * 4),
         gearDown: camera.gearDown,
         speedBrake: camera.airBrake,
-        spoilersArmed: camera.groundSpoilers,
+        spoilersArmed: camera.a320Splr !== "off",
         autobrake: A?.autobrake ?? 0,
         reverse: (camera.a320Reverse ?? 0) > 0,
         park: !!camera.a320Park,
@@ -6842,7 +6913,7 @@ async function main() {
           camera.airBrake = v;
         },
         spoilersArm: () => {
-          camera.groundSpoilers = !camera.groundSpoilers;
+          camera.a320Splr = camera.a320Splr === "off" ? "armed" : "off";
         },
         autobrake: (k) => void deckCall(deckGame, P, { fn: "systems.Autobrake.arm_autobrake", args: [k] }),
         reverse: () => say(camera.a320ReverseToggle()),
@@ -6914,7 +6985,7 @@ async function main() {
               flapLever: Math.round((camera.airFlight.cfg.flaps ?? 0) * 4),
               gearDown: camera.gearDown,
               speedBrake: camera.airBrake,
-              spoilersArmed: !!camera.groundSpoilers,
+              spoilersArmed: camera.a320Splr !== "off",
               autobrake: camera.a320?.autobrake ?? 0,
               reverse: (camera.a320Reverse ?? 0) > 0,
               park: !!camera.a320Park,
@@ -6990,8 +7061,8 @@ async function main() {
         panel.toast(tf("Flaps {0}", ["0", "1+F", "2", "3", "FULL"][next]!));
       },
       a320SpoilersArm: () => {
-        camera.groundSpoilers = !camera.groundSpoilers;
-        panel.toast(camera.groundSpoilers ? t("Ground spoilers armed") : t("Ground spoilers disarmed"));
+        camera.a320Splr = camera.a320Splr === "off" ? "armed" : "off";
+        panel.toast(camera.a320Splr !== "off" ? t("Ground spoilers armed") : t("Ground spoilers disarmed"));
       },
       a320Autobrake: () => {
         const s = camera.a320AutobrakeCycle();
@@ -7788,6 +7859,10 @@ async function main() {
       const t = deckControls()?.target(nx, ny);
       return t?.kind === "screen" || t?.kind === "control";
     }
+    if (inShuttle() || inHeli()) {
+      const t = (inShuttle() ? shuttleControls() : heliControls())?.target(nx, ny);
+      return t?.kind === "screen" || t?.kind === "control";
+    }
     if (renderer.ship.cabinShown) {
       const t = cockpitInput.move(nx, ny);
       return t?.kind === "screen" || t?.kind === "control";
@@ -7876,6 +7951,21 @@ async function main() {
       }
       return false;
     }
+    // 2b. The Space Shuttle's displays, the H145's, the EC130's navigator
+    if (inShuttle() || inHeli()) {
+      const at = obcOnDeck(nx, ny);
+      if (!at) {
+        if (phase === "down" && cockpitScreenCapture.active) cockpitScreenCapture.release();
+        return false;
+      }
+      cockpitScreenCapture.markScreenHit();
+      if (phase === "down") {
+        const name = `${settings.vessel === "shuttle" ? t("Space Shuttle") : settings.vessel.toUpperCase()} ${at.name} · OBC`;
+        cockpitScreenCapture.attach({ id: `${settings.vessel}:${at.name.toLowerCase()}:obc`, label: name, kind: "obc" });
+      }
+      cockpitScreenCapture.forwardPointer(at.u, at.v, phase === "down" ? 1 : phase === "move" ? button : 0);
+      return true;
+    }
     // 3. Ranger / Lander / Endurance 3D Cabin Displays
     if (renderer.ship.cabinShown) {
       const t = cockpitInput.move(nx, ny);
@@ -7920,6 +8010,8 @@ async function main() {
       if (t?.kind === "screen" && ((t.name === "LECAM" && isA320LecamObc()) || t.name === "MCDU1" || t.name === "MCDU2")) {
         return dir === 0 ? true : cockpitScreenCapture.forwardWheel(dir);
       }
+    } else if (inShuttle() || inHeli()) {
+      if (obcOnDeck(nx, ny)) return dir === 0 ? true : cockpitScreenCapture.forwardWheel(dir);
     } else if (renderer.ship.cabinShown) {
       const t = cockpitInput.move(nx, ny);
       if (t?.kind === "screen" && cockpitScreens.pages[t.slot] === "obc") {
@@ -8188,7 +8280,7 @@ async function main() {
       if (q.type === "a320") camera.a320 = null;
       settings.vessel = q.type;
       onSettingsChange(["vessel"]);
-      const why = camera.switchVessel(q.type);
+      const why = camera.switchVessel(q.type, { takenOver: true });
       camera.onJetStart = start;
       // (the craft left is the fleet's AI member now — not one coasting on as a craft left is)
       delete fleet.free[old];
@@ -8303,6 +8395,7 @@ async function main() {
       const guided = how === "guided";
       const demo = how === true || guided;
       const mode = guided ? "guided" : how ? "demo" : "try";
+      takeF35(camera, tools);
       // (a lesson begun from a paused game — the pause menu's, the instructor's Explain —: flown at once)
       if (pauseMenu?.isOpen) pauseMenu.close();
       session.paused = false;
@@ -8318,7 +8411,6 @@ async function main() {
       camera.gunTrigger = false;
       // (each placing below in flight with its engine running — flyAt leaves the throttle where it was: at idle after
       // the last lesson's landing, the jet slowing from the start)
-      if (fleet.active !== "f35") tools.set("vessel", "f35");
       if (camera.mission) camera.missionAbort();
       if (camera.combat) camera.combatEnd();
       camera.ilsOff();
@@ -8582,8 +8674,7 @@ async function main() {
       sceneView = id;
       const c = v.challengeId ? CHALLENGES.find((d) => d.id === v.challengeId) : undefined;
       if (c) {
-        placeShip(() => (flyChallenge(challengeHost, c), ""));
-        return tf("{0}: started", tr(c.title));
+        return placeShip(() => (flyChallenge(challengeHost, c), tf("{0}: started", tr(c.title))));
       }
       return airMissions.fly(id);
     },
@@ -8743,7 +8834,15 @@ async function main() {
       settings.animate = true;
       onSettingsChange(["animate"]);
     }
-    const note = f();
+    let note: string;
+    try {
+      note = f();
+    } catch (e) {
+      // (refused: said — nothing placed, the flight goes on)
+      if (!(e instanceof CraftRefused)) throw e;
+      note = e.message;
+      panel.toast(note);
+    }
     refreshGui();
     touch();
     return note;
@@ -11279,6 +11378,7 @@ async function main() {
     loads: loadsAction,
     scanner: scannerApi,
     lighthouses: lighthouseApi,
+    pupitre: pupitreApi(pupitre),
     soho: sohoTour,
     loadsDebug: {
       cards: () => debugCards(loadsDebugSources()),
@@ -11436,12 +11536,11 @@ async function main() {
         const c = CHALLENGES.find((d) => d.id === id);
         const f = SCENARIOS.find((d) => d.id === id);
         if (!c && !f) throw new Error(`no challenge or fight "${id}" — f35 challenges lists them`);
-        placeShip(() => {
+        return placeShip(() => {
           if (c) flyChallenge(challengeHost, c);
           else flyFight(challengeHost, f!);
-          return "";
+          return `${tr((c ?? f)!.title)}: started`;
         });
-        return `${tr((c ?? f)!.title)}: started`;
       },
       figures: () => {
         const B = aeroBests();
@@ -11452,13 +11551,12 @@ async function main() {
       },
       figure: (id, mode) => {
         if (id !== "box" && !FIGURE_ORDER.includes(id as FigureId)) throw new Error(`no figure "${id}" — f35 figures lists them`);
-        placeShip(() => {
+        return placeShip(() => {
           flyFigure(challengeHost, id as FigureId | "box", mode === "watch" ? "demo" : "judge");
-          return "";
+          return id === "box"
+            ? "the aerobatic box: armed — five figures"
+            : `${t(FIGURES[id as FigureId].name)}: ${mode === "watch" ? "flown by the autopilot" : "armed for the player"}`;
         });
-        return id === "box"
-          ? "the aerobatic box: armed — five figures"
-          : `${t(FIGURES[id as FigureId].name)}: ${mode === "watch" ? "flown by the autopilot" : "armed for the player"}`;
       },
       abort: () => {
         if (camera.aero) {
@@ -11611,7 +11709,10 @@ async function main() {
     subagents: (tasks, signal) => {
       tarsPanel.clearSubagents();
       tarsPanel.setTab("agents");
-      return runSubagents(tasks, (m, fns, sig) => openRouter.complete(m, fns, { signal: sig }), tarsTools, {
+      // (a waking's or a program's turn: its sub-agents stop at the hour's ceiling, as its own steps)
+      const step: Parameters<typeof runSubagents>[1] = async (m, fns, sig) =>
+        tarsAgent.canSpend() ? openRouter.complete(m, fns, { signal: sig }) : null;
+      return runSubagents(tasks, step, tarsTools, {
         lang,
         signal,
         context: [{ role: "system", content: `Flight data now: ${JSON.stringify(tarsNow())}` }],
@@ -12245,6 +12346,14 @@ async function main() {
       voice,
       isFrozen: () => session.frozen,
       lastDt: () => 1 / 60,
+      gameTools: () => tarsTools,
+      credit: new PlayerCredit({
+        budget: tarsBudget,
+        perHour: () => settings.tarsBudget,
+        sync: tarsCount,
+        charge: (usd) => void (openRouter.spent += usd),
+        tell: (text) => panel.toast(text),
+      }),
     }),
   );
   // the automation handle (devtools, tests, scripts): debug/bh.ts
@@ -12368,6 +12477,7 @@ async function main() {
     localProfile: () => localProfile,
     scanner: scannerApi,
     lighthouses: lighthouseApi,
+    pupitre: pupitreApi(pupitre),
     soho: sohoTour,
     mission,
     cockpitScreens,
@@ -14385,6 +14495,7 @@ async function main() {
                 stage: ph?.stage ?? null,
                 mode: ph?.mode ?? null,
                 callsign: VESSELS[fleet.active].callsign ?? VESSELS[fleet.active].name,
+                height: info.surface?.alt ?? null,
                 orbit: status.orbit ? { apKm: status.orbit.apKm, peKm: status.orbit.peKm } : null,
                 entry: camera.entryRun?.phase ?? null,
                 site: camera.entryRun?.site?.name ?? null,
@@ -14422,6 +14533,7 @@ async function main() {
             docking: !!camera.dockAuto || (!!info.dock && !info.dock.docked && info.dock.range < 300),
             inAir: !!A?.inAir,
             airspeed: A?.inAir ? A.speed : 0,
+            warp: settings.timeSpeed * Msec,
             nearWorld: soiR !== undefined && Number.isFinite(status.altKm) && status.altKm < (7 * soiR * M_METRES) / 1e3,
           };
           const moment = score.moment(scoreIn);

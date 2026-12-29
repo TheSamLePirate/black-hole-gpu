@@ -916,6 +916,8 @@ function combatHud(this: CameraController, Cm: (v: Vec3 | null) => Vec3 | null) 
   const C = this.combat;
   const P = C?.last;
   if (!C || !P) return null;
+  // (another player's jet followed: our fight, our weapons are not his; ours over — the kill cam —: its end still told)
+  if (this.followsOther && C.status === "run") return null;
   const M = enuToCam(this, Cm);
   if (!M) return null;
   const W = C.world;

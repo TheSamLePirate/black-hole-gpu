@@ -356,6 +356,11 @@ export class RemoteRegistry {
     return this.tracks.get(trackKey(slot, walker));
   }
 
+  /** a player's craft as shown at the room's time `now` (one of `states`) */
+  shown(slot: number, now: number): CraftState | null {
+    return this.track(slot)?.at(this.lead === 0 ? now : now - this.delay) ?? null;
+  }
+
   clear() {
     this.tracks.clear();
     this.late = [];
