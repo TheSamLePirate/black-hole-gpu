@@ -147,7 +147,9 @@ test("our Shuttle gliding home by its autopilot, an A320 followed all the way: o
   expect([given.lost, given.landed, given.chute]).toEqual([[], true, "gone"]);
   expect(given.reports).toEqual(never.reports);
   expect(given.reports.length).toBe(1);
-  expect(apart(never.at, given.at)).toBeLessThan(0.1);
+  // (stopped at the same place, to what a last bit makes of 230 s of guidance: 0.09 m apart on the M1 Max, 3.2 m on GitHub's machines,
+  // 33 m with one sine in 7919 off by its last bit — the flights of ten seconds above hold the centimetre)
+  expect(apart(never.at, given.at)).toBeLessThan(100);
 });
 
 test("what stays with the page's controller exists on it: a field renamed is not silently taken for the flight's", () => {
