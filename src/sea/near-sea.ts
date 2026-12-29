@@ -7,6 +7,7 @@ import type { NearCamera, NearSeaQuality, NearSeaState, Vec3 } from "./near/fram
 import type { NearSea } from "./near/host";
 import type { SeaHeard } from "../audio/sea-voice";
 import { seaTide } from "./tide";
+import { inMediterranean } from "../system/shore-relief";
 import { CELL, Coast, type CoastAnchor, type CoastSource, coastAnchor, SIDE, toLocal } from "./near-coast";
 
 /** drawn whole under this height over the sea, gone at the second [m] */
@@ -43,6 +44,7 @@ const ANCHOR_REACH = 30_000;
 /** no sea nearer than this: none of it [m] */
 const SHORE_REACH = 900;
 
+export { inMediterranean };
 type NearModule = typeof import("./near/index");
 const moduleUrl = () => new URL("near-sea/index.js", document.baseURI).href;
 
@@ -122,14 +124,6 @@ export function beachAlbedo(seen: Vec3, sky: Vec3, height: number, sunlight: Vec
     to = Math.min(Math.max(mean, 0.06), 0.62);
   // (its hue within what sands have: a lawn's or a lit wall's does not tint it whole)
   return a.map((c, i) => to * Math.min(Math.max(c / mean, [0.95, 0.85, 0.5][i]!), [1.35, 1.08, 1.02][i]!)) as Vec3;
-}
-/** A place [rad] on the Mediterranean, by its bounds: Gibraltar to the Levant, neither the Atlantic, the Black Sea nor the Red Sea. */
-export function inMediterranean(lat: number, lon: number): boolean {
-  const a = lat * (180 / Math.PI),
-    o = lon * (180 / Math.PI);
-  return (
-    a > 30.2 && a < 45.9 && o > -5.6 && o < 36.4 && !(a > 40.3 && o > 26.2) && !(a > 42.6 && o < 2.6) && !(a < 31 && o > 32.2 && o < 34)
-  );
 }
 const FLOATS = 20 + 28 + 4 + 64 + 4;
 /** the ground's news is read again no sooner than this after the last [ms] */

@@ -41,6 +41,12 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** : Bora Bora (sable et lagon du jeu en travers de l'eau), Nazaré (liserés clairs au pied des rochers). **Piste** : le trait de côte d'OpenStreetMap ou de
   WorldCover comme vérité terre / mer, au lieu de « plus haut que 0,6 m ».
 
+### ~~Porquerolles, En-Vau : des îles et des plaques sombres posées sur la mer~~ réglé sur `film/mer` (`shore-relief.ts falseGround`, 30 déc.)
+
+Relevé le 30 décembre 2026 en tournant le film du bord de mer (kerr-mini). Le relevé de l'IGN relie ses derniers points au-dessus des herbiers par de grandes nappes de 1 à 4 m de haut,
+larges de cent mètres ; `clearRidges` n'ôte que les bandes étroites, et la règle du rivage gardait ces nappes comme des bancs découverts par la marée. Elles passent sous l'eau quand le fond
+mesuré y est à plus de 1,5 m (à plus de 120 m du bord), ou en Méditerranée, sans marée (à plus de 12 m du bord). Perdu avec elles : un rocher bas, large et absent de la carte.
+
 ### ~~En-Vau : le fond casse net, en ligne droite, à l'entrée de la calanque~~ réglé sur `feat/mer-aaa` (`clearRidges`, 29 déc.)
 
 - **Cause trouvée** : le relevé de l'IGN porte sur la mer de fausses crêtes de 2 à 3 m, tendues d'un dernier écho à l'autre ([après](progress/mer-proche/envau-above.jpg)).

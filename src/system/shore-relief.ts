@@ -306,6 +306,14 @@ export function beachTop(toSea: number, toBeach: number): number {
   return toSea > 400 || toBeach > 80 ? Number.POSITIVE_INFINITY : 1 + 0.06 * toSea + 1.2 * toBeach;
 }
 
+/** A place [rad] on the Mediterranean, by its bounds: Gibraltar to the Levant, neither the Atlantic, the Black Sea nor the Red Sea. */
+export function inMediterranean(lat: number, lon: number): boolean {
+  const a = lat * (180 / Math.PI),
+    o = lon * (180 / Math.PI);
+  return (
+    a > 30.2 && a < 45.9 && o > -5.6 && o < 36.4 && !(a > 40.3 && o > 26.2) && !(a > 42.6 && o < 2.6) && !(a < 31 && o > 32.2 && o < 34)
+  );
+}
 /** a survey's false ridges over the sea: so low at most [m], so narrow (their half-width) [m] */
 const RIDGE_TOP_M = 4,
   RIDGE_HALF_M = 12;
@@ -331,6 +339,15 @@ export function clearRidges(h: Float32Array, sea: Float32Array, mpp: number): nu
 }
 
 /**
+ * A survey's false ground over the sea, wide where `clearRidges` takes the narrow: its triangles from a last return to another over sea-grass,
+ * one to four metres high — black islands of a hundred metres off Porquerolles, black sheets in En-Vau, 29 Dec 2026. What tells it from a flat
+ * the tide bares: the bed measured there lies deep under the water — so far from the shore that the measure's coarse grid (115 m) has no
+ * land mixed in it —, or the sea has no tide to bare one (`tideless`: the Mediterranean). A low rock wider than that and not on the map goes with it.
+ */
+const falseGround = (was: number, offM: number, measured: number | null, tideless: boolean) =>
+  was < RIDGE_TOP_M && ((tideless && offM > 12) || (measured !== null && measured < -1.5 && offM > 120));
+
+/**
  * A relief tile's ground (`h`, TILE² row-major, changed in place) brought to its coast. `sea`: the sea's cover on the same grid
  * (water-mask.ts), `chart` its vector tile's, `sub` its square of it, `mpp` its metres a texel; `depth` the measured heights' tile (DEPTH_N a side — depthGrid —; its
  * own square of it `at`). Returns the texels changed.
@@ -343,6 +360,7 @@ export function shapeShore(
   mpp: number,
   depth: Float32Array | null,
   at: { k: number; x: number; y: number },
+  tideless = false,
 ): number {
   const bits = new Uint32Array(h.buffer, h.byteOffset, TILE * TILE);
   const scale = SIDE / TILE / 2 ** sub.k,
@@ -357,12 +375,14 @@ export function shapeShore(
         v = (j + 0.5) * scale + sub.y * SIDE * 2 ** -sub.k + EDGE - 0.5;
       let to = was;
       if (sea[c]! >= 0.5) {
+        const known = depth ? depthAt(depth, ((i + 0.5) / TILE + at.x) * part, ((j + 0.5) / TILE + at.y) * part) : null;
+        const offM = read(chart.toLand, N, u, v) * metre;
         // (a survey's breakwater, a flat the tide bares: its own)
-        if (survey && was > SEA_NOISE_M) continue;
-        const measured = depth ? depthAt(depth, ((i + 0.5) / TILE + at.x) * part, ((j + 0.5) / TILE + at.y) * part) : Math.min(was, 0);
+        if (survey && was > SEA_NOISE_M && !falseGround(was, offM, known, tideless)) continue;
+        const measured = known ?? Math.min(was, 0);
         // (a survey that has the bed itself, not the water over it: finer than the measure)
         if (depth && survey && Math.abs(was) > 0.3 && Math.abs(was - measured) < 1) continue;
-        to = bedUnder(read(chart.toLand, N, u, v) * metre, measured);
+        to = bedUnder(offM, measured);
       } else if (!survey) {
         const cell = Math.min(Math.max(Math.round(v), 0), N - 1) * N + Math.min(Math.max(Math.round(u), 0), N - 1);
         if (chart.water[cell] === 2) continue;
