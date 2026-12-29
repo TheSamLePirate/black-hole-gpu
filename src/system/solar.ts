@@ -882,6 +882,12 @@ export function mouthAccel(t: number): Vec3 {
   }
   return [accelLast[0], accelLast[1], accelLast[2]];
 }
+/** The Sun's own acceleration (the planets' pulls on it), same axes and units: the frame a cruise is flown in (our-predict.ts). */
+export function sunAccel(t: number): Vec3 {
+  mouthAccel(t);
+  return [accelSun[0], accelSun[1], accelSun[2]];
+}
+let accelSun: Vec3 = [0, 0, 0];
 let accelT = NaN,
   accelV = -1,
   accelLast: Vec3 = [0, 0, 0];
@@ -907,6 +913,7 @@ function mouthAccelAt(t: number): Vec3 {
       (aSun[0] += k * dx), (aSun[1] += k * dy), (aSun[2] += k * dz);
     }
   }
+  accelSun = aSun;
   const c = Math.cos(-MOUTH_LAG),
     sn = Math.sin(-MOUTH_LAG);
   const x = aSat[0] - aSun[0],

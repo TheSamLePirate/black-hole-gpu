@@ -87,10 +87,28 @@ describe.skipIf(!E2E)("the guides' defects, put right", () => {
         const R = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent && getComputedStyle(e).visibility !== "hidden").map((e) => [e.className, e.getBoundingClientRect()]);
         const out = [];
         for (const [a, p] of R(".dosd-tl, .dosd-tr, .dosd-bl, .dosd-br, .dosd-home, .dosd-map"))
-          for (const [b, q] of R(".tf-stick, .tf-thr, .tf-roll, .tf-key"))
+          for (const [b, q] of R(".tf-stick, .tf-thr, .tf-roll, .tf-key, .credits-fold"))
             if (p.width && q.width && p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) out.push(a + " × " + b);
         return out; })()`);
       expect([width, under]).toEqual([width, []]);
+      // (the data's credits: never on a control; upright, under their « © », one tap away)
+      const credits = () =>
+        app.js<{ shown: number; over: number }>(`(() => {
+          const R = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent || getComputedStyle(e).position === "fixed").map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+          const c = R(".hud-rail-br .scenery-credit"), k = R(".tf-stick, .tf-thr, .tf-roll, .tf-key");
+          return { shown: c.length, over: c.filter((p) => k.some((q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom)).length }; })()`);
+      const shut = await credits();
+      expect([width, shut.over]).toEqual([width, 0]);
+      if (width < 1000) {
+        expect(shut.shown).toBe(0);
+        await app.click("[data-testid=credits-fold]");
+        await Bun.sleep(300);
+        const open = await credits();
+        await shot(`3c-drone-credits-${width}`);
+        expect(open.shown).toBeGreaterThan(0);
+        expect(open.over).toBe(0);
+        await app.click("[data-testid=credits-fold]");
+      } else expect(shut.shown).toBeGreaterThan(0);
     }
     await app.js(`(__bh.drone.relaunch(), 1)`);
     await app.cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });

@@ -13,6 +13,8 @@ import {
   warpFactor,
   warpLadder,
 } from "../src/clock";
+import { setLang } from "../src/i18n";
+import { fmtS } from "../src/ui/gametools";
 
 const sun = { massSolar: 1 };
 const garg = { massSolar: 1e8 };
@@ -59,6 +61,16 @@ test("the multiples and durations printed", () => {
   expect(fmtSeconds(200)).toBe("3 min 20 s");
   expect(fmtSeconds(5 * 3600 + 12 * 60)).toBe("5 h 12 min");
   expect(fmtSeconds(-3.5)).toBe("−3.5 s");
+  // (days and years in the player's words: « 7.1 y » in a French map until 29 Dec 2026)
+  const day = 86400;
+  const read = () => [fmtSeconds(12 * day + 4 * 3600), fmtSeconds(3.2 * 365.25 * day), fmtS(7.1 * 365.25 * day)];
+  expect(read()).toEqual(["12 d 4 h", "3.20 y", "7.10 y"]);
+  setLang("fr");
+  try {
+    expect(read()).toEqual(["12 j 4 h", "3.20 ans", "7.10 ans"]);
+  } finally {
+    setLang("en");
+  }
 });
 
 test("the clock: a date in the game's world (Gargantua's 10⁸ M☉), a time in M elsewhere", () => {

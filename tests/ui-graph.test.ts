@@ -25,6 +25,7 @@ describe("UI Reference Graph — current baseline", () => {
 
   // (EW4, 16 Dec 2026 — R1c: the Labo's ⋯ menu as panel.ts draws it, its machine sheet's __bh and TARS ways. Negative witness: the
   //  graph as it is, grounded above; positive: each defect injected is seen)
+  // Each witness grounds the whole graph again (≈ 1 s apiece on a quiet Mac): a loaded machine passes the default 5 s.
   test("R1c witnesses: the Labo's ⋯ item dropped, its __bh path or TARS tool renamed — each seen", async () => {
     const withMore = (f: (m: UiGraph["menus"][number]) => UiGraph["menus"][number]): UiGraph => ({
       ...CURRENT_UI_GRAPH,
@@ -44,7 +45,7 @@ describe("UI Reference Graph — current baseline", () => {
         withMore((m) => ({ ...m, automation: { "machine-sheet": { bh: "__bh.machine.measureSheet", tars: "machine_sheets" } } })),
       ),
     ).toContain("missing-tars-tool lab:more:machine-sheet");
-  });
+  }, 30_000);
 
   // (B4/C1, 16 Dec 2026 — R1d: a surface's own actions — the calibration's Stop in the compile meter, the Labo's « Loads » reading —,
   //  each with its control in its file, its __bh path and its TARS tool. Negative witness: the graph as is, grounded above; positive:
@@ -67,7 +68,7 @@ describe("UI Reference Graph — current baseline", () => {
     expect(await kinds(withNotice({ stop: { ...ok, tars: "loads stop_calibrationX" } }))).toContain(
       "missing-tars-tool calibration-notice:stop",
     );
-  });
+  }, 30_000);
 
   test("INV-1: zero dangling references or duplicate IDs", () => {
     const report = verifyUiGraph(CURRENT_UI_GRAPH);

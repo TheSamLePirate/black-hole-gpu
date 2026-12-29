@@ -2,7 +2,7 @@
 // the target and the spheres of influence, time, saved games, the audit and the journal — over the
 // same tools as the console's __bh.game (src/game/tools.ts).
 
-import { numLocale, dayU, auU } from "../i18n";
+import { numLocale, dayU, yearU, auU } from "../i18n";
 import type { GameTools } from "../game/tools";
 import { fmtDate } from "../game/tools";
 import { defaultAltKm, universeOf } from "../game/place";
@@ -96,7 +96,7 @@ export const fmtS = (s: number) => {
   if (a < 7200) return `${sign}${Math.floor(a / 60)} min ${Math.round(a % 60)} s`;
   if (a < 2 * 86400) return `${sign}${Math.floor(a / 3600)} h ${Math.round((a % 3600) / 60)} min`;
   if (a < 800 * 86400) return `${sign}${(a / 86400).toFixed(1)} ${dayU()}`;
-  return `${sign}${(a / (365.25 * 86400)).toFixed(2)} y`;
+  return `${sign}${(a / (365.25 * 86400)).toFixed(2)} ${yearU()}`;
 };
 
 export class GameToolsWindow {

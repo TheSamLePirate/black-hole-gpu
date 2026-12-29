@@ -126,6 +126,9 @@ describe("set down on a slope", () => {
     expect(gentlePlace(hill(15), at)).toEqual(at);
     expect(gentlePlace(hill(45), at)).toEqual(at);
     expect(gentlePlace(() => null, at)).toEqual(at);
+    // (no gentle ground in reach, but some less steep: there)
+    const eased = gentlePlace((lat) => 2352 + (north(lat) > -10 ? north(lat) : -10 + (north(lat) + 10) * Math.tan(18 / D)), at);
+    expect(north(eased.lat)).toBeLessThan(-10);
     // (a 45° side; a shelf of 5° from 10 m south; a lake from 8 m north)
     const shelf = (lat: number) => {
       const n = north(lat);
@@ -152,6 +155,35 @@ describe("set down on a slope", () => {
     expect(Math.max(Math.abs(S.rollDeg), Math.abs(S.pitchDeg))).toBeLessThan(15);
     run.fly(1);
     expect(d.state()!.armingDisabled).not.toContain("ANGLE");
+  });
+  test("the fine relief come after it was set down: moved to gentle ground, armed there; once armed, never moved", () => {
+    const { c, d, run, R } = drone("photo-720");
+    const k = Math.tan(30 / D);
+    const fine = (q: ArrayLike<number>) => {
+      const n = north(Math.asin(q[2]! / Math.hypot(q[0]!, q[1]!, q[2]!)));
+      return n > -10 ? 2352 + n * k : 2352 - 10 * k + (n + 10) * Math.tan(5 / D);
+    };
+    // (the coarse relief first: level all round)
+    setGroundRelief("earth", () => 2352);
+    c.droneArm(false);
+    run.fly(0.2);
+    c.droneSetDown(at);
+    run.fly(1);
+    expect(north(R.home.lat)).toBeCloseTo(0, 6);
+    setGroundRelief("earth", fine);
+    run.fly(2);
+    expect(north(R.home.lat)).toBeLessThan(-10);
+    expect(d.state()!.armingDisabled).toEqual([]);
+    c.droneArm(true);
+    run.fly(0.3);
+    expect(d.state()!.armed).toBe(true);
+    const home = R.home;
+    setGroundRelief("earth", (q) => {
+      const n = north(Math.asin(q[2] / Math.hypot(...q)));
+      return 2352 + n * k;
+    });
+    run.fly(1);
+    expect(R.home).toBe(home);
   });
 });
 

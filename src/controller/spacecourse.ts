@@ -150,7 +150,8 @@ export function fixOf(c: CameraController, st: RangerStatus | null): Omit<SpaceF
     rcs: c.rcsMode ?? "rotate",
     auto: P.auto,
     // (another player's craft docked to ours, or ours to theirs, too)
-    docked: !!c.docked || fleet.links.length > 0 || !!c.netDocked || !!c.netHosting,
+    // (ours, not any of the fleet's: the Lander on the tumbling Endurance's aft port had « The rescue » won in a second — 29 Dec 2026)
+    docked: !!c.docked || fleet.links.some((l) => l.a === fleet.active || l.b === fleet.active) || !!c.netDocked || !!c.netHosting,
     // (`landed`: Gargantua's worlds too — a craft down there is held by its local frame, not `ourLanded`: the campaign's last
     // chapter, « Landed on Edmunds' world », never ended)
     landed: !!(c.ourLanded || c.landed || c.rolling),

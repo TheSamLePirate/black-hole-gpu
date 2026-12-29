@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 07:05 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 07:20 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -37,7 +37,7 @@ A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vu
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Pendant qu'on suit un joueur, notre appareil vole sous son pilote automatique, vu des autres et gardé du relief ; ⇧K le reprend là où il est, ⌫ coupe tout ; la salle continue d'entendre notre appareil (sa sorte, ses équipiers, sa mission) et nos bilans attendent le retour (16/16 sur kerr-mini avant fusion ; hélicoptère, drone et vaisseau tenus prouvés, pas encore vus dans la page ; coût à mesurer au calme). Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
 
-**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Les défauts qu'ils ont montrés se corrigent par lots : vingt déjà réglés dans l'espace et sur le F-35, dont le Lander posé pour de vrai au sol et le plan vers la Lune qui arrive à 100 km avec tous les moteurs du jeu, volé jusqu'à l'orbite lunaire avec l'Endurance, un départ trop cher étant refusé avec sa raison ; puis l'interface française : l'ordinateur de vol, le plan de mission et les noms d'astres sont traduits, et une garde voit toute phrase anglaise affichée ; TARS dit le carburant en kilogrammes. Cinquante et une entrées de plus : hélicoptères, navette, A320, drones, console Crew ; la campagne spatiale finissable jusqu'au bout pour ses chapitres 1, 4, 5, 6 et 7 avec les deux moteurs. Reste : les défauts d'image, les chapitres 2 et 3, l'ISS et les secours à voler en entier, puis reprendre les phrases et les images des guides.
+**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Les défauts qu'ils ont montrés se corrigent par lots : vingt déjà réglés dans l'espace et sur le F-35, dont le Lander posé pour de vrai au sol et le plan vers la Lune qui arrive à 100 km avec tous les moteurs du jeu, volé jusqu'à l'orbite lunaire avec l'Endurance, un départ trop cher étant refusé avec sa raison ; puis l'interface française : l'ordinateur de vol, le plan de mission et les noms d'astres sont traduits, et une garde voit toute phrase anglaise affichée ; TARS dit le carburant en kilogrammes. Cinquante et une entrées de plus : hélicoptères, navette, A320, drones, console Crew ; la campagne spatiale finissable jusqu'au bout pour ses chapitres 1, 4, 5, 6 et 7 avec les deux moteurs. Les chapitres 2 et 3, l'ISS, le sauvetage et les trois secours sont volés en entier sur kerr-mini, et le plan vers Saturne aboutit depuis douze points de l'orbite sur douze. Reste : les défauts d'image, l'écart en vol à très forte accélération du temps, puis reprendre les phrases et les images des guides.
 
 **L'avant-jeu (29 déc., `feat/avant-jeu-aaa`)** — Intro, titre, pages, chargement et écran d'échec refaits autour d'un vrai trou noir relativiste ; une image du jeu par mission et par lieu ; première image pas retardée (kerr-mini), et le traceur au repos sous le titre. Reste : Safari, iPad, Windows, un vrai téléphone ([PLAN-AVANT-JEU-AAA](docs/PLAN-AVANT-JEU-AAA.md)).
 
@@ -24464,3 +24464,24 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   `title-plane`, `title-ship`, `title-foot`, `title-drone`, `title-more`, `entry`, `pause`, `pad`, `a11y`, `gpu-help`.
 - **Limites** : Safari, iPad, Windows et vrai téléphone pas essayés ; chaleur du titre non mesurée. Deux défauts d'image du jeu trouvés en route et
   inscrits à [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+
+### 2026-12-29 06:50 UTC — Missions volées en entier, planche avant/après (`fix/missions-entieres`)
+
+- **Contribution à la destination** (§19 : l'expérience complète) : les chapitres 2 et 3, l'ISS, le sauvetage et les trois secours en hélicoptère vont du
+  choix de la mission à leur compte rendu, dans la page.
+- **Trouvé en les volant, et réglé** :
+  - le plan vers Saturne était refusé d'un point de l'orbite sur trois (`3d541b5f5`) : la croisière se calculait dans un repère que les lunes de Saturne
+    secouent, avec des pas de plusieurs jours. Elle se calcule autour du Soleil. Après 1 500 jours, l'écart à un calcul fin passe de 7,25 millions
+    de km à 1 756 km, pour 211 pas au lieu de 174 ; 12 départs sur 12, contre 8, à 40 km de la hauteur demandée ;
+  - « Le sauvetage » se gagnait en une seconde, l'amarrage du Lander comptant pour le nôtre ; le trou de ver n'avait pas de consigne ;
+  - une mission commençait derrière la carte laissée ouverte ; « sun », « AU », « y » et « 200 km » au lieu de 91 904 dans le plan en français ;
+  - le drone du lac Blanc, sur une pente de 30° quand le relief fin arrivait, refusait d'armer (`34376f4ed`) ;
+  - « SINK RATE » de l'A320 en palier, et les crédits des données sur le manche du téléphone (`2641dda65`, `efe9df28b`).
+- **Preuves** : kerr-mini, job `20261229-074629-guides-planche` (`a82c78987`, avant la fusion de l'intégration) : `missions-entieres` 4/4, `heli-rescue` 4/4 trajets
+  volés (`WHOLE=1` : 62, 100 et 98 sur 100), `guides-planche` 5/5 ; `guides-fixes` 5/5 au job `20261229-071026-guides-planche` (`c3961313f`). Ici : 77
+  essais de trajectoires, 17 explorateurs touchés dont celui du drone ; après la fusion (`a83fced89`), les 15 essais du planificateur, les
+  essais proches du changement, `check:proofs` et `tsc`. `flight-explore`, `flight-orders-explore` et `room-held-explore` reviennent à la CI
+- **Planche** : [lot-crew.html](docs/progress/guides-defauts/lot-crew.html), captures et mesures de kerr-mini.
+- **Limites** : le vol lui-même garde le repère de Saturne ; à plus d'une demi-journée de jeu par image, il s'écarte du trajet de la carte (59 000 km en
+  400 jours à 2 jours par image), au registre. Des murs droits se voient sur la Mer de Glace pendant que le relief se charge, au registre.
+  Coût d'image non mesuré.

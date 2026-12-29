@@ -36,7 +36,8 @@ Pour les avions : [VOL-AVIONS.md](VOL-AVIONS.md) ; pour les vaisseaux : [VOL-VAI
 
 1. Prendre le drone : le plus simple, **En drone** sur l'écran titre (à côté d'En avion ; ou la pause › Changer de mode ›
    En drone) — un onglet par drone (Q / E, LB / RB), sa fiche, puis où voler (Paris au Champ-de-Mars face à la tour Eiffel, la
-   piste du Bourget, le lac Blanc face au Mont-Blanc), une course ou une leçon : le drone y est posé, désarmé. À Paris, le
+   piste du Bourget, le lac Blanc face au Mont-Blanc), une course ou une leçon : le drone y est posé, désarmé, sur la place douce la plus proche
+   (à défaut, la moins raide à 64 m à la ronde), relue tant qu'il n'est pas armé : le relief fin arrive après lui. À Paris, le
    lancement allume « Données SIG » en vol (et le dit) : la vraie tour de l'exemple du SIG remplace la boîte des bâtiments ; elle
    coûte ≈ 10 à 15 ms d'image sur un M1 Max — la couper (« Données SIG », barre du haut ou Paramètres) rend ces images. En vol : **Drone
    FPV** dans le choix de l'appareil (Paramètres), le demander à TARS (« prends le drone »), ou `__bh.drone.fly()`.
