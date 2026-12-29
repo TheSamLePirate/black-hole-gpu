@@ -134,6 +134,89 @@ test("a wait of days for the Moon: aimed in the orbit's plane as it will have tu
   expect(Math.hypot(...p.nodes[0]!.dv) * C).toBeLessThan(3200);
 }, 240_000);
 
+// The engines' accelerations as the game has them [g]: the Endurance's (0.12 of the crew setting's 2 g, its propellant aboard), at the crew
+// setting's 1 g, the Lander's, the Ranger's, the Cinema engine's. (Until 29 Dec 2026 only the Ranger's 2 g was tried: at the Endurance's,
+// its twenty-minute burn aimed as an impulse, the plans were refused or cost 5.5, 8.2, 897 732 km/s.)
+const ENGINES = { "Endurance, 1 g": 0.115, Endurance: 0.232, Lander: 1.5, Ranger: 2, Cinema: 85 };
+const withEngine = (g: number) => ({ ...o, accel: (g * 9.80665) / ((C * C) / M_METRES) });
+const placed = (home: string, altKm: number, inc: number, days: number) => {
+  const t = 109.6 + days * DAY;
+  const q = ourOrbitPose({ body: home, altKm, inc, raan: 335, nu: 200 }, t);
+  return { t, X: q.X, V: q.vel };
+};
+/** each engine a date, a height, an inclination of its own: [g's name, height, inclination, days] */
+const MOON_CASES: [keyof typeof ENGINES, number, number, number][] = [
+  ["Endurance", 800, 51.6, 0],
+  ["Endurance", 800, 51.6, 16],
+  ["Endurance", 400, 28.5, 2],
+  ["Endurance", 2000, 5, 0],
+  ["Endurance, 1 g", 400, 51.6, 11],
+  ["Lander", 200, 90, 1],
+  ["Ranger", 800, 51.6, 16],
+  ["Cinema", 400, 51.6, 7],
+];
+for (const [name, alt, inc, days] of MOON_CASES)
+  test(`to the Moon with every engine: ${name}, ${alt} km at ${inc}°, day ${days}`, () => {
+    const s = placed("earth", alt, inc, days);
+    const p = planOurTransfer(s.X, s.V, s.t, goalOf("moon"), withEngine(ENGINES[name]));
+    if ("error" in p) throw new Error(p.error);
+    const pass = (bPlane(p.path, "moon")!.ca.d - solarBody("moon")!.radius) / KM;
+    const [P, N, R] = p.nodes[0]!.dv.map((x) => x * C) as Vec3;
+    console.log(`  ${name}: ${P.toFixed(0)} / ${N.toFixed(0)} / ${R.toFixed(0)} m/s, passes at ${pass.toFixed(0)} km`);
+    expect(Math.abs(pass - 100)).toBeLessThan(30);
+    // (along the velocity, as every tangent departure: no plane change, no radial push — 8.12 of the 8.18 km/s were across)
+    expect(Math.hypot(N, R)).toBeLessThan(30);
+    expect(P).toBeLessThan(name === "Endurance, 1 g" ? 3700 : 3300);
+    // (the shape of the bug: the impulse's own burn flown by this engine does not even come near)
+    if (name === "Endurance" && days === 0) {
+      const impulse = planOurTransfer(s.X, s.V, s.t, goalOf("moon"), withEngine(ENGINES.Cinema));
+      if ("error" in impulse) throw new Error(impulse.error);
+      const n = impulse.nodes[0]!;
+      const flown = predictOurs(s.X, s.V, s.t, [{ t: n.t, dv: n.dv }], {
+        tMax: n.t - s.t + 7 * DAY,
+        maxSteps: 200000,
+        accel: withEngine(0.232).accel,
+      });
+      expect((bPlane(flown, "moon")!.ca.d - solarBody("moon")!.radius) / KM).toBeGreaterThan(20_000);
+    }
+  }, 240_000);
+
+test("back from the Moon and across to Mars with the Endurance's engine: a fair burn, the pass near the one asked", () => {
+  const m = placed("moon", 100, 20, 0);
+  const back = planOurTransfer(m.X, m.V, m.t, goalOf("earth"), withEngine(ENGINES.Endurance));
+  if ("error" in back) throw new Error(back.error);
+  expect(Math.hypot(...back.nodes[0]!.dv) * C).toBeLessThan(900);
+  const e = placed("earth", 800, 51.6, 0);
+  const mars = planOurTransfer(e.X, e.V, e.t, goalOf("mars"), withEngine(ENGINES.Endurance));
+  if ("error" in mars) throw new Error(mars.error);
+  expect(Math.hypot(...mars.nodes[0]!.dv) * C).toBeLessThan(4600);
+  expect(Math.abs((bPlane(mars.path, "mars")!.ca.d - solarBody("mars")!.radius) / KM - 100)).toBeLessThan(400);
+}, 480_000);
+
+test("to the Sun–Earth L2 with the Endurance's engine: the burn little over the Ranger's", () => {
+  const s = placed("earth", 400, 28.5, 3);
+  const at = (g: number) => {
+    const p = planOurTransfer(
+      s.X,
+      s.V,
+      s.t,
+      { kind: "transfer", target: "lag:earth:2", arrival: "halo", altM: 260_000e3, returnAltM: 0 },
+      withEngine(g),
+    );
+    if ("error" in p) throw new Error(p.error);
+    return Math.hypot(...p.nodes[0]!.dv) * C;
+  };
+  const [weak, strong] = [at(ENGINES.Endurance), at(ENGINES.Ranger)];
+  expect(strong).toBeLessThan(3500);
+  expect(weak - strong).toBeLessThan(400);
+}, 240_000);
+
+test("an engine too weak for one burn — the Shuttle's two, 0.055 g — is refused with its reason, no plan sold", () => {
+  const s = placed("earth", 800, 51.6, 0);
+  const p = planOurTransfer(s.X, s.V, s.t, goalOf("moon"), withEngine(0.0553));
+  expect("error" in p && p.error).toMatch(/too weak to leave Earth in one burn from this orbit \([\d.]+ h of it for 2\.9\d km\/s\)/);
+}, 240_000);
+
 test("an aim that does not get there is refused, with how far it passes — never sold as « rough »", () => {
   const s = orbitAt("mars", 0, 51.6, 0, 0);
   const p = planOurTransfer(s.X, s.V, s.t, goalOf("phobos"), o);

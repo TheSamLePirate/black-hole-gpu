@@ -11,11 +11,14 @@ import { type Text, tr } from "../i18n";
 import { loading } from "../loading";
 import { el, h } from "./kit";
 import { type TipSet, tipOf } from "./pausemenu";
+import { pictureAt } from "./title/far";
 
 export interface EntryShow {
-  /** the launch's name, its picture (a URL), its mode's tips */
+  /** the launch's name, the way to play it belongs to, its picture (a URL; its small one, shown meanwhile), its mode's tips */
   title: string;
+  kicker?: string;
   art?: string;
+  artSmall?: string;
   tips: TipSet;
 }
 
@@ -30,6 +33,23 @@ const T = {
     en: "The ray tracer is being compiled for your graphics card — a few minutes on some PCs. The picture sharpens while you play.",
   },
 } satisfies Record<string, Text>;
+
+/** a tip's keys drawn as keys: ⇧B, U, Espace… (the words left as they are) */
+export function tipParts(text: string): { key: boolean; s: string }[] {
+  const keys =
+    /⇧[A-Z@]?|(?<![\p{L}\p{N}'’])[A-Z](?![\p{L}\p{N}'’])|(?<!\p{L})(?:Espace|Entrée|Échap|Space|Enter|Escape|Tab)(?!\p{L})|(?<=^| )[,.](?= )/gu;
+  const out: { key: boolean; s: string }[] = [];
+  let at = 0;
+  for (const m of text.matchAll(keys)) {
+    if (m.index > at) out.push({ key: false, s: text.slice(at, m.index) });
+    out.push({ key: true, s: m[0] });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) out.push({ key: false, s: text.slice(at) });
+  return out;
+}
+/** a tip stays this long, then the next one [ms] */
+const TIP_MS = 8000;
 
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -106,24 +126,37 @@ export class GameEntry {
     const stage = el("p", "en-stage", tr(T.compiling));
     const first = el("p", "en-first", tr(T.firstTime));
     first.hidden = true;
+    const tip = h("p", { class: "en-tip" });
+    const nextTip = () => {
+      const words = tipParts(tr(tipOf(show.tips, this.tipN++))).map((p) => (p.key ? el("kbd", "k-kbd", p.s) : p.s));
+      tip.replaceChildren(el("span", "pz-k", tr(T.tip)), h("span", { class: "en-tip-text" }, ...words));
+    };
+    nextTip();
+    // (its picture: the small one is there already, the large one fades over it when it comes)
+    const small = show.artSmall ?? show.art;
+    const large = h("img", { class: "en-art en-art-large", alt: "" }) as HTMLImageElement;
+    if (show.art && show.art !== small) {
+      large.onload = () => large.classList.add("in");
+      void pictureAt(show.art).then((at) => {
+        if (at) large.src = at;
+      });
+    }
+    const bar = el("i", "en-bar");
     const card = h(
       "div",
       { class: "en-card", "data-testid": "entry-loading" },
-      show.art ? h("img", { class: "en-art", src: show.art, alt: "" }) : null,
-      h(
-        "div",
-        { class: "en-front" },
-        el("h2", "en-title", show.title),
-        canvas,
-        stage,
-        first,
-        h("p", { class: "en-tip" }, el("span", "pz-k", tr(T.tip)), tr(tipOf(show.tips, this.tipN++))),
-      ),
+      small ? h("img", { class: `en-art${show.art !== small ? " soft" : ""}`, src: small, alt: "" }) : null,
+      show.art && show.art !== small ? large : null,
+      h("div", { class: "en-front" }, show.kicker ? el("p", "en-kicker", show.kicker) : null, el("h2", "en-title", show.title), tip),
+      h("div", { class: "en-side" }, h("div", { class: "en-now" }, stage, first), canvas),
+      bar,
     );
     veil.append(card);
     const ctx = canvas.getContext("2d");
     const t0 = performance.now();
     let raf = 0;
+    let far = 0;
+    let tipAt = t0;
     const draw = () => {
       const now = performance.now();
       const ids = loading.pending.map((s) => s.id);
@@ -135,12 +168,19 @@ export class GameEntry {
       if (p) {
         const d = loading.describe(p, now);
         stage.textContent = d ? `${p.label} · ${d}` : p.label;
+        // (never backwards: another stage's share may be less)
+        far = Math.max(far, loading.fracOf(p, now));
         // (a compile that runs past 12 s: not the browser's shader cache — said what it is, and that it is once)
         first.hidden = !(p.id === "scene-tracer" && now - p.startedAt > 12_000);
       } else if (!tracing()) {
         // (CM3: the tracer ready, the departure's relief still coming)
         stage.textContent = tr(T.ground);
         first.hidden = true;
+      }
+      bar.style.transform = `scaleX(${far.toFixed(4)})`;
+      if (now - tipAt > TIP_MS) {
+        tipAt = now;
+        nextTip();
       }
       raf = requestAnimationFrame(draw);
     };

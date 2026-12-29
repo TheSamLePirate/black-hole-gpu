@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 05:55 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 06:50 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -37,7 +37,9 @@ A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vu
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Pendant qu'on suit un joueur, notre appareil vole sous son pilote automatique, vu des autres et gardé du relief ; ⇧K le reprend là où il est, ⌫ coupe tout (16/16 sur kerr-mini avant fusion ; hélicoptère, drone et vaisseau tenus prouvés, pas encore vus dans la page ; coût à mesurer au calme). Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
 
-**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Les défauts qu'ils ont montrés se corrigent par lots : vingt déjà réglés dans l'espace et sur le F-35, dont le Lander posé pour de vrai au sol et le plan vers la Lune qui arrive à 100 km ; puis l'interface française : l'ordinateur de vol, le plan de mission et les noms d'astres sont traduits, et une garde voit toute phrase anglaise affichée ; TARS dit le carburant en kilogrammes. Cinquante et une entrées de plus : hélicoptères, navette, A320, drones, console Crew ; la campagne spatiale finissable jusqu'au bout pour ses chapitres 1, 4, 5, 6 et 7 avec les deux moteurs. Reste : les défauts d'image, les chapitres 2 et 3, l'ISS et les secours à voler en entier, puis reprendre les phrases et les images des guides.
+**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Les défauts qu'ils ont montrés se corrigent par lots : vingt déjà réglés dans l'espace et sur le F-35, dont le Lander posé pour de vrai au sol et le plan vers la Lune qui arrive à 100 km avec tous les moteurs du jeu, volé jusqu'à l'orbite lunaire avec l'Endurance, un départ trop cher étant refusé avec sa raison ; puis l'interface française : l'ordinateur de vol, le plan de mission et les noms d'astres sont traduits, et une garde voit toute phrase anglaise affichée ; TARS dit le carburant en kilogrammes. Cinquante et une entrées de plus : hélicoptères, navette, A320, drones, console Crew ; la campagne spatiale finissable jusqu'au bout pour ses chapitres 1, 4, 5, 6 et 7 avec les deux moteurs. Reste : les défauts d'image, les chapitres 2 et 3, l'ISS et les secours à voler en entier, puis reprendre les phrases et les images des guides.
+
+**L'avant-jeu (29 déc., `feat/avant-jeu-aaa`)** — Intro, titre, pages, chargement et écran d'échec refaits autour d'un vrai trou noir relativiste ; une image du jeu par mission et par lieu ; première image pas retardée (kerr-mini), et le traceur au repos sous le titre. Reste : Safari, iPad, Windows, un vrai téléphone ([PLAN-AVANT-JEU-AAA](docs/PLAN-AVANT-JEU-AAA.md)).
 
 **Pupitre Circuit Playground (29 déc., cinq lots)** — la petite carte USB de Sam porte un programme du jeu, le lot 1 essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode, vingt-trois événements, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md)). En option, éteints par défaut : penchée, un doigt sur A7, elle est un manche ; et ses quelques sons. Amarrage, combat, sauvetage et marche joués avec la carte simulée. Reste : ces pages, le manche et les sons sur la vraie carte ; son coût sur machine calme.
 
@@ -24421,3 +24423,34 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - Preuves : `build-guides` sans défaut, `tests/guides.test.ts` 16 sur 16, pages relues rendues à 1440 et 390 px (script, largeur, images, contrastes). Non fait : les recettes n'ont pas été volées une par une d'après le guide.
 - Défaut trouvé en route : le plan de l'Endurance vers la Lune (8,18 km/s au lieu de 3,11, ou un refus), au registre ; le guide met le joueur en garde en attendant.
 - Suite : ce qui reste à reprendre, et quand, est dans [suivi-defauts](docs/progress/guides/suivi-defauts.md).
+
+### 2026-12-29 06:40 UTC — Le plan vers la Lune, juste pour tous les moteurs du jeu (`fix/plan-lune-endurance`, §19)
+
+- **Contribution à la destination** (§19, parcours complets : préparer, voler, arriver) : un plan proposé par l'ordinateur de vol est un plan qui se vole, quel
+  que soit le vaisseau.
+- **Vu** : l'Endurance recevait un départ à 8,18 km/s, à 897 732 km/s, ou un refus. Le défaut était plus ancien que le lot 1, qui l'avait déplacé : la visée
+  partait d'une poussée instantanée, et les vingt minutes de poussée de l'Endurance (0,23 g) la laissaient sur une tout autre orbite.
+- **Fait** ([our-plan.ts](src/system/our-plan.ts)) : `longBurn` cherche d'abord la poussée longue qui vaut l'impulsion ; la hauteur d'un passage sous le sol se lit
+  en continu, ce qui arrêtait la visée ; un départ au-delà de 1,3 fois l'impulsion et 150 m/s est refusé avec sa raison, au plan comme en vol.
+- **Preuves** : `tests/our-plan` (cinq accélérations de 0,115 à 85 g, huit orbites et dates, vers la Lune ; retour de la Lune et Mars à 0,232 g ; la navette
+  refusée ; témoin : l'impulsion volée par ce moteur manque la Lune de plus de 20 000 km) et `tests/endurance-moon` : le vol entier sans navigateur, 3 103 m/s
+  pour 3,10 km/s prévus, puis en orbite lunaire. Un Lander volé de même est arrivé à 100 km.
+- **Moins de calcul** : 9 175 pas d'intégration contre 39 103 pour le même plan à 2 g.
+- **Aussi** : la même correction et la même garde vers les points de Lagrange et le JWST ([lagrange-plan.ts](src/system/lagrange-plan.ts)).
+- **Limites** : pas revu en jeu. Vers le JWST et L1 Terre–Lune, le départ reste trop cher à tous les moteurs (il part sans attendre le bon plan) : au registre.
+
+### 2026-12-29 05:37 UTC — L'avant-jeu refait : intro, titre, pages, chargement, échec (`feat/avant-jeu-aaa`)
+
+- **Contribution à la destination** (§19, expérience complète : premier contact, chargements) : ce que le joueur voit avant de jouer est au niveau
+  du jeu, sans retarder la première image.
+- **Réalisé** ([PLAN-AVANT-JEU-AAA](docs/PLAN-AVANT-JEU-AAA.md)) : un trou noir relativiste en WebGL2 dans le Worker de l'intro, lancé avant le script du
+  jeu, qui reste derrière le titre ([src/intro/hole.ts](src/intro/hole.ts)) ; des pages dont l'image remplit l'écran, un globe pour choisir où
+  marcher, des films pour les vaisseaux, une image du jeu pour chaque mission, leçon, défi et aéroport ; écran de chargement et écran d'échec
+  refaits ; téléphone et écran large mis en page.
+- **Le traceur ne dessine plus sous le titre** : 2 images par seconde au lieu de 60 (`titleCovers`, `src/main.ts`).
+- **Mesuré** (kerr-mini, 3 démarrages) : titre 461 → 456 ms à froid, première image 1 887 → 1 907 ms ; le trou noir coûte 3,1 ms de GPU par image, 30 fois
+  par seconde. [Planche avant/après](docs/progress/avant-jeu/avant-apres.jpg).
+- **Preuves** : `tests/intro-hole.test.ts` (déviation d'Einstein, rayon critique, caméra sans saut), `title-globe`, `title-far` ; e2e `intro`, `title`,
+  `title-plane`, `title-ship`, `title-foot`, `title-drone`, `title-more`, `entry`, `pause`, `pad`, `a11y`, `gpu-help`.
+- **Limites** : Safari, iPad, Windows et vrai téléphone pas essayés ; chaleur du titre non mesurée. Deux défauts d'image du jeu trouvés en route et
+  inscrits à [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).

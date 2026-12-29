@@ -66,6 +66,23 @@ describe.skipIf(!E2E)("by plane, on the title", () => {
     await shot("E4-1-vol-libre");
   });
 
+  test("without the far pictures (GitHub Pages, its server silent): the way to play's picture stays, the page works", async () => {
+    await app.cdp.send("Network.enable");
+    await app.cdp.send("Network.setBlockedURLs", { urls: ["*far-*"] });
+    const errors = app.cdp.errors.length;
+    await app.click("[data-testid=title-tab-challenges]");
+    await Bun.sleep(1500);
+    const src = await app.js<string>(`document.querySelector(".tt-stage-layers img:last-child")?.getAttribute("src") ?? ""`);
+    console.log(`  shown: ${src}`);
+    expect(src).toContain("mode-plane-wide");
+    expect(await app.js<boolean>(`document.querySelector(".tt-stage-layers img:last-child").naturalWidth > 0`)).toBe(true);
+    await app.cdp.send("Network.setBlockedURLs", { urls: [] });
+    // (this test's own refusals taken off the page's count)
+    app.cdp.errors.length = errors;
+    await app.click("[data-testid=title-tab-free]");
+    await settle();
+  });
+
   test("the tabs by Q / E; Combat: a mission's briefing opened", async () => {
     await app.js(`(document.querySelector("[data-testid=title-flight-fly]").focus(), true)`);
     await app.press("KeyE", "e");
@@ -117,6 +134,8 @@ describe.skipIf(!E2E)("by plane, on the title", () => {
   }, 120_000);
 
   test("Challenges: one launched from its tab", async () => {
+    // (the flight's veil gone first: it holds up to 15 s for the departure's ground — CM3 — and covers the pause's buttons)
+    await app.waitFor(`!document.querySelector("[data-testid=entry]")`, 30_000);
     await app.press("Escape");
     await app.waitFor(`!!document.querySelector("[data-testid=pause]")`);
     // (the title's own closing — a View Transition — over before the pause is clicked)

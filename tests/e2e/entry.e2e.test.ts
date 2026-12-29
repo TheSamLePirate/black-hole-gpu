@@ -6,6 +6,8 @@ import { App, E2E, stopServer } from "./lib/app";
 // they come) —; a launch whose scene's tracer compiles (held by __bh.entry.compile: the free camera's Kerr hole):
 // the scene loading screen — its picture, the orb, the stage, a tip — while it does; the asset pill's orb.
 // SHOTS=1: its moments captured in docs/progress/title-aaa.
+// Duration: ~1 min
+// Done when: the asset pill's orb is there, no error in the page
 
 const SHOTS = process.env.SHOTS === "1" ? "docs/progress/title-aaa" : process.env.SHOTS;
 

@@ -359,9 +359,15 @@ export function bPlane(p: OurPath, id: string, from = 0, mouthR = 0) {
   if (norm(T) < 1e-9) T = cross(S, [0, 0, 1]);
   T = unit(T);
   const R = cross(S, T);
-  // (the pass's height: as flown, or — into the body, where the path stops — the hyperbola's own
-  // periapsis below the ground, which goes on smoothly)
+  // (the pass's height: as flown, or — into the body, where the path stops — the periapsis of the hyperbola it is on as it comes to the
+  // ground, which goes on smoothly below it. The one at the sphere's edge, home's pull since then left out, was some 110 km off: above
+  // the ground when the path met it, the height then read where the path stopped, a few km under, whatever the aim did — it gave up
+  // there, « aim rough », 29 Dec 2026)
   const impact = p.fate === "impact" && p.hit === id;
+  if (impact && ca.i > from) {
+    const S1 = stateOf(id, p.times[ca.i - 1]!);
+    rpOsc = elementsOf(b.mass, sub(p.pts[ca.i - 1]!, S1.pos), sub(p.vels[ca.i - 1]!, S1.vel)).rp;
+  }
   return {
     bT: dot(B, T),
     bR: dot(B, R),
@@ -369,7 +375,7 @@ export function bPlane(p: OurPath, id: string, from = 0, mouthR = 0) {
     ca,
     entry: j,
     captured: b.mass > 0 && !(vi2 > 0),
-    rp: impact ? Math.min(rpOsc, caD) : caD,
+    rp: impact ? rpOsc : caD,
   };
 }
 
@@ -671,6 +677,91 @@ function aim(
   const dv: Vec3 = [res.x[0]!, res.x[1]!, res.x[2]!];
   const tb = moveTime ? tn + res.x[3]! : tn;
   return { dv, t: tb, ok: res.ok, path: run(dv, tb), r: res.r };
+}
+
+// ---- a burn that lasts
+
+/** What a departure may cost over the impulse it stands for, before it is no plan: the losses of a long burn, not a chase. */
+const FAIR = { times: 1.3, more: 150 * MS };
+
+/** The most a departure worth `ideal` may cost [c]. */
+export const fairBurn = (ideal: number) => FAIR.times * ideal + FAIR.more;
+/** A departure refused: the engine too weak for one burn; the aim gone far over what the transfer is worth. */
+export const tooWeak = (home: string, ideal: number, o: PlanOptions) => ({
+  error: tf(
+    "Transfer: the engine is too weak to leave {0} in one burn from this orbit ({1} of it for {2}) — a higher orbit, or more thrust",
+    nameOf(info(home)),
+    days(2 * halfBurn(ideal, o)),
+    kms(ideal),
+  ),
+});
+export const tooDear = (to: string, dv: number, ideal: number) => ({
+  error: tf(
+    "Transfer: the departure found towards {0} would cost {1}, the transfer is worth {2} — try another date or another orbit",
+    to,
+    kms(dv),
+    kms(ideal),
+  ),
+});
+
+/** Half the time a Δv takes the engine [M] (an impulse: none). */
+export const halfBurn = (dv: number, o: PlanOptions) => ((o.accel ?? 0) > 0 ? dv / o.accel! / 2 : 0);
+
+/**
+ * The long burn worth an impulse: a departure's first guess is an impulse at t1; the engine gives it over minutes — twenty for the
+ * Endurance's 0.23 g, a quarter of a turn —, turning with the velocity and climbing meanwhile, and what it leaves the ship on is not the
+ * transfer's ellipse: far short of the Moon, the aim then had nothing to hold on to (a plan of 5.5 km/s, one of 897 km/s, refusals —
+ * 29 Dec 2026). Here the burn, as the predictor flies it, that leaves the ship on the impulse's own orbit about `home`: its energy, its
+ * periapsis's direction, its plane. Found engine by engine, from one strong enough to be an impulse down to the ship's (each answer
+ * starts the next); a few turns' fractions integrated, no more. Null: none (too weak to leave in one burn).
+ */
+export function longBurn(X: Vec3, V: Vec3, t: number, home: string, t1: number, dv0: Vec3, o: PlanOptions): { t: number; dv: Vec3 } | null {
+  const acc = o.accel ?? 0;
+  const mu = info(home)!.mass;
+  const size = norm(dv0);
+  if (!(acc > 0) || !(size > 0)) return { t: t1, dv: dv0 };
+  const about = (p: OurPath) => {
+    const k = p.pts.length - 1;
+    const S = stateOf(home, p.times[k]!);
+    return { r: sub(p.pts[k]!, S.pos), v: sub(p.vels[k]!, S.vel), X: p.pts[k]!, V: p.vels[k]!, t: p.times[k]! };
+  };
+  const free = about(predictOurs(X, V, t, [], { tMax: Math.max(t1 - t, 0) + 1e-9, maxSteps: 40000, mouthR: o.mouthR }));
+  const want = elementsOf(mu, free.r, add(free.v, nodeDvHome(free.X, free.V, free.t, dv0)));
+  // (the turn the ship makes during the burn [rad]: under a twentieth, an impulse)
+  const turn = (a: number) => (size / a) * Math.sqrt(mu / norm(free.r) ** 3);
+  if (turn(acc) < 0.05 || !(want.e > 1e-3)) return { t: t1, dv: dv0 };
+  const h = unit(want.h),
+    p = unit(want.evec),
+    q = cross(h, p);
+  const v1 = norm(free.v) + size;
+  // (its size and its time only: along the impulse's own direction, turning with the velocity — a radial part would turn the periapsis
+  // too, at a price)
+  const u = unit(dv0);
+  let x = [size, 0];
+  for (let a = (acc * turn(acc)) / 0.1; ; a = Math.max(a / 2, acc)) {
+    const goals = (y: number[]) => {
+      const T = y[0]! / a;
+      // (no burn of three turns, nor backwards)
+      if (!(T > 0 && T * Math.sqrt(mu / norm(free.r) ** 3) < 20)) return null;
+      const s = about(
+        predictOurs(X, V, t, [{ t: t1 + y[1]!, dv: scale(u, y[0]!) }], {
+          tMax: Math.max(t1 + y[1]! - t, 0) + 0.52 * T + 1e-6,
+          maxSteps: 40000,
+          mouthR: o.mouthR,
+          accel: a,
+        }),
+      );
+      const el = elementsOf(mu, s.r, s.v);
+      return [(el.eps - want.eps) / v1, Math.atan2(dot(el.evec, q), dot(el.evec, p))];
+    };
+    const got = solve(goals, x, [0.5 * MS, 1 / M_SECONDS], [1 * MS, 1e-3], 12);
+    if (!got?.ok) return null;
+    x = got.x;
+    // (a weaker engine only costs more)
+    if (x[0]! > fairBurn(size)) return null;
+    if (a <= acc) break;
+  }
+  return { t: t1 + x[1]!, dv: scale(u, x[0]!) };
 }
 
 // ---- the plans
@@ -1002,11 +1093,13 @@ function planParkingAt(
   const u = unit(sub(rel(tArr), scale(hh, dot(rel(tArr), hh))));
   const ph = add(scale(u, Math.cos(nu)), cross(hh, u), -Math.sin(nu));
   const tAim = tArr - tofAt(ra);
+  // (the burn's first half before t1: time for it)
+  const half = 1.2 * halfBurn(Math.sqrt(mu * (2 / r0 - 1 / a)) - Math.sqrt(mu / r0), o);
   let t1 = tAim,
     bc = -2;
   for (let i = -120; i <= 120; i++) {
     const tt = tAim + (el.period * i) / 240;
-    if (tt < t + o.lead) continue;
+    if (tt < t + o.lead + half) continue;
     const c = dot(unit(coastOrbit(home, mu, r0v, v0v, tt - t, t).r), ph);
     if (c > bc) (bc = c), (t1 = tt);
   }
@@ -1024,7 +1117,7 @@ function planParkingAt(
   };
   // (aimed from a quarter turn before the burn — a wait of days in a low orbit is not integrated;
   // the burn may move along the orbit)
-  const ts = Math.max(t, t1 - 0.25 * el.period);
+  const ts = Math.max(t, t1 - Math.max(0.25 * el.period, 1.5 * half));
   const k0 = ts > t ? coastState(home, mu, X, V, t, ts) : { r: r0v, v: v0v };
   const As = stateOf(home, ts);
   const plan = aimAndBuild(add(As.pos, k0.r), add(As.vel, k0.v), ts, mission, t1, dv0, o, t);
@@ -1057,11 +1150,12 @@ function planToParent(X: Vec3, V: Vec3, t: number, goal: OurGoal, home: string, 
   const hh = unit(el.h);
   const Sp = unit(sub(S, scale(hh, dot(S, hh))));
   const ph = add(scale(Sp, Math.cos(phi)), cross(hh, Sp), -Math.sin(phi));
-  const free = predictOurs(X, V, t, [], { tMax: o.lead + el.period * 1.05, maxSteps: 20000, mouthR: o.mouthR, accel: o.accel });
-  let bestT = t + o.lead,
+  const lead = o.lead + 1.2 * halfBurn(Math.sqrt(vinf * vinf + (2 * hb.mass) / r0) - Math.sqrt(hb.mass / r0), o);
+  const free = predictOurs(X, V, t, [], { tMax: lead + el.period * 1.05, maxSteps: 20000, mouthR: o.mouthR, accel: o.accel });
+  let bestT = t + lead,
     bestC = -2;
   for (let i = 0; i < 180; i++) {
-    const t1 = t + o.lead + (el.period * i) / 180;
+    const t1 = t + lead + (el.period * i) / 180;
     const s1 = stateAt(free, t1);
     if (!s1) break;
     const c = dot(unit(sub(s1.X, stateOf(home, t1).pos)), ph);
@@ -1159,11 +1253,12 @@ function planSibling(X: Vec3, V: Vec3, t: number, goal: OurGoal, home: string, o
   const tAim = best.td - tEsc;
   const r0v = sub(X, A0.pos),
     v0v = sub(V, A0.vel);
+  const half = 1.2 * halfBurn(Math.sqrt(vinf * vinf + (2 * hb.mass) / r0) - Math.sqrt(hb.mass / r0), o);
   let tb1 = tAim,
     bc = -2;
   for (let i = -90; i <= 90; i++) {
     const tt = tAim + (el.period * i) / 180;
-    if (tt < t + o.lead) continue;
+    if (tt < t + o.lead + half) continue;
     const k = coastOrbit(home, hb.mass, r0v, v0v, tt - t, t);
     const c = dot(unit(k.r), ph);
     if (c > bc) (bc = c), (tb1 = tt);
@@ -1180,7 +1275,7 @@ function planSibling(X: Vec3, V: Vec3, t: number, goal: OurGoal, home: string, o
     vinf: q.vinfD,
   };
   // (aimed from a quarter turn before the burn — months of a low orbit are not integrated)
-  const ts = Math.max(t, tb1 - 0.25 * el.period);
+  const ts = Math.max(t, tb1 - Math.max(0.25 * el.period, 1.5 * half));
   const k0 = ts > t ? coastState(home, hb.mass, X, V, t, ts) : { r: r0v, v: v0v };
   const As = stateOf(home, ts);
   const plan = aimAndBuild(add(As.pos, k0.r), add(As.vel, k0.v), ts, mission, tb1, dv0, o, t);
@@ -1325,6 +1420,12 @@ function aimAndBuild(X: Vec3, V: Vec3, t: number, m: OurMission, t1: number, dv0
     hb = info(m.home)!;
   let result: ReturnType<typeof aim> = null;
   let mcc: PlanNode | null = null;
+  // (the impulse the departure stands for: what it should cost; then the burn the engine makes of it)
+  const ideal = norm(dv0);
+  const long = longBurn(X, V, t, m.home, t1, dv0, o);
+  if (!long || norm(long.dv) > fairBurn(ideal)) return tooWeak(m.home, ideal, o);
+  dv0 = long.dv;
+  t1 = long.t;
   if (m.type === "parent") {
     result = aim(m, X, V, t, t1, dv0, "out", o, true);
   } else if (m.type === "sibling") {
@@ -1406,6 +1507,8 @@ function aimAndBuild(X: Vec3, V: Vec3, t: number, m: OurMission, t1: number, dv0
   }
   if (!result) return { error: tf("Transfer: the aim at {0} did not converge", nameOf(tb)) };
   const { dv, path } = result;
+  // (never sold: a burn far over what the transfer is worth — the aim gone after a target it cannot hold)
+  if (norm(dv) > fairBurn(ideal)) return tooDear(nameOf(tb), norm(dv), ideal);
   t1 = result.t;
   // what the path does: the pass, the way home
   const nodes: PlanNode[] = [{ t: t1, dv, role: "depart" }];
@@ -1588,6 +1691,8 @@ export function refineOurNode(X: Vec3, V: Vec3, t: number, m: OurMission, node: 
   if (node.role !== "depart" && norm(r.dv) < 0.03 * MS) return r.ok ? null : { ...node, t: tAim };
   // (a correction of more than 500 m/s is no correction: the aim failed — kept for the next try)
   if (node.role !== "depart" && norm(r.dv) > 500 * MS) return { ...node, t: tAim };
+  // (nor a departure re-aimed far over the one planned: the plan's own kept)
+  if (node.role === "depart" && norm(r.dv) > fairBurn(norm(node.dv))) return { ...node, t: tAim };
   // (a departure re-aimed: its meeting where its path now meets the target — a rough plan's least change
   // may slide to the next family of paths, a day sooner; the corrections, held to the meeting time,
   // must aim at that one: held to the old, the Moon mission's found no aim and met the ground)

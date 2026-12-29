@@ -4,13 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
-    <!-- (the page's scripts only its own: its files, the two below by their hashes, WASM — a script slipped in cannot read the
-    players' keys; audit QA-18, 13 Nov 2026. A change to either script below: its hash here too — tests/csp.test.ts checks) -->
+    <!-- (the page's scripts only its own: its files, the three below by their hashes, WASM — a script slipped in cannot read the
+    players' keys; audit QA-18, 13 Nov 2026. A change to any of them: its hash here too — tests/csp.test.ts checks) -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="script-src 'self' 'wasm-unsafe-eval' 'sha256-1apsmKmDFeSLzB62saEfjNPMqN6F+tFKuqUkksIcNDA=' 'sha256-YWBWIwpaAGIVmmv3lFc8JexF/KoDRkVr5vQKtgKU8F8='; worker-src 'self' blob:; object-src 'none'; base-uri 'self'"
+      content="script-src 'self' 'wasm-unsafe-eval' 'sha256-1apsmKmDFeSLzB62saEfjNPMqN6F+tFKuqUkksIcNDA=' 'sha256-YWBWIwpaAGIVmmv3lFc8JexF/KoDRkVr5vQKtgKU8F8=' 'sha256-bj+QaUvEQlWsf+jGq1n1bIB8NR0vlnlBpe5pSqUx8Lg='; worker-src 'self' blob:; object-src 'none'; base-uri 'self'"
     />
-    <title>Kerr Black Hole — WebGPU GR ray tracer</title>
+    <title>KERR — A flight through spacetime</title>
     <script>
       // (the main thread watched from the first byte — src/boot-timeline.ts reads it: the long tasks, and the
       // gaps between animation frames until the boot is over)
@@ -70,9 +70,10 @@
     <canvas id="view"></canvas>
     <canvas id="overlay"></canvas>
 
-    <!-- the intro (PLAN-TITRE-AAA E1, src/intro/): black, the studio, the name, the logo — CSS only, on the
-         compositor, running before the game's script is even here; the background and the loading orb drawn by
-         a Worker (src/intro/worker.ts); lifted onto the live scene once its first image and its sky are in -->
+    <!-- the intro (PLAN-TITRE-AAA E1, docs/PLAN-AVANT-JEU-AAA.md, src/intro/): black, a line of light under the studio's name — the
+         accretion disk by its edge —, the camera coming nearer and rising until the black hole is there, the name. The words are CSS
+         only, on the compositor; the hole and the loading orb are drawn by a Worker (src/intro/worker.ts) the script after it starts
+         at once: all of it running before the game's script is even here. Its hole then stays behind the title. -->
     <div id="loading" class="intro" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <canvas class="in-bg" aria-hidden="true"></canvas>
       <div class="in-studio" aria-hidden="true">
@@ -82,27 +83,52 @@
         <span class="in-studio-sub"><span lang="fr">présente</span><span lang="en">presents</span></span>
       </div>
       <div class="in-hero">
-        <!-- the mark: the game's own black hole, rendered by its ray tracer (scripts/logo-render.ts, scripts/build-logo.py) -->
-        <div class="in-mark" aria-hidden="true">
-          <img class="in-mark-glow" src="./assets/title/kerr-mark.webp" alt="" />
-          <img class="in-mark-img" src="./assets/title/kerr-mark.webp" alt="" />
-        </div>
+        <!-- the mark (where the hole cannot be drawn — no WebGL2): the game's own black hole, rendered by its ray tracer
+             (scripts/logo-render.ts, scripts/build-logo.py) -->
+        <div class="in-mark" aria-hidden="true"></div>
         <h1 class="in-name" aria-label="KERR"><i>K</i><i>E</i><i>R</i><i>R</i></h1>
         <p class="in-tag"><span lang="fr">Un vol à travers l'espace-temps de Kerr — jusqu'à Gargantua</span><span lang="en">A flight through Kerr spacetime — on to Gargantua</span></p>
       </div>
       <div class="in-load">
         <ol class="in-steps" hidden></ol>
         <button class="in-orb-btn" type="button" aria-expanded="false" title="">
-          <canvas class="in-orb" aria-hidden="true"></canvas>
           <span class="in-load-text"><span class="ld-stage"></span><span class="ld-pct">0 %</span></span>
+          <canvas class="in-orb" aria-hidden="true"></canvas>
         </button>
         <p class="in-note" hidden></p>
         <p class="in-gpu" data-testid="intro-gpu" role="status" hidden></p>
         <button class="in-enter" type="button" hidden></button>
       </div>
+      <i class="in-bar" aria-hidden="true"></i>
       <p class="in-skip" aria-hidden="true"><span lang="fr">Une touche pour passer</span><span lang="en">Any key to skip</span></p>
       <p class="in-credit">© SamLePirate</p>
     </div>
+    <script>
+      // (the intro's Worker, started before the game's script: megabytes on a first visit — src/intro/intro.ts takes it over)
+      (function () {
+        var c = document.documentElement.classList;
+        var since = performance.timeOrigin + performance.now();
+        var it = (window.__intro = { since: since, worker: null, mode: null });
+        try {
+          var q = function (s) {
+            return document.querySelector("#loading " + s);
+          };
+          var bg = q(".in-bg");
+          if (!bg.transferControlToOffscreen || !window.Worker) return;
+          var w = new Worker("intro-worker.js", { type: "module" });
+          w.onmessage = function (e) {
+            if (e.data.type === "ready") it.mode = document.getElementById("loading").dataset.bg = e.data.mode;
+          };
+          var b = bg.transferControlToOffscreen();
+          var o = q(".in-orb").transferControlToOffscreen();
+          var v = c.contains("intro-still") ? "still" : c.contains("intro-short") ? "short" : "full";
+          w.postMessage({ type: "init", bg: b, orb: o, w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, orbPx: 44, version: v, since: since }, [b, o]);
+          it.worker = w;
+        } catch (e) {
+          console.warn("The intro's Worker could not start:", e);
+        }
+      })();
+    </script>
 
     <div id="hud" class="glass">
       <button id="hud-toggle" aria-expanded="false" aria-controls="hud-more" data-tip="Details and physical readouts" data-key="I">
