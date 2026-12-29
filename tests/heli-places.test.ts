@@ -172,7 +172,7 @@ describe("at sea", () => {
     const S = down();
     expect([S.lost, S.on, S.floats]).toEqual([null, "water", 1]);
     expect(said).toContain("Emergency floats out");
-    expect(w.api.floats()).toBe("Its floats are out: folded again on the ground only");
+    expect(w.api.floats()).toBe("Its floats are out: ⇧X, set down again, folds them");
   });
   test("by hand, under 150 km/h only", () => {
     w.api.switch("floats", 1);

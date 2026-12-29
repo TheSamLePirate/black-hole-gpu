@@ -561,7 +561,7 @@ describe("an exercise's marks", () => {
     expect(api.task("hover")).toBe(t("Over the water: an exercise begins on land"));
     expect(c.heliTask ?? null).toBeNull();
   });
-  test("its crate lies on the ground that has come since; its pad's height read every two seconds", () => {
+  test("its crate lies on the ground that has come since; its pad's height read often until the lift-off, then every two seconds", () => {
     const { R, api, c, run } = task();
     api.task("sling");
     expect(run().lying.map((x) => x.kind)).toEqual(["crate"]);
@@ -570,6 +570,16 @@ describe("an exercise's marks", () => {
     expect(run().lying[0]!.h).toBeCloseTo(GROUND, 0);
     const pad = c.heliTask!.pad;
     expect(pad.h).toBeCloseTo(GROUND, 0);
+    // (standing on it: the fine relief comes in under it then — a pad left 2.3 m up at the DZ des Bois, 29 Dec 2026)
+    expect(c.heliTask!.run.step).toBe(0);
+    expect(pad.in).toBeLessThanOrEqual(0.2);
+    pad.h = 5;
+    R.fly(0.3);
+    expect(pad.h).toBeCloseTo(GROUND, 0);
+    // (under way)
+    c.heliTask!.run.step = 1;
+    pad.in = 0;
+    R.fly(0.1);
     expect(pad.in).toBeGreaterThan(1.5);
     pad.h = 5;
     R.fly(1);
