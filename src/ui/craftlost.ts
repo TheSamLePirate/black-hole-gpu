@@ -25,12 +25,17 @@ export interface CraftLostActions {
   restart: (() => void) | null;
 }
 
+/** What the screen shows: a loss's, or an ejection's debrief */
+export interface CraftLostCard {
+  why: string;
+  actions: CraftLostActions;
+  look?: Parameters<CraftLost["show"]>[2];
+}
+
 export class CraftLost {
   private root: HTMLDivElement | null = null;
-
-  get shown() {
-    return !!this.root;
-  }
+  /** one of its buttons pressed, before what it does (game/ownloss.ts: no screen waits any more) */
+  onPicked: (() => void) | null = null;
 
   /** `look`: another screen than a loss's — an ejection's debrief (PLAN-GUERRE-AAA W5): its own code and title, its figures, a calm
    *  tint, its resume button's words */
@@ -63,6 +68,7 @@ export class CraftLost {
       if (main) b.className = "cl-main";
       b.onclick = () => {
         this.hide();
+        this.onPicked?.();
         fn();
       };
       row.append(b);

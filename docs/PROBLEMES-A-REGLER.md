@@ -36,6 +36,19 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   était aligné sur une piste et le défi perdu. Un défi, un combat, une figure, une leçon, une mission ou un match refuse désormais avant de
   toucher au vol en cours, et dit pourquoi. Traverser d'abord reste au joueur.
 
+## Notre appareil laissé en vol pour suivre un autre joueur : personne ne le pilote, et il est perdu de vue (relevé le 29 décembre 2026, ce Mac)
+
+- **Vu dans le jeu** (page à deux joueurs, essai non gardé) : notre F-35 vole à 1 500 m, à 200 m/s, cap à l'est, au large des calanques. On suit
+  l'A320 d'un autre une trentaine de secondes, on arrête, on reprend le F-35 : il est à 45,98° N, 17,91° E, à un millier de kilomètres de là.
+- **Mesuré sans navigateur** : un F-35 laissé en l'air à 1 500 m est 34 km sous la mer 5 s plus tard, 68 km après 10 s.
+- **Cause lue dans le code** : suivre un appareil d'une autre sorte change d'appareil, et le nôtre part en roue libre (`fleet.setFree`). Si bas dans
+  l'air, sa trajectoire n'est pas jugée plausible : `Fleet.coast` (`src/fleet.ts`) rend la place où il a été laissé, fixe par rapport au
+  Soleil, et la Terre s'en éloigne à quelque 25 km/s. Tout changement d'appareil en vol passe par là, pas seulement le suivi.
+- **De même sorte que le nôtre** (non mesuré, lu) : rien n'est gardé de notre place ; en arrêtant de suivre, on vole à la sienne. D'une autre sorte,
+  on reste aussi dans un appareil de sa sorte, à sa place, sans pilote automatique.
+- **À décider par Sam** : ce que devient notre appareil en vol pendant qu'on regarde un autre (tenu par un pilote automatique, mis en pause, rendu
+  au retour). Dans tous les cas, l'appareil laissé doit rester attaché à la Terre.
+
 ## ~~En suivant l'appareil d'un autre au ras de la mer, des plaques noires et blanches sur l'eau~~ (relevé le 28 décembre 2026, e2e `net-follow`, ce Mac) — cause trouvée et corrigée le jour même (`fix/mer-suivi`)
 
 - **Cause** : l'appareil suivi était placé pour le début de l'image, puis l'horloge avançait et l'image était dessinée pour sa fin. La Terre

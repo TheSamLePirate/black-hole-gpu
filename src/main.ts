@@ -406,7 +406,8 @@ import { Session } from "./game/session";
 import { type SimState, simStateOf, type ViewPose, viewPoseOf } from "./game/view-pose";
 import { autosave, saveFromHash, slots, type GameSave } from "./game/save";
 import { ResumePoints } from "./game/resume-point";
-import { CraftLost } from "./ui/craftlost";
+import { CraftLost, type CraftLostActions, type CraftLostCard } from "./ui/craftlost";
+import { OwnLoss } from "./game/ownloss";
 import { applyF35Variant } from "./f35/variant";
 import { FlightComputer } from "./ui/fc/computer";
 import { sitesOf, SITES } from "./game/sites";
@@ -539,7 +540,7 @@ import { unitsFor } from "./ui/unitsys";
 import { TILE_REACH, ZG1 } from "./system/earth-tiles";
 import { DETAIL_REACH } from "./system/scenery-data";
 
-/** The craft lost to the air's screen (ui/craftlost.ts) — made at once: a placing hides it. */
+/** The craft lost to the air's screen (ui/craftlost.ts), drawn through `ownLoss` (game/ownloss.ts), which keeps it off another player's view. */
 const craftLost = new CraftLost();
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -8194,12 +8195,15 @@ async function main() {
         : t("Ejected — landed safely");
     const u = unitsFor(settings);
     const mmss = (x: number) => `${Math.floor(x / 60)} min ${String(Math.round(x % 60)).padStart(2, "0")} s`;
-    settings.animate = false;
-    onSettingsChange(["animate"]);
+    // (another player followed meanwhile: the room's time, not ours to stop)
+    if (!camera.followsOther) {
+      settings.animate = false;
+      onSettingsChange(["animate"]);
+    }
     const point = resumePoints.pick(camera.flightGen, fleet.active);
-    craftLost.show(
+    ownLoss.raise({
       why,
-      {
+      actions: {
         resume: point
           ? () => {
               tools.load(point.save, { quiet: true });
@@ -8212,7 +8216,7 @@ async function main() {
         undamaged: null,
         restart: currentScene ? () => applyPreset(currentScene!) : null,
       },
-      {
+      look: {
         kind: "eject",
         code: crew ? t("BAILOUT · CREW RECOVERED") : t("EJECTION · PILOT RECOVERED"),
         title: crew ? t("CREW SAFE") : t("PILOT SAFE"),
@@ -8235,7 +8239,7 @@ async function main() {
             ]
           : [],
       },
-    );
+    });
   };
   camera.onPossess = (q) => {
     // (the wheel that offered it — the ejection's, the fleet's — closed: the pilot in his craft again)
@@ -8266,6 +8270,31 @@ async function main() {
     camera.pilot.throttle = q.throttle;
     return null;
   };
+  // (our craft lost, its screen: off another player's view, back over our own craft — game/ownloss.ts)
+  const ownLoss = new OwnLoss<CraftLostCard>({
+    camera,
+    draw: (C) => craftLost.show(C.why, C.actions, C.look),
+    erase: () => craftLost.hide(),
+    say: (why) => panel.toast(tf("Your own craft: {0}", why)),
+    fly: (kind) => {
+      const start = camera.onJetStart;
+      camera.onJetStart = () => {};
+      try {
+        settings.vessel = kind;
+        onSettingsChange(["vessel"]);
+        camera.switchVessel(kind);
+      } finally {
+        camera.onJetStart = start;
+      }
+    },
+    placeAt: (p) => void tools.placeAt({ ...p, frame: "ours", note: t("Your craft, where it was lost") }),
+    hold: () => {
+      if (netPanel.net?.room) return;
+      settings.animate = false;
+      onSettingsChange(["animate"]);
+    },
+  });
+  craftLost.onPicked = () => ownLoss.drop();
   camera.onJetStart = () => {
     try {
       tools.lineUp();
@@ -8717,6 +8746,7 @@ async function main() {
     crewTools: () => tarsTools,
     // (a mid-air collision: in a match's fight, shot down; else the craft destroyed — the room's way: craftLost)
     onCollide: (slot, name) => collide(slot, name),
+    onFollow: () => ownLoss.begin(),
     // (another's radio roles — I4 —: heard, his name before)
     radioHeard: (role, text, name) => {
       if (settings.f35RadioRoles !== false) voice.say({ text: `${name} — ${text}`, speaker: role, priority: 2, radio: true, ttl: 15_000 });
@@ -8732,6 +8762,8 @@ async function main() {
     },
   });
   netPanel.session = netSession;
+  let helmSeen = netSession.helmTaken;
+  let wasInRoom = false;
   // a match in the room (ui/netmatch.ts — docs/PLAN-RESEAU.md R3): fights, teams, races, landings together
   const netMatch = new NetMatch({
     camera,
@@ -8797,8 +8829,8 @@ async function main() {
     camera.instr = null;
     closeDebrief();
     // (the craft lost — its screen up, the time stopped —: a new place is a new flight)
-    if (craftLost.shown) {
-      craftLost.hide();
+    if (ownLoss.pending) {
+      ownLoss.drop();
       camera.airFlight.failure = null;
       settings.animate = true;
       onSettingsChange(["animate"]);
@@ -11872,8 +11904,8 @@ async function main() {
   sim.afterStep = () => resumePoints.settle(camera.flightGen, () => cpuProf.time("resume point", () => tools.snapshot("a moment ago")));
   // (a helicopter lost, set down again — ⇧X, an exercise begun, __bh, TARS —: its screen gone, the time on)
   camera.onCraftBack = () => {
-    if (settings.animate && !craftLost.shown) return;
-    craftLost.hide();
+    if (settings.animate && !ownLoss.pending) return;
+    ownLoss.drop();
     settings.animate = true;
     onSettingsChange(["animate"]);
   };
@@ -11889,8 +11921,7 @@ async function main() {
       collidedWith = null;
       // (placed again meanwhile — beside another, the Place panel, the atlas —: that place kept, no runway)
       const placed = tools.placings;
-      setTimeout(() => {
-        if (tools.placings !== placed) return;
+      const setDown = () => {
         // (a helicopter, a drone set down again by its pilot — ⇧X, an exercise begun anew —: where they put it)
         const heli = camera.flownHeli();
         if (heli && !heli.lost) return;
@@ -11900,13 +11931,20 @@ async function main() {
         } catch (e) {
           panel.toast(String((e as Error).message ?? e));
         }
+      };
+      // (another player followed by then: once we are back at our own controls)
+      const kind = fleet.active;
+      setTimeout(() => {
+        if (tools.placings !== placed) return;
+        const late = !!netSession.follow;
+        ownLoss.owe(kind, () => (late && netMatch.inFight()) || setDown());
       }, 4000);
       return;
     }
     settings.animate = false;
     camera.onPilotMessage?.(why);
     const point = resumePoints.pick(camera.flightGen, fleet.active);
-    craftLost.show(why, {
+    const actions: CraftLostActions = {
       again: camera.flownHeli()
         ? {
             label: camera.heliTask ? t("Begin the exercise again (⇧X)") : t("Set down again where it took off (⇧X)"),
@@ -11934,7 +11972,8 @@ async function main() {
         panel.toast(t("Damage off for this flight — the air's limits are alarms only until the next one"));
       },
       restart: currentScene ? () => applyPreset(currentScene!) : null,
-    });
+    };
+    ownLoss.raise({ why, actions });
   });
   // (B4: the keys the renderer reached kept for the next calibration — every 30 s and when the page goes)
   setInterval(() => calibrator.save(renderer, Date.now()), 30_000);
@@ -13560,6 +13599,15 @@ async function main() {
       netGuard("session", () => netSession.outOfView(filmAway.on, s));
     }
     if (!recs.play) netGuard("session", () => netSession.frame(dt));
+    // (his controls handed to us: we fly his craft, our loss is over with)
+    if (netSession.helmTaken !== helmSeen) {
+      helmSeen = netSession.helmTaken;
+      ownLoss.drop();
+    }
+    if (!netSession.follow) ownLoss.end();
+    const inRoom = !!netPanel.net?.room;
+    if (wasInRoom && !inRoom) ownLoss.left();
+    wasInRoom = inRoom;
     frameGuard.run("war autopilot", () => warWatchFrame());
     frameGuard.run("missions", () => {
       missionHud.tick();

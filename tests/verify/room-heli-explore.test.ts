@@ -1,10 +1,15 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { setHomePose } from "../../src/camera";
+import { fleet } from "../../src/fleet";
+import { OwnLoss } from "../../src/game/ownloss";
 import { ourGroundPose } from "../../src/game/place";
 import { type HeliApi, heliApi } from "../../src/heli/api";
 import { runBot } from "../../src/net/bot";
 import { NetClient } from "../../src/net/client";
 import { setGroundRelief } from "../../src/system/our-surface";
 import { M_SECONDS } from "../../src/units";
+import type { VesselId } from "../../src/vessels";
+import { vesselHulls } from "../../src/system/collide";
 import { heliRoomViolations } from "../../src/verify/roomheli-invariants";
 import { flight, resetFlights, type Run } from "../helpers/flight";
 import { type ExploreAction, exploreAsync } from "./explorer";
@@ -28,6 +33,7 @@ afterAll(async () => {
 const AT = { lat: 34.905, lon: -117.884 };
 const D = 180 / Math.PI;
 
+type Vec3 = [number, number, number];
 interface W {
   run: Run;
   api: HeliApi;
@@ -36,6 +42,9 @@ interface W {
   ana: Awaited<ReturnType<typeof runBot>>;
   slot: number;
   here: boolean;
+  /** the screen of our loss, as main.ts wires it (game/ownloss.ts) */
+  loss: OwnLoss<{ why: string; kind: string }>;
+  card: { drawn: { why: string; kind: string } | null; kind: string | null; said: string[]; held: number };
   /** ours in trouble */
   hurt?: boolean;
 }
@@ -57,10 +66,49 @@ async function setup(): Promise<W> {
   const ana = await runBot({ url, room: code, name: "Ana", kind: "h145", flight: { ...AT, alt: 1100, radius: 1500, speed: 35 } });
   const slot = ana.net.room!.slot;
   if (!(await until(() => pilot.clock.synced && !!pilot.remotes.track(slot), 3000))) throw new Error("Ana not heard");
-  const w: W = { run, api, pilot, ana, slot, here: true, ns: pilotSession(run, pilot) };
+  const card: W["card"] = { drawn: null, kind: null, said: [], held: 0 };
+  const { c } = run;
+  const placeAt = (p: { X: Vec3; vel: Vec3; fwd: Vec3; up: Vec3 }) => {
+    c.puppet = null;
+    setHomePose(c.s, p.X, p.fwd, p.up, p.vel);
+    c.newFlight();
+    c.sync();
+  };
+  const loss = new OwnLoss<{ why: string; kind: string }>({
+    camera: c,
+    draw: (C) => void (card.drawn = C),
+    erase: () => void (card.drawn = null),
+    say: (why) => void card.said.push(why),
+    fly: (kind) => void ((c.s.vessel = kind), c.switchVessel(kind)),
+    placeAt,
+    hold: () => void card.held++,
+  });
+  const w: W = { run, api, pilot, ana, slot, here: true, ns: pilotSession(run, pilot), loss, card };
+  const d = (w.ns as unknown as { d: Record<string, unknown> }).d;
+  d.onFollow = () => loss.begin();
+  // (set down again, an exercise begun anew: as main.ts)
+  c.onCraftBack = () => loss.drop();
+  // (his kind taken as the page's tools take it)
+  d.tools = {
+    ...(d.tools as object),
+    set: (k: string, v: VesselId) => {
+      if (k === "vessel") (c.s.vessel = v), c.switchVessel(v);
+      else (c.s as unknown as Record<string, unknown>)[k] = v;
+    },
+  };
   frame(w);
   return w;
 }
+/** ours lost for good — the helicopter's hull on the ground, the jet's structure —, its screen up as the game alone puts it */
+const lose = (w: W) => {
+  const c = w.run.c;
+  if (w.ns.follow) return;
+  const F = c.flownHeli();
+  if (F) F.lost = c.heliRun!.said = "ground";
+  c.airFlight.failure = "The hull struck the ground";
+  w.card.kind = fleet.active;
+  w.loss.raise({ why: c.airFlight.failure, kind: fleet.active });
+};
 function teardown(w: W) {
   w.ana.stop();
   w.pilot.close();
@@ -75,6 +123,7 @@ const frame = (w: W, dt = 1 / 30) => {
   const t = w.pilot.room ? w.pilot.roomNow() : Number.NaN;
   if (Number.isFinite(t)) c.time = c.shipTime = t / M_SECONDS;
   page(() => w.ns.frame(dt));
+  if (!w.ns.follow) w.loss.end();
 };
 const frames = (w: W, n: number) => {
   for (let k = 0; k < n; k++) frame(w);
@@ -97,7 +146,8 @@ const ACTIONS: ExploreAction<W>[] = [
   { id: "task", run: (w) => w.api.task("hover") },
   { id: "follow", run: (w) => (w.ns.setFollow(w.slot), frames(w, 3)) },
   { id: "unfollow", run: (w) => w.ns.setFollow(null) },
-  { id: "switch:f35", run: (w) => void (w.run.s.vessel = "f35") },
+  // (taken by the pilot, under his own screen too: no return from another's view, its craft not judged)
+  { id: "switch:f35", run: (w) => void ((w.run.s.vessel = "f35"), (w.card.kind = null)) },
   // (ours in trouble: an engine on fire, then the rotor slowing — or the jet's)
   {
     id: "trouble",
@@ -105,6 +155,8 @@ const ACTIONS: ExploreAction<W>[] = [
       (w.hurt = true), w.run.c.flownHeli() ? void w.api.fail("engine1") : void w.run.c.damageHit("eng1", 1, "gun", { fire: true })
     ),
   },
+  // (… lost for good: a screen over the picture)
+  { id: "lost", run: lose },
   { id: "ana:rescue", run: (w) => tell(w, RESCUE) },
   { id: "ana:over", run: (w) => tell(w, null) },
   {
@@ -128,6 +180,7 @@ const judge = (w: W) => {
     }),
     followed: w.ns.followed,
     follow: (w.ns as unknown as { follow: { slot: number } | null }).follow?.slot ?? null,
+    loss: { pending: w.loss.pending, drawn: !!w.card.drawn, kind: w.card.kind },
   });
 };
 
@@ -154,6 +207,7 @@ describe("A4, A5 — two helicopters in a room, through the real server", () => 
           w.pilot.room ? "in" : "out",
           w.here,
           !!w.hurt,
+          w.loss.pending,
         ].join("|"),
       check: (w, action) => {
         if (!action.endsWith(":settled")) return [];
@@ -243,6 +297,131 @@ describe("A4, A5 — two helicopters in a room, through the real server", () => 
       expect(ids()).toEqual([]);
       c.followsOther = false;
       expect(ids()).toEqual(["RHELI-7:QUIET"]);
+    } finally {
+      teardown(w);
+    }
+  });
+
+  for (const ours of ["h145", "ec130", "f35"] as const)
+    test(`our ${ours} lost, then another followed: its screen off his view, back over our craft as it was lost`, async () => {
+      const w = await setup();
+      try {
+        const c = w.run.c;
+        const ids = () => [...new Set(judge(w).map((x) => x.id))];
+        if (ours !== "h145") w.run.s.vessel = ours;
+        frames(w, 5);
+        expect(fleet.active).toBe(ours);
+        if (ours === "ec130") expect(w.api.air({ lat: AT.lat, lon: AT.lon, h: 1000, hdg: 0, speed: 0 })).toBeNull();
+        frame(w);
+        lose(w);
+        const wreck = c.heliRun;
+        // (a helicopter's in its own flight: this world's clock is the room's, moved on after its picture)
+        const where = () => (ours === "f35" ? c.netOwn()!.p : c.heliRun!.flight.position());
+        const at = [...where()];
+        const card = w.card.drawn;
+        expect(card).not.toBeNull();
+        expect(ids()).toEqual([]);
+        w.ns.setFollow(w.slot);
+        frames(w, 5);
+        expect(fleet.active).toBe("h145");
+        expect(w.card.drawn).toBeNull();
+        expect(ids()).toEqual([]);
+        // (the witness: the screen left up, as until 29 Dec 2026)
+        w.card.drawn = card;
+        expect(ids()).toEqual(["RHELI-8:CARD"]);
+        w.card.drawn = null;
+        w.ns.setFollow(null);
+        w.loss.end();
+        expect(w.card.drawn as typeof card).toBe(card);
+        expect(ids()).toEqual([]);
+        expect(fleet.active).toBe(ours);
+        if (ours !== "f35") {
+          expect(c.heliRun).toBe(wreck);
+          expect(c.flownHeli()!.lost).toBe("ground");
+        }
+        const off = Math.hypot(...at.map((x, k) => x - where()[k]!));
+        console.log(`  ${ours}: ${off.toFixed(2)} m from where it was lost`);
+        expect(off).toBeLessThan(5);
+        expect(w.card.held).toBe(1);
+        // (the witness: its craft not given back)
+        c.airFlight.failure = null;
+        expect(ids()).toEqual(["RHELI-8:CARD"]);
+        // (its choice taken: gone for good)
+        w.loss.drop();
+        expect(ids()).toEqual([]);
+        w.ns.setFollow(w.slot);
+        frames(w, 2);
+        w.ns.setFollow(null);
+        frames(w, 2);
+        expect([w.card.drawn, w.loss.pending]).toEqual([null, false]);
+      } finally {
+        teardown(w);
+      }
+    });
+
+  test("a loss told while another is followed: a line, its screen at our return; what is owed our craft, then too", async () => {
+    const w = await setup();
+    try {
+      w.ns.setFollow(w.slot);
+      frames(w, 3);
+      w.loss.raise({ why: "Ejected — landed safely", kind: "h145" });
+      expect([w.card.drawn, w.card.said]).toEqual([null, ["Ejected — landed safely"]]);
+      let down = 0;
+      w.loss.owe("h145", () => void down++);
+      frames(w, 2);
+      expect(down).toBe(0);
+      w.ns.setFollow(null);
+      w.loss.end();
+      expect(down).toBe(1);
+      w.loss.end();
+      w.loss.owe("h145", () => void down++);
+      expect(down).toBe(2);
+    } finally {
+      teardown(w);
+    }
+  });
+
+  test("another followed, a third flies through him: no crash of ours", async () => {
+    const w = await setup();
+    try {
+      const d = (w.ns as unknown as { d: { onCollide: (slot: number) => void } }).d;
+      const hit: number[] = [];
+      d.onCollide = (slot) => void hit.push(slot);
+      const inner = w.ns as unknown as { placedAt: number; collidedAt: number };
+      // (the hulls' sizes: the page's, from their models)
+      const size = vesselHulls.h145.radius;
+      const through = async () => {
+        vesselHulls.h145.radius = 7;
+        for (let k = 0; k < 25 && !hit.length; k++) {
+          await Bun.sleep(20);
+          inner.placedAt = inner.collidedAt = -1e9;
+          frame(w);
+        }
+        vesselHulls.h145.radius = size;
+      };
+      // (a third by us, Ana's own flight read at no distance)
+      const c = w.run.c;
+      const ships = c.netShips.bind(c);
+      let third = 0;
+      c.netShips = ((...a: Parameters<typeof ships>) => {
+        const all = ships(...a);
+        const her = all.find((x) => x.slot === w.slot);
+        return her ? [...all, { ...her, slot: third, dist: 0.5 }] : all;
+      }) as never;
+      third = w.slot + 1;
+      const track = w.pilot.remotes.track.bind(w.pilot.remotes);
+      w.pilot.remotes.track = ((slot: number, walker?: boolean) => track(slot === third ? w.slot : slot, walker)) as never;
+      // (our place read still: this world's clock jumps under it, and a jump is a placing)
+      const own = { ...c.netOwn()!, h: 1000 };
+      c.netOwn = () => own;
+      await heard(w, () => (track(w.slot)?.samples.length ?? 0) > 3);
+      w.ns.setFollow(w.slot);
+      await through();
+      expect(hit).toEqual([]);
+      w.ns.setFollow(null);
+      w.api.air({ lat: AT.lat, lon: AT.lon, h: 1000, hdg: 0, speed: 20 });
+      await through();
+      expect(hit).toEqual([third]);
     } finally {
       teardown(w);
     }

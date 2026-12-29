@@ -24108,3 +24108,21 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   aucun avec les nouvelles, ni sur un écran de 390 × 844 ; captures [avant](docs/progress/crew/demande-a-bord-avant.jpg) et [après](docs/progress/crew/demande-a-bord-apres.jpg).
   Refus : test sur le vrai contrôleur près de Gargantua (`tests/verify/activities-explore.test.ts`).
 - **Limites** : le refus n'a pas été joué dans la page.
+
+### 2026-12-29 00:50 UTC — En suivant un autre joueur, l'écran de notre perte ne couvre plus sa vue (`fix/carte-en-suivant`, §19)
+
+- **Contribution à la destination** (§19, transitions et lisibilité) : la vue d'un autre joueur ne porte rien qui parle de nous, et notre partie nous
+  attend telle quelle.
+- **Vu en jeu** : sur kerr-mini, « CRAFT LOST, The tail struck the ground » par-dessus le F-35 suivi. **Cause prouvée** : l'écran d'une perte
+  survenue seul restait affiché quand on entrait dans une salle puis suivait quelqu'un. Ce qui avait fait tomber cet hélicoptère ce jour-là
+  n'est pas établi ; `net-cockpit` note désormais chaque perte avec son lieu.
+- **Réalisé** : [src/game/ownloss.ts](src/game/ownloss.ts) écarte cet écran, et le bilan d'une éjection, pendant qu'on suit ; il revient avec nos
+  commandes, sur notre appareil rendu tel qu'il s'est perdu, avec ses choix. Une perte dite entre-temps est une ligne brève. Un troisième
+  joueur qui traverse celui qu'on suit n'est plus compté comme une collision de notre appareil ([src/ui/netsession.ts](src/ui/netsession.ts)).
+- **Preuves** : `tests/ownloss.test.ts` ; explorateur de salle, RHELI-8, 43 états, 0 défaut, avec ses témoins (écran laissé, appareil non rendu,
+  collision sans la garde) ; e2e `net-cockpit` sur le M1 Max : un EC130 vraiment perdu, son écran absent des cinq postes et revenu entre chacun,
+  son bouton encore bon, et l'ancien comportement remis pour témoin ([planche](docs/progress/reseau-appareils/carte-en-suivant.jpg)).
+  Mutants du module : 24 jugés sur 40, 24 vus ; le reste à la CI.
+- **Limites** : les bilans de mission et d'instructeur ouverts avant de suivre restent sur la vue jusqu'à ce qu'on les ferme (lu dans le code). Notre
+  appareil laissé en vol est perdu de vue : noté dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+- **Suite** : l'appareil tenu par son pilote automatique (`feat/appareil-tenu`).
