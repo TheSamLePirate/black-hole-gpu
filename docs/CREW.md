@@ -353,19 +353,22 @@ salle (« Brand · FIDO ») et la console vaisseau s'ouvre sur la vue de son pos
 
 ## Un appui, un ordre (28 déc. 2026)
 
-`src/crew/press.ts` tient deux règles pour toute la console, même sur une page lente :
+`src/crew/press.ts` tient trois règles pour toute la console, même sur une page lente :
 
 - **rien n'est redessiné sous le doigt** : `refresh()` attend que le bouton pressé soit relâché et son clic donné (1,5 s au plus, pour
   qu'un bouton tenu — parler, tirer — n'arrête pas l'écran). Avant, une liste qui changeait pendant l'appui remplaçait le bouton, et
   l'ordre se perdait (« AGENT 1 » de l'ECAM pendant son compte à rebours) ;
 - **un bouton tenu répète après 0,4 s**, puis toutes les 140 ms ; une répétition en retard laisse d'abord lire le relâchement. Avant,
-  un appui court sur une page bloquée comptait double (l'altitude du FCU).
+  un appui court sur une page bloquée comptait double (l'altitude du FCU) ;
+- **une liste ouverte ne bouge pas sous le doigt** (`SteadyList` : contacts, pannes, flotte) : ce qui part reste à sa place, inerte, ce qui
+  arrive va à la fin ; l'ordre donné (les contacts par distance) revient à la fermeture. Avant, le contact ou la leçon d'à côté était pris.
 
-Preuve : `tests/crew-press.test.ts`, les deux défauts injectés.
+Preuve : `tests/crew-press.test.ts`, les deux premiers défauts injectés.
 
 Quatre autres règles des panneaux (`src/crew/craft/host.ts`) :
 
 - **un bouton sans objet n'est pas montré** (`Shown`) : pas de compte à rebours sans pas de tir, rien à quitter sans course ni exercice ;
+  dans une boîte ouverte, il attend sa fermeture pour partir ou paraître, et une liste d'exercices se ferme quand l'un d'eux commence ;
 - **un menu de la carte n'offre que ce que l'appareil peut recevoir** : un hélicoptère qui touche un aérodrome ou un navire peut y aller, un
   avion y choisit une approche, un drone n'a pas de plan de vol ;
 - **ce que le jeu du pilote dit sur demande est à un seul appareil** (`ToldDesk`) : au changement d'appareil, les listes de l'ancien

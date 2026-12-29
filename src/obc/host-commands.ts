@@ -2,7 +2,7 @@
 // Each registered command is linked automatically into `/run/kw/bin/<name>` (first on PATH)
 // and executed directly on the browser's native V8/JS engine over AF_VSOCK:1020 with < 5 ms startup:
 //   - `bh-host`  : Instant universal `__bh` & TARS CLI (zero Node.js startup, works even before Node is installed)
-//   - `tars`     : Instant native TARS CLI: his simple orders and his 73 tools, never his model (the player's key)
+//   - `tars`     : Instant native TARS CLI: his simple orders, his 73 tools, a question to his model on the hour's budget
 //   - `ai`       : Instant native streaming LLM CLI (OpenRouter / Anthropic / OpenAI via native browser fetch(),
 //                  bypassing aarch64 Node/Bun startup, guest OpenSSL TLS, and Wisp!)
 //   - `hfetch`   : Native browser-host HTTPS fetcher (bypasses Wisp & guest TLS for CORS endpoints) — public HTTPS
@@ -12,13 +12,13 @@
 import type { HostCommand, HostCommandContext } from "unkernel/web";
 import { openRouterKey, TEXT_MODEL } from "../ai/openrouter";
 import { parseOrders } from "../ai/offline-orders";
-import { runOrders } from "../ai/tars-agent";
+import { type GuestTurn, runOrders } from "../ai/tars-agent";
 import type { Tool } from "../ai/agent";
 import { type BhRpcRequest, guestTools, redactString } from "./bh-rpc";
 import { guestRpc, type ObcHostAdapter } from "./bridge";
-import { t } from "../i18n";
+import { t, tf } from "../i18n";
 import { isBlockedHost } from "../util/ip-guard";
-import type { GuestCredit } from "./ai-credit";
+import { type GuestCredit, guestPurse, QUESTION_MAX } from "./ai-credit";
 import type { ObcKernelTelemetry, ObcStatus, ObcWarmupState } from "./types";
 
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
@@ -608,11 +608,11 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
       await writeOut(
         ctx.stdout,
         `\x1b[1;36mTARS — Instant Native Host CLI (< 5 ms startup, all 73 tools)\x1b[0m
-  tars <flight order>               Give TARS a simple order ("gear down", "land at Edwards"); a question: his console (F6)
+  tars <question or flight order>   A simple order is carried out ("gear down"); a question goes to TARS, on the hour's budget (4 KiB at most)
   tars --status                     Show TARS online state, model & tools count
   tars --tools [filter]             List all 73 TARS tools
   tars --tool <name> [k=v...]       Invoke any TARS tool directly
-  echo "land on KSFO" | tars        Pipe an order from stdin\n`,
+  echo "land on KSFO" | tars        Pipe a question or an order from stdin\n`,
       );
       return 0;
     }
@@ -621,7 +621,9 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
     const tarsObj = bh?.tars as
       | {
           agent?: {
-            ask: (q: string, o?: { sentence?: (s: string) => void; guest?: { left: () => number } }) => Promise<string | null>;
+            ask: (q: string, o?: { sentence?: (s: string) => void; guest?: GuestTurn }) => Promise<string | null>;
+            busy?: boolean;
+            unspoken(text: string): string;
             failure?: string | null;
           };
           tools?: () => Tool[];
@@ -655,7 +657,7 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
     const stdinPrompt = !ctx.isTTY.stdin ? (await readStdinText(ctx)).trim() : "";
     const prompt = [args.join(" "), stdinPrompt].filter(Boolean).join("\n").trim();
     if (!prompt) {
-      await writeOut(ctx.stderr, "Usage: tars <flight order>\n");
+      await writeOut(ctx.stderr, "Usage: tars <question or flight order>\n");
       return 1;
     }
 
@@ -666,8 +668,7 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
       return 1;
     }
 
-    // (his model is not asked from here: a program's question cut by the next one left uncounted, so the hour's budget held nothing —
-    // 28 Dec 2026; an order he knows without a model is carried out)
+    // (an order he knows without a model: carried out, nothing spent)
     const tools = guestTools(tarsObj?.tools?.() ?? []);
     const orders = parseOrders(prompt);
     if (orders.length > 0 && tools.length > 0) {
@@ -682,11 +683,34 @@ export function createObcHostCommands(deps: ObcHostCommandDeps): Record<string, 
       return done.every((d) => d.ok) ? 0 : 1;
     }
 
-    await writeOut(
-      ctx.stderr,
-      `tars: ${t("not a simple order. From this terminal TARS carries out orders and answers no question: ask him in his console (F6). His tools: tars --tools")}\n`,
-    );
-    return 1;
+    // (a question: his model, on the player's credit — each request of the turn paid from the hour before it leaves, retries and all; one
+    // cut, or its program killed, counted at the most it could cost: src/obc/ai-credit.ts, OBC-7)
+    const no = async (why: string) => {
+      await writeOut(ctx.stderr, `tars: ${why}\n`);
+      return 1;
+    };
+    const agent = tarsObj?.agent;
+    const credit = deps.adapter.credit;
+    if (!agent || !credit || !openRouterKey.get()) return no(t("TARS has no model here: orders only, or set his key in Settings › TARS"));
+    const size = new TextEncoder().encode(prompt).length;
+    if (size > QUESTION_MAX) return no(tf("a question of {0} bytes: {1} at most", size, QUESTION_MAX));
+    if (agent.busy) return no(t("TARS is answering already: ask again in a moment"));
+    const purse = guestPurse(credit);
+    let streamed = false;
+    const reply = await agent.ask(prompt, {
+      guest: { purse, tools: guestTools, signal: ctx.signal },
+      sentence: (s) => {
+        streamed = true;
+        void writeOut(ctx.stdout, `${s} `);
+      },
+    });
+    if (purse.refused || !reply) {
+      if (streamed) await writeOut(ctx.stdout, "\n");
+      return no(purse.refused ?? agent.failure ?? t("TARS did not answer"));
+    }
+    // (what was not written as it came)
+    await writeOut(ctx.stdout, `${agent.unspoken(reply)}\n`);
+    return 0;
   };
 
   // ── 3. ai: Instant native browser-host streaming LLM CLI (< 5 ms startup!) ──

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { PRESS_MOST, PressGate, REPEAT, stepWhileHeld } from "../src/crew/press";
+import { PRESS_MOST, PressGate, REPEAT, SteadyList, stepWhileHeld } from "../src/crew/press";
 
 // One press is one order (src/crew/press.ts): the two faults the e2e saw on a slow page, injected — a page blocked between the finger down
 // and up (its timers due run first, late), a panel due to be drawn again under the finger.
@@ -167,4 +167,71 @@ test("a second finger, a release never given: one repeat runs, not two; each pre
   send(b, "pointerup");
   P.pass(5000);
   expect(got).toEqual([0, 1, 2, 3]);
+});
+
+test("a list open under the finger keeps its places; closed, it is as given", () => {
+  let open = true;
+  let t = 0;
+  let seen: HTMLElement[] = [];
+  const box = { replaceChildren: (...e: HTMLElement[]) => void (seen = e) } as unknown as HTMLElement;
+  const S = new SteadyList(
+    box,
+    () => t,
+    () => open,
+  );
+  const items = (...k: string[]): [string, HTMLElement][] => k.map((x) => [x, { id: x, inert: false } as HTMLElement]);
+  const shown = () => seen.map((e) => (e.inert ? `(${e.id})` : e.id)).join(" ");
+  S.set(items("a", "b", "c"));
+  // (another nearer now: its place kept)
+  S.set(items("c", "a", "b"));
+  expect(shown()).toBe("a b c");
+  // (one gone: inert where it was; one come: at the end — its place taken only once no finger can be on its way there)
+  S.set(items("c", "a", "d"));
+  expect(shown()).toBe("a (b) c d");
+  t = 1000;
+  S.set(items("c", "a", "d", "e"));
+  expect(shown()).toBe("a (b) c d e");
+  t = 3100;
+  S.set(items("c", "a", "d", "e", "f"));
+  expect(shown()).toBe("a f c d e");
+  // (still open: nothing moves; closed: as last given)
+  S.sync();
+  expect(shown()).toBe("a f c d e");
+  open = false;
+  S.sync();
+  expect(shown()).toBe("c a d e f");
+  // (none: the word said alone, gone when one comes; another list altogether: at once)
+  open = true;
+  S.set(items(""));
+  expect(seen.map((e) => e.id)).toEqual(["c", "a", "d", "e", "f", ""]);
+  S.set(items("z", "y"), "sensors");
+  expect(shown()).toBe("z y");
+  S.set(items("y", ""), "sensors");
+  S.set(items("y", "x"), "sensors");
+  expect(shown()).toBe("(z) y x");
+});
+
+test("a line that left an open list and comes back, the same element: pressed again — in place, or once the list is closed", () => {
+  let open = true;
+  let seen: HTMLElement[] = [];
+  const box = { replaceChildren: (...e: HTMLElement[]) => void (seen = e) } as unknown as HTMLElement;
+  const S = new SteadyList(
+    box,
+    () => 0,
+    () => open,
+  );
+  const [a, b] = ["a", "b"].map((id) => ({ id, inert: false }) as HTMLElement) as [HTMLElement, HTMLElement];
+  const all: [string, HTMLElement][] = [
+    ["a", a],
+    ["b", b],
+  ];
+  S.set(all);
+  S.set([["b", b]]);
+  expect([a.inert, b.inert]).toEqual([true, false]);
+  S.set(all);
+  expect([seen, a.inert]).toEqual([[a, b], false]);
+  S.set([["b", b]]);
+  open = false;
+  S.set(all);
+  expect([seen, a.inert]).toEqual([[a, b], false]);
 });

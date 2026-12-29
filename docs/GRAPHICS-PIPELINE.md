@@ -21,7 +21,8 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
 ### L'eau des tuiles décodée plus vite (28 décembre 2026, demande de Sam) — code, mesuré sur Mac mini M1
 
 Aucune passe, donnée ni image changée : `water-mask.ts` remplit les plans d'eau en lisant chaque segment sur ses seules lignes, plus sur les 1 024 (`fillRings`). Même couverture au bit près sur 500 vraies tuiles.
-Dans `tile-decode-worker`, pendant les 60 s qui suivent un placement à Nice : `waterMask` 5,2 → 0,7 s, appels compris (un passage par version, contre `8b42df7b4` ; [profils](progress/terre-calculs-2026-12-28/nice.json)).
+Dans `tile-decode-worker`, pendant les 60 s qui suivent un placement à Nice : `waterMask` 2,6–2,7 → 0,7 s, appels compris (Mac mini M1, 28 déc., `8c05cc6aa` contre `ddb0b9e55`, [mesures](progress/verif-calculs-2026-12-29/mesures.json)). Périmé : 5,2 → 0,7 s, un passage par version sur une machine chargée.
+Les coordonnées des tuiles se lisent en entiers (`src/system/tile-reader.ts`) : Chrome abandonnait `readSVarint` de `pbf` environ 6 000 fois par arrivée, 4 à 6 fois depuis. Sous le profileur, 3 arrivées sur 13 occupaient ce worker 53 à 57 s sans cette lecture, aucune sur 8 avec (écart encore compatible avec le hasard).
 
 ### La forêt d'Edmunds placée hors de l'image (28 décembre 2026, demande de Sam) — code, à-coup mesuré sur Mac mini M1
 
@@ -3186,7 +3187,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-28T22:43:08Z sur `ddb0b9e55` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-29T00:46:02Z sur `f6713d4fa` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **180 sites de création de pipeline** (123 rendu, 57 calcul, dont 136 asynchrones) et 71 `createShaderModule` dans 54 fichiers ; **70 programmes WGSL** (33 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **82 libellés de passes** du profileur GPU (+ 20 sites à libellé dynamique).
 

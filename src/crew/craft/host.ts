@@ -59,16 +59,35 @@ export const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text 
   return e;
 };
 
-/** What has a use only now and then — a count without a pad, a race to leave when none is flown —: shown while it has, hidden otherwise. */
+/** What has a use only now and then — a count without a pad, a race to leave when none is flown —: shown while it has, hidden otherwise.
+ *  In a list open under the finger nothing comes nor goes: what has lost its use stays in its place, inert, till the list closes, and what
+ *  gains one waits for it — « Leave the race » gone, the list went up under the press and the next lesson began (28 Dec 2026). */
 export class Shown {
   private list: [HTMLElement, () => boolean][] = [];
+  private closers: { pop: HTMLElement; now: () => string; was: string }[] = [];
+  /** the list an exercise is begun from: closed once one begins (`now`: its id, "" for none), it is what is looked at then */
+  closes(pop: HTMLElement, now: () => string) {
+    this.closers.push({ pop, now, was: now() });
+    return pop;
+  }
   while<E extends HTMLElement>(on: () => boolean, e: E): E {
     this.list.push([e, on]);
     e.hidden = !on();
     return e;
   }
   sync() {
-    for (const [e, on] of this.list) if (e.hidden === on()) e.hidden = !on();
+    for (const c of this.closers) {
+      const id = c.now();
+      if (id && id !== c.was) (c.pop as HTMLDetailsElement).open = false;
+      c.was = id;
+    }
+    for (const [e, on] of this.list) {
+      const use = on();
+      const open = !!e.closest?.("details[open]");
+      if (!open && e.hidden === use) e.hidden = !use;
+      const inert = !use && !e.hidden;
+      if (!!e.inert !== inert) e.inert = inert;
+    }
   }
 }
 

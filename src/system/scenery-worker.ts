@@ -2,7 +2,7 @@
 import { carsAlong, LANE_M, PIECE_M, ROAD_TRAFFIC, TRAFFIC_MAX, TRAFFIC_REACH_M, trafficRunwayMask } from "./traffic";
 import { VectorTile, classifyRings } from "@mapbox/vector-tile";
 import { InfrastructureCache, mvtLayer, type infrastructureTile } from "./mvt-layer";
-import { PbfReader } from "pbf";
+import { TileReader } from "./tile-reader";
 import { installNetActivity } from "./net-activity";
 import type { Vec3 } from "../physics";
 import { earthDetail, toHalf } from "../terrain";
@@ -1556,7 +1556,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       covered.add(`${x}/${y}`);
       tileCount++;
       if (!raw) return;
-      const layers = new VectorTile(new PbfReader(raw)).layers;
+      const layers = new VectorTile(new TileReader(raw)).layers;
       // (a building with its parts in the tile: its parts drawn — a tower, a nave, a spire —, not its outline)
       const parted = new Set<string>();
       const part = layers.building_part;
@@ -1660,7 +1660,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       // (asked by now — the six runners take the tiles in this order)
       while (!osmRaw.has(`${x}/${y}`)) await new Promise((done) => setTimeout(done, 5));
       const raw = await osmRaw.get(`${x}/${y}`)!;
-      const layers = new VectorTile(new PbfReader(raw)).layers;
+      const layers = new VectorTile(new TileReader(raw)).layers;
       const hydro =
         survey === "ign" && layers.waterway?.length
           ? await hydroForTile(x, y, 14, async (url) =>
