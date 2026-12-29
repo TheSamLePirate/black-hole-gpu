@@ -124,7 +124,7 @@ test("our other craft as they were: no copy of his left where he is, ours of his
   };
   loss.end();
   expect(Object.keys(fleet.free)).toEqual(["a320"]);
-  expect(fleet.free.a320).toBe(ours);
+  expect(fleet.free.a320 === ours).toBe(true);
 });
 
 test("the switch refused: the screen alone, nothing placed", () => {
