@@ -9,7 +9,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { cpus } from "node:os";
 import { join, resolve } from "node:path";
-import { x265Hdr10Params } from "../../src/hdr10";
+import { pqDecode, pqEncode, SDR_WHITE_NITS, x265Hdr10Params } from "../../src/hdr10";
 import { mendFilter, oddFramesOf } from "./film-mend";
 import { FILM, FILM_SHOTS, lineName, shotSeconds } from "./soho-film";
 import { SHORT, SHORT_SCORE } from "./soho-film-short";
@@ -126,9 +126,12 @@ const white = (g: number, k = 1) => `rgb(${Math.round(g * k)},${Math.round(g * k
 async function drawn(file: string, layers: string[], shadow = true) {
   const base = ["-size", "1920x1080", "xc:none", ...layers];
   if (!shadow) return magick(...base, "-resize", `${W}x${H}`, file);
+  // (a sharp shadow, and a wide one twice over: read on a sunlit city too)
+  const shade = (x: string) => ["(", "mpr:words", "-background", "black", "-shadow", x, ")"];
   await magick(
     ...base,
-    ...["(", "+clone", "-background", "black", "-shadow", "80x9+0+2", ")", "+swap", "-background", "none", "-layers", "merge", "+repage"],
+    ...["-write", "mpr:words", "+delete", ...shade("100x24+0+2"), ...shade("100x24+0+2"), ...shade("90x5+0+2"), "mpr:words"],
+    ...["-background", "none", "-layers", "merge", "+repage"],
     ...["-gravity", "Center", "-extent", "1920x1080", "-resize", `${W}x${H}`, file],
   );
 }
@@ -202,6 +205,46 @@ async function cards(kind: "sdr" | "hdr") {
   await each(jobs, 6, (j) => j());
 }
 
+// ---- the light: SDR made from the HDR10 film (the page's own SDR capture is cut off at white: the flames, the dawn, the Sun's edge without their
+// shape), a dark shot's shadows opened — three-dimensional tables, PQ BT.2020 in
+const cube = (name: string, f: (rgb: [number, number, number]) => number[], n = 65) => {
+  const lines = [`TITLE "${name}"`, `LUT_3D_SIZE ${n}`];
+  const v = Array.from({ length: n }, (_, i) => pqDecode(i / (n - 1)));
+  for (let b = 0; b < n; b++)
+    for (let g = 0; g < n; g++)
+      for (let r = 0; r < n; r++)
+        lines.push(
+          f([v[r]!, v[g]!, v[b]!])
+            .map((x) => x.toFixed(6))
+            .join(" "),
+        );
+  return Bun.write(join(OUT, "cards", `${name}.cube`), `${lines.join("\n")}\n`);
+};
+/** BT.2020 → BT.709, linear */
+const M2020_709 = [1.660491, -0.587641, -0.07285, -0.12455, 1.1329, -0.008349, -0.018151, -0.100579, 1.11873];
+const by = (m: readonly number[], [r, g, b]: number[]) => [0, 3, 6].map((i) => m[i]! * r! + m[i + 1]! * g! + m[i + 2]! * b!);
+/** the shadows' gain of a dark shot: `k` at black, 1 past some 60 cd/m² */
+const opened = (rgb: number[], k: number) => {
+  const l = Math.max(...rgb);
+  return rgb.map((x) => x * (1 + (k - 1) * Math.exp(-l / 18)));
+};
+const LIFTS = [...new Set(EDIT.map((x) => x.shot.lift ?? 1))];
+const lutOf = (kind: string, lift: number) => join(OUT, "cards", `${kind}-${lift}.cube`);
+for (const k of LIFTS) {
+  await cube(`sdr-${k}`, (rgb) => {
+    const c = by(M2020_709, opened(rgb, k)).map((x) => Math.max(0, x / SDR_WHITE_NITS));
+    const m = Math.max(...c, 1e-9);
+    // (as it is up to seven tenths of white, then bent toward it; the brightest goes to white, as film does)
+    const to = m <= 0.7 ? m : 0.7 + 0.3 * (1 - Math.exp(-(m - 0.7) / 0.45));
+    const pale = Math.min(1, Math.max(0, (m - 0.9) / 3)) ** 0.7 * 0.7;
+    return c.map((x) => {
+      const y = ((x / m) * (1 - pale) + pale) * to;
+      return y <= 0.0031308 ? 12.92 * y : 1.055 * y ** (1 / 2.4) - 0.055;
+    });
+  });
+  if (k !== 1) await cube(`hdr-${k}`, (rgb) => opened(rgb, k).map((x) => pqEncode(x)));
+}
+
 // ---- the picture, in pieces
 interface Piece {
   file: string;
@@ -235,7 +278,7 @@ const coded = (kind: "sdr" | "hdr") =>
       ];
 function pieces(kind: "sdr" | "hdr"): Piece[] {
   const pix = kind === "hdr" ? "yuv420p10le" : "yuv420p";
-  const film = (s: Src) => (kind === "hdr" ? join(s.dir, "film-hdr.mp4") : sdrOf(s.dir));
+  const film = (s: Src) => join(s.dir, "film-hdr.mp4");
   const list: Piece[] = [];
   const add = (id: string, frames: number, inputs: string[], graph: string) => {
     // (its name the picture's own: its source, its frames, its words — those changed, it is made again)
@@ -289,7 +332,15 @@ function pieces(kind: "sdr" | "hdr"): Piece[] {
   const taken = (i: number, from: number, n: number, k: number, name: string) => {
     const c = cut[i]!;
     const a = c.a + from;
-    return `[${k}:v]${c.src.mend ? `${c.src.mend},` : ""}trim=start_frame=${a}:end_frame=${a + n},setpts=PTS-STARTPTS,${DRAFT || kind === "sdr" ? `scale=${W}:${H}:flags=lanczos,setsar=1,` : ""}format=${pix}[${name}]`;
+    const lift = c.shot.lift ?? 1;
+    const lut = `scale=in_color_matrix=bt2020:in_range=tv:out_range=pc,format=gbrp16le,lut3d=file='${lutOf(kind, lift)}':interp=tetrahedral`;
+    const lit =
+      kind === "sdr"
+        ? `${lut},scale=out_color_matrix=bt709:out_range=tv,`
+        : lift === 1
+          ? ""
+          : `${lut},scale=out_color_matrix=bt2020:out_range=tv,`;
+    return `[${k}:v]${c.src.mend ? `${c.src.mend},` : ""}trim=start_frame=${a}:end_frame=${a + n},setpts=PTS-STARTPTS,${DRAFT ? `scale=${W}:${H}:flags=lanczos,setsar=1,` : ""}${lit}format=${pix}[${name}]`;
   };
   black("noir", LEAD, []);
   cut.forEach((c, i) => {

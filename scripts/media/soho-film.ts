@@ -38,6 +38,8 @@ export interface FilmShot {
   ev?: number;
   /** the exposure held [EV], or from one to another — none said: the Sun's on the probe (14.2) about it, the light meter's elsewhere */
   lock?: number | [from: number, to: number, begins?: number, ends?: number];
+  /** the shadows opened at the cut: how many times brighter (a dark cabin) */
+  lift?: number;
   /** the lens's own reflections (the Sun in the frame, or by it) */
   flare?: boolean;
   fill?: number;
@@ -125,7 +127,7 @@ export const FILM: FilmChapter[] = [
     shots: [
       {
         id: "toulouse",
-        d: 14,
+        d: 12.8,
         at: "2026-06-19T18:35:00Z",
         ev: 0.7,
         frame: "earth",
@@ -838,8 +840,8 @@ export const FILM: FilmChapter[] = [
         at: "2003-10-30T21:30:00Z",
         frame: "earth",
         keys: [
-          { u: 0, at: [67.9447, 13.1322, 12], heading: 142, pitch: 15, fov: 66 },
-          { u: 1, at: [67.9441, 13.1378, 12], heading: 178, pitch: 19, fov: 66 },
+          { u: 0, at: [67.9441, 13.1378, 13], heading: 161, pitch: 9, fov: 42 },
+          { u: 1, at: [67.9441, 13.1378, 15], heading: 171, pitch: 11, fov: 42 },
         ],
         scene: { aurora: 8, auroraLive: false, earthClouds: 0 },
         say: [[1, "Mais cette fois, on savait. Grâce à elle, prévoir la météo de l'espace est devenu un métier."]],
@@ -957,6 +959,7 @@ export const FILM: FilmChapter[] = [
         at: "2026-12-28T13:00:00Z",
         frame: "ranger",
         lock: 17.9,
+        lift: 2.6,
         say: [
           [
             1.4,
