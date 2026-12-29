@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 07:35 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 08:00 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -34,7 +34,7 @@ Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, le
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; le
 même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). `tars "question"` y revient : chaque requête réservée à son coût maximal dans l’heure de TARS, sans rien de sa mémoire ni la voix du pilote (OBC-7). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
-allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Pendant qu'on suit un joueur, notre appareil vole sous son pilote automatique, vu des autres et gardé du relief ; ⇧K le reprend là où il est, ⌫ coupe tout ; la salle continue d'entendre notre appareil (sa sorte, ses équipiers, sa mission) et nos bilans attendent le retour (16/16 sur kerr-mini avant fusion ; hélicoptère, drone et vaisseau tenus prouvés, pas encore vus dans la page ; coût à mesurer au calme). Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
+allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Pendant qu'on suit un joueur, notre appareil vole sous son pilote automatique, vu des autres et gardé du relief ; ⇧K le reprend là où il est, ⌫ coupe tout ; la salle continue d'entendre notre appareil (sa sorte, ses équipiers, sa mission) et nos bilans attendent le retour ; l'éjection, les missions et la console de Crew continuent aussi (e2e 8/8 sur kerr-mini, H145, drone posé et Ranger vus en jeu ; 0,98 ms par image en moyenne, 1,4 au pire ; reste quelques secondes d'image noire quand on suit, depuis l'orbite, un joueur au sol). Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
 
 **Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Les défauts qu'ils ont montrés se corrigent par lots : vingt déjà réglés dans l'espace et sur le F-35, dont le Lander posé pour de vrai au sol et le plan vers la Lune qui arrive à 100 km avec tous les moteurs du jeu, volé jusqu'à l'orbite lunaire avec l'Endurance, un départ trop cher étant refusé avec sa raison ; puis l'interface française : l'ordinateur de vol, le plan de mission et les noms d'astres sont traduits, et une garde voit toute phrase anglaise affichée ; TARS dit le carburant en kilogrammes. Cinquante et une entrées de plus : hélicoptères, navette, A320, drones, console Crew ; la campagne spatiale finissable jusqu'au bout pour ses chapitres 1, 4, 5, 6 et 7 avec les deux moteurs. Les chapitres 2 et 3, l'ISS, le sauvetage et les trois secours sont volés en entier sur kerr-mini, et le plan vers Saturne aboutit depuis douze points de l'orbite sur douze. Vu de dehors, plus de cadre sombre autour de l'appareil, plus de tache autour du H145 posé sur l'eau, plus de points sous le Lander, et des fumées sans coupure nette. Reste : l'écart en vol à très forte accélération du temps, puis reprendre les phrases et les images des guides.
@@ -24472,6 +24472,23 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   `title-plane`, `title-ship`, `title-foot`, `title-drone`, `title-more`, `entry`, `pause`, `pad`, `a11y`, `gpu-help`.
 - **Limites** : Safari, iPad, Windows et vrai téléphone pas essayés ; chaleur du titre non mesurée. Deux défauts d'image du jeu trouvés en route et
   inscrits à [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+
+### 2026-12-29 08:20 UTC — L'appareil tenu, la fin : écrans, éjection, console de Crew, TARS (`feat/appareil-tenu-suite`, A7c, §19)
+
+- **Contribution à la destination** (§19 : passer d'un joueur à l'autre sans rien perdre du sien) : suivre un joueur ne coupe plus rien chez soi.
+- **Fait** : un pilote éjecté continue de descendre et la roue pour reprendre un équipier attend le retour ; la console de Crew montre l'appareil tenu et le
+  dit ; missions, défis et leçons de vaisseau gardent leur horloge ; TARS et `__bh.net` savent suivre, reprendre et dire comment l'appareil est tenu
+  ([netsession.ts](src/ui/netsession.ts), [heldcraft.ts](src/game/heldcraft.ts), [eject.ts](src/controller/eject.ts)).
+- **Défauts vus sur les captures, corrigés** : « PULL UP », « COLLISION COURSE » et le combat libre pour un pilote sous son parachute ; « quitter le vaisseau » sur l'appareil d'un
+  autre ; au retour, un pilote automatique annoncé pour un drone posé ; la garde du relief de l'hélicoptère comparait deux hauteurs comptées de points différents.
+- **Preuves** : `room-held-told-explore` (vrai serveur) : éjection, Endurance et Lander garés retrouvés, A320 suivi posé sans faux atterrissage, console, crête
+  devant un H145 (99 m au plus bas), TARS ; `heldcraft` : une navette en vol plané automatique depuis 13 km se pose au même endroit que sans suivi, à 10 cm près ;
+  e2e `net-held-craft` et `net-held` sur kerr-mini ([planche](docs/progress/reseau-appareils/tenu-autres-appareils.jpg)).
+- **Coût mesuré** (kerr-mini, F-35, seul travail de la machine pendant `net-held`, 29 déc.) : l'appareil tenu prend 0,96 ms par image, 1,4 ms au pire ; l'étape de vol
+  entière 1,12 ms pendant le suivi, contre 1,29 ms aux commandes. Sous le seuil de 1 ms en moyenne. Une console ouverte ajoute un calcul d'environ 1 ms quatre fois
+  par seconde (mesuré sans navigateur sur le M1 Max, machine occupée : indicatif).
+- **Limites** : la navette plus haut que le vol plané et le vol près de Gargantua ne sont pas essayés ; la batterie du drone n'est pas suivie ; en combat libre,
+  l'appareil tenu ne prend pas de dégâts ; suivre un joueur au sol depuis l'orbite donne quelques secondes d'image noire (au registre).
 
 ### 2026-12-29 06:50 UTC — Missions volées en entier, planche avant/après (`fix/missions-entieres`)
 

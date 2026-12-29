@@ -114,6 +114,8 @@ export interface FlightInfo {
   rcsTranslate?: boolean;
   /** another player's craft, followed (controls.ts followsOther): no alarm of ours on it */
   followed?: boolean;
+  /** its pilot, or its crew, gone by the seat or the hatch: no warning to anyone on its way down */
+  left?: boolean;
   /** the spacecraft's systems: consumables, failures (controller/systems.ts) */
   systems?: import("./systems").SystemsInfo | null;
   /** the flown aircraft's damage by zones (controller/damage.ts, PLAN-GUERRE-AAA W4); null: untouched */
@@ -377,6 +379,7 @@ function flightInfo(this: CameraController): FlightInfo {
     craftPanel: null,
     systems: this.systemsInfo(),
     followed: this.followsOther,
+    left: !!this.ejection,
     damage: this.damageInfo(),
     /** what holds the rails' warp back ("" : nothing) */
     railsNote: this.railsNote,
@@ -461,7 +464,7 @@ function flightInfo(this: CameraController): FlightInfo {
     /** near a planet: its frame's figures (landing.ts) */
     surface: this.surfaceInfo(),
     air: this.airInfo(),
-    terrainAhead: this.local ? Infinity : this.terrainAheadNow(),
+    terrainAhead: this.local || this.ejection ? Infinity : this.terrainAheadNow(),
     launch: this.ascentNow(),
     gear: { down: this.gearDown, ext: this.gearExt, flaps: this.airFlight.cfg.flaps ?? 0, brake: this.airBrake },
     jet: (() => {

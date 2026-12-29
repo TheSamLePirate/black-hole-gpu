@@ -6,6 +6,7 @@ import { setGroundRelief, toBodyFixed } from "../src/system/our-surface";
 import { M_METRES } from "../src/units";
 import type { VesselId } from "../src/vessels";
 import { resetFlights, type Run } from "./helpers/flight";
+import { glideFrom } from "./helpers/glide";
 import { teardownWorld, WORLDS } from "./verify/flight-world";
 
 // Our craft held by its autopilot while another player is followed (docs/PLAN-RESEAU-APPAREILS.md §5, HELD-2): the flight given to the second
@@ -111,6 +112,43 @@ for (const [id, his] of [
     expect(given.jet).toEqual(never.jet);
     expect(given.ap).toEqual(never.ap);
   });
+
+test("our Shuttle gliding home by its autopilot, an A320 followed all the way: on the runway where it lands never given, its report told once", () => {
+  const fly = (held: boolean) => {
+    const run = glideFrom({ alongKm: -40, acrossKm: 4, hKm: 13, speed: 330, vs: -70, psiDeg: 0 }, "shuttle");
+    try {
+      const reports: string[] = [];
+      run.c.onFlightReport = (r) => void (r && reports.push(`${r.title} ${r.letter}`));
+      for (let i = 0; i < 60; i++) frame(run, null);
+      const lost: string[] = [];
+      const H = new HeldCraft({ camera: () => run.c, lost: (why) => void lost.push(why), say: () => {}, key: () => "⇧K" });
+      if (held) follow(run, H, "a320");
+      const ours = <T>(f: (c: Run["c"]) => T): T => (H.c ? (H.run(f) as T) : f(run.c));
+      let s = 0;
+      while (s++ < 30 * 600 && !ours((c) => !!c.ourLanded || !!c.airFlight.failure)) frame(run, H);
+      expect(H.how).toBe(held ? "auto" : "ground");
+      if (held) expect(H.end()).toBe(true);
+      expect(fleet.active).toBe("shuttle");
+      return {
+        lost,
+        reports,
+        landed: !!run.c.ourLanded,
+        at: at(run),
+        chute: run.c.shuttle.chute,
+        s: s / 30,
+        td: run.c.entryLog!.summary().touchdown,
+      };
+    } finally {
+      teardownWorld(run);
+    }
+  };
+  const [never, given] = [fly(false), fly(true)];
+  console.log(`  down ${given.s.toFixed(0)} s later, ${given.td?.along.toFixed(0)} m past the threshold; ${given.reports.join(", ")}`);
+  expect([given.lost, given.landed, given.chute]).toEqual([[], true, "gone"]);
+  expect(given.reports).toEqual(never.reports);
+  expect(given.reports.length).toBe(1);
+  expect(apart(never.at, given.at)).toBeLessThan(0.1);
+});
 
 test("what stays with the page's controller exists on it: a field renamed is not silently taken for the flight's", () => {
   const run = world("air-B");

@@ -692,6 +692,8 @@ export class NetMatch {
       !c.course &&
       c.chal?.status !== "run" &&
       !(c.combat && !c.combat.net) &&
+      // (ejected: no jet left to fight with)
+      !c.ejection &&
       !!c.geoNow();
     if (!want) {
       if (free) this.freeEnd();

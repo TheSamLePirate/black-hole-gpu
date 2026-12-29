@@ -852,7 +852,24 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   (`src/controller/fleet.ts` `switchVessel`). Le nôtre de la même sorte, s'il était garé ailleurs, est pris à sa place.
 - **Corrigé seulement** quand notre appareil s'était perdu avant (`src/game/ownloss.ts`) ; le cas général va avec l'appareil tenu.
 
-## En cessant de suivre un appareil posé, un faux compte rendu d'atterrissage (relevé le 29 décembre 2026, e2e `net-cockpit`, kerr-mini)
+## En suivant un joueur au sol depuis l'orbite, l'image reste noire les premières secondes (relevé le 29 décembre 2026, e2e `net-held-craft`, kerr-mini, deux passages)
+
+- **Vu** : de notre Ranger à 400 km, suivre un A320 posé à Marseille, en plein jour : le sol et le ciel noirs, un trait gris à l'horizon, les tuiles en
+  chargement ; dix secondes plus tard, l'image est normale. Depuis un F-35 ou un H145 voisins, rien de tel.
+- **Cause non établie** : chargement du sol, ou exposition réglée pour l'espace. La durée exacte n'est pas mesurée.
+
+## ~~Éjecté, l'alarme de relief et le combat libre continuent~~ (relevé le 29 décembre 2026, e2e `net-held-craft`, kerr-mini) — corrigé le jour même
+
+- **Vu** : « TERRAIN AHEAD », « PULL UP », puis « COLLISION COURSE, impact in 0 s » par-dessus le pilote sous son parachute, et « Free fight, every craft a target » alors qu'il est à l'eau.
+- **Cause** : l'épave tombe encore à la place de l'appareil, et les alarmes comme le combat libre d'une salle la prenaient pour un avion piloté.
+- **Correctif** : `src/game/gpws.ts`, `src/ui/hud/alerts.ts`, `src/audio/director.ts` et `src/controller/telemetry.ts` (`left`), `src/ui/netmatch.ts`. La console de Crew lit la même donnée.
+
+## ~~En suivant un appareil posé, « ⇧K, quitter le vaisseau »~~ (relevé le 29 décembre 2026, e2e `net-held-craft`, kerr-mini) — corrigé le jour même
+
+- **Vu** : le bandeau de notre propre porte, sur l'A320 d'un autre ; la touche, elle, nous rend notre appareil.
+- **Correctif** : pas de bandeau quand on suit quelqu'un en spectateur (`src/ui/characterhud.ts`). Le passager garde le sien.
+
+## ~~En cessant de suivre un appareil posé, un faux compte rendu d'atterrissage~~ (relevé le 29 décembre 2026, e2e `net-cockpit`, kerr-mini) — corrigé, revu avec un A320 suivi posé (`room-held-told-explore`, e2e `net-held-craft`)
 
 - **Vu** : « Touchdown on Earth », puis « FLIGHT REPORT, Landing, A 20,0 / 20, 1 s de vol », alors que nous n'avons rien posé
   ([carte-en-suivant.jpg](progress/reseau-appareils/carte-en-suivant.jpg), 3ᵉ image).
@@ -874,13 +891,13 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   d'une mission finie pendant ce temps était perdu. Les trois premiers existaient avant que l'appareil soit tenu.
 - **Correctif** : tout ce qui parle de notre appareil passe par lui (`ours`), la revue complète est au §5.9 du [plan](PLAN-RESEAU-APPAREILS.md) ; HELD-5 élargi, HELD-6.
 
-## Les écrans de l'équipage (Crew) ne reçoivent plus rien pendant que le pilote suit un autre joueur (lu dans le code, le 29 décembre 2026)
+## ~~Les écrans de l'équipage (Crew) ne reçoivent plus rien pendant que le pilote suit un autre joueur~~ (lu dans le code, le 29 décembre 2026) — corrigé le jour même : la console montre l'appareil tenu et le dit
 
 - **Où** : `src/ui/netsession.ts` `crewWaits` : aucun envoi des instruments tant qu'on suit quelqu'un.
 - **Effet attendu, pas encore vu** : les écrans gardent les derniers chiffres, sans le dire, alors que notre appareil vole. Les ordres, eux, sont refusés avec la raison.
 - **À faire** : envoyer les instruments de l'appareil tenu, ou dire « le pilote suit un autre joueur » sur la console (périmètre de Crew).
 
-## ~~Le bilan d'une mission ou de l'instructeur reste sur la vue de l'autre joueur suivi~~ (supposé : lu dans le code, le 29 décembre 2026) — corrigé le jour même (`src/game/ownloss.ts`, HELD-6) ; la roue après une éjection reste à faire
+## ~~Le bilan d'une mission ou de l'instructeur reste sur la vue de l'autre joueur suivi~~ (supposé : lu dans le code, le 29 décembre 2026) — corrigé le jour même (`src/game/ownloss.ts`, HELD-6), la roue après une éjection comprise
 
 - Ces deux fenêtres (`mission-debrief`, `instructor-debrief`), ouvertes avant de suivre quelqu'un, ne se ferment que par le joueur. La roue qui propose de
   reprendre un équipier après une éjection peut aussi s'ouvrir pendant le suivi (`src/main.ts` `onEjectLanded`). Le compte rendu de vol, lui,

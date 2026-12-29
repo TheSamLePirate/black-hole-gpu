@@ -18,7 +18,7 @@ const ownerTokenOf = (code: string) =>
 import { CrewExec } from "./crew-exec";
 import type { Tool } from "../ai/agent";
 import type { Info } from "./flighthud";
-import type { RangerStatus } from "../game/status";
+import { type RangerStatus, rangerStatus } from "../game/status";
 import type { CameraController } from "../controls";
 import type { CarrierSpawn } from "../game/carrier";
 import {
@@ -299,39 +299,66 @@ export class NetSession {
   /** whether a crew's console waits for our figures now: a pilot in a room, such a screen in it, a quarter of a second since the last */
   private crewWaits(now: number): boolean {
     const room = this.net?.room;
-    if (!room || room.role !== "pilot" || this.follow || !this.d.camera.piloting || now - this.crewSent < 250) return false;
-    return room.members.some((m) => m.role === "instruments");
+    if (!room || room.role !== "pilot" || (this.follow && !this.held.c) || !this.d.camera.piloting || now - this.crewSent < 250)
+      return false;
+    return this.crewThere();
+  }
+  private crewThere() {
+    return !!this.net?.room?.members.some((m) => m.role === "instruments");
   }
   /** Our pilot on foot: his console told too. The flight's figures, not worked out for him otherwise, asked for only when they are sent. */
   onFoot(info: () => Info) {
     if (this.crewWaits(performance.now())) this.instruments(info(), null);
   }
-  /** At most 4 Hz, only while an instruments screen is present. No simulator on that screen. */
+  /** At most 4 Hz, only while an instruments screen is present. No simulator on that screen. (Another player followed: the page's figures are his;
+   *  those of our craft held are heldFigures's.) */
   instruments(info: Info, status: RangerStatus | null) {
+    if (this.held.c) return;
     this.lastStatus = status;
+    this.tellCrew(this.d.camera, info, status);
+  }
+  /** Our craft held: its figures and its status worked out four times a second — its space mission's, its challenge's, its lesson's clocks go by
+   *  them, as from our seat —, and told to its crew's consoles. */
+  private heldFigures(dt: number) {
+    const H = this.held;
+    H.watched = !!H.c && this.crewThere();
+    this.figuresDt = H.c ? this.figuresDt + dt : 0;
+    if (this.figuresDt < 0.25) return;
+    const gone = this.figuresDt;
+    this.figuresDt = 0;
+    H.run((h) => {
+      // (a millisecond of figures: for a console, for a spacecraft's row in the fleet, for what is judged on them — else nobody reads them)
+      const read = H.watched || SPACE_VESSELS.includes(fleet.active as never) || h.spaceMission || h.spaceChal || h.spaceCourse;
+      if (h.ejection || !read) return;
+      const info = h.flightInfo();
+      const status = rangerStatus(h.s, h, info, h.nowTime());
+      this.lastStatus = status;
+      h.phaseReportStep(status);
+      h.spaceCourseFrame(gone, status);
+      h.spaceChallengeFrame(gone, status);
+      h.spaceMissionFrame(gone, status);
+      this.tellCrew(h, info, status);
+    });
+  }
+  private figuresDt = 0;
+
+  private tellCrew(c: CameraController, info: Info, status: RangerStatus | null) {
     const net = this.net;
     const now = performance.now();
     if (!net?.room || !this.crewWaits(now)) return;
     this.crewSent = now;
     // (a crew come: the picture's dictionary and histories sent again — RD5)
     const crews = net.room.members.filter((m) => m.role === "instruments").map((m) => m.slot);
-    if (crews.some((s) => !this.crewsSeen.has(s))) picCatchUp(this.d.camera);
+    if (crews.some((s) => !this.crewsSeen.has(s))) picCatchUp(c);
     this.crewsSeen = new Set(crews);
     // (the surroundings — the traffic, the units, the ships — once a second: the heavier part)
     const around = now - this.crewAround >= 1000;
     if (around) this.crewAround = now;
     // (under the room's limit on an event: the heaviest parts lightened first — what was cut counted, RD1)
-    const fit = fitSnapshot(
-      crewSnapshot(
-        this.d.camera,
-        info,
-        status,
-        this.d.sceneTime(),
-        around,
-        this.lightDelay(),
-        [...this.crewAboard].filter(([, v]) => v).map(([k]) => k),
-      ),
-    );
+    const aboard = [...this.crewAboard].filter(([, v]) => v).map(([k]) => k);
+    const told = crewSnapshot(c, info, status, this.d.sceneTime(), around, this.lightDelay(), aboard);
+    if (this.held.c) told.held = true;
+    const fit = fitSnapshot(told);
     if (fit.cut.length) this.crewCut++;
     this.groundLink = fit.data.link ?? null;
     if (this.heldMsgs.length && !this.groundLink?.cut) for (const say of this.heldMsgs.splice(0)) say();
@@ -610,6 +637,7 @@ export class NetSession {
     for (const [slot, R] of c.remoteWings) if (now - R.at > 3) c.remoteWings.delete(slot);
     for (const [slot, F] of this.formOf) if (now - F.at > 6) this.formOf.delete(slot);
     this.ours((own) => this.tellFlight(own, now));
+    this.heldFigures(dt);
     // (the carriers at sea sent to the room every 5 s — their course a function of the room's clock: the same
     // carrier on every page, one joining later told too)
     if (c.carriers?.length && now - this.cvSent > 5) {
@@ -1210,12 +1238,17 @@ export class NetSession {
     const members = new Map(net.room.members.map((m) => [m.slot, m]));
     // (the F-35's radar — controller/radar.ts —: the room's others over the Earth, friends on its datalink — a
     // match's are its fight's targets instead)
+    // (ours held, a console reading its radar: the same, the one followed among them, ourselves not)
+    if (this.held.c && this.held.watched)
+      for (const k of ["rwg", "net"]) this.held.c.radarSources.set(k, (fix) => c.radarSources.get(k)?.(fix) ?? []);
     if (!c.radarSources.has("net"))
       c.radarSources.set("net", (fix) => {
         if (!this.net?.room || c.combat?.net) return [];
         const mem = new Map(this.net.room.members.map((m) => [m.slot, m]));
-        return this.ships
-          .filter((s) => !s.ghost && s.state.frame === 0 && s.state.body === 0)
+        const mine = this.net.room.slot;
+        const all = this.held.c && this.followed ? [...this.ships, this.followed] : this.ships;
+        return all
+          .filter((s) => !s.ghost && s.slot !== mine && s.state.frame === 0 && s.state.body === 0)
           .map((s) => {
             const v = s.state.v as Vec3;
             return {
@@ -1621,10 +1654,9 @@ export class NetSession {
       net.event({ kind: "sts", v: arm });
     }
     // (our spacecraft for the room's fleet — N1: once a second)
-    // (held: its body, its height and its status as last told — read from the page's figures, the followed one's —, its stores as they are)
     if (now - this.stelAt > 1) {
       this.stelAt = now;
-      const v = this.ourSpaceTel(c, held ? (this.spaceTel.get(net.room!.slot) ?? null) : null);
+      const v = this.ourSpaceTel(c);
       if (v) {
         net.event({ kind: "stel", v });
         this.spaceTel.set(net.room!.slot, v);
@@ -1633,7 +1665,7 @@ export class NetSession {
   }
 
   /** Our spacecraft as the room's fleet shows it (null: not flying one). */
-  private ourSpaceTel(c: CameraController, told: SpaceTel | null): SpaceTel | null {
+  private ourSpaceTel(c: CameraController): SpaceTel | null {
     const v = fleet.active;
     if (!this.d.settings.ship || !SPACE_VESSELS.includes(v as never)) return null;
     const st = this.lastStatus;
@@ -1650,7 +1682,6 @@ export class NetSession {
       o2h: sys && Number.isFinite(sys.o2Hours) ? Math.round(Math.min(sys.o2Hours, 1e6) * 10) / 10 : null,
       bat: sys && Number.isFinite(sys.battery) ? Math.round(clamp(sys.battery, 0, 1) * 100) / 100 : null,
       side: st?.side ?? "ours",
-      ...(told ? { body: told.body, alt: told.alt, st: told.st, side: told.side } : {}),
     };
   }
 
@@ -2103,17 +2134,50 @@ export class NetSession {
     return true;
   }
 
-  /** Follow another player (our craft his puppet), or stop. */
-  setFollow(slot: number | null, why: "spectate" | "killcam" | "passenger" = "spectate") {
-    if (slot === null) return this.unfollow();
+  /** Follow another player (our craft his puppet), or stop. Why not (said), or null. */
+  setFollow(slot: number | null, why: "spectate" | "killcam" | "passenger" = "spectate"): string | null {
+    if (slot === null) {
+      this.unfollow();
+      return null;
+    }
     // (in a fight ours needs its pilot: not left to its autopilot under fire; shot down, the kill cam is not refused)
     const no = why === "spectate" && !this.follow && this.d.settings.ship ? cannotHold(this.d.camera) : null;
-    if (no) return this.d.toast(no);
+    if (no) {
+      this.d.toast(no);
+      return no;
+    }
     // (ridden in, the one who shot us: our own craft parked, or lost — back first)
     if (why !== "spectate") this.giveBack();
     if (!this.follow) this.d.onFollow?.(why === "spectate");
     this.follow = { slot, why };
+    return null;
   }
+
+  /** Our craft held, as TARS and `__bh.net` read it: what it is, how it is held, where it goes [m over the sea, °, m/s], what its autopilot was
+   *  asked, the last danger said and how long ago [s], why it was lost. Null: in our hands. */
+  heldNow() {
+    return this.held.run((c) => {
+      const g = c.geoNow();
+      const [m, heli] = [c.jetModes, c.heliNow()?.ap?.alt ?? null];
+      const deg = (x: number) => Math.round((x * 180) / Math.PI + 360) % 360;
+      const F = c.a320Fmgc;
+      const asked = {
+        ...(m.alt !== null ? { altM: Math.round(m.alt) } : heli !== null ? { altM: Math.round(heli) } : {}),
+        ...(m.hdg !== null ? { headingDeg: deg(m.hdg) } : {}),
+        ...(fleet.active === "a320" && F?.ap ? { ap: true } : {}),
+        ...(c.pilot.auto !== "none" ? { autopilot: c.pilot.auto } : {}),
+      };
+      return {
+        ...{ craft: VESSELS[fleet.active].name, how: this.held.how, asked },
+        ...(g ? { altM: Math.round(g.alt), headingDeg: deg(g.track), speedMps: Math.round(g.gs) } : {}),
+        fuelKg: Math.round(fleet.fuel[fleet.active] ?? 0) || null,
+        danger: this.danger && { said: this.danger.line, agoS: Math.round(performance.now() / 1000 - this.danger.at) },
+        lost: this.held.why,
+      };
+    });
+  }
+  /** the last danger of our craft held, said */
+  private danger: { line: string; at: number } | null = null;
 
   /** Our craft flown on by itself while we look at another's (docs/PLAN-RESEAU-APPAREILS.md §5) */
   readonly held = new HeldCraft({
@@ -2122,7 +2186,10 @@ export class NetSession {
       this.net?.event({ kind: "crash", why });
       this.d.toast(tf("Your own craft: {0}", why));
     },
-    say: (line) => this.d.toast(line),
+    say: (line) => {
+      this.danger = { line, at: performance.now() / 1000 };
+      this.d.toast(line);
+    },
     key: () => this.backKey(),
   });
   private shotAt = -Infinity;
@@ -2141,7 +2208,7 @@ export class NetSession {
   private giveBack() {
     const why = this.held.why;
     if (!this.held.end()) return;
-    this.prev = null;
+    this.prev = this.danger = null;
     this.d.onBack?.(why);
   }
 
@@ -2292,9 +2359,10 @@ export class NetSession {
     if (!net?.room) return undefined;
     if (this.follow?.why === "passenger") return this.alight();
     if (this.follow?.why === "spectate") {
-      const held = !!this.held.c;
+      const how = this.held.c ? this.held.how : null;
       this.setFollow(null);
-      return held ? t("Your craft is yours again: its autopilot flies it until you touch the controls") : t("Back to your craft");
+      if (how === "auto") return t("Your craft is yours again: its autopilot flies it until you touch the controls");
+      return how === "ejected" ? t("Back to your pilot, where he has come down to") : t("Back to your craft");
     }
     const c = this.d.camera;
     // (docked to another's craft in space — N3: through the hatch, aboard it)
