@@ -85,6 +85,9 @@ test("from the pad to the climb: set down, its count, its engines, an abort — 
   expect(s.sts?.asc?.stage).toBe("boosters");
   expect(s.sts!.asc!.h).toBeGreaterThan(2000);
   expect(s.sts!.asc!.h).toBeWithin(c.ascentNow()!.height - 2, c.ascentNow()!.height + 2);
+  // (its high point: the tile's and the card's the same, over the ellipsoid — the card said 0 km, over the equator's radius, 29 Dec 2026)
+  expect(s.orbit!.ap).toBeGreaterThan(s.sts!.asc!.h / 1e3);
+  expect(s.sts!.asc!.apo! / 1e3).toBeWithin(s.orbit!.ap - 0.2, s.orbit!.ap + 0.2);
   expect(s.guide?.graph?.kind).toBe("climb");
   const fr = words(s, "fr", "launch");
   expect(fr).toContain("BOOSTERS");
