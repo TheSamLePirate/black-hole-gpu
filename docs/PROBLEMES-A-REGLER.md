@@ -36,6 +36,39 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   était aligné sur une piste et le défi perdu. Un défi, un combat, une figure, une leçon, une mission ou un match refuse désormais avant de
   toucher au vol en cours, et dit pourquoi. Traverser d'abord reste au joueur.
 
+## ~~L'écran de notre perte couvrait la vue de l'autre joueur suivi~~ (relevé le 29 décembre 2026, e2e `net-cockpit`, kerr-mini) — corrigé le jour même (`fix/carte-en-suivant`)
+
+- **Vu** : « CRAFT LOST, The tail struck the ground » par-dessus le poste du F-35 suivi, le test vert.
+- **Cause** : l'écran d'une perte survenue seul restait quand on entrait dans une salle puis suivait quelqu'un.
+- **Correctif** : `src/game/ownloss.ts` l'écarte pendant le suivi et le rend au retour, sur notre appareil tel qu'il s'est perdu (RHELI-8).
+- **Reste ouvert** : ce qui avait fait tomber l'hélicoptère ce jour-là n'est pas établi (vu une fois, non reproduit en deux passages) ;
+  `net-cockpit` note désormais chaque perte avec son lieu.
+
+## Suivre un autre joueur peut laisser une copie de son appareil dans notre partie (relevé le 29 décembre 2026, e2e `net-cockpit`, ce Mac)
+
+- **Vu** : la cabine d'un appareil suivi plus tôt à travers le poste du F-35 suivi au même endroit ([carte-en-suivant.jpg](progress/reseau-appareils/carte-en-suivant.jpg),
+  2ᵉ image) ; au retour, « Contact with the A320 ».
+- **Cause lue dans le code** : suivre un A320 fait de notre appareil un A320 ; en changer ensuite laisse cet A320 en place, comme si c'était le nôtre
+  (`src/controller/fleet.ts` `switchVessel`). Le nôtre de la même sorte, s'il était garé ailleurs, est pris à sa place.
+- **Corrigé seulement** quand notre appareil s'était perdu avant (`src/game/ownloss.ts`) ; le cas général va avec l'appareil tenu.
+
+## Le bilan d'une mission ou de l'instructeur reste sur la vue de l'autre joueur suivi (supposé : lu dans le code, le 29 décembre 2026)
+
+- Ces deux fenêtres (`mission-debrief`, `instructor-debrief`), ouvertes avant de suivre quelqu'un, ne se ferment que par le joueur. La roue qui propose de
+  reprendre un équipier après une éjection peut aussi s'ouvrir pendant le suivi (`src/main.ts` `onEjectLanded`). Le compte rendu de vol, lui,
+  s'efface ; la fin d'un match concerne toute la salle.
+
+## Dans le poste d'un autre joueur, les interrupteurs et les aiguilles ne sont pas les siens (relevé le 28 décembre 2026, e2e `net-cockpit`, ce Mac)
+
+- Les écrans disent « NON REÇU » ; les interrupteurs, les manettes et les aiguilles à l'ancienne (EC130 surtout) restent aux positions du nôtre ou
+  d'origine, sans le dire. La salle ne transmet pas ces positions.
+- **À faire** : les transmettre (plus de trafic), ou montrer clairement qu'elles ne sont pas reçues.
+
+## Un secours en hélicoptère se vole seul : pas de secours à deux équipages (manque relevé le 28 décembre 2026)
+
+- Les autres joueurs voient le secours, la victime et la fumée, mais un seul équipage le mène ; aucun rôle pour un second hélicoptère
+  ([PLAN-RESEAU-APPAREILS](PLAN-RESEAU-APPAREILS.md), « Coop et missions ensemble »).
+
 ## Notre appareil laissé en vol pour suivre un autre joueur : personne ne le pilote, et il est perdu de vue (relevé le 29 décembre 2026, ce Mac)
 
 - **Vu dans le jeu** (page à deux joueurs, essai non gardé) : notre F-35 vole à 1 500 m, à 200 m/s, cap à l'est, au large des calanques. On suit

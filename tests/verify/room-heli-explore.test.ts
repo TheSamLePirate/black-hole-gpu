@@ -406,15 +406,17 @@ describe("A4, A5 — two helicopters in a room, through the real server", () => 
       c.netShips = ((...a: Parameters<typeof ships>) => {
         const all = ships(...a);
         const her = all.find((x) => x.slot === w.slot);
-        return her ? [...all, { ...her, slot: third, dist: 0.5 }] : all;
+        return her ? [...all, { ...her, slot: third, dist: 0.5, state: { ...her.state, ahead: 0 } }] : all;
       }) as never;
       third = w.slot + 1;
       const track = w.pilot.remotes.track.bind(w.pilot.remotes);
-      w.pilot.remotes.track = ((slot: number, walker?: boolean) => track(slot === third ? w.slot : slot, walker)) as never;
+      // (his samples steady, whatever this machine's load)
+      const samples = [0, 0.1, 0.2].map((t) => ({ t, p: [0, 0, 0], v: [0, 0, 0] }));
+      w.pilot.remotes.track = ((slot: number, walker?: boolean) => (slot === third ? { samples } : track(slot, walker))) as never;
       // (our place read still: this world's clock jumps under it, and a jump is a placing)
       const own = { ...c.netOwn()!, h: 1000 };
       c.netOwn = () => own;
-      await heard(w, () => (track(w.slot)?.samples.length ?? 0) > 3);
+
       w.ns.setFollow(w.slot);
       await through();
       expect(hit).toEqual([]);
