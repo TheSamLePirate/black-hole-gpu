@@ -106,7 +106,6 @@ const WAITING = new Set([
   // no « // Duration: » line
   "eclipses.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "ellipsoid.e2e.test.ts", // no header saying what it proves and what it does; no « // Duration: » line; no « // Done when: » line
-  "entry.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "f35-aerobatics.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "f35-body.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "f35-challenges.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
@@ -162,7 +161,6 @@ const WAITING = new Set([
   "ign-canopy.e2e.test.ts", // runs through cases without app.scenario(label)
   "instructor.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "instruments-age.e2e.test.ts", // no « // Duration: » line
-  "intro.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "iss-moonset.e2e.test.ts", // runs through cases without app.scenario(label)
   "iss-sunset.e2e.test.ts", // runs through cases without app.scenario(label)
   "j2-cover.e2e.test.ts", // runs through cases without app.scenario(label)
@@ -317,10 +315,8 @@ const WAITING = new Set([
   // no « // Duration: » line; runs through cases without app.scenario(label)
   "time.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "title-departure.e2e.test.ts", // runs through cases without app.scenario(label)
-  "title-foot.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "title-more.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "title-plane.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "title.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "touch.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "traffic-formation.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "traffic-relay.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line

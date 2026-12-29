@@ -51,6 +51,7 @@ describe.skipIf(!E2E)("the game controller in the menus", () => {
 
   test("A launches (by ship, low orbit); in it, Start pauses and B resumes", async () => {
     await press(15); // ▶ by plane
+    await press(15); // ▶ by drone
     await press(15); // ▶ by ship
     expect(await focused()).toBe("title-mode-ship");
     await press(0); // A: the mode's screen

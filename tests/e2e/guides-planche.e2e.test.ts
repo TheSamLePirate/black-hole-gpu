@@ -72,7 +72,8 @@ describe.skipIf(!E2E)("the guides' sheet", () => {
       W.push({ name: "ESSAI1", lat: g.lat + 0.12, lon: g.lon + 0.12 }, { name: "ESSAI2", lat: g.lat + 0.2, lon: g.lon + 0.35 }); c.routeChanged(); return 1; })()`);
     found.route = await app.js(`JSON.stringify(__bh.camera.nav.route.wps?.map((w) => w.name))`);
     await app.js(`(__bh.camera.navToggle(), 1)`).catch(() => {});
-    await Bun.sleep(5000);
+    await app.waitFor(`/NAV/.test(String(__bh.camera.a320Fmgc.lat))`, 15_000).catch(() => {});
+    await Bun.sleep(2000);
     await look(6, -15.6, 13);
     found.nav = await app.js(`__bh.camera.a320Fmgc.lat`);
     await shot("2-nd-nav");
@@ -97,7 +98,13 @@ describe.skipIf(!E2E)("the guides' sheet", () => {
     await app.js(`(__bh.settings.dronePreset = "photo-720", __bh.game.parkAt("earth", 45.9794, 6.8908, 100), 1)`);
     await app.settled(90_000);
     await app.waitFor(`(__bh.drone.fly() ?? "") === "" && __bh.fleet.active === "drone"`, 60_000);
-    await Bun.sleep(8000);
+    // (its ground read three times alike: the fine relief there, and the drone set down again on it)
+    for (let k = 0, h = 0, same = 0; k < 20 && same < 3; k++) {
+      const now = await app.js<number>("__bh.drone.state()?.h ?? 0");
+      same = Math.abs(now - h) < 0.02 ? same + 1 : 0;
+      h = now;
+      await Bun.sleep(1000);
+    }
     await app.settled(60_000);
     found.drone = await app.js(`__bh.drone.state()`);
     found.arme = await app.js(

@@ -7,7 +7,7 @@
 
 import type { HeliTaskId } from "../../heli/tasks";
 import markUrl from "../../../assets/title/kerr-mark.webp";
-import { lang, onLangChange, setLang, tr, type Text, dayU } from "../../i18n";
+import { dayU, lang, onLangChange, setLang, t, tr, type Text } from "../../i18n";
 import { autosave, type GameSave, slots } from "../../game/save";
 import { button, el, h } from "../kit";
 import type { MenuAction } from "../menu/actions";
@@ -16,7 +16,7 @@ import { type MenuScreen, MenuRouter } from "../menu/router";
 import { SCENE_THUMBS } from "../scene-thumbs";
 import { AIRPORTS, type Activity, localHour, MODES, type ModeId, MORE, type Mode, type TitleGame, type VesselChoice } from "./activities";
 import { geocode, parseCoords } from "../../game/geocode";
-import { aircraftArt, FIELD_ART, hourArt, MODE_ART, TURNTABLES, turntable, WORLD_MAPS, weatherArt } from "./art";
+import { aircraftArt, FIELD_ART, hourArt, MODE_ART, sceneArt, type Turntable, turntable, weatherArt } from "./art";
 import {
   type FootChoice,
   type FootPlace,
@@ -25,7 +25,6 @@ import {
   keepFoot,
   kindName,
   lastFoot,
-  mapPoint,
   placeCoords,
   placesOf,
   WORLDS,
@@ -55,6 +54,9 @@ import {
   startsOf,
   WEATHERS,
 } from "./plane";
+import { type Globe, globe } from "./globe";
+import { AIRPORT_ART, planeArt } from "./key-art";
+import { stage, type StagePicture } from "./stage";
 import type { EntryShow } from "../entry";
 import type { TipSet } from "../pausemenu";
 import { CREDITS, whoOf } from "./credits";
@@ -218,6 +220,30 @@ export function agoText(ms: number, l = lang): string {
   return (fr ? T.ago.fr : T.ago.en).replace("{0}", v);
 }
 
+/** a saved game's line in the page's language: its state's words, its date (the save keeps them as the game wrote them) */
+export function saveLine(summary: string, l = lang): string {
+  return summary
+    .split(" · ")
+    .map((p) => {
+      const d = /^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)$/.exec(p);
+      if (d) {
+        const day = new Date(Date.UTC(+d[1]!, +d[2]! - 1, +d[3]!));
+        const o = { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" } as const;
+        return `${day.toLocaleDateString(l === "fr" ? "fr-FR" : "en-GB", o)}, ${d[4]}`;
+      }
+      const state = /^([A-Z][A-Z ]*[A-Z])( .*)?$/.exec(p);
+      return state ? `${t(state[1]!)}${state[2] ?? ""}` : p;
+    })
+    .join(" · ");
+}
+
+/** Continue's two lines: where the craft is; the game's own date, and when it was saved */
+function saveParts(summary: string, when: string): { line: string; when: string } {
+  const parts = saveLine(summary).split(" · ");
+  const date = parts.length > 1 ? parts.pop()! : null;
+  return { line: parts.join(" · "), when: date ? `${date} · ${when}` : when };
+}
+
 export interface TitleDeps {
   /** the build's version (the foot) */
   version(): string;
@@ -234,6 +260,12 @@ export interface TitleDeps {
    *  flight's airfield (and its start), On foot's place on the Earth —: the Earth's maps and its relief asked meanwhile; null
    *  when none any more (another mode, another tab, the title closed without that launch) */
   depart?(at: TitleDeparture | null): void;
+  /** the title closed (the black hole behind it stopped: src/intro/intro.ts) — `aside`: for a moment, open again soon */
+  closed?(aside: boolean): void;
+  /** the title open (its element) */
+  opened?(root: HTMLElement): void;
+  /** a screen whose own picture fills the page (the black hole behind it not drawn meanwhile), or not */
+  covered?(on: boolean): void;
   /** a short message (the GPU help's "address copied") */
   toast?(text: string): void;
 }
@@ -266,6 +298,10 @@ export class TitleScreen {
   get isOpen() {
     return !!this.root;
   }
+  /** its element (null: closed) — the intro's black hole goes behind it */
+  get host() {
+    return this.root;
+  }
   /** what was chosen while the game loaded, not yet run */
   get pending() {
     return this.queued?.a ?? null;
@@ -278,10 +314,14 @@ export class TitleScreen {
     document.body.classList.add("title-open");
     this.root = h("div", { class: "tt-root", role: "dialog", "aria-modal": "true", "aria-label": "KERR", "data-testid": "title" });
     document.body.append(this.root);
+    this.d.opened?.(this.root);
     // (a mode's screen opened alone — the pause's Change mode ›: its back closes the title, then goes back there)
     this.router = new MenuRouter(this.root, {
       // (CM3: the departure follows the screen shown)
-      onShow: () => this.departNow(),
+      onShow: () => {
+        this.departNow();
+        this.d.covered?.(!!this.root?.querySelector(".tt-page.tt-full"));
+      },
       onEmpty: () => {
         const back = this.onBack;
         this.onBack = null;
@@ -308,7 +348,8 @@ export class TitleScreen {
     });
   }
 
-  close() {
+  /** `aside`: for the settings, back here after */
+  close(aside = false) {
     if (!this.root) return;
     // (CM3: the departure dropped — unless the launch that closes the title starts there)
     if (!this.keepDeparture) this.setDeparture(null);
@@ -325,6 +366,11 @@ export class TitleScreen {
     r?.close();
     this.root.remove();
     this.root = null;
+    this.globe?.dispose();
+    this.globe = null;
+    this.turn?.release();
+    this.turn = null;
+    this.d.closed?.(aside);
     document.body.classList.remove("title-open");
     if (this.game) this.d.hold(false);
   }
@@ -430,8 +476,11 @@ export class TitleScreen {
     // (the menu slides out while the black comes in: E10)
     this.root?.classList.add("leaving");
     const mode = this.lastMode?.id ?? "ship";
-    const art = (a.art && SCENE_THUMBS[a.art]) || MODE_ART[mode].wide;
-    void this.d.entry({ title: tr(a.title), art, tips: TIPS_OF[mode] }, go).catch((e) => g.toast((e as Error).message));
+    const art = (a.art && sceneArt(a.art)) || { url: MODE_ART[mode].wide };
+    const kicker = tr(MODES.find((m) => m.id === mode)!.title);
+    void this.d
+      .entry({ title: tr(a.title), kicker, art: art.url, artSmall: art.small, tips: TIPS_OF[mode] }, go)
+      .catch((e) => g.toast((e as Error).message));
   }
 
   // ------------------------------------------------------------------ screens
@@ -449,13 +498,12 @@ export class TitleScreen {
   private continueInfo(): { line: string; when: string; art?: string } | null {
     if (this.started) {
       const c = this.d.current();
-      return c ? { line: c, when: tr(T.lead), art: SCENE_THUMBS[FALLBACK_ART] } : null;
+      return c ? { ...saveParts(c, tr(T.lead)), art: SCENE_THUMBS[FALLBACK_ART] } : null;
     }
     const s: GameSave | null = autosave.get();
     if (!s) return null;
     return {
-      line: s.summary,
-      when: agoText(Date.now() - s.savedAt),
+      ...saveParts(s.summary, agoText(Date.now() - s.savedAt)),
       art: (s.scene && SCENE_THUMBS[s.scene]) || SCENE_THUMBS[FALLBACK_ART],
     };
   }
@@ -532,7 +580,8 @@ export class TitleScreen {
         // (the game there: its settings over the title, their back the title — no game started by it)
         const g = this.game;
         if (!g) return this.choose({ id: "settings", title: T.settings, hint: T.settings, opens: true, run: (x) => x.settings() });
-        this.close();
+        // (the black hole put aside meanwhile: there again when they close)
+        this.close(true);
         g.settings();
       }),
     );
@@ -606,24 +655,34 @@ export class TitleScreen {
     );
   }
 
-  /** the craft's turntable on the page shown (by ship), when there is one */
-  private turn: (HTMLElement & { set(url: string): void }) | null = null;
+  /** a page's caption: the thing focused — its name, where or what kind, a line or two, its mark — over the picture's foot */
+  private caption(...over: (HTMLElement | null)[]) {
+    const title = el("h3", "tt-preview-title", "");
+    const kind = el("p", "tt-preview-kind", "");
+    const text = el("p", "tt-preview-text", "");
+    const mark = el("p", "tt-preview-mark", "");
+    const box = h("aside", { class: "tt-preview", "aria-live": "polite" }, ...over, title, kind, text, mark);
+    const say = (o: { title: string; text?: string; kind?: string; mark?: string; locked?: boolean }) => {
+      title.textContent = o.title;
+      kind.textContent = o.kind ?? "";
+      text.textContent = o.text ?? "";
+      mark.textContent = o.mark ?? "";
+      mark.classList.toggle("locked", !!o.locked);
+    };
+    return { el: box, say };
+  }
 
-  /** A list of entries and, beside it, the one focused shown large. */
-  private listPage(id: string, title: string, art: string | undefined, items: Activity[], extra?: HTMLElement): HTMLElement {
-    const page = h("div", { class: "tt-page tt-list", "data-mode": id });
-    const preview = h("aside", { class: "tt-preview" });
-    const pImg = h("img", { class: "tt-preview-art", src: art ?? "", alt: "" }) as HTMLImageElement;
-    pImg.style.viewTransitionName = "tt-art";
-    const pTitle = el("h3", "tt-preview-title", title);
-    const pText = el("p", "tt-preview-text", "");
-    const frame = h("div", { class: "tt-preview-frame" }, pImg);
-    preview.append(frame, pTitle, pText);
+  /** the craft's turntable on the page shown (by ship), when there is one */
+  private turn: Turntable | null = null;
+
+  /** A list of entries over the picture of the one focused. */
+  private listPage(id: string, title: string, art: StagePicture, items: Activity[], extra?: HTMLElement): HTMLElement {
+    const page = h("div", { class: "tt-page tt-list tt-full", "data-mode": id });
+    const st = stage(artOf(items[0]) ?? art);
+    const cap = this.caption();
     const show = (a: Activity | null) => {
-      const src = (a?.art && SCENE_THUMBS[a.art]) || art;
-      if (src && pImg.getAttribute("src") !== src) pImg.src = src;
-      pTitle.textContent = a ? tr(a.title) : title;
-      pText.textContent = a ? tr(a.hint) : "";
+      st.show(artOf(a) ?? art);
+      cap.say({ title: a ? tr(a.title) : title, text: a ? tr(a.hint) : "" });
     };
     const list = h("nav", { class: "tt-acts", "aria-label": title });
     items.forEach((a, i) => {
@@ -646,8 +705,9 @@ export class TitleScreen {
     });
     show(items[0] ?? null);
     page.append(
+      st.el,
       this.crumb(title),
-      h("div", { class: "tt-list-body" }, h("div", { class: "tt-list-side" }, extra ?? null, list), preview),
+      h("div", { class: "tt-list-body" }, h("div", { class: "tt-list-side" }, extra ?? null, list), cap.el),
       this.foot([["confirm", T.launch]]),
     );
     return page;
@@ -681,8 +741,8 @@ export class TitleScreen {
           class: "tt-search",
           type: "search",
           placeholder: tr({
-            fr: "Un aéroport : code ou nom (KLAX, Heathrow, Nice…)",
-            en: "An airport: code or name (KLAX, Heathrow, Nice…)",
+            fr: "Un code, un nom : KLAX, Heathrow, Nice…",
+            en: "A code, a name: KLAX, Heathrow, Nice…",
           }),
           "aria-label": tr({ fr: "Chercher un aéroport", en: "Search an airport" }),
           "data-testid": "title-airport-search",
@@ -714,7 +774,7 @@ export class TitleScreen {
         return this.listPage(
           "airport",
           tr(mode.title),
-          MODE_ART.airport.wide,
+          { url: MODE_ART.airport.wide },
           items,
           h("div", { class: "tt-airport-search" }, input, found),
         );
@@ -725,12 +785,19 @@ export class TitleScreen {
   // ------------------------------------------------------------------ on foot (E6)
 
   private foot0: FootChoice = lastFoot();
+  /** the world on its page, made the first time it is asked (null: no WebGL2), dropped with the title */
+  private globe: Globe | null = null;
 
   /** On foot: the world (a tab: LB / RB, Q / E), the place on it, the hour of its day, the weather (the Earth's). */
   private footScreen(): MenuScreen {
     return {
       id: "mode:foot",
       build: () => this.buildFoot(),
+      // (its world let go with the page: its maps are tens of MB of the GPU's)
+      leave: () => {
+        this.globe?.dispose();
+        this.globe = null;
+      },
       action: (a) => {
         if (a !== "tabPrev" && a !== "tabNext") return false;
         const i = WORLDS.findIndex((w) => w.id === this.foot0.world);
@@ -745,7 +812,7 @@ export class TitleScreen {
   private buildFoot(): HTMLElement {
     const c = this.foot0;
     const mode = MODES.find((x) => x.id === "foot")!;
-    const page = h("div", { class: "tt-page tt-list tt-plane tt-walk", "data-mode": "foot", "data-world": c.world });
+    const page = h("div", { class: "tt-page tt-list tt-full tt-plane tt-walk", "data-mode": "foot", "data-world": c.world });
     const tabs = h(
       "div",
       { class: "tt-tabs", role: "tablist", "aria-label": tr(F.world), "data-nav-skip": "" },
@@ -762,24 +829,25 @@ export class TitleScreen {
         return b;
       }),
     );
-    // the preview: the world's planisphere, the place marked on it; its name, why go there, where it is, the line
-    const map = h("img", { class: "tt-preview-art tt-map-art", src: WORLD_MAPS[c.world], alt: "" });
-    const pin = h("span", { class: "tt-map-pin", "aria-hidden": "true" });
-    const frame = h("div", { class: "tt-preview-frame tt-map", "data-testid": "title-foot-map" }, map, pin);
-    const pTitle = el("h3", "tt-preview-title", "");
-    const pKind = el("p", "tt-preview-kind", "");
-    const pText = el("p", "tt-preview-text", "");
-    const pMark = el("p", "tt-preview-mark", "");
-    const preview = h("aside", { class: "tt-preview" }, frame, pTitle, pKind, pText, pMark);
+    // behind it, the world itself, turned to the place, lit at its hour (globe.ts; no WebGL2: its planisphere) — a point of it
+    // clicked is a place too —; the place's name, where it is, why go there, the line
+    const g = (this.globe ??= globe());
+    const st = h(
+      "div",
+      { class: "tt-stage tt-preview-frame tt-world", "aria-hidden": "true" },
+      g.el,
+      h("div", { class: "tt-stage-shade" }),
+    );
+    const cap = this.caption();
     const show = () => {
       const p = c.place[c.world];
-      const m = mapPoint(p);
-      pin.style.left = `${(m.x * 100).toFixed(2)}%`;
-      pin.style.top = `${(m.y * 100).toFixed(2)}%`;
-      pTitle.textContent = tr(p.name);
-      pKind.textContent = [kindName(p), placeCoords(p)].filter(Boolean).join(" · ");
-      pText.textContent = p.about ? tr(p.about) : "";
-      pMark.textContent = footLine(c);
+      g.set({ world: c.world, place: p, hour: c.hour === "now" ? null : HOUR_OF[c.hour] });
+      cap.say({
+        title: tr(p.name),
+        kind: [kindName(p), placeCoords(p)].filter(Boolean).join(" · "),
+        text: p.about ? tr(p.about) : "",
+        mark: footLine(c),
+      });
     };
     const changed = () => {
       keepFoot(c);
@@ -789,18 +857,26 @@ export class TitleScreen {
     const pick = <T>(xs: { id: T; label: Text }[], id: T) => tr(xs.find((x) => x.id === id)?.label ?? xs[0]!.label);
     const places = () => placesOf(c.world).map((x) => x.place);
     const side = h("div", { class: "tt-list-side" });
+    const placeRow = this.selector(
+      tr(F.place),
+      "title-foot-place",
+      () => tr(c.place[c.world].name),
+      (d) => {
+        const xs = places();
+        c.place[c.world] = cycle(xs, xs.find((x) => x.id === c.place[c.world].id) ?? xs[0]!, d);
+      },
+      changed,
+      () => this.router?.push(this.placePicker()),
+    );
+    g.onPick = (at) => {
+      const lat = Math.round(at.lat * 1e4) / 1e4;
+      const lon = Math.round(at.lon * 1e4) / 1e4;
+      c.place[c.world] = { id: `pt:${lat.toFixed(4)},${lon.toFixed(4)}`, name: F.point, lat, lon, kind: "point" };
+      placeRow.dispatchEvent(new Event("reread"));
+      changed();
+    };
     side.append(
-      this.selector(
-        tr(F.place),
-        "title-foot-place",
-        () => tr(c.place[c.world].name),
-        (d) => {
-          const xs = places();
-          c.place[c.world] = cycle(xs, xs.find((x) => x.id === c.place[c.world].id) ?? xs[0]!, d);
-        },
-        changed,
-        () => this.router?.push(this.placePicker()),
-      ),
+      placeRow,
       this.selector(
         tr(F.hour),
         "title-foot-hour",
@@ -839,9 +915,10 @@ export class TitleScreen {
     atlas.addEventListener("click", () => this.choose(mode.activities.find((a) => a.id === "foot-atlas")!));
     side.append(go, atlas);
     page.append(
+      st,
       this.crumb(tr(mode.title)),
       tabs,
-      h("div", { class: "tt-list-body" }, side, preview),
+      h("div", { class: "tt-list-body" }, side, cap.el),
       this.foot([
         ["confirm", T.launch],
         ["tabNext", F.world],
@@ -992,9 +1069,7 @@ export class TitleScreen {
 
   private buildFree(): HTMLElement {
     const mode = MODES.find((x) => x.id === "free")!;
-    const page = h("div", { class: "tt-page tt-free", "data-mode": "free", "data-tab": this.freeTab });
-    const bg = h("img", { class: "tt-free-bg", src: MODE_ART.free.wide, alt: "" }) as HTMLImageElement;
-    bg.style.viewTransitionName = "tt-art";
+    const page = h("div", { class: "tt-page tt-full tt-free", "data-mode": "free", "data-tab": this.freeTab });
     const tabs = h(
       "div",
       { class: "tt-tabs", role: "tablist", "data-nav-skip": "" },
@@ -1015,8 +1090,9 @@ export class TitleScreen {
     const caption = h("div", { class: "tt-free-caption", "aria-live": "polite" }, cTitle, cText);
     const grid = h("nav", { class: "tt-free-grid", "aria-label": tr(FREE_TABS.find((x) => x.id === this.freeTab)!.label) });
     const scenes = freeScenes(this.freeTab);
+    const st = stage((scenes[0] && sceneArt(scenes[0].name)) ?? { url: MODE_ART.free.wide });
     const show = (x: (typeof scenes)[number]) => {
-      if (x.art && bg.getAttribute("src") !== x.art) bg.src = x.art;
+      st.show(sceneArt(x.name) ?? { url: MODE_ART.free.wide });
       cTitle.textContent = x.title;
       cText.textContent = x.text;
     };
@@ -1048,8 +1124,7 @@ export class TitleScreen {
     });
     if (scenes[0]) show(scenes[0]);
     page.append(
-      bg,
-      h("div", { class: "tt-free-veil" }),
+      st.el,
       this.crumb(tr(mode.title)),
       tabs,
       caption,
@@ -1083,7 +1158,7 @@ export class TitleScreen {
   private buildDrone(): HTMLElement {
     const mode = MODES.find((x) => x.id === "drone")!;
     const d = DRONES.find((x) => x.id === this.drone)!;
-    const page = h("div", { class: "tt-page tt-list tt-plane tt-ship tt-drone", "data-mode": "drone", "data-drone": d.id });
+    const page = h("div", { class: "tt-page tt-list tt-full tt-plane tt-ship tt-drone", "data-mode": "drone", "data-drone": d.id });
     const tabs = h(
       "div",
       { class: "tt-tabs", role: "tablist", "aria-label": tr(DR.drone), "data-nav-skip": "" },
@@ -1109,20 +1184,9 @@ export class TitleScreen {
         ...droneSheetLines(d).map(([k, v]) => h("div", { class: "tt-sheet-fig" }, el("dt", "", k), el("dd", "", v))),
       ),
     );
-    const wide = MODE_ART.drone.wide;
-    const pImg = h("img", { class: "tt-preview-art", src: wide, alt: "" }) as HTMLImageElement;
-    pImg.style.viewTransitionName = "tt-art";
-    const frame = h("div", { class: "tt-preview-frame" }, pImg, el("span", "tt-craft-name", tr(d.name)));
-    const pTitle = el("h3", "tt-preview-title", "");
-    const pText = el("p", "tt-preview-text", "");
-    const pMark = el("p", "tt-preview-mark", "");
-    const preview = h("aside", { class: "tt-preview" }, frame, pTitle, pText, pMark);
-    const show = (title: string, text: string, mark = "", locked = false) => {
-      pTitle.textContent = title;
-      pText.textContent = text;
-      pMark.textContent = mark;
-      pMark.classList.toggle("locked", locked);
-    };
+    const st = stage({ url: MODE_ART.drone.wide });
+    const cap = this.caption(el("span", "tt-craft-name", tr(d.name)), sheet);
+    const show = (title: string, text: string, mark = "", locked = false) => cap.say({ title, text, mark, locked });
     const list = h("nav", { class: "tt-acts", "aria-label": tr(mode.title) });
     const entry = (
       testid: string,
@@ -1190,11 +1254,11 @@ export class TitleScreen {
       () => show(tr(DR.controls), tr(DR.controlsHint)),
       () => this.choose({ id: "drone-controls", title: DR.controls, hint: DR.controlsHint, opens: true, run: (g) => g.controls() }),
     );
-    const side = h("div", { class: "tt-list-side" }, sheet, list);
     page.append(
+      st.el,
       this.crumb(tr(mode.title)),
       tabs,
-      h("div", { class: "tt-list-body" }, side, preview),
+      h("div", { class: "tt-list-body" }, h("div", { class: "tt-list-side" }, list), cap.el),
       this.foot([
         ["confirm", T.launch],
         ["tabNext", DR.drone],
@@ -1215,6 +1279,8 @@ export class TitleScreen {
       build: () => this.buildShip(),
       // (the list left: its kernels not started dropped — B3)
       leave: () => {
+        this.turn?.release();
+        this.turn = null;
         this.shipAheadSent = "";
         this.game?.aheadStop?.();
       },
@@ -1231,7 +1297,7 @@ export class TitleScreen {
   private buildShip(): HTMLElement {
     const mode = MODES.find((x) => x.id === "ship")!;
     const craft = CRAFT.find((c) => c.id === this.vessel)!;
-    const page = h("div", { class: "tt-page tt-list tt-plane tt-ship", "data-mode": "ship", "data-vessel": craft.id });
+    const page = h("div", { class: "tt-page tt-list tt-full tt-plane tt-ship", "data-mode": "ship", "data-vessel": craft.id });
     const tabs = h(
       "div",
       { class: "tt-tabs", role: "tablist", "aria-label": tr(S.craft), "data-nav-skip": "" },
@@ -1259,23 +1325,15 @@ export class TitleScreen {
       ),
     );
     // the preview: the turntable (a destination: flown in this craft) or the scene's picture (a mission)
-    const wide = MODE_ART.ship.wide;
-    const pImg = h("img", { class: "tt-preview-art", src: wide, alt: "" }) as HTMLImageElement;
-    pImg.style.viewTransitionName = "tt-art";
-    this.turn = turntable(TURNTABLES[this.vessel]);
-    const frame = h("div", { class: "tt-preview-frame" }, pImg, this.turn, el("span", "tt-craft-name", craft.name));
-    const pTitle = el("h3", "tt-preview-title", "");
-    const pText = el("p", "tt-preview-text", "");
-    const pMark = el("p", "tt-preview-mark", "");
-    const preview = h("aside", { class: "tt-preview" }, frame, pTitle, pText, pMark);
+    this.turn?.release();
+    this.turn = turntable(this.vessel);
+    const st = stage({ url: MODE_ART.ship.wide }, this.turn);
+    const cap = this.caption(el("span", "tt-craft-name", craft.name), sheet);
     const show = (title: string, text: string, o: { art?: string; turning: boolean; mark?: string; locked?: boolean }) => {
-      const src = (o.art && SCENE_THUMBS[o.art]) || wide;
-      if (pImg.getAttribute("src") !== src) pImg.src = src;
-      frame.classList.toggle("turning", o.turning);
-      pTitle.textContent = title;
-      pText.textContent = text;
-      pMark.textContent = o.mark ?? "";
-      pMark.classList.toggle("locked", !!o.locked);
+      if (!o.turning) st.show((o.art && sceneArt(o.art)) || { url: MODE_ART.ship.wide });
+      st.el.classList.toggle("turning", o.turning);
+      this.turn?.play(o.turning);
+      cap.say({ title, text, mark: o.mark, locked: o.locked });
     };
     const list = h("nav", { class: "tt-acts", "aria-label": tr(mode.title) });
     const entry = (
@@ -1362,11 +1420,11 @@ export class TitleScreen {
       const focus = () => show(tr(a.title), tr(a.hint), { turning: !!a.craft });
       entry(`title-act-${a.id}`, a.id, tr(a.title), tr(a.hint), null, focus, () => this.choose(a));
     }
-    const side = h("div", { class: "tt-list-side" }, sheet, list);
     page.append(
+      st.el,
       this.crumb(tr(mode.title)),
       tabs,
-      h("div", { class: "tt-list-body" }, side, preview),
+      h("div", { class: "tt-list-body" }, h("div", { class: "tt-list-side" }, list), cap.el),
       this.foot([
         ["confirm", T.launch],
         ["tabNext", S.craft],
@@ -1403,7 +1461,7 @@ export class TitleScreen {
   }
 
   private buildPlane(): HTMLElement {
-    const page = h("div", { class: "tt-page tt-list tt-plane", "data-mode": "plane", "data-tab": this.planeTab });
+    const page = h("div", { class: "tt-page tt-list tt-full tt-plane", "data-mode": "plane", "data-tab": this.planeTab });
     const tabs = h(
       "div",
       { class: "tt-tabs", role: "tablist", "data-nav-skip": "" },
@@ -1419,34 +1477,21 @@ export class TitleScreen {
         return b;
       }),
     );
-    // the preview: the picture, the title, the text, a mark
-    const pImg = h("img", {
-      class: "tt-preview-art",
-      src: this.planeTab === "free" ? aircraftArt(this.flightChoice.aircraft) : MODE_ART.plane.wide,
-      alt: "",
-    }) as HTMLImageElement;
-    pImg.style.viewTransitionName = "tt-art";
-    this.previewArt = (url) => {
-      if (pImg.getAttribute("src") !== url) pImg.src = url;
-    };
-    const pTitle = el("h3", "tt-preview-title", "");
-    const pText = el("p", "tt-preview-text", "");
-    const pMark = el("p", "tt-preview-mark", "");
-    const preview = h("aside", { class: "tt-preview" }, h("div", { class: "tt-preview-frame" }, pImg), pTitle, pText, pMark);
-    const show = (title: string, text: string, mark = "") => {
-      pTitle.textContent = title;
-      pText.textContent = text;
-      pMark.textContent = mark;
-    };
+    // the picture behind, and the thing focused said over its foot
+    const st = stage({ url: this.planeTab === "free" ? aircraftArt(this.flightChoice.aircraft) : MODE_ART.plane.wide });
+    this.previewArt = (url) => st.show({ url, meanwhile: MODE_ART.plane.wide });
+    const cap = this.caption();
+    const show = (title: string, text: string, mark = "") => cap.say({ title, text, mark });
     const side = h("div", { class: "tt-list-side" });
     if (this.planeTab === "free") this.planeFree(side, show);
     else this.planeList(side, show);
     // (CM3: the tab changed — its page built again —, the departure with it; after the build: the router's screen then shown)
     queueMicrotask(() => this.departNow());
     page.append(
+      st.el,
       this.crumb(tr(MODES.find((x) => x.id === "plane")!.title)),
       tabs,
-      h("div", { class: "tt-list-body" }, side, preview),
+      h("div", { class: "tt-list-body" }, side, cap.el),
       this.foot([
         ["confirm", { fr: "Lancer", en: "Launch" }],
         ["tabNext", P.tab],
@@ -1486,6 +1531,8 @@ export class TitleScreen {
       changed();
       showArt();
     };
+    // (its value changed elsewhere: a point chosen on the globe)
+    b.addEventListener("reread", render);
     b.addEventListener("focus", showArt);
     b.addEventListener("pointerenter", showArt);
     b.addEventListener("keydown", (e) => {
@@ -1619,7 +1666,10 @@ export class TitleScreen {
         h("span", { class: "tt-act-row" }, el("span", "", it.title), it.mark ? el("em", "tt-act-mark", it.mark) : null),
         el("small", "", it.text),
       );
-      const focus = () => show(it.title, it.text, it.mark ?? "");
+      const focus = () => {
+        this.previewArt?.(planeArt(it.id) ?? MODE_ART.plane.wide);
+        show(it.title, it.text, it.mark ?? "");
+      };
       b.addEventListener("focus", focus);
       b.addEventListener("pointerenter", focus);
       b.addEventListener("click", () => {
@@ -1647,7 +1697,10 @@ export class TitleScreen {
       list.append(b);
     });
     side.append(list);
-    if (items[0]) show(items[0].title, items[0].text, items[0].mark ?? "");
+    if (items[0]) {
+      this.previewArt?.(planeArt(items[0].id) ?? MODE_ART.plane.wide);
+      show(items[0].title, items[0].text, items[0].mark ?? "");
+    }
   }
 
   /** The airfields, found by a few letters (ICAO or name), chosen by Enter or a click. */
@@ -1735,15 +1788,15 @@ export class TitleScreen {
   }
 
   private buildMore(): HTMLElement {
-    const page = h("div", { class: "tt-page tt-list tt-plane tt-more", "data-mode": "more" });
+    const page = h("div", { class: "tt-page tt-list tt-full tt-plane tt-more", "data-mode": "more" });
     const a = (id: string) => MORE.find((x) => x.id === id)!;
     const docs = (file: string) => () => window.open(new URL(`docs/${file}`, location.href).href, "_blank", "noopener");
-    type Row = { id: string; title: Text; hint: Text; art: string; go: () => void };
+    type Row = { id: string; title: Text; hint: Text; art: StagePicture; go: () => void };
     const run =
       (x: Activity): (() => void) =>
       () =>
         this.choose(x);
-    const thumb = (scene: string) => SCENE_THUMBS[scene] ?? MODE_ART.free.wide;
+    const thumb = (scene: string): StagePicture => sceneArt(scene) ?? { url: MODE_ART.free.wide };
     const groups: [Text, Row[]][] = [
       [
         M.play,
@@ -1762,18 +1815,20 @@ export class TitleScreen {
         M.make,
         [
           { ...a("more-photo"), art: thumb("Earth: Mont Blanc from the Lac Blanc"), go: run(a("more-photo")) },
-          { ...a("more-editor"), art: MODE_ART.plane.wide, go: run(a("more-editor")) },
+          { ...a("more-editor"), art: { url: MODE_ART.plane.wide }, go: run(a("more-editor")) },
         ],
       ],
       [
         M.together,
-        !this.game || this.game.networkShown() ? [{ ...a("more-network"), art: MODE_ART.ship.wide, go: run(a("more-network")) }] : [],
+        !this.game || this.game.networkShown()
+          ? [{ ...a("more-network"), art: { url: MODE_ART.ship.wide }, go: run(a("more-network")) }]
+          : [],
       ],
       [
         M.learn,
         [
-          { id: "more-howto", title: M.howTo, hint: M.howToHint, art: MODE_ART.foot.wide, go: docs("comment-jouer.html") },
-          { id: "more-guides", title: M.guides, hint: M.guidesHint, art: MODE_ART.plane.wide, go: docs("guides/index.html") },
+          { id: "more-howto", title: M.howTo, hint: M.howToHint, art: { url: MODE_ART.foot.wide }, go: docs("comment-jouer.html") },
+          { id: "more-guides", title: M.guides, hint: M.guidesHint, art: { url: MODE_ART.plane.wide }, go: docs("guides/index.html") },
           {
             id: "more-discover",
             title: M.discover,
@@ -1781,26 +1836,28 @@ export class TitleScreen {
             art: thumb("Kerr a=0.94, near edge-on"),
             go: docs("decouvrir.html"),
           },
-          { ...a("more-controls"), art: MODE_ART.plane.wide, go: run(a("more-controls")) },
+          { ...a("more-controls"), art: { url: MODE_ART.plane.wide }, go: run(a("more-controls")) },
         ],
       ],
-      [M.measure, [{ ...a("more-bench"), art: MODE_ART.free.wide, go: () => this.router?.push(this.benchScreen()) }]],
+      [M.measure, [{ ...a("more-bench"), art: { url: MODE_ART.free.wide }, go: () => this.router?.push(this.benchScreen()) }]],
       [
         M.game,
-        [{ id: "more-credits", title: M.credits, hint: M.creditsHint, art: markUrl, go: () => this.router?.push(this.creditsScreen()) }],
+        [
+          {
+            id: "more-credits",
+            title: M.credits,
+            hint: M.creditsHint,
+            art: thumb("Kerr a=0.94, near edge-on"),
+            go: () => this.router?.push(this.creditsScreen()),
+          },
+        ],
       ],
     ];
-    const pImg = h("img", { class: "tt-preview-art", src: MODE_ART.free.wide, alt: "" }) as HTMLImageElement;
-    pImg.style.viewTransitionName = "tt-art";
-    const pTitle = el("h3", "tt-preview-title", "");
-    const pText = el("p", "tt-preview-text", "");
-    const frame = h("div", { class: "tt-preview-frame" }, pImg);
-    const preview = h("aside", { class: "tt-preview" }, frame, pTitle, pText);
+    const st = stage(groups[0]![1][0]!.art);
+    const cap = this.caption();
     const show = (r: Pick<Row, "title" | "hint" | "art">) => {
-      if (pImg.getAttribute("src") !== r.art) pImg.src = r.art;
-      frame.classList.toggle("tt-mark-frame", r.art === markUrl);
-      pTitle.textContent = tr(r.title);
-      pText.textContent = tr(r.hint);
+      st.show(r.art);
+      cap.say({ title: tr(r.title), text: tr(r.hint) });
     };
     const list = h("nav", { class: "tt-acts", "aria-label": tr(T.more) });
     let first = true;
@@ -1839,14 +1896,15 @@ export class TitleScreen {
       () => setLang(lang === "fr" ? "en" : "fr"),
       () => {},
     );
-    const showLang = () => show({ title: M.language, hint: M.languageHint, art: markUrl });
+    const showLang = () => show({ title: M.language, hint: M.languageHint, art: thumb("Earth: the night side, Japan's lights") });
     langRow.addEventListener("focus", showLang);
     langRow.addEventListener("pointerenter", showLang);
     list.append(langRow);
     show(groups[0]![1][0]!);
     page.append(
+      st.el,
       this.crumb(tr(T.more)),
-      h("div", { class: "tt-list-body" }, h("div", { class: "tt-list-side" }, list), preview),
+      h("div", { class: "tt-list-body" }, h("div", { class: "tt-list-side" }, list), cap.el),
       this.foot([["confirm", T.choose]]),
     );
     return page;
@@ -1974,18 +2032,25 @@ export class TitleScreen {
           id: `load-${s.name}`,
           title: { fr: s.label, en: s.label },
           hint: {
-            fr: `${s.save.summary} · ${agoText(Date.now() - s.save.savedAt, "fr")}`,
-            en: `${s.save.summary} · ${agoText(Date.now() - s.save.savedAt, "en")}`,
+            fr: `${saveLine(s.save.summary, "fr")} · ${agoText(Date.now() - s.save.savedAt, "fr")}`,
+            en: `${saveLine(s.save.summary, "en")} · ${agoText(Date.now() - s.save.savedAt, "en")}`,
           },
           art: s.save.scene ?? undefined,
           run: (g) => g.toast(g.load(s.name)),
         }));
-        const page = this.listPage("load", tr(T.load), SCENE_THUMBS["Gargantua under the distant galaxy"], items);
+        const page = this.listPage("load", tr(T.load), sceneArt(FALLBACK_ART)!, items);
         if (!items.length) page.querySelector(".tt-acts")?.append(el("p", "tt-empty", tr(T.none)));
         return page;
       },
     };
   }
+}
+
+/** an entry's own picture: its scene's, an airport's (null: none) */
+function artOf(a: Activity | null | undefined): StagePicture | null {
+  if (!a) return null;
+  const field = a.id.startsWith("airport-") ? AIRPORT_ART[a.id.slice(8)] : undefined;
+  return field ? { url: field, meanwhile: MODE_ART.airport.wide } : a.art ? sceneArt(a.art) : null;
 }
 
 /** a saved game's picture when its scene has none */

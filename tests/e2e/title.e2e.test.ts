@@ -6,6 +6,8 @@ import { App, E2E, stopServer } from "./lib/app";
 // a launch chosen while the game still loads (the graphics held by #slowboot) kept and run once it is there —
 // before the first image, the flight saved left unloaded; from the pause, the title again and Continue.
 // SHOTS=1: its screens captured in docs/progress/title-aaa.
+// Duration: ~1 min on kerr-mini
+// Done when: Continue, from the pause's title, gives the flight back
 
 const SHOTS = process.env.SHOTS === "1" ? "docs/progress/title-aaa" : process.env.SHOTS;
 
@@ -31,6 +33,14 @@ describe.skipIf(!E2E)("the title screen", () => {
 
   test("it opens at launch, the time held; no Continue without a saved flight; Escape is not the pause", async () => {
     await app.waitFor(shown, 10_000);
+    // (the intro's black hole behind it, over the whole scene: the tracer then draws two images a second, no more)
+    expect(await app.js<boolean>("__bh.intro().behindTitle")).toBe(true);
+    expect(await app.js<boolean>(`!!document.querySelector(".tt-root > canvas.tt-sky")`)).toBe(true);
+    const f0 = await app.js<number>("__bh.renderer.frameTelemetry.completedFrames");
+    await Bun.sleep(3000);
+    const drawn = (await app.js<number>("__bh.renderer.frameTelemetry.completedFrames")) - f0;
+    console.log(`  images of the scene drawn under the title in 3 s: ${drawn}`);
+    expect(drawn).toBeLessThan(12);
     expect(await app.js<boolean>(`!!document.querySelector("[data-testid=title-continue]")`)).toBe(false);
     const t0 = await app.js<number>("__bh.time()");
     await Bun.sleep(400);
@@ -43,8 +53,8 @@ describe.skipIf(!E2E)("the title screen", () => {
 
   test("the cards walked across, a mode's screen, and back to its card", async () => {
     await app.waitFor(`document.activeElement?.dataset.testid === "title-mode-foot"`, 5000);
-    await app.press("ArrowRight");
-    await app.press("ArrowRight");
+    // (on foot, by plane, by drone, by ship)
+    for (let i = 0; i < 3; i++) await app.press("ArrowRight");
     expect(await focused()).toBe("title-mode-ship");
     await shot("E2-2-carte");
     // (down: the links under the cards — the nearest under this one)
@@ -60,12 +70,13 @@ describe.skipIf(!E2E)("the title screen", () => {
     // (the craft by the shoulder buttons' keys: Q/E — A/E on AZERTY)
     // (a launch in the craft chosen: its turntable shown — E3 —, turning)
     expect(await app.js<boolean>(`document.querySelector(".tt-preview-frame").classList.contains("turning")`)).toBe(true);
-    const pos0 = await app.js<string>(`document.querySelector(".tt-turn").style.backgroundPosition`);
+    await app.waitFor(`document.querySelector(".tt-turn video").readyState >= 3`, 15_000);
+    const pos0 = await app.js<number>(`document.querySelector(".tt-turn").turn`);
     await Bun.sleep(700);
-    expect(await app.js<string>(`document.querySelector(".tt-turn").style.backgroundPosition`)).not.toBe(pos0);
+    expect(await app.js<number>(`document.querySelector(".tt-turn").turn`)).not.toBe(pos0);
     await app.press("KeyE", "e");
     expect(await app.js<boolean>(`document.querySelector("[data-testid=title-vessel-lander]").classList.contains("on")`)).toBe(true);
-    expect(await app.js<string>(`document.querySelector(".tt-turn").style.backgroundImage`)).toContain("turn-lander");
+    expect(await app.js<string>(`document.querySelector(".tt-turn").dataset.craft`)).toBe("lander");
     await shot("E2-3-vaisseau");
     await app.press("Escape");
     await app.waitFor(`document.querySelector("[data-screen='title']")`, 3000);
