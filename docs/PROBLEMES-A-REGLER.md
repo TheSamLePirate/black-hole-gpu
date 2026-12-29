@@ -718,7 +718,15 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Reste ouvert** : ce qui avait fait tomber l'hélicoptère ce jour-là n'est pas établi (vu une fois, non reproduit en deux passages) ;
   `net-cockpit` note désormais chaque perte avec son lieu.
 
-## Suivre un autre joueur peut laisser une copie de son appareil dans notre partie (relevé le 29 décembre 2026, e2e `net-cockpit`, ce Mac)
+## Le pilote automatique de l'A320 engagé en montée ou en descente garde la pente, pas l'altitude (relevé le 29 décembre 2026, sans navigateur)
+
+- **Où** : la touche ou l'ordre « pilote automatique » en A320 (`src/controller/a320ap.ts` `a320ApKey`), sans altitude choisie au FCU.
+- **Vu** : engagé en montée à 9 m/s, il monte jusqu'à l'altitude du FCU ; la vitesse passe de 200 à 138 m/s, car l'automanette suit l'ancienne consigne.
+  Le F-35, lui, tient son altitude et sa vitesse du moment. C'est le vrai comportement d'un A320 (mode V/S) ; mais rien ne le dit au joueur.
+- **L'appareil tenu pendant un suivi n'est pas concerné** : son altitude et sa vitesse sont données au FCU (`src/game/heldpilot.ts`).
+- **À faire** : décider si la touche doit donner ces consignes, ou si la phrase doit les annoncer.
+
+## ~~Suivre un autre joueur peut laisser une copie de son appareil dans notre partie~~ (relevé le 29 décembre 2026, e2e `net-cockpit`, ce Mac) — corrigé le jour même (`feat/appareil-tenu` : sa flotte est jetée au retour ; HELD-7, e2e `net-held`)
 
 - **Vu** : la cabine d'un appareil suivi plus tôt à travers le poste du F-35 suivi au même endroit ([copie-appareil-suivi.jpg](progress/reseau-appareils/copie-appareil-suivi.jpg)) ;
   au retour, « Contact with the A320 ».
@@ -730,7 +738,15 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 
 - **Vu** : « Touchdown on Earth », puis « FLIGHT REPORT, Landing, A 20,0 / 20, 1 s de vol », alors que nous n'avons rien posé
   ([carte-en-suivant.jpg](progress/reseau-appareils/carte-en-suivant.jpg), 3ᵉ image).
-- **Cause supposée** : l'appareil suivi est volé une image par nous avant que le nôtre soit rendu, et touche le sol. À traiter avec l'appareil tenu.
+- **Cause supposée** : l'appareil suivi est volé une image par nous avant que le nôtre soit rendu, et touche le sol.
+- **Depuis `feat/appareil-tenu`** : le contrôleur qui montrait l'autre est jeté au retour, la cause supposée n'existe plus. Pas encore revu avec un appareil suivi **posé**.
+
+## En combat libre, un appareil tenu pendant qu'on suit quelqu'un ne prend aucun dégât (lu dans le code, le 29 décembre 2026)
+
+- **Où** : une salle, hors match, deux F-35 armés (`src/ui/netmatch.ts` `freeStep`). Notre combat libre est attaché au contrôleur de la page, qui montre alors l'autre.
+- **Effet** : un tir reçu est annoncé (« On tire sur votre appareil ») mais ne l'abîme pas. Suivre quelqu'un rend donc invulnérable en combat libre. Dans un
+  match, on ne peut pas commencer à suivre : le cas n'existe pas.
+- **À faire** : porter le combat libre sur l'appareil tenu, ou y appliquer les dégâts reçus.
 
 ## Le bilan d'une mission ou de l'instructeur reste sur la vue de l'autre joueur suivi (supposé : lu dans le code, le 29 décembre 2026)
 
@@ -756,7 +772,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **À faire** : `bun run e2e --remote` refuse tout de suite un fichier ignoré, en le nommant. En attendant : une sonde se joue ici
   ([E2E.md](E2E.md)).
 
-## Notre appareil laissé en vol pour suivre un autre joueur : personne ne le pilote (relevé le 29 décembre 2026, ce Mac)
+## ~~Notre appareil laissé en vol pour suivre un autre joueur : personne ne le pilote~~ (relevé le 29 décembre 2026, ce Mac) — corrigé le jour même (`feat/appareil-tenu`)
 
 - **Réglé le 29 décembre (`fix/appareil-laisse`)** : il ne s'éloigne plus de la Terre. Un appareil laissé en l'air reste à sa place au-dessus du
   sol, tel qu'il était, et repart à sa vitesse quand on le reprend (`src/fleet.ts` `heldOver`, `tests/fleet-held.test.ts`). Vrai aussi sur la

@@ -88,6 +88,8 @@ export interface GameContext {
   renderScale(): number;
   /** the scene applied last (kept in saves, shown by the panel) */
   scene?: { get(): string | null; set(name: string | null): void };
+  /** our craft flown on by itself while another player is followed (game/heldcraft.ts): what is ours is read there; `back`: in our hands again */
+  held?: { run<T>(f: (c: CameraController) => T): T | null; back(): void };
 }
 
 const KM = 1e3 / M_METRES;
@@ -262,6 +264,8 @@ export class GameTools {
 
   /** Puts the Ranger at a pose (see place.ts) and restarts its flight there. */
   placeAt(p: Pose) {
+    // (another player followed: our own craft is the one placed, not his)
+    this.ctx.held?.back();
     const s = this.ctx.settings,
       c = this.ctx.camera;
     this.placings++;
@@ -1027,11 +1031,15 @@ export class GameTools {
 
   // ------------------------------------------------------------------------------ saved games
   snapshot(name = "autosave"): GameSave {
-    const c = this.ctx.camera,
-      s = this.ctx.settings;
+    // (another player followed: what is saved is our craft, where its autopilot has it, not his)
+    return this.ctx.held?.run((c) => this.snapshotOf(c, name)) ?? this.snapshotOf(this.ctx.camera, name);
+  }
+
+  private snapshotOf(c: CameraController, name: string): GameSave {
+    const s = c.s;
     let summary = "";
     try {
-      const st = this.status();
+      const st = rangerStatus(s, c, c.flightInfo(), this.ctx.time());
       const alt =
         Number.isFinite(st.altKm) && st.side === "ours"
           ? ` ${st.altKm >= 1e5 ? `${(st.altKm / 1.496e8).toFixed(2)} AU` : `${Math.round(st.altKm)} km`}`
@@ -1098,6 +1106,7 @@ export class GameTools {
   load(g: string | GameSave, o: { quiet?: boolean } = {}) {
     const save = typeof g === "string" ? (g === "autosave" ? autosave.get() : slots.get(g)) : g;
     if (!save) throw new Error(`no saved game "${g}"`);
+    this.ctx.held?.back();
     const s = this.ctx.settings,
       c = this.ctx.camera;
     // (the player's own — the budget, the display, the sound, the aids — stay theirs: settings.ts SETTING_KIND)

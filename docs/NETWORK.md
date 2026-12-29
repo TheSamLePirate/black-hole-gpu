@@ -214,8 +214,14 @@ voice received by the other at −8 to −12 dBFS, shown speaking, two Quindar t
 - **Follow** (the room panel, each pilot): your craft becomes his puppet — placed where he is each frame,
   his kind, his surfaces, gear, nozzle and flame, his instruments (his telemetry four times a second: the
   fuel, the throttle, the gear, the flaps, the air brake) —, **every view** of the game on it (the cockpit and
-  its panoramic display, the chase, the fly-by, the free one around him…); your own samples not sent. A craft of yours lost before: its
+  its panoramic display, the chase, the fly-by, the free one around him…). A craft of yours lost before: its
   screen is put away meanwhile, and comes back with your controls, over your craft as it was lost, its choices with it.
+- **Meanwhile your own craft is flown by its autopilot** (29 Dec 2026): it flies on, the others see it, « flown by its autopilot » on its tag. An
+  autopilot already engaged keeps its orders; else an aircraft holds its heading, height and speed, a helicopter its place (its heading if it was fast), a
+  spacecraft its orbit; an FPV drone holds its height and drifts with the wind. Relief ahead is climbed over, or turned back from; the fuel is
+  called at 10 and 3 minutes; an aircraft does not land by itself. **⇧K** takes it back where it has come to, its autopilot still on; **⌫** takes it
+  back and cuts everything; any other order to it is refused, and says why. In a match or a fight you cannot begin to follow (shot down in a
+  match, you can); a Shuttle gliding by hand must be given to its landing autopilot first.
 - **A spectator** (the room link with `&role=spectator`, or the panel's role) follows the first pilot at once;
   **an instruments screen** (`&role=instruments`) too, in his cockpit.
 - **The kill cam**: shot down in a match by another, your crash seen, then his craft followed until you fly again.

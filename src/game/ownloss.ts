@@ -68,12 +68,14 @@ export class OwnLoss<C extends { why: string }> {
     this.host.erase();
   }
 
-  /** Somebody followed from now — called before the craft flown becomes his kind (ui/netsession.ts setFollow). */
-  begin() {
+  /** Somebody followed from now — called before the craft flown becomes his kind (ui/netsession.ts setFollow). `held`: ours goes on by itself and
+   *  comes back whole (game/heldcraft.ts): its screen alone is put away. */
+  begin(held = false) {
     if (this.away) return;
     this.away = true;
     if (!this.card) return;
     this.host.erase();
+    if (held) return;
     const c = this.host.camera;
     this.kept = {
       kind: fleet.active,

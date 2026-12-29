@@ -595,6 +595,8 @@ export const GAME_FILE_OWNERS: Record<string, PillarOwner> = {
   "match.ts": "sim-graph",
   "missile-models.ts": "war-graph",
   "mission.ts": "activities-graph",
+  "heldcraft.ts": "net-graph",
+  "heldpilot.ts": "net-graph",
   "missionedit.ts": "activities-graph",
   "missions.ts": "activities-graph",
   "missiontimeline.ts": "activities-graph",

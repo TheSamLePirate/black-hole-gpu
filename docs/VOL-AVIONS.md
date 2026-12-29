@@ -259,6 +259,11 @@ en partie II, concerne les maintiens d'attitude des vaisseaux, pas ceux du jet.)
 **couper l'autopilote avec '** ; **⌫** coupe tout, maintiens compris (altitude, cap, vitesse, postcombustion, NAV — vérifié
 sur le vrai contrôleur par l'explorateur, FLT-2 ; avant le 8 déc. 2026 ce cours disait le contraire, à tort).
 
+**En suivant un autre joueur** (une salle, 29 déc. 2026) : votre avion continue sans vous. Un pilote automatique engagé garde ses consignes ;
+sinon il tient le cap, l'altitude et la vitesse du moment, passe au-dessus du relief ou fait demi-tour. **⇧K** le reprend là où il est arrivé, pilote
+automatique encore engagé ; **⌫** le reprend et coupe tout. Les autres ordres sont refusés. Il ne se pose pas seul : le carburant est annoncé à 10 min,
+puis à 3 min.
+
 **Au clavier**
 - **Palier** : le vecteur vitesse sur l'horizon, ailes à plat, **200 m/s**. Ajuster la manette (Maj / Alt, ou ↑ ↓)
   pour tenir la vitesse.

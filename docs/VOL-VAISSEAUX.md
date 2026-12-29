@@ -144,6 +144,10 @@ pris ne vole rien de celui quitté (depuis le 8 déc. 2026 ; avant, son vol stat
 continuaient sur le nouveau). Une protection peut ensuite prendre son propre autopilote — trop près d'un engin, le maintien en
 station ; le sol devant les moteurs, le vol stationnaire.
 
+**En suivant un autre joueur** (une salle, 29 déc. 2026) : votre vaisseau continue sans vous, sur son orbite ou avec son pilote automatique ; près du
+sol, il tient sa place. Une navette qui plane à la main doit d'abord être confiée à son atterrissage automatique. **⇧K** le reprend, **⌫** le reprend
+et coupe tout.
+
 ![Le HUD Espace : l'orbite, la cible, la prochaine poussée](progress/162_hud_space.jpg)
 
 **Le HUD Espace** (en cyan à droite du centre) : l'orbite autour du corps de la sphère d'influence — **apoapside (Ap)
