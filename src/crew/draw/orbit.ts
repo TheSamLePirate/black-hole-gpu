@@ -63,7 +63,7 @@ export function drawOrbit(
   const R = st.radius;
   // (its heights over the ground's true figure: the pilot's own, the tiles' — the conic's less the equator's radius read 340 km beside a
   // tile's 345, 29 Dec 2026; a pilot's snapshot without them, the conic's)
-  const told = sc.snap?.orbit && Math.abs(sc.snap.orbit.radius - R) < 1 ? sc.snap.orbit : null;
+  const told = sc.snap?.orbit && Math.abs((sc.snap.orbit.radius ?? Infinity) - R) < 1 ? sc.snap.orbit : null;
   const altM = sc.own?.metrics.alt;
   const lowKm = told?.pe ?? o.rp - R,
     highKm = told?.ap ?? o.ra - R;

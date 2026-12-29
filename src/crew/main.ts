@@ -899,7 +899,7 @@ let craftKey = "";
 const keyOf = (c: { id?: string; lands?: boolean; ring?: boolean } | null | undefined) => `${c?.id ?? ""}:${!!c?.lands}:${!!c?.ring}`;
 const SHARED_VIEWS: ReadonlySet<CrewView> = new Set(["globe", "map", "nd", "school", "telemetry", "command", "obc"]);
 /** the last craft its pilot's snapshots named: its console stays when they stop (profile.ts profileNow) */
-let lastCraft: NonNullable<InstrumentSnapshot["craft"]> | null = null;
+let lastCraft: NonNullable<import("../net/instruments").InstrumentSnapshot["craft"]> | null = null;
 function setProfile(p: CrewProfile) {
   const now = snapNow();
   if (now) lastCraft = now.craft ?? null;

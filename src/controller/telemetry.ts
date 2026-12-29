@@ -231,7 +231,7 @@ export interface FlightInfo {
   launch: ReturnType<CameraController["ascentNow"]>;
   /** the jet's systems (plane mode, in the air — game/jet.ts): the altitude over the sea [m], the throttle,
    *  the modes engaged */
-  jet: { alt: number; throttle: number; modes: JetModes } | null;
+  jet: { alt: number; throttle: number; modes: JetModes; lit: { ap: boolean; athr: boolean; nav: boolean } } | null;
   /** a plane's flight plan (controller/fplan.ts): the active waypoint's name, its bearing [° true], its distance [m], NAV engaged */
   nav: { name: string; brg: number; dist: number; on: boolean } | null;
   /** a mission's cue (controller/mission.ts missionCue — P2): its objective's name, its bearing [° true], its
@@ -467,7 +467,14 @@ function flightInfo(this: CameraController): FlightInfo {
     jet: (() => {
       // (in the air, however it is flown: the Atmosphere HUD's figures — its modes engage in plane mode only)
       const f = this.jetFigures();
-      return f ? { alt: f.h, throttle: this.pilot.engineNow, modes: { ...this.jetModes, lnav: this.nav.on.l, vnav: this.nav.on.v } } : null;
+      if (!f) return null;
+      const m = this.jetModes;
+      // (its lamps: the A320's flight management's — the F-35's modes stay empty in it, its AP and A/THR dark in the top bar, 29 Dec 2026)
+      const F = fleet.active === "a320" ? this.a320Fmgc : null;
+      const lit = F
+        ? { ap: F.ap1 || F.ap2, athr: F.athr, nav: F.lat === "NAV" }
+        : { ap: m.alt !== null || m.hdg !== null, athr: m.spd !== null, nav: this.nav.on.l || this.nav.on.v };
+      return { alt: f.h, throttle: this.pilot.engineNow, modes: { ...m, lnav: this.nav.on.l, vnav: this.nav.on.v }, lit };
     })(),
     chal: this.challengeHud(C),
     // (the F-35's radar: its picture, its lock — the lock on the camera's axes for its designation box)

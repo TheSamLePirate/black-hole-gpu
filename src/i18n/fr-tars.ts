@@ -23,6 +23,7 @@ export default {
   "We'll take it.": "On prend.",
   "That one was firm.": "Celui-là était ferme.",
   "We'll talk about that landing later.": "On reparlera de cet atterrissage.",
+  "{0}, Houston. Contact, engines stopped. {1}": "{0}, Houston. Contact, moteurs coupés. {1}",
   "{0}, Houston. Wheels stop. {1}": "{0}, Houston. Arrêt des roues. {1}",
   "{0}, Houston. Hard dock confirmed.": "{0}, Houston. Amarrage confirmé.",
   "Clean separation, {0}.": "Séparation propre, {0}.",

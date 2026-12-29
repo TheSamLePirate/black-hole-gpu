@@ -323,7 +323,7 @@ describe("the Escape key, explored on the real keys.ts and WindowManager", () =>
     }
     G.HTMLInputElement = Input;
     const closed: string[] = [];
-    const un = onEscape(() => closed.push("surface"));
+    const un = onEscape(() => void closed.push("surface"));
     try {
       const ev = (target: unknown) =>
         ({ key: "Escape", target, preventDefault() {}, stopImmediatePropagation() {} }) as unknown as KeyboardEvent;
@@ -333,7 +333,7 @@ describe("the Escape key, explored on the real keys.ts and WindowManager", () =>
       const empty = new Input("text", "");
       expect(escapeKey(ev(empty))).toBe("blur-and-close");
       expect([empty.blurred, closed]).toEqual([1, ["surface"]]);
-      const un2 = onEscape(() => closed.push("again"));
+      const un2 = onEscape(() => void closed.push("again"));
       const sel = Object.assign(new Input("", ""), { tagName: "SELECT" });
       expect(escapeKey(ev(sel))).toBe("pass-to-field");
       expect(escapeKey(ev(new Input("text", "ls", true)))).toBe("pass-to-field");

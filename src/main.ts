@@ -14527,6 +14527,7 @@ async function main() {
                   plasma: A?.inAir ? Math.min(Math.max((Math.log10(Math.max(A.heat, 1)) - 4.6) / 1.7, 0), 1) : 0,
                   stopped: !!camera.ourLanded && !camera.rolling,
                   docked: !!info.links.length,
+                  legs: fleet.active === "lander",
                   grade: lastGrade,
                   failed: !!camera.airFlight.failure,
                   lightS: earthLight.s,

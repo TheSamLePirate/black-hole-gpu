@@ -17,7 +17,8 @@ import type { Vec3 } from "../physics";
 import type { Target } from "../settings";
 import { bodyCentre, BODY_NAMES, type Body, bodyVelocity, isCraft } from "../targeting";
 import { fuelOn } from "../engine";
-import { attitudeFor } from "../entry";
+import { attitudeFor, CAPSULE } from "../entry";
+import { airTopKm } from "../game/place";
 import { siteDir, type Site } from "../game/sites";
 import { MISSED_HOLD, MISSED_SIDE, MISSED_TOP_H, MISSED_TURN_H, RUNWAY_DH, unstableWhy } from "../game/procedures";
 import type { SiteTrack } from "../fc/land-ops";
@@ -189,13 +190,14 @@ function fcContext(
  * the context's axes (fcContext's: body-centred, not turning — the body turning the site under the
  * orbit: ours on their own axes, Gargantua's worlds with their frame) at dt seconds from now, and the
  * craft's reach across its track (the entry's crossrange: the Ranger's lift ~600 km, the Lander's
- * ~150 km). Null away from its body.
+ * through an air 30 km, its entry's own — entry.ts CAPSULE —, ~150 km under its engines where there is none). Null away from its body.
  */
 function fcSiteTrack(this: CameraController, site: Site): SiteTrack | null {
   const c = this.fcContext();
   if (!c || c.body !== site.body) return null;
   // (the Shuttle's crossrange: what its entry's planner flies to — of its 1 085 nautical miles)
-  const reach = fleet.active === "shuttle" ? SHUTTLE_REACH : fleet.active === "ranger" ? 600e3 : 150e3;
+  const reach =
+    fleet.active === "shuttle" ? SHUTTLE_REACH : fleet.active === "ranger" ? 600e3 : airTopKm(c.body) > 0 ? CAPSULE.reach : 150e3;
   const name = site.name.split(",")[0]!;
   const cam = cameraFrame(this.s);
   const nav = this.ourNav(cam);

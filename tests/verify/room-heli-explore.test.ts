@@ -293,10 +293,10 @@ describe("A4, A5 — two helicopters in a room, through the real server", () => 
       c.onMissionProgress!({ id: "coop:coop-shuttle:ranger", i: 1, n: 2, ended: false, ok: false, left: true });
       frames(w, 2);
       expect(sent.find((e) => e.kind === "coopst")).toMatchObject({ role: "ranger", left: true, ended: false });
-      expect([w.ns.coop.mine, roles.get("ranger")!.slot, roles.get("ranger")!.i, w.ns.coop.told]).toEqual([null, null, 0, false]);
+      expect<unknown[]>([w.ns.coop.mine, roles.get("ranger")!.slot, roles.get("ranger")!.i, w.ns.coop.told]).toEqual([null, null, 0, false]);
       w.ana.net.event({ kind: "coopst", id: "coop-shuttle", role: "shuttle", i: 1, ended: false, ok: false, left: true } as never);
       await heard(w, () => roles.get("shuttle")!.slot === null);
-      expect([roles.get("shuttle")!.slot, roles.get("shuttle")!.i, w.ns.coop.told]).toEqual([null, 0, false]);
+      expect<unknown[]>([roles.get("shuttle")!.slot, roles.get("shuttle")!.i, w.ns.coop.told]).toEqual([null, 0, false]);
     } finally {
       teardown(w);
     }

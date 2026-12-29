@@ -89,6 +89,14 @@ test("lift-off, a good orbit, the escape: Houston's, with the light's delay", ()
   expect(out[2]!.at - 400).toBeCloseTo(1300, 6);
 });
 
+test("landed on legs: no wheels to stop (the Lander on the Moon, 29 Dec 2026)", () => {
+  const down = { mode: "landed", stage: "ground", stopped: true, grade: "A" } as const;
+  const said = (legs: boolean) => fly([{ stage: "air" }, { ...down, legs }]).out.find((x) => x.id === "wheels")!.text;
+  expect(said(false)).toContain("Wheels stop");
+  expect(said(true)).toContain("Contact, engines stopped. Textbook.");
+  expect(said(true)).not.toContain("Wheels");
+});
+
 test("the craft left, or another taken: neither the lines on their way nor a moment astride the two (29 Dec 2026)", () => {
   const ids = (frames: (Partial<CapcomInput> | null)[]) => {
     const c = new Capcom();

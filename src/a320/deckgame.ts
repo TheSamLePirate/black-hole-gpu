@@ -53,11 +53,11 @@ const SD_PAGES = new Set([
   "apuPage",
   "bleedPage",
   "condPage",
-  "pressPage",
+  "cabPressPage",
   "doorPage",
   "elecPage",
   "wheelPage",
-  "hydPage",
+  "hydraulicPage",
   "fctlPage",
   "fuelPage",
 ]);
