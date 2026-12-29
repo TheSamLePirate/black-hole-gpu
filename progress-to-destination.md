@@ -24256,3 +24256,16 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   donc contre sa coque, à 9 m de l'écoutille. Il mène maintenant à l'écoutille la plus proche.
 - **Refus du modèle aux programmes de bord** : le message dit pourquoi et quoi faire (monter le budget, ou le modèle par défaut).
 - **Limites** : les pages des modes, le manche et les sons pas encore essayés par Sam sur sa carte ; coût sur machine calme non mesuré.
+
+### 2026-12-29 03:55 UTC — Un appareil laissé en l'air reste avec sa planète (`fix/appareil-laisse`, §19)
+
+- **Contribution à la destination** (§19, continuité ; la simulation possède l'état de chaque appareil) : quitter un appareil en vol pour un autre
+  ne le perd plus.
+- **Avant** : un F-35 laissé à 1 500 m était 34 km sous la mer cinq secondes plus tard, et repris à un millier de kilomètres : sa chute n'étant
+  pas calculable, il restait fixe par rapport au Soleil, et la Terre s'en allait à 25 km/s.
+- **Réalisé** : [src/fleet.ts](src/fleet.ts) reconnaît un appareil qui ne pourrait que tomber (à moins de 100 km du sol, son orbite touchant le sol
+  ou un air qui freine) et le tient à sa place au-dessus du sol, son nez et sa vitesse propre gardés, jusqu'à ce qu'on le reprenne.
+- **Preuves** : `tests/fleet-held.test.ts` (F-35, A320, navette, Ranger, de 0 à 6 h ; repris une minute après par le vrai contrôleur ; sur la
+  Lune ; une orbite à 400 km continue ; témoin sans la règle), `fleet`, `fleet-coast`, `save-storage`, `crew-space`.
+- **Limites** : il est tenu immobile, pas piloté ; pas vu en jeu ni dans une salle.
+- **Suite** : tenu par son pilote automatique pendant qu'on suit un autre joueur (`feat/appareil-tenu`).

@@ -13,8 +13,8 @@ import type { Vec3 } from "./physics";
 import { keplerProp } from "./system/our-plan";
 import { ourState, referenceBody } from "./system/our-side";
 import { coastHome, stableOrbitOf } from "./system/our-coast";
-import { fromBodyFixed, gearHeight, groundVelocity, railsDecay, solidBody, toBodyFixed } from "./system/our-surface";
-import { M_METRES, M_SECONDS, solarBody } from "./system/solar";
+import { airDensity, fromBodyFixed, gearHeight, groundVelocity, railsDecay, solidBody, toBodyFixed } from "./system/our-surface";
+import { bodyAxes, M_METRES, M_SECONDS, solarBody } from "./system/solar";
 import { issAxes, issOrbit, issTrack } from "./system/iss";
 import { dockedFrame, VESSELS, VESSEL_IDS, type SpacecraftId, type VesselId } from "./vessels";
 import { cross, dot, lin, sub } from "./math/vec3";
@@ -93,6 +93,40 @@ const unit = (a: Vec3): Vec3 => {
 const onAxes = (A: [Vec3, Vec3, Vec3], v: Vec3): Vec3 => lin(lin(A[0], v[0], A[1], v[1]), 1, A[2], v[2]);
 /** a home vector's components on the axes A */
 const inAxes = (A: [Vec3, Vec3, Vec3], v: Vec3): Vec3 => [dot(v, A[0]), dot(v, A[1]), dot(v, A[2])];
+
+/** The world a craft let go would fall on, not orbit (null: it orbits, or is high enough to be left to its arc): within 100 km of its ground, its
+ *  orbit's lowest point under that ground or in air that slows it. */
+function fallsOn(f: FreeState): string | null {
+  const ref = referenceBody(f.X, f.t);
+  if (!solidBody(ref)) return null;
+  const h = gearHeight(ref, f.X, f.t);
+  if (!(h < 1e5)) return null;
+  const st = ourState(ref, f.t);
+  const mu = solarBody(ref)!.mass;
+  const r = sub(f.X, st.pos),
+    v = sub(f.V, st.vel);
+  const R = Math.hypot(...r);
+  const L = Math.hypot(...cross(r, v));
+  const e = Math.sqrt(Math.max(0, 1 + (2 * (dot(v, v) / 2 - mu / R) * L * L) / (mu * mu)));
+  const low = h + ((L * L) / (mu * (1 + e)) - R) * M_METRES;
+  return low < 0 || airDensity(ref, low) > SLOWING ? ref : null;
+}
+/** The air's density that slows an orbit for good [kg/m³]: the Earth's at some 95 km */
+const SLOWING = 1e-6;
+
+/**
+ * A craft left where it could only fall — in the air, over a ground —: held there, as it was, carried by its world (nobody flies it, and it is
+ * not lost for that); its velocity that of the ground under it and its own over it, turned with it: flown again, it goes on as it was left.
+ */
+function heldOver(body: string, f: FreeState, t: number): Pose {
+  const X = fromBodyFixed(body, toBodyFixed(body, f.X, f.t), t);
+  // (a direction from one instant's axes of that world to the other's)
+  const A = bodyAxes(solarBody(body)!, f.t),
+    B = bodyAxes(solarBody(body)!, t);
+  const turn = (a: Vec3): Vec3 => onAxes(B, inAxes(A, a));
+  const own = sub(f.V, groundVelocity(body, f.X, f.t));
+  return { X, V: lin(groundVelocity(body, X, t), 1, turn(own), 1), ax: f.ax.map(turn) as [Vec3, Vec3, Vec3] };
+}
 
 /** How far ahead a coasting craft in the air's reach is flown by the integrator for its pose [s]. */
 const AIR_EXACT_S = 600;
@@ -203,6 +237,8 @@ export class Fleet {
 
   /** A coasting craft's pose at t: Kepler around its body, its attitude held (`exact`: as the flight flies it beyond a few seconds). */
   private coast(f: FreeState, t: number, exact = true): Pose {
+    const body = f.ground ? null : fallsOn(f);
+    if (body) return heldOver(body, f, t);
     const P = this.coastRaw(f, t, exact);
     // (a coast that cannot be reckoned — a craft left low in the air, its arc through the ground —: where it
     // was left, carried by nothing, rather than NaN in every display and the contacts)
@@ -214,7 +250,9 @@ export class Fleet {
     const plausible =
       Math.hypot(...P.V) <= vMax && Math.hypot(P.X[0] - f.X[0], P.X[1] - f.X[1], P.X[2] - f.X[2]) <= vMax * Math.abs(t - f.t) + 1e-6;
     if (plausible && P.X.every(Number.isFinite) && P.V.every(Number.isFinite) && P.ax.every((a) => a.every(Number.isFinite))) return P;
-    return { X: f.X, V: f.V, ax: f.ax };
+    // (with the world it was left near: fixed in the home frame until 29 Dec 2026, that world went on without it — the Earth at 25 km/s)
+    const ref = referenceBody(f.X, f.t);
+    return ref === "sun" ? { X: f.X, V: f.V, ax: f.ax } : heldOver(ref, f, t);
   }
 
   private coastRaw(f: FreeState, t: number, exact = true): Pose {
