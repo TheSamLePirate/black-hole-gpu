@@ -473,7 +473,15 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : « Depuis : Earth », « Lunes de Earth », « Vers Moon », « Saturn » ; « Moon in the orbit's plane in 11.4 d · 3.14 km/s burn… (aim rough — corrections will refine it) » ; étapes « depart », « mcc », « capture » sur la carte. Attendu : du français, comme les lignes du tableau (« Départ », « Capture · Lune »).
 - **Preuve** : vu sur des captures du jeu et lu dans le code. **Piste** : le nom traduit des astres, déjà utilisé ailleurs ; une note faite de morceaux traduits. Guide à relire : `ranger`.
 
-### Vers le JWST ou un point L1 de la Lune : le départ part tout de suite, hors du plan, deux fois trop cher (relevé le 29 décembre 2026, session Unkernel)
+### Le Lander en croisière de plus de douze jours : batterie à plat, il ne tourne plus son nez, et rien ne le dit (relevé le 29 décembre 2026, session Unkernel)
+
+- **Où** : `src/game/systems.ts`, `lander` : 1,6 kW produits, 2 kW consommés, 120 kWh ; ordinateur de vol, MISSION.
+- **Vu** (vol sans affichage, du plan au JWST) : 30 jours d'attente en orbite basse, puis chaque poussée commence de côté (79° sur la première image) ; 157
+  puis 96 m/s de corrections, arrivée à 1 142 km. Le Ranger et l'Endurance, sur la même route : 0 à 5 m/s, et le maintien à poste.
+- **Attendu** : le plan prévient que la batterie ne tiendra pas ce voyage, ou le refuse ; une alerte en vol avant qu'elle soit vide.
+- **Piste** : comparer la durée du plan (`mission.tEnd`) à l'autonomie du vaisseau au moment du plan, électricité et oxygène.
+
+### ~~Vers le JWST ou un point L1 de la Lune : le départ part tout de suite, hors du plan, deux fois trop cher~~ (relevé le 29 décembre 2026, session Unkernel) — réglé le 29 décembre (`@@SHA@@`) : le plan attend que le point traverse le plan de l'orbite et pousse dans le sens de la marche, 3,06 à 3,20 km/s à tous les moteurs ; les points lointains (L3 à L5 du Soleil, L2 de Mars, L4 de Jupiter) cherchent leur fenêtre ; un plan qui n'arrive pas est refusé (`tests/lagrange-plan.test.ts`, `tests/endurance-jwst.test.ts`)
 
 - **Où** : `src/system/lagrange-plan.ts`, `firstGuessLagrange` : le départ est cherché sur le premier tour de l'orbite seulement.
 - **Vu** (planificateur seul, 400 km à 28,5°, à 2 g) : 7,33 km/s vers le JWST, dont 7,05 en travers ; 4,71 km/s vers L1 Terre–Lune, pour environ 3,2 attendus. Le même

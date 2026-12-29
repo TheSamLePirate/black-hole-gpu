@@ -12,6 +12,8 @@ export default {
   "Lagrange points on the map": "Points de Lagrange sur la carte",
   "Shows the five Lagrange libration points (L1–L5) and Halo orbits on the 3D maps, selectable as navigation targets.":
     "Affiche les cinq points de Lagrange (L1–L5) et les orbites Halo sur les cartes 3D, sélectionnables comme cibles de navigation.",
+  "Sun–Earth L1": "Soleil–Terre L1",
+  "Sun–Earth L2": "Soleil–Terre L2",
   "JWST orbits Sun–Earth L2 in our universe (Gargantua-system scenes)":
     "Le JWST orbite autour de L2 Soleil–Terre dans notre univers (scènes du système de Gargantua)",
   "JWST: orbit unavailable at this date": "JWST : orbite indisponible à cette date",

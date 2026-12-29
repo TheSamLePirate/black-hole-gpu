@@ -24527,3 +24527,19 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   [planche avant/après](docs/progress/guides-defauts/lot-3.html).
 - **Limites** : coût non mesuré (aucune passe de plus ; la boucle de l'eau lit une trace de moins quand l'appareil est à l'arrêt). Le relevé du pupitre (0,25 ms, 20
   fois par seconde) reste tel quel : au mieux 0,1 ms par image à gagner sur le mini (estimé), contre une demi-seconde de retard sur les chiffres.
+
+### 2026-12-29 07:45 UTC — Vers le JWST et les points de Lagrange, le plan attend le bon jour (`fix/plan-lagrange`, §19)
+
+- **Contribution à la destination** (§19, parcours complets : préparer, voler, arriver) : un voyage vers le JWST coûte ce qu'il doit coûter, et y arrive.
+- **Vu** : le départ partait dans le tour, quel que soit le plan de l'orbite : 6,8 à 8,0 km/s vers le JWST, 3,5 à 4,3 vers L1 et L4 Terre–Lune, 5,9 + 7,7 vers L4
+  Soleil–Terre ; un plan depuis la Lune annonçait 854 m/s et manquait L2 de 1,7 million de km.
+- **Fait** ([lagrange-plan.ts](src/system/lagrange-plan.ts)) : une seule poussée dans le sens de la marche, sa taille, son heure et l'heure d'arrivée libres, le jour où le
+  point traverse le plan de l'orbite ; les points lointains cherchent leur fenêtre comme les planètes ; un plan qui n'arrive pas est refusé. En vol, le départ
+  est recalé sur l'endroit prévu de l'orbite avant d'être revisé. Départ tangent et fenêtre partagés avec le plan vers la Lune et les planètes
+  ([our-plan.ts](src/system/our-plan.ts)), qui ne cherchent plus jamais leur départ dans le passé.
+- **Preuves** : [lagrange-plan](tests/lagrange-plan.test.ts) (huit cas, quatre moteurs, 3,06 à 3,20 km/s ; témoin : partir dans le tour coûte plus de 1,4 fois ce prix) ;
+  [endurance-jwst](tests/endurance-jwst.test.ts), le vol entier sans affichage : 3 187 + 484 m/s, 1,6 km du télescope, maintien à poste.
+- **Vu en jeu** (kerr-mini, e2e `endurance-moon`, par les boutons de l'ordinateur de vol) : l'Endurance vers la Lune, 3 103 m/s annoncés et brûlés, 3 936 en tout, en
+  orbite à 208 km pour 200 demandés, rapport 20/20 ; vers le JWST, 3 188 annoncés et brûlés, 3 651 en tout, maintien à poste. `lagrange-jwst` 4/4.
+  [Planche](docs/progress/plan-lagrange/planche.html).
+- **Limites** : le Lander n'a que douze jours de batterie en croisière et rien ne le dit (au registre). Un plan vers L4 ou L5 du Soleil demande une dizaine de secondes de calcul.

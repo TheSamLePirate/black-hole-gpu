@@ -192,6 +192,10 @@ pas ; `lagrange-jwst.e2e.test.ts` (autopilote Halo tenu 10 jours à la date du j
 pas relancé. Les Δv cités viennent des tests unitaires du planificateur (`tests/lagrange.test.ts`), pas d'un vol en jeu.
 Capture de la leçon à faire.
 
+**Complété le 29 décembre 2026** : le planificateur attend maintenant le bon jour et pousse dans le sens de la marche. Volé par le vrai contrôleur, sans
+affichage : l'Endurance jusqu'au JWST (3 187 + 484 m/s, 1,6 km, maintien à poste), le Ranger jusqu'aux Halo de L1 et L2 Soleil–Terre et de L1
+Terre–Lune, et à L4 Terre–Lune. L'e2e de la leçon et sa capture restent à faire.
+
 ## 2026-11-26 — Vaisseaux, leçon 8 : la rentrée guidée et l'approche du Ranger (code changé, recette non revolée)
 
 Le guidage de rentrée s'incline désormais d'abord du côté du site (`EntryGuidance.sided`), et le plané compte son énergie quand il
