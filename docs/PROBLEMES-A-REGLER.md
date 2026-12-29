@@ -326,8 +326,9 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 
 ### H145 : voyants AP1 et A.TRIM, « OFF » allumé alors qu'ils sont engagés (relevé le 29 décembre 2026, guides)
 
-- **Où** : `src/heli/deck.ts:89`.
-- **Preuve** : supposé, lu dans le code, pas vu à l'image. **Piste** : regarder le poste, pilote automatique engagé. Guide à relire : `h145`.
+- **Où** : `src/heli/deck.ts:89` ; dessin des touches : `scripts/build-h145-cockpit.py:305`.
+- **Vu** : pilote automatique engagé (points verts sur HDG et TAS, ALT affiche « ON »), A.TRIM et AP1 affichent « OFF » en jaune.
+- **Preuve** : vu sur une capture du jeu (`console`) et lu dans le code. **Piste** : inverser l'état de ces touches, AP2 compris (caché sur l'image). Guide à relire : `h145`.
 
 ### EC130 : « 100 % » de carburant donne 215 kg dans un réservoir de 425 kg (relevé le 29 décembre 2026, guides)
 
