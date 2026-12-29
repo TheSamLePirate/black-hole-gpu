@@ -846,3 +846,11 @@ bun scripts/media/soho-film-cut.ts --out <sortie> <dossier de chapitre>…
 - **Un film HDR10 se tourne presque trois fois plus vite qu'avant** (1,28 → 0,46 s par image en 1080p, kerr-mini, plan du prologue avec son interface). Le journal
   dit où part le temps de chaque image (`drawn, captured, ui, hdr, sent, coded`). L'image HDR est envoyée d'un bloc par un worker à part, et le passage en
   PQ lit une table au lieu de calculer 12 millions de puissances.
+- **Le montage se fait sur kerr-mini**, où sont les plans tournés : `bun scripts/remote.ts run --detach --cpu --name soho-montage -- zsh
+  scripts/media/soho-film-montage.sh "--short --sdr" "--sdr" "--short --hdr" "--hdr"`, un montage à la fois (deux ensemble réécrivent les mêmes tables de
+  couleur). Les titres sont dessinés sur l'autre Mac (`--cards`, puis `cards/` copié) : le mini n'a pas ImageMagick. Un plan déjà monté est repris tel quel.
+- **La version SDR est tirée du HDR10** par une table de couleur, les hautes lumières courbées vers le blanc. `lift`, par plan, ouvre les ombres des deux versions.
+- **Les onze premières images d'un plan sont coupées** (`HEAD`) : la première est celle du plan d'avant, puis la lumière se cale par à-coups.
+- **Les clignements d'une image** : `film-mend.ts` voit les plus nets, corrigés d'office. Les autres se notent dans `odd.json`, dans le dossier du chapitre
+  (numéros à partir de 0) ; `soho-film-cut.ts --where <images>` dit de quel dossier et de quelle image du tournage vient une image du film.
+- Le résultat : 15 min 19 et 3 min 56, [une image toutes les 15 s](progress/soho/film-planche-2026-12-29.jpg). Les films ne sont pas commités.

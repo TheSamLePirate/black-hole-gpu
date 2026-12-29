@@ -65,7 +65,7 @@ qui dérive au vent, flammes qui éclairent la fumée, le pas et la mer, de jour
 les anneaux de vapeur à Mach 1, les nuages éclairés par les flammes. **Un moteur perdu ne perd plus la navette** : retour à Kennedy avec demi-tour moteurs
 allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul tour de la Terre pour rentrer à White Sands, ou orbite basse, au choix du guidage ou de l'équipage ; ce retour se vole aussi à la main, sur l'anneau, jusqu'à la piste. **Deux non plus** : elle plane vers une piste de la côte, ou ses sept occupants sautent en parachute. Ses écrans suivent chaque phase, du compte à l'arrêt. **Elle fait tout en un choix** (roue › Tout automatique) : en orbite, à l'ISS, Hubble, retour sur une piste. **Elle s'amarre à l'ISS** : le tour complet sous la station, le contact à 3 cm/s, en automatique, à la main ou filmé. **Son bras prend Hubble** et le pose dans la soute, en automatique ou à la main. Sa mécanique s'entend, sa rentrée rougeoie au nez et aux bords d'attaque. **Elle s'apprend en cinq leçons et se joue en cinq missions. Elle part de Kennedy, s'amarre à l'ISS et rentre se poser, en un seul vol.** Vue de dehors, elle ne coûte pas plus que l'A320. Plus aucun fichier GPL v3. Plan : [navette puis hélicoptères](docs/PLAN-NAVETTE-HELICOPTERES.md).
 
-**« SOHO — Trente et un ans face au Soleil », le film (29 déc.)** — le documentaire de la sonde, raconté en français : 15 min 50 en 63 plans, et une version courte de 4 min, en HDR10 et en
+**« SOHO — Trente et un ans face au Soleil », le film (29 déc.)** — le documentaire de la sonde, raconté en français : 15 min 19 en 63 plans, et une version courte de 3 min 56, en HDR10 et en
 SDR. Le jeu filme la sonde, son lancement et la Terre ; le Soleil, les éruptions et les comètes sont les images de SOHO. Un film HDR10 se tourne presque trois fois plus vite qu'avant, et le
 lancement de SOHO s'entend enfin quand on le filme. Mode d'emploi : [VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §15.
 
@@ -397,7 +397,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   ([promo-soho.e2e.test.ts](scripts/media/promo-soho.e2e.test.ts)), les images de SOHO, la voix, le son et le montage. Dans le jeu : le lancement de SOHO était muet dans un film
   (`src/main.ts`) ; `film.hdrPost` remplace `film.hdrPart`, retiré ; l'image HDR10 passe en PQ par une table ([hdr10.ts](src/hdr10.ts)).
 - Preuves : mesuré sur kerr-mini, prologue, 1080p, interface gardée : 1,28 s par image avant, 0,46 après (runs `20261229-142933-soho-essai` et `-144024-soho-essai4`). Table PQ à moins
-  d'un pas sur 65 535 des puissances (`tests/hdr10.test.ts`). Chaque rendu relu par `film-mend.ts`, `film-jumps.ts` et des planches. `check:tests` et `check:proofs` passés ; les
+  d'un pas sur 65 535 des puissances (`tests/hdr10.test.ts`). Chaque rendu relu par `film-mend.ts`, `film-jumps.ts` et des planches ([le film, une image toutes les 15 s](docs/progress/soho/film-planche-2026-12-29.jpg)) ;
+  quinze clignements d'une image, sous le seuil de `film-mend`, trouvés dans la version longue et corrigés (`odd.json`). Son : −16 LUFS, crête sous −1,3 dB. `check:tests` et `check:proofs` passés ; les
   explorateurs n'ont pas été rejoués ici en entier, la CI les prouve.
 - Limites : les nuages de nuit vus de 175 km et le bout net des aurores, contournés dans le film et notés dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md). Le son est jugé
   par des mesures et une transcription ; Sam a validé la voix et la musique à l'oreille. Films non commités ; leur mise en ligne reste à décider.
