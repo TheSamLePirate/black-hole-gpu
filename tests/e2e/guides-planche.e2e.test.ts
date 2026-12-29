@@ -100,6 +100,10 @@ describe.skipIf(!E2E)("the guides' sheet", () => {
     await Bun.sleep(8000);
     await app.settled(60_000);
     found.drone = await app.js(`__bh.drone.state()`);
+    found.arme = await app.js(
+      `(async () => { const said = __bh.drone.arm(true); await new Promise((r) => setTimeout(r, 1200)); const on = __bh.drone.state().armed; __bh.drone.arm(false); return { said, on }; })()`,
+    );
+    console.log(`  armé : ${JSON.stringify(found.arme)}`);
     await app.js(`(Object.assign(__bh.settings, { shipMount: "around" }), __bh.refresh(), 1)`);
     await Bun.sleep(800);
     await app.js(`(Object.assign(__bh.camera.outside, { yaw: 35, pitch: 14, dist: 1.4 }), 1)`);

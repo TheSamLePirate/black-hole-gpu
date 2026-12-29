@@ -168,7 +168,8 @@ describe.skipIf(!E2E)("the H145's rescues", () => {
     else await near(P.home, 60, 150, 90, 210);
     await say(`__bh.heli.go({ lat: ${P.home[0]}, lon: ${P.home[1]}, name: "HOME", land: true })`);
     await shot(`${id}-7-retour`, "around", o.yaw, 16, 50);
-    const s = await until("posé", "false", 3).catch(now);
+    // (whole: over the valley at the height its ridges asked — 600 m —, then down at 3.5 m/s: three to four minutes)
+    const s = await until("posé", "false", WHOLE ? 6 : 3).catch(now);
     await shot(`${id}-8-pose`, "around", o.yaw + 60, 16, 32);
     console.log("  ", JSON.stringify(s.task), s.on);
     expect([s.lost, s.task?.state, s.task?.person]).toEqual([null, "done", "safe"]);

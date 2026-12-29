@@ -79,7 +79,12 @@ describe.skipIf(!E2E)("the spacecraft's missions, whole", () => {
         `(() => { const b = [...document.querySelectorAll(".fc-ops .fc-go, .fc-result .fc-go")].find((x) => x.offsetParent && x.textContent.trim() === ${JSON.stringify(words)}); b?.click(); return !!b; })()`,
       );
     expect(await button("PLANIFIER")).toBe(true);
-    await app.waitFor(`[...document.querySelectorAll(".fc-go")].some((x) => x.offsetParent && x.textContent.trim() === "AU PLAN")`, 50_000);
+    // (refused from one point of the orbit in three until 29 Dec 2026: the error waited for too, and told)
+    await app.waitFor(
+      `[...document.querySelectorAll(".fc-go")].some((x) => x.offsetParent && x.textContent.trim() === "AU PLAN") || !!document.querySelector(".fc-result .fc-err")`,
+      55_000,
+    );
+    expect(await app.js<string>(`document.querySelector(".fc-result .fc-err")?.textContent ?? ""`)).toBe("");
     await shot("c2-endurance-2-plan");
     expect(await button("AU PLAN")).toBe(true);
     await whole("c2-endurance");

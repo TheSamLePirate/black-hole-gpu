@@ -33,6 +33,27 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : sur une tablette (1180 × 820), « 8.5M » coupé par la manette des gaz et « 00:01 » sous le manche.
 - **Preuve** : captures du mini ; l'e2e `guides-fixes` vérifie maintenant qu'aucun chiffre ne touche une commande, en trois tailles d'écran.
 
+### ~~Vers Saturne : le plan refusé une fois sur trois, « la visée n'a pas abouti » ; le chapitre 2 bloqué (relevé le 29 décembre 2026, e2e `missions-entieres`, kerr-mini)~~ — réglé le 29 décembre 2026 (`3d541b5f5`) ; deux tests de `tests/our-plan.test.ts`
+
+- **Où** : ordinateur de vol, onglet MISSION, depuis une orbite terrestre à 800 km (`src/system/our-predict.ts`, `our-plan.ts`).
+- **Vu** : 4 départs sur 12, pris autour de la même orbite, refusés (passage annoncé entre 0,4 et 95 millions de km) ; les autres à 15 000 km près.
+- **Cause** : mesurée. Le repère du jeu suit Saturne, que ses lunes secouent (Titan : 1,3 m/s en 16 jours) ; des pas de plusieurs jours lisaient cette secousse au hasard, et le premier pas hors de la sphère de la Terre faisait 540 000 km. Deux calculs du même trajet finissaient à 7 millions de km l'un de l'autre après 1 500 jours.
+- **Réglé** : la croisière se calcule autour du Soleil, le pas suit aussi le temps de passage près d'un astre, et le passage au plus près se lit entre deux points. 12 départs sur 12, à 40 km de la hauteur demandée, correction de 0 m/s.
+
+### Le même bruit en vol, au-delà d'une demi-journée de jeu par image (relevé le 29 décembre 2026, session Crew)
+
+- **Où** : `coastHome` (`src/system/our-coast.ts`) et le vol libre (`src/controller/motion.ts`), qui gardent le repère de Saturne.
+- **Vu** : `coastHome` exécuté sans affichage, 400 jours vers Saturne, écart au trajet de la carte : 40 km jusqu'à 0,1 jour par image, 2 600 km à 0,5 jour, 59 000 km à 2 jours, 289 000 km à 8 jours. Les corrections en route devraient le reprendre (supposé). **Piste** : le même changement de repère que `predictOurs` (`CRUISE_STEP`).
+
+### ~~Le plan vers Saturne annonçait « sur une orbite de 200 km » en visant 91 904 km ; « 7.1 y » sur la carte en français (relevé le 29 décembre 2026, e2e `missions-entieres`, kerr-mini)~~ — réglé le 29 décembre 2026 (`d0184bd75`) ; `tests/clock.test.ts`, `tests/our-plan.test.ts`
+
+- **Vu** : la hauteur demandée est relevée au-dessus des anneaux, la ligne d'arrivée gardait celle demandée.
+
+### Mer de Glace : des murs droits d'une vingtaine de mètres pendant que le relief se charge (relevé le 29 décembre 2026, e2e `heli-rescue`, kerr-mini)
+
+- **Où** : secours « L'alpiniste de la Mer de Glace », en arrivant sur le glacier par ses propres moyens. **Vu** : [un carré de glacier plus bas que ses voisins, bordé de murs](progress/guides-defauts/mer-de-glace-murs.jpg), « Relief · 177 tiles » en cours ; plus rien une minute après.
+- **Cause** : supposée. Le relevé fin est plus récent que le relief lointain, et le glacier a fondu entre les deux. **Piste** : garder la tuile d'avant jusqu'à ce que ses voisines soient fines, ou raccorder les bords.
+
 ### ~~Une mission spatiale commençait derrière la carte laissée ouverte ; « Depuis : sun » et « AU » en français (relevé le 29 décembre 2026, e2e `missions-entieres`, kerr-mini)~~ — réglé le 29 décembre 2026 (`efe9df28b`) : la carte se ferme au départ (`placeSpaceStart`), l'ordinateur dit « Soleil » et « UA »
 
 - **Vu** : après le chapitre 2, planifié sur la carte, les chapitres 3, l'ISS et le secours commençaient sans qu'on voie le vaisseau.
@@ -496,6 +517,8 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Où** : HUD de rentrée du Ranger. **Vu** : 40° est l'incidence voulue, mais le rouge annonce une alarme. **Preuve** : relevé sur une capture du jeu par le rédacteur (`hud-rentree`), non relu dans le code. **Piste** : le seuil selon la phase. Guide à relire : `ranger`.
 
 ### ~~Drone photo au lac Blanc : sur le dos avant d'être armé (relevé le 29 décembre 2026, guides, kerr-mini)~~ — réglé le 29 décembre 2026 (`4df399f33`) : posé sur la place douce la plus proche (jusqu'à 64 m) ; sur 52°, il finissait à 133° de roulis ; les deux relevés ci-dessous restent ouverts
+
+- **Suite, le 29 décembre (`34376f4ed`)** : encore refusé (« ANGLE », 30° de pente) sur le mini : la place était choisie avant l'arrivée du relief fin. Elle est relue tant qu'il n'est pas armé ; `tests/dronesim-hands.test.ts`.
 
 - **Où** : départ « lac Blanc », sol en pente.
 - **Vu** : roulis de 158° avant tout ordre, armement refusé (THROTTLE, ANGLE). Attendu : posé à plat, prêt à partir. **Preuve** : lu dans le journal d'une capture et vu à l'image ; cause non prouvée, supposée : la pente au point de départ. **Piste** : chercher une place plate autour du point. Guide à relire : `drone`.
