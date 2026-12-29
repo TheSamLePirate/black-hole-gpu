@@ -1,7 +1,17 @@
 import { expect, test } from "bun:test";
 import type { NearSeaState, Vec3 } from "../src/sea/near/frame";
 import { coastAnchor, toGeodetic } from "../src/sea/near-coast";
-import { beachAlbedo, coastWater, inMediterranean, NEAR_SEA_TOP, NearSeaLayer, type NearSeaView, seaChanged } from "../src/sea/near-sea";
+import {
+  beachAlbedo,
+  coastWater,
+  inMediterranean,
+  NEAR_SEA_TOP,
+  NearSeaLayer,
+  type NearSeaView,
+  seaChanged,
+  swellJumped,
+} from "../src/sea/near-sea";
+import { pickedSea, windSea } from "../src/sea/marine";
 import { coastKd, kdOfByte, WATER_H, WATER_W, waterTable } from "../src/system/water-kd";
 import { splitEncoder } from "../src/util/split-encoder";
 
@@ -158,20 +168,23 @@ test("the walker: the beach underfoot before the water is in, the bed only where
   expect(L.groundAt(...at(-200))).toBeNull();
 });
 
-test("another quality: made anew at once; another sea: only one a watcher would see, and not too often", async () => {
+test("another quality, or a swell altogether other: made anew at once; the weather's drift: only one a watcher would see, and not too often", async () => {
   const { L, calls, finish } = layer();
   let t = run(L, 30, 2, 1000, 400);
   await finish();
   t = run(L, 30, 2, t, 5, { quality: "high" });
   await finish();
   expect(calls.asked).toEqual(["medium", "high"]);
-  const storm = { ...CALM, swell: [{ height: 4, period: 13, towards: [1, 0] as [number, number] }] };
-  t = run(L, 30, 2, t, 20, { quality: "high", sea: storm });
+  const of = (height: number) => ({ ...CALM, swell: [{ height, period: 10, towards: [1, 0] as [number, number] }] });
+  t = run(L, 30, 2, t, 200, { quality: "high", sea: of(2.1) });
   await Bun.sleep(0);
   expect(calls.asked.length).toBe(2);
-  run(L, 30, 2, t + 31_000, 3, { quality: "high", sea: storm });
-  await Bun.sleep(0);
+  t = run(L, 30, 2, t + 31_000, 3, { quality: "high", sea: of(2.1) });
+  await finish();
   expect(calls.asked.length).toBe(3);
+  run(L, 30, 2, t + 3000, 3, { quality: "high", sea: of(6) });
+  await Bun.sleep(0);
+  expect(calls.asked.length).toBe(4);
 });
 
 test("seaChanged: a knot more is the same sea; a storm, a turned swell, a murky bay are not", () => {
@@ -268,4 +281,24 @@ test("splitEncoder: what is encoded before the cut is submitted before the guest
   s.encoder.clearBuffer({} as GPUBuffer);
   s.encoder.finish();
   expect(log).toEqual(["clear 1", "finish 1", "submit 1", "guest", "clear 2", "finish 2"]);
+});
+
+test("pickedSea: the player's own swell on the weather's wind waves; a flat calm takes those too; auto changes nothing", () => {
+  const sea = windSea(8, 1);
+  expect(pickedSea(sea, "auto", 270)).toBe(sea);
+  const rough = pickedSea(sea, "rough", 270);
+  expect(rough.wind).toEqual(sea.wind);
+  expect(rough.swell.hs).toBe(3);
+  // (from the west: it goes east)
+  expect(rough.swell.to).toBeCloseTo(Math.PI / 2, 6);
+  const calm = pickedSea(sea, "calm", 0);
+  expect(Math.hypot(calm.wind.hs, calm.swell.hs)).toBeLessThan(0.06);
+});
+
+test("swellJumped: the player's other sea at once; the weather's drift waits", () => {
+  const with_ = (height: number, towards: [number, number] = [1, 0]) => ({ ...CALM, swell: [{ height, period: 10, towards }] });
+  expect(swellJumped(with_(1.5), with_(3))).toBe(true);
+  expect(swellJumped({ ...CALM, swell: [] }, with_(0.6))).toBe(true);
+  expect(swellJumped(with_(1.5), with_(1.5, [0, 1]))).toBe(true);
+  expect(swellJumped(with_(1.5), with_(1.9))).toBe(false);
 });

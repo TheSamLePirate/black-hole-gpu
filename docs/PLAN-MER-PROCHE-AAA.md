@@ -46,6 +46,15 @@ la mer proche dessine. Budget visé : **+6 ms au plus** au bord de l'eau en qual
 | MP5 | Marcheur (il entre dans l'eau jusqu'à la taille), sillages des navires, souffle des rotors et des jets | fait ; flotteurs et ditching non branchés |
 | MP6 | Performance : profileur juste, mer du jeu non ombrée dessous | **cible manquée** : +8 à +11 ms au lieu de +6 |
 | MP7 | Réglage « La mer de près », tests, preuves, e2e, docs | fait ; mutation et explorateur dédiés non écrits |
+| MP8 | Trait de côte et fonds mesurés du monde entier | fait (ci-dessous) |
+| MP9 | Réglages de la mer dans le panneau météo : état de la mer, sens de la houle, mer de près et sa qualité, vagues du large, vie en mer, remise à zéro | fait |
+| MP10 | Marée : vraie, haute, basse ou sans ; estrans découverts et recouverts | à faire |
+| MP11 | Ce qui flotte : bateaux, sillages, appareils posés sur l'eau, objets | à faire |
+| MP12 | Porte-avions dans la mer proche : flottaison, vague d'étrave, sillage | à faire |
+| MP13 | La nuit : Lune, faisceaux des phares, feux du rivage et des navires sur l'eau | à faire |
+| MP14 | La météo : vent, pluie, brume, tempête, mêmes règles que le reste du jeu | à faire |
+
+MP10 à MP14 et les réglages : demande de Sam du 29 décembre 2026 (« en plus des marées et ce qui flotte, les phares, les bateaux, porte avions, la nuit, la meteo », « ajouter des reglages pour la mer […] peut etre dans le panneau météo »).
 
 ## 5. Mesures et décisions
 
@@ -101,6 +110,10 @@ hauteur) ; le relief affiné pendant la création de l'eau était perdu (`tests/
 12,8 → 23,6, sous l'eau 12,4 → 16,4. Une heure plus tard, Mac plus chaud, les mêmes vues donnent 13,0 → 30,2, 15,5 → 35,4 et 11,4 → 24,6 : **la machine
 fait plus varier le chiffre que le code**. La cible de +6 ms n'est tenue que sous l'eau, Mac tiède. Gagné : le sol du jeu n'est plus calculé sous l'eau
 de la mer proche. Le reste est dans l'eau elle-même : simulation 2,3 ms, forme de l'eau 1,3 (bord) à 5,1 (40 m), lointain 1,0 à 1,4, écume 0,5 à 1,1.
+
+**MP9, les réglages** (29 déc. 2026) : section « Mer » du panneau météo. Deux réglages nouveaux, `seaState` (selon la météo, calme, 0,6 m, 1,5 m, 3 m, 6 m) et
+`seaFrom` (d'où vient la houle), lus par toute la mer du jeu, de près comme au large (`marine.ts pickedSea`). Une houle choisie change l'eau en 7 à 8 s au lieu
+de 30. Vu à l'Almanarre : tempête de 6 m, mer plate. L'image de « tempête » au large et le vent qui va avec ne sont pas réglés ici : c'est MP14.
 
 **Reste, par ordre d'intérêt** : 1. ~~l'accord de Sam sur Three.js~~ donné ; 2. le coût, à mesurer Mac froid, puis kerr-mini ; 3. ~~de vrais fonds~~
 faits ; mieux encore : Litto3D du SHOM (1 à 5 m) sur la France, préparé et servi par nous, ce qui ôterait aussi la dépendance à EMODnet ; 4. la cassure

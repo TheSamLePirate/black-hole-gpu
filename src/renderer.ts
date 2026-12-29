@@ -155,7 +155,7 @@ import {
   TITAN_SEA,
   TITAN_WIND,
 } from "./sea/spectrum";
-import { MarineFeed, type SeaState, windSea } from "./sea/marine";
+import { MarineFeed, pickedSea, type SeaState, windSea } from "./sea/marine";
 import { forestSource } from "./forest-shader";
 import { lampsOf } from "./cockpit/lights";
 import { EARTH_RUNWAYS, gradedGrounds, landingEnd, PAD_GRADES, runwayGrade, runwayPaved, visitGroundNow } from "./game/sites";
@@ -6724,7 +6724,12 @@ export class Renderer {
           : // (the marine model's sea with the real weather alone: a preset, a draw or the player's own weather is flown with the sea its
             // wind raises — a calm the player chose, a calm sea; the day's storm swell under « fair » whitened Ouessant's shallows with no
             // wind, 19 Dec 2026, a choice of the PLAN-PHARES-AAA session's, Sam's « à toi de trancher »)
-            (this.seaOverride ?? (s.weather === "real" ? this.marine.peek(H.lat, H.lon, utcOf(time)) : null) ?? windSea(H.U, H.to));
+            (this.seaOverride ??
+            pickedSea(
+              (s.weather === "real" ? this.marine.peek(H.lat, H.lon, utcOf(time)) : null) ?? windSea(H.U, H.to),
+              s.seaState,
+              s.seaFrom,
+            ));
     // (a swell imposed — a heavy sea's qualification: controller/quals.ts —, from the wind's way)
     const state = this.seaSwell ? { ...base, swell: { hs: this.seaSwell, tp: 11, to: H.to } } : base;
     this.seaState = state;

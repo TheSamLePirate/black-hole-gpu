@@ -64,7 +64,7 @@ describe.skipIf(!E2E)("the weather's panel", () => {
     expect(await app.js<boolean>("__bh.settings.volumetricClouds")).toBe(false);
     await app.click(".wx-air summary");
     expect(await edit("wind", "3")).toBe(3);
-    expect(await app.js<number>("document.querySelectorAll('.wx-field').length")).toBe(36);
+    expect(await app.js<number>("document.querySelectorAll('.wx-field').length")).toBe(41);
     expect(await app.js<string>("document.querySelector('.wx-band').textContent")).toContain("400–9000 m");
     await app.click("[data-testid=weather-volumetricClouds]");
     await app.shot("remote-results/weather-panel/cloud-controls.png");
@@ -78,6 +78,25 @@ describe.skipIf(!E2E)("the weather's panel", () => {
     await app.js('__bh.game.set("cloudForm","cirrus")');
     await app.waitFor('document.querySelector("[data-testid=weather-cloudForm]").value === "cirrus"', 3000);
     await app.click("[data-testid=weather-reset-clouds]");
+    // (29 Dec 2026 — Sam: « ajouter des réglages pour la mer, activer, désactiver, qualité, peut-être dans le panneau météo »)
+    await app.scenario("The sea: its state, its swell's way, up close or not, and reset");
+    const held = (key: string) => app.js<boolean>(`document.querySelector('[data-testid="weather-${key}"]').disabled`);
+    expect(await held("reset-sea")).toBe(true);
+    expect(await held("seaFrom")).toBe(true);
+    expect(await edit("seaState", "rough")).toBe("rough");
+    expect(await held("seaFrom")).toBe(false);
+    expect(await edit("seaFrom", "90")).toBe(90);
+    expect(await edit("nearSea", "off")).toBe("off");
+    // (what it does to the water itself: near-sea.e2e.test.ts)
+    await app.js('document.querySelector("[data-testid=weather-sea]").scrollIntoView({ block: "center" })');
+    await app.shot("remote-results/weather-panel/sea.png");
+    await app.click("[data-testid=weather-reset-sea]");
+    expect(await app.js<(string | number | boolean)[]>("[__bh.settings.seaState,__bh.settings.seaFrom,__bh.settings.nearSea]")).toEqual([
+      "auto",
+      270,
+      "medium",
+    ]);
+    expect(await held("reset-sea")).toBe(true);
     await app.scenario("Manual layers, visibility, wind and reset");
     await app.click(".wx-air summary");
     await app.click("[data-testid=weather-custom]");
@@ -160,7 +179,8 @@ describe.skipIf(!E2E)("the weather's panel", () => {
     expect(over.p[0]).toBe(1);
     // (the deck's base over the ground the block carries — p[16]: over the sea, the geoid's N, −29 m at Cape Canaveral; the absolute
     // 600 m read 571 there since the sea lies on the geoid, 23 Oct 2026)
-    expect(over.p[4]! - over.p[16]!).toBeGreaterThanOrEqual(600);
+    // (single floats: 599.99998, 29 Dec 2026)
+    expect(over.p[4]! - over.p[16]!).toBeGreaterThanOrEqual(599.99);
     expect(over.p[6]).toBeCloseTo(0.95, 5);
     expect(over.p[10]).toBeCloseTo(0.5, 5);
     expect(over.key & 1024).toBe(1024);

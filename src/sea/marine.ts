@@ -56,6 +56,17 @@ export function windSea(u10: number, to: number): SeaState {
   };
 }
 
+/** the player's own swells: their height [m] and their period [s] */
+const PICKED = { calm: [0, 8], slight: [0.6, 8], moderate: [1.5, 10], rough: [3, 12], storm: [6, 14] } as const;
+export type SeaPick = "auto" | keyof typeof PICKED;
+/** A sea with the player's own swell on it (settings.ts seaState), coming from `from` [° true]; "auto": as it is. */
+export function pickedSea(sea: SeaState, pick: SeaPick, from: number): SeaState {
+  if (pick === "auto") return sea;
+  const [hs, tp] = PICKED[pick];
+  const wind = pick === "calm" ? { ...sea.wind, hs: Math.min(sea.wind.hs, 0.05) } : sea.wind;
+  return { ...sea, wind, swell: { hs, tp, to: (((from + 180) % 360) * Math.PI) / 180 } };
+}
+
 /** The marine model's URL for a cell and a day (null: out of its reach). */
 export function marineUrl(lat: number, lon: number, ms: number, now: number): string | null {
   const day = Math.floor(ms / DAY) * DAY;

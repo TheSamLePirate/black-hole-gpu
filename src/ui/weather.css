@@ -143,6 +143,7 @@
 .wx-field input:checked::before { transform: translateX(20px); background: var(--k-on); }
 .wx-controls :focus-visible { outline: 2px solid var(--k-on); outline-offset: 2px; }
 .wx-note { font: 13px/1.35 var(--hud-font); color: var(--k-dim); }
+.wx-sea { border-top: 1px solid var(--k-edge); margin-top: 9px; padding-top: 7px; }
 .wx-air { border-top: 1px solid var(--k-edge); margin-top: 9px; padding-top: 7px; }
 .wx-air summary { padding: 2px 0; }
 .wx-air .wx-fields { grid-template-columns: repeat(3,minmax(0,1fr)); }

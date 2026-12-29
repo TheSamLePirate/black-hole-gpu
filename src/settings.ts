@@ -527,6 +527,8 @@ export interface Settings extends DroneTuning {
   gisFlight: boolean; // (PLAN-GIS-VIEWER-AAA V1) « GIS data »: the GIS project's layers drawn with a craft too (aircraft, spacecraft, space) — each layer's ✈ chooses
   seaLife: boolean; // the sea's own life where the AIS shows no ship near (game/seasim.ts): cargo ships, tankers, ferries, fishing and sailing boats, at anchor
   nearSea: "off" | "low" | "medium" | "high"; // the sea up close (sea/near-sea.ts): breakers, foam, the wash on the sand, the view under water
+  seaState: "auto" | "calm" | "slight" | "moderate" | "rough" | "storm"; // the Earth's sea: as the weather raises it, or the player's own (sea/marine.ts pickedSea)
+  seaFrom: number; // where a chosen swell comes from [° true]
   seaFft: boolean; // the sea's waves by FFT (sea/fft-gpu.ts: three cascades, their foam and relief) — off: the twelve trains
   tcas: boolean; // the TCAS for every craft in the air (PLAN-RADAR-AAA RD4): the transponders about graded, TA and RA shown and said
   trafficDelay: number; // the real aircraft drawn this far behind the real time [s] (0: live, carried on from their last report; two minutes: on their smoothed path)
@@ -1021,6 +1023,8 @@ export function defaultSettings(): Settings {
     atcRadio: "auto",
     tcas: true,
     nearSea: "medium",
+    seaState: "auto",
+    seaFrom: 270,
     seaFft: true,
     f35EnemyMissiles: true,
     f35Radar: true,
@@ -2654,6 +2658,8 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   atcRadio: "pref",
   tcas: "pref",
   nearSea: "pref",
+  seaState: "pref",
+  seaFrom: "pref",
   seaFft: "pref",
   f35EnemyMissiles: "pref",
   f35Radar: "pref",

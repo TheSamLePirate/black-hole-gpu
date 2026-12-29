@@ -93,15 +93,20 @@ test.skipIf(!E2E)(
         const p = await app.js<[number, number] | null>(`(() => {
           const c = __bh.renderer.nearSea.coast, A = c.anchor, R = Math.PI / 180, a = ${BEACH.sea} * R;
           const x0 = (${BEACH.lon} * R - A.lon) * A.east, z0 = -(${BEACH.lat} * R - A.lat) * A.north;
-          let best = null, least = 1e9, from = 900;
+          let from = 900;
           while (from > -200 && c.toShore(x0 + Math.sin(a) * from, z0 - Math.cos(a) * from) > 0) from -= 1;
-          for (let s = from - 60; s < from + 600; s += 0.5) { const x = x0 + Math.sin(a) * s, z = z0 - Math.cos(a) * s, d = Math.abs(c.toShore(x, z) - ${off}); if (d < least) { least = d; best = [x, z]; } }
-          return best && [(A.lat - best[1] / A.north) / R, (A.lon + best[0] / A.east) / R]; })()`);
+          // (the first place so far off, walking away from that edge: the nearest value of all was that of a hollow behind the beach, forty metres
+          // inland — the Almanarre, 29 Dec 2026)
+          for (let s = 0; s < 600; s += 0.25) { const m = from + (${off} < 0 ? -s : s), x = x0 + Math.sin(a) * m, z = z0 - Math.cos(a) * m;
+            if (${off} < 0 ? c.toShore(x, z) <= ${off} : c.toShore(x, z) >= ${off}) return [(A.lat - z / A.north) / R, (A.lon + x / A.east) / R]; }
+          return null; })()`);
         if (!p) throw new Error("no shore found");
         return p;
       };
+      let put: [number, number] = [0, 0];
       const place = async ([off, h, turn, pitch]: [number, number, number, number]) => {
         const p = await offShore(off);
+        put = p;
         // (read back, put right once: among cliffs the first reading, held over the ground, was fifteen metres off)
         for (let k = 0; k < 2; k++) {
           await at(p[0], p[1], h + geoid, BEACH.sea + turn, pitch);
@@ -212,6 +217,17 @@ test.skipIf(!E2E)(
           );
         const since = Date.now();
         while (Date.now() - since < 30_000 && !(await read())) await Bun.sleep(300);
+        // (put there again if the shore has moved since: placed on the coarse relief, the camera ended forty metres inland — 29 Dec 2026)
+        if (!["foot", "hover"].includes(name) || (name === "foot" && SPOT !== "almanarre")) {
+          const [was, now] = [put, await offShore(v[0])];
+          const moved = Math.hypot((now[0] - was[0]) * 111_100, (now[1] - was[1]) * 111_100 * Math.cos((now[0] * Math.PI) / 180));
+          if (moved > 2) {
+            console.log(JSON.stringify({ name, shoreMoved: +moved.toFixed(1) }));
+            await place(v);
+            const again = Date.now();
+            while (Date.now() - again < 30_000 && !(await read())) await Bun.sleep(300);
+          }
+        }
         if (!(await read())) console.log("(the coast or the bed still being read)");
         await Bun.sleep(3000);
         st = await stats();

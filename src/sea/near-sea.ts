@@ -121,6 +121,14 @@ export function seaChanged(a: NearSeaState, b: NearSeaState): boolean {
   return a.look.absorption.some((c, i) => Math.abs(c - b.look.absorption[i]!) > 0.25 * c);
 }
 
+/** Another swell altogether — a half more or less of it, by more than 40 cm, or turned by 25° —: the player's choice, not the weather's
+ *  drift; not waited for. */
+export function swellJumped(a: NearSeaState, b: NearSeaState): boolean {
+  const high = (s: NearSeaState) => Math.hypot(...s.swell.map((w) => w.height));
+  const [p, q] = [a.swell[0], b.swell[0]];
+  return Math.abs(high(a) - high(b)) > Math.max(0.4, 0.5 * high(a)) || (!!p && !!q && turned(p.towards, q.towards) > 0.43);
+}
+
 export class NearSeaLayer {
   /** a measure's lever, and the player's setting */
   on = true;
@@ -361,7 +369,10 @@ export class NearSeaLayer {
     if (
       !this.making &&
       this.failed < 3 &&
-      (!s || s.coast !== coast || s.quality !== v.quality || (v.now - s.born > SEA_KEPT_MS && seaChanged(s.state, v.sea)))
+      (!s ||
+        s.coast !== coast ||
+        s.quality !== v.quality ||
+        (v.now - s.born > (swellJumped(s.state, v.sea) ? 2000 : SEA_KEPT_MS) && seaChanged(s.state, v.sea)))
     )
       this.make(v, coast, [x, v.h, z]);
     if (!this.sea || this.sea.coast !== coast || !this.pipes || !v.probe) {

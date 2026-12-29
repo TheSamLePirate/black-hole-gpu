@@ -49,6 +49,18 @@ export default {
   "How far behind the real time the real aircraft are drawn: delayed, each flies the smoothest path through its known positions (its turns, its climbs as they were), banked and nose-up as the flight's laws ask; live, it is carried on from its last report and corrected at each new one.":
     "De combien de temps les avions réels sont montrés en retard sur le temps réel : en différé, chacun vole la trajectoire la plus lisse par ses positions connues (ses virages, ses montées tels qu'ils ont été), incliné et cabré comme le veulent les lois du vol ; en direct, il est prolongé depuis son dernier message et corrigé à chaque nouveau.",
   "Sea waves by FFT": "Vagues de la mer par FFT",
+  "Sea state": "État de la mer",
+  "As the weather": "Selon la météo",
+  "Flat calm": "Calme plat",
+  "Slight — 0.6 m": "Peu agitée — 0,6 m",
+  "Moderate — 1.5 m": "Agitée — 1,5 m",
+  "Rough — 3 m": "Forte — 3 m",
+  "Storm swell — 6 m": "Houle de tempête — 6 m",
+  "The swell on the Earth's seas. As the weather: what the wind raises, and with the real weather the swell measured there. The others: your own, whatever the weather — the wind's own waves stay on it, but for the flat calm.":
+    "La houle des mers de la Terre. Selon la météo : ce que le vent lève et, avec la météo réelle, la houle prévue sur place. Les autres : la vôtre, quel que soit le temps ; les vagues du vent restent dessus, sauf par calme plat.",
+  "Swell from": "Houle venant du",
+  "Where a chosen swell comes from, in degrees from the north: 270 rolls in from the west. It breaks on the shores that face it. No effect when the sea follows the weather.":
+    "D'où vient la houle choisie, en degrés depuis le nord : 270 arrive de l'ouest. Elle casse sur les rivages qui lui font face. Sans effet quand la mer suit la météo.",
   "The sea up close": "La mer de près",
   "Within some hundred metres of the Earth's shores and seas: breakers on the bar, foam, the wash running up the sand, the bed through the water, and the view from under it. Lower: coarser waves and less spray. Off: the open sea's waves up to the shore, lighter for small GPUs.":
     "À quelques centaines de mètres des rivages et des mers de la Terre : les rouleaux sur la barre, l'écume, le jet de rive sur le sable, le fond à travers l'eau, et la vue sous l'eau. Plus bas : des vagues plus grossières et moins d'embruns. Non : les vagues du large jusqu'au rivage, plus légères pour les petits GPU.",
