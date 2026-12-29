@@ -234,3 +234,33 @@ test("a Moon departure from anywhere on the orbit: aimed at the height asked, it
     expect(Math.abs((bp.rp - solarBody("moon")!.radius) / KM - 100)).toBeLessThan(20);
   }
 }, 480_000);
+
+test("a cruise across the planets: the map's step and one four times finer reach the same place, years on", () => {
+  // (29 Dec 2026: 7 million km apart after 1,500 days, at random from one trial of an aim to the next — the frame shaken by Saturn's
+  // moons sampled at steps of days, the Earth's last pull missed by steps of 540,000 km as it is left)
+  const t0 = 109.6;
+  const E = solarState("earth", t0);
+  const u = E.vel.map((v) => v / Math.hypot(...E.vel));
+  const X = E.pos.map((x, k) => x + u[k]! * 1.39e6 * KM) as Vec3;
+  const V = E.vel.map((v, k) => v + u[k]! * (10e3 / C)) as Vec3;
+  const end = (step: number) => predictOurs(X, V, t0, [], { tMax: 1500 * DAY, maxSteps: 100_000, step });
+  const [map, fine] = [end(0.02), end(0.005)];
+  const apart = Math.hypot(...map.pts.at(-1)!.map((x, k) => x - fine.pts.at(-1)![k]!)) / KM;
+  console.log(`  ${apart.toFixed(0)} km apart after 1,500 days, ${map.pts.length} and ${fine.pts.length} steps`);
+  expect(apart).toBeLessThan(50_000);
+  expect(map.pts.length).toBeLessThan(400);
+}, 60_000);
+
+test("to Saturn from 800 km up: aimed over its rings, nothing left to correct (refused from one point of the orbit in three)", () => {
+  // (the guides' chapter 2, 29 Dec 2026: « the aim at Saturn did not converge (it would pass 395,300 km away) »; from here, 95 million km)
+  const t0 = 109.6;
+  const s = earthStart(t0, 800, true);
+  const p = planOurTransfer(s.X, s.vel, t0, { kind: "transfer", target: "saturn", arrival: "orbit", altM: 200e3, returnAltM: 200e3 }, o);
+  if ("error" in p) throw new Error(p.error);
+  console.log(`  ${p.note}`);
+  const pass = (bPlane(p.path, "saturn")!.ca.d - solarBody("saturn")!.radius) / KM;
+  expect(Math.abs(pass - p.mission.goal.altM / 1e3)).toBeLessThan(1500);
+  // (raised over the rings: the height told is the one flown)
+  expect(p.mission.goal.altM / 1e3).toBeGreaterThan(80_000);
+  expect(Math.hypot(...p.nodes.find((n) => n.role === "mcc")!.dv) * C).toBeLessThan(20);
+}, 240_000);
