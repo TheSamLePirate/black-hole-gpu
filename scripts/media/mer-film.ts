@@ -69,21 +69,11 @@ export const SKIES = {
   /** a broken deck the low Sun shines through */
   rayons: sky({ wxVisibility: 24000, wx1Base: 1300, wx1Depth: 1500, wx1Cover: 52, wx3Base: 9000, wx3Cover: 10 }),
   /** a dawn's or an evening's high veil, a few clouds at the horizon */
-  aube: sky({
-    wxVisibility: 30000,
-    wx1Base: 1500,
-    wx1Depth: 700,
-    wx1Cover: 22,
-    wx2Base: 4500,
-    wx2Depth: 500,
-    wx2Cover: 25,
-    wx3Base: 9500,
-    wx3Cover: 35,
-  }),
+  aube: sky({ wxVisibility: 30000, wx1Base: 1500, wx1Depth: 800, wx1Cover: 26, wx3Base: 9500, wx3Cover: 30 }),
   /** cumulus to fly among */
   cumulus: sky({ wx1Base: 700, wx1Depth: 1300, wx1Cover: 45, wx3Base: 9500, wx3Cover: 12 }),
   /** the ocean's sky after the rain: torn, the light coming in shafts */
-  ocean: sky({ wxVisibility: 28000, wxSpeed: 9, wx1Base: 900, wx1Depth: 1800, wx1Cover: 60, wx2Base: 4000, wx2Cover: 25 }),
+  ocean: sky({ wxVisibility: 28000, wxSpeed: 9, wx1Base: 1000, wx1Depth: 1700, wx1Cover: 44 }),
 } as const;
 
 const path = (s: Shore, hold: number, label: string, keys: { u: number; at: At; look: At; fov: number }[]): Shot => ({
@@ -98,10 +88,11 @@ const PORQUEROLLES: [number, number] = [43.0085, 6.234];
 const ESTEREL: [number, number] = [43.4447, 6.925];
 const ENVAU: [number, number] = [43.2042, 5.4982];
 const HOSSEGOR: [number, number] = [43.6665, -1.444];
-const RONDINARA: [number, number] = [41.468, 9.2745];
+const CASSIS: [number, number] = [43.2008, 5.5475];
 const PALOMBAGGIA: [number, number] = [41.5575, 9.329];
 const RAZ: [number, number] = [48.0395, -4.7385];
-const BORA: [number, number] = [-16.543, -151.741];
+const BIARRITZ: [number, number] = [43.4835, -1.5625];
+const NICE: [number, number] = [43.6945, 7.266];
 const CAVALIERE: [number, number] = [43.1525, 6.4291];
 const JUILLET = "2026-07-10";
 
@@ -138,7 +129,7 @@ export const TAKES: Take[] = [
     label: "the calanque of En-Vau",
     ...{ hold: 9, place: ENVAU, day: JUILLET, sun: 38, rise: true, sky: "beau", swell: [0.6, 7], before: 4 },
     heli: { kind: "ec130", at: [335, -5, 52], turn: 184, speed: 13 },
-    shot: () => ({ kind: "orbit", yaw: [-38, 6], pitch: [10, 20], dist: [30, 46], fov: [46, 52], hold: 9, label: "envau" }),
+    shot: () => ({ kind: "orbit", yaw: [-22, 6], pitch: [6, 17], dist: [28, 44], fov: [46, 52], hold: 9, label: "envau" }),
   },
   {
     name: "rouleaux",
@@ -161,6 +152,8 @@ export const TAKES: Take[] = [
     name: "voiliers",
     label: "sails off Porquerolles",
     ...{ hold: 8, place: PORQUEROLLES, day: JUILLET, sun: 26, sky: "beau", swell: [0.4, 6], before: 5 },
+    // (in the hover behind the eye: the ships are drawn about the craft flown)
+    heli: { kind: "ec130", at: [40, -330, 60], turn: 90, speed: 0 },
     boats: [
       { type: 36, len: 14, beam: 4.4, at: [170, 0, 0], turn: 80, speed: 3 },
       { type: 36, len: 12, beam: 3.9, at: [250, -70, 0], turn: 95, speed: 2.6 },
@@ -180,7 +173,7 @@ export const TAKES: Take[] = [
     heli: { kind: "ec130", at: [230, -210, 48], turn: 95, speed: 26, then: [[2.5, { turn: 122 }]] },
     boats: [
       { type: 36, len: 14, beam: 4.4, at: [205, 40, 0], turn: 80, speed: 3 },
-      { type: 36, len: 12, beam: 3.9, at: [150, 110, 0], turn: 100, speed: 2.6 },
+      { type: 36, len: 12, beam: 3.9, at: [165, 150, 0], turn: 100, speed: 2.6 },
     ],
     shot: () => ({ kind: "orbit", yaw: [-42, 18], pitch: [30, 16], dist: [34, 44], fov: [50, 44], hold: 8, label: "porquerolles" }),
   },
@@ -190,63 +183,57 @@ export const TAKES: Take[] = [
     ...{ hold: 12, place: PORQUEROLLES, day: JUILLET, sun: 48, sky: "beau", swell: [0.5, 6], before: 5 },
     heli: { kind: "ec130", at: [112, -150, 25], turn: 97, speed: 24 },
     boats: [
-      { type: 36, len: 14, beam: 4.4, at: [136, 8, 0], turn: 88, speed: 0.8 },
-      { type: 36, len: 12, beam: 3.9, at: [84, 92, 0], turn: 100, speed: 2 },
+      { type: 36, len: 14, beam: 4.4, at: [104, 40, 0], turn: 88, speed: 0.8 },
+      { type: 36, len: 12, beam: 3.9, at: [70, 130, 0], turn: 100, speed: 2 },
     ],
     shot: (s) =>
       path(s, 7, "dessous", [
-        { u: 0, at: [160, -24, -3.2], look: [137, 8, 0.6], fov: 60 },
-        { u: 0.4, at: [156, -13, -0.15], look: [132, 14, 3.5], fov: 56 },
-        { u: 0.58, at: [154, -8, 1.8], look: [124, 24, 6], fov: 54 },
-        { u: 1, at: [148, 4, 8], look: [100, 62, 9], fov: 48 },
+        { u: 0, at: [166, -30, -3.2], look: [134, 8, 0.8], fov: 60 },
+        { u: 0.4, at: [161, -18, -0.15], look: [118, 26, 4], fov: 56 },
+        { u: 0.58, at: [158, -12, 1.8], look: [112, 38, 7], fov: 53 },
+        { u: 1, at: [150, 2, 9], look: [92, 74, 10], fov: 47 },
       ]),
   },
   {
-    name: "rondinara",
-    label: "the shell of Rondinara",
-    ...{ hold: 9, place: RONDINARA, day: JUILLET, sun: 40, rise: true, sky: "beau", swell: [0.4, 6], before: 3, high: true },
-    heli: { kind: "h145", at: [420, -260, 150], turn: 118, speed: 30, then: [[1, { turn: 150 }]] },
-    shot: () => ({
-      kind: "chase",
-      back: [46, 30],
-      up: [14, 9],
-      side: [-14, 10],
-      fov: [54, 48],
-      bank: 0.4,
-      lag: 0.7,
-      ahead: 40,
-      hold: 9,
-      label: "rondinara",
-    }),
+    name: "canaille",
+    label: "the ochre cliffs of the cap Canaille",
+    ...{ hold: 9, place: CASSIS, day: JUILLET, sun: 20, sky: "beau", swell: [0.7, 7], before: 3, high: true },
+    heli: { kind: "h145", at: [210, -330, 135], turn: 92, speed: 32 },
+    shot: () => ({ kind: "track", side: [-58, -40], up: [-6, 16], along: [34, -30], fov: [54, 48], lag: 0.6, hold: 9, label: "canaille" }),
   },
   {
     name: "cockpit",
-    label: "from the pilot's seat, the coast in the bubble",
-    ...{ hold: 5, place: RONDINARA, day: JUILLET, sun: 34, rise: true, sky: "beau", swell: [0.4, 6], before: 3, high: true },
-    heli: { kind: "ec130", at: [300, -330, 95], turn: 125, speed: 30, then: [[0.5, { turn: 145 }]] },
-    shot: () => ({ kind: "cockpit", yaw: [16, -10], pitch: [-7, -10], fov: [68, 64], hold: 5, label: "cockpit" }),
+    label: "from the pilot's seat, the Estérel in the bubble",
+    ...{ hold: 5, place: ESTEREL, day: JUILLET, sun: 27, rise: true, sky: "beau", swell: [0.6, 7], before: 3, high: true },
+    heli: { kind: "ec130", at: [230, -340, 80], turn: 72, speed: 30, then: [[0.5, { turn: 90 }]] },
+    shot: () => ({ kind: "cockpit", yaw: [20, 4], pitch: [-6, -9], fov: [68, 64], hold: 5, label: "cockpit" }),
   },
   {
-    name: "lagon",
-    label: "Bora Bora",
-    ...{ hold: 8, place: BORA, day: JUILLET, sun: 40, rise: true, sky: "beau", swell: [0.5, 7], before: 3 },
-    heli: { kind: "ec130", at: [260, -240, 62], turn: 100, speed: 27, then: [[2, { turn: 80 }]] },
-    shot: () => ({ kind: "orbit", yaw: [-150, -60], pitch: [10, 16], dist: [40, 50], fov: [50, 46], hold: 8, label: "lagon" }),
+    name: "biarritz",
+    label: "the Grande Plage of Biarritz",
+    ...{ hold: 8, place: BIARRITZ, day: JUILLET, sun: 30, sky: "beau", swell: [1.7, 11], before: 7 },
+    heli: { kind: "ec130", at: [185, 40, 48], turn: -90, speed: 25 },
+    shot: () => ({ kind: "orbit", yaw: [70, 16], pitch: [13, 18], dist: [36, 50], fov: [52, 48], hold: 8, label: "biarritz" }),
   },
   {
     name: "navire",
-    label: "the H145 over a ship's bow wave",
-    ...{ hold: 9, place: CAVALIERE, day: JUILLET, sun: 9, sky: "aube", swell: [1.4, 9], shafts: 140, before: 6 },
-    heli: { kind: "h145", at: [560, -95, 34], turn: 90, speed: 14, then: [[0.1, { ias: 11 }]] },
+    label: "a ship's bow wave, the H145 over it, the Sun behind",
+    ...{ hold: 9, place: CAVALIERE, sea: 180, day: JUILLET, sun: 9, sky: "aube", swell: [1.2, 9], shafts: 140, before: 6 },
+    heli: { kind: "h145", at: [478, -128, 40], turn: 90, speed: 13 },
     boats: [{ type: 60, len: 128, beam: 21, at: [505, -150, 0], turn: 90, speed: 9 }],
-    shot: () => ({ kind: "track", side: [44, 30], up: [-14, 14], along: [-50, 12], fov: [52, 50], lag: 0.6, hold: 9, label: "navire" }),
+    shot: (s) =>
+      path(s, 9, "navire", [
+        { u: 0, at: [586, -24, 4.5], look: [508, -98, 16], fov: 50 },
+        { u: 0.5, at: [592, -22, 10], look: [505, -52, 20], fov: 52 },
+        { u: 1, at: [598, -58, 22], look: [496, 62, 22], fov: 50 },
+      ]),
   },
   {
     name: "raz",
     label: "the pointe du Raz, the ocean and the shafts of light",
-    ...{ hold: 9, place: RAZ, day: JUILLET, sun: 17, sky: "ocean", swell: [3.2, 13], shafts: 220, before: 8 },
-    heli: { kind: "h145", at: [240, 150, 46], turn: -88, speed: 26 },
-    shot: () => ({ kind: "orbit", yaw: [118, 48], pitch: [4, 10], dist: [46, 34], fov: [52, 46], hold: 9, label: "raz" }),
+    ...{ hold: 9, place: RAZ, sea: 195, day: JUILLET, sun: 11, sky: "ocean", swell: [3, 13], shafts: 220, before: 8 },
+    heli: { kind: "h145", at: [190, -300, 52], turn: 95, speed: 27 },
+    shot: () => ({ kind: "orbit", yaw: [-34, 20], pitch: [5, 11], dist: [30, 44], fov: [54, 48], hold: 9, label: "raz" }),
   },
   {
     name: "nuages",
@@ -260,7 +247,7 @@ export const TAKES: Take[] = [
     label: "in the hover, its breath on the water",
     ...{ hold: 9, place: PAMPELONNE, day: JUILLET, sun: 6, rise: true, sky: "aube", swell: [0.4, 7], shafts: 140, before: 8 },
     heli: { kind: "ec130", at: [70, 0, 7], turn: 70, speed: 0 },
-    shot: () => ({ kind: "orbit", yaw: [-150, -60], pitch: [3, 9], dist: [17, 23], fov: [54, 48], hold: 9, label: "souffle" }),
+    shot: () => ({ kind: "orbit", yaw: [-150, -92], pitch: [3, 8], dist: [17, 22], fov: [54, 48], hold: 9, label: "souffle" }),
   },
   {
     name: "rayons",
@@ -277,7 +264,7 @@ export const TAKES: Take[] = [
     name: "fin",
     label: "it flies off into the Sun",
     ...{ hold: 11, place: HOSSEGOR, day: JUILLET, sun: 3.2, sky: "aube", swell: [1.1, 11], shafts: 200, before: 5 },
-    heli: { kind: "ec130", at: [30, 6, 13], turn: 0, speed: 16, then: [[1, { ias: 38, alt: 60 }]] },
+    heli: { kind: "ec130", sunward: true, at: [26, -3, 13], turn: 0, speed: 16, then: [[1, { ias: 38, alt: 60 }]] },
     shot: (s) => {
       const a = ((s.sun - s.sea) * Math.PI) / 180;
       return path(s, 11, "fin", [
@@ -285,6 +272,17 @@ export const TAKES: Take[] = [
         { u: 1, at: [-34, -4, 15], look: [500 * Math.cos(a), 500 * Math.sin(a), 46], fov: 38 },
       ]);
     },
+  },
+  {
+    name: "nuit",
+    label: "the blue hour, Nice and its lights in the water",
+    ...{ hold: 9, place: NICE, day: JUILLET, sun: -8.5, sky: "aube", swell: [0.35, 6], before: 4 },
+    heli: { kind: "h145", at: [150, -120, 34], turn: 92, speed: 20 },
+    shot: (s) =>
+      path(s, 9, "nuit", [
+        { u: 0, at: [330, -50, 3], look: [0, -20, 26], fov: 50 },
+        { u: 1, at: [300, 20, 12], look: [0, 60, 24], fov: 44 },
+      ]),
   },
 ];
 
@@ -309,9 +307,9 @@ export const EDIT: {
   { name: "esterel", part: "jour", bars: 3, surf: 0.35, cap: ["L'Estérel", "Côte d'Azur"] },
   { name: "envau", part: "jour", bars: 3, surf: 0.2, cap: ["Calanque d'En-Vau", "Marseille"] },
   { name: "zenith", part: "jour", bars: 2, surf: 0.45, cap: ["Palombaggia", "Corse"] },
-  { name: "rondinara", part: "jour", bars: 3, surf: 0.15, cap: ["Rondinara", "Corse"] },
+  { name: "canaille", part: "jour", bars: 3, surf: 0.15, cap: ["Cap Canaille", "Cassis"] },
   { name: "cockpit", part: "jour", bars: 1.5, surf: 0 },
-  { name: "lagon", part: "jour", bars: 3, surf: 0.25, cap: ["Bora Bora", "Polynésie française"] },
+  { name: "biarritz", part: "jour", bars: 3, surf: 0.5, cap: ["Biarritz", "La Grande Plage"] },
   { name: "voiliers", part: "jour", bars: 2.5, surf: 0.3, cap: ["Porquerolles", "Îles d'Hyères"] },
   { name: "porquerolles", part: "jour", bars: 2, surf: 0.25 },
   { name: "rouleaux", part: "jour", bars: 2, surf: 1, cap: ["Hossegor", "Landes"] },
@@ -322,7 +320,8 @@ export const EDIT: {
   { name: "raz", part: "soir", bars: 3, surf: 0.8, cap: ["Pointe du Raz", "Finistère"] },
   { name: "nuages", part: "soir", bars: 3, fade: true, surf: 0 },
   { name: "rayons", part: "soir", bars: 3, fade: true, surf: 0.6 },
-  { name: "fin", part: "soir", bars: 4, surf: 0.5 },
+  { name: "fin", part: "soir", bars: 4, fade: true, surf: 0.5 },
+  { name: "nuit", part: "soir", bars: 3, surf: 0.25, cap: ["Nice", "La baie des Anges"] },
 ];
 /** a passage's length, and what is left out of each shot's start: its light settling after the jump (soho-film-cut.ts) [frames] */
 export const FADE_F = 18;
