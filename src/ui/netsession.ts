@@ -693,7 +693,13 @@ export class NetSession {
           // (a crew screen asks for a station aboard: the pilot's agreement — its orders live then, no light's time)
           const m = net.room?.members.find((x) => x.slot === from);
           if (m?.role !== "instruments") return;
-          const st = String((ev as unknown as { station?: unknown }).station ?? "").slice(0, 24);
+          const s0 = ev as unknown as { station?: unknown; call?: unknown; post?: Partial<Record<"fr" | "en", unknown>> };
+          // (the post's name in our language; an older console's line, in its own)
+          const post = s0.post?.[lang];
+          const st = (typeof s0.call === "string" && typeof post === "string" ? `${s0.call} · ${post}` : String(s0.station ?? "")).slice(
+            0,
+            32,
+          );
           const answer = (yes: boolean) => {
             this.crewAboard.set(from, yes);
             this.net?.event({ kind: "crew-aboard-ok", to: from, ok: yes });
@@ -1059,9 +1065,15 @@ export class NetSession {
           const r = this.coop?.id === c1.id ? this.coop?.roles.get(c1.role as string) : undefined;
           if (r && (r.slot === null || r.slot === from)) r.slot = from;
         } else if (e.kind === "coopst") {
-          const c2 = ev as unknown as { id?: unknown; role?: unknown; i?: unknown; ended?: unknown; ok?: unknown };
+          const c2 = ev as unknown as { id?: unknown; role?: unknown; i?: unknown; ended?: unknown; ok?: unknown; left?: unknown };
           const r = this.coop?.id === c2.id ? this.coop?.roles.get(c2.role as string) : undefined;
           if (!r || r.slot !== from || typeof c2.i !== "number") return;
+          // (his mission stopped — another craft taken —: the role free again, from its start)
+          if (c2.left) {
+            Object.assign(r, { slot: null, i: 0 });
+            this.d.toast(tf("{0} left it: the role {1} is free (Network › Results)", this.nameOf(from), this.roleTitle(c2.role as string)));
+            return;
+          }
           r.i = Math.max(0, Math.min(r.n, c2.i));
           r.ended = !!c2.ended;
           r.ok = !!c2.ok;
@@ -1726,6 +1738,10 @@ export class NetSession {
     const r = C?.roles.get(roleId);
     if (!net?.room || !C || !r) return t("No co-op mission here");
     if (r.slot !== null && r.slot !== net.room.slot) return tf("The role {0} is taken", this.roleTitle(roleId));
+    // (our role begun again: its mission set down for the new one, not left)
+    const flown = this.d.camera.spaceMission?.M.id;
+    if (flown === `coop:${C.id}:${roleId}`) this.d.camera.spaceMission = null;
+    else if (flown?.startsWith("coop:")) this.d.camera.spaceMissionStop();
     r.slot = net.room.slot;
     C.mine = roleId;
     this.coopNear = COOP_MISSIONS.find((m) => m.id === C.id)?.roles.find((x) => x.id === roleId)?.near ?? null;
@@ -1755,10 +1771,17 @@ export class NetSession {
   }
 
   /** Our role's progress (the mission controller's): ours updated, told to the room. */
-  private coopProgress(p: { id: string; i: number; n: number; ended: boolean; ok: boolean }) {
+  private coopProgress(p: { id: string; i: number; n: number; ended: boolean; ok: boolean; left?: boolean }) {
     const C = this.coop;
     if (!C?.mine || p.id !== `coop:${C.id}:${C.mine}`) return;
     const r = C.roles.get(C.mine)!;
+    // (stopped: the role given back to the room)
+    if (p.left) {
+      this.net?.event({ kind: "coopst", id: C.id, role: C.mine, i: 0, ended: false, ok: false, left: true });
+      Object.assign(r, { slot: null, i: 0 });
+      C.mine = null;
+      return;
+    }
     Object.assign(r, { i: p.i, n: p.n, ended: p.ended, ok: p.ok });
     this.net?.event({ kind: "coopst", id: C.id, role: C.mine, i: p.i, ended: p.ended, ok: p.ok });
     // (the mission judged by the session's next frame: our role's own report comes right after this, and took its place)

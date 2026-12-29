@@ -26,7 +26,7 @@ import type { RadioControls } from "../input/radios";
 import type { KeyAction } from "../input/keymap";
 import { spaceTemplate, standardTemplate } from "../input/profiles";
 import { sharedPad } from "../gamepad";
-import { onEscape } from "./keys";
+import { onEscape, STAYS } from "./keys";
 import { button, el, h } from "./kit";
 import { RadioPanel } from "./radio-panel";
 
@@ -153,11 +153,15 @@ export class PadsScreen {
     this.root = h("div", { class: "k-modal" }, frame);
     document.body.append(this.root);
     this.unEscape = onEscape(() => {
-      if (this.radio?.escape()) return;
-      if (this.listening) {
-        this.listening = null;
+      if (this.radio?.escape()) return STAYS;
+      // (a button or an axis awaited, a calibration under way: that let go, the screen stays)
+      if (this.listening || this.calib) {
+        this.listening = this.calib = null;
         this.render();
-      } else this.close(true);
+        return STAYS;
+      }
+      this.close(true);
+      return undefined;
     });
     this.shownModels = "";
     // (nothing flown from the devices while they are being set)

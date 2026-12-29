@@ -2490,6 +2490,14 @@ __bh.game.near("gargantua", { rM: 12 });   // a static observer 12 M from Gargan
 ```
 *Used in:* `assist-approach.e2e.test.ts`, `assist-descent.e2e.test.ts`, `assist-handover.e2e.test.ts`, `place-docked.e2e.test.ts`, `tests/flight/scenarios/orbit.ts`.
 
+### `__bh.game.flyby(rM = 40, peM = 7.75)` → string
+
+Places the flown craft `rM` [M] from Gargantua, on its way in along the prograde equatorial geodesic whose closest pass is `peM` [M], barely unbound (E = 1.001): the engines cold, it goes round and out past `rM` again. The hole targeted, no autopilot engaged. The start of the campaign's « 6 · The slingshot ».
+
+```js
+__bh.game.flyby();        // 40 M out, 7.75 M at the closest: about 47 h of flight
+```
+
 ### `__bh.game.now()` → number
 
 The scene's time now [M] (`ctx.time()`).
@@ -2992,6 +3000,7 @@ controller's own. Used by
 | `droneRun` | `DroneRun \| null` | The drone flown. `flight` (`drone/flight.ts`: `position()`, `geodetic()`, `heightOverGround()`, `localAxes()`, `onGround`, `state` — `battery.usedMah` among it; (DS5) `air.ring` [4], each rotor's lagged vortex-ring factor (1: none, 0.8 at the ring's core), `air.noise` [4] its propwash noise —, (DS5) `gap` [4] each rotor's height over the surface along its axis [m] (the ground's plane, or a roof or deck under its hub; Infinity tilted past ~78°), `env.wind` the air's velocity in its frame [m/s east, north, up], `fc.arming` — `armed`, `reasons()`, `angleMode`, `horizonMode`), `radio` (its switches), `view` (the views' smoothed heading and its last posed axes), `armedS`, `homeH`, `home`, `radioOwns` (the switches the radio plugged in sets this frame — DS3). Null without the drone. |
 | `dronePad` · `dronePadOut` | `DronePad` · `DronePadOut \| null` | (DS3) The FPV drone on a game pad (`input/dronepad.ts`): its sticks by `settings.droneStickMode`, its throttle by `settings.droneThrottle` (`"centre"`: 0.5 at rest, the 3D drone's no thrust), its buttons' presses (A arm, X mode, Y relaunch); `dronePadOut` this frame's (null: the drone not flown, no pad, the controllers' screen open). |
 | `radioRead` | `() => RadioRead \| null` | (DS3) This frame's FPV radio (main.ts: `RadioControls.read()` while the drone is flown; null else, or while the controllers' screen is open). |
+| `droneRelaunchKey()` | `() → string` | ⇧X from the keyboard: on the ground, or a second time within 2 s, the relaunch; in the air, the throttle cut and said — ⇧ is also the throttle up |
 | `droneSystem(what)` | `("arm" \| "mode" \| "relaunch" \| "turtle" \| "althold") → string` | The keys' actions, saying what was done. `"arm"`: the arm switch flipped; on with arming refused, it says why (`BOOTGRACE`, `THROTTLE`…). `"mode"`: Angle → Horizon → Acro. `"relaunch"`: set down again where it was set down, disarmed at once, a fresh pack, the timer at 0, its map's trace cleared. (DS13) `"althold"`: its ALT HOLD switch flipped (« ALT HOLD on: the height held once in the air », « ALT HOLD: the height held — the left stick climbs or descends », « ALT HOLD off: the throttle is yours again »); refused without a barometer (the tiny whoop) or when a radio holds it; a photo drone's next mode. Keys: U, F, ⇧X, G, T; the pad's A, X, Y, B, RB. |
 | `droneMapData()` | `→ DroneMapData \| null` | (DS13) What the drone's tactical map draws (`ui/drone-map.ts`): `lat`, `lon` [°], `hdg` [rad from north — the views' eased heading], `trail` [{`lat`, `lon`, `h` over its take-off}, 10 a second of flight at most, a point after 0.3 m across or 1 m up or down, 6 000 at most, cleared at the relaunch], `home`, `gates` [{`lat`, `lon`, `hdg`, `w`, `next`}] of the race or lesson flown, `others` [] (the room's drones are added by main.ts from `NetSession.roomDrones`). Null unless the drone is flown. |
 | `onDronePadAction` | `(a: DronePadGameAction) → void` | (DS13) The drone pad's buttons that are the game's (`input/dronepad.ts DRONE_PAD_BUTTONS`), set by main.ts: `view` (LB, the next view, the spectator left out), `release` (View, ⌫), `pause` (Menu), `map` (L3, `settings.droneMap`), `mapOut` / `mapIn` (D-pad ← →, `settings.droneMapRange`), `tiltUp` / `tiltDown` (D-pad ↑ ↓: the FPV camera's tilt ±5° — `droneCamTilt` 0…60 — or a photo drone's gimbal 0° / −90°), `photo` (R3, the view saved as a PNG). |
@@ -3996,6 +4005,7 @@ from the Earth and dropped when that delay (the light's time divided by the warp
 | member | type | meaning |
 |---|---|---|
 | `update(input)` | `(i: CapcomInput) => Timed[]` | the frame's lines and when they arrive |
+| `hear(input)` | `(i: CapcomInput \| null) => VoiceLine[]` | the frame's lines that have just arrived, those on their way kept until they do; `null` (nobody flies, a helicopter, another's craft) or another `callsign`: the history and the lines on their way dropped — what main.ts calls |
 | `reset()` | `() => void` | forgets the flight's history (a new flight) |
 | `blackout` | `boolean` | in the plasma's blackout now (the lines held till it ends) |
 

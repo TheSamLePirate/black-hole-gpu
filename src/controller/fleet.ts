@@ -198,7 +198,7 @@ function switchVessel(this: CameraController, id: VesselId, o: { takenOver?: boo
   /** what was flown in the craft left ends with it, and is said — not in a craft of the fleet taken over: its fight goes on */
   const leaving = (): string => {
     if (o.takenOver) this.activityCraft = id;
-    return !o.takenOver && activitiesLeft(this, id).length ? ` — ${t_("what was flown in the craft left has ended")}` : "";
+    return o.takenOver ? "" : activitiesLeft(this, id);
   };
   // (the F-35 is where it is flown: chosen, it is put on a runway — the nearest — by the page's hook)
   if (!to && ((isAircraft(id) && this.onJetStart) || drone || heli)) {

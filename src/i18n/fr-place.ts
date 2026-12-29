@@ -107,6 +107,7 @@ export default {
   "{0}: {1} km above it, at rest": "{0} : à {1} km au-dessus, immobile",
   "Before the wormhole (our side), at rest": "Devant le trou de ver (notre côté), immobile",
   "Before the wormhole (Gargantua's side), at rest": "Devant le trou de ver (côté Gargantua), immobile",
+  "Gargantua: falling past it from {0} M, {1} M at the closest": "Gargantua : en chute libre depuis {0} M, {1} M au plus près",
   "Gargantua: {0} M from it, static": "Gargantua : à {0} M, immobile",
   "{0}: lined up, runway {1}": "{0} : aligné, piste {1}",
   "{0} m down it, clear of a parked craft": "{0} m plus loin, un appareil stationné devant",

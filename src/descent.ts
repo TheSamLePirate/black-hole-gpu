@@ -23,6 +23,10 @@ export const V_TD = 0.8;
 export const H_TD = 3;
 /** the share of the net thrust (over the weight) the vertical braking curve asks for: half kept in hand */
 const KV = 0.45;
+/** …and at most this [m/s²]: 2 g, over any crewed engine's. The Cinema's 1 000 g asked for a curve steeper than the frames can
+ *  fly — 20 m/s down to 0.8 within 5 cm —: its feed-forward's gain (aV / v: 200 a second, at 30 frames a second) kicked the craft
+ *  back up each frame, held 5 cm over the last 3 m for ever, never landed on the Moon nor on Mars (29 Dec 2026) */
+export const AV_MAX = 20;
 /** the share of what the weight and the vertical braking leave that the braking across the ground asks for */
 const KH = 0.8;
 /** the time constant of the last hundreds of metres to the pad [s] (d / τ: no overshoot) */
@@ -88,7 +92,7 @@ export interface DescentCmd {
 /** The accelerations the braking curves ask for [m/s²]: down — a share of the net thrust —, across — a share of what is left. */
 export function brakingAccels(aT: number, g: number) {
   const net = Math.max(aT - g, 0.05 * aT);
-  const aV = KV * net;
+  const aV = Math.min(KV * net, AV_MAX);
   const aH = Math.max(KH * Math.sqrt(Math.max(aT * aT - (g + aV) ** 2, 0)), 0.1 * aT);
   return { aV, aH, net };
 }
@@ -223,5 +227,7 @@ function orbitOf(mu: number, r: Vec3, v: Vec3) {
 
 /** On the vertical braking curve (above its last metres): its deceleration as the craft falls along it. */
 function follow(down: number, vB: number, vv: number, aV: number) {
-  return down === vB && vB > V_TD && vv < 0 ? aV * Math.min(-vv / vB, 2) : 0;
+  // (slower than the touchdown's sink, fading out: nothing to brake — it held the craft still at 0.06 m/s over the last 3 m of Mars)
+  const slow = Math.min(-vv / V_TD, 1) ** 2;
+  return down === vB && vB > V_TD && vv < 0 ? aV * Math.min(-vv / vB, 2) * slow : 0;
 }

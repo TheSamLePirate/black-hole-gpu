@@ -2,6 +2,7 @@
  * Pure logic & plain-language status/coaching generator for the Visual Copilot Deck
  * (`src/ui/visual-assist.ts`). Zero DOM dependencies — 100% unit-testable.
  */
+import type { FcuAsk } from "../controller/fcu-acts";
 import type { Text } from "../i18n";
 
 export type VisualCraftKind = "a320" | "f35" | "space";
@@ -17,7 +18,8 @@ export interface VisualAssistSnapshot {
   a320?: {
     ap: boolean;
     athr: boolean;
-    fd: boolean;
+    fd1: boolean;
+    fd2: boolean;
     loc: boolean;
     appr: boolean;
     exped: boolean;
@@ -25,9 +27,13 @@ export interface VisualAssistSnapshot {
     lat: string;
     spd: number;
     spdManaged: boolean;
+    /** the speed's window in Mach (null: in knots) */
+    mach: number | null;
     hdg: number;
     alt: number;
     vs: number;
+    /** the vertical window in degrees of path (null: in ft/min) */
+    fpa: number | null;
     flapLever: number;
     gearDown: boolean;
     speedBrake: number;
@@ -74,6 +80,38 @@ export interface VisualStatusText {
   summary: Text;
   nextTip: Text | null;
 }
+
+type A320Snap = NonNullable<VisualAssistSnapshot["a320"]>;
+
+/** What each button of the deck's FCU asks of the A320's own (controller/fcu-acts.ts fcuAct: typed — a name the FCU does not know
+ *  does not compile. Before 29 Dec 2026 it sent the cockpit's Nasal calls by their text: FD, LOC and APPR were none of them). */
+export const A320_FCU = {
+  ap1: () => [{ button: "ap1" }],
+  athr: () => [{ button: "athr" }],
+  // (both flight directors as one lamp: the lit ones out, else both on)
+  fd: (a) => (["fd1", "fd2"] as const).filter((k) => a[k] === (a.fd1 || a.fd2)).map((button) => ({ button })),
+  loc: () => [{ button: "loc" }],
+  appr: () => [{ button: "appr" }],
+  exped: () => [{ button: "exped" }],
+  spdDown: (a) => [{ knob: "spd", op: "turn", n: a.mach === null ? -10 : -1 }],
+  spdUp: (a) => [{ knob: "spd", op: "turn", n: a.mach === null ? 10 : 1 }],
+  spdPush: () => [{ knob: "spd", op: "push" }],
+  spdPull: () => [{ knob: "spd", op: "pull" }],
+  hdgDown: () => [{ knob: "hdg", op: "turn", n: -10 }],
+  hdgUp: () => [{ knob: "hdg", op: "turn", n: 10 }],
+  hdgPush: () => [{ knob: "hdg", op: "push" }],
+  hdgPull: () => [{ knob: "hdg", op: "pull" }],
+  // (a thousand feet whatever the knob's own step, 100 or 1 000)
+  altDown: (a) => [{ knob: "alt", op: "set", value: a.alt - 1000 }],
+  altUp: (a) => [{ knob: "alt", op: "set", value: a.alt + 1000 }],
+  altPush: () => [{ knob: "alt", op: "push" }],
+  altPull: () => [{ knob: "alt", op: "pull" }],
+  vsDown: () => [{ knob: "vs", op: "turn", n: -5 }],
+  vsUp: () => [{ knob: "vs", op: "turn", n: 5 }],
+  vsPush: () => [{ knob: "vs", op: "push" }],
+  vsPull: () => [{ knob: "vs", op: "pull" }],
+} satisfies Record<string, (a: A320Snap) => FcuAsk[]>;
+export type A320FcuKey = keyof typeof A320_FCU;
 
 const FLAP_NAMES = ["UP", "1+F", "2", "3", "FULL"] as const;
 
@@ -123,8 +161,8 @@ export function describeCraftStatus(s: VisualAssistSnapshot): VisualStatusText {
       };
     } else if (!s.onGround && a.flapLever > 0 && s.iasKt > 210) {
       nextTip = {
-        fr: `Volets sur ${FLAP_NAMES[a.flapLever] ?? a.flapLever} à ${Math.round(s.iasKt)} kt — rentrez les volets (P) pour accélérer.`,
-        en: `Flaps at ${FLAP_NAMES[a.flapLever] ?? a.flapLever} at ${Math.round(s.iasKt)} kt — retract flaps (P) to accelerate.`,
+        fr: `Volets sur ${FLAP_NAMES[a.flapLever] ?? a.flapLever} à ${Math.round(s.iasKt)} kt — rentrez les volets (la roue : Configuration) pour accélérer.`,
+        en: `Flaps at ${FLAP_NAMES[a.flapLever] ?? a.flapLever} at ${Math.round(s.iasKt)} kt — retract the flaps (the wheel: Configuration) to accelerate.`,
       };
     }
 

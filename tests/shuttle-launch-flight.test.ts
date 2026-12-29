@@ -111,7 +111,7 @@ describe("the Shuttle's launch, on the real controller", () => {
       ).toBe(true);
       const said = circling(w)!;
       console.log(
-        `    ${said} · ${g.toFixed(2)} g · ${(q / 1e3).toFixed(1)} kPa · cut at ${(last!.t - 18).toFixed(0)} s, ${(100 * last!.tank).toFixed(1)} % left`,
+        `    ${said} · ${g.toFixed(2)} g · ${(q / 1e3).toFixed(1)} kPa · cut at ${(last!.t - 18).toFixed(0)} s, ${(100 * last!.tank).toFixed(1)} % left · ${(last!.apoapsis / 1e3).toFixed(1)} × ${(last!.periapsis / 1e3).toFixed(1)} km`,
       );
       expect(Math.abs(Number(/\((\d+) km\)/.exec(said)![1]) - altKm)).toBeLessThanOrEqual(3);
       expect(last!.incDeg).toBeCloseTo(incDeg, 0);

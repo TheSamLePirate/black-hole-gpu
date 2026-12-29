@@ -64,6 +64,17 @@ describe("the cockpit's controls, each on its order", () => {
     expect([deck.changed("heli/audio/vhf1", 0.5), deck.changed("elsewhere", 1)]).toEqual([true, false]);
     expect(took()).toEqual([[], []]);
   });
+  test("AP1, AP2, A.TRIM say OFF, in yellow: lit off, dark once engaged, dark with no current (lit the other way round, 29 Dec 2026)", () => {
+    const lamps = (o: Partial<HeliDeckState>) => {
+      const { deck, at } = bench(o);
+      at.sys.volts.bus = at.sys.volts.bus.map(() => (o.nr === 0 ? 0 : 28)) as typeof at.sys.volts.bus;
+      const P = deck.step();
+      return ["ap1", "ap2", "atrim"].map((k) => P[`heli/ap/${k}`]);
+    };
+    expect(lamps({ mode: "gtc" })).toEqual([0, 0, 0]);
+    expect(lamps({ mode: "off" })).toEqual([1, 1, 1]);
+    expect(lamps({ mode: "off", nr: 0 })).toEqual([0, 0, 0]);
+  });
   test("a knob of the autopilot's: by its notch from what the craft has, said; round the compass; held, it follows", () => {
     const { deck, at, took } = bench();
     const said = (k: string, v: number) => {

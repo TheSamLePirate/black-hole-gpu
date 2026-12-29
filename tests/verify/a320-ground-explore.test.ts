@@ -13,6 +13,7 @@ import { type ExploreAction, explore } from "./explorer";
 //   GRD-2 SERVICES     the aircraft rolling (over 1.5 m/s): no ground service left on (the trucks withdrawn — services.ts);
 //   GRD-3 HELD         the parking brake or the chocks on, the thrust at idle: settled, the aircraft does not roll;
 //   GRD-4 BOUNDED      the push's phase one of its own, the pose finite;
+//   GRD-6 IDLE-BRAKES  taxiing, the levers back to idle, the autobrake armed or not: the wheels brake it (Sam, 29 Dec 2026: armed, it rolled on);
 //   GRD-5 F35-UNTOUCHED during the turn on the F-35, nothing of the A320's ground moves it: it stays at rest, no push running.
 
 const EDWARDS = { lat: 34.9054, lon: -117.8839 };
@@ -23,6 +24,8 @@ interface W {
   run: Run;
   /** what the turn on the F-35 saw (swap) */
   onF35?: { gs: number; pushing: boolean } | null;
+  /** its speed as its levers went to idle [m/s] */
+  idleFrom?: number;
 }
 
 const gs = (w: W) => Math.abs(w.run.c.geoNow()?.gs ?? 0);
@@ -51,7 +54,17 @@ const ACTIONS: readonly ExploreAction<W>[] = [
   { id: "stairs", run: (w) => w.run.c.a320Service("stairs") },
   { id: "chocks", run: (w) => w.run.c.a320Service("chocks") },
   { id: "thrust", run: (w) => (w.run.c.pilot.throttle = 0.35) },
-  { id: "idle", run: (w) => (w.run.c.pilot.throttle = 0) },
+  // (the autobrake armed as before a take-off, taxiing)
+  {
+    id: "thrust:armed",
+    run: (w) => {
+      Object.assign(w.run.c.a320!, { autobrake: 3 });
+      w.run.c.pilot.throttle = 0.35;
+      // (the engines run up: rolling, unless something holds it)
+      for (let t = 0; t < 12 && gs(w) < 4; t += 0.5) w.run.fly(0.5);
+    },
+  },
+  { id: "idle", run: (w) => ((w.idleFrom = gs(w)), (w.run.c.pilot.throttle = 0)) },
   { id: "release", run: (w) => w.run.c.releaseAircraft() },
   {
     id: "swap",
@@ -80,6 +93,12 @@ function check(w: W, action: string): { id: string; why: string }[] {
   const S = c.a320Ground;
   if (S && gs(w) > 1.5 && S.on.size > 0) v.push({ id: "GRD-2:SERVICES", why: `rolling ${gs(w).toFixed(1)} m/s with ${[...S.on]}` });
   if (P && !PHASES.has(P.phase)) v.push({ id: "GRD-4:BOUNDED", why: `push phase ${P.phase}` });
+  // (3 s at idle: braked to a stop, or at the least by 0.5 m/s²)
+  if (action === "idle:settled" && (w.idleFrom ?? 0) > 1 && P?.phase !== "pushing" && gs(w) > Math.max(0.3, w.idleFrom! - 1.5))
+    v.push({
+      id: "GRD-6:IDLE-BRAKES",
+      why: `autobrake ${c.a320?.autobrake}: ${w.idleFrom!.toFixed(1)} → ${gs(w).toFixed(1)} m/s in 3 s at idle`,
+    });
   const X = c.activePoseNow()?.X;
   if (!X || !X.every(Number.isFinite)) v.push({ id: "GRD-4:BOUNDED", why: "pose not finite" });
   return v;
@@ -113,6 +132,7 @@ function spec(depth: number) {
         [...(c.a320Ground?.on ?? [])].sort().join("+"),
         c.pilot.throttle > 0 ? "thr" : "",
         gs(w) > 0.3 ? "rolling" : "rest",
+        c.a320?.autobrake ? "ab" : "",
       ].join("|");
     },
     check: (w: W, action: string) => [...check(w, action), ...(action === "settled" ? [] : [])],
@@ -179,6 +199,25 @@ describe("the A320 on the ground, explored on the real controller (V6)", () => {
       s.teardown();
     }
   }, 180_000);
+
+  test("positive witness: the idle braking lost with the autobrake armed is caught (GRD-6)", () => {
+    const run = (broken: boolean) => {
+      const s = spec(0);
+      const w = s.setup();
+      try {
+        ACTIONS.find((a) => a.id === "thrust:armed")!.run(w);
+        if (broken) Object.defineProperty(w.run.c.a320!, "idleBrakes", { get: () => 0, set: () => {} });
+        ACTIONS.find((a) => a.id === "idle")!.run(w);
+        s.settle(w);
+        expect(w.idleFrom).toBeGreaterThan(1.5);
+        return check(w, "idle:settled").map((x) => x.id);
+      } finally {
+        s.teardown();
+      }
+    };
+    expect(run(false)).toEqual([]);
+    expect(run(true)).toEqual(["GRD-6:IDLE-BRAKES"]);
+  }, 60_000);
 
   test("positive witness: the tug's stop taken out of clearAircraftModes is caught (GRD-1)", () => {
     // (the defect V6 found: the push kept on across a turn on the F-35)

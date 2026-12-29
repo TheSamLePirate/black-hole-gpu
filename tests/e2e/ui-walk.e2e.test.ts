@@ -129,6 +129,7 @@ const R: Record<string, Recipe> = {
   "t-wheel-missionmap": { reach: "wheel:f35", fire: [{ wheel: "Mission map" }], phase: 2 },
   "t-wheel-missionplan": { reach: "wheel:f35", fire: [{ wheel: "Mission plan" }], phase: 2 },
   "t-wheel-replay": { reach: "wheel:f35", fire: [{ wheel: "Replay" }], phase: 2 },
+  "t-wheel-photo": { reach: "wheel:f35", fire: [{ wheel: "Photo" }], phase: 2 },
   "t-wheel-views": { reach: "wheel:f35", fire: [{ wheel: "Views of exception" }], phase: 2 },
   // (its data come in first: a few seconds the first time)
   "t-scenes-soho": {

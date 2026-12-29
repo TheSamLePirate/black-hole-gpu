@@ -53,6 +53,28 @@ export interface Placement {
   heading: number;
 }
 
+/** The steepest ground a drone is set down on [rad]: on 30° it slides, on 50° it rolls over before it is armed (measured, 29 Dec 2026). */
+const STEEP = (20 * Math.PI) / 180;
+/** The nearest place gentle enough to set a drone down on, itself if it is: rings out to 64 m. Exactly level ground is passed over — a
+ *  lake's face, among mountains. None: the place asked. */
+export function gentlePlace(probe: GroundProbe, p: Placement): Placement {
+  const cl = Math.max(Math.cos(p.lat), 1e-6);
+  const slope = (lat: number, lon: number): number | null => {
+    const h = [0, 0, 1].map((_, k) => probe(lat + (k === 1 ? PROBE_M : 0) / WGS84_A, lon + (k === 2 ? PROBE_M : 0) / (WGS84_A * cl)));
+    return h.some((x) => x === null) ? null : Math.atan(Math.hypot(h[1]! - h[0]!, h[2]! - h[0]!) / PROBE_M);
+  };
+  const here = slope(p.lat, p.lon);
+  if (here === null || here <= STEEP) return p;
+  for (const r of [3, 6, 12, 20, 32, 48, 64])
+    for (let k = 0; k < 12; k++) {
+      const a = p.heading + (k * Math.PI) / 6;
+      const [lat, lon] = [p.lat + (r * Math.cos(a)) / WGS84_A, p.lon + (r * Math.sin(a)) / (WGS84_A * cl)];
+      const s = slope(lat, lon);
+      if (s !== null && s > 1e-4 && s <= 0.75 * STEEP) return { ...p, lat, lon };
+    }
+  return p;
+}
+
 export const REANCHOR_M = 500;
 export const MAX_FRAME_S = 0.1;
 /** the probes' spread around the drone to fit the ground's plane [m] */

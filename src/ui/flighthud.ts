@@ -538,7 +538,7 @@ export class FlightHud {
   toggleMapView() {
     this.mapView = !this.mapView;
     this.unEscapeMap?.();
-    this.unEscapeMap = this.mapView ? onEscape(() => this.mapView && this.toggleMapView()) : undefined;
+    this.unEscapeMap = this.mapView ? onEscape(() => void (this.mapView && this.toggleMapView())) : undefined;
     this.root.classList.toggle("mapview", this.mapView);
     this.hud.classList.toggle("mapview", this.mapView);
     document.body.classList.toggle("map-open", this.mapView);
@@ -611,7 +611,7 @@ export class FlightHud {
     R.setAttribute("role", "dialog");
     R.hidden = false;
     R.querySelector<HTMLButtonElement>(".fl-gb-x")!.onclick = () => this.showReport(null);
-    this.reportClose = onEscape(() => this.showReport(null));
+    this.reportClose = onEscape(() => void this.showReport(null));
     this.reportTimer = window.setTimeout(() => this.showReport(null), 20_000);
     return { close: () => void this.showReport(null), up: () => !R.hidden };
   }
@@ -2227,11 +2227,11 @@ export class FlightHud {
     setChip("auto", i.auto !== "none", auto);
     const air = isAircraft(i.vessel);
     if (air) {
-      const jm = i.jet?.modes;
-      setChip("ap", !!jm && (jm.alt !== null || jm.hdg !== null), "AP");
-      setChip("athr", !!jm && jm.spd !== null, "A/THR");
+      const lit = i.jet?.lit;
+      setChip("ap", !!lit?.ap, "AP");
+      setChip("athr", !!lit?.athr, "A/THR");
       setChip("gear", i.gear.down, i.gear.down ? t("GEAR DN") : t("GEAR UP"));
-      setChip("nav", !!i.nav?.on, i.nav?.on ? `NAV · ${i.nav.name}` : "NAV");
+      setChip("nav", !!(i.vessel === "a320" ? lit?.nav : i.nav?.on), i.nav?.on ? `NAV · ${i.nav.name}` : "NAV");
     }
     const st = this.start ?? { t: time, tau: i.properTime };
     const dt = time - st.t,

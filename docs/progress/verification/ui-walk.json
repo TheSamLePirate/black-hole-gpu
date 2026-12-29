@@ -578,6 +578,15 @@
    "shown": true
   },
   {
+   "id": "t-wheel-photo",
+   "from": "radial-wheel",
+   "to": "photo-mode",
+   "trigger": "Photo",
+   "reached": true,
+   "fired": "wheel › Camera ▸ › Photo",
+   "shown": true
+  },
+  {
    "id": "t-wheel-views",
    "from": "radial-wheel",
    "to": "views-exception",

@@ -52,7 +52,7 @@ import {
   lastFlight,
   lessonItems,
   type PlaneItem,
-  STARTS,
+  startsOf,
   WEATHERS,
 } from "./plane";
 import type { EntryShow } from "../entry";
@@ -1539,8 +1539,8 @@ export class TitleScreen {
       this.selector(
         tr(P.start),
         "title-flight-start",
-        () => pick(STARTS, c.start),
-        (d) => (c.start = cycle(STARTS, STARTS.find((x) => x.id === c.start)!, d).id),
+        () => pick(startsOf(c.aircraft), c.start),
+        (d) => (c.start = cycle(startsOf(c.aircraft), startsOf(c.aircraft).find((x) => x.id === c.start)!, d).id),
         changed,
       ),
       this.selector(

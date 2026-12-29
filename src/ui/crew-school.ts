@@ -284,6 +284,18 @@ function droneExo(c: CameraController): InstrumentExo | null {
 }
 
 const medal = (m: string | null | undefined) => (m === "gold" || m === "silver" || m === "bronze" ? { medal: m as "gold" } : {});
+/** An order's exercise named by this game, from its id: the console sends the title it shows, in its own language — « lesson: Décoller et
+ *  tenir sa place » in an English game, 28 Dec 2026. (Another order: as it came.) */
+const EXERCISES: ReadonlySet<string> = new Set(["school.start", "dr.lesson", "dr.race", "heli.task"]);
+export function ownNamed<A extends Record<string, unknown>>(c: CameraController, act: string, args: A, lang: "fr" | "en"): A {
+  if (!EXERCISES.has(act)) return args;
+  const lists = schoolLists(fleet.active).filter((k) => typeof args.list !== "string" || k === args.list);
+  for (const k of lists) {
+    const x = crewSchool(c, k).find((q) => q.id === args.id);
+    if (x) return { ...args, name: x.l[lang] };
+  }
+  return args;
+}
 /** One list of the exercises of the craft flown, as its console is told it (`crew-told` « school:<list> »): under a room event's size. */
 export function crewSchool(c: CameraController, list: SchoolList): SchoolItem[] {
   if (!schoolLists(fleet.active).includes(list)) return [];

@@ -116,6 +116,7 @@ export default {
   "Co-op missions: in a room": "Les missions coopératives se jouent dans une salle",
   "{0} proposes a co-op mission: {1} — your role: {2}": "{0} propose une mission coopérative : {1} — votre rôle : {2}",
   "A pilot left: the role {0} is free (Network › Results)": "Un pilote est parti : le rôle {0} est libre (Réseau › Résultats)",
+  "{0} left it: the role {1} is free (Network › Results)": "{0} l'a laissé : le rôle {1} est libre (Réseau › Résultats)",
   "Co-op mission proposed: {0}": "Mission coopérative proposée : {0}",
   "No co-op mission here": "Pas de mission coopérative ici",
   "The role {0} is taken": "Le rôle {0} est déjà pris",

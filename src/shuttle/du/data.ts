@@ -142,6 +142,10 @@ export interface MedsData {
 }
 
 /** The way from the attitude it has to the one asked: up, to the right, rolled right [deg] (`M`: the ship's axes — left, up, nose — by column). */
+/** Whether its digital autopilot flies (AUTO) or the pilot (CSS): its entry's guidance, its count on the pad, any autopilot — the climb's, the
+ *  aborts', the orbit's. The display and the deck's lights both read it (29 Dec 2026: the lights knew the entry and the landing alone). */
+export const dapAuto = (c: CameraController): boolean => !!c.entryRun || !!c.pads.on || c.pilot.auto !== "none";
+
 export function attitudeError(
   cue: { nose: readonly number[] | null; up: readonly number[] | null } | null,
   M: readonly (readonly number[])[],
@@ -392,7 +396,7 @@ export function medsData(
     t,
     mode: f.mode,
     // (on its pad, the guidance that will take it up)
-    auto: !!R || !!c.pads.on || c.pilot.auto !== "none",
+    auto: dapAuto(c),
     onGround: !!c.rolling || !!c.ourLanded,
     pitch: now[1],
     roll: now[0],

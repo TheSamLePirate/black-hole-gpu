@@ -9,49 +9,82 @@ Une cinquantaine de défauts relevés par les rédacteurs de `docs/guides/`, du 
 lu dans le code, constaté en exécutant le code, vu sur une capture, ou supposé. Les lignes sont celles de `7ab8338ef`, à quelques lignes près. Les guides
 décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relire le guide nommé.
 
-### A320 : la poignée du frein de parc serre et ne lâche jamais (relevé le 29 décembre 2026, guides)
+### ~~A320 : la poignée du frein de parc serre et ne lâche jamais (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`, `src/a320/deckctl.ts`), avec le capot de l'IDG 1, même défaut ; `tests/deck-returns.test.ts` manipule chaque commande des quatre postes
 
 - **Où** : A320, poignée du frein de parc (`src/a320/deckctl.ts:134`).
 - **Vu** : Elle serre, elle ne lâche jamais ; seule la roue le fait. Attendu : un clic ou la molette la serre, un autre la lâche.
 - **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : dans `property-adjust` ou `property-cycle`, revenir à 0 depuis 1 ; un essai qui clique deux fois. Guide à relire : `a320`.
 
-### Hélicoptères : l'aide et la roue donnent B pour les flotteurs, la vraie touche est Maj+P (relevé le 29 décembre 2026, guides)
+### ~~Hélicoptères : l'aide et la roue donnent B pour les flotteurs, la vraie touche est Maj+P (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`), garde `tests/named-keys.test.ts`
 
 - **Où** : Hélicoptères, flotteurs (`src/ui/keyhints.ts`, `src/ui/heliwheel.ts:265`).
 - **Vu** : L'aide et la roue disent B, qui répond « Pas sur l'hélicoptère » ; la vraie touche est Maj+P. Attendu : la touche annoncée les arme.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : écrire Maj+P aux deux endroits, ou lire la touche par `keyFor` ; un test qui compare l'aide au clavier. Guide à relire : `h145`, `ec130`.
 
-### Mission « La fronde » : perdue avec le moteur Équipage, la mission suivante reste fermée (relevé le 29 décembre 2026, guides)
+### ~~Mission « La fronde » : perdue avec le moteur Équipage, la mission suivante reste fermée (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`) : l'Endurance part sur sa trajectoire de fronde (`theirFlybyPose`), 20/20 avec les deux moteurs. Elle échouait pour tous : sa scène impose le moteur Équipage
 
 - **Où** : Mission « 6 · La fronde » (`src/game/spacemissions.ts`, `c6-slingshot`).
 - **Vu** : Le vaisseau tombe dans le trou noir en 43 h et la mission 7 reste fermée ; avec le moteur Cinéma, elle réussit. Attendu : elle se réussit avec le moteur Équipage.
 - **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : rejouer la mission avec les deux moteurs ; élargir la fenêtre de passage, ou exiger le moteur Cinéma dans l'énoncé. Guide à relire : `endurance`.
 
-### Mission « décoller, circulariser, se reposer » : elle dit G pour se poser, c'est F7 (relevé le 29 décembre 2026, guides)
+### ~~Drone au doigt : l'altitude, la vitesse et le chronomètre passent sous le manche et la manette des gaz (relevé le 29 décembre 2026, e2e `guides-fixes`, kerr-mini)~~ — réglé le 29 décembre 2026 (`a62ee8581`) : ces chiffres se rangent à côté, ou au-dessus sur un téléphone tenu droit
+
+- **Où** : `.dosd-bl` et `.dosd-br` de `src/style.css`, sous `body.touch-flight`.
+- **Vu** : sur une tablette (1180 × 820), « 8.5M » coupé par la manette des gaz et « 00:01 » sous le manche.
+- **Preuve** : captures du mini ; l'e2e `guides-fixes` vérifie maintenant qu'aucun chiffre ne touche une commande, en trois tailles d'écran.
+
+### A320 : « GROUND PROXIMITY · SINK RATE » à 3 000 m, juste après un placement en vol (relevé le 29 décembre 2026, e2e `guides-fixes`, kerr-mini)
+
+- **Où** : `__bh.game.flyAt` depuis la piste ; l'alarme au bandeau du haut.
+- **Vu** : passé de la piste du Bourget à 3 000 m, en palier, pilote automatique engagé, l'alarme est affichée quelques secondes plus tard.
+- **Supposé** : un taux de descente calculé à travers le saut de position. Jamais vu dans un vol continu. **Piste** : oublier l'état du GPWS au placement.
+- **Preuve** : capture du mini (job `20261229-061434-guides-fixes`, `6-a320-barre.png`).
+
+### Téléphone tenu droit : les crédits des données recouvrent le manche tactile (relevé le 29 décembre 2026, e2e `guides-fixes`, kerr-mini)
+
+- **Où** : `.hud-rail-br` de `src/style.css`, sous `body.touch-flight`, écran de 390 × 844.
+- **Vu** : les mentions « ESA, OpenStreetMap, IGN… » passent sur six lignes et couvrent le bas du manche ; ses liens peuvent prendre le doigt.
+- **Preuve** : capture du mini (job `20261229-060313-guides-fixes`, `3b-drone-390.png`). **Piste** : les replier sous un bouton « © », comme la carte.
+
+### ~~Mission 7, Edmunds : posé, et la mission ne se termine jamais (relevé le 29 décembre 2026, session Crew, en volant la campagne)~~ — réglé le 29 décembre 2026 (`441a96eea`) : la mission lit aussi l'appareil posé sur un monde de Gargantua ; `tests/spacemissions.test.ts`
+
+- **Où** : `src/controller/spacecourse.ts` (`fixOf`, objectif « posé »), dernier chapitre `c7-edmunds`. TARS avait le même trou (`src/main.ts`).
+- **Vu** : « Landed on Edmunds · 1.5 m/s », puis plus de neuf heures de vol sans fin. Sur Miller, Mann et Edmunds, l'appareil posé est tenu par le
+  repère local du monde, pas par `ourLanded`, que la mission lisait seul.
+- **Preuve** : le vrai contrôleur, sans affichage, avec chaque moteur ; l'essai échoue sans le correctif.
+
+### ~~Moteur Cinéma : l'atterrissage automatique reste suspendu à 3 m de la Lune et de Mars (relevé le 29 décembre 2026, session Crew, en volant les missions)~~ — réglé le 29 décembre 2026 (`441a96eea`) : courbe de freinage bornée à 2 g, sa correction effacée sous 0,8 m/s ; `tests/spacemissions.test.ts`
+
+- **Où** : `src/descent.ts` (`brakingAccels`, `follow`) ; missions `moon-landing` et `mars-landing`, touche F7 partout.
+- **Vu** : l'appareil tressaute à 5 cm au-dessus des 3 derniers mètres, 5 284 s de suite. Le moteur Cinéma (environ 1 000 g) demandait une courbe de
+  4 110 m/s², que 30 images par seconde ne savent pas suivre.
+- **Preuve** : le vrai contrôleur, sans affichage : toucher à 0,8 m/s sur la Lune et sur Mars, avec chaque moteur. L'essai échoue sans le correctif.
+
+### ~~Mission « décoller, circulariser, se reposer » : elle dit G pour se poser, c'est F7 (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`), garde `tests/named-keys.test.ts`
 
 - **Où** : Mission « décoller, circulariser, se reposer » (`src/game/missions.ts:78`, `:83`).
 - **Vu** : Elle dit G, qui est le train. Attendu : la touche de l'atterrissage automatique : F7.
 - **Preuve** : lu et relu dans le code, pas vu dans le jeu. **Piste** : F7 dans l'objectif et dans la liste des touches. Guide à relire : `ranger`.
 
-### A320, pupitre Assisté Visuel : FD, LOC et APPR ne font rien (relevé le 29 décembre 2026, guides)
+### ~~A320, pupitre Assisté Visuel : FD, LOC et APPR ne font rien (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`) : ordres typés du FCU (`fcuAct`), chaque bouton essayé (`tests/crew-fcu.test.ts`)
 
 - **Où** : A320, pupitre Assisté Visuel : FD, LOC, APPR (`src/ui/visual-assist.ts:198` à `:202`).
 - **Vu** : Rien : ils envoient `FD`, `LOC`, `APPR`, le poste attend `FD1`, `LOCButton`, `APPRButton` (`src/a320/deckgame.ts:92`). Attendu : les boutons engagent les directeurs et l'approche.
 - **Preuve** : lu et relu dans le code, pas vu dans le jeu. **Piste** : envoyer `FD1`, `LOCButton`, `APPRButton` ; un essai qui clique chaque bouton et lit le FMA. Guide à relire : `a320`.
 
-### ~~Le stationnaire réengagé repart à son premier point~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : il tient là où il est réengagé (`src/controller/spaceassist.ts`)
+### ~~Le stationnaire réengagé repart à son premier point (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`e968d4029`) ; `tests/spaceassist.test.ts`
 
 - **Où** : Stationnaire (8) réengagé après un déplacement, et protection du sol (`src/controller/lowthrust.ts:534`, `ourAnchor`).
 - **Vu** : Il repart à son premier point : engagé à 296 m, réengagé à 221 m, il remonte à 296 m. Attendu : le vaisseau tient là où il est.
 - **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : effacer `ourAnchor` quand le stationnaire est coupé. Guide à relire : `lander`.
 
-### « Chasse aux drones » : le texte donne Ctrl pour le canon, c'est Espace (relevé le 29 décembre 2026, guides)
+### ~~« Chasse aux drones » : le texte donne Ctrl pour le canon, c'est Espace (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`), garde `tests/named-keys.test.ts`
 
 - **Où** : Combat « Chasse aux drones » (`src/game/scenarios.ts:82`).
 - **Vu** : Le texte dit Ctrl. Attendu : la touche du canon : Espace.
 - **Preuve** : lu et relu dans le code, pas vu dans le jeu. **Piste** : « Espace ». Guide à relire : `f35`.
 
-### Drone au tactile : ni montée ni descente en ALT HOLD ou en drone photo, aucun bouton pour armer (relevé le 29 décembre 2026, guides)
+### ~~Drone au tactile : ni montée ni descente en ALT HOLD ou en drone photo, aucun bouton pour armer (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`624f2e53f`) : levier rappelé au milieu en ALT HOLD et sur un drone photo, touches ARMER, mode et REPOSER ; `tests/dronesim-hands.test.ts` ; à voir à l'image
 
 - **Où** : Drone, tactile (`src/ui/touchflight.ts`, `thrInput`).
 - **Vu** : Sans effet sur un drone photo ni en ALT HOLD ; aucun bouton pour armer. Attendu : le levier fait monter et descendre ; des boutons arment et changent de mode.
@@ -63,19 +96,19 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Aucun écran n'appelle la planification : l'entrée répond toujours que rien n'est planifié. Attendu : un transfert se planifie quelque part, puis s'exécute là.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : ajouter l'écran qui planifie, ou retirer l'entrée. Guide à relire : `ranger`, `endurance`.
 
-### Drone : Maj+X relance en plein vol quand Maj tient les gaz (relevé le 29 décembre 2026, guides)
+### ~~Drone : Maj+X relance en plein vol quand Maj tient les gaz (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`624f2e53f`) : en vol, coupe les gaz ; un second Maj+X repose ; `tests/dronesim-hands.test.ts`
 
 - **Où** : Drone : Maj monte les gaz, Maj+X relance.
 - **Vu** : Le drone est relancé en plein vol. Attendu : presser X, gaz tenus, coupe.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : relancer seulement au sol ou désarmé, ou demander un second appui. Guide à relire : `drone`.
 
-### Navette en plané : la touche plein gaz annonce une remise de gaz sur les moteurs (relevé le 29 décembre 2026, guides)
+### ~~Navette en plané : la touche plein gaz annonce une remise de gaz sur les moteurs (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`e968d4029`) : refusé, avec sa raison ; `tests/shuttle-commands.test.ts`
 
 - **Où** : Navette en plané, touche plein gaz (`src/controller/computer.ts:1224`).
 - **Vu** : L'annonce d'une remise de gaz « sur les moteurs », qu'elle n'a pas. Attendu : un refus.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : refuser avec une phrase propre au planeur. Guide à relire : `navette`.
 
-### ~~Navette sous 3 km : Maj+X engage le vol stationnaire~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`2d14a2c7a`) : ailes à plat, meilleure finesse
+### ~~Navette sous 3 km : Maj+X engage le vol stationnaire (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`e968d4029`) : le guidage d'atterrissage prend le plané
 
 - **Où** : Navette sous 3 km, Maj+X (`src/controller/spaceassist.ts:107`).
 - **Vu** : Le vol stationnaire est engagé, sans moteurs. Attendu : un vol stabilisé en plané.
@@ -87,13 +120,13 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Abandon après 30 s (17,8 à 16,6 °/s). Attendu : la rotation s'arrête, comme depuis l'Endurance.
 - **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : piloter l'ensemble amarré depuis le vaisseau-mère, ou le dire au joueur. Guide à relire : `endurance`.
 
-### EC130 : poignée au ralenti en vol, l'autorotation automatique ne part pas (relevé le 29 décembre 2026, guides)
+### ~~EC130 : poignée au ralenti en vol, l'autorotation automatique ne part pas (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`, `HeliFlight.driven`) ; `tests/heli-aids.test.ts`, invariant HELI-17 et son témoin
 
 - **Où** : EC130, poignée des gaz au ralenti en vol.
 - **Vu** : Elle ne part pas : le moteur compte encore comme tournant. Attendu : l'autorotation automatique part.
 - **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : juger le moteur par sa puissance, non par son état. Guide à relire : `ec130`.
 
-### EC130 : le bouton NAV du plan de vol est sans effet (relevé le 29 décembre 2026, guides)
+### ~~EC130 : le bouton NAV du plan de vol est sans effet (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`, `src/ui/routepanel.ts`)
 
 - **Où** : EC130, bouton NAV du plan de vol (`src/ui/routepanel.ts`, vers 390).
 - **Vu** : Sans effet en hélicoptère ; Maj+M marche. Attendu : il engage le suivi du plan.
@@ -141,97 +174,97 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : « Sept ans ». Attendu : ce que la physique du jeu donne : environ 1 h 11.
 - **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : changer les textes, ou le dire comme la phrase du film. À trancher par Sam. Guide à relire : `ranger`, `endurance`.
 
-### Leçon spatiale 1 : « les flèches » tournent le nez, or elles règlent les gaz (relevé le 29 décembre 2026, guides)
+### ~~Leçon spatiale 1 : « les flèches » tournent le nez, or elles règlent les gaz (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`c598fef56`)
 
 - **Où** : Espace, leçon 1 (`src/i18n/fr-spaceschool.ts:14`).
 - **Vu** : « Les flèches » : haut et bas règlent les gaz. Attendu : les touches qui tournent le nez.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : nommer les vraies touches par `keyFor`. Guide à relire : `ranger`.
 
-### Posé, « le pilote automatique : 7 » au lieu de F7 (relevé le 29 décembre 2026, guides)
+### ~~Posé, « le pilote automatique : 7 » au lieu de F7 (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`c598fef56`), garde `tests/named-keys.test.ts`
 
 - **Où** : `src/i18n/fr-fc.ts:567` (et l'anglais).
 - **Vu** : « le pilote automatique : 7 ». Attendu : F7.
 - **Preuve** : lu et relu dans le code, pas vu dans le jeu. **Piste** : « F7 », en français et en anglais. Guide à relire : `ranger`.
 
-### Hélicoptères : « En finale » et « En croisière » annoncent les distances d'un avion (relevé le 29 décembre 2026, guides)
+### ~~Hélicoptères : « En finale » et « En croisière » annoncent les distances d'un avion (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`) ; `tests/title-plane.test.ts`
 
 - **Où** : Hélicoptères, « Préparer un vol » et le titre (`src/ui/flighthub.ts:170`, `src/ui/title/plane.ts:82`).
 - **Vu** : 15 et 40 km, ceux d'un avion. Attendu : 5 et 15 km.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : les distances selon l'appareil. Guide à relire : `h145`, `ec130`.
 
-### Hélicoptères : l'infobulle du phare donne la touche L, qui n'existe pas (relevé le 29 décembre 2026, guides)
+### ~~Hélicoptères : l'infobulle du phare donne la touche L, qui n'existe pas (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`c598fef56`), sur les deux appareils ; garde `tests/named-keys.test.ts`
 
 - **Où** : Hélicoptères, infobulle du phare (`src/heli/deck.ts:287`).
 - **Vu** : L, qui ne fait rien. Attendu : une touche qui existe.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : retirer la touche, ou en donner une. Guide à relire : `h145`, `ec130`.
 
-### EC130 : l'alerte du rotor de queue donne le mauvais sens (relevé le 29 décembre 2026, guides)
+### ~~EC130 : l'alerte du rotor de queue donne le mauvais sens (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`) ; `tests/heli-aids.test.ts`
 
 - **Où** : EC130, alerte du rotor de queue (`src/ui/hud/alerts.ts`, `heli-tail`).
 - **Vu** : L'alerte dit à droite, comme au H145. Attendu : la cabine tourne à gauche.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : le sens selon le rotor de l'appareil. Guide à relire : `ec130`.
 
-### EC130 : l'autonomie du VEMD est trop optimiste (relevé le 29 décembre 2026, guides)
+### ~~EC130 : l'autonomie du VEMD est trop optimiste (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`) : le débit affiché est ce que le réservoir perd, sur les deux appareils ; `tests/heli-aids.test.ts`
 
 - **Où** : EC130, autonomie du VEMD (`src/heli/systems.ts`, `S.flow`).
 - **Vu** : Environ 20 % trop optimiste. Attendu : le débit réel.
 - **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : le même débit que le modèle de vol. Guide à relire : `ec130`.
 
-### EC130 : des alertes et une leçon parlent de deux moteurs (relevé le 29 décembre 2026, guides)
+### ~~EC130 : des alertes et une leçon parlent de deux moteurs (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`) ; `tests/heli-aids.test.ts`
 
 - **Où** : EC130, alertes et leçon d'autorotation (`src/heli/tasks.ts:203`, `:215`).
 - **Vu** : Des textes de biturbine. Attendu : une turbine.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : des textes au singulier pour l'EC130. Guide à relire : `ec130`.
 
-### EC130 : aucune alarme de survitesse (relevé le 29 décembre 2026, guides)
+### ~~EC130 : aucune alarme de survitesse (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`) : « TROP VITE — VNE », sur les deux appareils (le H145 n'avait que son chiffre rouge) ; `tests/heli-aids.test.ts`
 
 - **Où** : EC130, survitesse.
 - **Vu** : Aucune. Attendu : une alarme.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : une alarme à la vitesse limite, comme au H145. Guide à relire : `ec130`.
 
-### Hélicoptères : le message dit que les flotteurs se replient au sol (relevé le 29 décembre 2026, guides)
+### ~~Hélicoptères : le message dit que les flotteurs se replient au sol (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`) ; `tests/heli-aids.test.ts`
 
 - **Où** : Hélicoptères, flotteurs sortis (`src/controller/heliflight.ts:861`).
 - **Vu** : Seul Maj+X les range. Attendu : « Se replient au sol ».
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : changer la phrase : « Maj+X les range ». Guide à relire : `h145`.
 
-### A320 : « Pas encore relié » sur des boutons qui agissent (relevé le 29 décembre 2026, guides)
+### ~~A320 : « Pas encore relié » sur des boutons qui agissent (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`e968d4029`), garde `tests/a320-deck.test.ts`
 
 - **Où** : A320, infobulles de CLR, RCL, T.O CONFIG et du voyant rouge (`src/a320/deckgame.ts:66`, `:405`).
 - **Vu** : « Pas encore relié », alors qu'ils agissent. Attendu : ce qu'ils font.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : relire la liste des commandes non reliées. Guide à relire : `a320`.
 
-### A320 : AP1, AP2 et A/THR annoncés « Déconnexion » (relevé le 29 décembre 2026, guides)
+### ~~A320 : AP1, AP2 et A/THR annoncés « Déconnexion » (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`e968d4029`)
 
 - **Où** : A320, infobulles d'AP1, AP2, A/THR (`src/i18n/fr-a320-deck.ts:31`).
 - **Vu** : « Déconnexion ». Attendu : engager, couper.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : « engager ou couper ». Guide à relire : `a320`.
 
-### A320, Assisté Visuel : « ±1000 » fait 100 ft, « rentrez les volets (P) » les sort (relevé le 29 décembre 2026, guides)
+### ~~A320, Assisté Visuel : « ±1000 » fait 100 ft, « rentrez les volets (P) » les sort (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`, `c598fef56`)
 
 - **Où** : A320, Assisté Visuel (`src/ui/visual-assist.ts:273`, `visual-assist-pure.ts:126`).
 - **Vu** : 100 ft si le pas est à 100 ; P ne fait que les sortir. Attendu : ±1000 ft ; rentrer les volets.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : un pas fixe de 1 000 ft ; retirer la touche P du conseil. Guide à relire : `a320`.
 
-### A320 : un refus renvoie à la page HOLD du MCDU, qui n'existe pas (relevé le 29 décembre 2026, guides)
+### ~~A320 : un refus renvoie à la page HOLD du MCDU, qui n'existe pas (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`e968d4029`)
 
 - **Où** : A320, refus d'une attente (`src/i18n/fr-a320.ts:3`).
 - **Vu** : La page HOLD du MCDU n'existe pas. Attendu : une page qui existe.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : changer la phrase, ou faire la page. Guide à relire : `a320`.
 
-### Navette : l'onglet ATTERRIR annonce 2 000 km de portée latérale, le planificateur en utilise 1 300 (relevé le 29 décembre 2026, guides)
+### ~~Navette : l'onglet ATTERRIR annonce 2 000 km de portée latérale, le planificateur en utilise 1 300 (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`e968d4029`) : une seule portée, `SHUTTLE_REACH`
 
 - **Où** : Navette, onglet ATTERRIR (`src/controller/computer.ts:197`).
 - **Vu** : 2 000 km. Attendu : 1 300 km de portée latérale, celle du planificateur.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : lire la portée de `src/shuttle/entry-law.ts`. Guide à relire : `navette`.
 
-### Navette : « Mise en orbite » propose une autre orbite que la sienne (relevé le 29 décembre 2026, guides)
+### ~~Navette : « Mise en orbite » propose une autre orbite que la sienne (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`e968d4029`) : 300 km, 51,6°, comme son guidage
 
 - **Où** : Navette, « Mise en orbite » (`src/ui/fc/computer.ts`, vers 328).
 - **Vu** : 200 km, plein est. Attendu : l'orbite qu'elle vise : 300 km, 51,6°.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : proposer 300 km et 51,6° quand la navette est l'appareil. Guide à relire : `navette`.
 
-### Navette : la leçon « Poser la navette » sort le train trop tard (relevé le 29 décembre 2026, guides)
+### ~~Navette : la leçon « Poser la navette » sort le train trop tard (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`e968d4029`) : train avant 600 m ; à revoler par l'e2e des cours
 
 - **Où** : Navette, leçon « Poser la navette ».
 - **Vu** : À 90 m du sol ; l'automatisme le sort sous 600 m. Attendu : le train assez tôt : il met 8 s.
@@ -249,13 +282,13 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : des grues (« Tower crane · node/… ») parmi les phares ; elles restent même quand Phares est éteint. Attendu : rien que ce que le joueur a demandé, avec des noms lisibles.
 - **Preuve** : vu sur une capture du jeu. **Piste** : éteindre cette couche par défaut, ou lui donner sa case et des noms en français (corrigé le 29 décembre : l'entrée accusait d'abord la couche des phares). Guide à relire : `commun`.
 
-### ~~« Secours en montagne » n'est jamais affiché au titre~~ (relevé le 29 décembre 2026, guides) — réglé le 29 décembre (`9b5c5af6b`) : les trois secours sont dans l'onglet Défis
+### ~~« Secours en montagne » n'est jamais affiché au titre (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd` et suivant) : les trois secours sont dans l'onglet Défis, les cinq leçons d'hélicoptère dans l'onglet École
 
 - **Où** : « Secours en montagne » (`src/ui/title/activities.ts:189`).
 - **Vu** : Défini, jamais affiché au titre.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : l'afficher dans l'onglet des missions d'hélicoptère, ou la retirer. Guide à relire : `h145`.
 
-### Roue de l'A320 : ni « Préparer un vol », ni Replay, ni Photo, ni École (relevé le 29 décembre 2026, guides)
+### ~~Roue de l'A320 : ni « Préparer un vol », ni Replay, ni Photo, ni École (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`e968d4029`)
 
 - **Où** : Roue de l'A320.
 - **Vu** : Ni « Préparer un vol », ni Replay, ni Photo, ni École.
@@ -267,25 +300,25 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : L'entrée s'appelle « Voler en F-35 » (`src/main.ts`, vers 7386).
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : nommer l'appareil piloté. Guide à relire : `a320`.
 
-### Le drone reçoit la roue des vaisseaux (relevé le 29 décembre 2026, guides)
+### ~~Le drone reçoit la roue des vaisseaux (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`624f2e53f`) : `src/ui/dronewheel.ts`
 
 - **Où** : Drone.
 - **Vu** : Il reçoit la roue des vaisseaux, dont des fonctions lui sont refusées.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : une roue à lui : modèle, mode, école, courses. Guide à relire : `drone`.
 
-### Drones : l'inclinaison de caméra propre à chaque modèle ne sert pas (relevé le 29 décembre 2026, guides)
+### ~~Drones : l'inclinaison de caméra propre à chaque modèle ne sert pas (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`624f2e53f`) : `camTiltTaken` ; celle que le joueur a choisie reste
 
 - **Où** : Drones, inclinaison de la caméra (`src/drone/tuning.ts`).
 - **Vu** : Celle propre à chaque modèle ne sert jamais : 30° pour tous.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : lire l'inclinaison du modèle quand le réglage n'a pas été touché. Guide à relire : `drone`.
 
-### Course de drones : la prochaine porte est jaune sur la carte, verte dans le paysage (relevé le 29 décembre 2026, guides)
+### ~~Course de drones : la prochaine porte est jaune sur la carte, verte dans le paysage (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`624f2e53f`) : verte des deux côtés
 
 - **Où** : Prochaine porte d'une course.
 - **Vu** : Jaune sur la carte, verte dans le paysage.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : une seule couleur. Guide à relire : `drone`.
 
-### Roue hors vol : « Guide d'ombre » marqué G, c'est Maj+J (relevé le 29 décembre 2026, guides)
+### ~~Roue hors vol : « Guide d'ombre » marqué G, c'est Maj+J (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`), garde `tests/named-keys.test.ts`
 
 - **Où** : Roue hors vol, « Guide d'ombre ».
 - **Vu** : Marqué G ; c'est Maj+J.
@@ -327,7 +360,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Où** : `src/game/modes.ts`, `planMode` : le cas sans sol dessous est refusé, l'autre non.
 - **Preuve** : supposé, lu dans le code, non essayé. **Piste** : l'essayer en vol à 100 m, puis refuser en l'air. Guide à relire : `commun`.
 
-### A320 : un autofrein armé supprime le freinage au ralenti pendant le roulage (relevé le 29 décembre 2026, guides)
+### ~~A320 : un autofrein armé supprime le freinage au ralenti pendant le roulage (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`e968d4029`, `71c4190a9`) : sous 40 kt, le ralenti freine même autofrein armé (choix de Sam) ; les quatre cas dans `tests/a320-rolling.test.ts`, GRD-6 dans l'explorateur de l'A320 au sol
 
 - **Où** : `src/controller/motion.ts:543`.
 - **Preuve** : lu dans le code ; peut-être voulu. **Piste** : à trancher par Sam ; le guide l'explique. Guide à relire : `a320`.
@@ -337,7 +370,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Où** : `src/f35/pcd.ts`, page CKL.
 - **Preuve** : lu dans le code. **Piste** : un seuil qui suit la masse. Guide à relire : `f35`.
 
-### H145 : voyants AP1 et A.TRIM, « OFF » allumé alors qu'ils sont engagés (relevé le 29 décembre 2026, guides)
+### ~~H145 : voyants AP1 et A.TRIM, « OFF » allumé alors qu'ils sont engagés (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`702befa52`) : ces trois touches disent OFF éteintes et rien engagées ; `tests/heli-deck.test.ts` ; à revoir à l'image
 
 - **Où** : `src/heli/deck.ts:89` ; dessin des touches : `scripts/build-h145-cockpit.py:305`.
 - **Vu** : pilote automatique engagé (points verts sur HDG et TAS, ALT affiche « ON »), A.TRIM et AP1 affichent « OFF » en jaune.
@@ -347,6 +380,8 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 
 - **Où** : `src/vessels.ts`, `src/ui/flighthub.ts`.
 - **Preuve** : lu dans le code. **Piste** : un plein de 425 kg, ou « moitié » dans la fiche. Guide à relire : `ec130`.
+- **D'où vient 215 kg** (lu le 29 décembre) : c'est la charge de départ, choisie à la moitié du réservoir quand l'appareil a été fait (`50c0a19e7` ; le commentaire de
+  `src/vessels.ts` dit « half its fuel »). Le H145 fait de même : 360 kg sur 723. La fiche « Préparer un vol » prend cette charge pour « 100 % ». Rien n'est changé : à trancher.
 
 ### Vu de l'extérieur, un rectangle d'un pixel entoure l'appareil (relevé le 29 décembre 2026, guides, kerr-mini)
 
@@ -387,20 +422,20 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : le plan dit « Moon periapsis 154,403 km », « aim rough — corrections will refine it », et la correction prévue vaut 0,0 m/s. Attendu : un point bas proche des 100 km demandés, ou un refus.
 - **Preuve** : vu sur une capture du jeu ; le plan n'a pas été volé, il est donc possible qu'une correction en route le rattrape. **Piste** : voler ce plan une fois ; sinon refuser un plan dont la visée n'a pas convergé, ou proposer la date suivante. Guide à relire : `ranger`.
 
-### Manettes : Échap pendant un calibrage laisse l'écran ouvert et les commandes coupées (relevé le 29 décembre 2026, guides)
+### ~~Manettes : Échap pendant un calibrage laisse l'écran ouvert et les commandes coupées (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`63f945245`) : `STAYS` dans `src/ui/keys.ts` ; le banc de mesure et la capture en direct avaient le même défaut ; invariant UI-ESC-3 et son témoin
 
 - **Où** : écran MANETTES, assistant d'une radio ou écoute d'un bouton (`src/ui/pads-screen.ts:155`, `src/ui/keys.ts`, `closeFront`).
 - **Vu** : Échap annule l'étape en cours, mais retire aussi l'écran de la pile d'Échap : un second Échap ne le ferme plus. Tant qu'il est ouvert, manettes et radios restent suspendues ; seul le bouton Retour en sort. Attendu : un Échap annule l'étape, le suivant ferme l'écran.
 - **Preuve** : lu et relu dans le code ; une capture montre cet écran resté ouvert en vol, ce qui va dans ce sens. **Piste** : se réinscrire dans la pile quand l'écran reste ouvert, ou prendre l'annulation par `onEscapePriority`. Guide à relire : `drone`.
 
-### Drone, profils : le champ du nom est un grand rectangle gris (relevé le 29 décembre 2026, guides, kerr-mini)
+### ~~Drone, profils : le champ du nom est un grand rectangle gris (relevé le 29 décembre 2026, guides, kerr-mini)~~ — réglé le 29 décembre 2026 (`624f2e53f`, `fa621f9cf`) ; vu à l'image : une ligne
 
 - **Où** : Réglages, drone, profils et Betaflight (`src/ui/settings/drone-profiles.ts:108`).
 - **Vu** : le champ « Nom du profil » occupe un grand bloc gris de plusieurs lignes, sans le style des autres champs. Attendu : une ligne, comme la recherche des réglages.
 - **Cause (lue dans le code)** : il porte la classe `pls-search` sans `tt-search` ; `src/ui/menus.css:141` lui donne alors 260 px dans le sens de la hauteur.
 - **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : les deux classes, comme `src/ui/settings/player.ts:316`. Guide à relire : `drone` (`diff`).
 
-### Navette, montée automatique : les boutons du poste allument CSS (relevé le 29 décembre 2026, guides, kerr-mini)
+### ~~Navette, montée automatique : les boutons du poste allument CSS (relevé le 29 décembre 2026, guides, kerr-mini)~~ — réglé le 29 décembre 2026 (`e968d4029`) ; `tests/spaceassist.test.ts`
 
 - **Où** : boutons PITCH et ROLL/YAW ; `src/main.ts:5762` (`auto` ne compte que `entry` et `land`), `src/shuttle/deckgame.ts:639`.
 - **Vu** : pendant la montée guidée, ils disent CSS (le pilote tient) alors que l'écran de vol dit « DAP: Auto ». Attendu : AUTO tant que le guidage vole.
@@ -410,7 +445,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 
 - **Où** : `src/controller/lowthrust.ts:2056` à `:2191` ; aucune traduction de « ENTRY » dans `src/i18n/`.
 - **Vu** : « ENTRY » en tête d'une carte écrite en français. Attendu : « RENTRÉE ». **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : l'ajouter aux traductions. Guide à relire : `navette`, `ranger`, `lander`.
-- À vérifier au même endroit : la carte annonce un toucher 760 m après le seuil, `docs/VOL-VAISSEAUX.md` dit 380 à 600 m. Ce même document (leçon 8 ter) place les vannes des moteurs orbitaux au plafond à gauche ; elles sont à droite, sur O8.
+- À vérifier au même endroit : la carte annonce un toucher 760 m après le seuil, `docs/VOL-VAISSEAUX.md` dit 380 à 600 m. La place des vannes des moteurs orbitaux est corrigée dans ce document (panneau O8, au plafond à droite).
 
 ### ~~Secours en montagne : l'aire de départ flotte au-dessus du sol~~ (relevé le 29 décembre 2026, guides, kerr-mini) — réglé le 29 décembre (`9b5c5af6b`) : le relief fin arrive 2,3 m plus bas que le premier lu ; l'aire n'était replacée que toutes les deux secondes, et jamais jeu figé. Elle suit maintenant le sol cinq fois par seconde jusqu'au décollage
 
@@ -427,7 +462,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Où** : ordinateur de vol, ATTERRIR ; `src/controller/computer.ts:197` (150 km) contre `src/entry.ts:345` (`CAPSULE.reach`, 30 km).
 - **Vu** : Tranquillité annoncée à portée à 147,8 km. Attendu : la même portée des deux côtés. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : lire `CAPSULE.reach` ; sur un monde sans air, une autre règle (la descente à moteur). Guide à relire : `lander`.
 
-### ~~Contrôle Mission dit « Arrêt des roues » au Lander, qui n'en a pas~~ (relevé le 29 décembre 2026, guides, kerr-mini) — réglé le 29 décembre (`2d14a2c7a`) : « Bien reçu, vous êtes posés »
+### ~~Contrôle Mission dit « Arrêt des roues » au Lander, qui n'en a pas (relevé le 29 décembre 2026, guides, kerr-mini)~~ — réglé le 29 décembre 2026 (`702befa52`) ; `tests/capcom.test.ts`
 
 - **Où** : `src/game/capcom.ts:176`, après un posé sur la Lune. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : « Contact » ou « Moteurs coupés » pour un appareil sans roues. Guide à relire : `lander`.
 
@@ -444,28 +479,28 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 
 - **Où** : HUD de rentrée du Ranger. **Vu** : 40° est l'incidence voulue, mais le rouge annonce une alarme. **Preuve** : relevé sur une capture du jeu par le rédacteur (`hud-rentree`), non relu dans le code. **Piste** : le seuil selon la phase. Guide à relire : `ranger`.
 
-### Drone photo au lac Blanc : sur le dos avant d'être armé (relevé le 29 décembre 2026, guides, kerr-mini)
+### ~~Drone photo au lac Blanc : sur le dos avant d'être armé (relevé le 29 décembre 2026, guides, kerr-mini)~~ — réglé le 29 décembre 2026 (`4df399f33`) : posé sur la place douce la plus proche (jusqu'à 64 m) ; sur 52°, il finissait à 133° de roulis ; les deux relevés ci-dessous restent ouverts
 
 - **Où** : départ « lac Blanc », sol en pente.
 - **Vu** : roulis de 158° avant tout ordre, armement refusé (THROTTLE, ANGLE). Attendu : posé à plat, prêt à partir. **Preuve** : lu dans le journal d'une capture et vu à l'image ; cause non prouvée, supposée : la pente au point de départ. **Piste** : chercher une place plate autour du point. Guide à relire : `drone`.
 - Vu une fois aussi, au Champ-de-Mars : le 5 pouces enfoncé dans le sol en vue Poursuite, seule la batterie dépasse (`menu-modeles`).
 - À Paris, un repère « LUNE · 0.00 M » reste affiché en vol (`flip`, `lecon-carre`), sans doute la même cause que « Saturne » dans la barre du haut.
 
-### A320 : les pages PRESS et HYD de l'ECAM ne s'ouvrent jamais (relevé le 29 décembre 2026, guides)
+### ~~A320 : les pages PRESS et HYD de l'ECAM ne s'ouvrent jamais (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`702befa52`) ; garde `tests/a320-sd.test.ts`
 
 - **Où** : boutons PRESS et HYD de l'ECAM. Ils demandent `cabPressPage` et `hydraulicPage` (`src/a320/ecam/sd.ts:15` et `:23`) ; le dessin connaît `pressPage` et `hydPage` (`src/a320/du/sd-pages.ts:1074`).
 - **Vu** : la page CRUISE s'affiche à la place. Attendu : la pressurisation, l'hydraulique. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : les mêmes noms des deux côtés ; un essai qui presse chaque bouton et lit la page. Guide à relire : `a320`.
 
-### A320 : AP, A/THR et NAV restent éteints dans la barre du haut (relevé le 29 décembre 2026, guides, kerr-mini)
+### ~~A320 : AP, A/THR et NAV restent éteints dans la barre du haut (relevé le 29 décembre 2026, guides, kerr-mini)~~ — réglé le 29 décembre 2026 (`702befa52`) ; `tests/a320-fms.test.ts`
 
 - **Où** : `src/ui/flighthud.ts:2225` à `:2228`, qui lit les modes du F-35 (`i.jet.modes`).
 - **Vu** : pilote automatique et auto-manette engagés, les voyants restent éteints. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : lire le FMGC quand l'appareil est l'A320. Guide à relire : `a320`.
 
-### A320, FMA au décollage : « MAN FLXFLX+55 » (relevé le 29 décembre 2026, guides, kerr-mini)
+### ~~A320, FMA au décollage : « MAN FLXFLX+55 » (relevé le 29 décembre 2026, guides, kerr-mini)~~ — réglé le 29 décembre 2026 (`702befa52`) ; à voir à l'image
 
 - **Où** : `src/a320/du/pfd.ts:457` et `:461` : le mode est écrit deux fois en poussée réduite. Attendu : « MAN FLX +55 ». **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : n'écrire que MAN dans la première case. Guide à relire : `a320`.
 
-### A320 : la route du ND reste en tirets avec NAV engagé (relevé le 29 décembre 2026, guides)
+### ~~A320 : la route du ND reste en tirets avec NAV engagé (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`702befa52`) ; à voir à l'image. Les pages DOOR et APU, ci-dessous, restent à trancher
 
 - **Où** : `src/a320/du/nd-data.ts:210` lit `N.on.l`, que la touche NAV de l'A320 ne met pas. Attendu : un trait plein quand l'avion suit la route. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : lire le mode latéral du FMGC. Guide à relire : `a320`.
 - Au même endroit, à trancher : la page DOOR au poste et la page APU au démarrage ne s'ouvrent pas seules (`src/a320/du/sd.ts`, `pageFor`), au contraire du vrai avion ; lu dans le code.
@@ -475,14 +510,21 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Où** : HUD d'espace près de Gargantua ; `src/ui/hud/declutter.ts:58` et `:69` : « amarré » y vaut « en train de s'amarrer ».
 - **Vu** : avec le Ranger au port, donc presque toujours, l'Endurance perd la boîte RELATIVITÉ, l'horizon, le cap et la trajectoire. Attendu : l'affichage normal une fois l'amarrage fini. **Preuve** : vu sur une capture du jeu et lu dans le code. **Piste** : ne garder ce tri que pendant l'approche du port. Guide à relire : `endurance`.
 
+### Endurance vers la Lune : le plan coûte 8,18 km/s au lieu de 3,11, ou des centaines de km/s, ou il est refusé (relevé le 29 décembre 2026, guides, kerr-mini)
+
+- **Où** : `planParkingAt` et `aimAndBuild` (`src/system/our-plan.ts`), depuis `2d14a2c7a`. Endurance à 800 km, moteur Équipage, ordinateur de vol, MISSION, Lune, orbite à 200 km.
+- **Vu** : même scène et même date (1er octobre 2026), avant le lot 1 : départ à 3,11 km/s, tout en prograde, dans 27 h 48. Après : 8,18 km/s, dont 8,12 hors du plan de l'orbite, dans 20 h 52, soit une heure de poussée. Attendu : environ 3 km/s, ou un refus.
+- **Preuve** : deux captures du mini ; puis le vrai planificateur lancé sur une orbite de 800 km à 51,6°. À 2 g, 20 essais sur 20 donnent 2 982 à 3 004 m/s. À 0,232 g, celui de l'Endurance, cinq essais : quatre refus (la visée passerait à 155 941, 213 830, 217 969 et 286 903 km) et un plan accepté à 897 732 m/s (nœud à 133,6°, jour 0). Aucun n'a été volé.
+- **Supposé** : la poussée longue (une vingtaine de minutes sur une orbite de 101) met la visée en échec, et la recherche s'arrête sur une solution absurde. **Piste** : partir de la visée en impulsion puis l'allonger par paliers ; refuser un départ bien plus cher que le transfert de Hohmann. **Garde** : le même balayage à 0,232 g dans `tests/our-plan.test.ts`, coût borné. Guide à relire : `endurance` (note « Lisez toujours le prix du départ », images `carte-lune` et `plan-mission`).
+
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
-- `docs/VOL-HELICOPTERES.md` : B pour les flotteurs ; protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
+- `docs/VOL-HELICOPTERES.md` : ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
 - `docs/VOL-VAISSEAUX.md` : §3.2, ancienne manette (`src/input/spacepad.ts` fait foi, comme pour la ligne « Pad » de `keymap.ts`) ; onglet « LAUNCH » ; les sept ans de Miller.
 - `docs/VOL-AVIONS.md` : ALT CST dit jamais produit ; `IDLE` pour `THR IDLE` ; seuil α floor des CONF 1 et 2 absent.
 - `docs/VOL-DRONES.md` : 30 min de stationnaire au 7 pouces (38 mesurées) ; textes de l'OSD cités en anglais. `CLAUDE.md` cite `tests/e2e/apprendre-drones`, absent.
 - `docs/F35.fr.md` : 13 missions et dix secteurs de roue (21 et 14). `docs/HOTAS.md` : Menu tenu ouvre la pause.
-- `docs/COCKPIT.md`, `docs/VAISSEAUX.fr.md` : dix ou douze pages d'écran (13) ; F4 pour ASSIST (Maj+F4).
+- `docs/COCKPIT.md`, `docs/VAISSEAUX.fr.md` : dix ou douze pages d'écran (13).
 - `docs/MENUS.fr.md` : quatre façons de jouer (six). `docs/NETWORK.fr.md` : l'entrée s'appelle « Jouer ensemble ». `docs/comment-jouer.html` : observatoire sur Maj+Y (Maj+F7), ancien titre.
 - `docs/spatial/fr/rendezvous-docking.md` et la leçon 7 : capture à 0,3 m/s (0,5, `src/controller/docking.ts:538`).
 - **Preuve** : lus face au code. **Piste** : corriger chaque document dans le lot qui touche son sujet.
@@ -573,32 +615,34 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   bouge plus rien (`src/crew/press.ts` `SteadyList`). L'appui réel dans une liste qui bouge n'est pas essayé, seulement la règle.
 - **Piste** : figer le haut de la boîte à son ouverture (`src/crew/main.ts` `placePop`), ou attendre la fermeture pour ajouter.
 
-## Crew : un pilote sans appareil laisse la console d'un F-35 (relevé le 29 décembre 2026, e2e `crew-all-craft`, kerr-mini, `882dc720c`)
+## ~~Crew : un pilote sans appareil laisse la console d'un F-35 (relevé le 29 décembre 2026, e2e `crew-all-craft`, kerr-mini, `882dc720c`)~~ — réglé le 29 décembre 2026 (`ce71353d1`) : la console du dernier appareil reste, « SANS APPAREIL » au badge, plus aucune mesure figée ; `tests/crew-profile.test.ts`
 
 - **Vu** (`crew-all/10b-sans-appareil.png`) : la navette quittée pour la caméra libre, la console dit bien « Rien depuis 12 s : appareil quitté »,
   mais son badge est « F-35 · CDR-2 », avec les vues du F-35 et son panneau (AP, AAR, STOVL). L'écran de vol garde 7 703 m/s et le mode
   « SHUTTLE » de l'ancien appareil, alors que les tuiles sont à « — ».
 - **Cause supposée** : sans appareil reçu, le profil retombe sur `jet` (`src/crew/main.ts`), et l'écran de vol garde les dernières mesures.
 
-## Crew, navette : « SOL » en pleine montée, et deux apoapsides différentes (relevé le 29 décembre 2026, e2e `crew-shuttle` et `crew-all-craft`, kerr-mini)
+## ~~Crew, navette : « SOL » en pleine montée, et deux apoapsides différentes (relevé le 29 décembre 2026, e2e `crew-shuttle` et `crew-all-craft`, kerr-mini)~~ — réglé le 29 décembre 2026 (`1fd778675`, `ce71353d1`) ; `tests/crew-shuttle.test.ts`
 
 - **Vu** (`crew-shuttle/8-montee.png`, T+0:32) : le badge dit « SOL » à 3 136 m et 214 m/s ; encore à 3 576 m sur le téléphone. La tuile
   Apoapside donne 5,2 km, la carte Montée 0 km. En orbite (`10-navette-checklist.png`), la tuile donne 345 km, la carte Orbite 340 km.
-- **Cause, non cherchée** : la tuile et les cartes ne lisent sans doute pas la même mesure.
+- **Cause** : « SOL » est la place du poste de l'équipage, pas celle de la navette ; le badge dit maintenant « POSTE AU SOL ». Les cartes mesuraient leurs
+  hauteurs sur le rayon de l'équateur (4,9 km de trop peu à Kennedy), la tuile sur l'ellipsoïde ; toutes lisent l'ellipsoïde.
 
-## Crew : deux langues dans le même avis (relevé le 28 décembre 2026, e2e `crew-local`, `crew-heli`, `crew-all-craft`)
+## ~~Crew : deux langues dans le même avis (relevé le 28 décembre 2026, e2e `crew-local`, `crew-heli`, `crew-all-craft`)~~ — réglé le 29 décembre 2026 (`835288921`) ; `tests/crew-school.test.ts`
 
 - **Vu** : dans un jeu en anglais avec une console en français, le pilote lit « Zoé · CDR-2 (crew): lesson: Décoller et tenir sa place » et
   « asks to be aboard (CDR-2 · Copilote) ». Sur la console en français, l'ordinateur de vol écrit « FREON LOOP ».
 - **Cause** (lue dans le code) : le titre de l'exercice et celui du poste partent dans la langue de la console ; le jeu ne les traduit pas.
-  Celle de « FREON LOOP » n'est pas cherchée (« BOUCLE FRÉON » existe dans `src/i18n/fr-shuttle.ts`).
+  « FREON LOOP » vient du terminal de l'ordinateur de bord, copie de celui du pilote : il reste dans la langue du pilote, exprès.
 - **Piste** : envoyer l'identifiant et laisser le jeu du pilote trouver le nom dans sa langue.
 
-## Crew, navette : des chiffres collés à leur nom, en °F et en psi sous « MÉTRIQUE » (relevé le 29 décembre 2026, e2e `crew-shuttle`, kerr-mini)
+## ~~Crew, navette : des chiffres collés à leur nom, en °F et en psi sous « MÉTRIQUE » (relevé le 29 décembre 2026, e2e `crew-shuttle`, kerr-mini)~~ — réglé le 29 décembre 2026 (`835288921`, `4931521ba`) ; garde `tests/crew-shuttle.test.ts`
 
 - **Vu** (`2-systemes.png`, `4-rentree.png`, 1180 × 820) : « huile70 °F », « temp202 °F », « carb.100 % » sans espace. Les températures sont en °F,
   les pressions en psi et le fréon en lb/h alors que la console est en métrique.
-- **À décider** : ces unités sont celles du vrai poste ; les garder est peut-être voulu (`src/crew/draw/shuttle.ts`). Les textes collés, non.
+- **Décision de Sam (29 décembre)** : métrique, l'unité du vrai poste entre parenthèses (« 207 bar (3000 psi) », « 121 °C (250 °F) ») ; en impérial,
+  l'ordre s'inverse (« 3000 psi (207 bar) »).
 
 ## Crew : la réponse à un ordre cache l'en-tête, et des noms de tuiles sont coupés au téléphone (relevé le 29 décembre 2026, e2e `crew-shuttle`, `crew-heli`, kerr-mini)
 
@@ -606,7 +650,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   il couvre « ACTIONS ✓ » et le nombre de membres. Les tuiles « TEMPS DE VOL » et « HAUTEUR SOL » ont leur dernière lettre coupée.
 - **Cause** : l'avis est posé sur l'en-tête exprès, pour ne pas couvrir les tuiles (`src/crew/style.css` `#notice`).
 
-## Houston salue un départ dans un hélicoptère posé (relevé le 29 décembre 2026, e2e `crew-all-craft`, kerr-mini, `882dc720c`)
+## ~~Houston salue un départ dans un hélicoptère posé (relevé le 29 décembre 2026, e2e `crew-all-craft`, kerr-mini, `882dc720c`)~~ — réglé le 29 décembre 2026 (`835288921`) ; `tests/capcom.test.ts`
 
 - **Vu** (`crew-all/11-telephone-machine.png` et `12-telephone-pfd.png`) : le H145 posé sur la piste de Baïkonour, « MISSION CONTROL — Atlantis,
   Houston. You're on your way. Godspeed. » L'essai avait placé la navette en orbite, puis quitté l'appareil, puis pris le H145.
@@ -621,11 +665,14 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Cause** : les avis, la boussole, le mode et la pastille partagent le haut du centre de l'écran. La carte range déjà les alertes et l'écran
   du drone sous elle (`src/ui/netask.ts`, `--ask-low`), pas le mode de l'hélicoptère.
 
-## Une mission spatiale continuerait dans un autre appareil (relevé le 28 décembre 2026, session Crew, lu dans le code)
+## ~~Une mission spatiale continuerait dans un autre appareil (relevé le 28 décembre 2026, session Crew, lu dans le code)~~ — réglé le 29 décembre 2026 (`75f2e08ed`, `4931521ba`), décision de Sam : arrêtée et dite, pas un échec ; `ACT-3` de `activities-explore`, `tests/spacemissions.test.ts`
 
 - **Supposé, non essayé** : `activitiesLeft` (`src/controller/activity.ts`) ne termine que les activités aériennes au changement d'appareil.
   Une mission, un défi ou une leçon d'un vaisseau n'y est pas, et leurs contrôleurs ne lisent pas l'appareil piloté pour finir.
-- **À décider avant de corriger** : certaines missions peuvent demander deux vaisseaux.
+- **Vérifié** : aucune des 17 missions ne demande un second vaisseau ; une mission qui le demanderait le déclare (`also`) et continue. Près de
+  Gargantua, le changement passait par un autre chemin (`holeSwitch`) qui n'arrêtait rien, pas même un défi : corrigé aussi. Un rôle coopératif
+  quitté est rendu à la salle. Le message dit laquelle, dans quel appareil elle se vole, et de la relancer depuis Missions ; la progression de la
+  campagne reste. `ACT-3` a ses deux témoins : une mission que le changement ne voit pas, et une qui demande l'autre appareil.
 
 ## À pied, deux distances pour le même appareil (relevé le 28 décembre 2026, e2e `crew-local`, kerr-mini, `5a28013a1`)
 
