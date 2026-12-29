@@ -19,7 +19,10 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** : Bora Bora (sable et lagon du jeu en travers de l'eau), Nazaré (liserés clairs au pied des rochers). **Piste** : le trait de côte d'OpenStreetMap ou de
   WorldCover comme vérité terre / mer, au lieu de « plus haut que 0,6 m ».
 
-### En-Vau : le fond casse net, en ligne droite, à l'entrée de la calanque
+### ~~En-Vau : le fond casse net, en ligne droite, à l'entrée de la calanque~~ réglé sur `feat/mer-aaa` (`clearRidges`, 29 déc.)
+
+- **Cause trouvée** : le relevé de l'IGN porte sur la mer de fausses crêtes de 2 à 3 m, tendues d'un dernier écho à l'autre ([après](progress/mer-proche/envau-above.jpg)).
+  Les étroites et basses sont ôtées ; un rocher de moins de 4 m et de moins de 24 m de large, absent de la carte, part avec elles.
 
 - **Où** : `NEAR_SPOT=envau NEAR_VIEWS=above bun run e2e near-sea`. **Vu** : un haut-fond sableux battu par la houle, bordé d'une arête droite côté large.
 - **Preuve** : une vue. **Cause** : non cherchée ; supposée : la côte la plus proche change d'une cellule à l'autre (roche, sable) dans `near-coast.ts`.

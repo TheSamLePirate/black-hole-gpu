@@ -4,6 +4,7 @@ import { isFine, markFine } from "../src/system/earth-tiles";
 import {
   beachTop,
   bedUnder,
+  clearRidges,
   DEPTH_MARGIN,
   DEPTH_N,
   DEPTH_SIDE,
@@ -116,6 +117,25 @@ test("a survey's breakwater, its land and its marks kept; the water's own surfac
   const world = new Float32Array(T * T).fill(24);
   shape(world);
   for (const x of [60, 128, 131]) expect(isFine(world[at(x)]!)).toBe(false);
+});
+
+test("a survey's ridges over the sea go down with it; a tidal flat, a high rock and the land stay", () => {
+  // (2 m a texel: a ridge 5 texels wide, 2.6 m high, out of the shore; a flat 60 wide at 2 m; a rock of 7 m)
+  const sea = new Float32Array(T * T),
+    h = new Float32Array(T * T);
+  for (let y = 0; y < T; y++)
+    for (let x = 0; x < T; x++) {
+      sea[at(x, y)] = x < 200 ? 1 : 0;
+      h[at(x, y)] = x >= 200 ? 2.6 : y >= 20 && y < 25 ? 2.6 : y > 150 && y < 211 && x < 150 ? 2 : 0.2;
+    }
+  for (let y = 80; y < 84; y++) for (let x = 40; x < 44; x++) h[at(x, y)] = 7;
+  markFine(h, true);
+  expect(clearRidges(h, sea, 2)).toBeGreaterThan(900);
+  expect(h[at(100, 22)]!).toBeLessThan(0.3);
+  expect(h[at(80, 180)]!).toBeCloseTo(2, 4);
+  expect(h[at(42, 82)]!).toBeCloseTo(7, 4);
+  expect(h[at(230, 22)]!).toBeCloseTo(2.6, 4);
+  expect(isFine(h[at(100, 22)]!)).toBe(true);
 });
 
 test("the measured depths offshore, a slope to them from the shore; where the grid says land, a gentle bed", () => {

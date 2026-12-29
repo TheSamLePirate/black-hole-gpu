@@ -7,7 +7,7 @@ import type { OrthoFit } from "./national";
 import { roadLightByte, roadMask, spreadLights, tileMetresPerPixel } from "./night-roads";
 import { bridgeMask, hasWaterways, waterMask } from "./water-mask";
 import { clearOverBridges, clearOverWater, flattenUnderWater } from "./water-flatten";
-import { DEPTH_Z, dryMask, markDry, type ShoreChart, shapeShore, shoreChart } from "./shore-relief";
+import { clearRidges, DEPTH_Z, dryMask, markDry, type ShoreChart, shapeShore, shoreChart } from "./shore-relief";
 import { cellFootBoxesKept, cellLevelRoadsKept, levelTileMarked } from "./street-level";
 import { type DelightIn, type DelightStats, delightTile } from "./ortho-delight";
 
@@ -294,6 +294,7 @@ function toShore(q: {
   }
   const k = Math.max(q.z - DEPTH_Z, 0),
     n = 1 << k;
+  clearRidges(q.heights.subarray(0, TILE * TILE), sea, mpp);
   shapeShore(q.heights.subarray(0, TILE * TILE), sea, chart, q.sub, mpp, q.shore.depth, { k, x: q.shore.x % n, y: q.y % n });
   const dry = dryMask(sea, chart, q.sub, mpp);
   markDry(q.heights, dry);

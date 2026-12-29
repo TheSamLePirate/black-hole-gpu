@@ -13,6 +13,7 @@
 //
 // Pure: the decode worker runs it (tile-decode.ts), the tests too.
 import { maskLayer } from "./mvt-layer";
+import { FLATTEN_COVER, flattenUnderWater } from "./water-flatten";
 
 const TILE = 256;
 /** a tile's levels whose shore is drawn from the coastline: the vector tile's street levels (night-roads.ts ROAD_Z0) */
@@ -291,6 +292,30 @@ export function landOver(toSea: number, h: number): number {
 /** The most a land stands on a beach, or behind one [m]. */
 export function beachTop(toSea: number, toBeach: number): number {
   return toSea > 400 || toBeach > 80 ? Number.POSITIVE_INFINITY : 1 + 0.06 * toSea + 1.2 * toBeach;
+}
+
+/** a survey's false ridges over the sea: so low at most [m], so narrow (their half-width) [m] */
+const RIDGE_TOP_M = 4,
+  RIDGE_HALF_M = 12;
+/**
+ * A survey's triangles over the sea, from one last return to the next — two or three metres high, some metres wide, a hundred long: black
+ * slabs out of En-Vau's cliffs — taken down to the water about them; what is wider (a flat the tide bares, a bank) or higher (a rock, a
+ * breakwater) kept. A low rock narrower than that and not on the map goes with them. Returns the texels lowered.
+ */
+export function clearRidges(h: Float32Array, sea: Float32Array, mpp: number): number {
+  const low = (c: number) => sea[c]! >= FLATTEN_COVER && h[c]! > SEA_NOISE_M && h[c]! < RIDGE_TOP_M;
+  let any = false;
+  for (let c = 0; c < TILE * TILE && !any; c++) any = low(c);
+  if (!any) return 0;
+  const flat = h.slice(0, TILE * TILE);
+  flattenUnderWater(flat, sea, mpp, RIDGE_HALF_M);
+  let n = 0;
+  for (let c = 0; c < TILE * TILE; c++)
+    if (low(c) && flat[c]! < h[c]!) {
+      h[c] = flat[c]!;
+      n++;
+    }
+  return n;
 }
 
 /**
