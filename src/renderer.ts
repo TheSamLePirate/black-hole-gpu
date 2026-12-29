@@ -1,6 +1,7 @@
 import { type EotsAsk, type EotsTarget, eotsAxes, type HotSpot, MESH_MAX, ThermalView } from "./system/thermal-view";
 import type { CctvKnobs, CctvScene } from "./shuttle/cctv";
 import { CctvView } from "./shuttle/cctv-view";
+import { ShoreLightRenderer } from "./world/shore-lights/renderer";
 import { TrafficLightRenderer, type TrafficLamp } from "./traffic/light-renderer";
 import { PadFloodRenderer } from "./launch/flood-renderer";
 import { type LaunchFxFrame, LaunchFxRenderer } from "./launch/fx-renderer";
@@ -10843,6 +10844,35 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       if (s && i === r0 + t.bloomLevels - 1) this.encodeBeam(enc, t, s);
     });
     // the depth of field, from the finished image and its depths (the Ranger, composited later, sharp)
+    // (Sam, 29 Dec 2026: the city's lights on the water) read in the finished image before the lamps that are drawn over it — the
+    // lighthouses have their own glitter —, after the temporal histories: a lamp under a pixel is steady there
+    const shore = this.shoreLights;
+    if (s && t === this.live && shore && this.shoreLightsOn && this.luxUnit > 0) {
+      this.shoreLightRenderer ??= new ShoreLightRenderer(this.device);
+      const eye = s.ship && this.shipPose ? shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch).t : [0, 0, 0];
+      this.shoreLightRenderer.encode(
+        enc,
+        {
+          target: t.taau?.on ? t.taau.out : t.hdr,
+          depth: t.sceneDepth,
+          marks: t.moments,
+          depthSize: [t.width, t.height],
+          sea: shore.sea,
+          ships: this.shipLamps,
+          fov: s.fov,
+          mPerM: 1476.625 * (s.massSolar || 1),
+          nit: this.luxUnit * preExposure(this.ev(s)),
+          haze: shore.haze,
+          eye: eye.map((x) => -x),
+        },
+        this.shoreLightRenderer.ready
+          ? {
+              gathered: this.prof.pass("shore lights gathered").timestampWrites,
+              over: this.prof.pass("shore lights").timestampWrites,
+            }
+          : {},
+      );
+    }
     // Physical lamps after both temporal histories: no history can carry a glow through a moving hull.
     if (s && t === this.live && this.trafficLamps.length) {
       this.trafficLampRenderer ??= new TrafficLightRenderer(this.device);
@@ -13578,6 +13608,13 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    *  lighthouses' own */
   lighthouseGlintsOn = true;
   private lighthouseGlintRenderer: LighthouseGlintRenderer | null = null;
+  /** The sea about the eye for the shore's lights mirrored on it by night (sim.ts ← controller/lighthouses.ts shoreLightsFrame); null: none */
+  shoreLights: { sea: import("./world/shore-lights/lights").ShoreSea; haze: number } | null = null;
+  /** the ships' lamps the sea mirrors with them (main.ts, from the overlay's) */
+  shipLamps: import("./world/shore-lights/lights").ShipLamp[] = [];
+  /** a measure's lever: false leaves the shore's lights out of the water — not a setting */
+  shoreLightsOn = true;
+  shoreLightRenderer: ShoreLightRenderer | null = null;
   /** Physical traffic lamps on the view axes, rendered against the current scene's complete depth. */
   trafficLamps: TrafficLamp[] = [];
   /**
