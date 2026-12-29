@@ -320,6 +320,17 @@ const FAMILLES: Record<string, string> = {
 };
 
 const AGRANDIR = '<button type="button" class="agrandir">Agrandir</button>';
+/** The same on a plate, in the corner that hides no point: the first of the four that has none near it (a phone's sizes), else the one
+ *  whose nearest is the farthest. */
+export function agrandirAt(points: [number, number][]): string {
+  const corners = ["", "bas", "bas gauche", "gauche"];
+  const near = corners.map((c) =>
+    Math.min(9, ...points.map(([x, y]) => Math.max((c.includes("gauche") ? x : 100 - x) / 32, (c.includes("bas") ? 100 - y : y) / 26))),
+  );
+  const free = near.findIndex((d) => d > 1);
+  const c = corners[free >= 0 ? free : near.indexOf(Math.max(...near))]!;
+  return c ? AGRANDIR.replace('"agrandir"', `"agrandir ${c}"`) : AGRANDIR;
+}
 
 /** The pad's controls: its place on the drawing [%], its Xbox and PlayStation names. */
 const PAD: Record<string, [number, number, string, string]> = {
@@ -343,7 +354,14 @@ const PAD: Record<string, [number, number, string, string]> = {
   Y: [79, 26, "Y", "△"],
 };
 
-export function buildGuide(id: string): Built {
+/** The guides not published yet: the cards of the home page's source with « a-venir » (<g-carte id="lander" niveau="…" a-venir>). */
+export function upcoming(): Set<string> {
+  const f = join(SRC, "index.html");
+  const cards = existsSync(f) ? readFileSync(f, "utf8").matchAll(/<g-carte\s+([^>]*)>/g) : [];
+  return new Set([...cards].map((m) => attrsOf(m[1]!)).flatMap((a) => (a["a-venir"] !== undefined && a.id ? [a.id] : [])));
+}
+
+export function buildGuide(id: string, venir = upcoming()): Built {
   const problems: string[] = [];
   const images: string[] = [];
   const guide = GUIDES.find((g) => g.id === id) ?? { id, nom: "Guides de pilotage", genre: "" };
@@ -410,10 +428,24 @@ export function buildGuide(id: string): Built {
       if (!p.a.nom) problems.push(`${id}: repère sans nom (${at.src})`);
     });
     return `<figure class="planche${at.cote !== undefined ? " cote" : ""}" ${at.id ? `id="${at.id}"` : ""}>
-<div class="pl-vue"><div class="pl-image">${img(at.src!, at.alt ?? "", 'loading="lazy" decoding="async"')}${AGRANDIR}
+<div class="pl-vue"><div class="pl-image">${img(at.src!, at.alt ?? "", 'loading="lazy" decoding="async"')}${agrandirAt(pts.map((p) => (p.a.at ?? "").split(",").map(Number) as [number, number]))}
 ${pts.map((p, i) => `<button class="pin" type="button" style="left:${p.a.at!.split(",")[0]}%;top:${p.a.at!.split(",")[1]}%" data-i="${i}" aria-label="${attr(`${i + 1}. ${p.a.nom ?? ""}`)}">${i + 1}</button>`).join("")}</div></div>
 <ol class="pl-liste">${pts.map((p, i) => `<li data-i="${i}"><b>${p.a.nom}</b><span>${p.html}</span></li>`).join("")}</ol>
 ${at.legende ? `<figcaption>${at.legende}</figcaption>` : ""}</figure>`;
+  });
+  // ---- a craft's card (the home page): its opening image, its name to its guide, its difficulty; « a-venir »: said so, no link to it
+  src = src.replace(/<g-carte\s+([^>]*)>([\s\S]*?)<\/g-carte>/g, (_, a: string, inner: string) => {
+    const at = attrsOf(a);
+    const g = GUIDES.find((x) => x.id === at.id);
+    if (!g) problems.push(`${id}: carte d'un appareil inconnu « ${at.id} »`);
+    const later = venir.has(at.id ?? "");
+    const src2 = `img/${at.id}/heros.avif`;
+    // (a picture that leads to its guide, not one to look at larger)
+    const shown = existsSync(join(GUIDES_DIR, src2)) || !later;
+    const im = shown ? img(src2, at.alt ?? "", 'loading="lazy" decoding="async"') : "";
+    const pic = im && !later ? `<a href="${at.id}.html">${im}</a>` : im;
+    const name = later ? (g?.nom ?? "") : `<a href="${at.id}.html">${g?.nom ?? ""}</a>`;
+    return `<figure class="carte">${pic}<figcaption><b>${name}</b> <span class="tag">${later ? "Guide à venir" : (at.niveau ?? "")}</span><br>${inner.trim()}</figcaption></figure>`;
   });
   // ---- a figure, and a pair or a row of them
   src = src.replace(/<g-fig\s+([^>]*)>([\s\S]*?)<\/g-fig>/g, (_, a: string, inner: string) => {
@@ -610,6 +642,10 @@ ${at.legende ? `<figcaption>${at.legende}</figcaption>` : ""}</figure>`;
   for (const w of seen[id] ?? [])
     if (bold.others.includes(w)) problems.push(`${id}: « ${w} » n'est plus un texte affiché par le jeu (src/i18n, fr:)`);
   if (/<b>\s*Paramètres/.test(source) && !game.has("paramètres")) problems.push(`${id}: « Paramètres » : le jeu affiche « Réglages »`);
+  // (a guide to come: its name without a link, wherever a page names it)
+  src = src.replace(/<a href="([a-z0-9]+)\.html(?:#[^"]*)?">([\s\S]*?)<\/a>/g, (all, to: string, inner: string) =>
+    venir.has(to) ? `${inner} (à venir)` : all,
+  );
   const left = src.match(/<(g-[a-z]+|p-t|b-t|c-t|q-t|voir|pq)\b[^>]*>/);
   if (left) problems.push(`${id}: balise du kit mal écrite ou mal fermée : ${left[0]}`);
   if (/\{\{/.test(src)) problems.push(`${id}: gabarit non remplacé`);
@@ -637,7 +673,7 @@ ${at.legende ? `<figcaption>${at.legende}</figcaption>` : ""}</figure>`;
             `<li><a href="#${c.id}">${c.court}</a>${c.subs.length ? `<ol>${c.subs.map((s) => `<li><a href="#${s.id}">${s.t}</a></li>`).join("")}</ol>` : ""}</li>`,
         )
         .join("")}</ol></nav>`;
-  const autres = `<nav class="autres" aria-label="Les autres guides">${GUIDES.filter((g) => g.id !== id)
+  const autres = `<nav class="autres" aria-label="Les autres guides">${GUIDES.filter((g) => g.id !== id && !venir.has(g.id))
     .map((g) => `<a href="${g.id}.html"><b>${g.nom}</b><span>${g.genre}</span></a>`)
     .join("")}</nav>`;
   const heros = meta.heros ? img(meta.heros, meta.herosalt ?? guide.nom, 'fetchpriority="high"') : "";

@@ -39,6 +39,25 @@ const autour = async (t: Tour, yaw: number, pitch: number, dist: number, fov: nu
   );
   await wait(t, 1500);
 };
+/** the view about the drone turned until the Eiffel Tower stands `off`° left of the image's middle (the view's own bearing, read on the
+ *  GIS's camera — as scripts/title-art.ts does), `up`° looked up */
+const viseTour = async (t: Tour, off: number, up: number, dist: number, fov: number) => {
+  await autour(t, 0, -up, dist, fov);
+  const ecart = await t.js<number>(`(async () => {
+    const D = Math.PI / 180, wrap = (x) => (((x % 360) + 540) % 360) - 180;
+    const cap = () => { const d = __bh.drone.state(), f = __bh.gis.camera().fwd;
+      const sl = Math.sin(d.lat * D), cl = Math.cos(d.lat * D), so = Math.sin(d.lon * D), co = Math.cos(d.lon * D);
+      return Math.atan2(-so * f[0] + co * f[1], -sl * co * f[0] - sl * so * f[1] + cl * f[2]) / D; };
+    const but = () => { const d = __bh.drone.state(); return Math.atan2((2.2945 - d.lon) * Math.cos(d.lat * D), 48.8584 - d.lat) / D + ${off}; };
+    const mets = async (yaw) => { Object.assign(__bh.camera.outside, { yaw, pitch: ${-up}, dist: ${dist} }); __bh.touch(); await __g.wait(700); return cap(); };
+    let yaw = 0;
+    const c0 = await mets(0);
+    const sens = Math.sign(wrap((await mets(20)) - c0)) || 1;
+    yaw = 20;
+    for (let k = 0; k < 5; k++) { yaw = wrap(yaw + sens * wrap(but() - cap())); await mets(yaw); }
+    return wrap(cap() - but()); })()`);
+  console.log(`    la tour à ${off}° à gauche, à ${ecart.toFixed(1)}° près`);
+};
 /** the drone model set, set down again */
 const modele = async (t: Tour, id: string) => {
   await libre(t);
@@ -92,6 +111,8 @@ const jour = (t: Tour, d: string) =>
   t.js(`(__bh.game.setDate("${d}"), __bh.settings.wind = 0, __bh.settings.weather = "fair", __bh.refresh(), 1)`);
 const reglages = async (t: Tour) => {
   await libre(t);
+  // (the scene's own message gone: it lies over the title and the search)
+  await t.app.waitFor(`!document.querySelector(".sp-toast")`, 15_000);
   await t.js(`(__bh.ui.open("player-settings"), 1)`);
   await t.app.waitFor(`!!document.querySelector("[data-testid=settings]")`, 10_000);
   await t.app.click("[data-testid=settings-tab-controls]");
@@ -103,20 +124,24 @@ const ligne = async (t: Tour, key: string) => {
   );
   await wait(t, 600);
 };
+/** every screen closed. The pads' first by their buttons: an Escape that stops a calibration takes their screen off the Escape stack
+ *  (ui/pads-screen.ts), and no other one closes it — nor gives the sticks back */
 const ferme = async (t: Tour) => {
-  for (let i = 0; i < 6; i++) {
-    if (
-      !(await t.js<boolean>(
-        `!!document.querySelector("[data-testid=settings], [data-testid=pause], [data-testid=controls], [data-testid=pads], .k-modal")`,
-      ))
-    )
-      break;
-    await t.app.press("Escape");
+  let calme = 0;
+  for (let i = 0; i < 16 && calme < 2; i++) {
+    const fait = await t.js<string>(`(() => { const q = (s) => document.querySelector(s);
+      const b = q("[data-testid=radio-cal-cancel]") ?? q("[data-testid=pads-back]") ?? q("[data-testid=controls-back]");
+      if (b) { b.click(); return "clic"; }
+      return q("[data-testid=settings], [data-testid=pause], [data-testid=drone-profiles], .k-modal") ? "echap" : ""; })()`);
+    if (fait === "echap") await t.app.press("Escape");
+    calme = fait ? 0 : calme + 1;
     await wait(t, 350);
   }
+  if (calme < 2) throw new Error("un écran reste ouvert");
 };
 const manettes = async (t: Tour) => {
   await libre(t);
+  await ferme(t);
   await t.app.press("Escape");
   await t.app.waitFor(`!!document.querySelector("[data-testid=pause-group-settings]")`, 5000);
   await wait(t, 300);
@@ -246,14 +271,21 @@ export default {
       name: "heros",
       avant: "depart",
       nu: true,
-      coupe: { x: 0, y: 130, w: 1600, h: 900 },
+      // (the drone at the middle of the view: at two thirds of this cut, the whole tower on its left)
+      coupe: { x: 0, y: 0, w: 1440, h: 810 },
       do: async (t) => {
         await modele(t, "fpv5-freestyle");
-        await jour(t, "2026-06-21T18:55:00Z");
-        await vole(t, 26, 0.3, 5000);
-        await autour(t, 26, -4, 0.95, 46);
-        await t.js("(__g.axes({ 2: 0.22, 3: -0.4 }), 1)");
-        await wait(t, 1300);
+        // (the morning's sun, from the right: the ground lit, no black foreground)
+        await jour(t, "2026-06-21T06:40:00Z");
+        await vole(t, 22, 0.3, 5000);
+        // (its nose turned to the camera, a third aside)
+        await t.js(
+          "(async () => { __g.axes({ 0: 0.4 }); await __g.until((s) => { const d = (((s.headingDeg - 125) % 360) + 540) % 360 - 180; return Math.abs(d) < 12; }, 9000); __g.axes({ 0: 0 }); return 1; })()",
+        );
+        await wait(t, 1200);
+        await viseTour(t, 22, 10, 0.61, 66);
+        await t.js("(__g.axes({ 2: 0.15, 3: -0.3 }), 1)");
+        await wait(t, 700);
         await fige(t);
         await etat(t);
         await t.ready(40_000);
@@ -286,7 +318,11 @@ export default {
       avant: "depart",
       do: async (t) => {
         await modele(t, "fpv5-freestyle");
-        await vue(t, "chase");
+        // (close: in the chase, three metres off, it is a speck. The refusal's blink held lit)
+        await t.js(
+          `(document.head.append(Object.assign(document.createElement("style"), { id: "guide-fixe", textContent: ".dosd-warn { animation: none !important }" })), 1)`,
+        );
+        await autour(t, 150, 24, 0.85, 40);
         await wait(t, 5500);
         await t.js("(() => { const F = __bh.camera.droneRun.flight; F.state.q.set([0, 1, 0, 0]); F.state.p[2] += 0.08; return 1; })()");
         await wait(t, 1500);
@@ -294,7 +330,10 @@ export default {
         await wait(t, 6500);
         await etat(t);
       },
-      apres: async (t) => void (await t.js("(__bh.drone.arm(false), __bh.drone.relaunch(), 1)")),
+      apres: async (t) =>
+        void (await t.js(
+          `(document.querySelector("#guide-fixe")?.remove(), __bh.settings.fov = 60, __bh.drone.arm(false), __bh.drone.relaunch(), 1)`,
+        )),
     },
     {
       name: "menu-modeles",
@@ -341,12 +380,20 @@ export default {
         await t.app.waitFor("(__bh.touch(), __bh.drone.state().race?.lapTimes.length >= 1)", 120_000);
         await wait(t, 700);
         await t.app.waitFor("(__bh.touch(), __bh.drone.state().race?.gate === 2)", 40_000);
+        // (the demonstration flies its lap again to the centimetre, its ghost inside it: past the gate, the pad takes over and brakes,
+        // the ghost goes on — stopped when it is 3.5 m further)
+        const loin =
+          await t.js<number>(`(async () => { await __g.wait(1300); __bh.drone.demo(false); __g.base = 0.25; __g.h = 2.3; __g.axes({ 3: 0.35 });
+          const ici = () => __bh.drone.state().race?.ghost, p0 = ici(); let d = 0;
+          await __g.until(() => { const p = ici(); d = p && p0 ? Math.hypot(p[0] - p0[0], p[1] - p0[1], p[2] - p0[2]) : 0; return d > 3.5; }, 6000);
+          __bh.freeze(true); __g.axes({ 3: 0 }); return d; })()`);
+        console.log(`    fantôme : ${loin.toFixed(1)} m parcourus depuis la reprise`);
         await fige(t);
         await etat(t);
       },
       apres: async (t) => {
         await libre(t);
-        await t.js("(__bh.drone.demo(false), __bh.drone.race(null), __bh.drone.relaunch(), 1)");
+        await t.js("(__g.off(), __bh.drone.demo(false), __bh.drone.race(null), __bh.drone.relaunch(), 1)");
       },
     },
     {
@@ -512,19 +559,23 @@ export default {
     {
       name: "photo-nacelle",
       do: async (t) => {
+        await ferme(t);
+        await t.js("(window.__pads = [__g.pad], __g.off(), 1)");
         await ecran(t);
         await lance(t, "photo-720", "drone-montblanc");
         await jour(t, "2026-07-10T08:30:00Z");
         await vue(t, "cockpit");
-        await t.js("__g.arm()");
-        await t.js("(__g.axes({ 1: -0.9 }), 1)");
-        await wait(t, 5000);
-        await t.js("(__g.axes({ 1: 0 }), __bh.drone.gimbal(-12), 1)");
-        await wait(t, 2500);
+        if (!(await t.js<boolean>("__g.arm()")))
+          throw new Error(`pas armé : ${await t.js<string>("__bh.drone.state().armingDisabled.join(' ')")}`);
+        // (over the bushes: its height read, not a time — the mini's frames are slow)
+        await t.js("(__g.axes({ 1: -1 }), 1)");
+        if (!(await t.js<boolean>("__g.until((s) => (s.agl ?? 0) > 40, 40_000)"))) throw new Error("pas monté à 40 m");
+        await t.js("(__g.axes({ 1: 0 }), __bh.drone.gimbal(-8), 1)");
+        await wait(t, 3000);
         await t.js("(__g.axes({ 3: -0.7 }), 1)");
         await wait(t, 3500);
         await t.js("(__g.axes({ 3: 0 }), 1)");
-        await wait(t, 3000);
+        await wait(t, 4000);
         await t.ready(60_000);
         await fige(t);
         await etat(t);
@@ -537,28 +588,9 @@ export default {
       avant: "photo-nacelle",
       nu: true,
       do: async (t) => {
-        await autour(t, 25, 8, 1.7, 42);
+        await autour(t, 50, -2, 1.4, 50);
         await t.js("(__g.axes({ 3: -0.8 }), 1)");
         await wait(t, 1600);
-        await fige(t);
-        await etat(t);
-      },
-      apres: async (t) => (await libre(t), void (await t.js("(__g.off(), 1)"))),
-    },
-    {
-      name: "osd-7pouces",
-      avant: "photo-nacelle",
-      do: async (t) => {
-        await modele(t, "longrange-7");
-        await t.js("(__bh.settings.fov = 60, 1)");
-        await vue(t, "cockpit");
-        await vole(t, 35, 0.27, 7000);
-        await t.js("(__g.axes({ 3: -0.45 }), 1)");
-        await wait(t, 8000);
-        await t.js("(__g.axes({ 0: 0.45, 3: -0.2 }), 1)");
-        await wait(t, 1500);
-        await t.js("(__g.axes({ 0: 0, 3: 0 }), 1)");
-        await wait(t, 1500);
         await fige(t);
         await etat(t);
       },

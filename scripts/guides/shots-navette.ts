@@ -172,8 +172,9 @@ export default {
       nu: true,
       do: async (t) => {
         await t.around(110, 6, 150, 45);
-        await vole(t, horloge(125.2), 120);
-        await t.js(`(Object.assign(__bh.camera.outside, { yaw: 118, pitch: 12, dist: 140 }), __bh.step(1 / 60), 1)`);
+        // (their small motors' smoke gone: 125.2 s drew it cut along a plane)
+        await vole(t, horloge(130), 120);
+        await t.js(`(Object.assign(__bh.camera.outside, { yaw: 118, pitch: 12, dist: 190 }), __bh.step(1 / 60), 1)`);
       },
     },
     {
@@ -308,7 +309,7 @@ export default {
       nu: true,
       do: async (t) => {
         await vole(t, `c.shuttle.chute === "full" && c.shuttle.chuteT > 1.5`, 30);
-        await t.js(`(Object.assign(__bh.camera.outside, { yaw: 62, pitch: 10, dist: 74 }), 1)`);
+        await t.js(`(Object.assign(__bh.camera.outside, { yaw: 78, pitch: 9, dist: 118 }), 1)`);
         await t.step(3);
         await t.ready(25_000);
       },
@@ -417,7 +418,7 @@ export default {
       nu: true,
       do: async (t) => {
         await t.js(
-          `(() => { __bh.freeze(false); __bh.game.setDate("2026-06-21T17:30:00Z"); __bh.game.glideTo("Edwards", 40, 8.6, 200); return 1; })()`,
+          `(() => { __bh.freeze(false); __bh.game.setDate("2026-06-21T17:30:00Z"); __bh.game.glideTo("Edwards", 40, 7.6, 200); return 1; })()`,
         );
         await t.wait(1000);
         await t.freeze();

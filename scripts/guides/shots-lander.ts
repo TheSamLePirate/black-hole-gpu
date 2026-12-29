@@ -197,12 +197,17 @@ export default {
     },
     // ---- set down there: outside, the cabin, on foot
     {
-      name: "lune",
+      // (the cover: just off the ground, its nose to the Sun and to the free left side, the title under it)
+      name: "heros",
       nu: true,
+      coupe: { x: 0, y: 236, w: 1500, h: 844 },
       do: async (t) => {
         await poseLune(t, 90);
-        await t.around(212, 7, 46, 42);
-        await eclaire(t, [0.05, 0.7, 0.3, 0.95]);
+        await t.js(`(__bh.camera.launchGoal = { altKm: 100, incDeg: null }, 1)`);
+        await auto(t, "takeoff");
+        await jusque(t, "(c.surfaceInfo()?.alt ?? 0) > 9", 60);
+        await t.around(152, 3, 36, 42);
+        await eclaire(t, [0.05, 0.7, 0.3, 0.95], 95);
       },
     },
     {
@@ -228,41 +233,39 @@ export default {
     { name: "panneau-gauche", avant: "cockpit", nu: true, do: (t) => t.look(-32, -22, 42) },
     { name: "panneau-droit", avant: "cockpit", nu: true, do: (t) => t.look(38, -21, 34) },
     {
+      // (the walker 30 m before the nose, the Sun in his back: the whole craft in the light before him)
       name: "a-pied",
-      avant: "cockpit",
       vite: true,
       nu: true,
       do: async (t) => {
+        await poseLune(t, 90);
         await t.mount("chase");
+        await t.set({ fov: 48 });
         await t.freeze(false);
-        await t.app.press("KeyK", "K", { shift: true });
-        await t.app.waitFor(`__bh.camera.character.active`, 20_000);
-        await t.wait(7000);
-        // (four steps away, turned back to the craft)
-        await t.js(`(() => { const c = __bh.camera.character; c.distance = 6; return 1; })()`);
-        await t.app.hold("KeyS", 2500);
-        await t.wait(1500);
+        console.log(
+          `    ${await t.js(`(() => { const c = __bh.camera, w = c.character, q = c.ourLanded.q, n = Math.hypot(...q), u = q.map((x) => x / n), k = Math.hypot(u[0], u[1]);
+            const e = [-u[1] / k, u[0] / k, 0], no = [u[1] * e[2] - u[2] * e[1], u[2] * e[0] - u[0] * e[2], u[0] * e[1] - u[1] * e[0]];
+            return w.startAt("moon", u.map((x, i) => x * 1737400 + 34 * e[i] + 7 * no[i]), e.map((x) => -x)) ?? "à pied"; })()`)}`,
+        );
+        await t.app.waitFor(`__bh.camera.character.active && __bh.renderer.characterRenderer.model.ready`, 60_000);
+        await t.js(`(Object.assign(__bh.camera.character, { distance: 5, pitch: 0.12, yaw: -0.12 }), 1)`);
+        await t.ready();
+        await t.wait(3000);
         await eclaire(t, [0.05, 0.7, 0.3, 0.95]);
+      },
+      apres: async (t) => {
+        await t.js(`(__bh.camera.character.stop(), 1)`);
       },
     },
 
     // ---- the climb from the Moon
     {
-      name: "decollage-lune",
-      nu: true,
+      // (to the west, the Sun behind: the hull and the ground lit)
+      name: "hud-montee",
       do: async (t) => {
         await poseLune(t, 270);
-        await t.js(`(__bh.camera.launchGoal = { altKm: 100, incDeg: null }, 1)`);
+        await t.js(`(__bh.camera.launchGoal = { altKm: 100, incDeg: 179 }, 1)`);
         await auto(t, "takeoff");
-        await jusque(t, "(c.surfaceInfo()?.alt ?? 0) > 34", 60);
-        await t.around(28, 5, 50, 45);
-        await eclaire(t, [0.05, 0.65, 0.3, 0.92]);
-      },
-    },
-    {
-      name: "hud-montee",
-      avant: "decollage-lune",
-      do: async (t) => {
         await jusque(t, "(c.surfaceInfo()?.alt ?? 0) > 6000", 120);
         await t.mount("chase");
         await t.ready();
@@ -393,7 +396,16 @@ export default {
         await t.app.exposureSettled();
       },
     },
-    { name: "hud-rentree", avant: "rentree", do: async (t) => (await t.mount("chase"), await t.pieces()) },
+    {
+      // (the whole craft from above and behind, the day's Earth under it: the chase view was inside the glow, against the hull)
+      name: "hud-rentree",
+      avant: "rentree",
+      do: async (t) => {
+        await t.around(28, 24, 62, 48);
+        await eclaire(t, [0.18, 0.62, 0.34, 0.8], 80, 2.5);
+        await t.pieces();
+      },
+    },
     {
       name: "terre",
       nu: true,

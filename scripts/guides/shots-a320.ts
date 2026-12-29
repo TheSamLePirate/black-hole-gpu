@@ -4,11 +4,18 @@ import type { ShotList, Tour } from "../guide-shots";
 
 /** Nice's runways and Roissy's: their tiles in before a placing asks for them */
 const terrain = (t: Tour, code: string) => t.js(`(async () => { await __bh.sys.approaches("${code}"); return 1; })()`);
-/** frames stepped by hand, each drawn: the displays (three a frame) all fresh */
-const dessine = (t: Tour, n = 45) =>
-  t.js(
-    `(async () => { for (let i = 0; i < ${n}; i++) { __bh.step(1 / 30); __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); } return 1; })()`,
-  );
+/** `n` frames stepped by hand, then as many as it takes, the time held, for every display to be drawn anew — a frame may be skipped (a
+ *  kernel compiling, the GPU late), and the displays are drawn from the cabin only: said if one stays old after 20 s */
+const dessine = async (t: Tour, n = 45) => {
+  const vieux = await t.js<string>(`(async () => {
+    const frame = () => (__bh.touch(), new Promise((q) => requestAnimationFrame(q)));
+    for (let i = 0; i < ${n}; i++) { __bh.step(1 / 30); await frame(); }
+    const D = __bh.renderer.a320Du; if (!D) return "aucun";
+    D.stale(); const t0 = performance.now(); const old = () => D.units.filter((u) => u.due === 0 && u.d.ready()).map((u) => u.name);
+    while (old().length && performance.now() - t0 < 20000) await frame();
+    return old().join(" "); })()`);
+  if (vieux) console.log(`    ! écrans non redessinés : ${vieux}`);
+};
 /** stepped until `cond` (page code), `max` seconds at most; the time taken [s] */
 const jusqua = async (t: Tour, cond: string, max: number) => {
   let s = 0;
@@ -50,9 +57,9 @@ const garde = (t: Tour, ...noms: string[]) =>
     c.width = c.height = 1024; c.getContext("2d").drawImage(s, 0, 0); window.__ec.push(c); } return 1; })()`);
 /** the kept pictures laid out, `cols` a row, `px` wide each */
 const montre = (t: Tour, cols: number, px: number) =>
-  t.js(`(() => { document.getElementById("__planche")?.remove(); const d = document.createElement("div"); d.id = "__planche";
-    d.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#000;display:grid;gap:0;justify-content:start;align-content:start;grid-template-columns:repeat(${cols}, ${px}px)";
-    for (const c of window.__ec) { c.style.cssText = "width:${px}px;height:${px}px;display:block;outline:1px solid #333;outline-offset:-1px"; d.append(c); }
+  t.js(`(() => { document.getElementById("__planche")?.remove(); const d = document.createElement("div"); d.id = "__planche"; const px = Math.min(${px}, Math.floor(innerWidth / ${cols}));
+    d.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#000;display:grid;gap:0;justify-content:start;align-content:start;grid-template-columns:repeat(${cols}, " + px + "px)";
+    for (const c of window.__ec) { c.style.cssText = "width:" + px + "px;height:" + px + "px;display:block;outline:1px solid #333;outline-offset:-1px"; d.append(c); }
     window.__ec = []; document.body.append(d); return 1; })()`);
 const range = (t: Tour) => t.js(`(document.getElementById("__planche")?.remove(), window.__ec = [], 1)`);
 
@@ -67,19 +74,26 @@ const mcdu = async (t: Tour, ...ops: string[]) => {
     await t.wait(30);
   }
 };
+/** the MCDU's scratchpad empty, its messages gone (one stays on every page until CLR) */
+const efface = (t: Tour) =>
+  t.js(
+    `(() => { const F = __bh.camera.a320Fmgc?.fms; if (F) F.messages = []; __bh.a320Mcdu(0).sp = ""; __bh.a320Mcdu(0).msg = null; return 1; })()`,
+  );
+/** the deck on the screen: its displays are drawn from the cabin only */
+const assis = (t: Tour) => t.look(0, 0, 62);
 /** the flight LFPG → LFMN entered in the MCDU */
 const plan = async (t: Tour) => {
   await terrain(t, "LFPG");
   await terrain(t, "LFMN");
-  await t.js(
-    `(() => { const F = __bh.camera.a320Fmgc?.fms; if (F) F.messages = []; __bh.a320Mcdu(0).sp = ""; __bh.a320Mcdu(0).msg = null; return 1; })()`,
-  );
+  await efface(t);
   await mcdu(t, "#init", "=LFPG/LFMN", "R1");
   await t.wait(1500);
-  await mcdu(t, "=CLR");
-  await t.js(`(__bh.a320Mcdu(0).sp = "", __bh.a320Mcdu(0).msg = null, 1)`);
+  await efface(t);
   await mcdu(t, "#init", "=LFPG/LFMN", "R1", "=KER320", "L3", "=30", "L5", "=FL340", "L6", ">right", "=/56.8", "R1", "=8.0", "R2");
+  // (PERF opens on the phase flown: the take-off's page, its speeds, before the flight only)
+  await t.js(`(__bh.camera.a320Fmgc.phase = "preflight", 1)`);
   await mcdu(t, "#perf", "=1", "R3", "L1", "L2", "L3", "=55", "R4");
+  await efface(t);
 };
 /** in cruise at FL340 over the Dauphiné, the plan flown by AP1, the A/THR */
 const croisiere = async (t: Tour) => {
@@ -92,6 +106,7 @@ const croisiere = async (t: Tour) => {
     if (!F.ap) c.a320ApKey("ap"); if (!F.athr) c.a320ApKey("athr"); F.setVert("ALT"); c.a320Props["instrumentation/efis/inputs/range-nm"] = 80; return 1; })()`);
   await t.step(60);
   await mcdu(t, "#dir", "L3", "R6");
+  await efface(t);
   await t.js(`(() => { const c = __bh.camera; c.a320ApKey("nav"); return 1; })()`);
   await t.step(30 * 40);
   await t.ready();
@@ -112,7 +127,9 @@ const SD = [
   "cruisePage",
 ];
 const page = (t: Tour, p: string) =>
-  t.js(`(() => { const E = __bh.camera.a320Ecam, S = E.sd; S.page = ${JSON.stringify(p)}; S.mode = 0; return 1; })()`);
+  t.js(
+    `(() => { const S = __bh.camera.a320Ecam.sd; if (S.mode !== 0 || S.page !== ${JSON.stringify(p)}) S.man(__bh.camera.a320Props, ${JSON.stringify(p)}); return 1; })()`,
+  );
 
 const FCU = { x: 0, y: 270, w: 1920, h: 540 };
 const PLAF = { x: 300, y: 0, w: 1320, h: 1080 };
@@ -120,7 +137,16 @@ const PYL = { x: 360, y: 0, w: 1200, h: 1080 };
 
 export default {
   debut: async (t) => {
-    await t.set({ a320Start: "apu", a320Livery: "kerr", a320Assist: "realistic", weather: "fair", wind: 0, earthClouds: 0.2 });
+    await t.set({
+      a320Start: "apu",
+      a320Livery: "kerr",
+      a320Assist: "realistic",
+      weather: "fair",
+      wind: 0,
+      earthClouds: 0.2,
+      strobeLights: true,
+      navLights: true,
+    });
     await t.craft("a320");
     await t.js(`__bh.game.setDate("2026-07-10T08:00:00Z")`);
   },
@@ -226,13 +252,12 @@ export default {
       nu: true,
       do: async (t) => {
         console.log(`    ${await t.js(`__bh.camera.a320EasyTakeoff()`)}`);
+        // (the outside view taken on the runway, its blend stepped to its end, then carried by the aircraft: taken once in the air and
+        // stepped 0.4 s, it stayed over the runway without it — 29 Dec 2026)
+        await t.around(142, 3, 46, 38);
         await jusqua(t, "(i.ra ?? 0) > 22", 60);
+        await t.step(6);
         await dis(t);
-        await t.js(
-          `(__bh.settings.shipMount = "around", __bh.settings.fov = 38, Object.assign(__bh.camera.outside, { yaw: 142, pitch: 1, dist: 46 }), __bh.refresh(), 1)`,
-        );
-        await t.step(12);
-        await t.js(`(Object.assign(__bh.camera.outside, { yaw: 142, pitch: 1, dist: 46 }), __bh.touch(), 1)`);
         await t.ready();
       },
     },
@@ -281,7 +306,7 @@ export default {
       avant: "croisiere",
       vite: true,
       coupe: { x: 0, y: 0, w: 1080, h: 1080 },
-      do: async (t) => (await dessine(t), await garde(t, "PFD1"), await montre(t, 1, 1080)),
+      do: async (t) => (await assis(t), await dessine(t), await garde(t, "PFD1"), await montre(t, 1, 1080)),
       apres: range,
     },
     {
@@ -289,7 +314,7 @@ export default {
       avant: "croisiere",
       vite: true,
       coupe: { x: 0, y: 0, w: 1080, h: 1080 },
-      do: async (t) => (await dessine(t), await garde(t, "ND1"), await montre(t, 1, 1080)),
+      do: async (t) => (await assis(t), await dessine(t), await garde(t, "ND1"), await montre(t, 1, 1080)),
       apres: range,
     },
     {
@@ -297,7 +322,7 @@ export default {
       avant: "croisiere",
       vite: true,
       coupe: { x: 0, y: 0, w: 1920, h: 960 },
-      do: async (t) => (await dessine(t), await garde(t, "UECAM", "LECAM"), await montre(t, 2, 960)),
+      do: async (t) => (await assis(t), await dessine(t), await garde(t, "UECAM", "LECAM"), await montre(t, 2, 960)),
       apres: range,
     },
     {
@@ -306,9 +331,10 @@ export default {
       vite: true,
       coupe: { x: 0, y: 0, w: 1440, h: 1080 },
       do: async (t) => {
+        await assis(t);
         for (const p of SD) {
           await page(t, p);
-          await dessine(t, 14);
+          await dessine(t, 24);
           await garde(t, "LECAM");
         }
         await t.js(`(__bh.camera.a320Ecam.sd.mode = 3, 1)`);
@@ -322,7 +348,8 @@ export default {
       vite: true,
       coupe: { x: 0, y: 0, w: 1920, h: 960 },
       do: async (t) => {
-        const prise = async (...ops: string[]) => (await mcdu(t, ...ops), await dessine(t, 14), await garde(t, "MCDU1"));
+        await assis(t);
+        const prise = async (...ops: string[]) => (await efface(t), await mcdu(t, ...ops), await dessine(t, 24), await garde(t, "MCDU1"));
         await prise("#init");
         await prise(">right");
         await prise("#f-pln");
@@ -346,6 +373,7 @@ export default {
       nu: true,
       coupe: { x: 400, y: 0, w: 1120, h: 1080 },
       do: async (t) => {
+        await efface(t);
         await mcdu(t, "#f-pln");
         await oeil(t, [0.18, 2.95, 16.72], 0, -77, 30);
         await dessine(t);
@@ -556,6 +584,7 @@ export default {
         await t.js(`(() => { const c = __bh.camera; c.a320Fmgc = null; c.nav.route.wps = []; c.routeChanged(); __bh.game.setDate("2026-07-10T16:40:00Z"); __bh.game.set("earthClouds", 0.15); __bh.settings.shipMount = "cockpit";
           __bh.game.flyAt(43.42, 6.9, 780, 45, 100); c.gearDown = false; c.airFlight.cfg.flaps = 0; c.pilot.throttle = 0.6; c.a320Props["instrumentation/efis/inputs/range-nm"] = 10; return 1; })()`);
         await t.step(30 * 7);
+        await assis(t);
         console.log(`    ${await t.js(`__bh.camera.ilsStart("LFMN")`)}`);
         await jusqua(t, `F.lat === "LOC" && F.vert === "G/S" && i.ils && i.ils.dme < 5`, 900);
         await dessine(t, 20);
@@ -594,15 +623,11 @@ export default {
       nu: true,
       do: async (t) => {
         await jusqua(t, "i.onGround", 120);
-        await t.step(20);
+        await t.step(10);
         console.log(`    ${await t.js(`__bh.camera.a320ReverseToggle()`)}`);
-        await t.step(60);
+        // (the three seconds of the view's settling: the reversers open, the spoilers out)
+        await t.around(28, 13, 34, 40);
         await dis(t);
-        await t.js(
-          `(__bh.settings.shipMount = "around", __bh.settings.fov = 40, Object.assign(__bh.camera.outside, { yaw: 28, pitch: 13, dist: 34 }), __bh.refresh(), 1)`,
-        );
-        await t.step(20);
-        await t.js(`(Object.assign(__bh.camera.outside, { yaw: 28, pitch: 13, dist: 34 }), __bh.touch(), 1)`);
         await t.ready(20_000);
       },
     },
@@ -611,10 +636,12 @@ export default {
       vite: true,
       coupe: { x: 0, y: 0, w: 1920, h: 960 },
       do: async (t) => {
+        await t.freeze();
         await t.js(
           `(() => { const c = __bh.camera; c.ilsOff?.(); c.a320Fmgc = null; __bh.game.flyAt(43.6, 7.0, 3000, 90, 160); c.gearDown = false; c.airFlight.cfg.flaps = 0; c.pilot.throttle = 0.6; __bh.settings.shipMount = "cockpit"; __bh.refresh(); return 1; })()`,
         );
         await t.step(30 * 8);
+        await assis(t);
         await t.js(
           `(() => { const c = __bh.camera; if (!c.a320Fmgc.ap) c.a320ApKey("ap"); if (!c.a320Fmgc.athr) c.a320ApKey("athr"); c.a320Fail.arm("eng1-fire", { at: "now" }); return 1; })()`,
         );
@@ -632,16 +659,20 @@ export default {
     {
       name: "heros",
       nu: true,
-      coupe: { x: 0, y: 150, w: 1653, h: 930 },
+      // (the aircraft above and to the right of the middle: the title is at the bottom left)
+      coupe: { x: 0, y: 180, w: 1600, h: 900 },
       do: async (t) => {
         await t.freeze();
-        await t.js(`(() => { const c = __bh.camera; c.a320Fail?.clearAll(c.a320Props); c.a320Fmgc = null; __bh.game.setDate("2026-07-10T17:50:00Z"); __bh.game.set("earthClouds", 0.3); __bh.settings.shipMount = "around";
-          __bh.game.flyAt(45.93, 6.72, 2900, 125, 150); c.gearDown = false; c.airFlight.cfg.flaps = 0; c.pilot.throttle = 0.6; return 1; })()`);
-        await t.step(30 * 7);
+        // (over the Arve valley, the Mont Blanc behind it: the eye looks at 165°, the evening Sun at 283° lights the flank it sees — the
+        // F-35's opening, from farther)
+        await t.js(`(() => { const c = __bh.camera; c.a320Fail?.clearAll(c.a320Props); c.a320Fmgc = null; __bh.game.setDate("2026-07-10T17:20:00Z"); __bh.game.set("earthClouds", 0.15);
+          __bh.game.flyAt(45.97, 6.81, 2000, 17, 170); c.gearDown = false; c.airFlight.cfg.flaps = 0; c.pilot.throttle = 0.6; return 1; })()`);
+        await t.step(40);
         await t.js(`(__bh.camera.a320ApKey("ap"), 1)`);
-        await t.step(30);
-        await t.around(-32, 7, 50, 40);
-        await t.ready(90_000);
+        await t.around(148, 5, 48, 42);
+        await t.ready(60_000);
+        await t.wait(4000);
+        await t.ready(30_000);
       },
     },
     {

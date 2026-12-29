@@ -94,11 +94,19 @@ export default {
   },
   shots: [
     // ---- in cruise over Chamonix: outside, the way, the seat's plates
+    // (the opening picture in the evening's light from the side, Mont Blanc behind it)
     {
       name: "heros",
       nu: true,
       coupe: { x: 0, y: 150, w: 1600, h: 900 },
-      do: async (t) => (await croisiere(t), await t.around(-140, 5, 19, 42)),
+      do: async (t) => {
+        await day(t, "2026-07-10T17:30:00Z");
+        await air(t, { lat: 45.925, lon: 6.86, over: 1300, hdg: 48, speed: 50 });
+        await t.js(`(__bh.heli.ap(), 1)`);
+        await t.step(60);
+        await t.around(140, 1, 19, 42);
+        await t.ready();
+      },
     },
     {
       name: "hud-route",
@@ -132,8 +140,8 @@ export default {
       apres: async (t) => void (await t.js(`(__bh.heli.switch("warningTest", 0), 1)`)),
     },
     { name: "navigateurs", avant: "poste", nu: true, do: (t) => t.look(-34, -31, 24) },
-    { name: "console", avant: "poste", nu: true, do: (t) => t.look(-63, -43, 14) },
-    { name: "plafond", avant: "poste", nu: true, do: (t) => t.look(-50, 64, 50) },
+    { name: "console", avant: "poste", nu: true, do: (t) => t.look(-55, -48, 20) },
+    { name: "plafond", avant: "poste", nu: true, do: (t) => t.look(-97, 43, 42) },
     // ---- the hover, the wheel, the panels
     {
       name: "hud-stationnaire",
@@ -223,7 +231,7 @@ export default {
         await until(t, `N().task.say.startsWith("G")`, 90);
         await say(t, `__bh.heli.hoist("out")`);
         await until(t, "N().line && N().line.length > 9", 30);
-        await t.around(-115, 4, 27, 45);
+        await t.around(-115, 4, 27, 66);
       },
     },
     {
@@ -278,7 +286,7 @@ export default {
       nu: true,
       do: async (t) => {
         await day(t, "2026-07-10T15:30:00Z");
-        await air(t, { lat: 43.03, lon: 6.27, over: 8, hdg: 200 });
+        await air(t, { lat: 42.97, lon: 6.3, over: 8, hdg: 200 });
         await say(t, `__bh.heli.switch("floats", 1)`);
         await t.js(`(__bh.camera.keys.add("ArrowDown"), 1)`);
         await until(t, `N().on === "water" && N().floats === 1`, 40);
@@ -300,7 +308,5 @@ export default {
         await t.wait(2500);
       },
     },
-    { name: "poste-nuit", avant: "projecteur", nu: true, do: (t) => t.look(-24, -14, 72) },
-    { name: "projecteur-dehors", avant: "projecteur", nu: true, do: (t) => t.around(22, 16, 45, 50) },
   ],
 } satisfies ShotList;

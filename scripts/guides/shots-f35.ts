@@ -169,14 +169,18 @@ export default {
     {
       name: "heros",
       nu: true,
-      coupe: { x: 0, y: 170, w: 1920, h: 910 },
+      coupe: { x: 0, y: 130, w: 1920, h: 950 },
       do: async (t) => {
-        await propre(t, "2026-07-10T17:40:00Z");
-        await vol(t, 45.86, 6.72, 900, 120, 230);
+        await propre(t, "2026-07-10T17:20:00Z");
+        // (over the Arve valley, the Mont Blanc behind it: the eye looks at 165°, the evening Sun at 283° lights the flank it sees)
+        await vol(t, 45.97, 6.81, 2000, 17, 230);
         await t.js(`(__bh.camera.jetToggle("ab"), 1)`);
         await t.step(40);
-        await t.ready();
-        await t.around(148, 7, 24, 42);
+        await t.around(148, 5, 19, 42);
+        // (the ground this view asks for, not the seat's)
+        await t.ready(60_000);
+        await t.wait(4000);
+        await t.ready(30_000);
       },
     },
     {

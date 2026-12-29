@@ -54,6 +54,8 @@
 <p-t at="92.3,11.5" nom="Son, aide, réglages">Le son coupé ou remis, l’aide-mémoire des touches, les réglages.</p-t>
 <p-t at="97.2,11.5" nom="⋯ et le chevron">⋯ range la musique, la table de son, les détails, l’ordinateur Linux et ce qui ne tient pas dans la largeur. Le chevron cache la barre ; une poignée en haut de l’écran la ramène.</p-t>
 </g-planche>
+<g-zoom src="img/commun/barre.avif" at="0,0,50,10" alt="La moitié gauche de la barre : TARS, les quatre modes, le temps, REC">La moitié gauche : TARS, les modes, le temps, REC.</g-zoom>
+<g-zoom src="img/commun/barre.avif" at="47,0,53,66" alt="La moitié droite de la barre et le menu Monde ouvert">La moitié droite : la caméra, les voyants de l’appareil, les menus, et <b>Monde</b> ouvert.</g-zoom>
 <p>Un menu ne montre que ce qui peut servir maintenant. <b>Le ciel d’ici</b>, par exemple, n’y vient que si vous vous tenez sur la Terre, à pied, au trépied ou en caméra libre près du sol.</p>
 
 <h3 id="autour-fenetres">Les fenêtres et la touche Échap</h3>
@@ -69,7 +71,7 @@
 
 <h3 id="autour-pause">La pause</h3>
 <p><k do="pause">Escape</k>, ou le bouton Menu de la manette pour un vaisseau, arrête le temps et ouvre le menu. À droite, il rappelle où vous en êtes : la mission et ses objectifs, ou l’état du vol, puis la dernière sauvegarde et une astuce.</p>
-<g-fig src="img/commun/pause.avif" alt="Le menu pause, son tiroir Monde ouvert">Le menu pause et son tiroir <b>Monde</b>. Flèches pour se déplacer, → ouvre un tiroir, ← le referme.</g-fig>
+<g-fig src="img/commun/pause.avif" alt="Le menu pause, son tiroir Monde ouvert">Le menu pause d’un Ranger en orbite et son tiroir <b>Monde</b>. Flèches pour se déplacer, → ouvre un tiroir, ← le referme.</g-fig>
 <table>
 <thead><tr><th>Entrée</th><th>Contenu</th></tr></thead>
 <tbody>
@@ -177,7 +179,10 @@
 
 <h3 id="autour-tars">TARS, l’équipier du bord</h3>
 <p>TARS est un robot copilote. Il connaît l’état de l’appareil, répond à vos questions et peut agir à votre place. Il est là dans tous les modes.</p>
-<g-fig src="img/commun/tars.avif" alt="La console de TARS ouverte en vol, une question et sa réponse">La console de TARS, sans clé : la question, la réponse, et la ligne où écrire.</g-fig>
+<g-rang>
+<g-fig src="img/commun/tars.avif" alt="La console de TARS ouverte dans le cockpit d’un F-35 en vol">La console s’ouvre par-dessus le vol, qui continue.</g-fig>
+<g-zoom src="img/commun/tars.avif" at="32,56.5,36,21" alt="La console de TARS : une question, sa réponse, la ligne où écrire">Sans clé : la question, la réponse, et la ligne où écrire.</g-zoom>
+</g-rang>
 <ul>
 <li><b>Lui écrire</b> : <k do="tars">F6</k> d’un appui bref, votre phrase, <k>Enter</k>. Tant que sa ligne est ouverte, vos lettres ne pilotent pas.</li>
 <li><b>Lui parler</b> : <k do="tars">F6</k> tenue pendant que vous parlez. Relâchez pour envoyer. Le navigateur demande l’accès au micro la première fois.</li>
@@ -224,7 +229,7 @@
 <h3 id="autour-crew">Crew : une tablette ou un téléphone à bord</h3>
 <p>La console d’équipage est une page légère qui s’ouvre sur un second écran. Elle montre en direct vos instruments, la carte et les systèmes, et peut agir à bord, mais jamais tenir le manche. Elle se compose d’elle-même selon l’appareil que vous pilotez, et change avec lui. Une personne assise à côté de vous devient ainsi copilote ou contrôleur ; seul, vous y gardez une grande carte.</p>
 <g-rang>
-<g-fig src="img/commun/salle.avif" alt="Le panneau de la salle, onglet Écrans, avec son QR code">L’onglet <b>Écrans</b> de la salle : le code à scanner.</g-fig>
+<g-zoom src="img/commun/salle.avif" at="29.5,24,41,52" alt="Le panneau de la salle, onglet Écrans, avec son QR code">L’onglet <b>Écrans</b> de la salle : le code à scanner.</g-zoom>
 <g-fig src="img/commun/crew.avif" alt="La console d’équipage ouverte devant le cockpit d’un F-35 : radar, carte, armes">La console d’un F-35, ici posée devant la vue du pilote : à gauche ses vues, en haut les chiffres, au centre le radar et la carte.</g-fig>
 </g-rang>
 <p><g-pour x="f35">Pour le F-35, elle ajoute le radar, la mission aérienne et les armes.</g-pour><g-pour x="a320">Pour l’A320, elle ajoute le bandeau du pilote automatique, l’ECAM et le plan de vol.</g-pour><g-pour x="h145 ec130">Pour un hélicoptère, elle ajoute la vue <b>Stationnaire</b> (dérive, hauteur, couple, charge), les systèmes et le pilote automatique.</g-pour><g-pour x="drone">Pour un drone, elle montre l’image du pilote avec la batterie, la distance du décollage et la course. Elle peut armer, changer de mode ou tenir la hauteur.</g-pour><g-pour x="navette">Pour la navette, elle ajoute le lancement, le bras, les systèmes et la rentrée, en plus de l’orbite.</g-pour><g-pour x="ranger lander endurance">Pour un vaisseau, elle devient un contrôle de mission : orbite, amarrage, budget de vitesse, systèmes, chronologie.</g-pour> La vue <b>École</b> lance les exercices de votre appareil. Si vous descendez à pied, elle vous suit sur la carte et indique où est resté l’appareil.</p>
@@ -237,7 +242,7 @@
 
 <h3 id="autour-linux">L’ordinateur de bord Linux</h3>
 <p>Chaque appareil emporte un vrai ordinateur Linux, qui tourne dans votre navigateur. Il lit la télémétrie du vol et peut donner des ordres à l’appareil. Il ne sert à rien pour apprendre à piloter ; il est là pour qui aime écrire des programmes. Éteint, il ne coûte rien.</p>
-<g-fig src="img/commun/linux.avif" alt="La console Linux ouverte en vol, les chiffres de l’appareil lus par un programme">La console s’ouvre avec <k do="obcConsole">F11</k>. Le premier démarrage télécharge le système.</g-fig>
+<g-zoom src="img/commun/linux.avif" at="18.5,46.5,63,36" alt="La console Linux ouverte en vol, les chiffres de l’appareil lus par un programme">La console s’ouvre avec <k do="obcConsole">F11</k>. Le premier démarrage télécharge le système.</g-zoom>
 <p>Trois choses à essayer, une fois l’invite affichée :</p>
 <ol>
 <li><code>obc-craft</code> affiche les chiffres de l’appareil que vous pilotez ;</li>
@@ -274,7 +279,7 @@
 <g-pour sauf="endurance drone"><p>Une fois posé et arrêté, <k do="leaveShip">S-KeyK</k> vous fait descendre. Pour remonter, approchez-vous à moins de trois mètres de l’accès et refaites la même touche. <k do="gameMode:ship">F1</k> vous ramène aux commandes même de loin.</p></g-pour>
 <g-pour x="endurance"><p>L’Endurance ne se pose pas : on n’en descend pas. Pour marcher sur un monde, prenez le Ranger ou le Lander, ou choisissez <b>Y marcher</b> dans l’Atlas.</p></g-pour>
 <g-pour x="drone"><p>Vous pilotez le drone depuis le sol, sans être à bord. Pour visiter un lieu à pied, choisissez <b>Y marcher</b> dans l’Atlas.</p></g-pour>
-<g-fig src="img/commun/a-pied.avif" alt="Un astronaute debout sur Mars, le HUD à pied affiché">Sur Mars. En bas à gauche, le lieu, l’altitude, la vitesse et le cap ; en haut, la boussole ; en bas à droite, la carte.</g-fig>
+<g-fig src="img/commun/a-pied.avif" alt="Un astronaute debout sur Mars, le HUD à pied affiché">Sur Mars, le Soleil bas. En bas à gauche, le lieu, l’altitude, la vitesse et le cap ; en haut, la boussole ; en bas à droite, la carte.</g-fig>
 <p><k>KeyW</k> <k>KeyA</k> <k>KeyS</k> <k>KeyD</k> pour marcher dans le sens de la caméra, <k>ShiftLeft</k> pour courir, <k do="characterJump">Space</k> pour sauter. La hauteur du saut dépend de la gravité du lieu : essayez-le sur la Lune. Glissez pour tourner autour du personnage, la molette règle la distance. Sur Terre, l’altitude affichée est comptée au-dessus de la mer.</p>
 
 <h3 id="autour-photo">Photo, vidéo et Studio</h3>

@@ -144,10 +144,10 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 
 <g-planche src="img/endurance/cockpit.avif" alt="Le poste de pilotage de l’Endurance en orbite, vu du siège de gauche" legende="Le poste, vu du siège avant gauche. Les inscriptions sont en anglais.">
 <p-t at="48,10" nom="Les hublots">La vue vers l’avant, dans l’axe du moyeu.</p-t>
-<p-t at="13.300,54" nom="Le panneau A">GEAR, FLAPS, SPD BRK : train, volets, aérofrein. Sans effet ici.</p-t>
+<p-t at="13.300,54" nom="Le panneau A">GEAR, FLAPS, SPD BRK : train, volets, aérofrein. Sans effet ici.</p-t>
 <p-t at="36,54" nom="Le panneau B">L’éclairage de la cabine et les feux.</p-t>
 <p-t at="50.500,51" nom="L’écran d’attitude">La page PFD, devant vous.</p-t>
-<p-t at="61,55" nom="L’écran voisin">Ici, la page NAV : la cible et sa distance.</p-t>
+<p-t at="61,55" nom="L’écran voisin">Ici, la page NAV : la cible et sa distance.</p-t>
 <p-t at="78.500,50" nom="Le panneau C">Les autopilotes et les maintiens. Le SAS y est allumé, en vert.</p-t>
 <p-t at="56,80" nom="Le manche">Il suit vos commandes.</p-t>
 </g-planche>
@@ -164,7 +164,7 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <tr><td><k do="resetShipView">S-KeyR</k></td><td>Regard droit devant</td></tr>
 </tbody>
 </table>
-<p>La vue <b>Cabine libre</b> détache votre tête du siège : les touches de vol la déplacent, et le vaisseau continue seul. Revenez à la vue <b>Cockpit</b> avec <k do="mount">KeyV</k> pour reprendre les commandes.</p>
+<p>La vue <b>Cabine</b> détache votre tête du siège : les touches de vol la déplacent, et le vaisseau continue seul. Revenez à la vue <b>Cockpit</b> avec <k do="mount">KeyV</k> pour reprendre les commandes.</p>
 
 <h3 id="panneau-droit">Le panneau des autopilotes</h3>
 <g-planche src="img/endurance/panneau-autopilotes.avif" alt="Le panneau C : les boutons lumineux des autopilotes et des maintiens" legende="Le panneau C. Un bouton reste allumé tant que son mode vole." cote>
@@ -172,14 +172,14 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <p-t at="21,44" nom="PRO · RETRO · TGT">Nez dans le sens de la marche, à l’opposé, vers la cible.</p-t>
 <p-t at="26,59" nom="ASSIST · ENTRY · LAND">Le mode assisté. Rentrée et atterrissage sont refusés.</p-t>
 <p-t at="29,75" nom="SAS · CHRONO · AP OFF">Stabilisation, chronomètre, tout couper.</p-t>
-<p-t at="41,90" nom="RCS TRANS · MASTER">Les petits propulseurs en translation ; l’alarme principale, à cliquer pour l’acquitter.</p-t>
+<p-t at="41,90" nom="RCS TRANS · MASTER">Les petits propulseurs en translation ; l’alarme principale, à cliquer pour l’acquitter.</p-t>
 </g-planche>
 
 <h3 id="ecrans">Les écrans et leurs pages</h3>
 <g-planche src="img/endurance/ecrans-pres.avif" alt="Les écrans du tableau de bord de l’Endurance vus de près" legende="Le panneau B et deux écrans, de près. Chaque écran peut montrer n’importe quelle page.">
 <p-t at="16.700,35" nom="CABIN">L’éclairage de la cabine. À droite, NIGHT le passe au rouge.</p-t>
 <p-t at="23,68" nom="NAV, STROBE, LAND LT">Les feux extérieurs du Ranger. Rien ici.</p-t>
-<p-t at="51.400,38" nom="PFD">L’horizon. Bleu : le ciel. Dessous, l’inclinaison du nez et le roulis. Anneau lancé, l’image tourne.</p-t>
+<p-t at="51.400,38" nom="PFD">L’horizon. Bleu : le ciel. Dessous, l’inclinaison du nez et le roulis. Anneau lancé, l’image tourne.</p-t>
 <p-t at="45,78" nom="SPD et ALT">La vitesse et l’altitude.</p-t>
 <p-t at="72,8" nom="NAV">La page de la cible, ici la Terre.</p-t>
 <p-t at="63.300,22" nom="RANGE RATE">La vitesse à laquelle la distance change.</p-t>
@@ -230,7 +230,11 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <p>Deux affichages n’existent que pour elle. En haut, au centre : <b>ANNEAU 4.4 TR/MIN → 5 · 0.66 G</b>. Lisez trois morceaux : la rotation présente, la rotation demandée, la pesanteur que ressent l’équipage dans les modules. Le texte passe à l’ambre au-delà de sept tours par minute.</p>
 <p>À gauche, le panneau <b>ENDURANCE</b> répète la rotation. <b>MOYEU, AVANT</b> et <b>MOYEU, ARRIÈRE</b> nomment le vaisseau qui occupe chaque port, ou écrivent <b>libre</b>. Viennent la masse de l’ensemble, puis un pourcentage par vaisseau : ce qu’il reste dans son réservoir. Regardez-le avant de laisser partir une navette.</p>
 
-<g-fig src="img/endurance/hud-anneau.avif" alt="Le haut du HUD de près : la cible, le panneau ENDURANCE, la carte AMARRÉ et la rotation de l’anneau">De près : à gauche le panneau ENDURANCE, au centre la rotation en train de monter vers cinq tours par minute.</g-fig>
+<g-rang>
+<g-zoom src="img/endurance/hud-espace.avif" at="6,21,15.500,12.500" alt="Le panneau ENDURANCE de près : anneau, moyeu avant, moyeu arrière, masse, ergols">Le panneau ENDURANCE. Le port arrière est libre.</g-zoom>
+<g-zoom src="img/endurance/hud-espace.avif" at="41.500,11.500,17,11" alt="La carte AMARRÉ et la ligne de l’anneau">Le visiteur, et l’anneau en train de monter vers cinq tours par minute.</g-zoom>
+<g-zoom src="img/endurance/hud-espace.avif" at="83.500,4.600,16,20.600" alt="La carte d’état : en orbite autour de la Terre, 800 km, 7 451 m/s">L’état : l’assemblage, l’altitude, la vitesse, l’orbite.</g-zoom>
+</g-rang>
 
 <h3 id="orbite-hud">Les chiffres de l’orbite</h3>
 <table>
@@ -775,10 +779,10 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <p>Avant un long voyage, demandez cinq tours par minute à l’anneau, lisez vos réserves dans la page Systèmes, et sauvegardez avec <k do="quickSave">F5</k>.</p>
 
 <h3 id="noeuds">Poser une poussée soi-même</h3>
-<p>Cliquez la trajectoire sur la carte : un <b>nœud</b> apparaît. Tirez ses poignées, la route se redessine. Dans le panneau <b>ANALYSE</b>, chaque valeur se règle au chiffre près : <b>Prograde</b>, <b>Normale</b>, <b>Radial</b>, <b>Temps</b>. Des accroches le placent sur AP, PE, AN ou DN, et <b>±1 ORBITE</b> le décale d’un tour. <b>EXÉCUTER</b> le vole ; <b>SUPPRIMER LA POUSSÉE</b> l’enlève.</p>
+<p>Cliquez la trajectoire sur la carte : un <b>nœud</b> apparaît. Tirez ses poignées, la route se redessine. Dans le panneau <b>ANALYSE</b>, chaque valeur se règle au chiffre près : <b>Prograde</b>, <b>Normale</b>, <b>Radial</b>, <b>Temps</b>. Des accroches le placent sur AP, PE, AN ou DN, et <b>+1 ORBITE</b> et <b>−1 ORBITE</b> le décalent d’un tour. <b>EXÉCUTER</b> le vole ; <b>SUPPRIMER LA POUSSÉE</b> l’enlève.</p>
 
 <h3 id="lagrange">Les points de Lagrange</h3>
-<p>En cinq endroits autour de deux astres, les gravités s’équilibrent. Un vaisseau y accompagne les deux presque sans pousser. L’onglet MISSION les propose avec trois arrivées : <b>HALO</b>, une grande boucle autour du point ; <b>LIBRATION</b>, le point lui-même, puis le maintien à poste ; <b>SURVOL</b>. C’est un bon mouillage pour un vaisseau-mère : loin de l’air, avec vue sur deux mondes.</p>
+<p>En cinq endroits autour de deux astres, les gravités s’équilibrent. Un vaisseau y accompagne les deux presque sans pousser. L’onglet MISSION les propose avec trois arrivées : <b>HALO (JWST)</b>, une grande boucle autour du point ; <b>LIBRATION</b>, le point lui-même, puis le maintien à poste ; <b>SURVOL</b>. C’est un bon mouillage pour un vaisseau-mère : loin de l’air, avec vue sur deux mondes.</p>
 </section>
 
 <section id="vaisseau-mere" court="Vaisseau-mère">
@@ -789,9 +793,9 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <g-planche src="img/endurance/moyeu.avif" alt="Le moyeu de l’Endurance de près, le Ranger amarré à l’avant" legende="Le moyeu, avec le Ranger au port avant.">
 <p-t at="39.700,62" nom="Le port avant">Neuf mètres devant le centre. Le Ranger y est amarré dans les scènes de départ.</p-t>
 <p-t at="57.800,39" nom="Le port arrière">Onze mètres derrière, au bout de ce tube. Le Lander s’y amarre d’habitude.</p-t>
-<p-t at="47,51" nom="Le moyeu">Les deux ports sont sur l’axe de rotation : le seul endroit qui tourne sans se déplacer.</p-t>
+<p-t at="47,51" nom="Le moyeu">Les deux ports sont sur l’axe de rotation : le seul endroit qui tourne sans se déplacer.</p-t>
 <p-t at="71,63" nom="Le bras">Il balaie un cercle complet à chaque tour. Un visiteur doit arriver bien au centre pour l’éviter.</p-t>
-<p-t at="24,75" nom="Le Ranger">Il se présente en marche arrière : son écoutille est entre ses moteurs.</p-t>
+<p-t at="24,75" nom="Le Ranger">Il se présente en marche arrière : son écoutille est entre ses moteurs.</p-t>
 </g-planche>
 <p>Un port porte un seul vaisseau. Le Ranger et le Lander peuvent donc être là ensemble. Un ensemble amarré se comporte comme un seul corps : sa masse, son inertie et son centre de gravité sont recalculés, et la poussée du vaisseau piloté pousse le tout.</p>
 
@@ -848,8 +852,12 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <p-t at="57,92" nom="Le graphique">La vitesse selon la distance. Votre point doit rester dans la bande verte.</p-t>
 <p-t at="70,50" nom="L’Endurance">Elle tourne à trois tours par minute, et paraît immobile : la caméra tourne avec elle.</p-t>
 </g-planche>
+<g-rang>
+<g-zoom src="img/endurance/amarrage-hud.avif" at="43,11.500,14,14.300" alt="La carte AMARRAGE de près">La carte AMARRAGE. Les chiffres verts sont bons pour l’amarrage.</g-zoom>
+<g-zoom src="img/endurance/amarrage-hud.avif" at="57.700,72.400,17,25.200" alt="La carte du hub et son graphique">La carte du hub : le trait blanc est votre passé, le point votre présent.</g-zoom>
+</g-rang>
 <g-etapes>
-<li><h4>S’arrêter devant</h4><p>À une centaine de mètres dans l’axe du port, vitesse nulle. Passez à la <b>Caméra d’amarrage</b> avec <k do="mount">KeyV</k>.</p></li>
+<li><h4>S’arrêter devant</h4><p>À une centaine de mètres dans l’axe du port, vitesse nulle. Passez à la vue <b>Amarrage</b> avec <k do="mount">KeyV</k>.</p></li>
 <li><h4>Pointer</h4><p>Maintien vers la cible <k do="hold:target">Digit7</k>, puis petites corrections au manche avec <k do="precision">CapsLock</k>.</p><voir>L’angle passe sous 10°.</voir></li>
 <li><h4>Se recentrer</h4><p>Avec <k do="held:rcsLeft">KeyJ</k> <k do="held:rcsRight">KeyL</k> <k do="held:rcsDown">KeyI</k> <k do="held:rcsUp">KeyK</k>. Annulez la dérive avant de corriger la position.</p></li>
 <li><h4>Avancer</h4><p>Une brève pression sur <k do="held:rcsForward">KeyH</k>. Un demi-mètre par seconde à cinquante mètres, un dixième pour finir.</p></li>
@@ -976,7 +984,11 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <li><b>Choisir le moteur Cinéma</b> dans <b>Réglages</b>, <b>Jeu</b>, groupe <b>Ranger</b>. Sa poussée est énorme, il ne vide pas de réservoir et l’équipage n’en ressent pas la charge. Les plans se volent alors en temps raisonnable.</li>
 <li><b>Se placer</b> directement : roue <b>Navigation</b>, <b>Placer</b>.</li>
 </ol>
-<g-fig src="img/endurance/ordinateur-kerr.avif" alt="La carte et l’ordinateur de vol autour de Gargantua">L’ordinateur de vol change de contenu autour du trou noir : les distances sont en M.</g-fig>
+<g-fig src="img/endurance/ordinateur-kerr.avif" alt="La carte et l’ordinateur de vol autour de Gargantua">L’ordinateur de vol autour du trou noir : les distances sont en M. Miller et Mann ont leurs orbites, la vôtre est en pointillé.</g-fig>
+<g-rang>
+<g-zoom src="img/endurance/ordinateur-kerr.avif" at="0.600,10,19,13" alt="Le haut de l’ordinateur de vol : 1 M, l’horizon et l’ISCO">Les repères du trou noir, rappelés en haut : la valeur de 1 M, l’horizon, l’ISCO.</g-zoom>
+<g-zoom src="img/endurance/ordinateur-kerr.avif" at="82,5.500,17.700,22.500" alt="Le panneau ANALYSE : une orbite de 18 M, 2,8 jours">L’orbite de l’Endurance : 18 M, un tour en 2,8 jours, liée au trou noir.</g-zoom>
+</g-rang>
 <p>L’onglet MISSION y propose deux arrivées : <b>EN ORBITE</b> et <b>À CÔTÉ</b>. <k do="auto:circularize">Digit9</k> tient un cercle autour du trou et ne s’arrête pas de lui-même. <k do="auto:dock">KeyB</k> marche à moins de cinq kilomètres. Le maintien à poste n’y est pas disponible.</p>
 <g-note type="attention" titre="Changer de vaisseau de ce côté"><p>Les crochets ne vous donnent un autre vaisseau que s’il est amarré au vôtre ou à moins de dix kilomètres. Avant d’envoyer le Ranger au loin, sachez que vous ne pourrez pas reprendre l’Endurance avant d’être revenu près d’elle.</p></g-note>
 </section>
@@ -1110,10 +1122,13 @@ herosalt: L’Endurance en orbite au-dessus de la Terre, le Ranger amarré à so
 <thead><tr><th>Chapitre</th><th>Ce qu’il demande</th><th>Conseil</th></tr></thead>
 <tbody>
 <tr><td><b>2 · L’Endurance</b></td><td>Lancer l’anneau au-delà de quatre tours par minute, puis planifier le départ</td><td>Cinq appuis sur <k do="spaceSystem:ringUp">S-BracketRight</k>, puis <k do="missions">KeyO</k></td></tr>
-<tr><td><b>6 · La fronde</b></td><td>Partir de 40 M de Gargantua, descendre sous 8 M, remonter au-delà de 40 M</td><td>Choisissez d’abord le moteur <b>Cinéma</b></td></tr>
+<tr><td><b>6 · La fronde</b></td><td>Partir de 40 M de Gargantua, descendre sous 8 M, remonter au-delà de 40 M</td><td>Lisez la note ci-dessous</td></tr>
 </tbody>
 </table>
-<g-note type="attention" titre="Réussir la fronde"><p>Vous partez immobile. Avec le moteur Équipage, la poussée est trop faible : le vaisseau tombe dans le trou noir en deux jours, quoi que vous fassiez. Avec le moteur Cinéma, procédez ainsi : poussez de côté, dans le sens où tourne le disque, jusqu’à environ 0,075 fois la vitesse de la lumière ; coupez et laissez-vous tomber ; vers 4 M, au plus près, poussez dans le sens de la marche. Le vaisseau remonte au-delà de 40 M.</p></g-note>
+<g-note type="attention" titre="Réussir la fronde">
+<p>Choisissez d’abord le moteur <b>Cinéma</b> : avec le moteur Équipage, le vaisseau tombe dans le trou noir.</p>
+<p>Vous partez immobile. Poussez de côté, dans le sens où tourne le disque, jusqu’à environ 0,075 fois la vitesse de la lumière. Coupez et laissez-vous tomber. Vers 4 M, au plus près, poussez dans le sens de la marche : le vaisseau remonte au-delà de 40 M.</p>
+</g-note>
 
 <h3 id="autour-delle">Celles qui se jouent autour d’elle</h3>
 <table>

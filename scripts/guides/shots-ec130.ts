@@ -177,7 +177,7 @@ export default {
         console.log(`    ${await t.js(`__bh.heli.hook("crate")`)}`);
         await t.js(`(__bh.heli.ap({ crht: 22 }), 1)`);
         await jusque(t, "N().agl > 21", 40);
-        await t.around(125, 6, 30, 42);
+        await t.around(125, 6, 42, 42);
       },
       apres: async (t) => void (await t.js(`(__bh.heli.drop(), 1)`)),
     },

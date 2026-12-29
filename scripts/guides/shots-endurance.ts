@@ -68,6 +68,7 @@ const souris = (t: Tour, type: string, x: number, y: number) =>
   t.app.cdp.send("Input.dispatchMouseEvent", { type, x, y, ...(type === "mouseMoved" ? {} : { button: "left", clickCount: 1 }) });
 const milieu = (t: Tour) => t.js<{ x: number; y: number }>("({ x: innerWidth / 2, y: innerHeight / 2 })");
 const roue = async (t: Tour, ...chemin: string[]) => {
+  await carte(t, false);
   const c = await milieu(t);
   await t.wheel();
   for (const p of chemin) {
@@ -90,6 +91,30 @@ const fermer = async (t: Tour) => {
   await t.wait(200);
   await t.close();
 };
+/** the light of a part of the page (fractions x0, y0, x1, y1) at a rank (0.5: the median), 0 … 255 */
+const lumiere = async (t: Tour, zone: number[], rang: number) => {
+  const { data } = await t.app.cdp.send<{ data: string }>("Page.captureScreenshot", { format: "jpeg", quality: 90 });
+  return t.js<number>(`(async () => { const b = Uint8Array.from(atob("${data}"), (c) => c.charCodeAt(0));
+    const im = await createImageBitmap(new Blob([b], { type: "image/jpeg" })), z = ${JSON.stringify(zone)};
+    const w = Math.round((z[2] - z[0]) * im.width), h = Math.round((z[3] - z[1]) * im.height), cv = new OffscreenCanvas(w, h), g = cv.getContext("2d");
+    g.drawImage(im, -z[0] * im.width, -z[1] * im.height); const d = g.getImageData(0, 0, w, h).data, l = [];
+    for (let i = 0; i < d.length; i += 28) l.push(0.21 * d[i] + 0.72 * d[i + 1] + 0.07 * d[i + 2]);
+    l.sort((x, y) => x - y); return l[Math.floor(l.length * ${rang})]; })()`);
+};
+/** the exposure raised until that light is at `niveau`, `max` stops at most (a frozen view keeps its first meter) */
+const eclairer = async (t: Tour, zone: number[], niveau: number, max: number, rang = 0.5) => {
+  await t.set({ autoExposure: true, exposure: 0 });
+  let ev = 0,
+    vu = 0;
+  for (; ; ev = Math.min(ev + 0.5, max)) {
+    await t.set({ exposure: ev });
+    await t.app.exposureSettled();
+    vu = await lumiere(t, zone, rang);
+    if (vu >= niveau || ev >= max) break;
+  }
+  console.log(`    lumière ${vu.toFixed(0)}/255, exposition ${ev} EV`);
+};
+const normale = (t: Tour) => t.set({ autoExposure: true, exposure: 0 });
 const amarrer = (t: Tour, arret: string, max = 600) =>
   t
     .js<string>(`(() => { const c = __bh.camera; if (c.pilot.auto !== "dock") { c.pilot.auto = "none"; c.pilot.setAuto("dock"); }
@@ -123,12 +148,28 @@ export default {
       avant: "hud-espace",
       nu: true,
       do: async (t) => {
+        await t.step(30 * 15);
         await t.look(0, -20, 78);
         await t.ready(20_000);
+        await t.app.exposureSettled();
+        // (the ship turns on its axis, 5 rpm: the second of the turn when the Sun comes in on the panels)
+        const panneaux = [0.05, 0.42, 0.9, 0.7];
+        let mieux = -1,
+          a = 0;
+        for (let k = 0; k < 12; k++) {
+          const l = await lumiere(t, panneaux, 0.5);
+          if (l > mieux) [mieux, a] = [l, k];
+          await t.step(30);
+        }
+        await t.step(30 * a);
+        // (held there for the three pictures)
+        await t.js(`(() => { const c = __bh.camera; c.ringRpm = null; c.pilot.omega = [0, 0, 0]; c.pilot.setHold("none"); return 1; })()`);
+        await t.settle();
+        await eclairer(t, panneaux, 60, 3);
       },
     },
     { name: "ecrans", avant: "cockpit", nu: true, do: (t) => t.look(0, -36, 46) },
-    { name: "panneau-ap", avant: "cockpit", nu: true, do: (t) => t.look(36, -24, 36) },
+    { name: "panneau-ap", avant: "cockpit", nu: true, do: (t) => t.look(36, -24, 36), apres: normale },
     {
       name: "roue-systemes",
       avant: "hud-espace",
@@ -228,8 +269,15 @@ export default {
         await t.freeze();
         await t.js(`(document.querySelector("[data-testid=flight-report] button")?.click(), 1)`);
         await t.step(5);
-        await viser(t, "radialIn", 150, 60, 0.35, 0.25);
+        // (the chase view, where the whole HUD is — its RELATIVITÉ box —; the hole targeted, the nose towards it)
+        await t.js(
+          `(() => { __bh.settings.target = "hole"; const p = __bh.camera.pilot; p.hold = "none"; p.setHold("radialIn"); __bh.refresh(); return 1; })()`,
+        );
+        await t.step(900);
+        await t.set({ fov: 70 });
+        await t.mount("chase");
         await t.ready(30_000);
+        await t.app.exposureSettled();
         await t.pieces();
       },
     },
@@ -251,25 +299,29 @@ export default {
       do: async (t) => {
         await scene(t, "game:artemis", 3000);
         await t.craft("endurance");
-        await t.js(`(__bh.game.wormhole("ours"), 1)`);
-        await t.wait(2500);
+        // (two radii of its throat from the centre: the sphere 60° across; the ship far enough not to drive the meter)
+        await t.js(`(__bh.game.wormhole("ours", 0.1), 1)`);
+        await t.wait(3000);
         await t.freeze();
-        await viser(t, "target", 130, 50, -0.35, 0.1);
+        await viser(t, "target", 420, 70, 0.3, 0.1);
         await t.ready(30_000);
+        await eclairer(t, [0.5, 0.25, 0.8, 0.7], 70, 7, 0.9);
       },
+      apres: normale,
     },
     {
       name: "tunnel",
       avant: "trou-de-ver",
-      vite: true,
+      nu: true,
       do: async (t) => {
         await t.js(`(() => { const c = __bh.camera, s = __bh.settings; c.pilot.auto = "none"; c.pilot.throttle = 0; c.tunnelEntry = "ours";
           Object.assign(s, { anchor: "wormhole", whOrbit: false, whL: -0.0001, inclination: 90, azimuth: 0, motion: "geodesic", velR: 0.01, velT: 0, velP: 0 }); c.sync(); __bh.step(0); return 1; })()`);
-        await t.mount("chase");
-        await carte(t, true);
+        await carte(t, false);
+        await t.around(14, 8, 260, 75);
         await t.wait(3000);
+        await eclairer(t, [0.1, 0.1, 0.9, 0.9], 60, 7, 0.8);
       },
-      apres: (t) => carte(t, false).then(() => undefined),
+      apres: normale,
     },
     {
       name: "missions",
