@@ -284,6 +284,7 @@ export function heliTip(c: DeckControl, P: Props, pages: HeliPages): { name: str
   const v = c.labelProp !== undefined ? Number(P[c.labelProp] ?? 0) : null;
   const at = v === null ? "" : (c.states?.[String(Math.round(v * 1000) / 1000)] ?? "");
   const turned = c.type === "knob" && v !== null && !c.states && Math.abs(v) <= 1 ? `${Math.round(v * 100)} %` : "";
-  const key = /^Landing light/.test(raw) ? "L" : /^Autopilot disconnect/.test(raw) ? "'" : null;
+  // (no key of its own for the landing light: the wheel, « Engines & systems »)
+  const key = /^Autopilot disconnect/.test(raw) ? "'" : null;
   return { name: nameOf(raw), state: at || turned, key };
 }

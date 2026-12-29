@@ -3427,7 +3427,7 @@ async function main() {
   function standOn(b?: Target): string | null {
     // (the spectator's camera stands where it is; the Ranger flown lands itself)
     if (settings.ship && !camera.spectating)
-      return t("The Ranger lands itself (the autopilot: 7); landed, ⇧K takes you out on foot and ⇧T sets the tripod there");
+      return t("The Ranger lands itself (the autopilot: F7); landed, ⇧K takes you out on foot and ⇧T sets the tripod there");
     releaseFollow();
     const vc = camera.viewController();
     const why = vc.standOn(b as Parameters<typeof vc.standOn>[0]);

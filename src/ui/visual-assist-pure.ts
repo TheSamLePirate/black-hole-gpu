@@ -161,8 +161,8 @@ export function describeCraftStatus(s: VisualAssistSnapshot): VisualStatusText {
       };
     } else if (!s.onGround && a.flapLever > 0 && s.iasKt > 210) {
       nextTip = {
-        fr: `Volets sur ${FLAP_NAMES[a.flapLever] ?? a.flapLever} à ${Math.round(s.iasKt)} kt — rentrez les volets (P) pour accélérer.`,
-        en: `Flaps at ${FLAP_NAMES[a.flapLever] ?? a.flapLever} at ${Math.round(s.iasKt)} kt — retract flaps (P) to accelerate.`,
+        fr: `Volets sur ${FLAP_NAMES[a.flapLever] ?? a.flapLever} à ${Math.round(s.iasKt)} kt — rentrez les volets (la roue : Configuration) pour accélérer.`,
+        en: `Flaps at ${FLAP_NAMES[a.flapLever] ?? a.flapLever} at ${Math.round(s.iasKt)} kt — retract the flaps (the wheel: Configuration) to accelerate.`,
       };
     }
 

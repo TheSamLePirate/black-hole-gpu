@@ -211,7 +211,7 @@ export const SPACE_LESSONS: SpaceLesson[] = [
       {
         who: "you",
         name: "Turn the nose 90°",
-        say: "Your controls. Turn the nose ninety degrees — the arrows or the stick —, then stop it.",
+        say: "Your controls. Turn the nose ninety degrees — W S and A D, or the stick —, then stop it.",
         done: { turnAbove: 85 },
         max: 120,
         auto: [{ hold: "radialOut" }],

@@ -99,6 +99,11 @@ describe("a key the game names is the key that does it", () => {
     expect(say("Land again (F7)")).toEqual([true]);
     expect(say("Circularize in a low orbit (9)")).toEqual([true]);
     expect(saysTrue("⇧P", "Floats out", "heli", true)).toBeTrue();
+    expect(say("The Ranger lands itself (the autopilot: 7); landed, ⇧K takes you out")).toEqual([false, true]);
+    expect(say("The Ranger lands itself (the autopilot: F7); landed, ⇧T sets the tripod there")).toEqual([true, true]);
+    expect(
+      namedIn("deck.ts", 'const key = /^Landing light/.test(raw) ? "L" : null; t("⇧")').map((n) => saysTrue(n.key, n.text, "heli", true)),
+    ).toEqual([false]);
     // (values, not keys)
     expect(keysIn("The HUD density (0, 1, 2)")).toEqual([]);
     expect(keysIn("d_max_roll: D raised (0: off)")).toEqual([]);

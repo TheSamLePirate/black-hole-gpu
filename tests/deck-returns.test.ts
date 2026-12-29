@@ -49,8 +49,7 @@ const hands = (m: DeckMesh, old = false) => {
     const c = m.controls[i]!;
     if (old && c.type === "knob" && c.actions.every((a) => !a.kind && a.button.includes(0) && !a.button.includes(3))) {
       for (const a of c.actions)
-        for (const b of a.bindings)
-          if (b.property) P[clean(b.property)] = b.command === "property-assign" ? Number(b.value) : 1;
+        for (const b of a.bindings) if (b.property) P[clean(b.property)] = b.command === "property-assign" ? Number(b.value) : 1;
     } else if (g === "wheelUp" || g === "wheelDown") {
       ctl.move(0, 0);
       ctl.wheel(g === "wheelUp" ? -1 : 1);
@@ -87,7 +86,7 @@ const traps = (m: DeckMesh, old = false): string[] => {
           );
           if (stuck.length) out.push(`${m.controls[i]!.label ?? m.controls[i]!.objects[0]}: ${stuck.join(", ")}`);
         }
-        for (const a of after) if (!seen.has(key(a))) (seen.add(key(a)), next.push(a));
+        for (const a of after) if (!seen.has(key(a))) seen.add(key(a)), next.push(a);
       }
       front = next;
     }

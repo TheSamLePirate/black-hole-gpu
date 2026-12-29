@@ -61,12 +61,15 @@ export const WORDS: Record<KeyAction, Said | Record<string, Said>> = {
   assist: say(/assist|autopilot|pilote auto/i),
   vessel: say(/craft|engin|appareil|vessel|vaisseau|model|modèle/i),
   pushback: say(/push|repouss|tug|tract/i),
-  flightMode: say(/fl(y|own|ight)|plane|avion|fus[eé]e|rocket|next|suivant|law|loi/i, { heli: /aid|aide|help/i, drone: /mode|acro|horizon|angle/i }),
+  flightMode: say(/fl(y|own|ight)|plane|avion|fus[eé]e|rocket|next|suivant|law|loi/i, {
+    heli: /aid|aide|help/i,
+    drone: /mode|acro|horizon|angle/i,
+  }),
   antigrav: say(/anti.?gravit|against gravity|pesanteur|contre la gravité/i, { heli: /searchlight|projecteur/i }),
   flaps: say(/flap|volet|chute/i, { heli: /hook|crochet|load|charge|crate|caisse/i }),
   airBrake: say(/air ?brake|speed ?brake|aérofrein/i, { heli: /float|flotteur/i }),
   jetSystem: {
-    recover: say(/recover|stable|stabil|redress|tumbl|spin|rotation|stop|arrêt/i, {
+    recover: say(/take it back|recover|stable|stabil|redress|tumbl|spin|rotation|stop|arrêt/i, {
       heli: /again|repos|start|départ|relaunch/i,
       drone: /relaunch|relanc|again|repos/i,
     }),
@@ -93,13 +96,13 @@ export const WORDS: Record<KeyAction, Said | Record<string, Said>> = {
   missions: say(/mission|plan|computer|ordinateur/i),
   stopFlight: say(/controls|release|rend|take the controls|commandes|autopilot|manual|manuel|let all go|tout lâcher|stop|coupe/i),
   ack: say(/acknowledge|acquitt|alarm|fire|release|tir|larg|weapon|arme/i),
-  leaveShip: say(/leave|sortir|board|disembark|débarqu|out|quitt|embarqu/i),
+  leaveShip: say(/\bbord|aboard|leave|sortir|board|disembark|débarqu|out|quitt|embarqu/i),
   eject: say(/eject|éject/i),
   characterJump: say(/jump|saut/i),
   playPause: say(/pause|run|gun|canon|bursts|rafales/i),
   warp: say(/faster|slower|accélér|ralenti|time|temps|warp/i),
   realTime: say(/real|réel/i),
-  toggleUi: say(/hide|interface|masqu|cach/i),
+  toggleUi: say(/brings it back|hide|interface|masqu|cach/i),
   nextView: say(/view|vue/i),
   recentre: say(/recent|level|niveau/i),
   target: say(/radar|target|cible|lock|verrouill|select|sélectionn|choisi/i),
@@ -241,17 +244,27 @@ const NO_WORDS = /@(group|binding|location|workgroup|compute|vertex|fragment)|\b
 export function keysIn(text: string, at = ""): Named[] {
   const out: Named[] = [];
   if (NO_WORDS.test(text)) return out;
+  const before = (i: number) =>
+    text
+      .slice(0, i)
+      .split(/[.;!?—]\s|\)\s*[,.·]?/)
+      .at(-1) ?? "";
   const paren = new RegExp(String.raw`\(\s*(${KEY}(?:\s*(?:[·/,]|ou|or)\s*${KEY})*)\s*(?::\s*([^()]*)|—\s*([^()]*))?\)`, "g");
   for (const m of text.matchAll(paren)) {
     const names = m[1]!.split(/\s*(?:[·/,]|\bou\b|\bor\b)\s*/).filter(Boolean);
     // (its words: what follows the colon, else the clause before the bracket)
-    const before = text.slice(0, m.index).split(/[.;!?—]\s|\)\s*[,.·]?/).at(-1) ?? "";
-    const words = `${m[2] ?? m[3] ?? ""} ${before}`;
+    const words = `${m[2] ?? m[3] ?? ""} ${before(m.index)}`;
     for (const key of names) if (!isValue(key, words)) out.push({ key, text: words, at });
   }
   // (« (F7 lands it) »: the key, then its verb)
   for (const m of text.matchAll(new RegExp(String.raw`\((${KEY})\s(?!ou\b|or\b)([a-zà-ÿ][^()]*)\)`, "g")))
     if (!/^[AI]$/.test(m[1]!) && !isValue(m[1]!, m[2]!)) out.push({ key: m[1]!, text: m[2]!, at });
+  // (« (the autopilot: F7) »: the words, then the key)
+  for (const m of text.matchAll(new RegExp(String.raw`\(([^()]*[a-zà-ÿ]) ?: (${KEY})\)`, "g")))
+    if (/^\d$/.test(m[2]!) ? /autopilot|pilote auto/i.test(m[1]!) : true) out.push({ key: m[2]!, text: `${before(m.index)} ${m[1]!}`, at });
+  // (« ⇧K takes you out », « ⇧T sets the tripod »)
+  for (const m of text.matchAll(/(⇧(?:[A-Z\d]|F\d{1,2})) ([a-zà-ÿ][^,.;()⇧]*)/g))
+    if (!/^(ou|or|et|and)\b/.test(m[2]!)) out.push({ key: m[1]!, text: m[2]!, at });
   const lead = new RegExp(String.raw`(?:^|[.—·]\s)(${KEY})\s?:\s([^.—]*)`, "g");
   for (const m of text.matchAll(lead)) if (/^(⇧|F\d)/.test(m[1]!)) out.push({ key: m[1]!, text: m[2]!, at });
   const press = new RegExp(String.raw`\b(?:[Pp]ress|[Hh]it|[Tt]ouche|[Aa]ppuyez sur|[Pp]ressez)\s(${KEY})(?![\wÀ-ÿ'’])([^.;]*)`, "g");
@@ -279,7 +292,9 @@ const wordsUnder = (n: ts.Node): string => {
 };
 
 const SPEAKS = /\btf?\(|\bfr: /;
-const MAY_NAME = new RegExp(String.raw`\(\s*${KEY}\s*[):·/,—a-zà-ÿ]|[⇧]|\bkey: ["'\`]|\b([Pp]ress|[Hh]it|[Tt]ouche|[Aa]ppuyez sur|[Pp]ressez)\s${KEY}`);
+const MAY_NAME = new RegExp(
+  String.raw`\(\s*${KEY}\s*[):·/,—a-zà-ÿ]|[⇧]|\bkey: ["'\`]|\b([Pp]ress|[Hh]it|[Tt]ouche|[Aa]ppuyez sur|[Pp]ressez)\s${KEY}`,
+);
 /** A source's named keys: in its sentences, and as the key of a labelled thing — `{ label, key }`, a call `f("floats", …, "⇧P")`. */
 export function namedIn(file: string, source: string): Named[] {
   // (no word for the player — none in two languages —, or no key's name: not read as syntax, the slow part)
@@ -302,6 +317,9 @@ export function namedIn(file: string, source: string): Named[] {
         out.push({ key: k, text: `${wordsUnder(label)} ${hint ? wordsUnder(hint) : ""}`, at: at(key) });
       }
     }
+    // (a control's tooltip: `const key = /^Autopilot/.test(…) ? "'" : …`)
+    if (ts.isConditionalExpression(n) && isKey.test(literal(n.whenTrue) ?? "") && /\/\^?[A-Z].*\.test\(/.test(n.condition.getText(src)))
+      out.push({ key: literal(n.whenTrue)!, text: n.condition.getText(src), at: at(n) });
     if (ts.isCallExpression(n) && n.arguments.length >= 4 && /wheel\.ts$/.test(file)) {
       const i = n.arguments.findIndex((a, j) => j >= 2 && isKey.test(literal(a) ?? ""));
       if (i > 0) out.push({ key: literal(n.arguments[i]!)!, text: n.arguments.slice(0, i).map(wordsUnder).join(" "), at: at(n) });

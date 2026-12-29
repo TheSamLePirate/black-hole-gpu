@@ -359,5 +359,5 @@ export function tip130(c: DeckControl, P: Props): { name: string; state: string;
   const cb = /^Breaker: (.*)$/.exec(raw);
   const x = /^Transponder: (.*)$/.exec(raw);
   const name = cb ? tf("Breaker: {0}", t(cb[1]!)) : x ? tf("Transponder: {0}", x[1]!.toUpperCase()) : t(raw);
-  return { name, state: at || turned, key: /^Landing light/.test(raw) ? "L" : /^Autopilot disconnect/.test(raw) ? "'" : null };
+  return { name, state: at || turned, key: /^Autopilot disconnect/.test(raw) ? "'" : null };
 }

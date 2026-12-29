@@ -162,7 +162,7 @@ test("a chapter flown whole opens the next; a failure injected at its time; a Δ
 test("the slingshot: flown with either engine, cold — inside 8 M, thrown out past 40 M; at rest there, the crew's engine falls in", async () => {
   // (before 29 Dec 2026 the Endurance began at rest 40 M from the hole and its scene set the crew's 2 g engine: whatever was done it fell
   // in, chapter 7 shut for ever. It begins on its fall now)
-  const { cameraFrame } = await import("../src/camera");
+  const { cameraFrame, setHolePose } = await import("../src/camera");
   const { CameraController } = await import("../src/controls");
   const { fleet } = await import("../src/fleet");
   const { rangerStatus } = await import("../src/game/status");
@@ -175,7 +175,7 @@ test("the slingshot: flown with either engine, cold — inside 8 M, thrown out p
   const run = (engine: "crew" | "cinema", atRest: boolean) => {
     const P = presets[M.start.preset!]!;
     fleet.active = "endurance";
-    const s = { ...defaultSettings(), ...P, engine, vessel: "endurance" as const, ship: true, animate: true, timeSpeed: 6 };
+    const s = { ...defaultSettings(), ...P, engine, vessel: "endurance" as const, ship: true, animate: true, timeSpeed: atRest ? 2 : 6 };
     const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
     c.time = P.time ?? 0;
     setSceneTime(c.time);
@@ -191,8 +191,13 @@ test("the slingshot: flown with either engine, cold — inside 8 M, thrown out p
       refresh: no,
       toast: no,
     } as unknown as import("../src/game/tools").GameContext);
-    if (atRest) T.near("gargantua", { rM: 40 });
-    else T.flyby(M.start.flyby!.rM, M.start.flyby!.peM);
+    if (atRest) {
+      // (all its engine has, across the fall: the best it could do)
+      setHolePose(s, [40, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]);
+      s.motion = "geodesic";
+      c.sync();
+      c.pilot.throttle = 1;
+    } else T.flyby(M.start.flyby!.rM, M.start.flyby!.peM);
     let report: { score: number } | null = null;
     c.onFlightReport = (r) => void (report = r);
     c.spaceMissionBegin(M);
@@ -216,7 +221,7 @@ test("the slingshot: flown with either engine, cold — inside 8 M, thrown out p
       expect(r.least).toBeGreaterThan(7.6);
       expect(r.least).toBeLessThan(8);
     }
-    // the witness: the start as it was
+    // the witness: the start as it was, its engine full
     const was = run("crew", true);
     expect(was.score).toBeNull();
     expect(was.least).toBeLessThan(1.5);
