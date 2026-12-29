@@ -517,6 +517,7 @@ ${at.legende ? `<figcaption>${at.legende}</figcaption>` : ""}</figure>`;
     return `<div class="clavier" ${at.id ? `id="${at.id}"` : ""}>
 <div class="cl-tete">${at.titre ? `<h4>${at.titre}</h4>` : ""}<p>Touchez une touche colorée pour lire ce qu'elle fait. Un point dans le coin : elle agit aussi avec <kbd>Maj</kbd>.</p></div>
 <div class="defile">${DISPOSITIONS.map((d) => `<div class="cl-touches ${d}">${keys(d)}</div>`).join("")}</div>
+<p class="cl-glisse">Faites glisser le clavier : il continue sur le côté.</p>
 <p class="cl-dit" role="status" aria-live="polite">Aucune touche choisie.</p>
 <div class="cl-familles">${fam
       .map(

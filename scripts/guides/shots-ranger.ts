@@ -545,7 +545,11 @@ export default {
       nu: true,
       do: async (t) => {
         await t.freeze(false);
-        await t.js(`(__bh.game.pause(false), __bh.game.preset("Interstellar: wormhole to Gargantua"), 1)`);
+        // (the free camera first: seated, the Ranger stands before the mouth)
+        await t.js(`(__bh.game.pause(false), __bh.mode.set("free"), 1)`);
+        await t.wait(1000);
+        await t.js(`(__bh.preset("Interstellar: wormhole to Gargantua"), 1)`);
+        await t.app.waitFor(`__bh.mode.get() === "free"`, 5000);
         await t.wait(3000);
         await t.set({
           showFps: false,

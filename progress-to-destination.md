@@ -37,7 +37,7 @@ A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vu
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. la vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
 
-**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Ouverts : F-35, navette, EC130, H145. Reste : A320, drones, Ranger, Lander, Endurance, puis suivre les défauts corrigés.
+**Guides de pilotage (29 déc.)** — un guide illustré par appareil, en français, pour tout apprendre en lisant : poste, HUD, touches, automatismes, procédures, pannes, modes de jeu ([docs/guides/](docs/guides/index.html), aussi dans Plus… au titre). Les neuf sont ouverts : F-35, A320, H145, EC130, drones, navette, Ranger, Lander, Endurance. Reste : reprendre les phrases et les images quand un défaut est corrigé.
 
 **Pupitre Circuit Playground (29 déc., cinq lots)** — la petite carte USB de Sam porte un programme du jeu, le lot 1 essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode, vingt-trois événements, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md)). En option, éteints par défaut : penchée, un doigt sur A7, elle est un manche ; et ses quelques sons. Amarrage, combat, sauvetage et marche joués avec la carte simulée. Reste : ces pages, le manche et les sons sur la vraie carte ; son coût sur machine calme.
 
@@ -381,6 +381,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-29 04:13 UTC — Les cinq autres guides ouverts : A320, drones, Ranger, Lander, Endurance (§19)
+
+- Contribution à la destination : chaque appareil du jeu a son guide complet, du premier vol aux pannes (§19).
+- Réalisé : les cinq pages de [docs/guides/](docs/guides/index.html), 24 à 29 images propres à chacune ; au téléphone, un clavier ou un tableau qui dépasse montre qu'il défile. Ce qu'on doit reprendre dans les pages quand un défaut est corrigé est noté dans [suivi-defauts](docs/progress/guides/suivi-defauts.md).
+- Preuves : `build-guides` sans défaut sur les dix pages ; rendu regardé à 1440 et 390 px (script, largeur, images, contrastes) ; faits lus dans le code. Non fait : les vols décrits n'ont pas été volés un par un d'après le guide.
+- Défauts : une trentaine de plus au registre, dont les pages PRESS et HYD de l'A320, le Lander qui flotte à 6 m et le plan vers la Lune qui vise à 154 403 km.
+- Suite : refaire les images marquées dans le suivi après chaque correction.
 
 ### 2026-12-29 03:56 UTC — Un guide complet par appareil : premier groupe (§19)
 
