@@ -26,7 +26,7 @@
     disp.value = vue;
     disp.addEventListener("change", () => { garde.met("kerr.guide.clavier", disp.value); poser(disp.value); });
   }
-  if (vue !== "mac") poser(vue);
+  poser(vue);
 
   // --- les planches et la manette : un repère et sa ligne s'allument ensemble
   for (const f of $$(".planche, .manette")) {
@@ -185,7 +185,7 @@
 
   // --- l'image en grand, ses repères avec elle
   document.addEventListener("click", (e) => {
-    const im = e.target.closest?.(".fig img, .pl-image img");
+    const im = e.target.closest?.(".fig img, .pl-image img") ?? e.target.closest?.(".agrandir")?.parentElement.querySelector("img");
     if (!im) return;
     const d = document.createElement("dialog");
     d.className = "loupe";

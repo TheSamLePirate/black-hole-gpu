@@ -113,6 +113,12 @@ figcaption{margin-top:10px;font-size:14px;line-height:1.5;color:var(--gris);max-
 .schema .tr{stroke:var(--gris);fill:none}
 .schema .tv{stroke:var(--vif);fill:none}
 
+.fig-vue{position:relative}
+.agrandir{position:absolute;right:10px;top:10px;z-index:3;min-height:36px;padding:0 13px;border:1.5px solid #fff8;border-radius:6px;background:#0b0f13d9;color:#fff;font:700 13.5px/1 var(--texte);cursor:pointer}
+.agrandir:hover{background:var(--vif);color:var(--sur-vif)}
+.zoom-vue{position:relative;overflow:hidden;border-radius:4px;background:var(--creux);outline:2px solid var(--vif)}
+.zoom-vue img{position:absolute;max-width:none;height:auto}
+
 /* la planche : l'image et ses repères */
 .pl-vue{position:relative}
 .pl-image{position:relative}
@@ -133,8 +139,8 @@ figcaption{margin-top:10px;font-size:14px;line-height:1.5;color:var(--gris);max-
 .cl-tete p{color:var(--gris);font-size:14.5px}
 .cl-touches{min-width:800px;padding:16px;background:var(--creux);border-radius:10px;display:grid;gap:6px}
 .cl-touches>div{display:flex;gap:6px}
-.cl-touches.qw,[data-disposition=qw] .cl-touches.az{display:none}
-[data-disposition=qw] .cl-touches.qw{display:grid}
+.cl-touches.pc,.cl-touches.qw,[data-disposition=pc] .cl-touches.mac,[data-disposition=qw] .cl-touches.mac{display:none}
+[data-disposition=pc] .cl-touches.pc,[data-disposition=qw] .cl-touches.qw{display:grid}
 .kc{position:relative;height:46px;display:grid;place-items:center;border-radius:6px;border:1px solid var(--trait);background:transparent;color:var(--gris);font:400 13px/1 var(--texte);opacity:.62;padding:0;min-width:0;overflow:hidden}
 .kc.on{opacity:1;cursor:pointer;font-weight:700;font-size:15px;color:#0c1014;background:var(--k);border-color:var(--k);box-shadow:0 3px 0 color-mix(in srgb,var(--k) 55%,#000)}
 .kc i{position:absolute;right:5px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--s,var(--k));border:1.5px solid #0c1014}
@@ -288,7 +294,7 @@ tbody th{font-weight:700}
 }
 @media print{
   :root,html[data-guide]{color-scheme:light;--fond:#fff;--panneau:#fff;--creux:#fff;--encre:#000;--gris:#333;--trait:#999;--vif:#000;--sur-vif:#fff}
-  .barre,.sommaire,.heros,.pied,.li-raz,.b-imprimer,.cl-dit,.resultats{display:none!important}
+  .agrandir,.barre,.sommaire,.heros,.pied,.li-raz,.b-imprimer,.cl-dit,.resultats{display:none!important}
   .corps{display:block;padding:0}
   body{font-size:11pt}
   html.fiche-seule main>section:not(.fiche){display:none}

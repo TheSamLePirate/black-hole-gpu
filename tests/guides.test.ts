@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildGuide, GUIDES, GUIDES_DIR, keyMismatch, parseKey } from "../scripts/build-guides";
+import { boldWords, buildGuide, drawnLabel, gameWords, GUIDES, GUIDES_DIR, keyMismatch, parseKey } from "../scripts/build-guides";
 
 // The craft's guides (docs/guides/, scripts/build-guides.ts): every key they name is what the game does with it (KEYMAP, HELD_DEFAULTS),
 // on the three keyboards; every picture, anchor and link is there; the pages are the ones their sources make.
@@ -17,6 +17,18 @@ test("the check sees a key that does something else (witness), and lets a right 
   expect(keyMismatch("'m", "map")).toBeNull();
   expect(keyMismatch("KeyG", "noSuchAction")).not.toBeNull();
   expect(() => parseKey("KeyÉ")).toThrow();
+});
+
+test("the drawn keyboards: the corner key and the one beside W where each has them", () => {
+  // (a French Apple keyboard: @ under Esc, < beside W; a French PC: ² and <; QWERTY: `)
+  expect([drawnLabel("mac", 1, 0), drawnLabel("mac", 4, 1), drawnLabel("mac", 4, 2)]).toEqual(["@", "<", "W"]);
+  expect([drawnLabel("pc", 1, 0), drawnLabel("pc", 4, 1), drawnLabel("pc", 4, 2)]).toEqual(["²", "<", "W"]);
+  expect([drawnLabel("qw", 1, 0), drawnLabel("qw", 4, 2), drawnLabel("qw", 2, 1)]).toEqual(["`", "Z", "Q"]);
+});
+
+test("the interface's words: a label the game shows is known, an invented one is not (witnesses)", () => {
+  expect(gameWords().has("réglages")).toBe(true);
+  expect(boldWords("<p><b>Réglages</b> puis <b>Paramètres du jeu</b></p>")).toEqual({ shown: ["Réglages"], others: ["Paramètres du jeu"] });
 });
 
 for (const { id } of [{ id: "index" }, ...GUIDES])

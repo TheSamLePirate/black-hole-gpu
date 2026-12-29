@@ -14,6 +14,9 @@ se servir de chaque automatisme et de jouer dans chaque mode. Les pages `docs/gu
 - **Français simple et exact.** Vouvoiement, phrases courtes, voix active, verbes d'action. Une abréviation est expliquée à sa
   première apparition (`<g-mot def="…">`). Pas de slogan, pas d'emphase, pas de « il est important de ». Pas de tiret long à tout
   bout de champ, pas d'émoji.
+- **Les mots du jeu, exactement.** Un bouton, un onglet, un menu s'écrit en gras (`<b>Réglages</b>`) avec le texte français que le jeu affiche.
+  `bun scripts/build-guides.ts <id> --libelles` liste les textes en gras que le jeu n'affiche pas : chacun est soit une simple mise en valeur, soit une erreur à
+  corriger. Les libellés reconnus sont gardés dans `libelles.json` : si le jeu en change un, `--check` le dit.
 - **Expliquer le pourquoi** : ce que l'instrument montre, ce que la manœuvre change, ce qui arrive si on se trompe, comment rattraper.
 - **Unités du jeu** : métriques par défaut (m, km/h ou m/s selon ce que le HUD de l'appareil montre) ; pieds et nœuds seulement là où
   l'instrument de l'appareil les affiche, et le dire.
@@ -81,6 +84,9 @@ Attributs toujours entre guillemets doubles (donc `’` ou `&quot;` dedans). Les
 - **Planche annotée** : `<g-planche src="img/ranger/cockpit.avif" alt="…" legende="…">` puis des `<p-t at="x,y" nom="…">explication</p-t>`,
   x et y en % de l'image. `cote` place la liste à droite (planche de moins de 8 repères). Repères : 5 à 14. **Vérifier chaque repère sur l'image rendue.**
 - **Image** : `<g-fig src="…" alt="…">légende</g-fig>` ; côte à côte : `<g-rang> … deux ou trois g-fig … </g-rang>`.
+- **Détail agrandi** : `<g-zoom src="img/ranger/hud.avif" at="x,y,l,h" alt="…">légende</g-zoom>` montre une partie de l'image (coin haut gauche, largeur, hauteur,
+  en %), sans fichier de plus. À mettre **à côté de toute image de HUD, d'écran ou de fenêtre dont le texte explique des chiffres** : à 780 px de large, une capture
+  entière ne se lit pas. Une ou deux par planche de HUD, dans un `<g-rang>`. Chaque image a déjà son bouton « Agrandir ».
 - **Schéma** : `<g-schema legende="…" alt="…"><svg viewBox="0 0 900 380">…</svg></g-schema>`. Classes : `tr` trait gris, `tv` trait vif,
   `g` texte gris, `v` texte vif ; couleurs `var(--vif)`, `var(--c-vol)`, `var(--panneau)`… (la page peut être claire ou sombre : jamais de
   couleur en dur). Texte ≥ 14 px dans le repère du viewBox. Un schéma montre un mécanisme : profil d'approche, enveloppe, pages d'un menu.
@@ -103,7 +109,7 @@ Attributs toujours entre guillemets doubles (donc `’` ou `&quot;` dedans). Les
 - **Tout préparer avant** : lire l'e2e existant qui pose déjà la scène voulue (`tests/e2e/`), grouper les prises d'une même scène
   (`avant`), ne placer l'appareil qu'une fois par scène. Regarder **chaque** image ; deux passages au plus, le second pour les ratées.
 - Une image sert à montrer ce que le texte explique. Refuser : image noire, floue, à moitié chargée, tuiles manquantes, fenêtre ou
-  message sans rapport, interface en anglais. `t.pieces()` imprime où sont les éléments du HUD (repères des planches).
+  message sans rapport, interface en anglais, fenêtre du jeu qui couvre la vue sans que la légende l'explique. `t.pieces()` imprime où sont les éléments du HUD (repères des planches).
 - Les captures déjà dans le dépôt (`docs/progress/…`, `docs/img/…`) peuvent servir de source si elles sont propres : les convertir en
   AVIF dans `img/<id>/` (`avifenc -q 58 -s 4`). Budget : 2,5 Mo par guide.
 

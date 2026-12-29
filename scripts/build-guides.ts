@@ -165,6 +165,43 @@ export function keyMismatch(spec: string, what: string): string | null {
   return `« ${what} » est sur ${said}`;
 }
 
+// ---- the interface's words -----------------------------------------------------------------------------------------------------
+
+const plain = (s: string) =>
+  s
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&nbsp;|[\u00a0\u202f]/g, " ")
+    .replace(/[’`]/g, "'")
+    .replace(/\s*[▸▾→]\s*$/, "")
+    .replace(/[\s.:…]+$/, "")
+    .trim()
+    .toLowerCase();
+let french: Set<string> | null = null;
+/** Every French text the game can show: the dictionaries' (src/i18n/fr*.ts) and the « fr: » of a { fr, en } anywhere in src/. */
+export function gameWords(): Set<string> {
+  if (french) return french;
+  french = new Set();
+  const str = `"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|\`(?:[^\`\\\\]|\\\\.)*\``;
+  const add = (q: string) => french!.add(plain(q.slice(1, -1).replace(/\\(["'`])/g, "$1")));
+  for (const f of new Bun.Glob("src/**/*.ts").scanSync({ cwd: ROOT })) {
+    const t = readFileSync(join(ROOT, f), "utf8");
+    const re = /^src\/i18n\/fr/.test(f) ? new RegExp(`(?::|=>)\\s*(${str})`, "g") : new RegExp(`\\bfr:\\s*(${str})`, "g");
+    for (const m of t.matchAll(re)) add(m[1]!);
+  }
+  return french;
+}
+/** The words in bold of a source: what a guide calls by its name on the screen — those the game shows, and the others. */
+export function boldWords(src: string): { shown: string[]; others: string[] } {
+  const words = [...new Set([...src.matchAll(/<b>([\s\S]*?)<\/b>/g)].map((m) => m[1]!.replace(/\s+/g, " ").trim()))].filter(
+    (w) => !/<k[ >]/.test(w),
+  );
+  const game = gameWords();
+  return { shown: words.filter((w) => game.has(plain(w))), others: words.filter((w) => !game.has(plain(w))) };
+}
+/** The words each guide was seen to take from the game (written with the pages): one the game no longer shows is a guide to correct. */
+export const LABELS = join(SRC, "libelles.json");
+
 // ---- the tags ------------------------------------------------------------------------------------------------------------------
 
 type Attrs = Record<string, string>;
@@ -257,6 +294,19 @@ const ROWS: [string, number, string?][][] = [
   ],
 ];
 
+export const DISPOSITIONS = ["mac", "pc", "qw"] as const;
+export type Disposition = (typeof DISPOSITIONS)[number];
+/** The rows as a keyboard has them. A French Apple keyboard (ISO) has @ under Esc and < beside W, and gives their codes the other way
+ *  round (Chrome: IntlBackslash for @, Backquote for <): those two change places there, and there only. */
+export function drawnRows(disp: Disposition): [string, number, string?][][] {
+  if (disp !== "mac") return ROWS;
+  const swap: Record<string, string> = { Backquote: "IntlBackslash", IntlBackslash: "Backquote" };
+  return ROWS.map((r) => r.map(([c, ...x]) => [swap[c] ?? c, ...x] as [string, number, string?]));
+}
+/** What a drawn key says, by its row and rank (tests/guides.test.ts). */
+export const drawnLabel = (disp: Disposition, row: number, rank: number) =>
+  labels(drawnRows(disp)[row]![rank]![0])[DISPOSITIONS.indexOf(disp)]!;
+
 const FAMILLES: Record<string, string> = {
   vol: "Piloter",
   moteur: "Poussée",
@@ -268,6 +318,8 @@ const FAMILLES: Record<string, string> = {
   vue: "Vues et caméra",
   jeu: "Jeu et interface",
 };
+
+const AGRANDIR = '<button type="button" class="agrandir">Agrandir</button>';
 
 /** The pad's controls: its place on the drawing [%], its Xbox and PlayStation names. */
 const PAD: Record<string, [number, number, string, string]> = {
@@ -325,6 +377,7 @@ export function buildGuide(id: string): Built {
     return h.replaceAll("{{nom}}", guide.nom).replaceAll("{{id}}", id);
   });
   src = src.replace(/<!--[\s\S]*?-->/g, "");
+  const source = src;
 
   const img = (path: string, alt: string, extra = "") => {
     if (!alt) problems.push(`${id}: image sans texte de remplacement : ${path}`);
@@ -357,7 +410,7 @@ export function buildGuide(id: string): Built {
       if (!p.a.nom) problems.push(`${id}: repère sans nom (${at.src})`);
     });
     return `<figure class="planche${at.cote !== undefined ? " cote" : ""}" ${at.id ? `id="${at.id}"` : ""}>
-<div class="pl-vue"><div class="pl-image">${img(at.src!, at.alt ?? "", 'loading="lazy" decoding="async"')}
+<div class="pl-vue"><div class="pl-image">${img(at.src!, at.alt ?? "", 'loading="lazy" decoding="async"')}${AGRANDIR}
 ${pts.map((p, i) => `<button class="pin" type="button" style="left:${p.a.at!.split(",")[0]}%;top:${p.a.at!.split(",")[1]}%" data-i="${i}" aria-label="${attr(`${i + 1}. ${p.a.nom ?? ""}`)}">${i + 1}</button>`).join("")}</div></div>
 <ol class="pl-liste">${pts.map((p, i) => `<li data-i="${i}"><b>${p.a.nom}</b><span>${p.html}</span></li>`).join("")}</ol>
 ${at.legende ? `<figcaption>${at.legende}</figcaption>` : ""}</figure>`;
@@ -365,7 +418,18 @@ ${at.legende ? `<figcaption>${at.legende}</figcaption>` : ""}</figure>`;
   // ---- a figure, and a pair or a row of them
   src = src.replace(/<g-fig\s+([^>]*)>([\s\S]*?)<\/g-fig>/g, (_, a: string, inner: string) => {
     const at = attrsOf(a);
-    return `<figure class="fig${at.large !== undefined ? " large" : ""}">${img(at.src!, at.alt ?? "", 'loading="lazy" decoding="async"')}${inner.trim() ? `<figcaption>${inner.trim()}</figcaption>` : ""}</figure>`;
+    return `<figure class="fig${at.large !== undefined ? " large" : ""}"><div class="fig-vue">${img(at.src!, at.alt ?? "", 'loading="lazy" decoding="async"')}${AGRANDIR}</div>${inner.trim() ? `<figcaption>${inner.trim()}</figcaption>` : ""}</figure>`;
+  });
+  // ---- a detail of an image, seen larger beside it (« at » : x, y, width, height, in % of it) : the same file, no other
+  src = src.replace(/<g-zoom\s+([^>]*)>([\s\S]*?)<\/g-zoom>/g, (_, a: string, inner: string) => {
+    const at = attrsOf(a);
+    const [x, y, w, h] = (at.at ?? "").split(",").map(Number) as [number, number, number, number];
+    const size = existsSync(join(GUIDES_DIR, at.src ?? "")) ? imageSize(join(GUIDES_DIR, at.src!)) : null;
+    if (!(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 100 && y + h <= 100))
+      problems.push(`${id}: détail mal cadré « ${at.at} » (${at.src})`);
+    const ratio = size ? `${Math.round((size[0] * w) / 100)}/${Math.round((size[1] * h) / 100)}` : "16/9";
+    const place = `width:${(10000 / w).toFixed(2)}%;left:${((-x / w) * 100).toFixed(2)}%;top:${((-y / h) * 100).toFixed(2)}%`;
+    return `<figure class="zoom"><div class="zoom-vue" style="aspect-ratio:${ratio}">${img(at.src!, at.alt ?? "", `loading="lazy" decoding="async" style="${place}"`)}</div>${inner.trim() ? `<figcaption>${inner.trim()}</figcaption>` : ""}</figure>`;
   });
   src = src.replace(/<g-rang(?:\s+[^>]*)?>/g, '<div class="rang">').replaceAll("</g-rang>", "</div>");
   // ---- a drawing (inline SVG) and its caption
@@ -391,39 +455,36 @@ ${at.legende ? `<figcaption>${at.legende}</figcaption>` : ""}</figure>`;
         keyOk(k, d, "clavier");
       });
     }
-    const keys = (qwerty: boolean) => {
+    const keys = (disp: Disposition) => {
+      const n = DISPOSITIONS.indexOf(disp);
       const uses = new Map<string, { plain: number[]; shift: number[] }>();
       rows.forEach((r, i) => {
         for (const s of r.keys) {
           const k = parseKey(s);
           // (a key matched by its character lies elsewhere on QWERTY)
-          if (qwerty && k.typed && TYPED[k.typed]) k.code = TYPED[k.typed]![1];
+          if (disp === "qw" && k.typed && TYPED[k.typed]) k.code = TYPED[k.typed]![1];
           const u = uses.get(k.code) ?? { plain: [], shift: [] };
           (k.shift ? u.shift : u.plain).push(i);
           uses.set(k.code, u);
         }
       });
       const cap = ([code, w, short]: [string, number, string?]) => {
-        const l = labels(code);
         const u = uses.get(code);
         const c1 = u?.plain.length ? rows[u.plain[0]!]!.a.c : "";
         const c2 = u?.shift.length ? rows[u.shift[0]!]!.a.c : "";
-        const lab = short ?? l[0];
-        const span =
-          !short && !(l[0] === l[1] && l[1] === l[2])
-            ? `<span class="kl" data-mac="${attr(l[0])}" data-pc="${attr(l[1])}" data-qw="${attr(l[2])}">${text(lab)}</span>`
-            : `<span>${text(lab)}</span>`;
-        if (!u) return `<span class="kc" style="flex:${w}">${span}</span>`;
-        const n = [...u.plain, ...u.shift].join(" ");
-        return `<button type="button" class="kc on" style="flex:${w}" data-c="${c1 || c2}" ${c2 ? `data-s="${c2}"` : ""} data-r="${n}">${span}${c2 ? "<i></i>" : ""}</button>`;
+        const lab = `<span>${text(short ?? labels(code)[n]!)}</span>`;
+        if (!u) return `<span class="kc" style="flex:${w}">${lab}</span>`;
+        const list = [...u.plain, ...u.shift].join(" ");
+        return `<button type="button" class="kc on" style="flex:${w}" data-c="${c1 || c2}" ${c2 ? `data-s="${c2}"` : ""} data-r="${list}">${lab}${c2 ? "<i></i>" : ""}</button>`;
       };
-      return ROWS.map((r) => `<div>${r.map(cap).join("")}</div>`).join("");
+      return drawnRows(disp)
+        .map((r) => `<div>${r.map(cap).join("")}</div>`)
+        .join("");
     };
-    const moved = rows.some((r) => r.keys.some((k) => !!TYPED[parseKey(k).typed ?? ""]));
     const fam = Object.keys(FAMILLES).filter((f) => rows.some((r) => r.a.c === f));
     return `<div class="clavier" ${at.id ? `id="${at.id}"` : ""}>
 <div class="cl-tete">${at.titre ? `<h4>${at.titre}</h4>` : ""}<p>Touchez une touche colorée pour lire ce qu'elle fait. Un point dans le coin : elle agit aussi avec <kbd>Maj</kbd>.</p></div>
-<div class="defile"><div class="cl-touches${moved ? " az" : ""}">${keys(false)}</div>${moved ? `<div class="cl-touches qw">${keys(true)}</div>` : ""}</div>
+<div class="defile">${DISPOSITIONS.map((d) => `<div class="cl-touches ${d}">${keys(d)}</div>`).join("")}</div>
 <p class="cl-dit" role="status" aria-live="polite">Aucune touche choisie.</p>
 <div class="cl-familles">${fam
       .map(
@@ -542,6 +603,13 @@ ${at.legende ? `<figcaption>${at.legende}</figcaption>` : ""}</figure>`;
       return spec;
     }
   });
+  // (a word the game no longer shows; a menu's old name)
+  const seen: Record<string, string[]> = existsSync(LABELS) ? JSON.parse(readFileSync(LABELS, "utf8")) : {};
+  const game = gameWords();
+  const bold = boldWords(source);
+  for (const w of seen[id] ?? [])
+    if (bold.others.includes(w)) problems.push(`${id}: « ${w} » n'est plus un texte affiché par le jeu (src/i18n, fr:)`);
+  if (/<b>\s*Paramètres/.test(source) && !game.has("paramètres")) problems.push(`${id}: « Paramètres » : le jeu affiche « Réglages »`);
   const left = src.match(/<(g-[a-z]+|p-t|b-t|c-t|q-t|voir|pq)\b[^>]*>/);
   if (left) problems.push(`${id}: balise du kit mal écrite ou mal fermée : ${left[0]}`);
   if (/\{\{/.test(src)) problems.push(`${id}: gabarit non remplacé`);
@@ -618,6 +686,26 @@ if (import.meta.main) {
     return false;
   });
   let bad = 0;
+  // the words in bold the game does not show under that spelling: emphasis, or a label to correct — read them
+  if (args.includes("--libelles")) {
+    for (const id of ids) {
+      const t = readFileSync(join(SRC, `${id}.html`), "utf8");
+      const { shown, others } = boldWords(t);
+      console.log(`${id} : ${shown.length} libellés du jeu ; ${others.length} autres textes en gras :\n   ${others.join(" | ")}`);
+    }
+    process.exit(0);
+  }
+  if (!check) {
+    const all: Record<string, string[]> = existsSync(LABELS) ? JSON.parse(readFileSync(LABELS, "utf8")) : {};
+    const common = join(SRC, "commun/autour.html");
+    for (const id of ids) {
+      const t = readFileSync(join(SRC, `${id}.html`), "utf8") + (existsSync(common) ? readFileSync(common, "utf8") : "");
+      const { shown, others } = boldWords(t);
+      // (a word recorded and lost stays recorded while the source still has it: the check must see it)
+      all[id] = [...new Set([...shown, ...(all[id] ?? []).filter((w) => others.includes(w))])].sort();
+    }
+    writeFileSync(LABELS, `${JSON.stringify(Object.fromEntries(Object.entries(all).sort()), null, 1)}\n`);
+  }
   for (const id of ids) {
     const b = buildGuide(id);
     const out = join(GUIDES_DIR, `${id}.html`);
