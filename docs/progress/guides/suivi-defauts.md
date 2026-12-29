@@ -4,7 +4,7 @@ Relevé le 29 décembre 2026. Les numéros sont des lignes de `docs/guides/_src/
 
 Reste à reprendre, une fois le défaut corrigé :
 
-- endurance.html 962 : la boîte RELATIVITÉ, absente quand un vaisseau est amarré
+
 - ec130.html 263 : « 100 % » donne 215 kg, la moitié du réservoir (h145.html 94 : 360 kg)
 - endurance.html, image `carte-lune` ; ranger.html, image `carte` : distances écrites « AU », « UA » dans le jeu depuis `efe9df28b`
 

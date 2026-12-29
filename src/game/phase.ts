@@ -17,6 +17,8 @@ export interface FlightPhase {
   control: Control | null;
   /** what the flight is at (the craft flown only) */
   stage: Stage | null;
+  /** docked: what it is at with what it carries — on its orbit, about the hole (the HUD's: ui/hud/declutter.ts) */
+  at?: Stage;
   /** the hold or the autopilot engaged ("" none) */
   detail: string;
 }
@@ -54,7 +56,7 @@ export function phaseOf(x: PhaseInput): FlightPhase {
   const control: Control = x.auto !== "none" ? "auto" : x.hold !== "none" ? "hold" : "manual";
   const detail = x.auto !== "none" ? x.auto : x.hold !== "none" ? x.hold : "";
   if (x.landed) return { mode: "landed", control, stage: "ground", detail };
-  if (x.docked) return { mode: "docked", control, stage: "docking", detail };
+  if (x.docked) return { mode: "docked", control, stage: "docking", at: stageOf(x), detail };
   return { mode: "flight", control, stage: stageOf(x), detail };
 }
 
@@ -142,6 +144,8 @@ export class PhaseWatcher {
   /** The frame's phase, at the flight's time `now` [s]. */
   update(p: FlightPhase, now: number) {
     if (samePhase(this.current, p)) {
+      // (docked and carried into another sphere: no news to tell, the HUD's all the same)
+      this.current!.at = p.at;
       this.pending = null;
       return;
     }

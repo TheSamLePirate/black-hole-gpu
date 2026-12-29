@@ -54,7 +54,7 @@ const OUT: Record<Stage, HudItem[]> = {
   approach: ["markers", "future", "path", "impact", "relativity", "burn", "dock", "hover"],
   // (landed: where one is and which way one faces)
   ground: ["bank", "markers", "future", "path", "impact", "relativity", "burn", "airData", "dock"],
-  // (docking: the port, the drift — no horizon, no future)
+  // (docking, its autopilot flying it to the port: the port, the drift — no horizon, no future)
   docking: ["horizon", "heading", "bank", "future", "path", "impact", "runway", "hover", "relativity", "airData", "burn"],
   // (about the hole, in the throat: no world, so no horizon, heading, bank or air)
   kerr: ["horizon", "heading", "bank", "runway", "hover", "airData", "dock"],
@@ -66,7 +66,9 @@ const EVERYTHING = Object.fromEntries(ALL.map((k) => [k, true])) as Record<HudIt
 
 /** The elements the phase lets the HUD draw. */
 export function hudShown(p: FlightPhase | null): Record<HudItem, boolean> {
-  const stage = p?.mode === "docked" ? "docking" : p?.mode === "landed" ? "ground" : p?.stage;
+  // (docked: flown as before, the assembly with it — the approach of the port is over. Until 29 Dec 2026 the docking's own sorting stayed: the
+  // Endurance, a Ranger at its port nearly always, had no RELATIVITY box by Gargantua, no horizon nor path about a world)
+  const stage = p?.mode === "docked" ? (p.at ?? "docking") : p?.mode === "landed" ? "ground" : p?.stage;
   if (!stage) return EVERYTHING;
   const out = new Set(OUT[stage]);
   return Object.fromEntries(ALL.map((k) => [k, !out.has(k)])) as Record<HudItem, boolean>;
