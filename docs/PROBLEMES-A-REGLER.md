@@ -56,7 +56,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Cause** : mesurée. Le repère du jeu suit Saturne, que ses lunes secouent (Titan : 1,3 m/s en 16 jours) ; des pas de plusieurs jours lisaient cette secousse au hasard, et le premier pas hors de la sphère de la Terre faisait 540 000 km. Deux calculs du même trajet finissaient à 7 millions de km l'un de l'autre après 1 500 jours.
 - **Réglé** : la croisière se calcule autour du Soleil, le pas suit aussi le temps de passage près d'un astre, et le passage au plus près se lit entre deux points. 12 départs sur 12, à 40 km de la hauteur demandée, correction de 0 m/s.
 
-### ~~Le même bruit en vol, au-delà d'une demi-journée de jeu par image (relevé le 29 décembre 2026, session Crew)~~ — réglé le 29 décembre 2026 (`SHA_FIN`) : la croisière se calcule autour du Soleil en vol aussi (`src/system/cruise.ts`, partagé avec la carte) ; 371 km d'écart à 2 jours par image, 654 km à 8 jours ; `tests/fleet-coast.test.ts`
+### ~~Le même bruit en vol, au-delà d'une demi-journée de jeu par image (relevé le 29 décembre 2026, session Crew)~~ — réglé le 29 décembre 2026 (`911598fff`) : la croisière se calcule autour du Soleil en vol aussi (`src/system/cruise.ts`, partagé avec la carte) ; 371 km d'écart à 2 jours par image, 654 km à 8 jours ; `tests/fleet-coast.test.ts`
 
 - **Où** : `coastHome` (`src/system/our-coast.ts`) et le vol libre (`src/controller/motion.ts`), qui gardent le repère de Saturne.
 - **Vu** : `coastHome` exécuté sans affichage, 400 jours vers Saturne, écart au trajet de la carte : 40 km jusqu'à 0,1 jour par image, 2 600 km à 0,5 jour, 59 000 km à 2 jours, 289 000 km à 8 jours. Les corrections en route devraient le reprendre (supposé). **Piste** : le même changement de repère que `predictOurs` (`CRUISE_STEP`).
@@ -65,11 +65,11 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 
 - **Vu** : la hauteur demandée est relevée au-dessus des anneaux, la ligne d'arrivée gardait celle demandée.
 
-### ~~Ordinateur de vol : le tableau des poussées est coupé à droite (relevé le 29 décembre 2026, e2e `missions-entieres`, kerr-mini)~~ — réglé le 29 décembre 2026 (`SHA_FIN`) : deux lignes par poussée au lieu de sept colonnes ; `missions-entieres` vérifie que rien ne déborde
+### ~~Ordinateur de vol : le tableau des poussées est coupé à droite (relevé le 29 décembre 2026, e2e `missions-entieres`, kerr-mini)~~ — réglé le 29 décembre 2026 (`911598fff`) : deux lignes par poussée au lieu de sept colonnes ; `missions-entieres` vérifie que rien ne déborde
 
 - **Où** : onglet MISSION, un plan prévisualisé, fenêtre de 1600 × 900. **Vu** : [les colonnes après PRO sortent de la carte](progress/guides-defauts/plan-saturne-apres.jpg). **Piste** : des colonnes plus étroites, ou les corrections sur deux lignes.
 
-### ~~Mer de Glace : des murs droits d'une vingtaine de mètres pendant que le relief se charge (relevé le 29 décembre 2026, e2e `heli-rescue`, kerr-mini)~~ — réglé le 29 décembre 2026 (`SHA_FIN`) : le relevé est raccordé à ses voisines encore mondiales sur 48 texels, puis rendu tel quel quand elles arrivent (`src/system/tile-seams.ts`) ; `tests/tile-seams.test.ts`
+### ~~Mer de Glace : des murs droits d'une vingtaine de mètres pendant que le relief se charge (relevé le 29 décembre 2026, e2e `heli-rescue`, kerr-mini)~~ — réglé le 29 décembre 2026 (`911598fff`) : le relevé est raccordé à ses voisines encore mondiales sur 48 texels, puis rendu tel quel quand elles arrivent (`src/system/tile-seams.ts`) ; `tests/tile-seams.test.ts`
 
 - **Où** : secours « L'alpiniste de la Mer de Glace », en arrivant sur le glacier par ses propres moyens. **Vu** : [un carré de glacier plus bas que ses voisins, bordé de murs](progress/guides-defauts/mer-de-glace-avant.jpg), « Relief · 177 tiles » en cours ; plus rien une minute après.
 - **Cause** : mesurée. Chaque tuile arrive en données mondiales, puis son relevé national la remplace, une par une ; ici les données mondiales sont 20,6 m au-dessus du RGE ALTI de l'IGN (médiane d'une tuile z 17). Le fondu n'existait qu'au bord d'un niveau, pas entre deux tuiles du même niveau.
