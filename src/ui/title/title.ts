@@ -5,6 +5,7 @@
 // meanwhile. Screens by ui/menu/router.ts (the focus in two dimensions, Escape / B back, the controller's every
 // button), prompts by the device used last.
 
+import type { HeliTaskId } from "../../heli/tasks";
 import markUrl from "../../../assets/title/kerr-mark.webp";
 import { lang, onLangChange, setLang, tr, type Text } from "../../i18n";
 import { autosave, type GameSave, slots } from "../../game/save";
@@ -1633,7 +1634,9 @@ export class TitleScreen {
                   ? g.lesson(id, this.lessonHow)
                   : kind === "challenge"
                     ? g.challenge(id)
-                    : g.figure(id, this.figureHow),
+                    : kind === "heli"
+                      ? g.heliTask(id as HeliTaskId)
+                      : g.figure(id, this.figureHow),
         });
       });
       list.append(b);

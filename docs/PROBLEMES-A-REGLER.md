@@ -87,13 +87,13 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Abandon après 30 s (17,8 à 16,6 °/s). Attendu : la rotation s'arrête, comme depuis l'Endurance.
 - **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : piloter l'ensemble amarré depuis le vaisseau-mère, ou le dire au joueur. Guide à relire : `endurance`.
 
-### EC130 : poignée au ralenti en vol, l'autorotation automatique ne part pas (relevé le 29 décembre 2026, guides)
+### ~~EC130 : poignée au ralenti en vol, l'autorotation automatique ne part pas (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`, `HeliFlight.driven`) ; `tests/heli-aids.test.ts`, invariant HELI-17 et son témoin
 
 - **Où** : EC130, poignée des gaz au ralenti en vol.
 - **Vu** : Elle ne part pas : le moteur compte encore comme tournant. Attendu : l'autorotation automatique part.
 - **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : juger le moteur par sa puissance, non par son état. Guide à relire : `ec130`.
 
-### EC130 : le bouton NAV du plan de vol est sans effet (relevé le 29 décembre 2026, guides)
+### ~~EC130 : le bouton NAV du plan de vol est sans effet (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`, `src/ui/routepanel.ts`)
 
 - **Où** : EC130, bouton NAV du plan de vol (`src/ui/routepanel.ts`, vers 390).
 - **Vu** : Sans effet en hélicoptère ; Maj+M marche. Attendu : il engage le suivi du plan.
@@ -153,7 +153,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : « le pilote automatique : 7 ». Attendu : F7.
 - **Preuve** : lu et relu dans le code, pas vu dans le jeu. **Piste** : « F7 », en français et en anglais. Guide à relire : `ranger`.
 
-### Hélicoptères : « En finale » et « En croisière » annoncent les distances d'un avion (relevé le 29 décembre 2026, guides)
+### ~~Hélicoptères : « En finale » et « En croisière » annoncent les distances d'un avion (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`) ; `tests/title-plane.test.ts`
 
 - **Où** : Hélicoptères, « Préparer un vol » et le titre (`src/ui/flighthub.ts:170`, `src/ui/title/plane.ts:82`).
 - **Vu** : 15 et 40 km, ceux d'un avion. Attendu : 5 et 15 km.
@@ -165,31 +165,31 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : L, qui ne fait rien. Attendu : une touche qui existe.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : retirer la touche, ou en donner une. Guide à relire : `h145`, `ec130`.
 
-### EC130 : l'alerte du rotor de queue donne le mauvais sens (relevé le 29 décembre 2026, guides)
+### ~~EC130 : l'alerte du rotor de queue donne le mauvais sens (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`) ; `tests/heli-aids.test.ts`
 
 - **Où** : EC130, alerte du rotor de queue (`src/ui/hud/alerts.ts`, `heli-tail`).
 - **Vu** : L'alerte dit à droite, comme au H145. Attendu : la cabine tourne à gauche.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : le sens selon le rotor de l'appareil. Guide à relire : `ec130`.
 
-### EC130 : l'autonomie du VEMD est trop optimiste (relevé le 29 décembre 2026, guides)
+### ~~EC130 : l'autonomie du VEMD est trop optimiste (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`) : le débit affiché est ce que le réservoir perd, sur les deux appareils ; `tests/heli-aids.test.ts`
 
 - **Où** : EC130, autonomie du VEMD (`src/heli/systems.ts`, `S.flow`).
 - **Vu** : Environ 20 % trop optimiste. Attendu : le débit réel.
 - **Preuve** : constaté en exécutant le vrai code du jeu, sans affichage. **Piste** : le même débit que le modèle de vol. Guide à relire : `ec130`.
 
-### EC130 : des alertes et une leçon parlent de deux moteurs (relevé le 29 décembre 2026, guides)
+### ~~EC130 : des alertes et une leçon parlent de deux moteurs (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`) ; `tests/heli-aids.test.ts`
 
 - **Où** : EC130, alertes et leçon d'autorotation (`src/heli/tasks.ts:203`, `:215`).
 - **Vu** : Des textes de biturbine. Attendu : une turbine.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : des textes au singulier pour l'EC130. Guide à relire : `ec130`.
 
-### EC130 : aucune alarme de survitesse (relevé le 29 décembre 2026, guides)
+### ~~EC130 : aucune alarme de survitesse (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`) : « TROP VITE — VNE », sur les deux appareils (le H145 n'avait que son chiffre rouge) ; `tests/heli-aids.test.ts`
 
 - **Où** : EC130, survitesse.
 - **Vu** : Aucune. Attendu : une alarme.
 - **Preuve** : lu dans le code, pas vu dans le jeu. **Piste** : une alarme à la vitesse limite, comme au H145. Guide à relire : `ec130`.
 
-### Hélicoptères : le message dit que les flotteurs se replient au sol (relevé le 29 décembre 2026, guides)
+### ~~Hélicoptères : le message dit que les flotteurs se replient au sol (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd`) ; `tests/heli-aids.test.ts`
 
 - **Où** : Hélicoptères, flotteurs sortis (`src/controller/heliflight.ts:861`).
 - **Vu** : Seul Maj+X les range. Attendu : « Se replient au sol ».
@@ -249,7 +249,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : Des grues (« Tower crane · node/… »). Attendu : des phares.
 - **Preuve** : vu sur une capture du jeu. **Piste** : filtrer la couche sur les phares, écarter les noms bruts d'OpenStreetMap. Guide à relire : `commun`.
 
-### « Secours en montagne » n'est jamais affiché au titre (relevé le 29 décembre 2026, guides)
+### ~~« Secours en montagne » n'est jamais affiché au titre (relevé le 29 décembre 2026, guides)~~ — réglé le 29 décembre 2026 (`059b74ccd` et suivant) : les trois secours sont dans l'onglet Défis, les cinq leçons d'hélicoptère dans l'onglet École
 
 - **Où** : « Secours en montagne » (`src/ui/title/activities.ts:189`).
 - **Vu** : Défini, jamais affiché au titre.
@@ -333,6 +333,8 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 
 - **Où** : `src/vessels.ts`, `src/ui/flighthub.ts`.
 - **Preuve** : lu dans le code. **Piste** : un plein de 425 kg, ou « moitié » dans la fiche. Guide à relire : `ec130`.
+- **D'où vient 215 kg** (lu le 29 décembre) : c'est la charge de départ, choisie à la moitié du réservoir quand l'appareil a été fait (`50c0a19e7` ; le commentaire de
+  `src/vessels.ts` dit « half its fuel »). Le H145 fait de même : 360 kg sur 723. La fiche « Préparer un vol » prend cette charge pour « 100 % ». Rien n'est changé : à trancher.
 
 ### Vu de l'extérieur, un rectangle d'un pixel entoure l'appareil (relevé le 29 décembre 2026, guides, kerr-mini)
 
@@ -388,7 +390,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 
 ### Des documents en retard sur le code (relevé le 29 décembre 2026, guides)
 
-- `docs/VOL-HELICOPTERES.md` : protections à 30 km/h (22) ; ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
+- `docs/VOL-HELICOPTERES.md` : ce que voient les autres en salle ; bouton de manette de la roue ; lieu choisi sur la carte.
 - `docs/VOL-VAISSEAUX.md` : §3.2, ancienne manette (`src/input/spacepad.ts` fait foi, comme pour la ligne « Pad » de `keymap.ts`) ; onglet « LAUNCH » ; les sept ans de Miller.
 - `docs/VOL-AVIONS.md` : ALT CST dit jamais produit ; `IDLE` pour `THR IDLE` ; seuil α floor des CONF 1 et 2 absent.
 - `docs/VOL-DRONES.md` : 30 min de stationnaire au 7 pouces (38 mesurées) ; textes de l'OSD cités en anglais. `CLAUDE.md` cite `tests/e2e/apprendre-drones`, absent.

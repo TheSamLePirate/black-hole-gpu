@@ -837,7 +837,11 @@ describe("the flown helicopter explored", () => {
         const fly = w.run.fly;
         w.run.fly = (...a) => {
           const R = F(w);
-          if (R) Object.defineProperty(R, "sensed", { value: () => ({ ...HeliFlight.prototype.sensed.call(R), power: true }), configurable: true });
+          if (R)
+            Object.defineProperty(R, "sensed", {
+              value: () => ({ ...HeliFlight.prototype.sensed.call(R), power: true }),
+              configurable: true,
+            });
           return fly(...a);
         };
       });

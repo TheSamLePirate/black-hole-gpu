@@ -24246,3 +24246,13 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   [deck-returns](tests/deck-returns.test.ts) manipule les 1 759 commandes des quatre postes, aucune ne reste coincée ; UI-ESC-3 couvre un écran qui
   arrête quelque chose en lui et reste ouvert. Chacune a son témoin. Les ordres du pupitre et de la roue sont typés : un nom inconnu ne compile pas.
 - **Limites** : pas encore vu en jeu (l'e2e groupé vient à la fin) ; les autres missions, avec chaque moteur, restent à voler.
+
+### 2026-12-29 03:55 UTC — Défauts relevés par les guides, lot 2 : les hélicoptères (`fix/defauts-guides`)
+
+- **Contribution à la destination** (§19 : appareils, instruments, alertes) : l'EC130 se comporte et parle comme un appareil à une turbine.
+- **Corrigé** : moteur au ralenti en vol (il comptait encore comme porteur : pas d'autorotation automatique, pas d'alerte), bouton NAV du plan de vol,
+  sens du rotor de queue de l'EC130, textes de biturbine, débit affiché (il est maintenant ce que le réservoir perd, sur les deux appareils), alerte
+  « TROP VITE — VNE », distances de départ annoncées, message des flotteurs. Les secours et les leçons d'hélicoptère apparaissent au titre.
+- **Preuves** : quatre essais du vrai vol dans [heli-aids](tests/heli-aids.test.ts) ; HELI-17 exige l'autorotation dès qu'aucun moteur ne porte, avec son
+  témoin (l'explorateur de l'hélicoptère n'est pas encore repassé en entier : machine chargée).
+- **Limites** : voyants AP1 et A.TRIM du H145 à regarder à l'image ; « 100 % » = 215 kg à l'EC130 laissé tel quel, son origine écrite au registre.

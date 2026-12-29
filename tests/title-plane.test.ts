@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { HELI_TASKS } from "../src/heli/tasks";
 import {
   AIRCRAFT,
   airportSearch,
@@ -56,7 +57,11 @@ test("the tabs' entries: missions then fights, the lessons, the challenges then 
   expect(combat.filter((x) => x.group)).toHaveLength(2);
   const lessons = lessonItems();
   expect(lessons.length).toBeGreaterThanOrEqual(6);
-  expect(lessons.every((x) => x.id.startsWith("lesson:") && x.title && x.text)).toBe(true);
+  expect(lessons.every((x) => /^(lesson|heli):/.test(x.id) && x.title && x.text)).toBe(true);
+  // (the helicopters': their lessons with the lessons, their rescues with the challenges — no place showed them)
+  const ids = (xs: { id: string }[]) => xs.filter((x) => x.id.startsWith("heli:")).map((x) => x.id.slice(5));
+  expect(ids(lessons)).toEqual(HELI_TASKS.filter((x) => x.kind === "lesson").map((x) => x.id));
+  expect(ids(challengeItems())).toEqual(["mountain", "sea", "night"]);
   const ch = challengeItems();
   expect(ch.some((x) => x.id.startsWith("challenge:"))).toBe(true);
   expect(ch.some((x) => x.id.startsWith("figure:") && x.id !== "figure:box")).toBe(true);

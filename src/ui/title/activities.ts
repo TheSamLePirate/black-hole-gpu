@@ -186,15 +186,6 @@ export const MODES: Mode[] = [
         run: (g) => g.challenges(),
       },
       {
-        id: "plane-rescue",
-        title: { fr: "Secours en montagne", en: "Mountain rescue" },
-        hint: {
-          fr: "Le H145 à Chamonix : treuillez un alpiniste blessé sur la Mer de Glace",
-          en: "The H145 at Chamonix: winch a hurt climber off the Mer de Glace",
-        },
-        run: (g) => g.heliTask("mountain"),
-      },
-      {
         id: "plane-school",
         title: { fr: "École de vol", en: "Flight school" },
         hint: { fr: "Démonstrations, leçons guidées, essais notés", en: "Demonstrations, guided lessons, graded tries" },

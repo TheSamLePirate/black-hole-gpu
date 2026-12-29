@@ -4,6 +4,7 @@
 // challenges (the courses, the landings, the figures and the aerobatic box, with the best marks kept). Data only:
 // the screen is ui/title/title.ts's, the launches the game's (TitleGame).
 
+import { HELI_TASKS } from "../../heli/tasks";
 import { AIR_MISSIONS } from "../../game/airmissions";
 import { FIGURE_ORDER, FIGURES } from "../../game/aerobatics";
 import { CHALLENGES } from "../../game/challenges";
@@ -180,12 +181,24 @@ export function combatItems(): PlaneItem[] {
   return [...missions, ...fights];
 }
 
-/** The flight school's lessons. */
+/** The helicopters' exercises — the lessons, or the rescues (heli/tasks.ts) —, begun in the one that can do them. */
+const heliItems = (kind: "lesson" | "rescue", group: Text): PlaneItem[] =>
+  HELI_TASKS.filter((x) => x.kind === kind).map((x, i) => ({
+    id: `heli:${x.id}`,
+    title: tr(x.title),
+    text: tr(x.brief),
+    group: i === 0 ? tr(group) : undefined,
+  }));
+
+/** The flight school's lessons, the helicopters' after them. */
 export function lessonItems(): PlaneItem[] {
-  return LESSONS.map((x) => ({ id: `lesson:${x.id}`, title: t(x.title), text: t(x.summary) }));
+  return [
+    ...LESSONS.map((x) => ({ id: `lesson:${x.id}`, title: t(x.title), text: t(x.summary) })),
+    ...heliItems("lesson", { fr: "Hélicoptère", en: "Helicopter" }),
+  ];
 }
 
-/** Challenges: the courses and landings (their best medal), the figures (their best /20), the aerobatic box. */
+/** Challenges: the helicopters' rescues, the courses and landings (their best medal), the figures (their best /20), the aerobatic box. */
 export function challengeItems(): PlaneItem[] {
   const B = store.getJSON<Record<string, { score: number; medal?: string | null }>>("kerr.challenges", {});
   const A = store.getJSON<Record<string, number>>("kerr.aero.best", {});
@@ -214,7 +227,7 @@ export function challengeItems(): PlaneItem[] {
     text: L({ fr: "Cinq figures d'affilée, chacune jugée, notées sur 100", en: "Five figures in a row, each judged, marked out of 100" }),
     mark: A.box !== undefined ? `${A.box.toFixed(0)}/100` : undefined,
   };
-  return [...chal, ...figs, box];
+  return [...heliItems("rescue", { fr: "Secours en hélicoptère", en: "Helicopter rescues" }), ...chal, ...figs, box];
 }
 
 export const LESSON_HOWS: { id: LessonHow; label: Text }[] = [

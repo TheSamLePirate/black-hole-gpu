@@ -391,7 +391,8 @@ function heliAlerts(h: NonNullable<AlertInput["heli"]>, add: AddAlert) {
         todo: t("Come down at once, lever down; its fuel cut, then the bottle: from there no engine carries you, autorotate."),
       });
   });
-  if (flying && T.tail) add("heli-tail", "warning", t("TAIL ROTOR LOST"), {
+  if (flying && T.tail)
+    add("heli-tail", "warning", t("TAIL ROTOR LOST"), {
       // (against its rotor: the H145's turns to the left seen from above, the EC130's to the right)
       why:
         MACHINES[h.machine].turn > 0
@@ -399,7 +400,9 @@ function heliAlerts(h: NonNullable<AlertInput["heli"]>, add: AddAlert) {
           : t("Nothing holds the hull against the rotor's torque any more: it turns to the left on itself."),
       ...(two
         ? {}
-        : { todo: t("Lever down, speed up to 120 km/h: the fin holds it; land running on a runway, or cut the engine low over the ground.") }),
+        : {
+            todo: t("Lever down, speed up to 120 km/h: the fin holds it; land running on a runway, or cut the engine low over the ground."),
+          }),
     });
   if (T.oil && h.nr > 0.5) add("heli-oil", "warning", t("GEARBOX OIL PRESSURE"));
   if (flying && T.heavy) add("heli-hydraulics", "warning", t("HYDRAULICS LOST"));
