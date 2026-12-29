@@ -145,6 +145,14 @@ describe.skipIf(!E2E)("crew — the Space Shuttle worked from the console", () =
     await Bun.sleep(700);
     await shot("9-telephone");
     expect(await crew.js<number>(`document.documentElement.scrollWidth - innerWidth`)).toBeLessThanOrEqual(0);
+    // (its systems there too, in the console's units and in the other)
+    await view("eecom");
+    await shot("9b-telephone-systemes");
+    await crew.js(`(document.querySelector("#units-button").click(), 1)`);
+    await Bun.sleep(500);
+    await shot("9c-telephone-imperial");
+    expect(await crew.js<number>(`document.documentElement.scrollWidth - innerWidth`)).toBeLessThanOrEqual(0);
+    await crew.js(`(document.querySelector("#units-button").click(), 1)`);
     expect(app.cdp.errors).toEqual([]);
   }, 60_000);
 });

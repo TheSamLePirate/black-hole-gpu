@@ -87,7 +87,8 @@ export function activitiesLeft(c: CameraController, to: VesselId): string {
     else a.off(c);
     any = true;
   }
-  if (M) return ` — ${tf("mission stopped: {0} (it is flown in the {1})", t(M.title), VESSELS[M.start.vessel as VesselId].name)}`;
+  if (M)
+    return ` — ${tf("mission stopped: {0} — it is flown in the {1}; begin it again from Missions", t(M.title), VESSELS[M.start.vessel as VesselId].name)}`;
   return any ? ended : "";
 }
 

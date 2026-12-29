@@ -163,6 +163,7 @@ test("a chapter flown whole opens the next; a failure injected at its time; a Δ
 }, 120_000);
 
 test("another craft taken: the mission stopped, said by its name, not failed — no report; one that asks for that craft goes on", async () => {
+  const { campaignDone } = await import("../src/controller/spacemission");
   const { CameraController } = await import("../src/controls");
   const { fleet, fleetStart } = await import("../src/fleet");
   const { VESSELS } = await import("../src/vessels");
@@ -203,12 +204,16 @@ test("another craft taken: the mission stopped, said by its name, not failed —
       expect([fleet.active as string, !!c.spaceMission]).toEqual([to, true]);
       expect(c.switchVessel(from)).toBeNull();
       expect(!!c.spaceMission).toBe(true);
-      // (ours: stopped)
+      // (ours: stopped; the campaign's progress kept)
+      const done = campaignDone();
       c.spaceMissionBegin(M);
       said.length = told.length = 0;
       expect(c.switchVessel(to)).toBeNull();
       expect([preset, c.spaceMission, reports]).toEqual([preset, null, 0]);
-      expect(said.at(-1)).toContain(tf("mission stopped: {0} (it is flown in the {1})", t(M.title), VESSELS[from].name));
+      expect(said.at(-1)).toContain(
+        tf("mission stopped: {0} — it is flown in the {1}; begin it again from Missions", t(M.title), VESSELS[from].name),
+      );
+      expect(campaignDone()).toBe(done);
       expect(told).toEqual([{ id: "rescue", i: 0, n: 1, ended: false, ok: false, left: true }]);
       // (nothing under way: nothing said of it)
       expect(c.switchVessel(from)).toBeNull();

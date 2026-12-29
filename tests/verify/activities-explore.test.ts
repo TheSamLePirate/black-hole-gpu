@@ -6,6 +6,7 @@ import { CHALLENGES } from "../../src/game/challenges";
 import { SCENARIOS } from "../../src/game/scenarios";
 import { SPACE_CHALLENGES } from "../../src/game/spacechallenges";
 import { SPACE_LESSONS } from "../../src/game/spacecourse";
+import { SPACE_MISSIONS } from "../../src/game/spacemissions";
 import { type GameContext, GameTools } from "../../src/game/tools";
 import { t, tf } from "../../src/i18n";
 import { CraftRefused, flyMission } from "../../src/ui/airmission";
@@ -206,7 +207,7 @@ describe("V10 — the activities, explored on the real controller", () => {
   });
 
   // (rule 3's positive witnesses: a mutant of the real code each, put back after)
-  const witness = (mutate: () => () => void, id: string) => {
+  const witness = (mutate: () => () => void, id: string, say = "") => {
     const causes = new Map<string, string[]>();
     const undo = mutate();
     try {
@@ -215,7 +216,7 @@ describe("V10 — the activities, explored on the real controller", () => {
       undo();
     }
     console.log(`  ${id}: ${[...causes.keys()].filter((k) => k.startsWith(id)).join(" · ") || "nothing seen"}`);
-    expect([...causes.keys()].some((k) => k.startsWith(`${id} `))).toBe(true);
+    expect([...causes.keys()].some((k) => k.startsWith(`${id} `) && k.includes(say))).toBe(true);
   };
   const swap =
     <T extends object, K extends keyof T>(o: T, k: K, v: T[K]) =>
@@ -238,6 +239,28 @@ describe("V10 — the activities, explored on the real controller", () => {
       }),
       "ACT-3:ITS-CRAFT",
     );
+  });
+  test("witness ACT-3: a spacecraft's mission the change of craft does not see (before 29 Dec 2026)", () =>
+    witness(
+      swap(row("spaceMission"), "on", () => false),
+      "ACT-3:ITS-CRAFT",
+      "spaceMission",
+    ));
+  test("witness ACT-3, the other way: a mission that asks for that craft goes on in it, and nothing is said of it", () => {
+    const r = WORLDS[0]!.setup();
+    const said: string[] = [];
+    try {
+      const { c } = r;
+      c.onPilotMessage = (x) => void said.push(x);
+      const M = SPACE_MISSIONS.find((m) => m.id === "rescue")!;
+      c.spaceMissionBegin({ ...M, also: ["a320" as never] });
+      expect(c.switchVessel("a320")).toBeNull();
+      expect([fleet.active as string, !!c.spaceMission]).toEqual(["a320", true]);
+      expect(said.join()).not.toContain(t(M.title));
+    } finally {
+      leaveActivities(r.c);
+      teardownWorld(r);
+    }
   });
   test("a challenge left for the airliner: over, and said; a craft of the fleet taken over keeps the mission; a start keeps its own", () => {
     const r = WORLDS[0]!.setup();

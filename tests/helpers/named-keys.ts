@@ -306,7 +306,8 @@ export function namedIn(file: string, source: string): Named[] {
   const isKey = new RegExp(`^${KEY}$`);
   const visit = (n: ts.Node) => {
     const s = literal(n);
-    if (s !== null) out.push(...keysIn(s, at(n)));
+    // (« … (B) ou de porte-avions (C) »: the F-35's versions, no keys)
+    if (s !== null && !/\(B\).*\(C\)/.test(s)) out.push(...keysIn(s, at(n)));
     if (ts.isObjectLiteralExpression(n)) {
       const prop = (k: string) =>
         n.properties.find((p): p is ts.PropertyAssignment => ts.isPropertyAssignment(p) && p.name.getText(src) === k)?.initializer;

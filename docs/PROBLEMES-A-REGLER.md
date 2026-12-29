@@ -615,7 +615,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** (`2-systemes.png`, `4-rentree.png`, 1180 × 820) : « huile70 °F », « temp202 °F », « carb.100 % » sans espace. Les températures sont en °F,
   les pressions en psi et le fréon en lb/h alors que la console est en métrique.
 - **Décision de Sam (29 décembre)** : métrique, l'unité du vrai poste entre parenthèses (« 207 bar (3000 psi) », « 121 °C (250 °F) ») ; en impérial,
-  celle du poste seule.
+  l'ordre s'inverse (« 3000 psi (207 bar) »).
 
 ## Crew : la réponse à un ordre cache l'en-tête, et des noms de tuiles sont coupés au téléphone (relevé le 29 décembre 2026, e2e `crew-shuttle`, `crew-heli`, kerr-mini)
 
@@ -644,7 +644,8 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   Une mission, un défi ou une leçon d'un vaisseau n'y est pas, et leurs contrôleurs ne lisent pas l'appareil piloté pour finir.
 - **Vérifié** : aucune des 17 missions ne demande un second vaisseau ; une mission qui le demanderait le déclare (`also`) et continue. Près de
   Gargantua, le changement passait par un autre chemin (`holeSwitch`) qui n'arrêtait rien, pas même un défi : corrigé aussi. Un rôle coopératif
-  quitté est rendu à la salle.
+  quitté est rendu à la salle. Le message dit laquelle, dans quel appareil elle se vole, et de la relancer depuis Missions ; la progression de la
+  campagne reste. `ACT-3` a ses deux témoins : une mission que le changement ne voit pas, et une qui demande l'autre appareil.
 
 ## À pied, deux distances pour le même appareil (relevé le 28 décembre 2026, e2e `crew-local`, kerr-mini, `5a28013a1`)
 

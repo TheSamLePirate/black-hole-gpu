@@ -497,9 +497,10 @@ export function armCards(p: Pen, sc: Scene, X: InstrumentShuttle): PageCard[] {
 }
 
 // ---- its systems
-/** A figure of the real panels, in the console's units: metric, the panel's own in brackets (Sam, 29 Dec 2026); imperial, the panel's. */
+/** A figure of the real panels, in the console's units first, the other in brackets: metric then the panel's own; imperial, the other way
+ *  round (Sam, 29 Dec 2026). */
 type Fig = readonly [string, string?];
-const own = (u: Scene["u"], metric: string, panel: string): Fig => (u.sys === "imperial" ? [panel] : [metric, `(${panel})`]);
+const own = (u: Scene["u"], metric: string, panel: string): Fig => (u.sys === "imperial" ? [panel, `(${metric})`] : [metric, `(${panel})`]);
 const degF = (u: Scene["u"], f: number) => own(u, `${fmt(((f - 32) * 5) / 9)} °C`, `${fmt(f)} °F`);
 const PSI = 68.94757;
 /** a hydraulic pressure, a cabin's */

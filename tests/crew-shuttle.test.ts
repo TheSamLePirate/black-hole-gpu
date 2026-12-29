@@ -124,7 +124,7 @@ test("in orbit under Hubble: its propulsion, its autopilot's buttons, its arm, i
       expect(words(s, "fr", v, w, hh).length).toBeGreaterThan(8);
       words(s, "en", v, w, hh);
     }
-  // (no figure against its name — « huile70 °F », 29 Dec 2026 —, the APUs at their largest; metric: the panel's units in brackets)
+  // (no figure against its name — « huile70 °F », 29 Dec 2026 —, the APUs at their largest; the console's units first, the other in brackets)
   const hot = structuredClone(s);
   for (const a of hot.sts!.sys!.apus) Object.assign(a, { rpm: 103, psi: 3000, oil: 250 });
   for (const u of ["metric", "imperial"] as const)
@@ -140,7 +140,7 @@ test("in orbit under Hubble: its propulsion, its autopilot's buttons, its arm, i
           expect([u, l, v, w, glued]).toEqual([u, l, v, w, []]);
           if (v === "eecom") {
             expect(said).toContain(u === "metric" ? "207 bar" : "3000 psi");
-            expect(said.includes("(3000 psi)")).toBe(u === "metric");
+            expect(said).toContain(u === "metric" ? "(3000 psi)" : "(207 bar)");
           }
         }
   // (the witness: two words at one place are seen)

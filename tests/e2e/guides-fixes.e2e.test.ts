@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
+import { HELD } from "./lib/held";
 
 // contract — What the flying guides found wrong (docs/PROBLEMES-A-REGLER.md, 29 Dec 2026), seen in the game once put right:
 //   1 the drone: its own wheel by Tab held (nothing of a spacecraft's), then on a touch screen its ARM, mode and SET DOWN AGAIN keys, a photo
@@ -131,12 +132,7 @@ describe.skipIf(!E2E)("the guides' defects, put right", () => {
       await shot(`5-ecam-${page}`);
     }
     // (in the air: on the ground its autopilot does not engage; its autothrust with it)
-    await app.js(`(__bh.settings.a320Start = "ready", __bh.game.flyAt(48.97, 2.44, 3000, 250, 160), 1)`);
-    await app.waitFor("!__bh.camera.rolling && !__bh.camera.ourLanded && __bh.camera.airInfo().speed > 100", 10_000);
-    await Bun.sleep(1500);
-    console.log(`  AP: ${await app.js<string>(`__bh.camera.jetToggle("ap")`)}`);
-    if (!(await app.js<boolean>(`!!__bh.camera.a320Fmgc.athr`)))
-      console.log(`  A/THR: ${await app.js<string>(`__bh.camera.jetToggle("athr")`)}`);
+    await app.js(`(() => { __bh.game.flyAt(48.97, 2.44, 3000, 250, 160); ${HELD} return 1; })()`);
     console.log(`  ${await app.js<string>(`JSON.stringify([__bh.camera.a320Fmgc.ap1, __bh.camera.a320Fmgc.athr])`)}`);
     await app.waitFor(
       `["ap", "athr"].every((k) => document.querySelector("[data-testid=tb-chip-" + k + "]")?.classList.contains("on"))`,
