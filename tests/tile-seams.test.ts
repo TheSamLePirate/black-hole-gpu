@@ -109,3 +109,43 @@ test("a window's surveys come in any order: no wall between two tiles at any mom
   expect(t.seamStats.joined).toBeGreaterThan(0);
   for (const [, x, y] of w) expect(drawn(x, y)).toBe(survey.get(`${x}/${y}`)!);
 });
+
+test("the surveys that come together are held for one another and drawn once each: none joined, none drawn again; alone, held 0.4 s at most", () => {
+  // (published an image's turn at a time, as in the game — not at each put)
+  const t = new EarthTiles(withGpuStubs(device()), true);
+  t.update(geodeticToCart(1, WGS84_F, (45.905 * Math.PI) / 180, (6.942 * Math.PI) / 180, 2000 / WGS84_A), 1e-3);
+  const z = 14;
+  const T = t as unknown as {
+    levels: { pubKey: (string | null)[]; pubData: (Float32Array | null)[] }[];
+    refining: Map<string, { L: unknown; surface: boolean; step: string }>;
+    gen: number;
+    holdForGroup(L: unknown, x: number, y: number, key: string, h: Float32Array, col: null, gen: number): boolean;
+    putGroups(now: number): void;
+  };
+  const L = T.levels[z - Z0]!;
+  const w = t.wanted().filter((q) => q[0] === z);
+  for (const [, x, y] of w)
+    t.put(
+      z,
+      x,
+      y,
+      tile(false, () => 1900),
+    );
+  t.publish(Number.POSITIVE_INFINITY);
+  const drawn = (x: number, y: number) => L.pubData[L.pubKey.indexOf(`${z}/${x}/${y}`)];
+  const survey = tile(true, () => 1860);
+  for (const [, x, y] of w) expect(T.holdForGroup(L, x, y, `${z}/${x}/${y}`, survey, null, T.gen)).toBe(true);
+  // (another of its level still coming: held; its time over, put)
+  T.refining.set("other", { L, surface: false, step: "heights" });
+  T.putGroups(performance.now());
+  t.publish(Number.POSITIVE_INFINITY);
+  expect(isFine(drawn(w[0]![1], w[0]![2])![0]!)).toBe(false);
+  expect(t.anyPending).toBe(true);
+  T.putGroups(performance.now() + EarthTiles.HOLD_MS);
+  T.refining.clear();
+  t.publish(Number.POSITIVE_INFINITY);
+  for (const [, x, y] of w) expect(drawn(x, y)).toBe(survey);
+  expect(t.seamStats).toEqual({ joined: 0, again: 0 });
+  // (two sources that agree: never held)
+  expect(T.holdForGroup(L, w[0]![1], w[0]![2], `${z}/${w[0]![1]}/${w[0]![2]}`, survey, null, T.gen)).toBe(false);
+});

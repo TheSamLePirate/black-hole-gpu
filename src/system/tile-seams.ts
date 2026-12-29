@@ -69,6 +69,13 @@ interface Joins {
   corners: [number, number, number][];
   sides: number;
 }
+/** two tiles' heights alike along their four sides: nothing to change for their neighbours */
+export function sameEdges(a: Float32Array, b: Float32Array): boolean {
+  for (let k = 0; k < N; k++)
+    if (a[k] !== b[k] || a[k * N] !== b[k * N] || a[k * N + N - 1] !== b[k * N + N - 1] || a[(N - 1) * N + k] !== b[(N - 1) * N + k])
+      return false;
+  return true;
+}
 /** what a survey's tile is to be joined to: the steps along its sides and at its corners — its edges alone read */
 function joinsOf(h: Float32Array, around: Around, texelM: number): Joins {
   const limit = seamStep(texelM);
