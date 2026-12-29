@@ -706,7 +706,7 @@ export function theirFlybyPose(rM: number, peM: number, spin: number): Pose {
     vel,
     fwd: unit(vel),
     up: [0, 0, 1],
-    note: `Gargantua: falling past it from ${rM} M, ${peM} M at the closest`,
+    note: tf("Gargantua: falling past it from {0} M, {1} M at the closest", rM, peM),
   };
 }
 
