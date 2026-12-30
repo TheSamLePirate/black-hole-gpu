@@ -3,6 +3,28 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Le Golden Gate filmé au couchant (31 décembre 2026, branche `film/golden-gate`, kerr-mini)
+
+Vus en repérant les cadrages demandés par Sam ([agrandissements](progress/golden-gate/defauts-2026-12-31.jpg)). Le film les évite ; aucun n'est corrigé.
+
+### Des façades de bâtiment sur la tour nord, des dalles sous le tablier
+
+- **Vu** depuis le Pacifique et les collines de Marin, à 1 km : des pans bruns à fenêtres, sur toute la hauteur d'une jambe de la tour nord ; deux dalles claires de 50 à 100 m qui flottent sous le tablier, au sud.
+- **Piste** : les doublons des données sont écartés pour les ponts et les routes (`clipNotables`, `doublesNotable`, dans `scenery-worker.ts`) ; aucun fichier des bâtiments ne lit le catalogue des ponts. Pas vérifié ; les cellules
+  de bâtiments chargeaient encore quand l'image a été prise.
+
+### Au ras de l'eau, le rivage de Marin est en dents de scie
+
+- **Vu** depuis la baie, à 20–40 m de haut, le Soleil derrière : la ligne d'eau au pied des collines découpe des triangles clairs. Une route y reste claire sur le versant noir. Cause pas cherchée.
+
+### La tour Sutro est un bloc plein
+
+- **Vu** depuis Marin : la tour de télévision, ajourée, est dessinée comme un immeuble de 300 m, seul au-dessus de la ville.
+
+### Au contre-jour, le chemin du Soleil a une tache rectangulaire à l'horizon
+
+- **Vu** depuis la baie, la mer proche en qualité haute : au-delà de la nappe proche, le reflet reprend d'un coup, large et uni, au ras de l'horizon. De la même famille que « le chemin de lumière d'un astre bas s'élargit d'un coup ».
+
 ## Écrans du cockpit (30 décembre 2026, `kerr-cloud`, branche `perf/ecrans-cockpit`)
 
 ### ~~Sous Linux, la copie des écrans du cockpit vers le GPU arrête la page~~ réglé sur `perf/ecrans-cockpit` (30 déc.)
