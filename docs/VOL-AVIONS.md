@@ -1295,7 +1295,7 @@ plus de 30 cm. Un terrain bas dont rien n'est connu reste du sol, une piste auss
 - Les limites de l'A320 entourent l'amerrissage du vol US Airways 1549 (3,8 m/s de descente, 64 m/s ; rapport NTSB AAR-10/03). **Les durées à flot, et tout ce qui touche au F-35 et à la navette, sont des estimations.**
 - **La recette, A320** : train rentré, volets à mi-course, 68 m/s, 5 m/s de descente ; 3 m/s sous 45 m ; sous 9 m, manettes fermées et nez à 7° au-dessus de l'horizon. Il touche à 70 m/s et 1 m/s de descente. Les
   volets sortis en entier baissent le nez : sans arrondi, il pique dans l'eau et se brise.
-- **La recette, F-35** : train rentré, volets sortis, 68 m/s (nez à 14° de lui-même), 5 m/s puis 3 m/s de descente ; sous 15 m, 1,2 m/s jusqu'à l'eau, sans fermer les gaz.
+- **La recette, F-35** : d'abord couper l'Auto-GCAS (Réglages › Jeu › F-35 › Auto-GCAS · Auto-ACAS) : train rentré, il prend l'eau pour le sol et tire avant elle. Puis train rentré, volets sortis, 68 m/s (nez à 14° de lui-même), 5 m/s puis 3 m/s de descente ; sous 15 m, 1,2 m/s jusqu'à l'eau, sans fermer les gaz.
 - « Dégâts » coupés, rien ne se brise ni ne coule.
 - **Sauvegarde** : une partie sauvée à flot revient avec l'eau déjà embarquée. Une partie d'avant le 30 décembre, posée sur la mer, revient à flot et entière : elle ne prend pas l'eau et ses moteurs tournent.
 - **En salle** : les autres reçoivent la place et l'inclinaison réelles, donc voient l'appareil suivre la vague puis couler ; pas l'écume autour de sa coque.

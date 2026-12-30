@@ -116,6 +116,19 @@ test.skipIf(!E2E)(
         await settle();
         await app.shot(`${OUT}/${name}-near.png`);
         await ab(`${name} near`);
+        // (what a player pays: his own helicopter among them, seen from behind — the craft's pass is there with or without the boats)
+        if (process.env.MOOR_AB === "1") {
+          await app.js(`(__bh.settings.vessel = "h145", 1)`);
+          await app.waitFor(`__bh.fleet.active === "h145"`, 60_000);
+          const why = await app.js(
+            `__bh.heli.air({ lat: ${b.lat - 60 / 111_132}, lon: ${b.lon}, h: ${N + 22}, hdg: 0, speed: 0 }) ?? null`,
+          );
+          if (why) throw new Error(`h145: ${why}`);
+          await app.js(`(__bh.settings.shipMount = "chase", __bh.refresh(), __bh.camera.viewReset?.(), 1)`);
+          await settle();
+          await app.shot(`${OUT}/${name}-heli.png`);
+          await ab(`${name} helicopter`);
+        }
         if (name === wanted[0] && !AB) {
           await look(lat, lon, up + N, to, pitch);
           await app.js(`(__bh.game.setDate("2026-01-10T13:30:00Z"), 1)`);
