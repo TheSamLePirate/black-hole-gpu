@@ -3,6 +3,12 @@
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
 
+/** rsync's options for a tree sent into the base (its files' names on stdin). `again`: the same worktree as the last one — sizes and dates tell.
+ *  Another one's: the same files at other dates; `--checksum`, a file written again only if its text differs. By its date, it was: a new one in
+ *  the base, and the runs before it kept the old whole, no longer shared. (30 Dec 2026, on the mini, 14 030 files, 1.8 GB: another worktree's
+ *  send, 15 s and all of it written again by dates, 17 s and 16 files by their text; the same one's, 5.5 s and 18: by dates, then.) */
+export const sendTree = (again: boolean): string[] => ["-a", ...(again ? [] : ["--checksum"]), "--from0", "--files-from=-", "--stats"];
+
 /** `size\tpath`, NUL-separated: the regular files (a link has no size to compare: its path alone). */
 export function manifestOf(files: readonly string[], root = "."): string {
   return files

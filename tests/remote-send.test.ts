@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { manifestOf, misfits, readManifest } from "../scripts/lib/manifest";
+import { manifestOf, misfits, readManifest, sendTree } from "../scripts/lib/manifest";
 
 // The tree sent to kerr-mini (scripts/remote.ts): one session at a time, and the run's copy is that session's tree (28 Dec 2026: two
 // sessions sent at once, a run was played on another branch's code, another showed a blank page).
@@ -33,6 +33,39 @@ test("eight processes at once: never two inside, a killed holder leaves nothing 
   for (let i = 0; i < 16; i += 2) expect(lines[i + 1]).toBe(lines[i]!.replace("+", "-"));
   rmSync(d, { recursive: true, force: true });
 }, 60_000);
+
+// (the runs share the base's files on the mini's disk, as long as the base keeps them: written again for a date, each worktree's send left the
+// runs before it with a whole copy of their own — 46 of them, some 80 GB, on 30 Dec 2026)
+test.skipIf(!Bun.which("rsync"))(
+  "two worktrees sent one after the other: a file the same in both is not written again, whatever its date",
+  () => {
+    const d = dir();
+    const [a, b, base] = ["a", "b", "base"].map((x) => join(d, x)) as [string, string, string];
+    for (const x of [a, b, base]) mkdirSync(x);
+    const put = (root: string, f: string, text: string, day: number) => {
+      writeFileSync(join(root, f), text);
+      utimesSync(join(root, f), day * 86_400, day * 86_400);
+    };
+    put(a, "same", "x".repeat(100_000), 20_000);
+    put(b, "same", "x".repeat(100_000), 20_100);
+    // (another text of the same length and date: sent all the same — by size and date alone it was not)
+    put(a, "other", "one", 20_000);
+    put(b, "other", "two", 20_000);
+    const send = (args: readonly string[]) =>
+      ([a, b] as const).map((from) => {
+        const r = Bun.spawnSync(["rsync", ...args, ".", `${base}/`], { cwd: from, stdin: new TextEncoder().encode("same\0other") });
+        expect(r.exitCode).toBe(0);
+        return statSync(join(base, "same")).ino;
+      });
+    const [first, second] = send(sendTree(false));
+    expect(second).toBe(first!);
+    expect(readFileSync(join(base, "other"), "utf8")).toBe("two");
+    // (the witness: taken for the same worktree's, by dates, the file is another one)
+    const [one, two] = send(sendTree(true));
+    expect(two).not.toBe(one!);
+    rmSync(d, { recursive: true, force: true });
+  },
+);
 
 test("a run's copy held against the tree sent: a file missing, another version of one, seen; the same tree, none", () => {
   const here = dir(),
