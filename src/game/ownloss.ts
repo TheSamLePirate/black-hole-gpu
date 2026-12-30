@@ -96,6 +96,15 @@ export class OwnLoss<C extends { why: string }> {
     this.host.erase();
   }
 
+  /** Our craft placed somewhere, whoever asked: a new flight, the loss is over and its screen with it. False: nothing was lost, or it waits under another
+   *  player's view, or the placing is ours, that gives the wreck back. */
+  placed(): boolean {
+    if (!this.card || this.away || this.giving) return false;
+    this.drop();
+    return true;
+  }
+  private giving = false;
+
   /** Somebody followed from now — called before the craft flown becomes his kind (ui/netsession.ts setFollow). `held`: ours goes on by itself and
    *  comes back whole (game/heldcraft.ts): its screen alone is put away. */
   begin(held = false) {
@@ -150,9 +159,11 @@ export class OwnLoss<C extends { why: string }> {
     }
     if (!this.card) return;
     // (an error on the way, told by the frame's guard: the screen is there all the same — its choices are the way on)
+    this.giving = true;
     try {
       if (K) this.giveBack(K);
     } finally {
+      this.giving = false;
       this.host.hold();
       this.host.draw(this.card);
     }

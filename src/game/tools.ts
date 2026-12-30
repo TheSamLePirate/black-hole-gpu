@@ -275,6 +275,8 @@ export class GameTools {
 
   /** how many times the craft was placed (a placing awaited — the room's runway after a loss — let go by a later one) */
   placings = 0;
+  /** told before each of them (main.ts: a craft lost, its screen up, the time stopped — over with) */
+  onPlacing: (() => void) | null = null;
 
   /** Puts the Ranger at a pose (see place.ts) and restarts its flight there. */
   placeAt(p: Pose) {
@@ -283,6 +285,7 @@ export class GameTools {
     const s = this.ctx.settings,
       c = this.ctx.camera;
     this.placings++;
+    this.onPlacing?.();
     this.shipOn();
     // (another craft chosen, its switch due at the next frame: made now, it is the one placed. Left to that frame, it took the F-35 to
     // the nearest runway over the place — a challenge begun from the helicopter: lost at once, 92 km from its start, 28 Dec 2026.
