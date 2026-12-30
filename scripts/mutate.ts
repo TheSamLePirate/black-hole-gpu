@@ -1485,11 +1485,25 @@ const ROOMHELD_DOMAIN: Domain = {
   verify: [
     // (whole since 30 Dec 2026: a choice by name left out the explorer of every order, the relief, the ejection, the helicopter — 28 of its 126
     // mutants seen on its first night; one name, « a ridge ahead », was no test's)
+    // (its rules asked one by one first: a second, where the flights take four minutes)
+    ["bun", "test", "--bail", "tests/held-rules.test.ts"],
     ["bun", "test", "--bail", "tests/heldcraft.test.ts"],
     ["bun", "test", "--bail", "tests/verify/room-held-explore.test.ts"],
     ["bun", "test", "--bail", "tests/verify/room-held-told-explore.test.ts"],
   ],
   covered: true,
+  equivalent: {
+    "HeldCraft.end:c.followsOther = false;":
+      "written before the exchange, which then gives the page our craft's own word — false: netsession.ts begins a hold only while nobody is " +
+      "followed (`!c.followsOther && this.held.begin()`), and nothing sets it on the controller that holds ours",
+    "HeldCraft.begin:this.other = {};":
+      "empty already: a new HeldCraft's, or the last return's (`end`); and every one of the fleet's keys is written over it just after",
+    "HeldGuard.tank:kg === undefined":
+      "a craft whose fuel is not counted: without the guard, the first look notes « undefined », and every later rate is NaN, never under ten " +
+      "minutes — nothing said either way (tests/held-rules.test.ts asks it)",
+    "HeldCraft.end:this.other = {};": "read only while a craft is held, and begun anew by the next `begin`: this lets the memory go",
+    "HeldCraft.end:this.left = {};": "read only by `step` while a craft is held; the next `begin` writes it whole: this lets the memory go",
+  },
   mutants: (read) => [
     ...["begin", "step", "end"].flatMap((f) => stepMutants(read, "src/game/heldcraft.ts", `HeldCraft.${f}`, { flips: false })),
     ...["fighting", "cannotHold", "holdNow", "reliefAhead", "HeldGuard.relief", "HeldGuard.tank"].flatMap((f) =>
