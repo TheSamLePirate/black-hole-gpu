@@ -97,7 +97,7 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
       const R = __bh.renderer, f = () => new Promise((q) => requestAnimationFrame(q)), D = Math.PI / 180, t0 = performance.now();
       const here = () => { const c = R.nearSea?.coast, w = c?.window; if (!w) return false; const u = ((${lon} * D - c.anchor.lon) * c.anchor.east) / 4 - w.i, v = (-(${lat} * D - c.anchor.lat) * c.anchor.north) / 4 - w.j; return Math.min(u, v, 512 - u, 512 - v) > 180; };
       for (let i = 0; i < 6; i++) { __bh.touch(); await f(); }
-      while (performance.now() - t0 < 30000 && !(here() && R.nearSea?.coast?.ready && R.nearSea.stamp === R.earthTiles.stamp && R.nearSea.coast.idle)) { __bh.touch(); await f(); }
+      while (performance.now() - t0 < 75000 && !(here() && R.nearSea?.coast?.ready && R.nearSea.stamp === R.earthTiles.stamp && R.nearSea.coast.idle)) { __bh.touch(); await f(); }
       const c = R.nearSea?.coast; if (!c?.ready || !here()) return "no coast read: " + R.nearSea?.state;
       const A = c.anchor, x0 = (${lon} * D - A.lon) * A.east, z0 = -(${lat} * D - A.lat) * A.north; let best = null, least = 1e9;
       for (let dz = -900; dz <= 900; dz += 6) for (let dx = -900; dx <= 900; dx += 6) { const d = Math.hypot(dx, dz); if (d >= least) continue;
@@ -119,6 +119,8 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
       __bh.camera.traffic = { planes: new Map(), ships: new Map(), status: "live", credit: {}, attribution: [], focus: null, asks: { air: 0, sea: 0, trace: 0 } };
       return 1; })()`);
     const edge = await shoreOf(t);
+    // (its coast tells the shore to every shot, those without its water too)
+    if (t.far) await app.js('((__bh.settings.nearSea = "off"), 1)');
     const { az, el } = sunAt(edge.lat, edge.lon, ms);
     const a = edge.sea * D2R;
     const at = ([out, along, h]: At) => {
@@ -193,7 +195,7 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
   };
   /** the near sea drawn, its bed and its tiles in */
   const water = async (t: Take) => {
-    if (t.high) return "not asked";
+    if (t.high || t.far) return "not asked";
     const ok =
       "(() => { const n = __bh.renderer.nearSea; __bh.touch(); return !!n && n.state === 'drawn' && n.share >= 1 && n.settled; })()";
     const t0 = Date.now();

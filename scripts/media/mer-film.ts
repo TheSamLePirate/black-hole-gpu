@@ -57,6 +57,8 @@ export interface Take {
   before?: number;
   /** nothing of the near sea in it: not waited for */
   high?: boolean;
+  /** the game's own sea, the near one left out */
+  far?: boolean;
   shot: (s: Shore) => Shot;
 }
 
@@ -166,8 +168,9 @@ export const TAKES: Take[] = [
     ],
     shot: (s) =>
       path(s, 8, "voiliers", [
-        { u: 0, at: [104, -62, 4], look: [175, 6, 7], fov: 42 },
-        { u: 0.5, at: [140, 48, 16], look: [178, 14, 5], fov: 44 },
+        // (from ahead of it: its stern, seen near, is a white box)
+        { u: 0, at: [137, 34, 9], look: [178, 12, 8], fov: 42 },
+        { u: 0.5, at: [160, 76, 20], look: [178, 20, 4], fov: 44 },
         { u: 1, at: [205, 86, 34], look: [176, 24, 0], fov: 46 },
       ]),
   },
@@ -188,8 +191,8 @@ export const TAKES: Take[] = [
     ...{ hold: 12, place: PORQUEROLLES, day: JUILLET, sun: 48, sky: "beau", swell: [0.5, 6], before: 5 },
     heli: { kind: "ec130", at: [112, -150, 25], turn: 97, speed: 24 },
     boats: [
-      { type: 36, len: 14, beam: 4.4, at: [104, 40, 0], turn: 88, speed: 0.8 },
-      { type: 36, len: 12, beam: 3.9, at: [70, 130, 0], turn: 100, speed: 2 },
+      { type: 36, len: 14, beam: 4.4, at: [104, 52, 0], turn: 268, speed: 0.8 },
+      { type: 36, len: 12, beam: 3.9, at: [70, 158, 0], turn: 280, speed: 2 },
     ],
     shot: (s) =>
       path(s, 7, "dessous", [
@@ -281,7 +284,7 @@ export const TAKES: Take[] = [
   {
     name: "nuit",
     label: "the blue hour, Nice and its lights in the water",
-    ...{ hold: 9, place: NICE, day: JUILLET, ev: 0.6, sun: -8, sky: "aube", swell: [0.35, 6], before: 4 },
+    ...{ hold: 9, place: NICE, day: JUILLET, ev: 0.6, sun: -8, sky: "aube", swell: [0.35, 6], before: 4, far: true },
     heli: { kind: "h145", at: [150, 110, 34], turn: 92, speed: 20 },
     shot: (s) =>
       path(s, 9, "nuit", [
