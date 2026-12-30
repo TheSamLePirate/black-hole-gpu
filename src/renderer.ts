@@ -11867,7 +11867,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const eye = s.ship && this.shipPose ? shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch).t : ([0, 0, 0] as Vec3);
     // (the flown craft's image under 500 m — higher, the waves have scattered it)
     const flown = h < 500 && groundRelief("earth", Xb) - sea < 0.5;
-    return { n, d: dot3(n, eye) - h, hs: this.seaHs, t: (this.frameMs() / 1000) % 3600, flown };
+    // (the near sea knows its own swell: an eye in a trough is not under the water)
+    const under = this.nearSea?.under ?? null;
+    return { n, d: dot3(n, eye) - h, hs: this.seaHs, t: (this.frameMs() / 1000) % 3600, flown, under: under === null ? h <= 0 : under > 0 };
   }
 
   /** (decision 42) the near world's star's direction in the camera's axes (right, up, forward) — the craft's shadow map's light,
