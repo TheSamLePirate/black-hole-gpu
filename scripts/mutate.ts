@@ -15,6 +15,7 @@
 //   bun scripts/mutate.ts --domain drone --shard 2/5    one mutant in 5, from the 2nd: its verdicts in remote-results/mutation/,
 //                                              no score (the nightly's jobs: a domain too long for one — `shards`)
 //   bun scripts/mutate.ts --merge <dir>        those domains' parts put together: every mutant judged once, or no score
+//   bun scripts/mutate.ts --night <dir>        a night's scores, every domain: those under their floor, those without a score (exit 1)
 //   bun scripts/mutate.ts --domain heli --survivors     after tests were ADDED: the last score's survivors alone judged again, the
 //                                              score made of both (refused when src/ moved since, or a test lost a line)
 //
@@ -568,7 +569,8 @@ const ACTIVITIES_DOMAIN: Domain = {
       "test",
       "tests/verify/activities-explore.test.ts",
       "-t",
-      "begun in every order|the starts reach|compositions by design|left for the airliner",
+      // (« the other way », « the tanker », « stopped »: a craft left, what it says — 30 Dec 2026, written before then and left out here)
+      "begun in every order|the starts reach|compositions by design|left for the airliner|the other way|the tanker|stopped, said",
     ],
   ],
   mutants: (read) => [
@@ -1479,10 +1481,13 @@ const ROOMHELD_DOMAIN: Domain = {
   text: "our craft held by its autopilot while another player is followed: game/heldcraft.ts (begin, step, end), game/heldpilot.ts (fighting, cannotHold, holdNow, reliefAhead, the guard)",
   threshold: 0.9,
   verify: [
-    ["bun", "test", "tests/heldcraft.test.ts"],
-    ["bun", "test", "tests/verify/room-held-explore.test.ts", "-t", "witnesses|a fight:|saved while|a ridge ahead"],
-    ["bun", "test", "tests/verify/room-held-told-explore.test.ts", "-t", "its type, its two wingmen|witnesses"],
+    // (whole since 30 Dec 2026: a choice by name left out the explorer of every order, the relief, the ejection, the helicopter — 28 of its 126
+    // mutants seen on its first night; one name, « a ridge ahead », was no test's)
+    ["bun", "test", "--bail", "tests/heldcraft.test.ts"],
+    ["bun", "test", "--bail", "tests/verify/room-held-explore.test.ts"],
+    ["bun", "test", "--bail", "tests/verify/room-held-told-explore.test.ts"],
   ],
+  covered: true,
   mutants: (read) => [
     ...["begin", "step", "end"].flatMap((f) => stepMutants(read, "src/game/heldcraft.ts", `HeldCraft.${f}`, { flips: false })),
     ...["fighting", "cannotHold", "holdNow", "reliefAhead", "HeldGuard.relief", "HeldGuard.tank"].flatMap((f) =>
@@ -1964,12 +1969,19 @@ const PUPITRE_DOMAIN: Domain = {
       "bun",
       "test",
       "--bail",
+      "tests/pupitre-link.test.ts",
       "tests/pupitre.test.ts",
       "tests/pupitre-board.test.ts",
       "tests/pupitre-sense.test.ts",
       "tests/verify/pupitre-explore.test.ts",
     ],
   ],
+  equivalent: {
+    "statement-removed:pupitre/host.ts:drop:l.letGo();":
+      "the link dropped is held by nobody after this call (the mind's and the demo's sets, the host's own field), what it held is disarmed by the " +
+      "next line, mind.letGo(): nothing reads its state again",
+    "comparison-flipped:pupitre/pupitre.ts:answer:s - W.at > ANSWER_S": "an answer waited for exactly 0.9 s: a tie of the wall's clock",
+  },
   mutants: (read) => [
     ...["hear", "fingers", "letGo", "disarm", "take", "listen", "show", "bye"].flatMap((f) => stepMutants(read, "src/pupitre/link.ts", f)),
     ...["gesture", "adjust", "repeat", "do", "answer", "tilt", "stick", "play"].flatMap((f) =>
@@ -2045,14 +2057,20 @@ export const NO_MUTATION: Record<string, string> = {
 export const domainsOf = (file: string): Domain[] =>
   DOMAINS.filter((d) => d.verify.some((c) => c.some((a) => a === `tests/verify/${file}`)));
 
-/** The copy of the tree the mutants are written into: the code and the tests copied, the dependencies and the assets linked. */
-function makeCopy(): string {
+/** What a copy has of its own: the code and the tests, in which the mutants are written — and what they write beside them. */
+const COPIED = ["src", "server", "tests", "scripts", "data", "package.json", "tsconfig.json", "bunfig.toml", "index.html"];
+/** Of the tree's root, neither copied nor linked: git's own, and what runs write. */
+const LEFT_OUT = [".git", ".tsbuildinfo", "remote-results", "dist", "_site", ".DS_Store"];
+
+/** The copy of the tree the mutants are written into: the code and the tests copied, all the rest linked — whatever a test reads is there.
+ *  (Named one by one until 30 Dec 2026: server/ missing on 9 Dec, then docs/, then devices/, the panel's domain without a score.) */
+export function makeCopy(root = ROOT): string {
   const dir = mkdtempSync(join(tmpdir(), "kerr-mutate-"));
-  // (server/: the rooms' explorers run the real server — 9 Dec 2026, the rooms domain's first run found it missing)
-  for (const p of ["src", "server", "tests", "scripts", "data", "package.json", "tsconfig.json", "bunfig.toml", "index.html"])
-    if (existsSync(join(ROOT, p))) cpSync(join(ROOT, p), join(dir, p), { recursive: true });
-  // (docs linked too: TARS's knowledge imports its pages — src/ai/knowledge.ts —, and the crew's domain builds his tools)
-  for (const p of ["node_modules", "assets", "docs", "rust"]) if (existsSync(join(ROOT, p))) symlinkSync(join(ROOT, p), join(dir, p));
+  for (const p of require("node:fs").readdirSync(root) as string[]) {
+    if (LEFT_OUT.includes(p)) continue;
+    if (COPIED.includes(p)) cpSync(join(root, p), join(dir, p), { recursive: true });
+    else symlinkSync(join(root, p), join(dir, p));
+  }
   return dir;
 }
 
@@ -2268,6 +2286,38 @@ export const readFloors = (root = ROOT): Record<string, Floor> =>
 /** What a domain's score must not fall under: its floor, or the goal while it has none. */
 export const leastOf = (d: { id: string; threshold: number }, floors: Record<string, Floor>) => floors[d.id]?.score ?? d.threshold;
 
+/** What a night says of every domain: those under what they must not fall under, those it gave no score — the whole bench in one place,
+ *  whatever job each was judged by. (30 Dec 2026: the `score` job named its two merged domains, eleven others failed each in its own.) */
+export function nightSaid(
+  domains: { id: string; threshold: number }[],
+  scores: { domain: string; score: number }[],
+  floors: Record<string, Floor>,
+): { table: string[]; failed: string | null } {
+  const pct = (x: number) => (x * 100).toFixed(1);
+  const rows = domains.map((d) => ({ d, s: scores.find((x) => x.domain === d.id)?.score, least: leastOf(d, floors) }));
+  const under = rows.filter((r) => r.s !== undefined && r.s < r.least).sort((a, b) => a.s! - a.least - (b.s! - b.least));
+  const none = rows.filter((r) => r.s === undefined);
+  const said = [
+    ...(under.length
+      ? [`${under.length} under their floor — ${under.map((r) => `${r.d.id} ${pct(r.s!)} (${pct(r.least)})`).join(", ")}`]
+      : []),
+    ...(none.length ? [`${none.length} without a score — ${none.map((r) => r.d.id).join(", ")}`] : []),
+  ];
+  const kind = (r: (typeof rows)[number]) => (r.s === undefined ? "NO SCORE" : r.s < r.least ? "UNDER" : "held");
+  return {
+    table: [
+      "| Domain | Score | Floor | |",
+      "|---|---|---|---|",
+      ...[...none, ...under, ...rows.filter((r) => !none.includes(r) && !under.includes(r))].map(
+        (r) => `| ${r.d.id} | ${r.s === undefined ? "—" : `${pct(r.s)} %`} | ${pct(r.least)} % | ${kind(r)} |`,
+      ),
+    ],
+    failed: said.length ? `${NIGHT_SAID}${said.join(" ; ")}` : null,
+  };
+}
+/** how its one line begins, which scripts/pre-push.ts looks for among the run's annotations */
+export const NIGHT_SAID = "mutation bench: ";
+
 /** The floors after a night: raised where it did better, given to a domain that reached the goal for the first time — never lowered. */
 export function raisedFloors(
   floors: Record<string, Floor>,
@@ -2386,6 +2436,25 @@ if (import.meta.main && process.argv.includes("--fetch")) {
   console.log(`mutate: ${night.length} of ${DOMAINS.length} domains' scores of ${run.createdAt} brought here, the floors in ${FLOORS}`);
   process.exit(0);
 }
+if (import.meta.main && process.argv.includes("--night")) {
+  // (the scores of the jobs' artifacts, and those just merged)
+  const scores: { domain: string; score: number }[] = [];
+  for (const dir of [arg("--night")!, join(ROOT, "docs/progress/verification")])
+    if (existsSync(dir))
+      for (const f of new Bun.Glob("**/mutation-*.json").scanSync(dir)) {
+        const s = await Bun.file(join(dir, f)).json();
+        if (!scores.some((x) => x.domain === s.domain)) scores.push(s);
+      }
+  const { table, failed } = nightSaid(DOMAINS, scores, readFloors());
+  console.log(table.join("\n"));
+  const page = process.env.GITHUB_STEP_SUMMARY;
+  if (page)
+    writeFileSync(page, `## ${failed ?? "Mutation bench: every domain judged, none under its floor"}\n\n${table.join("\n")}\n`, {
+      flag: "a",
+    });
+  if (failed) console.log(`${process.env.GITHUB_ACTIONS ? "::error title=Mutation bench::" : ""}${failed}`);
+  process.exit(failed ? 1 : 0);
+}
 if (import.meta.main && process.argv.includes("--ids")) {
   // (the nightly CI's matrix, as JSON — .github/workflows/mutation.yml)
   console.log(JSON.stringify(nightlyJobs()));
@@ -2474,7 +2543,7 @@ if (import.meta.main) {
     }
     // (several copies of the tree, one mutant at a time in each — the verification is single-threaded)
     const jobs = Math.max(1, Math.min(ms.length, Number(arg("--jobs") ?? Math.min(4, Math.floor(require("node:os").cpus().length / 2)))));
-    const dirs = Array.from({ length: jobs }, makeCopy);
+    const dirs = Array.from({ length: jobs }, () => makeCopy());
     // (the copies hold the snapshot's text of every mutated file, whatever the tree became since)
     for (const w of dirs) for (const [f, text] of snapshot) writeFileSync(join(w, f), text);
     const dir = dirs[0]!;

@@ -262,6 +262,41 @@ describe("V10 — the activities, explored on the real controller", () => {
       teardownWorld(r);
     }
   });
+  test("the tanker's own fight goes with the F-35, said ended; back in the craft it was called from, too", () => {
+    const r = WORLDS[0]!.setup();
+    const said: string[] = [];
+    try {
+      const { c } = r;
+      c.onPilotMessage = (x) => void said.push(x);
+      const ended = t("what was flown in the craft left has ended");
+      c.tankerStart();
+      expect(c.combat!.def.id).toBe("tanker");
+      expect(c.switchVessel("a320")).toBeNull();
+      expect(c.combat ?? null).toBeNull();
+      expect(said.at(-1)).toContain(ended);
+    } finally {
+      leaveActivities(r.c);
+      teardownWorld(r);
+    }
+  });
+  test("a spacecraft's mission left for another craft: stopped, said by its name and its craft", () => {
+    const r = WORLDS[0]!.setup();
+    const said: string[] = [];
+    try {
+      const { c } = r;
+      c.onPilotMessage = (x) => void said.push(x);
+      const M = SPACE_MISSIONS.find((m) => m.id === "rescue")!;
+      c.spaceMissionBegin(M);
+      expect(c.switchVessel("a320")).toBeNull();
+      expect(c.spaceMission ?? null).toBeNull();
+      const line = said.at(-1)!;
+      expect(line).toContain(t(M.title));
+      expect(line).toContain(VESSELS[M.start.vessel as keyof typeof VESSELS].name);
+    } finally {
+      leaveActivities(r.c);
+      teardownWorld(r);
+    }
+  });
   test("a challenge left for the airliner: over, and said; a craft of the fleet taken over keeps the mission; a start keeps its own", () => {
     const r = WORLDS[0]!.setup();
     const said: string[] = [];

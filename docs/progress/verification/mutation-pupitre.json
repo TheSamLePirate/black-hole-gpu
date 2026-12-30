@@ -1,0 +1,482 @@
+{
+ "domain": "pupitre",
+ "text": "the Circuit Playground panel (src/pupitre): link.ts (hear, fingers, letGo, disarm, take, listen, show, bye), pupitre.ts (gesture, adjust, repeat, do, answer), flash-guard.ts pass, host.ts (drop, tick, rest), modes.ts modeOf",
+ "date": "2026-12-30T15:43:47.886Z",
+ "commit": "722086583",
+ "dirty": false,
+ "host": "mini-de-olivier.home",
+ "mutants": 204,
+ "killed": 146,
+ "score": 0.7157,
+ "threshold": 0.9,
+ "verify": [
+  "bun test --bail tests/pupitre.test.ts tests/pupitre-board.test.ts tests/pupitre-sense.test.ts tests/verify/pupitre-explore.test.ts"
+ ],
+ "equivalent": [],
+ "survivors": [
+  {
+   "id": "guard-disabled:pupitre/link.ts:88:hear:m.name !== BOARD_NAME || m.protocol !== ",
+   "file": "src/pupitre/link.ts",
+   "line": 88,
+   "op": "guard-disabled",
+   "before": "m.name !== BOARD_NAME || m.protocol !== PROTOCOL",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:89:hear:this.board = { name: m.name, version: m.",
+   "file": "src/pupitre/link.ts",
+   "line": 89,
+   "op": "statement-removed",
+   "before": "this.board = { name: m.name, version: m.version, id: m.id };",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:90:hear:this.letGo();",
+   "file": "src/pupitre/link.ts",
+   "line": 90,
+   "op": "statement-removed",
+   "before": "this.letGo();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:91:hear:this.phase = \"foreign\";",
+   "file": "src/pupitre/link.ts",
+   "line": 91,
+   "op": "statement-removed",
+   "before": "this.phase = \"foreign\";",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:98:hear:this.last = this.lastConfig = \"\";",
+   "file": "src/pupitre/link.ts",
+   "line": 98,
+   "op": "statement-removed",
+   "before": "this.last = this.lastConfig = \"\";",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:99:hear:this.heardAt = now;",
+   "file": "src/pupitre/link.ts",
+   "line": 99,
+   "op": "statement-removed",
+   "before": "this.heardAt = now;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:pupitre/link.ts:102:hear:!this.greeted",
+   "file": "src/pupitre/link.ts",
+   "line": 102,
+   "op": "guard-disabled",
+   "before": "!this.greeted",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:104:hear:this.stats.lines++;",
+   "file": "src/pupitre/link.ts",
+   "line": 104,
+   "op": "statement-removed",
+   "before": "this.stats.lines++;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:pupitre/link.ts:105:hear:m.type === \"raw\"",
+   "file": "src/pupitre/link.ts",
+   "line": 105,
+   "op": "guard-disabled",
+   "before": "m.type === \"raw\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:106:hear:this.raw = m.pads;",
+   "file": "src/pupitre/link.ts",
+   "line": 106,
+   "op": "statement-removed",
+   "before": "this.raw = m.pads;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:115:hear:this.last = this.lastConfig = \"\";",
+   "file": "src/pupitre/link.ts",
+   "line": 115,
+   "op": "statement-removed",
+   "before": "this.last = this.lastConfig = \"\";",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:133:fingers:this.since.delete(c);",
+   "file": "src/pupitre/link.ts",
+   "line": 133,
+   "op": "statement-removed",
+   "before": "this.since.delete(c);",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:pupitre/link.ts:138:fingers:this.gestures.length > 32",
+   "file": "src/pupitre/link.ts",
+   "line": 138,
+   "op": "guard-disabled",
+   "before": "this.gestures.length > 32",
+   "after": "false"
+  },
+  {
+   "id": "comparison-flipped:pupitre/link.ts:138:fingers:this.gestures.length > 32",
+   "file": "src/pupitre/link.ts",
+   "line": 138,
+   "op": "comparison-flipped",
+   "before": ">",
+   "after": ">="
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:138:fingers:this.gestures.length = 32;",
+   "file": "src/pupitre/link.ts",
+   "line": 138,
+   "op": "statement-removed",
+   "before": "this.gestures.length = 32;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:143:letGo:this.stale |= this.down;",
+   "file": "src/pupitre/link.ts",
+   "line": 143,
+   "op": "statement-removed",
+   "before": "this.stale |= this.down;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:145:letGo:this.since.clear();",
+   "file": "src/pupitre/link.ts",
+   "line": 145,
+   "op": "statement-removed",
+   "before": "this.since.clear();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:146:letGo:this.told.clear();",
+   "file": "src/pupitre/link.ts",
+   "line": 146,
+   "op": "statement-removed",
+   "before": "this.told.clear();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:147:letGo:this.gestures.length = 0;",
+   "file": "src/pupitre/link.ts",
+   "line": 147,
+   "op": "statement-removed",
+   "before": "this.gestures.length = 0;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:148:letGo:this.state = null;",
+   "file": "src/pupitre/link.ts",
+   "line": 148,
+   "op": "statement-removed",
+   "before": "this.state = null;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:158:disarm:this.gestures.length = 0;",
+   "file": "src/pupitre/link.ts",
+   "line": 158,
+   "op": "statement-removed",
+   "before": "this.gestures.length = 0;",
+   "after": ";"
+  },
+  {
+   "id": "comparison-flipped:pupitre/link.ts:169:take:now - t >= LONG_MS",
+   "file": "src/pupitre/link.ts",
+   "line": 169,
+   "op": "comparison-flipped",
+   "before": ">=",
+   "after": ">"
+  },
+  {
+   "id": "comparison-flipped:pupitre/link.ts:177:listen:now - this.heardAt > SILENCE_MS",
+   "file": "src/pupitre/link.ts",
+   "line": 177,
+   "op": "comparison-flipped",
+   "before": ">",
+   "after": ">="
+  },
+  {
+   "id": "comparison-flipped:pupitre/link.ts:178:listen:now - this.openedAt > FOREIGN_MS",
+   "file": "src/pupitre/link.ts",
+   "line": 178,
+   "op": "comparison-flipped",
+   "before": ">",
+   "after": ">="
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:183:show:this.listen(now);",
+   "file": "src/pupitre/link.ts",
+   "line": 183,
+   "op": "statement-removed",
+   "before": "this.listen(now);",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:pupitre/link.ts:185:show:this.phase !== \"live\"",
+   "file": "src/pupitre/link.ts",
+   "line": 185,
+   "op": "guard-disabled",
+   "before": "this.phase !== \"live\"",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:pupitre/link.ts:186:show:now - this.sentAt < FRAME_MS",
+   "file": "src/pupitre/link.ts",
+   "line": 186,
+   "op": "guard-disabled",
+   "before": "now - this.sentAt < FRAME_MS",
+   "after": "false"
+  },
+  {
+   "id": "comparison-flipped:pupitre/link.ts:186:show:now - this.sentAt < FRAME_MS",
+   "file": "src/pupitre/link.ts",
+   "line": 186,
+   "op": "comparison-flipped",
+   "before": "<",
+   "after": "<="
+  },
+  {
+   "id": "comparison-flipped:pupitre/link.ts:189:show:now - this.sentAt < BEAT_MS",
+   "file": "src/pupitre/link.ts",
+   "line": 189,
+   "op": "comparison-flipped",
+   "before": "<",
+   "after": "<="
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:193:show:this.stats.dropped++;",
+   "file": "src/pupitre/link.ts",
+   "line": 193,
+   "op": "statement-removed",
+   "before": "this.stats.dropped++;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:198:show:this.stats.frames++;",
+   "file": "src/pupitre/link.ts",
+   "line": 198,
+   "op": "statement-removed",
+   "before": "this.stats.frames++;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:208:bye:this.letGo();",
+   "file": "src/pupitre/link.ts",
+   "line": 208,
+   "op": "statement-removed",
+   "before": "this.letGo();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:209:bye:this.greeted = this.toGreet = false;",
+   "file": "src/pupitre/link.ts",
+   "line": 209,
+   "op": "statement-removed",
+   "before": "this.greeted = this.toGreet = false;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:210:bye:this.phase = \"greeting\";",
+   "file": "src/pupitre/link.ts",
+   "line": 210,
+   "op": "statement-removed",
+   "before": "this.phase = \"greeting\";",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:211:bye:this.last = this.lastConfig = \"\";",
+   "file": "src/pupitre/link.ts",
+   "line": 211,
+   "op": "statement-removed",
+   "before": "this.last = this.lastConfig = \"\";",
+   "after": ";"
+  },
+  {
+   "id": "comparison-flipped:pupitre/pupitre.ts:159:gesture:n > 1",
+   "file": "src/pupitre/pupitre.ts",
+   "line": 159,
+   "op": "comparison-flipped",
+   "before": ">",
+   "after": ">="
+  },
+  {
+   "id": "guard-disabled:pupitre/pupitre.ts:161:gesture:g.how === \"down\"",
+   "file": "src/pupitre/pupitre.ts",
+   "line": 161,
+   "op": "guard-disabled",
+   "before": "g.how === \"down\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:pupitre/pupitre.ts:162:gesture:this.pageAt = s;",
+   "file": "src/pupitre/pupitre.ts",
+   "line": 162,
+   "op": "statement-removed",
+   "before": "this.pageAt = s;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/pupitre.ts:169:gesture:this.letGo();",
+   "file": "src/pupitre/pupitre.ts",
+   "line": 169,
+   "op": "statement-removed",
+   "before": "this.letGo();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/pupitre.ts:210:do:this.refused(name, \"refused\", s);",
+   "file": "src/pupitre/pupitre.ts",
+   "line": 210,
+   "op": "statement-removed",
+   "before": "this.refused(name, \"refused\", s);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/pupitre.ts:211:do:this.waiting = null;",
+   "file": "src/pupitre/pupitre.ts",
+   "line": 211,
+   "op": "statement-removed",
+   "before": "this.waiting = null;",
+   "after": ";"
+  },
+  {
+   "id": "comparison-flipped:pupitre/pupitre.ts:234:answer:s - W.at > ANSWER_S",
+   "file": "src/pupitre/pupitre.ts",
+   "line": 234,
+   "op": "comparison-flipped",
+   "before": ">",
+   "after": ">="
+  },
+  {
+   "id": "comparison-flipped:pupitre/pupitre.ts:135:stick:now - F.at <= STALE_MS",
+   "file": "src/pupitre/pupitre.ts",
+   "line": 135,
+   "op": "comparison-flipped",
+   "before": "<=",
+   "after": "<"
+  },
+  {
+   "id": "comparison-flipped:pupitre/pupitre.ts:139:play:now - this.soundAt < GAP_MS",
+   "file": "src/pupitre/pupitre.ts",
+   "line": 139,
+   "op": "comparison-flipped",
+   "before": "<",
+   "after": "<="
+  },
+  {
+   "id": "statement-removed:pupitre/pupitre.ts:140:play:this.soundAt = now;",
+   "file": "src/pupitre/pupitre.ts",
+   "line": 140,
+   "op": "statement-removed",
+   "before": "this.soundAt = now;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/host.ts:183:drop:l.letGo();",
+   "file": "src/pupitre/host.ts",
+   "line": 183,
+   "op": "statement-removed",
+   "before": "l.letGo();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/host.ts:185:drop:this.mind.links.delete(l);",
+   "file": "src/pupitre/host.ts",
+   "line": 185,
+   "op": "statement-removed",
+   "before": "this.mind.links.delete(l);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/host.ts:186:drop:this.demo?.links.delete(l);",
+   "file": "src/pupitre/host.ts",
+   "line": 186,
+   "op": "statement-removed",
+   "before": "this.demo?.links.delete(l);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/host.ts:189:drop:this.changed();",
+   "file": "src/pupitre/host.ts",
+   "line": 189,
+   "op": "statement-removed",
+   "before": "this.changed();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/host.ts:284:tick:m.override = now < this.testUntil ? test",
+   "file": "src/pupitre/host.ts",
+   "line": 284,
+   "op": "statement-removed",
+   "before": "m.override = now < this.testUntil ? testRing(1 - (this.testUntil - now) / 5000) : null;",
+   "after": ";"
+  },
+  {
+   "id": "comparison-flipped:pupitre/host.ts:284:tick:now < this.testUntil",
+   "file": "src/pupitre/host.ts",
+   "line": 284,
+   "op": "comparison-flipped",
+   "before": "<",
+   "after": "<="
+  },
+  {
+   "id": "statement-removed:pupitre/host.ts:287:tick:this.cost += (performance.now() - t0 - t",
+   "file": "src/pupitre/host.ts",
+   "line": 287,
+   "op": "statement-removed",
+   "before": "this.cost += (performance.now() - t0 - this.cost) * 0.05;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:pupitre/host.ts:288:tick:this.phase() !== this.lastPhase",
+   "file": "src/pupitre/host.ts",
+   "line": 288,
+   "op": "guard-disabled",
+   "before": "this.phase() !== this.lastPhase",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:pupitre/host.ts:289:tick:this.lastPhase = this.phase();",
+   "file": "src/pupitre/host.ts",
+   "line": 289,
+   "op": "statement-removed",
+   "before": "this.lastPhase = this.phase();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:pupitre/host.ts:290:tick:this.changed();",
+   "file": "src/pupitre/host.ts",
+   "line": 290,
+   "op": "statement-removed",
+   "before": "this.changed();",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:pupitre/host.ts:266:rest:this.real || this.virtual",
+   "file": "src/pupitre/host.ts",
+   "line": 266,
+   "op": "guard-disabled",
+   "before": "this.real || this.virtual",
+   "after": "false"
+  },
+  {
+   "id": "comparison-flipped:pupitre/modes.ts:68:modeOf:x.heightM < 600",
+   "file": "src/pupitre/modes.ts",
+   "line": 68,
+   "op": "comparison-flipped",
+   "before": "<",
+   "after": "<="
+  },
+  {
+   "id": "comparison-flipped:pupitre/modes.ts:68:modeOf:x.climbMps > 2",
+   "file": "src/pupitre/modes.ts",
+   "line": 68,
+   "op": "comparison-flipped",
+   "before": ">",
+   "after": ">="
+  }
+ ]
+}

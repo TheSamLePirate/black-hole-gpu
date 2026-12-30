@@ -227,6 +227,15 @@ export function redRuns(runs: MainRun[], now = Date.now()): string[] {
   });
 }
 
+/** What the bench's last red night said of all its domains: its own line (scripts/mutate.ts --night, an annotation of its `score` job); a
+ *  night without it: its jobs that failed. */
+export function benchSaid(jobs: { name: string; conclusion: string }[], notes: string[]): string | null {
+  const line = notes.find((n) => n.startsWith("mutation bench: "));
+  if (line) return `pre-push:   ${line}`;
+  const failed = jobs.flatMap((j) => (j.conclusion === "failure" ? [/^mutate \((.+)\)$/.exec(j.name)?.[1] ?? j.name] : []));
+  return failed.length ? `pre-push:   mutation bench, the jobs that failed: ${failed.join(", ")}` : null;
+}
+
 /** The tests' times on the CI, which share them between its machines, grown old: said past ten days (null: recent enough). */
 export function staleTimes(date: string, now = Date.now()): string | null {
   const days = Math.floor((now - Date.parse(date)) / 86_400_000);
@@ -240,6 +249,27 @@ function mainRuns(): MainRun[] {
   const cmd = ["gh", "run", "list", "--branch", "main", "--status", "completed", "--limit", "80", "--json", fields];
   const r = Bun.spawnSync(cmd, { cwd: HOME, timeout: 6000, stderr: "ignore" });
   return r.success ? (JSON.parse(r.stdout.toString()) as MainRun[]) : [];
+}
+
+/** That night read (gh, a few seconds at most). */
+function benchNight(runs: MainRun[]): string | null {
+  const run = runs.find((r) => r.workflowName === "Mutation bench" && r.conclusion !== "cancelled");
+  if (run?.conclusion !== "failure") return null;
+  const gh = (...a: string[]) => {
+    const r = Bun.spawnSync(["gh", ...a], { cwd: HOME, timeout: 6000, stderr: "ignore" });
+    return r.success ? r.stdout.toString() : "[]";
+  };
+  const id = run.url.split("/").pop()!;
+  const jobs = JSON.parse(gh("run", "view", id, "--json", "jobs", "-q", ".jobs")) as {
+    databaseId: number;
+    name: string;
+    conclusion: string;
+  }[];
+  const score = jobs.find((j) => j.name === "score");
+  const notes = score
+    ? JSON.parse(gh("api", `repos/{owner}/{repo}/check-runs/${score.databaseId}/annotations`, "-q", "[.[].message]"))
+    : [];
+  return benchSaid(jobs, notes as string[]);
 }
 
 async function main() {
@@ -259,7 +289,10 @@ async function main() {
   let ok = true;
   for (const r of revs) ok = (await checkRevision(r.sha, r.base)) && ok;
   try {
-    for (const red of redRuns(mainRuns())) console.log(red);
+    const runs = mainRuns();
+    for (const red of redRuns(runs)) console.log(red);
+    const bench = benchNight(runs);
+    if (bench) console.log(bench);
     const table = join(HOME, "docs/progress/verification/test-times.json");
     const old = existsSync(table) ? staleTimes(JSON.parse(readFileSync(table, "utf8")).date) : null;
     if (old) console.log(old);

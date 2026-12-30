@@ -102,6 +102,15 @@ jobs:
       # (the committed scores are an older run's: only the merged ones in the artifact)
       - run: rm -f docs/progress/verification/mutation-*.json
       - run: bun scripts/mutate.ts --merge mutation-parts
+      # (30 Dec 2026: every domain in one place — the run's summary, one annotation which the pre-push repeats —: this job named its two
+      # merged ones only, eleven others had failed each in its own job. A domain whose verification fails has no artifact: « without a score »)
+      - if: ${{ !cancelled() }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: mutation-*
+          path: mutation-scores
+      - if: ${{ !cancelled() }}
+        run: bun scripts/mutate.ts --night mutation-scores
       - if: always()
         uses: actions/upload-artifact@v4
         with:
