@@ -384,6 +384,9 @@ export function hullAfloat(c: CameraController): HullAfloat | null {
     ...{ size: [hull.len, TALL / 2, hull.beam] as Vec3, speed: Math.hypot(...S.way) },
   };
 }
+/** On its wheels, rolling or at rest: down on the ground, a runway, a deck — not on the water. What is asked of a landing or done on an apron (the
+ *  tower's way to a stand, the tug, the reversers, a lesson's « landed ») asks this; `ourLanded` alone holds a craft afloat too. */
+export const onWheels = (c: CameraController) => !c.ourLanded?.sea && !!(c.rolling || c.ourLanded);
 /** The view's axes, carried as the craft's went. */
 export const carriedView = (from: Axes, to: Axes, fwd: Vec3, up: Vec3): [Vec3, Vec3] => [
   carried(from, to, fwd),

@@ -191,6 +191,21 @@ describe("the photo drone flown in the game (DS7)", () => {
     expect(run.c.pilot.throttle).toBe(0);
     run.c.radioRead = undefined;
   });
+  test("T is its next mode, as F (it holds its height itself); made anew as another, its gimbal level again", () => {
+    const { run, R } = photoDrone();
+    const before = R.flight.nav!.mode;
+    const said = run.c.droneSystem("althold");
+    expect(said).not.toMatch(/barometer|ALT HOLD/);
+    expect(R.flight.nav!.mode).not.toBe(before);
+    expect(R.radio.switches.altHold).toBeFalsy();
+    // (its gimbal down 40°, the 250 g chosen, relaunched)
+    R.gimbalDeg = -40;
+    run.fly(0.1);
+    expect(R.gimbalDeg).toBeCloseTo(-40, 6);
+    run.c.s.dronePreset = "photo-250";
+    run.c.droneRelaunch();
+    expect(R.gimbalDeg).toBe(0);
+  });
   test("the refusals: no gimbal on an FPV nor a tilt not a number; no mode for a drone not flown; set down elsewhere, no hold kept", () => {
     const { run, d, R } = photoDrone();
     run.c.dronePadOut = pad({ climb: 1 });

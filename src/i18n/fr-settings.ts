@@ -1517,6 +1517,9 @@ export default {
   "Edmunds' turquoise coast": "La côte turquoise d'Edmunds",
   "Free camera skimming a sunlit golden sand beach, coastal palms, volumetric clouds and animated FFT waves of an inland lagoon.":
     "Caméra libre longeant une plage dorée, ses palmiers côtiers, ses nuages volumétriques et les vagues FFT animées d'une lagune intérieure.",
+  "Edmunds, the surf beach": "Edmunds, la plage à rouleaux",
+  "Free camera behind the sand of an open sea: the swell rises, breaks and runs up the beach.":
+    "Caméra libre derrière le sable d'une vraie mer : la houle se dresse, casse et remonte la plage.",
   "Gargantua over Miller": "Gargantua au-dessus de Miller",
   "Landed in Miller's knee-deep sea: Gargantua fills a third of the sky, its disk's near side blazing — the planet moves at half the speed of light.":
     "Posé dans la mer peu profonde de Miller : Gargantua occupe un tiers du ciel, le côté proche de son disque flamboie — la planète file à la moitié de la vitesse de la lumière.",

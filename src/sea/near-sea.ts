@@ -8,6 +8,7 @@ import type { NearSea } from "./near/host";
 import type { SeaHeard } from "../audio/sea-voice";
 import type { SeaWorld } from "./world";
 import { inMediterranean } from "../system/shore-relief";
+import { ROTOR_OVER_M, washBack, washHold, washReach, washRing, washShare, washTorn } from "./rotor-wash";
 import { CELL, Coast, type CoastAnchor, coastAnchor, SIDE, toLocal } from "./near-coast";
 
 /** drawn whole under this height over the sea, gone at the second [m] */
@@ -57,6 +58,7 @@ export const glided = (speed: number, yaw: number) => {
   const v = Math.min(speed / 3, 2);
   return { x: v * Math.cos(yaw), z: v * Math.sin(yaw) };
 };
+
 export interface NearSeaView {
   world: SeaWorld;
   /** the raster draws the frame: the water can lie in it (else only whether there is a sea near is kept) */
@@ -65,7 +67,13 @@ export interface NearSeaView {
    *  along, up, across [m]; feet: it walks; glides: it slides over the water more than it takes it along (`glided`) */
   bodies: { lat: number; lon: number; h: number; yaw: number; size: Vec3; feet: boolean; speed?: number; glides?: boolean }[];
   /** a rotor or jets pressing on it: from the camera on the local axes [m], its span [m], the share of its weight they hold */
-  press: { from: Vec3; span: number; share: number; rotor: boolean } | null;
+  press: {
+    from: Vec3;
+    span: number;
+    share: number;
+    rotor: boolean /** its way over the water, east and south [m/s] */;
+    go?: [number, number];
+  } | null;
   /** the camera's place [rad], its height over the mean sea [m], and the tide there [m] */
   lat: number;
   lon: number;
@@ -110,10 +118,13 @@ type Profile = (label: string) => GPUComputePassDescriptor;
  * The coast's water from its Kd490 [1/m] (system/water-kd.ts; 0: unknown, a clear coast): Overclock's own open ocean, lagoon and sea
  * (vendor/overclock water/looks.js) stand near the Kd490 their numbers make (absorption + back-scatter at 490 nm: 0.036, 0.063, 0.118);
  * the last, a silty bay, from the game's far sea at 0.5 (trace.wgsl seaWaterOf). Between two, by the log of Kd490.
+ * (Their lagoon and their sea are milky: they send back 12 % of the green light that enters them, a clear coast's water 1 to 3 %. A dark meadow under
+ * five metres of it was turquoise, next to black in the IGN's photograph — Sam, 30 Dec 2026. The turquoise is the sand's, seen through it. The murkier coasts, from 0.118 on — the
+ * Channel, the Atlantic, Rio —, are as they were.)
  */
 const WATERS: [number, Vec3, Vec3][] = [
-  [0.036, [0.34, 0.05, 0.025], [0.0009, 0.0028, 0.0036]],
-  [0.07, [0.36, 0.062, 0.034], [0.01, 0.018, 0.022]],
+  [0.036, [0.34, 0.05, 0.025], [0.0007, 0.002, 0.0029]],
+  [0.07, [0.36, 0.062, 0.034], [0.0015, 0.004, 0.0052]],
   [0.118, [0.38, 0.088, 0.098], [0.014, 0.022, 0.023]],
   [0.5, [0.4, 0.34, 0.65], [0.17, 0.24, 0.2]],
 ];
@@ -410,26 +421,33 @@ export class NearSeaLayer {
       if (!f.seen) W.unfollow(f);
       return f.seen;
     });
-    // (a rotor's column spreads to a ring a radius or so out, a jet's foot strikes hard and narrow; both hollow the water, drive it out
-    // and whiten it, less with height)
+    // (a rotor's column spreads to a ring a radius or so out, a jet's foot strikes hard and narrow; both hollow the water and drive it out,
+    // less with height. What a rotor draws on it — rings, crown, threads — is the pixels' (rotor-wash.wgsl), its spray the drops')
     const p = v.press;
+    W.surface.picture.wash = p?.rotor ? this.wash(v, W, p, eye, dt) : null;
     if (!p) return;
-    const h = eye[1] + p.from[1],
+    // (a spacecraft afloat has its jets under the waterline: they churn it from there — 30 Dec 2026, off Edmunds' shore they pushed nothing)
+    const over = eye[1] + p.from[1],
+      h = Math.max(over, 0),
       reach = (p.rotor ? 2.5 : 4) * p.span;
-    if (h < 0 || h > reach || dt <= 0) return;
+    if (over < (p.rotor ? 0 : -2) || h > reach || dt <= 0) return;
     const k = p.share * (1 - h / reach) ** 2,
       x = eye[0] + p.from[0],
       z = eye[2] + p.from[2],
       wide = p.rotor ? 0.5 * p.span + 0.25 * h : 1.6 + 0.12 * h;
-    const pace = Math.min(dt * 30, 1);
+    const pace = Math.min(dt * 30, 1),
+      // (a rotor on its way has no time to hollow it: the water boiled white under one at 6 m/s, a wave ran along under one at 16)
+      still = Math.max(1 - Math.hypot(...(p.go ?? [0, 0])) / 2, 0);
+    if (p.rotor && !still) return;
     W.push({
       x,
       z,
       radius: wide,
-      lift: -(p.rotor ? 0.02 : 0.12) * k * pace,
-      spread: (p.rotor ? 0.5 : 1.6) * k * pace,
-      foam: (p.rotor ? 0.12 : 0.5) * k * pace,
+      lift: -(p.rotor ? 0.02 * still : 0.12) * k * pace,
+      spread: (p.rotor ? 0.12 * still : 1.6) * k * pace,
+      foam: (p.rotor ? 0 : 0.5) * k * pace,
     });
+    if (p.rotor) return;
     // (the gusts at the column's edge, here and there: cat's paws running out, spray torn off)
     for (let n = 0; n < 3; n++) {
       const a = 2.39996 * (this.gust = (this.gust + 1) % 4096),
@@ -445,6 +463,60 @@ export class NearSeaLayer {
         foam: 0.25 * k * pace,
       });
     }
+  }
+  /** A rotor's wash where it meets the water, and the spray it tears off there. */
+  private wash(v: NearSeaView, W: Loose, p: NonNullable<NearSeaView["press"]>, eye: Vec3, dt: number) {
+    const R = p.span / 2,
+      height = Math.max(eye[1] + p.from[1], 0) + ROTOR_OVER_M,
+      go = p.go ?? [0, 0],
+      wind = v.sea.wind ?? [0, 0],
+      past: [number, number] = [wind[0] - go[0], wind[1] - go[1]],
+      back = washBack(height, past),
+      strength = p.share * washShare(Math.hypot(...past));
+    if (strength < 0.03) return null;
+    const x = eye[0] + p.from[0] + back[0],
+      z = eye[2] + p.from[2] + back[1];
+    const ring = washRing(R, height),
+      torn = washTorn(washHold(R, height, strength));
+    if (torn > 0 && dt > 0 && W.spray)
+      for (let n = 0; n < 3; n++) {
+        // (a tuft here, a tuft there, on the crown)
+        const a = 2.39996 * (this.gust = (this.gust + 1) % 4096),
+          out: Vec3 = [Math.cos(a), 0, Math.sin(a)],
+          r = ring * washReach([out[0], out[2]], past) * (0.95 + 0.5 * ((this.gust * 0.6180339) % 1)),
+          speed = 5 + 4 * torn,
+          away: Vec3 = [0.95 * out[0] * speed + 0.6 * past[0], 0.2 * speed, 0.95 * out[2] * speed + 0.6 * past[1]],
+          fast = Math.hypot(...away),
+          sx = x + out[0] * r,
+          sz = z + out[2] * r;
+        W.spray.throw({
+          x: sx,
+          y: (W.at(sx, sz)?.level ?? 0) + 0.05,
+          z: sz,
+          radius: 1.6,
+          speed: fast,
+          direction: [away[0] / fast, away[1] / fast, away[2] / fast],
+          spread: 0.12,
+          amount: 1000 * torn * torn * Math.min(dt, 0.05),
+          size: 1.3,
+          torn: 0.13,
+          veil: 1,
+          drop: 0.0016,
+        });
+        // (what it leaves on the water behind it, that lies there when it has gone by)
+        if (go[0] * out[0] + go[1] * out[2] < -1.5)
+          W.push({
+            x: sx,
+            z: sz,
+            radius: 0.55,
+            lift: 0,
+            pushX: 0.5 * out[0],
+            pushZ: 0.5 * out[2],
+            spread: 0,
+            foam: 0.07 * torn * Math.min(dt * 30, 1),
+          });
+      }
+    return { x, z, radius: R, height, strength, run: go, past };
   }
   private gust = 0;
   private pace = 0;

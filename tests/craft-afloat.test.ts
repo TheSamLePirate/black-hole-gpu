@@ -1,7 +1,7 @@
 // A craft on the Earth's water (docs/PLAN-CE-QUI-FLOTTE.md F2, F3), flown by the game's own controller over a made-up sea: a bed 20 m down, a
 // swell when asked. Before 30 Dec 2026 the sea was hard ground: they stood and rolled on it on their wheels.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import { attitudeOf, axesOf, EARTH, earthFrame, enuOf, seaUnder } from "../src/controller/afloat";
+import { attitudeOf, axesOf, EARTH, earthFrame, enuOf, onWheels, seaUnder } from "../src/controller/afloat";
 import { floatOf, savedFloat } from "../src/sea/float";
 import { cameraFrame, setHolePose } from "../src/camera";
 import { ourGroundPose, theirSitePose } from "../src/game/place";
@@ -384,4 +384,37 @@ test("no water known there — low ground alone, or a runway —: the ground, as
   sea();
   const wet = flight(ourGroundPose("earth", AT.lat, AT.lon, 0), false, "f35");
   expect(seaUnder(wet.here().q as Vec3, 0, 0)).not.toBeNull();
+});
+
+test("ditched, an A320 is not on an apron: no tower's way to a stand, no tug, no reversers, no easy take-off; on land, all of them", () => {
+  const asked = (bed: number | null) => {
+    sea({ bed });
+    const run = over("a320", 1.5, 64, 2),
+      { c } = run;
+    const told: boolean[] = [];
+    const own = c.a320TaxiStep;
+    c.a320TaxiStep = function (onWheels) {
+      told.push(onWheels);
+      own.call(this, onWheels);
+    };
+    drift(run, 20);
+    return {
+      afloat: !!c.ourLanded?.sea,
+      wheels: onWheels(c),
+      tower: told.at(-1),
+      tug: c.a320PushCmd("call"),
+      reversers: c.a320ReverseToggle(),
+      easy: c.a320EasyTakeoff(),
+    };
+  };
+  const wet = asked(-20);
+  expect([wet.afloat, wet.wheels, wet.tower]).toEqual([true, false, false]);
+  expect(wet.tug).toBe("Pushback: on the ground only");
+  expect(wet.reversers).toBe("Reversers: on the ground only");
+  expect(wet.easy).toBe("Easy take-off: on a runway, lined up");
+  // (the witness: the same descent onto ground)
+  const dry = asked(null);
+  expect([dry.afloat, dry.wheels, dry.tower]).toEqual([false, true, true]);
+  expect(dry.reversers).toBe("Reverse thrust: full");
+  expect(dry.tug).not.toBe(wet.tug);
 });

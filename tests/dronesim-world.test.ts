@@ -116,6 +116,22 @@ describe("a mesh cell's building", () => {
     expect(k!.box[2]).toBeCloseTo(12, 1);
     expect(k!.box[5]).toBeCloseTo(30, 1);
   });
+  test("a far look for what stands over a height: a mesh's building lower than it left out, a taller one kept; without it, both", () => {
+    const seg = Float32Array.from([10, -5, 20, -5, 20, -5, 20, 5, 20, 5, 10, 5, 10, 5, 10, -5]);
+    const near = () => [
+      {
+        origin: { lat: 0, lon: 0 },
+        leaves: [
+          { seg, bottom: 0, top: 30 },
+          { seg, bottom: 0, top: 8 },
+        ],
+      },
+    ];
+    const d = at(5);
+    const src: WorldSources = { scenery: () => null, near: () => near };
+    expect(worldColliders(d.anchor, d.state.p, 10, src, 12).map((k) => Math.round(k.box[5]!))).toEqual([30]);
+    expect(worldColliders(d.anchor, d.state.p, 10, src).length).toBe(2);
+  });
   test("its leaf (the cell's east/north, heights over the ellipsoid) where it stands", () => {
     // (a cell whose origin is (0°, 0°): a 10 m square 10–20 m east, 0–30 m over the ellipsoid)
     const seg = Float32Array.from([10, -5, 20, -5, 20, -5, 20, 5, 20, 5, 10, 5, 10, 5, 10, -5]);

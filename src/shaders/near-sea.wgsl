@@ -133,7 +133,9 @@ fn sceneIn(@builtin(global_invocation_id) g: vec3u) {
   let s = toShore(vec2f(N.right.w, N.ahead.w) + d * w.xz);
   // (and what the game left to it unshaded, black, a puddle some way up the shore: its bed there)
   let left = marked && bare && all(textureLoad(img, vec2i(g.xy), 0).rgb == vec3f(0.0));
-  let sea = marked && abs(y) < 4.0 && bare && (s.x > STRAND.x || d > 900.0 || left);
+  // (far off the game's own mark is enough; a world without one has only its flat ground there, a beach's as well as the sea's, and the height read
+  // that far trembles by half a metre: pools of sand came and went on Edmunds' beach, image after image — Sam, 30 Dec 2026. There the shore says)
+  let sea = marked && abs(y) < 4.0 && bare && (s.x > STRAND.x || (d > 900.0 && N.cloud.w < 0.5) || left);
   // (from under the water the game's flat sea is a lid: whatever lies at its level gives way too)
   // (and all the game drew of the Earth itself, whose ground ends at the sea's level: only what was drawn over it stays, a hull, a diver)
   let lid = N.fade.w > 0.5 && (y > -0.6 || bare);
@@ -284,14 +286,13 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
   if (N.sun.w > 0.5 && b.w > 0.0 && b.w < 1500.0 && !under && (a.w < 0.0 || b.w < a.w * 0.998 - 0.02)) {
     let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
     let y = N.up.w + b.w * w.y + b.w * b.w / 1.2742e7;
-    var dark = inShadow(b.w * w, y);
-    // (where the bed shows through, the shadow that lies on it: the eye's way bent down to it, the Sun's back up from there)
+    // (the shadow lies where the light that is seen comes from: on the bed where that shows through — the eye's way bent down to it, the Sun's back
+    // up from there —, on the surface in deep water and on foam, which is white where water this deep has no red left. One of them: the surface's
+    // and the bed's laid over each other were two helicopters side by side — Sam, 30 Dec 2026)
     let deep = waterDepth(g.xy);
-    let clear = exp(-2.4 * N.shade.w * deep);
-    if (deep > 0.05 && clear > 0.03) {
-      let over = deep * (bent(w.xz) + bent(N.sun.xz));
-      dark = mix(dark, inShadow(b.w * w + vec3f(over.x, 0.0, over.y), y), clear);
-    }
+    let veiled = smoothstep(0.10, 0.34, seen.r / max(N.white.r, 1.0e-4)) * smoothstep(0.3, 1.0, deep);
+    let over = deep * exp(-2.4 * N.shade.w * deep) * (1.0 - veiled) * (bent(w.xz) + bent(N.sun.xz));
+    let dark = inShadow(b.w * w + vec3f(over.x, 0.0, over.y), y);
     if (dark > 0.0) {
       // (what it mirrors of the sky stays; the light from within it, its foam and the Sun's glints go)
       let sky_ = skySeen(vec3f(w.x, max(-w.y, 0.05), w.z)) * (0.02 + 0.98 * pow(1.0 - min(max(-w.y, 0.0) + 0.12, 1.0), 5.0));
@@ -369,13 +370,16 @@ fn beachIn() {
         let shown = dot(min(textureLoad(img, p, 0).rgb / N.size.w, vec3f(8.0)), vec3f(0.2126, 0.7152, 0.0722));
         clouds += vec4f(vec2f(shown, dot(skySeen(up), vec3f(0.2126, 0.7152, 0.0722))) * up.y * up.y, 1.0, 0.0);
       }
-      if (!(d > 0.5) || d > 160.0 || marks[n].x > 3.5e30 || depthIn[n] < marks[n].y * 0.999) { continue; }
+      // (a world whose shore is a formula: its beaches lie centimetres over the sea — 13 cm, 26 m from it, at Edmunds' surf —, and nothing stands on
+      // them: the way to the shore says enough, from as far as the strand is drawn)
+      let exact = N.cloud.w > 0.5;
+      if (!(d > 0.5) || d > select(160.0, 700.0, exact) || marks[n].x > 3.5e30 || depthIn[n] < marks[n].y * 0.999) { continue; }
       let w = way(vec2f(p) + 0.5);
       let y = N.up.w + d * w.y;
       let s = toShore(vec2f(N.right.w, N.ahead.w) + d * w.xz);
       let c = vec4f(min(textureLoad(img, p, 0).rgb / N.size.w, vec3f(8.0)), 1.0);
       if (s.y > 0.6 && N.py.w < 0.5 && y > 0.4 && y < 9.0 && s.x > -22.0) { cliff += c; }
-      if (y < 0.2 || y > 5.0 || s.x > -8.0 || s.x < -26.0 || (s.y > 0.3 && N.py.w < 0.5)) { continue; }
+      if (y < select(0.2, -0.5 - 0.002 * d, exact) || y > 5.0 || s.x > -8.0 || s.x < -26.0 || (s.y > 0.3 && N.py.w < 0.5)) { continue; }
       sum += c;
     }
   }

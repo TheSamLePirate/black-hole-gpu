@@ -596,6 +596,8 @@ export class NetSession {
       // (docked to another's craft, or one docked to ours: let go with the room — before 9 Dec 2026 our craft stayed held to
       // his, carried on his last samples, and the links kept; V8's room docking explorer, RDOCK-1/2)
       if (this.d.camera.netDocked) this.d.camera.netUndock();
+      // (nor anyone docked to ours: kept, a docking exercise was won by it out of the room — RDOCK-6, 30 Dec 2026)
+      this.d.camera.netHosting = false;
       if (this.links.size) this.links.clear();
       if (this.aboard.size) this.aboard.clear();
       return;
@@ -1134,7 +1136,8 @@ export class NetSession {
     this.coopNearStep();
     this.coopCheck();
     this.ours((own) => {
-      own.netHosting = [...this.links.values()].some((l) => l.host === net.room!.slot);
+      // (the connection lost: nobody is known to be there until it is back)
+      own.netHosting = net.status === "online" && [...this.links.values()].some((l) => l.host === net.room!.slot);
       // (held to the craft of a player gone: let go — before 9 Dec 2026 carried 3 s on his last samples, the link already dropped,
       // and a link to a craft away dropped while held to it; V8's RDOCK-1/2)
       const ND = own.netDocked;
@@ -2419,7 +2422,7 @@ export class NetSession {
   private slotCut = new Set<number>();
 
   /**
-   * Our own hard state told again — our craft docked to another's (its link), or our riding in another's (and our craft
+   * Our own hard state told again — our craft docked to another's (its link) or to none, or our riding in another's (and our craft
    * handed over) —, marked `again` (no « docked to you », no « aboard » said twice): told once when it happened, a newcomer
    * or one back from a cut never knew it, and saw us free, absent, or our handed craft twice (audit NET-10).
    */
@@ -2429,6 +2432,9 @@ export class NetSession {
     if (!net || me === undefined) return;
     const L = this.links.get(me);
     if (L) net.event({ kind: "dock", to: L.host, port: L.port, ownPort: L.ownPort, c: L.c, ax: L.ax, again: true });
+    // (nor to anybody: his host cut more than 8 s, a guest lets go by himself, and she never heard it — back, she kept him on her port,
+    // 250 m from where he was, her docking exercises won by it; RDOCK-7, 30 Dec 2026)
+    else net.event({ kind: "undock", to: -1, again: true });
     if (this.follow?.why === "passenger")
       net.event({ kind: "board", to: this.follow.slot, ...(this.handedOver ? { gone: true } : {}), again: true });
     // (our co-op role — its mission with it: a newcomer learns both —, our part in the room challenge, our latest results)

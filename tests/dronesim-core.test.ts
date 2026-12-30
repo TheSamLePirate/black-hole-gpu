@@ -173,6 +173,15 @@ describe("battery", () => {
     stepBattery(flat, f, 50, 0.001);
     expect(f.vRc).toBeCloseTo(50 * b.r1, 12);
   });
+  test("a pack with its polarisation branch sags behind the current: two thirds of r1's share after its time constant", () => {
+    const s = freshBattery(b);
+    const tau = b.r1 * b.c1;
+    expect(tau).toBeGreaterThan(0.1);
+    stepBattery(b, s, 50, tau / 1000);
+    expect(s.vRc).toBeLessThan(0.01 * 50 * b.r1);
+    for (let k = 1; k < 1000; k++) stepBattery(b, s, 50, tau / 1000);
+    expect(s.vRc / (50 * b.r1)).toBeCloseTo(1 - Math.exp(-1), 6);
+  });
   test("empty is empty: past 0 % the voltage collapses to nothing by −SOC_DEAD, where the charge stops; the voltage ≥ 0", () => {
     const s = freshBattery(b, 0.01);
     for (let t = 0; t < 100; t += 0.01) stepBattery(b, s, 200, 0.01);

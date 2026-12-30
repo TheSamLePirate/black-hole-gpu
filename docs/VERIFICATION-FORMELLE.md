@@ -284,8 +284,13 @@ bun test tests/verify/sound-explore.test.ts    # SOUND_DEPTH=2 : ~10 s ; SOUND_S
 # par test ; un mutant qui boucle sans fin est arrêté au temps de son test. Mêmes 206 verdicts que l'ancien banc sur la partie 1 du
 # domaine. Pas pour un domaine dont les tests lisent le code comme un texte ou le lancent dans un autre processus : aucune ligne n'y
 # est comptée. Avant de marquer un domaine, comparer ses verdicts des deux façons.
+# La couverture de Bun compte parfois 0 sur une ligne exécutée (30 déc. 2026 : `heli/systems.ts:503`, un voyant qu'un test voit s'allumer) :
+# un mutant n'est dit survivant qu'après tous les tests qui chargent son fichier, ceux de sa ligne d'abord.
 # Après avoir AJOUTÉ des tests : `--survivors` ne rejuge que les survivants du dernier score (refusé si src/ a bougé ou si un test a
 # perdu une ligne).
+# Un mutant sans effet (`equivalent`) se nomme par le texte de son code et sa raison, jamais par un numéro de ligne : le code bouge, et
+# la raison perdue rendait son mutant aux survivants (30 déc. 2026 : 13 raisons perdues, dont 5 des 27 survivants du drone). « … #2 »
+# nomme le deuxième du même texte. `tests/mutate.test.ts` refuse une raison qui ne nomme plus aucun mutant ; le banc la dit aussi.
 # Depuis le 9 déc. 2026 : 21 domaines, un par explorateur (ou sa raison : NO_MUTATION) ; le score de chacun sur sa carte.
 bun scripts/mutate.ts --domain guidance        # 93 mutants, ~8 min sur le M1 Max (4 copies) ; prouvé à 92,5 % le 8 déc.
 bun scripts/mutate.ts --domain escape          # la touche Escape (V5c) : 36 mutants, ~1 min ; 100 % le 8 déc.

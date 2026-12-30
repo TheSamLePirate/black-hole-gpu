@@ -1412,7 +1412,8 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   // (the A320's flight guidance — controller/a320ap.ts —: its autopilot's orders to its law)
   if (a320) {
     // (its taxi on the ground — controller/a320taxi.ts —: the route, the clearance, the guidance)
-    this.a320TaxiStep(onWheels0 || !!this.ourLanded);
+    // (ditched, no tower sends it to a stand: Hyères's had, 30 Dec 2026)
+    this.a320TaxiStep((onWheels0 || !!this.ourLanded) && !this.ourLanded?.sea);
     const fo = this.a320FmgcStep(inp, dtPilot, onWheels0 || !!this.ourLanded);
     if (fo && (fo.gammaCmd !== null || fo.bankCmd !== null)) jetCmd = { gamma: fo.gammaCmd, bank: fo.bankCmd };
   }

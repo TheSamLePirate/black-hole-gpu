@@ -336,6 +336,23 @@ describe("ALT HOLD and the map in the game", () => {
     expect(d.state()!.altHold).toBeNull();
   });
 
+  test("ALT HOLD flown: the throttle left up is no climb, the throttle key is — the lever about its middle", () => {
+    const { run, d } = inGame();
+    d.altHold(true);
+    run.c.droneArm(true);
+    run.fly(0.3);
+    run.c.pilot.throttle = 0.6;
+    run.fly(1.5);
+    expect(d.state()!.altHold!.flying).toBe(true);
+    run.c.pilot.throttle = 0.95;
+    run.fly(4);
+    expect(Math.abs(d.state()!.climbMs)).toBeLessThan(0.5);
+    run.c.codes.add("ShiftLeft");
+    run.fly(2);
+    run.c.codes.delete("ShiftLeft");
+    expect(d.state()!.climbMs).toBeGreaterThan(1);
+  });
+
   test("the map's data: the drone, its home, its trace growing as it flies and begun again at its relaunch", () => {
     const { run, d } = inGame();
     const R = run.c.droneRun!;

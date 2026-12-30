@@ -1939,6 +1939,15 @@ export const presets: Record<string, Preset> = {
     fov: 65,
     pose: { body: "edmunds", at: [0, 195.7023], altKm: 0.036, heading: 90, off: [0, -13] },
   },
+  // (a true sea's beach, where the swell comes in: 25 m behind the water's edge, along the breakers — PLAN-MER-EDMUNDS-AAA.md)
+  "Edmunds: the surf beach": {
+    ...GARGANTUA_WORLD,
+    target: "edmunds",
+    ship: false,
+    weather: "fair",
+    fov: 60,
+    pose: { body: "edmunds", at: [35.342704, 158.991656], altKm: 0.02, heading: 345, off: [0, -14] },
+  },
   // …and on their grounds, Gargantua in their sky: over Miller's sea (10 M from it: its shadow 60° across,
   // the disk's near side beamed by the planet's half light speed), over Mann's ice, low over Edmunds' desert
   "Miller: Gargantua over the sea": {

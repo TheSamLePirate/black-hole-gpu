@@ -11,6 +11,7 @@ import { t, tf } from "../i18n";
 import { unitsOf } from "../ui/unitsys";
 import type { PilotInput } from "../pilot";
 import type { CameraController } from "../controls";
+import { onWheels } from "./afloat";
 
 /** The run's figures (the course's lesson 3: rotation near 70 m/s, 10–12° of pitch) */
 export const RWY_TAKEOFF = {
@@ -79,7 +80,7 @@ function runwayTakeoff(this: CameraController): string | null {
     this.rwyRun = null;
     return t("Automatic take-off off");
   }
-  if (!(this.ourLanded || this.rolling) || this.onBelly) return null;
+  if (!onWheels(this) || this.onBelly) return null;
   // (a carrier's deck is no runway: its own take-off there — deckTakeoff, which the keys and TARS ask first; V11's probes found
   //  this run taken on the catapult's shuttle and from the deck's own take-off, called directly)
   if (onCarrier(this)) return null;

@@ -124,6 +124,12 @@ function brake(af: Airframe, mode: PhotoMode, pushS: number) {
 
 const gap = (what: string, game: number, real: string) => console.log(`  ${what}: game ${game.toFixed(2)} — flights ${real}`);
 
+test("a speed already the one asked, no time gone by: left as it is, never NaN", () => {
+  const v = Float64Array.from([3, -2]);
+  stepToward(v, 3, -2, 0);
+  expect([...v]).toEqual([3, -2]);
+});
+
 describe("the 720 g against its owner's flights (J4, J17–J22)", () => {
   test("normal, full stick from a hover: 3.3–3.8 m/s at 1 s, 63 % at 2.3–2.8 s, 90 % at 4.1–6.1 s, 14.7–15.0 m/s, 30° (J21, J22)", () => {
     const a = accelerate(PHOTO_720, "normal");

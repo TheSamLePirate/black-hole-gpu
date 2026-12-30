@@ -1299,7 +1299,8 @@ plus de 30 cm. Un terrain bas dont rien n'est connu reste du sol, une piste auss
 - « Dégâts » coupés, rien ne se brise ni ne coule.
 - **Sauvegarde** : une partie sauvée à flot revient avec l'eau déjà embarquée. Une partie d'avant le 30 décembre, posée sur la mer, revient à flot et entière : elle ne prend pas l'eau et ses moteurs tournent.
 - **En salle** : les autres reçoivent la place et l'inclinaison réelles, donc voient l'appareil suivre la vague puis couler ; pas l'écume autour de sa coque.
-- **Missions et exercices** : un amerrissage n'est pas un atterrissage.
+- **Missions, exercices, leçons** : un amerrissage n'est pas un atterrissage. La tour n'envoie pas l'avion à un parking ; ni tracteur, ni services au sol, ni inverseurs, ni décollage facile ; une approche ILS
+  s'arrête là, sans note.
 - Éprouvé : ces deux recettes et le témoin du nez, volés au manche de 220 m jusqu'à l'eau par le contrôleur réel sur une mer inventée (`tests/craft-afloat.test.ts`) ; les appareils à flot dans la vraie page (e2e
   `craft-afloat`) ; les deux recettes volées dans la vraie page le 30 décembre (e2e `ditching`). **Pas fait** : la navette n'a aucun essai à elle.
 

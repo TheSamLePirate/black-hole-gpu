@@ -161,7 +161,7 @@ test("the real ground's scenes: on the ground there, level, the nose towards the
 test("every world's scene has its gallery entry", async () => {
   const { PRESET_INFO } = await import("../src/ui/schema");
   const worlds = Object.keys(presets).filter((n) => typeof presets[n]!.pose === "object");
-  // (28 + 1: Apollo 11's Earthrise, 15 Dec 2026; + 1: SOHO, 25 Dec 2026)
-  expect(worlds.length).toBe(22 + 30 + LANDSCAPES.length);
+  // (28 + 1: Apollo 11's Earthrise, 15 Dec 2026; + 1: SOHO, 25 Dec 2026; + 1: Edmunds' surf beach, 30 Dec 2026)
+  expect(worlds.length).toBe(22 + 31 + LANDSCAPES.length);
   for (const n of worlds) expect(PRESET_INFO[n]?.group).toBeDefined();
 });

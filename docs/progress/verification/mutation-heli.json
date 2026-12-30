@@ -1,307 +1,65 @@
 {
  "domain": "heli",
  "text": "the flown helicopter: controller/heliflight.ts (heliStart, heliSet, heliAir, heliTake, heliLeave, heliMode, heliSystem, heliAp, heliApOff, heliGo, heliGoOff, goOn), heli/api.ts, heli/flight.ts (its contact, its ground followed, its loss), heli/afcs.ts (its laws, the hands on its autopilot), heli/nav.ts goStep (where it flies itself), heli/systems.ts (its current, its fuel, its lamps), heli/deck.ts and heli/deck130.ts (their cockpits' controls), heli/du/pages.ts (its displays' keys), heli/line.ts (what hangs), heli/world.ts (what it stands on and strikes), heli/tasks.ts TaskRun and controller/helitask.ts (its lessons, its rescues)",
- "date": "2026-12-28T15:25:32.278Z",
- "commit": "e9c926f",
+ "date": "2026-12-30T08:38:27.480Z",
+ "commit": "c9256a37f",
  "dirty": false,
- "host": "runnervmee2he",
- "mutants": 836,
- "killed": 778,
- "score": 0.9306,
+ "host": "mini-de-olivier.home",
+ "mutants": 845,
+ "killed": 841,
+ "score": 0.9953,
  "threshold": 0.9,
  "verify": [
   "bun test --bail tests/heli-laws.test.ts tests/heli-deck.test.ts tests/heli-line.test.ts tests/heli-systems.test.ts tests/heli-game.test.ts tests/heli-world.test.ts",
   "bun test --bail tests/heli-orders.test.ts tests/heli-failures.test.ts tests/heli-ec130-deck.test.ts tests/heli-ec130.test.ts tests/heli-flight.test.ts",
-  "bun test --bail tests/heli-places.test.ts tests/heli-nav.test.ts tests/heli-tasks.test.ts",
+  "bun test --bail tests/heli-places.test.ts tests/heli-nav.test.ts tests/heli-tasks.test.ts tests/heli-form.test.ts",
   "env HELI_DEPTH=3 bun test --bail tests/verify/heli-explore.test.ts"
  ],
  "equivalent": [
+  {
+   "id": "comparison-flipped:controller/heliflight.ts:412:heliTake:g.h - ground < 3",
+   "file": "src/controller/heliflight.ts",
+   "line": 412,
+   "why": "a strictness flip against a continuous height (3 m over the ground): only an exact tie differs"
+  },
+  {
+   "id": "comparison-flipped:controller/heliflight.ts:891:heliSystem:R.asked[2]! > 0.5",
+   "file": "src/controller/heliflight.ts",
+   "line": 891,
+   "why": "a door is asked open or shut, 1 or 0: never the half it is compared with"
+  },
   {
    "id": "guard-disabled:heli/nav.ts:86:goStep:top === Number.NEGATIVE_INFINITY",
    "file": "src/heli/nav.ts",
    "line": 86,
    "why": "nothing stands there: −∞ carried on, the highest of the way and of −∞ is the way, no rise over it to slow down for"
+  },
+  {
+   "id": "guard-disabled:heli/flight.ts:387:HeliFlight.meet:!boxHit(c.box, p[0]!, p[1]!, p[2]!, 8)",
+   "file": "src/heli/flight.ts",
+   "line": 387,
+   "why": "a shortcut: no point of either craft that may strike is 8 m from its middle (its disc's edge 7.16 m, its tail 7.11 m: 30 Dec 2026), so a box 8 m off touches none of them, each of whose own tests begins with the same box"
+  },
+  {
+   "id": "guard-disabled:heli/flight.ts:633:HeliFlight.contact:!G.known",
+   "file": "src/heli/flight.ts",
+   "line": 633,
+   "why": "the ground not known, the depth of each of its hull's points in it is −1: never over what they bear"
+  },
+  {
+   "id": "guard-disabled:controller/heliflight.ts:598:goOn:h === null || !wet",
+   "file": "src/controller/heliflight.ts",
+   "line": 598,
+   "why": "the game's world always says whether it is wet (worldOf); no floor known, the two ways give null"
   }
  ],
  "survivors": [
   {
-   "id": "guard-disabled:controller/heliflight.ts:344:heliSet:aloft",
+   "id": "statement-removed:controller/heliflight.ts:612:goOn:d = Math.hypot(east, north);",
    "file": "src/controller/heliflight.ts",
-   "line": 344,
-   "op": "guard-disabled",
-   "before": "aloft",
-   "after": "false"
-  },
-  {
-   "id": "guard-disabled:controller/heliflight.ts:346:heliSet:flight.wait > 0",
-   "file": "src/controller/heliflight.ts",
-   "line": 346,
-   "op": "guard-disabled",
-   "before": "flight.wait > 0",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:controller/heliflight.ts:346:heliSet:this.onPilotMessage?.(t(\"The helicopter ",
-   "file": "src/controller/heliflight.ts",
-   "line": 346,
-   "op": "statement-removed",
-   "before": "this.onPilotMessage?.(t(\"The helicopter waits for the ground to load\"));",
-   "after": ";"
-  },
-  {
-   "id": "comparison-flipped:controller/heliflight.ts:407:heliTake:g.h - ground < 3",
-   "file": "src/controller/heliflight.ts",
-   "line": 407,
-   "op": "comparison-flipped",
-   "before": "<",
-   "after": "<="
-  },
-  {
-   "id": "guard-disabled:controller/heliflight.ts:662:heliMode:!F",
-   "file": "src/controller/heliflight.ts",
-   "line": 662,
-   "op": "guard-disabled",
-   "before": "!F",
-   "after": "false"
-  },
-  {
-   "id": "guard-disabled:controller/heliflight.ts:819:heliSystem:what === \"recover\"",
-   "file": "src/controller/heliflight.ts",
-   "line": 819,
-   "op": "guard-disabled",
-   "before": "what === \"recover\"",
-   "after": "false"
-  },
-  {
-   "id": "guard-disabled:controller/heliflight.ts:822:heliSystem:what === \"tour\"",
-   "file": "src/controller/heliflight.ts",
-   "line": 822,
-   "op": "guard-disabled",
-   "before": "what === \"tour\"",
-   "after": "false"
-  },
-  {
-   "id": "guard-disabled:controller/heliflight.ts:823:heliSystem:what === \"guard\"",
-   "file": "src/controller/heliflight.ts",
-   "line": 823,
-   "op": "guard-disabled",
-   "before": "what === \"guard\"",
-   "after": "false"
-  },
-  {
-   "id": "comparison-flipped:controller/heliflight.ts:836:heliSystem:L.length > HOIST.stowed + 0.1",
-   "file": "src/controller/heliflight.ts",
-   "line": 836,
-   "op": "comparison-flipped",
-   "before": ">",
-   "after": ">="
-  },
-  {
-   "id": "comparison-flipped:controller/heliflight.ts:869:heliSystem:R.asked[2]! > 0.5",
-   "file": "src/controller/heliflight.ts",
-   "line": 869,
-   "op": "comparison-flipped",
-   "before": ">",
-   "after": ">="
-  },
-  {
-   "id": "guard-disabled:controller/heliflight.ts:877:heliSystem:k && S.one",
-   "file": "src/controller/heliflight.ts",
-   "line": 877,
-   "op": "guard-disabled",
-   "before": "k && S.one",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:controller/heliflight.ts:478:heliGoOff:R.flight.follow = null;",
-   "file": "src/controller/heliflight.ts",
-   "line": 478,
-   "op": "statement-removed",
-   "before": "R.flight.follow = null;",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:controller/heliflight.ts:557:goOn:go.at.heading = deck.heading;",
-   "file": "src/controller/heliflight.ts",
-   "line": 557,
-   "op": "statement-removed",
-   "before": "go.at.heading = deck.heading;",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:controller/heliflight.ts:561:goOn:ref[0] || ref[1]",
-   "file": "src/controller/heliflight.ts",
-   "line": 561,
-   "op": "guard-disabled",
-   "before": "ref[0] || ref[1]",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:controller/heliflight.ts:563:goOn:p.lat += (ref[1]! * sec) / 6_371_000;",
-   "file": "src/controller/heliflight.ts",
-   "line": 563,
-   "op": "statement-removed",
-   "before": "p.lat += (ref[1]! * sec) / 6_371_000;",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:controller/heliflight.ts:564:goOn:p.lon += (ref[0]! * sec) / (6_371_000 * ",
-   "file": "src/controller/heliflight.ts",
-   "line": 564,
-   "op": "statement-removed",
-   "before": "p.lon += (ref[0]! * sec) / (6_371_000 * Math.cos(p.lat));",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:controller/heliflight.ts:574:goOn:p.seen = look;",
-   "file": "src/controller/heliflight.ts",
-   "line": 574,
-   "op": "statement-removed",
-   "before": "p.seen = look;",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:controller/heliflight.ts:578:goOn:h === null || !wet",
-   "file": "src/controller/heliflight.ts",
-   "line": 578,
-   "op": "guard-disabled",
-   "before": "h === null || !wet",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:controller/heliflight.ts:591:goOn:[east, north] = [spot[0] - s[0]!, spot[1",
-   "file": "src/controller/heliflight.ts",
-   "line": 591,
-   "op": "statement-removed",
-   "before": "[east, north] = [spot[0] - s[0]!, spot[1] - s[1]!];",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:controller/heliflight.ts:592:goOn:d = Math.hypot(east, north);",
-   "file": "src/controller/heliflight.ts",
-   "line": 592,
+   "line": 612,
    "op": "statement-removed",
    "before": "d = Math.hypot(east, north);",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:controller/heliflight.ts:593:goOn:go.at.phase === \"over\" || go.at.phase ==",
-   "file": "src/controller/heliflight.ts",
-   "line": 593,
-   "op": "guard-disabled",
-   "before": "go.at.phase === \"over\" || go.at.phase === \"down\"",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:controller/heliflight.ts:593:goOn:go.at.phase = \"slow\";",
-   "file": "src/controller/heliflight.ts",
-   "line": 593,
-   "op": "statement-removed",
-   "before": "go.at.phase = \"slow\";",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:controller/heliflight.ts:932:systemsOn:c.onPilotMessage?.(t(\"Its autopilot comp",
-   "file": "src/controller/heliflight.ts",
-   "line": 932,
-   "op": "statement-removed",
-   "before": "c.onPilotMessage?.(t(\"Its autopilot computers have failed: damped at the best\"));",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:controller/heliflight.ts:936:systemsOn:c.heliGoOff();",
-   "file": "src/controller/heliflight.ts",
-   "line": 936,
-   "op": "statement-removed",
-   "before": "c.heliGoOff();",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:controller/heliflight.ts:956:systemsOn:S.cranking[k] = false;",
-   "file": "src/controller/heliflight.ts",
-   "line": 956,
-   "op": "statement-removed",
-   "before": "S.cranking[k] = false;",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:controller/heliflight.ts:718:heliLine:!(load in LOADS) || load === \"hook\" || l",
-   "file": "src/controller/heliflight.ts",
-   "line": 718,
-   "op": "guard-disabled",
-   "before": "!(load in LOADS) || load === \"hook\" || load === \"rescuer\" || load === \"survivor\"",
-   "after": "false"
-  },
-  {
-   "id": "guard-disabled:controller/heliflight.ts:654:heliShip:!Number.isFinite(near.d)",
-   "file": "src/controller/heliflight.ts",
-   "line": 654,
-   "op": "guard-disabled",
-   "before": "!Number.isFinite(near.d)",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:heli/systems.ts:328:stepSystems:S.supply = [Math.min(i.fuel, SUPPLY[0]),",
-   "file": "src/heli/systems.ts",
-   "line": 328,
-   "op": "statement-removed",
-   "before": "S.supply = [Math.min(i.fuel, SUPPLY[0]), 0];",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:heli/systems.ts:499:lampsOf:out[`fuel${n}` as Lamp] = S.supply[k] < ",
-   "file": "src/heli/systems.ts",
-   "line": 499,
-   "op": "statement-removed",
-   "before": "out[`fuel${n}` as Lamp] = S.supply[k] < 24;",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:heli/deck130.ts:226:Deck130.changed:g.nav[1] = Math.round((108 + (((n % 200)",
-   "file": "src/heli/deck130.ts",
-   "line": 226,
-   "op": "statement-removed",
-   "before": "g.nav[1] = Math.round((108 + (((n % 200) + 200) % 200) / 20) * 100) / 100;",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:heli/deck130.ts:250:Deck130.call:!S",
-   "file": "src/heli/deck130.ts",
-   "line": 250,
-   "op": "guard-disabled",
-   "before": "!S",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:heli/deck130.ts:307:Deck130.xpdr:X.typed = \"\";",
-   "file": "src/heli/deck130.ts",
-   "line": 307,
-   "op": "statement-removed",
-   "before": "X.typed = \"\";",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:heli/world.ts:46:discDepth:hub[0] + r < b[0] || hub[0] - r > b[3] |",
-   "file": "src/heli/world.ts",
-   "line": 46,
-   "op": "guard-disabled",
-   "before": "hub[0] + r < b[0] || hub[0] - r > b[3] || hub[1] + r < b[1] || hub[1] - r > b[4] || hub[2] + r < b[2] || hub[2] - r > b[5]",
-   "after": "false"
-  },
-  {
-   "id": "guard-disabled:heli/world.ts:66:discDepth:l > 1e-6",
-   "file": "src/heli/world.ts",
-   "line": 66,
-   "op": "guard-disabled",
-   "before": "l > 1e-6",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:heli/world.ts:66:discDepth:(x += ((x - hub[0]) / l) * 0.01), (y += ",
-   "file": "src/heli/world.ts",
-   "line": 66,
-   "op": "statement-removed",
-   "before": "(x += ((x - hub[0]) / l) * 0.01), (y += ((y - hub[1]) / l) * 0.01);",
    "after": ";"
   },
   {
@@ -313,132 +71,12 @@
    "after": "false"
   },
   {
-   "id": "guard-disabled:controller/helitask.ts:91:heliTaskStart:h === null",
-   "file": "src/controller/helitask.ts",
-   "line": 91,
-   "op": "guard-disabled",
-   "before": "h === null",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:controller/helitask.ts:159:heliTaskStep:X.heading = S.heading;",
-   "file": "src/controller/helitask.ts",
-   "line": 159,
-   "op": "statement-removed",
-   "before": "X.heading = S.heading;",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:heli/tasks.ts:412:TaskRun.stepWith:this.held = this.turn = 0;",
-   "file": "src/heli/tasks.ts",
-   "line": 412,
-   "op": "statement-removed",
-   "before": "this.held = this.turn = 0;",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:heli/tasks.ts:382:TaskRun.keep:this.sq += x * x * dt;",
-   "file": "src/heli/tasks.ts",
-   "line": 382,
-   "op": "statement-removed",
-   "before": "this.sq += x * x * dt;",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:heli/flight.ts:555:HeliFlight.contact:!G.known && !this.under",
+   "id": "guard-disabled:heli/flight.ts:562:HeliFlight.contact:!G.known && !this.under",
    "file": "src/heli/flight.ts",
-   "line": 555,
+   "line": 562,
    "op": "guard-disabled",
    "before": "!G.known && !this.under",
    "after": "false"
-  },
-  {
-   "id": "statement-removed:heli/flight.ts:583:HeliFlight.contact:n = S.n;",
-   "file": "src/heli/flight.ts",
-   "line": 583,
-   "op": "statement-removed",
-   "before": "n = S.n;",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:heli/flight.ts:626:HeliFlight.contact:!G.known",
-   "file": "src/heli/flight.ts",
-   "line": 626,
-   "op": "guard-disabled",
-   "before": "!G.known",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:heli/flight.ts:678:HeliFlight.followGround:this.seated = true;",
-   "file": "src/heli/flight.ts",
-   "line": 678,
-   "op": "statement-removed",
-   "before": "this.seated = true;",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:heli/flight.ts:679:HeliFlight.followGround:this.onGround = true;",
-   "file": "src/heli/flight.ts",
-   "line": 679,
-   "op": "statement-removed",
-   "before": "this.onGround = true;",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:heli/flight.ts:688:HeliFlight.followGround:a",
-   "file": "src/heli/flight.ts",
-   "line": 688,
-   "op": "guard-disabled",
-   "before": "a",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:heli/flight.ts:688:HeliFlight.followGround:a[2] = a[2]! + d;",
-   "file": "src/heli/flight.ts",
-   "line": 688,
-   "op": "statement-removed",
-   "before": "a[2] = a[2]! + d;",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:heli/flight.ts:274:HeliFlight.advance:!(T > 0) || this.lost",
-   "file": "src/heli/flight.ts",
-   "line": 274,
-   "op": "guard-disabled",
-   "before": "!(T > 0) || this.lost",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:heli/flight.ts:287:HeliFlight.advance:this.tau += STEP;",
-   "file": "src/heli/flight.ts",
-   "line": 287,
-   "op": "statement-removed",
-   "before": "this.tau += STEP;",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:heli/flight.ts:179:HeliFlight.place:this.floored",
-   "file": "src/heli/flight.ts",
-   "line": 179,
-   "op": "guard-disabled",
-   "before": "this.floored",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:heli/flight.ts:179:HeliFlight.place:s.p[2] = roof - this.K.skids[0]![2] - SA",
-   "file": "src/heli/flight.ts",
-   "line": 179,
-   "op": "statement-removed",
-   "before": "s.p[2] = roof - this.K.skids[0]![2] - SAG;",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:heli/flight.ts:185:HeliFlight.place:this.ref.set(d.v);",
-   "file": "src/heli/flight.ts",
-   "line": 185,
-   "op": "statement-removed",
-   "before": "this.ref.set(d.v);",
-   "after": ";"
   },
   {
    "id": "statement-removed:heli/flight.ts:320:HeliFlight.look:this.stick.fill(null);",
@@ -446,46 +84,6 @@
    "line": 320,
    "op": "statement-removed",
    "before": "this.stick.fill(null);",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:heli/flight.ts:369:HeliFlight.goWith:A.place = null;",
-   "file": "src/heli/flight.ts",
-   "line": 369,
-   "op": "statement-removed",
-   "before": "A.place = null;",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:heli/flight.ts:387:HeliFlight.meet:!boxHit(c.box, p[0]!, p[1]!, p[2]!, 8)",
-   "file": "src/heli/flight.ts",
-   "line": 387,
-   "op": "guard-disabled",
-   "before": "!boxHit(c.box, p[0]!, p[1]!, p[2]!, 8)",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:heli/flight.ts:394:HeliFlight.meet:put(x.what, pointDepth(c, x.P), x.what =",
-   "file": "src/heli/flight.ts",
-   "line": 394,
-   "op": "statement-removed",
-   "before": "put(x.what, pointDepth(c, x.P), x.what === \"tail\" ? soft : soft * 6);",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:heli/flight.ts:415:HeliFlight.strike:s_add(this.m, 0, 900 * Math.sin(t));",
-   "file": "src/heli/flight.ts",
-   "line": 415,
-   "op": "statement-removed",
-   "before": "s_add(this.m, 0, 900 * Math.sin(t));",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:heli/flight.ts:416:HeliFlight.strike:s_add(this.m, 1, 1100 * Math.cos(t));",
-   "file": "src/heli/flight.ts",
-   "line": 416,
-   "op": "statement-removed",
-   "before": "s_add(this.m, 1, 1100 * Math.cos(t));",
    "after": ";"
   }
  ]
