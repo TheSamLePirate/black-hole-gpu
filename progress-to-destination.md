@@ -409,8 +409,10 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   l'eau dessinée ; voiliers et bateaux à moteur à l'ancre dans les criques (`game/moorings.ts`, deux coques nouvelles, `scripts/build-boats.ts`). La mer n'est plus un sol dur.
 - Preuves : tests unitaires sur le contrôleur réel (`craft-afloat`, `sea-float`, `water-here`, `moorings`, `heli-world`) ; observé sur M1 Max dans la vraie page (e2e `craft-afloat` : chaque appareil suit la vague
   dessinée à 9 cm près au plus, en médiane ; e2e `moorings`) ; images et chiffres dans [PLAN-CE-QUI-FLOTTE](docs/PLAN-CE-QUI-FLOTTE.md) §6.
-- Limites / transitions restantes : aucune approche volée jusqu'à l'eau ; navette non essayée ; coût des bateaux non mesuré ; les explorateurs de preuve non relancés ; durées à flot du F-35 et de la navette
-  estimées ; réseau, sauvegarde et rediffusion non essayés.
+- Complété le même jour (09:50 UTC) : A320, F-35 et Ranger volés à la main jusqu'à l'eau dans la vraie page (e2e `ditching`) ; un appareil à flot, puis qui coule, vu par un autre joueur, deux pages en salle (e2e
+  `net-afloat`) ; sauvegarde éprouvée par test. Coût des bateaux mesuré sur kerr-mini : environ 2 ms avec un appareil à l'écran. Deux défauts vus sur ces images et réglés : le mur d'eau et la tempête levés par un
+  appareil qui glisse (`near-sea.ts` `glided`), la vue de poursuite qui passait sous l'eau (`piloting.ts` `eyeOverGround`).
+- Limites / transitions restantes : navette non essayée ; durées à flot du F-35 et de la navette estimées ; en salle, chaque page a sa propre vague ; la rediffusion ne garde pas l'état « à flot ».
 - Suite : une approche complète jusqu'à l'eau, la gerbe et le son de l'impact, puis l'optimisation.
 
 ### 2026-12-30 07:04 UTC — La mer d'Edmunds, la même que sur Terre (branche `feat/mer-edmunds`)

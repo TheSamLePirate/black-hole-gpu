@@ -20,6 +20,20 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** : à 110 m au-dessus de 43,0135° N, 6,2235° E, « Relief · 312 tiles » affiché : une nappe bleue unie, aux bords droits, posée sur les fonds clairs et jusqu'au pied de la plage. Relief chargé, la même vue est juste.
 - **Cause** : pas cherchée. **Piste** : l'eau proche et la mer du jeu se partagent la vue par la profondeur ; sur le relief grossier, l'une couvre l'autre. À rejouer en arrivant vite sur l'île.
 
+### En salle, deux joueurs n'ont pas la même vague au même instant (relevé le 30 décembre 2026, `feat/flotte`, ce Mac)
+
+- **Mesuré**, e2e `net-afloat`, deux pages : l'A320 à flot d'Ana, montré à Ben, s'écarte de 12 cm (médiane) de la vague dessinée chez Ben, pour une vague de 26 cm (8 cm pour 18 au passage suivant) ; décalée de deux secondes, la même vague tombe
+  plus près (7 cm). Un appareil vu chez un autre peut donc flotter au-dessus de son eau, ou dedans, de la hauteur de la houle au plus. Sa place, son inclinaison et son naufrage, eux, sont justes.
+- **Cause** : l'horloge des vagues part de 100 s à l'arrivée de chaque page (`near-sea.ts`, `s.clock`), et leur origine est le point où le joueur a rejoint la côte (`coastAnchor`).
+- **Pistes** : (1) une horloge tirée de l'heure de la salle et une origine prise sur une grille commune ; mais loin de son origine, le repère plat de la côte se décale de quelques mètres à 1 km : à étudier avant.
+  (2) Chez celui qui regarde, la hauteur moyenne reçue, plus sa propre vague à cet endroit.
+
+### L'œil à moitié sous l'eau : les collines au loin deviennent du sable nu (relevé le 30 décembre 2026, `feat/flotte`, ce Mac)
+
+- **Vu** : F-35 qui amerrit au large de l'Almanarre, la vue de poursuite un instant au ras de l'eau : au-dessus de la surface, le Mont des Oiseaux est une dune beige, sans ville ni arbres. La vue de poursuite ne plonge
+  plus (réglé le même jour) ; une caméra libre au même endroit peut encore le montrer.
+- **Cause supposée** : sous l'eau, le fond de l'eau proche est dessiné jusque sur la terre, par-dessus le décor du jeu ; pas vérifié. **Piste** : au-dessus du niveau de l'eau, garder l'image du jeu.
+
 ### Edmunds : une marche de sable d'un mètre, en escalier, au bord de quelques rivages (relevé le 30 décembre 2026, ce Mac)
 
 - **Vu** : à 57,77196° S, 189,14932° E, le sable s'arrête 0,9 m au-dessus de l'eau et le fond commence 1,6 m dessous ; vu de 40 m, le bord est en dents d'un mètre.

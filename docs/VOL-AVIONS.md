@@ -1301,7 +1301,7 @@ plus de 30 cm. Un terrain bas dont rien n'est connu reste du sol, une piste auss
 - **En salle** : les autres reçoivent la place et l'inclinaison réelles, donc voient l'appareil suivre la vague puis couler ; pas l'écume autour de sa coque.
 - **Missions et exercices** : un amerrissage n'est pas un atterrissage.
 - Éprouvé : ces deux recettes et le témoin du nez, volés au manche de 220 m jusqu'à l'eau par le contrôleur réel sur une mer inventée (`tests/craft-afloat.test.ts`) ; les appareils à flot dans la vraie page (e2e
-  `craft-afloat`). **Pas fait** : ces approches dans la vraie page ; la navette n'a aucun essai à elle.
+  `craft-afloat`) ; les deux recettes volées dans la vraie page le 30 décembre (e2e `ditching`). **Pas fait** : la navette n'a aucun essai à elle.
 
 ### 5.4 Approximations connues
 

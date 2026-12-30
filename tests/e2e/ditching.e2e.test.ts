@@ -24,6 +24,7 @@ const HAND = (
 ) => `(() => { const c = __bh.camera, o = ${JSON.stringify(o)}; c.gearDown = false; c.airFlight.cfg.flaps = o.flaps;
   c.pilot.throttle = 0.5; c.__own ??= c.pilotInput; let trim = 0, last = performance.now(); const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
   c.pilotInput = function (pad) { const i = c.__own.call(c, pad), G = c.geoNow(), a = c.attitudeNow(), now = performance.now(), dt = Math.min((now - last) / 1000, 0.1); last = now;
+    if ((__bh.renderer.nearSea?.sea?.water.under ?? -1) > 0) window.__dived = (window.__dived ?? 0) + 1;
     if (!G || c.ourLanded) { c.pilot.throttle = 0; return i; }
     const v = Math.max(c.airFlight.last?.speed ?? o.from, 30), off = ((G.alt > 45 ? -5 : G.alt > 15 ? -3 : -1.2) - G.vs) / v; trim = clamp(trim + off * 0.35 * dt, -0.1, 0.25);
     const low = o.flare && G.alt < 9, nose = low ? 0.13 : clamp(0.05 + trim + 0.7 * off, -0.12, 0.24);
@@ -86,6 +87,8 @@ test.skipIf(!E2E)(
         await app.shot(`${OUT}/${name}-afloat.png`);
         expect(after.lost).toBeNull();
         expect(after.sea!.way).toBeLessThan(12);
+        // (the view behind it stays out of the water: nose high at the touch, its tail's side went under)
+        expect(await app.js<number>("window.__dived ?? 0"), `${name}: images from under the water`).toBe(0);
         await app.js("(__bh.camera.pilotInput = __bh.camera.__own, 1)");
       }
       expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
