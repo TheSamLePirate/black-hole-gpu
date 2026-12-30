@@ -10,13 +10,13 @@ import { HeliFlight } from "../src/heli/flight";
 import { H145 } from "../src/heli/h145";
 import { HOIST } from "../src/heli/line";
 import { type GoSensed, goStep, newGo } from "../src/heli/nav";
-import { freshSystems, pressBottle, pressFire, setFailure, stepSystems, SWITCHES } from "../src/heli/systems";
+import { freshSystems, lampsOf, pressBottle, pressFire, setFailure, stepSystems, SWITCHES } from "../src/heli/systems";
 import { heliTaskOf, TaskRun, type TaskSample } from "../src/heli/tasks";
 import { clearSpot, discDepth } from "../src/heli/world";
 import { t, tf } from "../src/i18n";
 import type { Vec3 } from "../src/math/vec3";
 import { geoidUnder } from "../src/system/geoid";
-import { setGroundRelief } from "../src/system/our-surface";
+import { setGroundHere, setGroundRelief } from "../src/system/our-surface";
 import { setNearBuildingsSolids } from "../src/system/scenery-contact";
 import { flight, resetFlights } from "./helpers/flight";
 
@@ -91,6 +91,31 @@ describe("the EC130's cockpit, key by key", () => {
       "fireTest1 0",
       "hydraulicsTest 0",
     ]);
+  });
+  test("its navigation radio's knob: by the megahertz, by 50 kHz, round its band; no helicopter flown, its keys are silent", () => {
+    const { at, call, turned, g } = made();
+    g.nav[1] = 110;
+    turned("heli/nav/mhz", 1);
+    expect(g.nav[1]).toBe(111);
+    turned("heli/nav/khz", 1);
+    expect(g.nav[1]).toBe(111.05);
+    g.nav[1] = 117.5;
+    turned("heli/nav/mhz", 2);
+    expect(g.nav[1]).toBe(108.5);
+    at.flown = false;
+    expect(call("genReset")).toEqual([]);
+  });
+  test("a second code typed after the first: it too", () => {
+    const { deck, call } = made();
+    const X = deck.pages.xpdr;
+    X.mode = "ALT";
+    for (const k of "1234") call("xpdr", k);
+    for (const k of "4567") call("xpdr", k);
+    expect([X.code, X.typed]).toEqual(["4567", ""]);
+    // (half a code typed, then VFR: 7000, the next one from its first figure)
+    for (const k of "12") call("xpdr", k);
+    call("xpdr", "vfr");
+    expect([X.code, X.typed]).toEqual(["7000", ""]);
   });
   test("the heading's and the course's knobs: turned, said; no helicopter flown, nothing", () => {
     const { at, deck, turned } = made();
@@ -199,6 +224,9 @@ describe("its systems", () => {
     expect(one.supply).toEqual([20, 0]);
     stepSystems(one, { ...i, fuel: 0 });
     expect(one.supply).toEqual([0, 0]);
+    // (its tank filled again: its feed too)
+    stepSystems(one, { ...i, fuel: 400 });
+    expect(one.supply).toEqual([47, 0]);
     const S = freshSystems();
     S.cranking = [true, true];
     S.sw.engine2 = 0;
@@ -519,7 +547,314 @@ describe("what stands about it", () => {
   });
 });
 
+// (30 Dec 2026: the bench of the 29th, heli under its floor — what it broke and no test saw)
+describe("its orders, each to its own", () => {
+  test("each key asks its own aid; with no helicopter flown, its mode says so", () => {
+    const { c } = taken();
+    const asked = ["heliHelp", "heliRecover", "heliHome", "heliField", "heliTour", "heliGuard"] as const;
+    for (const f of asked) (c as unknown as Record<string, () => string>)[f] = () => f;
+    expect((["mode", "recover", "home", "field", "tour", "guard"] as const).map((w) => c.heliSystem(w))).toEqual([...asked]);
+    const g = ourGroundPose("earth", LAND.lat, LAND.lon, 0);
+    resetFlights();
+    const jet = flight({ ...g, landed: g.landed }, false, "f35");
+    expect(jet.c.heliMode("att")).toBe(t("No helicopter flown"));
+  });
+  test("its ground still coming in: said, and it waits; in: nothing said", () => {
+    const { R, c, F } = taken();
+    const says = t("The helicopter waits for the ground to load");
+    expect(R.msgs.includes(says)).toBe(false);
+    c.heliSet(c.heliRun!.home);
+    expect(R.msgs.includes(says)).toBe(false);
+    setGroundHere("earth", () => false);
+    try {
+      c.heliSet(c.heliRun!.home);
+      expect([F().wait > 0, R.msgs.filter((m) => m === says).length]).toEqual([true, 1]);
+      // (taken in the air, put there next: it waits for no ground)
+      c.heliSet(c.heliRun!.home, true);
+      expect([F().wait, R.msgs.filter((m) => m === says).length]).toEqual([0, 1]);
+    } finally {
+      setGroundHere("earth", null);
+    }
+  });
+  test("over the sea, taken in the air: at the speed and the height asked, not stopped in a hover", () => {
+    const { c, F } = taken({ at: SEA, ground: (q) => geoidUnder(q) });
+    c.heliRun = null;
+    const h = geoidUnder([Math.cos(0.7435) * Math.cos(0.1065), Math.cos(0.7435) * Math.sin(0.1065), Math.sin(0.7435)]) + 300;
+    expect(c.heliAir({ ...SEA, h, hdg: 90, speed: 40 })).toBeNull();
+    expect(Math.hypot(F().state.v[0]!, F().state.v[1]!)).toBeCloseTo(40, 0);
+    expect(F().geodetic().h).toBeCloseTo(h, 0);
+  });
+  test("the EC130 has no second engine to shut; nobody hangs from a hook; the cable a hand out of its door goes out", () => {
+    const one = taken({ craft: "ec130" });
+    expect(one.c.heliSystem("engine2")).toBe(tf("No such engine: {0}", "2"));
+    const { c, F } = taken({ agl: 12 });
+    expect(c.heliLine("hook", "rescuer")).toBe(t("Nothing for the hook"));
+    expect(c.heliLine("hook", "survivor")).toBe(t("Nothing for the hook"));
+    expect(F().line).toBeNull();
+    c.heliSystem("hoist");
+    const L = F().line!;
+    L.length = L.asked = HOIST.stowed + 0.1;
+    L.down = false;
+    expect(c.heliSystem("hoist")).toBe(t("The hoist pays out"));
+  });
+  test("a ship whose deck is not read yet: said; its flight let go: its speeds told from the ground again", () => {
+    const { R, c, run } = taken({ at: SEA, ground: (q) => geoidUnder(q) });
+    c.carrierSpawn("kiev", { lat: SEA.lat + 3000 / M, lon: SEA.lon, heading: 70, speed: 12, seed: 3 });
+    R.fly(0.1);
+    expect(c.heliShip()).toBe(t("Its deck is still loading"));
+    c.carriers = [];
+    c.carrierSpawn("ford", { lat: SEA.lat + 3000 / M, lon: SEA.lon, heading: 70, speed: 12, seed: 3 });
+    R.fly(0.2);
+    expect(c.heliShip()).toContain(CARRIER.ford.name);
+    R.fly(2);
+    expect(run().go!.at.heading! * (180 / Math.PI)).toBeWithin(68, 72);
+    expect(run().flight.follow).not.toBeNull();
+    expect(c.heliGoOff()).toBe(true);
+    expect(run().flight.follow).toBeNull();
+  });
+  test("a place on what moves goes with it; looked at from afar, then again over it", () => {
+    const { R, api, run, F } = taken({ agl: 40 });
+    const there = { lat: LAND.lat + 100 / M, lon: LAND.lon };
+    api.go({ ...there, name: "THERE", land: true });
+    const p = run().go!.to[0]!;
+    const seen = new Set<number>();
+    for (let k = 0; k < 300 && run().go; k++) {
+      R.fly(0.1);
+      seen.add(p.seen ?? 0);
+    }
+    expect([...seen].sort()).toEqual([1, 2]);
+    api.air({ ...LAND, h: GROUND + 40, hdg: 90, speed: 0 });
+    api.go({ lat: LAND.lat + 900 / M, lon: LAND.lon, name: "THERE" });
+    F().follow = [10, 5, 0];
+    R.fly(0.1);
+    const q = run().go!.to[0]!;
+    const [la, lo] = [q.lat, q.lon];
+    R.fly(4);
+    expect((q.lat - la) * 6_371_000).toBeWithin(19, 21);
+    expect((q.lon - lo) * 6_371_000 * Math.cos(q.lat)).toBeWithin(38, 42);
+  });
+  test("its autopilot's computers failed: damped, said; both engines out on its way: let go, said once", () => {
+    const { R, c, run, F, api } = taken({ agl: 200 });
+    api.go({ lat: LAND.lat + 9000 / M, lon: LAND.lon, name: "THERE" });
+    R.fly(2);
+    F().state.engines = [false, false];
+    R.fly(0.5);
+    expect([run().go, R.msgs.filter((m) => m === t("Autopilot off — both engines out")).length]).toEqual([null, 1]);
+    // (the pilot touched nothing: not said to be the stick's doing)
+    expect(R.msgs).not.toContain(t("Autopilot off — the stick"));
+    c.heliAir({ ...LAND, h: GROUND + 200 });
+    R.msgs.length = 0;
+    run().sys.failed.autopilot = true;
+    c.heliRun!.flight.afcs.mode = "att";
+    R.fly(0.2);
+    expect(F().afcs.mode).toBe("sas");
+    expect(R.msgs.filter((m) => m === t("Its autopilot computers have failed: damped at the best")).length).toBe(1);
+  });
+  test("told to land there where it hovers, a mast under it: aside at once, not down first; landed beside it", () => {
+    const { R, api, run, F } = taken({ agl: 13.5 });
+    const seg = Float32Array.of(-0.3, 2, 0.3, 2, 0.3, 2, 0.3, 2.6, 0.3, 2.6, -0.3, 2.6, -0.3, 2.6, -0.3, 2);
+    setNearBuildingsSolids(() => [{ origin: LAND, leaves: [{ seg, bottom: GROUND, top: GROUND + 5 }] }]);
+    R.fly(3);
+    api.go({ ...LAND, name: "THERE", land: true });
+    const said = () => R.msgs.some((m) => m.startsWith("Something stands there"));
+    const phases: string[] = [];
+    for (let k = 0; k < 300 && !said(); k++) {
+      phases.push(run().go!.at.phase);
+      R.fly(1 / 30);
+    }
+    expect(said()).toBe(true);
+    // (the witness: it had begun to come down)
+    expect(phases.at(-1)).toBe("down");
+    const go = run().go!;
+    expect(go.at.phase).toBe("slow");
+    // (in that same frame, on its way to the new place)
+    const [e, n] = F().offsetTo(go.to[0]!.lat, go.to[0]!.lon);
+    const G = F().afcs.guide!;
+    expect((G.east * e + G.north * n) / Math.hypot(e, n)).toBeGreaterThan(0.12);
+    for (let k = 0; k < 400 && run().go; k++) R.fly(0.25);
+    expect(api.state()).toMatchObject({ onGround: true, lost: null });
+  });
+  test("lost while an engine starts: its start over, said once", () => {
+    const { R, run, F } = taken();
+    const S = run().sys;
+    F().state.engines[0] = false;
+    R.fly(0.1);
+    S.cranking[0] = true;
+    S.n1[0] = 70;
+    F().lost = "hull";
+    R.msgs.length = 0;
+    R.fly(0.5);
+    expect([S.cranking[0], R.msgs.filter((m) => m === tf("Engine {0} running", 1)).length]).toEqual([false, 1]);
+  });
+  test("its low fuel lamp: under 24 kg in the tank that feeds it", () => {
+    const { run } = taken({ craft: "ec130" });
+    const S = run().sys;
+    const lit = (kg: number) => {
+      S.supply = [kg, 0];
+      return lampsOf(S, { nr: 1, engines: [true, false], torque: [0.3, 0] } as unknown as Parameters<typeof lampsOf>[1]).fuel1;
+    };
+    expect([lit(23), lit(25)]).toEqual([true, false]);
+  });
+});
+
+describe("what it stands on, what it meets", () => {
+  const AT = { lat: 0.75, lon: 0.1, heading: Math.PI / 2 };
+  const LET_GO = { roll: 0, pitch: 0, yaw: 0, lever: 0, climb: 0 };
+  const block = (x0: number, y0: number, x1: number, y1: number, z0: number, z1: number) =>
+    prism([x0, y0, x1, y0, x1, y0, x1, y1, x1, y1, x0, y1, x0, y1, x0, y0], z0, z1);
+  const foot = (F: HeliFlight) => F.state.p[2]! + H145.skids[0]![2];
+  test("on a roof, its ground not known yet: on that roof at once; its ground come in: still on it", () => {
+    let h: number | null = null;
+    const F = new HeliFlight(AT, () => h, { solids: () => [block(-20, -20, 20, 20, -2, 12)] });
+    F.place(AT);
+    expect(foot(F)).toBeCloseTo(12, 0);
+    h = F.anchor.h;
+    for (let k = 0; k < 10; k++) F.advance(1 / 60, LET_GO);
+    expect([F.lost, foot(F) > 11]).toEqual([null, true]);
+  });
+  test("its ground and the building there come in together: on its roof in that same frame", () => {
+    let h: number | null = null;
+    let there: Collider[] = [];
+    const F = new HeliFlight(AT, () => h, { solids: () => there });
+    F.advance(1 / 60, LET_GO);
+    h = F.anchor.h;
+    there = [block(-20, -20, 20, 20, -2, 12)];
+    F.advance(1 / 60, LET_GO);
+    expect(foot(F)).toBeWithin(11.8, 12.1);
+  });
+  /** a deck at `z` over where it is set, going east, north, up at `v` [m/s], under it at the time `t.s` */
+  const onDeck = (v: [number, number, number], z = 12) => {
+    const t = { s: 0 };
+    const F: HeliFlight = new HeliFlight(AT, () => 100);
+    const A = F.anchor;
+    const out = (x: readonly number[]) => [0, 1, 2].map((k) => A.e[k]! * x[0]! + A.n[k]! * x[1]! + A.u[k]! * x[2]!) as Vec3;
+    const up = (q: ArrayLike<number>) => [0, 1, 2].reduce((a, k) => a + (q[k]! - A.origin[k]!) * A.u[k]!, 0);
+    F.world = { deck: (q) => ({ h: up(q) - z - v[2] * t.s, n: out([0, 0, 1]), v: out(v) }) };
+    F.place(AT);
+    return { F, t, over: () => foot(F) - z - v[2] * t.s };
+  };
+  test("on a deck that rises, long frames: its skids on it all the way, not left behind within a frame", () => {
+    const { F, t, over } = onDeck([0, 0, 2]);
+    const seen: number[] = [];
+    for (let k = 0; k < 40; k++) {
+      F.advance(0.1, LET_GO);
+      t.s += 0.1;
+      seen.push(over());
+    }
+    expect(F.lost).toBeNull();
+    for (const x of seen) expect(x).toBeWithin(-0.06, -0.02);
+  });
+  test("set on a deck under way: nothing asked of it; its reference moved aside in a hover: the place it held let go", () => {
+    const { F } = onDeck([8, 0, 0]);
+    expect([F.afcs.ahead, Math.round(F.ref[0]!)]).toEqual([0, 8]);
+    const H = new HeliFlight(AT, () => 100);
+    H.placeAir({ ...AT, h: 160 }, 0);
+    for (let k = 0; k < 180; k++) H.advance(1 / 60, LET_GO);
+    expect(H.afcs.place).not.toBeNull();
+    // (its nose east: north is aside)
+    H.follow = [0, 6, 0];
+    H.advance(1 / 60, LET_GO);
+    expect(H.afcs.place).toBeNull();
+  });
+  test("its ground come in: set on it, then free to leave it", () => {
+    let h: number | null = null;
+    const F = new HeliFlight(AT, () => h);
+    F.advance(1 / 60, LET_GO);
+    h = 250;
+    for (let k = 0; k < 60; k++) F.advance(1 / 60, LET_GO);
+    const z = F.state.p[2]!;
+    for (let k = 0; k < 480; k++) F.advance(1 / 60, { ...LET_GO, lever: 1, climb: 1 });
+    expect([F.lost, F.state.p[2]! - z > 3]).toEqual([null, true]);
+  });
+  test("on a slope, a finer relief 3 m lower: down with it, held where it stands; lost, it lies where it fell", () => {
+    let h = 100;
+    const slope = (lat: number) => h + (lat - AT.lat) * 6_371_000 * 0.12;
+    const F = new HeliFlight(AT, slope);
+    for (let k = 0; k < 240; k++) F.advance(1 / 60, LET_GO);
+    const at = [...F.state.p];
+    h = 97;
+    let fast = 0;
+    for (let k = 0; k < 60; k++) {
+      F.advance(1 / 60, LET_GO);
+      fast = Math.max(fast, Math.hypot(...F.state.v));
+    }
+    expect([F.lost, F.state.p[2]! - at[2]! < -2.8]).toEqual([null, true]);
+    expect(fast).toBeLessThan(0.1);
+    F.lost = "hull";
+    const lies = [...F.state.p];
+    h = 100;
+    F.advance(1 / 60, LET_GO);
+    expect([...F.state.p]).toEqual(lies);
+  });
+  test("fallen onto a roof over a slope: it is the structure that broke it, held level under its skids", () => {
+    // (heights from where it is put in the air: the roof 5 m under it, the ground 17 m)
+    const F = new HeliFlight(AT, (lat) => 100 + (lat - AT.lat) * 6_371_000 * 0.3, { solids: () => [block(-20, -20, 20, 20, -30, -5)] });
+    F.placeAir({ ...AT, h: 117 }, 0);
+    F.state.v[2] = -14;
+    for (let k = 0; k < 60 && !F.lost; k++) F.advance(1 / 60, LET_GO);
+    expect([F.lost, F.struck]).toEqual(["ground", "structure"]);
+    F.placeAir({ ...AT, h: 117 }, 0);
+    for (let k = 0; k < 900; k++) F.advance(1 / 60, { ...LET_GO, lever: -1, climb: -1 });
+    expect([F.lost, F.onGround]).toEqual([null, true]);
+    // (upright: the roof bears it, not the slope under it)
+    expect(F.R[8]!).toBeGreaterThan(0.9995);
+  });
+  test("backed into a post its rotor passes over: its tail", () => {
+    const F = new HeliFlight(AT, () => 100);
+    F.world = { solids: () => [block(-14, -0.3, -13.4, 0.3, -10, 0.1)] };
+    F.placeAir({ ...AT, h: 160 }, -3);
+    F.afcs.ahead = -3;
+    for (let k = 0; k < 360 && !F.lost; k++) F.advance(1 / 60, LET_GO);
+    expect([F.lost, F.struck]).toEqual(["tail", "structure"]);
+  });
+  test("its blades in the leaves shake it both ways: in roll and in pitch", () => {
+    const shaken = (what: Collider[]) => {
+      const F = new HeliFlight(AT, () => 100);
+      F.world = { solids: () => what };
+      F.placeAir({ ...AT, h: 160 }, 4);
+      F.afcs.ahead = 4;
+      // (its turn rate's jerk from one step to the next: a shake at its blades' pace, no drag nor pilot's gives one so quick)
+      const most = [0, 0];
+      let w = [0, 0],
+        d = [0, 0];
+      for (let k = 0; k < 720 && !F.lost; k++) {
+        F.advance(1 / 240, LET_GO);
+        const now = [F.state.w[0]!, F.state.w[1]!];
+        const dn = now.map((x, a) => x - w[a]!);
+        if (k > 2) for (const a of [0, 1]) most[a] = Math.max(most[a]!, Math.abs(dn[a]! - d[a]!));
+        [w, d] = [now, dn];
+      }
+      return most;
+    };
+    const clear = shaken([]),
+      leaves = shaken([cylinder(12, 7.2, 2, -3, 5, "foliage")]);
+    for (const a of [0, 1]) {
+      expect(clear[a]!).toBeLessThan(0.00002);
+      expect(leaves[a]!).toBeGreaterThan(0.0002);
+    }
+  });
+  test("a wall a hand past its blades' tips is not in them", () => {
+    expect(discDepth(block(5.42, -3, 7, 3, -5, 5), [0, 0, 0], [0, 0, 1])).toBe(0);
+    expect(discDepth(block(5.2, -3, 7, 3, -5, 5), [0, 0, 0], [0, 0, 1])).toBeGreaterThan(0);
+    // (a thin wall well inside its tips: measured a hair past its face, 1 cm)
+    expect(discDepth(block(3, -0.5, 3.2, 0.5, -5, 5), [0, 0, 0], [0, 0, 1])).toBeCloseTo(0.06, 4);
+  });
+});
+
 describe("an exercise's marks", () => {
+  test("its error from the place kept; a step passed, its hold and its turn begun anew", () => {
+    const r = new TaskRun(heliTaskOf("hover")!);
+    r.keep(3, 1);
+    r.keep(4, 1);
+    expect(r.rms).toBeCloseTo(Math.sqrt(12.5), 6);
+    const two = new TaskRun({
+      ...heliTaskOf("hover")!,
+      steps: [0, 1].map(() => ({ say: { fr: "", en: "" }, until: () => true, hold: 1 })) as never,
+    });
+    two.stepWith({ ...calm, dt: 1.2, turned: 50 });
+    expect([two.step, two.held, two.turn]).toEqual([1, 0, 0]);
+    expect(two.stepWith({ ...calm, dt: 0.5 })).toEqual([]);
+  });
   const calm: TaskSample = {
     ...{ dt: 0.1, onGround: false, agl: 3, east: 0, north: 0, dist: 0, speed: 0, climb: 0, turned: 0, nr: 1, engines: 2, touch: 0 },
     ...{ hook: false, hoist: false, lean: 0, crate: null, person: "found", lost: false },
@@ -586,6 +921,23 @@ describe("an exercise's marks", () => {
     expect(pad.h).toBe(5);
     R.fly(2);
     expect(pad.h).toBeCloseTo(GROUND, 0);
+  });
+  test("one that begins in the air over a ground not known: said, not begun; its turns are what it turned since", () => {
+    const w = task();
+    setGroundRelief("earth", (() => null) as never);
+    expect(w.api.task("autorotation")).toBe(t("The helicopter waits for the ground to load"));
+    const { R, api, c } = task();
+    api.task("hover");
+    api.air({ ...LAND, h: GROUND + 40, hdg: 90, speed: 0 });
+    let turned = 0;
+    c.heliTask!.run.stepWith = (s) => ((turned += s.turned), []);
+    c.heliTask!.heading = c.heliRun!.flight.sensed().heading;
+    const from = c.heliTask!.heading;
+    api.ap({ hdg: 150 });
+    R.fly(8);
+    const now = c.heliRun!.flight.sensed().heading;
+    expect(Math.abs(now - from)).toBeGreaterThan(0.3);
+    expect(turned).toBeCloseTo(((now - from) * 180) / Math.PI, 0);
   });
   test("one that begins in the air where it cannot fly: said why, not begun", () => {
     const { api, c } = task();

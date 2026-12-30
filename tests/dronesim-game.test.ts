@@ -5,6 +5,7 @@ import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { DRONE_AHEAD_M, placementAhead, radioFromInput } from "../src/controller/droneflight";
 import { idleRadio } from "../src/drone/fc/controller";
 import { fleet } from "../src/fleet";
+import { advanceFrameClock } from "../src/frameclock";
 import { ourGroundPose } from "../src/game/place";
 import { dot } from "../src/math/vec3";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
@@ -62,6 +63,30 @@ function droneAtEdwards(): Run {
   run.c.s.vessel = "drone";
   run.fly(0.2);
   return run;
+}
+
+/** Frames flown with a pad whose throttle stick is « centre » at `ly` (its raw Y: down +), read as lens.ts does. */
+function fly3d(run: Run, seconds: number, ly = 0) {
+  const c = run.c;
+  c.s.droneThrottle = "centre";
+  const pad = {
+    move: [0, 0, 0, 0],
+    look: [0, 0],
+    zoom: 0,
+    fast: false,
+    actions: [],
+    active: true,
+    id: "Test pad (standard)",
+    held: [],
+    axes: [0, ly, 0, 0],
+    values: [] as number[],
+  };
+  for (let i = 0; i < Math.round(seconds * 30); i++) {
+    advanceFrameClock(1000 / 30);
+    c.dronePadOut = c.dronePad.step(pad.axes, pad.values, 2, "centre");
+    c.flyShip(1 / 30, pad as never);
+    if (Number.isFinite(c.shipTime)) c.time = c.shipTime;
+  }
 }
 
 /** The camera's craft (the flown one's pose) as a geodetic place [m over the ellipsoid]. */
@@ -211,6 +236,91 @@ describe("the drone flown by the game's frame", () => {
     const [f] = R.flight.localAxes();
     const n = Math.hypot(f[0], f[1]);
     expect((R.view.h[0] * f[0] + R.view.h[1] * f[1]) / n).toBeGreaterThan(0.999);
+  });
+
+  test("set down elsewhere: its trace on the map begun again, its place read again until it is armed", () => {
+    const run = droneAtEdwards();
+    const c = run.c;
+    run.fly(5);
+    c.droneArm(true);
+    run.fly(0.5);
+    c.pilot.throttle = 0.7;
+    run.fly(1.5);
+    const R = c.droneRun!;
+    expect(R.trail!.length).toBeGreaterThan(3);
+    // (armed: its place no longer read again)
+    expect(R.asked).toBe(null);
+    const D = Math.PI / 180;
+    c.droneSetDown({ lat: EDWARDS.lat * D + 1e-5, lon: EDWARDS.lon * D, heading: 0 });
+    expect(R.trail).toEqual([]);
+    expect(R.asked!.at).toBe(R.home);
+    expect(R.home.lat).toBeCloseTo(EDWARDS.lat * D + 1e-5, 9);
+  });
+
+  test("its first frame: the throttle the craft before left up is let go", () => {
+    setGroundRelief("earth", () => GROUND_M);
+    const g = ourGroundPose("earth", EDWARDS.lat, EDWARDS.lon, 0);
+    const run = flight({ ...g, landed: g.landed }, false, "drone");
+    run.c.onJetStart = () => {};
+    run.c.pilot.throttle = 0.8;
+    run.fly(1 / 30);
+    expect(run.c.droneRun).toBeDefined();
+    expect(run.c.pilot.throttle).toBe(0);
+  });
+
+  test("the view's tilt is the model's own until the player sets one: at its first set-down, and made anew as another", () => {
+    setGroundRelief("earth", () => GROUND_M);
+    const taken = (tilt?: number) => {
+      const g = ourGroundPose("earth", EDWARDS.lat, EDWARDS.lon, 0);
+      const run = flight({ ...g, landed: g.landed }, false, "f35");
+      run.c.onJetStart = () => {};
+      run.c.s.dronePreset = "whoop-65";
+      if (tilt !== undefined) run.c.s.droneCamTilt = tilt;
+      run.fly(0.2);
+      run.c.s.vessel = "drone";
+      run.fly(0.2);
+      return run;
+    };
+    // (the setting's default is the 5-inch's 30°: the whoop has 15°)
+    const run = taken();
+    expect(run.c.s.droneCamTilt).toBe(15);
+    expect(run.c.droneRun!.flight.af.camera.tiltDeg).toBe(15);
+    // (made anew at the relaunch as the 7-inch: 25°)
+    run.c.s.dronePreset = "longrange-7";
+    run.c.droneRelaunch();
+    expect(run.c.s.droneCamTilt).toBe(25);
+    expect(run.c.droneRun!.flight.af.camera.tiltDeg).toBe(25);
+    // (the witness: the player's own 42° kept, both times)
+    const own = taken(42);
+    expect(own.c.s.droneCamTilt).toBe(42);
+    own.c.s.dronePreset = "longrange-7";
+    own.c.droneRelaunch();
+    expect(own.c.s.droneCamTilt).toBe(42);
+  });
+
+  test("in 3D: the arm switch on with the stick away from its middle says why; armed, the keys push the throttle about the stick", () => {
+    const run = droneAtEdwards();
+    const c = run.c;
+    fly3d(run, 5.5);
+    expect(c.droneRun!.flight.fc.feature3d).toBe(true);
+    expect(c.pilot.throttle).toBe(0.5);
+    fly3d(run, 0.1, -0.8);
+    expect(c.droneSystem("arm")).toBe("Arm switch on — not armed: let the throttle stick go to its middle (3D)");
+    c.droneSystem("arm");
+    fly3d(run, 0.2);
+    expect(c.droneSystem("arm")).toBe("Drone armed");
+    fly3d(run, 0.2);
+    expect(c.droneRun!.flight.fc.arming.armed).toBe(true);
+    // (the stick half up, then the throttle key held with the stick let go: half its travel)
+    fly3d(run, 1 / 30, -0.6);
+    expect(c.pilot.throttle).toBeGreaterThan(0.7);
+    // (⇧ is the throttle after 0.1 s held: a shortcut's modifier before)
+    c.codes.add("ShiftLeft");
+    fly3d(run, 0.2);
+    expect(c.pilot.throttle).toBeCloseTo(1, 6);
+    c.codes.delete("ShiftLeft");
+    fly3d(run, 1 / 30);
+    expect(c.pilot.throttle).toBeCloseTo(0.5, 6);
   });
 
   test("the Earth's ground not read yet: refused, said, the craft kept", () => {

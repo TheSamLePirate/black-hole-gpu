@@ -3,6 +3,18 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Relevé par le banc de mutation (30 décembre 2026)
+
+### Hélicoptères : le rotor traverse parfois le bord d'un sapin sans que le jeu le voie (relevé le 30 décembre 2026, `feat/mutation-heli-drone`)
+
+- **Où** : `src/heli/world.ts` `discDepth`. Le disque du rotor n'est essayé qu'en un ou deux points : le plus proche de l'axe du sapin et, pour un mur, le bord et le milieu.
+- **Mesuré** (calcul hors du jeu, kerr-mini, 20 000 sapins de 8 à 22 m tirés au hasard par inclinaison ; référence : le disque lu en 200 points environ) : parmi les
+  contacts plus profonds que les 50 cm de brindilles admis, 1,4 % ne sont pas vus à 5° d'inclinaison du rotor, 2,5 % à 10°, 3,4 % à 15°, 4,4 % à 25°.
+  Dans presque tous ces cas, le jeu voit des brindilles au lieu du choc ; il ne voit rien du tout dans 0,1 % des cas à 10° et 1,7 % à 25°.
+- **Effet** : au plus fort de l'inclinaison, un rotor peut entrer un instant de plus dans un sapin avant la perte. Aucun choc inventé.
+- **Piste** : lire aussi le bord bas du disque. C'est un changement du vol : à décider par Sam. Le mutant `discDepth:c.kind !== "prism"` reste survivant pour cette raison, sans excuse
+  « équivalent ».
+
 ## Relevés en fusionnant les cartes (30 décembre 2026)
 
 ### ~~Un worker ajouté casse `main` sans que les contrôles rapides le voient~~ (relevé et réglé le 30 décembre 2026, `feat/cartes-aaa` : le commit qui déplace le worker des cartes dans `src/chart/`)

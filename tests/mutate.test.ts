@@ -3,11 +3,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   changedLines,
+  type Domain,
   DOMAINS,
+  equivalentsOf,
   goesThrough,
+  judgedBy,
   leastOf,
   linesOf,
   mergeParts,
+  type Mutant,
   nightlyJobs,
   onChanged,
   type Part,
@@ -91,6 +95,12 @@ describe("the tests a mutant is judged by", () => {
     expect(goesThrough(u, "src/a.ts", 5, 7)).toBe(true);
     expect(goesThrough(u, "src/c.ts", 4, 4)).toBe(false);
   });
+  test("a line counted 0 is no proof it was not run: the tests that load its file judge it too, after the others", () => {
+    const other = { lines: linesOf("SF:src/a.ts\nDA:3,5\nend_of_record\n") };
+    const none = { lines: linesOf("SF:src/b.ts\nDA:1,1\nend_of_record\n") };
+    expect(judgedBy([u, none, other], "src/a.ts", 3, 3)).toEqual({ first: [other], then: [u] });
+    expect(judgedBy([u, none], "src/c.ts", 3, 3)).toEqual({ first: [], then: [] });
+  });
   test("a file a command; a long test alone, every other in what is left — one added later too", () => {
     const cmd = ["env", "D=3", "bun", "test", "--bail", "tests/a.test.ts"];
     expect(perFile([[...cmd, "tests/b.test.ts"], cmd])).toEqual([cmd, [...cmd.slice(0, 5), "tests/b.test.ts"], cmd]);
@@ -139,6 +149,27 @@ describe("every explorer has its mutation domain or a stated reason", () => {
     expect(holes([...EXPLORERS, { file: "new-explore.test.ts" }], NO_MUTATION)).toEqual(["new-explore.test.ts"]);
     const { "settings-parity.test.ts": _, ...rest } = NO_MUTATION;
     expect(holes(EXPLORERS, rest)).toEqual(["settings-parity.test.ts"]);
+  });
+
+  test("each claim of equivalence names a mutant of today's code, and no line number: the code moves, the claim stays", () => {
+    for (const d of DOMAINS) {
+      expect([d.id, equivalentsOf(d, d.mutants(read)).lost]).toEqual([d.id, []]);
+      expect(Object.keys(d.equivalent ?? {}).filter((k) => /\.ts:\d/.test(k))).toEqual([]);
+    }
+  });
+
+  test("witnesses: a claim holds when its line moves, names the one it says of two alike, is told lost once its text is gone", () => {
+    const at = (line: number, text: string) => ({ id: `statement-removed:a.ts:${line}:f:${text}` }) as Mutant;
+    const of = (key: string, ms: Mutant[]) => {
+      const r = equivalentsOf({ equivalent: { [key]: "why" } } as unknown as Domain, ms);
+      return [[...r.of.keys()].map((m) => m.id), r.lost.length];
+    };
+    const two = [at(3, "x = 0;"), at(9, "x = 0;")];
+    expect(of("a.ts:f:x = 0;", [two[1]!])).toEqual([[two[1]!.id], 0]);
+    expect(of("a.ts:f:x = 0;", two)).toEqual([two.map((m) => m.id), 0]);
+    expect(of("a.ts:f:x = 0; #2", two)).toEqual([[two[1]!.id], 0]);
+    expect(of("a.ts:f:x = 0; #2", [two[0]!])).toEqual([[], 1]);
+    expect(of("a.ts:f:x = 1;", two)).toEqual([[], 1]);
   });
 
   test("each new domain's mutants are real changes at their place, each id once", () => {
