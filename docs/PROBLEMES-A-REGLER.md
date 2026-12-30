@@ -15,6 +15,20 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** : couchant d'Edmunds, à 40 m de haut ([première image](progress/mer-edmunds/me4-me5.jpg)) : l'éclat, étroit de près, devient une plaque large entre 450 m et 1 300 m environ. Une marque semblable se devine à l'Almanarre.
 - **Cause supposée** : le passage aux vagues lointaines d'Overclock, plus rugueuses ; pas vérifié. **Piste** : comparer la rugosité des deux nappes à leur raccord, dans le cœur commun.
 
+### ~~Porquerolles : une tache de sable aux bords droits sous l'eau~~ réglé sur `feat/mer-optim` (30 déc.)
+
+- **Vu** sur la planche des mouillages. **Cause**, mesurée sur une grille de 160 × 160 : dans les petites criques, la mesure des fonds (115 m par case) compte de la terre, donc aucun fond ; la mer proche en devinait un
+  d'après les collines derrière, jusqu'à 18 m au bord, à côté des 1 à 3 m mesurés juste après. La tache était la limite entre les deux.
+- **Réglé** (`near-coast.ts` `hint`) : sans mesure, l'eau n'est pas plus profonde que la mesure la plus proche, à 160 m près, puis de moins en moins jusqu'à 320 ; le pied d'un cap, dont la mesure voisine est profonde, ne change pas
+  ([avant et après](progress/mer-proche/porquerolles-fond-avant-apres.jpg), `tests/near-coast.test.ts`).
+
+### Un appareil au ras de l'eau : de larges bandes blanches (relevé le 30 décembre 2026, `feat/flotte`, ce Mac)
+
+- **Vu** sur les captures des amerrissages ([planche](progress/flotte/amerrissages.jpg)). Deux causes, lues sur les images, pas encore coupées une à une :
+  - F-35, en approche : dans l'air, ses filets de condensation aux bouts d'ailes. Fins près de l'aile, ils passent tout contre la caméra de poursuite et couvrent alors une bande opaque de l'image.
+  - Ranger, F-35 au contact : le sillage que le jeu peint sur l'eau (`trace.wgsl` `seaCraftWake`), étiré en aplats aux bords crénelés à 100 m/s.
+- **Pistes** : effacer un filet à moins d'une quinzaine de mètres de l'œil ; casser l'écume du sillage dans la longueur, et adoucir son bord.
+
 ### Porquerolles : une dalle bleue couvre les hauts-fonds tant que le relief charge (relevé le 30 décembre 2026, ce Mac)
 
 - **Vu** : à 110 m au-dessus de 43,0135° N, 6,2235° E, « Relief · 312 tiles » affiché : une nappe bleue unie, aux bords droits, posée sur les fonds clairs et jusqu'au pied de la plage. Relief chargé, la même vue est juste.
