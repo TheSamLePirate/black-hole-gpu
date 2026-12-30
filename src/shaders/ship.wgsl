@@ -780,15 +780,32 @@ fn lightClip(p: vec3f) -> vec3f { return lightClipB(p, S.bound); }
 fn shadowVs(v: VIn, @builtin(instance_index) ii: u32) -> @builtin(position) vec4f {
   return shadowClip(v, ii);
 }
-fn shadowClip(v: VIn, ii: u32) -> vec4f {
-  // (the cockpit's glass lets the light in: out of the map)
-  if (abs(v.mat - 71.0) < 0.5) { return vec4f(2.0, 2.0, 2.0, 1.0); }
-  // (posed as drawn: the F-35's parts, a missile's fins, a ground unit's turret and gun — their shadows turning with them)
-  let q = select(
+// (posed as drawn: the F-35's parts, a missile's fins, a ground unit's turret and gun — their shadows turning with them)
+fn castPos(v: VIn, ii: u32) -> vec3f {
+  return select(
     select(v.pos, jetPos(v, ii), isJet(v.mat)),
     shipPos(v, ii),
     ((isFin(v.mat) || isTurret(v.mat)) && inst[ii].flags.w > 0.5) || isTrafficGear(v.mat) || isTrafficRig(v.mat) || gisAnimated(v, ii),
   );
+}
+// The shadow it casts on the sea at rest (S.sea), the way the light comes, in the view's whole image: the near sea reads it under each of its waves
+// (near-sea.wgsl inShadow).
+@vertex
+fn seaShadowVs(v: VIn, @builtin(instance_index) ii: u32) -> @builtin(position) vec4f {
+  if (abs(v.mat - 71.0) < 0.5) { return vec4f(2.0, 2.0, 2.0, 1.0); }
+  let p = (inst[ii].model * vec4f(castPos(v, ii), 1.0)).xyz;
+  let l = fromProbe(sh[9].xyz);
+  let h = dot(S.sea.xyz, p) - S.sea.w;
+  // (what is under the sea already: straight up to it)
+  let q = p - select(S.sea.xyz * h, l * (h / max(dot(l, S.sea.xyz), 0.02)), h > 0.0);
+  return vec4f(q.x / S.proj.x, q.y / S.proj.y, NEAR, q.z);
+}
+@fragment
+fn seaShadowFs() -> @location(0) vec4f { return vec4f(1.0); }
+fn shadowClip(v: VIn, ii: u32) -> vec4f {
+  // (the cockpit's glass lets the light in: out of the map)
+  if (abs(v.mat - 71.0) < 0.5) { return vec4f(2.0, 2.0, 2.0, 1.0); }
+  let q = castPos(v, ii);
   // (its half: the sphere holds the caster — none crosses into the other)
   let second = inst[ii].flags.y > 1.5;
   let c = lightClipB((inst[ii].model * vec4f(q, 1.0)).xyz, select(S.bound, S.bound2, second));

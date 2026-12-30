@@ -89,6 +89,8 @@ export interface NearSeaTarget {
   sceneDepth: GPUBuffer;
   /** the moving surfaces' motion, asked when the water is drawn (renderer.ts sceneMotion) */
   motion: () => GPUTexture;
+  /** what the craft shade of the sea at rest, in the image (ship.ts encodeSeaShadow); null: none */
+  shadows?: GPUTexture | null;
 }
 type Profile = (label: string) => GPUComputePassDescriptor;
 
@@ -125,7 +127,9 @@ export function beachAlbedo(seen: Vec3, sky: Vec3, height: number, sunlight: Vec
   // (its hue within what sands have: a lawn's or a lit wall's does not tint it whole)
   return a.map((c, i) => to * Math.min(Math.max(c / mean, [0.95, 0.85, 0.5][i]!), [1.35, 1.08, 1.02][i]!)) as Vec3;
 }
-const FLOATS = 20 + 28 + 4 + 64 + 4;
+/** How much of the light on it a craft's shadow leaves the water: the sky's share of it, and a third of the rest, come in through the water beside. */
+export const shadeLeft = (sky: number, sun: number): number => 1 - 0.7 * (sun > 0 ? sun / (sky + sun) : 0);
+const FLOATS = 20 + 28 + 4 + 64 + 4 + 8;
 /** the ground's news is read again no sooner than this after the last [ms] */
 const AGAIN_MS = 2500;
 
@@ -238,6 +242,7 @@ export class NearSeaLayer {
   private uni: GPUBuffer;
   private samp: GPUSampler;
   private skyTex: GPUTexture;
+  private noShadow: GPUTexture;
   private target: {
     scene: GPUTexture;
     small: GPUTexture | null;
@@ -260,6 +265,12 @@ export class NearSeaLayer {
       size: [128, 64],
       format: "rgba16float",
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
+    });
+    this.noShadow = device.createTexture({
+      label: "near sea no shadow",
+      size: [1, 1],
+      format: "r8unorm",
+      usage: GPUTextureUsage.TEXTURE_BINDING,
     });
     this.beach = {
       out: device.createBuffer({ label: "near sea beach", size: 64, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC }),
@@ -676,6 +687,9 @@ export class NearSeaLayer {
     const lit = v.sunlight.map((c, k) => (0.75 / Math.PI) * ((c / light) * Math.max(v.sun[1], 0) + this.skyLight[k]!));
     this.U.fill(0, 48);
     this.U.set([Math.min(v.weather?.cover ?? 0, 1), v.weather?.rain ?? 0, this.crisp], 116);
+    // (the share of the light a shadow leaves the water: the sky's, and what comes in from beside it)
+    const left = v.sunlight.map((c, k) => shadeLeft(this.skyLight[k]!, (c / light) * Math.max(v.sun[1], 0)));
+    this.U.set([...v.sun, t.shadows ? 1 : 0, ...left, 0], 120);
     this.U.set([...lit, s.clock % 4096], 48);
     let n = 0;
     for (const b of v.bodies) {
@@ -809,6 +823,7 @@ export class NearSeaLayer {
         [13, this.shore.createView()],
         [15, this.skyTex.createView()],
         [16, (T.small ?? T.scene).createView()],
+        [17, (t.shadows ?? this.noShadow).createView()],
       ]),
       t.width,
       t.height,

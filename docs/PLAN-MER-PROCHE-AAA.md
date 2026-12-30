@@ -53,20 +53,18 @@ la mer proche dessine. Budget visé : **+6 ms au plus** au bord de l'eau en qual
 | MP12 | Porte-avions dans la mer proche : flottaison, vague d'étrave, sillage | fait |
 | MP13 | La nuit : Lune, faisceaux des phares, feux du rivage et des navires sur l'eau | fait : Lune, phares, ville, navires ; avions : non |
 | MP14 | La météo : vent, pluie, brume, tempête, mêmes règles que le reste du jeu | fait ; la tempête à juger par Sam |
-| MP15 | Le reflet des bateaux et des appareils suit l'eau : déformé et brisé par les vagues, étiré vers l'œil, perdu dans l'écume | à faire |
-| MP16 | L'ombre des bateaux et des appareils sur la mer : coque, voiles, mâts, hélicoptère bas ; sur la surface, puis dans l'eau claire et sur le fond | à faire |
+| MP15 | Le reflet des bateaux et des appareils suit l'eau : déformé et brisé par les vagues, étiré vers l'œil, perdu dans l'écume | fait (30 déc.) |
+| MP16 | L'ombre des bateaux et des appareils sur la mer : coque, voiles, mâts, hélicoptère bas ; sur la surface, puis dans l'eau claire et sur le fond | fait sur la surface (30 déc.) ; sur le fond en eau claire : à faire |
 
 MP10 à MP14 et les réglages : demande de Sam du 29 décembre 2026 (« en plus des marées et ce qui flotte, les phares, les bateaux, porte avions, la nuit, la meteo », « ajouter des reglages pour la mer […] peut etre dans le panneau météo »).
 
 MP15 et MP16 : demande de Sam du 30 décembre 2026 (« les bateaux, leur reflections ne paraissent pas naturel (elles ne suivent pas l'eau). De plus il ne font pas d'ombre sur la mer »).
 
-- **MP15, la cause (lue dans le code)** : l'image d'un bateau est sa copie retournée sous un plan d'eau plat (`ship.wgsl mirrorVs`), la même que pour la mer du large ; aucune vague ne la déplace. **Piste** : la dessiner
-  à part, puis la lire depuis la surface de la mer proche avec la pente de la vague à ce pixel, sa force réglée par l'angle de vue (Fresnel) et la mousse. **Jugé par** : mer d'huile, clapot et houle, à 3 m et à 30 m de
-  haut, un voilier, un navire, le porte-avions ; de nuit aussi. **Témoins** : par mer d'huile, le reflet d'aujourd'hui ; vagues remises à plat, le défaut est vu.
-- **MP16, la cause (lue dans le code)** : la mer proche est éclairée par le Soleil sans lire aucune ombre du jeu (ses propres ombres sont coupées, `near/host.ts`), et la carte d'ombre du jeu ne couvre que l'appareil
-  piloté, ses voisins et le porte-avions le plus proche. **Piste** : y lire cette carte pour eux ; pour les bateaux du trafic, une ombre calculée depuis leur coque et leurs voiles. Elle éteint les éclats du Soleil et
-  assombrit l'eau trouble, peu le reflet du ciel. **Jugé par** : Soleil bas et haut, eau claire à fond de sable, eau du large.
-- **Coût** : non mesuré. À annoncer avant chaque lot ; ils passent après la mesure sur kerr-mini.
+- **MP15** : l'eau d'Overclock reflète déjà la scène à l'écran avec la pente de ses vagues ; la copie retournée du jeu (`ship.wgsl mirrorVs`, un plan plat) s'y ajoutait. Elle n'est plus dessinée sous 700 m
+  (`ship.ts imagedInSea`, `sea.near`) : un dessin de moins. **Limite** : ce qui sort de l'image par le haut n'est reflété que par son bord.
+- **MP16** : passe `ship: shadow on the sea` (`seaShadowVs` : chaque sommet descendu le long du Soleil sur la mer au repos, dans une image r8 de la taille de la vue), lue par `sceneOutMain` sous chaque vague, huit lectures par
+  pixel d'eau, seulement s'il y a un appareil à moins de 1 500 m et le Soleil à plus de 1,7°. L'ombre ôte les éclats du Soleil et garde le reflet du ciel ; l'eau garde 30 % de lumière au moins (`shadeLeft`, réglé à l'œil).
+- **Preuve** : e2e `near-boats` : sous l'ombre 0,84 de la lumière d'avant, à côté 1,00 ; copies plates 3 → 0. **Coût** : non mesuré.
 
 ## 5. Mesures et décisions
 
@@ -257,6 +255,20 @@ La cible de +6 ms vaut 7,8 Mcycles : il manque 10,0 au bord, 7,8 à 40 m, 5,5 da
 | Sous l'eau | +7,8 | +6,3 (16,2) | **+5,8 (15,0)** | +4,6 (14,3) |
 
 La cible de +6 est tenue sous l'eau, à peu près dans les rouleaux ; il manque 2 ms à 40 m et 3,5 au bord. Le tableau précédent, pris avant les corrections, est périmé.
+
+
+**kerr-mini** (M1, 30 déc. 03:12–03:23 UTC, `76ac97db0`, seul, plein écran 1 920 × 1 080, image interne 1 440 × 810, GPU 1 278 MHz constant ; run `20261230-041233-near-cost-75`) ; ms par image, vue immobile :
+
+| Vue | Sans la mer proche | 100 % | **75 %** | 60 % |
+|---|---|---|---|---|
+| Bord | 55,3 | 109,7 | **86,8** (+31,6) | 81,8 (+26,6) |
+| Rouleaux | 43,8 | 80,8 | **65,2** (+21,4) | 57,6 (+13,4) |
+| 40 m de haut | 74,0 | non mesuré | **111,9** (+37,9) | 102,1 (+28,3) |
+| Sous l'eau | 39,7 | 64,1 | **54,5** (+14,3) | 50,2 (+10,4) |
+
+**En mouvement, au profil du joueur** (`near-cadence.js`, 75 %, régulateur de définition en marche, resté à 0,75 ; run `20261230-042423-near-cadence`) : bord 11,0 et 11,4 images/s avec, 18,1 et 18,3 sans ;
+rouleaux 15,2 et 15,6 avec, 22,6 et 22,3 sans ; cap Nègre au ras des roches 15,9 et 16,2 avec, 20,7 et 20,6 sans, à 48 m 14,2 et 14,3 avec, 18,2 sans. **La cible de 30, plancher 24, n'est tenue ni avec, ni sans** : à ces endroits le jeu seul n'y est déjà pas. Sur cette classe de machine, la mer proche ne peut pas être allumée
+par défaut en l'état ; proposition à Sam : « Non » par défaut sur ces machines, le joueur restant libre de l'allumer. La part de chaque passe n'est pas lisible ici (images qui se chevauchent).
 
 - **L2 et L3 sont dans le code** (`near-sea.ts NEAR_SEA_SIZES`, `tiles.js HALF`) : aucune perte vue au bord ni à 40 m, environ 1 Mcycle chacun sur sa passe, sous le bruit de l'image entière.
 - **L1 est un réglage du joueur** (décision de Sam, 30 déc., sur images : `NEAR_SCALES=1,0.75,0.6 NEAR_FILM=1`) : « Résolution de l'eau », 60, 75 ou 100 %, 75 % par défaut, dans la mer du panneau météo

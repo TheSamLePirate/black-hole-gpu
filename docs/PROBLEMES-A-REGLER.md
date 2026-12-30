@@ -11,10 +11,11 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : l'image d'un appareil dans la mer est dessinée sous le plan de la mer (`ship.wgsl mirrorVs`), sans demander où est l'œil. Elle n'est plus dessinée quand il est sous l'eau.
 - **Preuve** : `tests/sea-image.test.ts` ; dans l'image, la reprise du plan (à relire). **Reste** : les coques du trafic n'ont pas de carène, vue de dessous la coque est une boîte posée sur la surface.
 
-### Mer proche : le reflet des bateaux ne suit pas les vagues, et ils ne font pas d'ombre sur l'eau (30 déc., signalé par Sam)
+### ~~Mer proche : le reflet des bateaux ne suit pas les vagues, et ils ne font pas d'ombre sur l'eau~~ réglé sur `feat/mer-aaa` (30 déc., signalé par Sam)
 
-- **Causes** (lues dans le code) : le reflet est la copie du bateau retournée sous un plan plat (`ship.wgsl mirrorVs`) ; la mer proche ne lit aucune ombre du jeu, et la carte d'ombre ne couvre pas les bateaux du trafic.
-- **Piste** : lots MP15 et MP16 de [PLAN-MER-PROCHE-AAA](PLAN-MER-PROCHE-AAA.md) §4.
+- **Causes** : au reflet que l'eau de la mer proche fait déjà, vague par vague, s'ajoutait la copie retournée du bateau sous un plan plat ; et cette mer ne lisait aucune ombre du jeu.
+- **Correctif** : la copie plate seulement au-delà de la mer proche ; l'ombre des appareils et des bateaux dessinée sur l'eau au repos, puis lue sous chaque vague. [Avant et après](progress/mer-proche/bateaux-reflet-ombre.jpg).
+  **Preuve** : e2e `near-boats`, `tests/sea-image.test.ts`. **Reste** : l'ombre propre de l'appareil n'est pas là vue de son cockpit ; la mer du large (au-delà de 700 à 1 500 m) reste comme avant ; coût non mesuré.
 
 ### ~~Porquerolles : sous l'eau, plus de fond, tout est bleu~~ réglé sur `feat/mer-aaa` (30 déc., vu par la session du film)
 

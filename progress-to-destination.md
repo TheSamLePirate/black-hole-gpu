@@ -388,6 +388,12 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 03:55 UTC — Les bateaux reflétés par les vagues, leur ombre sur la mer ; la mer proche mesurée sur kerr-mini (branche `feat/mer-aaa`)
+
+- **Contribution** (§19, MP15 et MP16, demande de Sam) : sur la mer proche, bateaux et appareils sont reflétés par l'eau elle-même, et l'ombrent. **Preuve** : e2e `near-boats` et son témoin, `tests/sea-image.test.ts`, `check-wgsl` 122 sur 122.
+- **Mesuré sur kerr-mini** (§8) : +14 à +38 ms à 75 %, 11 à 16 images/s en mouvement contre 18 à 23 sans : cible non tenue, et pas non plus sans la mer proche à ces endroits. Le détail au plan, §7.
+- **Non mesuré** : le coût de l'ombre. **Reste** : l'ombre sur le fond en eau claire, l'ombre de l'appareil vue de son cockpit ; la décision de Sam sur le réglage par défaut des machines de cette classe.
+
 ### 2026-12-30 03:45 UTC — Le fond marin reste celui qui est mesuré (branche `feat/mer-aaa`)
 
 - **Contribution** (§8, streaming : la donnée utile gardée jusqu'à son remplacement) : les profondeurs mesurées du rivage où l'on est ne sont plus jetées par les demandes du relief lointain.

@@ -28,6 +28,9 @@ struct NearSeaU {
   // x how much of the sky is overcast (0 … 1), y the rain (0 … 1), z how steeply one of its pixels gives way to the next where its image is smaller
   // (1: as straight as they lie — a glint then spreads over two of them)
   cloud: vec4f,
+  // xyz the way to the Sun, w 1 where some craft shade the sea; xyz the share of the light their shadow leaves it
+  sun: vec4f,
+  shade: vec4f,
 }
 fn grain(p: vec2f) -> f32 {
   let i = floor(p);
@@ -208,6 +211,26 @@ fn nearAt(g: vec2u, a: vec4f) -> vec4f {
   return vec4f(sum.rgb, far);
 }
 
+@group(0) @binding(17) var shadows: texture_2d<f32>;
+// How much of the Sun a craft keeps from the water at a place [m from the eye, y over the sea at rest]: its shadow on that sheet, read where the Sun's
+// way through the wave meets it — so the shadow bends over the waves. Its edge a hand wide.
+fn inShadow(p: vec3f, y: f32) -> f32 {
+  let q = p - N.sun.xyz * (y / max(N.sun.y, 0.03));
+  let z = dot(q, N.ahead.xyz);
+  if (z < 0.1) { return 0.0; }
+  let tans = vec2f(length(N.right.xyz), length(N.up.xyz));
+  let size = vec2f(textureDimensions(shadows));
+  let at = (vec2f(dot(q, N.right.xyz), dot(q, N.up.xyz)) / (tans * tans * z) * vec2f(0.5, -0.5) + 0.5) * size;
+  let wide = clamp(0.07 * size.y / (2.0 * tans.y * z), 0.6, 8.0);
+  var sum = 0.0;
+  for (var k = 0; k < 8; k++) {
+    let a = 2.399963 * (f32(k) + 0.5);
+    let c = vec2i(floor(at + wide * sqrt((f32(k) + 0.5) / 8.0) * vec2f(cos(a), sin(a))));
+    if (all(c >= vec2i(0)) && all(c < vec2i(size))) { sum += textureLoad(shadows, c, 0).r; }
+  }
+  return sum / 8.0;
+}
+
 // Its image over the game's: whole near the eye, the game's own sea past `fade`; the scene's depths follow the water.
 @compute @workgroup_size(8, 8)
 fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
@@ -233,6 +256,16 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
     let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
     let foot = b.w * length(N.up.xyz) * 2.0 / N.size.y;
     seen = mix(seen, N.white.rgb, 0.92 * shipFoam(vec2f(N.right.w, N.ahead.w) + b.w * w.xz, foot));
+  }
+  if (N.sun.w > 0.5 && b.w > 0.0 && b.w < 1500.0 && !under && (a.w < 0.0 || b.w < a.w * 0.998 - 0.02)) {
+    let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
+    let dark = inShadow(b.w * w, N.up.w + b.w * w.y + b.w * b.w / 1.2742e7);
+    if (dark > 0.0) {
+      // (what it mirrors of the sky stays; the light from within it, its foam and the Sun's glints go)
+      let sky_ = skySeen(vec3f(w.x, max(-w.y, 0.05), w.z)) * (0.02 + 0.98 * pow(1.0 - min(max(-w.y, 0.0) + 0.12, 1.0), 5.0));
+      let own = min(max(seen - sky_, vec3f(0.0)), N.white.rgb) * N.shade.rgb;
+      seen = mix(seen, min(seen, sky_) + own, dark);
+    }
   }
   // (the haze and the fog between: the horizon's own light, the way it is looked at)
   // (its water's alone: the scene's own pixels, clouds among them, have the game's air already)
