@@ -477,7 +477,10 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   rejoués sont tous vus ; **passage complet non refait** (arrêté à 16 mutants sur 764, sans survivant), donc aucun score : la nuit de la CI le dira. Aucun plancher modifié. `tsc`, Biome, `check:proofs` et `check:tests` (377 tests) verts.
 - Limites : quatre mutants de l'hélicoptère survivent, sans excuse inventée. L'un vient d'une imprécision du jeu, notée dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md) et non corrigée : le rotor contre le
   bord d'un sapin. Le domaine `rooms`, sous son plancher aussi, est hors de ce lot.
-- Suite : l'accord de Sam pour fusionner ; la nuit suivante sur `main` pour le score du drone et les planchers (`--fetch`).
+- Raccord avec « ce qui flotte » (`ce6501977`, 30 déc. 15:39 UTC, kerr-mini) : les trois mutants des lignes ajoutées à l'hélicoptère et les deux de `roomheli` sont vus ; les 66 autres rejoués donnent les mêmes
+  quatre survivants. Le passage complet (841 sur 845) date d'avant ce raccord.
+- Suite : fusionnée dans `main` avec l'accord de Sam (30 déc.) ; la nuit suivante donnera le score du drone et les planchers (`--fetch`). Puis onze autres domaines sous leur plancher ou sans score
+  (run 52732762204), confiés à la même session par Sam.
 
 ### 2026-12-30 05:35 UTC — La console de l'équipage et le drone sur la carte du jeu (§19, §7)
 
