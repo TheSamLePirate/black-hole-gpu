@@ -18,6 +18,8 @@ const SHORES: Record<string, readonly [number, number, number]> = {
   c: [20, 211.337921, 112.5],
   d: [10, 210.27922, 225],
   e: [20, 207.252704, 112.5],
+  // (a true sea's beach, the swell come full on it, proposed to Sam on 30 Dec 2026; asked by its name)
+  f: [35.34287, 158.99147, 317.5],
 };
 /** metres out to the water, height over the sea or the ground, turned from the water's way, pitch [°] */
 const VIEWS: Record<string, readonly [number, number, number, number]> = {
@@ -29,6 +31,7 @@ const VIEWS: Record<string, readonly [number, number, number, number]> = {
 const PASSES = process.env.EDM_PASSES === "1";
 /** EDM_AB=1024: the frame with these parts cut or put back, and without, twice each */
 const AB = Number(process.env.EDM_AB ?? 0);
+
 const wanted = (process.env.EDM_SHORES ?? "a,b,c,d,e").split(",");
 
 test.skipIf(!E2E)(

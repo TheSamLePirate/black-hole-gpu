@@ -15,6 +15,13 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** : couchant d'Edmunds, à 40 m de haut ([première image](progress/mer-edmunds/me4-me5.jpg)) : l'éclat, étroit de près, devient une plaque large entre 450 m et 1 300 m environ. Une marque semblable se devine à l'Almanarre.
 - **Cause supposée** : le passage aux vagues lointaines d'Overclock, plus rugueuses ; pas vérifié. **Piste** : comparer la rugosité des deux nappes à leur raccord, dans le cœur commun.
 
+### Edmunds : une marche de sable d'un mètre, en escalier, au bord de quelques rivages (relevé le 30 décembre 2026, ce Mac)
+
+- **Vu** : à 57,77196° S, 189,14932° E, le sable s'arrête 0,9 m au-dessus de l'eau et le fond commence 1,6 m dessous ; vu de 40 m, le bord est en dents d'un mètre.
+- **Cause** : le relief (`terrain.ts` `edmundsSample`, le même dans `trace.wgsl`) n'ajoute ses rochers et ses crêtes que si `landFade > 0.01` ; à ce seuil ils valent déjà plus d'un mètre. Le défaut est d'avant la mer
+  proche. Il se voit quand cette ligne tombe sur la côte : 0,1 % de 3 817 rivages de vraie mer tirés au hasard.
+- **Piste** : partir de zéro au seuil (`landFade − 0.01`), dans les deux copies. **La terre bougerait** d'un mètre au plus le long de cette ligne : accord de Sam d'abord.
+
 ### ~~La sonde de lumière ignorait l'air de Miller, Mann et Edmunds~~ réglé sur `feat/mer-edmunds` (`246903ee1`)
 
 - **Vu** : l'eau d'Edmunds reflétait un ciel presque noir. Aux cinq rivages, le ciel de la sonde était 6 à 136 fois plus sombre que le ciel vu. Les appareils en recevaient aussi leur lumière d'ambiance.

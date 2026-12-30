@@ -189,6 +189,25 @@ autres sites du jeu et des rivages A, C, D et E : aucune hauteur différente, au
 1,8 % en médiane sur 50 m. Les autres rivages bordent des bassins de quelques kilomètres déjà pentus (16 à 25 % en médiane) : fond inchangé, pas de houle, les vagues du vent seules. **A, B, D et E sont de ceux-là** :
 leurs rouleaux sont ceux du vent, leur fond est celui d'avant.
 
+**Où la houle se voit, et une plage à proposer** (30 déc. 2026, à trancher par Sam) : la houle n'arrive que sur les vraies mers, qui n'ont que 3,3 % des rivages tirés au hasard. Aucun lieu proposé par le jeu n'y est : le
+seul au bord de l'eau, la côte turquoise (B), borde un bassin. Les vraies mers ne manquent pourtant pas : en tirant au hasard du côté éclairé, 9 163 plages tournées vers la houle en 25 s de calcul. **Proposée : 35,34287° N,
+158,99147° E**, mer au nord-ouest, étoile à 50° de haut, fond de 3 % en pente régulière, de la verdure sur la côte : [bord, rouleaux, 40 m](progress/mer-edmunds/plage-houle.jpg) (`EDM_SHORES=f`), 23,8 / 23,9 /
+28,7 ms sur le M1 Max. L'ajouter, c'est une scène de plus dans la liste, « Edmunds, la plage à rouleaux » ; rien d'autre ne change. Une seconde, à 57,8° S, est écartée : le relief y a une marche d'un mètre au
+bord de l'eau (registre).
+
+**M1 Max, la mer proche en place** (30 déc. 2026, 9f97ee5a0, 1440 × 810, image entière en ms ; un passage commencé à 52 °C, régulateur « Nominal », fini « Heavy » à 95 °C) :
+
+| Rivage | bord | rouleaux | 40 m |
+|---|---|---|---|
+| A | 27,8 | 19,7 | 29,5 |
+| B | 26,9 | 23,0 | 27,6 |
+| C | 23,9 | 19,8 | 24,6 |
+| D | 21,7 | 21,9 | 22,0 |
+| E | 20,3 | 21,3 | 21,7 |
+
+**34 à 51 images/s : la cible de 60 (16,7 ms) n'est tenue nulle part.** Un second passage, lancé machine chaude, redonne douze vues à 3,2 ms près et trois aberrantes (C 40 m 85,6 ; D bord 70,7 ; D rouleaux
+67,1), cause non établie ; C repris machine froide : 23,3 / 19,8 / 25,1. L'écart avec ME0 n'est pas donné : ME0 avait été pris machine chaude, en un passage.
+
 **Pistes pour le sol d'Edmunds** (`body lite`), à dérouler à l'étape d'optimisation. Ce que le poste coûte seul n'est pas connu : 16 à 58 ms au profileur, eau comprise, passes qui se chevauchent, et l'eau
 non ombrée en a déjà rendu 13 à 36. Première tâche : mesurer chaque piste par une coupe allumée et éteinte ; son gain maximal est ce que la coupe rend.
 
