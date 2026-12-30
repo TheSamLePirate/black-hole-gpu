@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { leastSwell } from "../src/sea/near-sea";
 import type { NearSeaState } from "../src/sea/near/frame";
-import { bentElsewhere, tileAstray } from "../src/sea/near/squares";
+import { bentElsewhere } from "../src/sea/near/squares";
 // @ts-expect-error (vendored JavaScript, no types)
 import { seaState } from "../vendor/overclock/src/water/sea.js";
 // @ts-expect-error (vendored JavaScript, no types)
@@ -69,48 +69,6 @@ test("the waves of a square are bent anew where its ground was another one, and 
   // (hills made finer behind the beach bend no wave)
   const hills = (x: number) => (x > 100 ? 40 : -5);
   expect(bentElsewhere(await depths(hills), (x) => (x > 100 ? 30 : -5))).toBe(false);
-});
-
-// The dark spike of water at the end of the Almanarre's beach (30 Dec 2026): a hill of the coarse relief, 215 m wide, 16 m high, kept by a tile of
-// 2 km after the fine relief had put the sea there. Over 0.02 a tile is wrong: made anew first, and awaited before the sea is shown.
-test("a hill that is gone is found on a water tile of any width, wherever it lies", () => {
-  const region = (cell: number, height: (x: number, z: number) => number) => {
-    const width = 260,
-      bed = new Int32Array(width * width);
-    for (let c = 0; c < bed.length; c++)
-      bed[c] = Math.round(1000 * height(((c % width) + 0.5) * cell, (Math.floor(c / width) + 0.5) * cell));
-    return { origin: [0, 0], cell, width, height: width, bed };
-  };
-  const sea = () => -6.3;
-  // (the share counted until then, sixty-four places of it: the witness)
-  const until = (r: ReturnType<typeof region>) => {
-    let off = 0;
-    for (let j = r.height >> 4; j < r.height; j += r.height >> 3)
-      for (let i = r.width >> 4; i < r.width; i += r.width >> 3) if (r.bed[j * r.width + i]! / 1000 > -4.8) off++;
-    return off / 64;
-  };
-  let missed = 0;
-  for (const cell of [0.5, 2, 8])
-    for (let k = 0; k < 40; k++) {
-      const wide = Math.min(215, 60 * cell),
-        room = 260 * cell - wide,
-        x0 = ((k * 0.618) % 1) * room,
-        z0 = ((k * 0.414) % 1) * room;
-      const hill = (x: number, z: number) => (x > x0 && x < x0 + wide && z > z0 && z < z0 + wide ? 16 : -6.3);
-      const had = region(cell, hill);
-      expect(tileAstray(had, sea), `${cell} m a cell, at ${Math.round(x0)}, ${Math.round(z0)}`).toBeGreaterThan(0.02);
-      expect(tileAstray(had, hill)).toBe(0);
-      if (until(had) <= 0.02) missed++;
-    }
-  expect(missed, "the witness misses some").toBeGreaterThan(10);
-  // (a finer reading of the same bed, and hills behind the coast: none)
-  expect(tileAstray(region(8, sea), () => -7)).toBe(0);
-  expect(
-    tileAstray(
-      region(8, () => 40),
-      () => 30,
-    ),
-  ).toBe(0);
 });
 
 // (a dead calm chosen by the player, no swell from anywhere: the water could not be made, and the near sea gave up for good — 30 Dec 2026)

@@ -189,11 +189,20 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** (e2e `near-delay`, météo « fair », vent 0, sans houle) : état « failed » après trois essais, la mer simple pour de bon. **Cause** : sous 4 m/s de vent et sans houle, l'eau vendorisée n'a aucune vague et sa fabrication échoue.
 - **Réglé** : 3 cm de houle au moins (`near-sea.ts leastSwell`). Garde : `tests/near-charts.test.ts`, tous les vents de 0 à 12 m/s, avec son témoin. **Coût** (kerr-mini) : 43,6 → 56,7 ms, le prix de la mer proche là où il n'y en avait pas ([avant, après](progress/mer-proche/mer-huile-avant-apres.jpg)).
 
-### ~~Une pointe d'eau sombre au bout de la plage quand la mer proche apparaît~~ (relevé et réglé le 30 décembre 2026, `feat/mer-optim`)
+### ~~Le ciel, l'avion et l'eau proche noirs, les nuages blancs, dès que la mer proche apparaît~~ (vu par Sam et réglé le 30 décembre 2026, jamais en ligne : `feat/mer-optim` seulement)
 
-- **Vu** (kerr-mini et M1 Max, e2e `near-delay`, l'Almanarre, [agrandie](progress/mer-proche/pointe-eau-almanarre.jpg)), sur `main` comme sur la branche : une bosse d'eau sombre au bout de la plage, pendant 3 à 8 s, à la première venue seulement.
-- **Cause** : une tuile d'eau de 2 km gardait une colline du relief grossier, 215 m de large, 16,6 m de haut, là où le relief précis met la mer. Avant de montrer l'eau, on ne comparait que 64 points par tuile : un seul tombait dessus, 1,6 %, sous le seuil de 2 %.
-- **Réglé** : un point tous les 64 m au plus, et la surface fausse comptée en mètres carrés (`squares.ts tileAstray`). Gardes : `tests/near-charts.test.ts` (120 collines ; l'ancien contrôle, témoin, en manque), e2e `near-standing` (aucune eau à plus de 3 m au-dessus de la mer, page ouverte à froid).
+- **Vu** par Sam sur l'écran de kerr-mini, F-35 au large de Bormes ([avant, après](progress/mer-proche/ciel-noir-avant-apres.jpg), M1 Max, la même image figée). À partir de la deuxième mer proche de la page, pas à chaque fois ; jusqu'à ce que l'avion remonte.
+- **Cause** : l'eau vendorisée cesse de redessiner le voile de ses embruns après six images sans embruns, et garde le dernier. Le premier lot de l'optimisation dessine la mer une fois à vide avant de la montrer : ce voile-là restait, noir, devant tout ce que la mer proche
+  redessine. Sur `main`, mêmes vols : jamais (le quart le plus sombre du ciel à 111–116, contre 7).
+- **Réglé** : le voile redessiné à la première image visible (`host.ts arrive`) ; ciel de 9,7 à 124,7 sur l'image figée. Garde : e2e `sky-lit`, quatre mers dans une page, chacune retenue dix images comme sur une machine lente, avec son témoin.
+
+### Une pointe sombre au bout de la plage de l'Almanarre pendant que le relief arrive
+
+- **Vu** (kerr-mini et M1 Max, 30 déc. 2026, e2e `near-delay`, [avant puis après l'apparition de la mer proche](progress/mer-proche/pointe-eau-almanarre.jpg)), sur `main` comme sur `feat/mer-optim` : une bosse sombre d'une dizaine de mètres, à la première venue, une fois sur deux
+  environ, de 3 à plus de 12 s.
+- **Cause** : le sol du jeu, pas la mer proche : la bosse est là avant qu'elle ne paraisse. À cet endroit (43,07° N, 6,12° E) le relief grossier porte une colline de 16 m sur l'eau, jusqu'à ce que le relief précis arrive. Une colline posée exprès dans le seul sol que
+  lit la mer proche ne donne rien à l'image.
+- **À chercher** : pourquoi `shore-relief.ts shapeShore` ne l'abaisse pas (ce n'est pas un relevé, et le trait de côte la met en mer), ou quelle tuile est dessinée avant lui.
 
 ### ~~La mer proche apparaît avec cent mètres d'écume au large, sur un banc qui n'existe pas~~ (relevé et réglé le 30 décembre 2026, `feat/mer-optim`)
 

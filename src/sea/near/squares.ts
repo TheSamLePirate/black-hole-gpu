@@ -53,27 +53,6 @@ export function missing(n: number, di: number, dj: number, dirty: readonly Cells
 }
 
 /**
- * How much of a water tile's bed (`region`, in millimetres) lies elsewhere than the ground does now, by a metre and a half and more, sea or land
- * become the other: a share of the tile (0 … 1), of 512 m of it at most. A place every 64 m or closer: with sixty-four of them on the widest
- * tiles, 2 km, one alone fell on a hill of the coarse relief, 200 m wide and 16 high — a dark spike of water at the end of the Almanarre's
- * beach (30 Dec 2026).
- */
-export function tileAstray(
-  r: { origin: readonly number[]; cell: number; width: number; height: number; bed: ArrayLike<number> },
-  height: (x: number, z: number) => number,
-): number {
-  const step = Math.max(Math.min(r.height >> 3, Math.round(64 / r.cell)), 1);
-  let off = 0;
-  for (let j = step >> 1; j < r.height; j += step)
-    for (let i = step >> 1; i < r.width; i += step) {
-      const has = r.bed[j * r.width + i]! / 1000,
-        is = height(r.origin[0]! + (i + 0.5) * r.cell, r.origin[1]! + (j + 0.5) * r.cell);
-      if (Math.min(has, is) < 0.5 && Math.abs(has - is) > 1.5) off++;
-    }
-  return Math.min((off * (step * r.cell) ** 2) / Math.min(r.height * r.cell, 512) ** 2, 1);
-}
-
-/**
  * Whether the waves of a square were bent on another ground than it has now: a hundredth of its places under the water by a metre and a half
  * and more off. `depth`: metres under `level`, a cell each. (The relief came in finer while the water was being made, on a Mac under load:
  * the swell broke, a hundred metres of white water, on a bank that was gone — 30 Dec 2026.)
