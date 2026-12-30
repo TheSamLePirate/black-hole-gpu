@@ -305,7 +305,7 @@ import { sunLeft } from "./system/sunshade";
 import { loadRingProfile, ringOpacitySums } from "./system/ring-profile";
 import { GIANT_TOPS_TABLE } from "./system/giant-tops";
 import { GpuProfiler } from "./gpuprof";
-import { shipToCamera, type M3, type Mount, type MountPose } from "./mounts";
+import { shipAxis, shipToCamera, type M3, type Mount, type MountPose } from "./mounts";
 import milkyWayUrl from "../assets/sky/milkyway.webp";
 import { loading } from "./loading";
 import { t, tf } from "./i18n";
@@ -1054,6 +1054,8 @@ const PROBE_SUN_JUMP = (0.25 * Math.PI) / 180;
  *  a glacier lake's: it gives back far more blue and green than the Earth's coasts */
 const EDMUNDS_WATER: NearSeaView["sea"]["look"] = { absorption: [0.36, 0.05, 0.035], scattering: [0.03, 0.055, 0.06] };
 /** how far its ground is white-balanced to its star (trace.wgsl bodyLite: wbAmt) */
+/** how wide the spacecraft's jets strike the water [m]: the Ranger's hull, near enough the Lander's */
+const SPACE_SPAN_M = 9;
 const EDMUNDS_WB = 0.28;
 
 export class Renderer {
@@ -11878,6 +11880,24 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    */
   private shipSea(s: Settings): ShipView["sea"] {
     const cam = this.lastCam;
+    const N = this.lastNear;
+    if (cam && N && this.edmundsSea && this.nearSea?.world.id === "edmunds" && this.lastBodies[N.index]?.id === "edmunds") {
+      // (Edmunds's near sea: its plane under the camera. Past its reach no flat image: its far water is its ground's own)
+      const g = patchGeodetic(N, 0),
+        h = g.h * this.edmundsSea.a,
+        n: Vec3 = [dot3(g.up, cam.right), dot3(g.up, cam.up), dot3(g.up, cam.fwd)];
+      if (!(h < 1500) || !this.nearSea.covers) return null;
+      const under = this.nearSea.under ?? -1;
+      return {
+        n,
+        d: -h,
+        hs: this.seaHs,
+        t: (this.frameMs() / 1000) % 3600,
+        flown: this.nearSea.near,
+        under: under > 0,
+        near: Number.POSITIVE_INFINITY,
+      };
+    }
     if (!cam || s.system !== "gargantua" || !s.wormhole || cam.region !== "throat" || cam.ell >= 0) return null;
     const time = this.lastTime;
     const w = mouth(s).w;
@@ -14465,6 +14485,16 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     }
     const walker = this.character;
     const edm = this.nearSea?.world.id === "edmunds" ? this.nearSea.world : null;
+    // (the spacecraft over Edmunds's sea: what their jets push down — the belly's, the main ones too when it hangs from them —, by the push
+    // asked of them; carriers, planes and helicopters are the Earth's, above)
+    const th = this.shipThrust;
+    if (edm && th && this.ship.ready && this.shipPose && !this.debugSkipShip) {
+      const { S, t } = shipToCamera(this.shipPose, this.lastShipLook[0], this.lastShipLook[1]);
+      const world = (c: readonly number[]) =>
+        ahead.local([0, 1, 2].map((k) => c[0]! * ahead.cam.right[k]! + c[1]! * ahead.cam.up[k]! + c[2]! * ahead.cam.fwd[k]!));
+      const share = Math.min(world(shipAxis(S, [th.force[0], th.force[1], th.force[2] + th.throttle]))[1], 1);
+      if (share > 0.03) press = { from: world(t), span: SPACE_SPAN_M, share, rotor: false };
+    }
     if (walker?.active && walker.body === (edm ? "edmunds" : "earth")) {
       const g = cartToGeodetic(edm?.a ?? WGS84_A, edm?.f ?? WGS84_F, walker.q);
       bodies.push({ lat: g.lat, lon: g.lon, h: g.h - (edm ? 0 : geoidN(g.lat, g.lon)), yaw: 0, size: [0.5, 1.8, 0.4], feet: true });
