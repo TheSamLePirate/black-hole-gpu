@@ -83,7 +83,7 @@ restaient plus d'une minute autour du F-35 et du Ranger. Un appareil qui glisse 
 Un second, réglé aussi : le F-35 touchant le nez haut, la vue de poursuite passait sous l'eau ; elle reste à 1,2 m au moins de la vague. **Pas fait** : la navette essayée.
 
 **F6, en partie** : sauvegarde (l'eau embarquée gardée, les anciennes parties à flot et entières) ; ce que la salle reçoit, prouvé par un test, puis avec deux pages (e2e `net-afloat`, [images](progress/flotte/vu-par-un-autre.jpg) : l'A320 d'Ana flotte chez Ben, puis s'y enfonce de 4,3 m, 4,4 chez elle) ; un amerrissage n'est pas un atterrissage pour les
-missions et les exercices ; HUD « À FLOT ». Les explorateurs touchés étaient verts à e3c3566d7 (22 fichiers, 159 essais) ; à repasser sur le dernier commit.
+missions et les exercices ; HUD « À FLOT ». Les explorateurs touchés sont verts à 63298fb20 (24 fichiers, 195 essais), un essai de salle après une relance : il avait échoué une fois, sous charge ([registre](PROBLEMES-A-REGLER.md)).
 
 **F5, en partie** : la coque est dans l'eau dessinée comme celle d'un navire (rides, écume, sillage) ; ombre et reflets vus. **Pas fait** : la gerbe à l'impact, le son.
 

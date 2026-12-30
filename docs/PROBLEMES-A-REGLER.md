@@ -28,6 +28,11 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Pistes** : (1) une horloge tirée de l'heure de la salle et une origine prise sur une grille commune ; mais loin de son origine, le repère plat de la côte se décale de quelques mètres à 1 km : à étudier avant.
   (2) Chez celui qui regarde, la hauteur moyenne reçue, plus sa propre vague à cet endroit.
 
+### `room-held-told-explore` : un essai de salle échoue parfois sous charge (relevé le 30 décembre 2026, `feat/flotte`, ce Mac)
+
+- **Vu** une fois, dans la suite sur 8 processus : « a crew's console », pas plus de trois relevés reçus en une seconde (l. 253). Relancé : 17 passages sur 17, dont 12 à la fois, puis le fichier entier, 10 sur 10.
+- **Cause supposée** : l'attente est en temps réel et n'envoie plus rien pendant qu'elle attend ; pas reproduit. **Piste** : continuer à envoyer les relevés pendant l'attente.
+
 ### L'œil à moitié sous l'eau : les collines au loin deviennent du sable nu (relevé le 30 décembre 2026, `feat/flotte`, ce Mac)
 
 - **Vu** : F-35 qui amerrit au large de l'Almanarre, la vue de poursuite un instant au ras de l'eau : au-dessus de la surface, le Mont des Oiseaux est une dune beige, sans ville ni arbres. La vue de poursuite ne plonge
