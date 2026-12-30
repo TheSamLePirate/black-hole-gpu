@@ -565,9 +565,13 @@ export class NearSeaLayer {
       ) => {
         const out = new Float32Array(width * height),
           fine = cell <= 2;
-        for (let j = 0, c = 0; j < height; j++) {
+        // (some 256 heights between two looks at the clock: about a millisecond)
+        for (let j = 0, c = 0, since = 0; j < height; j++) {
           for (let i = 0; i < width; i++, c++) out[c] = coast.height(origin[0] + (i + 0.5) * cell, origin[1] + (j + 0.5) * cell, fine);
-          if (!(j & 7)) await work?.turn();
+          since += width;
+          if (since < 256) continue;
+          since = 0;
+          await work?.turn();
         }
         return out;
       },
