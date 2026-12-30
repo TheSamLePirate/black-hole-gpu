@@ -12,7 +12,7 @@ import * as T from "../../../vendor/overclock/three/build/three.webgpu.js";
 import { seaBed } from "./bed";
 import { Carried } from "./carried";
 import type { NearCamera, NearFrame, NearSeaOptions } from "./frame";
-import { bentElsewhere } from "./squares";
+import { bentElsewhere, tileAstray } from "./squares";
 
 const { Fn, If, float, vec2, vec3, vec4, uniform, texture, screenUV, screenCoordinate, ivec2, viewZToPerspectiveDepth } = TSL;
 const { perspectiveDepthToViewZ, rtt } = TSL;
@@ -310,21 +310,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       },
     };
   };
-  /** how much of a tile's bed lies elsewhere than the ground does now, by a metre and a half and more (0 … 1): some fifty places of it */
-  const astray = (t: Loose): number => {
-    const r = t.water?.region;
-    if (!r) return 0;
-    let off = 0,
-      all = 0;
-    for (let j = r.height >> 4; j < r.height; j += r.height >> 3)
-      for (let i = r.width >> 4; i < r.width; i += r.width >> 3) {
-        const has = r.bed[j * r.width + i] / 1000,
-          is = options.ground.height(r.origin[0] + (i + 0.5) * r.cell, r.origin[1] + (j + 0.5) * r.cell);
-        all++;
-        if (Math.min(has, is) < 0.5 && Math.abs(has - is) > 1.5) off++;
-      }
-    return off / Math.max(all, 1);
-  };
+  const astray = (t: Loose): number => (t.water?.region ? tileAstray(t.water.region, options.ground.height) : 0);
   const laid = later(1500, 6000, (box) => {
     water.plan.ground.changed({ box });
     // (until 29 Dec 2026 the tiles were not told: they kept the relief of the first moment — 70 m of land in the bay of Cavalière)

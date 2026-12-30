@@ -189,6 +189,12 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** (e2e `near-delay`, météo « fair », vent 0, sans houle) : état « failed » après trois essais, la mer simple pour de bon. **Cause** : sous 4 m/s de vent et sans houle, l'eau vendorisée n'a aucune vague et sa fabrication échoue.
 - **Réglé** : 3 cm de houle au moins (`near-sea.ts leastSwell`). Garde : `tests/near-charts.test.ts`, tous les vents de 0 à 12 m/s, avec son témoin. **Coût** (kerr-mini) : 43,6 → 56,7 ms, le prix de la mer proche là où il n'y en avait pas ([avant, après](progress/mer-proche/mer-huile-avant-apres.jpg)).
 
+### ~~Une pointe d'eau sombre au bout de la plage quand la mer proche apparaît~~ (relevé et réglé le 30 décembre 2026, `feat/mer-optim`)
+
+- **Vu** (kerr-mini et M1 Max, e2e `near-delay`, l'Almanarre, [agrandie](progress/mer-proche/pointe-eau-almanarre.jpg)), sur `main` comme sur la branche : une bosse d'eau sombre au bout de la plage, pendant 3 à 8 s, à la première venue seulement.
+- **Cause** : une tuile d'eau de 2 km gardait une colline du relief grossier, 215 m de large, 16,6 m de haut, là où le relief précis met la mer. Avant de montrer l'eau, on ne comparait que 64 points par tuile : un seul tombait dessus, 1,6 %, sous le seuil de 2 %.
+- **Réglé** : un point tous les 64 m au plus, et la surface fausse comptée en mètres carrés (`squares.ts tileAstray`). Gardes : `tests/near-charts.test.ts` (120 collines ; l'ancien contrôle, témoin, en manque), e2e `near-standing` (aucune eau à plus de 3 m au-dessus de la mer, page ouverte à froid).
+
 ### ~~La mer proche apparaît avec cent mètres d'écume au large, sur un banc qui n'existe pas~~ (relevé et réglé le 30 décembre 2026, `feat/mer-optim`)
 
 - **Vu** (M1 Max très chargé, e2e `near-delay`, cas `heli`, [avant](progress/mer-proche/ecume-faux-banc-avant.jpg), [après](progress/mer-proche/ecume-faux-banc-apres.jpg)) : au-dessus de 5 m d'eau, une nappe blanche les six premières secondes, puis plus rien. Jamais vu sur kerr-mini, où l'eau se fabrique en 5 à 10 s ; ici, 42.
