@@ -70,6 +70,7 @@ suite n'est pas un plafond sûr ; refaire la mesure en remplaçant le travail av
 - **Mesuré**, kerr-mini au calme, `near-hitch` et `near-delay`, `main` puis la branche. Œil arrêté, quatre apparitions : la plus longue image juste après de 1,31–1,33 s à 0,13–0,18. Délai jusqu'à la mer entière : avion 13,2 et 13,7 s ; hélicoptère 12,6 et 14,9 contre 12,5
   et 15,1 ; à pied 13,6, 17,2 et 14,9 contre 19,3, 14,1 et 11,9 ; partie rechargée 6,9, 11,0 et 10,2 contre 8,5, 9,2 et 8,8. Le relief qui arrive fait varier ce délai plus que le code.
 - **Le prix** : cinq secondes de passé au lieu de huit, l'écume ancienne se complète après l'apparition ; des images jusqu'à 0,2 s pendant les deux secondes d'avant.
+- **Trouvé en le vérifiant** : sur un Mac très chargé, la houle cassait encore sur le fond grossier du premier instant, cent mètres d'écume au large. Elle est maintenant recalculée avant l'apparition, là seulement où le fond a vraiment changé.
 - **Reste** : une mer refaite alors qu'une autre est affichée (marée, houle changée), ou un avion qui ralentit, rejoue encore son passé d'un coup. La fabrication de l'eau elle-même prend 5 à 10 s.
 
 ## 4. L'ordre proposé à Sam

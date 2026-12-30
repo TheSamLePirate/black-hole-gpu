@@ -165,6 +165,13 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** (e2e `near-delay`, météo « fair », vent 0, sans houle) : état « failed » après trois essais, la mer simple pour de bon. **Cause** : sous 4 m/s de vent et sans houle, l'eau vendorisée n'a aucune vague et sa fabrication échoue.
 - **Réglé** : 3 cm de houle au moins (`near-sea.ts leastSwell`). Garde : `tests/near-charts.test.ts`, tous les vents de 0 à 12 m/s, avec son témoin. **Coût** (kerr-mini) : 43,6 → 56,7 ms, le prix de la mer proche là où il n'y en avait pas ([avant, après](progress/mer-proche/mer-huile-avant-apres.jpg)).
 
+### ~~La mer proche apparaît avec cent mètres d'écume au large, sur un banc qui n'existe pas~~ (relevé et réglé le 30 décembre 2026, `feat/mer-optim`)
+
+- **Vu** (M1 Max très chargé, e2e `near-delay`, cas `heli`, [avant](progress/mer-proche/ecume-faux-banc-avant.jpg), [après](progress/mer-proche/ecume-faux-banc-apres.jpg)) : au-dessus de 5 m d'eau, une nappe blanche les six premières secondes, puis plus rien. Jamais vu sur kerr-mini, où l'eau se fabrique en 5 à 10 s ; ici, 42.
+- **Cause** : le relief précis arrivait pendant la fabrication. Le fond était relu avant l'apparition, mais pas le calcul de la houle, qui cassait encore sur le banc du relief grossier.
+- **Réglé** : avant de montrer l'eau, la houle est comparée au fond d'aujourd'hui, et recalculée seulement si plus d'un centième des lieux sous l'eau ont bougé d'un mètre et demi (`squares.ts bentElsewhere`, `host.ts bendAgain`). Garde : `tests/near-charts.test.ts`, avec le banc
+  disparu et le même fond.
+
 ### Mer du large : une frontière droite entre eau verte et eau bleue, devant Giens
 
 - **Vu** (M1 Max, F-35 à 120 m, de 43,05° N, 6,09° E vers l'est-nord-est, mer proche pas encore là, [image](progress/mer-proche/giens-frontiere-verte.jpg)) : une ligne nette et droite, plusieurs centaines de mètres. **Cause** : pas cherchée. À regarder d'abord : le bord d'une tuile

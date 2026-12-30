@@ -204,7 +204,7 @@ const OURS: [file: string, from: string, to: string][] = [
   [
     "engine/src/water/water.js",
     "    push(p){impulses.push(p)},\n",
-    "    push(p){impulses.push(p)},\n    parts:false,runOn,\n    // (Its ground is another one: whatever was worked out on the old one counts for nothing.)\n    again(){catching=null;arrived=false;anew=true},\n",
+    "    push(p){impulses.push(p)},\n    parts:false,runOn,bend:at=>swell&&bendWaves(at),\n    // (Its ground is another one: whatever was worked out on the old one counts for nothing.)\n    again(){catching=null;arrived=false;anew=true},\n",
   ],
   [
     "engine/src/water/water.js",

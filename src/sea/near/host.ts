@@ -12,6 +12,7 @@ import * as T from "../../../vendor/overclock/three/build/three.webgpu.js";
 import { seaBed } from "./bed";
 import { Carried } from "./carried";
 import type { NearCamera, NearFrame, NearSeaOptions } from "./frame";
+import { bentElsewhere } from "./squares";
 
 const { Fn, If, float, vec2, vec3, vec4, uniform, texture, screenUV, screenCoordinate, ivec2, viewZToPerspectiveDepth } = TSL;
 const { perspectiveDepthToViewZ, rtt } = TSL;
@@ -298,9 +299,8 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
         if (!boxes.length) first = last;
         boxes.push(box);
       },
-      /** hurried: nobody sees it yet, a third of the wait */
-      turn(now: number, hurried = false) {
-        const k = hurried ? 1 / 3 : 1;
+      /** k: the share of the wait (a third where nobody sees it yet, none: at once) */
+      turn(now: number, k = 1) {
         if (!boxes.length || (now - last < k * still && now - first < k * most)) return;
         for (const box of boxes.includes(null) ? [null] : boxes) tell(box);
         boxes = [];
@@ -333,6 +333,31 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     if (!box || (box[0] < x + LIVE && box[2] > x - LIVE && box[1] < z + LIVE && box[3] > z - LIVE)) waiting = -1;
   });
   const bent = later(5000, 15_000, (box) => water.shared?.charts?.changed(box));
+  // Before it is shown, the swell bent anew at once where it was on a ground that is no more, and awaited: 3 s of a worker, so only there.
+  let toCompare = true,
+    bending = false,
+    tended = 0;
+  function bendAgain(x: number, z: number) {
+    if (!toCompare || bending || !laid.empty) return;
+    toCompare = false;
+    const chart = water.swell?.shaped;
+    if (!chart || !bentElsewhere(chart, options.ground.height)) return;
+    bent.turn(performance.now(), 0);
+    if (!chart.old) water.shared.charts.changed(null);
+    bending = true;
+    void Promise.resolve(water.bend([x, z]))
+      .catch(() => {})
+      .then(() => {
+        bending = false;
+        // (shown since, having waited long enough: the one ground gives way to the other in four seconds, like any other time)
+        if (gone || performance.now() - tended > 500) return;
+        water.swell.settle();
+        water.again();
+        looked = 0;
+        // (the ground changed once more meanwhile: is it still that one?)
+        toCompare ||= !!water.swell.shaped?.old;
+      });
+  }
   // (tiles to make: the page gives them as much again between two frames)
   let more = false;
   function hurry(unseen = false) {
@@ -458,11 +483,14 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     sand: (sand, rock) => bed.sand(sand, rock),
     tend(x, z) {
       bed.follow(x, z, UNSEEN_MS);
-      laid.turn(performance.now(), true);
+      laid.turn(performance.now(), 1 / 3);
       hurry(true);
+      tended = performance.now();
+      bendAgain(x, z);
     },
     groundChanged(box) {
       bed.changed(box);
+      toCompare = true;
       laid.add(box ?? null);
       bent.add(box ?? null);
     },
@@ -487,7 +515,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       return water.below.depth;
     },
     get astray() {
-      return !laid.empty || water.pager.wrong;
+      return !laid.empty || water.pager.wrong || toCompare || bending;
     },
     get settled() {
       return bed.settled && laid.empty && !water.pager.busy;

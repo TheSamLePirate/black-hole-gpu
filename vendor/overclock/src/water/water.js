@@ -561,7 +561,7 @@ export async function createWater({renderer,scene,camera,sun=null,quality='high'
     splash:movers.splash,
     // A push on the water, once: {x, z, radius, lift, pushX, pushZ, spread, foam}.
     push(p){impulses.push(p)},
-    parts:false,runOn,
+    parts:false,runOn,bend:at=>swell&&bendWaves(at),
     // (Its ground is another one: whatever was worked out on the old one counts for nothing.)
     again(){catching=null;arrived=false;anew=true},
     // time: seconds, the same clock for everything that moves in the water.
