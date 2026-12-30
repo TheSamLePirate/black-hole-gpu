@@ -34,6 +34,9 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", ...kids: (No
 
 export class SceneGallery {
   private root: HTMLElement;
+  /** open — not "still on screen": a closing fades 180 ms, and an opening in that time was ignored, then faded with it (30 Dec 2026) */
+  private up = false;
+  private fading: ReturnType<typeof setTimeout> | undefined;
   private dialog: HTMLElement;
   private body: HTMLElement;
   private search: HTMLInputElement;
@@ -76,13 +79,15 @@ export class SceneGallery {
   }
 
   get isOpen() {
-    return !this.root.hidden;
+    return this.up;
   }
 
   /** Opens the gallery (a search typed in, or one group shown — the title screen's Missions). */
   open(query = "", group?: SceneGroup) {
     if (this.isOpen) return;
     this.returnFocus = document.activeElement as HTMLElement | null;
+    this.up = true;
+    clearTimeout(this.fading);
     this.root.hidden = false;
     this.unEscape = onEscape(() => this.close());
     // (a fresh look each time)
@@ -101,11 +106,13 @@ export class SceneGallery {
   private unEscape?: () => void;
   close() {
     if (!this.isOpen) return;
+    this.up = false;
     this.unEscape?.();
     this.unEscape = undefined;
     this.o.aheadStop?.();
     this.root.classList.remove("show");
-    setTimeout(() => (this.root.hidden = true), 180);
+    clearTimeout(this.fading);
+    this.fading = setTimeout(() => (this.root.hidden = true), 180);
     this.returnFocus?.focus?.();
   }
 

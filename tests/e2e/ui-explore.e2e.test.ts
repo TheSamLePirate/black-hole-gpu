@@ -125,6 +125,11 @@ describe.skipIf(!E2E)("ui-explore: every surface of __bh.ui and the modes, in th
     stopServer();
   });
 
+  // (the compositions allowed, written here and bounded — PLAN-VERIFICATION-REELLE §3 rule 4: leaving the replay restores the game as
+  //  it was before it, and the photo mode opened during the replay leaves with it — ui/replay.ts close → restore; the flight plan is a
+  //  part of the full-screen map since PLAN-CARTES-AAA C5 — ui/chart/plan.ts —: they leave together)
+  const COMPOSED: Record<string, string> = { "replay-bar": "photo-mode", "route-panel": "map-view" };
+
   test("1. each surface: opened by its action, closed by the real Escape, closed by its action — alone", async () => {
     await app.step("Chaque surface : ouvrir, Escape, fermer");
     const ids = (await app.js<string[]>("__bh.ui.listSurfaces()")).filter((id) => !["title"].includes(id));
@@ -175,7 +180,8 @@ describe.skipIf(!E2E)("ui-explore: every surface of __bh.ui and the modes, in th
     const opened = probes.filter((p) => p.opened);
     console.log(`  ${opened.length}/${probes.length} opened, ${opened.filter((p) => p.closedByEscape).length} closed by Escape`);
     // UIX-1: one Escape closes one surface — never another with it
-    expect(probes.filter((p) => p.othersClosed.length).map((p) => `${p.id}: also ${p.othersClosed}`)).toEqual([]);
+    const alsoClosed = (p: (typeof probes)[number]) => p.othersClosed.filter((x) => x !== COMPOSED[p.id]);
+    expect(probes.filter((p) => alsoClosed(p).length).map((p) => `${p.id}: also ${alsoClosed(p)}`)).toEqual([]);
     // UIX-2: its action closes what it opened, and nothing stays open behind
     expect(opened.filter((p) => !p.closedByAction).map((p) => p.id)).toEqual([]);
     expect(probes.filter((p) => p.leak.length).map((p) => `${p.id}: ${p.leak}`)).toEqual([]);
@@ -228,9 +234,6 @@ describe.skipIf(!E2E)("ui-explore: every surface of __bh.ui and the modes, in th
       pairs.push({ a, b, front, closed, za, zb });
       await clean(`${a}+${b}`);
     }
-    // (the one composition allowed, written here and bounded — PLAN-VERIFICATION-REELLE §3 rule 4: leaving the replay restores
-    //  the game as it was before it, and the photo mode opened during the replay leaves with it — ui/replay.ts close → restore)
-    const COMPOSED: Record<string, string> = { "replay-bar": "photo-mode" };
     const extraOk = (p: (typeof pairs)[number]) =>
       p.closed.length === 2 && p.closed.includes(p.front) && p.closed.includes(COMPOSED[p.front] ?? "—");
     const wrong = pairs.filter((p) => !p.closed.includes(p.front) || (p.closed.length !== 1 && !extraOk(p)));

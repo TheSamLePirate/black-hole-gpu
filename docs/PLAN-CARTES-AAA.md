@@ -140,7 +140,9 @@ apparaissent plus.
 - **Mesuré le même jour, dans le même e2e :** 60,3 images/s de la page sous la carte tactique en grand (3 s, F-35 au-dessus des Alpes) ; un tracé
   de la carte en grand : 4,7 ms en médiane, 5,3 au pire. Avant de presque arrêter la scène cachée derrière la carte (4 images/s), le compteur du
   jeu affichait 12 à 23 images/s sur les captures ; ce n'est pas un A/B, la scène chargeait encore.
-- **Pas vérifié :** le M1 Max, l'iPad et le tactile, la manette, un vol long, le hors-ligne, `ui-explore`, `ui-walk`.
+- **30 déc., C5 à C8, même machine :** `cartes` 6/6, `cartes-manette` 2/2, `ui-explore` 5/5, `missionmap` 3/3, `f35-nav` 3/3, `tars-reach` 3/3, `guides-defects-2` 5/5 ; `jetmap`, `jetmap-approach`,
+  `approach-charts`, `ui-walk`, `ui-graph-census` et `settings-parity` verts ; 48 explorateurs sans échec.
+- **Pas vérifié :** le M1 Max, l'iPad et le tactile, une vraie manette (simulée dans la page), un vol long, le hors-ligne.
 
 ## 6. Décisions de Sam (30 décembre 2026)
 

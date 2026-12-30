@@ -67,7 +67,8 @@ allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul to
 
 **[Les cartes AAA](docs/PLAN-CARTES-AAA.md) (30 déc., branche `feat/cartes-aaa`, mode speed)** — la carte du vol est peinte par le jeu : relief, mers, routes, noms toujours droits, trois fonds, le relief
 dangereux en rouge. En grand : plan, objectifs, recherche, tout lieu cliquable, profil du terrain ; elle suit l'appareil au parking, en vol et en orbite, et se relie au globe par le zoom. La scène
-cachée derrière la carte ne coûte presque plus rien. L'ordinateur de bord a ses instruments (orbite dessinée, cadran de phase, jauge de Δv). Pas encore dans `main` ; M1 Max, tactile et manette non vérifiés.
+cachée derrière la carte ne coûte presque plus rien. C'est la seule carte de vol : mission et plan de vol y sont. Elle a la météo du jour, la Lune et Mars. L'ordinateur de bord a ses instruments pour chaque appareil
+et se joue à la manette, l'appareil volant toujours. À 1280×720, la carte garde 70 % de la fenêtre. Pas encore dans `main` ; M1 Max, iPad, tactile et vraie manette non vérifiés.
 
 **« SOHO — Trente et un ans face au Soleil », le film (29 déc.)** — le documentaire de la sonde, raconté en français : 15 min 19 en 63 plans, et une version courte de 3 min 56, en HDR10 et en
 SDR. Le jeu filme la sonde, son lancement et la Terre ; le Soleil, les éruptions et les comètes sont les images de SOHO. Un film HDR10 se tourne presque trois fois plus vite qu'avant, et le
@@ -393,6 +394,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-30 05:00 UTC — Une seule carte de vol, la météo, la Lune et Mars, l'ordinateur de bord à la manette (§19)
+
+- Contribution à la destination : expérience complète (§19) ; une responsabilité (la carte du vol) à la place de trois fenêtres ; `missionmap.ts` et `routepanel.ts` retirés.
+- Réalisé (branche `feat/cartes-aaa`, [PLAN-CARTES-AAA](docs/PLAN-CARTES-AAA.md) C5 à C8, décisions de Sam du 30 déc.) : mission et plan dans la carte en grand (`ui/chart/plan.ts`) ; météo (`weather.ts`) ;
+  Lune et Mars (`planets.ts`) ; automatismes des avions et hélicoptères (`ui/fc/air.ts`) ; toutes les pages de la tablette dans le même style ; la manette sur la carte (`input/mappad.ts`) et dans l'ordinateur
+  (`ui/padnav.ts panelKey`). Aucune passe ni pipeline GPU ajoutés.
+- Défauts trouvés par les tests et corrigés : en vue 3D, les icônes du petit panneau recouvraient son bouton « plein écran » ; Échap fermait la carte sous la fenêtre de devant ; les scènes rouvertes pendant leur
+  fondu s'effaçaient (antérieur à la branche) ; un onglet des outils jamais traduit (antérieur).
+- Preuves : `check:tests` 0 échec ; `check:impact` 48 explorateurs, 368 tests, 0 échec, puis les 2 touchés par les dernières retouches ; e2e sans fenêtre sur le Mac mini (M1) : `cartes` 6/6, `cartes-manette` 2/2 (nouveau),
+  `missionmap` 3/3, `f35-nav` 3/3, `tars-reach` 3/3, `guides-defects-2` 5/5, `ui-explore` 5/5 (164 paires), `jetmap`, `jetmap-approach`, `approach-charts`, `ui-graph-census`, `settings-parity`, `ui-walk` verts. Mesuré dans
+  `cartes` (deux passages) : 59 et 60,3 images/s de la page sous la carte en grand, 4,9 et 4,7 ms en médiane par tracé ; dans `cartes-manette` : 70,1 % de la fenêtre pour la carte à 1280×720.
+- Limites : manette simulée dans la page, pas en main ; M1 Max, iPad, tactile, vol long et hors-ligne non vérifiés ; pas d'A/B ; restent les mondes de Gargantua, la carte à pied et la console de l'équipage (C7).
+- Suite : jugement de Sam, puis fusion dans `main` (raccord avec `feat/mer-aaa` : une ligne exportée dans `ui/weather-map.ts`).
 
 ### 2026-12-29 23:23 UTC — Les cartes du vol et l'ordinateur de bord, première version AAA (§19, §18)
 

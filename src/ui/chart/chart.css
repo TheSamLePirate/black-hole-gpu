@@ -88,7 +88,7 @@
 .jm-stage.full .jm-layers { right: 58px; top: calc(var(--tb-bottom, 52px) + 10px); width: 250px; }
 .jm-stage.full .jm-side {
   display: block; position: absolute; z-index: 2; left: var(--fc-l); top: calc(var(--tb-bottom, 52px) + 50px); width: 272px; max-height: calc(100% - var(--tb-bottom, 52px) - 128px); overflow-y: auto; padding: 4px 12px 12px;
-  border-radius: 6px; background: rgba(6, 12, 20, 0.9); color: var(--k-text); box-sizing: border-box;
+  border-radius: 6px; background: rgba(6, 12, 20, 0.96); color: var(--k-text); box-sizing: border-box;
 }
 .jm-side h4 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 10px 0 5px; font: 700 14px var(--hud-font); color: var(--k-amber); }
 .jm-side h4 small { font: 500 11.5px var(--mono); color: var(--k-dim); }

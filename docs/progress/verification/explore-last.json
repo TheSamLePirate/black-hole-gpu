@@ -26,11 +26,11 @@
    "tests": 2,
    "failures": 0,
    "skipped": 0,
-   "time": 0.01,
-   "at": "2026-12-30T04:18:30.220Z",
-   "rev": "8c56ba52a+changes",
+   "time": 0,
+   "at": "2026-12-30T04:36:25.276Z",
+   "rev": "2a913b90c+changes",
    "failed": [],
-   "digest": "26e5b9120c6e4263",
+   "digest": "9ff5a4e71bd7bed4",
    "inputs": 9
   },
   "machine.test.ts": {
@@ -135,10 +135,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-30T04:18:30.220Z",
-   "rev": "8c56ba52a+changes",
+   "at": "2026-12-30T04:36:25.276Z",
+   "rev": "2a913b90c+changes",
    "failed": [],
-   "digest": "6f9cc5c48390c506",
+   "digest": "340aa2526c21f94c",
    "inputs": 262
   },
   "a320-ground-explore.test.ts": {

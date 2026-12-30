@@ -649,7 +649,8 @@ export class FlightHud {
   toggleMapView() {
     this.mapView = !this.mapView;
     this.unEscapeMap?.();
-    this.unEscapeMap = this.mapView ? onEscape(() => void (this.mapView && this.toggleMapView())) : undefined;
+    // (its layer: the flight's own, under every window — counted a modal, Escape closed the map under the panel in front, 30 Dec 2026)
+    this.unEscapeMap = this.mapView ? onEscape(() => void (this.mapView && this.toggleMapView()), undefined, 3) : undefined;
     this.root.classList.toggle("mapview", this.mapView);
     this.hud.classList.toggle("mapview", this.mapView);
     document.body.classList.toggle("map-open", this.mapView);
