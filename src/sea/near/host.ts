@@ -46,6 +46,8 @@ export interface NearBreaker {
 export interface NearSea {
   /** the sea's image, in the backdrop's units: colour, and in w how far the water lies [m], 0 where there is none before the scene */
   readonly output: GPUTexture | null;
+  /** what its water is made of pixel by pixel (vendor/overclock picture-wgsl.js pack_look: the metres of it over what lies under it, among others) */
+  readonly looks: GPUTexture | null;
   /** its scene, for a measure: what each part of it costs */
   readonly scene: Loose;
   /** the vendored water itself: its level, its waves, its breakers, what moves in it */
@@ -67,6 +69,10 @@ export interface NearSea {
   /** how hard it rains on it (0 … 1) */
   rain(share: number): void;
   readonly under: number | null;
+  /** its tiles made anew while it is not shown */
+  tend(): void;
+  /** some of its water lies on a ground that is no more, or may: a sand bank where it is deep */
+  readonly astray: boolean;
   /** its bed read whole on the ground as it is now */
   readonly settled: boolean;
   stats(): unknown;
@@ -288,10 +294,25 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       },
     };
   };
+  /** how much of a tile's bed lies elsewhere than the ground does now, by a metre and a half and more (0 … 1): some fifty places of it */
+  const astray = (t: Loose): number => {
+    const r = t.water?.region;
+    if (!r) return 0;
+    let off = 0,
+      all = 0;
+    for (let j = r.height >> 4; j < r.height; j += r.height >> 3)
+      for (let i = r.width >> 4; i < r.width; i += r.width >> 3) {
+        const has = r.bed[j * r.width + i] / 1000,
+          is = options.ground.height(r.origin[0] + (i + 0.5) * r.cell, r.origin[1] + (j + 0.5) * r.cell);
+        all++;
+        if (Math.min(has, is) < 0.5 && Math.abs(has - is) > 1.5) off++;
+      }
+    return off / Math.max(all, 1);
+  };
   const laid = later(1500, 6000, (box) => {
     water.plan.ground.changed({ box });
     // (until 29 Dec 2026 the tiles were not told: they kept the relief of the first moment — 70 m of land in the bay of Cavalière)
-    water.pager.changed(box);
+    water.pager.changed(box, astray);
     const [x, , z] = camera.position.toArray();
     if (!box || (box[0] < x + LIVE && box[2] > x - LIVE && box[1] < z + LIVE && box[3] > z - LIVE)) waiting = -1;
   });
@@ -313,6 +334,9 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
   return {
     get output() {
       return out ? renderer.backend.get(out.texture).texture : null;
+    },
+    get looks() {
+      return renderer.backend.get(water.surface.picture.nodes.looks.value)?.texture ?? null;
     },
     scene,
     water,
@@ -353,6 +377,10 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       renderer.setRenderTarget(null);
     },
     sand: (sand, rock) => bed.sand(sand, rock),
+    tend() {
+      laid.turn(performance.now());
+      hurry();
+    },
     groundChanged(box) {
       bed.changed();
       laid.add(box ?? null);
@@ -377,6 +405,9 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     },
     get under() {
       return water.below.depth;
+    },
+    get astray() {
+      return !laid.empty || water.pager.wrong;
     },
     get settled() {
       return bed.settled && laid.empty && !water.pager.busy;

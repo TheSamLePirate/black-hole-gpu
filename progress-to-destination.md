@@ -388,6 +388,12 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 04:55 UTC — L'ombre sur le fond ; la mer proche n'apparaît que sur le bon relief (branche `feat/mer-aaa`)
+
+- **Contribution** (§19, MP16 fini ; §8, streaming) : l'ombre des bateaux et des appareils se pose aussi sur le sable en eau claire, vue d'au-dessus et de dessous ; plus de faux banc de sable à l'arrivée au bord de l'eau.
+- **Preuve** : e2e `near-boats` et `near-first` (avec son témoin), `check-wgsl` 122 sur 122, tests unitaires, `tsc`.
+- **Décision de Sam** : coûts de la mer proche acceptés provisoirement (« pour l'instant, j'accepte les couts ») ; aucune cible déclarée tenue. **Non mesuré** : le coût de l'ombre. **Suite** : les objets qui flottent, puis les polders.
+
 ### 2026-12-30 03:55 UTC — Les bateaux reflétés par les vagues, leur ombre sur la mer ; la mer proche mesurée sur kerr-mini (branche `feat/mer-aaa`)
 
 - **Contribution** (§19, MP15 et MP16, demande de Sam) : sur la mer proche, bateaux et appareils sont reflétés par l'eau elle-même, et l'ombrent. **Preuve** : e2e `near-boats` et son témoin, `tests/sea-image.test.ts`, `check-wgsl` 122 sur 122.

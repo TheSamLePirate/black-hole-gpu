@@ -45,7 +45,7 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
   `near sea: the beach's sand` (`beachIn` : couleurs du sable et de la roche du jeu, relues) ; `near sea: the scene smaller` (`sceneSmall`, réglage `nearSeaRes`, 75 % par défaut : la scène prêtée à la taille de l'image de l'eau, `near-sea.ts nearSize` ; agrandie dans `nearAt` entre les quatre pixels voisins, passage resserré de `crisp` = 1,6 ; à 100 %, pas de passe ; toutes les images de l'invité sont à cette taille) ; `near sea: over the scene` (`sceneOutMain` → `hdr`,
   `sceneDepth`, mouvement : ses pixels ont leur propre historique).
 - **Les appareils et les bateaux sur elle** (30 déc.) : `ship: shadow on the sea` (`src/ship.ts encodeSeaShadow`, `ship.wgsl seaShadowVs` : ce qui flotte ou vole bas à moins de 1 500 m, projeté le long du Soleil sur la mer au
-  repos, r8unorm à la taille de la vue, sans profondeur ; pipeline compilé en asynchrone au premier besoin), juste avant ces passes ; `sceneOutMain` la lit (liaison 17). Leur image plate (`mirrorVs`) n'est plus dessinée à moins de
+  repos, r8unorm à la taille de la vue, sans profondeur ; pipeline compilé en asynchrone au premier besoin), juste avant ces passes ; `sceneOutMain` la lit (liaison 17), et la profondeur d'eau de chaque pixel (`looks`, liaison 18) pour la poser aussi sur le fond. Leur image plate (`mirrorVs`) n'est plus dessinée à moins de
   `sea.near` (700 m) : la mer proche les reflète elle-même. Coût non mesuré.
 - **Notre mer dessous** : `P.wake[0].y` = distance couverte ; `shadeWater` et `shadeWaterOpen` y écrivent un pixel fini noir et sortent, la surface maillée
   (`sea surface`) n'est pas dessinée. `near sea` a demandé la distance du marcheur dans `sceneDepth` (`layer-depth`, case 3). À pied près de la mer, l'image est
@@ -3259,7 +3259,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-30T03:44:15Z sur `bad492e13` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-30T04:12:18Z sur `a41f0d37c` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **184 sites de création de pipeline** (125 rendu, 59 calcul, dont 140 asynchrones) et 73 `createShaderModule` dans 56 fichiers ; **72 programmes WGSL** (35 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **85 libellés de passes** du profileur GPU (+ 22 sites à libellé dynamique).
 
@@ -3390,7 +3390,7 @@ _Généré le 2026-12-30T03:44:15Z sur `bad492e13` (arbre de travail). Ne pas é
 | `src/renderer.ts:17509` | compute async | `precision probe` | `probe` |
 | `src/scanner/pass.ts:261` | compute async | `scanner` | `scan` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
-| `src/sea/near-sea.ts:444` | compute async | — | — |
+| `src/sea/near-sea.ts:455` | compute async | — | — |
 | `src/ship.ts:1170` | render async | — | `deckVs`, `fs` |
 | `src/ship.ts:1211` | render async | `ship: Space Shuttle, television` | `tvVs`, `tvFs` |
 | `src/ship.ts:1220` | render async | `ship: television` | `tvSkyVs`, `tvSkyFs` |
@@ -3533,8 +3533,8 @@ _Généré le 2026-12-30T03:44:15Z sur `bad492e13` (arbre de travail). Ne pas é
 | `src/shaders/soho.wgsl` | 492 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
 | `src/shaders/forest.wgsl` | 422 |  |
 | `src/shaders/stage0.wgsl` | 409 | stage0 (c), stage0Over (c) |
+| `src/shaders/near-sea.wgsl` | 407 | sceneIn (c), sceneSmall (c), sceneOutMain (c), beachIn (c), skyIn (c) |
 | `src/shaders/edmunds-clouds.wgsl` | 391 | marchCs (c), compVs (v), compFs (f) |
-| `src/shaders/near-sea.wgsl` | 375 | sceneIn (c), sceneSmall (c), sceneOutMain (c), beachIn (c), skyIn (c) |
 | `src/shaders/deep-sky.wgsl` | 342 | vsDeepSky (v), fsDeepSky (f) |
 | `src/shaders/jwst.wgsl` | 326 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
 | `src/shaders/gis-drape.wgsl` | 300 | vs (v), fs (f) |
@@ -3665,13 +3665,13 @@ _Généré le 2026-12-30T03:44:15Z sur `bad492e13` (arbre de travail). Ne pas é
 | `ship probe: mips` | `src/ship.ts:3363` | 1 |
 | `ship probe: GGX` | `src/ship.ts:3375` | 1 |
 | `ship probe: SH` | `src/ship.ts:3382` | 1 |
-| `ship: shadow map` | `src/ship.ts:4683` | 1 |
-| `ship: shading (MSAA)` | `src/ship.ts:4713` | 1 |
-| `ship: own mask` | `src/ship.ts:5018` | 1 |
-| `ship: hull distance` | `src/ship.ts:5058` | 1 |
-| `ship: thrusters and plasma` | `src/ship.ts:5084` | 1 |
-| `ship: motion` | `src/ship.ts:5235` | 1 |
-| `ship: into the scene` | `src/ship.ts:5305` | 1 |
+| `ship: shadow map` | `src/ship.ts:4684` | 1 |
+| `ship: shading (MSAA)` | `src/ship.ts:4714` | 1 |
+| `ship: own mask` | `src/ship.ts:5019` | 1 |
+| `ship: hull distance` | `src/ship.ts:5059` | 1 |
+| `ship: thrusters and plasma` | `src/ship.ts:5085` | 1 |
+| `ship: motion` | `src/ship.ts:5236` | 1 |
+| `ship: into the scene` | `src/ship.ts:5306` | 1 |
 | `studio accumulate` | `src/studio/accumulate.ts:132` | 1 |
 | `studio accumulate: resolve` | `src/studio/accumulate.ts:153` | 1 |
 | `terrain raster visibility` | `src/system/terrain-raster.ts:1479` | 1 |
@@ -3704,7 +3704,7 @@ Libellés dynamiques (calculés à l'exécution) :
 - `src/renderer.ts:16517` — `label`
 - `src/renderer.ts:17659` — `label`
 - `src/renderer.ts:17669` — `label`
-- `src/sea/near-sea.ts:711` — `label`
+- `src/sea/near-sea.ts:731` — `label`
 - `src/ship.ts:1395` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)
@@ -3746,9 +3746,9 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | compute pass | `src/renderer.ts:17529` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | compute pass | `src/sea/fft-gpu.ts:283` |
-| render pass | `src/ship.ts:5189` |
-| render pass | `src/ship.ts:5202` |
-| render pass | `src/ship.ts:5275` |
+| render pass | `src/ship.ts:5190` |
+| render pass | `src/ship.ts:5203` |
+| render pass | `src/ship.ts:5276` |
 | shuttle: television | `src/shuttle/cctv-view.ts:167` |
 | shuttle: television screen | `src/shuttle/cctv-view.ts:199` |
 | compute pass | `src/sky.ts:195` |

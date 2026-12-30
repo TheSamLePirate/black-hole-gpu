@@ -28,7 +28,8 @@ struct NearSeaU {
   // x how much of the sky is overcast (0 … 1), y the rain (0 … 1), z how steeply one of its pixels gives way to the next where its image is smaller
   // (1: as straight as they lie — a glint then spreads over two of them)
   cloud: vec4f,
-  // xyz the way to the Sun, w 1 where some craft shade the sea; xyz the share of the light their shadow leaves it
+  // xyz the way to the Sun, w 1 where some craft shade the sea; xyz the share of the light their shadow leaves it, w what a metre of the water keeps
+  // of green light
   sun: vec4f,
   shade: vec4f,
 }
@@ -231,6 +232,19 @@ fn inShadow(p: vec3f, y: f32) -> f32 {
   return sum / 8.0;
 }
 
+@group(0) @binding(18) var looks: texture_2d<u32>;
+// The metres of water at a pixel over what lies under it (vendor/overclock picture-wgsl.js pack_look); 0: none.
+fn waterDepth(g: vec2u) -> f32 {
+  let L = textureDimensions(looks);
+  let q = textureLoad(looks, min(vec2u((vec2f(g) + 0.5) * vec2f(L) / N.size.xy), L - 1u), 0);
+  return select(0.0, exp2(-10.0 + 18.0 * f32((q.y >> 8u) & 16383u) / 16383.0), q.w != 0u);
+}
+/** How far to its side a ray that comes in the way `h` (its level part) goes on under the water, for each metre down. */
+fn bent(h: vec2f) -> vec2f {
+  let k = h / 1.333;
+  return k / sqrt(max(1.0 - dot(k, k), 0.05));
+}
+
 // Its image over the game's: whole near the eye, the game's own sea past `fade`; the scene's depths follow the water.
 @compute @workgroup_size(8, 8)
 fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
@@ -259,12 +273,30 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
   }
   if (N.sun.w > 0.5 && b.w > 0.0 && b.w < 1500.0 && !under && (a.w < 0.0 || b.w < a.w * 0.998 - 0.02)) {
     let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
-    let dark = inShadow(b.w * w, N.up.w + b.w * w.y + b.w * b.w / 1.2742e7);
+    let y = N.up.w + b.w * w.y + b.w * b.w / 1.2742e7;
+    var dark = inShadow(b.w * w, y);
+    // (where the bed shows through, the shadow that lies on it: the eye's way bent down to it, the Sun's back up from there)
+    let deep = waterDepth(g.xy);
+    let clear = exp(-2.4 * N.shade.w * deep);
+    if (deep > 0.05 && clear > 0.03) {
+      let over = deep * (bent(w.xz) + bent(N.sun.xz));
+      dark = mix(dark, inShadow(b.w * w + vec3f(over.x, 0.0, over.y), y), clear);
+    }
     if (dark > 0.0) {
       // (what it mirrors of the sky stays; the light from within it, its foam and the Sun's glints go)
       let sky_ = skySeen(vec3f(w.x, max(-w.y, 0.05), w.z)) * (0.02 + 0.98 * pow(1.0 - min(max(-w.y, 0.0) + 0.12, 1.0), 5.0));
       let own = min(max(seen - sky_, vec3f(0.0)), N.white.rgb) * N.shade.rgb;
       seen = mix(seen, min(seen, sky_) + own, dark);
+    }
+  }
+  // (from under the water: the shadow on the bed, less of it through more water)
+  if (N.sun.w > 0.5 && under && b.w > 0.0 && b.w < 300.0) {
+    let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
+    let deep = -(N.up.w + b.w * w.y);
+    if (deep > 0.3) {
+      let over = deep * bent(N.sun.xz);
+      let dark = inShadow(b.w * w + vec3f(over.x, deep, over.y), 0.0) * exp(-N.shade.w * b.w);
+      seen *= mix(vec3f(1.0), N.shade.rgb, dark);
     }
   }
   // (the haze and the fog between: the horizon's own light, the way it is looked at)

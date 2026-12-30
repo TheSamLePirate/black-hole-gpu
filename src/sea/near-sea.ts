@@ -130,6 +130,8 @@ export function beachAlbedo(seen: Vec3, sky: Vec3, height: number, sunlight: Vec
 /** How much of the light on it a craft's shadow leaves the water: the sky's share of it, and a third of the rest, come in through the water beside. */
 export const shadeLeft = (sky: number, sun: number): number => 1 - 0.7 * (sun > 0 ? sun / (sky + sun) : 0);
 const FLOATS = 20 + 28 + 4 + 64 + 4 + 8;
+/** so long at most the first image waits for the water laid on an older ground [ms] */
+const ASTRAY_MS = 20_000;
 /** the ground's news is read again no sooner than this after the last [ms] */
 const AGAIN_MS = 2500;
 
@@ -205,6 +207,8 @@ export class NearSeaLayer {
   private making = false;
   private failed = 0;
   private share = 0;
+  /** since when its first image waits for its bed; null: it is shown */
+  private heldAt: number | null = null;
   private lastNow = 0;
   private lastTime: number | null = null;
   private skyAt = -1e9;
@@ -243,6 +247,7 @@ export class NearSeaLayer {
   private samp: GPUSampler;
   private skyTex: GPUTexture;
   private noShadow: GPUTexture;
+  private noLook: GPUTexture;
   private target: {
     scene: GPUTexture;
     small: GPUTexture | null;
@@ -270,6 +275,12 @@ export class NearSeaLayer {
       label: "near sea no shadow",
       size: [1, 1],
       format: "r8unorm",
+      usage: GPUTextureUsage.TEXTURE_BINDING,
+    });
+    this.noLook = device.createTexture({
+      label: "near sea no look",
+      size: [1, 1],
+      format: "rgba32uint",
       usage: GPUTextureUsage.TEXTURE_BINDING,
     });
     this.beach = {
@@ -524,6 +535,14 @@ export class NearSeaLayer {
       this.share = 0;
       return false;
     }
+    // (not shown first on a ground that has changed since it was read: the game's own sea till then)
+    this.heldAt ??= v.now;
+    if (this.share === 0 && this.sea.water.astray && v.now - this.heldAt < ASTRAY_MS) {
+      this.sea.water.tend();
+      this.state = "its bed read again";
+      return false;
+    }
+    if (this.share > 0) this.heldAt = null;
     this.share = Math.min(want, this.share + dt / 0.6);
     this.state = "drawn";
     this.pace = dt;
@@ -689,7 +708,8 @@ export class NearSeaLayer {
     this.U.set([Math.min(v.weather?.cover ?? 0, 1), v.weather?.rain ?? 0, this.crisp], 116);
     // (the share of the light a shadow leaves the water: the sky's, and what comes in from beside it)
     const left = v.sunlight.map((c, k) => shadeLeft(this.skyLight[k]!, (c / light) * Math.max(v.sun[1], 0)));
-    this.U.set([...v.sun, t.shadows ? 1 : 0, ...left, 0], 120);
+    // (w: what a metre of this water keeps of the light the eye is most open to)
+    this.U.set([...v.sun, t.shadows ? 1 : 0, ...left, v.sea.look.absorption[1] + v.sea.look.scattering[1]], 120);
     this.U.set([...lit, s.clock % 4096], 48);
     let n = 0;
     for (const b of v.bodies) {
@@ -824,6 +844,7 @@ export class NearSeaLayer {
         [15, this.skyTex.createView()],
         [16, (T.small ?? T.scene).createView()],
         [17, (t.shadows ?? this.noShadow).createView()],
+        [18, (s.water.looks ?? this.noLook).createView()],
       ]),
       t.width,
       t.height,

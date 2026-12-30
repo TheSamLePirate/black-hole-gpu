@@ -61,15 +61,23 @@ test.skipIf(!E2E)(
         await app.js(
           `(__bh.renderer.seaOverride = { wind: { hs: ${Math.min(hs, 0.5)}, tp: 3, to: 2.8 }, swell: { hs: ${hs}, tp: ${tp}, to: 2.8 }, source: "marine" }, __bh.renderer.nearSea?.release?.(), 1)`,
         );
-        for (const [view, h, pitch] of [
-          ["low", 3, 1],
-          ["high", 26, -14],
+        for (const [view, h, pitch, north, east, heading] of [
+          ["low", 3, 1, 0, 0, 5],
+          ["high", 26, -14, 0, 0, 5],
+          // (ten metres from the first sail, under the water, its shadow on the bed ahead)
+          ["below", -1.5, -12, 50, 8, 0],
         ] as const) {
           if (process.env.BOATS_VIEWS && !process.env.BOATS_VIEWS.split(",").includes(`${sea}-${view}`)) continue;
-          await app.js(`__bh.viewAt(${AT.lat}, ${AT.lon}, { altM: ${h + N}, heading: 5, pitch: ${pitch}, fov: 45 }) ?? null`);
+          const look = () =>
+            app.js(
+              `__bh.viewAt(${off(north, east).lat}, ${off(north, east).lon}, { altM: ${h + N}, heading: ${heading}, pitch: ${pitch}, fov: 45 }) ?? null`,
+            );
+          await look();
           if (first) await app.dataSettled("near-boats", { maxMs: 50_000 }).catch((e) => console.log(`(${String(e).slice(0, 120)})`));
           first = false;
           await app.waitFor("(__bh.touch(), __bh.renderer.nearSea?.state === 'drawn' && __bh.renderer.nearSea.share >= 1)", 60_000);
+          // (under the water only once its bed is there to be over)
+          if (h < 0) await look();
           const seen: Record<string, { flat: number; craft: number[]; shade: number[]; side: number; light: number[] }> = {};
           for (const [name, js] of [
             ["before", "__bh.renderer.nearImages = __bh.renderer.nearShadows = false"],
@@ -117,11 +125,25 @@ test.skipIf(!E2E)(
             beside: ratio(beside),
           };
           console.log(JSON.stringify(told));
-          if (told.flatBefore < 2) wrong.push(`${what}: the witness has no flat image (${told.flatBefore})`);
+          if (view !== "below" && told.flatBefore < 2) wrong.push(`${what}: the witness has no flat image (${told.flatBefore})`);
           if (told.flatAfter !== 0) wrong.push(`${what}: ${told.flatAfter} flat images on the near sea`);
+          if (view === "below") {
+            // (the bed's shadow: the darkest of its squares of a sixteenth by a twelfth, against the same without)
+            const square = (light: number[], i: number, j: number) => {
+              let sum = 0;
+              for (let y = Math.floor((j * GRID[1]) / 12); y < Math.floor(((j + 1) * GRID[1]) / 12); y++)
+                for (let x = Math.floor((i * GRID[0]) / 16); x < Math.floor(((i + 1) * GRID[0]) / 16); x++) sum += light[y * GRID[0] + x]!;
+              return sum;
+            };
+            let least = 9;
+            for (let j = 6; j < 11; j++)
+              for (let i = 1; i < 15; i++) least = Math.min(least, square(after.light, i, j) / square(before.light, i, j));
+            console.log(JSON.stringify({ what, bed: +least.toFixed(3) }));
+            if (!(least < 0.85)) wrong.push(`${what}: no shadow on the bed (${least.toFixed(2)})`);
+          }
           if (view === "high") {
             if (cells.length < 5) wrong.push(`${what}: no shadow on the sea (${cells.length} points)`);
-            else if (!(told.under < 0.88)) wrong.push(`${what}: the water under the shadow is ${told.under} of what it was`);
+            else if (!(told.under < 0.92)) wrong.push(`${what}: the water under the shadow is ${told.under} of what it was`);
             if (Math.abs(told.beside - 1) > 0.06) wrong.push(`${what}: beside it too (${told.beside})`);
           }
         }

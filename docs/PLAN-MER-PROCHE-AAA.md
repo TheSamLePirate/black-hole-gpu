@@ -54,7 +54,7 @@ la mer proche dessine. Budget visé : **+6 ms au plus** au bord de l'eau en qual
 | MP13 | La nuit : Lune, faisceaux des phares, feux du rivage et des navires sur l'eau | fait : Lune, phares, ville, navires ; avions : non |
 | MP14 | La météo : vent, pluie, brume, tempête, mêmes règles que le reste du jeu | fait ; la tempête à juger par Sam |
 | MP15 | Le reflet des bateaux et des appareils suit l'eau : déformé et brisé par les vagues, étiré vers l'œil, perdu dans l'écume | fait (30 déc.) |
-| MP16 | L'ombre des bateaux et des appareils sur la mer : coque, voiles, mâts, hélicoptère bas ; sur la surface, puis dans l'eau claire et sur le fond | fait sur la surface (30 déc.) ; sur le fond en eau claire : à faire |
+| MP16 | L'ombre des bateaux et des appareils sur la mer : coque, voiles, mâts, hélicoptère bas ; sur la surface, puis dans l'eau claire et sur le fond | fait (30 déc.) : surface, et fond en eau claire, vu d'au-dessus et de dessous |
 
 MP10 à MP14 et les réglages : demande de Sam du 29 décembre 2026 (« en plus des marées et ce qui flotte, les phares, les bateaux, porte avions, la nuit, la meteo », « ajouter des reglages pour la mer […] peut etre dans le panneau météo »).
 
@@ -64,7 +64,9 @@ MP15 et MP16 : demande de Sam du 30 décembre 2026 (« les bateaux, leur reflect
   (`ship.ts imagedInSea`, `sea.near`) : un dessin de moins. **Limite** : ce qui sort de l'image par le haut n'est reflété que par son bord.
 - **MP16** : passe `ship: shadow on the sea` (`seaShadowVs` : chaque sommet descendu le long du Soleil sur la mer au repos, dans une image r8 de la taille de la vue), lue par `sceneOutMain` sous chaque vague, huit lectures par
   pixel d'eau, seulement s'il y a un appareil à moins de 1 500 m et le Soleil à plus de 1,7°. L'ombre ôte les éclats du Soleil et garde le reflet du ciel ; l'eau garde 30 % de lumière au moins (`shadeLeft`, réglé à l'œil).
-- **Preuve** : e2e `near-boats` : sous l'ombre 0,84 de la lumière d'avant, à côté 1,00 ; copies plates 3 → 0. **Coût** : non mesuré.
+- **Sur le fond** : la profondeur d'eau de chaque pixel est celle que l'eau range déjà (`looks`) ; l'ombre y est décalée comme se plient le regard et le Soleil en entrant dans l'eau, et s'efface avec la profondeur
+  (huit lectures de plus là où le fond se voit). Depuis dessous, elle se perd avec la distance.
+- **Preuve** : e2e `near-boats` : sous l'ombre 0,84 de la lumière d'avant, à côté 1,00 ; copies plates 3 → 0 ; ensuite, avec celle du fond : 0,87 et 1,00 vu de 26 m, 0,79 sur le sable vu de dessous. **Coût** : non mesuré.
 
 ## 5. Mesures et décisions
 
@@ -268,7 +270,9 @@ La cible de +6 est tenue sous l'eau, à peu près dans les rouleaux ; il manque 
 
 **En mouvement, au profil du joueur** (`near-cadence.js`, 75 %, régulateur de définition en marche, resté à 0,75 ; run `20261230-042423-near-cadence`) : bord 11,0 et 11,4 images/s avec, 18,1 et 18,3 sans ;
 rouleaux 15,2 et 15,6 avec, 22,6 et 22,3 sans ; cap Nègre au ras des roches 15,9 et 16,2 avec, 20,7 et 20,6 sans, à 48 m 14,2 et 14,3 avec, 18,2 sans. **La cible de 30, plancher 24, n'est tenue ni avec, ni sans** : à ces endroits le jeu seul n'y est déjà pas. Sur cette classe de machine, la mer proche ne peut pas être allumée
-par défaut en l'état ; proposition à Sam : « Non » par défaut sur ces machines, le joueur restant libre de l'allumer. La part de chaque passe n'est pas lisible ici (images qui se chevauchent).
+par défaut en l'état ; proposition faite à Sam : « Non » par défaut sur ces machines.
+**Décision de Sam, 30 décembre 2026 : « pour l'instant, j'accepte les couts, que overclock continue ».** Le réglage par défaut ne change pas ; les coûts, ici et sur M1 Max, sont acceptés
+provisoirement : aucune cible n'est déclarée tenue. La part de chaque passe n'est pas lisible ici (images qui se chevauchent).
 
 - **L2 et L3 sont dans le code** (`near-sea.ts NEAR_SEA_SIZES`, `tiles.js HALF`) : aucune perte vue au bord ni à 40 m, environ 1 Mcycle chacun sur sa passe, sous le bruit de l'image entière.
 - **L1 est un réglage du joueur** (décision de Sam, 30 déc., sur images : `NEAR_SCALES=1,0.75,0.6 NEAR_FILM=1`) : « Résolution de l'eau », 60, 75 ou 100 %, 75 % par défaut, dans la mer du panneau météo

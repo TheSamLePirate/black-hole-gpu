@@ -15,7 +15,19 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 - **Causes** : au reflet que l'eau de la mer proche fait déjà, vague par vague, s'ajoutait la copie retournée du bateau sous un plan plat ; et cette mer ne lisait aucune ombre du jeu.
 - **Correctif** : la copie plate seulement au-delà de la mer proche ; l'ombre des appareils et des bateaux dessinée sur l'eau au repos, puis lue sous chaque vague. [Avant et après](progress/mer-proche/bateaux-reflet-ombre.jpg).
-  **Preuve** : e2e `near-boats`, `tests/sea-image.test.ts`. **Reste** : l'ombre propre de l'appareil n'est pas là vue de son cockpit ; la mer du large (au-delà de 700 à 1 500 m) reste comme avant ; coût non mesuré.
+  **Preuve** : e2e `near-boats`, `tests/sea-image.test.ts`. **Reste** : l'ombre propre de l'appareil n'est pas là, vue de son cockpit ; la mer du large (au-delà de 700 à 1 500 m) reste comme avant ; coût non mesuré.
+
+### ~~Une bande de sable au large pendant une demi-minute, à l'arrivée au bord de l'eau~~ réglé sur `feat/mer-aaa` (30 déc.)
+
+- **Vu** : Porquerolles, 26 m de haut, à 640 à 930 m vers le nord ([capture](progress/mer-proche/bande-de-sable.jpg)), `near-boats`. **Cause** : les carrés d'eau préparés sur le premier relief, grossier, y sont secs ;
+  le relief fin arrivé, ils étaient refaits du plus proche au plus lointain, justes ou faux, un toutes les une à deux secondes.
+- **Correctif** : les faux d'abord (`vendor/overclock pager.js`, déclaré dans `OURS`), avec trois fois plus de temps, et la première image attend qu'il n'y en ait plus, 20 s au plus ; la mer du jeu reste là en attendant.
+  **Preuve** : e2e `near-first` : 0 % de points faux à la première image, 4,4 % sans l'attente. **Prix** : cette première image est venue 5,6 s plus tard (un essai de chaque).
+
+### Sous l'eau, une coque lointaine ne se voit que par un trait sombre à son contour (30 déc.)
+
+- **Où** : `near-boats` `calm-below`, coques à 80 m et plus ([capture](progress/mer-proche/bateaux-ombre-fond.jpg), en haut). **Cause** : non cherchée ; présent avec et sans l'ombre. À regarder d'abord : l'eau posée
+  sur le bord des coques par `nearAt`, à 75 %.
 
 ### ~~Porquerolles : sous l'eau, plus de fond, tout est bleu~~ réglé sur `feat/mer-aaa` (30 déc., vu par la session du film)
 

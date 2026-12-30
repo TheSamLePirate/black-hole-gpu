@@ -3795,7 +3795,7 @@ export class ShipRenderer {
             shadow: true,
             far: !!v.place || !v.inside,
             mirror: imagedInSea(sea, undefined, Math.hypot(...t)),
-            sea: imagedInSea(sea),
+            sea: !!sea?.flown,
           },
         ]
       : [];
@@ -3822,7 +3822,8 @@ export class ShipRenderer {
           big: o.big,
           pad: o.pad,
           mirror: imagedInSea(sea, o.mirror, Math.hypot(...o.t)),
-          sea: imagedInSea(sea, o.mirror),
+          // (its shadow: on the bed too, for an eye under the water)
+          sea: !!sea && (o.mirror ?? sea.flown),
           fins: o.fins,
           motor: o.motor,
           ground: o.ground,
