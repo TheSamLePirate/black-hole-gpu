@@ -49,6 +49,10 @@
     // (the lots together: the small square, the image at a share of the game's)
     all75: { a: () => ((N.scale = 0.75), (N.on = true)), b: () => (N.on = false), before: () => again(SMALL) },
     all60: { a: () => ((N.scale = 0.6), (N.on = true)), b: () => (N.on = false), before: () => again(SMALL) },
+    // (the player's three resolutions, each against the sea off)
+    res100: { a: () => ((N.scale = 1), (N.on = true)), b: () => (N.on = false), end: () => (N.scale = null) },
+    res75: { a: () => ((N.scale = 0.75), (N.on = true)), b: () => (N.on = false), end: () => (N.scale = null) },
+    res60: { a: () => ((N.scale = 0.6), (N.on = true)), b: () => (N.on = false), end: () => (N.scale = null) },
     aa: { a: () => (N.on = true), b: () => (N.on = true) },
     dose1: dose(3000),
     dose2: dose(6000),

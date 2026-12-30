@@ -235,6 +235,17 @@ La cible de +6 ms vaut 7,8 Mcycles : il manque 10,0 au bord, 7,8 à 40 m, 5,5 da
 | Rouleaux | +10,2 | +6,3 | +5,4 |
 | Sous l'eau | +7,8 | +4,4 | +3,7 |
 
+**Mesure officielle** (M1 Max, 30 déc. 01:58–02:12 UTC, `ffba55c8a`, Mac calme, « Moderate » puis « Heavy », GPU 617 à 1 296 MHz, à pleine vitesse pour le bord ; ms à 1 296 MHz, ±1,2) ; entre parenthèses l'image entière :
+
+| Vue | Départ | 100 % | **75 % (défaut)** | 60 % |
+|---|---|---|---|---|
+| Bord | +13,7 | +11,5 (24,1) | **+9,5 (22,1)** | +8,0 (20,1) |
+| 40 m de haut | +12,1 | +10,2 (24,5) | **+7,9 (21,7)** | +6,0 (20,0) |
+| Rouleaux | +10,2 | +7,9 (19,2) | **+6,5 (18,6)** | +6,6 (17,5) |
+| Sous l'eau | +7,8 | +6,3 (16,2) | **+5,8 (15,0)** | +4,6 (14,3) |
+
+La cible de +6 est tenue sous l'eau, à peu près dans les rouleaux ; il manque 2 ms à 40 m et 3,5 au bord. Le tableau précédent, pris avant les corrections, est périmé.
+
 - **L2 et L3 sont dans le code** (`near-sea.ts NEAR_SEA_SIZES`, `tiles.js HALF`) : aucune perte vue au bord ni à 40 m, environ 1 Mcycle chacun sur sa passe, sous le bruit de l'image entière.
 - **L1 est un réglage du joueur** (décision de Sam, 30 déc., sur images : `NEAR_SCALES=1,0.75,0.6 NEAR_FILM=1`) : « Résolution de l'eau », 60, 75 ou 100 %, 75 % par défaut, dans la mer du panneau météo
   (`nearSeaRes`). À 60 % les éclats du Soleil deviennent de gros points.
