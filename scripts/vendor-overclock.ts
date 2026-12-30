@@ -216,6 +216,12 @@ const OURS: [file: string, from: string, to: string][] = [
     "    update(at){\n      eye=at;compare();reach()\n",
     "    update(at,unseen=false){\n      eye=at;compare();reach()\n",
   ],
+  // (five of its eight seconds then: what is not shown yet is awaited)
+  [
+    "engine/src/water/water.js",
+    "seconds:primed&&!swell?Math.min(ahead,2.5):ahead,",
+    "seconds:primed&&!swell?Math.min(ahead,2.5):water.parts?Math.min(ahead,5):ahead,",
+  ],
 ];
 /** where a file of theirs goes in our copy */
 const place = (f: string) => f.replace(/^engine\/node_modules\/three\//, "three/").replace(/^engine\//, "");

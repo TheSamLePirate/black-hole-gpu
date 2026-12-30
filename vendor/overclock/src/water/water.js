@@ -613,7 +613,7 @@ export async function createWater({renderer,scene,camera,sun=null,quality='high'
       // would see it without the foam of the waves that broke before he came.)
       hurried=ahead>0&&cut&&(live.reaches(eye)||!!wide?.reaches(eye))
       if(hurried&&ride)hurried=ride.asks()
-      if(hurried&&!arrived){turns.hold();runAhead({eye,time,datum:h,seconds:primed&&!swell?Math.min(ahead,2.5):ahead,step:primed||water.parts?1/20:1/30})}
+      if(hurried&&!arrived){turns.hold();runAhead({eye,time,datum:h,seconds:primed&&!swell?Math.min(ahead,2.5):water.parts?Math.min(ahead,5):ahead,step:primed||water.parts?1/20:1/30})}
       if(catching)return
       const came=arrived
       arrived=false
