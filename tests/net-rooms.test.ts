@@ -450,9 +450,9 @@ describe("a member cut, not gone (NET-11)", () => {
 });
 
 describe("the server out of reach a second", () => {
-  // (expected to fail: each try missed sets two more — the link's close, then the try's own refusal —, one of them no longer cancelled; the
-  // room is joined again seconds after the return, and the others see him gone and back: docs/PROBLEMES-A-REGLER.md, 30 Dec 2026)
-  test.failing("the room taken back once: the others never see him gone", async () => {
+  // (until 30 Dec 2026 each try missed set two more — the link's close, then the try's own refusal —, one of them no longer cancelled: the
+  // room joined again seconds after the return, the others saw him gone and back; every length of cut: tests/net-takeback.test.ts)
+  test("the room taken back once: the others never see him gone", async () => {
     const db = `/tmp/kerr-rooms-back-${process.pid}.sqlite`;
     const r = createRooms({ db, build: "test" });
     const srv = Bun.serve({ port: 0, fetch: (req, s) => r.upgrade(req, s as never), websocket: r.websocket });
