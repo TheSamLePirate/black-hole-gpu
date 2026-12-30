@@ -5,6 +5,17 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 ## Relevés en faisant la mer de près (29 décembre 2026, branche `feat/mer-aaa`, M1 Max)
 
+### ~~Le cockpit devient transparent là où est la mer proche~~ réglé sur `feat/mer-aaa` (30 déc., signalé par Sam sur le film)
+
+- **Vu** : plan « cockpit » du film, EC130 au large de l'Estérel, 80 m ([avant et après](progress/mer-proche/cockpit.jpg)). **Quand** : vue de l'intérieur, image rendue sans mise à l'échelle temporelle (TAAU) — un film à
+  l'échelle 1, un écran à sa pleine résolution. **Cause** : `ship.wgsl composeMot` inscrivait la cabine à la distance 0, au sens de « tout près » ; toutes les passes lisent 0 comme « rien ici ».
+- **Correctif** : `CABIN_AT`, une distance infime mais positive ; la mer proche s'arrête sur ces pixels. Les faisceaux des phares et les lumières du rivage lisaient la même distance : corrigés à la source.
+- **Preuve** : e2e `near-cockpit`, trois appareils, avec et sans TAAU : 0 à 3 % des points de la cabine changent ; défaut remis, 41 à 43 %. `tests/cabin-depth.test.ts` garde les constantes.
+
+### Mer proche, temps arrêté : l'image plus douce, les bords en escalier avec la mise à l'échelle temporelle
+
+- **Où** : `near-cockpit`, EC130, temps arrêté, TAAU : tout l'appareil est plus flou avec la mer proche que sans (30 déc.). **Cause** : non cherchée ; non vu sans TAAU. À vérifier d'abord : temps en marche.
+
 ### Nuages au ras de l'horizon : des taches claires, floues, à bords droits (30 déc.)
 
 - **Où** : `bun run e2e near-sound`, Almanarre, 10 juillet 2026 à 15 h 35 UTC, vers l'ouest, temps « fair », Mac chargé, 10 à 30 images/s ([capture](progress/mer-proche/nuages-carres.jpg)).
