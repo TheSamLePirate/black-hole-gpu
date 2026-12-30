@@ -1,6 +1,6 @@
 # Plan : la mer haute qualité sur Edmunds, AAA+ (30 décembre 2026)
 
-**État : plan écrit, rien n'est codé.** S'ouvre dans une branche neuve partie de `main`, après la fusion de `feat/mer-aaa`.
+**État : ME0 fait, ME1 en cours** (branche `feat/mer-edmunds`, partie de `main` e7b213162 le 30 déc. 2026).
 Base : l'étude de lecture `ETUDE-MER-EDMUNDS.md` (branche `etude/mer-edmunds`, 2a578e95d), dont **rien n'a été vu à l'image**.
 
 ## 1. Ce que Sam a décidé (30 déc. 2026)
@@ -96,6 +96,19 @@ Chaque lot se montre côte à côte, Terre et Edmunds, aux mêmes vues : bord, r
 - **À gagner sur Edmunds** : pas de tuiles ni de rivage recalculé. Une fenêtre de côte coûte 0,5 à 0,8 s de processeur (calculé par
   l'étude), à découper ou à mettre dans le worker.
 - **Un gain se fait dans le cœur commun**, et se mesure sur les deux mondes.
+
+**ME0, le départ** (30 déc. 2026, M1 Max déjà chaud, 1440 × 810, e2e `near-edmunds`, un passage, [les quinze vues](progress/mer-edmunds/me0-depart.jpg)), temps GPU de toute l'image, en ms :
+
+| Rivage | bord | rouleaux | 40 m |
+|---|---|---|---|
+| A, plage à rouleaux | 20,2 | 17,4 | 27,6 |
+| B, côte turquoise | 22,6 | 19,2 | 24,4 |
+| C, grève plate | 14,7 | 13,2 | 17,5 |
+| D, rivière de canyon | 19,4 | 17,5 | 21,4 |
+| E, falaise | 23,1 | 21,1 | 23,6 |
+
+Vu : l'eau s'efface dans une bande brune floue au bord, aucune vague ne casse, le fond ne se voit pas ; en C, la mer et le sable ont la même couleur.
+**Edmunds dépasse déjà 16,7 ms (60 images/s) presque partout, sans la mer proche** : l'optimisation (ME6) devra porter aussi sur le reste.
 
 ## 7. Ce qui peut faire échouer
 
