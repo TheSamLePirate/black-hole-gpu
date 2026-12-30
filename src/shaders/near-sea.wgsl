@@ -133,7 +133,9 @@ fn sceneIn(@builtin(global_invocation_id) g: vec3u) {
   let s = toShore(vec2f(N.right.w, N.ahead.w) + d * w.xz);
   // (and what the game left to it unshaded, black, a puddle some way up the shore: its bed there)
   let left = marked && bare && all(textureLoad(img, vec2i(g.xy), 0).rgb == vec3f(0.0));
-  let sea = marked && abs(y) < 4.0 && bare && (s.x > STRAND.x || d > 900.0 || left);
+  // (far off the game's own mark is enough; a world without one has only its flat ground there, a beach's as well as the sea's, and the height read
+  // that far trembles by half a metre: pools of sand came and went on Edmunds' beach, image after image — Sam, 30 Dec 2026. There the shore says)
+  let sea = marked && abs(y) < 4.0 && bare && (s.x > STRAND.x || (d > 900.0 && N.cloud.w < 0.5) || left);
   // (from under the water the game's flat sea is a lid: whatever lies at its level gives way too)
   // (and all the game drew of the Earth itself, whose ground ends at the sea's level: only what was drawn over it stays, a hull, a diver)
   let lid = N.fade.w > 0.5 && (y > -0.6 || bare);
@@ -369,13 +371,16 @@ fn beachIn() {
         let shown = dot(min(textureLoad(img, p, 0).rgb / N.size.w, vec3f(8.0)), vec3f(0.2126, 0.7152, 0.0722));
         clouds += vec4f(vec2f(shown, dot(skySeen(up), vec3f(0.2126, 0.7152, 0.0722))) * up.y * up.y, 1.0, 0.0);
       }
-      if (!(d > 0.5) || d > 160.0 || marks[n].x > 3.5e30 || depthIn[n] < marks[n].y * 0.999) { continue; }
+      // (a world whose shore is a formula: its beaches lie centimetres over the sea — 13 cm, 26 m from it, at Edmunds' surf —, and nothing stands on
+      // them: the way to the shore says enough, from as far as the strand is drawn)
+      let exact = N.cloud.w > 0.5;
+      if (!(d > 0.5) || d > select(160.0, 700.0, exact) || marks[n].x > 3.5e30 || depthIn[n] < marks[n].y * 0.999) { continue; }
       let w = way(vec2f(p) + 0.5);
       let y = N.up.w + d * w.y;
       let s = toShore(vec2f(N.right.w, N.ahead.w) + d * w.xz);
       let c = vec4f(min(textureLoad(img, p, 0).rgb / N.size.w, vec3f(8.0)), 1.0);
       if (s.y > 0.6 && N.py.w < 0.5 && y > 0.4 && y < 9.0 && s.x > -22.0) { cliff += c; }
-      if (y < 0.2 || y > 5.0 || s.x > -8.0 || s.x < -26.0 || (s.y > 0.3 && N.py.w < 0.5)) { continue; }
+      if (y < select(0.2, -0.5 - 0.002 * d, exact) || y > 5.0 || s.x > -8.0 || s.x < -26.0 || (s.y > 0.3 && N.py.w < 0.5)) { continue; }
       sum += c;
     }
   }
