@@ -401,6 +401,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 16:00 UTC — Amarré à personne : l'exercice d'amarrage ne se gagne plus hors de la salle
+
+- Contribution à la destination : des états de vol justes en réseau (§19, expérience complète).
+- Réalisé (demandé par Sam, 30 déc.) : `netHosting`, qui dit qu'un autre joueur est amarré à notre vaisseau, retombe dès que nous quittons la salle, qu'un autre onglet la prend, que la connexion se perd, ou que ce joueur part ou se désamarre ([netsession.ts](src/ui/netsession.ts)). La connexion revenue et lui toujours là, l'amarrage est redit.
+- Preuves : l'invariant RDOCK-6 de l'explorateur de salle (13 états, 48 transitions, 0 cause), le défaut remis dans le contrôleur vu, et cinq tests sur ce que lisent les exercices ; avec l'ancien code, trois échouent. Vrai serveur de salles, sans navigateur : pas essayé dans la page.
+- Vérifié à la lecture : un seul lecteur, `controller/spacecourse.ts fixOf` (leçons, défis et missions à plusieurs). Son jumeau `netDocked` se relâchait déjà en quittant la salle (RDOCK-1 et 2) ; connexion perdue, il se relâche après 3 s sans nouvelles de l'hôte.
+- Limites : si l'hôte est coupé plus de 3 s, le joueur amarré se relâche seul ; l'hôte revenu l'apprend-il toujours ? À vérifier, noté dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+
 ### 2026-12-30 15:10 UTC — Edmunds et ce qui flotte entrent dans `main`, avec une plage à rouleaux (§19)
 
 - Contribution à la destination : une seule eau pour deux mondes, et une mer qui n'est plus un sol ; la dernière mer dure du jeu disparaît sur la Terre et sur Edmunds.

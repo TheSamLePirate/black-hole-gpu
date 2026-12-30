@@ -119,12 +119,17 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 ## Relevé par le banc de mutation (30 décembre 2026)
 
-### Salle quittée avec un joueur amarré à notre vaisseau : le jeu croit qu'il y est encore (relevé le 30 décembre 2026, `feat/mutation-onze`)
+### ~~Salle quittée avec un joueur amarré à notre vaisseau : le jeu croit qu'il y est encore~~ (relevé et réglé le 30 décembre 2026, `fix/net-hosting`)
 
-- **Vu** : explorateur `room-dock-explore`, invariant RDOCK-6 ajouté ce jour, vrai serveur de salles, en deux gestes : Bob s'amarre à notre Ranger, puis nous quittons la salle. `netHosting` reste vrai.
-- **Cause** : `src/ui/netsession.ts` `frame` ne le remet à jour que dans une salle.
-- **Effet** : `src/controller/spacecourse.ts` le lit seul : les leçons spatiales nous croient amarrés jusqu'à la salle suivante. Rien d'autre du vol ne le lit.
-- **Piste** : le remettre à faux en quittant la salle, puis retirer le « me >= 0 » de RDOCK-6, qui ne juge d'ici là que les états dans une salle.
+- **Vu** : explorateur `room-dock-explore`, invariant RDOCK-6, vrai serveur de salles, en deux gestes : Bob s'amarre à notre Ranger, puis nous quittons la salle. `netHosting` restait vrai, et une leçon, un défi ou une mission « amarré » se validait à tort. De même connexion perdue.
+- **Cause** : `src/ui/netsession.ts` `frame` ne le remettait à jour que dans une salle, sans regarder la connexion.
+- **Réglé** : il retombe hors de la salle et hors connexion. Garde : RDOCK-6 sur tous les états, le défaut remis vu, cinq tests sur ce que lisent les exercices.
+
+### L'hôte coupé plus de trois secondes : le joueur amarré se relâche, l'hôte l'apprend-il ? (lu dans le code le 30 décembre 2026, pas encore observé)
+
+- **Lu** : l'hôte muet, l'invité se relâche au bout de 3 s (`src/controller/docking.ts` `flyNetDocked`) et dit « undock » à la salle. L'hôte coupé ne peut pas l'entendre, et à son retour chacun ne redit que ses amarrages en cours (`tellHardState`), pas leur fin.
+- **Effet possible** : l'hôte garderait l'invité dessiné à son port, et se croirait amarré, jusqu'à ce que l'invité parte.
+- **Piste** : deux vraies sessions dans l'explorateur de salle, l'hôte coupé 4 s ; si c'est vu, l'invité libre le redit aussi.
 
 ### Hélicoptères : le rotor traverse parfois le bord d'un sapin sans que le jeu le voie (relevé le 30 décembre 2026, `feat/mutation-heli-drone`)
 

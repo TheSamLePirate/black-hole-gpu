@@ -28,7 +28,7 @@ import { onAxesV, unitV } from "./util";
 
 declare module "../controls" {
   interface CameraController {
-    /** another player's craft is docked to ours (ui/netsession.ts says it) */
+    /** another player's craft is docked to ours (ui/netsession.ts says it: only in the room, connected) */
     netHosting?: boolean;
     dockGeometry: typeof dockGeometry;
     stationCam: typeof stationCam;

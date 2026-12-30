@@ -596,6 +596,8 @@ export class NetSession {
       // (docked to another's craft, or one docked to ours: let go with the room — before 9 Dec 2026 our craft stayed held to
       // his, carried on his last samples, and the links kept; V8's room docking explorer, RDOCK-1/2)
       if (this.d.camera.netDocked) this.d.camera.netUndock();
+      // (nor anyone docked to ours: kept, a docking exercise was won by it out of the room — RDOCK-6, 30 Dec 2026)
+      this.d.camera.netHosting = false;
       if (this.links.size) this.links.clear();
       if (this.aboard.size) this.aboard.clear();
       return;
@@ -1134,7 +1136,8 @@ export class NetSession {
     this.coopNearStep();
     this.coopCheck();
     this.ours((own) => {
-      own.netHosting = [...this.links.values()].some((l) => l.host === net.room!.slot);
+      // (the connection lost: nobody is known to be there until it is back)
+      own.netHosting = net.status === "online" && [...this.links.values()].some((l) => l.host === net.room!.slot);
       // (held to the craft of a player gone: let go — before 9 Dec 2026 carried 3 s on his last samples, the link already dropped,
       // and a link to a craft away dropped while held to it; V8's RDOCK-1/2)
       const ND = own.netDocked;
