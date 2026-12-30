@@ -1477,7 +1477,7 @@ The other members tests read:
 | `firstFrameDoneAt` | number | performance.now ms when the first GPU frame finished (0 before) |
 | `seaSurfaceOn` | boolean (read/write) | the sea's surface drawn as a displaced mesh (PLAN-MER-WEBGPU S2; default true); false: the flat sea, as before — an A/B's switch |
 | `nearSea` | NearSeaLayer \| null | the sea up close (src/sea/near-sea.ts; null until a sea was near): `on` (read/write, an A/B's switch), `state` ("drawn", or why not), `near`, `settled` (coast and bed read on the relief that is in), `covers` [m], `coast` (`toShore(x, z)`, `height(x, z)`), `groundAt(lat, lon)` [rad → m over the sea], `waveAt(lat, lon)` [rad → m over the mean sea, the waves with it; null where it is not drawn], `skyScale` (its sky's match to the one shown under clouds), `stats()` |
-| `earthTiles.measuredDepth(lat, lon)`, `earthTiles.dryAt(lat, lon)` | (radians) | the sea's measured depth there [m] (null: none in), and whether the map has the place dry whatever its height (null: not known) — `system/shore-relief.ts` |
+| `earthTiles.measuredDepth(lat, lon)`, `earthTiles.dryAt(lat, lon)`, `earthTiles.lakeAt(lat, lon)` | (radians) | the sea's measured depth there [m] (null: none in); whether the map has the place dry whatever its height, and whether it has an inland water there, in a tile that has some sea too (null: not known) — `system/shore-relief.ts` |
 | `shoreLightsOn` | boolean (read/write) | the lights of the shore, its town and the ships mirrored on the sea by night (src/world/shore-lights; default true); false: not — a measure's switch |
 | `nearImages`, `nearShadows` | boolean (read/write) | the craft and boats on the near sea mirrored by its own water rather than by their flat image; their shadow on it (default true, both); false: a comparison |
 | `shoreLights` | object \| null | the sea about the eye for them this frame (`sea.share`: how much of them is mirrored, by the Sun's height and the eye's); null: by day, off the Earth, from high up |
@@ -3512,6 +3512,11 @@ automatic choice and why, each end's wind and approaches (chips `jm-appr-<id>`),
 engaged, else selected, else the plan's destination's — `world/approach-draw.ts` MapApproach: its fixes by role, missed
 approach, hold, join, profile, the field's others) and `camera.approachCard(field)` (FieldCard).
 
+(29 Dec 2026, PLAN-CARTES-AAA) `tacMap.state()` → `{ body (`earth`, `moon`, `mars`), lat, lon (its middle [°]), rangeKm, follow, northUp, auto, base, layers, complete (every
+tile in view in), drawMs, worker (the tiles painted off the page's thread), level, tiles, inView, flying, paintMs }`; `tacMap.setRange(km)`, `tacMap.goTo(lat, lon, km?)`,
+`tacMap.screenOf(lat, lon)` → a place's point on the page [CSS px], `tacMap.frameMission()`, `tacMap.setBase("night" | "relief" | "satellite")`, `tacMap.setLayer(id, on)`, `tacMap.apply({ base, rangeKm, lat, lon, follow })`. The range is
+continuous: `range = n` sets the n-th of 2, 5, 10, 20, 40, 80, 160, 320 km, `rangeKm` reads what the wheel left.
+
 ### `__bh.radar.stats()` → `{n, bySource, ms}`
 
 The track count, the count per source prefix, and the building time [ms, smoothed].
@@ -3753,7 +3758,7 @@ their members are documented here as tests use them; the classes behind them are
 | member | what it is |
 |---|---|
 | `hub` | the flight prepared (`ui/flighthub.ts` `FlightHub`): `open()` shows its card (airfield, start, hour, weather, fuel, a plan), `go()` flies it, `isOpen` |
-| `route` | the flight plan's editor on the map (`ui/routepanel.ts` `RoutePanel`): `open()`, `isOpen` |
+| `route` | the flight plan beside the full-screen chart (`ui/chart/plan.ts` `ChartPlan`): `open()` (each click then lays a point), `close()`, `isOpen` |
 | `challenges` | Challenges (`ui/challengepanel.ts` `ChallengePanel`): `open()`, `isOpen`, `go(def)` a challenge, `fight(scenario)`, `mission(spec)`, `figure(id \| "box", "demo" \| "judge")` |
 | `missions` | the air missions (P1–P3): `list()` → `{ id, title }[]`; `spec(x)` (an id, or a spec); `fly(x, { lead?, side?, role? })` flies one (an id such as `"antiship"`, `"corsica-strike"`, `"team-2v2"`, `"guerre-med"` — PLAN-GUERRE-AAA W7c, off the Charles de Gaulle: Cuers's SA-11, the Route Napoléon's column, two fighters, back aboard —, `"cargo-escorte"` — W9: a cargo A320 escorted, two fighters sent after it —, or a spec object; a unit may drive a road of the war's, `road: { id: "napoleon" \| "cuers", s, speed?, convoy? }`, kind `aaa` an anti-aircraft gun; an airliner `fleet: true` is flown as an A320 of the fleet to its route's last point, its target its stand-in; a fighter `prey: "<unit>"` goes after that unit, not the player); `brief(x)` its briefing screen; `abort()`; `state()` → `{ id, t, state, status, deck, pending }` \| null; `last()` the last one ended (its debrief) \| null; `map` (`MissionMap`), `editor` (`MissionEditor` — W11, 2 Dec 2026: `draft`, `tab` (`map` \| `objectives` \| `triggers` \| `start` \| `library`), `load(spec)`, `importFiles(files)` → how many kept, W11d's `ruler` (its points), `previewT` (the preview's time [s], null off), `search(text)`, `undo()`, `redo()`, `act("fly" \| "link" \| "keep" \| "json")`; the war templates `src/game/war-templates.ts` — `war-convoi`, `war-cuers`, `war-ravito`, `war-interception`, `war-navale`, `war-cap` — also in `list()`; a unit `tanker: true` is TEXACO on its racetrack, the fleet's); a given mission edited keeps its objectives' ids (`objIds`: its triggers' `done` still name them); `link(x)` its `#mission=` address; `mine()` the player's own |
 | `views` | the views of exception (S2): `open()` their page, `fly(id)` one placed and flown, `list()` their ids |

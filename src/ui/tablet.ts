@@ -13,9 +13,22 @@ import { TelemetryPage } from "./telemetry-page";
 
 export type TabletPage = "computer" | "ship" | "systems" | "telemetry" | "charts" | "camera" | "sky" | "log";
 
+/** Each page's sign on the rail. */
+const SIGN: Record<TabletPage, string> = {
+  computer: '<circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9.5" ry="4.5" transform="rotate(-28 12 12)"/>',
+  ship: '<path d="M12 3l3.4 8.5L20 17h-5l-3 3.5L9 17H4l4.6-5.5z"/>',
+  systems:
+    '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>',
+  telemetry: '<path d="M3 13h4l2.5-7 4 13 2.5-6h5"/>',
+  charts: '<path d="M4 19L20 9"/><path d="M4 19V6M4 19h16"/><circle cx="12" cy="14" r="1.6"/>',
+  camera: '<rect x="3" y="7.5" width="18" height="12" rx="2"/><circle cx="12" cy="13.5" r="3.6"/><path d="M8.5 7.5l1.5-3h4l1.5 3"/>',
+  sky: '<circle cx="7" cy="8" r="1.3"/><circle cx="16" cy="5.5" r="1.3"/><circle cx="18.5" cy="14" r="1.3"/><circle cx="9" cy="18" r="1.3"/><path d="M8.2 7.7l6.6-1.8M16.4 6.8l1.7 6M17.3 14.4l-7 3.1"/>',
+  log: '<path d="M5 6h14M5 10.5h14M5 15h9M5 19.5h6"/>',
+};
+
 const PAGES: [TabletPage, Text][] = [
   ["computer", { fr: "Ordinateur", en: "Computer" }],
-  ["ship", { fr: "Vaisseau", en: "Ship" }],
+  ["ship", { fr: "Appareil", en: "Craft" }],
   ["systems", { fr: "Systèmes", en: "Systems" }],
   ["telemetry", { fr: "Télémétrie", en: "Telemetry" }],
   ["charts", { fr: "Cartes", en: "Charts" }],
@@ -43,7 +56,12 @@ export interface TabletDeps {
 }
 
 export class Tablet {
-  private strip = h("nav", { class: "tb-tabs", role: "tablist", "aria-label": tr({ fr: "Tablette", en: "Tablet" }) });
+  private strip = h("nav", {
+    class: "tb-tabs",
+    role: "tablist",
+    "aria-label": tr({ fr: "Tablette", en: "Tablet" }),
+    "data-nav-zone": "pages",
+  });
   private pageEl = h("div", { class: "tb-page", role: "tabpanel" });
   private btns = new Map<TabletPage, HTMLButtonElement>();
   private page: TabletPage = "computer";
@@ -63,6 +81,7 @@ export class Tablet {
     for (const [p, label] of PAGES) {
       const b = button({ label: tr(label), testid: `tablet-${p}` });
       b.setAttribute("role", "tab");
+      b.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 24 24" aria-hidden="true">${SIGN[p]}</svg>`);
       b.addEventListener("click", () => this.setPage(p));
       this.btns.set(p, b);
       this.strip.append(b);
@@ -95,6 +114,7 @@ export class Tablet {
     // (the computer: its own children; any other page: they step aside for the page)
     this.panel.classList.toggle("tb-away", p !== "computer");
     this.pageEl.hidden = p === "computer";
+    this.pageEl.dataset.title = tr(PAGES.find(([k]) => k === p)![1]);
     if (this.visible) this.enter();
   }
 

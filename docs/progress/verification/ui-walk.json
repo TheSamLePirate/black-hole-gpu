@@ -553,7 +553,7 @@
   {
    "id": "t-wheel-missionmap",
    "from": "radial-wheel",
-   "to": "mission-map",
+   "to": "map-view",
    "trigger": "Mission map",
    "reached": true,
    "fired": "wheel › Navigation ▸ › Mission map",

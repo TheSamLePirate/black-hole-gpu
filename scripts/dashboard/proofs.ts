@@ -418,7 +418,7 @@ export const PILLAR_GUIDES: PillarGuide[] = [
     metrics: "6 moteurs carte · 2 roues · 5 invariants",
     mermaid: verifySystemPillar("maps-wheels-graph").mermaid,
     whatItProves:
-      "La Map tactique (jetmap), Map 3D, Atlas 2D, Flight Computer, AirportMap, MissionMap et les Roues radiales sont ancrés, isolés clavier et sortables par Esc.",
+      "La Map tactique (jetmap), Map 3D, Atlas 2D, Flight Computer, AirportMap, le plan de vol de la carte et les Roues radiales sont ancrés, isolés clavier et sortables par Esc.",
     howItWorks: "Grounding des 6 moteurs de carte et 2 roues radiales + BFS MAP-1..5.",
     properties: [
       "Les 6 moteurs de carte et 2 roues sont 100 % ancrés dans le code",

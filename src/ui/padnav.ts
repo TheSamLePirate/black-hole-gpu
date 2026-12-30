@@ -5,6 +5,7 @@
 // left and right, LB / RB the tabs (Page ↑ / ↓), X and Y (the keys X and R) — ui/menu/actions.ts reads them.
 
 import type { PadState } from "../gamepad";
+import { focusables, pickNext } from "./menu/focus";
 import { noteInput } from "./menu/glyphs";
 
 /** How long a stick held one way waits before it repeats [ms]. */
@@ -22,6 +23,54 @@ export function menuKey(what: "ok" | "next" | "back") {
   const k = what === "ok" ? K("Enter") : what === "next" ? DOWN : K("Escape");
   const target = what === "back" ? window : (document.activeElement ?? document.body);
   target.dispatchEvent(new KeyboardEvent("keydown", { key: k.key, code: k.code, bubbles: true, cancelable: true }));
+}
+
+/**
+ * A panel played with the pad while the craft flies (the onboard computer — docs/PLAN-CARTES-AAA.md C8): the cross goes to the next key that
+ * way — up and down within its column (a part marked data-nav-zone, or what is outside them all), left and right from one to the next —; on a
+ * figure, a slider or a list, left and right change it; "ok" presses. `start`: where it begins, the first of these found.
+ */
+export function panelKey(root: HTMLElement, k: "up" | "down" | "left" | "right" | "ok", start: readonly string[] = []) {
+  const at = document.activeElement as HTMLElement | null;
+  const items = focusables(root);
+  if (!at || !items.includes(at)) {
+    const first = start.map((s) => root.querySelector<HTMLElement>(s)).find((e) => e && items.includes(e)) ?? items[0];
+    first?.focus();
+    first?.scrollIntoView?.({ block: "nearest" });
+    return;
+  }
+  if (k === "ok") {
+    if (!(at instanceof HTMLInputElement && at.type !== "checkbox") && !(at instanceof HTMLSelectElement)) at.click();
+    return;
+  }
+  if (k === "left" || k === "right") {
+    const by = k === "right" ? 1 : -1;
+    if (at instanceof HTMLSelectElement) {
+      const i = at.selectedIndex + by;
+      if (i < 0 || i >= at.options.length) return;
+      at.selectedIndex = i;
+      at.dispatchEvent(new Event("change", { bubbles: true }));
+      return;
+    }
+    if (at instanceof HTMLInputElement && (at.type === "number" || at.type === "range")) {
+      // (a figure of the computer: its own steppers — its range, its warning; a slider: its step)
+      const own = at.closest(".fc-num")?.querySelectorAll<HTMLElement>(".fc-step");
+      if (own?.length === 2) return own[by > 0 ? 1 : 0]!.click();
+      if (by > 0) at.stepUp();
+      else at.stepDown();
+      for (const e of ["input", "change"]) at.dispatchEvent(new Event(e, { bubbles: true }));
+      return;
+    }
+  }
+  const zone = (e: HTMLElement) => e.closest("[data-nav-zone]");
+  const others = items.filter((e) => e !== at && (k === "left" || k === "right" || zone(e) === zone(at)));
+  const box = (e: HTMLElement) => {
+    const r = e.getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height };
+  };
+  const to = others[pickNext(box(at), others.map(box), k)];
+  to?.focus();
+  to?.scrollIntoView?.({ block: "nearest" });
 }
 
 export class MenuPad {

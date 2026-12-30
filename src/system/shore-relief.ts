@@ -315,16 +315,20 @@ const smooth = (a: number, b: number, v: number) => {
 };
 /** so near the sea the ground's own height says where it ends [m]: the map's line and a survey's differ by some metres at a rock's foot */
 const SHORE_OWN_M = 30;
-/** Where a tile is dry — neither the sea nor a lake, some way from it, whatever its height: a polder —, a bit a texel. */
+/** Where a tile is dry — neither the sea nor a lake, some way from it, whatever its height: a polder —, a bit a texel; then, as many bits
+ *  again, where it is an inland water: a lake, a canal, a river (earth-tiles.ts lakeAt). */
 export function dryMask(sea: Float32Array, chart: ShoreChart, sub: { k: number; x: number; y: number }, mpp: number): Uint8Array {
-  const out = new Uint8Array((TILE * TILE) / 8),
+  const out = new Uint8Array((TILE * TILE) / 4),
+    lakes = out.subarray((TILE * TILE) / 8),
     scale = SIDE / TILE / 2 ** sub.k,
     away = (SHORE_OWN_M * ONE * scale) / mpp;
   for (let j = 0, c = 0; j < TILE; j++) {
     const v = Math.floor((j + 0.5) * scale + sub.y * SIDE * 2 ** -sub.k + EDGE) * N;
     for (let i = 0; i < TILE; i++, c++) {
       const cell = v + Math.floor((i + 0.5) * scale + sub.x * SIDE * 2 ** -sub.k + EDGE);
-      if (sea[c]! < 0.5 && chart.water[cell] !== 2 && chart.toSea[cell]! > away) out[c >> 3]! |= 1 << (c & 7);
+      if (sea[c]! >= 0.5) continue;
+      if (chart.water[cell] === 2) lakes[c >> 3]! |= 1 << (c & 7);
+      else if (chart.toSea[cell]! > away) out[c >> 3]! |= 1 << (c & 7);
     }
   }
   return out;

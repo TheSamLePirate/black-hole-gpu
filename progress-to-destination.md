@@ -37,7 +37,10 @@ A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vu
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Suivre un joueur au sol depuis l'orbite montre la scène tout de suite (0 ms de noir sur trois coupes, kerr-mini) ; reste un relief grossier 1 à 2 s au premier passage. Ouverts au registre : les dégâts en combat libre pendant un suivi, les interrupteurs du poste d'un autre. Pendant qu'on suit un joueur, notre appareil vole sous son pilote automatique, vu des autres et gardé du relief ; ⇧K le reprend là où il est, ⌫ coupe tout ; la salle continue d'entendre notre appareil (sa sorte, ses équipiers, sa mission) et nos bilans attendent le retour ; l'éjection, les missions et la console de Crew continuent aussi (e2e 8/8 sur kerr-mini, H145, drone posé et Ranger vus en jeu ; 0,98 ms par image en moyenne, 1,4 au pire). Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde. Ordinateur de vol : il prévient avant le départ quand le voyage dépasse la batterie, l'oxygène ou les épurateurs du vaisseau ; à bord d'un aéronef il est fermé, avec sa raison. Outils du jeu : fenêtre en français ; 34 phrases anglaises restent au cliquet.
 
-**La mer de près (29 déc., branche `feat/mer-aaa`, pas sur `main`)** — Au bord de l'eau, une vraie mer : rouleaux sur la barre, écume, sable mouillé, roches battues, fond et herbiers à travers l'eau, vue sous l'eau ; on y entre à pied jusqu'à la taille, et un rotor la blanchit. Le relief du monde entier suit maintenant le trait de côte d'OpenStreetMap et les fonds mesurés (EMODnet, NOAA) : plus de murs à Copacabana ni à Reynisfjara, le cap Nègre plonge à 25 m à 200 m du bord. Coût sur M1 Max : +8 à +15 ms par image selon la vue et la chaleur du Mac, au-dessus des 6 visés ; kerr-mini non mesuré. Le panneau météo règle la mer : son état, d'où vient la houle, la marée, la mer de près et sa qualité. La vraie marée du lieu et de la date découvre et recouvre les grèves : ±6 m au Mont-Saint-Michel. Les navires y tiennent sur leurs vagues, avec étrave et sillage ; la Lune et les phares s'y reflètent, l'éclat d'un phare monte et redescend ; pluie, brume et tempête l'éclairent comme leur ciel. La nuit, la ville et les navires s'y reflètent. Elle s'entend : chaque vague qui casse, à sa place. Restent les polders inondés par l'eau du jeu, ce qui flotte. Three.js hébergé pour cette seule passe : accepté par Sam ; la fusion attend son accord ([PLAN-MER-PROCHE-AAA](docs/PLAN-MER-PROCHE-AAA.md)).
+**La mer de près (29 déc., sur `main` depuis le 30)** — Au bord de l'eau, une vraie mer : rouleaux sur la barre, écume, sable mouillé, roches battues, fond et herbiers à travers l'eau, vue sous l'eau ; on y entre à pied jusqu'à la taille, et un rotor la blanchit. Le relief du monde entier suit maintenant le trait de côte d'OpenStreetMap et les fonds mesurés (EMODnet, NOAA) : plus de murs à Copacabana ni à Reynisfjara, le cap Nègre plonge à 25 m à 200 m du bord. Coût sur M1 Max : +8 à +15 ms par image selon la vue et la chaleur du Mac, au-dessus des 6 visés ; kerr-mini non mesuré. Le panneau météo règle la mer : son état, d'où vient la houle, la marée, la mer de près et sa qualité. La vraie marée du lieu et de la date découvre et recouvre les grèves : ±6 m au Mont-Saint-Michel. Les navires y tiennent sur leurs vagues, avec étrave et sillage ; la Lune et les phares s'y reflètent, l'éclat d'un phare monte et redescend ; pluie, brume et tempête l'éclairent comme leur ciel. La nuit, la ville et les navires s'y reflètent. Elle s'entend : chaque vague qui casse, à sa place. Restent les polders inondés par l'eau du jeu, ce qui flotte. Three.js hébergé pour cette seule passe : accepté par Sam ; la fusion attend son accord ([PLAN-MER-PROCHE-AAA](docs/PLAN-MER-PROCHE-AAA.md)).
+
+**Films promo (30 déc.)** — « SOHO » (15 min 19 et 3 min 56) et « Le bord de mer » (2 min 51 : hélicoptères, plages, vagues, bateaux) montés en SDR et HDR10, hors du dépôt, non publiés ; l'avis
+de Sam attendu sur le second ([VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §16).
 
 **Relief et croisière (29 déc.)** — En montagne, un relevé précis arrivé à côté d'une tuile encore mondiale lui est raccordé : plus de murs sur la Mer de Glace (`src/system/tile-seams.ts`) ; pire image et durée de chargement inchangées au bruit près sur kerr-mini, 5 à 33 % d'octets envoyés en plus ; M1 Max non mesuré. Vol à forte accélération : le vol, la flotte, la carte et les plans partagent la même croisière (`src/system/cruise.ts`), 371 km d'écart au lieu de 58 924 vers Saturne à deux jours par image.
 
@@ -66,6 +69,11 @@ boosters largués à 2 min, extinction à 8 min 25, réservoir largué, orbite �
 qui dérive au vent, flammes qui éclairent la fumée, le pas et la mer, de jour comme de nuit, pour 1,0 à 3,5 ms de GPU (M1 Max). **Il se regarde comme à la télévision** : vingt caméras sur l'horloge, le son en retard de son trajet,
 les anneaux de vapeur à Mach 1, les nuages éclairés par les flammes. **Un moteur perdu ne perd plus la navette** : retour à Kennedy avec demi-tour moteurs
 allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul tour de la Terre pour rentrer à White Sands, ou orbite basse, au choix du guidage ou de l'équipage ; ce retour se vole aussi à la main, sur l'anneau, jusqu'à la piste. **Deux non plus** : elle plane vers une piste de la côte, ou ses sept occupants sautent en parachute. Ses écrans suivent chaque phase, du compte à l'arrêt. **Elle fait tout en un choix** (roue › Tout automatique) : en orbite, à l'ISS, Hubble, retour sur une piste. **Elle s'amarre à l'ISS** : le tour complet sous la station, le contact à 3 cm/s, en automatique, à la main ou filmé. **Son bras prend Hubble** et le pose dans la soute, en automatique ou à la main. Sa mécanique s'entend, sa rentrée rougeoie au nez et aux bords d'attaque. **Elle s'apprend en cinq leçons et se joue en cinq missions. Elle part de Kennedy, s'amarre à l'ISS et rentre se poser, en un seul vol.** Vue de dehors, elle ne coûte pas plus que l'A320. Plus aucun fichier GPL v3. Plan : [navette puis hélicoptères](docs/PLAN-NAVETTE-HELICOPTERES.md).
+
+**[Les cartes AAA](docs/PLAN-CARTES-AAA.md) (30 déc., mode speed)** — la carte du vol est peinte par le jeu : relief, mers, routes, noms toujours droits, trois fonds, le relief
+dangereux en rouge. En grand : plan, objectifs, recherche, tout lieu cliquable, profil du terrain ; elle suit l'appareil au parking, en vol et en orbite, et se relie au globe par le zoom. La scène
+cachée derrière la carte ne coûte presque plus rien. C'est la seule carte de vol : mission et plan de vol y sont. Elle a la météo du jour, la Lune et Mars. L'ordinateur de bord a ses instruments pour chaque appareil
+et se joue à la manette, l'appareil volant toujours. À 1280×720, la carte garde 70 % de la fenêtre. Non vérifiés : Mars dans le jeu, une vraie manette, l'iPad, le tactile, le M1 Max.
 
 **« SOHO — Trente et un ans face au Soleil », le film (29 déc.)** — le documentaire de la sonde, raconté en français : 15 min 19 en 63 plans, et une version courte de 3 min 56, en HDR10 et en
 SDR. Le jeu filme la sonde, son lancement et la Terre ; le Soleil, les éruptions et les comètes sont les images de SOHO. Un film HDR10 se tourne presque trois fois plus vite qu'avant, et le
@@ -392,6 +400,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 05:22 UTC — `main` réparée : le worker des cartes ne contient plus rien de l'interface (§7)
+
+- Contribution à la destination : un worker n'embarque que ce qu'il lit ; ce contrat est désormais contrôlé avant chaque push.
+- Réalisé : `worker`, `load`, `paint`, `urls` et `planets` passent de `src/ui/chart/` à `src/chart/` ; `tests/build-entries.test.ts`, inchangé, devient une garde de `check:tests` ; `tacMap.state().worker` dit si
+  les tuiles sont peintes par le worker ou, à défaut, par la page, et l'e2e `cartes` l'exige.
+- Preuves : la mise en ligne de `10e982348` était rouge sur ce seul test ; vert ici. Site de production construit et joué sur le Mac mini (M1) : `cartes` 6/6 ; le même site sans `chart-worker.js` fait échouer le test.
+- Limites : le site publié ferait 898 Mo (compté ici comme la CI le compte) pour un plafond de 900 ; il en faisait 897 avant les cartes. La prochaine fusion qui ajoute des images ou des films devra alléger autre chose.
+
+### 2026-12-30 05:06 UTC — Les polders sont de la terre (branche `feat/mer-aaa`)
+
+- **Contribution** (§19, MP17, demande de Sam) : sous la marée la plus haute, les champs plus bas que la mer restent des champs jusqu'à l'horizon, avec leurs fossés, leurs canaux et leurs lacs ; la mer proche ne naît plus dans un canal.
+- **Preuve** : e2e `near-polder` (il échoue sur l'ancien code), tests unitaires du rivage, `tsc`. **Non mesuré** : le coût de la lecture ajoutée. **Reste** : PROBLEMES, « Polders ».
+- **Décisions de Sam** : la fusion d'abord ; ce qui flotte après, sans bouées ; la vraie hauteur sous zéro après Edmunds, avec précaution ([étude](docs/ETUDE-SOL-SOUS-LA-MER-2026-12-30.md)). **Suite** : fusion, puis la même mer sur Edmunds ([plan](docs/PLAN-MER-EDMUNDS-AAA.md)).
+
 ### 2026-12-30 04:55 UTC — L'ombre sur le fond ; la mer proche n'apparaît que sur le bon relief (branche `feat/mer-aaa`)
 
 - **Contribution** (§19, MP16 fini ; §8, streaming) : l'ombre des bateaux et des appareils se pose aussi sur le sable en eau claire, vue d'au-dessus et de dessous ; plus de faux banc de sable à l'arrivée au bord de l'eau.
@@ -404,7 +426,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Mesuré sur kerr-mini** (§8) : +14 à +38 ms à 75 %, 11 à 16 images/s en mouvement contre 18 à 23 sans : cible non tenue, et pas non plus sans la mer proche à ces endroits. Le détail au plan, §7.
 - **Non mesuré** : le coût de l'ombre. **Reste** : l'ombre sur le fond en eau claire, l'ombre de l'appareil vue de son cockpit ; la décision de Sam sur le réglage par défaut des machines de cette classe.
 
-### 2026-12-30 03:50 UTC — « Le bord de mer », film promo : hélicoptères, plages, vagues, bateaux (branche `film/mer`, pas sur `main`)
+### 2026-12-30 03:50 UTC — « Le bord de mer », film promo : hélicoptères, plages, vagues, bateaux (branche `film/mer`, fusionnée après la mer proche)
 
 - **Contribution** (§19, l'expérience au bord de l'eau) : un film de 2 min 51, 20 plans de l'aube à l'heure bleue, tourné dans le jeu avec la mer proche ; et quatre défauts du jeu trouvés en le tournant.
 - **Réalisé** : [mer-film.ts](scripts/media/mer-film.ts) (les plans, l'ordre), [promo-mer](scripts/media/promo-mer.e2e.test.ts) (le tournage), [mer-film-cut.ts](scripts/media/mer-film-cut.ts) (le montage) ;
@@ -414,7 +436,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   ([planche](docs/progress/mer-proche/film-bord-de-mer-2026-12-30.jpg)) ; aucune image isolée fautive (`film-mend`) ; −16,0 LUFS, crête −2,2 dBFS ; `tsc`, `check-wgsl` 122 sur 122, tests du code touché.
 - **Non vérifié** : le son n'a été que mesuré, pas écouté ; le film HDR10 n'a pas été vu sur un écran HDR ; les explorateurs et la suite complète n'ont pas tourné sur cette branche.
 - **Limites** : le ferry et les voiliers du trafic restent des boîtes de près ; à En-Vau, des arbres flottent au-dessus de la crête et des éclats de relief noircissent l'eau (hors cadre).
-- **Suite** : l'avis de Sam sur le film ; la branche n'entre sur `main` qu'avec la mer proche, sur sa décision.
+- **Suite** : l’avis de Sam sur le film.
 ### 2026-12-30 03:45 UTC — Le fond marin reste celui qui est mesuré (branche `feat/mer-aaa`)
 
 - **Contribution** (§8, streaming : la donnée utile gardée jusqu'à son remplacement) : les profondeurs mesurées du rivage où l'on est ne sont plus jetées par les demandes du relief lointain.
@@ -505,6 +527,31 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : 12 tests de décision et 7 de côte ; e2e `near-sea` (Almanarre, cap Nègre du Lavandou et de Six-Fours, Cavalière, Sugiton, En-Vau) : aucune erreur GPU, eau sous 8 m. Mesuré sur M1 Max chaud, à 900 × 506 internes : +7,8 à +10,8 ms.
 - Limites / transitions restantes : **Three.js est hébergé pour cette passe**, écart à §18.7 à confirmer par Sam avant `main` ; cible de +6 ms manquée ; coût non remesuré après les lots roche et herbiers ; kerr-mini, iPad, Windows non essayés ; marée, son, flotteurs absents ; profondeurs devinées.
 - Suite : décision de Sam, coût, vrais fonds (EMODnet ou Litto3D).
+
+### 2026-12-30 05:00 UTC — Une seule carte de vol, la météo, la Lune et Mars, l'ordinateur de bord à la manette (§19)
+
+- Contribution à la destination : expérience complète (§19) ; une responsabilité (la carte du vol) à la place de trois fenêtres ; `missionmap.ts` et `routepanel.ts` retirés.
+- Réalisé (branche `feat/cartes-aaa`, [PLAN-CARTES-AAA](docs/PLAN-CARTES-AAA.md) C5 à C8, décisions de Sam du 30 déc.) : mission et plan dans la carte en grand (`ui/chart/plan.ts`) ; météo (`weather.ts`) ;
+  Lune et Mars (`planets.ts`) ; automatismes des avions et hélicoptères (`ui/fc/air.ts`) ; toutes les pages de la tablette dans le même style ; la manette sur la carte (`input/mappad.ts`) et dans l'ordinateur
+  (`ui/padnav.ts panelKey`). Aucune passe ni pipeline GPU ajoutés.
+- Défauts trouvés par les tests et corrigés : en vue 3D, les icônes du petit panneau recouvraient son bouton « plein écran » ; Échap fermait la carte sous la fenêtre de devant ; les scènes rouvertes pendant leur
+  fondu s'effaçaient (antérieur à la branche) ; un onglet des outils jamais traduit (antérieur).
+- Preuves : `check:tests` 0 échec ; `check:impact` 48 explorateurs, 368 tests, 0 échec, puis les 2 touchés par les dernières retouches ; e2e sans fenêtre sur le Mac mini (M1) : `cartes` 6/6, `cartes-manette` 2/2 (nouveau),
+  `missionmap` 3/3, `f35-nav` 3/3, `tars-reach` 3/3, `guides-defects-2` 5/5, `ui-explore` 5/5 (164 paires), `jetmap`, `jetmap-approach`, `approach-charts`, `ui-graph-census`, `settings-parity`, `ui-walk` verts. Mesuré dans
+  `cartes` (deux passages) : 59 et 60,3 images/s de la page sous la carte en grand, 4,9 et 4,7 ms en médiane par tracé ; dans `cartes-manette` : 70,1 % de la fenêtre pour la carte à 1280×720.
+- Limites : la carte de Mars écrite mais jamais regardée dans le jeu ; manette simulée dans la page, pas en main ; M1 Max, iPad, tactile, vol long et hors-ligne non vérifiés ; pas d'A/B ; restent les mondes de Gargantua, la carte à pied et la console de l'équipage (C7).
+- Suite : fusionnée dans `main` avec l'accord de Sam (raccord à faire par `feat/mer-aaa` : une ligne exportée dans `ui/weather-map.ts`) ; puis la carte à pied, les mondes de Gargantua, la console de l'équipage.
+
+### 2026-12-29 23:23 UTC — Les cartes du vol et l'ordinateur de bord, première version AAA (§19, §18)
+
+- Contribution à la destination : expérience complète (§19), données préparées avant l'image (worker), une carte commune à la place d'une image assombrie.
+- Réalisé (branche `feat/cartes-aaa`, plan [PLAN-CARTES-AAA](docs/PLAN-CARTES-AAA.md), lots C1 à C4 et première version de C8) : moteur `src/ui/chart/` (vue, peinture, chargement,
+  worker `chart-worker.js`) ; `src/ui/jetmap.ts` refait dessus ; globe et planisphère zoomés et reliés à la carte ; scène 3D ramenée à 4 images/s sous la carte en grand ;
+  instruments de l'ordinateur de vol `src/ui/fc/instruments.ts` ; TARS `mapBase`, `mapRange`, `mapLat`, `mapLon`, `mapFollow` ; banc `scripts/map-bench/`. Aucune passe ni pipeline GPU ajoutés.
+- Preuves : unitaires `chart` 11/11 et `fc-instruments` 4/4, `check:tests` 697/697 ; e2e sans fenêtre sur le Mac mini : `cartes` 4/4, `smoke` 17/17, `telemetry` 1/1, `a320-ecam` 3/3 avec C8 ; `jetmap` 5/5, `jetmap-approach` 3/3 avant C8. Mesuré : 60,3 images/s
+  de la page sous la carte en grand (3 s), 4,7 ms en médiane par tracé.
+- Limites : pas d'A/B ; M1 Max, iPad, tactile, manette, hors-ligne, `ui-explore` et `ui-walk` non vérifiés ; hors-ligne, la carte n'a que les tuiles déjà vues.
+- Suite : jugement de Sam sur C8, puis ses réponses aux questions du plan (§6).
 
 ### 2026-12-29 19:30 UTC — Le film de SOHO, et des films HDR10 presque trois fois plus rapides (§19)
 

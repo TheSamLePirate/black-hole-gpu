@@ -21,6 +21,8 @@ const BUDGET = 120;
 
 /** The guards: what they read is the repository's text, so any change may break them. */
 export const GUARDS = [
+  // (it reads the build as text and imports nothing: never « touched » by the worker added that broke main on 30 Dec 2026)
+  "tests/build-entries.test.ts",
   "tests/bun-version.test.ts",
   "tests/flight-clock.test.ts",
   "tests/gate.test.ts",

@@ -511,6 +511,8 @@ jobs:
           # (20 Dec 2026, Sam — the site past 900 MB: the GIS monuments' KMZ, 34.6 MB, left to the game's server, the page fetching
           # it there on a 404 — src/gis/samples.ts sampleBytes; the server's image takes it back from site-main — server job)
           rm -f _site/world-monuments-*.kmz
+          # (30 Dec 2026 — 900.96 MB with the near sea: the Mars rover's, 8.5 MB, the same way)
+          rm -f _site/perseverance-ingenuity-*.kmz
           # (27 Dec 2026 — 944 MB with the Space Shuttle: Debian's image for the on-board computer, 72.6 MB, the same way —
           # src/obc/distro-url.ts)
           rm -f _site/obc/debian.erofs
@@ -674,6 +676,7 @@ jobs:
           tar -xf pages-artifact/artifact.tar -C _site
           rm -rf pages-artifact
           tar -xf site-main/site-main.tar -C _site --wildcards './world-monuments-*.kmz'
+          tar -xf site-main/site-main.tar -C _site --wildcards './perseverance-ingenuity-*.kmz'
           tar -xf site-main/site-main.tar -C _site ./obc/debian.erofs
           tar -xf site-main/site-main.tar -C _site ./docs/guides/img
           tar -xf site-main/site-main.tar -C _site --wildcards './far-*'

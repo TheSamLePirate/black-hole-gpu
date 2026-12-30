@@ -3,6 +3,14 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Relevés en fusionnant les cartes (30 décembre 2026)
+
+### ~~Un worker ajouté casse `main` sans que les contrôles rapides le voient~~ (relevé et réglé le 30 décembre 2026, `feat/cartes-aaa` : le commit qui déplace le worker des cartes dans `src/chart/`)
+
+- **Vu** : la mise en ligne de `10e982348` rouge, un seul test : `tests/build-entries.test.ts`, `chart-worker.js` embarquait 5 fichiers de `src/ui/`. Rien n'a été mis en ligne.
+- **Cause** : ce test lit la construction comme un texte et n'importe rien du jeu : `check:tests`, qui suit les imports, ne le disait jamais touché. Il n'était pas non plus une garde.
+- **Réglé** : le code du worker sorti de `src/ui/`, le test inchangé ; et ce test est maintenant une garde (`scripts/push-tests.ts`), passée à chaque `check:tests` et à chaque pre-push.
+
 ## Relevés en faisant la mer de près (29 décembre 2026, branche `feat/mer-aaa`, M1 Max)
 
 ### ~~Sous l'eau, le reflet des bateaux se tient à l'envers sur le fond~~ réglé sur `film/mer` (`ship.ts imagedInSea`, 30 déc., signalé par Sam sur le film)
@@ -150,11 +158,15 @@ mesuré y est à plus de 1,5 m (à plus de 120 m du bord), ou en Méditerranée,
   toucher ; seul, deux fois de suite, il le touche (−1 et −2 m). L'avion protégé passe toujours. **Cause** (supposée) : le pas de la salle suit l'horloge du Mac (« the room's pace stretches
   these seconds »). **Piste** : une horloge pilotée par le test.
 
-### Polders : les champs sous le niveau de la mer sont inondés par l'eau du jeu
+### ~~Polders : les champs sous le niveau de la mer sont inondés par l'eau du jeu~~ réglé sur `feat/mer-aaa` (30 déc.)
 
-- **Où** : `WORLD_SPOTS=texel bun run e2e near-sea-world`, 53,04° N 4,86° E ([capture](progress/mer-proche/monde-texel-above.jpg)). **Vu** : de l'eau plate entre les maisons, jusqu'à l'horizon.
-- **Preuve** : le shader la dit eau calme (peint une fois), la carte et `earthTiles.dryAt` la disent sèche ; présent hors de la mer proche. **Cause** : non trouvée ; la
-  règle « sec sur la carte » écarte la mer et les lacs, pas ce que `sceneryWaterAt` ou `tileWaterAt` rendent là. À regarder d'abord : les fossés, très serrés.
+- **Vu** : Texel, Zuidplas, Flevoland ([avant et après](progress/mer-proche/polders.jpg)). **Causes**, trois : la bande de sable mouillé et le film des vagues s'étalaient sur tout champ sous la mer, à marée haute ; une règle
+  effaçait les lacs, les canaux et les fossés des polders ;
+  la mer proche prenait un canal pour la mer, avec ses vagues et son sable.
+- **Correctif** : `trace.wgsl liteMaterial` et `liteWater`, `near-coast.ts shut` (une eau intérieure n'est la mer que si elle la rejoint). **Preuve** : e2e `near-polder`, qui échoue sur l'ancien code ;
+  `tests/near-coast.test.ts`, `tests/shore-relief.test.ts`.
+- **Reste** : tant que le niveau 12 du relief n'est pas arrivé (jusqu'à une demi-minute quand on y est posé d'un coup), les champs lointains sont encore de l'eau ; un étang relié à la mer par un canal
+  peut changer d'eau quand on s'en approche ; la limite entre deux sortes d'eau se voit sur les grands lacs, vers 3 et 14 km. Le sol reste à 0 au lieu de −2 à −6 m : [étude](ETUDE-SOL-SOUS-LA-MER-2026-12-30.md).
 
 ### Derrière les plages du monde, le sol porte encore les toits du front de mer
 

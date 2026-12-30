@@ -151,6 +151,8 @@ describe.skipIf(!E2E)("smoke: in flight (Artemis, low Earth orbit)", () => {
   test("the tablet: the map's pages — the ship, the camera moved in, back to its popover with the map closed", async () => {
     await app.press("KeyM");
     await app.waitFor(`document.body.classList.contains("map-open")`);
+    // (the tablet put away at first for a craft of the air — PLAN-CARTES-AAA C8)
+    if (await app.js<boolean>(`!!document.querySelector(".fl-root.tab-off")`)) await app.click("[data-testid=map-tablet]");
     await app.click("[data-testid=tablet-ship]");
     expect(await app.js<boolean>(`!!document.querySelector(".tb-page .gt-ranger")`)).toBe(true);
     await app.click("[data-testid=tablet-camera]");
@@ -166,6 +168,8 @@ describe.skipIf(!E2E)("smoke: in flight (Artemis, low Earth orbit)", () => {
     ).toBe(true);
     // (the computer again for the next opening)
     await app.press("KeyM");
+    // (the tablet put away at first for a craft of the air — PLAN-CARTES-AAA C8)
+    if (await app.js<boolean>(`!!document.querySelector(".fl-root.tab-off")`)) await app.click("[data-testid=map-tablet]");
     await app.click("[data-testid=tablet-computer]");
     await app.press("Escape");
   });

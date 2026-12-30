@@ -277,6 +277,8 @@ describe.skipIf(!E2E)("the on-board computer in every craft", () => {
       __bh.settings.shipMount = "cockpit"; __bh.refresh(); return 1; })()`);
     await app.waitFor(`__bh.fleet.active === "a320" && !!__bh.renderer.ship.deckMats`, 60_000);
     await app.press("KeyM");
+    // (the tablet put away at first for a craft of the air — PLAN-CARTES-AAA C8)
+    if (await app.js<boolean>(`!!document.querySelector(".fl-root.tab-off")`)) await app.click("[data-testid=map-tablet]");
     await app.click("[data-testid=tablet-systems]");
     await app.waitFor(`!!document.querySelector("[data-testid=a320-obc-ils]")`, 10_000);
     await app.click("[data-testid=a320-obc-ils]");

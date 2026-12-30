@@ -20,6 +20,8 @@ describe.skipIf(!E2E)("the flight's telemetry", () => {
   test("recorded while flying; drawn on the tablet's page; a curve chosen; the CSV", async () => {
     await app.waitFor("__bh.recorder.samples.length > 6", 20_000);
     await app.press("KeyM");
+    // (the tablet put away at first for a craft of the air — PLAN-CARTES-AAA C8)
+    if (await app.js<boolean>(`!!document.querySelector(".fl-root.tab-off")`)) await app.click("[data-testid=map-tablet]");
     await app.click("[data-testid=tablet-telemetry]");
     await app.waitFor(
       `!!document.querySelector("[data-testid=telemetry-page]") && document.querySelector("[data-testid=telemetry-page] canvas").getBoundingClientRect().height > 100`,

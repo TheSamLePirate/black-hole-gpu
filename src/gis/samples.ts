@@ -85,6 +85,8 @@ export const GIS_SAMPLES: readonly GisSample[] = [
     title: "Perseverance & Ingenuity (Mars, Jezero Crater)",
     file: "perseverance-ingenuity.kmz",
     url: marsRoverUrl,
+    // (30 Dec 2026: 8.5 MB, the Pages site at its 900 MB guard again; the Eiffel Tower, loaded at the first launch, stays)
+    offPages: true,
     // (16 m south-west of Octavia E. Butler Landing, 5 m over Jezero, framing Perseverance and Ingenuity together)
     view: { from: { lat: 18.4445, lon: 77.45065, agl: 5 }, aim: { lat: 18.4447, lon: 77.45085, agl: 1.2 } },
     credit: "NASA 3D Resources — Mars 2020 Perseverance Rover & Ingenuity Helicopter (Public Domain)",

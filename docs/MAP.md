@@ -10,7 +10,7 @@ spheres of influence — `paint.ts`, drawn there or on the canvas alike); a Canv
 warp included) and handed over in pixels with their view depth. Without WebGPU, or if its pipelines are
 refused, the canvas draws everything itself (`src/ui/map3d/`: `camera.ts` the eased orbit camera, `scene.ts` what each universe holds,
 `map3d.ts` the drawing, gestures and bar). The flight HUD's map panel (`src/ui/flighthud.ts`) puts
-it under three tabs — **3D**, **Globe**, **Planisphere** (see *The ground track* below). The Earth's flat maps — the
+it with three other views — **3D**, **Globe**, **Planisphere** (see *The ground track* below), **Tactical** (see *The flight's chart*). The Earth's flat maps — the
 flight plan, the mission map and the mission editor — are at the end (*The Earth's flat maps*).
 
 ## Wormhole crossings
@@ -47,8 +47,11 @@ at the end of the Dneg region respects a warp value manually changed by the pilo
 
 ## Full screen
 
-**M** opens the map over the whole screen; the flight HUD's instruments are hidden but for the top bar.
-The flight computer on the left, its analysis on the right (each folds to a tab), a compact **strip**
+**M** opens the map over the whole screen; the flight HUD's instruments are hidden but for the top bar, and the scene behind it is
+drawn four times a second only (the flight goes on). The **Tablet** button shows or puts away the onboard computer — at first shown aboard a
+spacecraft, put away aboard an aircraft or a helicopter. On the left the tablet: a rail of its pages, the flight computer's programs one line each (its sign,
+its lamp; one open at a time), figures set on a graduated tape; on the right the analysis: the orbit drawn in its plane (a low orbit's heights enlarged, the
+factor written on the planet), the target's phase on a dial, the Δv gauge, the plan. A compact **strip**
 along the bottom — the orbit's state, altitude, speed, periapsis and apoapsis (r in M about Gargantua),
 the hub's actions (HOLD POS, CIRC, APPROACH, LAND, TAKE OFF, ENTRY: the flight computer's own operations).
 The map frames itself in the free middle (its bar, its timeline, its footer there; nothing over anything,
@@ -201,32 +204,69 @@ on the GPU, four draw calls (the stars, the bodies' depth, the bodies, the lines
 segments) and a fifth for the marks. Full screen at 1600×900 holds 60 frames a second (16.7 ms median and
 95th percentile, Earth or the whole system in view).
 
+Both zoom and are dragged (the wheel, a pinch, the rail's buttons; a double click: the ship again). Zoomed to their end over the Earth,
+the flight's chart opens at that place; the chart zoomed out to its end gives the globe back.
+
+## The flight's chart
+
+The **Tactical** view (`src/ui/jetmap.ts`, its ground `src/ui/chart/` — [PLAN-CARTES-AAA](PLAN-CARTES-AAA.md)): over the Earth, flying, rolling,
+parked or in orbit (up to 3 000 km). The ground is painted by the game from OpenStreetMap's vector tiles (OpenFreeMap) and Terrarium's
+heights: relief, seas by depth, towns, roads, airports; its names always upright. Three grounds: **Night**, **Relief**, **Satellite**.
+
+| | |
+|---|---|
+| Wheel, pinch, + and − | closer, farther (continuous) |
+| Drag | looks elsewhere; the round button calls the map back to the craft |
+| Needle | heading up or north up |
+| AUTO (the panel) | the range follows the speed; the wheel takes it back |
+| Click a track, an airfield, an approach | its card and its actions |
+| Click a place (full screen), right-click or hold (anywhere) | its height, bearing, distance and time; **Fly to**, **Add to the plan** |
+| Drag a point of the plan (full screen) | moves it |
+| Layers | the ground; terrain warning, names, airfields, civil traffic, trails, range rings |
+| Profile | the terrain ahead under the craft's way; an approach's profile when one is chosen |
+
+The terrain warning lights in red the ground that reaches the craft's height, in amber the ground up to 300 m under it; near the ground that
+margin shrinks to 0.6 of the height, so a flat field stays dark on the way to its runway. Heights are over the sea on both sides. It is an aid
+of the game, not a certified ground proximity system.
+
+Full screen, the plan and the mission's objectives stand at the left, a search at the top (an airport's code, a navigation aid, a place,
+coordinates), the flight's figures and what lies under the pointer at the foot. What matters off the map — the next point, the selected or
+locked track, the craft — is an arrow at its edge with its distance. In orbit: the ground track ahead, the plan's, the landing sites, the
+station and the fleet's craft. A spacecraft's place clicked offers **Land here**: the entry aims at it, the computer's LAND page opens. TARS: `interface` with `mapTab: "tac"`, `mapBase`, `mapRange`, `mapLat` and `mapLon`, `mapFollow`.
+
+**The weather** (`src/ui/chart/weather.ts`; its button, or Layers): the rain as a radar shows it with the drawn weather, the satellites' clouds of
+the day with the real one; the wind in barbs (a flag 50 kt, a long stroke 10, a short one 5); each airfield ringed by its flight category, with
+what limits it. The airfield's card says its wind, visibility, ceiling and rain. It is the weather the game flies.
+
+**The Moon and Mars** (`src/chart/planets.ts`): the same chart from NASA's Trek mosaics (Moon: LRO WAC; Mars: Viking), shaded close in by the
+measured relief (LOLA; HRSC and MOLA); the seas, craters, mountains and landing sites named; the terrain warning and its profile. No flight plan,
+no weather, no airfields there.
+
+**With a gamepad**, the full-screen map open (`src/input/mappad.ts`): the craft flies on under the left stick, the bumpers and the triggers; the
+right stick moves the map (turns the globe, the 3D view); the cross zooms (▲ ▼) and changes the view (◀ ▶); A picks what is under the sight at
+the middle, then the first action of its card; B closes the card, then the map; X calls the map back to the craft; Y gives the pad to the onboard
+computer: the cross goes from key to key (▲ ▼ in a column, ◀ ▶ to the next one, or to set the figure it is on; held, it repeats), A presses, B
+gives the pad back to the map, Y puts the computer away; the craft flies on all the while. Not the drone's: both its sticks fly it.
+
+## The onboard computer
+
+At the left of the full-screen maps, by the **Tablet** button. Aboard a spacecraft: its programs, one line each, one open at a time (what serves now
+first: the launch closes the list once in orbit); at the right — folded to its edge on a window under 1,300 px wide, until opened — the
+analysis — what comes next and when, the orbit drawn in its plane with the one a planned operation would make (violet), the target's phase, the Δv.
+Aboard an aircraft or a helicopter: its automatisms (`src/ui/fc/air.ts`), each lit while it flies, with the figures it holds. The craft, its systems,
+the telemetry, the charts, the camera, the sky and the log are pages of the same tablet, in the same hand (`src/ui/fc/onboard.css`).
+
 ## The Earth's flat maps
 
 The Atlas's map (`src/ui/mapview.ts`) — the Earth on Web Mercator from its imagery's tiles (NASA GIBS's Blue
 Marble to level 8, EOX's Sentinel-2 cloudless beyond, to 13; the parent tile shown while one comes), the Moon
 and Mars on the plate carrée — dragged, zoomed about the pointer by the wheel or a pinch, a double click
-closer, a click picking a place, an object dragged by its owner; drawn on demand. Three flight tools are built
+closer, a click picking a place, an object dragged by its owner; drawn on demand. The mission editor is built
 on it:
 
-- **The flight plan** (⇧O, `src/ui/routepanel.ts` — see [F35.md](F35.md), *Flight plans*): the route's
-  legs along their great circles, its numbered waypoints (the active one magenta), the airfields, the craft
-  and its track; a click adds a waypoint (on an airfield, that airfield).
-- **The mission map** (`src/ui/missionmap.ts` — the wheel's *Navigation › Mission map*, the objectives'
-  **Map** button): the tactical picture, refreshed every 0.7 s —
-  - the objectives' zones (amber; the one under way solid, the waiting ones dashed), the SAMs' reach (red,
-    dashed, labelled with its radius, while they have missiles);
-  - the mission's units where they are now in NATO shapes — hostile a red diamond, friend a blue half
-    circle, neutral a white square, destroyed a grey cross —, an aircraft with a stick along its way;
-  - the carriers at sea (blue, along their heading), the real traffic (up to 600 small arrows, their
-    callsigns from zoom 8; with the setting *Real traffic*), the flight plan (its active leg magenta), the
-    craft (a green arrow along its track).
-  A click picks the nearest thing within 16 px (else the place, its coordinates): **Fly to** puts it in the
-  plan as the next point (an empty plan: present position → it), direct, NAV engaged with the autopilot and
-  the autothrottle; a waypoint can be removed, or **dragged** (the map holds still meanwhile, the guidance
-  recomputed when let go). Beside: the objectives and their state, the selection and its actions, the
-  legend. Without a mission: the traffic, the carriers and the plan. The same picture on the F-35's TSD
-  ([COCKPIT.md](COCKPIT.md)), the objective under way on the HUD ([HUD.md](HUD.md)).
+- **The flight plan and the mission** (⇧O, the wheel's *Mission map*, the objectives' **Map** button): the full-screen chart above, with the
+  plan and the objectives at its left (`src/ui/chart/plan.ts`; before 30 Dec 2026 two windows of their own). On it the mission's zones (amber;
+  the one under way solid), the SAMs' reach (red, dashed), its units, the carriers at sea, the civil traffic, the plan, the craft.
 - **The mission editor** (`src/ui/missioneditor.ts`, `game/missionedit.ts` — *Create a mission* in
   *Challenges, fights, missions*, or *Edit* on a mission, a copy): a tool, a click places it — the start, a
   place to reach, an escort's destination, an airfield to land at, a SAM, a truck, a bunker, a ship, a

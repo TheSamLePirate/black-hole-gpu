@@ -1,4 +1,4 @@
-// French for a plane's flight plan (PLAN-F35 F8: ui/routepanel.ts, controller/fplan.ts) — keyed by the English.
+// French for a plane's flight plan (PLAN-F35 F8: ui/chart/plan.ts, controller/fplan.ts) — keyed by the English.
 export default {
   "Altitude {0} m selected": "Altitude {0} m sélectionnée",
   "Heading {0}° selected": "Cap {0}° sélectionné",

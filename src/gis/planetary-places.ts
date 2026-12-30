@@ -131,6 +131,21 @@ const MARS_IAU: readonly [string, string, number, number, number][] = [
   ["Medusae Fossae", "fossae", -3.2, -162.0, 1000],
 ];
 
+/** The names of a world to write on its map: the gazetteer's features and the landing sites. */
+export function planetaryNames(body: "moon" | "mars"): PlanetaryPlace[] {
+  const out: PlanetaryPlace[] = (body === "moon" ? MOON_IAU : MARS_IAU).map(([name, kind, lat, lon, diamKm]) => ({
+    body,
+    name,
+    kind,
+    lat,
+    lon,
+    diamKm,
+  }));
+  for (const m of body === "moon" ? MOON_MISSIONS : MARS_MISSIONS)
+    out.push({ body, name: m.name, kind: "landing", lat: m.lat, lon: m.lon, diamKm: 0 });
+  return out;
+}
+
 const fold = (s: string) =>
   s
     .normalize("NFD")

@@ -8,6 +8,7 @@
 // metre per second and the second, snapped to the apsides and nodes.
 
 import "./fc.css";
+import "./onboard.css";
 import {
   circularize,
   hohmann,
@@ -25,7 +26,7 @@ import {
   type OpResult,
   type Porkchop,
 } from "../../fc/ops";
-import { elements, len, nodesAgainst, timeTo, type Elements, type V3 } from "../../fc/kepler";
+import { elements, len, nodesAgainst, propagate, timeTo, type Elements, type V3 } from "../../fc/kepler";
 import { type Site, siteName } from "../../game/sites";
 import type { KerrOrbit } from "../../fc/kerr-ops";
 import { alignOverSite, firstReachable, sitePasses, type Pass, type SiteTrack } from "../../fc/land-ops";
@@ -35,15 +36,20 @@ import { isProbe, PROBES } from "../../system/probes";
 import { BODY_NAMES } from "../../targeting";
 import { G0 } from "../../units";
 import { store } from "../../util/storage";
-import { numLocale, t, tf } from "../../i18n";
+import { numLocale, t, tf, tr } from "../../i18n";
 import { el as h } from "../kit";
 import { dur, km, ms, part, rM, transferAt } from "./format";
 import { VESSEL_IDS } from "../../vessels";
+import type { AirProgram } from "./air";
+import { numField } from "./dial";
+import { drawClock, drawKerr, drawOrbit, drawPhase, GLYPH, type Glyph } from "./instruments";
 
 /** What the computer needs from the flight (controls.ts). */
 export interface FcHost {
   /** why it has nothing to give (the craft flown is no spacecraft: no orbit, no burn); null: a spacecraft */
   shut(): string | null;
+  /** a craft of the air's automatisms, in place of the orbit's operations (ui/fc/air.ts) */
+  air?(): AirProgram[];
   /** the craft about the body of its sphere: the context (SI), the body's name and radius, the
    *  universe; null far from any body (or about Gargantua itself: see kerr) */
   context(): { ctx: FcContext; body: string; bodyName: string; targetName: string | null; universe: "ours" | "gargantua" } | null;
@@ -113,44 +119,38 @@ export interface FcHost {
   say(t: string): void;
 }
 
+/** An operation's sign by its name (the same operations about Gargantua, with their own help). */
+const glyphOf = (title: string): Glyph | undefined =>
+  (
+    [
+      ["Circularize", "circ"],
+      ["Apoapsis", "ap"],
+      ["Periapsis", "pe"],
+      ["Hohmann transfer", "hohmann"],
+      ["Inclination", "inc"],
+      ["Resonant orbit", "res"],
+    ] as const
+  ).find(([k]) => t(k) === title)?.[1];
+
+const AUTO_GLYPH: Record<string, Glyph> = {
+  hover: "hold",
+  circularize: "circ",
+  approach: "target",
+  land: "land",
+  takeoff: "launch",
+  entry: "land",
+};
+
+/** the panel's name: a spacecraft's computer, an aircraft's automatisms */
+const titleOf = (air: boolean) => (air ? tr({ fr: "Automatismes", en: "Automatisms" }) : t("FLIGHT COMPUTER"));
+
+/** The window's width under which the analysis starts folded [CSS px] (fc.css's own step). */
+const NARROW = 1300;
+/** The window's height under which no program opens by itself [CSS px]. */
+const LOW = 800;
+
 export type Tab = "orbit" | "target" | "land" | "mission";
 const D = 180 / Math.PI;
-/** A number field with its unit and steppers (⇧ ×10, ⌥ ×0.1). */
-function numField(
-  label: string,
-  value: number,
-  unit: string,
-  step: number,
-  onChange: (v: number) => void,
-  o: { min?: number; max?: number; digits?: number; clamped?: (asked: number, kept: number) => string } = {},
-) {
-  const w = h("label", "fc-num");
-  const l = h("span", "fc-num-l", label);
-  const inp = h("input");
-  inp.type = "number";
-  inp.step = String(step);
-  inp.value = value.toFixed(o.digits ?? 0);
-  const u = h("span", "fc-num-u", unit);
-  // (a value brought into the field's range: said under it, not silently — `clamped` words it)
-  const warn = h("span", "fc-num-warn fc-warnc");
-  const set = (v: number) => {
-    const c = Math.min(Math.max(v, o.min ?? -Infinity), o.max ?? Infinity);
-    inp.value = c.toFixed(o.digits ?? 0);
-    warn.textContent = o.clamped && Number.isFinite(v) && c !== v ? o.clamped(v, c) : "";
-    onChange(c);
-  };
-  const bump = (k: number) => (e: MouseEvent) => set(Number(inp.value) + k * step * (e.shiftKey ? 10 : e.altKey ? 0.1 : 1));
-  const minus = h("button", "fc-step", "−");
-  const plus = h("button", "fc-step", "+");
-  minus.onclick = bump(-1);
-  plus.onclick = bump(1);
-  inp.onchange = () => set(Number(inp.value));
-  inp.onkeydown = (e) => e.stopPropagation();
-  w.append(l, minus, inp, plus, u);
-  if (o.clamped) w.append(warn);
-  return { el: w, get: () => Number(inp.value), set: (v: number) => (inp.value = v.toFixed(o.digits ?? 0)) };
-}
-
 export class FlightComputer {
   readonly root = h("div", "fc-root");
   private ops = h("div", "fc-panel fc-ops");
@@ -159,6 +159,7 @@ export class FlightComputer {
   private tabs: Record<Tab, HTMLButtonElement> = {} as Record<Tab, HTMLButtonElement>;
   private body = h("div", "fc-body");
   private ctxLine = h("div", "fc-ctx");
+  private title = h("span", "fc-title", t("FLIGHT COMPUTER"));
   private result = h("div", "fc-result");
   private pending: { r: OpResult; ctx: FcContext } | null = null;
   private infoEls: Record<string, HTMLElement> = {};
@@ -166,24 +167,33 @@ export class FlightComputer {
   private shown = false;
   private lastInfo = 0;
   private sig = "";
+  /** each panel folded or not, as it should be when the map opens */
+  private folds: (() => void)[] = [];
 
   constructor(private host: FcHost) {
     // the operations
     const head = h("div", "fc-head");
-    head.append(h("span", "fc-title", t("FLIGHT COMPUTER")), this.ctxLine);
+    head.append(this.title, this.ctxLine);
     // (each panel folds to its edge — the map then takes the room; a click on the tab brings it back)
     const fold = (panel: HTMLElement, side: "l" | "r", label: string) => {
       const b = h("button", "fc-fold", side === "l" ? "‹" : "›");
       b.dataset.tip = tf("Fold the {0} panel to the edge (the map takes the room)", label);
       const tab = h("button", "fc-tab", label);
-      tab.onclick = b.onclick = () => {
-        const off = !panel.classList.contains("min");
+      const set = (off: boolean) => {
         panel.classList.toggle("min", off);
         this.root.closest(".fl-root")?.classList.toggle(`fc-${side}-off`, off);
+      };
+      tab.onclick = b.onclick = () => {
+        const off = !panel.classList.contains("min");
+        set(off);
         store.set(`kerr.fc-${side}`, off ? "0" : "1");
       };
       panel.append(b, tab);
-      if (store.get(`kerr.fc-${side}`) === "0") requestAnimationFrame(() => b.click());
+      // (as left; never chosen, the analysis waits at its edge on a narrow window: the map keeps the room)
+      this.folds.push(() => {
+        const kept = store.get(`kerr.fc-${side}`);
+        set(kept === null ? side === "r" && innerWidth <= NARROW : kept === "0");
+      });
     };
     fold(this.ops, "l", t("FLIGHT COMPUTER"));
     fold(this.info, "r", t("ANALYSIS"));
@@ -203,7 +213,7 @@ export class FlightComputer {
     this.ops.append(head, tb, this.body, this.result);
     // the analysis
     const sec = (title: string, id: string) => {
-      const s = h("div", "fc-sec");
+      const s = h("div", `fc-sec fc-sec-${id}`);
       s.append(h("div", "fc-sec-t", title));
       const b = h("div", "fc-sec-b");
       s.append(b);
@@ -212,11 +222,13 @@ export class FlightComputer {
     };
     this.info.append(
       h("div", "fc-info-head", t("ANALYSIS")),
+      sec("", "next"),
       sec(t("ORBIT"), "orbit"),
       sec(t("TARGET"), "target"),
-      sec(t("Δv BUDGET"), "budget"),
+      sec(tr({ fr: "Budget Δv", en: "Δv budget" }), "budget"),
       sec("PLAN", "plan"),
     );
+    this.info.dataset.navZone = "analysis";
     this.root.append(this.ops, this.info);
     this.root.hidden = true;
     this.setTab("orbit");
@@ -237,6 +249,7 @@ export class FlightComputer {
     if (on === this.shown) return;
     this.shown = on;
     this.root.hidden = !on;
+    if (on) for (const f of this.folds) f();
     if (on) this.setTab(this.tab);
     else this.host.preview(null, "");
   }
@@ -253,10 +266,17 @@ export class FlightComputer {
     const shut = this.host.shut();
     this.info.hidden = !!shut;
     for (const b of Object.values(this.tabs)) b.disabled = !!shut;
+    this.ops.classList.toggle("fc-air", !!shut);
+    this.title.textContent = titleOf(!!shut);
+    this.airRows = [];
     if (shut) {
-      const no = h("div", "fc-empty", shut);
-      no.dataset.testid = "fc-shut";
-      this.body.append(no);
+      const L = this.host.air?.() ?? [];
+      if (!L.length) {
+        const no = h("div", "fc-empty", shut);
+        no.dataset.testid = "fc-shut";
+        this.body.append(no);
+      }
+      for (const p of L) this.airRow(p);
       return;
     }
     const k = this.host.kerr();
@@ -268,7 +288,12 @@ export class FlightComputer {
   }
 
   /** The autopilots' rows' buttons, kept up to date (engaged, why not) a few times a second. */
-  private autoBtns: { a: "hover" | "circularize" | "approach" | "land" | "takeoff" | "entry"; b: HTMLButtonElement; verb: string }[] = [];
+  private autoBtns: {
+    a: "hover" | "circularize" | "approach" | "land" | "takeoff" | "entry";
+    b: HTMLButtonElement;
+    verb: string;
+    row: HTMLElement;
+  }[] = [];
 
   /**
    * An autopilot's row — the same as the hub's button: ENGAGE (the hub's lit button the same), its
@@ -282,12 +307,6 @@ export class FlightComputer {
     go?: () => string | null,
     verb = t("ENGAGE"),
   ) {
-    const r = h("div", "fc-op fc-auto");
-    const head = h("div", "fc-op-t", title);
-    head.append(h("span", "fc-hub", "HUB"));
-    const p = h("div", "fc-op-h", help);
-    const f = h("div", "fc-op-f");
-    f.append(...fields);
     const b = h("button", "fc-go", verb);
     b.onclick = () => {
       const st = this.host.autoState(a);
@@ -298,15 +317,88 @@ export class FlightComputer {
       const e = go ? go() : this.host.engage(a);
       if (e) this.host.say(e);
     };
-    r.append(head, p, f, b);
+    const r = this.program(title, help, fields, b, AUTO_GLYPH[a] ?? "hold");
+    r.classList.add("fc-auto");
+    this.autoBtns.push({ a, b, verb, row: r });
+  }
+
+  /**
+   * A program of the computer: a line — its sign, its name, its lamp — that opens on what it does, its settings, its key. One open at a
+   * time: the whole list stays in view.
+   */
+  private program(title: string, help: string, fields: HTMLElement[], key: HTMLElement, glyph: Glyph) {
+    const r = h("div", "fc-op");
+    const head = h("button", "fc-op-t");
+    const sign = h("i", "fc-op-g");
+    sign.innerHTML = GLYPH[glyph];
+    head.append(h("span", "", title), sign, h("b", "fc-lamp"));
+    const inner = h("div", "fc-op-b");
+    const f = h("div", "fc-op-f");
+    f.append(...fields);
+    inner.append(h("div", "fc-op-h", help), f, key);
+    const show = (on: boolean) => {
+      r.classList.toggle("open", on);
+      head.setAttribute("aria-expanded", String(on));
+    };
+    head.onclick = () => {
+      const on = !r.classList.contains("open");
+      for (const x of this.body.querySelectorAll(".fc-op.open")) {
+        x.classList.remove("open");
+        x.querySelector(".fc-op-t")?.setAttribute("aria-expanded", "false");
+      }
+      show(on);
+      this.opened[this.tab] = on ? title : "";
+      if (on) r.scrollIntoView({ block: "nearest" });
+    };
+    r.append(head, inner);
     this.body.append(r);
-    this.autoBtns.push({ a, b, verb });
+    const was = this.opened[this.tab];
+    // (nothing left open yet: the first one — none on a low window, where the list then holds whole and the map keeps the room)
+    show(was === undefined ? innerHeight >= LOW && !this.body.querySelector(".fc-op.open") : was === title);
+    return r;
+  }
+  /** the program left open in each tab */
+  private opened: Partial<Record<Tab, string>> = {};
+
+  /** A craft of the air's automatisms: their lines, their lamps and what they hold. */
+  private airRows: { p: AirProgram; row: HTMLElement; b: HTMLButtonElement; fig: HTMLElement }[] = [];
+  private airRow(p: AirProgram) {
+    const b = h("button", "fc-go", p.verb);
+    b.dataset.testid = `fc-air-${p.id}`;
+    b.onclick = () => {
+      const why = p.on() ? "" : p.why();
+      const said = why || p.run();
+      if (said) this.host.say(said);
+      this.syncAir();
+    };
+    const row = this.program(p.title, p.help, p.fields?.() ?? [], b, p.glyph);
+    row.classList.add("fc-auto");
+    const fig = h("small", "fc-op-v");
+    row.querySelector(".fc-op-t span")!.append(fig);
+    this.airRows.push({ p, row, b, fig });
+    this.syncAir();
+  }
+  private syncAir() {
+    for (const { p, row, b, fig } of this.airRows) {
+      const on = p.on(),
+        why = on ? "" : p.why();
+      row.classList.toggle("lit", on);
+      row.classList.toggle("cannot", !!why);
+      b.classList.toggle("fc-on", on);
+      b.classList.toggle("fc-off", !!why);
+      const say = on ? t("ENGAGED — DISENGAGE") : why || p.verb;
+      if (b.textContent !== say) b.textContent = say;
+      const f = p.figure?.() ?? "";
+      if (fig.textContent !== f) fig.textContent = f;
+    }
   }
 
   private syncAutos() {
-    for (const { a, b, verb } of this.autoBtns) {
+    for (const { a, b, verb, row } of this.autoBtns) {
       if (!b.isConnected) continue;
       const st = this.host.autoState(a);
+      row.classList.toggle("lit", st.on);
+      row.classList.toggle("cannot", !st.on && !!st.why);
       const txt = st.on ? t("ENGAGED — DISENGAGE") : verb;
       if (b.textContent !== txt) b.textContent = txt;
       b.classList.toggle("fc-on", st.on);
@@ -318,13 +410,15 @@ export class FlightComputer {
   }
 
   /** An operation's row: its title, help, fields, and the button that plans it. */
-  private op(title: string, help: string, fields: HTMLElement[], plan: () => OpResult | string | null, verb = t("PLAN")) {
-    const r = h("div", "fc-op");
-    const head = h("div", "fc-op-t", title);
-    const p = h("div", "fc-op-h", help);
-    const f = h("div", "fc-op-f");
-    f.append(...fields);
+  private op(title: string, help: string, fields: HTMLElement[], plan: () => OpResult | string | null, verb = t("PLAN"), glyph?: Glyph) {
     const b = h("button", "fc-go", verb);
+    const r = this.program(
+      title,
+      help,
+      fields,
+      b,
+      glyph ?? glyphOf(title) ?? (this.tab === "mission" ? "mission" : this.tab === "land" ? "land" : "target"),
+    );
     b.onclick = () => {
       // (the result under its operation, in view)
       r.after(this.result);
@@ -333,8 +427,6 @@ export class FlightComputer {
       else if (res) this.preview(res);
       this.result.scrollIntoView({ block: "nearest", behavior: "smooth" });
     };
-    r.append(head, p, f, b);
-    this.body.append(r);
   }
 
   private ctxOrSay(): { ctx: FcContext; R: number } | null {
@@ -367,10 +459,16 @@ export class FlightComputer {
   }
 
   private buildOrbit() {
-    this.launchOp();
     const c = this.host.context();
     const R = c?.ctx.R ?? 6371e3;
     const el = c ? elements(c.ctx.mu, c.ctx.r, c.ctx.v, c.ctx.pole) : null;
+    // (what serves now comes first: the launch, until the orbit clears the ground; then it closes the list)
+    const up = !!el && el.rp > R;
+    if (!up) this.launchOp();
+    this.orbitOps(c, R, el);
+    if (up) this.launchOp();
+  }
+  private orbitOps(c: ReturnType<FcHost["context"]>, R: number, el: ReturnType<typeof elements> | null) {
     const alt = (x: number) => Math.max((x - R) / 1e3, 0);
     let where: "ap" | "pe" | "now" = "ap";
     const seg = h("div", "fc-seg");
@@ -401,12 +499,21 @@ export class FlightComputer {
         const x = this.ctxOrSay();
         return x && circularize(x.ctx, where);
       },
+      undefined,
+      "circ",
     );
     const ap = numField(t("Apoapsis"), el ? alt(el.ra === Infinity ? el.rp * 2 : el.ra) : 400, "km", 10, () => {}, { min: 0 });
-    this.op(t("Apoapsis"), t("A burn at the periapsis (or now) raises or lowers the far side"), [ap.el], () => {
-      const x = this.ctxOrSay();
-      return x && setApoapsis(x.ctx, x.R + ap.get() * 1e3, "pe");
-    });
+    this.op(
+      t("Apoapsis"),
+      t("A burn at the periapsis (or now) raises or lowers the far side"),
+      [ap.el],
+      () => {
+        const x = this.ctxOrSay();
+        return x && setApoapsis(x.ctx, x.R + ap.get() * 1e3, "pe");
+      },
+      undefined,
+      "ap",
+    );
     const pe = numField(t("Periapsis"), el ? alt(el.rp) : 200, "km", 10, () => {}, { min: -100 });
     this.op(
       t("Periapsis"),
@@ -416,17 +523,33 @@ export class FlightComputer {
         const x = this.ctxOrSay();
         return x && setPeriapsis(x.ctx, x.R + pe.get() * 1e3, "ap");
       },
+      undefined,
+      "pe",
     );
     const ho = numField(t("Altitude"), el ? alt(el.a) * 2 : 1000, "km", 50, () => {}, { min: 0 });
-    this.op(t("Hohmann transfer"), t("Two burns to a circular orbit: from one apsis, circularize at the other"), [ho.el], () => {
-      const x = this.ctxOrSay();
-      return x && hohmann(x.ctx, x.R + ho.get() * 1e3);
-    });
+    this.op(
+      t("Hohmann transfer"),
+      t("Two burns to a circular orbit: from one apsis, circularize at the other"),
+      [ho.el],
+      () => {
+        const x = this.ctxOrSay();
+        return x && hohmann(x.ctx, x.R + ho.get() * 1e3);
+      },
+      undefined,
+      "hohmann",
+    );
     const inc = numField(t("Inclination"), el ? el.i * D : 0, "°", 1, () => {}, { min: 0, max: 180, digits: 1 });
-    this.op(t("Inclination"), t("The plane turned at the cheaper node (the farther, slower one)"), [inc.el], () => {
-      const x = this.ctxOrSay();
-      return x && setInclination(x.ctx, inc.get() / D);
-    });
+    this.op(
+      t("Inclination"),
+      t("The plane turned at the cheaper node (the farther, slower one)"),
+      [inc.el],
+      () => {
+        const x = this.ctxOrSay();
+        return x && setInclination(x.ctx, inc.get() / D);
+      },
+      undefined,
+      "inc",
+    );
     const rs = numField(t("Period ×"), 1.333, "", 0.25, () => {}, { min: 0.2, max: 20, digits: 3 });
     this.op(
       t("Resonant orbit"),
@@ -436,6 +559,8 @@ export class FlightComputer {
         const x = this.ctxOrSay();
         return x && resonant(x.ctx, rs.get());
       },
+      undefined,
+      "res",
     );
   }
 
@@ -985,6 +1110,7 @@ export class FlightComputer {
 
   /** A planned operation, before it is flown: its burns, the orbit after, the budget; its porkchop. */
   private preview(r: OpResult) {
+    this.pending = null;
     this.result.replaceChildren();
     if (!r.ok) {
       this.host.preview(null, "");
@@ -1018,6 +1144,19 @@ export class FlightComputer {
           `${len(b.dv) >= 0.02 * top ? parts(b) : ""}`,
       )
       .join("");
+    // (its burns along the time, each as tall as it is strong)
+    if (r.burns.length > 1) {
+      const end = Math.max(...r.burns.map((q) => q.t), 1);
+      const line = h("div", "fc-line");
+      r.burns.forEach((q, i) => {
+        const e = h("i");
+        e.style.left = `${(100 * Math.max(q.t, 0)) / end}%`;
+        e.style.height = `${Math.round(5 + 15 * Math.sqrt(len(q.dv) / top))}px`;
+        e.dataset.n = String(i + 1);
+        line.append(e);
+      });
+      card.append(line);
+    }
     card.append(list);
     const a = r.after;
     if (a && c) {
@@ -1136,6 +1275,7 @@ export class FlightComputer {
     if (shut) {
       if (this.sig !== shut) (this.sig = shut), this.setTab(this.tab);
       this.ctxLine.textContent = "";
+      this.syncAir();
       return;
     }
     this.syncAutos();
@@ -1161,65 +1301,213 @@ export class FlightComputer {
       const el = elements(x.mu, x.r, x.v, x.pole);
       const R = x.R;
       const nd = nodesAgainst(el, x.pole ?? [0, 0, 1]);
-      const rows: [string, string][] = [
-        [t("Apoapsis"), `${km(el.ra - R)} · T− ${dur(el.e < 1 ? timeTo(el, Math.PI) : Infinity)}`],
-        [t("Periapsis"), `${km(el.rp - R)} · T− ${dur(timeTo(el, 0))}`],
-        [t("Altitude"), km(len(x.r) - R)],
-        [t("Speed"), ms(len(x.v))],
-        [t("Period"), dur(el.T)],
+      const tT = x.target ? elements(x.mu, x.target.r, x.target.v, x.pole) : null;
+      const P = this.host.plan();
+      if (this.gauges.has("kerr")) this.dropInstruments();
+      const O = this.instrument(E.orbit!, "orbit");
+      const after = this.result.isConnected && this.result.childElementCount ? (this.pending?.r.after ?? null) : null;
+      drawOrbit(O.cv, O.w, 214, {
+        el,
+        r: x.r,
+        v: x.v,
+        R,
+        name: c.bodyName,
+        target: x.target && tT ? { name: c.targetName ?? "", r: x.target.r, el: tT } : null,
+        after,
+        burns: (P?.burns ?? []).filter((q) => q.t > 0 && q.t < 5 * el.T).map((q) => propagate(x.mu, x.r, x.v, q.t).r),
+        km,
+      });
+      const then = (v: number, was: number) => (Math.abs(v - was) > 50 ? `→ ${km(v - R)}` : "");
+      O.set("ap", km(el.ra - R), `T− ${dur(el.e < 1 ? timeTo(el, Math.PI) : Infinity)}`, after ? then(after.ra, el.ra) : "");
+      O.set("pe", km(el.rp - R), `T− ${dur(timeTo(el, 0))}`, after ? then(after.rp, el.rp) : "");
+      // what comes next: the plan's first burn, else the apsis ahead
+      const N = this.instrument(E.next!, "next");
+      const b0 = (P?.burns ?? []).find((q) => q.t > 0);
+      const tP = timeTo(el, 0),
+        tA = el.e < 1 ? timeTo(el, Math.PI) : Infinity;
+      const isPe = tP < tA;
+      const left = b0 ? b0.t : Math.min(tP, tA);
+      drawClock(N.cv, 46, left, b0 ? Math.max(el.T, b0.t) : el.T / 2, !!b0);
+      N.set(
+        "next",
+        `T− ${dur(left)}`,
+        b0 ? `${P!.executing ? `${t("EXECUTING")} · ` : ""}${b0.label} · ${ms(len(b0.dv))}` : isPe ? t("Periapsis") : t("Apoapsis"),
+      );
+      O.set("alt", km(len(x.r) - R));
+      O.set("spd", ms(len(x.v)));
+      O.set("T", dur(el.T));
+      O.set("i", `${(el.i * D).toFixed(2)}°`);
+      O.more([
         ["a · e", `${km(el.a)} · ${el.e.toFixed(5)}`],
-        [t("Inclination"), `${(el.i * D).toFixed(3)}°`],
         [t("Node · periapsis"), `${(el.raan * D).toFixed(2)}° · ${(el.argp * D).toFixed(2)}°`],
         [t("True anomaly"), `${(el.nu * D).toFixed(2)}°`],
         [t("Equator AN · DN"), nd ? `T− ${dur(timeTo(el, nd.an))} · ${dur(timeTo(el, nd.dn))}` : "—"],
-      ];
-      E.orbit!.innerHTML = rows.map(([a, b]) => `<div class="fc-kv"><span>${a}</span><b>${b}</b></div>`).join("");
+      ]);
       const rel = x.target ? relation(x) : null;
-      E.target!.innerHTML = rel
-        ? [
-            [t("Target"), c.targetName ?? ""],
-            [t("Distance"), km(rel.distance)],
-            [t("Relative speed"), ms(rel.vRel)],
-            [t("Rel. inclination"), `${(rel.relInc * D).toFixed(3)}°`],
-            [t("To AN · DN"), `${dur(rel.toAN)} · ${dur(rel.toDN)}`],
-            [t("Phase angle"), tf("{0}° (Hohmann: {1}°)", (rel.phase * D).toFixed(1), (rel.phaseWant * D).toFixed(1))],
-            [t("Window"), `T− ${dur(rel.window)}`],
-            [t("Synodic period"), dur(rel.synodic)],
-            [t("Closest approach"), tf("{0} in {1}", km(rel.ca.dist), dur(rel.ca.t))],
-          ]
-            .map(([a, b]) => `<div class="fc-kv"><span>${a}</span><b>${b}</b></div>`)
-            .join("")
-        : `<div class="fc-empty">${c.targetName ? tf("{0}: not about {1}", c.targetName, c.bodyName) : t("No target")}</div>`;
+      if (rel) {
+        const G = this.instrument(E.target!, "target");
+        drawPhase(G.cv, 92, rel.phase, rel.phaseWant);
+        G.set("name", c.targetName ?? "", km(rel.distance));
+        G.set("win", `T− ${dur(rel.window)}`);
+        G.set("ca", km(rel.ca.dist), `T− ${dur(rel.ca.t)}`);
+        G.more([
+          [t("Relative speed"), ms(rel.vRel)],
+          [t("Rel. inclination"), `${(rel.relInc * D).toFixed(3)}°`],
+          [t("To AN · DN"), `${dur(rel.toAN)} · ${dur(rel.toDN)}`],
+          [t("Phase angle"), tf("{0}° (Hohmann: {1}°)", (rel.phase * D).toFixed(1), (rel.phaseWant * D).toFixed(1))],
+          [t("Synodic period"), dur(rel.synodic)],
+        ]);
+      } else this.plain(E.target!, c.targetName ? tf("{0}: not about {1}", c.targetName, c.bodyName) : t("No target"));
     } else if (k && this.host.kerrInfo()) {
       // about the hole: the orbit as its geodesic has it
       const I = this.host.kerrInfo()!;
       const o = I.o;
       const tm = (t: number) => (Number.isFinite(t) ? `T− ${dur((t - I.t) * I.Msec)}` : "—");
-      const rows: [string, string][] = [
-        [t("Periapsis"), `${rM(o.rp, I.Mm)} · ${tm(o.tPe)}`],
-        [t("Apoapsis"), o.fate === "escape" ? t("— (an escape)") : `${rM(o.ra, I.Mm)} · ${tm(o.tAp)}`],
-        [t("Radius"), rM(o.rNow, I.Mm)],
-        [t("Period"), Number.isFinite(o.T) ? `${dur(o.T * I.Msec)} (${o.T.toFixed(0)} M)` : "—"],
+      if (this.gauges.has("orbit")) this.dropInstruments();
+      const O = this.instrument(E.orbit!, "kerr");
+      const co = isco(o.prograde ? Math.abs(I.a) : -Math.abs(I.a)),
+        rh = horizon(I.a);
+      drawKerr(O.cv, O.w, 214, {
+        rp: o.rp,
+        ra: o.ra,
+        r: o.rNow,
+        horizon: rh,
+        isco: co,
+        advance: o.advance,
+        inbound: o.tPe < o.tAp,
+        fate: o.fate,
+      });
+      const M = (r: number) => (Number.isFinite(r) ? `${r.toFixed(2)} M` : "∞");
+      O.set("ap", o.fate === "escape" ? t("— (an escape)") : M(o.ra), o.fate === "escape" ? "" : tm(o.tAp));
+      O.set("pe", M(o.rp), tm(o.tPe));
+      O.set("r", M(o.rNow), km(o.rNow * I.Mm));
+      O.set("T", Number.isFinite(o.T) ? dur(o.T * I.Msec) : "—");
+      O.set("co", M(co), o.rp < co ? tr({ fr: "le périapside est dessous", en: "the periapsis is under it" }) : "");
+      O.set("fate", o.fate === "horizon" ? t("into the horizon") : o.fate === "escape" ? t("an escape") : t("bound"));
+      O.more([
         [
           t("Radial period"),
           Number.isFinite(o.Tr) ? tf("{0} · periapsis +{1}°/turn", dur(o.Tr * I.Msec), (o.advance * D).toFixed(1)) : t("— (circular)"),
         ],
         [t("Inclination"), `${(o.inc * D).toFixed(3)}° · ${o.prograde ? t("prograde") : t("retrograde")}`],
         [t("Equator crossings"), o.tNodes.length ? o.tNodes.map(tm).join(" · ") : "—"],
-        ["ISCO · horizon", `${isco(o.prograde ? Math.abs(I.a) : -Math.abs(I.a)).toFixed(2)} M · ${horizon(I.a).toFixed(2)} M`],
-        [t("Fate"), o.fate === "horizon" ? t("into the horizon") : o.fate === "escape" ? t("an escape") : t("bound")],
-      ];
-      E.orbit!.innerHTML = rows.map(([a, b]) => `<div class="fc-kv"><span>${a}</span><b>${b}</b></div>`).join("");
+        [tr({ fr: "Horizon", en: "Horizon" }), rM(rh, I.Mm)],
+      ]);
+      const N = this.instrument(E.next!, "next");
+      const isPe = !(o.tAp < o.tPe);
+      const left = ((isPe ? o.tPe : o.tAp) - I.t) * I.Msec;
+      if (Number.isFinite(left)) {
+        drawClock(N.cv, 46, left, (Number.isFinite(o.Tr) ? o.Tr : o.T) * I.Msec * 0.5, false);
+        N.set("next", `T− ${dur(left)}`, isPe ? t("Periapsis") : t("Apoapsis"));
+      }
       E.target!.innerHTML = `<div class="fc-empty">${k.target && k.target !== "hole" ? tf("Target: {0}", BODY_NAMES[k.target as keyof typeof BODY_NAMES] ?? k.target) : t("No target")}</div>`;
     } else {
+      this.dropInstruments();
       E.orbit!.innerHTML = `<div class="fc-empty">${k ? tf("About Gargantua: r = {0} M (the map's apsides)", k.r.toFixed(2)) : t("Far from any body")}</div>`;
       E.target!.innerHTML = "";
     }
     const B = this.host.budget();
     const P = this.host.plan();
     const need = P ? P.burns.reduce((a, b) => a + len(b.dv), 0) : 0;
-    E.budget!.innerHTML = `<div class="fc-budget"><i><b style="width:${Number.isFinite(B.dv) ? Math.min(100, (need / Math.max(B.dv, 1e-9)) * 100) : 0}%" class="${need > B.dv ? "hot" : ""}"></b></i><span>${Number.isFinite(B.dv) ? tf("{0} left", ms(B.dv)) : t("no gauge")} · ${tf("plan {0}", ms(need))} · ${(B.accel / G0).toFixed(2)} g</span></div>`;
+    const share = Number.isFinite(B.dv) ? Math.min(100, (need / Math.max(B.dv, 1e-9)) * 100) : 0;
+    E.budget!.innerHTML =
+      `<div class="fc-fuel${need > B.dv ? " hot" : ""}${Number.isFinite(B.dv) ? "" : " none"}"><i style="width:${share.toFixed(1)}%"></i></div>` +
+      `<div class="fc-fuelr"><b>${Number.isFinite(B.dv) ? tf("{0} left", ms(B.dv)) : t("no gauge")}</b><span>${tf("plan {0}", ms(need))}</span><span>${(B.accel / G0).toFixed(2)} g</span></div>`;
     this.drawPlan(P);
+  }
+
+  /** The instruments of the analysis' two first parts: made once, their figures written in place. */
+  private gauges = new Map<
+    string,
+    {
+      cv: HTMLCanvasElement;
+      w: number;
+      set: (k: string, v: string, sub?: string, next?: string) => void;
+      more: (rows: [string, string][]) => void;
+    }
+  >();
+  private dropInstruments() {
+    this.gauges.clear();
+    this.infoEls.next?.replaceChildren();
+  }
+  private plain(at: HTMLElement, said: string) {
+    this.gauges.delete("target");
+    if (at.textContent !== said) at.replaceChildren(h("div", "fc-empty", said));
+  }
+  private instrument(at: HTMLElement, id: "orbit" | "kerr" | "target" | "next") {
+    const had = this.gauges.get(id);
+    if (had) {
+      had.w = at.clientWidth || had.w;
+      return had;
+    }
+    const cv = h("canvas", `fc-inst fc-inst-${id}`);
+    const cells = new Map<string, [HTMLElement, HTMLElement, HTMLElement]>();
+    const cell = (k: string, label: string, cls = "") => {
+      const e = h("div", `fc-cell ${cls}`);
+      const v = h("b"),
+        sub = h("small"),
+        then = h("em");
+      e.append(h("span", "", label), v, then, sub);
+      cells.set(k, [v, sub, then]);
+      return e;
+    };
+    const rows = h("div", "fc-kvs");
+    const more = h("details", "fc-more") as HTMLDetailsElement;
+    const sum = h("summary", "", tr({ fr: "Détails", en: "Details" }));
+    // (told to the pad's focus, which looks for a tabindex)
+    sum.tabIndex = 0;
+    more.append(sum, rows);
+    more.open = store.get(`kerr.fc-more.${id}`) === "1";
+    more.ontoggle = () => store.set(`kerr.fc-more.${id}`, more.open ? "1" : "0");
+    if (id === "orbit" || id === "kerr") {
+      const big = h("div", "fc-big");
+      big.append(cell("ap", t("Apoapsis")), cell("pe", t("Periapsis")));
+      const small = h("div", "fc-cells");
+      if (id === "kerr")
+        small.append(
+          cell("r", t("Radius")),
+          cell("T", t("Period")),
+          cell("co", tr({ fr: "Dernière orbite stable", en: "Last stable orbit" })),
+          cell("fate", t("Fate")),
+        );
+      else small.append(cell("alt", t("Altitude")), cell("spd", t("Speed")), cell("T", t("Period")), cell("i", t("Inclination")));
+      const screen = h("div", "fc-screen");
+      screen.append(cv);
+      at.replaceChildren(screen, big, small, more);
+    } else if (id === "next") {
+      const row = h("div", "fc-nextrow");
+      row.append(cv, cell("next", "", "fc-nextc"));
+      at.replaceChildren(row);
+    } else {
+      const row = h("div", "fc-tgtrow"),
+        side = h("div", "fc-tgtside");
+      side.append(cell("name", t("Target"), "fc-tname"), cell("win", t("Window")), cell("ca", t("Closest approach")));
+      row.append(cv, side);
+      at.replaceChildren(row, more);
+    }
+    const text = (e: HTMLElement, v: string) => e.textContent !== v && (e.textContent = v);
+    const made = {
+      cv,
+      w: at.clientWidth || 300,
+      set: (k: string, v: string, sub = "", next = "") => {
+        const e = cells.get(k)!;
+        text(e[0], v);
+        text(e[1], sub);
+        text(e[2], next);
+      },
+      more: (list: [string, string][]) => {
+        if (!more.open) return;
+        rows.replaceChildren(
+          ...list.map(([a, b]) => {
+            const e = h("div", "fc-kv");
+            e.append(h("span", "", a), h("b", "", b));
+            return e;
+          }),
+        );
+      },
+    };
+    this.gauges.set(id, made);
+    return made;
   }
 
   private planSig = "";

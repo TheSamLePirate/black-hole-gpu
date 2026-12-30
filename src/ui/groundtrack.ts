@@ -9,11 +9,12 @@ import { LocalGroundMap, type LocalPlace } from "./local-ground-map";
 // again. The raster (the map lit, per pixel) is redrawn only when the view or the light moved; the
 // tracks and marks over it each time.
 
+import "./chart/chart.css";
 import { Pinch } from "./pinch";
 import type { Info } from "./flighthud";
 import type { OurPath } from "../system/our-predict";
 import { M_METRES, solarBody, solarState, type MapName } from "../system/solar";
-import { bodyMapDirection as onMap, toBodyFixed } from "../system/our-surface";
+import { bodyMapDirection as onMap, heightOverGround, solidBody, toBodyFixed } from "../system/our-surface";
 import { cartToGeodetic, flatteningOf } from "../system/ellipsoid";
 import { issOrbit, issTrack } from "../system/iss";
 import { M_SECONDS } from "../system/solar";
@@ -22,7 +23,7 @@ import { BODY_NAMES, type Body } from "../targeting";
 import { AMBER, CYAN, FONT, OUR_COLOURS } from "./hudkit";
 import { fleet } from "../fleet";
 import { keplerProp } from "../system/our-plan";
-import { VESSEL_IDS, VESSELS } from "../vessels";
+import { isSpacecraft, VESSEL_IDS, VESSELS } from "../vessels";
 import { siteDir, sitesOf } from "../game/sites";
 import { BodyKind, MapGpu, type GpuBody, type MapTextures } from "./map3d/gpu";
 import { Paint } from "./map3d/paint";
@@ -33,7 +34,7 @@ import { planetFrame, toLocal } from "../landing";
 import type { Settings } from "../settings";
 import { cross, dot, sub as sub3 } from "../math/vec3";
 import { el as h } from "./kit";
-import { numLocale, t, tf } from "../i18n";
+import { numLocale, t, t as t18, tf, tr } from "../i18n";
 import { daysOf } from "../system/solar";
 import type { WeatherState } from "../weather";
 import { WeatherMapLayer } from "./weather-map";
@@ -129,6 +130,13 @@ export class GroundTrack {
   private past: { id: string; pts: { q: V3; t: number }[] } = { id: "", pts: [] };
   /** the globe's centre (lat, lon [rad]) and zoom; following the ship until dragged */
   private view = { lat: 0, lon: 0, zoom: 1, follow: true };
+  /** the planisphere's: the place at its middle (shares of the map), its zoom — 1: the whole world — */
+  private flat = { x: 0.5, y: 0.5, z: 1 };
+  /** the globe let go with a speed [rad/s], and when it was last turned by it */
+  private spin: { lat: number; lon: number; at: number } | null = null;
+  /** zoomed past what the world's map holds, at this place [°]: a closer map may take over (true: it did) */
+  onDeeper: ((lat: number, lon: number) => boolean) | null = null;
+  private tools = h("div", "jm-tools gt-tools");
   private raster = { c: document.createElement("canvas"), key: "" };
   private night = { c: document.createElement("canvas"), key: "" };
   private cache = new WeakMap<OurPath, { id: string; pts: V3[]; times: number[]; pe: Scene["pe"]; ap: Scene["ap"] }>();
@@ -147,7 +155,30 @@ export class GroundTrack {
     | null = null;
 
   constructor(private s: Settings) {
-    this.stage.append(this.canvas, this.tag, this.read, this.localMap.root);
+    const tool = (icon: string, label: string, id: string, f: () => void) => {
+      const b = h("button") as HTMLButtonElement;
+      b.type = "button";
+      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
+      b.dataset.tip = label;
+      b.dataset.testid = id;
+      b.setAttribute("aria-label", label);
+      b.onclick = (e) => {
+        e.stopPropagation();
+        f();
+        this.redraw?.();
+      };
+      this.tools.append(b);
+      return b;
+    };
+    tool('<path d="M12 5v14M5 12h14"/>', t("Zoom in"), "gt-in", () => this.zoomBy(1.6));
+    tool('<path d="M5 12h14"/>', t("Zoom out"), "gt-out", () => this.zoomBy(1 / 1.6));
+    tool(
+      '<circle cx="12" cy="12" r="5.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/>',
+      tr({ fr: "Suivre le vaisseau", en: "Follow the ship" }),
+      "gt-me",
+      () => this.home(),
+    );
+    this.stage.append(this.canvas, this.tag, this.read, this.localMap.root, this.tools);
     this.localMap.root.hidden = true;
     this.bindPointer();
   }
@@ -190,6 +221,7 @@ export class GroundTrack {
   }
   drawLocal(place: LocalPlace) {
     this.canvas.style.visibility = "hidden";
+    this.tools.hidden = true;
     this.read.hidden = this.tag.hidden = true;
     if (this.gpu) this.gpu.canvas.style.display = "none";
     this.redraw = () => {
@@ -208,7 +240,7 @@ export class GroundTrack {
     const local = this.mode === "map" ? this.localPlace() : null;
     this.localMap.root.hidden = !local;
     this.canvas.style.visibility = local ? "hidden" : "";
-    this.read.hidden = this.tag.hidden = !!local;
+    this.read.hidden = this.tag.hidden = this.tools.hidden = !!local;
     if (local) {
       if (this.gpu) this.gpu.canvas.style.display = "none";
       this.drawLocal(local);
@@ -222,7 +254,8 @@ export class GroundTrack {
       return;
     }
     const [la, lo] = latLon(sc.ship);
-    const orb = i.status?.orbit;
+    // (a craft of the air flies no orbit: neither its apsides nor its fall)
+    const orb = isSpacecraft(i.vessel) ? i.status?.orbit : null;
     this.tag.textContent = `${sc.name}${this.mode === "globe" && !this.view.follow ? ` · ${t("double-click: follow")}` : ""}`;
     this.read.textContent = [
       `${fmtLat(la)}  ${fmtLon(lo)}`,
@@ -262,6 +295,47 @@ export class GroundTrack {
       const [la, lo] = latLon(this.pick);
       this.read.textContent = `${fmtLat(la)}  ${fmtLon(lo)}`;
     } else this.read.textContent = t("Click: a place");
+  }
+
+  /** Back to the ship, the whole world in view. */
+  home() {
+    this.view.follow = true;
+    this.view.zoom = 1;
+    this.spin = null;
+    this.flat = { x: 0.5, y: 0.5, z: 1 };
+  }
+
+  /** Closer (k > 1) or farther, about a point of the stage [CSS px] (none: its middle); the globe's, the planisphere's. */
+  zoomBy(k: number, px?: number, py?: number) {
+    const max = this.mode === "globe" ? 8 : 14;
+    const was = this.mode === "globe" ? this.view.zoom : this.flat.z;
+    // (against the stop, going in still: the closer map, there)
+    if (k > 1 && was >= max * 0.999 && this.onDeeper) {
+      const r = this.canvas.getBoundingClientRect();
+      const q =
+        this.placeAt(r.left + (px ?? r.width / 2), r.top + (py ?? r.height / 2)) ??
+        (this.mode === "globe" ? fromLatLon(this.view.lat, this.view.lon) : null);
+      if (q) {
+        const [la, lo] = latLon(q);
+        if (this.onDeeper(la / D, lo / D)) return;
+      }
+    }
+    if (this.mode === "globe") {
+      this.view.zoom = clamp(was * k, 1, max);
+      return;
+    }
+    const F = this.flat;
+    const H = this.hit;
+    const z = clamp(was * k, 1, max);
+    if (H && !H.globe && px !== undefined && py !== undefined) {
+      // (the place under the pointer stays under it)
+      const d = this.canvas.width / Math.max(this.canvas.clientWidth, 1);
+      const u = (px * d - H.x0) / H.mw,
+        v = (py * d - H.y0) / H.mh;
+      F.x = u + ((F.x - u) * was) / z;
+      F.y = v + ((F.y - v) * was) / z;
+    }
+    F.z = z;
   }
 
   /** Centres the globe on a place (the picker: on the place picked). */
@@ -323,7 +397,8 @@ export class GroundTrack {
     const b = solarBody(id)!;
     const q = toBodyFixed(id, i.X as V3, t);
     const Rkm = (b.radius * M_METRES) / 1e3;
-    const ahead = this.track(i.ourFree as OurPath | null, id, t, b.radius);
+    const space = isSpacecraft(i.vessel);
+    const ahead = this.track((space ? i.ourFree : null) as OurPath | null, id, t, b.radius);
     const plan = this.track(i.ourPlan as OurPath | null, id, t, b.radius);
     const cand = this.track((i.cand?.kind === "ours" ? i.cand.ours : null) as OurPath | null, id, t, b.radius);
     // (the entry's predicted fall: body-centred home axes → the ground's, as the world stands now)
@@ -351,6 +426,57 @@ export class GroundTrack {
       crafts: id === "earth" ? this.craftTracks(t) : [],
     };
   }
+
+  /**
+   * What the chart (ui/jetmap.ts) shows of a flight out of the Earth's air, or over the Moon or Mars: where the craft is, its way over the
+   * ground, the free fall's and the plan's ground tracks, the landing sites, the station and the fleet's craft — geodetic places [°] (onMap:
+   * the maps' own latitudes).
+   */
+  chartOver(i: Info, t: number) {
+    const id = this.worldOf(i);
+    if ((id !== "earth" && id !== "moon" && id !== "mars") || i.status?.side !== "ours" || !i.X) return null;
+    const R = solarBody(id)!.radius;
+    const geo = (q: V3) => {
+      const [la, lo] = latLon(q);
+      return { lat: la / D, lon: lo / D };
+    };
+    const q = toBodyFixed(id, i.X as V3, t);
+    const u = onMap(id, q);
+    const here = geo(u);
+    const ahead = this.track(i.ourFree as OurPath | null, id, t, R);
+    const plan = this.track(i.ourPlan as OurPath | null, id, t, R);
+    // (its way over the ground, from where it was at the last look)
+    const was = this.over;
+    if (!was || was.id !== id || t < was.t || t - was.t > 20 / M_SECONDS)
+      this.over = { id, u, t, gs: 0, hdg: was?.id === id ? was.hdg : 0 };
+    else if (t - was.t > 0.4 / M_SECONDS) {
+      const a = geo(was.u);
+      const dn = (here.lat - a.lat) * D,
+        de = (Math.atan2(Math.sin((here.lon - a.lon) * D), Math.cos((here.lon - a.lon) * D)) || 0) * Math.cos(here.lat * D);
+      const gs = (Math.hypot(dn, de) * R * M_METRES) / ((t - was.t) * M_SECONDS);
+      this.over = { id, u, t, gs, hdg: gs > 1 ? Math.atan2(de, dn) : was.hdg };
+    }
+    const iss = id === "earth" && this.s.iss ? this.issTrack(t) : null;
+    return {
+      body: id as "earth" | "moon" | "mars",
+      ...here,
+      alt: cartToGeodetic(R, flatteningOf(id), q).h * M_METRES,
+      agl: solidBody(id) ? heightOverGround(id, q) : undefined,
+      gs: this.over!.gs,
+      hdg: this.over!.hdg,
+      past: this.past.id === id ? this.past.pts.map((p) => geo(p.q)) : [],
+      ahead: (ahead?.pts ?? []).map(geo),
+      plan: (plan?.pts ?? []).map(geo),
+      points: [
+        ...this.sitesOf(id, i).map((k) => ({ ...geo(k.q), name: t18(k.name).split(",")[0]!, col: k.chosen ? "#ffd27a" : "#c9a866" })),
+        ...(iss ? [{ ...geo(iss.q), name: "ISS", col: "#5fffd0", track: iss.track.map(geo) }] : []),
+        ...(id === "earth"
+          ? this.craftTracks(t).map((c) => ({ ...geo(c.q), name: c.name, col: `rgb(${c.col})`, track: c.track.map(geo) }))
+          : []),
+      ],
+    };
+  }
+  private over: { id: string; u: V3; t: number; gs: number; hdg: number } | null = null;
 
   /** The space station's ground track (an orbit ahead, SGP4: the Earth turning under it), redone every
    *  30 s of the scene's time; where it is now. */
@@ -461,6 +587,8 @@ export class GroundTrack {
     const P = this.past;
     if (P.id !== id || (P.pts.length && t < P.pts.at(-1)!.t)) (P.id = id), (P.pts = []);
     const last = P.pts.at(-1);
+    // (a jump — another craft taken, a place set —: a new trace)
+    if (last && Math.acos(clamp(dot(last.q, q), -1, 1)) > 3 * D) P.pts = [];
     if (!last || Math.acos(clamp(dot(last.q, q), -1, 1)) > 0.15 * D) P.pts.push({ q, t });
     if (P.pts.length > 4000) P.pts.splice(0, P.pts.length - 4000);
   }
@@ -590,6 +718,20 @@ export class GroundTrack {
 
   private drawGlobe(ctx: CanvasRenderingContext2D, W: number, H: number, dpr: number, sc: Scene, tex: Tex | null) {
     const v = this.view;
+    if (this.spin) {
+      const now = performance.now(),
+        dt = Math.min(0.1, (now - this.spin.at) / 1000);
+      this.spin.at = now;
+      v.lon += this.spin.lon * dt;
+      v.lat = clamp(v.lat + this.spin.lat * dt, -Math.PI / 2, Math.PI / 2);
+      const e = Math.exp(-dt / 0.45);
+      this.spin.lon *= e;
+      this.spin.lat *= e;
+      if (Math.hypot(this.spin.lon, this.spin.lat) < 0.01) {
+        this.spin = null;
+        this.animating = false;
+      }
+    }
     if (v.follow && sc.ship) {
       // (the ship at the centre, the globe turning under it — eased, a jump taken at once)
       const [la, lo] = latLon(sc.ship);
@@ -759,10 +901,16 @@ export class GroundTrack {
     const { top, bottom, left, right } = this.margins(dpr);
     const aw = W - left - right - 8 * dpr,
       ah = H - top - bottom;
-    const mw = Math.min(aw, 2 * ah),
+    // (zoomed: the map held over the free middle, no edge drawn inside it that need not be)
+    const F = this.flat;
+    const mw = Math.min(aw, 2 * ah) * F.z,
       mh = mw / 2;
-    const x0 = left + (W - left - right - mw) / 2,
-      y0 = top + (ah - mh) / 2;
+    const hx = Math.min(0.5, aw / 2 / mw),
+      hy = Math.min(0.5, ah / 2 / mh);
+    F.x = clamp(F.x, hx, 1 - hx);
+    F.y = clamp(F.y, hy, 1 - hy);
+    const x0 = left + (W - left - right) / 2 - F.x * mw,
+      y0 = top + ah / 2 - F.y * mh;
     const at = (q: V3): [number, number] => {
       const [la, lo] = latLon(q);
       return [x0 + (0.5 + lo / (2 * Math.PI)) * mw, y0 + (0.5 - la / Math.PI) * mh];
@@ -1152,19 +1300,25 @@ export class GroundTrack {
   private bindPointer() {
     const cv = this.canvas;
     let down: { x: number; y: number; moved: boolean } | null = null;
+    /** the pointer's last place and speed [CSS px/s] */
+    let last = { x: 0, y: 0, t: 0, vx: 0, vy: 0 };
     // (the globe under two fingers: their spread zooms, their middle turns it)
     const pinch = new Pinch(cv, {
       start: () => {
         this.drag = null;
         if (down) down.moved = true;
       },
-      zoom: (k) => {
-        if (this.mode !== "globe") return;
-        this.view.zoom = clamp(this.view.zoom * k, 1, 8);
+      zoom: (k, x, y) => {
+        const r = cv.getBoundingClientRect();
+        this.zoomBy(k, x - r.left, y - r.top);
         this.redraw?.();
       },
       pan: (dx, dy) => {
-        if (this.mode !== "globe") return;
+        if (this.mode !== "globe") {
+          this.panFlat(dx, dy);
+          this.redraw?.();
+          return;
+        }
         const R = Math.max(40, Math.min(this.stage.clientWidth, this.stage.clientHeight) / 2) * this.view.zoom;
         this.view.follow = false;
         this.view.lon -= dx / R;
@@ -1175,15 +1329,16 @@ export class GroundTrack {
     cv.addEventListener("pointerdown", (e) => {
       if (pinch.active) return;
       down = { x: e.clientX, y: e.clientY, moved: false };
-      if (this.mode !== "globe") return;
       cv.setPointerCapture(e.pointerId);
+      this.spin = null;
       this.drag = { x: e.clientX, y: e.clientY, lat: this.view.lat, lon: this.view.lon };
+      last = { x: e.clientX, y: e.clientY, t: performance.now(), vx: 0, vy: 0 };
       this.animating = true;
     });
     // (a click that did not drag: the place under it, for the picker)
     cv.addEventListener("click", (e) => {
       if (!this.onPick || !down || down.moved) return;
-      const q = this.placeAt(e);
+      const q = this.placeAt(e.clientX, e.clientY);
       if (!q) return;
       this.pick = q;
       this.onPick(q);
@@ -1195,41 +1350,80 @@ export class GroundTrack {
       const R = Math.max(40, Math.min(this.stage.clientWidth, this.stage.clientHeight) / 2) * this.view.zoom;
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 3) return;
       if (down) down.moved = true;
+      const now = performance.now(),
+        dt = Math.max(1, now - last.t) / 1000,
+        k = Math.min(1, dt / 0.06);
+      const dx = e.clientX - last.x,
+        dy = e.clientY - last.y;
+      last = { x: e.clientX, y: e.clientY, t: now, vx: last.vx + (dx / dt - last.vx) * k, vy: last.vy + (dy / dt - last.vy) * k };
+      if (this.mode !== "globe") {
+        this.panFlat(dx, dy);
+        this.redraw?.();
+        return;
+      }
       this.view.follow = false;
       this.view.lon = d.lon - (e.clientX - d.x) / R;
       this.view.lat = clamp(d.lat + (e.clientY - d.y) / R, -Math.PI / 2, Math.PI / 2);
       if (this.onPick) this.redraw?.();
     });
     const end = () => {
+      const R = Math.max(40, Math.min(this.stage.clientWidth, this.stage.clientHeight) / 2) * this.view.zoom;
+      // (let go moving: the globe turns on a little)
+      const thrown = !!this.drag && down?.moved && this.mode === "globe" && performance.now() - last.t < 60;
+      if (thrown && Math.hypot(last.vx, last.vy) > 80) {
+        this.spin = { lat: last.vy / R, lon: -last.vx / R, at: performance.now() };
+        this.drag = null;
+        return;
+      }
       this.drag = null;
       this.animating = false;
     };
     cv.addEventListener("pointerup", end);
     cv.addEventListener("pointercancel", end);
     cv.addEventListener("dblclick", () => {
-      this.view.follow = true;
-      this.view.zoom = 1;
+      this.home();
+      this.redraw?.();
     });
     cv.addEventListener(
       "wheel",
       (e) => {
-        if (this.mode !== "globe") return;
         e.preventDefault();
-        this.view.zoom = clamp(this.view.zoom * Math.exp(-e.deltaY * 0.0015), 1, 8);
+        const r = cv.getBoundingClientRect();
+        this.zoomBy(Math.exp(clamp(-e.deltaY * 0.0022, -0.6, 0.6)), e.clientX - r.left, e.clientY - r.top);
         this.redraw?.();
       },
       { passive: false },
     );
   }
 
+  /** Moved by a pad's stick [CSS px]: the globe turned, the planisphere slid. */
+  padMove(dx: number, dy: number) {
+    if (this.mode === "globe") {
+      const R = Math.max(40, Math.min(this.stage.clientWidth, this.stage.clientHeight) / 2) * this.view.zoom;
+      this.view.follow = false;
+      this.view.lon -= dx / R;
+      this.view.lat = clamp(this.view.lat + dy / R, -Math.PI / 2, Math.PI / 2);
+    } else this.panFlat(dx, dy);
+    this.redraw?.();
+  }
+
+  /** The planisphere moved by the hand [CSS px]. */
+  private panFlat(dx: number, dy: number) {
+    const H = this.hit;
+    if (!H || H.globe) return;
+    const k = this.canvas.width / Math.max(this.canvas.clientWidth, 1);
+    this.flat.x -= (dx * k) / H.mw;
+    this.flat.y -= (dy * k) / H.mh;
+  }
+
   /** The place under a pointer event (a unit direction on the world's axes), or null (off the world). */
-  private placeAt(e: MouseEvent): V3 | null {
+  private placeAt(clientX: number, clientY: number): V3 | null {
     const H = this.hit;
     if (!H) return null;
     const r = this.canvas.getBoundingClientRect();
     const k = this.canvas.width / Math.max(r.width, 1);
-    const x = (e.clientX - r.left) * k,
-      y = (e.clientY - r.top) * k;
+    const x = (clientX - r.left) * k,
+      y = (clientY - r.top) * k;
     if (H.globe) {
       const px = (x - H.cx) / H.R,
         py = -(y - H.cy) / H.R;

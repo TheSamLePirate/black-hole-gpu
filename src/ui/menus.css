@@ -478,8 +478,16 @@ body.hide-ui .kh, body.title-open .kh, body.paused .kh, body.mobile .kh, body.ma
 .rw-center .rw-hint { font: 500 calc(var(--rw-font) * 0.72) / 1.25 var(--hud-font); color: #a9b8c9; }
 
 /* ---------------------------------------------------------------- the tablet (ui/tablet.ts): the map's left panel */
-.tb-tabs { display: flex; gap: 3px; margin: -2px 0 10px; padding: 0 20px 8px 0; border-bottom: 1px solid var(--k-line); }
-.tb-tabs .k-btn { flex: 1; padding: 6px 2px; font-size: 10.5px; letter-spacing: 0.1em; }
+/* (a rail down its left edge — sign and name —, held as the page scrolls) */
+.tb-tabs { position: sticky; top: -14px; float: left; width: 62px; margin: -14px 0 0 -76px; padding: 8px 0; display: flex; flex-direction: column; gap: 2px; }
+.tb-tabs .k-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 58px; height: 47px; margin: 0 auto; padding: 0; border: 0; border-radius: 6px;
+  font: 600 10px/1 var(--hud-font); letter-spacing: 0; text-transform: none; color: var(--k-dim); background: none; box-shadow: none;
+}
+.tb-tabs .k-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tb-tabs .k-btn:hover { color: #fff; background: rgba(140, 200, 240, 0.12); }
+.tb-tabs .k-btn.on { color: var(--k-amber); background: rgba(255, 179, 92, 0.12); box-shadow: none; }
+.tb-page::before { content: attr(data-title); font: 700 17px/1.1 var(--hud-font); color: #fff; margin: 1px 0 6px; }
 .fc-ops.tb-away > :is(.fc-head, .fc-tabs, .fc-body, .fc-result) { display: none !important; }
 .tb-page[hidden] { display: none; }
 .tb-page { display: flex; flex-direction: column; gap: 8px; min-height: 0; }

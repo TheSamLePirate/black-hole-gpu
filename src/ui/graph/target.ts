@@ -378,9 +378,8 @@ export const TARGET_UI_GRAPH: UiGraph = {
     }),
     wmWin("gametools", "Dev Game Tools (F10)", "src/ui/gametools.ts", "gt-root", NO_STUDIO, { screenZone: "top-left" }),
     wmWin("flight-hub", "Prepare a Flight (F-35 / A320)", "src/ui/flighthub.ts", "flight-hub", ["plane", "free"]),
-    wmWin("route-panel", "Flight Plan / Route", "src/ui/routepanel.ts", "route-panel", ["plane"], { mapEngine: "mapview" }),
+    wmWin("route-panel", "Flight Plan / Route", "src/ui/chart/plan.ts", "route-panel", ["plane"], { mapEngine: "jetmap" }),
     wmWin("fleet-panel", "Fleet Manager", "src/ui/fleetpanel.ts", "fleet-panel", FLIGHT_MODES, { mapEngine: "mapview" }),
-    wmWin("mission-map", "Mission Tactical Map", "src/ui/missionmap.ts", "mission-map", ["plane"], { mapEngine: "mapview" }),
     wmWin("mission-plan", "Spacecraft Mission Plan (Δv)", "src/ui/missionplan.ts", "mission-plan", ["space"]),
     wmWin("flight-computer", "Flight Computer & Tablet (M)", "src/ui/fc/computer.ts", "fc-root", FLIGHT_MODES, { mapEngine: "map3d" }),
     wmWin("challenge-panel", "Aviation Challenges, Combat & Missions", "src/ui/challengepanel.ts", "challenge-panel", ["plane", "free"]),
@@ -704,7 +703,6 @@ export const TARGET_UI_GRAPH: UiGraph = {
       "flight-hub",
       "route-panel",
       "fleet-panel",
-      "mission-map",
       "mission-plan",
       "flight-computer",
       "challenge-panel",
@@ -787,7 +785,7 @@ export const TARGET_UI_GRAPH: UiGraph = {
     {
       id: "mapview",
       file: "src/ui/mapview.ts",
-      hosts: ["atlas", "mission-map", "mission-editor", "route-panel", "fleet-panel", "place-panel"],
+      hosts: ["atlas", "mission-editor", "fleet-panel", "place-panel"],
       exclusiveFeatures: ["2D Tiles", "GIS", "Weather", "Tactical", "Offline"],
     },
     {
