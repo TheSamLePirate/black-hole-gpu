@@ -626,6 +626,7 @@ function fail(msg: string) {
     diagnostic: downloadGpuDiagnostic,
     webgpu: !!navigator.gpu,
     lost: document.body.classList.contains("gpu-lost"),
+    adapter: Renderer.drawsWith,
   });
 }
 

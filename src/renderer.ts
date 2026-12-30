@@ -211,7 +211,7 @@ import {
   type ProfileValues,
   skyBlockFloor,
 } from "./quality-policy";
-import { adapterId, guessTier, rememberedLevel, tierAt, type Tier } from "./tier";
+import { adapterId, drawsOnProcessor, guessTier, rememberedLevel, tierAt, type Tier } from "./tier";
 import { gpuChoice } from "./gpu-choice";
 import { GOPRO, GOPRO_F, GOPRO_SRC_TAN } from "./lens";
 import displayWGSL from "./shaders/display.wgsl" with { type: "text" };
@@ -2827,6 +2827,10 @@ export class Renderer {
     return this.skyReady;
   }
 
+  /** what the browser gave to draw with at the last asking: a card, the processor in its place, nothing (undefined: not asked yet) —
+   *  the start's failure page says it (ui/startfail.ts) */
+  static drawsWith: "card" | "processor" | "none" | undefined;
+
   static async create(canvas: HTMLCanvasElement): Promise<Renderer> {
     let device: GPUDevice | null = null;
     let abandoned = false;
@@ -2877,6 +2881,7 @@ export class Renderer {
       undefined,
       (k, ms) => gpuDiagnostics.record("adapter-retry", `no adapter at try ${k + 1}: again in ${ms} ms`),
     );
+    Renderer.drawsWith = !adapter ? "none" : drawsOnProcessor(adapter.info) ? "processor" : "card";
     if (!adapter) throw new Error(t("No WebGPU adapter found."));
     // (which GPU, said at once — a Windows laptop on its integrated GPU is told how to move to the dedicated one before
     // the shaders' long compile there, not after it: gpu-choice.ts)

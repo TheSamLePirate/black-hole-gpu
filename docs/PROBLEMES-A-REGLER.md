@@ -3,6 +3,24 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Carte graphique perdue sous Linux (30 décembre 2026, `kerr-cloud`)
+
+### La scène « Orbite basse, l'Himalaya » du Kerr Bench bloque la carte NVIDIA
+
+- **Vu** par la session des serveurs, pas revérifié ici : NVIDIA L4, pilote 580.196.11, Chrome 159, Vulkan, 1920×1080, jeu `68f6507`. Carte perdue deux fois dans le banc de Sam, puis à chaque essai de la scène seule (un essai) :
+  `Xid 109, CTX SWITCH TIMEOUT`. Images par seconde juste avant : 56, 39, 27, 19 en 4 s. Les neuf autres scènes passent. Sur la RTX 4060 de Louis, cette scène se mesurait le 22 décembre (8 ms par image).
+- **Ce que la scène a de particulier** (lu) : c'est la seule du banc où le noyau tracé `main` dessine toute la Terre — le raster s'arrête à 100 km ([ANALYSE-ORBITE-TRACEE](ANALYSE-ORBITE-TRACEE-2026-12-15.md)). Clé 33555168 : la Terre proche,
+  le trou de ver et la métrique du trou. Le banc y tourne la vue de 0,25° par image : la cadence qui baisse peut venir de ce que la vue découvre, pas du temps qui passe.
+- **Hypothèse affaiblie** : « des images qui s'empilent ». Le jeu n'en garde que deux en vol (`renderer.ts`, `busy`). Reste un calcul trop long dans une seule image ; aucune boucle sans borne n'a été trouvée dans les fonctions de cette clé
+  (trois boucles sans compteur dans `trace.wgsl`, celles du décor, absent en orbite).
+- **À regarder d'abord**, entre le 22 et le 30 décembre : le Soleil des orbites (4d422b4a3), le Soleil rond (ffeb9c756), les anneaux de l'air vus d'altitude (4bbbc2540), la marche des nuages (02a7eb7ce).
+- **Piste** : sur nos Macs, le temps d'image selon l'angle de la vue, tournée puis arrêtée. Un angle bien plus cher que les autres désignerait le calcul ; une montée vue arrêtée accuserait le temps. Rien sur `kerr-cloud` sans l'accord de Sam.
+
+### ~~Quand le navigateur a perdu la carte, le jeu conseille de recharger~~ réglé sur `fix/carte-perdue` (30 déc.)
+
+- **Vu** : après trois pertes, Chrome dessine avec le processeur (`google / swiftshader`) ; le jeu disait « Le jeu n'a pas pu démarrer » et « Recharger » n'y changeait rien.
+- **Réglé** : la page le reconnaît et dit de quitter complètement le navigateur, en français et en anglais (`ui/startfail.ts`, `tests/startfail.test.ts`). **Pas vérifié** sous Linux.
+
 ## Relevés en faisant la mer d'Edmunds (30 décembre 2026, branche `feat/mer-edmunds`, M1 Max)
 
 ### ~~Au couchant, le sol d'Edmunds est noir sous un ciel orange~~ réglé sur `feat/mer-edmunds` (30 déc.)
