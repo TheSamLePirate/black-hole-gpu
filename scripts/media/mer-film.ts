@@ -60,6 +60,7 @@ export interface Take {
   shot: (s: Shore) => Shot;
 }
 
+// (no third layer: high and thin, it is drawn as white hollow specks against the light — docs/PROBLEMES-A-REGLER.md, 30 Dec 2026)
 const sky = (o: Record<string, number>) => ({
   ...{ wxFogTop: 0, wxVisibility: 45000, wxSpeed: 4, wxGust: 0, wxTurbulence: 0, wxShear: 0, wxRain: 0, wxLightning: 0 },
   ...{ wx1Cover: 0, wx2Cover: 0, wx3Cover: 0 },
@@ -67,13 +68,13 @@ const sky = (o: Record<string, number>) => ({
 });
 export const SKIES = {
   /** fair-weather cumulus, small and white */
-  beau: sky({ wx1Base: 1100, wx1Depth: 500, wx1Cover: 18, wx3Base: 9000, wx3Cover: 15 }),
+  beau: sky({ wx1Base: 1100, wx1Depth: 500, wx1Cover: 18 }),
   /** a broken deck the low Sun shines through */
-  rayons: sky({ wxVisibility: 24000, wx1Base: 1300, wx1Depth: 1500, wx1Cover: 52, wx3Base: 9000, wx3Cover: 10 }),
+  rayons: sky({ wxVisibility: 24000, wx1Base: 1300, wx1Depth: 1500, wx1Cover: 52 }),
   /** a dawn's or an evening's high veil, a few clouds at the horizon */
-  aube: sky({ wxVisibility: 30000, wx1Base: 1500, wx1Depth: 800, wx1Cover: 26, wx3Base: 9500, wx3Cover: 30 }),
+  aube: sky({ wxVisibility: 30000, wx1Base: 1500, wx1Depth: 800, wx1Cover: 26 }),
   /** cumulus to fly among */
-  cumulus: sky({ wx1Base: 700, wx1Depth: 1300, wx1Cover: 45, wx3Base: 9500, wx3Cover: 12 }),
+  cumulus: sky({ wx1Base: 700, wx1Depth: 1300, wx1Cover: 45 }),
   /** the ocean's sky after the rain: torn, the light coming in shafts */
   ocean: sky({ wxVisibility: 28000, wxSpeed: 9, wx1Base: 1000, wx1Depth: 1700, wx1Cover: 44 }),
 } as const;
@@ -278,12 +279,12 @@ export const TAKES: Take[] = [
   {
     name: "nuit",
     label: "the blue hour, Nice and its lights in the water",
-    ...{ hold: 9, place: NICE, day: JUILLET, sun: -6.8, sky: "aube", swell: [0.35, 6], before: 4 },
+    ...{ hold: 9, place: NICE, day: JUILLET, ev: 0.6, sun: -8, sky: "aube", swell: [0.35, 6], before: 4 },
     heli: { kind: "h145", at: [150, 110, 34], turn: 92, speed: 20 },
     shot: (s) =>
       path(s, 9, "nuit", [
-        { u: 0, at: [340, 190, 3], look: [0, 230, 26], fov: 50 },
-        { u: 1, at: [310, 260, 12], look: [0, 310, 24], fov: 44 },
+        { u: 0, at: [255, 190, 4.5], look: [0, 225, 20], fov: 50 },
+        { u: 1, at: [225, 255, 13], look: [0, 310, 18], fov: 44 },
       ]),
   },
 ];

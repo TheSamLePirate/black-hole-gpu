@@ -235,7 +235,8 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
         }
         const { shore, edge, ms } = set;
         if (!begun) {
-          await D.recordPromo({ ...R, audio: true, fastPng: true, shotDataS: 15, gaveUpS: 0 });
+          // (the real one, HDR10: each frame waits for what its way uncovers; a scouting waits for a shot's opening only)
+          await D.recordPromo({ ...R, audio: true, fastPng: true, shutter: 0.35, shotDataS: 15, dataS: R.hdr ? 8 : 0, gaveUpS: 0 });
           // (the film's own clock moves with each of its steps, seen or not: the ships sail on it)
           await app.js(
             `(() => { const f = __bh.film.frame; __bh.film.frame = (o) => { window.__T += o?.dt ?? 0; return f(o); }; __bh.camera.trafficClock = () => window.__T; return 1; })()`,

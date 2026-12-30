@@ -19,6 +19,16 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** : Bora Bora (sable et lagon du jeu en travers de l'eau), Nazaré (liserés clairs au pied des rochers). **Piste** : le trait de côte d'OpenStreetMap ou de
   WorldCover comme vérité terre / mer, au lieu de « plus haut que 0,6 m ».
 
+### La couche haute de la météo dessine de petits éclats blancs creux, à contre-jour (relevé le 30 décembre 2026, film du bord de mer, kerr-mini, raster)
+
+Pampelonne à l'aube (Soleil à 4°), temps « personnalisé », couche 3 à 9 500 m, 700 m d'épaisseur, 30 % : le ciel se couvre de contours blancs de quelques pixels, creux, serrés vers l'horizon
+([planche](progress/mer-proche/defaut-couche-haute-2026-12-30.jpg)). Couverture de la couche 3 à zéro : ils disparaissent. Ni la qualité des nuages, ni les rayons, ni le mélange temporel, ni les
+nuages du globe n'y changent rien. Cause dans le shader non cherchée. Contourné dans le film : pas de couche 3.
+
+### Vus de près, le ferry et le voilier du trafic sont des boîtes (relevé le 30 décembre 2026, film du bord de mer)
+
+À moins de 60 m, l'étrave du ferry est un prisme et la coque du voilier une boîte blanche ; le sillage du voilier peut poser une nappe d'écume carrée sous lui. Les porte-avions, eux, tiennent de près.
+
 ### ~~Porquerolles, En-Vau : des îles et des plaques sombres posées sur la mer~~ réglé sur `film/mer` (`shore-relief.ts falseGround`, 30 déc.)
 
 Relevé le 30 décembre 2026 en tournant le film du bord de mer (kerr-mini). Le relevé de l'IGN relie ses derniers points au-dessus des herbiers par de grandes nappes de 1 à 4 m de haut,
