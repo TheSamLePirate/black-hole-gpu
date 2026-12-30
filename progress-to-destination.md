@@ -419,7 +419,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Aussi** : après une vraie perte de la carte graphique, quand le navigateur dessine avec le processeur, la page d'échec dit de quitter complètement le navigateur au lieu de recharger ([gpu-loss.ts](src/gpu-loss.ts) `lostLately`). Une
   machine sans WebGPU ou sans carte garde ses messages.
 - **Preuves** : [scene-look](tests/scene-look.test.ts) (la vraie caméra ; l'ancien retour remis regarde le sol), [wait-view](tests/wait-view.test.ts), [startfail](tests/startfail.test.ts) ; sonde `probes/scene-look` sur kerr-mini, les 35 scènes à vue
-  réglée depuis un vaisseau, au centième de degré ([Himalaya](docs/progress/vue-scenes/himalaya.jpg), [toutes](docs/progress/vue-scenes/planche.jpg)). Dix astres s'ouvraient sur du noir. L'ancien code, même sonde : réglée à 9,2° / 41,5°, rendue à 0° / 0°.
+  réglée depuis un vaisseau, au centième de degré ([Himalaya](docs/progress/vue-scenes/himalaya.jpg), [toutes](docs/progress/vue-scenes/planche.jpg)). Dix astres s'ouvraient sur du noir.
+- **Ensuite** (`fix/scene-europe`) : « Europe : Jupiter au-dessus de la glace » était posée sur la face qui ne voit jamais Jupiter ; à 70° O, il se lève à moitié éclairé sur la glace ([image](docs/progress/vue-scenes/europe.jpg)). Un test garde toutes les scènes posées. L'ancien code, même sonde : réglée à 9,2° / 41,5°, rendue à 0° / 0°.
 - **Limites** : les mesures de l'orbite (E-ORB) d'avant ce jour regardaient droit vers le bas, elles ne se comparent plus aux suivantes ; la nouvelle vue n'a pas encore de fiche de coût. Le message de carte perdue n'est pas essayé sous Linux.
 
 ### 2026-12-30 18:35 UTC — Le serveur injoignable un moment : la salle est reprise une seule fois, jamais malgré soi

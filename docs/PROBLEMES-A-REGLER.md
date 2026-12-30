@@ -33,10 +33,12 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   s'ouvraient sur du noir, l'astre hors de l'image.
 - **L'image reste sombre, et c'est juste** : le Soleil n'est qu'à 13,9° au-dessus du point survolé et l'orbite va vers la nuit (calculé). L'exposition n'a pas été touchée.
 
-### « Europe : Jupiter au-dessus de la glace » vise sous l'horizon, dans la coque du Ranger (relevé le 30 décembre 2026)
+### ~~« Europe : Jupiter au-dessus de la glace » vise sous l'horizon, dans la coque du Ranger~~ réglé (30 déc. 2026)
 
 - **Vu** sur kerr-mini (sonde `probes/scene-look`) : la scène règle le regard 54° vers le bas ; on voit le dessus du vaisseau, ni glace ni Jupiter. Même vue sans aucune attente de shaders : ce n'est pas le défaut ci-dessus, qui la cachait.
-- **Cause non cherchée.** Piste : la place de Jupiter dans le ciel d'Europe à la date de la scène (`settings.ts`, `T0 + 0.54 jour`, posé à 10° N 136° O). « Io : Jupiter dans le ciel » vise bien, mais son disque est noir sur l'image : à regarder aussi.
+- **Cause** : Europe montre toujours la même face à Jupiter. La scène était posée à 136° O, du côté qui ne le voit jamais : 45° sous l'horizon (calculé).
+- **Réglé** : posée à 70° O, Jupiter y est à une vingtaine de degrés, à moitié éclairé, le Soleil haut ([image](progress/vue-scenes/europe.jpg), kerr-mini). Garde : `tests/scene-look.test.ts` vérifie que chaque scène posée regarde un astre au-dessus de
+  son horizon ; l'ancienne place d'Europe y échoue. « Io : Jupiter dans le ciel » est juste : son disque chargeait encore sur la planche.
 
 ### ~~Quand le navigateur a perdu la carte, le jeu conseille de recharger~~ réglé (30 déc.)
 
