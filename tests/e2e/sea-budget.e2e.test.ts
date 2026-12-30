@@ -1,0 +1,179 @@
+// probe-perf — where an image's time goes at the sea's edge, on Edmunds and on the Earth (docs/PLAN-MER-OPTIM.md): at each view, the whole image with one
+// of its parts cut, against the whole image just before and after it. A cut's saving is the most any work on that part can give back.
+// The time: first to last image finished by the GPU over their number, the cadence free; two rounds; « aa » is the witness (nothing cut, near 0) and « all »
+// the positive one (the ground's whole pass gone, the largest). The image is wrong while a part is cut: nothing here is a proposal.
+// What a pass teaches: the views are drawn whole, no GPU error, the witnesses hold. Duration: ~1 min a view. BUDGET=ea,eu,ed,al,ah,po,ap: the views;
+// BUDGET_CUTS=normal,macro: these cuts alone; BUDGET_OUT: the images.
+import { afterAll, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { App, E2E, stopServer } from "./lib/app";
+
+afterAll(stopServer);
+const OUT = process.env.BUDGET_OUT ?? "remote-results/sea-budget";
+const R = 6371e3,
+  D = Math.PI / 180;
+/** Edmunds: a shore's edge (near-edmunds SHORES), the way to its water; metres out, up, turned, pitch */
+const EDMUNDS: Record<string, readonly [number, number, number, number, number, number, number]> = {
+  ea: [2.5, 136.98103, 225, -3, 2.8, 22, -9],
+  eu: [2.5, 136.98103, 225, -25, 40, 15, -26],
+  ed: [10, 210.27922, 225, -3, 2.8, 22, -9],
+};
+/** the Earth: lat, lon, metres over the sea, heading, pitch */
+const EARTH: Record<string, readonly [number, number, number, number, number]> = {
+  al: [43.0669, 6.1291, 3.2, 292, -9],
+  ah: [43.0667, 6.1294, 41, 285, -26],
+  po: [43.0135, 6.2235, 110, 160, -14],
+};
+/** the approach low over the sea, held still: the player's own view */
+const APPROACH = "ap";
+const wanted = (process.env.BUDGET ?? [...Object.keys(EDMUNDS), ...Object.keys(EARTH), APPROACH].join(",")).split(",");
+/** page code: a part cut; put back by BACK */
+const SHARED: Record<string, string> = {
+  aa: "0",
+  sea: "r.nearSea.on = false",
+  sea60: "r.nearSea.scale = 0.6",
+};
+const CUTS: Record<"edmunds" | "earth", Record<string, string>> = {
+  edmunds: {
+    ...SHARED,
+    all: "r.liteSkip = 131072",
+    macro: "r.liteSkip = 128",
+    normal: "r.liteSkip = 64",
+    shadow: "r.liteSkip = 4",
+    rocks: "r.liteSkip = 512",
+    fine: "r.liteSkip = 262144",
+    clouds: "r.liteSkip = 32",
+    trees: "r.edmundsSkip = 2 | 8 | 16",
+    props: "r.edmundsSkip = 4",
+  },
+  earth: {
+    ...SHARED,
+    all: "r.liteSkip = 1024",
+    contact: "r.liteSkip = 16384",
+    shadow: "r.liteSkip = 4 | 2",
+    surfaces: "r.liteSkip = 8",
+    imagery: "r.liteSkip = 128",
+    craft: "r.debugSkipShip = true",
+  },
+};
+const BACK = "(r.liteSkip = 0, r.edmundsSkip = 0, r.nearSea.on = true, r.nearSea.scale = null, r.debugSkipShip = SHIP)";
+const only = process.env.BUDGET_CUTS?.split(",");
+
+interface Took {
+  ms: number;
+  n: number;
+}
+/** page code: the whole image's time over a second and a half, the cut let settle first */
+const TIME = `(async () => { const r = __bh.renderer, f = () => new Promise((q) => requestAnimationFrame(q));
+  for (const t = performance.now(); performance.now() - t < 400; ) { __bh.touch(); await f(); }
+  const n0 = r.completedFrames, t0 = r.lastDoneAt; let n = n0, t1 = t0;
+  for (const t = performance.now(); performance.now() - t < 1500; ) { __bh.touch(); await f(); if (r.completedFrames !== n) { n = r.completedFrames; t1 = r.lastDoneAt; } }
+  return { ms: +((t1 - t0) / Math.max(n - n0, 1)).toFixed(2), n: n - n0 }; })()`;
+
+test.skipIf(!E2E)(
+  "where the image's time goes at the sea's edge",
+  async () => {
+    mkdirSync(OUT, { recursive: true });
+    const all: Record<string, { whole: number; saves: Record<string, [number, number]> }> = {};
+    const measure = async (app: App, name: string, world: "edmunds" | "earth", ship = false) => {
+      const back = BACK.replace("SHIP", String(!ship)),
+        cuts = Object.entries(CUTS[world]).filter(([k]) => (!only || only.includes(k) || k === "aa") && (ship || k !== "craft"));
+      await app.js(`(() => { const r = __bh.renderer; ${back}; return 1; })()`);
+      await app.shot(`${OUT}/${name}.png`);
+      const wholes: number[] = [],
+        got: Record<string, number[]> = {};
+      const whole = async () => {
+        await app.js(`(() => { const r = __bh.renderer; ${back}; return 1; })()`);
+        const t = await app.js<Took>(TIME);
+        wholes.push(t.ms);
+        return t.ms;
+      };
+      for (let round = 0; round < 2; round++) {
+        let before = await whole();
+        // (two cuts between two whole images)
+        for (let i = 0; i < cuts.length; i += 2) {
+          const pair: [string, number][] = [];
+          for (const [key, code] of cuts.slice(i, i + 2)) {
+            await app.js(`(() => { const r = __bh.renderer; ${back}; ${code}; return 1; })()`);
+            pair.push([key, (await app.js<Took>(TIME)).ms]);
+          }
+          const after = await whole();
+          for (const [key, ms] of pair) (got[key] ??= []).push((before + after) / 2 - ms);
+          before = after;
+        }
+      }
+      wholes.sort((a, b) => a - b);
+      const saves = Object.fromEntries(Object.entries(got).map(([k, v]) => [k, v.map((x) => +x.toFixed(1)) as [number, number]]));
+      all[name] = { whole: wholes[wholes.length >> 1]!, saves };
+      console.log(`${name}: ${all[name]!.whole} ms (${wholes[0]}–${wholes.at(-1)}) ${JSON.stringify(saves)}`);
+      writeFileSync(`${OUT}/budget.json`, JSON.stringify(all, null, 1));
+    };
+    const ready = `(__bh.touch(), __bh.renderer.kernelsSettled && !__bh.renderer.compilesPending && __bh.renderer.nearSea?.state === "drawn" && __bh.renderer.nearSea.settled)`;
+
+    const theirs = wanted.filter((k) => EDMUNDS[k]);
+    if (theirs.length) {
+      const app = await App.boot({ width: 1440, height: 810, hash: `scene=${encodeURIComponent("Edmunds: the turquoise coast")}` });
+      try {
+        await app.js(
+          `(Object.assign(__bh.settings, { ship: false, traffic: false, autosave: false, sound: false, animate: true, dynamicResolution: false }), __bh.renderer.debugSkipShip = true, document.body.classList.add("hide-ui"), __bh.refresh(), 1)`,
+        );
+        for (const name of theirs) {
+          const [lat, lon, to, out, up, turn, pitch] = EDMUNDS[name]!;
+          const la = lat + (out * Math.cos(to * D)) / R / D,
+            lo = lon + (out * Math.sin(to * D)) / (R * Math.cos(lat * D)) / D;
+          const ground = Math.max(0, await app.js<number>(`__bh.relief("edmunds", ${la}, ${lo})`));
+          await app.js(`(__bh.film.eye(${la}, ${lo}, ${ground + up}, ${(to + turn) % 360}, ${pitch}, 55, 0, "edmunds"), __bh.touch(), 1)`);
+          await app.waitFor(`(__bh.touch(), !__bh.renderer.edmundsForest?.preparing && !__bh.renderer.edmundsClouds?.preparing)`, 60_000);
+          await Bun.sleep(1500);
+          await app.waitFor(ready, 90_000);
+          await Bun.sleep(3000);
+          await measure(app, name, "edmunds");
+        }
+        expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
+      } finally {
+        app.close();
+      }
+    }
+    const ours = wanted.filter((k) => EARTH[k] || k === APPROACH);
+    if (ours.length) {
+      const app = await App.boot({ width: 1440, height: 810, hash: "scene=game:artemis", tiles: true });
+      try {
+        await app.js(`(() => { Object.assign(__bh.settings, { traffic: false, autosave: false, sound: false, weather: "fair", wind: 0, tide: "mean", dynamicResolution: false, animate: true });
+          __bh.game.setDate("2026-07-10T15:30:00Z"); document.body.classList.add("hide-ui"); __bh.renderer.debugSkipShip = true;
+          __bh.renderer.seaOverride = { wind: { hs: 0.3, tp: 3, to: 1.2 }, swell: { hs: 0.7, tp: 8, to: 1.2 }, source: "marine" }; return 1; })()`);
+        for (const name of ours) {
+          const V = EARTH[name];
+          if (V) {
+            const [lat, lon, up, heading, pitch] = V;
+            const N = await app.js<number>(`__bh.sys.geoid(${lat}, ${lon})`);
+            const why = await app.js(
+              `__bh.viewAt(${lat}, ${lon}, { altM: ${up + N}, heading: ${heading}, pitch: ${pitch}, fov: 55 }) ?? null`,
+            );
+            if (why) throw new Error(`viewAt: ${why}`);
+          } else {
+            // (the F-35 held 12 m over the sea, its nose up, as it comes down to it: the clock stands, the images go on)
+            await app.js(`(__bh.settings.vessel = "f35", 1)`);
+            await app.waitFor(`__bh.fleet.active === "f35"`, 60_000);
+            await app.js(
+              `(__bh.game.flyAt(43.0669, 6.1012, 12, 20, 70), __bh.camera.pilot.throttle = 0.5, __bh.settings.animate = false, __bh.settings.shipMount = "chase", __bh.renderer.debugSkipShip = false, __bh.refresh(), __bh.camera.viewReset?.(), 1)`,
+            );
+          }
+          await app.dataSettled(`sea-budget ${name}`, { maxMs: 45_000 }).catch((e) => console.log(String(e).slice(0, 120)));
+          await app.waitFor(ready, 90_000).catch((e) => console.log(name, String(e).slice(0, 160)));
+          await Bun.sleep(3000);
+          await measure(app, name, "earth", name === APPROACH);
+        }
+        expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
+      } finally {
+        app.close();
+      }
+    }
+    for (const [name, { whole, saves }] of Object.entries(all)) {
+      // (the witnesses: nothing cut, nothing saved; the ground's pass gone, something is)
+      const none = (saves.aa![0] + saves.aa![1]) / 2;
+      expect(Math.abs(none), `${name}: the witness`).toBeLessThan(0.08 * whole);
+      if (saves.all) expect((saves.all[0] + saves.all[1]) / 2, `${name}: the ground cut`).toBeGreaterThan(Math.abs(none));
+    }
+  },
+  1_200_000,
+);

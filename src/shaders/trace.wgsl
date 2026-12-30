@@ -4990,10 +4990,16 @@ fn reliefStep(surf: u32, q: vec3f, foot: f32, mR: f32, tSec: f32) -> f32 {
   if (!hasDem(surf)) { return base; }
   return base + demFine(q, foot, true);
 }
+// Edmunds's ground cut in parts, a measure (PLAN-MER-OPTIM): liteSkip's bits that only the Earth's ground reads, theirs on this world — 128 the climate's
+// fields, 64 the relief's normal, 32 the clouds' shadow, 262144 the fine ground and its ripples, 131072 the whole of it (a flat colour); its rocks are 512, its
+// shadows 4, as everywhere
+fn edmCut(bit: u32) -> bool { return gargantuaNear() && (liteSkip() & bit) != 0u; }
 // Edmunds' planet-scale climate & tectonic fields (terrain.ts edmundsMacro, identical — cached over ~25 km so nearShadow & reliefNormal evaluate it ONCE):
 // col[0] = (landRaw, humid, tect, volc), col[1] = (polar, erg, oasis, mesaZone)
 fn edmundsMacro(q: vec3f) -> mat2x4f {
   if (dot(q, EDM_MACRO_Q) > 0.99999) { return EDM_MACRO_C; }
+  // (a measure's cut — edmCut —: one climate everywhere)
+  if (edmCut(128u)) { return mat2x4f(vec4f(0.1, 0.4, 0.0, 0.0), vec4f(0.0, 0.2, 0.2, 0.3)); }
   var n = array<f32, 6>(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
   let freqs = array<f32, 6>(2.2, 2.2, 2.9, 4.2, 4.4, 6.8);
   let offs = array<f32, 6>(5.7, 19.3, 1.1, 8.1, 5.2, 13.4);
@@ -5842,7 +5848,8 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
   let qb = hit.qb;
   let surf = u32(bodies[BV * k + 2u].z);
   let tSec = P.time.x * P.near5.w;
-  let n0 = select(normalize(fromBody(qb)), reliefNormal(surf, qb, t, tSec, 0.0), reliefMax(surf) > 0.0 && bodyKind(k) != 0u);
+  var n0 = normalize(fromBody(qb));
+  if (reliefMax(surf) > 0.0 && bodyKind(k) != 0u && !(surf == 2u && edmCut(64u))) { n0 = reliefNormal(surf, qb, t, tSec, 0.0); }
   // (a star and Gargantua's worlds — Edmunds, the light probe's below —: in their kernels alone, gargantuaNear)
   if (gargantuaNear() && bodyKind(k) == 0u) {
     // a star: limb darkening in the camera frame, its granulation fixed on it
@@ -5934,6 +5941,7 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
           shEdm *= rl.w;
         }
         // Fine 16 m -> 25 cm rock grain & stones (damped on smooth sand ergs; anti-aliased step avoids on-foot shimmer)
+        if (!edmCut(262144u)) {
         let e = max(foot * 2.0, 0.08);
         let h0 = fineGround(x, foot);
         let g = ((fineGround(x + a1 * e, foot) - h0) * a1 + (fineGround(x + a2 * e, foot) - h0) * a2) / e;
@@ -5946,6 +5954,7 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
           let rp = dot(x, a1 * 0.78 + a2 * 0.62) * 16.0 + 1.8 * gnoiseI(vec3i(P.fine0.xyz) >> vec3u(2u), x * 0.25);
           let rip = cos(rp) * 0.18 * sandW;
           nw = normalize(nw - fromBody((a1 * 0.78 + a2 * 0.62) * rip));
+        }
         }
       }
       EDM_H = hit.h;
@@ -5976,7 +5985,7 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
       var clOrb = 0.0;
       let nCl = select(1u, 2u, orbMix > 0.01);
       for (var ci = 0u; ci < nCl; ci++) {
-        if (ci == 0u && !sunUp) { continue; }
+        if (edmCut(32u) || (ci == 0u && !sunUp)) { continue; }
         let shH = mix(7500.0, 26000.0, orbMix);
         let qCl = select(qb, normalize(qb + Lb * (shH / (P.near4.w * max(dot(qb, Lb), 0.16)))), ci == 0u);
         let cv = edmundsCloud(qCl, tSec, ci == 1u);
@@ -17739,6 +17748,12 @@ fn bodyLite(gid: vec2u, k: u32) {
   var hit: NearHit;
   hit.t = tR;
   hit.qb = normalize(nearCam() + toBody(look) * tR);
+  if (surf == 2u && edmCut(131072u)) {
+    accum[idx] = vec4f(nearLight(k).e * 0.1, 1.0);
+    moments[idx] = vec2f(RASTER_MARK, tR * bodyRadius(k));
+    stamps[idx] = P.frame.x;
+    return;
+  }
   hit.h = relief(surf, hit.qb, reliefFoot(tR), mR, tSec);
   // (Edmunds's water under the near sea's image: not shaded, as the Earth's — shadeWater —, a colour near its own in its place for the pixels
   // rebuilt from it beside the shore; ME6, 30 Dec 2026)
