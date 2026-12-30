@@ -6030,7 +6030,10 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
       let spec = D * F * Gv * nl * mix(select(0.55, 1.0, depth > 0.0), 0.55 * waterSpecW, orbMix);
       // AAA cinematic sun-to-sky contrast (~7:1): vivid golden K2 sunlight vs deep cool Rayleigh-indigo relief shadows!
       let skyVis = (0.42 + 0.58 * dot(nw, up)) * ao;
-      let skyCol = mix(vec3f(0.38, 0.24, 0.16), vec3f(0.18, 0.36, 0.78), smoothstep(0.0, 0.45, muSun)) * (0.085 + 0.125 * muSun) * dayGate;
+      let skyCol = mix(vec3f(0.38, 0.24, 0.16), vec3f(0.18, 0.36, 0.78), smoothstep(0.0, 0.45, muSun)) * (0.085 + 0.125 * muSun) * dayGate
+        // (dusk's own glow: with the star 3° up the sky lights level ground by (0.33, 0.15, 0.07) of it, read from the light probe at 18° N 93° E,
+        // 30 Dec 2026 — a tenth of that was here, a black beach under an orange sky —; at 15°, what is above is right)
+        + vec3f(0.30, 0.13, 0.055) * smoothstep(0.2, 0.05, muSun) * dayGate * (1.0 - orbMix);
       let bounceCol = vec3f(0.56, 0.31, 0.14) * (0.11 * muSun * dayGate * (1.0 - skyVis));
       let nightFill = vec3f(0.0020, 0.0030, 0.0050) * skyVis;
       var col = sunE * ((A * nl * 1.38 * (1.0 - F) + vec3f(spec) * 1.15) * shEdm * rs * dayGate + A * (skyCol * skyVis + bounceCol + nightFill));

@@ -5,6 +5,16 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 ## Relevés en faisant la mer d'Edmunds (30 décembre 2026, branche `feat/mer-edmunds`, M1 Max)
 
+### ~~Au couchant, le sol d'Edmunds est noir sous un ciel orange~~ réglé sur `feat/mer-edmunds` (30 déc.)
+
+- **Mesuré** à 18° N 93° E, l'étoile à 3° : le ciel éclaire le sol d'environ 0,33 / 0,15 / 0,07 de l'étoile (sonde) ; le sol en recevait un dixième. À 15° de hauteur, il était juste, à peu près.
+- **Réglé** : la lueur ajoutée sous une douzaine de degrés, près du sol seulement (`trace.wgsl`, `skyCol`). **Reste** : arbres et rochers gardent leur ancienne lumière ; deux hauteurs d'étoile mesurées, pas plus.
+
+### Mer proche : le chemin de lumière d'un astre bas s'élargit d'un coup vers 450 m
+
+- **Vu** : couchant d'Edmunds, à 40 m de haut ([première image](progress/mer-edmunds/me4-me5.jpg)) : l'éclat, étroit de près, devient une plaque large entre 450 m et 1 300 m environ. Une marque semblable se devine à l'Almanarre.
+- **Cause supposée** : le passage aux vagues lointaines d'Overclock, plus rugueuses ; pas vérifié. **Piste** : comparer la rugosité des deux nappes à leur raccord, dans le cœur commun.
+
 ### ~~La sonde de lumière ignorait l'air de Miller, Mann et Edmunds~~ réglé sur `feat/mer-edmunds` (`246903ee1`)
 
 - **Vu** : l'eau d'Edmunds reflétait un ciel presque noir. Aux cinq rivages, le ciel de la sonde était 6 à 136 fois plus sombre que le ciel vu. Les appareils en recevaient aussi leur lumière d'ambiance.

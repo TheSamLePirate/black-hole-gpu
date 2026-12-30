@@ -1,6 +1,6 @@
 # Plan : la mer haute qualité sur Edmunds, AAA+ (30 décembre 2026)
 
-**État : ME0 à ME3 faits, ME4 et ME5 en cours (sous l'eau, son, marcheur : faits, pas encore éprouvés), ME6 commencé** (branche `feat/mer-edmunds`, partie de `main` e7b213162 le 30 déc. 2026).
+**État : ME0 à ME5 faits, ME6 (optimisation) commencé** (branche `feat/mer-edmunds`, partie de `main` e7b213162 le 30 déc. 2026).
 Base : l'étude de lecture `ETUDE-MER-EDMUNDS.md` (branche `etude/mer-edmunds`, 2a578e95d), dont **rien n'a été vu à l'image**.
 
 ## 1. Ce que Sam a décidé (30 déc. 2026)
@@ -175,7 +175,21 @@ Treize vues sur quinze dépassent ce plancher sans la mer. Part visée : sol 13 
 et éteinte sur la même vue, pas par le profileur, dont les passes se chevauchent. L'image ne baisse pas pour y arriver.
 
 **ME1 à ME5, l'image** (30 déc. 2026, M1 Max) : [Terre à gauche, Edmunds à droite](progress/mer-edmunds/me3-terre-edmunds.jpg), bord, rouleaux, 40 m, sous l'eau. Raccord au large, bord du sable, reflet du ciel,
-eau des canyons : réglés. Restent : couchant, nuit, météo et Gargantua à regarder ; le marcheur et les appareils dans l'eau à éprouver ; l'eau du canyon E très claire, comme son ciel.
+eau des canyons : réglés.
+
+**ME4 et ME5** (30 déc. 2026, M1 Max, [planche](progress/mer-edmunds/me4-me5.jpg)) : couchant (18° N, 93° E), nuit, orage, nuages, vus ; les nuages en volume se reflètent. Le souffle des jets creuse et blanchit
+l'eau, l'ombre du vaisseau tombe sur l'eau et sur le fond, le marcheur entre jusqu'à la taille, la mer s'entend : e2e `near-edmunds-craft`. Le souffle est éprouvé avec une poussée imposée, pas en vol piloté.
+Reste à trancher par Sam : la teinte, et l'eau du canyon E, très claire comme son ciel. Pas regardé : Gargantua au ras de l'eau. Le son est émis, pas écouté.
+
+**Pistes pour le sol d'Edmunds** (`body lite`), à dérouler à l'étape d'optimisation. Ce que le poste coûte seul n'est pas connu : 16 à 58 ms au profileur, eau comprise, passes qui se chevauchent, et l'eau
+non ombrée en a déjà rendu 13 à 36. Première tâche : mesurer chaque piste par une coupe allumée et éteinte ; son gain maximal est ce que la coupe rend.
+
+| Piste | Pourquoi | Risque pour l'image |
+|---|---|---|
+| Le relief lu dans les hauteurs déjà calculées par le raster | la formule entière (seize octaves de bruit et plus) tourne quatre fois par pixel : une hauteur, trois pour la normale | la finesse à moins de 2 m, à garder par la formule |
+| Les champs de climat (`edmundsMacro`) dans une texture | treize octaves, recalculées au moins cinq fois par pixel, pour des champs larges de centaines de kilomètres | nul si la texture est assez fine |
+| L'ombre du relief dans une carte, comme sur Terre | une marche par pixel vers l'étoile, qui ne bouge pas | les ombres fines près de l'œil |
+| Un noyau par sorte de sol (sable, roche, canyon) | sur Apple, un gros noyau paie le code qu'il contient | nul |
 
 ## 7. Ce qui peut faire échouer
 

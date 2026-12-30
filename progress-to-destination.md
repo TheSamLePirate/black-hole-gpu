@@ -409,9 +409,10 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   l'eau recouverte n'est plus ombrée. Dans le cœur commun : le sable fondu dans la plage sur les rivages un peu raides, le fond caché par sa pente à la couleur du sable.
 - Preuves : observé sur M1 Max aux cinq rivages (e2e `near-edmunds`, sans erreur GPU), sous l'eau en B, C et E ; e2e `near-sea` de l'Almanarre vert ; tests unitaires, dont la terre et le trait de côte
   qui ne bougent pas ; mesuré sur kerr-mini avant l'optimisation : +21 à +43 ms (tableau dans [PLAN-MER-EDMUNDS-AAA](docs/PLAN-MER-EDMUNDS-AAA.md) §6).
-- Limites / transitions restantes : couchant, nuit, météo et Gargantua non regardés ; le marcheur et le son écrits, pas éprouvés ; la lumière des appareils sur Mann et Miller change avec la sonde, pas regardée ;
-  le gain de l'eau non ombrée non mesuré sur kerr-mini ; aucune cible de cadence atteinte sur Edmunds.
-- Suite : ces vues, puis l'ombrage du sol d'Edmunds, premier poste.
+- Complété le même jour : couchant, nuit, orage et nuages observés ; souffle, ombre, marcheur éprouvés (e2e `near-edmunds-craft`) ; le Ranger regardé sur Edmunds, Mann et Miller avant et après la sonde ;
+  l'eau non ombrée rend 13 à 36 ms sur kerr-mini, mesuré ; le sol d'Edmunds éclairé par la lueur du couchant.
+- Limites / transitions restantes : le son pas écouté ; Gargantua au ras de l'eau pas regardé ; une image prend 47 à 77 ms sur kerr-mini, aucune cible de cadence atteinte sur Edmunds.
+- Suite : ce qui flotte, sur les deux mondes, puis l'optimisation, le sol d'Edmunds d'abord.
 
 ### 2026-12-30 05:35 UTC — La console de l'équipage et le drone sur la carte du jeu (§19, §7)
 
