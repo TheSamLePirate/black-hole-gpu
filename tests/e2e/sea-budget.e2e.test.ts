@@ -33,6 +33,8 @@ const wanted = (process.env.BUDGET ?? [...Object.keys(EDMUNDS), ...Object.keys(E
 /** page code: a part cut; put back by BACK */
 const SHARED: Record<string, string> = {
   aa: "0",
+  // (the reduced images behind the water drawn one by one by three.js, as before 30 Dec 2026)
+  levels: "globalThis.__threeLevels = true",
   sea: "r.nearSea.on = false",
   sea60: "r.nearSea.scale = 0.6",
 };
@@ -96,7 +98,8 @@ const CUTS: Record<"edmunds" | "earth", Record<string, string>> = {
     ...PASSES,
   },
 };
-const BACK = "(r.liteSkip = 0, r.edmundsSkip = 0, r.nearSea.on = true, r.nearSea.scale = null, r.debugSkipShip = SHIP, __cut([]))";
+const BACK =
+  "(r.liteSkip = 0, r.edmundsSkip = 0, r.nearSea.on = true, r.nearSea.scale = null, r.debugSkipShip = SHIP, globalThis.__threeLevels = false, __cut([]))";
 const only = process.env.BUDGET_CUTS?.split(",");
 
 interface Took {
