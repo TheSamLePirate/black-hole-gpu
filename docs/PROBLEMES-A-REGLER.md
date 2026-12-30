@@ -11,6 +11,15 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : l'image d'un appareil dans la mer est dessinée sous le plan de la mer (`ship.wgsl mirrorVs`), sans demander où est l'œil. Elle n'est plus dessinée quand il est sous l'eau.
 - **Preuve** : `tests/sea-image.test.ts` ; dans l'image, la reprise du plan (à relire). **Reste** : les coques du trafic n'ont pas de carène, vue de dessous la coque est une boîte posée sur la surface.
 
+### ~~Une colonne noire sur l'eau, à l'heure bleue devant une ville~~ réglé sur `feat/mer-aaa` (30 déc., trouvé à la relecture du film)
+
+- **Vu** : plan « nuit » du film, Nice, 10 juillet 2026 à 20 h 02 min 56 s UTC, l'œil à 6 m ([avant et après](progress/mer-proche/colonne-noire.jpg)). Ni la sonde du ciel (une valeur
+  non définie écrite dedans : l'eau reste finie), ni l'hélicoptère (la colonne est là sans lui).
+- **Cause** : l'anneau des lumières de la ville (`shore-lights.wgsl put`). Le poids d'un pixel était tronqué à l'entier, sa distance non : une façade à peine éclairée pesait 0 et sa direction
+  tombait 19 fois au-delà de la plus grande distance (lu dans l'anneau, à 359,6°), donc à l'infini ; son reflet, non défini, sortait noir.
+- **Correctif** : le poids est un entier avant d'être multiplié ; les parts relues sont tenues sous 1. **Preuve** : e2e `shore-ring` (quatre minutes : 0,95 fois la plus grande distance au plus,
+  aucun noir ; défaut remis : au-delà), `tests/shore-lights.test.ts`.
+
 ### ~~Le cockpit devient transparent là où est la mer proche~~ réglé sur `feat/mer-aaa` (30 déc., signalé par Sam sur le film)
 
 - **Vu** : plan « cockpit » du film, EC130 au large de l'Estérel, 80 m ([avant et après](progress/mer-proche/cockpit.jpg)). **Quand** : vue de l'intérieur, image rendue sans mise à l'échelle temporelle (TAAU) — un film à

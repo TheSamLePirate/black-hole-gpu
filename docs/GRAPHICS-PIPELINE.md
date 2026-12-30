@@ -543,6 +543,7 @@ les historiques temporels et avant `traffic lamps` : l'image relue ne contient d
 - **Condition** : `renderer.shoreLights` (`controller/lighthouses.ts shoreLightsFrame`) : la nuit (rien au-dessus de −1° de Soleil, entier à −6°), l'œil de 1 à 150 m au-dessus de la mer, éteint à 400 ;
   `renderer.shoreLightsOn`, levier de mesure. Pipelines compilés à la première nuit au bord de l'eau, sans attente.
 - **Limites** : une lumière jamais vue depuis qu'on est là n'est pas sur l'eau ; de haut, la ville n'est plus le long de l'horizon et l'anneau ne convient plus ; les avions n'y sont pas.
+Le poids d'un pixel dans l'anneau est un nombre entier, celui par lequel sa hauteur et sa distance sont multipliées (30 déc.) : sans cela, une façade à peine éclairée tombait à l'infini et noircissait la mer (e2e `shore-ring`).
 
 **Reflets sur la mer (19 déc., demande de Sam)** : la passe **`lighthouse glints`** (`src/world/lighthouses/glint-renderer.ts`,
 `src/shaders/lighthouse-glints.wgsl`) est un triangle plein écran encodé après `lighthouse lamps` et avant `lighthouse beams`.

@@ -73,6 +73,26 @@ describe("the shore's lights on the sea", () => {
     expect(10 * Math.exp(constant("FARTHEST"))).toBeGreaterThan(constant("SKY"));
   });
 
+  // (a wall just lit is worth less than one count: its weight fell to 0 and its distance did not, the bin's mean lay nineteen times past the
+  // farthest, its light undefined — a black column on the sea before Nice, 30 Dec 2026)
+  test("a bin's mean lies among its pixels, however faint they are", () => {
+    const [weight, far] = [constant("WEIGHT"), constant("FARTHEST")];
+    const mean = (w: (lum: number) => number, lum: number, n: number, away: number) => {
+      const t = Math.log(away / 10) / far;
+      const [c3, c5] = [n * Math.floor(w(lum)), n * Math.floor(w(lum) * t * 1023)];
+      return c5 / Math.max(c3, 1) / 1023 / t;
+    };
+    expect(code).toContain("let w = max(ceil(dot(l, vec3f(0.2126, 0.7152, 0.0722)) * WEIGHT), 1.0);");
+    const now = (lum: number) => Math.max(Math.ceil(lum * weight), 1);
+    for (const lum of [0.001, 0.05, 0.12, 0.13, 0.9, 40])
+      for (const n of [1, 30, 400]) {
+        expect(mean(now, lum, n, 800)).toBeLessThanOrEqual(1);
+        expect(mean(now, lum, n, 800)).toBeGreaterThan(0.99);
+      }
+    // (the weight as it was: seen)
+    expect(mean((lum) => lum * weight, 0.12, 400, 800)).toBeGreaterThan(100);
+  });
+
   test("the lamps of what floats, as the overlay names it: a ship's, a carrier's, not a plane's nor an unlit one", () => {
     const lamp = (z: number, size = 2, on = true) => ({ at: [0, 5, z], colour: "rgba(255, 50, 40, 1)", on, size });
     const got = shipLampsOf([

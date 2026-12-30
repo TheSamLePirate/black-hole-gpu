@@ -388,6 +388,13 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 02:50 UTC — Plus de colonne noire sur l'eau devant une ville la nuit (branche `feat/mer-aaa`)
+
+- **Contribution** (§19, la nuit au bord de l'eau) : les reflets des lumières du rivage ne peuvent plus sortir non définis. Le défaut était celui de l'anneau des lumières
+  (`shore-lights.wgsl put`), pas celui de la sonde du ciel, d'abord soupçonnée : un poids tronqué, une distance qui ne l'était pas.
+- **Preuve** : reproduit à Nice à la minute du film, sans hélicoptère ; e2e `shore-ring` et son témoin, `tests/shore-lights.test.ts`, `check-wgsl` 122 sur 122, `tsc`.
+- **Non fait** : le plan du film lui-même n'est pas retourné ici ; coût non mesuré (un arrondi par pixel qui brille).
+
 ### 2026-12-30 02:00 UTC — La mer proche mesurée, puis allégée : premiers lots (branche `feat/mer-aaa`)
 
 - Contribution à la destination : le coût complet mesuré sans dépendre de la chaleur du Mac, puis réduit à image égale (§8).
