@@ -9,6 +9,7 @@ import { createWater } from "../../../vendor/overclock/src/water/water.js";
 import * as TSL from "../../../vendor/overclock/three/build/three.tsl.js";
 import * as T from "../../../vendor/overclock/three/build/three.webgpu.js";
 import { seaBed } from "./bed";
+import { Carried } from "./carried";
 import type { NearCamera, NearFrame, NearSeaOptions } from "./frame";
 
 const { Fn, If, float, vec2, vec3, vec4, uniform, texture, screenUV, screenCoordinate, ivec2, viewZToPerspectiveDepth } = TSL;
@@ -173,6 +174,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     sun,
     quality: options.quality,
     clock: options.clock,
+    ride: new Carried(),
     ground: options.ground,
     bodies: [
       {

@@ -176,6 +176,8 @@ import tankerUrl from "../assets/traffic/tanker.bin";
 import ferryUrl from "../assets/traffic/ferry.bin";
 import trawlerUrl from "../assets/traffic/trawler.bin";
 import sailboatUrl from "../assets/traffic/sailboat.bin";
+import yachtUrl from "../assets/traffic/yacht.bin";
+import motorboatUrl from "../assets/traffic/motorboat.bin";
 import frigateUrl from "../assets/traffic/frigate.bin";
 import mrttUrl from "../assets/traffic/mrtt.bin";
 import drogueUrl from "../assets/traffic/drogue.bin";
@@ -260,7 +262,7 @@ import implacable1Url from "../assets/carriers/implacable-1.jpg";
 /** The real traffic's airliners (scripts/build-airliners.ts, docs/PLAN-AVIATION-AAA.md T2) and ships
  *  (scripts/build-ships.ts, T3): drawn as the craft are. */
 export type AirlinerId = import("./game/airtypes").AirlinerMesh;
-export type ShipTypeId = "cargo" | "tanker" | "ferry" | "trawler" | "sailboat" | "frigate";
+export type ShipTypeId = import("./game/shiptypes").ShipMesh;
 /** The carriers (scripts/build-carriers.ts, docs/PLAN-AVIATION-AAA.md M2). */
 export type CarrierId = "ford" | "kiev" | "implacable" | "cdg";
 /** The air refuelling's (scripts/build-tanker.ts, game/aar.ts): the tanker, its hose and drogue, the F-35's probe, the
@@ -308,6 +310,8 @@ const TRAFFIC_MESHES: Record<TrafficMeshId, string> = {
   ferry: ferryUrl,
   trawler: trawlerUrl,
   sailboat: sailboatUrl,
+  yacht: yachtUrl,
+  motorboat: motorboatUrl,
   frigate: frigateUrl,
   ford: fordUrl,
   cdg: cdgUrl,
@@ -3679,6 +3683,8 @@ export class ShipRenderer {
       ferry: 8,
       trawler: 9,
       sailboat: 10,
+      yacht: 10,
+      motorboat: 10,
       ford: 11,
       kiev: 12,
       implacable: 13,

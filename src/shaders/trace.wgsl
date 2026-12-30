@@ -5043,6 +5043,13 @@ fn edmundsCaldera(q: vec3f, foot: f32) -> f32 {
 }
 
 // Edmunds' relief (terrain.ts edmundsSample, identical — continuous fractional-octave LOD, zero clipmap seams, cached macro):
+// the seabed near the shores (terrain.ts edmundsSeabed, identical): nothing at the depth 0, the shoreline cannot move
+const SEABED_DROP = 5.0;
+const SEABED_LENGTH = 0.8;
+fn edmundsSeabed(depth: f32, landRaw: f32) -> f32 {
+  if (depth <= 0.0) { return 0.0; }
+  return depth + SEABED_DROP * smoothstep(0.06, 0.02, landRaw) * (1.0 - exp(-depth / SEABED_LENGTH));
+}
 fn edmundsRelief(q: vec3f, foot: f32, mR: f32) -> f32 {
   let M = edmundsMacro(q);
   let landRaw = M[0].x;
@@ -5136,7 +5143,7 @@ fn edmundsRelief(q: vec3f, foot: f32, mR: f32) -> f32 {
     h = mix(h, 380.0, flat);
   }
   if (!NO_OWN) {
-    EDM_DEPTH = max(-h, 0.0);
+    EDM_DEPTH = edmundsSeabed(-h, landRaw);
     EDM_CANYON = canyon;
   }
   return max(h, 0.0);
@@ -5464,7 +5471,8 @@ fn nearAir(look: vec3f, tEnd: f32, k: u32) -> Air {
       let ang = acos(clamp(cs, -1.0, 1.0));
       let pw = max(beam() * 1.15, 0.00025);
       let u2 = min(ang / 0.00566, 1.0);
-      o.L += lt.e * o.T * (smoothstep(0.00566 + pw, 0.00566 - pw, ang) * (0.42 + 0.58 * pow(sqrt(max(1.0 - u2 * u2, 0.0)), 0.65)) * 70.0 + exp(-ang / 0.018) * 2.4 + exp(-ang / 0.075) * 0.24);
+      // (the probe that has its star as a light of its own: no disc)
+      o.L += lt.e * o.T * (select(1.0, 0.0, probeNoStar) * smoothstep(0.00566 + pw, 0.00566 - pw, ang) * (0.42 + 0.58 * pow(sqrt(max(1.0 - u2 * u2, 0.0)), 0.65)) * 70.0 + exp(-ang / 0.018) * 2.4 + exp(-ang / 0.075) * 0.24);
     }
     // High-altitude wispy cirrus shell at 7.5 km — skipped below 30 km when Lot 5 volumetric weather clouds (P.wx) are active
     let ro = -P.near0.xyz;
@@ -5987,7 +5995,8 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
           SEA_D = toBody(look) * (t * P.near4.w);
           let sw = seaWavesFft(qb, P.sea[0].xyz, P.sea[1].xyz, foot);
           nw = normalize(mix(up, normalize(fromBody(sw.n)), shoreCalm));
-          let fftRough = clamp(sqrt(sw.vu + sw.vc + P.seafft[2].x + P.seafft[2].y) * 1.45, 0.035, 0.42);
+          // (the roughness of the slopes themselves: 1.45 times it, the star's path past the near sea was half as wide again as on it)
+          let fftRough = clamp(sqrt(sw.vu + sw.vc + P.seafft[2].x + P.seafft[2].y), 0.035, 0.42);
           rough = mix(rough, fftRough, shoreCalm);
           let caustic = 1.0 + 1.5 * clamp(1.0 - sw.foam, -0.25, 0.5) * exp(-depth / 12.0) * smoothstep(2.5, 0.1, foot);
           A *= caustic;
@@ -6021,7 +6030,10 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
       let spec = D * F * Gv * nl * mix(select(0.55, 1.0, depth > 0.0), 0.55 * waterSpecW, orbMix);
       // AAA cinematic sun-to-sky contrast (~7:1): vivid golden K2 sunlight vs deep cool Rayleigh-indigo relief shadows!
       let skyVis = (0.42 + 0.58 * dot(nw, up)) * ao;
-      let skyCol = mix(vec3f(0.38, 0.24, 0.16), vec3f(0.18, 0.36, 0.78), smoothstep(0.0, 0.45, muSun)) * (0.085 + 0.125 * muSun) * dayGate;
+      let skyCol = mix(vec3f(0.38, 0.24, 0.16), vec3f(0.18, 0.36, 0.78), smoothstep(0.0, 0.45, muSun)) * (0.085 + 0.125 * muSun) * dayGate
+        // (dusk's own glow: with the star 3° up the sky lights level ground by (0.33, 0.15, 0.07) of it, read from the light probe at 18° N 93° E,
+        // 30 Dec 2026 — a tenth of that was here, a black beach under an orange sky —; at 15°, what is above is right)
+        + vec3f(0.30, 0.13, 0.055) * smoothstep(0.2, 0.05, muSun) * dayGate * (1.0 - orbMix);
       let bounceCol = vec3f(0.56, 0.31, 0.14) * (0.11 * muSun * dayGate * (1.0 - skyVis));
       let nightFill = vec3f(0.0020, 0.0030, 0.0050) * skyVis;
       var col = sunE * ((A * nl * 1.38 * (1.0 - F) + vec3f(spec) * 1.15) * shEdm * rs * dayGate + A * (skyCol * skyVis + bounceCol + nightFill));
@@ -6039,9 +6051,28 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
         // Fresnel sky dome reflection on inland seas & rivers (blended smoothly across 2.5 m shoreline)
         let rDir = reflect(-V, nw);
         let rEl = clamp(dot(rDir, up), 0.0, 1.0);
-        let reflSky = mix(vec3f(0.64, 0.48, 0.34), vec3f(0.18, 0.38, 0.78), pow(rEl, 0.55)) * (0.18 + 0.45 * muSun) * dayGate + vec3f(0.004, 0.006, 0.01);
-        let Fr = (0.02 + 0.98 * pow(1.0 - clamp(dot(nw, V), 0.0, 1.0), 5.0)) * waterSpecW * (1.0 - orbMix);
-        col = mix(col, sunE * reflSky, Fr * 0.88) + sunE * vec3f(spec) * shEdm * rs * dayGate * 0.85 * waterSpecW * (1.0 - orbMix);
+        var reflSky = sunE * (mix(vec3f(0.64, 0.48, 0.34), vec3f(0.18, 0.38, 0.78), pow(rEl, 0.55)) * (0.18 + 0.45 * muSun) * dayGate + vec3f(0.004, 0.006, 0.01));
+        // (the sky that is there, the light probe's, as the near sea and the Earth's have it — ME1, 30 Dec 2026: the written one, sand-coloured
+        // whatever the sky, drew a band along the horizon past the near sea's reach. The probe's is white-balanced already: main's wb undone)
+        if (P.seafft[0].x > 0.5 && P.seafft[6].z > 0.0) {
+          let up2 = normalize(rDir + up * (max(-2.0 * dot(rDir, up), 0.0) + 0.02));
+          let ll = max(luminance(sunE), 1e-30);
+          reflSky = mix(reflSky, seaSkyRadiance(toBody(up2), rough) * mix(vec3f(ll), sunE, 0.28) / ll, P.seafft[6].z);
+        }
+        // (under the weather's decks, which the probe has not: their own light by their cover and thickness, as edmunds-clouds.wgsl march lights them
+        // from below — a storm's brown ceiling was mirrored to 700 m and a clear day's blue beyond)
+        if (wxOn) {
+          let deck = 1.0 - (1.0 - P.wx[1].z) * (1.0 - P.wx[2].z) * (1.0 - 0.5 * P.wx[3].z);
+          let tauD = P.wx[1].z * P.wx[1].w + P.wx[2].z * P.wx[2].w;
+          let dusk = mix(vec3f(1.0, 0.44, 0.18), vec3f(0.99, 0.96, 0.91), smoothstep(-0.02, 0.34, muSun));
+          let lit = dusk * (0.26 * exp(-0.25 * tauD) + 0.2 * exp(-0.07 * tauD)) * dayGate + vec3f(0.56, 0.35, 0.19) * 0.17 * muSun * dayGate;
+          reflSky = mix(reflSky, 2.0 * sunE * lit, clamp(deck, 0.0, 1.0) * P.wx[0].x);
+        }
+        // (the slopes finer than the pixel turn the water to the eye: its mirror fades by them, no pixel all mirror beside one all water)
+        let nvS = dot(nw, V);
+        let nvM = 0.5 * (nvS + sqrt(nvS * nvS + 0.6 * rough * rough));
+        let Fr = (0.02 + 0.98 * pow(1.0 - clamp(nvM, 0.0, 1.0), 5.0)) * waterSpecW * (1.0 - orbMix);
+        col = mix(col, reflSky, Fr) + sunE * vec3f(spec) * shEdm * rs * dayGate * 0.85 * waterSpecW * (1.0 - orbMix);
       }
       if (clOrb > 0.002) {
         // Composite crisp sunlit planetary clouds above the shaded ground/ocean + warm terminator tint
@@ -17709,6 +17740,15 @@ fn bodyLite(gid: vec2u, k: u32) {
   hit.t = tR;
   hit.qb = normalize(nearCam() + toBody(look) * tR);
   hit.h = relief(surf, hit.qb, reliefFoot(tR), mR, tSec);
+  // (Edmunds's water under the near sea's image: not shaded, as the Earth's — shadeWater —, a colour near its own in its place for the pixels
+  // rebuilt from it beside the shore; ME6, 30 Dec 2026)
+  if (surf == 2u && gargantuaNear() && tM < P.wake[0].y && hit.h <= 0.0 && EDM_DEPTH > 0.05 && (liteSkip() & 1024u) == 0u) {
+    let lt = nearLight(k);
+    accum[idx] = vec4f(lt.e * vec3f(0.012, 0.045, 0.05) * max(dot(fromBody(hit.qb), lt.dir), 0.0), 1.0);
+    moments[idx] = vec2f(RASTER_MARK, tR * bodyRadius(k));
+    stamps[idx] = P.frame.x;
+    return;
+  }
   RNDV = blueDraws(vec2u(centre), P.frame.x);
   RND = RNDV.z;
   NEAR_SHADOW_OFF = (liteSkip() & 4u) != 0u;
@@ -20413,6 +20453,16 @@ fn env(@builtin(global_invocation_id) gid: vec3u) {
     BODYW = mat3x3f(P.near1.xyz, P.near2.xyz, P.near3.xyz);
     let nc = normalize(look * t - P.near0.xyz);
     col = planetShade(kn, nc, toBody(nc), P.near4.xyz, -look, P.time.x, 1.0, ringShadow(kn, look * t - P.near0.xyz, P.near3.xyz, P.near4.xyz));
+  }
+  // (Gargantua's worlds — no hasAir, the solar system's —: their air as the image has it, nearAir and its white balance. Without it the probe's sky
+  // was black under Edmunds's bright one: 6 to 136 times darker at its five shores, the sea mirroring night by day, 30 Dec 2026)
+  if (gargantuaNear() && HAS_BODIES && P.near0.w > 0.5 && !nearOn && kn < ourStart() && bodyKind(kn) != 0u && P.near5.y > 0.0) {
+    let tg = select(nearHit(look), t, solid);
+    let na = nearAir(look, select(1e30, tg, tg > 0.0), kn);
+    let le = nearLight(kn).e;
+    let ll = luminance(le);
+    let wb = select(vec3f(1.0), ll / max(mix(vec3f(ll), le, select(0.6, 0.28, u32(bodies[BV * kn + 2u].z) == 2u)), vec3f(1e-30)), ll > 0.0);
+    col = select(col * na.T + na.L * wb, (col * na.T + na.L) * wb, tg > 0.0);
   }
   if (isNan(col.r + col.g + col.b)) { col = vec3f(0.0); }
   col = min(col, vec3f(60000.0));

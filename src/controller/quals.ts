@@ -9,6 +9,7 @@ import { fleet } from "../fleet";
 import { t, tf } from "../i18n";
 import { store } from "../util/storage";
 import type { CameraController } from "../controls";
+import { onWheels } from "./afloat";
 import { takeActivity } from "./activity";
 
 const BEST_KEY = "kerr.quals";
@@ -112,7 +113,7 @@ function qualStep(this: CameraController, dt: number) {
     Q.passes.push({ grade: this.deckLast.grade, points: VL_POINTS[this.deckLast.grade] ?? 2 });
   }
   // (on the deck between passes: hot-pumped back to the qualification's fuel — the real ones are, engine running)
-  const down0 = !!(this.ourLanded || this.rolling);
+  const down0 = onWheels(this);
   const want = Q.variant === "B" ? 2000 : 5000;
   if (down0 && Q.passes.length < Q.need && !this.trapWire && (fleet.fuel.f35 ?? want) < want - 50 && !Q.pumped) {
     fleet.fuel.f35 = want;
@@ -150,7 +151,7 @@ function qualStep(this: CameraController, dt: number) {
     Q.onDeck = null;
     return;
   }
-  const down = !!(this.ourLanded || this.rolling);
+  const down = onWheels(this);
   if (down) {
     Q.onDeck ??= Q.t;
     if (Q.t - Q.onDeck > 3) {

@@ -62,8 +62,13 @@ the A320's gear on the F-35 — goes back to the chase (since 8 Dec 2026, PLAN-V
 panel saying « Main gear » over the chase's image). Proved by `tests/verify/mount-explore.test.ts` (MNT-1…3, the F-35
 and the A320, 112 states at depth 3).
 
+**Never under the ground** (`piloting.ts` `eyeOverGround`; the drone's and the helicopters' chases apart): the eye is swung up round the craft, its distance
+kept. The orbit stays 2.5 m over the ground, the chase 1.2 m — over the near sea, above its waves (30 Dec 2026: nose high at the touch, the F-35's chase
+went under the water).
+
 **The flown drone's views** (PLAN-DRONE-SIM-AAA DS2d, `controller/droneflight.ts`). A quad rolls and flips through 360°, so its
 **chase** and its **orbit** (« Around ») keep the world's horizon whatever its attitude.
+
 - **Chase**: the camera sits 1.3 m behind the drone along its way across the ground and 0.45 m above it, and aims 2.5 m ahead.
   The wheel scales the distance. The drone's way is eased over 0.3 s (`DRONE_CHASE_LAG_S`), and the camera's up is the local
   vertical.

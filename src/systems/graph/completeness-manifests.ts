@@ -631,6 +631,8 @@ export const GAME_FILE_OWNERS: Record<string, PillarOwner> = {
   "save.ts": "sim-graph",
   "scenarios.ts": "sim-graph",
   "seasim.ts": "sim-graph",
+  // (the boats at anchor off the beaches — tests/moorings.test.ts)
+  "moorings.ts": "sim-graph",
   "session.ts": "sim-graph",
   "shiptypes.ts": "sim-graph",
   "sites.ts": "sim-graph",

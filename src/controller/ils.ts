@@ -476,7 +476,8 @@ function ilsFrame(this: CameraController) {
   }
   const R = this.ilsRun;
   if (!R) return;
-  if (!isAircraft(fleet.active)) return this.ilsOff();
+  // (down on the water: the approach is over, not a touchdown to be graded)
+  if (!isAircraft(fleet.active) || this.ourLanded?.sea) return this.ilsOff();
   // (a world runway's level measured as the relief came — src/world/runways3d.ts —: the ILS's own followed, its
   // heights read over the ground the gear meets)
   syncRunwayLevel(R.rwy);

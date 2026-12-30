@@ -33,9 +33,20 @@ export interface EdmundsCloudsView {
 interface Gpu {
   uniform: GPUBuffer;
   marchPipe: GPUComputePipeline;
+  skyPipe: GPUComputePipeline;
+  skyUniform: GPUBuffer;
   compPipe: GPURenderPipeline;
   sampler: GPUSampler;
 }
+
+/** the sky's image for the sea [texels], and how often it is made [ms] */
+const SKY = [128, 64] as const;
+const SKY_EVERY_MS = 1500;
+
+/** Whether there is anything in the air to draw. */
+const holds = (v: EdmundsCloudsView) =>
+  !!v.geysers?.length ||
+  (v.wx[0]! > 0.005 && (v.wx[6]! > 0.005 || v.wx[10]! > 0.005 || v.wx[14]! > 0.005 || v.wx[2]! > 1e-6 || v.rain > 0.02));
 
 export class EdmundsCloudsRenderer {
   ready = false;
@@ -59,11 +70,16 @@ export class EdmundsCloudsRenderer {
         const d = this.device;
         if (!this.gpu) {
           const module = d.createShaderModule({ code: this.wgsl, label: "edmunds volumetric clouds" });
-          const [marchPipe, compPipe] = await Promise.all([
+          const [marchPipe, skyPipe, compPipe] = await Promise.all([
             d.createComputePipelineAsync({
               label: "edmunds clouds march",
               layout: "auto",
               compute: { module, entryPoint: "marchCs" },
+            }),
+            d.createComputePipelineAsync({
+              label: "edmunds clouds: sea mirror",
+              layout: "auto",
+              compute: { module, entryPoint: "skyCs" },
             }),
             d.createRenderPipelineAsync({
               label: "edmunds clouds composite",
@@ -91,6 +107,8 @@ export class EdmundsCloudsRenderer {
           this.gpu = {
             uniform: d.createBuffer({ size: 15 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
             marchPipe,
+            skyPipe,
+            skyUniform: d.createBuffer({ size: 15 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
             compPipe,
             sampler: d.createSampler({ magFilter: "linear", minFilter: "linear" }),
           };
@@ -113,13 +131,74 @@ export class EdmundsCloudsRenderer {
     void this.device.queue.onSubmittedWorkDone().then(() => t.destroy());
   }
 
+  private skyTex: GPUTexture | null = null;
+  private skyAt = -1e9;
+  private skyGain = 0;
+  /**
+   * The clouds as the sea mirrors them (the light probe has none of them: the sea shone black under a bright sky, 30 Dec 2026): an image of the whole
+   * sky on the axes of the place, made anew every second and a half. `east` and `south`: the place's ways, on the body's axes.
+   */
+  encodeSky(enc: GPUCommandEncoder, v: EdmundsCloudsView, east: Vec3, south: Vec3, now: number) {
+    const g = this.gpu;
+    if (!this.ready || !g || !holds(v)) {
+      this.skyGain = 0;
+      return;
+    }
+    if (this.skyGain && now - this.skyAt < SKY_EVERY_MS) return;
+    this.skyAt = now;
+    const d = this.device;
+    this.skyTex ??= d.createTexture({
+      label: "edmunds clouds: sea mirror",
+      size: [...SKY],
+      format: "rgba16float",
+      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    const gain = Math.max(...v.sunE, 1e-30);
+    d.queue.writeBuffer(g.skyUniform, 0, this.packed({ ...v, camR: east, camF: south, pre: 1 / gain, frame: 0 }, [...SKY, ...SKY], 1));
+    const cp = enc.beginComputePass({ label: "edmunds clouds: sea mirror" });
+    cp.setPipeline(g.skyPipe);
+    cp.setBindGroup(
+      0,
+      d.createBindGroup({
+        layout: g.skyPipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: g.skyUniform } },
+          { binding: 2, resource: this.skyTex.createView() },
+        ],
+      }),
+    );
+    cp.dispatchWorkgroups(SKY[0] / 8, SKY[1] / 8);
+    cp.end();
+    this.skyGain = gain;
+  }
+  /** that image, and what gives its numbers their light back [the tracer's units]; null: nothing in the air */
+  get sky(): { texture: GPUTexture; gain: number } | null {
+    return this.skyTex && this.skyGain ? { texture: this.skyTex, gain: this.skyGain } : null;
+  }
+
+  private packed(v: EdmundsCloudsView, img: readonly number[], shown: number) {
+    const g0 = v.geysers?.[0],
+      g1 = v.geysers?.[1],
+      u = new Float32Array(15 * 4);
+    u.set([...v.camR, v.tanH * v.aspect], 0);
+    u.set([...v.camU, v.tanH], 4);
+    u.set([...v.camF, v.mPerM], 8);
+    u.set([...v.up, v.mR], 12);
+    u.set([...v.sunDir, v.frame % 1024], 16);
+    u.set([...v.sunE, v.pre], 20);
+    u.set(img, 24);
+    u.set([...v.drift, v.rain], 28);
+    u.set(v.wx.subarray(0, 16), 32);
+    u.set([shown, v.detail, v.timeS, v.camH], 48);
+    u.set(g0 ? [...g0.rel, g0.height] : [0, 0, 0, 0], 52);
+    u.set(g1 ? [...g1.rel, g1.height] : [0, 0, 0, 0], 56);
+    return u;
+  }
+
   encode(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: EdmundsCloudsView, shown?: GPUTexture) {
     const g = this.gpu;
     if (!this.ready || !g) return;
-    const hasGeysers = (v.geysers?.length ?? 0) > 0;
-    const anyWx =
-      hasGeysers || (v.wx[0]! > 0.005 && (v.wx[6]! > 0.005 || v.wx[10]! > 0.005 || v.wx[14]! > 0.005 || v.wx[2]! > 1e-6 || v.rain > 0.02));
-    if (!anyWx) return;
+    if (!holds(v)) return;
     const W = hdr.width,
       H = hdr.height;
     const hw = Math.max(1, Math.ceil(W / 2)),
@@ -136,21 +215,7 @@ export class EdmundsCloudsRenderer {
       this.marchBind = null;
       this.compBind = null;
     }
-    const g0 = v.geysers?.[0];
-    const g1 = v.geysers?.[1];
-    const u = new Float32Array(15 * 4);
-    u.set([...v.camR, v.tanH * v.aspect], 0);
-    u.set([...v.camU, v.tanH], 4);
-    u.set([...v.camF, v.mPerM], 8);
-    u.set([...v.up, v.mR], 12);
-    u.set([...v.sunDir, v.frame % 1024], 16);
-    u.set([...v.sunE, v.pre], 20);
-    u.set([W, H, hw, hh], 24);
-    u.set([...v.drift, v.rain], 28);
-    u.set(v.wx.subarray(0, 16), 32);
-    u.set([shown ? shown.width / W : 1, v.detail, v.timeS, v.camH], 48);
-    u.set(g0 ? [...g0.rel, g0.height] : [0, 0, 0, 0], 52);
-    u.set(g1 ? [...g1.rel, g1.height] : [0, 0, 0, 0], 56);
+    const u = this.packed(v, [W, H, hw, hh], shown ? shown.width / W : 1);
     this.device.queue.writeBuffer(g.uniform, 0, u);
 
     if (this.marchBind?.sceneDepth !== sceneDepth || this.marchBind.tex !== this.tex) {

@@ -1,10 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { NearSeaState, Vec3 } from "../src/sea/near/frame";
 import { coastAnchor, toGeodetic } from "../src/sea/near-coast";
+import type { SeaWorld } from "../src/sea/world";
+import { WGS84_A, WGS84_F } from "../src/system/ellipsoid";
 import {
   beachAlbedo,
   coastLevel,
   coastWater,
+  glided,
   matchSky,
   skyStale,
   inMediterranean,
@@ -52,9 +55,11 @@ const source = {
   },
   depth: () => ({ depth: 8, sure: 1 }),
 };
+const EARTH: SeaWorld = { id: "earth", a: WGS84_A, f: WGS84_F, tide: seaTide, flat: false, source };
 const view = (x: number, h: number, now: number, more: Partial<NearSeaView> = {}): NearSeaView => {
   const [lat, lon] = toGeodetic(A, x, 0);
   return {
+    world: EARTH,
     ...{ drawable: true, bodies: [], press: null, lat, lon, h, time: now / 1000, now, sun: [0, 1, 0] as Vec3, sunlight: [1, 1, 1] as Vec3 },
     ...{
       camera: { right: [1, 0, 0], up: [0, 1, 0], ahead: [0, 0, -1], fov: 1, jitter: [0, 0] },
@@ -79,7 +84,7 @@ const view = (x: number, h: number, now: number, more: Partial<NearSeaView> = {}
 };
 /** a layer whose water is a stub, its making held until `made` is called */
 function layer() {
-  const L = new NearSeaLayer(device, source);
+  const L = new NearSeaLayer(device, EARTH);
   const calls = { changed: 0, disposed: 0, asked: [] as unknown[] };
   let made = () => {};
   const water = {
@@ -399,4 +404,24 @@ test("the water's image: a share of the game's, whole at 100 %, never larger, ne
       const [a, b] = nearSize(w, h, k);
       expect(a > 0 && a <= w && b > 0 && b <= h).toBe(true);
     }
+});
+
+test("a craft sliding at 60 m/s takes the water along at 2 m/s, not at the 6 m/s of a ship's displacement", async () => {
+  const { waterMovers } = await import("../vendor/overclock/src/water/movers.js" as string);
+  const slid = (told: boolean) => {
+    const M = waterMovers({ at: () => ({ level: 0, depth: 20, flow: [0, 0] }), push() {}, toss() {} });
+    const f = { position: { x: 0, y: 0.5, z: 0 }, yaw: 0.6, ...(told ? { velocity: glided(60, 0.6) } : {}) };
+    M.follow(f, { size: [14, 2, 8], solid: 0.25 });
+    let b: { vx: number; vz: number }[] = [];
+    for (let i = 0; i < 40; i++) {
+      f.position.x += (60 / 30) * Math.cos(f.yaw);
+      f.position.z += (60 / 30) * Math.sin(f.yaw);
+      b = M.update(i / 30, 1 / 30);
+    }
+    return Math.hypot(b[0]!.vx, b[0]!.vz);
+  };
+  expect(slid(true)).toBeCloseTo(2, 2);
+  // (the witness: left to the library, the wall of water)
+  expect(slid(false)).toBeCloseTo(6, 1);
+  expect(Math.hypot(...Object.values(glided(3, 1)))).toBeCloseTo(1, 6);
 });

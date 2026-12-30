@@ -68,6 +68,8 @@ export const CONTROLLER_OWNERSHIP: Record<string, PillarOwner> = {
   "a320assist.ts": "a320-avionics-graph",
   "a320ground.ts": "a320-avionics-graph",
   "a320tanker.ts": "maneuvers-graph",
+  // (a craft on the water: what floats, drifts, founders — tests/craft-afloat.test.ts)
+  "afloat.ts": "sim-graph",
   "guidance.ts": "maneuvers-graph",
   "a320taxi.ts": "a320-avionics-graph",
   "aar.ts": "maneuvers-graph",
@@ -269,6 +271,10 @@ export const CONTROLLER_STATE_REGISTRY: Record<string, ControllerStateSpec> = {
   aimRing: { owner: "avoidance-protections-graph", kind: "protection" },
   recovering: { owner: "avoidance-protections-graph", kind: "protection" },
   seaHs: { owner: "sim-graph", kind: "telemetry-cache" },
+  // (of it, the wind's own waves and the way they go: the boats' and the floating craft's roll; the relief's stamp: the moorings)
+  seaChop: { owner: "sim-graph", kind: "telemetry-cache" },
+  seaChopTo: { owner: "sim-graph", kind: "telemetry-cache" },
+  reliefStamp: { owner: "sim-graph", kind: "telemetry-cache" },
   holeDock: { owner: "maneuvers-graph", kind: "maneuver-ap" },
   holeUndockAt: { owner: "maneuvers-graph", kind: "telemetry-cache" },
   instr: { owner: "activities-graph", kind: "mode-activity" },

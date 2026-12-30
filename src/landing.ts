@@ -16,6 +16,7 @@
 // Contact: the ship stops on the ground (above its gear) and turns with it; it takes off when its
 // thrust beats its weight there.
 
+import type { Floating } from "./sea/float";
 import { airAt, type Atmosphere } from "./aero";
 import { TUNING } from "./game/tuning";
 import { coordToZamo, zamo, zamoToCoord, type Vec3 } from "./physics";
@@ -79,6 +80,8 @@ export interface LocalState {
   landed: boolean;
   /** on its wheels, moving along the ground */
   rolling?: boolean;
+  /** on the water, afloat (controller/afloat.ts) */
+  sea?: Floating;
 }
 
 /** The craft's wheels, for a frame: its left (local axes, unit), level enough to roll, braking (the
@@ -316,7 +319,7 @@ export function weightUp(F: PlanetFrame, xi: Vec3): number {
 /**
  * Advances the local state by dτ (proper time of the planet, M) with a constant thrust (proper
  * acceleration, local axes, c²/M): RK4 substeps small against the orbit around the planet, the drag
- * time and the time to the ground. Returns the impact speed [m/s] if it touched down.
+ * time and the time to the ground. Returns the impact speed [m/s] if it touched down. Over the `water`, it stops as its hull meets it.
  */
 export function stepLocal(
   F: PlanetFrame,
@@ -325,8 +328,10 @@ export function stepLocal(
   thrust: Vec3,
   aero?: AeroFn,
   wheels?: Wheels,
-): { impact: number | null; touchdown?: { vn: number; vh: number }; airborne?: boolean; wave?: boolean; cloud?: boolean } {
-  const gear = GEAR / F.mPerM;
+  water = false,
+): { impact: number | null; touchdown?: { vn: number; vh: number }; airborne?: boolean; wave?: boolean; cloud?: boolean; water?: boolean } {
+  // (over the water: no ground for its wheels, its hull goes to the surface)
+  const gear = water ? 0 : GEAR / F.mPerM;
   const C = C_MPS;
   let touchdown: { vn: number; vh: number } | undefined;
   let airborne = false;
@@ -430,6 +435,10 @@ export function stepLocal(
         L.landed = true;
         break;
       }
+      continue;
+    }
+    if (water) {
+      if (dn <= gr && dot(L.w, L.xi) < 0) return { impact: null, water: true };
       continue;
     }
     // the ground

@@ -5630,7 +5630,7 @@ export const SCHEMA: ControlDef[] = [
     group: "Traffic",
     label: "Life at sea",
     effect: "none",
-    help: "Where the AIS shows no ship within 40 km — offline, the open ocean, no relay key —, the sea lives on its own: cargo ships and tankers on the deep water, ferries, fishing and sailing boats near the coasts, ships at anchor off the shore, a warship now and then. The same for everyone in a room; their wakes, lights and radar echoes as real ships'.",
+    help: "Where the AIS shows no ship within 40 km — offline, the open ocean, no relay key —, the sea lives on its own: cargo ships and tankers on the deep water, ferries, fishing and sailing boats near the coasts, ships at anchor off the shore, a warship now and then. In the coves and off the beaches, sailing and motor boats lie at anchor, many in summer, few in winter, none in a heavy sea. The same for everyone in a room; the ships' wakes, lights and radar echoes as real ships'.",
     keywords: "sea ships boats fishing sailing cargo ferry life mer bateaux navires pêche voiliers",
   },
   {
@@ -5647,7 +5647,7 @@ export const SCHEMA: ControlDef[] = [
       { value: "high", label: "High" },
     ],
     effect: "none",
-    help: "Within some hundred metres of the Earth's shores and seas: breakers on the bar, foam, the wash running up the sand, the bed through the water, and the view from under it. Lower: coarser waves and less spray. Off: the open sea's waves up to the shore, lighter for small GPUs.",
+    help: "Within some hundred metres of the shores and seas of the Earth and of Edmunds: breakers on the bar, foam, the wash running up the sand, the bed through the water, and the view from under it. Lower: coarser waves and less spray. Off: the open sea's waves up to the shore, lighter for small GPUs.",
     keywords: "sea beach shore breakers surf foam underwater mer plage rivage vagues rouleaux écume sous l'eau",
   },
   {
@@ -5678,7 +5678,7 @@ export const SCHEMA: ControlDef[] = [
       { value: "storm", label: "Storm swell — 6 m" },
     ],
     effect: "none",
-    help: "The swell on the Earth's seas. As the weather: what the wind raises, and with the real weather the swell measured there. The others: your own, whatever the weather — the wind's own waves stay on it, but for the flat calm.",
+    help: "The swell on the Earth's seas and Edmunds's. As the weather: what the wind raises, and with the real weather the swell measured there; on Edmunds, the swell of its steady winds. The others: your own, whatever the weather — the wind's own waves stay on it, but for the flat calm.",
     keywords: "sea swell waves state calm storm beaufort mer houle vagues état calme tempête",
   },
   {
@@ -6521,6 +6521,12 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
     description:
       "Free camera skimming a sunlit golden sand beach, coastal palms, volumetric clouds and animated FFT waves of an inland lagoon.",
     icon: "≈",
+    group: "gargantua",
+  },
+  "Edmunds: the surf beach": {
+    title: "Edmunds, the surf beach",
+    description: "Free camera behind the sand of an open sea: the swell rises, breaks and runs up the beach.",
+    icon: "≋",
     group: "gargantua",
   },
   "Miller: Gargantua over the sea": {
