@@ -3,6 +3,17 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Relevés en faisant la mer d'Edmunds (30 décembre 2026, branche `feat/mer-edmunds`, M1 Max)
+
+### ~~La sonde de lumière ignorait l'air de Miller, Mann et Edmunds~~ réglé sur `feat/mer-edmunds` (`246903ee1`)
+
+- **Vu** : l'eau d'Edmunds reflétait un ciel presque noir. Aux cinq rivages, le ciel de la sonde était 6 à 136 fois plus sombre que le ciel vu. Les appareils en recevaient aussi leur lumière d'ambiance.
+- **Cause** : le noyau `env` n'ajoutait l'air qu'aux mondes du Système solaire (`hasAir`) ; l'image, elle, passe par `nearAir` sur les mondes de Gargantua.
+- **Réglé** : la sonde y passe aussi, avec la même balance des blancs. Les deux ciels se valent : 0,0080 contre 0,0080 en B, 0,065 contre 0,066 en E. **Garde** : l'e2e `near-edmunds` compare les deux.
+- **Effet au-delà de la mer** : [le Ranger posé, avant et après, sur les trois mondes](progress/mer-edmunds/sonde-trois-mondes.jpg). Sur Mann, sa face à l'ombre n'est plus noire, elle prend le bleu du ciel ;
+  sur Miller et Edmunds, l'écart est léger. L'ombre du Ranger au sol et un arbre diffèrent aussi entre les deux images d'Edmunds : sans doute le chargement, **pas vérifié**.
+- **Reste** : les autres appareils et les cockpits n'ont pas été regardés ; le coût du noyau agrandi n'est pas mesuré.
+
 ## Relevés en fusionnant les cartes (30 décembre 2026)
 
 ### ~~Un worker ajouté casse `main` sans que les contrôles rapides le voient~~ (relevé et réglé le 30 décembre 2026, `feat/cartes-aaa` : le commit qui déplace le worker des cartes dans `src/chart/`)

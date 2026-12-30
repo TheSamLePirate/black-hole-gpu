@@ -71,6 +71,12 @@ test.skipIf(!E2E)(
           await app.shot(`${OUT}/${name}-${view}.png`);
           console.log(name, view, JSON.stringify({ ground: +ground.toFixed(2), ...got }));
           expect(got.errors).toBe(0);
+          // (the sky it mirrors is the one that is seen: 6 to 136 times darker while the light probe had none of this world's air, 30 Dec 2026)
+          const [seen, own, share] = await app.js<[number, number, number]>("__bh.renderer.nearSea.skies");
+          if (share > 0.1) {
+            expect(own / seen).toBeGreaterThan(0.6);
+            expect(own / seen).toBeLessThan(1.7);
+          }
           // (EDM_AB: a cut's word — renderer.liteSkip — put on, off, on again: its cost twice, the noise beside it)
           if (AB) {
             const ms: number[] = [];
