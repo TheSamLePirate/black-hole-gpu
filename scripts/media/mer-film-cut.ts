@@ -1,5 +1,5 @@
 // The cut of « KERR — Le bord de mer » (mer-film.ts): its shots from the filming's folders (promo-mer.e2e.test.ts), cut on the bars of the game's own
-// score, a place's name now and then, the closing cards, its sound — the score, the helicopter as it was filmed, the surf made here. Two masters: HDR10
+// score, a place's name now and then, the closing cards, its sound — the score, the waves and the helicopter as they were filmed. Two masters: HDR10
 // (HEVC Main 10, PQ, BT.2020) and SDR (H.264), made from it (film-lut.ts).
 //   bun scripts/media/mer-film-cut.ts --out <dir> --music <dir of the themes' wav> [--sdr | --hdr] [--draft] [--cards | --cards-made] <folder>…
 //   (a shot is taken in the first folder that has it — the retakes first; --draft: the shots not filmed yet left out; --cards: the titles' pictures alone,
@@ -168,91 +168,16 @@ const TOTAL = end + Math.round(13 * FPS);
 const sec = (f: number) => (f / FPS).toFixed(4);
 console.log(`${cut.length} shots, ${Math.floor(TOTAL / FPS / 60)} min ${((TOTAL / FPS) % 60).toFixed(1)} s`);
 
-// ---- the sound: the score, the helicopter filmed, the surf
-const wav = (L: Float32Array, R: Float32Array) => {
-  const b = Buffer.alloc(44 + L.length * 4);
-  b.write("RIFF", 0);
-  b.writeUInt32LE(36 + L.length * 4, 4);
-  b.write("WAVEfmt ", 8);
-  for (const [at, v] of [
-    [16, 16],
-    [24, SR],
-    [28, SR * 4],
-    [40, L.length * 4],
-  ] as const)
-    b.writeUInt32LE(v, at);
-  for (const [at, v] of [
-    [20, 1],
-    [22, 2],
-    [32, 4],
-    [34, 16],
-  ] as const)
-    b.writeUInt16LE(v, at);
-  b.write("data", 36);
-  for (let i = 0; i < L.length; i++) {
-    b.writeInt16LE(Math.round(32767 * Math.max(-1, Math.min(1, L[i]!))), 44 + 4 * i);
-    b.writeInt16LE(Math.round(32767 * Math.max(-1, Math.min(1, R[i]!))), 46 + 4 * i);
-  }
-  return b;
-};
-/** The sea on a shore, over the film's length: a low bed that breathes, and breakers one after the other — each a rumble that swells, breaks white,
- *  then hisses away over the sand —, from one side or the other. How near it is follows the shots. */
-function surf(): Buffer {
-  const n = Math.round((TOTAL / FPS) * SR);
-  const L = new Float32Array(n),
-    R = new Float32Array(n);
-  let seed = 7;
-  const rnd = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  const level = new Float32Array(n);
-  {
-    let v = 0;
-    const want = (i: number) => {
-      const f = (i / SR) * FPS;
-      const c = cut.findLast((x) => x.at <= f);
-      return c && f < end + 30 ? c.surf : 0;
-    };
-    const k = 1 - Math.exp(-1 / (0.35 * SR));
-    for (let i = 0; i < n; i++) {
-      v += (want(i) - v) * k;
-      level[i] = v;
-    }
-  }
-  const waves: { at: number; s: number; pan: number; g: number }[] = [];
-  for (let t = -3; t < TOTAL / FPS; t += 3.1 + 3.2 * rnd()) waves.push({ at: t, s: 5 + 3 * rnd(), pan: rnd(), g: 0.6 + 0.5 * rnd() });
-  const st = [0, 1].map(() => ({ low: 0, mid: 0, hi: 0, b: 0 }));
-  for (let i = 0; i < n; i++) {
-    const t = i / SR;
-    let rumble = 0.16 + 0.05 * Math.sin(t * 0.7),
-      whiteL = 0.05,
-      whiteR = 0.05,
-      hiss = 0.03;
-    for (const w of waves) {
-      const u = (t - w.at) / w.s;
-      if (u < 0 || u > 1) continue;
-      const rise = Math.min(1, u / 0.3) ** 2,
-        fall = u < 0.3 ? 1 : Math.exp(-(u - 0.3) * 6);
-      rumble += 0.5 * w.g * rise * fall;
-      const crash = u < 0.26 ? 0 : Math.min(1, (u - 0.26) / 0.05) * Math.exp(-(u - 0.26) * 7) * w.g;
-      whiteL += crash * (1 - 0.6 * w.pan);
-      whiteR += crash * (0.4 + 0.6 * w.pan);
-      hiss += u < 0.34 ? 0 : 0.35 * w.g * Math.sin(Math.min(1, (u - 0.34) / 0.66) * Math.PI) ** 1.5 * (1 - u * 0.5);
-    }
-    for (const [c, s] of st.entries()) {
-      const x = rnd() * 2 - 1;
-      s.low += (x - s.low) * 0.012;
-      s.b += (s.low - s.b) * 0.03;
-      s.mid += (x - s.mid) * 0.11;
-      s.hi += (x - s.hi) * 0.55;
-      const y = s.b * 9 * rumble + (s.mid - s.low) * 1.5 * (c ? whiteR : whiteL) + (x - s.hi) * 0.5 * hiss + (s.hi - s.mid) * 0.22 * hiss;
-      (c ? R : L)[i] = y * 0.8 * level[i]!;
-    }
-  }
-  return wav(L, R);
+// ---- the sound: the score, and what the game sounded like as it was filmed — its waves, its breakers, the helicopter
+/** a stretch of a film's own sound, how loud [dB of full scale, its mean square] */
+async function loud(file: string, from: number, s: number) {
+  const p = Bun.spawn(["ffmpeg", "-v", "error", "-ss", String(from), "-t", String(s), "-i", file, "-ac", "1", "-f", "f32le", "-"], {
+    stdin: "ignore",
+    stdout: "pipe",
+  });
+  const x = new Float32Array(await new Response(p.stdout).arrayBuffer());
+  return 10 * Math.log10(x.reduce((m, v) => m + v * v, 0) / Math.max(x.length, 1) + 1e-12);
 }
-await Bun.write(join(SOUND, "vagues.wav"), surf());
 interface Lay {
   file: string;
   at: number;
@@ -263,7 +188,8 @@ interface Lay {
   out: number;
   fx?: string;
 }
-const lays: Lay[] = [{ file: join(SOUND, "vagues.wav"), at: 0, from: 0, s: TOTAL / FPS, db: -5, in: 1, out: 3 }];
+const WHINE = "equalizer=f=3620:t=h:w=500:g=-16";
+const lays: Lay[] = [];
 for (const [part, theme, db] of [
   ["jour", "new-worlds", -3],
   ["soir", "final-approach", -3],
@@ -276,13 +202,17 @@ for (const [part, theme, db] of [
 }
 for (const c of cut) {
   const file = join(c.dir, "film.wav");
-  if (existsSync(file)) lays.push({ file, at: c.at / FPS, from: c.a / FPS, s: c.n / FPS, db: -9, in: 0.35, out: 0.35 });
+  if (!existsSync(file)) continue;
+  // (each shot brought to its own level — a hull filmed from inside is 20 dB over a beach at dawn —, the more the sea has a part in it the
+  // louder; the tail rotor's whine, one steady note at 3.6 kHz from shot to shot, held back)
+  const gain = Math.max(-24, Math.min(14, -32 + 7 * c.surf - (await loud(file, c.a / FPS, c.n / FPS))));
+  lays.push({ file, at: c.at / FPS, from: c.a / FPS, s: c.n / FPS, db: +gain.toFixed(1), in: 0.35, out: 0.35, fx: WHINE });
 }
 {
   const inputs = lays.flatMap((l) => ["-i", l.file]);
   const g = lays.map(
     (l, k) =>
-      `[${k}:a]aformat=sample_rates=${SR}:channel_layouts=stereo,atrim=${l.from.toFixed(3)}:${(l.from + l.s).toFixed(3)},asetpts=PTS-STARTPTS,volume=${l.db}dB,afade=t=in:d=${l.in},afade=t=out:st=${Math.max(0, l.s - l.out).toFixed(3)}:d=${l.out},adelay=${Math.round(l.at * 1000)}:all=1,asetpts=N/SR/TB[a${k}]`,
+      `[${k}:a]aformat=sample_rates=${SR}:channel_layouts=stereo,atrim=${l.from.toFixed(3)}:${(l.from + l.s).toFixed(3)},asetpts=PTS-STARTPTS,${l.fx ? `${l.fx},` : ""}volume=${l.db}dB,afade=t=in:d=${l.in},afade=t=out:st=${Math.max(0, l.s - l.out).toFixed(3)}:d=${l.out},adelay=${Math.round(l.at * 1000)}:all=1,asetpts=N/SR/TB[a${k}]`,
   );
   g.push(
     `${lays.map((_, k) => `[a${k}]`).join("")}amix=inputs=${lays.length}:normalize=0:duration=longest,apad=whole_dur=${sec(TOTAL)},atrim=0:${sec(TOTAL)}[m]`,
