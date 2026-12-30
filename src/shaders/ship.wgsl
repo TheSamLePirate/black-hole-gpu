@@ -3903,8 +3903,11 @@ struct Compose {
 @group(0) @binding(40) var cmpIdent: texture_storage_2d<r32uint, write>;
 
 // the motion pass's texel (or, from inside, the stand-in: no history, the nearest, the flown craft)
+// (the nearest, and over nothing: 0 is "nothing here" to all who read the scene's distances — the near sea was drawn over the cabin, a
+// lamp's beam would be —, 30 Dec 2026, tests/e2e/near-cockpit)
+const CABIN_AT = 1.0e-30;
 fn composeMot(b: vec2u) -> vec4f {
-  if ((CU.img.z & 1u) == 0u) { return vec4f(0.0, 0.0, 2.0, 0.0); }
+  if ((CU.img.z & 1u) == 0u) { return vec4f(0.0, 0.0, 2.0, CABIN_AT); }
   return textureLoad(cmpMot, b, 0);
 }
 // whether the box's pixel b goes into the scene: the image opaque and the motion pass's surface there

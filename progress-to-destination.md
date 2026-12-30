@@ -392,6 +392,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 01:25 UTC — Le cockpit n'est plus transparent devant la mer proche (branche `feat/mer-aaa`)
+
+- Contribution à la destination : une profondeur unique et juste pour toutes les passes (§7).
+- Réalisé : la cabine s'inscrit à une distance infime mais positive au lieu de 0, lu partout comme « rien ici » (`ship.wgsl CABIN_AT`, `near-sea.wgsl`).
+- Preuves : e2e `near-cockpit` (EC130, F-35, A320, avec et sans TAAU : 0 à 3 % des points de la cabine changent ; défaut remis : 43 %), `tests/cabin-depth.test.ts`, 122 shaders compilés.
+- Limites : temps arrêté, l'image avec TAAU est plus douce quand la mer proche est là : noté au registre, cause non cherchée. Lander, Ranger, navette et H145 non essayés.
+- Suite : reprendre les lots d'optimisation.
+
 ### 2026-12-30 00:20 UTC — Le son des vagues, et les rouleaux qui suivent le relief (branche `feat/mer-aaa`)
 
 - Contribution à la destination : l'audio fait partie de l'expérience (§19) ; une même vague pour l'image, la simulation et le son (§7).

@@ -99,6 +99,7 @@ fn toShore(p: vec2f) -> vec2f {
 
 // The scene for the near sea: its light, and how far it lies [m] — −1 where the game drew its own water at the sea's level (trace.wgsl
 // rasterMark: 4 × RASTER_MARK and over once shaded; RASTER_WATER, −8 to −5, before) or nothing.
+const CABIN = 0.02;
 @compute @workgroup_size(8, 8)
 fn sceneIn(@builtin(global_invocation_id) g: vec3u) {
   let W = u32(N.size.x);
@@ -126,7 +127,8 @@ fn sceneIn(@builtin(global_invocation_id) g: vec3u) {
   // pass into one another — sceneOutMain)
   // (a rock's: the game's own, down to the water; only its flat sheet at the sea's level gives way)
   let strand = d < 900.0 && y < mix(3.0, 0.25, s.y) && bare && s.x > mix(STRAND.x, -2.0, s.y);
-  let far = select(d, -1.0, sea || lid || strand || !(d > 0.0) || d > 2.0e5);
+  // (the inside of the craft one sits in, at the eye — ship.wgsl CABIN_AT —: never water)
+  let far = select(d, -1.0, (sea || lid || strand || !(d > 0.0) || d > 2.0e5) && !(d > 0.0 && d < CABIN));
   let c = textureLoad(img, vec2i(g.xy), 0).rgb / N.size.w;
   textureStore(sceneOut, g.xy, vec4f(clamp(c, vec3f(0.0), vec3f(6.0e4)), far));
 }
@@ -162,6 +164,8 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
   if (g.x >= W || g.y >= u32(N.size.y)) { return; }
   let i = g.y * W + g.x;
   let a = textureLoad(was, vec2i(g.xy), 0);
+  // (the cabin's own light, distance and motion stay)
+  if (a.w > 0.0 && a.w < CABIN) { return; }
   let b = textureLoad(near, vec2i(g.xy), 0);
   let under = N.fade.w > 0.5;
   // (nothing there: the open sky, seen through its spray — the game's own light when none)
