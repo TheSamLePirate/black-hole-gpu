@@ -25,6 +25,8 @@
   /** what a type gives back for nothing, where zero would erase what goes with it: an air that lets all the light through — its zero is
    *  opaque, the ground multiplied by it for the compiler to drop: two things taken out in one try */
   const NOTHING = { EarthAir: "EarthAir(vec3f(1.0), vec3f(0.0), vec3f(0.0), vec3f(1.0), vec3f(0.0))" };
+  /** (a share of light: none taken away, or the ground goes black and the try proves nothing — 30 Dec 2026, step 09) */
+  const LIT = ["earthTerrainShadow", "earthHorizonLight", "sceneryShadow", "shipShadow", "sunSeen"];
   /** functions that give back nothing; a name not found is told */
   L.stubbed = (code) => {
     for (const name of STUB) {
@@ -37,7 +39,7 @@
       const end = close(s, m.index + m[0].length - 1, "(", ")");
       const open = s.indexOf("{", end);
       const type = s.slice(end + 1, open).replace("->", "").trim();
-      code = `${code.slice(0, open + 1)} return${type ? ` ${NOTHING[type] ?? `${type}()`}` : ""}; ${code.slice(open + 1)}`;
+      code = `${code.slice(0, open + 1)} return${type ? ` ${LIT.includes(name) ? `${type}(1.0)` : (NOTHING[type] ?? `${type}()`)}` : ""}; ${code.slice(open + 1)}`;
     }
     // (the group's count of the threads at work read without them waiting is 0 for most: they would trace nothing — a black picture, a
     // card kept for a wrong reason —: each at work on its own)

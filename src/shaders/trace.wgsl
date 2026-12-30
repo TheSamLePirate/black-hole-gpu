@@ -7578,6 +7578,11 @@ fn earthRelief(q: vec3f, fx: vec3f, fy: vec3f) -> vec4f {
 // ship stands on it): its height map (earthElev: NOAA's ETOPO 2022, metres), ridges on its mountains
 // and hills on its land finer than the map; heights [m] at a unit direction on its axes, resolved to a
 // footprint foot [m]
+// how many octaves a fractional count asks for: as many turns as f32(i) < oct, told by a whole number, 16 at most
+// (the finest layer asks 11). A loop stopped by a fractional number alone never ends where that number is not one — a
+// compiler may turn the test round —, and a card held some seconds is lost (30 Dec 2026, tests/shader-loops.test.ts)
+const OCTAVES_MAX = 16;
+fn octaveTurns(oct: f32) -> i32 { return clamp(i32(ceil(oct)), 0, OCTAVES_MAX); }
 // Musgrave's ridged multifractal: sharp crests and smooth valleys between them, each octave's ridges
 // weighted by the one above (crests grow on crests, the valleys stay smooth) — mountains, not cones;
 // 0 … ~1. oct: the octaves the footprint resolves, fractional — the last one faded in (no seam where
@@ -7589,7 +7594,8 @@ fn ridgedMF(p0: vec3f, oct: f32) -> f32 {
   var sum = sig;
   var amp = 1.0;
   var norm = 1.0;
-  for (var i = 1; f32(i) < oct; i++) {
+  let turns = octaveTurns(oct);
+  for (var i = 1; i < turns; i++) {
     cost(8u);
     p = p * 2.03 + vec3f(1.7, 9.2, 3.1);
     let w = clamp(sig * 1.8, 0.0, 1.0);
@@ -7608,7 +7614,8 @@ fn tfbmF(p0: vec3f, oct: f32) -> f32 {
   var a = 0.5;
   var s = 0.0;
   var n = 0.0;
-  for (var i = 0; f32(i) < oct; i++) {
+  let turns = octaveTurns(oct);
+  for (var i = 0; i < turns; i++) {
     cost(8u);
     let fade = clamp(oct - f32(i), 0.0, 1.0);
     s += a * fade * gnoise(p);
@@ -7627,7 +7634,7 @@ fn layerOctF(f: f32, foot: f32, mR: f32, most: f32) -> f32 {
 // out where they resolve it (λ > 3 res); centred: ridgedMF − 0.3, tfbmF)
 fn octaveKept(lam: f32, res: f32) -> f32 { return 1.0 - smoothstep(res, 3.0 * res, lam); }
 // the first octave kept (λ < 3 res) of a ladder from lam0 halved by 2.03: the ones before it not computed
-fn firstKept(lam0: f32, res: f32) -> i32 { return max(i32(floor(log2(lam0 / (3.0 * res)) / 1.0215)) + 1, 0); }
+fn firstKept(lam0: f32, res: f32) -> i32 { return clamp(i32(floor(log2(lam0 / (3.0 * res)) / 1.0215)) + 1, 0, OCTAVES_MAX); }
 fn ridgedMFw(p0: vec3f, oct: f32, lam0: f32, res: f32) -> f32 {
   let i0 = firstKept(lam0, res);
   var p = p0;
@@ -7648,7 +7655,8 @@ fn ridgedMFw(p0: vec3f, oct: f32, lam0: f32, res: f32) -> f32 {
   sig *= sig;
   // (the first octave whole, as ridgedMF has it; a later one faded in with the footprint)
   var sum = (sig - 0.3) * amp * select(clamp(oct - f32(i0), 0.0, 1.0), 1.0, i0 == 0) * octaveKept(lam, res);
-  for (var i = i0 + 1; f32(i) < oct; i++) {
+  let turns = octaveTurns(oct);
+  for (var i = i0 + 1; i < turns; i++) {
     cost(8u);
     p = p * 2.03 + vec3f(1.7, 9.2, 3.1);
     lam /= 2.03;
@@ -7674,7 +7682,8 @@ fn tfbmFs(p0: vec3f, oct: f32, lam0: f32, res: f32) -> f32 {
   var s = 0.0;
   var n = 0.0;
   var lam = lam0;
-  for (var i = 0; f32(i) < oct; i++) {
+  let turns = octaveTurns(oct);
+  for (var i = 0; i < turns; i++) {
     cost(8u);
     let fade = clamp(oct - f32(i), 0.0, 1.0);
     let w = surveyKept(lam, res);
@@ -7693,7 +7702,8 @@ fn tfbmFw(p0: vec3f, oct: f32, lam0: f32, res: f32) -> f32 {
   var s = 0.0;
   var n = 0.0;
   var lam = lam0;
-  for (var i = 0; f32(i) < oct; i++) {
+  let turns = octaveTurns(oct);
+  for (var i = 0; i < turns; i++) {
     cost(8u);
     let fade = clamp(oct - f32(i), 0.0, 1.0);
     if (i >= i0) { s += a * fade * gnoise(p) * octaveKept(lam, res); }
