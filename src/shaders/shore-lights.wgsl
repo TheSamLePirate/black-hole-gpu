@@ -50,7 +50,9 @@ fn put(turn: f32, far: bool, nits: vec3f, height: f32, away: f32) {
   let b = u32(turn) % BINS;
   let i = 8u * (b + select(0u, BINS, far));
   let l = min(nits, vec3f(20000.0));
-  let w = dot(l, vec3f(0.2126, 0.7152, 0.0722)) * WEIGHT;
+  // (a whole number, the one its products are made of: cut short of it — 0 for a wall just lit —, a bin of such pixels lay at nineteen times
+  // the farthest distance, its light came out undefined, a black column on the sea before Nice at the blue hour, 30 Dec 2026)
+  let w = max(ceil(dot(l, vec3f(0.2126, 0.7152, 0.0722)) * WEIGHT), 1.0);
   atomicAdd(&sums[i], u32(l.r * LIGHT));
   atomicAdd(&sums[i + 1u], u32(l.g * LIGHT));
   atomicAdd(&sums[i + 2u], u32(l.b * LIGHT));
@@ -133,8 +135,9 @@ fn keep(@builtin(global_invocation_id) g: vec3u) {
   let sr = pixelSr();
   let w = c[3] / WEIGHT * sr;
   let per = 1.0 / max(c[3], 1.0);
-  let now = Kept(vec4f(vec3f(c[0], c[1], c[2]) * (sr / LIGHT), w),
-    vec4f(c[4] * per / 255.0 * 0.6 - 0.3, c[5] * per / 1023.0, c[6] * per / 255.0, 0.0) * w);
+  // (each a share: past 1 a sum has run over its 32 bits)
+  let lies = min(vec3f(c[4], c[5], c[6]) * per / vec3f(255.0, 1023.0, 255.0), vec3f(1.0));
+  let now = Kept(vec4f(vec3f(c[0], c[1], c[2]) * (sr / LIGHT), w), vec4f(lies.x * 0.6 - 0.3, lies.y, lies.z, 0.0) * w);
   ring[i] = Kept(mix(was.light, now.light, 0.2), mix(was.where_, now.where_, 0.2));
 }
 

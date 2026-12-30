@@ -188,7 +188,8 @@ export const TAKES: Take[] = [
   {
     name: "dessous",
     label: "under the surface, the light in rays; then up through it, the helicopter over the sails (Sam, 29 Dec 2026)",
-    ...{ hold: 12, place: PORQUEROLLES, day: JUILLET, sun: 48, sky: "beau", swell: [0.5, 6], before: 5 },
+    // (off Pampelonne: a floor of sand, shallow a long way out; Porquerolles has its meadow and its depth there, nothing but blue)
+    ...{ hold: 12, place: PAMPELONNE, day: JUILLET, sun: 48, sky: "beau", swell: [0.5, 6], before: 5 },
     heli: { kind: "ec130", at: [112, -150, 25], turn: 97, speed: 24 },
     boats: [
       { type: 36, len: 14, beam: 4.4, at: [104, 52, 0], turn: 268, speed: 0.8 },
@@ -284,7 +285,7 @@ export const TAKES: Take[] = [
   {
     name: "nuit",
     label: "the blue hour, Nice and its lights in the water",
-    ...{ hold: 9, place: NICE, day: JUILLET, ev: 0.6, sun: -8, sky: "aube", swell: [0.35, 6], before: 4, far: true },
+    ...{ hold: 9, place: NICE, day: JUILLET, ev: 0.6, sun: -8, sky: "aube", swell: [0.35, 6], before: 4 },
     heli: { kind: "h145", at: [150, 110, 34], turn: 92, speed: 20 },
     shot: (s) =>
       path(s, 9, "nuit", [

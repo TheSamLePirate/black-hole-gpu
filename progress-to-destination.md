@@ -392,6 +392,21 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 02:50 UTC — Plus de colonne noire sur l'eau devant une ville la nuit (branche `feat/mer-aaa`)
+
+- **Contribution** (§19, la nuit au bord de l'eau) : les reflets des lumières du rivage ne peuvent plus sortir non définis. Le défaut était celui de l'anneau des lumières
+  (`shore-lights.wgsl put`), pas celui de la sonde du ciel, d'abord soupçonnée : un poids tronqué, une distance qui ne l'était pas.
+- **Preuve** : reproduit à Nice à la minute du film, sans hélicoptère ; e2e `shore-ring` et son témoin, `tests/shore-lights.test.ts`, `check-wgsl` 122 sur 122, `tsc`.
+- **Non fait** : le plan du film lui-même n'est pas retourné ici ; coût non mesuré (un arrondi par pixel qui brille).
+
+### 2026-12-30 02:00 UTC — La mer proche mesurée, puis allégée : premiers lots (branche `feat/mer-aaa`)
+
+- Contribution à la destination : le coût complet mesuré sans dépendre de la chaleur du Mac, puis réduit à image égale (§8).
+- Réalisé : sonde en cycles GPU par image (`tests/e2e/lib/near-cost`), témoins A/A et charge connue ; simulation de 43 m au lieu de 64, triangles du lointain plus larges ; l'eau se calcule plus petite que l'image, réglage « Résolution de l'eau » du panneau météo, 75 % par défaut (décision de Sam) ; eau et ciel plus nets sous TAAU.
+- Mesuré (M1 Max calme, 01:58–02:12 UTC, `ffba55c8a`, à 75 %, ±1,2 ms) : bord +13,7 → +9,5 ms, 40 m +12,1 → +7,9, rouleaux +10,2 → +6,5, sous l'eau +7,8 → +5,8. La cible de +6 est tenue sous l'eau seulement.
+- Limites : kerr-mini à mesurer ; il manque 3,5 ms au bord de l'eau.
+- Suite : kerr-mini à 75 %, puis les étincelles à pleine finesse.
+
 ### 2026-12-30 01:25 UTC — Le cockpit n'est plus transparent devant la mer proche (branche `feat/mer-aaa`)
 
 - Contribution à la destination : une profondeur unique et juste pour toutes les passes (§7).
