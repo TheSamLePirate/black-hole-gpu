@@ -403,6 +403,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 21:20 UTC — Les tests à distance : résultats gardés, disque de kerr-mini tenu, une fausse alerte de `topbar-map` (§15)
+
+- Contribution à la destination : les mesures et les e2e passent par kerr-mini ; son disque plein les arrêtait, et un test qui se trompe cache un vrai défaut.
+- Réalisé (`fix/topbar-rendu`, puis `fix/menage-mini`) : à la fin d'un job, tout ce qu'il a écrit va dans `.job`, y est comparé octet par octet, puis sa copie du dépôt part (`scripts/lib/run-slim.ts`, règle de Sam) ; au moindre doute elle reste, et le journal du job le dit. Les résultats ne sont plus jamais effacés tout seuls. Un envoi par un ancien outil ne trompe plus le suivant.
+- `topbar-map` : la capture finie d'elle-même juste avant le clic sur son ✕ n'est plus une faute ; un ✕ hors d'atteinte en reste une. Le jeu n'avait pas de défaut.
+- Mesuré sur kerr-mini : 42 passages terminés allégés à la main, 72,3 → 97,5 Go libres, leurs 704 fichiers de résultats inchangés.
+- Preuves : tests unitaires et vrai lanceur dans un dossier à part, avec témoins (résultat absent ou différent, lien, job coupé, copie demandée).
+- Limites : le ménage de fin de job n'a pas encore servi à un vrai e2e ; un arbre d'avant la règle envoie son ancien lanceur ; louis-pc garde ses copies tant que son disque a de la place.
+
 ### 2026-12-30 20:25 UTC — Onze domaines de preuves voient de nouveau les défauts qui leur échappaient (§15)
 
 - Contribution à la destination : une régression du pupitre, des salles, de l'équipage, des vaisseaux, du pas de tir, de la navette, de l'ordinateur de bord ou du son se voit avant la mise en ligne. La nuit du 30 (run 52732762204), dix de ces domaines étaient sous leur seuil ou leur plancher, et le pupitre n'avait aucun score.

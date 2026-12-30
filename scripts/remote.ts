@@ -2,7 +2,7 @@
 // uncommitted changes and untracked files with it, what .gitignore leaves out left out — copied there,
 // the command run in that copy, its log streamed here and what it wrote brought back.
 //
-//   bun scripts/remote.ts [--host louis-pc] run [--headless] [--cpu] [--hold <s>] [--name <n>] [--detach] -- <command…>
+//   bun scripts/remote.ts [--host louis-pc] run [--headless] [--cpu] [--hold <s>] [--name <n>] [--detach] [--keep-copy] -- <command…>
 //   bun scripts/remote.ts [--host louis-pc] status | logs <id> [-f] | fetch <id> | cancel <id> | clean [--keep 10] | sync | doctor
 //   bun scripts/remote.ts [--host …] earth-sync   the e2e's Earth data (PLAN-J8 J8-T, tests/e2e/lib/earth-cache.ts) both ways over the
 //              local network — rsync --ignore-existing: the files never change once written, no conflict possible
@@ -19,6 +19,7 @@
 //   --cpu      no browser in it (bun test, typecheck): runs beside the GPU jobs, without the lock
 //   --max-cpu <°C> (louis-pc) the job ended from this processor's temperature: lower than the guard's own 96, never higher
 //              (scripts/lib/win-heat.ts, docs/THERMAL.md)
+//   --keep-copy the run's copy of the tree stays there at its end, to be looked into (else it goes, its results kept: lib/run-slim.ts)
 //   --hold <s> each e2e Chrome left open <s> seconds at its close (E2E_HOLD), to see where it ended
 //   --detach   back at once with the job's id (logs <id> -f, fetch <id> later)
 //
@@ -567,7 +568,7 @@ if (sub === "doctor") await doctor();
 else if (!(await (WIN ? patiently(`${HOST} reached`, () => reach(true)) : reach()))) process.exit(2);
 if (sub === "run") {
   const dd = argv.indexOf("--");
-  if (dd < 0 || dd === argv.length - 1) die("run [--headless] [--cpu] [--hold s] [--name n] [--detach] -- <command…>");
+  if (dd < 0 || dd === argv.length - 1) die("run [--headless] [--cpu] [--hold s] [--name n] [--detach] [--keep-copy] -- <command…>");
   const opts = argv.slice(1, dd);
   const cmd = shellJoin(argv.slice(dd + 1));
   const flag = (k: string) => opts.includes(`--${k}`);
@@ -587,6 +588,7 @@ if (sub === "run") {
     maxCpu: Number(val("max-cpu") ?? 0),
     host: HOST,
     commit,
+    keepCopy: flag("keep-copy"),
   };
   // (its name: --name, or the test file's, or the command's first word)
   // (a test file first — not bun test's --preload one, named before it)
