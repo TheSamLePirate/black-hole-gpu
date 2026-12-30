@@ -55,7 +55,7 @@ non publiés ([VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §16).
 **Calculs du processeur (29 déc., mini M1)** — la forêt d’Edmunds se place hors de l’image : pire image de 140–197 à 85–87 ms, mêmes arbres ; à l’arrivée à Nice, l’eau des tuiles se calcule presque quatre fois plus vite (2,7 → 0,7 s), à résultat identique. En vol, la cadence ne change pas. Un blocage du calcul des tuiles, vu trois fois sous le profileur, n’est pas revenu en huit arrivées depuis sa correction ; cause probable, pas prouvée.
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
-le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
+le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. Le banc de mutation nomme tous ses domaines en échec ; les onze qui étaient tombés sont réparés, sept à 100 % (30 déc.). La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
 
 **[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Lumière du jour refaite (B11 à B13) : image plus claire, horizon et nuages sans voile rose, heure bleue. Villes : fenêtres visibles à plus d'un kilomètre, enduits par quartier, rues qui ne sont plus vertes, immeubles reposés au sol, arbres lointains ronds (B5, B9, B14). Rivages et postes de pilotage repris (B6, B7). Coût des passes et cadence en vol inchangés sur le mini ; un bruit existant plus visible de jour, dû à l'image plus claire. Autres prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). M1 Max à vérifier.
 
@@ -402,6 +402,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-30 20:25 UTC — Onze domaines de preuves voient de nouveau les défauts qui leur échappaient (§15)
+
+- Contribution à la destination : une régression du pupitre, des salles, de l'équipage, des vaisseaux, du pas de tir, de la navette, de l'ordinateur de bord ou du son se voit avant la mise en ligne. La nuit du 30 (run 52732762204), dix de ces domaines étaient sous leur seuil ou leur plancher, et le pupitre n'avait aucun score.
+- Réalisé (branche `feat/mutation-onze`) : des tests de règles, une question par ligne du code, en une seconde (`held-rules`, `craft-taken`, `ascent-rules`, `orbiter-rules`, `pupitre-link`, `formation-off`) et des cas ajoutés aux tests existants. Rien ne change dans `src/`, aucun plancher baissé.
+- Le banc : sa copie emporte tout le dépôt (`devices/` manquait, d'où le pupitre sans score) ; la nuit et le pre-push nomment tous les domaines en échec ; un filtre de tests qui ne nomme plus rien est refusé.
+- Mesuré sur kerr-mini, passages complets : pupitre 197 sur 197, roomheld 121 sur 121 (22,2 % la nuit), crew 28 sur 28, activities 19 sur 19, rooms 39 sur 39, vessels 111 sur 111 (20,7 %), launchpad 114 sur 114.
+- Survivants de la nuit rejoués, passage complet laissé à la CI : obc et orbiter, tous vus ; il en reste deux au son et trois à la montée de la navette (des égalités exactes entre nombres réels, et deux gardes qui ne font que redire l'état). Score attendu : 100, 100, 99,0 et 98,1 %.
+- Vingt et une raisons « équivalent » ajoutées, chacune vérifiée dans le code : des lignes dites deux fois, des égalités impossibles.
+- Limites : les scores des quatre domaines longs et les nouveaux planchers viendront de la prochaine nuit.
 
 ### 2026-12-30 20:00 UTC — La carte et la mini-carte ne vibrent plus quand l'appareil est posé
 
