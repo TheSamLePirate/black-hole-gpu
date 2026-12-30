@@ -65,10 +65,10 @@ qui dérive au vent, flammes qui éclairent la fumée, le pas et la mer, de jour
 les anneaux de vapeur à Mach 1, les nuages éclairés par les flammes. **Un moteur perdu ne perd plus la navette** : retour à Kennedy avec demi-tour moteurs
 allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul tour de la Terre pour rentrer à White Sands, ou orbite basse, au choix du guidage ou de l'équipage ; ce retour se vole aussi à la main, sur l'anneau, jusqu'à la piste. **Deux non plus** : elle plane vers une piste de la côte, ou ses sept occupants sautent en parachute. Ses écrans suivent chaque phase, du compte à l'arrêt. **Elle fait tout en un choix** (roue › Tout automatique) : en orbite, à l'ISS, Hubble, retour sur une piste. **Elle s'amarre à l'ISS** : le tour complet sous la station, le contact à 3 cm/s, en automatique, à la main ou filmé. **Son bras prend Hubble** et le pose dans la soute, en automatique ou à la main. Sa mécanique s'entend, sa rentrée rougeoie au nez et aux bords d'attaque. **Elle s'apprend en cinq leçons et se joue en cinq missions. Elle part de Kennedy, s'amarre à l'ISS et rentre se poser, en un seul vol.** Vue de dehors, elle ne coûte pas plus que l'A320. Plus aucun fichier GPL v3. Plan : [navette puis hélicoptères](docs/PLAN-NAVETTE-HELICOPTERES.md).
 
-**[Les cartes AAA](docs/PLAN-CARTES-AAA.md) (30 déc., branche `feat/cartes-aaa`, mode speed)** — la carte du vol est peinte par le jeu : relief, mers, routes, noms toujours droits, trois fonds, le relief
+**[Les cartes AAA](docs/PLAN-CARTES-AAA.md) (30 déc., mode speed)** — la carte du vol est peinte par le jeu : relief, mers, routes, noms toujours droits, trois fonds, le relief
 dangereux en rouge. En grand : plan, objectifs, recherche, tout lieu cliquable, profil du terrain ; elle suit l'appareil au parking, en vol et en orbite, et se relie au globe par le zoom. La scène
 cachée derrière la carte ne coûte presque plus rien. C'est la seule carte de vol : mission et plan de vol y sont. Elle a la météo du jour, la Lune et Mars. L'ordinateur de bord a ses instruments pour chaque appareil
-et se joue à la manette, l'appareil volant toujours. À 1280×720, la carte garde 70 % de la fenêtre. Pas encore dans `main` ; M1 Max, iPad, tactile et vraie manette non vérifiés.
+et se joue à la manette, l'appareil volant toujours. À 1280×720, la carte garde 70 % de la fenêtre. Non vérifiés : Mars dans le jeu, une vraie manette, l'iPad, le tactile, le M1 Max.
 
 **« SOHO — Trente et un ans face au Soleil », le film (29 déc.)** — le documentaire de la sonde, raconté en français : 15 min 19 en 63 plans, et une version courte de 3 min 56, en HDR10 et en
 SDR. Le jeu filme la sonde, son lancement et la Terre ; le Soleil, les éruptions et les comètes sont les images de SOHO. Un film HDR10 se tourne presque trois fois plus vite qu'avant, et le
@@ -406,8 +406,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : `check:tests` 0 échec ; `check:impact` 48 explorateurs, 368 tests, 0 échec, puis les 2 touchés par les dernières retouches ; e2e sans fenêtre sur le Mac mini (M1) : `cartes` 6/6, `cartes-manette` 2/2 (nouveau),
   `missionmap` 3/3, `f35-nav` 3/3, `tars-reach` 3/3, `guides-defects-2` 5/5, `ui-explore` 5/5 (164 paires), `jetmap`, `jetmap-approach`, `approach-charts`, `ui-graph-census`, `settings-parity`, `ui-walk` verts. Mesuré dans
   `cartes` (deux passages) : 59 et 60,3 images/s de la page sous la carte en grand, 4,9 et 4,7 ms en médiane par tracé ; dans `cartes-manette` : 70,1 % de la fenêtre pour la carte à 1280×720.
-- Limites : manette simulée dans la page, pas en main ; M1 Max, iPad, tactile, vol long et hors-ligne non vérifiés ; pas d'A/B ; restent les mondes de Gargantua, la carte à pied et la console de l'équipage (C7).
-- Suite : jugement de Sam, puis fusion dans `main` (raccord avec `feat/mer-aaa` : une ligne exportée dans `ui/weather-map.ts`).
+- Limites : la carte de Mars écrite mais jamais regardée dans le jeu ; manette simulée dans la page, pas en main ; M1 Max, iPad, tactile, vol long et hors-ligne non vérifiés ; pas d'A/B ; restent les mondes de Gargantua, la carte à pied et la console de l'équipage (C7).
+- Suite : fusionnée dans `main` avec l'accord de Sam (raccord à faire par `feat/mer-aaa` : une ligne exportée dans `ui/weather-map.ts`) ; puis la carte à pied, les mondes de Gargantua, la console de l'équipage.
 
 ### 2026-12-29 23:23 UTC — Les cartes du vol et l'ordinateur de bord, première version AAA (§19, §18)
 

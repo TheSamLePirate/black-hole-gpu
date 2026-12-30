@@ -142,7 +142,7 @@ apparaissent plus.
   jeu affichait 12 à 23 images/s sur les captures ; ce n'est pas un A/B, la scène chargeait encore.
 - **30 déc., C5 à C8, même machine :** `cartes` 6/6, `cartes-manette` 2/2, `ui-explore` 5/5, `missionmap` 3/3, `f35-nav` 3/3, `tars-reach` 3/3, `guides-defects-2` 5/5 ; `jetmap`, `jetmap-approach`,
   `approach-charts`, `ui-walk`, `ui-graph-census` et `settings-parity` verts ; 48 explorateurs sans échec.
-- **Pas vérifié :** le M1 Max, l'iPad et le tactile, une vraie manette (simulée dans la page), un vol long, le hors-ligne.
+- **Pas vérifié :** la carte de Mars dans le jeu, le M1 Max, l'iPad et le tactile, une vraie manette (simulée dans la page), un vol long, le hors-ligne.
 
 ## 6. Décisions de Sam (30 décembre 2026)
 
