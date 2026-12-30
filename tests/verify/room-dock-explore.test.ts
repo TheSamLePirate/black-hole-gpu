@@ -1,7 +1,9 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { netDock } from "../../src/controller/docking";
 import type { DockInfo } from "../../src/controls";
+import { fixOf } from "../../src/controller/spacecourse";
 import { fleet } from "../../src/fleet";
+import { holds } from "../../src/game/spacecourse";
 import { NetClient } from "../../src/net/client";
 import { runBot } from "../../src/net/bot";
 import { VESSELS } from "../../src/vessels";
@@ -21,7 +23,9 @@ import { type NetSessionT, page, pilotSession, startRooms, until } from "./room-
 //   RDOCK-2:PRESENT  nothing docked to or from a player not heard in our room — Bob gone, or we gone;
 //   RDOCK-3:NO-CYCLE never each the other's guest (one assembly flown by one of the two: netGuest — the lighter latches);
 //   RDOCK-4:CRAFT    held to Bob's only while flying the craft that docked (another craft taken: let go);
-//   RDOCK-5:LET-GO   Bob's undocking heard, both in the room: his link gone.
+//   RDOCK-5:LET-GO   Bob's undocking heard, both in the room: his link gone;
+//   RDOCK-6:HOST     our controller told somebody is docked to our craft (netHosting: the lessons read it) exactly when he is — in the
+//                    room, connected; out of it, or cut from it, nobody is.
 
 setDefaultTimeout(600_000);
 // (depth 2: 6 states, 40 transitions, ~36 s on the M1 Max — every pair of the eight actions, the server's round trips in each)
@@ -94,6 +98,7 @@ function capture(w: W): string | null {
 }
 
 const mySlot = (w: W) => w.pilot.room?.slot ?? -1;
+const linkOf = (w: W) => (w.pilot as unknown as { link: { onclose: ((why?: string) => void) | null } }).link;
 const linksOf = (w: W) => (w.ns as unknown as { links: Map<number, { host: number }> }).links;
 /** a room event of Bob's heard by the pilot's session (its frames run meanwhile, as the page's loop) — or not, within 400 ms */
 const heard = (w: W, f: () => boolean) =>
@@ -165,6 +170,12 @@ export function dockViolations(w: W, act: string): { id: string; why: string }[]
   // (his undocking heard while both in the room: his link gone — the session's « undock » event, 10 Dec 2026: its bench's survivors)
   if (w.bobLast === "undock" && links.has(w.bobSlot) && w.pilot.room && w.bob.net.room)
     out.push({ id: "RDOCK-5:LET-GO", why: `${act}: Bob undocked, his link ${w.bobSlot} → ${links.get(w.bobSlot)?.host} kept` });
+  const guest = w.pilot.status === "online" && [...links.values()].some((l) => l.host === me);
+  if (!!c.netHosting !== guest)
+    out.push({
+      id: "RDOCK-6:HOST",
+      why: `${act}: the controller told ${c.netHosting ? "a guest" : "none"}, the links say ${guest ? "one" : "none"}`,
+    });
   return out;
 }
 
@@ -273,6 +284,79 @@ describe("V8 — two spacecraft docked in a room, through the real server", () =
     console.log(`  ${[...causes.keys()].join(" · ") || "nothing seen"}`);
     expect([...causes.keys()].some((k) => k.startsWith("RDOCK-2:PRESENT "))).toBe(true);
   });
+
+  test("witness RDOCK-6: Bob docked to us and our controller not told — seen; told, nothing", async () => {
+    const w = await setup();
+    try {
+      page(() => w.ns.frame(1 / 60));
+      await ACTIONS.find((a) => a.id === "bob:dock")!.run(w);
+      page(() => w.ns.frame(1 / 3));
+      expect(w.run.c.netHosting).toBe(true);
+      expect(dockViolations(w, "bob:dock").map((x) => x.id)).toEqual([]);
+      w.run.c.netHosting = false;
+      expect(dockViolations(w, "inject").map((x) => x.id)).toEqual(["RDOCK-6:HOST"]);
+    } finally {
+      await teardown(w);
+    }
+  });
+
+  test("witness RDOCK-6: the word that he is gone lost out of the room, as before 30 Dec 2026 — seen; the game's own code, nothing", async () => {
+    const seen = async (deaf: boolean) => {
+      const causes = new Map<string, string[]>();
+      const s = spec(causes, 2);
+      await exploreAsync({
+        ...s,
+        setup: async () => {
+          const w = await s.setup();
+          let told = false;
+          if (deaf)
+            Object.defineProperty(w.run.c, "netHosting", {
+              configurable: true,
+              get: () => told,
+              set: (v: boolean) => {
+                if (w.pilot.room) told = v;
+              },
+            });
+          return w;
+        },
+        actions: s.actions.filter((a) => ["bob:dock", "pilot:leave"].includes(a.id)),
+      });
+      return [...causes.keys()];
+    };
+    expect(await seen(true)).toEqual(["RDOCK-6:HOST pilot:leave"]);
+    expect(await seen(false)).toEqual([]);
+  });
+
+  // (what reads it: the space lessons, challenges and co-op missions — controller/spacecourse.ts fixOf)
+  for (const [how, end] of Object.entries<(w: W) => unknown>({
+    "the room left": (w) => w.pilot.leave(),
+    "the room taken by another tab": (w) => linkOf(w).onclose!("replaced"),
+    "the connection lost": (w) => linkOf(w).onclose!(),
+    "Bob gone first": async (w) => (w.bob.stop(), await until(() => w.pilot.room?.members.length === 1, 1500)),
+    "Bob undocked": (w) => ACTIONS.find((a) => a.id === "bob:undock")!.run(w),
+  }))
+    test(`${how} with Bob docked to us: no exercise is won docked any more`, async () => {
+      const w = await setup();
+      const docked = () => holds({ docked: true }, { ...fixOf(w.run.c, null), stepT: 0 });
+      const frame = () => page(() => w.ns.frame(1 / 60));
+      try {
+        frame();
+        expect(docked()).toBe(false);
+        await ACTIONS.find((a) => a.id === "bob:dock")!.run(w);
+        frame();
+        expect(docked()).toBe(true);
+        await end(w);
+        frame();
+        expect([docked(), dockViolations(w, how).map((x) => x.id)]).toEqual([false, []]);
+        if (how !== "the connection lost") return;
+        // (taken back, Bob there still: docked again)
+        expect(await until(() => w.pilot.status === "online" && !!w.pilot.room, 5000)).toBe(true);
+        frame();
+        expect([docked(), dockViolations(w, "back").map((x) => x.id)]).toEqual([true, []]);
+      } finally {
+        await teardown(w);
+      }
+    });
 
   test("witness RDOCK-5: Bob's undocking not heard — his link kept is seen; heard, nothing", async () => {
     const w = await setup();

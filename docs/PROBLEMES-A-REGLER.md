@@ -119,6 +119,18 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 ## Relevé par le banc de mutation (30 décembre 2026)
 
+### ~~Salle quittée avec un joueur amarré à notre vaisseau : le jeu croit qu'il y est encore~~ (relevé et réglé le 30 décembre 2026, `fix/net-hosting`)
+
+- **Vu** : explorateur `room-dock-explore`, invariant RDOCK-6, vrai serveur de salles, en deux gestes : Bob s'amarre à notre Ranger, puis nous quittons la salle. `netHosting` restait vrai, et une leçon, un défi ou une mission « amarré » se validait à tort. De même connexion perdue.
+- **Cause** : `src/ui/netsession.ts` `frame` ne le remettait à jour que dans une salle, sans regarder la connexion.
+- **Réglé** : il retombe hors de la salle et hors connexion. Garde : RDOCK-6 sur tous les états, le défaut remis vu, cinq tests sur ce que lisent les exercices.
+
+### L'hôte coupé plus de trois secondes : le joueur amarré se relâche, l'hôte l'apprend-il ? (lu dans le code le 30 décembre 2026, pas encore observé)
+
+- **Lu** : l'hôte muet, l'invité se relâche au bout de 3 s (`src/controller/docking.ts` `flyNetDocked`) et dit « undock » à la salle. L'hôte coupé ne peut pas l'entendre, et à son retour chacun ne redit que ses amarrages en cours (`tellHardState`), pas leur fin.
+- **Effet possible** : l'hôte garderait l'invité dessiné à son port, et se croirait amarré, jusqu'à ce que l'invité parte.
+- **Piste** : deux vraies sessions dans l'explorateur de salle, l'hôte coupé 4 s ; si c'est vu, l'invité libre le redit aussi.
+
 ### Hélicoptères : le rotor traverse parfois le bord d'un sapin sans que le jeu le voie (relevé le 30 décembre 2026, `feat/mutation-heli-drone`)
 
 - **Où** : `src/heli/world.ts` `discDepth`. Le disque du rotor n'est essayé qu'en un ou deux points : le plus proche de l'axe du sapin et, pour un mur, le bord et le milieu.
