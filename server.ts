@@ -8,6 +8,7 @@ import { createGisProxy } from "./server/gis-proxy";
 import { pinnedDistroPath } from "./scripts/obc-distro";
 import { labEarth, labEarthStatus } from "./server/lab-earth";
 import { coiWanted, withCoi } from "./src/obc/isolation";
+import { NEAR_SEA_PARTS } from "./src/sea/near/parts";
 import { type WispSession, wispClose, wispDrain, wispMessage, wispOpen, wispPolicyFromEnv, wispUpgrade } from "./server/wisp-relay";
 
 const port = Number(process.env.PORT ?? 3000);
@@ -177,6 +178,17 @@ const server = Bun.serve({
       if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
       return new Response(await r.outputs[0]!.text(), { headers: { "content-type": "text/javascript" } });
     },
+    // (the near sea — PLAN-MER-PROCHE-AAA —: its water and its workers, fetched the first time the camera comes near the sea)
+    ...Object.fromEntries(
+      NEAR_SEA_PARTS.map(([name, entry]) => [
+        `/near-sea/${name}`,
+        async () => {
+          const r = await Bun.build({ entrypoints: [entry], target: "browser", minify: !dev });
+          if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
+          return new Response(await r.outputs[0]!.text(), { headers: { "content-type": "text/javascript" } });
+        },
+      ]),
+    ),
     "/obc/term.js": async () => {
       const r = await Bun.build({ entrypoints: ["./src/obc/term-module.ts"], target: "browser", minify: !dev });
       if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });

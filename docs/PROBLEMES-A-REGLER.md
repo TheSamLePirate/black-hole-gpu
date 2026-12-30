@@ -22,6 +22,161 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : `src/world/runways.ts` gardait 40 carrés de 5° ; une vue qui en demande plus jetait les siens à mesure qu'ils arrivaient, et les redemandait au réseau.
 - **Réglé** : un carré demandé depuis moins de 10 s n'est jamais jeté ; `tests/runways.test.ts` compte une seule demande par carré (l'ancienne règle y échoue).
 
+## Relevés en faisant la mer de près (29 décembre 2026, branche `feat/mer-aaa`, M1 Max)
+
+### ~~Sous l'eau, le reflet des bateaux se tient à l'envers sur le fond~~ réglé sur `film/mer` (`ship.ts imagedInSea`, 30 déc., signalé par Sam sur le film)
+
+- **Où** : plan « dessous » du film, Porquerolles, l'œil à 3 m sous la surface, deux voiliers à une cinquantaine de mètres et plus ([avant](progress/mer-proche/reflet-sous-eau-avant-2026-12-30.jpg)).
+- **Cause** : l'image d'un appareil dans la mer est dessinée sous le plan de la mer (`ship.wgsl mirrorVs`), sans demander où est l'œil. Elle n'est plus dessinée quand il est sous l'eau.
+- **Preuve** : `tests/sea-image.test.ts` ; dans l'image, la reprise du plan (à relire). **Reste** : les coques du trafic n'ont pas de carène, vue de dessous la coque est une boîte posée sur la surface.
+
+### ~~Mer proche : le reflet des bateaux ne suit pas les vagues, et ils ne font pas d'ombre sur l'eau~~ réglé sur `feat/mer-aaa` (30 déc., signalé par Sam)
+
+- **Causes** : au reflet que l'eau de la mer proche fait déjà, vague par vague, s'ajoutait la copie retournée du bateau sous un plan plat ; et cette mer ne lisait aucune ombre du jeu.
+- **Correctif** : la copie plate seulement au-delà de la mer proche ; l'ombre des appareils et des bateaux dessinée sur l'eau au repos, puis lue sous chaque vague. [Avant et après](progress/mer-proche/bateaux-reflet-ombre.jpg).
+  **Preuve** : e2e `near-boats`, `tests/sea-image.test.ts`. **Reste** : l'ombre propre de l'appareil n'est pas là, vue de son cockpit ; la mer du large (au-delà de 700 à 1 500 m) reste comme avant ; coût non mesuré.
+
+### ~~Une bande de sable au large pendant une demi-minute, à l'arrivée au bord de l'eau~~ réglé sur `feat/mer-aaa` (30 déc.)
+
+- **Vu** : Porquerolles, 26 m de haut, à 640 à 930 m vers le nord ([capture](progress/mer-proche/bande-de-sable.jpg)), `near-boats`. **Cause** : les carrés d'eau préparés sur le premier relief, grossier, y sont secs ;
+  le relief fin arrivé, ils étaient refaits du plus proche au plus lointain, justes ou faux, un toutes les une à deux secondes.
+- **Correctif** : les faux d'abord (`vendor/overclock pager.js`, déclaré dans `OURS`), avec trois fois plus de temps, et la première image attend qu'il n'y en ait plus, 20 s au plus ; la mer du jeu reste là en attendant.
+  **Preuve** : e2e `near-first` : 0 % de points faux à la première image, 4,4 % sans l'attente. **Prix** : cette première image est venue 5,6 s plus tard (un essai de chaque).
+
+### Sous l'eau, une coque lointaine ne se voit que par un trait sombre à son contour (30 déc.)
+
+- **Où** : `near-boats` `calm-below`, coques à 80 m et plus ([capture](progress/mer-proche/bateaux-ombre-fond.jpg), en haut). **Cause** : non cherchée ; présent avec et sans l'ombre. À regarder d'abord : l'eau posée
+  sur le bord des coques par `nearAt`, à 75 %.
+
+### ~~Porquerolles : sous l'eau, plus de fond, tout est bleu~~ réglé sur `feat/mer-aaa` (30 déc., vu par la session du film)
+
+- **Où** : 43,01206 / 6,23107, l'œil à 3,2 m sous l'eau. Ce n'était pas la caméra, bien tenue au-dessus du fond (`near-floor`), mais le fond : 11,7 m au lieu des 2,1 m mesurés.
+- **Cause** : les profondeurs mesurées étaient gardées pour 64 carrés, jetées dans l'ordre où on les avait demandées. Le relief lointain en demande davantage : celles du rivage où l'on est
+  partaient les premières, et le fond devenait l'estimation d'une côte rocheuse.
+- **Correctif** : la moins utilisée part d'abord, jamais celles du rivage où l'on est (`shore-relief.ts LastUsed`, `earth-tiles.ts holdDepths`), redemandées si elles manquent. **Preuve** :
+  `tests/shore-relief.test.ts` (l'ancien ordre les perd), e2e `near-floor` (Porquerolles 2,35 m, Pampelonne 4,65 m, vus de haut puis plongés ; profondeurs retirées : 11,7 m).
+
+### ~~Une colonne noire sur l'eau, à l'heure bleue devant une ville~~ réglé sur `feat/mer-aaa` (30 déc., trouvé à la relecture du film)
+
+- **Vu** : plan « nuit » du film, Nice, 10 juillet 2026 à 20 h 02 min 56 s UTC, l'œil à 6 m ([avant et après](progress/mer-proche/colonne-noire.jpg)). Ni la sonde du ciel (une valeur
+  non définie écrite dedans : l'eau reste finie), ni l'hélicoptère (la colonne est là sans lui).
+- **Cause** : l'anneau des lumières de la ville (`shore-lights.wgsl put`). Le poids d'un pixel était tronqué à l'entier, sa distance non : une façade à peine éclairée pesait 0 et sa direction
+  tombait 19 fois au-delà de la plus grande distance (lu dans l'anneau, à 359,6°), donc à l'infini ; son reflet, non défini, sortait noir.
+- **Correctif** : le poids est un entier avant d'être multiplié ; les parts relues sont tenues sous 1. **Preuve** : e2e `shore-ring` (quatre minutes : 0,95 fois la plus grande distance au plus,
+  aucun noir ; défaut remis : au-delà), `tests/shore-lights.test.ts`.
+
+### ~~Le cockpit devient transparent là où est la mer proche~~ réglé sur `feat/mer-aaa` (30 déc., signalé par Sam sur le film)
+
+- **Vu** : plan « cockpit » du film, EC130 au large de l'Estérel, 80 m ([avant et après](progress/mer-proche/cockpit.jpg)). **Quand** : vue de l'intérieur, image rendue sans mise à l'échelle temporelle (TAAU) — un film à
+  l'échelle 1, un écran à sa pleine résolution. **Cause** : `ship.wgsl composeMot` inscrivait la cabine à la distance 0, au sens de « tout près » ; toutes les passes lisent 0 comme « rien ici ».
+- **Correctif** : `CABIN_AT`, une distance infime mais positive ; la mer proche s'arrête sur ces pixels. Les faisceaux des phares et les lumières du rivage lisaient la même distance : corrigés à la source.
+- **Preuve** : e2e `near-cockpit`, trois appareils, avec et sans TAAU : 0 à 3 % des points de la cabine changent ; défaut remis, 41 à 43 %. `tests/cabin-depth.test.ts` garde les constantes.
+
+### Mer proche, temps arrêté : l'image plus douce, les bords en escalier avec la mise à l'échelle temporelle
+
+- **Où** : `near-cockpit`, EC130, temps arrêté, TAAU : tout l'appareil est plus flou avec la mer proche que sans (30 déc.). **Cause** : non cherchée ; non vu sans TAAU. À vérifier d'abord : temps en marche.
+
+### Nuages au ras de l'horizon : des taches claires, floues, à bords droits (30 déc.)
+
+- **Où** : `bun run e2e near-sound`, Almanarre, 10 juillet 2026 à 15 h 35 UTC, vers l'ouest, temps « fair », Mac chargé, 10 à 30 images/s ([capture](progress/mer-proche/nuages-carres.jpg)).
+- **Cause** : non cherchée ; non vérifié mer proche éteinte. À regarder d'abord : la résolution des nuages lointains quand la cadence tombe.
+
+### ~~Mer proche : plus aucun rouleau pendant des minutes quand le relief s'affine~~ réglé sur `feat/mer-aaa` (30 déc.)
+
+- **Causes** : un rivage dont le sol change pendant son calcul était jeté à l'arrivée ; le suivant n'avait que 1,2 ms par image pour prévoir ce qui y casse. **Preuve** : `tests/near-charts.test.ts`
+  (échoue avec le défaut remis), e2e `near-sound` (aucune vague annoncée avant, 6 à 8 après).
+- **Reste** : 9,4 s de processeur par rivage recalculé, une minute et plus sur un Mac surchargé.
+
+### ~~Copacabana, Reynisfjara : le relief mondial dresse des murs sur la mer~~ réglé sur `feat/mer-aaa` (`shore-relief.ts`, 29 déc.)
+
+- **Cause trouvée** : les tuiles Terrarium elles-mêmes, +20 à +27 m de terre au large ; pas leur raccord. Le trait de côte d'OpenStreetMap les corrige.
+
+- **Où** : `WORLD_BEFORE=1 WORLD_SPOTS=copacabana,reynisfjara bun run e2e near-sea-world` ([Copacabana](progress/mer-proche/monde-copacabana-above-before.jpg),
+  [Reynisfjara](progress/mer-proche/monde-reynisfjara-above-before.jpg)). **Vu** : la mer en plateau d'une trentaine de mètres, à parois verticales, le long de la plage ; un canal
+  entre deux murs en Islande. **Preuve** : vu mer proche allumée **et éteinte** : le défaut n'est pas le sien. **Cause** : non cherchée ; à regarder d'abord : les tuiles
+  mondiales sur la mer et leur raccord (`src/system/tile-seams.ts`, entré le 29 décembre). Tant qu'il est là, aucune mer n'y est juste.
+
+### ~~Hors des relevés nationaux, le rivage est lu trop grossièrement~~ réglé sur `feat/mer-aaa` (OpenStreetMap, 29 déc.)
+
+- **Vu** : Bora Bora (sable et lagon du jeu en travers de l'eau), Nazaré (liserés clairs au pied des rochers). **Piste** : le trait de côte d'OpenStreetMap ou de
+  WorldCover comme vérité terre / mer, au lieu de « plus haut que 0,6 m ».
+
+### ~~Porquerolles, En-Vau : des îles et des plaques sombres posées sur la mer~~ réglé sur `film/mer` (`shore-relief.ts falseGround`, 30 déc.)
+
+Relevé le 30 décembre 2026 en tournant le film du bord de mer (kerr-mini). Le relevé de l'IGN relie ses derniers points au-dessus des herbiers par de grandes nappes de 1 à 4 m de haut,
+larges de cent mètres ; `clearRidges` n'ôte que les bandes étroites, et la règle du rivage gardait ces nappes comme des bancs découverts par la marée. Elles passent sous l'eau quand le fond
+mesuré y est à plus de 1,5 m (à plus de 120 m du bord), ou en Méditerranée, sans marée (à plus de 12 m du bord). Perdu avec elles : un rocher bas, large et absent de la carte.
+
+### ~~En-Vau : le fond casse net, en ligne droite, à l'entrée de la calanque~~ réglé sur `feat/mer-aaa` (`clearRidges`, 29 déc.)
+
+- **Cause trouvée** : le relevé de l'IGN porte sur la mer de fausses crêtes de 2 à 3 m, tendues d'un dernier écho à l'autre ([après](progress/mer-proche/envau-above.jpg)).
+  Les étroites et basses sont ôtées ; un rocher de moins de 4 m et de moins de 24 m de large, absent de la carte, part avec elles.
+
+- **Où** : `NEAR_SPOT=envau NEAR_VIEWS=above bun run e2e near-sea`. **Vu** : un haut-fond sableux battu par la houle, bordé d'une arête droite côté large.
+- **Preuve** : une vue. **Cause** : non cherchée ; supposée : la côte la plus proche change d'une cellule à l'autre (roche, sable) dans `near-coast.ts`.
+
+### ~~Les fonds près des côtes sont devinés~~ réglé sur `feat/mer-aaa` (EMODnet, NOAA, 29 déc.)
+
+- **Mesuré** (EMODnet, `depth_sample`) : 15,6 m d'eau à 200 m de la plage de Cavalière ; notre profil de sable en met 4 à 5. Notre bathymétrie mondiale donne
+  1,5 à 3,8 m jusqu'à 900 m de l'Almanarre. **Piste** : EMODnet ou Litto3D (SHOM), préparés hors du jeu.
+
+### Marée basse : au-delà de 4 à 5 km, l'estran reste en partie peint en mer
+
+- **Où** : `TIDE_SPOTS=montsaintmichel bun run e2e near-tide` (29 déc. 2026), bande bleue derrière le Mont. **Cause** (lue) : les tuiles de plus de 40 m par pixel ne connaissent pas le fond ;
+  on y garde la mer plutôt que d'en faire un plateau. **Piste** : porter les fonds aux niveaux z 10 et 11.
+
+### Marée : le bord de l'eau se mouchette sur un estran presque plat
+
+- **Où** : Saint-Malo à basse mer ([capture](progress/mer-proche/maree-saintmalo.jpg)), une dizaine de mètres au-dessus de l'eau. **Cause** (supposée) : le micro-relief au mètre, d'un côté et de
+  l'autre du niveau, quand la mer proche décide par cases de 4 m.
+
+### ~~La nuit, les feux du rivage et des navires ne se reflètent pas dans la mer proche~~ réglé sur `feat/mer-aaa` (`src/world/shore-lights`, 29 déc.)
+
+- **Reste** : les avions n'y sont pas ; de plus de 400 m de haut, rien ; une lumière jamais vue depuis qu'on est là n'est pas sur l'eau.
+
+- **Où** : `LIFE_VIEWS=night bun run e2e near-life` (29 déc. 2026, [planche](progress/mer-proche/meteo-nuit.jpg)). **Vu** : la ville brille à l'horizon, l'eau devant elle reste noire ; seuls la
+  Lune et les phares y font un chemin. **Piste** : la passe `lighthouse glints` étendue aux feux des navires et à une somme des feux de la ville par direction.
+
+### Lumières de la ville sur l'eau : quelques traits en escalier vers 100 à 300 m
+
+- **Où** : `LIFE_VIEWS=lamps,night bun run e2e near-life` ([planche](progress/mer-proche/ville-nuit.jpg)). **Cause** (lue) : la pente des vagues vient des profondeurs, à la résolution interne ; au ras de
+  l'eau une rangée couvre plusieurs mètres. **Piste** : la normale écrite par la mer elle-même, au lieu de la relire.
+
+### Pluie et tempête : les montagnes lointaines restent bleues, un liseré clair court sur l'horizon
+
+- **Où** : `LIFE_VIEWS=storm,rain bun run e2e near-life` ([planche](progress/mer-proche/meteo-nuit.jpg)). **Cause** (supposée) : l'air du jeu entre l'œil et le relief est éclairé par le Soleil
+  d'un ciel sans nuages, et la mer lointaine du jeu de même. **Preuve** : une vue de chaque ; présent hors de la mer proche, non vérifié mer proche éteinte.
+
+### `room-held-explore` : le contre-essai de l'A320 passe ou échoue selon la charge du Mac
+
+- **Vu** (29 déc. 2026, `check:impact`, quatre e2e lancés à côté) : « our a320 held 450 m… without its guard, lost » : sans protection, l'A320 passe 62 m au-dessus du relief au lieu de le
+  toucher ; seul, deux fois de suite, il le touche (−1 et −2 m). L'avion protégé passe toujours. **Cause** (supposée) : le pas de la salle suit l'horloge du Mac (« the room's pace stretches
+  these seconds »). **Piste** : une horloge pilotée par le test.
+
+### ~~Polders : les champs sous le niveau de la mer sont inondés par l'eau du jeu~~ réglé sur `feat/mer-aaa` (30 déc.)
+
+- **Vu** : Texel, Zuidplas, Flevoland ([avant et après](progress/mer-proche/polders.jpg)). **Causes**, trois : la bande de sable mouillé et le film des vagues s'étalaient sur tout champ sous la mer, à marée haute ; une règle
+  effaçait les lacs, les canaux et les fossés des polders ;
+  la mer proche prenait un canal pour la mer, avec ses vagues et son sable.
+- **Correctif** : `trace.wgsl liteMaterial` et `liteWater`, `near-coast.ts shut` (une eau intérieure n'est la mer que si elle la rejoint). **Preuve** : e2e `near-polder`, qui échoue sur l'ancien code ;
+  `tests/near-coast.test.ts`, `tests/shore-relief.test.ts`.
+- **Reste** : tant que le niveau 12 du relief n'est pas arrivé (jusqu'à une demi-minute quand on y est posé d'un coup), les champs lointains sont encore de l'eau ; un étang relié à la mer par un canal
+  peut changer d'eau quand on s'en approche ; la limite entre deux sortes d'eau se voit sur les grands lacs, vers 3 et 14 km. Le sol reste à 0 au lieu de −2 à −6 m : [étude](ETUDE-SOL-SOUS-LA-MER-2026-12-30.md).
+
+### Derrière les plages du monde, le sol porte encore les toits du front de mer
+
+- **Vu** : Copacabana, des collines de 10 à 20 m sous les immeubles ([capture](progress/mer-proche/monde-copacabana-above.jpg)). **Cause** (lue) : le radar mesure les toits.
+  La correction s'arrête à 80 m derrière la plage. **Piste** : un relief sans bâtiments (licence à vérifier).
+
+### EMODnet répond lentement et parfois pas
+
+- **Mesuré** (29 déc., quinze lectures) : 0,3 à 12 s la tuile, des erreurs 502 passagères. Le jeu ne l'attend pas, les fonds arrivent après. **Piste** : préparer nos propres
+  tuiles de fonds et les servir (Litto3D en France).
+
+### Des rochers bas de moins de 4 m manquent ou s'arrondissent
+
+- **Cause** (lue) : la côte est lue sur des cellules de 4 m ; une cellule est à terre si cinq des neuf voisines le sont.
+
 ## Relevés en tournant le film de SOHO (29 décembre 2026)
 
 ### La nuit, vus de 175 km, les nuages sont des taches beiges à bords durs (relevé le 29 décembre 2026, `film/soho`, kerr-mini)

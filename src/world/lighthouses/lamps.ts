@@ -6,7 +6,7 @@
 // Pure (tests/lighthouses-lamps.test.ts).
 
 import { geodeticToCart, WGS84_A, WGS84_F } from "../../system/ellipsoid";
-import { COLOUR_RGB, lightAt } from "./character";
+import { COLOUR_RGB, lampAt } from "./character";
 import { E_THRESHOLD, geographicRange, illuminanceAt } from "./range";
 import type { Light, Lighthouse } from "./tiles";
 
@@ -57,7 +57,7 @@ export interface Lamp {
   distance: number;
   /** the bearing of the eye from the light [°, true] */
   bearing: number;
-  /** the light showing now (0…1) */
+  /** the light showing now (0…1): it rises and falls with the beam that passes (character.ts lampAt) */
   level: number;
   /** the depth's margin [m] (the lantern's radius, when its tower is drawn: set by the frame) */
   margin?: number;
@@ -77,13 +77,15 @@ export function inSector(b: number, s: [number, number]): boolean {
 }
 
 /** The light of a lighthouse that faces an eye at `bearing` (true, from the light): the one whose sector holds the bearing from
- *  seaward; an all-round one otherwise; none in an obscured sector or outside every sector. */
+ *  seaward; an all-round one otherwise — the turning optic before a fixed light of its size: Saint-Mathieu's directional light, its
+ *  sector missing in the data, hid its flash and its beam (Sam, 29 Dec 2026) —; none in an obscured sector or outside every sector. */
+const weight = (l: Light) => l.intensity * (l.ch.rotating ? 4 : 1);
 export function lightFacing(L: readonly Light[], bearing: number): Light | null {
   const seaward = (bearing + 180) % 360;
   let allRound: Light | null = null;
   for (const l of L) {
     if (!l.sector) {
-      if (!l.obscured && (!allRound || l.intensity > allRound.intensity)) allRound = l;
+      if (!l.obscured && (!allRound || weight(l) > weight(allRound))) allRound = l;
       continue;
     }
     if (inSector(seaward, l.sector)) return l.obscured ? null : l;
@@ -123,7 +125,7 @@ export function lighthouseLamps(about: readonly { l: Lighthouse; d: number }[], 
     const bearing = bearingTo(l.lat, l.lon, P, eye);
     const light = lightFacing(l.lights, bearing);
     if (!light) continue;
-    const now = lightAt(light.ch, o.t + l.phase, bearing);
+    const now = lampAt(light.ch, o.t + l.phase, bearing);
     const full = illuminanceAt(light.intensity, distance, o.visibility);
     if (full < LAMP_FLOOR) continue;
     const colour = light.ch.colours[now.colour] ?? light.ch.colours[0] ?? "W";

@@ -9,7 +9,7 @@
 // over the beams' reach (BEAM_REACH). Pure.
 
 import { geodeticToCart, WGS84_A, WGS84_F } from "../../system/ellipsoid";
-import { COLOUR_RGB } from "./character";
+import { beamSigmaDeg, COLOUR_RGB } from "./character";
 import { type LampView, lightFacing, lightPlace, unitLuminance } from "./lamps";
 import type { Lighthouse } from "./tiles";
 import { beamAzimuths } from "./tower";
@@ -22,8 +22,6 @@ export const MAX_BEAM_LIGHTHOUSES = 4;
 export const MAX_BEAMS = 12;
 /** the beam's half-height (Gaussian σ) [rad]: a Fresnel lens's vertical spread */
 export const BEAM_SIGMA_V = (2.5 * Math.PI) / 180;
-/** its narrowest half-width [rad] */
-export const BEAM_SIGMA_H_MIN = (0.5 * Math.PI) / 180;
 /** the haze's asymmetry (Henyey–Greenstein) */
 export const HAZE_G = 0.6;
 /** samples a beam a ray */
@@ -90,7 +88,7 @@ export function lighthouseBeams(about: readonly { l: Lighthouse; d: number }[], 
         intensity: p.I,
         rgb: unitLuminance(COLOUR_RGB[ch.colours[b.colour] ?? ch.colours[0] ?? "W"]),
         // (the flash's width the beam's full width at its 1/e² — the light seen « on » while it passes)
-        sh: Math.max(((b.width / 2) * D) / 1.2, BEAM_SIGMA_H_MIN),
+        sh: beamSigmaDeg(b.width) * D,
         sv: BEAM_SIGMA_V,
         h: T?.focal ?? l.focal,
       });

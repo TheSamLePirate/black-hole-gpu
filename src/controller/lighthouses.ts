@@ -11,6 +11,8 @@ import { geoidDeg } from "../system/geoid-grid";
 import { type Lamp, type LampView, lighthouseLamps } from "../world/lighthouses/lamps";
 import { type Beam, hazeSigma, lighthouseBeams } from "../world/lighthouses/beams";
 import { type Glint, type GlintSea, glintSea, lighthouseGlints } from "../world/lighthouses/glints";
+import { compass, type ShoreSea, shoreShare } from "../world/shore-lights/lights";
+import { seaTide } from "../sea/tide";
 import { type Lighthouse, lighthousesAbout } from "../world/lighthouses/tiles";
 import { type TowerProfile, towerMaskRing, towerMesh, towerProfile } from "../world/lighthouses/tower";
 import { heritageMesh, heritageOf, heritageProfile } from "../world/lighthouses/heritage";
@@ -107,6 +109,32 @@ let held: number | null = null;
  *  roughness under the glints) — the weather's: the place's, the craft's, the real one */
 const sky = { at: -1e9, sunAlt: -90, visibility: DEFAULT_VISIBILITY, wind: 5 };
 
+function readSky(view: CameraController, g: { lat: number; lon: number; alt: number }, s: Settings, simTime: number) {
+  const wall = Date.now();
+  if (wall - sky.at <= 1000 && wall >= sky.at) return;
+  sky.at = wall;
+  const D = Math.PI / 180;
+  sky.sunAlt = altitudeAt("sun", g.lat * D, g.lon * D, Math.max(g.alt, 0), utcOf(simTime));
+  const W = view.weatherNow ?? weatherHere(s, { body: "earth", lat: g.lat, lon: g.lon }, daysOf(simTime), view.weatherReal, wall / 1000);
+  sky.visibility = W.visibility ?? DEFAULT_VISIBILITY;
+  sky.wind = W.wind?.u10 ?? sky.wind;
+}
+
+/** The sea about the eye for the shore's lights on it (world/shore-lights), with the haze's extinction [1/m]; null: off the Earth, by day, from
+ *  high up, under the water. The lighthouses' setting has no say in it. */
+export function shoreLightsFrame(view: CameraController, s: Settings, simTime: number): { sea: ShoreSea; haze: number } | null {
+  const E = earthView(view);
+  const g = view.geoNow();
+  if (!E || !g) return null;
+  readSky(view, g, s, simTime);
+  const h = g.alt - seaTide();
+  const share = shoreShare(sky.sunAlt, h);
+  if (!(share > 0)) return null;
+  const toCam = (v: readonly number[]) => E.toCam(E.toHome(v as Vec3)) as [number, number, number];
+  const sea = glintSea(g.lat, g.lon, h, sky.wind, toCam);
+  return sea && { sea: { ...sea, ...compass(g.lat, g.lon, sea.up, toCam), share }, haze: hazeSigma(sky.visibility) };
+}
+
 export function lighthouseFrame(view: CameraController, s: Settings, running: boolean, simTime?: number): Lamp[] {
   const t = running || held === null ? Date.now() / 1000 : held;
   held = running ? null : t;
@@ -114,15 +142,7 @@ export function lighthouseFrame(view: CameraController, s: Settings, running: bo
   const E = earthView(view);
   const g = view.geoNow();
   if (!E || !g) return none();
-  const wall = Date.now();
-  if (simTime !== undefined && (wall - sky.at > 1000 || wall < sky.at)) {
-    sky.at = wall;
-    const D = Math.PI / 180;
-    sky.sunAlt = altitudeAt("sun", g.lat * D, g.lon * D, Math.max(g.alt, 0), utcOf(simTime));
-    const W = view.weatherNow ?? weatherHere(s, { body: "earth", lat: g.lat, lon: g.lon }, daysOf(simTime), view.weatherReal, wall / 1000);
-    sky.visibility = W.visibility ?? DEFAULT_VISIBILITY;
-    sky.wind = W.wind?.u10 ?? sky.wind;
-  }
+  if (simTime !== undefined) readSky(view, g, s, simTime);
   lighthouseStats.sunAlt = sky.sunAlt;
   // (by day the lights are out: no lamps, no beams — the towers stand)
   if (simTime !== undefined && sky.sunAlt > LIGHT_UP_SUN_ALT) {
@@ -148,7 +168,7 @@ export function lighthouseFrame(view: CameraController, s: Settings, running: bo
   const lamps = lighthouseLamps(about, V, { visibility, t, reach: LIGHTHOUSE_REACH });
   beamsNow = s.lighthouseBeams ? lighthouseBeams(about, V, { t, visibility }) : [];
   // (the lamps on the sea: the brightest showing, the sea's roughness the weather's wind)
-  const sea = glintSea(g.lat, g.lon, g.alt, sky.wind, V.toCam);
+  const sea = glintSea(g.lat, g.lon, g.alt - seaTide(), sky.wind, V.toCam);
   const glints = sea ? lighthouseGlints(lamps, hazeSigma(visibility)) : [];
   glintsNow = sea && glints.length ? { glints, sea } : null;
   lighthouseStats.glints = glints.length;

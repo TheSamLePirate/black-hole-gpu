@@ -2,17 +2,48 @@
 // the performance tools (the game tools' Perf tab, __bh.game.perf()). Off unless switched on; without
 // the "timestamp-query" feature it stays empty.
 
-const MAX_PASSES = 64;
+// (a frame by the sea holds some ninety: the near sea's guest)
+const MAX_PASSES = 192;
 
 export interface PassTime {
   label: string;
   /** mean over the recent frames [ms], last value, frames seen */
   ms: number;
   last: number;
+  /** its own share of the last frame it was timed in, what overlaps it shared out (`shares`) [ms]: these add up to `busyMs` */
+  own?: number;
   n: number;
   /** the profiled frame it was last measured in (GpuProfiler.frames then): a pass that no longer runs keeps its last value — 14 Nov 2026,
    *  "sky (waiting)" read 14 ms in a flight long after the start's compile had ended */
   at: number;
+}
+
+/**
+ * What each pass took of the GPU, and all of them: Apple's timestamps overlap — a chain of small passes, ten mip levels, each reads as
+ * long as the whole chain, and a pass begun early waits within its own time —, so that their sum is no frame. The time covered by any of
+ * them once, a moment with several of them shared out evenly.
+ */
+export function shares(passes: readonly (readonly [label: string, from: number, to: number])[]): {
+  own: Map<string, number>;
+  busy: number;
+} {
+  const own = new Map<string, number>();
+  let busy = 0;
+  const edges = passes
+    .flatMap(([, a, b], i) => (b > a && b - a < 1e4 ? [[a, i, 1] as const, [b, i, 0] as const] : []))
+    .sort((p, q) => p[0] - q[0] || p[2] - q[2]);
+  const on = new Set<number>();
+  let last = 0;
+  for (const [at, i, begins] of edges) {
+    if (on.size && at > last) {
+      busy += at - last;
+      for (const k of on) own.set(passes[k]![0], (own.get(passes[k]![0]) ?? 0) + (at - last) / on.size);
+    }
+    last = at;
+    if (begins) on.add(i);
+    else on.delete(i);
+  }
+  return { own, busy };
 }
 
 export class GpuProfiler {
@@ -27,6 +58,8 @@ export class GpuProfiler {
   /** the frames profiled; the GPU time of the last one, summed over its passes [ms] */
   frames = 0;
   frameMs = 0;
+  /** the GPU's time under that frame's passes, their overlaps counted once [ms] */
+  busyMs = 0;
 
   constructor(private device: GPUDevice) {
     this.supported = device.features.has("timestamp-query");
@@ -83,6 +116,32 @@ export class GpuProfiler {
     const k = this.labels.length;
     this.labels.push(label);
     return { ...d, timestampWrites: { querySet: this.qs!, beginningOfPassWriteIndex: 2 * k, endOfPassWriteIndex: 2 * k + 1 } };
+  }
+
+  /** A guest's work timed with the frame's: what it does at once (`f`) opens its passes on encoders of its own, each a row of its label. */
+  guest<R>(f: () => R): R {
+    if (!this.active || !this.on || !this.qs) return f();
+    const E = GPUCommandEncoder.prototype,
+      c = E.beginComputePass,
+      r = E.beginRenderPass;
+    // (Three leaves its passes nameless: by their order in the frame — the scene up to its first water, the water, the finish)
+    let nameless = 0;
+    const name = (d: { label?: string } | undefined) =>
+      `near sea: ${d?.label?.replace(/^(near sea: |water )/, "") || `drawing ${++nameless}`}`;
+    const timed = <T extends GPUComputePassDescriptor | GPURenderPassDescriptor>(d: T): T =>
+      d.timestampWrites ? d : this.pass(name(d), d);
+    E.beginComputePass = function (this: GPUCommandEncoder, d?: GPUComputePassDescriptor) {
+      return c.call(this, timed(d ?? {}));
+    };
+    E.beginRenderPass = function (this: GPUCommandEncoder, d: GPURenderPassDescriptor) {
+      return r.call(this, timed(d));
+    };
+    try {
+      return f();
+    } finally {
+      E.beginComputePass = c;
+      E.beginRenderPass = r;
+    }
   }
 
   /** At the end of the frame's encoder: resolves the timestamps. */
@@ -142,8 +201,11 @@ export class GpuProfiler {
               p.at = this.frames;
               this.stats.set(l, p);
             }
+            const { own, busy } = shares(labels.map((l, i) => [l, Number(t[2 * i]! - t[0]!) / 1e6, Number(t[2 * i + 1]! - t[0]!) / 1e6]));
+            for (const [l, ms] of own) this.stats.get(l)!.own = ms;
             this.frames++;
             this.frameMs = sum;
+            this.busyMs = busy;
           },
           () => (this.reading = false),
         ),

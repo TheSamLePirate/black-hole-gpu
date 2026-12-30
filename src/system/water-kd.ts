@@ -8,11 +8,12 @@
 // seaKd490 reads 0: the clear water as before.
 
 import url from "../../assets/earth/water-kd490.png";
-import { WATER_H, WATER_W, waterTable } from "./water-kd-grid";
+import { kdOfByte, WATER_H, WATER_W, waterCell, waterTable } from "./water-kd-grid";
 
 export { KD_MAX, KD_MIN, kdOfByte, WATER_H, WATER_VEC4S, WATER_W, waterCell, waterTable } from "./water-kd-grid";
 
 let loading: Promise<Float32Array<ArrayBuffer>> | null = null;
+let table: Float32Array | null = null;
 
 /** The map, loaded once and packed for the table (its red channel: a grey PNG). */
 export function loadWaterKd(get: (url: string) => Promise<Response> = (u) => fetch(u)): Promise<Float32Array<ArrayBuffer>> {
@@ -27,10 +28,29 @@ export function loadWaterKd(get: (url: string) => Promise<Response> = (u) => fet
     const bytes = new Uint8Array(WATER_W * WATER_H);
     for (let i = 0; i < bytes.length; i++) bytes[i] = px[4 * i]!;
     img.close();
-    return waterTable(bytes);
+    table = waterTable(bytes);
+    return table as Float32Array<ArrayBuffer>;
   })().catch((e) => {
     loading = null;
     throw e;
   });
   return loading;
+}
+/**
+ * The water's Kd490 [1/m] by a coast [rad]: the clear quarter of the cells within two of it (some 15 km) — in shallows the satellites
+ * take the bed's light for the water's and read it murkier than it is. Not the clearest one: a single clear cell off the
+ * Mont-Saint-Michel made a lagoon of its bay. 0: not in yet.
+ */
+export function coastKd(lat: number, lon: number, t: Float32Array | null = table): number {
+  if (!t) return 0;
+  const i = Math.floor((lon / (2 * Math.PI) + 0.5) * WATER_W),
+    j = Math.floor((0.5 - lat / Math.PI) * WATER_H);
+  const seen: number[] = [];
+  for (let v = -2; v <= 2; v++)
+    for (let u = -2; u <= 2; u++) {
+      const row = Math.min(Math.max(j + v, 0), WATER_H - 1),
+        col = (((i + u) % WATER_W) + WATER_W) % WATER_W;
+      seen.push(waterCell(t, row * WATER_W + col));
+    }
+  return kdOfByte(seen.sort((a, b) => a - b)[6]!);
 }

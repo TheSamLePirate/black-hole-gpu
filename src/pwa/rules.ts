@@ -47,6 +47,9 @@ export function classify(url: string, scope: string, method = "GET", dirs: reado
   }
   if (u.hostname === "s3.amazonaws.com" && u.pathname.startsWith("/elevation-tiles-prod/")) return "tile";
   if (u.hostname === "gibs.earthdata.nasa.gov") return "tile";
+  // (the sea's depths — EMODnet's grid, NOAA's mosaic: shore-relief.ts depthUrls)
+  if (u.hostname === "ows.emodnet-bathymetry.eu" && u.pathname === "/wcs") return "tile";
+  if (u.hostname === "gis.ngdc.noaa.gov" && u.pathname.endsWith("/DEM_global_mosaic/ImageServer/exportImage")) return "tile";
   if (u.hostname === "tiles.maps.eox.at" && u.pathname.startsWith("/wmts/")) return "tile";
   // (the IGN's orthophotos over France — I1 —: the Géoplateforme's WMTS tiles)
   if (u.hostname === "data.geopf.fr" && u.pathname === "/wmts" && u.searchParams.get("REQUEST") === "GetTile") return "tile";
@@ -179,6 +182,7 @@ export function tileKind(
   | "mapterhorn"
   | "mesh"
   | "terrarium"
+  | "depth"
   | "osm"
   | "buildings"
   | "overture"
@@ -195,6 +199,7 @@ export function tileKind(
   if (url.includes("/data/lux/")) return "buildings";
   if (url.includes("image/x-bil")) return url.includes("WIDTH=512") ? "relief512" : "relief";
   if (url.includes("tiles.openfreemap.org")) return "osm";
+  if (url.includes("gis.ngdc.noaa.gov") || url.includes("ows.emodnet-bathymetry.eu")) return "depth";
   // (Mapterhorn's heights — the USA's 3DEP, the world's surveys: lot D/E —, told apart from the imagery)
   if (url.includes("tiles.mapterhorn.com")) return "mapterhorn";
   if (url.includes("/BDTOPO/")) return "buildings";

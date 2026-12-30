@@ -173,7 +173,7 @@ export function seamed(h: Float32Array, around: Around, texelM: number): Float32
       if (most <= 0) continue;
       const k = j * N + i;
       out[k] = h[k]! + (most * d) / w;
-      ob[k] = (ob[k]! & ~1) | (hb[k]! & 1);
+      ob[k] = (ob[k]! & ~3) | (hb[k]! & 3);
     }
   }
   return out;

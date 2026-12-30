@@ -32,11 +32,32 @@ fn smithLambda(mu:f32,m2:f32)->f32 {
   return select((1.0-1.259*a+0.396*a*a)/(3.535*a+2.181*a*a),0.0,a>=1.6);
 }
 
+fn dirAt(px:vec2f)->vec3f {
+  return normalize(vec3f((px.x/P.proj.z*2.0-1.0)*P.proj.x,(1.0-px.y/P.proj.w*2.0)*P.proj.y,1.0));
+}
+// (MP13, 29 Dec 2026) the water's own face where the scene's depth has its waves (the near sea's, the open sea's mesh), from three texels;
+// w how much of it is taken: whole to 120 m, none past 600 m — a wave under the pixel —, none across an outline
+fn waveAt(px:vec2f,up:vec3f)->vec4f {
+  let step=P.proj.zw/P.depthSize.xy;
+  let i=vec2i(floor(px/step));
+  let at=(vec2f(i)+0.5)*step;
+  let a=depthAt(i);let b=depthAt(i+vec2i(1,0));let c=depthAt(i+vec2i(0,1));
+  if(a>600.0||abs(b-a)>0.08*a||abs(c-a)>0.12*a+0.5){return vec4f(up,0.0);}
+  let p=dirAt(at)*a;
+  var n=cross(dirAt(at+vec2f(0.0,step.y))*c-p,dirAt(at+vec2f(step.x,0.0))*b-p);
+  n=normalize(n+up*1e-9);
+  if(dot(n,up)<0.0){n=-n;}
+  if(dot(n,up)<0.7){return vec4f(up,0.0);}
+  return vec4f(n,1.0-smoothstep(120.0,600.0,a));
+}
+// a Fresnel lens's light is a sheet: what goes down from it at sin(e), of what goes level (beams.ts BEAM_SIGMA_V), a hundredth strayed
+fn sheet(s:f32)->f32 { let e=s/0.0436; return max(exp(-0.5*e*e),0.01); }
+
 @fragment fn fs(@builtin(position) pos:vec4f)->@location(0) vec4f {
   let px=pos.xy;
   let ndc=vec2f(px.x/P.proj.z*2.0-1.0,1.0-px.y/P.proj.w*2.0);
   let d=normalize(vec3f(ndc.x*P.proj.x,ndc.y*P.proj.y,1.0));
-  let up=P.up.xyz;let h=P.up.w;let R=P.sea.x;let m2=P.sea.y;
+  let up=P.up.xyz;let h=P.up.w;let R=P.sea.x;
   let eye=P.eye.xyz;
   // (the sea met: c = 2R·h' + h'², b = (R + h')·(d·up) — no R² summed in f32 —, the near root in its stable form)
   let hp=h+dot(eye,up);
@@ -52,7 +73,11 @@ fn smithLambda(mu:f32,m2:f32)->f32 {
     if(over>3.0+0.003*tmax){return vec4f(0.0);}
   }
   let Pt=eye+t*d;
-  let n=normalize(up+(Pt+up*h)/R);
+  let flat=normalize(up+(Pt+up*h)/R);
+  let wave=waveAt(px,flat);
+  let n=normalize(mix(flat,wave.xyz,wave.w));
+  // (the slopes the depth shows are no longer the statistics': the ripples' share alone)
+  let m2=P.sea.y*mix(1.0,0.35,wave.w);
   let v=-d;
   let mv=dot(v,n);
   if(mv<=0.0){return vec4f(0.0);}
@@ -80,7 +105,7 @@ fn smithLambda(mu:f32,m2:f32)->f32 {
     let vh=max(dot(v,hh),0.0);
     let rho=0.02+0.98*pow(1.0-vh,5.0);
     let G=1.0/(1.0+lv+smithLambda(ml,m2));
-    let L=rho*(g.o.w/(Rl*Rl))*p*G*exp(-sigma*(Rl+t))/(4.0*mv*cb2*cb2);
+    let L=rho*(g.o.w*sheet(dot(l,flat))/(Rl*Rl))*p*G*exp(-sigma*(Rl+t))/(4.0*mv*cb2*cb2);
     sum+=g.rgb.rgb*L;
   }
   return vec4f(sum*P.scale.y,0.0);

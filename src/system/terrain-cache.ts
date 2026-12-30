@@ -40,7 +40,7 @@ fn terrainCacheNode(k: u32, i: vec2u) -> f32 {
 }
 fn terrainCachedHeight(q: vec3f, foot: f32) -> f32 {
   // Never used by probes, offline/quality frames or the walking contact patch (the CPU remains exact).
-  if (P.mouthList[1].w < 0.5 || P.walk[0].w > 0.5) { return -1.0; }
+  if (P.mouthList[1].w < 0.5 || P.walk[0].w > 0.5) { return -1e3; }
   var sum = 0.0;
   var rem = 1.0;
   for (var k = 0u; k < ${TERRAIN_CACHE_LEVELS}u; k++) {
@@ -67,7 +67,7 @@ fn terrainCachedHeight(q: vec3f, foot: f32) -> f32 {
     rem *= 1.0 - w;
     if (rem < 1e-4) { return sum / (1.0 - rem); }
   }
-  if (rem >= 1.0) { return -1.0; }
+  if (rem >= 1.0) { return -1e3; }
   return sum + rem * earthHeightExactG(q, foot);
 }
 ${earthHorizonReader()}`,
@@ -155,7 +155,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   // a coastal pixel of Mapterhorn's —: a needle as high as the sea was deep, the higher the coarser the levels in, and the
   // sea's whole width a shelf while Mapterhorn's sea was marked a survey's — Sam, 6 Nov 2026)
   let fine = earthH(q, 1.0, false);
-  if (fine.y < ${SURVEY_RES}) { h = max(h + fine.x - max(earthH(q, U.scale.y, false).x, 0.0), 0.0); }
+  if (fine.y < ${SURVEY_RES}) { h = seaClamp(h + fine.x - max(earthH(q, U.scale.y, false).x, 0.0), q); }
   outHeights[gid.y * ${TERRAIN_CACHE_N}u + gid.x] = h;
 }`;
 }

@@ -322,6 +322,28 @@ export function heightOverGround(id: string, q: Vec3): number {
   return heightOver(id, q);
 }
 
+/** The sea's bed where the game draws water one can be under (src/sea/near-sea.ts, the near sea): its height over the mean sea [m] at a
+ *  place [rad]; null elsewhere — the sea's surface is the camera's floor there, as everywhere before. */
+let seaBed: ((lat: number, lon: number) => number | null) | null = null;
+export const setSeaBed = (f: typeof seaBed) => {
+  seaBed = f;
+};
+/** The water's height over the mean sea [m] at a place [rad], its waves with it, where the game draws them one by one (the near sea);
+ *  null elsewhere. What floats rides them. */
+let seaWave: ((lat: number, lon: number) => number | null) | null = null;
+export const setSeaWave = (f: typeof seaWave) => {
+  seaWave = f;
+};
+export const seaWaveAt = (lat: number, lon: number): number | null => seaWave?.(lat, lon) ?? null;
+/** The free camera's floor over a body's sphere [m]: a metre over its ground; under the near sea, a hand's breadth over the bed. */
+export function cameraFloor(id: string, q: Vec3): number {
+  const g = groundAboveSphere(id, q);
+  if (id !== "earth" || !seaBed) return g + 1;
+  const { lat, lon } = cartToGeodetic(WGS84_A / M_METRES, WGS84_F, q);
+  const bed = seaBed(lat, lon);
+  return bed === null || bed > 0 ? g + 1 : g + Math.min(bed + 0.35, 1);
+}
+
 /**
  * The ground's height above a body's sphere of its radius [m] along a body-fixed direction — the relief,
  * and the Earth's ellipsoid below its equator's sphere (to −21 km at the poles): for the sphere-minded

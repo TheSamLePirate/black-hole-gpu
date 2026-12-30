@@ -1,5 +1,6 @@
 // (first: the loads' trace wraps fetch and Worker before any other module may use them — load/trace-boot.ts)
 import "./load/trace-boot";
+import { shipLampsOf } from "./world/shore-lights/lights";
 import { airportExperience } from "./traffic/experience";
 import { loadAirportNet } from "./game/airportfetch";
 import { AirportActivity } from "./traffic/airport-activity";
@@ -32,6 +33,7 @@ import { holeFleet } from "./holefleet";
 import { SceneryHitboxes } from "./ui/scenery-hitboxes";
 import { planetFrame, toLocal } from "./landing";
 import { cartToGeodetic, flatteningOf, geodeticToCart, WGS84_A, WGS84_F } from "./system/ellipsoid";
+import { seaTide } from "./sea/tide";
 import { geoidN } from "./system/geoid";
 import { setSceneryContact } from "./system/scenery-contact";
 import { GIANT_LAYERS, GiantThunder, giantLevel, isGiant } from "./system/giant-clouds";
@@ -548,7 +550,7 @@ import { FORMATION_IDS, FORMATIONS } from "./game/formations";
 import { FEED as TRAFFIC_FEED, TrafficFeed } from "./traffic/feed";
 import { TrafficFocus } from "./traffic/focus";
 import { unitsFor } from "./ui/unitsys";
-import { TILE_REACH, ZG1 } from "./system/earth-tiles";
+import { depthsRead, TILE_REACH, ZG1 } from "./system/earth-tiles";
 import { DETAIL_REACH } from "./system/scenery-data";
 
 /** The craft lost to the air's screen (ui/craftlost.ts), drawn through `ownLoss` (game/ownloss.ts), which keeps it off another player's view. */
@@ -1378,7 +1380,7 @@ async function main() {
       seaAt: (lat, lon) => {
         if (!geoidMap()) return null;
         const h = groundRelief("earth", bodyFixedOf("earth", lat, lon, 0));
-        return Number.isFinite(h) ? h - geoidDeg(lat, lon) <= 0.5 : null;
+        return Number.isFinite(h) ? h - geoidDeg(lat, lon) - seaTide() <= 0.5 : null;
       },
       // (the e2e harness's alone: its data from the e2e's disk — the WMS-R's spacing lifted; never a player's)
       wmsSpacingLifted: () => (globalThis as { __e2eWmsSpacingLifted?: boolean }).__e2eWmsSpacingLifted === true,
@@ -1665,8 +1667,9 @@ async function main() {
   setSceneryContact(() => camera.character.contact());
   // (the air's bending as the frame draws it, for the telescope's aim)
   setDrawnRefractivity(() => (settings.refraction ? renderer.refractivity(camera.viewSettings()) : 0));
-  camera.character.terrainRevision = () => renderer.earthTiles.stamp;
-  camera.character.surface = (body, q) => body !== "earth" || renderer.earthLandAt(q);
+  camera.character.terrainRevision = () => renderer.walkedStamp;
+  camera.character.surface = (body, q) => body !== "earth" || renderer.wadeAt(q) || renderer.earthLandAt(q);
+  camera.character.sink = (q) => renderer.strandSink(q);
   camera.character.hullBounds = () => renderer.ship.hullBound(settings.vessel);
   camera.character.obstacles = (q, r) => renderer.characterRenderer.stoneBlocks(q, r);
   camera.character.onEvent = (to, detail) => tarsEvent({ kind: "character", to, detail });
@@ -13247,6 +13250,16 @@ async function main() {
   cadastreCredit.dataset.testid = "cadastre-credit";
   cadastreCredit.append(" · ", creditLink("© DGFiP — cadastre (Etalab)", "https://cadastre.data.gouv.fr/"));
   sceneryCredit.append(cadastreCredit);
+  // (the sea's measured depths — shore-relief.ts —: credited once some are in)
+  const depthCredit = Object.assign(document.createElement("span"), { hidden: true });
+  depthCredit.dataset.testid = "depth-credit";
+  depthCredit.append(
+    " · ",
+    creditLink("© EMODnet Bathymetry", "https://emodnet.ec.europa.eu/en/bathymetry"),
+    " / ",
+    creditLink("NOAA NCEI", "https://www.ncei.noaa.gov/"),
+  );
+  sceneryCredit.append(depthCredit);
   const hudRails = getHudRails();
   hudRails["rail-br"].append(sceneryCredit);
   // (the IGN's orthophotos drawn — I1 —: their source credited while they are)
@@ -14072,6 +14085,8 @@ async function main() {
       // (the airport view's tags over its aircraft — ui/airportui.ts, PLAN-AEROPORT-AAA AAA-3)
       if (airportState())
         for (const m of viewOverlay.trafficMarks) if (!m.id.startsWith("sea:") && !m.id.startsWith("gis:")) m.tag = airportUi.tagOf(m.id);
+      // (the ships' lamps, drawn by the overlay: what the sea mirrors of them — world/shore-lights)
+      renderer.shipLamps = shipLampsOf(viewOverlay.trafficMarks);
       renderer.trafficLamps = viewOverlay.trafficMarks.flatMap((m) =>
         m.id.startsWith("sea:") || m.id.startsWith("gis:")
           ? []
@@ -14678,6 +14693,8 @@ async function main() {
     if (overtureCredit.hidden !== hideOverture) overtureCredit.hidden = hideOverture;
     const hideCadastre = !showLic || renderer.earthScenery.plausibleBarriers === 0;
     if (cadastreCredit.hidden !== hideCadastre) cadastreCredit.hidden = hideCadastre;
+    const hideDepth = !depthsRead();
+    if (depthCredit.hidden !== hideDepth) depthCredit.hidden = hideDepth;
     // (a national source's tiles drawn — orthophotos, its relief's finer levels —: the one under the camera credited)
     const nationalDrawn = showLic && (renderer.earthTiles.orthoFinest > 0 || renderer.earthTiles.finest > ZG1);
     const hideOrthoCredit = !nationalDrawn || renderer.earthTiles.nationalAt !== "ign";
@@ -15102,6 +15119,8 @@ async function main() {
                   : null,
               // (the rain heard where it falls — none held with the time)
               rain: renderer.rain && !renderer.rain.dust && settings.animate && (session.moving || filmSound) ? renderer.rain.rain : 0,
+              // (the sea: its breakers where they fall — audio/sea-voice.ts)
+              sea: settings.animate && (session.moving || filmSound) ? renderer.seaHeard() : null,
               // (the approach's ident and markers — PLAN-APPROCHES AP9)
               approach: camera.ilsRun || camera.a320App ? camera.approachAudio() : null,
               // (the flown drone's rotors and strikes — PLAN-DRONE-SIM-AAA DS9)
@@ -15136,6 +15155,7 @@ async function main() {
             status: null,
             fired: camera.pilot.fired,
             rain: renderer.rain && !renderer.rain.dust && settings.animate && (session.moving || filmSound) ? renderer.rain.rain : 0,
+            sea: settings.animate && (session.moving || filmSound) ? renderer.seaHeard() : null,
           });
         }
       }

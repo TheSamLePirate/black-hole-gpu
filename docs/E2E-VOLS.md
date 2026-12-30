@@ -539,6 +539,7 @@ expect(r.log.some((l) => /Hard landing|collapsed|tipped/.test(l))).toBe(false);
 | Vol non reproductible | vol découpé en plusieurs `app.js`, ou page non gelée pendant `step` | un seul appel gelé ; plusieurs graines |
 | Vol de référence (`golden`) rouge à 1e-9 | une modification réelle de la physique ou du sol | expliquer, puis réenregistrer (`UPDATE=1`), jamais sans raison |
 | Le test passe seul, échoue enchaîné | état laissé par le test précédent (vitesses de rotation, mode, pause) | rendre chaque test indépendant (`newFlight`, placement, `pause(false)`) ; relancer avec `-t` |
+| Hélicoptère posé « à 9 m » qui tombe à −560 m | `heli.air` prend une hauteur sur l'**ellipsoïde** ; la mer y est à +48 m en Méditerranée : il était sous l'eau (29 déc. 2026) | ajouter le géoïde (160 m demandés − `renderer.seaSurf.hc` lu), puis tenir par `heli.go({ hover })`, et vérifier `lost` nul |
 | Lecture d'altitude fausse | datum confondu (mer, ellipsoïde, sol, sphère) | tableau des hauteurs de [BH-API.md](BH-API.md) ; AGL = `sys.heightOverGround` |
 | `airInfo().agl` toujours `undefined` | ce champ n'existe pas | `sys.heightOverGround` |
 | `c.last?.alt` sans effet | `camera.last` n'existe pas | `c.jetFigures()?.h` |

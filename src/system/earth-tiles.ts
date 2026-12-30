@@ -27,8 +27,21 @@
 // their windows' 6–20 km), EOX's where it has none.
 
 import type { Vec3 } from "../physics";
+import { tideReach, tides } from "../sea/tide";
 import { cartToGeodetic, geodeticDirAt, squashedScale, WGS84_A, WGS84_F } from "./ellipsoid";
 import { IGN_GATE_SW } from "./scenery-data";
+import {
+  DEPTH_Z,
+  depthAt,
+  depthGrid,
+  depthTiles,
+  depthUrls,
+  fromLowWater,
+  LastUsed,
+  SHORE_TOP_M,
+  SHORE_Z0,
+  toMeanSea,
+} from "./shore-relief";
 import {
   insideOutline,
   isLuxWinter,
@@ -115,6 +128,8 @@ const MAX_INFLIGHT = 8;
 /** J2 (the peaks): the halo's look an image at most [ms] — its levels looked over a slice at a time (EarthTiles.haloScan) */
 const HALO_SLICE_MS = 0.5;
 const TIMEOUT_MS = 15000;
+/** a tile's coast waited for at most so long before it is drawn as it came [ms] */
+const SHORE_WAIT_MS = 3000;
 /** the national sources' heights fetched at once (their own queue — EarthTiles.refine —: never the global data's slots) */
 const MAX_NATIONAL = 14;
 /** a national tile's time limit, its turn come [ms]: its two or three grids through the rate's gate */
@@ -238,12 +253,13 @@ function swGateCheck() {
 export const IGN_LIDAR = "IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G";
 /** A height's source, in its float's last bit (the tracer's tiles the same: trace.wgsl tileFine): 1 a survey's (the IGN's —
  *  its resolution its texel's), 0 the global data's (Terrarium: SRTM's 25–30 m under its texel — whose k/256 values never
- *  set that bit). The mark moves a height by one ulp: a tenth of a millimetre at 1 000 m. */
+ *  set that bit). The mark moves a height by one ulp: a tenth of a millimetre at 1 000 m. The bit before it: the map has the place dry
+ *  (shore-relief.ts markDry, set last; trace.wgsl tileDry) — 0 here: not known. */
 const BITS = new Float32Array(1),
   BITS_U = new Uint32Array(BITS.buffer);
 export function markFine(h: Float32Array, fine: boolean) {
   const u = new Uint32Array(h.buffer, h.byteOffset, h.length);
-  for (let i = 0; i < u.length; i++) u[i] = fine ? u[i]! | 1 : u[i]! & ~1;
+  for (let i = 0; i < u.length; i++) u[i] = (u[i]! & ~3) | (fine ? 1 : 0);
 }
 export const isFine = (h: number) => ((BITS[0] = h), (BITS_U[0]! & 1) === 1);
 /** a survey in, held for its neighbours' (EarthTiles.holdForGroup): `over` the heights it takes the place of */
@@ -586,7 +602,16 @@ type DecodeAsk = DecodeRequest extends infer Q ? (Q extends { id: number } ? Omi
 async function decodeOff(
   q: DecodeAsk,
   kind: DecoderKind = "decode",
-): Promise<{ heights?: Float32Array; words?: Uint32Array; water?: Uint8Array; delight?: DelightStats; moved?: number; ms?: number }> {
+): Promise<{
+  heights?: Float32Array;
+  words?: Uint32Array;
+  water?: Uint8Array;
+  delight?: DelightStats;
+  moved?: number;
+  dry?: Uint8Array;
+  sea?: boolean;
+  ms?: number;
+}> {
   const w = decodeWorker(kind);
   if (!w) {
     const t0 = performance.now();
@@ -599,7 +624,7 @@ async function decodeOff(
     decodeWaiting.set(id, { ok, no });
     // fetchRoads already returned a private copy. Transfer it instead of
     // cloning it a second time. The shared cache and original relief stay live.
-    const mvt = q.op === "flatten" ? q.mvt : q.op === "imagery" ? q.roads?.mvt : null;
+    const mvt = q.op === "flatten" || q.op === "shore" ? q.mvt : q.op === "imagery" ? q.roads?.mvt : null;
     w.postMessage({ ...q, id }, mvt ? [mvt] : []);
   });
   decodeWaiting.delete(id);
@@ -2008,6 +2033,7 @@ export class EarthTiles {
   ) {
     this.texture = this.makeTexture();
     this.imagery2k = this.makeImagery2k(1);
+    onDepths.add(this.tellDepths);
     // (CM1: the network back — the failed tiles asked again at once, their count from zero)
     globalThis.addEventListener?.("online", () => {
       this.failures.clear();
@@ -2390,6 +2416,7 @@ export class EarthTiles {
    *  whatever ran then (the full test suite's later files, 13 Nov 2026) */
   dispose() {
     this.disposed = true;
+    onDepths.delete(this.tellDepths);
     this.gen++;
     this.streetBook.clear();
     if (this.reqTimer !== null) clearTimeout(this.reqTimer);
@@ -2883,7 +2910,7 @@ export class EarthTiles {
         if (!ground && L.z >= FLATTEN_Z0) {
           step("water");
           h = await flattenInland(L.z, ((x % L.n) + L.n) % L.n, y, h, ctl.signal, true, src.id === "ign");
-        }
+        } else if (!ground && L.z >= SHORE_Z0) await toCoast(L.z, ((x % L.n) + L.n) % L.n, y, h, ctl.signal);
         // (25 Nov 2026 — the far levels' overground cleared over that water: a deck's surface model was a dam under the bridge, and the
         // inland water's falls took it for one — Cheviré's light band. Its ground levelled already at the first pass)
         else if (ground && h.length > TILE * TILE && L.z >= OVER_WATER_Z0)
@@ -3061,6 +3088,11 @@ export class EarthTiles {
     let refineAfter: NationalSource | null = null;
     try {
       const heights = await terrarium(L.z, xw, y, ctl.signal);
+      // (29 Dec 2026 — shore-relief.ts: the coast's own line before the tile shows — a radar's walls stood out of the sea —, the map's
+      // tile waited for so long at most)
+      const coast = toCoast(L.z, xw, y, heights, ctl.signal);
+      if ((await Promise.race([coast, new Promise<null>((ok) => setTimeout(ok, SHORE_WAIT_MS, null))])) === null)
+        void coast.then((sea) => sea && gen === this.gen && this.again(L, x, y, key, heights));
       // (begun before a switch of the sources: the old source's — the slot waits for the new one's)
       if (gen !== this.gen) return;
       this.arrivals.mark(key, "got");
@@ -3142,6 +3174,86 @@ export class EarthTiles {
     this.requestSoon();
   }
 
+  /** A tile's heights changed in place: drawn again, if it is still these that are. */
+  private again(L: Level, x: number, y: number, key: string, h: Float32Array) {
+    const s = this.slotOf(L, x, y);
+    // (the packed path — heights and imagery in one texture — without the tile's imagery held: left as it is)
+    if (L.key[s] === key && L.data[s] === h && (this.filtered || L.col[s])) this.put(L.z, x, y, h, L.col[s] ?? null);
+  }
+  /** A tile's heights lack depths that are in now: brought to their coast again, and drawn. */
+  private async deepen(L: Level, x: number, y: number, key: string, h: Float32Array) {
+    const gen = this.gen;
+    if ((await toCoast(L.z, ((x % L.n) + L.n) % L.n, y, h, AbortSignal.timeout(TIMEOUT_MS))) && gen === this.gen)
+      this.again(L, x, y, key, h);
+  }
+  /** Some depths came in: the tiles that lack them, drawn and kept. */
+  private async depthsIn(place: string) {
+    const gen = this.gen,
+      todo: [Level, number, number, string, Float32Array][] = [];
+    const add = (key: string, h: Float32Array | null | undefined) => {
+      if (!h || shallow.get(h) !== place) return;
+      const [z, x, y] = key.split("/").map(Number) as [number, number, number],
+        L = this.levels[z - Z0];
+      if (L) todo.push([L, [x, x - L.n, x + L.n].find((u) => inside(L.want, u, y)) ?? x, y, key, h]);
+    };
+    for (const L of this.levels) if (L.z >= SHORE_Z0) for (let s = 0; s < L.key.length; s++) add(L.key[s] ?? "", L.data[s]);
+    for (const [key, c] of this.cache) add(key, c.h);
+    for (const one of todo) if (gen === this.gen && shallow.has(one[4])) await this.deepen(...one);
+    // (the shore's one is at: its bed read again on them, though every tile had its own already)
+    if (this.depthsHeld.includes(place)) this.stamp++;
+  }
+  private readonly tellDepths = (place: string) => void this.depthsIn(place);
+  /** Whether the map has a place dry (radians), whatever its height — a polder, a quay awash —; null: not known. */
+  dryAt(lat: number, lon: number): boolean | null {
+    return this.onMap(lat, lon, 0);
+  }
+  /** Whether the map has an inland water there (radians), in a tile that has some sea too: a lake, a canal, a river; null: not known. */
+  lakeAt(lat: number, lon: number): boolean | null {
+    return this.onMap(lat, lon, (TILE * TILE) / 8);
+  }
+  /** a bit of dryMask's at a place, its first half or its second */
+  private onMap(lat: number, lon: number, from: number): boolean | null {
+    const u = (((lon / TAU + 0.5) % 1) + 1) % 1,
+      sin = Math.sin(lat);
+    for (let k = this.levels.length - 1; k >= 0; k--) {
+      const L = this.levels[k]!;
+      if (L.z < SHORE_Z0) break;
+      const fy = mercY(sin, L.n),
+        fx = u * L.n,
+        x = Math.floor(fx),
+        y = Math.floor(fy);
+      const s = this.slotOf(L, x, y);
+      const h = L.key[s] === this.keyOf(L, x, y) ? L.data[s] : null;
+      if (!h) continue;
+      const dry = dryOf.get(h);
+      if (!dry) return null;
+      const c = Math.floor((fy - y) * TILE) * TILE + Math.floor((fx - x) * TILE);
+      return ((dry[from + (c >> 3)]! >> (c & 7)) & 1) === 1;
+    }
+    return null;
+  }
+  /** The sea's measured depth at a place (radians) [m under the sea: under 0 the grid's land]; null: none in there. */
+  measuredDepth(lat: number, lon: number): number | null {
+    const n = 2 ** DEPTH_Z,
+      fx = (((lon / TAU + 0.5) % 1) + 1) % 1,
+      fy = mercY(Math.sin(lat), n),
+      x = Math.floor(fx * n),
+      y = Math.floor(fy);
+    const key = `${DEPTH_Z}/${x}/${y}`,
+      g = depthIn.get(key);
+    if (!g) return null;
+    depthAsked.get(key);
+    const v = depthAt(g, fx * n - x, fy - y);
+    return Number.isNaN(v) ? null : -v;
+  }
+  private depthsHeld: string[] = [];
+  /** The depths about a shore one is at [rad, m]: never let go while it is told so — asked again if they had been. */
+  holdDepths(lat: number, lon: number, reach: number) {
+    const keys = depthTiles(lat, lon, reach);
+    depthAsked.hold(keys);
+    for (const k of keys) void seaDepths(k);
+    this.depthsHeld = keys;
+  }
   /** each tile's highest height (worked out once) */
   private tops = new WeakMap<Float32Array, number>();
   /** The highest height of the tiles held, every level's [m] (−∞: none) — the relief's ceiling (relief-ceiling.ts). */
@@ -3199,6 +3311,9 @@ export class EarthTiles {
     L.key[s] = this.keyOf(L, x, y);
     L.data[s] = h;
     this.arrivals.mark(L.key[s]!, "put");
+    // (its depths came while it was on its way)
+    const lacks = shallow.get(h);
+    if (lacks && depthIn.has(lacks)) void this.deepen(L, x, y, L.key[s]!, h);
     // (NU5: the town's light kept from its z 10 tiles — their lights the coarser levels' encoding, VIIRS's enlarged)
     if (z === CITY_LIGHT_Z && col) {
       const a = new Uint8Array(TILE * TILE);
@@ -3409,7 +3524,7 @@ export class EarthTiles {
       for (let i = 0; i < hb.length; i++) {
         if (over && over[i]! > 0 && !cut?.[i]) {
           BITS[0] = h[i]! + over[i]!;
-          texels[per * i] = (BITS_U[0]! & ~1) | (hb[i]! & 1);
+          texels[per * i] = (BITS_U[0]! & ~3) | (hb[i]! & 3);
         } else texels[per * i] = hb[i]!;
         if (per === 2) texels[2 * i + 1] = col ? col[i]! : 0;
       }
@@ -4541,6 +4656,100 @@ export const roadsUrl = (z: number, x: number, y: number) => `https://tiles.open
 const roadFiles = new Map<string, Promise<ArrayBuffer | null>>();
 /** (25 Nov 2026) the relief's levels whose ground is levelled under the inland water (water-flatten.ts): a texel of 19 m and finer */
 export const FLATTEN_Z0 = 13;
+/** the depths, the last tiles' kept, a few asked at once: public services, about a second each */
+const depthAsked = new LastUsed<Promise<Float32Array | null>>(64);
+const depthIn = new Map<string, Float32Array>();
+/** whether some measured depths are in (their credit) */
+export const depthsRead = () => depthIn.size > 0;
+let depthActive = 0;
+const depthQueue: (() => void)[] = [];
+/** the depths' tile over a relief's */
+const depthPlace = (z: number, x: number, y: number) => {
+  const k = Math.max(z - DEPTH_Z, 0);
+  return `${z - k}/${x >> k}/${y >> k}`;
+};
+function seaDepths(key: string): Promise<Float32Array | null> {
+  let p = depthAsked.get(key);
+  if (p) return p;
+  p = (async () => {
+    if (depthActive >= 4) await new Promise<void>((go) => depthQueue.push(go));
+    else depthActive++;
+    try {
+      const [z, x, y] = key.split("/").map(Number) as [number, number, number];
+      for (const url of depthUrls(z, x, y)) {
+        // (EMODnet's server answers 502 now and then, and the next second well: asked three times before the coarser one)
+        let file: ArrayBuffer | null = null;
+        for (let n = 0; n < 3 && !file; n++) {
+          if (n) await new Promise((ok) => setTimeout(ok, 1200 * n));
+          const r = await fetch(url, { signal: AbortSignal.timeout(20_000) }).catch(() => null);
+          file = r?.ok ? await r.arrayBuffer().catch(() => null) : null;
+          if (r && r.status < 500 && !file) break;
+        }
+        const grid = file && depthGrid(file, z, x, y);
+        if (!grid) continue;
+        const n = Math.PI * (1 - (2 * (y + 0.5)) / 2 ** z),
+          low = fromLowWater(url)
+            ? tideReach(await tides.ask(Math.atan(Math.sinh(n)) * (180 / Math.PI), ((x + 0.5) / 2 ** z) * 360 - 180))
+            : 0;
+        toMeanSea(grid, low);
+        depthIn.set(key, grid);
+        for (const tell of onDepths) tell(key);
+        return grid;
+      }
+      // (asked again by a tile a minute on)
+      setTimeout(() => depthAsked.delete(key), 60_000);
+      return null;
+    } finally {
+      const next = depthQueue.shift();
+      if (next) next();
+      else depthActive--;
+    }
+  })();
+  for (const old of depthAsked.set(key, p)) depthIn.delete(old);
+  return p;
+}
+/** told of the depths come in, by their tile */
+const onDepths = new Set<(key: string) => void>();
+/** the heights brought to their coast without their depths: the depths' tile they lack */
+const shallow = new WeakMap<Float32Array, string>();
+/** where the heights brought to their coast are dry (shore-relief.ts dryMask) */
+const dryOf = new WeakMap<Float32Array, Uint8Array>();
+function coasted(h: Float32Array, z: number, x: number, y: number, deep: boolean, r: { dry?: Uint8Array; sea?: boolean }) {
+  if (r.dry) dryOf.set(h, r.dry);
+  shallow.delete(h);
+  if (deep || !r.sea) return;
+  const place = depthPlace(z, x, y);
+  shallow.set(h, place);
+  void seaDepths(place);
+}
+/**
+ * A relief tile's ground brought to its coast (shore-relief.ts), in place; whether it has some sea. With its depths if they are in; else
+ * a gentle bed, they are asked, and the tiles under them are done again when they come (EarthTiles.depthsIn): nothing waits for them.
+ */
+async function toCoast(z: number, x: number, y: number, h: Float32Array, signal: AbortSignal): Promise<boolean> {
+  if (z < SHORE_Z0) return false;
+  let low = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < TILE * TILE; i++) if (h[i]! < low) low = h[i]!;
+  if (low > SHORE_TOP_M) return false;
+  const rk = Math.max(z - ROAD_MVT_Z1, 0),
+    sub = { k: rk, x: x - ((x >> rk) << rk), y: y - ((y >> rk) << rk) };
+  try {
+    const mvt = await fetchRoads(z - rk, x >> rk, y >> rk, signal);
+    if (!mvt || signal.aborted) return false;
+    const shore = shoreIn(z, x, y);
+    const r = await decodeOff({ op: "shore", heights: h.slice(0, TILE * TILE), mvt, z, y, sub, shore });
+    if (!r.heights) return false;
+    h.set(r.heights, 0);
+    coasted(h, z, x, y, !!shore.depth, r);
+    return !!r.sea;
+  } catch {
+    return false;
+  }
+}
+const shoreIn = (z: number, x: number, y: number) => {
+  const rk = Math.max(z - ROAD_MVT_Z1, 0);
+  return { mvt: `${z - rk}/${x >> rk}/${y >> rk}`, x, depth: depthIn.get(depthPlace(z, x, y)) ?? null };
+};
 /** (25 Nov 2026) the far levels whose overground (I6, up to HLOD_Z1) is cleared over the inland water (water-flatten.ts clearOverWater):
  *  those whose OpenFreeMap tile the street levels fetch already (night-roads ROAD_Z0 — the offline zones hold it); z 11's kept */
 export const OVER_WATER_Z0 = ROAD_Z0;
@@ -4563,7 +4772,9 @@ async function flattenInland(
   try {
     const mvt = await fetchRoads(z - rk, x >> rk, y >> rk, signal);
     if (!mvt || signal.aborted) return h;
-    const r = await decodeOff({ op: "flatten", heights: h.slice(), mvt, z, y, sub, level, hydroX: ign ? x : undefined });
+    const shore = level ? shoreIn(z, x, y) : undefined;
+    const r = await decodeOff({ op: "flatten", heights: h.slice(), mvt, z, y, sub, level, hydroX: ign ? x : undefined, shore });
+    coasted(h, z, x, y, !!shore?.depth, r);
     if (r.heights && r.heights.length === h.length) h.set(r.heights, 0);
   } catch {
     /* the heights as they came */

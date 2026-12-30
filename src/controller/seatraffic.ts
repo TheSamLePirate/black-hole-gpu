@@ -10,7 +10,7 @@ import type { ShipTypeId } from "../ship";
 import { type FlightKnot, type FlightPath, fitFlight, flightAt } from "../game/flightpath";
 import type { RadarObject } from "../game/radar";
 import { t } from "../i18n";
-import { SHIP_MESH, shipLights, shipMotion, shipRcs, shipSize } from "../game/shiptypes";
+import { rideWaves, SHIP_MESH, shipLights, shipMotion, shipRcs, shipSize } from "../game/shiptypes";
 import { azAltAt } from "../eclipse/earth-moon";
 import { J2000_MS } from "../system/timescale";
 import { daysOf } from "../system/solar";
@@ -23,8 +23,9 @@ import type { Vec3 } from "../math/vec3";
 import type { CameraController } from "../controls";
 import { fleet } from "../fleet";
 import { isDroneCraft } from "../vessels";
+import { seaTide } from "../sea/tide";
 import { geoidDeg } from "../system/geoid-grid";
-import { bodyFixedOf, groundRelief, reliefKnown } from "../system/our-surface";
+import { bodyFixedOf, groundRelief, reliefKnown, seaWaveAt } from "../system/our-surface";
 import { seaGen, simShips } from "../game/seasim";
 
 declare module "../controls" {
@@ -157,11 +158,12 @@ function craftAt(
   td: number,
 ): SeaCraft {
   const sog = Math.hypot(ve, vn);
-  const m = shipMotion(Z.len, Z.beam, hs, td, q.mmsi);
-  // (afloat: the sea's surface at the geoid)
-  const P = placeOf(lat, lon, e, n, m.heave + geoidDeg(lat, lon));
   const la = lat + n / (D * R_EQ),
     lo = lon + e / (D * R_EQ * Math.cos(lat * D));
+  // (on the waves that are drawn, where they are; else as a ship of its size goes in such a sea)
+  const m = rideWaves(seaWaveAt, la * D, lo * D, head, Z.len, Z.beam) ?? { ...shipMotion(Z.len, Z.beam, hs, td, q.mmsi), level: seaTide() };
+  // (afloat: the sea's surface at the geoid)
+  const P = placeOf(lat, lon, e, n, m.heave + m.level + geoidDeg(lat, lon));
   const L = enuAt(la, lo);
   const h = [0, 1, 2].map((i) => L.E[i]! * Math.sin(head) + L.N[i]! * Math.cos(head));
   const r0 = [0, 1, 2].map((i) => L.E[i]! * Math.cos(head) - L.N[i]! * Math.sin(head));
@@ -295,7 +297,7 @@ export const SIM_SHIP_LAND_M = 2;
 export function simShipOnLand(lat: number, lon: number): boolean {
   if (!reliefKnown("earth")) return false;
   const h = groundRelief("earth", bodyFixedOf("earth", lat, lon, 0));
-  return h - geoidDeg(lat, lon) > SIM_SHIP_LAND_M;
+  return h - geoidDeg(lat, lon) - seaTide() > SIM_SHIP_LAND_M;
 }
 
 /** A frame of the sea's traffic: its radar source (surface contacts, neutral, their AIS answering). */

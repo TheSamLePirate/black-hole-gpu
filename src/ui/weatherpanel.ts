@@ -203,13 +203,37 @@ function weatherControls(host: WeatherHost, refresh: () => void) {
       }),
     ),
   );
-  box.append(heading, clouds, layers, note, details);
+  // (the sea: its state, how it is drawn, what sails on it — on the Earth alone)
+  const sea = h("section", "wx-sea");
+  sea.dataset.testid = "weather-sea";
+  const seaTitle = h("div", "wx-controls-title");
+  const seaReset = h("button", "wx-reset", tr({ fr: "Réinitialiser la mer", en: "Reset sea" }));
+  seaReset.type = "button";
+  seaReset.dataset.testid = "weather-reset-sea";
+  seaReset.onclick = () => {
+    const keys = WEATHER_CONTROLS.sea.filter((k) => host.settings[k] !== defaults[k]);
+    for (const k of keys) Object.assign(host.settings, { [k]: defaults[k] });
+    if (keys.length) host.changed(keys);
+    refresh();
+  };
+  seaTitle.append(h("strong", "", tr({ fr: "Mer", en: "Sea" })), seaReset);
+  const seaFields = h("div", "wx-fields");
+  sea.append(seaTitle, seaFields);
+  box.append(heading, clouds, layers, note, sea, details);
   const readers: (() => void)[] = [];
   function add(parent: HTMLElement, key: WeatherKey) {
     const def = SCHEMA_BY_KEY.get(key);
     if (!def || def.type === "color") throw Error(`Unsupported weather control ${key}`);
     const label = h("label", "wx-field");
-    const title = h("span", "", key === "earthClouds" ? tr({ fr: "Couverture de la carte", en: "Map cloud cover" }) : t(def.label));
+    const title = h(
+      "span",
+      "",
+      key === "earthClouds"
+        ? tr({ fr: "Couverture de la carte", en: "Map cloud cover" })
+        : key === "seaFft"
+          ? tr({ fr: "Vagues du large", en: "Open-sea waves" })
+          : t(def.label),
+    );
     label.append(title);
     label.title = def.help ? t(def.help) : "";
     const commit = (value: string | number | boolean) => {
@@ -262,6 +286,9 @@ function weatherControls(host: WeatherHost, refresh: () => void) {
   }
   for (const k of WEATHER_CONTROLS.clouds) add(clouds, k);
   for (const k of WEATHER_CONTROLS.air) add(air, k);
+  for (const k of WEATHER_CONTROLS.sea) add(seaFields, k);
+  const from = seaFields.querySelector<HTMLInputElement>('[data-testid="weather-seaFrom"]');
+  const fine = seaFields.querySelector<HTMLSelectElement>('[data-testid="weather-nearSeaRes"]');
   const editor = h("section", "wx-editor");
   editor.dataset.testid = "weather-editor";
   const nav = h("div", "wx-groups");
@@ -316,7 +343,11 @@ function weatherControls(host: WeatherHost, refresh: () => void) {
   box.insertBefore(editor, heading);
   return {
     box,
-    sync(weather: WeatherState) {
+    sync(weather: WeatherState, body: string) {
+      sea.hidden = body !== "earth";
+      seaReset.disabled = WEATHER_CONTROLS.sea.every((k) => host.settings[k] === defaults[k]);
+      if (fine) fine.disabled = host.settings.nearSea === "off";
+      if (from) from.disabled = host.settings.seaState === "auto" || host.settings.seaState === "calm";
       editor.hidden = host.settings.weather !== "custom";
       restore.disabled = WEATHER_CONTROLS.manual.every((k) => host.settings[k] === defaults[k]);
       layers.hidden = !weather.layers.length;
@@ -429,7 +460,7 @@ export class WeatherPanel {
       // (no air here — space, Gargantua's side —: the preset shown at the Earth's equator, said so)
       const at = place ?? { body: "earth", lat: 0, lon: 0, days: 0, h: 0 };
       const w = weatherAt(s, at, at.days, H.real());
-      controls.sync(w);
+      controls.sync(w, at.body);
       const from = windFromAt(w, at, at.days);
       state = { w, from, body: at.body, craftH: place ? place.h : null };
       // the cards: which is on; what each would give here

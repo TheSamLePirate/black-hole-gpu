@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 déc. 08:10 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 30 déc. 00:20 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
@@ -36,6 +36,8 @@ même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et l
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Suivre un joueur au sol depuis l'orbite montre la scène tout de suite (0 ms de noir sur trois coupes, kerr-mini) ; reste un relief grossier 1 à 2 s au premier passage. Ouverts au registre : les dégâts en combat libre pendant un suivi, les interrupteurs du poste d'un autre. Pendant qu'on suit un joueur, notre appareil vole sous son pilote automatique, vu des autres et gardé du relief ; ⇧K le reprend là où il est, ⌫ coupe tout ; la salle continue d'entendre notre appareil (sa sorte, ses équipiers, sa mission) et nos bilans attendent le retour ; l'éjection, les missions et la console de Crew continuent aussi (e2e 8/8 sur kerr-mini, H145, drone posé et Ranger vus en jeu ; 0,98 ms par image en moyenne, 1,4 au pire). Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde. Ordinateur de vol : il prévient avant le départ quand le voyage dépasse la batterie, l'oxygène ou les épurateurs du vaisseau ; à bord d'un aéronef il est fermé, avec sa raison. Outils du jeu : fenêtre en français ; 34 phrases anglaises restent au cliquet.
+
+**La mer de près (29 déc., branche `feat/mer-aaa`, pas sur `main`)** — Au bord de l'eau, une vraie mer : rouleaux sur la barre, écume, sable mouillé, roches battues, fond et herbiers à travers l'eau, vue sous l'eau ; on y entre à pied jusqu'à la taille, et un rotor la blanchit. Le relief du monde entier suit maintenant le trait de côte d'OpenStreetMap et les fonds mesurés (EMODnet, NOAA) : plus de murs à Copacabana ni à Reynisfjara, le cap Nègre plonge à 25 m à 200 m du bord. Coût sur M1 Max : +8 à +15 ms par image selon la vue et la chaleur du Mac, au-dessus des 6 visés ; kerr-mini non mesuré. Le panneau météo règle la mer : son état, d'où vient la houle, la marée, la mer de près et sa qualité. La vraie marée du lieu et de la date découvre et recouvre les grèves : ±6 m au Mont-Saint-Michel. Les navires y tiennent sur leurs vagues, avec étrave et sillage ; la Lune et les phares s'y reflètent, l'éclat d'un phare monte et redescend ; pluie, brume et tempête l'éclairent comme leur ciel. La nuit, la ville et les navires s'y reflètent. Elle s'entend : chaque vague qui casse, à sa place. Restent les polders inondés par l'eau du jeu, ce qui flotte. Three.js hébergé pour cette seule passe : accepté par Sam ; la fusion attend son accord ([PLAN-MER-PROCHE-AAA](docs/PLAN-MER-PROCHE-AAA.md)).
 
 **Relief et croisière (29 déc.)** — En montagne, un relevé précis arrivé à côté d'une tuile encore mondiale lui est raccordé : plus de murs sur la Mer de Glace (`src/system/tile-seams.ts`) ; pire image et durée de chargement inchangées au bruit près sur kerr-mini, 5 à 33 % d'octets envoyés en plus ; M1 Max non mesuré. Vol à forte accélération : le vol, la flotte, la carte et les plans partagent la même croisière (`src/system/cruise.ts`), 371 km d'écart au lieu de 58 924 vers Saturne à deux jours par image.
 
@@ -434,6 +436,115 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   les tuiles sont peintes par le worker ou, à défaut, par la page, et l'e2e `cartes` l'exige.
 - Preuves : la mise en ligne de `10e982348` était rouge sur ce seul test ; vert ici. Site de production construit et joué sur le Mac mini (M1) : `cartes` 6/6 ; le même site sans `chart-worker.js` fait échouer le test.
 - Limites : le site publié ferait 898 Mo (compté ici comme la CI le compte) pour un plafond de 900 ; il en faisait 897 avant les cartes. La prochaine fusion qui ajoute des images ou des films devra alléger autre chose.
+
+### 2026-12-30 05:06 UTC — Les polders sont de la terre (branche `feat/mer-aaa`)
+
+- **Contribution** (§19, MP17, demande de Sam) : sous la marée la plus haute, les champs plus bas que la mer restent des champs jusqu'à l'horizon, avec leurs fossés, leurs canaux et leurs lacs ; la mer proche ne naît plus dans un canal.
+- **Preuve** : e2e `near-polder` (il échoue sur l'ancien code), tests unitaires du rivage, `tsc`. **Non mesuré** : le coût de la lecture ajoutée. **Reste** : PROBLEMES, « Polders ».
+- **Décisions de Sam** : la fusion d'abord ; ce qui flotte après, sans bouées ; la vraie hauteur sous zéro après Edmunds, avec précaution ([étude](docs/ETUDE-SOL-SOUS-LA-MER-2026-12-30.md)). **Suite** : fusion, puis la même mer sur Edmunds ([plan](docs/PLAN-MER-EDMUNDS-AAA.md)).
+
+### 2026-12-30 04:55 UTC — L'ombre sur le fond ; la mer proche n'apparaît que sur le bon relief (branche `feat/mer-aaa`)
+
+- **Contribution** (§19, MP16 fini ; §8, streaming) : l'ombre des bateaux et des appareils se pose aussi sur le sable en eau claire, vue d'au-dessus et de dessous ; plus de faux banc de sable à l'arrivée au bord de l'eau.
+- **Preuve** : e2e `near-boats` et `near-first` (avec son témoin), `check-wgsl` 122 sur 122, tests unitaires, `tsc`.
+- **Décision de Sam** : coûts de la mer proche acceptés provisoirement (« pour l'instant, j'accepte les couts ») ; aucune cible déclarée tenue. **Non mesuré** : le coût de l'ombre. **Suite** : les objets qui flottent, puis les polders.
+
+### 2026-12-30 03:55 UTC — Les bateaux reflétés par les vagues, leur ombre sur la mer ; la mer proche mesurée sur kerr-mini (branche `feat/mer-aaa`)
+
+- **Contribution** (§19, MP15 et MP16, demande de Sam) : sur la mer proche, bateaux et appareils sont reflétés par l'eau elle-même, et l'ombrent. **Preuve** : e2e `near-boats` et son témoin, `tests/sea-image.test.ts`, `check-wgsl` 122 sur 122.
+- **Mesuré sur kerr-mini** (§8) : +14 à +38 ms à 75 %, 11 à 16 images/s en mouvement contre 18 à 23 sans : cible non tenue, et pas non plus sans la mer proche à ces endroits. Le détail au plan, §7.
+- **Non mesuré** : le coût de l'ombre. **Reste** : l'ombre sur le fond en eau claire, l'ombre de l'appareil vue de son cockpit ; la décision de Sam sur le réglage par défaut des machines de cette classe.
+
+### 2026-12-30 03:45 UTC — Le fond marin reste celui qui est mesuré (branche `feat/mer-aaa`)
+
+- **Contribution** (§8, streaming : la donnée utile gardée jusqu'à son remplacement) : les profondeurs mesurées du rivage où l'on est ne sont plus jetées par les demandes du relief lointain.
+- **Preuve** : `tests/shore-relief.test.ts`, e2e `near-floor` et son témoin, `tsc`. **Limite** : ces mesures ont une maille de 115 m ; la profondeur réelle n'est pas vérifiée sur place.
+
+### 2026-12-30 02:55 UTC — L'eau agrandie plus nette ; reflets et ombres des bateaux au plan (branche `feat/mer-aaa`)
+
+- **Contribution** (§8, qualité à coût tenu) : sous 100 % de résolution, l'écume et les éclats de la mer proche gagnent environ un dixième de netteté (`near-sea.wgsl nearAt`), mesuré sur images, vu en mouvement au bord de l'eau.
+- **Au plan** : MP15 et MP16, demande de Sam (reflets des bateaux qui suivent les vagues, leur ombre sur la mer) ; rien n'en est fait.
+- **Non mesuré** : le coût du filtre ; kerr-mini.
+
+### 2026-12-30 02:50 UTC — Plus de colonne noire sur l'eau devant une ville la nuit (branche `feat/mer-aaa`)
+
+- **Contribution** (§19, la nuit au bord de l'eau) : les reflets des lumières du rivage ne peuvent plus sortir non définis. Le défaut était celui de l'anneau des lumières
+  (`shore-lights.wgsl put`), pas celui de la sonde du ciel, d'abord soupçonnée : un poids tronqué, une distance qui ne l'était pas.
+- **Preuve** : reproduit à Nice à la minute du film, sans hélicoptère ; e2e `shore-ring` et son témoin, `tests/shore-lights.test.ts`, `check-wgsl` 122 sur 122, `tsc`.
+- **Non fait** : le plan du film lui-même n'est pas retourné ici ; coût non mesuré (un arrondi par pixel qui brille).
+
+### 2026-12-30 02:00 UTC — La mer proche mesurée, puis allégée : premiers lots (branche `feat/mer-aaa`)
+
+- Contribution à la destination : le coût complet mesuré sans dépendre de la chaleur du Mac, puis réduit à image égale (§8).
+- Réalisé : sonde en cycles GPU par image (`tests/e2e/lib/near-cost`), témoins A/A et charge connue ; simulation de 43 m au lieu de 64, triangles du lointain plus larges ; l'eau se calcule plus petite que l'image, réglage « Résolution de l'eau » du panneau météo, 75 % par défaut (décision de Sam) ; eau et ciel plus nets sous TAAU.
+- Mesuré (M1 Max calme, 01:58–02:12 UTC, `ffba55c8a`, à 75 %, ±1,2 ms) : bord +13,7 → +9,5 ms, 40 m +12,1 → +7,9, rouleaux +10,2 → +6,5, sous l'eau +7,8 → +5,8. La cible de +6 est tenue sous l'eau seulement.
+- Limites : kerr-mini à mesurer ; il manque 3,5 ms au bord de l'eau.
+- Suite : kerr-mini à 75 %, puis les étincelles à pleine finesse.
+
+### 2026-12-30 01:25 UTC — Le cockpit n'est plus transparent devant la mer proche (branche `feat/mer-aaa`)
+
+- Contribution à la destination : une profondeur unique et juste pour toutes les passes (§7).
+- Réalisé : la cabine s'inscrit à une distance infime mais positive au lieu de 0, lu partout comme « rien ici » (`ship.wgsl CABIN_AT`, `near-sea.wgsl`).
+- Preuves : e2e `near-cockpit` (EC130, F-35, A320, avec et sans TAAU : 0 à 3 % des points de la cabine changent ; défaut remis : 43 %), `tests/cabin-depth.test.ts`, 122 shaders compilés.
+- Limites : temps arrêté, l'image avec TAAU est plus douce quand la mer proche est là : noté au registre, cause non cherchée. Lander, Ranger, navette et H145 non essayés.
+- Suite : reprendre les lots d'optimisation.
+
+### 2026-12-30 00:20 UTC — Le son des vagues, et les rouleaux qui suivent le relief (branche `feat/mer-aaa`)
+
+- Contribution à la destination : l'audio fait partie de l'expérience (§19) ; une même vague pour l'image, la simulation et le son (§7).
+- Réalisé : `src/audio/sea-voice.ts`, quatre voix posées sur les vagues dessinées, le bord de l'eau, le ressac, le clapot ; sourd sous l'eau, silencieux quand le temps s'arrête. Deux défauts de l'eau corrigés, qui privaient l'image de ses rouleaux pendant des minutes quand le relief s'affinait (`vendor/overclock`, nos changements dans `scripts/vendor-overclock.ts`).
+- Preuves : tests `sea-voice`, `near-charts` (échoue avec le défaut remis), explorateur `sound-explore` avec la mer ; e2e `near-sound` vert : le son suit les vagues à 0,76 sur le sable, 0,91 dans les rouleaux, 0,96 sous l'eau. Niveaux relevés dans la vraie page, sur M1 Max chargé.
+- Limites : niveaux estimés, aucun enregistrement réel mesuré ; `sea-voice.ts` n'a pas encore de mutants dans le domaine `sound` ; un rivage recalculé coûte 9,4 s de processeur dans un worker, noté (plan §6, O12) ; rien d'essayé sur kerr-mini ni iPad.
+- Suite : ce qui flotte, puis les polders.
+
+### 2026-12-29 22:00 UTC — Les lumières de la ville et des navires sur l'eau, la nuit (branche `feat/mer-aaa`)
+
+- Contribution à la destination : une lumière commune aux objets et à l'eau (§7), nuit vivante (§19).
+- Réalisé : `src/world/shore-lights/`, `shore-lights.wgsl` : ce qui brille dans l'image est relevé par direction autour de l'œil et reflété par chaque vague ; feux des navires et du porte-avions en candelas. Vaut pour toute la mer du jeu, pas seulement la proche. Leviers `shoreLightsOn`, `shoreLights`. Toutes les pistes d'optimisation de cette mer écrites (PLAN-MER-PROCHE-AAA §6), à la demande de Sam.
+- Preuves : `tests/shore-lights.test.ts` ; e2e `near-life`, vues `night` (sous la ville, 2,8 à 4,7 fois plus de lumière avec que sans ; rien là où rien ne brille) et `lamps` (un ferry de nuit), images regardées. 122 shaders compilés.
+- Limites : 3 à 4 ms GPU mesurés sur un Mac chargé et chaud ; rien au-dessus de 400 m ; les avions n'y sont pas.
+- Suite : les optimisations notées, quand Sam le décidera.
+
+### 2026-12-29 20:45 UTC — Ce qui vit sur la mer proche : navires, phares, nuit, météo (branche `feat/mer-aaa`)
+
+- Contribution à la destination : une même surface pour l'image et la simulation (§7), lumière et air partagés, monde vivant (§19).
+- Réalisé : navires posés sur les vagues dessinées, écume d'étrave et de sillage ; lampe et reflet d'un phare qui montent et redescendent avec son faisceau, feu tournant préféré au feu fixe ; la sonde de lumière du jeu porte les nuages de la météo ; la mer proche accorde son ciel à celui qui est montré, reçoit pluie et brume.
+- Preuves : tests `lighthouses-character`, `lighthouses-lamps`, `shiptypes-ride`, `near-sea` ; e2e `near-life` vert, images regardées : coques à 0,14 m de l'eau en moyenne, 2,3 % d'éclat au plus d'une image à l'autre. 121 shaders compilés.
+- Mesuré (M1 Max parti froid, fini chaud) : +14,5 ms au bord, +14,9 à 40 m, +7,7 sous l'eau, au-dessus des 6 visés ; la qualité basse n'y change presque rien. Un à-coup périodique ôté : l'image la plus lente passe de 1,45 à 1,12 fois la médiane.
+- Limites : feux de la ville et des navires absents de l'eau la nuit ; montagnes bleues sous la pluie ; kerr-mini, iPad non essayés.
+- Suite : le coût par pixel de l'eau, à mesurer sur kerr-mini quand il sera libre.
+
+### 2026-12-29 19:20 UTC — La marée, une pour tout le jeu (branche `feat/mer-aaa`)
+
+- Contribution à la destination : un seul niveau de la mer pour le rendu, la simulation et le contact (§7), monde vivant (§19).
+- Réalisé : `src/sea/tide.ts` tire les ondes de marée du lieu d'un mois de niveaux du modèle marin ; relief des shaders, sol de contact, navires, porte-avions et mer proche la suivent. Réglage `tide` : réelle, pleine mer, basse mer, sans. EMODnet ramené des plus basses mers au niveau moyen. Sable mouillé là où la photo aérienne montre de l'eau.
+- Preuves : `tests/tide.test.ts` 6, `shore-relief` 11, `near-sea` 16 ; e2e `near-tide` vert au Mont-Saint-Michel et à Saint-Malo, images regardées, jamais plus de 0 % de noir pendant que l'eau se refait (la sonde lit 99,7 % sur la capture du défaut signalé par Sam). 121 shaders compilés.
+- Limites : coût propre de la marée non mesuré ; aucune tâche longue de la page à Saint-Malo (trois vues de 5 s) ; estran encore bleu au-delà de 4 à 5 km ; bord de l'eau moucheté sur un estran plat ; surcote de la météo non rendue.
+- Suite : MP11, ce qui flotte.
+
+### 2026-12-29 18:10 UTC — Les réglages de la mer dans le panneau météo (branche `feat/mer-aaa`)
+
+- Contribution à la destination : une seule houle pour tous les lecteurs de la mer (§7), réglages accessibles à l'interface, à `__bh` et à TARS (§19).
+- Réalisé : `seaState` et `seaFrom` (`marine.ts pickedSea`), section « Mer » du panneau, sa remise à zéro ; une houle choisie refait l'eau sans attendre la règle des 30 s.
+- Preuves : e2e `weather-panel` 6 verts, explorateurs touchés sans échec, `check:tests` 1 232 verts. Observé à l'Almanarre : 6 m et mer plate, eau refaite en 7 à 8 s.
+- Limites : la houle choisie ne change ni le vent ni le ciel ; coût non remesuré.
+
+### 2026-12-29 17:22 UTC — Le vrai trait de côte et les fonds mesurés, partout dans le monde (branche `feat/mer-aaa`)
+
+- Contribution à la destination : une seule source du sol et de la côte pour tous les lecteurs (§7), données préparées avant l'image (§8), rivages du monde (§19).
+- Réalisé : `src/system/shore-relief.ts` dans le worker de décodage — la mer d'OpenStreetMap passe sous l'eau, aux fonds d'EMODnet ou de la NOAA ; terres noyées et plages rétablies ; « sec sur la carte » porté jusqu'aux shaders. La mer proche lit ces fonds. Ses dalles et sa houle suivent enfin le relief qui s'affine : elles gardaient celui du premier instant. Le sol du jeu n'est plus calculé sous elle.
+- Preuves : 10 tests de la côte, 9 de la fenêtre, 2 des cartes de houle, avec témoins ; e2e `near-sea` (le fond de l'eau est celui de la côte : 0 cellule fausse à Sugiton, Cavalière, cap Nègre, Almanarre) et `near-sea-world` (Copacabana, Reynisfjara, Bora Bora, Sydney, Pilat, Étretat, Texel), images regardées. `check:tests` 1 239 verts, 121 shaders compilés.
+- Mesuré (M1 Max, Heavy) : +7,7 ms au bord, +10,8 à 40 m, +4,0 sous l'eau ; jusqu'à +20 une heure plus tard, Mac plus chaud.
+- Limites / transitions restantes : cible de +6 ms tenue sous l'eau seulement ; Geiranger non vu ; Nazaré, Raz, Biarritz, Nice et En-Vau non revus ; polders inondés par l'eau du jeu ; niveaux z < 12 tels quels ; zones hors ligne sans fonds ; EMODnet lent par moments ; kerr-mini, iPad, Windows non essayés.
+- Suite : le coût Mac froid puis sur kerr-mini, l'accord de Sam pour `main`, puis Litto3D préparé par nous, la marée, le son.
+
+### 2026-12-29 15:29 UTC — La mer de près : l'eau d'Overclock.js dans le jeu (branche `feat/mer-aaa`)
+
+- Contribution à la destination : expérience complète (§19), eau et rivages (§7) ; la vue à pied passe en raster au bord de la mer (Sam, 29 déc. : à terme, plus aucune vue à pied tracée).
+- Réalisé : `src/sea/near-sea.ts`, `near-coast.ts`, `near/`, `near-sea.wgsl`, `vendor/overclock` (MIT, `e2c84df`), réglage `nearSea`, marcheur dans l'eau, sillages, souffle des rotors ; notre mer n'est plus ombrée dessous ; profileur sans chevauchements (`busyMs`, `own`).
+- Preuves : 12 tests de décision et 7 de côte ; e2e `near-sea` (Almanarre, cap Nègre du Lavandou et de Six-Fours, Cavalière, Sugiton, En-Vau) : aucune erreur GPU, eau sous 8 m. Mesuré sur M1 Max chaud, à 900 × 506 internes : +7,8 à +10,8 ms.
+- Limites / transitions restantes : **Three.js est hébergé pour cette passe**, écart à §18.7 à confirmer par Sam avant `main` ; cible de +6 ms manquée ; coût non remesuré après les lots roche et herbiers ; kerr-mini, iPad, Windows non essayés ; marée, son, flotteurs absents ; profondeurs devinées.
+- Suite : décision de Sam, coût, vrais fonds (EMODnet ou Litto3D).
 
 ### 2026-12-30 05:00 UTC — Une seule carte de vol, la météo, la Lune et Mars, l'ordinateur de bord à la manette (§19)
 

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { GpuProfiler } from "../src/gpuprof";
+import { GpuProfiler, shares } from "../src/gpuprof";
 
 // The GPU profiler's table: a pass no longer run keeps its last value (the horizons' occasional bake reads it), but a table of the frame
 // (`table(maxAge)`) leaves it out — 14 Nov 2026, "sky (waiting)" read 14 ms in a flight long after the start's compile had ended.
@@ -12,4 +12,21 @@ test("table(maxAge) leaves out the passes not measured lately; table() keeps the
   expect(prof.table().map((p) => p.label)).toEqual(["sky (waiting)", "trace"]);
   expect(prof.table(60).map((p) => p.label)).toEqual(["trace"]);
   expect(prof.table(1000).length).toBe(2);
+});
+
+test("overlapping passes: the time covered once, shared out between them", () => {
+  // (a chain of three levels, each timed as long as the chain; a pass alone; a gap)
+  const { own, busy } = shares([
+    ["a", 0, 2],
+    ["mips", 2, 5],
+    ["mips", 2, 5],
+    ["b", 2, 5],
+    ["c", 6, 7],
+  ]);
+  expect(busy).toBeCloseTo(6, 9);
+  expect(own.get("a")).toBeCloseTo(2, 9);
+  expect(own.get("mips")).toBeCloseTo(2, 9);
+  expect(own.get("b")).toBeCloseTo(1, 9);
+  expect([...own.values()].reduce((x, y) => x + y, 0)).toBeCloseTo(busy, 9);
+  expect(shares([]).busy).toBe(0);
 });

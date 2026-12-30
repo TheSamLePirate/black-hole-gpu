@@ -5,6 +5,7 @@ import {
   characterFromFields,
   characterOf,
   dutyOf,
+  lampAt,
   lightAt,
   parseCharacter,
   parseColours,
@@ -109,6 +110,59 @@ describe("timeline", () => {
     const q = parseCharacter("Q W")!;
     expect(q.rotating).toBe(false);
     expect(lightAt(q, 0.1, 0).level).toBe(lightAt(q, 0.1, 123).level);
+  });
+
+  // (Sam, 29 Dec 2026: the lamp and its reflection came on and went out at once while the beam turned with soft edges)
+  const biggestStep = (at: (t: number) => number, period: number) => {
+    let big = 0;
+    for (let t = 0; t < period; t += 1 / 60) big = Math.max(big, Math.abs(at(t + 1 / 60) - at(t)));
+    return big;
+  };
+  test("a turning light rises and falls with its beam: full at its middle, dark between, no step from an image to the next", () => {
+    const c = parseCharacter("Fl W 15s")!;
+    const dur = c.timeline.find((s) => s.level)!.dur;
+    const x0 = c.timeline[0]!.level ? 0 : c.timeline[0]!.dur;
+    const mid = x0 + dur / 2;
+    expect(lampAt(c, mid).level).toBeCloseTo(1, 9);
+    expect(lampAt(c, mid + c.period / 2).level).toBe(0);
+    // it only rises before the middle and only falls after it, the same on both sides
+    for (let u = 0; u < 1; u += 0.02) {
+      expect(lampAt(c, mid + u).level).toBeGreaterThanOrEqual(lampAt(c, mid + u + 0.02).level);
+      expect(lampAt(c, mid + u).level).toBeCloseTo(lampAt(c, mid - u).level, 9);
+    }
+    // read at another bearing: later by the turn
+    expect(lampAt(c, mid - c.period / 4, 90).level).toBeCloseTo(1, 9);
+    // a fast fade: over a hundredth of its light, longer than the notation's flash and under twice as long
+    let shown = 0;
+    for (let t = 0; t < c.period; t += 0.01) if (lampAt(c, t).level > 0.01) shown += 0.01;
+    expect(shown).toBeGreaterThan(dur);
+    expect(shown).toBeLessThan(2 * dur);
+    expect(biggestStep((t) => lampAt(c, t).level, c.period)).toBeLessThan(0.35);
+    expect(biggestStep((t) => lightAt(c, t).level, c.period)).toBe(1);
+  });
+
+  test("a light that does not turn comes on and goes out over a ramp; a fixed one never moves; the period's seam holds", () => {
+    for (const n of ["Oc(2) W 6s", "Iso W 4s", "Q W"]) {
+      const c = parseCharacter(n)!;
+      expect(c.rotating).toBe(false);
+      let mean = 0,
+        top = 0,
+        low = 1;
+      const N = 6000;
+      for (let i = 0; i < N; i++) {
+        const { level } = lampAt(c, (i / N) * c.period);
+        mean += level / N;
+        top = Math.max(top, level);
+        low = Math.min(low, level);
+      }
+      expect(top).toBeCloseTo(1, 6);
+      expect(low).toBeCloseTo(0, 6);
+      // (rounded, not shortened: the light keeps its duty)
+      expect(mean).toBeCloseTo(dutyOf(c), 2);
+      expect(biggestStep((t) => lampAt(c, t).level, c.period)).toBeLessThan(0.35);
+    }
+    const f = parseCharacter("F R")!;
+    for (let t = 0; t < 5; t += 0.1) expect(lampAt(f, t).level).toBeCloseTo(1, 9);
   });
 
   test("the duty and the alternating colours", () => {

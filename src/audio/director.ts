@@ -15,6 +15,7 @@ import { GEARS, type GearOut } from "../gear";
 import { jetLevel, rcsClusters, type ThrustAsked } from "../jets";
 import { isLocalFlyer, VESSELS } from "../vessels";
 import type { HeliVoice } from "./heli-voice";
+import { SeaEar, type SeaHeard } from "./sea-voice";
 import { CraftAlarms, heardVoices } from "../a320/sound/alarms";
 import { alarms } from "./alarmdesk";
 import { sound, type Cue, type EngineSpace } from "./engine";
@@ -129,6 +130,9 @@ export class SoundDirector {
   private heating = 0;
   /** the flown craft's thruster clusters (S3), by vessel */
   private clusterCache: { vessel: string; cl: ReturnType<typeof rcsClusters> } | null = null;
+
+  /** the breakers' voices, each kept on its wave */
+  private seaEar = new SeaEar();
 
   /** the A320's recordings that are alarms */
   private craftAlarms = new CraftAlarms();
@@ -391,6 +395,8 @@ export class SoundDirector {
       groundWind?: number;
       /** the rain where the view is (PLAN-PLUIE P5; 0: none, or the time held) */
       rain?: number;
+      /** what there is to hear of the sea from the view (null: none, or the time held) */
+      sea?: SeaHeard | null;
       /** the view a still camera's (the director's fly-by, its tracking shot): the boom heard standing */
       standing?: boolean;
       /** an aircraft's turbofan (engine.ts EngineState.jet) */
@@ -490,6 +496,7 @@ export class SoundDirector {
       aboard: flying,
       live: o.live,
       rain: o.rain ?? 0,
+      sea: o.sea ? this.seaEar.voice(o.sea) : null,
       jet: flying ? (o.jet ?? null) : null,
       drone: drone?.rotors ?? null,
       heli: flying ? (o.heli ?? null) : null,

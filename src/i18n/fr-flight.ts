@@ -49,6 +49,31 @@ export default {
   "How far behind the real time the real aircraft are drawn: delayed, each flies the smoothest path through its known positions (its turns, its climbs as they were), banked and nose-up as the flight's laws ask; live, it is carried on from its last report and corrected at each new one.":
     "De combien de temps les avions réels sont montrés en retard sur le temps réel : en différé, chacun vole la trajectoire la plus lisse par ses positions connues (ses virages, ses montées tels qu'ils ont été), incliné et cabré comme le veulent les lois du vol ; en direct, il est prolongé depuis son dernier message et corrigé à chaque nouveau.",
   "Sea waves by FFT": "Vagues de la mer par FFT",
+  "Sea state": "État de la mer",
+  "Water resolution": "Résolution de l'eau",
+  "How finely the sea up close is drawn, as a share of the image's own width: at 75 % it is lighter to draw than at 100 %, foam and sun glints a little softer; at 60 %, lighter again, the glints larger. The land, the ships and the cockpit keep their full sharpness.":
+    "La finesse à laquelle la mer de près est dessinée, en part de la largeur de l'image : à 75 %, elle est plus légère à calculer qu'à 100 %, l'écume et les éclats du Soleil un peu plus doux ; à 60 %, plus légère encore, avec des éclats plus gros. La terre, les navires et le cockpit gardent toute leur netteté.",
+  "As the weather": "Selon la météo",
+  "Flat calm": "Calme plat",
+  "Slight — 0.6 m": "Peu agitée — 0,6 m",
+  "Moderate — 1.5 m": "Agitée — 1,5 m",
+  "Rough — 3 m": "Forte — 3 m",
+  "Storm swell — 6 m": "Houle de tempête — 6 m",
+  "The swell on the Earth's seas. As the weather: what the wind raises, and with the real weather the swell measured there. The others: your own, whatever the weather — the wind's own waves stay on it, but for the flat calm.":
+    "La houle des mers de la Terre. Selon la météo : ce que le vent lève et, avec la météo réelle, la houle prévue sur place. Les autres : la vôtre, quel que soit le temps ; les vagues du vent restent dessus, sauf par calme plat.",
+  Tide: "Marée",
+  "Real tide": "Marée réelle",
+  "No tide": "Sans marée",
+  "High water": "Pleine mer",
+  "Low water": "Basse mer",
+  "The sea's level where you are. Real: the tide of the place at the game's date, worked out from a month of the marine model's levels. High and low water: the fortnight's highest and lowest there — six metres either way at Mont-Saint-Michel, a hand's width in the Mediterranean. It bares and floods the flats, and carries the ships. Offline, or where no tide is known: the mean sea.":
+    "Le niveau de la mer là où vous êtes. Réelle : la marée du lieu à la date du jeu, tirée d'un mois de niveaux du modèle marin. Pleine et basse mer : la plus haute et la plus basse de la quinzaine sur place, six mètres de part et d'autre au Mont-Saint-Michel, une main en Méditerranée. Elle découvre et recouvre les grèves, et porte les navires. Hors ligne, ou là où aucune marée n'est connue : la mer moyenne.",
+  "Swell from": "Houle venant du",
+  "Where a chosen swell comes from, in degrees from the north: 270 rolls in from the west. It breaks on the shores that face it. No effect when the sea follows the weather.":
+    "D'où vient la houle choisie, en degrés depuis le nord : 270 arrive de l'ouest. Elle casse sur les rivages qui lui font face. Sans effet quand la mer suit la météo.",
+  "The sea up close": "La mer de près",
+  "Within some hundred metres of the Earth's shores and seas: breakers on the bar, foam, the wash running up the sand, the bed through the water, and the view from under it. Lower: coarser waves and less spray. Off: the open sea's waves up to the shore, lighter for small GPUs.":
+    "À quelques centaines de mètres des rivages et des mers de la Terre : les rouleaux sur la barre, l'écume, le jet de rive sur le sable, le fond à travers l'eau, et la vue sous l'eau. Plus bas : des vagues plus grossières et moins d'embruns. Non : les vagues du large jusqu'au rivage, plus légères pour les petits GPU.",
   "The sea's waves computed each frame from the real sea state (its wind sea and swell): from the long swell to the ripples, their whitecaps where they break, their relief near a low aircraft. Off: twelve simple wave trains, lighter for small GPUs.":
     "Les vagues de la mer calculées à chaque image d'après l'état réel de la mer (mer du vent et houle) : de la longue houle aux vaguelettes, leurs moutons où elles déferlent, leur relief près d'un avion à basse altitude. Désactivé : douze trains de vagues simples, plus légers pour les petits GPU.",
   "1 min": "1 min",

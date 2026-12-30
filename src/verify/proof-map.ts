@@ -50,6 +50,12 @@ export const PROOF_MAP: ProofEntry[] = [
     why: "the renderer's passes, layouts and workers: their shaders compiled in Chrome (check-wgsl), their pictures by the render e2e",
   },
   {
+    prefix: "src/sea/near/",
+    kind: "e2e",
+    by: ["near-sea"],
+    why: "the vendored water hosted on the game's device (Three.js for this pass alone), its bed, its worker parts: seen in the page at the Almanarre — the edge, the breakers, from above, under water, waded, under a rotor —, no GPU error; what decides when it is drawn is near-sea.ts, by tests/near-sea.test.ts",
+  },
+  {
     prefix: "src/gis/",
     kind: "e2e",
     by: ["gis-viewer", "gis-formats", "gis-models", "gis-import"],

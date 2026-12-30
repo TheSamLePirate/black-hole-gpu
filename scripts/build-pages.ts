@@ -5,6 +5,7 @@
 import { readdirSync, rmSync } from "node:fs";
 import { $ } from "bun";
 import { buildCrew } from "./build-crew";
+import { NEAR_SEA_PARTS } from "../src/sea/near/parts";
 import { pinnedDistroPath } from "./obc-distro";
 
 const subpath = process.env.KERR_SUBPATH ?? "";
@@ -57,6 +58,9 @@ await $`mkdir -p _site/obc/scripts/lib _site/obc/pilot-kit`;
 await $`bun build ./src/obc/kernel-module.ts --outfile _site/obc/kernel.js --minify --target browser`;
 await $`bun build ./src/obc/term-module.ts --outfile _site/obc/term.js --minify --target browser`;
 await $`cp node_modules/unkernel/dist/unkernel.wasm _site/obc/unkernel.wasm`;
+// (the near sea — PLAN-MER-PROCHE-AAA —: under near-sea/, out of the precache, fetched near the sea; its licences beside it)
+for (const [name, entry] of NEAR_SEA_PARTS) await $`bun build ${entry} --outfile ${`_site/near-sea/${name}`} --minify --target browser`;
+await $`cp vendor/overclock/LICENSE _site/near-sea/LICENSE && cp vendor/overclock/THIRD_PARTY.md _site/near-sea/THIRD_PARTY.md`;
 await $`cp assets/obc/alpine.erofs assets/obc/distros.json assets/obc/obc-rs _site/obc/`;
 {
   // (Debian, not in Git: the pinned unkernel release's image, its size and sha256 checked against assets/obc/distros.json —

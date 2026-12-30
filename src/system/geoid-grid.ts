@@ -48,10 +48,10 @@ export const geoidDeg = (lat: number, lon: number, g: HeightMap | null = grid): 
 export const geoidAt = (q: readonly number[], g: HeightMap | null = grid): number =>
   g ? geoidN(Math.asin(Math.max(-1, Math.min(1, q[2]!))), Math.atan2(q[1]!, q[0]!), g) : 0;
 
-/** The map as the tracer's table holds it: N [m] node by node (gpu-tables.ts TABLE_GEOID). */
-export function geoidTable(g: HeightMap): Float32Array<ArrayBuffer> {
+/** The map as the tracer's table holds it: N [m] node by node (gpu-tables.ts TABLE_GEOID), `tide` over it (sea/tide.ts). */
+export function geoidTable(g: HeightMap, tide = 0): Float32Array<ArrayBuffer> {
   const out = new Float32Array(g.W * g.H);
-  for (let i = 0; i < out.length; i++) out[i] = g.map[i]! * 0.01;
+  for (let i = 0; i < out.length; i++) out[i] = g.map[i]! * 0.01 + tide;
   return out;
 }
 

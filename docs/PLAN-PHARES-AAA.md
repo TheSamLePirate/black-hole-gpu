@@ -307,6 +307,16 @@
 - **Limites** : la mer sans les vagues du shader de l'eau (le chemin est lisse, statistique) ; la pluie n'agit que par la
   visibilité ; pas de reflet des pinceaux. **Coût non mesuré.**
 
+### 2026-12-29 — La lampe et son reflet montent et redescendent (demande de Sam ; branche `feat/mer-aaa`)
+
+- **Vu par Sam** : « les reflets du phare et la lumiere du phare aparaissent d'un coup alors qu'il devraient apparaitre progressivement (rapide) ». La cause : la lampe lisait la notation
+  du feu, allumé ou éteint (`lightAt`), quand le faisceau avait déjà un bord doux.
+- **Fait** : `character.ts lampAt`. Un feu qui tourne suit le profil de son faisceau, la même largeur des deux côtés (`beamSigmaDeg`) ; un feu à occultations ou scintillant prend
+  0,2 s pour venir et pour s'éteindre, sans changer sa durée moyenne. Le reflet se déduit de la lampe, il suit.
+- **Aussi** : `lightFacing` préfère un feu tournant à un feu fixe de même portée (Saint-Mathieu, 19 phares au monde) ; le reflet se brise sur les vagues dessinées.
+- **Preuves** : `tests/lighthouses-character.test.ts` (sommet, noir entre deux éclats, pas entre deux images, durée gardée ; témoin : la notation, elle, saute de 1), `lighthouses-lamps` ;
+  e2e `near-life` : 215 images d'éclat en un tour, pas le plus grand 2,3 % ([planche](progress/mer-proche/phare-eclat.jpg)). Coût non mesuré.
+
 ### 2026-12-19 — La mer : les taches « comme des nuages » (accord de Sam, hors du périmètre des phares)
 
 - **Cause** (analyse d'un agent, leviers un à un, témoins) : l'écume du déferlement. La houle de tempête du jour (Hs 7,4 m, prévision
