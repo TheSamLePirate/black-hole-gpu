@@ -1,7 +1,7 @@
 // contract — the boats at anchor (docs/PLAN-CE-QUI-FLOTTE.md F4), seen at Port-Pin and En-Vau, at Cavalière and at Toulon's Porquerolles: a summer day, then
 // the same place in January. What a pass teaches: they lie in the water that is drawn — none on land, none under it, each on its wave —, and the season
 // thins them out. A failure: a boat ashore, or none where a summer has them.
-// Duration: ~3 min. MOOR_AT=envau: one place; MOOR_OUT: where the images go.
+// Duration: ~3 min. MOOR_AT=envau: one place; MOOR_OUT: where the images go. MOOR_AB=1: what the boats cost, each view with them, without, twice.
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
@@ -15,6 +15,16 @@ const PLACES: Record<string, readonly [number, number, number, number, number]> 
   porquerolles: [43.0135, 6.2235, 110, 160, -14],
 };
 const wanted = (process.env.MOOR_AT ?? Object.keys(PLACES).join(",")).split(",");
+const AB = process.env.MOOR_AB === "1";
+/** page code: 3 s of frames: the median GPU time of the image, the 95th hundredth, the boats drawn, the time the ships' list takes the processor a frame [ms] */
+const COST = `(async () => { const r = __bh.renderer, c = __bh.camera, own = c.seaNow, g = []; let cpu = 0, frames = 0, seen = r.completedFrames;
+  c.seaNow = function () { const t = performance.now(), x = own.call(this); cpu += performance.now() - t; return x; };
+  for (const t = performance.now(); performance.now() - t < 3000; ) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); frames++; if (r.completedFrames !== seen) { seen = r.completedFrames; g.push(r.lastGpuMs ?? 0); } }
+  delete c.seaNow; g.sort((a, b) => a - b); const boats = r.ship.lastDraws.filter((d) => /yacht|motorboat/.test(d.id));
+  return { ms: +g[g.length >> 1].toFixed(2), p95: +g[Math.floor(g.length * 0.95)].toFixed(2), n: g.length, boats: boats.length, tris: boats.reduce((a, d) => a + d.tris, 0), cpu: +(cpu / frames).toFixed(3) }; })()`;
+/** page code: the boats at anchor taken off the sea, or put back */
+const HIDE = (off: boolean) =>
+  `(() => { const c = __bh.camera; if (${off}) c.seaTaken = new Set(c.seaNow().filter((s) => s.mmsi >= 980000000 && s.mmsi < 990000000).map((s) => String(s.mmsi))); else c.seaTaken = null; return 1; })()`;
 interface Boat {
   id: string;
   mesh: string;
@@ -56,6 +66,15 @@ test.skipIf(!E2E)(
         );
         if (why) throw new Error(`viewAt: ${why}`);
       };
+      const ab = async (view: string) => {
+        if (!AB) return;
+        for (const off of [false, true, false, true]) {
+          await app.js(HIDE(off));
+          await Bun.sleep(800);
+          console.log("  ab", view, off ? "without" : "with", JSON.stringify(await app.js(COST)));
+        }
+        await app.js(HIDE(false));
+      };
       for (const name of wanted) {
         const [lat, lon, up, to, pitch] = PLACES[name]!;
         const N = await app.js<number>(`__bh.sys.geoid(${lat}, ${lon})`);
@@ -67,6 +86,7 @@ test.skipIf(!E2E)(
         console.log(name, list.length, JSON.stringify(list.slice(0, 40).map((b) => [b.mesh, b.len, b.over, b.ground])));
 
         await app.shot(`${OUT}/${name}-wide.png`);
+        await ab(`${name} wide`);
         expect(list.length, name).toBeGreaterThan(1);
         for (const b of list) {
           expect(b.ground, `${name} ${b.id}`).toBeLessThan(0.45);
@@ -77,7 +97,8 @@ test.skipIf(!E2E)(
         await look(b.lat - 24 / 111_132, b.lon - 14 / 81_400, N + 3.2, 30, -4, 50);
         await settle();
         await app.shot(`${OUT}/${name}-near.png`);
-        if (name === wanted[0]) {
+        await ab(`${name} near`);
+        if (name === wanted[0] && !AB) {
           await look(lat, lon, up + N, to, pitch);
           await app.js(`(__bh.game.setDate("2026-01-10T13:30:00Z"), 1)`);
           await Bun.sleep(2500);
