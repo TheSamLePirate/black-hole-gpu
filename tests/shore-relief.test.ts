@@ -19,6 +19,8 @@ import {
   shapeShore,
   toMeanSea,
   shoreChart,
+  depthTiles,
+  LastUsed,
 } from "../src/system/shore-relief";
 import { decodeTile } from "../src/system/tile-decode";
 import { waterMask } from "../src/system/water-mask";
@@ -403,4 +405,28 @@ test("EMODnet's heights count from the lowest water: brought to the mean sea, it
   const beach = new Float32Array([0.5, -0.4, -8]);
   toMeanSea(beach, 0.2);
   expect([...beach].map((h) => +h.toFixed(1))).toEqual([0, -0.6, -8.2]);
+});
+
+test("the depths of the shore one is at outlast those a far relief asks for (Porquerolles, 30 Dec 2026)", () => {
+  const here = depthTiles((43.01206 * Math.PI) / 180, (6.23107 * Math.PI) / 180, 1200);
+  expect(here.length).toBeGreaterThan(0);
+  expect(here.length).toBeLessThan(5);
+  const kept = new LastUsed<number>(64);
+  for (const k of here) kept.set(k, 1);
+  kept.hold(here);
+  let gone: string[] = [];
+  for (let i = 0; i < 500; i++) gone = gone.concat(kept.set(`12/${i}/0`, i));
+  for (const k of here) expect(kept.get(k)).toBe(1);
+  expect(gone.length).toBe(500 + here.length - 64);
+  // (what is used stays, what is left goes first)
+  const two = new LastUsed<string>(2);
+  two.set("a", "a");
+  two.set("b", "b");
+  two.get("a");
+  expect(two.set("c", "c")).toEqual(["b"]);
+  // (nothing held, nothing used, as it was: the shore's are the first to go)
+  const was = new LastUsed<number>(64);
+  for (const k of here) was.set(k, 1);
+  const lost = Array.from({ length: 64 }, (_, i) => was.set(`12/${i}/0`, i)).flat();
+  expect(lost).toEqual(here);
 });

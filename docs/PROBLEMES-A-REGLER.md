@@ -16,10 +16,13 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Causes** (lues dans le code) : le reflet est la copie du bateau retournée sous un plan plat (`ship.wgsl mirrorVs`) ; la mer proche ne lit aucune ombre du jeu, et la carte d'ombre ne couvre pas les bateaux du trafic.
 - **Piste** : lots MP15 et MP16 de [PLAN-MER-PROCHE-AAA](PLAN-MER-PROCHE-AAA.md) §4.
 
-### Une caméra de film passe sous le fond de la mer sans être retenue (30 déc., session du film)
+### ~~Porquerolles : sous l'eau, plus de fond, tout est bleu~~ réglé sur `feat/mer-aaa` (30 déc., vu par la session du film)
 
-- **Où** : Porquerolles (43,0085 / 6,234), 166 m au large, l'œil à 3,2 m de profondeur pour 2,3 m d'eau : le sable, vu par-dessous, n'est pas dessiné, l'image est toute bleue. **Piste** : tenir la caméra du Studio
-  au-dessus du fond de la mer proche, comme `viewAt`, ou au moins le dire. La profondeur elle-même (relevés à 115 m de maille) n'est pas vérifiée sur place.
+- **Où** : 43,01206 / 6,23107, l'œil à 3,2 m sous l'eau. Ce n'était pas la caméra, bien tenue au-dessus du fond (`near-floor`), mais le fond : 11,7 m au lieu des 2,1 m mesurés.
+- **Cause** : les profondeurs mesurées étaient gardées pour 64 carrés, jetées dans l'ordre où on les avait demandées. Le relief lointain en demande davantage : celles du rivage où l'on est
+  partaient les premières, et le fond devenait l'estimation d'une côte rocheuse.
+- **Correctif** : la moins utilisée part d'abord, jamais celles du rivage où l'on est (`shore-relief.ts LastUsed`, `earth-tiles.ts holdDepths`), redemandées si elles manquent. **Preuve** :
+  `tests/shore-relief.test.ts` (l'ancien ordre les perd), e2e `near-floor` (Porquerolles 2,35 m, Pampelonne 4,65 m, vus de haut puis plongés ; profondeurs retirées : 11,7 m).
 
 ### ~~Une colonne noire sur l'eau, à l'heure bleue devant une ville~~ réglé sur `feat/mer-aaa` (30 déc., trouvé à la relecture du film)
 

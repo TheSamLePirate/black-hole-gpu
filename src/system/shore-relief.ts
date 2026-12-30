@@ -31,6 +31,55 @@ export const SHORE_TOP_M = 90;
 export const DEPTH_N = DEPTH_SIDE + 2 * DEPTH_MARGIN;
 const HALF = 20037508.342789244,
   DEG = Math.PI / 180;
+/**
+ * What was used last, by its key, `most` of them: past it the one left alone the longest goes, never one held. The depths' tiles by it: dropped
+ * in the order they were asked, the far relief's sixty-fifth took away the depths of the very shore one was at, its bed then a guess — 11.7 m of
+ * water off Porquerolles where 2.1 are measured, 30 Dec 2026.
+ */
+export class LastUsed<T> {
+  private kept = new Map<string, T>();
+  private held: readonly string[] = [];
+  constructor(readonly most: number) {}
+  get(key: string): T | undefined {
+    const v = this.kept.get(key);
+    if (v === undefined) return undefined;
+    this.kept.delete(key);
+    this.kept.set(key, v);
+    return v;
+  }
+  hold(keys: readonly string[]) {
+    this.held = keys;
+  }
+  delete(key: string) {
+    this.kept.delete(key);
+  }
+  /** Kept; the keys that had to go. */
+  set(key: string, v: T): string[] {
+    this.kept.delete(key);
+    this.kept.set(key, v);
+    const gone: string[] = [];
+    for (const k of this.kept.keys()) {
+      if (this.kept.size - gone.length <= this.most) break;
+      if (k !== key && !this.held.includes(k)) gone.push(k);
+    }
+    for (const k of gone) this.kept.delete(k);
+    return gone;
+  }
+}
+/** The depths' tiles a square of the sea lies on, `reach` [m] each way about a place [rad]. */
+export function depthTiles(lat: number, lon: number, reach: number): string[] {
+  const n = 2 ** DEPTH_Z,
+    out = new Set<string>();
+  for (const a of [-1, 1])
+    for (const o of [-1, 1]) {
+      const la = lat + (a * reach) / 6_371_000,
+        lo = lon + (o * reach) / (6_371_000 * Math.max(Math.cos(lat), 0.01));
+      const x = Math.floor((((((lo / (2 * Math.PI) + 0.5) % 1) + 1) % 1) as number) * n),
+        y = Math.floor(((1 - Math.asinh(Math.tan(la)) / Math.PI) / 2) * n);
+      out.add(`${DEPTH_Z}/${x}/${y}`);
+    }
+  return [...out];
+}
 /** where a tile's depths come from, the finer first: EMODnet's 115 m over Europe's seas and the Caribbean's (surveys' composites — the
  *  Mont-Saint-Michel's flats dry, where ETOPO has 57 m of water), NOAA's mosaic elsewhere, or where the first has nothing */
 export function depthUrls(z: number, x: number, y: number): string[] {

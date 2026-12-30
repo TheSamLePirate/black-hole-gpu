@@ -388,6 +388,11 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 03:45 UTC — Le fond marin reste celui qui est mesuré (branche `feat/mer-aaa`)
+
+- **Contribution** (§8, streaming : la donnée utile gardée jusqu'à son remplacement) : les profondeurs mesurées du rivage où l'on est ne sont plus jetées par les demandes du relief lointain.
+- **Preuve** : `tests/shore-relief.test.ts`, e2e `near-floor` et son témoin, `tsc`. **Limite** : ces mesures ont une maille de 115 m ; la profondeur réelle n'est pas vérifiée sur place.
+
 ### 2026-12-30 02:55 UTC — L'eau agrandie plus nette ; reflets et ombres des bateaux au plan (branche `feat/mer-aaa`)
 
 - **Contribution** (§8, qualité à coût tenu) : sous 100 % de résolution, l'écume et les éclats de la mer proche gagnent environ un dixième de netteté (`near-sea.wgsl nearAt`), mesuré sur images, vu en mouvement au bord de l'eau.

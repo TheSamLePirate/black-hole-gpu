@@ -14557,7 +14557,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           : null;
       });
     }
-    if (view) this.nearSea.groundStamp(this.earthTiles.stamp, view.now);
+    if (view) {
+      // (its window's half, and a step more)
+      this.earthTiles.holdDepths(view.lat, view.lon, 1200);
+      this.nearSea.groundStamp(this.earthTiles.stamp, view.now);
+    }
     if (!this.nearSea.update(view) || !view || !this.frameSplit) return;
     this.craftMotionOn = true;
     // (the walker's and the grass's distance with the scene's: they stand in the water, not under it — the craft's is there already)
