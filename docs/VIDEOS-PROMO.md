@@ -894,3 +894,5 @@ bun scripts/media/mer-film-cut.ts --out <sortie> --cards-made <reprises> <dossie
   seconde de chaque prise avant de monter.**
 - **Sous l'eau** : le fond dépend du relief arrivé (Porquerolles, à 166 m du bord : 2,35 m, puis 11,7 m) ; Pampelonne tient son sable pendant toute la prise.
 - **Le son est celui du jeu** (vagues, déferlantes, hélicoptère, `film.wav`), chaque plan ramené à son niveau, la note du rotor arrière (3,6 kHz) baissée de 16 dB, sous la musique ; −16 LUFS.
+
+**Avis de Sam (30 décembre 2026)** : « c'est bien ». Rien à refaire ; le film n'est pas publié, Sam n'en a rien dit.
