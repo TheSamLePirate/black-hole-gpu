@@ -100,8 +100,10 @@ export class RemoteChrome {
   /** The game opened on a scene, its first image drawn and its loading page gone; then the settings of a measure. */
   async game(url: string, scene: string, ready: string, ms = 240_000): Promise<void> {
     await this.send("Page.navigate", { url: `${url}?e2e=1#scene=${encodeURIComponent(scene)}` });
-    const up = `typeof __bh !== "undefined" && __bh.renderer.firstFrameDoneAt > 0 && !document.querySelector("#loading:not(.done)") && (${ready})`;
-    if (!(await this.until(`the game's start on ${scene}`, up, ms))) {
+    // (the page of a start that failed: said at once, not waited out)
+    const failed = `!!document.querySelector("#error:not([hidden]) .sf-page")`;
+    const up = `(${failed}) || typeof __bh !== "undefined" && __bh.renderer.firstFrameDoneAt > 0 && !document.querySelector("#loading:not(.done)") && (${ready})`;
+    if (!(await this.until(`the game's start on ${scene}`, up, ms)) || (await this.js<boolean>(failed, 5000).catch(() => true))) {
       await this.shot("start-failed").catch(() => {});
       throw new Error("the game did not start");
     }
@@ -165,7 +167,10 @@ export class RemoteChrome {
 }
 
 /** The whole chain tried on this machine before a rented one is switched on: the game's server here, a Chrome of our own. */
-export async function rehearsal(label: string): Promise<{ port: string; url: string; stop(): Promise<void> }> {
+export async function rehearsal(
+  label: string,
+  o: { software?: boolean; size?: string } = {},
+): Promise<{ port: string; url: string; stop(): Promise<void> }> {
   const free = await chromeLock(`${label} (rehearsal)`);
   const dir = mkdtempSync(join(tmpdir(), "kerr-rehearse-"));
   const env = { ...process.env, PORT: "3477", NODE_ENV: "production", KERR_PARENT_PID: String(process.pid) };
@@ -178,7 +183,17 @@ export async function rehearsal(label: string): Promise<{ port: string; url: str
       "--remote-debugging-port=19333",
       `--user-data-dir=${dir}`,
       "--no-first-run",
-      "--window-size=1920,1080",
+      `--window-size=${o.size ?? "1920,1080"}`,
+      // (the processor in the card's place, never cut for being slow: a loop without an end seen as one)
+      ...(o.software
+        ? [
+            "--enable-unsafe-webgpu",
+            "--use-webgpu-adapter=swiftshader",
+            "--enable-unsafe-swiftshader",
+            "--ignore-gpu-blocklist",
+            "--disable-gpu-watchdog",
+          ]
+        : []),
       "--mute-audio",
       "about:blank",
     ],

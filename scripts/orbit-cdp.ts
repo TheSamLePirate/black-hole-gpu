@@ -11,17 +11,25 @@
  *   auto        turned, the grain the game's own
  *               (each of these from the same attitude; the view's own kept in orbit.jsonl)
  *   bench       the Kerr Bench's own `orbit` (it places the scene again, waits, turns): what the card was lost on
+ *   cut:<words> still, the compute passes whose name holds these words not sent: the card kept, one of them held it
+ * --guard: a counter in every loop of every shader (scripts/lib/loop-guard.js, --limit 2000000 turns a thread): one that never ends is left
+ * and told by its line (--witness: one put there on purpose, to see it told). --rehearse --software: here, on Chrome's processor renderer (slow; --size 960,540).
  * The displays' copy is the plain one, as on the site when the card was lost. Every line is written as it is read (orbit.jsonl): the page
  * may answer no more. The first loss, or no answer for 5 s, ends it: nothing is started again.
  */
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { RemoteChrome, rehearsal, say } from "./lib/remote-chrome";
 
 const arg = (k: string, d: string) => {
   const i = process.argv.indexOf(`--${k}`);
   return i > 0 ? (process.argv[i + 1] ?? d) : d;
 };
-const here = process.argv.includes("--rehearse") ? await rehearsal("orbit-cdp") : null;
+const has = (k: string) => process.argv.includes(`--${k}`);
+const here = has("rehearse") ? await rehearsal("orbit-cdp", { software: has("software"), size: arg("size", "1920,1080") }) : null;
+// (away from the repository, the page's code beside this file)
+const GUARD = [`${import.meta.dir}/lib/loop-guard.js`, `${import.meta.dir}/loop-guard.js`].find((f) => existsSync(f))!;
+/** how long the page or the card may stay without a new image [s]: a software renderer takes seconds for one */
+const SILENT_S = Number(arg("silent-s", has("software") ? "90" : "5"));
 const OUT = arg("out", "remote-results/orbit-cdp");
 const STEP_S = Number(arg("step-s", "20"));
 const STEPS = arg("steps", "still,8,3,auto,bench").split(",");
@@ -49,9 +57,18 @@ let end = "all the steps played, the card kept";
 let lost = false;
 try {
   c = await RemoteChrome.open(here?.port ?? arg("port", "19222"), OUT, arg("gpu", ""));
+  const guard = (await Bun.file(GUARD).text())
+    .replace("__LIMIT__", arg("limit", "2000000"))
+    .replace("__GUARD__", String(has("guard")))
+    .replace("__WITNESS__", String(has("witness")));
+  await c.send("Page.addScriptToEvaluateOnNewDocument", { source: guard });
   const url = here?.url ?? arg("url", "https://samlepirate.org/");
   note({ what: "opening", url });
-  await c.game(url, "Earth: the Himalaya from orbit", "true");
+  await c.game(url, "Earth: the Himalaya from orbit", "true").catch(async (e: Error) => {
+    throw new Error(
+      `${e.message} — ${await c!.js("JSON.stringify([__loops.failed, document.querySelector('#error .sf-cause pre')?.textContent?.slice(0, 600)])", 9000).catch(String)}`,
+    );
+  });
   // (bounded, as the bench: the card's rest between two images kept; the picture's size held)
   await c.js(
     `(Object.assign(__bh.settings, { fpsCap: 60 }), __bh.renderer.ship.screenCopy = "direct", __bh.camera.viewReset(), __bh.refresh(), 1)`,
@@ -68,25 +85,41 @@ try {
   await c.js(`(__bh.camera.viewReset(), __bh.refresh(), 1)`, 5000);
   // (each step from the same attitude: turning the ship brings the sky, the limb, the Sun into view — whatever loses the card may be there)
   await c.js(`(window.__from = [__bh.settings.yaw, __bh.settings.pitch, __bh.settings.roll], 1)`, 5000);
+  /** the loops the guard left, told once each */
+  const told = new Set<number>();
+  const loops = async () => {
+    const f = await c!.js<{ id: number }[]>("__loops.read()", SILENT_S * 1000).catch(() => []);
+    for (const x of f) {
+      if (told.has(x.id)) continue;
+      told.add(x.id);
+      note({ what: "a loop that did not end", loop: x });
+      say(`A LOOP THAT DID NOT END: ${JSON.stringify(x)}`);
+    }
+  };
   for (const step of STEPS) {
+    const still = step === "still" || step.startsWith("cut:");
+    await c.js(`(__loops.cut = ${step.startsWith("cut:") ? `new RegExp(${JSON.stringify(step.slice(4))})` : "null"}, 1)`, 5000);
     await c.js(
       `(() => { const S = __bh.settings; clearInterval(window.__turn); cancelAnimationFrame(window.__turning ?? 0); [S.yaw, S.pitch, S.roll] = window.__from; ${step === "bench" ? `window.__benchOver = null; window.__turn = setInterval(() => __bh.camera.viewReset(), 250); __bh.bench.env("orbit", ${STEP_S}).then((r) => (window.__benchOver = { status: r.status, play: r.play }), (e) => (window.__benchOver = { error: String(e) })); return 1;` : ""} S.realtimeSubsampling = ${step === "8" || step === "3" ? step : `"auto"`};
-        if (${step !== "still"}) { const go = () => { S.yaw = (S.yaw + 0.25) % 360; __bh.refresh(); window.__turning = requestAnimationFrame(go); }; go(); } return 1; })()`,
+        if (${!still}) { const go = () => { S.yaw = (S.yaw + 0.25) % 360; __bh.refresh(); window.__turning = requestAnimationFrame(go); }; go(); } return 1; })()`,
       5000,
     );
     say(`step ${step}`);
     note({ what: "step", step });
     let before: { t: number; images: number } | null = null;
     let silent = 0;
+    let shown = Date.now();
+    let asking = 0;
     for (const t0 = Date.now(); Date.now() - t0 < (step === "bench" ? STEP_S + 60 : STEP_S) * 1000; await Bun.sleep(250)) {
       const asked = Date.now();
-      const r = await c.js<Read>(READ, 2500).catch((e: Error) => e);
+      const r = await c.js<Read>(READ, has("software") ? 60_000 : 2500).catch((e: Error) => e);
       const t = +((Date.now() - t0) / 1000).toFixed(2);
       if (r instanceof Error) {
         silent += Date.now() - asked;
         note({ step, t, silent: r.message, crashed: c.crashed });
         say(`${step} ${t} s: NO ANSWER (${r.message})`);
-        if (c.crashed || silent >= 5000) throw new Error(`no answer at ${t} s of « ${step} »${c.crashed ? ` (${c.crashed})` : ""}`);
+        if (c.crashed || silent >= SILENT_S * 1000)
+          throw new Error(`no answer at ${t} s of « ${step} »${c.crashed ? ` (${c.crashed})` : ""}`);
         continue;
       }
       silent = 0;
@@ -107,8 +140,14 @@ try {
         answerMs: Date.now() - asked,
         lost: r.lost,
       };
+      if (n > 0 || !before) shown = Date.now();
       before = { t: Date.now(), images: r.images };
       note(row);
+      if (has("guard") && Date.now() - asking > 1000) {
+        asking = Date.now();
+        await loops();
+      }
+      if (Date.now() - shown > SILENT_S * 1000) throw new Error(`no new image for ${SILENT_S} s, at ${t} s of « ${step} »`);
       if (Math.round(t * 4) % 4 === 0 || r.lost)
         say(
           `${step} ${t} s: ${row.rate ?? "-"} images/s, GPU ${row.gpuP50?.toFixed(1)} (max ${row.gpuMax?.toFixed(1)}) ms, 1 ray for ${row.block} px, pitch ${row.attitude[0]}°, lost ${JSON.stringify(row.lost)}`,
@@ -119,7 +158,14 @@ try {
       }
       if (r.lost || r.body) throw new Error(`the card lost at ${t} s of « ${step} »: ${JSON.stringify(r.lost)}`);
     }
-    await c.shot(step).catch((e: Error) => note({ step, shot: e.message }));
+    note({
+      what: "passes",
+      step,
+      seen: await c.js("Object.fromEntries(__loops.seen)", 15_000).catch(String),
+      failed: await c.js("__loops.failed", 15_000).catch(String),
+      left: await c.js("__loops.left", 15_000).catch(String),
+    });
+    await c.shot(step.replace(/\W+/g, "-")).catch((e: Error) => note({ step, shot: e.message }));
     await c.card(`after ${step}`);
   }
 } catch (e) {
