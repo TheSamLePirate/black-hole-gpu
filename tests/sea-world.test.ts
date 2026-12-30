@@ -2,9 +2,8 @@
 import { expect, test } from "bun:test";
 import { Coast, coastAnchor, toGeodetic, toLocal } from "../src/sea/near-coast";
 import { edmundsSea, pickedSea, starAzimuth } from "../src/sea/marine";
-import { edmundsSeabed, SEABED_DROP, SEABED_LENGTH } from "../src/terrain";
+import { edmundsSample, edmundsSeabed, SEABED_DROP, SEABED_LENGTH } from "../src/terrain";
 import { edmundsWorld } from "../src/sea/world";
-import { edmundsSample } from "../src/terrain";
 
 const R = 6_371_000,
   D = Math.PI / 180;
@@ -72,4 +71,81 @@ test("Edmunds's seabed deepens under the water alone: no shoreline moves, no can
   expect(wgsl).toContain(`const SEABED_DROP = ${SEABED_DROP.toFixed(1)};`);
   expect(wgsl).toContain(`const SEABED_LENGTH = ${SEABED_LENGTH};`);
   expect(wgsl).toContain("depth + SEABED_DROP * smoothstep(0.06, 0.02, landRaw) * (1.0 - exp(-depth / SEABED_LENGTH))");
+});
+
+test("Edmunds's land stands where it stood before its seabed was redrawn (main, e612f98cb): the camp, the sites, the reference shores, the globe", () => {
+  // (latitude, longitude [°], the height then [m], a depth under 0; the whole comparison: 780 000 places, none moved, no shoreline either)
+  const were: [number, number, number][] = [
+    [-4, 123, 380],
+    [-4.117, 123.092, 39.211],
+    [-54, 174, 232.78],
+    [0, 195.7023, 7.782],
+    [-18, 126, 138.509],
+    [-66, 160, 5478.515],
+    [-34, 216, 2043.783],
+    [-72, 156, 842.328],
+    [-84, 180, 5091.51],
+    [2.5, 136.98103, 0.002],
+    [0, 195.703053, 0.004],
+    [20, 211.337921, -0.001],
+    [10, 210.27922, 0.003],
+    [20, 207.252704, -0.059],
+    [18, 92.955332, 0],
+    [-70, 0, -98.482],
+    [-32.3, 83.31, 530.188],
+    [5.4, 166.62, 580.831],
+    [43.1, 249.93, 2703.836],
+    [-59.2, 333.24, 381.672],
+    [-21.5, 56.55, 1237.513],
+    [16.2, 139.86, 446.094],
+    [53.9, 223.17, -279.705],
+    [-48.4, 306.48, 3095.822],
+    [-10.7, 29.79, 661.615],
+    [27, 113.1, 2252.359],
+    [64.7, 196.41, 1066.723],
+    [-37.6, 279.72, 248.774],
+    [0.1, 3.03, -79.006],
+    [37.8, 86.34, 2350.028],
+    [-64.5, 169.65, 3033.951],
+    [-26.8, 252.96, 678.271],
+    [10.9, 336.27, 52.46],
+    [48.6, 59.58, -149.917],
+    [-53.7, 142.89, 22.381],
+    [-16, 226.2, 6.959],
+    [21.7, 309.51, 958.142],
+    [59.4, 32.82, 354.211],
+    [-42.9, 116.13, 282.565],
+    [-5.2, 199.44, -132.224],
+    [32.5, 282.75, 456.032],
+    [-69.8, 6.06, 27.906],
+    [-32.1, 89.37, 666.114],
+    [5.6, 172.68, -13.549],
+    [43.3, 255.99, -136.702],
+    [-59, 339.3, 650.398],
+    [-21.3, 62.61, 1058.54],
+    [16.4, 145.92, 169.141],
+    [54.1, 229.23, -259.713],
+    [-48.2, 312.54, 804.828],
+    [-10.5, 35.85, 673.192],
+    [27.2, 119.16, 376.647],
+    [64.9, 202.47, 418.95],
+    [-37.4, 285.78, 3381.075],
+    [0.3, 9.09, -74.447],
+    [38, 92.4, 3201.463],
+    [-64.3, 175.71, 3243.665],
+    [-26.6, 259.02, 4073.731],
+    [11.1, 342.33, -209.125],
+    [48.8, 65.64, -63.237],
+  ];
+  let land = 0;
+  for (const [lat, lon, was] of were) {
+    const a = (lat * Math.PI) / 180,
+      o = (lon * Math.PI) / 180,
+      s = edmundsSample([Math.cos(a) * Math.cos(o), Math.cos(a) * Math.sin(o), Math.sin(a)], 6371e3, 0.05);
+    // (a hand's width: another machine's sines)
+    if (was > 0.1) expect([lat, lon, s.depth, Math.abs(s.h - was) < 0.05]).toEqual([lat, lon, 0, true]);
+    else if (was < -0.1) expect([lat, lon, s.h, s.depth > -was - 0.05]).toEqual([lat, lon, 0, true]);
+    if (was > 0.1) land++;
+  }
+  expect(land).toBeGreaterThan(20);
 });

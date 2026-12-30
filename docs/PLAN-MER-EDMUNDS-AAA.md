@@ -181,6 +181,14 @@ eau des canyons : réglés.
 l'eau, l'ombre du vaisseau tombe sur l'eau et sur le fond, le marcheur entre jusqu'à la taille, la mer s'entend : e2e `near-edmunds-craft`. Le souffle est éprouvé avec une poussée imposée, pas en vol piloté.
 Reste à trancher par Sam : la teinte, et l'eau du canyon E, très claire comme son ciel. Pas regardé : Gargantua au ras de l'eau. Le son est émis, pas écouté.
 
+**ME3, la terre n'a pas bougé** (30 déc. 2026, `main` e612f98cb contre 434171f68, calculé) : 779 692 points. Globe à trois finesses, 6 000 traits de côte à 5 mm près, carrés de 3 km autour du camp, des sept
+autres sites du jeu et des rivages A, C, D et E : aucune hauteur différente, aucun signe de profondeur différent, aucun climat ni canyon changé, aucun fond remonté. La mission 7 ne nomme aucun lieu au sol.
+`tests/sea-world.test.ts` en garde soixante.
+
+**Ce que le fond redessiné touche** : les côtes des vraies mers seulement (champ des continents sous 0,06), 3,3 % des 3 000 rivages tirés au hasard, ceux dont la pente était presque nulle, comme C ; elle y est de
+1,8 % en médiane sur 50 m. Les autres rivages bordent des bassins de quelques kilomètres déjà pentus (16 à 25 % en médiane) : fond inchangé, pas de houle, les vagues du vent seules. **A, B, D et E sont de ceux-là** :
+leurs rouleaux sont ceux du vent, leur fond est celui d'avant.
+
 **Pistes pour le sol d'Edmunds** (`body lite`), à dérouler à l'étape d'optimisation. Ce que le poste coûte seul n'est pas connu : 16 à 58 ms au profileur, eau comprise, passes qui se chevauchent, et l'eau
 non ombrée en a déjà rendu 13 à 36. Première tâche : mesurer chaque piste par une coupe allumée et éteinte ; son gain maximal est ce que la coupe rend.
 
