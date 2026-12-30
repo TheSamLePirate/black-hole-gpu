@@ -82,6 +82,24 @@ const OURS: [file: string, from: string, to: string][] = [
     "!(have&&charts.from(have.key,x,z,tide())<.58)",
     "!(have&&!have.old&&charts.from(have.key,x,z,tide())<.58)",
   ],
+  // (an eye carried along — an aircraft — is not one that leapt: a long image took it past half the live square, the water ran ahead for a second of the
+  // card's time, the eye was a hundred metres on, and it ran ahead again, once a second off Bormes, 30 Dec 2026. What it flies over goes on as it
+  // comes; the water runs ahead once the eye is slow again)
+  [
+    "engine/src/water/water.js",
+    "resting=0,looked=null,primed=false,anew=false,",
+    "resting=0,looked=null,primed=false,anew=false,carried=false,owesRun=false,",
+  ],
+  [
+    "engine/src/water/water.js",
+    "      // (Water that comes into the live square as the eye walks up to it has\n",
+    "      // (Metres a second: an eye carried along, neither walking nor thrown elsewhere.)\n      const pace=last&&seconds>0&&seconds<1.5?Math.hypot(eye[0]-last[0],eye[1]-last[1])/seconds:0\n      // (At the first picture nobody knows: the second one says.)\n      carried=!last||pace>(carried?8:15)&&pace<1000\n      if(owesRun&&!carried){owesRun=false;anew=true}\n      // (Water that comes into the live square as the eye walks up to it has\n",
+  ],
+  [
+    "engine/src/water/water.js",
+    "      hurried=ahead>0&&cut&&(live.reaches(eye)||!!wide?.reaches(eye))\n",
+    "      hurried=ahead>0&&cut&&(live.reaches(eye)||!!wide?.reaches(eye))\n      if(hurried&&carried){hurried=false;owesRun=true}\n",
+  ],
 ];
 /** where a file of theirs goes in our copy */
 const place = (f: string) => f.replace(/^engine\/node_modules\/three\//, "three/").replace(/^engine\//, "");
