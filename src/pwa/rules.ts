@@ -92,7 +92,7 @@ export function classify(url: string, scope: string, method = "GET", dirs: reado
   if (u.hostname === "overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com") return "tile";
   if (u.hostname === "mapproxy.terrascope.be" && u.pathname === "/mapproxy/service" && u.searchParams.get("REQUEST") === "GetMap")
     return "tile";
-  // (the tactical map's ground — OpenStreetMap's tiles, PLAN-RADAR-AAA RD15 —: kept as tiles, their own headers obeyed)
+  // (OpenStreetMap's own tiles, a layer of the GIS viewer — src/gis/catalogue.ts —: kept as tiles, their own headers obeyed)
   if (u.hostname === "tile.openstreetmap.org") return "tile";
   if (u.hostname === "celestrak.org") return "elements";
   return "pass";

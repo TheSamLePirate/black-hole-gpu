@@ -2902,6 +2902,7 @@ body.topbar-hidden .fh-compass { top: 26px; }
 .fh-world { margin-bottom: 4px; padding-bottom: 5px; border-bottom: 1px solid rgba(160, 210, 255, 0.12); }
 .fh-world b { font: 700 12px var(--hud-font); letter-spacing: 0.12em; color: var(--hud-amber); }
 .fh-craft b { color: #ffc85a; }
+.fh-goal b { color: #ff8dea; }
 .fh-mini {
   position: absolute; right: 24px; bottom: max(24px, env(safe-area-inset-bottom)); width: 196px; height: 196px; border-radius: 50%;
   overflow: hidden; pointer-events: auto; cursor: pointer; background: #182b2a;
@@ -2910,6 +2911,19 @@ body.topbar-hidden .fh-compass { top: 26px; }
 .fh-spin { position: absolute; left: 50%; top: 50%; width: 280px; height: 280px; margin: -140px 0 0 -140px; will-change: transform; }
 .fh-spin .local-ground-map { pointer-events: none; }
 .fh-spin .local-ground-map > div { display: none; }
+/* (its buttons come with the pointer — the wheel zooms too —: at the rim they covered the goal's mark; clear of the sources' credits) */
+@media (hover: hover) and (pointer: fine) {
+  .fh-mini { bottom: max(66px, env(safe-area-inset-bottom)); }
+  .fh-mini:not(:hover) .fh-zoombtns { opacity: 0; }
+}
+/* (the chart on the minimap — PLAN-CARTES-AAA C7 —: drawn heading up, its names upright; the walker is drawn on it) */
+.fh-chart, .fh-rim { display: none; }
+.fh-mini.charted .fh-chart { display: block; position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }
+.fh-mini.charted :is(.fh-spin, .fh-me) { display: none; }
+.fh-mini.charted .fh-rim {
+  display: grid; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; place-items: center; border-radius: 50%;
+  font: 700 11px var(--hud-font); color: #fff; background: rgba(220, 70, 50, 0.92); box-shadow: 0 0 6px rgba(0, 0, 0, 0.6);
+}
 /* (the north on the rim: the spinning disc's top, kept upright) */
 .fh-north {
   position: absolute; left: 50%; top: 50px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%;

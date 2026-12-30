@@ -123,7 +123,11 @@ export const tileKey = (lat: number, lon: number) =>
 
 let index: Record<string, [number, number]> | null = null;
 let indexP: Promise<Record<string, [number, number]> | null> | null = null;
-const tiles = new Map<string, { fields: Airfield[]; used: number }>();
+const tiles = new Map<string, { fields: Airfield[]; used: number; at: number }>();
+/** tiles kept, the least recently used dropped first — never one a screen asked for within KEEP_MS: a continent's map asks for a hundred
+ *  and more, and dropped its own as fast as they came, fetched again without end, its airfields and names blinking (30 Dec 2026) */
+const TILES_KEPT = 40;
+const KEEP_MS = 10_000;
 const pending = new Map<string, Promise<Airfield[]>>();
 let clock = 0;
 /** a tile arrived: the maps redraw */
@@ -165,6 +169,7 @@ export async function loadTile(key: string): Promise<Airfield[]> {
   const t = tiles.get(key);
   if (t) {
     t.used = ++clock;
+    t.at = performance.now();
     return t.fields;
   }
   const I = await getIndex();
@@ -175,13 +180,15 @@ export async function loadTile(key: string): Promise<Airfield[]> {
       .then((r) => (r.ok ? r.json() : { v: 1, a: [] }))
       .then((j) => {
         const fields = decodeTile(j);
-        tiles.set(key, { fields, used: ++clock });
+        const now = performance.now();
+        tiles.set(key, { fields, used: ++clock, at: now });
         pending.delete(key);
-        // (some 40 tiles kept: the least recently used dropped)
-        if (tiles.size > 40) {
-          const old = [...tiles.entries()].sort((a, b) => a[1].used - b[1].used)[0]!;
-          tiles.delete(old[0]);
-        }
+        if (tiles.size > TILES_KEPT)
+          for (const [k] of [...tiles]
+            .filter(([, q]) => now - q.at > KEEP_MS)
+            .sort((a, b) => a[1].used - b[1].used)
+            .slice(0, tiles.size - TILES_KEPT))
+            tiles.delete(k);
         loadedCount++;
         runwaysEvents.onLoad(key);
         for (const f of runwayTileListeners) f(key);
@@ -233,6 +240,7 @@ export function fieldsNear(lat: number, lon: number, r: number, filter?: (f: Air
       continue;
     }
     t.used = ++clock;
+    t.at = performance.now();
     for (const f of t.fields) {
       if (filter && !filter(f)) continue;
       const d = near(lat, lon, f.lat, f.lon);

@@ -253,7 +253,7 @@ export interface FlightHudActions {
   /** the tactical map's approaches (PLAN-APPROCHES AP4): an action on a field's approach, a field's card's approaches */
   approachAction?(action: import("./jetmap").ApproachAction, field: string, arg?: string): void;
   /** a place clicked on the tactical map: flown to, added to the plan */
-  placeAction?(action: "go" | "add" | "land", name: string, lat: number, lon: number): void;
+  placeAction?(action: import("./jetmap").PlaceAction, name: string, lat: number, lon: number): void;
   fieldCard?(f: import("../world/runways").Airfield): import("../world/approach-draw").FieldCard | null;
   /** a player's setting changed from a screen (the map's PROF): written */
   prefChanged?(): void;
@@ -474,6 +474,8 @@ export class FlightHud {
     }
     return o.rest;
   }
+  /** the ground underfoot had a chart at the last look */
+  private charted = false;
   private computerRoot = () => this.root.querySelector<HTMLElement>(".fc-root");
   /** The pad given to the onboard computer — brought up, unfolded, its first key lit —, or back to the map. */
   private padToPanel(on: boolean) {
@@ -641,10 +643,21 @@ export class FlightHud {
   drawLocalMap() {
     const place = this.ground.localPlace();
     if (!place) return;
-    if (!this.wasLocalGround) this.setMapTab("map");
+    // (on foot on the Earth, the Moon or Mars: the chart; elsewhere the ground's own picture)
+    const chart = this.act.jetMap?.() ?? null;
+    // (at first, and on another world that has a chart, or none: the tab goes to what it has; the player's own choice kept meanwhile)
+    if (!this.wasLocalGround || this.charted !== !!chart) this.setMapTab(chart ? "tac" : "map");
     this.wasLocalGround = true;
+    this.charted = !!chart;
     this.syncMapTab();
-    if (this.mapTab === "map") this.ground.drawLocal(place);
+    if (this.mapTab === "tac" && chart) this.jetMap.draw(chart);
+    else if (this.mapTab === "map") this.ground.drawLocal(place);
+  }
+  /** Someone on foot has the map: the craft's computer, its strip and its 3D system are not theirs. */
+  onFoot(on: boolean) {
+    if (this.root.classList.contains("map-foot") === on) return;
+    this.root.classList.toggle("map-foot", on);
+    this.jetMap.stage.classList.toggle("foot", on);
   }
   toggleMapView() {
     this.mapView = !this.mapView;
@@ -1022,7 +1035,10 @@ export class FlightHud {
       b.classList.toggle("off", off);
       b.dataset.why = off
         ? id === "tac"
-          ? tr({ fr: "Au-dessus de la Terre, de la Lune ou de Mars", en: "Over the Earth, the Moon or Mars" })
+          ? tr({
+              fr: "Près de la Terre, de la Lune, de Mars, de Miller, de Mann ou d'Edmunds",
+              en: "Near the Earth, the Moon, Mars, Miller, Mann or Edmunds",
+            })
           : t("Near a planet or a moon: in its sphere of influence")
         : "";
     }

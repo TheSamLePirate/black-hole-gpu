@@ -330,6 +330,10 @@ export const SIDE: Record<string, string> = { ...PAL };
 export class Labels {
   private boxes: [number, number, number, number][] = [];
   constructor(private p: Pen) {}
+  /** what is taken so far (a map's names go around it) */
+  get taken(): readonly [number, number, number, number][] {
+    return this.boxes;
+  }
   /** a text left-aligned at (x, y); false (not drawn) when it would overlap one already placed */
   put(s: string, x: number, y: number, o: TextOpts = {}, force = false): boolean {
     const size = o.size ?? 12;

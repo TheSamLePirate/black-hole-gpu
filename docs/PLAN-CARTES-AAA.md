@@ -27,7 +27,7 @@ cyan ce qui est allié ou calculé, le rouge ce qui menace.
 
 ## 3. Le moteur de la carte (`src/chart/`, `src/ui/chart/`)
 
-Ce que le worker lit vit dans `src/chart/` (`worker.ts`, `load.ts`, `paint.ts`, `urls.ts`, `planets.ts`) : aucun worker n'embarque l'interface de la page
+Ce que le worker lit vit dans `src/chart/` (`worker.ts`, `load.ts`, `paint.ts`, `urls.ts`, `planets.ts`, `worlds.ts`) : aucun worker n'embarque l'interface de la page
 (`tests/build-entries.test.ts`). Ce qui se dessine sur la page reste dans `src/ui/chart/` (`view.ts`, `ground.ts`, `plan.ts`, `weather.ts`).
 
 - `view.ts` — la vue, sans canvas : zoom continu de 2,2 à 18, toute rotation, suivi de l'appareil sans retard, élan, zoom sous le pointeur.
@@ -55,7 +55,7 @@ cette marge se réduit à 0,6 × la hauteur : un terrain plat ne s'allume pas à
 | **C8** | **Les côtés gauche et droit de la carte en grand** (demande de Sam, 29 déc. : « bien trop site internet pour un jeu AAA+ ») — voir §4 bis | fait pour les vaisseaux, les avions, les hélicoptères et toutes les pages ; manette sur la carte écrite |
 | C5 | Une seule carte de vol : la carte de mission et le plan de vol dans la carte en grand (`ui/chart/plan.ts`) ; `missionmap.ts` et `routepanel.ts` retirés | fait (décision 2) |
 | C6 | La météo sur la carte : pluie ou nuages du jour, vent en barbules, catégorie de chaque terrain, fiche (`ui/chart/weather.ts`) | fait |
-| C7 | La Lune et Mars sur le même moteur : mosaïques et relief de la NASA, noms, sites, alerte de relief, « Atterrir ici » (`src/chart/planets.ts`) | fait ; restent les mondes de Gargantua, la carte à pied, la console de l'équipage |
+| C7 | La Lune et Mars sur le même moteur : mosaïques et relief de la NASA, noms, sites, alerte de relief, « Atterrir ici » (`src/chart/planets.ts`) | fait ; la carte à pied faite (branche `feat/cartes-suite`) ; Miller, Mann et Edmunds faits (`src/chart/worlds.ts`) ; la console de l'équipage et le drone sur la même carte (`src/crew/draw/basemap.ts`, `src/ui/drone-map.ts`), l'ancien fond OpenStreetMap assombri retiré |
 
 ## 4 bis. C8 — Les panneaux gauche et droit, dignes d'un jeu
 

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
-import { decodeTile, fieldShown, tileKey, tilesAround } from "../src/world/runways";
+import { spreadFields } from "../src/world/runwaydraw";
+import { decodeTile, fieldsNear, fieldsNearAsync, fieldShown, runwaysRetry, tileKey, tilesAround } from "../src/world/runways";
 
 // The world's airfields and runways (PLAN-RADAR-AAA RD10, criterion P6): OurAirports' built into tiles
 // (scripts/build-runways.ts) — the big airports' runways where they are, their lengths and headings; a grass strip, a
@@ -53,6 +54,45 @@ test("the tiles: some 1 000, none over 600 kB; the level of detail by range", as
   const heli = (await tile(49, 2.5)).find((x) => x.kind === "heliport")!;
   expect(fieldShown(heli, 50_000)).toBe(false);
   expect(fieldShown(heli, 10_000)).toBe(true);
+});
+
+test("a continent's map: every tile it asks kept while it is shown, none fetched twice; then spread, the great fields first", async () => {
+  const real = globalThis.fetch;
+  const asked = new Map<string, number>();
+  globalThis.fetch = (async (u: string | URL | Request) => {
+    const f = String(u).split("/").at(-1)!;
+    asked.set(f, (asked.get(f) ?? 0) + 1);
+    return new Response(Bun.file(`${DIR}/${f}`));
+  }) as typeof fetch;
+  try {
+    runwaysRetry();
+    const large = (f: { kind: string }) => f.kind === "large";
+    const [lat, lon, r] = [46, 6.5, 2.4e6];
+    expect(tilesAround(lat, lon, r).length).toBeGreaterThan(60);
+    const all = await fieldsNearAsync(lat, lon, r, large);
+    // (drawn again and again: the same fields, nothing asked)
+    const n = asked.size;
+    for (let k = 0; k < 5; k++) {
+      expect(fieldsNear(lat, lon, r, large).length).toBe(all.length);
+      await Bun.sleep(1);
+    }
+    expect(asked.size).toBe(n);
+    expect(Math.max(...asked.values())).toBe(1);
+    // (20 px a degree: no two within a cell of 64 px but the plan's, those there whatever is near)
+    const at = (la: number, lo: number): [number, number] => [lo * 20, -la * 20];
+    const mine = new Set(["LFPO", "LFPG"]);
+    const some = spreadFields(all, 500_000, mine, at);
+    expect(some.length).toBeLessThan(all.length);
+    for (const c of mine) expect(some.some((f) => f.icao === c)).toBe(true);
+    expect(spreadFields(all, 100_000, mine, at)).toBe(all);
+    expect(
+      spreadFields(all, 900_000, mine, at)
+        .map((f) => f.icao)
+        .sort(),
+    ).toEqual(["LFPG", "LFPO"]);
+  } finally {
+    globalThis.fetch = real;
+  }
 });
 
 test("the tiles about a place: over the antimeridian, near a pole", () => {

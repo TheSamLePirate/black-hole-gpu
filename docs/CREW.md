@@ -20,7 +20,8 @@ du précache du simulateur.
 **Les morceaux par appareil** ([PLAN-CREW-TOUS-APPAREILS](PLAN-CREW-TOUS-APPAREILS.md) L2) : ce qui ne sert qu'à un appareil (ses cartes
 de Systèmes, ses vues, son panneau d'ordres) est une part (`src/crew/craft/<appareil>.ts`, un `CraftPart`), demandée quand un pilote
 qui le vole est suivi, puis gardée d'avance dès que la console est au repos dans une salle. Le contour des terres vient aussi à part.
-Le site les construit par `--splitting` (`scripts/build-pages.ts`) ; le départ de la console garde son plafond (440 000 octets,
+Le site les construit par `scripts/build-crew.ts` (un morceau par part ; la page y est refaite pour demander le bon script de départ, que Bun 1.3.14 peut confondre
+avec un morceau partagé) ; le départ de la console garde son plafond (440 000 octets,
 `tests/crew.test.ts`). Une part qui ne vient pas est dite par-dessus la vue : « Pas de réseau », avec **Réessayer** ; ou « La console
 a été mise à jour », avec **Recharger**, qui ramène dans la même salle (une tablette restée ouverte pendant une mise en ligne
 demande un ancien morceau qui n'existe plus). Depuis L5, les vues d'un vaisseau (`craft/space.ts`), la carte système en 3D
@@ -249,7 +250,7 @@ système 3D).
 | Tableau | PFD + ND ; sur grand écran aussi la carte et le plan de vol. Toucher un panneau l'ouvre |
 | Vol (PFD) | horizon, échelle de tangage, inclinaison et dérapage, vecteur vitesse, rubans vitesse (consigne, tendance) et altitude (consigne, sol), vario, cap (consigne, route, point actif, objectif), FMA (la phase AAR à la place du mode pendant un ravitaillement), ILS, **barres du directeur de vol** (vertes, « FD » : le guidage de l'approche du F-35 ou le FD de l'A320 — PLAN-APPROCHES AP7b), hauteur radio, G, α ; derrière le ravitailleur, le panneau AAR sur l'horizon |
 | Navigation (ND) | arc cap en haut ou rose nord en haut, route (branche active magenta), T/D, prédiction, vent, trafic façon TCAS (hauteur relative), navires, unités, zones, joueurs, pistes radar |
-| Carte | OpenStreetMap de nuit, Web Mercator, zoom continu ; traînée colorée par l'altitude, prédiction minutée, plan, zones, tous les contacts, joueurs ; étiquettes sans chevauchement |
+| Carte | la carte du jeu (relief, mers, routes, noms ; Terre, Lune, Mars, mondes de Gargantua), le relief à la hauteur de l'appareil en ambre et rouge, zoom continu ; traînée colorée par l'altitude, prédiction minutée, plan, zones, tous les contacts, joueurs ; étiquettes sans chevauchement |
 | Globe | la Terre photographiée : NASA Blue Marble (relief ombré et bathymétrie) le jour, Black Marble (lumières des villes) la nuit, terminateur à l'heure du simulateur du pilote (`sun` dans l'instantané), limbe assombri, halo de l'atmosphère, étoiles — en WebGPU (textures 4 096 px avec leurs mipmaps), sinon sur le processeur (2 048 px, une image par changement de vue), sinon (hors ligne) le globe vectoriel |
 | Radar | deux filtres de l'image du pilote (RD6). **Capteur** : ce que tiennent ses capteurs, aux couleurs de leur IFF, son vrai secteur de ±60° et son faisceau. **Partagé** : toute la vérité, estompée hors de ses capteurs, sans faux balayage. Les **missiles** (trait, temps, LEURRÉ, SPLASH/RATÉ), les **leurres**, les avis TCAS ; la liste par menace puis distance ; la portée par les pas du jeu (molette ; le pincement se cale sur le plus proche), gardée avec le nord et la vue ; les **terrains** (PLAN-APPROCHES AP6) et l'approche choisie ou volée, un terrain, un axe ou un seuil touché la choisit (`app.select`, les pistes gardant la priorité) |
 | Approche | (PLAN-APPROCHES AP6) l'approche choisie ou volée comme une carte d'approche, produite par nous : la vue en plan (la finale vers le haut, la piste, le cône du localizer, les repères et leurs altitudes, la jonction, la remise de gaz, l'attente, l'avion en direct), les mots (l'approche, sa source, ses repères, le relief le plus haut sous la finale — pas une MSA publiée —, pourquoi elle est choisie), le profil vertical ; les appels de l'approche (alignement, glide, minimums, arrondi, toucher, remise de gaz) dits dans la console et gardés dans la boîte APP |
@@ -280,9 +281,9 @@ d'amarrage, le journal de bord, les nombres (1 234,5 ou 1,234.5).
 
 Tout ce qui touche la Terre passe par WGS84 (`src/system/ellipsoid.ts`) : distances et azimuts par
 `wgs84Inverse` (Andoyer–Lambert sur l'ellipsoïde, azimut dans l'est/nord géodésique), décalages locaux par
-`wgs84Offset` (rayons de courbure), hauteurs géodésiques. La carte utilise Web Mercator (EPSG:3857, la
-projection des tuiles OSM, définie sur les coordonnées WGS84). Les autres corps sont des sphères ; une grille y
-situe la trace. Les positions inertielles ne sont jamais interprétées comme terrestres ; sans position
+`wgs84Offset` (rayons de courbure), hauteurs géodésiques. La carte utilise Web Mercator (EPSG:3857, `src/chart/mercator.ts`,
+définie sur les coordonnées WGS84). Les autres corps sont des sphères ; ceux que la carte du jeu connaît ont leur sol, une grille situe
+la trace sur les autres. Les positions inertielles ne sont jamais interprétées comme terrestres ; sans position
 géographique fournie par le pilote, la vue l'indique, et les distances locales de Gargantua sont indisponibles.
 Les vues relatives ne comparent que des poses dans le même corps et le même repère.
 
@@ -296,11 +297,11 @@ Blue Marble · Black Marble (GIBS) » s'affiche avec l'image.
 
 ### Fond de carte
 
-Tuiles `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, chargées seulement quand une carte est affichée
-(cache de 400 tuiles, la tuile parente en attendant), passées en mode nuit par composition canvas (inversion,
-teinte bleue, assombrissement). Crédit « © OpenStreetMap contributors » toujours visible. Hors ligne, ou si les
-tuiles échouent, la carte garde le fond vectoriel Natural Earth (continents remplis). Les tuiles CARTO
-« Dark Matter » exigent désormais une clé d'API et ne sont donc pas utilisées.
+La carte du jeu ([MAP.md](MAP.md), [PLAN-CARTES-AAA](PLAN-CARTES-AAA.md)), par `src/crew/draw/basemap.ts` : une part de la console (13 Ko),
+demandée quand une carte est affichée ; ses tuiles sont peintes par le worker du site (`../chart-worker.js`). Si ce worker manque, la page les
+peint elle-même. Noms droits, dans la langue de la console, jamais sur un appareil ni une étiquette. Crédit des sources toujours visible.
+Hors ligne, la carte garde le fond vectoriel Natural Earth (continents remplis). `__crew.map()` dit ce qui est dessiné. Jusqu'au 30 déc. 2026,
+c'était l'image d'OpenStreetMap assombrie.
 
 ## Les postes : à bord ou au sol (vaisseaux)
 

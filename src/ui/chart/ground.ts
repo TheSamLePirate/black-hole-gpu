@@ -2,11 +2,13 @@
 // the view — a tile on its way stood in for by its nearest parent, faded in over it —; the terrain at or above the craft's height coloured
 // as a terrain warning colours it; the names written upright, the most telling first, none over another.
 
-import { FONT } from "../hudkit";
-import { mercX, mercY } from "../../crew/draw/tiles";
-import { type ChartDone, type ChartJob, makeTile } from "../../chart/load";
+import { FONT } from "../font";
+import { mercX, mercY } from "../../chart/mercator";
+import type { ChartDone, ChartJob } from "../../chart/load";
 import { type ChartBase, type ChartLabel, HEIGHTS_N } from "../../chart/paint";
-import type { ChartBody } from "../../chart/urls";
+
+import { BODY_RADIUS, type ChartBody } from "../../chart/urls";
+import { isTheirs } from "../../chart/worlds";
 import type { ChartView } from "./view";
 
 interface Tile {
@@ -48,6 +50,14 @@ export const warnFrom = (alt: number, agl: number): [number, number] => [alt - M
 
 const FADE = 200;
 const IN_FLIGHT = 6;
+/** the Earth's equator [m], the width of its Mercator square */
+const C_EARTH = 40_075_016.7;
+
+let workerUrl = "chart-worker.js";
+/** Where the worker's script is (relative to the page: the game's root; the crew's console, a level down, says its own). */
+export function chartWorker(url: string) {
+  workerUrl = url;
+}
 
 let worker: Worker | null | undefined;
 let seq = 0;
@@ -55,7 +65,7 @@ const waiting = new Map<number, (r: ChartDone) => void>();
 function ask(job: Omit<ChartJob, "id">): Promise<ChartDone> {
   if (worker === undefined) {
     try {
-      worker = new Worker(new URL("chart-worker.js", location.href), { type: "module" });
+      worker = new Worker(new URL(workerUrl, location.href), { type: "module" });
       worker.onmessage = (e: MessageEvent<ChartDone>) => {
         waiting.get(e.data.id)?.(e.data);
         waiting.delete(e.data.id);
@@ -71,7 +81,8 @@ function ask(job: Omit<ChartJob, "id">): Promise<ChartDone> {
     }
   }
   const id = ++seq;
-  if (!worker) return makeTile(job).then((r) => ({ id, ...r }));
+  // (asked then alone: the crew's console, built in parts, does not carry it from its start)
+  if (!worker) return import("../../chart/load").then((m) => m.makeTile(job)).then((r) => ({ id, ...r }));
   return new Promise((ok) => {
     waiting.set(id, ok);
     worker!.postMessage({ ...job, id } satisfies ChartJob);
@@ -87,6 +98,8 @@ export class ChartGround {
   lang: "fr" | "en" = "en";
   /** the world shown, and its names when no tile carries them */
   body: ChartBody = "earth";
+  /** its radius [m] */
+  radius = BODY_RADIUS.earth;
   places: ChartLabel[] = [];
   /** the craft's height over the sea and over the ground [m]: the terrain's warning drawn for it (null: none) */
   warn: { alt: number; agl: number } | null = null;
@@ -105,6 +118,7 @@ export class ChartGround {
   private level = 0;
 
   get credit() {
+    if (isTheirs(this.body)) return { fr: "Relief calculé par le jeu", en: "Relief computed by the game" }[this.lang];
     if (this.body !== "earth") return this.body === "moon" ? "NASA Moon Trek · LRO WAC, LOLA" : "NASA Mars Trek · Viking MDIM 2.1, MOLA";
     return this.base === "satellite"
       ? "© OpenStreetMap · OpenFreeMap · NASA GIBS · Sentinel-2 cloudless by EOX"
@@ -130,7 +144,7 @@ export class ChartGround {
     this.tiles.set(k, t);
     this.flying++;
     const tile = t;
-    void ask({ z, x, y, px, base: this.base, lang: this.lang, body: this.body })
+    void ask({ z, x, y, px, base: this.base, lang: this.lang, body: this.body, radius: this.radius })
       .catch((e): ChartDone => ({ id: 0, error: String(e) }))
       .then((r) => {
         this.flying--;
@@ -241,6 +255,15 @@ export class ChartGround {
     return fading;
   }
 
+  /** What the terrain is warned of for a craft [m over the sea, m over the ground, m/s] — nothing parked, nothing high over another world,
+   *  whose relief's zero is not the altitude's: the craft is placed over it by its height on it. */
+  warnOver(d: { lat: number; lon: number; alt: number; agl: number; gs: number }): { alt: number; agl: number } | null {
+    if (d.agl < 12 && d.gs < 12) return null;
+    if (this.body === "earth") return { alt: d.alt, agl: d.agl };
+    const under = this.heightAt(d.lat, d.lon);
+    return under === null || d.agl > 20_000 ? null : { alt: under + d.agl, agl: d.agl };
+  }
+
   private warnBudget = 0;
   private warnFrame = -1;
   private drawWarn(c: CanvasRenderingContext2D, t: Tile, x: number, y: number, side: number) {
@@ -295,6 +318,22 @@ export class ChartGround {
     return null;
   }
 
+  /** The street written nearest a place, within `reach` [m] (null: none in the tiles shown). */
+  streetBy(lat: number, lon: number, reach: number): string | null {
+    const x = mercX(lon),
+      y = mercY(lat);
+    const m = C_EARTH * Math.cos((lat * Math.PI) / 180);
+    let best: string | null = null,
+      d = reach;
+    for (const s of this.seen)
+      for (const L of s.t?.labels ?? []) {
+        if (L.k !== "street") continue;
+        const k = Math.hypot(L.x - x, L.y - y) * m;
+        if (k < d) (d = k), (best = L.text);
+      }
+    return best;
+  }
+
   /** The names over the ground, upright; true while one still fades. `few`: a small map's, the greatest alone. */
   names(c: CanvasRenderingContext2D, V: ChartView, put: Placer, dt: number, o: { few: boolean; alt: (m: number) => string }): boolean {
     const all: ChartLabel[] = [];
@@ -328,7 +367,8 @@ export class ChartGround {
       if (x < 4 || x > V.w - 4 || y < 4 || y > V.h - 4) continue;
       const key = `${L.k}|${L.text}`;
       const same = places.get(key);
-      if (same?.some((q) => Math.hypot(q[0] - x, q[1] - y) < (L.k === "road" ? 260 : L.k === "water" ? 700 : 120))) continue;
+      if (same?.some((q) => Math.hypot(q[0] - x, q[1] - y) < (L.k === "road" ? 260 : L.k === "street" ? 320 : L.k === "water" ? 700 : 120)))
+        continue;
       const S = LOOK[L.k];
       const size = S.size * (o.few ? 0.92 : 1) + (L.k === "city" && L.rank < 14 ? 2 : 0);
       c.font = `${S.style ? `${S.style} ` : ""}${S.weight} ${size}px ${FONT}`;
@@ -403,4 +443,5 @@ const LOOK: Record<ChartLabel["k"], { size: number; weight: number; alpha: numbe
   water: { size: 11.5, weight: 500, alpha: 0.85, style: "italic", space: 0.6 },
   peak: { size: 10.5, weight: 600, alpha: 0.85 },
   road: { size: 9.5, weight: 700, alpha: 0.92 },
+  street: { size: 11, weight: 500, alpha: 0.82 },
 };

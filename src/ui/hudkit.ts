@@ -80,8 +80,8 @@ export function applyPalette(p: "default" | "okabe") {
   Object.assign(COL, p === "okabe" ? OKABE : DEFAULT_COL);
 }
 
-/** the HUD's technical face for labels (sized ~1.2× Inter's: narrower), mono for figures */
-export const FONT = "Rajdhani, Inter, system-ui, sans-serif";
+export { FONT } from "./font";
+/** the HUD's mono face, for figures */
 export const MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 export function marker(ctx: CanvasRenderingContext2D, kind: string, x: number, y: number, r: number, col: string) {

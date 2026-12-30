@@ -4,6 +4,7 @@
 // keys kept apart from the root app's on the same origin (src/util/storage.ts); empty: the root.
 import { readdirSync, rmSync } from "node:fs";
 import { $ } from "bun";
+import { buildCrew } from "./build-crew";
 import { NEAR_SEA_PARTS } from "../src/sea/near/parts";
 import { pinnedDistroPath } from "./obc-distro";
 
@@ -11,7 +12,7 @@ const subpath = process.env.KERR_SUBPATH ?? "";
 await $`rm -rf _site`;
 await $`bun build ./index.html --outdir _site --minify --define __KERR_SUBPATH__=${JSON.stringify(subpath)}`;
 // Independent shell: assets stay under crew/, outside the simulator's precache.
-await $`bun build ./crew/index.html --outdir _site/crew --minify --splitting --define __KERR_SUBPATH__=${JSON.stringify(subpath)}`;
+await buildCrew("_site/crew", subpath);
 // (the flight planner's worker, loaded by URL next to the page)
 await $`bun build ./src/system/plan-worker.ts --outfile _site/plan-worker.js --minify --target browser`;
 // (the CPU worker — the hulls' collision trees, the sea's spectrum: PLAN-J7 J7-7, src/system/cpu-worker.ts)

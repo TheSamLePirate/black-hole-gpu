@@ -1384,7 +1384,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       userFacing: false,
       passiveChrome: true,
       automation: { bh: "__bh.mode.get", tars: null },
-      mapEngine: "local-ground-map",
+      mapEngine: "jetmap",
     },
     {
       id: "pad-card",

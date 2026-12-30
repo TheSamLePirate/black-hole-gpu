@@ -8,7 +8,7 @@ import { fleet } from "../../fleet";
 import { FIELD_PATTERN, fuelPlan, gcCourse, gcDist, legs, type Waypoint } from "../../game/flightplan";
 import { t, tf, tr } from "../../i18n";
 import { isHeli, VESSELS } from "../../vessels";
-import { type Airfield } from "../../world/runways";
+import type { Airfield } from "../../world/runways";
 import { worldSite } from "../../world/fieldsite";
 import { numField } from "../fc/dial";
 import { el as h } from "../kit";

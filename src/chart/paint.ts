@@ -10,7 +10,7 @@ import type { ChartBody } from "./urls";
 export type ChartBase = "night" | "relief" | "satellite";
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-export type LabelKind = "country" | "state" | "city" | "town" | "village" | "water" | "peak" | "road";
+export type LabelKind = "country" | "state" | "city" | "town" | "village" | "water" | "peak" | "road" | "street";
 export interface ChartLabel {
   k: LabelKind;
   /** its name; a peak's height under it [m] */
@@ -404,6 +404,8 @@ export interface PaintJob {
   lang: "fr" | "en";
   /** the world (the Earth when not given) */
   body?: ChartBody;
+  /** its radius [m] (Gargantua's worlds: their ground is a function of it) */
+  radius?: number;
 }
 export interface PaintParts {
   vector: Parsed | null;
@@ -586,7 +588,7 @@ export function paintTile(g: Ctx, job: PaintJob, parts: PaintParts, make: MakeCa
 }
 
 /** The names of a tile: those standing in it, the most telling first. */
-function labelsOf(V: Parsed, job: PaintJob, at: { over: number; ox: number; oy: number }): ChartLabel[] {
+export function labelsOf(V: Parsed, job: PaintJob, at: { over: number; ox: number; oy: number }): ChartLabel[] {
   const { z, x, y, lang } = job;
   const n = 2 ** z;
   const out: ChartLabel[] = [];
@@ -642,6 +644,33 @@ function labelsOf(V: Parsed, job: PaintJob, at: { over: number; ox: number; oy: 
       add(q[m]!, q[m + 1]!, "road", ref, s.cls === "motorway" ? 34 : 60);
       if (out.length > was) had.add(ref);
     }
+  }
+  // the streets, close in (a walker's map): each name once a tile, where its street passes nearest the tile's middle
+  if (z >= 15) {
+    const best = new Map<string, { d: number; px: number; py: number; rank: number }>();
+    for (const s of V.transportation_name ?? []) {
+      const t = name(s.p);
+      if (!t || s.p.subclass === "junction") continue;
+      for (const q of s.parts)
+        for (let i = 0; i + 3 < q.length; i += 2) {
+          // (a straight street has but its two ends: the point of the segment nearest the tile's middle)
+          const ax = q[i]!,
+            ay = q[i + 1]!,
+            bx = q[i + 2]! - ax,
+            by = q[i + 3]! - ay;
+          const mx = (at.ox + 0.5) / at.over - ax,
+            my = (at.oy + 0.5) / at.over - ay;
+          const k = Math.min(1, Math.max(0, (mx * bx + my * by) / Math.max(bx * bx + by * by, 1e-12)));
+          const d = Math.hypot(mx - k * bx, my - k * by) * at.over;
+          const had = best.get(t);
+          if (d < 0.5 && (!had || d < had.d))
+            best.set(t, {
+              ...{ d, px: ax + k * bx, py: ay + k * by },
+              rank: ["primary", "secondary", "tertiary"].includes(s.cls) ? 64 : 68,
+            });
+        }
+    }
+    for (const [t, b] of best) add(b.px, b.py, "street", t, b.rank);
   }
   return out.sort((a, b) => a.rank - b.rank).slice(0, 48);
 }

@@ -2,7 +2,7 @@
 // craft or let go — pure mathematics, no canvas. Its centre is held as the craft's place plus an offset that dies away: locked, the
 // craft never lags; called back from afar, the map glides to it.
 
-import { mercX, mercY, metresPerPx, unMercX, unMercY } from "../../crew/draw/tiles";
+import { mercX, mercY, metresPerPx, unMercX, unMercY } from "../../chart/mercator";
 
 export const MIN_ZOOM = 2.2;
 export const MAX_ZOOM = 18;
@@ -155,6 +155,14 @@ export class ChartView {
     this.glide = null;
   }
 
+  /** Over a place at a zoom, turned: there at once — a map whose owner holds its view (the drone's, the crew's), any zoom. */
+  look(lat: number, lon: number, zoom: number, rot = 0) {
+    this.mx = mercX(lon);
+    this.my = mercY(lat);
+    this.zoom = this.zoomTo = zoom;
+    this.rot = this.rotTo = rot;
+  }
+
   /** A zoom, now. */
   setZoom(z: number) {
     this.zoom = this.zoomTo = clamp(z, MIN_ZOOM, MAX_ZOOM);
@@ -229,6 +237,17 @@ export class ChartView {
     return [this.mx + (X * c + Y * s) / S, this.my + (-X * s + Y * c) / S];
   }
 }
+
+/** A round distance of the rings, of the scale: 0.2 km is 200 m. */
+export const stepWords = (q: number, U: { distM: number; distName: string }) =>
+  U.distM === 1000 && q < 1 ? `${Math.round(q * 1000)} m` : `${q} ${U.distName.toLowerCase()}`;
+
+/** A world whose ground is known to some 100 m only: the Moon's and Mars's pictures (the Earth's streets, Gargantua's worlds computed: finer). */
+const coarse = (body: string) => body === "moon" || body === "mars";
+/** A walker's range [km]: the streets about them; where the ground's picture is coarse, the craters about them. */
+export const footRange = (body: string) => (coarse(body) ? 8 : 0.3);
+/** The walker's small map: its zoom as set, five levels wider where the ground's picture is coarse. */
+export const footZoom = (zoom: number, body: string) => (coarse(body) ? zoom - 5 : zoom);
 
 /** The range [km] that suits a flight: some 80 s ahead, the ground close when rolling or low and slow. */
 export function autoRange(gs: number, agl: number): number {

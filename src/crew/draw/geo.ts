@@ -1,12 +1,14 @@
-// The map and the globe. The map: OpenStreetMap at night (its tiles turned to night, draw/tiles.ts) in Web Mercator, tinted to the
-// console's blue, the vector land beneath it while tiles come (or offline); the globe: orthographic, shaded, its
+// The map and the globe. The map: the game's own chart (draw/basemap.ts) in Web Mercator — the Earth, the Moon, Mars, Gargantua's worlds —,
+// the vector land beneath it while its tiles come (or offline); the globe: orthographic, shaded, its
 // atmosphere's rim, the stars behind. Over both: the zones, the trail coloured by height, the path predicted with its
 // minutes, the plan, every unit about (the real traffic, a mission's, the ships) and the players — their labels never
 // covering one another.
-import { drawFields } from "../../world/runwaydraw";
+import { drawFields, spreadFields } from "../../world/runwaydraw";
 import { fieldShown, fieldsNearCached } from "../../world/runways";
 import { C, D, fmt, Labels, missileCue, type Pen, ramp, SIDE, trailDots, unitSymbol, type Point, type Rect } from "./kit";
-import { mercX, mercY, metresPerPx, night, TILE_CREDIT, type Tiles } from "./tiles";
+import { mercX, mercY, metresPerPx } from "../../chart/mercator";
+import { BODY_RADIUS, CHARTED, type ChartBody } from "../../chart/urls";
+import type { Basemap } from "./basemap";
 import { EARTH_CREDIT, type EarthGlobe } from "./earth";
 import type { Scene } from "./scene";
 
@@ -26,13 +28,35 @@ export function wantLand(then: () => void) {
   );
 }
 
+// (the chart, apart too: asked when a map is first drawn)
+let base: Basemap | null = null;
+let baseAsked = Number.NEGATIVE_INFINITY;
+/** a tile came: the view that shows a map now draws anew */
+let baseCame: () => void = () => {};
+function wantBase(then: () => void): Basemap | null {
+  baseCame = then;
+  if (base || performance.now() - baseAsked < 5000) return base;
+  baseAsked = performance.now();
+  import("./basemap").then(
+    (m) => {
+      base ??= new m.Basemap(() => baseCame());
+      baseCame();
+    },
+    () => {},
+  );
+  return null;
+}
+/** the chart as last drawn (the e2e's); null: none yet */
+export const mapState = () => base?.state() ?? null;
+
 export interface GeoView {
   globe: boolean;
   lat: number;
   lon: number;
   /** the globe: its scale (1: the disc in the view); the map: the Web Mercator zoom level */
   zoom: number;
-  tiles?: Tiles;
+  /** the map's ground asked, and what draws it anew when a tile comes (none: the vector land alone) */
+  redraw?: () => void;
   /** the globe's photographed Earth (draw/earth.ts) and the Sun's point lighting it */
   earth?: EarthGlobe;
   sun?: { lat: number; lon: number } | null;
@@ -51,7 +75,8 @@ function starfield(w: number, h: number) {
   return pts;
 }
 
-export function drawGeo(p: Pen, r: Rect, sc: Scene, v: GeoView) {
+/** The map or the globe over r; true while the map's ground or a name still comes in: to be drawn again. */
+export function drawGeo(p: Pen, r: Rect, sc: Scene, v: GeoView): boolean {
   const c = p.c,
     u = sc.u,
     own = sc.own;
@@ -89,7 +114,13 @@ export function drawGeo(p: Pen, r: Rect, sc: Scene, v: GeoView) {
     return q[2] ? [q[0], q[1]] : null;
   };
   const jump = v.globe ? Infinity : Math.min(W * 0.6, S / 2);
-  const mpp = v.globe ? 6.371e6 / R : metresPerPx(v.lat, v.zoom);
+  const body = own?.body ?? "earth";
+  const charted = !v.globe && CHARTED.has(body);
+  const mpp = v.globe ? 6.371e6 / R : metresPerPx(v.lat, v.zoom) * (charted ? BODY_RADIUS[body as ChartBody] / BODY_RADIUS.earth : 1);
+  const chart = charted && v.redraw ? wantBase(v.redraw) : null;
+  let moves = false;
+  /** the places the map's names go around: the airfields' codes, the units */
+  const about: [number, number, number, number][] = [];
   const labels = new Labels(p);
   let photo = false;
   c.save();
@@ -139,14 +170,8 @@ export function drawGeo(p: Pen, r: Rect, sc: Scene, v: GeoView) {
     c.fillStyle = "#0a1620";
     c.fillRect(r.x, r.y, W, H);
   }
-  // the land: vector (the globe's, the map's while its tiles come or offline), then the map's tiles over it
-  const tiled = earth && !v.globe && !!v.tiles?.online;
+  // the land: vector (the globe's, the map's while its tiles come or offline), then the chart over it
   if (earth && !photo) {
-    // (under the tiles the day's colours: inverted with them, the night's sea and land where none has come yet)
-    if (tiled) {
-      c.fillStyle = "#aad3df";
-      c.fillRect(r.x, r.y, W, H);
-    }
     c.beginPath();
     for (const ring of world?.LAND ?? []) {
       if (v.globe) {
@@ -181,33 +206,35 @@ export function drawGeo(p: Pen, r: Rect, sc: Scene, v: GeoView) {
     const land = c.createLinearGradient(0, r.y, 0, r.y + H);
     land.addColorStop(0, "#14302f");
     land.addColorStop(1, "#0e2524");
-    p.fill(tiled ? "#f2efe9" : land);
-    if (tiled) {
-      v.tiles!.draw(c, r, mercX(v.lon), mercY(v.lat), v.zoom, v.dpr ?? 1);
-      night(c, r);
-    } else {
-      c.beginPath();
-      for (const line of world?.COAST ?? []) {
-        let prev: Point | null = null;
-        for (const q of line) {
-          const s = at(q[1]!, q[0]!);
-          if (!s) {
-            prev = null;
-            continue;
-          }
-          if (prev && Math.abs(s[0] - prev[0]) < jump) c.lineTo(s[0], s[1]);
-          else c.moveTo(s[0], s[1]);
-          prev = s;
+    p.fill(land);
+    c.beginPath();
+    for (const line of world?.COAST ?? []) {
+      let prev: Point | null = null;
+      for (const q of line) {
+        const s = at(q[1]!, q[0]!);
+        if (!s) {
+          prev = null;
+          continue;
         }
+        if (prev && Math.abs(s[0] - prev[0]) < jump) c.lineTo(s[0], s[1]);
+        else c.moveTo(s[0], s[1]);
+        prev = s;
       }
-      c.globalAlpha = 0.16;
-      p.stroke(C.coast, 4);
-      c.globalAlpha = 1;
-      p.stroke("#5fc3da", 1.1);
     }
+    c.globalAlpha = 0.16;
+    p.stroke(C.coast, 4);
+    c.globalAlpha = 1;
+    p.stroke("#5fc3da", 1.1);
   } else if (!earth && own)
     p.text(own.body.toUpperCase(), cx, cy, { col: "#ffffff10", size: Math.min(W, H) * 0.12, align: "center", weight: 800 });
-  if (!v.globe) {
+  if (chart) {
+    const S = sc.s,
+      g = own?.geo;
+    // (a craft that does not say its height over the ground: over the Earth, its height over the sea)
+    const agl = Number.isFinite(S.agl) ? S.agl : earth ? S.alt : Number.NaN;
+    const craft = g && [S.alt, agl, S.gs].every(Number.isFinite) ? { lat: g.lat, lon: g.lon, alt: S.alt, agl, gs: S.gs } : null;
+    moves = chart.draw(c, r, { body: body as ChartBody, lat: v.lat, lon: v.lon, zoom: v.zoom, craft }, v.dpr ?? 1);
+  } else if (!v.globe) {
     const vg = c.createRadialGradient(cx, cy, Math.min(W, H) * 0.35, cx, cy, Math.hypot(W, H) * 0.6);
     vg.addColorStop(0, "#00000000");
     vg.addColorStop(1, "#000000a0");
@@ -217,13 +244,10 @@ export function drawGeo(p: Pen, r: Rect, sc: Scene, v: GeoView) {
   // the world's airfields (src/world/runways.ts — PLAN-RADAR-AAA RD11): the map's level of detail, about its centre
   if (earth && !v.globe) {
     const reach = (Math.max(W, H) / 2) * mpp;
-    drawFields(c, fieldsNearCached(`geo${Math.round(reach)}`, v.lat, v.lon, reach * 1.2, (f) => fieldShown(f, reach)).slice(0, 300), {
-      at,
-      mpp,
-      labels: true,
-      marked: new Set((sc.snap?.route ?? []).map((q) => q.name.toUpperCase())),
-      box: r,
-    });
+    const marked = new Set((sc.snap?.route ?? []).map((q) => q.name.toUpperCase()));
+    const near = fieldsNearCached(`geo${Math.round(reach)}`, v.lat, v.lon, Math.min(reach * 1.2, 2.5e6), (f) => fieldShown(f, reach), 1000);
+    const fields = spreadFields(near, (Math.min(W, H) / 2) * mpp, marked, at).slice(0, 300);
+    about.push(...drawFields(c, fields, { at, mpp, labels: true, marked, halo: "rgba(4, 9, 14, 0.8)", box: r }));
   } else if (earth && v.globe && R > 3000) {
     drawFields(c, fieldsNearCached("globe", v.lat, v.lon, (6.371e6 * 2) / Math.max(R / 400, 1), (f) => f.kind === "large").slice(0, 200), {
       at,
@@ -333,6 +357,7 @@ export function drawGeo(p: Pen, r: Rect, sc: Scene, v: GeoView) {
   for (const t of sc.contacts) {
     const q = at(t.lat, t.lon);
     if (!q || q[0] < r.x - 20 || q[0] > r.x + W + 20 || q[1] < r.y - 20 || q[1] > r.y + H + 20) continue;
+    about.push([q[0] - 8, q[1] - 8, q[0] + 8, q[1] + 8]);
     trailDots(p, t, sc.trails, at);
     if (missileCue(p, q[0], q[1], t)) continue;
     // (the truth on the map; what the pilot's sensors do not hold faded — RD6)
@@ -388,6 +413,11 @@ export function drawGeo(p: Pen, r: Rect, sc: Scene, v: GeoView) {
     v.pick?.(q, { slot: cr.member.slot });
   }
   for (const f of later) f();
+  // (the places' names last, where nothing else is)
+  if (chart) {
+    const words = (m: number) => `${fmt(u.alt(m))} ${u.altName.toLowerCase()}`;
+    moves = chart.names(c, r, [...labels.taken, ...about], words) || moves;
+  }
   if (v.globe) c.restore();
   c.restore();
   if (photo)
@@ -418,14 +448,15 @@ export function drawGeo(p: Pen, r: Rect, sc: Scene, v: GeoView) {
       align: "center",
       weight: 600,
     });
-    if (tiled)
-      p.text(TILE_CREDIT, r.x + W - 80, r.y + 16, {
+    if (chart)
+      p.text(chart.credit, r.x + W - 40, r.y + 16, {
         col: "#b9cbd4",
         size: 10,
         align: "right",
         font: "system-ui, sans-serif",
         bg: "#050a0eb0",
       });
-    p.text(`N ▲  z${fmt(v.zoom, 1)}`, r.x + W - 10, r.y + 16, { col: C.dim, size: 10, align: "right", weight: 700 });
+    p.text("N ▲", r.x + W - 10, r.y + 16, { col: C.dim, size: 10, align: "right", weight: 700 });
   }
+  return moves;
 }

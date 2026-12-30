@@ -451,6 +451,7 @@ export const UI_ROOT_OWNERS: Record<string, PillarOwner> = {
   "photo-view.ts": "maps-wheels-graph",
   "gpu-tip.ts": "ui-graph",
   "groundtrack.ts": "maps-wheels-graph",
+  "font.ts": "ui-graph",
   "hudkit.ts": "ui-graph",
   "instructor.ts": "activities-graph",
   "jetmap.ts": "maps-wheels-graph",

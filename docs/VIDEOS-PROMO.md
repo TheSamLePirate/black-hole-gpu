@@ -854,3 +854,43 @@ bun scripts/media/soho-film-cut.ts --out <sortie> <dossier de chapitre>…
 - **Les clignements d'une image** : `film-mend.ts` voit les plus nets, corrigés d'office. Les autres se notent dans `odd.json`, dans le dossier du chapitre
   (numéros à partir de 0) ; `soho-film-cut.ts --where <images>` dit de quel dossier et de quelle image du tournage vient une image du film.
 - Le résultat : 15 min 19 et 3 min 56, [une image toutes les 15 s](progress/soho/film-planche-2026-12-29.jpg). Les films ne sont pas commités.
+
+## 16. « KERR — Le bord de mer », hélicoptères, plages et vagues (30 décembre 2026)
+
+Demande de Sam : « un film promo AAA+ hélicoptère et bord de mer, plages et vagues, bateau, avec des vues supers, des cinématiques, mouvements de caméra, les plus belles
+plages, le vol doux des hélicoptères, les nuages, les rayons crépusculaires », puis « un plan vu sous l'eau qui sort de l'eau ». Une journée, de l'aube à l'heure bleue, sans
+voix, coupée sur les mesures de deux thèmes du jeu. La mer est celle de la branche `feat/mer-aaa` ([PLAN-MER-PROCHE-AAA](PLAN-MER-PROCHE-AAA.md)).
+
+| Fichier | Son rôle |
+|---|---|
+| [mer-film.ts](../scripts/media/mer-film.ts) | **la seule source du film** : `TAKES` (lieu, Soleil, ciel, houle, appareil, navires, caméra) et `EDIT` (l'ordre, les mesures, les légendes) |
+| [promo-mer.e2e.test.ts](../scripts/media/promo-mer.e2e.test.ts) | le tournage, image par image |
+| [mer-film-cut.ts](../scripts/media/mer-film-cut.ts) | le montage : passages, titres, musique, son, versions HDR10 et SDR |
+| [film-lut.ts](../scripts/media/film-lut.ts) | les tables de couleur du montage (SDR tiré du HDR10), communes avec SOHO |
+
+```sh
+# un repérage : 720p, la caméra jouée sur une part du plan (PROMO_MER_SPAN), stills/ = première, milieu et dernière image de chaque plan
+bun scripts/remote.ts run --detach --name mer-reperage -- E2E=1 PROMO_MER=raz,fin PROMO_MER_SPAN=0.12 PROMO_RES=720 PROMO_SCALE=0.75 \
+  PROMO_SUBSAMPLING=1 PROMO_FPS=24 bun test --preload ./tests/e2e/lib/preload.ts scripts/media/promo-mer.e2e.test.ts --timeout 7200000
+# le tournage
+bun scripts/remote.ts run --detach --name mer-prise -- E2E=1 PROMO_HDR=1 PROMO_RES=1080 PROMO_SCALE=1 PROMO_SHADING=every PROMO_SUBSAMPLING=1 \
+  PROMO_FPS=24 bun test --preload ./tests/e2e/lib/preload.ts scripts/media/promo-mer.e2e.test.ts --timeout 14400000
+# les titres ici (ImageMagick), puis le montage
+bun scripts/media/mer-film-cut.ts --out <sortie> --cards
+bun scripts/media/mer-film-cut.ts --out <sortie> --cards-made <reprises> <dossiers du tournage>
+```
+
+- **Tout se dit depuis le rivage** : le test trouve le bord de l'eau le plus proche du lieu et le côté du large (la côte que lit le jeu), puis chaque place est « mètres vers le
+  large, mètres le long du rivage, mètres au-dessus de la mer ». Le Soleil se demande par sa hauteur : l'heure en découle, et son azimut place la caméra à contre-jour.
+- **L'hélicoptère vole** : posé en l'air derrière sa marque, tenu par son autopilote, joué quelques secondes sans filmer. Rien n'est sur des rails.
+- **Pendant une préparation, le film tient la boucle du jeu** : sans image demandée, ni tuiles, ni côte, ni eau n'arrivent. `pump` en dessine, sur l'horloge du mur : celle du film
+  est arrêtée, et la mer proche relit son relief quelques secondes après la dernière fois.
+- **Un chemin de caméra peut passer sous l'eau** (`pathAt`, director.ts) : une hauteur sous 1 m était relevée à 1 m par l'échelle logarithmique des grandes descentes.
+- **Le trafic se dessine autour de l'appareil piloté** : un plan de voiliers sans appareil les laissait absents. Un hélicoptère en stationnaire derrière la caméra suffit.
+- **À éviter** : le ferry et le voilier vus à moins de 60 m (des boîtes) ; la couche de nuages 3 à contre-jour (éclats blancs) ; `PROMO_MER_TRY=wx3Cover:0/…` essaie des réglages
+  l'un après l'autre sur la dernière vue d'un plan.
+- **Ce que la relecture des prises a trouvé**, et qu'un repérage de trois images n'avait pas montré : la cabine effacée par la mer proche (`b66815775`), le reflet des voiliers à l'envers
+  sur le fond (`695581b0a`), une colonne noire sur l'eau devant Nice (`ea17c7eef`), des bandes d'écume coupées net vues à la verticale (petite houle à la place). **Relire une image par
+  seconde de chaque prise avant de monter.**
+- **Sous l'eau** : le fond dépend du relief arrivé (Porquerolles, à 166 m du bord : 2,35 m, puis 11,7 m) ; Pampelonne tient son sable pendant toute la prise.
+- **Le son est celui du jeu** (vagues, déferlantes, hélicoptère, `film.wav`), chaque plan ramené à son niveau, la note du rotor arrière (3,6 kHz) baissée de 16 dB, sous la musique ; −16 LUFS.

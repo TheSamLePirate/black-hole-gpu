@@ -104,7 +104,13 @@ describe.skipIf(!E2E)("crew console", () => {
         await app.click("#zoom-in");
         zoomedViews++;
       }
-      expect(await app.js<boolean>("document.documentElement.scrollWidth <= innerWidth")).toBe(true);
+      // (nothing wider than the phone: the view, and what sticks out of it)
+      const wide = await app.js<
+        string[]
+      >(`document.documentElement.scrollWidth <= innerWidth ? [] : [...document.querySelectorAll("body *")]
+        .filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 4)
+        .map((e) => e.tagName + "#" + e.id + "." + e.className + " " + Math.round(e.getBoundingClientRect().right) + "/" + innerWidth)`);
+      expect([view, ...wide]).toEqual([view]);
     }
     expect(zoomedViews).toBeGreaterThanOrEqual(3);
     expect(await app.js<string>("document.querySelector('[data-key=fuel] strong').textContent")).toContain("75");

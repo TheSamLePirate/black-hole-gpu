@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, normalize } from "node:path";
+import { buildCrew } from "../../scripts/build-crew";
 import { createRooms } from "../../server/rooms";
 import { NetClient } from "../../src/net/client";
 import { readInstruments } from "../../src/net/instruments";
@@ -71,12 +72,7 @@ describe.skipIf(!E2E)("crew — its parts as the site serves them", () => {
   };
   const drawn = `document.body.dataset.profile === "heli" && !!__crew.views.part && document.querySelector("#mcp").dataset.kind === "craft"`;
   const parts = () => asked.filter((p) => /\/crew\/(?!index)[\w-]+\.js$/.test(p));
-  const build = async () => {
-    const line = (await Bun.file("scripts/build-pages.ts").text()).split("\n").find((l) => l.includes("./crew/index.html"))!;
-    const args = /bun build (.*?) --define/.exec(line)![1]!.replace("_site/crew", dir).split(" ");
-    const p = Bun.spawnSync(["bun", "build", ...args, "--define", '__KERR_SUBPATH__=""']);
-    if (p.exitCode) throw new Error(p.stderr.toString());
-  };
+  const build = () => buildCrew(dir);
 
   /** what the pilot sends of the craft flown now */
   const snap = (t: number) => {

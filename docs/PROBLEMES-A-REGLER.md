@@ -11,6 +11,17 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : ce test lit la construction comme un texte et n'importe rien du jeu : `check:tests`, qui suit les imports, ne le disait jamais touché. Il n'était pas non plus une garde.
 - **Réglé** : le code du worker sorti de `src/ui/`, le test inchangé ; et ce test est maintenant une garde (`scripts/push-tests.ts`), passée à chaque `check:tests` et à chaque pre-push.
 
+### ~~La console de l'équipage pouvait être publiée vide : sa page demandait un mauvais script~~ (relevé et réglé le 30 décembre 2026, `feat/cartes-suite`, avant toute mise en ligne)
+
+- **Vu** : avec une part de plus (la carte), `bun build --splitting` (Bun 1.3.14) écrit dans `crew/index.html` l'adresse d'un morceau partagé de 2 Ko au lieu du départ de la console. Rien ne le disait.
+- **Réglé** : `scripts/build-crew.ts` connaît le départ par sa sorte et refait la page ; `tests/crew.test.ts` vérifie que la page demande bien ce script. Un défaut de Bun, à revoir à sa prochaine version.
+
+### ~~Une carte large recharge ses aérodromes sans fin, et ses noms clignotent~~ (relevé et réglé le 30 décembre 2026, `feat/cartes-suite`)
+
+- **Vu** : la carte de l'équipage à l'échelle de l'Europe, deux captures à 2,5 s : pas les mêmes aérodromes, des noms à demi effacés. La carte du vol a le même cache.
+- **Cause** : `src/world/runways.ts` gardait 40 carrés de 5° ; une vue qui en demande plus jetait les siens à mesure qu'ils arrivaient, et les redemandait au réseau.
+- **Réglé** : un carré demandé depuis moins de 10 s n'est jamais jeté ; `tests/runways.test.ts` compte une seule demande par carré (l'ancienne règle y échoue).
+
 ## Relevés en faisant la mer de près (29 décembre 2026, branche `feat/mer-aaa`, M1 Max)
 
 ### ~~Sous l'eau, le reflet des bateaux se tient à l'envers sur le fond~~ réglé sur `film/mer` (`ship.ts imagedInSea`, 30 déc., signalé par Sam sur le film)
@@ -89,6 +100,22 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 - **Vu** : Bora Bora (sable et lagon du jeu en travers de l'eau), Nazaré (liserés clairs au pied des rochers). **Piste** : le trait de côte d'OpenStreetMap ou de
   WorldCover comme vérité terre / mer, au lieu de « plus haut que 0,6 m ».
+
+### La couche haute de la météo dessine de petits éclats blancs creux, à contre-jour (relevé le 30 décembre 2026, film du bord de mer, kerr-mini, raster)
+
+Pampelonne à l'aube (Soleil à 4°), temps « personnalisé », couche 3 à 9 500 m, 700 m d'épaisseur, 30 % : le ciel se couvre de contours blancs de quelques pixels, creux, serrés vers l'horizon
+([planche](progress/mer-proche/defaut-couche-haute-2026-12-30.jpg)). Couverture de la couche 3 à zéro : ils disparaissent. Ni la qualité des nuages, ni les rayons, ni le mélange temporel, ni les
+nuages du globe n'y changent rien. Cause dans le shader non cherchée. Contourné dans le film : pas de couche 3.
+
+### En-Vau : des arbres flottent au-dessus de la crête, des éclats de relief noircissent l'eau au pied des falaises (relevé le 30 décembre 2026, film du bord de mer)
+
+EC130 à 52 m, à 335 m de la plage, vers le fond de la calanque, 10 juillet 2026 à 07:51 UTC, raster, mer proche « high ». Une dizaine d'arbres se tiennent dans le ciel au-dessus du bord de la falaise ;
+des triangles sombres hachés percent l'eau à l'entrée. Causes non cherchées ; à regarder d'abord : la hauteur des arbres sur un à-pic (deux reliefs de finesse différente), et le relevé de l'IGN sur l'eau
+(`shore-relief.ts`). Contourné dans le film : vu de plus haut, passé l'entrée.
+
+### Vus de près, le ferry et le voilier du trafic sont des boîtes (relevé le 30 décembre 2026, film du bord de mer)
+
+À moins de 60 m, l'étrave du ferry est un prisme et la coque du voilier une boîte blanche ; le sillage du voilier peut poser une nappe d'écume carrée sous lui. Les porte-avions, eux, tiennent de près.
 
 ### ~~Porquerolles, En-Vau : des îles et des plaques sombres posées sur la mer~~ réglé sur `film/mer` (`shore-relief.ts falseGround`, 30 déc.)
 

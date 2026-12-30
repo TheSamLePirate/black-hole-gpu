@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { warnFrom, Placer } from "../src/ui/chart/ground";
 import { vectorZ } from "../src/chart/load";
-import { cropHeights, heightsOf } from "../src/chart/paint";
+import { cropHeights, heightsOf, labelsOf } from "../src/chart/paint";
 import { nextName } from "../src/ui/chart/plan";
 import { boxOf, demLevel } from "../src/chart/planets";
 import { barb, ChartWeather } from "../src/ui/chart/weather";
 import * as urls from "../src/chart/urls";
-import { autoRange, ChartView, MAX_ZOOM, MIN_ZOOM } from "../src/ui/chart/view";
+import { autoRange, ChartView, footRange, footZoom, MAX_ZOOM, MIN_ZOOM, stepWords } from "../src/ui/chart/view";
 import { unitsOf } from "../src/ui/unitsys";
 import * as earth from "../src/system/earth-tiles";
 
@@ -153,6 +153,41 @@ describe("the chart's ground", () => {
     expect(p.put(51, 0, 90, 10)).toBe(true);
     p.clear();
     expect(p.put(40, 5, 90, 15)).toBe(true);
+  });
+});
+
+describe("on foot", () => {
+  const street = (name: string, a: number[], cls = "minor") => ({
+    ...{ type: 2, cls, parts: [new Float32Array(a)], box: [0, 0, 1, 1] as [number, number, number, number], p: { name, class: cls } },
+  });
+  const labels = (z: number, over: number, ox: number, oy: number, l: ReturnType<typeof street>[]) =>
+    labelsOf({ transportation_name: l }, { z, x: ox, y: oy, px: 512, base: "night", lang: "en" }, { over, ox, oy });
+
+  test("the streets named from level 15, each once a tile, where it passes nearest the tile's middle", () => {
+    // (a straight street of two points across the whole vector tile: named in a child tile neither end lies in)
+    const S = [street("Rue Cler", [0, 0.4, 1, 0.4]), street("Rue Cler", [0, 0.41, 1, 0.41]), street("", [0, 0.4, 1, 0.4])];
+    const got = labels(16, 4, 1, 1, S);
+    expect(got.map((l) => l.text)).toEqual(["Rue Cler"]);
+    expect(got[0]!.k).toBe("street");
+    // (inside its tile: 1/4 … 2/4 of the vector tile, at its own level's place)
+    expect(got[0]!.x * 2 ** 16 - 1).toBeCloseTo(0.5, 0);
+    expect(labels(14, 1, 0, 0, S)).toEqual([]);
+    // (a street that does not pass by the tile: not named there)
+    expect(labels(16, 4, 1, 3, S)).toEqual([]);
+  });
+
+  test("closer than a craft on the Earth; wide on the Moon and Mars, their pictures coarse", () => {
+    expect(footRange("earth")).toBeLessThan(autoRange(0, 0));
+    expect(footRange("mars")).toBeGreaterThan(5);
+    expect(footRange("edmunds")).toBe(footRange("earth"));
+    expect(footZoom(16, "earth")).toBe(16);
+    expect(footZoom(16, "moon")).toBe(11);
+  });
+
+  test("a round distance under a kilometre is in metres; in miles, as before", () => {
+    expect(stepWords(0.05, { distM: 1000, distName: "KM" })).toBe("50 m");
+    expect(stepWords(2, { distM: 1000, distName: "KM" })).toBe("2 km");
+    expect(stepWords(0.5, { distM: 1852, distName: "NM" })).toBe("0.5 nm");
   });
 });
 

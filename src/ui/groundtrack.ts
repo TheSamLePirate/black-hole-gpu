@@ -38,6 +38,8 @@ import { numLocale, t, t as t18, tf, tr } from "../i18n";
 import { daysOf } from "../system/solar";
 import type { WeatherState } from "../weather";
 import { WeatherMapLayer } from "./weather-map";
+import type { ChartBody } from "../chart/urls";
+import { isTheirs, type TheirWorld } from "../chart/worlds";
 
 type V3 = [number, number, number];
 export type GroundMode = "globe" | "map";
@@ -434,31 +436,24 @@ export class GroundTrack {
    */
   chartOver(i: Info, t: number) {
     const id = this.worldOf(i);
-    if ((id !== "earth" && id !== "moon" && id !== "mars") || i.status?.side !== "ours" || !i.X) return null;
-    const R = solarBody(id)!.radius;
     const geo = (q: V3) => {
       const [la, lo] = latLon(q);
       return { lat: la / D, lon: lo / D };
     };
+    if (isTheirs(id) && i.X) return this.chartTheirs(i, id, t, geo);
+    if ((id !== "earth" && id !== "moon" && id !== "mars") || i.status?.side !== "ours" || !i.X) return null;
+    const R = solarBody(id)!.radius;
     const q = toBodyFixed(id, i.X as V3, t);
     const u = onMap(id, q);
     const here = geo(u);
     const ahead = this.track(i.ourFree as OurPath | null, id, t, R);
     const plan = this.track(i.ourPlan as OurPath | null, id, t, R);
-    // (its way over the ground, from where it was at the last look)
-    const was = this.over;
-    if (!was || was.id !== id || t < was.t || t - was.t > 20 / M_SECONDS)
-      this.over = { id, u, t, gs: 0, hdg: was?.id === id ? was.hdg : 0 };
-    else if (t - was.t > 0.4 / M_SECONDS) {
-      const a = geo(was.u);
-      const dn = (here.lat - a.lat) * D,
-        de = (Math.atan2(Math.sin((here.lon - a.lon) * D), Math.cos((here.lon - a.lon) * D)) || 0) * Math.cos(here.lat * D);
-      const gs = (Math.hypot(dn, de) * R * M_METRES) / ((t - was.t) * M_SECONDS);
-      this.over = { id, u, t, gs, hdg: gs > 1 ? Math.atan2(de, dn) : was.hdg };
-    }
+    this.wayOver(id, u, t, R * M_METRES, geo);
     const iss = id === "earth" && this.s.iss ? this.issTrack(t) : null;
     return {
-      body: id as "earth" | "moon" | "mars",
+      body: id as ChartBody,
+      radiusM: undefined as number | undefined,
+      tSec: undefined as number | undefined,
       ...here,
       alt: cartToGeodetic(R, flatteningOf(id), q).h * M_METRES,
       agl: solidBody(id) ? heightOverGround(id, q) : undefined,
@@ -477,6 +472,48 @@ export class GroundTrack {
     };
   }
   private over: { id: string; u: V3; t: number; gs: number; hdg: number } | null = null;
+  /** Its way over the ground, from where it was at the last look (`R` [m]). */
+  private wayOver(id: string, u: V3, t: number, R: number, geo: (q: V3) => { lat: number; lon: number }) {
+    const was = this.over;
+    if (!was || was.id !== id || t < was.t || t - was.t > 20 / M_SECONDS)
+      this.over = { id, u, t, gs: 0, hdg: was?.id === id ? was.hdg : 0 };
+    else if (t - was.t > 0.4 / M_SECONDS) {
+      const here = geo(u),
+        a = geo(was.u);
+      const dn = (here.lat - a.lat) * D,
+        de = (Math.atan2(Math.sin((here.lon - a.lon) * D), Math.cos((here.lon - a.lon) * D)) || 0) * Math.cos(here.lat * D);
+      const gs = (Math.hypot(dn, de) * R) / ((t - was.t) * M_SECONDS);
+      this.over = { id, u, t, gs, hdg: gs > 1 ? Math.atan2(de, dn) : was.hdg };
+    }
+  }
+  /** The same over one of Gargantua's worlds: in its own frame (landing.ts), its ground a function (src/terrain.ts). */
+  private chartTheirs(i: Info, id: TheirWorld, t: number, geo: (q: V3) => { lat: number; lon: number }) {
+    const F = planetFrame(id, t, this.s.spin, this.s.massSolar);
+    const xi = this.theirXi(i, id, t);
+    const u = unit(xi);
+    const R = F.R * F.mPerM;
+    this.wayOver(id, u, t, R, geo);
+    const sf = i.surface as { alt?: number; vHor?: number; body?: string } | null;
+    const near = sf?.body === id;
+    const lg = i.localGround;
+    return {
+      body: id as ChartBody,
+      radiusM: R as number | undefined,
+      tSec: (id === "miller" ? F.tSec : undefined) as number | undefined,
+      ...geo(u),
+      alt: (Math.hypot(...xi) - F.R) * F.mPerM,
+      agl: near ? sf!.alt : undefined,
+      gs: near && sf!.vHor !== undefined ? sf!.vHor : this.over!.gs,
+      hdg: this.over!.hdg,
+      past: this.past.id === id ? this.past.pts.map((p) => geo(p.q)) : [],
+      ahead: (lg?.ahead ?? []).map((q) => geo(q as V3)),
+      plan: (lg?.plan ?? []).map((q) => geo(q as V3)),
+      points: this.sitesOf(id, i).map((k) => ({
+        ...{ ...geo(k.q), name: t18(k.name).split(" (")[0]!, col: k.chosen ? "#ffd27a" : "#c9a866" },
+        track: undefined as { lat: number; lon: number }[] | undefined,
+      })),
+    };
+  }
 
   /** The space station's ground track (an orbit ahead, SGP4: the Earth turning under it), redone every
    *  30 s of the scene's time; where it is now. */

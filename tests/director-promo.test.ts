@@ -529,6 +529,17 @@ test("a free camera's path (PV5): through its keys, its height on a log scale, l
   expect(b.look!.h).toBeCloseTo(300, 6);
 });
 
+test("a free camera's path under the sea (29 Dec 2026): its heights as they are — held at 1 m by the log scale, the eye never went under", async () => {
+  const { pathAt } = await import("./e2e/lib/director");
+  const key = (u: number, h: number) => ({ u, at: { lat: 43, lon: 6.2, h }, heading: 0, pitch: 0 });
+  const under = [key(0, -3), key(0.4, 0), key(1, 8)];
+  expect(pathAt(under, 0).at.h).toBeCloseTo(-3, 6);
+  expect(pathAt(under, 0.2).at.h).toBeLessThan(-0.5);
+  expect(pathAt(under, 0.4).at.h).toBeCloseTo(0, 6);
+  expect(pathAt(under, 1).at.h).toBeCloseTo(8, 6);
+  // (a descent from high up keeps its log scale: halfway from 1 000 to 10 m, 100 m)
+  expect(pathAt([key(0, 1000), key(1, 10)], 0.5).at.h).toBeCloseTo(100, 6);
+});
 test("a free camera's path (PV5): its pace goes on through a key unevenly spaced — no jolt (Sam, 3 Dec 2026: « trop brusques »)", async () => {
   const { pathAt } = await import("./e2e/lib/director");
   // (keys at 0, 0.2, 1: the second segment four times longer; a lateral move at an even 10° per unit of u)
