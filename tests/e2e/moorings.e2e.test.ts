@@ -15,7 +15,14 @@ const PLACES: Record<string, readonly [number, number, number, number, number]> 
   porquerolles: [43.0135, 6.2235, 110, 160, -14],
 };
 const wanted = (process.env.MOOR_AT ?? Object.keys(PLACES).join(",")).split(",");
-const AB = process.env.MOOR_AB === "1";
+// MOOR_AB=parts: the same boats without their shadows, without their images in the water, three of them alone, none.
+const AB = !!process.env.MOOR_AB;
+const PARTS: Record<string, string> = {
+  all: "x",
+  "no shadow": "({ ...x, cast: false })",
+  "no mirror": "({ ...x, mirror: false })",
+  neither: "({ ...x, cast: false, mirror: false })",
+};
 /** page code: 3 s of frames: the median GPU time of the image, the 95th hundredth, the boats drawn, the time the ships' list takes the processor a frame [ms] */
 const COST = `(async () => { const r = __bh.renderer, c = __bh.camera, own = c.seaNow, g = []; let cpu = 0, frames = 0, seen = r.completedFrames;
   c.seaNow = function () { const t = performance.now(), x = own.call(this); cpu += performance.now() - t; return x; };
@@ -68,6 +75,17 @@ test.skipIf(!E2E)(
       };
       const ab = async (view: string) => {
         if (!AB) return;
+        if (process.env.MOOR_AB === "parts") {
+          for (const part of ["all", "no shadow", "no mirror", "neither", "three", "none", "all", "neither", "none"]) {
+            await app.js(
+              `(() => { const c = __bh.camera, B = (x) => /yacht|motorboat/.test(x.id); delete c.seaShips; const own = c.seaShips; c.seaShips = function (v) { let k = 0; return own.call(this, v).filter((x) => !B(x) || ${part === "none" ? "false" : part === "three" ? "k++ < 3" : "true"}).map((x) => (B(x) ? ${PARTS[part] ?? "x"} : x)); }; return 1; })()`,
+            );
+            await Bun.sleep(700);
+            console.log("  part", view, part, JSON.stringify(await app.js(COST)));
+          }
+          await app.js("(delete __bh.camera.seaShips, 1)");
+          return;
+        }
         for (const off of [false, true, false, true]) {
           await app.js(HIDE(off));
           await Bun.sleep(800);
