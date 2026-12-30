@@ -64,10 +64,15 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   boucle ne finit pas. **Contre elle** : les compteurs n'ont nommé aucune boucle. Il peut s'agir d'un défaut du compilateur NVIDIA, que tout changement du code cache.
 - **Cherché sur Metal, rien trouvé** (30 déc., 22:46 UTC, kerr-mini, vue arrêtée puis tournante, 60 s) : aucun nombre invalide ni infini reçu par quinze fonctions du sol, des nuages et de la mer (`orbit-cdp.ts --guard --numbers`). Témoins vus sur ce
   Mac : la racine d'un négatif et la division par zéro, chacune par son nom. La cause supposée en est affaiblie ; Metal ne prouve rien pour Vulkan.
-- **Coût du correctif, sur kerr-mini** : 28,2 et 28,3 ms avec, 28,4 et 29,9 ms sans (`trace-ab`, deux passages) : pas de différence établie. La Lune n'a pas pu être mesurée (un relevé à 0 ms).
-- **Correctif candidat** (`fix/orbite-linux`) : ces boucles comptent avec un nombre entier, 16 tours au plus (11 demandés). Même nombre de tours, donc même image par construction. La Lune et les autres planètes s'en servent aussi. Garde :
-  `tests/shader-loops.test.ts`, qui refuse ce genre de boucle dans tous les shaders. **Non essayé sous Linux.**
-- **À faire, si Sam accorde `kerr-cloud`** : `scripts/cloud-gpu/orbite-plan.txt`, le même site intact, corrigé, intact, corrigé, puis le Kerr Bench entier avec le correctif. S'il tient, il peut encore ne tenir que parce qu'il change le code.
+- **Quatrième essai sur `kerr-cloud`** (30 déc., 23:01–23:10 UTC, site `023671c`) : intact, corrigé, intact, corrigé, dans l'ancienne vue, puis intact dans la vue du jour. **La carte est tombée cinq fois sur cinq. Le correctif des octaves ne sert à rien
+  contre ce blocage** : retiré. La vue d'aujourd'hui, vers la chaîne, la fait tomber aussi.
+- **Un indice** : quand les images ont passé le début, elles s'arrêtent quatre fois sur quatre au même instant (gîte −19,6 à −19,9°) ; les autres pertes viennent aux toutes premières images du traceur. L'essai avec compteurs a passé ces deux moments.
+- **Prêt : la recherche par moitiés, d'un seul allumage** (`scripts/orbit-hunt.ts`, `scripts/lib/orbit-search.ts`, plan `scripts/cloud-gpu/orbite-recherche.txt`). Voie 1 : le sol en 23 morceaux derrière des interrupteurs lus en marche, un noyau
+  compilé une fois. Voie 2 : le moins de compteurs qui suffise. Éprouvée par des tests et, sur kerr-mini, avec un coupable feint dans chaque voie (12 et 9 essais) ; aucun morceau coupé ne noircit le sol. **Pas encore jouée sur la carte NVIDIA.**
+- **Repli si c'est le compilateur NVIDIA** : les compteurs, sous Linux avec NVIDIA seulement. Coût pas établi (kerr-mini, deux passages : 28,1 et 34,3 ms avec, 27,8 et 30,6 sans).
+- **Étendue** (lue) : le traceur dessine le sol de la Terre au-dessus de 98 à 102 km, au-delà du raster en latitude, et dans quelques modes. Une douzaine de scènes ; seule l'Himalaya a été essayée.
+- **Coût du correctif retiré, sur kerr-mini** : 28,2 et 28,3 ms avec, 28,4 et 29,9 ms sans (`trace-ab`, deux passages) : pas de différence établie. La Lune n'a pas pu être mesurée (un relevé à 0 ms).
+- **À faire, si Sam accorde `kerr-cloud`** : jouer `orbite-recherche.txt`.
 
 - **La vue de ces essais regardait droit vers le bas** (assiette −86,6°), pas la chaîne : voir l'entrée suivante. Les essais du 30 décembre au soir sur `kerr-cloud` la gardent exprès.
 
