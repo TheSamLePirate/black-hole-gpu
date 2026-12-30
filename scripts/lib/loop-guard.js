@@ -10,6 +10,10 @@
   const LIMIT = __LIMIT__;
   const MARK = -777;
   const ONLY = __ONLY__;
+  const SWITCHES = __SWITCHES__;
+  let CUT = __CUT__;
+
+  const GUARD_IN = __GUARD_IN__;
   const FIX = __FIX__;
   const WITNESS = __WITNESS__;
   const STUB = __STUB__;
@@ -30,6 +34,53 @@
   const NOTHING = { EarthAir: "EarthAir(vec3f(1.0), vec3f(0.0), vec3f(0.0), vec3f(1.0), vec3f(0.0))" };
   /** (a share of light: none taken away, or the ground goes black and the try proves nothing — 30 Dec 2026, step 09) */
   const LIT = ["earthTerrainShadow", "earthHorizonLight", "sceneryShadow", "shipShadow", "sunSeen"];
+  /** the pieces of the Earth's ground behind a switch read at run time (scripts/lib/orbit-search.ts PIECES, in its order): the bit, the
+   *  functions, what each gives back once cut — a ground still lit and drawn, or nothing would be learnt. The word is P.jet2.w (the jet's
+   *  vector's unused place): the bits this kernel reads there itself (15, 20, 31), those the game sets (22, 26, 29) and the exponent's top
+   *  (30) left alone; bit 28 always on, for the word to be a plain number, never one so small that a card takes it for zero */
+  L.PIECES = [
+    ["relief-map", 0, { earthRelief: "vec4f(0.5, 0.5, 0.0, 0.0)" }],
+    ["imagery", 1, { earthImageryAniso: "TileImage(vec4f(0.0), 0.0, 0.0)" }],
+    ["surface-image", 2, { surfaceImage: "SurfaceImage(vec3f(0.0), 0.0, 0u)" }],
+    ["normal", 3, { earthNormalAt: "q" }],
+    ["slope-fine", 4, { earthSlopeFine: "vec3f(0.0)" }],
+    ["cover", 5, { earthCover: "vec3f(1.0)" }],
+    ["snow", 6, { seasonSnow: "0.0" }],
+    ["material", 7, { surfaceMaterial: "vec3f(1.0)" }],
+    ["cloud-shadow", 8, { earthCloud: "vec2f(0.0, 1.0)" }],
+    ["eclipse", 9, { sunSeen: "1.0" }],
+    ["sun-through-air", 10, { sunThrough: "vec3f(0.8)" }],
+    ["ship-shadow", 11, { shipShadow: "1.0" }],
+    ["terrain-shadow", 12, { earthTerrainShadow: "1.0" }],
+    ["fine-noise", 13, { tfbmF: "0.0" }],
+    ["sky", 14, { skySeen: "1.0", skyFlat: "E * 0.05" }],
+    ["sky-on-face", 16, { skyOnFace: "sky" }],
+    ["moonlight", 17, { earthMoonlight: "vec3f(0.0)" }],
+    ["sea", 18, { seaShade: "under", seaDepthAt: "vec2f(1e4, 0.0)" }],
+    ["city", 19, { cityTint: "vec3f(1.0)" }],
+    ["tile-heights", 21, { earthH: "vec2f(0.0, 1000.0)" }],
+    ["relief-detail", 23, { earthDetail: "0.0" }],
+    ["warp", 24, { earthWarp: "vec3f(0.0)" }],
+    ["geoid", 25, { geoidN: "0.0" }],
+    ["whole-ground", 27, { earthGround: "vec3f(0.02)" }],
+  ];
+  L.switched = (code) => {
+    for (const [, bit, fns] of L.PIECES)
+      for (const [name, back] of Object.entries(fns)) {
+        const s = bare(code);
+        const m = new RegExp(`\\bfn\\s+${name}\\s*\\(`).exec(s);
+        if (!m) {
+          L.failed.push(`switches: no function ${name}`);
+          continue;
+        }
+        const open = s.indexOf("{", close(s, m.index + m[0].length - 1, "(", ")"));
+        code = `${code.slice(0, open + 1)} if ((gdCuts() & ${2 ** bit}u) != 0u) { return ${back}; } ${code.slice(open + 1)}`;
+      }
+    return `${code}\nfn gdCuts() -> u32 { return bitcast<u32>(P.jet2.w); }\n`;
+  };
+  /** the word of a set of pieces */
+  L.word = (names) => names.reduce((w, n) => (w | (1 << (L.PIECES.find((p) => p[0] === n)?.[1] ?? 28))) >>> 0, 2 ** 28);
+  L.setCut = (names) => ((CUT = names), L.word(names));
   /** functions that give back nothing; a name not found is told */
   L.stubbed = (code) => {
     for (const name of STUB) {
@@ -113,6 +164,9 @@
       if (m[1] === "for") i = close(s, s.indexOf("(", i), "(", ")") + 1;
       const open = s.indexOf("{", i);
       if (open < 0) continue;
+      // (a counter in these functions' loops only, `not:` every other's — scripts/lib/orbit-search.ts LOOPS)
+      const own = [...s.slice(0, m.index).matchAll(/\bfn\s+(\w+)/g)].at(-1)?.[1];
+      if (GUARD_IN && !(GUARD_IN.in.includes(own) || (GUARD_IN.rest && !GUARD_IN.known.includes(own)))) continue;
       if (kept.some(([a, b]) => open > a && open < b)) {
         L.left.push(`${label}:${code.slice(0, m.index).split("\n").length}`);
         continue;
@@ -155,6 +209,7 @@
     if (!(d.label ?? "").includes(ONLY)) return make.call(this, d);
     let code = d.code;
     try {
+      if (SWITCHES) code = L.switched(code);
       if (STUB.length || NO_BARRIER) code = L.stubbed(code);
       if (L.on) code = L.instrument(code, d.label ?? "");
       L.modules++;
@@ -179,6 +234,44 @@
   D.createComputePipelineAsync = function (d) {
     return later.call(this, d).then((p) => named(p, d));
   };
+  /** what the card is given beside the same image again and again: a kernel's first run or another size of it, a texture or a buffer
+   *  written — [ms, images drawn, words], drained by the script (scripts/orbit-cdp.ts, events.jsonl) */
+  L.log = [];
+  const told = (words) => L.log.length < 20000 && L.log.push([Math.round(performance.now()), window.__bh?.renderer?.frameTelemetry?.completedFrames ?? -1, words]);
+  const Q = globalThis.GPUQueue?.prototype;
+  if (Q) {
+    // (the switches put in the game's own parameters as they leave, from the first image on: their buffer known by its size)
+    const write = Q.writeBuffer;
+    L.masked = 0;
+    Q.writeBuffer = function (b, at, data, ...rest) {
+      if (SWITCHES && at === 0 && data.byteLength === 788 * 4 && !rest.length) {
+        const words = new Uint32Array(data.buffer ?? data, data.byteOffset ?? 0, 788);
+        // (over the game's own bits alone: the same array again, the last set's left in it)
+        words[16 * 4 + 3] = ((words[16 * 4 + 3] & 0x64400000) | L.word(CUT)) >>> 0;
+        L.masked++;
+      }
+      return write.call(this, b, at, data, ...rest);
+    };
+    const tex = (t) => `${t?.label || "?"} ${t?.width}x${t?.height}`;
+    for (const [k, to] of [["writeTexture", (a) => `texture ${tex(a[0].texture)} level ${a[0].mipLevel ?? 0} at ${JSON.stringify(a[0].origin ?? 0)} ${JSON.stringify(a[3])}`], ["copyExternalImageToTexture", (a) => `image ${tex(a[1].texture)} at ${JSON.stringify(a[1].origin ?? 0)}`]]) {
+      const real = Q[k];
+      Q[k] = function (...a) {
+        told(to(a));
+        return real.apply(this, a);
+      };
+    }
+    const E = GPUCommandEncoder.prototype;
+    for (const k of ["copyBufferToTexture", "copyTextureToTexture"]) {
+      const real = E[k];
+      E[k] = function (...a) {
+        const d = a[1].texture;
+        // (the frame's own copies, each image, are not news)
+        if (!L.usual?.has(d.label)) told(`${k} ${tex(d)} at ${JSON.stringify(a[1].origin ?? 0)}`);
+        return real.apply(this, a);
+      };
+    }
+  }
+  const sizes = new Map();
   const C = GPUComputePassEncoder.prototype;
   const now = new WeakMap();
   const set = C.setPipeline;
@@ -194,6 +287,11 @@
       const x = L.seen.get(n) ?? { run: 0, cut: 0 };
       L.seen.set(n, x);
       x[cut ? "cut" : "run"]++;
+      const size = k === "dispatchWorkgroups" ? a.join("x") : "indirect";
+      if (sizes.get(n) !== size) {
+        sizes.set(n, size);
+        told(`kernel ${n} ${size}`);
+      }
       if (!cut) real.apply(this, a);
     };
   }

@@ -1,0 +1,66 @@
+# Ce qui bloque une carte NVIDIA en orbite basse, cherché par moitiés, d'un seul allumage (docs/PROBLEMES-A-REGLER.md, « Carte graphique
+# perdue sous Linux »). La même ligne, autant de fois qu'il faut : scripts/orbit-hunt.ts lit les essais faits, choisit le suivant, le
+# joue, le note (recherche/search.json) ; la recherche finie, il essaie le remède, puis chaque ligne restante sort aussitôt (« DONE »).
+# Une ligne : la durée au plus [s], la commande ; « relance » : Chrome neuf, la carte vérifiée. 30 essais au plus : l'horloge arrête avant.
+# Les plans d'avant : orbite-fonctions.txt (par fonction), orbite-correctif.txt (les boucles d'octaves : sans effet).
+carte-peut-tomber
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20
+relance
+240 bun scripts/orbit-hunt.js --state recherche --step-s 20

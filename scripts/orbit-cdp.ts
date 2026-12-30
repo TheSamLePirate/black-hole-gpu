@@ -47,6 +47,7 @@ const STEPS = arg("steps", "still,8,3,auto,bench").split(",");
 mkdirSync(OUT, { recursive: true });
 const LOG = `${OUT}/orbit.jsonl`;
 writeFileSync(LOG, "");
+writeFileSync(`${OUT}/events.jsonl`, "");
 const note = (x: object) => appendFileSync(LOG, `${JSON.stringify({ utc: new Date().toISOString(), ...x })}\n`);
 
 type Read = {
@@ -116,6 +117,12 @@ try {
     fixed: await c.js("__loops.fixed", 5000).catch(String),
     asBefore: await c.js("__loops.fractional", 5000).catch(String),
   });
+  const masked = await c.js<number>("__loops.masked", 5000).catch(() => 0);
+  const refused = await c.js<string[]>("__loops.failed", 5000).catch(() => []);
+  if (has("switches"))
+    note({ what: "switches", masked, word: await c.js(`__loops.word(${JSON.stringify(arg("cut", "").split(","))})`, 5000) });
+  if ((has("switches") && !masked) || refused.length)
+    throw new NotTried(`the tracer is not the one asked: ${masked} words sent, ${refused.join("; ")}`);
   if (has("fix") && !(await c.js<string[]>("__loops.fixed", 5000)).length)
     throw new NotTried("no loop to fix found: the site has it already, or its words changed");
   if (!ready) throw new NotTried("the tracer was still compiling: nothing tried, nothing learnt");
@@ -134,6 +141,11 @@ try {
       note({ what: "a loop that did not end", loop: x });
       say(`A LOOP THAT DID NOT END: ${JSON.stringify(x)}`);
     }
+  };
+  // (what the card was given, up to its last answer: what comes just before it hangs)
+  const events = async () => {
+    const e = await c!.js<unknown[]>("__loops.log.splice(0)", SILENT_S * 1000).catch(() => []);
+    if (e.length) appendFileSync(`${OUT}/events.jsonl`, `${e.map((x) => JSON.stringify(x)).join("\n")}\n`);
   };
   for (const step of STEPS) {
     const still = step === "still" || step.startsWith("cut:");
@@ -179,6 +191,7 @@ try {
         answerMs: Date.now() - asked,
         lost: r.lost,
       };
+      await events();
       if (n > 0 || !before) shown = Date.now();
       before = { t: Date.now(), images: r.images };
       note(row);
