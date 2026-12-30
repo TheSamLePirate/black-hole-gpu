@@ -75,7 +75,7 @@ export class CanvasBoard {
     // (its picture replaces what was there, clear pixels too: no blending)
     this.pen.globalCompositeOperation = "copy";
     this.texture = device.createTexture({
-      label: "displays set side by side",
+      label: "ship: displays board",
       size: [cell * most, cell],
       format,
       usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
@@ -99,7 +99,7 @@ export class CanvasBoard {
       });
       taken =
         copyCanvas(this.device.queue, "frame", this.canvas, { x: 0, y: 0 }, { texture: this.texture }, [some.length * cell, cell]) && taken;
-      const e = this.device.createCommandEncoder({ label: "displays to their places" });
+      const e = this.device.createCommandEncoder({ label: "ship: displays placed" });
       some.forEach((p, i) => {
         e.copyTextureToTexture({ texture: this.texture, origin: [i * cell, 0] }, { texture: to, origin: [p.x, p.y] }, [p.w, p.h]);
       });
