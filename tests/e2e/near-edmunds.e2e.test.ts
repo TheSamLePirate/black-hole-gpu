@@ -27,6 +27,8 @@ const VIEWS: Record<string, readonly [number, number, number, number]> = {
 };
 /** EDM_PASSES=1: each view's cost by pass too */
 const PASSES = process.env.EDM_PASSES === "1";
+/** EDM_AB=1024: the frame with these parts cut or put back, and without, twice each */
+const AB = Number(process.env.EDM_AB ?? 0);
 const wanted = (process.env.EDM_SHORES ?? "a,b,c,d,e").split(",");
 
 test.skipIf(!E2E)(
@@ -38,6 +40,14 @@ test.skipIf(!E2E)(
       await app.js(
         `(Object.assign(__bh.settings, { ship: false, traffic: false, autosave: false, sound: false, animate: true, dynamicResolution: false }), __bh.renderer.debugSkipShip = true, document.body.classList.add("hide-ui"), __bh.refresh(), 1)`,
       );
+      const cost = () =>
+        app.js<{
+          ms: number;
+          near: string;
+          errors: number;
+        }>(`(async () => { const r = __bh.renderer, g = [], t0 = performance.now(); let seen = r.completedFrames;
+            while (performance.now() - t0 < 2500) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); if (r.completedFrames !== seen) { seen = r.completedFrames; g.push(r.lastGpuMs ?? 0); } }
+            g.sort((a, b) => a - b); return { ms: +(g[g.length >> 1] ?? 0).toFixed(1), near: r.nearSea?.state ?? "none", errors: r.gpuErrors }; })()`);
       for (const name of wanted) {
         const [lat, lon, to] = SHORES[name]!;
         for (const [view, [out, up, turn, pitch]] of Object.entries(VIEWS)) {
@@ -57,16 +67,20 @@ test.skipIf(!E2E)(
               console.log(String(e).slice(0, 120), await app.js("JSON.stringify(__bh.renderer.nearSea?.stats?.() ?? null)")),
             );
           await Bun.sleep(4000);
-          const got = await app.js<{
-            ms: number;
-            near: string;
-            errors: number;
-          }>(`(async () => { const r = __bh.renderer, g = [], t0 = performance.now(); let seen = r.completedFrames;
-            while (performance.now() - t0 < 2500) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); if (r.completedFrames !== seen) { seen = r.completedFrames; g.push(r.lastGpuMs ?? 0); } }
-            g.sort((a, b) => a - b); return { ms: +(g[g.length >> 1] ?? 0).toFixed(1), near: r.nearSea?.state ?? "none", errors: r.gpuErrors }; })()`);
+          const got = await cost();
           await app.shot(`${OUT}/${name}-${view}.png`);
           console.log(name, view, JSON.stringify({ ground: +ground.toFixed(2), ...got }));
           expect(got.errors).toBe(0);
+          // (EDM_AB: a cut's word — renderer.liteSkip — put on, off, on again: its cost twice, the noise beside it)
+          if (AB) {
+            const ms: number[] = [];
+            for (const bits of [AB, 0, AB, 0]) {
+              await app.js(`(__bh.renderer.liteSkip = ${bits}, 1)`);
+              await Bun.sleep(700);
+              ms.push((await cost()).ms);
+            }
+            console.log("  ab", name, view, `with ${ms[0]} ${ms[2]} · without ${ms[1]} ${ms[3]}`);
+          }
           if (PASSES) console.log("  passes", name, view, JSON.stringify(await app.js(passesJs(24))));
         }
       }

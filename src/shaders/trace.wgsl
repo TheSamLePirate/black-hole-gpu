@@ -17727,6 +17727,15 @@ fn bodyLite(gid: vec2u, k: u32) {
   hit.t = tR;
   hit.qb = normalize(nearCam() + toBody(look) * tR);
   hit.h = relief(surf, hit.qb, reliefFoot(tR), mR, tSec);
+  // (Edmunds's water under the near sea's image: not shaded, as the Earth's — shadeWater —, a colour near its own in its place for the pixels
+  // rebuilt from it beside the shore; ME6, 30 Dec 2026)
+  if (surf == 2u && gargantuaNear() && tM < P.wake[0].y && hit.h <= 0.0 && EDM_DEPTH > 0.05 && (liteSkip() & 1024u) == 0u) {
+    let lt = nearLight(k);
+    accum[idx] = vec4f(lt.e * vec3f(0.012, 0.045, 0.05) * max(dot(fromBody(hit.qb), lt.dir), 0.0), 1.0);
+    moments[idx] = vec2f(RASTER_MARK, tR * bodyRadius(k));
+    stamps[idx] = P.frame.x;
+    return;
+  }
   RNDV = blueDraws(vec2u(centre), P.frame.x);
   RND = RNDV.z;
   NEAR_SHADOW_OFF = (liteSkip() & 4u) != 0u;
