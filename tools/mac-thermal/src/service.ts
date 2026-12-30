@@ -1,13 +1,15 @@
 // The collector as a long-lived service (a LaunchAgent — ../service/install-agent.sh). Same snapshots, same latest/log
 // files as `monitor`, at a fraction of its cost: monitor starts a macmon per sample (~2 s of CPU each, its IOReport set-up),
-// this keeps one streaming for good (~20 ms a sample after its start). Per sample, only the light sources: pmset, ioreg,
-// notifyd's thermal pressure level, NSProcessInfo.thermalState read in-process (osascript's answer without its 0.15 s);
+// this keeps one streaming for good (~20 ms a sample after its start). Per sample, only the light sources, all read
+// in-process (native.ts: the GPU's registry, the CPU limits, notifyd's thermal pressure level; NSProcessInfo.thermalState
+// here): no command is started unless one of them fails.
 // powermetrics only from the root daemon's feed (../service/powermetrics-feed.sh) — never sudo, never a password.
 import { dlopen, FFIType } from "bun:ffi";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { appendRotating, acquireLock, writeAtomic } from "./files.ts";
 import { assemble, PRESSURE_KEY } from "./legacy.ts";
+import { readNative, type LightSource } from "./native.ts";
 import { ToolError, type Snapshot, type SourceId } from "./model.ts";
 import { capabilities, createRunner, normalizeSnapshot, powerFeed, type ReadTiming } from "./runtime.ts";
 
@@ -114,11 +116,21 @@ async function sample(line: string, cap: Awaited<ReturnType<typeof capabilities>
     if (r.code === 0) { data[name] = r.stdout; stamps[name] = t.readEndedAt; }
     else errors[name] = r.stderr.trim() || r.stdout.trim() || `code ${r.code}`;
   };
+  /** the source read in-process, else by its command */
+  const light = (name: LightSource, id: SourceId | null, args: string[]) => {
+    const t0 = Date.now();
+    const text = readNative(name);
+    if (text === null) return read(name, id, args);
+    data[name] = text;
+    stamps[name] = new Date().toISOString();
+    if (id) timings[id] = { readStartedAt: new Date(t0).toISOString(), readEndedAt: stamps[name]!, durationMs: Date.now() - t0 };
+    return null;
+  };
   const state = thermalStateNative();
   await Promise.all([
-    read("pmset", "pmset", ["/usr/bin/pmset", "-g", "therm"]),
-    read("gpuRegistry", "gpuRegistry", ["/usr/sbin/ioreg", "-r", "-d", "1", "-l", "-c", "AGXAccelerator"]),
-    read("osPressure", null, ["/usr/bin/notifyutil", "-g", PRESSURE_KEY]),
+    light("pmset", "pmset", ["/usr/bin/pmset", "-g", "therm"]),
+    light("gpuRegistry", "gpuRegistry", ["/usr/sbin/ioreg", "-r", "-d", "1", "-l", "-c", "AGXAccelerator"]),
+    light("osPressure", null, ["/usr/bin/notifyutil", "-g", PRESSURE_KEY]),
     state === null ? read("thermalState", "thermalState", ["/usr/bin/osascript", "-l", "JavaScript", "-e", stateScript]) : null,
   ]);
   if (state !== null) {

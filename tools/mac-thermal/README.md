@@ -22,6 +22,8 @@ Ce qui a changé par rapport à l'original (`~/Documents/Codex/2026-10-29/co/out
 3. **powermetrics lu depuis le flux root** (`/var/run/kerr-thermal/powermetrics.txt`, `MAC_THERMAL_POWER_FEED`) au
    lieu de `sudo -n`, quand ce flux a moins de 15 s ; `doctor` affiche `powermetrics.feed`.
 4. `collect()` est découpé en deux (`assemble()`), pour que le service réutilise l'assemblage des sources.
+5. **Les sources légères lues dans le processus** (`src/native.ts`, 30 décembre 2026) : registre du GPU, limites CPU et pression
+   thermique par FFI au lieu de `ioreg`, `pmset` et `notifyutil` à chaque relevé, qui restent en secours. Coût : docs/THERMAL.md.
 
-Tests (34) : `cd / && bun test ~/Documents/DEV/black-hole-gpu/tools/mac-thermal`, à lancer depuis un autre dossier que
+Tests (37) : `cd / && bun test ~/Documents/DEV/black-hole-gpu/tools/mac-thermal`, à lancer depuis un autre dossier que
 la racine du dépôt (voir docs/THERMAL.md, § Tests). `zod` est une dépendance de développement du dépôt.
