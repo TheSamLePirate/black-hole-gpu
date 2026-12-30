@@ -401,6 +401,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 20:00 UTC — La carte et la mini-carte ne vibrent plus quand l'appareil est posé
+
+- Contribution à la destination : des instruments lisibles et stables (§19, expérience complète).
+- Réalisé (signalé par Sam, 30 déc.) : l'échelle automatique lit la hauteur au-dessus du sol avant de choisir, et hésite moins à la limite entre « posé » et « en vol » ([view.ts](src/ui/chart/view.ts), [jetmap.ts](src/ui/jetmap.ts)). Échelle par défaut et bornes inchangées.
+- Mesuré dans la vraie page (kerr-mini, e2e `cartes-zoom`, 4 s, l'échelle et l'image lues à chaque dessin), avant puis après : F-35 posé au Bourget, mini-carte, 64 changements d'échelle et 118 sauts d'image, puis 0 et 0 ; plein écran, 67 et 241, puis 0 et 0 ; hélicoptère posé à 457 m, 62 et 125, puis 0 et 0. En vol régulier et au plus près à la main : aucun changement d'échelle, avant comme après.
+- Preuves : `tests/chart.test.ts` (l'ancien choix y est vu), `cartes-zoom` (5 cas sur 5 ; trois échouent avec l'ancien code).
+- Limites : à pied et sur les autres mondes, vérifié par le calcul seulement, pas dans la page.
+
 ### 2026-12-30 18:35 UTC — Le serveur injoignable un moment : la salle est reprise une seule fois, jamais malgré soi
 
 - Contribution à la destination : des parties à plusieurs qui survivent à une coupure (§19, expérience complète).

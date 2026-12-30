@@ -215,6 +215,13 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 ## Relevés en fusionnant les cartes (30 décembre 2026)
 
+### ~~Appareil posé, la carte et la mini-carte vibrent entre deux échelles~~ (signalé par Sam et réglé le 30 décembre 2026, `fix/carte-zoom`)
+
+- **Vu** : F-35 posé au Bourget (52 m), échelle automatique, celle par défaut. En 4 s, l'échelle demandée change 64 fois dans le panneau et 67 fois en plein écran ; l'image saute 118 fois sur 235, puis 241 fois sur 241 (kerr-mini, vraie page) ; hélicoptère posé à 457 m, pareil. Au niveau de la mer (par le calcul) et au plus près réglé à la main, jamais.
+- **Cause** : `src/ui/jetmap.ts` `render`, depuis `f3dccc762`. L'échelle était choisie avant de lire le relief : à chaque nouvelle donnée, la hauteur au-dessus du sol n'était pas connue, l'altitude la remplaçait (« en l'air », 2 km) ; au dessin suivant, elle l'était (« posé », 1,2 km). L'écart dépassait le seuil qui devait empêcher ces allers et retours.
+- **Réglé** : le relief est lu d'abord, et le choix (`ChartView.rangeItself`) le demande en argument. L'échelle du sol se prend sous 25 m/s et 30 m, se quitte au-delà de 30 m/s ou 60 m, et se garde quand le relief manque un instant. Échelle par défaut et bornes inchangées.
+- **Gardes** : `tests/chart.test.ts`, « nothing asked and nothing moving » (sept hauteurs de sol, trois tailles d'écran, trois zooms de départ, à pied sur quatre mondes, relief manquant ou différent d'un niveau de tuiles à l'autre ; l'ancien choix y est vu) ; e2e `cartes-zoom`, qui lit l'échelle et l'image à chaque dessin.
+
 ### ~~Un worker ajouté casse `main` sans que les contrôles rapides le voient~~ (relevé et réglé le 30 décembre 2026, `feat/cartes-aaa` : le commit qui déplace le worker des cartes dans `src/chart/`)
 
 - **Vu** : la mise en ligne de `10e982348` rouge, un seul test : `tests/build-entries.test.ts`, `chart-worker.js` embarquait 5 fichiers de `src/ui/`. Rien n'a été mis en ligne.
