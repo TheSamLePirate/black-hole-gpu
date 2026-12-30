@@ -14,7 +14,11 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Hypothèse affaiblie** : « des images qui s'empilent ». Le jeu n'en garde que deux en vol (`renderer.ts`, `busy`). Reste un calcul trop long dans une seule image ; aucune boucle sans borne n'a été trouvée dans les fonctions de cette clé
   (trois boucles sans compteur dans `trace.wgsl`, celles du décor, absent en orbite).
 - **À regarder d'abord**, entre le 22 et le 30 décembre : le Soleil des orbites (4d422b4a3), le Soleil rond (ffeb9c756), les anneaux de l'air vus d'altitude (4bbbc2540), la marche des nuages (02a7eb7ce).
-- **Piste** : sur nos Macs, le temps d'image selon l'angle de la vue, tournée puis arrêtée. Un angle bien plus cher que les autres désignerait le calcul ; une montée vue arrêtée accuserait le temps. Rien sur `kerr-cloud` sans l'accord de Sam.
+- **Rejouée sur kerr-mini** par la session de coordination (30 déc., `86f6e2722`, 1920×1080, deux passages de 40 s) : aucun arrêt ; la cadence descend puis remonte aux mêmes moments, donc avec l'angle et non avec le temps.
+  GPU 22 ms en médiane, 27 à 28 au 95ᵉ centile. Metal : rien de prouvé pour Vulkan.
+- **La L4 ne reçoit pas les mêmes réglages** : le mini a un profil (30 ms visés, un rayon pour 8 × 8 pixels) ; la L4 n'en a pas et vise 15 ms, avec une finesse de 3 × 3 sur les scènes légères du même banc. Le jeu affine encore d'un cran
+  quand la vue tourne (`motionBlock`). La L4 peut donc tracer bien plus de rayons dans une image que le mini. Sa finesse en orbite, au moment de l'arrêt, n'est pas connue.
+- **À essayer, un jour où Sam accorde `kerr-cloud`** : la scène vue arrêtée ; puis tournée avec la finesse fixée à 8 ; puis à 3. Si 8 passe et que 3 tombe, c'est la charge d'une image ; si 8 tombe aussi, c'est un angle précis, donc un calcul à trouver.
 
 ### ~~Quand le navigateur a perdu la carte, le jeu conseille de recharger~~ réglé sur `fix/carte-perdue` (30 déc.)
 
