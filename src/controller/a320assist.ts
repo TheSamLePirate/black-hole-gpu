@@ -14,6 +14,7 @@ import { fleet } from "../fleet";
 import { t } from "../i18n";
 import type { PilotInput } from "../pilot";
 import type { CameraController } from "../controls";
+import { onWheels as wheelsDown } from "./afloat";
 
 declare module "../controls" {
   interface CameraController {
@@ -50,7 +51,7 @@ function a320EasyTakeoff(this: CameraController): string {
     this.a320To = null;
     return t("Easy take-off stopped");
   }
-  if (!(this.rolling || this.ourLanded)) return t("Easy take-off: on a runway, lined up");
+  if (!wheelsDown(this)) return t("Easy take-off: on a runway, lined up");
   // (CONF 1+F — the flap lever's first notch —, the parking brake off, TOGA; the A/THR armed by the levers' detent)
   this.airFlight.cfg.flaps = 0.25;
   this.a320Park = false;

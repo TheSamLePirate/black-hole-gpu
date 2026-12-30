@@ -11,6 +11,7 @@ import { GroundServices, type ServiceId } from "../a320/services";
 import { fleet } from "../fleet";
 import { t } from "../i18n";
 import type { CameraController } from "../controls";
+import { onWheels } from "./afloat";
 
 declare module "../controls" {
   interface CameraController {
@@ -88,8 +89,7 @@ function a320Service(this: CameraController, id: ServiceId, fuelTo?: number | nu
   if (!A) return t("Ground services: the A320's");
   const S = (this.a320Ground ??= new GroundServices());
   const w = where(this);
-  const onWheels = !!this.rolling || !!this.ourLanded;
-  const r = S.toggle(id, { onGround: onWheels, gs: Math.abs(w?.speed ?? 0), fuelKg: A.fuel, fuelMax: FUEL_MAX }, fuelTo);
+  const r = S.toggle(id, { onGround: onWheels(this), gs: Math.abs(w?.speed ?? 0), fuelKg: A.fuel, fuelMax: FUEL_MAX }, fuelTo);
   return r === "on" ? t("Ground service on") : r === "off" ? t("Ground service off") : t("Ground services: at rest on the ground only");
 }
 
@@ -108,8 +108,7 @@ function a320PushCmd(this: CameraController, cmd0: "call" | "straight" | "left" 
             : T.phase === "stopped"
               ? "disconnect"
               : "call";
-  const onWheels = !!this.rolling || !!this.ourLanded;
-  if (!this.a320 || !onWheels) return t("Pushback: on the ground only");
+  if (!this.a320 || !onWheels(this)) return t("Pushback: on the ground only");
   let m: string | null = null;
   if (cmd === "call") m = T.connect();
   else if (cmd === "stop") m = T.stop();
