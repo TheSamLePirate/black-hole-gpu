@@ -1299,9 +1299,10 @@ while `earthTiles.pending > 0`, and `held image` while `holdImage` runs. The reg
   behind a full image is `background`); `since` [performance.now ms] kept while the same kind lasts; `etaS` the time announced (the
   scene's tracer's for a compile, the stages' own for data; null: unknown). The compile meter's time left and TARS's
   `game.perf().graphics.wait` read the same state.
-- `waitView()` (15 Dec 2026, C3, `load/wait-view.ts`) → `{ phase: "free"|"forced"|"yielded", before, shutters, missingSince,
+- `waitView()` (15 Dec 2026, C3, `load/wait-view.ts`) → `{ phase: "free"|"forced"|"yielded", before, view, shutters, missingSince,
   backSince, shuttersDrawn }`: the view while the world cannot be shown (stage 0 or the image held, 400 ms at least) — the cockpit
-  view taken (`before`: the view to give back once the world is back 300 ms), a spacecraft's shutters wanted shut (`shutters` 1;
+  view taken (`before`: the view to give back once the world is back 300 ms — since 30 Dec 2026 looking where it looked, its lock and its
+  outside place too; `view`: what had placed it — a scene, a craft or a view chosen since keeps its own, `before` null), a spacecraft's shutters wanted shut (`shutters` 1;
   `shuttersDrawn` the renderer's eased value, 0.6 s from open to shut, drawn by stage 0); the player's own view meanwhile wins
   (`yielded`, nothing forced again until the wait ends). TARS: `game.perf().graphics.waitView`.
 - `waitRail()` (16 Dec 2026, RM11 — Sam's D17, `load/wait-rail.ts`) → `{ phase: "idle"|"rolling"|"returning"|"yielded", channel:

@@ -14481,10 +14481,10 @@ async function main() {
           flying: settings.ship && !camera.spectating,
           craft: craftClass(settings.vessel),
           mount: settings.shipMount,
+          view: `${aimGen}|${currentScene}|${settings.vessel}`,
         });
         if (wantMount && wantMount !== settings.shipMount && (MOUNTS as Record<string, unknown>)[wantMount]) {
-          settings.shipMount = wantMount;
-          camera.viewReset();
+          camera.waitMount(wantMount as Mount, waitView.state.phase === "forced");
           refreshGui();
         }
         renderer.shuttersTarget = waitView.state.shutters;

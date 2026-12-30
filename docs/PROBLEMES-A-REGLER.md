@@ -20,6 +20,17 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   quand la vue tourne (`motionBlock`). La L4 peut donc tracer bien plus de rayons dans une image que le mini. Sa finesse en orbite, au moment de l'arrêt, n'est pas connue.
 - **À essayer, un jour où Sam accorde `kerr-cloud`** : la scène vue arrêtée ; puis tournée avec la finesse fixée à 8 ; puis à 3. Si 8 passe et que 3 tombe, c'est la charge d'une image ; si 8 tombe aussi, c'est un angle précis, donc un calcul à trouver.
 
+- **La vue de ces essais regardait droit vers le bas** (assiette −86,6°), pas la chaîne : voir l'entrée suivante. Les essais du 30 décembre au soir sur `kerr-cloud` la gardent exprès.
+
+### ~~Les scènes à vue réglée s'ouvrent dans la mauvaise direction après l'attente des shaders~~ réglé sur `fix/carte-perdue` (30 déc.)
+
+- **Vu** : « Terre : l'Himalaya depuis l'orbite », composée 45° au-dessus du nadir, montrait la plaine juste sous le vaisseau à chaque ouverture à froid.
+- **Cause** : pendant l'attente, le jeu prend la vue du cockpit, puis rendait la précédente en regardant droit devant (`viewReset`), depuis le 15 décembre (C3). La direction de la scène était perdue ; celle du joueur aussi,
+  avec sa cible verrouillée et son réglage de vue extérieure.
+- **Réglé** (accord de Sam pour la version générale) : la vue revient telle qu'elle regardait (`controller/piloting.ts` `waitMount`). Une scène, un appareil ou une vue choisi pendant l'attente garde la sienne : une nouvelle scène
+  au cockpit recevait à la fin le point de vue de l'ancienne. Gardes : `tests/scene-look.test.ts`, `tests/wait-view.test.ts`, sonde `probes/scene-look`.
+- **L'image reste sombre, et c'est juste** : le Soleil n'est qu'à 13,9° au-dessus du point survolé et l'orbite va vers la nuit (calculé). L'exposition n'a pas été touchée.
+
 ### ~~Quand le navigateur a perdu la carte, le jeu conseille de recharger~~ réglé sur `fix/carte-perdue` (30 déc.)
 
 - **Vu** : après trois pertes, Chrome dessine avec le processeur (`google / swiftshader`) ; le jeu disait « Le jeu n'a pas pu démarrer » et « Recharger » n'y changeait rien.

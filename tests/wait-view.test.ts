@@ -15,7 +15,7 @@ const run = (frames: Partial<WaitViewInputs>[], s: WaitViewState = FREE) => {
   const out: { mount: string | null; state: WaitViewState }[] = [];
   let mount = "chase";
   for (const f of frames) {
-    const i: WaitViewInputs = { now: 0, worldMissing: false, flying: true, craft: "spacecraft", mount, ...f };
+    const i: WaitViewInputs = { now: 0, worldMissing: false, flying: true, craft: "spacecraft", mount, view: "a", ...f };
     const r = waitViewStep(i, s);
     s = r.state;
     if (r.setMount) mount = r.setMount;

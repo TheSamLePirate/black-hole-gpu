@@ -2504,7 +2504,9 @@ celle de sa première image (une exposition suivie image à image courrait aprè
 (12 vec4, 13 depuis D27) et les `accum`, `moments`, `stamps` de la cible (groupe 0 ; depuis D27 un groupe 1, les lignes du maillage
 et les distances et identités du raster, des 1 × 1 hors de l'aspect 1 — mise en page explicite). **Les volets** (C3, 15 déc. 2026, D8) : dans un vaisseau, la vue cockpit
 prise pendant l'attente (`load/wait-view.ts`), l'étage 0 dessine des lames sombres là où serait le monde (`shut.x`, 0 ouvert … 1
-fermé, adouci en 0,6 s par le renderer) ; le verre du cockpit, dessiné dans la scène, les montre comme il montrerait le monde.
+fermé, adouci en 0,6 s par le renderer) ; le verre du cockpit, dessiné dans la scène, les montre comme il montrerait le monde. La vue
+d'avant est rendue telle qu'elle regardait depuis le 30 déc. 2026 (`controller/piloting.ts` `waitMount`), sauf si une scène, un appareil
+ou une vue a été choisi entre-temps.
 **Le fondu** (C4, 15 déc. 2026) : *remplacé le 18 déc. 2026* — il mêlait l'étage 0 dans `accum` 600 ms de plus ; les pixels que
 l'ombrage entrelacé ne refait pas convergeaient vers son fond sombre, et la mesure de la lumière lisait ce mélange.
 **Apparition et effacement par-dessus l'image du jeu** (C4, 18 déc. 2026, demande de Sam : « surimposée sur la vraie image du jeu
@@ -4417,6 +4419,11 @@ profileur allumé (médiane). La colonne « sorte » est lue près du libellé d
 chevauchent et leur temps est un intervalle ; seuls les temps des passes de **calcul** leur sont propres. Mémoire : recensement
 des allocations vivantes (`#vram`).
 Compilations : celles que l'environnement a demandées depuis son réglage, dans l'état de cache de ce passage (à chaud sauf mention).
+
+**L'orbite (E-ORB) de ces deux fiches n'est plus la vue de la scène** (note du 30 déc. 2026). La ligne `orbit` y regarde droit vers le bas,
+assiette −86,6° : le défaut de la vue rendue après l'attente des shaders, corrigé ce jour-là. La scène regarde maintenant la chaîne
+et l'horizon, comme elle a été composée. Ces chiffres, ceux de `couts-env` et du Kerr Bench d'avant le 30 décembre pour `orbit` restent vrais pour
+la vue vers le bas ; ils ne se comparent pas aux suivants. La nouvelle vue n'a pas encore de fiche.
 
 #### C.kerr-mini — kerr-mini, 2026-12-15 17:52 UTC, ``, 60 images
 
