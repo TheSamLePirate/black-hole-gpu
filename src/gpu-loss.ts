@@ -7,6 +7,8 @@
 // knows what it did. So the page marks each device it destroys on purpose, and every other loss is a real one,
 // whatever the browser calls it.
 
+import { store } from "./util/storage";
+
 /** Why a device the page holds stopped: its own release, a test's simulated loss, or a loss it did not ask for. */
 export type LossKind = "released" | "simulated" | "lost";
 /** What the page meant when it destroyed a device itself. */
@@ -33,6 +35,18 @@ export function lossKind(device: object, reason: string): LossKind {
 }
 /** A loss the game recovers from (a new device, the flight going on): every one but its own release. */
 export const recovers = (kind: LossKind) => kind !== "released";
+
+/**
+ * A real loss remembered past the page's reload, a day: a start that then finds the processor in the card's place is a browser that lost
+ * the card, not a machine that never had one (ui/startfail.ts — Chrome on Linux after three losses, 30 Dec 2026).
+ */
+const LOST_AT = "kerr.gpu-lost-at";
+const LOST_KEPT_MS = 24 * 3600_000;
+export const rememberLoss = (now = Date.now()) => store.setJSON(LOST_AT, now);
+export const lostLately = (now = Date.now()): boolean => {
+  const at = store.getJSON<unknown>(LOST_AT, null);
+  return typeof at === "number" && now >= at && now - at < LOST_KEPT_MS;
+};
 
 /**
  * The last way back, when no new device can be made in the page — Safari after a real loss gives the page no adapter

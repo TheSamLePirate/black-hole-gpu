@@ -34,7 +34,8 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 ### ~~Quand le navigateur a perdu la carte, le jeu conseille de recharger~~ réglé sur `fix/carte-perdue` (30 déc.)
 
 - **Vu** : après trois pertes, Chrome dessine avec le processeur (`google / swiftshader`) ; le jeu disait « Le jeu n'a pas pu démarrer » et « Recharger » n'y changeait rien.
-- **Réglé** : la page le reconnaît et dit de quitter complètement le navigateur, en français et en anglais (`ui/startfail.ts`, `tests/startfail.test.ts`). **Pas vérifié** sous Linux.
+- **Réglé** : la page dit de quitter complètement le navigateur, en français et en anglais, seulement si la carte a été perdue dans les dernières 24 heures et que le navigateur dessine avec le processeur
+  (`gpu-loss.ts` `lostLately`, `ui/startfail.ts`, `tests/startfail.test.ts`). Une machine sans WebGPU ou sans carte garde ses messages. **Non essayé sous Linux.**
 
 ## Relevés en faisant la mer d'Edmunds (30 décembre 2026, branche `feat/mer-edmunds`, M1 Max)
 

@@ -103,9 +103,9 @@ describe.skipIf(!E2E)("WebGPU startup and quality failures", () => {
             `[...document.querySelectorAll("#error button")].some((button) => button.textContent.includes("diagnostic"))`,
           ),
         ).toBe(true);
-        // (no card left to the browser: told to quit it, not to reload — 30 Dec 2026)
+        // (a browser that never lost a card is not told to be quit: that is said after a real loss only — 30 Dec 2026)
         const said = await app.js<string>(`document.querySelector("#error .sf-text").textContent`);
-        if (failure === "adapter") expect(said).toContain("quit the browser completely");
+        expect(said).not.toContain("quit the browser completely");
       } finally {
         app.close();
       }

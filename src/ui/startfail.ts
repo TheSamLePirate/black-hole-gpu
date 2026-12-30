@@ -21,8 +21,8 @@ const T = {
     fr: "La carte graphique ou le navigateur a refusé une étape du démarrage. Recharger la page suffit souvent ; sinon, mettez à jour le navigateur et le pilote graphique.",
     en: "The graphics card or the browser refused a step of the start. Reloading the page is often enough; if not, update the browser and the graphics driver.",
   },
-  // (a browser that lost the card too often draws on the processor, or gives no adapter at all, until it is quit: Chrome on Linux after
-  // three losses, 30 Dec 2026 — « Reload » changed nothing)
+  // (a browser that lost the card too often draws on the processor until it is quit: Chrome on Linux after three losses, 30 Dec 2026 —
+  // « Reload » changed nothing)
   noCard: { fr: "Le navigateur n'a plus accès à la carte graphique", en: "The browser no longer has the graphics card" },
   noCardText: {
     fr: "Cela arrive quand la carte s'est arrêtée plusieurs fois. Recharger la page n'y change rien : quittez complètement le navigateur, puis rouvrez-le. Si ce message revient, vérifiez dans ses réglages que l'accélération graphique est activée, et mettez à jour le pilote graphique.",
@@ -34,24 +34,20 @@ const T = {
   diagnostic: { fr: "Télécharger le diagnostic graphique", en: "Download graphics diagnostic" },
 } satisfies Record<string, Text>;
 
-/** What the page says: the card stopped in play, no WebGPU at all, no card left to the browser (none given, or the processor in its
- *  place), else a step of the start refused. */
-export function failureOf(o: {
-  webgpu?: boolean;
-  lost?: boolean;
-  adapter?: "card" | "processor" | "none";
-}): "lost" | "noGpu" | "noCard" | "stopped" {
+/** What the page says: the card stopped in play, no WebGPU at all, the card gone from the browser (lost of late, the processor in its
+ *  place), else a step of the start refused — a machine that never had a card with it. */
+export function failureOf(o: { webgpu?: boolean; lost?: boolean; cardGone?: boolean }): "lost" | "noGpu" | "noCard" | "stopped" {
   if (o.lost) return "lost";
   if (o.webgpu === false) return "noGpu";
-  return o.adapter === "processor" || o.adapter === "none" ? "noCard" : "stopped";
+  return o.cardGone ? "noCard" : "stopped";
 }
 
 /** The page filled and shown; `cause`: the error's own words — `lost` (the game was running): they say what was saved, shown whole.
- *  `adapter`: what the browser gave to draw with, once asked. */
+ *  `cardGone`: a real loss remembered (gpu-loss.ts lostLately), and the processor given in the card's place. */
 export function showStartFailure(
   root: HTMLElement,
   cause: string,
-  o: { diagnostic(): void; webgpu?: boolean; lost?: boolean; adapter?: "card" | "processor" | "none" },
+  o: { diagnostic(): void; webgpu?: boolean; lost?: boolean; cardGone?: boolean },
 ) {
   const kind = failureOf(o);
   const text = { noGpu: T.noGpuText, noCard: T.noCardText, stopped: T.stoppedText };

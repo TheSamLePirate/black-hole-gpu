@@ -362,7 +362,7 @@ import { RefrTableBuilder } from "./system/refraction-gpu";
 import { LIFT_FADE, liftPolynomial } from "./system/refraction-lift";
 import { type AirState, airOfModel } from "./system/refraction-layered";
 import { gpuDiagnostics } from "./gpu-diagnostics";
-import { ADAPTER_WAITS, adapterPatiently, lossKind, markReleased, markSimulated, recovers } from "./gpu-loss";
+import { ADAPTER_WAITS, adapterPatiently, lossKind, markReleased, markSimulated, recovers, rememberLoss } from "./gpu-loss";
 import { EarthTiles, TILE_REACH } from "./system/earth-tiles";
 import { nearRoadCells, STREET_CACHE, streetCacheUrl, streetCellComplete } from "./system/street-cells";
 import { HORIZON_BINDINGS, HORIZON_TEXTURE_LIMIT, HorizonMaps } from "./system/horizon-maps";
@@ -2953,6 +2953,7 @@ export class Renderer {
     const lost = device.lost.then((info) => {
       const kind = lossKind(device, info.reason);
       gpuDiagnostics.record(`device-lost:${info.reason}:${kind}`, info.message || "Browser supplied no explanation", recovers(kind));
+      if (kind === "lost") rememberLoss();
       console.error("WebGPU device lost:", info.message);
       return info;
     });
