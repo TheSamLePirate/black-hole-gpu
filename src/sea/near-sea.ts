@@ -48,13 +48,22 @@ export { inMediterranean };
 type NearModule = typeof import("./near/index");
 const moduleUrl = () => new URL("near-sea/index.js", document.baseURI).href;
 
+/**
+ * How fast a craft down on the water takes it along [m/s, east and south]: a third of its own way, 2 m/s at most. The water library takes the whole
+ * column under a body along at the body's speed, 6 m/s at most: right for a ship's displacement; a craft 8 m wide sliding on its belly raised a wall
+ * of 1.8 m (v²/2g) and a storm that outlasted it by a minute (30 Dec 2026).
+ */
+export const glided = (speed: number, yaw: number) => {
+  const v = Math.min(speed / 3, 2);
+  return { x: v * Math.cos(yaw), z: v * Math.sin(yaw) };
+};
 export interface NearSeaView {
   world: SeaWorld;
   /** the raster draws the frame: the water can lie in it (else only whether there is a sea near is kept) */
   drawable: boolean;
   /** what moves in it: its place [rad], its foot over the mean sea [m], the way it points (from east towards south) [rad], its box
-   *  along, up, across [m]; feet: it walks */
-  bodies: { lat: number; lon: number; h: number; yaw: number; size: Vec3; feet: boolean; speed?: number }[];
+   *  along, up, across [m]; feet: it walks; glides: it slides over the water more than it takes it along (`glided`) */
+  bodies: { lat: number; lon: number; h: number; yaw: number; size: Vec3; feet: boolean; speed?: number; glides?: boolean }[];
   /** a rotor or jets pressing on it: from the camera on the local axes [m], its span [m], the share of its weight they hold */
   press: { from: Vec3; span: number; share: number; rotor: boolean } | null;
   /** the camera's place [rad], its height over the mean sea [m], and the tide there [m] */
@@ -370,7 +379,13 @@ export class NearSeaLayer {
   /** the bed's and the strand's stamp: another one, other heights */
   bedStamp = 0;
   /** what is followed in the water, found again by its place from one frame to the next */
-  private followed: { position: { x: number; y: number; z: number }; yaw: number; size: Vec3; seen: boolean }[] = [];
+  private followed: {
+    position: { x: number; y: number; z: number };
+    yaw: number;
+    size: Vec3;
+    seen: boolean;
+    velocity?: { x: number; z: number };
+  }[] = [];
   private move(v: NearSeaView, s: { water: NearSea; coast: Coast }, eye: Vec3, dt: number) {
     const W = s.water.water;
     for (const f of this.followed) f.seen = false;
@@ -389,6 +404,7 @@ export class NearSeaLayer {
       f.seen = true;
       Object.assign(f.position, { x, y: b.h - s.coast.level + b.size[1] / 2, z });
       f.yaw = b.yaw;
+      if (b.glides) f.velocity = glided(b.speed ?? 0, b.yaw);
     }
     this.followed = this.followed.filter((f) => {
       if (!f.seen) W.unfollow(f);

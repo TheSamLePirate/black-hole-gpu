@@ -7,6 +7,7 @@ import {
   beachAlbedo,
   coastLevel,
   coastWater,
+  glided,
   matchSky,
   skyStale,
   inMediterranean,
@@ -403,4 +404,24 @@ test("the water's image: a share of the game's, whole at 100 %, never larger, ne
       const [a, b] = nearSize(w, h, k);
       expect(a > 0 && a <= w && b > 0 && b <= h).toBe(true);
     }
+});
+
+test("a craft sliding at 60 m/s takes the water along at 2 m/s, not at the 6 m/s of a ship's displacement", async () => {
+  const { waterMovers } = await import("../vendor/overclock/src/water/movers.js" as string);
+  const slid = (told: boolean) => {
+    const M = waterMovers({ at: () => ({ level: 0, depth: 20, flow: [0, 0] }), push() {}, toss() {} });
+    const f = { position: { x: 0, y: 0.5, z: 0 }, yaw: 0.6, ...(told ? { velocity: glided(60, 0.6) } : {}) };
+    M.follow(f, { size: [14, 2, 8], solid: 0.25 });
+    let b: { vx: number; vz: number }[] = [];
+    for (let i = 0; i < 40; i++) {
+      f.position.x += (60 / 30) * Math.cos(f.yaw);
+      f.position.z += (60 / 30) * Math.sin(f.yaw);
+      b = M.update(i / 30, 1 / 30);
+    }
+    return Math.hypot(b[0]!.vx, b[0]!.vz);
+  };
+  expect(slid(true)).toBeCloseTo(2, 2);
+  // (the witness: left to the library, the wall of water)
+  expect(slid(false)).toBeCloseTo(6, 1);
+  expect(Math.hypot(...Object.values(glided(3, 1)))).toBeCloseTo(1, 6);
 });

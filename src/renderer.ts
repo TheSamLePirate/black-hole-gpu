@@ -14499,7 +14499,16 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // (the flown craft set down on this world's water: a hull in it — controller/afloat.ts)
     const F = this.hullAfloat;
     if (F && F.world === this.nearSea?.world.id && !this.debugSkipShip)
-      bodies.push({ lat: F.lat, lon: F.lon, h: F.h, yaw: F.heading - Math.PI / 2, size: F.size, feet: false, speed: F.speed });
+      bodies.push({
+        lat: F.lat,
+        lon: F.lon,
+        h: F.h,
+        yaw: F.heading - Math.PI / 2,
+        size: F.size,
+        feet: false,
+        speed: F.speed,
+        glides: true,
+      });
     const walker = this.character;
     const edm = this.nearSea?.world.id === "edmunds" ? this.nearSea.world : null;
     // (the spacecraft over Edmunds's sea: what their jets push down — the belly's, the main ones too when it hangs from them —, by the push

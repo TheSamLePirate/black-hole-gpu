@@ -8,8 +8,9 @@ import { App, E2E, stopServer } from "./lib/app";
 
 afterAll(stopServer);
 const OUT = process.env.DITCH_OUT ?? "remote-results/ditching";
-/** 3 km off the beach, open to the west */
-const AT = { lat: 43.045, lon: 6.09 };
+/** 3 km off the beach, open to the west (the Ranger, faster, needs 4.5 km of water: from further out, towards Carqueiranne) */
+const AT = { lat: 43.045, lon: 6.09, hdg: 20 };
+const FAR = { lat: 43.01, lon: 6.06, hdg: 5 };
 const CRAFT: Record<string, { from: number; at: number; flaps: number; flare: boolean; power: [number, number] }> = {
   a320: { from: 80, at: 68, flaps: 0.5, flare: true, power: [0.35, 0.03] },
   f35: { from: 80, at: 68, flaps: 1, flare: false, power: [0.5, 0.06] },
@@ -31,13 +32,14 @@ const HAND = (
 interface State {
   alt: number;
   vs: number;
+  at: string;
   v: number;
   nose: number;
   sea: { broken: boolean; way: number; h: number } | null;
   touch: { sink: number; along: number; gear: string } | null;
   lost: string | null;
 }
-const STATE = `(() => { const c = __bh.camera, G = c.geoNow(), S = c.ourLanded?.sea; return { alt: G?.alt ?? NaN, vs: G?.vs ?? NaN, v: c.airFlight.last?.speed ?? 0, nose: ((c.attitudeNow().pitch ?? 0) * 180) / Math.PI, sea: S ? { broken: S.broken, way: Math.hypot(...S.way), h: S.A.heave } : null, touch: c.lastTouch, lost: c.airFlight.failure ?? null }; })()`;
+const STATE = `(() => { const c = __bh.camera, G = c.geoNow(), S = c.ourLanded?.sea; return { alt: G?.alt ?? NaN, vs: G?.vs ?? NaN, at: G ? G.lat.toFixed(4) + " " + G.lon.toFixed(4) : "", v: c.airFlight.last?.speed ?? 0, nose: ((c.attitudeNow().pitch ?? 0) * 180) / Math.PI, sea: S ? { broken: S.broken, way: Math.hypot(...S.way), h: S.A.heave } : null, touch: c.lastTouch, lost: c.airFlight.failure ?? null }; })()`;
 
 test.skipIf(!E2E)(
   "flown down to the water by hand",
@@ -48,10 +50,11 @@ test.skipIf(!E2E)(
       await app.js(`(() => { Object.assign(__bh.settings, { traffic: false, autosave: false, sound: false, weather: "fair", wind: 0, tide: "mean", dynamicResolution: false, animate: true, flightMode: "plane", f35AutoProtect: false });
         __bh.game.setDate("2026-07-10T15:30:00Z"); __bh.renderer.seaOverride = { wind: { hs: 0.3, tp: 3, to: 1.2 }, swell: { hs: 0.7, tp: 8, to: 1.2 }, source: "marine" }; return 1; })()`);
       for (const name of wanted) {
-        const o = CRAFT[name]!;
+        const o = CRAFT[name]!,
+          P = name === "ranger" ? FAR : AT;
         await app.js(`(__bh.settings.vessel = "${name}", __bh.settings.animate = true, 1)`);
         await app.waitFor(`__bh.fleet.active === "${name}"`, 60_000);
-        const place = `(__bh.game.flyAt(${AT.lat}, ${AT.lon}, 200, 20, ${o.from}), __bh.camera.pilot.throttle = 0.5, __bh.settings.animate = false, __bh.settings.flightMode = "plane", 1)`;
+        const place = `(__bh.game.flyAt(${P.lat}, ${P.lon}, 200, ${P.hdg}, ${o.from}), __bh.camera.pilot.throttle = 0.5, __bh.settings.animate = false, __bh.settings.flightMode = "plane", 1)`;
         // (once to bring the place in, the time held; then flown from there)
         await app.js(`(${place}, __bh.settings.shipMount = "chase", __bh.refresh(), __bh.camera.viewReset?.(), 1)`);
         await app.dataSettled(`ditching ${name}`, { maxMs: 40_000 }).catch((e) => console.log(String(e).slice(0, 100)));
@@ -64,7 +67,9 @@ test.skipIf(!E2E)(
           await Bun.sleep(250);
           s = await app.js<State>(STATE);
           if (Math.round((Date.now() - from) / 250) % 20 === 0)
-            console.log(`  ${name} ${s.alt.toFixed(0)} m, ${s.vs.toFixed(1)} m/s, ${s.v.toFixed(0)} m/s, nose ${s.nose.toFixed(1)}°`);
+            console.log(
+              `  ${name} ${s.alt.toFixed(0)} m, ${s.vs.toFixed(1)} m/s, ${s.v.toFixed(0)} m/s, nose ${s.nose.toFixed(1)}°, ${s.at}`,
+            );
           if (!shown && s.alt < 14) {
             shown = true;
             await app.shot(`${OUT}/${name}-final.png`);

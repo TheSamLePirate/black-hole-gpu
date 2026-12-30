@@ -93,6 +93,7 @@ test.skipIf(!E2E)(
         }
         await app.js(HIDE(false));
       };
+      const helicopters: [string, number, number, number][] = [];
       for (const name of wanted) {
         const [lat, lon, up, to, pitch] = PLACES[name]!;
         const N = await app.js<number>(`__bh.sys.geoid(${lat}, ${lon})`);
@@ -107,6 +108,8 @@ test.skipIf(!E2E)(
         await ab(`${name} wide`);
         expect(list.length, name).toBeGreaterThan(1);
         for (const b of list) {
+          // (here, not about a craft left elsewhere: the traffic's focus is the flown craft's)
+          expect(Math.hypot(b.lat - lat, (b.lon - lon) * 0.73) * 111_132, `${name} ${b.id}`).toBeLessThan(8000);
           expect(b.ground, `${name} ${b.id}`).toBeLessThan(0.45);
           if (b.over !== null) expect(Math.abs(b.over), `${name} ${b.id}`).toBeLessThan(0.6);
         }
@@ -116,19 +119,7 @@ test.skipIf(!E2E)(
         await settle();
         await app.shot(`${OUT}/${name}-near.png`);
         await ab(`${name} near`);
-        // (what a player pays: his own helicopter among them, seen from behind — the craft's pass is there with or without the boats)
-        if (process.env.MOOR_AB === "1") {
-          await app.js(`(__bh.settings.vessel = "h145", 1)`);
-          await app.waitFor(`__bh.fleet.active === "h145"`, 60_000);
-          const why = await app.js(
-            `__bh.heli.air({ lat: ${b.lat - 60 / 111_132}, lon: ${b.lon}, h: ${N + 22}, hdg: 0, speed: 0 }) ?? null`,
-          );
-          if (why) throw new Error(`h145: ${why}`);
-          await app.js(`(__bh.settings.shipMount = "chase", __bh.refresh(), __bh.camera.viewReset?.(), 1)`);
-          await settle();
-          await app.shot(`${OUT}/${name}-heli.png`);
-          await ab(`${name} helicopter`);
-        }
+        if (process.env.MOOR_AB === "1") helicopters.push([name, b.lat, b.lon, N]);
         if (name === wanted[0] && !AB) {
           await look(lat, lon, up + N, to, pitch);
           await app.js(`(__bh.game.setDate("2026-01-10T13:30:00Z"), 1)`);
@@ -138,6 +129,21 @@ test.skipIf(!E2E)(
           expect(winter.length).toBeLessThan(list.length);
           await app.js(`(__bh.game.setDate("2026-07-10T13:30:00Z"), 1)`);
         }
+      }
+      // (what a player pays: his own helicopter among them, seen from behind — the craft's pass is there with or without the boats. After every
+      // free view: once aboard, the boats are those about the craft)
+      for (const [name, lat, lon, N] of helicopters) {
+        await app.js(`(__bh.settings.vessel = "h145", 1)`);
+        await app.waitFor(`__bh.fleet.active === "h145"`, 60_000);
+        const why = await app.js(`__bh.heli.air({ lat: ${lat - 60 / 111_132}, lon: ${lon}, h: ${N + 22}, hdg: 0, speed: 0 }) ?? null`);
+        if (why) throw new Error(`h145: ${why}`);
+        await app.js(`(__bh.settings.shipMount = "chase", __bh.refresh(), __bh.camera.viewReset?.(), 1)`);
+        await settle();
+        await app.dataSettled(`moorings ${name}`, { maxMs: 45_000 }).catch((e) => console.log(String(e).slice(0, 120)));
+        await settle();
+        expect(await app.js<boolean>("__bh.camera.spectating"), `${name}: aboard`).toBe(false);
+        await app.shot(`${OUT}/${name}-heli.png`);
+        await ab(`${name} helicopter`);
       }
       expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
     } finally {
