@@ -168,18 +168,18 @@ describe("what goes with our craft, what stays with the page", () => {
       setMountVessel("lander");
       const ours = H.run(() => ({
         ...{ active: fleet.active, links: F.links.length, stack: F.stack, cargo: F.cargo, x: F.free.lander.X[0], mounts: mountVesselNow() },
-        ...{ seen: [...parts, "shuttle"].filter((k) => "witness" in F[k]), pose: fleet.activePose() },
+        ...{ seen: [...parts, "shuttle"].filter((k) => "witness" in F[k]), pose: fleet.activePose?.() },
       }))!;
       expect(ours).toMatchObject({ active: mine, links: 2, stack: { tank: 5 }, cargo: { kg: 7 }, x: 1, seen: [] });
       expect([ours.mounts, mountVesselNow()]).toEqual(["endurance", "lander"]);
       expect(ours.pose).toEqual(H.run((h) => h.activePoseNow()) as never);
-      H.c!.update = () => {};
+      H.c!.update = () => true;
       H.step(1 / 30, c.time);
       expect(Object.keys(F.free)).toEqual(["lander"]);
       const now = { marker: true } as never;
       H.end();
       c.activePoseNow = () => now;
-      expect(fleet.activePose()).toBe(now);
+      expect(fleet.activePose?.()).toBe(now);
       expect([F.links.length, F.stack, F.free.lander.X[0]]).toEqual([2, { tank: 5 }, 1]);
     }));
 
@@ -188,15 +188,15 @@ describe("what goes with our craft, what stays with the page", () => {
       H.begin();
       const h = H.c!;
       const flown: unknown[][] = [];
-      h.update = (...x: unknown[]) => void flown.push(x);
+      h.update = (...x: unknown[]) => flown.push(x) > 0;
       const kind = h.s.vessel;
       c.s.vessel = "a320";
-      c.s.wind = h.s.wind + 3;
+      c.s.sound = !h.s.sound;
       let watched = 0;
       (H as unknown as Any).guard = { step: () => void watched++ };
       H.step(1 / 30, 12);
       expect([flown, watched]).toEqual([[[1 / 30, 12]], 1]);
-      expect([h.s.vessel, h.s.wind]).toEqual([kind, c.s.wind]);
+      expect([h.s.vessel, h.s.sound]).toEqual([kind, c.s.sound]);
     }));
 
   test("back: the page follows no one, its clock where it has come to, the pads as heard meanwhile, our craft's settings", () =>
