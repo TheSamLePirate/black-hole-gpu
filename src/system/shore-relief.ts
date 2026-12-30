@@ -433,8 +433,9 @@ export function shapeShore(
         // (a survey's breakwater, a flat the tide bares: its own)
         if (survey && was > SEA_NOISE_M && !falseGround(was, offM, known, tideless)) continue;
         const measured = known ?? Math.min(was, 0);
-        // (a survey that has the bed itself, not the water over it: finer than the measure)
-        if (depth && survey && Math.abs(was) > 0.3 && Math.abs(was - measured) < 1) continue;
+        // (a survey that has the bed itself, not the water over it: finer than the measure. Over the water it is a flat, where a tide bares one; where
+        // none does, a false sheet: dry banks stood 60 m off the beach of Cavalière, 30 Dec 2026)
+        if (depth && survey && (was < -0.3 || (!tideless && was > 0.3)) && Math.abs(was - measured) < 1) continue;
         to = bedUnder(offM, measured);
       } else if (!survey) {
         const cell = Math.min(Math.max(Math.round(v), 0), N - 1) * N + Math.min(Math.max(Math.round(u), 0), N - 1);
