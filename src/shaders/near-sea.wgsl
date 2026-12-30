@@ -25,7 +25,8 @@ struct NearSeaU {
   // sea's x, z], then their speed [m/s], length and beam [m] (0: none)
   white: vec4f,
   ships: array<vec4f, 16>,
-  // x how much of the sky is overcast (0 … 1), y the rain (0 … 1)
+  // x how much of the sky is overcast (0 … 1), y the rain (0 … 1), z how steeply one of its pixels gives way to the next where its image is smaller
+  // (1: as straight as they lie — a glint then spreads over two of them)
   cloud: vec4f,
 }
 fn grain(p: vec2f) -> f32 {
@@ -178,7 +179,7 @@ fn nearAt(g: vec2u, a: vec4f) -> vec4f {
   let L = textureDimensions(near);
   if (L.x == u32(N.size.x)) { return textureLoad(near, vec2i(g), 0); }
   let p = (vec2f(g) + 0.5) * vec2f(L) / N.size.xy - 0.5;
-  let f = fract(p);
+  let f = clamp((fract(p) - 0.5) * max(N.cloud.z, 1.0) + 0.5, vec2f(0.0), vec2f(1.0));
   var b: array<vec4f, 4>;
   var s: array<vec4f, 4>;
   var w: array<f32, 4>;

@@ -53,8 +53,20 @@ la mer proche dessine. Budget visé : **+6 ms au plus** au bord de l'eau en qual
 | MP12 | Porte-avions dans la mer proche : flottaison, vague d'étrave, sillage | fait |
 | MP13 | La nuit : Lune, faisceaux des phares, feux du rivage et des navires sur l'eau | fait : Lune, phares, ville, navires ; avions : non |
 | MP14 | La météo : vent, pluie, brume, tempête, mêmes règles que le reste du jeu | fait ; la tempête à juger par Sam |
+| MP15 | Le reflet des bateaux et des appareils suit l'eau : déformé et brisé par les vagues, étiré vers l'œil, perdu dans l'écume | à faire |
+| MP16 | L'ombre des bateaux et des appareils sur la mer : coque, voiles, mâts, hélicoptère bas ; sur la surface, puis dans l'eau claire et sur le fond | à faire |
 
 MP10 à MP14 et les réglages : demande de Sam du 29 décembre 2026 (« en plus des marées et ce qui flotte, les phares, les bateaux, porte avions, la nuit, la meteo », « ajouter des reglages pour la mer […] peut etre dans le panneau météo »).
+
+MP15 et MP16 : demande de Sam du 30 décembre 2026 (« les bateaux, leur reflections ne paraissent pas naturel (elles ne suivent pas l'eau). De plus il ne font pas d'ombre sur la mer »).
+
+- **MP15, la cause (lue dans le code)** : l'image d'un bateau est sa copie retournée sous un plan d'eau plat (`ship.wgsl mirrorVs`), la même que pour la mer du large ; aucune vague ne la déplace. **Piste** : la dessiner
+  à part, puis la lire depuis la surface de la mer proche avec la pente de la vague à ce pixel, sa force réglée par l'angle de vue (Fresnel) et la mousse. **Jugé par** : mer d'huile, clapot et houle, à 3 m et à 30 m de
+  haut, un voilier, un navire, le porte-avions ; de nuit aussi. **Témoins** : par mer d'huile, le reflet d'aujourd'hui ; vagues remises à plat, le défaut est vu.
+- **MP16, la cause (lue dans le code)** : la mer proche est éclairée par le Soleil sans lire aucune ombre du jeu (ses propres ombres sont coupées, `near/host.ts`), et la carte d'ombre du jeu ne couvre que l'appareil
+  piloté, ses voisins et le porte-avions le plus proche. **Piste** : y lire cette carte pour eux ; pour les bateaux du trafic, une ombre calculée depuis leur coque et leurs voiles. Elle éteint les éclats du Soleil et
+  assombrit l'eau trouble, peu le reflet du ciel. **Jugé par** : Soleil bas et haut, eau claire à fond de sable, eau du large.
+- **Coût** : non mesuré. À annoncer avant chaque lot ; ils passent après la mesure sur kerr-mini.
 
 ## 5. Mesures et décisions
 
@@ -249,6 +261,9 @@ La cible de +6 est tenue sous l'eau, à peu près dans les rouleaux ; il manque 
 - **L2 et L3 sont dans le code** (`near-sea.ts NEAR_SEA_SIZES`, `tiles.js HALF`) : aucune perte vue au bord ni à 40 m, environ 1 Mcycle chacun sur sa passe, sous le bruit de l'image entière.
 - **L1 est un réglage du joueur** (décision de Sam, 30 déc., sur images : `NEAR_SCALES=1,0.75,0.6 NEAR_FILM=1`) : « Résolution de l'eau », 60, 75 ou 100 %, 75 % par défaut, dans la mer du panneau météo
   (`nearSeaRes`). À 60 % les éclats du Soleil deviennent de gros points.
+- **Agrandissement plus serré** (30 déc., `near-sea.ts crisp` = 1,6) : sous 100 %, un pixel de l'eau laisse sa place au suivant plus vite. Netteté par rapport à 100 %, à 75 % : 0,65 → 0,74 au bord, 0,57 → 0,65 à 40 m ;
+  à 60 % : 0,59 → 0,65 et 0,47 → 0,52. À 3, plus net encore, mais les éclats prennent des bords droits. Regardé en mouvement (75 %, quatre secondes, au bord) : pas de scintillement en plus. Coût non mesuré (une multiplication
+  par pixel). R4 (les éclats à pleine finesse) attend : moins de 1 ms à gagner, beaucoup de code.
 - **Corrigé grâce à la revue** : sous TAAU l'eau était rendue au centre des pixels et rangée jusqu'à un demi-pixel à côté ; le ciel dégagé, marqué « eau », perdait son historique ; la mousse proche était
   dessinée deux fois même vue de haut ; la première mer préparait ses rouleaux pour l'instant 0 et s'affichait à l'instant 100 ; le carré réduit coupait la mer à 1,3 km (cases du large élargies).
 

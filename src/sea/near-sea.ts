@@ -216,6 +216,8 @@ export class NearSeaLayer {
   } | null = null;
   /** a measure's own side of its image over the game's; null: the setting's (`nearSeaRes`) */
   scale: number | null = null;
+  /** how steeply a pixel of its smaller image gives way to the next one (1: straight): the foam and the glints a tenth sharper, seen moving, 30 Dec 2026 */
+  crisp = 1.6;
   private asked = false;
   private coastNew = true;
   private shore: GPUTexture;
@@ -673,7 +675,7 @@ export class NearSeaLayer {
     // (white water: nearly all the light that falls on it, as a sheet of paper)
     const lit = v.sunlight.map((c, k) => (0.75 / Math.PI) * ((c / light) * Math.max(v.sun[1], 0) + this.skyLight[k]!));
     this.U.fill(0, 48);
-    this.U.set([Math.min(v.weather?.cover ?? 0, 1), v.weather?.rain ?? 0], 116);
+    this.U.set([Math.min(v.weather?.cover ?? 0, 1), v.weather?.rain ?? 0, this.crisp], 116);
     this.U.set([...lit, s.clock % 4096], 48);
     let n = 0;
     for (const b of v.bodies) {

@@ -388,6 +388,12 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 02:55 UTC — L'eau agrandie plus nette ; reflets et ombres des bateaux au plan (branche `feat/mer-aaa`)
+
+- **Contribution** (§8, qualité à coût tenu) : sous 100 % de résolution, l'écume et les éclats de la mer proche gagnent environ un dixième de netteté (`near-sea.wgsl nearAt`), mesuré sur images, vu en mouvement au bord de l'eau.
+- **Au plan** : MP15 et MP16, demande de Sam (reflets des bateaux qui suivent les vagues, leur ombre sur la mer) ; rien n'en est fait.
+- **Non mesuré** : le coût du filtre ; kerr-mini.
+
 ### 2026-12-30 02:50 UTC — Plus de colonne noire sur l'eau devant une ville la nuit (branche `feat/mer-aaa`)
 
 - **Contribution** (§19, la nuit au bord de l'eau) : les reflets des lumières du rivage ne peuvent plus sortir non définis. Le défaut était celui de l'anneau des lumières

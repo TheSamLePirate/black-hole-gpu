@@ -11,6 +11,16 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : l'image d'un appareil dans la mer est dessinée sous le plan de la mer (`ship.wgsl mirrorVs`), sans demander où est l'œil. Elle n'est plus dessinée quand il est sous l'eau.
 - **Preuve** : `tests/sea-image.test.ts` ; dans l'image, la reprise du plan (à relire). **Reste** : les coques du trafic n'ont pas de carène, vue de dessous la coque est une boîte posée sur la surface.
 
+### Mer proche : le reflet des bateaux ne suit pas les vagues, et ils ne font pas d'ombre sur l'eau (30 déc., signalé par Sam)
+
+- **Causes** (lues dans le code) : le reflet est la copie du bateau retournée sous un plan plat (`ship.wgsl mirrorVs`) ; la mer proche ne lit aucune ombre du jeu, et la carte d'ombre ne couvre pas les bateaux du trafic.
+- **Piste** : lots MP15 et MP16 de [PLAN-MER-PROCHE-AAA](PLAN-MER-PROCHE-AAA.md) §4.
+
+### Une caméra de film passe sous le fond de la mer sans être retenue (30 déc., session du film)
+
+- **Où** : Porquerolles (43,0085 / 6,234), 166 m au large, l'œil à 3,2 m de profondeur pour 2,3 m d'eau : le sable, vu par-dessous, n'est pas dessiné, l'image est toute bleue. **Piste** : tenir la caméra du Studio
+  au-dessus du fond de la mer proche, comme `viewAt`, ou au moins le dire. La profondeur elle-même (relevés à 115 m de maille) n'est pas vérifiée sur place.
+
 ### ~~Une colonne noire sur l'eau, à l'heure bleue devant une ville~~ réglé sur `feat/mer-aaa` (30 déc., trouvé à la relecture du film)
 
 - **Vu** : plan « nuit » du film, Nice, 10 juillet 2026 à 20 h 02 min 56 s UTC, l'œil à 6 m ([avant et après](progress/mer-proche/colonne-noire.jpg)). Ni la sonde du ciel (une valeur

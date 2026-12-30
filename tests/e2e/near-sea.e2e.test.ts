@@ -253,14 +253,14 @@ test.skipIf(!E2E)(
           for (const share of process.env.NEAR_SCALES.split(",")) {
             // ("old": at the pixels' centres, as it was taken for another place)
             await app.js(
-              `(async () => { globalThis.__centred = ${share === "old"}; __bh.renderer.nearSea.scale = ${share === "old" ? 1 : share}; for (const t = performance.now(); performance.now() - t < 2500; ) { __bh.touch(); await new Promise((r) => requestAnimationFrame(r)); } return 1; })()`,
+              `(async () => { globalThis.__centred = ${share === "old"}; __bh.renderer.nearSea.scale = ${share === "old" ? 1 : share.split("@")[0]}; __bh.renderer.nearSea.crisp = ${share.split("@")[1] ?? 1}; for (const t = performance.now(); performance.now() - t < 2500; ) { __bh.touch(); await new Promise((r) => requestAnimationFrame(r)); } return 1; })()`,
             );
             await app.shot(`${OUT}/${name}-at-${share}.png`);
           }
           if (process.env.NEAR_FILM)
             for (const share of process.env.NEAR_SCALES.split(",").filter((x) => x !== "old")) {
               const film =
-                await app.js<string>(`(async () => { const N = __bh.renderer.nearSea; N.scale = ${share}; globalThis.__centred = false; globalThis.__held = null;
+                await app.js<string>(`(async () => { const N = __bh.renderer.nearSea; N.scale = ${share.split("@")[0]}; N.crisp = ${share.split("@")[1] ?? 1}; globalThis.__centred = false; globalThis.__held = null;
                 const c = __bh.renderer.context.canvas, rec = new MediaRecorder(c.captureStream(30), { mimeType: "video/webm;codecs=vp9", videoBitsPerSecond: 4e7 }), parts = [];
                 for (const t = performance.now(); performance.now() - t < 1500; ) { __bh.touch(); await new Promise((r) => requestAnimationFrame(r)); }
                 rec.ondataavailable = (e) => parts.push(e.data); rec.start(); for (const t = performance.now(); performance.now() - t < 4000; ) { __bh.touch(); await new Promise((r) => requestAnimationFrame(r)); }
