@@ -42,7 +42,7 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
 - **Sa place** : `encodePost`, après les appareils dans la scène, avant `temporal`. L'encodeur de l'image est coupé là (`src/util/split-encoder.ts`) : l'invité
   soumet ses propres commandes. Ses passes portent « near sea: … » ; celles sans nom de Three, « near sea: drawing n » (`gpuprof.ts guest`).
 - **`src/shaders/near-sea.wgsl`** : `near sea: the scene in` (`sceneIn` : `hdr`, `moments`, `sceneDepth`, carte du rivage → image rgba32float, couleur et
-  distance ; −1 là où est notre mer ou le sol sous elle) ; `near sea: the sky in` (`skyIn` : la sonde → équirect 128 × 64, toutes les 1,5 s ; les niveaux flous de Three, trente dessins, seulement si ce ciel a changé : `skyStale`) ;
+  distance ; −1 là où est notre mer ou le sol sous elle ; première rangée et première colonne : la distance du pixel voisin, la leur peut venir du bord opposé) ; `near sea: the sky in` (`skyIn` : la sonde → équirect 128 × 64, toutes les 1,5 s ; les niveaux flous de Three, trente dessins, seulement si ce ciel a changé : `skyStale`) ;
   `near sea: the beach's sand` (`beachIn` : couleurs du sable et de la roche du jeu, relues) ; `near sea: the scene smaller` (`sceneSmall`, réglage `nearSeaRes`, 75 % par défaut : la scène prêtée à la taille de l'image de l'eau, `near-sea.ts nearSize` ; agrandie dans `nearAt` entre les quatre pixels voisins, passage resserré de `crisp` = 1,6 ; à 100 %, pas de passe ; toutes les images de l'invité sont à cette taille) ; `near sea: over the scene` (`sceneOutMain` → `hdr`,
   `sceneDepth`, mouvement : ses pixels ont leur propre historique).
 - **Les appareils et les bateaux sur elle** (30 déc.) : `ship: shadow on the sea` (`src/ship.ts encodeSeaShadow`, `ship.wgsl seaShadowVs` : ce qui flotte ou vole bas à moins de 1 500 m, projeté le long du Soleil sur la mer au
@@ -62,6 +62,8 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
   deux (`beach[3]`, tampon de 64 octets, relu ; `near-sea.ts matchSky`). Aucune passe nouvelle ; coût non mesuré.
 - **La sonde `env`** (`trace.wgsl`) pose les couches plates de la météo sur son ciel (`cloudsFallback`, `wxLightUnder`) quand `HAS_WX` : tout ce qu'elle éclaire (appareils compris) voit
   un ciel couvert sous un ciel couvert. Coût non mesuré.
+- **Le fond suit l'œil** (`near/squares.ts`, 30 déc. 2026) : quatre carrés de 257 × 257 hauteurs (cases de 0,5, 2, 8 et 32 m), lus par bandes nouvelles, 2,5 ms de fil principal par image au plus, puis envoyés à la texture du carré
+  entier. Après un changement du sol, les quatre paraissent à la même image. La première lecture se fait pendant que l'eau se prépare.
 - **Quand le sol change** : `near/host.ts` groupe les changements (1,5 s de calme, 6 au plus) avant de refaire les dalles, 5 s avant de replier la houle ; 2 ms de
   page par image, et autant entre deux images tant qu'il reste des dalles.
 - **Coût** : +4 à +11 ms selon la vue, jusqu'à +20 quand le Mac a chauffé davantage (tableaux : [PLAN-MER-PROCHE-AAA](PLAN-MER-PROCHE-AAA.md) §5, avec machine et conditions).
@@ -3260,7 +3262,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-30T04:12:18Z sur `a41f0d37c` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-30T13:29:30Z sur `e6683d030` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **184 sites de création de pipeline** (125 rendu, 59 calcul, dont 140 asynchrones) et 73 `createShaderModule` dans 56 fichiers ; **72 programmes WGSL** (35 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **85 libellés de passes** du profileur GPU (+ 22 sites à libellé dynamique).
 
@@ -3388,7 +3390,7 @@ _Généré le 2026-12-30T04:12:18Z sur `a41f0d37c` (arbre de travail). Ne pas é
 | `src/renderer.ts:14107` | compute async | `cloudShadow` | `cloudShadow` |
 | `src/renderer.ts:14190` | compute async | `cloudLightVolume` | `cloudLightVolume` |
 | `src/renderer.ts:14273` | compute async | `skyAmbient` | `skyAmbient` |
-| `src/renderer.ts:17509` | compute async | `precision probe` | `probe` |
+| `src/renderer.ts:17510` | compute async | `precision probe` | `probe` |
 | `src/scanner/pass.ts:261` | compute async | `scanner` | `scan` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
 | `src/sea/near-sea.ts:455` | compute async | — | — |
@@ -3520,7 +3522,7 @@ _Généré le 2026-12-30T04:12:18Z sur `a41f0d37c` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 20593 | 17 entrées : cloudLightVolume, aerial, lut, main, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/trace.wgsl` | 20597 | 17 entrées : cloudLightVolume, aerial, lut, main, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
 | `src/shaders/ship.wgsl` | 3975 | 48 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, deckVs, mirrorVs, shadowVs, seaShadowVs, seaShadowFs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsHud, tvVs, tvFs, tvSkyVs, tvSkyFs, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1511 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:227` | 1296 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
@@ -3533,8 +3535,8 @@ _Généré le 2026-12-30T04:12:18Z sur `a41f0d37c` (arbre de travail). Ne pas é
 | `src/system/terrain-raster.ts:193` | 500 | terrainVs (v), terrainSunVs (v), terrainFs (f), thermalVs (v), thermalFs (f), ringFs (f), farVs (v), farFs (f), wirePrep (c), wireVs (v), wireFs (f), screenVs (v), inspectFs (f) |
 | `src/shaders/soho.wgsl` | 492 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
 | `src/shaders/forest.wgsl` | 422 |  |
+| `src/shaders/near-sea.wgsl` | 411 | sceneIn (c), sceneSmall (c), sceneOutMain (c), beachIn (c), skyIn (c) |
 | `src/shaders/stage0.wgsl` | 409 | stage0 (c), stage0Over (c) |
-| `src/shaders/near-sea.wgsl` | 407 | sceneIn (c), sceneSmall (c), sceneOutMain (c), beachIn (c), skyIn (c) |
 | `src/shaders/edmunds-clouds.wgsl` | 391 | marchCs (c), compVs (v), compFs (f) |
 | `src/shaders/deep-sky.wgsl` | 342 | vsDeepSky (v), fsDeepSky (f) |
 | `src/shaders/jwst.wgsl` | 326 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
@@ -3654,14 +3656,14 @@ _Généré le 2026-12-30T04:12:18Z sur `a41f0d37c` (arbre de travail). Ne pas é
 | `clouds' shadow map` | `src/renderer.ts:14140` | 1 |
 | `clouds' light volume` | `src/renderer.ts:14222` | 1 |
 | `sky ambient` | `src/renderer.ts:14305` | 1 |
-| `clouds' history` | `src/renderer.ts:15365` | 1 |
-| `body raster heights` | `src/renderer.ts:16115` | 1 |
-| `scenery raster cull` | `src/renderer.ts:16430` | 1 |
-| `ground occlusion` | `src/renderer.ts:16486` | 1 |
-| `trees' shadow map` | `src/renderer.ts:16491` | 1 |
-| `horizon bake` | `src/renderer.ts:16798` | 1 |
-| `gis drape` | `src/renderer.ts:17000` | 1 |
-| `gis lines` | `src/renderer.ts:17019` | 1 |
+| `clouds' history` | `src/renderer.ts:15366` | 1 |
+| `body raster heights` | `src/renderer.ts:16116` | 1 |
+| `scenery raster cull` | `src/renderer.ts:16431` | 1 |
+| `ground occlusion` | `src/renderer.ts:16487` | 1 |
+| `trees' shadow map` | `src/renderer.ts:16492` | 1 |
+| `horizon bake` | `src/renderer.ts:16799` | 1 |
+| `gis drape` | `src/renderer.ts:17001` | 1 |
+| `gis lines` | `src/renderer.ts:17020` | 1 |
 | `ship: shadow on the sea` | `src/ship.ts:3344` | 1 |
 | `ship probe: mips` | `src/ship.ts:3363` | 1 |
 | `ship probe: GGX` | `src/ship.ts:3375` | 1 |
@@ -3697,15 +3699,15 @@ Libellés dynamiques (calculés à l'exécution) :
 - `src/renderer.ts:11539` — `name`
 - `src/renderer.ts:11613` — `name`
 - `src/renderer.ts:11695` — `name`
-- `src/renderer.ts:14592` — `label`
-- `src/renderer.ts:15277` — `label`
-- `src/renderer.ts:16121` — `label`
-- `src/renderer.ts:16166` — `label`
-- `src/renderer.ts:16459` — `label`
-- `src/renderer.ts:16517` — `label`
-- `src/renderer.ts:17659` — `label`
-- `src/renderer.ts:17669` — `label`
-- `src/sea/near-sea.ts:731` — `label`
+- `src/renderer.ts:14593` — `label`
+- `src/renderer.ts:15278` — `label`
+- `src/renderer.ts:16122` — `label`
+- `src/renderer.ts:16167` — `label`
+- `src/renderer.ts:16460` — `label`
+- `src/renderer.ts:16518` — `label`
+- `src/renderer.ts:17660` — `label`
+- `src/renderer.ts:17670` — `label`
+- `src/sea/near-sea.ts:735` — `label`
 - `src/ship.ts:1395` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)
@@ -3744,7 +3746,7 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | giant cloud formations | `src/noise3d.ts:405` |
 | render pass | `src/renderer.ts:6529` |
 | compute pass | `src/renderer.ts:10462` |
-| compute pass | `src/renderer.ts:17529` |
+| compute pass | `src/renderer.ts:17530` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | compute pass | `src/sea/fft-gpu.ts:283` |
 | render pass | `src/ship.ts:5190` |
@@ -3763,7 +3765,7 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | render pass | `src/system/earth-maps.ts:330` |
 | compute pass | `src/system/earth-tiles.ts:1639` |
 | compute pass | `src/system/earth-tiles.ts:1670` |
-| imagery mips | `src/system/earth-tiles.ts:4154` |
+| imagery mips | `src/system/earth-tiles.ts:4162` |
 | render pass | `src/system/hd-maps.ts:326` |
 | horizon mips | `src/system/horizon-maps.ts:783` |
 | render pass | `src/system/scenery-raster.ts:2778` |

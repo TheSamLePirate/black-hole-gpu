@@ -401,6 +401,26 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 13:30 UTC — La mer proche en vol : plus de blocage au large de Bormes, plus de dalle dans le reflet (`fix/mer-en-vol`)
+
+- Contribution à la destination : régularité et stabilité de l'image en mouvement (§8).
+- Réalisé : l'eau ne rejoue plus ses dernières secondes sous un œil porté par un appareil, elle le fait une fois quand il ralentit (`scripts/vendor-overclock.ts`, `vendor/overclock/src/water/water.js`) ; au bord de l'image, `near-sea.wgsl sceneIn`
+  prend la distance du pixel voisin. Trois gardes : e2e `sea-arrival` (zéro reprise en vol), `sea-jumps` (une reprise après un saut), `sea-mirror` (aucune dalle).
+- Preuves : mesuré, kerr-mini, vols vers Bormes, tout compilé : images de plus de 350 ms en 30 s, 20 et 29 avant, 0 et 0 après ; la plus longue, 923 et 979 ms avant, 102 et 111 après ; pire vingtième, 905 et 909 puis 83 et 84 ; médiane, 63 et 67 puis 67 et 66.
+  Témoin, l'ancienne eau remise, même suite de vols (run `20261230-142644-arr-witness`) : 56, 0, 12 et 20 reprises et des images de 0,9 à 1,3 s ; avec le correctif, 0 aux quatre passages.
+  M1 Max, caméra immobile : 21 images sur 100 avec une dalle, 0 sur 300 après. Après un saut de la caméra ou un changement d'appareil au bord de l'eau, mêmes images qu'avant. `near-sea` et `near-sound` passent.
+- Limites / transitions restantes : le sol du jeu lit toujours de l'autre côté de l'image sur sa première rangée et sa première colonne ; au registre, à réparer à part. Cadence du vol non mesurée sur M1 Max avec ce correctif.
+- Suite : cette lecture au bord, sur une branche propre ; puis le sol caché sous la mer (`feat/mer-optim`).
+
+### 2026-12-30 12:45 UTC — Voler près d'une côte sans que l'image se fige (`fix/mer-en-vol`)
+
+- Contribution à la destination : régularité (§8) ; travail borné par image au lieu d'un bloc (pratique « préparer les données avant la frame »).
+- Réalisé : le fond de la mer proche lu par bandes nouvelles et par tranches de 2,5 ms (`src/sea/near/squares.ts`), au lieu de 66 000 hauteurs d'un bloc tous les 12 m ; l'e2e `sea-arrival`, un vol chronométré vers deux côtes.
+- Preuves : mesuré, main contre correctif, kerr-mini, Almanarre, tout compilé : pire vingtième des images de 334 à 77 ms, la plus longue de 853 à 153, médiane inchangée (55 et 54 ms) ; à Bormes, médiane de 149 à 63 ms. M1 Max, même tronçon, sur la première version du correctif : médiane de 85 à 28 ms, pire vingtième de 283 à 48 ; avec le code définitif, Mac chaud, 37 et 99 ms sur le vol `sea-arrival`, sans relevé de `main` au même essai.
+  Mêmes hauteurs au bit près (six tests) ; images en mouvement à 30 et 110 m/s comparées à `main` ; `near-sea` et `near-sound` passent ; 22 explorateurs touchés, 159 tests, un échec sous charge repassé vert seul (15 sur 15).
+- Limites / transitions restantes : à Bormes, un blocage d'environ 0,9 s par seconde demeure sur kerr-mini, d'une autre cause ; une dalle passagère dans le reflet, déjà en ligne. Les deux sont au registre.
+- Suite : la cause des blocages de Bormes, puis l'ordre de `docs/PLAN-MER-OPTIM.md` (branche `feat/mer-optim`).
+
 ### 2026-12-30 08:46 UTC — Les preuves de l'hélicoptère et du drone voient les défauts qui leur échappaient (§15)
 
 - Contribution à la destination : une régression dans le vol de l'hélicoptère ou du drone se voit avant la mise en ligne. Les deux domaines étaient sous leur plancher la nuit du 29 (run 52505067044 :

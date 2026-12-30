@@ -111,12 +111,16 @@ const CABIN = 0.02;
 fn sceneIn(@builtin(global_invocation_id) g: vec3u) {
   let W = u32(N.size.x);
   if (g.x >= W || g.y >= u32(N.size.y)) { return; }
-  let i = g.y * W + g.x;
+  // (the first row and the first column take their neighbour's distance: the game reads its own at a point jittered by up to half a pixel,
+  // and a read at −1 gives the last row's — 30 Dec 2026: open sea 190 m off said 29 m there, the water mirrored a cliff over the image's
+  // upper edge, a striped slab one image in four)
+  let e = max(g.xy, vec2u(1u));
+  let i = e.y * W + e.x;
   let m = marks[i].x;
   let d = depthIn[i] * N.size.z;
   // (a vessel drawn over the game's sea keeps the sea's mark: its own depth, nearer than the sea's, tells)
   let marked = m > 3.5e30 || (m <= -5.0 && m > -8.0);
-  let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
+  let w = way(vec2f(e) + 0.5 + N.jitter.xy);
   let y = N.up.w + d * w.y + d * d / 1.2742e7;
   // (the ground itself, nothing drawn before it: its own depth — or, far off at a grazing eye, the row's below, metres nearer: the two are
   // not read at the same point of the pixel, and a far beach was hatched)
