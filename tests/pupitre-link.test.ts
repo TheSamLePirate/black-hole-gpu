@@ -5,6 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { BoardLink, LONG_MS, type PanelPort } from "../src/pupitre/link";
 import { demoView } from "../src/pupitre/demo";
 import { BOARD_NAME, config, darkRing, frame, greet, leave, lineOf, SILENCE_MS } from "../src/pupitre/protocol";
+import { modeOf } from "../src/pupitre/modes";
 import { Pupitre } from "../src/pupitre/pupitre";
 import type { PupitreMode, View } from "../src/pupitre/view";
 import { FakeBoard, nameOf, PanelWorld } from "./pupitre-world";
@@ -147,6 +148,15 @@ describe("a finger", () => {
     state(t + 1000, 0);
     expect(how(l, t + 1000)).toEqual(["A tap"]);
   });
+  test("back from a silence: its settings told again with the frame, unchanged as they are", () => {
+    const { l, state, live, did } = cable();
+    live();
+    l.take(1000 + SILENCE_MS + 1);
+    expect(l.phase).toBe("silent");
+    state(4000);
+    l.show(darkRing(), CONF, 4000);
+    expect(did()).toEqual([config(40, true, false), frame(darkRing())]);
+  });
   test("let go by the game (Backspace, the switch moved): what was waiting is dropped, no order comes of it", () => {
     const { l, state, live } = cable();
     live();
@@ -251,6 +261,19 @@ describe("what the panel does of it", () => {
       return w.did().filter((l) => l.startsWith(">T")).length;
     };
     expect([tones(50), tones(199), tones(200)]).toEqual([1, 1, 2]);
+  });
+});
+
+describe("its limits, to the figure", () => {
+  test("the stick's order flown a fifth of a second, no more, by the craft it was given to", () => {
+    const P = new Pupitre({ view: () => demoView("f35", 3), ask: () => null });
+    const stick = { pitch: 0.5, roll: 0 };
+    (P as unknown as { flown: unknown }).flown = { stick, at: 1000, vessel: "f35" };
+    expect([P.stick(1200, "f35"), P.stick(1201, "f35"), P.stick(1100, "a320")]).toEqual([stick, null, null]);
+  });
+  test("a take-off: climbing at more than 2 m/s, under 600 m", () => {
+    const at = (heightM: number, climbMps: number) => modeOf({ piloting: true, aircraft: true, heightM, climbMps } as never);
+    expect([at(599, 2.1), at(600, 2.1), at(599, 2)]).toEqual(["takeoff", "cruise", "cruise"]);
   });
 });
 

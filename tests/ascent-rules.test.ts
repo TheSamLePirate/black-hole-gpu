@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { secondsPerM } from "../src/clock";
 import type { CameraController } from "../src/controls";
-import { abortRefused, returnStep } from "../src/controller/aborts";
+import { abortRefused, acrossTo, returnStep } from "../src/controller/aborts";
 import { type Ascent, place } from "../src/controller/ascent";
 import { fleet } from "../src/fleet";
 import { ourGroundPose } from "../src/game/place";
@@ -219,6 +219,15 @@ describe("the ways back", () => {
     // (the speed wanted back all but met)
     step(() => -5000);
     expect(A.abort!.down).toBe(true);
+  });
+
+  test("across the ocean: the runway nearest its plane; of two as near, the first of the list", () => {
+    const { c, A } = aloft();
+    const p = place(c)!;
+    const best = acrossTo(p, A.N);
+    const twin = { ...best.site, name: "twin" };
+    expect(acrossTo(p, A.N, [best.site, twin]).site.name).toBe(best.site.name);
+    expect(acrossTo(p, A.N, [twin, best.site]).site.name).toBe("twin");
   });
 
   test("nothing left to burn: no push, its way still a way", () => {

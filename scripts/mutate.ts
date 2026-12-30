@@ -785,6 +785,16 @@ const VESSELS_DOMAIN: Domain = {
     "the spacecraft taken and let go: controller/fleet.ts switchVessel (its spacecraft half — the F-35's and the A320's, put on " +
     "a runway by the page's hook, is flown by flight-explore's worlds, out of this domain), controller/release.ts releaseFlight",
   threshold: 0.9,
+  equivalent: {
+    "statement-removed:controller/fleet.ts:switchVessel:this.pilot.omega = [0, 0, 0];":
+      "said three times: newFlight(), a few lines above, sets it (pilot.ts), and placeOnPose(), a few below, again",
+    "statement-removed:controller/fleet.ts:switchVessel:this.outside.dist = VESSELS[id].viewDist":
+      "settleMount(), the very next line, sets the same (piloting.ts)",
+    "statement-removed:controller/fleet.ts:switchVessel:this.recovering = null;":
+      "clearAircraftModes(), a few lines above, has let go of it: « recover » is one of the automations releaseGuidance ends (guidance.ts)",
+    "statement-removed:controller/fleet.ts:switchVessel:this.rolling = null;": "settleMount(), a few lines above, sets it (piloting.ts)",
+    "comparison-flipped:controller/fleet.ts:switchVessel:Math.hypot(...to.w) > 0": "a turn of nothing: the zero placeOnPose() has just set",
+  },
   verify: [
     // (its lines asked one by one first — 30 Dec 2026: the explorer's two sequences saw 24 of its 116 mutants)
     ["bun", "test", "--bail", "tests/craft-taken.test.ts"],
@@ -1917,6 +1927,8 @@ const ASCENT_DOMAIN: Domain = {
   threshold: 0.9,
   equivalent: {
     "ignition:s <= 0": "at the very instant of an engine's lighting its level is 0 either way: min(1, 0)^1.5",
+    "checkAscent:Math.abs(Math.hypot(...v) - 1) < 1e-3":
+      "never equal: near 1 a double less 1 is a multiple of 2^-53, and the double nearest 0.001 is not one",
   },
   verify: [
     // (its rules asked one by one first, in a second: the climbs take minutes)
@@ -2015,6 +2027,15 @@ const PUPITRE_DOMAIN: Domain = {
       "the link dropped is held by nobody after this call (the mind's and the demo's sets, the host's own field), what it held is disarmed by the " +
       "next line, mind.letGo(): nothing reads its state again",
     "comparison-flipped:pupitre/pupitre.ts:answer:s - W.at > ANSWER_S": "an answer waited for exactly 0.9 s: a tie of the wall's clock",
+    "comparison-flipped:pupitre/link.ts:fingers:this.gestures.length > 32": "a list of 32 cut at 32: the same list",
+    "statement-removed:pupitre/link.ts:letGo:this.stale |= this.down;":
+      "`stale` is read once live only, and the state that makes it live again sets it whole (hear: this.stale = bits); letGo leaves no link live",
+    'statement-removed:pupitre/link.ts:hear:this.last = this.lastConfig = ""; #1':
+      "its hello: letGo(), just above, leaves the link not live, and the state that makes it live again forgets both (the second of the two)",
+    "statement-removed:pupitre/link.ts:hear:this.heardAt = now; #1":
+      "its hello: read once live only, and the state that makes it live sets it first (the second of the two)",
+    'statement-removed:pupitre/link.ts:bye:this.last = this.lastConfig = "";':
+      "after a goodbye nothing is shown before the link is live again, and becoming live forgets both (hear)",
   },
   mutants: (read) => [
     ...["hear", "fingers", "letGo", "disarm", "take", "listen", "show", "bye"].flatMap((f) => stepMutants(read, "src/pupitre/link.ts", f)),
