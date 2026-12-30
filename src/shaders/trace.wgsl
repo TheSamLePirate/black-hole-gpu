@@ -10136,13 +10136,8 @@ fn rotor_wash(q: vec2f, p: vec2f, t: f32, R: f32, h: f32, share: f32, run: vec2f
   let crown = smoothstep(0.66, 1.04, x) * smoothstep(3.1, 1.10, x) * spray * smoothstep(0.35, 1.05, gust + 0.25 * spray);
   let sharp = pow(0.5 + 0.5 * sin(phase - 0.5), 2.2);
   let stands = crown * mix(0.30, sharp, seen) * mix(0.12, 1.0, arc) * (0.45 + 0.85 * smoothstep(1.9, 1.05, x));
-  // (what tears the white is asked where there may be some: four noises)
-  var torn = -1.0;
-  var white = 0.0;
-  if (stands > 0.02) {
-    torn = rw_torn(p, dir, t, foot);
-    white = 0.72 * stands * smoothstep(0.36, 0.74, torn + 0.16 * crown);
-  }
+  let torn = rw_torn(p, dir, t, foot);
+  var white = 0.72 * stands * smoothstep(0.36, 0.74, torn + 0.16 * crown);
   // then the threads: three broods by turns, each drawn out from where the foot was when it began, and left there
   for (var g = 0; g < 3; g++) {
     let turns = t / 2.7 + f32(g) / 3.0;
@@ -10176,7 +10171,6 @@ fn rotor_wash(q: vec2f, p: vec2f, t: f32, R: f32, h: f32, share: f32, run: vec2f
       if (foot < 0.12) { wander += 0.16 * rw_noise(vec2f(far / 0.24, line + 3.1), 0.0) - 0.08; }
       let off = abs(beside - wander * sways) * lie;
       if (off > 0.55 + 2.0 * shown) { continue; }
-      if (torn < 0.0) { torn = rw_torn(p, dir, t, foot); }
       let beads = smoothstep(0.36, 0.60, 0.5 * rw_noise(vec2f(far / 0.55 - age * 6.0, line + 0.5), 0.0) + 0.5 * torn + 0.10 * lives + 0.10 * sharp);
       let core = 0.5 * smoothstep(1.9 * shown, 0.0, off) * min(1.6 * wide / shown, 1.0) * beads;
       let lace = smoothstep(0.55 + 2.0 * shown, 0.0, off) * smoothstep(0.42, 0.78, torn) * 0.6;
