@@ -449,6 +449,42 @@ describe("a member cut, not gone (NET-11)", () => {
   }, 60_000);
 });
 
+describe("the server out of reach a second", () => {
+  // (expected to fail: each try missed sets two more — the link's close, then the try's own refusal —, one of them no longer cancelled; the
+  // room is joined again seconds after the return, and the others see him gone and back: docs/PROBLEMES-A-REGLER.md, 30 Dec 2026)
+  test.failing("the room taken back once: the others never see him gone", async () => {
+    const db = `/tmp/kerr-rooms-back-${process.pid}.sqlite`;
+    const r = createRooms({ db, build: "test" });
+    const srv = Bun.serve({ port: 0, fetch: (req, s) => r.upgrade(req, s as never), websocket: r.websocket });
+    const mk = (name: string) =>
+      new NetClient({ url: `ws://127.0.0.1:${srv.port}/`, build: "test", id: { device: `back-${name}`, name, colour: "#ff8800" } });
+    const a = mk("Ana");
+    const b = mk("Ben");
+    try {
+      const { code } = await a.create("Back", 0);
+      await b.join(code);
+      await until(() => a.room?.members.length === 2);
+      const seen: number[] = [];
+      a.on("roster", (m) => seen.push((m as unknown[]).length));
+      const n = b as unknown as { o: { url: string }; link: { close(): void } };
+      const { url: there } = n.o;
+      n.o.url = "ws://127.0.0.1:9/";
+      n.link.close();
+      await Bun.sleep(1000);
+      n.o.url = there;
+      await until(() => b.status === "online" && !a.room!.members.some((m) => m.cut), 5000);
+      await Bun.sleep(1500);
+      expect(seen).not.toContain(1);
+    } finally {
+      a.close();
+      b.close();
+      r.close();
+      srv.stop(true);
+      await Bun.$`rm -f ${db} ${db}-wal ${db}-shm`.nothrow();
+    }
+  }, 60_000);
+});
+
 describe("a half-dead link (NET-23)", () => {
   test("the server's pongs no longer coming: the link judged dead, closed, tried again — not « online » until a TCP error", async () => {
     const db = `/tmp/kerr-rooms-net23-${process.pid}.sqlite`;

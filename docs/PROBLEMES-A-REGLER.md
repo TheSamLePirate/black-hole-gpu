@@ -125,18 +125,26 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : `src/ui/netsession.ts` `frame` ne le remettait à jour que dans une salle, sans regarder la connexion.
 - **Réglé** : il retombe hors de la salle et hors connexion. Garde : RDOCK-6 sur tous les états, le défaut remis vu, cinq tests sur ce que lisent les exercices.
 
-### L'hôte coupé plus de huit secondes : à son retour il croit encore l'autre amarré (lu puis observé le 30 décembre 2026, kerr-mini, pas corrigé)
+### ~~L'hôte coupé plus de huit secondes : à son retour il croit encore l'autre amarré~~ **Réglé** (30 décembre 2026, accord de Sam, `test/hote-coupe`)
 
 - **Vu** : e2e `net-dock`, deux vraies pages, le serveur et la liaison directe coupés ensemble pour Ana, l'hôte. 2 s : rien ne change, Ben reste amarré sur les deux pages. 8,5 s et plus : sur la page de Ben, Ana est un fantôme après 5 s, et il se relâche à 8 s ; de retour, Ana garde le lien, se dit hôte, et dessine Ben collé à son port (14,7 m) alors qu'il est à 250 m. Le serveur seul coupé, les positions d'Ana arrivent parfois encore (sans doute par la liaison directe), et rien ne se défait.
 - **Cause** : l'invité dit « undock » pendant que l'hôte ne peut pas l'entendre ; au retour, `tellHardState` (`src/ui/netsession.ts`) ne redit que les amarrages en cours, jamais leur fin.
 - **Effet** : jusqu'à ce que Ben parte ou s'amarre de nouveau, Ana le voit au mauvais endroit, et ses exercices « amarré » se valident.
-- **Piste** : au retour de quelqu'un, qui n'est amarré à personne le redit aussi (« undock », marqué `again`). Garde prête : le cas de 15 s de `net-dock`, aujourd'hui marqué « échec attendu ».
+- **Réglé** : au retour de quelqu'un, qui n'est amarré à personne le redit aussi (« undock », marqué `again`, sans message à l'écran). Gardes : l'invariant RDOCK-7 de `room-dock-explore` (le défaut remis est vu), et `net-dock`, qui coupe l'hôte 2, 8,5 et 15 s, puis l'amarré.
 
-### Relâché par le silence de son hôte, un vaisseau en orbite est projeté à quelque 25 m/s (observé le 30 décembre 2026, kerr-mini, pas corrigé)
+### Le serveur injoignable une seconde ou plus : au retour, la salle est rejointe plusieurs fois, et l'amarrage peut se perdre (observé le 30 décembre 2026, kerr-mini, pas corrigé)
+
+- **Vu** : e2e `net-dock`, une fois sur deux : Ben, l'amarré, coupé 2 s puis revenu, reste amarré sur sa page ; Ana ne le croit plus amarré. Hors navigateur, vrai serveur de salles, une seule coupure de Ben : 0,2 s, la salle est rejointe une fois ; 1 s, deux fois ; 2 s, trois fois ; 4 s, quatre fois ; 8 s, cinq fois, la dernière six secondes après le retour.
+- **Cause** : `src/net/client.ts`. Un essai raté en programme deux autres : `lost()` à la fermeture de la liaison, puis le `catch` de `takeBack()`. Le second remplace `retryTimer` sans annuler le premier. Chaque essai en trop rejoint la salle ; le serveur (`server/rooms.ts`, `join`) l'en fait alors sortir puis y rentrer.
+- **Effet** : à chaque fois, les autres le voient partir puis revenir. S'ils dessinent une image entre les deux, ils défont l'amarrage, et le revenu ne le redit pas : personne n'est nouveau pour lui. À la lecture, le reste de ce qui se perd avec un partant (rôle d'une mission à plusieurs, télémesure, suivi) y passe aussi ; pas essayé.
+- **Piste** : un seul essai programmé à la fois, et aucun quand la salle est déjà reprise. Garde prête, en échec attendu : `tests/net-rooms.test.ts`, « the room taken back once ».
+
+### ~~Relâché par le silence de son hôte, un vaisseau en orbite est projeté à quelque 25 m/s~~ **Réglé** (30 décembre 2026, accord de Sam, `test/hote-coupe`)
 
 - **Vu** : même essai. Ben, relâché, monte à 27,6 m/s contre 1,2 m/s pour Ana ; il est à 250 m une dizaine de secondes plus tard, son écran d'amarrage disant 26,04 m/s. Sans page ni réseau, le seul silence de l'hôte suffit : 23 m/s au relâchement. Les ressorts d'un désamarrage poussent de 5 cm/s.
 - **Cause** : `src/controller/docking.ts` `flyNetDocked` : sans nouvelles de l'hôte, le vaisseau est porté 3 s en ligne droite, à vitesse constante. L'orbite, elle, tombe de 8,7 m/s chaque seconde à 400 km : 26 m/s d'écart au relâchement.
-- **Piste** : porter ces 3 s sur l'orbite (`coastHome`), pas en ligne droite.
+- **Trouvé en le corrigeant** : au relâchement, le vaisseau n'était pas déplacé pendant la dernière image de l'attente, alors que l'horloge avançait. La Terre file à 30 km/s : Ben restait à quelque 360 m d'Ana (353 à 366 m sur trois essais), même parti à 5 cm/s.
+- **Réglé** : les 3 s se passent sur l'orbite (`coastHome`), dernière image comprise ; près du sol, où l'hôte se tient en l'air, toujours en ligne droite. Mesuré sur les deux pages : 0,05 m/s au relâchement, 0,3 à 0,6 m du port au retour. Gardes : trois tests de `tests/netport.test.ts` (2 s, plus de 3 s, bas au-dessus d'un monde) et `net-dock`, qui lit la vitesse et la distance de Ben.
 
 ### Hélicoptères : le rotor traverse parfois le bord d'un sapin sans que le jeu le voie (relevé le 30 décembre 2026, `feat/mutation-heli-drone`)
 

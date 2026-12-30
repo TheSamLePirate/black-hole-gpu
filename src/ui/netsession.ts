@@ -2422,7 +2422,7 @@ export class NetSession {
   private slotCut = new Set<number>();
 
   /**
-   * Our own hard state told again — our craft docked to another's (its link), or our riding in another's (and our craft
+   * Our own hard state told again — our craft docked to another's (its link) or to none, or our riding in another's (and our craft
    * handed over) —, marked `again` (no « docked to you », no « aboard » said twice): told once when it happened, a newcomer
    * or one back from a cut never knew it, and saw us free, absent, or our handed craft twice (audit NET-10).
    */
@@ -2432,6 +2432,9 @@ export class NetSession {
     if (!net || me === undefined) return;
     const L = this.links.get(me);
     if (L) net.event({ kind: "dock", to: L.host, port: L.port, ownPort: L.ownPort, c: L.c, ax: L.ax, again: true });
+    // (nor to anybody: his host cut more than 8 s, a guest lets go by himself, and she never heard it — back, she kept him on her port,
+    // 250 m from where he was, her docking exercises won by it; RDOCK-7, 30 Dec 2026)
+    else net.event({ kind: "undock", to: -1, again: true });
     if (this.follow?.why === "passenger")
       net.event({ kind: "board", to: this.follow.slot, ...(this.handedOver ? { gone: true } : {}), again: true });
     // (our co-op role — its mission with it: a newcomer learns both —, our part in the room challenge, our latest results)

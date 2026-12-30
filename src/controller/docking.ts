@@ -8,13 +8,14 @@ import { cameraFrame, setHomePose } from "../camera";
 import type { Vec3 } from "../physics";
 import { BODY_NAMES, type Body, isCraft, isNetTarget } from "../targeting";
 import type { MountPose } from "../mounts";
-import { fleet, type Pose } from "../fleet";
+import { fallsOn, fleet, type Pose } from "../fleet";
 import { dockedFrame, portRef, VESSEL_IDS, VESSELS, type VesselId } from "../vessels";
 import { DOCK_WAYPOINTS, nominalDockClosing } from "../docking-guidance";
 import { HUBBLE, hubbleHull } from "../shuttle/payload";
 import { pulseBand, pulsing, RDV, rdvAttitude, rdvStart, rdvStep, roundAngle } from "../shuttle/rendezvous";
 import { mouth } from "../wormhole";
 import { gravityHome, homeOf, ourState, repToHomeVec } from "../system/our-side";
+import { coastHome } from "../system/our-coast";
 import { issAxes, issTrack, m34apply, m34unapply, partTransforms, station, stationAngles, type M34 } from "../system/iss";
 import { stationHulls, vesselHulls, type TriBVH } from "../system/collide";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
@@ -773,8 +774,16 @@ function flyNetDocked(this: CameraController, dt: number) {
   // (his samples a moment late: carried on from the last place held, 3 s at most; his craft gone — he left the
   // room —: let go)
   const L = this.netHostLast;
+  const over = !P && !!L && performance.now() - L.at >= 3000;
   if (P) this.netHostLast = { P, t: t1, at: performance.now() };
-  else if (L && performance.now() - L.at < 3000) P = { ...L.P, X: lin(L.P.X, 1, L.P.V, t1 - L.t) };
+  else if (L) {
+    // (on their orbit; low over a world, straight on, as whoever holds itself up there. Straight on in orbit too until 30 Dec 2026: three
+    // seconds without falling, and let go at 26 m/s from his host)
+    const falls = !!fallsOn({ ...L.P, t: L.t, ref: "" });
+    const on = falls ? { X: lin(L.P.X, 1, L.P.V, t1 - L.t), V: L.P.V, t: t1 } : coastHome(L.P.X, L.P.V, L.t, t1 - L.t);
+    P = { ...L.P, X: on.X, V: on.V };
+    this.netHostLast = { P, t: on.t, at: L.at };
+  }
   if (!P) return this.netUndock();
   const S = this.shipMatrix();
   const camAx = (k: number) => lin(lin(P.ax[0], S[k]![0], P.ax[1], S[k]![1]), 1, P.ax[2], S[k]![2]);
@@ -784,6 +793,9 @@ function flyNetDocked(this: CameraController, dt: number) {
   this.properTime += simDt;
   this.shipTime = t1;
   this.sync();
+  // (the wait over: let go where this frame ends. Let go where it began until 30 Dec 2026: the frame went by without it, and the Earth's
+  // 30 km/s left it some 360 m from its host)
+  if (over) this.netUndock();
 }
 
 /** Another player's craft struck ours (R7): our share of the blow [m/s, home frame], as he reckoned it. */

@@ -401,6 +401,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 17:45 UTC — Une coupure de réseau ne jette plus le vaisseau amarré, et les deux joueurs disent la même chose au retour
+
+- Contribution à la destination : des états de vol justes en réseau (§19, expérience complète).
+- Réalisé (accord de Sam, 30 déc.) : après une coupure de plus de huit secondes environ, celui qui n'est plus amarré le redit au retour de l'autre ([netsession.ts](src/ui/netsession.ts)) ; et les 3 s d'attente sans nouvelles de l'hôte se passent sur l'orbite, dernière image comprise ([docking.ts](src/controller/docking.ts)).
+- Mesuré, deux vraies pages, serveur et liaison directe coupés (kerr-mini, e2e `net-dock`) : 2 s, l'amarrage tient ; 8,5 et 15 s, l'amarré est relâché à 0,05 m/s et se retrouve à 0,3 à 0,6 m du port, contre 26 m/s et 250 m avant. L'amarré coupé au lieu de l'hôte, 2 et 15 s : pareil.
+- Preuves : invariant RDOCK-7 de l'explorateur de salle (15 états, 54 transitions, 0 cause), le défaut remis vu ; trois tests de `tests/netport.test.ts` : les deux en orbite échouent avec l'ancien code, le troisième garde le vol près du sol inchangé. Deux anciens tests de l'explorateur attendent désormais que l'annonce arrive chez Bob : leurs quatre défauts remis sont toujours vus.
+- Limites : un autre défaut trouvé, pas corrigé : serveur injoignable une seconde ou plus, la salle est rejointe plusieurs fois et l'amarrage peut se perdre ([PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md), test en échec attendu). `net-dock` l'écarte pour juger le reste. À l'accéléré, et près de Gargantua, pas essayé dans la page.
+
 ### 2026-12-30 16:00 UTC — Amarré à personne : l'exercice d'amarrage ne se gagne plus hors de la salle
 
 - Contribution à la destination : des états de vol justes en réseau (§19, expérience complète).

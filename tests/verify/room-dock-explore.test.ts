@@ -25,7 +25,9 @@ import { type NetSessionT, page, pilotSession, startRooms, until } from "./room-
 //   RDOCK-4:CRAFT    held to Bob's only while flying the craft that docked (another craft taken: let go);
 //   RDOCK-5:LET-GO   Bob's undocking heard, both in the room: his link gone;
 //   RDOCK-6:HOST     our controller told somebody is docked to our craft (netHosting: the lessons read it) exactly when he is — in the
-//                    room, connected; out of it, or cut from it, nobody is.
+//                    room, connected; out of it, or cut from it, nobody is;
+//   RDOCK-7:TOLD     the host's own books — what Bob has heard, as a page keeps it — say we are docked to him exactly when we are: his
+//                    connection lost, we let go meanwhile, he is told so when he is back (« bob:blink »).
 
 setDefaultTimeout(600_000);
 // (depth 2: 6 states, 40 transitions, ~36 s on the M1 Max — every pair of the eight actions, the server's round trips in each)
@@ -45,6 +47,8 @@ interface W {
   docked: string | null;
   /** Bob's last docking event sent (RDOCK-5) */
   bobLast: "dock" | "undock" | null;
+  /** what Bob has heard of us: docked to him (RDOCK-7) */
+  bobBook: boolean;
 }
 
 let devices = 0;
@@ -59,7 +63,14 @@ async function setup(): Promise<W> {
   if (!(await until(() => pilot.room?.members.length === 2 && pilot.clock.synced && !!pilot.remotes.track(bobSlot), 3000)))
     throw new Error("Bob not heard in the room");
   const ns = pilotSession(run, pilot);
-  return { run, ns, pilot, bob, bobSlot, docked: null, bobLast: null };
+  const w: W = { run, ns, pilot, bob, bobSlot, docked: null, bobLast: null, bobBook: false };
+  bob.net.on("event", (x) => {
+    const { from, ev } = x as { from: number; ev: { kind: string; to?: number } };
+    if (from !== mySlot(w)) return;
+    if (ev.kind === "dock") w.bobBook = ev.to === bobSlot;
+    else if (ev.kind === "undock") w.bobBook = false;
+  });
+  return w;
 }
 async function teardown(w: W) {
   if (w.run.c.netDocked) w.run.c.netDocked = null;
@@ -98,7 +109,9 @@ function capture(w: W): string | null {
 }
 
 const mySlot = (w: W) => w.pilot.room?.slot ?? -1;
-const linkOf = (w: W) => (w.pilot as unknown as { link: { onclose: ((why?: string) => void) | null } }).link;
+const linkOf = (n: NetClient) => (n as unknown as { link: { onclose: ((why?: string) => void) | null; close(): void } }).link;
+/** both connected, in the room */
+const bothHere = (w: W) => [w.pilot, w.bob.net].every((n) => !!n.room && n.status === "online");
 const linksOf = (w: W) => (w.ns as unknown as { links: Map<number, { host: number }> }).links;
 /** a room event of Bob's heard by the pilot's session (its frames run meanwhile, as the page's loop) — or not, within 400 ms */
 const heard = (w: W, f: () => boolean) =>
@@ -136,6 +149,25 @@ const ACTIONS: ExploreAction<W>[] = [
     run: (w) => (
       (w.bobLast = "undock"), w.bob.net.event({ kind: "undock", to: mySlot(w) } as never), heard(w, () => !linksOf(w).has(w.bobSlot))
     ),
+  },
+  // (Bob's connection lost a moment, ours let go of his craft meanwhile — as after eight seconds without his samples —, then back)
+  {
+    id: "bob:blink",
+    run: async (w) => {
+      const { net } = w.bob;
+      if (!net.room || !w.pilot.room) return "not both in the room";
+      const cut = () => !!w.pilot.room?.members.some((m) => m.slot === w.bobSlot && m.cut);
+      const link = linkOf(net);
+      link.onclose!();
+      link.close();
+      await until(cut, 1000);
+      // (the roster read by our session: the cut seen, then the return)
+      page(() => w.ns.frame(0));
+      if (w.run.c.netDocked) w.run.c.netUndock();
+      await until(() => net.status === "online" && !cut(), 4000);
+      page(() => w.ns.frame(0));
+      return null;
+    },
   },
   { id: "bob:leave", run: (w) => (w.bob.stop(), until(() => w.pilot.room?.members.length === 1, 1500)) },
   {
@@ -176,6 +208,8 @@ export function dockViolations(w: W, act: string): { id: string; why: string }[]
       id: "RDOCK-6:HOST",
       why: `${act}: the controller told ${c.netHosting ? "a guest" : "none"}, the links say ${guest ? "one" : "none"}`,
     });
+  if (bothHere(w) && w.bobBook !== (held === w.bobSlot))
+    out.push({ id: "RDOCK-7:TOLD", why: `${act}: Bob believes us ${w.bobBook ? "docked to him" : "free"}, we are not` });
   return out;
 }
 
@@ -187,7 +221,16 @@ function spec(causes: Map<string, string[]>, depth = DEPTH): ExploreSpec<W> {
       return setup();
     },
     teardown,
-    actions: ACTIONS.map((a) => ({ id: a.id, run: (w: W) => (path.push(a.id), a.run(w)) })),
+    actions: ACTIONS.map((a) => ({
+      id: a.id,
+      run: async (w: W) => {
+        path.push(a.id);
+        const r = await a.run(w);
+        // (what we say takes a moment to reach him)
+        await until(() => !bothHere(w) || w.bobBook === !!w.run.c.netDocked, 400);
+        return r;
+      },
+    })),
     key: (w) => {
       const links = (w.ns as unknown as { links: Map<number, { host: number }> }).links;
       return [
@@ -197,6 +240,7 @@ function spec(causes: Map<string, string[]>, depth = DEPTH): ExploreSpec<W> {
         w.pilot.room ? "in" : "out",
         w.bob.net.room ? "bob" : "-",
         w.bobLast ?? "-",
+        w.bobBook ? "believed" : "-",
       ].join("|");
     },
     check: (w, action) => {
@@ -233,6 +277,7 @@ describe("V8 — two spacecraft docked in a room, through the real server", () =
     try {
       page(() => w.ns.frame(1 / 60));
       expect(capture(w)).toBeNull();
+      expect(await until(() => w.bobBook, 400)).toBe(true);
       expect(w.run.c.netDocked?.id).toBe(`net:${w.bobSlot}`);
       w.run.fly(1 / 3);
       page(() => w.ns.frame(1 / 3));
@@ -248,6 +293,7 @@ describe("V8 — two spacecraft docked in a room, through the real server", () =
     try {
       page(() => w.ns.frame(1 / 60));
       expect(capture(w)).toBeNull();
+      expect(await until(() => w.bobBook, 400)).toBe(true);
       // (Bob's docking onto ours written straight into the links — what the event's guard refuses)
       linksOf(w).set(w.bobSlot, { host: mySlot(w) } as never);
       expect(dockViolations(w, "inject").map((x) => x.id)).toContain("RDOCK-3:NO-CYCLE");
@@ -330,8 +376,8 @@ describe("V8 — two spacecraft docked in a room, through the real server", () =
   // (what reads it: the space lessons, challenges and co-op missions — controller/spacecourse.ts fixOf)
   for (const [how, end] of Object.entries<(w: W) => unknown>({
     "the room left": (w) => w.pilot.leave(),
-    "the room taken by another tab": (w) => linkOf(w).onclose!("replaced"),
-    "the connection lost": (w) => linkOf(w).onclose!(),
+    "the room taken by another tab": (w) => linkOf(w.pilot).onclose!("replaced"),
+    "the connection lost": (w) => linkOf(w.pilot).onclose!(),
     "Bob gone first": async (w) => (w.bob.stop(), await until(() => w.pilot.room?.members.length === 1, 1500)),
     "Bob undocked": (w) => ACTIONS.find((a) => a.id === "bob:undock")!.run(w),
   }))
@@ -357,6 +403,26 @@ describe("V8 — two spacecraft docked in a room, through the real server", () =
         await teardown(w);
       }
     });
+
+  test("witness RDOCK-7: let go while Bob was cut and not said again at his return, as before 30 Dec 2026 — seen; the game's own code, nothing", async () => {
+    const seen = async (mute: boolean) => {
+      const causes = new Map<string, string[]>();
+      const s = spec(causes, 2);
+      await exploreAsync({
+        ...s,
+        setup: async () => {
+          const w = await s.setup();
+          const real = w.pilot.event.bind(w.pilot);
+          if (mute) w.pilot.event = (e) => (e.kind === "undock" && (e as { again?: boolean }).again ? true : real(e));
+          return w;
+        },
+        actions: s.actions.filter((a) => ["dock", "bob:blink"].includes(a.id)),
+      });
+      return [...causes.keys()];
+    };
+    expect(await seen(true)).toEqual(["RDOCK-7:TOLD bob:blink"]);
+    expect(await seen(false)).toEqual([]);
+  });
 
   test("witness RDOCK-5: Bob's undocking not heard — his link kept is seen; heard, nothing", async () => {
     const w = await setup();

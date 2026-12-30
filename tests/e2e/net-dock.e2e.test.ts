@@ -6,13 +6,15 @@ import { App, E2E, stopServer } from "./lib/app";
 // fore hub's axis, drifting in at 15 cm/s, his rear hatch latches on: held to her craft (his pose hers ⊕ the
 // ports'), she sees him on her hub (from her own pose — rigid); she is moved: he goes with her; he undocks: the
 // springs push him off. Then his docking autopilot brings him in from 25 m on its own; then, off the axis, his
-// Ranger strikes her hull: a bounce, her share of the blow sent to her. Her connection cut 2, 5 and 15 s with Ben docked, then
-// back: each page believes what the other does; she leaves the room with him docked: neither is docked any more.
+// Ranger strikes her hull: a bounce, her share of the blow sent to her. Her connection cut 2, 8.5 and 15 s with Ben docked, his
+// 2 and 15 s, then back: each page believes what the other does; she leaves the room with him docked: neither is docked any more.
 // (NET_SHOTS=<dir>: both views docked.)
-// Duration: ~5 min on kerr-mini
+// Duration: ~6 min on kerr-mini
 // Done when: Ana, back in the room, is on her Endurance again, near Ben.
 
 const M_METRES = 1.476625e11;
+const M_SECONDS = 492.549;
+const C_MPS = 299792458;
 
 describe.skipIf(!E2E)("docking together", () => {
   let a: App;
@@ -95,74 +97,99 @@ describe.skipIf(!E2E)("docking together", () => {
     }
   }, 30_000);
 
-  /** Ana's connection cut for `s` seconds — her socket lost, no server reached meanwhile, the direct link between the two pages gone with it
-   *  (left up, her samples still came by it and Ben stayed docked, one cut of 15 s in four) —, then taken back by itself */
-  const cut = async (s: number) => {
-    for (const p of [a, b]) await p.js(`(() => { __bh.net.net.mesh?.close(); return 1; })()`);
-    await a.js(
-      `(() => { const n = __bh.net.net, url = n.o.url; n.o.url = "ws://127.0.0.1:9/net"; n.link.close(); setTimeout(() => { n.o.url = url; clearTimeout(n.retryTimer); n.takeBack(); }, ${s * 1000}); return 1; })()`,
+  /** `p`'s connection cut for `s` seconds — the socket lost, no server reached meanwhile, the direct link between the two pages gone with it
+   *  (left up, the samples still came by it, and a cut proved nothing) —, then taken back by itself. `off`: Ana told nobody is on her hub,
+   *  as she is cut */
+  //  (its own tries held off meanwhile: missed ones add up and take the room back several times over, seen from here as leaving and coming
+  //  back, the docking lost now and then — a fault of its own, tests/net-rooms.test.ts « the room taken back once », not judged here)
+  const cut = async (p: App, s: number) => {
+    // (both craft's velocities written down meanwhile, by the scene's clock [s, m/s]: the speed Ben is let go at, against her true craft)
+    for (const q of [a, b])
+      await q.js(
+        `(() => { clearInterval(window.flownEvery); const F = (window.flown = []); window.flownEvery = setInterval(() => { const c = __bh.camera, P = c.activePoseNow(); if (P) F.push([c.nowTime() * ${M_SECONDS}, ...P.V.map((v) => v * ${C_MPS}), c.netDocked ? 1 : 0]); }, 30); __bh.net.net.mesh?.close(); return 1; })()`,
+      );
+    await p.js(
+      `(() => { const n = __bh.net.net, url = n.o.url; n.o.url = "ws://127.0.0.1:9/net"; n.takeBack = () => {}; n.link.close(); setTimeout(() => { n.o.url = url; delete n.takeBack; clearTimeout(n.retryTimer); n.takeBack(); }, ${s * 1000}); return 1; })()`,
     );
-    await a.waitFor(`__bh.net.net.status !== "online"`, 5_000);
-    const off = await a.js<boolean>(`(__bh.net.session.frame(0), !!__bh.camera.netHosting)`);
+    await p.waitFor(`__bh.net.net.status !== "online"`, 5_000);
     const t0 = Date.now();
-    await a.waitFor(`__bh.net.net.status === "online" && !!__bh.net.net.room`, 60_000);
+    await Bun.sleep(300);
+    const off = !(await a.js<boolean>(`!!__bh.camera.netHosting`));
+    await p.waitFor(`__bh.net.net.status === "online" && !!__bh.net.net.room`, 60_000);
+    const away = (Date.now() - t0) / 1000;
     await Bun.sleep(3000);
-    return { off, away: (Date.now() - t0) / 1000 - 3 };
+    return { off, away };
   };
-  /** what each page believes: Ana — somebody on her hub, her links, how far she draws Ben —; Ben — held, his links */
+  /** the speed Ben was let go at against Ana's craft [m/s]: his velocity as he is first free, hers at that very moment of the scene (their
+   *  orbit turns it by 9 m/s each second); null: never let go */
+  const letGoAt = async () => {
+    const [A, B] = await Promise.all([a, b].map((p) => p.js<number[][]>(`(clearInterval(window.flownEvery), window.flown)`)));
+    const k = B!.findIndex((f, i) => i > 0 && !f[4] && B![i - 1]![4]);
+    if (k < 0) return null;
+    const f = B![k]!;
+    const j = A!.findIndex((g) => g[0]! >= f[0]!);
+    if (j < 1) throw new Error(`Ana's velocity not known at ${f[0]} s`);
+    const [g, h] = [A![j - 1]!, A![j]!];
+    const u = (f[0]! - g[0]!) / (h[0]! - g[0]! || 1);
+    return Math.hypot(...[1, 2, 3].map((i) => f[i]! - (g[i]! + u * (h[i]! - g[i]!))));
+  };
+  /** what each page believes: Ana — somebody on her hub, her links —; Ben — held, his links; how far Ben is from her port on his page and how
+   *  fast against her [m, m/s], how far she draws him from her centre [m] */
   const believes = async () => ({
-    ana: await a.js<{ hosting: boolean; link: boolean }>(
-      `({ hosting: !!__bh.camera.netHosting, link: __bh.net.session.links.get(${sb})?.host === ${sa} })`,
-    ),
-    anaDraws: await seen(),
-    ben: await b.js<{ held: boolean; link: boolean }>(
-      `({ held: !!__bh.camera.netDocked, link: __bh.net.session.links.get(${sb})?.host === ${sa} })`,
+    ana: await a.js<boolean[]>(`[!!__bh.camera.netHosting, __bh.net.session.links.get(${sb})?.host === ${sa}]`),
+    ben: await b.js<boolean[]>(`[!!__bh.camera.netDocked, __bh.net.session.links.get(${sb})?.host === ${sa}]`),
+    drawn: await seen(),
+    off: await b.js<{ m: number; mps: number }>(
+      `(() => { const g = __bh.camera.dockGeometry({ target: "net:${sa}" }); return g ? { m: g.range, mps: Math.hypot(g.closing, g.lateralRate) } : { m: NaN, mps: NaN }; })()`,
     ),
   });
-  /** how far Ana's craft is on Ben's page [m], and how fast it goes away [m/s] */
-  const parting = async () => {
-    const tag = `__bh.net.session.tags.find((g) => g.slot === ${sa})`;
-    await b.waitFor(`!!${tag}`, 10_000);
-    const d = () => b.js<[number, number]>(`[${tag}?.dist ?? 0, performance.now() / 1000]`);
-    const [d0, t0] = await d();
-    await Bun.sleep(1000);
-    const [d1, t1] = await d();
-    return { m: d1, mps: (d1 - d0) / (t1 - t0) };
-  };
 
-  // (15 s: a defect of the game kept, 30 Dec 2026, docs/PROBLEMES-A-REGLER.md — Ben lets go after 8 s, Ana never hears it; its repair turns
-  // this « failing » back into a test)
-  for (const s of [2, 5, 15])
-    (s === 15 ? test.failing : test)(
-      `Ana cut ${s} s with Ben docked, then back: each page believes what the other does`,
-      async () => {
-        await a.scenario(`Ana cut ${s} s`);
-        if (!(await b.js<boolean>(`!!__bh.camera.netDocked`))) {
-          await b.js<string>(`__bh.net.session.placeAtPort(${sa}, 3, 0.15)`);
-          await b.waitFor(`!!__bh.camera.netDocked`, 60_000);
-          await Bun.sleep(1000);
+  // (30 Dec 2026: Ana away eight seconds, Ben let go by himself, at 26 m/s from her; back, she kept him docked, drawn on her port 250 m from
+  // where he was — docs/PROBLEMES-A-REGLER.md)
+  for (const [who, s] of [
+    ["Ana", 2],
+    ["Ana", 8.5],
+    ["Ana", 15],
+    ["Ben", 2],
+    ["Ben", 15],
+  ] as const)
+    test(`${who} cut ${s} s with Ben docked, then back: each page believes what the other does, Ben let go gently or not at all`, async () => {
+      await a.scenario(`${who} cut ${s} s`);
+      if (!(await b.js<boolean>(`!!__bh.camera.netDocked`))) {
+        // (not latched in 40 s: what stood in its way told, and placed once more)
+        for (const last of [false, true]) {
+          console.log(`  ${await b.js<string>(`__bh.net.session.placeAtPort(${sa}, 3, 0.15)`)}`);
+          const on = b.waitFor(`!!__bh.camera.netDocked`, 40_000).then(() => "");
+          if (!(last ? await on : await on.catch(() => "late"))) break;
+          console.log(
+            `  not latched: ${await b.js<string>(`(() => { const g = __bh.camera.dockGeometry(); return JSON.stringify(g && { t: g.target, along: g.along, lat: g.lateral, clos: g.closing, ang: g.angle, spin: g.spin, undocking: __bh.camera.undocking, assist: __bh.settings.spaceAssist }) + " " + __bh.game.log.text().split(String.fromCharCode(10)).slice(-4).join(" | "); })()`)}`,
+          );
         }
-        const C = await cut(s);
-        const w = await believes();
-        console.log(`  cut ${s} s (back after ${C.away.toFixed(1)} s; hosting said meanwhile: ${C.off}): ${JSON.stringify(w)}`);
-        const P = await parting();
-        console.log(`  on Ben's page Ana is ${P.m.toFixed(1)} m off, going away at ${P.mps.toFixed(2)} m/s`);
-        await shot(a, `cut-${s}-ana`);
-        await shot(b, `cut-${s}-ben`);
-        expect(C.off).toBe(false);
-        expect({ s, ana: [w.ana.hosting, w.ana.link], ben: [w.ben.held, w.ben.link] }).toEqual({
-          s,
-          ana: [w.ben.held, w.ben.held],
-          ben: [w.ben.held, w.ben.held],
-        });
-      },
-      180_000,
-    );
+        await Bun.sleep(1000);
+      }
+      const C = await cut(who === "Ana" ? a : b, s);
+      const w = await believes();
+      const mps = await letGoAt();
+      console.log(`  ${who} cut ${s} s (back after ${C.away.toFixed(1)} s), let go at ${mps?.toFixed(3) ?? "—"} m/s: ${JSON.stringify(w)}`);
+      await shot(a, `cut-${who}-${s}-ana`);
+      await shot(b, `cut-${who}-${s}-ben`);
+      const held = w.ben[0]!;
+      // (a guest lets go after some eight seconds without his host)
+      expect({ who, s, held }).toEqual({ who, s, held: s < 5 });
+      if (who === "Ana") expect(C.off).toBe(true);
+      expect({ who, s, ana: w.ana, ben: w.ben }).toEqual({ who, s, ana: [held, held], ben: [held, held] });
+      expect(mps === null).toBe(held);
+      if (!held) {
+        // (the springs' 5 cm/s, what the two clocks differ by, and the few seconds since)
+        expect(mps!).toBeLessThan(0.3);
+        expect(w.off.mps).toBeLessThan(0.3);
+        expect(w.off.m).toBeLessThan(5);
+      }
+    }, 180_000);
 
   test("Ana moved 1 km on: Ben goes with her; he undocks: pushed off", async () => {
-    // (Ben free since the last cut, which Ana does not know: docked anew)
+    // (Ben free since the last cut: docked anew)
     if (!(await b.js<boolean>(`!!__bh.camera.netDocked`))) {
-      await a.js(`(() => { __bh.net.session.links.clear(); return 1; })()`);
       await b.js(`__bh.net.session.placeAtPort(${sa}, 3, 0.15)`);
       await b.waitFor(`!!__bh.camera.netDocked`, 60_000);
       await Bun.sleep(2000);
