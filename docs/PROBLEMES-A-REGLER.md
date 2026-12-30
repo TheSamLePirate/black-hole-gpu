@@ -101,8 +101,8 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Trouvé** (M1 Max, 30 déc., `sea-arrival` dit maintenant ce qui remplit ses images longues) : la plus longue du premier passage, et la longue du second quand la mer proche est refaite, sont sa **première image sur une côte** : 28 à 35 Mio
   envoyés à la carte d'un coup (16 pour les amas de bulles, 8 pour le fond, 2 pour le rivage) et 170 à 340 ms de calcul dans la page. **Piste** : garder les bulles d'une côte à l'autre, étaler le reste sur plusieurs images (`feat/mer-optim`).
   Autre poste vu au profil : la lecture des hauteurs du sol par la mer proche, un cinquième du temps de la page pendant ces vols. L'image de 590 ms elle-même n'a pas été reprise sur le fait.
-- Au premier passage, sur kerr-mini, une image longue vers 10 ou 15 s, à chaque vol : 365 à 419 ms en quatre vols avant `feat/souffle`, 372, 578 et 629 en trois vols avec : trop peu pour dire
-  si l'écart est réel.
+- Au premier passage, sur kerr-mini, une image longue vers 10 ou 15 s, à chaque vol : 365 à 583 ms en six vols sans `feat/souffle`, 352 à 629 en cinq vols avec. Même cause sur les deux codes : la mer
+  proche qui apparaît (27 à 100 Mio en une image), ou le relief et les compilations qui arrivent.
 
 ### Mer proche : le bord des bancs de sable se découpe en dents de scie quand l'appareil avance vite
 
