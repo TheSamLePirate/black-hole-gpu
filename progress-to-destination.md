@@ -409,8 +409,6 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : invariant RDOCK-7 de l'explorateur de salle (15 états, 54 transitions, 0 cause), le défaut remis vu ; trois tests de `tests/netport.test.ts` : les deux en orbite échouent avec l'ancien code, le troisième garde le vol près du sol inchangé. Deux anciens tests de l'explorateur attendent désormais que l'annonce arrive chez Bob : leurs quatre défauts remis sont toujours vus.
 - Limites : un autre défaut trouvé, pas corrigé : serveur injoignable une seconde ou plus, la salle est rejointe plusieurs fois et l'amarrage peut se perdre ([PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md), test en échec attendu). `net-dock` l'écarte pour juger le reste. À l'accéléré, et près de Gargantua, pas essayé dans la page.
 
-### 2026-12-30 16:10 UTC — Le souffle de l'hélicoptère sur les deux mers (`feat/souffle`)
-
 ### 2026-12-30 16:10 UTC — Le souffle de l'hélicoptère sur les deux mers, un fond et une eau plus vrais (`feat/souffle`)
 
 - Contribution à la destination : un seul modèle lu par deux mers (§7) ; l'expérience d'un vol bas sur l'eau (§19).
