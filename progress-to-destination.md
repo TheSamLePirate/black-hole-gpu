@@ -407,7 +407,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 - Contribution à la destination : une seule mesure pour tous ses lecteurs ; le joueur suit la boussole et monte à bord.
 - Réalisé (`fix/boussole-ecoutille`) : la boussole, la carte d'informations, la mini-carte, la carte, TARS et la console de l'équipage lisent le même accès (`controller/character.ts` `access`) ; avant, le milieu de l'appareil, à 8 m (F-35) ou 75 m (Endurance) de là. Un script ignoré par git est refusé avant l'envoi à kerr-mini.
-- Preuves : `tests/foot-way.test.ts`, les six appareils dont on descend, à plat et sur 15 % de pente, des deux côtés, la Lune et Mars ; l'ancien but y échoue. e2e `foot-way` : en file sur kerr-mini.
+- Preuves : `tests/foot-way.test.ts`, les six appareils dont on descend, à plat et sur 15 % de pente, des deux côtés, la Lune et Mars ; l'ancien but y échoue. e2e `foot-way` sur kerr-mini, 3 sur 3 : parti à 26 m, le marcheur qui suit la carte d'informations s'arrête à 2,1 à 2,4 m de l'accès et monte à bord (Ranger sur la Lune, F-35 et A320 à Edwards).
 - Limites : l'accès est une distance fixe de chaque côté de l'appareil, pas une porte dessinée ; tout droit, une aile ou un train peut être sur le chemin.
 
 ### 2026-12-30 21:20 UTC — Les tests à distance : résultats gardés, disque de kerr-mini tenu, une fausse alerte de `topbar-map` (§15)
