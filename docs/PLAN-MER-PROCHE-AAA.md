@@ -53,8 +53,20 @@ la mer proche dessine. Budget visé : **+6 ms au plus** au bord de l'eau en qual
 | MP12 | Porte-avions dans la mer proche : flottaison, vague d'étrave, sillage | fait |
 | MP13 | La nuit : Lune, faisceaux des phares, feux du rivage et des navires sur l'eau | fait : Lune, phares, ville, navires ; avions : non |
 | MP14 | La météo : vent, pluie, brume, tempête, mêmes règles que le reste du jeu | fait ; la tempête à juger par Sam |
+| MP15 | Le reflet des bateaux et des appareils suit l'eau : déformé et brisé par les vagues, étiré vers l'œil, perdu dans l'écume | fait (30 déc.) |
+| MP16 | L'ombre des bateaux et des appareils sur la mer : coque, voiles, mâts, hélicoptère bas ; sur la surface, puis dans l'eau claire et sur le fond | fait (30 déc.) : surface, et fond en eau claire, vu d'au-dessus et de dessous |
 
 MP10 à MP14 et les réglages : demande de Sam du 29 décembre 2026 (« en plus des marées et ce qui flotte, les phares, les bateaux, porte avions, la nuit, la meteo », « ajouter des reglages pour la mer […] peut etre dans le panneau météo »).
+
+MP15 et MP16 : demande de Sam du 30 décembre 2026 (« les bateaux, leur reflections ne paraissent pas naturel (elles ne suivent pas l'eau). De plus il ne font pas d'ombre sur la mer »).
+
+- **MP15** : l'eau d'Overclock reflète déjà la scène à l'écran avec la pente de ses vagues ; la copie retournée du jeu (`ship.wgsl mirrorVs`, un plan plat) s'y ajoutait. Elle n'est plus dessinée sous 700 m
+  (`ship.ts imagedInSea`, `sea.near`) : un dessin de moins. **Limite** : ce qui sort de l'image par le haut n'est reflété que par son bord.
+- **MP16** : passe `ship: shadow on the sea` (`seaShadowVs` : chaque sommet descendu le long du Soleil sur la mer au repos, dans une image r8 de la taille de la vue), lue par `sceneOutMain` sous chaque vague, huit lectures par
+  pixel d'eau, seulement s'il y a un appareil à moins de 1 500 m et le Soleil à plus de 1,7°. L'ombre ôte les éclats du Soleil et garde le reflet du ciel ; l'eau garde 30 % de lumière au moins (`shadeLeft`, réglé à l'œil).
+- **Sur le fond** : la profondeur d'eau de chaque pixel est celle que l'eau range déjà (`looks`) ; l'ombre y est décalée comme se plient le regard et le Soleil en entrant dans l'eau, et s'efface avec la profondeur
+  (huit lectures de plus là où le fond se voit). Depuis dessous, elle se perd avec la distance.
+- **Preuve** : e2e `near-boats` : sous l'ombre 0,84 de la lumière d'avant, à côté 1,00 ; copies plates 3 → 0 ; ensuite, avec celle du fond : 0,87 et 1,00 vu de 26 m, 0,79 sur le sable vu de dessous. **Coût** : non mesuré.
 
 ## 5. Mesures et décisions
 
@@ -190,3 +202,95 @@ Décision de Sam, 29 décembre 2026 : « on fera les optimisations plus tard, ma
 
 **Comment mesurer** : Mac froid (`bun scripts/thermal.ts` : « Nominal »), allers-retours avec et sans à la suite, `prof.busyMs` ; jamais deux séries à des températures différentes.
 kerr-mini fait foi pour la répartition par poste : rien n'y est encore mesuré. Déjà essayé, sans gain : les niveaux de qualité, un réglage intermédiaire (cellules de 25 cm).
+
+## 7. Mesurer, puis optimiser, avant `main`
+
+**Décision de Sam, 30 décembre 2026** : « il faudra mesurer et optimiser avant de fusionner ». Elle remplace « on fera les optimisations plus tard » (§6), dont la liste sert de réserve.
+
+**La mesure** : `NEAR_AB=sea NEAR_COST=0 bun run e2e near-sea`. À chaque vue, mer allumée puis éteinte trois fois de suite, cadence libre ; temps d'une image, de la première finie par le GPU à la dernière, en **millions de cycles GPU par image** (temps × fréquence relevée au même moment) : un Mac chaud ralentit sa puce, pas son compte de cycles ; médiane et p95 entre deux images.
+La part propre de chaque passe ne sert qu'à répartir : le GPU entame une image avant d'avoir fini la précédente, et une charge doublée s'y lisait triplée (30 déc.). Témoin négatif : `NEAR_AB=aa`, la mer contre elle-même. Témoins positifs : `dose1`, `dose2`, un calcul inutile qui doit se lire du simple au double ; des arrêts de 60 ms, que le p95 doit voir.
+
+| Quand | Machine | Scènes | Ce qui juge |
+|---|---|---|---|
+| 30 déc., dès que le Mac est au repos | M1 Max, seul | Almanarre : bord, rouleaux, 40 m, sous l'eau | où passent les ms ; cible +6 ms |
+| au « FIN mini », vers 4 h | kerr-mini, seul | les mêmes, puis le cap Nègre (roches) | la répartition par poste ; 30 images/s régulières, plancher 24 |
+| après chaque lot | la machine du constat | la vue la plus chère, avant et après à la suite | le gain annoncé avant le lot |
+| avant `main` | les deux | toutes, et la nuit (lumières sur l'eau) | cibles, images côte à côte, accord de Sam |
+
+**Départ** (M1 Max, 30 déc. 00:55–01:06 UTC, `9991a94f8` + la sonde, « Heavy » tout du long, GPU 487 à 1 117 MHz, seul travail du Mac avec Ardia, Discord et WindowServer en fond ; bruit ±1,5 Mcycle ;
+ms à la pleine vitesse de 1 296 MHz) :
+
+| Vue | Mer éteinte | Mer allumée | Écart | En ms | Eau à 75 % |
+|---|---|---|---|---|---|
+| Bord | 15,0 | 32,7 | **+17,8** | +13,7 | −2,1 |
+| Rouleaux, 34 m | 14,0 | 27,2 | **+13,3** | +10,2 | −1,9 |
+| 40 m de haut | 18,3 | 34,0 | **+15,6** | +12,1 | −3,2 |
+| Sous l'eau | 12,0 | 22,1 | **+10,1** | +7,8 | −1,8 |
+
+La cible de +6 ms vaut 7,8 Mcycles : il manque 10,0 au bord, 7,8 à 40 m, 5,5 dans les rouleaux, 2,3 sous l'eau.
+
+**Les lots, et ce que chacun peut rendre au plus** (part propre des passes au bord, Mcycles, un majorant puisque les images se chevauchent) :
+
+| Lot | Au plus | Risque sur l'image |
+|---|---|---|
+| L1 — l'eau calculée sur une image plus petite | 44 % des passes par pixel (7,6) à 75 % : 3,3 ; 64 % à 60 % : 4,9 | éclats du Soleil plus gros |
+| L2 — carré de simulation de 43 m au lieu de 64 | 56 % de l'eau en mouvement (3,0) : 1,7 | l'eau ne répond plus au-delà de 21 m |
+| L3 — triangles du lointain un tiers plus larges | 44 % de `far off` (3,05) : 1,3 | petites vagues aplaties au loin |
+| L4 — rides et caustiques une image sur deux | la moitié de 1,0 : 0,5 | aucun attendu ; sous 1 ms, à prendre pour la régularité seulement |
+
+**Les trois lots réunis** (M1 Max, 30 déc. 01:36–01:47 UTC, provisoire jusqu'à kerr-mini ; ms à 1 296 MHz, ±1,2 ; avant les corrections ci-dessous, à remesurer) :
+
+| Vue | Départ | Eau à 75 % | Eau à 60 % |
+|---|---|---|---|
+| Bord | +13,7 | +9,6 | +7,6 |
+| 40 m de haut | +12,1 | +9,0 | +6,4 |
+| Rouleaux | +10,2 | +6,3 | +5,4 |
+| Sous l'eau | +7,8 | +4,4 | +3,7 |
+
+**Mesure officielle** (M1 Max, 30 déc. 01:58–02:12 UTC, `ffba55c8a`, Mac calme, « Moderate » puis « Heavy », GPU 617 à 1 296 MHz, à pleine vitesse pour le bord ; ms à 1 296 MHz, ±1,2) ; entre parenthèses l'image entière :
+
+| Vue | Départ | 100 % | **75 % (défaut)** | 60 % |
+|---|---|---|---|---|
+| Bord | +13,7 | +11,5 (24,1) | **+9,5 (22,1)** | +8,0 (20,1) |
+| 40 m de haut | +12,1 | +10,2 (24,5) | **+7,9 (21,7)** | +6,0 (20,0) |
+| Rouleaux | +10,2 | +7,9 (19,2) | **+6,5 (18,6)** | +6,6 (17,5) |
+| Sous l'eau | +7,8 | +6,3 (16,2) | **+5,8 (15,0)** | +4,6 (14,3) |
+
+La cible de +6 est tenue sous l'eau, à peu près dans les rouleaux ; il manque 2 ms à 40 m et 3,5 au bord. Le tableau précédent, pris avant les corrections, est périmé.
+
+
+**kerr-mini** (M1, 30 déc. 03:12–03:23 UTC, `76ac97db0`, seul, plein écran 1 920 × 1 080, image interne 1 440 × 810, GPU 1 278 MHz constant ; run `20261230-041233-near-cost-75`) ; ms par image, vue immobile :
+
+| Vue | Sans la mer proche | 100 % | **75 %** | 60 % |
+|---|---|---|---|---|
+| Bord | 55,3 | 109,7 | **86,8** (+31,6) | 81,8 (+26,6) |
+| Rouleaux | 43,8 | 80,8 | **65,2** (+21,4) | 57,6 (+13,4) |
+| 40 m de haut | 74,0 | non mesuré | **111,9** (+37,9) | 102,1 (+28,3) |
+| Sous l'eau | 39,7 | 64,1 | **54,5** (+14,3) | 50,2 (+10,4) |
+
+**En mouvement, au profil du joueur** (`near-cadence.js`, 75 %, régulateur de définition en marche, resté à 0,75 ; run `20261230-042423-near-cadence`) : bord 11,0 et 11,4 images/s avec, 18,1 et 18,3 sans ;
+rouleaux 15,2 et 15,6 avec, 22,6 et 22,3 sans ; cap Nègre au ras des roches 15,9 et 16,2 avec, 20,7 et 20,6 sans, à 48 m 14,2 et 14,3 avec, 18,2 sans. **La cible de 30, plancher 24, n'est tenue ni avec, ni sans** : à ces endroits le jeu seul n'y est déjà pas. Sur cette classe de machine, la mer proche ne peut pas être allumée
+par défaut en l'état ; proposition faite à Sam : « Non » par défaut sur ces machines.
+**Décision de Sam, 30 décembre 2026 : « pour l'instant, j'accepte les couts, que overclock continue ».** Le réglage par défaut ne change pas ; les coûts, ici et sur M1 Max, sont acceptés
+provisoirement : aucune cible n'est déclarée tenue. La part de chaque passe n'est pas lisible ici (images qui se chevauchent).
+
+- **L2 et L3 sont dans le code** (`near-sea.ts NEAR_SEA_SIZES`, `tiles.js HALF`) : aucune perte vue au bord ni à 40 m, environ 1 Mcycle chacun sur sa passe, sous le bruit de l'image entière.
+- **L1 est un réglage du joueur** (décision de Sam, 30 déc., sur images : `NEAR_SCALES=1,0.75,0.6 NEAR_FILM=1`) : « Résolution de l'eau », 60, 75 ou 100 %, 75 % par défaut, dans la mer du panneau météo
+  (`nearSeaRes`). À 60 % les éclats du Soleil deviennent de gros points.
+- **Agrandissement plus serré** (30 déc., `near-sea.ts crisp` = 1,6) : sous 100 %, un pixel de l'eau laisse sa place au suivant plus vite. Netteté par rapport à 100 %, à 75 % : 0,65 → 0,74 au bord, 0,57 → 0,65 à 40 m ;
+  à 60 % : 0,59 → 0,65 et 0,47 → 0,52. À 3, plus net encore, mais les éclats prennent des bords droits. Regardé en mouvement (75 %, quatre secondes, au bord) : pas de scintillement en plus. Coût non mesuré (une multiplication
+  par pixel). R4 (les éclats à pleine finesse) attend : moins de 1 ms à gagner, beaucoup de code.
+- **Corrigé grâce à la revue** : sous TAAU l'eau était rendue au centre des pixels et rangée jusqu'à un demi-pixel à côté ; le ciel dégagé, marqué « eau », perdait son historique ; la mousse proche était
+  dessinée deux fois même vue de haut ; la première mer préparait ses rouleaux pour l'instant 0 et s'affichait à l'instant 100 ; le carré réduit coupait la mer à 1,3 km (cases du large élargies).
+
+**Pistes d'une revue du 30 décembre** (fil « Optimisation du rendu de la mer », lecture du code, rien de mesuré ; à prendre après L1 à L3, une par une) :
+
+| # | Piste | Où | Quand cela sert |
+|---|---|---|---|
+| R1 | Sommets du lointain : rendre 0 avant tout calcul quand le carré est trop large pour porter une ride (niveau > 5, environ 8,8 m), et sortir tôt sur l'eau d'un seul tenant | `picture-wgsl.js waves_at`, `fields.js water_corner_at` | partout ; plafond : une part de `far off` |
+| R2 | Le tri de l'écran en groupes de 8 × 8, et les listes en rangées de 32 ou 64 : une seule tuile en lance 256 aujourd'hui | `picture-wgsl.js sort`, `picture.js` | petites images |
+| R3 | Une tuile devenue sèche garde son ancienne forme : vérifier la distance du voisin avant de la lire | `picture-wgsl.js heaped`, `wave_stands` | justesse au bord de l'eau |
+| R4 | Les étincelles du Soleil calculées à la pleine finesse de l'image, sur l'eau seule | `glitter.js`, `sceneOutMain` | si elles grossissent encore à 60 % |
+| R5 | Brume : une conversion d'angle au lieu de neuf, et le filtrage du matériel | `near-sea.wgsl sceneOutMain` | brume seulement |
+| R6 | Reflets de nuit : une table par direction et distance, préparée une fois par image | `shore-lights.wgsl` | nuit ; complète O7 |
+| R7 | Première mer : amorcer l'eau par tranches bornées, l'ancienne restant affichée (240 envois d'un coup aujourd'hui) | `water.js runAhead` | arrivée au bord de l'eau, pas la cadence |

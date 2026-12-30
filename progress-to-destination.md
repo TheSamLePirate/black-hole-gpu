@@ -392,6 +392,18 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 04:55 UTC — L'ombre sur le fond ; la mer proche n'apparaît que sur le bon relief (branche `feat/mer-aaa`)
+
+- **Contribution** (§19, MP16 fini ; §8, streaming) : l'ombre des bateaux et des appareils se pose aussi sur le sable en eau claire, vue d'au-dessus et de dessous ; plus de faux banc de sable à l'arrivée au bord de l'eau.
+- **Preuve** : e2e `near-boats` et `near-first` (avec son témoin), `check-wgsl` 122 sur 122, tests unitaires, `tsc`.
+- **Décision de Sam** : coûts de la mer proche acceptés provisoirement (« pour l'instant, j'accepte les couts ») ; aucune cible déclarée tenue. **Non mesuré** : le coût de l'ombre. **Suite** : les objets qui flottent, puis les polders.
+
+### 2026-12-30 03:55 UTC — Les bateaux reflétés par les vagues, leur ombre sur la mer ; la mer proche mesurée sur kerr-mini (branche `feat/mer-aaa`)
+
+- **Contribution** (§19, MP15 et MP16, demande de Sam) : sur la mer proche, bateaux et appareils sont reflétés par l'eau elle-même, et l'ombrent. **Preuve** : e2e `near-boats` et son témoin, `tests/sea-image.test.ts`, `check-wgsl` 122 sur 122.
+- **Mesuré sur kerr-mini** (§8) : +14 à +38 ms à 75 %, 11 à 16 images/s en mouvement contre 18 à 23 sans : cible non tenue, et pas non plus sans la mer proche à ces endroits. Le détail au plan, §7.
+- **Non mesuré** : le coût de l'ombre. **Reste** : l'ombre sur le fond en eau claire, l'ombre de l'appareil vue de son cockpit ; la décision de Sam sur le réglage par défaut des machines de cette classe.
+
 ### 2026-12-30 03:50 UTC — « Le bord de mer », film promo : hélicoptères, plages, vagues, bateaux (branche `film/mer`, pas sur `main`)
 
 - **Contribution** (§19, l'expérience au bord de l'eau) : un film de 2 min 51, 20 plans de l'aube à l'heure bleue, tourné dans le jeu avec la mer proche ; et quatre défauts du jeu trouvés en le tournant.
@@ -403,6 +415,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Non vérifié** : le son n'a été que mesuré, pas écouté ; le film HDR10 n'a pas été vu sur un écran HDR ; les explorateurs et la suite complète n'ont pas tourné sur cette branche.
 - **Limites** : le ferry et les voiliers du trafic restent des boîtes de près ; à En-Vau, des arbres flottent au-dessus de la crête et des éclats de relief noircissent l'eau (hors cadre).
 - **Suite** : l'avis de Sam sur le film ; la branche n'entre sur `main` qu'avec la mer proche, sur sa décision.
+### 2026-12-30 03:45 UTC — Le fond marin reste celui qui est mesuré (branche `feat/mer-aaa`)
+
+- **Contribution** (§8, streaming : la donnée utile gardée jusqu'à son remplacement) : les profondeurs mesurées du rivage où l'on est ne sont plus jetées par les demandes du relief lointain.
+- **Preuve** : `tests/shore-relief.test.ts`, e2e `near-floor` et son témoin, `tsc`. **Limite** : ces mesures ont une maille de 115 m ; la profondeur réelle n'est pas vérifiée sur place.
+
+### 2026-12-30 02:55 UTC — L'eau agrandie plus nette ; reflets et ombres des bateaux au plan (branche `feat/mer-aaa`)
+
+- **Contribution** (§8, qualité à coût tenu) : sous 100 % de résolution, l'écume et les éclats de la mer proche gagnent environ un dixième de netteté (`near-sea.wgsl nearAt`), mesuré sur images, vu en mouvement au bord de l'eau.
+- **Au plan** : MP15 et MP16, demande de Sam (reflets des bateaux qui suivent les vagues, leur ombre sur la mer) ; rien n'en est fait.
+- **Non mesuré** : le coût du filtre ; kerr-mini.
 
 ### 2026-12-30 02:50 UTC — Plus de colonne noire sur l'eau devant une ville la nuit (branche `feat/mer-aaa`)
 

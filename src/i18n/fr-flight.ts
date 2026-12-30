@@ -50,6 +50,9 @@ export default {
     "De combien de temps les avions réels sont montrés en retard sur le temps réel : en différé, chacun vole la trajectoire la plus lisse par ses positions connues (ses virages, ses montées tels qu'ils ont été), incliné et cabré comme le veulent les lois du vol ; en direct, il est prolongé depuis son dernier message et corrigé à chaque nouveau.",
   "Sea waves by FFT": "Vagues de la mer par FFT",
   "Sea state": "État de la mer",
+  "Water resolution": "Résolution de l'eau",
+  "How finely the sea up close is drawn, as a share of the image's own width: at 75 % it is lighter to draw than at 100 %, foam and sun glints a little softer; at 60 %, lighter again, the glints larger. The land, the ships and the cockpit keep their full sharpness.":
+    "La finesse à laquelle la mer de près est dessinée, en part de la largeur de l'image : à 75 %, elle est plus légère à calculer qu'à 100 %, l'écume et les éclats du Soleil un peu plus doux ; à 60 %, plus légère encore, avec des éclats plus gros. La terre, les navires et le cockpit gardent toute leur netteté.",
   "As the weather": "Selon la météo",
   "Flat calm": "Calme plat",
   "Slight — 0.6 m": "Peu agitée — 0,6 m",

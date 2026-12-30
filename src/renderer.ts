@@ -11869,7 +11869,15 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const flown = h < 500 && groundRelief("earth", Xb) - sea < 0.5;
     // (the near sea knows its own swell: an eye in a trough is not under the water)
     const under = this.nearSea?.under ?? null;
-    return { n, d: dot3(n, eye) - h, hs: this.seaHs, t: (this.frameMs() / 1000) % 3600, flown, under: under === null ? h <= 0 : under > 0 };
+    return {
+      n,
+      d: dot3(n, eye) - h,
+      hs: this.seaHs,
+      t: (this.frameMs() / 1000) % 3600,
+      flown,
+      under: under === null ? h <= 0 : under > 0,
+      near: this.nearImages ? (this.nearSea?.covers ?? 0) : 0,
+    };
   }
 
   /** (decision 42) the near world's star's direction in the camera's axes (right, up, forward) — the craft's shadow map's light,
@@ -13617,6 +13625,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   shipLamps: import("./world/shore-lights/lights").ShipLamp[] = [];
   /** a measure's lever: false leaves the shore's lights out of the water — not a setting */
   shoreLightsOn = true;
+  /** the craft on the near sea mirrored by its own water, not by their flat image (a comparison: false) */
+  nearImages = true;
+  /** the craft's shadows on the near sea (a comparison: false) */
+  nearShadows = true;
   shoreLightRenderer: ShoreLightRenderer | null = null;
   /** Physical traffic lamps on the view axes, rendered against the current scene's complete depth. */
   trafficLamps: TrafficLamp[] = [];
@@ -14469,7 +14481,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     };
     this.readKeyLight();
     const pre = preExposure(this.ev(s));
-    const j = this.rasterHaltonNow ? this.haltonNdc(t) : [0, 0];
+    // (under the temporal upsampling the water's point in the pixel is the one post.wgsl taau takes it at — craftOff, the same index, the
+    // same way —: drawn at the pixels' centres and laid half a pixel off, it was blurred, 30 Dec 2026)
+    const j = this.taauWanted(t) ? this.haltonNdc(t).map((x) => -x) : this.rasterHaltonNow ? this.haltonNdc(t) : [0, 0];
     const st = this.seaState,
       goes = (to: number): [number, number] => [Math.sin(to), -Math.cos(to)];
     const wind = goes(H.to).map((x) => x * H.U) as [number, number];
@@ -14499,6 +14513,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       sea: { wind, swell, look: coastWater(coastKd(g.lat, g.lon)), meadow: inMediterranean(g.lat, g.lon) ? 1 : 0 },
       weather: this.nearSeaWeather(S.hc),
       quality,
+      scale: s.nearSeaRes,
       mPerM: 1476.625 * (s.massSolar || 1),
       probe:
         // (its image lies on the rest frame's own axes: trace.wgsl env, envX to envZ)
@@ -14554,16 +14569,25 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           : null;
       });
     }
-    if (view) this.nearSea.groundStamp(this.earthTiles.stamp, view.now);
+    if (view) {
+      // (its window's half, and a step more)
+      this.earthTiles.holdDepths(view.lat, view.lon, 1200);
+      this.nearSea.groundStamp(this.earthTiles.stamp, view.now);
+    }
     if (!this.nearSea.update(view) || !view || !this.frameSplit) return;
     this.craftMotionOn = true;
     // (the walker's and the grass's distance with the scene's: they stand in the water, not under it — the craft's is there already)
     const stands = this.characterRenderer.occluder;
     if (stands) this.layerDepth.mergeBox(enc, 3, t.sceneDepth, t.width, t.height, stands.depth, 0, 0, view.mPerM);
+    // (the craft's shadows on it: none under a Sun at the horizon, none of craft that were not drawn this frame)
+    const shadows =
+      this.nearShadows && view.sun[1] > 0.03 && (s.ship || this.craftsShown)
+        ? this.ship.encodeSeaShadow(enc, t.width, t.height, 1500)
+        : null;
     this.nearSea.encode(
       enc,
       this.frameSplit,
-      { width: t.width, height: t.height, hdr: t.hdr, moments: t.moments, sceneDepth: t.sceneDepth, motion },
+      { width: t.width, height: t.height, hdr: t.hdr, moments: t.moments, sceneDepth: t.sceneDepth, motion, shadows },
       view,
       (label) => this.prof.pass(label),
       (f) => this.prof.guest(f),

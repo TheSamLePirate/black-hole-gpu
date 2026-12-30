@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 import { App, E2E, stopServer } from "./lib/app";
+import { costTold, type NearCost } from "./lib/near-cost";
 // The near sea (docs/PLAN-MER-PROCHE-AAA.md, src/sea/near-sea.ts) in the game: off the Almanarre (Hyères), a 1.6 m swell of 10 s
 // imposed; the free camera at the water's edge, in the breakers, over the bar and under water. Each view: the water drawn (its state),
 // no GPU error, a shot, the frame's GPU time with it and without. What a pass teaches: the module loads, runs on the game's device and
@@ -60,7 +61,7 @@ const HIGHEST = `(async () => {
     e.copyTextureToBuffer({ texture: t }, { buffer: b, bytesPerRow: row }, [w, h]); D.queue.submit([e.finish()]);
     await b.mapAsync(1); const a = new Float32Array(b.getMappedRange().slice(0)); b.destroy(); return { a, w, h, s: row / 4 };
   };
-  const [o, s] = await Promise.all([read(n.water.output), read(n.target.scene)]);
+  const [o, s] = await Promise.all([read(n.water.output), read(n.target.small ?? n.target.scene)]);
   const v = R.nearSeaView(R.live, __bh.settings), c = v.camera, ty = Math.tan(c.fov / 2), tx = (ty * o.w) / o.h, ys = [];
   for (let j = 0; j < o.h; j += 2) for (let i = 0; i < o.w; i += 2) {
     const d = o.a[j * o.s + i * 4 + 3], g = s.a[j * s.s + i * 4 + 3];
@@ -245,6 +246,45 @@ test.skipIf(!E2E)(
           }),
         );
         await app.shot(`${OUT}/${name}.png`);
+        if (process.env.NEAR_SCALES) {
+          // (the same instant of the water at each share of the image's side; NEAR_FILM: then four seconds of it, moving, kept as a film)
+          await app.js(`(() => { const N = __bh.renderer.nearSea, e = N.encode.bind(N); globalThis.__held = N.sea.clock;
+            N.encode = (...a) => { if (globalThis.__held !== null) { N.sea.clock = globalThis.__held; N.lastTime = a[3].time; } if (globalThis.__centred) a[3].camera.jitter = [0, 0]; e(...a); }; return 1; })()`);
+          for (const share of process.env.NEAR_SCALES.split(",")) {
+            // ("old": at the pixels' centres, as it was taken for another place)
+            await app.js(
+              `(async () => { globalThis.__centred = ${share === "old"}; __bh.renderer.nearSea.scale = ${share === "old" ? 1 : share.split("@")[0]}; __bh.renderer.nearSea.crisp = ${share.split("@")[1] ?? 1}; for (const t = performance.now(); performance.now() - t < 2500; ) { __bh.touch(); await new Promise((r) => requestAnimationFrame(r)); } return 1; })()`,
+            );
+            await app.shot(`${OUT}/${name}-at-${share}.png`);
+          }
+          if (process.env.NEAR_FILM)
+            for (const share of process.env.NEAR_SCALES.split(",").filter((x) => x !== "old")) {
+              const film =
+                await app.js<string>(`(async () => { const N = __bh.renderer.nearSea; N.scale = ${share.split("@")[0]}; N.crisp = ${share.split("@")[1] ?? 1}; globalThis.__centred = false; globalThis.__held = null;
+                const c = __bh.renderer.context.canvas, rec = new MediaRecorder(c.captureStream(30), { mimeType: "video/webm;codecs=vp9", videoBitsPerSecond: 4e7 }), parts = [];
+                for (const t = performance.now(); performance.now() - t < 1500; ) { __bh.touch(); await new Promise((r) => requestAnimationFrame(r)); }
+                rec.ondataavailable = (e) => parts.push(e.data); rec.start(); for (const t = performance.now(); performance.now() - t < 4000; ) { __bh.touch(); await new Promise((r) => requestAnimationFrame(r)); }
+                await new Promise((r) => { rec.onstop = r; rec.stop(); }); const u = new Uint8Array(await new Blob(parts).arrayBuffer()); let b = ""; for (let i = 0; i < u.length; i += 8192) b += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(b); })()`);
+              await Bun.write(`${OUT}/${name}-film-${share}.webm`, Buffer.from(film, "base64"));
+            }
+          await app.js("(delete __bh.renderer.nearSea.encode, (__bh.renderer.nearSea.scale = null), 1)");
+        }
+        if (process.env.NEAR_AB) {
+          // (near-ab.js's comparisons, timed by near-cost.js: millions of GPU cycles an image, and an image of the first state of each)
+          await app.js(await Bun.file("tests/e2e/lib/near-ab.js").text());
+          const code = await Bun.file("tests/e2e/lib/near-cost.js").text();
+          for (const ab of process.env.NEAR_AB.split(",")) {
+            await app.js(`globalThis.__near = globalThis.__nears.${ab}, 1`);
+            await app.js("(async () => { await globalThis.__near.before?.(); return 1; })()");
+            await Bun.sleep(3000);
+            const said = JSON.parse(await app.js<string>(code)) as NearCost;
+            // (the clock's last snapshot is written five seconds late)
+            for (let k = 0; k < 6; k++) await Bun.sleep(1000);
+            console.log(JSON.stringify({ name, ab, cost: costTold(said) }));
+            await app.shot(`${OUT}/${name}-${ab}.png`);
+            await app.js("(globalThis.__near.end?.(), __bh.renderer.nearSea.scale = null)");
+          }
+        }
         if (process.env.NEAR_JS) {
           console.log(JSON.stringify(await app.js(await Bun.file(process.env.NEAR_JS).text())));
           await app.shot(`${OUT}/${name}-js.png`);

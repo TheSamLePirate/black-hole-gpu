@@ -64,7 +64,7 @@ describe.skipIf(!E2E)("the weather's panel", () => {
     expect(await app.js<boolean>("__bh.settings.volumetricClouds")).toBe(false);
     await app.click(".wx-air summary");
     expect(await edit("wind", "3")).toBe(3);
-    expect(await app.js<number>("document.querySelectorAll('.wx-field').length")).toBe(42);
+    expect(await app.js<number>("document.querySelectorAll('.wx-field').length")).toBe(43);
     expect(await app.js<string>("document.querySelector('.wx-band').textContent")).toContain("400–9000 m");
     await app.click("[data-testid=weather-volumetricClouds]");
     await app.shot("remote-results/weather-panel/cloud-controls.png");
@@ -86,16 +86,21 @@ describe.skipIf(!E2E)("the weather's panel", () => {
     expect(await edit("seaState", "rough")).toBe("rough");
     expect(await held("seaFrom")).toBe(false);
     expect(await edit("seaFrom", "90")).toBe(90);
+    // (Sam, 30 Dec 2026: the water's resolution here, 75 % at first)
+    expect(await app.js<number>("__bh.settings.nearSeaRes")).toBe(0.75);
+    for (const share of [0.6, 1]) expect(await edit("nearSeaRes", String(share))).toBe(share);
+    expect(await held("nearSeaRes")).toBe(false);
     expect(await edit("nearSea", "off")).toBe("off");
+    expect(await held("nearSeaRes")).toBe(true);
     // (what it does to the water itself: near-sea.e2e.test.ts)
     await app.js('document.querySelector("[data-testid=weather-sea]").scrollIntoView({ block: "center" })');
     await app.shot("remote-results/weather-panel/sea.png");
     await app.click("[data-testid=weather-reset-sea]");
-    expect(await app.js<(string | number | boolean)[]>("[__bh.settings.seaState,__bh.settings.seaFrom,__bh.settings.nearSea]")).toEqual([
-      "auto",
-      270,
-      "medium",
-    ]);
+    expect(
+      await app.js<(string | number | boolean)[]>(
+        "[__bh.settings.seaState,__bh.settings.seaFrom,__bh.settings.nearSea,__bh.settings.nearSeaRes]",
+      ),
+    ).toEqual(["auto", 270, "medium", 0.75]);
     expect(await held("reset-sea")).toBe(true);
     await app.scenario("Manual layers, visibility, wind and reset");
     await app.click(".wx-air summary");

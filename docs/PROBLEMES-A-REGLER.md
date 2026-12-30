@@ -11,6 +11,32 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : l'image d'un appareil dans la mer est dessinée sous le plan de la mer (`ship.wgsl mirrorVs`), sans demander où est l'œil. Elle n'est plus dessinée quand il est sous l'eau.
 - **Preuve** : `tests/sea-image.test.ts` ; dans l'image, la reprise du plan (à relire). **Reste** : les coques du trafic n'ont pas de carène, vue de dessous la coque est une boîte posée sur la surface.
 
+### ~~Mer proche : le reflet des bateaux ne suit pas les vagues, et ils ne font pas d'ombre sur l'eau~~ réglé sur `feat/mer-aaa` (30 déc., signalé par Sam)
+
+- **Causes** : au reflet que l'eau de la mer proche fait déjà, vague par vague, s'ajoutait la copie retournée du bateau sous un plan plat ; et cette mer ne lisait aucune ombre du jeu.
+- **Correctif** : la copie plate seulement au-delà de la mer proche ; l'ombre des appareils et des bateaux dessinée sur l'eau au repos, puis lue sous chaque vague. [Avant et après](progress/mer-proche/bateaux-reflet-ombre.jpg).
+  **Preuve** : e2e `near-boats`, `tests/sea-image.test.ts`. **Reste** : l'ombre propre de l'appareil n'est pas là, vue de son cockpit ; la mer du large (au-delà de 700 à 1 500 m) reste comme avant ; coût non mesuré.
+
+### ~~Une bande de sable au large pendant une demi-minute, à l'arrivée au bord de l'eau~~ réglé sur `feat/mer-aaa` (30 déc.)
+
+- **Vu** : Porquerolles, 26 m de haut, à 640 à 930 m vers le nord ([capture](progress/mer-proche/bande-de-sable.jpg)), `near-boats`. **Cause** : les carrés d'eau préparés sur le premier relief, grossier, y sont secs ;
+  le relief fin arrivé, ils étaient refaits du plus proche au plus lointain, justes ou faux, un toutes les une à deux secondes.
+- **Correctif** : les faux d'abord (`vendor/overclock pager.js`, déclaré dans `OURS`), avec trois fois plus de temps, et la première image attend qu'il n'y en ait plus, 20 s au plus ; la mer du jeu reste là en attendant.
+  **Preuve** : e2e `near-first` : 0 % de points faux à la première image, 4,4 % sans l'attente. **Prix** : cette première image est venue 5,6 s plus tard (un essai de chaque).
+
+### Sous l'eau, une coque lointaine ne se voit que par un trait sombre à son contour (30 déc.)
+
+- **Où** : `near-boats` `calm-below`, coques à 80 m et plus ([capture](progress/mer-proche/bateaux-ombre-fond.jpg), en haut). **Cause** : non cherchée ; présent avec et sans l'ombre. À regarder d'abord : l'eau posée
+  sur le bord des coques par `nearAt`, à 75 %.
+
+### ~~Porquerolles : sous l'eau, plus de fond, tout est bleu~~ réglé sur `feat/mer-aaa` (30 déc., vu par la session du film)
+
+- **Où** : 43,01206 / 6,23107, l'œil à 3,2 m sous l'eau. Ce n'était pas la caméra, bien tenue au-dessus du fond (`near-floor`), mais le fond : 11,7 m au lieu des 2,1 m mesurés.
+- **Cause** : les profondeurs mesurées étaient gardées pour 64 carrés, jetées dans l'ordre où on les avait demandées. Le relief lointain en demande davantage : celles du rivage où l'on est
+  partaient les premières, et le fond devenait l'estimation d'une côte rocheuse.
+- **Correctif** : la moins utilisée part d'abord, jamais celles du rivage où l'on est (`shore-relief.ts LastUsed`, `earth-tiles.ts holdDepths`), redemandées si elles manquent. **Preuve** :
+  `tests/shore-relief.test.ts` (l'ancien ordre les perd), e2e `near-floor` (Porquerolles 2,35 m, Pampelonne 4,65 m, vus de haut puis plongés ; profondeurs retirées : 11,7 m).
+
 ### ~~Une colonne noire sur l'eau, à l'heure bleue devant une ville~~ réglé sur `feat/mer-aaa` (30 déc., trouvé à la relecture du film)
 
 - **Vu** : plan « nuit » du film, Nice, 10 juillet 2026 à 20 h 02 min 56 s UTC, l'œil à 6 m ([avant et après](progress/mer-proche/colonne-noire.jpg)). Ni la sonde du ciel (une valeur

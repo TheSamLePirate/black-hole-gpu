@@ -288,6 +288,7 @@ function weatherControls(host: WeatherHost, refresh: () => void) {
   for (const k of WEATHER_CONTROLS.air) add(air, k);
   for (const k of WEATHER_CONTROLS.sea) add(seaFields, k);
   const from = seaFields.querySelector<HTMLInputElement>('[data-testid="weather-seaFrom"]');
+  const fine = seaFields.querySelector<HTMLSelectElement>('[data-testid="weather-nearSeaRes"]');
   const editor = h("section", "wx-editor");
   editor.dataset.testid = "weather-editor";
   const nav = h("div", "wx-groups");
@@ -345,6 +346,7 @@ function weatherControls(host: WeatherHost, refresh: () => void) {
     sync(weather: WeatherState, body: string) {
       sea.hidden = body !== "earth";
       seaReset.disabled = WEATHER_CONTROLS.sea.every((k) => host.settings[k] === defaults[k]);
+      if (fine) fine.disabled = host.settings.nearSea === "off";
       if (from) from.disabled = host.settings.seaState === "auto" || host.settings.seaState === "calm";
       editor.hidden = host.settings.weather !== "custom";
       restore.disabled = WEATHER_CONTROLS.manual.every((k) => host.settings[k] === defaults[k]);

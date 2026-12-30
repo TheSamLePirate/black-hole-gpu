@@ -26,6 +26,25 @@ const ENTRIES = [
  *   moment, for good: a chart may be told so (`changed`), is then `old`, and another takes its place the way one coast gives way to the next.
  */
 const OURS: [file: string, from: string, to: string][] = [
+  [
+    "engine/src/water/pager.js",
+    "      work.grant(page)\n",
+    "      // (thrice as much while some lie on a ground that is no more)\n      work.grant([...have.values()].some(t=>t.off>.02)?3*page:page)\n",
+  ],
+  // (the relief comes in finer under the water that is there: its tiles laid on the old one, dry where there are ten metres of water, stood for
+  // forty seconds, made anew by their distance alone — a band of sand off Porquerolles, 30 Dec 2026)
+  [
+    "engine/src/water/pager.js",
+    "filter(t=>t.ready&&t.stale).sort((a,b)=>away(a.box,eye)-away(b.box,eye))[0]??null",
+    "filter(t=>t.ready&&t.stale).sort((a,b)=>(b.off>.02)-(a.off>.02)||away(a.box,eye)-away(b.box,eye))[0]??null",
+  ],
+  ["engine/src/water/pager.js", "await patch(tile,parts);made++;", "await patch(tile,parts);tile.off=0;made++;"],
+  ["engine/src/water/pager.js", "    tile.ready=true;made++;", "    tile.ready=true;tile.off=0;made++;"],
+  [
+    "engine/src/water/pager.js",
+    "    // The ground or the plan changed: every tile in the box is made anew.\n    changed(box=null){needed.clear();look.again=true;for(const t of have.values())if(!box||meet(t.box,box)){t.stale=true;t.parts=null}},",
+    "    // The ground or the plan changed: every tile in the box is made anew. off: how much of one is\n    // no longer as it lies (0 … 1), those that are wrong first.\n    changed(box=null,off=null){needed.clear();look.again=true;for(const t of have.values())if(!box||meet(t.box,box)){t.stale=true;t.parts=null;t.off=off?off(t):0}},\n    get wrong(){return [...have.values()].some(t=>t.off>.02)},",
+  ],
   ["engine/src/water/sea-ground.js", "const near=new Map(),wide=new Map(),", "let news=0\n  const near=new Map(),wide=new Map(),"],
   [
     "engine/src/water/sea-ground.js",
@@ -39,6 +58,14 @@ const OURS: [file: string, from: string, to: string][] = [
   ],
   // (the waves shown are those of a shore that is no more: the next ones get a third of the frames' time, not 1.2 ms of each)
   ["engine/src/water/water.js", "tideOf(chart)===tideOf(seen)?little:third", "tideOf(chart)===tideOf(seen)&&!seen.old?little:third"],
+  // (what lies near the eye is drawn twice for the foam that stands up on it, under 40 m: near in height too — from a helicopter all of it was)
+  [
+    "engine/src/water/tiles.js",
+    "  let close = length(max(max(least - U.eye.xy, U.eye.xy - most2), vec2f(0.0))) < ${HEAPS_FAR}.0;",
+    "  let eye = U.eye.xzy;\n  let close = length(max(max(near - eye, eye - last), vec3f(0.0))) < ${HEAPS_FAR}.0;",
+  ],
+  // (the squares of the far sea a third wider: 44 % fewer triangles, no difference seen at the edge or from 40 m)
+  ["engine/src/water/tiles.js", "const QUADS=8,HALF=128,", "const QUADS=8,HALF=96,"],
   // (bent on a ground that changed meanwhile: kept, old, until the next one is there — thrown away, nobody knew any more what breaks)
   [
     "engine/src/water/sea-ground.js",

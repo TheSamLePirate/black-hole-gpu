@@ -25,8 +25,13 @@ struct NearSeaU {
   // sea's x, z], then their speed [m/s], length and beam [m] (0: none)
   white: vec4f,
   ships: array<vec4f, 16>,
-  // x how much of the sky is overcast (0 … 1), y the rain (0 … 1)
+  // x how much of the sky is overcast (0 … 1), y the rain (0 … 1), z how steeply one of its pixels gives way to the next where its image is smaller
+  // (1: as straight as they lie — a glint then spreads over two of them)
   cloud: vec4f,
+  // xyz the way to the Sun, w 1 where some craft shade the sea; xyz the share of the light their shadow leaves it, w what a metre of the water keeps
+  // of green light
+  sun: vec4f,
+  shade: vec4f,
 }
 fn grain(p: vec2f) -> f32 {
   let i = floor(p);
@@ -78,6 +83,8 @@ fn way(p: vec2f) -> vec3f {
   return normalize(N.ahead.xyz + N.right.xyz * q.x + N.up.xyz * q.y);
 }
 @group(0) @binding(0) var<uniform> N: NearSeaU;
+// (the scene as the near sea has it where it works on a smaller image than the game's: sceneSmall)
+@group(0) @binding(16) var small: texture_2d<f32>;
 @group(0) @binding(1) var img: texture_2d<f32>;
 @group(0) @binding(2) var<storage, read> marks: array<vec2f>;
 @group(0) @binding(3) var<storage, read> depthIn: array<f32>;
@@ -157,6 +164,87 @@ fn skySeen(d: vec3f) -> vec3f {
 @group(0) @binding(8) var<storage, read_write> depthOut: array<f32>;
 @group(0) @binding(12) var motionOut: texture_storage_2d<rgba16float, write>;
 
+// The scene for a near sea drawn smaller than the image: of each of its pixels the game's nearest one, not a mean (a distance is one thing's).
+@compute @workgroup_size(8, 8)
+fn sceneSmall(@builtin(global_invocation_id) g: vec3u) {
+  let L = textureDimensions(sceneOut);
+  if (any(g.xy >= L)) { return; }
+  textureStore(sceneOut, g.xy, textureLoad(was, vec2i((vec2f(g.xy) + 0.5) * N.size.xy / vec2f(L)), 0));
+}
+fn alike(a: f32, b: f32) -> f32 {
+  if ((a <= 0.0) != (b <= 0.0)) { return 0.0; }
+  let off = (a - b) / (0.03 * max(a, b) + 0.12);
+  return 1.0 / (1.0 + off * off);
+}
+// The near sea at a pixel of the image. Smaller than it: between its four pixels about, those that saw the same thing of the scene as this
+// one does — the water's edge on a hull or a rock stays the game's —, and of them those at the distance of the nearest. Where nothing lies
+// before the scene, the scene's own fineness goes back on (what the four have of it is taken off, what the spray veils stays).
+fn nearAt(g: vec2u, a: vec4f) -> vec4f {
+  let L = textureDimensions(near);
+  if (L.x == u32(N.size.x)) { return textureLoad(near, vec2i(g), 0); }
+  let p = (vec2f(g) + 0.5) * vec2f(L) / N.size.xy - 0.5;
+  let f = clamp((fract(p) - 0.5) * max(N.cloud.z, 1.0) + 0.5, vec2f(0.0), vec2f(1.0));
+  var b: array<vec4f, 4>;
+  var s: array<vec4f, 4>;
+  var w: array<f32, 4>;
+  var best = 0;
+  for (var k = 0; k < 4; k++) {
+    let o = vec2i(k & 1, k >> 1);
+    let q = clamp(vec2i(floor(p)) + o, vec2i(0), vec2i(L) - 1);
+    b[k] = textureLoad(near, q, 0);
+    s[k] = textureLoad(small, q, 0);
+    let share = select(1.0 - f.x, f.x, o.x == 1) * select(1.0 - f.y, f.y, o.y == 1);
+    w[k] = (share + 1.0e-3) * (alike(a.w, s[k].w) + 1.0e-4);
+    if (w[k] > w[best]) { best = k; }
+  }
+  var sum = vec4f(0.0);
+  var scene = vec3f(0.0);
+  var all = 0.0;
+  for (var k = 0; k < 4; k++) {
+    let v = w[k] * (alike(b[best].w, b[k].w) + 1.0e-4);
+    sum += v * b[k];
+    scene += v * s[k].rgb;
+    all += v;
+  }
+  sum /= all;
+  let far = select(sum.w, b[best].w, b[best].w <= 0.0);
+  if (far <= 0.0 || (a.w > 0.0 && far >= a.w * 0.97 - 0.05)) { return vec4f(max(sum.rgb + a.rgb - scene / all, vec3f(0.0)), a.w); }
+  return vec4f(sum.rgb, far);
+}
+
+@group(0) @binding(17) var shadows: texture_2d<f32>;
+// How much of the Sun a craft keeps from the water at a place [m from the eye, y over the sea at rest]: its shadow on that sheet, read where the Sun's
+// way through the wave meets it — so the shadow bends over the waves. Its edge a hand wide.
+fn inShadow(p: vec3f, y: f32) -> f32 {
+  let q = p - N.sun.xyz * (y / max(N.sun.y, 0.03));
+  let z = dot(q, N.ahead.xyz);
+  if (z < 0.1) { return 0.0; }
+  let tans = vec2f(length(N.right.xyz), length(N.up.xyz));
+  let size = vec2f(textureDimensions(shadows));
+  let at = (vec2f(dot(q, N.right.xyz), dot(q, N.up.xyz)) / (tans * tans * z) * vec2f(0.5, -0.5) + 0.5) * size;
+  let wide = clamp(0.07 * size.y / (2.0 * tans.y * z), 0.6, 8.0);
+  var sum = 0.0;
+  for (var k = 0; k < 8; k++) {
+    let a = 2.399963 * (f32(k) + 0.5);
+    let c = vec2i(floor(at + wide * sqrt((f32(k) + 0.5) / 8.0) * vec2f(cos(a), sin(a))));
+    if (all(c >= vec2i(0)) && all(c < vec2i(size))) { sum += textureLoad(shadows, c, 0).r; }
+  }
+  return sum / 8.0;
+}
+
+@group(0) @binding(18) var looks: texture_2d<u32>;
+// The metres of water at a pixel over what lies under it (vendor/overclock picture-wgsl.js pack_look); 0: none.
+fn waterDepth(g: vec2u) -> f32 {
+  let L = textureDimensions(looks);
+  let q = textureLoad(looks, min(vec2u((vec2f(g) + 0.5) * vec2f(L) / N.size.xy), L - 1u), 0);
+  return select(0.0, exp2(-10.0 + 18.0 * f32((q.y >> 8u) & 16383u) / 16383.0), q.w != 0u);
+}
+/** How far to its side a ray that comes in the way `h` (its level part) goes on under the water, for each metre down. */
+fn bent(h: vec2f) -> vec2f {
+  let k = h / 1.333;
+  return k / sqrt(max(1.0 - dot(k, k), 0.05));
+}
+
 // Its image over the game's: whole near the eye, the game's own sea past `fade`; the scene's depths follow the water.
 @compute @workgroup_size(8, 8)
 fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
@@ -166,7 +254,7 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
   let a = textureLoad(was, vec2i(g.xy), 0);
   // (the cabin's own light, distance and motion stay)
   if (a.w > 0.0 && a.w < CABIN) { return; }
-  let b = textureLoad(near, vec2i(g.xy), 0);
+  let b = nearAt(g.xy, a);
   let under = N.fade.w > 0.5;
   // (nothing there: the open sky, seen through its spray — the game's own light when none)
   let far = select(smoothstep(N.fade.y, N.fade.z, b.w), 0.0, b.w <= 0.0 || under);
@@ -182,6 +270,34 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
     let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
     let foot = b.w * length(N.up.xyz) * 2.0 / N.size.y;
     seen = mix(seen, N.white.rgb, 0.92 * shipFoam(vec2f(N.right.w, N.ahead.w) + b.w * w.xz, foot));
+  }
+  if (N.sun.w > 0.5 && b.w > 0.0 && b.w < 1500.0 && !under && (a.w < 0.0 || b.w < a.w * 0.998 - 0.02)) {
+    let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
+    let y = N.up.w + b.w * w.y + b.w * b.w / 1.2742e7;
+    var dark = inShadow(b.w * w, y);
+    // (where the bed shows through, the shadow that lies on it: the eye's way bent down to it, the Sun's back up from there)
+    let deep = waterDepth(g.xy);
+    let clear = exp(-2.4 * N.shade.w * deep);
+    if (deep > 0.05 && clear > 0.03) {
+      let over = deep * (bent(w.xz) + bent(N.sun.xz));
+      dark = mix(dark, inShadow(b.w * w + vec3f(over.x, 0.0, over.y), y), clear);
+    }
+    if (dark > 0.0) {
+      // (what it mirrors of the sky stays; the light from within it, its foam and the Sun's glints go)
+      let sky_ = skySeen(vec3f(w.x, max(-w.y, 0.05), w.z)) * (0.02 + 0.98 * pow(1.0 - min(max(-w.y, 0.0) + 0.12, 1.0), 5.0));
+      let own = min(max(seen - sky_, vec3f(0.0)), N.white.rgb) * N.shade.rgb;
+      seen = mix(seen, min(seen, sky_) + own, dark);
+    }
+  }
+  // (from under the water: the shadow on the bed, less of it through more water)
+  if (N.sun.w > 0.5 && under && b.w > 0.0 && b.w < 300.0) {
+    let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
+    let deep = -(N.up.w + b.w * w.y);
+    if (deep > 0.3) {
+      let over = deep * bent(N.sun.xz);
+      let dark = inShadow(b.w * w + vec3f(over.x, deep, over.y), 0.0) * exp(-N.shade.w * b.w);
+      seen *= mix(vec3f(1.0), N.shade.rgb, dark);
+    }
   }
   // (the haze and the fog between: the horizon's own light, the way it is looked at)
   // (its water's alone: the scene's own pixels, clouds among them, have the game's air already)
@@ -200,7 +316,9 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
   textureStore(imgOut, g.xy, vec4f(min(mix(a.rgb, seen, k) * N.size.w, vec3f(6.0e4)), 1.0));
   // The water moves: its pixels taken whole, some of a frame before under them where that place was (post.wgsl meshMotion: z a moving
   // surface's, w its share of this frame — craftAlpha), or the histories would draw its foam out into smears.
-  let water = k > 0.02 && (a.w < 0.0 || under || b.w < a.w * 0.998 - 0.02);
+  // (the open sky with none of its spray before it: the game's own, its history kept — the whole sky was told to move as the water does)
+  let bare = b.w <= 0.0 && all(abs(seen - a.rgb) <= 0.02 * a.rgb + 1.0e-4);
+  let water = k > 0.02 && !bare && (a.w < 0.0 || under || b.w < a.w * 0.998 - 0.02);
   if (water) {
     let there = way(vec2f(g.xy) + 0.5 + N.jitter.xy) * select(2.0e4, b.w, b.w > 0.0) + vec3f(N.wasRight.w, N.wasUp.w, N.wasAhead.w);
     let z = max(dot(there, N.wasAhead.xyz), 1.0e-3);

@@ -30,7 +30,18 @@ import type { Vec3 } from "../physics";
 import { tideReach, tides } from "../sea/tide";
 import { cartToGeodetic, geodeticDirAt, squashedScale, WGS84_A, WGS84_F } from "./ellipsoid";
 import { IGN_GATE_SW } from "./scenery-data";
-import { DEPTH_Z, depthAt, depthGrid, depthUrls, fromLowWater, SHORE_TOP_M, SHORE_Z0, toMeanSea } from "./shore-relief";
+import {
+  DEPTH_Z,
+  depthAt,
+  depthGrid,
+  depthTiles,
+  depthUrls,
+  fromLowWater,
+  LastUsed,
+  SHORE_TOP_M,
+  SHORE_Z0,
+  toMeanSea,
+} from "./shore-relief";
 import {
   insideOutline,
   isLuxWinter,
@@ -3188,6 +3199,8 @@ export class EarthTiles {
     for (const L of this.levels) if (L.z >= SHORE_Z0) for (let s = 0; s < L.key.length; s++) add(L.key[s] ?? "", L.data[s]);
     for (const [key, c] of this.cache) add(key, c.h);
     for (const one of todo) if (gen === this.gen && shallow.has(one[4])) await this.deepen(...one);
+    // (the shore's one is at: its bed read again on them, though every tile had its own already)
+    if (this.depthsHeld.includes(place)) this.stamp++;
   }
   private readonly tellDepths = (place: string) => void this.depthsIn(place);
   /** Whether the map has a place dry (radians), whatever its height — a polder, a quay awash —; null: not known. */
@@ -3218,10 +3231,20 @@ export class EarthTiles {
       fy = mercY(Math.sin(lat), n),
       x = Math.floor(fx * n),
       y = Math.floor(fy);
-    const g = depthIn.get(`${DEPTH_Z}/${x}/${y}`);
+    const key = `${DEPTH_Z}/${x}/${y}`,
+      g = depthIn.get(key);
     if (!g) return null;
+    depthAsked.get(key);
     const v = depthAt(g, fx * n - x, fy - y);
     return Number.isNaN(v) ? null : -v;
+  }
+  private depthsHeld: string[] = [];
+  /** The depths about a shore one is at [rad, m]: never let go while it is told so — asked again if they had been. */
+  holdDepths(lat: number, lon: number, reach: number) {
+    const keys = depthTiles(lat, lon, reach);
+    depthAsked.hold(keys);
+    for (const k of keys) void seaDepths(k);
+    this.depthsHeld = keys;
   }
   /** each tile's highest height (worked out once) */
   private tops = new WeakMap<Float32Array, number>();
@@ -4626,7 +4649,7 @@ const roadFiles = new Map<string, Promise<ArrayBuffer | null>>();
 /** (25 Nov 2026) the relief's levels whose ground is levelled under the inland water (water-flatten.ts): a texel of 19 m and finer */
 export const FLATTEN_Z0 = 13;
 /** the depths, the last tiles' kept, a few asked at once: public services, about a second each */
-const depthAsked = new Map<string, Promise<Float32Array | null>>();
+const depthAsked = new LastUsed<Promise<Float32Array | null>>(64);
 const depthIn = new Map<string, Float32Array>();
 /** whether some measured depths are in (their credit) */
 export const depthsRead = () => depthIn.size > 0;
@@ -4674,12 +4697,7 @@ function seaDepths(key: string): Promise<Float32Array | null> {
       else depthActive--;
     }
   })();
-  depthAsked.set(key, p);
-  if (depthAsked.size > 64) {
-    const old = depthAsked.keys().next().value!;
-    depthAsked.delete(old);
-    depthIn.delete(old);
-  }
+  for (const old of depthAsked.set(key, p)) depthIn.delete(old);
   return p;
 }
 /** told of the depths come in, by their tile */

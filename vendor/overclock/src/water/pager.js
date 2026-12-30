@@ -109,7 +109,7 @@ export function waterPager({plan,renderer,add,remove,changed,turns,tiles=TILES,d
     }
   }
   const missing=()=>{look();return list.find(q=>!have.has(q.key))??null}
-  const stale=()=>[...have.values()].filter(t=>t.ready&&t.stale).sort((a,b)=>away(a.box,eye)-away(b.box,eye))[0]??null
+  const stale=()=>[...have.values()].filter(t=>t.ready&&t.stale).sort((a,b)=>(b.off>.02)-(a.off>.02)||away(a.box,eye)-away(b.box,eye))[0]??null
 
   const also=(...box)=>!!floods?.touches(...box)
   // Land alone, if somebody has read it already.
@@ -154,7 +154,7 @@ export function waterPager({plan,renderer,add,remove,changed,turns,tiles=TILES,d
     have.set(q.key,tile)
     const parts=tile.parts
     tile.stale=false;tile.parts=null
-    if(parts?.length&&tile.water&&q.t){await patch(tile,parts);made++;ms+=performance.now()-began;return}
+    if(parts?.length&&tile.water&&q.t){await patch(tile,parts);tile.off=0;made++;ms+=performance.now()-began;return}
     const area={origin:[q.box[0]-APRON*cell,q.box[1]-APRON*cell],cell,width:n,height:n}
     const region=await land(area,q.box)??await plan.compose(area,{work,also})
     let wet=also(...q.box)
@@ -173,7 +173,7 @@ export function waterPager({plan,renderer,add,remove,changed,turns,tiles=TILES,d
       if(have.get(q.key)!==tile){water.dispose();return}
       tile.water=water;add(water)
     }
-    tile.ready=true;made++;ms+=performance.now()-began
+    tile.ready=true;tile.off=0;made++;ms+=performance.now()-began
     look.again=true
   }
   async function makeAll(){
@@ -251,7 +251,8 @@ export function waterPager({plan,renderer,add,remove,changed,turns,tiles=TILES,d
       if(work.hurry&&!rushing)work.rush(false)
       if(!making&&(missing()||stale()))makeAll()
       if(!settling&&unsettled())settleAll()
-      work.grant(page)
+      // (thrice as much while some lie on a ground that is no more)
+      work.grant([...have.values()].some(t=>t.off>.02)?3*page:page)
     },
     // All that the eye at `at` needs, as fast as it goes.
     async settled(at){
@@ -265,8 +266,10 @@ export function waterPager({plan,renderer,add,remove,changed,turns,tiles=TILES,d
       }finally{rushing--}
     },
     get busy(){return !done()},
-    // The ground or the plan changed: every tile in the box is made anew.
-    changed(box=null){needed.clear();look.again=true;for(const t of have.values())if(!box||meet(t.box,box)){t.stale=true;t.parts=null}},
+    // The ground or the plan changed: every tile in the box is made anew. off: how much of one is
+    // no longer as it lies (0 … 1), those that are wrong first.
+    changed(box=null,off=null){needed.clear();look.again=true;for(const t of have.values())if(!box||meet(t.box,box)){t.stale=true;t.parts=null;t.off=off?off(t):0}},
+    get wrong(){return [...have.values()].some(t=>t.off>.02)},
     // The water drawn at a place, from the finest tile that is there: null
     // where it is dry, undefined where nothing is known yet.
     at(x,z){

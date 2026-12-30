@@ -527,6 +527,7 @@ export interface Settings extends DroneTuning {
   gisFlight: boolean; // (PLAN-GIS-VIEWER-AAA V1) « GIS data »: the GIS project's layers drawn with a craft too (aircraft, spacecraft, space) — each layer's ✈ chooses
   seaLife: boolean; // the sea's own life where the AIS shows no ship near (game/seasim.ts): cargo ships, tankers, ferries, fishing and sailing boats, at anchor
   nearSea: "off" | "low" | "medium" | "high"; // the sea up close (sea/near-sea.ts): breakers, foam, the wash on the sand, the view under water
+  nearSeaRes: 0.6 | 0.75 | 1; // the side of its image over the game's own (Sam, 30 Dec 2026: the player's choice, 75 % at first)
   seaState: "auto" | "calm" | "slight" | "moderate" | "rough" | "storm"; // the Earth's sea: as the weather raises it, or the player's own (sea/marine.ts pickedSea)
   tide: "auto" | "high" | "low" | "mean"; // the Earth's tide: the place's and the date's (sea/tide.ts), the fortnight's highest or lowest water, none
   seaFrom: number; // where a chosen swell comes from [° true]
@@ -1024,6 +1025,7 @@ export function defaultSettings(): Settings {
     atcRadio: "auto",
     tcas: true,
     nearSea: "medium",
+    nearSeaRes: 0.75,
     seaState: "auto",
     tide: "auto",
     seaFrom: 270,
@@ -2660,6 +2662,7 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   atcRadio: "pref",
   tcas: "pref",
   nearSea: "pref",
+  nearSeaRes: "pref",
   seaState: "pref",
   tide: "pref",
   seaFrom: "pref",

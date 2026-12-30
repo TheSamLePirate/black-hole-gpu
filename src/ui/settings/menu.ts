@@ -165,6 +165,7 @@ export const PLAYER_MENU: PlayerGroup[] = [
       "earthGrass",
       "earthGrassDensity",
       "nearSea",
+      "nearSeaRes",
       "seaState",
       "seaFrom",
       "tide",

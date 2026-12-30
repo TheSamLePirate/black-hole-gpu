@@ -8,7 +8,7 @@ import { type At, holdOf, type Shore, SKIES, TAKES, type Take } from "./mer-film
 
 // « KERR — Le bord de mer » (docs/VIDEOS-PROMO.md §16 — Sam, 29 Dec 2026) — class: tool-media. The shots of mer-film.ts filmed frame by frame: the
 // shore found where the game reads it, the Sun put at the height asked, the sky, the swell, the ships, the helicopter on its autopilot (its own flight,
-// nothing on rails), then the film's own camera.
+// nothing on rails), then the film's own camera. Duration: ~5 min a shot on kerr-mini, its loading included.
 //   PROMO_MER=aube,raz    some shots (all by default)
 //   PROMO_MER_SPAN=0.1    each shot's camera played over that share of its time: its framing seen fast (a scouting, not a film)
 // Output: remote-results/promo-mer (film, film.wav, cuts.json, shots.json, stills/: the first, middle and last frame of each shot).

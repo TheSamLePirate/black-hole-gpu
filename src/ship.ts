@@ -491,15 +491,24 @@ export function innerBox([x, y, w, h]: readonly number[], W: number, H: number):
 }
 
 /** Whether a craft has its image in the sea: a ship always, an aircraft low over it — seen from over the water alone. From under it the image,
- *  drawn below the surface, stood upside down on the seabed (a sail off Porquerolles — Sam, 30 Dec 2026). */
-export const imagedInSea = (sea: ShipView["sea"], always?: boolean): boolean => !!sea && !sea.under && (always ?? sea.flown);
+ *  drawn below the surface, stood upside down on the seabed (a sail off Porquerolles — Sam, 30 Dec 2026). Nor where the near sea mirrors what stands
+ *  before it itself, wave by wave (`sea.near`): this image, a calm sheet's, did not follow the water (Sam, 30 Dec 2026). `away`: how far it is [m]. */
+export const imagedInSea = (sea: ShipView["sea"], always?: boolean, away = Number.POSITIVE_INFINITY): boolean =>
+  !!sea && !sea.under && away >= (sea.near ?? 0) && (always ?? sea.flown);
 
+interface SeaCast {
+  pipe: GPURenderPipeline | null;
+  tex: GPUTexture | null;
+  bind: GPUBindGroup | null;
+  of: GPUBuffer | null;
+}
 export interface ShipView {
   /** Camera translation near a walking observer needs a fresh map each frame. */
   forceShadow?: boolean;
   /** the sea about the camera, the craft mirrored in it: its plane (camera axes: n·p = d, n up — the ellipsoid's
-   *  h = 0 —), its significant height [m], a clock [s], the flown craft (and the aircraft near it) over the sea, the eye under it */
-  sea?: { n: V3; d: number; hs: number; t: number; flown: boolean; under: boolean } | null;
+   *  h = 0 —), its significant height [m], a clock [s], the flown craft (and the aircraft near it) over the sea, the eye under it; how far
+   *  the near sea's own water reaches, 0 none [m] */
+  sea?: { n: V3; d: number; hs: number; t: number; flown: boolean; under: boolean; near?: number } | null;
   /** (decision 42) the key light's direction in the camera's axes (the near world's star), null none: the craft's shadow map kept
    *  while it turns by under 0.3° against the craft */
   keyDir?: V3 | null;
@@ -1125,7 +1134,7 @@ export class ShipRenderer {
   /** the flown F-35's nozzle exit now (ship frame): where its plume starts, which way */
   private jetExit: { p: V3; d: V3 } | null = null;
   /** this frame's draws: mesh, and whether in the shadow map */
-  private draws: { mesh: Mesh; shadow: boolean; cabin?: boolean; inst: number; mirror?: boolean; runs?: number[] }[] = [];
+  private draws: { mesh: Mesh; shadow: boolean; cabin?: boolean; inst: number; mirror?: boolean; runs?: number[]; sea?: number }[] = [];
   /** the runs' arrays kept from an image to the next (the hull's, the flight deck's) */
   private runsKept: [number[], number[]] = [[], []];
   /** the craft's own shading pipelines: each asked once its mesh is in (off the page's thread), the hulls' common one — the same
@@ -3285,6 +3294,68 @@ export class ShipRenderer {
     return null;
   }
 
+  private seaCast: SeaCast | null = null;
+  /**
+   * What the craft less than `most` [m] away shade of the sea at rest, in an image of the view's size (ship.wgsl seaShadowVs): the near sea lays it on its
+   * waves (Sam, 30 Dec 2026: « ils ne font pas d'ombre sur la mer »). After their own passes, on the same places; null: none casts any, or its pipeline is
+   * still being made.
+   */
+  encodeSeaShadow(enc: GPUCommandEncoder, W: number, H: number, most: number): GPUTexture | null {
+    const cast = this.draws.filter((dr) => dr.sea !== undefined && dr.sea < most);
+    if (!cast.length || !this.module || !this.shipVertex) return null;
+    const d = this.device;
+    if (!this.seaCast) {
+      const mine: SeaCast = { pipe: null, tex: null, bind: null, of: null };
+      this.seaCast = mine;
+      d.createRenderPipelineAsync({
+        label: "ship: shadow on the sea",
+        layout: "auto",
+        vertex: { ...this.shipVertex, entryPoint: "seaShadowVs" },
+        fragment: { module: this.module, entryPoint: "seaShadowFs", targets: [{ format: "r8unorm" }] },
+        primitive: { topology: "triangle-list", cullMode: "none" },
+      }).then(
+        (p) => (mine.pipe = p),
+        (e) => console.error("ship: shadow on the sea:", e),
+      );
+    }
+    const C = this.seaCast;
+    if (!C.pipe) return null;
+    if (C.tex?.width !== W || C.tex.height !== H) {
+      C.tex?.destroy();
+      C.tex = d.createTexture({
+        label: "ship: shadow on the sea",
+        size: [W, H],
+        format: "r8unorm",
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      });
+    }
+    if (!C.bind || C.of !== this.instBuf) {
+      C.of = this.instBuf;
+      C.bind = d.createBindGroup({
+        layout: C.pipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: this.uniform } },
+          { binding: 1, resource: { buffer: this.shBuf } },
+          { binding: 12, resource: { buffer: this.instBuf } },
+        ],
+      });
+    }
+    const rp = enc.beginRenderPass(
+      this.pass("ship: shadow on the sea", {
+        colorAttachments: [{ view: C.tex.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] }],
+      }),
+    );
+    rp.setPipeline(C.pipe);
+    rp.setBindGroup(0, C.bind);
+    for (const dr of cast) {
+      rp.setVertexBuffer(0, dr.mesh.vbuf);
+      rp.setIndexBuffer(dr.mesh.ibuf, "uint32");
+      rp.drawIndexed(dr.mesh.solid ?? dr.mesh.count, 1, 0, 0, dr.inst);
+    }
+    rp.end();
+    return C.tex;
+  }
+
   /** Probe → box mips, GGX pre-filtered mips, spherical harmonics (after the tracer's env pass). */
   encodeEnv(enc: GPUCommandEncoder) {
     if (!this.envBinds) return;
@@ -3704,6 +3775,8 @@ export class ShipRenderer {
       big?: boolean;
       pad?: ShipInstance["pad"];
       mirror: boolean;
+      /** over the sea about, whatever mirrors it */
+      sea?: boolean;
       fins?: number[];
       motor?: ShipInstance["motor"];
       ground?: ShipInstance["ground"];
@@ -3714,7 +3787,17 @@ export class ShipRenderer {
       ? // (hidden where the scene holds something nearer — far — whenever the eye is outside it: a spectator's, an outside view's. 25 Nov
         // 2026: the flown craft was tested only placed by a spectator; the « around » view 24 m before it on Mont Faron drew it over
         // a tree's crown 5–6 m from the eye — every one of its pixels)
-        [{ id: this.vessel, R, t, shadow: true, far: !!v.place || !v.inside, mirror: imagedInSea(sea) }]
+        [
+          {
+            id: this.vessel,
+            R,
+            t,
+            shadow: true,
+            far: !!v.place || !v.inside,
+            mirror: imagedInSea(sea, undefined, Math.hypot(...t)),
+            sea: !!sea?.flown,
+          },
+        ]
       : [];
     // (a launch pad's parts, the Shuttle's stack: once their own pipeline is there — the common one does not know their materials)
     for (const o of v.others ?? [])
@@ -3738,7 +3821,9 @@ export class ShipRenderer {
           thrust: o.thrust,
           big: o.big,
           pad: o.pad,
-          mirror: imagedInSea(sea, o.mirror),
+          mirror: imagedInSea(sea, o.mirror, Math.hypot(...o.t)),
+          // (its shadow: on the bed too, for an eye under the water)
+          sea: !!sea && (o.mirror ?? sea.flown),
           fins: o.fins,
           motor: o.motor,
           ground: o.ground,
@@ -3951,6 +4036,7 @@ export class ShipRenderer {
         cabin: i === 0 && inCabin,
         inst: i,
         mirror: it.mirror && !(i === 0 && inCabin),
+        sea: it.sea && !(i === 0 && inCabin) ? Math.max(Math.hypot(...it.t) - me.bound.r, 0) : undefined,
       });
       // (the Ranger's landing gear, out: drawn with it — its own mesh, the craft's instance)
       const gear = it.id === "ranger" && !(i === 0 && inCabin) && (v.gear?.ext ?? 0) > 0 ? this.gearMesh() : null;
