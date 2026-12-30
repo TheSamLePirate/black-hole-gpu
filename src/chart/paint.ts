@@ -4,7 +4,7 @@
 // the same in the worker (chart/worker.ts) and, where there is none, on the page.
 
 import { classifyRings, VectorTile } from "@mapbox/vector-tile";
-import { TileReader } from "../../system/tile-reader";
+import { TileReader } from "../system/tile-reader";
 import type { ChartBody } from "./urls";
 
 export type ChartBase = "night" | "relief" | "satellite";

@@ -238,7 +238,7 @@ station and the fleet's craft. A spacecraft's place clicked offers **Land here**
 the day with the real one; the wind in barbs (a flag 50 kt, a long stroke 10, a short one 5); each airfield ringed by its flight category, with
 what limits it. The airfield's card says its wind, visibility, ceiling and rain. It is the weather the game flies.
 
-**The Moon and Mars** (`src/ui/chart/planets.ts`): the same chart from NASA's Trek mosaics (Moon: LRO WAC; Mars: Viking), shaded close in by the
+**The Moon and Mars** (`src/chart/planets.ts`): the same chart from NASA's Trek mosaics (Moon: LRO WAC; Mars: Viking), shaded close in by the
 measured relief (LOLA; HRSC and MOLA); the seas, craters, mountains and landing sites named; the terrain warning and its profile. No flight plan,
 no weather, no airfields there.
 

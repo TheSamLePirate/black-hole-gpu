@@ -12,7 +12,7 @@ const srv = Bun.serve({
   port: 0,
   routes: {
     "/": page,
-    "/chart-worker.js": () => worker("./src/ui/chart/worker.ts"),
+    "/chart-worker.js": () => worker("./src/chart/worker.ts"),
     "/runways/*": (q) => new Response(Bun.file(`assets/runways/v1/${new URL(q.url).pathname.split("/").pop()}`)),
   },
   development: { hmr: false },

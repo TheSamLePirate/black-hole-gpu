@@ -11,9 +11,17 @@ describe.skipIf(!E2E)("the maps", () => {
   const shots = process.env.E2E_SHOTS;
   const shot = async (n: string) => shots && a.shot(`${shots}/${n}.png`);
   const st = () =>
-    a.js<{ lat: number; lon: number; rangeKm: number; follow: boolean; auto: boolean; base: string; complete: boolean; drawMs: number }>(
-      `__bh.flight.hud.tacMap.state()`,
-    );
+    a.js<{
+      lat: number;
+      lon: number;
+      rangeKm: number;
+      follow: boolean;
+      auto: boolean;
+      base: string;
+      complete: boolean;
+      drawMs: number;
+      worker: boolean;
+    }>(`__bh.flight.hud.tacMap.state()`);
   const box = (sel: string) =>
     a.js<{ x: number; y: number; w: number; h: number }>(
       `(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`,
@@ -39,6 +47,8 @@ describe.skipIf(!E2E)("the maps", () => {
     const s0 = await st();
     console.log(`  ${JSON.stringify(s0)}`);
     expect(s0.follow).toBe(true);
+    // (its tiles painted by chart-worker.js, not by the page in its place)
+    expect(s0.worker).toBe(true);
     const m = await box("[data-testid=jetmap]");
     const cx = m.x + m.w / 2,
       cy = m.y + m.h / 2;

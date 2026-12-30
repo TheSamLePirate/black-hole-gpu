@@ -1,7 +1,7 @@
 // The Moon's and Mars's tiles of the chart (docs/PLAN-CARTES-AAA.md C7): their mosaics in degrees laid on the Mercator tile, the measured relief
 // shading them close in, their heights kept for the elevation under the pointer and the terrain's warning.
 
-import { LOLA_TILE, lolaDecode, lolaUnit } from "../../system/lola-codec";
+import { LOLA_TILE, lolaDecode, lolaUnit } from "../system/lola-codec";
 import { HEIGHTS_N, type MakeCanvas, type PaintJob, type Style, shade } from "./paint";
 import { BODY_RADIUS, demUrl, MOSAICS } from "./urls";
 

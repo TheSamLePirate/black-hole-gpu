@@ -395,6 +395,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 05:22 UTC — `main` réparée : le worker des cartes ne contient plus rien de l'interface (§7)
+
+- Contribution à la destination : un worker n'embarque que ce qu'il lit ; ce contrat est désormais contrôlé avant chaque push.
+- Réalisé : `worker`, `load`, `paint`, `urls` et `planets` passent de `src/ui/chart/` à `src/chart/` ; `tests/build-entries.test.ts`, inchangé, devient une garde de `check:tests` ; `tacMap.state().worker` dit si
+  les tuiles sont peintes par le worker ou, à défaut, par la page, et l'e2e `cartes` l'exige.
+- Preuves : la mise en ligne de `10e982348` était rouge sur ce seul test ; vert ici. Site de production construit et joué sur le Mac mini (M1) : `cartes` 6/6 ; le même site sans `chart-worker.js` fait échouer le test.
+- Limites : le site publié ferait 898 Mo (compté ici comme la CI le compte) pour un plafond de 900 ; il en faisait 897 avant les cartes. La prochaine fusion qui ajoute des images ou des films devra alléger autre chose.
+
 ### 2026-12-30 05:00 UTC — Une seule carte de vol, la météo, la Lune et Mars, l'ordinateur de bord à la manette (§19)
 
 - Contribution à la destination : expérience complète (§19) ; une responsabilité (la carte du vol) à la place de trois fenêtres ; `missionmap.ts` et `routepanel.ts` retirés.
