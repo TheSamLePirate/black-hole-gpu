@@ -403,6 +403,13 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 23:45 UTC — Un appareil quitté emporte ses messages (§19)
+
+- Contribution à la destination : ce qui est écrit à l'écran vaut pour l'appareil piloté.
+- Réalisé (`fix/messages-ancien-appareil`) : la radio d'un combat et les annonces d'un appareil s'arrêtent avec eux, ses alarmes aussi (`src/audio/leftbehind.ts`) ; la salle, la mission, Houston, TARS et la tour restent. Plus de « Impact dans 32 s » quand un F-35 est placé en combat.
+- Preuves : le défaut reproduit image par image sur kerr-mini (ancien code) ; tests unitaires avec témoins ; e2e `craft-messages`.
+- Limites : essayé du Ranger au F-35 puis au H145 ; les autres passages sont tenus par les tests unitaires.
+
 ### 2026-12-30 23:15 UTC — À pied, la boussole mène à la porte de l'appareil (§19)
 
 - Contribution à la destination : une seule mesure pour tous ses lecteurs ; le joueur suit la boussole et monte à bord.
