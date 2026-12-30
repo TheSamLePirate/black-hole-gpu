@@ -1,12 +1,12 @@
 {
  "domain": "crew",
  "text": "the crew's orders: ui/crew-exec.ts CrewExec.handle (sender, lock, pace, family, answer), approachAnswer",
- "date": "2026-12-28T11:38:50.181Z",
- "commit": "e9c926f",
+ "date": "2026-12-30T19:20:15.077Z",
+ "commit": "e5d25447f",
  "dirty": false,
- "host": "runnervmee2he",
- "mutants": 25,
- "killed": 25,
+ "host": "mini-de-olivier.home",
+ "mutants": 28,
+ "killed": 28,
  "score": 1,
  "threshold": 0.9,
  "verify": [
