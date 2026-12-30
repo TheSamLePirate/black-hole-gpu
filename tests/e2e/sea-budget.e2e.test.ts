@@ -48,6 +48,10 @@ const CUTTER = `(() => { const P = __bh.renderer.prof, E = GPUCommandEncoder.pro
   globalThis.__cut = (l) => ((out = l), 1); return 1; })()`;
 /** the passes that are neither the ground's nor the near sea's, by what they serve */
 const PASSES: Record<string, string> = {
+  // (every named pass empty: what an image takes with nothing drawn in it)
+  floor: `__cut(["*"])`,
+  // (the near sea's small full-screen passes, nameless: Three's)
+  small: `__cut([2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => "near sea: drawing " + n))`,
   display: `__cut(["display"])`,
   post: `__cut(["taau", "temporal", "resolve", "bloom*"])`,
   bloom: `__cut(["bloom*"])`,
@@ -70,6 +74,8 @@ const CUTS: Record<"edmunds" | "earth", Record<string, string>> = {
     ...SHARED,
     all: "r.liteSkip = 131072",
 
+    // (the relief read and marched as before 30 Dec 2026: its « saving » is minus what the change gave)
+    before: "r.liteSkip = 128",
     normal: "r.liteSkip = 64",
     shadow: "r.liteSkip = 4",
     rocks: "r.liteSkip = 512",

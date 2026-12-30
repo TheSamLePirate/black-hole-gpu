@@ -53,6 +53,13 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   plus (réglé le même jour) ; une caméra libre au même endroit peut encore le montrer.
 - **Cause supposée** : sous l'eau, le fond de l'eau proche est dessiné jusque sur la terre, par-dessus le décor du jeu ; pas vérifié. **Piste** : au-dessus du niveau de l'eau, garder l'image du jeu.
 
+### Edmunds, là où la mer proche n'est pas : le bord de l'eau est dessiné une dizaine de mètres trop bas (relevé le 30 décembre 2026, `feat/mer-optim`, ce Mac)
+
+- **Vu**, rivages A et C, mer proche éteinte : la profondeur qui colore le sol n'est pas celle du pixel, mais celle du dernier pas proche de son ombre, jusqu'à 30 m vers l'étoile (`trace.wgsl`, `shadeNear`). Mer proche
+  allumée, aucune différence visible aux quatre rivages regardés.
+- **Pas réglé** : avec la vraie profondeur (`liteSkip` 256), l'eau remonte d'une dizaine de mètres sur la plage, avec un bord en escalier (le point est arrondi à un demi-mètre). Le trait de côte dessiné bougerait : à montrer à Sam.
+- **Piste** : la vraie profondeur, son bord adouci sur un demi-mètre.
+
 ### Edmunds : une marche de sable d'un mètre, en escalier, au bord de quelques rivages (relevé le 30 décembre 2026, ce Mac)
 
 - **Vu** : à 57,77196° S, 189,14932° E, le sable s'arrête 0,9 m au-dessus de l'eau et le fond commence 1,6 m dessous ; vu de 40 m, le bord est en dents d'un mètre.
