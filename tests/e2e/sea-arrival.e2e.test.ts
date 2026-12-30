@@ -45,10 +45,14 @@ const HOLD = `(() => { const c = __bh.camera, clamp = (x, a, b) => Math.min(Math
 const WATCH = `(async () => { const r = __bh.renderer, c = __bh.camera, out = []; let n = r.completedFrames, at = r.lastDoneAt, low = 1e9, high = -1e9, near = 1e9;
   for (const t0 = performance.now(); performance.now() - t0 < ${SECONDS * 1000}; ) { await new Promise((q) => requestAnimationFrame(q)); const alt = c.geoNow()?.alt; if (alt !== undefined && performance.now() - t0 > 8000) { low = Math.min(low, alt); high = Math.max(high, alt); const X = __bh.fleet.pose(__bh.fleet.active, __bh.sim.time)?.X; if (X) near = Math.min(near, __bh.sys.heightOverGround("earth", X, __bh.sim.time)); }
     if (r.completedFrames !== n) { const k = r.completedFrames - n, ms = (r.lastDoneAt - at) / k; for (let i = 0; i < k; i++) out.push([+ms.toFixed(2), r.earthTiles.pending + r.earthTiles.orthoPending, r.compilesPending ? 1 : 0, +((performance.now() - t0) / 1000).toFixed(1)]); n = r.completedFrames; at = r.lastDoneAt; } }
-  // (the time held at once: the hills are a few seconds on, and what waits for the test to answer flew into them)
+  const ran = ${RUNS};
+  // (the time held at once: the hills are a few seconds on, and what waits for the test to answer flew into them. The water then runs ahead, for an eye
+  // that has stopped, as it must: counted before)
   if (!window.__on) __bh.settings.animate = false;
-  return { frames: out, low, high, near, lost: c.airFlight.failure ?? null, sea: r.nearSea?.state ?? null }; })()`;
+  return { frames: out, ran, low, high, near, lost: c.airFlight.failure ?? null, sea: r.nearSea?.state ?? null }; })()`;
 interface Seen {
+  /** the water's runs ahead, from the fourth second on */
+  ran: number;
   frames: [ms: number, awaited: number, compiling: number, at: number][];
   low: number;
   high: number;
@@ -97,7 +101,7 @@ test.skipIf(!E2E || (!!wanted && !wanted.some((w) => w in COASTS)))(
           await app.shot(`${OUT}/${name}.png`);
           await whole(app, name);
           await app.js(
-            `(window.__high = ${ALOFT}, __bh.game.flyAt(${P.lat}, ${P.lon}, ${ALOFT}, ${P.hdg}, 110), __bh.settings.animate = true, __bh.refresh(), 1)`,
+            `(window.__high = ${ALOFT}, __bh.game.flyAt(${P.lat}, ${P.lon}, ${ALOFT}, ${P.hdg}, 110), __bh.camera.pilot.throttle = 0.5, __bh.settings.animate = true, __bh.refresh(), 1)`,
           );
           const awaited = seen.frames.filter((f) => f[1] > 0 && !f[2]),
             compiling = seen.frames.filter((f) => f[2]);
@@ -110,7 +114,7 @@ test.skipIf(!E2E || (!!wanted && !wanted.some((w) => w in COASTS)))(
             height: [Math.round(seen.low), Math.round(seen.high)],
             overGround: Math.round(seen.near),
             sea: seen.sea,
-            ranAhead: await app.js<number>(RUNS),
+            ranAhead: seen.ran,
           };
           all[name] = { ...said, frames: seen.frames };
           console.log(`${name}: ${JSON.stringify(said)}`);
@@ -166,7 +170,7 @@ test.skipIf(!E2E || (!!wanted && !wanted.includes("edmunds")))(
           compiling: figures(seen.frames.filter((f) => f[2]).map((f) => f[0])),
           worstAt: [...seen.frames].sort((a, b) => b[0] - a[0]).slice(0, 6),
           drawn,
-          ranAhead: await app.js<number>(RUNS),
+          ranAhead: seen.ran,
           // (all of them, by their second in the pass: the leap to its beginning has its own)
           ranAt: await app.js<number[]>(
             `performance.getEntriesByName("water: running ahead").map((e) => +((e.startTime - window.__since) / 1000 + 4).toFixed(2)).filter((s) => s > 0)`,
