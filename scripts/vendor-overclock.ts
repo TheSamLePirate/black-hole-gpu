@@ -85,23 +85,21 @@ const OURS: [file: string, from: string, to: string][] = [
     "!(have&&charts.from(have.key,x,z,tide())<.58)",
     "!(have&&!have.old&&charts.from(have.key,x,z,tide())<.58)",
   ],
-  // (an eye carried along — an aircraft — is not one that leapt: a long image took it past half the live square, the water ran ahead for a second of the
-  // card's time, the eye was a hundred metres on, and it ran ahead again, once a second off Bormes, 30 Dec 2026. What it flies over goes on as it
-  // comes; the water runs ahead once the eye is slow again)
+  // (an eye carried along — an aircraft — is not one that leapt: src/sea/near/carried.ts says when the water runs ahead for it)
   [
     "engine/src/water/water.js",
-    "resting=0,looked=null,primed=false,anew=false,",
-    "resting=0,looked=null,primed=false,anew=false,carried=false,borne=false,slow=0,wall=0,owesRun=false,",
+    "floods={},breaks={},skyline=null,onProgress}){\n",
+    "floods={},breaks={},skyline=null,ride=null,onProgress}){\n",
   ],
   [
     "engine/src/water/water.js",
     "      // (Water that comes into the live square as the eye walks up to it has\n",
-    "      // (Metres a second: an eye carried along, neither walking nor thrown elsewhere.)\n      // (By the watch: the clock given goes on by a tenth of a second at most a picture, and one of .95 s at 110 m/s seemed a leap of 1 040 m/s.)\n      const past=wall?(start-wall)/1e3:0,pace=last&&past>0&&past<3?Math.hypot(eye[0]-last[0],eye[1]-last[1])/past:0\n      wall=start\n      // (At the first picture nobody knows: the second one says. And an eye that was carried has stopped only once it has stood for a\n      // third of a second: one picture that takes its time does not stop an aircraft.)\n      if(pace>(carried?8:15)&&pace<1000){carried=borne=true;slow=0}else if(!last)carried=true;else{slow+=past;if(!borne||slow>.3||pace>=1000)carried=borne=false}\n      if(owesRun&&!carried){owesRun=false;anew=true}\n      // (Water that comes into the live square as the eye walks up to it has\n",
+    "      if(ride?.step(eye,start))anew=true\n      // (Water that comes into the live square as the eye walks up to it has\n",
   ],
   [
     "engine/src/water/water.js",
     "      hurried=ahead>0&&cut&&(live.reaches(eye)||!!wide?.reaches(eye))\n",
-    "      hurried=ahead>0&&cut&&(live.reaches(eye)||!!wide?.reaches(eye))\n      if(hurried&&carried){hurried=false;owesRun=true}\n",
+    "      hurried=ahead>0&&cut&&(live.reaches(eye)||!!wide?.reaches(eye))\n      if(hurried&&ride)hurried=ride.asks()\n",
   ],
 ];
 /** where a file of theirs goes in our copy */
