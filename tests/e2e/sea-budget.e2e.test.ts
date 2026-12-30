@@ -61,8 +61,9 @@ const PASSES: Record<string, string> = {
   probe: `__cut(["ship probe*", "sky ambient"])`,
   geometry: `__cut(["terrain raster*", "body raster*", "scenery raster*", "occlusion depth"])`,
   gamewater: `__cut(["earth water*", "sea fft"])`,
-  // the near sea's (Three's passes are nameless, told by their order: it changes with the image's size — « drawing 11 » was one of the ten reduced images
-  // on one Mac, the water itself on the other)
+  // the near sea's (Three's passes are nameless, told by their order: 1 the scene up to the water, 2 to 11 the reduced images behind it, then the water and
+  // the finish; the order moves with the image's size. A pass left empty hands black to what reads it: its « saving » is not always its own — the reduced
+  // images « saved » 4 to 10 ms emptied, and nothing once really gone, 30 Dec 2026)
   look: `__cut(["near sea: look"])`,
   surface: `__cut(["near sea: drawing 1", "near sea: drawing 12", "near sea: drawing 13"])`,
   moving: `__cut(["near sea: water", "near sea: at rest", "near sea: ripples", "near sea: wind waves"])`,

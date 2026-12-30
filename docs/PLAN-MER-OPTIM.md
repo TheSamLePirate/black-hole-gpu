@@ -41,13 +41,15 @@ Au-dessous de 16,7 ms, l'écran à 60 Hz de kerr-mini borne la mesure : toutes l
 
 **P1 — l'ombre du relief d'Edmunds, à image identique : fait** (064f9e7cf). Au plus : ce que rend l'ombre éteinte, 13 à 15 ms au rivage A, 6 à 8 au D.
 
-- Au-delà de la carte d'ombre (4 km), chaque pixel cherchait des montagnes jusqu'à 6 km de haut, seize octaves de bruit par pas. Il s'arrête maintenant au plus haut sol que son climat permet (`edmundsCeil`) : quelques centaines
-  de mètres sur une plage. La hauteur du point du pixel, calculée deux fois, ne l'est plus qu'une.
-- **Mesuré**, l'ancien chemin remis puis retiré sur la même vue, trois runs (`budget-3`, `budget-4` et `112302`) : **2,8 à 5,1 ms rendues au run 4**, 1,5 à 4,5 au run 3, **environ 3,5 ms en moyenne** sur 70 à 74.
+- Au-delà de la carte d'ombre (4 km), chaque pixel cherchait des montagnes jusqu'à 6 km de haut, seize octaves de bruit par pas. Il s'arrête maintenant au plus haut sol que son climat permet (`edmundsCeil`) : moins de 2 km
+  sur plus de neuf rivages bas sur dix. La hauteur du point du pixel, calculée deux fois, ne l'est plus qu'une.
+- **Mesuré**, l'ancien chemin remis puis retiré sur la même vue, dix paires en deux runs : 1,5 à 4,5 ms rendues (`20261230-112302-budget-3`, rivages A et D), 2,8 à 5,1 (`20261230-113426-budget-4`, rivage A) ; **3,4 ms en moyenne**, sur des images de
+  58 à 75 ms.
 - **Même image** : à cinq endroits, l'ancienne et la nouvelle diffèrent autant que deux prises de l'ancienne (PSNR 37 à 43 dB contre 32 à 43). Le plafond tient sur 120 000 points (`tests/edmunds-ceil.test.ts`).
 
 **Essayé, retiré** : les dix images réduites vues à travers l'eau, calculées en une passe au lieu de dix. Annoncé 4 à 10 ms ; mesuré rien sur la Terre, 1,5 ms au bruit sur Edmunds ; supprimées tout à fait, rien non plus
-(run `20261230-113925-budget-5`). L'erreur venait de la coupe : elle éteignait aussi le dessin de l'eau, compté à la même place.
+(run `20261230-113925-budget-5`). Pourquoi la coupe de ces dix passes rendait 4 à 10 ms n'est pas établi : vidées sans être retirées, elles laissaient des images noires à l'eau qui les lit. Leçon : une coupe qui change ce que lit la
+suite n'est pas un plafond sûr ; refaire la mesure en remplaçant le travail avant d'annoncer un gain.
 
 ## 4. L'ordre proposé à Sam
 

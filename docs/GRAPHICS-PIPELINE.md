@@ -44,6 +44,9 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
 - **Une passe de plus**, `edmunds clouds: sea mirror` (`skyCs`, `src/edmunds-clouds.ts encodeSky`, 128 × 64, toutes les 1,5 s, seulement près de l'eau et s'il y a des nuages) : la même
   marche que l'image, dans le ciel que la mer reflète ; lue par `skyIn` (liaison 19, `N.deck`). Vue sous les nuages et l'orage (ciel reflété et ciel vu à 2 % près) ; coût non mesuré.
 - **Au large** : l'eau d'Edmunds reflète la sonde (`seaSkyRadiance`) au lieu d'un ciel écrit en dur ; son reflet est moyenné sur la rugosité.
+- **L'ombre du relief d'Edmunds** (`nearShadow`, 30 déc. 2026) s'arrête au plus haut sol que permet le climat du pixel (`edmundsCeil`, jumeau dans `terrain.ts`), et la hauteur du point n'est lue qu'une fois
+  (`RELIEF_HELD`) : 3,4 ms rendues en moyenne sur kerr-mini, même image. Coupes propres à Edmunds, sur des bits que seul le sol de la Terre lit ailleurs (`edmCut`) : `liteSkip` 128 l'ancien chemin, 64 la normale du relief, 32 l'ombre
+  des nuages, 262144 le grain fin, 131072 tout l'ombrage du sol, 256 la profondeur d'eau du pixel lui-même. Mesure : `sea-budget.e2e` ([PLAN-MER-OPTIM](PLAN-MER-OPTIM.md)).
 - **`bodyLite` sort tôt** sur l'eau que la mer proche couvre (`P.wake[0].y`), avec une couleur d'eau unie ; `liteSkip` 1024 la remet pour comparer.
 - **Coût sur kerr-mini** : +21 à +43 ms avant cette sortie, qui rend −36,3 à −13,0 ms (30 déc., 3e12d53d5) ; tableau dans [PLAN-MER-EDMUNDS-AAA](PLAN-MER-EDMUNDS-AAA.md) §6.
 

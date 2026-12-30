@@ -401,6 +401,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 10:44 UTC — Optimiser la mer : où va le temps, et un premier lot (branche `feat/mer-optim`)
+
+- Contribution à la destination : performance (§8), un gain lu sur l'image entière, plafonné avant d'être codé.
+- Réalisé : la sonde `sea-budget`, qui éteint un réglage ou n'importe quelle passe par son nom ; la part de chaque poste sur trois vues d'Edmunds, trois de la Terre et une approche au ras de l'eau ; l'ombre du relief
+  d'Edmunds arrêtée au plus haut sol possible (`trace.wgsl` et `terrain.ts` `edmundsCeil`). Hors performance : le fond des petites criques suit la mesure voisine (`near-coast.ts` `hint`), plus de tache anguleuse à Porquerolles.
+- Preuves : mesuré sur kerr-mini, 3,4 ms rendues en moyenne sur dix paires à Edmunds, même image à cinq endroits ; plafond éprouvé sur 120 000 points ; chiffres et runs dans [PLAN-MER-OPTIM](docs/PLAN-MER-OPTIM.md).
+- Limites / transitions restantes : aucune cible de cadence atteinte (56 à 75 ms sur kerr-mini) ; gain non mesuré sur M1 Max, où le bruit le dépasse ; explorateurs non relancés sur cette branche ; un essai sans gain retiré.
+- Suite : l'ordre des lots P2 à P8, proposé à Sam ; P2, l'ombre proche d'Edmunds, en premier.
+
 ### 2026-12-30 08:45 UTC — Ce qui flotte : les appareils sur l'eau, les bateaux à l'ancre (branche `feat/flotte`)
 
 - Contribution à la destination : la mer dessinée est celle que la simulation lit (§7, une responsabilité commune avant plusieurs lecteurs) ; l'expérience complète au bord de l'eau (§19).
