@@ -37,7 +37,7 @@ const NOTES = `(() => { const notes = (window.__notes = []), P = GPUDevice.proto
     const made = own.call(this, d); made.finally(() => (n.to = performance.now())).catch(() => {}); return made; }; }
   for (const kind of ["createComputePipeline", "createRenderPipeline"]) { const own = P[kind]; P[kind] = function (d) { const t = performance.now(); notes.push({ from: t, to: t, atOnce: d.label ?? "?" }); return own.call(this, d); }; }
   const size = (x) => x?.byteLength ?? 0; for (const [kind, i] of [["writeTexture", 1], ["writeBuffer", 2]]) { const own = Q[kind]; Q[kind] = function (...a) { const t = performance.now(), n = notes.at(-1);
-    const g = a[3], bytes = kind === "writeTexture" ? size(a[1]) : ArrayBuffer.isView(a[2]) ? (a[4] ?? a[2].length - (g ?? 0)) * (a[2].BYTES_PER_ELEMENT ?? 1) : (a[4] ?? size(a[2]) - (g ?? 0)), what = (a[0].texture ?? a[0]).label || "?";
+    const g = a[3], z = a[3], bytes = kind === "writeTexture" ? Math.min(size(a[1]), (a[2]?.bytesPerRow ?? size(a[1])) * (z.height ?? z[1] ?? 1) * (z.depthOrArrayLayers ?? z[2] ?? 1)) : ArrayBuffer.isView(a[2]) ? (a[4] ?? a[2].length - (g ?? 0)) * (a[2].BYTES_PER_ELEMENT ?? 1) : (a[4] ?? size(a[2]) - (g ?? 0)), what = (a[0].texture ?? a[0]).label || "?";
     if (n?.sent !== undefined && t - n.from < 4) { n.sent += bytes; n.to = t; } else notes.push({ from: t, to: t, sent: bytes, by: {} }); const by = notes.at(-1).by; by[what] = (by[what] ?? 0) + bytes; return own.apply(this, a); }; } return 1; })()`;
 /** page code: what went on during an image that ended then [ms of the page's clock], and took so long */
 const WHY = (
