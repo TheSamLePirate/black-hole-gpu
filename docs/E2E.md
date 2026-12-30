@@ -235,6 +235,13 @@ bun -e 'const p = (await (await fetch("http://127.0.0.1:<port>/json")).json()).f
 
 It is a second DevTools client beside the test's: it reads the page, it does not disturb it.
 
+**No automatic night tests on the Macs (Sam, 30 Dec 2026): the bench is started by hand.** Both Macs are worked on, by night
+too; the sessions may use them at any hour, in an agreed slot. The mini's LaunchAgent `org.samlepirate.kerr-nightly` is off until further notice: do not load it again. On the mini,
+in a slot agreed with the other sessions: `cd ~/kerr-nightly/black-hole-gpu && bun scripts/nightly-bench.ts run --pull` (J0, the
+contracts, the profiles), 25 to 31 min once the GPU is free (the nights of 22 to 29 Dec); `topbar-map` alone takes 15 to 20 of
+them, the five other contracts about 5, J0 2 to 4, the profiles under 3. The two paragraphs below say what a run does; where they
+say « each night », read « each run ».
+
 **The contracts each night (9 Dec 2026).** The mini's nightly bench (`scripts/nightly-bench.ts`, its LaunchAgent at 03:30 in
 its own clone of main) runs, after J0's flight and under the same GPU lock, the page's `contract` e2e one after the other,
 headless: `ui-walk`, `ui-explore`, `settings-parity`, `topbar-map`, `topbar-states`, `ui-graph-census`. Each night's verdict
@@ -827,6 +834,9 @@ already going (they end on their own; their logs stay in `remote-results/dash/`)
   plain test on the real code too; the bench says whether it does.
 - The mutation bench (`scripts/mutate.ts`) snapshots each file when it makes the mutants. Before 8 Dec 2026 it re-read the
   file at each mutant, so an edit during a run shifted the later mutants of that file: 9 false survivors.
+- **A run of the CI that hangs is ended and named** (30 Dec 2026): `test-parts.ts` gives each run three times its known time, 15 min at
+  least, then ends it with all it started, keeps what it had said and fails with « hung » and the file's name. Each run is also said as it
+  starts (`▶`), so a job cancelled halfway tells what was running. A new file that takes over 15 min needs its time read (`--learn`).
 - **The CI runs the unit suite on eight machines** (27 Dec 2026, the job « tests » of `pages.yml`): `bun scripts/test-parts.ts k/8`
   deals the files by their time (`docs/progress/verification/test-times.json`; a file not in it counts half a second, so a new
   test needs nothing). On one machine, 173 min of tests took 56 min before each deployment; on eight, 14 min for the slowest

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   changedLines,
@@ -10,9 +11,12 @@ import {
   judgedBy,
   leastOf,
   linesOf,
+  makeCopy,
   mergeParts,
   type Mutant,
+  NIGHT_SAID,
   nightlyJobs,
+  nightSaid,
   onChanged,
   type Part,
   perFile,
@@ -86,6 +90,34 @@ describe("the mutation bench's escape domain", () => {
 
 // A `covered` domain runs on a mutant only the tests that go through its line (27 Dec 2026): a test left out by mistake would make a
 // survivor of a defect that is seen.
+test("a copy has all of the tree's root: the code its own, the rest linked, a folder added tomorrow too", () => {
+  const root = mkdtempSync(join(tmpdir(), "copy-of-"));
+  for (const p of ["src", "devices", "written-tomorrow", ".git", "remote-results"]) mkdirSync(join(root, p));
+  const dir = makeCopy(root);
+  try {
+    expect(readdirSync(dir).sort()).toEqual(["devices", "src", "written-tomorrow"]);
+    expect(["devices", "src"].map((p) => lstatSync(join(dir, p)).isSymbolicLink())).toEqual([true, false]);
+  } finally {
+    for (const d of [dir, root]) rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test("every choice of tests by name (« -t ») names one of its files' tests: a name changed is no test left out in silence", () => {
+  const lost: string[] = [];
+  for (const d of DOMAINS)
+    for (const c of d.verify) {
+      const t = c.indexOf("-t");
+      if (t < 0) continue;
+      const files = c.filter((a) => a.endsWith(".test.ts")).map(read);
+      // (the titles as written: « ${…} » any text)
+      const titles = files.flatMap((f) =>
+        [...f.matchAll(/\b(?:test|describe)\w*(?:\.\w+(?:\([^)]*\))?)*\(\s*(["'`])((?:\\.|(?!\1).)*)\1/gs)].map((m) => m[2]!),
+      );
+      for (const one of c[t + 1]!.split("|")) if (!titles.some((x) => new RegExp(one).test(x))) lost.push(`${d.id}: « ${one} »`);
+    }
+  expect(lost).toEqual([]);
+});
+
 describe("the tests a mutant is judged by", () => {
   const u = { lines: linesOf("SF:src/a.ts\nDA:3,0\nDA:4,2\nDA:9,0\nend_of_record\nSF:src/b.ts\nDA:1,1\nend_of_record\n") };
   test("those that go through one of its lines; all that load its file when none of them is counted", () => {
@@ -240,6 +272,15 @@ describe("the floors (Sam, 28 Dec 2026): a domain never under its best score", (
     const n = (domain: string, score: number) => ({ domain, score, threshold: 0.9 });
     const next = raisedFloors(f, [n("a", 0.5), n("b", 0.91), n("c", 0.9), n("d", 0.8)], "night");
     expect(next).toEqual({ a: { score: 0.5, from: "night" }, b: f.b, c: { score: 0.9, from: "night" } });
+  });
+  test("a night said whole: under its floor or its goal, without a score; nothing when all hold", () => {
+    const ds = ["a", "b", "c", "d"].map((id) => ({ id, threshold: 0.9 }));
+    const f = { a: { score: 1, from: "x" }, b: { score: 0.5, from: "x" } };
+    const s = (domain: string, score: number) => ({ domain, score });
+    const all = nightSaid(ds, [s("a", 0.79), s("b", 0.5), s("c", 0.222)], f);
+    expect(all.failed).toBe(`${NIGHT_SAID}2 under their floor — c 22.2 (90.0), a 79.0 (100.0) ; 1 without a score — d`);
+    expect(all.table.length).toBe(6);
+    expect(nightSaid(ds, [s("a", 1), s("b", 0.6), s("c", 0.9), s("d", 0.95)], f).failed).toBeNull();
   });
   test("every floor kept is a domain's, and a score", () => {
     const kept = readFloors();

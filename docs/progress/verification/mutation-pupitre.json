@@ -1,0 +1,60 @@
+{
+ "domain": "pupitre",
+ "text": "the Circuit Playground panel (src/pupitre): link.ts (hear, fingers, letGo, disarm, take, listen, show, bye), pupitre.ts (gesture, adjust, repeat, do, answer), flash-guard.ts pass, host.ts (drop, tick, rest), modes.ts modeOf",
+ "date": "2026-12-30T19:19:38.634Z",
+ "commit": "e5d25447f",
+ "dirty": false,
+ "host": "mini-de-olivier.home",
+ "mutants": 197,
+ "killed": 197,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test --bail tests/pupitre-link.test.ts tests/pupitre.test.ts tests/pupitre-board.test.ts tests/pupitre-sense.test.ts tests/verify/pupitre-explore.test.ts"
+ ],
+ "equivalent": [
+  {
+   "id": "statement-removed:pupitre/host.ts:183:drop:l.letGo();",
+   "file": "src/pupitre/host.ts",
+   "line": 183,
+   "why": "the link dropped is held by nobody after this call (the mind's and the demo's sets, the host's own field), what it held is disarmed by the next line, mind.letGo(): nothing reads its state again"
+  },
+  {
+   "id": "comparison-flipped:pupitre/pupitre.ts:234:answer:s - W.at > ANSWER_S",
+   "file": "src/pupitre/pupitre.ts",
+   "line": 234,
+   "why": "an answer waited for exactly 0.9 s: a tie of the wall's clock"
+  },
+  {
+   "id": "comparison-flipped:pupitre/link.ts:138:fingers:this.gestures.length > 32",
+   "file": "src/pupitre/link.ts",
+   "line": 138,
+   "why": "a list of 32 cut at 32: the same list"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:143:letGo:this.stale |= this.down;",
+   "file": "src/pupitre/link.ts",
+   "line": 143,
+   "why": "`stale` is read once live only, and the state that makes it live again sets it whole (hear: this.stale = bits); letGo leaves no link live"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:98:hear:this.last = this.lastConfig = \"\";",
+   "file": "src/pupitre/link.ts",
+   "line": 98,
+   "why": "its hello: letGo(), just above, leaves the link not live, and the state that makes it live again forgets both (the second of the two)"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:99:hear:this.heardAt = now;",
+   "file": "src/pupitre/link.ts",
+   "line": 99,
+   "why": "its hello: read once live only, and the state that makes it live sets it first (the second of the two)"
+  },
+  {
+   "id": "statement-removed:pupitre/link.ts:211:bye:this.last = this.lastConfig = \"\";",
+   "file": "src/pupitre/link.ts",
+   "line": 211,
+   "why": "after a goodbye nothing is shown before the link is live again, and becoming live forgets both (hear)"
+  }
+ ],
+ "survivors": []
+}

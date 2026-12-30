@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { CURRENT_UI_GRAPH } from "../../src/ui/graph/current";
 import { App, E2E, stopServer } from "./lib/app";
+import { stopRender } from "./lib/render-chip";
 import { assertInGame, menusUp } from "./lib/ui";
 
 // The top bar measured in the real page (docs/PLAN-VERIFICATION-REELLE.md, V10 lot 5) — class: contract. Sam, 9 Dec 2026: the
@@ -16,9 +17,11 @@ import { assertInGame, menusUp } from "./lib/ui";
 // docs/progress/verification/topbar-map.json) is complete and the bar's entries open and close cleanly; failing, which entry
 // leaves something open, or opens nothing the graph says it opens.
 // Done when: 2 crafts × 4 modes × 2 widths inventoried, every clickable entry clicked once per craft and mode — 0 JS error.
-// Duration: ~3 min.
+// Duration: 15 to 20 min on kerr-mini. One entry alone, one craft (~2 min):
+//   TOPBAR_ONLY=topbar-capture bun run e2e topbar-map -t "1. the Ranger"
 
 const OUT = "remote-results/topbar-map";
+const ONLY = process.env.TOPBAR_ONLY;
 const WIDTHS = [1440, 1024] as const;
 const MODES = ["ship", "foot", "free", "photo"] as const;
 
@@ -168,7 +171,7 @@ describe.skipIf(!E2E)("topbar-map: the top bar measured in the real page, every 
         console.log(
           `  render still on 5 s after Escape (${after}): ${JSON.stringify(await app.js(`({ done: !!__bh.renderer.offlineState?.done, progress: __bh.renderer.offlineState?.progress ?? null, chip: document.querySelector("#tb-render-open")?.textContent ?? "" })`))}`,
         );
-        if (chip) await app.click("[data-testid=tb-render-stop]");
+        if (chip) console.log(`  render ${await stopRender(app)} (${after})`);
         await app.waitOptional(`!document.body.classList.contains("offline")`, 5_000);
       }
     }
@@ -227,7 +230,7 @@ describe.skipIf(!E2E)("topbar-map: the top bar measured in the real page, every 
       base = await snap();
       for (const it of (await app.js<Item[]>("__tb.items()")).filter((i) => i.shown && i.sel && !NOT_CLICKED.test(i.key))) {
         const tag = `${craft}/${mode}/${it.key}`;
-        if (seen.has(`${mode}:${it.key}`)) continue;
+        if (seen.has(`${mode}:${it.key}`) || (ONLY && it.key !== ONLY)) continue;
         seen.add(`${mode}:${it.key}`);
         await app.progress(tag);
         const e: Effect = {

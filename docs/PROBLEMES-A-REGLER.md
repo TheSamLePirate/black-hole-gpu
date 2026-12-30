@@ -175,12 +175,13 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   turquoise du lagon est peint sur la pente. Voisin de « Hors des relevés nationaux, le rivage est lu trop grossièrement » (la limite terre et mer, elle, est juste depuis OpenStreetMap), mais c'est ici la hauteur et la couleur du sol du jeu.
 - **Cause** : pas cherchée. À regarder d'abord : le relief mondial, trop grossier au bord du lagon, et la couleur qu'il prend de la photo.
 
-### Cavalière : de faux bancs de sable secs, avec des arbres, dans la baie
+### ~~Cavalière : de faux bancs de sable secs, avec des arbres, dans la baie~~ (relevé et réglé le 30 décembre 2026, `fix/bancs`)
 
 - **Vu** (M1 Max, 43,1495° N, 6,4318° E, 150 m de haut, cap 20°), avant `feat/souffle` comme après, donc en ligne : trois bancs secs jusqu'à 60 m du bord, des taches sombres dessus ; sur la photo de l'IGN, de l'eau puis l'herbier
   ([le jeu et la photo](progress/mer-proche/cavaliere-bancs-photo.jpg)).
-- **Mesuré** : le sol du jeu y est à 0,3 à 0,8 m au-dessus de la mer. **Cause probable**, lue dans le code et pas encore prouvée : `shore-relief.ts shapeShore` garde une hauteur du relevé qui diffère de moins d'un mètre du fond mesuré, même
-  quand elle est au-dessus de l'eau. **Piste** : ne garder ainsi que les hauteurs sous l'eau. Le banc de Porquerolles, plus bas, a peut-être la même cause.
+- **Mesuré** : le sol du jeu y est à 0,3 à 0,8 m au-dessus de la mer. **Cause** : `shore-relief.ts shapeShore` gardait une hauteur du relevé qui diffère de moins d'un mètre du fond mesuré, même au-dessus de l'eau.
+- **Réglé** : sur une mer sans marée (la Méditerranée), seules les hauteurs sous l'eau sont gardées ainsi. Ailleurs, rien ne change : une grève que la marée découvre reste au sec. Garde : `tests/shore-relief.test.ts`, qui échoue sans le correctif.
+  Vu sur M1 Max, relief chargé, vraie marée, le réglage par défaut ([avant, après](progress/mer-proche/cavaliere-bancs-avant-apres.jpg)) : à la marée moyenne les bancs ne se voyaient pas. Mont-Saint-Michel et Saint-Malo inchangés à l’image (kerr-mini). Le banc de Porquerolles, plus bas, n'a pas été revu.
 
 ### Porquerolles : un banc de sable hors de l'eau, couvert de tirets, dans une anse
 
@@ -264,6 +265,15 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : `terrainRasterDepth`, `terrainRasterHint` et leurs sœurs (`src/system/terrain-raster-hint.ts`) lisent `floor(px)` sans borne ; avec `liteJitter`, `px` descend sous 0, et la lecture rend le bord opposé.
 - **Piste** : borner la lecture à 0. Cela touche tout le sol : branche à part, images comparées sur la Terre, Edmunds et en cockpit, accord de Sam avant la fusion ; chercher d'abord les autres lecteurs qui en souffrent.
 
+## L'explorateur du vol bloqué une fois en CI (30 décembre 2026)
+
+- **Vu** : au déploiement de `fa910ef9c` (run 52844502055, essai 1), « tests (1) », qui ne contient que `tests/verify/flight-explore.test.ts`,
+  a tourné 44 min sans finir ; annulé à la main. Le même commit a passé ce fichier en 575 s dans « Proofs », au même moment.
+- **Cause non connue** : aucun journal gardé. À départager : un calcul qui ne finit pas, ou un des quatre processus
+  (`flight-explore-parts.ts`) qui attend un message perdu.
+- **Depuis** : un lancement bloqué est arrêté et nommé (3 fois sa durée connue, 15 min au moins : `scripts/test-parts.ts`), et l'explorateur dit
+  quel morceau occupe un processus depuis plus de 5 min. Si cela revient, lire ces lignes dans le journal du lot.
+
 ## Relevé par le banc de mutation (30 décembre 2026)
 
 ### ~~Salle quittée avec un joueur amarré à notre vaisseau : le jeu croit qu'il y est encore~~ (relevé et réglé le 30 décembre 2026, `fix/net-hosting`)
@@ -313,6 +323,7 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : `src/ui/jetmap.ts` `render`, depuis `f3dccc762`. L'échelle était choisie avant de lire le relief : à chaque nouvelle donnée, la hauteur au-dessus du sol n'était pas connue, l'altitude la remplaçait (« en l'air », 2 km) ; au dessin suivant, elle l'était (« posé », 1,2 km). L'écart dépassait le seuil qui devait empêcher ces allers et retours.
 - **Réglé** : le relief est lu d'abord, et le choix (`ChartView.rangeItself`) le demande en argument. L'échelle du sol se prend sous 25 m/s et 30 m, se quitte au-delà de 30 m/s ou 60 m, et se garde quand le relief manque un instant. Échelle par défaut et bornes inchangées.
 - **Gardes** : `tests/chart.test.ts`, « nothing asked and nothing moving » (sept hauteurs de sol, trois tailles d'écran, trois zooms de départ, à pied sur quatre mondes, relief manquant ou différent d'un niveau de tuiles à l'autre ; l'ancien choix y est vu) ; e2e `cartes-zoom`, qui lit l'échelle et l'image à chaque dessin.
+- **Vérifié par le calcul seulement**, pas dans la page : à pied, sur la Lune et sur Mars.
 
 ### ~~Un worker ajouté casse `main` sans que les contrôles rapides le voient~~ (relevé et réglé le 30 décembre 2026, `feat/cartes-aaa` : le commit qui déplace le worker des cartes dans `src/chart/`)
 

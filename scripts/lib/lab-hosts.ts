@@ -17,6 +17,7 @@ export const RUNNER_FILES = [
   "scripts/lib/gpu-queue.ts",
   "scripts/lib/procs.ts",
   "scripts/lib/run-prune.ts",
+  "scripts/lib/run-slim.ts",
   "scripts/lib/thermal.ts",
   "scripts/lib/win-heat.ts",
 ];

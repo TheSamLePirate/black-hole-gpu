@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { manifestOf, misfits, readManifest, sendTree } from "../scripts/lib/manifest";
+import { FROM, leaveFrom, manifestOf, misfits, readManifest, sendTree, takeFrom } from "../scripts/lib/manifest";
 
 // The tree sent to kerr-mini (scripts/remote.ts): one session at a time, and the run's copy is that session's tree (28 Dec 2026: two
 // sessions sent at once, a run was played on another branch's code, another showed a blank page).
@@ -66,6 +66,24 @@ test.skipIf(!Bun.which("rsync"))(
     rmSync(d, { recursive: true, force: true });
   },
 );
+
+// (30 Dec 2026: Overclock's worktree of an older main, its own remote.ts, between two sends of another one)
+test("whose tree the base holds: said once, and no more after a send that does not know the name", () => {
+  const d = dir();
+  const sh = (c: string) => Bun.spawnSync(["sh", "-c", c]).stdout.toString();
+  expect(sh(takeFrom(d))).toBe("");
+  sh(leaveFrom(d, "mac:/a b"));
+  // (the same worktree again: by dates; taken, so a send cut short leaves none)
+  expect(sh(takeFrom(d))).toBe("mac:/a b");
+  expect(sh(takeFrom(d))).toBe("");
+  sh(leaveFrom(d, "mac:/a b"));
+  // (what every version of `prepare` does: the base rid of what the tree sent lacks)
+  const tree = new Set(["a.ts"]);
+  for (const f of readdirSync(join(d, "base"))) if (!tree.has(f)) rmSync(join(d, "base", f));
+  expect(existsSync(join(d, "base", FROM))).toBe(false);
+  expect(sh(takeFrom(d))).toBe("");
+  rmSync(d, { recursive: true, force: true });
+});
 
 test("a run's copy held against the tree sent: a file missing, another version of one, seen; the same tree, none", () => {
   const here = dir(),

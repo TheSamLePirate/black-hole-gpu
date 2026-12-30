@@ -37,6 +37,8 @@ export const PIECES: Piece[] = [
   })),
 ];
 
+const SLOW_MS = 300_000;
+
 interface Answer {
   k: number;
   causes: [string, string[]][];
@@ -52,21 +54,35 @@ export async function exploreAll(n = Math.max(1, Math.min(4, cpus().length))): P
   const found: Found = { causes: new Map(), thrown: [], seen: new Set(), edges: new Set() };
   const answers: Answer[] = [];
   let next = 0;
+  // (what each process does and since when, said every 5 min for one that has been at it as long: a hang names its piece, or the process
+  //  that waits for one — 30 Dec 2026, on the CI, 45 min without a word, the same commit fine beside it)
+  const at = new Map<number, [string, number]>();
+  const watch = setInterval(() => {
+    for (const [who, [what, t0]] of at)
+      if (performance.now() - t0 > SLOW_MS)
+        console.log(
+          `  process ${who}: ${what} for ${((performance.now() - t0) / 1000).toFixed(0)} s (${answers.length}/${PIECES.length} answered)`,
+        );
+  }, SLOW_MS);
   await Promise.all(
-    Array.from({ length: n }, async () => {
+    Array.from({ length: n }, async (_, who) => {
+      at.set(who, ["not ready", performance.now()]);
       const p = Bun.spawn(["bun", import.meta.path], {
         // (what `bun test` sets for its files)
         env: { ...process.env, NODE_ENV: "test", TZ: process.env.TZ ?? "Etc/UTC" },
         stdio: ["ignore", "inherit", "inherit"],
         ipc(message: Answer | "ready", child) {
           if (message !== "ready") answers.push(message);
-          child.send(next < PIECES.length ? next++ : -1);
+          const k = next < PIECES.length ? next++ : -1;
+          at.set(who, [PIECES[k]?.id ?? "told to end", performance.now()]);
+          child.send(k);
         },
       });
       const code = await p.exited;
+      at.delete(who);
       if (code) throw new Error(`a process of the exploration ended with ${code}`);
     }),
-  );
+  ).finally(() => clearInterval(watch));
   if (answers.length !== PIECES.length) throw new Error(`${answers.length} pieces of ${PIECES.length} answered`);
   for (const a of answers.sort((x, y) => x.k - y.k)) {
     console.log(a.said);

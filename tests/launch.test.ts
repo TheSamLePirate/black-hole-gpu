@@ -225,6 +225,11 @@ describe("the moving parts and the count", () => {
     expect(stepCount(c, 5).count.t).toBe(-40);
     expect(stepCount(resumeCount(c), 5).count.t).toBe(-35);
   });
+  test("no time passed: the very same count, standing on its stop too", () => {
+    const c = startCount(SHUTTLE_COUNT, -31).count;
+    expect(stepCount(c, 0, -31)).toEqual({ count: c, passed: [] });
+    expect(stepCount(c, 0, -31).count.running).toBe(true);
+  });
   test("begun late, what was to be clear is clear and its cues are on", () => {
     const { count, goal } = startCount(SHUTTLE_COUNT, -12);
     expect(goal).toEqual({ oaa: 1, hood: 1, gox: 1 });
