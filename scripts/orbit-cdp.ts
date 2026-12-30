@@ -14,7 +14,7 @@
  *   cut:<words> still, the compute passes whose name holds these words not sent: the card kept, one of them held it
  * --guard: a counter in every loop of the tracer's kernel (--only: another module's label) (scripts/lib/loop-guard.js, --limit 2000000 turns a thread): one that never ends is left
  * and told by its line; --stub f,g: these functions giving back nothing; --no-barriers: its threads no longer waiting for each other;
- * --unless <orbit.jsonl>: not run if that one named a loop. It waits for the tracer to draw (--compile-s 240), else leaves with 4 (--witness: one put there on purpose, to see it told). --rehearse --software: here, on Chrome's processor renderer (slow; --size 960,540).
+ * --unless <an earlier run's folder>: not run if it named a loop; --if-kept <folder>: only if it kept the card (scripts/cloud-gpu/orbite-plan.txt). It waits for the tracer to draw (--compile-s 240), else leaves with 4 (--witness: one put there on purpose, to see it told). --rehearse --software: here, on Chrome's processor renderer (slow; --size 960,540).
  * The displays' copy is the plain one, as on the site when the card was lost. Every line is written as it is read (orbit.jsonl): the page
  * may answer no more. The first loss, or no answer for 5 s, ends it: nothing is started again.
  */
@@ -63,14 +63,22 @@ type Read = {
 const READ = `(() => { const r = __bh.renderer, f = r.frameTelemetry, C = __bh.camera, l = [C.settings?.shipLookYaw ?? __bh.settings.shipLookYaw, __bh.settings.shipLookPitch], a = C.attitudeNow?.() ?? {}; return { images: f.completedFrames, gpu: f.durationsMs.slice(-40), block: r.realtimeBlockNow, lost: r.lost ?? null, look: l, cam: [__bh.settings.yaw, __bh.settings.pitch, __bh.settings.roll], attitude: [a.pitch, a.bank].map((x) => x === undefined ? null : +((x * 180) / Math.PI).toFixed(1)), pending: r.compilesPending ?? 0, body: document.body.classList.contains("gpu-lost"), over: window.__benchOver ?? null }; })()`;
 
 let c: RemoteChrome | null = null;
-let end = "all the steps played, the card kept";
+const KEPT = "all the steps played, the card kept";
+let end = KEPT;
 let lost = false;
 let tried = true;
 class NotTried extends Error {}
 // (nothing to do once an earlier run has named a loop)
 const UNLESS = arg("unless", "");
-if (UNLESS && existsSync(UNLESS) && (await Bun.file(UNLESS).text()).includes("a loop that did not end")) {
-  say("a loop named already: not run");
+const kept = async (dir: string) => (existsSync(`${dir}/orbit.jsonl`) ? await Bun.file(`${dir}/orbit.jsonl`).text() : "");
+if (UNLESS && (await kept(UNLESS)).includes("a loop that did not end")) {
+  say(`a loop named already (${UNLESS}): not run`);
+  process.exit(0);
+}
+// (a second try, a part of it: only where the first kept the card)
+const IF_KEPT = arg("if-kept", "");
+if (IF_KEPT && !(await kept(IF_KEPT)).includes(KEPT)) {
+  say(`the card not kept by ${IF_KEPT}: not run`);
   process.exit(0);
 }
 try {
