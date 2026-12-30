@@ -401,6 +401,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 08:46 UTC — Les preuves de l'hélicoptère et du drone voient les défauts qui leur échappaient (§15)
+
+- Contribution à la destination : une régression dans le vol de l'hélicoptère ou du drone se voit avant la mise en ligne. Les deux domaines étaient sous leur plancher la nuit du 29 (run 52505067044 :
+  hélicoptère 92,1 % pour 93,1 %, drone 96,5 % pour 97,3 %).
+- Réalisé (branche `feat/mutation-heli-drone`, `c9256a37f`) : des cas nouveaux dans `tests/heli-orders.test.ts` et sept fichiers `tests/dronesim-*` ; rien ne change dans `src/`.
+- Le banc (`scripts/mutate.ts`) se trompait de deux façons, toutes deux vers le bas : 13 raisons « équivalent » attachées à un numéro de ligne ou à un texte disparu rendaient leurs mutants aux survivants ; la
+  couverture de Bun, qui compte parfois 0 sur une ligne exécutée, faisait sauter le test qui voyait le défaut. Une raison se nomme désormais par son texte, un test refuse celle qui ne nomme plus rien, et un mutant
+  n'est dit survivant qu'après tous les tests qui chargent son fichier.
+- Preuves (kerr-mini) : hélicoptère, passage complet, **841 mutants vus sur 845 = 99,5 %** (`mutation-heli.json`). Trois équivalences ajoutées, chacune avec sa raison vérifiée. Drone : les 21 survivants
+  rejoués sont tous vus ; **passage complet non refait** (arrêté à 16 mutants sur 764, sans survivant), donc aucun score : la nuit de la CI le dira. Aucun plancher modifié. `tsc`, Biome, `check:proofs` et `check:tests` (377 tests) verts.
+- Limites : quatre mutants de l'hélicoptère survivent, sans excuse inventée. L'un vient d'une imprécision du jeu, notée dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md) et non corrigée : le rotor contre le
+  bord d'un sapin. Le domaine `rooms`, sous son plancher aussi, est hors de ce lot.
+- Suite : l'accord de Sam pour fusionner ; la nuit suivante sur `main` pour le score du drone et les planchers (`--fetch`).
+
 ### 2026-12-30 05:35 UTC — La console de l'équipage et le drone sur la carte du jeu (§19, §7)
 
 - Contribution à la destination : une seule carte dans tout le jeu ; l'ancien fond (l'image d'OpenStreetMap assombrie, `crew/draw/tiles.ts`) n'a plus d'utilisateur et est retiré.
