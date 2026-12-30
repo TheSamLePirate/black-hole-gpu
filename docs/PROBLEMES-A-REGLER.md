@@ -9,7 +9,7 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 - **Mesuré** sur `kerr-cloud` (NVIDIA L4, Chrome 159) par la session des serveurs : 12,3 ms en médiane par copie de l'écran du F-35, 12,7 % du fil principal (75 copies en 7,7 s).
 - **Cause** (lue dans le code de Chrome 159, confirmée par une trace) : sous Linux, il ramène le canvas entier en mémoire à chaque copie et attend le processus graphique ; pas sur Mac.
-- **Mesuré ensuite** : l'A320 y tombe à 10 images/s, trois copies par image ; les deux Macs ne sont pas touchés. La navette et les hélicoptères sous Linux : pas mesurés.
+- **Mesuré ensuite** : l'A320 y tombe à 10 images/s, trois copies par image ; les deux Macs ne sont pas touchés. **Non mesurés sous Linux** : la navette, le H145, l'EC130, le Ranger, le Lander, l'Endurance.
 - **Remède** sur `perf/ecrans-cockpit` : une `VideoFrame` par image, sous Chrome Linux seulement. Essayé par la sonde : F-35 41 → 55 images/s, A320 10 → 34. Le code du jeu lui-même n'est pas encore mesuré ([étude](ETUDE-COPIE-ECRANS-COCKPIT.md)).
 
 ### ~~L'A320 montre les pages du F-35 pendant ses premières secondes~~ réglé sur `perf/ecrans-cockpit` (30 déc.)

@@ -140,6 +140,19 @@ Passages 1 et 2 réunis ([données](progress/ecrans-cockpit/kerr-cloud-2026-12-3
 
 **Vérifié** : `tests/canvas-copy.test.ts` (navigateurs, rectangle, repli, planche). **Pas encore vérifié** : la planche texel par texel et l'image du poste (la sonde les compare), le code du jeu lui-même sous Linux, la navette, les hélicoptères et le Ranger sous Linux.
 
+**Le vrai code sur kerr-mini** (30 décembre, 19:05–19:08 UTC, commit d4e399d62, run `20261230-200254-ecrans-remede`, [données](progress/ecrans-cockpit/kerr-mini-remede-2026-12-30.json) ; des calculs d'une autre session occupaient son processeur) :
+
+| | F-35 : une copie | F-35 : par image | A320 : une copie | A320 : par image |
+|---|---|---|---|---|
+| voie des Macs (celle du jeu ici) | 0,133 ms | 0,031 ms | 0,128 ms | 0,324 ms |
+| voie de Linux, forcée | 0,174 | 0,039 | 0,160 pour trois | 0,159 |
+
+- La voie des Macs coûte ce qu'elle coûtait (A/A de la même mesure : 0,107 à 0,127 ms). Aucune `VideoFrame` refusée.
+- Les deux voies donnent [les mêmes écrans](progress/ecrans-cockpit/deux-voies-kerr-mini-2026-12-30.jpg), F-35 et A320 (images regardées ; en haut de chaque paire, la voie des Macs).
+- **Navette : pas mesurée.** Une tuile de relief n'est jamais arrivée en 90 s ; cause pas cherchée.
+
+**Non mesurés sous Linux** : la navette, le H145, l'EC130, le Ranger, le Lander, l'Endurance.
+
 ## 8. Sources
 
 - Chrome 159.0.8154.112 : [external_image_utils.cc](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.112/third_party/blink/renderer/modules/webgpu/external_image_utils.cc),
