@@ -1,0 +1,80 @@
+# La copie des écrans du cockpit vers le GPU : cause, pistes, sonde
+
+*Étude du 30 décembre 2026 (étape 1, branche `perf/ecrans-cockpit`, depuis `68f650754`). Le code du jeu n'est pas changé. La sonde est écrite et n'a pas encore tourné : aucun chiffre des Macs ici n'est nouveau.*
+
+## 1. Ce qui est établi
+
+**Sur `kerr-cloud` (Linux, NVIDIA L4), chaque copie de l'écran du F-35 arrête le fil principal 12 ms.** Le profil enregistré le 30 décembre, relu ici :
+75 copies en 7,7 s, médiane 12,3 ms, 90ᵉ centile 17,8, maximum 23,9 ; 980 ms, soit 12,7 % du temps, sous `updateJetScreen`.
+
+**La cause est dans Chrome, et propre à Linux** (lue dans le code de Chrome 159.0.8154.112, le même sur la branche principale ; pas observée par une trace) :
+
+1. `copyExternalImageToTexture` y passe par `CopyStaticImageBitmapToWGPUTexture` (`external_image_utils.cc:427`), où `#if BUILDFLAG(IS_LINUX)` pose `forceReadback = true` ;
+2. l'image du canvas, qui est sur le GPU, est ramenée en mémoire **entière** (`MakeUnaccelerated`), quel que soit le rectangle demandé ; seul ce rectangle repart ;
+3. cette lecture attend le processus graphique (`raster_implementation.cc`, `ReadbackImagePixelsINTERNAL` → `WaitForCmd`) : la page attend aussi tout ce qu'il avait encore à faire.
+
+Les deux hypothèses de départ, passage par la mémoire et attente du processus graphique, sont donc vraies ensemble.
+
+**Sur macOS, `forceReadback` vaut faux** : la copie reste sur le GPU, sans lecture ni attente. D'après ce code, les Macs n'ont pas ce blocage ; la sonde doit le confirmer.
+
+## 2. Qui copie quoi
+
+| Surface | Appareils | Canvas | Envoi | Copies |
+|---|---|---|---|---|
+| `updateJetScreen` | F-35 | un, 2048×768 (6 Mio) | l'union des parties redessinées, toutes les 66 ms au plus, aussitôt après un toucher | 1 par envoi, 15/s au plus |
+| `updateDu` | A320, H145, EC130, navette | un par écran, 1024×1024 (4 Mio) | chaque écran à sa cadence (30 Hz les PFD et l'ISIS de l'A320, 4 à 20 Hz les autres) | **3 par image au plus** |
+| `updateScreens` | Ranger, Lander, Endurance | un, 2048×1024 (8 Mio) | tout, 8 fois par seconde | 1 par envoi |
+
+- Le dessin est fait sur le fil principal ; Chrome le garde et ne l'exécute qu'à la copie. Le temps d'une « copie » contient donc aussi l'envoi de ce dessin : la sonde sépare les deux.
+- **À craindre sous Linux, pas mesuré** : l'A320, la navette et les hélicoptères peuvent faire trois lectures par image. À 12 ms chacune, ce serait 36 ms par image, bien plus que le F-35.
+- `pcdStats.up` compte la copie et ses niveaux réduits, `.draws` les envois. Le F-35 seulement : l'A320 n'avait que la sonde `a320-du-cost`.
+
+## 3. Ce qu'on peut gagner, au plus
+
+- **`kerr-cloud`, F-35** : 12,7 % du fil principal. Si lui seul limite, 16,7 images/s deviennent 19,1 au mieux. L'essai « sans copie » a donné plus (25,2 puis 19,7) : le décor chargeait, ou la
+  lecture ralentit aussi le processus graphique. La sonde tranchera.
+- **Macs** : l'écran entier du F-35 (données, dessin, copie) coûtait 0,21 à 0,45 ms par image le 18 octobre (PLAN-PCD-AAA, Q9), ceux de l'A320 0,99 ms avec les PFD à 30 Hz (13 novembre). La copie n'en
+  est qu'une part : **moins de 1 ms à gagner**. Rien n'y justifie un changement ; la règle est de ne rien y empirer.
+
+## 4. Les pistes
+
+| Piste | Sous Linux | Sur les Macs | Avis |
+|---|---|---|---|
+| Rectangles des seules pages changées | **aucun gain** : l'image entière est lue de toute façon, et deux rectangles font deux lectures | presque rien | écartée |
+| `ImageBitmap` du canvas | aucun gain : elle reste sur le GPU, la copie la relit | aucun | écartée |
+| **`VideoFrame` du canvas** | toute l'attente évitée si le chemin tient : Chrome copie sur le GPU, sans lecture (`gpu_queue.cc`, `CopyFromVideoElement`) | à laisser tel quel | **à essayer d'abord** ; à prouver : la même image, au texel près |
+| **Canvas en mémoire** (`willReadFrequently`) | plus de lecture, et seul le rectangle part ; mais le processeur dessine, sur le fil principal | plus lent en principe | **la seconde** ; son prix : le dessin logiciel, à mesurer. `writeTexture` n'y ajoute rien : `copyExternalImageToTexture` lit déjà la mémoire |
+| Dessin dans un worker | la copie et le dessin sortent du fil principal | un peu de dessin gagné | en réserve : l'écran lit le jeu en direct (relief, armes, toucher) ; gros chantier, une image de retard |
+| Cadence réduite quand la copie est lente | le gain suit la cadence | aucun | en dernier recours : l'écran devient moins vif |
+
+**Forme prévue** : une seule fonction de copie pour les trois surfaces ; le chemin nouveau sous Linux seulement, celui d'aujourd'hui inchangé ailleurs.
+
+Hors de ce sujet : tout autre `copyExternalImageToTexture` depuis un canvas du GPU paie la même lecture sous Linux.
+
+## 5. La sonde
+
+[`probes/screen-copy.e2e.test.ts`](../tests/e2e/probes/screen-copy.e2e.test.ts), code de page [`lib/screen-copy.js`](../tests/e2e/lib/screen-copy.js) (il se colle tel quel par DevTools sur `kerr-cloud`), calcul [`lib/screen-copy.ts`](../tests/e2e/lib/screen-copy.ts).
+Chaque appareil aligné à Edwards, à son poste, décor chargé, cadence libre, une image prise d'abord. Puis des fenêtres de 2,3 s en alternance, trois tours, l'ordre décalé à chaque tour :
+
+| Voie | Ce qu'elle dit |
+|---|---|
+| `asis`, `again` | la copie du jeu, deux fois : le témoin négatif (A/A) |
+| `wait` | 12 ms injectés avant chaque copie : le témoin positif |
+| `skip` | aucune copie : le gain maximal |
+| `twice` | la même copie aussitôt refaite : la seconde ne paie plus le dessin |
+| `video`, `soft` | les deux pistes, essayées sans toucher au jeu |
+
+Pour chaque voie : durée d'une copie (médiane, 95ᵉ centile), copies par seconde, part du fil principal, travail de la page par image, images par seconde. Elle échoue si l'attente injectée n'est pas vue, si l'A/A diffère, ou si
+des tuiles ou des shaders arrivent encore. Un dernier essai compare la `VideoFrame` à la copie du jeu, texel par texel, avec une image décalée d'un pixel comme témoin.
+
+**Vérifié** : le calcul (`tests/screen-copy.test.ts`), les gardes des e2e. **Pas vérifié** : la sonde dans une vraie page.
+**Durée estimée** : 6 min par Mac pour le F-35 et l'A320, 10 à 12 min avec l'EC130, la navette et le Ranger.
+
+## 6. Sources
+
+- Chrome 159.0.8154.112 : [external_image_utils.cc](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.112/third_party/blink/renderer/modules/webgpu/external_image_utils.cc),
+  [accelerated_static_bitmap_image.cc](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.112/third_party/blink/renderer/platform/graphics/accelerated_static_bitmap_image.cc),
+  [raster_implementation.cc](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.112/gpu/command_buffer/client/raster_implementation.cc),
+  [video_frame.cc](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.112/third_party/blink/renderer/modules/webcodecs/video_frame.cc),
+  [gpu_queue.cc](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.112/third_party/blink/renderer/modules/webgpu/gpu_queue.cc).
+- Profil et mesure de `kerr-cloud` : session « serveur-samlepirate », `serveur-samlepirate/cloud-gpu/mesures/`, 30 décembre 2026.

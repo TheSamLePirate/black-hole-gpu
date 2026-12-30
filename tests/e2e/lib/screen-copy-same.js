@@ -1,0 +1,82 @@
+// Page code (screen-copy.ts reads it): is a canvas handed over as a VideoFrame the same picture on the GPU, texel for texel? The F-35's
+// display as drawn, and a chart of every grey and of coloured edges, copied both ways into two textures of the displays' own format, read
+// back and compared; whole, and a part of it alone. The positive witness: the same comparison with the picture one pixel aside.
+(async () => {
+  const d = __bh.renderer.device,
+    W = 2048,
+    H = 768;
+  const chart = new OffscreenCanvas(W, H),
+    g = chart.getContext("2d");
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 256; i++) {
+    g.fillStyle = `rgb(${i},${i},${i})`;
+    g.fillRect(i * 8, 0, 8, 200);
+    g.fillStyle = `rgb(${i},${255 - i},${(i * 7) % 256})`;
+    g.fillRect(i * 8, 200, 8, 200);
+  }
+  g.fillStyle = "#39ff88";
+  g.font = "500 22px sans-serif";
+  for (let y = 430; y < H; y += 30) g.fillText("HDG 274  ALT 12 500  SPD 480  ◀▶ °·%", 20 + (y % 7) * 0.3, y);
+  const texture = () =>
+    d.createTexture({
+      size: [W, H],
+      format: "rgba8unorm-srgb",
+      usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+    });
+  const read = async (t) => {
+    const b = d.createBuffer({ size: W * 4 * H, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }),
+      e = d.createCommandEncoder();
+    e.copyTextureToBuffer({ texture: t }, { buffer: b, bytesPerRow: W * 4 }, [W, H]);
+    d.queue.submit([e.finish()]);
+    await b.mapAsync(GPUMapMode.READ);
+    const px = new Uint8Array(b.getMappedRange().slice(0));
+    b.destroy();
+    t.destroy();
+    return px;
+  };
+  const plain = (src, r, dx = 0) => {
+    const t = texture();
+    d.queue.copyExternalImageToTexture({ source: src, origin: [r.x + dx, r.y] }, { texture: t, origin: [r.x, r.y] }, [r.w, r.h]);
+    return read(t);
+  };
+  const video = (src, r) => {
+    const t = texture(),
+      f = new VideoFrame(src, {
+        timestamp: 0,
+        visibleRect: { x: r.x, y: r.y, width: r.w, height: r.h },
+        displayWidth: r.w,
+        displayHeight: r.h,
+      });
+    d.queue.copyExternalImageToTexture({ source: f }, { texture: t, origin: [r.x, r.y] }, [r.w, r.h]);
+    f.close();
+    return read(t);
+  };
+  const differ = (a, b) => {
+    let most = 0,
+      n = 0,
+      lit = 0;
+    for (let i = 0; i < a.length; i++) {
+      const x = Math.abs(a[i] - b[i]);
+      if (x) n++;
+      if (x > most) most = x;
+      if (i % 4 !== 3 && a[i]) lit++;
+    }
+    return { most, share: n / a.length, lit: lit / a.length };
+  };
+  const all = { x: 0, y: 0, w: W, h: H },
+    part = { x: 516, y: 58, w: 501, h: 579 },
+    aside = { x: 0, y: 0, w: W - 1, h: H };
+  const out = {};
+  for (const [name, src] of [
+    ["display", __bh.pcd.pcd.canvas],
+    ["chart", chart],
+  ])
+    out[name] = {
+      whole: differ(await plain(src, all), await video(src, all)),
+      part: differ(await plain(src, part), await video(src, part)),
+      same: differ(await plain(src, all), await plain(src, all)),
+      aside: differ(await plain(src, aside), await plain(src, aside, 1)),
+    };
+  return out;
+})()

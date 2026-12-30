@@ -401,6 +401,13 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 18:11 UTC — La copie des écrans du cockpit qui arrête la page sous Linux : la cause et une sonde (branche `perf/ecrans-cockpit`)
+
+- **Contribution** (§8, régularité du fil principal) : la cause des 12 ms par copie vues sur `kerr-cloud` est trouvée dans le code de Chrome 159, et une sonde peut mesurer la copie et deux remèdes sur chaque machine.
+- **Réalisé** : [étude](docs/ETUDE-COPIE-ECRANS-COCKPIT.md) ; sonde `probes/screen-copy` avec ses témoins (12 ms injectés, A/A, image décalée d'un pixel). Le code du jeu n'est pas changé.
+- **Preuve** : profil de `kerr-cloud` relu (75 copies, médiane 12,3 ms) ; `tests/screen-copy.test.ts`, gardes des e2e, `tsc`. **Non vérifié** : la sonde n'a pas encore tourné dans une page ; aucun chiffre nouveau des Macs, aucun gain.
+- **Suite** : les mesures sur M1 Max et kerr-mini dans les créneaux donnés, puis la solution.
+
 ### 2026-12-30 17:45 UTC — Une coupure de réseau ne jette plus le vaisseau amarré, et les deux joueurs disent la même chose au retour
 
 - Contribution à la destination : des états de vol justes en réseau (§19, expérience complète).
