@@ -138,7 +138,8 @@ Passages 1 et 2 réunis ([données](progress/ecrans-cockpit/kerr-cloud-2026-12-3
 - **Toucher** : rien ne retarde l'envoi, fait au même endroit de la même image ; un écran touché part toujours tout de suite.
 - **Écran éteint au lieu des pages du F-35** : tant que l'A320 n'a pas dessiné ses écrans, il montrait les dernières pages du F-35 (vu sur `kerr-cloud`). Il montre du noir.
 
-**Vérifié** : `tests/canvas-copy.test.ts` (navigateurs, rectangle, repli, planche). **Pas encore vérifié** : la planche texel par texel et l'image du poste (la sonde les compare), le code du jeu lui-même sous Linux, la navette, les hélicoptères et le Ranger sous Linux.
+**Vérifié** : `tests/canvas-copy.test.ts` (navigateurs, rectangle, repli, planche) ; sur kerr-mini, la planche du vrai code contre trois copies simples : aucun écart, formes transparentes comprises, et 28 % des valeurs diffèrent quand deux écrans
+sont échangés (run `20261230-200953-ecrans-planche`). **Pas encore vérifié** : le délai après un toucher (l'essai est écrit), le code du jeu lui-même sous Linux.
 
 **Le vrai code sur kerr-mini** (30 décembre, 19:05–19:08 UTC, commit d4e399d62, run `20261230-200254-ecrans-remede`, [données](progress/ecrans-cockpit/kerr-mini-remede-2026-12-30.json) ; des calculs d'une autre session occupaient son processeur) :
 

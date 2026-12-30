@@ -8,7 +8,8 @@ import { assertInGame } from "../lib/ui";
 // for the F-35's; on the Macs?). Each craft lined up on Edwards' runway, at its seat, the place loaded, no cadence cap; then the ways of
 // copying in turn (lib/screen-copy.js): the game's own twice (the A/A), with 12 ms injected (the positive witness), none at all (the most
 // a better copy can give back), then its two ways, whatever the machine: the plain one, Chrome on Linux's (src/canvas-copy.ts).
-// Then the VideoFrame's picture against the game's, texel for texel. An image of each craft's seat, to read before the figures.
+// Then the VideoFrame's picture against the game's, texel for texel, and a touch of the F-35's display by real presses, both ways: how
+// long until it is sent. An image of each craft's seat, to read before the figures.
 // SCREEN_COPY_CRAFTS=f35,a320,h145,ec130,shuttle,ranger (f35,a320; « none »: the pictures
 // compared alone), SCREEN_COPY_ROUNDS (3), SCREEN_COPY_ARMS (all),
 // SCREEN_COPY_OUT (remote-results/screen-copy). SCREEN_COPY_QUICK=1: does it run at all? — one short round, the place not waited for,
@@ -103,5 +104,52 @@ describe.skipIf(!E2E)("the cockpit's displays: what their copy to the GPU costs"
       expect(same[k].same.most).toBe(0);
       expect(same[k].aside.most).toBeGreaterThan(20);
     }
+  }, 60_000);
+
+  test("a touch: the display sent as soon by the Linux way as by the plain one", async () => {
+    await app.js(`(() => { Object.assign(__bh.settings, { shipMount: "cockpit", shipLookYaw: 0, shipLookPitch: -26, fov: 70 }); __bh.refresh();
+      const p = __bh.pcd.pcd; p.pages = ["TSD", "FCR", "AP", "FUEL"]; p.halves = ["split", "split"]; p.menu = null;
+      const S = __bh.renderer.ship, real = S.updateJetScreen; window.__touch = { down: 0, sent: [] };
+      addEventListener("pointerdown", (e) => { window.__touch.down = e.timeStamp; }, true);
+      S.updateJetScreen = function (...a) { const r = real.apply(this, a), T = window.__touch, L = p.lastTouch;
+        // (the first sending after this press was taken by the display)
+        if (T.down && L && L.at >= T.down) { T.sent.push(performance.now() - T.down); T.down = 0; } return r; };
+      return 1; })()`);
+    await Bun.sleep(1500);
+    // (the second portal's title: it opens the pages' menu, and closes it)
+    const at = await app.js<{ x: number; y: number; err: number }>(`(() => {
+      const S = __bh.renderer.ship, f = __bh.pcd.pcd.portals()[1].frame, u = (f.x + f.w / 2 + 30) / 2048, v = (f.y + 23) / 768;
+      let b = { e: 1e9, x: 0, y: 0 };
+      const look = (x, y) => { const h = S.jetPick(x, y); if (!h?.screen) return; const e = Math.hypot((h.screen.u - u) * 2048, (h.screen.v - v) * 768); if (e < b.e) b = { e, x, y }; };
+      for (let y = -1; y <= 1; y += 0.02) for (let x = -1; x <= 1; x += 0.02) look(x, y);
+      for (let s = 0.01; s > 0.0005; s /= 2) { const c = { ...b }; for (const [dx, dy] of [[s, 0], [-s, 0], [0, s], [0, -s]]) look(c.x + dx, c.y + dy); }
+      const R = [...document.querySelectorAll("canvas")].sort((a, c) => c.width * c.height - a.width * a.height)[0].getBoundingClientRect();
+      return { x: R.left + ((b.x + 1) / 2) * R.width, y: R.top + ((1 - b.y) / 2) * R.height, err: b.e }; })()`);
+    expect(at.err).toBeLessThan(6);
+    const took: Record<"direct" | "frame", number[]> = { direct: [], frame: [] };
+    for (let k = 0; k < 24; k++) {
+      const way = k % 4 === 0 || k % 4 === 3 ? "direct" : "frame";
+      const menu = await app.js<number | null>(
+        `(__bh.renderer.ship.screenCopy = "${way}", window.__touch.sent.length = 0, __bh.pcd.pcd.menu)`,
+      );
+      await app.mouse("move", at.x, at.y);
+      await app.mouse("down", at.x, at.y);
+      await app.mouse("up", at.x, at.y);
+      await app.waitFor("window.__touch.sent.length > 0", 3000);
+      took[way].push(await app.js<number>("window.__touch.sent[0]"));
+      // (the press did its work: the menu opened, or closed)
+      expect(await app.js<number | null>("__bh.pcd.pcd.menu")).toBe(menu === null ? 1 : null);
+      await Bun.sleep(150);
+    }
+    await app.shot(`${OUT}/touch.png`);
+    await app.js(`(__bh.renderer.ship.screenCopy = "direct", delete __bh.renderer.ship.updateJetScreen, 1)`);
+    const mid = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1]!;
+    out.touch = took;
+    await write();
+    console.log(
+      `  touch → sent: plain ${mid(took.direct).toFixed(1)} ms (at most ${Math.max(...took.direct).toFixed(1)}), Linux's ${mid(took.frame).toFixed(1)} ms (at most ${Math.max(...took.frame).toFixed(1)})`,
+    );
+    // (an image's time apart at most)
+    expect(Math.abs(mid(took.frame) - mid(took.direct))).toBeLessThan(17);
   }, 60_000);
 });
