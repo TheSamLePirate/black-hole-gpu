@@ -1,6 +1,6 @@
 # La copie des écrans du cockpit vers le GPU : cause, pistes, sonde
 
-*Étude du 30 décembre 2026 (étape 1, branche `perf/ecrans-cockpit`, depuis `68f650754`). Le code du jeu n'est pas changé. La sonde démarre (un essai court, qui ne compte pas) ; ni les Macs ni `kerr-cloud` ne sont encore mesurés avec elle.*
+*Étude du 30 décembre 2026 (étape 1, branche `perf/ecrans-cockpit`, depuis `68f650754`). Le code du jeu n'est pas changé. La sonde démarre (un essai court, qui ne compte pas) ; kerr-mini est mesuré (§6), le M1 Max et `kerr-cloud` ne le sont pas encore avec elle.*
 
 ## 1. Ce qui est établi
 
@@ -15,7 +15,7 @@
 
 Les deux hypothèses de départ, passage par la mémoire et attente du processus graphique, sont donc vraies ensemble.
 
-**Sur macOS, `forceReadback` vaut faux** : la copie reste sur le GPU, sans lecture ni attente. D'après ce code, les Macs n'ont pas ce blocage ; la sonde doit le confirmer.
+**Sur macOS, `forceReadback` vaut faux** : la copie reste sur le GPU, sans lecture ni attente. D'après ce code, les Macs n'ont pas ce blocage ; **mesuré sur kerr-mini : il n'y est pas** (§6).
 
 ## 2. Qui copie quoi
 
@@ -75,7 +75,26 @@ médiane), et l'écran se redessinait entre les deux copies comparées.
 **Sur `kerr-cloud`** (accord de Sam, machine facturée) : **30 min d'allumage** au plus, estimées — ≈ 5 pour démarrer et ouvrir un Chrome à part, ≈ 8 pour charger le F-35 puis l'A320, ≈ 3 de mesure, ≈ 4 pour
 la comparaison d'images et le relevé, 10 de marge pour un second passage. ≈ 0,35 € hors taxes au tarif *spot* relevé par la session des serveurs. Jamais dans le profil Chrome de Sam ; sauvegarde automatique coupée.
 
-## 6. Sources
+## 6. Mesures
+
+**kerr-mini**, 30 décembre 2026, 18:18–18:21 UTC, commit e8ed44dba, run `20261230-191809-ecrans-cockpit` ([données](progress/ecrans-cockpit/kerr-mini-2026-12-30.json)), plein écran 1920×1080, Edwards, décor chargé, images regardées.
+Temps en moyenne ; « par image » : par image de la page (57 par seconde ; le GPU en finit 21).
+
+| Voie | F-35 : une copie | F-35 : par image | A320 : une copie | A320 : par image |
+|---|---|---|---|---|
+| la copie du jeu | 0,080 ms | 0,019 ms | 0,103 ms | 0,256 ms |
+| la même, refaite (A/A) | 0,102 | 0,024 | 0,106 | 0,261 |
+| 12 ms injectées | 12,040 | 2,973 | 12,072 | 36,215 |
+| `VideoFrame` | 0,188 | 0,045 | 0,204 | 0,506 |
+| canvas en mémoire | 0,573 | 0,136 | 0,872 | 2,196 |
+
+- **Pas de blocage** : 0,1 % du fil principal pour le F-35 (13,6 copies/s), 1,5 % pour l'A320 (142 copies/s). Sans aucune copie, la cadence ne change pas (F-35 21,3 → 21,5 images/s ; A320 20,8 → 21,2).
+- **Le temps d'une copie est celui de l'envoi du dessin** : refaite aussitôt, elle ne prend plus que 0,01 ms.
+- **Les deux remèdes coûteraient sur Mac** : le double par `VideoFrame`, 2 ms par image d'A320 avec des canvas en mémoire. Le chemin des Macs reste donc celui d'aujourd'hui.
+- **La `VideoFrame` donne la même image**, au texel près (écart nul, entière et par partie) ; sous Linux, c'est à vérifier.
+- **Ce que l'A320 subirait avec 12 ms par copie** (le témoin le joue) : 36 ms par image, 20,8 → 14,3 images/s. Une projection, pas une mesure de `kerr-cloud`.
+
+## 7. Sources
 
 - Chrome 159.0.8154.112 : [external_image_utils.cc](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.112/third_party/blink/renderer/modules/webgpu/external_image_utils.cc),
   [accelerated_static_bitmap_image.cc](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.112/third_party/blink/renderer/platform/graphics/accelerated_static_bitmap_image.cc),
