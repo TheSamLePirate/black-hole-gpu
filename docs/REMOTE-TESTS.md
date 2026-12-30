@@ -329,7 +329,9 @@ Un verrou GPU laissé par un job mort est repris tout seul. Un job ne meurt pas 
 
 - **L'envoi** : `git ls-files -co --exclude-standard` (~990 fichiers, ~420 Mo la première fois, puis ce qui
   a changé : moins d'une seconde) par rsync vers `~/kerr-runner/base/` sur le mini ; les fichiers disparus
-  d'ici y sont effacés. 3 tentatives si le transfert est coupé.
+  d'ici y sont effacés. 3 tentatives si le transfert est coupé. Le même worktree que la fois d'avant : les fichiers changés se voient à leur
+  date ; un autre (`~/kerr-runner/base-from` dit lequel) : à leur contenu (`--checksum`). Par la date, un fichier identique était réécrit, et
+  les copies déjà faites gardaient l'ancien en entier : 46 exemplaires du dépôt, environ 80 Go, le 30 déc. 2026.
 - **La copie du job** : `~/kerr-runner/runs/<id>/`, un clone APFS de la base (instantané, gratuit) — un job
   qui écrit un fichier n'écrit que dans sa copie ; `node_modules` partagé (lien), `bun install
   --frozen-lockfile` quand `bun.lock` change.
