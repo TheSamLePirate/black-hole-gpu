@@ -120,7 +120,7 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 ### ~~Par mer d'huile, la mer proche ne se fabrique jamais~~ (relevé et réglé le 30 décembre 2026, `feat/mer-optim`)
 
 - **Vu** (e2e `near-delay`, météo « fair », vent 0, sans houle) : état « failed » après trois essais, la mer simple pour de bon. **Cause** : sous 4 m/s de vent et sans houle, l'eau vendorisée n'a aucune vague et sa fabrication échoue.
-- **Réglé** : 3 cm de houle au moins (`near-sea.ts leastSwell`). Garde : `tests/near-charts.test.ts`, tous les vents de 0 à 12 m/s, avec son témoin.
+- **Réglé** : 3 cm de houle au moins (`near-sea.ts leastSwell`). Garde : `tests/near-charts.test.ts`, tous les vents de 0 à 12 m/s, avec son témoin. **Coût** (kerr-mini) : 43,6 → 56,7 ms, le prix de la mer proche là où il n'y en avait pas ([avant, après](progress/mer-proche/mer-huile-avant-apres.jpg)).
 
 ### Mer du large : une frontière droite entre eau verte et eau bleue, devant Giens
 

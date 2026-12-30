@@ -61,14 +61,16 @@ Au-dessous de 16,7 ms, l'écran à 60 Hz de kerr-mini borne la mesure : toutes l
 (run `20261230-113925-budget-5`). Pourquoi la coupe de ces dix passes rendait 4 à 10 ms n'est pas établi : vidées sans être retirées, elles laissaient des images noires à l'eau qui les lit. Leçon : une coupe qui change ce que lit la
 suite n'est pas un plafond sûr ; refaire la mesure en remplaçant le travail avant d'annoncer un gain.
 
-**P0 — l'à-coup quand la mer proche apparaît : écrit, en cours de mesure** (30 déc. au soir). Au plus : la longue image elle-même, 0,4 à 0,6 s sur kerr-mini pour un avion, 0,6 à 1 s pour un œil arrêté ; rien sur l'image courante.
+**P0 — l'à-coup quand la mer proche apparaît : fait** (30 déc. au soir), pas encore vu par Sam. Au plus : la longue image elle-même, 0,4 à 0,6 s sur kerr-mini pour un avion, 1,3 s pour un œil arrêté ; rien sur l'image courante.
 
 - **Deux causes**, nommées au profil : les programmes de dessin de toute la scène écrits et compilés dans la première image (104 à 187 ms de page sur M1 Max) ; et, pour un œil arrêté ou lent, les huit dernières secondes de l'eau rejouées d'un coup
   (240 pas). Ce n'est pas ce qu'elle envoie à la carte : 5 Mio.
-- **Fait** : les programmes préparés un objet à la fois, entre les images (`host.ts prepared`) ; l'eau rejouée par 2 à 6 pas par image selon la cadence, en 160 pas (`water.js runOn`), la mer du jeu affichée jusque-là ; les dalles d'un sol qui a changé
-  refaites plus vite tant que personne ne les voit.
-- **Mesuré**, M1 Max bridé par la chaleur, sonde `near-hitch`, quatre apparitions, œil arrêté : la plus longue image de 0,78 à 2,2 s passe à 0,28 à 0,33 s. **Pas encore mesuré** : kerr-mini, le délai d'apparition (`near-delay`).
-- **Reste** : une mer refaite alors qu'une autre est affichée (marée, houle changée), ou un avion qui ralentit, rejoue encore son passé d'un coup.
+- **Fait** : les programmes préparés un objet à la fois, entre les images (`host.ts prepared`) ; l'eau rejouée par sept pas par image, cinq secondes en 100 pas (`water.js runOn`), la mer du jeu affichée jusque-là ; tant que personne ne la voit, les dalles
+  d'un sol qui a changé et le fond se relisent plus vite.
+- **Mesuré**, kerr-mini au calme, `near-hitch` et `near-delay`, `main` puis la branche. Œil arrêté, quatre apparitions : la plus longue image juste après de 1,31–1,33 s à 0,13–0,18. Délai jusqu'à la mer entière : avion 13,2 et 13,7 s ; hélicoptère 12,6 et 14,9 contre 12,5
+  et 15,1 ; à pied 13,6, 17,2 et 14,9 contre 19,3, 14,1 et 11,9 ; partie rechargée 6,9, 11,0 et 10,2 contre 8,5, 9,2 et 8,8. Le relief qui arrive fait varier ce délai plus que le code.
+- **Le prix** : cinq secondes de passé au lieu de huit, l'écume ancienne se complète après l'apparition ; des images jusqu'à 0,2 s pendant les deux secondes d'avant.
+- **Reste** : une mer refaite alors qu'une autre est affichée (marée, houle changée), ou un avion qui ralentit, rejoue encore son passé d'un coup. La fabrication de l'eau elle-même prend 5 à 10 s.
 
 ## 4. L'ordre proposé à Sam
 

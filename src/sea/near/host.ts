@@ -23,7 +23,7 @@ const LIVE = 170;
 /** the page's time a frame for reading the bed of a water nobody sees yet [ms]; and how long its first image waits for that once all else is there [ms] */
 const UNSEEN_MS = 16;
 const BED_AWAITED_MS = 1500;
-/** its past worked out before it is shown (vendor/overclock water.js runAhead, 160 steps): so many a frame, fewer the longer the frames are. All at once
+/** its past worked out before it is shown (vendor/overclock water.js runAhead, 100 steps): so many a frame, fewer the longer the frames are. All at once
  *  they held one image for 0.6 to 1 s on a cool M1 Max, up to 2.2 on a hot one (30 Dec 2026) */
 const stepsAhead = (frame: number) => (frame < 130 ? 7 : 4);
 
