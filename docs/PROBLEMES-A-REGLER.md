@@ -5,12 +5,17 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 ## Écrans du cockpit (30 décembre 2026, `kerr-cloud`, branche `perf/ecrans-cockpit`)
 
-### Sous Linux, la copie des écrans du cockpit vers le GPU arrête la page (remède écrit, à mesurer)
+### ~~Sous Linux, la copie des écrans du cockpit vers le GPU arrête la page~~ réglé sur `perf/ecrans-cockpit` (30 déc.)
 
 - **Mesuré** sur `kerr-cloud` (NVIDIA L4, Chrome 159) par la session des serveurs : 12,3 ms en médiane par copie de l'écran du F-35, 12,7 % du fil principal (75 copies en 7,7 s).
 - **Cause** (lue dans le code de Chrome 159, confirmée par une trace) : sous Linux, il ramène le canvas entier en mémoire à chaque copie et attend le processus graphique ; pas sur Mac.
-- **Mesuré ensuite** : l'A320 y tombe à 10 images/s, trois copies par image ; les deux Macs ne sont pas touchés. **Non mesurés sous Linux** : la navette, le H145, l'EC130, le Ranger, le Lander, l'Endurance.
-- **Remède** sur `perf/ecrans-cockpit` : une `VideoFrame` par image, sous Chrome Linux seulement. Essayé par la sonde : F-35 41 → 55 images/s, A320 10 → 34. Le code du jeu lui-même n'est pas encore mesuré ([étude](ETUDE-COPIE-ECRANS-COCKPIT.md)).
+- **Mesuré ensuite** : l'A320 y tombe à 10 images/s, trois copies par image ; les deux Macs ne sont pas touchés.
+- **Remède** sur `perf/ecrans-cockpit` : une `VideoFrame` par image, sous Chrome Linux seulement. Le jeu corrigé, mesuré sur `kerr-cloud` : A320 13,6 → 37,8 images/s, F-35 43,2 → 56,1, H145 15,7 → 56,7, EC130 34,2 → 59,2,
+  navette 13,8 → 45,9 ([étude](ETUDE-COPIE-ECRANS-COCKPIT.md) §7). **Non mesurés sous Linux** : le Ranger, le Lander, l'Endurance.
+
+### Au premier chargement, les arbres autour du Ranger à Kennedy sont noirs
+
+- **Vu** sur `kerr-cloud` (L4, Chrome Linux, 30 déc. 19:33 UTC), sur une image : troncs et feuillages noirs autour du Ranger posé, l'herbe éclairée, pendant que la barre annonçait encore la compilation de « the light probe ». Pas revu une fois chargé, pas cherché.
 
 ### ~~L'A320 montre les pages du F-35 pendant ses premières secondes~~ réglé sur `perf/ecrans-cockpit` (30 déc.)
 

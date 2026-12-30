@@ -401,6 +401,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 20:05 UTC — Les écrans des cockpits sous Linux : le jeu corrigé, mesuré (branche `perf/ecrans-cockpit`)
+
+- **Contribution à la destination** (§8, fil principal régulier) : sous Linux, la copie des écrans ne bride plus la cadence ; elle est au plafond, celle du jeu sans copie.
+- **Réalisé** : dans Chrome sous Linux seulement, les écrans d'une image passent réunis en une `VideoFrame` ([canvas-copy.ts](src/canvas-copy.ts)), avec repli sur la copie simple. Les Macs gardent leur voie.
+- **Mesuré** sur `kerr-cloud` (NVIDIA L4, 1920×1080, site `f38338a` contre le même corrigé) : A320 13,6 → 37,8 images/s, F-35 43,2 → 56,1 ; une copie 9 à 11 → 0,27 ms ; relectures par Chrome 147 → 0 en 2 s. Ancienne copie contre
+  nouvelle, décor encore en route : H145 15,7 → 56,7, EC130 34,2 → 59,2, navette 13,8 → 45,9. Mêmes écrans au texel près ; toucher aussi rapide ([étude](docs/ETUDE-COPIE-ECRANS-COCKPIT.md) §7).
+- **Outils** : `scripts/screen-copy-cdp.ts` et `scripts/orbit-cdp.ts` mesurent un Chrome d'une autre machine, seuls, après une répétition sur la nôtre (`--rehearse`).
+- **Limites** : Ranger, Lander et Endurance non mesurés sous Linux.
+
 ### 2026-12-30 18:11 UTC — La copie des écrans du cockpit qui arrête la page sous Linux : la cause et une sonde (branche `perf/ecrans-cockpit`)
 
 - **Contribution** (§8, régularité du fil principal) : la cause des 12 ms par copie vues sur `kerr-cloud` est trouvée dans le code de Chrome 159, et une sonde peut mesurer la copie et deux remèdes sur chaque machine.

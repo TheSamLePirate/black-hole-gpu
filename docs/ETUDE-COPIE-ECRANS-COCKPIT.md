@@ -1,6 +1,6 @@
 # La copie des écrans du cockpit vers le GPU : cause, pistes, sonde
 
-*Étude du 30 décembre 2026 (étape 1, branche `perf/ecrans-cockpit`, depuis `68f650754`). Les trois machines sont mesurées, la cause est confirmée (§6), le remède est écrit (§7) et pas encore mesuré.*
+*Étude du 30 décembre 2026 (étape 1, branche `perf/ecrans-cockpit`, depuis `68f650754`). Les trois machines sont mesurées, la cause est confirmée (§6), le remède est écrit et mesuré dans le jeu sous Linux (§7).*
 
 ## 1. Ce qui est établi
 
@@ -139,7 +139,23 @@ Passages 1 et 2 réunis ([données](progress/ecrans-cockpit/kerr-cloud-2026-12-3
 - **Écran éteint au lieu des pages du F-35** : tant que l'A320 n'a pas dessiné ses écrans, il montrait les dernières pages du F-35 (vu sur `kerr-cloud`). Il montre du noir.
 
 **Vérifié** : `tests/canvas-copy.test.ts` (navigateurs, rectangle, repli, planche) ; sur kerr-mini, la planche du vrai code contre trois copies simples : aucun écart, formes transparentes comprises, et 28 % des valeurs diffèrent quand deux écrans
-sont échangés (run `20261230-200953-ecrans-planche`). **Pas encore vérifié** : le délai après un toucher (l'essai est écrit), le code du jeu lui-même sous Linux.
+sont échangés (run `20261230-200953-ecrans-planche`). **Toucher un écran** (kerr-mini, run `20261230-201250-ecrans-toucher`, commit 719e41c2b, de vrais clics) : 42,3 ms jusqu'à l'envoi par la voie des Macs, 41,2 par celle de Linux ; au pire 76,5 et 53,6.
+
+**Le jeu corrigé sous Linux** (`kerr-cloud`, NVIDIA L4, Chrome 159, 1920×1080, 30 décembre, 19:32–19:42 UTC, [données](progress/ecrans-cockpit/kerr-cloud-corrige-2026-12-30.json), [l'A320 avant et après](progress/ecrans-cockpit/a320-linux.jpg)) :
+le site `f38338a` et le même avec cette correction seule, servis sur la machine ; deux tours, chaque voie dix à douze secondes ; « avant » et « corrigé » : la moyenne de la voie et de sa répétition.
+
+| Vue cockpit, Edwards | avant, images/s | corrigé, images/s | sans copie (plafond) | une copie, avant → corrigé |
+|---|---|---|---|---|
+| F-35 (site contre jeu corrigé) | 43,2 | **56,1** | 56 | 10,7 → 0,27 ms |
+| A320 (site contre jeu corrigé) | 13,6 | **37,8** | 38 à 42 | 8,7 → 0,26 ms |
+| H145 (ancienne copie contre nouvelle, même jeu) | 15,7 | **56,7** | 57 | 9,5 → 0,26 ms |
+| EC130 (de même) | 34,2 | **59,2** | 59 | 7,3 → 0,26 ms |
+| Navette (de même) | 13,8 | **45,9** | 48 | 10,4 → 0,28 ms |
+
+- **Chrome ne relit plus rien** : 34 relectures en 2 s pour le F-35 et 147 pour l'A320 avec l'ancienne copie, 0 avec la nouvelle, 1 au témoin. L'écran, la carte et la planche arrivent identiques au texel près.
+- **Témoins** : les 12 ms injectées relues à 11,9–12,0 ms près des nouvelles copies ; la voie répétée à 6 images/s près au plus (H145).
+- **Réserves** : hélicoptères et navette mesurés pendant que le décor ou des shaders arrivaient encore (dix fenêtres sur dix) ; les voies alternent, l'écart tient, les valeurs moins.
+- **Pas mesurés** : le Ranger (sa vue est restée dehors, aucun écran dessiné), le Lander, l'Endurance. Leur voie est celle du F-35, une image par `VideoFrame`.
 
 **Le vrai code sur kerr-mini** (30 décembre, 19:05–19:08 UTC, commit d4e399d62, run `20261230-200254-ecrans-remede`, [données](progress/ecrans-cockpit/kerr-mini-remede-2026-12-30.json) ; des calculs d'une autre session occupaient son processeur) :
 
