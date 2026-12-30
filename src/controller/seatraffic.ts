@@ -164,12 +164,19 @@ function craftAt(
   head: number,
   hs: number,
   td: number,
+  far = false,
 ): SeaCraft {
   const sog = Math.hypot(ve, vn);
   const la = lat + n / (D * R_EQ),
     lo = lon + e / (D * R_EQ * Math.cos(lat * D));
   // (on the waves that are drawn, where they are; else as a ship of its size goes in such a sea)
-  const drawn = rideWaves((y, x) => seaWaveAt("earth", y, x), la * D, lo * D, head, Z.len, Z.beam);
+  // (`far`: a small boat whose lean on each wave is not seen — the water's height under its middle alone, a tenth of the work)
+  const mid = far ? seaWaveAt("earth", la * D, lo * D) : null;
+  const drawn = far
+    ? mid === null
+      ? null
+      : { pitch: 0, roll: 0, level: mid }
+    : rideWaves((y, x) => seaWaveAt("earth", y, x), la * D, lo * D, head, Z.len, Z.beam);
   const w = drawn ? chopMotion(Z.len, Z.beam, chopNow, td, q.mmsi) : shipMotion(Z.len, Z.beam, hs, td, q.mmsi);
   const m = {
     pitch: (drawn?.pitch ?? 0) + w.pitch,
@@ -317,7 +324,10 @@ function seaNow(this: CameraController): SeaCraft[] {
     )) {
       if (this.seaTaken?.has(String(q.mmsi))) continue;
       const Z = shipSize(q.type, q.len, q.beam);
-      out.push(craftAt({ id: String(q.mmsi), mmsi: q.mmsi, name: "", dest: "", age: 0 }, Z, q.lat, q.lon, 0, 0, 0, 0, q.hdg * D, hs, td));
+      const far = Math.hypot(q.lat - g.lat, (q.lon - g.lon) * Math.cos(g.lat * D)) * 111_195 > MOOR_LEANS;
+      out.push(
+        craftAt({ id: String(q.mmsi), mmsi: q.mmsi, name: "", dest: "", age: 0 }, Z, q.lat, q.lon, 0, 0, 0, 0, q.hdg * D, hs, td, far),
+      );
     }
   cache = { at: now, list: out, of: F, gen: seaGen(), where };
   return out;
@@ -329,6 +339,8 @@ const asked = new Map<string, number>();
 /** so far about the view [°, cells each way], so many at most */
 const MOOR_REACH = 2;
 const MOOR_MOST = 40;
+/** within this of the eye a boat leans on each wave [m] */
+const MOOR_LEANS = 250;
 /** A place's depth as an anchor finds it [m]: the land's height under 0; "sea": water, its chart not in yet; null: its relief neither. */
 function depthOf(lat: number, lon: number): number | "sea" | null {
   if (!reliefKnown("earth")) return null;

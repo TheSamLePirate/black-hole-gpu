@@ -26,7 +26,7 @@ interface Shape {
  * of the F-35 and of the Shuttle (its crew's way out was the parachute: no ditching was held survivable), ESTIMATES.
  */
 const SHAPES: Record<string, Shape> = {
-  ranger: { len: 14, beam: 8, area: 91, full: 0.7, skim: 900, rub: 2, trim: 0.15, sink: 6, along: 110, bank: 0.3 },
+  ranger: { len: 14, beam: 8, area: 91, full: 0.7, skim: 900, rub: 2, trim: 0.15, sink: 6, along: 125, bank: 0.3 },
   lander: { len: 20, beam: 15, area: 304, full: 0.8, skim: 200, rub: 2, trim: 0.06, sink: 6, along: 50, bank: 0.35 },
   a320: { len: 34, beam: 20, area: 230, full: 0.4, minutes: 25, skim: 170, rub: 1, trim: 0.05, sink: 4, along: 82, bank: 0.1 },
   f35: { len: 14, beam: 8, area: 65, full: 0.5, minutes: 3, skim: 120, rub: 1.5, trim: 0.05, sink: 3, along: 75, bank: 0.12 },

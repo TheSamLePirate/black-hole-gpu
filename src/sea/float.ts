@@ -44,6 +44,35 @@ export const freshAfloat = (at: Partial<Afloat> = {}): Afloat => ({
   ...at,
 });
 
+/** On the water: how it rides, its way over it [m/s: east, north], whether the blow broke it. */
+export interface Floating {
+  A: Afloat;
+  way: [number, number];
+  broken: boolean;
+  /** where its nose points [rad, clockwise from the north] */
+  heading?: number;
+  /** put there, not come down there — an old save, a scene, a tool —: whole, it takes no water and its engine runs */
+  put?: boolean;
+}
+/** Of it, what a save keeps. */
+export interface SavedFloat {
+  taken: number;
+  down: number;
+  broken: boolean;
+  way: [number, number];
+  put: boolean;
+}
+export const savedFloat = (S: Floating | undefined): SavedFloat | undefined =>
+  S ? { taken: S.A.taken, down: S.A.down, broken: S.broken, way: [...S.way], put: !!S.put } : undefined;
+/** From a save; undefined when it is not one. */
+export function floatOf(s: unknown): Floating | undefined {
+  const q = s as Partial<SavedFloat> | undefined;
+  const ok = q && [q.taken, q.down, q.way?.[0], q.way?.[1]].every((x) => typeof x === "number" && Number.isFinite(x));
+  if (!ok) return undefined;
+  const A = freshAfloat({ taken: Math.min(Math.max(q.taken!, 0), 1), down: Math.max(q.down!, 0) });
+  return { A, way: [q.way![0], q.way![1]], broken: !!q.broken, put: !!q.put };
+}
+
 /** The hull's own periods [s]: up and down — its draught's spring, half as much water again moved with it —, about its length, about its beam. */
 export function periods(H: Hull) {
   const heave = 2 * Math.PI * Math.sqrt((1.5 * H.draught) / G);
@@ -112,8 +141,10 @@ export const planing = (v: number) => {
 };
 
 /** What the water does to it as it comes down on it: it holds, or it breaks — and why. */
-export function ditching(H: Hull, sink: number, along: number, bank: number): "afloat" | "sink" | "speed" | "wing" {
+export function ditching(H: Hull, sink: number, along: number, bank: number, pitch = 0.1): "afloat" | "sink" | "speed" | "wing" | "nose" {
   if (sink > H.sink) return "sink";
   if (Math.abs(bank) > H.bank) return "wing";
+  // (its nose under the horizon at speed: it digs in — come down flat or nose up)
+  if (along > 25 && pitch < -0.01) return "nose";
   return along > H.along ? "speed" : "afloat";
 }

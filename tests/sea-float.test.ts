@@ -105,6 +105,8 @@ test("it is braked by the water, and broken past what it takes", () => {
   expect(ditching(HULL, 5, 60, 0.05)).toBe("sink");
   expect(ditching(HULL, 1.5, 60, 0.4)).toBe("wing");
   expect(ditching(HULL, 1.5, 90, 0.05)).toBe("speed");
+  expect(ditching(HULL, 1.5, 60, 0.05, -0.04)).toBe("nose");
+  expect(ditching(HULL, 1.5, 5, 0.05, -0.04)).toBe("afloat");
 });
 
 test("its periods are a craft's: a second or a few", () => {

@@ -16,7 +16,7 @@
 // Contact: the ship stops on the ground (above its gear) and turns with it; it takes off when its
 // thrust beats its weight there.
 
-import type { Floating } from "./controller/afloat";
+import type { Floating } from "./sea/float";
 import { airAt, type Atmosphere } from "./aero";
 import { TUNING } from "./game/tuning";
 import { coordToZamo, zamo, zamoToCoord, type Vec3 } from "./physics";

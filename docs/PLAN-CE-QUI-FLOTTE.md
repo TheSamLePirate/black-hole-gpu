@@ -69,17 +69,34 @@ référence sur la vague dessinée sous lui, et l'écart ce qu'elle varie en mé
 L'A320, long de 34 m, moyenne la houle : il bouge deux fois moins qu'elle. Sur le lagon, seules restent les vagues du vent, que la carte graphique est seule à connaître : leur balancement est calculé, pas relu.
 Le Ranger redécolle en se déjaugeant et le Lander monte sur sa poussée (`tests/craft-afloat.test.ts`, Terre ; le Ranger aussi sur Edmunds).
 
-**F3, en partie** : A320 et F-35 à flot ; l'A320 ralentit, se remplit et coule, ou se brise (tests). **Pas fait** : une approche volée jusqu'à l'eau, la navette essayée.
+**F3, en partie** : A320 et F-35 à flot ; l'A320 ralentit, se remplit et coule, ou se brise ; A320, F-35 et Ranger volés au manche de 220 m jusqu'à l'eau (tests, contrôleur réel). **Pas fait** : ces approches dans la
+vraie page, la navette essayée.
+
+**F6, en partie** : sauvegarde (l'eau embarquée gardée, les anciennes parties à flot et entières) ; ce que la salle reçoit, prouvé par un test, pas avec deux pages ; un amerrissage n'est pas un atterrissage pour les
+missions et les exercices ; HUD « À FLOT ». Les explorateurs touchés étaient verts à e3c3566d7 (22 fichiers, 159 essais) ; à repasser sur le dernier commit.
 
 **F5, en partie** : la coque est dans l'eau dessinée comme celle d'un navire (rides, écume, sillage) ; ombre et reflets vus. **Pas fait** : la gerbe à l'impact, le son.
 
 **F4** (30 déc. 2026, M1 Max, e2e `moorings`, [images](progress/flotte/mouillages.jpg)) : voiliers voiles ferlées et bateaux à moteur à l'ancre, par 3 à 12 m d'eau, à moins de 380 m de la terre et dans un creux de la
 côte, 45 m au moins entre deux d'une même case, l'étrave au vent. Un 10 juillet : 10 autour d'En-Vau, 27 à Cavalière, 40 (le plafond) à Porquerolles ; un 10 janvier : 1 à En-Vau. Aucun au-dessus de 1,6 m de mer, ni au-delà de
-62° de latitude. Les mêmes pour tous. Les dix plus proches sont dessinés, à 2,5 km au plus, en plus des douze navires ; ni étiquette ni écho radar ; un feu blanc la nuit, **pas regardé**. **Coût non mesuré.**
-Edmunds n'en a pas : personne n'y navigue.
+62° de latitude. Les mêmes pour tous. Les dix plus proches sont dessinés, à 2,5 km au plus, en plus des douze navires ; ni étiquette ni écho radar ; un feu blanc la nuit, **pas regardé**. Edmunds n'en a pas : personne n'y navigue.
 
-**À reprendre** : le HUD écrit « LANDED » sur l'eau, et le radioaltimètre −3 m sur Edmunds ; un appareil laissé à flot quand on en change ne suit plus les vagues ; Miller ne fait pas pencher l'appareil ; la
-rediffusion d'un vol ne garde pas l'état « à flot » ; le lien réseau n'a pas été essayé.
+**Leur coût** (30 déc. 2026, kerr-mini, 1440 × 810, caméra libre, sans appareil ; runs `20261230-094629-mouillages-1` et `20261230-095104-mouillages-2`) : image entière, médiane en ms, avec puis sans, deux fois :
+
+| Vue | avec | sans | écart moyen |
+|---|---|---|---|
+| Porquerolles, près | 64,7 / 64,1 | 61,1 / 59,8 | +4,0 |
+| Cavalière, large | 74,4 / 74,7 | 71,0 / 72,7 | +2,7 |
+| Cavalière, près | 76,8 / 75,1 | 71,3 / 69,0 | +5,8 |
+| Porquerolles, large, reprise | 76,0 / 75,4 | 74,1 / 73,7 | +1,8 |
+| Porquerolles, près, reprise | 66,6 / 65,8 | 61,5 / 60,8 | +5,1 |
+
+Le nombre n'y est presque pour rien : trois bateaux coûtent autant que dix, à 1,5 ms près. Sans ombre ni reflet il reste 1 à 3,6 ms : la passe des appareils elle-même, absente quand il n'y a ni appareil ni navire à l'image,
+donc déjà payée dans une partie ordinaire. **Processeur** : 1,1 à 3,3 ms par image avec, 0,2 sans ; la vague était calculée en dix points sous quarante bateaux. Au-delà de 250 m, un seul point suffit maintenant : **gain
+pas encore mesuré**.
+
+**À reprendre** : un appareil laissé à flot quand on en change ne suit plus les vagues ; Miller ne fait pas pencher l'appareil ; la
+rediffusion d'un vol ne garde pas l'état « à flot » ; les autres joueurs ne voient pas l'écume autour de la coque.
 
 ## 5. Risques
 

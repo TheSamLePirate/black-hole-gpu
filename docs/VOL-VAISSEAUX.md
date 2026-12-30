@@ -1293,12 +1293,14 @@ les vagues dessinées, dérivent avec le vent. En eau trop peu profonde, ils rep
 | Limite au contact | Ranger | Lander |
 |---|---|---|
 | Descente | 6 m/s | 6 m/s |
-| Vitesse sur l'eau | 110 m/s | 50 m/s |
+| Vitesse sur l'eau | 125 m/s | 50 m/s |
 | Inclinaison | 17° | 20° |
+| Nez, au-dessus de 25 m/s | jamais sous l'horizon | pareil |
 
+- **Se poser, Ranger en mode avion** : train rentré, 105 à 112 m/s, 5 m/s de descente, 3 sous 45 m, 1,2 sous 15 m jusqu'à l'eau ; puis manette fermée. Tant qu'elle l'est, il reste sur l'eau : il ne rebondit pas.
 - **Repartir** : le Lander monte sur sa poussée. Le Ranger, en mode avion, pousse à plat, déjauge et décolle de lui-même quand ses ailes portent, comme un hydravion ; le pilote automatique « décollage » le fait seul (essai : en moins de 30 s).
 - Plus fort que ces limites, l'appareil se brise (sauf « Dégâts » coupés). Ces limites sont des choix de jeu.
-- Éprouvé par `tests/craft-afloat.test.ts`, sur les deux mondes. Sur Miller, l'appareil suit toujours les vagues géantes sans pencher.
+- Éprouvé par `tests/craft-afloat.test.ts` : flottaison et départ sur les deux mondes, l'approche volée au manche sur la Terre. Sur Miller, l'appareil suit toujours les vagues géantes sans pencher.
 
 ## 3. Les commandes
 

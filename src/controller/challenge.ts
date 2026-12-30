@@ -200,7 +200,8 @@ function challengeStep(this: CameraController, dt: number) {
   }
   if (d.kind === "landing" && "field" in d.start) {
     if (!touched) return;
-    if (touched.gear !== "landed" && touched.gear !== "hard") return fail(this, t("crashed"));
+    if (touched.gear !== "landed" && touched.gear !== "hard")
+      return fail(this, touched.gear === "water" ? t("in the water") : t("crashed"));
     const site = this.runwayInUse(SITES.find((s) => s.name.includes((d.start as { field: string }).field))!);
     const [e, n] = enu(site, g);
     const h = (site.rwy ?? 0) * D;
@@ -212,7 +213,8 @@ function challengeStep(this: CameraController, dt: number) {
   }
   if (d.kind === "vertical" && d.pad) {
     if (!touched) return;
-    if (touched.gear !== "landed" && touched.gear !== "hard") return fail(this, t("crashed"));
+    if (touched.gear !== "landed" && touched.gear !== "hard")
+      return fail(this, touched.gear === "water" ? t("in the water") : t("crashed"));
     const dist = toward(g, d.pad).dist;
     const r = verticalMarks({ dist, sink: touched.sink, drift: g.gs });
     return finish(this, r.marks, { ...r.parts, distM: dist, sinkMs: touched.sink, driftMs: g.gs });

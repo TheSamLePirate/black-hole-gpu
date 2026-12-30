@@ -10,7 +10,7 @@ import { t, tf } from "../i18n";
 import { GEAR, groundR, type LocalState, type PlanetFrame, weightUp } from "../landing";
 import { cross, dot, lin, scale, sub, unit } from "../math/vec3";
 import type { Vec3 } from "../physics";
-import { ditching, floatHeight, floatStep, freshAfloat, type Afloat, type Hull, skimmed, sunk } from "../sea/float";
+import { ditching, floatHeight, type Floating, floatStep, freshAfloat, type Hull, skimmed, sunk } from "../sea/float";
 import { BROKEN_S, hullOf } from "../sea/hulls";
 import { seaTide } from "../sea/tide";
 import { surfaceHere, waterHere } from "../sea/water-here";
@@ -24,16 +24,10 @@ import { VESSELS } from "../vessels";
 import type { Landed } from "./motion";
 import { clamp, unitV } from "./util";
 
-/** On the water: how it rides, its way over it [m/s: east, north], whether the blow broke it. */
-export interface Floating {
-  A: Afloat;
-  way: [number, number];
-  broken: boolean;
-  /** where its nose points [rad, clockwise from the north] */
-  heading?: number;
-}
 /** the longest frame its waves are followed in [s]: a time warp's is that of a calm */
 const FRAME = 0.5;
+/** the least of its weight the water has of an airliner's or a jet's hull, whatever its wings hold: its engines and its tail in it, it does not skip */
+const HELD = 0.4;
 /** the share of the wind a drifting hull takes */
 const LEEWAY = 0.02;
 /** its height over its belly, to know it gone [m]; so deep it is lost [m] */
@@ -115,10 +109,11 @@ function meet(c: CameraController, hull: Hull, G: Globe, q: Vec3, v: Vec3, ax: A
   const { pitch, roll } = attitudeOf(ax, E);
   const sink = Math.max(-dot(v, E[2]), 0),
     way: [number, number] = [dot(v, E[0]), dot(v, E[1])];
-  const how = ditching(hull, sink, Math.hypot(...way), roll);
+  const how = ditching(hull, sink, Math.hypot(...way), roll, pitch);
   const broken = c.damageOn && how !== "afloat";
   if (broken) {
-    const why = tf(how === "wing" ? "{0}: a wing dug into the sea, it broke up" : "{0}: broke up on the sea", VESSELS[fleet.active].name);
+    const says = { wing: "{0}: a wing dug into the sea, it broke up", nose: "{0}: its nose dug into the sea, it broke up" } as const;
+    const why = tf(how === "wing" || how === "nose" ? says[how] : "{0}: broke up on the sea", VESSELS[fleet.active].name);
     c.onPilotMessage?.(why);
     c.crashed(why);
   } else {
@@ -145,9 +140,11 @@ function carry(c: CameraController, S: Floating, hull: Hull, G: Globe, q: Vec3, 
   const p = G.at(q);
   const E = enuOf(p.lat, p.lon);
   // ---- a tight hull's engine and its wings lift it: off (the others' engines have drunk the sea)
-  const runs = hull.afloat === Infinity && !S.broken;
+  const runs = (hull.afloat === Infinity || !!S.put) && !S.broken;
   const lift = dot(o.push, E[2]) + (o.air ? dot(o.air, E[2]) : 0);
-  if (runs && lift > o.g * 1.001) {
+  // (its throttle closed it stays down, however fast it came: its wings alone threw it up again, to fall back)
+  const asks = runs && (c.pilot.throttle > 0.02 || c.pilot.auto !== "none" || dot(o.push, E[2]) > o.g);
+  if (asks && lift > o.g * 1.001) {
     c.onPilotMessage?.(tf("Lift-off from {0}", t("the water")));
     return "off";
   }
@@ -155,7 +152,7 @@ function carry(c: CameraController, S: Floating, hull: Hull, G: Globe, q: Vec3, 
   const drift = [0, 1].map((k) => (o.wind ? dot(o.wind, E[k]!) * LEEWAY : 0));
   const w = [0, 1].map((k) => S.way[k]! - drift[k]! + (runs ? dot(o.push, E[k]!) * sec : 0));
   const sp = Math.hypot(w[0]!, w[1]!);
-  const k = sp > 1e-9 ? skimmed(sp, hull, sec * clamp(1 - lift / o.g, 0, 1)) / sp : 0;
+  const k = sp > 1e-9 ? skimmed(sp, hull, sec * clamp(1 - lift / o.g, asks ? 0 : HELD, 1)) / sp : 0;
   S.way = [w[0]! * k + drift[0]!, w[1]! * k + drift[1]!];
   const at = G.at(lin(lin(q, 1, E[0], S.way[0] * sec), 1, E[1], S.way[1] * sec));
   // ---- the water there: still as deep?
@@ -167,7 +164,7 @@ function carry(c: CameraController, S: Floating, hull: Hull, G: Globe, q: Vec3, 
   };
   const { heading } = attitudeOf(ax, E);
   S.heading = heading;
-  const holds = c.damageOn ? (S.broken ? BROKEN_S : hull.afloat) : Infinity;
+  const holds = c.damageOn && !S.put ? (S.broken ? BROKEN_S : hull.afloat) : Infinity;
   const was = S.A.down;
   const calm = shipMotion(hull.len, hull.beam, o.hs, o.now, 7);
   const chop = chopMotion(hull.len, hull.beam, c.seaChop ?? 0, o.now, 7);
@@ -193,7 +190,7 @@ function carry(c: CameraController, S: Floating, hull: Hull, G: Globe, q: Vec3, 
 const found = (G: Globe, q: Vec3, ax: Axes): Floating => {
   const p = G.at(q);
   const { pitch, roll } = attitudeOf(ax, enuOf(p.lat, p.lon));
-  return { A: freshAfloat({ pitch, roll }), way: [0, 0], broken: false };
+  return { A: freshAfloat({ pitch, roll }), way: [0, 0], broken: false, put: true };
 };
 
 // ---- our universe: the Earth's sea
@@ -228,7 +225,12 @@ export function meetWater(c: CameraController, hull: Hull, X: Vec3, Vrel: Vec3, 
   const F = earthFrame(at);
   const q = toBodyFixed("earth", X, at);
   const ax = craftAxes(c, fwd, up).map(F.fixed) as unknown as Axes;
-  return { body: "earth", q, sea: meet(c, hull, EARTH, scale(q, M_METRES), scale(F.fixed(Vrel), C_MPS), ax) };
+  const v = scale(F.fixed(Vrel), C_MPS);
+  const s = meet(c, hull, EARTH, scale(q, M_METRES), v, ax);
+  // (for whoever marks a touchdown — controller/challenge.ts —: in the water is no landing)
+  const sink = Math.max(-dot(v, F.fixed(figureUp("earth", X, at))), 0);
+  c.lastTouch = { n: (c.lastTouch?.n ?? 0) + 1, sink, along: Math.hypot(...s.way), gear: "water" };
+  return { body: "earth", q, sea: s };
 }
 
 /** What a frame afloat gives the flight: carried by the water (its place, its view, its speed), or lifted off it; null: on the ground. */

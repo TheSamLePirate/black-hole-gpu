@@ -281,7 +281,8 @@ function worldOf(c: CameraController, M: MissionState): MissionWorld {
       lon: g?.lon ?? M.anchor.lon,
       alt: P ? P.p[2] : (g?.alt ?? 0),
       agl: P && W ? P.p[2] - W.groundZ(P.p[0], P.p[1]) : undefined,
-      landed: !!c.ourLanded || (!!c.rolling && (air < 15 || !!under)),
+      // (in the water: down, not landed)
+      landed: (!!c.ourLanded && !c.ourLanded.sea) || (!!c.rolling && (air < 15 || !!under)),
       lost: !!c.airFlight.failure || c.combat?.status === "lost",
     },
     // (S1: the display's formation, the qualification ended since it began)

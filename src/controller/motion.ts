@@ -48,7 +48,8 @@ import { C_MPS, G0, M_METRES } from "../units";
 import { add as axpy, cross, dot as dot3, lin, sub as sub3 } from "../math/vec3";
 
 import type { CameraController } from "../controls";
-import { carriedView, type Floating, meets, meetTheirWater, meetWater, seaFrame, seaUnder, theirSeaFrame } from "./afloat";
+import type { Floating } from "../sea/float";
+import { carriedView, meets, meetTheirWater, meetWater, seaFrame, seaUnder, theirSeaFrame } from "./afloat";
 import { MAX_RANGE, add3, homeOfPose, normalize, rotateAbout, spinAxis, spinRate, unitV } from "./util";
 
 /** A vector's direction, scaled by its largest component before its length is taken (no overflow for a denormal
@@ -1053,6 +1054,8 @@ function ourSurfaceInfo(this: CameraController) {
     landed: !!this.ourLanded,
     /** held on a launch pad (controller/launchpad.ts) */
     pad: !!this.pads.on,
+    /** on the water (controller/afloat.ts) */
+    afloat: !!this.ourLanded?.sea,
     rolling: !!this.rolling,
     air,
   };

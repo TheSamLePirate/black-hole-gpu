@@ -612,6 +612,7 @@ export default {
   "Lift-off from {0}": "Décollage — {0}",
   "On the water · {0} down, {1} along": "À l'eau · {0} en descente, {1} à plat",
   "{0}: broke up on the sea": "{0} : brisé sur la mer",
+  "{0}: its nose dug into the sea, it broke up": "{0} : le nez a piqué dans la mer, il s'est brisé",
   "{0}: a wing dug into the sea, it broke up": "{0} : une aile a touché la mer, il s'est brisé",
   "{0}: filled with water, it went down": "{0} : il s'est rempli d'eau et a coulé",
   "Contact with {0} · {1} m/s": "Contact — {0} · {1} m/s",

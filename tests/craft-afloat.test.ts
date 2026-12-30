@@ -2,6 +2,7 @@
 // swell when asked. Before 30 Dec 2026 the sea was hard ground: they stood and rolled on it on their wheels.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { attitudeOf, axesOf, EARTH, earthFrame, enuOf, seaUnder } from "../src/controller/afloat";
+import { floatOf, savedFloat } from "../src/sea/float";
 import { cameraFrame, setHolePose } from "../src/camera";
 import { ourGroundPose, theirSitePose } from "../src/game/place";
 import { planetFrame, zamoToLocal } from "../src/landing";
@@ -140,6 +141,9 @@ test("the A320 ditched as the Hudson's: afloat, slowed to a drift within half a 
   const S = run.c.ourLanded?.sea;
   expect(run.msgs.join(" ")).toContain("On the water");
   expect(S?.broken).toBe(false);
+  // (an exercise that marks touchdowns is told: in the water, no landing)
+  expect(run.c.lastTouch).toMatchObject({ gear: "water" });
+  expect(run.c.lastTouch!.sink).toBeWithin(1, 6);
   drift(run, 30);
   expect(Math.hypot(...S!.way)).toBeLessThan(6);
   expect(S!.A.taken).toBeWithin(0.01, 0.05);
@@ -228,6 +232,134 @@ test("Edmunds: the Lander let go a metre over the lagoon, afloat; let go from 10
   expect(soft.sea?.broken).toBe(false);
   expect(soft.h).toBeWithin(-1.2, -0.3);
   expect(drop(10).sea?.broken).toBe(true);
+});
+
+test("a save keeps it as it was: the water it had taken, its way; one that says nothing sound is none", () => {
+  sea();
+  const run = over("a320", 1.5, 64, 2);
+  drift(run, 20);
+  const S = run.c.ourLanded!.sea!;
+  const kept = JSON.parse(JSON.stringify(savedFloat(S)));
+  const back = floatOf(kept)!;
+  expect(back.A.taken).toBeCloseTo(S.A.taken, 9);
+  expect([back.way, back.broken, back.put]).toEqual([S.way, false, false]);
+  const again = flight(ourGroundPose("earth", AT.lat, AT.lon, 0), false, "a320");
+  again.c.setOurLanded({ body: "earth", q: run.c.ourLanded!.q, sea: back });
+  drift(again, 10);
+  expect(again.c.ourLanded!.sea!.A.taken).toBeGreaterThan(S.A.taken);
+  expect(height(again)).toBeLessThan(0);
+  for (const bad of [undefined, null, {}, { taken: "1", down: 0, way: [0, 0] }, { taken: 0, down: 0, way: [0, null] }])
+    expect(floatOf(bad)).toBeUndefined();
+});
+
+/**
+ * Flown down to the water by the stick and the throttle alone, from 220 m, gear up: 5 m/s down, 3 under 45 m, 1.2 under 15 m, the speed held;
+ * with `flare`, the throttle closed and the nose lifted under 9 m. Until it is on the water (or 90 s).
+ */
+function approach(vessel: VesselId, o: { from: number; at: number; flaps: number; flare: boolean; power: readonly [number, number] }) {
+  sea();
+  const g = ourGroundPose("earth", AT.lat, AT.lon, 0);
+  const F = earthFrame(0);
+  const p = geodeticOf(g.landed!.q as Vec3);
+  const X = add(g.X, F.home(enuOf(p.lat, p.lon)[2]), 220 / M_METRES);
+  const run = flight({ ...g, X, vel: add(groundVelocity("earth", X, 0), scale(g.fwd, o.from / C_MPS)), landed: undefined }, false, vessel);
+  const { c } = run;
+  Object.assign(c.s, { wind: 0, flightMode: "plane" });
+  c.gearDown = false;
+  c.gearExt = 0;
+  c.airFlight.cfg.flaps = o.flaps;
+  c.pilot.throttle = c.pilot.engineNow = 0.5;
+  const own = c.pilotInput.bind(c);
+  let trim = 0;
+  c.pilotInput = (pad) => {
+    const i = own(pad);
+    const G = c.geoNow(),
+      a = c.attitudeNow() as { pitch?: number; bank?: number };
+    if (!G) return i;
+    const v = Math.max(c.airFlight.last?.speed ?? o.from, 30);
+    const off = ((G.alt > 45 ? -5 : G.alt > 15 ? -3 : -1.2) - G.vs) / v;
+    trim = Math.min(Math.max(trim + (off * 0.35) / 30, -0.1), 0.25);
+    const low = o.flare && G.alt < 9;
+    const nose = low ? 0.13 : Math.min(Math.max(0.05 + trim + 0.7 * off, -0.12), 0.24);
+    c.pilot.throttle = low ? 0 : Math.min(Math.max(o.power[0] + o.power[1] * (o.at - v), 0), 1);
+    return {
+      ...i,
+      pitch: Math.min(Math.max(3.5 * (nose - (a.pitch ?? 0)), -0.7), 0.7),
+      roll: Math.min(Math.max(-2.2 * (a.bank ?? 0), -0.6), 0.6),
+    };
+  };
+  run.fly(90, () => !!c.ourLanded);
+  c.pilotInput = own;
+  c.pilot.throttle = 0;
+  return run;
+}
+test("flown down to it by hand, the A320, the F-35 and the Ranger: on the water, whole, slowed; the Ranger off again", () => {
+  for (const [vessel, o] of [
+    ["a320", { from: 80, at: 68, flaps: 0.5, flare: true, power: [0.35, 0.03] }],
+    ["f35", { from: 80, at: 68, flaps: 1, flare: false, power: [0.5, 0.06] }],
+    ["ranger", { from: 120, at: 105, flaps: 1, flare: false, power: [0.5, 0.06] }],
+  ] as const) {
+    const run = approach(vessel, o);
+    const S = run.c.ourLanded?.sea;
+    console.log(`  ${vessel}: ${run.c.lastTouch?.sink.toFixed(1)} m/s down, ${run.c.lastTouch?.along.toFixed(0)} m/s along`);
+    expect([vessel, S?.broken, run.c.airFlight.failure ?? null]).toEqual([vessel, false, null]);
+    expect(run.c.lastTouch!.sink).toBeLessThan(2.5);
+    run.fly(45);
+    expect(Math.hypot(...run.c.ourLanded!.sea!.way)).toBeLessThan(8);
+    if (vessel !== "ranger") continue;
+    run.c.pilot.setAuto("takeoff");
+    run.fly(45);
+    expect(run.c.ourLanded).toBeNull();
+  }
+});
+test("the same, the airliner's flaps full and no flare: nose down, it digs in (the witness)", () => {
+  const run = approach("a320", { from: 80, at: 72, flaps: 1, flare: false, power: [0.35, 0.03] });
+  expect(run.c.ourLanded?.sea?.broken).toBe(true);
+  expect(run.c.airFlight.failure).toContain("nose");
+});
+
+test("in a room, what the others are sent: its place on the wave, its lean, its way — then its way down", () => {
+  sea({ high: 1.4 });
+  const run = over("a320", 1.5, 60, 2);
+  drift(run, 1);
+  /** what is sent: its height over the still water, its speed, its lean */
+  const sent = () => {
+    const s = run.c.netOwnState()!;
+    const p = EARTH.at(s.p as Vec3) as { lat: number; lon: number; h: number };
+    const u = enuOf(p.lat, p.lon)[2];
+    return {
+      frame: s.frame,
+      h: p.h - geoidDeg((p.lat * 180) / Math.PI, (p.lon * 180) / Math.PI),
+      v: Math.hypot(...s.v),
+      lean: Math.acos(dot(s.up as Vec3, u)),
+    };
+  };
+  expect(sent().v).toBeGreaterThan(20);
+  drift(run, 40);
+  const seen = { lo: Infinity, hi: -Infinity, lean: 0 };
+  drift(run, 15, (h) => {
+    const s = sent();
+    expect(s.frame).toBe(0);
+    expect(Math.abs(s.h - h)).toBeLessThan(0.02);
+    seen.lo = Math.min(seen.lo, s.h);
+    seen.hi = Math.max(seen.hi, s.h);
+    seen.lean = Math.max(seen.lean, s.lean);
+  });
+  expect(seen.hi - seen.lo).toBeGreaterThan(0.4);
+  expect(seen.lean).toBeWithin(0.01, 0.12);
+  run.c.ourLanded!.sea!.A.taken = 0.9999;
+  drift(run, 12);
+  expect(sent().h).toBeLessThan(-3);
+});
+
+test("an old save, an airliner standing on the sea: afloat, whole, it takes no water", () => {
+  sea();
+  const run = flight(ourGroundPose("earth", AT.lat, AT.lon, 0), false, "a320");
+  drift(run, 60);
+  const S = run.c.ourLanded!.sea!;
+  expect([S.put, S.broken, S.A.taken]).toEqual([true, false, 0]);
+  expect(run.c.airFlight.failure ?? null).toBeNull();
+  expect(height(run)).toBeWithin(-1.2, -0.3);
 });
 
 test("too hard, it breaks up (the witness of its limits)", () => {

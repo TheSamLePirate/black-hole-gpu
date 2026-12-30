@@ -444,7 +444,7 @@ export function alertsOf(i: AlertInput): Alert[] {
   const add: AddAlert = (id, level, text, help) => out.push({ id, level, text, ...helpOf(id), ...help });
   // (another player followed: his figures are not told, ours are not his — « REACTANTS 1 % » over another's Shuttle, 28 Dec 2026)
   if (i.followed) {
-    if (i.landed) add("landed", "advisory", i.surface?.pad ? t("ON THE LAUNCH PAD") : t("LANDED"));
+    if (i.landed) add("landed", "advisory", i.surface?.pad ? t("ON THE LAUNCH PAD") : i.surface?.afloat ? t("AFLOAT") : t("LANDED"));
     if (!i.animate) add("paused", "advisory", t("PAUSED"));
     return out;
   }
@@ -456,7 +456,7 @@ export function alertsOf(i: AlertInput): Alert[] {
   // (a helicopter: its own only — no orbit, no heat shield, no wing)
   if (i.heli) {
     heliAlerts(i.heli, add);
-    if (i.heli.onGround && !out.length) add("landed", "advisory", t("LANDED"));
+    if (i.heli.onGround && !out.length) add("landed", "advisory", i.heli.on === "water" ? t("AFLOAT") : t("LANDED"));
     if (!i.animate) add("paused", "advisory", t("PAUSED"));
     return out.sort((a, b) => RANK[a.level] - RANK[b.level]);
   }
@@ -617,7 +617,12 @@ export function alertsOf(i: AlertInput): Alert[] {
   else if (i.region === "hole" && i.r < i.isco) add("isco", "caution", t("BELOW THE ISCO · NO STABLE ORBIT"));
   // the ground, the time
   if (i.surface?.rolling) add("wheels", "advisory", tf("ON THE WHEELS · {0} · {1} M/S", nm(i.surface.body), Math.round(i.surface.vHor)));
-  else if (i.surface?.landed) add("landed", "advisory", i.surface.pad ? t("ON THE LAUNCH PAD") : tf("LANDED ON {0}", nm(i.surface.body)));
+  else if (i.surface?.landed)
+    add(
+      "landed",
+      "advisory",
+      i.surface.pad ? t("ON THE LAUNCH PAD") : i.surface.afloat ? t("AFLOAT") : tf("LANDED ON {0}", nm(i.surface.body)),
+    );
   else if (i.landed && !i.surface) add("landed", "advisory", tf("LANDED ON {0}", nm(i.landedOn ?? "star")));
   if (!i.animate) add("paused", "advisory", t("TIME PAUSED · SPACE TO FLY"));
   // (the gravest first, in the order found)
