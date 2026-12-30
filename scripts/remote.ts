@@ -44,7 +44,7 @@ import { hostname, tmpdir } from "node:os";
 import { LAB_DIR, labConfig } from "./lib/chrome-lock";
 import { labHost, RUNNER_FILES, remoteCommand, takeHost } from "./lib/lab-hosts";
 import { whileHeld } from "./lib/held-lock";
-import { leaveFrom, manifestOf, sendTree, takeFrom } from "./lib/manifest";
+import { leaveFrom, manifestOf, notSent, sendTree, takeFrom } from "./lib/manifest";
 import { shellJoin } from "./lib/shell";
 import { earthDataDir } from "../tests/e2e/lib/earth-cache";
 
@@ -564,6 +564,11 @@ async function earthSync() {
 }
 
 const sub = argv[0];
+if (sub === "run" && argv.includes("--")) {
+  const kept = notSent(argv.slice(argv.indexOf("--") + 1).flatMap((a) => a.split(/\s+/)));
+  if (kept.length)
+    die(`${kept.join(", ")}: ignored by git, never sent there — play it here, or give it a name git keeps (docs/E2E.md, zz-*)`);
+}
 if (sub === "doctor") await doctor();
 else if (!(await (WIN ? patiently(`${HOST} reached`, () => reach(true)) : reach()))) process.exit(2);
 if (sub === "run") {
@@ -593,6 +598,7 @@ if (sub === "run") {
   // (its name: --name, or the test file's, or the command's first word)
   // (a test file first — not bun test's --preload one, named before it)
   const words = cmd.split(/\s+/);
+
   const guess =
     (words.find((w) => /\.test\.ts$/.test(w)) ?? words.find((w) => /\.(ts|js)$/.test(w)))
       ?.replace(/^.*\//, "")

@@ -18,6 +18,21 @@ export const takeFrom = (dir: string): string =>
   `mkdir -p ${dir}/base && { cat ${dir}/base/${FROM} 2>/dev/null; rm -f ${dir}/base/${FROM}; }`;
 export const leaveFrom = (dir: string, from: string): string => `printf %s '${from}' > ${dir}/base/${FROM}`;
 
+/** The scripts a command names that git ignores — a session's probe, zz-* —: they are here, and are never sent. (29 Dec 2026: such a run waited
+ *  16 min for its turn on the mini, to say the file was not there.) */
+export function notSent(words: readonly string[], root = "."): string[] {
+  const files = words
+    .map((w) => w.replace(/^['"]|['"]$/g, ""))
+    .filter((w) => /\.(ts|tsx|js|mjs|sh)$/.test(w) && lstatSync(join(root, w), { throwIfNoEntry: false })?.isFile());
+  if (!files.length) return [];
+  const r = Bun.spawnSync(["git", "check-ignore", "--stdin", "-z"], {
+    cwd: root,
+    stdin: new TextEncoder().encode(files.join("\0")),
+    stderr: "ignore",
+  });
+  return r.stdout.toString().split("\0").filter(Boolean);
+}
+
 /** `size\tpath`, NUL-separated: the regular files (a link has no size to compare: its path alone). */
 export function manifestOf(files: readonly string[], root = "."): string {
   return files

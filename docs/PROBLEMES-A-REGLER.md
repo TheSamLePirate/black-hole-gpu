@@ -1118,13 +1118,15 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Piste** : deux lectures complètes par seconde au calme, environ 0,1 ms par image de gagné au mieux sur le mini (estimé), contre une demi-seconde de
   retard sur les chiffres et les événements. Proposé de ne pas le faire.
 
-## À pied, la boussole et la mini-carte mènent au milieu de l'appareil, pas à son écoutille (relevé le 29 décembre 2026, e2e `pupitre-modes`, kerr-mini)
+## ~~À pied, la boussole et la mini-carte mènent au milieu de l'appareil, pas à son écoutille~~ (relevé le 29 décembre 2026, e2e `pupitre-modes`, kerr-mini) — réglé le 31 décembre 2026 (`fix/boussole-ecoutille`)
 
 - **Vu** : sur la Lune, à côté du Ranger, « APPAREIL 18 m · 301° » quand l'écoutille est à 15,6 m, dans une autre direction. Guidé vers ce
   milieu par le voyant du pupitre, le marcheur est resté à 9,0 m de l'écoutille ; on ne monte à bord qu'à moins de 3 m.
 - **Cause** (lue dans le code) : `src/ui/foothud.ts:178` vise la place de l'appareil. Le pupitre avait le même défaut ; il est corrigé dans son lot 5
   (`3f6f2c3bb`, `character.ts` `access`).
-- **Piste** : `access()` pour la boussole et la carte d'informations dès qu'on est près de l'appareil.
+- **Réglé** : la boussole, la carte d'informations, la mini-carte, la carte, TARS et la console de l'équipage lisent tous `access()` : une distance, une
+  direction. Les six appareils dont on descend (Ranger, Lander, Endurance, F-35, A320, navette) ; on ne descend pas des hélicoptères ni du drone.
+- **Gardes** : `tests/foot-way.test.ts` (les six, à plat et sur une pente de 15 %, des deux côtés, la Lune et Mars ; l'ancien but y échoue) ; e2e `foot-way`.
 
 ## Après un changement d'appareil, des messages de l'appareil quitté restent à l'écran (relevé le 29 décembre 2026, e2e `pupitre-modes`, kerr-mini)
 
@@ -1142,7 +1144,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   vaisseau, son point de vue… » plus bas.
 - **Piste** : au changement d'appareil, revenir au cockpit quand la vue n'existe pas dans le nouveau.
 
-## « lined up, runway 05 » en anglais dans le jeu en français (relevé le 29 décembre 2026, e2e `pupitre-modes`, kerr-mini)
+## ~~« lined up, runway 05 » en anglais dans le jeu en français~~ (relevé le 29 décembre 2026, e2e `pupitre-modes`, kerr-mini) — déjà réglé (`9b5c5af6b`), relu le 31 décembre 2026
 
 - **Vu** : l'avis « Toulon-Hyères Airport (LFTH): lined up, runway 05 » entre deux avis français.
 - **Cause** (lue dans le code) : la phrase est écrite sans traduction, `src/game/tools.ts:469`, sa suite aussi (« … m down it, clear of a parked craft »).
@@ -1254,7 +1256,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   quitté est rendu à la salle. Le message dit laquelle, dans quel appareil elle se vole, et de la relancer depuis Missions ; la progression de la
   campagne reste. `ACT-3` a ses deux témoins : une mission que le changement ne voit pas, et une qui demande l'autre appareil.
 
-## À pied, deux distances pour le même appareil (relevé le 28 décembre 2026, e2e `crew-local`, kerr-mini, `5a28013a1`)
+## ~~À pied, deux distances pour le même appareil~~ (relevé le 28 décembre 2026, e2e `crew-local`, kerr-mini, `5a28013a1`) — réglé le 31 décembre 2026 avec la boussole : la même mesure des deux côtés
 
 - **Vu** (`crew-local/7-a-pied.png`) : le jeu dit « CRAFT 11 m », la console « Son appareil 6,4 m », au même instant.
 - **Cause** : la console mesure jusqu'à l'accès (`accessDistance`, celle qui compte pour monter), le jeu sans doute jusqu'au centre.
@@ -1445,12 +1447,12 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - Les autres joueurs voient le secours, la victime et la fumée, mais un seul équipage le mène ; aucun rôle pour un second hélicoptère
   ([PLAN-RESEAU-APPAREILS](PLAN-RESEAU-APPAREILS.md), « Coop et missions ensemble »).
 
-## Une sonde `zz-*` envoyée au mini n'y arrive jamais, et on ne l'apprend qu'à son tour (relevé le 29 décembre 2026, job `20261229-011605-zz-carte`)
+## ~~Une sonde `zz-*` envoyée au mini n'y arrive jamais, et on ne l'apprend qu'à son tour~~ (relevé le 29 décembre 2026, job `20261229-011605-zz-carte`) — réglé le 31 décembre 2026
 
 - **Vu** : l'essai a attendu 16 minutes, puis s'est arrêté aussitôt : « no e2e file matches "tests/e2e/zz-carte.e2e.test.ts" ».
 - **Cause** : les sondes `tests/e2e/zz-*` sont dans `.gitignore`, et `scripts/remote.ts` n'envoie que ce que `git ls-files --exclude-standard` donne.
-- **À faire** : `bun run e2e --remote` refuse tout de suite un fichier ignoré, en le nommant. En attendant : une sonde se joue ici
-  ([E2E.md](E2E.md)).
+- **Réglé** : `scripts/remote.ts run`, donc `bun run e2e --remote`, refuse aussitôt un script ignoré par git, en le nommant (`tests/remote-send.test.ts`). Une
+  sonde se joue ici ([E2E.md](E2E.md)).
 
 ## ~~Notre appareil laissé en vol pour suivre un autre joueur : personne ne le pilote~~ (relevé le 29 décembre 2026, ce Mac) — corrigé le jour même (`feat/appareil-tenu`)
 

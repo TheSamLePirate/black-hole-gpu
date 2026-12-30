@@ -21,7 +21,7 @@ and **kerr-mini** (full screen); a third machine, louis-pc, on demand.
 bun run e2e smoke                       # one e2e file, here, in a window (name, path or part of a name)
 bun run e2e --remote landing gear       # two files on kerr-mini, full screen there; log streamed back
 bun run e2e --remote --detach golden    # queued on the mini, back at once with a job id (its own copy of the tree, made as it is sent)
-                                        # not a probe tests/e2e/zz-*: git ignores them, they are never sent — played here
+                                        # not a probe tests/e2e/zz-*: git ignores them, they are never sent (refused at once) — played here
 bun run e2e --host louis-pc smoke        # on the Windows PC (RTX 4060 Laptop), full screen there (docs/REMOTE-TESTS.md)
 bun scripts/remote.ts logs <id> -f      # follow it; exits with the job's code; results in remote-results/<id>/
 bun scripts/lab-monitor.ts              # what runs on both Macs: the lock, its queue, each e2e's test, jobs, campaigns, heat

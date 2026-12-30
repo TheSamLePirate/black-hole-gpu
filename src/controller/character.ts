@@ -515,14 +515,30 @@ export class PlanetCharacter {
   accessDistance() {
     return this.access()?.m ?? Infinity;
   }
-  /** The nearest way aboard: how far [m], and its azimuth from the north [°] — not the hull's middle, where the walk ends against it. */
-  access(): { m: number; deg: number } | null {
+  /** The nearest way aboard: how far over the ground's curve [m], its azimuth from the north [°], its place — not the hull's middle, where the
+   *  walk ends against it. What the compass, the card, the maps, TARS, the crew's console and the desk's board all say. */
+  access(): { m: number; deg: number; lat: number; lon: number } | null {
     if ((this.c.ourLanded?.body ?? this.c.local?.F.id) !== this.body) return null;
     const ways = this.accessPoints().map((p) => sub(p, this.q));
     if (!ways.length) return null;
     const d = ways.reduce((a, b) => (len(b) < len(a) ? b : a));
-    const up = this.up();
-    return { m: len(d), deg: azimuthDeg(up, tangent(up, d)) };
+    const up = this.up(),
+      across = 2 * len(this.q);
+    const { lat, lon } = this.geoOf(add(this.q, d));
+    return { m: across * Math.asin(Math.min(1, len(d) / across)), deg: azimuthDeg(up, tangent(up, d)), lat, lon };
+  }
+  /** A point of the walk's body: its latitude and longitude [°], its height over the ellipsoid (our worlds) or the sphere [m]. */
+  private geoOf(q: Vec3) {
+    const deg = 180 / Math.PI;
+    if (this.ours) {
+      const radiusM = solarBody(this.body)!.radius * M_METRES;
+      const g = cartToGeodetic(radiusM, flatteningOf(this.body), q);
+      return { lat: g.lat * deg, lon: g.lon * deg, h: g.h, radiusM };
+    }
+    const F = this.planet(this.lastTime);
+    const radiusM = F.R * F.mPerM;
+    const r = len(q);
+    return { lat: Math.asin(q[2] / r) * deg, lon: Math.atan2(q[1], q[0]) * deg, h: r - radiusM, radiusM };
   }
   board() {
     if (!this.active) return null;
@@ -926,20 +942,9 @@ export class PlanetCharacter {
    */
   place() {
     if (!this.active) return null;
-    const deg = 180 / Math.PI;
-    const q = this.q;
-    let lat: number, lon: number, altM: number, radiusM: number;
-    if (this.ours) {
-      radiusM = solarBody(this.body)!.radius * M_METRES;
-      const g = cartToGeodetic(radiusM, flatteningOf(this.body), q);
-      // (over the sea on the Earth, as every altitude shown: h − N — Edwards read 667 m instead of 699, the geoid 32 m under the ellipsoid)
-      [lat, lon, altM] = [g.lat * deg, g.lon * deg, this.body === "earth" ? g.h - geoidUnder(q) : g.h];
-    } else {
-      const F = this.planet(this.lastTime);
-      radiusM = F.R * F.mPerM;
-      const r = len(q);
-      [lat, lon, altM] = [Math.asin(q[2] / r) * deg, Math.atan2(q[1], q[0]) * deg, r - radiusM];
-    }
+    const { lat, lon, h, radiusM } = this.geoOf(this.q);
+    // (over the sea on the Earth, as every altitude shown: h − N — Edwards read 667 m instead of 699, the geoid 32 m under the ellipsoid)
+    const altM = this.ours && this.body === "earth" ? h - geoidUnder(this.q) : h;
     const up = this.up();
     const look = tangent(up, add(scale(this.heading, Math.cos(this.yaw)), cross(this.heading, up), Math.sin(this.yaw)));
     return {

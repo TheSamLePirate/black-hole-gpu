@@ -1478,8 +1478,7 @@ async function main() {
     const out: Partial<TarsState> = { mode, foot: null, view: null, photo: null };
     const p = camera.character.place();
     if (p) {
-      const v = flightHud.ground.localPlace?.()?.vessel ?? null;
-      const g = v ? greatCircle(p.lat, p.lon, v.lat, v.lon, p.radiusM) : null;
+      const g = wayAboard();
       out.foot = {
         body: p.body,
         lat: r1(p.lat, 5),
@@ -1488,7 +1487,7 @@ async function main() {
         aglM: r1(p.aglM),
         viewDeg: Math.round(p.viewDeg),
         speedMs: r1(p.speedMs),
-        craft: g ? { distM: Math.round(g.dist), bearingDeg: Math.round(g.bearingDeg) } : null,
+        craft: g ? { distM: Math.round(g.m), bearingDeg: Math.round(g.deg) } : null,
       };
     } else if (mode !== "ship") {
       const vc = camera.viewController();
@@ -4457,7 +4456,7 @@ async function main() {
     const sb = solarBody(body);
     const frame = sb ? null : planetFrame(body, sim.time, settings.spin, settings.massSolar);
     const pose = camera.activePoseNow();
-    const ship =
+    const shipPlace = () =>
       pose && (camera.ourLanded?.body === body || camera.local?.F.id === body)
         ? geo(
             frame
@@ -4466,10 +4465,26 @@ async function main() {
           )
         : null;
     const radiusM = sb ? sb.radius * M_METRES : frame!.R * frame!.mPerM;
-    const point = ch.active ? geo(ch.q) : (ship ?? (camera.local ? geo(camera.local.L.xi) : null));
-    return point
-      ? { body, radiusM, ...point, vessel: ch.active ? ship : null, contact: body === "earth" ? renderer.earthScenery.contact : null }
-      : null;
+    const point = ch.active ? geo(ch.q) : (shipPlace() ?? (camera.local ? geo(camera.local.L.xi) : null));
+    if (!point) return null;
+    return {
+      ...{ body, radiusM, ...point },
+      // (on foot, the craft by its way aboard: where the compass leads; sought when a map asks)
+      get vessel() {
+        return ch.active ? (ch.access() ?? shipPlace()) : null;
+      },
+      contact: body === "earth" ? renderer.earthScenery.contact : null,
+    };
+  };
+  /** On foot, the way back aboard; the craft's own place when it has none here. */
+  const wayAboard = (): { m: number; deg: number } | null => {
+    const A = camera.character.access();
+    if (A) return A;
+    const p = camera.character.place(),
+      v = p && flightHud.ground.localPlace()?.vessel;
+    if (!v) return null;
+    const g = greatCircle(p.lat, p.lon, v.lat, v.lon, p.radiusM);
+    return { m: g.dist, deg: g.bearingDeg };
   };
   let localMapAt = 0;
   // the flown drone's OSD (ui/drone-osd.ts, PLAN-DRONE-SIM-AAA DS2e): in place of the flight HUD while the drone is flown
@@ -4477,7 +4492,7 @@ async function main() {
   // the on-foot HUD (ui/foothud.ts, PLAN-MODES-AAA M5): the compass, the place, the minimap
   const footHud = new FootHud({
     place: () => camera.character.place(),
-    craft: () => flightHud.ground.localPlace?.()?.vessel ?? null,
+    craft: wayAboard,
     marks: () => {
       const ch = camera.character;
       const out: CompassMark[] = [];
