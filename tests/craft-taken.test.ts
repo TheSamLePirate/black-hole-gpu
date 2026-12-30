@@ -76,9 +76,6 @@ describe("a craft taken", () => {
     )(any.activePoseNow());
     Object.assign(any.pilot, { throttle: 0.8, omega: [1, 2, 3], auto: "hover", hold: "prograde" });
     any.outside.dist = 12_345;
-    // (what is held now is the craft taken's: read at once, no frame flown)
-    any.ourLanded = null;
-    any.rolling = { body: "earth" };
     expect(c.switchVessel("lander")).toBeNull();
     expect(any).toMatchObject({
       ...{ rcsMode: "rotate", guardTook: null, entryRun: null, recovering: null, spaceRecover: null, spin: null, sfCmd: null },
