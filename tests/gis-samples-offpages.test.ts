@@ -45,12 +45,20 @@ test("the negative witness: a sample kept in the site is never asked of the serv
   expect(asked).toEqual(["./world-monuments-abcd1234.kmz"]);
 });
 
-test("the monuments marked so, the site's assembly removing them, the server's image and nginx taking them", () => {
-  expect(monuments.offPages).toBe(true);
-  expect(GIS_SAMPLES.filter((s) => s.offPages).map((s) => s.id)).toEqual(["world-monuments"]);
+/** the KMZ the site's assembly removes, and those the server's image takes back [ids], in name order */
+const removed = (yml: string) =>
+  [...yml.matchAll(/^ *rm -f .*$/gm)].flatMap((l) => [...l[0].matchAll(/_site\/([\w-]+)-\*\.kmz/g)].map((m) => m[1]!)).sort();
+const taken = (yml: string) =>
+  [...yml.matchAll(/^ *tar -xf site-main\/site-main\.tar -C _site --wildcards '\.\/([\w-]+)-\*\.kmz'$/gm)].map((m) => m[1]!).sort();
+
+test("the samples marked so are those the site's assembly removes and the server's image takes back; nginx serves them", () => {
+  const off = GIS_SAMPLES.filter((s) => s.offPages).map((s) => s.id);
+  expect(off).toEqual(["world-monuments", "perseverance-ingenuity"]);
   const yml = readFileSync(`${import.meta.dir}/../.github/workflows/pages.yml`, "utf8");
-  expect(yml).toContain("rm -f _site/world-monuments-*.kmz");
-  expect(yml).toContain("tar -xf site-main/site-main.tar -C _site --wildcards './world-monuments-*.kmz'");
+  expect(removed(yml)).toEqual([...off].sort());
+  expect(taken(yml)).toEqual([...off].sort());
+  // (one removed and not taken back would be gone from both sites: seen)
+  expect(taken(yml.replace("--wildcards './perseverance-ingenuity-*.kmz'", ""))).not.toContain("perseverance-ingenuity");
   const nginx = readFileSync(`${import.meta.dir}/../deploy/nginx.conf`, "utf8");
   const kmz = nginx.indexOf('location ~ "-[a-z0-9]{8}\\.kmz$"'),
     hashed = nginx.indexOf('location ~ "-[a-z0-9]{8}\\.[a-z0-9]+$"');

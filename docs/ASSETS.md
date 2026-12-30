@@ -71,7 +71,8 @@ refuses another `basisu` version).
   past 900 MB fails before anything is deployed.
   **Left out of the Pages site (20 Dec 2026, Sam: main alone came to 913 MB)**: the films no page of the site shows
   (`scripts/build-pages.ts`, the giants' wind films among them — they stay in `docs/video`), and the GIS samples marked
-  `offPages` (`src/gis/samples.ts`: the monuments' KMZ, 34.6 MB), removed by "Assemble the site". The page fetches such a
+  `offPages` (`src/gis/samples.ts`: the monuments' KMZ, 34.6 MB; since 30 Dec 2026, 900.96 MB with the near sea, the Mars rover's, 8.5 MB;
+  the Eiffel Tower, 11.3 MB, loaded at the first launch, stays: Sam's choice, the next to go if the site needs it), removed by "Assemble the site". The page fetches such a
   sample from the game's server (samlepirate.org) when its own origin answers 404 — the same build's file by its hashed name,
   served there to other origins (`deploy/nginx.conf`); the server's image takes it back from main's build (the server job).
   **Since 27 Dec 2026** (944 MB with the Space Shuttle, 871 without it) the on-board computer's Debian image too
