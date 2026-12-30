@@ -9,7 +9,7 @@ import { App, E2E, stopServer } from "../lib/app";
 // What it learns: passing, a first visit, its shaders still compiling, shows the scene as it was composed; failing, which scenes open
 // looking along their ship's mount instead (30 Dec 2026: the Himalaya's, straight down at the plain).
 // Its witness: `was`, the same scene looking as the game left it until that day (viewReset): the two images side by side.
-// Duration: ~8 min on kerr-mini for its 38 scenes, 20 s for one.
+// Duration: ~8 min on kerr-mini for its 35 scenes, 20 s for one.
 // SCENE_LOOK: parts of the names wanted, by commas (default: every scene aimed on a mount). SCENE_LOOK_OUT: the folder.
 const OUT = process.env.SCENE_LOOK_OUT ?? "remote-results/scene-look";
 const WANTED = process.env.SCENE_LOOK ?? "";
