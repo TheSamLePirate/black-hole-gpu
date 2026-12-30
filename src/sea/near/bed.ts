@@ -21,7 +21,7 @@ export function seaBed(ground: NearGround, scene: Loose, meadow = 0) {
     map.addLayerUpdate?.(level);
     map.needsUpdate = true;
     const s = kept.squares[level]!;
-    squares[level]!.set(s.x, s.z, s.cell, 1);
+    squares[level]!.set(s.x, s.z, s.cell, s.shown ? 1 : 0);
   });
   const map = new T.DataArrayTexture(kept.heights, n, n, levels);
   Object.assign(map, { name: "near sea: the bed", type: T.FloatType, format: T.RGFormat, colorSpace: T.NoColorSpace });

@@ -129,6 +129,20 @@ test("a ground that changed is read again where it did, a change that comes duri
   expect(w.right(0)).not.toBe("right");
 });
 
+test("a ground that changed is shown by all the squares in one image, never one beside another's old one", async () => {
+  const w = world();
+  for (let k = 0; k < 60; k++) await w.frame(0, 0);
+  const box: BedBox = [-1e4, -1e4, 1e4, 1e4],
+    before = w.bed.heights.slice();
+  w.raise(box, 3);
+  w.bed.changed(box);
+  let images = 0;
+  // (the eye goes on: a strip read on the new ground is not shown in the old one either)
+  for (let k = 0; k < 60 && w.bed.heights.every((h, c) => h === before[c]); k++, images++) await w.frame(0.1 * k, 0);
+  expect(images).toBeGreaterThan(5);
+  expect([0, 1, 2].map(w.right)).toEqual(["right", "right", "right"]);
+});
+
 test("an aircraft's speed leaves the finest square where it lies, the wide ones follow; slowed down, it comes back", async () => {
   const w = world();
   for (let k = 0; k < 60; k++) await w.frame(0, 0);
@@ -139,7 +153,15 @@ test("an aircraft's speed leaves the finest square where it lies, the wide ones 
   expect(w.bed.squares[2]!.x + ((N - 1) / 2) * 8).toBeGreaterThan(x - 24 * 8 - 20);
   expect(w.bed.squares[0]!.x - at0).toBeLessThan(120);
   expect(w.right(2)).toBe("right");
+  // (left behind on a ground that changes, it gives way to the wider ones)
+  expect(w.bed.squares[0]!.shown).toBe(true);
+  w.raise([-1e4, -1e4, 1e4, 1e4], 4);
+  w.bed.changed([-1e4, -1e4, 1e4, 1e4]);
+  for (let k = 0; k < 40; k++) await w.frame((x += 1.8), 0);
+  // (the middle one too, here: 130 m wide)
+  expect(w.bed.squares.map((s) => s.shown)).toEqual([false, false, true]);
   for (let k = 0; k < 200; k++) await w.frame(x, 0);
+  expect(w.bed.squares[0]!.shown).toBe(true);
   expect(Math.abs(w.bed.squares[0]!.x + ((N - 1) / 2) * 0.5 - x)).toBeLessThan(12);
   expect([0, 1, 2].map(w.right)).toEqual(["right", "right", "right"]);
 });
