@@ -58,19 +58,20 @@ export function between(renderer,work){
   return true
 }
 
-// The copy's smaller levels, each from the one before by the same four texels three.js takes, in one pass of dispatches (black-hole-gpu, 30 Dec 2026):
-// three.js draws each in a pass of its own, ten of them; on graphics cards that draw in tiles they cost 4 to 10 ms of an M1's image.
-const LEVEL=`@group(0) @binding(0) var wide: texture_2d<f32>;
-@group(0) @binding(1) var soft: sampler;
-@group(0) @binding(2) var half: texture_storage_2d<rgba16float, write>;
-@compute @workgroup_size(8, 8) fn level(@builtin(global_invocation_id) id: vec3u) {
-  let size = textureDimensions(half);
-  if (any(id.xy >= size)) { return; }
-  textureStore(half, id.xy, textureSampleLevel(wide, soft, (vec2f(id.xy) + 0.5) / vec2f(size), 0.0));
-}`
+// The copy's smaller levels, each from the one before by the same four texels three.js takes, in one pass (black-hole-gpu, 30 Dec 2026).
+const LEVEL=[
+  '@group(0) @binding(0) var wide: texture_2d<f32>;',
+  '@group(0) @binding(1) var soft: sampler;',
+  '@group(0) @binding(2) var half: texture_storage_2d<rgba16float, write>;',
+  '@compute @workgroup_size(8, 8) fn level(@builtin(global_invocation_id) id: vec3u) {',
+  '  let size = textureDimensions(half);',
+  '  if (any(id.xy >= size)) { return; }',
+  '  textureStore(half, id.xy, textureSampleLevel(wide, soft, (vec2f(id.xy) + 0.5) / vec2f(size), 0.0));',
+  '}'].join('\n')
 const groups=new WeakMap()
 function levels(device,encoder,texture){
-  const pipeline=once(device,'scene levels',()=>device.createComputePipeline({label:'water scene levels',layout:'auto',compute:{module:device.createShaderModule({label:'water scene levels',code:LEVEL}),entryPoint:'level'}}))
+  const pipeline=once(device,'scene levels',()=>device.createComputePipeline({label:'water scene levels',layout:'auto',
+    compute:{module:device.createShaderModule({label:'water scene levels',code:LEVEL}),entryPoint:'level'}}))
   const sampler=once(device,'scene levels sampler',()=>device.createSampler({label:'water scene levels',magFilter:'linear',minFilter:'linear'}))
   let of=groups.get(texture)
   if(!of){
@@ -102,7 +103,8 @@ function copy(renderer,encoder,context,to){
     ?context.renderTarget?backend.get(context.depthTexture).texture:backend.textureUtils.getDepthBuffer(context.depth,context.stencil)
     :context.renderTarget?backend.get(context.textures[0]).texture:backend.context.getCurrentTexture()
   whole.z=to.image.width;whole.w=to.image.height
-  const texture=backend.get(to).texture,own=to.generateMipmaps&&texture.format==='rgba16float'&&!!(texture.usage&GPUTextureUsage.STORAGE_BINDING)&&!globalThis.__threeLevels
+  const texture=backend.get(to).texture
+  const own=to.generateMipmaps&&texture.format==='rgba16float'&&!!(texture.usage&GPUTextureUsage.STORAGE_BINDING)&&!globalThis.__threeLevels
   backend._copyFramebufferToTexture(encoder,to,from,texture,whole,0,to.generateMipmaps&&!own)
   if(own)levels(backend.device,encoder,texture)
 }
