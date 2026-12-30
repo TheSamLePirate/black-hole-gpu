@@ -3,6 +3,14 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Relevés en fusionnant les cartes (30 décembre 2026)
+
+### ~~Un worker ajouté casse `main` sans que les contrôles rapides le voient~~ (relevé et réglé le 30 décembre 2026, `feat/cartes-aaa` : le commit qui déplace le worker des cartes dans `src/chart/`)
+
+- **Vu** : la mise en ligne de `10e982348` rouge, un seul test : `tests/build-entries.test.ts`, `chart-worker.js` embarquait 5 fichiers de `src/ui/`. Rien n'a été mis en ligne.
+- **Cause** : ce test lit la construction comme un texte et n'importe rien du jeu : `check:tests`, qui suit les imports, ne le disait jamais touché. Il n'était pas non plus une garde.
+- **Réglé** : le code du worker sorti de `src/ui/`, le test inchangé ; et ce test est maintenant une garde (`scripts/push-tests.ts`), passée à chaque `check:tests` et à chaque pre-push.
+
 ## Relevés en tournant le film de SOHO (29 décembre 2026)
 
 ### La nuit, vus de 175 km, les nuages sont des taches beiges à bords durs (relevé le 29 décembre 2026, `film/soho`, kerr-mini)

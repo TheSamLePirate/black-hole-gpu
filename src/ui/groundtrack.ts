@@ -38,7 +38,8 @@ import { numLocale, t, t as t18, tf, tr } from "../i18n";
 import { daysOf } from "../system/solar";
 import type { WeatherState } from "../weather";
 import { WeatherMapLayer } from "./weather-map";
-import { isTheirs, type TheirWorld } from "./chart/worlds";
+import type { ChartBody } from "../chart/urls";
+import { isTheirs, type TheirWorld } from "../chart/worlds";
 
 type V3 = [number, number, number];
 export type GroundMode = "globe" | "map";
@@ -450,7 +451,7 @@ export class GroundTrack {
     this.wayOver(id, u, t, R * M_METRES, geo);
     const iss = id === "earth" && this.s.iss ? this.issTrack(t) : null;
     return {
-      body: id as import("./chart/urls").ChartBody,
+      body: id as ChartBody,
       radiusM: undefined as number | undefined,
       tSec: undefined as number | undefined,
       ...here,
@@ -496,7 +497,7 @@ export class GroundTrack {
     const near = sf?.body === id;
     const lg = i.localGround;
     return {
-      body: id as import("./chart/urls").ChartBody,
+      body: id as ChartBody,
       radiusM: R as number | undefined,
       tSec: (id === "miller" ? F.tSec : undefined) as number | undefined,
       ...geo(u),

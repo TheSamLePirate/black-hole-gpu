@@ -238,7 +238,7 @@ station and the fleet's craft. A spacecraft's place clicked offers **Land here**
 the day with the real one; the wind in barbs (a flag 50 kt, a long stroke 10, a short one 5); each airfield ringed by its flight category, with
 what limits it. The airfield's card says its wind, visibility, ceiling and rain. It is the weather the game flies.
 
-**The Moon and Mars** (`src/ui/chart/planets.ts`): the same chart from NASA's Trek mosaics (Moon: LRO WAC; Mars: Viking), shaded close in by the
+**The Moon and Mars** (`src/chart/planets.ts`): the same chart from NASA's Trek mosaics (Moon: LRO WAC; Mars: Viking), shaded close in by the
 measured relief (LOLA; HRSC and MOLA); the seas, craters, mountains and landing sites named; the terrain warning and its profile. No flight plan,
 no weather, no airfields there.
 
@@ -288,7 +288,7 @@ named with its character and range (« Fl(2) W 10s 32M »). A click within 8 px 
 lighthouse's card in the GIS panel, `__bh.lighthouses.card`) and **Look at it from the sea** (`__bh.lighthouses.look`). The map's
 `data-lighthouses` gives the last draw's counts (dots/lights/sectors/named). Tests: `tests/lighthouses-atlas.test.ts`.
 
-**Miller, Mann, Edmunds** (`src/ui/chart/worlds.ts`): no file read — the tracer's own ground (`src/terrain.ts`) asked at each pixel, in the chart's
+**Miller, Mann, Edmunds** (`src/chart/worlds.ts`): no file read — the tracer's own ground (`src/terrain.ts`) asked at each pixel, in the chart's
 worker. Edmunds by its biomes, its seas and rivers; Mann by its ice; contours close in. On Miller, the walls of water where they stand at the
 scene's clock, the way they go, and at the foot the **next wave**: when, how high, from where, how far.
 

@@ -4,11 +4,11 @@
 
 import { FONT } from "../hudkit";
 import { mercX, mercY } from "../../crew/draw/tiles";
-import { type ChartDone, type ChartJob, makeTile } from "./load";
-import { type ChartBase, type ChartLabel, HEIGHTS_N } from "./paint";
+import { type ChartDone, type ChartJob, makeTile } from "../../chart/load";
+import { type ChartBase, type ChartLabel, HEIGHTS_N } from "../../chart/paint";
 import { tr } from "../../i18n";
-import { BODY_RADIUS, type ChartBody } from "./urls";
-import { isTheirs } from "./worlds";
+import { BODY_RADIUS, type ChartBody } from "../../chart/urls";
+import { isTheirs } from "../../chart/worlds";
 import type { ChartView } from "./view";
 
 interface Tile {
@@ -81,6 +81,10 @@ function ask(job: Omit<ChartJob, "id">): Promise<ChartDone> {
     worker!.postMessage({ ...job, id } satisfies ChartJob);
   });
 }
+
+/** Whether the tiles are painted off the page's thread: false once the worker's script was refused, the page painting in its place (a
+ *  published site without chart-worker.js would show nothing else: tests/e2e/cartes.e2e.test.ts). */
+export const offThread = (): boolean => !!worker;
 
 export class ChartGround {
   base: ChartBase = "night";

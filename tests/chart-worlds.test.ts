@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { edmundsSample, millerTrains, millerWave, relief, SURF, type V3 } from "../src/terrain";
-import { contourStep, crestsNear, groundOf, isTheirs, nextWall, sampleTile } from "../src/ui/chart/worlds";
+import { contourStep, crestsNear, groundOf, isTheirs, nextWall, sampleTile } from "../src/chart/worlds";
 
 // The chart of Gargantua's worlds (docs/PLAN-CARTES-AAA.md C7): the ground drawn is the ground flown; Miller's walls where the sea says.
 const R = 6.371e6;

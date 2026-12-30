@@ -2,7 +2,7 @@
 // asked at each pixel's place and footprint. Edmunds by its biomes and its waters, Mann by its ice and its crevasses, Miller a sea; and
 // Miller's walls of water where they stand at the scene's clock, when the next one comes. Pure but for the canvas: tests/chart-worlds.test.ts.
 
-import { edmundsSample, mannCrevasse, millerTrains, relief, SURF, type V3 } from "../../terrain";
+import { edmundsSample, mannCrevasse, millerTrains, relief, SURF, type V3 } from "../terrain";
 import { HEIGHTS_N, type MakeCanvas, type PaintJob } from "./paint";
 import type { ChartBody } from "./urls";
 
