@@ -153,7 +153,7 @@ le site `f38338a` et le même avec cette correction seule, servis sur la machine
 | Navette (de même) | 13,8 | **45,9** | 48 | 10,4 → 0,28 ms |
 
 - **Chrome ne relit plus rien** : 34 relectures en 2 s pour le F-35 et 147 pour l'A320 avec l'ancienne copie, 0 avec la nouvelle, 1 au témoin. L'écran, la carte et la planche arrivent identiques au texel près.
-- **Témoins** : les 12 ms injectées relues à 11,9–12,0 ms près des nouvelles copies ; la voie répétée à 6 images/s près au plus (H145).
+- **Témoins** : les 12 ms injectées relues entre 11,9 et 12,1 ms ; la voie répétée à 6 images/s près au plus (H145).
 - **Réserves** : hélicoptères et navette mesurés pendant que le décor ou des shaders arrivaient encore (dix fenêtres sur dix) ; les voies alternent, l'écart tient, les valeurs moins.
 - **Pas mesurés** : le Ranger (sa vue est restée dehors, aucun écran dessiné), le Lander, l'Endurance. Leur voie est celle du F-35, une image par `VideoFrame`.
 
