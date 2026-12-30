@@ -42,6 +42,9 @@ export interface NearSeaOptions {
   /** one of theirs by its name, or sizes of our own (near-sea.ts NEAR_SEA_SIZES) */
   quality: NearSeaQuality | Record<string, number | readonly number[]>;
   camera: NearCamera;
+  /** the sky it will mirror and the size of its image [px], for its programs to be compiled before the first one */
+  sky?: GPUTexture;
+  size?: [number, number];
   /** the sea's level may rise so far over the mean [m] */
   tideMost: number;
   onProgress?: (stage: string, done: number, total: number) => void;

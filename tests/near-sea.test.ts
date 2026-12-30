@@ -85,11 +85,12 @@ const view = (x: number, h: number, now: number, more: Partial<NearSeaView> = {}
 /** a layer whose water is a stub, its making held until `made` is called */
 function layer() {
   const L = new NearSeaLayer(device, EARTH);
-  const calls = { changed: 0, disposed: 0, asked: [] as unknown[] };
+  const calls = { changed: 0, disposed: 0, steps: 0, arrived: 0, asked: [] as unknown[] };
   let made = () => {};
   const water = {
     under: -2 as number | null,
     groundChanged: () => void calls.changed++,
+    arrive: () => ++calls.arrived > calls.steps,
     sand() {},
     dispose: () => void calls.disposed++,
     stats: () => 0,
@@ -122,6 +123,23 @@ test("by a shore: the coast read, the water made, then drawn; the game's own sea
   expect(L.covers).toBe(0);
   t = run(L, 30, 2, t + 100, 10);
   expect(L.covers).toBe(700);
+});
+
+test("its past is worked out behind the game's own sea: not drawn, nothing left out, until it has run up to now; then once and for all", async () => {
+  shore.at = 0;
+  const { L, finish, calls } = layer();
+  calls.steps = 5;
+  let t = run(L, 30, 2, 1000, 400);
+  await finish();
+  t = run(L, 30, 2, t, 5);
+  expect([L.state, L.covers]).toEqual(["the water running up to now", 0]);
+  t = run(L, 30, 2, t, 12);
+  expect(L.state).toBe("drawn");
+  expect(L.covers).toBe(700);
+  // (away and back: it has gone on)
+  t = run(L, 30, NEAR_SEA_TOP[1] + 1, t, 5);
+  L.update(view(30, 2, t));
+  expect([L.state, calls.arrived]).toEqual(["drawn", 6]);
 });
 
 test("not by the raster: known near, never drawn, nothing of the game's sea left out", async () => {

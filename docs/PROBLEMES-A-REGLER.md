@@ -82,6 +82,20 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** : couchant d'Edmunds, à 40 m de haut ([première image](progress/mer-edmunds/me4-me5.jpg)) : l'éclat, étroit de près, devient une plaque large entre 450 m et 1 300 m environ. Une marque semblable se devine à l'Almanarre.
 - **Cause supposée** : le passage aux vagues lointaines d'Overclock, plus rugueuses ; pas vérifié. **Piste** : comparer la rugosité des deux nappes à leur raccord, dans le cœur commun.
 
+### ~~Porquerolles : une tache de sable aux bords droits sous l'eau~~ réglé sur `feat/mer-optim` (30 déc.)
+
+- **Vu** sur la planche des mouillages. **Cause**, mesurée sur une grille de 160 × 160 : dans les petites criques, la mesure des fonds (115 m par case) compte de la terre, donc aucun fond ; la mer proche en devinait un
+  d'après les collines derrière, jusqu'à 18 m au bord, à côté des 1 à 3 m mesurés juste après. La tache était la limite entre les deux.
+- **Réglé** (`near-coast.ts` `hint`) : sans mesure, l'eau n'est pas plus profonde que la mesure la plus proche, à 160 m près, puis de moins en moins jusqu'à 320 ; le pied d'un cap, dont la mesure voisine est profonde, ne change pas
+  ([avant et après](progress/mer-proche/porquerolles-fond-avant-apres.jpg), `tests/near-coast.test.ts`).
+
+### Un appareil au ras de l'eau : de larges bandes blanches (relevé le 30 décembre 2026, `feat/flotte`, ce Mac)
+
+- **Vu** sur les captures des amerrissages ([planche](progress/flotte/amerrissages.jpg)). Deux causes, lues sur les images, pas encore coupées une à une :
+  - F-35, en approche : dans l'air, ses filets de condensation aux bouts d'ailes. Fins près de l'aile, ils passent tout contre la caméra de poursuite et couvrent alors une bande opaque de l'image.
+  - Ranger, F-35 au contact : le sillage que le jeu peint sur l'eau (`trace.wgsl` `seaCraftWake`), étiré en aplats aux bords crénelés à 100 m/s.
+- **Pistes** : effacer un filet à moins d'une quinzaine de mètres de l'œil ; casser l'écume du sillage dans la longueur, et adoucir son bord.
+
 ### Porquerolles : une dalle bleue couvre les hauts-fonds tant que le relief charge (relevé le 30 décembre 2026, ce Mac)
 
 - **Vu** : à 110 m au-dessus de 43,0135° N, 6,2235° E, « Relief · 312 tiles » affiché : une nappe bleue unie, aux bords droits, posée sur les fonds clairs et jusqu'au pied de la plage. Relief chargé, la même vue est juste.
@@ -105,6 +119,14 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** : F-35 qui amerrit au large de l'Almanarre, la vue de poursuite un instant au ras de l'eau : au-dessus de la surface, le Mont des Oiseaux est une dune beige, sans ville ni arbres. La vue de poursuite ne plonge
   plus (réglé le même jour) ; une caméra libre au même endroit peut encore le montrer.
 - **Cause supposée** : sous l'eau, le fond de l'eau proche est dessiné jusque sur la terre, par-dessus le décor du jeu ; pas vérifié. **Piste** : au-dessus du niveau de l'eau, garder l'image du jeu.
+
+### Edmunds, là où la mer proche n'est pas : le bord de l'eau est dessiné une dizaine de mètres trop bas (relevé le 30 décembre 2026, `feat/mer-optim`, ce Mac)
+
+- **Vu**, rivages A et C, mer proche éteinte : la profondeur qui colore le sol n'est pas celle du pixel, mais celle du dernier pas proche de son ombre, jusqu'à 30 m vers l'étoile (`trace.wgsl`, `shadeNear`). Mer proche
+  allumée, aucune différence visible aux quatre rivages regardés.
+- **Pas réglé** : avec la vraie profondeur (`liteSkip` 256), l'eau remonte d'une dizaine de mètres sur la plage, avec un bord en escalier (le point est arrondi à un demi-mètre). Le trait de côte dessiné bougerait : à montrer à Sam.
+- **Depuis P2** (même jour) : la marche ne lit plus qu'à 8, 20 et 32 m ; la hauteur entre 26 et 32 m est tirée entre les deux dernières lectures (`EDM_OVER`), pour que ce bord reste où il était (41 dB contre 44 entre deux prises).
+- **Piste** : la vraie profondeur, son bord adouci sur un demi-mètre.
 
 ### Edmunds : une marche de sable d'un mètre, en escalier, au bord de quelques rivages (relevé le 30 décembre 2026, ce Mac)
 
@@ -162,6 +184,38 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 - **Vu** (M1 Max, e2e `near-sea-world`, lieu `porquerolles`, 43,0068° N, 6,2272° E, vue de haut), sur l'ancien code comme sur le nouveau, relief chargé : un banc brun à fleur d'eau et des rangées de tirets entre lui et l'eau. **Cause** : pas
   cherchée ; les fonds mesurés à cet endroit n'ont pas été comparés non plus.
+
+### ~~Par mer d'huile, la mer proche ne se fabrique jamais~~ (relevé et réglé le 30 décembre 2026, `feat/mer-optim`)
+
+- **Vu** (e2e `near-delay`, météo « fair », vent 0, sans houle) : état « failed » après trois essais, la mer simple pour de bon. **Cause** : sous 4 m/s de vent et sans houle, l'eau vendorisée n'a aucune vague et sa fabrication échoue.
+- **Réglé** : 3 cm de houle au moins (`near-sea.ts leastSwell`). Garde : `tests/near-charts.test.ts`, tous les vents de 0 à 12 m/s, avec son témoin. **Coût** (kerr-mini) : 43,6 → 56,7 ms, le prix de la mer proche là où il n'y en avait pas ([avant, après](progress/mer-proche/mer-huile-avant-apres.jpg)).
+
+### ~~Le ciel, l'avion et l'eau proche noirs, les nuages blancs, dès que la mer proche apparaît~~ (vu par Sam et réglé le 30 décembre 2026, jamais en ligne : `feat/mer-optim` seulement)
+
+- **Vu** par Sam sur l'écran de kerr-mini, F-35 au large de Bormes ([avant, après](progress/mer-proche/ciel-noir-avant-apres.jpg), M1 Max, la même image figée). À partir de la deuxième mer proche de la page, pas à chaque fois ; jusqu'à ce que l'avion remonte.
+- **Cause** : l'eau vendorisée cesse de redessiner le voile de ses embruns après six images sans embruns, et garde le dernier. Le premier lot de l'optimisation dessine la mer une fois à vide avant de la montrer : ce voile-là restait, noir, devant tout ce que la mer proche
+  redessine. Sur `main`, mêmes vols : jamais (le quart le plus sombre du ciel à 111–116, contre 7).
+- **Réglé** : le voile redessiné à la première image visible (`host.ts arrive`) ; ciel de 9,7 à 124,7 sur l'image figée. Garde : e2e `sky-lit`, quatre mers dans une page, chacune retenue dix images comme sur une machine lente, avec son témoin.
+
+### Une pointe sombre au bout de la plage de l'Almanarre pendant que le relief arrive
+
+- **Vu** (kerr-mini et M1 Max, 30 déc. 2026, e2e `near-delay`, [avant puis après l'apparition de la mer proche](progress/mer-proche/pointe-eau-almanarre.jpg)), sur `main` comme sur `feat/mer-optim` : une bosse sombre d'une dizaine de mètres, à la première venue, une fois sur deux
+  environ, de 3 à plus de 12 s.
+- **Cause** : le sol du jeu, pas la mer proche : la bosse est là avant qu'elle ne paraisse. À cet endroit (43,07° N, 6,12° E) le relief grossier porte une colline de 16 m sur l'eau, jusqu'à ce que le relief précis arrive. Une colline posée exprès dans le seul sol que
+  lit la mer proche ne donne rien à l'image.
+- **À chercher** : pourquoi `shore-relief.ts shapeShore` ne l'abaisse pas (ce n'est pas un relevé, et le trait de côte la met en mer), ou quelle tuile est dessinée avant lui.
+
+### ~~La mer proche apparaît avec cent mètres d'écume au large, sur un banc qui n'existe pas~~ (relevé et réglé le 30 décembre 2026, `feat/mer-optim`)
+
+- **Vu** (M1 Max très chargé, e2e `near-delay`, cas `heli`, [avant](progress/mer-proche/ecume-faux-banc-avant.jpg), [après](progress/mer-proche/ecume-faux-banc-apres.jpg)) : au-dessus de 5 m d'eau, une nappe blanche les six premières secondes, puis plus rien. Jamais vu sur kerr-mini, où l'eau se fabrique en 5 à 10 s ; ici, 42.
+- **Cause** : le relief précis arrivait pendant la fabrication. Le fond était relu avant l'apparition, mais pas le calcul de la houle, qui cassait encore sur le banc du relief grossier.
+- **Réglé** : avant de montrer l'eau, la houle est comparée au fond d'aujourd'hui, et recalculée seulement si plus d'un centième des lieux sous l'eau ont bougé d'un mètre et demi (`squares.ts bentElsewhere`, `host.ts bendAgain`). Garde : `tests/near-charts.test.ts`, avec le banc
+  disparu et le même fond.
+
+### Mer du large : une frontière droite entre eau verte et eau bleue, devant Giens
+
+- **Vu** (M1 Max, F-35 à 120 m, de 43,05° N, 6,09° E vers l'est-nord-est, mer proche pas encore là, [image](progress/mer-proche/giens-frontiere-verte.jpg)) : une ligne nette et droite, plusieurs centaines de mètres. **Cause** : pas cherchée. À regarder d'abord : le bord d'une tuile
+  de fonds, ou la limite du fond vu à travers l'eau.
 
 ### Mer proche : une image isolée de 590 ms en vol vers l'Almanarre
 

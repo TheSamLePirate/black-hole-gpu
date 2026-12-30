@@ -410,6 +410,19 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : `tests/foot-way.test.ts`, les six appareils dont on descend, à plat et sur 15 % de pente, des deux côtés, la Lune et Mars ; l'ancien but y échoue. e2e `foot-way` sur kerr-mini, 3 sur 3 : parti à 26 m, le marcheur qui suit la carte d'informations s'arrête à 2,1 à 2,4 m de l'accès et monte à bord (Ranger sur la Lune, F-35 et A320 à Edwards).
 - Limites : l'accès est une distance fixe de chaque côté de l'appareil, pas une porte dessinée ; tout droit, une aile ou un train peut être sur le chemin.
 
+### 2026-12-30 21:30 UTC — La mer proche n'arrête plus l'image quand elle apparaît (branche `feat/mer-optim`, premier lot)
+
+- Contribution à la destination : régularité de l'image en mouvement (§8), données préparées avant l'image (§7).
+- Réalisé : ses programmes de dessin préparés un objet à la fois avant qu'elle paraisse (`src/sea/near/host.ts`) ; ses dernières secondes rejouées en 15 images au lieu d'une, cinq secondes au lieu de huit (`vendor/overclock`, par `scripts/vendor-overclock.ts`) ; par mer d'huile, elle se
+  fabrique enfin (`near-sea.ts leastSwell`) ; son fond et sa houle relus avant qu'elle se montre quand le relief a changé entre-temps (`squares.ts bentElsewhere`). Un ciel noir né de ce lot, vu par Sam à l'écran : le voile d'embruns du dessin à vide, redessiné
+  maintenant à la première image visible (`host.ts arrive`).
+- Preuves : mesuré, kerr-mini, `main` puis la branche. Œil arrêté, plus longue image juste après l'apparition : 1,31–1,33 s puis 0,13–0,18. Délai jusqu'à la mer entière : dans la même fourchette sur les deux codes. E2e `sea-arrival` vert (vols vers Bormes, plus longue image 105 et 136 ms).
+  Tests unitaires `near-sea`, `near-charts`, `bed-squares`. Sondes `near-hitch` et `near-delay`. E2e `sky-lit`, quatre mers dans une page, son témoin à 7 sur 255.
+  Version finale, image courante, deux passages par code : inchangée sur la Terre (bord de l'eau 69–72 ms, large 39–40), 3 à 4 ms de moins sur Edmunds.
+- Limites / transitions restantes : l'eau se prépare en 6 s au lieu de 4 ; cinq secondes de passé, donc une écume un peu moins fournie au premier instant, pas encore vue par Sam ; par mer d'huile, 43,6 → 56,7 ms, le prix de la mer proche là où elle manquait ; une mer refaite alors qu'une autre est affichée rejoue encore
+  son passé d'un coup.
+- Suite : l'accord de Sam sur les images ; ensuite le sol caché sous la mer proche.
+
 ### 2026-12-30 21:20 UTC — Les tests à distance : résultats gardés, disque de kerr-mini tenu, une fausse alerte de `topbar-map` (§15)
 
 - Contribution à la destination : les mesures et les e2e passent par kerr-mini ; son disque plein les arrêtait, et un test qui se trompe cache un vrai défaut.
@@ -537,6 +550,25 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   M1 Max, caméra immobile : 21 images sur 100 avec une dalle, 0 sur 300 après. Après un saut de la caméra ou un changement d'appareil au bord de l'eau, mêmes images qu'avant. `near-sea` et `near-sound` passent.
 - Limites / transitions restantes : le sol du jeu lit toujours de l'autre côté de l'image sur sa première rangée et sa première colonne ; au registre, à réparer à part. Cadence du vol non mesurée sur M1 Max avec ce correctif.
 - Suite : cette lecture au bord, sur une branche propre ; puis le sol caché sous la mer (`feat/mer-optim`).
+
+### 2026-12-30 11:05 UTC — Optimiser la mer : l'ombre proche d'Edmunds, moitié moins de lectures (branche `feat/mer-optim`)
+
+- Contribution à la destination : performance (§8), à image identique.
+- Réalisé : l'ombre du relief d'Edmunds lit le sol à 8, 20 et 32 m au lieu de six fois (`trace.wgsl` `nearShadow`, `EDM_STEPS_M`). La sonde `sea-budget` coupe aussi les pas proches (`near`), les remet à six (`six`) et sépare les
+  trois noyaux de la forme de l'eau.
+- Preuves : mesuré sur kerr-mini, 3,5 ms rendues en moyenne sur douze paires ; même image à cinq endroits, avec témoins ; erreur moitié moindre sur 70 000 points, tenue par un test unitaire. Détail dans
+  [PLAN-MER-OPTIM](docs/PLAN-MER-OPTIM.md) §3.
+- Limites / transitions restantes : gain non mesuré sur M1 Max ; explorateurs non relancés sur cette branche ; le bord de l'eau sans la mer proche garde son défaut, à montrer à Sam.
+- Suite : P3, la forme de l'eau par pixel, en commençant par la part de chacun de ses trois noyaux.
+
+### 2026-12-30 10:44 UTC — Optimiser la mer : où va le temps, et un premier lot (branche `feat/mer-optim`)
+
+- Contribution à la destination : performance (§8), un gain lu sur l'image entière, plafonné avant d'être codé.
+- Réalisé : la sonde `sea-budget`, qui éteint un réglage ou n'importe quelle passe par son nom ; la part de chaque poste sur trois vues d'Edmunds, trois de la Terre et une approche au ras de l'eau ; l'ombre du relief
+  d'Edmunds arrêtée au plus haut sol possible (`trace.wgsl` et `terrain.ts` `edmundsCeil`). Hors performance : le fond des petites criques suit la mesure voisine (`near-coast.ts` `hint`), plus de tache anguleuse à Porquerolles.
+- Preuves : mesuré sur kerr-mini, 3,4 ms rendues en moyenne sur dix paires à Edmunds, même image à cinq endroits ; plafond éprouvé sur 120 000 points ; chiffres et runs dans [PLAN-MER-OPTIM](docs/PLAN-MER-OPTIM.md).
+- Limites / transitions restantes : aucune cible de cadence atteinte (56 à 75 ms sur kerr-mini) ; gain non mesuré sur M1 Max, où le bruit le dépasse ; explorateurs non relancés sur cette branche ; un essai sans gain retiré.
+- Suite : l'ordre des lots P2 à P8, proposé à Sam ; P2, l'ombre proche d'Edmunds, en premier.
 - Rectificatif (15:10 UTC) : sur les vols de kerr-mini, la fenêtre « CRAFT LOST » couvrait l'écran, l'avion s'étant écrasé pendant une attente ; les images n'avaient pas été regardées. Refaits sans elle, les vols donnent la même
   conclusion ; les chiffres à retenir sont ceux de l'entrée de 15:10. Et ce premier correctif ne suffisait pas : une image de près d'une seconde relançait la boucle.
 
