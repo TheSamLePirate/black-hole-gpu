@@ -32,7 +32,8 @@ export interface Row {
 }
 
 /** The script to evaluate in the page. */
-export const screenCopyJs = async (o: Options) => `(${await Bun.file(`${import.meta.dir}/screen-copy.js`).text()})(${JSON.stringify(o)})`;
+export const screenCopyText = () => Bun.file(`${import.meta.dir}/screen-copy.js`).text();
+export const screenCopyJs = async (o: Options) => `(${await screenCopyText()})(${JSON.stringify(o)})`;
 export const screenCopySameJs = async () => {
   const built = await Bun.build({ entrypoints: [`${import.meta.dir}/../../../src/canvas-copy.ts`], format: "esm" });
   // (the module's exports given back by a function: the page refuses a script of a blob)

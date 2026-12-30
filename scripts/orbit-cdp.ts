@@ -1,0 +1,135 @@
+#!/usr/bin/env bun
+/**
+ * Where a card is lost, second by second: the scene « Earth: the Himalaya from orbit » in a Chrome that runs elsewhere (kerr-cloud, 30 Dec
+ * 2026: lost after 7 to 11 s of the Kerr Bench's `orbit`, the driver blocked — docs/PROBLEMES-A-REGLER.md).
+ *
+ *   bun scripts/orbit-cdp.ts [--port 19222] [--url …] [--gpu nvidia] [--out <dir>] [--step-s 20] [--steps still,8,3,auto,bench] [--rehearse]
+ *
+ * The view the bench plays on cold shaders, straight down (viewReset), whichever this build gives. Then, each `step-s` long:
+ *   still       nothing turns, the grain the game's own
+ *   8, 3        turned 0.25° an image as the bench turns it, the grain held (one ray for so many pixels; a turn draws one step finer)
+ *   auto        turned, the grain the game's own
+ *               (each of these from the same attitude; the view's own kept in orbit.jsonl)
+ *   bench       the Kerr Bench's own `orbit` (it places the scene again, waits, turns): what the card was lost on
+ * The displays' copy is the plain one, as on the site when the card was lost. Every line is written as it is read (orbit.jsonl): the page
+ * may answer no more. The first loss, or no answer for 5 s, ends it: nothing is started again.
+ */
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { RemoteChrome, rehearsal, say } from "./lib/remote-chrome";
+
+const arg = (k: string, d: string) => {
+  const i = process.argv.indexOf(`--${k}`);
+  return i > 0 ? (process.argv[i + 1] ?? d) : d;
+};
+const here = process.argv.includes("--rehearse") ? await rehearsal("orbit-cdp") : null;
+const OUT = arg("out", "remote-results/orbit-cdp");
+const STEP_S = Number(arg("step-s", "20"));
+const STEPS = arg("steps", "still,8,3,auto,bench").split(",");
+mkdirSync(OUT, { recursive: true });
+const LOG = `${OUT}/orbit.jsonl`;
+writeFileSync(LOG, "");
+const note = (x: object) => appendFileSync(LOG, `${JSON.stringify({ utc: new Date().toISOString(), ...x })}\n`);
+
+type Read = {
+  images: number;
+  gpu: number[];
+  block: number;
+  lost: unknown;
+  look: unknown;
+  cam: number[];
+  attitude: (number | null)[];
+  pending: number;
+  body: boolean;
+  over: unknown;
+};
+const READ = `(() => { const r = __bh.renderer, f = r.frameTelemetry, C = __bh.camera, l = [C.settings?.shipLookYaw ?? __bh.settings.shipLookYaw, __bh.settings.shipLookPitch], a = C.attitudeNow?.() ?? {}; return { images: f.completedFrames, gpu: f.durationsMs.slice(-40), block: r.realtimeBlockNow, lost: r.lost ?? null, look: l, cam: [__bh.settings.yaw, __bh.settings.pitch, __bh.settings.roll], attitude: [a.pitch, a.bank].map((x) => x === undefined ? null : +((x * 180) / Math.PI).toFixed(1)), pending: r.compilesPending ?? 0, body: document.body.classList.contains("gpu-lost"), over: window.__benchOver ?? null }; })()`;
+
+let c: RemoteChrome | null = null;
+let end = "all the steps played, the card kept";
+let lost = false;
+try {
+  c = await RemoteChrome.open(here?.port ?? arg("port", "19222"), OUT, arg("gpu", ""));
+  const url = here?.url ?? arg("url", "https://samlepirate.org/");
+  note({ what: "opening", url });
+  await c.game(url, "Earth: the Himalaya from orbit", "true");
+  // (bounded, as the bench: the card's rest between two images kept; the picture's size held)
+  await c.js(
+    `(Object.assign(__bh.settings, { fpsCap: 60 }), __bh.renderer.ship.screenCopy = "direct", __bh.camera.viewReset(), __bh.refresh(), 1)`,
+  );
+  const machine = await c.machine();
+  const settings = await c.js(
+    `(() => { const S = __bh.settings, o = {}; for (const k of ["quality", "fpsCap", "dynamicResolution", "renderScale", "realtimeSubsampling", "shipMount", "vessel", "yaw", "pitch"]) o[k] = S[k] ?? null; return o; })()`,
+  );
+  note({ what: "in play", machine, settings, loads: await c.loads() });
+  say(`in play: ${JSON.stringify(machine)}`);
+  await c.card("the scene shown");
+  const ready = await c.until("the scene compiled", `__bh.renderer.tracerSettled && !__bh.renderer.compilesPending`, 60_000);
+  note({ what: "compiled", ready });
+  await c.js(`(__bh.camera.viewReset(), __bh.refresh(), 1)`, 5000);
+  // (each step from the same attitude: turning the ship brings the sky, the limb, the Sun into view — whatever loses the card may be there)
+  await c.js(`(window.__from = [__bh.settings.yaw, __bh.settings.pitch, __bh.settings.roll], 1)`, 5000);
+  for (const step of STEPS) {
+    await c.js(
+      `(() => { const S = __bh.settings; clearInterval(window.__turn); cancelAnimationFrame(window.__turning ?? 0); [S.yaw, S.pitch, S.roll] = window.__from; ${step === "bench" ? `window.__benchOver = null; window.__turn = setInterval(() => __bh.camera.viewReset(), 250); __bh.bench.env("orbit", ${STEP_S}).then((r) => (window.__benchOver = { status: r.status, play: r.play }), (e) => (window.__benchOver = { error: String(e) })); return 1;` : ""} S.realtimeSubsampling = ${step === "8" || step === "3" ? step : `"auto"`};
+        if (${step !== "still"}) { const go = () => { S.yaw = (S.yaw + 0.25) % 360; __bh.refresh(); window.__turning = requestAnimationFrame(go); }; go(); } return 1; })()`,
+      5000,
+    );
+    say(`step ${step}`);
+    note({ what: "step", step });
+    let before: { t: number; images: number } | null = null;
+    let silent = 0;
+    for (const t0 = Date.now(); Date.now() - t0 < (step === "bench" ? STEP_S + 60 : STEP_S) * 1000; await Bun.sleep(250)) {
+      const asked = Date.now();
+      const r = await c.js<Read>(READ, 2500).catch((e: Error) => e);
+      const t = +((Date.now() - t0) / 1000).toFixed(2);
+      if (r instanceof Error) {
+        silent += Date.now() - asked;
+        note({ step, t, silent: r.message, crashed: c.crashed });
+        say(`${step} ${t} s: NO ANSWER (${r.message})`);
+        if (c.crashed || silent >= 5000) throw new Error(`no answer at ${t} s of « ${step} »${c.crashed ? ` (${c.crashed})` : ""}`);
+        continue;
+      }
+      silent = 0;
+      const n = before ? r.images - before.images : 0;
+      const g = r.gpu.slice(-Math.max(1, Math.min(40, n))).sort((a, b) => a - b);
+      const row = {
+        step,
+        t,
+        images: r.images,
+        rate: before ? +((1000 * n) / (Date.now() - before.t)).toFixed(1) : null,
+        gpuP50: g[g.length >> 1] ?? null,
+        gpuMax: g.at(-1) ?? null,
+        block: r.block,
+        look: r.look,
+        cam: r.cam.map((x) => +x.toFixed(1)),
+        attitude: r.attitude,
+        pending: r.pending,
+        answerMs: Date.now() - asked,
+        lost: r.lost,
+      };
+      before = { t: Date.now(), images: r.images };
+      note(row);
+      if (Math.round(t * 4) % 4 === 0 || r.lost)
+        say(
+          `${step} ${t} s: ${row.rate ?? "-"} images/s, GPU ${row.gpuP50?.toFixed(1)} (max ${row.gpuMax?.toFixed(1)}) ms, 1 ray for ${row.block} px, pitch ${row.attitude[0]}°, lost ${JSON.stringify(row.lost)}`,
+        );
+      if (step === "bench" && r.over) {
+        note({ what: "the bench's own", over: r.over });
+        break;
+      }
+      if (r.lost || r.body) throw new Error(`the card lost at ${t} s of « ${step} »: ${JSON.stringify(r.lost)}`);
+    }
+    await c.shot(step).catch((e: Error) => note({ step, shot: e.message }));
+    await c.card(`after ${step}`);
+  }
+} catch (e) {
+  end = (e as Error).message;
+  lost = true;
+} finally {
+  note({ what: "end", end, crashed: c?.crashed ?? null, cards: c?.cards });
+  await c?.close();
+  await here?.stop();
+}
+say(`end: ${end}`);
+// (3: the card lost, another one, or a page that no longer answers — nothing more on this Chrome)
+process.exit(lost ? 3 : 0);
