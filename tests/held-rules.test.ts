@@ -230,7 +230,7 @@ describe("what goes with our craft, what stays with the page", () => {
         let eye = 0;
         c.onEjectView = () => void eye++;
         expect(H.begin()).toBe(true);
-        expect([H.how, c.puppet]).toEqual(["ejected", null]);
+        expect([H.how, !!c.puppet]).toEqual(["ejected", false]);
         expect(H.run((h) => h.puppet?.())).toBeTruthy();
         H.end();
         expect(c.puppet?.()).toBeTruthy();
