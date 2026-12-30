@@ -223,7 +223,7 @@ export function verifyMapsWheelsGraph(opts: { repoRoot?: string; injectBug?: boo
     ["src/ui/atlas.ts", "Atlas"],
     ["src/ui/fc/computer.ts", "FlightComputer"],
     ["src/ui/airportmap.ts", "AirportMap"],
-    ["src/ui/missionmap.ts", "MissionMap"],
+    ["src/ui/chart/plan.ts", "ChartPlan"],
   ] as const;
   for (const [f, anchor] of mapFiles) {
     if (!read(f).includes(anchor)) {

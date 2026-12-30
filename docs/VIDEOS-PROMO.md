@@ -805,3 +805,52 @@ image par image a trouvé cinq défauts que la première version avait déjà, t
 - dans le film : `montee-2` coupé en deux par le réalisateur du jeu (filmé maintenant de T + 290 à 297 s, une seule caméra), `rentree-3` à l'aube brûlée (vue
   maintenant du côté de l'aube, qui éclaire la navette) ;
 - et mieux posés : `iss-2` montre le bouclier au soleil, `pas-6` garde le lever de soleil 1,5 s de plus, chaque plan perd ses trois premières images (`head`).
+
+## 15. « SOHO — Trente et un ans face au Soleil », le documentaire de la sonde (29 décembre 2026)
+
+Demande de Sam : « le film documentaire parfait sur SOHO, toute l'histoire », tourné sur le Mac mini, dit en français. Un film raconté par une voix, fait d'une
+quinzaine de minutes de plans du jeu et des images prises par SOHO elle-même.
+
+| Fichier | Son rôle |
+|---|---|
+| [soho-film.ts](../scripts/media/soho-film.ts) | **la seule source du film** : chapitres, plans, dates, caméras, lumière, images de SOHO, mots dits et légendes |
+| [soho-film-page.ts](../scripts/media/soho-film-page.ts) | ce que la page du jeu reçoit pour filmer : la caméra de la visite, les images de SOHO posées sur son Soleil, l'exposition tenue |
+| [promo-soho.e2e.test.ts](../scripts/media/promo-soho.e2e.test.ts) | le tournage, un dossier par chapitre |
+| [soho-film-images.ts](../scripts/media/soho-film-images.ts) | les images de SOHO (Helioviewer), gardées dans `~/Documents/DEV/soho-data/film/img` |
+| [soho-film-voice.ts](../scripts/media/soho-film-voice.ts) | la voix : chaque phrase dite, réécrite par un second service et comparée à son texte |
+| [soho-film-sound.ts](../scripts/media/soho-film-sound.ts) | la musique, le lancement, le compte à rebours, et cinq sons calculés d'après des chiffres réels |
+| [soho-film-cut.ts](../scripts/media/soho-film-cut.ts) | le montage : passages, titres, légendes, cartons, sous-titres, versions HDR10 et SDR |
+
+```sh
+bun scripts/media/soho-film-images.ts                      # une fois ; puis copier img/ sur kerr-mini (~/kerr-lab/soho-film/img)
+bun scripts/media/soho-film-voice.ts                       # la voix d'abord : la durée d'un plan suit ses mots (soho-film-takes.json)
+# un essai : trois images par plan ; puis le vrai rendu
+bun scripts/remote.ts run --detach --name soho-perdue -- E2E=1 PROMO_SOHO=perdue PROMO_SOHO_STILLS=0.06,0.5,0.94 \
+  bun test --preload ./tests/e2e/lib/preload.ts scripts/media/promo-soho.e2e.test.ts --timeout 7200000
+bun scripts/remote.ts run --detach --name soho-perdue -- E2E=1 PROMO_SOHO=perdue PROMO_HDR=1 PROMO_WAIT=1 PROMO_RES=1080 PROMO_SCALE=1 \
+  PROMO_SUBSAMPLING=1 bun test --preload ./tests/e2e/lib/preload.ts scripts/media/promo-soho.e2e.test.ts --timeout 7200000
+# le montage (--draft : 720p, les plans absents sautés ; --sound : le son seul)
+bun scripts/media/soho-film-cut.ts --out <sortie> <dossier de chapitre>…
+```
+
+- **`PROMO_SOHO`** : des chapitres, ou `terre` (les plans du sol, de tous les chapitres) et `ranger` (la visite en Ranger). **`PROMO_SHOTS`** : certains
+  plans seulement. Au montage, un plan est pris dans le **premier** dossier qui le contient.
+- **La Terre et le Ranger se filment à part** : ils ont la caméra et le chargement du jeu, pas ceux de la visite.
+- **La lumière de chaque plan est tenue** (`lock`, en EV) : un corps doré qui tourne devant un ciel noir ferait battre l'exposition mesurée. Plus la valeur est
+  haute, plus l'image est claire.
+- **Le fond étoilé derrière la sonde est éclairci** (`bgIntensity`) : une vraie photo d'un objet au soleil n'aurait pas d'étoiles. Le générique le dit.
+- **Deux versions du même tournage** (Sam, 29 déc.) : le film de 15 minutes, et une version courte ([soho-film-short.ts](../scripts/media/soho-film-short.ts) :
+  des parties de plans, un texte à elle), montée par le même script avec `--short`.
+- **La voix** est Gemini 3.8 Flash TTS (« Algieba »), sans consigne de ton : ce modèle lit la consigne à voix haute. Pour une phrase plus lente, `--slow` la fait
+  précéder de « lentement », coupé ensuite. Une demande à la fois : chaque demande en cours réserve plus d'un dollar du compte OpenRouter, que TARS utilise aussi en ligne.
+- **Un film HDR10 se tourne presque trois fois plus vite qu'avant** (1,28 → 0,46 s par image en 1080p, kerr-mini, plan du prologue avec son interface). Le journal
+  dit où part le temps de chaque image (`drawn, captured, ui, hdr, sent, coded`). L'image HDR est envoyée d'un bloc par un worker à part, et le passage en
+  PQ lit une table au lieu de calculer 12 millions de puissances.
+- **Le montage se fait sur kerr-mini**, où sont les plans tournés : `bun scripts/remote.ts run --detach --cpu --name soho-montage -- zsh
+  scripts/media/soho-film-montage.sh "--short --sdr" "--sdr" "--short --hdr" "--hdr"`, un montage à la fois (deux ensemble réécrivent les mêmes tables de
+  couleur). Les titres sont dessinés sur l'autre Mac (`--cards`, puis `cards/` copié) : le mini n'a pas ImageMagick. Un plan déjà monté est repris tel quel.
+- **La version SDR est tirée du HDR10** par une table de couleur, les hautes lumières courbées vers le blanc. `lift`, par plan, ouvre les ombres des deux versions.
+- **Les onze premières images d'un plan sont coupées** (`HEAD`) : la première est celle du plan d'avant, puis la lumière se cale par à-coups.
+- **Les clignements d'une image** : `film-mend.ts` voit les plus nets, corrigés d'office. Les autres se notent dans `odd.json`, dans le dossier du chapitre
+  (numéros à partir de 0) ; `soho-film-cut.ts --where <images>` dit de quel dossier et de quelle image du tournage vient une image du film.
+- Le résultat : 15 min 19 et 3 min 56, [une image toutes les 15 s](progress/soho/film-planche-2026-12-29.jpg). Les films ne sont pas commités.

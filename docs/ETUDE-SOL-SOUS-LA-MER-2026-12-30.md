@@ -1,5 +1,8 @@
 # Étude : le sol sous le niveau de la mer (30 décembre 2026)
 
+**Décision de Sam (30 déc. 2026) : « oui mais après Edmund, avec précaution ».** Sur sa propre branche, après la mer d'Edmunds, ce qui
+flotte et l'optimisation. D'abord l'étape à −12 m (§4, 2), prouvée et montrée à Sam ; les grands bassins (§4, 3) seulement ensuite.
+
 **État : étude, rien n'est changé dans le code.** Sam, 30 déc. : « la règle `max(H, 0) + N` n'est pas absolue, on peut étudier des
 modifs », puis « si on modifie la règle, il faut étudier/analyser les implications ». Le changement, s'il est décidé, se fait sur sa
 propre branche, pas avec la mer proche.

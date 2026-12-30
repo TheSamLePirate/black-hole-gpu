@@ -155,10 +155,11 @@ test("raster coast: dry holes veto both fallbacks, only sea polygons get the sea
       water.includes("sea0 *= 1.0 - dry") &&
       water.includes("vec2f(tw * farW * (1.0 - dry), 0.6)") &&
       water.includes("max(terrain.x, 0.0), terrain.y < TILE_RES_MIN") &&
-      water.includes("smoothstep(0.5, 2.0, hW), osm.y < 0.3")
+      water.includes("var shoreTop = vec2f(0.5, 2.0);") &&
+      water.includes("smoothstep(shoreTop.x, shoreTop.y, hW), osm.y < 0.3")
     );
   };
   expect(coast(wgsl)).toBe(true);
   expect(coast(wgsl.replace("sea0 *= 1.0 - dry", "sea0 *= 1.0"))).toBe(false);
-  expect(coast(wgsl.replace("smoothstep(0.5, 2.0, hW), osm.y", "smoothstep(3.0, 8.0, hW), osm.y"))).toBe(false);
+  expect(coast(wgsl.replace("var shoreTop = vec2f(0.5, 2.0);", "var shoreTop = vec2f(3.0, 8.0);"))).toBe(false);
 });

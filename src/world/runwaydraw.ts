@@ -17,6 +17,8 @@ export interface FieldDrawOpts {
   k?: number;
   /** labels drawn (the codes) */
   labels?: boolean;
+  /** a dark drawn under the codes and the far airfields' dots (over a map of any brightness) */
+  halo?: string;
   /** the codes to show magenta (the flight plan's fields) */
   marked?: Set<string>;
   /** a field drawn: where (for a click) */
@@ -52,6 +54,12 @@ export function drawFields(g: Ctx, fields: Airfield[], o: FieldDrawOpts) {
     const lenPx = longest / o.mpp;
     if (!f.runways.length || lenPx < 4 * k) {
       // (far: a dot — a ring for a large airport —, an H for a heliport)
+      if (o.halo && f.kind !== "heliport") {
+        g.fillStyle = o.halo;
+        g.beginPath();
+        g.arc(p[0], p[1], (f.kind === "large" ? 6 : f.kind === "medium" ? 4 : 3) * k, 0, 2 * Math.PI);
+        g.fill();
+      }
       g.fillStyle = col;
       g.strokeStyle = col;
       if (f.kind === "heliport") {
@@ -129,8 +137,14 @@ export function drawFields(g: Ctx, fields: Airfield[], o: FieldDrawOpts) {
       const r: [number, number, number, number] = [x - 2, y - 10 * k, x + tw + 2, y + 2];
       if (!taken.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) {
         taken.push(r);
-        g.fillStyle = marked ? "#ff5ce1" : "rgba(170, 225, 255, 0.9)";
         g.textAlign = "left";
+        if (o.halo) {
+          g.strokeStyle = o.halo;
+          g.lineWidth = 3 * k;
+          g.lineJoin = "round";
+          g.strokeText(s, x, y);
+        }
+        g.fillStyle = marked ? "#ff5ce1" : "rgba(170, 225, 255, 0.9)";
         g.fillText(s, x, y);
       }
     }

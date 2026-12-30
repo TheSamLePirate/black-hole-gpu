@@ -44,6 +44,10 @@ describe.skipIf(!E2E)("the approach charts", () => {
     expect(r.fixes[0]!.r).toBeLessThan(r.fixes[2]!.r);
 
     await app.press("KeyM");
+
+    // (the tablet put away at first for a craft of the air — PLAN-CARTES-AAA C8)
+
+    if (await app.js<boolean>(`!!document.querySelector(".fl-root.tab-off")`)) await app.click("[data-testid=map-tablet]");
     await app.click("[data-testid=tablet-charts]");
     await app.waitFor(`!!document.querySelector("[data-testid=charts-page] svg")`, 5000);
     await Bun.sleep(400);
@@ -56,7 +60,8 @@ describe.skipIf(!E2E)("the approach charts", () => {
         svgs: [...p.querySelectorAll("svg")].map((s) => Math.round(s.getBoundingClientRect().height)),
       };
     })()`);
-    expect(page.head).toContain("RWY 22");
+    // (its published designation — game/sites.ts, OurAirports —: 23L)
+    expect(page.head).toContain("RWY 23L");
     expect(page.head).toContain("Edwards");
     expect(page.rows).toEqual(["IAF", "FAF", "PU", "DH", "TD", "MA", "MAHF"]);
     expect(page.svgs.length).toBe(2);

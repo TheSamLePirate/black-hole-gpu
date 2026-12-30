@@ -422,6 +422,7 @@ export const UI_SUBDIR_OWNERS: Record<string, PillarOwner> = {
   graph: "ui-graph",
   hud: "ui-graph",
   kit: "ui-graph",
+  chart: "maps-wheels-graph",
   map3d: "maps-wheels-graph",
   menu: "ui-graph",
   settings: "settings-graph",

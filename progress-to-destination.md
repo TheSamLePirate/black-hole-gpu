@@ -67,6 +67,15 @@ qui dérive au vent, flammes qui éclairent la fumée, le pas et la mer, de jour
 les anneaux de vapeur à Mach 1, les nuages éclairés par les flammes. **Un moteur perdu ne perd plus la navette** : retour à Kennedy avec demi-tour moteurs
 allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul tour de la Terre pour rentrer à White Sands, ou orbite basse, au choix du guidage ou de l'équipage ; ce retour se vole aussi à la main, sur l'anneau, jusqu'à la piste. **Deux non plus** : elle plane vers une piste de la côte, ou ses sept occupants sautent en parachute. Ses écrans suivent chaque phase, du compte à l'arrêt. **Elle fait tout en un choix** (roue › Tout automatique) : en orbite, à l'ISS, Hubble, retour sur une piste. **Elle s'amarre à l'ISS** : le tour complet sous la station, le contact à 3 cm/s, en automatique, à la main ou filmé. **Son bras prend Hubble** et le pose dans la soute, en automatique ou à la main. Sa mécanique s'entend, sa rentrée rougeoie au nez et aux bords d'attaque. **Elle s'apprend en cinq leçons et se joue en cinq missions. Elle part de Kennedy, s'amarre à l'ISS et rentre se poser, en un seul vol.** Vue de dehors, elle ne coûte pas plus que l'A320. Plus aucun fichier GPL v3. Plan : [navette puis hélicoptères](docs/PLAN-NAVETTE-HELICOPTERES.md).
 
+**[Les cartes AAA](docs/PLAN-CARTES-AAA.md) (30 déc., mode speed)** — la carte du vol est peinte par le jeu : relief, mers, routes, noms toujours droits, trois fonds, le relief
+dangereux en rouge. En grand : plan, objectifs, recherche, tout lieu cliquable, profil du terrain ; elle suit l'appareil au parking, en vol et en orbite, et se relie au globe par le zoom. La scène
+cachée derrière la carte ne coûte presque plus rien. C'est la seule carte de vol : mission et plan de vol y sont. Elle a la météo du jour, la Lune et Mars. L'ordinateur de bord a ses instruments pour chaque appareil
+et se joue à la manette, l'appareil volant toujours. À 1280×720, la carte garde 70 % de la fenêtre. Non vérifiés : Mars dans le jeu, une vraie manette, l'iPad, le tactile, le M1 Max.
+
+**« SOHO — Trente et un ans face au Soleil », le film (29 déc.)** — le documentaire de la sonde, raconté en français : 15 min 19 en 63 plans, et une version courte de 3 min 56, en HDR10 et en
+SDR. Le jeu filme la sonde, son lancement et la Terre ; le Soleil, les éruptions et les comètes sont les images de SOHO. Un film HDR10 se tourne presque trois fois plus vite qu'avant, et le
+lancement de SOHO s'entend enfin quand on le filme. Mode d'emploi : [VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §15.
+
 **« ATLANTIS », le film (27 déc.)** — le documentaire de la navette est monté : 4 min 08, 31 plans, du pas de tir à l'arrêt, en HDR10 et en SDR, avec sa musique, sa radio et ses chiffres
 sourcés à la NASA. L'exposition d'un film suit maintenant le temps du film, et les images mal dessinées sont trouvées et remplacées au montage. Deux défauts du jeu vus au passage et non
 corrigés alors (ils le sont depuis 15:40 UTC, après le rendu) : le Soleil qui clignote dans la soute près de l'ISS, le ciel à moitié dessiné sur quelques images du lancement à l'aube. Mode d'emploi : [VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §14.
@@ -392,7 +401,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 - **Contribution** (§19, MP17, demande de Sam) : sous la marée la plus haute, les champs plus bas que la mer restent des champs jusqu'à l'horizon, avec leurs fossés, leurs canaux et leurs lacs ; la mer proche ne naît plus dans un canal.
 - **Preuve** : e2e `near-polder` (il échoue sur l'ancien code), tests unitaires du rivage, `tsc`. **Non mesuré** : le coût de la lecture ajoutée. **Reste** : PROBLEMES, « Polders ».
-- **À décider par Sam** : la vraie hauteur sous zéro ([étude](docs/ETUDE-SOL-SOUS-LA-MER-2026-12-30.md)), hors de la fusion de la mer. **Suite** : ce qui flotte, puis la fusion.
+- **Décisions de Sam** : la fusion d'abord ; ce qui flotte après, sans bouées ; la vraie hauteur sous zéro après Edmunds, avec précaution ([étude](docs/ETUDE-SOL-SOUS-LA-MER-2026-12-30.md)). **Suite** : fusion, puis la même mer sur Edmunds ([plan](docs/PLAN-MER-EDMUNDS-AAA.md)).
 
 ### 2026-12-30 04:55 UTC — L'ombre sur le fond ; la mer proche n'apparaît que sur le bon relief (branche `feat/mer-aaa`)
 
@@ -496,6 +505,45 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : 12 tests de décision et 7 de côte ; e2e `near-sea` (Almanarre, cap Nègre du Lavandou et de Six-Fours, Cavalière, Sugiton, En-Vau) : aucune erreur GPU, eau sous 8 m. Mesuré sur M1 Max chaud, à 900 × 506 internes : +7,8 à +10,8 ms.
 - Limites / transitions restantes : **Three.js est hébergé pour cette passe**, écart à §18.7 à confirmer par Sam avant `main` ; cible de +6 ms manquée ; coût non remesuré après les lots roche et herbiers ; kerr-mini, iPad, Windows non essayés ; marée, son, flotteurs absents ; profondeurs devinées.
 - Suite : décision de Sam, coût, vrais fonds (EMODnet ou Litto3D).
+
+### 2026-12-30 05:00 UTC — Une seule carte de vol, la météo, la Lune et Mars, l'ordinateur de bord à la manette (§19)
+
+- Contribution à la destination : expérience complète (§19) ; une responsabilité (la carte du vol) à la place de trois fenêtres ; `missionmap.ts` et `routepanel.ts` retirés.
+- Réalisé (branche `feat/cartes-aaa`, [PLAN-CARTES-AAA](docs/PLAN-CARTES-AAA.md) C5 à C8, décisions de Sam du 30 déc.) : mission et plan dans la carte en grand (`ui/chart/plan.ts`) ; météo (`weather.ts`) ;
+  Lune et Mars (`planets.ts`) ; automatismes des avions et hélicoptères (`ui/fc/air.ts`) ; toutes les pages de la tablette dans le même style ; la manette sur la carte (`input/mappad.ts`) et dans l'ordinateur
+  (`ui/padnav.ts panelKey`). Aucune passe ni pipeline GPU ajoutés.
+- Défauts trouvés par les tests et corrigés : en vue 3D, les icônes du petit panneau recouvraient son bouton « plein écran » ; Échap fermait la carte sous la fenêtre de devant ; les scènes rouvertes pendant leur
+  fondu s'effaçaient (antérieur à la branche) ; un onglet des outils jamais traduit (antérieur).
+- Preuves : `check:tests` 0 échec ; `check:impact` 48 explorateurs, 368 tests, 0 échec, puis les 2 touchés par les dernières retouches ; e2e sans fenêtre sur le Mac mini (M1) : `cartes` 6/6, `cartes-manette` 2/2 (nouveau),
+  `missionmap` 3/3, `f35-nav` 3/3, `tars-reach` 3/3, `guides-defects-2` 5/5, `ui-explore` 5/5 (164 paires), `jetmap`, `jetmap-approach`, `approach-charts`, `ui-graph-census`, `settings-parity`, `ui-walk` verts. Mesuré dans
+  `cartes` (deux passages) : 59 et 60,3 images/s de la page sous la carte en grand, 4,9 et 4,7 ms en médiane par tracé ; dans `cartes-manette` : 70,1 % de la fenêtre pour la carte à 1280×720.
+- Limites : la carte de Mars écrite mais jamais regardée dans le jeu ; manette simulée dans la page, pas en main ; M1 Max, iPad, tactile, vol long et hors-ligne non vérifiés ; pas d'A/B ; restent les mondes de Gargantua, la carte à pied et la console de l'équipage (C7).
+- Suite : fusionnée dans `main` avec l'accord de Sam (raccord à faire par `feat/mer-aaa` : une ligne exportée dans `ui/weather-map.ts`) ; puis la carte à pied, les mondes de Gargantua, la console de l'équipage.
+
+### 2026-12-29 23:23 UTC — Les cartes du vol et l'ordinateur de bord, première version AAA (§19, §18)
+
+- Contribution à la destination : expérience complète (§19), données préparées avant l'image (worker), une carte commune à la place d'une image assombrie.
+- Réalisé (branche `feat/cartes-aaa`, plan [PLAN-CARTES-AAA](docs/PLAN-CARTES-AAA.md), lots C1 à C4 et première version de C8) : moteur `src/ui/chart/` (vue, peinture, chargement,
+  worker `chart-worker.js`) ; `src/ui/jetmap.ts` refait dessus ; globe et planisphère zoomés et reliés à la carte ; scène 3D ramenée à 4 images/s sous la carte en grand ;
+  instruments de l'ordinateur de vol `src/ui/fc/instruments.ts` ; TARS `mapBase`, `mapRange`, `mapLat`, `mapLon`, `mapFollow` ; banc `scripts/map-bench/`. Aucune passe ni pipeline GPU ajoutés.
+- Preuves : unitaires `chart` 11/11 et `fc-instruments` 4/4, `check:tests` 697/697 ; e2e sans fenêtre sur le Mac mini : `cartes` 4/4, `smoke` 17/17, `telemetry` 1/1, `a320-ecam` 3/3 avec C8 ; `jetmap` 5/5, `jetmap-approach` 3/3 avant C8. Mesuré : 60,3 images/s
+  de la page sous la carte en grand (3 s), 4,7 ms en médiane par tracé.
+- Limites : pas d'A/B ; M1 Max, iPad, tactile, manette, hors-ligne, `ui-explore` et `ui-walk` non vérifiés ; hors-ligne, la carte n'a que les tuiles déjà vues.
+- Suite : jugement de Sam sur C8, puis ses réponses aux questions du plan (§6).
+
+### 2026-12-29 19:30 UTC — Le film de SOHO, et des films HDR10 presque trois fois plus rapides (§19)
+
+- Contribution à la destination : montrer l'expérience complète (§19), et rendre un film fidèle au jeu abordable en temps machine.
+- Réalisé : le film et sa version courte, une seule source ([soho-film.ts](scripts/media/soho-film.ts), [soho-film-short.ts](scripts/media/soho-film-short.ts)), le tournage
+  ([promo-soho.e2e.test.ts](scripts/media/promo-soho.e2e.test.ts)), les images de SOHO, la voix, le son et le montage. Dans le jeu : le lancement de SOHO était muet dans un film
+  (`src/main.ts`) ; `film.hdrPost` remplace `film.hdrPart`, retiré ; l'image HDR10 passe en PQ par une table ([hdr10.ts](src/hdr10.ts)).
+- Preuves : mesuré sur kerr-mini, prologue, 1080p, interface gardée : 1,28 s par image avant, 0,46 après (runs `20261229-142933-soho-essai` et `-144024-soho-essai4`). Table PQ à moins
+  d'un pas sur 65 535 des puissances (`tests/hdr10.test.ts`). Chaque rendu relu par `film-mend.ts`, `film-jumps.ts` et des planches ([le film, une image toutes les 15 s](docs/progress/soho/film-planche-2026-12-29.jpg)) ;
+  quinze clignements d'une image, sous le seuil de `film-mend`, trouvés dans la version longue et corrigés (`odd.json`). Son : −16 LUFS, crête sous −1,3 dB. `check:tests` et `check:proofs` passés ; les
+  explorateurs n'ont pas été rejoués ici en entier, la CI les prouve.
+- Limites : les nuages de nuit vus de 175 km et le bout net des aurores, contournés dans le film et notés dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md). Le son est jugé
+  par des mesures et une transcription ; Sam a validé la voix et la musique à l'oreille. Films non commités ; leur mise en ligne reste à décider.
+- Suite : la décision de Sam sur la diffusion.
 
 ### 2026-12-29 04:13 UTC — Les cinq autres guides ouverts : A320, drones, Ranger, Lander, Endurance (§19)
 

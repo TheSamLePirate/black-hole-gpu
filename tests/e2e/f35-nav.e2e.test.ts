@@ -73,25 +73,34 @@ describe.skipIf(!E2E)("the F-35's flight plan", () => {
     await app.press("KeyO", "O", { shift: true });
     await app.waitFor(`!!document.querySelector("[data-testid=route-panel]")`, 5000);
     await app.click("[data-testid=rp-here]");
-    // (two clicks on the map, apart: two user points — the map centred on the craft at zoom 7, ~1 km a pixel)
-    const r = await app.hit(".rp-map canvas");
-    for (const [dx, dy] of [
-      [45, -50],
-      [-55, -25],
+    // (two clicks on the map, apart: two user points, 45 km east and 50 km north of the craft, then 55 km west and 25 km north)
+    await app.js(`(() => { __bh.flight.hud.tacMap.setRange(110); return 1; })()`);
+    await Bun.sleep(900);
+    for (const [east, north] of [
+      [45, 50],
+      [-55, 25],
     ] as const) {
-      await app.mouse("move", r.x + dx, r.y + dy);
-      await app.mouse("down", r.x + dx, r.y + dy);
-      await app.mouse("up", r.x + dx, r.y + dy);
-      await Bun.sleep(120);
+      const p = await app.js<{ x: number; y: number }>(`(() => { const g = __bh.camera.geoNow();
+        return __bh.flight.hud.tacMap.screenOf(g.lat + ${north} / 111.2, g.lon + ${east} / (111.2 * Math.cos((g.lat * Math.PI) / 180))); })()`);
+      await app.mouse("move", p.x, p.y);
+      await app.mouse("down", p.x, p.y);
+      await app.mouse("up", p.x, p.y);
+      await Bun.sleep(400);
     }
-    await app.js(`(() => { const s = document.querySelector(".rp-sel"); s.value = "Edwards Air Force Base"; return 1; })()`);
-    await app.click("[data-testid=rp-addfield]");
+    // (the arrival by the search, its card's « Add to the plan »)
+    await app.js(
+      `(() => { const f = document.querySelector("[data-testid=jm-find]"); f.focus(); f.value = "KEDW"; f.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`,
+    );
+    await app.waitFor(`/KEDW/.test(document.querySelector(".jm-hit")?.textContent ?? "")`, 15_000);
+    await app.click(".jm-hit");
+    await app.click("[data-testid=jm-add]");
+    await Bun.sleep(500);
     const names = await app.js<string[]>(`__bh.camera.nav.route.wps.map((w) => w.name)`);
     console.log(`  route: ${names.join(" → ")}`);
     expect(names.length).toBe(4);
     expect(names[1]).toBe("WP01");
     expect(names[3]).toBe("KEDW");
-    expect(await app.js<number>(`document.querySelectorAll(".rp-row[data-testid^=rp-wp-]").length`)).toBe(4);
+    expect(await app.js<number>(`document.querySelectorAll("[data-testid^=rp-wp-]").length`)).toBe(4);
     await app.shot(`${process.env.E2E_SHOTS ?? "/tmp"}/f35-route-panel.png`);
     await app.press("Escape");
   }, 60_000);

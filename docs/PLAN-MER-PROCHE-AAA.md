@@ -49,13 +49,13 @@ la mer proche dessine. Budget visé : **+6 ms au plus** au bord de l'eau en qual
 | MP8 | Trait de côte et fonds mesurés du monde entier | fait (ci-dessous) |
 | MP9 | Réglages de la mer dans le panneau météo : état de la mer, sens de la houle, mer de près et sa qualité, vagues du large, vie en mer, remise à zéro | fait |
 | MP10 | Marée : vraie, haute, basse ou sans ; estrans découverts et recouverts | fait (ci-dessous) ; coût non mesuré |
-| MP11 | Ce qui flotte : bateaux, sillages, appareils posés sur l'eau, objets | navires et sillages faits (ci-dessous) ; hydravion et objets à la dérive : à faire |
+| MP11 | Ce qui flotte : bateaux, sillages, appareils posés sur l'eau, objets | navires et sillages faits (ci-dessous). **Après la fusion et après Edmunds** (Sam, 30 déc.) : bateaux au mouillage, appareils posés ou perdus en mer, une fois pour les deux mondes. **Pas de bouées** (Sam) |
 | MP12 | Porte-avions dans la mer proche : flottaison, vague d'étrave, sillage | fait |
 | MP13 | La nuit : Lune, faisceaux des phares, feux du rivage et des navires sur l'eau | fait : Lune, phares, ville, navires ; avions : non |
 | MP14 | La météo : vent, pluie, brume, tempête, mêmes règles que le reste du jeu | fait ; la tempête à juger par Sam |
 | MP15 | Le reflet des bateaux et des appareils suit l'eau : déformé et brisé par les vagues, étiré vers l'œil, perdu dans l'écume | fait (30 déc.) |
 | MP16 | L'ombre des bateaux et des appareils sur la mer : coque, voiles, mâts, hélicoptère bas ; sur la surface, puis dans l'eau claire et sur le fond | fait (30 déc.) : surface, et fond en eau claire, vu d'au-dessus et de dessous |
-| MP17 | Les polders : des champs secs, avec fossés, canaux et lacs, de près comme de haut | fait (30 déc.) ; hauteur réelle sous zéro à décider |
+| MP17 | Les polders : des champs secs, avec fossés, canaux et lacs, de près comme de haut | fait (30 déc.) ; hauteur réelle sous zéro : oui, en dernier, avec précaution (Sam, 30 déc., [étude](ETUDE-SOL-SOUS-LA-MER-2026-12-30.md)) |
 
 MP10 à MP14 et les réglages : demande de Sam du 29 décembre 2026 (« en plus des marées et ce qui flotte, les phares, les bateaux, porte avions, la nuit, la meteo », « ajouter des reglages pour la mer […] peut etre dans le panneau météo »).
 

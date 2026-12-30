@@ -14,12 +14,13 @@ import type { LogKind } from "../game/log";
 import type { Settings } from "../settings";
 import { GroundTrack } from "./groundtrack";
 import { store } from "../util/storage";
+import { isSpacecraft } from "../vessels";
 import { onEscape } from "./keys";
 import { el as h } from "./kit";
 
 type Tab = "ranger" | "place" | "target" | "time" | "saves" | "perf" | "audit" | "journal";
 const TABS: [Tab, string][] = [
-  ["ranger", "The craft"],
+  ["ranger", t("The craft")],
   ["place", t("Place")],
   ["target", t("Target · SOI")],
   ["time", t("Time")],
@@ -764,7 +765,9 @@ export function rangerView(g: GameTools) {
   const rows = new Map<string, HTMLElement>();
   const row = (k: string, label: string) => {
     const v = h("b");
-    grid.append(h("span", "", label), v);
+    const c = h("div", `gt-c${["next", "target", "tdist", "tca", "date", "pilot"].includes(k) ? " wide" : ""}`);
+    c.append(h("span", "", label), v);
+    grid.append(c);
     rows.set(k, v);
   };
   const badge = h("div", "gt-badge");
@@ -794,7 +797,16 @@ export function rangerView(g: GameTools) {
     const st = g.status();
     badge.textContent = t(st.label);
     badge.dataset.status = st.status;
-    const set = (k: string, v: string) => (rows.get(k)!.textContent = v);
+    // (a line with nothing to say — no orbit in the air, no target —: left out)
+    const air = !isSpacecraft(g.settings().vessel);
+    const set = (k: string, v: string) => {
+      const e = rows.get(k)!;
+      if (e.textContent !== v) e.textContent = v;
+      e.parentElement!.hidden =
+        v === "—" ||
+        (st.status === "landed" && ["vv", "tdist", "tca", "speed"].includes(k)) ||
+        (air && ["pe", "ap", "inc", "period", "tpe", "tap", "next", "side"].includes(k));
+    };
     set("side", st.side === "ours" ? t("Ours (solar system)") : st.side === "throat" ? t("The wormhole's throat") : t("Gargantua's"));
     set("soi", `${st.soiName}${Number.isFinite(st.soiKm) ? ` · r ${fmtKm(st.soiKm)}` : ""}`);
     set("alt", st.kerr ? `r = ${st.kerr.r.toFixed(3)} M` : fmtKm(st.altKm));

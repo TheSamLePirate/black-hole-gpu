@@ -144,7 +144,7 @@
    "id": "map-view",
    "opened": true,
    "z": null,
-   "layer": 50,
+   "layer": 3,
    "closedByEscape": true,
    "othersClosed": [],
    "closedByAction": true,
@@ -303,10 +303,12 @@
   {
    "id": "route-panel",
    "opened": true,
-   "z": 50,
-   "layer": 50,
+   "z": 3,
+   "layer": 3,
    "closedByEscape": true,
-   "othersClosed": [],
+   "othersClosed": [
+    "map-view"
+   ],
    "closedByAction": true,
    "leak": []
   },
@@ -676,12 +678,12 @@
   {
    "a": "fleet-panel",
    "b": "route-panel",
-   "front": "route-panel",
+   "front": "fleet-panel",
    "closed": [
-    "route-panel"
+    "fleet-panel"
    ],
    "za": 50,
-   "zb": 50
+   "zb": 3
   },
   {
    "a": "fleet-panel",
@@ -1055,16 +1057,6 @@
   },
   {
    "a": "mission-select",
-   "b": "route-panel",
-   "front": "route-panel",
-   "closed": [
-    "route-panel"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "mission-select",
    "b": "views-exception",
    "front": "views-exception",
    "closed": [
@@ -1436,12 +1428,12 @@
   {
    "a": "player-settings",
    "b": "route-panel",
-   "front": "route-panel",
+   "front": "player-settings",
    "closed": [
-    "route-panel"
+    "player-settings"
    ],
    "za": 50,
-   "zb": 50
+   "zb": 3
   },
   {
    "a": "player-settings",
@@ -1580,17 +1572,17 @@
    "closed": [
     "atlas"
    ],
-   "za": 50,
+   "za": 3,
    "zb": 50
   },
   {
    "a": "route-panel",
    "b": "gis-panel",
-   "front": "route-panel",
+   "front": "gis-panel",
    "closed": [
-    "route-panel"
+    "gis-panel"
    ],
-   "za": 50,
+   "za": 3,
    "zb": 46
   },
   {
@@ -1600,7 +1592,7 @@
    "closed": [
     "observe-panel"
    ],
-   "za": 50,
+   "za": 3,
    "zb": 60
   },
   {
@@ -1610,17 +1602,17 @@
    "closed": [
     "scenes"
    ],
-   "za": 50,
+   "za": 3,
    "zb": 50
   },
   {
    "a": "route-panel",
    "b": "visual-assist",
-   "front": "route-panel",
+   "front": "visual-assist",
    "closed": [
-    "route-panel"
+    "visual-assist"
    ],
-   "za": 50,
+   "za": 3,
    "zb": 46
   },
   {
@@ -1632,6 +1624,16 @@
    ],
    "za": 50,
    "zb": 50
+  },
+  {
+   "a": "scenes",
+   "b": "music-panel",
+   "front": "scenes",
+   "closed": [
+    "scenes"
+   ],
+   "za": 50,
+   "zb": 46
   },
   {
    "a": "scenes",
@@ -1976,12 +1978,12 @@
   {
    "a": "views-exception",
    "b": "route-panel",
-   "front": "route-panel",
+   "front": "views-exception",
    "closed": [
-    "route-panel"
+    "views-exception"
    ],
    "za": 50,
-   "zb": 50
+   "zb": 3
   },
   {
    "a": "views-exception",
@@ -2140,8 +2142,8 @@
   },
   {
    "tab": "tac",
-   "shown": "orbit",
-   "available": false,
+   "shown": "tac",
+   "available": true,
    "closedByEscape": true,
    "leak": []
   }

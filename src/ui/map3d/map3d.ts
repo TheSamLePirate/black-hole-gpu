@@ -161,6 +161,17 @@ export class Map3D {
     f();
     this.panOff = add(this.panOff, sub(this.cam.goal.focus, before));
   }
+  /** A pad's stick: the view turned round its focus [CSS px]; its cross: closer (k > 1), farther. */
+  padMove(dx: number, dy: number) {
+    this.cam.orbit(dx, dy);
+    this.moving = true;
+    this.handledAt = performance.now();
+  }
+  padZoom(k: number) {
+    this.cam.zoom(1 / k);
+    this.autoDist = false;
+    this.handledAt = performance.now();
+  }
   /** where the view is going (its distance, its angles): what the gestures set */
   get view() {
     const g = this.cam.goal;

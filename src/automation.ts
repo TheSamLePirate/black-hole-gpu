@@ -186,7 +186,7 @@ export interface BhContext {
   /** the F-35's panoramic display (src/f35/pcd.ts): the display, its cost (CPU ms a frame: the data, the drawing,
    *  the upload — mean and worst since reset) */
   pcd?: { pcd: unknown; stats: { frames: number; draws: number; ms: number; max: number; up: number; read: number; reset(): void } };
-  /** a plane's flight: its preparation, its plan (ui/flighthub.ts, ui/routepanel.ts) */
+  /** a plane's flight: its preparation, its plan (ui/flighthub.ts, ui/chart/plan.ts) */
   flight?: {
     hub: { open(): void };
     route: { open(): void };
@@ -362,8 +362,10 @@ export function installBh(c: BhContext) {
   let filmWav: Uint8Array | null = null;
   /** the page's interface for the next HDR10 frame (`film.uiLayer`): the DOM's panels as the director's capture saw them, alone */
   let filmUi: ImageBitmap | null = null;
-  /** the film's last HDR10 frame (PV6): rgb48le, read by parts (`film.hdrPart`) */
+  /** the film's last HDR10 frame (PV6): rgb48le, posted whole (`film.hdrPost`) */
   let filmHdr: Uint8Array | null = null;
+  /** what posts it (`film.hdrPost`) */
+  let filmPost: Worker | null = null;
   /** (PV5, the sky's films: the analemma, the star trails) a film's multiple exposure — each frame's image laid on the ones before, the
    *  brightest of each pixel kept (a photographer's « lighten »), the stack shown in the image's place: its SDR image (over the view, a
    *  canvas the director's capture sees) and its HDR10 frame (rgb48le, PQ — a monotone code: the brightest code is the brightest light).
@@ -1780,7 +1782,7 @@ export function installBh(c: BhContext) {
         },
         /** PV6 — the frame just drawn as an HDR10 frame `width` × `height` (the film's size): the display's extended-range image at the
          *  canvas's size (renderer.exportHDR — settings.hdr "on"), the page's 2D overlays shown (the overlay, the cockpit's HUD) laid
-         *  over it at SDR white, brought to the film's size, BT.2020 and PQ on 16 bits (src/hdr10.ts); kept for `hdrPart` as rgb48le.
+         *  over it at SDR white, brought to the film's size, BT.2020 and PQ on 16 bits (src/hdr10.ts); kept for `hdrPost` as rgb48le.
          *  Its bytes, its brightest pixel [cd/m²], its mean. */
         hdrFrame: async (width: number, height: number) => {
           const cv = document.getElementById("view") as HTMLCanvasElement;
@@ -1843,13 +1845,27 @@ export function installBh(c: BhContext) {
         /** The radio's lines said during the film, each with its frame (the airport's — FilmTape.voices): their voices made after it
          *  (tests/e2e/lib/radio-voices.ts). */
         radio: () => ({ fps: filmNow()?.fps ?? 0, lines: sound.tape?.voices ?? [] }),
-        /** The HDR10 frame's bytes from `offset`, at most `length` (base64): read by parts — a 1080p frame's are 12 MB. */
-        hdrPart: (offset: number, length = 4 << 20) => {
-          if (!filmHdr) return "";
-          const part = filmHdr.subarray(offset, Math.min(filmHdr.length, offset + length));
-          let s = "";
-          for (let i = 0; i < part.length; i += 0x8000) s += String.fromCharCode(...part.subarray(i, i + 0x8000));
-          return btoa(s);
+        /** The HDR10 frame's bytes posted whole to a server of the filming's own (the director's, on this machine): 12 MB at 1080p. By a
+         *  worker of its own, let alone by the e2e's Earth cache: a request DevTools listens to goes through it (3.2 s a frame, 29 Dec 2026).
+         *  How many. */
+        hdrPost: async (url: string) => {
+          if (!filmHdr) return 0;
+          filmPost ??= new Worker(
+            `${URL.createObjectURL(
+              new Blob(["onmessage = async (e) => { await fetch(e.data[0], { method: 'POST', body: e.data[1] }); postMessage(1); }"], {
+                type: "text/javascript",
+              }),
+            )}#film-post`,
+            { name: "film-post" },
+          );
+          const w = filmPost;
+          const bytes = filmHdr.slice();
+          await new Promise<void>((ok, no) => {
+            w.onmessage = () => ok();
+            w.onerror = (e) => no(new Error(`hdrPost: ${e.message}`));
+            w.postMessage([url, bytes], [bytes.buffer]);
+          });
+          return bytes.length;
         },
         /** (PV5) The film's multiple exposure: "on" each frame from now laid on the stack (the brightest of each pixel kept) and the stack
          *  shown — over the view, in the HDR10 frame —; "over" only each frame's pixels at `over` of white or above (all three values;

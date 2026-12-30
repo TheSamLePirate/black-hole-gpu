@@ -113,7 +113,7 @@ __bh.film.audioPart(0, 4 << 20);            // its WAV (16-bit PCM, 48 kHz stere
 await __bh.film.hdrFrame(1920, 1080);       // PV6 (settings.hdr "on"): the frame just drawn as an HDR10 frame of the film's size — renderer.exportHDR's
                                             //   extended-range image, the 2D overlays (#overlay, the cockpit's HUD) laid over at SDR white (203 cd/m²),
                                             //   BT.2020, PQ, 16 bits (src/hdr10.ts) → { bytes, width, height, source, maxNits, meanNits }
-__bh.film.hdrPart(0, 4 << 20);              // that frame's rgb48le bytes, a part in base64 (a 1080p frame is 12 MB) — the director pipes them to x265
+await __bh.film.hdrPost("http://127.0.0.1:<port>/"); // that frame's rgb48le bytes posted whole (12 MB at 1080p) to the filming's own server on this machine — the director pipes them to x265
 await __bh.film.uiLayer(png);               // VIDEOS-PROMO §10 (4 Dec 2026): the page's DOM interface alone (a PNG with alpha, base64 — the director's
                                             //   capture with #view, #overlay and the HUD hidden, the page transparent) laid over the NEXT hdrFrame at
                                             //   SDR white, then let go; null: none → [width, height] | null
@@ -3512,6 +3512,11 @@ automatic choice and why, each end's wind and approaches (chips `jm-appr-<id>`),
 engaged, else selected, else the plan's destination's — `world/approach-draw.ts` MapApproach: its fixes by role, missed
 approach, hold, join, profile, the field's others) and `camera.approachCard(field)` (FieldCard).
 
+(29 Dec 2026, PLAN-CARTES-AAA) `tacMap.state()` → `{ body (`earth`, `moon`, `mars`), lat, lon (its middle [°]), rangeKm, follow, northUp, auto, base, layers, complete (every
+tile in view in), drawMs, level, tiles, inView, flying, paintMs }`; `tacMap.setRange(km)`, `tacMap.goTo(lat, lon, km?)`,
+`tacMap.screenOf(lat, lon)` → a place's point on the page [CSS px], `tacMap.frameMission()`, `tacMap.setBase("night" | "relief" | "satellite")`, `tacMap.setLayer(id, on)`, `tacMap.apply({ base, rangeKm, lat, lon, follow })`. The range is
+continuous: `range = n` sets the n-th of 2, 5, 10, 20, 40, 80, 160, 320 km, `rangeKm` reads what the wheel left.
+
 ### `__bh.radar.stats()` → `{n, bySource, ms}`
 
 The track count, the count per source prefix, and the building time [ms, smoothed].
@@ -3753,7 +3758,7 @@ their members are documented here as tests use them; the classes behind them are
 | member | what it is |
 |---|---|
 | `hub` | the flight prepared (`ui/flighthub.ts` `FlightHub`): `open()` shows its card (airfield, start, hour, weather, fuel, a plan), `go()` flies it, `isOpen` |
-| `route` | the flight plan's editor on the map (`ui/routepanel.ts` `RoutePanel`): `open()`, `isOpen` |
+| `route` | the flight plan beside the full-screen chart (`ui/chart/plan.ts` `ChartPlan`): `open()` (each click then lays a point), `close()`, `isOpen` |
 | `challenges` | Challenges (`ui/challengepanel.ts` `ChallengePanel`): `open()`, `isOpen`, `go(def)` a challenge, `fight(scenario)`, `mission(spec)`, `figure(id \| "box", "demo" \| "judge")` |
 | `missions` | the air missions (P1–P3): `list()` → `{ id, title }[]`; `spec(x)` (an id, or a spec); `fly(x, { lead?, side?, role? })` flies one (an id such as `"antiship"`, `"corsica-strike"`, `"team-2v2"`, `"guerre-med"` — PLAN-GUERRE-AAA W7c, off the Charles de Gaulle: Cuers's SA-11, the Route Napoléon's column, two fighters, back aboard —, `"cargo-escorte"` — W9: a cargo A320 escorted, two fighters sent after it —, or a spec object; a unit may drive a road of the war's, `road: { id: "napoleon" \| "cuers", s, speed?, convoy? }`, kind `aaa` an anti-aircraft gun; an airliner `fleet: true` is flown as an A320 of the fleet to its route's last point, its target its stand-in; a fighter `prey: "<unit>"` goes after that unit, not the player); `brief(x)` its briefing screen; `abort()`; `state()` → `{ id, t, state, status, deck, pending }` \| null; `last()` the last one ended (its debrief) \| null; `map` (`MissionMap`), `editor` (`MissionEditor` — W11, 2 Dec 2026: `draft`, `tab` (`map` \| `objectives` \| `triggers` \| `start` \| `library`), `load(spec)`, `importFiles(files)` → how many kept, W11d's `ruler` (its points), `previewT` (the preview's time [s], null off), `search(text)`, `undo()`, `redo()`, `act("fly" \| "link" \| "keep" \| "json")`; the war templates `src/game/war-templates.ts` — `war-convoi`, `war-cuers`, `war-ravito`, `war-interception`, `war-navale`, `war-cap` — also in `list()`; a unit `tanker: true` is TEXACO on its racetrack, the fleet's); a given mission edited keeps its objectives' ids (`objIds`: its triggers' `done` still name them); `link(x)` its `#mission=` address; `mine()` the player's own |
 | `views` | the views of exception (S2): `open()` their page, `fly(id)` one placed and flown, `list()` their ids |

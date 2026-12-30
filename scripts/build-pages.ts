@@ -31,6 +31,8 @@ await $`bun build ./src/system/ktx-worker.ts --outfile _site/ktx-worker.js --min
 await $`bun build ./src/system/earth-surface-worker.ts --outfile _site/earth-surface-worker.js --minify --target browser`;
 await $`bun build ./src/system/terrain-mesh-worker.ts --outfile _site/terrain-mesh-worker.js --minify --target browser`;
 await $`bun build ./src/system/tile-decode-worker.ts --outfile _site/tile-decode-worker.js --minify --target browser`;
+// (the flight's chart: its tiles painted — PLAN-CARTES-AAA C1)
+await $`bun build ./src/ui/chart/worker.ts --outfile _site/chart-worker.js --minify --target browser`;
 await $`bun build ./src/system/lux-cog-worker.ts --outfile _site/lux-cog-worker.js --minify --target browser`;
 // (the GIS viewer's models read and made off the page's thread — src/gis/model-work.ts, G4-3D)
 await $`bun build ./src/gis/model-worker.ts --outfile _site/gis-model-worker.js --minify --target browser`;

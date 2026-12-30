@@ -569,6 +569,8 @@ export class CameraController {
    *  throttle while that is still its own, takes it back passing through it) */
   leverWas: number | null = null;
   leverSet: number | null = null;
+  /** the full-screen map's part of the pad, when it is open: what is left for the craft (null: the map is not open) — ui/flighthud.ts */
+  mapPad: ((pad: import("./gamepad").PadState, dt: number) => import("./gamepad").PadState | null) | null = null;
   /** the toe brakes asked (the pedals' — 0…1) */
   toeBrake = 0;
   onPadAction?: (a: PadAction) => void;
