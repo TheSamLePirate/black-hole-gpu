@@ -12,7 +12,7 @@ import { assertInGame } from "../lib/ui";
 // SCREEN_COPY_CRAFTS=f35,a320,h145,ec130,shuttle,ranger (f35,a320), SCREEN_COPY_ROUNDS (3), SCREEN_COPY_ARMS (all),
 // SCREEN_COPY_OUT (remote-results/screen-copy). SCREEN_COPY_QUICK=1: does it run at all? — one short round, the place not waited for,
 // its figures worth nothing and not judged.
-// Duration: ~1 min a craft once its place is loaded, ~4 min for the two by default — a budget, never timed.
+// Duration: ~3 min (the F-35 and the A320, both Macs, 30 Dec 2026).
 // Done when: each craft's figures written (cost.json), the wait seen, the A/A alike, nothing still loading.
 
 const OUT = process.env.SCREEN_COPY_OUT ?? "remote-results/screen-copy";

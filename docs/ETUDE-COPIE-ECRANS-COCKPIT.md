@@ -1,6 +1,6 @@
 # La copie des écrans du cockpit vers le GPU : cause, pistes, sonde
 
-*Étude du 30 décembre 2026 (étape 1, branche `perf/ecrans-cockpit`, depuis `68f650754`). Le code du jeu n'est pas changé. La sonde démarre (un essai court, qui ne compte pas) ; kerr-mini est mesuré (§6), le M1 Max et `kerr-cloud` ne le sont pas encore avec elle.*
+*Étude du 30 décembre 2026 (étape 1, branche `perf/ecrans-cockpit`, depuis `68f650754`). Le code du jeu n'est pas changé. La sonde démarre (un essai court, qui ne compte pas) ; les deux Macs sont mesurés (§6), `kerr-cloud` ne l'est pas encore avec elle.*
 
 ## 1. Ce qui est établi
 
@@ -15,7 +15,7 @@
 
 Les deux hypothèses de départ, passage par la mémoire et attente du processus graphique, sont donc vraies ensemble.
 
-**Sur macOS, `forceReadback` vaut faux** : la copie reste sur le GPU, sans lecture ni attente. D'après ce code, les Macs n'ont pas ce blocage ; **mesuré sur kerr-mini : il n'y est pas** (§6).
+**Sur macOS, `forceReadback` vaut faux** : la copie reste sur le GPU, sans lecture ni attente. D'après ce code, les Macs n'ont pas ce blocage ; **mesuré sur les deux : il n'y est pas** (§6).
 
 ## 2. Qui copie quoi
 
@@ -93,6 +93,20 @@ Temps en moyenne ; « par image » : par image de la page (57 par seconde ; le G
 - **Les deux remèdes coûteraient sur Mac** : le double par `VideoFrame`, 2 ms par image d'A320 avec des canvas en mémoire. Le chemin des Macs reste donc celui d'aujourd'hui.
 - **La `VideoFrame` donne la même image**, au texel près (écart nul, entière et par partie) ; sous Linux, c'est à vérifier.
 - **Ce que l'A320 subirait avec 12 ms par copie** (le témoin le joue) : 36 ms par image, 20,8 → 14,3 images/s. Une projection, pas une mesure de `kerr-cloud`.
+
+**M1 Max**, le même jour, 18:27–18:30 UTC, commit a3a6d0779, plein écran, Mac au calme, mêmes vues ([données](progress/ecrans-cockpit/m1max-2026-12-30.json)) :
+
+| Voie | F-35 : une copie | F-35 : par image | A320 : une copie | A320 : par image |
+|---|---|---|---|---|
+| la copie du jeu | 0,095 ms | 0,013 ms | 0,144 ms | 0,204 ms |
+| la même, refaite (A/A) | 0,084 | 0,011 | 0,136 | 0,179 |
+| 12 ms injectées | 12,046 | 1,637 | 12,115 | 36,345 |
+| `VideoFrame` | 0,237 | 0,033 | 0,268 | 0,369 |
+| canvas en mémoire | 0,472 | 0,064 | 0,992 | 1,564 |
+
+- **Même conclusion** : 0,1 % du fil principal pour le F-35, 2,1 % pour l'A320 ; la même image par `VideoFrame`. Les images par seconde de l'A320 y varient trop pour être lues (39 puis 45 pour la même copie).
+- **Trace de Chrome** (18:31 UTC, F-35, 2 s par voie, sans fenêtre, site en ligne) : aucune relecture du canvas (`ReadbackImagePixels`) ; le témoin, un `getImageData`, en montre une, de 2 ms.
+- **`kerr-cloud`** se mesure par [`scripts/screen-copy-cdp.ts`](../scripts/screen-copy-cdp.ts) : même code de page, la carte vérifiée avant et après, la même trace. Départ au sol : la carte y est tombée deux fois dans le banc d'essai, sans doute en orbite basse (session des serveurs).
 
 ## 7. Sources
 
