@@ -55,6 +55,7 @@ la mer proche dessine. Budget visé : **+6 ms au plus** au bord de l'eau en qual
 | MP14 | La météo : vent, pluie, brume, tempête, mêmes règles que le reste du jeu | fait ; la tempête à juger par Sam |
 | MP15 | Le reflet des bateaux et des appareils suit l'eau : déformé et brisé par les vagues, étiré vers l'œil, perdu dans l'écume | fait (30 déc.) |
 | MP16 | L'ombre des bateaux et des appareils sur la mer : coque, voiles, mâts, hélicoptère bas ; sur la surface, puis dans l'eau claire et sur le fond | fait (30 déc.) : surface, et fond en eau claire, vu d'au-dessus et de dessous |
+| MP17 | Les polders : des champs secs, avec fossés, canaux et lacs, de près comme de haut | fait (30 déc.) ; hauteur réelle sous zéro à décider |
 
 MP10 à MP14 et les réglages : demande de Sam du 29 décembre 2026 (« en plus des marées et ce qui flotte, les phares, les bateaux, porte avions, la nuit, la meteo », « ajouter des reglages pour la mer […] peut etre dans le panneau météo »).
 
@@ -102,7 +103,7 @@ hauteur) ; le relief affiné pendant la création de l'eau était perdu (`tests/
 | Bora Bora | lagon à sa vraie profondeur (1 à 2 m) ; la plage porte la photo du lagon, bosselée |
 | Sydney (Bondi), Pilat | bon |
 | Mont-Saint-Michel | à sec : les grèves sont au-dessus du niveau moyen, et le jeu n'a pas de marée |
-| Texel (polders) | mer juste ; les champs sous le niveau de la mer restent inondés par l'eau du jeu (PROBLEMES) |
+| Texel (polders) | mer juste ; **les champs sont secs depuis le 30 déc.**, avec leurs fossés et leurs canaux ([avant et après](progress/mer-proche/polders.jpg)) ; leur vraie hauteur sous zéro : [étude](ETUDE-SOL-SOUS-LA-MER-2026-12-30.md) |
 | Geiranger | **non vu** : le point choisi est tenu trop haut par la falaise |
 
 **MP8, le monde** (29 déc. 2026, `src/system/shore-relief.ts`) :

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { bedDepth, CELL, Coast, coastAnchor, nearest, toGeodetic, toLocal } from "../src/sea/near-coast";
+import { bedDepth, CELL, Coast, coastAnchor, nearest, shut, toGeodetic, toLocal } from "../src/sea/near-coast";
 
 const A = coastAnchor(0.75, 0.1);
 /** a straight shore along x at z = 0: land to the south, rising at `slope` from `edge` */
@@ -43,6 +43,30 @@ test("a gentle shore: a bed that falls away, a bar where the swell breaks", () =
   // (a cliff's foot: deeper at once, no bar)
   expect(bedDepth(20, 30)).toBeGreaterThan(2 * bedDepth(20, 1));
   expect(bedDepth(88, 30)).toBeGreaterThan(bedDepth(50, 30));
+});
+
+test("an inland water is the sea's where it joins it, and no sea behind its dyke", () => {
+  // (the sea north of z = 0; two canals 24 m wide run south from it, the west one shut off by a dyke of 40 m)
+  const canal = (x: number, z: number) => Math.abs(Math.abs(x) - 200) < 12 && z > (x < 0 ? 40 : 0) && z < 400;
+  const at = (inland: boolean) => {
+    const c = new Coast(A, {
+      land: (lat, lon) => {
+        const [x, z] = toLocal(A, lat, lon);
+        return z < 0 || canal(x, z) ? 0 : 1.5;
+      },
+      ...(inland && { inland: (lat: number, lon: number) => canal(...toLocal(A, lat, lon)) }),
+      depth: () => ({ depth: 0, sure: 0 }),
+    });
+    settle(c);
+    return [c.toShore(-200, 200) > 0, c.toShore(200, 200) > 0, c.toShore(0, -100) > 0, c.toShore(0, 100) > 0, c.height(-200, 200) > 0];
+  };
+  expect(at(true)).toEqual([false, true, true, false, true]);
+  // (not told which waters are inland, the shut canal was the sea: waves in it, sand along it)
+  expect(at(false)).toEqual([true, true, true, false, false]);
+  const mask = Uint8Array.from([0, 0, 1, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0]),
+    lake = Uint8Array.from([0, 1, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0]);
+  // (the last row's end is wet and no lake: the sea's, alone)
+  expect(shut(mask, lake, 4)).toEqual([3, 7, 8, 12, 13]);
 });
 
 test("land, strand and bed meet without a step", () => {

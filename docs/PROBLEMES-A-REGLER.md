@@ -134,11 +134,15 @@ mesuré y est à plus de 1,5 m (à plus de 120 m du bord), ou en Méditerranée,
   toucher ; seul, deux fois de suite, il le touche (−1 et −2 m). L'avion protégé passe toujours. **Cause** (supposée) : le pas de la salle suit l'horloge du Mac (« the room's pace stretches
   these seconds »). **Piste** : une horloge pilotée par le test.
 
-### Polders : les champs sous le niveau de la mer sont inondés par l'eau du jeu
+### ~~Polders : les champs sous le niveau de la mer sont inondés par l'eau du jeu~~ réglé sur `feat/mer-aaa` (30 déc.)
 
-- **Où** : `WORLD_SPOTS=texel bun run e2e near-sea-world`, 53,04° N 4,86° E ([capture](progress/mer-proche/monde-texel-above.jpg)). **Vu** : de l'eau plate entre les maisons, jusqu'à l'horizon.
-- **Preuve** : le shader la dit eau calme (peint une fois), la carte et `earthTiles.dryAt` la disent sèche ; présent hors de la mer proche. **Cause** : non trouvée ; la
-  règle « sec sur la carte » écarte la mer et les lacs, pas ce que `sceneryWaterAt` ou `tileWaterAt` rendent là. À regarder d'abord : les fossés, très serrés.
+- **Vu** : Texel, Zuidplas, Flevoland ([avant et après](progress/mer-proche/polders.jpg)). **Causes**, trois : la bande de sable mouillé et le film des vagues s'étalaient sur tout champ sous la mer, à marée haute ; une règle
+  effaçait les lacs, les canaux et les fossés des polders ;
+  la mer proche prenait un canal pour la mer, avec ses vagues et son sable.
+- **Correctif** : `trace.wgsl liteMaterial` et `liteWater`, `near-coast.ts shut` (une eau intérieure n'est la mer que si elle la rejoint). **Preuve** : e2e `near-polder`, qui échoue sur l'ancien code ;
+  `tests/near-coast.test.ts`, `tests/shore-relief.test.ts`.
+- **Reste** : tant que le niveau 12 du relief n'est pas arrivé (jusqu'à une demi-minute quand on y est posé d'un coup), les champs lointains sont encore de l'eau ; un étang relié à la mer par un canal
+  peut changer d'eau quand on s'en approche ; la limite entre deux sortes d'eau se voit sur les grands lacs, vers 3 et 14 km. Le sol reste à 0 au lieu de −2 à −6 m : [étude](ETUDE-SOL-SOUS-LA-MER-2026-12-30.md).
 
 ### Derrière les plages du monde, le sol porte encore les toits du front de mer
 

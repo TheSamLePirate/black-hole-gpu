@@ -288,7 +288,7 @@ function toShore(q: {
   const sea = chart && waterMask(q.mvt, mpp, q.sub, false, true);
   // (no sea in the whole vector tile: none here, however low — the polders behind the coast)
   if (!sea) {
-    const dry = new Uint8Array((TILE * TILE) / 8).fill(255);
+    const dry = new Uint8Array((TILE * TILE) / 4).fill(255, 0, (TILE * TILE) / 8);
     markDry(q.heights, dry);
     return { dry, sea: false };
   }

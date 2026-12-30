@@ -17837,8 +17837,8 @@ fn liteWater(gq: vec3f, fx: vec3f, fy: vec3f, hG: f32, fpM: f32, nW: vec3f, dirW
   let dry = max(-osm.y, 0.0);
   sea0 *= 1.0 - dry;
   osm.y = max(osm.y, 0.0);
-  // (nor a lake: the scenery's lakes took Texel's fields too, where the map has none)
-  if (polder && (osm.y < 0.3 || osm.y > 0.8)) { osm.x = 0.0; }
+  // (nor the scenery's sea; its lakes and its canals are the map's)
+  if (polder && osm.y < 0.3) { osm.x = 0.0; }
   var tileW = false;
   if (TUNE_TILE_WATER > 0.5 && farW > 0.0 && osm.x < 0.999) {
     let tw = tileWaterAt(imageryUv(gq), max(length(fx), length(fy)) * EARTH_RM, sqrt(max(1.0 - gq.z * gq.z, 1e-12)));
@@ -18594,7 +18594,11 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
       let Hs = select(4.0 * P.seafft[0].z, bodies[SWELL_OFF].z, fieldOn);
       let T = max(select(P.seafft[0].w, bodies[SWELL_OFF].y, fieldOn), 2.0);
       let R = 0.078 * sqrt(max(Hs, 0.0) * 1.56 * T * T);
-      let wetBand = smoothstep(R + 0.5, R, hG);
+      var wetBand = smoothstep(R + 0.5, R, hG);
+      // (a polder is no beach: as low as the sea, its nodes pass for the sea's in the shore's table, and its fields shone wet to the
+      // horizon under a high tide. A beach's sand, a shore-relief.ts landOver's, stands 0.8 m over the mean sea at least)
+      // (the data's own height: hG is never under 0, a field under the tide stands there)
+      if (wetBand > 0.0 && tileDry(gq) && earthH(gq, max(fp * EARTH_RM, 1.0), true).x + P.wake[0].z < 0.8) { wetBand = 0.0; }
       if (wetBand > 0.0) {
         // (the swash's edge: up to the run-up as the wave arrives, down to a third of it — its phase the clock's, shifted along the
         // shore by a slow noise: not the whole beach at once)

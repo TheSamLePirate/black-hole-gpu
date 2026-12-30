@@ -272,13 +272,13 @@ export class NearSeaLayer {
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
     });
     this.noShadow = device.createTexture({
-      label: "near sea no shadow",
+      label: "near sea shadow stub",
       size: [1, 1],
       format: "r8unorm",
       usage: GPUTextureUsage.TEXTURE_BINDING,
     });
     this.noLook = device.createTexture({
-      label: "near sea no look",
+      label: "near sea look stub",
       size: [1, 1],
       format: "rgba32uint",
       usage: GPUTextureUsage.TEXTURE_BINDING,

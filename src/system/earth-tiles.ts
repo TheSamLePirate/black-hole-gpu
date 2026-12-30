@@ -3205,6 +3205,14 @@ export class EarthTiles {
   private readonly tellDepths = (place: string) => void this.depthsIn(place);
   /** Whether the map has a place dry (radians), whatever its height — a polder, a quay awash —; null: not known. */
   dryAt(lat: number, lon: number): boolean | null {
+    return this.onMap(lat, lon, 0);
+  }
+  /** Whether the map has an inland water there (radians), in a tile that has some sea too: a lake, a canal, a river; null: not known. */
+  lakeAt(lat: number, lon: number): boolean | null {
+    return this.onMap(lat, lon, (TILE * TILE) / 8);
+  }
+  /** a bit of dryMask's at a place, its first half or its second */
+  private onMap(lat: number, lon: number, from: number): boolean | null {
     const u = (((lon / TAU + 0.5) % 1) + 1) % 1,
       sin = Math.sin(lat);
     for (let k = this.levels.length - 1; k >= 0; k--) {
@@ -3220,7 +3228,7 @@ export class EarthTiles {
       const dry = dryOf.get(h);
       if (!dry) return null;
       const c = Math.floor((fy - y) * TILE) * TILE + Math.floor((fx - x) * TILE);
-      return ((dry[c >> 3]! >> (c & 7)) & 1) === 1;
+      return ((dry[from + (c >> 3)]! >> (c & 7)) & 1) === 1;
     }
     return null;
   }

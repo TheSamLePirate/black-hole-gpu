@@ -28,7 +28,8 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
   seulement s'il y a de la mer, quatre à la fois ; rien ne les attend, `EarthTiles.depthsIn` reprend les tuiles à leur arrivée. `measuredDepth(lat, lon)`.
 - **Deux bits dans chaque hauteur** : le dernier, « relevé » (`markFine`) ; l'avant-dernier, « sec sur la carte » (`markDry`, à plus de 30 m de la mer).
 - **`trace.wgsl liteWater`** : où la tuile fait 40 m par texel ou moins, une terre de plus de 0,65 m n'est plus de l'eau (elle l'était à demi jusqu'à 2 m) ;
-  un texel bas et « sec » (`tileDry`) n'est ni mer ni lac. Lecture de plus : une tuile par pixel bas, coût non mesuré à part.
+  un texel bas et « sec » (`tileDry`) n'est pas la mer ; ses lacs et ses canaux sont dessinés (effacés avant le 30 déc.). `liteMaterial` : pas de sable mouillé ni de film des
+  vagues sur un sol sec de moins de 0,8 m. Lecture de plus : une tuile par pixel bas, coût non mesuré à part.
 - **`shadeLite` sort tôt** sous la mer proche (eau entière), et pour tout le sol de la Terre vu de sous l'eau. L'eau calme derrière le rivage reste ombrée.
 - **Limites** : z < 12 tel quel ; zones hors ligne sans fonds (lit en pente douce) ; le bâti étalé par le radar reste derrière les plages.
 

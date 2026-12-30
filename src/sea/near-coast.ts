@@ -120,6 +120,34 @@ export function nearest(mask: Uint8Array, n: number): { distance: Float32Array; 
   return { distance, cell };
 }
 
+/** The inland waters' cells no way over water leads to from the sea: `mask` the land's, `lake` the inland waters'. */
+export function shut(mask: Uint8Array, lake: Uint8Array, n: number): number[] {
+  const seen = Uint8Array.from(mask),
+    way: number[] = [];
+  for (let c = 0; c < n * n; c++)
+    if (!seen[c] && !lake[c]) {
+      seen[c] = 1;
+      way.push(c);
+    }
+  while (way.length) {
+    const c = way.pop()!,
+      i = c % n;
+    for (const [ok, d] of [
+      [i > 0, c - 1],
+      [i < n - 1, c + 1],
+      [c >= n, c - n],
+      [c < n * (n - 1), c + n],
+    ] as const)
+      if (ok && !seen[d]) {
+        seen[d] = 1;
+        way.push(d);
+      }
+  }
+  const out: number[] = [];
+  for (let c = 0; c < n * n; c++) if (!seen[c]) out.push(c);
+  return out;
+}
+
 /** Boulders and ledges: −1 … 1, the same at a place for everyone. */
 export function ledges(x: number, z: number): number {
   let sum = 0;
@@ -146,6 +174,8 @@ export function ledges(x: number, z: number): number {
 export interface CoastSource {
   /** the land's height over the sea as the game draws it, at a footprint [m]; 0 on the sea */
   land(lat: number, lon: number): number;
+  /** whether the map has an inland water there: a lake, a canal — the sea's only where it joins it */
+  inland?(lat: number, lon: number): boolean;
   /** whether the tide bares and floods the shore there: `land` is then the ground itself, under the water too, and the bed is it */
   tidal?(): boolean;
   /** the measured depth [m], and how sure it is (0 … 1) */
@@ -173,6 +203,8 @@ interface Window {
 /** The coast about the camera: chunks of the land's heights kept as they are read, a window over them. */
 export class Coast {
   private chunks = new Map<string, Float32Array>();
+  /** the chunks' cells as low as the sea that the map has for an inland water; none: no entry */
+  private lakes = new Map<string, Uint8Array>();
   private window: Window | null = null;
   private job: Generator<void, Window> | null = null;
   private stale = false;
@@ -194,6 +226,7 @@ export class Coast {
     this.dryAt = this.tidal ? 0.12 : LAND_M;
     this.source = {
       land: (lat, lon) => source.land(lat, lon) - level,
+      inland: source.inland && ((lat, lon) => source.inland!(lat, lon)),
       depth: (lat, lon) => {
         const { depth, sure } = source.depth(lat, lon);
         // (a flat the tide bares: no depth there)
@@ -226,6 +259,7 @@ export class Coast {
   /** the ground may have changed: read again, the window kept until the new one is in */
   again() {
     this.chunks.clear();
+    this.lakes.clear();
     this.stale = true;
   }
   private news(a: Window, b: Window): Box[] {
@@ -288,7 +322,9 @@ export class Coast {
         if (this.chunks.size > 900)
           for (const key of this.chunks.keys()) {
             const [a, b] = key.split(",").map(Number) as [number, number];
-            if (Math.abs(a - ci) > SIDE || Math.abs(b - cj) > SIDE) this.chunks.delete(key);
+            if (Math.abs(a - ci) <= SIDE && Math.abs(b - cj) <= SIDE) continue;
+            this.chunks.delete(key);
+            this.lakes.delete(key);
           }
         return true;
       }
@@ -301,18 +337,30 @@ export class Coast {
     if (c) return c;
     c = new Float32Array(CHUNK * CHUNK);
     for (let v = 0, k = 0; v < CHUNK; v++)
-      for (let u = 0; u < CHUNK; u++, k++) c[k] = this.source.land(...toGeodetic(this.anchor, (i + u + 0.5) * CELL, (j + v + 0.5) * CELL));
+      for (let u = 0; u < CHUNK; u++, k++) {
+        const at = toGeodetic(this.anchor, (i + u + 0.5) * CELL, (j + v + 0.5) * CELL);
+        c[k] = this.source.land(...at);
+        if (c[k]! > this.dryAt || !this.source.inland?.(...at)) continue;
+        let l = this.lakes.get(key);
+        if (!l) this.lakes.set(key, (l = new Uint8Array(CHUNK * CHUNK)));
+        l[k] = 1;
+      }
     this.chunks.set(key, c);
     return c;
   }
   private *make(i0: number, j0: number): Generator<void, Window> {
     const n = SIDE,
       land = new Float32Array(n * n),
-      mask = new Uint8Array(n * n);
+      mask = new Uint8Array(n * n),
+      lake = new Uint8Array(n * n);
+    let lakes = false;
     for (let j = 0; j < n; j += CHUNK)
       for (let i = 0; i < n; i += CHUNK) {
         const c = this.chunk(i0 + i, j0 + j);
         for (let v = 0; v < CHUNK; v++) land.set(c.subarray(v * CHUNK, (v + 1) * CHUNK), (j + v) * n + i);
+        const l = this.lakes.get(`${i0 + i},${j0 + j}`);
+        if (l) for (let v = 0; v < CHUNK; v++) lake.set(l.subarray(v * CHUNK, (v + 1) * CHUNK), (j + v) * n + i);
+        lakes ||= !!l;
         yield;
       }
     // (a lone wet cell inland is no sea, nor a lone dry one an island: a cell goes with most of the nine about it)
@@ -325,6 +373,16 @@ export class Coast {
         mask[j * n + i] = dry >= 5 ? 1 : 0;
       }
     yield;
+    // (a polder's canal lies as low as the sea behind its dyke: no swell runs there, no sand lies along it. A river's mouth joins it)
+    if (lakes) {
+      // (a corner of its bank, wet by its neighbours alone, is no sea's)
+      for (let c = 0; c < n * n; c++) if (land[c]! > this.dryAt) lake[c] = 1;
+      for (const c of shut(mask, lake, n)) {
+        mask[c] = 1;
+        land[c] = Math.max(land[c]!, this.dryAt + 0.05);
+      }
+      yield;
+    }
     const toLand = nearest(mask, n);
     yield;
     const wet = mask.map((m) => 1 - m);

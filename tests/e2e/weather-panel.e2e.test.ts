@@ -96,12 +96,11 @@ describe.skipIf(!E2E)("the weather's panel", () => {
     await app.js('document.querySelector("[data-testid=weather-sea]").scrollIntoView({ block: "center" })');
     await app.shot("remote-results/weather-panel/sea.png");
     await app.click("[data-testid=weather-reset-sea]");
-    expect(await app.js<(string | number | boolean)[]>("[__bh.settings.seaState,__bh.settings.seaFrom,__bh.settings.nearSea,__bh.settings.nearSeaRes]")).toEqual([
-      "auto",
-      270,
-      "medium",
-      0.75,
-    ]);
+    expect(
+      await app.js<(string | number | boolean)[]>(
+        "[__bh.settings.seaState,__bh.settings.seaFrom,__bh.settings.nearSea,__bh.settings.nearSeaRes]",
+      ),
+    ).toEqual(["auto", 270, "medium", 0.75]);
     expect(await held("reset-sea")).toBe(true);
     await app.scenario("Manual layers, visibility, wind and reset");
     await app.click(".wx-air summary");

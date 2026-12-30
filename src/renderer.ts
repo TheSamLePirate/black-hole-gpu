@@ -14553,6 +14553,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           // (as low as the sea and the map has it dry — a polder, a quay awash —: land)
           return h <= LAND_M + seaTide() && this.earthTiles.dryAt(lat, lon) ? LAND_M + 0.05 + Math.max(seaTide(), 0) : h;
         },
+        inland: (lat, lon) => this.earthTiles.lakeAt(lat, lon) === true,
         tidal: () => this.tideMost > TIDAL_M,
         // (the surveys' — shore-relief.ts —; their grid's land over the sea, 100 to 450 m a cell, tells nothing)
         depth: (lat, lon) => {

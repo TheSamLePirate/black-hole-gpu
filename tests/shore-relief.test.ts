@@ -217,6 +217,9 @@ test("dry is what the map has dry, whatever its height: a polder is, a lake and 
   const is = (x: number, y = 128) => ((dry[at(x, y) >> 3]! >> (at(x, y) & 7)) & 1) === 1;
   // (by the water its own height tells: 10 m a texel, the shore at 128)
   expect([is(20), is(126), is(129), is(133), is(200), is(212, 212)]).toEqual([false, false, false, true, true, false]);
+  // (the lake, in the second half: an inland water; neither the sea nor the land is)
+  const lake = (x: number, y = 128) => ((dry[(T * T) / 8 + (at(x, y) >> 3)]! >> (at(x, y) & 7)) & 1) === 1;
+  expect([lake(20), lake(200), lake(212, 212)]).toEqual([false, false, true]);
   // (written in the heights, the survey's mark kept, none moved by a hair)
   const h = new Float32Array(T * T).fill(-2.5);
   markFine(h, true);
@@ -244,7 +247,8 @@ test("the decode worker's step: a coast's tile, and one inland whose fields lie 
   const bit = (h: Float32Array, c: number) => (new Uint32Array(h.buffer)[c]! >> 1) & 1;
   expect([bit(coast.heights!, at(20)), bit(coast.heights!, at(200)), bit(inland.heights!, at(20))]).toEqual([0, 1, 1]);
   expect(inland.heights![at(20)]!).toBeCloseTo(-2.5, 5);
-  expect(inland.dry!.every((b) => b === 255)).toBe(true);
+  // (dry all over; its lake is not told apart: no sea to keep it from)
+  expect(inland.dry!.every((b, c) => b === (c < (T * T) / 8 ? 255 : 0))).toBe(true);
 });
 
 test("no sea, no chart; the rules' own bounds", () => {

@@ -388,6 +388,12 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 05:06 UTC — Les polders sont de la terre (branche `feat/mer-aaa`)
+
+- **Contribution** (§19, MP17, demande de Sam) : sous la marée la plus haute, les champs plus bas que la mer restent des champs jusqu'à l'horizon, avec leurs fossés, leurs canaux et leurs lacs ; la mer proche ne naît plus dans un canal.
+- **Preuve** : e2e `near-polder` (il échoue sur l'ancien code), tests unitaires du rivage, `tsc`. **Non mesuré** : le coût de la lecture ajoutée. **Reste** : PROBLEMES, « Polders ».
+- **À décider par Sam** : la vraie hauteur sous zéro ([étude](docs/ETUDE-SOL-SOUS-LA-MER-2026-12-30.md)), hors de la fusion de la mer. **Suite** : ce qui flotte, puis la fusion.
+
 ### 2026-12-30 04:55 UTC — L'ombre sur le fond ; la mer proche n'apparaît que sur le bon relief (branche `feat/mer-aaa`)
 
 - **Contribution** (§19, MP16 fini ; §8, streaming) : l'ombre des bateaux et des appareils se pose aussi sur le sable en eau claire, vue d'au-dessus et de dessous ; plus de faux banc de sable à l'arrivée au bord de l'eau.
