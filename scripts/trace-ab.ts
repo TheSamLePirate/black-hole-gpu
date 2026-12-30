@@ -205,7 +205,8 @@ try {
         if (r) res[sc]![side].push(r);
         if (SHOTS && k === 0) {
           // (the realtime image as measured — its steps the tracer's own —, then, the clock still held,
-          // nothing touched, the frames refining it: the still)
+          // nothing touched, the frames refining it: the still; the bench's own window off the picture)
+          await js(`((document.querySelector("[data-testid=kb-intro]") ?? document.createElement("i")).style.visibility = "hidden", 1)`);
           const rt = await cdp("Page.captureScreenshot", { format: "png" });
           const rtData = (rt as unknown as { data?: string }).data;
           if (rtData)

@@ -87,8 +87,8 @@
     const odd = NUMBERS.length > 0 && /fn main\(/.test(given);
     // (its witness: a root of less than nothing in one thread, a division by nothing in another, given to a function of its own)
     if (odd && WITNESS) {
-      given += "\nfn gdOdd(odd: f32) { }\nfn gdWitness(p: vec2u) { if (all(p == vec2u(40u))) { gdOdd(sqrt(-f32(p.x))); } if (all(p == vec2u(48u))) { gdOdd(1.0 / f32(p.x - 48u)); } }\n";
-      if (!NUMBERS.includes("gdOdd")) NUMBERS.push("gdOdd");
+      given += "\nfn gdOddRoot(odd: f32) { }\nfn gdOddShare(odd: f32) { }\nfn gdWitness(p: vec2u) { if (all(p == vec2u(40u))) { gdOddRoot(sqrt(-f32(p.x))); } if (all(p == vec2u(48u))) { gdOddShare(1.0 / f32(p.x - 48u)); } }\n";
+      if (!NUMBERS.includes("gdOddRoot")) NUMBERS.push("gdOddRoot", "gdOddShare");
     }
     if (odd) given = L.numbers(given, label);
     // (the witness: in one thread of the tracer's main, a loop without an end — the guard must leave it and tell it; in a function of its

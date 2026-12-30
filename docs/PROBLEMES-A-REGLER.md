@@ -62,6 +62,9 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Établi : le blocage est dans le calcul du sol**, `earthGround`. Laquelle de ses parties : pas établi. À l'étape 09, l'ombre neutralisée rendait 0, « tout à l'ombre » : le sol restait calculé, mais sans le Soleil. L'outil rend maintenant 1.
 - **Cause supposée, non prouvée** : quatre boucles du noyau, sur 116, s'arrêtaient sur un nombre à virgule (`f32(i) < oct`), dont trois dans le relief fin du sol. Si ce nombre n'en est pas un, un compilateur peut retourner la comparaison, et la
   boucle ne finit pas. **Contre elle** : les compteurs n'ont nommé aucune boucle. Il peut s'agir d'un défaut du compilateur NVIDIA, que tout changement du code cache.
+- **Cherché sur Metal, rien trouvé** (30 déc., 22:46 UTC, kerr-mini, vue arrêtée puis tournante, 60 s) : aucun nombre invalide ni infini reçu par quinze fonctions du sol, des nuages et de la mer (`orbit-cdp.ts --guard --numbers`). Témoins vus sur ce
+  Mac : la racine d'un négatif et la division par zéro, chacune par son nom. La cause supposée en est affaiblie ; Metal ne prouve rien pour Vulkan.
+- **Coût du correctif, sur kerr-mini** : 28,2 et 28,3 ms avec, 28,4 et 29,9 ms sans (`trace-ab`, deux passages) : pas de différence établie. La Lune n'a pas pu être mesurée (un relevé à 0 ms).
 - **Correctif candidat** (`fix/orbite-linux`) : ces boucles comptent avec un nombre entier, 16 tours au plus (11 demandés). Même nombre de tours, donc même image par construction. La Lune et les autres planètes s'en servent aussi. Garde :
   `tests/shader-loops.test.ts`, qui refuse ce genre de boucle dans tous les shaders. **Non essayé sous Linux.**
 - **À faire, si Sam accorde `kerr-cloud`** : `scripts/cloud-gpu/orbite-plan.txt`, le même site intact, corrigé, intact, corrigé, puis le Kerr Bench entier avec le correctif. S'il tient, il peut encore ne tenir que parce qu'il change le code.
