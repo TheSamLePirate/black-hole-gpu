@@ -6523,6 +6523,12 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
     icon: "≈",
     group: "gargantua",
   },
+  "Edmunds: the surf beach": {
+    title: "Edmunds, the surf beach",
+    description: "Free camera behind the sand of an open sea: the swell rises, breaks and runs up the beach.",
+    icon: "≋",
+    group: "gargantua",
+  },
   "Miller: Gargantua over the sea": {
     title: "Gargantua over Miller",
     description:

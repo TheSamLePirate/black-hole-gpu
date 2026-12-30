@@ -154,6 +154,7 @@ describe("Edmunds AAA biomes, relief & CPU/GPU parity", () => {
       "Edmunds: the canyon oasis",
       "Edmunds: the obsidian caldera",
       "Edmunds: the turquoise coast",
+      "Edmunds: the surf beach",
       "Edmunds: Gargantua at dusk",
     ]) {
       expect(presets[key], `missing preset ${key}`).toBeDefined();
@@ -165,6 +166,9 @@ describe("Edmunds AAA biomes, relief & CPU/GPU parity", () => {
     expect(presets["Edmunds: the canyon oasis"]!.ship).toBe(false);
     expect(presets["Edmunds: the obsidian caldera"]!.ship).toBe(false);
     expect(presets["Edmunds: the turquoise coast"]!.ship).toBe(false);
+    expect(presets["Edmunds: the surf beach"]!.ship).toBe(false);
+    // (its picture its own: an open sea's rollers, not the plains')
+    expect(SCENE_THUMBS["Edmunds: the surf beach"]).not.toBe(SCENE_THUMBS["Edmunds: the plains"]!);
   });
 
   test("Lot 6: procedural 3D K2 trees populate oases & alpine cordilleras and stay clear of poles & Brand's Camp", () => {

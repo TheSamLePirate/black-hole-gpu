@@ -91,12 +91,12 @@ const OURS: [file: string, from: string, to: string][] = [
   [
     "engine/src/water/water.js",
     "resting=0,looked=null,primed=false,anew=false,",
-    "resting=0,looked=null,primed=false,anew=false,carried=false,owesRun=false,",
+    "resting=0,looked=null,primed=false,anew=false,carried=false,borne=false,slow=0,owesRun=false,",
   ],
   [
     "engine/src/water/water.js",
     "      // (Water that comes into the live square as the eye walks up to it has\n",
-    "      // (Metres a second: an eye carried along, neither walking nor thrown elsewhere.)\n      const pace=last&&seconds>0&&seconds<1.5?Math.hypot(eye[0]-last[0],eye[1]-last[1])/seconds:0\n      // (At the first picture nobody knows: the second one says.)\n      carried=!last||pace>(carried?8:15)&&pace<1000\n      if(owesRun&&!carried){owesRun=false;anew=true}\n      // (Water that comes into the live square as the eye walks up to it has\n",
+    "      // (Metres a second: an eye carried along, neither walking nor thrown elsewhere.)\n      const pace=last&&seconds>0&&seconds<1.5?Math.hypot(eye[0]-last[0],eye[1]-last[1])/seconds:0\n      // (At the first picture nobody knows: the second one says. And an eye that was carried has stopped only once it has stood for a\n      // third of a second: one picture that takes its time does not stop an aircraft.)\n      if(pace>(carried?8:15)&&pace<1000){carried=borne=true;slow=0}else if(!last)carried=true;else{slow+=seconds;if(!borne||slow>.3||pace>=1000)carried=borne=false}\n      if(owesRun&&!carried){owesRun=false;anew=true}\n      // (Water that comes into the live square as the eye walks up to it has\n",
   ],
   [
     "engine/src/water/water.js",

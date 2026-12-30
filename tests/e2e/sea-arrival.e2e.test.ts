@@ -3,7 +3,8 @@
 // the time between images finished by the GPU: median, mean of the worst twentieth, longest; the same for the images drawn while tiles were awaited.
 // What a pass teaches: the four lines are flown whole, on height, without a GPU error, and the water never runs ahead under an eye that is carried
 // along; the figures are said, none is a threshold. To be passed before any merge that touches the near sea.
-// Duration: ~3.5 min; ARRIVAL=bormes: one coast. The Earth's data come from the disk (their network is not measured). ARRIVAL_OUT: the images and arrival.json.
+// Then the same way in over Edmunds' surf beach, the free camera carried (its craft hover, none flies as fast there): two lines.
+// Duration: ~3.5 min and ~1.5 min; ARRIVAL=bormes: one coast, ARRIVAL=edmunds: that one. The Earth's data come from the disk (their network is not measured). ARRIVAL_OUT: the images and arrival.json.
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
@@ -12,6 +13,12 @@ afterAll(stopServer);
 const OUT = process.env.ARRIVAL_OUT ?? "remote-results/sea-arrival";
 const SECONDS = 30;
 const wanted = process.env.ARRIVAL?.split(",");
+/** Edmunds' surf beach (settings.ts « Edmunds: the surf beach »): its water's edge, and the way in from the sea [°] */
+const SURF = { lat: 35.34287, lon: 158.99147, in: 137.5 };
+/** page code: the free camera carried from 2 km out at sea to 1.3 km inland, 110 m/s, 120 m up, or 60 over what stands higher */
+const CARRIED = `(() => { const D = Math.PI / 180, R = 6371e3, t0 = performance.now(), own = (window.__carry = {}); const step = () => { if (window.__carry !== own) return; const m = -2000 + 110 * (performance.now() - t0) / 1000;
+  const lat = ${SURF.lat} + (m * Math.cos(${SURF.in} * D)) / R / D, lon = ${SURF.lon} + (m * Math.sin(${SURF.in} * D)) / (R * Math.cos(${SURF.lat} * D)) / D;
+  __bh.film.eye(lat, lon, Math.max(120, __bh.relief("edmunds", lat, lon) + 60), ${SURF.in}, -12, 60, 0, "edmunds"); __bh.touch(); requestAnimationFrame(step); }; step(); return 1; })()`;
 /** page code: since when the water's runs ahead are counted (vendor/overclock water.js runAhead: seconds of its past worked out at once, 0.9 s of
  *  kerr-mini's card), and how many since */
 const RUNS = `performance.getEntriesByName("water: running ahead").filter((e) => e.startTime > window.__since).length`;
@@ -47,7 +54,7 @@ const figures = (ms: number[]) => {
   };
 };
 
-test.skipIf(!E2E)(
+test.skipIf(!E2E || (!!wanted && !wanted.some((w) => w in COASTS)))(
   "the coast reached in flight, its relief coming in",
   async () => {
     mkdirSync(OUT, { recursive: true });
@@ -103,4 +110,52 @@ test.skipIf(!E2E)(
     }
   },
   900_000,
+);
+
+test.skipIf(!E2E || (!!wanted && !wanted.includes("edmunds")))(
+  "Edmunds' surf beach reached at the same speed",
+  async () => {
+    mkdirSync(OUT, { recursive: true });
+    const all: Record<string, unknown> = {},
+      runs: Record<string, number> = {};
+    const app = await App.boot({ width: 1440, height: 810, hash: `scene=${encodeURIComponent("Edmunds: the surf beach")}` });
+    try {
+      await app.js(
+        `(Object.assign(__bh.settings, { traffic: false, autosave: false, sound: false, dynamicResolution: false, animate: true, fpsCap: 120, ship: false }), __bh.renderer.debugSkipShip = true, 1)`,
+      );
+      await app.waitFor(`(__bh.touch(), __bh.renderer.nearSea?.state === "drawn")`, 90_000);
+      for (const pass of ["first", "again"]) {
+        const name = `edmunds-${pass}`;
+        await app.js(
+          `(window.__since = performance.now() + 4000, window.__seen = null, ${CARRIED}, void ${WATCH}.then((s) => (window.__seen = s)), 1)`,
+        );
+        // (over the breakers, 18 s from its beginning)
+        await Bun.sleep(4000);
+        const drawn: (string | null)[] = [];
+        for (let k = 0; k < 5; k++) {
+          await Bun.sleep(3000);
+          drawn.push(await app.js<string | null>(`__bh.renderer.nearSea?.state ?? null`));
+        }
+        await app.waitFor("window.__seen !== null", 30_000);
+        const seen = await app.js<Seen>("window.__seen");
+        const said = {
+          whole: figures(seen.frames.map((f) => f[0])),
+          compiling: figures(seen.frames.filter((f) => f[2]).map((f) => f[0])),
+          worstAt: [...seen.frames].sort((a, b) => b[0] - a[0]).slice(0, 6),
+          drawn,
+          ranAhead: await app.js<number>(RUNS),
+        };
+        runs[name] = said.ranAhead;
+        all[name] = { ...said, frames: seen.frames };
+        console.log(`${name}: ${JSON.stringify(said)}`);
+        writeFileSync(`${OUT}/arrival-edmunds.json`, JSON.stringify(all));
+        expect(drawn, `${name}: the near sea over the way in`).toContain("drawn");
+      }
+      for (const [name, n] of Object.entries(runs)) expect(n, `${name}: the water's runs ahead in flight`).toBe(0);
+      expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
+    } finally {
+      app.close();
+    }
+  },
+  400_000,
 );

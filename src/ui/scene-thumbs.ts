@@ -73,40 +73,41 @@ import t69 from "../../assets/scenes/edmunds-the-plains.webp";
 import t70 from "../../assets/scenes/edmunds-the-plains.webp";
 import t71 from "../../assets/scenes/edmunds-the-plains.webp";
 import t72 from "../../assets/scenes/edmunds-the-plains.webp";
-import t73 from "../../assets/scenes/miller-gargantua-over-the-sea.webp";
-import t74 from "../../assets/scenes/mann-gargantua-over-the-ice.webp";
-import t75 from "../../assets/scenes/edmunds-gargantua-at-dusk.webp";
-import t76 from "../../assets/scenes/game-interstellar.webp";
-import t77 from "../../assets/scenes/earth-docking-to-the-iss.webp";
-import t78 from "../../assets/scenes/earth-the-space-shuttle-docking-to-the-iss.webp";
-import t79 from "../../assets/scenes/earth-the-space-shuttle-and-hubble.webp";
-import t80 from "../../assets/scenes/earth-the-endurance-800-km-up.webp";
-import t81 from "../../assets/scenes/earth-the-lander-500-km-up.webp";
-import t82 from "../../assets/scenes/earth-the-space-shuttle-340-km-up.webp";
-import t83 from "../../assets/scenes/kennedy-the-space-shuttle-on-launch-pad-39a.webp";
-import t84 from "../../assets/scenes/game-artemis.webp";
-import t85 from "../../assets/scenes/gargantua-system-departure-near-saturn.webp";
-import t86 from "../../assets/scenes/mission-through-the-wormhole-to-the-companion-star-automatic.webp";
-import t87 from "../../assets/scenes/wormhole-our-milky-way-from-gargantua-s-side.webp";
-import t88 from "../../assets/scenes/cinematic-the-liquid-wormhole.webp";
-import t89 from "../../assets/scenes/wormhole-long-throat-images-wrapped-around-it.webp";
-import t90 from "../../assets/scenes/wormhole-strong-lensing-w-0-43.webp";
-import t91 from "../../assets/scenes/the-mouth-before-gargantua-banking-flight.webp";
-import t92 from "../../assets/scenes/companion-star-close-up.webp";
-import t93 from "../../assets/scenes/the-star-passing-gargantua.webp";
-import t94 from "../../assets/scenes/gargantua-under-the-distant-galaxy.webp";
-import t95 from "../../assets/scenes/schwarzschild-no-spin-no-bz-jet.webp";
-import t96 from "../../assets/scenes/luminet-1979-bolometric.webp";
-import t97 from "../../assets/scenes/hot-disk-t-50-000-k-uv-bright-agn.webp";
-import t98 from "../../assets/scenes/eht-m87-at-230-ghz-20-as-beam.webp";
-import t99 from "../../assets/scenes/orbiting-hot-spot-flare-light-echoes.webp";
-import t100 from "../../assets/scenes/face-on-m87-like-hot-flow.webp";
-import t101 from "../../assets/scenes/jet-launch-blazar-like-i-20.webp";
-import t102 from "../../assets/scenes/jet-side-view.webp";
-import t103 from "../../assets/scenes/extreme-spin-a-0-998-edge-on.webp";
-import t104 from "../../assets/scenes/orbiting-at-r-8-aberration.webp";
-import t105 from "../../assets/scenes/falling-in-rain-frame.webp";
-import t106 from "../../assets/scenes/lensing-grid-shadow-guide.webp";
+import t73 from "../../assets/scenes/edmunds-the-surf-beach.webp";
+import t74 from "../../assets/scenes/miller-gargantua-over-the-sea.webp";
+import t75 from "../../assets/scenes/mann-gargantua-over-the-ice.webp";
+import t76 from "../../assets/scenes/edmunds-gargantua-at-dusk.webp";
+import t77 from "../../assets/scenes/game-interstellar.webp";
+import t78 from "../../assets/scenes/earth-docking-to-the-iss.webp";
+import t79 from "../../assets/scenes/earth-the-space-shuttle-docking-to-the-iss.webp";
+import t80 from "../../assets/scenes/earth-the-space-shuttle-and-hubble.webp";
+import t81 from "../../assets/scenes/earth-the-endurance-800-km-up.webp";
+import t82 from "../../assets/scenes/earth-the-lander-500-km-up.webp";
+import t83 from "../../assets/scenes/earth-the-space-shuttle-340-km-up.webp";
+import t84 from "../../assets/scenes/kennedy-the-space-shuttle-on-launch-pad-39a.webp";
+import t85 from "../../assets/scenes/game-artemis.webp";
+import t86 from "../../assets/scenes/gargantua-system-departure-near-saturn.webp";
+import t87 from "../../assets/scenes/mission-through-the-wormhole-to-the-companion-star-automatic.webp";
+import t88 from "../../assets/scenes/wormhole-our-milky-way-from-gargantua-s-side.webp";
+import t89 from "../../assets/scenes/cinematic-the-liquid-wormhole.webp";
+import t90 from "../../assets/scenes/wormhole-long-throat-images-wrapped-around-it.webp";
+import t91 from "../../assets/scenes/wormhole-strong-lensing-w-0-43.webp";
+import t92 from "../../assets/scenes/the-mouth-before-gargantua-banking-flight.webp";
+import t93 from "../../assets/scenes/companion-star-close-up.webp";
+import t94 from "../../assets/scenes/the-star-passing-gargantua.webp";
+import t95 from "../../assets/scenes/gargantua-under-the-distant-galaxy.webp";
+import t96 from "../../assets/scenes/schwarzschild-no-spin-no-bz-jet.webp";
+import t97 from "../../assets/scenes/luminet-1979-bolometric.webp";
+import t98 from "../../assets/scenes/hot-disk-t-50-000-k-uv-bright-agn.webp";
+import t99 from "../../assets/scenes/eht-m87-at-230-ghz-20-as-beam.webp";
+import t100 from "../../assets/scenes/orbiting-hot-spot-flare-light-echoes.webp";
+import t101 from "../../assets/scenes/face-on-m87-like-hot-flow.webp";
+import t102 from "../../assets/scenes/jet-launch-blazar-like-i-20.webp";
+import t103 from "../../assets/scenes/jet-side-view.webp";
+import t104 from "../../assets/scenes/extreme-spin-a-0-998-edge-on.webp";
+import t105 from "../../assets/scenes/orbiting-at-r-8-aberration.webp";
+import t106 from "../../assets/scenes/falling-in-rain-frame.webp";
+import t107 from "../../assets/scenes/lensing-grid-shadow-guide.webp";
 
 export const SCENE_THUMBS: Record<string, string> = {
   "Kerr a=0.94, near edge-on": t0,
@@ -182,38 +183,39 @@ export const SCENE_THUMBS: Record<string, string> = {
   "Edmunds: the canyon oasis": t70,
   "Edmunds: the obsidian caldera": t71,
   "Edmunds: the turquoise coast": t72,
-  "Miller: Gargantua over the sea": t73,
-  "Mann: Gargantua over the ice": t74,
-  "Edmunds: Gargantua at dusk": t75,
-  "game:interstellar": t76,
-  "Earth: docking to the ISS": t77,
-  "Earth: the Space Shuttle docking to the ISS": t78,
-  "Earth: the Space Shuttle and Hubble": t79,
-  "Earth: the Endurance, 800 km up": t80,
-  "Earth: the Lander, 500 km up": t81,
-  "Earth: the Space Shuttle, 340 km up": t82,
-  "Kennedy: the Space Shuttle on launch pad 39A": t83,
-  "game:artemis": t84,
-  "Gargantua system: departure near Saturn": t85,
-  "Mission: through the wormhole to the companion star (automatic flight)": t86,
-  "Wormhole: our Milky Way from Gargantua's side": t87,
-  "Cinematic: the liquid wormhole": t88,
-  "Wormhole: long throat (images wrapped around it)": t89,
-  "Wormhole: strong lensing (W = 0.43 ρ)": t90,
-  "The mouth before Gargantua (banking flight)": t91,
-  "Companion star close-up": t92,
-  "The star passing Gargantua": t93,
-  "Gargantua under the distant galaxy": t94,
-  "Schwarzschild (no spin → no BZ jet)": t95,
-  "Luminet 1979 (bolometric)": t96,
-  "Hot disk (T = 50 000 K, UV-bright AGN)": t97,
-  "EHT: M87* at 230 GHz (20 µas beam)": t98,
-  "Orbiting hot spot (flare, light echoes)": t99,
-  "Face-on (M87*-like hot flow)": t100,
-  "Jet launch (blazar-like, i=20°)": t101,
-  "Jet side view": t102,
-  "Extreme spin a=0.998, edge-on": t103,
-  "Orbiting at r=8 (aberration)": t104,
-  "Falling in (rain frame)": t105,
-  "Lensing grid + shadow guide": t106,
+  "Edmunds: the surf beach": t73,
+  "Miller: Gargantua over the sea": t74,
+  "Mann: Gargantua over the ice": t75,
+  "Edmunds: Gargantua at dusk": t76,
+  "game:interstellar": t77,
+  "Earth: docking to the ISS": t78,
+  "Earth: the Space Shuttle docking to the ISS": t79,
+  "Earth: the Space Shuttle and Hubble": t80,
+  "Earth: the Endurance, 800 km up": t81,
+  "Earth: the Lander, 500 km up": t82,
+  "Earth: the Space Shuttle, 340 km up": t83,
+  "Kennedy: the Space Shuttle on launch pad 39A": t84,
+  "game:artemis": t85,
+  "Gargantua system: departure near Saturn": t86,
+  "Mission: through the wormhole to the companion star (automatic flight)": t87,
+  "Wormhole: our Milky Way from Gargantua's side": t88,
+  "Cinematic: the liquid wormhole": t89,
+  "Wormhole: long throat (images wrapped around it)": t90,
+  "Wormhole: strong lensing (W = 0.43 ρ)": t91,
+  "The mouth before Gargantua (banking flight)": t92,
+  "Companion star close-up": t93,
+  "The star passing Gargantua": t94,
+  "Gargantua under the distant galaxy": t95,
+  "Schwarzschild (no spin → no BZ jet)": t96,
+  "Luminet 1979 (bolometric)": t97,
+  "Hot disk (T = 50 000 K, UV-bright AGN)": t98,
+  "EHT: M87* at 230 GHz (20 µas beam)": t99,
+  "Orbiting hot spot (flare, light echoes)": t100,
+  "Face-on (M87*-like hot flow)": t101,
+  "Jet launch (blazar-like, i=20°)": t102,
+  "Jet side view": t103,
+  "Extreme spin a=0.998, edge-on": t104,
+  "Orbiting at r=8 (aberration)": t105,
+  "Falling in (rain frame)": t106,
+  "Lensing grid + shadow guide": t107,
 };
