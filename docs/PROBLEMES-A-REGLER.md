@@ -98,7 +98,10 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 ### Mer proche : une image isolée de 590 ms en vol vers l'Almanarre
 
 - **Mesuré** une fois (kerr-mini, e2e `sea-arrival`, vol `almanarre-again`, run `20261230-171550-souffle-arr`, à 7,2 s) : 590 ms, pendant que des tuiles arrivaient ; aucune reprise de l'eau comptée. **Pas revenue** : 172 et 139 ms au pire aux deux vols suivants, 150 et 93 aux deux d'avant.
-- **Cause** : inconnue. Au premier passage, pendant les chargements et les compilations, une image longue vers 10 ou 15 s, à chaque vol : 365 à 419 ms en quatre vols avant `feat/souffle`, 372, 578 et 629 en trois vols avec : trop peu pour dire
+- **Trouvé** (M1 Max, 30 déc., `sea-arrival` dit maintenant ce qui remplit ses images longues) : la plus longue du premier passage, et la longue du second quand la mer proche est refaite, sont sa **première image sur une côte** : 28 à 35 Mio
+  envoyés à la carte d'un coup (16 pour les amas de bulles, 8 pour le fond, 2 pour le rivage) et 170 à 340 ms de calcul dans la page. **Piste** : garder les bulles d'une côte à l'autre, étaler le reste sur plusieurs images (`feat/mer-optim`).
+  Autre poste vu au profil : la lecture des hauteurs du sol par la mer proche, un cinquième du temps de la page pendant ces vols. L'image de 590 ms elle-même n'a pas été reprise sur le fait.
+- Au premier passage, sur kerr-mini, une image longue vers 10 ou 15 s, à chaque vol : 365 à 419 ms en quatre vols avant `feat/souffle`, 372, 578 et 629 en trois vols avec : trop peu pour dire
   si l'écart est réel.
 
 ### Mer proche : le bord des bancs de sable se découpe en dents de scie quand l'appareil avance vite
