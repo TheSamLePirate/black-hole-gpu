@@ -411,7 +411,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   maintenant à la première image visible (`host.ts arrive`).
 - Preuves : mesuré, kerr-mini, `main` puis la branche. Œil arrêté, plus longue image juste après l'apparition : 1,31–1,33 s puis 0,13–0,18. Délai jusqu'à la mer entière : dans la même fourchette sur les deux codes. E2e `sea-arrival` vert (vols vers Bormes, plus longue image 105 et 136 ms).
   Tests unitaires `near-sea`, `near-charts`, `bed-squares`. Sondes `near-hitch` et `near-delay`. E2e `sky-lit`, quatre mers dans une page, son témoin à 7 sur 255.
-- Limites / transitions restantes : cinq secondes de passé, donc une écume un peu moins fournie au premier instant, pas encore vue par Sam ; par mer d'huile, 43,6 → 56,7 ms, le prix de la mer proche là où elle manquait ; une mer refaite alors qu'une autre est affichée rejoue encore
+  Version finale, image courante, deux passages par code : inchangée sur la Terre (bord de l'eau 69–72 ms, large 39–40), 3 à 4 ms de moins sur Edmunds.
+- Limites / transitions restantes : l'eau se prépare en 6 s au lieu de 4 ; cinq secondes de passé, donc une écume un peu moins fournie au premier instant, pas encore vue par Sam ; par mer d'huile, 43,6 → 56,7 ms, le prix de la mer proche là où elle manquait ; une mer refaite alors qu'une autre est affichée rejoue encore
   son passé d'un coup.
 - Suite : l'accord de Sam sur les images ; ensuite le sol caché sous la mer proche.
 

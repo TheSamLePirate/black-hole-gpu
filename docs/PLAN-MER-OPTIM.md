@@ -69,6 +69,9 @@ suite n'est pas un plafond sûr ; refaire la mesure en remplaçant le travail av
   d'un sol qui a changé et le fond se relisent plus vite.
 - **Mesuré**, kerr-mini au calme, `near-hitch` et `near-delay`, `main` puis la branche. Œil arrêté, quatre apparitions : la plus longue image juste après de 1,31–1,33 s à 0,13–0,18. Délai jusqu'à la mer entière : avion 13,2 et 13,7 s ; hélicoptère 12,6 et 14,9 contre 12,5
   et 15,1 ; à pied 13,6, 17,2 et 14,9 contre 19,3, 14,1 et 11,9 ; partie rechargée 6,9, 11,0 et 10,2 contre 8,5, 9,2 et 8,8. Le relief qui arrive fait varier ce délai plus que le code.
+- **Revérifié sur la version finale** (commit `7fed8bfc8`, `main` = `fa910ef9c`, runs `acoup-*`, `delai-*`, `usuel-*` du 30 déc. au soir). Six apparitions : plus longue image juste après de 1,24–1,32 s à 0,13–0,19 ; l'eau se prépare en 5,7–6,4 s au lieu de 4,0–4,2. Délai jusqu'à
+  la mer entière, un passage chacun, `main` puis la branche : avion 14,3 et 17,4 s ; hélicoptère 13,4 et 11,9 ; à pied 19,6 et 15,3 ; partie rechargée 8,3 et 10,6. Image courante, deux passages chacun, dans l'ordre `main`, branche, branche, `main` : bord de l'eau 69,2 et 71,6 ms contre 69,3
+  et 69,6 ; au large, 45 m, 39,1 et 39,7 contre 38,9 et 38,9 ; plage d'Edmunds 71,5 et 72,0 contre 68,4 et 68,0.
 - **Le prix** : cinq secondes de passé au lieu de huit, l'écume ancienne se complète après l'apparition ; des images jusqu'à 0,2 s pendant les deux secondes d'avant.
 - **Trouvé par Sam** à l'écran, pendant les essais : le ciel, l'avion et l'eau proche noirs dès la deuxième mer d'une page. Le dessin à vide laissait son voile d'embruns devant l'image ; il est maintenant redessiné à la première image visible (e2e `sky-lit`).
 - **Trouvé en le vérifiant** : sur un Mac très chargé, la houle cassait encore sur le fond grossier du premier instant, cent mètres d'écume au large. Elle est maintenant recalculée avant l'apparition, là seulement où le fond a vraiment changé.
