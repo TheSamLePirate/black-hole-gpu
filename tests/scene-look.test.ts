@@ -3,6 +3,7 @@ import { CameraController } from "../src/controls";
 import { fleet } from "../src/fleet";
 import { craftClass, LEAVE_MS, WaitView } from "../src/load/wait-view";
 import { cameraFrame, setHomePose } from "../src/camera";
+import type { Mount } from "../src/mounts";
 import { defaultSettings, presets } from "../src/settings";
 import { bodyLook, type Body } from "../src/targeting";
 import { bodyView, type BodyView } from "../src/system/our-side";
@@ -59,7 +60,7 @@ function wait(c: CameraController, s: Look, give: (mount: string, forced: boolea
 test("the Himalaya's scene: 45° up from the nadir, before its shaders' wait and after it", () => {
   const { c, s, off } = scene("Earth: the Himalaya from orbit");
   expect(off()[1]).toBeCloseTo(45, 1);
-  expect(wait(c, s, (m, forced) => c.waitMount(m as typeof s.shipMount, forced))).toEqual(["cockpit", "dorsal"]);
+  expect(wait(c, s, (m, forced) => c.waitMount(m as Mount, forced))).toEqual(["cockpit", "dorsal"]);
   expect(off()[0]).toBeCloseTo(0, 1);
   expect(off()[1]).toBeCloseTo(45, 1);
 });
@@ -75,7 +76,7 @@ test("the witness: the view given back as before 30 Dec 2026 looks along the dor
 });
 
 const played = (c: CameraController, s: Look, meanwhile?: () => string) =>
-  wait(c, s, (m, forced) => c.waitMount(m as typeof s.shipMount, forced), meanwhile);
+  wait(c, s, (m, forced) => c.waitMount(m as Mount, forced), meanwhile);
 
 test("the player's own head turned before the wait: given back as it was", () => {
   const { c, s } = scene("Earth: the Himalaya from orbit");
