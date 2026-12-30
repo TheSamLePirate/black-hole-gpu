@@ -1049,8 +1049,9 @@ function placeOnBody(near: { centre: Vec3; radius: number; axes: Vec3[] }, mPerM
 /** the Sun's turn on the near body's axes [rad] past which the craft's light probe is written over whole (renderer probeDrift) */
 const PROBE_SUN_JUMP = (0.25 * Math.PI) / 180;
 
-/** Edmunds's water: a clear lagoon's Kd490 [1/m] */
-const EDMUNDS_KD = 0.063;
+/** Edmunds's water: turquoise on its shelves, blue where it is deep, as its far sea is drawn (trace.wgsl edmunds' coastWater) — fine rock in suspension,
+ *  a glacier lake's: it gives back far more blue and green than the Earth's coasts */
+const EDMUNDS_WATER: NearSeaView["sea"]["look"] = { absorption: [0.36, 0.05, 0.035], scattering: [0.03, 0.055, 0.06] };
 /** how far its ground is white-balanced to its star (trace.wgsl bodyLite: wbAmt) */
 const EDMUNDS_WB = 0.28;
 
@@ -14542,7 +14543,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       sea: {
         wind,
         swell,
-        look: coastWater(earth ? coastKd(g.lat, g.lon) : EDMUNDS_KD),
+        look: this.seaLook ?? (earth ? coastWater(coastKd(g.lat, g.lon)) : EDMUNDS_WATER),
         meadow: earth && inMediterranean(g.lat, g.lon) ? 1 : 0,
       },
       weather: this.nearSeaWeather(hc),
@@ -14574,6 +14575,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     return { cover, veil: (f[w + 1]! + fog) * weight, rain: Math.min(f[w + 21]!, 1) * weight };
   }
   private lastShipLook: [number, number] = [0, 0];
+  /** a measure's own water for the near sea; null: its world's */
+  seaLook: NearSeaView["sea"]["look"] | null = null;
   private edmundsSea: SeaWorld | null = null;
   /** the Earth's sea, for the near sea (sea/world.ts) */
   private readonly earthSea: SeaWorld = {

@@ -51,6 +51,8 @@ canyons gardent leur fond.
 - **Preuve** : un test compare l'ancien et le nouveau relief sur une grille et aux lieux connus : aucun point émergé, aucun trait de côte
   ne bouge ; `terrain.ts` et `trace.wgsl` donnent le même fond. Témoin : un sol émergé déplacé exprès est vu.
 - **Réseau** : deux versions du jeu ne diffèrent que sous l'eau.
+- **Les cartes lisent aussi cette profondeur** (`src/chart/worlds.ts groundOf`, `src/ui/mapview.ts getEdmundsSheet`), en direct, sans cache : elles suivront. Leurs dégradés de bleu (0 à 320 m, quelques dizaines
+  de mètres) sont à revoir à l'image, et `docs/progress/cartes/40-edmunds-camp.jpg` à refaire. Le test vérifie donc aussi que l'ensemble des points sous l'eau est exactement le même avant et après.
 
 ## 4. Parité avec la Terre
 
@@ -109,6 +111,10 @@ Chaque lot se montre côte à côte, Terre et Edmunds, aux mêmes vues : bord, r
 
 Vu : l'eau s'efface dans une bande brune floue au bord, aucune vague ne casse, le fond ne se voit pas ; en C, la mer et le sable ont la même couleur.
 **Edmunds dépasse déjà 16,7 ms (60 images/s) presque partout, sans la mer proche** : l'optimisation (ME6) devra porter aussi sur le reste.
+
+**ME1, premier état** (30 déc. 2026, M1 Max déjà chaud, un passage) : la mer proche se dessine sur Edmunds à A et B, avec rouleaux, écume, fond et caustiques. Image entière, bord / rouleaux / 40 m :
+A 35,5 / 30,0 / 40,9 ms, B 31,0 / 28,8 / 33,2 ms, soit +8,4 à +15,3 ms sur le départ. **Au-dessus des +5,8 à +9,5 ms de la Terre** ; la sonde de lumière, qui n'était pas calculée ici avant, y compte peut-être.
+Le piège des pixels non ombrés (§7, 1) est évité : l'eau se reconnaît à sa hauteur, sans marque. **À régler** : le raccord vers 700 à 1 500 m ; le bord du sable mouillé, en dents ; la teinte à côté de la Terre.
 
 ## 7. Ce qui peut faire échouer
 
