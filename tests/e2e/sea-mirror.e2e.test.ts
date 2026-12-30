@@ -2,7 +2,7 @@
 // in each the share of the image every piece of water mirrors (vendor/overclock picture.js `seens`), against its median over the hundred.
 // What a pass teaches: no image has a slab — a stretch of water that mirrors for one image what the others do not — and no pixel of the scene's upper edge
 // stands nearer than the water there. A failure: something is read at the image's edge that is not there (shaders/near-sea.wgsl sceneIn, 30 Dec 2026).
-// Witness: with sceneIn's edge taken as it was (`vec2u(0u)`), one image in four has one. Duration: ~45 s; both read back from the card, headless too.
+// Witness: with sceneIn's edge taken as it was (`vec2u(0u)`), one image in four has one. Duration: ~2 min, most of it the relief and the water of the coast coming in; both read back from the card, headless too.
 import { afterAll, expect, test } from "bun:test";
 import { App, E2E, stopServer } from "./lib/app";
 
@@ -48,7 +48,7 @@ test.skipIf(!E2E)(
         await app.waitFor(`(${eye}, __bh.touch(), __bh.renderer.nearSea?.state === "drawn" && !!globalThis.__seens)`, 60_000);
         // (the relief and the bed in: what arrives in the scene changes what is mirrored, once, and that is no slab — 30 Dec 2026, on a loaded Mac)
         await app.dataSettled(`${way} m`, { maxMs: 60_000 });
-        await app.waitFor(`(__bh.touch(), __bh.renderer.nearSea.settled)`, 30_000);
+        await app.waitFor(`(__bh.touch(), __bh.renderer.nearSea.settled)`, 90_000);
         await Bun.sleep(2000);
         const seen = await app.js<{ slabs: number; near: number; mirrors: number }>(LOOK);
         console.log(`${way} m: ${JSON.stringify(seen)}`);

@@ -224,7 +224,7 @@ export async function createWater({renderer,scene,camera,sun=null,quality='high'
   const idle={live:{frames:0,seconds:0,at:[1e9,0]},ripples:{frames:0,seconds:0,at:[1e9,0]}},ran={frames:0,live:0,ripples:0,waves:0,copies:0}
   const clip=new T.Matrix4()
   let awake=null,copied=true,misty=0,owed=false
-  let resting=0,looked=null,primed=false,anew=false,carried=false,borne=false,slow=0,owesRun=false,hurried=false,before=null,last=null,datum=null,impulses=[],cpuMs=0,frames=0,time_=0,gone=null,air,rained=0,behind=0,next=0
+  let resting=0,looked=null,primed=false,anew=false,carried=false,borne=false,slow=0,wall=0,owesRun=false,hurried=false,before=null,last=null,datum=null,impulses=[],cpuMs=0,frames=0,time_=0,gone=null,air,rained=0,behind=0,next=0
   const shelter=surface.uniforms.shelter.value
   // The waves of the sea bend on the ground of the square around the eye
   // (sea-ground.js), worked out beside the page. They go over to the next
@@ -577,10 +577,12 @@ export async function createWater({renderer,scene,camera,sun=null,quality='high'
       // (After a jump of the eye less is enough, but waves have a way to go.)
       const jumped=last&&Math.hypot(eye[0]-last[0],eye[1]-last[1])>.5*q.cells*q.cell
       // (Metres a second: an eye carried along, neither walking nor thrown elsewhere.)
-      const pace=last&&seconds>0&&seconds<1.5?Math.hypot(eye[0]-last[0],eye[1]-last[1])/seconds:0
+      // (By the watch: the clock given goes on by a tenth of a second at most a picture, and one of .95 s at 110 m/s seemed a leap of 1 040 m/s.)
+      const past=wall?(start-wall)/1e3:0,pace=last&&past>0&&past<3?Math.hypot(eye[0]-last[0],eye[1]-last[1])/past:0
+      wall=start
       // (At the first picture nobody knows: the second one says. And an eye that was carried has stopped only once it has stood for a
       // third of a second: one picture that takes its time does not stop an aircraft.)
-      if(pace>(carried?8:15)&&pace<1000){carried=borne=true;slow=0}else if(!last)carried=true;else{slow+=seconds;if(!borne||slow>.3||pace>=1000)carried=borne=false}
+      if(pace>(carried?8:15)&&pace<1000){carried=borne=true;slow=0}else if(!last)carried=true;else{slow+=past;if(!borne||slow>.3||pace>=1000)carried=borne=false}
       if(owesRun&&!carried){owesRun=false;anew=true}
       // (Water that comes into the live square as the eye walks up to it has
       // the way from its edge to get going. That is not so in the first picture of all.)

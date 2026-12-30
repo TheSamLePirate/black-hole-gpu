@@ -414,9 +414,11 @@ export class NearSeaLayer {
     // and whiten it, less with height)
     const p = v.press;
     if (!p) return;
-    const h = eye[1] + p.from[1],
+    // (a spacecraft afloat has its jets under the waterline: they churn it from there — 30 Dec 2026, off Edmunds' shore they pushed nothing)
+    const over = eye[1] + p.from[1],
+      h = Math.max(over, 0),
       reach = (p.rotor ? 2.5 : 4) * p.span;
-    if (h < 0 || h > reach || dt <= 0) return;
+    if (over < (p.rotor ? 0 : -2) || h > reach || dt <= 0) return;
     const k = p.share * (1 - h / reach) ** 2,
       x = eye[0] + p.from[0],
       z = eye[2] + p.from[2],
