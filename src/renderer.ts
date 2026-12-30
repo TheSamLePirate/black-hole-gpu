@@ -14669,8 +14669,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       if (!view || view.h > 400) return;
       this.nearSea = new NearSeaLayer(this.device, view.world);
       setSeaBed((id, lat, lon) => (this.nearSea?.world.id === id ? this.nearSea.bedAt(lat, lon) : null));
-      setSeaWave((lat, lon) => {
-        const S = this.seaHere?.world ? null : this.seaHere;
+      setSeaWave((id, lat, lon) => {
+        // (Edmunds's: as far as its window goes — near-sea.ts waveAt)
+        if (id !== "earth") return this.nearSea?.world.id === id ? this.nearSea.waveAt(lat, lon) : null;
+        const S = this.seaHere?.world || this.nearSea?.world.id !== id ? null : this.seaHere;
         // (as far as its image goes: past it the waves are another sea's)
         return S && Math.hypot((lat * 180) / Math.PI - S.lat, ((lon * 180) / Math.PI - S.lon) * Math.cos(lat)) * 111_200 < 650
           ? (this.nearSea?.waveAt(lat, lon) ?? null)

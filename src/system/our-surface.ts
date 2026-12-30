@@ -328,13 +328,15 @@ let seaBed: ((id: string, lat: number, lon: number) => number | null) | null = n
 export const setSeaBed = (f: typeof seaBed) => {
   seaBed = f;
 };
-/** The water's height over the mean sea [m] at a place [rad], its waves with it, where the game draws them one by one (the near sea);
+/** The bed's height over the mean sea [m] there; null: not known (no near sea drawn). */
+export const seaBedAt = (id: string, lat: number, lon: number): number | null => seaBed?.(id, lat, lon) ?? null;
+/** The water's height over a world's mean sea [m] at a place [rad], its waves with it, where the game draws them one by one (the near sea);
  *  null elsewhere. What floats rides them. */
-let seaWave: ((lat: number, lon: number) => number | null) | null = null;
+let seaWave: ((id: string, lat: number, lon: number) => number | null) | null = null;
 export const setSeaWave = (f: typeof seaWave) => {
   seaWave = f;
 };
-export const seaWaveAt = (lat: number, lon: number): number | null => seaWave?.(lat, lon) ?? null;
+export const seaWaveAt = (id: string, lat: number, lon: number): number | null => seaWave?.(id, lat, lon) ?? null;
 /** How far under a metre over the water a camera may go there [m]: to a hand's breadth over the bed; 0 where no such water is drawn. */
 export function diveUnder(id: string, lat: number, lon: number): number {
   const bed = seaBed?.(id, lat, lon) ?? null;

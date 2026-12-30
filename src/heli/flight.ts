@@ -49,6 +49,8 @@ export const FLOATS = { sag: 0.42, drag: 0.6, area: 1.6, under: 0.9 };
 /** a deck this near under it is what its hover and its speeds are told from [m], once it goes with it this nearly [m/s] */
 const WITH = { over: 30, slip: 6 };
 const STILL: V3 = [0, 0, 0];
+/** the fastest a wave under it lifts it [m/s] */
+const SWELL_V = 2;
 
 export type HeliLoss = "ground" | "rotor" | "tail" | "hull";
 
@@ -97,6 +99,8 @@ export class HeliFlight {
   /** its weight on a roof or a deck; the seconds flown since its surroundings were looked at */
   floored = false;
   private tau = 0;
+  /** the waves under each of its floats: the surface over the still water [m], how fast it rises [m/s] */
+  readonly swell: { h: number; v: number }[];
   /** water under it; its emergency floats: 0 folded … 1 full; how long its blades have cut twigs [s] */
   wet = false;
   floats = 0;
@@ -136,6 +140,7 @@ export class HeliFlight {
   ) {
     this.world = world;
     this.stands = K.skids.map(() => null);
+    this.swell = K.skids.map(() => ({ h: 0, v: 0 }));
     this.stick = K.skids.map(() => null);
     this.body = K.frail.filter((x) => x.what !== "rotor");
     this.state = {
@@ -306,6 +311,7 @@ export class HeliFlight {
     const s = this.state,
       p = s.p,
       W = this.world;
+    const gone = this.tau;
     this.tau = 0;
     const speed = Math.hypot(s.v[0]!, s.v[1]!, s.v[2]!);
     this.solids = W.solids?.(this.anchor, p, 9 + speed * T) ?? [];
@@ -329,7 +335,17 @@ export class HeliFlight {
     for (let j = 0; j < this.K.skids.length; j++) this.stands[j] = stand(...this.at(this.K.skids[j]!));
     this.under = stand(p[0]!, p[1]!, p[2]! + this.K.skids[0]![2]);
     const g = this.geodetic();
+    const was = this.wet;
     this.wet = !!W.wet?.(g.lat, g.lon);
+    // (each float's wave goes to the height read now by the next frame, never faster than a wave: a height read late is no blow)
+    for (let j = 0; j < this.swell.length; j++) {
+      const w = this.swell[j]!;
+      const [x, y] = this.at(this.K.skids[j]!);
+      const q = cartToGeodetic(WGS84_A, WGS84_F, toEcef(this.anchor, [x, y, 0]));
+      const h = this.wet ? (W.swell?.(q.lat, q.lon) ?? 0) : 0;
+      w.h = was && this.wet ? w.h + w.v * gone : h;
+      w.v = T > 0 ? Math.min(Math.max((h - w.h) / T, -SWELL_V), SWELL_V) : 0;
+    }
     // ---- what it goes with
     const d = this.under?.what === "deck" && this.under.over < WITH.over ? this.under.v : null;
     const slip = d ? Math.hypot(s.v[0]! - d[0], s.v[1]! - d[1]) : 0;
@@ -578,7 +594,8 @@ export class HeliFlight {
       const { o, P } = X;
       // (water bears its floats only)
       const afloat = this.wet;
-      let depth = afloat && this.floats < 0.05 ? -1 : X.depth;
+      const wave = this.swell[j]!;
+      let depth = !afloat ? X.depth : this.floats < 0.05 ? -1 : X.depth + wave.h + wave.v * this.tau;
       let n: readonly [number, number, number] = plain;
       let V = STILL;
       let bears = afloat;
@@ -603,7 +620,7 @@ export class HeliFlight {
       const w = s.w;
       const cb: V3 = [w[1]! * b[2] - w[2]! * b[1], w[2]! * b[0] - w[0]! * b[2], w[0]! * b[1] - w[1]! * b[0]];
       const v = [0, 1, 2].map((q) => s.v[q]! - V[q]! + R[3 * q]! * cb[0] + R[3 * q + 1]! * cb[1] + R[3 * q + 2]! * cb[2]);
-      const vn = v[0]! * n[0] + v[1]! * n[1] + v[2]! * n[2];
+      const vn = v[0]! * n[0] + v[1]! * n[1] + v[2]! * n[2] - (bears ? wave.v : 0);
       if (!this.stick[j]) {
         this.touch = Math.max(this.touch, -vn);
         const on = V !== STILL ? "ship" : n !== plain ? "structure" : afloat ? "water" : "ground";
@@ -631,11 +648,12 @@ export class HeliFlight {
       for (let q = 0; q < 3; q++) M[q] = M[q]! + R[q]! * T[0]! + R[3 + q]! * T[1]! + R[6 + q]! * T[2]!;
     }
     if (!G.known) return;
+    const wave = this.swell.reduce((a, w) => a + w.h + w.v * this.tau, 0) / this.swell.length;
     for (const x of this.K.frail) {
       if (x.what === "rotor" && s.heli.rotor.omega < 6) continue;
       // (in the water its hull goes under first)
       const bears = this.wet && x.what !== "rotor" ? FLOATS.under : 0.02;
-      if (at(x.at).depth > bears) return void this.lose(x.what, this.wet ? "water" : "ground");
+      if (at(x.at).depth + wave > bears) return void this.lose(x.what, this.wet ? "water" : "ground");
     }
   }
   private lose(how: HeliLoss, by: Struck = "ground") {

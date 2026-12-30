@@ -161,7 +161,10 @@ function craftAt(
   const la = lat + n / (D * R_EQ),
     lo = lon + e / (D * R_EQ * Math.cos(lat * D));
   // (on the waves that are drawn, where they are; else as a ship of its size goes in such a sea)
-  const m = rideWaves(seaWaveAt, la * D, lo * D, head, Z.len, Z.beam) ?? { ...shipMotion(Z.len, Z.beam, hs, td, q.mmsi), level: seaTide() };
+  const m = rideWaves((y, x) => seaWaveAt("earth", y, x), la * D, lo * D, head, Z.len, Z.beam) ?? {
+    ...shipMotion(Z.len, Z.beam, hs, td, q.mmsi),
+    level: seaTide(),
+  };
   // (afloat: the sea's surface at the geoid)
   const P = placeOf(lat, lon, e, n, m.heave + m.level + geoidDeg(lat, lon));
   const L = enuAt(la, lo);

@@ -48,6 +48,7 @@ import { C_MPS, G0, M_METRES } from "../units";
 import { add as axpy, cross, dot as dot3, lin, sub as sub3 } from "../math/vec3";
 
 import type { CameraController } from "../controls";
+import { carriedView, type Floating, meets, meetTheirWater, meetWater, seaFrame, seaUnder, theirSeaFrame } from "./afloat";
 import { MAX_RANGE, add3, homeOfPose, normalize, rotateAbout, spinAxis, spinRate, unitV } from "./util";
 
 /** A vector's direction, scaled by its largest component before its length is taken (no overflow for a denormal
@@ -190,7 +191,13 @@ function fallStep(this: CameraController, simDt: number, keys: Vec3, fast: boole
             lands: VESSELS[fleet.active].lands,
           }
         : undefined;
-      const r = stepLocal(F, L, dtau, zamoToLocal(lin(dirZ, accel, dirZ, 0), F), aero, wheels);
+      // (Edmunds's water: afloat, or over it — controller/afloat.ts)
+      const push = zamoToLocal(lin(dirZ, accel, dirZ, 0), F);
+      const W = acc ? theirSeaFrame(this, F, L, axL, push, aero, dtau) : null;
+      const rides = W && "ax" in W ? W.ax : null;
+      const over = W && "over" in W ? W.over : null;
+      const r = rides ? { impact: null } : stepLocal(F, L, dtau, push, aero, wheels, !!over);
+      if (over && r.water) meetTheirWater(this, F, L, over, axL, L.w);
       const bodyName = BODY_NAMES[F.id as Body];
       if (r.touchdown)
         this.onPilotMessage?.(
@@ -211,7 +218,16 @@ function fallStep(this: CameraController, simDt: number, keys: Vec3, fast: boole
       const f1 = sphericalFrame(g.X);
       const w1 = (v: Vec3) => add3(f1.er, f1.et, f1.ep, v);
       // (the ship's attitude keeps its components on the ZAMO axes: it turns with the planet)
-      setHolePose(s, g.X, w1(cam.fwd), w1(cam.up), w1(b));
+      // (on the water its attitude is the waves')
+      const [vf, vu] = rides
+        ? carriedView(
+            axL.map((v) => localToZamo(v, F)) as [Vec3, Vec3, Vec3],
+            rides.map((v) => localToZamo(v, F)) as [Vec3, Vec3, Vec3],
+            cam.fwd,
+            cam.up,
+          )
+        : [cam.fwd, cam.up];
+      setHolePose(s, g.X, w1(vf), w1(vu), w1(b));
       s.motion = "geodesic";
       this.targetDistance = s.distance;
       this.local!.key = this.poseKeyNow();
@@ -303,7 +319,15 @@ function fallStep(this: CameraController, simDt: number, keys: Vec3, fast: boole
 
 /** Where the craft comes to rest on a body: its body-fixed place — and on a carrier's deck (a platform under it,
  *  within 2 m), its place on the deck's own frame, carried along with it. */
-export type Landed = { body: string; q: Vec3; h?: number; deck?: { pl: Platform; l: Vec3; cat?: CatStroke } };
+export type Landed = {
+  body: string;
+  q: Vec3;
+  h?: number;
+  deck?: { pl: Platform; l: Vec3; cat?: CatStroke };
+  /** on the water, afloat (controller/afloat.ts); when it was last asked whether it is [s] */
+  sea?: Floating;
+  asked?: number;
+};
 /** A catapult holding the craft (controller/trap.ts): its way on the deck's frame, where the stroke started, run
  *  along it [m] at [m/s] by a pull [m/s²], its length [m]; fired. Held, the engine at full does not roll it off. */
 export interface CatStroke {
@@ -449,10 +473,20 @@ function flyHome(this: CameraController, p: ReturnType<typeof repPose>, vRep: Ve
   } else if (this.ourLanded) {
     const L = this.ourLanded;
     const b = OUR_BODIES.find((q) => q.id === L.body)!;
+    // (on the water: it rides it, or its engine lifts it off)
+    const W = flown ? seaFrame(this, L, fwd, up, dvT, t0, simDt) : null;
+    if (W?.on) {
+      this.properTime += simDt;
+      setHomePose(s, W.X, W.fwd, W.up, W.V);
+      s.motion = "geodesic";
+      this.landed = true;
+      this.sync();
+      return t0 + simDt;
+    }
     // (standing on its gear: each leg kept on the ground as it comes — the relief's tiles refined under a craft set
     // down on their first heights, an apron's roofs and bridges smoothed in them, left an A320 parked at a stand a
     // wheel a metre in the ground, the other in the air: let go by its tug, flung onto its side)
-    if (!this.onBelly && flown && VESSELS[fleet.active].lands) {
+    if (!W && !this.onBelly && flown && VESSELS[fleet.active].lands) {
       const r = seatOnGear(this, L, fwd, up, t0);
       if (r) {
         fwd = r.fwd;
@@ -477,7 +511,12 @@ function flyHome(this: CameraController, p: ReturnType<typeof repPose>, vRep: Ve
     // (pushed along the ground past the wheels' resistance: rolling)
     const along = Math.hypot(...lin(dvT, 1, upL, -dot3(dvT, upL)));
     const rolls = flown && VESSELS[fleet.active].lands && along > 0.02 * gSurf * simDt;
-    if (dot3(dvT, upL) > gSurf * simDt * 1.001 || rolls) {
+    if (W) {
+      this.ourLanded = null;
+      this.landed = false;
+      X = W.X;
+      V = W.V;
+    } else if (dot3(dvT, upL) > gSurf * simDt * 1.001 || rolls) {
       this.ourLanded = null;
       this.landed = false;
       X = Xg;
@@ -515,7 +554,10 @@ function flyHome(this: CameraController, p: ReturnType<typeof repPose>, vRep: Ve
   // the landing gear (gear.ts): the flown craft's legs on a solid ground — springs and dampers along the
   // ground's normal, tyres, brakes —; its torque turns the craft after the frame (this.gearDw)
   // (the gear not down and locked — up, or in transit —: the belly's skids, scraping — PLAN-COCKPIT K4b)
-  const lands = flown && ground && VESSELS[fleet.active].lands;
+  // (over the water, low: no ground there for its wheels — its hull meets the sea, controller/afloat.ts)
+  const sea = flown && ground === "earth" ? seaUnder(X, t0, gearHeight(ground, X, t0)) : null;
+  if (sea && this.rolling) this.rolling = this.rollSite = null;
+  const lands = flown && ground && VESSELS[fleet.active].lands && !sea;
   const belly = lands && this.gearExt < 1 ? BELLY[fleet.active] : undefined;
   const gdef = lands ? (belly ?? GEARS[fleet.active]) : undefined;
   // (the reference point found this far in the ground: set on it — on the belly it is the gear's whole height lower)
@@ -697,7 +739,14 @@ function flyHome(this: CameraController, p: ReturnType<typeof repPose>, vRep: Ve
     }
     // rolling on the ground (no gear of its own: held on it, the wheels' friction along it, the tyres'
     // grip across — a gear's craft is on its springs, below)
-    if (!gdef && this.rolling && ground === this.rolling.body) {
+    if (sea) {
+      const Vr = sub3(V, groundVelocity("earth", X, t));
+      if (meets(X, Vr, gearHeight("earth", X, t), t)) {
+        this.ourLanded = meetWater(this, sea, X, Vr, unitV(fwd), unitV(up), t);
+        V = groundVelocity("earth", X, t);
+        break;
+      }
+    } else if (!gdef && this.rolling && ground === this.rolling.body) {
       const P = ourState(ground, t).pos;
       const n = unitV(sub3(X, P));
       const gv = groundVelocity(ground, X, t);
