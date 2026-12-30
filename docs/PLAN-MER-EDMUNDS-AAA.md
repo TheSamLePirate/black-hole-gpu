@@ -1,6 +1,7 @@
 # Plan : la mer haute qualité sur Edmunds, AAA+ (30 décembre 2026)
 
-**État : ME0 à ME5 faits, ME6 (optimisation) commencé** (branche `feat/mer-edmunds`, partie de `main` e7b213162 le 30 déc. 2026).
+**État : ME0 à ME5 faits et fusionnés dans `main` le 30 déc. 2026 avec l'accord de Sam ; ME6 (optimisation) commencé** (branche `feat/mer-optim`).
+Sam garde l'eau vert-bleu, demande la scène « Edmunds, la plage à rouleaux », et laisse au registre la marche d'un mètre au bord de l'eau.
 Base : l'étude de lecture `ETUDE-MER-EDMUNDS.md` (branche `etude/mer-edmunds`, 2a578e95d), dont **rien n'a été vu à l'image**.
 
 ## 1. Ce que Sam a décidé (30 déc. 2026)
@@ -179,7 +180,7 @@ eau des canyons : réglés.
 
 **ME4 et ME5** (30 déc. 2026, M1 Max, [planche](progress/mer-edmunds/me4-me5.jpg)) : couchant (18° N, 93° E), nuit, orage, nuages, vus ; les nuages en volume se reflètent. Le souffle des jets creuse et blanchit
 l'eau, l'ombre du vaisseau tombe sur l'eau et sur le fond, le marcheur entre jusqu'à la taille, la mer s'entend : e2e `near-edmunds-craft`. Le souffle est éprouvé avec une poussée imposée, pas en vol piloté.
-Reste à trancher par Sam : la teinte, et l'eau du canyon E, très claire comme son ciel. Pas regardé : Gargantua au ras de l'eau. Le son est émis, pas écouté.
+La teinte : gardée vert-bleu (Sam, 30 déc.). Reste à trancher : l'eau du canyon E, très claire comme son ciel. Pas regardé : Gargantua au ras de l'eau. Le son est émis, pas écouté.
 
 **ME3, la terre n'a pas bougé** (30 déc. 2026, `main` e612f98cb contre 434171f68, calculé) : 779 692 points. Globe à trois finesses, 6 000 traits de côte à 5 mm près, carrés de 3 km autour du camp, des sept
 autres sites du jeu et des rivages A, C, D et E : aucune hauteur différente, aucun signe de profondeur différent, aucun climat ni canyon changé, aucun fond remonté. La mission 7 ne nomme aucun lieu au sol.
@@ -189,7 +190,7 @@ autres sites du jeu et des rivages A, C, D et E : aucune hauteur différente, au
 1,8 % en médiane sur 50 m. Les autres rivages bordent des bassins de quelques kilomètres déjà pentus (16 à 25 % en médiane) : fond inchangé, pas de houle, les vagues du vent seules. **A, B, D et E sont de ceux-là** :
 leurs rouleaux sont ceux du vent, leur fond est celui d'avant.
 
-**Où la houle se voit, et une plage à proposer** (30 déc. 2026, à trancher par Sam) : la houle n'arrive que sur les vraies mers, qui n'ont que 3,3 % des rivages tirés au hasard. Aucun lieu proposé par le jeu n'y est : le
+**Où la houle se voit, et une plage** (30 déc. 2026, acceptée par Sam : la scène « Edmunds: the surf beach » de `settings.ts`) : la houle n'arrive que sur les vraies mers, qui n'ont que 3,3 % des rivages tirés au hasard. Aucun lieu proposé par le jeu n'y est : le
 seul au bord de l'eau, la côte turquoise (B), borde un bassin. Les vraies mers ne manquent pourtant pas : en tirant au hasard du côté éclairé, 9 163 plages tournées vers la houle en 25 s de calcul. **Proposée : 35,34287° N,
 158,99147° E**, mer au nord-ouest, étoile à 50° de haut, fond de 3 % en pente régulière, de la verdure sur la côte : [bord, rouleaux, 40 m](progress/mer-edmunds/plage-houle.jpg) (`EDM_SHORES=f`), 23,8 / 23,9 /
 28,7 ms sur le M1 Max. L'ajouter, c'est une scène de plus dans la liste, « Edmunds, la plage à rouleaux » ; rien d'autre ne change. Une seconde, à 57,8° S, est écartée : le relief y a une marche d'un mètre au

@@ -1,6 +1,6 @@
 # Ce qui flotte : les appareils posés sur l'eau, les bateaux au mouillage
 
-Plan daté du 30 décembre 2026, branche `feat/flotte` (partie de `feat/mer-edmunds`). État le 30 déc. à 08:30 UTC : **F0 à F2 faits, F3 et F5 en partie**
+Plan daté du 30 décembre 2026, branche `feat/flotte` (partie de `feat/mer-edmunds`), **fusionnée dans `main` le même jour avec l'accord de Sam** (la mer n'est plus un sol dur : accepté). État le 30 déc. à 08:30 UTC : **F0 à F2 faits, F3 et F5 en partie**
 (ci-dessous, §6), **F4 fait** ; F6 à faire. Mode normal.
 Demande de Sam (29 et 30 déc.) : « en plus des marées et ce qui flotte », Ranger ou Lander posé sur l'eau compris, une fois pour les deux
 mondes, **pas de bouées**. C'est le lot MP11 de [PLAN-MER-PROCHE-AAA](PLAN-MER-PROCHE-AAA.md).

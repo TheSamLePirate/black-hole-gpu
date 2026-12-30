@@ -55,6 +55,36 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   sur Miller et Edmunds, l'écart est léger. L'ombre du Ranger au sol et un arbre diffèrent aussi entre les deux images d'Edmunds : sans doute le chargement, **pas vérifié**.
 - **Reste** : les autres appareils et les cockpits n'ont pas été regardés ; le coût du noyau agrandi n'est pas mesuré.
 
+## Relevés en fusionnant Edmunds et ce qui flotte (30 décembre 2026, `feat/flotte`)
+
+### ~~Un vaisseau à flot ne souffle plus l'eau avec ses jets~~ (relevé et réglé le 30 décembre 2026, avant toute mise en ligne)
+
+- **Vu** : e2e `near-edmunds-craft`, le Ranger sur l'eau d'Edmunds, ses jets de ventre à 90 % : aucune poussée sur l'eau. **Cause** : à flot, son point de référence est à 0,6 m sous la surface, et la poussée s'arrêtait là.
+- **Réglé** : `near-sea.ts` pousse l'eau tant que les jets ne sont pas à plus de 2 m dessous.
+
+### ~~Edmunds : du sable clair clignote sur la plage quand on arrive de la mer, et un liseré clair borde l'eau~~ (relevé par Sam et réglé le 30 décembre 2026, avant toute mise en ligne)
+
+- **Vu** : plage à rouleaux, l'œil à 500 m du bord et 120 m de haut : deux coins de sable clair changent de taille à chaque image, avec des points blancs autour ; un liseré clair au bord de l'eau.
+- **Cause** : (1) au-delà de 900 m, la mer proche se fiait à la marque du jeu et ne demandait plus où est le rivage ; Edmunds n'a pas de marque, et tout sol plat à moins d'un mètre du niveau passait pour la mer, d'une hauteur qui
+  tremble à chaque image. (2) La couleur de son sable n'était jamais lue : la plage n'a que 13 cm à 26 m de l'eau, la lecture en voulait 20, et s'arrêtait à 160 m.
+- **Réglé** : `near-sea.wgsl` (`sceneIn`, `beachIn`) : sur un monde sans marque, le rivage seul dit ce qui est la mer. Garde : e2e `sea-strand`, 7,6 % de pixels changeants avec le défaut remis, 0,13 % sans.
+
+### ~~Un appareil perdu puis replacé garde la fenêtre « CRAFT LOST » par-dessus son nouveau vol~~ (relevé et réglé le 30 décembre 2026, vu par Sam sur kerr-mini)
+
+- **Vu** : e2e `sea-arrival`, un F-35 écrasé puis replacé par `__bh.game.flyAt` : la fenêtre reste, le temps que le crash a arrêté ne repart pas. **Cause** : seul le panneau « Placer » (`main.ts placeShip`) mettait fin à la perte ; les outils
+  du jeu appelés sans lui (fenêtre F2, `__bh.game`, quelques parcours) non.
+- **Réglé** : le placement lui-même y met fin (`game/tools.ts onPlacing`, `game/ownloss.ts placed`), sauf quand on suit un autre joueur, ou quand c'est le jeu qui rend l'épave. Test : `tests/ownloss.test.ts`.
+
+### Les salins de Giens portent des rouleaux quand on y arrive pour la première fois
+
+- **Vu** (kerr-mini, e2e `sea-arrival`, fin du vol `almanarre-first`, run `20261230-153314-propre-apres`) : derrière le tombolo, les bassins des salins sont couverts d'écume et de vagues en rond ; au passage suivant, ils sont plats.
+- **Cause** (supposée) : la carte des eaux intérieures n'est pas encore arrivée quand le rivage est lu, et les bassins passent pour la mer. La règle est celle de `main` avant cette fusion. **Piste** : relire le rivage quand cette carte
+  arrive, ou ne pas dessiner de vagues derrière une digue tant qu'elle manque ; un e2e qui y vole à froid.
+
+### Edmunds : le sable porte de fines rayures dans la direction du reflet du soleil
+
+- **Vu** (M1 Max, au ras de la plage à rouleaux, côté terre) : un léger motif rayé sur le sable, sous le soleil. C'est le sol du jeu, pas la mer proche. **Cause** : pas cherchée.
+
 ## Relevés en vol le long d'une côte (30 décembre 2026, `fix/mer-en-vol`)
 
 ### ~~En avion près d'une côte, l'image se fige plusieurs fois par seconde~~ (relevé et réglé le 30 décembre 2026, `fix/mer-en-vol`)
@@ -69,7 +99,9 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** : e2e `sea-arrival`, vols `bormes-first` et `bormes-again`, run `20261230-131928-arr-fix2` : 20 et 29 images de 0,6 à 1 s en 30 s, même quand plus rien n'est attendu. Déjà là avant la correction ci-dessus (819 à 862 ms).
 - **Cause** : la mer proche. Éteinte, aucun blocage. Quand l'œil passe d'un coup plus loin que la moitié du carré d'eau vive, l'eau rejoue ses dernières secondes en une image (`water.js runAhead`), environ 0,9 s de GPU sur
   kerr-mini. À 110 m/s, l'œil a fait cent mètres pendant ce temps, et tout recommence. Il faut une première image lente pour entrer dans la boucle : Bormes volé seul n'y entre pas, volé après l'Almanarre, toujours.
-- **Réglé** : un œil porté par un appareil (15 à 1 000 m/s) ne fait plus rejouer l'eau ; elle le fait une fois, quand il ralentit ou qu'il est jeté ailleurs (`scripts/vendor-overclock.ts`, `OURS`). Gardes : `sea-arrival` compte
+- **Réglé** : un œil porté par un appareil (15 à 1 000 m/s) ne fait plus rejouer l'eau ; elle le fait une fois, quand il ralentit ou qu'il est jeté ailleurs (`src/sea/near/carried.ts`). Un premier correctif, en ligne quelques
+  heures (`df22d6001`), mesurait la vitesse à l'horloge de la mer, qui n'avance que de 0,1 s par image : une image de 0,95 s à 110 m/s passait pour un saut, et la boucle reprenait (vu vers Edmunds sur kerr-mini). La vitesse est
+  prise à la montre depuis, et la règle est prouvée sans machine : `tests/near-carried.test.ts`, de 30 à 600 m/s, images de 0,016 à 2 s, avec les deux anciennes règles en témoins. Gardes : `sea-arrival` compte
   ces reprises en vol et en veut zéro ; `sea-jumps` en veut après un saut de la caméra et un changement d'appareil.
 
 ### ~~L'eau montre une dalle striée, un instant~~ (relevé et réglé dans la mer proche le 30 décembre 2026, `fix/mer-en-vol`, M1 Max)

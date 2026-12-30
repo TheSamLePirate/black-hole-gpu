@@ -3276,7 +3276,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-30T13:36:36Z sur `f9d3c3852` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-30T14:56:47Z sur `61472d5a4` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **185 sites de création de pipeline** (125 rendu, 60 calcul, dont 141 asynchrones) et 73 `createShaderModule` dans 56 fichiers ; **72 programmes WGSL** (35 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **85 libellés de passes** du profileur GPU (+ 22 sites à libellé dynamique).
 
@@ -3408,7 +3408,7 @@ _Généré le 2026-12-30T13:36:36Z sur `f9d3c3852` (arbre de travail). Ne pas é
 | `src/renderer.ts:17646` | compute async | `precision probe` | `probe` |
 | `src/scanner/pass.ts:261` | compute async | `scanner` | `scan` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
-| `src/sea/near-sea.ts:486` | compute async | — | — |
+| `src/sea/near-sea.ts:488` | compute async | — | — |
 | `src/ship.ts:1174` | render async | — | `deckVs`, `fs` |
 | `src/ship.ts:1215` | render async | `ship: Space Shuttle, television` | `tvVs`, `tvFs` |
 | `src/ship.ts:1224` | render async | `ship: television` | `tvSkyVs`, `tvSkyFs` |
@@ -3549,8 +3549,8 @@ _Généré le 2026-12-30T13:36:36Z sur `f9d3c3852` (arbre de travail). Ne pas é
 | `src/shaders/map.wgsl` | 630 | bodyVs (v), bodyFs (f), skyVs (v), skyFs (f), bodyDepthFs (f), lineVs (v), lineFs (f), planiVs (v), planiFs (f), markVs (v), markFs (f) |
 | `src/system/terrain-raster.ts:193` | 500 | terrainVs (v), terrainSunVs (v), terrainFs (f), thermalVs (v), thermalFs (f), ringFs (f), farVs (v), farFs (f), wirePrep (c), wireVs (v), wireFs (f), screenVs (v), inspectFs (f) |
 | `src/shaders/soho.wgsl` | 492 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
+| `src/shaders/near-sea.wgsl` | 426 | sceneIn (c), sceneSmall (c), sceneOutMain (c), beachIn (c), skyIn (c) |
 | `src/shaders/forest.wgsl` | 422 |  |
-| `src/shaders/near-sea.wgsl` | 421 | sceneIn (c), sceneSmall (c), sceneOutMain (c), beachIn (c), skyIn (c) |
 | `src/shaders/stage0.wgsl` | 409 | stage0 (c), stage0Over (c) |
 | `src/shaders/edmunds-clouds.wgsl` | 408 | marchCs (c), skyCs (c), compVs (v), compFs (f) |
 | `src/shaders/deep-sky.wgsl` | 342 | vsDeepSky (v), fsDeepSky (f) |
@@ -3722,7 +3722,7 @@ Libellés dynamiques (calculés à l'exécution) :
 - `src/renderer.ts:16654` — `label`
 - `src/renderer.ts:17796` — `label`
 - `src/renderer.ts:17806` — `label`
-- `src/sea/near-sea.ts:784` — `label`
+- `src/sea/near-sea.ts:786` — `label`
 - `src/ship.ts:1399` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)
