@@ -395,6 +395,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 05:08 UTC — La carte à pied (§19)
+
+- Contribution à la destination : expérience complète (§19) ; le marcheur lit la même carte que l'appareil, au lieu d'une image locale sans noms.
+- Réalisé (branche `feat/cartes-suite`, [PLAN-CARTES-AAA](docs/PLAN-CARTES-AAA.md) C7) : la carte en grand et la mini-carte à pied sur le moteur `ui/chart/` (Terre, Lune, Mars) ; noms des rues dès le niveau 15 ;
+  « Y aller à pied », « S'y placer », « Oublier le but » ; le but sur la boussole, la fiche, la mini-carte ; trace des pas ; TARS `interface` `walkTo`. Aucune passe ni pipeline GPU ajoutés.
+- Preuves : e2e sans fenêtre sur le Mac mini (M1) : `cartes-pied` 3/3 (nouveau, Cérès en témoin négatif), `cartes-manette` 2/2 ; unitaires `chart`, `foothud`, `tars-tools` verts ; types, Biome, gardes et cartes de preuves verts.
+- Limites : coût de la mini-carte non mesuré ; Mars à pied, l'arrivée au but en marchant, la manette à pied, l'iPad et le M1 Max non vérifiés ; sur les autres mondes, l'ancienne image locale reste.
+- Suite : les mondes de Gargantua, puis la console de l'équipage.
+
 ### 2026-12-30 05:00 UTC — Une seule carte de vol, la météo, la Lune et Mars, l'ordinateur de bord à la manette (§19)
 
 - Contribution à la destination : expérience complète (§19) ; une responsabilité (la carte du vol) à la place de trois fenêtres ; `missionmap.ts` et `routepanel.ts` retirés.

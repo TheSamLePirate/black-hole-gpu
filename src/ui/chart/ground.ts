@@ -48,6 +48,8 @@ export const warnFrom = (alt: number, agl: number): [number, number] => [alt - M
 
 const FADE = 200;
 const IN_FLIGHT = 6;
+/** the Earth's equator [m], the width of its Mercator square */
+const C_EARTH = 40_075_016.7;
 
 let worker: Worker | null | undefined;
 let seq = 0;
@@ -291,6 +293,22 @@ export class ChartGround {
     return null;
   }
 
+  /** The street written nearest a place, within `reach` [m] (null: none in the tiles shown). */
+  streetBy(lat: number, lon: number, reach: number): string | null {
+    const x = mercX(lon),
+      y = mercY(lat);
+    const m = C_EARTH * Math.cos((lat * Math.PI) / 180);
+    let best: string | null = null,
+      d = reach;
+    for (const s of this.seen)
+      for (const L of s.t?.labels ?? []) {
+        if (L.k !== "street") continue;
+        const k = Math.hypot(L.x - x, L.y - y) * m;
+        if (k < d) (d = k), (best = L.text);
+      }
+    return best;
+  }
+
   /** The names over the ground, upright; true while one still fades. `few`: a small map's, the greatest alone. */
   names(c: CanvasRenderingContext2D, V: ChartView, put: Placer, dt: number, o: { few: boolean; alt: (m: number) => string }): boolean {
     const all: ChartLabel[] = [];
@@ -324,7 +342,8 @@ export class ChartGround {
       if (x < 4 || x > V.w - 4 || y < 4 || y > V.h - 4) continue;
       const key = `${L.k}|${L.text}`;
       const same = places.get(key);
-      if (same?.some((q) => Math.hypot(q[0] - x, q[1] - y) < (L.k === "road" ? 260 : L.k === "water" ? 700 : 120))) continue;
+      if (same?.some((q) => Math.hypot(q[0] - x, q[1] - y) < (L.k === "road" ? 260 : L.k === "street" ? 320 : L.k === "water" ? 700 : 120)))
+        continue;
       const S = LOOK[L.k];
       const size = S.size * (o.few ? 0.92 : 1) + (L.k === "city" && L.rank < 14 ? 2 : 0);
       c.font = `${S.style ? `${S.style} ` : ""}${S.weight} ${size}px ${FONT}`;
@@ -399,4 +418,5 @@ const LOOK: Record<ChartLabel["k"], { size: number; weight: number; alpha: numbe
   water: { size: 11.5, weight: 500, alpha: 0.85, style: "italic", space: 0.6 },
   peak: { size: 10.5, weight: 600, alpha: 0.85 },
   road: { size: 9.5, weight: 700, alpha: 0.92 },
+  street: { size: 11, weight: 500, alpha: 0.82 },
 };

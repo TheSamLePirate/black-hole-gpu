@@ -230,6 +230,15 @@ export class ChartView {
   }
 }
 
+/** A round distance of the rings, of the scale: 0.2 km is 200 m. */
+export const stepWords = (q: number, U: { distM: number; distName: string }) =>
+  U.distM === 1000 && q < 1 ? `${Math.round(q * 1000)} m` : `${q} ${U.distName.toLowerCase()}`;
+
+/** A walker's range [km]: the streets about them; on the Moon and Mars, whose pictures are some 100 m a pixel, the craters about them. */
+export const footRange = (earth: boolean) => (earth ? 0.3 : 8);
+/** The walker's small map: its zoom as set, five levels wider where the ground's picture is that coarse. */
+export const footZoom = (zoom: number, earth: boolean) => (earth ? zoom : zoom - 5);
+
 /** The range [km] that suits a flight: some 80 s ahead, the ground close when rolling or low and slow. */
 export function autoRange(gs: number, agl: number): number {
   // (out of the air: the ground under the orbit)

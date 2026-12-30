@@ -156,6 +156,12 @@
 /* (the tablet open: its place is the plan's) */
 .fl-root.mapview:not(.tab-off) .jm-stage.full .jm-side { display: none; }
 .fl-root.mapview:not(.tab-off) .jm-stage.full .jm-card { left: var(--fc-l); }
+/* (on foot: neither the plan nor the craft's computer; the card at the left, under the views) */
+.jm-stage.foot :is(.jm-side, [data-testid="jm-prof"]) { display: none !important; }
+.jm-stage.foot.full .jm-card { left: 14px; }
+.fl-root.mapview.map-foot { --fc-l: 14px !important; --fc-r: 14px !important; }
+.fl-root[data-density].mapview.map-foot > .fc-root:not([hidden]) { display: none !important; }
+.fl-root.mapview.map-foot :is(.fl-maptablet, .fl-ms-autos) { display: none; }
 /* (the layers opened: over the search) */
 .jm-stage.full .jm-layers:not([hidden]) { z-index: 6; }
 .jm-stage.full .jm-foot {

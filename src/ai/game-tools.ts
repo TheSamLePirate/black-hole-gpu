@@ -150,6 +150,8 @@ export interface GameHost {
   skyGoTo(kind: "constellation" | "star", index: number): void;
   map(on: boolean, tab?: "orbit" | "globe" | "map" | "tac"): void;
   /** the tactical chart: its ground, its range [km], a place it is taken to, the craft followed again */
+  /** on foot: the place walked to (null: none any more); why not */
+  walkTo?(p: { lat: number; lon: number } | null): string | null;
   chart(o: { base?: "night" | "relief" | "satellite"; rangeKm?: number; lat?: number; lon?: number; follow?: boolean }): void;
   localMap?: { state(): unknown; zoom(value: number): number };
   hudDensity(n: 0 | 1 | 2): void;
@@ -1998,6 +2000,11 @@ function allTools(h: GameHost): Tool[] {
         mapLat: { type: "number", minimum: -84, maximum: 84, description: "With mapLon: the tactical chart taken to that place [°]." },
         mapLon: { type: "number", minimum: -180, maximum: 180 },
         mapFollow: { type: "boolean", description: "The tactical chart back on the craft." },
+        walkTo: {
+          type: "boolean",
+          description:
+            "On foot, with mapLat and mapLon: that place the goal walked to, on the compass and the maps. false: the goal forgotten.",
+        },
         mapZoom: {
           type: "number",
           minimum: 0,
@@ -2030,6 +2037,11 @@ function allTools(h: GameHost): Tool[] {
             lon: a.mapLon as number,
             follow: a.mapFollow as boolean,
           });
+        if (a.walkTo !== undefined) {
+          if (a.walkTo && (a.mapLat === undefined || a.mapLon === undefined)) throw new Error("walkTo needs mapLat and mapLon");
+          const why = h.walkTo?.(a.walkTo ? { lat: a.mapLat as number, lon: a.mapLon as number } : null);
+          if (why) throw new Error(why);
+        }
         if (a.mapZoom !== undefined) {
           h.map(true, "map");
           h.localMap?.zoom(Number(a.mapZoom));

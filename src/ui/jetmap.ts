@@ -28,7 +28,7 @@ import { CATEGORY_COLOUR, type ChartWeather } from "./chart/weather";
 import { type ChartPlan, clockOf as hms, fieldPoint } from "./chart/plan";
 import type { ChartBase } from "./chart/paint";
 import { BODY_RADIUS, type ChartBody } from "./chart/urls";
-import { autoRange, ChartView, MIN_ZOOM } from "./chart/view";
+import { autoRange, ChartView, footRange, footZoom, MAX_ZOOM, MIN_ZOOM, stepWords } from "./chart/view";
 import { FONT, MONO } from "./hudkit";
 import { el as h } from "./kit";
 import { longPress, Pinch } from "./pinch";
@@ -67,6 +67,10 @@ export interface JetMapData {
   body?: ChartBody;
   /** a spacecraft: a place is landed at, not flown to */
   space?: boolean;
+  /** someone on foot, `hdg` the way they look: a place is walked to (the route's one point: where they go) */
+  foot?: boolean;
+  /** more places marked (on foot: the craft they left) */
+  points?: { lat: number; lon: number; name: string; col: string }[];
   /** out of the air: the ground track ahead and the plan's, the sites and the craft on the way (ui/groundtrack.ts chartOver) */
   orbit?: {
     ahead: { lat: number; lon: number }[];
@@ -79,8 +83,41 @@ export interface JetMapData {
  *  armed (engaged), its join by vectors or by its published transition. */
 export type ApproachAction = "choose" | "end" | "auto" | "arm" | "vectors" | "iaf";
 
+/** What is asked of a place clicked: flown to, added to the plan, landed at; on foot: walked to, no longer, stood at at once. */
+export type PlaceAction = "go" | "add" | "land" | "walk" | "forget" | "stand";
+
 /** The range's steps by their number (automation, tests): the middle to the nearer edge [km] — the wheel is continuous. */
 export const JETMAP_RANGES = [2, 5, 10, 20, 40, 80, 160, 320] as const;
+
+/** A walk's pace [m/s]: what a distance on foot takes, standing still. */
+const WALK = 1.5;
+
+/** Someone on foot: a dot, the sight's cone before it (`a`: its way on the screen [rad from up]). */
+function walker(c: CanvasRenderingContext2D, x: number, y: number, a: number, k: number) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(a);
+  c.scale(k, k);
+  const g = c.createRadialGradient(0, 0, 4, 0, 0, 46);
+  g.addColorStop(0, "rgba(99, 220, 232, 0.55)");
+  g.addColorStop(1, "rgba(99, 220, 232, 0)");
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.arc(0, 0, 46, -Math.PI / 2 - 0.52, -Math.PI / 2 + 0.52);
+  c.closePath();
+  c.fillStyle = g;
+  c.fill();
+  c.beginPath();
+  c.arc(0, 0, 6.5, 0, 2 * Math.PI);
+  c.fillStyle = "#63dce8";
+  c.strokeStyle = "#ffffff";
+  c.lineWidth = 2.4;
+  c.shadowColor = "rgba(0, 0, 0, 0.8)";
+  c.shadowBlur = 5;
+  c.stroke();
+  c.fill();
+  c.restore();
+}
 
 /** The altitude's colour on the trace [m]: low warm, high cold. */
 function altColour(h: number): string {
@@ -212,7 +249,7 @@ export class JetMap {
   /** an airfield's card's action (RD11): flown direct, added to the plan */
   onField: (action: "direct" | "add", f: Airfield) => void = () => {};
   /** a place's: flown to, added to the plan, chosen to land at */
-  onPlace: (action: "go" | "add" | "land", name: string, lat: number, lon: number) => void = () => {};
+  onPlace: (action: PlaceAction, name: string, lat: number, lon: number) => void = () => {};
   /** where each airfield was drawn [CSS px], for the clicks */
   private fieldHits: { f: Airfield; x: number; y: number }[] = [];
   /** zoomed out past the chart's widest: the globe may take over */
@@ -641,7 +678,7 @@ export class JetMap {
         return this.kick();
       }
     }
-    if (!tk && this.full && this.plan) {
+    if (!tk && this.full && this.plan && !this.last?.foot) {
       const w = near(this.wpHits, 12).best;
       if (w) {
         this.plan.select(w.i);
@@ -699,16 +736,21 @@ export class JetMap {
     const g = d ? greatCircle(d.lat, d.lon, lat, lon, EARTH_R) : null;
     c.append(h("div", "jm-card-code", name || tr({ fr: "Ce lieu", en: "This place" })), h("div", "jm-card-row", fmtLatLon(lat, lon, 4)));
     const facts = [
-      g ? `${deg3(g.bearingDeg)}° · ${U.fDist(g.dist, 1)}` : "",
+      g ? `${deg3(g.bearingDeg)}° · ${d!.foot && g.dist < 1000 ? `${Math.round(g.dist)} m` : U.fDist(g.dist, 1)}` : "",
       z !== null ? `${t("Elevation")} ${U.fAlt(this.ground.body === "earth" ? Math.max(z, 0) : z)}` : "",
-      g && d && d.gs > 20 ? hms(g.dist / d.gs) : "",
+      g && d?.foot ? hms(g.dist / Math.max(d.gs, WALK)) : g && d && d.gs > 20 ? hms(g.dist / d.gs) : "",
     ].filter(Boolean);
     c.append(h("div", "jm-card-row", facts.join(" · ")));
     const acts = h("div", "jm-card-acts");
     // (a point's name as a plan writes it: 4549N00656E)
     const dm = (v: number, n: number) =>
       `${String(Math.floor(Math.abs(v))).padStart(n, "0")}${String(Math.floor((Math.abs(v) % 1) * 60)).padStart(2, "0")}`;
-    const say = name || `${dm(lat, 2)}${lat >= 0 ? "N" : "S"}${dm(lon, 3)}${lon >= 0 ? "E" : "W"}`;
+    // (on foot: the street it is by)
+    const say =
+      name ||
+      (d?.foot
+        ? (this.ground.streetBy(lat, lon, 60) ?? fmtLatLon(lat, lon, 4))
+        : `${dm(lat, 2)}${lat >= 0 ? "N" : "S"}${dm(lon, 3)}${lon >= 0 ? "E" : "W"}`);
     const b = (label: string, id: string, f: () => void) => {
       const e = h("button", "", label) as HTMLButtonElement;
       e.dataset.testid = id;
@@ -719,7 +761,11 @@ export class JetMap {
       };
       acts.append(e);
     };
-    if (d?.space) b(tr({ fr: "Atterrir ici", en: "Land here" }), "jm-land", () => this.onPlace("land", say, lat, lon));
+    if (d?.foot) {
+      b(tr({ fr: "Y aller à pied", en: "Walk there" }), "jm-walk", () => this.onPlace("walk", say, lat, lon));
+      b(tr({ fr: "S'y placer", en: "Stand there" }), "jm-stand", () => this.onPlace("stand", say, lat, lon));
+      if (d.route.length) b(tr({ fr: "Oublier le but", en: "Forget the goal" }), "jm-forget", () => this.onPlace("forget", say, lat, lon));
+    } else if (d?.space) b(tr({ fr: "Atterrir ici", en: "Land here" }), "jm-land", () => this.onPlace("land", say, lat, lon));
     else b(t("Fly to"), "jm-go", () => this.onPlace("go", say, lat, lon));
     if (d?.editable) b(t("Add to the plan"), "jm-add-place", () => this.onPlace("add", say, lat, lon));
     acts.append(this.cross());
@@ -816,6 +862,8 @@ export class JetMap {
 
   /** An airfield's card: its codes, name, town, elevation, runways (their names, lengths, surfaces), its actions. */
   private showCard(f: Airfield) {
+    // (on foot: a place like another)
+    if (this.last?.foot) return this.showPlace(f.lat, f.lon, f.name);
     const U = unitsFor(this.s);
     const c = this.card;
     this.pin = null;
@@ -1099,7 +1147,7 @@ export class JetMap {
       this.rangeWant = null;
     } else if (this.auto && V.follow) {
       // (the range by the speed, moved only once it is a third off: never breathing)
-      const want = V.zoomForRange(autoRange(d.gs, d.agl ?? d.alt), d.lat);
+      const want = V.zoomForRange(d.foot ? footRange((d.body ?? "earth") === "earth") : autoRange(d.gs, d.agl ?? d.alt), d.lat);
       if (Math.abs(want - V.zoomTo) > 0.45) V.zoomBy(want - V.zoomTo);
     }
     let more = V.step(dt);
@@ -1115,7 +1163,7 @@ export class JetMap {
     const level = off ? (under ?? 0) + (d.agl ?? d.alt) : d.alt;
     const agl = d.agl ?? d.alt;
     // (nor parked: nothing to warn of)
-    const parked = agl < 12 && d.gs < 12;
+    const parked = !!d.foot || (agl < 12 && d.gs < 12);
     this.ground.warn = this.on.terrain && !parked && !(off && (under === null || agl > 20_000)) ? { alt: level, agl } : null;
     const wx = this.on.weather && !off ? this.weather : null;
     if (wx) wx.dress(this.ground);
@@ -1142,6 +1190,75 @@ export class JetMap {
     this.syncDom(d, U, full);
     this.drawMs = performance.now() - t0;
     if (more) this.kick();
+  }
+
+  private miniView = new ChartView();
+  private miniAt = 0;
+  /**
+   * The walker's small map (ui/foothud.ts), on its own canvas with this map's ground — its tiles, its names: heading up, the walker at the
+   * middle. True while it still changes (a tile coming in, a name fading): to be drawn again.
+   */
+  mini(cv: HTMLCanvasElement, d: JetMapData, zoom: number): boolean {
+    const w = cv.clientWidth,
+      H = cv.clientHeight;
+    if (w < 20 || H < 20) return true;
+    const now = performance.now();
+    const dt = Math.min(0.2, (now - this.miniAt) / 1000);
+    this.miniAt = now;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(H * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(H * dpr);
+    }
+    this.world(d.body ?? "earth");
+    const V = this.miniView;
+    V.k = this.view.k;
+    V.w = w;
+    V.h = H;
+    V.zoom = V.zoomTo = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, footZoom(zoom, (d.body ?? "earth") === "earth")));
+    V.track(d.lat, d.lon, -d.hdg);
+    V.rot = V.rotTo = -d.hdg;
+    V.step(0);
+    const c = cv.getContext("2d")!;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = this.ground.body !== "earth" ? "#14161a" : "#0c1a24";
+    c.fillRect(0, 0, w, H);
+    this.ground.warn = this.ground.skin = null;
+    let more = this.ground.draw(c, V, dpr, now);
+    const x = w / 2,
+      y = H / 2;
+    this.put.clear();
+    this.put.take(x - 14, y - 14, x + 14, y + 14);
+    more = this.ground.names(c, V, this.put, dt, { few: true, alt: (m) => `${Math.round(m)}` }) || more;
+    // where they go, what they left: on the disc's rim when it is farther
+    const rim = Math.min(w, H) / 2 - 11;
+    const goal = d.route[0];
+    for (const q of [...(d.points ?? []), ...(goal ? [{ ...goal, col: "#ff5ce1" }] : [])]) {
+      const [a, b] = V.project(q.lat, q.lon);
+      const l = Math.hypot(a - x, b - y);
+      const f = l > rim ? rim / l : 1;
+      const px = x + (a - x) * f,
+        py = y + (b - y) * f;
+      if (q.col === "#ff5ce1") {
+        c.beginPath();
+        c.setLineDash([5, 5]);
+        c.moveTo(x, y);
+        c.lineTo(px, py);
+        c.strokeStyle = q.col;
+        c.lineWidth = 2;
+        c.stroke();
+        c.setLineDash([]);
+      }
+      c.beginPath();
+      c.arc(px, py, f < 1 ? 4 : 5.5, 0, 2 * Math.PI);
+      c.fillStyle = q.col;
+      c.strokeStyle = "rgba(3, 8, 12, 0.9)";
+      c.lineWidth = 2.5;
+      c.stroke();
+      c.fill();
+    }
+    walker(c, x, y, 0, 1);
+    return more || !this.ground.complete;
   }
 
   /** Another world under the craft: its ground, its names, its size; the Earth's own — the plan, the weather — with it. */
@@ -1234,19 +1351,19 @@ export class JetMap {
       const run = (l: { lat: number; lon: number }[]) => l.map((q) => at(q.lat, q.lon));
       line([[cx, cy], ...run(d.orbit.ahead)], "#7fdcff", 2, [7, 5]);
       line(run(d.orbit.plan), "#ffb35c", 2, [3, 4]);
-      for (const q of d.orbit.points) {
-        if (q.track) line(run(q.track), q.col, 1, [4, 5]);
-        const [x, y] = at(q.lat, q.lon);
-        c.beginPath();
-        c.arc(x, y, 4, 0, 2 * Math.PI);
-        c.strokeStyle = "rgba(3, 8, 12, 0.9)";
-        c.lineWidth = 4;
-        c.stroke();
-        c.strokeStyle = q.col;
-        c.lineWidth = 1.8;
-        c.stroke();
-        if (this.put.put(x + 6, y - 8, x + 12 + q.name.length * 6.5, y + 8)) text(q.name, x + 9, y, q.col, 11);
-      }
+      for (const q of d.orbit.points) if (q.track) line(run(q.track), q.col, 1, [4, 5]);
+    }
+    for (const q of [...(d.orbit?.points ?? []), ...(d.points ?? [])]) {
+      const [x, y] = at(q.lat, q.lon);
+      c.beginPath();
+      c.arc(x, y, 4, 0, 2 * Math.PI);
+      c.strokeStyle = "rgba(3, 8, 12, 0.9)";
+      c.lineWidth = 4;
+      c.stroke();
+      c.strokeStyle = q.col;
+      c.lineWidth = 1.8;
+      c.stroke();
+      if (this.put.put(x + 6, y - 8, x + 12 + q.name.length * 6.5, y + 8)) text(q.name, x + 9, y, q.col, 11);
     }
     // the flight plan: its legs on their great circles, the active one bright, its points
     this.wpHits = [];
@@ -1280,7 +1397,7 @@ export class JetMap {
         c.fill();
         // (an airfield's own code is written beside its runways)
         if ((full || p.active) && !(this.on.fields && /^[A-Z]{4}$/.test(p.name)))
-          text(p.name.slice(0, 18), x + 10, y + 11, p.active ? "#ff8dea" : "#ffe3f9", full ? 12 : 10.5);
+          text(p.name.slice(0, d.foot ? 40 : 18), x + 10, y + 11, p.active ? "#ff8dea" : "#ffe3f9", full ? 12 : 10.5);
       });
     }
     // the taxi route: a wide magenta band over the taxiways it rolls along
@@ -1555,23 +1672,26 @@ export class JetMap {
         c.stroke();
       }
     }
-    // the craft: its nose its heading
-    c.save();
-    c.translate(cx, cy);
-    c.rotate(d.hdg + rot);
-    c.scale(full ? 1.35 : 1.15, full ? 1.35 : 1.15);
-    c.beginPath();
-    c.moveTo(0, -10);
-    c.lineTo(6.5, 7);
-    c.lineTo(0, 3.4);
-    c.lineTo(-6.5, 7);
-    c.closePath();
-    c.strokeStyle = "rgba(2, 8, 12, 0.9)";
-    c.lineWidth = 3.4;
-    c.stroke();
-    c.fillStyle = "#ffffff";
-    c.fill();
-    c.restore();
+    // the craft: its nose its heading; someone on foot: a dot, and what they look at
+    if (d.foot) walker(c, cx, cy, d.hdg + rot, full ? 1.25 : 1);
+    else {
+      c.save();
+      c.translate(cx, cy);
+      c.rotate(d.hdg + rot);
+      c.scale(full ? 1.35 : 1.15, full ? 1.35 : 1.15);
+      c.beginPath();
+      c.moveTo(0, -10);
+      c.lineTo(6.5, 7);
+      c.lineTo(0, 3.4);
+      c.lineTo(-6.5, 7);
+      c.closePath();
+      c.strokeStyle = "rgba(2, 8, 12, 0.9)";
+      c.lineWidth = 3.4;
+      c.stroke();
+      c.fillStyle = "#ffffff";
+      c.fill();
+      c.restore();
+    }
     if (this.profile) {
       const bh = full ? 120 : Math.round(H * 0.3) - 18;
       const box = full
@@ -1589,7 +1709,7 @@ export class JetMap {
   /** Two rings a round distance apart about the craft; on the outer one the compass. */
   private rings(c: CanvasRenderingContext2D, cx: number, cy: number, R: number, mpp: number, U: Units, full: boolean, day: boolean) {
     const u = U.distM;
-    const step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].findLast((q) => q * u <= R * 0.52) ?? 0.1;
+    const step = [0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].findLast((q) => q * u <= R * 0.52) ?? 0.02;
     const r1 = (step * u) / mpp;
     const ink = day ? "rgba(20, 50, 70, 0.55)" : "rgba(150, 215, 245, 0.42)";
     c.strokeStyle = ink;
@@ -1628,7 +1748,7 @@ export class JetMap {
     c.fillStyle = day ? "#1f3d50" : "rgba(190, 226, 244, 0.95)";
     c.strokeStyle = day ? "rgba(255, 255, 255, 0.8)" : "rgba(3, 8, 12, 0.8)";
     c.lineWidth = 3;
-    const said = `${step} ${U.distName.toLowerCase()}`;
+    const said = stepWords(step, U);
     c.strokeText(said, cx + r1 * 0.707, cy + r1 * 0.707);
     c.fillText(said, cx + r1 * 0.707, cy + r1 * 0.707);
   }
@@ -1830,7 +1950,8 @@ export class JetMap {
     text: (s: string, x: number, y: number, col: string, size?: number) => void,
   ) {
     const u = U.distM;
-    const q = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].findLast((v) => (v * u) / mpp <= 90) ?? 0.05;
+    const q =
+      [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].findLast((v) => (v * u) / mpp <= 90) ?? 0.01;
     const l = (q * u) / mpp;
     c.beginPath();
     c.moveTo(x, y - 5);
@@ -1843,7 +1964,7 @@ export class JetMap {
     c.strokeStyle = "#e6f1f8";
     c.lineWidth = 1.5;
     c.stroke();
-    text(`${q} ${U.distName.toLowerCase()}`, x + l + 6, y - 3, "#e6f1f8", 10.5);
+    text(stepWords(q, U), x + l + 6, y - 3, "#e6f1f8", 10.5);
   }
 
   // ------------------------------------------------------------------------------------ round the map
@@ -1879,14 +2000,14 @@ export class JetMap {
     ];
     if (next && g)
       cells.push([
-        tr({ fr: "PROCHAIN POINT", en: "NEXT POINT" }),
-        `${next.name} · ${deg3(g.bearingDeg)}° · ${U.fDist(g.dist, 1)}${d.gs > 20 ? ` · ${hms(g.dist / d.gs)}` : ""}`,
+        d.foot ? tr({ fr: "BUT", en: "GOAL" }) : tr({ fr: "PROCHAIN POINT", en: "NEXT POINT" }),
+        `${next.name} · ${deg3(g.bearingDeg)}° · ${d.foot && g.dist < 1000 ? `${Math.round(g.dist)} m` : U.fDist(g.dist, 1)}${d.foot || d.gs > 20 ? ` · ${hms(g.dist / Math.max(d.gs, WALK))}` : ""}`,
         "next",
       ]);
     if (p && pg)
       cells.push([
         tr({ fr: "SOUS LE CURSEUR", en: "UNDER THE POINTER" }),
-        `${z !== null ? `${U.fAlt(Math.max(0, z))} · ` : ""}${deg3(pg.bearingDeg)}° · ${U.fDist(pg.dist, 1)}`,
+        `${z !== null ? `${U.fAlt(Math.max(0, z))} · ` : ""}${deg3(pg.bearingDeg)}° · ${d.foot && pg.dist < 1000 ? `${Math.round(pg.dist)} m` : U.fDist(pg.dist, 1)}`,
         "ptr",
       ]);
     const key = cells.map((q) => q.join("·")).join("|");

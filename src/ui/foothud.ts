@@ -10,7 +10,7 @@
 // turning is the browser's).
 
 import { compassPoint, fmtLatLon, greatCircle, POINTS } from "../game/geo";
-import { t } from "../i18n";
+import { t, tr } from "../i18n";
 import { el as h } from "./kit";
 import { LocalGroundMap, type LocalPlace } from "./local-ground-map";
 
@@ -74,6 +74,11 @@ export interface FootHudDeps {
   marks(): CompassMark[];
   /** the minimap's ground (the local map's place, with its planisphere) */
   local(): LocalPlace | null;
+  /** the chart drawn about the walker on the minimap (the Earth, the Moon, Mars — ui/jetmap.ts mini): whether it still changes;
+   *  null: no chart of this world, the local ground's picture then */
+  chart(cv: HTMLCanvasElement, zoom: number): boolean | null;
+  /** the place walked to, or null */
+  goal(): { lat: number; lon: number; name: string } | null;
   /** a world's name */
   bodyName(id: string): string;
   /** the full map */
@@ -91,6 +96,11 @@ export class FootHud {
   private spin = h("div", "fh-spin");
   private map = new LocalGroundMap();
   private north = h("b", "fh-north", "N");
+  private chart = h("canvas", "fh-chart") as HTMLCanvasElement;
+  private rim = h("b", "fh-rim", "N");
+  private chartAt = 0;
+  private chartKey = "";
+  private charted: boolean | null = null;
   private zoomLabel = h("span", "fh-zoom");
   private at = 0;
   private mapAt = 0;
@@ -108,6 +118,7 @@ export class FootHud {
       ["speed", t("SPEED")],
       ["hdg", t("HEADING")],
       ["craft", t("CRAFT")],
+      ["goal", tr({ fr: "BUT", en: "GOAL" })],
     ] as const) {
       const row = h("div", `fh-row fh-${k}`);
       const v = h("b");
@@ -136,7 +147,7 @@ export class FootHud {
       };
       zoom.append(b);
     }
-    this.mini.append(this.spin, me, zoom, this.zoomLabel);
+    this.mini.append(this.spin, this.chart, this.rim, me, zoom, this.zoomLabel);
     this.mini.dataset.testid = "foot-minimap";
     this.mini.title = t("The ground around you, the way you look upward — wheel: zoom · click: the full map (M)");
     this.mini.onclick = () => d.openMap();
@@ -165,12 +176,37 @@ export class FootHud {
     if (on === this.shown) return;
     this.shown = on;
     this.root.hidden = !on;
-    this.mapKey = "";
+    this.mapKey = this.chartKey = "";
+  }
+
+  /** The chart on the minimap: when the walker moved a pixel or turned a degree, thirty times a second at most; while it still loads, ten. */
+  private drawChart(now: number) {
+    if (now - this.chartAt < 32) return;
+    const p = this.d.place();
+    if (!p) return;
+    const m = (2 * Math.PI * p.radiusM * Math.cos((p.lat * Math.PI) / 180)) / 256 / 2 ** this.map.zoom / 111_000;
+    const g = this.d.goal();
+    const key = `${p.body}:${Math.round(p.lat / m)}:${Math.round(p.lon / m)}:${Math.round(p.viewDeg)}:${this.map.zoom}:${g?.lat}:${g?.lon}`;
+    if (key === this.chartKey && !(this.charted && now - this.chartAt > 100) && now - this.chartAt < 2000) return;
+    this.chartKey = key;
+    this.chartAt = now;
+    const was = this.charted === null;
+    this.charted = this.d.chart(this.chart, this.map.zoom);
+    if (was !== (this.charted === null) || !this.mini.dataset.chart) {
+      this.mini.classList.toggle("charted", this.charted !== null);
+      this.mini.dataset.chart = String(this.charted !== null);
+    }
+    // (it does not spin in a disc, its names upright: the north walks round the rim)
+    const a = (-p.viewDeg * Math.PI) / 180,
+      r = this.chart.clientWidth / 2 - 11;
+    this.rim.style.transform = `translate(calc(-50% + ${(Math.sin(a) * r).toFixed(1)}px), calc(-50% - ${(Math.cos(a) * r).toFixed(1)}px))`;
   }
 
   /** Each frame: drawn ten times a second at most. */
   update(now = performance.now()) {
-    if (!this.shown || now - this.at < 100) return;
+    if (!this.shown) return;
+    this.drawChart(now);
+    if (now - this.at < 100) return;
     this.at = now;
     const p = this.d.place();
     if (!p) return;
@@ -178,6 +214,9 @@ export class FootHud {
     const g = craft ? greatCircle(p.lat, p.lon, craft.lat, craft.lon, p.radiusM) : null;
     const marks = this.d.marks();
     if (g) marks.unshift({ id: "craft", label: t("CRAFT"), az: g.bearingDeg, col: "#ffc85a", note: groundDist(g.dist) });
+    const goal = this.d.goal();
+    const w = goal ? greatCircle(p.lat, p.lon, goal.lat, goal.lon, p.radiusM) : null;
+    if (w) marks.unshift({ id: "goal", label: tr({ fr: "BUT", en: "GOAL" }), az: w.bearingDeg, col: "#ff8dea", note: groundDist(w.dist) });
     this.drawCompass(p.viewDeg, marks);
     // (the place)
     const R = this.cardRows;
@@ -193,10 +232,16 @@ export class FootHud {
       g ? `${groundDist(g.dist)} · ${String(Math.round(g.bearingDeg) % 360).padStart(3, "0")}° ${compassPoint(g.bearingDeg, pts)}` : "—",
     );
     R.craft!.parentElement!.hidden = !g;
+    set(
+      "goal",
+      w ? `${groundDist(w.dist)} · ${String(Math.round(w.bearingDeg) % 360).padStart(3, "0")}° ${compassPoint(w.bearingDeg, pts)}` : "—",
+    );
+    R.goal!.parentElement!.hidden = !w;
     // (the minimap: turned with the view; its picture again when the walker moved a few pixels on it)
     this.spin.style.transform = `rotate(${-p.viewDeg}deg)`;
     this.north.style.transform = `translate(-50%, -50%) rotate(${p.viewDeg}deg)`;
-    const local = this.d.local();
+
+    const local = this.charted === null ? this.d.local() : null;
     if (local) {
       const mpp = this.map.metresPerPixel();
       const key = `${local.body}:${Math.round((p.lat * 111_000) / (4 * mpp))}:${Math.round((p.lon * 111_000) / (4 * mpp))}:${this.map.zoom}:${local.surfaceStatus}:${!!local.contact}`;

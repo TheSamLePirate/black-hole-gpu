@@ -4192,10 +4192,61 @@ async function main() {
         marks.push({ kind: "carrier", lat: k.P.lat, lon: k.P.lon, hdg: (k.sp.heading * 180) / Math.PI, label: k.sp.kind });
     return marks;
   };
+  // on foot (PLAN-CARTES-AAA C7): the way walked, the place walked to — the chart's, the minimap's, the compass's
+  const foot = {
+    body: "",
+    trail: [] as import("./controller/owntrack").TrackPoint[],
+    goal: null as { lat: number; lon: number; name: string } | null,
+  };
+  /** Each frame on foot: a point of the trail every 2 m (a jump: afresh), the goal reached said and let go; off foot, all forgotten. */
+  const footStep = () => {
+    const p = camera.character.place();
+    if (!p || p.body !== foot.body) {
+      foot.trail = [];
+      foot.goal = null;
+      foot.body = p?.body ?? "";
+    }
+    if (!p) return;
+    const last = foot.trail.at(-1);
+    const moved = last ? greatCircle(last.lat, last.lon, p.lat, p.lon, p.radiusM).dist : Infinity;
+    if (moved > 200) foot.trail = [];
+    if (moved > 2) {
+      foot.trail.push({ lat: p.lat, lon: p.lon, alt: p.altM, t: camera.trailT });
+      if (foot.trail.length > 1500) foot.trail.splice(0, 300);
+    }
+    const g = foot.goal;
+    if (g && greatCircle(p.lat, p.lon, g.lat, g.lon, p.radiusM).dist < 5) {
+      foot.goal = null;
+      panel.toast(tr({ fr: `Arrivé : ${g.name}`, en: `There: ${g.name}` }));
+    }
+  };
+  const footChart = (): import("./ui/jetmap").JetMapData | null => {
+    const p = camera.character.place();
+    if (!p || (p.body !== "earth" && p.body !== "moon" && p.body !== "mars")) return null;
+    const craft = flightHud.ground.localPlace()?.vessel ?? null;
+    return {
+      ...{ body: p.body, lat: p.lat, lon: p.lon, alt: p.altM, agl: p.aglM, hdg: (p.viewDeg * Math.PI) / 180, gs: p.speedMs },
+      ...{ foot: true, space: false, editable: false, pred: [], tracks: [], appr: null, team: [], trail: foot.trail },
+      route: foot.goal ? [{ ...foot.goal, active: true }] : [],
+      points: craft ? [{ ...craft, name: VESSELS[fleet.active].name, col: "#ffc85a" }] : [],
+    };
+  };
+  const footPlace = (action: "walk" | "forget" | "stand", name: string, lat: number, lon: number) => {
+    if (action === "stand") {
+      const why = camera.character.start(camera.character.body, lat, lon);
+      if (why) return void panel.toast(why);
+      foot.trail = [];
+      touch();
+      return void panel.toast(name);
+    }
+    foot.goal = action === "walk" ? { lat, lon, name } : null;
+    panel.toast(action === "walk" ? `${tr({ fr: "But", en: "Goal" })} · ${name}` : tr({ fr: "But oublié", en: "Goal forgotten" }));
+  };
   const flightHud: FlightHud = new FlightHud(settings, {
     // (the tactical map — ui/jetmap.ts, PLAN-RADAR-AAA RD15: the craft over the Earth in its air, its trace, its path
     // ahead, its plan, the airfields, the picture)
     jetMap: (): import("./ui/jetmap").JetMapData | null => {
+      if (camera.character.active) return footChart();
       // (a helicopter: on the ground too — it goes where its map says)
       const heli = camera.piloting ? camera.heliNow() : null;
       // (another player's craft looked at: placed, not flown — his place on the map all the same, not ours where we left it)
@@ -4265,6 +4316,7 @@ async function main() {
     },
     // (a place of the tactical map — PLAN-CARTES-AAA C2 —: the mission map's « Fly to », or one point more at the plan's end)
     placeAction: (action, name, lat, lon) => {
+      if (action === "walk" || action === "forget" || action === "stand") return footPlace(action, name, lat, lon);
       if (action === "go") return void panel.toast(camera.routeFlyTo(name, lat, lon));
       if (action === "land") {
         // (a spacecraft: the place its entry aims at, the computer's LAND page opened on it)
@@ -4429,6 +4481,11 @@ async function main() {
       const p = flightHud.ground.localPlace?.();
       return p ? { ...p, ...(p.body === "earth" && p.contact ? {} : flightHud.ground.atlas(p.body)) } : null;
     },
+    chart: (cv, zoom) => {
+      const d = footChart();
+      return d ? flightHud.tacMap.mini(cv, d, zoom) : null;
+    },
+    goal: () => foot.goal,
     bodyName: (id) => BODY_NAMES[id as Target] ?? id,
     openMap: () => {
       if (!flightHud.mapView) flightHud.toggleMapView();
@@ -11572,6 +11629,11 @@ async function main() {
       if (on && tab) flightHud.setMapTab(tab);
     },
     chart: (o) => flightHud.tacMap.apply(o),
+    walkTo: (p) => {
+      if (!camera.character.active) return tr({ fr: "Personne à pied", en: "Nobody on foot" });
+      footPlace(p ? "walk" : "forget", p ? fmtLatLon(p.lat, p.lon, 4) : "", p?.lat ?? 0, p?.lon ?? 0);
+      return null;
+    },
     localMap: {
       state: () => flightHud.ground.localMap.state(),
       zoom: (value) => {
@@ -13860,6 +13922,8 @@ async function main() {
       padCard.update(now);
       armCard.update(now);
       autoStrip.update(now);
+      footStep();
+      flightHud.onFoot(camera.character.active);
       footHud.show(camera.character.active && !flightHud.mapView);
       footHud.update(now);
       sceneryHitboxes.update(

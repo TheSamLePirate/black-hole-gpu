@@ -212,7 +212,8 @@ function advanceMethod(this: CameraController, dt: number, time?: number): boole
   const polled = this.scripted ? null : this.padFrame !== undefined ? this.padFrame : this.pad.poll();
   // (the full-screen map open: it takes its part of the pad first — input/mappad.ts —, the craft reads the rest; not the drone's, both
   // its sticks fly it)
-  const pad = polled && this.piloting && fleet.active !== "drone" ? (this.mapPad?.(polled, dt) ?? polled) : polled;
+  const mapped = this.character.active || (this.piloting && fleet.active !== "drone");
+  const pad = polled && mapped ? (this.mapPad?.(polled, dt) ?? polled) : polled;
   if (pad?.active) this.activity = performance.now();
   // (an aircraft flown with a pad — its own layout, input/jetpad.ts: the F-35's a fighter's, the A320's an airliner's
   // (audit FX-07: before, the general one, a spacecraft's) —: its stick, its head, its zoom, its buttons; the pad's
