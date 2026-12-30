@@ -41,6 +41,27 @@ describe("the pad over the map", () => {
     expect(m.step(pad({ held: [1] })).pressed).toEqual([]);
   });
 
+  test("given to the onboard computer: the cross moves there, zooms nothing, and repeats once held; the map's again, it does not", () => {
+    const m = new MapPad();
+    m.step(pad());
+    m.panel = true;
+    const down = () => m.step(pad({ held: [13], zoom: -1, look: [0.2, 0] }), 0.05);
+    const first = down();
+    expect([first.pressed, first.zoom, first.pan]).toEqual([["down"], 0, [0.2, 0]]);
+    let n = 0;
+    for (let i = 0; i < 7; i++) n += down().pressed.length;
+    expect(n).toBe(0);
+    for (let i = 0; i < 20; i++) n += down().pressed.length;
+    // (1 s more held: 9 to 12 repeats)
+    expect(n).toBeGreaterThanOrEqual(9);
+    expect(n).toBeLessThanOrEqual(12);
+    m.panel = false;
+    for (let i = 0; i < 20; i++) expect(down().pressed).toEqual([]);
+    m.panel = true;
+    m.reset();
+    expect(m.panel).toBe(false);
+  });
+
   test("the craft's button never fires while the map has it: A drops nothing", () => {
     const m = new MapPad();
     m.step(pad());

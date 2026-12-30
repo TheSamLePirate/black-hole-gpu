@@ -144,6 +144,11 @@ const AUTO_GLYPH: Record<string, Glyph> = {
 /** the panel's name: a spacecraft's computer, an aircraft's automatisms */
 const titleOf = (air: boolean) => (air ? tr({ fr: "Automatismes", en: "Automatisms" }) : t("FLIGHT COMPUTER"));
 
+/** The window's width under which the analysis starts folded [CSS px] (fc.css's own step). */
+const NARROW = 1300;
+/** The window's height under which no program opens by itself [CSS px]. */
+const LOW = 800;
+
 export type Tab = "orbit" | "target" | "land" | "mission";
 const D = 180 / Math.PI;
 export class FlightComputer {
@@ -162,6 +167,8 @@ export class FlightComputer {
   private shown = false;
   private lastInfo = 0;
   private sig = "";
+  /** each panel folded or not, as it should be when the map opens */
+  private folds: (() => void)[] = [];
 
   constructor(private host: FcHost) {
     // the operations
@@ -172,14 +179,21 @@ export class FlightComputer {
       const b = h("button", "fc-fold", side === "l" ? "‹" : "›");
       b.dataset.tip = tf("Fold the {0} panel to the edge (the map takes the room)", label);
       const tab = h("button", "fc-tab", label);
-      tab.onclick = b.onclick = () => {
-        const off = !panel.classList.contains("min");
+      const set = (off: boolean) => {
         panel.classList.toggle("min", off);
         this.root.closest(".fl-root")?.classList.toggle(`fc-${side}-off`, off);
+      };
+      tab.onclick = b.onclick = () => {
+        const off = !panel.classList.contains("min");
+        set(off);
         store.set(`kerr.fc-${side}`, off ? "0" : "1");
       };
       panel.append(b, tab);
-      if (store.get(`kerr.fc-${side}`) === "0") requestAnimationFrame(() => b.click());
+      // (as left; never chosen, the analysis waits at its edge on a narrow window: the map keeps the room)
+      this.folds.push(() => {
+        const kept = store.get(`kerr.fc-${side}`);
+        set(kept === null ? side === "r" && innerWidth <= NARROW : kept === "0");
+      });
     };
     fold(this.ops, "l", t("FLIGHT COMPUTER"));
     fold(this.info, "r", t("ANALYSIS"));
@@ -214,6 +228,7 @@ export class FlightComputer {
       sec(tr({ fr: "Budget Δv", en: "Δv budget" }), "budget"),
       sec("PLAN", "plan"),
     );
+    this.info.dataset.navZone = "analysis";
     this.root.append(this.ops, this.info);
     this.root.hidden = true;
     this.setTab("orbit");
@@ -234,6 +249,7 @@ export class FlightComputer {
     if (on === this.shown) return;
     this.shown = on;
     this.root.hidden = !on;
+    if (on) for (const f of this.folds) f();
     if (on) this.setTab(this.tab);
     else this.host.preview(null, "");
   }
@@ -337,7 +353,8 @@ export class FlightComputer {
     r.append(head, inner);
     this.body.append(r);
     const was = this.opened[this.tab];
-    show(was === undefined ? !this.body.querySelector(".fc-op.open") : was === title);
+    // (nothing left open yet: the first one — none on a low window, where the list then holds whole and the map keeps the room)
+    show(was === undefined ? innerHeight >= LOW && !this.body.querySelector(".fc-op.open") : was === title);
     return r;
   }
   /** the program left open in each tab */
@@ -442,10 +459,16 @@ export class FlightComputer {
   }
 
   private buildOrbit() {
-    this.launchOp();
     const c = this.host.context();
     const R = c?.ctx.R ?? 6371e3;
     const el = c ? elements(c.ctx.mu, c.ctx.r, c.ctx.v, c.ctx.pole) : null;
+    // (what serves now comes first: the launch, until the orbit clears the ground; then it closes the list)
+    const up = !!el && el.rp > R;
+    if (!up) this.launchOp();
+    this.orbitOps(c, R, el);
+    if (up) this.launchOp();
+  }
+  private orbitOps(c: ReturnType<FcHost["context"]>, R: number, el: ReturnType<typeof elements> | null) {
     const alt = (x: number) => Math.max((x - R) / 1e3, 0);
     let where: "ap" | "pe" | "now" = "ap";
     const seg = h("div", "fc-seg");
@@ -1430,7 +1453,10 @@ export class FlightComputer {
     };
     const rows = h("div", "fc-kvs");
     const more = h("details", "fc-more") as HTMLDetailsElement;
-    more.append(h("summary", "", tr({ fr: "Détails", en: "Details" })), rows);
+    const sum = h("summary", "", tr({ fr: "Détails", en: "Details" }));
+    // (told to the pad's focus, which looks for a tabindex)
+    sum.tabIndex = 0;
+    more.append(sum, rows);
     more.open = store.get(`kerr.fc-more.${id}`) === "1";
     more.ontoggle = () => store.set(`kerr.fc-more.${id}`, more.open ? "1" : "0");
     if (id === "orbit" || id === "kerr") {

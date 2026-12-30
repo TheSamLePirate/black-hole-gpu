@@ -244,12 +244,14 @@ no weather, no airfields there.
 
 **With a gamepad**, the full-screen map open (`src/input/mappad.ts`): the craft flies on under the left stick, the bumpers and the triggers; the
 right stick moves the map (turns the globe, the 3D view); the cross zooms (▲ ▼) and changes the view (◀ ▶); A picks what is under the sight at
-the middle, then the first action of its card; B closes the card, then the map; X calls the map back to the craft; Y shows the onboard computer.
-Not the drone's: both its sticks fly it.
+the middle, then the first action of its card; B closes the card, then the map; X calls the map back to the craft; Y gives the pad to the onboard
+computer: the cross goes from key to key (▲ ▼ in a column, ◀ ▶ to the next one, or to set the figure it is on; held, it repeats), A presses, B
+gives the pad back to the map, Y puts the computer away; the craft flies on all the while. Not the drone's: both its sticks fly it.
 
 ## The onboard computer
 
-At the left of the full-screen maps, by the **Tablet** button. Aboard a spacecraft: its programs, one line each, one open at a time; at the right the
+At the left of the full-screen maps, by the **Tablet** button. Aboard a spacecraft: its programs, one line each, one open at a time (what serves now
+first: the launch closes the list once in orbit); at the right — folded to its edge on a window under 1,300 px wide, until opened — the
 analysis — what comes next and when, the orbit drawn in its plane with the one a planned operation would make (violet), the target's phase, the Δv.
 Aboard an aircraft or a helicopter: its automatisms (`src/ui/fc/air.ts`), each lit while it flies, with the figures it holds. The craft, its systems,
 the telemetry, the charts, the camera, the sky and the log are pages of the same tablet, in the same hand (`src/ui/fc/onboard.css`).

@@ -42,7 +42,8 @@ describe.skipIf(!E2E)("the mission map", () => {
     await app.waitFor(`!!document.querySelector("[data-testid=route-panel] .jm-obj")`, 5000);
     await Bun.sleep(1500);
     // (the view on the coast: the Ford west, the targets east)
-    await app.js(`(() => { __bh.flight.hud.tacMap.goTo(42.55, 8.2, 60); return 1; })()`);
+    // (north up: a point dragged down goes south)
+    await app.js(`(() => { const m = __bh.flight.hud.tacMap; m.northUp = true; m.goTo(42.55, 8.2, 60); return 1; })()`);
     await Bun.sleep(5000);
     await shot("map");
     // the SAM clicked — a real click — and flown to

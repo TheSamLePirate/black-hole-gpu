@@ -189,7 +189,8 @@ describe.skipIf(!E2E)("the maps", () => {
     // (the computer — C8 —: one program open at a time; one planned; the target's part of the analysis)
     const open = () => a.js<number>(`document.querySelectorAll(".fc-body .fc-op.open").length`);
     expect(await open()).toBe(1);
-    await a.click(".fc-body .fc-op:nth-of-type(5) .fc-op-t");
+    // (in orbit: circularize, the apsides, then the Hohmann transfer; the launch closes the list)
+    await a.click(".fc-body .fc-op:nth-of-type(4) .fc-op-t");
     expect(await open()).toBe(1);
     await a.click(".fc-body .fc-op.open .fc-go");
     await a.waitFor(`!!document.querySelector(".fc-result .fc-card, .fc-result .fc-err")`, 20_000);

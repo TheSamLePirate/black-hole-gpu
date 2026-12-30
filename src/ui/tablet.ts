@@ -56,7 +56,12 @@ export interface TabletDeps {
 }
 
 export class Tablet {
-  private strip = h("nav", { class: "tb-tabs", role: "tablist", "aria-label": tr({ fr: "Tablette", en: "Tablet" }) });
+  private strip = h("nav", {
+    class: "tb-tabs",
+    role: "tablist",
+    "aria-label": tr({ fr: "Tablette", en: "Tablet" }),
+    "data-nav-zone": "pages",
+  });
   private pageEl = h("div", { class: "tb-page", role: "tabpanel" });
   private btns = new Map<TabletPage, HTMLButtonElement>();
   private page: TabletPage = "computer";

@@ -13,7 +13,8 @@
 /* (the HUD's corner marks) */
 .fc-panel::after { content: ""; position: absolute; right: 0; top: 0; width: 14px; height: 14px; border-top: 2px solid rgba(127, 220, 255, 0.55); border-right: 2px solid rgba(127, 220, 255, 0.55); border-top-right-radius: 8px; pointer-events: none; }
 .fc-ops { left: 12px; width: 360px; padding-left: 76px; min-height: 420px; }
-.fc-ops::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 62px; background: rgba(2, 6, 11, 0.55); pointer-events: none; }
+/* (the pages' rail: the panel's own ground, darker — drawn apart, it stopped where the panel had scrolled) */
+.fc-ops:not(.min) { background: linear-gradient(90deg, rgba(2, 6, 11, 0.55) 62px, transparent 62px), linear-gradient(180deg, rgba(9, 18, 28, 0.95), rgba(5, 10, 17, 0.93)); }
 .fc-info { right: 12px; width: 336px; }
 @media (max-width: 1400px) { .fc-ops { width: 330px; } .fc-info { width: 288px; } .fc-big .fc-cell b { font-size: 18px; } }
 @media (max-width: 1300px) { .fc-ops { width: 308px; } .fc-info { width: 256px; } .fc-big .fc-cell b { font-size: 16.5px; } }
@@ -93,6 +94,7 @@
 .fc-nextc > span { display: none; }
 .fc-cell.fc-nextc b { font-size: 24px; line-height: 1.1; }
 .fc-cell.fc-nextc small { font: 600 13px var(--hud-font); white-space: normal; }
+@media (max-width: 1300px) { .fc-cell.fc-nextc b { font-size: 19px; } .fc-nextrow { gap: 9px; } }
 .fc-line { position: relative; height: 30px; margin: 2px 8px 4px; border-bottom: 2px solid rgba(200, 150, 255, 0.45); }
 .fc-line i { position: absolute; bottom: -1px; width: 7px; margin-left: -3px; border-radius: 2px 2px 0 0; background: var(--k-amber); }
 .fc-line i::before { content: attr(data-n); position: absolute; left: 50%; bottom: calc(100% + 1px); transform: translateX(-50%); font: 600 11px/1 var(--mono); font-style: normal; color: var(--k-amber); }
@@ -116,6 +118,11 @@
 .fc-more[open] summary::after { content: " −"; }
 .fc-more summary:hover { color: #fff; }
 .fc-panel :is(button, summary, input):focus-visible { outline: 2px solid var(--k-on); outline-offset: 1px; }
+/* (the pad in the computer: the key it is on, lit; its buttons said at the panel's foot) */
+.fc-pad .fc-panel :is(button, summary, input, select):focus { outline: 2px solid var(--k-amber); outline-offset: 1px; box-shadow: 0 0 14px rgba(255, 179, 92, 0.45); }
+.fc-pad .fc-ops { max-height: calc(100% - var(--tb-bottom, 52px) - 70px); }
+.fc-pad .fc-num:focus-within { background: rgba(255, 179, 92, 0.1); border-radius: 6px; }
+.fc-pad::after { content: attr(data-pad); position: absolute; left: 12px; bottom: 14px; padding: 7px 12px; border-radius: 6px; background: rgba(5, 10, 17, 0.94); color: var(--k-amber); font: 600 13px var(--hud-font); pointer-events: none; }
 @media (pointer: coarse) { .fc-op-t, .fc-go, .fc-step, .fc-tabs button, .fc-seg button { min-height: 44px; } .fc-tape { height: 30px; } }
 .fc-result { margin-top: 8px; }
 .fc-card { border-radius: 6px; padding: 11px 12px; background: rgba(150, 100, 220, 0.18); display: flex; flex-direction: column; gap: 7px; }
@@ -123,6 +130,7 @@
 .fc-burnlist { font: 500 11px var(--mono); }
 .fc-burnlist > div { display: flex; justify-content: space-between; gap: 8px; padding-top: 4px; border-top: 1px solid rgba(160, 210, 255, 0.08); }
 .fc-burnlist > div > span { flex: 1; }
+@media (max-width: 1300px) { .fc-burnlist > div { flex-wrap: wrap; gap: 0 8px; } .fc-burnlist > div > span { flex: 1 0 100%; } }
 .fc-burnlist > div > :is(b, small) { white-space: nowrap; }
 .fc-burnlist > div > small { font-size: inherit; color: rgba(214, 226, 242, 0.72); }
 .fc-burnlist > p { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0; padding: 1px 0 4px; color: rgba(214, 226, 242, 0.72); }

@@ -100,7 +100,30 @@ leurs **automatismes** (`ui/fc/air.ts`) à la place d'un ordinateur d'orbite vid
 **Troisième version (30 déc.) :** la manette joue la carte pendant que l'appareil vole (`input/mappad.ts`, testée sans manette réelle) ; autour de Gargantua,
 l'orbite est une rosace qui tourne, avec l'horizon et la dernière orbite stable.
 
-**Reste :** l'inventaire (a), la navigation des panneaux à la manette, et le seuil de 65 % à 1280×720 : environ 61 % par le calcul.
+**Quatrième version (30 déc.) :** la manette joue aussi l'ordinateur : △/Y lui donne la croix, A et B (`ui/padnav.ts panelKey`) ; haut et bas dans une
+colonne, gauche et droite de l'une à l'autre ou pour régler une valeur, la touche choisie allumée ; B rend la manette à la carte. En orbite, le
+lancement ferme la liste des programmes au lieu de l'ouvrir. Sous 1 300 px de large, l'analyse attend repliée à son bord (elle reste comme on l'a
+laissée) ; sous 800 px de haut, aucun programme ne s'ouvre seul. **Mesuré dans la page à 1280×720** (Ranger en orbite, vue 3D, ce qui est au-dessus à
+chaque point d'une grille) : 70,1 % de la fenêtre pour la carte, 53,9 % l'analyse ouverte ; 62,8 % avant les deux derniers points.
+
+**L'inventaire** (30 déc., lu dans le code ; gestes comptés la carte en grand ouverte, jusqu'à voir la fonction) :
+
+| Où | Ce qu'on y fait | Gestes |
+|---|---|---|
+| Ordinateur · Orbite | circulariser, apoapside, périapside, Hohmann, inclinaison, orbite résonnante, lancement | 1 |
+| Ordinateur · Cible | approcher, tenir la position, aligner les plans, rendez-vous, interception, égaler les vitesses, affiner l'approche | 2 |
+| Ordinateur · Atterrir | se poser, aligner l'orbite sur le site, rentrée | 2 |
+| Ordinateur · Mission | les destinations, leurs trajets préparés | 2 |
+| Autour de Gargantua | les mêmes, plus le transfert à faible poussée et le trou de ver | 1 ou 2 |
+| Automatismes (avion) | altitude et cap, autopoussée, plan de vol, approche et atterrissage | 1 |
+| Automatismes (hélicoptère) | pilote automatique, plan de vol, décoller, se poser, rentrer, stabiliser, protections | 1 |
+| Appareil, Systèmes, Télémétrie, Cartes, Caméra, Ciel, Journal | chaque page | 1 |
+| Analyse (vaisseaux) | prochaine étape, orbite, cible, Δv, plan ; « Détails » déplie le reste | 0, ou 1 repliée |
+| Sur la carte | tout lieu : y aller, l'ajouter au plan, atterrir ici ; toute piste radar : verrouiller, y aller | 2 |
+
+Hors d'un vaisseau, un geste de plus la première fois : le bouton **Tablette**.
+
+**Reste :** une vraie manette en main.
 
 **Déjà fait en chemin (C2) :** hors d'un vaisseau, la tablette est rangée au départ et s'ouvre par son bouton ; l'analyse et les autopilotes d'orbite n'y
 apparaissent plus.

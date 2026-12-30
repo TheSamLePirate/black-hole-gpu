@@ -1107,12 +1107,13 @@ body.mobile.portrait .fl-hubcard { left: 50%; bottom: calc(100% + 4px); transfor
 /* (the minimap: a rail of icon buttons down its right edge — the plane and the view cycling; the full
    bar over the whole screen) */
 .fl-root:not(.mapview) .fl-right .fl-mapbar {
-  position: absolute; right: 5px; top: 5px; bottom: 5px; z-index: 4; flex-direction: column; flex-wrap: nowrap; gap: 3px; justify-content: flex-start;
+  /* (under the views' row: over it, it took the clicks of the whole screen's button — 30 Dec 2026) */
+  position: absolute; right: 5px; top: 37px; bottom: 5px; z-index: 4; flex-direction: column; flex-wrap: nowrap; gap: 2px; justify-content: flex-start;
 }
 .fl-root:not(.mapview) .fl-right .m3-stage { width: calc(100% - 34px); }
 .fl-root:not(.mapview) .fl-mapbar > .fl-label, .fl-root:not(.mapview) .fl-mapbar > .m3-seg, .fl-root:not(.mapview) .fl-mapbar > .m3-focus { display: none; }
 .fl-root.mapview .fl-mapbar > .m3-cycle { display: none; }
-.fl-root:not(.mapview) .fl-mapbar > button { width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 6px; flex-direction: column; gap: 0; }
+.fl-root:not(.mapview) .fl-mapbar > button { width: 28px; height: 24px; min-height: 0; padding: 0; border-radius: 6px; flex-direction: column; gap: 0; }
 .fl-mapbar button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .fl-mapbar button svg .f { fill: currentColor; stroke: none; }
 .fl-mapbar .m3-cycle svg { width: 14px; height: 14px; }
@@ -2636,7 +2637,7 @@ body.map-open :is(.scenery-credit, .data-meter, .character-hud) { display: none 
 @container strip (max-width: 1020px) { .fl-ms-state { display: none; } }
 /* (no figure cut in two: the apsides first, drawn beside in the analysis) */
 @container strip (max-width: 960px) { .fl-ms-cell:nth-child(n+3) { display: none; } }
-@container strip (max-width: 800px) { .fl-ms-auto { width: 40px; } .fl-ms-auto span { display: none; } .fl-ms-read { gap: 12px; } }
+@container strip (max-width: 800px) { .fl-ms-auto { width: 40px; min-width: 40px; } .fl-ms-auto span { display: none; } .fl-ms-read { gap: 12px; } }
 @container strip (max-width: 620px) { .fl-ms-cell:nth-child(n+3) { display: none; } }
 
 /* the map's GPU layer (its textured bodies, its stars) under the canvas's overlay */

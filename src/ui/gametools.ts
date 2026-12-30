@@ -20,7 +20,7 @@ import { el as h } from "./kit";
 
 type Tab = "ranger" | "place" | "target" | "time" | "saves" | "perf" | "audit" | "journal";
 const TABS: [Tab, string][] = [
-  ["ranger", "The craft"],
+  ["ranger", t("The craft")],
   ["place", t("Place")],
   ["target", t("Target · SOI")],
   ["time", t("Time")],

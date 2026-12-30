@@ -800,6 +800,9 @@ export class JetMap {
       acts.append(b);
     };
     btn(tr({ fr: "Verrouiller", en: "Lock" }), "jm-lock", () => this.onSelect(T.id), T.locked);
+    // (gone to, as the mission map offered it — PLAN-CARTES-AAA C5 —: a spacecraft goes to none)
+    if (!d?.space && T.kind !== "missile" && T.kind !== "flare" && T.kind !== "chaff")
+      btn(t("Fly to"), "jm-go", () => this.onPlace("go", T.name, T.lat, T.lon));
     const target = T.iff !== "friend" && T.kind !== "missile" && T.kind !== "flare" && T.kind !== "chaff";
     if (target) for (const m of team) btn(`→ ${m.name}`, `jm-assign-${m.id}`, () => this.onAssign(m.id, T.id), m.target === T.id);
     if (team.length) {

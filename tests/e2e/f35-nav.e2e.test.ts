@@ -73,19 +73,18 @@ describe.skipIf(!E2E)("the F-35's flight plan", () => {
     await app.press("KeyO", "O", { shift: true });
     await app.waitFor(`!!document.querySelector("[data-testid=route-panel]")`, 5000);
     await app.click("[data-testid=rp-here]");
-    // (two clicks on the map, apart: two user points — about the craft, the map some 160 km across)
-    await app.js(`(() => { __bh.flight.hud.tacMap.setRange(80); return 1; })()`);
-    await Bun.sleep(700);
-    const r = await app.js<{ x: number; y: number }>(
-      `(() => { const g = __bh.camera.geoNow(); return __bh.flight.hud.tacMap.screenOf(g.lat, g.lon); })()`,
-    );
-    for (const [dx, dy] of [
-      [190, -90],
-      [-60, -150],
+    // (two clicks on the map, apart: two user points, 45 km east and 50 km north of the craft, then 55 km west and 25 km north)
+    await app.js(`(() => { __bh.flight.hud.tacMap.setRange(110); return 1; })()`);
+    await Bun.sleep(900);
+    for (const [east, north] of [
+      [45, 50],
+      [-55, 25],
     ] as const) {
-      await app.mouse("move", r.x + dx, r.y + dy);
-      await app.mouse("down", r.x + dx, r.y + dy);
-      await app.mouse("up", r.x + dx, r.y + dy);
+      const p = await app.js<{ x: number; y: number }>(`(() => { const g = __bh.camera.geoNow();
+        return __bh.flight.hud.tacMap.screenOf(g.lat + ${north} / 111.2, g.lon + ${east} / (111.2 * Math.cos((g.lat * Math.PI) / 180))); })()`);
+      await app.mouse("move", p.x, p.y);
+      await app.mouse("down", p.x, p.y);
+      await app.mouse("up", p.x, p.y);
       await Bun.sleep(400);
     }
     // (the arrival by the search, its card's « Add to the plan »)

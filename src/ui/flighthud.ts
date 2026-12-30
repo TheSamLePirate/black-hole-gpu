@@ -21,6 +21,8 @@ import { keyFor } from "../input/bindings";
 import { ChartWeather } from "./chart/weather";
 import type { PadState } from "../gamepad";
 import { MapPad } from "../input/mappad";
+import { glyph, noteInput } from "./menu/glyphs";
+import { panelKey } from "./padnav";
 import { JetMap } from "./jetmap";
 import { isMobile } from "./mobile";
 import type { Settings, Target } from "../settings";
@@ -68,6 +70,8 @@ import type { Shown } from "../game/ownloss";
 import type { FlightReport } from "../game/report";
 import { Trends } from "./hud/trend";
 
+/** where the pad begins in the onboard computer: the program open, the first one, else the page's first key */
+const PANEL_START = [".fc-ops .fc-op.open .fc-op-t", ".fc-ops .fc-op-t", ".fc-ops .tb-page button", ".fc-ops .tb-tabs .on"];
 /** the HUD's colours for the assistants' graphs: the corridor green, the trace white, the dot's verdict */
 const HUD_GRAPH: GraphPalette = {
   bg: null,
@@ -420,10 +424,14 @@ export class FlightHud {
   /** The pad while the full-screen map is open: the map's part done, the rest for the craft (null: the map is not open). */
   padStep(pad: PadState, dt: number): PadState | null {
     if (!this.mapView) {
+      if (this.mapPad.panel) this.padToPanel(false);
       this.mapPad.reset();
       return null;
     }
-    const o = this.mapPad.step(pad);
+    // (the computer put away by another hand: the pad is the map's again)
+    if (this.mapPad.panel && this.root.classList.contains("tab-off")) this.padToPanel(false);
+    if (pad.active) noteInput("pad", pad.id);
+    const o = this.mapPad.step(pad, dt);
     const tac = !!this.mapBody?.classList.contains("tac"),
       ground = !tac && !!this.mapBody?.classList.contains("ground");
     const [x, y] = o.pan;
@@ -440,9 +448,19 @@ export class FlightHud {
       else this.map3d.padZoom(k);
     }
     for (const k of o.pressed) {
+      if (this.mapPad.panel) {
+        if (k === "back") this.padToPanel(false);
+        else if (k === "tablet") {
+          this.padToPanel(false);
+          this.tabletBtn?.click();
+        } else if (k !== "me")
+          panelKey(this.computerRoot()!, k === "pick" ? "ok" : k === "prev" ? "left" : k === "next" ? "right" : k, PANEL_START);
+        continue;
+      }
+      if (k === "up" || k === "down") continue;
       if (k === "back") {
         if (!(tac && this.jetMap.back())) this.toggleMapView();
-      } else if (k === "tablet") this.tabletBtn?.click();
+      } else if (k === "tablet") this.padToPanel(true);
       else if (k === "me") tac ? this.jetMap.apply({ follow: true }) : ground ? this.ground.home() : this.map3d.setFocus(null);
       else if (k === "pick") {
         if (tac) this.jetMap.padPick();
@@ -455,6 +473,24 @@ export class FlightHud {
       }
     }
     return o.rest;
+  }
+  private computerRoot = () => this.root.querySelector<HTMLElement>(".fc-root");
+  /** The pad given to the onboard computer — brought up, unfolded, its first key lit —, or back to the map. */
+  private padToPanel(on: boolean) {
+    const root = this.computerRoot();
+    if (!root) return;
+    this.mapPad.panel = on;
+    root.classList.toggle("fc-pad", on);
+    if (on) {
+      this.showTablet();
+      root.querySelector<HTMLElement>(".fc-ops.min > .fc-tab")?.click();
+      const [ok, back, away] = (["confirm", "back", "reset"] as const).map((a) => glyph(a, "pad"));
+      root.dataset.pad = tr({
+        fr: `${ok} choisir · ${back} la carte · ${away} ranger`,
+        en: `${ok} choose · ${back} the map · ${away} put away`,
+      });
+      panelKey(root, "ok", PANEL_START);
+    } else if (root.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
   }
   /** What the chart shows of a flight out of the air (ui/groundtrack.ts). */
   chartOver() {
