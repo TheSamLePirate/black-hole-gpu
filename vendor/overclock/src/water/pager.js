@@ -246,13 +246,13 @@ export function waterPager({plan,renderer,add,remove,changed,turns,tiles=TILES,d
   }
   return {plan,tiles:have,
     // Once a frame, where the eye is.
-    update(at){
+    update(at,unseen=false){
       eye=at;compare();reach()
       if(work.hurry&&!rushing)work.rush(false)
       if(!making&&(missing()||stale()))makeAll()
       if(!settling&&unsettled())settleAll()
-      // (thrice as much while some lie on a ground that is no more)
-      work.grant([...have.values()].some(t=>t.off>.02)?3*page:page)
+      // (thrice as much while some lie on a ground that is no more, eight times while nobody sees it: unseen)
+      work.grant([...have.values()].some(t=>t.off>.02)?(unseen?8:3)*page:page)
     },
     // All that the eye at `at` needs, as fast as it goes.
     async settled(at){

@@ -307,12 +307,19 @@ export async function createWater({renderer,scene,camera,sun=null,quality='high'
   }
   // Water that comes near the eye has already run for a while: nobody
   // arrives at a river that is just starting to flow.
+  let catching=null,arrived=false
   function runAhead({eye,time,datum,seconds,step}){
     const start=performance.now()
     // (A flood is known for so long back: the water runs up with it.)
     if(loose?.on){seconds=Math.min(seconds,2.5);step=1/30}
-    for(let t=time-seconds;t<time-1e-6;t+=step){
-      const encoder=device.createCommandEncoder({label:'water, ahead'})
+    catching={eye,time,datum,seconds,step,start,t:time-seconds}
+    if(!water.parts)runOn(Infinity)
+  }
+  function runOn(most){
+    if(!catching)return true
+    const {eye,time,datum,seconds,step,start}=catching
+    for(let n=0;n<most&&catching.t<time-1e-6;n++,catching.t+=step){
+      const t=catching.t,encoder=device.createCommandEncoder({label:'water, ahead'})
       loose?.update(t,eye)
       fields.tick(t);falls.begin()
       if(plan?.falls.length)mist.far(encoder)
@@ -325,6 +332,8 @@ export async function createWater({renderer,scene,camera,sun=null,quality='high'
       ripples?.update({eye,seconds:step,time:t,events:live.events,encoder,waves,shelter:surface.uniforms.shelter.value,labels,on:t>time-3})
       device.queue.submit([encoder.finish()])
     }
+    if(catching.t<time-1e-6)return false
+    catching=null;arrived=true
     fields.tick(time);loose?.update(time,eye)
     performance.measure('water: running ahead',{start,detail:{from:time-seconds,to:time}})
     device.queue.onSubmittedWorkDone().then(()=>performance.measure('water: ran ahead',{start}))
@@ -552,6 +561,9 @@ export async function createWater({renderer,scene,camera,sun=null,quality='high'
     splash:movers.splash,
     // A push on the water, once: {x, z, radius, lift, pushX, pushZ, spread, foam}.
     push(p){impulses.push(p)},
+    parts:false,runOn,
+    // (Its ground is another one: whatever was worked out on the old one counts for nothing.)
+    again(){catching=null;arrived=false;anew=true},
     // time: seconds, the same clock for everything that moves in the water.
     update(time,{moving=[]}={}){
       const start=performance.now(),seconds=before===null?0:Math.max(0,time-before)
@@ -601,11 +613,14 @@ export async function createWater({renderer,scene,camera,sun=null,quality='high'
       // would see it without the foam of the waves that broke before he came.)
       hurried=ahead>0&&cut&&(live.reaches(eye)||!!wide?.reaches(eye))
       if(hurried&&ride)hurried=ride.asks()
-      if(hurried){turns.hold();runAhead({eye,time,datum:h,seconds:primed&&!swell?Math.min(ahead,2.5):ahead,step:primed?1/20:1/30})}
+      if(hurried&&!arrived){turns.hold();runAhead({eye,time,datum:h,seconds:primed&&!swell?Math.min(ahead,2.5):ahead,step:primed||water.parts?1/20:1/30})}
+      if(catching)return
+      const came=arrived
+      arrived=false
       if(swell){
         // (It ran ahead without its breakers: as soon as they are known it does so once more.)
         const seen=swell.crests(time)?.chart,lost=!!seen&&!knows(seen,eye,time)
-        if(hurried)bare=lost;else if(bare&&!lost){bare=false;anew=true}
+        if(hurried||came)bare=lost;else if(bare&&!lost){bare=false;anew=true}
       }
       last=eye
       pager?.update(eye)

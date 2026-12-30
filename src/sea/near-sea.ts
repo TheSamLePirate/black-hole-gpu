@@ -164,6 +164,13 @@ const turned = (a: readonly number[], b: readonly number[]) =>
   Math.acos(
     Math.min(Math.max((a[0]! * b[0]! + a[1]! * b[1]!) / Math.max(Math.hypot(a[0]!, a[1]!) * Math.hypot(b[0]!, b[1]!), 1e-9), -1), 1),
   );
+/** The swells its water is made with: a sea never lies quite still. With no swell and no wind to raise one the vendored water has no wave at all, and
+ *  could not be made (« failed » after three tries, the game's own sea for good, 30 Dec 2026): three centimetres then, the way the air goes. */
+export function leastSwell(sea: NearSeaState): NearSeaState["swell"] {
+  const u = Math.hypot(...sea.wind);
+  if (sea.swell.length || u > 4) return sea.swell;
+  return [{ height: 0.03, period: 6, towards: u > 0.1 ? sea.wind : [1, 0], spread: 14 }];
+}
 /** The sea has become another one, that a watcher would see: the wind, a swell, the water itself — not a tenth of a knot more. */
 export function seaChanged(a: NearSeaState, b: NearSeaState): boolean {
   const ua = Math.hypot(...a.wind),
@@ -226,7 +233,15 @@ export class NearSeaLayer {
   private coming: Coast | null = null;
   private anchor: CoastAnchor | null = null;
   private module: Promise<NearModule> | null = null;
-  private sea: { water: NearSea; quality: NearSeaQuality; state: NearSeaState; coast: Coast; clock: number; born: number } | null = null;
+  private sea: {
+    water: NearSea;
+    quality: NearSeaQuality;
+    state: NearSeaState;
+    coast: Coast;
+    clock: number;
+    born: number;
+    shown?: boolean;
+  } | null = null;
   private making = false;
   private failed = 0;
   private share = 0;
@@ -647,6 +662,13 @@ export class NearSeaLayer {
       return false;
     }
     if (this.share > 0) this.heldAt = null;
+    // (its last seconds are worked out behind the game's own sea, before it comes in)
+    if (this.share === 0 && !this.sea.shown) {
+      const s = this.sea;
+      this.state = "the water running up to now";
+      if (!s.water.arrive({ ...v.camera, position: [x, v.h - s.coast.level, z] }, s.clock)) return false;
+    }
+    this.sea.shown = true;
     this.share = Math.min(want, this.share + dt / 0.6);
     this.state = "drawn";
     this.pace = dt;
@@ -654,11 +676,13 @@ export class NearSeaLayer {
   }
   /** the coast's readings that brought other heights */
   private reads = 0;
+  /** its image's size, the last time it was drawn [px] */
+  private sized: [number, number] | null = null;
   private make(v: NearSeaView, coast: Coast, position: Vec3) {
     this.making = true;
     const read = this.reads;
     // (on rocks a wave bursts, it does not roll over: the vendored water's rolls are a beach's, and stood cut off short before a cliff)
-    const sea = { ...v.sea, curl: 1 - coast.rock(position[0], position[2]) };
+    const sea = { ...v.sea, swell: leastSwell(v.sea), curl: 1 - coast.rock(position[0], position[2]) };
     this.module ??= import(/* @vite-ignore */ moduleUrl()) as Promise<NearModule>;
     const ground = {
       height: (x: number, z: number) => coast.height(x, z, true),
@@ -688,6 +712,8 @@ export class NearSeaLayer {
           quality: NEAR_SEA_SIZES[v.quality] ?? v.quality,
           clock: () => this.sea?.clock ?? 100,
           camera: { ...v.camera, position },
+          sky: this.skyTex,
+          size: this.sized ?? undefined,
           tideMost: 1,
         }),
       )
@@ -751,6 +777,7 @@ export class NearSeaLayer {
     if (!s || !p || !v.probe) return;
     const d = this.device;
     const [w, h] = nearSize(t.width, t.height, this.scale ?? v.scale);
+    this.sized = [w, h];
     if (
       this.target?.width !== t.width ||
       this.target.height !== t.height ||
