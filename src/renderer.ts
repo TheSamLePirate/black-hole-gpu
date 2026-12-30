@@ -158,7 +158,7 @@ import {
   TITAN_SEA,
   TITAN_WIND,
 } from "./sea/spectrum";
-import { MarineFeed, pickedSea, type SeaState, windSea } from "./sea/marine";
+import { edmundsSea, starAzimuth, MarineFeed, pickedSea, type SeaState, windSea } from "./sea/marine";
 import { pickedTide, seaTide, setSeaTide, TIDAL_M, tideReach, tideStep, tides } from "./sea/tide";
 import { forestSource } from "./forest-shader";
 import { lampsOf } from "./cockpit/lights";
@@ -434,6 +434,7 @@ import {
   EARTH_RM,
   earthHeightSampler,
   edmundsMacro,
+  edmundsOpenSea,
   edmundsSample,
   edmundsVegetationAt,
   mapHeightSampler,
@@ -6430,8 +6431,10 @@ export class Renderer {
     // (Titan: a sea within ~30 km — its map's distance stops at −32 — and the camera under 150 km — the tracer draws them so —,
     // or no waves: their FFT ~2 ms)
     if (world === "titan" && (r - mR > 150e3 || titanSeaAt(cb.map((x) => x / r) as Vec3) < -30)) return out;
-    // (Edmunds: run FFT only under 45 km altitude and near inland seas / canyon river basins)
-    if (world === "edmunds" && (r - mR > 45e3 || edmundsMacro(cb.map((x) => x / r) as Vec3).landRaw > 0.3)) return out;
+    // (Edmunds: the FFT under 45 km alone and near its seas; low, over the canyons too: their floors lie under the sea's level up to a
+    // continent's field of 0.63 — 780 m of gorge over 1 250 m)
+    const edmLand = world === "edmunds" ? edmundsMacro(cb.map((x) => x / r) as Vec3).landRaw : 0;
+    if (world === "edmunds" && (r - mR > 45e3 || edmLand > (r - mR < 1500 ? 0.63 : 0.3))) return out;
     const phys = world === "titan" ? TITAN_SEA : world === "edmunds" ? EDMUNDS_SEA : MILLER_SEA;
     // (the camera's place in the patch — the camera's rest frame, Miller at a third of light's speed in Gargantua's: its distance
     // from the centre no measure of the height, 0.93 to 1.07 radii at a few metres —: within half a radius, the sea's waves on,
@@ -6449,6 +6452,13 @@ export class Renderer {
     const tc = [up[1]! * tu[2]! - up[2]! * tu[1]!, up[2]! * tu[0]! - up[0]! * tu[2]!, up[0]! * tu[1]! - up[1]! * tu[0]!];
     const weight = 1;
     this.seaHere = { U, to, lat: 0, lon: 0, weight, world };
+    if (world === "edmunds") {
+      this.edmundsOpen = edmundsOpenSea(edmLand);
+      this.starWay = starAzimuth(
+        camUp,
+        near.axes.map((a) => a[0]! * near.light[0]! + a[1]! * near.light[1]! + a[2]! * near.light[2]!),
+      );
+    }
     const uc = cb[0]! * tu[0]! + cb[1]! * tu[1]! + cb[2]! * tu[2]!;
     const cc = cb[0]! * tc[0]! + cb[1]! * tc[1]! + cb[2]! * tc[2]!;
     const u0 = Math.round(uc / 1024) * 1024,
@@ -6469,6 +6479,10 @@ export class Renderer {
     return out;
   }
   private millerSeaAnchor: number[] | null = null;
+  /** the way to Edmunds's star from under the camera [rad, from north by east]: its swell's (sea/marine.ts edmundsSea) */
+  private starWay = 0;
+  /** how open Edmunds's water is there, 0 in a canyon (terrain.ts edmundsOpenSea) */
+  private edmundsOpen = 1;
   /** the sea's waves' anchor: the local vertical their axes are taken at (seaParams) */
   private seaAnchor: number[] | null = null;
   /** the wind and the place the sea's waves are drawn for this frame (seaParams; null: no sea near) */
@@ -6771,7 +6785,9 @@ export class Renderer {
             return { ...w, wind: { ...w.wind, hs: (0.21 * H.U * H.U) / TITAN_SEA.g, tp: (7.16 * H.U) / TITAN_SEA.g } };
           })()
         : H.world === "edmunds"
-          ? windSea(H.U, H.to)
+          ? this.edmundsOpen > 0.05
+            ? pickedSea(edmundsSea(H.U, H.to, this.starWay, this.edmundsOpen), s.seaState, s.seaFrom)
+            : edmundsSea(H.U, H.to, this.starWay, 0)
           : // (the marine model's sea with the real weather alone: a preset, a draw or the player's own weather is flown with the sea its
             // wind raises — a calm the player chose, a calm sea; the day's storm swell under « fair » whitened Ouessant's shallows with no
             // wind, 19 Dec 2026, a choice of the PLAN-PHARES-AAA session's, Sam's « à toi de trancher »)

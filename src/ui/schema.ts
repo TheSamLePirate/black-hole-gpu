@@ -5647,7 +5647,7 @@ export const SCHEMA: ControlDef[] = [
       { value: "high", label: "High" },
     ],
     effect: "none",
-    help: "Within some hundred metres of the Earth's shores and seas: breakers on the bar, foam, the wash running up the sand, the bed through the water, and the view from under it. Lower: coarser waves and less spray. Off: the open sea's waves up to the shore, lighter for small GPUs.",
+    help: "Within some hundred metres of the shores and seas of the Earth and of Edmunds: breakers on the bar, foam, the wash running up the sand, the bed through the water, and the view from under it. Lower: coarser waves and less spray. Off: the open sea's waves up to the shore, lighter for small GPUs.",
     keywords: "sea beach shore breakers surf foam underwater mer plage rivage vagues rouleaux écume sous l'eau",
   },
   {
@@ -5678,7 +5678,7 @@ export const SCHEMA: ControlDef[] = [
       { value: "storm", label: "Storm swell — 6 m" },
     ],
     effect: "none",
-    help: "The swell on the Earth's seas. As the weather: what the wind raises, and with the real weather the swell measured there. The others: your own, whatever the weather — the wind's own waves stay on it, but for the flat calm.",
+    help: "The swell on the Earth's seas and Edmunds's. As the weather: what the wind raises, and with the real weather the swell measured there; on Edmunds, the swell of its steady winds. The others: your own, whatever the weather — the wind's own waves stay on it, but for the flat calm.",
     keywords: "sea swell waves state calm storm beaufort mer houle vagues état calme tempête",
   },
   {

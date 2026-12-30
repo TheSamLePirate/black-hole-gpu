@@ -5043,6 +5043,13 @@ fn edmundsCaldera(q: vec3f, foot: f32) -> f32 {
 }
 
 // Edmunds' relief (terrain.ts edmundsSample, identical — continuous fractional-octave LOD, zero clipmap seams, cached macro):
+// the seabed near the shores (terrain.ts edmundsSeabed, identical): nothing at the depth 0, the shoreline cannot move
+const SEABED_DROP = 5.0;
+const SEABED_LENGTH = 0.8;
+fn edmundsSeabed(depth: f32, landRaw: f32) -> f32 {
+  if (depth <= 0.0) { return 0.0; }
+  return depth + SEABED_DROP * smoothstep(0.06, 0.02, landRaw) * (1.0 - exp(-depth / SEABED_LENGTH));
+}
 fn edmundsRelief(q: vec3f, foot: f32, mR: f32) -> f32 {
   let M = edmundsMacro(q);
   let landRaw = M[0].x;
@@ -5136,7 +5143,7 @@ fn edmundsRelief(q: vec3f, foot: f32, mR: f32) -> f32 {
     h = mix(h, 380.0, flat);
   }
   if (!NO_OWN) {
-    EDM_DEPTH = max(-h, 0.0);
+    EDM_DEPTH = edmundsSeabed(-h, landRaw);
     EDM_CANYON = canyon;
   }
   return max(h, 0.0);

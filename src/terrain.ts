@@ -185,6 +185,21 @@ function edmundsCaldera(q: V3, foot: number, mR: number): number {
   return w * (shield + rim - bowl);
 }
 
+/**
+ * Edmunds's seabed near its shores (docs/PLAN-MER-EDMUNDS-AAA.md ME3; Sam, 30 Dec 2026: "the underwater part only"). Its relief runs on under the
+ * sea at a third of a percent: no wave broke, no bed showed. The bed falls away by up to SEABED_DROP metres more, most of it in the first
+ * SEABED_LENGTH metres of the old depth. Nothing at the depth 0: the land and the shoreline cannot move. The seas alone, not the canyons'
+ * rivers. trace.wgsl edmundsSeabed, identical.
+ */
+export const SEABED_DROP = 5;
+export const SEABED_LENGTH = 0.8;
+/** 1 on Edmunds's seas, 0 in the canyons cut under their level, from the continents' own field */
+export const edmundsOpenSea = (landRaw: number): number => smooth(0.06, 0.02, landRaw);
+export function edmundsSeabed(depth: number, landRaw: number): number {
+  if (depth <= 0) return 0;
+  return depth + SEABED_DROP * edmundsOpenSea(landRaw) * (1 - Math.exp(-depth / SEABED_LENGTH));
+}
+
 /** Full Edmunds terrain & biome sample (trace.wgsl edmundsRelief, identical — continuous fractional-octave LOD, zero clipmap seams). */
 export function edmundsSample(q: V3, mR = 6.371e6, foot = 0.05): EdmundsSample {
   const m = edmundsMacro(q);
@@ -284,7 +299,7 @@ export function edmundsSample(q: V3, mR = 6.371e6, foot = 0.05): EdmundsSample {
     const flat = smooth(6.6e-5, 2.8e-5, dCamp);
     h = h + (BRANDS_CAMP_H - h) * flat;
   }
-  return { h: Math.max(h, 0), depth: Math.max(-h, 0), canyon, macro: m };
+  return { h: Math.max(h, 0), depth: edmundsSeabed(-h, m.landRaw), canyon, macro: m };
 }
 
 /**

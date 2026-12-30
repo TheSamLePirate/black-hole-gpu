@@ -46,6 +46,8 @@ test.skipIf(!E2E)(
             `(__bh.touch(), __bh.renderer.kernelsSettled && !__bh.renderer.compilesPending && !__bh.renderer.edmundsForest?.preparing && !__bh.renderer.edmundsClouds?.preparing)`,
             90_000,
           );
+          // (the near sea still answers for the shore left: the frames that take it to this one)
+          await Bun.sleep(1500);
           await app
             .waitFor(`(__bh.touch(), __bh.renderer.nearSea?.state === "drawn" && __bh.renderer.nearSea.settled)`, 45_000)
             .catch(async (e) =>
