@@ -37,7 +37,12 @@ test.skipIf(!E2E)(
           __bh.game.setDate("2026-07-10T15:30:00Z"); document.body.classList.add("hide-ui"); __bh.renderer.seaOverride = { wind: { hs: 0.3, tp: 3, to: 1.2 }, swell: { hs: 0.7, tp: 8, to: 1.2 }, source: "marine" };
           __bh.viewAt(43.0702, 6.1286, { altM: 9, heading: 335, pitch: -14, fov: 60 }); return 1; })()`);
         const since = Date.now();
-        await app.waitFor(`(__bh.touch(), __bh.renderer.nearSea.state === "drawn" && __bh.renderer.nearSea.share >= 1)`, 60_000);
+        // (15 s on a quiet Mac, 45 under load)
+        await app
+          .waitFor(`(__bh.touch(), __bh.renderer.nearSea.state === "drawn" && __bh.renderer.nearSea.share >= 1)`, 110_000)
+          .catch(async (e) => {
+            throw new Error(`page ${page}: the near sea did not come, « ${await app.js<string>("__bh.renderer.nearSea.state")} »\n${e}`);
+          });
         const came = Math.round((Date.now() - since) / 100) / 10;
         for (const at of [0, 4, 12]) {
           await Bun.sleep(at === 4 ? 4000 : at === 12 ? 8000 : 0);
@@ -55,5 +60,5 @@ test.skipIf(!E2E)(
     }
     expect(seen, "water over the sea").toEqual([]);
   },
-  90_000 * PAGES,
+  150_000 * PAGES,
 );
