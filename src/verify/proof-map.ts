@@ -118,6 +118,7 @@ export const PROOF_MAP: ProofEntry[] = [
   },
   { prefix: "src/pwa", kind: "e2e", by: ["pwa", "pwa-update"], why: "the installed app and its updates" },
   { prefix: "src/sw.ts", kind: "e2e", by: ["pwa", "earth-cache-sw-witness"], why: "the service worker" },
+  { prefix: "src/chart/worker.ts", kind: "e2e", by: ["cartes", "jetmap"], why: "the chart's tiles painted off the page's thread" },
   { prefix: "src/net-install.ts", kind: "e2e", by: ["pwa"], why: "the network install" },
   { prefix: "src/jitter/", kind: "e2e", by: ["gpu-startup"], why: "the frame pacing probe" },
   { prefix: "src/automation.ts", kind: "e2e", by: ["bh-api"], why: "__bh: every member exercised by bh-api (docs/BH-API.md)" },

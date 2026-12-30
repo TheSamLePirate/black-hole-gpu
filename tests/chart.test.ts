@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { warnFrom, Placer } from "../src/ui/chart/ground";
-import { vectorZ } from "../src/ui/chart/load";
-import { cropHeights, heightsOf } from "../src/ui/chart/paint";
+import { vectorZ } from "../src/chart/load";
+import { cropHeights, heightsOf } from "../src/chart/paint";
 import { nextName } from "../src/ui/chart/plan";
-import { boxOf, demLevel } from "../src/ui/chart/planets";
+import { boxOf, demLevel } from "../src/chart/planets";
 import { barb, ChartWeather } from "../src/ui/chart/weather";
-import * as urls from "../src/ui/chart/urls";
+import * as urls from "../src/chart/urls";
 import { autoRange, ChartView, MAX_ZOOM, MIN_ZOOM } from "../src/ui/chart/view";
 import { unitsOf } from "../src/ui/unitsys";
 import * as earth from "../src/system/earth-tiles";

@@ -233,9 +233,9 @@ const server = Bun.serve({
       if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
       return new Response(await r.outputs[0]!.text(), { headers: { "content-type": "text/javascript" } });
     },
-    // (the flight's chart: its tiles painted — src/ui/chart/worker.ts)
+    // (the flight's chart: its tiles painted — src/chart/worker.ts)
     "/chart-worker.js": async () => {
-      const r = await Bun.build({ entrypoints: ["./src/ui/chart/worker.ts"], target: "browser", minify: !dev });
+      const r = await Bun.build({ entrypoints: ["./src/chart/worker.ts"], target: "browser", minify: !dev });
       if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
       return new Response(await r.outputs[0]!.text(), { headers: { "content-type": "text/javascript" } });
     },

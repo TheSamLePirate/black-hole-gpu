@@ -23,11 +23,11 @@ import { navFind } from "../world/navdb";
 import { drawFields } from "../world/runwaydraw";
 import { type Airfield, fieldByCode, fieldShown, fieldsNearCached, RUNWAYS_CREDIT, runwayTileListeners } from "../world/runways";
 import "./chart/chart.css";
-import { ChartGround, Placer, warnFrom } from "./chart/ground";
+import { ChartGround, offThread, Placer, warnFrom } from "./chart/ground";
 import { CATEGORY_COLOUR, type ChartWeather } from "./chart/weather";
 import { type ChartPlan, clockOf as hms, fieldPoint } from "./chart/plan";
-import type { ChartBase } from "./chart/paint";
-import { BODY_RADIUS, type ChartBody } from "./chart/urls";
+import type { ChartBase } from "../chart/paint";
+import { BODY_RADIUS, type ChartBody } from "../chart/urls";
 import { autoRange, ChartView, MIN_ZOOM } from "./chart/view";
 import { FONT, MONO } from "./hudkit";
 import { el as h } from "./kit";
@@ -1012,6 +1012,7 @@ export class JetMap {
       layers: { ...this.on },
       complete: this.ground.complete,
       drawMs: this.drawMs,
+      worker: offThread(),
       ...this.ground.stats(),
     };
   }

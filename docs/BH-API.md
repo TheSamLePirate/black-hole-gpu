@@ -3513,7 +3513,7 @@ engaged, else selected, else the plan's destination's — `world/approach-draw.t
 approach, hold, join, profile, the field's others) and `camera.approachCard(field)` (FieldCard).
 
 (29 Dec 2026, PLAN-CARTES-AAA) `tacMap.state()` → `{ body (`earth`, `moon`, `mars`), lat, lon (its middle [°]), rangeKm, follow, northUp, auto, base, layers, complete (every
-tile in view in), drawMs, level, tiles, inView, flying, paintMs }`; `tacMap.setRange(km)`, `tacMap.goTo(lat, lon, km?)`,
+tile in view in), drawMs, worker (the tiles painted off the page's thread), level, tiles, inView, flying, paintMs }`; `tacMap.setRange(km)`, `tacMap.goTo(lat, lon, km?)`,
 `tacMap.screenOf(lat, lon)` → a place's point on the page [CSS px], `tacMap.frameMission()`, `tacMap.setBase("night" | "relief" | "satellite")`, `tacMap.setLayer(id, on)`, `tacMap.apply({ base, rangeKm, lat, lon, follow })`. The range is
 continuous: `range = n` sets the n-th of 2, 5, 10, 20, 40, 80, 160, 320 km, `rangeKm` reads what the wheel left.
 
