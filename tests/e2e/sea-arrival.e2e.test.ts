@@ -1,7 +1,7 @@
 // probe-perf — the coast reached in flight while its relief comes in (docs/PLAN-MER-OPTIM.md §5): the F-35 held at 120 m, 110 m/s, over the sea towards a
 // shore nobody has been to, then the same line again with everything in; two coasts, the second once the first has had its kernels compiled. For each pass,
 // the time between images finished by the GPU: median, mean of the worst twentieth, longest; the same for the images drawn while tiles were awaited.
-// What a pass teaches: the four lines are flown whole, on height, without a GPU error, and the water never runs ahead under an eye that is carried
+// What a pass teaches: the four lines are flown whole, on height, no craft lost at any moment of the test nor a screen over the picture, no GPU error, and the water never runs ahead under an eye that is carried
 // along; the figures are said, none is a threshold. To be passed before any merge that touches the near sea.
 // Then the same way in over Edmunds' surf beach, the free camera carried (its craft hover, none flies as fast there): two lines.
 // Duration: ~3.5 min and ~1.5 min; ARRIVAL=bormes: one coast, ARRIVAL=edmunds: that one. The Earth's data come from the disk (their network is not measured). ARRIVAL_OUT: the images and arrival.json.
@@ -25,21 +25,39 @@ const RUNS = `performance.getEntriesByName("water: running ahead").filter((e) =>
 /** off the shore, towards it: the Almanarre, then the Cap Bénat and the bay of Bormes */
 const COASTS = { almanarre: { lat: 43.05, lon: 6.09, hdg: 62 }, bormes: { lat: 43.06, lon: 6.4, hdg: 340 } } as const;
 
+/** page code, once: a craft lost, at any moment of the test — its screen, or what the flight model says —, kept: read by `whole` */
+const GUARD = `(() => { const told = (window.__lost = []); const look = () => { const e = document.querySelector(".craft-lost"), f = __bh.camera.airFlight.failure; if (e && !e.__told) { e.__told = 1; told.push("screen: " + e.innerText.replace(/\\s+/g, " ").slice(0, 120)); }
+  if (f && told.at(-1) !== f) told.push(f); }; new MutationObserver(look).observe(document.body, { childList: true }); setInterval(look, 50); return 1; })()`;
+/** nothing lost since the beginning, nothing over the picture: a veil is drawn with every image measured (30 Dec 2026, a whole day's figures) */
+async function whole(app: App, when: string) {
+  expect(await app.js<string[]>("window.__lost"), `${when}: a craft lost`).toEqual([]);
+  expect(await app.js<boolean>(`!!document.querySelector(".craft-lost, .k-modal")`), `${when}: a screen over the picture`).toBe(false);
+}
+/** between two passes: out of the relief's reach, on the same line, the time on [m over the sea; the Maures: 780] */
+const ALOFT = 1500;
 /** page code: the pilot's hand held to a height and a speed, its wings level */
 const HOLD = `(() => { const c = __bh.camera, clamp = (x, a, b) => Math.min(Math.max(x, a), b); c.gearDown = false; c.airFlight.cfg.flaps = 0; c.__own ??= c.pilotInput; let trim = 0, last = performance.now();
   c.pilotInput = function (pad) { const i = c.__own.call(c, pad), G = c.geoNow(), a = c.attitudeNow(), now = performance.now(), dt = Math.min((now - last) / 1000, 0.1); last = now; if (!G) return i;
-    const v = Math.max(c.airFlight.last?.speed ?? 110, 30), off = (clamp(0.12 * (120 - G.alt), -5, 5) - G.vs) / v; trim = clamp(trim + off * 0.35 * dt, -0.1, 0.25);
+    const v = Math.max(c.airFlight.last?.speed ?? 110, 30), off = (clamp(0.12 * ((window.__high ?? 120) - G.alt), -5, 5) - G.vs) / v; trim = clamp(trim + off * 0.35 * dt, -0.1, 0.25);
     c.pilot.throttle = clamp(0.4 + 0.05 * (110 - v), 0, 1);
     return { ...i, pitch: clamp(3.5 * (clamp(0.05 + trim + 0.7 * off, -0.12, 0.24) - (a.pitch ?? 0)), -0.7, 0.7), roll: clamp(-2.2 * (a.bank ?? 0), -0.6, 0.6) }; }; return 1; })()`;
 /** page code: every image finished in the time given, and what was awaited then */
-const WATCH = `(async () => { const r = __bh.renderer, c = __bh.camera, out = []; let n = r.completedFrames, at = r.lastDoneAt, low = 1e9, high = -1e9;
-  for (const t0 = performance.now(); performance.now() - t0 < ${SECONDS * 1000}; ) { await new Promise((q) => requestAnimationFrame(q)); const alt = c.geoNow()?.alt; if (alt !== undefined && performance.now() - t0 > 8000) { low = Math.min(low, alt); high = Math.max(high, alt); }
+const WATCH = `(async () => { const r = __bh.renderer, c = __bh.camera, out = []; let n = r.completedFrames, at = r.lastDoneAt, low = 1e9, high = -1e9, near = 1e9;
+  for (const t0 = performance.now(); performance.now() - t0 < ${SECONDS * 1000}; ) { await new Promise((q) => requestAnimationFrame(q)); const alt = c.geoNow()?.alt; if (alt !== undefined && performance.now() - t0 > 8000) { low = Math.min(low, alt); high = Math.max(high, alt); const X = __bh.fleet.pose(__bh.fleet.active, __bh.sim.time)?.X; if (X) near = Math.min(near, __bh.sys.heightOverGround("earth", X, __bh.sim.time)); }
     if (r.completedFrames !== n) { const k = r.completedFrames - n, ms = (r.lastDoneAt - at) / k; for (let i = 0; i < k; i++) out.push([+ms.toFixed(2), r.earthTiles.pending + r.earthTiles.orthoPending, r.compilesPending ? 1 : 0, +((performance.now() - t0) / 1000).toFixed(1)]); n = r.completedFrames; at = r.lastDoneAt; } }
-  return { frames: out, low, high, lost: c.airFlight.failure ?? null, sea: r.nearSea?.state ?? null }; })()`;
+  const ran = ${RUNS};
+  // (the time held at once: the hills are a few seconds on, and what waits for the test to answer flew into them. The water then runs ahead, for an eye
+  // that has stopped, as it must: counted before)
+  if (!window.__on) __bh.settings.animate = false;
+  return { frames: out, ran, low, high, near, lost: c.airFlight.failure ?? null, sea: r.nearSea?.state ?? null }; })()`;
 interface Seen {
+  /** the water's runs ahead, from the fourth second on */
+  ran: number;
   frames: [ms: number, awaited: number, compiling: number, at: number][];
   low: number;
   high: number;
+  /** the least height over the ground [m] */
+  near: number;
   lost: unknown;
   sea: string | null;
 }
@@ -66,11 +84,13 @@ test.skipIf(!E2E || (!!wanted && !wanted.some((w) => w in COASTS)))(
         flightMode: "plane", f35AutoProtect: false, vessel: "f35" }); __bh.game.setDate("2026-07-10T15:30:00Z");
         __bh.renderer.seaOverride = { wind: { hs: 0.3, tp: 3, to: 1.2 }, swell: { hs: 0.7, tp: 8, to: 1.2 }, source: "marine" }; return 1; })()`);
       await app.waitFor(`__bh.fleet.active === "f35"`, 60_000);
+      await app.js(GUARD);
       for (const [coast, P] of Object.entries(COASTS).filter(([k]) => !wanted || wanted.includes(k)))
         for (const pass of ["first", "again"]) {
           const name = `${coast}-${pass}`;
           if (pass === "again") await app.dataSettled(name, { maxMs: 60_000 }).catch((e) => console.log(String(e).slice(0, 120)));
-          await app.js(`(__bh.game.flyAt(${P.lat}, ${P.lon}, 120, ${P.hdg}, 110), __bh.camera.pilot.throttle = 0.5, __bh.settings.animate = true, __bh.settings.flightMode = "plane",
+          await whole(app, `before ${name}`);
+          await app.js(`(window.__high = 120, __bh.game.flyAt(${P.lat}, ${P.lon}, 120, ${P.hdg}, 110), __bh.camera.pilot.throttle = 0.5, __bh.settings.animate = true, __bh.settings.flightMode = "plane",
             __bh.settings.shipMount = "chase", __bh.refresh(), __bh.camera.viewReset?.(), ${HOLD}, 1)`);
           await app.js(
             `(window.__since = performance.now() + 4000, window.__seen = null, void ${WATCH}.then((s) => (window.__seen = s)), 1)`,
@@ -79,6 +99,10 @@ test.skipIf(!E2E || (!!wanted && !wanted.some((w) => w in COASTS)))(
           await app.waitFor("window.__seen !== null", 30_000);
           const seen = await app.js<Seen>("window.__seen");
           await app.shot(`${OUT}/${name}.png`);
+          await whole(app, name);
+          await app.js(
+            `(window.__high = ${ALOFT}, __bh.game.flyAt(${P.lat}, ${P.lon}, ${ALOFT}, ${P.hdg}, 110), __bh.camera.pilot.throttle = 0.5, __bh.settings.animate = true, __bh.refresh(), 1)`,
+          );
           const awaited = seen.frames.filter((f) => f[1] > 0 && !f[2]),
             compiling = seen.frames.filter((f) => f[2]);
           const said = {
@@ -88,8 +112,9 @@ test.skipIf(!E2E || (!!wanted && !wanted.some((w) => w in COASTS)))(
             calm: figures(seen.frames.filter((f) => !f[1] && !f[2]).map((f) => f[0])),
             worstAt: [...seen.frames].sort((a, b) => b[0] - a[0]).slice(0, 6),
             height: [Math.round(seen.low), Math.round(seen.high)],
+            overGround: Math.round(seen.near),
             sea: seen.sea,
-            ranAhead: await app.js<number>(RUNS),
+            ranAhead: seen.ran,
           };
           all[name] = { ...said, frames: seen.frames };
           console.log(`${name}: ${JSON.stringify(said)}`);
@@ -100,7 +125,9 @@ test.skipIf(!E2E || (!!wanted && !wanted.some((w) => w in COASTS)))(
           expect(seen.lost, name).toBeNull();
           expect(seen.low, `${name}: held`).toBeGreaterThan(60);
           expect(seen.high, `${name}: held`).toBeLessThan(260);
+          expect(seen.near, `${name}: over the ground`).toBeGreaterThan(15);
         }
+      await whole(app, "at the end");
       // (carried over the water, an eye does not make it run ahead: once a second off Bormes until 30 Dec 2026. Judged once every line is flown:
       // the first one is mostly kernels being compiled, the second is where it showed)
       for (const [name, n] of Object.entries(runs)) expect(n, `${name}: the water's runs ahead in flight`).toBe(0);
@@ -121,7 +148,7 @@ test.skipIf(!E2E || (!!wanted && !wanted.includes("edmunds")))(
     const app = await App.boot({ width: 1440, height: 810, hash: `scene=${encodeURIComponent("Edmunds: the surf beach")}` });
     try {
       await app.js(
-        `(Object.assign(__bh.settings, { traffic: false, autosave: false, sound: false, dynamicResolution: false, animate: true, fpsCap: 120, ship: false }), __bh.renderer.debugSkipShip = true, 1)`,
+        `(Object.assign(__bh.settings, { traffic: false, autosave: false, sound: false, dynamicResolution: false, animate: true, fpsCap: 120, ship: false }), __bh.renderer.debugSkipShip = true, window.__on = true, 1)`,
       );
       await app.waitFor(`(__bh.touch(), __bh.renderer.nearSea?.state === "drawn")`, 90_000);
       for (const pass of ["first", "again"]) {
@@ -143,7 +170,11 @@ test.skipIf(!E2E || (!!wanted && !wanted.includes("edmunds")))(
           compiling: figures(seen.frames.filter((f) => f[2]).map((f) => f[0])),
           worstAt: [...seen.frames].sort((a, b) => b[0] - a[0]).slice(0, 6),
           drawn,
-          ranAhead: await app.js<number>(RUNS),
+          ranAhead: seen.ran,
+          // (all of them, by their second in the pass: the leap to its beginning has its own)
+          ranAt: await app.js<number[]>(
+            `performance.getEntriesByName("water: running ahead").map((e) => +((e.startTime - window.__since) / 1000 + 4).toFixed(2)).filter((s) => s > 0)`,
+          ),
         };
         runs[name] = said.ranAhead;
         all[name] = { ...said, frames: seen.frames };

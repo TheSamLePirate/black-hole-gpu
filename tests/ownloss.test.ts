@@ -69,6 +69,32 @@ test("our jet: its screen drawn, put away, back over it — placed, as it was se
   expect(took()).toEqual([]);
 });
 
+test("placed somewhere: over with, its screen gone; not while another is followed, nor by the placing that gives the wreck back", () => {
+  const { c } = run;
+  expect(loss.placed()).toBe(false);
+  loss.raise(CARD);
+  took();
+  expect([loss.placed(), took(), loss.pending]).toEqual([true, ["erase"], false]);
+  expect(loss.placed()).toBe(false);
+  // (as main.ts has it: every placing tells it, its own too)
+  const told: boolean[] = [];
+  const host = (loss as unknown as { host: { placeAt: () => void } }).host,
+    own = host.placeAt;
+  host.placeAt = () => {
+    told.push(loss.placed());
+    own();
+  };
+  c.airFlight.failure = CARD.why;
+  loss.raise(CARD);
+  loss.begin();
+  his("a320");
+  expect(loss.placed()).toBe(false);
+  took();
+  loss.end();
+  expect([told, took(), loss.pending]).toEqual([[false], ["fly f35", "place", "hold", `draw ${CARD.why}`], true]);
+  expect(loss.placed()).toBe(true);
+});
+
 test("our other screens: put away and drawn again as they were; come meanwhile, said and drawn at our return; closed or over with, gone", () => {
   const up = new Set<string>();
   const show = (id: string, line = id) =>
