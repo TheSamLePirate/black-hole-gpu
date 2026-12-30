@@ -1,6 +1,6 @@
 # La copie des écrans du cockpit vers le GPU : cause, pistes, sonde
 
-*Étude du 30 décembre 2026 (étape 1, branche `perf/ecrans-cockpit`, depuis `68f650754`). Le code du jeu n'est pas changé. La sonde est écrite et n'a pas encore tourné : aucun chiffre des Macs ici n'est nouveau.*
+*Étude du 30 décembre 2026 (étape 1, branche `perf/ecrans-cockpit`, depuis `68f650754`). Le code du jeu n'est pas changé. La sonde démarre (un essai court, qui ne compte pas) ; ni les Macs ni `kerr-cloud` ne sont encore mesurés avec elle.*
 
 ## 1. Ce qui est établi
 
@@ -67,8 +67,13 @@ Chaque appareil aligné à Edwards, à son poste, décor chargé, cadence libre,
 Pour chaque voie : durée d'une copie (médiane, 95ᵉ centile), copies par seconde, part du fil principal, travail de la page par image, images par seconde. Elle échoue si l'attente injectée n'est pas vue, si l'A/A diffère, ou si
 des tuiles ou des shaders arrivent encore. Un dernier essai compare la `VideoFrame` à la copie du jeu, texel par texel, avec une image décalée d'un pixel comme témoin.
 
-**Vérifié** : le calcul (`tests/screen-copy.test.ts`), les gardes des e2e. **Pas vérifié** : la sonde dans une vraie page.
+**Vérifié** : le calcul (`tests/screen-copy.test.ts`), les gardes des e2e ; et la sonde dans une vraie page, par un essai de 25 s (M1 Max, 30 décembre 18:15 UTC, sans fenêtre, F-35, décor en chargement, `SCREEN_COPY_QUICK=1`) :
+elle trouve l'écran, garde son image, relit 12,0 des 12 ms injectés. **Ses chiffres ne comptent pas.** Elle a montré deux défauts de la sonde, corrigés : l'horloge du navigateur avance par 0,1 ms (la moyenne remplace la
+médiane), et l'écran se redessinait entre les deux copies comparées.
 **Durée estimée** : 6 min par Mac pour le F-35 et l'A320, 10 à 12 min avec l'EC130, la navette et le Ranger.
+
+**Sur `kerr-cloud`** (accord de Sam, machine facturée) : **30 min d'allumage** au plus, estimées — ≈ 5 pour démarrer et ouvrir un Chrome à part, ≈ 8 pour charger le F-35 puis l'A320, ≈ 3 de mesure, ≈ 4 pour
+la comparaison d'images et le relevé, 10 de marge pour un second passage. ≈ 0,35 € hors taxes au tarif *spot* relevé par la session des serveurs. Jamais dans le profil Chrome de Sam ; sauvegarde automatique coupée.
 
 ## 6. Sources
 
