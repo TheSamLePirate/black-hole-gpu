@@ -330,7 +330,8 @@ export class NearSeaLayer {
           this.skyScale = matchSky(this.skyScale, skyWith, f[12]! / f[13]!, this.skyMatched ? 0.6 : 1);
           this.skyMatched = true;
         }
-        if (sun[1] < 0.06) return;
+        // (a flat world's beach at dusk too: whatever light its ground is given there, the two sands stay one)
+        if (sun[1] < 0.06 && !this.world.flat) return;
         const nearer = (had: Vec3 | null, seen: Vec3) => (had ? (had.map((c, i) => c + (seen[i]! - c) * 0.35) as Vec3) : seen);
         if (f[3]! >= 0.004) this.sand = nearer(this.sand, beachAlbedo(of(0), of(4), sun[1], sunlight));
         // (a rock's faces stand every way: half the Sun it would have level)

@@ -5995,7 +5995,8 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
           SEA_D = toBody(look) * (t * P.near4.w);
           let sw = seaWavesFft(qb, P.sea[0].xyz, P.sea[1].xyz, foot);
           nw = normalize(mix(up, normalize(fromBody(sw.n)), shoreCalm));
-          let fftRough = clamp(sqrt(sw.vu + sw.vc + P.seafft[2].x + P.seafft[2].y) * 1.45, 0.035, 0.42);
+          // (the roughness of the slopes themselves: 1.45 times it, the star's path past the near sea was half as wide again as on it)
+          let fftRough = clamp(sqrt(sw.vu + sw.vc + P.seafft[2].x + P.seafft[2].y), 0.035, 0.42);
           rough = mix(rough, fftRough, shoreCalm);
           let caustic = 1.0 + 1.5 * clamp(1.0 - sw.foam, -0.25, 0.5) * exp(-depth / 12.0) * smoothstep(2.5, 0.1, foot);
           A *= caustic;
@@ -6054,6 +6055,15 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
           let up2 = normalize(rDir + up * (max(-2.0 * dot(rDir, up), 0.0) + 0.02));
           let ll = max(luminance(sunE), 1e-30);
           reflSky = mix(reflSky, seaSkyRadiance(toBody(up2), rough) * mix(vec3f(ll), sunE, 0.28) / ll, P.seafft[6].z);
+        }
+        // (under the weather's decks, which the probe has not: their own light by their cover and thickness, as edmunds-clouds.wgsl march lights them
+        // from below — a storm's brown ceiling was mirrored to 700 m and a clear day's blue beyond)
+        if (wxOn) {
+          let deck = 1.0 - (1.0 - P.wx[1].z) * (1.0 - P.wx[2].z) * (1.0 - 0.5 * P.wx[3].z);
+          let tauD = P.wx[1].z * P.wx[1].w + P.wx[2].z * P.wx[2].w;
+          let dusk = mix(vec3f(1.0, 0.44, 0.18), vec3f(0.99, 0.96, 0.91), smoothstep(-0.02, 0.34, muSun));
+          let lit = dusk * (0.26 * exp(-0.25 * tauD) + 0.2 * exp(-0.07 * tauD)) * dayGate + vec3f(0.56, 0.35, 0.19) * 0.17 * muSun * dayGate;
+          reflSky = mix(reflSky, 2.0 * sunE * lit, clamp(deck, 0.0, 1.0) * P.wx[0].x);
         }
         // (the slopes finer than the pixel turn the water to the eye: its mirror fades by them, no pixel all mirror beside one all water)
         let nvS = dot(nw, V);
