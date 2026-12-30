@@ -17623,10 +17623,13 @@ fn liteTilePixel(wid: vec3u, lid: vec3u) -> vec3u {
   let t = stamps[base + select(n - 1u - i, i, bare)];
   return vec3u((t % across) * 8u + lid.x, (t / across) * 8u + lid.y, 0u);
 }
-// a raster pixel's frame jitter (shadeLite, shadeWater alike)
+// a raster pixel's frame jitter (shadeLite, shadeWater alike): the point stays in the image — out of it the ground's distance was read on the
+// opposite edge (a read at −1 gives the last row), and the first row's sea, 190 m off, said it was 29 m away (30 Dec 2026)
 fn liteJitter(gid: vec2u) -> vec2f {
   if ((P.frame.z & FLAG_TEMPORAL) == 0u) { return vec2f(0.0); }
-  return select(gaussJitter(hash4(vec3u(gid, P.frame.x)).xy), rasterJitter(P.frame.x), rasterHalton());
+  let j = select(gaussJitter(hash4(vec3u(gid, P.frame.x)).xy), rasterJitter(P.frame.x), rasterHalton());
+  let c = vec2f(gid) + 0.5;
+  return clamp(j, -c, P.res.xy - 0.01 - c);
 }
 
 // (bodyLite's relief shadows left out — liteSkip 4: a measure)
