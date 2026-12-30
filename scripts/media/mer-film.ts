@@ -131,8 +131,9 @@ export const TAKES: Take[] = [
     name: "envau",
     label: "the calanque of En-Vau",
     ...{ hold: 9, place: ENVAU, day: JUILLET, sun: 38, rise: true, sky: "beau", swell: [0.6, 7], before: 4 },
-    heli: { kind: "ec130", at: [335, -5, 52], turn: 184, speed: 13 },
-    shot: () => ({ kind: "orbit", yaw: [-22, 6], pitch: [6, 17], dist: [28, 44], fov: [46, 52], hold: 9, label: "envau" }),
+    // (looked down on, past the mouth: the relief's dark slivers there and the trees afloat on the rim, against the sky, stay out of it)
+    heli: { kind: "ec130", at: [285, -5, 52], turn: 184, speed: 13 },
+    shot: () => ({ kind: "orbit", yaw: [-14, 12], pitch: [22, 33], dist: [30, 46], fov: [46, 52], hold: 9, label: "envau" }),
   },
   {
     name: "rouleaux",
@@ -147,7 +148,8 @@ export const TAKES: Take[] = [
   {
     name: "zenith",
     label: "the beach from straight above, the helicopter's shadow on the foam",
-    ...{ hold: 7, place: PALOMBAGGIA, day: JUILLET, sun: 58, rise: true, sky: "beau", swell: [0.9, 8], before: 6 },
+    // (a small swell: from straight above, the breakers of a stronger one end in straight cuts)
+    ...{ hold: 7, place: PALOMBAGGIA, day: JUILLET, sun: 58, rise: true, sky: "beau", swell: [0.35, 6], before: 6 },
     heli: { kind: "ec130", at: [16, -110, 38], turn: 90, speed: 21 },
     shot: () => ({ kind: "track", side: [2, 4], up: [70, 58], along: [6, 0], fov: [46, 50], lag: 0.4, hold: 7, label: "zenith" }),
   },
