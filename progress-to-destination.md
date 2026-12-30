@@ -39,8 +39,8 @@ les sons, mesurer le coût en images par seconde. Ordinateur de vol : il prévie
 
 **La mer de près (29 déc., sur `main` depuis le 30)** — Au bord de l'eau, une vraie mer : rouleaux sur la barre, écume, sable mouillé, roches battues, fond et herbiers à travers l'eau, vue sous l'eau ; on y entre à pied jusqu'à la taille, et un rotor la blanchit. Le relief du monde entier suit maintenant le trait de côte d'OpenStreetMap et les fonds mesurés (EMODnet, NOAA) : plus de murs à Copacabana ni à Reynisfjara, le cap Nègre plonge à 25 m à 200 m du bord. Coût sur M1 Max : +8 à +15 ms par image selon la vue et la chaleur du Mac, au-dessus des 6 visés ; kerr-mini non mesuré. Le panneau météo règle la mer : son état, d'où vient la houle, la marée, la mer de près et sa qualité. La vraie marée du lieu et de la date découvre et recouvre les grèves : ±6 m au Mont-Saint-Michel. Les navires y tiennent sur leurs vagues, avec étrave et sillage ; la Lune et les phares s'y reflètent, l'éclat d'un phare monte et redescend ; pluie, brume et tempête l'éclairent comme leur ciel. La nuit, la ville et les navires s'y reflètent. Elle s'entend : chaque vague qui casse, à sa place. Restent les polders inondés par l'eau du jeu, ce qui flotte. Three.js hébergé pour cette seule passe : accepté par Sam ; la fusion attend son accord ([PLAN-MER-PROCHE-AAA](docs/PLAN-MER-PROCHE-AAA.md)).
 
-**Films promo (30 déc.)** — « SOHO » (15 min 19 et 3 min 56) et « Le bord de mer » (2 min 51 : hélicoptères, plages, vagues, bateaux) montés en SDR et HDR10, hors du dépôt, non publiés ; l'avis
-de Sam attendu sur le second ([VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §16).
+**Films promo (30 déc.)** — « SOHO » (15 min 19 et 3 min 56) et « Le bord de mer » (2 min 51 : hélicoptères, plages, vagues, bateaux) montés en SDR et HDR10, hors du dépôt, acceptés par Sam,
+non publiés ([VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §16).
 
 **Relief et croisière (29 déc.)** — En montagne, un relevé précis arrivé à côté d'une tuile encore mondiale lui est raccordé : plus de murs sur la Mer de Glace (`src/system/tile-seams.ts`) ; pire image et durée de chargement inchangées au bruit près sur kerr-mini, 5 à 33 % d'octets envoyés en plus ; M1 Max non mesuré. Vol à forte accélération : le vol, la flotte, la carte et les plans partagent la même croisière (`src/system/cruise.ts`), 371 km d'écart au lieu de 58 924 vers Saturne à deux jours par image.
 
@@ -488,7 +488,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   ([planche](docs/progress/mer-proche/film-bord-de-mer-2026-12-30.jpg)) ; aucune image isolée fautive (`film-mend`) ; −16,0 LUFS, crête −2,2 dBFS ; `tsc`, `check-wgsl` 122 sur 122, tests du code touché.
 - **Non vérifié** : le son n'a été que mesuré, pas écouté ; le film HDR10 n'a pas été vu sur un écran HDR ; les explorateurs et la suite complète n'ont pas tourné sur cette branche.
 - **Limites** : le ferry et les voiliers du trafic restent des boîtes de près ; à En-Vau, des arbres flottent au-dessus de la crête et des éclats de relief noircissent l'eau (hors cadre).
-- **Suite** : l’avis de Sam sur le film.
+- **Suite** : l’avis de Sam sur le film. **Reçu le 30 déc.** (relayé par la session de coordination) : « c'est bien » ; rien à refaire. Il n'a rien dit de la publication : le film reste local.
+
 ### 2026-12-30 03:45 UTC — Le fond marin reste celui qui est mesuré (branche `feat/mer-aaa`)
 
 - **Contribution** (§8, streaming : la donnée utile gardée jusqu'à son remplacement) : les profondeurs mesurées du rivage où l'on est ne sont plus jetées par les demandes du relief lointain.
