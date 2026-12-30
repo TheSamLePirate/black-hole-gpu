@@ -3,6 +3,24 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Écrans du cockpit (30 décembre 2026, `kerr-cloud`, branche `perf/ecrans-cockpit`)
+
+### ~~Sous Linux, la copie des écrans du cockpit vers le GPU arrête la page~~ réglé sur `perf/ecrans-cockpit` (30 déc.)
+
+- **Mesuré** sur `kerr-cloud` (NVIDIA L4, Chrome 159) par la session des serveurs : 12,3 ms en médiane par copie de l'écran du F-35, 12,7 % du fil principal (75 copies en 7,7 s).
+- **Cause** (lue dans le code de Chrome 159, confirmée par une trace) : sous Linux, il ramène le canvas entier en mémoire à chaque copie et attend le processus graphique ; pas sur Mac.
+- **Mesuré ensuite** : l'A320 y tombe à 10 images/s, trois copies par image ; les deux Macs ne sont pas touchés.
+- **Remède** sur `perf/ecrans-cockpit` : une `VideoFrame` par image, sous Chrome Linux seulement. Le jeu corrigé, mesuré sur `kerr-cloud` : A320 13,6 → 37,8 images/s, F-35 43,2 → 56,1, H145 15,7 → 56,7, EC130 34,2 → 59,2,
+  navette 13,8 → 45,9 ([étude](ETUDE-COPIE-ECRANS-COCKPIT.md) §7). **Non mesurés sous Linux** : le Ranger, le Lander, l'Endurance.
+
+### Au premier chargement, les arbres autour du Ranger à Kennedy sont noirs
+
+- **Vu** sur `kerr-cloud` (L4, Chrome Linux, 30 déc. 19:33 UTC), sur une image : troncs et feuillages noirs autour du Ranger posé, l'herbe éclairée, pendant que la barre annonçait encore la compilation de « the light probe ». Pas revu une fois chargé, pas cherché.
+
+### ~~L'A320 montre les pages du F-35 pendant ses premières secondes~~ réglé sur `perf/ecrans-cockpit` (30 déc.)
+
+- **Vu** sur `kerr-cloud`, F-35 puis A320 : son atlas d'écrans pas encore dessiné, la texture du F-35 restait branchée (`ship.ts`, `screenBinding`). **Réglé** : noir en attendant. **Pas encore vu à l'écran.**
+
 ## Carte graphique perdue sous Linux (30 décembre 2026, `kerr-cloud`)
 
 ### La scène « Orbite basse, l'Himalaya » du Kerr Bench bloque la carte NVIDIA
@@ -18,7 +36,13 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   GPU 22 ms en médiane, 27 à 28 au 95ᵉ centile. Metal : rien de prouvé pour Vulkan.
 - **La L4 ne reçoit pas les mêmes réglages** : le mini a un profil (30 ms visés, un rayon pour 8 × 8 pixels) ; la L4 n'en a pas et vise 15 ms, avec une finesse de 3 × 3 sur les scènes légères du même banc. Le jeu affine encore d'un cran
   quand la vue tourne (`motionBlock`). La L4 peut donc tracer bien plus de rayons dans une image que le mini. Sa finesse en orbite, au moment de l'arrêt, n'est pas connue.
-- **À essayer, un jour où Sam accorde `kerr-cloud`** : la scène vue arrêtée ; puis tournée avec la finesse fixée à 8 ; puis à 3. Si 8 passe et que 3 tombe, c'est la charge d'une image ; si 8 tombe aussi, c'est un angle précis, donc un calcul à trouver.
+- **Essayé sur `kerr-cloud`** (30 déc., 19:42 UTC, site `f38338a`, une carte d'un autre numéro de série que la première) : carte perdue dès la vue **arrêtée, finesse 8 × 8**, à 9 s, après 609 images à 34–56 par seconde. Aucun ralentissement
+  avant ; puis 100 % de GPU, 0 % de mémoire, 39 W pendant 4 s, et `Xid 109`. La page répondait encore. Cela écarte la charge d'une image, la rotation, le grain et une carte défectueuse.
+- **Hypothèse** : un calcul qui ne finit pas. Lu sans rien trouver : les boucles à pas variable de `trace.wgsl` et `post.wgsl`, la course dans le trou de ver (bornée à 3 000 pas). Pas prouvé.
+- **Outil prêt** : `scripts/orbit-cdp.ts --guard` met un compteur dans chaque boucle des shaders (`scripts/lib/loop-guard.js`) ; celle qui ne finit pas est quittée et nommée avec sa ligne. Témoins sur kerr-mini : une boucle sans fin mise
+  exprès est nommée et la carte gardée ; la scène normale ne signale rien. Il ne garde pas une trentaine de boucles prises entre des barrières ou des lectures de texture. `--steps cut:<nom>` coupe une passe.
+- **En rendu logiciel, rien à en tirer** (kerr-mini, Chrome 159, SwiftShader, deux passages) : son compilateur s'écroule sur le traceur après deux minutes, avant d'en dessiner une image.
+- **À faire, si Sam accorde `kerr-cloud`** : la vue arrêtée avec `--guard`. Une boucle nommée : la corriger. Carte gardée sans nom : elle est hors du traceur et de sa sonde de lumière. Carte perdue quand même : couper les passes une à une.
 
 - **La vue de ces essais regardait droit vers le bas** (assiette −86,6°), pas la chaîne : voir l'entrée suivante. Les essais du 30 décembre au soir sur `kerr-cloud` la gardent exprès.
 
