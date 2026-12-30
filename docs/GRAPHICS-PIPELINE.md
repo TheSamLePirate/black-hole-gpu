@@ -3285,7 +3285,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-30T20:25:12Z sur `0d7d18bf7` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-30T21:02:36Z sur `ccad73e92` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **185 sites de création de pipeline** (125 rendu, 60 calcul, dont 141 asynchrones) et 73 `createShaderModule` dans 56 fichiers ; **73 programmes WGSL** (36 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **85 libellés de passes** du profileur GPU (+ 22 sites à libellé dynamique).
 
@@ -3418,37 +3418,37 @@ _Généré le 2026-12-30T20:25:12Z sur `0d7d18bf7` (arbre de travail). Ne pas é
 | `src/scanner/pass.ts:261` | compute async | `scanner` | `scan` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
 | `src/sea/near-sea.ts:573` | compute async | — | — |
-| `src/ship.ts:1174` | render async | — | `deckVs`, `fs` |
-| `src/ship.ts:1215` | render async | `ship: Space Shuttle, television` | `tvVs`, `tvFs` |
-| `src/ship.ts:1224` | render async | `ship: television` | `tvSkyVs`, `tvSkyFs` |
-| `src/ship.ts:1445` | compute | — | `vs` |
-| `src/ship.ts:1487` | render async | — | — |
-| `src/ship.ts:1494` | render async | `ship: Shuttle head-up displays` | — |
-| `src/ship.ts:1506` | render | — | `fs` |
-| `src/ship.ts:1519` | render | — | `fs` |
-| `src/ship.ts:1529` | render | — | `mirrorVs`, `fs` |
-| `src/ship.ts:1537` | render | — | `shadowVs` |
-| `src/ship.ts:1553` | render | — | `plumeVs`, `plumeFs` |
-| `src/ship.ts:1565` | render | — | `glowVs`, `glowFs` |
-| `src/ship.ts:1572` | render | — | `sheathVs`, `sheathFs` |
-| `src/ship.ts:1581` | render | — | `trailVs`, `trailFs` |
-| `src/ship.ts:1601` | render | — | `lampVs`, `lampFs` |
-| `src/ship.ts:1620` | render | — | `distVs`, `distFs` |
-| `src/ship.ts:1627` | render | — | `hullDepthVs`, `hullDepthFs` |
-| `src/ship.ts:1638` | render | — | `fsCabin` |
-| `src/ship.ts:1646` | render | — | `ctlVs`, `fsCabin` |
-| `src/ship.ts:1654` | render | — | `fsCabinGlass` |
-| `src/ship.ts:1674` | render | — | — |
-| `src/ship.ts:1676` | render | — | `depthVs`, `ownMaskFs` |
-| `src/ship.ts:1683` | render | — | `depthVs`, `hullDepthFs` |
-| `src/ship.ts:1691` | render | `ship: the frame before` | `compVs`, `compFs` |
-| `src/ship.ts:1720` | render async | — | `motionVs`, `motionFs` |
-| `src/ship.ts:1727` | compute async | — | `composeColor` |
-| `src/ship.ts:1728` | compute async | — | `composeSurface` |
-| `src/ship.ts:1833` | render async | — | `depthCutVs`, `depthCutFs` |
-| `src/ship.ts:1841` | render async | — | `shadowCutVs`, `shadowCutFs` |
-| `src/ship.ts:1848` | render async | — | `motionCutVs`, `motionCutFs` |
-| `src/ship.ts:3314` | render async | `ship: shadow on the sea` | `seaShadowVs`, `seaShadowFs` |
+| `src/ship.ts:1175` | render async | — | `deckVs`, `fs` |
+| `src/ship.ts:1216` | render async | `ship: Space Shuttle, television` | `tvVs`, `tvFs` |
+| `src/ship.ts:1225` | render async | `ship: television` | `tvSkyVs`, `tvSkyFs` |
+| `src/ship.ts:1446` | compute | — | `vs` |
+| `src/ship.ts:1488` | render async | — | — |
+| `src/ship.ts:1495` | render async | `ship: Shuttle head-up displays` | — |
+| `src/ship.ts:1507` | render | — | `fs` |
+| `src/ship.ts:1520` | render | — | `fs` |
+| `src/ship.ts:1530` | render | — | `mirrorVs`, `fs` |
+| `src/ship.ts:1538` | render | — | `shadowVs` |
+| `src/ship.ts:1554` | render | — | `plumeVs`, `plumeFs` |
+| `src/ship.ts:1566` | render | — | `glowVs`, `glowFs` |
+| `src/ship.ts:1573` | render | — | `sheathVs`, `sheathFs` |
+| `src/ship.ts:1582` | render | — | `trailVs`, `trailFs` |
+| `src/ship.ts:1602` | render | — | `lampVs`, `lampFs` |
+| `src/ship.ts:1621` | render | — | `distVs`, `distFs` |
+| `src/ship.ts:1628` | render | — | `hullDepthVs`, `hullDepthFs` |
+| `src/ship.ts:1639` | render | — | `fsCabin` |
+| `src/ship.ts:1647` | render | — | `ctlVs`, `fsCabin` |
+| `src/ship.ts:1655` | render | — | `fsCabinGlass` |
+| `src/ship.ts:1675` | render | — | — |
+| `src/ship.ts:1677` | render | — | `depthVs`, `ownMaskFs` |
+| `src/ship.ts:1684` | render | — | `depthVs`, `hullDepthFs` |
+| `src/ship.ts:1692` | render | `ship: the frame before` | `compVs`, `compFs` |
+| `src/ship.ts:1721` | render async | — | `motionVs`, `motionFs` |
+| `src/ship.ts:1728` | compute async | — | `composeColor` |
+| `src/ship.ts:1729` | compute async | — | `composeSurface` |
+| `src/ship.ts:1834` | render async | — | `depthCutVs`, `depthCutFs` |
+| `src/ship.ts:1842` | render async | — | `shadowCutVs`, `shadowCutFs` |
+| `src/ship.ts:1849` | render async | — | `motionCutVs`, `motionCutFs` |
+| `src/ship.ts:3315` | render async | `ship: shadow on the sea` | `seaShadowVs`, `seaShadowFs` |
 | `src/shuttle/cctv-view.ts:92` | render async | `shuttle: television screen` | `screenVs`, `screenFs` |
 | `src/shuttle/xenon-renderer.ts:72` | render async | — | `vs`, `fs` |
 | `src/sky.ts:138` | compute | — | `decode` |
@@ -3689,17 +3689,17 @@ _Généré le 2026-12-30T20:25:12Z sur `0d7d18bf7` (arbre de travail). Ne pas é
 | `horizon bake` | `src/renderer.ts:16941` | 1 |
 | `gis drape` | `src/renderer.ts:17143` | 1 |
 | `gis lines` | `src/renderer.ts:17162` | 1 |
-| `ship: shadow on the sea` | `src/ship.ts:3348` | 1 |
-| `ship probe: mips` | `src/ship.ts:3367` | 1 |
-| `ship probe: GGX` | `src/ship.ts:3379` | 1 |
-| `ship probe: SH` | `src/ship.ts:3386` | 1 |
-| `ship: shadow map` | `src/ship.ts:4690` | 1 |
-| `ship: shading (MSAA)` | `src/ship.ts:4720` | 1 |
-| `ship: own mask` | `src/ship.ts:5025` | 1 |
-| `ship: hull distance` | `src/ship.ts:5065` | 1 |
-| `ship: thrusters and plasma` | `src/ship.ts:5091` | 1 |
-| `ship: motion` | `src/ship.ts:5242` | 1 |
-| `ship: into the scene` | `src/ship.ts:5312` | 1 |
+| `ship: shadow on the sea` | `src/ship.ts:3349` | 1 |
+| `ship probe: mips` | `src/ship.ts:3368` | 1 |
+| `ship probe: GGX` | `src/ship.ts:3380` | 1 |
+| `ship probe: SH` | `src/ship.ts:3387` | 1 |
+| `ship: shadow map` | `src/ship.ts:4713` | 1 |
+| `ship: shading (MSAA)` | `src/ship.ts:4743` | 1 |
+| `ship: own mask` | `src/ship.ts:5048` | 1 |
+| `ship: hull distance` | `src/ship.ts:5088` | 1 |
+| `ship: thrusters and plasma` | `src/ship.ts:5114` | 1 |
+| `ship: motion` | `src/ship.ts:5265` | 1 |
+| `ship: into the scene` | `src/ship.ts:5335` | 1 |
 | `studio accumulate` | `src/studio/accumulate.ts:132` | 1 |
 | `studio accumulate: resolve` | `src/studio/accumulate.ts:153` | 1 |
 | `terrain raster visibility` | `src/system/terrain-raster.ts:1479` | 1 |
@@ -3733,7 +3733,7 @@ Libellés dynamiques (calculés à l'exécution) :
 - `src/renderer.ts:17802` — `label`
 - `src/renderer.ts:17812` — `label`
 - `src/sea/near-sea.ts:883` — `label`
-- `src/ship.ts:1399` — `label`
+- `src/ship.ts:1400` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)
 
@@ -3775,9 +3775,9 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | compute pass | `src/renderer.ts:17672` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | compute pass | `src/sea/fft-gpu.ts:283` |
-| render pass | `src/ship.ts:5196` |
-| render pass | `src/ship.ts:5209` |
-| render pass | `src/ship.ts:5282` |
+| render pass | `src/ship.ts:5219` |
+| render pass | `src/ship.ts:5232` |
+| render pass | `src/ship.ts:5305` |
 | shuttle: television | `src/shuttle/cctv-view.ts:167` |
 | shuttle: television screen | `src/shuttle/cctv-view.ts:199` |
 | compute pass | `src/sky.ts:195` |

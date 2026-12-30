@@ -414,6 +414,22 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   son passé d'un coup.
 - Suite : l'accord de Sam sur les images ; ensuite le sol caché sous la mer proche.
 
+### 2026-12-30 20:05 UTC — Les écrans des cockpits sous Linux : le jeu corrigé, mesuré (branche `perf/ecrans-cockpit`)
+
+- **Contribution à la destination** (§8, fil principal régulier) : sous Linux, la copie des écrans ne bride plus la cadence ; elle est au plafond, celle du jeu sans copie.
+- **Réalisé** : dans Chrome sous Linux seulement, les écrans d'une image passent réunis en une `VideoFrame` ([canvas-copy.ts](src/canvas-copy.ts)), avec repli sur la copie simple. Les Macs gardent leur voie.
+- **Mesuré** sur `kerr-cloud` (NVIDIA L4, 1920×1080, site `f38338a` contre le même corrigé) : A320 13,6 → 37,8 images/s, F-35 43,2 → 56,1 ; une copie 9 à 11 → 0,27 ms ; relectures par Chrome 147 → 0 en 2 s. Ancienne copie contre
+  nouvelle, décor encore en route : H145 15,7 → 56,7, EC130 34,2 → 59,2, navette 13,8 → 45,9. Mêmes écrans au texel près ; toucher aussi rapide ([étude](docs/ETUDE-COPIE-ECRANS-COCKPIT.md) §7).
+- **Outils** : `scripts/screen-copy-cdp.ts` et `scripts/orbit-cdp.ts` mesurent un Chrome d'une autre machine, seuls, après une répétition sur la nôtre (`--rehearse`).
+- **Limites** : Ranger, Lander et Endurance non mesurés sous Linux.
+
+### 2026-12-30 18:11 UTC — La copie des écrans du cockpit qui arrête la page sous Linux : la cause et une sonde (branche `perf/ecrans-cockpit`)
+
+- **Contribution** (§8, régularité du fil principal) : la cause des 12 ms par copie vues sur `kerr-cloud` est trouvée dans le code de Chrome 159, et une sonde peut mesurer la copie et deux remèdes sur chaque machine.
+- **Réalisé** : [étude](docs/ETUDE-COPIE-ECRANS-COCKPIT.md) ; sonde `probes/screen-copy` avec ses témoins (12 ms injectés, A/A, image décalée d'un pixel). Remède écrit, pour Chrome sous Linux seulement (`src/canvas-copy.ts`) ; rien ne change ailleurs.
+- **Preuve** : profil de `kerr-cloud` relu (75 copies, médiane 12,3 ms) ; `tests/screen-copy.test.ts`, gardes des e2e, `tsc`. un essai de 25 s montre que la sonde démarre et voit les 12 ms injectés. **Mesuré** : 0,08 à 0,14 ms par copie sur les deux Macs ; 12 à 13 ms sur `kerr-cloud`, où une trace confirme la cause. Le remède essayé par la sonde y donne F-35 41 → 55 images/s, A320 10 → 34. **Non mesuré** : ce remède dans le code du jeu.
+- **Suite** : comparer l'image des écrans réunis, puis mesurer le jeu lui-même sur `kerr-cloud` (accord de Sam).
+
 ### 2026-12-30 20:00 UTC — La carte et la mini-carte ne vibrent plus quand l'appareil est posé
 
 - Contribution à la destination : des instruments lisibles et stables (§19, expérience complète).
