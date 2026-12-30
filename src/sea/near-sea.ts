@@ -33,6 +33,11 @@ export const NEAR_SEA_SIZES = {
   },
   high: "high",
 } as const;
+/** The size of its image for the game's: a share of its side, never larger than it, nor too small to be one. */
+export function nearSize(width: number, height: number, share: number): [number, number] {
+  const k = Number.isFinite(share) ? Math.min(Math.max(share, 0.25), 1) : 1;
+  return [Math.min(Math.max(Math.round(width * k), 16), width), Math.min(Math.max(Math.round(height * k), 16), height)];
+}
 /** a new anchor past this way from the last [m]: single floats hold the water's places to some millimetres until there */
 const ANCHOR_REACH = 30_000;
 /** no sea nearer than this: none of it [m] */
@@ -66,6 +71,8 @@ export interface NearSeaView {
   /** the weather over it: how much of it there is (0 … 1), its haze's and fog's extinction [1/m], its rain (0 … 1) */
   weather?: { cover: number; veil: number; rain: number };
   quality: NearSeaQuality;
+  /** the side of its image over the game's own (1: as fine): what it costs goes by its pixels (docs/PLAN-MER-PROCHE-AAA.md §7) */
+  scale: number;
   /** metres a unit of the scene's depths */
   mPerM: number;
   probe: { texture: GPUTexture; axes: [Vec3, Vec3, Vec3]; scale: number; at: number } | null;
@@ -213,8 +220,8 @@ export class NearSeaLayer {
     beach: GPUComputePipeline;
     small: GPUComputePipeline;
   } | null = null;
-  /** the side of its image over the game's own (1: as fine): what it costs goes by its pixels (docs/PLAN-MER-PROCHE-AAA.md §7) */
-  scale = 1;
+  /** a measure's own side of its image over the game's; null: the setting's (`nearSeaRes`) */
+  scale: number | null = null;
   private asked = false;
   private coastNew = true;
   private shore: GPUTexture;
@@ -596,8 +603,7 @@ export class NearSeaLayer {
       p = this.pipes;
     if (!s || !p || !v.probe) return;
     const d = this.device;
-    const w = Math.max(16, Math.round(t.width * Math.min(this.scale, 1))),
-      h = Math.max(16, Math.round(t.height * Math.min(this.scale, 1)));
+    const [w, h] = nearSize(t.width, t.height, this.scale ?? v.scale);
     if (
       this.target?.width !== t.width ||
       this.target.height !== t.height ||

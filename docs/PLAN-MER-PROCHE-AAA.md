@@ -236,7 +236,8 @@ La cible de +6 ms vaut 7,8 Mcycles : il manque 10,0 au bord, 7,8 à 40 m, 5,5 da
 | Sous l'eau | +7,8 | +4,4 | +3,7 |
 
 - **L2 et L3 sont dans le code** (`near-sea.ts NEAR_SEA_SIZES`, `tiles.js HALF`) : aucune perte vue au bord ni à 40 m, environ 1 Mcycle chacun sur sa passe, sous le bruit de l'image entière.
-- **L1 existe (`NearSeaLayer.scale`), réglé à 1** : la finesse est un choix de Sam, sur images (`NEAR_SCALES=1,0.75,0.6 NEAR_FILM=1`). À 60 % les éclats du Soleil deviennent de gros points.
+- **L1 est un réglage du joueur** (décision de Sam, 30 déc., sur images : `NEAR_SCALES=1,0.75,0.6 NEAR_FILM=1`) : « Résolution de l'eau », 60, 75 ou 100 %, 75 % par défaut, dans la mer du panneau météo
+  (`nearSeaRes`). À 60 % les éclats du Soleil deviennent de gros points.
 - **Corrigé grâce à la revue** : sous TAAU l'eau était rendue au centre des pixels et rangée jusqu'à un demi-pixel à côté ; le ciel dégagé, marqué « eau », perdait son historique ; la mousse proche était
   dessinée deux fois même vue de haut ; la première mer préparait ses rouleaux pour l'instant 0 et s'affichait à l'instant 100 ; le carré réduit coupait la mer à 1,3 km (cases du large élargies).
 

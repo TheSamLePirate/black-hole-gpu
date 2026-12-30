@@ -391,10 +391,10 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 ### 2026-12-30 02:00 UTC — La mer proche mesurée, puis allégée : premiers lots (branche `feat/mer-aaa`)
 
 - Contribution à la destination : le coût complet mesuré sans dépendre de la chaleur du Mac, puis réduit à image égale (§8).
-- Réalisé : sonde en cycles GPU par image (`tests/e2e/lib/near-cost`), témoins A/A et charge connue ; simulation de 43 m au lieu de 64, triangles du lointain plus larges ; l'eau peut se calculer plus petite que l'image (réglé à 100 %, choix de Sam) ; eau et ciel plus nets sous TAAU.
+- Réalisé : sonde en cycles GPU par image (`tests/e2e/lib/near-cost`), témoins A/A et charge connue ; simulation de 43 m au lieu de 64, triangles du lointain plus larges ; l'eau se calcule plus petite que l'image, réglage « Résolution de l'eau » du panneau météo, 75 % par défaut (décision de Sam) ; eau et ciel plus nets sous TAAU.
 - Mesuré (M1 Max, « Heavy », provisoire) : +13,7 ms au bord au départ ; les trois lots réunis, +9,6 à 75 % et +7,6 à 60 %. Dans les rouleaux et sous l'eau, +6 ms tenus à 60 %.
 - Limites : kerr-mini à mesurer ; coût à remesurer après les corrections de netteté.
-- Suite : choix de la finesse par Sam, étincelles à pleine finesse, kerr-mini.
+- Suite : kerr-mini à 75 %, puis les étincelles à pleine finesse.
 
 ### 2026-12-30 01:25 UTC — Le cockpit n'est plus transparent devant la mer proche (branche `feat/mer-aaa`)
 

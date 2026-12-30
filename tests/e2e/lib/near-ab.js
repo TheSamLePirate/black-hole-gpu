@@ -23,7 +23,7 @@
     c.end();
   };
   const dose = (n) => ({ a: () => (turns = n), b: () => (turns = 0), end: () => (turns = 0) });
-  const scale = (s) => ({ a: () => (N.scale = s), b: () => (N.scale = 1), end: () => (N.scale = s) });
+  const scale = (s) => ({ a: () => (N.scale = s), b: () => (N.scale = 1), end: () => (N.scale = null) });
   const ONOFF = { a: () => (N.on = true), b: () => (N.on = false) };
   // (vendor/overclock water.js WATER_QUALITY.medium)
   const MEDIUM = { cells: 384, cell: 0.1667, still: [0.6667, 2.667, 10.667], quad: 0.1667, rings: 8, foam: 1024, most: 3, ripples: 384, spray: 16384, clumps: 6000 };

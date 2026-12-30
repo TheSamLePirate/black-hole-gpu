@@ -267,7 +267,7 @@ test.skipIf(!E2E)(
                 await new Promise((r) => { rec.onstop = r; rec.stop(); }); const u = new Uint8Array(await new Blob(parts).arrayBuffer()); let b = ""; for (let i = 0; i < u.length; i += 8192) b += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(b); })()`);
               await Bun.write(`${OUT}/${name}-film-${share}.webm`, Buffer.from(film, "base64"));
             }
-          await app.js("(delete __bh.renderer.nearSea.encode, (__bh.renderer.nearSea.scale = 1), 1)");
+          await app.js("(delete __bh.renderer.nearSea.encode, (__bh.renderer.nearSea.scale = null), 1)");
         }
         if (process.env.NEAR_AB) {
           // (near-ab.js's comparisons, timed by near-cost.js: millions of GPU cycles an image, and an image of the first state of each)
@@ -282,7 +282,7 @@ test.skipIf(!E2E)(
             for (let k = 0; k < 6; k++) await Bun.sleep(1000);
             console.log(JSON.stringify({ name, ab, cost: costTold(said) }));
             await app.shot(`${OUT}/${name}-${ab}.png`);
-            await app.js("(globalThis.__near.end?.(), __bh.renderer.nearSea.scale = 1)");
+            await app.js("(globalThis.__near.end?.(), __bh.renderer.nearSea.scale = null)");
           }
         }
         if (process.env.NEAR_JS) {

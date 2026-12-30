@@ -5651,6 +5651,19 @@ export const SCHEMA: ControlDef[] = [
     keywords: "sea beach shore breakers surf foam underwater mer plage rivage vagues rouleaux écume sous l'eau",
   },
   {
+    key: "nearSeaRes",
+    type: "choice",
+    section: "sky",
+    group: "The Earth",
+    label: "Water resolution",
+    style: "segmented",
+    options: [0.6, 0.75, 1].map((v) => ({ value: v, label: `${Math.round(100 * v)} %` })),
+    visible: (s) => s.nearSea !== "off",
+    effect: "none",
+    help: "How finely the sea up close is drawn, as a share of the image's own width: at 75 % it is lighter to draw than at 100 %, foam and sun glints a little softer; at 60 %, lighter again, the glints larger. The land, the ships and the cockpit keep their full sharpness.",
+    keywords: "sea water resolution sharpness performance foam glints mer eau résolution finesse netteté écume",
+  },
+  {
     key: "seaState",
     type: "choice",
     section: "sky",
@@ -6103,7 +6116,7 @@ export const WEATHER_CONTROLS = {
   preset: ["weather"],
   clouds: ["cloudForm", "cloudDetail", "earthClouds", "volumetricClouds", "sunShafts"],
   manual: WEATHER_DIAL_KEYS,
-  sea: ["seaState", "seaFrom", "tide", "nearSea", "seaFft", "seaLife"],
+  sea: ["seaState", "seaFrom", "tide", "nearSea", "nearSeaRes", "seaFft", "seaLife"],
   air: ["wind", "earthGrassWind", "refraction", "mirage", "auroraLive", "aurora"],
 } as const satisfies Record<string, readonly (keyof Settings)[]>;
 

@@ -14,6 +14,7 @@ import {
   seaChanged,
   swellJumped,
   NEAR_SEA_SIZES,
+  nearSize,
 } from "../src/sea/near-sea";
 import { seaTide, setSeaTide } from "../src/sea/tide";
 import { pickedSea, windSea } from "../src/sea/marine";
@@ -59,6 +60,7 @@ const view = (x: number, h: number, now: number, more: Partial<NearSeaView> = {}
       camera: { right: [1, 0, 0], up: [0, 1, 0], ahead: [0, 0, -1], fov: 1, jitter: [0, 0] },
       sea: CALM,
       quality: "medium",
+      scale: 1,
       mPerM: 1476,
     },
     probe: {
@@ -381,4 +383,20 @@ describe("the sky it mirrors matched to the one that is seen", () => {
     expect(matchSky(0.3, 0.3, Number.NaN, 1)).toBe(0.3);
     expect(matchSky(0.02, 0.02, 1e-6, 1)).toBe(0.015);
   });
+});
+
+test("the water's image: a share of the game's, whole at 100 %, never larger, never nothing", () => {
+  expect([0.6, 0.75, 1].map((k) => nearSize(1200, 675, k))).toEqual([
+    [720, 405],
+    [900, 506],
+    [1200, 675],
+  ]);
+  for (const k of [-1, 0, 0.01, 2, Number.NaN, Number.POSITIVE_INFINITY])
+    for (const [w, h] of [
+      [8, 8],
+      [1200, 675],
+    ] as const) {
+      const [a, b] = nearSize(w, h, k);
+      expect(a > 0 && a <= w && b > 0 && b <= h).toBe(true);
+    }
 });

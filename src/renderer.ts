@@ -14499,6 +14499,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       sea: { wind, swell, look: coastWater(coastKd(g.lat, g.lon)), meadow: inMediterranean(g.lat, g.lon) ? 1 : 0 },
       weather: this.nearSeaWeather(S.hc),
       quality,
+      scale: s.nearSeaRes,
       mPerM: 1476.625 * (s.massSolar || 1),
       probe:
         // (its image lies on the rest frame's own axes: trace.wgsl env, envX to envZ)
