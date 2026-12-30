@@ -412,7 +412,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Survivants de la nuit rejoués, passage complet laissé à la CI : obc et orbiter, tous vus ; il en reste deux au son et trois à la montée de la navette (des égalités exactes entre nombres réels, et deux gardes qui ne font que redire l'état). Score attendu : 100, 100, 99,0 et 98,1 %.
 - Vingt et une raisons « équivalent » ajoutées, chacune vérifiée dans le code : des lignes dites deux fois, des égalités impossibles.
 - Limites : les scores des quatre domaines longs et les nouveaux planchers viendront de la prochaine nuit de la CI, chez GitHub.
-- Plus de nuits sur les deux Macs (décision de Sam, 30 déc.) : le banc de kerr-mini (J0, contrats, profils) se lance à la main, de jour, 25 à 31 min. Documents et textes du tableau de bord corrigés ; tableau de bord non rouvert.
+- Plus de test automatique de nuit sur les deux Macs (décision de Sam, 30 déc.), les sessions peuvent s'en servir à toute heure : le banc de kerr-mini (J0, contrats, profils) se lance à la main, 25 à 31 min. Documents et textes du tableau de bord corrigés ; tableau de bord non rouvert.
 
 ### 2026-12-30 20:05 UTC — Les écrans des cockpits sous Linux : le jeu corrigé, mesuré (branche `perf/ecrans-cockpit`)
 

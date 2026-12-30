@@ -829,8 +829,8 @@ compare les deux images : le film image par image doit montrer la même image qu
 profil vu à chaque seconde (`render.seen`). *Fini quand* : un film par machine (mini, M1 Max) sur trois environnements au moins, sa
 parité mesurée, montré à Sam ; puis les films de PV5 selon Q12.
 
-**RM13 — La qualification continue, d'autres machines (M).** (30 déc. 2026, décision de Sam : plus de nuits sur les Macs, le banc se
-lance à la main, de jour — [E2E.md](E2E.md).) Le banc de nuit du mini revérifie chaque nuit un sous-ensemble des
+**RM13 — La qualification continue, d'autres machines (M).** (30 déc. 2026, décision de Sam : plus de test automatique de nuit sur les Macs, le banc se
+lance à la main — [E2E.md](E2E.md).) Le banc de nuit du mini revérifie chaque nuit un sous-ensemble des
 profils (coût et qualité, vues figées) et alerte si un commit les a fait sortir de leur budget ou baisser en qualité. Une vue
 « Profils » du tableau de bord montre la frontière qualité/coût, les votes, l'historique. Un « kit machine » (une commande, sur
 une machine nouvelle : empreinte, micro-banc, sondes, proposition de profil) ouvre kerr-pc, l'iPad, puis d'autres ordinateurs

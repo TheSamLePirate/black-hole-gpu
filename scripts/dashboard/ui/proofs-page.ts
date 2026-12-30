@@ -396,7 +396,7 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
           3,
           "Contrats e2e",
           "La vraie page",
-          "ui-explore, ui-walk, settings-parity, topbar-map, topbar-states, ui-graph-census : leurs rapports gardés sont relus par des tests unitaires ; lancés à la main sur kerr-mini, de jour.",
+          "ui-explore, ui-walk, settings-parity, topbar-map, topbar-states, ui-graph-census : leurs rapports gardés sont relus par des tests unitaires ; lancés à la main sur kerr-mini.",
           ["bun run e2e ui-walk", "à chaque refonte d'UI ou de parcours"],
           ["bun scripts/nightly-bench.ts fetch", `les passages de kerr-mini (${nights}/${b.contracts.length} ramenés)`],
           contractsOk === b.contracts.length ? "ok" : "warn",

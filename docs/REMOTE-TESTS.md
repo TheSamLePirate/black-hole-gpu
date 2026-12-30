@@ -139,9 +139,10 @@ terminal.
 
 ## Le banc de nuit du mini (QA-12)
 
-**Désactivé jusqu'à nouvel ordre (décision de Sam, 30 déc. 2026)** : les deux Macs travaillent presque jour et nuit. L'agent
+**Désactivé jusqu'à nouvel ordre (décision de Sam, 30 déc. 2026)** : aucun test automatique de nuit sur les deux Macs, on travaille dessus, de nuit aussi. Les sessions, elles, peuvent s'en servir à
+toute heure, dans un créneau convenu. L'agent
 `org.samlepirate.kerr-nightly` n'est plus chargé ; ne pas le recharger, donc ne pas relancer `install`. Le banc se lance à la main,
-de jour, dans un créneau convenu : `bun scripts/nightly-bench.ts run --pull` depuis son clone, 25 à 31 min une fois le GPU libre
+dans un créneau convenu : `bun scripts/nightly-bench.ts run --pull` depuis son clone, 25 à 31 min une fois le GPU libre
 (le détail par partie est dans [E2E.md](E2E.md)). La suite décrit ce qu'il faisait chaque nuit, et qu'un lancement à la main fait encore.
 
 Chaque nuit à 03 h 30, kerr-mini mesurait le vol de référence J0 dans son propre clone de `main` (`scripts/nightly-bench.ts`, agent

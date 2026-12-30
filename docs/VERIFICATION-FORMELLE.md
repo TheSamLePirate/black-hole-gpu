@@ -230,7 +230,7 @@ pour le détail et l'API) :
 
    La vue d'ensemble montre aussi la **carte des preuves** (chaque fichier de `src/` par ce qui le prouve, la couverture des
    lignes par dossier, les dettes et leur cliquet) et, pour chaque contrat e2e, **son dernier passage du banc de kerr-mini** (lancé à
-   la main depuis le 30 déc. 2026, plus de nuits) et combien des sept derniers ont passé (ramenées au démarrage du tableau de bord puis chaque heure).
+   la main depuis le 30 déc. 2026, plus de nuit automatique) et combien des sept derniers ont passé (ramenées au démarrage du tableau de bord puis chaque heure).
 3. **Graphes** — les machines déclarées dessinées sur leur couverture par le vrai code (arête tenue en vert, trou au cliquet en
    rouge pointillé), l'interface découpée par écran de départ, le guidage (250 paires d'états) en matrice ; un visualiseur qui
    zoome, déplace, cherche un état et passe en plein écran.
@@ -307,7 +307,7 @@ bun scripts/mutate.ts --domain heli --survivors --jobs 7    # les hélicoptères
 bun test tests/ui-graph-measured.test.ts       # le graphe de l'interface tenu aux mesures de ui-explore (V5d) — < 1 s
 bun scripts/mutate.ts --base origin/main       # les mutants des lignes changées par le lot, dans tous les domaines ; 1 si l'un survit
 bun scripts/mutate.ts --list                   # les mutants seulement
-# Les contrats e2e, lancés à la main sur kerr-mini, de jour (plus de nuits depuis le 30 déc. 2026, E2E.md) ; leurs passages ramenés ici :
+# Les contrats e2e, lancés à la main sur kerr-mini (plus de nuit automatique depuis le 30 déc. 2026, E2E.md) ; leurs passages ramenés ici :
 bun scripts/nightly-bench.ts fetch             # → docs/progress/verification/nightly-contracts.jsonl, remote-results/nightly-mini/
 # L'interface dans la vraie page (V5c) : chaque surface de __bh.ui, Escape réel, paires, modes — kerr-mini, ~3 min
 bun scripts/remote.ts run --name ui-explore -- E2E=1 bun test tests/e2e/ui-explore.e2e.test.ts --timeout 600000

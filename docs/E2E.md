@@ -235,8 +235,8 @@ bun -e 'const p = (await (await fetch("http://127.0.0.1:<port>/json")).json()).f
 
 It is a second DevTools client beside the test's: it reads the page, it does not disturb it.
 
-**No more nights on the Macs (Sam, 30 Dec 2026): the bench is started by hand, by day.** The two Macs work almost round the
-clock, so the mini's LaunchAgent `org.samlepirate.kerr-nightly` is off until further notice: do not load it again. On the mini,
+**No automatic night tests on the Macs (Sam, 30 Dec 2026): the bench is started by hand.** Both Macs are worked on, by night
+too; the sessions may use them at any hour, in an agreed slot. The mini's LaunchAgent `org.samlepirate.kerr-nightly` is off until further notice: do not load it again. On the mini,
 in a slot agreed with the other sessions: `cd ~/kerr-nightly/black-hole-gpu && bun scripts/nightly-bench.ts run --pull` (J0, the
 contracts, the profiles), 25 to 31 min once the GPU is free (the nights of 22 to 29 Dec); `topbar-map` alone takes 15 to 20 of
 them, the five other contracts about 5, J0 2 to 4, the profiles under 3. The two paragraphs below say what a run does; where they
