@@ -36,7 +36,12 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   GPU 22 ms en médiane, 27 à 28 au 95ᵉ centile. Metal : rien de prouvé pour Vulkan.
 - **La L4 ne reçoit pas les mêmes réglages** : le mini a un profil (30 ms visés, un rayon pour 8 × 8 pixels) ; la L4 n'en a pas et vise 15 ms, avec une finesse de 3 × 3 sur les scènes légères du même banc. Le jeu affine encore d'un cran
   quand la vue tourne (`motionBlock`). La L4 peut donc tracer bien plus de rayons dans une image que le mini. Sa finesse en orbite, au moment de l'arrêt, n'est pas connue.
-- **À essayer, un jour où Sam accorde `kerr-cloud`** : la scène vue arrêtée ; puis tournée avec la finesse fixée à 8 ; puis à 3. Si 8 passe et que 3 tombe, c'est la charge d'une image ; si 8 tombe aussi, c'est un angle précis, donc un calcul à trouver.
+- **Essayé sur `kerr-cloud`** (30 déc., 19:42 UTC, site `f38338a`, une carte d'un autre numéro de série que la première) : carte perdue dès la vue **arrêtée, finesse 8 × 8**, à 9 s, après 609 images à 34–56 par seconde. Aucun ralentissement
+  avant ; puis 100 % de GPU, 0 % de mémoire, 39 W pendant 4 s, et `Xid 109`. La page répondait encore. Cela écarte la charge d'une image, la rotation, le grain et une carte défectueuse.
+- **Hypothèse** : un calcul qui ne finit pas. Lu sans rien trouver : les boucles à pas variable de `trace.wgsl` et `post.wgsl`, la course dans le trou de ver (bornée à 3 000 pas). Pas prouvé.
+- **Outil prêt** : `scripts/orbit-cdp.ts --guard` met un compteur dans chaque boucle des shaders (`scripts/lib/loop-guard.js`) ; celle qui ne finit pas est quittée et nommée avec sa ligne. Témoins sur kerr-mini : une boucle sans fin mise
+  exprès est nommée et la carte gardée ; la scène normale ne signale rien. Il ne garde pas une trentaine de boucles prises entre des barrières ou des lectures de texture. `--steps cut:<nom>` coupe une passe.
+- **À faire, si Sam accorde `kerr-cloud`** : la vue arrêtée avec `--guard`. Une boucle nommée : la corriger. Carte gardée sans nom : elle est hors du traceur et de sa sonde de lumière. Carte perdue quand même : couper les passes une à une.
 
 - **La vue de ces essais regardait droit vers le bas** (assiette −86,6°), pas la chaîne : voir l'entrée suivante. Les essais du 30 décembre au soir sur `kerr-cloud` la gardent exprès.
 
