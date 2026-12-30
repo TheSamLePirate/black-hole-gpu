@@ -49,6 +49,11 @@ fn rw_blown(p: vec2f, dir: vec2f, t: f32, pace: f32, size: f32) -> f32 {
   let w = abs(2.0 * fract(a) - 1.0);
   return 0.5 + (mix(one, two, w) - 0.5) / sqrt(w * w + (1.0 - w) * (1.0 - w));
 }
+fn rw_torn(p: vec2f, dir: vec2f, t: f32, foot: f32) -> f32 {
+  let big = 0.6 * rw_blown(p, dir, t, 2.2, 0.42);
+  if (foot >= 0.14) { return 0.2 + big; }
+  return big + 0.4 * rw_blown(p, dir, t, 2.6, 0.16);
+}
 // q: from the column's foot [m]; p: the place on the water, that stays there; t: seconds; share: of the weight the rotor bears; run: the foot's way
 // over the water, past: the air's past the rotor [m/s]; foot: metres across the pixel, its shorter way;
 // hazy: the spray in the air asked for too (no drops are drawn there)
@@ -62,18 +67,19 @@ fn rotor_wash(q: vec2f, p: vec2f, t: f32, R: f32, h: f32, share: f32, run: vec2f
   let turn = atan2(q.y, q.x) / 6.2831853 + 0.5;
   let out = smoothstep(0.0, 0.7 * rm, away);
   // (no circle: the column sways and frays, its foot bulges here and draws back there)
-  let frayed = 0.34 * (rw_noise(vec2f(turn * 5.0, t * 0.16), 5.0) - 0.5) + 0.17 * (rw_noise(vec2f(turn * 14.0, t * 0.5), 14.0) - 0.5);
+  let about = 6.2831853 * turn;
+  let frayed = 0.075 * sin(2.0 * about + 0.31 * t) + 0.065 * sin(3.0 * about - 0.23 * t + 1.7) + 0.045 * sin(5.0 * about + 0.47 * t + 4.1)
+    + 0.03 * sin(11.0 * about - 0.9 * t + 0.6);
   let r = away / (mix(1.0, rotor_wash_reach(dir, past), out) + out * frayed);
   let x = r / rm;
   if (x > 5.0) { return o; }
   // (gusts: lobes of the ring that swell and fall back, patches that run out over the water, its edge ragged)
-  let gust = 0.55 + 0.5 * rw_noise(vec2f(turn * 9.0, t * 0.45 - x * 0.6), 9.0) + 0.45 * rw_noise(vec2f(turn * 17.0, r / 2.6 - t * 1.5), 17.0);
+  let gust = 0.80 + 0.22 * sin(4.0 * about + 0.6 * t - 0.9 * x) * sin(5.0 * about - 0.45 * t + 2.0) + 0.45 * rw_noise(vec2f(turn * 17.0, r / 2.6 - t * 1.5), 17.0);
   let blows = hold * gust * 2.0 * x * x / (1.0 + x * x * x);
   let at = smoothstep(0.06, 0.38, blows) * smoothstep(5.0, 3.2, x);
   if (at <= 0.0) { return o; }
   // the rings: 30 cm long in the eye, a metre two rotors out; bent by the water they run over, and broken into arcs
-  var bend = 0.9 * rw_noise(p / 2.7 + vec2f(3.1, t * 0.21), 0.0) + 0.75 * rw_noise(p / 1.05 - vec2f(t * 0.33, 7.7), 0.0)
-    + 0.55 * rw_noise(vec2f(turn * 43.0, r / 2.2 - t * 0.5), 43.0);
+  var bend = 0.9 * rw_noise(p / 2.7 + vec2f(3.1, t * 0.21), 0.0) + 0.75 * rw_noise(p / 1.05 - vec2f(t * 0.33, 7.7), 0.0) + 0.27;
   if (foot < 0.12) { bend += 0.30 * rw_noise(p / 0.41 + vec2f(t * 0.6, 1.3), 0.0); }
   let l0 = 0.30;
   let grow = 0.042;
@@ -90,13 +96,16 @@ fn rotor_wash(q: vec2f, p: vec2f, t: f32, R: f32, h: f32, share: f32, run: vec2f
   // the white: the crests of the crown first
   let spray = smoothstep(0.38, 0.88, hold);
   if (spray <= 0.0) { return o; }
-  var torn = 0.5;
-  if (foot < 0.14) { torn = 0.6 * rw_blown(p, dir, t, 2.2, 0.42) + 0.4 * rw_blown(p, dir, t, 2.6, 0.16); }
-  else { torn = 0.2 + 0.6 * rw_blown(p, dir, t, 2.2, 0.42); }
   let crown = smoothstep(0.66, 1.04, x) * smoothstep(3.1, 1.10, x) * spray * smoothstep(0.35, 1.05, gust + 0.25 * spray);
-  let sharp = pow(0.5 + 0.5 * sin(phase - 0.5), 3.5);
-  let crest = mix(0.30, sharp, seen) * smoothstep(0.40, 0.66, torn + 0.16 * crown) * mix(0.12, 1.0, arc);
-  var white = crown * crest * (0.45 + 0.85 * smoothstep(1.9, 1.05, x));
+  let sharp = pow(0.5 + 0.5 * sin(phase - 0.5), 2.2);
+  let stands = crown * mix(0.30, sharp, seen) * mix(0.12, 1.0, arc) * (0.45 + 0.85 * smoothstep(1.9, 1.05, x));
+  // (what tears the white is asked where there may be some: four noises)
+  var torn = -1.0;
+  var white = 0.0;
+  if (stands > 0.02) {
+    torn = rw_torn(p, dir, t, foot);
+    white = 0.72 * stands * smoothstep(0.36, 0.74, torn + 0.16 * crown);
+  }
   // then the threads: three broods by turns, each drawn out from where the foot was when it began, and left there
   for (var g = 0; g < 3; g++) {
     let turns = t / 2.7 + f32(g) / 3.0;
@@ -130,9 +139,10 @@ fn rotor_wash(q: vec2f, p: vec2f, t: f32, R: f32, h: f32, share: f32, run: vec2f
       if (foot < 0.12) { wander += 0.16 * rw_noise(vec2f(far / 0.24, line + 3.1), 0.0) - 0.08; }
       let off = abs(beside - wander * sways) * lie;
       if (off > 0.55 + 2.0 * shown) { continue; }
+      if (torn < 0.0) { torn = rw_torn(p, dir, t, foot); }
       let beads = smoothstep(0.36, 0.60, 0.5 * rw_noise(vec2f(far / 0.55 - age * 6.0, line + 0.5), 0.0) + 0.5 * torn + 0.10 * lives + 0.10 * sharp);
-      let core = smoothstep(shown, 0.25 * shown, off) * min(1.6 * wide / shown, 1.0) * beads;
-      let lace = smoothstep(0.55 + 2.0 * shown, 0.0, off) * smoothstep(0.50, 0.70, torn) * 0.7;
+      let core = 0.5 * smoothstep(1.9 * shown, 0.0, off) * min(1.6 * wide / shown, 1.0) * beads;
+      let lace = smoothstep(0.55 + 2.0 * shown, 0.0, off) * smoothstep(0.42, 0.78, torn) * 0.6;
       white = max(white, spray * there * mix(0.4, 1.0, own.x) * (core + lace * (1.0 - core)));
     }
   }
