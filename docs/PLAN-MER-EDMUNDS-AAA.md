@@ -206,7 +206,7 @@ bord de l'eau (registre).
 | E | 20,3 | 21,3 | 21,7 |
 
 **34 à 51 images/s : la cible de 60 (16,7 ms) n'est tenue nulle part.** Un second passage, lancé machine chaude, redonne douze vues à 3,2 ms près et trois aberrantes (C 40 m 85,6 ; D bord 70,7 ; D rouleaux
-67,1), cause non établie ; C repris machine froide : 23,3 / 19,8 / 25,1. L'écart avec ME0 n'est pas donné : ME0 avait été pris machine chaude, en un passage.
+67,1), **inexpliquées** : un écart d'un facteur trois ne s'explique pas forcément par la chaleur seule, et un joueur joue sur une machine chaude. À rejouer à l'étape d'optimisation, fréquence du GPU et mémoire relevées ; C repris machine froide : 23,3 / 19,8 / 25,1. L'écart avec ME0 n'est pas donné : ME0 avait été pris machine chaude, en un passage.
 
 **Pistes pour le sol d'Edmunds** (`body lite`), à dérouler à l'étape d'optimisation. Ce que le poste coûte seul n'est pas connu : 16 à 58 ms au profileur, eau comprise, passes qui se chevauchent, et l'eau
 non ombrée en a déjà rendu 13 à 36. Première tâche : mesurer chaque piste par une coupe allumée et éteinte ; son gain maximal est ce que la coupe rend.
