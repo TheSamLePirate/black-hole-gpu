@@ -4,6 +4,7 @@
 import * as TSL from "../../../vendor/overclock/three/build/three.tsl.js";
 import * as T from "../../../vendor/overclock/three/build/three.webgpu.js";
 import type { NearGround, Vec3 } from "./frame";
+import { type BedBox, BedSquares } from "./squares";
 
 const { Fn, If, Discard, attribute, float, ivec2, mix, mx_noise_float, positionWorld, positionView } = TSL;
 const { screenCoordinate, smoothstep, textureLoad, transformNormalToView, uniform, uniformArray, varying, vec2, vec3, vec4 } = TSL;
@@ -11,15 +12,18 @@ const { screenCoordinate, smoothstep, textureLoad, transformNormalToView, unifor
 /** samples a side of a square, and each square's cell [m] */
 export const BED_SIDE = 257;
 export const BED_CELLS = [0.5, 2, 8, 32] as const;
-/** a square is read anew when the eye has gone so many of its cells from its middle */
-const SLACK = 24;
 
 export function seaBed(ground: NearGround, scene: Loose, meadow = 0) {
   const n = BED_SIDE,
     levels = BED_CELLS.length;
-  // (its height [m], how much of it is rock)
-  const heights = new Float32Array(2 * n * n * levels).fill(-60);
-  const map = new T.DataArrayTexture(heights, n, n, levels);
+  // ---- the squares follow the eye (squares.ts): each a height [m] and how much of it is rock
+  const kept = new BedSquares(ground, BED_CELLS, n, (level) => {
+    map.addLayerUpdate?.(level);
+    map.needsUpdate = true;
+    const s = kept.squares[level]!;
+    squares[level]!.set(s.x, s.z, s.cell, 1);
+  });
+  const map = new T.DataArrayTexture(kept.heights, n, n, levels);
   Object.assign(map, { name: "near sea: the bed", type: T.FloatType, format: T.RGFormat, colorSpace: T.NoColorSpace });
   map.minFilter = map.magFilter = T.NearestFilter;
   map.needsUpdate = true;
@@ -100,27 +104,6 @@ export function seaBed(ground: NearGround, scene: Loose, meadow = 0) {
   mesh.frustumCulled = false;
   mesh.renderOrder = -900;
 
-  // ---- the squares follow the eye, one read at a time
-  let busy = false,
-    stale = new Set(BED_CELLS.keys());
-  const middle = BED_CELLS.map(() => [Number.NaN, Number.NaN]);
-  async function read(level: number, x: number, z: number) {
-    const cell = BED_CELLS[level]!,
-      // (on the world's own lattice: a square that moves shows the same corners again)
-      cx = Math.round(x / cell / 8) * 8 * cell,
-      cz = Math.round(z / cell / 8) * 8 * cell;
-    const origin: [number, number] = [cx - ((n - 1) / 2) * cell, cz - ((n - 1) / 2) * cell];
-    const h = await ground.read({ origin: [origin[0] - cell / 2, origin[1] - cell / 2], cell, width: n, height: n });
-    const at = 2 * level * n * n;
-    for (let c = 0; c < n * n; c++) {
-      heights[at + 2 * c] = h[c]!;
-      heights[at + 2 * c + 1] = ground.rock?.(origin[0] + (c % n) * cell, origin[1] + Math.floor(c / n) * cell) ?? 0;
-    }
-    map.addLayerUpdate?.(level);
-    map.needsUpdate = true;
-    squares[level]!.set(origin[0], origin[1], cell, 1);
-    middle[level] = [cx, cz];
-  }
   return {
     mesh,
     /** the sand's albedo there and the rock's, dry */
@@ -128,28 +111,16 @@ export function seaBed(ground: NearGround, scene: Loose, meadow = 0) {
       if (sand) tint.value.set(...(sand.map((c, i) => c / SAND[i]!) as Vec3));
       if (rock) stoneTint.value.set(...(rock.map((c, i) => c / STONE[i]!) as Vec3));
     },
-    follow(x: number, _y: number, z: number, _sun: Vec3) {
-      if (busy) return;
-      for (const [level, cell] of BED_CELLS.entries()) {
-        const [cx, cz] = middle[level]!;
-        const gone = Math.max(Math.abs(x - cx!), Math.abs(z - cz!));
-        if (!stale.has(level) && gone < SLACK * cell) continue;
-        busy = true;
-        stale.delete(level);
-        read(level, x, z).finally(() => {
-          busy = false;
-        });
-        return;
-      }
-    },
-    changed() {
-      stale = new Set(BED_CELLS.keys());
-    },
+    follow: (x: number, z: number) => kept.follow(x, z),
+    /** all of it read about a place, while nothing is drawn yet */
+    first: (x: number, z: number) => kept.first(x, z),
+    changed: (box?: BedBox | null) => kept.changed(box),
     /** every square read on the ground as it is now */
     get settled() {
-      return !busy && !stale.size;
+      return kept.settled;
     },
     dispose() {
+      kept.dispose();
       geometry.dispose();
       material.dispose();
       map.dispose();

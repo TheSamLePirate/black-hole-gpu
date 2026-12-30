@@ -139,6 +139,8 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
   // ---- the bed and the strand under the water, where the game has none
   const bed = seaBed(options.ground, back, options.sea.meadow ?? 0);
   scene.add(bed.mesh);
+  // (read while the water is made: its first image has its bed)
+  const bedRead = bed.first(options.camera.position[0], options.camera.position[2]);
 
   // ---- the sky it mirrors
   const pmrem = new T.PMREMGenerator(renderer);
@@ -330,7 +332,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
   let gone = false,
     clock = 0;
   let given: GPUTexture | null = null;
-  await water.settled();
+  await Promise.all([water.settled(), bedRead]);
   return {
     get output() {
       return out ? renderer.backend.get(out.texture).texture : null;
@@ -357,13 +359,13 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
         back.value.dispose();
         back.value = lent(f.scene, "the game's scene", T.NearestFilter, T.FloatType);
       }
-      const [x, y, z] = f.camera.position;
+      const [x, , z] = f.camera.position;
       sun.target.position.set(x, 0, z);
       sun.position.set(x + 100 * f.sun[0], 100 * f.sun[1], z + 100 * f.sun[2]);
       sun.target.updateMatrixWorld();
       sun.updateMatrixWorld();
       sun.color.setRGB(...f.sunlight);
-      bed.follow(x, y, z, f.sun);
+      bed.follow(x, z);
       onNewGround();
       const now = performance.now();
       laid.turn(now);
@@ -382,7 +384,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       hurry();
     },
     groundChanged(box) {
-      bed.changed();
+      bed.changed(box);
       laid.add(box ?? null);
       bent.add(box ?? null);
     },
