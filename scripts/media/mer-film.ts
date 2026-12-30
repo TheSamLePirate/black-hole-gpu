@@ -163,7 +163,7 @@ export const TAKES: Take[] = [
     ],
     shot: (s) =>
       path(s, 8, "voiliers", [
-        { u: 0, at: [118, -36, 4], look: [175, 6, 6], fov: 44 },
+        { u: 0, at: [104, -62, 4], look: [175, 6, 7], fov: 42 },
         { u: 0.5, at: [140, 48, 16], look: [178, 14, 5], fov: 44 },
         { u: 1, at: [205, 86, 34], look: [176, 24, 0], fov: 46 },
       ]),

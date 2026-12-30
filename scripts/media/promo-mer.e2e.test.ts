@@ -289,9 +289,16 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
         if (!t.high && !sea.startsWith("drawn")) wrong.push(`${t.name}: the near sea ${sea}`);
         if (heli?.lost) wrong.push(`${t.name}: the helicopter lost (${heli.lost})`);
         writeFileSync(join(DIR, "shots.json"), `${JSON.stringify({ shots: marks }, null, 1)}\n`);
-        // (PROMO_MER_TRY: page code after page code, each run over the shot's last view, a picture after half a second of it — what draws a fault)
-        for (const [k, code] of (JSON.parse(process.env.PROMO_MER_TRY ?? "[]") as string[]).entries()) {
-          await app.js(`(() => { ${code}; return 1; })()`);
+        // (PROMO_MER_TRY=wx3Cover:0/wx3Cover:30+cloudDetail:cinematic: settings after settings, each over the shot's last view, a picture after half a
+        // second of it — what draws a fault)
+        for (const [k, set] of (process.env.PROMO_MER_TRY?.split("/") ?? []).entries()) {
+          const want = Object.fromEntries(
+            set
+              .split("+")
+              .map((x) => x.split(":") as [string, string])
+              .map(([a, b]) => [a, b === "false" ? false : Number.isFinite(Number(b)) ? Number(b) : b]),
+          );
+          await app.js(`(Object.assign(__bh.settings, ${JSON.stringify(want)}), 1)`);
           await D.roll(0.5);
           n += 12;
           copyFileSync(join(DIR, "frames", `${String(n).padStart(5, "0")}.png`), join(DIR, "stills", `${t.name}-try${k}.png`));
