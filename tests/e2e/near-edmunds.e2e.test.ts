@@ -5,6 +5,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
+import { passesJs } from "./lib/bridge-views";
 
 afterAll(stopServer);
 const OUT = process.env.EDM_OUT ?? "remote-results/near-edmunds";
@@ -24,6 +25,8 @@ const VIEWS: Record<string, readonly [number, number, number, number]> = {
   breakers: [34, 1.6, 60, -1],
   up: [-25, 40, 15, -26],
 };
+/** EDM_PASSES=1: each view's cost by pass too */
+const PASSES = process.env.EDM_PASSES === "1";
 const wanted = (process.env.EDM_SHORES ?? "a,b,c,d,e").split(",");
 
 test.skipIf(!E2E)(
@@ -64,6 +67,7 @@ test.skipIf(!E2E)(
           await app.shot(`${OUT}/${name}-${view}.png`);
           console.log(name, view, JSON.stringify({ ground: +ground.toFixed(2), ...got }));
           expect(got.errors).toBe(0);
+          if (PASSES) console.log("  passes", name, view, JSON.stringify(await app.js(passesJs(24))));
         }
       }
     } finally {
