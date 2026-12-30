@@ -46,6 +46,9 @@ test.skipIf(!E2E)(
           eye = `__bh.film.eye(${lat}, ${lon}, ${25 + N}, ${BEACH.along - 25}, -35, 55)`;
         // (put back at every look: the scene's own beginning takes the camera until it is over)
         await app.waitFor(`(${eye}, __bh.touch(), __bh.renderer.nearSea?.state === "drawn" && !!globalThis.__seens)`, 60_000);
+        // (the relief and the bed in: what arrives in the scene changes what is mirrored, once, and that is no slab — 30 Dec 2026, on a loaded Mac)
+        await app.dataSettled(`${way} m`, { maxMs: 60_000 });
+        await app.waitFor(`(__bh.touch(), __bh.renderer.nearSea.settled)`, 30_000);
         await Bun.sleep(2000);
         const seen = await app.js<{ slabs: number; near: number; mirrors: number }>(LOOK);
         console.log(`${way} m: ${JSON.stringify(seen)}`);
