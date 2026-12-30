@@ -2,7 +2,7 @@
 // display as drawn, and a chart of every grey and of coloured edges, copied both ways into two textures of the displays' own format, read
 // back and compared; whole, and a part of it alone. The two copies of a pair are taken in one go, before any wait: the display is drawn
 // again between two frames. The positive witness: the same comparison with the picture one pixel aside.
-(async (code) => {
+(async (game) => {
   const d = __bh.renderer.device,
     W = 2048,
     H = 768;
@@ -80,9 +80,9 @@
       same: await pair(plain(src, all), plain(src, all)),
       aside: await pair(plain(src, aside), plain(src, aside, 1)),
     };
-  // three canvases by the game's own board (src/canvas-copy.ts CanvasBoard, given as `code`) against three plain copies: the chart's left,
+  // three canvases by the game's own board (src/canvas-copy.ts CanvasBoard, given as `game`) against three plain copies: the chart's left,
   // see-through shapes over nothing, the display's middle; the witness, two of them exchanged
-  const { CanvasBoard } = await import(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+  const { CanvasBoard } = game();
   const N = 512,
     three = [0, 1, 2].map(() => new OffscreenCanvas(N, N)),
     [a, b, c] = three.map((x) => x.getContext("2d"));

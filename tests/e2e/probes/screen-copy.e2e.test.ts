@@ -9,7 +9,8 @@ import { assertInGame } from "../lib/ui";
 // copying in turn (lib/screen-copy.js): the game's own twice (the A/A), with 12 ms injected (the positive witness), none at all (the most
 // a better copy can give back), then its two ways, whatever the machine: the plain one, Chrome on Linux's (src/canvas-copy.ts).
 // Then the VideoFrame's picture against the game's, texel for texel. An image of each craft's seat, to read before the figures.
-// SCREEN_COPY_CRAFTS=f35,a320,h145,ec130,shuttle,ranger (f35,a320), SCREEN_COPY_ROUNDS (3), SCREEN_COPY_ARMS (all),
+// SCREEN_COPY_CRAFTS=f35,a320,h145,ec130,shuttle,ranger (f35,a320; « none »: the pictures
+// compared alone), SCREEN_COPY_ROUNDS (3), SCREEN_COPY_ARMS (all),
 // SCREEN_COPY_OUT (remote-results/screen-copy). SCREEN_COPY_QUICK=1: does it run at all? — one short round, the place not waited for,
 // its figures worth nothing and not judged.
 // (« twice », « video », « pack », « soft »: the study's other ways, asked by name in SCREEN_COPY_ARMS.) Last, an image of the seat with the
@@ -18,7 +19,7 @@ import { assertInGame } from "../lib/ui";
 // Done when: each craft's figures written (cost.json), the wait seen, the A/A alike, nothing still loading.
 
 const OUT = process.env.SCREEN_COPY_OUT ?? "remote-results/screen-copy";
-const CRAFTS = (process.env.SCREEN_COPY_CRAFTS ?? "f35,a320").split(",");
+const CRAFTS = (process.env.SCREEN_COPY_CRAFTS ?? "f35,a320").split(",").filter((c) => c !== "none");
 const ROUNDS = Number(process.env.SCREEN_COPY_ROUNDS ?? 3);
 const WAYS = (process.env.SCREEN_COPY_ARMS?.split(",") as Arm[] | undefined) ?? ARMS;
 const WAIT_MS = 12;
@@ -77,6 +78,12 @@ describe.skipIf(!E2E)("the cockpit's displays: what their copy to the GPU costs"
     }, 360_000);
 
   test("a VideoFrame's picture: the game's own copy's, texel for texel?", async () => {
+    // (the F-35's display lit: alone, this test has not sat in it yet)
+    await app.js(`(__bh.settings.vessel = "f35", 1)`);
+    await app.waitFor(`__bh.fleet.active === "f35"`, 30_000);
+    await app.js(`(__bh.settings.shipMount = "cockpit", __bh.refresh(), 1)`);
+    await app.waitFor(`!!__bh.pcd.pcd.pcdData`, 30_000);
+    await Bun.sleep(1500);
     type Gap = { most: number; share: number; lit: number };
     const same = await app.js<
       Record<"display" | "chart", Record<"whole" | "part" | "same" | "aside", Gap>> & {
