@@ -324,7 +324,7 @@ export function heightOverGround(id: string, q: Vec3): number {
 
 /** The sea's bed where the game draws water one can be under (src/sea/near-sea.ts, the near sea): its height over the mean sea [m] at a
  *  place [rad]; null elsewhere — the sea's surface is the camera's floor there, as everywhere before. */
-let seaBed: ((lat: number, lon: number) => number | null) | null = null;
+let seaBed: ((id: string, lat: number, lon: number) => number | null) | null = null;
 export const setSeaBed = (f: typeof seaBed) => {
   seaBed = f;
 };
@@ -335,13 +335,17 @@ export const setSeaWave = (f: typeof seaWave) => {
   seaWave = f;
 };
 export const seaWaveAt = (lat: number, lon: number): number | null => seaWave?.(lat, lon) ?? null;
+/** How far under a metre over the water a camera may go there [m]: to a hand's breadth over the bed; 0 where no such water is drawn. */
+export function diveUnder(id: string, lat: number, lon: number): number {
+  const bed = seaBed?.(id, lat, lon) ?? null;
+  return bed === null || bed > 0 ? 0 : Math.max(0.65 - bed, 0);
+}
 /** The free camera's floor over a body's sphere [m]: a metre over its ground; under the near sea, a hand's breadth over the bed. */
 export function cameraFloor(id: string, q: Vec3): number {
   const g = groundAboveSphere(id, q);
   if (id !== "earth" || !seaBed) return g + 1;
   const { lat, lon } = cartToGeodetic(WGS84_A / M_METRES, WGS84_F, q);
-  const bed = seaBed(lat, lon);
-  return bed === null || bed > 0 ? g + 1 : g + Math.min(bed + 0.35, 1);
+  return g + 1 - diveUnder(id, lat, lon);
 }
 
 /**

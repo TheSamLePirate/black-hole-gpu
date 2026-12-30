@@ -31,6 +31,7 @@ import {
   fromBodyFixed,
   gearHeight,
   cameraFloor,
+  diveUnder,
   groundAboveSphere,
   groundVelocity,
   solidBody,
@@ -300,10 +301,16 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
   if (!move.some((x) => x !== 0) && Math.hypot(...R.vel) < 1e-3 * h) R.vel = [0, 0, 0]; // (glided to a stop: a thousandth of the height per second)
   const step = lin(R.vel, dt, w.fwd, R.dolly * h);
   R.dolly = 0;
+  // (a metre and a half over their ground; into Edmunds's near sea, down to its bed — PLAN-MER-EDMUNDS-AAA ME4)
+  const gargFloor = (F: ReturnType<typeof planetFrame>, q: Vec3) => {
+    const d = Math.hypot(...q) || F.R,
+      dive = ref!.id === "edmunds" ? diveUnder("edmunds", Math.asin(q[2] / d), Math.atan2(q[1], q[0])) : 0;
+    return groundR(F, q) + (dive > 0 ? 1 - dive : 1.5) / F.mPerM;
+  };
   const clampGargFixed = (q: Vec3, time: number): Vec3 => {
     const F = planetFrame(ref!.id as "miller" | "mann" | "edmunds", time, s.spin, s.massSolar);
     const d = Math.hypot(q[0], q[1], q[2]) || F.R;
-    const minR = groundR(F, q) + 1.5 / F.mPerM;
+    const minR = gargFloor(F, q);
     if (d < minR) {
       const k = minR / d;
       return [q[0] * k, q[1] * k, q[2] * k];
@@ -317,7 +324,7 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
       const F = planetFrame(ref!.id as "miller" | "mann" | "edmunds", t, s.spin, s.massSolar);
       const xi = toLocal(F, X, F.V).xi;
       const d = Math.hypot(xi[0], xi[1], xi[2]) || F.R;
-      const minR = groundR(F, xi) + 1.5 / F.mPerM;
+      const minR = gargFloor(F, xi);
       if (d >= minR) return X;
       const k = minR / d;
       return toGlobal(F, { xi: [xi[0] * k, xi[1] * k, xi[2] * k], w: [0, 0, 0], landed: true }).X;

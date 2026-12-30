@@ -14422,17 +14422,17 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     return this.walkRasterOn || !!this.nearSea?.near;
   }
   /** the walker may stand there, in the water: over a bed known, no deeper than his waist (main.ts: character.surface) */
-  wadeAt(q: Vec3): boolean {
-    if (this.nearSea?.world.id !== "earth") return false;
-    const g = cartToGeodetic(WGS84_A, WGS84_F, q),
+  wadeAt(q: Vec3, body = "earth"): boolean {
+    if (this.nearSea?.world.id !== body) return false;
+    const g = cartToGeodetic(this.nearSea.world.a, this.nearSea.world.f, q),
       h = this.nearSea?.groundAt(g.lat, g.lon);
     return h !== null && h !== undefined && h > -1.05;
   }
   /** how far the strand and the bed lie under the ground the game draws there [m] (character.ts rawHeight), and their stamp */
-  strandSink(q: Vec3): number {
+  strandSink(q: Vec3, body = "earth"): number {
     const n = this.nearSea;
-    if (!n?.drawn || n.world.id !== "earth") return 0;
-    const g = cartToGeodetic(WGS84_A, WGS84_F, q);
+    if (!n?.drawn || n.world.id !== body) return 0;
+    const g = cartToGeodetic(n.world.a, n.world.f, q);
     return n.sinkAt(g.lat, g.lon);
   }
   /** the stamp of the ground he walks on: the relief's, and the near sea's strand and bed */
@@ -14464,16 +14464,23 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       press = { from: at, span: w.beam, share, rotor };
     }
     const walker = this.character;
-    if (walker?.active && walker.ours && walker.body === "earth") {
-      const g = cartToGeodetic(WGS84_A, WGS84_F, walker.q);
-      bodies.push({ lat: g.lat, lon: g.lon, h: g.h - geoidN(g.lat, g.lon), yaw: 0, size: [0.5, 1.8, 0.4], feet: true });
+    const edm = this.nearSea?.world.id === "edmunds" ? this.nearSea.world : null;
+    if (walker?.active && walker.body === (edm ? "edmunds" : "earth")) {
+      const g = cartToGeodetic(edm?.a ?? WGS84_A, edm?.f ?? WGS84_F, walker.q);
+      bodies.push({ lat: g.lat, lon: g.lon, h: g.h - (edm ? 0 : geoidN(g.lat, g.lon)), yaw: 0, size: [0.5, 1.8, 0.4], feet: true });
     }
     return { bodies, press };
   }
-  /** What there is to hear of the Earth's sea from the view (audio/sea-voice.ts): the near sea's own breakers, or the open sea's chop alone. */
+  /** What there is to hear of the sea from the view — the Earth's, Edmunds's — (audio/sea-voice.ts): the near sea's own breakers, or the open sea's chop alone. */
   seaHeard(): SeaHeard | null {
     const H = this.seaHere,
       S = this.seaSurf;
+    if (H?.world === "edmunds" && this.lastNear) {
+      const up = patchGeodetic(this.lastNear, 0).h * (this.edmundsSea?.a ?? 6.371e6),
+        near = up < 400 && this.nearSea?.world.id === "edmunds" ? this.nearSea.heard() : null,
+        w = this.seaState;
+      return near && w ? { ...near, up, hs: Math.hypot(w.wind.hs, w.swell.hs), wind: H.U } : null;
+    }
     if (!H || H.world || !S || !(H.weight > 0) || S.hc > 400 || !this.earthGroundOf) return null;
     const st = this.seaState,
       rest = { up: S.hc, hs: st ? Math.hypot(st.wind.hs, st.swell.hs) : 0.2 * (H.U / 5) ** 2, wind: H.U };
@@ -14631,7 +14638,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     if (!this.nearSea) {
       if (!view || view.h > 400) return;
       this.nearSea = new NearSeaLayer(this.device, view.world);
-      setSeaBed((lat, lon) => (this.nearSea?.world.id === "earth" ? this.nearSea.bedAt(lat, lon) : null));
+      setSeaBed((id, lat, lon) => (this.nearSea?.world.id === id ? this.nearSea.bedAt(lat, lon) : null));
       setSeaWave((lat, lon) => {
         const S = this.seaHere?.world ? null : this.seaHere;
         // (as far as its image goes: past it the waves are another sea's)

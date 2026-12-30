@@ -1666,8 +1666,15 @@ async function main() {
   // (the air's bending as the frame draws it, for the telescope's aim)
   setDrawnRefractivity(() => (settings.refraction ? renderer.refractivity(camera.viewSettings()) : 0));
   camera.character.terrainRevision = () => renderer.walkedStamp;
-  camera.character.surface = (body, q) => body !== "earth" || renderer.wadeAt(q) || renderer.earthLandAt(q);
-  camera.character.sink = (q) => renderer.strandSink(q);
+  camera.character.surface = (body, q) =>
+    // (Edmunds: into its near sea as far as he stands; where none is drawn its water bears him, as before)
+    body === "edmunds"
+      ? !renderer.nearSea?.drawn ||
+        renderer.nearSea.world.id !== "edmunds" ||
+        renderer.wadeAt(q, body) ||
+        renderer.strandSink(q, body) < 0.05
+      : body !== "earth" || renderer.wadeAt(q) || renderer.earthLandAt(q);
+  camera.character.sink = (q, body) => renderer.strandSink(q, body);
   camera.character.hullBounds = () => renderer.ship.hullBound(settings.vessel);
   camera.character.obstacles = (q, r) => renderer.characterRenderer.stoneBlocks(q, r);
   camera.character.onEvent = (to, detail) => tarsEvent({ kind: "character", to, detail });
