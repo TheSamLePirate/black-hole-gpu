@@ -267,6 +267,15 @@ export class AlarmBoard {
     return this.silenced.has(id) || (h !== null && ALARMS[h].rank < ALARMS[id].rank);
   }
 
+  /** The craft left for another: its one-shots and what was silenced of it go (`keep`: those of a fight that goes on); a condition is the
+   *  next frame's, on the craft taken. */
+  left(keep: readonly AlarmId[] = []) {
+    for (const id of this.events.keys()) if (!keep.includes(id)) this.events.delete(id);
+    for (const id of this.silenced.keys()) if (!keep.includes(id)) this.silenced.delete(id);
+    for (const id of this.raised.keys()) if (!keep.includes(id)) this.raised.delete(id);
+    this.frame = { tone: null, heard: null, shown: this.frame.shown.filter((a) => keep.includes(a.id)) };
+  }
+
   /** Everything let go but the history. */
   reset() {
     this.raised.clear();
