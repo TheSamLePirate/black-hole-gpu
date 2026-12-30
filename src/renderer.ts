@@ -141,6 +141,7 @@ import seafftWGSL from "./shaders/seafft.wgsl" with { type: "text" };
 import { FOAM_SIZES, type FoamFrame, SEA_TEXTURE_LIMIT, SeaFft } from "./sea/fft-gpu";
 import type { NearSeaQuality } from "./sea/near/frame";
 import { LAND_M } from "./sea/near-coast";
+import { edmundsWorld, type SeaWorld } from "./sea/world";
 import { coastWater, inMediterranean, NearSeaLayer, type NearSeaView } from "./sea/near-sea";
 import { SEA_GRID, SEA_LEAF, SEA_MAX_NODES, SEA_RANGE, seaNodes } from "./sea/surface-nodes";
 import {
@@ -1047,6 +1048,11 @@ function placeOnBody(near: { centre: Vec3; radius: number; axes: Vec3[] }, mPerM
 
 /** the Sun's turn on the near body's axes [rad] past which the craft's light probe is written over whole (renderer probeDrift) */
 const PROBE_SUN_JUMP = (0.25 * Math.PI) / 180;
+
+/** Edmunds's water: a clear lagoon's Kd490 [1/m] */
+const EDMUNDS_KD = 0.063;
+/** how far its ground is white-balanced to its star (trace.wgsl bodyLite: wbAmt) */
+const EDMUNDS_WB = 0.28;
 
 export class Renderer {
   private device: GPUDevice;
@@ -6902,7 +6908,12 @@ export class Renderer {
       !s.ship &&
       !this.craftsShown &&
       !this.character?.active &&
-      !(this.seaProbeOn && this.seaHere && this.seaHere.weight > 0 && !this.seaHere.world)
+      !(
+        this.seaProbeOn &&
+        this.seaHere &&
+        this.seaHere.weight > 0 &&
+        (!this.seaHere.world || (this.nearSea?.near && this.seaHere.world === "edmunds"))
+      )
     ) {
       this.envReset = true; // stale by the time the ship comes back
       return;
@@ -14390,6 +14401,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   }
   /** the walker may stand there, in the water: over a bed known, no deeper than his waist (main.ts: character.surface) */
   wadeAt(q: Vec3): boolean {
+    if (this.nearSea?.world.id !== "earth") return false;
     const g = cartToGeodetic(WGS84_A, WGS84_F, q),
       h = this.nearSea?.groundAt(g.lat, g.lon);
     return h !== null && h !== undefined && h > -1.05;
@@ -14397,7 +14409,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** how far the strand and the bed lie under the ground the game draws there [m] (character.ts rawHeight), and their stamp */
   strandSink(q: Vec3): number {
     const n = this.nearSea;
-    if (!n?.drawn) return 0;
+    if (!n?.drawn || n.world.id !== "earth") return 0;
     const g = cartToGeodetic(WGS84_A, WGS84_F, q);
     return n.sinkAt(g.lat, g.lon);
   }
@@ -14464,13 +14476,25 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       cam = this.lastCam,
       H = this.seaHere,
       S = this.seaSurf;
-    if (!near || !cam || !H || H.world || !S || this.bodyRasterNow || this.lastBodies[near.index]?.id !== "earth") return null;
+    const id = near && this.lastBodies[near.index]?.id;
+    if (!near || !cam || !H) return null;
+    const mPerM = 1476.625 * (s.massSolar || 1);
+    let world: SeaWorld;
+    if (id === "earth" && !H.world && S && !this.bodyRasterNow) world = this.earthSea;
+    else if (id === "edmunds" && H.world === "edmunds" && this.bodyRasterNow) {
+      const a = near.radius * mPerM;
+      if (Math.abs((this.edmundsSea?.a ?? 0) - a) > 1) this.edmundsSea = edmundsWorld(a);
+      world = this.edmundsSea!;
+    } else return null;
+    const earth = world.id === "earth";
     const quality = this.nearSeaQuality ?? s.nearSea;
     // (its materials read twenty-odd textures and nine buffers in a stage: a device made with less keeps the game's own sea)
     const L = this.device.limits;
-    if (quality === "off" || !this.earthGroundOf) return null;
+    if (quality === "off" || (earth && !this.earthGroundOf)) return null;
     if (L.maxSampledTexturesPerShaderStage < 32 || L.maxStorageBuffersPerShaderStage < 9) return null;
-    const g = patchGeodetic(near, WGS84_F);
+    const g = patchGeodetic(near, world.f);
+    // (over the sea now [m])
+    const hc = earth ? S!.hc : g.h * near.radius * mPerM;
     const n = g.normal,
       e: Vec3 = [-Math.sin(g.lon), Math.cos(g.lon), 0],
       south: Vec3 = [Math.sin(g.lat) * Math.cos(g.lon), Math.sin(g.lat) * Math.sin(g.lon), -Math.cos(g.lat)];
@@ -14492,13 +14516,18 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         ? [{ height: Math.min(st.swell.hs, 4.5), period: Math.min(Math.max(st.swell.tp, 4), 16), towards: goes(st.swell.to), spread: 12 }]
         : [];
     this.lastShipLook = [s.shipLookYaw, s.shipLookPitch];
+    // (Edmunds's ground is white-balanced to its star part of the way: its sea too — trace.wgsl bodyLite)
+    const key = this.keyLight?.rgb ?? [0, 0, 0],
+      ll = 0.2126 * key[0]! + 0.7152 * key[1]! + 0.0722 * key[2]!,
+      wb = key.map((x) => (earth || !(ll > 0) ? 1 : ll / Math.max(ll + (x - ll) * EDMUNDS_WB, 1e-30)));
     return {
+      world,
       ...this.nearSeaMovers([e, n, south], { cam, local }),
       drawable: this.rasterLiteNow,
       lat: g.lat,
       lon: g.lon,
-      h: S.hc + seaTide(),
-      tide: seaTide(),
+      h: hc + world.tide(),
+      tide: world.tide(),
       camera: {
         right: local(cam.right),
         up: local(cam.up),
@@ -14509,12 +14538,17 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       time: this.seaFftT,
       now: this.frameMs(),
       sun: local(near.light),
-      sunlight: (this.keyLight?.rgb ?? [0, 0, 0]).map((x) => x * pre) as Vec3,
-      sea: { wind, swell, look: coastWater(coastKd(g.lat, g.lon)), meadow: inMediterranean(g.lat, g.lon) ? 1 : 0 },
-      weather: this.nearSeaWeather(S.hc),
+      sunlight: key.map((x, i) => x * wb[i]! * pre) as Vec3,
+      sea: {
+        wind,
+        swell,
+        look: coastWater(earth ? coastKd(g.lat, g.lon) : EDMUNDS_KD),
+        meadow: earth && inMediterranean(g.lat, g.lon) ? 1 : 0,
+      },
+      weather: this.nearSeaWeather(hc),
       quality,
       scale: s.nearSeaRes,
-      mPerM: 1476.625 * (s.massSolar || 1),
+      mPerM,
       probe:
         // (its image lies on the rest frame's own axes: trace.wgsl env, envX to envZ)
         this.probeScale > 0 && this.keyLight
@@ -14540,37 +14574,47 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     return { cover, veil: (f[w + 1]! + fog) * weight, rain: Math.min(f[w + 21]!, 1) * weight };
   }
   private lastShipLook: [number, number] = [0, 0];
+  private edmundsSea: SeaWorld | null = null;
+  /** the Earth's sea, for the near sea (sea/world.ts) */
+  private readonly earthSea: SeaWorld = {
+    id: "earth",
+    a: WGS84_A,
+    f: WGS84_F,
+    tide: seaTide,
+    flat: false,
+    source: {
+      land: (lat, lon) => {
+        const c = Math.cos(lat),
+          q: Vec3 = [c * Math.cos(lon), c * Math.sin(lon), Math.sin(lat)];
+        const own = this.tideMost > TIDAL_M ? this.earthTiles.heightAt(q, 2) : null;
+        const h = own && own.rem < 1e-3 ? own.h : this.earthGroundOf!(q, 2) - geoidN(lat, lon);
+        // (as low as the sea and the map has it dry — a polder, a quay awash —: land)
+        return h <= LAND_M + seaTide() && this.earthTiles.dryAt(lat, lon) ? LAND_M + 0.05 + Math.max(seaTide(), 0) : h;
+      },
+      inland: (lat, lon) => this.earthTiles.lakeAt(lat, lon) === true,
+      tidal: () => this.tideMost > TIDAL_M,
+      // (the surveys' — shore-relief.ts —; their grid's land over the sea, 100 to 450 m a cell, tells nothing)
+      depth: (lat, lon) => {
+        const d = this.earthTiles.measuredDepth(lat, lon) ?? 0;
+        return { depth: d, sure: d > 0.3 || (d !== 0 && seaTide() > 0.3 - d) ? 1 : 0 };
+      },
+    },
+  };
   private encodeNearSea(enc: GPUCommandEncoder, t: Target, s: Settings, motion: () => GPUTexture) {
     const view = this.nearSeaView(t, s);
     if (!this.nearSea) {
       if (!view || view.h > 400) return;
-      this.nearSea = new NearSeaLayer(this.device, {
-        land: (lat, lon) => {
-          const c = Math.cos(lat),
-            q: Vec3 = [c * Math.cos(lon), c * Math.sin(lon), Math.sin(lat)];
-          const own = this.tideMost > TIDAL_M ? this.earthTiles.heightAt(q, 2) : null;
-          const h = own && own.rem < 1e-3 ? own.h : this.earthGroundOf!(q, 2) - geoidN(lat, lon);
-          // (as low as the sea and the map has it dry — a polder, a quay awash —: land)
-          return h <= LAND_M + seaTide() && this.earthTiles.dryAt(lat, lon) ? LAND_M + 0.05 + Math.max(seaTide(), 0) : h;
-        },
-        inland: (lat, lon) => this.earthTiles.lakeAt(lat, lon) === true,
-        tidal: () => this.tideMost > TIDAL_M,
-        // (the surveys' — shore-relief.ts —; their grid's land over the sea, 100 to 450 m a cell, tells nothing)
-        depth: (lat, lon) => {
-          const d = this.earthTiles.measuredDepth(lat, lon) ?? 0;
-          return { depth: d, sure: d > 0.3 || (d !== 0 && seaTide() > 0.3 - d) ? 1 : 0 };
-        },
-      });
-      setSeaBed((lat, lon) => this.nearSea?.bedAt(lat, lon) ?? null);
+      this.nearSea = new NearSeaLayer(this.device, view.world);
+      setSeaBed((lat, lon) => (this.nearSea?.world.id === "earth" ? this.nearSea.bedAt(lat, lon) : null));
       setSeaWave((lat, lon) => {
-        const S = this.seaHere;
+        const S = this.seaHere?.world ? null : this.seaHere;
         // (as far as its image goes: past it the waves are another sea's)
         return S && Math.hypot((lat * 180) / Math.PI - S.lat, ((lon * 180) / Math.PI - S.lon) * Math.cos(lat)) * 111_200 < 650
           ? (this.nearSea?.waveAt(lat, lon) ?? null)
           : null;
       });
     }
-    if (view) {
+    if (view?.world.id === "earth") {
       // (its window's half, and a step more)
       this.earthTiles.holdDepths(view.lat, view.lon, 1200);
       this.nearSea.groundStamp(this.earthTiles.stamp, view.now);

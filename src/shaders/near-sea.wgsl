@@ -26,7 +26,7 @@ struct NearSeaU {
   white: vec4f,
   ships: array<vec4f, 16>,
   // x how much of the sky is overcast (0 … 1), y the rain (0 … 1), z how steeply one of its pixels gives way to the next where its image is smaller
-  // (1: as straight as they lie — a glint then spreads over two of them)
+  // (1: as straight as they lie — a glint then spreads over two of them), w 1 where the game's sea is its flat ground, unmarked (sea/world.ts flat)
   cloud: vec4f,
   // xyz the way to the Sun, w 1 where some craft shade the sea; xyz the share of the light their shadow leaves it, w what a metre of the water keeps
   // of green light
@@ -115,13 +115,14 @@ fn sceneIn(@builtin(global_invocation_id) g: vec3u) {
   let m = marks[i].x;
   let d = depthIn[i] * N.size.z;
   // (a vessel drawn over the game's sea keeps the sea's mark: its own depth, nearer than the sea's, tells)
-  let marked = m > 3.5e30 || (m <= -5.0 && m > -8.0);
+  var marked = m > 3.5e30 || (m <= -5.0 && m > -8.0);
   let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
   let y = N.up.w + d * w.y + d * d / 1.2742e7;
   // (the ground itself, nothing drawn before it: its own depth — or, far off at a grazing eye, the row's below, metres nearer: the two are
   // not read at the same point of the pixel, and a far beach was hatched)
   let own = min(marks[i].y, select(marks[i].y, marks[min(i + W, arrayLength(&marks) - 1u)].y, d > 60.0));
   let bare = depthIn[i] >= own * 0.999;
+  if (N.cloud.w > 0.5) { marked = bare && d > 0.0 && abs(y) < 0.3 + 0.001 * d; }
   // (a lake's, a river's behind the shore: the game's)
   let s = toShore(vec2f(N.right.w, N.ahead.w) + d * w.xz);
   // (and what the game left to it unshaded, black, a puddle some way up the shore: its bed there)

@@ -46,6 +46,12 @@ test.skipIf(!E2E)(
             `(__bh.touch(), __bh.renderer.kernelsSettled && !__bh.renderer.compilesPending && !__bh.renderer.edmundsForest?.preparing && !__bh.renderer.edmundsClouds?.preparing)`,
             90_000,
           );
+          await app
+            .waitFor(`(__bh.touch(), __bh.renderer.nearSea?.state === "drawn" && __bh.renderer.nearSea.settled)`, 45_000)
+            .catch(async (e) =>
+              console.log(String(e).slice(0, 120), await app.js("JSON.stringify(__bh.renderer.nearSea?.stats?.() ?? null)")),
+            );
+          await Bun.sleep(4000);
           const got = await app.js<{
             ms: number;
             near: string;

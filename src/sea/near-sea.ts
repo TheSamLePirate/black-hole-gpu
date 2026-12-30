@@ -6,9 +6,9 @@ import shader from "../shaders/near-sea.wgsl" with { type: "text" };
 import type { NearCamera, NearSeaQuality, NearSeaState, Vec3 } from "./near/frame";
 import type { NearSea } from "./near/host";
 import type { SeaHeard } from "../audio/sea-voice";
-import { seaTide } from "./tide";
+import type { SeaWorld } from "./world";
 import { inMediterranean } from "../system/shore-relief";
-import { CELL, Coast, type CoastAnchor, type CoastSource, coastAnchor, SIDE, toLocal } from "./near-coast";
+import { CELL, Coast, type CoastAnchor, coastAnchor, SIDE, toLocal } from "./near-coast";
 
 /** drawn whole under this height over the sea, gone at the second [m] */
 export const NEAR_SEA_TOP = [170, 260] as const;
@@ -49,6 +49,7 @@ type NearModule = typeof import("./near/index");
 const moduleUrl = () => new URL("near-sea/index.js", document.baseURI).href;
 
 export interface NearSeaView {
+  world: SeaWorld;
   /** the raster draws the frame: the water can lie in it (else only whether there is a sea near is kept) */
   drawable: boolean;
   /** what moves in it: its place [rad], its foot over the mean sea [m], the way it points (from east towards south) [rad], its box
@@ -261,7 +262,8 @@ export class NearSeaLayer {
 
   constructor(
     private device: GPUDevice,
-    private source: CoastSource,
+    /** the world whose sea it is */
+    public world: SeaWorld,
   ) {
     this.uni = device.createBuffer({ label: "near sea", size: FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.samp = device.createSampler({ addressModeU: "repeat", magFilter: "linear", minFilter: "linear" });
@@ -337,7 +339,7 @@ export class NearSeaLayer {
   /** the distance within which its image leaves nothing of the game's own water [m]; 0: nowhere (not drawn, or coming in) */
   get covers(): number {
     // (asked before this frame's update: a tide that has just jumped, the water still on the shore of the one before — black, Sam, 29 Dec 2026)
-    if (this.sea && !reaches(this.sea.coast.level, seaTide())) return 0;
+    if (this.sea && !reaches(this.sea.coast.level, this.world.tide())) return 0;
     return this.state !== "drawn" || this.share < 1 ? 0 : (this.sea?.water.under ?? -1) > 0 ? 1e6 : NEAR_SEA_FAR[0];
   }
   /** the coast and the bed read on the relief that is in: nothing left to come */
@@ -436,8 +438,8 @@ export class NearSeaLayer {
     if (!s) return 0;
     const [x, z] = toLocal(s.coast.anchor, lat, lon);
     // (the game's ground is the water's level where the sea is)
-    const drawn = this.source.land(lat, lon);
-    if (s.coast.tidal) return Math.max(seaTide() - drawn, 0);
+    const drawn = this.world.source.land(lat, lon);
+    if (s.coast.tidal) return Math.max(this.world.tide() - drawn, 0);
     return s.coast.toShore(x, z) > -CELL ? drawn - s.coast.level - s.coast.height(x, z, true) : 0;
   }
   groundStamp(stamp: number, now: number) {
@@ -473,18 +475,19 @@ export class NearSeaLayer {
       if (this.sea && (!v || h > 1500)) this.release();
       return false;
     }
+    if (v.world !== this.world) this.leave(v.world);
     if (!this.anchor || Math.hypot(...toLocal(this.anchor, v.lat, v.lon)) > ANCHOR_REACH) {
-      this.anchor = coastAnchor(v.lat, v.lon);
-      this.coast = new Coast(this.anchor, this.source, coastLevel(tide, null));
+      this.anchor = coastAnchor(v.lat, v.lon, v.world.a, v.world.f);
+      this.coast = new Coast(this.anchor, this.world.source, coastLevel(tide, null));
       this.coming = null;
     }
     this.prepare();
     const [x, z] = toLocal(this.anchor, v.lat, v.lon);
     // (the tide past what the water rises to on this coast: its shore lies elsewhere now. Read beside the one drawn, then the water made on it)
     const level = coastLevel(tide, this.coast!.level);
-    const tidal = this.source.tidal?.() ?? false;
+    const tidal = this.world.source.tidal?.() ?? false;
     if (level === this.coast!.level && tidal === this.coast!.tidal) this.coming = null;
-    else if (this.coming?.level !== level || this.coming.tidal !== tidal) this.coming = new Coast(this.anchor, this.source, level);
+    else if (this.coming?.level !== level || this.coming.tidal !== tidal) this.coming = new Coast(this.anchor, this.world.source, level);
     if (this.coming?.follow(x, z, this.coast!.ready ? 1.2 : 5)) {
       this.coast = this.coming;
       this.coming = null;
@@ -612,6 +615,19 @@ export class NearSeaLayer {
         this.making = false;
       });
   }
+  /** Another world: nothing of the last one's shore, water, sand nor sky is this one's. */
+  private leave(to: SeaWorld) {
+    this.release();
+    this.world = to;
+    this.anchor = this.coast = this.coming = null;
+    this.sand = this.stone = null;
+    this.mirrored = this.before = this.heldAt = this.rise = this.rain = null;
+    this.share = this.failed = 0;
+    this.stamp = -1;
+    this.skyAt = -1e9;
+    this.followed = [];
+    this.bedStamp++;
+  }
   release() {
     this.sea?.water.dispose();
     this.sea = null;
@@ -705,7 +721,7 @@ export class NearSeaLayer {
     // (white water: nearly all the light that falls on it, as a sheet of paper)
     const lit = v.sunlight.map((c, k) => (0.75 / Math.PI) * ((c / light) * Math.max(v.sun[1], 0) + this.skyLight[k]!));
     this.U.fill(0, 48);
-    this.U.set([Math.min(v.weather?.cover ?? 0, 1), v.weather?.rain ?? 0, this.crisp], 116);
+    this.U.set([Math.min(v.weather?.cover ?? 0, 1), v.weather?.rain ?? 0, this.crisp, this.world.flat ? 1 : 0], 116);
     // (the share of the light a shadow leaves the water: the sky's, and what comes in from beside it)
     const left = v.sunlight.map((c, k) => shadeLeft(this.skyLight[k]!, (c / light) * Math.max(v.sun[1], 0)));
     // (w: what a metre of this water keeps of the light the eye is most open to)

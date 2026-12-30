@@ -15,11 +15,11 @@ export interface CoastAnchor {
   east: number;
   north: number;
 }
-/** The anchor's metres a radian, on the ellipsoid (the radii of curvature there). */
-export function coastAnchor(lat: number, lon: number): CoastAnchor {
-  const e2 = WGS84_F * (2 - WGS84_F),
+/** The anchor's metres a radian, on its world's figure — the Earth's ellipsoid, else its radius and flattening — (the radii of curvature there). */
+export function coastAnchor(lat: number, lon: number, a = WGS84_A, f = WGS84_F): CoastAnchor {
+  const e2 = f * (2 - f),
     w = 1 - e2 * Math.sin(lat) ** 2;
-  return { lat, lon, east: (WGS84_A / Math.sqrt(w)) * Math.cos(lat), north: (WGS84_A * (1 - e2)) / w ** 1.5 };
+  return { lat, lon, east: (a / Math.sqrt(w)) * Math.cos(lat), north: (a * (1 - e2)) / w ** 1.5 };
 }
 export const toLocal = (a: CoastAnchor, lat: number, lon: number): [number, number] => {
   let d = lon - a.lon;
@@ -178,6 +178,8 @@ export interface CoastSource {
   inland?(lat: number, lon: number): boolean;
   /** whether the tide bares and floods the shore there: `land` is then the ground itself, under the water too, and the bed is it */
   tidal?(): boolean;
+  /** what stands so high over the level is land [m], where `land` knows it better than a survey does */
+  dry?: number;
   /** the measured depth [m], and how sure it is (0 … 1) */
   depth(lat: number, lon: number): { depth: number; sure: number };
 }
@@ -223,7 +225,7 @@ export class Coast {
     readonly level = 0,
   ) {
     this.tidal = source.tidal?.() ?? false;
-    this.dryAt = this.tidal ? 0.12 : LAND_M;
+    this.dryAt = source.dry ?? (this.tidal ? 0.12 : LAND_M);
     this.source = {
       land: (lat, lon) => source.land(lat, lon) - level,
       inland: source.inland && ((lat, lon) => source.inland!(lat, lon)),

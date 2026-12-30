@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { NearSeaState, Vec3 } from "../src/sea/near/frame";
 import { coastAnchor, toGeodetic } from "../src/sea/near-coast";
+import type { SeaWorld } from "../src/sea/world";
+import { WGS84_A, WGS84_F } from "../src/system/ellipsoid";
 import {
   beachAlbedo,
   coastLevel,
@@ -52,9 +54,11 @@ const source = {
   },
   depth: () => ({ depth: 8, sure: 1 }),
 };
+const EARTH: SeaWorld = { id: "earth", a: WGS84_A, f: WGS84_F, tide: seaTide, flat: false, source };
 const view = (x: number, h: number, now: number, more: Partial<NearSeaView> = {}): NearSeaView => {
   const [lat, lon] = toGeodetic(A, x, 0);
   return {
+    world: EARTH,
     ...{ drawable: true, bodies: [], press: null, lat, lon, h, time: now / 1000, now, sun: [0, 1, 0] as Vec3, sunlight: [1, 1, 1] as Vec3 },
     ...{
       camera: { right: [1, 0, 0], up: [0, 1, 0], ahead: [0, 0, -1], fov: 1, jitter: [0, 0] },
@@ -79,7 +83,7 @@ const view = (x: number, h: number, now: number, more: Partial<NearSeaView> = {}
 };
 /** a layer whose water is a stub, its making held until `made` is called */
 function layer() {
-  const L = new NearSeaLayer(device, source);
+  const L = new NearSeaLayer(device, EARTH);
   const calls = { changed: 0, disposed: 0, asked: [] as unknown[] };
   let made = () => {};
   const water = {
