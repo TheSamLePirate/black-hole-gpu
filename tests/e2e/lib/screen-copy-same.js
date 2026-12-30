@@ -1,6 +1,7 @@
 // Page code (screen-copy.ts reads it): is a canvas handed over as a VideoFrame the same picture on the GPU, texel for texel? The F-35's
 // display as drawn, and a chart of every grey and of coloured edges, copied both ways into two textures of the displays' own format, read
-// back and compared; whole, and a part of it alone. The positive witness: the same comparison with the picture one pixel aside.
+// back and compared; whole, and a part of it alone. The two copies of a pair are taken in one go, before any wait: the display is drawn
+// again between two frames. The positive witness: the same comparison with the picture one pixel aside.
 (async () => {
   const d = __bh.renderer.device,
     W = 2048,
@@ -67,16 +68,17 @@
   const all = { x: 0, y: 0, w: W, h: H },
     part = { x: 516, y: 58, w: 501, h: 579 },
     aside = { x: 0, y: 0, w: W - 1, h: H };
+  const pair = async (a, b) => differ(...(await Promise.all([a, b])));
   const out = {};
   for (const [name, src] of [
     ["display", __bh.pcd.pcd.canvas],
     ["chart", chart],
   ])
     out[name] = {
-      whole: differ(await plain(src, all), await video(src, all)),
-      part: differ(await plain(src, part), await video(src, part)),
-      same: differ(await plain(src, all), await plain(src, all)),
-      aside: differ(await plain(src, aside), await plain(src, aside, 1)),
+      whole: await pair(plain(src, all), video(src, all)),
+      part: await pair(plain(src, part), video(src, part)),
+      same: await pair(plain(src, all), plain(src, all)),
+      aside: await pair(plain(src, aside), plain(src, aside, 1)),
     };
   return out;
 })()

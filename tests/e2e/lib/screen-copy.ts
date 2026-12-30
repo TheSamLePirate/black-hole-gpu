@@ -38,15 +38,17 @@ const at = (a: number[], p: number) => {
   return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))]! : 0;
 };
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+const mean = (a: number[]) => (a.length ? sum(a) / a.length : 0);
 
 export interface Figures {
   arm: Arm;
   windows: number;
-  /** a copy's time [ms] */
+  /** a copy's time [ms]: its mean — the page's clock goes by tenths of a millisecond, a median of short copies is 0.1 or 0.2 —, its median */
+  copyMean: number;
   copyP50: number;
   copyP95: number;
-  /** the second copy's, nothing drawn between (« twice »); 0 elsewhere */
-  secondP50: number;
+  /** the second copy's mean, nothing drawn between (« twice »); 0 elsewhere */
+  secondMean: number;
   /** copies a second; megapixels a second */
   copiesPerS: number;
   mpxPerS: number;
@@ -76,12 +78,10 @@ export function figures(rows: Row[]): Figures[] {
     return {
       arm,
       windows: R.length,
+      copyMean: mean(copies),
       copyP50: at(copies, 0.5),
       copyP95: at(copies, 0.95),
-      secondP50: at(
-        R.flatMap((r) => r.second),
-        0.5,
-      ),
+      secondMean: mean(R.flatMap((r) => r.second)),
       copiesPerS: copies.length / s,
       mpxPerS: sum(R.map((r) => r.px)) / 1e6 / s,
       share: sum(copies) / 1000 / s,
@@ -104,15 +104,15 @@ export function doubts(rows: Row[], waitMs: number): string[] {
     w = F.get("wait");
   const out: string[] = [];
   if (!a?.copiesPerS) return ["no copy seen: the displays are not being drawn"];
-  if (!w || Math.abs(w.copyP50 - a.copyP50 - waitMs) > 0.25 * waitMs)
-    out.push(`the ${waitMs} ms injected read as ${w ? (w.copyP50 - a.copyP50).toFixed(2) : "nothing"}`);
+  if (!w || Math.abs(w.copyMean - a.copyMean - waitMs) > 0.25 * waitMs)
+    out.push(`the ${waitMs} ms injected read as ${w ? (w.copyMean - a.copyMean).toFixed(2) : "nothing"}`);
   // (alike to a fifth of the copy or 0.1 ms, whichever is more: a copy of a few hundredths of a millisecond is under the clock's grain)
-  if (!b || Math.abs(b.copyP50 - a.copyP50) > Math.max(0.1, 0.2 * a.copyP50))
-    out.push(`the same way twice: ${a.copyP50.toFixed(3)} then ${b ? b.copyP50.toFixed(3) : "nothing"} ms a copy`);
+  if (!b || Math.abs(b.copyMean - a.copyMean) > Math.max(0.1, 0.2 * a.copyMean))
+    out.push(`the same way twice: ${a.copyMean.toFixed(3)} then ${b ? b.copyMean.toFixed(3) : "nothing"} ms a copy`);
   const late = rows.filter((r) => r.pending.compiles || r.pending.tiles).length;
   if (late) out.push(`${late} of ${rows.length} windows with tiles or shaders still arriving`);
   return out;
 }
 
 export const line = (f: Figures) =>
-  `${f.arm.padEnd(6)} copy ${f.copyP50.toFixed(3)} ms (p95 ${f.copyP95.toFixed(3)}${f.secondP50 ? `, the second ${f.secondP50.toFixed(3)}` : ""}) · ${f.copiesPerS.toFixed(1)}/s · ${f.mpxPerS.toFixed(1)} Mpx/s · ${(100 * f.share).toFixed(2)} % of the main thread · ${f.copyPerFrame.toFixed(3)} ms an image · work ${f.work.toFixed(2)} ms · ${f.fps.toFixed(1)} frames/s, ${f.imagesPerS.toFixed(1)} images/s, gap ${f.gapP50.toFixed(1)}/${f.gapP95.toFixed(1)} ms`;
+  `${f.arm.padEnd(6)} copy ${f.copyMean.toFixed(3)} ms (median ${f.copyP50.toFixed(1)}, p95 ${f.copyP95.toFixed(1)}${f.secondMean ? `, the second ${f.secondMean.toFixed(3)}` : ""}) · ${f.copiesPerS.toFixed(1)}/s · ${f.mpxPerS.toFixed(1)} Mpx/s · ${(100 * f.share).toFixed(2)} % of the main thread · ${f.copyPerFrame.toFixed(3)} ms an image · work ${f.work.toFixed(2)} ms · ${f.fps.toFixed(1)} frames/s, ${f.imagesPerS.toFixed(1)} images/s, gap ${f.gapP50.toFixed(1)}/${f.gapP95.toFixed(1)} ms`;

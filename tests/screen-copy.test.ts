@@ -23,7 +23,7 @@ const row = (arm: Arm, copy: number, o: Partial<Row> = {}): Row => ({
 
 test("a way's figures: its windows together", () => {
   const [f] = figures([row("asis", 2), row("asis", 4, { round: 1, ms: 3000, frames: 150 })]);
-  expect(f).toMatchObject({ arm: "asis", windows: 2, copyP50: 4, copiesPerS: 5, mpxPerS: 1, fps: 50, gapP50: 20 });
+  expect(f).toMatchObject({ arm: "asis", windows: 2, copyMean: 3, copyP50: 4, copiesPerS: 5, mpxPerS: 1, fps: 50, gapP50: 20 });
   // (60 ms of copies in 4 s; over 200 frames)
   expect(f!.share).toBeCloseTo(0.015, 9);
   expect(f!.copyPerFrame).toBeCloseTo(0.3, 9);
