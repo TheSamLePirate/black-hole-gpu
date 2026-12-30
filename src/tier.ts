@@ -19,6 +19,12 @@ import { store } from "./util/storage";
 
 const CAP = [0.5, 0.9, 2.2, 3.5, 6] as const;
 
+/** The processor drawing in the graphics card's place (Chrome's SwiftShader, a system's llvmpipe). */
+export function drawsOnProcessor(info: Partial<GPUAdapterInfo> | undefined): boolean {
+  const fallback = (info as { isFallbackAdapter?: boolean } | undefined)?.isFallbackAdapter ?? false;
+  return fallback || /swiftshader|llvmpipe|software/.test(`${info?.description ?? ""}${info?.architecture ?? ""}`.toLowerCase());
+}
+
 export function guessTier(adapter: GPUAdapter): Tier {
   const info = (adapter as GPUAdapter & { info?: GPUAdapterInfo }).info;
   const vendor = (info?.vendor ?? "").toLowerCase();
@@ -26,9 +32,8 @@ export function guessTier(adapter: GPUAdapter): Tier {
   const desc = (info?.description ?? "").toLowerCase();
   const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
   const touch = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
-  const fallback = (info as GPUAdapterInfo & { isFallbackAdapter?: boolean })?.isFallbackAdapter ?? false;
   let level: Tier["level"];
-  if (fallback || /swiftshader|llvmpipe|software/.test(desc + arch)) level = 0;
+  if (drawsOnProcessor(info)) level = 0;
   else if (touch || mem <= 4) level = 1;
   else if (vendor.includes("intel")) level = 1;
   else if (vendor.includes("nvidia") || vendor.includes("amd") || vendor.includes("ati")) level = /mobile|laptop|max-q/.test(desc) ? 2 : 3;

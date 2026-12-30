@@ -85,7 +85,7 @@ export async function waterSpray(renderer,{fields,uniforms,mist,falls,memory=nul
     // may flash across the whole picture.
     share:varying(select(drop,a.w.div(wide).mul(a.w.mul(2.2).div(a.w.add(streak).max(1e-5)).min(1)),thick.div(wide).pow2()).mul(select(drop,smoothstep(.5,1.8,far.sub(streak)),smoothstep(.15,.7,far.sub(wide)))),'sprayShare').setInterpolation('flat'),
     big:varying(smoothstep(2,5,a.w.div(pixel)),'sprayBig').setInterpolation('flat'),
-    cloud:varying(cloud.select(c.y.greaterThanEqual(3).select(float(2),float(1)),float(0)),'sprayCloud').setInterpolation('flat'),
+    cloud:varying(cloud.select(c.y.greaterThanEqual(4).select(float(3),c.y.greaterThanEqual(3).select(float(2),float(1))),float(0)),'sprayCloud').setInterpolation('flat'),
     sun:varying(vec2(across.dot(u.sun),axis.dot(u.sun)),'spraySun').setInterpolation('flat'),
     above:varying(a.y.add(axis.y.mul(corner.y).mul(long)).add(across.y.mul(corner.x).mul(wide)).sub(fields.datum).sub(c.z).div(wide.mul(.9)),'sprayAbove')}
   const behind=positionView.z.sub(getViewPosition(screenUV,depthCopy.sample(screenUV).level(0).r,cameraProjectionMatrixInverse).z)
@@ -119,8 +119,8 @@ export async function waterSpray(renderer,{fields,uniforms,mist,falls,memory=nul
     // amount: how many drops and shreds in all; radius: of the ring they
     // start from; spread: 0 straight along the direction .. 1 as much outward.
     // torn: how many of them are shreds of `size`; drop: radius of the others.
-    throw({x,y,z,radius=.1,speed=2,direction=[0,1,0],spread=.5,amount=60,size=.05,torn=.3,drop=.0024}){
-      if(waiting.length<MAX_THROWS)waiting.push([x,y,z,radius,...direction,speed,0,Math.min(1024,Math.round(amount)),spread,size,torn,drop,0,0])
+    throw({x,y,z,radius=.1,speed=2,direction=[0,1,0],spread=.5,amount=60,size=.05,torn=.3,drop=.0024,veil=0}){
+      if(waiting.length<MAX_THROWS)waiting.push([x,y,z,radius,...direction,speed,0,Math.min(1024,Math.round(amount)),spread,size,torn,drop,veil,0])
     },
     // Nobody sees it: what was thrown is over when they look again.
     pause(){waiting=[]},

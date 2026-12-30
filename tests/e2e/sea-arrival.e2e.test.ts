@@ -28,6 +28,27 @@ const COASTS = { almanarre: { lat: 43.05, lon: 6.09, hdg: 62 }, bormes: { lat: 4
 /** page code, once: a craft lost, at any moment of the test — its screen, or what the flight model says —, kept: read by `whole` */
 const GUARD = `(() => { const told = (window.__lost = []); const look = () => { const e = document.querySelector(".craft-lost"), f = __bh.camera.airFlight.failure; if (e && !e.__told) { e.__told = 1; told.push("screen: " + e.innerText.replace(/\\s+/g, " ").slice(0, 120)); }
   if (f && told.at(-1) !== f) told.push(f); }; new MutationObserver(look).observe(document.body, { childList: true }); setInterval(look, 50); return 1; })()`;
+/** page code, once: what goes on in the page, to say what fills a long image: its long frames and their scripts, the pipelines asked for and come, what
+ *  is sent to the card */
+const NOTES = `(() => { const notes = (window.__notes = []), P = GPUDevice.prototype, Q = GPUQueue.prototype;
+  new PerformanceObserver((l) => { for (const e of l.getEntries()) notes.push({ from: e.startTime, to: e.startTime + e.duration, busy: e.blockingDuration,
+    scripts: e.scripts.map((s) => [Math.round(s.duration), s.sourceFunctionName || s.invoker]).sort((a, b) => b[0] - a[0]).slice(0, 3) }); }).observe({ type: "long-animation-frame" });
+  for (const kind of ["createComputePipelineAsync", "createRenderPipelineAsync"]) { const own = P[kind]; P[kind] = function (d) { const n = { from: performance.now(), to: Infinity, pipeline: d.label ?? "?" }; notes.push(n);
+    const made = own.call(this, d); made.finally(() => (n.to = performance.now())).catch(() => {}); return made; }; }
+  for (const kind of ["createComputePipeline", "createRenderPipeline"]) { const own = P[kind]; P[kind] = function (d) { const t = performance.now(); notes.push({ from: t, to: t, atOnce: d.label ?? "?" }); return own.call(this, d); }; }
+  const size = (x) => x?.byteLength ?? 0; for (const [kind, i] of [["writeTexture", 1], ["writeBuffer", 2]]) { const own = Q[kind]; Q[kind] = function (...a) { const t = performance.now(), n = notes.at(-1);
+    const g = a[3], z = a[3], bytes = kind === "writeTexture" ? Math.min(size(a[1]), (a[2]?.bytesPerRow ?? size(a[1])) * (z.height ?? z[1] ?? 1) * (z.depthOrArrayLayers ?? z[2] ?? 1)) : ArrayBuffer.isView(a[2]) ? (a[4] ?? a[2].length - (g ?? 0)) * (a[2].BYTES_PER_ELEMENT ?? 1) : (a[4] ?? size(a[2]) - (g ?? 0)), what = (a[0].texture ?? a[0]).label || "?";
+    if (n?.sent !== undefined && t - n.from < 4) { n.sent += bytes; n.to = t; } else notes.push({ from: t, to: t, sent: bytes, by: {} }); const by = notes.at(-1).by; by[what] = (by[what] ?? 0) + bytes; return own.apply(this, a); }; } return 1; })()`;
+/** page code: what went on during an image that ended then [ms of the page's clock], and took so long */
+const WHY = (
+  end: number,
+  ms: number,
+) => `(() => { const a = ${end - ms}, b = ${end}, on = window.__notes.filter((n) => n.to > a && n.from < b), said = {};
+  const cpu = on.filter((n) => n.scripts).map((n) => [Math.round(n.to - n.from), ...n.scripts.map((s) => s.join(" "))]); if (cpu.length) said.cpu = cpu;
+  const come = on.filter((n) => n.pipeline && n.to <= b).map((n) => n.pipeline + " " + Math.round(n.to - n.from)); if (come.length) said.come = come;
+  const made = on.filter((n) => n.pipeline && n.to > b).length; if (made) said.compiling = made; const once = on.filter((n) => n.atOnce).map((n) => n.atOnce); if (once.length) said.atOnce = once;
+  said.sentMiB = +(on.reduce((s, n) => s + (n.sent ?? 0), 0) / 1048576).toFixed(1); const by = {}; for (const n of on) for (const [k, v] of Object.entries(n.by ?? {})) by[k] = (by[k] ?? 0) + v;
+  said.most = Object.entries(by).sort((x, y) => y[1] - x[1]).slice(0, 4).filter((e) => e[1] > 2e5).map(([k, v]) => k + " " + (v / 1048576).toFixed(1)); return said; })()`;
 /** nothing lost since the beginning, nothing over the picture: a veil is drawn with every image measured (30 Dec 2026, a whole day's figures) */
 async function whole(app: App, when: string) {
   expect(await app.js<string[]>("window.__lost"), `${when}: a craft lost`).toEqual([]);
@@ -44,7 +65,7 @@ const HOLD = `(() => { const c = __bh.camera, clamp = (x, a, b) => Math.min(Math
 /** page code: every image finished in the time given, and what was awaited then */
 const WATCH = `(async () => { const r = __bh.renderer, c = __bh.camera, out = []; let n = r.completedFrames, at = r.lastDoneAt, low = 1e9, high = -1e9, near = 1e9;
   for (const t0 = performance.now(); performance.now() - t0 < ${SECONDS * 1000}; ) { await new Promise((q) => requestAnimationFrame(q)); const alt = c.geoNow()?.alt; if (alt !== undefined && performance.now() - t0 > 8000) { low = Math.min(low, alt); high = Math.max(high, alt); const X = __bh.fleet.pose(__bh.fleet.active, __bh.sim.time)?.X; if (X) near = Math.min(near, __bh.sys.heightOverGround("earth", X, __bh.sim.time)); }
-    if (r.completedFrames !== n) { const k = r.completedFrames - n, ms = (r.lastDoneAt - at) / k; for (let i = 0; i < k; i++) out.push([+ms.toFixed(2), r.earthTiles.pending + r.earthTiles.orthoPending, r.compilesPending ? 1 : 0, +((performance.now() - t0) / 1000).toFixed(1)]); n = r.completedFrames; at = r.lastDoneAt; } }
+    if (r.completedFrames !== n) { const k = r.completedFrames - n, ms = (r.lastDoneAt - at) / k; for (let i = 0; i < k; i++) out.push([+ms.toFixed(2), r.earthTiles.pending + r.earthTiles.orthoPending, r.compilesPending ? 1 : 0, +((performance.now() - t0) / 1000).toFixed(1), Math.round(r.lastDoneAt), Math.round(r.lastGpuMs)]); n = r.completedFrames; at = r.lastDoneAt; } }
   const ran = ${RUNS};
   // (the time held at once: the hills are a few seconds on, and what waits for the test to answer flew into them. The water then runs ahead, for an eye
   // that has stopped, as it must: counted before)
@@ -53,7 +74,7 @@ const WATCH = `(async () => { const r = __bh.renderer, c = __bh.camera, out = []
 interface Seen {
   /** the water's runs ahead, from the fourth second on */
   ran: number;
-  frames: [ms: number, awaited: number, compiling: number, at: number][];
+  frames: [ms: number, awaited: number, compiling: number, at: number, done: number, gpu: number][];
   low: number;
   high: number;
   /** the least height over the ground [m] */
@@ -85,6 +106,7 @@ test.skipIf(!E2E || (!!wanted && !wanted.some((w) => w in COASTS)))(
         __bh.renderer.seaOverride = { wind: { hs: 0.3, tp: 3, to: 1.2 }, swell: { hs: 0.7, tp: 8, to: 1.2 }, source: "marine" }; return 1; })()`);
       await app.waitFor(`__bh.fleet.active === "f35"`, 60_000);
       await app.js(GUARD);
+      await app.js(NOTES);
       for (const [coast, P] of Object.entries(COASTS).filter(([k]) => !wanted || wanted.includes(k)))
         for (const pass of ["first", "again"]) {
           const name = `${coast}-${pass}`;
@@ -116,8 +138,13 @@ test.skipIf(!E2E || (!!wanted && !wanted.some((w) => w in COASTS)))(
             sea: seen.sea,
             ranAhead: seen.ran,
           };
-          all[name] = { ...said, frames: seen.frames };
+          // (what filled its three longest images)
+          const why: unknown[] = [];
+          for (const [ms, , , at, done, gpu] of said.worstAt.slice(0, 3))
+            why.push({ at, ms, gpu, ...(await app.js<object>(WHY(done, ms))) });
+          all[name] = { ...said, why, frames: seen.frames };
           console.log(`${name}: ${JSON.stringify(said)}`);
+          for (const w of why) console.log(`  ${name}, a long image: ${JSON.stringify(w)}`);
           writeFileSync(`${OUT}/arrival.json`, JSON.stringify(all));
           runs[name] = said.ranAhead;
           // (a near sea that failed to be made costs nothing: its figures are not a sea's)

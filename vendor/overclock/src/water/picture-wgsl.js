@@ -10,6 +10,7 @@
 // The numbers of a pixel are packed as tightly as one can without seeing it:
 // all of them together take thirty-four bytes.
 import {pickWgsl} from './pick-wgsl.js'
+import rotorWashWgsl from "../../../../src/shaders/rotor-wash.wgsl" with {type:"text"}
 import {readWgsl} from './fields.js'
 import {readWindWgsl} from './wind-waves-wgsl.js'
 import {readRippleWgsl} from './ripple-wgsl.js'
@@ -44,6 +45,8 @@ export const PICTURE_FIELDS={
   datum:'f32',shelter:'f32',small:'f32',fine:'f32',rain:'f32',foamGain:'f32',grain:'f32',far:'f32',ior:'f32',reach:'f32',phase:'f32',noise:'f32',heaps:'f32',
   // How many clumps of white water there may be (clumps-wgsl.js).
   crowd:'f32',
+  // A rotor's wash: x, z of its middle, the rotor's radius, its height over the water; how hard it blows (0: none); its way over the water, and the air's past the rotor.
+  wash:'vec4f',washGo:'vec4f',washes:'f32',
   march:'i32',copied:'u32',most:'u32'
 }
 
@@ -999,6 +1002,12 @@ ${sea?`  if (own > 0.0) {
   }
 `:''}  var ripple = raised.xyz + vec3f(near.yz + lump, near.w + buried);
   if (S.rain > 0.0) { ripple += water_rain(p, S.clock.w, S.rain, max(length(dx), length(dy))); }
+  var washed = 0.0;
+  if (S.washes > 0.0 && depth > 0.02) {
+    let w = rotor_wash(p - S.wash.xy, p, S.clock.w, S.wash.z, S.wash.w, S.washes, S.washGo.xy, S.washGo.zw, min(length(dx), length(dy)), false);
+    ripple += vec3f(w.slope, w.rough);
+    washed = w.white;
+  }
 
   // A slope that leans away from the eye further than the eye looks down is
   // the back of a wave, hidden behind its crest on a real surface.
@@ -1040,6 +1049,13 @@ ${sea?`  if (own > 0.0) {
   l.wild = max(capped.z, 0.7 * torn.x);
   l.rolled = false;
   l.floats = false;
+  if (washed > 0.004) {
+    let more = min(2.0 * washed, 1.6);
+    l.share = max(l.share, smoothstep(0.004, 0.10, washed));
+    l.supply = max(l.supply, more);
+    l.wild = max(l.wild, 0.75 * smoothstep(0.35, 0.85, washed));
+    l.air = max(l.air, 0.35 * washed);
+  }
 ${sea?`  // What floats on the open sea, and what a boat has left there beside it: whichever is more.
   let other = capped.w * smoothstep(0.02, 0.4, capped.x);
   if (own <= 0.0 && floats.share > other) {
@@ -1070,6 +1086,7 @@ ${sea?`  // What floats on the open sea, and what a boat has left there beside i
 `:''}  l.restless = max(smoothstep(0.0002, 0.012, near.w + dot(near.yz, near.yz) + ripple.z + dot(ripple.xy, ripple.xy)), 0.6 * smoothstep(0.05, 0.8, speed));
   l.bare = bare;
   l.foam = select(l.supply * S.foamGain > 0.02 && l.share > 0.002, l.share > 0.002, l.floats);
+  if (washed > 0.03 && l.floats) { l.floats = false; l.foam = true; }
   textureStore(lookOut, at, pack_look(l));
   return l.foam;
 }
@@ -1118,6 +1135,7 @@ fn floating(at: vec2i, q: Look, dir: vec3f, away: f32) -> White {
 }
 `:''}// The white in one pixel. dir: the way from the eye through it, away: how far
 // the water is on that. which: what \`rolls\` left there (barrels-wgsl.js).
+${rotorWashWgsl}
 fn white_of(q: Look, dir: vec3f, away: f32, which: u32) -> White {
   var p = S.eye.xz + away * dir.xz;
   var foot = footprint(dir, S.right.xyz, S.down.xyz, away, select(q.level, vec2f(0.0), q.rolled));

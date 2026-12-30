@@ -26,6 +26,7 @@ const arg = (k: string, d: string) => {
   return i > 0 ? (process.argv[i + 1] ?? d) : d;
 };
 const has = (k: string) => process.argv.includes(`--${k}`);
+mkdirSync(arg("out", "remote-results/orbit-cdp"), { recursive: true });
 const here = has("rehearse")
   ? await rehearsal("orbit-cdp", {
       software: has("software"),

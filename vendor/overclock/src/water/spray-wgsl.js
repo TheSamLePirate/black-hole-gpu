@@ -69,6 +69,7 @@ fn some(rate: f32) -> u32 { return min(u32(rate * F.dt + roll()), 40u); }
 const DROP = 0.0;
 const SHRED = 1.0;
 const CLUSTER = 2.0;   // a cloud of drops and threads
+const MIST = 4.0;
 const VEIL = 3.0;      // one of the finest only, that one sees through
 fn born(p: vec3f, v: vec3f, radius: f32, life: f32, kind: f32) {
   // Somewhere within the frame, or a stream of drops has gaps.
@@ -394,7 +395,8 @@ fn thrown(@builtin(global_invocation_id) id: vec3u) {
   let pace = o.b.w * mix(0.35, 1.0, r);
   let v = o.b.xyz * pace + ring * pace * o.c.z * mix(0.4, 1.0, roll()) + ball() * 0.18 * o.b.w;
   let p = o.a.xyz + ring * o.a.w * mix(0.6, 1.0, roll()) + vec3f(0.0, 0.02, 0.0);
-  if (shred) { born(p, v * 0.8, o.c.w * mix(0.5, 1.4, roll()), clamp(0.2 * v.y + 0.15, 0.2, 1.4), CLUSTER); }
+  if (shred && roll() < o.d.z) { born(p, v * 0.8, o.c.w * mix(0.6, 1.5, roll()), mix(0.9, 2.1, roll()), MIST); }
+  else if (shred) { born(p, v * 0.8, o.c.w * mix(0.5, 1.4, roll()), clamp(0.2 * v.y + 0.15, 0.2, 1.4), CLUSTER); }
   else { born(p, v, o.d.y * exp(1.3 * (roll() + roll() - 1.0)), 3.0, DROP); }
 }
 
@@ -414,7 +416,8 @@ fn fly(@builtin(global_invocation_id) id: vec3u) {
   let air = vec3f(F.wind.x, 0.0, F.wind.y) * 0.6;
   let rel = length(d.v.xyz - air);
   let k = select(0.9 + 0.35 * rel, drag(rel, d.p.w), kind == DROP);
-  let v = (d.v.xyz + (k * air - vec3f(0.0, 9.81, 0.0)) * dt) / (1.0 + k * dt);
+  let hangs = kind == MIST;
+  let v = select((d.v.xyz + (k * air - vec3f(0.0, 9.81, 0.0)) * dt) / (1.0 + k * dt), (d.v.xyz + vec3f(0.0, 0.25, 0.0) * dt) / (1.0 + 0.55 * dt), hangs);
   let p = d.p.xyz + v * dt;
   if (kind != DROP) { d.p.w += 0.055 * rel * dt; }
   let i = cell(p.xz);
@@ -442,10 +445,19 @@ export const sprayLookWgsl=/* wgsl */`
 fn spray_look(drops: texture_2d<f32>, smp: sampler, q: vec2f, size: vec2f, seed: f32, age: f32, above: f32, cloud: f32, sun: vec2f) -> vec2f {
   let body = 1.0 - dot(q, q);
   if (body <= 0.0) { return vec2f(0.0); }
+  if (cloud > 2.5) { return mist_look(drops, smp, q, seed, age, above, body); }
   if (cloud > 1.5) { return veil_look(drops, smp, q, size, seed, age, above, body); }
   // (What rapids and low falls tear off is a small cloud of drops as well. It was cut out of the
   // picture of falling water, and near the eye that was one flat white patch.)
   return cloud_look(drops, smp, q, size, seed, age, above, sun, body);
+}
+// Mist: drops too fine for a grain, in billows that come apart; thin, many of them over each other.
+fn mist_look(drops: texture_2d<f32>, smp: sampler, q: vec2f, seed: f32, age: f32, above: f32, body: f32) -> vec2f {
+  let at = vec2f(fract(seed * 91.7), fract(seed * 47.3));
+  let big = textureSampleLevel(drops, smp, at + 0.22 * q, 5.0).a;
+  let small = textureSampleLevel(drops, smp, at.yx - 0.55 * q, 4.0).a;
+  let deep = 0.48 * body * body * smoothstep(0.30 + 0.25 * age, 0.95, 0.62 * big + 0.38 * small + 0.18 * body);
+  return vec2f(0.95, (1.0 - exp(-deep)) * smoothstep(0.0, 0.15, age) * smoothstep(1.0, 0.25, age) * smoothstep(0.0, 1.0, above));
 }
 // The finest drops, that hang in the air for a while: a breath with a grain.
 fn veil_look(drops: texture_2d<f32>, smp: sampler, q: vec2f, size: vec2f, seed: f32, age: f32, above: f32, body: f32) -> vec2f {

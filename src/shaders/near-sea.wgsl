@@ -286,14 +286,13 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
   if (N.sun.w > 0.5 && b.w > 0.0 && b.w < 1500.0 && !under && (a.w < 0.0 || b.w < a.w * 0.998 - 0.02)) {
     let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
     let y = N.up.w + b.w * w.y + b.w * b.w / 1.2742e7;
-    var dark = inShadow(b.w * w, y);
-    // (where the bed shows through, the shadow that lies on it: the eye's way bent down to it, the Sun's back up from there)
+    // (the shadow lies where the light that is seen comes from: on the bed where that shows through — the eye's way bent down to it, the Sun's back
+    // up from there —, on the surface in deep water and on foam, which is white where water this deep has no red left. One of them: the surface's
+    // and the bed's laid over each other were two helicopters side by side — Sam, 30 Dec 2026)
     let deep = waterDepth(g.xy);
-    let clear = exp(-2.4 * N.shade.w * deep);
-    if (deep > 0.05 && clear > 0.03) {
-      let over = deep * (bent(w.xz) + bent(N.sun.xz));
-      dark = mix(dark, inShadow(b.w * w + vec3f(over.x, 0.0, over.y), y), clear);
-    }
+    let veiled = smoothstep(0.10, 0.34, seen.r / max(N.white.r, 1.0e-4)) * smoothstep(0.3, 1.0, deep);
+    let over = deep * exp(-2.4 * N.shade.w * deep) * (1.0 - veiled) * (bent(w.xz) + bent(N.sun.xz));
+    let dark = inShadow(b.w * w + vec3f(over.x, 0.0, over.y), y);
     if (dark > 0.0) {
       // (what it mirrors of the sky stays; the light from within it, its foam and the Sun's glints go)
       let sky_ = skySeen(vec3f(w.x, max(-w.y, 0.05), w.z)) * (0.02 + 0.98 * pow(1.0 - min(max(-w.y, 0.0) + 0.12, 1.0), 5.0));

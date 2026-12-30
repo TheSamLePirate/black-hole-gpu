@@ -100,8 +100,8 @@ describe.skipIf(!E2E)("docking together", () => {
   /** `p`'s connection cut for `s` seconds — the socket lost, no server reached meanwhile, the direct link between the two pages gone with it
    *  (left up, the samples still came by it, and a cut proved nothing) —, then taken back by itself. `off`: Ana told nobody is on her hub,
    *  as she is cut */
-  //  (its own tries held off meanwhile: missed ones add up and take the room back several times over, seen from here as leaving and coming
-  //  back, the docking lost now and then — a fault of its own, tests/net-rooms.test.ts « the room taken back once », not judged here)
+  //  (its own tries go on meanwhile, missed; the last one made at `s`, not up to three seconds later. Until 30 Dec 2026 they added up and took the
+  //  room back several times over, seen from here as leaving and coming back, the docking lost one time in two)
   const cut = async (p: App, s: number) => {
     // (both craft's velocities written down meanwhile, by the scene's clock [s, m/s]: the speed Ben is let go at, against her true craft)
     for (const q of [a, b])
@@ -109,7 +109,7 @@ describe.skipIf(!E2E)("docking together", () => {
         `(() => { clearInterval(window.flownEvery); const F = (window.flown = []); window.flownEvery = setInterval(() => { const c = __bh.camera, P = c.activePoseNow(); if (P) F.push([c.nowTime() * ${M_SECONDS}, ...P.V.map((v) => v * ${C_MPS}), c.netDocked ? 1 : 0]); }, 30); __bh.net.net.mesh?.close(); return 1; })()`,
       );
     await p.js(
-      `(() => { const n = __bh.net.net, url = n.o.url; n.o.url = "ws://127.0.0.1:9/net"; n.takeBack = () => {}; n.link.close(); setTimeout(() => { n.o.url = url; delete n.takeBack; clearTimeout(n.retryTimer); n.takeBack(); }, ${s * 1000}); return 1; })()`,
+      `(() => { const n = __bh.net.net, url = n.o.url; n.o.url = "ws://127.0.0.1:9/net"; n.link.close(); setTimeout(() => { n.o.url = url; clearTimeout(n.retryTimer); n.retryTimer = null; n.takeBack(); }, ${s * 1000}); return 1; })()`,
     );
     await p.waitFor(`__bh.net.net.status !== "online"`, 5_000);
     const t0 = Date.now();

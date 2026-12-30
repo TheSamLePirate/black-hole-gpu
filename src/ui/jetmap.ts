@@ -31,7 +31,7 @@ import type { ChartBase } from "../chart/paint";
 import { BODY_RADIUS, type ChartBody } from "../chart/urls";
 import { crestsNear, isTheirs, nextWall } from "../chart/worlds";
 import { sitesOf } from "../game/sites";
-import { autoRange, ChartView, footRange, footZoom, MAX_ZOOM, MIN_ZOOM, stepWords } from "./chart/view";
+import { ChartView, footZoom, MAX_ZOOM, MIN_ZOOM, stepWords } from "./chart/view";
 import { FONT, MONO } from "./hudkit";
 import { el as h } from "./kit";
 import { longPress, Pinch } from "./pinch";
@@ -1153,22 +1153,18 @@ export class JetMap {
     V.inset = full ? this.insets() : { l: 0, r: 0, t: 0, b: this.profile ? Math.round(H * 0.3) : 0 };
     V.drop = this.northUp ? 0 : 0.17;
     V.track(d.lat, d.lon, this.northUp ? 0 : -d.hdg);
+    const under = this.ground.heightAt(d.lat, d.lon);
+    // (its height over the ground: the flight's own figure, else the chart's relief)
+    if (d.agl === undefined && under !== null && !d.orbit) d.agl = d.alt - Math.max(0, under);
     if (this.rangeWant !== null) {
       V.setZoom(V.zoomForRange(this.rangeWant, d.lat));
       this.rangeWant = null;
-    } else if (this.auto && V.follow) {
-      // (the range by the speed, moved only once it is a third off: never breathing)
-      const want = V.zoomForRange(d.foot ? footRange(d.body ?? "earth") : autoRange(d.gs, d.agl ?? d.alt), d.lat);
-      if (Math.abs(want - V.zoomTo) > 0.45) V.zoomBy(want - V.zoomTo);
-    }
+    } else if (this.auto && V.follow) V.rangeItself(d, under);
     let more = V.step(dt);
     const c = cv.getContext("2d")!;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.fillStyle = this.ground.body !== "earth" ? "#14161a" : this.ground.base === "relief" ? "#b4d6e8" : "#0c1a24";
     c.fillRect(0, 0, w, H);
-    const under = this.ground.heightAt(d.lat, d.lon);
-    // (its height over the ground: the flight's own figure, else the chart's relief)
-    if (d.agl === undefined && under !== null && !d.orbit) d.agl = d.alt - Math.max(0, under);
     const off = this.ground.body !== "earth";
     this.ground.warn = this.on.terrain && !d.foot ? this.ground.warnOver({ ...d, agl: d.agl ?? d.alt }) : null;
     const wx = this.on.weather && !off ? this.weather : null;
