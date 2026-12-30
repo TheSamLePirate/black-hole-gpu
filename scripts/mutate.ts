@@ -785,7 +785,11 @@ const VESSELS_DOMAIN: Domain = {
     "the spacecraft taken and let go: controller/fleet.ts switchVessel (its spacecraft half — the F-35's and the A320's, put on " +
     "a runway by the page's hook, is flown by flight-explore's worlds, out of this domain), controller/release.ts releaseFlight",
   threshold: 0.9,
-  verify: [["bun", "test", "tests/verify/vessel-explore.test.ts", "-t", "every automation engaged|after each automation"]],
+  verify: [
+    // (its lines asked one by one first — 30 Dec 2026: the explorer's two sequences saw 24 of its 116 mutants)
+    ["bun", "test", "--bail", "tests/craft-taken.test.ts"],
+    ["bun", "test", "tests/verify/vessel-explore.test.ts", "-t", "every automation engaged|after each automation"],
+  ],
   mutants: (read) => {
     // (switchVessel's aircraft branch — `if (!to && isAircraft(id) && this.onJetStart) { … }` —: out, said in the text)
     const file = "src/controller/fleet.ts";
@@ -1817,7 +1821,16 @@ const ORBITER_DOMAIN: Domain = {
   id: "orbiter",
   text: "the Shuttle's systems: shuttle/systems.ts (power, stepOrbiter, doorsStep, lights, safe, safed, discharge, configure), controller/orbiter.ts (phaseOf, orbiterStep, engineer); its navigation (stepNav, navLoads) and its radios (sBand, stepKu)",
   threshold: 0.9,
+  equivalent: {
+    "power:!src.length":
+      "a bus with no source: without the guard its share is infinite, given to no cell (the loop on the sources is empty), and its volts " +
+      "are max(−∞ − the line, 0) = 0, as with it",
+    "stepKu:K.gone":
+      "the dish cut away: its track and its search were put to rest as it went; without the guard, `dish()` — which reads K.gone first — puts " +
+      "them to rest again, and nothing else moves",
+  },
   verify: [
+    ["bun", "test", "--bail", "tests/orbiter-rules.test.ts"],
     ["bun", "test", "tests/shuttle-systems.test.ts", "tests/shuttle-radios.test.ts", "tests/shuttle-navigation.test.ts"],
     ["bun", "test", "tests/shuttle-systems-flight.test.ts"],
     ["env", "ORBITER_DEPTH=2", "bun", "test", "tests/verify/orbiter-explore.test.ts"],
@@ -1902,7 +1915,12 @@ const ASCENT_DOMAIN: Domain = {
   id: "ascent",
   text: "the Shuttle's ascent: controller/ascent.ts (ignition, planeOf, ascentStart, ascentBurnt, ascentDrop, checkAscent, ascentLook, ascentOut, ascentAbort), shuttle/stack.ts (stackPush, stackPieces); its aborts (N6f): controller/aborts.ts (acrossTo, beginAbort, returnStep, abortRefused)",
   threshold: 0.9,
+  equivalent: {
+    "ignition:s <= 0": "at the very instant of an engine's lighting its level is 0 either way: min(1, 0)^1.5",
+  },
   verify: [
+    // (its rules asked one by one first, in a second: the climbs take minutes)
+    ["bun", "test", "--bail", "tests/ascent-rules.test.ts"],
     ["bun", "test", "tests/shuttle-aborts.test.ts"],
     ["bun", "test", "tests/shuttle-launch-flight.test.ts"],
     ["bun", "test", "tests/shuttle-aborts-landing.test.ts"],

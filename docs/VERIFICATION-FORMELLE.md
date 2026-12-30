@@ -291,6 +291,13 @@ bun test tests/verify/sound-explore.test.ts    # SOUND_DEPTH=2 : ~10 s ; SOUND_S
 # Un mutant sans effet (`equivalent`) se nomme par le texte de son code et sa raison, jamais par un numéro de ligne : le code bouge, et
 # la raison perdue rendait son mutant aux survivants (30 déc. 2026 : 13 raisons perdues, dont 5 des 27 survivants du drone). « … #2 »
 # nomme le deuxième du même texte. `tests/mutate.test.ts` refuse une raison qui ne nomme plus aucun mutant ; le banc la dit aussi.
+# La copie du banc relie tout ce que contient la racine du dépôt, sauf ce qu'elle nomme (`LEFT_OUT`) : jusqu'au 30 déc. 2026 elle
+# n'emportait que des dossiers nommés, `devices/` manquait, et la vérification du pupitre échouait sur le code sain, sans score ni alerte.
+# Le résumé de la nuit (`--night <dossier des scores>`, dernier pas du job « score ») nomme tous les domaines sous leur seuil ou leur
+# plancher, et ceux qui n'ont pas de score ; le message du pre-push les reprend.
+# Un domaine lent commence par un test de règles, une question par ligne du code, en une seconde (30 déc. 2026 : `held-rules`, `craft-taken`,
+# `ascent-rules`, `orbiter-rules`) : il voit la plupart des mutants, les vols longs ne jugent que le reste.
+# Un choix de tests par leur nom (`-t`) qui ne nomme plus aucun test est refusé par `tests/mutate.test.ts`.
 # Depuis le 9 déc. 2026 : 21 domaines, un par explorateur (ou sa raison : NO_MUTATION) ; le score de chacun sur sa carte.
 bun scripts/mutate.ts --domain guidance        # 93 mutants, ~8 min sur le M1 Max (4 copies) ; prouvé à 92,5 % le 8 déc.
 bun scripts/mutate.ts --domain escape          # la touche Escape (V5c) : 36 mutants, ~1 min ; 100 % le 8 déc.
