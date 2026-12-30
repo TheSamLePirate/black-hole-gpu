@@ -83,6 +83,13 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   turquoise du lagon est peint sur la pente. Voisin de « Hors des relevés nationaux, le rivage est lu trop grossièrement » (la limite terre et mer, elle, est juste depuis OpenStreetMap), mais c'est ici la hauteur et la couleur du sol du jeu.
 - **Cause** : pas cherchée. À regarder d'abord : le relief mondial, trop grossier au bord du lagon, et la couleur qu'il prend de la photo.
 
+### Cavalière : de faux bancs de sable secs, avec des arbres, dans la baie
+
+- **Vu** (M1 Max, 43,1495° N, 6,4318° E, 150 m de haut, cap 20°), avant `feat/souffle` comme après, donc en ligne : trois bancs secs jusqu'à 60 m du bord, des taches sombres dessus ; sur la photo de l'IGN, de l'eau puis l'herbier
+  ([le jeu et la photo](progress/mer-proche/cavaliere-bancs-photo.jpg)).
+- **Mesuré** : le sol du jeu y est à 0,3 à 0,8 m au-dessus de la mer. **Cause probable**, lue dans le code et pas encore prouvée : `shore-relief.ts shapeShore` garde une hauteur du relevé qui diffère de moins d'un mètre du fond mesuré, même
+  quand elle est au-dessus de l'eau. **Piste** : ne garder ainsi que les hauteurs sous l'eau. Le banc de Porquerolles, plus bas, a peut-être la même cause.
+
 ### Porquerolles : un banc de sable hors de l'eau, couvert de tirets, dans une anse
 
 - **Vu** (M1 Max, e2e `near-sea-world`, lieu `porquerolles`, 43,0068° N, 6,2272° E, vue de haut), sur l'ancien code comme sur le nouveau, relief chargé : un banc brun à fleur d'eau et des rangées de tirets entre lui et l'eau. **Cause** : pas

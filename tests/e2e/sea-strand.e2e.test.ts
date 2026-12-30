@@ -5,7 +5,8 @@
 // Witness: with sceneIn's « far off, the mark is enough » put back, thousands of pixels change; with beachIn's 20 cm, no sand is read (30 Dec 2026, Sam).
 // What it leaves out, seen on maps of what changed (30 Dec 2026, nine measures in a row): the flocks, whose birds cross the beach (up to 0.75 % of the
 // pixels, on the old code as on the new), so the forest and its birds are not drawn; and the water's edge itself, one pixel thick, which the raster's
-// jitter moves (0.12 to 0.21 %, the more the slower the images come): a pixel between steady sea and steady ground.
+// jitter moves: a pixel between steady sea above or below and steady ground on its other side. That edge has its own limit, 0.3 %: twenty-three
+// measures on two codes gave 0.12 to 0.22 % (two edges cross the image, 0.46 % each if every column trembled). Thicker than a pixel, it is a change.
 // Duration: ~35 s; read back from the card.
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
@@ -47,6 +48,7 @@ test.skipIf(!E2E)(
       console.log(JSON.stringify(seen));
       expect(seen.ours, "the share that is the near sea's in every image").toBeGreaterThan(0.02);
       expect(seen.change, "the share that is the near sea's in some images and the game's in others").toBeLessThan(0.002);
+      expect(seen.rim, "the water's edge, one pixel thick, that trembles").toBeLessThan(0.003);
       expect(seen.sand, "the beach's sand, read").not.toBeNull();
       expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
     } finally {
