@@ -1,5 +1,7 @@
 // probe-perf — where an image's time goes at the sea's edge, on Edmunds and on the Earth (docs/PLAN-MER-OPTIM.md): at each view, the whole image with one
 // of its parts cut, against the whole image just before and after it. A cut's saving is the most any work on that part can give back.
+// Two kinds of cuts: the renderer's own switches, and any pass by its profiler's name (CUTTER: it is opened, nothing in it is drawn or dispatched). The
+// climate's fields of Edmunds have no fair cut: one climate everywhere makes land of its seas, and the image slower (30 Dec 2026).
 // The time: first to last image finished by the GPU over their number, the cadence free; two rounds; « aa » is the witness (nothing cut, near 0) and « all »
 // the positive one (the ground's whole pass gone, the largest). The image is wrong while a part is cut: nothing here is a proposal.
 // What a pass teaches: the views are drawn whole, no GPU error, the witnesses hold. Duration: ~1 min a view. BUDGET=ea,eu,ed,al,ah,po,ap: the views;
@@ -7,6 +9,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
+import { passesJs } from "./lib/bridge-views";
 
 afterAll(stopServer);
 const OUT = process.env.BUDGET_OUT ?? "remote-results/sea-budget";
@@ -33,11 +36,40 @@ const SHARED: Record<string, string> = {
   sea: "r.nearSea.on = false",
   sea60: "r.nearSea.scale = 0.6",
 };
+/** page code: `__cut(names)`: the passes of those names (a profiler's label, or its beginning before a « * ») opened and left empty; [] none */
+const CUTTER = `(() => { const P = __bh.renderer.prof, E = GPUCommandEncoder.prototype, named = new WeakMap(); let out = [], guest = false, k = 0;
+  const no = () => {}, hit = (n) => out.some((o) => (o.endsWith("*") ? n.startsWith(o.slice(0, -1)) : n === o));
+  for (const m of ["pass", "timed"]) { const own = P[m].bind(P); P[m] = m === "pass" ? (n, d) => { const r = { ...own(n, d) }; named.set(r, n); return r; } : (n, f, d) => { const r = { ...own(n, f, d) }; named.set(r, n); return r; }; }
+  const g = P.guest.bind(P); P.guest = (f) => g(() => { guest = true; k = 0; try { return f(); } finally { guest = false; } });
+  for (const m of ["beginComputePass", "beginRenderPass"]) { const own = E[m]; E[m] = function (d) { const p = own.call(this, d);
+    const n = (d && named.get(d)) ?? (guest ? "near sea: " + (d?.label?.replace(/^(near sea: |water )/, "") || "drawing " + ++k) : "");
+    if (n && out.length && hit(n)) for (const x of ["dispatchWorkgroups", "dispatchWorkgroupsIndirect", "draw", "drawIndexed", "drawIndirect", "drawIndexedIndirect", "executeBundles"]) if (p[x]) p[x] = no;
+    return p; }; }
+  globalThis.__cut = (l) => ((out = l), 1); return 1; })()`;
+/** the passes that are neither the ground's nor the near sea's, by what they serve */
+const PASSES: Record<string, string> = {
+  display: `__cut(["display"])`,
+  post: `__cut(["taau", "temporal", "resolve", "bloom*"])`,
+  bloom: `__cut(["bloom*"])`,
+  clouds: `__cut(["clouds*"])`,
+  air: `__cut(["aerial perspective"])`,
+  trace: `__cut(["trace", "gather", "stars"])`,
+  probe: `__cut(["ship probe*", "sky ambient"])`,
+  geometry: `__cut(["terrain raster*", "body raster*", "scenery raster*", "occlusion depth"])`,
+  gamewater: `__cut(["earth water*", "sea fft"])`,
+  // the near sea's
+  look: `__cut(["near sea: look"])`,
+  surface: `__cut(["near sea: drawing 1", "near sea: drawing 12", "near sea: drawing 13"])`,
+  moving: `__cut(["near sea: water", "near sea: at rest", "near sea: ripples", "near sea: wind waves"])`,
+  mirror: `__cut(["near sea: mirror"])`,
+  far: `__cut(["near sea: far off"])`,
+  caustics: `__cut(["near sea: caustics*"])`,
+};
 const CUTS: Record<"edmunds" | "earth", Record<string, string>> = {
   edmunds: {
     ...SHARED,
     all: "r.liteSkip = 131072",
-    macro: "r.liteSkip = 128",
+
     normal: "r.liteSkip = 64",
     shadow: "r.liteSkip = 4",
     rocks: "r.liteSkip = 512",
@@ -45,6 +77,7 @@ const CUTS: Record<"edmunds" | "earth", Record<string, string>> = {
     clouds: "r.liteSkip = 32",
     trees: "r.edmundsSkip = 2 | 8 | 16",
     props: "r.edmundsSkip = 4",
+    ...PASSES,
   },
   earth: {
     ...SHARED,
@@ -54,9 +87,10 @@ const CUTS: Record<"edmunds" | "earth", Record<string, string>> = {
     surfaces: "r.liteSkip = 8",
     imagery: "r.liteSkip = 128",
     craft: "r.debugSkipShip = true",
+    ...PASSES,
   },
 };
-const BACK = "(r.liteSkip = 0, r.edmundsSkip = 0, r.nearSea.on = true, r.nearSea.scale = null, r.debugSkipShip = SHIP)";
+const BACK = "(r.liteSkip = 0, r.edmundsSkip = 0, r.nearSea.on = true, r.nearSea.scale = null, r.debugSkipShip = SHIP, __cut([]))";
 const only = process.env.BUDGET_CUTS?.split(",");
 
 interface Took {
@@ -78,8 +112,12 @@ test.skipIf(!E2E)(
     const measure = async (app: App, name: string, world: "edmunds" | "earth", ship = false) => {
       const back = BACK.replace("SHIP", String(!ship)),
         cuts = Object.entries(CUTS[world]).filter(([k]) => (!only || only.includes(k) || k === "aa") && (ship || k !== "craft"));
+      // (« Auto » holds a hot Mac at 30 images a second, and every cut « saved » nothing: 33.3 ms with and without)
+      await app.js(`(globalThis.__cut || ${CUTTER}, __bh.settings.fpsCap = 120, 1)`);
       await app.js(`(() => { const r = __bh.renderer; ${back}; return 1; })()`);
       await app.shot(`${OUT}/${name}.png`);
+      // (BUDGET_PASSES=1: the names of what is drawn there; their times overlap and do not add up)
+      if (process.env.BUDGET_PASSES === "1") console.log(`  passes ${name} ${JSON.stringify(await app.js(passesJs(40)))}`);
       const wholes: number[] = [],
         got: Record<string, number[]> = {};
       const whole = async () => {

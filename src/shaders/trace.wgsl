@@ -4990,16 +4990,15 @@ fn reliefStep(surf: u32, q: vec3f, foot: f32, mR: f32, tSec: f32) -> f32 {
   if (!hasDem(surf)) { return base; }
   return base + demFine(q, foot, true);
 }
-// Edmunds's ground cut in parts, a measure (PLAN-MER-OPTIM): liteSkip's bits that only the Earth's ground reads, theirs on this world — 128 the climate's
-// fields, 64 the relief's normal, 32 the clouds' shadow, 262144 the fine ground and its ripples, 131072 the whole of it (a flat colour); its rocks are 512, its
+// Edmunds's ground cut in parts, a measure (PLAN-MER-OPTIM): liteSkip's bits that only the Earth's ground reads, theirs on this world —
+// 64 the relief's normal, 32 the clouds' shadow, 262144 the fine ground and its ripples, 131072 the whole of it (a flat colour); its rocks are 512, its
 // shadows 4, as everywhere
 fn edmCut(bit: u32) -> bool { return gargantuaNear() && (liteSkip() & bit) != 0u; }
 // Edmunds' planet-scale climate & tectonic fields (terrain.ts edmundsMacro, identical — cached over ~25 km so nearShadow & reliefNormal evaluate it ONCE):
 // col[0] = (landRaw, humid, tect, volc), col[1] = (polar, erg, oasis, mesaZone)
 fn edmundsMacro(q: vec3f) -> mat2x4f {
   if (dot(q, EDM_MACRO_Q) > 0.99999) { return EDM_MACRO_C; }
-  // (a measure's cut — edmCut —: one climate everywhere)
-  if (edmCut(128u)) { return mat2x4f(vec4f(0.1, 0.4, 0.0, 0.0), vec4f(0.0, 0.2, 0.2, 0.3)); }
+
   var n = array<f32, 6>(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
   let freqs = array<f32, 6>(2.2, 2.2, 2.9, 4.2, 4.4, 6.8);
   let offs = array<f32, 6>(5.7, 19.3, 1.1, 8.1, 5.2, 13.4);
