@@ -21,7 +21,8 @@ import { type NetSessionT, page, pilotSession, startRooms, until } from "./room-
 //   RDOCK-2:PRESENT  nothing docked to or from a player not heard in our room — Bob gone, or we gone;
 //   RDOCK-3:NO-CYCLE never each the other's guest (one assembly flown by one of the two: netGuest — the lighter latches);
 //   RDOCK-4:CRAFT    held to Bob's only while flying the craft that docked (another craft taken: let go);
-//   RDOCK-5:LET-GO   Bob's undocking heard, both in the room: his link gone.
+//   RDOCK-5:LET-GO   Bob's undocking heard, both in the room: his link gone;
+//   RDOCK-6:HOST     our controller told somebody is docked to our craft (netHosting: the lessons read it) exactly when he is.
 
 setDefaultTimeout(600_000);
 // (depth 2: 6 states, 40 transitions, ~36 s on the M1 Max — every pair of the eight actions, the server's round trips in each)
@@ -165,6 +166,14 @@ export function dockViolations(w: W, act: string): { id: string; why: string }[]
   // (his undocking heard while both in the room: his link gone — the session's « undock » event, 10 Dec 2026: its bench's survivors)
   if (w.bobLast === "undock" && links.has(w.bobSlot) && w.pilot.room && w.bob.net.room)
     out.push({ id: "RDOCK-5:LET-GO", why: `${act}: Bob undocked, his link ${w.bobSlot} → ${links.get(w.bobSlot)?.host} kept` });
+  // (in the room alone: left with Bob docked, it stays told — a defect of the game kept, 30 Dec 2026, docs/PROBLEMES-A-REGLER.md; its repair
+  // takes this « me >= 0 » out)
+  const guest = [...links.values()].some((l) => l.host === me);
+  if (me >= 0 && !!c.netHosting !== guest)
+    out.push({
+      id: "RDOCK-6:HOST",
+      why: `${act}: the controller told ${c.netHosting ? "a guest" : "none"}, the links say ${guest ? "one" : "none"}`,
+    });
   return out;
 }
 
@@ -272,6 +281,21 @@ describe("V8 — two spacecraft docked in a room, through the real server", () =
     }
     console.log(`  ${[...causes.keys()].join(" · ") || "nothing seen"}`);
     expect([...causes.keys()].some((k) => k.startsWith("RDOCK-2:PRESENT "))).toBe(true);
+  });
+
+  test("witness RDOCK-6: Bob docked to us and our controller not told — seen; told, nothing", async () => {
+    const w = await setup();
+    try {
+      page(() => w.ns.frame(1 / 60));
+      await ACTIONS.find((a) => a.id === "bob:dock")!.run(w);
+      page(() => w.ns.frame(1 / 3));
+      expect(w.run.c.netHosting).toBe(true);
+      expect(dockViolations(w, "bob:dock").map((x) => x.id)).toEqual([]);
+      w.run.c.netHosting = false;
+      expect(dockViolations(w, "inject").map((x) => x.id)).toEqual(["RDOCK-6:HOST"]);
+    } finally {
+      await teardown(w);
+    }
   });
 
   test("witness RDOCK-5: Bob's undocking not heard — his link kept is seen; heard, nothing", async () => {

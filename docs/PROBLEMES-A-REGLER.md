@@ -119,6 +119,13 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 ## Relevé par le banc de mutation (30 décembre 2026)
 
+### Salle quittée avec un joueur amarré à notre vaisseau : le jeu croit qu'il y est encore (relevé le 30 décembre 2026, `feat/mutation-onze`)
+
+- **Vu** : explorateur `room-dock-explore`, invariant RDOCK-6 ajouté ce jour, vrai serveur de salles, en deux gestes : Bob s'amarre à notre Ranger, puis nous quittons la salle. `netHosting` reste vrai.
+- **Cause** : `src/ui/netsession.ts` `frame` ne le remet à jour que dans une salle.
+- **Effet** : `src/controller/spacecourse.ts` le lit seul : les leçons spatiales nous croient amarrés jusqu'à la salle suivante. Rien d'autre du vol ne le lit.
+- **Piste** : le remettre à faux en quittant la salle, puis retirer le « me >= 0 » de RDOCK-6, qui ne juge d'ici là que les états dans une salle.
+
 ### Hélicoptères : le rotor traverse parfois le bord d'un sapin sans que le jeu le voie (relevé le 30 décembre 2026, `feat/mutation-heli-drone`)
 
 - **Où** : `src/heli/world.ts` `discDepth`. Le disque du rotor n'est essayé qu'en un ou deux points : le plus proche de l'axe du sapin et, pour un mur, le bord et le milieu.

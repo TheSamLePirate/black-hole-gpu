@@ -1423,6 +1423,8 @@ const ROOMS_DOMAIN: Domain = {
   verify: [
     // (the pace on a clock of our own: GATE-1…3, INBOX-1/2 — instant)
     ["bun", "test", "tests/verify/room-explore.test.ts", "-t", "clock of our own"],
+    // (what its pilot is left with, alone: the holds, the afterburner — formOff's own lines)
+    ["bun", "test", "tests/formation-off.test.ts"],
     // (the quick one first — the orders' gate and pace —, then the formation's and the docking's rooms)
     ["bun", "test", "tests/verify/room-explore.test.ts", "-t", "every order of Ann"],
     ["bun", "test", "tests/verify/room-form-explore.test.ts", "-t", "the formation on Bob"],
