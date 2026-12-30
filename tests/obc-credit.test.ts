@@ -78,6 +78,17 @@ test("two calls that go past the ceiling: the second is refused in clear, the pl
   expect(told.length).toBe(2);
 });
 
+test("the ceiling said to the player again an hour later to the instant, not a moment before", () => {
+  const { C } = credit(0);
+  C.spentOut();
+  now += HOUR - 1;
+  C.spentOut();
+  expect(told.length).toBe(1);
+  now += 1;
+  C.spentOut();
+  expect(told.length).toBe(2);
+});
+
 test("one count with TARS: what he cost refuses the programs, what they cost holds his wakings", async () => {
   const his = credit(0.05);
   spent = 0.05; // (his answers and initiatives, by the same key)
@@ -164,7 +175,8 @@ test("a guest with its own key spends its own money: not counted; the player's k
   expect([spent, sent[0]!.key]).toEqual([0, "Bearer sk-or-guest-0123456789"]);
   expect((await run("ai", ["hello"], { OPENROUTER_API_KEY: KEY })).code).toBe(1);
   // (no credit given to the computer: his key is not used at all)
-  expect((await shell(undefined, answer(0))("ai", ["hello"])).code).toBe(1);
+  const without = await shell(undefined, answer(0))("ai", ["hello"]);
+  expect([without.code, without.err]).toEqual([1, expect.stringContaining("the player's key is not used here")]);
   expect(sent.length).toBe(1);
 });
 

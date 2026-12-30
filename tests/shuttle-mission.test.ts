@@ -8,9 +8,9 @@ import { PAD_CLEAR, PAD_CLOSED } from "../src/launch/parts";
 import { SHUTTLE_COUNT } from "../src/launch/sequence";
 import { WINDOW_OPEN } from "../src/launch/window";
 import { cross, dot, sub, unit, type Vec3 } from "../src/math/vec3";
-import { gameTimeOf, issOrbit } from "../src/system/iss";
+import { gameTimeOf, issElements, issOrbit, setIssElements } from "../src/system/iss";
 import { ourState } from "../src/system/our-side";
-import { M_SECONDS } from "../src/units";
+import { M_METRES, M_SECONDS } from "../src/units";
 import { flight, resetFlights, touchdown } from "./helpers/flight";
 
 // The Shuttle's whole mission (docs/PLAN-NAVETTE-HELICOPTERES.md N15) — one flight, on the real controller, its own engines and what its tanks hold:
@@ -45,6 +45,22 @@ function onPad() {
     return k / 30;
   };
   return { ...w, t0, until };
+}
+
+/** `f` run while the station's orbit is known less tilted than the pad's latitude — its plane never over it —, then its own put back
+ *  (newer by a millisecond each time, its place along the orbit with it: only newer elements are taken). */
+function onFlatOrbit(f: () => void) {
+  const E = { ...issElements() };
+  const omm = (ms: number, inc: number) => ({
+    ...{ EPOCH: new Date(E.epochMs + ms).toISOString(), MEAN_MOTION: E.n, ECCENTRICITY: E.e, INCLINATION: inc, BSTAR: E.bstar },
+    ...{ RA_OF_ASC_NODE: E.raan, ARG_OF_PERICENTER: E.argp, MEAN_ANOMALY: E.m + (E.n * 360 * ms) / 86_400_000 },
+  });
+  setIssElements(omm(1, 20));
+  try {
+    f();
+  } finally {
+    setIssElements(omm(2, E.i));
+  }
 }
 
 test("from pad 39A to the station's latches, and home", async () => {
@@ -186,9 +202,53 @@ test("the wait let go (⌫), recycled, resumed too early, kept in a save; the wi
   c.padDo("hold");
   c.time = c.shipTime = c.nowTime() + (WINDOW_OPEN + 60) / M_SECONDS;
   expect(c.padDo("resume")).toMatch(/window to the ISS has closed/);
+  // (held to the last second of its window, on it still: it goes on)
+  const P = c.pads;
+  P.window = { ...P.window!, t: c.nowTime() };
+  P.count = { ...P.count!, t: -WINDOW_OPEN };
+  expect(c.padDo("resume")).toMatch(/^The count resumes at T−05:00/);
   // (an ordinary count is bound for nowhere)
   c.padDo("recycle");
   c.padDo("start", { from: 40 });
   until(() => !!c.ascent, 60);
   expect(c.ascent!.to).toBeNull();
+});
+
+test("the wait let go (⌫) by the clock: past the window at the hub's pace, the warp back to 1; the station lost, the count held, asked again refused", () => {
+  const { c, s, until } = onPad();
+  c.padDo("station");
+  until(() => false, 1);
+  expect(s.timeSpeed * M_SECONDS).toBeGreaterThan(100);
+  const P = c.pads;
+  c.time = c.shipTime = P.window!.t - (P.window!.from - 5) / M_SECONDS;
+  c.padStep(1 / 30);
+  expect([P.count!.running, s.timeSpeed * M_SECONDS]).toEqual([true, expect.closeTo(1, 6)]);
+  c.padDo("recycle");
+  c.padDo("station");
+  // (its plane found not to come over the pad any more, the clock set past the window waited for)
+  const then = c.nowTime();
+  const st = issOrbit(then)!.X;
+  onFlatOrbit(() => {
+    c.time = c.shipTime = P.window!.t + 1;
+    c.padStep(1 / 30);
+    expect([P.window, P.count!.running, P.count!.held]).toEqual([null, false, "asked"]);
+    expect(c.padDo("station")).toMatch(/does not pass over this pad/);
+    expect(P.window).toBeNull();
+  });
+  // (its own orbit back, to a metre: a window again)
+  const back = sub(issOrbit(then)!.X, st);
+  expect(Math.sqrt(dot(back, back)) * M_METRES).toBeLessThan(1);
+  expect(c.padDo("station")).toMatch(/^Launch window/);
+});
+
+test("the wait let go (⌫) is one thing, the pads' own frame another: another player's towers move; a count held on the ignition's instant keeps its engines", () => {
+  const { c } = onPad();
+  const P = c.pads;
+  P.room.hear(3, { id: "lc39b", who: "flown", pose: { ...PAD_CLOSED }, goal: { ...PAD_CLEAR }, t: null, lift: null });
+  c.padStep(5);
+  expect(P.room.told.get(3)!.pose.rss).toBeGreaterThan(0);
+  c.padDo("start", { from: 40 });
+  P.count = { ...P.count!, t: IGNITION };
+  expect(c.padDo("hold")).toMatch(/^The count is held at/);
+  expect(P.count!.held).toBe("asked");
 });

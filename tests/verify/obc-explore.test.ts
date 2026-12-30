@@ -332,6 +332,26 @@ describe("the on-board computer at each craft's controls", () => {
     }
   });
 
+  test("the stick held for its time, told again held anew, then at rest by itself; the gear ordered before the first frame kept", async () => {
+    const w = world("ranger");
+    const c = w.run.c;
+    const S = c.computerStick;
+    await w.obc.executeCommand({ kind: "stick", pitch: 0.4, duration_ms: 60 });
+    await Bun.sleep(30);
+    await w.obc.executeCommand({ kind: "stick", pitch: 0.5, duration_ms: 400 });
+    // (the first one's end does not cut the second)
+    await Bun.sleep(120);
+    expect([S.vessel, S.pitch]).toEqual(["ranger", 0.5]);
+    for (let i = 0; i < 100 && S.vessel; i++) await Bun.sleep(20);
+    expect([S.vessel, S.pitch]).toEqual([null, 0]);
+    // (a craft whose gear nobody has set yet, high over the ground: the frame would leave it up)
+    c.gearInit = false;
+    c.s.autoGear = false;
+    await w.obc.executeCommand({ kind: "gear", down: true });
+    w.run.fly(0.1);
+    expect(c.gearDown).toBe(true);
+  });
+
   test("a craft without an on-board computer: every command refused, by its name, nothing moved", async () => {
     const w = world("ranger");
     const before = moved(w);
