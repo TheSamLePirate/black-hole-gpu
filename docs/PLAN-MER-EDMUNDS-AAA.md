@@ -147,6 +147,13 @@ dépasse l’image de 34 à 72 % : elles se chevauchent, ces parts ne s'addition
 **ME6, premier gain** : l'eau que la mer proche recouvre n'est plus ombrée par le jeu. Sur ce Mac, chaud et bruyant, l'image avec l'ancien ombrage puis sans, deux fois de suite :
 A 38,5 et 53,2 contre 33,9 et 28,8 au bord, 33,6 et 33,6 contre 21,7 et 21,5 dans les rouleaux. **Pas encore mesuré sur kerr-mini.**
 
+**Budget proposé pour l'image entière d'Edmunds sur kerr-mini** (30 déc. 2026, objectif, rien d'atteint) : 33,3 ms, la cible de 30 images/s de Sam ; plancher 41,7 ms (24 images/s).
+Treize vues sur quinze dépassent ce plancher sans la mer. Part visée : sol 13 ms, mer proche 11 ms, tout le reste (forêt, oiseaux, sonde, finition) 9 ms. Chaque part se vérifie par une coupe, allumée
+et éteinte sur la même vue, pas par le profileur, dont les passes se chevauchent. L'image ne baisse pas pour y arriver.
+
+**ME1 à ME5, l'image** (30 déc. 2026, M1 Max) : [Terre à gauche, Edmunds à droite](progress/mer-edmunds/me3-terre-edmunds.jpg), bord, rouleaux, 40 m, sous l'eau. Raccord au large, bord du sable, reflet du ciel,
+eau des canyons : réglés. Restent : couchant, nuit, météo et Gargantua à regarder ; le marcheur et les appareils dans l'eau à éprouver ; l'eau du canyon E très claire, comme son ciel.
+
 ## 7. Ce qui peut faire échouer
 
 1. **L'image ombrée à un pixel sur deux ou quatre** sur Edmunds : la mer proche reconnaît l'eau à sa marque, que les pixels
