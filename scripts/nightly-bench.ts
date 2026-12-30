@@ -1,3 +1,6 @@
+// (30 Dec 2026, Sam: no more nights on the Macs, they work round the clock. Its LaunchAgent is off until further notice — do not run
+// `install` —, and the bench is started by hand, by day: `run --pull`, 25 to 31 min. docs/E2E.md.)
+//
 // The nightly bench (audit 2026-11-10, QA-12 — Sam, 14 Nov 2026: « banc de nuit sur le mini »): no performance regression was caught by
 // anything automatic — the tools existed (bench, trace-ab, ab-commit), all run by hand. Each night on kerr-mini, in its own clone of
 // main: J0's measured flight (tests/e2e/probes/j0-reference.e2e.test.ts, J0_PHASES=flight — the way in cold, then the flight), the machine

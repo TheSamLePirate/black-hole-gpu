@@ -411,7 +411,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Mesuré sur kerr-mini, passages complets : pupitre 197 sur 197, roomheld 121 sur 121 (22,2 % la nuit), crew 28 sur 28, activities 19 sur 19, rooms 39 sur 39, vessels 111 sur 111 (20,7 %), launchpad 114 sur 114.
 - Survivants de la nuit rejoués, passage complet laissé à la CI : obc et orbiter, tous vus ; il en reste deux au son et trois à la montée de la navette (des égalités exactes entre nombres réels, et deux gardes qui ne font que redire l'état). Score attendu : 100, 100, 99,0 et 98,1 %.
 - Vingt et une raisons « équivalent » ajoutées, chacune vérifiée dans le code : des lignes dites deux fois, des égalités impossibles.
-- Limites : les scores des quatre domaines longs et les nouveaux planchers viendront de la prochaine nuit.
+- Limites : les scores des quatre domaines longs et les nouveaux planchers viendront de la prochaine nuit de la CI, chez GitHub.
+- Plus de nuits sur les deux Macs (décision de Sam, 30 déc.) : le banc de kerr-mini (J0, contrats, profils) se lance à la main, de jour, 25 à 31 min. Documents et textes du tableau de bord corrigés ; tableau de bord non rouvert.
 
 ### 2026-12-30 20:05 UTC — Les écrans des cockpits sous Linux : le jeu corrigé, mesuré (branche `perf/ecrans-cockpit`)
 

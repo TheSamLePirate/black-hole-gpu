@@ -139,7 +139,12 @@ terminal.
 
 ## Le banc de nuit du mini (QA-12)
 
-Chaque nuit à 03 h 30, kerr-mini mesure le vol de référence J0 dans son propre clone de `main` (`scripts/nightly-bench.ts`, agent
+**Désactivé jusqu'à nouvel ordre (décision de Sam, 30 déc. 2026)** : les deux Macs travaillent presque jour et nuit. L'agent
+`org.samlepirate.kerr-nightly` n'est plus chargé ; ne pas le recharger, donc ne pas relancer `install`. Le banc se lance à la main,
+de jour, dans un créneau convenu : `bun scripts/nightly-bench.ts run --pull` depuis son clone, 25 à 31 min une fois le GPU libre
+(le détail par partie est dans [E2E.md](E2E.md)). La suite décrit ce qu'il faisait chaque nuit, et qu'un lancement à la main fait encore.
+
+Chaque nuit à 03 h 30, kerr-mini mesurait le vol de référence J0 dans son propre clone de `main` (`scripts/nightly-bench.ts`, agent
 `org.samlepirate.kerr-nightly`, décision de Sam du 14 novembre 2026) : son clone mis à `origin/main`, la machine attendue au repos
 (pression thermique Nominal, 20 min au plus, sinon la nuit sautée et dite), puis `j0-reference` en `J0_PHASES=flight`. Le GPU p50,
 p95, la durée d'image et la cadence s'ajoutent à `~/.kerr-lab/nightly/history.jsonl` du mini ; une nuit dont le GPU p50 dépasse de plus de
@@ -155,7 +160,7 @@ p95, la durée d'image et la cadence s'ajoutent à `~/.kerr-lab/nightly/history.
 - **Lire** : `bun scripts/nightly-bench.ts fetch` (ici) ajoute les nuits nouvelles à `docs/perf/nightly-mini.jsonl` (suivi par Git) et
   montre les dernières et les alertes.
 - **Le bruit** : A/A du 14 nov. (deux mesures de suite) : 57,20 et 57,10 ms de GPU p50 — 0,2 % ; la limite de 10 % est loin au-dessus.
-- **Réinstaller** (sur le mini) : `bun scripts/nightly-bench.ts install`. Le banc prend le verrou Chrome du mini : un job de `remote.ts` en
+- **Réinstaller** (sur le mini, seulement si Sam rétablit les nuits) : `bun scripts/nightly-bench.ts install`. Le banc prend le verrou Chrome du mini : un job de `remote.ts` en
   cours le fait attendre.
 
 ## L'iPad
