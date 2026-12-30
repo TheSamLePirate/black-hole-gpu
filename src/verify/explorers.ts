@@ -530,6 +530,7 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
       "src/audio/alarms.ts",
       "src/audio/alarmdesk.ts",
       "src/audio/voicegroup.ts",
+      "src/audio/sea-voice.ts",
       "src/audio/director.ts",
       "src/audio/samples.ts",
       "src/audio/voice.ts",

@@ -7,8 +7,8 @@ export default {
     "Les alarmes rouges et ambres, l'alerte missile, les alertes sonores propres à l'A320. Une seule sonne à la fois, la plus grave ; pendant ce temps, son nom, sa raison et quoi faire sont écrits en haut de l'écran. Entrée la fait taire jusqu'à ce qu'elle revienne.",
   "SAS, holds, autopilots, warp, targets, manoeuvre countdowns, spheres of influence, the radio aids' idents, the onboard computer's own sound.":
     "SAS, maintiens, autopilotes, accélération du temps, cibles, comptes à rebours des manœuvres, sphères d'influence, indicatifs des radiobalises, son propre de l'ordinateur de bord.",
-  "The wind, the rain, thunder, sonic booms, explosions, the entry's roar, the runway under the wheels, the other craft and the stations.":
-    "Le vent, la pluie, le tonnerre, les bangs soniques, les explosions, le grondement de la rentrée, la piste sous les roues, les autres appareils et les stations.",
+  "The wind, the rain, the sea, thunder, sonic booms, explosions, the entry's roar, the runway under the wheels, the other craft and the stations.":
+    "Le vent, la pluie, la mer, le tonnerre, les bangs soniques, les explosions, le grondement de la rentrée, la piste sous les roues, les autres appareils et les stations.",
   "Life support, the reaction wheels, the hull's creaks, the pilot's breathing.":
     "Le support de vie, les roues à réaction, les craquements de la coque, la respiration du pilote.",
   "Off by default. On, the score comes at the flight's great moments — the lift-off, the entry's plasma, the final, the wormhole, near Gargantua, on Miller (its tick, the film's motif) —, an organ and pads synthesized live, faded in and out; the Music panel has its other modes.":
@@ -81,8 +81,8 @@ export default {
     "Les alarmes rouges et ambres, l'alerte missile, les alertes sonores d'un avion de ligne. Chacune est nommée à l'écran pendant qu'elle sonne.",
   "TARS, the callouts, the radio, the other players.": "TARS, les annonces, la radio, les autres joueurs.",
   "The flown craft: its engines, its thrusters, its gun.": "L'appareil piloté : ses moteurs, ses propulseurs, son canon.",
-  "The wind, the rain, thunder, sonic booms, explosions, the runway, the other craft and the stations.":
-    "Le vent, la pluie, le tonnerre, les bangs soniques, les explosions, la piste, les autres appareils et les stations.",
+  "The wind, the rain, the sea, thunder, sonic booms, explosions, the runway, the other craft and the stations.":
+    "Le vent, la pluie, la mer, le tonnerre, les bangs soniques, les explosions, la piste, les autres appareils et les stations.",
   "SAS, holds, autopilots, warp, targets, the manoeuvres' countdowns, the radio aids, the onboard computer's own sound.":
     "SAS, maintiens, autopilotes, accélération du temps, cibles, comptes à rebours des manœuvres, radiobalises, son propre de l'ordinateur de bord.",
   "The buttons' clicks, the scanner.": "Les clics des boutons, le scanner.",

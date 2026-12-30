@@ -90,6 +90,8 @@ test.skipIf(!E2E)(
       };
       /** the place so far off the shore, on the line from the beach to the open sea */
       const offShore = async (off: number) => {
+        // (the layer is made at the first image by the sea: on a loaded machine, after the relief is in)
+        await app.waitFor("__bh.touch(), !!__bh.renderer.nearSea?.coast", 30_000);
         const p = await app.js<[number, number] | null>(`(() => {
           const c = __bh.renderer.nearSea.coast, A = c.anchor, R = Math.PI / 180, a = ${BEACH.sea} * R;
           const x0 = (${BEACH.lon} * R - A.lon) * A.east, z0 = -(${BEACH.lat} * R - A.lat) * A.north;

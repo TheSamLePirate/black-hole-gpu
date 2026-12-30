@@ -45,7 +45,7 @@ afterAll(() => page.leave());
 type Craft = "ranger" | "f35" | "a320" | null;
 type V3 = [number, number, number];
 const WORKS = ["arm", "drive", "apu", "vent", "pad", "sparks"] as const;
-type Cause = "throttle" | "gun" | "other" | "traffic" | "static" | "rain" | "rocket";
+type Cause = "throttle" | "gun" | "other" | "traffic" | "static" | "rain" | "sea" | "rocket";
 
 interface World {
   s: Settings;
@@ -111,7 +111,7 @@ const setup = async (): Promise<World> => {
     obc: new M.ObcRuntime(),
     craft: "ranger",
     live: true,
-    on: { throttle: false, gun: false, other: false, traffic: false, static: false, rain: false, rocket: false },
+    on: { throttle: false, gun: false, other: false, traffic: false, static: false, rain: false, sea: false, rocket: false },
     cond: { missile: false, ground: false, path: false, red: false, crc: false, followed: false },
     last: {},
     hush: new Set(),
@@ -217,6 +217,19 @@ function frame(w: World, dt: number) {
     status: null,
     fired: { throttle: w.on.throttle ? 0.8 : 0, rcs: 0, rcsSide: 0, turn: 0, yaw: 0, at: page.now },
     rain: w.on.rain && w.live ? 1 : 0,
+    // (a wave breaking ahead, the sheet at one's feet: audio/sea-voice.ts)
+    sea:
+      w.on.sea && w.live
+        ? {
+            breakers: [{ wave: 1, at: [0, 0, -20] as V3, height: 1.5, strength: 1, since: 1, length: 20 }],
+            edge: { at: [2, -1, 0] as V3, speed: 0.3, stone: 0 },
+            shore: 3,
+            up: 2,
+            under: false,
+            hs: 1.5,
+            wind: 6,
+          }
+        : null,
     jet: w.craft === "f35" ? { spool: 0.7, thrust: 0.4, ab: 0, fan: 0 } : null,
     craft: w.craft === "a320" ? craftVoices(w) : null,
     // (a launch heard from the ground — controller/launchcine.ts —: a rocket's, the Ranger standing for the Shuttle)
@@ -253,6 +266,7 @@ function frame(w: World, dt: number) {
     traffic: w.on.traffic && w.live,
     static: w.on.static && flown,
     rain: w.on.rain && w.live,
+    sea: w.on.sea && w.live,
     rocket: w.on.rocket && w.live && w.craft === "ranger",
   };
   for (const k of Object.keys(c) as Cause[]) if (c[k]) w.last[k] = now;
@@ -365,6 +379,7 @@ function check(w: World, action: string): { id: string; why: string }[] {
       ["other", ["other-engine"]],
       ["traffic", ["traffic-0"]],
       ["rain", ["rain"]],
+      ["sea", ["sea"]],
       ["rocket", ["launch", "deluge", ...WORKS.map((x) => `works-${x}`)]],
     ];
     for (const [k, gs] of GROUP)
@@ -418,6 +433,7 @@ const ACTIONS: ExploreSpec<World>["actions"] = [
   cause("traffic"),
   cause("static"),
   cause("rain"),
+  cause("sea"),
   cause("rocket"),
   cond("missile"),
   cond("ground"),

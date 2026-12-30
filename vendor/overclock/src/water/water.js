@@ -264,7 +264,7 @@ export async function createWater({renderer,scene,camera,sun=null,quality='high'
       // (What is only a little late the page does itself, and does not wait for a worker.)
       const own=chart===seen&&!lost&&short>=0&&most===undefined
       // (And where the eye has come to another coast the ground it came from does not matter any more.)
-      const there=book.want({at:eye,from:time-BACK,to:time+2*STEP,own},most??(lost||!seen?chart===grounds.at(-1)?AT_ONCE:0:chart===seen?short<0?little:4:tideOf(chart)===tideOf(seen)?little:third))
+      const there=book.want({at:eye,from:time-BACK,to:time+2*STEP,own},most??(lost||!seen?chart===grounds.at(-1)?AT_ONCE:0:chart===seen?short<0?little:4:tideOf(chart)===tideOf(seen)&&!seen.old?little:third))
       if(there)foreseen.add(chart);else all=false
       // (A clock that is set right may go back a little.)
       book.tidy(time-BACK-2)

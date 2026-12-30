@@ -14,7 +14,7 @@ Tous les sons du jeu passent par **un canal du mixeur, puis par le master** : un
 | Alarmes | `soundAlerts` (0,8) | les alarmes, l'alerte missile, les alertes propres de l'A320 | non |
 | Voix | `soundVoice` (0,9) | TARS, les annonces, la radio, les joueurs | non |
 | Moteurs et RCS | `soundEngines` (0,9) | l'appareil piloté : moteurs, propulseurs, canon | oui |
-| Monde | `soundWorld` (1) | vent, pluie, tonnerre, bangs, explosions, piste, les autres appareils, les stations | oui |
+| Monde | `soundWorld` (1) | vent, pluie, mer, tonnerre, bangs, explosions, piste, les autres appareils, les stations | oui |
 | Cabine | `soundAmbience` (0,5) | la vie à bord, les roues, les craquements, la respiration | oui |
 | Calculateur | `soundBeeps` (0,8) | SAS, maintiens, autopilotes, radioguidage, l'ordinateur de bord Linux | non |
 | Interface | `soundUi` (0,35) | les clics, le scanner | non |
@@ -70,7 +70,7 @@ Le pourcentage est la part d'un cœur. Le premier geste coûte 5 ms au lieu de 6
 
 | Preuve | Ce qu'elle établit |
 |---|---|
-| `tests/verify/sound-explore.test.ts` (explorateur) | le vrai moteur, le directeur, la table, la console, les voix et l'ordinateur de bord, sur un graphe Web Audio factice (`fake-audio.ts`) : toutes les suites de trois actions parmi 29 — 3 754 états, 10 962 transitions — tiennent SND-1 à SND-7 |
+| `tests/verify/sound-explore.test.ts` (explorateur) | le vrai moteur, le directeur, la table, la console, les voix et l'ordinateur de bord, sur un graphe Web Audio factice (`fake-audio.ts`) : toutes les suites de trois actions parmi 30 (avec la mer, 30 déc. : 4 645 états, 13 516 transitions) tiennent SND-1 à SND-7 |
 | ses neuf témoins | un défaut réinjecté de chaque sorte est vu (un contexte à part, un envoi qui contourne le canal, une parole sourde au muet, une alarme sans nom, une alarme qui reste…) |
 | `tests/sound-engine`, `sound-alarms`, `sound-console` | chaque règle à sa limite ; la garde du texte de `src/` |
 | le banc de mutation, domaine `sound` | 197 défauts plausibles vus sur 201 (98,0 %, seuil 90) ; les quatre autres : une garde qui évite un travail en double |
@@ -89,6 +89,7 @@ Les invariants : **SND-1** une seule sortie, par un canal et le master ; **SND-2
 | `src/audio/voicegroup.ts` | un groupe de voix qui dort quand on ne l'entend pas |
 | `src/audio/samples.ts` | les enregistrements joués (l'A320, les carillons) |
 | `src/audio/director.ts` | le directeur : lit le vol à chaque image et le traduit en état pour le moteur (`EngineState`) et en signaux |
+| `src/audio/sea-voice.ts` | pur : la voix de chaque vague, du ressac, du clapot et du bord de l'eau ; quelle voix suit quelle vague |
 | `src/audio/space.ts` | pur : un point du vaisseau dans le repère de l'oreille, la vue à bord ou dehors, la vitesse du son, le Doppler, l'absorption de l'air |
 | `src/audio/rocket.ts` | pur : le moteur-fusée granulaire (le cœur de l'AudioWorklet) |
 | `src/audio/engine-worklet.ts` | les AudioWorklets, servis en `audio-worklet.js` (comme les workers) : le moteur-fusée (`kerr-rocket`) et le micro de l'oreille de TARS (`kerr-mic`, des parts de 1 024 échantillons pour `ai/deepgram.ts`) |
@@ -131,6 +132,7 @@ explosions (en retard du trajet du son) ─────────────�
 | Un lancement (PLAN-NAVETTE N6e) | là où était la fusée quand elle a fait ce bruit, placé au panner ; **en retard du trajet du son** : 5 s à 1,7 km, 14 s de la plage ; à bord, tout de suite, par la structure ; une caméra qui vole avec elle l'entend sans retard | `src/launch/sound.ts` (`LaunchEar` garde 90 s de ce que les moteurs ont fait), `controller/launchcine.ts` ; `EngineState.launch` : le grondement et le crépitement des boosters, l'eau sur le pas ; la voix de la fusée porte les moteurs principaux ; `launchCue` : l'allumage, les boulons, la séparation, le réservoir, chacun une fois, à son arrivée. Il secoue aussi l'image et la manette quand il arrive |
 | L'hélicoptère d'un autre joueur (28 déc. 2026) | le plus proche des autres à moins de 4 km, à sa place : la voix du nôtre (`audio/heli-voice.ts`), son Doppler | son échantillon (`controller/netcraft.ts` `otherHeliVoice`) : le régime du rotor, le pas pour la charge et la puissance (**estimées**), le palonnier, la vitesse ; muet rotor arrêté |
 | Le RCS | chaque grappe à sa place (6 sur le Ranger) ; vannes au départ et à l'arrêt ; sous 3 % de poussée demandée, des bouffées de 0,1 s (à 85 % de leur poussée, au plus toutes les 5 s) — les corrections fines d'un amarrage entendues (5 déc. 2026) | `jets.ts` — les mêmes jets que les panaches |
+| La mer (30 déc. 2026) | chaque vague qui casse à sa place, quatre voix au plus, les plus fortes ; le bord de l'eau le plus proche ; le ressac de toute la côte et le clapot du large, sans place | `renderer.seaHeard()` (`sea/near-sea.ts heard()`, dix lectures par seconde) puis `audio/sea-voice.ts` : la hauteur de la vague (son niveau, sa gravité), le moment où elle tombe **moins le trajet du son** (340 m/s), sa largeur ; la vitesse de la nappe au bord ; le vent et la houle. Sous l'eau, rien au-dessus de 420 Hz ; en cabine, assourdie. Loin d'une côte lue, le clapot seul. Niveaux **estimés** |
 | La cabine | modes de coque (85 et 170 Hz), ventilation, soupir du régulateur, bips au tableau | la vue, la charge, l'échauffement de la coque |
 | La structure | craquements quand la charge change ou pèse ; tics de la coque qui chauffe | la charge ressentie, l'échauffement |
 | L'équipage | respiration au-delà de 4 g (grognement de l'anti-g) | la charge ressentie (l'air, sinon la poussée) |

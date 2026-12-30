@@ -28,6 +28,8 @@ import type { LaunchBang } from "../launch/sound";
 import type { Knock, WorkId } from "../shuttle/sound";
 import type { RotorVoice } from "./drone-voice";
 import type { HeliVoice } from "./heli-voice";
+import { SEA_BREAKERS, SEA_REF_M, type SeaVoice } from "./sea-voice";
+import { airCutoff } from "./space";
 
 export type Cue =
   | "sas-on"
@@ -171,6 +173,8 @@ export interface EngineState {
   live: boolean;
   /** the rain where the view is (PLAN-PLUIE P5: 0 none — or the time paused —, 1 heavy, 1.3 a storm's core) */
   rain?: number;
+  /** the sea about the view (audio/sea-voice.ts); null: none near, or the time held */
+  sea?: SeaVoice | null;
   /** an aircraft's turbofan (the F-35's — docs/PLAN-F35.md, F6) instead of a rocket: its core's spool 0…1, its
    *  thrust over its full wet thrust 0…1, its afterburner lit 0…1, its lift fan's power 0…1 */
   jet?: { spool: number; thrust: number; ab: number; fan: number } | null;
@@ -1638,6 +1642,62 @@ export class SoundEngine {
     this.rainG = grp;
     return { hissOut, patOut, patOutDense, drum, drumDense, hissIn };
   }
+  /** The sea (audio/sea-voice.ts): four breakers, each at its place — a deep roar and a hiss, torn by a slow noise as the water tumbles —,
+   *  the surf along the coast, the open sea's chop, the sheet at the water's edge; all of it through one low-pass: the air's, a cabin's, the
+   *  water's over the ear. */
+  private buildSea() {
+    const ctx = this.ctx!;
+    const g = this.group("sea", this.busses.world);
+    const lp = (frequency: number, Q = 0.5) => new BiquadFilterNode(ctx, { type: "lowpass", frequency, Q });
+    const hp = (frequency: number) => new BiquadFilterNode(ctx, { type: "highpass", frequency, Q: 0.5 });
+    const gain = (v = 0) => new GainNode(ctx, { gain: v });
+    const through = lp(18_000);
+    const muffle = gain(1);
+    through.connect(muffle).connect(g.out);
+    // (the water's tumbling: a slow noise over the level)
+    const torn = (to: AudioNode, rate: number, depth: number) => {
+      const am = gain(1);
+      this.loop(this.slow, rate).connect(gain(depth)).connect(am.gain);
+      am.connect(to);
+      return am;
+    };
+    const breakers = Array.from({ length: SEA_BREAKERS }, (_, i) => {
+      const panner = this.panner({ refDistance: SEA_REF_M });
+      const air = lp(9000);
+      air.connect(panner).connect(through);
+      const am = torn(air, 1 + 0.17 * i, 0.5);
+      const low = lp(500);
+      const roar = gain();
+      this.loop(this.brown, 0.9 + 0.13 * i)
+        .connect(low)
+        .connect(roar)
+        .connect(am);
+      const hiss = gain();
+      this.loop(this.white, 0.8 + 0.09 * i)
+        .connect(hp(700))
+        .connect(lp(6500))
+        .connect(hiss)
+        .connect(am);
+      return { panner, air, low, roar, hiss };
+    });
+    const surf = gain();
+    const surfAm = torn(surf, 0.31, 0.4);
+    this.loop(this.brown, 0.6).connect(lp(420)).connect(surfAm);
+    this.loop(this.white, 0.43).connect(hp(500)).connect(lp(1600)).connect(gain(0.12)).connect(surfAm);
+    surf.connect(through);
+    const chop = gain();
+    this.loop(this.white, 0.57)
+      .connect(hp(350))
+      .connect(lp(1900))
+      .connect(torn(chop, 2.3, 0.7));
+    chop.connect(through);
+    const edgeAt = this.panner({ refDistance: 4 });
+    const edgeLow = lp(6500);
+    const edge = gain();
+    this.loop(this.white, 1.09).connect(hp(600)).connect(edgeLow).connect(edge).connect(edgeAt).connect(through);
+    return { g, through, muffle, breakers, surf, chop, edge, edgeLow, edgeAt };
+  }
+  private seaV: ReturnType<SoundEngine["buildSea"]> | null = null;
   private rainG: VoiceGroup | null = null;
   private rainV: Record<"hissOut" | "patOut" | "patOutDense" | "drum" | "drumDense" | "hissIn", GainNode> | null = null;
 
@@ -2382,6 +2442,33 @@ export class SoundEngine {
       set(R.drum.gain, cab ? 0.22 * kk * (1 - dense) : 0, 0.3);
       set(R.drumDense.gain, cab ? 0.2 * kk * dense * (1 + 0.6 * fast) : 0, 0.3);
       set(R.hissIn.gain, cab ? 0.045 * k * (1 + fast) : 0, 0.4);
+    }
+
+    // the sea (audio/sea-voice.ts): on the world's bus as the rain, a cabin's walls its own — a free camera has no craft's air to hear by
+    const sea = s.sea ?? null;
+    if (sea) this.seaV ??= this.buildSea();
+    const W = this.seaV;
+    if (W?.g.hear(!!sea, t)) {
+      const cab = s.hearing === "cabin" || (s.hearing === undefined && s.inside);
+      set(W.through.frequency, Math.min(sea?.through ?? 18_000, cab ? 900 : 18_000), 0.08);
+      set(W.muffle.gain, cab ? 0.35 : 1, 0.1);
+      set(W.surf.gain, sea?.surf ?? 0, 0.8);
+      set(W.chop.gain, sea?.chop ?? 0, 0.8);
+      set(W.edge.gain, sea?.edge?.gain ?? 0, 0.15);
+      if (sea?.edge) {
+        set(W.edgeLow.frequency, sea.edge.cutoff, 0.5);
+        this.place(W.edgeAt, sea.edge.at, 0.2);
+      }
+      W.breakers.forEach((n, i) => {
+        const b = sea?.breakers[i] ?? null;
+        // (a crash comes at once, a voice let go fades: what is left of its foam)
+        set(n.roar.gain, b?.roar ?? 0, b ? 0.06 : 0.4);
+        set(n.hiss.gain, b ? 0.35 * b.hiss : 0, b ? 0.09 : 0.9);
+        if (!b) return;
+        set(n.low.frequency, b.cutoff, 0.2);
+        set(n.air.frequency, airCutoff(Math.hypot(...b.at), 1), 0.2);
+        this.place(n.panner, b.at, 0.12);
+      });
     }
   }
 

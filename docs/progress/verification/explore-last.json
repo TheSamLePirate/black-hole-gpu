@@ -458,12 +458,12 @@
    "tests": 11,
    "failures": 0,
    "skipped": 0,
-   "time": 57.56,
-   "at": "2026-12-29T17:34:43.706Z",
-   "rev": "d3668a0e0",
+   "time": 212.98,
+   "at": "2026-12-30T00:20:58.549Z",
+   "rev": "36a6fa278+changes",
    "failed": [],
-   "digest": "7d7ad69e3b070d67",
-   "inputs": 17
+   "digest": "2b66248442e0e487",
+   "inputs": 18
   },
   "launchpad-explore.test.ts": {
    "file": "launchpad-explore.test.ts",

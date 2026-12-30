@@ -34,6 +34,15 @@ function wholeImage(): Loose {
   return g;
 }
 
+/** a wave that breaks (vendor/overclock barrel-book.js `near`) */
+export interface NearBreaker {
+  wave: number;
+  height: number;
+  strength: number;
+  since: number;
+  length: number;
+  line: [number, number][];
+}
 export interface NearSea {
   /** the sea's image, in the backdrop's units: colour, and in w how far the water lies [m], 0 where there is none before the scene */
   readonly output: GPUTexture | null;
@@ -53,6 +62,8 @@ export interface NearSea {
   rise(metres: number, over: number): void;
   /** how high its water stands at a place now [m over the ground's level]; null: none there */
   level(x: number, z: number): number | null;
+  /** the waves that break about a place now, as far as they are known already: nothing is asked of the water for it */
+  breakers(x: number, z: number): NearBreaker[];
   /** how hard it rains on it (0 … 1) */
   rain(share: number): void;
   readonly under: number | null;
@@ -294,7 +305,8 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       if (!gone) water.pager.update([camera.position.x, camera.position.z]);
     }, 4);
   }
-  let gone = false;
+  let gone = false,
+    clock = 0;
   let given: GPUTexture | null = null;
   await water.settled();
   return {
@@ -330,8 +342,10 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       onNewGround();
       const now = performance.now();
       laid.turn(now);
-      bent.turn(now);
+      // (never while the waves are being bent: ten seconds of a processor would be for nothing, and begun again)
+      if (!water.swell?.shaped?.old) bent.turn(now);
       hurry();
+      clock = f.time;
       water.update(f.time);
       renderer.setRenderTarget(out);
       post.render();
@@ -347,6 +361,16 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       water.change({ "sea.level": metres }, over ? { over } : {});
     },
     level: (x, z) => water.at(x, z)?.level ?? null,
+    // (the water's own `breakers()` asks for what it does not have: ten times a second, wider than the image needs, it kept the one worker at
+    // another book, and no wave broke any more, seen or heard — 29 Dec 2026. What its image reads is read here, no farther than it goes)
+    breakers(x, z) {
+      const chart = water.swell?.crests(clock)?.chart,
+        book = chart && water.shared?.books?.known(chart, [x, z], clock);
+      if (!book) return [];
+      for (const reach of [120, 90, 60, 35, 15])
+        if (book.covers({ at: [x, z], reach }, clock)) return book.near({ at: [x, z], reach }, clock);
+      return [];
+    },
     rain(share) {
       water.change({ rain: share }, { over: 2 });
     },

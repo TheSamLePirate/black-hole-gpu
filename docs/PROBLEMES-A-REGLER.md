@@ -5,6 +5,17 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 ## Relevés en faisant la mer de près (29 décembre 2026, branche `feat/mer-aaa`, M1 Max)
 
+### Nuages au ras de l'horizon : des taches claires, floues, à bords droits (30 déc.)
+
+- **Où** : `bun run e2e near-sound`, Almanarre, 10 juillet 2026 à 15 h 35 UTC, vers l'ouest, temps « fair », Mac chargé, 10 à 30 images/s ([capture](progress/mer-proche/nuages-carres.jpg)).
+- **Cause** : non cherchée ; non vérifié mer proche éteinte. À regarder d'abord : la résolution des nuages lointains quand la cadence tombe.
+
+### ~~Mer proche : plus aucun rouleau pendant des minutes quand le relief s'affine~~ réglé sur `feat/mer-aaa` (30 déc.)
+
+- **Causes** : un rivage dont le sol change pendant son calcul était jeté à l'arrivée ; le suivant n'avait que 1,2 ms par image pour prévoir ce qui y casse. **Preuve** : `tests/near-charts.test.ts`
+  (échoue avec le défaut remis), e2e `near-sound` (aucune vague annoncée avant, 6 à 8 après).
+- **Reste** : 9,4 s de processeur par rivage recalculé, une minute et plus sur un Mac surchargé.
+
 ### ~~Copacabana, Reynisfjara : le relief mondial dresse des murs sur la mer~~ réglé sur `feat/mer-aaa` (`shore-relief.ts`, 29 déc.)
 
 - **Cause trouvée** : les tuiles Terrarium elles-mêmes, +20 à +27 m de terre au large ; pas leur raccord. Le trait de côte d'OpenStreetMap les corrige.

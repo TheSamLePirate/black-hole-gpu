@@ -4730,7 +4730,7 @@ export const SCHEMA: ControlDef[] = [
     step: 0.01,
     effect: "none",
     enabled: (s) => s.sound,
-    help: "The wind, the rain, thunder, sonic booms, explosions, the entry's roar, the runway under the wheels, the other craft and the stations.",
+    help: "The wind, the rain, the sea, thunder, sonic booms, explosions, the entry's roar, the runway under the wheels, the other craft and the stations.",
     keywords: "audio world wind rain thunder boom explosion traffic runway",
   },
   {
