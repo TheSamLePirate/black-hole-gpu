@@ -20,21 +20,23 @@ const HOLD = `(() => { const c = __bh.camera, clamp = (x, a, b) => Math.min(Math
     c.pilot.throttle = clamp(0.4 + 0.05 * (110 - v), 0, 1);
     return { ...i, pitch: clamp(3.5 * (clamp(0.05 + trim + 0.7 * off, -0.12, 0.24) - (a.pitch ?? 0)), -0.7, 0.7), roll: clamp(-2.2 * (a.bank ?? 0), -0.6, 0.6) }; }; return 1; })()`;
 const CASES: Record<string, string> = {
+  // (an eye held over the surf, to see its foam from the first moment)
+  shore: `__bh.viewAt(43.0702, 6.1286, { altM: 9, heading: 335, pitch: -14, fov: 60 });`,
   plane: `__bh.game.flyAt(43.05, 6.09, 120, 62, 110); __bh.settings.shipMount = "chase"; __bh.refresh(); __bh.camera.viewReset?.(); ${HOLD};`,
   heli: `__bh.mode.set("ship"); __bh.heli.air({ lat: ${LAT}, lon: ${LON}, h: __bh.sys.geoid(${LAT}, ${LON}) + 25, hdg: 60, speed: 0 }); __bh.settings.shipMount = "around"; __bh.refresh(); __bh.camera.viewReset(); Object.assign(__bh.camera.outside, { yaw: 180, pitch: 20, dist: 40 }); __bh.heli.ap({ hdg: 60, ias: 0, crht: 25 });`,
   foot: `__bh.viewAt(43.0702, 6.1292, { altM: 3, heading: 240, pitch: -4, fov: 60 }); __bh.mode.set("foot");`,
 };
 const WATCH = `(async () => { const R = __bh.renderer, t0 = performance.now(), since = {}, waits = [], strip = []; let was = "", last = R.completedFrames, at = t0, drawn = 0, whole = 0, n = 0;
-  const c = document.createElement("canvas"); c.width = 800; c.height = 450; const x = c.getContext("2d");
+  const c = document.createElement("canvas"); c.width = 800; c.height = 450; const x = c.getContext("2d"), foam = [0, 1, 3, 6], kept = [];
   const keep = () => { x.drawImage(R.canvas ?? document.querySelector("canvas"), 0, 0, 800, 450); return c.toDataURL("image/jpeg", 0.8); };
-  while (performance.now() - t0 < 100000 && !(drawn && performance.now() - drawn > 5000)) { __bh.touch(); await new Promise((f) => requestAnimationFrame(f)); const now = performance.now(), N = R.nearSea, s = N?.state ?? "none"; n++;
+  while (performance.now() - t0 < 100000 && !(drawn && performance.now() - drawn > 7000)) { __bh.touch(); await new Promise((f) => requestAnimationFrame(f)); const now = performance.now(), N = R.nearSea, s = N?.state ?? "none"; n++;
     if (s !== was) { since[s] ??= +((now - t0) / 1000).toFixed(1); was = s; }
     if (R.completedFrames !== last) { waits.push([now - at, at]); last = R.completedFrames; at = now; if (!drawn && n % 6 === 0) { strip.push(["before", keep()]); if (strip.length > 2) strip.shift(); }
       else if (drawn && strip.length < 12 && (now - drawn < 900 || n % 8 === 0)) strip.push([((now - drawn) / 1000).toFixed(2), keep()]); }
-    if (!drawn && s === "drawn") drawn = now; if (!whole && (N?.share ?? 0) >= 1) whole = now; }
+    if (!drawn && s === "drawn") drawn = now; if (whole && foam.length && now - whole >= foam[0] * 1000 && R.completedFrames > last - 1) { kept.push([foam.shift() + "s", keep()]); } if (!whole && (N?.share ?? 0) >= 1) whole = now; }
   const near = waits.filter((w) => Math.abs(w[1] - (drawn || t0)) < 5000).sort((a, b) => b[0] - a[0]).slice(0, 4).map(([ms, from]) => Math.round(ms) + " at " + ((from - drawn) / 1000).toFixed(2));
   const all = waits.map((w) => w[0]).sort((a, b) => a - b);
-  return { drawn: drawn ? +((drawn - t0) / 1000).toFixed(1) : null, whole: whole ? +((whole - t0) / 1000).toFixed(1) : null, since, near, usual: Math.round(all[all.length >> 1] ?? 0), strip }; })()`;
+  return { drawn: drawn ? +((drawn - t0) / 1000).toFixed(1) : null, whole: whole ? +((whole - t0) / 1000).toFixed(1) : null, since, near, usual: Math.round(all[all.length >> 1] ?? 0), strip, kept }; })()`;
 
 test.skipIf(!E2E)(
   "how long the near sea is awaited",
@@ -57,8 +59,10 @@ test.skipIf(!E2E)(
         const go = name === "load" ? `__bh.game.importSave(${JSON.stringify(saved)}, false);` : CASES[name]!;
         await app.js(`(() => { ${go} void ${WATCH}.then((s) => (window.__seen = s)); return 1; })()`);
         await app.waitFor("window.__seen !== null", 115_000);
-        const seen = await app.js<{ drawn: number | null; strip: [string, string][] }>("window.__seen");
-        const { strip, ...said } = seen;
+        const seen = await app.js<{ drawn: number | null; strip: [string, string][]; kept: [string, string][] }>("window.__seen");
+        const { strip, kept, ...said } = seen;
+        // (from its full share on: 0, 1, 3 and 6 s)
+        for (const [when, url] of kept) await Bun.write(`${OUT}/${name}-foam-${when}.jpg`, Buffer.from(url.split(",")[1]!, "base64"));
         console.log(`delay ${name}: ${JSON.stringify(said)}`);
         for (const e of await app.js<string[]>("window.__told.splice(0)")) console.log(`  told: ${e}`);
         for (const [k, [when, url]] of strip.entries())
