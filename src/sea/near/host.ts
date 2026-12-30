@@ -21,11 +21,11 @@ export const FAR = 9000;
 /** the water in motion reaches so far from the eye [m] (vendor/overclock water.js WATER_QUALITY: the wider square's half, and its slack) */
 const LIVE = 170;
 /** the page's time a frame for reading the bed of a water nobody sees yet [ms]; and how long its first image waits for that once all else is there [ms] */
-const UNSEEN_MS = 8;
-const BED_AWAITED_MS = 3000;
+const UNSEEN_MS = 16;
+const BED_AWAITED_MS = 1500;
 /** its past worked out before it is shown (vendor/overclock water.js runAhead, 160 steps): so many a frame, fewer the longer the frames are. All at once
  *  they held one image for 0.6 to 1 s on a cool M1 Max, up to 2.2 on a hot one (30 Dec 2026) */
-const stepsAhead = (frame: number) => (frame < 45 ? 6 : frame < 75 ? 4 : frame < 120 ? 3 : 2);
+const stepsAhead = (frame: number) => (frame < 130 ? 7 : 4);
 
 /** a texture of the game's in Three's hands: neither uploaded nor freed by it */
 function lent(gpu: GPUTexture, name: string, filter: Loose = T.NearestFilter, type: Loose = T.HalfFloatType): Loose {
@@ -298,8 +298,10 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
         if (!boxes.length) first = last;
         boxes.push(box);
       },
-      turn(now: number) {
-        if (!boxes.length || (now - last < still && now - first < most)) return;
+      /** hurried: nobody sees it yet, a third of the wait */
+      turn(now: number, hurried = false) {
+        const k = hurried ? 1 / 3 : 1;
+        if (!boxes.length || (now - last < k * still && now - first < k * most)) return;
         for (const box of boxes.includes(null) ? [null] : boxes) tell(box);
         boxes = [];
       },
@@ -456,7 +458,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     sand: (sand, rock) => bed.sand(sand, rock),
     tend(x, z) {
       bed.follow(x, z, UNSEEN_MS);
-      laid.turn(performance.now());
+      laid.turn(performance.now(), true);
       hurry(true);
     },
     groundChanged(box) {
