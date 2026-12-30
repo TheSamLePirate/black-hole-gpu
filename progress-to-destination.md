@@ -411,12 +411,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ### 2026-12-30 16:10 UTC — Le souffle de l'hélicoptère sur les deux mers (`feat/souffle`)
 
+### 2026-12-30 16:10 UTC — Le souffle de l'hélicoptère sur les deux mers, un fond et une eau plus vrais (`feat/souffle`)
+
 - Contribution à la destination : un seul modèle lu par deux mers (§7) ; l'expérience d'un vol bas sur l'eau (§19).
 - Réalisé : `src/shaders/rotor-wash.wgsl` et `src/sea/rotor-wash.ts`, d'après deux photos de Seahawk en stationnaire (US Navy) : œil sombre, rides, couronne, filets d'écume, brume ; ils suivent la hauteur, la vitesse et le vent, et ce qui
-  est blanc reste sur l'eau derrière l'appareil. Une seule ombre d'appareil sur l'eau au lieu de deux.
+  est blanc reste sur l'eau derrière l'appareil. Une seule ombre d'appareil sur l'eau au lieu de deux. Au large de la Méditerranée, l'herbier continu et une eau plus sombre, d'après la photo de l'IGN de l'Almanarre.
 - Preuves : test unitaire `rotor-wash` (les deux mers ont le même texte ; le processeur et la carte les mêmes formules) ; e2e `near-wash`, H145 volé par son autopilote, tenu, à 6 et 16 m/s, en montée et en descente, sur les deux mers.
   Mesuré, M1 Max chaud, image entière : +3,7 ms à 4 m de l'eau, dont 1,8 pour la brume. Regardé par Sam pendant les vols.
-- Limites / transitions restantes : coût non mesuré sur kerr-mini ni sur la mer du large ; la masse ne compte que par la part de poids portée ; pas de vent dans le souffle de la mer du large.
+- Limites / transitions restantes : coût non mesuré sur kerr-mini ni sur la mer du large ; la masse ne compte que par la part de poids portée ; pas de vent dans le souffle de la mer du large ; taches de sable tirées au hasard.
 - Suite : l'accord de Sam, puis la fusion ; ensuite la lecture au bord de l'image (`fix/bord-image`).
 
 ### 2026-12-30 16:00 UTC — Amarré à personne : l'exercice d'amarrage ne se gagne plus hors de la salle

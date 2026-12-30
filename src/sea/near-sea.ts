@@ -118,10 +118,13 @@ type Profile = (label: string) => GPUComputePassDescriptor;
  * The coast's water from its Kd490 [1/m] (system/water-kd.ts; 0: unknown, a clear coast): Overclock's own open ocean, lagoon and sea
  * (vendor/overclock water/looks.js) stand near the Kd490 their numbers make (absorption + back-scatter at 490 nm: 0.036, 0.063, 0.118);
  * the last, a silty bay, from the game's far sea at 0.5 (trace.wgsl seaWaterOf). Between two, by the log of Kd490.
+ * (Their lagoon and their sea are milky: they send back 12 % of the green light that enters them, a clear coast's water 1 to 3 %. A dark meadow under
+ * five metres of it was turquoise, next to black in the IGN's photograph — Sam, 30 Dec 2026. The turquoise is the sand's, seen through it. The murkier coasts, from 0.118 on — the
+ * Channel, the Atlantic, Rio —, are as they were.)
  */
 const WATERS: [number, Vec3, Vec3][] = [
-  [0.036, [0.34, 0.05, 0.025], [0.0009, 0.0028, 0.0036]],
-  [0.07, [0.36, 0.062, 0.034], [0.01, 0.018, 0.022]],
+  [0.036, [0.34, 0.05, 0.025], [0.0007, 0.002, 0.0029]],
+  [0.07, [0.36, 0.062, 0.034], [0.0015, 0.004, 0.0052]],
   [0.118, [0.38, 0.088, 0.098], [0.014, 0.022, 0.023]],
   [0.5, [0.4, 0.34, 0.65], [0.17, 0.24, 0.2]],
 ];

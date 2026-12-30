@@ -217,7 +217,10 @@ test("coastWater: murkier with Kd490, bounded, a clear coast when unknown", () =
   expect(blue(0.1)).toBeLessThan(blue(0.4));
   expect(coastWater(3)).toEqual(coastWater(0.5));
   expect(coastWater(0)).toEqual(coastWater(0.063));
-  expect(coastWater(0.07)).toEqual({ absorption: [0.36, 0.062, 0.034], scattering: [0.01, 0.018, 0.022] });
+  expect(coastWater(0.07)).toEqual({ absorption: [0.36, 0.062, 0.034], scattering: [0.0015, 0.004, 0.0052] });
+  // (the Channel off Étretat, 0.16, the Raz, 0.13: not the clear coasts' change)
+  expect(coastWater(0.16).scattering).toEqual([0.0469, 0.068, 0.0603]);
+  expect(coastWater(0.118).scattering).toEqual([0.014, 0.022, 0.023]);
 });
 
 test("coastKd: one clear cell does not clear a murky bay, nor one murky cell a clear coast; 0 before the map is in", () => {

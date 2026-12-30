@@ -68,6 +68,13 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** : H145 à 5 m de l'eau, deux silhouettes décalées de deux mètres. **Cause** : `near-sea.wgsl sceneOutMain` mêlait l'ombre à la surface et celle du fond. **Réglé** : une seule, à la profondeur d'où vient la lumière qu'on voit : le
   fond en eau claire, la surface en eau profonde et sur l'écume. Vérifié en image, pas de garde automatique.
 
+### ~~Au large d'une plage de Méditerranée, trop de sable au fond et une eau trop claire~~ (relevé par Sam et réglé le 30 décembre 2026, `feat/souffle`)
+
+- **Vu** : à 600 m de l'Almanarre, sur 5,6 m d'eau (EMODnet), un réseau de rubans de sable clair et une eau turquoise. La photo de l'IGN montre du sable sur 250 m, puis un herbier presque noir et de rares taches isolées.
+- **Cause** : les couloirs de sable étaient la ligne zéro d'un bruit (`near/bed.ts`) ; l'eau claire portait les chiffres d'un lagon laiteux, qui renvoie 12 % du vert au lieu de 1 à 3 (`near-sea.ts WATERS`).
+- **Réglé** : herbier continu dès 3 m, trous de sable isolés, plus rares en profondeur ; diffusion ramenée à celle d'une côte claire. **Reste** : les taches sont tirées au hasard, pas lues sur la photo ; la mer du large du jeu, elle,
+  n'a pas changé.
+
 ### Mer proche : le bord des bancs de sable se découpe en dents de scie quand l'appareil avance vite
 
 - **Vu** (M1 Max, H145 à 16 m/s et 15 m de haut, vue de dessus) : de fines dents horizontales sur la limite entre sable et herbiers. **Cause** : pas cherchée ; peut-être l'agrandissement de l'image à 75 % ou son historique.
