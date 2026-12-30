@@ -1650,7 +1650,8 @@ const HELI_DOMAIN: Domain = {
       "a shortcut: no point of either craft that may strike is 8 m from its middle (its disc's edge 7.16 m, its tail 7.11 m: 30 Dec 2026), " +
       "so a box 8 m off touches none of them, each of whose own tests begins with the same box",
     "guard-disabled:heli/flight.ts:HeliFlight.contact:!G.known #2":
-      "the ground not known, the depth of each of its hull's points in it is −1: never over what they bear",
+      "the ground not known, the depth of each of its hull's points in it is −1, and the game says no water there (water-here.ts: no relief " +
+      "read, no water), so no wave to add: never over what they bear",
     "guard-disabled:controller/heliflight.ts:goOn:h === null || !wet":
       "the game's world always says whether it is wet (worldOf); no floor known, the two ways give null",
   },
