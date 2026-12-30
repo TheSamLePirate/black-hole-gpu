@@ -77,7 +77,7 @@ export class EdmundsCloudsRenderer {
               compute: { module, entryPoint: "marchCs" },
             }),
             d.createComputePipelineAsync({
-              label: "edmunds clouds for the sea",
+              label: "edmunds clouds: sea mirror",
               layout: "auto",
               compute: { module, entryPoint: "skyCs" },
             }),
@@ -148,14 +148,14 @@ export class EdmundsCloudsRenderer {
     this.skyAt = now;
     const d = this.device;
     this.skyTex ??= d.createTexture({
-      label: "edmunds clouds for the sea",
+      label: "edmunds clouds: sea mirror",
       size: [...SKY],
       format: "rgba16float",
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     });
     const gain = Math.max(...v.sunE, 1e-30);
     d.queue.writeBuffer(g.skyUniform, 0, this.packed({ ...v, camR: east, camF: south, pre: 1 / gain, frame: 0 }, [...SKY, ...SKY], 1));
-    const cp = enc.beginComputePass({ label: "edmunds clouds for the sea" });
+    const cp = enc.beginComputePass({ label: "edmunds clouds: sea mirror" });
     cp.setPipeline(g.skyPipe);
     cp.setBindGroup(
       0,
