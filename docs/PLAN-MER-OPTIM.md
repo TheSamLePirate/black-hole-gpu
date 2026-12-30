@@ -34,3 +34,36 @@ Runs `20261230-105035-budget-1` et `20261230-111025-budget-2`.
 - **L'approche au ras de l'eau** (F-35 tenu à 12 m, 57,7 ms) coûte autant que le bord de l'eau : sol 12,5, mer 7,3, appareil 1,8. Les 7 à 14 images/s des captures d'amerrissage, prises sur ce Mac pendant que le relief
   arrivait, ne viennent donc pas d'un poste propre à l'approche ; le relief qui arrive reste à mesurer en vol.
 - **Écartée** : la coupe du climat d'Edmunds. Un climat unique changeait ses mers en terre et ralentissait l'image.
+
+Au-dessous de 16,7 ms, l'écran à 60 Hz de kerr-mini borne la mesure : toutes les passes vides, l'image reste à 16 à 20 ms (run `20261230-112302-budget-3`).
+
+## 3. Les lots
+
+**P1 — l'ombre du relief d'Edmunds, à image identique : fait** (064f9e7cf). Au plus : ce que rend l'ombre éteinte, 13 à 15 ms au rivage A, 6 à 8 au D.
+
+- Au-delà de la carte d'ombre (4 km), chaque pixel cherchait des montagnes jusqu'à 6 km de haut, seize octaves de bruit par pas. Il s'arrête maintenant au plus haut sol que son climat permet (`edmundsCeil`) : quelques centaines
+  de mètres sur une plage. La hauteur du point du pixel, calculée deux fois, ne l'est plus qu'une.
+- **Mesuré**, l'ancien chemin remis puis retiré sur la même vue, trois runs (`budget-3`, `budget-4` et `112302`) : **2,8 à 5,1 ms rendues au run 4**, 1,5 à 4,5 au run 3, **environ 3,5 ms en moyenne** sur 70 à 74.
+- **Même image** : à cinq endroits, l'ancienne et la nouvelle diffèrent autant que deux prises de l'ancienne (PSNR 37 à 43 dB contre 32 à 43). Le plafond tient sur 120 000 points (`tests/edmunds-ceil.test.ts`).
+
+**Essayé, retiré** : les dix images réduites vues à travers l'eau, calculées en une passe au lieu de dix. Annoncé 4 à 10 ms ; mesuré rien sur la Terre, 1,5 ms au bruit sur Edmunds ; supprimées tout à fait, rien non plus
+(run `20261230-113925-budget-5`). L'erreur venait de la coupe : elle éteignait aussi le dessin de l'eau, compté à la même place.
+
+## 4. L'ordre proposé à Sam
+
+« Au plus » : ce que rend le poste éteint, sur kerr-mini. Aucun lot ne peut rendre davantage, et la plupart en rendront une part.
+
+| # | Lot | Planète | Au plus | Ce que l'image risque |
+|---|---|---|---|---|
+| P2 | Les pas d'ombre tout proches (8 à 32 m), six relectures du relief par pixel : lus dans une carte plus fine | Edmunds | 5 à 12 ms, ce qui reste de l'ombre | l'ombre des petites bosses près de l'œil ; à comparer |
+| P3 | Les formes de l'eau par pixel (`look`) : un noyau par sorte d'eau, calme, écume, rouleau | les deux | 8 à 18 ms | rien, si chaque noyau garde sa formule |
+| P4 | Le dessin de l'eau (la passe de Three) réécrit en WGSL, morceau par morceau | les deux | 3 à 10 ms | rien visé ; long, et c'est la sortie de Three déjà prévue |
+| P5 | L'eau en mouvement, un pas sur deux, l'image entre deux pas interpolée | les deux | 5 à 6 ms sur la Terre | rouleaux moins nerveux ; à montrer en film |
+| P6 | Le lointain : les carrés trop larges pour porter une ride ne la calculent plus | les deux | une part de `far off`, à isoler | rien visé |
+| P7 | La finition : TAAU, historique et bloom, communs à tout le jeu | les deux | 5 à 7 ms | tout le jeu : hors de la mer, avec le plan de rendu |
+| P8 | Le sol de la Terre vu de haut, 33 ms à Porquerolles | Terre | 33 ms, géométrie comprise | rien visé ; le plan de rendu a déjà ses lots |
+
+**Ce que cela ferait au mieux** : même en rendant tout P2, P3 et P5, kerr-mini passerait de 74 à une quarantaine de ms au rivage A d'Edmunds. **Les 30 images/s ne viendront pas de la mer seule** ; le sol et la finition
+devront suivre.
+
+**La marche dans l'éclat au couchant** (registre) entre dans ce plan, après P3 qui touche au même calcul. Elle coûte de l'image, pas du temps.

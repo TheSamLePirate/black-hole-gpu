@@ -33,8 +33,7 @@ const wanted = (process.env.BUDGET ?? [...Object.keys(EDMUNDS), ...Object.keys(E
 /** page code: a part cut; put back by BACK */
 const SHARED: Record<string, string> = {
   aa: "0",
-  // (the reduced images behind the water drawn one by one by three.js, as before 30 Dec 2026)
-  levels: "globalThis.__threeLevels = true",
+
   sea: "r.nearSea.on = false",
   sea60: "r.nearSea.scale = 0.6",
 };
@@ -52,8 +51,7 @@ const CUTTER = `(() => { const P = __bh.renderer.prof, E = GPUCommandEncoder.pro
 const PASSES: Record<string, string> = {
   // (every named pass empty: what an image takes with nothing drawn in it)
   floor: `__cut(["*"])`,
-  // (the near sea's small full-screen passes, nameless: Three's)
-  small: `__cut([2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => "near sea: drawing " + n))`,
+
   display: `__cut(["display"])`,
   post: `__cut(["taau", "temporal", "resolve", "bloom*"])`,
   bloom: `__cut(["bloom*"])`,
@@ -63,7 +61,8 @@ const PASSES: Record<string, string> = {
   probe: `__cut(["ship probe*", "sky ambient"])`,
   geometry: `__cut(["terrain raster*", "body raster*", "scenery raster*", "occlusion depth"])`,
   gamewater: `__cut(["earth water*", "sea fft"])`,
-  // the near sea's
+  // the near sea's (Three's passes are nameless, told by their order: it changes with the image's size — « drawing 11 » was one of the ten reduced images
+  // on one Mac, the water itself on the other)
   look: `__cut(["near sea: look"])`,
   surface: `__cut(["near sea: drawing 1", "near sea: drawing 12", "near sea: drawing 13"])`,
   moving: `__cut(["near sea: water", "near sea: at rest", "near sea: ripples", "near sea: wind waves"])`,
@@ -98,8 +97,7 @@ const CUTS: Record<"edmunds" | "earth", Record<string, string>> = {
     ...PASSES,
   },
 };
-const BACK =
-  "(r.liteSkip = 0, r.edmundsSkip = 0, r.nearSea.on = true, r.nearSea.scale = null, r.debugSkipShip = SHIP, globalThis.__threeLevels = false, __cut([]))";
+const BACK = "(r.liteSkip = 0, r.edmundsSkip = 0, r.nearSea.on = true, r.nearSea.scale = null, r.debugSkipShip = SHIP,  __cut([]))";
 const only = process.env.BUDGET_CUTS?.split(",");
 
 interface Took {

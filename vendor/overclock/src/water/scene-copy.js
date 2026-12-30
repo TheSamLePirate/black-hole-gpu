@@ -7,7 +7,6 @@
 import * as T from "../../three/build/three.webgpu.js"
 import {texture,Fn,If} from "../../three/build/three.tsl.js"
 import {veiledSky} from '../render/veil.js'
-import {once} from './gpu-kit.js'
 
 const copies=new WeakMap(),size=new T.Vector2()
 const pictureOf=()=>{
@@ -58,55 +57,15 @@ export function between(renderer,work){
   return true
 }
 
-// The copy's smaller levels, each from the one before by the same four texels three.js takes, in one pass (black-hole-gpu, 30 Dec 2026).
-const LEVEL=[
-  '@group(0) @binding(0) var wide: texture_2d<f32>;',
-  '@group(0) @binding(1) var soft: sampler;',
-  '@group(0) @binding(2) var half: texture_storage_2d<rgba16float, write>;',
-  '@compute @workgroup_size(8, 8) fn level(@builtin(global_invocation_id) id: vec3u) {',
-  '  let size = textureDimensions(half);',
-  '  if (any(id.xy >= size)) { return; }',
-  '  textureStore(half, id.xy, textureSampleLevel(wide, soft, (vec2f(id.xy) + 0.5) / vec2f(size), 0.0));',
-  '}'].join('\n')
-const groups=new WeakMap()
-function levels(device,encoder,texture){
-  const pipeline=once(device,'scene levels',()=>device.createComputePipeline({label:'water scene levels',layout:'auto',
-    compute:{module:device.createShaderModule({label:'water scene levels',code:LEVEL}),entryPoint:'level'}}))
-  const sampler=once(device,'scene levels sampler',()=>device.createSampler({label:'water scene levels',magFilter:'linear',minFilter:'linear'}))
-  let of=groups.get(texture)
-  if(!of){
-    const view=m=>texture.createView({baseMipLevel:m,mipLevelCount:1})
-    of=Array.from({length:texture.mipLevelCount-1},(_,k)=>device.createBindGroup({label:'water scene levels',layout:pipeline.getBindGroupLayout(0),
-      entries:[{binding:0,resource:view(k)},{binding:1,resource:sampler},{binding:2,resource:view(k+1)}]}))
-    groups.set(texture,of)
-  }
-  const pass=encoder.beginComputePass({label:'water scene levels'})
-  pass.setPipeline(pipeline)
-  of.forEach((group,k)=>{
-    pass.setBindGroup(0,group)
-    pass.dispatchWorkgroups(Math.ceil(Math.max(1,texture.width>>k+1)/8),Math.ceil(Math.max(1,texture.height>>k+1)/8))
-  })
-  pass.end()
-}
-// (Made so that a pass can write it: three.js asks that of its storage textures only. The mark is gone at once: with it, materials are written otherwise.)
-function update(renderer,texture,context){
-  if(!texture.isDepthTexture)texture.isStorageTexture=true
-  renderer._textures.updateTexture(texture,{renderTarget:context.renderTarget})
-  delete texture.isStorageTexture
-}
-
 const whole={x:0,y:0,z:1,w:1}
 function copy(renderer,encoder,context,to){
   const backend=renderer.backend
-  update(renderer,to,context)
+  renderer._textures.updateTexture(to,{renderTarget:context.renderTarget})
   const from=to.isDepthTexture
     ?context.renderTarget?backend.get(context.depthTexture).texture:backend.textureUtils.getDepthBuffer(context.depth,context.stencil)
     :context.renderTarget?backend.get(context.textures[0]).texture:backend.context.getCurrentTexture()
   whole.z=to.image.width;whole.w=to.image.height
-  const texture=backend.get(to).texture
-  const own=to.generateMipmaps&&texture.format==='rgba16float'&&!!(texture.usage&GPUTextureUsage.STORAGE_BINDING)&&!globalThis.__threeLevels
-  backend._copyFramebufferToTexture(encoder,to,from,texture,whole,0,to.generateMipmaps&&!own)
-  if(own)levels(backend.device,encoder,texture)
+  backend._copyFramebufferToTexture(encoder,to,from,backend.get(to).texture,whole,0,to.generateMipmaps)
 }
 
 // Returns the copy: {colour, depth, width, height}. more(encoder, half, context,
@@ -129,7 +88,7 @@ export function sceneSoFar(renderer,{more=null,wanted=true}={}){
     }
   }
   const stopped=(fresh||more)&&between(renderer,(encoder,half,context)=>{
-    for(const t of [c.colour,c.depth])if(fresh)copy(renderer,encoder,context,t);else update(renderer,t,context)
+    for(const t of [c.colour,c.depth])if(fresh)copy(renderer,encoder,context,t);else renderer._textures.updateTexture(t,{renderTarget:context.renderTarget})
     more?.(encoder,half,context,c)
   })
   // (Not in the middle of a pass of WebGPU's: three.js knows what to do.)
