@@ -45,7 +45,7 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
   marche que l'image, dans le ciel que la mer reflète ; lue par `skyIn` (liaison 19, `N.deck`). Non mesurée, pas encore vue avec une météo.
 - **Au large** : l'eau d'Edmunds reflète la sonde (`seaSkyRadiance`) au lieu d'un ciel écrit en dur ; son reflet est moyenné sur la rugosité.
 - **`bodyLite` sort tôt** sur l'eau que la mer proche couvre (`P.wake[0].y`), avec une couleur d'eau unie ; `liteSkip` 1024 la remet pour comparer.
-- **Coût sur kerr-mini** avant cette sortie : +21 à +43 ms ; tableau dans [PLAN-MER-EDMUNDS-AAA](PLAN-MER-EDMUNDS-AAA.md) §6.
+- **Coût sur kerr-mini** : +21 à +43 ms avant cette sortie, qui rend −36,3 à −13,0 ms (30 déc., 3e12d53d5) ; tableau dans [PLAN-MER-EDMUNDS-AAA](PLAN-MER-EDMUNDS-AAA.md) §6.
 
 ### La mer de près (29 décembre 2026, demande de Sam, branche `feat/mer-aaa`) — code, coût mesuré sur M1 Max
 

@@ -144,8 +144,31 @@ au-dessus des 33,3 ms (30 images/s) sur toutes les vues sauf les rouleaux de C.
 dépasse l’image de 34 à 72 % : elles se chevauchent, ces parts ne s'additionnent pas. **`display` (14 à 19 ms) n'est pas un poste** : GRAPHICS-PIPELINE §8.3 l'a établi sur Terre
 (16 à 17 ms affichés pour une passe qui attend les autres) ; pas redosé sur Edmunds. Les nuages en volume n'y paraissent pas : la scène n'a pas de météo.
 
-**ME6, premier gain** : l'eau que la mer proche recouvre n'est plus ombrée par le jeu. Sur ce Mac, chaud et bruyant, l'image avec l'ancien ombrage puis sans, deux fois de suite :
-A 38,5 et 53,2 contre 33,9 et 28,8 au bord, 33,6 et 33,6 contre 21,7 et 21,5 dans les rouleaux. **Pas encore mesuré sur kerr-mini.**
+**ME6, premier gain** (30 déc. 2026, kerr-mini, 3e12d53d5, runs `20261230-080450` et `081034`) : l'eau que la mer proche recouvre n'est plus ombrée par le jeu. Même vue, l'ancien ombrage remis
+(`liteSkip` 1024) puis retiré, deux fois chacun ; 4,5 ms au plus entre deux répétitions. Dernière colonne : l'écart au départ sans mer proche (0210217b6), deux commits différents.
+
+| Vue | eau ombrée | non ombrée | gain | face au départ |
+|---|---|---|---|---|
+| A bord | 97,2 | 72,3 | −24,8 | +13,1 |
+| A rouleaux | 76,2 | 51,9 | −24,3 | +4,6 |
+| A 40 m | 111,7 | 76,7 | −35,0 | +2,3 |
+| B bord | 80,9 | 67,9 | −13,0 | +8,9 |
+| B rouleaux | 78,4 | 61,3 | −17,1 | +7,5 |
+| B 40 m | 90,7 | 73,9 | −16,8 | +5,6 |
+| C bord | 76,2 | 58,5 | −17,6 | +18,9 |
+| C rouleaux | 60,7 | 47,7 | −13,0 | +14,9 |
+| C 40 m | 89,6 | 66,6 | −23,0 | +20,0 |
+| D bord | 84,2 | 60,2 | −24,0 | +3,8 |
+| D rouleaux | 75,0 | 56,9 | −18,1 | +6,9 |
+| D 40 m | 93,7 | 62,0 | −31,6 | +1,7 |
+| E bord | 87,2 | 56,2 | −31,0 | −7,5 |
+| E rouleaux | 84,5 | 59,7 | −24,9 | −0,7 |
+| E 40 m | 96,4 | 60,1 | −36,3 | −6,2 |
+| A bord, repris à la fin | 99,6 | 73,7 | −25,9 | +14,4 |
+| A rouleaux, repris à la fin | 75,8 | 51,2 | −24,7 | +3,8 |
+| A 40 m, repris à la fin | 111,7 | 75,9 | −35,8 | +1,5 |
+
+**−36,3 à −13,0 ms.** La mer proche tient donc sous son plafond terrestre ; toutes les vues restent au-dessus de 42 ms, à cause du reste de l'image, le sol d'abord.
 
 **Budget proposé pour l'image entière d'Edmunds sur kerr-mini** (30 déc. 2026, objectif, rien d'atteint) : 33,3 ms, la cible de 30 images/s de Sam ; plancher 41,7 ms (24 images/s).
 Treize vues sur quinze dépassent ce plancher sans la mer. Part visée : sol 13 ms, mer proche 11 ms, tout le reste (forêt, oiseaux, sonde, finition) 9 ms. Chaque part se vérifie par une coupe, allumée
