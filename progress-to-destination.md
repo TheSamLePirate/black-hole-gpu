@@ -392,6 +392,18 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 03:50 UTC — « Le bord de mer », film promo : hélicoptères, plages, vagues, bateaux (branche `film/mer`, pas sur `main`)
+
+- **Contribution** (§19, l'expérience au bord de l'eau) : un film de 2 min 51, 20 plans de l'aube à l'heure bleue, tourné dans le jeu avec la mer proche ; et quatre défauts du jeu trouvés en le tournant.
+- **Réalisé** : [mer-film.ts](scripts/media/mer-film.ts) (les plans, l'ordre), [promo-mer](scripts/media/promo-mer.e2e.test.ts) (le tournage), [mer-film-cut.ts](scripts/media/mer-film-cut.ts) (le montage) ;
+  versions SDR et HDR10, hors du dépôt (`remote-results/film-mer/`). Corrigés ici : les fausses îles sombres (18e97e62c), le reflet des bateaux à l'envers sur le fond (695581b0a).
+  Corrigés par la session de la mer proche et repris ici : la cabine effacée par la mer (b66815775), la colonne noire devant Nice (ea17c7eef).
+- **Preuves** : les quatre corrections vues dans l'image des reprises ; relecture à une image par seconde de chaque prise, puis toutes les deux secondes du film monté
+  ([planche](docs/progress/mer-proche/film-bord-de-mer-2026-12-30.jpg)) ; aucune image isolée fautive (`film-mend`) ; −16,0 LUFS, crête −2,2 dBFS ; `tsc`, `check-wgsl` 122 sur 122, tests du code touché.
+- **Non vérifié** : le son n'a été que mesuré, pas écouté ; le film HDR10 n'a pas été vu sur un écran HDR ; les explorateurs et la suite complète n'ont pas tourné sur cette branche.
+- **Limites** : le ferry et les voiliers du trafic restent des boîtes de près ; à En-Vau, des arbres flottent au-dessus de la crête et des éclats de relief noircissent l'eau (hors cadre).
+- **Suite** : l'avis de Sam sur le film ; la branche n'entre sur `main` qu'avec la mer proche, sur sa décision.
+
 ### 2026-12-30 02:50 UTC — Plus de colonne noire sur l'eau devant une ville la nuit (branche `feat/mer-aaa`)
 
 - **Contribution** (§19, la nuit au bord de l'eau) : les reflets des lumières du rivage ne peuvent plus sortir non définis. Le défaut était celui de l'anneau des lumières

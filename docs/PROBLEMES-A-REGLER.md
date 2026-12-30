@@ -62,6 +62,12 @@ Pampelonne à l'aube (Soleil à 4°), temps « personnalisé », couche 3 à 9 5
 ([planche](progress/mer-proche/defaut-couche-haute-2026-12-30.jpg)). Couverture de la couche 3 à zéro : ils disparaissent. Ni la qualité des nuages, ni les rayons, ni le mélange temporel, ni les
 nuages du globe n'y changent rien. Cause dans le shader non cherchée. Contourné dans le film : pas de couche 3.
 
+### En-Vau : des arbres flottent au-dessus de la crête, des éclats de relief noircissent l'eau au pied des falaises (relevé le 30 décembre 2026, film du bord de mer)
+
+EC130 à 52 m, à 335 m de la plage, vers le fond de la calanque, 10 juillet 2026 à 07:51 UTC, raster, mer proche « high ». Une dizaine d'arbres se tiennent dans le ciel au-dessus du bord de la falaise ;
+des triangles sombres hachés percent l'eau à l'entrée. Causes non cherchées ; à regarder d'abord : la hauteur des arbres sur un à-pic (deux reliefs de finesse différente), et le relevé de l'IGN sur l'eau
+(`shore-relief.ts`). Contourné dans le film : vu de plus haut, passé l'entrée.
+
 ### Vus de près, le ferry et le voilier du trafic sont des boîtes (relevé le 30 décembre 2026, film du bord de mer)
 
 À moins de 60 m, l'étrave du ferry est un prisme et la coque du voilier une boîte blanche ; le sillage du voilier peut poser une nappe d'écume carrée sous lui. Les porte-avions, eux, tiennent de près.
