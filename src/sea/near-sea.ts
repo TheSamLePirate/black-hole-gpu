@@ -612,7 +612,7 @@ export class NearSeaLayer {
           this.rain = null;
           // (the relief came in finer while the water was being made: made over both, its waves break where the shore no longer is)
           if (this.reads !== read) water.groundChanged();
-          water.sand(this.sand ?? (coast.tidal ? FLAT_SAND : null), this.stone);
+          water.sand(this.sand ?? (coast.tidal && !this.world.flat ? FLAT_SAND : null), this.stone);
           // (freed once the frames that read it are done)
           if (old) setTimeout(() => old.water.dispose(), 500);
           this.failed = 0;
