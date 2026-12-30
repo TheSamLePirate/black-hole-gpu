@@ -1,6 +1,6 @@
 # Plan : la mer haute qualité sur Edmunds, AAA+ (30 décembre 2026)
 
-**État : ME0 fait, ME1 en cours** (branche `feat/mer-edmunds`, partie de `main` e7b213162 le 30 déc. 2026).
+**État : ME0 à ME3 faits, ME4 et ME5 en cours (sous l'eau, son, marcheur : faits, pas encore éprouvés), ME6 commencé** (branche `feat/mer-edmunds`, partie de `main` e7b213162 le 30 déc. 2026).
 Base : l'étude de lecture `ETUDE-MER-EDMUNDS.md` (branche `etude/mer-edmunds`, 2a578e95d), dont **rien n'a été vu à l'image**.
 
 ## 1. Ce que Sam a décidé (30 déc. 2026)
@@ -115,6 +115,37 @@ Vu : l'eau s'efface dans une bande brune floue au bord, aucune vague ne casse, l
 **ME1, premier état** (30 déc. 2026, M1 Max déjà chaud, un passage) : la mer proche se dessine sur Edmunds à A et B, avec rouleaux, écume, fond et caustiques. Image entière, bord / rouleaux / 40 m :
 A 35,5 / 30,0 / 40,9 ms, B 31,0 / 28,8 / 33,2 ms, soit +8,4 à +15,3 ms sur le départ. **Au-dessus des +5,8 à +9,5 ms de la Terre** ; la sonde de lumière, qui n'était pas calculée ici avant, y compte peut-être.
 Le piège des pixels non ombrés (§7, 1) est évité : l'eau se reconnaît à sa hauteur, sans marque. **À régler** : le raccord vers 700 à 1 500 m ; le bord du sable mouillé, en dents ; la teinte à côté de la Terre.
+
+**Sur kerr-mini, avec et sans la mer proche** (30 déc. 2026, plein écran, 1440 × 810, image entière en ms, deux passages de chaque ; sans : 0210217b6, avec : bce9368b8, donc avec la houle,
+les fonds creusés et l'air dans la sonde, avant toute optimisation) :
+
+| Vue | sans | avec | écart |
+|---|---|---|---|
+| A bord | 59,4 / 59,1 | 97,8 / 96,2 | +37,8 |
+| A rouleaux | 47,4 / 47,3 | 77,3 / 75,8 | +29,2 |
+| A 40 m | 74,8 / 74,0 | 110,1 / 111,0 | +36,1 |
+| B bord | 58,8 / 59,3 | 81,0 / 79,7 | +21,3 |
+| B rouleaux | 52,5 / 55,2 | 78,6 / 77,1 | +24,0 |
+| B 40 m | 67,6 / 69,0 | 91,5 / 91,2 | +23,0 |
+| C bord | 39,6 / 39,6 | 74,6 / 72,8 | +34,1 |
+| C rouleaux | 32,7 / 32,9 | 61,0 / 61,1 | +28,3 |
+| C 40 m | 46,5 / 46,7 | 88,4 / 90,9 | +43,1 |
+| D bord | 56,2 / 56,6 | 83,3 / 83,5 | +27,0 |
+| D rouleaux | 49,0 / 50,9 | 74,3 / 73,6 | +24,0 |
+| D 40 m | 60,2 / 60,5 | 90,6 / 91,0 | +30,4 |
+| E bord | 63,4 / 64,1 | 87,9 / 87,1 | +23,8 |
+| E rouleaux | 60,3 / 60,4 | 84,1 / 83,7 | +23,6 |
+| E 40 m | 66,4 / 66,2 | 96,0 / 98,0 | +30,7 |
+
+Bruit : 2,7 ms au plus entre deux passages. **La mer proche ajoute 21,3 à 43,1 ms**, au-dessus du plafond de la Terre (+14 à +38). Edmunds seul prend déjà 33 à 75 ms,
+au-dessus des 33,3 ms (30 images/s) sur toutes les vues sauf les rouleaux de C.
+
+**Les passes** (profileur, même passage) : l'ombrage du sol d'Edmunds (`body lite`) domine, 16 à 58 ms ; puis celles de la mer (`drawing` 5 à 10 ms, `look` 3 à 15). Leur somme
+dépasse l’image de 34 à 72 % : elles se chevauchent, ces parts ne s'additionnent pas. **`display` (14 à 19 ms) n'est pas un poste** : GRAPHICS-PIPELINE §8.3 l'a établi sur Terre
+(16 à 17 ms affichés pour une passe qui attend les autres) ; pas redosé sur Edmunds. Les nuages en volume n'y paraissent pas : la scène n'a pas de météo.
+
+**ME6, premier gain** : l'eau que la mer proche recouvre n'est plus ombrée par le jeu. Sur ce Mac, chaud et bruyant, l'image avec l'ancien ombrage puis sans, deux fois de suite :
+A 38,5 et 53,2 contre 33,9 et 28,8 au bord, 33,6 et 33,6 contre 21,7 et 21,5 dans les rouleaux. **Pas encore mesuré sur kerr-mini.**
 
 ## 7. Ce qui peut faire échouer
 

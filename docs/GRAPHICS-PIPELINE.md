@@ -33,6 +33,20 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
 - **`shadeLite` sort tôt** sous la mer proche (eau entière), et pour tout le sol de la Terre vu de sous l'eau. L'eau calme derrière le rivage reste ombrée.
 - **Limites** : z < 12 tel quel ; zones hors ligne sans fonds (lit en pente douce) ; le bâti étalé par le radar reste derrière les plages.
 
+### La mer de près sur Edmunds (30 décembre 2026, demande de Sam, branche `feat/mer-edmunds`) — code ; coût mesuré avant optimisation
+
+- **Un contrat par monde** : `src/sea/world.ts SeaWorld` (figure, niveau, sol et fond). La mer proche ne demande plus rien à la Terre quand elle est ailleurs. Sur Edmunds, la mer
+  est le sol plat à la hauteur 0 : `sceneIn` la reconnaît à sa hauteur (`N.cloud.w`), sans marque d'eau. Les canyons creusés sous ce niveau ont la leur, sans houle.
+- **Le fond** : `terrain.ts edmundsSeabed` = `trace.wgsl edmundsSeabed` : jusqu'à 5 m de plus, l'essentiel dans les 80 premiers centimètres de l'ancienne profondeur. Zéro à la
+  profondeur zéro : ni la terre ni le trait de côte ne bougent. Rien dans les canyons.
+- **La sonde de lumière** (`env`) a enfin l'air des mondes de Gargantua (`nearAir`, balance des blancs comme l'image). Sans lui, son ciel d'Edmunds était 6 à 136 fois plus sombre que
+  celui qu'on voit. Cela change aussi la lumière des appareils sur Edmunds, Mann et Miller : **pas encore regardé sur eux.**
+- **Une passe de plus**, `edmunds clouds for the sea` (`skyCs`, `src/edmunds-clouds.ts encodeSky`, 128 × 64, toutes les 1,5 s, seulement près de l'eau et s'il y a des nuages) : la même
+  marche que l'image, dans le ciel que la mer reflète ; lue par `skyIn` (liaison 19, `N.deck`). Non mesurée, pas encore vue avec une météo.
+- **Au large** : l'eau d'Edmunds reflète la sonde (`seaSkyRadiance`) au lieu d'un ciel écrit en dur ; son reflet est moyenné sur la rugosité.
+- **`bodyLite` sort tôt** sur l'eau que la mer proche couvre (`P.wake[0].y`), avec une couleur d'eau unie ; `liteSkip` 1024 la remet pour comparer.
+- **Coût sur kerr-mini** avant cette sortie : +21 à +43 ms ; tableau dans [PLAN-MER-EDMUNDS-AAA](PLAN-MER-EDMUNDS-AAA.md) §6.
+
 ### La mer de près (29 décembre 2026, demande de Sam, branche `feat/mer-aaa`) — code, coût mesuré sur M1 Max
 
 - **Ce que c'est** : à moins de 260 m de haut et de 900 m d'un rivage, l'eau d'Overclock.js (`vendor/overclock`, MIT) prend la place de la nôtre jusqu'à

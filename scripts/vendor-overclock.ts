@@ -26,6 +26,9 @@ const ENTRIES = [
  *   moment, for good: a chart may be told so (`changed`), is then `old`, and another takes its place the way one coast gives way to the next.
  */
 const OURS: [file: string, from: string, to: string][] = [
+  // (the bed that is not seen — hidden by its own slope from an eye low over the water — was of a pale grey, the one that is, sand: a patch of
+  // blue with a sharp edge in Edmunds's green shallows, 30 Dec 2026)
+  ["engine/src/water/surface.js", "through.mul(bare.mul(.22))", "through.mul(vec3(.19,.155,.095).mul(bare))"],
   [
     "engine/src/water/pager.js",
     "      work.grant(page)\n",
