@@ -401,6 +401,29 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 17:45 UTC — Une coupure de réseau ne jette plus le vaisseau amarré, et les deux joueurs disent la même chose au retour
+
+- Contribution à la destination : des états de vol justes en réseau (§19, expérience complète).
+- Réalisé (accord de Sam, 30 déc.) : après une coupure de plus de huit secondes environ, celui qui n'est plus amarré le redit au retour de l'autre ([netsession.ts](src/ui/netsession.ts)) ; et les 3 s d'attente sans nouvelles de l'hôte se passent sur l'orbite, dernière image comprise ([docking.ts](src/controller/docking.ts)).
+- Mesuré, deux vraies pages, serveur et liaison directe coupés (kerr-mini, e2e `net-dock`) : 2 s, l'amarrage tient ; 8,5 et 15 s, l'amarré est relâché à 0,05 m/s et se retrouve à 0,3 à 0,6 m du port, contre 26 m/s et 250 m avant. L'amarré coupé au lieu de l'hôte, 2 et 15 s : pareil.
+- Preuves : invariant RDOCK-7 de l'explorateur de salle (15 états, 54 transitions, 0 cause), le défaut remis vu ; trois tests de `tests/netport.test.ts` : les deux en orbite échouent avec l'ancien code, le troisième garde le vol près du sol inchangé. Deux anciens tests de l'explorateur attendent désormais que l'annonce arrive chez Bob : leurs quatre défauts remis sont toujours vus.
+- Limites : un autre défaut trouvé, pas corrigé : serveur injoignable une seconde ou plus, la salle est rejointe plusieurs fois et l'amarrage peut se perdre ([PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md), test en échec attendu). `net-dock` l'écarte pour juger le reste. À l'accéléré, et près de Gargantua, pas essayé dans la page.
+
+### 2026-12-30 16:10 UTC — Le souffle de l'hélicoptère sur les deux mers, un fond et une eau plus vrais (`feat/souffle`)
+
+- Contribution à la destination : un seul modèle lu par deux mers (§7) ; l'expérience d'un vol bas sur l'eau (§19).
+- Réalisé : `src/shaders/rotor-wash.wgsl` et `src/sea/rotor-wash.ts`, d'après deux photos de Seahawk en stationnaire (US Navy) : œil sombre, rides, couronne, filets d'écume, brume ; ils suivent la hauteur, la vitesse et le vent, et ce qui
+  est blanc reste sur l'eau derrière l'appareil. Une seule ombre d'appareil sur l'eau au lieu de deux. Au large de la Méditerranée, l'herbier continu et une eau plus sombre, d'après la photo de l'IGN de l'Almanarre.
+- Preuves : test unitaire `rotor-wash` (les deux mers ont le même texte ; le processeur et la carte les mêmes formules) ; e2e `near-wash`, H145 volé par son autopilote, tenu, à 6 et 16 m/s, en montée et en descente, sur les deux mers.
+  Mesuré, M1 Max chaud, image entière : +3,7 ms à 4 m de l'eau, dont 1,8 pour la brume. Regardé par Sam pendant les vols.
+- Choix de Sam (30 déc., images côte à côte) : les filets adoucis ; la nouvelle teinte de l'eau, acceptée telle quelle.
+- Mesuré, kerr-mini, 1280×720, image entière, H145 à 4 m : mer proche 72,0 → 76,9 ms (+4,9, deux passages) ; mer du large 65,6 → 67,9 (+2,4, deux passages). Sans rotor, à moins de 1 ms de `main` : 66,7 et 66,8 contre 67,6 près de la côte, 56,0 et 55,7 contre 56,5 au large.
+- `sea-strand` rendu stable : ses écarts venaient des oiseaux d'Edmunds et d'un pixel au bord de l'eau, pas de l'eau. Seuil inchangé ; 0 à 0,01 % sans défaut, 7,9 % avec le défaut d'origine remis.
+- Vérifié sur le code rebasé : e2e `sea-arrival` (kerr-mini), `near-wash` sur les deux mers, `near-sea`, `near-sound`, `near-edmunds`, `near-edmunds-craft`, `ditching`, `sea-jumps`, `sea-mirror`, `sea-strand` (M1 Max), tous verts ; les huit derniers juste avant
+  que le souffle ne perde son raccourci de calcul.
+- Limites / transitions restantes : la masse ne compte que par la part de poids portée ; pas de vent dans le souffle de la mer du large ; taches de sable tirées au hasard ; trouvés au passage et mis au registre : les faux bancs de Cavalière, la plage de Bora Bora.
+- Suite : l'accord de Sam, puis la fusion ; ensuite la lecture au bord de l'image (`fix/bord-image`).
+
 ### 2026-12-30 16:00 UTC — Amarré à personne : l'exercice d'amarrage ne se gagne plus hors de la salle
 
 - Contribution à la destination : des états de vol justes en réseau (§19, expérience complète).

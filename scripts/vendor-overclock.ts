@@ -101,6 +101,83 @@ const OURS: [file: string, from: string, to: string][] = [
     "      hurried=ahead>0&&cut&&(live.reaches(eye)||!!wide?.reaches(eye))\n",
     "      hurried=ahead>0&&cut&&(live.reaches(eye)||!!wide?.reaches(eye))\n      if(hurried&&ride)hurried=ride.asks()\n",
   ],
+  // (a rotor's wash, drawn pixel by pixel: rings of thirty centimetres and threads of foam a hand wide, that the live water's cells do not hold.
+  // Sam, 30 Dec 2026: pushes on that water alone made a mat of white froth right under the rotor, where the sea is dark)
+  [
+    "engine/src/water/picture-wgsl.js",
+    "import {pickWgsl} from './pick-wgsl.js'\n",
+    'import {pickWgsl} from \'./pick-wgsl.js\'\nimport rotorWashWgsl from "../../../../src/shaders/rotor-wash.wgsl" with {type:"text"}\n',
+  ],
+  [
+    "engine/src/water/picture-wgsl.js",
+    "  crowd:'f32',\n",
+    "  crowd:'f32',\n  // A rotor's wash: x, z of its middle, the rotor's radius, its height over the water; how hard it blows (0: none); its way over the water, and the air's past the rotor.\n  wash:'vec4f',washGo:'vec4f',washes:'f32',\n",
+  ],
+  [
+    "engine/src/water/picture-wgsl.js",
+    "fn white_of(q: Look, dir: vec3f, away: f32, which: u32) -> White {\n",
+    "${rotorWashWgsl}\nfn white_of(q: Look, dir: vec3f, away: f32, which: u32) -> White {\n",
+  ],
+  [
+    "engine/src/water/picture-wgsl.js",
+    "  if (S.rain > 0.0) { ripple += water_rain(p, S.clock.w, S.rain, max(length(dx), length(dy))); }\n",
+    "  if (S.rain > 0.0) { ripple += water_rain(p, S.clock.w, S.rain, max(length(dx), length(dy))); }\n  var washed = 0.0;\n  if (S.washes > 0.0 && depth > 0.02) {\n    let w = rotor_wash(p - S.wash.xy, p, S.clock.w, S.wash.z, S.wash.w, S.washes, S.washGo.xy, S.washGo.zw, min(length(dx), length(dy)), false);\n    ripple += vec3f(w.slope, w.rough);\n    washed = w.white;\n  }\n",
+  ],
+  // (its white is foam like any other there: lace, bubbles, light)
+  [
+    "engine/src/water/picture-wgsl.js",
+    "  l.rolled = false;\n  l.floats = false;\n",
+    "  l.rolled = false;\n  l.floats = false;\n  if (washed > 0.004) {\n    let more = min(2.0 * washed, 1.6);\n    l.share = max(l.share, smoothstep(0.004, 0.10, washed));\n    l.supply = max(l.supply, more);\n    l.wild = max(l.wild, 0.75 * smoothstep(0.35, 0.85, washed));\n    l.air = max(l.air, 0.35 * washed);\n  }\n",
+  ],
+  [
+    "engine/src/water/picture-wgsl.js",
+    "  l.foam = select(l.supply * S.foamGain > 0.02 && l.share > 0.002, l.share > 0.002, l.floats);\n",
+    "  l.foam = select(l.supply * S.foamGain > 0.02 && l.share > 0.002, l.share > 0.002, l.floats);\n  if (washed > 0.03 && l.floats) { l.floats = false; l.foam = true; }\n",
+  ],
+  [
+    "engine/src/water/picture.js",
+    "  const api={ready,nodes,get bytes(){return bytes},kept,crowd,\n",
+    "  const api={ready,nodes,get bytes(){return bytes},kept,crowd,\n    // A rotor over the water: {x, z, radius, height, strength, run: [x, z], past: [x, z]}, or null.\n    wash:null,\n",
+  ],
+  [
+    "engine/src/water/picture.js",
+    "heaps:u.heaps.value,crowd:most,",
+    "heaps:u.heaps.value,crowd:most,wash:api.wash?[api.wash.x,api.wash.z,api.wash.radius,api.wash.height]:[0,0,1,1],washGo:api.wash?[...api.wash.run,...api.wash.past]:[0,0,0,0],washes:api.wash?.strength??0,",
+  ],
+  // (its spray: the finest drops, that hang in the air for a while; d.z, how much of what is thrown in shreds is that)
+  [
+    "engine/src/water/spray-wgsl.js",
+    "  if (shred) { born(p, v * 0.8,",
+    "  if (shred && roll() < o.d.z) { born(p, v * 0.8, o.c.w * mix(0.6, 1.5, roll()), mix(0.9, 2.1, roll()), MIST); }\n  else if (shred) { born(p, v * 0.8,",
+  ],
+  [
+    "engine/src/water/spray.js",
+    "spread=.5,amount=60,size=.05,torn=.3,drop=.0024}){",
+    "spread=.5,amount=60,size=.05,torn=.3,drop=.0024,veil=0}){",
+  ],
+  ["engine/src/water/spray.js", "spread,size,torn,drop,0,0])", "spread,size,torn,drop,veil,0])"],
+  // (what a rotor lifts goes with its wind, out along the water and up, and does not fall while it is seen)
+  ["engine/src/water/spray-wgsl.js", "const VEIL = 3.0; ", "const MIST = 4.0;\nconst VEIL = 3.0; "],
+  [
+    "engine/src/water/spray.js",
+    "cloud.select(c.y.greaterThanEqual(3).select(float(2),float(1)),float(0))",
+    "cloud.select(c.y.greaterThanEqual(4).select(float(3),c.y.greaterThanEqual(3).select(float(2),float(1))),float(0))",
+  ],
+  [
+    "engine/src/water/spray-wgsl.js",
+    "  if (cloud > 1.5) { return veil_look(",
+    "  if (cloud > 2.5) { return mist_look(drops, smp, q, seed, age, above, body); }\n  if (cloud > 1.5) { return veil_look(",
+  ],
+  [
+    "engine/src/water/spray-wgsl.js",
+    "// The finest drops, that hang in the air for a while: a breath with a grain.\n",
+    "// Mist: drops too fine for a grain, in billows that come apart; thin, many of them over each other.\nfn mist_look(drops: texture_2d<f32>, smp: sampler, q: vec2f, seed: f32, age: f32, above: f32, body: f32) -> vec2f {\n  let at = vec2f(fract(seed * 91.7), fract(seed * 47.3));\n  let big = textureSampleLevel(drops, smp, at + 0.22 * q, 5.0).a;\n  let small = textureSampleLevel(drops, smp, at.yx - 0.55 * q, 4.0).a;\n  let deep = 0.48 * body * body * smoothstep(0.30 + 0.25 * age, 0.95, 0.62 * big + 0.38 * small + 0.18 * body);\n  return vec2f(0.95, (1.0 - exp(-deep)) * smoothstep(0.0, 0.15, age) * smoothstep(1.0, 0.25, age) * smoothstep(0.0, 1.0, above));\n}\n// The finest drops, that hang in the air for a while: a breath with a grain.\n",
+  ],
+  [
+    "engine/src/water/spray-wgsl.js",
+    "  let v = (d.v.xyz + (k * air - vec3f(0.0, 9.81, 0.0)) * dt) / (1.0 + k * dt);\n",
+    "  let hangs = kind == MIST;\n  let v = select((d.v.xyz + (k * air - vec3f(0.0, 9.81, 0.0)) * dt) / (1.0 + k * dt), (d.v.xyz + vec3f(0.0, 0.25, 0.0) * dt) / (1.0 + 0.55 * dt), hangs);\n",
+  ],
 ];
 /** where a file of theirs goes in our copy */
 const place = (f: string) => f.replace(/^engine\/node_modules\/three\//, "three/").replace(/^engine\//, "");

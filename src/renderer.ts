@@ -14494,7 +14494,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       const c = this.ship.ready && this.shipPose ? shipToCamera(this.shipPose, this.lastShipLook[0], this.lastShipLook[1]).t : null;
       if (!c || share < 0.05) continue;
       const at = ahead.local([0, 1, 2].map((k) => c[0]! * ahead.cam.right[k]! + c[1]! * ahead.cam.up[k]! + c[2]! * ahead.cam.fwd[k]!));
-      press = { from: at, span: w.beam, share, rotor };
+      press = { from: at, span: w.beam, share, rotor, go: [w.U * Math.cos(yaw), w.U * Math.sin(yaw)] };
     }
     // (the flown craft set down on this world's water: a hull in it — controller/afloat.ts)
     const F = this.hullAfloat;

@@ -55,6 +55,60 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   sur Miller et Edmunds, l'écart est léger. L'ombre du Ranger au sol et un arbre diffèrent aussi entre les deux images d'Edmunds : sans doute le chargement, **pas vérifié**.
 - **Reste** : les autres appareils et les cockpits n'ont pas été regardés ; le coût du noyau agrandi n'est pas mesuré.
 
+## Relevés sur le souffle de l'hélicoptère (30 décembre 2026, `feat/souffle`)
+
+### ~~Le souffle d'un hélicoptère sur l'eau n'est pas réaliste~~ (relevé par Sam et réglé le 30 décembre 2026, `feat/souffle`)
+
+- **Vu** : mer proche, un tapis de mousse juste sous le rotor ; mer du large, un anneau flou. **Cause** : des coups ronds et aléatoires dans une eau simulée par cases de 12,5 cm, qui se met à bouillir ; aucune ride fine, aucun embrun.
+- **Réglé** : `rotor-wash.wgsl`, d'après deux photos de Seahawk en stationnaire (US Navy, 2005 et 2006) : œil sombre, rides, couronne, filets, brume ; il suit la hauteur, la vitesse et le vent. Garde : e2e `near-wash`.
+- **Reste** : la masse de l'appareil ne compte que par la part de son poids que porte le rotor ; le vent ne déplace le souffle que sur la mer proche ; pas de brume en volume sur la mer du large, un voile seulement.
+
+### ~~Un appareil bas sur la mer proche a deux ombres côte à côte~~ (relevé par Sam et réglé le 30 décembre 2026, `feat/souffle`)
+
+- **Vu** : H145 à 5 m de l'eau, deux silhouettes décalées de deux mètres. **Cause** : `near-sea.wgsl sceneOutMain` mêlait l'ombre à la surface et celle du fond. **Réglé** : une seule, à la profondeur d'où vient la lumière qu'on voit : le
+  fond en eau claire, la surface en eau profonde et sur l'écume. Vérifié en image, pas de garde automatique.
+
+### ~~Au large d'une plage de Méditerranée, trop de sable au fond et une eau trop claire~~ (relevé par Sam et réglé le 30 décembre 2026, `feat/souffle`)
+
+- **Vu** : à 600 m de l'Almanarre, sur 5,6 m d'eau (EMODnet), un réseau de rubans de sable clair et une eau turquoise. La photo de l'IGN montre du sable sur 250 m, puis un herbier presque noir et de rares taches isolées.
+- **Cause** : les couloirs de sable étaient la ligne zéro d'un bruit (`near/bed.ts`) ; l'eau claire portait les chiffres d'un lagon laiteux, qui renvoie 12 % du vert au lieu de 1 à 3 (`near-sea.ts WATERS`).
+- **Réglé** : herbier continu dès 3 m, trous de sable isolés, plus rares en profondeur ; diffusion ramenée à celle d'une côte claire. **Reste** : les taches sont tirées au hasard, pas lues sur la photo ; la mer du large du jeu, elle,
+  n'a pas changé.
+
+- **Accepté par Sam** le 30 décembre 2026 : la nouvelle teinte, En-Vau compris. Pour mémoire, l'eau d'En-Vau est plus verte que sur la photo de l'IGN, où le large est presque noir.
+
+### Bora Bora : la plage en terrasses blanches, une bosse de sable, de l'eau turquoise dessinée sur la pente
+
+- **Vu** (M1 Max, e2e `near-sea-world`, lieu `bora`, 45 m de haut), sur l'ancien code comme sur `feat/souffle` : entre les maisons et la mer proche, le sable monte en marches, une bosse plus haute que les maisons descend dans l'eau, et le
+  turquoise du lagon est peint sur la pente. Voisin de « Hors des relevés nationaux, le rivage est lu trop grossièrement » (la limite terre et mer, elle, est juste depuis OpenStreetMap), mais c'est ici la hauteur et la couleur du sol du jeu.
+- **Cause** : pas cherchée. À regarder d'abord : le relief mondial, trop grossier au bord du lagon, et la couleur qu'il prend de la photo.
+
+### Cavalière : de faux bancs de sable secs, avec des arbres, dans la baie
+
+- **Vu** (M1 Max, 43,1495° N, 6,4318° E, 150 m de haut, cap 20°), avant `feat/souffle` comme après, donc en ligne : trois bancs secs jusqu'à 60 m du bord, des taches sombres dessus ; sur la photo de l'IGN, de l'eau puis l'herbier
+  ([le jeu et la photo](progress/mer-proche/cavaliere-bancs-photo.jpg)).
+- **Mesuré** : le sol du jeu y est à 0,3 à 0,8 m au-dessus de la mer. **Cause probable**, lue dans le code et pas encore prouvée : `shore-relief.ts shapeShore` garde une hauteur du relevé qui diffère de moins d'un mètre du fond mesuré, même
+  quand elle est au-dessus de l'eau. **Piste** : ne garder ainsi que les hauteurs sous l'eau. Le banc de Porquerolles, plus bas, a peut-être la même cause.
+
+### Porquerolles : un banc de sable hors de l'eau, couvert de tirets, dans une anse
+
+- **Vu** (M1 Max, e2e `near-sea-world`, lieu `porquerolles`, 43,0068° N, 6,2272° E, vue de haut), sur l'ancien code comme sur le nouveau, relief chargé : un banc brun à fleur d'eau et des rangées de tirets entre lui et l'eau. **Cause** : pas
+  cherchée ; les fonds mesurés à cet endroit n'ont pas été comparés non plus.
+
+### Mer proche : une image isolée de 590 ms en vol vers l'Almanarre
+
+- **Mesuré** une fois (kerr-mini, e2e `sea-arrival`, vol `almanarre-again`, run `20261230-171550-souffle-arr`, à 7,2 s) : 590 ms, pendant que des tuiles arrivaient ; aucune reprise de l'eau comptée. **Pas revenue** : 172 et 139 ms au pire aux deux vols suivants, 150 et 93 aux deux d'avant.
+- **Trouvé** (M1 Max, 30 déc., `sea-arrival` dit maintenant ce qui remplit ses images longues) : la plus longue du premier passage, et la longue du second quand la mer proche est refaite, sont sa **première image sur une côte** : 140 à 340 ms de calcul
+  dans la page en une image, et 5 Mio envoyés à la carte (2 pour le fond, 2 pour le rivage). Un premier compte en donnait 28 à 100 : il prenait la texture entière à chacune de ses couches. **Piste** : nommer ce que calcule la page dans cette
+  image, et l'étaler sur plusieurs (`feat/mer-optim`).
+  Autre poste vu au profil : la lecture des hauteurs du sol par la mer proche, un cinquième du temps de la page pendant ces vols. L'image de 590 ms elle-même n'a pas été reprise sur le fait.
+- Au premier passage, sur kerr-mini, une image longue vers 10 ou 15 s, à chaque vol : 365 à 583 ms en six vols sans `feat/souffle`, 352 à 629 en cinq vols avec. Même cause sur les deux codes : la mer
+  proche qui apparaît, ou le relief et les compilations qui arrivent.
+
+### Mer proche : le bord des bancs de sable se découpe en dents de scie quand l'appareil avance vite
+
+- **Vu** (M1 Max, H145 à 16 m/s et 15 m de haut, vue de dessus) : de fines dents horizontales sur la limite entre sable et herbiers. **Cause** : pas cherchée ; peut-être l'agrandissement de l'image à 75 % ou son historique.
+
 ## Relevés en fusionnant Edmunds et ce qui flotte (30 décembre 2026, `feat/flotte`)
 
 ### ~~Un vaisseau à flot ne souffle plus l'eau avec ses jets~~ (relevé et réglé le 30 décembre 2026, avant toute mise en ligne)
@@ -67,7 +121,8 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** : plage à rouleaux, l'œil à 500 m du bord et 120 m de haut : deux coins de sable clair changent de taille à chaque image, avec des points blancs autour ; un liseré clair au bord de l'eau.
 - **Cause** : (1) au-delà de 900 m, la mer proche se fiait à la marque du jeu et ne demandait plus où est le rivage ; Edmunds n'a pas de marque, et tout sol plat à moins d'un mètre du niveau passait pour la mer, d'une hauteur qui
   tremble à chaque image. (2) La couleur de son sable n'était jamais lue : la plage n'a que 13 cm à 26 m de l'eau, la lecture en voulait 20, et s'arrêtait à 160 m.
-- **Réglé** : `near-sea.wgsl` (`sceneIn`, `beachIn`) : sur un monde sans marque, le rivage seul dit ce qui est la mer. Garde : e2e `sea-strand`, 7,6 % de pixels changeants avec le défaut remis, 0,13 % sans.
+- **Réglé** : `near-sea.wgsl` (`sceneIn`, `beachIn`) : sur un monde sans marque, le rivage seul dit ce qui est la mer. Garde : e2e `sea-strand`, 7,9 % de pixels changeants avec le défaut remis, 0 à 0,01 % sans. (Jusqu'au 30 déc. au soir la mesure
+  comptait aussi les oiseaux passant devant la plage et le bord de l'eau, un pixel qui tremble : 0,12 à 0,75 %, au hasard, sur tous les codes.)
 
 ### ~~Un appareil perdu puis replacé garde la fenêtre « CRAFT LOST » par-dessus son nouveau vol~~ (relevé et réglé le 30 décembre 2026, vu par Sam sur kerr-mini)
 
@@ -125,11 +180,26 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : `src/ui/netsession.ts` `frame` ne le remettait à jour que dans une salle, sans regarder la connexion.
 - **Réglé** : il retombe hors de la salle et hors connexion. Garde : RDOCK-6 sur tous les états, le défaut remis vu, cinq tests sur ce que lisent les exercices.
 
-### L'hôte coupé plus de trois secondes : le joueur amarré se relâche, l'hôte l'apprend-il ? (lu dans le code le 30 décembre 2026, pas encore observé)
+### ~~L'hôte coupé plus de huit secondes : à son retour il croit encore l'autre amarré~~ **Réglé** (30 décembre 2026, accord de Sam, `test/hote-coupe`)
 
-- **Lu** : l'hôte muet, l'invité se relâche au bout de 3 s (`src/controller/docking.ts` `flyNetDocked`) et dit « undock » à la salle. L'hôte coupé ne peut pas l'entendre, et à son retour chacun ne redit que ses amarrages en cours (`tellHardState`), pas leur fin.
-- **Effet possible** : l'hôte garderait l'invité dessiné à son port, et se croirait amarré, jusqu'à ce que l'invité parte.
-- **Piste** : deux vraies sessions dans l'explorateur de salle, l'hôte coupé 4 s ; si c'est vu, l'invité libre le redit aussi.
+- **Vu** : e2e `net-dock`, deux vraies pages, le serveur et la liaison directe coupés ensemble pour Ana, l'hôte. 2 s : rien ne change, Ben reste amarré sur les deux pages. 8,5 s et plus : sur la page de Ben, Ana est un fantôme après 5 s, et il se relâche à 8 s ; de retour, Ana garde le lien, se dit hôte, et dessine Ben collé à son port (14,7 m) alors qu'il est à 250 m. Le serveur seul coupé, les positions d'Ana arrivent parfois encore (sans doute par la liaison directe), et rien ne se défait.
+- **Cause** : l'invité dit « undock » pendant que l'hôte ne peut pas l'entendre ; au retour, `tellHardState` (`src/ui/netsession.ts`) ne redit que les amarrages en cours, jamais leur fin.
+- **Effet** : jusqu'à ce que Ben parte ou s'amarre de nouveau, Ana le voit au mauvais endroit, et ses exercices « amarré » se valident.
+- **Réglé** : au retour de quelqu'un, qui n'est amarré à personne le redit aussi (« undock », marqué `again`, sans message à l'écran). Gardes : l'invariant RDOCK-7 de `room-dock-explore` (le défaut remis est vu), et `net-dock`, qui coupe l'hôte 2, 8,5 et 15 s, puis l'amarré.
+
+### Le serveur injoignable une seconde ou plus : au retour, la salle est rejointe plusieurs fois, et l'amarrage peut se perdre (observé le 30 décembre 2026, kerr-mini, pas corrigé)
+
+- **Vu** : e2e `net-dock`, une fois sur deux : Ben, l'amarré, coupé 2 s puis revenu, reste amarré sur sa page ; Ana ne le croit plus amarré. Hors navigateur, vrai serveur de salles, une seule coupure de Ben : 0,2 s, la salle est rejointe une fois ; 1 s, deux fois ; 2 s, trois fois ; 4 s, quatre fois ; 8 s, cinq fois, la dernière six secondes après le retour.
+- **Cause** : `src/net/client.ts`. Un essai raté en programme deux autres : `lost()` à la fermeture de la liaison, puis le `catch` de `takeBack()`. Le second remplace `retryTimer` sans annuler le premier. Chaque essai en trop rejoint la salle ; le serveur (`server/rooms.ts`, `join`) l'en fait alors sortir puis y rentrer.
+- **Effet** : à chaque fois, les autres le voient partir puis revenir. S'ils dessinent une image entre les deux, ils défont l'amarrage, et le revenu ne le redit pas : personne n'est nouveau pour lui. À la lecture, le reste de ce qui se perd avec un partant (rôle d'une mission à plusieurs, télémesure, suivi) y passe aussi ; pas essayé.
+- **Piste** : un seul essai programmé à la fois, et aucun quand la salle est déjà reprise. Garde prête, en échec attendu : `tests/net-rooms.test.ts`, « the room taken back once ».
+
+### ~~Relâché par le silence de son hôte, un vaisseau en orbite est projeté à quelque 25 m/s~~ **Réglé** (30 décembre 2026, accord de Sam, `test/hote-coupe`)
+
+- **Vu** : même essai. Ben, relâché, monte à 27,6 m/s contre 1,2 m/s pour Ana ; il est à 250 m une dizaine de secondes plus tard, son écran d'amarrage disant 26,04 m/s. Sans page ni réseau, le seul silence de l'hôte suffit : 23 m/s au relâchement. Les ressorts d'un désamarrage poussent de 5 cm/s.
+- **Cause** : `src/controller/docking.ts` `flyNetDocked` : sans nouvelles de l'hôte, le vaisseau est porté 3 s en ligne droite, à vitesse constante. L'orbite, elle, tombe de 8,7 m/s chaque seconde à 400 km : 26 m/s d'écart au relâchement.
+- **Trouvé en le corrigeant** : au relâchement, le vaisseau n'était pas déplacé pendant la dernière image de l'attente, alors que l'horloge avançait. La Terre file à 30 km/s : Ben restait à quelque 360 m d'Ana (353 à 366 m sur trois essais), même parti à 5 cm/s.
+- **Réglé** : les 3 s se passent sur l'orbite (`coastHome`), dernière image comprise ; près du sol, où l'hôte se tient en l'air, toujours en ligne droite. Mesuré sur les deux pages : 0,05 m/s au relâchement, 0,3 à 0,6 m du port au retour. Gardes : trois tests de `tests/netport.test.ts` (2 s, plus de 3 s, bas au-dessus d'un monde) et `net-dock`, qui lit la vitesse et la distance de Ben.
 
 ### Hélicoptères : le rotor traverse parfois le bord d'un sapin sans que le jeu le voie (relevé le 30 décembre 2026, `feat/mutation-heli-drone`)
 

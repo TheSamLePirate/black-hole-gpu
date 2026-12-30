@@ -184,6 +184,8 @@ export async function waterPicture(renderer,{fields,tiles,waves,ripples=null,foa
 
   // (kept, crowd: for tools that time or read the passes by themselves.)
   const api={ready,nodes,get bytes(){return bytes},kept,crowd,
+    // A rotor over the water: {x, z, radius, height, strength, run: [x, z], past: [x, z]}, or null.
+    wash:null,
     // What of the land around stands in clouds (skyline.js), where its heights are known.
     ceiling,
     // Whether they ran in this frame (water.js says when one begins).
@@ -213,7 +215,7 @@ export async function waterPicture(renderer,{fields,tiles,waves,ripples=null,foa
         clock:fields.clock.value,tiles:w.tiles.value,rough:w.rough.value,gust:w.gust.value,caps:w.caps.value,rows:w.rows.value,
         ripples:ripples?ripples.grid.value:still,sun:u.sun.value,madeA:looks?looks.outside[0]:alike,madeB:looks?looks.outside[2]:alike,...lying,over:ceiling?.laps?ceiling.over:NO_SKYLINE.over,
         inland:w.inland.value,lap:w.lap.value,beyond:fields.beyond.value,tide:fields.tide.value,creep:w.creep.value,centre:tiles.eye.value,drawnOut:tiles.out.value,
-        datum:fields.datum.value,shelter:u.shelter.value,small:u.small.value,fine:w.fine.value,rain:u.rain.value,foamGain:u.foamGain.value,grain:u.grain.value,heaps:u.heaps.value,crowd:most,far:camera.far,ior:u.ior.value,reach:u.reach.value,
+        datum:fields.datum.value,shelter:u.shelter.value,small:u.small.value,fine:w.fine.value,rain:u.rain.value,foamGain:u.foamGain.value,grain:u.grain.value,heaps:u.heaps.value,crowd:most,wash:api.wash?[api.wash.x,api.wash.z,api.wash.radius,api.wash.height]:[0,0,1,1],washGo:api.wash?[...api.wash.run,...api.wash.past]:[0,0,0,0],washes:api.wash?.strength??0,far:camera.far,ior:u.ior.value,reach:u.reach.value,
         phase:mirrorPhase.value,noise:mirrorGrain.value,march:u.march.value,copied:u.copied.value>.5?1:0,most:p.most}).flush()
       if(sea){
         // (Its maps come and go as the eye moves along the coast.)

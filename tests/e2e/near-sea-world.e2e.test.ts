@@ -22,6 +22,10 @@ const SPOTS: Record<string, [number, number]> = {
   copacabana: [-22.9735, -43.184],
   sydney: [-33.8915, 151.2775],
   texel: [53.0395, 4.8575],
+  // (clear coasts of the Mediterranean, its seagrass: 30 Dec 2026)
+  envau: [43.2022, 5.4988],
+  porquerolles: [43.0068, 6.2272],
+  palombaggia: [41.5588, 9.3265],
 };
 test.skipIf(!E2E)(
   "the near sea on every kind of shore",
