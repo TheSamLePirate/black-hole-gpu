@@ -64,6 +64,7 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
   `sea.near` (700 m) : la mer proche les reflète elle-même. Coût non mesuré.
 - **Le souffle d'un rotor** (30 déc., `src/shaders/rotor-wash.wgsl`, le même texte dans `trace.wgsl`, tenu par `tests/rotor-wash.test.ts`) : rides, couronne et filets d'écume calculés par pixel, sans passe ni cible nouvelle. Mer
   proche : `picture-wgsl.js look_at` (uniformes `wash`, `washGo`, `washes` ; `near-sea.ts wash`), le blanc passe par sa propre mousse ; les gouttes et la brume par `spray` (`MIST`). Mer du large : `seaCraftWake`, noyau de l'eau.
+  Coût mesuré (kerr-mini, 30 déc., 87b546e01, H145 à 4 m, 1280×720, `near-wash` `WASH_COST=1`) : +4,9 ms mer proche, dont 0,8 pour la brume, +2,4 au large ; sans rotor, à moins de 1 ms de `main`.
   L'ombre d'un appareil (`sceneOutMain`) est lue une fois par pixel, à la profondeur d'où vient la lumière qu'on voit, et non plus à la surface et au fond.
 - **Notre mer dessous** : `P.wake[0].y` = distance couverte ; `shadeWater` et `shadeWaterOpen` y écrivent un pixel fini noir et sortent, la surface maillée
   (`sea surface`) n'est pas dessinée. `near sea` a demandé la distance du marcheur dans `sceneDepth` (`layer-depth`, case 3). À pied près de la mer, l'image est

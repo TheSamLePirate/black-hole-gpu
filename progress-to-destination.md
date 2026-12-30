@@ -417,8 +417,10 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : test unitaire `rotor-wash` (les deux mers ont le même texte ; le processeur et la carte les mêmes formules) ; e2e `near-wash`, H145 volé par son autopilote, tenu, à 6 et 16 m/s, en montée et en descente, sur les deux mers.
   Mesuré, M1 Max chaud, image entière : +3,7 ms à 4 m de l'eau, dont 1,8 pour la brume. Regardé par Sam pendant les vols.
 - Choix de Sam (30 déc., images côte à côte) : les filets adoucis ; la nouvelle teinte de l'eau, acceptée telle quelle.
-- Mesuré, kerr-mini, 1280×720, image entière, H145 à 4 m : mer proche 72,5 → 78,1 ms (+5,6, deux passages) ; mer du large 65,6 → 67,9 (+2,4, deux passages). Sans rotor, à moins de 1 ms de `main` : 66,7 et 66,8 contre 67,6 près de la côte, 56,0 et 55,7 contre 56,5 au large.
+- Mesuré, kerr-mini, 1280×720, image entière, H145 à 4 m : mer proche 72,0 → 76,9 ms (+4,9, deux passages) ; mer du large 65,6 → 67,9 (+2,4, deux passages). Sans rotor, à moins de 1 ms de `main` : 66,7 et 66,8 contre 67,6 près de la côte, 56,0 et 55,7 contre 56,5 au large.
 - `sea-strand` rendu stable : ses écarts venaient des oiseaux d'Edmunds et d'un pixel au bord de l'eau, pas de l'eau. Seuil inchangé ; 0 à 0,01 % sans défaut, 7,9 % avec le défaut d'origine remis.
+- Vérifié sur le code rebasé : e2e `sea-arrival` (kerr-mini), `near-wash` sur les deux mers, `near-sea`, `near-sound`, `near-edmunds`, `near-edmunds-craft`, `ditching`, `sea-jumps`, `sea-mirror`, `sea-strand` (M1 Max), tous verts ; les huit derniers juste avant
+  que le souffle ne perde son raccourci de calcul.
 - Limites / transitions restantes : la masse ne compte que par la part de poids portée ; pas de vent dans le souffle de la mer du large ; taches de sable tirées au hasard ; trouvés au passage et mis au registre : les faux bancs de Cavalière, la plage de Bora Bora.
 - Suite : l'accord de Sam, puis la fusion ; ensuite la lecture au bord de l'image (`fix/bord-image`).
 
