@@ -59,7 +59,7 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
 - **Sa place** : `encodePost`, après les appareils dans la scène, avant `temporal`. L'encodeur de l'image est coupé là (`src/util/split-encoder.ts`) : l'invité
   soumet ses propres commandes. Ses passes portent « near sea: … » ; celles sans nom de Three, « near sea: drawing n » (`gpuprof.ts guest`).
 - **`src/shaders/near-sea.wgsl`** : `near sea: the scene in` (`sceneIn` : `hdr`, `moments`, `sceneDepth`, carte du rivage → image rgba32float, couleur et
-  distance ; −1 là où est notre mer ou le sol sous elle) ; `near sea: the sky in` (`skyIn` : la sonde → équirect 128 × 64, toutes les 1,5 s ; les niveaux flous de Three, trente dessins, seulement si ce ciel a changé : `skyStale`) ;
+  distance ; −1 là où est notre mer ou le sol sous elle ; première rangée et première colonne : la distance du pixel voisin, la leur peut venir du bord opposé) ; `near sea: the sky in` (`skyIn` : la sonde → équirect 128 × 64, toutes les 1,5 s ; les niveaux flous de Three, trente dessins, seulement si ce ciel a changé : `skyStale`) ;
   `near sea: the beach's sand` (`beachIn` : couleurs du sable et de la roche du jeu, relues) ; `near sea: the scene smaller` (`sceneSmall`, réglage `nearSeaRes`, 75 % par défaut : la scène prêtée à la taille de l'image de l'eau, `near-sea.ts nearSize` ; agrandie dans `nearAt` entre les quatre pixels voisins, passage resserré de `crisp` = 1,6 ; à 100 %, pas de passe ; toutes les images de l'invité sont à cette taille) ; `near sea: over the scene` (`sceneOutMain` → `hdr`,
   `sceneDepth`, mouvement : ses pixels ont leur propre historique).
 - **Les appareils et les bateaux sur elle** (30 déc.) : `ship: shadow on the sea` (`src/ship.ts encodeSeaShadow`, `ship.wgsl seaShadowVs` : ce qui flotte ou vole bas à moins de 1 500 m, projeté le long du Soleil sur la mer au
@@ -3279,7 +3279,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-30T11:05:18Z sur `46bb5a57c` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-30T13:36:36Z sur `63639ca38` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **185 sites de création de pipeline** (125 rendu, 60 calcul, dont 141 asynchrones) et 73 `createShaderModule` dans 56 fichiers ; **72 programmes WGSL** (35 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **85 libellés de passes** du profileur GPU (+ 22 sites à libellé dynamique).
 
@@ -3553,7 +3553,7 @@ _Généré le 2026-12-30T11:05:18Z sur `46bb5a57c` (arbre de travail). Ne pas é
 | `src/system/terrain-raster.ts:193` | 500 | terrainVs (v), terrainSunVs (v), terrainFs (f), thermalVs (v), thermalFs (f), ringFs (f), farVs (v), farFs (f), wirePrep (c), wireVs (v), wireFs (f), screenVs (v), inspectFs (f) |
 | `src/shaders/soho.wgsl` | 492 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
 | `src/shaders/forest.wgsl` | 422 |  |
-| `src/shaders/near-sea.wgsl` | 417 | sceneIn (c), sceneSmall (c), sceneOutMain (c), beachIn (c), skyIn (c) |
+| `src/shaders/near-sea.wgsl` | 421 | sceneIn (c), sceneSmall (c), sceneOutMain (c), beachIn (c), skyIn (c) |
 | `src/shaders/stage0.wgsl` | 409 | stage0 (c), stage0Over (c) |
 | `src/shaders/edmunds-clouds.wgsl` | 408 | marchCs (c), skyCs (c), compVs (v), compFs (f) |
 | `src/shaders/deep-sky.wgsl` | 342 | vsDeepSky (v), fsDeepSky (f) |
@@ -3725,7 +3725,7 @@ Libellés dynamiques (calculés à l'exécution) :
 - `src/renderer.ts:16654` — `label`
 - `src/renderer.ts:17796` — `label`
 - `src/renderer.ts:17806` — `label`
-- `src/sea/near-sea.ts:780` — `label`
+- `src/sea/near-sea.ts:784` — `label`
 - `src/ship.ts:1399` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)

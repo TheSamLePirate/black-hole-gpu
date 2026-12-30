@@ -86,15 +86,26 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Réglé** : `near/squares.ts` ne lit que les bandes nouvelles et ce qui a changé, 2,5 ms par image ; un sol qui change paraît dans tous les carrés à la même image ; un carré que l'œil traverse en moins d'une seconde
   attend. Mêmes hauteurs qu'une lecture entière, au bit près (`tests/bed-squares.test.ts`). Chiffres : [temps-image](progress/reglages-machines/temps-image.md).
 
-### En vol au large de Bormes, un blocage d'environ 0,9 s, une fois par seconde (relevé le 30 décembre 2026, kerr-mini)
+### ~~En vol au large de Bormes, un blocage d'environ 0,9 s, une fois par seconde~~ (relevé et réglé le 30 décembre 2026, `fix/mer-en-vol`, kerr-mini)
 
 - **Vu** : e2e `sea-arrival`, vols `bormes-first` et `bormes-again`, run `20261230-131928-arr-fix2` : 20 et 29 images de 0,6 à 1 s en 30 s, même quand plus rien n'est attendu. Déjà là avant la correction ci-dessus (819 à 862 ms).
-- **Cause** : inconnue. À l'Almanarre, le même vol n'en a aucune une fois tout chargé. **Piste** : un profil du fil principal et du GPU pendant ce vol.
+- **Cause** : la mer proche. Éteinte, aucun blocage. Quand l'œil passe d'un coup plus loin que la moitié du carré d'eau vive, l'eau rejoue ses dernières secondes en une image (`water.js runAhead`), environ 0,9 s de GPU sur
+  kerr-mini. À 110 m/s, l'œil a fait cent mètres pendant ce temps, et tout recommence. Il faut une première image lente pour entrer dans la boucle : Bormes volé seul n'y entre pas, volé après l'Almanarre, toujours.
+- **Réglé** : un œil porté par un appareil (15 à 1 000 m/s) ne fait plus rejouer l'eau ; elle le fait une fois, quand il ralentit ou qu'il est jeté ailleurs (`scripts/vendor-overclock.ts`, `OURS`). Gardes : `sea-arrival` compte
+  ces reprises en vol et en veut zéro ; `sea-jumps` en veut après un saut de la caméra et un changement d'appareil.
 
-### L'eau montre une dalle striée, un instant, quand la vue avance (relevé le 30 décembre 2026, M1 Max, déjà sur `main`)
+### ~~L'eau montre une dalle striée, un instant~~ (relevé et réglé dans la mer proche le 30 décembre 2026, `fix/mer-en-vol`, M1 Max)
 
 - **Vu** : caméra à 30 et 110 m/s le long de l'Almanarre, eau calme : une dalle plus sombre ou jaune, au bord supérieur net, une image sur cinq environ ([main, contraste poussé](progress/mer-proche/reflet-dalle-2026-12-30.jpg)).
-- **Cause** : le reflet de la scène dans l'eau (`mirror-memory.js`, passes « mirror ») : elles coupées, aucune des douze images n'en a. Le détail n'est pas établi. **Piste** : ce que la mémoire du reflet garde d'un point sorti de l'image.
+- **Cause** : la première rangée de l'image. Le jeu y lit la distance du sol à un point décalé d'un demi-pixel au plus, donc parfois à la rangée −1, qui rend la **dernière** rangée : l'eau du haut de l'image, à 190 m, se disait
+  à 29 m. Le reflet prenait cela pour une falaise et la prolongeait au-dessus de l'image. Caméra immobile : 21 images sur 100.
+- **Réglé** : `near-sea.wgsl sceneIn` prend, au bord, la distance du pixel voisin ; 0 image sur 300. Garde : e2e `sea-mirror`, qui voit le défaut remis. La racine reste, ci-dessous.
+
+### Le sol du jeu lit de l'autre côté de l'image sur sa première rangée et sa première colonne (relevé le 30 décembre 2026, M1 Max)
+
+- **Vu** : `moments.y` de la première rangée, en mer : environ 158 pixels sur 1 350 portent la distance de la dernière rangée, d'autres à chaque image.
+- **Cause** : `terrainRasterDepth`, `terrainRasterHint` et leurs sœurs (`src/system/terrain-raster-hint.ts`) lisent `floor(px)` sans borne ; avec `liteJitter`, `px` descend sous 0, et la lecture rend le bord opposé.
+- **Piste** : borner la lecture à 0. Cela touche tout le sol : branche à part, images comparées sur la Terre, Edmunds et en cockpit, accord de Sam avant la fusion ; chercher d'abord les autres lecteurs qui en souffrent.
 
 ## Relevés en fusionnant les cartes (30 décembre 2026)
 
