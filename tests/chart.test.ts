@@ -20,6 +20,36 @@ const view = (lat = 45.9, lon = 6.6, zoom = 9) => {
   v.track(lat, lon, 0);
   return v;
 };
+/** The chart as the page draws it for `s` seconds, a new datum ten times a second and a drawing at each image: how often another zoom was
+ *  asked for once settled (two seconds). `under`: the ground's height the chart reads, by its level of tiles and the time (null: none yet). */
+const asked = (
+  v: ChartView,
+  d: { gs: number; alt: number; foot?: boolean; body?: string },
+  under: (level: number, s: number) => number | null,
+  choose = (V: ChartView, x: Datum, u: number | null) => V.rangeItself(x, u),
+  s = 8,
+) => {
+  let x: Datum = { ...d, lat: 48.97 };
+  let n = 0;
+  for (let f = 0; f < s * 60; f++) {
+    if (f % 6 === 0) x = { ...d, lat: 48.97 };
+    const was = v.zoomTo;
+    const u = under(Math.floor(v.zoom + 0.62), f / 60);
+    choose(v, x, u);
+    if (u !== null) x.agl ??= x.alt - Math.max(0, u);
+    v.step(1 / 60);
+    if (f >= 120 && v.zoomTo !== was) n++;
+  }
+  return n;
+};
+interface Datum {
+  gs: number;
+  alt: number;
+  agl?: number;
+  lat: number;
+  foot?: boolean;
+  body?: string;
+}
 const settle = (v: ChartView, s = 4) => {
   for (let t = 0; t < s; t += 1 / 60) v.step(1 / 60);
 };
@@ -104,6 +134,60 @@ describe("the chart's view", () => {
     expect(autoRange(60, 300)).toBeLessThan(8);
     expect(autoRange(240, 11_000)).toBeGreaterThan(18);
     expect(autoRange(7600, 420_000)).toBeGreaterThan(500);
+  });
+
+  // (Sam, 30 Dec 2026: « la carte et mini carte […] elle vibre/blink » — parked, its range the closest by itself, it went in and out)
+  describe("nothing asked and nothing moving, no other zoom asked for once settled", () => {
+    const sizes = [
+      [360, 240],
+      [1600, 1000],
+      [3840, 2160],
+    ] as const;
+    const sized = (w: number, h: number, zoom = 9) => Object.assign(view(48.97, 2.44, zoom), { w, h });
+
+    test("parked at any height over the sea, in the panel or over the whole screen, wherever it starts from", () => {
+      for (const [w, h] of sizes)
+        for (const ground of [-300, 0, 5, 31, 66, 700, 2500])
+          for (const from of [MIN_ZOOM, 9, MAX_ZOOM]) {
+            const v = sized(w, h, from);
+            const n = asked(v, { gs: 0, alt: Math.max(0, ground) + 2 }, () => ground);
+            expect([w, ground, from, n]).toEqual([w, ground, from, 0]);
+            expect(v.rangeKm).toBeCloseTo(1.2, 1);
+          }
+    });
+    test("its relief read higher or lower as the level of its tiles changes, or not there a moment: neither", () => {
+      for (const [w, h] of sizes) {
+        // (a mountain airfield: 25 m apart from a level to the next)
+        expect(asked(sized(w, h), { gs: 0, alt: 1002 }, (z) => (z % 2 ? 1000 : 975))).toBe(0);
+        // (the ground changed: a second without its tiles)
+        expect(asked(sized(w, h), { gs: 0, alt: 1002 }, (_, s) => (s > 4 && s < 5 ? null : 1000))).toBe(0);
+      }
+    });
+    test("on foot and at the two ends of the zoom, on every world", () => {
+      for (const [w, h] of sizes)
+        for (const body of ["earth", "moon", "mars", "miller"])
+          expect(asked(sized(w, h), { gs: 0, alt: 66, foot: true, body }, () => 64)).toBe(0);
+      // (in orbit about a small window: the widest there is)
+      const v = sized(80, 60, 5);
+      expect(asked(v, { gs: 7600, alt: 3e6 }, () => null)).toBe(0);
+      expect(v.zoom).toBeGreaterThanOrEqual(MIN_ZOOM);
+    });
+    test("rolling at 25 to 30 m/s, hovering at 30 to 60 m: one range or the other, not both in turn", () => {
+      const v = sized(360, 240);
+      let k = 0;
+      const jitter = (V: ChartView, x: Datum, u: number | null) => V.rangeItself({ ...x, gs: 25 + (k++ % 2 ? 0.4 : -0.4) }, u);
+      expect(asked(v, { gs: 25, alt: 68 }, () => 66, jitter)).toBe(0);
+      const hover = (V: ChartView, x: Datum, u: number | null) => V.rangeItself({ ...x, alt: x.alt + (k++ % 2 ? 0.5 : -0.5) }, u);
+      expect(asked(sized(360, 240), { gs: 1, alt: 96 }, () => 66, hover)).toBe(0);
+    });
+    test("the witness: the range chosen before the relief is read, as until then — seen", () => {
+      const before = (V: ChartView, x: Datum) => {
+        const want = V.zoomForRange(autoRange(x.gs, x.agl ?? x.alt), x.lat);
+        if (Math.abs(want - V.zoomTo) > 0.45) V.zoomBy(want - V.zoomTo);
+      };
+      expect(asked(sized(360, 240), { gs: 0, alt: 68 }, () => 66, before)).toBeGreaterThan(50);
+      expect(asked(sized(360, 240), { gs: 0, alt: 2 }, () => 0, before)).toBe(0);
+    });
   });
 });
 

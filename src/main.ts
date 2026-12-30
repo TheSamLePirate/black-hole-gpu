@@ -174,7 +174,7 @@ import { swappable } from "./util/swappable";
 import { bootMark, bootReport, bootWatchStop } from "./boot-timeline";
 import { Intro, introBuild } from "./intro/intro";
 import { downloadGpuDiagnostic, globalErrorRouter, gpuDiagnostics } from "./gpu-diagnostics";
-import { RELOADS_WINDOW_MS, RESUME_HASH, reloadAllowed } from "./gpu-loss";
+import { lostLately, RELOADS_WINDOW_MS, RESUME_HASH, reloadAllowed } from "./gpu-loss";
 
 /** the times of this tab's recovering reloads after a GPU loss (sessionStorage: this tab only) — gpu-loss.ts */
 const GPU_RELOADS_KEY = "kerr.gpu-reloads";
@@ -626,6 +626,7 @@ function fail(msg: string) {
     diagnostic: downloadGpuDiagnostic,
     webgpu: !!navigator.gpu,
     lost: document.body.classList.contains("gpu-lost"),
+    cardGone: Renderer.drawsWith === "processor" && lostLately(),
   });
 }
 
@@ -14480,10 +14481,10 @@ async function main() {
           flying: settings.ship && !camera.spectating,
           craft: craftClass(settings.vessel),
           mount: settings.shipMount,
+          view: `${aimGen}|${currentScene}|${settings.vessel}`,
         });
         if (wantMount && wantMount !== settings.shipMount && (MOUNTS as Record<string, unknown>)[wantMount]) {
-          settings.shipMount = wantMount;
-          camera.viewReset();
+          camera.waitMount(wantMount as Mount, waitView.state.phase === "forced");
           refreshGui();
         }
         renderer.shuttersTarget = waitView.state.shutters;

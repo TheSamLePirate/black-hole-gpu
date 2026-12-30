@@ -39,11 +39,11 @@
 // from here, not on it.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { LAB_DIR, labConfig } from "./lib/chrome-lock";
 import { labHost, RUNNER_FILES, remoteCommand, takeHost } from "./lib/lab-hosts";
 import { whileHeld } from "./lib/held-lock";
-import { manifestOf } from "./lib/manifest";
+import { manifestOf, sendTree } from "./lib/manifest";
 import { shellJoin } from "./lib/shell";
 import { earthDataDir } from "../tests/e2e/lib/earth-cache";
 
@@ -287,12 +287,18 @@ async function send(id?: string): Promise<number> {
     .filter((f) => f && existsSync(f));
   const list = new TextEncoder().encode(files.join("\0"));
   const t0 = performance.now();
-  if (!Bun.spawnSync(sh(`mkdir -p ${DIR}/base`), { stdout: "ignore", stderr: "inherit", timeout: 60_000 }).success)
-    die(`${HOST} does not answer`);
+  // (whose tree the base holds, asked and told in the same call)
+  const from = `${hostname()}:${process.cwd()}`;
+  const base = Bun.spawnSync(
+    sh(`mkdir -p ${DIR}/base && { cat ${DIR}/base-from 2>/dev/null; printf %s '${from.replaceAll("'", "_")}' > ${DIR}/base-from; }`),
+    { stderr: "inherit", timeout: 60_000 },
+  );
+  if (!base.success) die(`${HOST} does not answer`);
+  const again = base.stdout.toString() === from.replaceAll("'", "_");
   // (the network drops now and then — Wi-Fi —: a transfer cut short is resumed, the files already there kept)
   let stats = "";
   for (let attempt = 1; ; attempt++) {
-    const rs = Bun.spawn(["rsync", ...rsyncE(), "-a", "--from0", "--files-from=-", "--stats", ".", `${HOST}:${DIR}/base/`], {
+    const rs = Bun.spawn(["rsync", ...rsyncE(), ...sendTree(again), ".", `${HOST}:${DIR}/base/`], {
       stdin: list,
       stdout: "pipe",
       stderr: "inherit",
