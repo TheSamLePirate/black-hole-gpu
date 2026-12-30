@@ -12,8 +12,17 @@ export interface BedSquare {
   x: number;
   z: number;
   cell: number;
-  /** read whole at least once */
+  /** its heights stand for the ground: shown */
+  shown: boolean;
+}
+/** a square as it is being read: shown once whole, and with the others when the ground has changed */
+interface Draft {
+  heights: Float32Array;
+  x: number;
+  z: number;
   read: boolean;
+  /** other heights than the ones shown */
+  news: boolean;
 }
 
 /** a square follows the eye when it has gone so many of its cells from its middle */
@@ -44,9 +53,10 @@ export function missing(n: number, di: number, dj: number, dirty: readonly Cells
 }
 
 export class BedSquares {
-  /** level after level, row after row: a height [m], how much of it is rock */
+  /** level after level, row after row: a height [m], how much of it is rock; as shown */
   readonly heights: Float32Array<ArrayBuffer>;
   readonly squares: BedSquare[];
+  private drafts: Draft[];
   /** what changed since a square was read; null: all of it */
   private dirty: (BedBox[] | null)[];
   private busy = false;
@@ -61,12 +71,13 @@ export class BedSquares {
     private readonly ground: NearGround,
     readonly cells: readonly number[],
     readonly side: number,
-    /** a square's heights are in, whole */
-    private readonly onRead: (level: number) => void,
+    /** a square is another one: its heights, its place, or whether it is shown */
+    private readonly onShow: (level: number) => void,
     private readonly clock: () => number = () => performance.now(),
   ) {
     this.heights = new Float32Array(2 * side * side * cells.length).fill(-60);
-    this.squares = cells.map((cell) => ({ x: 0, z: 0, cell, read: false }));
+    this.squares = cells.map((cell) => ({ x: 0, z: 0, cell, shown: false }));
+    this.drafts = cells.map(() => ({ heights: new Float32Array(2 * side * side), x: 0, z: 0, read: false, news: false }));
     this.dirty = cells.map(() => null);
   }
 
@@ -80,26 +91,52 @@ export class BedSquares {
     this.dirty = this.dirty.map((d) => (d && box ? [...d, box] : null));
   }
 
-  private middle(level: number): [number, number] {
-    const s = this.squares[level]!,
-      half = ((this.side - 1) / 2) * s.cell;
-    return [s.x + half, s.z + half];
+  private stale(level: number) {
+    const d = this.dirty[level];
+    return !d || d.length > 0;
+  }
+  /** the eye crosses it in less than a second: read, it would be out of its sight already */
+  private outrun(level: number) {
+    return this.pace > (this.cells[level]! * this.side) / 2;
+  }
+
+  /**
+   * What is read shown: a square that only moved at once; after a change of the ground all of them in one image — one after the other, the
+   * edge of a square of the new ground stood in the old one's (30 Dec 2026). One that is outrun gives way to the wider ones meanwhile.
+   */
+  private show() {
+    for (const level of this.cells.keys()) if (this.stale(level) && !this.outrun(level)) return;
+    for (const [level, s] of this.squares.entries()) {
+      const d = this.drafts[level]!;
+      if (this.stale(level)) {
+        if (!s.shown) continue;
+        s.shown = false;
+      } else {
+        if (!d.read || (!d.news && s.shown)) continue;
+        this.heights.set(d.heights, 2 * level * this.side * this.side);
+        s.x = d.x;
+        s.z = d.z;
+        s.shown = true;
+        d.news = false;
+      }
+      this.onShow(level);
+    }
   }
 
   /** the square to read next for an eye there, if any */
   private next(x: number, z: number): number | null {
     // (the finest first where nothing is known yet)
-    for (const [level, s] of this.squares.entries()) if (!s.read) return level;
-    // (then the widest: an eye that runs leaves the finest behind over and over, and nothing else would have its turn. One it crosses in less than a
-    // second would be out of its sight before it is read: it waits for a slower eye, where it lies it still holds)
+    for (const [level, d] of this.drafts.entries()) if (!d.read) return level;
+    // (what the ground's change left first: nothing else is shown before)
+    for (const level of this.cells.keys()) if (this.stale(level) && !this.outrun(level)) return level;
+    // (then the widest: an eye that runs leaves the finest behind over and over, and nothing else would have its turn)
     for (let level = this.cells.length - 1; level >= 0; level--) {
       const cell = this.cells[level]!,
-        [cx, cz] = this.middle(level);
-      if (this.pace > (cell * this.side) / 2) continue;
-      if (Math.max(Math.abs(x - cx), Math.abs(z - cz)) >= SLACK * cell) return level;
+        d = this.drafts[level]!,
+        half = ((this.side - 1) / 2) * cell;
+      if (this.outrun(level)) continue;
+      if (Math.max(Math.abs(x - d.x - half), Math.abs(z - d.z - half)) >= SLACK * cell) return level;
     }
-    for (const [level, d] of this.dirty.entries())
-      if ((!d || d.length) && !(this.pace > (this.cells[level]! * this.side) / 2)) return level;
     return null;
   }
 
@@ -115,6 +152,7 @@ export class BedSquares {
       this.waiting?.();
       return;
     }
+    this.show();
     const level = this.next(x, z);
     if (level !== null) void this.read(level, x, z);
   }
@@ -123,7 +161,7 @@ export class BedSquares {
   async first(x: number, z: number, ms = 5) {
     this.budget = ms;
     while (!this.gone) {
-      const level = this.squares.findIndex((s) => !s.read);
+      const level = this.drafts.findIndex((d) => !d.read);
       if (level < 0) break;
       const done = this.read(level, x, z);
       while (this.busy && !this.gone) {
@@ -158,8 +196,8 @@ export class BedSquares {
     this.since = this.clock();
     try {
       const n = this.side,
-        s = this.squares[level]!,
-        { cell } = s,
+        s = this.drafts[level]!,
+        cell = this.cells[level]!,
         step = LATTICE * cell,
         half = ((n - 1) / 2) * cell;
       const x0 = Math.round(x / step) * step - half,
@@ -178,14 +216,13 @@ export class BedSquares {
           Math.ceil((b[3] - z0) / cell) + 1,
         ],
       );
-      const at = 2 * level * n * n,
-        out = new Float32Array(2 * n * n);
+      const out = new Float32Array(2 * n * n);
       // (what it holds already goes along)
       if (known)
         for (let j = Math.max(0, -dj); j < Math.min(n, n - dj); j++) {
-          const from = at + 2 * ((j + dj) * n + Math.max(0, di)),
+          const from = 2 * ((j + dj) * n + Math.max(0, di)),
             wide = 2 * Math.max(n - Math.abs(di), 0);
-          out.set(this.heights.subarray(from, from + wide), 2 * (j * n + Math.max(0, -di)));
+          out.set(s.heights.subarray(from, from + wide), 2 * (j * n + Math.max(0, -di)));
         }
       for (const [i0, j0, i1, j1] of missing(n, known ? di : n, known ? dj : n, boxes)) {
         const w = i1 - i0,
@@ -208,11 +245,11 @@ export class BedSquares {
         }
       }
       if (this.gone) return;
-      this.heights.set(out, at);
+      s.heights = out;
       s.x = x0;
       s.z = z0;
-      s.read = true;
-      this.onRead(level);
+      s.read = s.news = true;
+      this.show();
     } finally {
       this.busy = false;
     }

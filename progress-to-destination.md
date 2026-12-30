@@ -447,6 +447,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites / transitions restantes : le son pas écouté ; Gargantua au ras de l'eau pas regardé ; une image prend 47 à 77 ms sur kerr-mini, aucune cible de cadence atteinte sur Edmunds.
 - Suite : ce qui flotte, sur les deux mondes, puis l'optimisation, le sol d'Edmunds d'abord.
 
+### 2026-12-30 12:45 UTC — Voler près d'une côte sans que l'image se fige (`fix/mer-en-vol`)
+
+- Contribution à la destination : régularité (§8) ; travail borné par image au lieu d'un bloc (pratique « préparer les données avant la frame »).
+- Réalisé : le fond de la mer proche lu par bandes nouvelles et par tranches de 2,5 ms (`src/sea/near/squares.ts`), au lieu de 66 000 hauteurs d'un bloc tous les 12 m ; l'e2e `sea-arrival`, un vol chronométré vers deux côtes.
+- Preuves : mesuré, main contre correctif, kerr-mini, Almanarre, tout compilé : pire vingtième des images de 334 à 77 ms, la plus longue de 853 à 153, médiane inchangée (55 et 54 ms) ; à Bormes, médiane de 149 à 63 ms. M1 Max, même tronçon, sur la première version du correctif : médiane de 85 à 28 ms, pire vingtième de 283 à 48 ; avec le code définitif, Mac chaud, 37 et 99 ms sur le vol `sea-arrival`, sans relevé de `main` au même essai.
+  Mêmes hauteurs au bit près (six tests) ; images en mouvement à 30 et 110 m/s comparées à `main` ; `near-sea` et `near-sound` passent ; 22 explorateurs touchés, 159 tests, un échec sous charge repassé vert seul (15 sur 15).
+- Limites / transitions restantes : à Bormes, un blocage d'environ 0,9 s par seconde demeure sur kerr-mini, d'une autre cause ; une dalle passagère dans le reflet, déjà en ligne. Les deux sont au registre.
+- Suite : la cause des blocages de Bormes, puis l'ordre de `docs/PLAN-MER-OPTIM.md` (branche `feat/mer-optim`).
+
 ### 2026-12-30 05:35 UTC — La console de l'équipage et le drone sur la carte du jeu (§19, §7)
 
 - Contribution à la destination : une seule carte dans tout le jeu ; l'ancien fond (l'image d'OpenStreetMap assombrie, `crew/draw/tiles.ts`) n'a plus d'utilisateur et est retiré.

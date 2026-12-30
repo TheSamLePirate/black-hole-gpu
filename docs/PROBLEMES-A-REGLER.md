@@ -77,6 +77,25 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   sur Miller et Edmunds, l'écart est léger. L'ombre du Ranger au sol et un arbre diffèrent aussi entre les deux images d'Edmunds : sans doute le chargement, **pas vérifié**.
 - **Reste** : les autres appareils et les cockpits n'ont pas été regardés ; le coût du noyau agrandi n'est pas mesuré.
 
+## Relevés en vol le long d'une côte (30 décembre 2026, `fix/mer-en-vol`)
+
+### ~~En avion près d'une côte, l'image se fige plusieurs fois par seconde~~ (relevé et réglé le 30 décembre 2026, `fix/mer-en-vol`)
+
+- **Vu** : F-35 à 120 m et 110 m/s le long de l'Almanarre, tout chargé : sur M1 Max, image médiane de 85 ms avec la mer proche, 20 sans ; sur kerr-mini, le pire vingtième des images à 334 ms.
+- **Cause** : `near/bed.ts` relisait un carré entier du fond, 66 000 hauteurs d'un bloc sur le fil principal, chaque fois que l'œil avançait de 24 cases : 12 m pour le carré fin, neuf fois par seconde.
+- **Réglé** : `near/squares.ts` ne lit que les bandes nouvelles et ce qui a changé, 2,5 ms par image ; un sol qui change paraît dans tous les carrés à la même image ; un carré que l'œil traverse en moins d'une seconde
+  attend. Mêmes hauteurs qu'une lecture entière, au bit près (`tests/bed-squares.test.ts`). Chiffres : [temps-image](progress/reglages-machines/temps-image.md).
+
+### En vol au large de Bormes, un blocage d'environ 0,9 s, une fois par seconde (relevé le 30 décembre 2026, kerr-mini)
+
+- **Vu** : e2e `sea-arrival`, vols `bormes-first` et `bormes-again`, run `20261230-131928-arr-fix2` : 20 et 29 images de 0,6 à 1 s en 30 s, même quand plus rien n'est attendu. Déjà là avant la correction ci-dessus (819 à 862 ms).
+- **Cause** : inconnue. À l'Almanarre, le même vol n'en a aucune une fois tout chargé. **Piste** : un profil du fil principal et du GPU pendant ce vol.
+
+### L'eau montre une dalle striée, un instant, quand la vue avance (relevé le 30 décembre 2026, M1 Max, déjà sur `main`)
+
+- **Vu** : caméra à 30 et 110 m/s le long de l'Almanarre, eau calme : une dalle plus sombre ou jaune, au bord supérieur net, une image sur cinq environ ([main, contraste poussé](progress/mer-proche/reflet-dalle-2026-12-30.jpg)).
+- **Cause** : le reflet de la scène dans l'eau (`mirror-memory.js`, passes « mirror ») : elles coupées, aucune des douze images n'en a. Le détail n'est pas établi. **Piste** : ce que la mémoire du reflet garde d'un point sorti de l'image.
+
 ## Relevés en fusionnant les cartes (30 décembre 2026)
 
 ### ~~Un worker ajouté casse `main` sans que les contrôles rapides le voient~~ (relevé et réglé le 30 décembre 2026, `feat/cartes-aaa` : le commit qui déplace le worker des cartes dans `src/chart/`)

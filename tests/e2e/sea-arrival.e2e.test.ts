@@ -1,0 +1,91 @@
+// probe-perf — the coast reached in flight while its relief comes in (docs/PLAN-MER-OPTIM.md §5): the F-35 held at 120 m, 110 m/s, over the sea towards a
+// shore nobody has been to, then the same line again with everything in; two coasts, the second once the first has had its kernels compiled. For each pass,
+// the time between images finished by the GPU: median, mean of the worst twentieth, longest; the same for the images drawn while tiles were awaited.
+// What a pass teaches: the four lines are flown whole, on height, without a GPU error; the figures are said, nothing here is a threshold.
+// Duration: ~3.5 min. The Earth's data come from the disk (their network is not measured). ARRIVAL_OUT: the images and arrival.json.
+import { afterAll, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { App, E2E, stopServer } from "./lib/app";
+
+afterAll(stopServer);
+const OUT = process.env.ARRIVAL_OUT ?? "remote-results/sea-arrival";
+const SECONDS = 30;
+/** off the shore, towards it: the Almanarre, then the Cap Bénat and the bay of Bormes */
+const COASTS = { almanarre: { lat: 43.05, lon: 6.09, hdg: 62 }, bormes: { lat: 43.06, lon: 6.4, hdg: 340 } } as const;
+
+/** page code: the pilot's hand held to a height and a speed, its wings level */
+const HOLD = `(() => { const c = __bh.camera, clamp = (x, a, b) => Math.min(Math.max(x, a), b); c.gearDown = false; c.airFlight.cfg.flaps = 0; c.__own ??= c.pilotInput; let trim = 0, last = performance.now();
+  c.pilotInput = function (pad) { const i = c.__own.call(c, pad), G = c.geoNow(), a = c.attitudeNow(), now = performance.now(), dt = Math.min((now - last) / 1000, 0.1); last = now; if (!G) return i;
+    const v = Math.max(c.airFlight.last?.speed ?? 110, 30), off = (clamp(0.12 * (120 - G.alt), -5, 5) - G.vs) / v; trim = clamp(trim + off * 0.35 * dt, -0.1, 0.25);
+    c.pilot.throttle = clamp(0.4 + 0.05 * (110 - v), 0, 1);
+    return { ...i, pitch: clamp(3.5 * (clamp(0.05 + trim + 0.7 * off, -0.12, 0.24) - (a.pitch ?? 0)), -0.7, 0.7), roll: clamp(-2.2 * (a.bank ?? 0), -0.6, 0.6) }; }; return 1; })()`;
+/** page code: every image finished in the time given, and what was awaited then */
+const WATCH = `(async () => { const r = __bh.renderer, c = __bh.camera, out = []; let n = r.completedFrames, at = r.lastDoneAt, low = 1e9, high = -1e9;
+  for (const t0 = performance.now(); performance.now() - t0 < ${SECONDS * 1000}; ) { await new Promise((q) => requestAnimationFrame(q)); const alt = c.geoNow()?.alt; if (alt !== undefined && performance.now() - t0 > 8000) { low = Math.min(low, alt); high = Math.max(high, alt); }
+    if (r.completedFrames !== n) { const k = r.completedFrames - n, ms = (r.lastDoneAt - at) / k; for (let i = 0; i < k; i++) out.push([+ms.toFixed(2), r.earthTiles.pending + r.earthTiles.orthoPending, r.compilesPending ? 1 : 0, +((performance.now() - t0) / 1000).toFixed(1)]); n = r.completedFrames; at = r.lastDoneAt; } }
+  return { frames: out, low, high, lost: c.airFlight.failure ?? null, sea: r.nearSea?.state ?? null }; })()`;
+interface Seen {
+  frames: [ms: number, awaited: number, compiling: number, at: number][];
+  low: number;
+  high: number;
+  lost: unknown;
+  sea: string | null;
+}
+const figures = (ms: number[]) => {
+  const s = [...ms].sort((a, b) => a - b),
+    worst = s.slice(Math.floor(0.95 * s.length));
+  return {
+    n: s.length,
+    median: +(s[s.length >> 1] ?? 0).toFixed(1),
+    worst5: +(worst.reduce((a, b) => a + b, 0) / Math.max(worst.length, 1)).toFixed(1),
+    longest: +(s.at(-1) ?? 0).toFixed(0),
+  };
+};
+
+test.skipIf(!E2E)(
+  "the coast reached in flight, its relief coming in",
+  async () => {
+    mkdirSync(OUT, { recursive: true });
+    const all: Record<string, unknown> = {};
+    const app = await App.boot({ width: 1440, height: 810, hash: "scene=game:artemis", tiles: true });
+    try {
+      await app.js(`(() => { Object.assign(__bh.settings, { traffic: false, autosave: false, sound: false, weather: "fair", wind: 0, tide: "mean", dynamicResolution: false, animate: true, fpsCap: 120,
+        flightMode: "plane", f35AutoProtect: false, vessel: "f35" }); __bh.game.setDate("2026-07-10T15:30:00Z");
+        __bh.renderer.seaOverride = { wind: { hs: 0.3, tp: 3, to: 1.2 }, swell: { hs: 0.7, tp: 8, to: 1.2 }, source: "marine" }; return 1; })()`);
+      await app.waitFor(`__bh.fleet.active === "f35"`, 60_000);
+      for (const [coast, P] of Object.entries(COASTS))
+        for (const pass of ["first", "again"]) {
+          const name = `${coast}-${pass}`;
+          if (pass === "again") await app.dataSettled(name, { maxMs: 60_000 }).catch((e) => console.log(String(e).slice(0, 120)));
+          await app.js(`(__bh.game.flyAt(${P.lat}, ${P.lon}, 120, ${P.hdg}, 110), __bh.camera.pilot.throttle = 0.5, __bh.settings.animate = true, __bh.settings.flightMode = "plane",
+            __bh.settings.shipMount = "chase", __bh.refresh(), __bh.camera.viewReset?.(), ${HOLD}, 1)`);
+          await app.js(`(window.__seen = null, void ${WATCH}.then((s) => (window.__seen = s)), 1)`);
+          await Bun.sleep(SECONDS * 1000);
+          await app.waitFor("window.__seen !== null", 30_000);
+          const seen = await app.js<Seen>("window.__seen");
+          await app.shot(`${OUT}/${name}.png`);
+          const awaited = seen.frames.filter((f) => f[1] > 0 && !f[2]),
+            compiling = seen.frames.filter((f) => f[2]);
+          const said = {
+            whole: figures(seen.frames.map((f) => f[0])),
+            awaited: figures(awaited.map((f) => f[0])),
+            compiling: figures(compiling.map((f) => f[0])),
+            calm: figures(seen.frames.filter((f) => !f[1] && !f[2]).map((f) => f[0])),
+            worstAt: [...seen.frames].sort((a, b) => b[0] - a[0]).slice(0, 6),
+            height: [Math.round(seen.low), Math.round(seen.high)],
+            sea: seen.sea,
+          };
+          all[name] = { ...said, frames: seen.frames };
+          console.log(`${name}: ${JSON.stringify(said)}`);
+          writeFileSync(`${OUT}/arrival.json`, JSON.stringify(all));
+          expect(seen.lost, name).toBeNull();
+          expect(seen.low, `${name}: held`).toBeGreaterThan(60);
+          expect(seen.high, `${name}: held`).toBeLessThan(260);
+        }
+      expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
+    } finally {
+      app.close();
+    }
+  },
+  900_000,
+);
