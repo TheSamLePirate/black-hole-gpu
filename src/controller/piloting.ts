@@ -101,6 +101,7 @@ declare module "../controls" {
     setLook: typeof setLook;
     resetShipView: typeof resetShipView;
     viewReset: typeof viewReset;
+    waitMount: typeof waitMount;
     cycleMount: typeof cycleMount;
     craftMounts: typeof craftMounts;
     shipPose: typeof shipPose;
@@ -593,6 +594,43 @@ function viewReset(this: CameraController) {
   this.cabinCam = { eye: aft ? ([...V.mounts.cabin.eye] as Vec3) : null, vel: [0, 0, 0] };
   // (the look recentred: the ship keeps its attitude — the camera turns back with the mount)
   this.setLook(aft?.[0] ?? 0, aft?.[1] ?? 0);
+}
+
+/** the view a wait took the place of (waitMount) */
+interface ViewKept {
+  look: [number, number];
+  lookAt: boolean;
+  lookOff: [number, number];
+  outside: CameraController["outside"];
+  cabinCam: CameraController["cabinCam"];
+}
+const waitKept = new WeakMap<CameraController, ViewKept>();
+
+/**
+ * The wait's view (load/wait-view.ts: the world not shown while its shaders compile): the cockpit taken, looking ahead; then `mount`
+ * given back with the view as it was there — the look turned, the lock on the target, the outside views' places. (Given back looking
+ * ahead until 30 Dec 2026: a scene that aims its look — the Himalaya's, 45° up from the nadir — opened straight down the ship's nose.)
+ */
+function waitMount(this: CameraController, mount: Mount, taken: boolean) {
+  const s = this.s;
+  const kept = taken ? undefined : waitKept.get(this);
+  if (taken)
+    waitKept.set(this, {
+      look: [s.shipLookYaw, s.shipLookPitch],
+      lookAt: s.lookAt,
+      lookOff: [...this.lookOff],
+      outside: structuredClone(this.outside),
+      cabinCam: structuredClone(this.cabinCam),
+    });
+  else waitKept.delete(this);
+  s.shipMount = mount;
+  this.viewReset();
+  if (!kept) return;
+  Object.assign(this.outside, kept.outside);
+  this.cabinCam = kept.cabinCam;
+  this.setLook(...kept.look);
+  s.lookAt = kept.lookAt;
+  this.lookOff = kept.lookOff;
 }
 
 /** Next / previous attach point (the view travels there; the ship keeps its attitude). */
@@ -2652,6 +2690,7 @@ export function installPiloting(C: { prototype: CameraController }) {
     setLook,
     resetShipView,
     viewReset,
+    waitMount,
     cycleMount,
     craftMounts,
     shipPose,

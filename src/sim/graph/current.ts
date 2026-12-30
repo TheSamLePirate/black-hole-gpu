@@ -392,7 +392,8 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       // (PLAN-REGLAGES-MACHINES C3, Sam's D8, 15 Dec 2026: while the world cannot be shown — stage 0 or the image held — the cockpit
       // view taken, a spacecraft's shutters shut; the player's view given back after, their own choice meanwhile winning. Not an
       // automation ⌫ cuts: the plan keeps ⌫ and Escape as they were. Proved by tests/wait-view.test.ts — a pure machine —, the
-      // shutters drawn by display.wgsl eye.z)
+      // shutters drawn by display.wgsl eye.z; since 30 Dec 2026 the view comes back looking where it looked, nothing of a scene or a
+      // craft left meanwhile: tests/scene-look.test.ts on the real camera, its witness the defect)
       id: "cam-wait-view",
       domain: "camera",
       label: "The View While the World Loads (forced cockpit, spacecraft shutters)",

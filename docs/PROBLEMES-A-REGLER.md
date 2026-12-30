@@ -3,6 +3,49 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Carte graphique perdue sous Linux (30 décembre 2026, `kerr-cloud`)
+
+### La scène « Orbite basse, l'Himalaya » du Kerr Bench bloque la carte NVIDIA
+
+- **Vu** par la session des serveurs, pas revérifié ici : NVIDIA L4, pilote 580.196.11, Chrome 159, Vulkan, 1920×1080, jeu `68f6507`. Carte perdue deux fois dans le banc de Sam, puis à chaque essai de la scène seule (un essai) :
+  `Xid 109, CTX SWITCH TIMEOUT`. Images par seconde juste avant : 56, 39, 27, 19 en 4 s. Les neuf autres scènes passent. Sur la RTX 4060 de Louis, cette scène se mesurait le 22 décembre (8 ms par image).
+- **Ce que la scène a de particulier** (lu) : c'est la seule du banc où le noyau tracé `main` dessine toute la Terre — le raster s'arrête à 100 km ([ANALYSE-ORBITE-TRACEE](ANALYSE-ORBITE-TRACEE-2026-12-15.md)). Clé 33555168 : la Terre proche,
+  le trou de ver et la métrique du trou. Le banc y tourne la vue de 0,25° par image : la cadence qui baisse peut venir de ce que la vue découvre, pas du temps qui passe.
+- **Hypothèse affaiblie** : « des images qui s'empilent ». Le jeu n'en garde que deux en vol (`renderer.ts`, `busy`). Reste un calcul trop long dans une seule image ; aucune boucle sans borne n'a été trouvée dans les fonctions de cette clé
+  (trois boucles sans compteur dans `trace.wgsl`, celles du décor, absent en orbite).
+- **À regarder d'abord**, entre le 22 et le 30 décembre : le Soleil des orbites (4d422b4a3), le Soleil rond (ffeb9c756), les anneaux de l'air vus d'altitude (4bbbc2540), la marche des nuages (02a7eb7ce).
+- **Rejouée sur kerr-mini** par la session de coordination (30 déc., `86f6e2722`, 1920×1080, deux passages de 40 s) : aucun arrêt ; la cadence descend puis remonte aux mêmes moments, donc avec l'angle et non avec le temps.
+  GPU 22 ms en médiane, 27 à 28 au 95ᵉ centile. Metal : rien de prouvé pour Vulkan.
+- **La L4 ne reçoit pas les mêmes réglages** : le mini a un profil (30 ms visés, un rayon pour 8 × 8 pixels) ; la L4 n'en a pas et vise 15 ms, avec une finesse de 3 × 3 sur les scènes légères du même banc. Le jeu affine encore d'un cran
+  quand la vue tourne (`motionBlock`). La L4 peut donc tracer bien plus de rayons dans une image que le mini. Sa finesse en orbite, au moment de l'arrêt, n'est pas connue.
+- **À essayer, un jour où Sam accorde `kerr-cloud`** : la scène vue arrêtée ; puis tournée avec la finesse fixée à 8 ; puis à 3. Si 8 passe et que 3 tombe, c'est la charge d'une image ; si 8 tombe aussi, c'est un angle précis, donc un calcul à trouver.
+
+- **La vue de ces essais regardait droit vers le bas** (assiette −86,6°), pas la chaîne : voir l'entrée suivante. Les essais du 30 décembre au soir sur `kerr-cloud` la gardent exprès.
+
+### ~~Les scènes à vue réglée s'ouvrent dans la mauvaise direction après l'attente des shaders~~ réglé (30 déc.)
+
+- **Vu** : « Terre : l'Himalaya depuis l'orbite », composée 45° au-dessus du nadir, montrait la plaine juste sous le vaisseau à chaque ouverture à froid.
+- **Cause** : pendant l'attente, le jeu prend la vue du cockpit, puis rendait la précédente en regardant droit devant (`viewReset`), depuis le 15 décembre (C3). La direction de la scène était perdue ; celle du joueur aussi,
+  avec sa cible verrouillée et son réglage de vue extérieure.
+- **Réglé** (accord de Sam pour la version générale) : la vue revient telle qu'elle regardait (`controller/piloting.ts` `waitMount`). Une scène, un appareil ou une vue choisi pendant l'attente garde la sienne : une nouvelle scène
+  au cockpit recevait à la fin le point de vue de l'ancienne. Gardes : `tests/scene-look.test.ts`, `tests/wait-view.test.ts`, sonde `probes/scene-look`.
+- **Portée** : les 35 scènes à vue réglée depuis un vaisseau, toutes passées sur kerr-mini ([avant et maintenant](progress/vue-scenes/planche.jpg)). Mercure, Vénus, Mars, Jupiter, Saturne, Titan, Uranus, Neptune, Pluton et la demi-Lune
+  s'ouvraient sur du noir, l'astre hors de l'image.
+- **L'image reste sombre, et c'est juste** : le Soleil n'est qu'à 13,9° au-dessus du point survolé et l'orbite va vers la nuit (calculé). L'exposition n'a pas été touchée.
+
+### ~~« Europe : Jupiter au-dessus de la glace » vise sous l'horizon, dans la coque du Ranger~~ réglé (30 déc. 2026)
+
+- **Vu** sur kerr-mini (sonde `probes/scene-look`) : la scène règle le regard 54° vers le bas ; on voit le dessus du vaisseau, ni glace ni Jupiter. Même vue sans aucune attente de shaders : ce n'est pas le défaut ci-dessus, qui la cachait.
+- **Cause** : Europe montre toujours la même face à Jupiter. La scène était posée à 136° O, du côté qui ne le voit jamais : 45° sous l'horizon (calculé).
+- **Réglé** : posée à 70° O, Jupiter y est à une vingtaine de degrés, à moitié éclairé, le Soleil haut ([image](progress/vue-scenes/europe.jpg), kerr-mini). Garde : `tests/scene-look.test.ts` vérifie que chaque scène posée regarde un astre au-dessus de
+  son horizon ; l'ancienne place d'Europe y échoue. « Io : Jupiter dans le ciel » est juste : son disque chargeait encore sur la planche.
+
+### ~~Quand le navigateur a perdu la carte, le jeu conseille de recharger~~ réglé (30 déc.)
+
+- **Vu** : après trois pertes, Chrome dessine avec le processeur (`google / swiftshader`) ; le jeu disait « Le jeu n'a pas pu démarrer » et « Recharger » n'y changeait rien.
+- **Réglé** : la page dit de quitter complètement le navigateur, en français et en anglais, seulement si la carte a été perdue dans les dernières 24 heures et que le navigateur dessine avec le processeur
+  (`gpu-loss.ts` `lostLately`, `ui/startfail.ts`, `tests/startfail.test.ts`). Une machine sans WebGPU ou sans carte garde ses messages. **Non essayé sous Linux.**
+
 ## Relevés en faisant la mer d'Edmunds (30 décembre 2026, branche `feat/mer-edmunds`, M1 Max)
 
 ### ~~Au couchant, le sol d'Edmunds est noir sous un ciel orange~~ réglé sur `feat/mer-edmunds` (30 déc.)
@@ -214,6 +257,13 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   « équivalent ».
 
 ## Relevés en fusionnant les cartes (30 décembre 2026)
+
+### ~~Appareil posé, la carte et la mini-carte vibrent entre deux échelles~~ (signalé par Sam et réglé le 30 décembre 2026, `fix/carte-zoom`)
+
+- **Vu** : F-35 posé au Bourget (52 m), échelle automatique, celle par défaut. En 4 s, l'échelle demandée change 64 fois dans le panneau et 67 fois en plein écran ; l'image saute 118 fois sur 235, puis 241 fois sur 241 (kerr-mini, vraie page) ; hélicoptère posé à 457 m, pareil. Au niveau de la mer (par le calcul) et au plus près réglé à la main, jamais.
+- **Cause** : `src/ui/jetmap.ts` `render`, depuis `f3dccc762`. L'échelle était choisie avant de lire le relief : à chaque nouvelle donnée, la hauteur au-dessus du sol n'était pas connue, l'altitude la remplaçait (« en l'air », 2 km) ; au dessin suivant, elle l'était (« posé », 1,2 km). L'écart dépassait le seuil qui devait empêcher ces allers et retours.
+- **Réglé** : le relief est lu d'abord, et le choix (`ChartView.rangeItself`) le demande en argument. L'échelle du sol se prend sous 25 m/s et 30 m, se quitte au-delà de 30 m/s ou 60 m, et se garde quand le relief manque un instant. Échelle par défaut et bornes inchangées.
+- **Gardes** : `tests/chart.test.ts`, « nothing asked and nothing moving » (sept hauteurs de sol, trois tailles d'écran, trois zooms de départ, à pied sur quatre mondes, relief manquant ou différent d'un niveau de tuiles à l'autre ; l'ancien choix y est vu) ; e2e `cartes-zoom`, qui lit l'échelle et l'image à chaque dessin.
 
 ### ~~Un worker ajouté casse `main` sans que les contrôles rapides le voient~~ (relevé et réglé le 30 décembre 2026, `feat/cartes-aaa` : le commit qui déplace le worker des cartes dans `src/chart/`)
 

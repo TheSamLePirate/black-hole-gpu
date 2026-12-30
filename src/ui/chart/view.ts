@@ -168,6 +168,23 @@ export class ChartView {
     this.zoom = this.zoomTo = clamp(z, MIN_ZOOM, MAX_ZOOM);
   }
 
+  /** the closest range, the ground's: come to under 25 m/s and 30 m, let go of past 30 m/s or 60 m — never at the edge of one */
+  private low = false;
+  /**
+   * The zoom gone to for a craft's range by itself (autoRange; on foot: footRange), only once it is a third off: never breathing. Its
+   * height over the ground: its own figure, else over `under`, the chart's relief there (null: its tiles on their way — the closest range is
+   * then kept, the craft not taken by its altitude for one in the air). Asked for here: the range was chosen before the relief was read, by
+   * the altitude at every new datum, by the height at its redrawing, and parked at 66 m the map went in and out twenty times a second
+   * (30 Dec 2026).
+   */
+  rangeItself(d: { gs: number; alt: number; agl?: number; lat: number; foot?: boolean; body?: string }, under: number | null) {
+    const agl = d.agl ?? (under === null ? undefined : d.alt - Math.max(0, under));
+    this.low = this.low ? d.gs < 30 && (agl ?? 0) < 60 : d.gs < 25 && (agl ?? d.alt) < 30;
+    const km = d.foot ? footRange(d.body ?? "earth") : this.low ? LOW_KM : autoRange(d.gs, agl ?? d.alt);
+    const want = clamp(this.zoomForRange(km, d.lat), MIN_ZOOM, MAX_ZOOM);
+    if (Math.abs(want - this.zoomTo) > 0.45) this.zoomBy(want - this.zoomTo);
+  }
+
   /** `dt` seconds on: true while something still moves. */
   step(dt: number): boolean {
     let moving = false;
@@ -249,11 +266,13 @@ export const footRange = (body: string) => (coarse(body) ? 8 : 0.3);
 /** The walker's small map: its zoom as set, five levels wider where the ground's picture is coarse. */
 export const footZoom = (zoom: number, body: string) => (coarse(body) ? zoom - 5 : zoom);
 
+/** The range rolling, parked, or low and slow [km]. */
+const LOW_KM = 1.2;
 /** The range [km] that suits a flight: some 80 s ahead, the ground close when rolling or low and slow. */
 export function autoRange(gs: number, agl: number): number {
   // (out of the air: the ground under the orbit)
   if (agl > 60_000) return clamp(agl / 400, 300, 3000);
-  if (gs < 25 && agl < 30) return 1.2;
+  if (gs < 25 && agl < 30) return LOW_KM;
   const bySpeed = (gs * 80) / 1000;
   const byHeight = Math.max(0, agl) / 400;
   return clamp(Math.max(bySpeed, byHeight), 2, 60);
