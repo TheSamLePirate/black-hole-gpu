@@ -414,6 +414,13 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites : les scores des quatre domaines longs et les nouveaux planchers viendront de la prochaine nuit de la CI, chez GitHub.
 - Plus de nuits sur les deux Macs (décision de Sam, 30 déc.) : le banc de kerr-mini (J0, contrats, profils) se lance à la main, de jour, 25 à 31 min. Documents et textes du tableau de bord corrigés ; tableau de bord non rouvert.
 
+### 2026-12-30 21:10 UTC — Cavalière : plus de faux bancs de sable secs dans la baie (`fix/bancs`)
+
+- Contribution à la destination : un seul sol, juste au bord de l'eau, lu par l'image, le contact et la mer (§7).
+- Réalisé : sur une mer sans marée, une nappe du relevé posée au-dessus de l'eau n'est plus prise pour le fond, même quand le fond mesuré est à moins d'un mètre d'elle (`src/system/shore-relief.ts shapeShore`). Ailleurs, la règle est la même qu'avant.
+- Preuves : `tests/shore-relief.test.ts`, qui échoue sans le correctif et garde une grève à marée au sec. Observé, relief chargé : Cavalière avec la vraie marée, avant et après ([image](docs/progress/mer-proche/cavaliere-bancs-avant-apres.jpg), M1 Max) ; Mont-Saint-Michel et Saint-Malo à la marée moyenne, inchangés (kerr-mini).
+- Limites : le banc de Porquerolles, au registre, n'a pas été revu ; coût non mesuré (une comparaison par point, à la lecture d'une tuile).
+
 ### 2026-12-30 20:05 UTC — Les écrans des cockpits sous Linux : le jeu corrigé, mesuré (branche `perf/ecrans-cockpit`)
 
 - **Contribution à la destination** (§8, fil principal régulier) : sous Linux, la copie des écrans ne bride plus la cadence ; elle est au plafond, celle du jeu sans copie.
