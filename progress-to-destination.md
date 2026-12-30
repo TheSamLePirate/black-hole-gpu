@@ -410,7 +410,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - `topbar-map` : la capture finie d'elle-même juste avant le clic sur son ✕ n'est plus une faute ; un ✕ hors d'atteinte en reste une. Le jeu n'avait pas de défaut.
 - Mesuré sur kerr-mini : 42 passages terminés allégés à la main, 72,3 → 97,5 Go libres, leurs 704 fichiers de résultats inchangés.
 - Preuves : tests unitaires et vrai lanceur dans un dossier à part, avec témoins (résultat absent ou différent, lien, job coupé, copie demandée).
-- Limites : le ménage de fin de job n'a pas encore servi à un vrai e2e ; un arbre d'avant la règle envoie son ancien lanceur ; louis-pc garde ses copies tant que son disque a de la place.
+- Essayé sur kerr-mini, lanceur de la branche dans un dossier à part : un explorateur (81 s), un e2e (`title-more`, 3 sur 3), un job qui écrit hors de `.job`, un job en échec. Chaque fois la copie part et les résultats sont dans `.job`. `topbar-map`, la seule capture du Ranger : vert.
+- Limites : la capture du 29 décembre finie d'elle-même ne s'est pas reproduite dans la page, seul le test unitaire tient ce cas ; l'envoi depuis un autre Mac n'est pas encore essayé avec ce ménage ; un arbre d'avant la règle envoie son ancien lanceur ; louis-pc garde ses copies tant que son disque a de la place.
 
 ### 2026-12-30 20:25 UTC — Onze domaines de preuves voient de nouveau les défauts qui leur échappaient (§15)
 
