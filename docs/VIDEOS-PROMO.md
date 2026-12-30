@@ -889,3 +889,8 @@ bun scripts/media/mer-film-cut.ts --out <sortie> --cards-made <reprises> <dossie
 - **Le trafic se dessine autour de l'appareil piloté** : un plan de voiliers sans appareil les laissait absents. Un hélicoptère en stationnaire derrière la caméra suffit.
 - **À éviter** : le ferry et le voilier vus à moins de 60 m (des boîtes) ; la couche de nuages 3 à contre-jour (éclats blancs) ; `PROMO_MER_TRY=wx3Cover:0/…` essaie des réglages
   l'un après l'autre sur la dernière vue d'un plan.
+- **Ce que la relecture des prises a trouvé**, et qu'un repérage de trois images n'avait pas montré : la cabine effacée par la mer proche (`b66815775`), le reflet des voiliers à l'envers
+  sur le fond (`695581b0a`), une colonne noire sur l'eau devant Nice (`ea17c7eef`), des bandes d'écume coupées net vues à la verticale (petite houle à la place). **Relire une image par
+  seconde de chaque prise avant de monter.**
+- **Sous l'eau** : le fond dépend du relief arrivé (Porquerolles, à 166 m du bord : 2,35 m, puis 11,7 m) ; Pampelonne tient son sable pendant toute la prise.
+- **Le son est celui du jeu** (vagues, déferlantes, hélicoptère, `film.wav`), chaque plan ramené à son niveau, la note du rotor arrière (3,6 kHz) baissée de 16 dB, sous la musique ; −16 LUFS.

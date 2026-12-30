@@ -330,7 +330,7 @@ export const EDIT: {
   { name: "nuages", part: "soir", bars: 3, fade: true, surf: 0 },
   { name: "rayons", part: "soir", bars: 3, fade: true, surf: 0.6 },
   { name: "fin", part: "soir", bars: 4, fade: true, surf: 0.5 },
-  { name: "nuit", part: "soir", bars: 3, surf: 0.25, cap: ["Nice", "La baie des Anges"] },
+  { name: "nuit", part: "soir", bars: 3, surf: 0.25, lift: 1.5, cap: ["Nice", "La baie des Anges"] },
 ];
 /** a passage's length, and what is left out of each shot's start: its light settling after the jump (soho-film-cut.ts) [frames] */
 export const FADE_F = 18;
