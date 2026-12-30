@@ -14,7 +14,7 @@ import { Pinch } from "./pinch";
 import type { Info } from "./flighthud";
 import type { OurPath } from "../system/our-predict";
 import { M_METRES, solarBody, solarState, type MapName } from "../system/solar";
-import { bodyMapDirection as onMap, toBodyFixed } from "../system/our-surface";
+import { bodyMapDirection as onMap, heightOverGround, solidBody, toBodyFixed } from "../system/our-surface";
 import { cartToGeodetic, flatteningOf } from "../system/ellipsoid";
 import { issOrbit, issTrack } from "../system/iss";
 import { M_SECONDS } from "../system/solar";
@@ -428,29 +428,55 @@ export class GroundTrack {
   }
 
   /**
-   * What the chart (ui/jetmap.ts) shows of a flight over the Earth out of its air: the free fall's and the plan's ground tracks, the
-   * landing sites, the station and the fleet's craft — geodetic places [°] (onMap: the maps' own latitudes).
+   * What the chart (ui/jetmap.ts) shows of a flight out of the Earth's air, or over the Moon or Mars: where the craft is, its way over the
+   * ground, the free fall's and the plan's ground tracks, the landing sites, the station and the fleet's craft — geodetic places [°] (onMap:
+   * the maps' own latitudes).
    */
   chartOver(i: Info, t: number) {
-    if (this.worldOf(i) !== "earth" || i.status?.side !== "ours") return null;
-    const R = solarBody("earth")!.radius;
+    const id = this.worldOf(i);
+    if ((id !== "earth" && id !== "moon" && id !== "mars") || i.status?.side !== "ours" || !i.X) return null;
+    const R = solarBody(id)!.radius;
     const geo = (q: V3) => {
       const [la, lo] = latLon(q);
       return { lat: la / D, lon: lo / D };
     };
-    const ahead = this.track(i.ourFree as OurPath | null, "earth", t, R);
-    const plan = this.track(i.ourPlan as OurPath | null, "earth", t, R);
-    const iss = this.s.iss ? this.issTrack(t) : null;
+    const q = toBodyFixed(id, i.X as V3, t);
+    const u = onMap(id, q);
+    const here = geo(u);
+    const ahead = this.track(i.ourFree as OurPath | null, id, t, R);
+    const plan = this.track(i.ourPlan as OurPath | null, id, t, R);
+    // (its way over the ground, from where it was at the last look)
+    const was = this.over;
+    if (!was || was.id !== id || t < was.t || t - was.t > 20 / M_SECONDS)
+      this.over = { id, u, t, gs: 0, hdg: was?.id === id ? was.hdg : 0 };
+    else if (t - was.t > 0.4 / M_SECONDS) {
+      const a = geo(was.u);
+      const dn = (here.lat - a.lat) * D,
+        de = (Math.atan2(Math.sin((here.lon - a.lon) * D), Math.cos((here.lon - a.lon) * D)) || 0) * Math.cos(here.lat * D);
+      const gs = (Math.hypot(dn, de) * R * M_METRES) / ((t - was.t) * M_SECONDS);
+      this.over = { id, u, t, gs, hdg: gs > 1 ? Math.atan2(de, dn) : was.hdg };
+    }
+    const iss = id === "earth" && this.s.iss ? this.issTrack(t) : null;
     return {
+      body: id as "earth" | "moon" | "mars",
+      ...here,
+      alt: cartToGeodetic(R, flatteningOf(id), q).h * M_METRES,
+      agl: solidBody(id) ? heightOverGround(id, q) : undefined,
+      gs: this.over!.gs,
+      hdg: this.over!.hdg,
+      past: this.past.id === id ? this.past.pts.map((p) => geo(p.q)) : [],
       ahead: (ahead?.pts ?? []).map(geo),
       plan: (plan?.pts ?? []).map(geo),
       points: [
-        ...this.sitesOf("earth", i).map((q) => ({ ...geo(q.q), name: t18(q.name).split(",")[0]!, col: q.chosen ? "#ffd27a" : "#c9a866" })),
+        ...this.sitesOf(id, i).map((k) => ({ ...geo(k.q), name: t18(k.name).split(",")[0]!, col: k.chosen ? "#ffd27a" : "#c9a866" })),
         ...(iss ? [{ ...geo(iss.q), name: "ISS", col: "#5fffd0", track: iss.track.map(geo) }] : []),
-        ...this.craftTracks(t).map((c) => ({ ...geo(c.q), name: c.name, col: `rgb(${c.col})`, track: c.track.map(geo) })),
+        ...(id === "earth"
+          ? this.craftTracks(t).map((c) => ({ ...geo(c.q), name: c.name, col: `rgb(${c.col})`, track: c.track.map(geo) }))
+          : []),
       ],
     };
   }
+  private over: { id: string; u: V3; t: number; gs: number; hdg: number } | null = null;
 
   /** The space station's ground track (an orbit ahead, SGP4: the Earth turning under it), redone every
    *  30 s of the scene's time; where it is now. */

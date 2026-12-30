@@ -1,7 +1,7 @@
 # Les cartes AAA — le panneau, la carte en grand, le globe, le planisphère, la carte tactique
 
 *Plan daté du 29 décembre 2026, branche `feat/cartes-aaa`, demandé par Sam. **Mode speed.** État : C1 à C4 écrits et vus dans le jeu (§5) ; C8
-en première version, vu dans le jeu. C8, demandé par Sam, passe avant C5 à C7, qui attendent ses réponses (§6).*
+en première version, vu dans le jeu. C5 à C8 faits selon ses décisions du 30 décembre (§6) ; ce qui reste est dit par lot.*
 
 ## 1. Ce qui n'allait pas (lu dans le code, vu sur le banc)
 
@@ -49,10 +49,10 @@ cette marge se réduit à 0,6 × la hauteur : un terrain plat ne s'allume pas à
 | C2 | La carte en grand : plan et objectifs à gauche, outils à droite, recherche (code OACI/IATA, balise, lieu, coordonnées), fiche de tout lieu cliqué (y aller, l'ajouter), points du plan déplacés à la main, chiffres du vol et du curseur en pied, profil du relief devant | écrit ; banc |
 | C3 | Le panneau : vues en icônes, plein écran depuis chaque vue, outils au survol, portée réglée sur la vitesse, flèches de bord ; la carte au parking, au roulage et en orbite (trace au sol, sites, ISS) | écrit |
 | C4 | Globe et planisphère : zoom, glissement, élan, rappel ; passage continu à la carte | écrit |
-| **C8** | **Les côtés gauche et droit de la carte en grand** (demande de Sam, 29 déc. : « bien trop site internet pour un jeu AAA+ ») — voir §4 bis | première version écrite (vaisseaux) ; à juger par Sam |
-| C5 | Une seule carte de vol : la carte de mission et le plan de vol dans la carte en grand | à décider (Q1) |
-| C6 | La météo sur la carte (pluie, vent, catégories des terrains) | proposé |
-| C7 | La Lune, Mars et les mondes de Gargantua sur le même moteur ; la carte à pied ; la console de l'équipage | proposé |
+| **C8** | **Les côtés gauche et droit de la carte en grand** (demande de Sam, 29 déc. : « bien trop site internet pour un jeu AAA+ ») — voir §4 bis | fait pour les vaisseaux, les avions, les hélicoptères et toutes les pages ; reste la manette |
+| C5 | Une seule carte de vol : la carte de mission et le plan de vol dans la carte en grand (`ui/chart/plan.ts`) ; `missionmap.ts` et `routepanel.ts` retirés | fait (décision 2) |
+| C6 | La météo sur la carte : pluie ou nuages du jour, vent en barbules, catégorie de chaque terrain, fiche (`ui/chart/weather.ts`) | fait |
+| C7 | La Lune et Mars sur le même moteur : mosaïques et relief de la NASA, noms, sites, alerte de relief, « Atterrir ici » (`ui/chart/planets.ts`) | fait ; restent les mondes de Gargantua, la carte à pied, la console de l'équipage |
 
 ## 4 bis. C8 — Les panneaux gauche et droit, dignes d'un jeu
 
@@ -92,8 +92,12 @@ gradué, à la souris, au doigt ou au clavier ; un automatisme engagé s'allume 
 (planète, périapside, apoapside, vaisseau, cible, poussées à venir), la phase de la cible sur un cadran et le Δv sur une jauge ; le détail se déplie.
 Les panneaux ont la hauteur de ce qu'ils disent. Code : `src/ui/fc/instruments.ts`, `computer.ts`, `fc.css`, `tablet.ts`.
 
-**Reste :** les actions sur la carte (4), la manette (6), les situations (3), l'orbite dessinée autour de Gargantua, les pages Vaisseau, Systèmes, Télémétrie,
-Caméra, Ciel et Journal dans la même main, l'inventaire (a), et le seuil de 65 % à 1280×720, pas atteint.
+**Deuxième version (30 déc., décision 1) :** ce qui vient ensuite, en haut, avec son temps restant ; l'orbite sur un écran encastré, et en violet celle
+qu'une opération préparée donnerait, avec le nouvel apoapside et le nouveau périapside ; les poussées sur une ligne de temps. Avions et hélicoptères ont
+leurs **automatismes** (`ui/fc/air.ts`) à la place d'un ordinateur d'orbite vide. Les sept autres pages ont les mêmes touches, voyants, jauges et écrans
+(`ui/fc/onboard.css`). Un lieu cliqué depuis un vaisseau propose **Atterrir ici**.
+
+**Reste :** la manette (6), l'orbite dessinée autour de Gargantua, l'inventaire (a), et le seuil de 65 % à 1280×720, pas atteint.
 
 **Déjà fait en chemin (C2) :** hors d'un vaisseau, la tablette est rangée au départ et s'ouvre par son bouton ; l'analyse et les autopilotes d'orbite n'y
 apparaissent plus.
@@ -112,9 +116,10 @@ apparaissent plus.
   jeu affichait 12 à 23 images/s sur les captures ; ce n'est pas un A/B, la scène chargeait encore.
 - **Pas vérifié :** le M1 Max, l'iPad et le tactile, la manette, un vol long, le hors-ligne, `ui-explore`, `ui-walk`.
 
-## 6. Questions à Sam
+## 6. Décisions de Sam (30 décembre 2026)
 
-- **Q1.** La carte de mission et la fenêtre du plan de vol font double emploi avec la carte en grand. Les remplacer par elle ?
-- **Q2.** Le fond par défaut : nuit (proposé), relief ou satellite ?
-- **Q3.** Au sol sur Terre, la carte de l'aérodrome remplace l'image du décor local dans le panneau. La garder ainsi ?
-- **Q4.** Après C8 et C5 : la météo (C6) ou les autres mondes (C7) d'abord ?
+1. **Le style de l'ordinateur de bord** : « pas mal, mais fais encore mieux, puis étends-le partout ».
+2. **Une seule carte de vol** : la carte de mission et la fenêtre du plan de vol disparaissent au profit de la carte en grand.
+3. **Fond par défaut** : nuit.
+4. **Au sol sur Terre**, le panneau montre la carte de l'aérodrome.
+5. **Ensuite** : la météo d'abord, puis la Lune et Mars.

@@ -1100,7 +1100,6 @@ body.mobile.portrait .fl-hubcard { left: 50%; bottom: calc(100% + 4px); transfor
 .jm-stage { position: relative; width: 100%; border-radius: 5px; overflow: hidden; background: #0c1a24; }
 /* (the F-35's cockpit — a bare view —: its tactical map kept, the rest of the panels hidden) */
 .fl-root[data-view="bare"][data-craft="jet"]:not(.mapview) > .fl-right:has(.fl-mapbody.tac) { display: flex !important; }
-.fl-mapbody.tac .fl-mapwx { display: none; }
 .fl-mapbody:not(.tac) .jm-stage, .fl-mapbody.tac .m3-bar, .fl-mapbody.tac .m3-stage, .fl-mapbody.tac .gt-stage { display: none !important; }
 .fl-right > .fl-title { display: none; }
 .fl-mapbody { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
@@ -1154,7 +1153,6 @@ body.mobile.portrait .fl-hubcard { left: 50%; bottom: calc(100% + 4px); transfor
 /* the weather's layer (PLAN-METEO W2b): a toggle after the views; then, at the end, the whole screen */
 .fl-maptabs .fl-mapwx { margin-left: auto; }
 .fl-maptabs .fl-mapwx.on { color: #06202e; background: var(--hud-cyan); }
-.fl-mapbody.tac .fl-mapwx ~ .fl-mapbig { margin-left: auto; }
 .fl-root:not(.mapview) .fl-maptablet { display: none; }
 .fl-maptabs .fl-maptablet.lit { color: var(--hud-cyan); }
 .fl-root.mapview .fl-maptabs { padding: 3px; border-radius: 6px; background: rgba(6, 12, 20, 0.9); }
@@ -1661,6 +1659,8 @@ body:not(.mobile) .fl-root.deck-shuttle:not(.mapview) .fl-hubcard { position: re
 select.gt-in option { background: #0b111c; }
 .gt-row .gt-in { flex: 1; }
 .gt-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: baseline; margin: 6px 0 10px; }
+.gt-kv .gt-c { display: contents; }
+.gt-kv .gt-c[hidden] { display: none; }
 .gt-kv span { font: 600 11px var(--hud-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud-dim); white-space: nowrap; }
 .gt-kv b { font: 500 12.5px var(--mono); text-align: right; overflow-wrap: anywhere; }
 .gt-badge {
@@ -2573,7 +2573,8 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 .fl-root.mapview.tab-off { --fc-l: 14px; --fc-r: 14px; }
 .fl-root[data-density].mapview.tab-off > .fc-root:not([hidden]) { display: none !important; }
 .fl-root.mapview.map-air .fl-ms-autos { display: none; }
-body.map-open .scenery-credit { display: none !important; }
+/* (the scene behind the map: its credits, its loads, the way out of a parked craft wait for it) */
+body.map-open :is(.scenery-credit, .data-meter, .character-hud) { display: none !important; }
 .fl-hud.mapview { display: none; }
 .fl-root.mapview > :not(.fl-warn):not(.fl-right):not(.fl-mapstrip):not(.fc-root):not(.fl-menu) { display: none !important; }
 .fl-root[data-density].mapview > .fl-right, .fl-root[data-density].mapview > .fl-mapstrip { display: flex !important; }
@@ -2588,14 +2589,16 @@ body.map-open .scenery-credit { display: none !important; }
 /* (the tabs and the bar: over the free middle's top, the tabs left, the bar right) */
 .fl-root.mapview .fl-maptabs { position: absolute; z-index: 3; top: calc(var(--tb-bottom, 52px) + 10px); left: var(--fc-l); }
 /* (left clear of the tabs: 3D, Globe, Planisphere and the weather's toggle, ~300 px) */
-.fl-root.mapview .fl-mapbar { position: absolute; z-index: 3; top: calc(var(--tb-bottom, 52px) + 10px); right: var(--fc-r); left: calc(var(--fc-l) + 610px); justify-content: flex-end; flex-wrap: wrap; row-gap: 4px; }
+/* (the 3D map's bar: a row of its own under the views, the path to the focus at its left) */
+.fl-root.mapview .fl-mapbar { position: absolute; z-index: 3; top: calc(var(--tb-bottom, 52px) + 54px); right: var(--fc-r); left: calc(var(--fc-l) + 150px); justify-content: flex-end; flex-wrap: wrap; row-gap: 4px; }
 /* (its box clear to the pointer, its items not: the tabs grew past 310 px — Tactical, the weather's toggle, longer in French — and the
    bar's empty left took the Weather button's clicks, PLAN-J7 J7-4, 16 Nov 2026) */
 .fl-root.mapview .fl-mapbar { pointer-events: none; }
 .fl-root.mapview .fl-mapbar > * { pointer-events: auto; }
 @media (max-width: 1500px) { .fl-root.mapview .fl-mapbar > .fl-label { display: none; } }
-.fl-root.mapview .m3-crumbs { top: calc(var(--tb-bottom, 52px) + 48px); left: var(--fc-l); right: auto; transform: none; justify-content: flex-start; }
-.fl-root.mapview .m3-menu { top: calc(var(--tb-bottom, 52px) + 48px); left: auto; right: var(--fc-r); }
+.fl-root.mapview .fl-mapbar > .fl-label { display: none; }
+.fl-root.mapview .m3-crumbs { max-width: 145px; top: calc(var(--tb-bottom, 52px) + 58px); left: var(--fc-l); right: auto; transform: none; justify-content: flex-start; }
+.fl-root.mapview .m3-menu { top: calc(var(--tb-bottom, 52px) + 92px); left: auto; right: var(--fc-r); }
 /* (the timeline: over the strip) */
 .fl-root.mapview .m3-time { top: auto; bottom: 78px; left: calc(var(--fc-l) + 24px); right: calc(var(--fc-r) + 24px); width: auto; min-width: 0; transform: none; padding: 6px 10px; }
 .fl-root.mapview .gt-tag { left: auto; right: calc(var(--fc-r) + 52px); top: calc(var(--tb-bottom, 52px) + 48px); }

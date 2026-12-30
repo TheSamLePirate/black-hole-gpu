@@ -5,6 +5,7 @@
 
 import { classifyRings, VectorTile } from "@mapbox/vector-tile";
 import { TileReader } from "../../system/tile-reader";
+import type { ChartBody } from "./urls";
 
 export type ChartBase = "night" | "relief" | "satellite";
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -82,7 +83,7 @@ const hex = (s: string): RGB => [
   Number.parseInt(s.slice(5, 7), 16),
 ];
 
-interface Style {
+export interface Style {
   land: [number, RGB][];
   sea: [number, RGB][];
   /** the relief's shading: how much light, how much dark */
@@ -401,6 +402,8 @@ export interface PaintJob {
   px: number;
   base: ChartBase;
   lang: "fr" | "en";
+  /** the world (the Earth when not given) */
+  body?: ChartBody;
 }
 export interface PaintParts {
   vector: Parsed | null;

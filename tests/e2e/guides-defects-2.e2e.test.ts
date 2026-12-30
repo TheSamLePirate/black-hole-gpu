@@ -174,13 +174,17 @@ describe.skipIf(!E2E)("the guides' findings, lot 2", () => {
     await shot("secours");
     expect(await app.js<boolean>(`document.querySelector("#btn-camera .cam-target").checkVisibility()`)).toBe(false);
     await app.press("KeyM", "m");
-    await app.waitFor(`!!document.querySelector(".fc-tabs")?.checkVisibility()`, 10_000);
+    // (the tablet, put away aboard a craft of the air: its automatisms in place of an orbit's operations — PLAN-CARTES-AAA C8)
+    await app.click("[data-testid=map-tablet]");
+    await app.waitFor(`!!document.querySelector("[data-testid=fc-air-ap]")`, 10_000);
     await Bun.sleep(1500);
     const shut = await app.js<string>(`document.querySelector(".fc-ops").textContent`);
     await shot("ordinateur-helicoptere");
-    expect(shut).toContain("aucune orbite à calculer");
+    expect(shut).toContain("Automatismes");
     expect(shut).not.toMatch(/−\d+ (m|km)/);
     expect(await app.js<boolean>(`document.querySelector(".fc-info").checkVisibility()`)).toBe(false);
+    await app.click("[data-testid=map-tab-map]");
+    await Bun.sleep(600);
     // (the map's own strip: its speed over the ground, no apsides)
     const strip = await app.js<string>(`document.querySelector(".fl-ms-read").innerText`);
     console.log(`  strip: ${JSON.stringify(strip)}`);

@@ -8,6 +8,7 @@
 // metre per second and the second, snapped to the apsides and nodes.
 
 import "./fc.css";
+import "./onboard.css";
 import {
   circularize,
   hohmann,
@@ -39,12 +40,16 @@ import { numLocale, t, tf, tr } from "../../i18n";
 import { el as h } from "../kit";
 import { dur, km, ms, part, rM, transferAt } from "./format";
 import { VESSEL_IDS } from "../../vessels";
-import { drawOrbit, drawPhase, GLYPH, type Glyph } from "./instruments";
+import type { AirProgram } from "./air";
+import { numField } from "./dial";
+import { drawClock, drawOrbit, drawPhase, GLYPH, type Glyph } from "./instruments";
 
 /** What the computer needs from the flight (controls.ts). */
 export interface FcHost {
   /** why it has nothing to give (the craft flown is no spacecraft: no orbit, no burn); null: a spacecraft */
   shut(): string | null;
+  /** a craft of the air's automatisms, in place of the orbit's operations (ui/fc/air.ts) */
+  air?(): AirProgram[];
   /** the craft about the body of its sphere: the context (SI), the body's name and radius, the
    *  universe; null far from any body (or about Gargantua itself: see kerr) */
   context(): { ctx: FcContext; body: string; bodyName: string; targetName: string | null; universe: "ours" | "gargantua" } | null;
@@ -123,75 +128,11 @@ const AUTO_GLYPH: Record<string, Glyph> = {
   entry: "land",
 };
 
+/** the panel's name: a spacecraft's computer, an aircraft's automatisms */
+const titleOf = (air: boolean) => (air ? tr({ fr: "Automatismes", en: "Automatisms" }) : t("FLIGHT COMPUTER"));
+
 export type Tab = "orbit" | "target" | "land" | "mission";
 const D = 180 / Math.PI;
-/** A figure set as on an instrument: its steppers (⇧ ×10, ⌥ ×0.1), typed, or its tape drawn along. */
-function numField(
-  label: string,
-  value: number,
-  unit: string,
-  step: number,
-  onChange: (v: number) => void,
-  o: { min?: number; max?: number; digits?: number; clamped?: (asked: number, kept: number) => string } = {},
-) {
-  const w = h("div", "fc-num");
-  const l = h("span", "fc-num-l", label);
-  const inp = h("input");
-  inp.type = "number";
-  inp.step = String(step);
-  inp.setAttribute("aria-label", unit ? `${label} [${unit}]` : label);
-  inp.value = value.toFixed(o.digits ?? 0);
-  const u = h("span", "fc-num-u", unit);
-  const tape = h("div", "fc-tape");
-  // (a value brought into the field's range: said under it, not silently — `clamped` words it)
-  const warn = h("span", "fc-num-warn fc-warnc");
-  /** px of tape a step */
-  const PX = 7;
-  const roll = () => tape.style.setProperty("--x", `${(-(Number(inp.value) / step) * PX) % (PX * 10)}px`);
-  const set = (v: number, tell = true) => {
-    const c = Math.min(Math.max(v, o.min ?? -Infinity), o.max ?? Infinity);
-    inp.value = c.toFixed(o.digits ?? 0);
-    warn.textContent = o.clamped && Number.isFinite(v) && c !== v ? o.clamped(v, c) : "";
-    roll();
-    if (tell) onChange(c);
-  };
-  const bump = (k: number) => (e: MouseEvent) => set(Number(inp.value) + k * step * (e.shiftKey ? 10 : e.altKey ? 0.1 : 1));
-  const minus = h("button", "fc-step", "−");
-  const plus = h("button", "fc-step", "+");
-  minus.onclick = bump(-1);
-  plus.onclick = bump(1);
-  inp.onchange = () => set(Number(inp.value));
-  inp.onkeydown = (e) => e.stopPropagation();
-  // (the tape drawn along: the value follows the hand, told once it is let go)
-  let from: { x: number; v: number } | null = null;
-  tape.addEventListener("pointerdown", (e) => {
-    tape.setPointerCapture(e.pointerId);
-    from = { x: e.clientX, v: Number(inp.value) };
-  });
-  tape.addEventListener("pointermove", (e) => {
-    if (from) set(from.v - ((e.clientX - from.x) / PX) * step, false);
-  });
-  const done = () => {
-    if (from) set(Number(inp.value));
-    from = null;
-  };
-  tape.addEventListener("pointerup", done);
-  tape.addEventListener("pointercancel", done);
-  roll();
-  const val = h("span", "fc-num-v");
-  val.append(inp, u);
-  w.append(l, minus, val, plus, tape);
-  if (o.clamped) w.append(warn);
-  return {
-    el: w,
-    get: () => Number(inp.value),
-    set: (v: number) => {
-      inp.value = v.toFixed(o.digits ?? 0);
-      roll();
-    },
-  };
-}
-
 export class FlightComputer {
   readonly root = h("div", "fc-root");
   private ops = h("div", "fc-panel fc-ops");
@@ -200,6 +141,7 @@ export class FlightComputer {
   private tabs: Record<Tab, HTMLButtonElement> = {} as Record<Tab, HTMLButtonElement>;
   private body = h("div", "fc-body");
   private ctxLine = h("div", "fc-ctx");
+  private title = h("span", "fc-title", t("FLIGHT COMPUTER"));
   private result = h("div", "fc-result");
   private pending: { r: OpResult; ctx: FcContext } | null = null;
   private infoEls: Record<string, HTMLElement> = {};
@@ -211,7 +153,7 @@ export class FlightComputer {
   constructor(private host: FcHost) {
     // the operations
     const head = h("div", "fc-head");
-    head.append(h("span", "fc-title", t("FLIGHT COMPUTER")), this.ctxLine);
+    head.append(this.title, this.ctxLine);
     // (each panel folds to its edge — the map then takes the room; a click on the tab brings it back)
     const fold = (panel: HTMLElement, side: "l" | "r", label: string) => {
       const b = h("button", "fc-fold", side === "l" ? "‹" : "›");
@@ -253,6 +195,7 @@ export class FlightComputer {
     };
     this.info.append(
       h("div", "fc-info-head", t("ANALYSIS")),
+      sec("", "next"),
       sec(t("ORBIT"), "orbit"),
       sec(t("TARGET"), "target"),
       sec(tr({ fr: "Budget Δv", en: "Δv budget" }), "budget"),
@@ -294,10 +237,17 @@ export class FlightComputer {
     const shut = this.host.shut();
     this.info.hidden = !!shut;
     for (const b of Object.values(this.tabs)) b.disabled = !!shut;
+    this.ops.classList.toggle("fc-air", !!shut);
+    this.title.textContent = titleOf(!!shut);
+    this.airRows = [];
     if (shut) {
-      const no = h("div", "fc-empty", shut);
-      no.dataset.testid = "fc-shut";
-      this.body.append(no);
+      const L = this.host.air?.() ?? [];
+      if (!L.length) {
+        const no = h("div", "fc-empty", shut);
+        no.dataset.testid = "fc-shut";
+        this.body.append(no);
+      }
+      for (const p of L) this.airRow(p);
       return;
     }
     const k = this.host.kerr();
@@ -379,6 +329,39 @@ export class FlightComputer {
   }
   /** the program left open in each tab */
   private opened: Partial<Record<Tab, string>> = {};
+
+  /** A craft of the air's automatisms: their lines, their lamps and what they hold. */
+  private airRows: { p: AirProgram; row: HTMLElement; b: HTMLButtonElement; fig: HTMLElement }[] = [];
+  private airRow(p: AirProgram) {
+    const b = h("button", "fc-go", p.verb);
+    b.dataset.testid = `fc-air-${p.id}`;
+    b.onclick = () => {
+      const why = p.on() ? "" : p.why();
+      const said = why || p.run();
+      if (said) this.host.say(said);
+      this.syncAir();
+    };
+    const row = this.program(p.title, p.help, p.fields?.() ?? [], b, p.glyph);
+    row.classList.add("fc-auto");
+    const fig = h("small", "fc-op-v");
+    row.querySelector(".fc-op-t span")!.append(fig);
+    this.airRows.push({ p, row, b, fig });
+    this.syncAir();
+  }
+  private syncAir() {
+    for (const { p, row, b, fig } of this.airRows) {
+      const on = p.on(),
+        why = on ? "" : p.why();
+      row.classList.toggle("lit", on);
+      row.classList.toggle("cannot", !!why);
+      b.classList.toggle("fc-on", on);
+      b.classList.toggle("fc-off", !!why);
+      const say = on ? t("ENGAGED — DISENGAGE") : why || p.verb;
+      if (b.textContent !== say) b.textContent = say;
+      const f = p.figure?.() ?? "";
+      if (fig.textContent !== f) fig.textContent = f;
+    }
+  }
 
   private syncAutos() {
     for (const { a, b, verb, row } of this.autoBtns) {
@@ -1085,6 +1068,7 @@ export class FlightComputer {
 
   /** A planned operation, before it is flown: its burns, the orbit after, the budget; its porkchop. */
   private preview(r: OpResult) {
+    this.pending = null;
     this.result.replaceChildren();
     if (!r.ok) {
       this.host.preview(null, "");
@@ -1118,6 +1102,19 @@ export class FlightComputer {
           `${len(b.dv) >= 0.02 * top ? parts(b) : ""}`,
       )
       .join("");
+    // (its burns along the time, each as tall as it is strong)
+    if (r.burns.length > 1) {
+      const end = Math.max(...r.burns.map((q) => q.t), 1);
+      const line = h("div", "fc-line");
+      r.burns.forEach((q, i) => {
+        const e = h("i");
+        e.style.left = `${(100 * Math.max(q.t, 0)) / end}%`;
+        e.style.height = `${Math.round(5 + 15 * Math.sqrt(len(q.dv) / top))}px`;
+        e.dataset.n = String(i + 1);
+        line.append(e);
+      });
+      card.append(line);
+    }
     card.append(list);
     const a = r.after;
     if (a && c) {
@@ -1236,6 +1233,7 @@ export class FlightComputer {
     if (shut) {
       if (this.sig !== shut) (this.sig = shut), this.setTab(this.tab);
       this.ctxLine.textContent = "";
+      this.syncAir();
       return;
     }
     this.syncAutos();
@@ -1264,6 +1262,7 @@ export class FlightComputer {
       const tT = x.target ? elements(x.mu, x.target.r, x.target.v, x.pole) : null;
       const P = this.host.plan();
       const O = this.instrument(E.orbit!, "orbit");
+      const after = this.result.isConnected && this.result.childElementCount ? (this.pending?.r.after ?? null) : null;
       drawOrbit(O.cv, O.w, 214, {
         el,
         r: x.r,
@@ -1271,11 +1270,26 @@ export class FlightComputer {
         R,
         name: c.bodyName,
         target: x.target && tT ? { name: c.targetName ?? "", r: x.target.r, el: tT } : null,
+        after,
         burns: (P?.burns ?? []).filter((q) => q.t > 0 && q.t < 5 * el.T).map((q) => propagate(x.mu, x.r, x.v, q.t).r),
         km,
       });
-      O.set("ap", km(el.ra - R), `T− ${dur(el.e < 1 ? timeTo(el, Math.PI) : Infinity)}`);
-      O.set("pe", km(el.rp - R), `T− ${dur(timeTo(el, 0))}`);
+      const then = (v: number, was: number) => (Math.abs(v - was) > 50 ? `→ ${km(v - R)}` : "");
+      O.set("ap", km(el.ra - R), `T− ${dur(el.e < 1 ? timeTo(el, Math.PI) : Infinity)}`, after ? then(after.ra, el.ra) : "");
+      O.set("pe", km(el.rp - R), `T− ${dur(timeTo(el, 0))}`, after ? then(after.rp, el.rp) : "");
+      // what comes next: the plan's first burn, else the apsis ahead
+      const N = this.instrument(E.next!, "next");
+      const b0 = (P?.burns ?? []).find((q) => q.t > 0);
+      const tP = timeTo(el, 0),
+        tA = el.e < 1 ? timeTo(el, Math.PI) : Infinity;
+      const isPe = tP < tA;
+      const left = b0 ? b0.t : Math.min(tP, tA);
+      drawClock(N.cv, 46, left, b0 ? Math.max(el.T, b0.t) : el.T / 2, !!b0);
+      N.set(
+        "next",
+        `T− ${dur(left)}`,
+        b0 ? `${P!.executing ? `${t("EXECUTING")} · ` : ""}${b0.label} · ${ms(len(b0.dv))}` : isPe ? t("Periapsis") : t("Apoapsis"),
+      );
       O.set("alt", km(len(x.r) - R));
       O.set("spd", ms(len(x.v)));
       O.set("T", dur(el.T));
@@ -1341,29 +1355,36 @@ export class FlightComputer {
   /** The instruments of the analysis' two first parts: made once, their figures written in place. */
   private gauges = new Map<
     string,
-    { cv: HTMLCanvasElement; w: number; set: (k: string, v: string, sub?: string) => void; more: (rows: [string, string][]) => void }
+    {
+      cv: HTMLCanvasElement;
+      w: number;
+      set: (k: string, v: string, sub?: string, next?: string) => void;
+      more: (rows: [string, string][]) => void;
+    }
   >();
   private dropInstruments() {
     this.gauges.clear();
+    this.infoEls.next?.replaceChildren();
   }
   private plain(at: HTMLElement, said: string) {
     this.gauges.delete("target");
     if (at.textContent !== said) at.replaceChildren(h("div", "fc-empty", said));
   }
-  private instrument(at: HTMLElement, id: "orbit" | "target") {
+  private instrument(at: HTMLElement, id: "orbit" | "target" | "next") {
     const had = this.gauges.get(id);
     if (had) {
       had.w = at.clientWidth || had.w;
       return had;
     }
     const cv = h("canvas", `fc-inst fc-inst-${id}`);
-    const cells = new Map<string, [HTMLElement, HTMLElement]>();
+    const cells = new Map<string, [HTMLElement, HTMLElement, HTMLElement]>();
     const cell = (k: string, label: string, cls = "") => {
       const e = h("div", `fc-cell ${cls}`);
       const v = h("b"),
-        sub = h("small");
-      e.append(h("span", "", label), v, sub);
-      cells.set(k, [v, sub]);
+        sub = h("small"),
+        then = h("em");
+      e.append(h("span", "", label), v, then, sub);
+      cells.set(k, [v, sub, then]);
       return e;
     };
     const rows = h("div", "fc-kvs");
@@ -1376,7 +1397,13 @@ export class FlightComputer {
       big.append(cell("ap", t("Apoapsis")), cell("pe", t("Periapsis")));
       const small = h("div", "fc-cells");
       small.append(cell("alt", t("Altitude")), cell("spd", t("Speed")), cell("T", t("Period")), cell("i", t("Inclination")));
-      at.replaceChildren(cv, big, small, more);
+      const screen = h("div", "fc-screen");
+      screen.append(cv);
+      at.replaceChildren(screen, big, small, more);
+    } else if (id === "next") {
+      const row = h("div", "fc-nextrow");
+      row.append(cv, cell("next", "", "fc-nextc"));
+      at.replaceChildren(row);
     } else {
       const row = h("div", "fc-tgtrow"),
         side = h("div", "fc-tgtside");
@@ -1388,10 +1415,11 @@ export class FlightComputer {
     const made = {
       cv,
       w: at.clientWidth || 300,
-      set: (k: string, v: string, sub = "") => {
+      set: (k: string, v: string, sub = "", next = "") => {
         const e = cells.get(k)!;
         text(e[0], v);
         text(e[1], sub);
+        text(e[2], next);
       },
       more: (list: [string, string][]) => {
         if (!more.open) return;

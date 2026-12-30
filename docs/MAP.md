@@ -232,34 +232,34 @@ of the game, not a certified ground proximity system.
 Full screen, the plan and the mission's objectives stand at the left, a search at the top (an airport's code, a navigation aid, a place,
 coordinates), the flight's figures and what lies under the pointer at the foot. What matters off the map — the next point, the selected or
 locked track, the craft — is an arrow at its edge with its distance. In orbit: the ground track ahead, the plan's, the landing sites, the
-station and the fleet's craft. TARS: `interface` with `mapTab: "tac"`, `mapBase`, `mapRange`, `mapLat` and `mapLon`, `mapFollow`.
+station and the fleet's craft. A spacecraft's place clicked offers **Land here**: the entry aims at it, the computer's LAND page opens. TARS: `interface` with `mapTab: "tac"`, `mapBase`, `mapRange`, `mapLat` and `mapLon`, `mapFollow`.
+
+**The weather** (`src/ui/chart/weather.ts`; its button, or Layers): the rain as a radar shows it with the drawn weather, the satellites' clouds of
+the day with the real one; the wind in barbs (a flag 50 kt, a long stroke 10, a short one 5); each airfield ringed by its flight category, with
+what limits it. The airfield's card says its wind, visibility, ceiling and rain. It is the weather the game flies.
+
+**The Moon and Mars** (`src/ui/chart/planets.ts`): the same chart from NASA's Trek mosaics (Moon: LRO WAC; Mars: Viking), shaded close in by the
+measured relief (LOLA; HRSC and MOLA); the seas, craters, mountains and landing sites named; the terrain warning and its profile. No flight plan,
+no weather, no airfields there.
+
+## The onboard computer
+
+At the left of the full-screen maps, by the **Tablet** button. Aboard a spacecraft: its programs, one line each, one open at a time; at the right the
+analysis — what comes next and when, the orbit drawn in its plane with the one a planned operation would make (violet), the target's phase, the Δv.
+Aboard an aircraft or a helicopter: its automatisms (`src/ui/fc/air.ts`), each lit while it flies, with the figures it holds. The craft, its systems,
+the telemetry, the charts, the camera, the sky and the log are pages of the same tablet, in the same hand (`src/ui/fc/onboard.css`).
 
 ## The Earth's flat maps
 
 The Atlas's map (`src/ui/mapview.ts`) — the Earth on Web Mercator from its imagery's tiles (NASA GIBS's Blue
 Marble to level 8, EOX's Sentinel-2 cloudless beyond, to 13; the parent tile shown while one comes), the Moon
 and Mars on the plate carrée — dragged, zoomed about the pointer by the wheel or a pinch, a double click
-closer, a click picking a place, an object dragged by its owner; drawn on demand. Three flight tools are built
+closer, a click picking a place, an object dragged by its owner; drawn on demand. The mission editor is built
 on it:
 
-- **The flight plan** (⇧O, `src/ui/routepanel.ts` — see [F35.md](F35.md), *Flight plans*): the route's
-  legs along their great circles, its numbered waypoints (the active one magenta), the airfields, the craft
-  and its track; a click adds a waypoint (on an airfield, that airfield).
-- **The mission map** (`src/ui/missionmap.ts` — the wheel's *Navigation › Mission map*, the objectives'
-  **Map** button): the tactical picture, refreshed every 0.7 s —
-  - the objectives' zones (amber; the one under way solid, the waiting ones dashed), the SAMs' reach (red,
-    dashed, labelled with its radius, while they have missiles);
-  - the mission's units where they are now in NATO shapes — hostile a red diamond, friend a blue half
-    circle, neutral a white square, destroyed a grey cross —, an aircraft with a stick along its way;
-  - the carriers at sea (blue, along their heading), the real traffic (up to 600 small arrows, their
-    callsigns from zoom 8; with the setting *Real traffic*), the flight plan (its active leg magenta), the
-    craft (a green arrow along its track).
-  A click picks the nearest thing within 16 px (else the place, its coordinates): **Fly to** puts it in the
-  plan as the next point (an empty plan: present position → it), direct, NAV engaged with the autopilot and
-  the autothrottle; a waypoint can be removed, or **dragged** (the map holds still meanwhile, the guidance
-  recomputed when let go). Beside: the objectives and their state, the selection and its actions, the
-  legend. Without a mission: the traffic, the carriers and the plan. The same picture on the F-35's TSD
-  ([COCKPIT.md](COCKPIT.md)), the objective under way on the HUD ([HUD.md](HUD.md)).
+- **The flight plan and the mission** (⇧O, the wheel's *Mission map*, the objectives' **Map** button): the full-screen chart above, with the
+  plan and the objectives at its left (`src/ui/chart/plan.ts`; before 30 Dec 2026 two windows of their own). On it the mission's zones (amber;
+  the one under way solid), the SAMs' reach (red, dashed), its units, the carriers at sea, the civil traffic, the plan, the craft.
 - **The mission editor** (`src/ui/missioneditor.ts`, `game/missionedit.ts` — *Create a mission* in
   *Challenges, fights, missions*, or *Edit* on a mission, a copy): a tool, a click places it — the start, a
   place to reach, an escort's destination, an airfield to land at, a SAM, a truck, a bunker, a ship, a

@@ -1,3 +1,16 @@
+/* (a list to pick from) */
+.rp-in {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: var(--k-r);
+  border: 1px solid var(--k-ctl-edge);
+  background: var(--k-ctl-bg);
+  font: var(--k-font-value);
+  color: var(--k-text);
+}
+.rp-in:focus-visible { border-color: var(--k-on-edge); }
 /* A spacecraft's systems on the tablet (ui/systemspage.ts): gauges, failures and their checklists, the normal ones. */
 .sy { display: flex; flex-direction: column; gap: 10px; padding: 6px 2px; }
 .sy-gauges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

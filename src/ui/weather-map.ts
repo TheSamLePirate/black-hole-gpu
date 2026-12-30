@@ -48,6 +48,9 @@ function ramp(x: number): [number, number, number, number] {
   return RAMP[RAMP.length - 1]![1];
 }
 
+/** The radar's colour for an intensity: rgb 0…255, alpha 0…1 (the chart's too — ui/chart/weather.ts). */
+export const radarColour = ramp;
+
 const CATS = ["VFR", "MVFR", "IFR", "LIFR"] as const;
 
 export class WeatherMapLayer {

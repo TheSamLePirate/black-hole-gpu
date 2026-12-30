@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { App, E2E, stopServer } from "./lib/app";
 
-// The mission map (docs/PLAN-AVIATION-AAA.md, P2): first the Alps as ever; then the Corsica strike's map — the SAM's
+// The mission on the full-screen chart (docs/PLAN-AVIATION-AAA.md P2, PLAN-CARTES-AAA C5): first the Alps as ever; then the Corsica strike's map — the SAM's
 // reach, its truck, the Ford —, the SAM clicked (a real click) and flown to (put in the plan, NAV on), the plan's
 // point dragged south by the mouse; then near the coast, from the cockpit: the TSD with the SAM's reach and the
 // targets, and the objective's cue in the view. (E2E_SHOTS=<dir>: the views.)
@@ -15,9 +15,7 @@ describe.skipIf(!E2E)("the mission map", () => {
     await app.shot(`${shots}/${name}.png`);
   };
   /** A place's point on the screen through the mission map [CSS px]. */
-  const onMap = (lat: string, lon: string) =>
-    app.js<{ x: number; y: number }>(`(() => { const mv = __bh.flight.missions.map.map; const [x, y] = mv.toScreen(${lat}, ${lon});
-      const r = mv.canvas.getBoundingClientRect(); return { x: r.left + x, y: r.top + y }; })()`);
+  const onMap = (lat: string, lon: string) => app.js<{ x: number; y: number }>(`__bh.flight.hud.tacMap.screenOf(${lat}, ${lon})`);
   beforeAll(async () => {
     app = await App.boot({ width: 1600, height: 1000, hash: "scene=game:artemis", tiles: true });
     await app.js(`(() => { __bh.settings.vessel = "f35"; __bh.settings.traffic = false; return 1; })()`);
@@ -41,10 +39,10 @@ describe.skipIf(!E2E)("the mission map", () => {
     );
     await app.waitFor(`__bh.camera.carrierNow().length > 0 && __bh.camera.missionMarks().some((m) => m.kind === "threat")`, 20_000);
     await app.js(`(() => { __bh.flight.missions.map.open(); return 1; })()`);
-    await app.waitFor(`!!document.querySelector('[data-testid="mission-map"]')`, 5000);
+    await app.waitFor(`!!document.querySelector("[data-testid=route-panel] .jm-obj")`, 5000);
     await Bun.sleep(1500);
     // (the view on the coast: the Ford west, the targets east)
-    await app.js(`(() => { __bh.flight.missions.map.map.flyTo(42.55, 8.2, 8.2, 0.3); return 1; })()`);
+    await app.js(`(() => { __bh.flight.hud.tacMap.goTo(42.55, 8.2, 60); return 1; })()`);
     await Bun.sleep(5000);
     await shot("map");
     // the SAM clicked — a real click — and flown to
@@ -55,8 +53,8 @@ describe.skipIf(!E2E)("the mission map", () => {
     await app.mouse("move", sam.x, sam.y);
     await app.mouse("down", sam.x, sam.y);
     await app.mouse("up", sam.x, sam.y);
-    await app.waitFor(`document.querySelector(".mm-sel")?.textContent.includes("SA-6")`, 3000);
-    await app.click(`[data-testid="mm-flyto"]`);
+    await app.waitFor(`/SA-6/.test(document.querySelector("[data-testid=jm-card]:not([hidden])")?.textContent ?? "")`, 3000);
+    await app.click("[data-testid=jm-go]");
     const nav = await app.js<{ wps: string[]; on: boolean; active: number }>(
       `(() => { const N = __bh.camera.nav; return { wps: N.route.wps.map((w) => w.name), on: N.on.l, active: N.lnav?.active ?? -1 }; })()`,
     );
@@ -79,7 +77,7 @@ describe.skipIf(!E2E)("the mission map", () => {
     await Bun.sleep(500);
     await shot("map-drag");
     await app.press("Escape");
-    await app.waitFor(`!document.querySelector('[data-testid="mission-map"]')`, 3000);
+    await app.waitFor(`!document.querySelector("[data-testid=route-panel]")`, 3000);
   }, 120_000);
 
   test("near the coast: the TSD with the SAM's reach, the objective's cue in the view", async () => {

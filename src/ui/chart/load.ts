@@ -1,6 +1,7 @@
 // A chart's tile made (docs/PLAN-CARTES-AAA.md C1): its vector tile, its heights, its photograph fetched together, painted (paint.ts), handed
 // over as a bitmap. The files read are kept a while: a tile past level 14 is its parent cut down, a style changed paints the same files.
 
+import { demOf, paintPlanet, type PlanetFiles } from "./planets";
 import { dayUrl, eoxUrl, GIBS_URL_MAX, reliefUrl, vectorUrl } from "./urls";
 import {
   cropHeights,
@@ -57,7 +58,7 @@ class Kept<T> {
 }
 const vectors = new Kept<Parsed>(18);
 const reliefs = new Kept<Float32Array>(24);
-const photos = new Kept<ImageBitmap>(24);
+const photos = new Kept<ImageBitmap>(40);
 
 async function got(url: string): Promise<Response> {
   const r = await fetch(url, { signal: AbortSignal.timeout(20_000) });
@@ -71,8 +72,20 @@ async function got(url: string): Promise<Response> {
 export const vectorZ = (z: number) => (z >= 15 ? 14 : z <= 3 ? Math.min(z, 1) : z - 1);
 const RELIEF_Z = 13;
 
+const dems = new Kept<Float32Array>(24);
+const planetFiles: PlanetFiles = {
+  image: (url) => photos.get(url, async () => createImageBitmap(await (await got(url)).blob())),
+  dem: (url) => dems.get(url, async () => demOf(new Uint8Array(await (await got(url)).arrayBuffer()))),
+};
+
 export async function makeTile(job: PaintJob): Promise<Omit<ChartDone, "id">> {
   const t0 = performance.now();
+  if (job.body && job.body !== "earth") {
+    const c = make(job.px, job.px);
+    const r = await paintPlanet(job, c.getContext("2d") as CanvasRenderingContext2D, make, planetFiles);
+    const bitmap = "transferToImageBitmap" in c ? c.transferToImageBitmap() : await createImageBitmap(c);
+    return { bitmap, labels: [], ...r, ms: performance.now() - t0 };
+  }
   const { z, x, y, px, base } = job;
   const vz = vectorZ(z),
     vd = 2 ** (z - vz);

@@ -25,6 +25,8 @@ export class ChartView {
   /** the zoom and the turn gone to */
   zoomTo = 9;
   rotTo = 0;
+  /** the world's size to the Earth's */
+  k = 1;
   /** held on the craft */
   follow = true;
   /** the craft's place under the middle, a share of the free height (heading up: more of what is ahead) */
@@ -61,11 +63,11 @@ export class ChartView {
   }
   /** Metres a CSS pixel at the centre. */
   get mpp() {
-    return metresPerPx(this.lat, this.zoom);
+    return metresPerPx(this.lat, this.zoom) * this.k;
   }
   /** The zoom at which `km` reach from the middle to the nearer edge, at a latitude. */
   zoomForRange(km: number, lat = this.lat) {
-    return Math.log2((metresPerPx(lat, 0) * this.half) / (km * 1000));
+    return Math.log2((metresPerPx(lat, 0) * this.k * this.half) / (km * 1000));
   }
   get rangeKm() {
     return (this.mpp * this.half) / 1000;

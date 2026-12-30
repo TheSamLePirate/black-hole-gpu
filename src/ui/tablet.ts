@@ -28,7 +28,7 @@ const SIGN: Record<TabletPage, string> = {
 
 const PAGES: [TabletPage, Text][] = [
   ["computer", { fr: "Ordinateur", en: "Computer" }],
-  ["ship", { fr: "Vaisseau", en: "Ship" }],
+  ["ship", { fr: "Appareil", en: "Craft" }],
   ["systems", { fr: "Systèmes", en: "Systems" }],
   ["telemetry", { fr: "Télémétrie", en: "Telemetry" }],
   ["charts", { fr: "Cartes", en: "Charts" }],

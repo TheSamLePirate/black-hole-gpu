@@ -18,6 +18,7 @@
 
 import { dockPhaseWords } from "../docking-guidance";
 import { keyFor } from "../input/bindings";
+import { ChartWeather } from "./chart/weather";
 import { JetMap } from "./jetmap";
 import { isMobile } from "./mobile";
 import type { Settings, Target } from "../settings";
@@ -30,7 +31,7 @@ import { DRONE_PRESET_TEXT } from "./schema";
 import { fleet } from "../fleet";
 import { bodyCentre, BODY_NAMES, starOrbitRadius } from "../targeting";
 import { EARTH_IRRADIANCE, type PlanetProbe } from "../system/planet-probe";
-import { solarState } from "../system/solar";
+import { daysOf, solarState } from "../system/solar";
 import type { Arrival } from "../system/our-plan";
 import type { RangerStatus } from "../game/status";
 import { fmtS } from "./gametools";
@@ -246,9 +247,7 @@ export interface FlightHudActions {
   /** the tactical map's approaches (PLAN-APPROCHES AP4): an action on a field's approach, a field's card's approaches */
   approachAction?(action: import("./jetmap").ApproachAction, field: string, arg?: string): void;
   /** a place clicked on the tactical map: flown to, added to the plan */
-  placeAction?(action: "go" | "add", name: string, lat: number, lon: number): void;
-  /** a point of the plan, from the tactical map: flown direct, taken out, moved (`done`: let go) */
-  waypointAction?(action: "direct" | "remove" | "move", i: number, at?: { lat: number; lon: number; done: boolean }): void;
+  placeAction?(action: "go" | "add" | "land", name: string, lat: number, lon: number): void;
   fieldCard?(f: import("../world/runways").Airfield): import("../world/approach-draw").FieldCard | null;
   /** a player's setting changed from a screen (the map's PROF): written */
   prefChanged?(): void;
@@ -403,6 +402,18 @@ export class FlightHud {
     return this.jetMap?.rangeKm ?? 20;
   }
 
+  /** The chart over the whole screen, the plan beside it; where it cannot be shown, why. */
+  openChart(o: { trace?: boolean; mission?: boolean } = {}): string | null {
+    if (!this.act.jetMap?.()) return t("Not over the Earth");
+    if (!this.mapView) this.toggleMapView();
+    store.set(this.tabletKey(), "0");
+    this.setMapTab("tac");
+    this.syncTablet();
+    this.jetMap.draw(this.act.jetMap() ?? null);
+    if (o.trace !== undefined) this.jetMap.plan?.setTracing(o.trace);
+    if (o.mission) this.jetMap.frameMission();
+    return null;
+  }
   /** What the chart shows of a flight out of the air (ui/groundtrack.ts). */
   chartOver() {
     return this.lastInfo ? this.ground.chartOver(this.lastInfo, this.lastTime) : null;
@@ -564,6 +575,7 @@ export class FlightHud {
     this.root.classList.toggle("mapview", this.mapView);
     this.hud.classList.toggle("mapview", this.mapView);
     document.body.classList.toggle("map-open", this.mapView);
+    if (!this.mapView) this.jetMap.plan?.named(false);
     this.syncTablet();
     this.drawnAt.map = -1e9;
   }
@@ -886,6 +898,7 @@ export class FlightHud {
     };
     return this.insetVal;
   }
+  private syncWx: () => void = () => {};
   private tabletBtn: HTMLButtonElement | null = null;
   private tabletKey() {
     return this.lastInfo && !isSpacecraft(this.lastInfo.vessel) ? "kerr.map-tablet.air" : "kerr.map-tablet";
@@ -921,14 +934,16 @@ export class FlightHud {
     const tac = this.mapTab === "tac" && tacOk;
     const ground = !tac && this.mapTab !== "orbit" && this.mapTab !== "tac" && !!world;
     this.mapBody?.classList.toggle("ground", ground);
+    const was = this.mapBody?.classList.contains("tac");
     this.mapBody?.classList.toggle("tac", tac);
+    if (was !== tac) this.syncWx();
     for (const [id, b] of Object.entries(this.tabBtns)) {
       b.classList.toggle("on", id === (tac ? "tac" : ground ? this.mapTab : "orbit"));
       const off = id === "tac" ? !tacOk : id !== "orbit" && !world;
       b.classList.toggle("off", off);
       b.dataset.why = off
         ? id === "tac"
-          ? tr({ fr: "Au-dessus de la Terre", en: "Over the Earth" })
+          ? tr({ fr: "Au-dessus de la Terre, de la Lune ou de Mars", en: "Over the Earth, the Moon or Mars" })
           : t("Near a planet or a moon: in its sphere of influence")
         : "";
     }
@@ -1525,9 +1540,14 @@ export class FlightHud {
     this.jetMap.onField = (a, f) => this.act.fieldAction?.(a, f);
     this.jetMap.onApproach = (a, field, arg) => this.act.approachAction?.(a, field, arg);
     this.jetMap.fieldInfo = (f) => this.act.fieldCard?.(f) ?? null;
+    this.jetMap.weather = new ChartWeather(this.s, {
+      days: () => daysOf(this.lastTime),
+      real: () => this.mapWeather.real(),
+      at: (lat, lon) => this.mapWeather.at(lat, lon),
+      mosaic: () => this.mapWeather.mosaic(),
+    });
     this.jetMap.onPref = () => this.act.prefChanged?.();
     this.jetMap.onPlace = (a, name, lat, lon) => this.act.placeAction?.(a, name, lat, lon);
-    this.jetMap.onWaypoint = (a, i, at) => this.act.waypointAction?.(a, i, at);
     this.jetMap.top = () => {
       const r = this.right.querySelector(".fl-maptabs")?.getBoundingClientRect();
       return r ? r.bottom - this.right.getBoundingClientRect().top + 10 : 100;
@@ -1536,7 +1556,7 @@ export class FlightHud {
     // (one map into the next: the globe and the planisphere of the Earth, zoomed to their end, the chart there; the chart, out to its end,
     // the globe — PLAN-CARTES-AAA C4)
     this.ground.onDeeper = (lat, lon) => {
-      if (this.lastInfo?.status?.soi !== "earth" || !this.act.jetMap?.()) return false;
+      if (!this.act.jetMap?.()) return false;
       this.setMapTab("tac");
       this.jetMap.goTo(lat, lon, 800);
       return true;
@@ -1585,10 +1605,16 @@ export class FlightHud {
     wx.dataset.testid = "map-weather";
     wx.dataset.tip = t("The weather on the planisphere: the wind, the zones of rain, storm and fog, each site's flight category");
     const syncWx = () => {
-      wx.classList.toggle("on", this.ground.weatherLayer);
-      wx.setAttribute("aria-pressed", String(this.ground.weatherLayer));
+      const on = this.mapBody?.classList.contains("tac") ? this.jetMap.state().layers.weather : this.ground.weatherLayer;
+      wx.classList.toggle("on", on);
+      wx.setAttribute("aria-pressed", String(on));
     };
     wx.onclick = () => {
+      // (on the chart: its own layer)
+      if (this.mapBody?.classList.contains("tac")) {
+        this.jetMap.setLayer("weather", !this.jetMap.state().layers.weather);
+        return syncWx();
+      }
       this.ground.weatherLayer = !this.ground.weatherLayer;
       store.set("kerr.map-weather", this.ground.weatherLayer ? "1" : "0");
       // (seen on the planisphere: shown there)
@@ -1597,6 +1623,8 @@ export class FlightHud {
       this.ground.redraw?.();
     };
     syncWx();
+    this.syncWx = syncWx;
+    this.jetMap.onLayers = syncWx;
     // (the whole screen, from any of the maps: M's)
     const big = h("button", "fl-mapbig") as HTMLButtonElement;
     big.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${MAP_ICON.full}</svg>`;
@@ -2113,8 +2141,8 @@ export class FlightHud {
     this.ground.observe(info, time);
     this.lastInfo = info;
     const local = this.ground.localPlace();
-    // (down on the Earth: the chart of the field, its runways and taxiways; elsewhere the ground's own picture)
-    if (local && !this.wasLocalGround) this.setMapTab(local.body === "earth" && this.act.jetMap?.() ? "tac" : "map");
+    // (down on the Earth, the Moon or Mars: the chart — a field's runways and taxiways —; elsewhere the ground's own picture)
+    if (local && !this.wasLocalGround) this.setMapTab(this.act.jetMap?.() ? "tac" : "map");
     // (the F-35 in the air: the tactical map taken once by itself — the pilot's own choice kept after)
     if ((info.vessel === "f35" || isHeli(info.vessel)) && !this.tacAuto && this.act.jetMap?.()) {
       this.tacAuto = true;

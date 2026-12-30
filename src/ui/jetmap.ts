@@ -7,7 +7,9 @@
 
 import type { MissionMark } from "../controller/mission";
 import type { TrackPoint } from "../controller/owntrack";
+import { mercX, mercY } from "../crew/draw/tiles";
 import { gcLine } from "../game/flightplan";
+import { planetaryNames, searchPlanetaryPlaces } from "../gis/planetary-places";
 import { fmtLatLon, greatCircle } from "../game/geo";
 import { parseCoords } from "../game/geocode";
 import { POIS, searchPois } from "../game/pois";
@@ -22,7 +24,10 @@ import { drawFields } from "../world/runwaydraw";
 import { type Airfield, fieldByCode, fieldShown, fieldsNearCached, RUNWAYS_CREDIT, runwayTileListeners } from "../world/runways";
 import "./chart/chart.css";
 import { ChartGround, Placer, warnFrom } from "./chart/ground";
+import { CATEGORY_COLOUR, type ChartWeather } from "./chart/weather";
+import { type ChartPlan, clockOf as hms, fieldPoint } from "./chart/plan";
 import type { ChartBase } from "./chart/paint";
+import { BODY_RADIUS, type ChartBody } from "./chart/urls";
 import { autoRange, ChartView, MIN_ZOOM } from "./chart/view";
 import { FONT, MONO } from "./hudkit";
 import { el as h } from "./kit";
@@ -56,11 +61,12 @@ export interface JetMapData {
   vs?: number;
   /** the plan's points may be moved, taken out (a helicopter's way to a place: not) */
   editable?: boolean;
-  /** NAV flies the plan */
-  nav?: boolean;
-  /** the mission flown: its places and units, its objectives */
+  /** the mission flown: its places and units; the carriers at sea */
   marks?: MissionMark[];
-  objectives?: { text: string; state: string; optional?: boolean }[];
+  /** the world under it (the Earth when not given): the Moon and Mars have their chart too */
+  body?: ChartBody;
+  /** a spacecraft: a place is landed at, not flown to */
+  space?: boolean;
   /** out of the air: the ground track ahead and the plan's, the sites and the craft on the way (ui/groundtrack.ts chartOver) */
   orbit?: {
     ahead: { lat: number; lon: number }[];
@@ -95,17 +101,8 @@ const SURF: Record<string, () => string> = {
   unknown: () => t("unknown surface"),
 };
 
-const hms = (s: number) =>
-  !Number.isFinite(s)
-    ? "—"
-    : s < 60
-      ? `${Math.round(s)} s`
-      : s < 3600
-        ? `${Math.floor(s / 60)} min ${String(Math.floor(s % 60)).padStart(2, "0")}`
-        : `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
-
 /** What the player may show over the ground, kept in the browser. */
-type LayerId = "terrain" | "names" | "fields" | "traffic" | "trails" | "rings";
+type LayerId = "terrain" | "weather" | "names" | "fields" | "traffic" | "trails" | "rings";
 const LAYERS: { id: LayerId; label: string; tip: string }[] = [
   {
     id: "terrain",
@@ -113,6 +110,14 @@ const LAYERS: { id: LayerId; label: string; tip: string }[] = [
     tip: tr({
       fr: "Le relief à votre hauteur en rouge, juste dessous en ambre",
       en: "The ground at your height in red, just under it in amber",
+    }),
+  },
+  {
+    id: "weather",
+    label: tr({ fr: "Météo", en: "Weather" }),
+    tip: tr({
+      fr: "La pluie ou les nuages du jour, le vent, l'état des terrains",
+      en: "The rain or the day's clouds, the wind, the airfields' conditions",
     }),
   },
   {
@@ -149,7 +154,8 @@ const ICON = {
 };
 const svg = (k: keyof typeof ICON) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 const D = Math.PI / 180;
-const EARTH_R = 6_371_008.8;
+/** the radius of the world shown [m] (its distances) */
+let EARTH_R = BODY_RADIUS.earth;
 const SIZE: Record<string, number> = { large: 0, medium: 1, small: 2, seaplane: 3, heliport: 4 };
 const deg3 = (d: number) => String(((Math.round(d) % 360) + 360) % 360).padStart(3, "0");
 const LETTERS = ["N", "E", "S", "W"].map((l) => t(l));
@@ -162,7 +168,18 @@ export class JetMap {
   private put = new Placer();
   private credit = h("div", "jm-credit");
   private card = h("div", "jm-card");
-  private side = h("div", "jm-side");
+  /** its weather (ui/chart/weather.ts), the page's */
+  weather: ChartWeather | null = null;
+  /** the flight plan beside the whole screen's map (ui/chart/plan.ts), the page's */
+  plan: ChartPlan | null = null;
+  private side: HTMLElement | null = null;
+  setPlan(p: ChartPlan) {
+    this.plan = p;
+    this.side = p.el;
+    p.el.addEventListener("pointerdown", (e) => e.stopPropagation());
+    p.el.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
+    this.stage.append(p.el);
+  }
   private foot = h("div", "jm-foot");
   private tools = h("div", "jm-tools");
   private pop = h("div", "jm-layers");
@@ -171,7 +188,15 @@ export class JetMap {
   northUp = store.get("kerr.jetmap.north") === "1";
   /** the range follows the flight (the panel's map, until the pilot takes it) */
   private auto = store.get("kerr.jetmap.auto") !== "0";
-  private on: Record<LayerId, boolean> = { terrain: true, names: true, fields: true, traffic: true, trails: true, rings: true };
+  private on: Record<LayerId, boolean> = {
+    terrain: true,
+    weather: false,
+    names: true,
+    fields: true,
+    traffic: true,
+    trails: true,
+    rings: true,
+  };
   /** a range asked before the map knows its size, or its latitude [km] */
   private rangeWant: number | null = null;
   /** the panel's zoom, kept while the whole screen has its own */
@@ -186,10 +211,8 @@ export class JetMap {
   onAssign: (member: string | null, target: string | null | undefined) => void = () => {};
   /** an airfield's card's action (RD11): flown direct, added to the plan */
   onField: (action: "direct" | "add", f: Airfield) => void = () => {};
-  /** a place's: flown to, added to the plan */
-  onPlace: (action: "go" | "add", name: string, lat: number, lon: number) => void = () => {};
-  /** a point of the plan: flown direct, taken out, moved (`done`: let go) */
-  onWaypoint: (action: "direct" | "remove" | "move", i: number, at?: { lat: number; lon: number; done: boolean }) => void = () => {};
+  /** a place's: flown to, added to the plan, chosen to land at */
+  onPlace: (action: "go" | "add" | "land", name: string, lat: number, lon: number) => void = () => {};
   /** where each airfield was drawn [CSS px], for the clicks */
   private fieldHits: { f: Airfield; x: number; y: number }[] = [];
   /** zoomed out past the chart's widest: the globe may take over */
@@ -208,7 +231,7 @@ export class JetMap {
     if (now - this.insetAt < 250) return this.inset;
     this.insetAt = now;
     // (the plan beside, else what the foot starts after: the tablet)
-    const l = this.side.offsetWidth ? this.side.offsetLeft + this.side.offsetWidth : this.foot.offsetLeft - 14;
+    const l = this.side?.offsetWidth ? this.side.offsetLeft + this.side.offsetWidth : this.foot.offsetLeft - 14;
     this.inset = { l: l + 14, r: this.tools.offsetWidth + 26, t: this.top(), b: this.foot.offsetHeight + 24 };
     return this.inset;
   }
@@ -225,11 +248,10 @@ export class JetMap {
   /** the place clicked, its pin */
   private pin: { lat: number; lon: number; name: string } | null = null;
   private pointer: { x: number; y: number } | null = null;
+  private size = { w: 0, h: 0 };
   private raf = 0;
   private drawnAt = 0;
   private handledAt = -1e9;
-  private sideKey = "";
-  private sideAt = 0;
   private wpDrag: number | null = null;
   /** the last drawing's time [ms] (measures) */
   drawMs = 0;
@@ -242,7 +264,8 @@ export class JetMap {
     this.ground.lang = numLocale() === "fr-FR" ? "fr" : "en";
     const base = store.get("kerr.chart.base") as ChartBase | null;
     if (base && BASES.some((b) => b.id === base)) this.ground.base = base;
-    const off = new Set((store.get("kerr.chart.off") ?? "").split(","));
+    // (the weather: off until it is asked for)
+    const off = new Set((store.get("kerr.chart.off") ?? "weather").split(","));
     for (const l of LAYERS) this.on[l.id] = !off.has(l.id);
     const r = Number(store.get("kerr.jetmap.km") ?? Number.NaN);
     if (r > 0) this.rangeWant = r;
@@ -251,7 +274,12 @@ export class JetMap {
     store.remove("kerr.jetmap.profile");
     this.buildTools();
     this.buildFind();
-    S.append(this.cv, this.tools, this.pop, this.find, this.side, this.foot, this.credit, this.card);
+    S.append(this.cv, this.tools, this.pop, this.find, this.foot, this.credit, this.card);
+    new ResizeObserver(([e]) => {
+      this.size = { w: Math.round(e!.contentRect.width), h: Math.round(e!.contentRect.height) };
+      this.insetAt = -1e9;
+      this.kick();
+    }).observe(S);
     this.ground.onLoad = () => this.kick();
     runwayTileListeners.add(() => this.kick());
     this.bind();
@@ -341,11 +369,19 @@ export class JetMap {
         e.classList.toggle("on", this.on[id]);
         e.setAttribute("aria-pressed", String(this.on[id]));
       }
-      this.credit.textContent = `${this.ground.credit} · ${RUNWAYS_CREDIT}`;
+      this.credit.textContent = [
+        this.ground.credit,
+        this.ground.body === "earth" ? RUNWAYS_CREDIT : "",
+        this.on.weather ? this.weather?.credit : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
     };
     this.syncPop();
   }
   private syncPop: () => void = () => {};
+  /** a layer shown or put away: the page's own button for the weather follows */
+  onLayers: () => void = () => {};
 
   /** The ground's look (the page's buttons, TARS, the tests). */
   setBase(b: ChartBase) {
@@ -363,6 +399,7 @@ export class JetMap {
         .join(","),
     );
     this.syncPop();
+    this.onLayers();
     this.kick();
   }
 
@@ -380,6 +417,7 @@ export class JetMap {
     let asked = 0;
     const go = (name: string, lat: number, lon: number, f?: Airfield) => {
       list.replaceChildren();
+      box.value = "";
       box.blur();
       this.view.goTo(lat, lon, Math.max(this.view.zoom, f ? 12 : 10));
       if (f) this.showCard(f);
@@ -393,11 +431,11 @@ export class JetMap {
       const rows: [string, string, () => void][] = [];
       const at = parseCoords(q);
       if (at) rows.push([fmtLatLon(at.lat, at.lon), t("place"), () => go(fmtLatLon(at.lat, at.lon, 3), at.lat, at.lon)]);
-      const f = /^[a-z0-9]{3,4}$/i.test(q) ? await fieldByCode(q.toUpperCase()).catch(() => null) : null;
+      const f = this.ground.body === "earth" && /^[a-z0-9]{3,4}$/i.test(q) ? await fieldByCode(q.toUpperCase()).catch(() => null) : null;
       if (id !== asked) return;
       if (f) rows.push([`${f.icao || f.ident} · ${f.name}`, f.city || t("airfield"), () => go(f.name, f.lat, f.lon, f)]);
       const at0 = this.last;
-      const fix = /^[a-z0-9]{2,5}$/i.test(q) && at0 ? await navFind(q, at0).catch(() => null) : null;
+      const fix = this.ground.body === "earth" && /^[a-z0-9]{2,5}$/i.test(q) && at0 ? await navFind(q, at0).catch(() => null) : null;
       if (id !== asked) return;
       if (fix)
         rows.push([
@@ -406,8 +444,12 @@ export class JetMap {
           () => go(fix.id, fix.lat, fix.lon),
         ]);
       if (q.length > 1)
-        for (const p of searchPois(q, POIS, "earth").slice(0, 8))
-          rows.push([p.name[lang], p.about[lang], () => go(p.name[lang], p.lat, p.lon)]);
+        if (this.ground.body !== "earth")
+          for (const p of searchPlanetaryPlaces(this.ground.body, q, 8))
+            rows.push([p.name, `${Math.round(p.diamKm)} km`, () => go(p.name, p.lat, p.lon)]);
+        else
+          for (const p of searchPois(q, POIS, "earth").slice(0, 8))
+            rows.push([p.name[lang], p.about[lang], () => go(p.name[lang], p.lat, p.lon)]);
       list.replaceChildren(
         ...rows.map(([a, b, f2]) => {
           const e = h("button", "jm-hit") as HTMLButtonElement;
@@ -517,7 +559,7 @@ export class JetMap {
       down.ly = e.clientY;
       if (this.wpDrag !== null) {
         const [lat, lon] = this.view.unproject(this.pointer.x, this.pointer.y);
-        this.onWaypoint("move", this.wpDrag, { lat, lon, done: false });
+        this.plan?.move(this.wpDrag, { lat, lon, done: false });
         const w = this.last?.route[this.wpDrag];
         if (w) (w.lat = lat), (w.lon = lon);
       } else {
@@ -537,7 +579,7 @@ export class JetMap {
       down = null;
       if (this.wpDrag !== null && q.moved) {
         const w = this.last?.route[this.wpDrag];
-        if (w) this.onWaypoint("move", this.wpDrag, { lat: w.lat, lon: w.lon, done: true });
+        if (w) this.plan?.move(this.wpDrag, { lat: w.lat, lon: w.lon, done: true });
       } else if (q.moved && performance.now() - q.t < 60) this.view.fling(q.vx, q.vy);
       if (q.moved) suppress = true;
       this.wpDrag = null;
@@ -570,10 +612,8 @@ export class JetMap {
       const r = cv.getBoundingClientRect();
       this.placeAt(e.clientX - r.left, e.clientY - r.top);
     });
-    for (const el of [this.tools, this.pop, this.card, this.side, this.foot])
-      el.addEventListener("pointerdown", (e) => e.stopPropagation());
+    for (const el of [this.tools, this.pop, this.card, this.foot]) el.addEventListener("pointerdown", (e) => e.stopPropagation());
     this.card.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
-    this.side.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
   }
 
   /** A click: the nearest track; else an approach drawn or a runway's end (AP4); else an airfield's card (RD11); else — the whole screen —
@@ -598,6 +638,21 @@ export class JetMap {
         const F = this.last.appr.field;
         if (a.best.approach) this.onApproach("choose", F, a.best.approach);
         else if (a.best.rwy) this.onApproach("end", F, a.best.rwy);
+        return this.kick();
+      }
+    }
+    if (!tk && this.full && this.plan) {
+      const w = near(this.wpHits, 12).best;
+      if (w) {
+        this.plan.select(w.i);
+        return this.kick();
+      }
+      // (the plan traced: each click a point of it, an airfield's its own)
+      if (this.plan.tracing) {
+        const f = near(this.fieldHits, 12).best;
+        const [lat, lon] = this.view.unproject(x, y);
+        if (f) this.plan.add(fieldPoint(f.f));
+        else this.plan.addPlace(lat, lon);
         return this.kick();
       }
     }
@@ -645,7 +700,7 @@ export class JetMap {
     c.append(h("div", "jm-card-code", name || tr({ fr: "Ce lieu", en: "This place" })), h("div", "jm-card-row", fmtLatLon(lat, lon, 4)));
     const facts = [
       g ? `${deg3(g.bearingDeg)}° · ${U.fDist(g.dist, 1)}` : "",
-      z !== null ? `${t("Elevation")} ${U.fAlt(Math.max(z, 0))}` : "",
+      z !== null ? `${t("Elevation")} ${U.fAlt(this.ground.body === "earth" ? Math.max(z, 0) : z)}` : "",
       g && d && d.gs > 20 ? hms(g.dist / d.gs) : "",
     ].filter(Boolean);
     c.append(h("div", "jm-card-row", facts.join(" · ")));
@@ -664,7 +719,8 @@ export class JetMap {
       };
       acts.append(e);
     };
-    b(t("Fly to"), "jm-go", () => this.onPlace("go", say, lat, lon));
+    if (d?.space) b(tr({ fr: "Atterrir ici", en: "Land here" }), "jm-land", () => this.onPlace("land", say, lat, lon));
+    else b(t("Fly to"), "jm-go", () => this.onPlace("go", say, lat, lon));
     if (d?.editable) b(t("Add to the plan"), "jm-add-place", () => this.onPlace("add", say, lat, lon));
     acts.append(this.cross());
     c.append(acts);
@@ -775,6 +831,14 @@ export class JetMap {
         `${w.le}/${w.he} · ${Math.round(U.alt(w.len))} ${U.altName} · ${(SURF[w.surface] ?? SURF.unknown!)()}${w.lit ? " · ☼" : ""}${w.approx ? " ≈" : ""}`,
         "jm-card-row",
       );
+    const wx = this.weather?.said(f.lat, f.lon, U);
+    if (wx) {
+      const e = h("div", "jm-card-wx");
+      const k = h("b", "", wx.category);
+      k.style.background = CATEGORY_COLOUR[wx.category];
+      e.append(k, ...wx.lines.map((l) => h("span", "", l)));
+      c.append(e);
+    }
     // (its approaches — PLAN-APPROCHES AP4 —: the automatic choice and why; each end, the wind on it, its approaches to choose)
     const info = this.fieldInfo(f);
     const code = f.icao || f.ident;
@@ -902,6 +966,7 @@ export class JetMap {
   state() {
     const V = this.view;
     return {
+      body: this.ground.body,
       lat: V.lat,
       lon: V.lon,
       rangeKm: this.rangeKm,
@@ -919,6 +984,28 @@ export class JetMap {
   goTo(lat: number, lon: number, km?: number) {
     this.view.goTo(lat, lon, km ? this.view.zoomForRange(km, lat) : undefined);
     this.kick();
+  }
+
+  /** A place's point on the page [CSS px] (tests). */
+  screenOf(lat: number, lon: number) {
+    const r = this.cv.getBoundingClientRect();
+    const [x, y] = this.view.project(lat, lon);
+    return { x: r.left + x, y: r.top + y };
+  }
+  /** The craft and the mission's places in one view. */
+  frameMission() {
+    const d = this.last;
+    const M = d?.marks ?? [];
+    if (!d || !M.length) return this.view.recentre();
+    const la = [d.lat, ...M.map((m) => m.lat)],
+      lo = [d.lon, ...M.map((m) => m.lon)];
+    const s = Math.min(...la),
+      n = Math.max(...la),
+      w = Math.min(...lo),
+      e = Math.max(...lo);
+    const lat = (s + n) / 2;
+    const km = Math.max((n - s) * 55.6, ((e - w) * 55.6 * Math.cos(lat * D)) / Math.max(1, this.view.w / this.view.h));
+    this.goTo(lat, (w + e) / 2, Math.max(8, km * 1.25));
   }
 
   /** What TARS and the automation ask of it, in one call. */
@@ -951,13 +1038,14 @@ export class JetMap {
 
   private render() {
     const d = this.last;
-    const w = this.stage.clientWidth,
-      H = this.stage.clientHeight;
+    // (its size as last told: asked of the page at each drawing, it made the whole page laid out again)
+    const { w, h: H } = this.size;
     if (!d || w < 40 || H < 40) return;
     const t0 = performance.now();
     const dt = Math.min(0.1, (t0 - this.drawnAt) / 1000);
     this.drawnAt = t0;
     const V = this.view;
+    this.world(d.body ?? "earth");
     const full = !!this.stage.closest(".mapview");
     if (full !== this.full) this.setFull(full);
     const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -982,13 +1070,21 @@ export class JetMap {
     let more = V.step(dt);
     const c = cv.getContext("2d")!;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.fillStyle = this.ground.base === "relief" ? "#b4d6e8" : "#0c1a24";
+    c.fillStyle = this.ground.body !== "earth" ? "#14161a" : this.ground.base === "relief" ? "#b4d6e8" : "#0c1a24";
     c.fillRect(0, 0, w, H);
     const under = this.ground.heightAt(d.lat, d.lon);
     // (its height over the ground: the flight's own figure, else the chart's relief)
     if (d.agl === undefined && under !== null && !d.orbit) d.agl = d.alt - Math.max(0, under);
+    // (off the Earth the relief's own zero is not the altitude's: the craft placed over the relief by its height on it)
+    const off = this.ground.body !== "earth";
+    const level = off ? (under ?? 0) + (d.agl ?? d.alt) : d.alt;
     const agl = d.agl ?? d.alt;
-    this.ground.warn = this.on.terrain ? { alt: d.alt, agl } : null;
+    // (nor parked: nothing to warn of)
+    const parked = agl < 12 && d.gs < 12;
+    this.ground.warn = this.on.terrain && !parked && !(off && (under === null || agl > 20_000)) ? { alt: level, agl } : null;
+    const wx = this.on.weather && !off ? this.weather : null;
+    if (wx) wx.dress(this.ground);
+    else this.ground.skin = null;
     more = this.ground.draw(c, V, dpr, t0) || more;
     const U = unitsFor(this.s);
     // (the craft's own place and the map's controls: no name over them)
@@ -1006,10 +1102,38 @@ export class JetMap {
           few: !full && w < 420,
           alt: (m) => `${Math.round(U.alt(m)).toLocaleString(numLocale())}`,
         }) || more;
+    if (wx && full) wx.wind(c, V, this.put, this.ground.base === "relief");
     this.overlay(c, d, U, full);
     this.syncDom(d, U, full);
     this.drawMs = performance.now() - t0;
     if (more) this.kick();
+  }
+
+  /** Another world under the craft: its ground, its names, its size; the Earth's own — the plan, the weather — with it. */
+  private world(b: ChartBody) {
+    if (b === this.ground.body) return;
+    this.ground.body = b;
+    EARTH_R = BODY_RADIUS[b];
+    this.view.k = BODY_RADIUS[b] / BODY_RADIUS.earth;
+    this.stage.dataset.body = b;
+    this.ground.places =
+      b === "earth"
+        ? []
+        : planetaryNames(b).map((p) => ({
+            k: p.kind === "landing" ? "town" : p.diamKm > 700 ? "country" : p.diamKm > 250 ? "state" : "village",
+            text: p.name,
+            x: mercX(p.lon),
+            y: mercY(p.lat),
+            // (the wide ones from afar, the small ones close in; the landing sites from a continent's view)
+            rank: p.kind === "landing" ? 62 : Math.max(0, 110 - 14 * Math.log2(Math.max(p.diamKm, 1) + 1)),
+          }));
+    const box = this.find.querySelector("input")!;
+    box.placeholder =
+      b === "earth"
+        ? tr({ fr: "Aérodrome, lieu, coordonnées", en: "Airfield, place, coordinates" })
+        : tr({ fr: "Cratère, site, coordonnées", en: "Crater, site, coordinates" });
+    this.closeCard();
+    this.syncPop();
   }
 
   private setFull(full: boolean) {
@@ -1018,6 +1142,7 @@ export class JetMap {
     this.stage.classList.toggle("full", full);
     this.pop.hidden = true;
     this.closeCard();
+    if (!full) this.plan?.named(false);
     if (full) {
       this.miniZoom = this.view.zoomTo;
     } else {
@@ -1172,7 +1297,7 @@ export class JetMap {
     // flight plan's magenta — over the trace and the path ahead: the runway under the craft never hidden by its own
     // approach's trace
     this.fieldHits = [];
-    if (this.on.fields) {
+    if (this.on.fields && this.ground.body === "earth") {
       const reach = (Math.hypot(w, H) / 2) * mpp;
       const step = 2 ** Math.round(Math.log2(reach));
       const mine = new Set(d.route.map((p) => p.name.toUpperCase()));
@@ -1210,6 +1335,7 @@ export class JetMap {
         box: { x: 0, y: 0, w, h: H },
         hit: (f, x, y) => this.fieldHits.push({ f, x, y }),
       });
+      if (this.on.weather) this.weather?.fields(c, this.fieldHits, this.put, U, full);
     }
     // the approach (PLAN-APPROCHES AP4): engaged magenta, chosen cyan — its cone, fixes, join, missed approach, hold; the
     // field's others faint, each a place to click
@@ -1227,7 +1353,8 @@ export class JetMap {
       const [x, y] = at(P.lat, P.lon);
       if (x < -10 || x > w + 10 || y < -10 || y > H + 10) continue;
       const sensed = P.sensors !== 0 && P.state !== "truth";
-      if (!sensed && P.kind !== "missile") continue;
+      // (the civil traffic tells its own place to all — ADS-B —: drawn faint where no sensor holds it)
+      if (!sensed && P.kind !== "missile" && P.side !== "traffic") continue;
       if (!this.on.traffic && P.side === "traffic" && !P.selected && !P.locked && !P.tcas) continue;
       const side: SymSide = P.kind === "missile" ? (P.msl?.ours ? "friend" : "hostile") : sideFor(P, false);
       // (its trail — RD7 —: a line fading into the past, the map's style; a missile's its smoke's way)
@@ -1567,6 +1694,7 @@ export class JetMap {
       e0 = way.at(-2);
     const hd = e0 && e.s > 1 ? greatCircle(e0.lat, e0.lon, e.lat, e.lon, EARTH_R).bearingDeg * D : d.hdg;
     let k = 0;
+    const off = this.ground.body !== "earth";
     const hs: (number | null)[] = [];
     for (let i = 0; i <= n; i++) {
       const s = (reach * i) / n;
@@ -1584,11 +1712,14 @@ export class JetMap {
         lon = a.lon + (z.lon - a.lon) * f;
       }
       const v = this.ground.heightAt(lat, lon);
-      hs.push(v === null ? null : Math.max(0, v));
+      hs.push(v === null ? null : off ? v : Math.max(0, v));
     }
-    const top = Math.max(d.alt * 1.15 + 150, ...hs.map((v) => (v ?? 0) * 1.1 + 100));
+    // (off the Earth: over the relief's own zero, the lowest ground at the foot)
+    const low = off ? Math.min(...hs.filter((v): v is number => v !== null), 0) : 0;
+    const alt = off ? (hs[0] ?? 0) + (d.agl ?? 0) : d.alt;
+    const top = Math.max(alt - low, ...hs.map((v) => (v ?? low) - low)) * 1.12 + 120;
     const X = (i: number) => b.x + (b.w * i) / n,
-      Y = (v: number) => b.y + b.h - (b.h * v) / top;
+      Y = (v: number) => b.y + b.h - (b.h * (v - low)) / top;
     c.save();
     c.fillStyle = "rgba(5, 11, 18, 0.86)";
     c.strokeStyle = "rgba(150, 210, 245, 0.28)";
@@ -1599,7 +1730,7 @@ export class JetMap {
     c.stroke();
     c.clip();
     const agl = d.agl ?? d.alt - (hs[0] ?? 0);
-    const [lo, hi] = warnFrom(d.alt, agl);
+    const [lo, hi] = warnFrom(alt, agl);
     for (let i = 0; i < n; i++) {
       const v = hs[i],
         z = hs[i + 1];
@@ -1607,10 +1738,10 @@ export class JetMap {
       const m = Math.max(v, z);
       c.fillStyle = m >= hi ? "#c43a30" : m >= lo ? "#b98433" : "#4c5f63";
       c.beginPath();
-      c.moveTo(X(i), Y(0));
+      c.moveTo(X(i), Y(low));
       c.lineTo(X(i), Y(v));
       c.lineTo(X(i + 1) + 0.6, Y(z));
-      c.lineTo(X(i + 1) + 0.6, Y(0));
+      c.lineTo(X(i + 1) + 0.6, Y(low));
       c.fill();
     }
     // (the way flown: the climb kept)
@@ -1619,18 +1750,18 @@ export class JetMap {
     c.strokeStyle = "#ffffff";
     c.lineWidth = 1.5;
     c.beginPath();
-    c.moveTo(X(0) + 12, Y(d.alt));
-    c.lineTo(X(n), Y(d.alt + slope * reach));
+    c.moveTo(X(0) + 12, Y(alt));
+    c.lineTo(X(n), Y(alt + slope * reach));
     c.stroke();
     c.setLineDash([]);
     c.beginPath();
-    c.moveTo(X(0) + 14, Y(d.alt));
-    c.lineTo(X(0) + 3, Y(d.alt) - 4.5);
-    c.lineTo(X(0) + 3, Y(d.alt) + 4.5);
+    c.moveTo(X(0) + 14, Y(alt));
+    c.lineTo(X(0) + 3, Y(alt) - 4.5);
+    c.lineTo(X(0) + 3, Y(alt) + 4.5);
     c.closePath();
     c.fillStyle = "#ffffff";
     c.fill();
-    text(U.fAlt(d.alt), X(0) + 18, Y(d.alt) - 9, "#ffffff", 10.5);
+    text(U.fAlt(d.alt), X(0) + 18, Y(alt) - 9, "#ffffff", 10.5);
     text(U.fDist(reach, 0), b.x + b.w - 5, b.y + 9, "#b9d4e4", 10.5, "right");
     c.restore();
   }
@@ -1674,11 +1805,7 @@ export class JetMap {
     const i = V.inset;
     this.stage.style.setProperty("--jm-l", `${i.l}px`);
     this.stage.style.setProperty("--jm-t", `${i.t}px`);
-    const now = performance.now();
-    if (now - this.sideAt > 250) {
-      this.sideAt = now;
-      this.syncSide(d, U);
-    }
+    this.plan?.sync(performance.now());
     // the foot: the flight's figures, what is under the pointer
     const next = d.route.find((p) => p.active);
     const g = next ? greatCircle(d.lat, d.lon, next.lat, next.lon, EARTH_R) : null;
@@ -1717,71 +1844,6 @@ export class JetMap {
         return e;
       }),
     );
-  }
-
-  /** Beside the map: the objectives, the plan — its points, their legs, flown direct, taken out. */
-  private syncSide(d: JetMapData, U: Units) {
-    const O = d.objectives ?? [];
-    const act = d.route.findIndex((p) => p.active);
-    let total = 0;
-    const rows = d.route.map((p, i) => {
-      const from = i === act || (act < 0 && i === 0) ? d : i > 0 ? d.route[i - 1]! : d;
-      const g = greatCircle(from.lat, from.lon, p.lat, p.lon, EARTH_R);
-      const past = act >= 0 && i < act;
-      if (!past) total += g.dist;
-      return { p, i, past, g, eta: past || d.gs < 20 ? "" : hms(total / d.gs) };
-    });
-    const key = JSON.stringify([
-      O,
-      rows.map((r) => [r.p.name, r.p.active, r.past, Math.round(r.g.dist / 500), r.eta]),
-      d.editable,
-      d.nav,
-      U.sys,
-    ]);
-    if (key === this.sideKey || this.side.matches(":active")) return;
-    this.sideKey = key;
-    const out: HTMLElement[] = [];
-    if (O.length) {
-      out.push(h("h4", "", t("Objectives")));
-      for (const o of O) out.push(h("div", `jm-obj ${o.state}${o.optional ? " opt" : ""}`, o.text));
-    }
-    const head = h("h4", "", t("Flight plan"));
-    if (rows.length) head.append(h("small", "", `${U.fDist(total, 0)}${d.gs > 20 ? ` · ${hms(total / d.gs)}` : ""}`));
-    out.push(head);
-    if (!rows.length)
-      out.push(
-        h(
-          "p",
-          "jm-none",
-          tr({
-            fr: "Cliquez un lieu ou un aérodrome pour y aller ou l'ajouter au plan.",
-            en: "Click a place or an airfield to fly there or add it to the plan.",
-          }),
-        ),
-      );
-    for (const r of rows) {
-      const e = h("div", `jm-wp${r.p.active ? " on" : ""}${r.past ? " past" : ""}`);
-      const name = h("button", "jm-wp-n") as HTMLButtonElement;
-      name.append(h("b", "", r.p.name), h("small", "", `${deg3(r.g.bearingDeg)}° · ${U.fDist(r.g.dist, 1)}${r.eta ? ` · ${r.eta}` : ""}`));
-      name.dataset.testid = `jm-wp-${r.i}`;
-      name.onclick = () => this.goTo(r.p.lat, r.p.lon);
-      e.append(name);
-      if (d.editable) {
-        const b = (label: string, tip: string, id: string, f: () => void) => {
-          const q = h("button", "jm-wp-a", label) as HTMLButtonElement;
-          q.dataset.tip = tip;
-          q.dataset.testid = `${id}-${r.i}`;
-          q.setAttribute("aria-label", tip);
-          q.onclick = () => (f(), (this.sideKey = ""));
-          e.append(q);
-        };
-        if (!r.p.active)
-          b("→", tr({ fr: "Direct vers ce point", en: "Direct to this point" }), "jm-wp-direct", () => this.onWaypoint("direct", r.i));
-        b("×", t("Remove"), "jm-wp-remove", () => this.onWaypoint("remove", r.i));
-      }
-      out.push(e);
-    }
-    this.side.replaceChildren(...out);
   }
 
   /** Where the approach's parts were drawn [CSS px] (tests). */

@@ -1,5 +1,5 @@
 // The CameraController — a plane's flight plan flown (docs/PLAN-F35.md, F8; game/flightplan.ts): the route
-// edited (ui/routepanel.ts), its lateral guidance (LNAV) setting the heading hold's target, its vertical one
+// edited (ui/chart/plan.ts), its lateral guidance (LNAV) setting the heading hold's target, its vertical one
 // (VNAV) the altitude hold's and the autothrottle's, every frame, through the jet's systems (controller/jet.ts).
 // The stick rolled takes LNAV off (the heading then held), pulled or pushed VNAV (the altitude); the plan's
 // end reached, the holds keep what they had. The bingo: the fuel home with its reserve, called once crossed.

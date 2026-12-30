@@ -6,6 +6,8 @@ const PLACES: Record<string, { lat: number; lon: number; alt: number; hdg: numbe
   marseille: { lat: 43.32, lon: 5.42, alt: 1500, hdg: 305, gs: 140 },
   nice: { lat: 43.62, lon: 7.12, alt: 900, hdg: 214, gs: 90 },
   paris: { lat: 48.9, lon: 2.4, alt: 1200, hdg: 60, gs: 120 },
+  moon: { lat: 9.2, lon: -18.4, alt: 40_000, hdg: 268, gs: 1650 },
+  mars: { lat: -5.2, lon: 138.2, alt: 9000, hdg: 40, gs: 400 },
   la: { lat: 33.93, lon: -118.3, alt: 800, hdg: 262, gs: 80 },
 };
 /** A flight's picture, made up: a turn behind, a turn ahead, a plan, some tracks. */
@@ -58,6 +60,7 @@ export function fixture(at: string): JetMapData {
     lon: P.lon + e / (111195 * Math.cos(P.lat * D)),
     active,
   });
+  const world = at === "moon" || at === "mars" ? { body: at, space: true, editable: false, agl: P.alt, tracks: [], route: [] } : {};
   return {
     lat: P.lat,
     lon: P.lon,
@@ -68,6 +71,7 @@ export function fixture(at: string): JetMapData {
     pred,
     trailT: 0,
     appr: null,
+    editable: true,
     team: [],
     tracks: [
       T("a", "AFR61BL", 9000, 4000, 1200, {}),
@@ -77,5 +81,6 @@ export function fixture(at: string): JetMapData {
       T("e", "SA-8", 5000, -11000, -900, { side: "hostile", iff: "hostile", kind: "ground", v: [0, 0, 0] }),
     ],
     route: [wp("PPOS", -20000, -12000), wp("ALFA", 12000, 9000, true), wp("BRAVO", 38000, 14000), wp("LSGG", -39000, 38000)],
+    ...world,
   } as unknown as JetMapData;
 }

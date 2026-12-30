@@ -6,6 +6,7 @@ import { FONT } from "../hudkit";
 import { mercX, mercY } from "../../crew/draw/tiles";
 import { type ChartDone, type ChartJob, makeTile } from "./load";
 import { type ChartBase, type ChartLabel, HEIGHTS_N } from "./paint";
+import type { ChartBody } from "./urls";
 import type { ChartView } from "./view";
 
 interface Tile {
@@ -80,8 +81,13 @@ function ask(job: Omit<ChartJob, "id">): Promise<ChartDone> {
 export class ChartGround {
   base: ChartBase = "night";
   lang: "fr" | "en" = "en";
+  /** the world shown, and its names when no tile carries them */
+  body: ChartBody = "earth";
+  places: ChartLabel[] = [];
   /** the craft's height over the sea and over the ground [m]: the terrain's warning drawn for it (null: none) */
   warn: { alt: number; agl: number } | null = null;
+  /** a picture laid over each tile — the weather's —, or null */
+  skin: ((z: number, x: number, y: number) => CanvasImageSource | null) | null = null;
   /** a tile came: the owner draws again */
   onLoad: () => void = () => {};
   /** the last tile's painting [ms] (measures) */
@@ -95,6 +101,7 @@ export class ChartGround {
   private level = 0;
 
   get credit() {
+    if (this.body !== "earth") return this.body === "moon" ? "NASA Moon Trek · LRO WAC, LOLA" : "NASA Mars Trek · Viking MDIM 2.1, MOLA";
     return this.base === "satellite"
       ? "© OpenStreetMap · OpenFreeMap · NASA GIBS · Sentinel-2 cloudless by EOX"
       : "© OpenStreetMap · OpenFreeMap · Terrarium";
@@ -108,7 +115,7 @@ export class ChartGround {
   }
 
   private key(z: number, x: number, y: number) {
-    return `${this.base}${this.lang}/${z}/${x}/${y}`;
+    return `${this.body}${this.base}${this.lang}/${z}/${x}/${y}`;
   }
   private load(z: number, x: number, y: number, px: number, now: number) {
     const k = this.key(z, x, y);
@@ -119,7 +126,7 @@ export class ChartGround {
     this.tiles.set(k, t);
     this.flying++;
     const tile = t;
-    void ask({ z, x, y, px, base: this.base, lang: this.lang })
+    void ask({ z, x, y, px, base: this.base, lang: this.lang, body: this.body })
       .catch((e): ChartDone => ({ id: 0, error: String(e) }))
       .then((r) => {
         this.flying--;
@@ -212,6 +219,8 @@ export class ChartGround {
         c.globalAlpha = 1;
       }
       this.seen.push({ own: !!t?.bmp, t: stand });
+      const cloth = this.skin?.(z, wx, q.y);
+      if (cloth) c.drawImage(cloth, q.sx, q.sy, size + lap, size + lap);
       if (this.warn && t?.heights) this.drawWarn(c, t, q.sx, q.sy, size + lap);
     }
     c.restore();
@@ -285,6 +294,9 @@ export class ChartGround {
   /** The names over the ground, upright; true while one still fades. `few`: a small map's, the greatest alone. */
   names(c: CanvasRenderingContext2D, V: ChartView, put: Placer, dt: number, o: { few: boolean; alt: (m: number) => string }): boolean {
     const all: ChartLabel[] = [];
+    // (a world's named places: those wide enough for the view, or its landing sites)
+    for (const p of this.places) if (p.rank < 20 + V.zoom * 12) all.push(p);
+
     const had = new Set<Tile>();
     for (const s of this.seen)
       if (s.t && !had.has(s.t)) {

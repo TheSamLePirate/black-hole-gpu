@@ -2,8 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { warnFrom, Placer } from "../src/ui/chart/ground";
 import { vectorZ } from "../src/ui/chart/load";
 import { cropHeights, heightsOf } from "../src/ui/chart/paint";
+import { nextName } from "../src/ui/chart/plan";
+import { boxOf, demLevel } from "../src/ui/chart/planets";
+import { barb, ChartWeather } from "../src/ui/chart/weather";
 import * as urls from "../src/ui/chart/urls";
 import { autoRange, ChartView, MAX_ZOOM, MIN_ZOOM } from "../src/ui/chart/view";
+import { unitsOf } from "../src/ui/unitsys";
 import * as earth from "../src/system/earth-tiles";
 
 // The flight's chart (docs/PLAN-CARTES-AAA.md C1): its view's mathematics, its files, its heights — no canvas.
@@ -149,5 +153,49 @@ describe("the chart's ground", () => {
     expect(p.put(51, 0, 90, 10)).toBe(true);
     p.clear();
     expect(p.put(40, 5, 90, 15)).toBe(true);
+  });
+});
+
+describe("the plan, the weather, the other worlds", () => {
+  test("a point laid by hand takes the next free number", () => {
+    expect(nextName([])).toBe("WP01");
+    expect(nextName([{ name: "PPOS" }, { name: "WP01" }, { name: "WP07" }, { name: "LFML" }])).toBe("WP08");
+  });
+
+  test("a wind barb's strokes: 5, 10 and 50 kt", () => {
+    expect(barb(2)).toEqual({ flags: 0, long: 0, short: 0 });
+    expect(barb(15)).toEqual({ flags: 0, long: 1, short: 1 });
+    expect(barb(65)).toEqual({ flags: 1, long: 1, short: 1 });
+    expect(barb(48)).toEqual({ flags: 1, long: 0, short: 0 });
+  });
+
+  test("the chart's weather is the weather flown: a preset everywhere; the real one unsaid until it is in", () => {
+    const src = { days: () => 9500, real: () => null, at: () => null, mosaic: () => null };
+    const storm = new ChartWeather({ weather: "storm", wind: 1 } as never, src);
+    expect(storm.said(43, 5, unitsOf("metric"))!.category).not.toBe("VFR");
+    expect(storm.at(43, 5)).toEqual(storm.at(-20, 140));
+    expect(new ChartWeather({ weather: "real", wind: 1 } as never, src).said(43, 5, unitsOf("metric"))).toBeNull();
+  });
+
+  test("the Moon's and Mars's tiles: their box, the heights fine enough and never too many", () => {
+    const b = boxOf(1, 0, 0);
+    expect([b.w, b.e, b.s]).toEqual([-180, 0, 0]);
+    expect(b.n).toBeCloseTo(85.0511, 3);
+    // (a view of a continent: no heights; from there on, tiles of heights at least as wide as the chart's, 1° at the finest)
+    expect(demLevel(4)).toBeNull();
+    expect(demLevel(6)).toBe(3);
+    for (let z = 6; z <= 18; z++) expect(2 ** demLevel(z)!).toBeGreaterThanOrEqual(Math.min(360 / 2 ** z, 8));
+    expect(demLevel(18)).toBe(0);
+  });
+
+  test("a distance on the Moon is the Moon's", () => {
+    const v = view();
+    v.setZoom(v.zoomForRange(50));
+    const z = v.zoom;
+    v.k = urls.BODY_RADIUS.moon / urls.BODY_RADIUS.earth;
+    expect(v.rangeKm).toBeCloseTo(50 * v.k, 6);
+    v.setZoom(v.zoomForRange(50));
+    expect(v.rangeKm).toBeCloseTo(50, 6);
+    expect(v.zoom).toBeLessThan(z);
   });
 });

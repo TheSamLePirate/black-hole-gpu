@@ -46,6 +46,8 @@ export interface OrbitPicture {
   R: number;
   name: string;
   target?: { name: string; r: V3; el: Elements } | null;
+  /** the orbit an operation previewed makes */
+  after?: Elements | null;
   /** the burns to come: where the craft will be */
   burns: V3[];
   /** a height written out */
@@ -81,13 +83,23 @@ export function drawOrbit(cv: HTMLCanvasElement, w: number, h: number, p: OrbitP
   const far = open1 ? Math.max(3 * el.rp, 1.4 * len(p.r)) : el.ra;
   // (the target's orbit within reach: in the picture; far beyond: its direction alone)
   const tNear = !!p.target && p.target.el.e < 1 && p.target.el.ra < 6 * far;
-  const rMax = Math.max(far, tNear ? p.target!.el.ra : 0, p.R * 1.02);
+  const af = p.after && p.after.e < 1 && p.after.ra < 8 * far ? p.after : null;
+  const rMax = Math.max(far, af ? af.ra : 0, tNear ? p.target!.el.ra : 0, p.R * 1.02);
   const S = radial(p.R, rMax, Math.min(h / 2 - 13, w / 2 - 74));
   const put = (q: [number, number]): [number, number] => {
     const r = Math.hypot(q[0], q[1]) || 1;
     const d = S.at(r);
     return [cx + (q[0] / r) * d, cy - (q[1] / r) * d];
   };
+  // (the screen's own marks: a circle every quarter, the periapsis' line across)
+  c.strokeStyle = "rgba(127, 190, 225, 0.1)";
+  c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(6, cy);
+  c.lineTo(w - 6, cy);
+  c.moveTo(cx, 6);
+  c.lineTo(cx, h - 6);
+  c.stroke();
   // the world
   const rb = S.at(p.R);
   const [lit, dark] = WORLD[p.name] ?? ["#7f97ab", "#26323d"];
@@ -160,6 +172,10 @@ export function drawOrbit(cv: HTMLCanvasElement, w: number, h: number, p: OrbitP
     const r = semi / (1 + el.e * Math.cos(nu));
     own.push(add(scale(ax, r * Math.cos(nu)), ay, r * Math.sin(nu)));
   }
+  if (af) {
+    ring(turn(af), "rgba(200, 150, 255, 0.2)", 6, []);
+    ring(turn(af), "#c896ff", 2, [6, 4]);
+  }
   ring(own, "rgba(127, 220, 255, 0.22)", 6, []);
   ring(own, CYAN, 2, []);
   // its lowest and highest points
@@ -223,6 +239,32 @@ function turn(el: Elements): V3[] {
     const r = (el.rp * (1 + el.e)) / (1 + el.e * Math.cos(nu));
     return add(scale(el.P, r * Math.cos(nu)), el.Q, r * Math.sin(nu));
   });
+}
+
+/** The time left to what comes next, as an arc that closes. */
+export function drawClock(cv: HTMLCanvasElement, size: number, left: number, span: number, burn: boolean) {
+  const c = open(cv, size, size);
+  const m = size / 2,
+    r = m - 5;
+  c.lineWidth = 5;
+  c.strokeStyle = "rgba(140, 190, 225, 0.2)";
+  c.beginPath();
+  c.arc(m, m, r, 0, TAU);
+  c.stroke();
+  const f = Math.min(1, Math.max(0, 1 - left / Math.max(span, 1e-9)));
+  c.strokeStyle = burn ? AMBER : CYAN;
+  c.beginPath();
+  c.arc(m, m, r, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, f) * TAU);
+  c.stroke();
+  c.fillStyle = c.strokeStyle;
+  c.save();
+  c.translate(m, m);
+  if (burn) c.rotate(Math.PI / 4);
+  c.beginPath();
+  if (burn) c.rect(-5, -5, 10, 10);
+  else c.arc(0, 0, 4.5, 0, TAU);
+  c.fill();
+  c.restore();
 }
 
 /** The target's phase ahead of the craft, on a dial; the arc a transfer wants, lit when it is there. */

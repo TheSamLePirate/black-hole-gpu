@@ -214,7 +214,8 @@ import { type TitleDeparture, TitleScreen } from "./ui/title/title";
 import { MissionSelect } from "./ui/missions";
 import { PlacePanel } from "./ui/placepanel";
 import { MissionPlanPanel } from "./ui/missionplan";
-import { RoutePanel } from "./ui/routepanel";
+import { ChartPlan, fieldPoint } from "./ui/chart/plan";
+import { airPrograms } from "./ui/fc/air";
 import { FleetPanel } from "./ui/fleetpanel";
 import { CHALLENGES } from "./game/challenges";
 import { SCENARIOS } from "./game/scenarios";
@@ -234,7 +235,6 @@ import { openViews, type ViewsHost } from "./ui/views";
 import { CREW_VOICES, ROLE_VOICE, roleOfLine } from "./game/radio";
 import { threatRole } from "./game/threats";
 import { findRunway, runwayOf } from "./controller/ils";
-import { MissionMap } from "./ui/missionmap";
 import { briefMission, CraftRefused, debriefMission, flyMission, MissionHud, takeF35 } from "./ui/airmission";
 import { AIR_MISSIONS } from "./game/airmissions";
 import { checkMission, type MissionSpec } from "./game/mission";
@@ -4184,6 +4184,14 @@ async function main() {
       this.frames = this.draws = this.ms = this.max = this.up = this.read = 0;
     },
   };
+  /** the mission's marks, and every carrier at sea */
+  const chartMarks = () => {
+    const marks = camera.missionMarks();
+    for (const k of camera.carrierNow())
+      if (!marks.some((m) => m.kind === "carrier" && Math.abs(m.lat - k.P.lat) < 1e-3))
+        marks.push({ kind: "carrier", lat: k.P.lat, lon: k.P.lon, hdg: (k.sp.heading * 180) / Math.PI, label: k.sp.kind });
+    return marks;
+  };
   const flightHud: FlightHud = new FlightHud(settings, {
     // (the tactical map — ui/jetmap.ts, PLAN-RADAR-AAA RD15: the craft over the Earth in its air, its trace, its path
     // ahead, its plan, the airfields, the picture)
@@ -4194,7 +4202,18 @@ async function main() {
       // (PLAN-CARTES-AAA C3: any craft over the Earth — flying, rolling, parked, in orbit —; before, in its air alone)
       if (!camera.piloting) return null;
       const g = camera.geoNow();
-      if (!g || g.alt > 3e6) return null;
+      if (!g) {
+        // (the Moon, Mars: their own chart — C7)
+        const o = flightHud.chartOver();
+        if (!o || o.body === "earth" || o.alt > 1e7) return null;
+        return {
+          ...{ body: o.body, lat: o.lat, lon: o.lon, alt: o.alt, agl: o.agl, hdg: o.hdg, gs: o.gs, space: true, editable: false },
+          ...{ pred: [], tracks: [], route: [], appr: null, team: [] },
+          trail: o.past.map((p, t) => ({ ...p, alt: 12_000, t })),
+          orbit: { ahead: o.ahead, plan: o.plan, points: o.points },
+        };
+      }
+      if (g.alt > 3e6) return null;
       const orbiting = !camera.airFlight.inAir && !heli && !camera.landed && !camera.ourLanded && !camera.rolling && g.alt > 60_000;
       const att = camera.attitudeNow() as { heading?: number };
       const N = camera.nav;
@@ -4212,14 +4231,9 @@ async function main() {
         pred: orbiting || g.gs < 2 ? [] : camera.ownPrediction(ahead, ahead > 120 ? 10 : 5),
         vs: g.vs,
         orbit: orbiting ? flightHud.chartOver() : null,
-        editable: !heli && !camera.followsOther,
-        nav: N.on.l,
-        marks: camera.missionMarks(),
-        objectives: camera.mission?.run.spec.objectives.map((o) => ({
-          text: o.text,
-          state: camera.mission!.run.state[o.id] ?? "waiting",
-          optional: o.optional,
-        })),
+        space: isSpacecraft(fleet.active),
+        editable: !camera.followsOther && !heli?.to,
+        marks: chartMarks(),
         tracks: camera.picture?.tracks ?? [],
         trailT: camera.trailT,
         // (W13e — the team and their targets: the map's lines, its track cards' buttons)
@@ -4252,33 +4266,17 @@ async function main() {
     // (a place of the tactical map — PLAN-CARTES-AAA C2 —: the mission map's « Fly to », or one point more at the plan's end)
     placeAction: (action, name, lat, lon) => {
       if (action === "go") return void panel.toast(camera.routeFlyTo(name, lat, lon));
-      const W = camera.nav.route.wps;
-      const g = camera.geoNow();
-      // (a plan begun: from here, as « Fly to » begins it)
-      if (!W.length && g) W.push({ name: "PPOS", lat: g.lat, lon: g.lon });
-      W.push({ name: name.slice(0, 12), lat, lon });
-      camera.routeChanged();
+      if (action === "land") {
+        // (a spacecraft: the place its entry aims at, the computer's LAND page opened on it)
+        const body = flightHud.chartOver()?.body ?? "earth";
+        camera.entrySite = { body, name, lat, lon };
+        flightHud.showTablet();
+        tablet.setPage("computer");
+        flightComputer.openTab("land");
+        return void panel.toast(`${tr({ fr: "Site d'atterrissage", en: "Landing site" })} · ${name}`);
+      }
+      flightHud.tacMap.plan?.addPlace(lat, lon, name);
       panel.toast(tf("{0} added to the flight plan", name));
-    },
-    waypointAction: (action, i, at) => {
-      const W = camera.nav.route.wps;
-      const w = W[i];
-      if (!w) return;
-      if (action === "direct") {
-        const g = camera.geoNow();
-        if (!camera.nav.lnav) camera.routeChanged();
-        if (g) camera.nav.lnav?.directTo(i, g);
-        return void panel.toast(tf("Direct {0}", w.name));
-      }
-      if (action === "remove") W.splice(i, 1);
-      else if (at) {
-        w.lat = at.lat;
-        w.lon = at.lon;
-        delete w.field;
-        // (the guidance made again once it is let go, not under the hand)
-        if (!at.done) return;
-      }
-      camera.routeChanged();
     },
     fieldCard: (f) => camera.approachCard(f),
     prefChanged: () => scheduleUrlSave(),
@@ -4294,15 +4292,18 @@ async function main() {
     // (an airfield's card on the tactical map: to the flight plan — the tool's add, by its code anywhere in the
     // world —, flown direct to it at once if asked)
     fieldAction: (action, f) => {
+      const code = f.icao || f.ident;
+      const P = flightHud.tacMap.plan;
+      if (action === "add" && P) {
+        P.add(fieldPoint(f));
+        return void panel.toast(tf("{0} added to the flight plan", code));
+      }
       const T = tarsTools.find((x) => x.name === "flight_plan");
       if (!T) return;
-      const code = f.icao || f.ident;
-      const at = action === "direct" ? (camera.nav.last.l?.active ?? 0) : undefined;
-      void Promise.resolve(
-        T.run({ action: "add", query: code, ...(at !== undefined ? { index: at } : {}) } as never, new AbortController().signal),
-      )
-        .then(() => (action === "direct" ? T.run({ action: "direct", index: at } as never, new AbortController().signal) : null))
-        .then(() => panel.toast(action === "direct" ? tf("Direct {0}", code) : tf("{0} added to the flight plan", code)))
+      const at = camera.nav.last.l?.active ?? 0;
+      void Promise.resolve(T.run({ action: "add", query: code, index: at } as never, new AbortController().signal))
+        .then(() => T.run({ action: "direct", index: at } as never, new AbortController().signal))
+        .then(() => panel.toast(tf("Direct {0}", code)))
         .catch((e) => panel.toast(String((e as Error).message ?? e)));
     },
     hold: pilotHold,
@@ -4437,6 +4438,7 @@ async function main() {
   // the flight computer, over the full-screen map (ui/fc/computer.ts)
   let openMissions = () => {};
   const flightComputer = new FlightComputer({
+    air: () => airPrograms(camera),
     shut: () =>
       isSpacecraft(fleet.active)
         ? null
@@ -4466,7 +4468,11 @@ async function main() {
     budget: () => camera.fcBudget(),
     sites: () => {
       const c = camera.fcContext();
-      return c ? sitesOf(c.body) : [];
+      if (!c) return [];
+      // (a place chosen on the chart: first, with the world's own)
+      const own = sitesOf(c.body),
+        at = camera.entrySite;
+      return at && at.body === c.body && !own.some((q) => q.name === at.name) ? [at, ...own] : own;
     },
     site: () => camera.entrySite,
     siteTrack: (st) => camera.fcSiteTrack(st),
@@ -8524,8 +8530,30 @@ async function main() {
     place: (f) => placeShip(f),
   });
   flightHud.onPlace = () => placePanel.open();
-  // a plane's flight plan (ui/routepanel.ts, PLAN-F35 F8): its waypoints on the map, NAV flying it
-  const routePanel = new RoutePanel({ camera, toast: (s) => panel.toast(s) });
+  // a plane's flight plan (ui/chart/plan.ts, PLAN-F35 F8, PLAN-CARTES-AAA C5): beside the full-screen chart, its points laid on it, NAV flying it
+  const chartPlan = new ChartPlan({ camera, toast: (s) => panel.toast(s), show: (lat, lon) => flightHud.tacMap.goTo(lat, lon) });
+  flightHud.tacMap.setPlan(chartPlan);
+  const openChart = (o: Parameters<FlightHud["openChart"]>[0]) => {
+    const why = flightHud.openChart(o);
+    if (why) panel.toast(why);
+    return why;
+  };
+  const chartShut = { close: () => void (flightHud.mapView && flightHud.toggleMapView()) };
+  const routePanel = {
+    ...chartShut,
+    get isOpen() {
+      return !!document.querySelector('[data-testid="route-panel"]');
+    },
+    open: () => openChart({ trace: true }),
+  };
+  /** the mission's places and the craft in one view, the objectives beside */
+  const missionMap = {
+    ...chartShut,
+    get isOpen() {
+      return flightHud.mapView;
+    },
+    open: () => openChart({ trace: false, mission: true }),
+  };
   // the air fleet (ui/fleetpanel.ts, PLAN-GUERRE-AAA W2): its craft on the map, their orders, the one flown chosen
   const fleetPanel = new FleetPanel({ camera, toast: (s) => panel.toast(s) });
   // (the fleet's Endurance on Gargantua's side, near: drawn at its true size — controller/holeendurance.ts)
@@ -8836,7 +8864,6 @@ async function main() {
       ownLoss.show("instructor", tf("Instructor: {0}/20", mark), () => debriefInstr(instrHost, last));
     else panel.toast(tf("Instructor: {0}/20", mark));
   };
-  const missionMap = new MissionMap({ camera, toast: (s) => panel.toast(s) });
   // (made, edited — P3)
   const missionEditor = new MissionEditor({
     camera,
