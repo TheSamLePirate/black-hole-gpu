@@ -4,7 +4,8 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync, copyFileSync, chmodSync,
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fixture, CAP } from "./fixtures.ts";
-import { normalizeMacmon, parseOsPressure } from "../src/legacy.ts";
+import { normalizeMacmon, parseGpuRegistry, parseOsPressure, PRESSURE_KEY } from "../src/legacy.ts";
+import { readNative } from "../src/native.ts";
 import { normalizeSnapshot, powerFeed, powerArguments } from "../src/runtime.ts";
 import { thermalStateNative } from "../src/service.ts";
 import { latest } from "../src/files.ts";
@@ -53,6 +54,39 @@ test("the root feed: fresh within its age, stale after, absent or 'none' → nul
 test.skipIf(!darwin)("NSProcessInfo.thermalState is read in-process", () => {
   expect([0, 1, 2, 3]).toContain(thermalStateNative()!);
 });
+
+test.skipIf(!darwin)("the light sources read in-process say what their commands say", async () => {
+  const run = async (...args: string[]) => (await Bun.$`${args}`.quiet()).stdout.toString();
+  const registry = parseGpuRegistry(await run("/usr/sbin/ioreg", "-r", "-d", "1", "-l", "-c", "AGXAccelerator"))!;
+  const native = parseGpuRegistry(readNative("gpuRegistry")!)!;
+  // (the loads and the memory move between two reads: there, and in their range; the fixed ones equal)
+  expect(native).toMatchObject({ model: registry.model, cores: registry.cores, recoveryCount: registry.recoveryCount });
+  for (const k of ["deviceUtilizationPercent", "rendererUtilizationPercent", "tilerUtilizationPercent"] as const) {
+    expect(native[k]).toBeGreaterThanOrEqual(0);
+    expect(native[k]).toBeLessThanOrEqual(100);
+  }
+  expect(Math.abs(native.memoryAllocatedBytes! / registry.memoryAllocatedBytes! - 1)).toBeLessThan(0.5);
+  expect(native.memoryInUseBytes).toBeGreaterThan(0);
+  const limits = (s: string) => [...s.matchAll(/(CPU_\w+)\s*=\s*(\d+)/g)].map(m => `${m[1]}=${m[2]}`).sort();
+  expect(limits(readNative("pmset")!)).toEqual(limits(await run("/usr/bin/pmset", "-g", "therm")));
+  // (the level may change between the two reads: once more then)
+  let same = false;
+  for (let i = 0; i < 3 && !same; i++) same = readNative("osPressure") === await run("/usr/bin/notifyutil", "-g", PRESSURE_KEY);
+  expect(same).toBe(true);
+}, 20_000);
+
+test.skipIf(!darwin)("reading in-process for half days keeps no memory", () => {
+  const halfDay = () => {
+    for (let i = 0; i < 8_640; i++) { readNative("gpuRegistry"); readNative("pmset"); readNative("osPressure"); }
+    Bun.gc(true);
+    return process.memoryUsage.rss() / 1048576;
+  };
+  halfDay(); // (the JS heap finds its size)
+  const before = halfDay();
+  halfDay();
+  // (measured flat to 0.1 MiB; the statistics dictionary left unreleased: over 10 MiB)
+  expect(halfDay() - before).toBeLessThan(6);
+}, 60_000);
 
 test.skipIf(!darwin)("the service streams one macmon, writes latest/log snapshots, takes powermetrics from the feed", async () => {
   // (a macmon of our own: a line a second, as `macmon pipe` writes them)

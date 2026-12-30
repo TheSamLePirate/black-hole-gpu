@@ -103,9 +103,26 @@ fréquence, en % de la nominale.
 
 La commande `monitor` d'origine lance un macmon par mesure, soit ~2,2 s de CPU à chaque fois (mise en place d'IOReport),
 plus osascript (0,14 s). Le service garde un seul macmon en flux continu (~20 ms par échantillon une fois lancé) et lit
-`thermalState` dans son propre processus (FFI vers `NSProcessInfo`, 0,7 ms). Mesuré sur ce Mac : **~0,36 s de CPU en 30 s**
-pour bun et macmon ensemble, soit ~1 % d'un cœur, en `ProcessType Background` (cœurs E, priorité basse). Cette charge ne
-gêne pas une mesure GPU.
+`thermalState` dans son propre processus (FFI vers `NSProcessInfo`, 0,7 ms), en `ProcessType Background` (cœurs E, priorité
+basse). Cette charge ne gêne pas une mesure GPU.
+
+**Depuis le 30 décembre 2026, aucune commande n'est lancée à chaque relevé.** Les ~1 % mesurés en novembre (0,36 s de CPU en 30 s)
+ne comptaient que bun et macmon : `ioreg`, `pmset` et `notifyutil`, relancés toutes les 5 s, coûtaient davantage. `ioreg` seul
+dépensait 208 millions d'instructions pour six nombres. `src/native.ts` lit les trois sources dans le processus (registre d'IOKit,
+`IOPMCopyCPUPowerStatus`, notifyd) et rend le texte de la commande, donc les mêmes champs. Si une lecture échoue, la commande
+reprend. Mesuré avec `proc_pid_rusage`, enfants compris (avant : 40 s, après : 60 s), en part d'un cœur :
+
+| | M1 Max avant | M1 Max après | kerr-mini avant | kerr-mini après |
+|---|---|---|---|---|
+| bun | 0,45 % | 0,32 % | 0,70 % | 0,38 % |
+| commandes lancées | 1,47 % | 0 | 2,00 % | 0 |
+| macmon | 0,70 % (0.7.0) | 0,39 % (0.13.0) | 0,15 % (0.8.2) | 0,10 % (0.8.2) |
+| **total de l'agent** | **2,6 %** | **0,7 %** | **2,9 %** | **0,5 %** |
+
+macmon est passé de 0.7.0 à 0.13.0 sur le M1 Max : côte à côte, 15,5 contre 6,6 millions d'instructions par seconde, pour les mêmes
+fréquences, charges et puissances. **Sa température CPU moyenne y est plus haute d'environ 3 °C** (75,6 contre 72,6 °C sur 8 relevés) :
+ne pas comparer celles d'avant et d'après cette date. kerr-mini garde la 0.8.2 : la 0.13.0 y coûte plus (0,10 s contre 0,05 s de CPU
+en 36 s) et n'y lit pas non plus la température du GPU.
 
 Le démon root suit la même règle. Sa première version relançait `powermetrics -n 1` toutes les 5 s, et chaque lancement
 coûtait 2 à 4,5 s de CPU (mesuré le 2 novembre sur les deux Mac), soit un tiers d'un cœur en continu. Il garde maintenant
@@ -156,7 +173,8 @@ thermalWindow(t0, t1);                  // entre deux instants : nombre d'échan
 
 ## Tests
 
-`tools/mac-thermal/tests/` : les 29 tests de l'outil d'origine et 6 nouveaux (`service.test.ts` : la pression de l'OS, les 0 °C de macmon,
-le flux root, `thermalState` par FFI, le service sur un faux macmon). Depuis la racine du dépôt, sous `bun test`, un
+`tools/mac-thermal/tests/` : les 29 tests de l'outil d'origine et 8 nouveaux (`service.test.ts` : la pression de l'OS, les 0 °C de macmon,
+le flux root, `thermalState` par FFI, les lectures directes comparées à leurs commandes et sans fuite de mémoire, le service sur un
+faux macmon). Depuis la racine du dépôt, sous `bun test`, un
 sous-processus perd sa sortie standard (`tests/chrome-lock.test.ts` échoue de la même façon). Ces tests se lancent donc
 depuis un autre dossier : `cd / && bun test ~/Documents/DEV/black-hole-gpu/tools/mac-thermal`.
