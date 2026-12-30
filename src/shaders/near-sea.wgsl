@@ -32,6 +32,8 @@ struct NearSeaU {
   // of green light
   sun: vec4f,
   shade: vec4f,
+  // x what gives the clouds' own image (skyClouds) its light in the near sea's units; 0: none
+  deck: vec4f,
 }
 fn grain(p: vec2f) -> f32 {
   let i = floor(p);
@@ -385,6 +387,8 @@ fn beachIn() {
 
 @group(0) @binding(9) var probe: texture_2d<f32>;
 @group(0) @binding(10) var probeSamp: sampler;
+// the clouds in volume the probe has not, on the near sea's own axes, premultiplied (edmunds-clouds.wgsl skyCs)
+@group(0) @binding(19) var skyClouds: texture_2d<f32>;
 @group(0) @binding(11) var skyOut: texture_storage_2d<rgba16float, write>;
 
 // The light probe (the ship's envSpec: equirect on the probe's axes) on the near sea's axes, as Three reads an equirect image: the
@@ -403,5 +407,7 @@ fn skyIn(@builtin(global_invocation_id) g: vec3u) {
   // (the probe has the clouds flat and of one grey: an overcast sky is thrice as bright overhead as along the horizon — CIE's (1 + 2 sin h) / 3,
   // 1 at the 10° where the sky that is seen is compared; without it the water, lit by the ceiling, was black under a grey sky)
   let L = textureSampleLevel(probe, probeSamp, vec2f(u, v), 0.0).rgb / N.px.w * mix(1.0, (1.0 + 2.0 * max(d.y, 0.0)) / 1.35, N.cloud.x);
-  textureStore(skyOut, g.xy, vec4f(clamp(L, vec3f(0.0), vec3f(400.0)), 1.0));
+  var deck = vec4f(0.0);
+  if (N.deck.x > 0.0) { deck = textureLoad(skyClouds, g.xy, 0); }
+  textureStore(skyOut, g.xy, vec4f(clamp(L * (1.0 - deck.a) + deck.rgb * N.deck.x, vec3f(0.0), vec3f(400.0)), 1.0));
 }

@@ -222,7 +222,24 @@ fn marchCs(@builtin(global_invocation_id) gid: vec3u) {
   let uv = (vec2f(gid.xy) + 0.5) / vec2f(u.img.zw);
   let ndc = vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
   let rd = normalize(u.camF.xyz + ndc.x * u.camR.w * u.camR.xyz + ndc.y * u.camU.w * u.camU.xyz);
+  textureStore(cloudOut, vec2i(gid.xy), march(rd, tHitM, gid.xy));
+}
 
+// The same clouds as the sea's mirror has the sky (sea/near-sea.ts: columns from the east by the south, the zenith in the last row), nothing of the
+// ground before them: camR the way east, camF the way south; sunE.w here what makes a number near 1 of their light.
+@compute @workgroup_size(8, 8)
+fn skyCs(@builtin(global_invocation_id) gid: vec3u) {
+  if (gid.x >= u32(u.img.z) || gid.y >= u32(u.img.w)) { return; }
+  let uv = (vec2f(gid.xy) + 0.5) / u.img.zw;
+  let lon = (uv.x - 0.5) * 2.0 * PI;
+  let lat = (uv.y - 0.5) * PI;
+  var c = vec4f(0.0);
+  if (lat > 0.0) { c = march(cos(lat) * (cos(lon) * u.camR.xyz + sin(lon) * u.camF.xyz) + sin(lat) * u.camPos.xyz, 150000.0, gid.xy); }
+  textureStore(cloudOut, vec2i(gid.xy), c);
+}
+
+// What the air holds along a ray as far as tHitM [m]: its light, premultiplied, and how much it hides
+fn march(rd: vec3f, tHitM: f32, px: vec2u) -> vec4f {
   let R = u.camPos.w;
   let up = normalize(u.camPos.xyz);
   let hCam = u.comp.w;
@@ -239,7 +256,7 @@ fn marchCs(@builtin(global_invocation_id) gid: vec3u) {
   let desertBounce = vec3f(0.56, 0.35, 0.19) * (0.17 * max(muSun, 0.0) * dayG);
 
   // Subtle interleaved gradient noise jitter (smoothed by 3x3 edge-preserving filter in compFs)
-  let pxF = vec2f(gid.xy) + 5.588238 * f32(u32(u.sunDir.w) % 64u);
+  let pxF = vec2f(px) + 5.588238 * f32(u32(u.sunDir.w) % 64u);
   let jit = fract(52.9829189 * fract(dot(pxF, vec2f(0.06711056, 0.00583715))));
 
   let layers = array<vec4f, 3>(u.wx1, u.wx2, u.wx3);
@@ -343,7 +360,7 @@ fn marchCs(@builtin(global_invocation_id) gid: vec3u) {
 
   let alpha = clamp((1.0 - T) * wxW, 0.0, 0.995);
   let premul = Lsum * wxW * u.sunE.w;
-  textureStore(cloudOut, vec2i(gid.xy), vec4f(premul, alpha));
+  return vec4f(premul, alpha);
 }
 
 // Fullscreen edge-preserving 3x3 smoothed premultiplied composite into HDR (and TAAU shown image when active)

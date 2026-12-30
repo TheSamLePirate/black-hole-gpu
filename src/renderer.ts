@@ -12587,6 +12587,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         geysers: this.edmundsProps.nearestGeysers(cb),
       };
       this.edmundsClouds.encode(enc, t.hdr, t.sceneDepth, cView, shown);
+      if (this.nearSea?.near && t === this.live) {
+        const [x, y, z] = cView.up,
+          c = Math.hypot(x, y) || 1;
+        this.edmundsClouds.encodeSky(enc, cView, [-y / c, x / c, 0], [(x * z) / c, (y * z) / c, -c], this.frameMs());
+      }
     };
     if (!cloudsLast) drawClouds();
 
@@ -14562,7 +14567,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         look: this.seaLook ?? (earth ? coastWater(coastKd(g.lat, g.lon)) : EDMUNDS_WATER),
         meadow: earth && inMediterranean(g.lat, g.lon) ? 1 : 0,
       },
-      weather: this.nearSeaWeather(hc),
+      // (Edmunds's clouds are in the sky it mirrors, as they stand: no share of an overcast one to guess)
+      weather: earth ? this.nearSeaWeather(hc) : { ...this.nearSeaWeather(hc), cover: 0 },
+      clouds: earth ? null : this.edmundsClouds.sky,
       quality,
       scale: s.nearSeaRes,
       mPerM,

@@ -79,6 +79,8 @@ export interface NearSeaView {
   /** metres a unit of the scene's depths */
   mPerM: number;
   probe: { texture: GPUTexture; axes: [Vec3, Vec3, Vec3]; scale: number; at: number } | null;
+  /** the clouds in volume the probe has not, on the local axes, and what gives them their light (edmunds-clouds.ts sky) */
+  clouds?: { texture: GPUTexture; gain: number } | null;
   /** the image's units a unit of radiance (the pre-exposure) */
   pre: number;
 }
@@ -130,7 +132,7 @@ export function beachAlbedo(seen: Vec3, sky: Vec3, height: number, sunlight: Vec
 }
 /** How much of the light on it a craft's shadow leaves the water: the sky's share of it, and a third of the rest, come in through the water beside. */
 export const shadeLeft = (sky: number, sun: number): number => 1 - 0.7 * (sun > 0 ? sun / (sky + sun) : 0);
-const FLOATS = 20 + 28 + 4 + 64 + 4 + 8;
+const FLOATS = 20 + 28 + 4 + 64 + 4 + 8 + 4;
 /** so long at most the first image waits for the water laid on an older ground [ms] */
 const ASTRAY_MS = 20_000;
 /** the ground's news is read again no sooner than this after the last [ms] */
@@ -239,6 +241,8 @@ export class NearSeaLayer {
   /** the match its sky was last made with; null: no reading of it yet since the weather came */
   private skyWith = 1;
   private skyMatched = false;
+  /** the sky seen in the image and the one it mirrors, at the same places [the near sea's units], and the share of the image that showed it */
+  skies: Vec3 = [0, 0, 0];
   /** the sky's light on level water [the near sea's units] */
   private skyLight: Vec3 = [0, 0, 0];
   /** the shore's rock, as the sand */
@@ -249,6 +253,7 @@ export class NearSeaLayer {
   private skyTex: GPUTexture;
   private noShadow: GPUTexture;
   private noLook: GPUTexture;
+  private noDeck: GPUTexture;
   private target: {
     scene: GPUTexture;
     small: GPUTexture | null;
@@ -285,6 +290,12 @@ export class NearSeaLayer {
       format: "rgba32uint",
       usage: GPUTextureUsage.TEXTURE_BINDING,
     });
+    this.noDeck = device.createTexture({
+      label: "near sea clouds stub",
+      size: [1, 1],
+      format: "rgba16float",
+      usage: GPUTextureUsage.TEXTURE_BINDING,
+    });
     this.beach = {
       out: device.createBuffer({ label: "near sea beach", size: 64, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC }),
       back: device.createBuffer({ label: "near sea beach back", size: 64, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }),
@@ -313,6 +324,7 @@ export class NearSeaLayer {
           of = (k: number) => [f[k]!, f[k + 1]!, f[k + 2]!] as Vec3;
         b.back.unmap();
         this.skyLight = of(4);
+        this.skies = [f[12]!, f[13]!, f[14]!];
         // (under clouds the probe has them flat, all of one grey: brought to the sky that is seen, step by step)
         if (this.cloudy && f[14]! > 0.02 && f[13]! > 0) {
           this.skyScale = matchSky(this.skyScale, skyWith, f[12]! / f[13]!, this.skyMatched ? 0.6 : 1);
@@ -726,6 +738,7 @@ export class NearSeaLayer {
     const left = v.sunlight.map((c, k) => shadeLeft(this.skyLight[k]!, (c / light) * Math.max(v.sun[1], 0)));
     // (w: what a metre of this water keeps of the light the eye is most open to)
     this.U.set([...v.sun, t.shadows ? 1 : 0, ...left, v.sea.look.absorption[1] + v.sea.look.scattering[1]], 120);
+    this.U.set([v.clouds ? (v.clouds.gain * v.pre) / light : 0, 0, 0, 0], 128);
     this.U.set([...lit, s.clock % 4096], 48);
     let n = 0;
     for (const b of v.bodies) {
@@ -761,6 +774,7 @@ export class NearSeaLayer {
           [9, v.probe.texture.createView({ baseMipLevel: 0, mipLevelCount: 1 })],
           [10, this.samp],
           [11, this.skyTex.createView()],
+          [19, (v.clouds?.texture ?? this.noDeck).createView()],
         ]),
         128,
         64,

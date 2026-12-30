@@ -5471,7 +5471,8 @@ fn nearAir(look: vec3f, tEnd: f32, k: u32) -> Air {
       let ang = acos(clamp(cs, -1.0, 1.0));
       let pw = max(beam() * 1.15, 0.00025);
       let u2 = min(ang / 0.00566, 1.0);
-      o.L += lt.e * o.T * (smoothstep(0.00566 + pw, 0.00566 - pw, ang) * (0.42 + 0.58 * pow(sqrt(max(1.0 - u2 * u2, 0.0)), 0.65)) * 70.0 + exp(-ang / 0.018) * 2.4 + exp(-ang / 0.075) * 0.24);
+      // (the probe that has its star as a light of its own: no disc)
+      o.L += lt.e * o.T * (select(1.0, 0.0, probeNoStar) * smoothstep(0.00566 + pw, 0.00566 - pw, ang) * (0.42 + 0.58 * pow(sqrt(max(1.0 - u2 * u2, 0.0)), 0.65)) * 70.0 + exp(-ang / 0.018) * 2.4 + exp(-ang / 0.075) * 0.24);
     }
     // High-altitude wispy cirrus shell at 7.5 km — skipped below 30 km when Lot 5 volumetric weather clouds (P.wx) are active
     let ro = -P.near0.xyz;
@@ -20420,6 +20421,16 @@ fn env(@builtin(global_invocation_id) gid: vec3u) {
     BODYW = mat3x3f(P.near1.xyz, P.near2.xyz, P.near3.xyz);
     let nc = normalize(look * t - P.near0.xyz);
     col = planetShade(kn, nc, toBody(nc), P.near4.xyz, -look, P.time.x, 1.0, ringShadow(kn, look * t - P.near0.xyz, P.near3.xyz, P.near4.xyz));
+  }
+  // (Gargantua's worlds — no hasAir, the solar system's —: their air as the image has it, nearAir and its white balance. Without it the probe's sky
+  // was black under Edmunds's bright one: 6 to 136 times darker at its five shores, the sea mirroring night by day, 30 Dec 2026)
+  if (gargantuaNear() && HAS_BODIES && P.near0.w > 0.5 && !nearOn && kn < ourStart() && bodyKind(kn) != 0u && P.near5.y > 0.0) {
+    let tg = select(nearHit(look), t, solid);
+    let na = nearAir(look, select(1e30, tg, tg > 0.0), kn);
+    let le = nearLight(kn).e;
+    let ll = luminance(le);
+    let wb = select(vec3f(1.0), ll / max(mix(vec3f(ll), le, select(0.6, 0.28, u32(bodies[BV * kn + 2u].z) == 2u)), vec3f(1e-30)), ll > 0.0);
+    col = select(col * na.T + na.L * wb, (col * na.T + na.L) * wb, tg > 0.0);
   }
   if (isNan(col.r + col.g + col.b)) { col = vec3f(0.0); }
   col = min(col, vec3f(60000.0));
