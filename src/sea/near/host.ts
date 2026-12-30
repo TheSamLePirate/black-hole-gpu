@@ -20,6 +20,9 @@ export const NEAR = 0.12;
 export const FAR = 9000;
 /** the water in motion reaches so far from the eye [m] (vendor/overclock water.js WATER_QUALITY: the wider square's half, and its slack) */
 const LIVE = 170;
+/** the page's time a frame for reading the bed of a water nobody sees yet [ms]; and how long its first image waits for that once all else is there [ms] */
+const UNSEEN_MS = 8;
+const BED_AWAITED_MS = 3000;
 /** its past worked out before it is shown (vendor/overclock water.js runAhead, 160 steps): so many a frame, fewer the longer the frames are. All at once
  *  they held one image for 0.6 to 1 s on a cool M1 Max, up to 2.2 on a hot one (30 Dec 2026) */
 const stepsAhead = (frame: number) => (frame < 45 ? 6 : frame < 75 ? 4 : frame < 120 ? 3 : 2);
@@ -76,8 +79,8 @@ export interface NearSea {
   /** how hard it rains on it (0 … 1) */
   rain(share: number): void;
   readonly under: number | null;
-  /** its tiles made anew while it is not shown */
-  tend(): void;
+  /** its tiles made anew and its bed read again while it is not shown, the eye there [m] */
+  tend(x: number, z: number): void;
   /** some of its water lies on a ground that is no more, or may: a sand bank where it is deep */
   readonly astray: boolean;
   /** its bed read whole on the ground as it is now */
@@ -375,7 +378,8 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
   }
   // (its first two updates tell an eye that stands from one carried by an aircraft, whose water does not run ahead: carried.ts)
   let looked = 0,
-    arriving = 0;
+    arriving = 0,
+    runUp: number | null = null;
   water.parts = true;
   let gone = false,
     clock = 0;
@@ -410,12 +414,15 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       const now = performance.now(),
         frame = now - arriving;
       arriving = now;
+      bed.follow(c.position[0], c.position[2], UNSEEN_MS);
       if (!water.runOn(stepsAhead(frame))) return false;
-      bed.follow(c.position[0], c.position[2]);
+      runUp ??= now;
       clock = time;
       water.update(time);
       if (!water.runOn(0)) return false;
       if (++looked < 3 || !compiled) return false;
+      // (its bed still the coarse relief's of the first moment: a sand bank a kilometre long came in with it off the Almanarre, and went)
+      if (!bed.settled && now - runUp < BED_AWAITED_MS) return false;
       water.parts = false;
       return true;
     },
@@ -447,7 +454,8 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       renderer.setRenderTarget(null);
     },
     sand: (sand, rock) => bed.sand(sand, rock),
-    tend() {
+    tend(x, z) {
+      bed.follow(x, z, UNSEEN_MS);
       laid.turn(performance.now());
       hurry(true);
     },

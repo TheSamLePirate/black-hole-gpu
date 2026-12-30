@@ -657,7 +657,7 @@ export class NearSeaLayer {
     // (not shown first on a ground that has changed since it was read: the game's own sea till then)
     this.heldAt ??= v.now;
     if (this.share === 0 && this.sea.water.astray && v.now - this.heldAt < ASTRAY_MS) {
-      this.sea.water.tend();
+      this.sea.water.tend(x, z);
       this.state = "its bed read again";
       return false;
     }

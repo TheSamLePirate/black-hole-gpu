@@ -117,6 +117,16 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** (M1 Max, e2e `near-sea-world`, lieu `porquerolles`, 43,0068° N, 6,2272° E, vue de haut), sur l'ancien code comme sur le nouveau, relief chargé : un banc brun à fleur d'eau et des rangées de tirets entre lui et l'eau. **Cause** : pas
   cherchée ; les fonds mesurés à cet endroit n'ont pas été comparés non plus.
 
+### ~~Par mer d'huile, la mer proche ne se fabrique jamais~~ (relevé et réglé le 30 décembre 2026, `feat/mer-optim`)
+
+- **Vu** (e2e `near-delay`, météo « fair », vent 0, sans houle) : état « failed » après trois essais, la mer simple pour de bon. **Cause** : sous 4 m/s de vent et sans houle, l'eau vendorisée n'a aucune vague et sa fabrication échoue.
+- **Réglé** : 3 cm de houle au moins (`near-sea.ts leastSwell`). Garde : `tests/near-charts.test.ts`, tous les vents de 0 à 12 m/s, avec son témoin.
+
+### Mer du large : une frontière droite entre eau verte et eau bleue, devant Giens
+
+- **Vu** (M1 Max, F-35 à 120 m, de 43,05° N, 6,09° E vers l'est-nord-est, mer proche pas encore là, [image](progress/mer-proche/giens-frontiere-verte.jpg)) : une ligne nette et droite, plusieurs centaines de mètres. **Cause** : pas cherchée. À regarder d'abord : le bord d'une tuile
+  de fonds, ou la limite du fond vu à travers l'eau.
+
 ### Mer proche : une image isolée de 590 ms en vol vers l'Almanarre
 
 - **Mesuré** une fois (kerr-mini, e2e `sea-arrival`, vol `almanarre-again`, run `20261230-171550-souffle-arr`, à 7,2 s) : 590 ms, pendant que des tuiles arrivaient ; aucune reprise de l'eau comptée. **Pas revenue** : 172 et 139 ms au pire aux deux vols suivants, 150 et 93 aux deux d'avant.

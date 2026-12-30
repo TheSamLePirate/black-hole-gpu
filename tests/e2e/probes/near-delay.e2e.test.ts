@@ -63,6 +63,11 @@ test.skipIf(!E2E)(
         for (const e of await app.js<string[]>("window.__told.splice(0)")) console.log(`  told: ${e}`);
         for (const [k, [when, url]] of strip.entries())
           await Bun.write(`${OUT}/${name}-${String(k).padStart(2, "0")}-${when}.jpg`, Buffer.from(url.split(",")[1]!, "base64"));
+        // (and once everything is in)
+        if (process.env.NEAR_DELAY_LATE) {
+          await app.waitFor("(__bh.touch(), __bh.renderer.nearSea.settled)", 90_000).catch(() => console.log(`  ${name}: not settled`));
+          await app.shot(`${OUT}/${name}-late.png`);
+        }
         if (name === "heli") saved = await app.js<string>(`JSON.stringify(__bh.game.snapshot())`);
         expect(said.drawn, `${name}: the near sea`).not.toBeNull();
       }

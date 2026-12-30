@@ -140,8 +140,9 @@ export class BedSquares {
     return null;
   }
 
-  /** the eye is there now: the frame's share of the reading */
-  follow(x: number, z: number) {
+  /** the eye is there now: the frame's share of the reading [ms] */
+  follow(x: number, z: number, ms = FRAME_MS) {
+    this.budget = ms;
     const now = this.clock();
     if (this.last && now > this.last.at) {
       const v = Math.hypot(x - this.last.x, z - this.last.z) / ((now - this.last.at) / 1000);
