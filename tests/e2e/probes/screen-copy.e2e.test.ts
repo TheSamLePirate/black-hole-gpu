@@ -7,11 +7,13 @@ import { assertInGame } from "../lib/ui";
 // What the copy of the cockpit's displays to the GPU costs the main thread, craft by craft (kerr-cloud, Linux, 30 Dec 2026: 12 ms a copy
 // for the F-35's; on the Macs?). Each craft lined up on Edwards' runway, at its seat, the place loaded, no cadence cap; then the ways of
 // copying in turn (lib/screen-copy.js): the game's own twice (the A/A), with 12 ms injected (the positive witness), none at all (the most
-// a better copy can give back), twice in a row (the drawing kept back, or the copy?), by a VideoFrame, from canvases kept in memory.
+// a better copy can give back), then its two ways, whatever the machine: the plain one, Chrome on Linux's (src/canvas-copy.ts).
 // Then the VideoFrame's picture against the game's, texel for texel. An image of each craft's seat, to read before the figures.
 // SCREEN_COPY_CRAFTS=f35,a320,h145,ec130,shuttle,ranger (f35,a320), SCREEN_COPY_ROUNDS (3), SCREEN_COPY_ARMS (all),
 // SCREEN_COPY_OUT (remote-results/screen-copy). SCREEN_COPY_QUICK=1: does it run at all? — one short round, the place not waited for,
 // its figures worth nothing and not judged.
+// (« twice », « video », « pack », « soft »: the study's other ways, asked by name in SCREEN_COPY_ARMS.) Last, an image of the seat with the
+// Linux way at work: its displays are the ones of the first image.
 // Duration: ~3 min (the F-35 and the A320, both Macs, 30 Dec 2026).
 // Done when: each craft's figures written (cost.json), the wait seen, the A/A alike, nothing still loading.
 
@@ -64,6 +66,11 @@ describe.skipIf(!E2E)("the cockpit's displays: what their copy to the GPU costs"
       const F = figures(rows);
       out[craft] = { quick: QUICK, figures: F, doubts: doubts(rows, WAIT_MS), rows };
       await write();
+      await app.js(`(__bh.renderer.ship.screenCopy = "frame", 1)`);
+      await Bun.sleep(1500);
+      await app.shot(`${OUT}/${craft}-linux.png`);
+      expect(await app.js<string>(`__bh.renderer.ship.screenCopy`)).toBe("frame");
+      await app.js(`(__bh.renderer.ship.screenCopy = "direct", 1)`);
       for (const f of F) console.log(`  ${craft} ${line(f)}`);
       if (QUICK) console.log(`  (quick: not judged) ${doubts(rows, WAIT_MS).join(" · ") || "no doubt"}`);
       else expect(doubts(rows, WAIT_MS)).toEqual([]);
@@ -71,11 +78,19 @@ describe.skipIf(!E2E)("the cockpit's displays: what their copy to the GPU costs"
 
   test("a VideoFrame's picture: the game's own copy's, texel for texel?", async () => {
     type Gap = { most: number; share: number; lit: number };
-    const same = await app.js<Record<"display" | "chart", Record<"whole" | "part" | "same" | "aside", Gap>>>(await screenCopySameJs());
+    const same = await app.js<
+      Record<"display" | "chart", Record<"whole" | "part" | "same" | "aside", Gap>> & {
+        board: Record<"whole" | "same" | "aside", Gap>;
+        taken: boolean;
+      }
+    >(await screenCopySameJs());
     out.video = same;
     await write();
     console.log(`  VideoFrame: ${JSON.stringify(same)}`);
-    for (const k of ["display", "chart"] as const) {
+    // (the game's board: the three pictures as three plain copies put them)
+    expect(same.taken).toBe(true);
+    expect(same.board.whole.most).toBe(0);
+    for (const k of ["display", "chart", "board"] as const) {
       // (the comparison's witnesses: something on the picture, the same copy twice the same, a pixel aside seen)
       expect(same[k].same.lit).toBeGreaterThan(0.005);
       expect(same[k].same.most).toBe(0);

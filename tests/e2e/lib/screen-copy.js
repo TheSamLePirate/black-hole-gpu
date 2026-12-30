@@ -8,6 +8,8 @@
 //   video         the same canvas handed over as a VideoFrame (Chrome's other way to WebGPU: no reading back, on Linux either)
 //   pack          the flight deck's displays of one image drawn side by side on one canvas, handed over as one VideoFrame, then set in their
 //                 cells on the GPU: one crossing an image instead of three (« updateDu » alone; elsewhere as video)
+//   plain, linux  the game's own code told to copy plainly, or as it does in Chrome on Linux (ship.screenCopy — src/canvas-copy.ts), on any
+//                 machine: the way kept there against the way it replaced
 //   soft          the canvases kept in memory (willReadFrequently): drawn by the processor, nothing to read back
 // Returns one row a window. Everything is put back at the end, an error too.
 (async (o) => {
@@ -166,7 +168,9 @@
   };
   const sleep = (ms) => new Promise((q) => setTimeout(q, ms));
 
-  const rows = [];
+  const rows = [],
+    out = { refused: false },
+    first = ship.screenCopy;
   try {
     for (let round = 0; round < o.rounds; round++)
       for (let k = 0; k < o.arms.length; k++) {
@@ -174,6 +178,9 @@
         const name = o.arms[(k + round) % o.arms.length];
         arm = name;
         if (name === "soft") soft(true);
+        const way = ship.screenCopy;
+        if (name === "plain") ship.screenCopy = "direct";
+        if (name === "linux") ship.screenCopy = "frame";
         await sleep(o.settleMs);
         const x = { copies: [], second: [], sends: 0, sendMs: 0, work: 0, px: 0 },
           gaps = [],
@@ -199,15 +206,18 @@
           images: R.completedFrames - done,
           gaps,
           ...x,
-          errors: errors.splice(0),
+          errors: [...errors.splice(0), ...(out.refused ? ["a VideoFrame refused: the plain way taken"] : [])],
           pending: { compiles: R.compilesPending ?? 0, tiles: R.earthTiles?.pending ?? 0 },
         });
         if (name === "soft") soft(false);
+        if (name === "plain" || name === "linux") out.refused ||= ship.screenCopy !== (name === "linux" ? "frame" : "direct");
+        ship.screenCopy = way;
         arm = "asis";
       }
   } finally {
     w = null;
     arm = "asis";
+    ship.screenCopy = first;
     if (kept.length) soft(false);
     Q.copyExternalImageToTexture = own;
     for (const k of ["updateJetScreen", "updateDu", "updateScreens"]) delete ship[k];

@@ -165,9 +165,8 @@ try {
     ),
     skip: await readbacks(() => way("skip")),
     asis: await readbacks(() => way("asis")),
-    video: await readbacks(() => way("video")),
-    pack: await readbacks(() => way("pack")),
-    soft: await readbacks(() => way("soft")),
+    plain: await readbacks(() => way("plain")),
+    linux: await readbacks(() => way("linux")),
   };
   out.trace = trace;
   await write();

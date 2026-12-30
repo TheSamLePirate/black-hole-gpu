@@ -1,8 +1,8 @@
 // The cockpit's displays' copy to the GPU, measured (probes/screen-copy.e2e.test.ts): the page code (screen-copy.js), its rows' types and
 // what is read of them. Pure but for the file read: tests/screen-copy.test.ts holds the arithmetic.
 
-export type Arm = "asis" | "again" | "wait" | "skip" | "twice" | "video" | "pack" | "soft";
-export const ARMS: readonly Arm[] = ["asis", "wait", "again", "skip", "twice", "video", "pack", "soft"];
+export type Arm = "asis" | "again" | "wait" | "skip" | "twice" | "video" | "pack" | "plain" | "linux" | "soft";
+export const ARMS: readonly Arm[] = ["asis", "wait", "again", "skip", "plain", "linux"];
 
 export interface Options {
   arms: readonly Arm[];
@@ -33,7 +33,10 @@ export interface Row {
 
 /** The script to evaluate in the page. */
 export const screenCopyJs = async (o: Options) => `(${await Bun.file(`${import.meta.dir}/screen-copy.js`).text()})(${JSON.stringify(o)})`;
-export const screenCopySameJs = () => Bun.file(`${import.meta.dir}/screen-copy-same.js`).text();
+export const screenCopySameJs = async () => {
+  const built = await Bun.build({ entrypoints: [`${import.meta.dir}/../../../src/canvas-copy.ts`], format: "esm" });
+  return `(${await Bun.file(`${import.meta.dir}/screen-copy-same.js`).text()})(${JSON.stringify(await built.outputs[0]!.text())})`;
+};
 
 const at = (a: number[], p: number) => {
   const s = [...a].sort((x, y) => x - y);

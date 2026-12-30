@@ -2,7 +2,7 @@
 // display as drawn, and a chart of every grey and of coloured edges, copied both ways into two textures of the displays' own format, read
 // back and compared; whole, and a part of it alone. The two copies of a pair are taken in one go, before any wait: the display is drawn
 // again between two frames. The positive witness: the same comparison with the picture one pixel aside.
-(async () => {
+(async (code) => {
   const d = __bh.renderer.device,
     W = 2048,
     H = 768;
@@ -80,5 +80,38 @@
       same: await pair(plain(src, all), plain(src, all)),
       aside: await pair(plain(src, aside), plain(src, aside, 1)),
     };
+  // three canvases by the game's own board (src/canvas-copy.ts CanvasBoard, given as `code`) against three plain copies: the chart's left,
+  // see-through shapes over nothing, the display's middle; the witness, two of them exchanged
+  const { CanvasBoard } = await import(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+  const N = 512,
+    three = [0, 1, 2].map(() => new OffscreenCanvas(N, N)),
+    [a, b, c] = three.map((x) => x.getContext("2d"));
+  a.drawImage(chart, 0, 0);
+  for (let i = 0; i < 16; i++) {
+    b.fillStyle = `rgba(${255 - i * 9}, ${i * 16}, 90, ${(i + 1) / 16})`;
+    b.fillRect(i * 32, 0, 32, 256);
+  }
+  b.font = "700 40px sans-serif";
+  b.fillText("AAA 0123 ◀▶", 20, 400);
+  c.drawImage(__bh.pcd.pcd.canvas, -516, -58);
+  const at = (o) => three.map((src, i) => ({ src: three[o[i]], x: i * 640 + 7, y: 11, w: N, h: N }));
+  const singly = (o) => {
+    const t = texture();
+    for (const p of at(o)) d.queue.copyExternalImageToTexture({ source: p.src }, { texture: t, origin: [p.x, p.y] }, [p.w, p.h]);
+    return read(t);
+  };
+  const together = (o) => {
+    const t = texture(),
+      board = new CanvasBoard(d, t.format, N, 3);
+    // (twice: what the first left on the board must not show under the second)
+    board.copy(at([2, 0, 1]), t);
+    out.taken = board.copy(at(o), t);
+    return read(t);
+  };
+  out.board = {
+    whole: await pair(singly([0, 1, 2]), together([0, 1, 2])),
+    same: await pair(singly([0, 1, 2]), singly([0, 1, 2])),
+    aside: await pair(singly([0, 1, 2]), together([1, 0, 2])),
+  };
   return out;
-})()
+})

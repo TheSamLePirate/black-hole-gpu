@@ -5,6 +5,7 @@
 // the disk's glare spills over their silhouettes). They are lit by a light probe traced around the camera
 // (lensed disk, Gargantua, sky) — see ship.wgsl.
 import { inflated } from "./util/inflate";
+import { CanvasBoard, type CanvasPart, type CanvasWay, canvasWay, copyCanvas } from "./canvas-copy";
 import rangerUrl from "../assets/ranger/ranger.bin";
 import landerUrl from "../assets/lander/lander.bin";
 import landerAlbedoUrl from "../assets/lander/lander-albedo.webp";
@@ -4388,10 +4389,34 @@ export class ShipRenderer {
     this.bind();
     this.device.queue.onSubmittedWorkDone().then(() => old.destroy());
   }
-  private screenBound: "jet" | "du" = "jet";
+  private screenBound: "jet" | "du" | "dark" = "jet";
+  /** Which displays' picture the craft wants: the F-35's, a flight deck's atlas, or nothing lit while that atlas has no picture yet (it
+   *  showed the F-35's last pages on the A320's panel for its first seconds, 30 Dec 2026). */
+  private screenWanted(): "jet" | "du" | "dark" {
+    return !isDeckCraft(this.vessel) ? "jet" : this.duTex ? "du" : "dark";
+  }
+  private darkScreen: GPUTexture | null = null;
   private screenBinding(): GPUTexture {
-    this.screenBound = isDeckCraft(this.vessel) && this.duTex ? "du" : "jet";
+    this.screenBound = this.screenWanted();
+    if (this.screenBound === "dark")
+      return (this.darkScreen ??= this.device.createTexture({
+        label: "ship: displays not drawn yet",
+        size: [1, 1],
+        format: "rgba8unorm-srgb",
+        usage: GPUTextureUsage.TEXTURE_BINDING,
+      }));
     return this.screenBound === "du" ? this.duTex! : this.jetScreenTexture();
+  }
+  /** How the displays' canvases reach the GPU (canvas-copy.ts): the browser's way, the plain one for good once the other is refused.
+   *  Written by a measure alone (tests/e2e/probes/screen-copy.e2e.test.ts). */
+  screenCopy: CanvasWay = canvasWay(navigator.userAgent, typeof VideoFrame !== "undefined");
+  private copyScreen(
+    source: OffscreenCanvas | HTMLCanvasElement,
+    from: { x: number; y: number },
+    destination: GPUCopyExternalImageDestInfo,
+    size: [number, number],
+  ) {
+    if (!copyCanvas(this.device.queue, this.screenCopy, source, from, destination, size)) this.screenCopy = "direct";
   }
   /** PLAN-J3 J3-0 — the instruments' age: each display surface's last upload [ms, performance.now()] — −1 never (displayAges) */
   displayAt = { jet: -1, du: -1, screens: -1 };
@@ -4405,8 +4430,9 @@ export class ShipRenderer {
     const age = (t: number) => (t < 0 ? null : Math.max(0, now - t));
     return { jet: age(this.displayAt.jet), du: age(this.displayAt.du), screens: age(this.displayAt.screens) };
   }
+  private duBoard: CanvasBoard | null = null;
   /** The A320's displays' new pictures: each canvas into its cell [px], then the atlas's mips. */
-  updateDu(parts: { src: OffscreenCanvas | HTMLCanvasElement; x: number; y: number; w: number; h: number }[]) {
+  updateDu(parts: CanvasPart[]) {
     if (!parts.length) return;
     this.displayAt.du = performance.now();
     const fresh = !this.duTex;
@@ -4418,11 +4444,12 @@ export class ShipRenderer {
       mipLevelCount: Math.log2(this.duAtlas) - 3,
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
     }));
-    for (const p of parts)
-      this.device.queue.copyExternalImageToTexture({ source: p.src }, { texture: tex, mipLevel: 0, origin: { x: p.x, y: p.y } }, [
-        p.w,
-        p.h,
-      ]);
+    // (by VideoFrames, the displays of one image cross together — canvas-copy.ts CanvasBoard)
+    if (this.screenCopy === "frame" && parts.length > 1) {
+      this.duBoard ??= new CanvasBoard(this.device, tex.format);
+      if (!this.duBoard.copy(parts, tex)) this.screenCopy = "direct";
+    } else
+      for (const p of parts) this.copyScreen(p.src, { x: 0, y: 0 }, { texture: tex, mipLevel: 0, origin: { x: p.x, y: p.y } }, [p.w, p.h]);
     // (the cells redrawn alone: their mips — the whole atlas's at its first picture)
     this.mips().run(tex, undefined, fresh ? undefined : parts.map((p) => [p.x, p.y, p.w, p.h] as [number, number, number, number]));
     if (fresh) this.bind();
@@ -4462,11 +4489,7 @@ export class ShipRenderer {
     this.onJetScreen?.(parts);
     const tex = this.jetScreenTexture();
     for (const r of parts ?? [{ x: 0, y: 0, w: PCD_W, h: PCD_H }])
-      this.device.queue.copyExternalImageToTexture(
-        { source: src, origin: { x: r.x, y: r.y } },
-        { texture: tex, mipLevel: 0, origin: { x: r.x, y: r.y } },
-        [r.w, r.h],
-      );
+      this.copyScreen(src, r, { texture: tex, mipLevel: 0, origin: { x: r.x, y: r.y } }, [r.w, r.h]);
     this.mips().run(tex);
   }
   /** Readies the panoramic display's texture, the canvas's copy and its mips' pipeline (the F-35 chosen: no stall at
@@ -4482,7 +4505,7 @@ export class ShipRenderer {
   updateScreens(src: HTMLCanvasElement | OffscreenCanvas, glow?: (px: Uint8ClampedArray) => void) {
     this.displayAt.screens = performance.now();
     const tex = this.screenTexture();
-    this.device.queue.copyExternalImageToTexture({ source: src }, { texture: tex, mipLevel: 0 }, [2048, 1024]);
+    this.copyScreen(src, { x: 0, y: 0 }, { texture: tex, mipLevel: 0 }, [2048, 1024]);
     this.mips().run(tex);
     if (glow) this.readScreensGlow(tex, glow);
   }
@@ -4602,7 +4625,7 @@ export class ShipRenderer {
     this.flown = !!v.vessel;
     this.vessel = v.vessel ?? "ranger";
     // (the displays' texture bound: the A320's atlas while it is flown, else the F-35's)
-    if ((isDeckCraft(this.vessel) && this.duTex ? "du" : "jet") !== this.screenBound) this.bind();
+    if (this.screenWanted() !== this.screenBound) this.bind();
     const mesh = this.meshes[this.vessel];
     if (!this.has(this.vessel) || !mesh) return;
     for (const o of v.others ?? []) this.has(o.id);
