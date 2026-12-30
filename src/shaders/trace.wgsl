@@ -6047,9 +6047,19 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
         // Fresnel sky dome reflection on inland seas & rivers (blended smoothly across 2.5 m shoreline)
         let rDir = reflect(-V, nw);
         let rEl = clamp(dot(rDir, up), 0.0, 1.0);
-        let reflSky = mix(vec3f(0.64, 0.48, 0.34), vec3f(0.18, 0.38, 0.78), pow(rEl, 0.55)) * (0.18 + 0.45 * muSun) * dayGate + vec3f(0.004, 0.006, 0.01);
-        let Fr = (0.02 + 0.98 * pow(1.0 - clamp(dot(nw, V), 0.0, 1.0), 5.0)) * waterSpecW * (1.0 - orbMix);
-        col = mix(col, sunE * reflSky, Fr * 0.88) + sunE * vec3f(spec) * shEdm * rs * dayGate * 0.85 * waterSpecW * (1.0 - orbMix);
+        var reflSky = sunE * (mix(vec3f(0.64, 0.48, 0.34), vec3f(0.18, 0.38, 0.78), pow(rEl, 0.55)) * (0.18 + 0.45 * muSun) * dayGate + vec3f(0.004, 0.006, 0.01));
+        // (the sky that is there, the light probe's, as the near sea and the Earth's have it — ME1, 30 Dec 2026: the written one, sand-coloured
+        // whatever the sky, drew a band along the horizon past the near sea's reach. The probe's is white-balanced already: main's wb undone)
+        if (P.seafft[0].x > 0.5 && P.seafft[6].z > 0.0) {
+          let up2 = normalize(rDir + up * (max(-2.0 * dot(rDir, up), 0.0) + 0.02));
+          let ll = max(luminance(sunE), 1e-30);
+          reflSky = mix(reflSky, seaSkyRadiance(toBody(up2), rough) * mix(vec3f(ll), sunE, 0.28) / ll, P.seafft[6].z);
+        }
+        // (the slopes finer than the pixel turn the water to the eye: its mirror fades by them, no pixel all mirror beside one all water)
+        let nvS = dot(nw, V);
+        let nvM = 0.5 * (nvS + sqrt(nvS * nvS + 0.6 * rough * rough));
+        let Fr = (0.02 + 0.98 * pow(1.0 - clamp(nvM, 0.0, 1.0), 5.0)) * waterSpecW * (1.0 - orbMix);
+        col = mix(col, reflSky, Fr) + sunE * vec3f(spec) * shEdm * rs * dayGate * 0.85 * waterSpecW * (1.0 - orbMix);
       }
       if (clOrb > 0.002) {
         // Composite crisp sunlit planetary clouds above the shaded ground/ocean + warm terminator tint

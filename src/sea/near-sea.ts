@@ -700,7 +700,7 @@ export class NearSeaLayer {
       this.skyMatched = false;
     }
     const veil = v.weather?.veil ?? 0;
-    this.U.set([...A[0], (v.probe.scale * (light / v.pre)) / this.skyScale, ...A[1], s.coast.tidal ? 1 : 0, ...A[2], veil], 8);
+    this.U.set([...A[0], (v.probe.scale * (light / v.pre)) / this.skyScale, ...A[1], s.coast.tidal && !this.world.flat ? 1 : 0, ...A[2], veil], 8);
     // (this frame's camera and the last one's: the axes over the half-view's tangents, so that a point's place in the image is two dots)
     const ty = Math.tan(v.camera.fov / 2),
       tx = (ty * t.width) / t.height,

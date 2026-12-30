@@ -266,7 +266,10 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
     let w = way(vec2f(g.xy) + 0.5 + N.jitter.xy);
     let s = toShore(vec2f(N.right.w, N.ahead.w) + b.w * w.xz);
     let left = a.w < 0.0 && all(a.rgb == vec3f(0.0));
-    k *= select(max(smoothstep(STRAND.x, STRAND.y, s.x), s.y), 1.0, left);
+    // (from where sceneIn leaves the strand to it: a beach a little steep, a fifth of a rock's, had a fifth of ours cut off along a line of 4 m
+    // steps, 30 Dec 2026)
+    let from_ = mix(STRAND.x, -2.0, s.y);
+    k *= select(max(smoothstep(from_, from_ + mix(STRAND.y - STRAND.x, 0.5, s.y), s.x), smoothstep(0.55, 0.9, s.y)), 1.0, left);
   }
   var seen = b.rgb;
   if (N.ships[1].y > 0.0 && b.w > 0.0 && b.w < 1500.0 && !under && (a.w < 0.0 || b.w < a.w * 0.998 - 0.02)) {
