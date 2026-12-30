@@ -1,8 +1,8 @@
 // The cockpit's displays' copy to the GPU, measured (probes/screen-copy.e2e.test.ts): the page code (screen-copy.js), its rows' types and
 // what is read of them. Pure but for the file read: tests/screen-copy.test.ts holds the arithmetic.
 
-export type Arm = "asis" | "again" | "wait" | "skip" | "twice" | "video" | "soft";
-export const ARMS: readonly Arm[] = ["asis", "wait", "again", "skip", "twice", "video", "soft"];
+export type Arm = "asis" | "again" | "wait" | "skip" | "twice" | "video" | "pack" | "soft";
+export const ARMS: readonly Arm[] = ["asis", "wait", "again", "skip", "twice", "video", "pack", "soft"];
 
 export interface Options {
   arms: readonly Arm[];
@@ -26,6 +26,8 @@ export interface Row {
   sendMs: number;
   work: number;
   px: number;
+  /** the GPU's refusals in the « pack » way */
+  errors?: string[];
   pending: { compiles: number; tiles: number };
 }
 
@@ -109,6 +111,8 @@ export function doubts(rows: Row[], waitMs: number): string[] {
   // (alike to a fifth of the copy or 0.1 ms, whichever is more: a copy of a few hundredths of a millisecond is under the clock's grain)
   if (!b || Math.abs(b.copyMean - a.copyMean) > Math.max(0.1, 0.2 * a.copyMean))
     out.push(`the same way twice: ${a.copyMean.toFixed(3)} then ${b ? b.copyMean.toFixed(3) : "nothing"} ms a copy`);
+  const refused = rows.flatMap((r) => r.errors ?? []);
+  if (refused.length) out.push(`refused by the GPU ${refused.length} times: ${refused[0]}`);
   const late = rows.filter((r) => r.pending.compiles || r.pending.tiles).length;
   if (late) out.push(`${late} of ${rows.length} windows with tiles or shaders still arriving`);
   return out;

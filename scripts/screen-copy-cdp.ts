@@ -3,7 +3,7 @@
  * The cockpit's displays' copy measured in a Chrome that runs elsewhere (kerr-cloud, through an SSH tunnel), on the game's site: the same
  * page code and the same figures as tests/e2e/probes/screen-copy.e2e.test.ts (docs/ETUDE-COPIE-ECRANS-COCKPIT.md).
  *
- *   bun scripts/screen-copy-cdp.ts [--port 19222] [--url https://samlepirate.org/] [--crafts f35,a320] [--out <dir>] [--rounds 3] [--gpu nvidia]
+ *   bun scripts/screen-copy-cdp.ts [--port 19222] [--url https://samlepirate.org/] [--crafts f35,a320] [--out <dir>] [--rounds 3] [--gpu nvidia] [--arms asis,wait,…]
  *
  * That Chrome is one of its own, on a profile of its own, never a player's: this opens a tab, takes it to the game, changes its settings,
  * then closes the tab — nothing else is touched. Writes in <dir>: cost.json, an image a craft before its figures, and after them.
@@ -25,6 +25,7 @@ const CRAFTS = arg("crafts", "f35,a320").split(",");
 const OUT = arg("out", "remote-results/screen-copy/cdp");
 const ROUNDS = Number(arg("rounds", "3"));
 const GPU = arg("gpu", "");
+const WAYS = arg("arms", ARMS.join(",")).split(",") as Arm[];
 const WAIT_MS = 12;
 const T0 = Date.now();
 const say = (s: string) => console.log(`${((Date.now() - T0) / 1000).toFixed(0).padStart(4)} s  ${s}`);
@@ -137,13 +138,13 @@ try {
     await Bun.sleep(2000);
     const loaded = await until(
       `${craft}: the place loaded`,
-      `(() => { const r = __bh.renderer, t = r.earthTiles, s = r.earthScenery?.stats?.(); return r.tracerSettled && !r.compilesPending && !(r.compilingNow ?? []).length && !t.pending && !t.orthoPending && !(s && (s.status === "loading" || s.status === "refreshing")) && !r.hdLoadingName; })()`,
+      `(() => { const r = __bh.renderer, t = r.earthTiles, s = r.earthScenery?.stats?.(), D = __bh.fleet.active === "a320" ? r.a320Du : 1; return D && (D === 1 || Object.keys(D.cost).length >= 4) && r.tracerSettled && !r.compilesPending && !(r.compilingNow ?? []).length && !t.pending && !t.orthoPending && !(s && (s.status === "loading" || s.status === "refreshing")) && !r.hdLoadingName; })()`,
       180_000,
     );
     await shot(craft);
     await card(`${craft}, before`);
     say(`${craft}: measuring`);
-    const rows = await js<Row[]>(await screenCopyJs({ arms: ARMS, rounds: ROUNDS, windowMs: 2300, settleMs: 500, waitMs: WAIT_MS }));
+    const rows = await js<Row[]>(await screenCopyJs({ arms: WAYS, rounds: ROUNDS, windowMs: 2300, settleMs: 500, waitMs: WAIT_MS }));
     out[craft] = { loaded, figures: figures(rows), doubts: doubts(rows, WAIT_MS), rows };
     await write();
     for (const f of figures(rows)) say(`${craft} ${line(f)}`);
@@ -165,6 +166,7 @@ try {
     skip: await readbacks(() => way("skip")),
     asis: await readbacks(() => way("asis")),
     video: await readbacks(() => way("video")),
+    pack: await readbacks(() => way("pack")),
     soft: await readbacks(() => way("soft")),
   };
   out.trace = trace;

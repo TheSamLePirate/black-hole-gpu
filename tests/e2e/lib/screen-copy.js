@@ -6,6 +6,8 @@
 //   twice         each copied a second time at once, nothing drawn between: the first pays the drawing kept back by the canvas AND the
 //                 copy, the second the copy alone — which of the two costs
 //   video         the same canvas handed over as a VideoFrame (Chrome's other way to WebGPU: no reading back, on Linux either)
+//   pack          the flight deck's displays of one image drawn side by side on one canvas, handed over as one VideoFrame, then set in their
+//                 cells on the GPU: one crossing an image instead of three (« updateDu » alone; elsewhere as video)
 //   soft          the canvases kept in memory (willReadFrequently): drawn by the processor, nothing to read back
 // Returns one row a window. Everything is put back at the end, an error too.
 (async (o) => {
@@ -34,7 +36,7 @@
     }
     const t0 = performance.now();
     if (arm === "wait") spin(o.waitMs);
-    if (arm === "video") {
+    if (arm === "video" || arm === "pack") {
       const at = src.origin ?? { x: 0, y: 0 };
       const frame = new VideoFrame(src.source, {
         timestamp: 0,
@@ -52,12 +54,59 @@
       if (w) w.second.push(performance.now() - t1);
     }
   };
+  // (three cells of 1024² side by side: the most a flight deck draws in one image)
+  let board = null;
+  const pack = (parts) => {
+    const d = R.device,
+      N = 1024;
+    if (!board) {
+      const c = new OffscreenCanvas(3 * N, N);
+      const texture = d.createTexture({
+        size: [3 * N, N],
+        format: ship.duTex.format,
+        usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+      });
+      board = { c, g: getContext.call(c, "2d"), texture };
+    }
+    const t0 = performance.now();
+    d.pushErrorScope("validation");
+    parts.forEach((p, i) => {
+      board.g.clearRect(i * N, 0, N, N);
+      board.g.drawImage(p.src, 0, 0, p.w, p.h, i * N, 0, p.w, p.h);
+    });
+    const width = parts.length * N,
+      frame = new VideoFrame(board.c, {
+        timestamp: 0,
+        visibleRect: { x: 0, y: 0, width, height: N },
+        displayWidth: width,
+        displayHeight: N,
+      });
+    own.call(d.queue, { source: frame }, { texture: board.texture }, [width, N]);
+    frame.close();
+    const e = d.createCommandEncoder();
+    parts.forEach((p, i) => {
+      e.copyTextureToTexture({ texture: board.texture, origin: [i * N, 0] }, { texture: ship.duTex, origin: [p.x, p.y] }, [p.w, p.h]);
+    });
+    d.queue.submit([e.finish()]);
+    if (w) {
+      w.copies.push(performance.now() - t0);
+      w.px += width * N;
+    }
+    ship.mips().run(
+      ship.duTex,
+      undefined,
+      parts.map((p) => [p.x, p.y, p.w, p.h]),
+    );
+    void d.popErrorScope().then((x) => x && errors.push(x.message.slice(0, 300)));
+  };
+  const errors = [];
   for (const k of ["updateJetScreen", "updateDu", "updateScreens"]) {
     const real = ship[k];
     ship[k] = function (...a) {
       inside++;
       const t0 = performance.now();
       try {
+        if (arm === "pack" && k === "updateDu" && ship.duTex && a[0].length && a[0].length <= 3) return pack(a[0]);
         return real.apply(this, a);
       } finally {
         inside--;
@@ -150,6 +199,7 @@
           images: R.completedFrames - done,
           gaps,
           ...x,
+          errors: errors.splice(0),
           pending: { compiles: R.compilesPending ?? 0, tiles: R.earthTiles?.pending ?? 0 },
         });
         if (name === "soft") soft(false);
@@ -162,6 +212,7 @@
     Q.copyExternalImageToTexture = own;
     for (const k of ["updateJetScreen", "updateDu", "updateScreens"]) delete ship[k];
     window.requestAnimationFrame = raf;
+    board?.texture.destroy();
     again();
   }
   return rows;
