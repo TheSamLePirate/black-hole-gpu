@@ -2692,6 +2692,7 @@ var<private> REL_SH: f32 = 1.0;
 var<private> HZ_SKIP: bool = false;
 var<private> EDM_H: f32 = -1e9; // (near Edmunds: the ground's height [m] — its strata & biomes, planetAlbedo)
 var<private> EDM_DEPTH: f32 = 0.0; // (near Edmunds: bathymetric water depth [m] on inland seas & canyon rivers)
+var<private> EDM_OVER: f32 = 0.0; // (its ground's height over the sea there [m], under it less than 0)
 // (Edmunds's relief at the raster's point [m], as read there: its direction, its height)
 var<private> RELIEF_HELD: vec4f = vec4f(0.0, 0.0, 0.0, -1e9);
 var<private> EDM_CANYON: f32 = 0.0; // (near Edmunds: incised canyon intensity 0..1 for AO & oasis floor)
@@ -5156,6 +5157,7 @@ fn edmundsRelief(q: vec3f, foot: f32, mR: f32) -> f32 {
     h = mix(h, 380.0, flat);
   }
   if (!NO_OWN) {
+    EDM_OVER = h;
     EDM_DEPTH = edmundsSeabed(-h, landRaw);
     EDM_CANYON = canyon;
   }
@@ -5571,6 +5573,8 @@ fn nearHorizon(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32) -> f32 {
   }
   return hz;
 }
+// Edmunds' second and third shadow steps [m]: the third a hair under the near reach where the map takes over (renderer.ts BODY_SUN_NEAR_M)
+const EDM_STEPS_M = vec2f(20.0, 31.99);
 fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f32 {
   // (the horizon map first — H3: the Sun under it, nothing else read —; earthNear's caller reads it itself, after its fade)
   var hz = 1.0;
@@ -5622,6 +5626,7 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
   var s = 1.0;
   // (Mars's — earthNear's, NEAR_KIND 2 —: from 8 m, steps a 0.4 longer — its relief has no occluder under a few metres, and a
   // low Sun's ray took its 56 steps through every lit pixel: a third of the frame at sunset)
+  var over1 = 1e9;
   var d = max(select(0.5, 8.0, marsLike() || surf == 2u), foot) / mR * exp2(0.3 * RND);
   for (var i = 0u; i < 56u; i++) {
     cost(2u);
@@ -5653,6 +5658,22 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
     let cl = (r - 1.0 - hh) * mR + 0.5 + select(0.01, 0.0025, surf == 2u) * d * mR;
     s = min(s, smoothstep(-1.0, 1.0, cl / (d * mR * 0.0087)));
     if (s <= 0.0) { break; }
+    // (Edmunds: from its first step to 20 m, then to 32 — its finest layer's waves are 70 m long, the ground there nearly a plane: three reads of sixteen
+    // octaves, half as far from a march in steps of 3 % as the six they replace, tests/edmunds-shadow-steps.test.ts. A centimetre's margin: in f32 a
+    // step could read as short of itself, and never leave)
+    if (surf == 2u && !edmCut(16384u)) {
+      if (d * mR < EDM_STEPS_M.y - 0.01) {
+        over1 = EDM_OVER;
+        d = select(EDM_STEPS_M.y, EDM_STEPS_M.x, d * mR < EDM_STEPS_M.x - 0.01) / mR;
+        continue;
+      }
+      // (the shore is drawn by the depth this march leaves behind it, 26 to 32 m towards the star by the frame's draw — a defect of before 30 Dec 2026,
+      // docs/PROBLEMES-A-REGLER.md: the point's own is behind liteSkip 256, for Sam to see —: left as it was, between the last two reads)
+      if (over1 < 1e9) {
+        EDM_DEPTH = edmundsSeabed(-mix(over1, EDM_OVER, 0.5 + 0.5 * RND), EDM_MACRO_C[0].x);
+        over1 = 1e9;
+      }
+    }
     // (the light probe's texels wide: its shadows coarser; Edmunds: tight 1.24 near < 800 m, fast 1.40 past the 2048² relief map)
     d *= select(select(select(select(select(1.23, select(1.24, 1.4, d * mR > 800.0), surf == 2u), 1.3, airless(surf)), 1.6, far), 1.4, marsLike()), 1.6, probeBeam > 0.0);
   }

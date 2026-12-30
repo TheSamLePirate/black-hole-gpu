@@ -47,6 +47,16 @@ Au-dessous de 16,7 ms, l'écran à 60 Hz de kerr-mini borne la mesure : toutes l
   58 à 75 ms.
 - **Même image** : à cinq endroits, l'ancienne et la nouvelle diffèrent autant que deux prises de l'ancienne (PSNR 37 à 43 dB contre 32 à 43). Le plafond tient sur 120 000 points (`tests/edmunds-ceil.test.ts`).
 
+**P2 — les pas d'ombre proches d'Edmunds, à image identique : fait.** Au plus : 0,9 à 5,3 ms selon la vue, la carte d'ombre lue dès 8 m au lieu de 32 (`20261230-114706-budget-near-1`, témoins à ±2).
+
+- Entre 8 et 32 m du point, l'ombre relisait le relief six fois, seize octaves chacune. Ses plus courtes ondes font 70 m : le sol y est presque un plan. Trois lectures suffisent, à 8, 20 et 32 m.
+- **Plus juste qu'avant** : sur 70 000 points du monde entier, contre une marche par pas de 3 %, l'erreur est la moitié de celle des six pas, étoile à 5, 10 et 15° (`tests/edmunds-shadow-steps.test.ts`). Deux lectures
+  rendaient un peu plus, mais se trompaient davantage à 10° : écartées.
+- **Mesuré**, les six pas remis puis retirés sur la même vue, douze paires en deux runs : **3,5 ms rendues en moyenne** (de −0,6 à 6,4), sur des images de 57 à 71 ms (`20261230-115151-budget-p2-1`, `20261230-120006-budget-p2-2`).
+- **Même image** : à quatre endroits où l'étoile est basse et où ces ombres couvrent la moitié du sol, l'ancienne et la nouvelle diffèrent de 49 à 51 dB, deux prises de l'ancienne de 47 à 51 ; au bord de l'eau, 41 contre 44. Toute
+  ombre coupée, l'écart tombe à 20–27 dB : la comparaison la voit bien ([planche](progress/mer-proche/edmunds-ombre-trois-lectures.jpg) : avant, après, puis trois écarts grossis huit fois : deux prises d'avant, avant et après, sans ombre).
+- **Trouvé en chemin** : le trait de côte dessiné sans la mer proche vient du dernier pas de cette marche (registre). Il est gardé tel quel, tiré entre les deux dernières lectures.
+
 **Essayé, retiré** : les dix images réduites vues à travers l'eau, calculées en une passe au lieu de dix. Annoncé 4 à 10 ms ; mesuré rien sur la Terre, 1,5 ms au bruit sur Edmunds ; supprimées tout à fait, rien non plus
 (run `20261230-113925-budget-5`). Pourquoi la coupe de ces dix passes rendait 4 à 10 ms n'est pas établi : vidées sans être retirées, elles laissaient des images noires à l'eau qui les lit. Leçon : une coupe qui change ce que lit la
 suite n'est pas un plafond sûr ; refaire la mesure en remplaçant le travail avant d'annoncer un gain.
@@ -57,7 +67,7 @@ suite n'est pas un plafond sûr ; refaire la mesure en remplaçant le travail av
 
 | # | Lot | Planète | Au plus | Ce que l'image risque |
 |---|---|---|---|---|
-| P2 | Les pas d'ombre tout proches (8 à 32 m), six relectures du relief par pixel : lus dans une carte plus fine | Edmunds | 5 à 12 ms, ce qui reste de l'ombre | l'ombre des petites bosses près de l'œil ; à comparer |
+| P2 | Les pas d'ombre tout proches (8 à 32 m) : **fait**, trois lectures au lieu de six (§3) | Edmunds | 1 à 5 ms | rien : même image |
 | P3 | Les formes de l'eau par pixel (`look`) : un noyau par sorte d'eau, calme, écume, rouleau | les deux | 8 à 18 ms | rien, si chaque noyau garde sa formule |
 | P4 | Le dessin de l'eau (la passe de Three) réécrit en WGSL, morceau par morceau | les deux | 3 à 10 ms | rien visé ; long, et c'est la sortie de Three déjà prévue |
 | P5 | L'eau en mouvement, un pas sur deux, l'image entre deux pas interpolée | les deux | 5 à 6 ms sur la Terre | rouleaux moins nerveux ; à montrer en film |

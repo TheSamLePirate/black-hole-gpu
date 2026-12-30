@@ -401,6 +401,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 11:05 UTC — Optimiser la mer : l'ombre proche d'Edmunds, moitié moins de lectures (branche `feat/mer-optim`)
+
+- Contribution à la destination : performance (§8), à image identique.
+- Réalisé : l'ombre du relief d'Edmunds lit le sol à 8, 20 et 32 m au lieu de six fois (`trace.wgsl` `nearShadow`, `EDM_STEPS_M`). La sonde `sea-budget` coupe aussi les pas proches (`near`), les remet à six (`six`) et sépare les
+  trois noyaux de la forme de l'eau.
+- Preuves : mesuré sur kerr-mini, 3,5 ms rendues en moyenne sur douze paires ; même image à cinq endroits, avec témoins ; erreur moitié moindre sur 70 000 points, tenue par un test unitaire. Détail dans
+  [PLAN-MER-OPTIM](docs/PLAN-MER-OPTIM.md) §3.
+- Limites / transitions restantes : gain non mesuré sur M1 Max ; explorateurs non relancés sur cette branche ; le bord de l'eau sans la mer proche garde son défaut, à montrer à Sam.
+- Suite : P3, la forme de l'eau par pixel, en commençant par la part de chacun de ses trois noyaux.
+
 ### 2026-12-30 10:44 UTC — Optimiser la mer : où va le temps, et un premier lot (branche `feat/mer-optim`)
 
 - Contribution à la destination : performance (§8), un gain lu sur l'image entière, plafonné avant d'être codé.

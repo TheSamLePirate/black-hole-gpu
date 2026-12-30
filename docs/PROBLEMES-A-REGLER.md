@@ -58,6 +58,7 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu**, rivages A et C, mer proche éteinte : la profondeur qui colore le sol n'est pas celle du pixel, mais celle du dernier pas proche de son ombre, jusqu'à 30 m vers l'étoile (`trace.wgsl`, `shadeNear`). Mer proche
   allumée, aucune différence visible aux quatre rivages regardés.
 - **Pas réglé** : avec la vraie profondeur (`liteSkip` 256), l'eau remonte d'une dizaine de mètres sur la plage, avec un bord en escalier (le point est arrondi à un demi-mètre). Le trait de côte dessiné bougerait : à montrer à Sam.
+- **Depuis P2** (même jour) : la marche ne lit plus qu'à 8, 20 et 32 m ; la hauteur entre 26 et 32 m est tirée entre les deux dernières lectures (`EDM_OVER`), pour que ce bord reste où il était (41 dB contre 44 entre deux prises).
 - **Piste** : la vraie profondeur, son bord adouci sur un demi-mètre.
 
 ### Edmunds : une marche de sable d'un mètre, en escalier, au bord de quelques rivages (relevé le 30 décembre 2026, ce Mac)

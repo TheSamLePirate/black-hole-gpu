@@ -45,6 +45,7 @@ const CUTTER = `(() => { const P = __bh.renderer.prof, E = GPUCommandEncoder.pro
   for (const m of ["beginComputePass", "beginRenderPass"]) { const own = E[m]; E[m] = function (d) { const p = own.call(this, d);
     const n = (d && named.get(d)) ?? (guest ? "near sea: " + (d?.label?.replace(/^(near sea: |water )/, "") || "drawing " + ++k) : "");
     if (n && out.length && hit(n)) for (const x of ["dispatchWorkgroups", "dispatchWorkgroupsIndirect", "draw", "drawIndexed", "drawIndirect", "drawIndexedIndirect", "executeBundles"]) if (p[x]) p[x] = no;
+    if (n === "near sea: look" && out.length) { const run = p.dispatchWorkgroupsIndirect.bind(p); p.dispatchWorkgroupsIndirect = (b, at) => (hit("look " + (at - 32) / 16) ? 0 : run(b, at)); }
     return p; }; }
   globalThis.__cut = (l) => ((out = l), 1); return 1; })()`;
 /** the passes that are neither the ground's nor the near sea's, by what they serve */
@@ -65,6 +66,10 @@ const PASSES: Record<string, string> = {
   // the finish; the order moves with the image's size. A pass left empty hands black to what reads it: its « saving » is not always its own — the reduced
   // images « saved » 4 to 10 ms emptied, and nothing once really gone, 30 Dec 2026)
   look: `__cut(["near sea: look"])`,
+  // (its three kernels, by where their squares of 8 × 8 pixels lie: all within 42 m, all past it, across it or on a wave that turns over)
+  look0: `__cut(["look 0"])`,
+  look1: `__cut(["look 1"])`,
+  look2: `__cut(["look 2"])`,
   surface: `__cut(["near sea: drawing 1", "near sea: drawing 12", "near sea: drawing 13"])`,
   moving: `__cut(["near sea: water", "near sea: at rest", "near sea: ripples", "near sea: wind waves"])`,
   mirror: `__cut(["near sea: mirror"])`,
@@ -78,8 +83,12 @@ const CUTS: Record<"edmunds" | "earth", Record<string, string>> = {
 
     // (the relief read and marched as before 30 Dec 2026: its « saving » is minus what the change gave)
     before: "r.liteSkip = 128",
+    // (the shadow's six near steps, as before P2: likewise)
+    six: "r.liteSkip = 16384",
     normal: "r.liteSkip = 64",
     shadow: "r.liteSkip = 4",
+    // (the shadow map read from 8 m on instead of 32: the near steps' part)
+    near: "r.constructor.BODY_SUN_NEAR_M = 8, r.bodySunCache = null",
     rocks: "r.liteSkip = 512",
     fine: "r.liteSkip = 262144",
     clouds: "r.liteSkip = 32",
@@ -98,7 +107,8 @@ const CUTS: Record<"edmunds" | "earth", Record<string, string>> = {
     ...PASSES,
   },
 };
-const BACK = "(r.liteSkip = 0, r.edmundsSkip = 0, r.nearSea.on = true, r.nearSea.scale = null, r.debugSkipShip = SHIP,  __cut([]))";
+const BACK =
+  "(r.constructor.BODY_SUN_NEAR_M = 32, r.bodySunCache = null, r.liteSkip = 0, r.edmundsSkip = 0, r.nearSea.on = true, r.nearSea.scale = null, r.debugSkipShip = SHIP,  __cut([]))";
 const only = process.env.BUDGET_CUTS?.split(",");
 
 interface Took {
