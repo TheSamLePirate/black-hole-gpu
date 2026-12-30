@@ -46,7 +46,7 @@ export const CHANNEL_DEFS: Record<Channel, ChannelDef> = {
   world: {
     setting: "soundWorld",
     label: "World",
-    what: "The wind, the rain, thunder, sonic booms, explosions, the runway, the other craft and the stations.",
+    what: "The wind, the rain, the sea, thunder, sonic booms, explosions, the runway, the other craft and the stations.",
     ducks: true,
   },
   ambience: {

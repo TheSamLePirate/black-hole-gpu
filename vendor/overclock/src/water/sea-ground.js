@@ -132,7 +132,7 @@ export function seaCharts({state,ground,work=idle,kept=2,winds=null}){
     chart.old=news!==since
     for(let k=here.length-1;k>=0;k--)if(here[k].key===key)here.splice(k,1)
     here.push(chart)
-    for(let k=here.length-1;k>=0;k--)if(!near.has(here[k].key))here.splice(k,1)
+    for(let k=here.length-1;k>=0;k--)if(here[k]!==chart&&!near.has(here[k].key))here.splice(k,1)
     return chart
   })
   const keyOf=(x,z,level=0)=>Math.round(x/N)+','+Math.round(z/N)+','+Math.round(level/TIDE_STEP)

@@ -151,9 +151,21 @@ de 30. Vu à l'Almanarre : tempête de 6 m, mer plate. L'image de « tempête »
   Soleil, 30 s) ; la lecture du sable passe de 2 560 à 640 points. L'image la plus lente vaut 1,12 fois la médiane au lieu de 1,45 (15 s au bord, avant 32,5 / 47,1 ms, après 37,2 / 41,5,
   Mac plus chaud).
 
+**MP15, le son des vagues** (30 déc. 2026, [`AUDIO.md`](AUDIO.md) « Les sources », e2e `near-sound`) :
+
+- **Chaque vague dessinée qui casse est une voix à sa place** : quatre au plus, les plus fortes ; sa hauteur donne son niveau et sa gravité, et le grondement part quand elle tombe, retardé du
+  trajet du son (340 m/s). S'y ajoutent le bord de l'eau, le ressac de toute la côte et le clapot du large. Sous l'eau, rien au-dessus de 420 Hz ; le temps arrêté, le silence.
+- **Deux défauts trouvés en l'écoutant, qui touchaient aussi l'image** : quand le relief s'affinait, les rouleaux restaient calculés sur l'ancien rivage pendant des minutes, ou disparaissaient.
+  1. Un rivage affiné pendant son calcul était jeté à l'arrivée, et plus aucune vague ne cassait : il est gardé jusqu'au suivant (`tests/near-charts.test.ts`), et rien n'est annoncé pendant un calcul.
+  2. Le nouveau rivage n'avait que 1,2 ms par image pour prévoir ce qui y casse (plus de 48 s d'attente à 10 images/s) : il a un tiers du temps d'image tant que celui qu'on montre est périmé.
+- **Un rivage recalculé coûte 9,4 s de processeur** (5 s le carré de 6 km, 4,6 s celui de 768 m, mesuré hors du jeu sur M1 Max), dans un worker : une minute et plus quand le Mac est surchargé (§6, O12).
+- **Mesuré** à l'Almanarre, houle de 1,6 m, vrai graphe audio (M1 Max, 30 déc., [les vues](progress/mer-proche/son-rouleaux.jpg)) : ce qui sort suit les vagues qui cassent à 0,76 sur le sable, 0,91 dans
+  les rouleaux, 0,96 sous l'eau ; −42 dB à 90 m de haut, −33 dB au bord ; 7 à 9 vagues annoncées, aucune avant les deux corrections. Une lecture de la mer : moins de 0,05 ms, dix fois par seconde.
+- **L'équilibre** : le ressac de fond couvrait les vagues (même niveau partout). Vagues relevées, ressac baissé ; `tests/sea-voice.test.ts` le garde.
+
 **Reste, par ordre d'intérêt** : 1. ~~l'accord de Sam sur Three.js~~ donné ; 2. le coût, à mesurer Mac froid, puis kerr-mini ; 3. ~~de vrais fonds~~
 faits ; mieux encore : Litto3D du SHOM (1 à 5 m) sur la France, préparé et servi par nous, ce qui ôterait aussi la dépendance à EMODnet ; 4. la cassure
-d'En-Vau (à revoir depuis MP8) ; 5. ~~marée~~ faite, son, flotteurs ; 6. la marche tout en raster (Sam, 29 déc. : « à terme,
+d'En-Vau (à revoir depuis MP8) ; 5. ~~marée~~ et ~~son~~ faits, flotteurs ; 6. la marche tout en raster (Sam, 29 déc. : « à terme,
 elle ne devra plus être tracée du tout ») : ici elle l'est au bord de la mer seulement.
 
 ## 6. Optimisations notées, pour plus tard
@@ -174,6 +186,7 @@ Décision de Sam, 29 décembre 2026 : « on fera les optimisations plus tard, ma
 | O9 | La lecture du sable (0,6 ms toutes les 0,7 s) : toutes les 3 s une fois le sable connu | régularité seulement | déjà passée de 2 560 à 640 points | aucun |
 | O10 | La sonde de lumière porte les nuages de la météo : son coût par temps couvert | non mesuré | — | — |
 | O11 | Le module (≈ 849 Ko gzip), ses compilations et la première image au bord de l'eau : les faire en vol, avant le rivage | attente, pas cadence | aucune tâche longue vue à Saint-Malo ; première image non mesurée | — |
+| O12 | Les vagues recourbées sur un relief affiné : ne refaire que le carré touché (le large ne change presque pas), et moins souvent pendant un chargement | 5 s de processeur sur 9,4 à chaque fois | mesuré hors du jeu ; dans un worker, aucune image retenue | rouleaux un peu décalés le temps du chargement |
 
 **Comment mesurer** : Mac froid (`bun scripts/thermal.ts` : « Nominal »), allers-retours avec et sans à la suite, `prof.busyMs` ; jamais deux séries à des températures différentes.
 kerr-mini fait foi pour la répartition par poste : rien n'y est encore mesuré. Déjà essayé, sans gain : les niveaux de qualité, un réglage intermédiaire (cellules de 25 cm).

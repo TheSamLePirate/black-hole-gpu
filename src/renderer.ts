@@ -2,6 +2,7 @@ import { type EotsAsk, type EotsTarget, eotsAxes, type HotSpot, MESH_MAX, Therma
 import type { CctvKnobs, CctvScene } from "./shuttle/cctv";
 import { CctvView } from "./shuttle/cctv-view";
 import { ShoreLightRenderer } from "./world/shore-lights/renderer";
+import type { SeaHeard } from "./audio/sea-voice";
 import { TrafficLightRenderer, type TrafficLamp } from "./traffic/light-renderer";
 import { PadFloodRenderer } from "./launch/flood-renderer";
 import { type LaunchFxFrame, LaunchFxRenderer } from "./launch/fx-renderer";
@@ -14421,6 +14422,29 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     }
     return { bodies, press };
   }
+  /** What there is to hear of the Earth's sea from the view (audio/sea-voice.ts): the near sea's own breakers, or the open sea's chop alone. */
+  seaHeard(): SeaHeard | null {
+    const H = this.seaHere,
+      S = this.seaSurf;
+    if (!H || H.world || !S || !(H.weight > 0) || S.hc > 400 || !this.earthGroundOf) return null;
+    const st = this.seaState,
+      rest = { up: S.hc, hs: st ? Math.hypot(st.wind.hs, st.swell.hs) : 0.2 * (H.U / 5) ** 2, wind: H.U };
+    const near = this.nearSea?.heard();
+    if (near) return { ...near, ...rest };
+    // (no coast read here: over the water or not, asked twice a second at most)
+    const now = performance.now(),
+      W = this.seaUnder;
+    if (now - W.at > 500) {
+      const la = (H.lat * Math.PI) / 180,
+        lo = (H.lon * Math.PI) / 180;
+      W.at = now;
+      W.sea =
+        this.earthGroundOf([Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)], 2) - geoidN(la, lo) < seaTide() + 0.1;
+      if (this.earthTiles.dryAt(la, lo)) W.sea = false;
+    }
+    return W.sea ? { breakers: [], edge: null, shore: null, under: S.hc < -0.3, ...rest } : null;
+  }
+  private seaUnder = { at: -1e9, sea: false };
   private nearSeaView(t: Target, s: Settings): NearSeaView | null {
     const near = this.lastNear,
       cam = this.lastCam,

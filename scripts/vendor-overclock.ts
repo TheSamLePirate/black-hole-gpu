@@ -37,6 +37,14 @@ const OURS: [file: string, from: string, to: string][] = [
     "    here.push(chart)\n",
     "    chart.old=news!==since\n    for(let k=here.length-1;k>=0;k--)if(here[k].key===key)here.splice(k,1)\n    here.push(chart)\n",
   ],
+  // (the waves shown are those of a shore that is no more: the next ones get a third of the frames' time, not 1.2 ms of each)
+  ["engine/src/water/water.js", "tideOf(chart)===tideOf(seen)?little:third", "tideOf(chart)===tideOf(seen)&&!seen.old?little:third"],
+  // (bent on a ground that changed meanwhile: kept, old, until the next one is there — thrown away, nobody knew any more what breaks)
+  [
+    "engine/src/water/sea-ground.js",
+    "for(let k=here.length-1;k>=0;k--)if(!near.has(here[k].key))here.splice(k,1)",
+    "for(let k=here.length-1;k>=0;k--)if(here[k]!==chart&&!near.has(here[k].key))here.splice(k,1)",
+  ],
   [
     "engine/src/water/sea-ground.js",
     "    state,keyOf,get here(){return here},\n",

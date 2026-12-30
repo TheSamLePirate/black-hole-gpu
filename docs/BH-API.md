@@ -1480,6 +1480,7 @@ The other members tests read:
 | `earthTiles.measuredDepth(lat, lon)`, `earthTiles.dryAt(lat, lon)` | (radians) | the sea's measured depth there [m] (null: none in), and whether the map has the place dry whatever its height (null: not known) — `system/shore-relief.ts` |
 | `shoreLightsOn` | boolean (read/write) | the lights of the shore, its town and the ships mirrored on the sea by night (src/world/shore-lights; default true); false: not — a measure's switch |
 | `shoreLights` | object \| null | the sea about the eye for them this frame (`sea.share`: how much of them is mirrored, by the Sun's height and the eye's); null: by day, off the Earth, from high up |
+| `seaHeard()` | object \| null | what there is to hear of the sea from the view (src/audio/sea-voice.ts): each wave that breaks (its place from the ear, height, strength, since when), the water's edge, the shore's distance, under it or not; null: no sea near |
 | `tide` | number | the sea's level over the mean one now [m] (src/sea/tide.ts): what the ground, the ships and the water stand on |
 | `tideOverride` | number \| null (read/write) | a tide imposed [m]; null (default): the setting `tide`'s — the place's real one, its highest or lowest water, none |
 | `nearSeaQuality` | "low" \| "medium" \| "high" \| null | a measure's own quality of it; null (default): the setting `nearSea`'s |

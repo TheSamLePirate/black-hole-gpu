@@ -5,6 +5,7 @@
 import shader from "../shaders/near-sea.wgsl" with { type: "text" };
 import type { NearCamera, NearSeaQuality, NearSeaState, Vec3 } from "./near/frame";
 import type { NearSea } from "./near/host";
+import type { SeaHeard } from "../audio/sea-voice";
 import { seaTide } from "./tide";
 import { CELL, Coast, type CoastAnchor, type CoastSource, coastAnchor, SIDE, toLocal } from "./near-coast";
 
@@ -148,6 +149,7 @@ export function matchSky(now: number, madeWith: number, ratio: number, share: nu
   const to = madeWith * ratio;
   return Math.min(Math.max(now * (to / now) ** share, 0.015), 2);
 }
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** Another swell altogether — a half more or less of it, by more than 40 cm, or turned by 25° —: the player's choice, not the weather's
  *  drift; not waited for. */
 export function swellJumped(a: NearSeaState, b: NearSeaState): boolean {
@@ -586,6 +588,7 @@ export class NearSeaLayer {
       now = { right: over(c.right, 1 / tx), up: over(c.up, 1 / ty), ahead: c.ahead, at: [x, y, z] as Vec3 },
       was = this.before && Math.hypot(...now.at.map((q, k) => q - this.before!.at[k]!)) < 50 ? this.before : now;
     this.before = now;
+    this.ear = { at: [x, y, z], right: c.right, up: c.up, ahead: c.ahead };
     this.U.set([...over(c.right, tx), x, ...over(c.up, ty), y, ...c.ahead, z], 20);
     this.U.set(
       [
@@ -735,6 +738,72 @@ export class NearSeaLayer {
       t.height,
     );
   }
+  /** What there is to hear of it from the eye (audio/sea-voice.ts): each wave that breaks, where the water's edge is and how it moves; read
+   *  ten times a second. Null where it is not drawn. */
+  heard(now = performance.now()): Pick<SeaHeard, "breakers" | "edge" | "shore" | "under"> | null {
+    const s = this.sea,
+      ear = this.ear;
+    if (!s || !ear || this.state !== "drawn") return null;
+    const H = this.hears;
+    if (H.last && H.of === s && now - H.at < 100) return H.last;
+    // (its axes: x east, y up, z south; the listener's: x right, y up, z behind)
+    const from = (x: number, y: number, z: number): Vec3 => {
+      const d: Vec3 = [x - ear.at[0], y - ear.at[1], z - ear.at[2]];
+      return [dot(d, ear.right), dot(d, ear.up), -dot(d, ear.ahead)];
+    };
+    const [x, , z] = ear.at;
+    const all = s.water.breakers(x, z);
+    const breakers = all.map((b) => {
+      // (heard from where it is nearest)
+      let at = b.line[0]!,
+        by = Infinity;
+      for (const p of b.line) {
+        const d = Math.hypot(p[0] - x, p[1] - z);
+        if (d < by) (by = d), (at = p);
+      }
+      return {
+        wave: b.wave,
+        at: from(at[0], 0.5 * b.height, at[1]),
+        height: b.height,
+        strength: b.strength,
+        since: b.since,
+        length: b.length,
+      };
+    });
+    const c = s.coast,
+      off = c.toShore(x, z);
+    let edge: SeaHeard["edge"] = null;
+    if (Math.abs(off) < 70) {
+      const gx = (c.toShore(x + 2, z) - c.toShore(x - 2, z)) / 4,
+        gz = (c.toShore(x, z + 2) - c.toShore(x, z - 2)) / 4,
+        l = Math.hypot(gx, gz);
+      if (l > 0.2) {
+        const ex = x - (gx / l) * off,
+          ez = z - (gz / l) * off;
+        // (the first metres are dry between two waves, and the shore is read four metres at a time: as near as there is water at rest. The
+        // speed is one place's: another one's height is no movement)
+        let level: number | null = null,
+          out = 0;
+        for (const m of [2.5, 5, 8, 12]) {
+          level = s.water.level(ex + (gx / l) * m, ez + (gz / l) * m);
+          out = m;
+          if (level !== null) break;
+        }
+        const since = (now - H.at) / 1000;
+        const speed =
+          level !== null && H.level !== null && H.out === out && H.of === s && since < 1 ? (level - H.level) / Math.max(since, 0.02) : 0;
+        H.level = level;
+        H.out = out;
+        edge = { at: from(ex, 0, ez), speed, stone: c.rock(ex, ez) };
+      }
+    } else H.level = null;
+    H.at = now;
+    H.of = s;
+    return (H.last = { breakers, edge, shore: off, under: (s.water.under ?? -1) > 0 });
+  }
+  private ear: { at: Vec3; right: Vec3; up: Vec3; ahead: Vec3 } | null = null;
+  private hears = { at: -1e9, of: null as unknown, level: null as number | null, out: 0, last: null as ReturnType<NearSeaLayer["heard"]> };
+
   /** The water's height over the mean sea [m] at a place [rad], its waves with it, where the near sea is drawn whole; null elsewhere. */
   waveAt(lat: number, lon: number): number | null {
     const s = this.sea;
