@@ -1,4 +1,4 @@
-// A Windows machine of the lab's heat (louis-pc — docs/THERMAL.md « Le PC Windows »): its CPU's and GPU's temperature, power, clocks,
+// A Windows machine of the lab's heat (louis-pc — docs/THERMAL.md « Un PC Windows »): its CPU's and GPU's temperature, power, clocks,
 // and whether either is throttled, read every 5 s from what is already there — Windows' own performance counters, nvidia-smi —: nothing
 // installed, no driver, no service. scripts/remote-runner.ts samples it while a GPU job runs there, waits for a hot machine to cool
 // before the next, and ends a job that throttles it or nears its limit; scripts/thermal.ts reads it over ssh.
