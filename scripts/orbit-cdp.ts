@@ -117,7 +117,9 @@ try {
   );
   note({ what: "compiled", ready, failed: await c.js("__loops.failed", 5000).catch(String) });
   if (!ready) throw new NotTried("the tracer was still compiling: nothing tried, nothing learnt");
-  await c.js(`(__bh.camera.viewReset(), __bh.refresh(), 1)`, 5000);
+  // (straight down all along: the end of the shaders' wait gives the scene's own view back — since 30 Dec 2026)
+  await c.js(`(setInterval(() => __bh.camera.viewReset(), 200), __bh.camera.viewReset(), __bh.refresh(), 1)`, 5000);
+  await Bun.sleep(1000);
   // (each step from the same attitude: turning the ship brings the sky, the limb, the Sun into view — whatever loses the card may be there)
   await c.js(`(window.__from = [__bh.settings.yaw, __bh.settings.pitch, __bh.settings.roll], 1)`, 5000);
   /** the loops the guard left, told once each */

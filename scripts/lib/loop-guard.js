@@ -36,7 +36,9 @@
       const type = s.slice(end + 1, open).replace("->", "").trim();
       code = `${code.slice(0, open + 1)} return${type ? ` ${type}()` : ""}; ${code.slice(open + 1)}`;
     }
-    return NO_BARRIER ? code.replace(/workgroupBarrier\(\);/g, "") : code;
+    // (the group's count of the threads at work read without them waiting is 0 for most: they would trace nothing — a black picture, a
+    // card kept for a wrong reason —: each at work on its own)
+    return NO_BARRIER ? code.replace(/workgroupBarrier\(\);/g, "").replace(/atomicLoad\(&wgActive\)\s*>\s*0u/g, "true") : code;
   };
   L.instrument = (given, label) => {
     // (the witness: in one thread of the tracer's main, a loop without an end — the guard must leave it and tell it; in a function of its
