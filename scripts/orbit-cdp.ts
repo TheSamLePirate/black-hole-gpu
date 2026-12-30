@@ -13,7 +13,7 @@
  *   bench       the Kerr Bench's own `orbit` (it places the scene again, waits, turns): what the card was lost on
  *   cut:<words> still, the compute passes whose name holds these words not sent: the card kept, one of them held it
  * --guard: a counter in every loop of the tracer's kernel (--only: another module's label) (scripts/lib/loop-guard.js, --limit 2000000 turns a thread): one that never ends is left
- * and told by its line; --fix: the octaves' loops of the site stopped by a whole number, as trace.wgsl's are now; --numbers f,g (with --guard): the first of the numbers these functions are given that is not one (turns 1) or is
+ * and told by its line; --own-view: the scene's own look kept (the range, what a player sees since 30 Dec 2026), not straight down; --fix: the octaves' loops of the site stopped by a whole number, as trace.wgsl's are now; --numbers f,g (with --guard): the first of the numbers these functions are given that is not one (turns 1) or is
  * infinite (turns 2) told the same way, --witness giving one of each; --stub f,g: these functions giving back nothing; --no-barriers: its threads no longer waiting for each other;
  * --unless <an earlier run's folder>: not run if it named a loop; --if-kept <folder>: only if it kept the card (scripts/cloud-gpu/orbite-plan.txt). It waits for the tracer to draw (--compile-s 240), else leaves with 4 (--witness: one put there on purpose, to see it told). --rehearse --software: here, on Chrome's processor renderer (slow; --size 960,540).
  * The displays' copy is the plain one, as on the site when the card was lost. Every line is written as it is read (orbit.jsonl): the page
@@ -94,7 +94,7 @@ try {
   });
   // (bounded, as the bench: the card's rest between two images kept; the picture's size held)
   await c.js(
-    `(Object.assign(__bh.settings, { fpsCap: 60 }), __bh.renderer.ship.screenCopy = "direct", __bh.camera.viewReset(), __bh.refresh(), 1)`,
+    `(Object.assign(__bh.settings, { fpsCap: 60 }), __bh.renderer.ship.screenCopy = "direct", ${has("own-view") ? "" : "__bh.camera.viewReset(), "}__bh.refresh(), 1)`,
   );
   const machine = await c.machine();
   const settings = await c.js(
@@ -114,12 +114,13 @@ try {
     ready,
     failed: await c.js("__loops.failed", 5000).catch(String),
     fixed: await c.js("__loops.fixed", 5000).catch(String),
+    asBefore: await c.js("__loops.fractional", 5000).catch(String),
   });
   if (has("fix") && !(await c.js<string[]>("__loops.fixed", 5000)).length)
     throw new NotTried("no loop to fix found: the site has it already, or its words changed");
   if (!ready) throw new NotTried("the tracer was still compiling: nothing tried, nothing learnt");
   // (straight down all along: the end of the shaders' wait gives the scene's own view back — since 30 Dec 2026)
-  await c.js(`(setInterval(() => __bh.camera.viewReset(), 200), __bh.camera.viewReset(), __bh.refresh(), 1)`, 5000);
+  if (!has("own-view")) await c.js(`(setInterval(() => __bh.camera.viewReset(), 200), __bh.camera.viewReset(), __bh.refresh(), 1)`, 5000);
   await Bun.sleep(1000);
   // (each step from the same attitude: turning the ship brings the sky, the limb, the Sun into view — whatever loses the card may be there)
   await c.js(`(window.__from = [__bh.settings.yaw, __bh.settings.pitch, __bh.settings.roll], 1)`, 5000);

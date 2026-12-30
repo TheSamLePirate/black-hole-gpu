@@ -75,6 +75,8 @@
   /** the remedy tried on the site as it is: the octaves' loops stopped by a whole number (the same words as trace.wgsl's since 30 Dec
    *  2026, tests/loop-guard.test.ts); in every shader that has them, told in L.fixed */
   L.fixed = [];
+  /** the shaders given by the site with the loops as they were: which game this page holds, whatever is done to it here */
+  L.fractional = [];
   L.fix = (code, label) => {
     if (!/f32\(i\) < oct; i\+\+/.test(code)) return code;
     let n = 0;
@@ -148,6 +150,7 @@
   const D = GPUDevice.prototype;
   const make = D.createShaderModule;
   D.createShaderModule = function (d) {
+    if (/f32\(i\) < oct; i\+\+/.test(d.code)) L.fractional.push(d.label ?? "");
     if (FIX) d = { ...d, code: L.fix(d.code, d.label ?? "") };
     if (!(d.label ?? "").includes(ONLY)) return make.call(this, d);
     let code = d.code;

@@ -41,6 +41,11 @@ try {
   await c.card("the bench's page");
   if (arg("envs", "")) await c.js(`(__bh.bench.limit(${JSON.stringify({ envs: arg("envs", "").split(",") })}), 1)`);
   const click = (id: string) => c!.js(`(document.querySelector("[data-testid=${id}]").click(), 1)`, 5000);
+  note({
+    what: "the site's shaders",
+    asBefore: await c.js("__loops.fractional", 5000).catch(String),
+    fixed: await c.js("__loops.fixed", 5000).catch(String),
+  });
   await click(`kb-depth-${arg("depth", "standard")}`);
   await click("kb-go");
   const said = new Map<string, string>();
