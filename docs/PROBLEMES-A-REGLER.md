@@ -41,8 +41,12 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Hypothèse** : un calcul qui ne finit pas. Lu sans rien trouver : les boucles à pas variable de `trace.wgsl` et `post.wgsl`, la course dans le trou de ver (bornée à 3 000 pas). Pas prouvé.
 - **Outil prêt** : `scripts/orbit-cdp.ts --guard` met un compteur dans chaque boucle des shaders (`scripts/lib/loop-guard.js`) ; celle qui ne finit pas est quittée et nommée avec sa ligne. Témoins sur kerr-mini : une boucle sans fin mise
   exprès est nommée et la carte gardée ; la scène normale ne signale rien. Il ne garde pas une trentaine de boucles prises entre des barrières ou des lectures de texture. `--steps cut:<nom>` coupe une passe.
+- **Second essai sur `kerr-cloud`** (30 déc., 20:41–20:51 UTC, site `39dd27e`, un troisième L4), vue arrêtée, une famille de passes coupée à la fois : sans `trace main`, la carte tient 25 s ; sans la sonde de lumière, sans les nuages, sans les finitions,
+  elle tombe. **Le blocage est dans le noyau du traceur.** Il arrive après 196 à 609 images selon l'essai, pas à une image fixe. Un seul essai par coupe.
+- **L'essai avec compteurs n'a rien prouvé** : le traceur gardé n'avait pas fini de se compiler, la scène montrait son image d'attente. L'outil attend maintenant que le traceur dessine, ou sort en disant qu'il n'a rien essayé.
+- **Noyau de l'orbite relu** (clé 33555168, 116 boucles) : 64 à borne fixe, les autres bornées par le code qui les alimente ; ses trois barrières sont atteintes par tous les fils. Rien qui l'explique à la lecture : peut-être propre au compilateur NVIDIA.
 - **En rendu logiciel, rien à en tirer** (kerr-mini, Chrome 159, SwiftShader, deux passages) : son compilateur s'écroule sur le traceur après deux minutes, avant d'en dessiner une image.
-- **À faire, si Sam accorde `kerr-cloud`** : la vue arrêtée avec `--guard`. Une boucle nommée : la corriger. Carte gardée sans nom : elle est hors du traceur et de sa sonde de lumière. Carte perdue quand même : couper les passes une à une.
+- **À faire, si Sam accorde `kerr-cloud`** : la vue arrêtée avec `--guard`, puis une fonction du traceur neutralisée à la fois (`--stub`), puis sans ses barrières (`--no-barriers`). Une boucle nommée : la corriger. Carte gardée sans nom : elle est hors du traceur et de sa sonde de lumière. Carte perdue quand même : couper les passes une à une.
 
 - **La vue de ces essais regardait droit vers le bas** (assiette −86,6°), pas la chaîne : voir l'entrée suivante. Les essais du 30 décembre au soir sur `kerr-cloud` la gardent exprès.
 

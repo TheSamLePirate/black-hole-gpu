@@ -1,11 +1,17 @@
 // Page code, run before the game's (scripts/orbit-cdp.ts --guard): which loop of a shader never ends, or which pass holds the card.
 //   the guard   a counter in every loop of every module: past LIMIT turns in one thread the loop is left, and the tracer's « main » writes
 //               its number into the image's buffer (accum), read back by __loops.read() — the loop said by its line and its words
+//   the stub    __STUB__, functions of these names give back nothing at once (zero): the card kept, one of them held it
+//   no barrier  __NO_BARRIER__: the threads of the tracer's main no longer wait for each other
+//   (all three in the modules whose label holds ONLY alone: a guard in every one took the L4 more than 2 min to compile)
 //   the cut     __loops.cut = /words/ : the compute passes whose pipeline's name matches are not dispatched
 // Its own faults are told: __loops.failed (a module left as it was). Needs nothing of the game but renderer.live.accum.
 (() => {
   const LIMIT = __LIMIT__;
   const MARK = -777;
+  const ONLY = __ONLY__;
+  const STUB = __STUB__;
+  const NO_BARRIER = __NO_BARRIER__;
   const L = (window.__loops = { on: __GUARD__, cut: null, loops: [null], modules: 0, left: [], failed: [], names: new Map(), seen: new Map() });
   /** the code with its comments blanked, its places kept */
   const bare = (s) => s.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
@@ -15,6 +21,22 @@
       else if (s[i] === b && --n === 0) return i;
     }
     return -1;
+  };
+  /** functions that give back nothing; a name not found is told */
+  L.stubbed = (code) => {
+    for (const name of STUB) {
+      const s = bare(code);
+      const m = new RegExp(`\\bfn\\s+${name}\\s*\\(`).exec(s);
+      if (!m) {
+        L.failed.push(`stub: no function ${name}`);
+        continue;
+      }
+      const end = close(s, m.index + m[0].length - 1, "(", ")");
+      const open = s.indexOf("{", end);
+      const type = s.slice(end + 1, open).replace("->", "").trim();
+      code = `${code.slice(0, open + 1)} return${type ? ` ${type}()` : ""}; ${code.slice(open + 1)}`;
+    }
+    return NO_BARRIER ? code.replace(/workgroupBarrier\(\);/g, "") : code;
   };
   L.instrument = (given, label) => {
     // (the witness: in one thread of the tracer's main, a loop without an end — the guard must leave it and tell it; in a function of its
@@ -42,7 +64,8 @@
         continue;
       }
       at.push(open + 1);
-      L.loops.push({ module: label, line: code.slice(0, m.index).split("\n").length, words: code.slice(m.index, m.index + 110).replace(/\s+/g, " ") });
+      const fn = [...s.slice(0, m.index).matchAll(/\bfn\s+(\w+)/g)].at(-1)?.[1];
+      L.loops.push({ module: label, fn, line: code.slice(0, m.index).split("\n").length, words: code.slice(m.index, m.index + 110).replace(/\s+/g, " ") });
     }
     if (!at.length) return given;
     const first = L.loops.length - at.length;
@@ -73,10 +96,11 @@
   const D = GPUDevice.prototype;
   const make = D.createShaderModule;
   D.createShaderModule = function (d) {
-    if (!L.on) return make.call(this, d);
+    if (!(d.label ?? "").includes(ONLY)) return make.call(this, d);
     let code = d.code;
     try {
-      code = L.instrument(d.code, d.label ?? "");
+      if (STUB.length || NO_BARRIER) code = L.stubbed(code);
+      if (L.on) code = L.instrument(code, d.label ?? "");
       L.modules++;
     } catch (e) {
       L.failed.push(`${d.label}: ${e}`);

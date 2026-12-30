@@ -12,8 +12,9 @@
  *               (each of these from the same attitude; the view's own kept in orbit.jsonl)
  *   bench       the Kerr Bench's own `orbit` (it places the scene again, waits, turns): what the card was lost on
  *   cut:<words> still, the compute passes whose name holds these words not sent: the card kept, one of them held it
- * --guard: a counter in every loop of every shader (scripts/lib/loop-guard.js, --limit 2000000 turns a thread): one that never ends is left
- * and told by its line (--witness: one put there on purpose, to see it told). --rehearse --software: here, on Chrome's processor renderer (slow; --size 960,540).
+ * --guard: a counter in every loop of the tracer's kernel (--only: another module's label) (scripts/lib/loop-guard.js, --limit 2000000 turns a thread): one that never ends is left
+ * and told by its line; --stub f,g: these functions giving back nothing; --no-barriers: its threads no longer waiting for each other;
+ * --unless <orbit.jsonl>: not run if that one named a loop. It waits for the tracer to draw (--compile-s 240), else leaves with 4 (--witness: one put there on purpose, to see it told). --rehearse --software: here, on Chrome's processor renderer (slow; --size 960,540).
  * The displays' copy is the plain one, as on the site when the card was lost. Every line is written as it is read (orbit.jsonl): the page
  * may answer no more. The first loss, or no answer for 5 s, ends it: nothing is started again.
  */
@@ -40,6 +41,7 @@ const GUARD = [`${import.meta.dir}/lib/loop-guard.js`, `${import.meta.dir}/loop-
 const SILENT_S = Number(arg("silent-s", has("software") ? "90" : "5"));
 const OUT = arg("out", "remote-results/orbit-cdp");
 const STEP_S = Number(arg("step-s", "20"));
+const COMPILE_S = Number(arg("compile-s", "240"));
 const STEPS = arg("steps", "still,8,3,auto,bench").split(",");
 mkdirSync(OUT, { recursive: true });
 const LOG = `${OUT}/orbit.jsonl`;
@@ -63,9 +65,20 @@ const READ = `(() => { const r = __bh.renderer, f = r.frameTelemetry, C = __bh.c
 let c: RemoteChrome | null = null;
 let end = "all the steps played, the card kept";
 let lost = false;
+let tried = true;
+class NotTried extends Error {}
+// (nothing to do once an earlier run has named a loop)
+const UNLESS = arg("unless", "");
+if (UNLESS && existsSync(UNLESS) && (await Bun.file(UNLESS).text()).includes("a loop that did not end")) {
+  say("a loop named already: not run");
+  process.exit(0);
+}
 try {
   c = await RemoteChrome.open(here?.port ?? arg("port", "19222"), OUT, arg("gpu", ""));
   const guard = (await Bun.file(GUARD).text())
+    .replace("__ONLY__", JSON.stringify(arg("only", "trace main")))
+    .replace("const STUB = __STUB__", `const STUB = ${JSON.stringify(arg("stub", "").split(",").filter(Boolean))}`)
+    .replace("const NO_BARRIER = __NO_BARRIER__", `const NO_BARRIER = ${has("no-barriers")}`)
     .replace("__LIMIT__", arg("limit", "2000000"))
     .replace("__GUARD__", String(has("guard")))
     .replace("__WITNESS__", String(has("witness")));
@@ -88,8 +101,14 @@ try {
   note({ what: "in play", machine, settings, loads: await c.loads() });
   say(`in play: ${JSON.stringify(machine)}`);
   await c.card("the scene shown");
-  const ready = await c.until("the scene compiled", `__bh.renderer.tracerSettled && !__bh.renderer.compilesPending`, 60_000);
-  note({ what: "compiled", ready });
+  // (its own tracer drawing: before, the game shows its waiting picture, and nothing is tried — kerr-cloud, 30 Dec 2026, 40 s for nothing)
+  const ready = await c.until(
+    "the scene's own tracer drawing",
+    `[...__loops.seen].some(([k, v]) => /^trace main/.test(k) && v.run > 0) && !__bh.renderer.compilesPending`,
+    COMPILE_S * 1000,
+  );
+  note({ what: "compiled", ready, failed: await c.js("__loops.failed", 5000).catch(String) });
+  if (!ready) throw new NotTried("the tracer was still compiling: nothing tried, nothing learnt");
   await c.js(`(__bh.camera.viewReset(), __bh.refresh(), 1)`, 5000);
   // (each step from the same attitude: turning the ship brings the sky, the limb, the Sun into view — whatever loses the card may be there)
   await c.js(`(window.__from = [__bh.settings.yaw, __bh.settings.pitch, __bh.settings.roll], 1)`, 5000);
@@ -178,7 +197,8 @@ try {
   }
 } catch (e) {
   end = (e as Error).message;
-  lost = true;
+  tried = !(e instanceof NotTried);
+  lost = tried;
 } finally {
   note({ what: "end", end, crashed: c?.crashed ?? null, cards: c?.cards });
   await c?.close();
@@ -186,4 +206,5 @@ try {
 }
 say(`end: ${end}`);
 // (3: the card lost, another one, or a page that no longer answers — nothing more on this Chrome)
-process.exit(lost ? 3 : 0);
+// (4: nothing tried)
+process.exit(lost ? 3 : tried ? 0 : 4);

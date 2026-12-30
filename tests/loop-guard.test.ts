@@ -5,11 +5,21 @@ import { expect, test } from "bun:test";
 const code = (await Bun.file(`${import.meta.dir}/../scripts/lib/loop-guard.js`).text())
   .replace("__LIMIT__", "1000")
   .replace("__GUARD__", "true")
-  .replace("__WITNESS__", "false");
+  .replace("__WITNESS__", "false")
+  .replace("const ONLY = __ONLY__", 'const ONLY = "trace"')
+  .replace("const STUB = __STUB__", 'const STUB = ["a", "nowhere"]')
+  .replace("const NO_BARRIER = __NO_BARRIER__", "const NO_BARRIER = true");
 const proto = () => ({
   prototype: { createShaderModule() {}, createComputePipeline() {}, createComputePipelineAsync() {}, setPipeline() {} },
 });
-const page: { __loops?: { instrument(c: string, l: string): string; loops: ({ line: number; words: string } | null)[] } } = {};
+const page: {
+  __loops?: {
+    failed: string[];
+    stubbed(c: string): string;
+    instrument(c: string, l: string): string;
+    loops: ({ line: number; words: string } | null)[];
+  };
+} = {};
 new Function("window", "GPUDevice", "GPUComputePassEncoder", code)(page, proto(), proto());
 
 const SHADER = `@group(0) @binding(1) var<storage, read_write> accum: array<vec4f>;
@@ -41,4 +51,12 @@ test("each loop has its counter and its line; a comment's none; the entry tells 
   // (a barrier in the function: its loops left as they are)
   const barrier = "fn c() { for (var i = 0u; i < 3u; i++) { workgroupBarrier(); } }";
   expect(G.instrument(barrier, "fft")).toBe(barrier);
+});
+
+test("a function that gives back nothing of its own type; a name not found told; the barriers out", () => {
+  const G = page.__loops!;
+  const out = G.stubbed(`${SHADER}\nfn d() { workgroupBarrier(); }`);
+  expect(out).toContain("fn a(n: u32) -> u32 { return u32(); ");
+  expect(out).not.toContain("workgroupBarrier");
+  expect(G.failed).toEqual(["stub: no function nowhere"]);
 });
