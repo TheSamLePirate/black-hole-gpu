@@ -396,9 +396,9 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
           3,
           "Contrats e2e",
           "La vraie page",
-          "ui-explore, ui-walk, settings-parity, topbar-map, topbar-states, ui-graph-census : leurs rapports gardés sont relus par des tests unitaires ; chaque nuit sur kerr-mini.",
+          "ui-explore, ui-walk, settings-parity, topbar-map, topbar-states, ui-graph-census : leurs rapports gardés sont relus par des tests unitaires ; lancés à la main sur kerr-mini.",
           ["bun run e2e ui-walk", "à chaque refonte d'UI ou de parcours"],
-          ["bun scripts/nightly-bench.ts fetch", `les nuits de kerr-mini (${nights}/${b.contracts.length} ramenées)`],
+          ["bun scripts/nightly-bench.ts fetch", `les passages de kerr-mini (${nights}/${b.contracts.length} ramenés)`],
           contractsOk === b.contracts.length ? "ok" : "warn",
           `${contractsOk}/${b.contracts.length} à jour`,
         ),
@@ -422,7 +422,7 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
           ["check:impact", "les explorateurs touchés"],
           ["Défaut → invariant", "témoins + et −"],
           ["commit · pre-push", "preuves fraîches, carte"],
-          ["La nuit", "mutation · contrats"],
+          ["La nuit (CI)", "mutation"],
           ["Fin de jalon", "check:explore complet"],
         ].flatMap(([a, s], i) => [
           i ? h("span", { class: "pv-flow-arrow" }, "→") : null,
@@ -522,7 +522,7 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
               h("th", {}, "Contrat"),
               h("th", {}, "Ce que dit son rapport"),
               h("th", {}, "Dernier"),
-              h("th", { title: "chaque nuit sur kerr-mini, sur main (scripts/nightly-bench.ts)" }, "La nuit"),
+              h("th", { title: "le banc de kerr-mini, sur main, lancé à la main (scripts/nightly-bench.ts)" }, "Le banc"),
               h("th", {}, ""),
             ),
           ),
@@ -547,11 +547,11 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
                           class: `badge ${c.night.ok ? "ok" : "bad"}`,
                           title:
                             `${c.night.host}, ${c.night.at.slice(0, 16)} UTC, main ${c.night.commit} — ${c.night.passed}/${c.night.nights} ` +
-                            `des dernières nuits passées${c.night.note ? `\n${c.night.note}` : ""}`,
+                            `des derniers passages réussis${c.night.note ? `\n${c.night.note}` : ""}`,
                         },
                         `${c.night.ok ? "✓" : "✗"} ${ago(Date.parse(c.night.at))} · ${c.night.passed}/${c.night.nights}`,
                       )
-                    : h("span", { class: "sub", title: "pas encore de nuit ramenée (bun scripts/nightly-bench.ts fetch)" }, "—"),
+                    : h("span", { class: "sub", title: "pas encore de passage ramené (bun scripts/nightly-bench.ts fetch)" }, "—"),
                 ),
                 h("td", {}, h("button", { class: "btn sm", onclick: () => void d.launchE2e([c.id], false) }, "▶ e2e")),
               ),

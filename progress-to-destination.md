@@ -55,7 +55,7 @@ non publiés ([VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §16).
 **Calculs du processeur (29 déc., mini M1)** — la forêt d’Edmunds se place hors de l’image : pire image de 140–197 à 85–87 ms, mêmes arbres ; à l’arrivée à Nice, l’eau des tuiles se calcule presque quatre fois plus vite (2,7 → 0,7 s), à résultat identique. En vol, la cadence ne change pas. Un blocage du calcul des tuiles, vu trois fois sous le profileur, n’est pas revenu en huit arrivées depuis sa correction ; cause probable, pas prouvée.
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
-le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
+le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. Le banc de mutation nomme tous ses domaines en échec ; les onze qui étaient tombés sont réparés, sept à 100 % (30 déc.). La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
 
 **[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Lumière du jour refaite (B11 à B13) : image plus claire, horizon et nuages sans voile rose, heure bleue. Villes : fenêtres visibles à plus d'un kilomètre, enduits par quartier, rues qui ne sont plus vertes, immeubles reposés au sol, arbres lointains ronds (B5, B9, B14). Rivages et postes de pilotage repris (B6, B7). Coût des passes et cadence en vol inchangés sur le mini ; un bruit existant plus visible de jour, dû à l'image plus claire. Autres prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). M1 Max à vérifier.
 
@@ -414,6 +414,35 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites / transitions restantes : cinq secondes de passé, donc une écume un peu moins fournie au premier instant, pas encore vue par Sam ; par mer d'huile, 43,6 → 56,7 ms, le prix de la mer proche là où elle manquait ; une mer refaite alors qu'une autre est affichée rejoue encore
   son passé d'un coup.
 - Suite : l'accord de Sam sur les images ; ensuite le sol caché sous la mer proche.
+
+### 2026-12-30 21:20 UTC — Les tests à distance : résultats gardés, disque de kerr-mini tenu, une fausse alerte de `topbar-map` (§15)
+
+- Contribution à la destination : les mesures et les e2e passent par kerr-mini ; son disque plein les arrêtait, et un test qui se trompe cache un vrai défaut.
+- Réalisé (`fix/topbar-rendu`, puis `fix/menage-mini`) : à la fin d'un job, tout ce qu'il a écrit va dans `.job`, y est comparé octet par octet, puis sa copie du dépôt part (`scripts/lib/run-slim.ts`, règle de Sam) ; au moindre doute elle reste, et le journal du job le dit. Les résultats ne sont plus jamais effacés tout seuls. Un envoi par un ancien outil ne trompe plus le suivant.
+- `topbar-map` : la capture finie d'elle-même juste avant le clic sur son ✕ n'est plus une faute ; un ✕ hors d'atteinte en reste une. Le jeu n'avait pas de défaut.
+- Mesuré sur kerr-mini : 42 passages terminés allégés à la main, 72,3 → 97,5 Go libres, leurs 704 fichiers de résultats inchangés.
+- Preuves : tests unitaires et vrai lanceur dans un dossier à part, avec témoins (résultat absent ou différent, lien, job coupé, copie demandée).
+- Essayé sur kerr-mini, lanceur de la branche dans un dossier à part : un explorateur (81 s), un e2e (`title-more`, 3 sur 3), un job qui écrit hors de `.job`, un job en échec. Chaque fois la copie part et les résultats sont dans `.job`. `topbar-map`, la seule capture du Ranger : vert.
+- Un lancement de tests bloqué en CI ne retient plus la mise en ligne 45 min sans rien dire : arrêté à 3 fois sa durée connue (15 min au moins), nommé, son journal gardé (`scripts/test-parts.ts`). Vu sur l'explorateur du vol, une fois ; cause non trouvée, au registre.
+- Limites : la capture du 29 décembre finie d'elle-même ne s'est pas reproduite dans la page, seul le test unitaire tient ce cas ; l'envoi depuis un autre Mac n'est pas encore essayé avec ce ménage ; un arbre d'avant la règle envoie son ancien lanceur ; louis-pc garde ses copies tant que son disque a de la place.
+
+### 2026-12-30 20:25 UTC — Onze domaines de preuves voient de nouveau les défauts qui leur échappaient (§15)
+
+- Contribution à la destination : une régression du pupitre, des salles, de l'équipage, des vaisseaux, du pas de tir, de la navette, de l'ordinateur de bord ou du son se voit avant la mise en ligne. La nuit du 30 (run 52732762204), dix de ces domaines étaient sous leur seuil ou leur plancher, et le pupitre n'avait aucun score.
+- Réalisé (branche `feat/mutation-onze`) : des tests de règles, une question par ligne du code, en une seconde (`held-rules`, `craft-taken`, `ascent-rules`, `orbiter-rules`, `pupitre-link`, `formation-off`) et des cas ajoutés aux tests existants. Rien ne change dans `src/`, aucun plancher baissé.
+- Le banc : sa copie emporte tout le dépôt (`devices/` manquait, d'où le pupitre sans score) ; la nuit et le pre-push nomment tous les domaines en échec ; un filtre de tests qui ne nomme plus rien est refusé.
+- Mesuré sur kerr-mini, passages complets : pupitre 197 sur 197, roomheld 121 sur 121 (22,2 % la nuit), crew 28 sur 28, activities 19 sur 19, rooms 39 sur 39, vessels 111 sur 111 (20,7 %), launchpad 114 sur 114.
+- Survivants de la nuit rejoués, passage complet laissé à la CI : obc et orbiter, tous vus ; il en reste deux au son et trois à la montée de la navette (des égalités exactes entre nombres réels, et deux gardes qui ne font que redire l'état). Score attendu : 100, 100, 99,0 et 98,1 %.
+- Vingt et une raisons « équivalent » ajoutées, chacune vérifiée dans le code : des lignes dites deux fois, des égalités impossibles.
+- Limites : les scores des quatre domaines longs et les nouveaux planchers viendront de la prochaine nuit de la CI, chez GitHub.
+- Plus de test automatique de nuit sur les deux Macs (décision de Sam, 30 déc.), les sessions peuvent s'en servir à toute heure : le banc de kerr-mini (J0, contrats, profils) se lance à la main, 25 à 31 min. Documents et textes du tableau de bord corrigés ; tableau de bord non rouvert.
+
+### 2026-12-30 21:10 UTC — Cavalière : plus de faux bancs de sable secs dans la baie (`fix/bancs`)
+
+- Contribution à la destination : un seul sol, juste au bord de l'eau, lu par l'image, le contact et la mer (§7).
+- Réalisé : sur une mer sans marée, une nappe du relevé posée au-dessus de l'eau n'est plus prise pour le fond, même quand le fond mesuré est à moins d'un mètre d'elle (`src/system/shore-relief.ts shapeShore`). Ailleurs, la règle est la même qu'avant.
+- Preuves : `tests/shore-relief.test.ts`, qui échoue sans le correctif et garde une grève à marée au sec. Observé, relief chargé : Cavalière avec la vraie marée, avant et après ([image](docs/progress/mer-proche/cavaliere-bancs-avant-apres.jpg), M1 Max) ; Mont-Saint-Michel et Saint-Malo à la marée moyenne, inchangés (kerr-mini).
+- Limites : le banc de Porquerolles, au registre, n'a pas été revu ; coût non mesuré (une comparaison par point, à la lecture d'une tuile).
 
 ### 2026-12-30 20:05 UTC — Les écrans des cockpits sous Linux : le jeu corrigé, mesuré (branche `perf/ecrans-cockpit`)
 

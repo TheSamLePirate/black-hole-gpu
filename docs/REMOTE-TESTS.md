@@ -105,7 +105,7 @@ Ce qui change sous Windows (les hôtes : [scripts/lib/lab-hosts.ts](../scripts/l
 ## Les commandes
 
 ```
-bun scripts/remote.ts run [--headless] [--cpu] [--hold <s>] [--name <n>] [--detach] -- <commande…>
+bun scripts/remote.ts run [--headless] [--cpu] [--hold <s>] [--name <n>] [--detach] [--keep-copy] -- <commande…>
 bun scripts/remote.ts status
 bun scripts/remote.ts logs <id> [-f]
 bun scripts/remote.ts fetch <id>
@@ -128,7 +128,7 @@ bun scripts/remote.ts earth-sync
 | `logs <id>` | le journal ; `-f` le suit jusqu'à la fin, rapporte les résultats et rend le code du job |
 | `fetch <id>` | rapporte les résultats d'un job (fait automatiquement à la fin d'un `run` ou d'un `logs -f`) |
 | `cancel <id>` | arrête un job et ce qu'il a lancé (serveur, Chrome) |
-| `clean --keep 10` | efface les anciens jobs sur le mini (jamais ceux en cours), **rapatriés ou non** ; le lanceur purge aussi tout seul, voir [Ménage](#ménage) |
+| `clean --keep 10` | efface les anciens jobs sur le mini (jamais ceux en cours), **résultats compris, rapatriés ou non** ; le lanceur, lui, n'enlève que les copies du dépôt, voir [Ménage](#ménage) |
 | `sync` | envoie l'arbre sans rien lancer |
 | `earth-sync` | les données Terre des e2e (PLAN-J8 J8-T, [E2E.md](E2E.md) §4 règle 5) échangées entre ce Mac et le mini : rsync dans les deux sens, `--ignore-existing` (rien d'écrasé), sans les `.tmp`. Ici `earthDataDir()` (`~/Documents/DEV/earth-data`), là-bas `~/kerr-lab/earth-data` (`KERR_REMOTE_EARTH`) — **pas sous `~/Documents`** : la TCC de macOS y bloque les jobs lancés par launchd. Pas pour kerr-pc. `doctor` dit le chemin et la taille du dossier |
 
@@ -139,7 +139,13 @@ terminal.
 
 ## Le banc de nuit du mini (QA-12)
 
-Chaque nuit à 03 h 30, kerr-mini mesure le vol de référence J0 dans son propre clone de `main` (`scripts/nightly-bench.ts`, agent
+**Désactivé jusqu'à nouvel ordre (décision de Sam, 30 déc. 2026)** : aucun test automatique de nuit sur les deux Macs, on travaille dessus, de nuit aussi. Les sessions, elles, peuvent s'en servir à
+toute heure, dans un créneau convenu. L'agent
+`org.samlepirate.kerr-nightly` n'est plus chargé ; ne pas le recharger, donc ne pas relancer `install`. Le banc se lance à la main,
+dans un créneau convenu : `bun scripts/nightly-bench.ts run --pull` depuis son clone, 25 à 31 min une fois le GPU libre
+(le détail par partie est dans [E2E.md](E2E.md)). La suite décrit ce qu'il faisait chaque nuit, et qu'un lancement à la main fait encore.
+
+Chaque nuit à 03 h 30, kerr-mini mesurait le vol de référence J0 dans son propre clone de `main` (`scripts/nightly-bench.ts`, agent
 `org.samlepirate.kerr-nightly`, décision de Sam du 14 novembre 2026) : son clone mis à `origin/main`, la machine attendue au repos
 (pression thermique Nominal, 20 min au plus, sinon la nuit sautée et dite), puis `j0-reference` en `J0_PHASES=flight`. Le GPU p50,
 p95, la durée d'image et la cadence s'ajoutent à `~/.kerr-lab/nightly/history.jsonl` du mini ; une nuit dont le GPU p50 dépasse de plus de
@@ -155,7 +161,7 @@ p95, la durée d'image et la cadence s'ajoutent à `~/.kerr-lab/nightly/history.
 - **Lire** : `bun scripts/nightly-bench.ts fetch` (ici) ajoute les nuits nouvelles à `docs/perf/nightly-mini.jsonl` (suivi par Git) et
   montre les dernières et les alertes.
 - **Le bruit** : A/A du 14 nov. (deux mesures de suite) : 57,20 et 57,10 ms de GPU p50 — 0,2 % ; la limite de 10 % est loin au-dessus.
-- **Réinstaller** (sur le mini) : `bun scripts/nightly-bench.ts install`. Le banc prend le verrou Chrome du mini : un job de `remote.ts` en
+- **Réinstaller** (sur le mini, seulement si Sam rétablit les nuits) : `bun scripts/nightly-bench.ts install`. Le banc prend le verrou Chrome du mini : un job de `remote.ts` en
   cours le fait attendre.
 
 ## L'iPad
@@ -330,8 +336,11 @@ Un verrou GPU laissé par un job mort est repris tout seul. Un job ne meurt pas 
 - **L'envoi** : `git ls-files -co --exclude-standard` (~990 fichiers, ~420 Mo la première fois, puis ce qui
   a changé : moins d'une seconde) par rsync vers `~/kerr-runner/base/` sur le mini ; les fichiers disparus
   d'ici y sont effacés. 3 tentatives si le transfert est coupé. Le même worktree que la fois d'avant : les fichiers changés se voient à leur
-  date ; un autre (`~/kerr-runner/base-from` dit lequel) : à leur contenu (`--checksum`). Par la date, un fichier identique était réécrit, et
+  date ; un autre (`~/kerr-runner/base/.kerr-from` dit lequel) : à leur contenu (`--checksum`). Par la date, un fichier identique était réécrit, et
   les copies déjà faites gardaient l'ancien en entier : 46 exemplaires du dépôt, environ 80 Go, le 30 déc. 2026.
+  **Un worktree resté à un commit d'avant le 30 déc. 2026 (`0640efa65`) envoie avec son propre ancien outil** : 1,8 Go à chaque fois, et
+  autant de plus sur le disque du mini. Depuis ce worktree, lancer l'outil d'un dépôt à jour : `bun /chemin/a-jour/scripts/remote.ts run …`
+  envoie le dossier où l'on est. La marque est dans la base pour cela : l'ancien outil l'efface sans la connaître, et l'envoi suivant compare les contenus.
 - **La copie du job** : `~/kerr-runner/runs/<id>/`, un clone APFS de la base (instantané, gratuit) — un job
   qui écrit un fichier n'écrit que dans sa copie ; `node_modules` partagé (lien), `bun install
   --frozen-lockfile` quand `bun.lock` change.
@@ -391,17 +400,27 @@ Puis, pour vérifier : `bun scripts/remote.ts run -- E2E=1 bun test tests/e2e/ti
 
 ## Ménage
 
-**Sur la machine distante, tout seul** (28 déc. 2026, après un disque du mini trouvé plein : 0,8 Go libre, 111 runs) : avant de
-préparer un run, si l'espace libre passe sous **40 Go**, le lanceur efface les plus anciens runs terminés jusqu'à repasser
-au-dessus (`scripts/lib/run-prune.ts`). Il n'efface jamais :
+**La règle (décision de Sam, 30 déc. 2026)** : « pour le disque du Mac mini, enlever la copie du jeu d'un test terminé en gardant
+toujours ses résultats ». Un run, c'est la copie du dépôt et `.job` (`meta.json`, `log`, `artifacts`) ; `.job` n'est jamais effacé tout seul.
 
-- un run **non rapatrié** : `fetch` (fait aussi à la fin d'un `run` ou d'un `logs -f`) marque le run dans son `meta.json`
-  (`fetched`), seulement si le job était fini avant la copie. Un run `--detach` jamais suivi reste donc là ; `status` le dit
-  (« not fetched »). Les runs d'avant cette date n'ont pas la marque : un `fetch <id>` la pose ;
-- les **10 plus récents**, ni un run en cours, en attente ou seulement préparé.
+**À la fin de chaque job, sur un Mac** (`scripts/lib/run-slim.ts`), rapatrié ou non : tout ce que le job a écrit dans sa copie va dans
+`.job/artifacts`, y est relu octet par octet, puis la copie part. Elle reste entière, et le journal du job dit pourquoi (`[run] its copy of
+the tree stays…`), dans ces cas :
+
+- un fichier manque dans `.job` ou y diffère, un lien ou un dossier ne peut pas être jugé, la copie a échoué ;
+- le job a été coupé : annulé, tué, planté (code de sortie 128 ou plus) ;
+- on l'a demandé : `run --keep-copy`, pour aller la fouiller (`~/kerr-runner/runs/<id>/`).
+
+Un test rouge qui va à son bout est un job terminé : sa copie part, ses résultats restent.
+
+**Avant de préparer un run**, si l'espace libre passe sous **40 Go**, le lanceur enlève de même les copies encore là des plus anciens runs
+terminés, jusqu'à repasser au-dessus (`scripts/lib/run-prune.ts`), avec la même comparaison. Il laisse les copies des cas ci-dessus, des
+10 runs les plus récents, et celles d'un run en cours, en attente ou seulement préparé. Un worktree d'avant cette règle envoie son
+ancien lanceur, qui efface encore des runs entiers une fois rapatriés, sous 40 Go : voir « L'envoi » ci-dessus, l'outil à jour n'y change
+rien, c'est le lanceur de l'arbre envoyé qui sert.
 
 S'il ne peut pas repasser au-dessus du seuil, il l'écrit (`WARNING — disk …`) et le run part quand même. Un autre seuil :
 `KERR_RUNS_FREE_GB` dans l'environnement de la machine distante.
 
-**À la main** : `bun scripts/remote.ts clean --keep 10` sur le mini, qui efface aussi les runs non rapatriés ;
+**À la main** : `bun scripts/remote.ts clean --keep 10` sur le mini, qui efface des runs entiers, résultats compris, rapatriés ou non ;
 `remote-results/` ici, à vider à la main.

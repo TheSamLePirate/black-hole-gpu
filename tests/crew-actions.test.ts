@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test";
 import { ACTS, CrewGate, FAMILIES, NEVER, readCrewAck, readCrewCmd } from "../src/net/crewcmd";
 import { CrewExec } from "../src/ui/crew-exec";
+import { obc } from "../src/obc/runtime";
 import type { Tool } from "../src/ai/agent";
 
 test("an order is read as untrusted: its shape, its act, its arguments against the act's schema", () => {
@@ -184,10 +185,31 @@ test("the executor's refusals: another pilot, the pilot's lock, a family closed,
   const closed = rig({ fams: ["nav"] });
   await closed.exec.handle(closed.net, 2, { ...order("a"), act: "cfg.gear", args: { down: true } });
   expect(closed.sent[0]).toMatchObject({ ok: false });
+  // (its tool there and willing: the family alone refuses, said as such)
+  const shut = rig({ fams: ["nav"] });
+  await shut.exec.handle(shut.net, 2, order("a"));
+  expect(shut.sent[0]).toMatchObject({ ok: false, msg: "Indisponible sur cet appareil ou dans ce mode" });
+  expect(shut.ran).toHaveLength(0);
   const bad = rig();
   await bad.exec.handle(bad.net, 2, { ...order("z"), args: { nope: 1 } });
   expect(bad.sent[0]).toMatchObject({ ok: false, id: "z" });
   expect(bad.ran).toHaveLength(0);
+});
+
+test("the executor: an order that tells the pilot itself, before it begins, is told once — not again when done", async () => {
+  // (the on-board computer's boot, its download said first: the computer and its answer the test's)
+  const was = { status: obc.status, boot: obc.boot, download: obc.download };
+  Object.assign(obc, { status: () => ({ phase: "off" }), download: () => 45_000_000, boot: async () => ({ phase: "ready" }) });
+  try {
+    const r = rig({ fams: ["config", "game"] });
+    await r.exec.handle(r.net, 2, { ...order("o"), act: "cfg.obc", args: { action: "boot" } });
+    expect(r.sent[0]).toMatchObject({ ok: true });
+    expect(r.toasts).toHaveLength(1);
+    expect(r.toasts[0]).toContain("Ben");
+    expect(r.toasts[0]).toContain("45");
+  } finally {
+    Object.assign(obc, was);
+  }
 });
 
 test("the ND's touch back to the Earth: WGS84's direct problem, the inverse's own answer within centimetres", async () => {

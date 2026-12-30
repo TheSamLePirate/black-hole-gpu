@@ -5,7 +5,7 @@
 //   prepare <id>          (stdin: the tree's files, NUL-separated) base pruned to them, bun install if
 //                         bun.lock changed, then base cloned into runs/<id> (APFS clones: free, and a
 //                         job writing a file — a golden, a shot — touches only its own copy); first, the
-//                         disk short: the oldest fetched runs removed (lib/run-prune.ts)
+//                         disk short: the copies of the oldest runs removed, never their results (lib/run-prune.ts)
 //   start <id> <job>      the job (base64 JSON: cmd, gpu, headed, hold) queued, its worker detached
 //   follow <id> [--from n] its log streamed until it ends; exits with the job's code
 //   state <id>            queued | running | done; fetched <id>: its results brought back (remote.ts fetch)
@@ -26,7 +26,6 @@ import { createHash } from "node:crypto";
 import {
   appendFileSync,
   closeSync,
-  copyFileSync,
   existsSync,
   mkdirSync,
   openSync,
@@ -44,11 +43,12 @@ import {
   writeSync,
 } from "node:fs";
 import { homedir, userInfo } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { firstWaiting } from "./lib/gpu-queue";
 import { misfits, readManifest, type Wanted } from "./lib/manifest";
 import { alive, killTree, WINDOWS } from "./lib/procs";
 import { FREE_FLOOR, pruneRuns, type RunState } from "./lib/run-prune";
+import { collect, hasCopy, slim } from "./lib/run-slim";
 import {
   COOL_MAX_MS,
   cool,
@@ -83,6 +83,8 @@ interface Job {
   host?: string;
   /** the commit the tree was sent from ("+": changed since) — KERR_COMMIT in the job */
   commit?: string;
+  /** its copy of the tree kept at its end, to be looked into (`run --keep-copy`) */
+  keepCopy?: boolean;
 }
 interface Meta extends Job {
   id: string;
@@ -95,7 +97,8 @@ interface Meta extends Job {
   /** the job's process group (its zsh, and the server and Chrome it starts); on Windows its shell's pid, the tree's root */
   pgid?: number;
   error?: string;
-  /** when remote.ts brought its results back, the job over [ms] — it may then go when the disk is short */
+
+  /** when remote.ts brought its results back, the job over [ms] */
   fetched?: number;
 }
 
@@ -106,6 +109,9 @@ function writeMeta(m: Meta) {
   writeFileSync(`${f}.tmp`, JSON.stringify(m, null, 1));
   renameSync(`${f}.tmp`, f);
 }
+
+/** Cut before its end — cancelled, killed, crashed, too hot —: its copy of the tree stays until `clean`. */
+const wasCut = (m: Meta) => !!m.error || (m.exit ?? 0) >= 128;
 
 /** The job's whole group ended — its zsh, its server, its Chrome —, whether its worker lives or not. */
 function killGroup(m: Meta, sig: NodeJS.Signals) {
@@ -435,6 +441,7 @@ async function worker(id: string) {
     killTree(child.pid!);
   });
   let code = await new Promise<number>((ok) => child.on("exit", (c, s) => ok(c ?? 128 + (s === "SIGKILL" ? 9 : 15))));
+
   heat?.end();
   // (ended for its heat: never taken for a pass)
   if (m.error && code === 0) code = 75;
@@ -444,14 +451,18 @@ async function worker(id: string) {
     try {
       process.kill(-child.pid!, "SIGKILL");
     } catch {}
-  closeSync(log);
-  const art = join(jobDir(id), "artifacts");
-  for (const f of walk(run)) {
-    if (statSync(join(run, f)).mtimeMs < m.started) continue;
-    mkdirSync(dirname(join(art, f)), { recursive: true });
-    if (WINDOWS) copyFileSync(join(run, f), join(art, f));
-    else spawnSync("cp", ["-cp", join(run, f), join(art, f)]);
+  // (its results in .job, then its copy of the tree let go, on a Mac: lib/run-slim.ts. Before the GPU is left: the next job is measured)
+  const tell = (s: string) => writeSync(log, `[run] ${s}\n`);
+  try {
+    const lost = collect(run, m.started);
+    if (lost.length) tell(`WARNING — ${lost.length} files not copied to .job: ${lost.slice(0, 5).join(", ")}`);
+    m.exit = code;
+    const why = WINDOWS ? null : m.keepCopy ? "asked (--keep-copy)" : wasCut(m) ? `the job was cut (exit ${code})` : slim(run, m.started);
+    if (why) tell(`its copy of the tree stays in ${run} — ${why}`);
+  } catch (e) {
+    tell(`WARNING — its copy of the tree stays in ${run} — ${e instanceof Error ? e.message : e}`);
   }
+  closeSync(log);
   if (m.gpu) rmSync(LOCK, { recursive: true, force: true });
   Object.assign(m, { state: "done", ended: Date.now(), exit: code });
   writeMeta(m);
@@ -535,13 +546,14 @@ function removeRun(id: string) {
   rmSync(join(RUNS, id), { recursive: true, force: true });
 }
 
-/** The disk short before a run: the oldest runs already fetched go (lib/run-prune.ts). */
+/** The disk short before a run: the copies of the oldest finished runs go, never their results (lib/run-prune.ts). */
 function makeRoom() {
   if (!existsSync(RUNS)) return;
   const runs = readdirSync(RUNS).map((id): RunState => {
     try {
-      const { state, fetched } = readMeta(id);
-      return { id, state, fetched };
+      const m = readMeta(id);
+      const copy = !m.keepCopy && !wasCut(m) && !!m.started && hasCopy(join(RUNS, id));
+      return { id, state: m.state, copy };
     } catch {
       return { id };
     }
@@ -554,7 +566,10 @@ function makeRoom() {
   pruneRuns({
     runs,
     free,
-    remove: removeRun,
+    remove: (id) => {
+      const why = slim(join(RUNS, id), readMeta(id).started!);
+      if (why) throw new Error(why);
+    },
     say: (s) => console.error(`remote-runner: ${s}`),
     floor: Number.isFinite(floor) ? floor : FREE_FLOOR,
   });

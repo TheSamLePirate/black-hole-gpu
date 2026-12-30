@@ -2537,7 +2537,7 @@ function profilesPage() {
         h(
           "div",
           { class: "sub" },
-          "Each machine's profile in each environment (src/quality/profiles-data.ts), its last play against the floor (profile-floor), and the nightly bench's nights (PLAN-REGLAGES-MACHINES D, RM13). Quality: the probes (RM3, docs/progress/reglages-machines/qualite/) and Sam's blind votes in the « Votes » view (RM4).",
+          "Each machine's profile in each environment (src/quality/profiles-data.ts), its last play against the floor (profile-floor), and the runs of kerr-mini's bench, started by hand since 30 Dec 2026 (PLAN-REGLAGES-MACHINES D, RM13). Quality: the probes (RM3, docs/progress/reglages-machines/qualite/) and Sam's blind votes in the « Votes » view (RM4).",
         ),
       ),
     ),
@@ -2545,12 +2545,12 @@ function profilesPage() {
     h(
       "div",
       { class: "card" },
-      h("h3", {}, `Nights — ${byNight.size} (kerr-mini, scripts/nightly-bench.ts profiles)`),
+      h("h3", {}, `Bench runs — ${byNight.size} (kerr-mini, scripts/nightly-bench.ts profiles)`),
       nights.length
         ? h(
             "table",
             { class: "t" },
-            h("tr", {}, h("th", {}, "night"), ...envs.map((e) => h("th", {}, e))),
+            h("tr", {}, h("th", {}, "run"), ...envs.map((e) => h("th", {}, e))),
             ...nights.map(([at, rows]) =>
               h(
                 "tr",
@@ -2563,7 +2563,7 @@ function profilesPage() {
               ),
             ),
           )
-        : h("div", { class: "empty" }, "No night yet — bun scripts/nightly-bench.ts fetch"),
+        : h("div", { class: "empty" }, "No run yet — bun scripts/nightly-bench.ts fetch"),
     ),
   );
 }

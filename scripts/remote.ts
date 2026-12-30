@@ -2,7 +2,7 @@
 // uncommitted changes and untracked files with it, what .gitignore leaves out left out — copied there,
 // the command run in that copy, its log streamed here and what it wrote brought back.
 //
-//   bun scripts/remote.ts [--host louis-pc] run [--headless] [--cpu] [--hold <s>] [--name <n>] [--detach] -- <command…>
+//   bun scripts/remote.ts [--host louis-pc] run [--headless] [--cpu] [--hold <s>] [--name <n>] [--detach] [--keep-copy] -- <command…>
 //   bun scripts/remote.ts [--host louis-pc] status | logs <id> [-f] | fetch <id> | cancel <id> | clean [--keep 10] | sync | doctor
 //   bun scripts/remote.ts [--host …] earth-sync   the e2e's Earth data (PLAN-J8 J8-T, tests/e2e/lib/earth-cache.ts) both ways over the
 //              local network — rsync --ignore-existing: the files never change once written, no conflict possible
@@ -19,6 +19,7 @@
 //   --cpu      no browser in it (bun test, typecheck): runs beside the GPU jobs, without the lock
 //   --max-cpu <°C> (louis-pc) the job ended from this processor's temperature: lower than the guard's own 96, never higher
 //              (scripts/lib/win-heat.ts, docs/THERMAL.md)
+//   --keep-copy the run's copy of the tree stays there at its end, to be looked into (else it goes, its results kept: lib/run-slim.ts)
 //   --hold <s> each e2e Chrome left open <s> seconds at its close (E2E_HOLD), to see where it ended
 //   --detach   back at once with the job's id (logs <id> -f, fetch <id> later)
 //
@@ -43,7 +44,7 @@ import { hostname, tmpdir } from "node:os";
 import { LAB_DIR, labConfig } from "./lib/chrome-lock";
 import { labHost, RUNNER_FILES, remoteCommand, takeHost } from "./lib/lab-hosts";
 import { whileHeld } from "./lib/held-lock";
-import { manifestOf, sendTree } from "./lib/manifest";
+import { leaveFrom, manifestOf, sendTree, takeFrom } from "./lib/manifest";
 import { shellJoin } from "./lib/shell";
 import { earthDataDir } from "../tests/e2e/lib/earth-cache";
 
@@ -287,14 +288,11 @@ async function send(id?: string): Promise<number> {
     .filter((f) => f && existsSync(f));
   const list = new TextEncoder().encode(files.join("\0"));
   const t0 = performance.now();
-  // (whose tree the base holds, asked and told in the same call)
-  const from = `${hostname()}:${process.cwd()}`;
-  const base = Bun.spawnSync(
-    sh(`mkdir -p ${DIR}/base && { cat ${DIR}/base-from 2>/dev/null; printf %s '${from.replaceAll("'", "_")}' > ${DIR}/base-from; }`),
-    { stderr: "inherit", timeout: 60_000 },
-  );
+  // (whose tree the base holds: lib/manifest.ts)
+  const from = `${hostname()}:${process.cwd()}`.replaceAll("'", "_");
+  const base = Bun.spawnSync(sh(takeFrom(DIR)), { stderr: "inherit", timeout: 60_000 });
   if (!base.success) die(`${HOST} does not answer`);
-  const again = base.stdout.toString() === from.replaceAll("'", "_");
+  const again = base.stdout.toString() === from;
   // (the network drops now and then — Wi-Fi —: a transfer cut short is resumed, the files already there kept)
   let stats = "";
   for (let attempt = 1; ; attempt++) {
@@ -319,8 +317,9 @@ async function send(id?: string): Promise<number> {
   }
   const sent = stats.match(/Total transferred file size: ([\d,.]+\s*\w*)/)?.[1] ?? "?";
   console.error(`remote: synced ${files.length} files to ${HOST} (${sent} sent, ${((performance.now() - t0) / 1000).toFixed(1)} s)`);
-  if (!id) return 0;
-  return (await runner(["prepare", id], { stdin: new TextEncoder().encode(manifestOf(files)) })).code;
+  const code = id ? (await runner(["prepare", id], { stdin: new TextEncoder().encode(manifestOf(files)) })).code : 0;
+  if (code === 0) Bun.spawnSync(sh(leaveFrom(DIR, from)), { stderr: "inherit", timeout: 60_000 });
+  return code;
 }
 
 async function fetch(id: string) {
@@ -569,7 +568,7 @@ if (sub === "doctor") await doctor();
 else if (!(await (WIN ? patiently(`${HOST} reached`, () => reach(true)) : reach()))) process.exit(2);
 if (sub === "run") {
   const dd = argv.indexOf("--");
-  if (dd < 0 || dd === argv.length - 1) die("run [--headless] [--cpu] [--hold s] [--name n] [--detach] -- <command…>");
+  if (dd < 0 || dd === argv.length - 1) die("run [--headless] [--cpu] [--hold s] [--name n] [--detach] [--keep-copy] -- <command…>");
   const opts = argv.slice(1, dd);
   const cmd = shellJoin(argv.slice(dd + 1));
   const flag = (k: string) => opts.includes(`--${k}`);
@@ -589,6 +588,7 @@ if (sub === "run") {
     maxCpu: Number(val("max-cpu") ?? 0),
     host: HOST,
     commit,
+    keepCopy: flag("keep-copy"),
   };
   // (its name: --name, or the test file's, or the command's first word)
   // (a test file first — not bun test's --preload one, named before it)

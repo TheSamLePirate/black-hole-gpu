@@ -78,6 +78,24 @@ describe("the mute", () => {
     expect(ctx().state).toBe("running");
   });
 
+  test("let go by a microphone while muted, then on and off again: asleep a whole delay after the last word, not the first's", async () => {
+    await engine();
+    e.setMix({}, false);
+    await secs(2);
+    // (held and let go meanwhile: one sleep on its way, not two)
+    e.hold("players", true);
+    e.hold("players", false);
+    await secs(1.5);
+    expect(ctx().state).toBe("suspended");
+    e.setMix({}, true);
+    await flush();
+    e.setMix({}, false);
+    await secs(2);
+    expect(ctx().state).toBe("running");
+    await secs(1.5);
+    expect(ctx().state).toBe("suspended");
+  });
+
   test("booted silent: nothing built; switched on by a gesture already had: it starts", async () => {
     await engine({ sound: false });
     expect([page.ctxs.length, e.busGoals()]).toEqual([0, null]);
@@ -257,6 +275,29 @@ describe("an alarm's tone", () => {
 });
 
 describe("the frame's end: who is not fed is let go", () => {
+  test("before the first gesture nothing is built: the frame's end asks nothing of it", () => {
+    page.ctxs = [];
+    e = new M.SoundEngine();
+    expect(() => e.settle()).not.toThrow();
+    expect(page.ctxs.length).toBe(0);
+  });
+
+  test("another's helicopter no longer told: its rotor falls silent, not before", async () => {
+    await engine();
+    const voice = { beatHz: 26, beat: 0.8, slap: 0.2, wash: 0.5, fanHz: 600, fan: 0.4, turbineHz: 900, turbine: 0.3 };
+    for (let i = 0; i < 5; i++) {
+      page.advance(0.1);
+      e.otherHeliFrame({ at: [0, 0, 60], voice: voice as never, vr: 0 });
+      e.settle();
+    }
+    expect(e.otherHeliLevel).toBe(0.8);
+    for (let i = 0; i < 10; i++) {
+      page.advance(0.1);
+      e.settle();
+    }
+    expect(e.otherHeliLevel).toBe(0);
+  });
+
   test("each voice fed by a frame's call falls silent when the call stops, told or not", async () => {
     await engine();
     const gun = () => (e as unknown as { gun: unknown }).gun;
