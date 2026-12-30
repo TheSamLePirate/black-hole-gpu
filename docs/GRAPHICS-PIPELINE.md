@@ -62,6 +62,8 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
   deux (`beach[3]`, tampon de 64 octets, relu ; `near-sea.ts matchSky`). Aucune passe nouvelle ; coût non mesuré.
 - **La sonde `env`** (`trace.wgsl`) pose les couches plates de la météo sur son ciel (`cloudsFallback`, `wxLightUnder`) quand `HAS_WX` : tout ce qu'elle éclaire (appareils compris) voit
   un ciel couvert sous un ciel couvert. Coût non mesuré.
+- **Le fond suit l'œil** (`near/squares.ts`, 30 déc. 2026) : quatre carrés de 257 × 257 hauteurs (cases de 0,5, 2, 8 et 32 m), lus par bandes nouvelles, 2,5 ms de fil principal par image au plus, puis envoyés à la texture du carré
+  entier. Après un changement du sol, les quatre paraissent à la même image. La première lecture se fait pendant que l'eau se prépare.
 - **Quand le sol change** : `near/host.ts` groupe les changements (1,5 s de calme, 6 au plus) avant de refaire les dalles, 5 s avant de replier la houle ; 2 ms de
   page par image, et autant entre deux images tant qu'il reste des dalles.
 - **Coût** : +4 à +11 ms selon la vue, jusqu'à +20 quand le Mac a chauffé davantage (tableaux : [PLAN-MER-PROCHE-AAA](PLAN-MER-PROCHE-AAA.md) §5, avec machine et conditions).
