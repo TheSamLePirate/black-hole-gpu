@@ -10,7 +10,8 @@ import { assertInGame } from "../lib/ui";
 // a better copy can give back), twice in a row (the drawing kept back, or the copy?), by a VideoFrame, from canvases kept in memory.
 // Then the VideoFrame's picture against the game's, texel for texel. An image of each craft's seat, to read before the figures.
 // SCREEN_COPY_CRAFTS=f35,a320,h145,ec130,shuttle,ranger (f35,a320), SCREEN_COPY_ROUNDS (3), SCREEN_COPY_ARMS (all),
-// SCREEN_COPY_OUT (remote-results/screen-copy).
+// SCREEN_COPY_OUT (remote-results/screen-copy). SCREEN_COPY_QUICK=1: does it run at all? — one short round, the place not waited for,
+// its figures worth nothing and not judged.
 // Duration: ~1 min a craft once its place is loaded, ~4 min for the two by default — a budget, never timed.
 // Done when: each craft's figures written (cost.json), the wait seen, the A/A alike, nothing still loading.
 
@@ -19,6 +20,8 @@ const CRAFTS = (process.env.SCREEN_COPY_CRAFTS ?? "f35,a320").split(",");
 const ROUNDS = Number(process.env.SCREEN_COPY_ROUNDS ?? 3);
 const WAYS = (process.env.SCREEN_COPY_ARMS?.split(",") as Arm[] | undefined) ?? ARMS;
 const WAIT_MS = 12;
+const QUICK = process.env.SCREEN_COPY_QUICK === "1";
+const TIMES = QUICK ? { rounds: 1, windowMs: 900, settleMs: 300 } : { rounds: ROUNDS, windowMs: 2300, settleMs: 500 };
 
 describe.skipIf(!E2E)("the cockpit's displays: what their copy to the GPU costs", () => {
   let app: App;
@@ -53,16 +56,17 @@ describe.skipIf(!E2E)("the cockpit's displays: what their copy to the GPU costs"
       );
       await app.js(`(__bh.settings.shipMount = "cockpit", __bh.refresh(), __bh.camera.viewReset?.(), 1)`);
       await app.settled(120_000);
-      await app.dataSettled(craft, { maxMs: 90_000 });
+      if (!QUICK) await app.dataSettled(craft, { maxMs: 90_000 });
       await assertInGame(app, craft);
       await app.shot(`${OUT}/${craft}.png`);
       await app.scenario(`${craft} · copies`);
-      const rows = await app.js<Row[]>(await screenCopyJs({ arms: WAYS, rounds: ROUNDS, windowMs: 2300, settleMs: 500, waitMs: WAIT_MS }));
+      const rows = await app.js<Row[]>(await screenCopyJs({ arms: WAYS, ...TIMES, waitMs: WAIT_MS }));
       const F = figures(rows);
-      out[craft] = { figures: F, doubts: doubts(rows, WAIT_MS), rows };
+      out[craft] = { quick: QUICK, figures: F, doubts: doubts(rows, WAIT_MS), rows };
       await write();
       for (const f of F) console.log(`  ${craft} ${line(f)}`);
-      expect(doubts(rows, WAIT_MS)).toEqual([]);
+      if (QUICK) console.log(`  (quick: not judged) ${doubts(rows, WAIT_MS).join(" · ") || "no doubt"}`);
+      else expect(doubts(rows, WAIT_MS)).toEqual([]);
     }, 360_000);
 
   test("a VideoFrame's picture: the game's own copy's, texel for texel?", async () => {
