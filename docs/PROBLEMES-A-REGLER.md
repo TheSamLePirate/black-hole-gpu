@@ -75,6 +75,23 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Réglé** : herbier continu dès 3 m, trous de sable isolés, plus rares en profondeur ; diffusion ramenée à celle d'une côte claire. **Reste** : les taches sont tirées au hasard, pas lues sur la photo ; la mer du large du jeu, elle,
   n'a pas changé.
 
+- **Accepté par Sam** le 30 décembre 2026 : la nouvelle teinte, En-Vau compris. Pour mémoire, l'eau d'En-Vau est plus verte que sur la photo de l'IGN, où le large est presque noir.
+
+### Bora Bora : la plage en terrasses blanches, une bosse de sable, de l'eau turquoise dessinée sur la pente
+
+- **Vu** (M1 Max, e2e `near-sea-world`, lieu `bora`, 45 m de haut), sur l'ancien code comme sur `feat/souffle` : entre les maisons et la mer proche, le sable monte en marches, une bosse plus haute que les maisons descend dans l'eau, et le
+  turquoise du lagon est peint sur la pente. Voisin de « Hors des relevés nationaux, le rivage est lu trop grossièrement » (la limite terre et mer, elle, est juste depuis OpenStreetMap), mais c'est ici la hauteur et la couleur du sol du jeu.
+- **Cause** : pas cherchée. À regarder d'abord : le relief mondial, trop grossier au bord du lagon, et la couleur qu'il prend de la photo.
+
+### Porquerolles : un banc de sable hors de l'eau, couvert de tirets, dans une anse
+
+- **Vu** (M1 Max, e2e `near-sea-world`, lieu `porquerolles`, 43,0068° N, 6,2272° E, vue de haut), sur l'ancien code comme sur le nouveau, relief chargé : un banc brun à fleur d'eau et des rangées de tirets entre lui et l'eau. **Cause** : pas
+  cherchée ; les fonds mesurés à cet endroit n'ont pas été comparés non plus.
+
+### Mer proche : une image isolée de 590 ms en vol vers l'Almanarre
+
+- **Mesuré** une fois (kerr-mini, e2e `sea-arrival`, vol `almanarre-again`, run `20261230-171550-souffle-arr`, à 7,2 s) : 590 ms, 150 au même endroit au vol précédent ; aucune reprise de l'eau comptée. **Cause** : inconnue, à refaire.
+
 ### Mer proche : le bord des bancs de sable se découpe en dents de scie quand l'appareil avance vite
 
 - **Vu** (M1 Max, H145 à 16 m/s et 15 m de haut, vue de dessus) : de fines dents horizontales sur la limite entre sable et herbiers. **Cause** : pas cherchée ; peut-être l'agrandissement de l'image à 75 % ou son historique.
@@ -91,7 +108,8 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** : plage à rouleaux, l'œil à 500 m du bord et 120 m de haut : deux coins de sable clair changent de taille à chaque image, avec des points blancs autour ; un liseré clair au bord de l'eau.
 - **Cause** : (1) au-delà de 900 m, la mer proche se fiait à la marque du jeu et ne demandait plus où est le rivage ; Edmunds n'a pas de marque, et tout sol plat à moins d'un mètre du niveau passait pour la mer, d'une hauteur qui
   tremble à chaque image. (2) La couleur de son sable n'était jamais lue : la plage n'a que 13 cm à 26 m de l'eau, la lecture en voulait 20, et s'arrêtait à 160 m.
-- **Réglé** : `near-sea.wgsl` (`sceneIn`, `beachIn`) : sur un monde sans marque, le rivage seul dit ce qui est la mer. Garde : e2e `sea-strand`, 7,6 % de pixels changeants avec le défaut remis, 0,13 % sans.
+- **Réglé** : `near-sea.wgsl` (`sceneIn`, `beachIn`) : sur un monde sans marque, le rivage seul dit ce qui est la mer. Garde : e2e `sea-strand`, 7,9 % de pixels changeants avec le défaut remis, 0 à 0,01 % sans. (Jusqu'au 30 déc. au soir la mesure
+  comptait aussi les oiseaux passant devant la plage et le bord de l'eau, un pixel qui tremble : 0,12 à 0,75 %, au hasard, sur tous les codes.)
 
 ### ~~Un appareil perdu puis replacé garde la fenêtre « CRAFT LOST » par-dessus son nouveau vol~~ (relevé et réglé le 30 décembre 2026, vu par Sam sur kerr-mini)
 

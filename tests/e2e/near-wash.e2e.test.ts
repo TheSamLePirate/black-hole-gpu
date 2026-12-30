@@ -14,6 +14,8 @@ const OUT = process.env.WASH_OUT ?? "remote-results/near-wash";
 /** 600 m off the Almanarre, over some five metres of water */
 const AT = { lat: 43.0669, lon: 6.122 };
 const seas = (process.env.WASH_SEA ?? "near,game").split(",");
+/** WASH_LEGS=hover,slow: these alone, to look at or to measure, nothing judged */
+const legs = process.env.WASH_LEGS?.split(",");
 /** a name, what its autopilot is asked, the view's pitch [°], when it is looked at [s] */
 const FLIGHT: [string, string, number, number[]][] = [
   ["hover", "{ hdg: 300, ias: 0, crht: 4 }", 30, [7]],
@@ -56,9 +58,10 @@ for (const sea of seas)
           __bh.game.setDate("2026-07-10T15:30:00Z"); document.body.classList.add("hide-ui");
           __bh.renderer.seaOverride = { wind: { hs: 0.25, tp: 3, to: 1.2 }, swell: { hs: 0.5, tp: 8, to: 1.2 }, source: "marine" }; return 1; })()`);
         await app.waitFor(`__bh.fleet.active === "h145"`, 60_000);
-        // (its height is over the ellipsoid: the sea lies the geoid's height over it)
+        // (its height is over the ellipsoid: the sea lies the geoid's height over it. Put 60 m up: at 12 the first relief, coarse, stood in its way on
+        // kerr-mini — « hull », 30 Dec 2026)
         const why = await app.js(
-          `__bh.heli.air({ lat: ${AT.lat}, lon: ${AT.lon}, h: __bh.sys.geoid(${AT.lat}, ${AT.lon}) + 12, hdg: 300, speed: 0 }) ?? null`,
+          `__bh.heli.air({ lat: ${AT.lat}, lon: ${AT.lon}, h: __bh.sys.geoid(${AT.lat}, ${AT.lon}) + 60, hdg: 300, speed: 0 }) ?? null`,
         );
         expect(why).toBeNull();
         await app.js(
@@ -68,8 +71,10 @@ for (const sea of seas)
           `(__bh.touch(), __bh.renderer.kernelsSettled && !__bh.renderer.compilesPending ${sea === "near" ? '&& __bh.renderer.nearSea?.state === "drawn" && __bh.renderer.nearSea.settled' : ""})`,
           90_000,
         );
+        await app.js(`(__bh.heli.ap({ hdg: 300, ias: 0, crht: 4 }), 1)`);
+        await app.waitFor(`(__bh.touch(), __bh.camera.heliNow().lost || __bh.camera.geoNow().alt < 6)`, 60_000);
         const white: Record<string, number> = {};
-        for (const [name, ask, pitch, when] of FLIGHT) {
+        for (const [name, ask, pitch, when] of FLIGHT.filter((f) => !legs || legs.includes(f[0]))) {
           await app.js(`(__bh.heli.ap(${ask}), Object.assign(__bh.camera.outside, { pitch: ${pitch} }), 1)`);
           let t = 0;
           for (const s of when) {
@@ -86,6 +91,7 @@ for (const sea of seas)
           if ((name === "hover" || name === "down") && process.env.WASH_COST)
             console.log("cost", sea, name, JSON.stringify(await app.js(sea === "near" ? COST : COST_OPEN)));
         }
+        if (legs) return;
         const most = Math.max(white["hover-7"]!, white["down-14"]!);
         expect(most, "white water, held low").toBeGreaterThan(0.02);
         expect(white["slow-9"], "white water, on its way").toBeGreaterThan(0.01);

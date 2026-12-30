@@ -3,6 +3,9 @@
 // What a pass teaches: from one image to the next the same ground is the game's — no pool of the near sea's sand comes and goes on the beach —, and the
 // near sea's sand is the beach's: read from it. A failure: near-sea.wgsl sceneIn (what is the sea on a world whose sea is not marked) or beachIn.
 // Witness: with sceneIn's « far off, the mark is enough » put back, thousands of pixels change; with beachIn's 20 cm, no sand is read (30 Dec 2026, Sam).
+// What it leaves out, seen on maps of what changed (30 Dec 2026, nine measures in a row): the flocks, whose birds cross the beach (up to 0.75 % of the
+// pixels, on the old code as on the new), so the forest and its birds are not drawn; and the water's edge itself, one pixel thick, which the raster's
+// jitter moves (0.12 to 0.21 %, the more the slower the images come): a pixel between steady sea and steady ground.
 // Duration: ~35 s; read back from the card.
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
@@ -22,7 +25,9 @@ const LOOK = `(async () => { const r = __bh.renderer, d = r.device; let seen = n
     const row = Math.ceil((W * 16) / 256) * 256, b = d.createBuffer({ size: row * (y1 - y0), usage: 9 }), e = d.createCommandEncoder();
     e.copyTextureToBuffer({ texture: T, origin: [0, y0] }, { buffer: b, bytesPerRow: row }, [W, y1 - y0]); d.queue.submit([e.finish()]); await b.mapAsync(1);
     const f = new Float32Array(b.getMappedRange()); seen ??= new Uint16Array(W * (y1 - y0)); for (let y = 0; y < y1 - y0; y++) for (let x = 0; x < W; x++) if (f[(y * row) / 4 + x * 4 + 3] < 0) seen[y * W + x]++; b.unmap(); b.destroy(); n++; }
-  let change = 0, ours = 0; for (const k of seen) { if (k > 2 && k < 38) change++; if (k >= 38) ours++; } return { change: change / seen.length, ours: ours / seen.length, sand: r.nearSea.sand }; })()`;
+  let change = 0, rim = 0, ours = 0; seen.forEach((k, i) => { if (k >= 38) ours++; if (k <= 2 || k >= 38) return;
+    const up = seen[i - W] ?? 20, down = seen[i + W] ?? 20; if ((up <= 2 && down >= 38) || (up >= 38 && down <= 2)) rim++; else change++; });
+  return { change: change / seen.length, rim: rim / seen.length, ours: ours / seen.length, sand: r.nearSea.sand }; })()`;
 
 test.skipIf(!E2E)(
   "Edmunds' beach from the sea: the same ground in every image, one sand",
@@ -31,12 +36,13 @@ test.skipIf(!E2E)(
     const app = await App.boot({ width: 1280, height: 720, hash: `scene=${encodeURIComponent("Edmunds: the surf beach")}` });
     try {
       await app.js(
-        `(Object.assign(__bh.settings, { traffic: false, autosave: false, sound: false, dynamicResolution: false, animate: true, ship: false }), __bh.renderer.debugSkipShip = true, document.body.classList.add("hide-ui"), 1)`,
+        `(Object.assign(__bh.settings, { traffic: false, autosave: false, sound: false, dynamicResolution: false, animate: true, ship: false }), __bh.renderer.debugSkipShip = true, __bh.renderer.edmundsForest.encodeTrees = () => null, document.body.classList.add("hide-ui"), 1)`,
       );
       await app.waitFor(`(__bh.touch(), __bh.renderer.nearSea?.state === "drawn")`, 60_000);
       await app.js(`(__bh.film.eye(${lat}, ${lon}, 120, ${SURF.in}, -12, 60, 0, "edmunds"), __bh.touch(), 1)`);
-      await Bun.sleep(4000);
-      const seen = await app.js<{ change: number; ours: number; sand: number[] | null }>(LOOK);
+      await Bun.sleep(1000);
+      await app.waitFor(`(__bh.touch(), __bh.renderer.nearSea.settled)`, 45_000);
+      const seen = await app.js<{ change: number; rim: number; ours: number; sand: number[] | null }>(LOOK);
       await app.shot(`${OUT}/beach.png`);
       console.log(JSON.stringify(seen));
       expect(seen.ours, "the share that is the near sea's in every image").toBeGreaterThan(0.02);
