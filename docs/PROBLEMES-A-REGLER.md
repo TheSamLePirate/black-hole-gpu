@@ -5,12 +5,16 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 ## Écrans du cockpit (30 décembre 2026, `kerr-cloud`, branche `perf/ecrans-cockpit`)
 
-### Sous Linux, la copie des écrans du cockpit vers le GPU arrête la page
+### Sous Linux, la copie des écrans du cockpit vers le GPU arrête la page (remède écrit, à mesurer)
 
 - **Mesuré** sur `kerr-cloud` (NVIDIA L4, Chrome 159) par la session des serveurs : 12,3 ms en médiane par copie de l'écran du F-35, 12,7 % du fil principal (75 copies en 7,7 s).
-- **Cause** (lue dans le code de Chrome 159, pas tracée) : sous Linux, il ramène le canvas entier en mémoire à chaque copie et attend le processus graphique ; pas sur Mac.
-- **À craindre, pas mesuré** : l'A320, la navette et les hélicoptères font jusqu'à trois copies par image. Les Macs restent à mesurer.
-- **Piste** : passer par une `VideoFrame`, sinon des canvas en mémoire, sous Linux seulement ([étude](ETUDE-COPIE-ECRANS-COCKPIT.md)).
+- **Cause** (lue dans le code de Chrome 159, confirmée par une trace) : sous Linux, il ramène le canvas entier en mémoire à chaque copie et attend le processus graphique ; pas sur Mac.
+- **Mesuré ensuite** : l'A320 y tombe à 10 images/s, trois copies par image ; les deux Macs ne sont pas touchés. La navette et les hélicoptères sous Linux : pas mesurés.
+- **Remède** sur `perf/ecrans-cockpit` : une `VideoFrame` par image, sous Chrome Linux seulement. Essayé par la sonde : F-35 41 → 55 images/s, A320 10 → 34. Le code du jeu lui-même n'est pas encore mesuré ([étude](ETUDE-COPIE-ECRANS-COCKPIT.md)).
+
+### ~~L'A320 montre les pages du F-35 pendant ses premières secondes~~ réglé sur `perf/ecrans-cockpit` (30 déc.)
+
+- **Vu** sur `kerr-cloud`, F-35 puis A320 : son atlas d'écrans pas encore dessiné, la texture du F-35 restait branchée (`ship.ts`, `screenBinding`). **Réglé** : noir en attendant. **Pas encore vu à l'écran.**
 
 ## Relevés en faisant la mer d'Edmunds (30 décembre 2026, branche `feat/mer-edmunds`, M1 Max)
 

@@ -1,13 +1,13 @@
 # La copie des écrans du cockpit vers le GPU : cause, pistes, sonde
 
-*Étude du 30 décembre 2026 (étape 1, branche `perf/ecrans-cockpit`, depuis `68f650754`). Le code du jeu n'est pas changé. La sonde démarre (un essai court, qui ne compte pas) ; les deux Macs sont mesurés (§6), `kerr-cloud` ne l'est pas encore avec elle.*
+*Étude du 30 décembre 2026 (étape 1, branche `perf/ecrans-cockpit`, depuis `68f650754`). Les trois machines sont mesurées, la cause est confirmée (§6), le remède est écrit (§7) et pas encore mesuré.*
 
 ## 1. Ce qui est établi
 
 **Sur `kerr-cloud` (Linux, NVIDIA L4), chaque copie de l'écran du F-35 arrête le fil principal 12 ms.** Le profil enregistré le 30 décembre, relu ici :
 75 copies en 7,7 s, médiane 12,3 ms, 90ᵉ centile 17,8, maximum 23,9 ; 980 ms, soit 12,7 % du temps, sous `updateJetScreen`.
 
-**La cause est dans Chrome, et propre à Linux** (lue dans le code de Chrome 159.0.8154.112, le même sur la branche principale ; pas observée par une trace) :
+**La cause est dans Chrome, et propre à Linux** (lue dans le code de Chrome 159.0.8154.112, puis **confirmée par une trace** sur `kerr-cloud`, §6) :
 
 1. `copyExternalImageToTexture` y passe par `CopyStaticImageBitmapToWGPUTexture` (`external_image_utils.cc:427`), où `#if BUILDFLAG(IS_LINUX)` pose `forceReadback = true` ;
 2. l'image du canvas, qui est sur le GPU, est ramenée en mémoire **entière** (`MakeUnaccelerated`), quel que soit le rectangle demandé ; seul ce rectangle repart ;
@@ -26,7 +26,7 @@ Les deux hypothèses de départ, passage par la mémoire et attente du processus
 | `updateScreens` | Ranger, Lander, Endurance | un, 2048×1024 (8 Mio) | tout, 8 fois par seconde | 1 par envoi |
 
 - Le dessin est fait sur le fil principal ; Chrome le garde et ne l'exécute qu'à la copie. Le temps d'une « copie » contient donc aussi l'envoi de ce dessin : la sonde sépare les deux.
-- **À craindre sous Linux, pas mesuré** : l'A320, la navette et les hélicoptères peuvent faire trois lectures par image. À 12 ms chacune, ce serait 36 ms par image, bien plus que le F-35.
+- **Le plus touché sous Linux** : l'A320, trois lectures par image, 39 à 44 ms par image (§6). La navette et les hélicoptères copient de la même façon ; ils n'y sont pas mesurés.
 - `pcdStats.up` compte la copie et ses niveaux réduits, `.draws` les envois. Le F-35 seulement : l'A320 n'avait que la sonde `a320-du-cost`.
 
 ## 3. Ce qu'on peut gagner, au plus
@@ -62,7 +62,8 @@ Chaque appareil aligné à Edwards, à son poste, décor chargé, cadence libre,
 | `wait` | 12 ms injectés avant chaque copie : le témoin positif |
 | `skip` | aucune copie : le gain maximal |
 | `twice` | la même copie aussitôt refaite : la seconde ne paie plus le dessin |
-| `video`, `soft` | les deux pistes, essayées sans toucher au jeu |
+| `video`, `soft`, `pack` | les pistes, essayées sans toucher au jeu ; `pack` réunit les écrans d'une image |
+| `plain`, `linux` | depuis le remède : le jeu lui-même, sur sa voie des Macs puis sur celle de Linux, sur toute machine |
 
 Pour chaque voie : durée d'une copie (médiane, 95ᵉ centile), copies par seconde, part du fil principal, travail de la page par image, images par seconde. Elle échoue si l'attente injectée n'est pas vue, si l'A/A diffère, ou si
 des tuiles ou des shaders arrivent encore. Un dernier essai compare la `VideoFrame` à la copie du jeu, texel par texel, avec une image décalée d'un pixel comme témoin.
@@ -106,9 +107,40 @@ Temps en moyenne ; « par image » : par image de la page (57 par seconde ; le G
 
 - **Même conclusion** : 0,1 % du fil principal pour le F-35, 2,1 % pour l'A320 ; la même image par `VideoFrame`. Les images par seconde de l'A320 y varient trop pour être lues (39 puis 45 pour la même copie).
 - **Trace de Chrome** (18:31 UTC, F-35, 2 s par voie, sans fenêtre, site en ligne) : aucune relecture du canvas (`ReadbackImagePixels`) ; le témoin, un `getImageData`, en montre une, de 2 ms.
-- **`kerr-cloud`** se mesure par [`scripts/screen-copy-cdp.ts`](../scripts/screen-copy-cdp.ts) : même code de page, la carte vérifiée avant et après, la même trace. Départ au sol : la carte y est tombée deux fois dans le banc d'essai, sans doute en orbite basse (session des serveurs).
+- **`kerr-cloud`** a été mesuré par [`scripts/screen-copy-cdp.ts`](../scripts/screen-copy-cdp.ts) : même code de page, la carte vérifiée avant et après, la même trace. Départ au sol : la carte y est tombée deux fois dans le banc d'essai, sans doute en orbite basse (session des serveurs).
 
-## 7. Sources
+**`kerr-cloud`** (Linux, NVIDIA L4, Chrome 159, Vulkan, 1920×1080, jeu `68f6507` en ligne), trois passages le 30 décembre, 18:49–18:59 UTC, faits par la session des serveurs. Carte `nvidia lovelace` avant et après chaque épreuve, aucun `Xid` nouveau.
+Passages 1 et 2 réunis ([données](progress/ecrans-cockpit/kerr-cloud-2026-12-30.json)) ; « écrans réunis » : passage 3 seul ([données](progress/ecrans-cockpit/kerr-cloud-reunis-2026-12-30.json)).
+
+| Voie | F-35 : une copie | F-35 : images/s | A320 : une copie | A320 : par image | A320 : images/s |
+|---|---|---|---|---|---|
+| la copie du jeu | 11,9 ms | 40,8 | 13,1 ms | 39,3 ms | 10,4 |
+| la même, refaite (A/A) | 11,3 | 42,6 | 14,8 | 44,3 | 9,9 |
+| `VideoFrame` | 0,42 | 54,9 | 0,48 | 1,4 | 20,4 (25,2 au passage 3) |
+| canvas en mémoire | 1,95 | 52,0 | 3,18 | 9,5 | 16,1 |
+| écrans d'une image réunis en une `VideoFrame` | — | — | 0,87 pour trois | 0,84 | **33,6** |
+| aucune copie (plafond) | 0 | 56,1 | 0 | 0 | 36,3 (37,9 au passage 3) |
+
+- **La cause, vue** : en 2 s environ, la trace compte 136 à 141 `ReadbackImagePixels` avec la copie du jeu, 2 à 5 avec les remèdes (comme sans copie : le reliquat du démarrage de la trace).
+- **Ce que la copie prend** : 16,5 % du fil principal pour le F-35, 62 % pour l'A320.
+- **Une copie refaite aussitôt coûte encore 5,6 à 7,8 ms** : c'est bien la lecture qui coûte, pas l'envoi du dessin.
+- **L'image par `VideoFrame` est la même** au texel près, entière et par partie (passage 1). Au passage 3, l'écran du F-35 était noir : sa comparaison n'y prouve rien.
+- **Réserves** : au passage 2, le témoin du F-35 n'est relu qu'à 8,8 ms sur 12 — pendant l'attente injectée, le processus graphique avance, et la lecture qui suit attend moins ; les autres voies s'y répètent à 2 images/s près.
+  La première image de l'A320 (passages 1 et 2) montre un poste encore blanc, ses textures en route ; les trois tours de mesure s'accordent quand même entre eux. « Écrans réunis » n'a qu'un passage.
+
+## 7. Le remède
+
+[`src/canvas-copy.ts`](../src/canvas-copy.ts), appelé par les trois envois de `ship.ts`. **Chrome sous Linux seulement** ; ailleurs, la copie d'avant, inchangée.
+
+- **Un écran** (F-35, Ranger, Lander, Endurance) : son canvas passe en `VideoFrame`, au même rectangle et au même moment qu'avant.
+- **Un poste à plusieurs écrans** (A320, H145, EC130, navette) : ceux d'une même image sont dessinés côte à côte sur une planche, qui passe en une `VideoFrame` ; chacun rejoint ensuite sa place sur le GPU (`CanvasBoard`).
+- **Repli** : si `VideoFrame` manque ou est refusée, la copie d'avant est faite aussitôt, et gardée pour la suite de la partie (`ship.screenCopy`).
+- **Toucher** : rien ne retarde l'envoi, fait au même endroit de la même image ; un écran touché part toujours tout de suite.
+- **Écran éteint au lieu des pages du F-35** : tant que l'A320 n'a pas dessiné ses écrans, il montrait les dernières pages du F-35 (vu sur `kerr-cloud`). Il montre du noir.
+
+**Vérifié** : `tests/canvas-copy.test.ts` (navigateurs, rectangle, repli, planche). **Pas encore vérifié** : la planche texel par texel et l'image du poste (la sonde les compare), le code du jeu lui-même sous Linux, la navette, les hélicoptères et le Ranger sous Linux.
+
+## 8. Sources
 
 - Chrome 159.0.8154.112 : [external_image_utils.cc](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.112/third_party/blink/renderer/modules/webgpu/external_image_utils.cc),
   [accelerated_static_bitmap_image.cc](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.112/third_party/blink/renderer/platform/graphics/accelerated_static_bitmap_image.cc),
