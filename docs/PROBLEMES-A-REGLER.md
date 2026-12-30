@@ -240,6 +240,15 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : `terrainRasterDepth`, `terrainRasterHint` et leurs sœurs (`src/system/terrain-raster-hint.ts`) lisent `floor(px)` sans borne ; avec `liteJitter`, `px` descend sous 0, et la lecture rend le bord opposé.
 - **Piste** : borner la lecture à 0. Cela touche tout le sol : branche à part, images comparées sur la Terre, Edmunds et en cockpit, accord de Sam avant la fusion ; chercher d'abord les autres lecteurs qui en souffrent.
 
+## L'explorateur du vol bloqué une fois en CI (30 décembre 2026)
+
+- **Vu** : au déploiement de `fa910ef9c` (run 52844502055, essai 1), « tests (1) », qui ne contient que `tests/verify/flight-explore.test.ts`,
+  a tourné 44 min sans finir ; annulé à la main. Le même commit a passé ce fichier en 575 s dans « Proofs », au même moment.
+- **Cause non connue** : aucun journal gardé. À départager : un calcul qui ne finit pas, ou un des quatre processus
+  (`flight-explore-parts.ts`) qui attend un message perdu.
+- **Depuis** : un lancement bloqué est arrêté et nommé (3 fois sa durée connue, 15 min au moins : `scripts/test-parts.ts`), et l'explorateur dit
+  quel morceau occupe un processus depuis plus de 5 min. Si cela revient, lire ces lignes dans le journal du lot.
+
 ## Relevé par le banc de mutation (30 décembre 2026)
 
 ### ~~Salle quittée avec un joueur amarré à notre vaisseau : le jeu croit qu'il y est encore~~ (relevé et réglé le 30 décembre 2026, `fix/net-hosting`)

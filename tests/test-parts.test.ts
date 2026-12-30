@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deal, APART, knownTimes, longTests, pieces, runAll, runsOf, testFiles, testTimes } from "../scripts/test-parts";
+import { deal, APART, knownTimes, limitOf, longTests, pieces, runAll, runsOf, testFiles, testTimes } from "../scripts/test-parts";
 
 // The CI's unit suite, one part a machine (scripts/test-parts.ts): a file in no part would be a test nobody runs any more.
 
@@ -80,6 +80,50 @@ test("the runs of a part: a failure is said and does not stop the others, each f
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// (30 Dec 2026, run 52844502055: one file hung, the site held 45 min and nothing said which)
+test("a run that hangs — a loop no test's limit can end, a child left with its output open — is ended with all it started, and named", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "hung-"));
+  const log = console.log;
+  const lines: string[] = [];
+  try {
+    writeFileSync(
+      join(dir, "loop.test.ts"),
+      `import { test } from "bun:test";
+import { writeFileSync } from "node:fs";
+test("never ends", () => {
+  const child = Bun.spawn(["sleep", "60"], { stdio: ["ignore", "inherit", "inherit"] });
+  writeFileSync("child.pid", String(child.pid));
+  console.log("was here");
+  for (;;);
+});`,
+    );
+    writeFileSync(join(dir, "fine.test.ts"), `import { test } from "bun:test";\ntest("fine", () => {});`);
+    console.log = (...a: unknown[]) => void lines.push(a.join(" "));
+    const t0 = performance.now();
+    const runs = [{ files: ["loop.test.ts"] }, { files: ["fine.test.ts"] }];
+    const failed = await runAll(runs, ["--parallel"], 2, dir, (r) => (r.files[0] === "loop.test.ts" ? 3 : 60));
+    console.log = log;
+    expect(failed).toEqual([{ files: ["loop.test.ts"] }]);
+    expect(performance.now() - t0).toBeLessThan(20_000);
+    const text = lines.join("\n");
+    expect(text).toContain("▶ 1/2 loop.test.ts");
+    expect(text).toContain("(fail) loop.test.ts — hung: ended after 3 s");
+    expect(text).toContain("✓ fine.test.ts");
+    await Bun.sleep(200);
+    expect(() => process.kill(Number(readFileSync(join(dir, "child.pid"), "utf8")), 0)).toThrow();
+  } finally {
+    console.log = log;
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 60_000);
+
+test("a run's limit: three times what it takes, never under 15 min; the job's own is longer than the longest", () => {
+  expect(limitOf({ files: ["new.test.ts"] })).toBe(900);
+  expect(limitOf({ files: ["long.test.ts"], s: 461 })).toBe(1383);
+  const longest = Math.max(...runsOf(testFiles(), knownTimes(), longTests()).map((r) => limitOf(r)));
+  expect(longest / 60).toBeLessThan(Number(/timeout-minutes: (\d+)/.exec(yml)![1]));
 });
 
 test("the site is not published before the tests have passed", () => {

@@ -118,14 +118,37 @@ export function runsOf(files: string[], times: Record<string, number>, tests: Re
   return out.sort((a, b) => b.s - a.s);
 }
 
-/** The runs done by `workers` at a time, in their order; the output of each said whole at its end. Those that failed. */
+/** What a stream says, as it comes. */
+function heard(stream: ReadableStream<Uint8Array>) {
+  const decoder = new TextDecoder();
+  let text = "";
+  const over = (async () => {
+    const reader = stream.getReader();
+    for (let r = await reader.read(); !r.done; r = await reader.read()) text += decoder.decode(r.value, { stream: true });
+  })();
+  return { over, text: () => text };
+}
+
+type Asked = Pick<Run, "files" | "only"> & Partial<Pick<Run, "s">>;
+
+/**
+ * [s] A run longer than this is hung: three times its known time, 15 min at least (a file whose time is not known yet has them). A test's own
+ * limit does not always end it — a loop that never yields, a child process that never answers —: on 30 Dec 2026 flight-explore held the
+ * site's deployment 45 min without a word, its log unreadable until the end (run 52844502055; the same commit's proofs took 575 s).
+ */
+export const LEAST_LIMIT = 900;
+export const limitOf = (run: Asked): number => Math.max(LEAST_LIMIT, 3 * (run.s ?? 0));
+
+/** The runs done by `workers` at a time, in their order; the output of each said whole at its end, or once it is ended for being hung.
+ *  Those that failed. */
 export async function runAll(
-  runs: Pick<Run, "files" | "only">[],
+  runs: Asked[],
   flags: string[],
   workers: number,
   cwd = ROOT,
-): Promise<Pick<Run, "files" | "only">[]> {
-  const failed: Pick<Run, "files" | "only">[] = [];
+  limit: (r: Asked) => number = limitOf,
+): Promise<Asked[]> {
+  const failed: Asked[] = [];
   let next = 0;
   let done = 0;
   const worker = async () => {
@@ -138,16 +161,46 @@ export async function runAll(
       );
       // (« ./ »: a path, not a filter — a filter would take every file whose name contains it)
       const { files, only } = runs[i]!;
+      const what = (files.length === 1 ? files[0] : `${files.length} files from ${files[0]}`) + (only ? ` -t '${only}'` : "");
+      // (said as it starts too: a job cancelled halfway says what was running)
+      console.log(`▶ ${i + 1}/${runs.length} ${what}`);
+      // (a group of its own: a hung run is ended with all it started)
       const p = Bun.spawn(["bun", "test", ...own, ...(only ? ["-t", only] : []), ...files.map((f) => `./${f}`)], {
         cwd,
         stdio: ["ignore", "pipe", "pipe"],
+        detached: true,
       });
-      const [out, err, exit] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+      const end = () => {
+        try {
+          process.kill(-p.pid, "SIGKILL");
+        } catch {
+          // (gone)
+        }
+      };
+      process.on("exit", end);
+      const s = limit(runs[i]!);
+      let hung = false;
+      const guard = setTimeout(() => {
+        hung = true;
+        end();
+      }, s * 1000);
+      // (what it said until then is kept; a child that outlives it with its output open does not hold the run)
+      const said1 = heard(p.stdout);
+      const said2 = heard(p.stderr);
+      const code0 = await p.exited;
+      clearTimeout(guard);
+      const quiet = await Promise.race([Promise.all([said1.over, said2.over]).then(() => true), Bun.sleep(10_000).then(() => false)]);
+      if (!quiet) end();
+      process.off("exit", end);
+      const out = said1.text();
+      const err =
+        said2.text() +
+        (hung ? `\n(fail) ${what} — hung: ended after ${s} s (scripts/test-parts.ts limitOf), what it had said is above\n` : "");
+      const exit = hung ? 1 : code0;
       // (a test of that name no longer there: it is in the file's last run, under its new one)
       const gone = !!only && /matched 0 tests/.test(out + err) && !/^\(fail\)|^# Unhandled/m.test(out + err);
       const code = gone ? 0 : exit;
       if (code) failed.push(runs[i]!);
-      const what = (files.length === 1 ? files[0] : `${files.length} files from ${files[0]}`) + (only ? ` -t '${only}'` : "");
       console.log(
         `\n──── ${++done}/${runs.length} ${code ? "✗" : "✓"} ${what}, ${((performance.now() - t0) / 1000).toFixed(0)} s\n${out}${err}`,
       );

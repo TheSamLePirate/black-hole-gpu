@@ -834,6 +834,9 @@ already going (they end on their own; their logs stay in `remote-results/dash/`)
   plain test on the real code too; the bench says whether it does.
 - The mutation bench (`scripts/mutate.ts`) snapshots each file when it makes the mutants. Before 8 Dec 2026 it re-read the
   file at each mutant, so an edit during a run shifted the later mutants of that file: 9 false survivors.
+- **A run of the CI that hangs is ended and named** (30 Dec 2026): `test-parts.ts` gives each run three times its known time, 15 min at
+  least, then ends it with all it started, keeps what it had said and fails with « hung » and the file's name. Each run is also said as it
+  starts (`▶`), so a job cancelled halfway tells what was running. A new file that takes over 15 min needs its time read (`--learn`).
 - **The CI runs the unit suite on eight machines** (27 Dec 2026, the job « tests » of `pages.yml`): `bun scripts/test-parts.ts k/8`
   deals the files by their time (`docs/progress/verification/test-times.json`; a file not in it counts half a second, so a new
   test needs nothing). On one machine, 173 min of tests took 56 min before each deployment; on eight, 14 min for the slowest
