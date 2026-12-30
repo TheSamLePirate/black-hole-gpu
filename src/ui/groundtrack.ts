@@ -298,7 +298,7 @@ export class GroundTrack {
   }
 
   /** Back to the ship, the whole world in view. */
-  private home() {
+  home() {
     this.view.follow = true;
     this.view.zoom = 1;
     this.spin = null;
@@ -1394,6 +1394,17 @@ export class GroundTrack {
       },
       { passive: false },
     );
+  }
+
+  /** Moved by a pad's stick [CSS px]: the globe turned, the planisphere slid. */
+  padMove(dx: number, dy: number) {
+    if (this.mode === "globe") {
+      const R = Math.max(40, Math.min(this.stage.clientWidth, this.stage.clientHeight) / 2) * this.view.zoom;
+      this.view.follow = false;
+      this.view.lon -= dx / R;
+      this.view.lat = clamp(this.view.lat + dy / R, -Math.PI / 2, Math.PI / 2);
+    } else this.panFlat(dx, dy);
+    this.redraw?.();
   }
 
   /** The planisphere moved by the hand [CSS px]. */

@@ -4737,6 +4737,7 @@ async function main() {
   panel.flightKeys = (e) =>
     ((flying() || camera.character.active) && (e.key === "m" || e.key === "M") && !e.shiftKey) ||
     (flying() && matchKey(e, true, false, effectiveBindings())?.layer === "flight");
+  camera.mapPad = (pad, dt) => flightHud.padStep(pad, dt);
   camera.onPadAction = (a) => {
     if (renderer.offlineActive) return;
     if (camera.character.active) {

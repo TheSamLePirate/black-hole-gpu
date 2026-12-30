@@ -112,6 +112,7 @@ export const CONTROLS_CLASS_INTERNAL: Record<string, PillarOwner> = {
   leverWas: "sim-graph",
   leverSet: "sim-graph",
   toeBrake: "sim-graph",
+  mapPad: "actions-graph",
   onPadAction: "actions-graph",
   lastSide: "sim-graph",
   hoverAt: "sim-graph",

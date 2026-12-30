@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { GLYPH, radial } from "../src/ui/fc/instruments";
+import { GLYPH, radial, rosette } from "../src/ui/fc/instruments";
 
 // The flight computer's instruments (docs/PLAN-CARTES-AAA.md C8): how a radius is drawn — the drawing itself is seen on the maps' bench.
 const R = 6_378_137;
@@ -37,5 +37,19 @@ describe("the orbit's picture", () => {
 
   test("every operation has its sign", () => {
     for (const g of Object.values(GLYPH)) expect(g).toContain("<svg");
+  });
+
+  test("about Gargantua: a turn's rosette keeps between its apsides, and its periapsis advances", () => {
+    const adv = 0.9;
+    const L = rosette(8, 20, adv, 0, 2, 400);
+    const r = L.map(([x, y]) => Math.hypot(x, y));
+    expect(Math.min(...r)).toBeCloseTo(8, 6);
+    expect(Math.max(...r)).toBeCloseTo(20, 2);
+    // (now at the periapsis; one radial period back, the periapsis stood `adv` behind)
+    const [x, y] = L.at(-1)!;
+    expect(Math.atan2(y, x)).toBeCloseTo(0, 9);
+    const [x1, y1] = L[200]!;
+    expect(Math.hypot(x1, y1)).toBeCloseTo(8, 6);
+    expect(Math.atan2(y1, x1)).toBeCloseTo(-adv, 9);
   });
 });

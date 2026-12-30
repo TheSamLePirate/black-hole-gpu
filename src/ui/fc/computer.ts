@@ -42,7 +42,7 @@ import { dur, km, ms, part, rM, transferAt } from "./format";
 import { VESSEL_IDS } from "../../vessels";
 import type { AirProgram } from "./air";
 import { numField } from "./dial";
-import { drawClock, drawOrbit, drawPhase, GLYPH, type Glyph } from "./instruments";
+import { drawClock, drawKerr, drawOrbit, drawPhase, GLYPH, type Glyph } from "./instruments";
 
 /** What the computer needs from the flight (controls.ts). */
 export interface FcHost {
@@ -118,6 +118,19 @@ export interface FcHost {
   launchGoal(): { altKm: number | null; incDeg: number | null };
   say(t: string): void;
 }
+
+/** An operation's sign by its name (the same operations about Gargantua, with their own help). */
+const glyphOf = (title: string): Glyph | undefined =>
+  (
+    [
+      ["Circularize", "circ"],
+      ["Apoapsis", "ap"],
+      ["Periapsis", "pe"],
+      ["Hohmann transfer", "hohmann"],
+      ["Inclination", "inc"],
+      ["Resonant orbit", "res"],
+    ] as const
+  ).find(([k]) => t(k) === title)?.[1];
 
 const AUTO_GLYPH: Record<string, Glyph> = {
   hover: "hold",
@@ -382,7 +395,13 @@ export class FlightComputer {
   /** An operation's row: its title, help, fields, and the button that plans it. */
   private op(title: string, help: string, fields: HTMLElement[], plan: () => OpResult | string | null, verb = t("PLAN"), glyph?: Glyph) {
     const b = h("button", "fc-go", verb);
-    const r = this.program(title, help, fields, b, glyph ?? (this.tab === "mission" ? "mission" : this.tab === "land" ? "land" : "target"));
+    const r = this.program(
+      title,
+      help,
+      fields,
+      b,
+      glyph ?? glyphOf(title) ?? (this.tab === "mission" ? "mission" : this.tab === "land" ? "land" : "target"),
+    );
     b.onclick = () => {
       // (the result under its operation, in view)
       r.after(this.result);
@@ -1261,6 +1280,7 @@ export class FlightComputer {
       const nd = nodesAgainst(el, x.pole ?? [0, 0, 1]);
       const tT = x.target ? elements(x.mu, x.target.r, x.target.v, x.pole) : null;
       const P = this.host.plan();
+      if (this.gauges.has("kerr")) this.dropInstruments();
       const O = this.instrument(E.orbit!, "orbit");
       const after = this.result.isConnected && this.result.childElementCount ? (this.pending?.r.after ?? null) : null;
       drawOrbit(O.cv, O.w, 214, {
@@ -1320,22 +1340,43 @@ export class FlightComputer {
       const I = this.host.kerrInfo()!;
       const o = I.o;
       const tm = (t: number) => (Number.isFinite(t) ? `T− ${dur((t - I.t) * I.Msec)}` : "—");
-      const rows: [string, string][] = [
-        [t("Periapsis"), `${rM(o.rp, I.Mm)} · ${tm(o.tPe)}`],
-        [t("Apoapsis"), o.fate === "escape" ? t("— (an escape)") : `${rM(o.ra, I.Mm)} · ${tm(o.tAp)}`],
-        [t("Radius"), rM(o.rNow, I.Mm)],
-        [t("Period"), Number.isFinite(o.T) ? `${dur(o.T * I.Msec)} (${o.T.toFixed(0)} M)` : "—"],
+      if (this.gauges.has("orbit")) this.dropInstruments();
+      const O = this.instrument(E.orbit!, "kerr");
+      const co = isco(o.prograde ? Math.abs(I.a) : -Math.abs(I.a)),
+        rh = horizon(I.a);
+      drawKerr(O.cv, O.w, 214, {
+        rp: o.rp,
+        ra: o.ra,
+        r: o.rNow,
+        horizon: rh,
+        isco: co,
+        advance: o.advance,
+        inbound: o.tPe < o.tAp,
+        fate: o.fate,
+      });
+      const M = (r: number) => (Number.isFinite(r) ? `${r.toFixed(2)} M` : "∞");
+      O.set("ap", o.fate === "escape" ? t("— (an escape)") : M(o.ra), o.fate === "escape" ? "" : tm(o.tAp));
+      O.set("pe", M(o.rp), tm(o.tPe));
+      O.set("r", M(o.rNow), km(o.rNow * I.Mm));
+      O.set("T", Number.isFinite(o.T) ? dur(o.T * I.Msec) : "—");
+      O.set("co", M(co), o.rp < co ? tr({ fr: "le périapside est dessous", en: "the periapsis is under it" }) : "");
+      O.set("fate", o.fate === "horizon" ? t("into the horizon") : o.fate === "escape" ? t("an escape") : t("bound"));
+      O.more([
         [
           t("Radial period"),
           Number.isFinite(o.Tr) ? tf("{0} · periapsis +{1}°/turn", dur(o.Tr * I.Msec), (o.advance * D).toFixed(1)) : t("— (circular)"),
         ],
         [t("Inclination"), `${(o.inc * D).toFixed(3)}° · ${o.prograde ? t("prograde") : t("retrograde")}`],
         [t("Equator crossings"), o.tNodes.length ? o.tNodes.map(tm).join(" · ") : "—"],
-        ["ISCO · horizon", `${isco(o.prograde ? Math.abs(I.a) : -Math.abs(I.a)).toFixed(2)} M · ${horizon(I.a).toFixed(2)} M`],
-        [t("Fate"), o.fate === "horizon" ? t("into the horizon") : o.fate === "escape" ? t("an escape") : t("bound")],
-      ];
-      this.dropInstruments();
-      E.orbit!.innerHTML = rows.map(([a, b]) => `<div class="fc-kv"><span>${a}</span><b>${b}</b></div>`).join("");
+        [tr({ fr: "Horizon", en: "Horizon" }), rM(rh, I.Mm)],
+      ]);
+      const N = this.instrument(E.next!, "next");
+      const isPe = !(o.tAp < o.tPe);
+      const left = ((isPe ? o.tPe : o.tAp) - I.t) * I.Msec;
+      if (Number.isFinite(left)) {
+        drawClock(N.cv, 46, left, (Number.isFinite(o.Tr) ? o.Tr : o.T) * I.Msec * 0.5, false);
+        N.set("next", `T− ${dur(left)}`, isPe ? t("Periapsis") : t("Apoapsis"));
+      }
       E.target!.innerHTML = `<div class="fc-empty">${k.target && k.target !== "hole" ? tf("Target: {0}", BODY_NAMES[k.target as keyof typeof BODY_NAMES] ?? k.target) : t("No target")}</div>`;
     } else {
       this.dropInstruments();
@@ -1370,7 +1411,7 @@ export class FlightComputer {
     this.gauges.delete("target");
     if (at.textContent !== said) at.replaceChildren(h("div", "fc-empty", said));
   }
-  private instrument(at: HTMLElement, id: "orbit" | "target" | "next") {
+  private instrument(at: HTMLElement, id: "orbit" | "kerr" | "target" | "next") {
     const had = this.gauges.get(id);
     if (had) {
       had.w = at.clientWidth || had.w;
@@ -1392,11 +1433,18 @@ export class FlightComputer {
     more.append(h("summary", "", tr({ fr: "Détails", en: "Details" })), rows);
     more.open = store.get(`kerr.fc-more.${id}`) === "1";
     more.ontoggle = () => store.set(`kerr.fc-more.${id}`, more.open ? "1" : "0");
-    if (id === "orbit") {
+    if (id === "orbit" || id === "kerr") {
       const big = h("div", "fc-big");
       big.append(cell("ap", t("Apoapsis")), cell("pe", t("Periapsis")));
       const small = h("div", "fc-cells");
-      small.append(cell("alt", t("Altitude")), cell("spd", t("Speed")), cell("T", t("Period")), cell("i", t("Inclination")));
+      if (id === "kerr")
+        small.append(
+          cell("r", t("Radius")),
+          cell("T", t("Period")),
+          cell("co", tr({ fr: "Dernière orbite stable", en: "Last stable orbit" })),
+          cell("fate", t("Fate")),
+        );
+      else small.append(cell("alt", t("Altitude")), cell("spd", t("Speed")), cell("T", t("Period")), cell("i", t("Inclination")));
       const screen = h("div", "fc-screen");
       screen.append(cv);
       at.replaceChildren(screen, big, small, more);

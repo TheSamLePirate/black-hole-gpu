@@ -2567,6 +2567,7 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
    (the tapes, the ball, the panels) are hidden: the strip and the panels say what they said. */
 .fl-root.mapview { --fc-l: 384px; --fc-r: 360px; }
 @media (max-width: 1400px) { .fl-root.mapview { --fc-l: 354px; --fc-r: 312px; } }
+@media (max-width: 1300px) { .fl-root.mapview { --fc-l: 332px; --fc-r: 280px; } }
 @media (max-width: 1100px) { .fl-root.mapview { --fc-l: 326px; --fc-r: 280px; } }
 /* (the tablet put away: the map has the whole width; an aircraft's or a helicopter's has no analysis at the right, no orbit's autopilots) */
 .fl-root.mapview.map-air { --fc-r: 14px; }

@@ -242,6 +242,11 @@ what limits it. The airfield's card says its wind, visibility, ceiling and rain.
 measured relief (LOLA; HRSC and MOLA); the seas, craters, mountains and landing sites named; the terrain warning and its profile. No flight plan,
 no weather, no airfields there.
 
+**With a gamepad**, the full-screen map open (`src/input/mappad.ts`): the craft flies on under the left stick, the bumpers and the triggers; the
+right stick moves the map (turns the globe, the 3D view); the cross zooms (▲ ▼) and changes the view (◀ ▶); A picks what is under the sight at
+the middle, then the first action of its card; B closes the card, then the map; X calls the map back to the craft; Y shows the onboard computer.
+Not the drone's: both its sticks fly it.
+
 ## The onboard computer
 
 At the left of the full-screen maps, by the **Tablet** button. Aboard a spacecraft: its programs, one line each, one open at a time; at the right the

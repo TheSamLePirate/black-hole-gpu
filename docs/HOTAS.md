@@ -11,6 +11,7 @@ Le jeu lit tous les périphériques branchés en même temps : une manette Xbox 
 | `src/input/profiles.ts` | les profils connus (douze modèles), le profil générique d'un appareil de vol inconnu, le modèle de la manette standard |
 | `src/input/haptics.ts` | les vibrations : le fond continu (`hapticMix`), les impulsions, l'envoi à chaque périphérique qui sait vibrer |
 | `src/input/jetpad.ts` | pur : la disposition d'une manette standard pour les avions — de chasseur pour le F-35 (sticks, tête, zoom, palonnier, appuis brefs et longs), d'avion de ligne pour l'A320 (audit FX-07) |
+| `src/input/mappad.ts` | pur : la manette sur la carte en grand — le stick droit, la croix, A, B, X et Y à la carte, le reste à l'appareil qui continue de voler ([MAP.md](MAP.md)) |
 | `src/ui/pads-screen.ts` | l'écran « Manettes et HOTAS » : les périphériques en direct, l'affectation par détection, les réglages des axes, la calibration |
 | `src/gamepad.ts` | la manette standard (son mapping intégré : le vol, la caméra, les menus) ; elle laisse aux profils les périphériques réclamés ; elle liste aussi la manette WebHID et le Flypad (ci-dessous) |
 | `src/input/flypad.ts` | la Parrot Flypad lue par le réseau depuis Flypad Studio : son lien WebSocket (relancé de 0,25 à 4 s), sa manette virtuelle au mapping standard, ses appuis brefs tenus 60 ms |

@@ -962,6 +962,38 @@ export class JetMap {
     this.kick();
   }
 
+  /** when a pad last moved the map: its sight shown a while after */
+  private padAt = -1e9;
+  /** The sight a pad picks with: the middle of the free part. */
+  private get sight(): [number, number] {
+    const V = this.view,
+      i = V.inset;
+    return [i.l + (V.w - i.l - i.r) / 2, i.t + (V.h - i.t - i.b) / 2];
+  }
+  padMove(dx: number, dy: number) {
+    this.padAt = this.handledAt = performance.now();
+    this.view.panBy(dx, dy);
+    this.kick();
+  }
+  padZoom(dz: number) {
+    this.padAt = performance.now();
+    this.zoomBy(dz, ...this.sight);
+  }
+  /** A: what is under the sight — a card open there: its first action. */
+  padPick() {
+    this.padAt = performance.now();
+    const first = this.card.hidden ? null : this.card.querySelector<HTMLButtonElement>(".jm-card-acts button");
+    if (first) return first.click();
+    this.click(...this.sight);
+  }
+  /** B: the card or the layers closed (false: nothing was open). */
+  back(): boolean {
+    if (this.card.hidden && this.pop.hidden) return false;
+    this.pop.hidden = true;
+    this.closeCard();
+    return true;
+  }
+
   /** What the map shows (tests, `__bh`). */
   state() {
     const V = this.view;
@@ -1500,6 +1532,26 @@ export class JetMap {
     if (!V.follow) wanted.push({ lat: d.lat, lon: d.lon, col: "#ffffff" });
     for (const q of wanted)
       this.edge(c, at(q.lat, q.lon), free, q.col, U.fDist(greatCircle(d.lat, d.lon, q.lat, q.lon, EARTH_R).dist, 0), text);
+    // a pad's sight
+    if (full && performance.now() - this.padAt < 6000) {
+      const [x, y] = this.sight;
+      for (const pass of [0, 1]) {
+        c.strokeStyle = pass ? "#7fdcff" : "rgba(3, 8, 12, 0.8)";
+        c.lineWidth = pass ? 1.8 : 4.5;
+        c.beginPath();
+        c.arc(x, y, 15, 0, 2 * Math.PI);
+        for (const [a, b] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ] as const) {
+          c.moveTo(x + a * 10, y + b * 10);
+          c.lineTo(x + a * 21, y + b * 21);
+        }
+        c.stroke();
+      }
+    }
     // the craft: its nose its heading
     c.save();
     c.translate(cx, cy);

@@ -241,6 +241,102 @@ function turn(el: Elements): V3[] {
   });
 }
 
+/**
+ * A precessing orbit's points: from its apsides and its advance a turn, `turns` radial periods back from the true anomaly it is at — a rosette,
+ * where Kepler's would close (the shape between the apsides is an ellipse's; the geodesic is the map's to draw).
+ */
+export function rosette(rp: number, ra: number, advance: number, nu: number, turns: number, n = 220): [number, number][] {
+  const e = (ra - rp) / Math.max(ra + rp, 1e-12),
+    p = rp * (1 + e);
+  const k = 1 + advance / TAU;
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const v = nu - turns * TAU * (1 - i / n);
+    const r = p / (1 + e * Math.cos(v));
+    return [r * Math.cos(v * k), r * Math.sin(v * k)];
+  });
+}
+
+export interface KerrPicture {
+  /** [M]: the apsides, where it is, the horizon, the last stable orbit */
+  rp: number;
+  ra: number;
+  r: number;
+  horizon: number;
+  isco: number;
+  /** the periapsis's advance a turn [rad]; the craft falls towards its periapsis */
+  advance: number;
+  inbound: boolean;
+  fate: "bound" | "escape" | "horizon";
+}
+
+/** An orbit about Gargantua, from over its plane: the horizon, the last stable orbit, the turns behind it. */
+export function drawKerr(cv: HTMLCanvasElement, w: number, h: number, p: KerrPicture) {
+  const c = open(cv, w, h);
+  const cx = w / 2,
+    cy = h / 2;
+  const far = p.fate === "bound" ? p.ra : Math.max(p.r, 3 * p.rp);
+  const S = (Math.min(h / 2 - 13, w / 2 - 60) || 1) / Math.max(far, p.isco * 1.15);
+  const circle = (r: number, col: string, lw: number, dash: number[] = []) => {
+    c.beginPath();
+    c.arc(cx, cy, r * S, 0, TAU);
+    c.setLineDash(dash);
+    c.strokeStyle = col;
+    c.lineWidth = lw;
+    c.stroke();
+    c.setLineDash([]);
+  };
+  // the disk's glow, the hole
+  const g = c.createRadialGradient(cx, cy, p.horizon * S, cx, cy, Math.max(p.isco * S * 1.6, p.horizon * S + 12));
+  g.addColorStop(0, "rgba(255, 190, 110, 0.75)");
+  g.addColorStop(0.35, "rgba(255, 140, 60, 0.28)");
+  g.addColorStop(1, "rgba(255, 140, 60, 0)");
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(cx, cy, Math.max(p.isco * S * 1.6, p.horizon * S + 12), 0, TAU);
+  c.fill();
+  c.fillStyle = "#000000";
+  c.beginPath();
+  c.arc(cx, cy, Math.max(p.horizon * S, 3), 0, TAU);
+  c.fill();
+  circle(p.isco, "rgba(255, 110, 80, 0.75)", 1.3, [3, 4]);
+  const e = (p.ra - p.rp) / Math.max(p.ra + p.rp, 1e-9);
+  const bound = p.fate === "bound" && Number.isFinite(p.ra);
+  const cosNu = e > 1e-4 && bound ? Math.min(1, Math.max(-1, ((p.rp * (1 + e)) / p.r - 1) / e)) : 1;
+  const nu = Math.acos(cosNu) * (p.inbound ? -1 : 1);
+  const P: [number, number][] = bound ? rosette(p.rp, p.ra, p.advance, nu, e > 1e-3 ? 3 : 1) : [[p.r, 0]];
+  const put = ([x, y]: [number, number]): [number, number] => [cx + x * S, cy - y * S];
+  // (the turns behind: fading)
+  for (let i = 1; i < P.length; i++) {
+    const [x0, y0] = put(P[i - 1]!),
+      [x1, y1] = put(P[i]!);
+    c.globalAlpha = 0.12 + 0.88 * (i / P.length) ** 2;
+    c.strokeStyle = CYAN;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(x0, y0);
+    c.lineTo(x1, y1);
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+  const [x, y] = put(P.at(-1)!);
+  const q = P.length > 1 ? put(P.at(-2)!) : [x, y + 1];
+  c.save();
+  c.translate(x, y);
+  c.rotate(Math.atan2(y - q[1]!, x - q[0]!));
+  c.beginPath();
+  c.moveTo(9, 0);
+  c.lineTo(-6, 5.5);
+  c.lineTo(-3, 0);
+  c.lineTo(-6, -5.5);
+  c.closePath();
+  c.strokeStyle = "rgba(4, 10, 16, 0.95)";
+  c.lineWidth = 3.5;
+  c.stroke();
+  c.fillStyle = "#ffffff";
+  c.fill();
+  c.restore();
+}
+
 /** The time left to what comes next, as an arc that closes. */
 export function drawClock(cv: HTMLCanvasElement, size: number, left: number, span: number, burn: boolean) {
   const c = open(cv, size, size);

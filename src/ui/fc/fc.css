@@ -16,12 +16,13 @@
 .fc-ops::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 62px; background: rgba(2, 6, 11, 0.55); pointer-events: none; }
 .fc-info { right: 12px; width: 336px; }
 @media (max-width: 1400px) { .fc-ops { width: 330px; } .fc-info { width: 288px; } .fc-big .fc-cell b { font-size: 18px; } }
+@media (max-width: 1300px) { .fc-ops { width: 308px; } .fc-info { width: 256px; } .fc-big .fc-cell b { font-size: 16.5px; } }
 @media (max-width: 1100px) { .fc-ops { width: 302px; } .fc-info { width: 256px; } }
 .fc-head { display: flex; flex-direction: column; gap: 1px; margin: 0 26px 12px 0; }
 .fc-title { display: block; font: 700 17px/1.1 var(--hud-font); color: #fff; }
 /* (the dictionary's words are capitals, the panels' of before: read as words) */
-.fc-title, .fc-info-head, .fc-tabs button, .fc-sec:not(.fc-sec-budget) .fc-sec-t, .fc-go { text-transform: lowercase; }
-:is(.fc-title, .fc-info-head, .fc-tabs button, .fc-sec-t, .fc-go)::first-letter { text-transform: uppercase; }
+.fc-title, .fc-info-head, .fc-tabs button, .fc-seg button, .fc-sec:not(.fc-sec-budget) .fc-sec-t, .fc-go { text-transform: lowercase; }
+:is(.fc-title, .fc-info-head, .fc-tabs button, .fc-seg button, .fc-sec-t, .fc-go)::first-letter { text-transform: uppercase; }
 .fc-ctx { font: 500 13px var(--hud-font); color: rgba(150, 205, 240, 0.9); }
 .fc-tabs { display: flex; gap: 0; margin-bottom: 10px; border-radius: 6px; background: rgba(0, 0, 0, 0.35); padding: 3px; }
 .fc-tabs button { flex: 1; padding: 6px 2px; border: 0; border-radius: 4px; background: none; cursor: pointer; font: 700 11.5px var(--hud-font); letter-spacing: 0.02em; color: rgba(190, 208, 226, 0.8); }
@@ -55,7 +56,7 @@
 .fc-op-f { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
 .fc-op-f:empty { display: none; }
 .fc-seg { display: flex; gap: 0; padding: 3px; border-radius: 6px; background: rgba(0, 0, 0, 0.35); }
-.fc-seg button { flex: 1; padding: 5px 4px; border: 0; border-radius: 4px; background: none; cursor: pointer; font: 700 12px var(--hud-font); color: rgba(190, 208, 226, 0.85); }
+.fc-seg button { flex: 1 1 0; min-width: 0; padding: 5px 2px; line-height: 1.15; border: 0; border-radius: 4px; background: none; cursor: pointer; font: 700 11.5px/1.15 var(--hud-font); letter-spacing: -0.01em; color: rgba(190, 208, 226, 0.85); }
 .fc-seg button:hover { color: #fff; }
 .fc-seg button.on { color: #06131c; background: #7fdcff; }
 /* a key: dark until it does something */

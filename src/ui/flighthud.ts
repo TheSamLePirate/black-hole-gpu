@@ -19,6 +19,8 @@
 import { dockPhaseWords } from "../docking-guidance";
 import { keyFor } from "../input/bindings";
 import { ChartWeather } from "./chart/weather";
+import type { PadState } from "../gamepad";
+import { MapPad } from "../input/mappad";
 import { JetMap } from "./jetmap";
 import { isMobile } from "./mobile";
 import type { Settings, Target } from "../settings";
@@ -413,6 +415,46 @@ export class FlightHud {
     if (o.trace !== undefined) this.jetMap.plan?.setTracing(o.trace);
     if (o.mission) this.jetMap.frameMission();
     return null;
+  }
+  private mapPad = new MapPad();
+  /** The pad while the full-screen map is open: the map's part done, the rest for the craft (null: the map is not open). */
+  padStep(pad: PadState, dt: number): PadState | null {
+    if (!this.mapView) {
+      this.mapPad.reset();
+      return null;
+    }
+    const o = this.mapPad.step(pad);
+    const tac = !!this.mapBody?.classList.contains("tac"),
+      ground = !tac && !!this.mapBody?.classList.contains("ground");
+    const [x, y] = o.pan;
+    const v = 900 * dt;
+    if (x || y) {
+      if (tac) this.jetMap.padMove(-x * v, y * v);
+      else if (ground) this.ground.padMove(-x * v, y * v);
+      else this.map3d.padMove(x * v, -y * v);
+    }
+    if (o.zoom) {
+      const k = Math.exp(1.6 * o.zoom * dt);
+      if (tac) this.jetMap.padZoom(Math.log2(k));
+      else if (ground) this.ground.zoomBy(k);
+      else this.map3d.padZoom(k);
+    }
+    for (const k of o.pressed) {
+      if (k === "back") {
+        if (!(tac && this.jetMap.back())) this.toggleMapView();
+      } else if (k === "tablet") this.tabletBtn?.click();
+      else if (k === "me") tac ? this.jetMap.apply({ follow: true }) : ground ? this.ground.home() : this.map3d.setFocus(null);
+      else if (k === "pick") {
+        if (tac) this.jetMap.padPick();
+      } else {
+        const L = ["orbit", "globe", "map", "tac"] as const;
+        const shown = tac ? "tac" : ground ? this.mapTab : "orbit";
+        const can = L.filter((id) => !this.tabBtns[id]?.classList.contains("off"));
+        const i = Math.max(0, can.indexOf(shown as (typeof L)[number]));
+        this.setMapTab(can[(i + (k === "next" ? 1 : can.length - 1)) % can.length]!);
+      }
+    }
+    return o.rest;
   }
   /** What the chart shows of a flight out of the air (ui/groundtrack.ts). */
   chartOver() {

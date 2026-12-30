@@ -49,7 +49,7 @@ cette marge se réduit à 0,6 × la hauteur : un terrain plat ne s'allume pas à
 | C2 | La carte en grand : plan et objectifs à gauche, outils à droite, recherche (code OACI/IATA, balise, lieu, coordonnées), fiche de tout lieu cliqué (y aller, l'ajouter), points du plan déplacés à la main, chiffres du vol et du curseur en pied, profil du relief devant | écrit ; banc |
 | C3 | Le panneau : vues en icônes, plein écran depuis chaque vue, outils au survol, portée réglée sur la vitesse, flèches de bord ; la carte au parking, au roulage et en orbite (trace au sol, sites, ISS) | écrit |
 | C4 | Globe et planisphère : zoom, glissement, élan, rappel ; passage continu à la carte | écrit |
-| **C8** | **Les côtés gauche et droit de la carte en grand** (demande de Sam, 29 déc. : « bien trop site internet pour un jeu AAA+ ») — voir §4 bis | fait pour les vaisseaux, les avions, les hélicoptères et toutes les pages ; reste la manette |
+| **C8** | **Les côtés gauche et droit de la carte en grand** (demande de Sam, 29 déc. : « bien trop site internet pour un jeu AAA+ ») — voir §4 bis | fait pour les vaisseaux, les avions, les hélicoptères et toutes les pages ; manette sur la carte écrite |
 | C5 | Une seule carte de vol : la carte de mission et le plan de vol dans la carte en grand (`ui/chart/plan.ts`) ; `missionmap.ts` et `routepanel.ts` retirés | fait (décision 2) |
 | C6 | La météo sur la carte : pluie ou nuages du jour, vent en barbules, catégorie de chaque terrain, fiche (`ui/chart/weather.ts`) | fait |
 | C7 | La Lune et Mars sur le même moteur : mosaïques et relief de la NASA, noms, sites, alerte de relief, « Atterrir ici » (`ui/chart/planets.ts`) | fait ; restent les mondes de Gargantua, la carte à pied, la console de l'équipage |
@@ -97,7 +97,10 @@ qu'une opération préparée donnerait, avec le nouvel apoapside et le nouveau p
 leurs **automatismes** (`ui/fc/air.ts`) à la place d'un ordinateur d'orbite vide. Les sept autres pages ont les mêmes touches, voyants, jauges et écrans
 (`ui/fc/onboard.css`). Un lieu cliqué depuis un vaisseau propose **Atterrir ici**.
 
-**Reste :** la manette (6), l'orbite dessinée autour de Gargantua, l'inventaire (a), et le seuil de 65 % à 1280×720, pas atteint.
+**Troisième version (30 déc.) :** la manette joue la carte pendant que l'appareil vole (`input/mappad.ts`, testée sans manette réelle) ; autour de Gargantua,
+l'orbite est une rosace qui tourne, avec l'horizon et la dernière orbite stable.
+
+**Reste :** l'inventaire (a), la navigation des panneaux à la manette, et le seuil de 65 % à 1280×720 : environ 61 % par le calcul.
 
 **Déjà fait en chemin (C2) :** hors d'un vaisseau, la tablette est rangée au départ et s'ouvre par son bouton ; l'analyse et les autopilotes d'orbite n'y
 apparaissent plus.
