@@ -15,11 +15,11 @@ export interface CoastAnchor {
   east: number;
   north: number;
 }
-/** The anchor's metres a radian, on the ellipsoid (the radii of curvature there). */
-export function coastAnchor(lat: number, lon: number): CoastAnchor {
-  const e2 = WGS84_F * (2 - WGS84_F),
+/** The anchor's metres a radian, on its world's figure — the Earth's ellipsoid, else its radius and flattening — (the radii of curvature there). */
+export function coastAnchor(lat: number, lon: number, a = WGS84_A, f = WGS84_F): CoastAnchor {
+  const e2 = f * (2 - f),
     w = 1 - e2 * Math.sin(lat) ** 2;
-  return { lat, lon, east: (WGS84_A / Math.sqrt(w)) * Math.cos(lat), north: (WGS84_A * (1 - e2)) / w ** 1.5 };
+  return { lat, lon, east: (a / Math.sqrt(w)) * Math.cos(lat), north: (a * (1 - e2)) / w ** 1.5 };
 }
 export const toLocal = (a: CoastAnchor, lat: number, lon: number): [number, number] => {
   let d = lon - a.lon;
@@ -178,6 +178,8 @@ export interface CoastSource {
   inland?(lat: number, lon: number): boolean;
   /** whether the tide bares and floods the shore there: `land` is then the ground itself, under the water too, and the bed is it */
   tidal?(): boolean;
+  /** what stands so high over the level is land [m], where `land` knows it better than a survey does */
+  dry?: number;
   /** the measured depth [m], and how sure it is (0 … 1) */
   depth(lat: number, lon: number): { depth: number; sure: number };
 }
@@ -197,6 +199,8 @@ interface Window {
   rock: Float32Array;
   offshore: Float32Array;
   sure: Float32Array;
+  /** where nothing is measured but a depth is within some 300 m: that one, in `offshore`, and how near it is (0 … 1) */
+  hinted: Float32Array;
   sea: number;
 }
 
@@ -223,7 +227,7 @@ export class Coast {
     readonly level = 0,
   ) {
     this.tidal = source.tidal?.() ?? false;
-    this.dryAt = this.tidal ? 0.12 : LAND_M;
+    this.dryAt = source.dry ?? (this.tidal ? 0.12 : LAND_M);
     this.source = {
       land: (lat, lon) => source.land(lat, lon) - level,
       inland: source.inland && ((lat, lon) => source.inland!(lat, lon)),
@@ -288,7 +292,10 @@ export class Coast {
         const p = j * SIDE + i,
           q = (j + dj) * SIDE + i + di;
         // (the depths too: read a cell in eight each way, they may come in after the land)
-        const deep = (i + b.i) & 7 || (j + b.j) & 7 ? 0 : Math.abs(a.offshore[q]! * a.sure[q]! - b.offshore[p]! * b.sure[p]!);
+        const deep =
+          (i + b.i) & 7 || (j + b.j) & 7
+            ? 0
+            : Math.abs(a.offshore[q]! * (a.sure[q]! + a.hinted[q]!) - b.offshore[p]! * (b.sure[p]! + b.hinted[p]!));
         if (Math.abs(a.land[q]! - b.land[p]!) < 0.1 && a.signed[q]! > 0 === b.signed[p]! > 0 && deep < 0.4) continue;
         x0 = Math.min(x0, i);
         x1 = Math.max(x1, i);
@@ -393,7 +400,8 @@ export class Coast {
       steep = new Float32Array(n * n),
       rock = new Float32Array(n * n),
       offshore = new Float32Array(n * n),
-      sure = new Float32Array(n * n);
+      sure = new Float32Array(n * n),
+      hinted = new Float32Array(n * n);
     const high = highest(land, n, 28 / CELL);
     yield;
     let sea = 0;
@@ -431,13 +439,14 @@ export class Coast {
       }
       if (!(j & 7)) yield;
     }
+    hint(offshore, sure, hinted);
     // (the edges and the slopes jump where one nearest point gives way to another: evened out over some cells)
     yield* even(edge, mask, n, 3);
     yield* even(steep, mask, n, 5);
     for (let c = 0; c < n * n; c++) if (!mask[c]) rock[c] = rocky(steep[c]!);
     for (let c = 0; c < n * n; c++) if (mask[c]) rock[c] = toSea.distance[c]! < 1e4 ? rock[toSea.cell[c]!]! : 0;
     yield;
-    return { i: i0, j: j0, land, signed, edge, steep, rock, offshore, sure, sea: sea / (n * n) };
+    return { i: i0, j: j0, land, signed, edge, steep, rock, offshore, sure, hinted, sea: sea / (n * n) };
   }
   /** To the shore [m]: over nothing at sea, under it on land. */
   toShore(x: number, z: number): number {
@@ -492,7 +501,14 @@ export class Coast {
     // (shallower than a shore of this kind makes: at once — a lagoon under a mountain is no cape's foot)
     const measured = Math.max(far.depth, 0.8);
     const k = (measured < depth ? smooth(0, 40, off) : smooth(30, 200, off)) * far.sure;
-    if (k > 0) bed += (-measured - bed) * k;
+
+    // (a cove the measure's coarse cells have for land: no deeper than what is measured off it, let alone the 18 m its hills made it — Porquerolles,
+    // 30 Dec 2026, a sand bank cut straight where the first measured cell began)
+    const near = far.sure < 1 ? coarse(w.offshore, w.hinted, gi, gj) : null,
+      both = far.sure + (near?.sure ?? 0),
+      most = near && near.sure > 0 ? Math.max((far.depth * far.sure + near.depth * near.sure) / both, 0.8) : depth;
+    if (most < depth) bed += (-most - bed) * smooth(0, 40, off) * Math.min(both, 1);
+    else if (k > 0) bed += (-measured - bed) * k;
     if (d >= 0) return bed;
     // within a cell of the shore, on its land side: from the one into the other
     const t = smooth(-CELL, 0, d);
@@ -546,6 +562,25 @@ function read(a: Float32Array, u: number, v: number): number {
     g = Math.min(Math.max(v - j, 0), 1),
     c = j * SIDE + i;
   return (a[c]! * (1 - f) + a[c + 1]! * f) * (1 - g) + (a[c + SIDE]! * (1 - f) + a[c + SIDE + 1]! * f) * g;
+}
+/** how far a measured depth speaks for the water beside it that has none [m] */
+const HINT_M = 320;
+/** The bathymetry's cells without a measure given the nearest one's depth, and how near it is. */
+function hint(depth: Float32Array, sure: Float32Array, hinted: Float32Array) {
+  const n = SIDE / 8,
+    known = new Uint8Array(n * n);
+  let any = 0;
+  for (let c = 0; c < n * n; c++) any += known[c] = sure[((c / n) | 0) * 8 * SIDE + (c % n) * 8]! > 0 ? 1 : 0;
+  if (!any || any === n * n) return;
+  const to = nearest(known, n);
+  for (let c = 0; c < n * n; c++) {
+    if (known[c]) continue;
+    const at = ((c / n) | 0) * 8 * SIDE + (c % n) * 8,
+      from = to.cell[c]!;
+    depth[at] = depth[((from / n) | 0) * 8 * SIDE + (from % n) * 8]!;
+    // (whole over half the way, then given back to the shore's own guess)
+    hinted[at] = Math.min(Math.max(2 - (2 * to.distance[c]! * 8 * CELL) / HINT_M, 0), 1);
+  }
 }
 /** the bathymetry's cells, one in eight of the window's each way; those on land, or unknown, do not count */
 function coarse(depth: Float32Array, sure: Float32Array, u: number, v: number): { depth: number; sure: number } {

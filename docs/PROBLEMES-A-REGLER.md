@@ -3,6 +3,265 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Écrans du cockpit (30 décembre 2026, `kerr-cloud`, branche `perf/ecrans-cockpit`)
+
+### ~~Sous Linux, la copie des écrans du cockpit vers le GPU arrête la page~~ réglé sur `perf/ecrans-cockpit` (30 déc.)
+
+- **Mesuré** sur `kerr-cloud` (NVIDIA L4, Chrome 159) par la session des serveurs : 12,3 ms en médiane par copie de l'écran du F-35, 12,7 % du fil principal (75 copies en 7,7 s).
+- **Cause** (lue dans le code de Chrome 159, confirmée par une trace) : sous Linux, il ramène le canvas entier en mémoire à chaque copie et attend le processus graphique ; pas sur Mac.
+- **Mesuré ensuite** : l'A320 y tombe à 10 images/s, trois copies par image ; les deux Macs ne sont pas touchés.
+- **Remède** sur `perf/ecrans-cockpit` : une `VideoFrame` par image, sous Chrome Linux seulement. Le jeu corrigé, mesuré sur `kerr-cloud` : A320 13,6 → 37,8 images/s, F-35 43,2 → 56,1, H145 15,7 → 56,7, EC130 34,2 → 59,2,
+  navette 13,8 → 45,9 ([étude](ETUDE-COPIE-ECRANS-COCKPIT.md) §7). **Non mesurés sous Linux** : le Ranger, le Lander, l'Endurance.
+
+### Au premier chargement, les arbres autour du Ranger à Kennedy sont noirs
+
+- **Vu** sur `kerr-cloud` (L4, Chrome Linux, 30 déc. 19:33 UTC), sur une image : troncs et feuillages noirs autour du Ranger posé, l'herbe éclairée, pendant que la barre annonçait encore la compilation de « the light probe ». Pas revu une fois chargé, pas cherché.
+
+### ~~L'A320 montre les pages du F-35 pendant ses premières secondes~~ réglé sur `perf/ecrans-cockpit` (30 déc.)
+
+- **Vu** sur `kerr-cloud`, F-35 puis A320 : son atlas d'écrans pas encore dessiné, la texture du F-35 restait branchée (`ship.ts`, `screenBinding`). **Réglé** : noir en attendant. **Pas encore vu à l'écran.**
+
+## Carte graphique perdue sous Linux (30 décembre 2026, `kerr-cloud`)
+
+### La scène « Orbite basse, l'Himalaya » du Kerr Bench bloque la carte NVIDIA
+
+- **Vu** par la session des serveurs, pas revérifié ici : NVIDIA L4, pilote 580.196.11, Chrome 159, Vulkan, 1920×1080, jeu `68f6507`. Carte perdue deux fois dans le banc de Sam, puis à chaque essai de la scène seule (un essai) :
+  `Xid 109, CTX SWITCH TIMEOUT`. Images par seconde juste avant : 56, 39, 27, 19 en 4 s. Les neuf autres scènes passent. Sur la RTX 4060 de Louis, cette scène se mesurait le 22 décembre (8 ms par image).
+- **Ce que la scène a de particulier** (lu) : c'est la seule du banc où le noyau tracé `main` dessine toute la Terre — le raster s'arrête à 100 km ([ANALYSE-ORBITE-TRACEE](ANALYSE-ORBITE-TRACEE-2026-12-15.md)). Clé 33555168 : la Terre proche,
+  le trou de ver et la métrique du trou. Le banc y tourne la vue de 0,25° par image : la cadence qui baisse peut venir de ce que la vue découvre, pas du temps qui passe.
+- **Hypothèse affaiblie** : « des images qui s'empilent ». Le jeu n'en garde que deux en vol (`renderer.ts`, `busy`). Reste un calcul trop long dans une seule image ; aucune boucle sans borne n'a été trouvée dans les fonctions de cette clé
+  (trois boucles sans compteur dans `trace.wgsl`, celles du décor, absent en orbite).
+- **À regarder d'abord**, entre le 22 et le 30 décembre : le Soleil des orbites (4d422b4a3), le Soleil rond (ffeb9c756), les anneaux de l'air vus d'altitude (4bbbc2540), la marche des nuages (02a7eb7ce).
+- **Rejouée sur kerr-mini** par la session de coordination (30 déc., `86f6e2722`, 1920×1080, deux passages de 40 s) : aucun arrêt ; la cadence descend puis remonte aux mêmes moments, donc avec l'angle et non avec le temps.
+  GPU 22 ms en médiane, 27 à 28 au 95ᵉ centile. Metal : rien de prouvé pour Vulkan.
+- **La L4 ne reçoit pas les mêmes réglages** : le mini a un profil (30 ms visés, un rayon pour 8 × 8 pixels) ; la L4 n'en a pas et vise 15 ms, avec une finesse de 3 × 3 sur les scènes légères du même banc. Le jeu affine encore d'un cran
+  quand la vue tourne (`motionBlock`). La L4 peut donc tracer bien plus de rayons dans une image que le mini. Sa finesse en orbite, au moment de l'arrêt, n'est pas connue.
+- **Essayé sur `kerr-cloud`** (30 déc., 19:42 UTC, site `f38338a`, une carte d'un autre numéro de série que la première) : carte perdue dès la vue **arrêtée, finesse 8 × 8**, à 9 s, après 609 images à 34–56 par seconde. Aucun ralentissement
+  avant ; puis 100 % de GPU, 0 % de mémoire, 39 W pendant 4 s, et `Xid 109`. La page répondait encore. Cela écarte la charge d'une image, la rotation, le grain et une carte défectueuse.
+- **Hypothèse** : un calcul qui ne finit pas. Lu sans rien trouver : les boucles à pas variable de `trace.wgsl` et `post.wgsl`, la course dans le trou de ver (bornée à 3 000 pas). Pas prouvé.
+- **Outil prêt** : `scripts/orbit-cdp.ts --guard` met un compteur dans chaque boucle des shaders (`scripts/lib/loop-guard.js`) ; celle qui ne finit pas est quittée et nommée avec sa ligne. Témoins sur kerr-mini : une boucle sans fin mise
+  exprès est nommée et la carte gardée ; la scène normale ne signale rien. Il ne garde pas une trentaine de boucles prises entre des barrières ou des lectures de texture. `--steps cut:<nom>` coupe une passe.
+- **En rendu logiciel, rien à en tirer** (kerr-mini, Chrome 159, SwiftShader, deux passages) : son compilateur s'écroule sur le traceur après deux minutes, avant d'en dessiner une image.
+- **À faire, si Sam accorde `kerr-cloud`** : la vue arrêtée avec `--guard`. Une boucle nommée : la corriger. Carte gardée sans nom : elle est hors du traceur et de sa sonde de lumière. Carte perdue quand même : couper les passes une à une.
+
+- **La vue de ces essais regardait droit vers le bas** (assiette −86,6°), pas la chaîne : voir l'entrée suivante. Les essais du 30 décembre au soir sur `kerr-cloud` la gardent exprès.
+
+### ~~Les scènes à vue réglée s'ouvrent dans la mauvaise direction après l'attente des shaders~~ réglé (30 déc.)
+
+- **Vu** : « Terre : l'Himalaya depuis l'orbite », composée 45° au-dessus du nadir, montrait la plaine juste sous le vaisseau à chaque ouverture à froid.
+- **Cause** : pendant l'attente, le jeu prend la vue du cockpit, puis rendait la précédente en regardant droit devant (`viewReset`), depuis le 15 décembre (C3). La direction de la scène était perdue ; celle du joueur aussi,
+  avec sa cible verrouillée et son réglage de vue extérieure.
+- **Réglé** (accord de Sam pour la version générale) : la vue revient telle qu'elle regardait (`controller/piloting.ts` `waitMount`). Une scène, un appareil ou une vue choisi pendant l'attente garde la sienne : une nouvelle scène
+  au cockpit recevait à la fin le point de vue de l'ancienne. Gardes : `tests/scene-look.test.ts`, `tests/wait-view.test.ts`, sonde `probes/scene-look`.
+- **Portée** : les 35 scènes à vue réglée depuis un vaisseau, toutes passées sur kerr-mini ([avant et maintenant](progress/vue-scenes/planche.jpg)). Mercure, Vénus, Mars, Jupiter, Saturne, Titan, Uranus, Neptune, Pluton et la demi-Lune
+  s'ouvraient sur du noir, l'astre hors de l'image.
+- **L'image reste sombre, et c'est juste** : le Soleil n'est qu'à 13,9° au-dessus du point survolé et l'orbite va vers la nuit (calculé). L'exposition n'a pas été touchée.
+
+### ~~« Europe : Jupiter au-dessus de la glace » vise sous l'horizon, dans la coque du Ranger~~ réglé (30 déc. 2026)
+
+- **Vu** sur kerr-mini (sonde `probes/scene-look`) : la scène règle le regard 54° vers le bas ; on voit le dessus du vaisseau, ni glace ni Jupiter. Même vue sans aucune attente de shaders : ce n'est pas le défaut ci-dessus, qui la cachait.
+- **Cause** : Europe montre toujours la même face à Jupiter. La scène était posée à 136° O, du côté qui ne le voit jamais : 45° sous l'horizon (calculé).
+- **Réglé** : posée à 70° O, Jupiter y est à une vingtaine de degrés, à moitié éclairé, le Soleil haut ([image](progress/vue-scenes/europe.jpg), kerr-mini). Garde : `tests/scene-look.test.ts` vérifie que chaque scène posée regarde un astre au-dessus de
+  son horizon ; l'ancienne place d'Europe y échoue. « Io : Jupiter dans le ciel » est juste : son disque chargeait encore sur la planche.
+
+### ~~Quand le navigateur a perdu la carte, le jeu conseille de recharger~~ réglé (30 déc.)
+
+- **Vu** : après trois pertes, Chrome dessine avec le processeur (`google / swiftshader`) ; le jeu disait « Le jeu n'a pas pu démarrer » et « Recharger » n'y changeait rien.
+- **Réglé** : la page dit de quitter complètement le navigateur, en français et en anglais, seulement si la carte a été perdue dans les dernières 24 heures et que le navigateur dessine avec le processeur
+  (`gpu-loss.ts` `lostLately`, `ui/startfail.ts`, `tests/startfail.test.ts`). Une machine sans WebGPU ou sans carte garde ses messages. **Non essayé sous Linux.**
+
+## Relevés en faisant la mer d'Edmunds (30 décembre 2026, branche `feat/mer-edmunds`, M1 Max)
+
+### ~~Au couchant, le sol d'Edmunds est noir sous un ciel orange~~ réglé sur `feat/mer-edmunds` (30 déc.)
+
+- **Mesuré** à 18° N 93° E, l'étoile à 3° : le ciel éclaire le sol d'environ 0,33 / 0,15 / 0,07 de l'étoile (sonde) ; le sol en recevait un dixième. À 15° de hauteur, il était juste, à peu près.
+- **Réglé** : la lueur ajoutée sous une douzaine de degrés, près du sol seulement (`trace.wgsl`, `skyCol`). **Reste** : arbres et rochers gardent leur ancienne lumière ; deux hauteurs d'étoile mesurées, pas plus.
+
+### Mer proche : le chemin de lumière d'un astre bas s'élargit d'un coup vers 450 m
+
+- **Vu** : couchant d'Edmunds, à 40 m de haut ([première image](progress/mer-edmunds/me4-me5.jpg)) : l'éclat, étroit de près, devient une plaque large entre 450 m et 1 300 m environ. Une marque semblable se devine à l'Almanarre.
+- **Cause supposée** : le passage aux vagues lointaines d'Overclock, plus rugueuses ; pas vérifié. **Piste** : comparer la rugosité des deux nappes à leur raccord, dans le cœur commun.
+
+### ~~Porquerolles : une tache de sable aux bords droits sous l'eau~~ réglé sur `feat/mer-optim` (30 déc.)
+
+- **Vu** sur la planche des mouillages. **Cause**, mesurée sur une grille de 160 × 160 : dans les petites criques, la mesure des fonds (115 m par case) compte de la terre, donc aucun fond ; la mer proche en devinait un
+  d'après les collines derrière, jusqu'à 18 m au bord, à côté des 1 à 3 m mesurés juste après. La tache était la limite entre les deux.
+- **Réglé** (`near-coast.ts` `hint`) : sans mesure, l'eau n'est pas plus profonde que la mesure la plus proche, à 160 m près, puis de moins en moins jusqu'à 320 ; le pied d'un cap, dont la mesure voisine est profonde, ne change pas
+  ([avant et après](progress/mer-proche/porquerolles-fond-avant-apres.jpg), `tests/near-coast.test.ts`).
+
+### Un appareil au ras de l'eau : de larges bandes blanches (relevé le 30 décembre 2026, `feat/flotte`, ce Mac)
+
+- **Vu** sur les captures des amerrissages ([planche](progress/flotte/amerrissages.jpg)). Deux causes, lues sur les images, pas encore coupées une à une :
+  - F-35, en approche : dans l'air, ses filets de condensation aux bouts d'ailes. Fins près de l'aile, ils passent tout contre la caméra de poursuite et couvrent alors une bande opaque de l'image.
+  - Ranger, F-35 au contact : le sillage que le jeu peint sur l'eau (`trace.wgsl` `seaCraftWake`), étiré en aplats aux bords crénelés à 100 m/s.
+- **Pistes** : effacer un filet à moins d'une quinzaine de mètres de l'œil ; casser l'écume du sillage dans la longueur, et adoucir son bord.
+
+### Porquerolles : une dalle bleue couvre les hauts-fonds tant que le relief charge (relevé le 30 décembre 2026, ce Mac)
+
+- **Vu** : à 110 m au-dessus de 43,0135° N, 6,2235° E, « Relief · 312 tiles » affiché : une nappe bleue unie, aux bords droits, posée sur les fonds clairs et jusqu'au pied de la plage. Relief chargé, la même vue est juste.
+- **Cause** : pas cherchée. **Piste** : l'eau proche et la mer du jeu se partagent la vue par la profondeur ; sur le relief grossier, l'une couvre l'autre. À rejouer en arrivant vite sur l'île.
+
+### En salle, deux joueurs n'ont pas la même vague au même instant (relevé le 30 décembre 2026, `feat/flotte`, ce Mac)
+
+- **Mesuré**, e2e `net-afloat`, deux pages : l'A320 à flot d'Ana, montré à Ben, s'écarte de 12 cm (médiane) de la vague dessinée chez Ben, pour une vague de 26 cm (8 cm pour 18 au passage suivant) ; décalée de deux secondes, la même vague tombe
+  plus près (7 cm). Un appareil vu chez un autre peut donc flotter au-dessus de son eau, ou dedans, de la hauteur de la houle au plus. Sa place, son inclinaison et son naufrage, eux, sont justes.
+- **Cause** : l'horloge des vagues part de 100 s à l'arrivée de chaque page (`near-sea.ts`, `s.clock`), et leur origine est le point où le joueur a rejoint la côte (`coastAnchor`).
+- **Pistes** : (1) une horloge tirée de l'heure de la salle et une origine prise sur une grille commune ; mais loin de son origine, le repère plat de la côte se décale de quelques mètres à 1 km : à étudier avant.
+  (2) Chez celui qui regarde, la hauteur moyenne reçue, plus sa propre vague à cet endroit.
+
+### `room-held-told-explore` : un essai de salle échoue parfois sous charge (relevé le 30 décembre 2026, `feat/flotte`, ce Mac)
+
+- **Vu** une fois, dans la suite sur 8 processus : « a crew's console », pas plus de trois relevés reçus en une seconde (l. 253). Relancé : 17 passages sur 17, dont 12 à la fois, puis le fichier entier, 10 sur 10.
+- **Cause supposée** : l'attente est en temps réel et n'envoie plus rien pendant qu'elle attend ; pas reproduit. **Piste** : continuer à envoyer les relevés pendant l'attente.
+
+### L'œil à moitié sous l'eau : les collines au loin deviennent du sable nu (relevé le 30 décembre 2026, `feat/flotte`, ce Mac)
+
+- **Vu** : F-35 qui amerrit au large de l'Almanarre, la vue de poursuite un instant au ras de l'eau : au-dessus de la surface, le Mont des Oiseaux est une dune beige, sans ville ni arbres. La vue de poursuite ne plonge
+  plus (réglé le même jour) ; une caméra libre au même endroit peut encore le montrer.
+- **Cause supposée** : sous l'eau, le fond de l'eau proche est dessiné jusque sur la terre, par-dessus le décor du jeu ; pas vérifié. **Piste** : au-dessus du niveau de l'eau, garder l'image du jeu.
+
+### Edmunds, là où la mer proche n'est pas : le bord de l'eau est dessiné une dizaine de mètres trop bas (relevé le 30 décembre 2026, `feat/mer-optim`, ce Mac)
+
+- **Vu**, rivages A et C, mer proche éteinte : la profondeur qui colore le sol n'est pas celle du pixel, mais celle du dernier pas proche de son ombre, jusqu'à 30 m vers l'étoile (`trace.wgsl`, `shadeNear`). Mer proche
+  allumée, aucune différence visible aux quatre rivages regardés.
+- **Pas réglé** : avec la vraie profondeur (`liteSkip` 256), l'eau remonte d'une dizaine de mètres sur la plage, avec un bord en escalier (le point est arrondi à un demi-mètre). Le trait de côte dessiné bougerait : à montrer à Sam.
+- **Depuis P2** (même jour) : la marche ne lit plus qu'à 8, 20 et 32 m ; la hauteur entre 26 et 32 m est tirée entre les deux dernières lectures (`EDM_OVER`), pour que ce bord reste où il était (41 dB contre 44 entre deux prises).
+- **Piste** : la vraie profondeur, son bord adouci sur un demi-mètre.
+
+### Edmunds : une marche de sable d'un mètre, en escalier, au bord de quelques rivages (relevé le 30 décembre 2026, ce Mac)
+
+- **Vu** : à 57,77196° S, 189,14932° E, le sable s'arrête 0,9 m au-dessus de l'eau et le fond commence 1,6 m dessous ; vu de 40 m, le bord est en dents d'un mètre.
+- **Cause** : le relief (`terrain.ts` `edmundsSample`, le même dans `trace.wgsl`) n'ajoute ses rochers et ses crêtes que si `landFade > 0.01` ; à ce seuil ils valent déjà plus d'un mètre. Le défaut est d'avant la mer
+  proche. Il se voit quand cette ligne tombe sur la côte : 0,1 % de 3 817 rivages de vraie mer tirés au hasard.
+- **Piste** : partir de zéro au seuil (`landFade − 0.01`), dans les deux copies. **La terre bougerait** d'un mètre au plus le long de cette ligne : accord de Sam d'abord.
+
+### ~~La sonde de lumière ignorait l'air de Miller, Mann et Edmunds~~ réglé sur `feat/mer-edmunds` (`246903ee1`)
+
+- **Vu** : l'eau d'Edmunds reflétait un ciel presque noir. Aux cinq rivages, le ciel de la sonde était 6 à 136 fois plus sombre que le ciel vu. Les appareils en recevaient aussi leur lumière d'ambiance.
+- **Cause** : le noyau `env` n'ajoutait l'air qu'aux mondes du Système solaire (`hasAir`) ; l'image, elle, passe par `nearAir` sur les mondes de Gargantua.
+- **Réglé** : la sonde y passe aussi, avec la même balance des blancs. Les deux ciels se valent : 0,0080 contre 0,0080 en B, 0,065 contre 0,066 en E. **Garde** : l'e2e `near-edmunds` compare les deux.
+- **Effet au-delà de la mer** : [le Ranger posé, avant et après, sur les trois mondes](progress/mer-edmunds/sonde-trois-mondes.jpg). Sur Mann, sa face à l'ombre n'est plus noire, elle prend le bleu du ciel ;
+  sur Miller et Edmunds, l'écart est léger. L'ombre du Ranger au sol et un arbre diffèrent aussi entre les deux images d'Edmunds : sans doute le chargement, **pas vérifié**.
+- **Reste** : les autres appareils et les cockpits n'ont pas été regardés ; le coût du noyau agrandi n'est pas mesuré.
+
+## Relevés sur le souffle de l'hélicoptère (30 décembre 2026, `feat/souffle`)
+
+### ~~Le souffle d'un hélicoptère sur l'eau n'est pas réaliste~~ (relevé par Sam et réglé le 30 décembre 2026, `feat/souffle`)
+
+- **Vu** : mer proche, un tapis de mousse juste sous le rotor ; mer du large, un anneau flou. **Cause** : des coups ronds et aléatoires dans une eau simulée par cases de 12,5 cm, qui se met à bouillir ; aucune ride fine, aucun embrun.
+- **Réglé** : `rotor-wash.wgsl`, d'après deux photos de Seahawk en stationnaire (US Navy, 2005 et 2006) : œil sombre, rides, couronne, filets, brume ; il suit la hauteur, la vitesse et le vent. Garde : e2e `near-wash`.
+- **Reste** : la masse de l'appareil ne compte que par la part de son poids que porte le rotor ; le vent ne déplace le souffle que sur la mer proche ; pas de brume en volume sur la mer du large, un voile seulement.
+
+### ~~Un appareil bas sur la mer proche a deux ombres côte à côte~~ (relevé par Sam et réglé le 30 décembre 2026, `feat/souffle`)
+
+- **Vu** : H145 à 5 m de l'eau, deux silhouettes décalées de deux mètres. **Cause** : `near-sea.wgsl sceneOutMain` mêlait l'ombre à la surface et celle du fond. **Réglé** : une seule, à la profondeur d'où vient la lumière qu'on voit : le
+  fond en eau claire, la surface en eau profonde et sur l'écume. Vérifié en image, pas de garde automatique.
+
+### ~~Au large d'une plage de Méditerranée, trop de sable au fond et une eau trop claire~~ (relevé par Sam et réglé le 30 décembre 2026, `feat/souffle`)
+
+- **Vu** : à 600 m de l'Almanarre, sur 5,6 m d'eau (EMODnet), un réseau de rubans de sable clair et une eau turquoise. La photo de l'IGN montre du sable sur 250 m, puis un herbier presque noir et de rares taches isolées.
+- **Cause** : les couloirs de sable étaient la ligne zéro d'un bruit (`near/bed.ts`) ; l'eau claire portait les chiffres d'un lagon laiteux, qui renvoie 12 % du vert au lieu de 1 à 3 (`near-sea.ts WATERS`).
+- **Réglé** : herbier continu dès 3 m, trous de sable isolés, plus rares en profondeur ; diffusion ramenée à celle d'une côte claire. **Reste** : les taches sont tirées au hasard, pas lues sur la photo ; la mer du large du jeu, elle,
+  n'a pas changé.
+
+- **Accepté par Sam** le 30 décembre 2026 : la nouvelle teinte, En-Vau compris. Pour mémoire, l'eau d'En-Vau est plus verte que sur la photo de l'IGN, où le large est presque noir.
+
+### Bora Bora : la plage en terrasses blanches, une bosse de sable, de l'eau turquoise dessinée sur la pente
+
+- **Vu** (M1 Max, e2e `near-sea-world`, lieu `bora`, 45 m de haut), sur l'ancien code comme sur `feat/souffle` : entre les maisons et la mer proche, le sable monte en marches, une bosse plus haute que les maisons descend dans l'eau, et le
+  turquoise du lagon est peint sur la pente. Voisin de « Hors des relevés nationaux, le rivage est lu trop grossièrement » (la limite terre et mer, elle, est juste depuis OpenStreetMap), mais c'est ici la hauteur et la couleur du sol du jeu.
+- **Cause** : pas cherchée. À regarder d'abord : le relief mondial, trop grossier au bord du lagon, et la couleur qu'il prend de la photo.
+
+### ~~Cavalière : de faux bancs de sable secs, avec des arbres, dans la baie~~ (relevé et réglé le 30 décembre 2026, `fix/bancs`)
+
+- **Vu** (M1 Max, 43,1495° N, 6,4318° E, 150 m de haut, cap 20°), avant `feat/souffle` comme après, donc en ligne : trois bancs secs jusqu'à 60 m du bord, des taches sombres dessus ; sur la photo de l'IGN, de l'eau puis l'herbier
+  ([le jeu et la photo](progress/mer-proche/cavaliere-bancs-photo.jpg)).
+- **Mesuré** : le sol du jeu y est à 0,3 à 0,8 m au-dessus de la mer. **Cause** : `shore-relief.ts shapeShore` gardait une hauteur du relevé qui diffère de moins d'un mètre du fond mesuré, même au-dessus de l'eau.
+- **Réglé** : sur une mer sans marée (la Méditerranée), seules les hauteurs sous l'eau sont gardées ainsi. Ailleurs, rien ne change : une grève que la marée découvre reste au sec. Garde : `tests/shore-relief.test.ts`, qui échoue sans le correctif.
+  Vu sur M1 Max, relief chargé, vraie marée, le réglage par défaut ([avant, après](progress/mer-proche/cavaliere-bancs-avant-apres.jpg)) : à la marée moyenne les bancs ne se voyaient pas. Mont-Saint-Michel et Saint-Malo inchangés à l’image (kerr-mini). Le banc de Porquerolles, plus bas, n'a pas été revu.
+
+### Porquerolles : un banc de sable hors de l'eau, couvert de tirets, dans une anse
+
+- **Vu** (M1 Max, e2e `near-sea-world`, lieu `porquerolles`, 43,0068° N, 6,2272° E, vue de haut), sur l'ancien code comme sur le nouveau, relief chargé : un banc brun à fleur d'eau et des rangées de tirets entre lui et l'eau. **Cause** : pas
+  cherchée ; les fonds mesurés à cet endroit n'ont pas été comparés non plus.
+
+### ~~Par mer d'huile, la mer proche ne se fabrique jamais~~ (relevé et réglé le 30 décembre 2026, `feat/mer-optim`)
+
+- **Vu** (e2e `near-delay`, météo « fair », vent 0, sans houle) : état « failed » après trois essais, la mer simple pour de bon. **Cause** : sous 4 m/s de vent et sans houle, l'eau vendorisée n'a aucune vague et sa fabrication échoue.
+- **Réglé** : 3 cm de houle au moins (`near-sea.ts leastSwell`). Garde : `tests/near-charts.test.ts`, tous les vents de 0 à 12 m/s, avec son témoin. **Coût** (kerr-mini) : 43,6 → 56,7 ms, le prix de la mer proche là où il n'y en avait pas ([avant, après](progress/mer-proche/mer-huile-avant-apres.jpg)).
+
+### ~~Le ciel, l'avion et l'eau proche noirs, les nuages blancs, dès que la mer proche apparaît~~ (vu par Sam et réglé le 30 décembre 2026, jamais en ligne : `feat/mer-optim` seulement)
+
+- **Vu** par Sam sur l'écran de kerr-mini, F-35 au large de Bormes ([avant, après](progress/mer-proche/ciel-noir-avant-apres.jpg), M1 Max, la même image figée). À partir de la deuxième mer proche de la page, pas à chaque fois ; jusqu'à ce que l'avion remonte.
+- **Cause** : l'eau vendorisée cesse de redessiner le voile de ses embruns après six images sans embruns, et garde le dernier. Le premier lot de l'optimisation dessine la mer une fois à vide avant de la montrer : ce voile-là restait, noir, devant tout ce que la mer proche
+  redessine. Sur `main`, mêmes vols : jamais (le quart le plus sombre du ciel à 111–116, contre 7).
+- **Réglé** : le voile redessiné à la première image visible (`host.ts arrive`) ; ciel de 9,7 à 124,7 sur l'image figée. Garde : e2e `sky-lit`, quatre mers dans une page, chacune retenue dix images comme sur une machine lente, avec son témoin.
+
+### Une pointe sombre au bout de la plage de l'Almanarre pendant que le relief arrive
+
+- **Vu** (kerr-mini et M1 Max, 30 déc. 2026, e2e `near-delay`, [avant puis après l'apparition de la mer proche](progress/mer-proche/pointe-eau-almanarre.jpg)), sur `main` comme sur `feat/mer-optim` : une bosse sombre d'une dizaine de mètres, à la première venue, une fois sur deux
+  environ, de 3 à plus de 12 s.
+- **Cause** : le sol du jeu, pas la mer proche : la bosse est là avant qu'elle ne paraisse. À cet endroit (43,07° N, 6,12° E) le relief grossier porte une colline de 16 m sur l'eau, jusqu'à ce que le relief précis arrive. Une colline posée exprès dans le seul sol que
+  lit la mer proche ne donne rien à l'image.
+- **À chercher** : pourquoi `shore-relief.ts shapeShore` ne l'abaisse pas (ce n'est pas un relevé, et le trait de côte la met en mer), ou quelle tuile est dessinée avant lui.
+
+### ~~La mer proche apparaît avec cent mètres d'écume au large, sur un banc qui n'existe pas~~ (relevé et réglé le 30 décembre 2026, `feat/mer-optim`)
+
+- **Vu** (M1 Max très chargé, e2e `near-delay`, cas `heli`, [avant](progress/mer-proche/ecume-faux-banc-avant.jpg), [après](progress/mer-proche/ecume-faux-banc-apres.jpg)) : au-dessus de 5 m d'eau, une nappe blanche les six premières secondes, puis plus rien. Jamais vu sur kerr-mini, où l'eau se fabrique en 5 à 10 s ; ici, 42.
+- **Cause** : le relief précis arrivait pendant la fabrication. Le fond était relu avant l'apparition, mais pas le calcul de la houle, qui cassait encore sur le banc du relief grossier.
+- **Réglé** : avant de montrer l'eau, la houle est comparée au fond d'aujourd'hui, et recalculée seulement si plus d'un centième des lieux sous l'eau ont bougé d'un mètre et demi (`squares.ts bentElsewhere`, `host.ts bendAgain`). Garde : `tests/near-charts.test.ts`, avec le banc
+  disparu et le même fond.
+
+### Mer du large : une frontière droite entre eau verte et eau bleue, devant Giens
+
+- **Vu** (M1 Max, F-35 à 120 m, de 43,05° N, 6,09° E vers l'est-nord-est, mer proche pas encore là, [image](progress/mer-proche/giens-frontiere-verte.jpg)) : une ligne nette et droite, plusieurs centaines de mètres. **Cause** : pas cherchée. À regarder d'abord : le bord d'une tuile
+  de fonds, ou la limite du fond vu à travers l'eau.
+
+### Mer proche : une image isolée de 590 ms en vol vers l'Almanarre
+
+- **Mesuré** une fois (kerr-mini, e2e `sea-arrival`, vol `almanarre-again`, run `20261230-171550-souffle-arr`, à 7,2 s) : 590 ms, pendant que des tuiles arrivaient ; aucune reprise de l'eau comptée. **Pas revenue** : 172 et 139 ms au pire aux deux vols suivants, 150 et 93 aux deux d'avant.
+- **Trouvé** (M1 Max, 30 déc., `sea-arrival` dit maintenant ce qui remplit ses images longues) : la plus longue du premier passage, et la longue du second quand la mer proche est refaite, sont sa **première image sur une côte** : 140 à 340 ms de calcul
+  dans la page en une image, et 5 Mio envoyés à la carte (2 pour le fond, 2 pour le rivage). Un premier compte en donnait 28 à 100 : il prenait la texture entière à chacune de ses couches. **Piste** : nommer ce que calcule la page dans cette
+  image, et l'étaler sur plusieurs (`feat/mer-optim`).
+  Autre poste vu au profil : la lecture des hauteurs du sol par la mer proche, un cinquième du temps de la page pendant ces vols. L'image de 590 ms elle-même n'a pas été reprise sur le fait.
+- Au premier passage, sur kerr-mini, une image longue vers 10 ou 15 s, à chaque vol : 365 à 583 ms en six vols sans `feat/souffle`, 352 à 629 en cinq vols avec. Même cause sur les deux codes : la mer
+  proche qui apparaît, ou le relief et les compilations qui arrivent.
+
+### Mer proche : le bord des bancs de sable se découpe en dents de scie quand l'appareil avance vite
+
+- **Vu** (M1 Max, H145 à 16 m/s et 15 m de haut, vue de dessus) : de fines dents horizontales sur la limite entre sable et herbiers. **Cause** : pas cherchée ; peut-être l'agrandissement de l'image à 75 % ou son historique.
+
+## Relevés en fusionnant Edmunds et ce qui flotte (30 décembre 2026, `feat/flotte`)
+
+### ~~Un vaisseau à flot ne souffle plus l'eau avec ses jets~~ (relevé et réglé le 30 décembre 2026, avant toute mise en ligne)
+
+- **Vu** : e2e `near-edmunds-craft`, le Ranger sur l'eau d'Edmunds, ses jets de ventre à 90 % : aucune poussée sur l'eau. **Cause** : à flot, son point de référence est à 0,6 m sous la surface, et la poussée s'arrêtait là.
+- **Réglé** : `near-sea.ts` pousse l'eau tant que les jets ne sont pas à plus de 2 m dessous.
+
+### ~~Edmunds : du sable clair clignote sur la plage quand on arrive de la mer, et un liseré clair borde l'eau~~ (relevé par Sam et réglé le 30 décembre 2026, avant toute mise en ligne)
+
+- **Vu** : plage à rouleaux, l'œil à 500 m du bord et 120 m de haut : deux coins de sable clair changent de taille à chaque image, avec des points blancs autour ; un liseré clair au bord de l'eau.
+- **Cause** : (1) au-delà de 900 m, la mer proche se fiait à la marque du jeu et ne demandait plus où est le rivage ; Edmunds n'a pas de marque, et tout sol plat à moins d'un mètre du niveau passait pour la mer, d'une hauteur qui
+  tremble à chaque image. (2) La couleur de son sable n'était jamais lue : la plage n'a que 13 cm à 26 m de l'eau, la lecture en voulait 20, et s'arrêtait à 160 m.
+- **Réglé** : `near-sea.wgsl` (`sceneIn`, `beachIn`) : sur un monde sans marque, le rivage seul dit ce qui est la mer. Garde : e2e `sea-strand`, 7,9 % de pixels changeants avec le défaut remis, 0 à 0,01 % sans. (Jusqu'au 30 déc. au soir la mesure
+  comptait aussi les oiseaux passant devant la plage et le bord de l'eau, un pixel qui tremble : 0,12 à 0,75 %, au hasard, sur tous les codes.)
+
+### ~~Un appareil perdu puis replacé garde la fenêtre « CRAFT LOST » par-dessus son nouveau vol~~ (relevé et réglé le 30 décembre 2026, vu par Sam sur kerr-mini)
+
+- **Vu** : e2e `sea-arrival`, un F-35 écrasé puis replacé par `__bh.game.flyAt` : la fenêtre reste, le temps que le crash a arrêté ne repart pas. **Cause** : seul le panneau « Placer » (`main.ts placeShip`) mettait fin à la perte ; les outils
+  du jeu appelés sans lui (fenêtre F2, `__bh.game`, quelques parcours) non.
+- **Réglé** : le placement lui-même y met fin (`game/tools.ts onPlacing`, `game/ownloss.ts placed`), sauf quand on suit un autre joueur, ou quand c'est le jeu qui rend l'épave. Test : `tests/ownloss.test.ts`.
+
+### Les salins de Giens portent des rouleaux quand on y arrive pour la première fois
+
+- **Vu** (kerr-mini, e2e `sea-arrival`, fin du vol `almanarre-first`, run `20261230-153314-propre-apres`) : derrière le tombolo, les bassins des salins sont couverts d'écume et de vagues en rond ; au passage suivant, ils sont plats.
+- **Cause** (supposée) : la carte des eaux intérieures n'est pas encore arrivée quand le rivage est lu, et les bassins passent pour la mer. La règle est celle de `main` avant cette fusion. **Piste** : relire le rivage quand cette carte
+  arrive, ou ne pas dessiner de vagues derrière une digue tant qu'elle manque ; un e2e qui y vole à froid.
+
+### Edmunds : le sable porte de fines rayures dans la direction du reflet du soleil
+
+- **Vu** (M1 Max, au ras de la plage à rouleaux, côté terre) : un léger motif rayé sur le sable, sous le soleil. C'est le sol du jeu, pas la mer proche. **Cause** : pas cherchée.
+
 ## Relevés en vol le long d'une côte (30 décembre 2026, `fix/mer-en-vol`)
 
 ### ~~En avion près d'une côte, l'image se fige plusieurs fois par seconde~~ (relevé et réglé le 30 décembre 2026, `fix/mer-en-vol`)
@@ -17,7 +276,9 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** : e2e `sea-arrival`, vols `bormes-first` et `bormes-again`, run `20261230-131928-arr-fix2` : 20 et 29 images de 0,6 à 1 s en 30 s, même quand plus rien n'est attendu. Déjà là avant la correction ci-dessus (819 à 862 ms).
 - **Cause** : la mer proche. Éteinte, aucun blocage. Quand l'œil passe d'un coup plus loin que la moitié du carré d'eau vive, l'eau rejoue ses dernières secondes en une image (`water.js runAhead`), environ 0,9 s de GPU sur
   kerr-mini. À 110 m/s, l'œil a fait cent mètres pendant ce temps, et tout recommence. Il faut une première image lente pour entrer dans la boucle : Bormes volé seul n'y entre pas, volé après l'Almanarre, toujours.
-- **Réglé** : un œil porté par un appareil (15 à 1 000 m/s) ne fait plus rejouer l'eau ; elle le fait une fois, quand il ralentit ou qu'il est jeté ailleurs (`scripts/vendor-overclock.ts`, `OURS`). Gardes : `sea-arrival` compte
+- **Réglé** : un œil porté par un appareil (15 à 1 000 m/s) ne fait plus rejouer l'eau ; elle le fait une fois, quand il ralentit ou qu'il est jeté ailleurs (`src/sea/near/carried.ts`). Un premier correctif, en ligne quelques
+  heures (`df22d6001`), mesurait la vitesse à l'horloge de la mer, qui n'avance que de 0,1 s par image : une image de 0,95 s à 110 m/s passait pour un saut, et la boucle reprenait (vu vers Edmunds sur kerr-mini). La vitesse est
+  prise à la montre depuis, et la règle est prouvée sans machine : `tests/near-carried.test.ts`, de 30 à 600 m/s, images de 0,016 à 2 s, avec les deux anciennes règles en témoins. Gardes : `sea-arrival` compte
   ces reprises en vol et en veut zéro ; `sea-jumps` en veut après un saut de la caméra et un changement d'appareil.
 
 ### ~~L'eau montre une dalle striée, un instant~~ (relevé et réglé dans la mer proche le 30 décembre 2026, `fix/mer-en-vol`, M1 Max)
@@ -33,7 +294,65 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : `terrainRasterDepth`, `terrainRasterHint` et leurs sœurs (`src/system/terrain-raster-hint.ts`) lisent `floor(px)` sans borne ; avec `liteJitter`, `px` descend sous 0, et la lecture rend le bord opposé.
 - **Piste** : borner la lecture à 0. Cela touche tout le sol : branche à part, images comparées sur la Terre, Edmunds et en cockpit, accord de Sam avant la fusion ; chercher d'abord les autres lecteurs qui en souffrent.
 
+## L'explorateur du vol bloqué une fois en CI (30 décembre 2026)
+
+- **Vu** : au déploiement de `fa910ef9c` (run 52844502055, essai 1), « tests (1) », qui ne contient que `tests/verify/flight-explore.test.ts`,
+  a tourné 44 min sans finir ; annulé à la main. Le même commit a passé ce fichier en 575 s dans « Proofs », au même moment.
+- **Cause non connue** : aucun journal gardé. À départager : un calcul qui ne finit pas, ou un des quatre processus
+  (`flight-explore-parts.ts`) qui attend un message perdu.
+- **Depuis** : un lancement bloqué est arrêté et nommé (3 fois sa durée connue, 15 min au moins : `scripts/test-parts.ts`), et l'explorateur dit
+  quel morceau occupe un processus depuis plus de 5 min. Si cela revient, lire ces lignes dans le journal du lot.
+
+## Relevé par le banc de mutation (30 décembre 2026)
+
+### ~~Salle quittée avec un joueur amarré à notre vaisseau : le jeu croit qu'il y est encore~~ (relevé et réglé le 30 décembre 2026, `fix/net-hosting`)
+
+- **Vu** : explorateur `room-dock-explore`, invariant RDOCK-6, vrai serveur de salles, en deux gestes : Bob s'amarre à notre Ranger, puis nous quittons la salle. `netHosting` restait vrai, et une leçon, un défi ou une mission « amarré » se validait à tort. De même connexion perdue.
+- **Cause** : `src/ui/netsession.ts` `frame` ne le remettait à jour que dans une salle, sans regarder la connexion.
+- **Réglé** : il retombe hors de la salle et hors connexion. Garde : RDOCK-6 sur tous les états, le défaut remis vu, cinq tests sur ce que lisent les exercices.
+
+### ~~L'hôte coupé plus de huit secondes : à son retour il croit encore l'autre amarré~~ **Réglé** (30 décembre 2026, accord de Sam, `test/hote-coupe`)
+
+- **Vu** : e2e `net-dock`, deux vraies pages, le serveur et la liaison directe coupés ensemble pour Ana, l'hôte. 2 s : rien ne change, Ben reste amarré sur les deux pages. 8,5 s et plus : sur la page de Ben, Ana est un fantôme après 5 s, et il se relâche à 8 s ; de retour, Ana garde le lien, se dit hôte, et dessine Ben collé à son port (14,7 m) alors qu'il est à 250 m. Le serveur seul coupé, les positions d'Ana arrivent parfois encore (sans doute par la liaison directe), et rien ne se défait.
+- **Cause** : l'invité dit « undock » pendant que l'hôte ne peut pas l'entendre ; au retour, `tellHardState` (`src/ui/netsession.ts`) ne redit que les amarrages en cours, jamais leur fin.
+- **Effet** : jusqu'à ce que Ben parte ou s'amarre de nouveau, Ana le voit au mauvais endroit, et ses exercices « amarré » se valident.
+- **Réglé** : au retour de quelqu'un, qui n'est amarré à personne le redit aussi (« undock », marqué `again`, sans message à l'écran). Gardes : l'invariant RDOCK-7 de `room-dock-explore` (le défaut remis est vu), et `net-dock`, qui coupe l'hôte 2, 8,5 et 15 s, puis l'amarré.
+
+### ~~Le serveur injoignable une seconde ou plus : au retour, la salle est rejointe plusieurs fois, et l'amarrage peut se perdre~~ **Réglé** (30 décembre 2026, accord de Sam, `fix/reconnexions`)
+
+- **Vu** : e2e `net-dock`, une fois sur deux : Ben, l'amarré, coupé 2 s puis revenu, reste amarré sur sa page ; Ana ne le croit plus amarré. Hors navigateur, vrai serveur de salles, une seule coupure de Ben : 0,2 s, la salle est rejointe une fois ; 1 s, deux fois ; 2 s, trois fois ; 4 s, quatre fois ; 8 s, cinq fois, la dernière six secondes après le retour.
+- **Cause** : `src/net/client.ts`. Un essai raté en programme deux autres : `lost()` à la fermeture de la liaison, puis le `catch` de `takeBack()`. Le second remplace `retryTimer` sans annuler le premier. Chaque essai en trop rejoint la salle ; le serveur (`server/rooms.ts`, `join`) l'en fait alors sortir puis y rentrer.
+- **Effet** : à chaque fois, les autres le voient partir puis revenir. S'ils dessinent une image entre les deux, ils défont l'amarrage, et le revenu ne le redit pas : personne n'est nouveau pour lui. À la lecture, le reste de ce qui se perd avec un partant (rôle d'une mission à plusieurs, télémesure, suivi) y passe aussi ; pas essayé.
+- **Trouvé en le corrigeant** : quitter la salle pendant qu'elle était en train d'être reprise pouvait y ramener le joueur malgré lui, la réponse du serveur arrivant après son départ ; de même, une autre salle demandée pendant la coupure.
+- **Réglé** : un seul essai programmé à la fois, aucun une fois la salle reprise ou quittée ; une réponse arrivée après un départ n'est plus prise. L'attente entre deux essais plafonne à 3 s au lieu de 10 : les essais en trop faisaient revenir plus tôt, et avec un seul essai une coupure de 8 s aurait fini à 15 s.
+- **Mesuré**, hors navigateur, vrai serveur de salles : une seule arrivée après 1, 2, 8 et 60 s de coupure, revenu à 1,5, 3,5, 9,5 et 60,6 s. Gardes : `tests/net-takeback.test.ts` (coupures de 0,2 à 60 s, salle quittée à quatre moments, autre salle demandée ; 11 des 18 tests échouent avec l'ancien code), `tests/net-rooms.test.ts` (« the room taken back once », même chose), et `net-dock`, qui n'écarte plus ce défaut.
+
+### ~~Relâché par le silence de son hôte, un vaisseau en orbite est projeté à quelque 25 m/s~~ **Réglé** (30 décembre 2026, accord de Sam, `test/hote-coupe`)
+
+- **Vu** : même essai. Ben, relâché, monte à 27,6 m/s contre 1,2 m/s pour Ana ; il est à 250 m une dizaine de secondes plus tard, son écran d'amarrage disant 26,04 m/s. Sans page ni réseau, le seul silence de l'hôte suffit : 23 m/s au relâchement. Les ressorts d'un désamarrage poussent de 5 cm/s.
+- **Cause** : `src/controller/docking.ts` `flyNetDocked` : sans nouvelles de l'hôte, le vaisseau est porté 3 s en ligne droite, à vitesse constante. L'orbite, elle, tombe de 8,7 m/s chaque seconde à 400 km : 26 m/s d'écart au relâchement.
+- **Trouvé en le corrigeant** : au relâchement, le vaisseau n'était pas déplacé pendant la dernière image de l'attente, alors que l'horloge avançait. La Terre file à 30 km/s : Ben restait à quelque 360 m d'Ana (353 à 366 m sur trois essais), même parti à 5 cm/s.
+- **Réglé** : les 3 s se passent sur l'orbite (`coastHome`), dernière image comprise ; près du sol, où l'hôte se tient en l'air, toujours en ligne droite. Mesuré sur les deux pages : 0,05 m/s au relâchement, 0,3 à 0,6 m du port au retour. Gardes : trois tests de `tests/netport.test.ts` (2 s, plus de 3 s, bas au-dessus d'un monde) et `net-dock`, qui lit la vitesse et la distance de Ben.
+
+### Hélicoptères : le rotor traverse parfois le bord d'un sapin sans que le jeu le voie (relevé le 30 décembre 2026, `feat/mutation-heli-drone`)
+
+- **Où** : `src/heli/world.ts` `discDepth`. Le disque du rotor n'est essayé qu'en un ou deux points : le plus proche de l'axe du sapin et, pour un mur, le bord et le milieu.
+- **Mesuré** (calcul hors du jeu, kerr-mini, 20 000 sapins de 8 à 22 m tirés au hasard par inclinaison ; référence : le disque lu en 200 points environ) : parmi les
+  contacts plus profonds que les 50 cm de brindilles admis, 1,4 % ne sont pas vus à 5° d'inclinaison du rotor, 2,5 % à 10°, 3,4 % à 15°, 4,4 % à 25°.
+  Dans presque tous ces cas, le jeu voit des brindilles au lieu du choc ; il ne voit rien du tout dans 0,1 % des cas à 10° et 1,7 % à 25°.
+- **Effet** : au plus fort de l'inclinaison, un rotor peut entrer un instant de plus dans un sapin avant la perte. Aucun choc inventé.
+- **Piste** : lire aussi le bord bas du disque. C'est un changement du vol : Sam a choisi de le laisser au registre, sans correction (30 déc.). Le mutant `discDepth:c.kind !== "prism"` reste survivant pour cette raison, sans excuse
+  « équivalent ».
+
 ## Relevés en fusionnant les cartes (30 décembre 2026)
+
+### ~~Appareil posé, la carte et la mini-carte vibrent entre deux échelles~~ (signalé par Sam et réglé le 30 décembre 2026, `fix/carte-zoom`)
+
+- **Vu** : F-35 posé au Bourget (52 m), échelle automatique, celle par défaut. En 4 s, l'échelle demandée change 64 fois dans le panneau et 67 fois en plein écran ; l'image saute 118 fois sur 235, puis 241 fois sur 241 (kerr-mini, vraie page) ; hélicoptère posé à 457 m, pareil. Au niveau de la mer (par le calcul) et au plus près réglé à la main, jamais.
+- **Cause** : `src/ui/jetmap.ts` `render`, depuis `f3dccc762`. L'échelle était choisie avant de lire le relief : à chaque nouvelle donnée, la hauteur au-dessus du sol n'était pas connue, l'altitude la remplaçait (« en l'air », 2 km) ; au dessin suivant, elle l'était (« posé », 1,2 km). L'écart dépassait le seuil qui devait empêcher ces allers et retours.
+- **Réglé** : le relief est lu d'abord, et le choix (`ChartView.rangeItself`) le demande en argument. L'échelle du sol se prend sous 25 m/s et 30 m, se quitte au-delà de 30 m/s ou 60 m, et se garde quand le relief manque un instant. Échelle par défaut et bornes inchangées.
+- **Gardes** : `tests/chart.test.ts`, « nothing asked and nothing moving » (sept hauteurs de sol, trois tailles d'écran, trois zooms de départ, à pied sur quatre mondes, relief manquant ou différent d'un niveau de tuiles à l'autre ; l'ancien choix y est vu) ; e2e `cartes-zoom`, qui lit l'échelle et l'image à chaque dessin.
+- **Vérifié par le calcul seulement**, pas dans la page : à pied, sur la Lune et sur Mars.
 
 ### ~~Un worker ajouté casse `main` sans que les contrôles rapides le voient~~ (relevé et réglé le 30 décembre 2026, `feat/cartes-aaa` : le commit qui déplace le worker des cartes dans `src/chart/`)
 

@@ -122,7 +122,7 @@ test("a player followed while a wait forces the cockpit: the view given back wit
     try {
       const c = run.c;
       c.s.shipMount = "chase";
-      const i = { flying: true, craft: "aircraft" as const, worldMissing: forced };
+      const i = { flying: true, craft: "aircraft" as const, worldMissing: forced, view: "ours" };
       for (const now of [0, 1000]) {
         const m = waitView.step({ ...i, now, mount: c.s.shipMount });
         if (m) c.s.shipMount = m as typeof c.s.shipMount;

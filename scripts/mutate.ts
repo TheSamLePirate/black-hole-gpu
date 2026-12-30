@@ -15,6 +15,7 @@
 //   bun scripts/mutate.ts --domain drone --shard 2/5    one mutant in 5, from the 2nd: its verdicts in remote-results/mutation/,
 //                                              no score (the nightly's jobs: a domain too long for one — `shards`)
 //   bun scripts/mutate.ts --merge <dir>        those domains' parts put together: every mutant judged once, or no score
+//   bun scripts/mutate.ts --night <dir>        a night's scores, every domain: those under their floor, those without a score (exit 1)
 //   bun scripts/mutate.ts --domain heli --survivors     after tests were ADDED: the last score's survivors alone judged again, the
 //                                              score made of both (refused when src/ moved since, or a test lost a line)
 //
@@ -75,10 +76,26 @@ export interface Domain {
   /** each mutant judged by the only tests that go through its line (`unitsOf`). Not for a domain whose tests read the code as text
    *  or run it in another process, where no line is counted: marked once its verdicts were found the same both ways */
   covered?: boolean;
-  /** the mutants shown equivalent — no behaviour of the game changes —, each with its reason (a text the mutant's id contains →
-   *  why): not run, not counted, listed with the score. Kept short: each entry is a claim a reader checks against the code. */
+  /** the mutants shown equivalent — no behaviour of the game changes —, each with its reason (a text the mutant's id contains, its line
+   *  number left out → why; « … #2 »: the second alone of those it names): not run, not counted, listed with the score. Kept short: each
+   *  entry is a claim a reader checks against the code. Never a line number: the code moves, the claim is lost, its mutant counted a
+   *  survivor again — five of the drone's six « new » ones on 29 Dec 2026 (tests/mutate.test.ts holds each to a mutant). */
   equivalent?: Record<string, string>;
   mutants(read: (file: string) => string): Mutant[];
+}
+
+/** A domain's equivalent mutants among `ms`, each with its reason; `lost`: the claims that name none any more. */
+export function equivalentsOf(d: Domain, ms: Mutant[]): { of: Map<Mutant, string>; lost: string[] } {
+  const of = new Map<Mutant, string>();
+  const lost: string[] = [];
+  for (const [key, why] of Object.entries(d.equivalent ?? {})) {
+    const [, text, nth] = /^(.*?)(?: #(\d+))?$/s.exec(key)!;
+    const named = ms.filter((m) => m.id.replace(/(\.ts):\d+:/, "$1:").includes(text!));
+    const hit = nth ? named.slice(Number(nth) - 1, Number(nth)) : named;
+    if (!hit.length) lost.push(key);
+    for (const m of hit) if (!of.has(m)) of.set(m, why);
+  }
+  return { of, lost };
 }
 
 const src = (file: string, text: string) => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
@@ -465,7 +482,7 @@ const MISSIONS_DOMAIN: Domain = {
     ],
   ],
   equivalent: {
-    "aar.ts:287:aarStep:s.t = 0;":
+    "aar.ts:aarStep:s.t = 0; #2":
       "the phase's time at the contact: nothing reads it while locked (aarStep's contact branch does not; the breakaway and the " +
       "disconnect set it to 0 as they leave; no reader of `.s.t` outside game/aar.ts — grep, 8 Dec 2026)",
   },
@@ -552,7 +569,8 @@ const ACTIVITIES_DOMAIN: Domain = {
       "test",
       "tests/verify/activities-explore.test.ts",
       "-t",
-      "begun in every order|the starts reach|compositions by design|left for the airliner",
+      // (« the other way », « the tanker », « stopped »: a craft left, what it says — 30 Dec 2026, written before then and left out here)
+      "begun in every order|the starts reach|compositions by design|left for the airliner|the other way|the tanker|stopped, said",
     ],
   ],
   mutants: (read) => [
@@ -767,7 +785,21 @@ const VESSELS_DOMAIN: Domain = {
     "the spacecraft taken and let go: controller/fleet.ts switchVessel (its spacecraft half — the F-35's and the A320's, put on " +
     "a runway by the page's hook, is flown by flight-explore's worlds, out of this domain), controller/release.ts releaseFlight",
   threshold: 0.9,
-  verify: [["bun", "test", "tests/verify/vessel-explore.test.ts", "-t", "every automation engaged|after each automation"]],
+  equivalent: {
+    "statement-removed:controller/fleet.ts:switchVessel:this.pilot.omega = [0, 0, 0];":
+      "said three times: newFlight(), a few lines above, sets it (pilot.ts), and placeOnPose(), a few below, again",
+    "statement-removed:controller/fleet.ts:switchVessel:this.outside.dist = VESSELS[id].viewDist":
+      "settleMount(), the very next line, sets the same (piloting.ts)",
+    "statement-removed:controller/fleet.ts:switchVessel:this.recovering = null;":
+      "clearAircraftModes(), a few lines above, has let go of it: « recover » is one of the automations releaseGuidance ends (guidance.ts)",
+    "statement-removed:controller/fleet.ts:switchVessel:this.rolling = null;": "settleMount(), a few lines above, sets it (piloting.ts)",
+    "comparison-flipped:controller/fleet.ts:switchVessel:Math.hypot(...to.w) > 0": "a turn of nothing: the zero placeOnPose() has just set",
+  },
+  verify: [
+    // (its lines asked one by one first — 30 Dec 2026: the explorer's two sequences saw 24 of its 116 mutants)
+    ["bun", "test", "--bail", "tests/craft-taken.test.ts"],
+    ["bun", "test", "tests/verify/vessel-explore.test.ts", "-t", "every automation engaged|after each automation"],
+  ],
   mutants: (read) => {
     // (switchVessel's aircraft branch — `if (!to && isAircraft(id) && this.onJetStart) { … }` —: out, said in the text)
     const file = "src/controller/fleet.ts";
@@ -867,13 +899,15 @@ const DRONE_DOMAIN: Domain = {
       "tests/dronesim-damage.test.ts",
       "tests/dronesim-core.test.ts",
     ],
+    // (DS10/DS10b: a race or a lesson ends with the drone left, begins again with ⇧X; the 3D motors: the throttle's middle — judged
+    // until 30 Dec 2026 in the domains race and lesson, or nowhere)
+    ["bun", "test", "tests/dronesim-race-game.test.ts", "-t", "leaving the drone ends its race"],
+    ["bun", "test", "tests/dronesim-lesson-game.test.ts", "-t", "the drone left ends it"],
+    ["bun", "test", "tests/dronesim-3d.test.ts"],
     // (DS6: the settings in flight — DSIM-6's explorer)
     ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "settings explored"],
   ],
   equivalent: {
-    "droneStart:this.pilot.throttle = 0":
-      "taken through switchVessel, which sets the throttle to idle after droneStart; at a flight's first frame (droneStep's), " +
-      "the throttle is the new flight's",
     "droneStart:this.pilot.omega = [0, 0, 0]": "as the throttle: switchVessel's pilot.newFlight() sets omega to 0 after droneStart",
     "droneStart:Math.hypot(p[0] - qm[0]":
       "the keep's bound against a continuous distance: a flip changes only a drone parked exactly 20 000 m away",
@@ -881,9 +915,8 @@ const DRONE_DOMAIN: Domain = {
     "stickValue:raw >= c.mid": "at raw = mid both branches give 0: the tie changes nothing",
     "RadioCalibration.observe:Math.abs(p - us) < 150":
       "a mode position exactly 150 µs from one already seen: a tie of a continuous reading, the switch's positions are ≥ 250 µs apart",
-    // (the comparison only, by its line: the guard-disabled mutant of the same condition is a real defect, counted — a line moved
-    // makes this one counted again, the safe side)
-    "comparison-flipped:input/radio-cal.ts:80:RadioCalibration.moved:Math.abs(by) >= MOVED":
+    // (the comparison only: the guard-disabled mutant of the same condition is a real defect, counted)
+    "comparison-flipped:input/radio-cal.ts:RadioCalibration.moved:Math.abs(by) >= MOVED":
       "a channel moved exactly half its travel: a tie of a continuous reading",
     "RadioCalibration.moved:Math.abs(by) > Math.abs(best.by)":
       "two channels moved by exactly the same amount: a tie of continuous readings (which one is the player's move is undecidable)",
@@ -925,6 +958,11 @@ const DRONE_DOMAIN: Domain = {
     "PhotoPilot.update:a * this.noise[k]! + b * sk * this.norma":
       "the innovation subtracted: a standard normal, symmetric and independent of the noise — the process has the same law",
     "stickCurve:a > deadband": "at a stick exactly at its deadband, (a − db)^pow is 0 as the shortcut's 0",
+    // (its far look: no height given is −∞ — ≥ takes the scene's own frame's: −∞ + a finite number, −∞ again; a height given is over −∞)
+    "comparison-flipped:drone/world-colliders.ts:worldColliders:above > -Infinity":
+      "at −∞ the other branch gives −∞ + a finite difference, −∞ all the same; every other height is over it both ways",
+    "comparison-flipped:drone/world-colliders.ts:worldColliders:L.top - anchor.h < above":
+      "a building's top exactly at the height looked over: a tie of continuous heights (the guard itself is judged)",
     "droneLensPose:n > 1e-6": "a nose exactly 1e-6 off the vertical: the heading from it or the fallback, the same within 1e-6",
     'photoFcConfig:c.rates.type = "actual"': "gameFcConfig's rate profile is already Betaflight's default kind, actual",
     "DroneFlight.place:this.navK = 0":
@@ -938,7 +976,7 @@ const DRONE_DOMAIN: Domain = {
     "homeWay:d[0]! * A.e[0] + d[1]! * A.e[1] + d[2]": "the east axis's third component is 0: its term's sign changes nothing",
     "homeWay:w[0] * A.e[0] + w[1] * A.e[1] + w[2]": "the east axis's third component is 0: its term's sign changes nothing",
     "homeWay:rel + 180": "rel − 180 and rel + 180 differ by 360°: the same angle after the modulo",
-    "drone/api.ts:306:mode:!flown()":
+    "drone/api.ts:mode:!flown()":
       "every way on refuses a drone not flown itself (droneSystem, droneSetMode, dronePhotoMode: « No drone flown ») — the guard says it first, the same words",
     // (DS6: droneRetune's shortcut and the loop's part — the rates and gains do not depend on the loop's rate)
     "droneRetune:!ch.size":
@@ -947,17 +985,17 @@ const DRONE_DOMAIN: Domain = {
       "retune takes only the rate profile and the PID profile from fcConfigOf(live); the loop sets looptimeUs alone, which retune never reads",
     // (DS13: ALT HOLD's engagement sets throttleOut and valid at the end of the same run; the barometer's noise and drift are zero-mean
     // and symmetric — their sign is the same law; a stepRange index past the table reads NaN, never nearer; a splice of 0 removes none)
-    "althold.ts:127:AltHold.update:this.throttleOut = 0":
+    "althold.ts:AltHold.update:this.throttleOut = 0 #1":
       "engaged, the same run ends by writing throttleOut: its reset at engagement is overwritten before it is read",
-    "althold.ts:132:AltHold.update:this.valid = false":
+    "althold.ts:AltHold.update:this.valid = false #1":
       "engaged, the same run ends by setting valid: its reset at engagement is overwritten before it is read",
-    "sign-flipped:drone/altitude.ts:55:AltitudeEstimator.step:this.drift * k + this.spec.driftM":
+    "sign-flipped:drone/altitude.ts:AltitudeEstimator.step:this.drift * k + this.spec.driftM":
       "the drift's innovation is a standard normal draw times σ: its sign flipped is the same Gauss-Markov law",
-    "sign-flipped:drone/altitude.ts:56:AltitudeEstimator.step:heightM + this.drift":
+    "sign-flipped:drone/altitude.ts:AltitudeEstimator.step:heightM + this.drift":
       "the reading's drift and noise are zero-mean, symmetric: subtracted they are the same law (the drift witness sees it gone, not turned)",
-    "comparison-flipped:ui/drone-map.ts:66:stepRange:k < DRONE_MAP_RANGES.length":
+    "comparison-flipped:ui/drone-map.ts:stepRange:k < DRONE_MAP_RANGES.length":
       "the index past the table reads undefined: its distance NaN is never nearer, the step kept",
-    "comparison-flipped:ui/drone-map.ts:59:addTracePoint:trail.length > TRACE_MAX":
+    "comparison-flipped:ui/drone-map.ts:addTracePoint:trail.length > TRACE_MAX":
       "at exactly TRACE_MAX the splice removes length − TRACE_MAX = 0 points: nothing",
     // (DS12: followGround's set-down of a drone that waited for its ground — while it waits step() runs no contact nor dynamics)
     "DroneFlight.followGround:s.v.fill(0)":
@@ -970,7 +1008,7 @@ const DRONE_DOMAIN: Domain = {
     "DroneFlight.followGround:dz === 0": "the shortcut only: with dz 0 every height it adds is unchanged",
     "DroneFlight.followGround:rotation(s.q, this.R)":
       "R is the last step's contact() attitude, one 8 kHz step older: the contact points move < 1 mm in it, under PLACED_DEPTH_M's 5 mm",
-    "comparison-flipped:drone/flight.ts:495:DroneFlight.followGround:s.v[2]! < 0":
+    "comparison-flipped:drone/flight.ts:DroneFlight.followGround:s.v[2]! < 0":
       "< → <= differs only at a vertical speed of exactly 0, which it sets to 0",
   },
   mutants: (read) =>
@@ -1339,7 +1377,7 @@ const TRACK_DOMAIN: Domain = {
     "TrackPlayback.frame:this.d.trackOf(id) !== p.track":
       "a track gone is stopped at once by the GIS's change (prune — TRK-5 checks it at the removal); this guard is for a " +
       "track's object changed under it, which the GIS's cache never does",
-    'TrackPlayback.frame:this.stop("its track gone")': "as the guard above",
+
     "TrackPlayback.prune:!exists(id)": "the players of tracks gone dropped: memory only — player() asks trackOf first",
     "TrackPlayback.prune:this.players.delete(id)": "as the guard above",
   },
@@ -1388,17 +1426,19 @@ const ROOMS_DOMAIN: Domain = {
     "frame:!there(g) || !there(l.host)": "frame's pruning of the links of a player gone: letGoOfLeavers prunes them too",
     "frame:this.links.delete(g);": "frame's pruning of the links of a player gone: letGoOfLeavers prunes them too",
     "frame:ND && !there(": "frame's letting go of a craft held to a player gone: letGoOfLeavers lets it go too (RDOCK-1's own run)",
-    "frame:c.netUndock();": "frame's letting go of a craft held to a player gone: letGoOfLeavers lets it go too",
+    "frame:own.netUndock();": "frame's letting go of a craft held to a player gone: letGoOfLeavers lets it go too",
     "letGoOfLeavers:":
       "letGoOfLeavers' pruning and letting go: frame prunes the links of a player gone and lets his craft go on the next frame " +
       "(RDOCK-2's witness, both away, is seen)",
     // (the bucket refused is the one already in the map — a sender's first order finds it full, 2·rate ≥ 1 —: written back to itself)
-    "crewcmd.ts:896:CrewGate.pass:this.tokens.set":
+    "crewcmd.ts:CrewGate.pass:this.tokens.set #1":
       "the refused bucket stored again: it came from the map (a sender's first bucket is full, 2·rate ≥ 1, never refused)",
   },
   verify: [
     // (the pace on a clock of our own: GATE-1…3, INBOX-1/2 — instant)
     ["bun", "test", "tests/verify/room-explore.test.ts", "-t", "clock of our own"],
+    // (what its pilot is left with, alone: the holds, the afterburner — formOff's own lines)
+    ["bun", "test", "tests/formation-off.test.ts"],
     // (the quick one first — the orders' gate and pace —, then the formation's and the docking's rooms)
     ["bun", "test", "tests/verify/room-explore.test.ts", "-t", "every order of Ann"],
     ["bun", "test", "tests/verify/room-form-explore.test.ts", "-t", "the formation on Bob"],
@@ -1457,10 +1497,27 @@ const ROOMHELD_DOMAIN: Domain = {
   text: "our craft held by its autopilot while another player is followed: game/heldcraft.ts (begin, step, end), game/heldpilot.ts (fighting, cannotHold, holdNow, reliefAhead, the guard)",
   threshold: 0.9,
   verify: [
-    ["bun", "test", "tests/heldcraft.test.ts"],
-    ["bun", "test", "tests/verify/room-held-explore.test.ts", "-t", "witnesses|a fight:|saved while|a ridge ahead"],
-    ["bun", "test", "tests/verify/room-held-told-explore.test.ts", "-t", "its type, its two wingmen|witnesses"],
+    // (whole since 30 Dec 2026: a choice by name left out the explorer of every order, the relief, the ejection, the helicopter — 28 of its 126
+    // mutants seen on its first night; one name, « a ridge ahead », was no test's)
+    // (its rules asked one by one first: a second, where the flights take four minutes)
+    ["bun", "test", "--bail", "tests/held-rules.test.ts"],
+    ["bun", "test", "--bail", "tests/heldcraft.test.ts"],
+    ["bun", "test", "--bail", "tests/verify/room-held-explore.test.ts"],
+    ["bun", "test", "--bail", "tests/verify/room-held-told-explore.test.ts"],
   ],
+  covered: true,
+  equivalent: {
+    "HeldCraft.end:c.followsOther = false;":
+      "written before the exchange, which then gives the page our craft's own word — false: netsession.ts begins a hold only while nobody is " +
+      "followed (`!c.followsOther && this.held.begin()`), and nothing sets it on the controller that holds ours",
+    "HeldCraft.begin:this.other = {};":
+      "empty already: a new HeldCraft's, or the last return's (`end`); and every one of the fleet's keys is written over it just after",
+    "HeldGuard.tank:kg === undefined":
+      "a craft whose fuel is not counted: without the guard, the first look notes « undefined », and every later rate is NaN, never under ten " +
+      "minutes — nothing said either way (tests/held-rules.test.ts asks it)",
+    "HeldCraft.end:this.other = {};": "read only while a craft is held, and begun anew by the next `begin`: this lets the memory go",
+    "HeldCraft.end:this.left = {};": "read only by `step` while a craft is held; the next `begin` writes it whole: this lets the memory go",
+  },
   mutants: (read) => [
     ...["begin", "step", "end"].flatMap((f) => stepMutants(read, "src/game/heldcraft.ts", `HeldCraft.${f}`, { flips: false })),
     ...["fighting", "cannotHold", "holdNow", "reliefAhead", "HeldGuard.relief", "HeldGuard.tank"].flatMap((f) =>
@@ -1618,17 +1675,27 @@ const HELI_DOMAIN: Domain = {
   threshold: 0.9,
   shards: 3,
   equivalent: {
-    "comparison-flipped:controller/heliflight.ts:396":
+    "comparison-flipped:controller/heliflight.ts:heliTake:g.h - ground < 3":
       "a strictness flip against a continuous height (3 m over the ground): only an exact tie differs",
-    "comparison-flipped:controller/heliflight.ts:845": "a door is asked open or shut, 1 or 0: never the half it is compared with",
-    "guard-disabled:heli/nav.ts:86:":
+    "comparison-flipped:controller/heliflight.ts:heliSystem:R.asked[2]! > 0.5":
+      "a door is asked open or shut, 1 or 0: never the half it is compared with",
+    "guard-disabled:heli/nav.ts:goStep:top === Number.NEGATIVE_INFINITY":
       "nothing stands there: −∞ carried on, the highest of the way and of −∞ is the way, no rise over it to slow down for",
+    "guard-disabled:heli/flight.ts:HeliFlight.meet:!boxHit(c.box":
+      "a shortcut: no point of either craft that may strike is 8 m from its middle (its disc's edge 7.16 m, its tail 7.11 m: 30 Dec 2026), " +
+      "so a box 8 m off touches none of them, each of whose own tests begins with the same box",
+    "guard-disabled:heli/flight.ts:HeliFlight.contact:!G.known #2":
+      "the ground not known, the depth of each of its hull's points in it is −1, and the game says no water there (water-here.ts: no relief " +
+      "read, no water), so no wave to add: never over what they bear",
+    "guard-disabled:controller/heliflight.ts:goOn:h === null || !wet":
+      "the game's world always says whether it is wet (worldOf); no floor known, the two ways give null",
   },
   covered: true,
   verify: [
     ["bun", "test", "--bail", ...["laws", "deck", "line", "systems", "game", "world"].map((f) => `tests/heli-${f}.test.ts`)],
     ["bun", "test", "--bail", ...["orders", "failures", "ec130-deck", "ec130", "flight"].map((f) => `tests/heli-${f}.test.ts`)],
-    ["bun", "test", "--bail", ...["places", "nav", "tasks"].map((f) => `tests/heli-${f}.test.ts`)],
+    // (« form »: its place held beside a leader — goOn's wing —, judged until 30 Dec 2026 in the domain roomheli alone)
+    ["bun", "test", "--bail", ...["places", "nav", "tasks", "form"].map((f) => `tests/heli-${f}.test.ts`)],
     ["env", "HELI_DEPTH=3", "bun", "test", "--bail", "tests/verify/heli-explore.test.ts"],
   ],
   mutants: (read) => [
@@ -1764,7 +1831,16 @@ const ORBITER_DOMAIN: Domain = {
   id: "orbiter",
   text: "the Shuttle's systems: shuttle/systems.ts (power, stepOrbiter, doorsStep, lights, safe, safed, discharge, configure), controller/orbiter.ts (phaseOf, orbiterStep, engineer); its navigation (stepNav, navLoads) and its radios (sBand, stepKu)",
   threshold: 0.9,
+  equivalent: {
+    "power:!src.length":
+      "a bus with no source: without the guard its share is infinite, given to no cell (the loop on the sources is empty), and its volts " +
+      "are max(−∞ − the line, 0) = 0, as with it",
+    "stepKu:K.gone":
+      "the dish cut away: its track and its search were put to rest as it went; without the guard, `dish()` — which reads K.gone first — puts " +
+      "them to rest again, and nothing else moves",
+  },
   verify: [
+    ["bun", "test", "--bail", "tests/orbiter-rules.test.ts"],
     ["bun", "test", "tests/shuttle-systems.test.ts", "tests/shuttle-radios.test.ts", "tests/shuttle-navigation.test.ts"],
     ["bun", "test", "tests/shuttle-systems-flight.test.ts"],
     ["env", "ORBITER_DEPTH=2", "bun", "test", "tests/verify/orbiter-explore.test.ts"],
@@ -1849,7 +1925,14 @@ const ASCENT_DOMAIN: Domain = {
   id: "ascent",
   text: "the Shuttle's ascent: controller/ascent.ts (ignition, planeOf, ascentStart, ascentBurnt, ascentDrop, checkAscent, ascentLook, ascentOut, ascentAbort), shuttle/stack.ts (stackPush, stackPieces); its aborts (N6f): controller/aborts.ts (acrossTo, beginAbort, returnStep, abortRefused)",
   threshold: 0.9,
+  equivalent: {
+    "ignition:s <= 0": "at the very instant of an engine's lighting its level is 0 either way: min(1, 0)^1.5",
+    "checkAscent:Math.abs(Math.hypot(...v) - 1) < 1e-3":
+      "never equal: near 1 a double less 1 is a multiple of 2^-53, and the double nearest 0.001 is not one",
+  },
   verify: [
+    // (its rules asked one by one first, in a second: the climbs take minutes)
+    ["bun", "test", "--bail", "tests/ascent-rules.test.ts"],
     ["bun", "test", "tests/shuttle-aborts.test.ts"],
     ["bun", "test", "tests/shuttle-launch-flight.test.ts"],
     ["bun", "test", "tests/shuttle-aborts-landing.test.ts"],
@@ -1932,12 +2015,28 @@ const PUPITRE_DOMAIN: Domain = {
       "bun",
       "test",
       "--bail",
+      "tests/pupitre-link.test.ts",
       "tests/pupitre.test.ts",
       "tests/pupitre-board.test.ts",
       "tests/pupitre-sense.test.ts",
       "tests/verify/pupitre-explore.test.ts",
     ],
   ],
+  equivalent: {
+    "statement-removed:pupitre/host.ts:drop:l.letGo();":
+      "the link dropped is held by nobody after this call (the mind's and the demo's sets, the host's own field), what it held is disarmed by the " +
+      "next line, mind.letGo(): nothing reads its state again",
+    "comparison-flipped:pupitre/pupitre.ts:answer:s - W.at > ANSWER_S": "an answer waited for exactly 0.9 s: a tie of the wall's clock",
+    "comparison-flipped:pupitre/link.ts:fingers:this.gestures.length > 32": "a list of 32 cut at 32: the same list",
+    "statement-removed:pupitre/link.ts:letGo:this.stale |= this.down;":
+      "`stale` is read once live only, and the state that makes it live again sets it whole (hear: this.stale = bits); letGo leaves no link live",
+    'statement-removed:pupitre/link.ts:hear:this.last = this.lastConfig = ""; #1':
+      "its hello: letGo(), just above, leaves the link not live, and the state that makes it live again forgets both (the second of the two)",
+    "statement-removed:pupitre/link.ts:hear:this.heardAt = now; #1":
+      "its hello: read once live only, and the state that makes it live sets it first (the second of the two)",
+    'statement-removed:pupitre/link.ts:bye:this.last = this.lastConfig = "";':
+      "after a goodbye nothing is shown before the link is live again, and becoming live forgets both (hear)",
+  },
   mutants: (read) => [
     ...["hear", "fingers", "letGo", "disarm", "take", "listen", "show", "bye"].flatMap((f) => stepMutants(read, "src/pupitre/link.ts", f)),
     ...["gesture", "adjust", "repeat", "do", "answer", "tilt", "stick", "play"].flatMap((f) =>
@@ -2013,14 +2112,20 @@ export const NO_MUTATION: Record<string, string> = {
 export const domainsOf = (file: string): Domain[] =>
   DOMAINS.filter((d) => d.verify.some((c) => c.some((a) => a === `tests/verify/${file}`)));
 
-/** The copy of the tree the mutants are written into: the code and the tests copied, the dependencies and the assets linked. */
-function makeCopy(): string {
+/** What a copy has of its own: the code and the tests, in which the mutants are written — and what they write beside them. */
+const COPIED = ["src", "server", "tests", "scripts", "data", "package.json", "tsconfig.json", "bunfig.toml", "index.html"];
+/** Of the tree's root, neither copied nor linked: git's own, and what runs write. */
+const LEFT_OUT = [".git", ".tsbuildinfo", "remote-results", "dist", "_site", ".DS_Store"];
+
+/** The copy of the tree the mutants are written into: the code and the tests copied, all the rest linked — whatever a test reads is there.
+ *  (Named one by one until 30 Dec 2026: server/ missing on 9 Dec, then docs/, then devices/, the panel's domain without a score.) */
+export function makeCopy(root = ROOT): string {
   const dir = mkdtempSync(join(tmpdir(), "kerr-mutate-"));
-  // (server/: the rooms' explorers run the real server — 9 Dec 2026, the rooms domain's first run found it missing)
-  for (const p of ["src", "server", "tests", "scripts", "data", "package.json", "tsconfig.json", "bunfig.toml", "index.html"])
-    if (existsSync(join(ROOT, p))) cpSync(join(ROOT, p), join(dir, p), { recursive: true });
-  // (docs linked too: TARS's knowledge imports its pages — src/ai/knowledge.ts —, and the crew's domain builds his tools)
-  for (const p of ["node_modules", "assets", "docs", "rust"]) if (existsSync(join(ROOT, p))) symlinkSync(join(ROOT, p), join(dir, p));
+  for (const p of require("node:fs").readdirSync(root) as string[]) {
+    if (LEFT_OUT.includes(p)) continue;
+    if (COPIED.includes(p)) cpSync(join(root, p), join(dir, p), { recursive: true });
+    else symlinkSync(join(root, p), join(dir, p));
+  }
   return dir;
 }
 
@@ -2082,6 +2187,15 @@ export function goesThrough(u: Pick<Unit, "lines">, file: string, from: number, 
     if (n === 0) counted = true;
   }
   return !counted;
+}
+
+/** The units a mutant is judged by: `first` those that go through its lines; if it passes them, `then` the others that load its file.
+ *  (30 Dec 2026: Bun's lcov counts 0 on some lines it ran — systems.ts:503, a lamp a test saw lit —: judged by the lines alone, the
+ *  defect was called a survivor. A test left out never makes a survivor now; a unit that does not load the file cannot see it.) */
+export function judgedBy<U extends Pick<Unit, "lines">>(units: U[], file: string, from: number, to: number): { first: U[]; then: U[] } {
+  const loads = units.filter((u) => u.lines.has(file));
+  const first = loads.filter((u) => goesThrough(u, file, from, to));
+  return { first, then: loads.filter((u) => !first.includes(u)) };
 }
 
 /** A verification's commands, one test file each (the flags and the environment kept). */
@@ -2227,6 +2341,38 @@ export const readFloors = (root = ROOT): Record<string, Floor> =>
 /** What a domain's score must not fall under: its floor, or the goal while it has none. */
 export const leastOf = (d: { id: string; threshold: number }, floors: Record<string, Floor>) => floors[d.id]?.score ?? d.threshold;
 
+/** What a night says of every domain: those under what they must not fall under, those it gave no score — the whole bench in one place,
+ *  whatever job each was judged by. (30 Dec 2026: the `score` job named its two merged domains, eleven others failed each in its own.) */
+export function nightSaid(
+  domains: { id: string; threshold: number }[],
+  scores: { domain: string; score: number }[],
+  floors: Record<string, Floor>,
+): { table: string[]; failed: string | null } {
+  const pct = (x: number) => (x * 100).toFixed(1);
+  const rows = domains.map((d) => ({ d, s: scores.find((x) => x.domain === d.id)?.score, least: leastOf(d, floors) }));
+  const under = rows.filter((r) => r.s !== undefined && r.s < r.least).sort((a, b) => a.s! - a.least - (b.s! - b.least));
+  const none = rows.filter((r) => r.s === undefined);
+  const said = [
+    ...(under.length
+      ? [`${under.length} under their floor — ${under.map((r) => `${r.d.id} ${pct(r.s!)} (${pct(r.least)})`).join(", ")}`]
+      : []),
+    ...(none.length ? [`${none.length} without a score — ${none.map((r) => r.d.id).join(", ")}`] : []),
+  ];
+  const kind = (r: (typeof rows)[number]) => (r.s === undefined ? "NO SCORE" : r.s < r.least ? "UNDER" : "held");
+  return {
+    table: [
+      "| Domain | Score | Floor | |",
+      "|---|---|---|---|",
+      ...[...none, ...under, ...rows.filter((r) => !none.includes(r) && !under.includes(r))].map(
+        (r) => `| ${r.d.id} | ${r.s === undefined ? "—" : `${pct(r.s)} %`} | ${pct(r.least)} % | ${kind(r)} |`,
+      ),
+    ],
+    failed: said.length ? `${NIGHT_SAID}${said.join(" ; ")}` : null,
+  };
+}
+/** how its one line begins, which scripts/pre-push.ts looks for among the run's annotations */
+export const NIGHT_SAID = "mutation bench: ";
+
 /** The floors after a night: raised where it did better, given to a domain that reached the goal for the first time — never lowered. */
 export function raisedFloors(
   floors: Record<string, Floor>,
@@ -2345,6 +2491,25 @@ if (import.meta.main && process.argv.includes("--fetch")) {
   console.log(`mutate: ${night.length} of ${DOMAINS.length} domains' scores of ${run.createdAt} brought here, the floors in ${FLOORS}`);
   process.exit(0);
 }
+if (import.meta.main && process.argv.includes("--night")) {
+  // (the scores of the jobs' artifacts, and those just merged)
+  const scores: { domain: string; score: number }[] = [];
+  for (const dir of [arg("--night")!, join(ROOT, "docs/progress/verification")])
+    if (existsSync(dir))
+      for (const f of new Bun.Glob("**/mutation-*.json").scanSync(dir)) {
+        const s = await Bun.file(join(dir, f)).json();
+        if (!scores.some((x) => x.domain === s.domain)) scores.push(s);
+      }
+  const { table, failed } = nightSaid(DOMAINS, scores, readFloors());
+  console.log(table.join("\n"));
+  const page = process.env.GITHUB_STEP_SUMMARY;
+  if (page)
+    writeFileSync(page, `## ${failed ?? "Mutation bench: every domain judged, none under its floor"}\n\n${table.join("\n")}\n`, {
+      flag: "a",
+    });
+  if (failed) console.log(`${process.env.GITHUB_ACTIONS ? "::error title=Mutation bench::" : ""}${failed}`);
+  process.exit(failed ? 1 : 0);
+}
 if (import.meta.main && process.argv.includes("--ids")) {
   // (the nightly CI's matrix, as JSON — .github/workflows/mutation.yml)
   console.log(JSON.stringify(nightlyJobs()));
@@ -2373,9 +2538,11 @@ if (import.meta.main) {
   const lines = since ? changedLines(await Bun.$`git -C ${ROOT} diff -U0 ${since} -- src server`.text()) : null;
   let judged = 0;
   for (const d of domains) {
-    const eqOf = (m: Mutant) => Object.entries(d.equivalent ?? {}).find(([k]) => m.id.includes(k))?.[1];
-    const equivalent = d.mutants(read).flatMap((m) => (eqOf(m) !== undefined ? [{ m, why: eqOf(m)! }] : []));
-    let ms = d.mutants(read).filter((m) => eqOf(m) === undefined && (!only || only.split("|").some((o) => m.id.includes(o))));
+    const every = d.mutants(read);
+    const { of: eq, lost } = equivalentsOf(d, every);
+    for (const k of lost) console.log(`  ! ${d.id}: « ${k} » names no mutant any more`);
+    const equivalent = [...eq].map(([m, why]) => ({ m, why }));
+    let ms = every.filter((m) => !eq.has(m) && (!only || only.split("|").some((o) => m.id.includes(o))));
     const all = ms.length;
     ms = ms.slice(0, max);
     if (mergeDir) {
@@ -2431,7 +2598,7 @@ if (import.meta.main) {
     }
     // (several copies of the tree, one mutant at a time in each — the verification is single-threaded)
     const jobs = Math.max(1, Math.min(ms.length, Number(arg("--jobs") ?? Math.min(4, Math.floor(require("node:os").cpus().length / 2)))));
-    const dirs = Array.from({ length: jobs }, makeCopy);
+    const dirs = Array.from({ length: jobs }, () => makeCopy());
     // (the copies hold the snapshot's text of every mutated file, whatever the tree became since)
     for (const w of dirs) for (const [f, text] of snapshot) writeFileSync(join(w, f), text);
     const dir = dirs[0]!;
@@ -2452,7 +2619,8 @@ if (import.meta.main) {
       const judges = (m: Mutant): { cmds: string[][]; limits: number | number[] } => {
         if (!cover) return { cmds: d.verify, limits: timeout };
         const to = m.line + m.before.split("\n").length - 1;
-        const us = cover.units.filter((u) => goesThrough(u, m.file, m.line, to));
+        const by = judgedBy(cover.units, m.file, m.line, to);
+        const us = [...by.first, ...by.then];
         // (a mutant that loops for ever is stopped at its own test's time, not the whole verification's: 8 min, 27 Dec 2026)
         return { cmds: us.map((u) => u.cmd), limits: us.map((u) => 20_000 + 5 * u.ms) };
       };
@@ -2471,7 +2639,7 @@ if (import.meta.main) {
           const r = await runVerify(wdir, by.cmds, by.limits);
           writeFileSync(path, text);
           if (r.ok) survivors.push(m);
-          const why = r.ok ? (by.cmds.length ? "" : "   (no test goes through it)") : `   (${r.failed.slice(0, 90)})`;
+          const why = r.ok ? (by.cmds.length ? "" : "   (no test loads its file)") : `   (${r.failed.slice(0, 90)})`;
           console.log(`  [${++done}/${ms.length}] ${r.ok ? "SURVIVED" : "killed  "} ${m.id}${why}`);
         }
       };

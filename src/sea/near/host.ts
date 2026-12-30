@@ -5,11 +5,14 @@
 // its underside. What comes out is an image the game lays back over its own (src/sea/near-sea.ts). Loaded near the sea only
 // (/near-sea/index.js); the game's bundle holds none of it.
 import { combineUniformWrites, lineUp, shareGroups } from "../../../vendor/overclock/src/render/three-adapter.js";
+import { preparePipelines } from "../../../vendor/overclock/src/render/prepare.js";
 import { createWater } from "../../../vendor/overclock/src/water/water.js";
 import * as TSL from "../../../vendor/overclock/three/build/three.tsl.js";
 import * as T from "../../../vendor/overclock/three/build/three.webgpu.js";
 import { seaBed } from "./bed";
+import { Carried } from "./carried";
 import type { NearCamera, NearFrame, NearSeaOptions } from "./frame";
+import { bentElsewhere } from "./squares";
 
 const { Fn, If, float, vec2, vec3, vec4, uniform, texture, screenUV, screenCoordinate, ivec2, viewZToPerspectiveDepth } = TSL;
 const { perspectiveDepthToViewZ, rtt } = TSL;
@@ -18,6 +21,12 @@ export const NEAR = 0.12;
 export const FAR = 9000;
 /** the water in motion reaches so far from the eye [m] (vendor/overclock water.js WATER_QUALITY: the wider square's half, and its slack) */
 const LIVE = 170;
+/** the page's time a frame for reading the bed of a water nobody sees yet [ms]; and how long its first image waits for that once all else is there [ms] */
+const UNSEEN_MS = 16;
+const BED_AWAITED_MS = 1500;
+/** its past worked out before it is shown (vendor/overclock water.js runAhead, 100 steps): so many a frame, fewer the longer the frames are. All at once
+ *  they held one image for 0.6 to 1 s on a cool M1 Max, up to 2.2 on a hot one (30 Dec 2026) */
+const stepsAhead = (frame: number) => (frame < 130 ? 7 : 4);
 
 /** a texture of the game's in Three's hands: neither uploaded nor freed by it */
 function lent(gpu: GPUTexture, name: string, filter: Loose = T.NearestFilter, type: Loose = T.HalfFloatType): Loose {
@@ -54,6 +63,8 @@ export interface NearSea {
   readonly water: Loose;
   /** the sky it mirrors: an equirect image of ours (rows from the zenith down), read when it is told anew */
   sky(equirect: GPUTexture): void;
+  /** before its first image, frame after frame: its last seconds worked out, a few steps of them at a time. True once it may be shown */
+  arrive(camera: NearCamera, time: number): boolean;
   /** its own passes, then the image; submits its own work: the game's encoder is submitted before */
   render(frame: NearFrame): void;
   /** the bed's sand and its rock, their albedos dry (null: its own) */
@@ -69,8 +80,8 @@ export interface NearSea {
   /** how hard it rains on it (0 … 1) */
   rain(share: number): void;
   readonly under: number | null;
-  /** its tiles made anew while it is not shown */
-  tend(): void;
+  /** its tiles made anew and its bed read again while it is not shown, the eye there [m] */
+  tend(x: number, z: number): void;
   /** some of its water lies on a ground that is no more, or may: a sand bank where it is deep */
   readonly astray: boolean;
   /** its bed read whole on the ground as it is now */
@@ -173,6 +184,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     sun,
     quality: options.quality,
     clock: options.clock,
+    ride: new Carried(),
     ground: options.ground,
     bodies: [
       {
@@ -262,16 +274,17 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
   // never came down (Six-Fours, 29 Dec 2026, the relief coming in finer). It starts again from rest on the new ground, tile after tile, until
   // all of those under it are made.
   let waiting = 0;
-  function onNewGround() {
-    if (!waiting) return;
+  function onNewGround(): boolean {
+    if (!waiting) return false;
     const [x, , z] = camera.position.toArray();
     let left = 0;
     for (const { ready, stale, box } of water.pager.tiles.values())
       if ((!ready || stale) && box[0] < x + LIVE && box[2] > x - LIVE && box[1] < z + LIVE && box[3] > z - LIVE) left++;
-    if (left === waiting) return;
+    if (left === waiting) return false;
     waiting = left;
     water.live.reset();
     water.wide?.reset();
+    return true;
   }
   // What has changed is told once it has been still for a while, or has waited long enough: a relief on its way comes in ten pieces, each
   // of them half the tiles anew (half a second each, 2 ms a frame). The swell bends on it later still: three seconds of a worker each time.
@@ -286,8 +299,9 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
         if (!boxes.length) first = last;
         boxes.push(box);
       },
-      turn(now: number) {
-        if (!boxes.length || (now - last < still && now - first < most)) return;
+      /** k: the share of the wait (a third where nobody sees it yet, none: at once) */
+      turn(now: number, k = 1) {
+        if (!boxes.length || (now - last < k * still && now - first < k * most)) return;
         for (const box of boxes.includes(null) ? [null] : boxes) tell(box);
         boxes = [];
       },
@@ -319,20 +333,94 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     if (!box || (box[0] < x + LIVE && box[2] > x - LIVE && box[1] < z + LIVE && box[3] > z - LIVE)) waiting = -1;
   });
   const bent = later(5000, 15_000, (box) => water.shared?.charts?.changed(box));
+  // Before it is shown, the swell bent anew at once where it was on a ground that is no more, and awaited: 3 s of a worker, so only there.
+  let toCompare = true,
+    bending = false,
+    tended = 0;
+  function bendAgain(x: number, z: number) {
+    if (!toCompare || bending || !laid.empty) return;
+    toCompare = false;
+    const chart = water.swell?.shaped;
+    if (!chart || !bentElsewhere(chart, options.ground.height)) return;
+    bent.turn(performance.now(), 0);
+    if (!chart.old) water.shared.charts.changed(null);
+    bending = true;
+    void Promise.resolve(water.bend([x, z]))
+      .catch(() => {})
+      .then(() => {
+        bending = false;
+        // (shown since, having waited long enough: the one ground gives way to the other in four seconds, like any other time)
+        if (gone || performance.now() - tended > 500) return;
+        water.swell.settle();
+        water.again();
+        looked = 0;
+        // (the ground changed once more meanwhile: is it still that one?)
+        toCompare ||= !!water.swell.shaped?.old;
+      });
+  }
   // (tiles to make: the page gives them as much again between two frames)
   let more = false;
-  function hurry() {
+  function hurry(unseen = false) {
     if (more || !water.pager.busy) return;
     more = true;
     setTimeout(() => {
       more = false;
-      if (!gone) water.pager.update([camera.position.x, camera.position.z]);
+      if (!gone) water.pager.update([camera.position.x, camera.position.z], unseen);
     }, 4);
   }
+  function mirror(equirect: GPUTexture) {
+    if (sky?.sourceTexture !== equirect) {
+      sky?.dispose();
+      sky = lent(equirect, "the game's sky", T.LinearFilter);
+      sky.mapping = T.EquirectangularReflectionMapping;
+    }
+    skyTarget = pmrem.fromEquirectangular(sky, skyTarget);
+    scene.environment = skyTarget.texture;
+  }
+  /**
+   * Its programs written and compiled before its first image, one thing of the scene at a time, the game's images between: all at once in that
+   * image they held it 0.4 to 0.6 s on kerr-mini (30 Dec 2026, a coast reached in flight). Nothing is drawn of it but the sky's reflections.
+   */
+  async function prepared() {
+    if (options.sky) mirror(options.sky);
+    sized(...(options.size ?? [64, 36]));
+    const parts: Loose[] = [];
+    scene.traverse((o: Loose) => {
+      if (o.material && o.visible) parts.push(o);
+    });
+    const turn = () => new Promise((then) => setTimeout(then, 0));
+    for (const part of [null, ...parts]) {
+      await turn();
+      if (gone) return;
+      const shown = parts.filter((o) => o !== part && o.visible);
+      for (const o of shown) o.visible = false;
+      const made = preparePipelines(renderer, () => {
+        renderer.setRenderTarget(out);
+        post.render();
+        renderer.setRenderTarget(null);
+      });
+      for (const o of shown) o.visible = true;
+      await made;
+    }
+  }
+  // (its first two updates tell an eye that stands from one carried by an aircraft, whose water does not run ahead: carried.ts)
+  let looked = 0,
+    arriving = 0,
+    runUp: number | null = null;
+  water.parts = true;
   let gone = false,
     clock = 0;
   let given: GPUTexture | null = null;
   await Promise.all([water.settled(), bedRead]);
+  // (beside its run up to now: it is shown once both are done — arrive)
+  let compiled = false;
+  void prepared().then(
+    () => (compiled = true),
+    (e) => {
+      compiled = true;
+      console.error("near sea, its programs:", e);
+    },
+  );
   return {
     get output() {
       return out ? renderer.backend.get(out.texture).texture : null;
@@ -342,14 +430,31 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     },
     scene,
     water,
-    sky(equirect) {
-      if (sky?.sourceTexture !== equirect) {
-        sky?.dispose();
-        sky = lent(equirect, "the game's sky", T.LinearFilter);
-        sky.mapping = T.EquirectangularReflectionMapping;
+    sky: mirror,
+    arrive(c, time) {
+      place(c, out.width, out.height);
+      // (tiles made anew under it since: what it worked out lies on a ground that is no more)
+      if (onNewGround()) {
+        water.again();
+        looked = 0;
       }
-      skyTarget = pmrem.fromEquirectangular(sky, skyTarget);
-      scene.environment = skyTarget.texture;
+      const now = performance.now(),
+        frame = now - arriving;
+      arriving = now;
+      bed.follow(c.position[0], c.position[2], UNSEEN_MS);
+      if (!water.runOn(stepsAhead(frame))) return false;
+      runUp ??= now;
+      clock = time;
+      water.update(time);
+      if (!water.runOn(0)) return false;
+      if (++looked < 3 || !compiled) return false;
+      // (its bed still the coarse relief's of the first moment: a sand bank a kilometre long came in with it off the Almanarre, and went)
+      if (!bed.settled && now - runUp < BED_AWAITED_MS) return false;
+      water.parts = false;
+      // (its veil of spray drawn anew in the first image that is seen: with no spray in the air for six images the water leaves it as it was last
+      // drawn, and that was over an empty scene, by `prepared` — the sky, the aircraft and the water before it black off Bormes, Sam, 30 Dec 2026)
+      vapour.textureNeedsUpdate = true;
+      return true;
     },
     render(f) {
       sized(f.width, f.height);
@@ -379,12 +484,16 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       renderer.setRenderTarget(null);
     },
     sand: (sand, rock) => bed.sand(sand, rock),
-    tend() {
-      laid.turn(performance.now());
-      hurry();
+    tend(x, z) {
+      bed.follow(x, z, UNSEEN_MS);
+      laid.turn(performance.now(), 1 / 3);
+      hurry(true);
+      tended = performance.now();
+      bendAgain(x, z);
     },
     groundChanged(box) {
       bed.changed(box);
+      toCompare = true;
       laid.add(box ?? null);
       bent.add(box ?? null);
     },
@@ -409,7 +518,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
       return water.below.depth;
     },
     get astray() {
-      return !laid.empty || water.pager.wrong;
+      return !laid.empty || water.pager.wrong || toCompare || bending;
     },
     get settled() {
       return bed.settled && laid.empty && !water.pager.busy;

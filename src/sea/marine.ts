@@ -56,6 +56,22 @@ export function windSea(u10: number, to: number): SeaState {
   };
 }
 
+/**
+ * Edmunds's sea (docs/PLAN-MER-EDMUNDS-AAA.md ME2, Sam, 30 Dec 2026): the wind's chop, and a swell for true breakers. A world that keeps one face to its
+ * star has its air rise under it: the winds along the ground blow that way for ever, and their swell with them. `star`: the star's way there [rad, from
+ * north by east]; `open`: how open the water is (terrain.ts edmundsOpenSea) — no swell runs up a canyon.
+ */
+export function edmundsSea(u10: number, to: number, star: number, open = 1): SeaState {
+  return { ...windSea(u10, to), swell: { hs: 1.2 * open, tp: 10, to: star } };
+}
+/** The way to a star at a place, from north by east [rad]: `up` the place's vertical, `light` the way to the star, both on the body's axes. */
+export function starAzimuth(up: readonly number[], light: readonly number[]): number {
+  const e = -up[1]! * light[0]! + up[0]! * light[1]!,
+    c = Math.hypot(up[0]!, up[1]!) || 1,
+    n = -up[2]! * (up[0]! * light[0]! + up[1]! * light[1]!) + c * c * light[2]!;
+  return Math.atan2(e, n);
+}
+
 /** the player's own swells: their height [m] and their period [s] */
 const PICKED = { calm: [0, 8], slight: [0.6, 8], moderate: [1.5, 10], rough: [3, 12], storm: [6, 14] } as const;
 export type SeaPick = "auto" | keyof typeof PICKED;

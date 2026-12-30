@@ -274,6 +274,45 @@ describe("the water", () => {
     fly(6, { climb: 1 });
     expect(F.onGround).toBe(false);
   });
+  // (a swell of 1.2 m going north, its period deep water's; what it does to the helicopter over its last half minute)
+  const ride = (long: number, high: number) => {
+    let now = 0;
+    const k = (2 * Math.PI) / long;
+    F.world = { wet: () => true, swell: (lat) => (high / 2) * Math.sin(k * (lat - AT.lat) * 6_371_000 - Math.sqrt(9.81 * k) * now) };
+    F.floats = 1;
+    fly(14, { climb: -1 }, () => void (now += 1 / 60));
+    let lo = Infinity,
+      hi = -Infinity,
+      lean = 0;
+    fly(30, {}, () => {
+      now += 1 / 60;
+      lo = Math.min(lo, F.state.p[2]!);
+      hi = Math.max(hi, F.state.p[2]!);
+      // (its nose to the east, the swell across it: its left side goes up and down)
+      lean = Math.max(lean, Math.abs(F.R[7]!));
+    });
+    expect([F.lost, F.onGround]).toEqual([null, true]);
+    return { rise: hi - lo, lean };
+  };
+  test("afloat, a swell carries it up and down and leans it; a still sea does neither (the witness)", () => {
+    const swell = ride(100, 1.2);
+    expect(swell.rise).toBeWithin(0.9, 1.6);
+    expect(swell.lean).toBeWithin(0.02, 0.09);
+  });
+  test("a still sea: it stays where it is", () => {
+    const calm = ride(100, 0);
+    expect(calm.rise).toBeLessThan(0.05);
+    expect(calm.lean).toBeLessThan(0.02);
+  });
+  test("a height read late — a step of half a metre — is no blow", () => {
+    F.floats = 1;
+    let up = 0;
+    F.world = { wet: () => true, swell: () => up };
+    fly(14, { climb: -1 });
+    up = 0.5;
+    fly(6);
+    expect([F.lost, F.onGround]).toEqual([null, true]);
+  });
 });
 
 describe("where it can land", () => {

@@ -111,7 +111,7 @@ export function seaBed(ground: NearGround, scene: Loose, meadow = 0) {
       if (sand) tint.value.set(...(sand.map((c, i) => c / SAND[i]!) as Vec3));
       if (rock) stoneTint.value.set(...(rock.map((c, i) => c / STONE[i]!) as Vec3));
     },
-    follow: (x: number, z: number) => kept.follow(x, z),
+    follow: (x: number, z: number, ms?: number) => kept.follow(x, z, ms),
     /** all of it read about a place, while nothing is drawn yet */
     first: (x: number, z: number) => kept.first(x, z),
     changed: (box?: BedBox | null) => kept.changed(box),
@@ -157,14 +157,23 @@ function sand(p: Loose, far: Loose, tint: Loose, rock: Loose, stoneTint: Loose, 
   const turf = mix(vec3(0.075, 0.08, 0.04), vec3(0.2, 0.18, 0.115), broad.mul(0.4).add(patch.mul(0.6)));
   const bare = mix(vec3(0.33, 0.31, 0.27), vec3(0.47, 0.45, 0.4), patch).mul(stoneTint);
   const wet = smoothstep(0.35, -0.1, p.y.add(patch.sub(0.5).mul(0.35)));
-  // (posidonia: dark meadows from some 3 m down to 35, lanes of bare sand winding through them — as a drone sees them off Six-Fours)
-  const lanes = n(p.xz.mul(0.017).add(broad.mul(0.8))).abs();
-  const grown = smoothstep(0.05, 0.11, lanes.add(n(p.xz.mul(0.11)).mul(0.05)))
-    .mul(smoothstep(-2.6, -4.2, p.y.add(patch)))
+  // (posidonia, as the IGN's photographs have it off the Almanarre: bare sand down to some 3 m, its edge ragged, in bays and heads tens of metres deep;
+  // then one dark meadow down to 35, with a hole of sand here and there, ten to forty metres long, fewer the deeper. Lanes of sand wound all through
+  // it until 30 Dec 2026, a noise's zero line: a network no sea has — Sam)
+  const edge = n(p.xz.mul(0.021))
+    .mul(1.1)
+    .add(n(p.xz.mul(0.09)).mul(0.5))
+    .add(patch.mul(0.5));
+  const holes = n(p.xz.mul(vec2(0.034, 0.02)).add(broad.mul(0.7)))
+    .add(n(p.xz.mul(0.13)).mul(0.24))
+    .add(patch.sub(0.5).mul(0.3))
+    .sub(smoothstep(-4, -18, p.y).mul(0.12));
+  const grown = smoothstep(0.53, 0.47, holes)
+    .mul(smoothstep(-2.7, -3.3, p.y.add(edge)))
     .mul(smoothstep(-37, -31, p.y))
     .mul(meadow);
-  const leaves = mix(vec3(0.028, 0.042, 0.018), vec3(0.06, 0.075, 0.032), patch);
-  const floor_ = mix(dry, leaves, grown.mul(0.92));
+  const leaves = mix(vec3(0.014, 0.019, 0.015), vec3(0.032, 0.038, 0.025), patch.mul(0.6).add(broad.mul(0.4)));
+  const floor_ = mix(dry, leaves, grown.mul(0.99));
   const colour = mix(floor_, mix(bare, mix(turf, bare, smoothstep(0.72, 0.9, patch).mul(0.55)), wet), stone);
   // (under water the waves draw ripples in it, a hand's breadth and more apart)
   const heightOf = (q: Loose) => {

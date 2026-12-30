@@ -17,6 +17,7 @@ import { applyF35Variant } from "./f35/variant";
 import { fleet } from "./fleet";
 import { VESSELS } from "./vessels";
 import { RCS_LEAST } from "./jets";
+import { hullAfloat } from "./controller/afloat";
 import { ourWake } from "./controller/seatraffic";
 import { approachLights } from "./controller/approach-lights";
 import { launchFxFrame } from "./controller/launchfx";
@@ -292,9 +293,13 @@ export class Simulation {
     // the ships' wakes on the sea (controller/seatraffic.ts; trace.wgsl seaWake)
     // (the flown craft's own mark first — low over the sea: its downwash, its spray — N6b)
     r.seaWakes = [...ourWake(c), ...c.carrierWakes(), ...c.seaWakes(vc)];
+    r.hullAfloat = hullAfloat(c);
     // (the sea's height about us — the renderer's, from the marine model or the wind —: the ships' motion)
     r.seaSwell = c.seaSwell ?? null;
     c.seaHs = r.seaHs;
+    c.seaChop = r.seaChop;
+    c.seaChopTo = r.seaChopTo;
+    c.reliefStamp = r.reliefStamp;
     // (the F-35's variant as set — its figures, the tanks filled on a change)
     if (applyF35Variant(s.f35Variant)) fleet.fuel.f35 = VESSELS.f35.fuelKg ?? 0;
     if (!s.animate) return changed;

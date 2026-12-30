@@ -37,10 +37,12 @@ A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vu
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, ni l'écran de notre propre perte (il revient avec nos commandes), et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. La vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Un appareil laissé en vol près de la Terre ou de la Lune reste au-dessus de son sol et repart à sa vitesse, au lieu de partir à des centaines de kilomètres. Suivre un joueur au sol depuis l'orbite montre la scène tout de suite (0 ms de noir sur trois coupes, kerr-mini) ; reste un relief grossier 1 à 2 s au premier passage. Ouverts au registre : les dégâts en combat libre pendant un suivi, les interrupteurs du poste d'un autre. Pendant qu'on suit un joueur, notre appareil vole sous son pilote automatique, vu des autres et gardé du relief ; ⇧K le reprend là où il est, ⌫ coupe tout ; la salle continue d'entendre notre appareil (sa sorte, ses équipiers, sa mission) et nos bilans attendent le retour ; l'éjection, les missions et la console de Crew continuent aussi (e2e 8/8 sur kerr-mini, H145, drone posé et Ranger vus en jeu ; 0,98 ms par image en moyenne, 1,4 au pire). Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde. Ordinateur de vol : il prévient avant le départ quand le voyage dépasse la batterie, l'oxygène ou les épurateurs du vaisseau ; à bord d'un aéronef il est fermé, avec sa raison. Outils du jeu : fenêtre en français ; 34 phrases anglaises restent au cliquet.
 
-**La mer de près (29 déc., sur `main` depuis le 30)** — Au bord de l'eau, une vraie mer : rouleaux sur la barre, écume, sable mouillé, roches battues, fond et herbiers à travers l'eau, vue sous l'eau ; on y entre à pied jusqu'à la taille, et un rotor la blanchit. Le relief du monde entier suit maintenant le trait de côte d'OpenStreetMap et les fonds mesurés (EMODnet, NOAA) : plus de murs à Copacabana ni à Reynisfjara, le cap Nègre plonge à 25 m à 200 m du bord. Coût sur M1 Max : +8 à +15 ms par image selon la vue et la chaleur du Mac, au-dessus des 6 visés ; kerr-mini non mesuré. Le panneau météo règle la mer : son état, d'où vient la houle, la marée, la mer de près et sa qualité. La vraie marée du lieu et de la date découvre et recouvre les grèves : ±6 m au Mont-Saint-Michel. Les navires y tiennent sur leurs vagues, avec étrave et sillage ; la Lune et les phares s'y reflètent, l'éclat d'un phare monte et redescend ; pluie, brume et tempête l'éclairent comme leur ciel. La nuit, la ville et les navires s'y reflètent. Elle s'entend : chaque vague qui casse, à sa place. Restent les polders inondés par l'eau du jeu, ce qui flotte. Three.js hébergé pour cette seule passe : accepté par Sam ; la fusion attend son accord ([PLAN-MER-PROCHE-AAA](docs/PLAN-MER-PROCHE-AAA.md)).
+**La mer de près (29 déc., sur `main` depuis le 30, avec Edmunds et ce qui flotte)** — Au bord de l'eau, une vraie mer : rouleaux sur la barre, écume, sable mouillé, roches battues, fond et herbiers à travers l'eau, vue sous l'eau ; on y entre à pied jusqu'à la taille, et un rotor la blanchit. Le relief du monde entier suit maintenant le trait de côte d'OpenStreetMap et les fonds mesurés (EMODnet, NOAA) : plus de murs à Copacabana ni à Reynisfjara, le cap Nègre plonge à 25 m à 200 m du bord. Coût sur M1 Max : +8 à +15 ms par image selon la vue et la chaleur du Mac, au-dessus des 6 visés ; kerr-mini non mesuré. Le panneau météo règle la mer : son état, d'où vient la houle, la marée, la mer de près et sa qualité. La vraie marée du lieu et de la date découvre et recouvre les grèves : ±6 m au Mont-Saint-Michel. Les navires y tiennent sur leurs vagues, avec étrave et sillage ; la Lune et les phares s'y reflètent, l'éclat d'un phare monte et redescend ; pluie, brume et tempête l'éclairent comme leur ciel. La nuit, la ville et les navires s'y reflètent. Elle s'entend : chaque vague qui casse, à sa place. Les polders sont de la terre. Edmunds a la même mer, avec sa houle et ses fonds ; sur kerr-mini une image y prend 47 à 77 ms, loin de la cible, surtout pour le sol. Les appareils y flottent et des bateaux y sont à l'ancre. Une scène de plus : « Edmunds, la plage à rouleaux ». Three.js hébergé pour cette seule passe : accepté par Sam ([PLAN-MER-PROCHE-AAA](docs/PLAN-MER-PROCHE-AAA.md)).
 
-**Films promo (30 déc.)** — « SOHO » (15 min 19 et 3 min 56) et « Le bord de mer » (2 min 51 : hélicoptères, plages, vagues, bateaux) montés en SDR et HDR10, hors du dépôt, non publiés ; l'avis
-de Sam attendu sur le second ([VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §16).
+**La vue des scènes (30 déc.)** — Une vue réglée (scène, tête tournée, cible, vue extérieure) revient telle quelle après l'attente des shaders ; l'Himalaya vu de l'orbite montre sa chaîne. Les mesures E-ORB antérieures ne se comparent plus.
+
+**Films promo (30 déc.)** — « SOHO » (15 min 19 et 3 min 56) et « Le bord de mer » (2 min 51 : hélicoptères, plages, vagues, bateaux) montés en SDR et HDR10, hors du dépôt, acceptés par Sam,
+non publiés ([VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §16).
 
 **Relief et croisière (29 déc.)** — En montagne, un relevé précis arrivé à côté d'une tuile encore mondiale lui est raccordé : plus de murs sur la Mer de Glace (`src/system/tile-seams.ts`) ; pire image et durée de chargement inchangées au bruit près sur kerr-mini, 5 à 33 % d'octets envoyés en plus ; M1 Max non mesuré. Vol à forte accélération : le vol, la flotte, la carte et les plans partagent la même croisière (`src/system/cruise.ts`), 371 km d'écart au lieu de 58 924 vers Saturne à deux jours par image.
 
@@ -53,7 +55,7 @@ de Sam attendu sur le second ([VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §16).
 **Calculs du processeur (29 déc., mini M1)** — la forêt d’Edmunds se place hors de l’image : pire image de 140–197 à 85–87 ms, mêmes arbres ; à l’arrivée à Nice, l’eau des tuiles se calcule presque quatre fois plus vite (2,7 → 0,7 s), à résultat identique. En vol, la cadence ne change pas. Un blocage du calcul des tuiles, vu trois fois sous le profileur, n’est pas revenu en huit arrivées depuis sa correction ; cause probable, pas prouvée.
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
-le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
+le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. Le banc de mutation nomme tous ses domaines en échec ; les onze qui étaient tombés sont réparés, sept à 100 % (30 déc.). La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
 
 **[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Lumière du jour refaite (B11 à B13) : image plus claire, horizon et nuages sans voile rose, heure bleue. Villes : fenêtres visibles à plus d'un kilomètre, enduits par quartier, rues qui ne sont plus vertes, immeubles reposés au sol, arbres lointains ronds (B5, B9, B14). Rivages et postes de pilotage repris (B6, B7). Coût des passes et cadence en vol inchangés sur le mini ; un bruit existant plus visible de jour, dû à l'image plus claire. Autres prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). M1 Max à vérifier.
 
@@ -401,6 +403,136 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 21:30 UTC — La mer proche n'arrête plus l'image quand elle apparaît (branche `feat/mer-optim`, premier lot)
+
+- Contribution à la destination : régularité de l'image en mouvement (§8), données préparées avant l'image (§7).
+- Réalisé : ses programmes de dessin préparés un objet à la fois avant qu'elle paraisse (`src/sea/near/host.ts`) ; ses dernières secondes rejouées en 15 images au lieu d'une, cinq secondes au lieu de huit (`vendor/overclock`, par `scripts/vendor-overclock.ts`) ; par mer d'huile, elle se
+  fabrique enfin (`near-sea.ts leastSwell`) ; son fond et sa houle relus avant qu'elle se montre quand le relief a changé entre-temps (`squares.ts bentElsewhere`). Un ciel noir né de ce lot, vu par Sam à l'écran : le voile d'embruns du dessin à vide, redessiné
+  maintenant à la première image visible (`host.ts arrive`).
+- Preuves : mesuré, kerr-mini, `main` puis la branche. Œil arrêté, plus longue image juste après l'apparition : 1,31–1,33 s puis 0,13–0,18. Délai jusqu'à la mer entière : dans la même fourchette sur les deux codes. E2e `sea-arrival` vert (vols vers Bormes, plus longue image 105 et 136 ms).
+  Tests unitaires `near-sea`, `near-charts`, `bed-squares`. Sondes `near-hitch` et `near-delay`. E2e `sky-lit`, quatre mers dans une page, son témoin à 7 sur 255.
+  Version finale, image courante, deux passages par code : inchangée sur la Terre (bord de l'eau 69–72 ms, large 39–40), 3 à 4 ms de moins sur Edmunds.
+- Limites / transitions restantes : l'eau se prépare en 6 s au lieu de 4 ; cinq secondes de passé, donc une écume un peu moins fournie au premier instant, pas encore vue par Sam ; par mer d'huile, 43,6 → 56,7 ms, le prix de la mer proche là où elle manquait ; une mer refaite alors qu'une autre est affichée rejoue encore
+  son passé d'un coup.
+- Suite : l'accord de Sam sur les images ; ensuite le sol caché sous la mer proche.
+
+### 2026-12-30 21:20 UTC — Les tests à distance : résultats gardés, disque de kerr-mini tenu, une fausse alerte de `topbar-map` (§15)
+
+- Contribution à la destination : les mesures et les e2e passent par kerr-mini ; son disque plein les arrêtait, et un test qui se trompe cache un vrai défaut.
+- Réalisé (`fix/topbar-rendu`, puis `fix/menage-mini`) : à la fin d'un job, tout ce qu'il a écrit va dans `.job`, y est comparé octet par octet, puis sa copie du dépôt part (`scripts/lib/run-slim.ts`, règle de Sam) ; au moindre doute elle reste, et le journal du job le dit. Les résultats ne sont plus jamais effacés tout seuls. Un envoi par un ancien outil ne trompe plus le suivant.
+- `topbar-map` : la capture finie d'elle-même juste avant le clic sur son ✕ n'est plus une faute ; un ✕ hors d'atteinte en reste une. Le jeu n'avait pas de défaut.
+- Mesuré sur kerr-mini : 42 passages terminés allégés à la main, 72,3 → 97,5 Go libres, leurs 704 fichiers de résultats inchangés.
+- Preuves : tests unitaires et vrai lanceur dans un dossier à part, avec témoins (résultat absent ou différent, lien, job coupé, copie demandée).
+- Essayé sur kerr-mini, lanceur de la branche dans un dossier à part : un explorateur (81 s), un e2e (`title-more`, 3 sur 3), un job qui écrit hors de `.job`, un job en échec. Chaque fois la copie part et les résultats sont dans `.job`. `topbar-map`, la seule capture du Ranger : vert.
+- Un lancement de tests bloqué en CI ne retient plus la mise en ligne 45 min sans rien dire : arrêté à 3 fois sa durée connue (15 min au moins), nommé, son journal gardé (`scripts/test-parts.ts`). Vu sur l'explorateur du vol, une fois ; cause non trouvée, au registre.
+- Limites : la capture du 29 décembre finie d'elle-même ne s'est pas reproduite dans la page, seul le test unitaire tient ce cas ; l'envoi depuis un autre Mac n'est pas encore essayé avec ce ménage ; un arbre d'avant la règle envoie son ancien lanceur ; louis-pc garde ses copies tant que son disque a de la place.
+
+### 2026-12-30 20:25 UTC — Onze domaines de preuves voient de nouveau les défauts qui leur échappaient (§15)
+
+- Contribution à la destination : une régression du pupitre, des salles, de l'équipage, des vaisseaux, du pas de tir, de la navette, de l'ordinateur de bord ou du son se voit avant la mise en ligne. La nuit du 30 (run 52732762204), dix de ces domaines étaient sous leur seuil ou leur plancher, et le pupitre n'avait aucun score.
+- Réalisé (branche `feat/mutation-onze`) : des tests de règles, une question par ligne du code, en une seconde (`held-rules`, `craft-taken`, `ascent-rules`, `orbiter-rules`, `pupitre-link`, `formation-off`) et des cas ajoutés aux tests existants. Rien ne change dans `src/`, aucun plancher baissé.
+- Le banc : sa copie emporte tout le dépôt (`devices/` manquait, d'où le pupitre sans score) ; la nuit et le pre-push nomment tous les domaines en échec ; un filtre de tests qui ne nomme plus rien est refusé.
+- Mesuré sur kerr-mini, passages complets : pupitre 197 sur 197, roomheld 121 sur 121 (22,2 % la nuit), crew 28 sur 28, activities 19 sur 19, rooms 39 sur 39, vessels 111 sur 111 (20,7 %), launchpad 114 sur 114.
+- Survivants de la nuit rejoués, passage complet laissé à la CI : obc et orbiter, tous vus ; il en reste deux au son et trois à la montée de la navette (des égalités exactes entre nombres réels, et deux gardes qui ne font que redire l'état). Score attendu : 100, 100, 99,0 et 98,1 %.
+- Vingt et une raisons « équivalent » ajoutées, chacune vérifiée dans le code : des lignes dites deux fois, des égalités impossibles.
+- Limites : les scores des quatre domaines longs et les nouveaux planchers viendront de la prochaine nuit de la CI, chez GitHub.
+- Plus de test automatique de nuit sur les deux Macs (décision de Sam, 30 déc.), les sessions peuvent s'en servir à toute heure : le banc de kerr-mini (J0, contrats, profils) se lance à la main, 25 à 31 min. Documents et textes du tableau de bord corrigés ; tableau de bord non rouvert.
+
+### 2026-12-30 21:10 UTC — Cavalière : plus de faux bancs de sable secs dans la baie (`fix/bancs`)
+
+- Contribution à la destination : un seul sol, juste au bord de l'eau, lu par l'image, le contact et la mer (§7).
+- Réalisé : sur une mer sans marée, une nappe du relevé posée au-dessus de l'eau n'est plus prise pour le fond, même quand le fond mesuré est à moins d'un mètre d'elle (`src/system/shore-relief.ts shapeShore`). Ailleurs, la règle est la même qu'avant.
+- Preuves : `tests/shore-relief.test.ts`, qui échoue sans le correctif et garde une grève à marée au sec. Observé, relief chargé : Cavalière avec la vraie marée, avant et après ([image](docs/progress/mer-proche/cavaliere-bancs-avant-apres.jpg), M1 Max) ; Mont-Saint-Michel et Saint-Malo à la marée moyenne, inchangés (kerr-mini).
+- Limites : le banc de Porquerolles, au registre, n'a pas été revu ; coût non mesuré (une comparaison par point, à la lecture d'une tuile).
+
+### 2026-12-30 20:05 UTC — Les écrans des cockpits sous Linux : le jeu corrigé, mesuré (branche `perf/ecrans-cockpit`)
+
+- **Contribution à la destination** (§8, fil principal régulier) : sous Linux, la copie des écrans ne bride plus la cadence ; elle est au plafond, celle du jeu sans copie.
+- **Réalisé** : dans Chrome sous Linux seulement, les écrans d'une image passent réunis en une `VideoFrame` ([canvas-copy.ts](src/canvas-copy.ts)), avec repli sur la copie simple. Les Macs gardent leur voie.
+- **Mesuré** sur `kerr-cloud` (NVIDIA L4, 1920×1080, site `f38338a` contre le même corrigé) : A320 13,6 → 37,8 images/s, F-35 43,2 → 56,1 ; une copie 9 à 11 → 0,27 ms ; relectures par Chrome 147 → 0 en 2 s. Ancienne copie contre
+  nouvelle, décor encore en route : H145 15,7 → 56,7, EC130 34,2 → 59,2, navette 13,8 → 45,9. Mêmes écrans au texel près ; toucher aussi rapide ([étude](docs/ETUDE-COPIE-ECRANS-COCKPIT.md) §7).
+- **Outils** : `scripts/screen-copy-cdp.ts` et `scripts/orbit-cdp.ts` mesurent un Chrome d'une autre machine, seuls, après une répétition sur la nôtre (`--rehearse`).
+- **Limites** : Ranger, Lander et Endurance non mesurés sous Linux.
+
+### 2026-12-30 18:11 UTC — La copie des écrans du cockpit qui arrête la page sous Linux : la cause et une sonde (branche `perf/ecrans-cockpit`)
+
+- **Contribution** (§8, régularité du fil principal) : la cause des 12 ms par copie vues sur `kerr-cloud` est trouvée dans le code de Chrome 159, et une sonde peut mesurer la copie et deux remèdes sur chaque machine.
+- **Réalisé** : [étude](docs/ETUDE-COPIE-ECRANS-COCKPIT.md) ; sonde `probes/screen-copy` avec ses témoins (12 ms injectés, A/A, image décalée d'un pixel). Remède écrit, pour Chrome sous Linux seulement (`src/canvas-copy.ts`) ; rien ne change ailleurs.
+- **Preuve** : profil de `kerr-cloud` relu (75 copies, médiane 12,3 ms) ; `tests/screen-copy.test.ts`, gardes des e2e, `tsc`. un essai de 25 s montre que la sonde démarre et voit les 12 ms injectés. **Mesuré** : 0,08 à 0,14 ms par copie sur les deux Macs ; 12 à 13 ms sur `kerr-cloud`, où une trace confirme la cause. Le remède essayé par la sonde y donne F-35 41 → 55 images/s, A320 10 → 34. **Non mesuré** : ce remède dans le code du jeu.
+- **Suite** : comparer l'image des écrans réunis, puis mesurer le jeu lui-même sur `kerr-cloud` (accord de Sam).
+
+### 2026-12-30 20:00 UTC — La carte et la mini-carte ne vibrent plus quand l'appareil est posé
+
+- Contribution à la destination : des instruments lisibles et stables (§19, expérience complète).
+- Réalisé (signalé par Sam, 30 déc.) : l'échelle automatique lit la hauteur au-dessus du sol avant de choisir, et hésite moins à la limite entre « posé » et « en vol » ([view.ts](src/ui/chart/view.ts), [jetmap.ts](src/ui/jetmap.ts)). Échelle par défaut et bornes inchangées.
+- Mesuré dans la vraie page (kerr-mini, e2e `cartes-zoom`, 4 s, l'échelle et l'image lues à chaque dessin), avant puis après : F-35 posé au Bourget, mini-carte, 64 changements d'échelle et 118 sauts d'image, puis 0 et 0 ; plein écran, 67 et 241, puis 0 et 0 ; hélicoptère posé à 457 m, 62 et 125, puis 0 et 0. En vol régulier et au plus près à la main : aucun changement d'échelle, avant comme après.
+- Preuves : `tests/chart.test.ts` (l'ancien choix y est vu), `cartes-zoom` (5 cas sur 5 ; trois échouent avec l'ancien code).
+- Limites : à pied et sur les autres mondes, vérifié par le calcul seulement, pas dans la page.
+### 2026-12-30 20:00 UTC — La vue réglée revient telle quelle après l'attente des shaders (`fix/vue-apres-attente`)
+
+- **Contribution à la destination** (§19 : transitions et confort caméra) : la première image d'une scène, quand ses shaders se compilent, est celle qui a été composée.
+- **Réalisé** (accord de Sam pour la version générale) : pendant l'attente, le jeu prend le cockpit, puis rendait la vue précédente en regardant droit devant. L'Himalaya vu de l'orbite montrait la plaine sous le vaisseau.
+  La direction du regard, la cible verrouillée et les réglages des vues extérieures reviennent maintenant tels quels ([piloting.ts](src/controller/piloting.ts) `waitMount`). Une scène, un appareil ou une vue choisi pendant
+  l'attente garde sa propre vue ([wait-view.ts](src/load/wait-view.ts)) ; une nouvelle scène au cockpit recevait à la fin le point de vue de l'ancienne.
+- **Aussi** : après une vraie perte de la carte graphique, quand le navigateur dessine avec le processeur, la page d'échec dit de quitter complètement le navigateur au lieu de recharger ([gpu-loss.ts](src/gpu-loss.ts) `lostLately`). Une
+  machine sans WebGPU ou sans carte garde ses messages.
+- **Preuves** : [scene-look](tests/scene-look.test.ts) (la vraie caméra ; l'ancien retour remis regarde le sol), [wait-view](tests/wait-view.test.ts), [startfail](tests/startfail.test.ts) ; sonde `probes/scene-look` sur kerr-mini, les 35 scènes à vue
+  réglée depuis un vaisseau, au centième de degré ([Himalaya](docs/progress/vue-scenes/himalaya.jpg), [toutes](docs/progress/vue-scenes/planche.jpg)). Dix astres s'ouvraient sur du noir.
+- **Ensuite** (`fix/scene-europe`) : « Europe : Jupiter au-dessus de la glace » était posée sur la face qui ne voit jamais Jupiter ; à 70° O, il se lève à moitié éclairé sur la glace ([image](docs/progress/vue-scenes/europe.jpg)). Un test garde toutes les scènes posées. L'ancien code, même sonde : réglée à 9,2° / 41,5°, rendue à 0° / 0°.
+- **Limites** : les mesures de l'orbite (E-ORB) d'avant ce jour regardaient droit vers le bas, elles ne se comparent plus aux suivantes ; la nouvelle vue n'a pas encore de fiche de coût. Le message de carte perdue n'est pas essayé sous Linux.
+
+### 2026-12-30 18:35 UTC — Le serveur injoignable un moment : la salle est reprise une seule fois, jamais malgré soi
+
+- Contribution à la destination : des parties à plusieurs qui survivent à une coupure (§19, expérience complète).
+- Réalisé (accord de Sam, 30 déc.) : un seul essai de reconnexion à la fois, aucun une fois la salle reprise ou quittée ; quitter la salle pendant qu'elle est reprise n'y ramène plus ([client.ts](src/net/client.ts)). L'attente entre deux essais plafonne à 3 s au lieu de 10, pour revenir aussi vite qu'avant.
+- Mesuré sur kerr-mini, vrai serveur de salles, sans navigateur : une seule arrivée après 1, 2, 8 et 60 s de coupure, contre deux à cinq avant.
+- Preuves : [net-takeback.test.ts](tests/net-takeback.test.ts), 18 tests, dont 11 échouent avec l'ancien code ; le test en échec attendu de `net-rooms` passe et n'est plus marqué ; `net-dock` n'écarte plus ce défaut et passe, l'amarré coupé compris ; explorateurs `room-dock-explore` et `room-explore` à 0 cause.
+- Limites : une vraie panne du serveur en ligne, avec de vrais joueurs, pas essayée.
+
+### 2026-12-30 17:45 UTC — Une coupure de réseau ne jette plus le vaisseau amarré, et les deux joueurs disent la même chose au retour
+
+- Contribution à la destination : des états de vol justes en réseau (§19, expérience complète).
+- Réalisé (accord de Sam, 30 déc.) : après une coupure de plus de huit secondes environ, celui qui n'est plus amarré le redit au retour de l'autre ([netsession.ts](src/ui/netsession.ts)) ; et les 3 s d'attente sans nouvelles de l'hôte se passent sur l'orbite, dernière image comprise ([docking.ts](src/controller/docking.ts)).
+- Mesuré, deux vraies pages, serveur et liaison directe coupés (kerr-mini, e2e `net-dock`) : 2 s, l'amarrage tient ; 8,5 et 15 s, l'amarré est relâché à 0,05 m/s et se retrouve à 0,3 à 0,6 m du port, contre 26 m/s et 250 m avant. L'amarré coupé au lieu de l'hôte, 2 et 15 s : pareil.
+- Preuves : invariant RDOCK-7 de l'explorateur de salle (15 états, 54 transitions, 0 cause), le défaut remis vu ; trois tests de `tests/netport.test.ts` : les deux en orbite échouent avec l'ancien code, le troisième garde le vol près du sol inchangé. Deux anciens tests de l'explorateur attendent désormais que l'annonce arrive chez Bob : leurs quatre défauts remis sont toujours vus.
+- Limites : un autre défaut trouvé, pas corrigé : serveur injoignable une seconde ou plus, la salle est rejointe plusieurs fois et l'amarrage peut se perdre ([PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md), test en échec attendu). `net-dock` l'écarte pour juger le reste. À l'accéléré, et près de Gargantua, pas essayé dans la page.
+
+### 2026-12-30 16:10 UTC — Le souffle de l'hélicoptère sur les deux mers, un fond et une eau plus vrais (`feat/souffle`)
+
+- Contribution à la destination : un seul modèle lu par deux mers (§7) ; l'expérience d'un vol bas sur l'eau (§19).
+- Réalisé : `src/shaders/rotor-wash.wgsl` et `src/sea/rotor-wash.ts`, d'après deux photos de Seahawk en stationnaire (US Navy) : œil sombre, rides, couronne, filets d'écume, brume ; ils suivent la hauteur, la vitesse et le vent, et ce qui
+  est blanc reste sur l'eau derrière l'appareil. Une seule ombre d'appareil sur l'eau au lieu de deux. Au large de la Méditerranée, l'herbier continu et une eau plus sombre, d'après la photo de l'IGN de l'Almanarre.
+- Preuves : test unitaire `rotor-wash` (les deux mers ont le même texte ; le processeur et la carte les mêmes formules) ; e2e `near-wash`, H145 volé par son autopilote, tenu, à 6 et 16 m/s, en montée et en descente, sur les deux mers.
+  Mesuré, M1 Max chaud, image entière : +3,7 ms à 4 m de l'eau, dont 1,8 pour la brume. Regardé par Sam pendant les vols.
+- Choix de Sam (30 déc., images côte à côte) : les filets adoucis ; la nouvelle teinte de l'eau, acceptée telle quelle.
+- Mesuré, kerr-mini, 1280×720, image entière, H145 à 4 m : mer proche 72,0 → 76,9 ms (+4,9, deux passages) ; mer du large 65,6 → 67,9 (+2,4, deux passages). Sans rotor, à moins de 1 ms de `main` : 66,7 et 66,8 contre 67,6 près de la côte, 56,0 et 55,7 contre 56,5 au large.
+- `sea-strand` rendu stable : ses écarts venaient des oiseaux d'Edmunds et d'un pixel au bord de l'eau, pas de l'eau. Seuil inchangé ; 0 à 0,01 % sans défaut, 7,9 % avec le défaut d'origine remis.
+- Vérifié sur le code rebasé : e2e `sea-arrival` (kerr-mini), `near-wash` sur les deux mers, `near-sea`, `near-sound`, `near-edmunds`, `near-edmunds-craft`, `ditching`, `sea-jumps`, `sea-mirror`, `sea-strand` (M1 Max), tous verts ; les huit derniers juste avant
+  que le souffle ne perde son raccourci de calcul.
+- Limites / transitions restantes : la masse ne compte que par la part de poids portée ; pas de vent dans le souffle de la mer du large ; taches de sable tirées au hasard ; trouvés au passage et mis au registre : les faux bancs de Cavalière, la plage de Bora Bora.
+- Suite : l'accord de Sam, puis la fusion ; ensuite la lecture au bord de l'image (`fix/bord-image`).
+
+### 2026-12-30 16:00 UTC — Amarré à personne : l'exercice d'amarrage ne se gagne plus hors de la salle
+
+- Contribution à la destination : des états de vol justes en réseau (§19, expérience complète).
+- Réalisé (demandé par Sam, 30 déc.) : `netHosting`, qui dit qu'un autre joueur est amarré à notre vaisseau, retombe dès que nous quittons la salle, qu'un autre onglet la prend, que la connexion se perd, ou que ce joueur part ou se désamarre ([netsession.ts](src/ui/netsession.ts)). La connexion revenue et lui toujours là, l'amarrage est redit.
+- Preuves : l'invariant RDOCK-6 de l'explorateur de salle (13 états, 48 transitions, 0 cause), le défaut remis dans le contrôleur vu, et cinq tests sur ce que lisent les exercices ; avec l'ancien code, trois échouent. Vrai serveur de salles, sans navigateur : pas essayé dans la page.
+- Vérifié à la lecture : un seul lecteur, `controller/spacecourse.ts fixOf` (leçons, défis et missions à plusieurs). Son jumeau `netDocked` se relâchait déjà en quittant la salle (RDOCK-1 et 2) ; connexion perdue, il se relâche après 3 s sans nouvelles de l'hôte.
+- Limites : si l'hôte est coupé plus de 3 s, le joueur amarré se relâche seul ; l'hôte revenu l'apprend-il toujours ? À vérifier, noté dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+
+### 2026-12-30 15:10 UTC — Edmunds et ce qui flotte entrent dans `main`, avec une plage à rouleaux (§19)
+
+- Contribution à la destination : une seule eau pour deux mondes, et une mer qui n'est plus un sol ; la dernière mer dure du jeu disparaît sur la Terre et sur Edmunds.
+- Réalisé : `feat/mer-edmunds` et `feat/flotte` fusionnées avec l'accord de Sam (30 déc.) : eau vert-bleu gardée, mer qui n'est plus un sol dur acceptée. La scène « Edmunds, la plage à rouleaux » (35,34° N, 158,99° E), en français et en
+  anglais, avec sa vignette. Sa plage ne clignote plus et n'a plus de liseré clair quand on arrive de la mer (vu par Sam). Un appareil replacé après un crash repart sans la fenêtre « CRAFT LOST ».
+  La vitesse d'un œil porté par un appareil se prend à la montre (`src/sea/near/carried.ts`) : à l'horloge de la mer, une image de 0,95 s passait pour un saut, et la boucle de blocage de Bormes pouvait reprendre.
+- Preuves : e2e passés, M1 Max : `near-edmunds`, `near-edmunds-craft`, `near-sea`, `craft-afloat`, `sea-strand`, `sea-jumps`, `sea-mirror` ; kerr-mini : `sea-arrival` (Terre et Edmunds), `ditching`, `near-sound`. Tests unitaires de
+  cette vitesse : 30 à 600 m/s, images de 0,016 à 2 s, aucune reprise ; les deux anciennes règles bouclent. Explorateurs `room-heli`, `room-held` et `modes` verts.
+- Mesuré, kerr-mini, F-35 à 120 m et 110 m/s, avant tout correctif (e612f98cb) puis avec cette version, tout compilé, aucune fenêtre de perte à l'écran : Almanarre, médiane 65 puis 68 ms, pire vingtième 775 puis 93, plus longue
+  1 202 puis 150 ; Bormes, 59 puis 66, 849 puis 87, 1 116 puis 123 ; reprises de l'eau, 12 et 24 puis 0 et 0. Vers la plage d'Edmunds : 68, 88 et 136 ms. Ces chiffres remplacent ceux des entrées de 12:45 et de 13:30.
+- Limites / transitions restantes : la marche d'un mètre au bord de quelques rivages d'Edmunds reste au registre ; les coûts d'Edmunds sur kerr-mini (47 à 77 ms) restent loin de la cible.
+- Suite : la lecture au bord de l'image (`fix/bord-image`), puis l'optimisation (`feat/mer-optim`).
+
 ### 2026-12-30 13:30 UTC — La mer proche en vol : plus de blocage au large de Bormes, plus de dalle dans le reflet (`fix/mer-en-vol`)
 
 - Contribution à la destination : régularité et stabilité de l'image en mouvement (§8).
@@ -412,6 +544,55 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites / transitions restantes : le sol du jeu lit toujours de l'autre côté de l'image sur sa première rangée et sa première colonne ; au registre, à réparer à part. Cadence du vol non mesurée sur M1 Max avec ce correctif.
 - Suite : cette lecture au bord, sur une branche propre ; puis le sol caché sous la mer (`feat/mer-optim`).
 
+### 2026-12-30 11:05 UTC — Optimiser la mer : l'ombre proche d'Edmunds, moitié moins de lectures (branche `feat/mer-optim`)
+
+- Contribution à la destination : performance (§8), à image identique.
+- Réalisé : l'ombre du relief d'Edmunds lit le sol à 8, 20 et 32 m au lieu de six fois (`trace.wgsl` `nearShadow`, `EDM_STEPS_M`). La sonde `sea-budget` coupe aussi les pas proches (`near`), les remet à six (`six`) et sépare les
+  trois noyaux de la forme de l'eau.
+- Preuves : mesuré sur kerr-mini, 3,5 ms rendues en moyenne sur douze paires ; même image à cinq endroits, avec témoins ; erreur moitié moindre sur 70 000 points, tenue par un test unitaire. Détail dans
+  [PLAN-MER-OPTIM](docs/PLAN-MER-OPTIM.md) §3.
+- Limites / transitions restantes : gain non mesuré sur M1 Max ; explorateurs non relancés sur cette branche ; le bord de l'eau sans la mer proche garde son défaut, à montrer à Sam.
+- Suite : P3, la forme de l'eau par pixel, en commençant par la part de chacun de ses trois noyaux.
+
+### 2026-12-30 10:44 UTC — Optimiser la mer : où va le temps, et un premier lot (branche `feat/mer-optim`)
+
+- Contribution à la destination : performance (§8), un gain lu sur l'image entière, plafonné avant d'être codé.
+- Réalisé : la sonde `sea-budget`, qui éteint un réglage ou n'importe quelle passe par son nom ; la part de chaque poste sur trois vues d'Edmunds, trois de la Terre et une approche au ras de l'eau ; l'ombre du relief
+  d'Edmunds arrêtée au plus haut sol possible (`trace.wgsl` et `terrain.ts` `edmundsCeil`). Hors performance : le fond des petites criques suit la mesure voisine (`near-coast.ts` `hint`), plus de tache anguleuse à Porquerolles.
+- Preuves : mesuré sur kerr-mini, 3,4 ms rendues en moyenne sur dix paires à Edmunds, même image à cinq endroits ; plafond éprouvé sur 120 000 points ; chiffres et runs dans [PLAN-MER-OPTIM](docs/PLAN-MER-OPTIM.md).
+- Limites / transitions restantes : aucune cible de cadence atteinte (56 à 75 ms sur kerr-mini) ; gain non mesuré sur M1 Max, où le bruit le dépasse ; explorateurs non relancés sur cette branche ; un essai sans gain retiré.
+- Suite : l'ordre des lots P2 à P8, proposé à Sam ; P2, l'ombre proche d'Edmunds, en premier.
+- Rectificatif (15:10 UTC) : sur les vols de kerr-mini, la fenêtre « CRAFT LOST » couvrait l'écran, l'avion s'étant écrasé pendant une attente ; les images n'avaient pas été regardées. Refaits sans elle, les vols donnent la même
+  conclusion ; les chiffres à retenir sont ceux de l'entrée de 15:10. Et ce premier correctif ne suffisait pas : une image de près d'une seconde relançait la boucle.
+
+### 2026-12-30 08:45 UTC — Ce qui flotte : les appareils sur l'eau, les bateaux à l'ancre (branche `feat/flotte`)
+
+- Contribution à la destination : la mer dessinée est celle que la simulation lit (§7, une responsabilité commune avant plusieurs lecteurs) ; l'expérience complète au bord de l'eau (§19).
+- Réalisé : une seule flottaison pour tous les appareils et pour deux mondes (`src/sea/float.ts`, `hulls.ts`, `water-here.ts`, `controller/afloat.ts`) ; Ranger et Lander à flot sur la Terre et sur
+  Edmunds, qui en repartent ; A320, F-35 et navette qui amerrissent, se remplissent et coulent, ou se brisent ; les flotteurs des hélicoptères sur les vagues au lieu d'un plan immobile ; leur coque dans
+  l'eau dessinée ; voiliers et bateaux à moteur à l'ancre dans les criques (`game/moorings.ts`, deux coques nouvelles, `scripts/build-boats.ts`). La mer n'est plus un sol dur.
+- Preuves : tests unitaires sur le contrôleur réel (`craft-afloat`, `sea-float`, `water-here`, `moorings`, `heli-world`) ; observé sur M1 Max dans la vraie page (e2e `craft-afloat` : chaque appareil suit la vague
+  dessinée à 9 cm près au plus, en médiane ; e2e `moorings`) ; images et chiffres dans [PLAN-CE-QUI-FLOTTE](docs/PLAN-CE-QUI-FLOTTE.md) §6.
+- Complété le même jour (09:50 UTC) : A320, F-35 et Ranger volés à la main jusqu'à l'eau dans la vraie page (e2e `ditching`) ; un appareil à flot, puis qui coule, vu par un autre joueur, deux pages en salle (e2e
+  `net-afloat`) ; sauvegarde éprouvée par test. Coût des bateaux mesuré sur kerr-mini : environ 2 ms avec un appareil à l'écran. Deux défauts vus sur ces images et réglés : le mur d'eau et la tempête levés par un
+  appareil qui glisse (`near-sea.ts` `glided`), la vue de poursuite qui passait sous l'eau (`piloting.ts` `eyeOverGround`).
+- Limites / transitions restantes : navette non essayée ; durées à flot du F-35 et de la navette estimées ; en salle, chaque page a sa propre vague ; la rediffusion ne garde pas l'état « à flot ».
+- Suite : une approche complète jusqu'à l'eau, la gerbe et le son de l'impact, puis l'optimisation.
+
+### 2026-12-30 07:04 UTC — La mer d'Edmunds, la même que sur Terre (branche `feat/mer-edmunds`)
+
+- Contribution à la destination : une seule mer proche pour deux mondes, par un contrat de monde (§7, §19) ; une sonde de lumière juste sur les mondes de Gargantua.
+- Réalisé : `src/sea/world.ts` (figure, niveau, sol de chaque monde) ; la houle d'Edmunds vers son étoile et ses réglages dans le panneau météo ; ses fonds creusés sous l'eau seule
+  (`edmundsSeabed`, CPU et shader) ; l'eau de ses canyons ; la vue sous l'eau, le son, le marcheur ; l'air de Gargantua dans la sonde, qui manquait ; la mer du large qui reflète ce ciel ;
+  l'eau recouverte n'est plus ombrée. Dans le cœur commun : le sable fondu dans la plage sur les rivages un peu raides, le fond caché par sa pente à la couleur du sable.
+- Preuves : observé sur M1 Max aux cinq rivages (e2e `near-edmunds`, sans erreur GPU), sous l'eau en B, C et E ; e2e `near-sea` de l'Almanarre vert ; tests unitaires, dont la terre et le trait de côte
+  qui ne bougent pas ; mesuré sur kerr-mini avant l'optimisation : +21 à +43 ms (tableau dans [PLAN-MER-EDMUNDS-AAA](docs/PLAN-MER-EDMUNDS-AAA.md) §6).
+- Complété le même jour : couchant, nuit, orage et nuages observés ; souffle, ombre, marcheur éprouvés (e2e `near-edmunds-craft`) ; le Ranger regardé sur Edmunds, Mann et Miller avant et après la sonde ;
+  l'eau non ombrée rend 13 à 36 ms sur kerr-mini, mesuré ; le sol d'Edmunds éclairé par la lueur du couchant.
+- Limites / transitions restantes : le son pas écouté ; Gargantua au ras de l'eau pas regardé ; une image prend 47 à 77 ms sur kerr-mini, aucune cible de cadence atteinte sur Edmunds.
+- Suite : ce qui flotte, sur les deux mondes, puis l'optimisation, le sol d'Edmunds d'abord.
+
+
 ### 2026-12-30 12:45 UTC — Voler près d'une côte sans que l'image se fige (`fix/mer-en-vol`)
 
 - Contribution à la destination : régularité (§8) ; travail borné par image au lieu d'un bloc (pratique « préparer les données avant la frame »).
@@ -420,6 +601,24 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   Mêmes hauteurs au bit près (six tests) ; images en mouvement à 30 et 110 m/s comparées à `main` ; `near-sea` et `near-sound` passent ; 22 explorateurs touchés, 159 tests, un échec sous charge repassé vert seul (15 sur 15).
 - Limites / transitions restantes : à Bormes, un blocage d'environ 0,9 s par seconde demeure sur kerr-mini, d'une autre cause ; une dalle passagère dans le reflet, déjà en ligne. Les deux sont au registre.
 - Suite : la cause des blocages de Bormes, puis l'ordre de `docs/PLAN-MER-OPTIM.md` (branche `feat/mer-optim`).
+- Rectificatif (15:10 UTC) : les vols de kerr-mini étaient couverts par la fenêtre « CRAFT LOST » ; chiffres refaits dans l'entrée de 15:10, même conclusion (médiane de l'Almanarre : 65 et 68 ms, pas 55 et 54).
+
+### 2026-12-30 08:46 UTC — Les preuves de l'hélicoptère et du drone voient les défauts qui leur échappaient (§15)
+
+- Contribution à la destination : une régression dans le vol de l'hélicoptère ou du drone se voit avant la mise en ligne. Les deux domaines étaient sous leur plancher la nuit du 29 (run 52505067044 :
+  hélicoptère 92,1 % pour 93,1 %, drone 96,5 % pour 97,3 %).
+- Réalisé (branche `feat/mutation-heli-drone`, `c9256a37f`) : des cas nouveaux dans `tests/heli-orders.test.ts` et sept fichiers `tests/dronesim-*` ; rien ne change dans `src/`.
+- Le banc (`scripts/mutate.ts`) se trompait de deux façons, toutes deux vers le bas : 13 raisons « équivalent » attachées à un numéro de ligne ou à un texte disparu rendaient leurs mutants aux survivants ; la
+  couverture de Bun, qui compte parfois 0 sur une ligne exécutée, faisait sauter le test qui voyait le défaut. Une raison se nomme désormais par son texte, un test refuse celle qui ne nomme plus rien, et un mutant
+  n'est dit survivant qu'après tous les tests qui chargent son fichier.
+- Preuves (kerr-mini) : hélicoptère, passage complet, **841 mutants vus sur 845 = 99,5 %** (`mutation-heli.json`). Trois équivalences ajoutées, chacune avec sa raison vérifiée. Drone : les 21 survivants
+  rejoués sont tous vus ; **passage complet non refait** (arrêté à 16 mutants sur 764, sans survivant), donc aucun score : la nuit de la CI le dira. Aucun plancher modifié. `tsc`, Biome, `check:proofs` et `check:tests` (377 tests) verts.
+- Limites : quatre mutants de l'hélicoptère survivent, sans excuse inventée. L'un vient d'une imprécision du jeu, notée dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md) et non corrigée : le rotor contre le
+  bord d'un sapin. Le domaine `rooms`, sous son plancher aussi, est hors de ce lot.
+- Raccord avec « ce qui flotte » (`ce6501977`, 30 déc. 15:39 UTC, kerr-mini) : les trois mutants des lignes ajoutées à l'hélicoptère et les deux de `roomheli` sont vus ; les 66 autres rejoués donnent les mêmes
+  quatre survivants. Le passage complet (841 sur 845) date d'avant ce raccord.
+- Suite : fusionnée dans `main` avec l'accord de Sam (30 déc.) ; la nuit suivante donnera le score du drone et les planchers (`--fetch`). Puis onze autres domaines sous leur plancher ou sans score
+  (run 52732762204), confiés à la même session par Sam.
 
 ### 2026-12-30 05:35 UTC — La console de l'équipage et le drone sur la carte du jeu (§19, §7)
 
@@ -488,7 +687,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   ([planche](docs/progress/mer-proche/film-bord-de-mer-2026-12-30.jpg)) ; aucune image isolée fautive (`film-mend`) ; −16,0 LUFS, crête −2,2 dBFS ; `tsc`, `check-wgsl` 122 sur 122, tests du code touché.
 - **Non vérifié** : le son n'a été que mesuré, pas écouté ; le film HDR10 n'a pas été vu sur un écran HDR ; les explorateurs et la suite complète n'ont pas tourné sur cette branche.
 - **Limites** : le ferry et les voiliers du trafic restent des boîtes de près ; à En-Vau, des arbres flottent au-dessus de la crête et des éclats de relief noircissent l'eau (hors cadre).
-- **Suite** : l’avis de Sam sur le film.
+- **Suite** : l’avis de Sam sur le film. **Reçu le 30 déc.** (relayé par la session de coordination) : « c'est bien » ; rien à refaire. Il n'a rien dit de la publication : le film reste local.
+
 ### 2026-12-30 03:45 UTC — Le fond marin reste celui qui est mesuré (branche `feat/mer-aaa`)
 
 - **Contribution** (§8, streaming : la donnée utile gardée jusqu'à son remplacement) : les profondeurs mesurées du rivage où l'on est ne sont plus jetées par les demandes du relief lointain.

@@ -74,7 +74,7 @@ export interface ContractRow {
   detail: string;
   ok: boolean | null;
   at: number | null;
-  /** its last night on kerr-mini (scripts/nightly-bench.ts: docs/progress/verification/nightly-contracts.jsonl), or none */
+  /** its last run by kerr-mini's bench, started by hand since 30 Dec 2026 (scripts/nightly-bench.ts: docs/progress/verification/nightly-contracts.jsonl), or none */
   night: { at: string; ok: boolean; commit: string; host: string; note?: string; nights: number; passed: number } | null;
 }
 /** A declared machine (or the interface's graph) drawn for the view: its edges coloured by what holds them. */

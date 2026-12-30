@@ -389,6 +389,11 @@ describe("a drone race in the game (DS10)", () => {
     expect(d.race(null)).toMatch(/race left/i);
     expect(d.state()!.race).toBeNull();
     d.race("bourget");
+    // (⇧X: the race again from its line, whatever it was at)
+    const begun = run.c.droneRace!;
+    d.relaunch();
+    expect(run.c.droneRace).not.toBe(begun);
+    expect(run.c.droneRace!.course).toBe(begun.course);
     expect(run.c.switchVessel("f35")).toBeFalsy();
     expect(run.c.droneRace ?? null).toBeNull();
   });

@@ -14,6 +14,7 @@ import { hang, HOIST, HOOK, lean, type LoadKind, LOADS } from "../heli/line";
 import { GO, GO_TOPS, type Go, goStep, newGo, type StripPlan } from "../heli/nav";
 import { seaTide } from "../sea/tide";
 import { geoidN } from "../system/geoid";
+import { surfaceHere, waterHere } from "../sea/water-here";
 import { unitsFor } from "../ui/unitsys";
 import {
   avionics,
@@ -50,14 +51,14 @@ import { t, tf } from "../i18n";
 import type { Vec3 } from "../math/vec3";
 import type { MountPose } from "../mounts";
 import { fromBodyFixed, groundHere, groundVelocity, inPlatform, platformUnder, reliefKnown, toBodyFixed } from "../system/our-surface";
-import { sceneryContact } from "../system/scenery-contact";
+
 import type { Collider } from "../drone/colliders";
 import { worldColliders } from "../drone/world-colliders";
 import { CARRIER, type CarrierId, carrierPose, fromDeck } from "../game/carrier";
 import { VL_SPOT } from "../game/deckland";
 import { CLEAR, clearSpot, type HeliWorld, type Struck, topNear } from "../heli/world";
 import { bodyAxes, daysOf, M_METRES, solarBody } from "../system/solar";
-import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
+import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { C_MPS } from "../units";
 import { isHeli, VESSELS } from "../vessels";
 import { weatherHere } from "../weather";
@@ -197,9 +198,8 @@ export const heliLoss = (F: HeliFlight) =>
     : F.struck === "water" && F.lost !== "ground" && F.lost !== "rotor"
       ? t("It went under: its floats were not out")
       : tf(LOST[F.lost], t(STRUCK[F.struck]));
-/** its floats full in so long [s]; out under this airspeed only [m/s]; the sea is no higher than this over its level [m] */
+/** its floats full in so long [s]; out under this airspeed only [m/s] */
 const FLOAT = { fill: 1.2, most: 41, near: 1.2 } as const;
-const SEA_M = 0.3;
 /** set down over the water, it hovers this high instead [m] */
 const OVER_SEA = 15;
 /** What is there besides the ground: the drone's solids, the ships' decks and the pads now, the water. */
@@ -210,12 +210,10 @@ const worldOf = (c: CameraController): HeliWorld => {
     deck: (q) => platformUnder("earth", units(q), c.nowTime()),
     hull: (q) => inPlatform("earth", q, c.nowTime()),
     here: (lat, lon) => groundHere("earth", lat * DEG, lon * DEG),
-    wet(lat, lon) {
-      const h = earthGround(lat, lon);
-      if (h === null) return false;
-      // (the scenery's own water, else the sea's level where nothing is known of the ground — a polder is no sea)
-      const S = sceneryContact();
-      return S ? S.water(geodeticToCart(WGS84_A, WGS84_F, lat, lon, h)) : h - geoidN(lat, lon) - seaTide() <= SEA_M;
+    wet: (lat, lon) => !!waterHere("earth", lat, lon),
+    swell(lat, lon) {
+      const s = surfaceHere("earth", lat, lon);
+      return s === null ? 0 : s - geoidN(lat, lon) - seaTide();
     },
   };
 };

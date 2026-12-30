@@ -205,7 +205,7 @@ export function waterSurface({fields,tiles,waves,picture,ripples=null,caustics=n
   // (Where a scene has drawn no ground under the water, or ends it somewhere,
   // the water looks as it does over sand.)
   const bare=here.z
-  const body=back.mul(.5).div(back.mul(-.48).add(1)).add(through.mul(bare.mul(.22))).toVar()
+  const body=back.mul(.5).div(back.mul(-.48).add(1)).add(through.mul(vec3(.19,.155,.095).mul(bare))).toVar()
   // Into a wall of water one looks from the side. What lights it comes in from
   // above, through its top and its back, and fades on the way down to where one
   // looks: so the front of a wave is bright green under its crest and dark at

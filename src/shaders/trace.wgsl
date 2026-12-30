@@ -2692,6 +2692,9 @@ var<private> REL_SH: f32 = 1.0;
 var<private> HZ_SKIP: bool = false;
 var<private> EDM_H: f32 = -1e9; // (near Edmunds: the ground's height [m] — its strata & biomes, planetAlbedo)
 var<private> EDM_DEPTH: f32 = 0.0; // (near Edmunds: bathymetric water depth [m] on inland seas & canyon rivers)
+var<private> EDM_OVER: f32 = 0.0; // (its ground's height over the sea there [m], under it less than 0)
+// (Edmunds's relief at the raster's point [m], as read there: its direction, its height)
+var<private> RELIEF_HELD: vec4f = vec4f(0.0, 0.0, 0.0, -1e9);
 var<private> EDM_CANYON: f32 = 0.0; // (near Edmunds: incised canyon intensity 0..1 for AO & oasis floor)
 var<private> EDM_SLOPE: f32 = 0.0; // (near Edmunds: 1 - dot(n, up) so strata appear only on steep cliffs)
 var<private> EDM_ROUGH: f32 = 0.78; // (near Edmunds: per-biome PBR roughness)
@@ -4990,10 +4993,15 @@ fn reliefStep(surf: u32, q: vec3f, foot: f32, mR: f32, tSec: f32) -> f32 {
   if (!hasDem(surf)) { return base; }
   return base + demFine(q, foot, true);
 }
+// Edmunds's ground cut in parts, a measure (PLAN-MER-OPTIM): liteSkip's bits that only the Earth's ground reads, theirs on this world —
+// 64 the relief's normal, 128 the relief read and marched as before 30 Dec 2026, 256 the water's depth its own point's, 32 the clouds' shadow, 262144 the fine ground and its ripples, 131072 the whole of it (a flat colour); its rocks are 512, its
+// shadows 4, as everywhere
+fn edmCut(bit: u32) -> bool { return gargantuaNear() && (liteSkip() & bit) != 0u; }
 // Edmunds' planet-scale climate & tectonic fields (terrain.ts edmundsMacro, identical — cached over ~25 km so nearShadow & reliefNormal evaluate it ONCE):
 // col[0] = (landRaw, humid, tect, volc), col[1] = (polar, erg, oasis, mesaZone)
 fn edmundsMacro(q: vec3f) -> mat2x4f {
   if (dot(q, EDM_MACRO_Q) > 0.99999) { return EDM_MACRO_C; }
+
   var n = array<f32, 6>(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
   let freqs = array<f32, 6>(2.2, 2.2, 2.9, 4.2, 4.4, 6.8);
   let offs = array<f32, 6>(5.7, 19.3, 1.1, 8.1, 5.2, 13.4);
@@ -5043,6 +5051,19 @@ fn edmundsCaldera(q: vec3f, foot: f32) -> f32 {
 }
 
 // Edmunds' relief (terrain.ts edmundsSample, identical — continuous fractional-octave LOD, zero clipmap seams, cached macro):
+// the seabed near the shores (terrain.ts edmundsSeabed, identical): nothing at the depth 0, the shoreline cannot move
+const SEABED_DROP = 5.0;
+const SEABED_LENGTH = 0.8;
+fn edmundsSeabed(depth: f32, landRaw: f32) -> f32 {
+  if (depth <= 0.0) { return 0.0; }
+  return depth + SEABED_DROP * smoothstep(0.06, 0.02, landRaw) * (1.0 - exp(-depth / SEABED_LENGTH));
+}
+// The highest ground that climate M can make [m] (terrain.ts edmundsCeil, identical): each layer of edmundsRelief at its most
+fn edmundsCeil(M: mat2x4f) -> f32 {
+  let tect = M[0].z; let volc = M[0].w;
+  return max(M[0].x * 1250.0, 0.0) + 850.0 * M[1].w + 4300.0 * tect * tect + 1850.0 * volc
+    + 130.0 + 230.0 * tect + 150.0 * volc + 95.0 * M[1].w + 44.0 * M[1].y + 32.0 + 280.0 * M[1].x;
+}
 fn edmundsRelief(q: vec3f, foot: f32, mR: f32) -> f32 {
   let M = edmundsMacro(q);
   let landRaw = M[0].x;
@@ -5136,7 +5157,8 @@ fn edmundsRelief(q: vec3f, foot: f32, mR: f32) -> f32 {
     h = mix(h, 380.0, flat);
   }
   if (!NO_OWN) {
-    EDM_DEPTH = max(-h, 0.0);
+    EDM_OVER = h;
+    EDM_DEPTH = edmundsSeabed(-h, landRaw);
     EDM_CANYON = canyon;
   }
   return max(h, 0.0);
@@ -5388,8 +5410,12 @@ fn reliefNormal(surf: u32, qb: vec3f, t: f32, tSec: f32, minFoot: f32) -> vec3f 
   let t2 = cross(qb, t1);
   // (the three samples in a loop: one copy of the relief — P9; countdown j=2,1,0 leaves EDM_DEPTH/EDM_CANYON/MANN_CREV exact at qb)
   var hs: array<f32, 3>;
+  // (the raster's pixel has read this very point just before — bodyLite —: not read again)
+  let held = RELIEF_HELD.w > -1e8 && all(RELIEF_HELD.xyz == qb) && minFoot == 0.0 && !edmCut(128u);
+  let own = vec2f(EDM_DEPTH, EDM_CANYON);
   for (var jj = 0u; jj < 3u; jj++) {
     let j = 2u - jj;
+    if (held && j == 0u) { hs[0] = RELIEF_HELD.w; EDM_DEPTH = own.x; EDM_CANYON = own.y; continue; }
     let qj = select(qb, normalize(qb + select(t1, t2, j == 2u) * e), j > 0u);
     hs[j] = reliefBase(surf, qj, foot, mR, tSec);
   }
@@ -5464,7 +5490,8 @@ fn nearAir(look: vec3f, tEnd: f32, k: u32) -> Air {
       let ang = acos(clamp(cs, -1.0, 1.0));
       let pw = max(beam() * 1.15, 0.00025);
       let u2 = min(ang / 0.00566, 1.0);
-      o.L += lt.e * o.T * (smoothstep(0.00566 + pw, 0.00566 - pw, ang) * (0.42 + 0.58 * pow(sqrt(max(1.0 - u2 * u2, 0.0)), 0.65)) * 70.0 + exp(-ang / 0.018) * 2.4 + exp(-ang / 0.075) * 0.24);
+      // (the probe that has its star as a light of its own: no disc)
+      o.L += lt.e * o.T * (select(1.0, 0.0, probeNoStar) * smoothstep(0.00566 + pw, 0.00566 - pw, ang) * (0.42 + 0.58 * pow(sqrt(max(1.0 - u2 * u2, 0.0)), 0.65)) * 70.0 + exp(-ang / 0.018) * 2.4 + exp(-ang / 0.075) * 0.24);
     }
     // High-altitude wispy cirrus shell at 7.5 km — skipped below 30 km when Lot 5 volumetric weather clouds (P.wx) are active
     let ro = -P.near0.xyz;
@@ -5546,6 +5573,8 @@ fn nearHorizon(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32) -> f32 {
   }
   return hz;
 }
+// Edmunds' second and third shadow steps [m]: the third a hair under the near reach where the map takes over (renderer.ts BODY_SUN_NEAR_M)
+const EDM_STEPS_M = vec2f(20.0, 31.99);
 fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f32 {
   // (the horizon map first — H3: the Sun under it, nothing else read —; earthNear's caller reads it itself, after its fade)
   var hz = 1.0;
@@ -5563,6 +5592,13 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
   let hmax = select(reliefTop(surf), reliefMax(surf) + demTop(q, select(6.0e4, 2.0e4, airless(surf))), hasDem(surf)) / mR;
   let p0 = q * (1.0 + h / mR);
   if (dot(L, q) < -0.2) { return 0.0; } // (the night side: in the planet's own shadow)
+  // (Edmunds: no higher than its climate here makes — it is the pixel's own for 28 km about, edmundsMacro's cache —, and the penumbra over it: a beach's
+  // ray was marched up to 6 km, through a relief of sixteen octaves a step, for mountains that are not there. The same image)
+  var top = vec2f(hmax, 0.0);
+  if (surf == 2u && !edmCut(128u)) {
+    let ceil = max(edmundsCeil(edmundsMacro(q)), 420.0);
+    if (ceil - h < 2.5e4 * dot(L, q)) { top = vec2f(min(hmax, (ceil + 1.0) / mR), 0.0087); }
+  }
   // (the steps' cheap ground against the point's own: their difference there taken off — no self-shadow)
   var b0 = 0.0;
   if (hasDem(surf)) { b0 = demFine(q, foot, true) - demFine(q, foot, false); }
@@ -5590,12 +5626,13 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
   var s = 1.0;
   // (Mars's — earthNear's, NEAR_KIND 2 —: from 8 m, steps a 0.4 longer — its relief has no occluder under a few metres, and a
   // low Sun's ray took its 56 steps through every lit pixel: a third of the frame at sunset)
+  var over1 = 1e9;
   var d = max(select(0.5, 8.0, marsLike() || surf == 2u), foot) / mR * exp2(0.3 * RND);
   for (var i = 0u; i < 56u; i++) {
     cost(2u);
     let pp = p0 + L * d;
     let r = length(pp);
-    if (r - 1.0 > hmax) { break; }
+    if (r - 1.0 > top.x + top.y * d) { break; }
     // (past the near reach: on where the ray leaves the map's patch — the map's shadow taken below)
     if (!resumed && d * mR > reach) {
       resumed = true;
@@ -5621,6 +5658,22 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
     let cl = (r - 1.0 - hh) * mR + 0.5 + select(0.01, 0.0025, surf == 2u) * d * mR;
     s = min(s, smoothstep(-1.0, 1.0, cl / (d * mR * 0.0087)));
     if (s <= 0.0) { break; }
+    // (Edmunds: from its first step to 20 m, then to 32 — its finest layer's waves are 70 m long, the ground there nearly a plane: three reads of sixteen
+    // octaves, half as far from a march in steps of 3 % as the six they replace, tests/edmunds-shadow-steps.test.ts. A centimetre's margin: in f32 a
+    // step could read as short of itself, and never leave)
+    if (surf == 2u && !edmCut(16384u)) {
+      if (d * mR < EDM_STEPS_M.y - 0.01) {
+        over1 = EDM_OVER;
+        d = select(EDM_STEPS_M.y, EDM_STEPS_M.x, d * mR < EDM_STEPS_M.x - 0.01) / mR;
+        continue;
+      }
+      // (the shore is drawn by the depth this march leaves behind it, 26 to 32 m towards the star by the frame's draw — a defect of before 30 Dec 2026,
+      // docs/PROBLEMES-A-REGLER.md: the point's own is behind liteSkip 256, for Sam to see —: left as it was, between the last two reads)
+      if (over1 < 1e9) {
+        EDM_DEPTH = edmundsSeabed(-mix(over1, EDM_OVER, 0.5 + 0.5 * RND), EDM_MACRO_C[0].x);
+        over1 = 1e9;
+      }
+    }
     // (the light probe's texels wide: its shadows coarser; Edmunds: tight 1.24 near < 800 m, fast 1.40 past the 2048² relief map)
     d *= select(select(select(select(select(1.23, select(1.24, 1.4, d * mR > 800.0), surf == 2u), 1.3, airless(surf)), 1.6, far), 1.4, marsLike()), 1.6, probeBeam > 0.0);
   }
@@ -5834,7 +5887,8 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
   let qb = hit.qb;
   let surf = u32(bodies[BV * k + 2u].z);
   let tSec = P.time.x * P.near5.w;
-  let n0 = select(normalize(fromBody(qb)), reliefNormal(surf, qb, t, tSec, 0.0), reliefMax(surf) > 0.0 && bodyKind(k) != 0u);
+  var n0 = normalize(fromBody(qb));
+  if (reliefMax(surf) > 0.0 && bodyKind(k) != 0u && !(surf == 2u && edmCut(64u))) { n0 = reliefNormal(surf, qb, t, tSec, 0.0); }
   // (a star and Gargantua's worlds — Edmunds, the light probe's below —: in their kernels alone, gargantuaNear)
   if (gargantuaNear() && bodyKind(k) == 0u) {
     // a star: limb darkening in the camera frame, its granulation fixed on it
@@ -5858,7 +5912,11 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
       if (airless(surf) && P.fine0.w > 0.5 && P.fine0.w < 1.5 && foot < 1.0) { hs = max(hit.h, fineHeight(toBody(look * t) * P.near4.w + P.fine1.xyz)); }
       if (!NEAR_SHADOW_OFF) {
         SUN_N = toBody(n0);
+        // (Edmunds's water's depth and canyon, read below, are those of the march's last near step, up to 30 m towards the star. This point's own — liteSkip
+        // 256 — take the drawn shore some ten metres up the beach, on an edge in steps: PROBLEMES-A-REGLER, for Sam to see first, 30 Dec 2026)
+        let own = vec2f(EDM_DEPTH, EDM_CANYON);
         sh = nearShadow(surf, qb, hs, toBody(P.near4.xyz), foot, tSec);
+        if (edmCut(256u)) { EDM_DEPTH = own.x; EDM_CANYON = own.y; }
         SUN_N = vec3f(0.0);
       }
       // (and the Ranger's, the ground within reach of it)
@@ -5926,6 +5984,7 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
           shEdm *= rl.w;
         }
         // Fine 16 m -> 25 cm rock grain & stones (damped on smooth sand ergs; anti-aliased step avoids on-foot shimmer)
+        if (!edmCut(262144u)) {
         let e = max(foot * 2.0, 0.08);
         let h0 = fineGround(x, foot);
         let g = ((fineGround(x + a1 * e, foot) - h0) * a1 + (fineGround(x + a2 * e, foot) - h0) * a2) / e;
@@ -5938,6 +5997,7 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
           let rp = dot(x, a1 * 0.78 + a2 * 0.62) * 16.0 + 1.8 * gnoiseI(vec3i(P.fine0.xyz) >> vec3u(2u), x * 0.25);
           let rip = cos(rp) * 0.18 * sandW;
           nw = normalize(nw - fromBody((a1 * 0.78 + a2 * 0.62) * rip));
+        }
         }
       }
       EDM_H = hit.h;
@@ -5968,7 +6028,7 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
       var clOrb = 0.0;
       let nCl = select(1u, 2u, orbMix > 0.01);
       for (var ci = 0u; ci < nCl; ci++) {
-        if (ci == 0u && !sunUp) { continue; }
+        if (edmCut(32u) || (ci == 0u && !sunUp)) { continue; }
         let shH = mix(7500.0, 26000.0, orbMix);
         let qCl = select(qb, normalize(qb + Lb * (shH / (P.near4.w * max(dot(qb, Lb), 0.16)))), ci == 0u);
         let cv = edmundsCloud(qCl, tSec, ci == 1u);
@@ -5987,7 +6047,8 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
           SEA_D = toBody(look) * (t * P.near4.w);
           let sw = seaWavesFft(qb, P.sea[0].xyz, P.sea[1].xyz, foot);
           nw = normalize(mix(up, normalize(fromBody(sw.n)), shoreCalm));
-          let fftRough = clamp(sqrt(sw.vu + sw.vc + P.seafft[2].x + P.seafft[2].y) * 1.45, 0.035, 0.42);
+          // (the roughness of the slopes themselves: 1.45 times it, the star's path past the near sea was half as wide again as on it)
+          let fftRough = clamp(sqrt(sw.vu + sw.vc + P.seafft[2].x + P.seafft[2].y), 0.035, 0.42);
           rough = mix(rough, fftRough, shoreCalm);
           let caustic = 1.0 + 1.5 * clamp(1.0 - sw.foam, -0.25, 0.5) * exp(-depth / 12.0) * smoothstep(2.5, 0.1, foot);
           A *= caustic;
@@ -6021,7 +6082,10 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
       let spec = D * F * Gv * nl * mix(select(0.55, 1.0, depth > 0.0), 0.55 * waterSpecW, orbMix);
       // AAA cinematic sun-to-sky contrast (~7:1): vivid golden K2 sunlight vs deep cool Rayleigh-indigo relief shadows!
       let skyVis = (0.42 + 0.58 * dot(nw, up)) * ao;
-      let skyCol = mix(vec3f(0.38, 0.24, 0.16), vec3f(0.18, 0.36, 0.78), smoothstep(0.0, 0.45, muSun)) * (0.085 + 0.125 * muSun) * dayGate;
+      let skyCol = mix(vec3f(0.38, 0.24, 0.16), vec3f(0.18, 0.36, 0.78), smoothstep(0.0, 0.45, muSun)) * (0.085 + 0.125 * muSun) * dayGate
+        // (dusk's own glow: with the star 3° up the sky lights level ground by (0.33, 0.15, 0.07) of it, read from the light probe at 18° N 93° E,
+        // 30 Dec 2026 — a tenth of that was here, a black beach under an orange sky —; at 15°, what is above is right)
+        + vec3f(0.30, 0.13, 0.055) * smoothstep(0.2, 0.05, muSun) * dayGate * (1.0 - orbMix);
       let bounceCol = vec3f(0.56, 0.31, 0.14) * (0.11 * muSun * dayGate * (1.0 - skyVis));
       let nightFill = vec3f(0.0020, 0.0030, 0.0050) * skyVis;
       var col = sunE * ((A * nl * 1.38 * (1.0 - F) + vec3f(spec) * 1.15) * shEdm * rs * dayGate + A * (skyCol * skyVis + bounceCol + nightFill));
@@ -6039,9 +6103,28 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
         // Fresnel sky dome reflection on inland seas & rivers (blended smoothly across 2.5 m shoreline)
         let rDir = reflect(-V, nw);
         let rEl = clamp(dot(rDir, up), 0.0, 1.0);
-        let reflSky = mix(vec3f(0.64, 0.48, 0.34), vec3f(0.18, 0.38, 0.78), pow(rEl, 0.55)) * (0.18 + 0.45 * muSun) * dayGate + vec3f(0.004, 0.006, 0.01);
-        let Fr = (0.02 + 0.98 * pow(1.0 - clamp(dot(nw, V), 0.0, 1.0), 5.0)) * waterSpecW * (1.0 - orbMix);
-        col = mix(col, sunE * reflSky, Fr * 0.88) + sunE * vec3f(spec) * shEdm * rs * dayGate * 0.85 * waterSpecW * (1.0 - orbMix);
+        var reflSky = sunE * (mix(vec3f(0.64, 0.48, 0.34), vec3f(0.18, 0.38, 0.78), pow(rEl, 0.55)) * (0.18 + 0.45 * muSun) * dayGate + vec3f(0.004, 0.006, 0.01));
+        // (the sky that is there, the light probe's, as the near sea and the Earth's have it — ME1, 30 Dec 2026: the written one, sand-coloured
+        // whatever the sky, drew a band along the horizon past the near sea's reach. The probe's is white-balanced already: main's wb undone)
+        if (P.seafft[0].x > 0.5 && P.seafft[6].z > 0.0) {
+          let up2 = normalize(rDir + up * (max(-2.0 * dot(rDir, up), 0.0) + 0.02));
+          let ll = max(luminance(sunE), 1e-30);
+          reflSky = mix(reflSky, seaSkyRadiance(toBody(up2), rough) * mix(vec3f(ll), sunE, 0.28) / ll, P.seafft[6].z);
+        }
+        // (under the weather's decks, which the probe has not: their own light by their cover and thickness, as edmunds-clouds.wgsl march lights them
+        // from below — a storm's brown ceiling was mirrored to 700 m and a clear day's blue beyond)
+        if (wxOn) {
+          let deck = 1.0 - (1.0 - P.wx[1].z) * (1.0 - P.wx[2].z) * (1.0 - 0.5 * P.wx[3].z);
+          let tauD = P.wx[1].z * P.wx[1].w + P.wx[2].z * P.wx[2].w;
+          let dusk = mix(vec3f(1.0, 0.44, 0.18), vec3f(0.99, 0.96, 0.91), smoothstep(-0.02, 0.34, muSun));
+          let lit = dusk * (0.26 * exp(-0.25 * tauD) + 0.2 * exp(-0.07 * tauD)) * dayGate + vec3f(0.56, 0.35, 0.19) * 0.17 * muSun * dayGate;
+          reflSky = mix(reflSky, 2.0 * sunE * lit, clamp(deck, 0.0, 1.0) * P.wx[0].x);
+        }
+        // (the slopes finer than the pixel turn the water to the eye: its mirror fades by them, no pixel all mirror beside one all water)
+        let nvS = dot(nw, V);
+        let nvM = 0.5 * (nvS + sqrt(nvS * nvS + 0.6 * rough * rough));
+        let Fr = (0.02 + 0.98 * pow(1.0 - clamp(nvM, 0.0, 1.0), 5.0)) * waterSpecW * (1.0 - orbMix);
+        col = mix(col, reflSky, Fr) + sunE * vec3f(spec) * shEdm * rs * dayGate * 0.85 * waterSpecW * (1.0 - orbMix);
       }
       if (clOrb > 0.002) {
         // Composite crisp sunlit planetary clouds above the shaded ground/ocean + warm terminator tint
@@ -10004,6 +10087,154 @@ fn seaWaves(q: vec3f, tu: vec3f, tc: vec3f, footM: f32) -> SeaWaves {
 // (rough: the slopes' variance a craft's downwash adds — the water ruffled; bub: the air churned into the water by a hull, a
 // screw, a jet — the aerated water's pale turquoise under the surface)
 struct SeaWake { g: vec3f, foam: f32, calm: f32, rough: f32, bub: f32 };
+// (rotor wash begin — src/shaders/rotor-wash.wgsl, the same text in trace.wgsl: tests/rotor-wash.test.ts)
+// What the wash of a rotor draws on the sea, read off photographs of Seahawks at 10 to 15 m (US Navy, 2005 and 2006): under it an eye of dark
+// water, fine rings running out of it; where the air turns and runs along the water the rings steepen and break, a crown of white crests in short
+// arcs; beyond, threads of foam drawn out along the wind, a metre or two apart, wandering, over rings that go on running; a haze over all. In
+// flight the crown closes up before it and opens behind, and what is white stays where it was made.
+// slope: ∂h/∂q; rough: the variance of the slopes the pixel does not hold; white: the share of it that is foam; haze: that the spray over it hides.
+struct RotorWash { slope: vec2f, rough: f32, white: f32, haze: f32 }
+fn rw_hash(p: vec2f) -> vec3f {
+  var q = fract(vec3f(p.xyx) * vec3f(0.1031, 0.1030, 0.0973));
+  q += dot(q, q.yxz + 33.33);
+  return fract((q.xxy + q.yzz) * q.zyx);
+}
+// smooth noise 0 … 1, its first axis closing after n cells (0: never)
+fn rw_noise(p: vec2f, n: f32) -> f32 {
+  let i = floor(p);
+  let f = p - i;
+  let u = f * f * (3.0 - 2.0 * f);
+  let a = select(vec2f(i.x, i.x + 1.0), (vec2f(i.x, i.x + 1.0) + n) % max(n, 1.0), n > 0.0);
+  // (its four corners at once)
+  let x = fract(a.xyxy * 0.1031);
+  let y = fract((i.y + vec4f(0.0, 0.0, 1.0, 1.0)) * 0.1030);
+  let d = x * (y + 33.33) + y * (x + 33.33) + x * (x + 33.33);
+  let c = fract((x + y + 2.0 * d) * (x + d));
+  return mix(mix(c.x, c.y, u.x), mix(c.z, c.w, u.x), u.y);
+}
+// how hard the air runs along the water about the foot of the column, under a rotor of radius R held h over it: 1 at its hardest, close over it
+fn rotor_wash_ring(R: f32, h: f32) -> f32 { return R * (0.95 + 0.22 * min(h / R, 2.5)); }
+fn rotor_wash_hold(R: f32, h: f32, share: f32) -> f32 {
+  let x = h / (6.5 * R);
+  return share / (1.0 + x * x * (1.0 + x));
+}
+// what is left of it at an airspeed: past 7 m/s the rotor flies in new air
+fn rotor_wash_share(speed: f32) -> f32 {
+  return (0.32 + 0.68 * smoothstep(22.0, 7.0, speed)) * smoothstep(45.0, 28.0, speed);
+}
+// how far out the ring lies that way, of what it is in still air: the wind past the rotor holds it back on one side and draws it out on the other
+fn rotor_wash_reach(dir: vec2f, past: vec2f) -> f32 {
+  let speed = length(past);
+  let s = min(speed / 14.0, 1.0);
+  return 1.0 + s * (0.55 * dot(dir, past / max(speed, 0.1)) + 0.12);
+}
+// noise carried outwards at `pace` [m/s]: two of it by turns, each let go before the ring's widening draws it out into hairs
+fn rw_blown(p: vec2f, dir: vec2f, t: f32, pace: f32, size: f32) -> f32 {
+  let a = t * pace / (5.0 * size);
+  let b = a + 0.5;
+  let one = rw_noise(p / size - dir * (fract(a) - 0.5) * 5.0 + 17.3 * (floor(a) % 61.0), 0.0);
+  let two = rw_noise(p / size - dir * (fract(b) - 0.5) * 5.0 - 23.9 * (floor(b) % 61.0), 0.0);
+  // (the mean of two has less relief than one: given back)
+  let w = abs(2.0 * fract(a) - 1.0);
+  return 0.5 + (mix(one, two, w) - 0.5) / sqrt(w * w + (1.0 - w) * (1.0 - w));
+}
+fn rw_torn(p: vec2f, dir: vec2f, t: f32, foot: f32) -> f32 {
+  let big = 0.6 * rw_blown(p, dir, t, 2.2, 0.42);
+  if (foot >= 0.14) { return 0.2 + big; }
+  return big + 0.4 * rw_blown(p, dir, t, 2.6, 0.16);
+}
+// q: from the column's foot [m]; p: the place on the water, that stays there; t: seconds; share: of the weight the rotor bears; run: the foot's way
+// over the water, past: the air's past the rotor [m/s]; foot: metres across the pixel, its shorter way;
+// hazy: the spray in the air asked for too (no drops are drawn there)
+fn rotor_wash(q: vec2f, p: vec2f, t: f32, R: f32, h: f32, share: f32, run: vec2f, past: vec2f, foot: f32, hazy: bool) -> RotorWash {
+  var o: RotorWash;
+  let away = length(q);
+  let rm = rotor_wash_ring(R, h);
+  let hold = rotor_wash_hold(R, h, share);
+  if (away > 9.0 * rm || hold < 0.03) { return o; }
+  let dir = q / max(away, 1e-3);
+  let turn = atan2(q.y, q.x) / 6.2831853 + 0.5;
+  let out = smoothstep(0.0, 0.7 * rm, away);
+  // (no circle: the column sways and frays, its foot bulges here and draws back there)
+  let about = 6.2831853 * turn;
+  let frayed = 0.075 * sin(2.0 * about + 0.31 * t) + 0.065 * sin(3.0 * about - 0.23 * t + 1.7) + 0.045 * sin(5.0 * about + 0.47 * t + 4.1)
+    + 0.03 * sin(11.0 * about - 0.9 * t + 0.6);
+  let r = away / (mix(1.0, rotor_wash_reach(dir, past), out) + out * frayed);
+  let x = r / rm;
+  if (x > 5.0) { return o; }
+  // (gusts: lobes of the ring that swell and fall back, patches that run out over the water, its edge ragged)
+  let gust = 0.80 + 0.22 * sin(4.0 * about + 0.6 * t - 0.9 * x) * sin(5.0 * about - 0.45 * t + 2.0) + 0.45 * rw_noise(vec2f(turn * 17.0, r / 2.6 - t * 1.5), 17.0);
+  let blows = hold * gust * 2.0 * x * x / (1.0 + x * x * x);
+  let at = smoothstep(0.06, 0.38, blows) * smoothstep(5.0, 3.2, x);
+  if (at <= 0.0) { return o; }
+  // the rings: 30 cm long in the eye, a metre two rotors out; bent by the water they run over, and broken into arcs
+  var bend = 0.9 * rw_noise(p / 2.7 + vec2f(3.1, t * 0.21), 0.0) + 0.75 * rw_noise(p / 1.05 - vec2f(t * 0.33, 7.7), 0.0) + 0.27;
+  if (foot < 0.12) { bend += 0.30 * rw_noise(p / 0.41 + vec2f(t * 0.6, 1.3), 0.0); }
+  let l0 = 0.30;
+  let grow = 0.042;
+  let long = l0 + grow * r;
+  let train = log(1.0 + grow * r / l0) / grow;
+  let phase = 6.2831853 * (train - 1.9 * t + 0.95 * bend);
+  let arc = smoothstep(0.22, 0.72, rw_noise(vec2f(turn * 30.0 + 0.6 * bend, r / 1.15 - t * 0.9), 30.0));
+  let steep = at * mix(0.32, 0.42, smoothstep(0.35, 1.0, blows)) * mix(0.35, 1.0, arc);
+  let seen = smoothstep(1.6, 4.5, long / foot);
+  let fine = smoothstep(1.6, 4.5, 0.41 * long / foot);
+  let cross_ = 6.2831853 * 2.43 * (train - 1.35 * t) + 9.0 * bend;
+  o.slope = dir * steep * (cos(phase) * seen + 0.5 * cos(cross_) * fine);
+  o.rough = 0.5 * steep * steep * (1.0 - seen * seen + 0.25 * (1.0 - fine * fine)) + 0.012 * at;
+  // the white: the crests of the crown first
+  let spray = smoothstep(0.38, 0.88, hold);
+  if (spray <= 0.0) { return o; }
+  let crown = smoothstep(0.66, 1.04, x) * smoothstep(3.1, 1.10, x) * spray * smoothstep(0.35, 1.05, gust + 0.25 * spray);
+  let sharp = pow(0.5 + 0.5 * sin(phase - 0.5), 2.2);
+  let stands = crown * mix(0.30, sharp, seen) * mix(0.12, 1.0, arc) * (0.45 + 0.85 * smoothstep(1.9, 1.05, x));
+  let torn = rw_torn(p, dir, t, foot);
+  var white = 0.72 * stands * smoothstep(0.36, 0.74, torn + 0.16 * crown);
+  // then the threads: three broods by turns, each drawn out from where the foot was when it began, and left there
+  for (var g = 0; g < 3; g++) {
+    let turns = t / 2.7 + f32(g) / 3.0;
+    let age = fract(turns);
+    let lives = sin(3.14159 * age);
+    let brood = (floor(turns) % 409.0) * 3.0 + f32(g);
+    let from_ = q + run * (age - 0.35) * 2.7;
+    let far = length(from_);
+    let way = from_ / max(far, 1e-3);
+    let ra = far / rotor_wash_reach(way, past);
+    if (ra < 0.8 * rm || ra > 4.6 * rm) { continue; }
+    let n = 37.0;
+    let s = fract(atan2(from_.y, from_.x) / 6.2831853 + 0.5 + 0.0091 * brood) * n;
+    let lie = 6.2831853 * far / n;
+    for (var k = 0; k < 2; k++) {
+      let j = floor(s - 0.5) + f32(k);
+      let on = ((j + n) % n) * 5.0 + 0.5;
+      let own = rw_hash(vec2f(on, brood));
+      let begins = rm * (0.85 + 1.1 * own.y * own.y);
+      let ends = rm * (1.8 + 2.2 * own.z);
+      let there = smoothstep(begins, begins + 0.5 * rm, ra) * smoothstep(ends, 0.6 * ends, ra) * lives;
+      if (there <= 0.02) { continue; }
+      let line = brood * 7.0 + on;
+      let wide = (0.05 + 0.09 * own.z) * (1.0 + 0.03 * far);
+      let shown = max(wide, 0.7 * foot);
+      // (how far it wanders at the most: nothing to look for beyond)
+      let sways = min(0.8, 1.1 / lie);
+      let beside = s - (j + 0.5 + 0.4 * (own.x - 0.5));
+      if ((abs(beside) - 0.77 * sways) * lie > 0.55 + 2.0 * shown) { continue; }
+      var wander = 0.95 * rw_noise(vec2f(far / 1.9 - age * 1.5, line), 0.0) + 0.42 * rw_noise(vec2f(far / 0.7 - age * 3.0, line + 1.7), 0.0) - 0.68;
+      if (foot < 0.12) { wander += 0.16 * rw_noise(vec2f(far / 0.24, line + 3.1), 0.0) - 0.08; }
+      let off = abs(beside - wander * sways) * lie;
+      if (off > 0.55 + 2.0 * shown) { continue; }
+      let beads = smoothstep(0.36, 0.60, 0.5 * rw_noise(vec2f(far / 0.55 - age * 6.0, line + 0.5), 0.0) + 0.5 * torn + 0.10 * lives + 0.10 * sharp);
+      let core = 0.5 * smoothstep(1.9 * shown, 0.0, off) * min(1.6 * wide / shown, 1.0) * beads;
+      let lace = smoothstep(0.55 + 2.0 * shown, 0.0, off) * smoothstep(0.42, 0.78, torn) * 0.6;
+      white = max(white, spray * there * mix(0.4, 1.0, own.x) * (core + lace * (1.0 - core)));
+    }
+  }
+  // and what hangs in the air over them
+  if (hazy) { o.haze = 0.24 * spray * spray * smoothstep(0.85, 1.45, x) * smoothstep(3.9, 1.45, x) * smoothstep(0.1, 1.0, rw_blown(p, dir, t, 6.0, 2.6)) * gust; }
+  o.white = clamp(white, 0.0, 0.94);
+  return o;
+}
+// (rotor wash end)
 // A craft low over the sea at the point SEA_D (A: its place from the eye [m], −1 − the share of its weight its jets hold up
 // straight down; B: its course × its span, its ground speed): its downwash — the wing's, its trailing vortices', sinking at
 // a few m/s; a jet's straight down, fast — meets the water behind it (U h / w), ruffles it in a lane the vortices widen as
@@ -10077,35 +10308,32 @@ fn seaCraftWake(o: ptr<function, SeaWake>, A: vec4f, B: vec4f, up: vec3f, footM:
   }
   // (the hover: the jet's foot, a ring of spray thrown out — at 1–3 heights —, the surface flattened then ruffled within,
   // the ripples racing outwards)
-  // (a rotor's: the water ruffled dark under it, its spray torn off along the circle where the wash turns outwards — some two spans
-  // wide —, thick only low)
+  // (a rotor's: rotor-wash.wgsl, as the near sea's; its column goes down at some 20 m/s, left behind as it flies, and hardly presses past 10 m/s)
+  if (rotor) {
+    let over = hh + 3.0;
+    let q = rh + f * (U * over / 20.0);
+    let run = U * vec2f(dot(f, P.sea[0].xyz), dot(f, P.sea[1].xyz));
+    let w = rotor_wash(vec2f(dot(q, P.sea[0].xyz), dot(q, P.sea[1].xyz)), vec2f(u, c), tclock % 3600.0, 0.5 * span, over, hover * rotor_wash_share(U), run, -run, footM, true);
+    (*o).g += w.slope.x * P.sea[0].xyz + w.slope.y * P.sea[1].xyz;
+    (*o).rough = max((*o).rough, w.rough);
+    (*o).foam = max((*o).foam, w.white + w.haze * (1.0 - w.white));
+    return;
+  }
   if (hover > 0.0) {
     let rr = length(rh);
-    let hg = select(hh, min(hh, 0.9 * span), rotor);
-    let ring = smoothstep(0.25 * hg, 0.8 * hg, rr) * smoothstep(select(3.2 * hh + 12.0, 2.3 * hg, rotor), 1.3 * hg, rr);
-    let white = hover * s0 * select(1.7, 0.95 * s0 * s0, rotor);
+    let hg = hh;
+    let ring = smoothstep(0.25 * hg, 0.8 * hg, rr) * smoothstep(3.2 * hh + 12.0, 1.3 * hg, rr);
+    let white = hover * s0 * 1.7;
     // (the sheet torn into radial jets of spray, flickering)
     // (its angle as a direction — no seam where atan2 wraps —, the jets running outwards)
     let dir = vec2f(x, y) / max(rr, 0.1);
     let pn = 0.65 * noise01(anchor + vec3i(0, 0, 10), vec3f(rr / 1.5 - tclock * 2.0, 2.5 * dir.x, 2.5 * dir.y + tclock * 0.7))
       + 0.35 * noise01(anchor + vec3i(0, 0, 12), vec3f(x / 0.8, y / 0.8, tclock * 3.0));
-    let foot = select(smoothstep(0.6 * hh, 0.1 * hh, rr) * clamp(0.5 + 0.7 * pn, 0.0, 1.0), 0.0, rotor);
-    // (a rotor's spray: torn flecks carried outwards — two noises a half-turn apart, each let go before it stretches —, in rings where
-    // the ripples break, dark water between them, thickest where the wash turns)
-    let ph = fract(vec2f(0.0, 0.5) + tclock / 1.4);
-    let ad = vec2f(x, y);
-    let fa = noise01(anchor + vec3i(0, 0, 16), vec3f((ad - dir * 5.0 * ph.x) / 1.3, floor(tclock / 1.4)));
-    let fb = noise01(anchor + vec3i(0, 0, 18), vec3f((ad - dir * 5.0 * ph.y) / 1.3, floor(tclock / 1.4 + 0.5)));
-    let crest = 0.5 + 0.5 * sin(TAU * (rr / 2.4 - 1.6 * tclock));
-    let fine = noise01(anchor + vec3i(0, 0, 20), vec3f((ad - dir * 5.0 * ph.x) / 0.42, floor(tclock / 1.4)));
-    let fine2 = noise01(anchor + vec3i(0, 0, 22), vec3f((ad - dir * 5.0 * ph.y) / 0.42, floor(tclock / 1.4 + 0.5)));
-    let turnOver = abs(2.0 * ph.x - 1.0);
-    let flecks = 0.4 * mix(fa, fb, turnOver) + 0.38 * mix(fine, fine2, turnOver) + 0.22 * crest;
-    let torn = select(ring * clamp(0.25 + pn, 0.0, 1.0),
-      ring * (0.3 + 0.7 * smoothstep(0.4 * hg, 1.2 * hg, rr)) * smoothstep(0.3, 0.86, flecks), rotor);
+    let foot = smoothstep(0.6 * hh, 0.1 * hh, rr) * clamp(0.5 + 0.7 * pn, 0.0, 1.0);
+    let torn = ring * clamp(0.25 + pn, 0.0, 1.0);
     (*o).foam = max((*o).foam, clamp(white * max(torn, foot), 0.0, 1.0));
     (*o).rough = max((*o).rough, hover * s0 * 0.1 * smoothstep(3.0 * hg + 10.0, 0.5 * hg, rr));
-    (*o).bub = max((*o).bub, hover * s0 * select(1.0, 0.15, rotor) * smoothstep(2.0 * hg, 0.3 * hg, rr));
+    (*o).bub = max((*o).bub, hover * s0 * smoothstep(2.0 * hg, 0.3 * hg, rr));
     let k = TAU / 2.0;
     let wave = sin(k * rr - TAU * 1.4 * tclock) * exp(-rr / (3.0 * hg + 10.0)) * smoothstep(3.0, 0.75, footM);
     (*o).g += 0.03 * hover * s0 * wave * rh / max(rr, 0.1);
@@ -17711,7 +17939,23 @@ fn bodyLite(gid: vec2u, k: u32) {
   var hit: NearHit;
   hit.t = tR;
   hit.qb = normalize(nearCam() + toBody(look) * tR);
+  if (surf == 2u && edmCut(131072u)) {
+    accum[idx] = vec4f(nearLight(k).e * 0.1, 1.0);
+    moments[idx] = vec2f(RASTER_MARK, tR * bodyRadius(k));
+    stamps[idx] = P.frame.x;
+    return;
+  }
   hit.h = relief(surf, hit.qb, reliefFoot(tR), mR, tSec);
+  if (surf == 2u && gargantuaNear()) { RELIEF_HELD = vec4f(hit.qb, hit.h); }
+  // (Edmunds's water under the near sea's image: not shaded, as the Earth's — shadeWater —, a colour near its own in its place for the pixels
+  // rebuilt from it beside the shore; ME6, 30 Dec 2026)
+  if (surf == 2u && gargantuaNear() && tM < P.wake[0].y && hit.h <= 0.0 && EDM_DEPTH > 0.05 && (liteSkip() & 1024u) == 0u) {
+    let lt = nearLight(k);
+    accum[idx] = vec4f(lt.e * vec3f(0.012, 0.045, 0.05) * max(dot(fromBody(hit.qb), lt.dir), 0.0), 1.0);
+    moments[idx] = vec2f(RASTER_MARK, tR * bodyRadius(k));
+    stamps[idx] = P.frame.x;
+    return;
+  }
   RNDV = blueDraws(vec2u(centre), P.frame.x);
   RND = RNDV.z;
   NEAR_SHADOW_OFF = (liteSkip() & 4u) != 0u;
@@ -20416,6 +20660,16 @@ fn env(@builtin(global_invocation_id) gid: vec3u) {
     BODYW = mat3x3f(P.near1.xyz, P.near2.xyz, P.near3.xyz);
     let nc = normalize(look * t - P.near0.xyz);
     col = planetShade(kn, nc, toBody(nc), P.near4.xyz, -look, P.time.x, 1.0, ringShadow(kn, look * t - P.near0.xyz, P.near3.xyz, P.near4.xyz));
+  }
+  // (Gargantua's worlds — no hasAir, the solar system's —: their air as the image has it, nearAir and its white balance. Without it the probe's sky
+  // was black under Edmunds's bright one: 6 to 136 times darker at its five shores, the sea mirroring night by day, 30 Dec 2026)
+  if (gargantuaNear() && HAS_BODIES && P.near0.w > 0.5 && !nearOn && kn < ourStart() && bodyKind(kn) != 0u && P.near5.y > 0.0) {
+    let tg = select(nearHit(look), t, solid);
+    let na = nearAir(look, select(1e30, tg, tg > 0.0), kn);
+    let le = nearLight(kn).e;
+    let ll = luminance(le);
+    let wb = select(vec3f(1.0), ll / max(mix(vec3f(ll), le, select(0.6, 0.28, u32(bodies[BV * kn + 2u].z) == 2u)), vec3f(1e-30)), ll > 0.0);
+    col = select(col * na.T + na.L * wb, (col * na.T + na.L) * wb, tg > 0.0);
   }
   if (isNan(col.r + col.g + col.b)) { col = vec3f(0.0); }
   col = min(col, vec3f(60000.0));

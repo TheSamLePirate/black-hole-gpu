@@ -3,7 +3,7 @@
 // length and beam (the AIS's, else its kind's), its navigation lights (COLREGs: the masthead lights — two over 50 m
 // —, the sidelights, the stern light), how it rolls and pitches in a sea. Pure.
 
-export type ShipMesh = "cargo" | "tanker" | "ferry" | "trawler" | "sailboat" | "frigate";
+export type ShipMesh = "cargo" | "tanker" | "ferry" | "trawler" | "sailboat" | "yacht" | "motorboat" | "frigate";
 
 /** The meshes' own sizes [m] (their length, beam, the height of their masthead over the waterline). */
 export const SHIP_MESH: Record<ShipMesh, { len: number; beam: number; mast: number }> = {
@@ -12,6 +12,9 @@ export const SHIP_MESH: Record<ShipMesh, { len: number; beam: number; mast: numb
   ferry: { len: 150, beam: 26.5, mast: 32 },
   trawler: { len: 28, beam: 8.2, mast: 13 },
   sailboat: { len: 12, beam: 3.9, mast: 17 },
+  // (at anchor: the sailing boat with her sails stowed, a day boat — scripts/build-boats.ts)
+  yacht: { len: 12, beam: 3.9, mast: 17 },
+  motorboat: { len: 8, beam: 2.7, mast: 2.6 },
   frigate: { len: 135, beam: 17, mast: 32 },
 };
 
@@ -23,7 +26,7 @@ export function shipKindOf(type: number, len = 0): { mesh: ShipMesh; len: number
   if (type >= 60 && type <= 69) return k("ferry", 140, 24, "passenger");
   if (type === 30) return k("trawler", 25, 7, "fishing");
   if (type === 36) return k("sailboat", 12, 3.8, "sailing");
-  if (type === 37) return k("sailboat", 11, 3.6, "pleasure");
+  if (type === 37) return k("motorboat", 11, 3.6, "pleasure");
   if (type === 31 || type === 32 || type === 52) return k("trawler", 30, 10, "tug");
   if (type === 50) return k("trawler", 20, 6, "pilot");
   if (type === 51 || type === 55) return k("trawler", 30, 7, "SAR");
@@ -34,6 +37,9 @@ export function shipKindOf(type: number, len = 0): { mesh: ShipMesh; len: number
   if (len > 45) return k("ferry", len, len / 6, "vessel");
   return k("trawler", len > 0 ? len : 20, len > 0 ? len / 3.5 : 6, "vessel");
 }
+
+/** What it is drawn as at a speed [m/s]: a sailing boat that lies still has her sails stowed. */
+export const meshAt = (mesh: ShipMesh, sog: number): ShipMesh => (mesh === "sailboat" && sog < 0.3 ? "yacht" : mesh);
 
 /** Its length and beam [m]: the AIS's when it gives them (bounded), else its kind's. */
 export function shipSize(type: number, len: number, beam: number): { mesh: ShipMesh; len: number; beam: number; kind: string } {
@@ -58,7 +64,7 @@ export function shipLights(mesh: ShipMesh, len: number, beam: number) {
     { at: [-beam / 2, side, len * 0.12], colour: "green", size: 1.8 },
     { at: [0, Math.min(side, 4 + len * 0.03), -len / 2], colour: "white", size: 1.5 },
   ];
-  if (mesh !== "sailboat") {
+  if (mesh !== "sailboat" && mesh !== "yacht") {
     out.push({ at: [0, top * (len > 50 ? 0.8 : 1), len * (len > 50 ? 0.3 : 0.1)], colour: "white", size: 2 });
     if (len > 50) out.push({ at: [0, top, -len * 0.25], colour: "white", size: 2 });
   } else out.push({ at: [0, top, len * 0.05], colour: "white", size: 1.2 });
@@ -83,6 +89,13 @@ export function shipMotion(len: number, beam: number, hs: number, t: number, see
   const pitch = Math.min(5, 0.8 + 12 / Math.sqrt(len)) * big * Math.sin((2 * Math.PI * t) / pitchT + 1.3 * ph) * (Math.PI / 180);
   const heave = 0.35 * s * Math.min(1, 25 / len + 0.15) * Math.sin((2 * Math.PI * t) / (pitchT * 1.1) + 0.7 * ph);
   return { roll, pitch, heave };
+}
+
+/** The wind's short waves under a hull that rides the drawn swell (`hs`: theirs alone [m]): the height the sea is read at has none of them — they
+ *  are drawn on the graphics card —, and a hull lying in them trembles, it does not roll as in a sea of that height. */
+export function chopMotion(len: number, beam: number, hs: number, t: number, seed: number) {
+  const m = shipMotion(len, beam, hs, t, seed);
+  return { roll: 0.3 * m.roll, pitch: 0.3 * m.pitch, heave: 0.5 * m.heave };
 }
 
 /**

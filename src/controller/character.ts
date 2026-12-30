@@ -111,7 +111,7 @@ export class PlanetCharacter {
   /** a stone of the living ground in the way of the capsule at q (radius [m]) — the renderer's (its boulders) */
   obstacles: (q: Vec3, radius: number) => boolean = () => false;
   /** how far what he stands on by the sea — the strand, the bed — lies under the ground drawn at q [m] (the renderer's near sea) */
-  sink: (q: Vec3) => number = () => 0;
+  sink: (q: Vec3, body: string) => number = () => 0;
   onEvent: (kind: string, detail: string) => void = () => {};
   lastError: string | null = null;
   cpuMs = 0;
@@ -169,10 +169,15 @@ export class PlanetCharacter {
     return this.rawHeight(q);
   }
   rawHeight(q = this.q) {
-    if (this.ours) return heightOverGround(this.body, scale(q, 1 / M_METRES)) + (this.body === "earth" ? this.sink(q) : 0);
+    if (this.ours) return heightOverGround(this.body, scale(q, 1 / M_METRES)) + (this.body === "earth" ? this.sink(q, "earth") : 0);
     const F = this.planet(this.lastTime);
     // (Miller: its giant waves at the scene's clock — the walker rides them too)
-    return len(q) - F.R * F.mPerM - relief(F.surf, unit(q), F.R * F.mPerM, 0.05, F.tSec);
+    return (
+      len(q) -
+      F.R * F.mPerM -
+      relief(F.surf, unit(q), F.R * F.mPerM, 0.05, F.tSec) +
+      (this.body === "edmunds" ? this.sink(q, "edmunds") : 0)
+    );
   }
   ground(q: Vec3) {
     return add(q, this.up(q), -this.height(q));

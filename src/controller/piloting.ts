@@ -57,6 +57,7 @@ import {
   gearHeight,
   groundAboveSphere,
   groundVelocity,
+  seaWaveAt,
   solidBody,
   toBodyFixed,
   heightOverGround,
@@ -100,6 +101,7 @@ declare module "../controls" {
     setLook: typeof setLook;
     resetShipView: typeof resetShipView;
     viewReset: typeof viewReset;
+    waitMount: typeof waitMount;
     cycleMount: typeof cycleMount;
     craftMounts: typeof craftMounts;
     shipPose: typeof shipPose;
@@ -594,6 +596,43 @@ function viewReset(this: CameraController) {
   this.setLook(aft?.[0] ?? 0, aft?.[1] ?? 0);
 }
 
+/** the view a wait took the place of (waitMount) */
+interface ViewKept {
+  look: [number, number];
+  lookAt: boolean;
+  lookOff: [number, number];
+  outside: CameraController["outside"];
+  cabinCam: CameraController["cabinCam"];
+}
+const waitKept = new WeakMap<CameraController, ViewKept>();
+
+/**
+ * The wait's view (load/wait-view.ts: the world not shown while its shaders compile): the cockpit taken, looking ahead; then `mount`
+ * given back with the view as it was there — the look turned, the lock on the target, the outside views' places. (Given back looking
+ * ahead until 30 Dec 2026: a scene that aims its look — the Himalaya's, 45° up from the nadir — opened straight down the ship's nose.)
+ */
+function waitMount(this: CameraController, mount: Mount, taken: boolean) {
+  const s = this.s;
+  const kept = taken ? undefined : waitKept.get(this);
+  if (taken)
+    waitKept.set(this, {
+      look: [s.shipLookYaw, s.shipLookPitch],
+      lookAt: s.lookAt,
+      lookOff: [...this.lookOff],
+      outside: structuredClone(this.outside),
+      cabinCam: structuredClone(this.cabinCam),
+    });
+  else waitKept.delete(this);
+  s.shipMount = mount;
+  this.viewReset();
+  if (!kept) return;
+  Object.assign(this.outside, kept.outside);
+  this.cabinCam = kept.cabinCam;
+  this.setLook(...kept.look);
+  s.lookAt = kept.lookAt;
+  this.lookOff = kept.lookOff;
+}
+
 /** Next / previous attach point (the view travels there; the ship keeps its attitude). */
 function cycleMount(this: CameraController, dir: 1 | -1) {
   const s = this.s;
@@ -632,9 +671,12 @@ function outsideView(this: CameraController): OutsideView | null {
 
 /** the eye of a view about a craft stays this high over the ground [m] */
 const EYE_OVER = 2.5;
+/** the chase's: this high over the ground, or over the water with its waves [m] */
+const CHASE_OVER = 1.2;
 /** The eye about a craft near a body's ground, on the craft's axes [m]: never under it — swung up round `centre`, its distance kept. The Shuttle's
- *  view, left under its belly by the climb, stood 100 m under the runway it landed on (27 Dec 2026). Elsewhere: as given. */
-export function eyeOverGround(c: CameraController, eye: Vec3, centre: Vec3): Vec3 {
+ *  view, left under its belly by the climb, stood 100 m under the runway it landed on (27 Dec 2026); the F-35's chase, down on the water nose high, went
+ *  under it (30 Dec 2026). Elsewhere: as given. */
+export function eyeOverGround(c: CameraController, eye: Vec3, centre: Vec3, clear = EYE_OVER): Vec3 {
   const cam = cameraFrame(c.s);
   const nav = c.lastPose ? c.ourNav(cam) : null;
   if (!nav || nav.ref === "sun" || !solidBody(nav.ref)) return eye;
@@ -655,14 +697,20 @@ export function eyeOverGround(c: CameraController, eye: Vec3, centre: Vec3): Vec
   let e = eye;
   for (let k = 0; k < 3; k++) {
     const X = lin(lin(nav.X, 1, ax[0], e[0] / M_METRES), 1, lin(ax[1], e[1] / M_METRES, ax[2], e[2] / M_METRES), 1);
-    const h = heightOverGround(nav.ref, toBodyFixed(nav.ref, X, nav.t));
-    if (!(h < EYE_OVER - 0.01)) return e;
+    const q = toBodyFixed(nav.ref, X, nav.t);
+    let h = heightOverGround(nav.ref, q);
+    // (over the drawn sea: its tide and its waves under the eye)
+    if (nav.ref === "earth" && h < clear + 15) {
+      const g = cartToGeodetic(R, flatteningOf(nav.ref), q);
+      h -= Math.max(seaWaveAt("earth", g.lat, g.lon) ?? 0, 0);
+    }
+    if (!(h < clear - 0.01)) return e;
     const off = sub3(e, centre);
     const z = dot3(off, u);
     let flat = lin(off, 1, u, -z);
     // (straight under it: out behind its tail)
     if (Math.hypot(...flat) < 1e-3 * d) flat = lin([0, 0, -1], 1, u, u[2]);
-    const up = clamp(z + EYE_OVER - h, -d, 0.999 * d);
+    const up = clamp(z + clear - h, -d, 0.999 * d);
     e = lin(lin(centre, 1, u, up), 1, flat, Math.sqrt(d * d - up * up) / Math.hypot(...flat));
   }
   return e;
@@ -950,8 +998,12 @@ function stepMount(this: CameraController, dt: number, held = false) {
   const droneLevel =
     (fleet.active === "drone" && !!this.droneRun && (v0 === "around" || (!v0 && s.shipMount === "chase"))) ||
     (isHeli(fleet.active) && !!this.heliRun && (v0 === "around" || (!v0 && s.shipMount === "chase")));
-  const to = droneLevel ? this.mountTarget() : this.camRigStep(this.mountTarget(), held ? 0 : dt);
+  let to = droneLevel ? this.mountTarget() : this.camRigStep(this.mountTarget(), held ? 0 : dt);
   let pose: MountPose | null = this.softMount() && !droneLevel ? to : null;
+  if (!v0 && s.shipMount === "chase" && !droneLevel && !this.pads.on) {
+    const eye = eyeOverGround(this, to.eye as Vec3, VESSELS[fleet.active].centre, CHASE_OVER);
+    if (eye !== to.eye) pose = to = { ...to, eye };
+  }
   if (this.mountAnim) {
     // (the blend between two views — its curve and time the settings' —: the eye swung round the craft, the
     // look slerped — never through the hull, never flipping between views that look opposite ways)
@@ -1398,7 +1450,8 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   // (the A320's flight guidance — controller/a320ap.ts —: its autopilot's orders to its law)
   if (a320) {
     // (its taxi on the ground — controller/a320taxi.ts —: the route, the clearance, the guidance)
-    this.a320TaxiStep(onWheels0 || !!this.ourLanded);
+    // (ditched, no tower sends it to a stand: Hyères's had, 30 Dec 2026)
+    this.a320TaxiStep((onWheels0 || !!this.ourLanded) && !this.ourLanded?.sea);
     const fo = this.a320FmgcStep(inp, dtPilot, onWheels0 || !!this.ourLanded);
     if (fo && (fo.gammaCmd !== null || fo.bankCmd !== null)) jetCmd = { gamma: fo.gammaCmd, bank: fo.bankCmd };
   }
@@ -2637,6 +2690,7 @@ export function installPiloting(C: { prototype: CameraController }) {
     setLook,
     resetShipView,
     viewReset,
+    waitMount,
     cycleMount,
     craftMounts,
     shipPose,

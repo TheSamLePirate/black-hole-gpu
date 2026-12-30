@@ -1,0 +1,51 @@
+{
+ "domain": "roomheld",
+ "text": "our craft held by its autopilot while another player is followed: game/heldcraft.ts (begin, step, end), game/heldpilot.ts (fighting, cannotHold, holdNow, reliefAhead, the guard)",
+ "date": "2026-12-30T20:20:08.429Z",
+ "commit": "18383be31",
+ "dirty": false,
+ "host": "mini-de-olivier.home",
+ "mutants": 121,
+ "killed": 121,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test --bail tests/held-rules.test.ts",
+  "bun test --bail tests/heldcraft.test.ts",
+  "bun test --bail tests/verify/room-held-explore.test.ts",
+  "bun test --bail tests/verify/room-held-told-explore.test.ts"
+ ],
+ "equivalent": [
+  {
+   "id": "statement-removed:game/heldcraft.ts:230:HeldCraft.end:c.followsOther = false;",
+   "file": "src/game/heldcraft.ts",
+   "line": 230,
+   "why": "written before the exchange, which then gives the page our craft's own word — false: netsession.ts begins a hold only while nobody is followed (`!c.followsOther && this.held.begin()`), and nothing sets it on the controller that holds ours"
+  },
+  {
+   "id": "statement-removed:game/heldcraft.ts:155:HeldCraft.begin:this.other = {};",
+   "file": "src/game/heldcraft.ts",
+   "line": 155,
+   "why": "empty already: a new HeldCraft's, or the last return's (`end`); and every one of the fleet's keys is written over it just after"
+  },
+  {
+   "id": "guard-disabled:game/heldpilot.ts:217:HeldGuard.tank:kg === undefined",
+   "file": "src/game/heldpilot.ts",
+   "line": 217,
+   "why": "a craft whose fuel is not counted: without the guard, the first look notes « undefined », and every later rate is NaN, never under ten minutes — nothing said either way (tests/held-rules.test.ts asks it)"
+  },
+  {
+   "id": "statement-removed:game/heldcraft.ts:242:HeldCraft.end:this.other = {};",
+   "file": "src/game/heldcraft.ts",
+   "line": 242,
+   "why": "read only while a craft is held, and begun anew by the next `begin`: this lets the memory go"
+  },
+  {
+   "id": "statement-removed:game/heldcraft.ts:243:HeldCraft.end:this.left = {};",
+   "file": "src/game/heldcraft.ts",
+   "line": 243,
+   "why": "read only by `step` while a craft is held; the next `begin` writes it whole: this lets the memory go"
+  }
+ ],
+ "survivors": []
+}

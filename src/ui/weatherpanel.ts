@@ -203,7 +203,7 @@ function weatherControls(host: WeatherHost, refresh: () => void) {
       }),
     ),
   );
-  // (the sea: its state, how it is drawn, what sails on it — on the Earth alone)
+  // (the sea: its state, how it is drawn, what sails on it — the Earth's, and Edmunds's: no tide there, nor ships)
   const sea = h("section", "wx-sea");
   sea.dataset.testid = "weather-sea";
   const seaTitle = h("div", "wx-controls-title");
@@ -289,6 +289,9 @@ function weatherControls(host: WeatherHost, refresh: () => void) {
   for (const k of WEATHER_CONTROLS.sea) add(seaFields, k);
   const from = seaFields.querySelector<HTMLInputElement>('[data-testid="weather-seaFrom"]');
   const fine = seaFields.querySelector<HTMLSelectElement>('[data-testid="weather-nearSeaRes"]');
+  const earthOnly = ["tide", "seaLife"].map((k) =>
+    seaFields.querySelector(`[data-testid="weather-${k}"]`)?.closest<HTMLElement>(".wx-field"),
+  );
   const editor = h("section", "wx-editor");
   editor.dataset.testid = "weather-editor";
   const nav = h("div", "wx-groups");
@@ -344,7 +347,8 @@ function weatherControls(host: WeatherHost, refresh: () => void) {
   return {
     box,
     sync(weather: WeatherState, body: string) {
-      sea.hidden = body !== "earth";
+      sea.hidden = body !== "earth" && body !== "edmunds";
+      for (const field of earthOnly) if (field) field.hidden = body !== "earth";
       seaReset.disabled = WEATHER_CONTROLS.sea.every((k) => host.settings[k] === defaults[k]);
       if (fine) fine.disabled = host.settings.nearSea === "off";
       if (from) from.disabled = host.settings.seaState === "auto" || host.settings.seaState === "calm";

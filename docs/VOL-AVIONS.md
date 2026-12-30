@@ -1278,6 +1278,32 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
 - `airFlight.failure` donne la raison. **En solo : `animate = false` et l'écran de perte** (reprendre, sans dégâts,
   recommencer) ; en salle : nouvel alignement sur la piste après 4 s. `settings.damage = false` rend `crashed()` inerte.
 
+### 5.3 bis Sur l'eau (30 déc. 2026, [plan](PLAN-CE-QUI-FLOTTE.md), `controller/afloat.ts`, `sea/float.ts`, `sea/hulls.ts`)
+
+Jusque-là, la mer portait les roues comme une piste. Elle est maintenant de l'eau pour l'A320, le F-35, la navette, le Ranger et le Lander, là où le jeu **sait** qu'il y en a : eaux du décor, ou fond mesuré à
+plus de 30 cm. Un terrain bas dont rien n'est connu reste du sol, une piste aussi, même au ras de la mer.
+
+| Limite | A320 | F-35 | Navette |
+|---|---|---|---|
+| Descente au contact | 4 m/s | 3 m/s | 3 m/s |
+| Vitesse sur l'eau | 82 m/s | 75 m/s | 95 m/s |
+| Inclinaison | 5,7° | 6,9° | 5,7° |
+| Nez, au-dessus de 25 m/s | jamais sous l'horizon | pareil | pareil |
+| À flot | 25 min | 3 min | 4 min |
+
+- **Dans les limites** : il glisse, ralentit, flotte à sa ligne et suit les vagues dessinées ; il se remplit, puis coule (perdu). Ses moteurs ne repartent pas. **Au-delà** : il se brise, perdu.
+- Les limites de l'A320 entourent l'amerrissage du vol US Airways 1549 (3,8 m/s de descente, 64 m/s ; rapport NTSB AAR-10/03). **Les durées à flot, et tout ce qui touche au F-35 et à la navette, sont des estimations.**
+- **La recette, A320** : train rentré, volets à mi-course, 68 m/s, 5 m/s de descente ; 3 m/s sous 45 m ; sous 9 m, manettes fermées et nez à 7° au-dessus de l'horizon. Il touche à 70 m/s et 1 m/s de descente. Les
+  volets sortis en entier baissent le nez : sans arrondi, il pique dans l'eau et se brise.
+- **La recette, F-35** : d'abord couper l'Auto-GCAS (Réglages › Jeu › F-35 › Auto-GCAS · Auto-ACAS) : train rentré, il prend l'eau pour le sol et tire avant elle. Puis train rentré, volets sortis, 68 m/s (nez à 14° de lui-même), 5 m/s puis 3 m/s de descente ; sous 15 m, 1,2 m/s jusqu'à l'eau, sans fermer les gaz.
+- « Dégâts » coupés, rien ne se brise ni ne coule.
+- **Sauvegarde** : une partie sauvée à flot revient avec l'eau déjà embarquée. Une partie d'avant le 30 décembre, posée sur la mer, revient à flot et entière : elle ne prend pas l'eau et ses moteurs tournent.
+- **En salle** : les autres reçoivent la place et l'inclinaison réelles, donc voient l'appareil suivre la vague puis couler ; pas l'écume autour de sa coque.
+- **Missions, exercices, leçons** : un amerrissage n'est pas un atterrissage. La tour n'envoie pas l'avion à un parking ; ni tracteur, ni services au sol, ni inverseurs, ni décollage facile ; une approche ILS
+  s'arrête là, sans note.
+- Éprouvé : ces deux recettes et le témoin du nez, volés au manche de 220 m jusqu'à l'eau par le contrôleur réel sur une mer inventée (`tests/craft-afloat.test.ts`) ; les appareils à flot dans la vraie page (e2e
+  `craft-afloat`) ; les deux recettes volées dans la vraie page le 30 décembre (e2e `ditching`). **Pas fait** : la navette n'a aucun essai à elle.
+
 ### 5.4 Approximations connues
 
 Ralenti du F135 inutilisé ; `airCtx` en retard d'une image ; moments aérodynamiques appliqués une fois par image ;

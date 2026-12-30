@@ -3,6 +3,21 @@
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
 
+/** rsync's options for a tree sent into the base (its files' names on stdin). `again`: the same worktree as the last one — sizes and dates tell.
+ *  Another one's: the same files at other dates; `--checksum`, a file written again only if its text differs. By its date, it was: a new one in
+ *  the base, and the runs before it kept the old whole, no longer shared. (30 Dec 2026, on the mini, 14 030 files, 1.8 GB: another worktree's
+ *  send, 15 s and all of it written again by dates, 17 s and 16 files by their text; the same one's, 5.5 s and 18: by dates, then.) */
+export const sendTree = (again: boolean): string[] => ["-a", ...(again ? [] : ["--checksum"]), "--from0", "--files-from=-", "--stats"];
+
+/** Whose tree the base holds: a name in the base itself, taken at a send's start, left again once its run is made. Every tool's `prepare` rids the
+ *  base of what its tree lacks: a worktree at an older commit, sending by its own older remote.ts, takes the name away without knowing it, and the
+ *  next send goes by the texts (30 Dec 2026: kept beside the base, the name outlived such a send — 1.8 GB written again for dates). A send cut
+ *  short leaves none either. */
+export const FROM = ".kerr-from";
+export const takeFrom = (dir: string): string =>
+  `mkdir -p ${dir}/base && { cat ${dir}/base/${FROM} 2>/dev/null; rm -f ${dir}/base/${FROM}; }`;
+export const leaveFrom = (dir: string, from: string): string => `printf %s '${from}' > ${dir}/base/${FROM}`;
+
 /** `size\tpath`, NUL-separated: the regular files (a link has no size to compare: its path alone). */
 export function manifestOf(files: readonly string[], root = "."): string {
   return files

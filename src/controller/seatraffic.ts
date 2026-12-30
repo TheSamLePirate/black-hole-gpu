@@ -10,13 +10,14 @@ import type { ShipTypeId } from "../ship";
 import { type FlightKnot, type FlightPath, fitFlight, flightAt } from "../game/flightpath";
 import type { RadarObject } from "../game/radar";
 import { t } from "../i18n";
-import { rideWaves, SHIP_MESH, shipLights, shipMotion, shipRcs, shipSize } from "../game/shiptypes";
+import { chopMotion, meshAt, rideWaves, SHIP_MESH, shipLights, shipMotion, shipRcs, shipSize } from "../game/shiptypes";
 import { azAltAt } from "../eclipse/earth-moon";
 import { J2000_MS } from "../system/timescale";
 import { daysOf } from "../system/solar";
 import { earthView } from "./netcraft";
 import { enuAt, FIT_MS, FitBudget, nearest, placeOf, R_EQ, radii, wrap } from "./traffic";
 import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
+import { frameNow } from "../frameclock";
 import type { TrafficMark } from "./traffic";
 import type { Ship } from "../traffic/feed";
 import type { Vec3 } from "../math/vec3";
@@ -25,7 +26,8 @@ import { fleet } from "../fleet";
 import { isDroneCraft } from "../vessels";
 import { seaTide } from "../sea/tide";
 import { geoidDeg } from "../system/geoid-grid";
-import { bodyFixedOf, groundRelief, reliefKnown, seaWaveAt } from "../system/our-surface";
+import { bodyFixedOf, groundRelief, reliefKnown, seaDepthAt, seaWaveAt } from "../system/our-surface";
+import { isMoored, MOOR_CELL, moorCell, moored, type Mooring, moorShare } from "../game/moorings";
 import { seaGen, simShips } from "../game/seasim";
 
 declare module "../controls" {
@@ -37,6 +39,12 @@ declare module "../controls" {
     seaStep: typeof seaStep;
     /** the sea's significant wave height about us [m] (M1: the marine forecast's; else the wind's) */
     seaHs?: number;
+    /** of it, the wind's own waves [m] */
+    seaChop?: number;
+    /** where those go [rad, clockwise from the north] */
+    seaChopTo?: number;
+    /** the Earth's relief as it is in: another number, other heights */
+    reliefStamp?: number;
   }
 }
 
@@ -156,12 +164,26 @@ function craftAt(
   head: number,
   hs: number,
   td: number,
+  far = false,
 ): SeaCraft {
   const sog = Math.hypot(ve, vn);
   const la = lat + n / (D * R_EQ),
     lo = lon + e / (D * R_EQ * Math.cos(lat * D));
   // (on the waves that are drawn, where they are; else as a ship of its size goes in such a sea)
-  const m = rideWaves(seaWaveAt, la * D, lo * D, head, Z.len, Z.beam) ?? { ...shipMotion(Z.len, Z.beam, hs, td, q.mmsi), level: seaTide() };
+  // (`far`: a small boat whose lean on each wave is not seen — the water's height under its middle alone, a tenth of the work)
+  const mid = far ? seaWaveAt("earth", la * D, lo * D) : null;
+  const drawn = far
+    ? mid === null
+      ? null
+      : { pitch: 0, roll: 0, level: mid }
+    : rideWaves((y, x) => seaWaveAt("earth", y, x), la * D, lo * D, head, Z.len, Z.beam);
+  const w = drawn ? chopMotion(Z.len, Z.beam, chopNow, td, q.mmsi) : shipMotion(Z.len, Z.beam, hs, td, q.mmsi);
+  const m = {
+    pitch: (drawn?.pitch ?? 0) + w.pitch,
+    roll: (drawn?.roll ?? 0) + w.roll,
+    heave: w.heave,
+    level: drawn?.level ?? seaTide(),
+  };
   // (afloat: the sea's surface at the geoid)
   const P = placeOf(lat, lon, e, n, m.heave + m.level + geoidDeg(lat, lon));
   const L = enuAt(la, lo);
@@ -182,7 +204,7 @@ function craftAt(
     name: q.name,
     kind: Z.kind,
     dest: q.dest,
-    mesh: Z.mesh,
+    mesh: meshAt(Z.mesh, sog),
     len: Z.len,
     beam: Z.beam,
     p: P,
@@ -195,6 +217,8 @@ function craftAt(
   };
 }
 
+/** the wind's own waves this frame [m]: under what the drawn swell carries */
+let chopNow = 0;
 let cache: { at: number; list: SeaCraft[]; of: unknown; gen: number; where: string } = { at: -1, list: [], of: null, gen: -1, where: "" };
 /** The ships now (the setting's delay behind the real time): each one's place, velocity, axes — the AIS's, and where it sees
  *  none within 40 km the sea's own life (game/seasim.ts). Cached a frame. */
@@ -209,6 +233,7 @@ function seaNow(this: CameraController): SeaCraft[] {
   if (cache.at === now && cache.of === F && cache.gen === seaGen() && cache.where === where) return cache.list;
   const td = now - Math.max(0, this.s.trafficDelay ?? 0);
   const hs = this.seaHs ?? 1;
+  chopNow = this.seaChop ?? 0;
   fitBudget.start();
   const out: SeaCraft[] = [];
   for (const T of F?.ships.values() ?? []) {
@@ -286,8 +311,75 @@ function seaNow(this: CameraController): SeaCraft[] {
         );
       }
   }
+  // (the boats at anchor off the beaches and in the coves: none of them tells the AIS where it is, so they are there beside the real ships)
+  if (g && g.alt < 3000)
+    for (const q of mooredAbout(
+      g.lat,
+      g.lon,
+      td,
+      dayOfYear(J2000_MS + daysOf(this.nowTime()) * 86400e3),
+      hs,
+      (this.seaChopTo ?? 0) + Math.PI,
+      this.reliefStamp ?? 0,
+    )) {
+      if (this.seaTaken?.has(String(q.mmsi))) continue;
+      const Z = shipSize(q.type, q.len, q.beam);
+      const far = Math.hypot(q.lat - g.lat, (q.lon - g.lon) * Math.cos(g.lat * D)) * 111_195 > MOOR_LEANS;
+      out.push(
+        craftAt({ id: String(q.mmsi), mmsi: q.mmsi, name: "", dest: "", age: 0 }, Z, q.lat, q.lon, 0, 0, 0, 0, q.hdg * D, hs, td, far),
+      );
+    }
   cache = { at: now, list: out, of: F, gen: seaGen(), where };
   return out;
+}
+
+/** the cells of boats at anchor as they are known; when each was asked last [ms], again later while its water is still coming in */
+const moors = new Map<string, { list: Mooring[]; whole: boolean; stamp: number }>();
+const asked = new Map<string, number>();
+/** so far about the view [°, cells each way], so many at most */
+const MOOR_REACH = 2;
+const MOOR_MOST = 40;
+/** within this of the eye a boat leans on each wave [m] */
+const MOOR_LEANS = 250;
+/** A place's depth as an anchor finds it [m]: the land's height under 0; "sea": water, its chart not in yet; null: its relief neither. */
+function depthOf(lat: number, lon: number): number | "sea" | null {
+  if (!reliefKnown("earth")) return null;
+  const h = groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)) - geoidDeg(lat, lon) - seaTide();
+  if (h > 0.4) return -h;
+  const d = seaDepthAt(lat * D, lon * D);
+  return d === null ? "sea" : d <= 0 ? -0.1 : d + seaTide();
+}
+/** the day of the scene's year: the season is the player's date, not the traffic's clock */
+const dayOfYear = (ms: number) => (((ms / 86400e3) % 365.25) + 365.25) % 365.25;
+/** The boats at anchor about a place [°] at a time [s], that day of the year, in such a sea, the wind coming from `from` [rad]. */
+function mooredAbout(lat: number, lon: number, t: number, day: number, hs: number, from: number, stamp: number) {
+  const share = moorShare(lat, day, hs);
+  if (share <= 0) return [];
+  const iy = Math.floor(lat / MOOR_CELL),
+    ix = Math.floor(lon / MOOR_CELL);
+  const now = frameNow();
+  let made = false;
+  const list: Mooring[] = [];
+  for (let j = -MOOR_REACH; j <= MOOR_REACH; j++)
+    for (let i = -MOOR_REACH; i <= MOOR_REACH; i++) {
+      const key = `${iy + j}:${ix + i}`;
+      let c = moors.get(key);
+      // (one a frame; one whose water is still coming in, asked again a second later)
+      // (read on a coarse relief, a cove is land: again once the ground has changed)
+      if (!(c?.whole && c.stamp === stamp) && !made && now - (asked.get(key) ?? -1e9) > 1500) {
+        made = true;
+        asked.set(key, now);
+        moors.set(key, (c = { ...moorCell(iy + j, ix + i, depthOf), stamp }));
+      }
+      if (c) list.push(...c.list.filter((q) => q.rank < share));
+    }
+  if (moors.size > 600) moors.clear();
+  if (asked.size > 600) asked.clear();
+  const far = (q: Mooring) => (q.lat - lat) ** 2 + ((q.lon - lon) * Math.cos(lat * D)) ** 2;
+  return list
+    .sort((a, b) => far(a) - far(b))
+    .slice(0, MOOR_MOST)
+    .map((q) => moored(q, from, t));
 }
 
 /** a made-up ship's ground over the sea above which it is on land, not drawn [m] */
@@ -308,19 +400,22 @@ function seaStep(this: CameraController) {
   }
   if (this.radarSources.has("ais")) return;
   const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+  // (the boats at anchor left out: small, they say nothing to the AIS, and forty of them in a bay would hide the ships)
   this.radarSources.set("ais", (fix) =>
-    this.seaNow().map(
-      (c): RadarObject => ({
-        id: `ais:${c.id}`,
-        r: fix.toLocal(c.p as [number, number, number]),
-        v: [dot(c.v, fix.E), dot(c.v, fix.N), dot(c.v, fix.U)],
-        rcs: shipRcs(c.len),
-        kind: "sea",
-        iff: "neutral",
-        name: c.name || c.id,
-        squawk: true,
-      }),
-    ),
+    this.seaNow()
+      .filter((c) => !isMoored(c.mmsi))
+      .map(
+        (c): RadarObject => ({
+          id: `ais:${c.id}`,
+          r: fix.toLocal(c.p as [number, number, number]),
+          v: [dot(c.v, fix.E), dot(c.v, fix.N), dot(c.v, fix.U)],
+          rcs: shipRcs(c.len),
+          kind: "sea",
+          iff: "neutral",
+          name: c.name || c.id,
+          squawk: true,
+        }),
+      ),
   );
 }
 
@@ -340,8 +435,22 @@ function seaShips(
     const l = Math.hypot(...v) || 1;
     return [(v[0] / l) * k, (v[1] / l) * k, (v[2] / l) * k];
   };
-  // (the nearest twelve — the craft's pass draws forty: the fight's, the traffic's, the carriers' with them)
-  return nearest(list, E.p0, 20_000, 12).map((c) => {
+  // (the nearest twelve — the craft's pass draws forty: the fight's, the traffic's, the carriers' with them —, and ten of the boats at anchor)
+  const shown = [
+    ...nearest(
+      list.filter((c) => !isMoored(c.mmsi)),
+      E.p0,
+      20_000,
+      12,
+    ),
+    ...nearest(
+      list.filter((c) => isMoored(c.mmsi)),
+      E.p0,
+      2500,
+      10,
+    ),
+  ];
+  return shown.map((c) => {
     const M = SHIP_MESH[c.mesh];
     const kz = c.len / M.len,
       kx = c.beam / M.beam;
@@ -436,22 +545,41 @@ function seaOverlay(this: CameraController, fmtSpd: (ms: number) => string, view
   const night = g ? azAltAt("sun", g.lat * D, g.lon * D, 0, ms).alt < -1 : false;
   const colours = { white: "rgba(255, 250, 235, 1)", red: "rgba(255, 50, 40, 1)", green: "rgba(60, 255, 120, 1)" };
   const out: TrafficMark[] = [];
-  for (const c of nearest(list, E.p0, 30_000, 16)) {
+  // (the boats at anchor: no label, their one white light at night)
+  const marked = [
+    ...nearest(
+      list.filter((c) => !isMoored(c.mmsi)),
+      E.p0,
+      30_000,
+      16,
+    ),
+    ...(night
+      ? nearest(
+          list.filter((c) => isMoored(c.mmsi)),
+          E.p0,
+          2500,
+          10,
+        )
+      : []),
+  ];
+  for (const c of marked) {
     const rel = cam([c.p[0]! - E.p0[0], c.p[1]! - E.p0[1], c.p[2]! - E.p0[2]]);
     const dist = Math.hypot(...rel);
     const at = (x: number, y: number, z: number): Vec3 =>
       cam([0, 1, 2].map((k) => c.p[k]! - E.p0[k]! - c.right[k]! * x + c.up[k]! * y + c.fwd[k]! * z));
     const lights = night
-      ? shipLights(c.mesh, c.len, c.beam).map((l) => ({
+      ? (isMoored(c.mmsi) ? shipLights(c.mesh, c.len, c.beam).slice(-1) : shipLights(c.mesh, c.len, c.beam)).map((l) => ({
           at: at(l.at[0], l.at[1], l.at[2]),
           colour: colours[l.colour],
           on: true,
           size: l.size,
         }))
       : [];
-    const label = [c.name || `MMSI ${c.mmsi}`, (KIND_WORDS[c.kind] ?? (() => c.kind))(), c.sog > 0.3 ? fmtSpd(c.sog) : null]
-      .filter(Boolean)
-      .join(" · ");
+    const label = isMoored(c.mmsi)
+      ? ""
+      : [c.name || `MMSI ${c.mmsi}`, (KIND_WORDS[c.kind] ?? (() => c.kind))(), c.sog > 0.3 ? fmtSpd(c.sog) : null]
+          .filter(Boolean)
+          .join(" · ");
     out.push({ id: `ais:${c.id}`, at: rel, dist, label, lights, r: c.len / 2 });
   }
   return out;

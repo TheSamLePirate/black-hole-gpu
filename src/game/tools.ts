@@ -70,6 +70,7 @@ import { activityNow, captureCraft, restoreCraft } from "../controller/craftsave
 import { gameLog } from "./log";
 import { runAudit, type AuditReport } from "./audit";
 import type { V3 } from "./orbit";
+import { floatOf, savedFloat } from "../sea/float";
 import { cpuProf } from "../perf";
 import { C_MPS } from "../units";
 
@@ -274,6 +275,8 @@ export class GameTools {
 
   /** how many times the craft was placed (a placing awaited — the room's runway after a loss — let go by a later one) */
   placings = 0;
+  /** told before each of them (main.ts: a craft lost, its screen up, the time stopped — over with) */
+  onPlacing: (() => void) | null = null;
 
   /** Puts the Ranger at a pose (see place.ts) and restarts its flight there. */
   placeAt(p: Pose) {
@@ -282,6 +285,7 @@ export class GameTools {
     const s = this.ctx.settings,
       c = this.ctx.camera;
     this.placings++;
+    this.onPlacing?.();
     this.shipOn();
     // (another craft chosen, its switch due at the next frame: made now, it is the one placed. Left to that frame, it took the F-35 to
     // the nearest runway over the place — a challenge begun from the helicopter: lost at once, 92 km from its start, 28 Dec 2026.
@@ -1090,7 +1094,7 @@ export class GameTools {
         throttle: c.pilot.throttle,
         precision: c.pilot.precision,
         speedMode: c.speedMode,
-        landed: L ? { body: L.body, q: [...L.q] as V3 } : null,
+        landed: L ? { body: L.body, q: [...L.q] as V3, ...(L.sea ? { sea: savedFloat(L.sea) } : {}) } : null,
         spent: c.spent,
         spentBy: { ...fleet.spent },
         properTime: c.properTime,
@@ -1175,7 +1179,9 @@ export class GameTools {
       // (the craft as it pointed: through the camera's pose on it then — the director's shot, a view dragged)
       if (save.ship.view) c.holdMount(save.ship.view);
     }
-    c.setOurLanded(save.ship.landed);
+    // (on the water as it was: the water it had taken, its way; a save from before 30 Dec 2026 — the sea was hard ground then —: put on it, whole)
+    const down = save.ship.landed;
+    c.setOurLanded(down ? { body: down.body, q: down.q, sea: floatOf(down.sea) } : null);
     // (the craft as saved — its fuel, gear, flaps, brakes, engine, holds; the spacecraft's systems —, after the new
     // flight and the placing that reset them; a save without it — before 13 Nov 2026 —: as before, tanks full)
     if (save.craft) restoreCraft(c, save.craft);

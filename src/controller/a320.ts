@@ -12,6 +12,7 @@ import { fleet } from "../fleet";
 import { t, tf } from "../i18n";
 import { VESSELS } from "../vessels";
 import type { CameraController } from "../controls";
+import { onWheels } from "./afloat";
 
 declare module "../controls" {
   interface CameraController {
@@ -197,8 +198,7 @@ function sysFrame(c: CameraController, A: A320Fcs, onWheels: boolean): SysFrame 
 
 /** ⇧Z: the reversers deployed (on the ground, the levers at idle: full reverse) or stowed. */
 function a320ReverseToggle(this: CameraController): string {
-  const onWheels = !!this.rolling || !!this.ourLanded;
-  if (!onWheels) return t("Reversers: on the ground only");
+  if (!onWheels(this)) return t("Reversers: on the ground only");
   if (this.a320Reverse > 0) {
     this.a320Reverse = 0;
     return t("Reversers stowed");
@@ -212,9 +212,8 @@ function a320ReverseToggle(this: CameraController): string {
 function a320AutobrakeCycle(this: CameraController): string {
   const A = this.a320;
   if (!A) return t("Autobrake: the A320's");
-  const onWheels = !!this.rolling || !!this.ourLanded;
   let k = (A.autobrake + 1) % 4;
-  if (k === 3 && !onWheels) k = 0;
+  if (k === 3 && !onWheels(this)) k = 0;
   A.autobrake = k;
   return k ? tf("Autobrake {0}", AB_NAMES[k]!) : t("Autobrake off");
 }

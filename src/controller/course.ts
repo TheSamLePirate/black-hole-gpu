@@ -181,7 +181,8 @@ function fixOf(c: CameraController, S: CourseState, g: { lat: number; lon: numbe
   const onGround = !!(c.rolling || c.ourLanded || (c.gearLast?.contact ?? 0) > 0);
   if (!f || onGround) {
     const ev = new Set<string>();
-    if (S.wasAir) ev.add("landed");
+    // (the water is no landing)
+    if (S.wasAir && !c.ourLanded?.sea) ev.add("landed");
     // (on the deck: the carrier's pass ended — the wire)
     if (c.trapRun) S.sawTrap = true;
     if (S.sawTrap && !c.trapRun) ev.add("trap-end");

@@ -1,14 +1,22 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   changedLines,
+  type Domain,
   DOMAINS,
+  equivalentsOf,
   goesThrough,
+  judgedBy,
   leastOf,
   linesOf,
+  makeCopy,
   mergeParts,
+  type Mutant,
+  NIGHT_SAID,
   nightlyJobs,
+  nightSaid,
   onChanged,
   type Part,
   perFile,
@@ -82,6 +90,34 @@ describe("the mutation bench's escape domain", () => {
 
 // A `covered` domain runs on a mutant only the tests that go through its line (27 Dec 2026): a test left out by mistake would make a
 // survivor of a defect that is seen.
+test("a copy has all of the tree's root: the code its own, the rest linked, a folder added tomorrow too", () => {
+  const root = mkdtempSync(join(tmpdir(), "copy-of-"));
+  for (const p of ["src", "devices", "written-tomorrow", ".git", "remote-results"]) mkdirSync(join(root, p));
+  const dir = makeCopy(root);
+  try {
+    expect(readdirSync(dir).sort()).toEqual(["devices", "src", "written-tomorrow"]);
+    expect(["devices", "src"].map((p) => lstatSync(join(dir, p)).isSymbolicLink())).toEqual([true, false]);
+  } finally {
+    for (const d of [dir, root]) rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test("every choice of tests by name (« -t ») names one of its files' tests: a name changed is no test left out in silence", () => {
+  const lost: string[] = [];
+  for (const d of DOMAINS)
+    for (const c of d.verify) {
+      const t = c.indexOf("-t");
+      if (t < 0) continue;
+      const files = c.filter((a) => a.endsWith(".test.ts")).map(read);
+      // (the titles as written: « ${…} » any text)
+      const titles = files.flatMap((f) =>
+        [...f.matchAll(/\b(?:test|describe)\w*(?:\.\w+(?:\([^)]*\))?)*\(\s*(["'`])((?:\\.|(?!\1).)*)\1/gs)].map((m) => m[2]!),
+      );
+      for (const one of c[t + 1]!.split("|")) if (!titles.some((x) => new RegExp(one).test(x))) lost.push(`${d.id}: « ${one} »`);
+    }
+  expect(lost).toEqual([]);
+});
+
 describe("the tests a mutant is judged by", () => {
   const u = { lines: linesOf("SF:src/a.ts\nDA:3,0\nDA:4,2\nDA:9,0\nend_of_record\nSF:src/b.ts\nDA:1,1\nend_of_record\n") };
   test("those that go through one of its lines; all that load its file when none of them is counted", () => {
@@ -90,6 +126,12 @@ describe("the tests a mutant is judged by", () => {
     expect(goesThrough(u, "src/a.ts", 9, 11)).toBe(false);
     expect(goesThrough(u, "src/a.ts", 5, 7)).toBe(true);
     expect(goesThrough(u, "src/c.ts", 4, 4)).toBe(false);
+  });
+  test("a line counted 0 is no proof it was not run: the tests that load its file judge it too, after the others", () => {
+    const other = { lines: linesOf("SF:src/a.ts\nDA:3,5\nend_of_record\n") };
+    const none = { lines: linesOf("SF:src/b.ts\nDA:1,1\nend_of_record\n") };
+    expect(judgedBy([u, none, other], "src/a.ts", 3, 3)).toEqual({ first: [other], then: [u] });
+    expect(judgedBy([u, none], "src/c.ts", 3, 3)).toEqual({ first: [], then: [] });
   });
   test("a file a command; a long test alone, every other in what is left — one added later too", () => {
     const cmd = ["env", "D=3", "bun", "test", "--bail", "tests/a.test.ts"];
@@ -139,6 +181,27 @@ describe("every explorer has its mutation domain or a stated reason", () => {
     expect(holes([...EXPLORERS, { file: "new-explore.test.ts" }], NO_MUTATION)).toEqual(["new-explore.test.ts"]);
     const { "settings-parity.test.ts": _, ...rest } = NO_MUTATION;
     expect(holes(EXPLORERS, rest)).toEqual(["settings-parity.test.ts"]);
+  });
+
+  test("each claim of equivalence names a mutant of today's code, and no line number: the code moves, the claim stays", () => {
+    for (const d of DOMAINS) {
+      expect([d.id, equivalentsOf(d, d.mutants(read)).lost]).toEqual([d.id, []]);
+      expect(Object.keys(d.equivalent ?? {}).filter((k) => /\.ts:\d/.test(k))).toEqual([]);
+    }
+  });
+
+  test("witnesses: a claim holds when its line moves, names the one it says of two alike, is told lost once its text is gone", () => {
+    const at = (line: number, text: string) => ({ id: `statement-removed:a.ts:${line}:f:${text}` }) as Mutant;
+    const of = (key: string, ms: Mutant[]) => {
+      const r = equivalentsOf({ equivalent: { [key]: "why" } } as unknown as Domain, ms);
+      return [[...r.of.keys()].map((m) => m.id), r.lost.length];
+    };
+    const two = [at(3, "x = 0;"), at(9, "x = 0;")];
+    expect(of("a.ts:f:x = 0;", [two[1]!])).toEqual([[two[1]!.id], 0]);
+    expect(of("a.ts:f:x = 0;", two)).toEqual([two.map((m) => m.id), 0]);
+    expect(of("a.ts:f:x = 0; #2", two)).toEqual([[two[1]!.id], 0]);
+    expect(of("a.ts:f:x = 0; #2", [two[0]!])).toEqual([[], 1]);
+    expect(of("a.ts:f:x = 1;", two)).toEqual([[], 1]);
   });
 
   test("each new domain's mutants are real changes at their place, each id once", () => {
@@ -209,6 +272,15 @@ describe("the floors (Sam, 28 Dec 2026): a domain never under its best score", (
     const n = (domain: string, score: number) => ({ domain, score, threshold: 0.9 });
     const next = raisedFloors(f, [n("a", 0.5), n("b", 0.91), n("c", 0.9), n("d", 0.8)], "night");
     expect(next).toEqual({ a: { score: 0.5, from: "night" }, b: f.b, c: { score: 0.9, from: "night" } });
+  });
+  test("a night said whole: under its floor or its goal, without a score; nothing when all hold", () => {
+    const ds = ["a", "b", "c", "d"].map((id) => ({ id, threshold: 0.9 }));
+    const f = { a: { score: 1, from: "x" }, b: { score: 0.5, from: "x" } };
+    const s = (domain: string, score: number) => ({ domain, score });
+    const all = nightSaid(ds, [s("a", 0.79), s("b", 0.5), s("c", 0.222)], f);
+    expect(all.failed).toBe(`${NIGHT_SAID}2 under their floor — c 22.2 (90.0), a 79.0 (100.0) ; 1 without a score — d`);
+    expect(all.table.length).toBe(6);
+    expect(nightSaid(ds, [s("a", 1), s("b", 0.6), s("c", 0.9), s("d", 0.95)], f).failed).toBeNull();
   });
   test("every floor kept is a domain's, and a score", () => {
     const kept = readFloors();

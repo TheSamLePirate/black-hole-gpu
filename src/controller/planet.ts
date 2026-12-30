@@ -105,13 +105,15 @@ function surfaceInfo(this: CameraController) {
   return {
     plasma: { q, flow, level: Math.min(Math.max((Math.log10(Math.max(q, 1)) - 5.5) / 2.5, 0), 1) },
     body: F.id as Body,
-    alt: (d - groundR(F, L.xi)) * F.mPerM - GEAR,
+    // (on the water its belly is what is over it, its wheels under)
+    alt: L.sea ? 0 : (d - groundR(F, L.xi)) * F.mPerM - GEAR,
     vVert: vv * c,
     vHor: vh * c,
     gLocal: (g * F.aUnit) / G0,
     twr: this.thrustMax() / Math.max(g, 1e-30),
     landed: L.landed,
     pad: false,
+    afloat: !!L.sea,
     rolling: !!L.rolling,
     air: airDensity(F, d - F.R),
     /** where on the world (its frame's ξ: the HUD's globe) */

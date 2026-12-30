@@ -1517,6 +1517,9 @@ export default {
   "Edmunds' turquoise coast": "La côte turquoise d'Edmunds",
   "Free camera skimming a sunlit golden sand beach, coastal palms, volumetric clouds and animated FFT waves of an inland lagoon.":
     "Caméra libre longeant une plage dorée, ses palmiers côtiers, ses nuages volumétriques et les vagues FFT animées d'une lagune intérieure.",
+  "Edmunds, the surf beach": "Edmunds, la plage à rouleaux",
+  "Free camera behind the sand of an open sea: the swell rises, breaks and runs up the beach.":
+    "Caméra libre derrière le sable d'une vraie mer : la houle se dresse, casse et remonte la plage.",
   "Gargantua over Miller": "Gargantua au-dessus de Miller",
   "Landed in Miller's knee-deep sea: Gargantua fills a third of the sky, its disk's near side blazing — the planet moves at half the speed of light.":
     "Posé dans la mer peu profonde de Miller : Gargantua occupe un tiers du ciel, le côté proche de son disque flamboie — la planète file à la moitié de la vitesse de la lumière.",
@@ -1858,8 +1861,8 @@ export default {
   "While the scene's time is within three hours of now, the auroras follow the real space weather: NOAA's planetary K index, refreshed every 15 minutes. Offline, in the past or the future, or with this off: the Auroras setting's.":
     "Tant que l'heure de la scène est à moins de trois heures de maintenant, les aurores suivent la vraie météo de l'espace : l'indice Kp planétaire de la NOAA, relu toutes les 15 minutes. Hors ligne, dans le passé ou le futur, ou ceci coupé : le réglage Aurores.",
   "Life at sea": "La vie en mer",
-  "Where the AIS shows no ship within 40 km — offline, the open ocean, no relay key —, the sea lives on its own: cargo ships and tankers on the deep water, ferries, fishing and sailing boats near the coasts, ships at anchor off the shore, a warship now and then. The same for everyone in a room; their wakes, lights and radar echoes as real ships'.":
-    "Là où l'AIS ne montre aucun navire à moins de 40 km — hors ligne, en plein océan, sans clé du relais —, la mer vit d'elle-même : porte-conteneurs et pétroliers au large, ferries, pêcheurs et voiliers près des côtes, navires au mouillage, un bâtiment de guerre de temps en temps. La même pour tous dans un salon ; leurs sillages, feux et échos radar comme ceux des vrais navires.",
+  "Where the AIS shows no ship within 40 km — offline, the open ocean, no relay key —, the sea lives on its own: cargo ships and tankers on the deep water, ferries, fishing and sailing boats near the coasts, ships at anchor off the shore, a warship now and then. In the coves and off the beaches, sailing and motor boats lie at anchor, many in summer, few in winter, none in a heavy sea. The same for everyone in a room; the ships' wakes, lights and radar echoes as real ships'.":
+    "Là où l'AIS ne montre aucun navire à moins de 40 km — hors ligne, en plein océan, sans clé du relais —, la mer vit d'elle-même : porte-conteneurs et pétroliers au large, ferries, pêcheurs et voiliers près des côtes, navires au mouillage, un bâtiment de guerre de temps en temps. Dans les criques et devant les plages, voiliers et bateaux à moteur sont à l'ancre : beaucoup l'été, peu l'hiver, aucun par grosse mer. La même pour tous dans un salon ; les sillages, feux et échos radar des navires comme ceux des vrais.",
   "Show the network": "Afficher le réseau",
   "A small square in the top-left corner, live: green while the game downloads (the relief's and photographs' tiles, the scenery, the weather — it flashes at each answer in), amber while data is wanted and nothing downloads (a stall), red when a request failed or the server asked to slow down, grey when nothing is wanted.":
     "Un petit carré en haut à gauche, en temps réel : vert pendant que le jeu télécharge (les tuiles du relief et des photographies, le décor, la météo — il clignote à chaque réponse reçue), ambre quand des données sont attendues et que rien ne télécharge (un blocage), rouge quand une requête a échoué ou que le serveur a demandé de ralentir, gris quand rien n'est attendu.",

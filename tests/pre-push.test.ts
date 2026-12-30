@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parsePushLines, redRuns, staleTimes, revisionsToCheck } from "../scripts/pre-push";
+import { benchSaid, parsePushLines, redRuns, staleTimes, revisionsToCheck } from "../scripts/pre-push";
 
 // The pre-push gate (audit 2026-11-10, QA-01) reads git's pre-push lines: each pushed revision checked once, a
 // deletion skipped, a new branch's binaries counted from origin/main.
@@ -55,6 +55,19 @@ test("a workflow left red on main is said, with its age and its run; a green one
   expect(said[0]).toEndWith("--log-failed 2");
   expect(redRuns([run("Proofs", "failure", 0, "08:00")], now)[0]).toContain("THE PROOFS ARE RED");
   expect(redRuns([], now)).toEqual([]);
+});
+
+test("a red mutation night: every domain in failure named, those judged in jobs of their own too", () => {
+  const jobs = [
+    { name: "mutate (crew)", conclusion: "failure" },
+    { name: "mutate (heli-1)", conclusion: "success" },
+    { name: "mutate (pupitre)", conclusion: "failure" },
+    { name: "score", conclusion: "failure" },
+  ];
+  const line = "mutation bench: 1 under their floor — crew 89.3 (100.0) ; 1 without a score — pupitre";
+  expect(benchSaid(jobs, ["Node.js 20 is deprecated", line])).toBe(`pre-push:   ${line}`);
+  expect(benchSaid(jobs, [])).toBe("pre-push:   mutation bench, the jobs that failed: crew, pupitre, score");
+  expect(benchSaid([{ name: "score", conclusion: "success" }], [])).toBeNull();
 });
 
 test("the tests' times said old past ten days, not before", () => {

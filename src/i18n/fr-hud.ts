@@ -320,6 +320,8 @@ export default {
   "BELOW THE ISCO · NO STABLE ORBIT": "SOUS L'ISCO · AUCUNE ORBITE STABLE",
   "ON THE WHEELS · {0} · {1} M/S": "SUR LES ROUES · {0} · {1} M/S",
   "LANDED ON {0}": "POSÉ SUR {0}",
+  AFLOAT: "À FLOT",
+  "in the water": "à l'eau",
   "TIME PAUSED · SPACE TO FLY": "TEMPS EN PAUSE · ESPACE POUR VOLER",
 
   // ---- the HUD's view-model (ui/hud/model.ts)

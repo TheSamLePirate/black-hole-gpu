@@ -13,6 +13,7 @@ import {
   depthUrls,
   dryMask,
   floatTiff,
+  inMediterranean,
   landOver,
   markDry,
   SEA_NOISE_M,
@@ -171,6 +172,67 @@ test("a survey's wide sheets over the sea go under it where the bed is measured 
     expect(h[at(200, 115)]!).toBeCloseTo(2.4, 4);
     expect(isFine(h[at(70, 115)]!)).toBe(true);
   }
+});
+
+test("a survey's low sheets over a sea without tide go under it though the bed is measured near the surface (Cavalière, 30 Dec 2026)", () => {
+  const depth = new Float32Array(DEPTH_N * DEPTH_N).fill(-0.4);
+  toMeanSea(depth, 0);
+  const run = (sheet: number, tideless: boolean) => {
+    const h = new Float32Array(T * T).fill(0.05);
+    for (let y = 100; y < 130; y++) for (let x = 58; x < 88; x++) h[at(x, y)] = sheet;
+    markFine(h, true);
+    shapeShore(h, waterMask(COAST, MPP, WHOLE, false, true)!, shoreChart(COAST)!, WHOLE, MPP, depth, WHOLE, tideless);
+    return h[at(70, 115)]!;
+  };
+  // (0.3 to 0.6 m over the sea, less than a metre from the bed as measured: taken for the bed itself, dry banks stood in the bay)
+  for (const sheet of [0.35, 0.5, 0.58]) expect(run(sheet, true)).toBeLessThan(-0.2);
+  // the bed itself, where a survey has it: under the water, kept
+  expect(run(-0.9, true)).toBeCloseTo(-0.9, 4);
+  // a sea with a tide: a flat it bares, kept
+  expect(run(0.5, false)).toBeCloseTo(0.5, 4);
+});
+
+test("where a tide runs, a survey's ground over the sea is kept as before Cavalière's rule: every height, every bed", () => {
+  // (the Mont-Saint-Michel, Saint-Malo, the North Sea; Cavalière and Porquerolles the witness)
+  const rad = (d: number) => (d * Math.PI) / 180;
+  for (const [lat, lon] of [
+    [48.636, -1.511],
+    [48.65, -2.03],
+    [53.4, 5.4],
+  ] as const)
+    expect(inMediterranean(rad(lat), rad(lon))).toBe(false);
+  for (const [lat, lon] of [
+    [43.1495, 6.4318],
+    [43.0068, 6.2272],
+  ] as const)
+    expect(inMediterranean(rad(lat), rad(lon))).toBe(true);
+  const sea = waterMask(COAST, MPP, WHOLE, false, true)!,
+    chart = shoreChart(COAST)!;
+  // (a height a texel, −3 to 3 m over the sea, thirty metres off and more)
+  const rows = Array.from({ length: 61 }, (_, k) => (k - 30) / 10);
+  let kept = 0,
+    away = 0;
+  for (const bed of [-0.2, -0.4, -0.8, -1.4]) {
+    const depth = new Float32Array(DEPTH_N * DEPTH_N).fill(bed);
+    const run = (tideless: boolean) => {
+      const h = new Float32Array(T * T).fill(0.05);
+      for (const [k, was] of rows.entries()) for (let x = 58; x < 88; x++) h[at(x, 90 + k)] = was;
+      markFine(h, true);
+      const had = h.slice();
+      shapeShore(h, sea, chart, WHOLE, MPP, depth, WHOLE, tideless);
+      return rows.map((was, k) => ({ was, stays: h[at(70, 90 + k)] === had[at(70, 90 + k)] }));
+    };
+    // (the rule until then: over the noise of the sea, or less than a metre from the bed; within 0.3 m of the sea it is the sea's own)
+    for (const { was, stays } of run(false)) {
+      const near = Math.abs(was - bed);
+      if (Math.abs(near - 1) < 0.05 || Math.abs(was) < 0.31 || Math.abs(was - SEA_NOISE_M) < 0.05) continue;
+      expect(stays, `${was} m over a bed at ${bed}`).toBe(was > SEA_NOISE_M || near < 1);
+      if (stays) kept++;
+    }
+    for (const { was, stays } of run(true)) if (was > 0.3 && !stays) away++;
+  }
+  expect(kept).toBeGreaterThan(100);
+  expect(away, "the Mediterranean's: under the water").toBeGreaterThan(100);
 });
 
 test("the measured depths offshore, a slope to them from the shore; where the grid says land, a gentle bed", () => {

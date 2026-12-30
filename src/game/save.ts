@@ -12,6 +12,7 @@ import type { FlightPlan } from "./flightplan";
 import { defaultSettings, SETTING_KIND, settingKeys, type Settings } from "../settings";
 import { caught } from "../debug";
 import { store } from "../util/storage";
+import { floatOf, type SavedFloat } from "../sea/float";
 import type { ManeuverNode } from "../maneuver";
 import type { Hold, Auto } from "../pilot";
 import type { DockLink, FreeState } from "../fleet";
@@ -45,7 +46,8 @@ export interface GameSave {
     throttle: number;
     precision: boolean;
     speedMode: "orbit" | "target";
-    landed: { body: string; q: [number, number, number] } | null;
+    /** `sea`: afloat, as it was (controller/afloat.ts) */
+    landed: { body: string; q: [number, number, number]; sea?: SavedFloat } | null;
     spent: number;
     /** each craft's propellant spent (the fleet's tanks; older saves: the flown one's alone) */
     spentBy?: Record<string, number>;
@@ -305,6 +307,8 @@ export function checkSave(x: unknown): GameSave {
   if (typeof sh.piloting !== "boolean" || typeof sh.hold !== "string" || typeof sh.auto !== "string") fault("ship's modes");
   if (!isNum(sh.throttle) || sh.throttle < 0 || sh.throttle > 1) fault("throttle");
   if (sh.landed !== null && (typeof sh.landed?.body !== "string" || !isVec(sh.landed.q))) fault("ground");
+  // (a floating state that says nothing sound: left out — the craft is put on the water, whole)
+  if (sh.landed?.sea !== undefined && !floatOf(sh.landed.sea)) delete sh.landed.sea;
   if (g.plan !== null && g.plan !== undefined && !Array.isArray(g.plan.nodes)) fault("plan");
   if (sh.view != null && (!isVec(sh.view.eye) || !isVec(sh.view.aim) || (sh.view.up !== undefined && !isVec(sh.view.up))))
     fault("ship's view");

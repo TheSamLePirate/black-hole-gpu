@@ -125,7 +125,10 @@ tout le système sans régression silencieuse :
      doit le voir. **Chaque explorateur a son domaine**, ou sa raison écrite (`NO_MUTATION`, `tests/mutate.test.ts`).
   3. **Les e2e `contract`** de la vraie page : `ui-explore`, `ui-walk`, `settings-parity`, `topbar-map`, `topbar-states`,
      `ui-graph-census`. Leurs rapports copiés dans `docs/progress/verification/` sont relus par des tests unitaires ; ils
-     tournent **chaque nuit sur kerr-mini** après J0 (`scripts/nightly-bench.ts`), leurs nuits ramenées par le tableau de bord.
+     se lancent **à la main sur kerr-mini**, avec J0 (`bun scripts/nightly-bench.ts run --pull`, 25 à 31 min), dans un créneau
+     convenu ; leurs passages sont ramenés par le tableau de bord. **Aucun test automatique de nuit sur les deux Macs** (décision
+     de Sam, 30 déc. 2026) : on travaille dessus, de nuit aussi. Les sessions, elles, peuvent s'en servir à toute heure, dans un
+     créneau convenu. La nuit de la CI, chez GitHub, continue.
   4. **`bun run check:proofs`** (≈ 1 s, dans `bun run check` et le pre-push) : l'inventaire AST et des gardes textuelles.
      Ce n'est pas une preuve du comportement.
 - **La carte des preuves** (`src/verify/proof-map.ts`, `bun scripts/proof-map.ts`) : chaque fichier de `src/` est prouvé par
@@ -152,7 +155,7 @@ tout le système sans régression silencieuse :
   - la couverture des machines et de l'interface ;
   - les lignes de base au cliquet ;
   - les scores de mutation ;
-  - les e2e contrats et leur dernière nuit sur kerr-mini.
+  - les e2e contrats et leur dernier passage sur kerr-mini.
 - **Autres commandes** : pour une refonte de l'UI ou d'un parcours, `bun run e2e ui-graph-census`, `ui-walk` et
   `settings-parity` (headless sur ce Mac).
 - **Tester comme la CI** (28 déc. 2026, [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md)) : `bun run check:tests` passe les gardes et

@@ -1434,6 +1434,8 @@ Ce qui est jugé, après un moment volé :
 - **RDOCK-3:NO-CYCLE** : jamais chacun l'invité de l'autre (un seul assemblage, piloté par l'un des deux : le plus léger
   s'accroche, `netGuest`) ;
 - **RDOCK-4:CRAFT** : tenu au vaisseau de Bob seulement en pilotant le vaisseau qui s'est amarré.
+- **RDOCK-6:HOST** (30 déc.) : le contrôleur se dit hôte (`netHosting`, lu par les exercices) exactement quand un joueur est amarré à notre vaisseau, dans la salle et connecté.
+- **RDOCK-7:TOLD** (30 déc.) : les deux connectés, l'hôte nous croit amarrés à lui exactement quand nous le sommes, même relâchés pendant qu'il était coupé (action `bob:blink`).
 
 **Profondeur 2 : 6 états, 40 transitions, ~34 s, 0 cause.**
 
