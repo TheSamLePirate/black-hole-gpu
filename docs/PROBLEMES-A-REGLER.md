@@ -46,7 +46,25 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **L'essai avec compteurs n'a rien prouvé** : le traceur gardé n'avait pas fini de se compiler, la scène montrait son image d'attente. L'outil attend maintenant que le traceur dessine, ou sort en disant qu'il n'a rien essayé.
 - **Noyau de l'orbite relu** (clé 33555168, 116 boucles) : 64 à borne fixe, les autres bornées par le code qui les alimente ; ses trois barrières sont atteintes par tous les fils. Rien qui l'explique à la lecture : peut-être propre au compilateur NVIDIA.
 - **En rendu logiciel, rien à en tirer** (kerr-mini, Chrome 159, SwiftShader, deux passages) : son compilateur s'écroule sur le traceur après deux minutes, avant d'en dessiner une image.
-- **À faire, si Sam accorde `kerr-cloud`** : la vue arrêtée avec `--guard`, puis une fonction du traceur neutralisée à la fois (`--stub`), puis sans ses barrières (`--no-barriers`). Une boucle nommée : la corriger. Carte gardée sans nom : elle est hors du traceur et de sa sonde de lumière. Carte perdue quand même : couper les passes une à une.
+- **Troisième essai sur `kerr-cloud`** (30 déc., 21:37–21:56 UTC, site `9c3737f`), vue arrêtée 25 s, une fonction du traceur neutralisée à la fois, la carte vérifiée avant chaque étape :
+
+  | Étape | Joué | Carte |
+  |---|---|---|
+  | 01 intact | oui | **perdue** |
+  | 02 un compteur dans chaque boucle | oui | gardée, aucune boucle nommée |
+  | 03 et 06 sans `earthGround` (le sol) | oui, deux fois | **gardée, deux fois** |
+  | 04 sans les nuages | coupé après 11,6 s de vue (limite de 110 s) | indécis : gardée jusque-là |
+  | 05 sans l'air ; 07 sans la mer ; 08 sans les images du sol | oui (coupés par la limite après la perte) | **perdue**, les trois |
+  | 09 sans `earthDetail`, `earthSlopeFine`, `earthTerrainShadow` | oui, une fois | gardée, mais ne départage rien |
+  | 10, 11 seconds essais des nuages et de l'air | non, leur condition n'était pas remplie | — |
+  | 12 sans barrières | non, coupé par l'arrêt de la machine | — |
+
+- **Établi : le blocage est dans le calcul du sol**, `earthGround`. Laquelle de ses parties : pas établi. À l'étape 09, l'ombre neutralisée rendait 0, « tout à l'ombre » : le sol restait calculé, mais sans le Soleil. L'outil rend maintenant 1.
+- **Cause supposée, non prouvée** : quatre boucles du noyau, sur 116, s'arrêtaient sur un nombre à virgule (`f32(i) < oct`), dont trois dans le relief fin du sol. Si ce nombre n'en est pas un, un compilateur peut retourner la comparaison, et la
+  boucle ne finit pas. **Contre elle** : les compteurs n'ont nommé aucune boucle. Il peut s'agir d'un défaut du compilateur NVIDIA, que tout changement du code cache.
+- **Correctif candidat** (`fix/orbite-linux`) : ces boucles comptent avec un nombre entier, 16 tours au plus (11 demandés). Même nombre de tours, donc même image par construction. La Lune et les autres planètes s'en servent aussi. Garde :
+  `tests/shader-loops.test.ts`, qui refuse ce genre de boucle dans tous les shaders. **Non essayé sous Linux.**
+- **À faire, si Sam accorde `kerr-cloud`** : `scripts/cloud-gpu/orbite-plan.txt`, le même site intact, corrigé, intact, corrigé, puis le Kerr Bench entier avec le correctif. S'il tient, il peut encore ne tenir que parce qu'il change le code.
 
 - **La vue de ces essais regardait droit vers le bas** (assiette −86,6°), pas la chaîne : voir l'entrée suivante. Les essais du 30 décembre au soir sur `kerr-cloud` la gardent exprès.
 

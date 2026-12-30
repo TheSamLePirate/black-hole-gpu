@@ -1,34 +1,17 @@
-# Quelle fonction du traceur bloque la carte NVIDIA en orbite (docs/PROBLEMES-A-REGLER.md, « Carte graphique perdue sous Linux »).
-# Une ligne : la durée au plus [s], la commande ; « relance » : Chrome neuf, la carte vérifiée. Joué par la session des serveurs sur
-# kerr-cloud ; répété ici par `bun scripts/orbit-plan.ts`. Codes : 0 la carte a tenu, 3 elle est tombée, 4 rien n'a été essayé.
+# Le correctif des boucles d'octaves garde-t-il la carte NVIDIA en orbite ? (docs/PROBLEMES-A-REGLER.md, « Carte graphique perdue sous
+# Linux »). Le même site, avec et sans lui, en alternance ; puis le Kerr Bench entier avec lui. Le plan d'avant, par fonction :
+# orbite-fonctions.txt. Une ligne : la durée au plus [s], la commande ; « relance » : Chrome neuf, la carte vérifiée. Répété ici par
+# `bun scripts/orbit-plan.ts`. Codes : 0 la carte a tenu, 3 elle est tombée, 4 rien n'a été essayé.
+# (la compilation prend 100 à 115 s sur la L4, la vue 25 s : 240 s ne coupent rien)
 carte-peut-tomber
 relance
-# le témoin : le traceur intact, la carte doit tomber
-150 bun scripts/orbit-cdp.js --steps still --step-s 25 --out resultats/01-intact
+240 bun scripts/orbit-cdp.js --steps still --step-s 25 --out resultats/01-intact
 relance
-# un compteur dans chaque boucle du traceur : celle qui ne finit pas se nomme
-260 bun scripts/orbit-cdp.js --guard --limit 1000000 --steps still --step-s 25 --out resultats/02-compteurs
+240 bun scripts/orbit-cdp.js --fix --steps still --step-s 25 --out resultats/02-corrige
 relance
-# une fonction à la fois ne rend rien ; la carte qui tient désigne la sienne
-110 bun scripts/orbit-cdp.js --unless resultats/02-compteurs --stub earthGround --steps still --step-s 25 --out resultats/03-sans-sol
+240 bun scripts/orbit-cdp.js --steps still --step-s 25 --out resultats/03-intact-2
 relance
-110 bun scripts/orbit-cdp.js --unless resultats/02-compteurs --stub earthClouds --steps still --step-s 25 --out resultats/04-sans-nuages
+240 bun scripts/orbit-cdp.js --fix --steps still --step-s 25 --out resultats/04-corrige-2
 relance
-110 bun scripts/orbit-cdp.js --unless resultats/02-compteurs --stub earthAir,apRead --steps still --step-s 25 --out resultats/05-sans-air
-relance
-# le sol tenu pour coupable : un second essai, puis ses parties
-110 bun scripts/orbit-cdp.js --unless resultats/02-compteurs --if-kept resultats/03-sans-sol --stub earthGround --steps still --step-s 25 --out resultats/06-sans-sol-2
-relance
-110 bun scripts/orbit-cdp.js --unless resultats/02-compteurs --if-kept resultats/03-sans-sol --stub seaShade,seaWaves --steps still --step-s 25 --out resultats/07-sans-mer
-relance
-110 bun scripts/orbit-cdp.js --unless resultats/02-compteurs --if-kept resultats/03-sans-sol --stub earthImageryAniso --steps still --step-s 25 --out resultats/08-sans-images
-relance
-110 bun scripts/orbit-cdp.js --unless resultats/02-compteurs --if-kept resultats/03-sans-sol --stub earthDetail,earthSlopeFine,earthTerrainShadow --steps still --step-s 25 --out resultats/09-sans-relief
-relance
-# les nuages, ou l'air, tenus pour coupables : un second essai
-110 bun scripts/orbit-cdp.js --unless resultats/02-compteurs --if-kept resultats/04-sans-nuages --stub earthClouds --steps still --step-s 25 --out resultats/10-sans-nuages-2
-relance
-110 bun scripts/orbit-cdp.js --unless resultats/02-compteurs --if-kept resultats/05-sans-air --stub earthAir,apRead --steps still --step-s 25 --out resultats/11-sans-air-2
-relance
-# les fils du traceur ne s'attendent plus
-110 bun scripts/orbit-cdp.js --unless resultats/02-compteurs --no-barriers --steps still --step-s 25 --out resultats/12-sans-barrieres
+# l'usage réel : le banc entier, seulement si le corrigé vient de tenir
+1500 bun scripts/bench-cdp.js --fix --if-kept resultats/04-corrige-2 --depth standard --out resultats/05-banc-corrige

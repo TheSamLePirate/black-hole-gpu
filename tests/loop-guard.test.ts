@@ -5,9 +5,11 @@ import { expect, test } from "bun:test";
 const code = (await Bun.file(`${import.meta.dir}/../scripts/lib/loop-guard.js`).text())
   .replace("__LIMIT__", "1000")
   .replace("__GUARD__", "true")
+  .replace("__FIX__", "true")
   .replace("__WITNESS__", "false")
   .replace("const ONLY = __ONLY__", 'const ONLY = "trace"')
   .replace("const STUB = __STUB__", 'const STUB = ["a", "nowhere"]')
+  .replace("const NUMBERS = __NUMBERS__", "const NUMBERS = []")
   .replace("const NO_BARRIER = __NO_BARRIER__", "const NO_BARRIER = true");
 const proto = () => ({
   prototype: { createShaderModule() {}, createComputePipeline() {}, createComputePipelineAsync() {}, setPipeline() {} },

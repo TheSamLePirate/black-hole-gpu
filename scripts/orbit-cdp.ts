@@ -13,13 +13,15 @@
  *   bench       the Kerr Bench's own `orbit` (it places the scene again, waits, turns): what the card was lost on
  *   cut:<words> still, the compute passes whose name holds these words not sent: the card kept, one of them held it
  * --guard: a counter in every loop of the tracer's kernel (--only: another module's label) (scripts/lib/loop-guard.js, --limit 2000000 turns a thread): one that never ends is left
- * and told by its line; --stub f,g: these functions giving back nothing; --no-barriers: its threads no longer waiting for each other;
+ * and told by its line; --fix: the octaves' loops of the site stopped by a whole number, as trace.wgsl's are now; --numbers f,g (with --guard): the first of the numbers these functions are given that is not one (turns 1) or is
+ * infinite (turns 2) told the same way, --witness giving one of each; --stub f,g: these functions giving back nothing; --no-barriers: its threads no longer waiting for each other;
  * --unless <an earlier run's folder>: not run if it named a loop; --if-kept <folder>: only if it kept the card (scripts/cloud-gpu/orbite-plan.txt). It waits for the tracer to draw (--compile-s 240), else leaves with 4 (--witness: one put there on purpose, to see it told). --rehearse --software: here, on Chrome's processor renderer (slow; --size 960,540).
  * The displays' copy is the plain one, as on the site when the card was lost. Every line is written as it is read (orbit.jsonl): the page
  * may answer no more. The first loss, or no answer for 5 s, ends it: nothing is started again.
  */
 import { resolve } from "node:path";
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { guardPage } from "./lib/guard-page";
 import { RemoteChrome, rehearsal, say } from "./lib/remote-chrome";
 
 const arg = (k: string, d: string) => {
@@ -35,8 +37,7 @@ const here = has("rehearse")
       log: `${resolve(arg("out", "remote-results/orbit-cdp"))}/chrome.txt`,
     })
   : null;
-// (away from the repository, the page's code beside this file)
-const GUARD = [`${import.meta.dir}/lib/loop-guard.js`, `${import.meta.dir}/loop-guard.js`].find((f) => existsSync(f))!;
+
 /** how long the page or the card may stay without a new image [s]: a software renderer takes seconds for one */
 const SILENT_S = Number(arg("silent-s", has("software") ? "90" : "5"));
 const OUT = arg("out", "remote-results/orbit-cdp");
@@ -83,14 +84,7 @@ if (IF_KEPT && !(await kept(IF_KEPT)).includes(KEPT)) {
 }
 try {
   c = await RemoteChrome.open(here?.port ?? arg("port", "19222"), OUT, arg("gpu", ""));
-  const guard = (await Bun.file(GUARD).text())
-    .replace("__ONLY__", JSON.stringify(arg("only", "trace main")))
-    .replace("const STUB = __STUB__", `const STUB = ${JSON.stringify(arg("stub", "").split(",").filter(Boolean))}`)
-    .replace("const NO_BARRIER = __NO_BARRIER__", `const NO_BARRIER = ${has("no-barriers")}`)
-    .replace("__LIMIT__", arg("limit", "2000000"))
-    .replace("__GUARD__", String(has("guard")))
-    .replace("__WITNESS__", String(has("witness")));
-  await c.send("Page.addScriptToEvaluateOnNewDocument", { source: guard });
+  await c.send("Page.addScriptToEvaluateOnNewDocument", { source: await guardPage(arg, has) });
   const url = here?.url ?? arg("url", "https://samlepirate.org/");
   note({ what: "opening", url });
   await c.game(url, "Earth: the Himalaya from orbit", "true").catch(async (e: Error) => {
@@ -115,7 +109,14 @@ try {
     `[...__loops.seen].some(([k, v]) => /^trace main/.test(k) && v.run > 0) && !__bh.renderer.compilesPending`,
     COMPILE_S * 1000,
   );
-  note({ what: "compiled", ready, failed: await c.js("__loops.failed", 5000).catch(String) });
+  note({
+    what: "compiled",
+    ready,
+    failed: await c.js("__loops.failed", 5000).catch(String),
+    fixed: await c.js("__loops.fixed", 5000).catch(String),
+  });
+  if (has("fix") && !(await c.js<string[]>("__loops.fixed", 5000)).length)
+    throw new NotTried("no loop to fix found: the site has it already, or its words changed");
   if (!ready) throw new NotTried("the tracer was still compiling: nothing tried, nothing learnt");
   // (straight down all along: the end of the shaders' wait gives the scene's own view back — since 30 Dec 2026)
   await c.js(`(setInterval(() => __bh.camera.viewReset(), 200), __bh.camera.viewReset(), __bh.refresh(), 1)`, 5000);

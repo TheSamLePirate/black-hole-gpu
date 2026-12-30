@@ -10,7 +10,9 @@ const arg = (k: string, d: string) => {
   return i > 0 ? (process.argv[i + 1] ?? d) : d;
 };
 const OUT = arg("out", "remote-results/orbit-plan");
-const lines = (await Bun.file(arg("plan", "scripts/cloud-gpu/orbite-plan.txt")).text()).split("\n").filter((l) => /^\d+ bun /.test(l));
+const lines = (await Bun.file(arg("plan", "scripts/cloud-gpu/orbite-plan.txt")).text())
+  .split("\n")
+  .filter((l) => /^\d+ bun scripts\/orbit-cdp/.test(l));
 const played = new Set<string>();
 let bad = 0;
 for (const l of lines) {

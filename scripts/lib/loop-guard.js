@@ -10,7 +10,10 @@
   const LIMIT = __LIMIT__;
   const MARK = -777;
   const ONLY = __ONLY__;
+  const FIX = __FIX__;
+  const WITNESS = __WITNESS__;
   const STUB = __STUB__;
+  const NUMBERS = __NUMBERS__;
   const NO_BARRIER = __NO_BARRIER__;
   const L = (window.__loops = { on: __GUARD__, cut: null, loops: [null], modules: 0, left: [], failed: [], names: new Map(), seen: new Map() });
   /** the code with its comments blanked, its places kept */
@@ -45,11 +48,53 @@
     // card kept for a wrong reason —: each at work on its own)
     return NO_BARRIER ? code.replace(/workgroupBarrier\(\);/g, "").replace(/atomicLoad\(&wgActive\)\s*>\s*0u/g, "true") : code;
   };
+  /** the numbers these functions are given, looked at in their bits (a compiler may take a test on a NaN as it likes, not one on whole
+   *  numbers): the first that is not a number, or is infinite, tells its function and its name as a loop does its line */
+  L.numbers = (code, label) => {
+    const add = [];
+    const s = bare(code);
+    for (const name of NUMBERS) {
+      const m = new RegExp(`\\bfn\\s+${name}\\s*\\(`).exec(s);
+      if (!m) {
+        L.failed.push(`numbers: no function ${name}`);
+        continue;
+      }
+      const end = close(s, m.index + m[0].length - 1, "(", ")");
+      let checks = "";
+      for (const [, p, type] of s.slice(m.index + m[0].length, end).matchAll(/(\w+)\s*:\s*(f32|vec[234]f)\b/g)) {
+        L.loops.push({ module: label, fn: name, line: code.slice(0, m.index).split("\n").length, words: `number ${p}` });
+        const k = L.loops.length - 1;
+        for (const c of type === "f32" ? [""] : [".x", ".y", ".z", ".w"].slice(0, Number(type[3]))) checks += ` gdNum(${k}u, ${p}${c});`;
+      }
+      add.push([s.indexOf("{", end) + 1, checks]);
+    }
+    add.sort((a, b) => b[0] - a[0]);
+    for (const [at, checks] of add) code = code.slice(0, at) + checks + code.slice(at);
+    return `${code}\nfn gdNum(k: u32, x: f32) { let b = bitcast<u32>(x) & 0x7fffffffu; if (b >= 0x7f800000u && (gdWho == 0u || (b > 0x7f800000u && gdKind != 1u))) { gdWho = k; gdKind = select(2u, 1u, b > 0x7f800000u); } }\n`;
+  };
+  /** the remedy tried on the site as it is: the octaves' loops stopped by a whole number (the same words as trace.wgsl's since 30 Dec
+   *  2026, tests/loop-guard.test.ts); in every shader that has them, told in L.fixed */
+  L.fixed = [];
+  L.fix = (code, label) => {
+    if (!/f32\(i\) < oct; i\+\+/.test(code)) return code;
+    let n = 0;
+    code = code.replace(/for \(var i = ([^;]+); f32\(i\) < oct; i\+\+\)/g, (_, from) => (n++, `let turns = octaveTurns(oct);\n  for (var i = ${from}; i < turns; i++)`));
+    code = code.replace(/return max\((i32\(floor\(log2\(lam0 \/ \(3\.0 \* res\)\) \/ 1\.0215\)\) \+ 1), 0\);/, "return clamp($1, 0, OCTAVES_MAX);");
+    L.fixed.push(`${label}: ${n}`);
+    return `${code}\nconst OCTAVES_MAX = 16;\nfn octaveTurns(oct: f32) -> i32 { return clamp(i32(ceil(oct)), 0, OCTAVES_MAX); }\n`;
+  };
   L.instrument = (given, label) => {
+    const odd = NUMBERS.length > 0 && /fn main\(/.test(given);
+    // (its witness: a root of less than nothing in one thread, a division by nothing in another, given to a function of its own)
+    if (odd && WITNESS) {
+      given += "\nfn gdOdd(odd: f32) { }\nfn gdWitness(p: vec2u) { if (all(p == vec2u(40u))) { gdOdd(sqrt(-f32(p.x))); } if (all(p == vec2u(48u))) { gdOdd(1.0 / f32(p.x - 48u)); } }\n";
+      if (!NUMBERS.includes("gdOdd")) NUMBERS.push("gdOdd");
+    }
+    if (odd) given = L.numbers(given, label);
     // (the witness: in one thread of the tracer's main, a loop without an end — the guard must leave it and tell it; in a function of its
     // own, main's having a barrier)
-    const witness = __WITNESS__ && /fn main\(/.test(given);
-    const code = witness ? `${given}\nfn gdWitness(p: vec2u) { if (all(p == vec2u(40u))) { var gdQ = 0u; while (gdQ < 1u) { } } }\n` : given;
+    const witness = WITNESS && /fn main\(/.test(given);
+    const code = witness && !odd ? `${given}\nfn gdWitness(p: vec2u) { if (all(p == vec2u(40u))) { var gdQ = 0u; while (gdQ < 1u) { } } }\n` : given;
     const s = bare(code);
     const at = [];
     // (a function that needs all its threads at the same place — a barrier, a texture read by the neighbours' steps — refuses a loop left by
@@ -95,14 +140,15 @@
       const plain = e[2].replace(/@builtin\(\w+\)/g, "");
       const w = witness && entry === "main" ? "gdWitness(gid.xy); " : "";
       out = `${out.slice(0, e.index)}fn gd_${entry}(${plain}) {${out.slice(e.index + e[0].length)}
-@compute @workgroup_size(${e[1]}) fn ${entry}(${e[2]}) { ${w}gd_${entry}(${names.join(", ")}); if (gdWho != 0u) { ${into}[gdWho] = vec4f(f32(gdWho), f32(gdN), 0.0, ${MARK}.0); } }`;
+@compute @workgroup_size(${e[1]}) fn ${entry}(${e[2]}) { ${w}gd_${entry}(${names.join(", ")}); if (gdWho != 0u) { ${into}[gdWho] = vec4f(f32(gdWho), f32(select(gdN, gdKind, gdKind > 0u)), 0.0, ${MARK}.0); } }`;
     }
-    const v = "\nvar<private> gdN: u32 = 0u;\nvar<private> gdWho: u32 = 0u;\n";
+    const v = "\nvar<private> gdN: u32 = 0u;\nvar<private> gdWho: u32 = 0u;\nvar<private> gdKind: u32 = 0u;\n";
     return out + v;
   };
   const D = GPUDevice.prototype;
   const make = D.createShaderModule;
   D.createShaderModule = function (d) {
+    if (FIX) d = { ...d, code: L.fix(d.code, d.label ?? "") };
     if (!(d.label ?? "").includes(ONLY)) return make.call(this, d);
     let code = d.code;
     try {
