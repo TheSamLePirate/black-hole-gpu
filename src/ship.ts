@@ -490,12 +490,16 @@ export function innerBox([x, y, w, h]: readonly number[], W: number, H: number):
   return [x0, y0, Math.max(x1 - x0, 0), Math.max(y1 - y0, 0)];
 }
 
+/** Whether a craft has its image in the sea: a ship always, an aircraft low over it — seen from over the water alone. From under it the image,
+ *  drawn below the surface, stood upside down on the seabed (a sail off Porquerolles — Sam, 30 Dec 2026). */
+export const imagedInSea = (sea: ShipView["sea"], always?: boolean): boolean => !!sea && !sea.under && (always ?? sea.flown);
+
 export interface ShipView {
   /** Camera translation near a walking observer needs a fresh map each frame. */
   forceShadow?: boolean;
   /** the sea about the camera, the craft mirrored in it: its plane (camera axes: n·p = d, n up — the ellipsoid's
-   *  h = 0 —), its significant height [m], a clock [s], the flown craft (and the aircraft near it) over the sea */
-  sea?: { n: V3; d: number; hs: number; t: number; flown: boolean } | null;
+   *  h = 0 —), its significant height [m], a clock [s], the flown craft (and the aircraft near it) over the sea, the eye under it */
+  sea?: { n: V3; d: number; hs: number; t: number; flown: boolean; under: boolean } | null;
   /** (decision 42) the key light's direction in the camera's axes (the near world's star), null none: the craft's shadow map kept
    *  while it turns by under 0.3° against the craft */
   keyDir?: V3 | null;
@@ -3710,7 +3714,7 @@ export class ShipRenderer {
       ? // (hidden where the scene holds something nearer — far — whenever the eye is outside it: a spectator's, an outside view's. 25 Nov
         // 2026: the flown craft was tested only placed by a spectator; the « around » view 24 m before it on Mont Faron drew it over
         // a tree's crown 5–6 m from the eye — every one of its pixels)
-        [{ id: this.vessel, R, t, shadow: true, far: !!v.place || !v.inside, mirror: !!sea?.flown }]
+        [{ id: this.vessel, R, t, shadow: true, far: !!v.place || !v.inside, mirror: imagedInSea(sea) }]
       : [];
     // (a launch pad's parts, the Shuttle's stack: once their own pipeline is there — the common one does not know their materials)
     for (const o of v.others ?? [])
@@ -3734,7 +3738,7 @@ export class ShipRenderer {
           thrust: o.thrust,
           big: o.big,
           pad: o.pad,
-          mirror: !!sea && (o.mirror ?? sea.flown),
+          mirror: imagedInSea(sea, o.mirror),
           fins: o.fins,
           motor: o.motor,
           ground: o.ground,

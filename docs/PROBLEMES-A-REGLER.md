@@ -5,6 +5,12 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 ## Relevés en faisant la mer de près (29 décembre 2026, branche `feat/mer-aaa`, M1 Max)
 
+### ~~Sous l'eau, le reflet des bateaux se tient à l'envers sur le fond~~ réglé sur `film/mer` (`ship.ts imagedInSea`, 30 déc., signalé par Sam sur le film)
+
+- **Où** : plan « dessous » du film, Porquerolles, l'œil à 3 m sous la surface, deux voiliers à une cinquantaine de mètres et plus ([avant](progress/mer-proche/reflet-sous-eau-avant-2026-12-30.jpg)).
+- **Cause** : l'image d'un appareil dans la mer est dessinée sous le plan de la mer (`ship.wgsl mirrorVs`), sans demander où est l'œil. Elle n'est plus dessinée quand il est sous l'eau.
+- **Preuve** : `tests/sea-image.test.ts` ; dans l'image, la reprise du plan (à relire). **Reste** : les coques du trafic n'ont pas de carène, vue de dessous la coque est une boîte posée sur la surface.
+
 ### ~~Le cockpit devient transparent là où est la mer proche~~ réglé sur `feat/mer-aaa` (30 déc., signalé par Sam sur le film)
 
 - **Vu** : plan « cockpit » du film, EC130 au large de l'Estérel, 80 m ([avant et après](progress/mer-proche/cockpit.jpg)). **Quand** : vue de l'intérieur, image rendue sans mise à l'échelle temporelle (TAAU) — un film à
