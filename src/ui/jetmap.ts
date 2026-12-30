@@ -7,9 +7,10 @@
 
 import type { MissionMark } from "../controller/mission";
 import type { TrackPoint } from "../controller/owntrack";
-import { mercX, mercY } from "../crew/draw/tiles";
+import { mercX, mercY } from "../chart/mercator";
 import { gcLine } from "../game/flightplan";
-import { planetaryNames, searchPlanetaryPlaces } from "../gis/planetary-places";
+import { searchPlanetaryPlaces } from "../gis/planetary-places";
+import { placesOf } from "./chart/places";
 import { fmtLatLon, greatCircle } from "../game/geo";
 import { parseCoords } from "../game/geocode";
 import { POIS, searchPois } from "../game/pois";
@@ -20,7 +21,7 @@ import type { Settings } from "../settings";
 import { store } from "../util/storage";
 import { drawApproach, drawApproachProfile, type FieldCard, type MapApproach } from "../world/approach-draw";
 import { navFind } from "../world/navdb";
-import { drawFields } from "../world/runwaydraw";
+import { drawFields, spreadFields } from "../world/runwaydraw";
 import { type Airfield, fieldByCode, fieldShown, fieldsNearCached, RUNWAYS_CREDIT, runwayTileListeners } from "../world/runways";
 import "./chart/chart.css";
 import { ChartGround, offThread, Placer, warnFrom } from "./chart/ground";
@@ -199,7 +200,7 @@ const svg = (k: keyof typeof ICON) => `<svg viewBox="0 0 24 24" aria-hidden="tru
 const D = Math.PI / 180;
 /** the radius of the world shown [m] (its distances) */
 let EARTH_R = BODY_RADIUS.earth;
-const SIZE: Record<string, number> = { large: 0, medium: 1, small: 2, seaplane: 3, heliport: 4 };
+
 const deg3 = (d: number) => String(((Math.round(d) % 360) + 360) % 360).padStart(3, "0");
 const LETTERS = ["N", "E", "S", "W"].map((l) => t(l));
 
@@ -1168,13 +1169,8 @@ export class JetMap {
     const under = this.ground.heightAt(d.lat, d.lon);
     // (its height over the ground: the flight's own figure, else the chart's relief)
     if (d.agl === undefined && under !== null && !d.orbit) d.agl = d.alt - Math.max(0, under);
-    // (off the Earth the relief's own zero is not the altitude's: the craft placed over the relief by its height on it)
     const off = this.ground.body !== "earth";
-    const level = off ? (under ?? 0) + (d.agl ?? d.alt) : d.alt;
-    const agl = d.agl ?? d.alt;
-    // (nor parked: nothing to warn of)
-    const parked = !!d.foot || (agl < 12 && d.gs < 12);
-    this.ground.warn = this.on.terrain && !parked && !(off && (under === null || agl > 20_000)) ? { alt: level, agl } : null;
+    this.ground.warn = this.on.terrain && !d.foot ? this.ground.warnOver({ ...d, agl: d.agl ?? d.alt }) : null;
     const wx = this.on.weather && !off ? this.weather : null;
     if (wx) wx.dress(this.ground);
     else this.ground.skin = null;
@@ -1283,14 +1279,7 @@ export class JetMap {
         ? []
         : isTheirs(b)
           ? sitesOf(b).map((p) => ({ k: "town", text: t(p.name).split(" (")[0]!, x: mercX(p.lon), y: mercY(p.lat), rank: 40 }))
-          : planetaryNames(b).map((p) => ({
-              k: p.kind === "landing" ? "town" : p.diamKm > 700 ? "country" : p.diamKm > 250 ? "state" : "village",
-              text: p.name,
-              x: mercX(p.lon),
-              y: mercY(p.lat),
-              // (the wide ones from afar, the small ones close in; the landing sites from a continent's view)
-              rank: p.kind === "landing" ? 62 : Math.max(0, 110 - 14 * Math.log2(Math.max(p.diamKm, 1) + 1)),
-            }));
+          : placesOf(b);
     const box = this.find.querySelector("input")!;
     box.placeholder =
       b === "earth"
@@ -1498,23 +1487,7 @@ export class JetMap {
         (f) => fieldShown(f, Math.min(R, 320_000)),
         1000,
       );
-      // (a wide view: one here and there, the great ones first; a continent's: the plan's alone)
-      if (R > 120_000) {
-        const gap = 64,
-          kept = new Set<string>();
-        fields = fields
-          .filter((f) => R < 700_000 || mine.has(f.icao))
-          .sort((a, b) => Number(mine.has(b.icao)) - Number(mine.has(a.icao)) || SIZE[a.kind]! - SIZE[b.kind]!)
-          .filter((f) => {
-            const [x, y] = at(f.lat, f.lon);
-            const i = Math.floor(x / gap),
-              j = Math.floor(y / gap);
-            if (!mine.has(f.icao))
-              for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) if (kept.has(`${i + u},${j + v}`)) return false;
-            kept.add(`${i},${j}`);
-            return true;
-          });
-      }
+      fields = spreadFields(fields, R, mine, at);
       drawFields(c, fields.slice(0, 400), {
         at: (la, lo) => at(la, lo),
         mpp,

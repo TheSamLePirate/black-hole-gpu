@@ -34,8 +34,29 @@ export function bestSurface(f: Airfield) {
   return f.runways.reduce((b, w) => (RANK[w.surface]! < RANK[b]! ? w.surface : b), f.runways[0]?.surface ?? ("unknown" as const));
 }
 
-/** The airfields drawn (the order given: the nearest or the biggest first — a label never covers an earlier one). */
-export function drawFields(g: Ctx, fields: Airfield[], o: FieldDrawOpts) {
+const SIZE: Record<string, number> = { large: 0, medium: 1, small: 2, seaplane: 3, heliport: 4 };
+/** A wide map's airfields (`range` from its middle to its nearer edge [m]): one here and there, the great ones first; a continent's: the
+ *  plan's alone (`mine`, ICAO codes). */
+export function spreadFields(fields: Airfield[], range: number, mine: Set<string>, at: FieldDrawOpts["at"]): Airfield[] {
+  if (range <= 120_000) return fields;
+  const gap = 64,
+    kept = new Set<string>();
+  return fields
+    .filter((f) => range < 700_000 || mine.has(f.icao))
+    .sort((a, b) => Number(mine.has(b.icao)) - Number(mine.has(a.icao)) || SIZE[a.kind]! - SIZE[b.kind]!)
+    .filter((f) => {
+      const p = at(f.lat, f.lon);
+      if (!p) return false;
+      const i = Math.floor(p[0] / gap),
+        j = Math.floor(p[1] / gap);
+      if (!mine.has(f.icao)) for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) if (kept.has(`${i + u},${j + v}`)) return false;
+      kept.add(`${i},${j}`);
+      return true;
+    });
+}
+
+/** The airfields drawn (the order given: the nearest or the biggest first — a label never covers an earlier one); their labels' boxes. */
+export function drawFields(g: Ctx, fields: Airfield[], o: FieldDrawOpts): [number, number, number, number][] {
   const k = o.k ?? 1;
   const taken: [number, number, number, number][] = [];
   g.save();
@@ -150,4 +171,5 @@ export function drawFields(g: Ctx, fields: Airfield[], o: FieldDrawOpts) {
     }
   }
   g.restore();
+  return taken;
 }

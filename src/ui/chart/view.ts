@@ -2,7 +2,7 @@
 // craft or let go — pure mathematics, no canvas. Its centre is held as the craft's place plus an offset that dies away: locked, the
 // craft never lags; called back from afar, the map glides to it.
 
-import { mercX, mercY, metresPerPx, unMercX, unMercY } from "../../crew/draw/tiles";
+import { mercX, mercY, metresPerPx, unMercX, unMercY } from "../../chart/mercator";
 
 export const MIN_ZOOM = 2.2;
 export const MAX_ZOOM = 18;
@@ -153,6 +153,14 @@ export class ChartView {
     this.zoomTo = clamp(this.zoomTo + dz, MIN_ZOOM, MAX_ZOOM);
     this.about = this.follow || px === undefined ? null : [px, py!];
     this.glide = null;
+  }
+
+  /** Over a place at a zoom, turned: there at once — a map whose owner holds its view (the drone's, the crew's), any zoom. */
+  look(lat: number, lon: number, zoom: number, rot = 0) {
+    this.mx = mercX(lon);
+    this.my = mercY(lat);
+    this.zoom = this.zoomTo = zoom;
+    this.rot = this.rotTo = rot;
   }
 
   /** A zoom, now. */

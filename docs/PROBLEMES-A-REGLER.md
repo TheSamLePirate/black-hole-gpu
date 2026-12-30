@@ -11,6 +11,17 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : ce test lit la construction comme un texte et n'importe rien du jeu : `check:tests`, qui suit les imports, ne le disait jamais touché. Il n'était pas non plus une garde.
 - **Réglé** : le code du worker sorti de `src/ui/`, le test inchangé ; et ce test est maintenant une garde (`scripts/push-tests.ts`), passée à chaque `check:tests` et à chaque pre-push.
 
+### ~~La console de l'équipage pouvait être publiée vide : sa page demandait un mauvais script~~ (relevé et réglé le 30 décembre 2026, `feat/cartes-suite`, avant toute mise en ligne)
+
+- **Vu** : avec une part de plus (la carte), `bun build --splitting` (Bun 1.3.14) écrit dans `crew/index.html` l'adresse d'un morceau partagé de 2 Ko au lieu du départ de la console. Rien ne le disait.
+- **Réglé** : `scripts/build-crew.ts` connaît le départ par sa sorte et refait la page ; `tests/crew.test.ts` vérifie que la page demande bien ce script. Un défaut de Bun, à revoir à sa prochaine version.
+
+### ~~Une carte large recharge ses aérodromes sans fin, et ses noms clignotent~~ (relevé et réglé le 30 décembre 2026, `feat/cartes-suite`)
+
+- **Vu** : la carte de l'équipage à l'échelle de l'Europe, deux captures à 2,5 s : pas les mêmes aérodromes, des noms à demi effacés. La carte du vol a le même cache.
+- **Cause** : `src/world/runways.ts` gardait 40 carrés de 5° ; une vue qui en demande plus jetait les siens à mesure qu'ils arrivaient, et les redemandait au réseau.
+- **Réglé** : un carré demandé depuis moins de 10 s n'est jamais jeté ; `tests/runways.test.ts` compte une seule demande par carré (l'ancienne règle y échoue).
+
 ## Relevés en tournant le film de SOHO (29 décembre 2026)
 
 ### La nuit, vus de 175 km, les nuages sont des taches beiges à bords durs (relevé le 29 décembre 2026, `film/soho`, kerr-mini)

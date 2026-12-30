@@ -2,6 +2,7 @@ import { defaultCam3d, type Frame3d } from "./draw/view3d";
 import type { MapFleetRow } from "./draw/fleet";
 import { ecamAction } from "../a320/ecam-acts";
 import { fieldByCode, runwaysEvents, setRunwaysBase } from "../world/runways";
+import { mapState } from "./draw/geo";
 import { type Approach, approachesForAsync, setApproachesBase } from "../world/approaches";
 import { approachText } from "../world/approach-draw";
 import { NetClient } from "../net/client";
@@ -3320,6 +3321,8 @@ Object.assign(window, {
     deck,
     join,
     setView: (v: CrewView) => (syncCraft(), setView(v)),
+    /** the map's ground as last drawn (draw/geo.ts) */
+    map: mapState,
     lang,
     setLang,
     // (CK1 — the post, the flight's phase seen, whether the view follows it)

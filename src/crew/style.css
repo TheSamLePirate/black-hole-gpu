@@ -948,8 +948,10 @@ dialog input {
   body {
     min-height: 560px;
   }
+  /* (what does not fit goes under, never out of the screen) */
   .masthead {
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 6px 8px;
     padding-block: 6px;
   }
   .brand small,
@@ -961,8 +963,14 @@ dialog input {
     letter-spacing: 2px;
   }
   .pilot-pick {
-    flex: 1 1 auto;
+    flex: 1 1 104px;
     min-width: 104px;
+  }
+  /* (a line of its own under the buttons: beside them it pushed « Crew » and « Room » out) */
+  .act-state {
+    order: 9;
+    flex: 1 1 100%;
+    text-align: center;
   }
   /* (open to the crew's orders, the usual: said on a wider screen only — it lay over the pilot's name; a lock is said everywhere) */
   .act-state[data-state="actions"] {
@@ -1140,7 +1148,7 @@ dialog input {
   border-color: #2c6b4c;
   background: #4cf29a14;
 }
-.act-state[data-state="verrouillé"] {
+.act-state[data-state="locked"] {
   color: var(--amber);
   border-color: #6b5222;
   background: #ffb43c14;

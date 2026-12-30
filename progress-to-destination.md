@@ -68,7 +68,8 @@ allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul to
 **[Les cartes AAA](docs/PLAN-CARTES-AAA.md) (30 déc., mode speed)** — la carte du vol est peinte par le jeu : relief, mers, routes, noms toujours droits, trois fonds, le relief
 dangereux en rouge. En grand : plan, objectifs, recherche, tout lieu cliquable, profil du terrain ; elle suit l'appareil au parking, en vol et en orbite, et se relie au globe par le zoom. La scène
 cachée derrière la carte ne coûte presque plus rien. C'est la seule carte de vol : mission et plan de vol y sont. Elle a la météo du jour, la Lune et Mars. L'ordinateur de bord a ses instruments pour chaque appareil
-et se joue à la manette, l'appareil volant toujours. À 1280×720, la carte garde 70 % de la fenêtre. Non vérifiés : Mars dans le jeu, une vraie manette, l'iPad, le tactile, le M1 Max.
+et se joue à la manette, l'appareil volant toujours. À 1280×720, la carte garde 70 % de la fenêtre. Sur `feat/cartes-suite`, pas encore dans `main` : la même carte à pied, sur Miller, Mann et Edmunds, sur
+la console de l'équipage et sous le drone. Non vérifiés : Mars dans le jeu, une vraie manette, l'iPad, le tactile, le M1 Max.
 
 **« SOHO — Trente et un ans face au Soleil », le film (29 déc.)** — le documentaire de la sonde, raconté en français : 15 min 19 en 63 plans, et une version courte de 3 min 56, en HDR10 et en
 SDR. Le jeu filme la sonde, son lancement et la Terre ; le Soleil, les éruptions et les comètes sont les images de SOHO. Un film HDR10 se tourne presque trois fois plus vite qu'avant, et le
@@ -394,6 +395,18 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-30 05:35 UTC — La console de l'équipage et le drone sur la carte du jeu (§19, §7)
+
+- Contribution à la destination : une seule carte dans tout le jeu ; l'ancien fond (l'image d'OpenStreetMap assombrie, `crew/draw/tiles.ts`) n'a plus d'utilisateur et est retiré.
+- Réalisé (branche `feat/cartes-suite`, C7) : `src/crew/draw/basemap.ts`, une part de la console chargée à la première carte ; `src/ui/drone-map.ts` ; `src/chart/mercator.ts`, la projection commune ; l'alerte de
+  relief en un seul endroit (`ChartGround.warnOver`). Départ de la console : 381,2 → 382,2 Ko, part de la carte 12,9 Ko (minifiés). Aucune passe ni pipeline GPU ajoutés.
+- Défauts trouvés et corrigés : la page de la console pouvait demander un mauvais script une fois construite (Bun 1.3.14) ; une carte large rechargeait ses aérodromes sans fin.
+- Aussi : sur un téléphone, « Équipage » et « Salle » sortaient de l'écran de 68 px dès qu'un pilote ne prend pas d'ordres (déjà sur `main`) ; l'état passe sur sa propre ligne. L'état « verrouillé » retrouve sa couleur.
+- Preuves : e2e sans fenêtre sur le Mac mini (M1) : `cartes-equipage` 3/3 (nouveau), `crew` 9/9, `crew-parts`, `crew-fleet-map`, `crew-local`, `drone-pad`, `cartes` verts ; `check:tests` 966 tests, 0 échec ; types, Biome,
+  gardes et cartes de preuves verts. Le site construit pèse 104 Ko de plus que `main`.
+- Limites : coût par image de la carte sur une vraie tablette non mesuré ; Mars et les mondes de Gargantua non regardés sur la console ; iPad et M1 Max non vérifiés ; pas dans `main`.
+- Suite : l'accord de Sam pour fusionner la branche.
 
 ### 2026-12-30 05:08 UTC — La carte à pied (§19)
 

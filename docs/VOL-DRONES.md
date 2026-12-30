@@ -856,8 +856,8 @@ vaisseaux) :
     MONTEZ LES GAZ POUR L'ENGAGER » (DS13) ; le mode **ALTH** sous ALT HOLD ;
   - l'horizon artificiel, à l'échelle de la lentille ;
   - **la carte tactique (DS13, `src/ui/drone-map.ts`)** : un disque à droite au milieu (plein écran sur M), toile 2D redessinée
-    15 fois par seconde (30 en plein écran) — aucune passe GPU — : les tuiles OpenStreetMap de la console Crew (`crew/draw/tiles.ts`)
-    tournées cap en haut et assombries (`night`), la trace (10 points/s de vol au plus, un point seulement après 0,3 m au sol ou 1 m
+    15 fois par seconde (30 en plein écran) — aucune passe GPU — : la carte du jeu (`src/ui/chart/ground.ts` : relief, maisons,
+    rues nommées), cap en haut, la trace (10 points/s de vol au plus, un point seulement après 0,3 m au sol ou 1 m
     de hauteur, 6 000 au plus : `addTracePoint`) colorée par la hauteur sur le décollage (`heightColour`), le départ, les portes
     (`droneRace`, la prochaine en jaune), les drones de la salle (`NetSession.roomDrones`, sur l'ellipsoïde), le nord, la portée
     (`DRONE_MAP_RANGES` 50 m–2 km, `settings.droneMapRange`) ; `settings.droneMap` l'affiche.

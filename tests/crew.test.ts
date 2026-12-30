@@ -1,5 +1,6 @@
 import { CraftParts, PARTS, siteChanged } from "../src/crew/craft/index";
 import { expect, test } from "bun:test";
+import { askEntry, buildCrew } from "../scripts/build-crew";
 import { TalkGate } from "../src/crew/ptt";
 import { readInstruments } from "../src/net/instruments";
 import { sampleGeo, relative, type CrewCraft } from "../src/crew/model";
@@ -126,23 +127,26 @@ async function start(outputs: Bun.BuildArtifact[], entry: Bun.BuildArtifact) {
   return [...seen];
 }
 
+test("the console's page made to ask its start: a wrong script replaced, the rest of the page kept, two scripts refused", () => {
+  const page = `<link href="./a.css"><script type="module" crossorigin src="./index-shared.js"></script><p>./index-shared.js</p>`;
+  expect(askEntry(page, "index-start.js")).toBe(
+    `<link href="./a.css"><script type="module" crossorigin src="./index-start.js"></script><p>./index-shared.js</p>`,
+  );
+  expect(askEntry(askEntry(page, "index-start.js"), "index-start.js")).toBe(askEntry(page, "index-start.js"));
+  expect(() => askEntry(page + page, "index-start.js")).toThrow("2 scripts");
+  expect(() => askEntry("<p></p>", "index-start.js")).toThrow("0 scripts");
+});
+
 test("crew build stays independent: a small start, each craft's part apart, no shader files, workers, images or simulator engine", async () => {
-  // (as the site builds it — scripts/build-pages.ts: its line for the console, read here)
-  const line = (await Bun.file("scripts/build-pages.ts").text()).split("\n").find((l) => l.includes("./crew/index.html"))!;
-  expect(line).toContain("--minify");
-  expect(line).toContain("--splitting");
-  const build = await Bun.build({
-    entrypoints: ["./crew/index.html"],
-    outdir: "/tmp/kerr-crew-build-test",
-    target: "browser",
-    minify: true,
-    splitting: true,
-  });
-  expect(build.success).toBe(true);
+  // (as the site builds it)
+  expect(await Bun.file("scripts/build-pages.ts").text()).toContain('await buildCrew("_site/crew", subpath);');
+  const build = await buildCrew("/tmp/kerr-crew-build-test");
   expect(build.outputs.every((o) => /\.(html|js|css)$/.test(o.path))).toBe(true);
   const scripts = build.outputs.filter((o) => o.path.endsWith(".js"));
-  const page = await build.outputs.find((o) => o.path.endsWith(".html"))!.text();
-  const src = /<script[^>]+src="\.\/([^"]+\.js)"/.exec(page)![1]!;
+  const src = /<script[^>]+src="\.\/([^"]+\.js)"/.exec(build.page)![1]!;
+  // (the page asks the console's start, not a piece it shares with a part — Bun 1.3.14 wrote one, scripts/build-crew.ts)
+  expect(build.start.path.endsWith(`/${src}`)).toBe(true);
+  expect(build.start.size).toBeGreaterThan(200_000);
   const first = await start(scripts, scripts.find((o) => o.path.endsWith(`/${src}`))!);
   // (its budget, what the console asks to open: the instruments, the actions, the globe's renderer, the coasts — 197 KB minified; the
   // spacecraft console, its 3D map, its views and stations (PLAN-VAISSEAUX K2–K5) — 257 KB on 2026-10-18, ~70 KB gzipped; the
@@ -272,7 +276,7 @@ test("WGS84 geodesy for the crew's displays: distances and azimuths on the ellip
 });
 
 test("the map: Web Mercator round trips, the land's rings closed and Antarctica through its pole", async () => {
-  const { mercX, mercY, unMercX, unMercY, metresPerPx } = await import("../src/crew/draw/tiles");
+  const { mercX, mercY, unMercX, unMercY, metresPerPx } = await import("../src/chart/mercator");
   expect(unMercX(mercX(2.35))).toBeCloseTo(2.35, 9);
   expect(unMercY(mercY(48.85))).toBeCloseTo(48.85, 9);
   expect(metresPerPx(0, 0)).toBeCloseTo(156_543.03, 1);

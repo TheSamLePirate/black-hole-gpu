@@ -1,14 +1,16 @@
 // The drone's tactical map (PLAN-DRONE-SIM-AAA DS13 — Sam's choices of 11 Dec 2026: a small map in a corner of the OSD, M full
-// screen, the trace on the map alone): centred on the drone, heading up, OpenStreetMap by night under (the crew's tiles,
-// crew/draw/tiles.ts — as the jet's tactical map, ui/jetmap.ts), the trace coloured by its height over its take-off, the home (H),
+// screen, the trace on the map alone): centred on the drone, heading up, the game's chart under it (ui/chart/ground.ts — the flight map's:
+// the relief, the houses, the streets' names upright), the trace coloured by its height over its take-off, the home (H),
 // a race's gates (the next one lit), the room's other drones, the north, the range and the tiles' credit. Its range steps are a
 // drone's: 50 m to 2 km from the centre to the nearer edge (settings.droneMapRange; the pad's D-pad ← →).
 //
 // The drawing's geometry is pure (droneMapAt, heightColour, stepRange — tests/dronesim-map.test.ts); the canvas only paints it.
 
-import { mercX, mercY, metresPerPx, night, TILE_CREDIT, Tiles } from "../crew/draw/tiles";
+import { mercX, mercY, metresPerPx } from "../chart/mercator";
 import { NEXT_GATE_RGB } from "../drone/gate-model";
-import { t } from "../i18n";
+import { numLocale, t } from "../i18n";
+import { ChartGround, Placer } from "./chart/ground";
+import { ChartView } from "./chart/view";
 import type { Units } from "./unitsys";
 
 /** The ranges: the centre to the nearer edge [m]. */
@@ -107,7 +109,10 @@ export function droneMapScale(rangeM: number, halfPx: number, lat: number): numb
 export class DroneMap {
   readonly root: HTMLDivElement;
   private cv: HTMLCanvasElement;
-  private tiles = new Tiles();
+  private ground = new ChartGround();
+  private view = new ChartView();
+  private put = new Placer();
+  private painted = 0;
   private label: HTMLDivElement;
   private last: DroneMapData | null = null;
   private lastU: Units | null = null;
@@ -125,10 +130,11 @@ export class DroneMap {
     this.label.className = "dosd-map-range";
     const credit = document.createElement("div");
     credit.className = "dosd-map-credit";
-    credit.textContent = TILE_CREDIT;
+    credit.textContent = this.ground.credit;
     this.root.append(this.cv, this.label, credit);
     parent.append(this.root);
-    this.tiles.onLoad = () => this.paint();
+    this.view.follow = false;
+    this.ground.onLoad = () => this.paint();
   }
 
   /** Shown or hidden (the setting, the pad's L3), full screen or not (M). */
@@ -176,15 +182,21 @@ export class DroneMap {
     const z = Math.log2(S / 256);
     const rot = -d.hdg;
     const at = (lat: number, lon: number) => droneMapAt(lat, lon, d, S, rot, cx, cy);
-    // the ground: the tiles turned about the centre (a square wide enough for its corners), by night
-    c.save();
-    c.translate(cx, cy);
-    c.rotate(rot);
-    c.translate(-cx, -cy);
-    const diag = Math.hypot(w, h);
-    this.tiles.draw(c, { x: cx - diag / 2, y: cy - diag / 2, w: diag, h: diag }, mercX(d.lon), mercY(d.lat), z, dpr);
-    c.restore();
-    night(c, { x: 0, y: 0, w, h });
+    // the ground turned about the centre, its names upright, none under the drone (drawn again 15 times a second: what fades in does)
+    const V = this.view;
+    V.w = w;
+    V.h = h;
+    V.look(d.lat, d.lon, z, rot);
+    const now = performance.now();
+    this.ground.lang = numLocale() === "fr-FR" ? "fr" : "en";
+    this.ground.draw(c, V, dpr, now);
+    this.put.clear();
+    this.put.take(cx - 14, cy - 14, cx + 14, cy + 14);
+    this.ground.names(c, V, this.put, Math.min(0.2, (now - this.painted) / 1000), {
+      few: !this.big,
+      alt: (m) => `${Math.round(U.alt(m))}`,
+    });
+    this.painted = now;
     // the range: a ring at half
     c.strokeStyle = "rgba(95, 210, 255, 0.3)";
     c.lineWidth = 1;

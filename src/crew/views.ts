@@ -14,7 +14,7 @@ import { drawApproachView } from "./draw/approach";
 import { drawNd } from "./draw/nd";
 import { drawGeo, wantLand } from "./draw/geo";
 import { wgs84Direct } from "../system/ellipsoid";
-import { mercX, mercY, Tiles, unMercX, unMercY } from "./draw/tiles";
+import { mercX, mercY, unMercX, unMercY } from "../chart/mercator";
 import { EarthGlobe } from "./draw/earth";
 import { drawRadar } from "./draw/radar";
 import type { CraftPart } from "./craft/host";
@@ -160,8 +160,8 @@ export class CrewViews {
   private raf = 0;
   private lastFrame = 0;
   private smooth = new Smoother();
-  /** the map's tiles (OpenStreetMap, CARTO's night style): fetched only while a map is drawn */
-  private tiles = new Tiles();
+  /** a map drawn this frame still changes (a tile, a name coming in): drawn again */
+  private mapMoves = false;
   /** the globe's photographed Earth: its imagery and its renderer (WebGPU, else the processor), made when first shown */
   readonly earth = new EarthGlobe(() => this.request());
   /** the system map (PLAN-VAISSEAUX K3): its camera, its focus, its prediction ahead; its renderer (WebGPU asked at its
@@ -210,7 +210,7 @@ export class CrewViews {
     this.ctx = canvas.getContext("2d", { alpha: false })!;
     this.pen = new Pen(this.ctx);
     this.resize = new ResizeObserver(() => this.request());
-    this.tiles.onLoad = () => this.request();
+
     wantLand(() => this.request());
     this.resize.observe(canvas);
     if (typeof BroadcastChannel !== "undefined") {
@@ -599,6 +599,7 @@ export class CrewViews {
     const r: Rect = { x: 8, y: 8, w: this.W - 16, h: this.H - 16 };
     const pick = (point: Point, what: Omit<Pick, "point">) => this.picks.push({ point, ...what });
     this.unproject = null;
+    this.mapMoves = false;
     if (this.follow && sc.own?.geo) {
       this.lat = sc.own.geo.lat;
       this.lon = sc.own.geo.lon;
@@ -710,12 +711,12 @@ export class CrewViews {
       case "map":
       case "globe":
         wantLand(() => this.request());
-        drawGeo(p, r, sc, {
+        this.mapMoves = drawGeo(p, r, sc, {
           globe: this.view === "globe",
           lat: this.lat,
           lon: this.lon,
           zoom: this.zoom,
-          tiles: this.tiles,
+          redraw: () => this.request(),
           dpr: this.dpr,
           pick,
           ...(this.view === "globe" ? { earth: this.earth, sun: sc.snap?.sun ?? null } : {}),
@@ -817,7 +818,7 @@ export class CrewViews {
         },
       );
     }
-    return animate || ((this.view === "dash" || this.view === "sdash") && blink);
+    return animate || this.mapMoves || ((this.view === "dash" || this.view === "sdash") && blink);
   }
   /** a dashboard's panel: drawn clipped, framed, touched to open its view */
   private panelOf(view: CrewView, q: Rect, draw: () => void) {
@@ -873,6 +874,11 @@ export class CrewViews {
     );
     this.pen.c.restore();
   }
+  /** a panel's map: about the view's centre, at a flight's scale */
+  private smallMap(r: Rect, sc: Scene) {
+    const redraw = () => this.request();
+    this.mapMoves = drawGeo(this.pen, r, sc, { globe: false, lat: this.lat, lon: this.lon, zoom: 8, redraw, dpr: this.dpr });
+  }
   private air(r: Rect, sc: Scene) {
     const p = this.pen,
       g = 8;
@@ -885,7 +891,7 @@ export class CrewViews {
       drawRadar(p, a, sc, { range: this.range, north: this.north, sensor: this.sensor, selected: this.selectedContact }),
     );
     this.panelOf("map", b, () => {
-      drawGeo(p, b, sc, { globe: false, lat: this.lat, lon: this.lon, zoom: 8, tiles: this.tiles, dpr: this.dpr });
+      this.smallMap(b, sc);
       this.fleetOver(b, 8);
     });
     if (!sh) return;
@@ -930,7 +936,7 @@ export class CrewViews {
         p.panel(q);
         drawPfd(p, q, sc);
       } else if (view === "nd") drawNd(p, q, sc, { range: this.range, north: false, arc: q.h > 260, sensor: this.sensor });
-      else if (view === "map") drawGeo(p, q, sc, { globe: false, lat: this.lat, lon: this.lon, zoom: 8, tiles: this.tiles, dpr: this.dpr });
+      else if (view === "map") this.smallMap(q, sc);
       else if (view === "plan") drawPlan(p, q, sc);
       this.ctx.restore();
       p.round(q.x + 0.5, q.y + 0.5, q.w - 1, q.h - 1, 10);

@@ -298,4 +298,5 @@ on the compass, the place's card, the minimap and the chart, let go within 5 m o
 Moon's and Mars's pictures are some 100 m a pixel: their walker's range starts at 8 km. TARS: `interface` with `walkTo`, `mapLat`, `mapLon`.
 On the other worlds, the ground's own picture (`src/ui/local-ground-map.ts`).
 
-Elsewhere: the crew console's OpenStreetMap at night ([CREW.md](CREW.md)).
+**On the crew's console and under the drone**: the same chart (`src/crew/draw/basemap.ts`, [CREW.md](CREW.md); `src/ui/drone-map.ts`,
+[VOL-DRONES](VOL-DRONES.md)). A wide map shows its airfields spread, the great ones first (`spreadFields`, `src/world/runwaydraw.ts`).

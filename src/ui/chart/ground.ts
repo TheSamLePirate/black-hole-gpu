@@ -2,11 +2,11 @@
 // the view — a tile on its way stood in for by its nearest parent, faded in over it —; the terrain at or above the craft's height coloured
 // as a terrain warning colours it; the names written upright, the most telling first, none over another.
 
-import { FONT } from "../hudkit";
-import { mercX, mercY } from "../../crew/draw/tiles";
-import { type ChartDone, type ChartJob, makeTile } from "../../chart/load";
+import { FONT } from "../font";
+import { mercX, mercY } from "../../chart/mercator";
+import type { ChartDone, ChartJob } from "../../chart/load";
 import { type ChartBase, type ChartLabel, HEIGHTS_N } from "../../chart/paint";
-import { tr } from "../../i18n";
+
 import { BODY_RADIUS, type ChartBody } from "../../chart/urls";
 import { isTheirs } from "../../chart/worlds";
 import type { ChartView } from "./view";
@@ -53,13 +53,19 @@ const IN_FLIGHT = 6;
 /** the Earth's equator [m], the width of its Mercator square */
 const C_EARTH = 40_075_016.7;
 
+let workerUrl = "chart-worker.js";
+/** Where the worker's script is (relative to the page: the game's root; the crew's console, a level down, says its own). */
+export function chartWorker(url: string) {
+  workerUrl = url;
+}
+
 let worker: Worker | null | undefined;
 let seq = 0;
 const waiting = new Map<number, (r: ChartDone) => void>();
 function ask(job: Omit<ChartJob, "id">): Promise<ChartDone> {
   if (worker === undefined) {
     try {
-      worker = new Worker(new URL("chart-worker.js", location.href), { type: "module" });
+      worker = new Worker(new URL(workerUrl, location.href), { type: "module" });
       worker.onmessage = (e: MessageEvent<ChartDone>) => {
         waiting.get(e.data.id)?.(e.data);
         waiting.delete(e.data.id);
@@ -75,7 +81,8 @@ function ask(job: Omit<ChartJob, "id">): Promise<ChartDone> {
     }
   }
   const id = ++seq;
-  if (!worker) return makeTile(job).then((r) => ({ id, ...r }));
+  // (asked then alone: the crew's console, built in parts, does not carry it from its start)
+  if (!worker) return import("../../chart/load").then((m) => m.makeTile(job)).then((r) => ({ id, ...r }));
   return new Promise((ok) => {
     waiting.set(id, ok);
     worker!.postMessage({ ...job, id } satisfies ChartJob);
@@ -111,7 +118,7 @@ export class ChartGround {
   private level = 0;
 
   get credit() {
-    if (isTheirs(this.body)) return tr({ fr: "Relief calculé par le jeu", en: "Relief computed by the game" });
+    if (isTheirs(this.body)) return { fr: "Relief calculé par le jeu", en: "Relief computed by the game" }[this.lang];
     if (this.body !== "earth") return this.body === "moon" ? "NASA Moon Trek · LRO WAC, LOLA" : "NASA Mars Trek · Viking MDIM 2.1, MOLA";
     return this.base === "satellite"
       ? "© OpenStreetMap · OpenFreeMap · NASA GIBS · Sentinel-2 cloudless by EOX"
@@ -246,6 +253,15 @@ export class ChartGround {
     }
     this.trim(px);
     return fading;
+  }
+
+  /** What the terrain is warned of for a craft [m over the sea, m over the ground, m/s] — nothing parked, nothing high over another world,
+   *  whose relief's zero is not the altitude's: the craft is placed over it by its height on it. */
+  warnOver(d: { lat: number; lon: number; alt: number; agl: number; gs: number }): { alt: number; agl: number } | null {
+    if (d.agl < 12 && d.gs < 12) return null;
+    if (this.body === "earth") return { alt: d.alt, agl: d.agl };
+    const under = this.heightAt(d.lat, d.lon);
+    return under === null || d.agl > 20_000 ? null : { alt: under + d.agl, agl: d.agl };
   }
 
   private warnBudget = 0;
