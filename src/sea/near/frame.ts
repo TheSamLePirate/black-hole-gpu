@@ -35,9 +35,12 @@ export interface NearSeaState {
 }
 export type NearSeaQuality = "low" | "medium" | "high";
 export interface NearSeaOptions {
+  /** the water's time [s] while it is made, the one its first image will have: what breaks is worked out for it, and the water has run up to it */
+  clock?: () => number;
   ground: NearGround;
   sea: NearSeaState;
-  quality: NearSeaQuality;
+  /** one of theirs by its name, or sizes of our own (near-sea.ts NEAR_SEA_SIZES) */
+  quality: NearSeaQuality | Record<string, number | readonly number[]>;
   camera: NearCamera;
   /** the sea's level may rise so far over the mean [m] */
   tideMost: number;

@@ -13,6 +13,7 @@ import {
   type NearSeaView,
   seaChanged,
   swellJumped,
+  NEAR_SEA_SIZES,
 } from "../src/sea/near-sea";
 import { seaTide, setSeaTide } from "../src/sea/tide";
 import { pickedSea, windSea } from "../src/sea/marine";
@@ -77,7 +78,7 @@ const view = (x: number, h: number, now: number, more: Partial<NearSeaView> = {}
 /** a layer whose water is a stub, its making held until `made` is called */
 function layer() {
   const L = new NearSeaLayer(device, source);
-  const calls = { changed: 0, disposed: 0, asked: [] as string[] };
+  const calls = { changed: 0, disposed: 0, asked: [] as unknown[] };
   let made = () => {};
   const water = {
     under: -2 as number | null,
@@ -178,7 +179,7 @@ test("another quality, or a swell altogether other: made anew at once; the weath
   await finish();
   t = run(L, 30, 2, t, 5, { quality: "high" });
   await finish();
-  expect(calls.asked).toEqual(["medium", "high"]);
+  expect(calls.asked).toEqual([NEAR_SEA_SIZES.medium, "high"]);
   const of = (height: number) => ({ ...CALM, swell: [{ height, period: 10, towards: [1, 0] as [number, number] }] });
   t = run(L, 30, 2, t, 200, { quality: "high", sea: of(2.1) });
   await Bun.sleep(0);

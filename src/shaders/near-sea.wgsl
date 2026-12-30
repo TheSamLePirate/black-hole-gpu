@@ -78,6 +78,8 @@ fn way(p: vec2f) -> vec3f {
   return normalize(N.ahead.xyz + N.right.xyz * q.x + N.up.xyz * q.y);
 }
 @group(0) @binding(0) var<uniform> N: NearSeaU;
+// (the scene as the near sea has it where it works on a smaller image than the game's: sceneSmall)
+@group(0) @binding(16) var small: texture_2d<f32>;
 @group(0) @binding(1) var img: texture_2d<f32>;
 @group(0) @binding(2) var<storage, read> marks: array<vec2f>;
 @group(0) @binding(3) var<storage, read> depthIn: array<f32>;
@@ -157,6 +159,54 @@ fn skySeen(d: vec3f) -> vec3f {
 @group(0) @binding(8) var<storage, read_write> depthOut: array<f32>;
 @group(0) @binding(12) var motionOut: texture_storage_2d<rgba16float, write>;
 
+// The scene for a near sea drawn smaller than the image: of each of its pixels the game's nearest one, not a mean (a distance is one thing's).
+@compute @workgroup_size(8, 8)
+fn sceneSmall(@builtin(global_invocation_id) g: vec3u) {
+  let L = textureDimensions(sceneOut);
+  if (any(g.xy >= L)) { return; }
+  textureStore(sceneOut, g.xy, textureLoad(was, vec2i((vec2f(g.xy) + 0.5) * N.size.xy / vec2f(L)), 0));
+}
+fn alike(a: f32, b: f32) -> f32 {
+  if ((a <= 0.0) != (b <= 0.0)) { return 0.0; }
+  let off = (a - b) / (0.03 * max(a, b) + 0.12);
+  return 1.0 / (1.0 + off * off);
+}
+// The near sea at a pixel of the image. Smaller than it: between its four pixels about, those that saw the same thing of the scene as this
+// one does — the water's edge on a hull or a rock stays the game's —, and of them those at the distance of the nearest. Where nothing lies
+// before the scene, the scene's own fineness goes back on (what the four have of it is taken off, what the spray veils stays).
+fn nearAt(g: vec2u, a: vec4f) -> vec4f {
+  let L = textureDimensions(near);
+  if (L.x == u32(N.size.x)) { return textureLoad(near, vec2i(g), 0); }
+  let p = (vec2f(g) + 0.5) * vec2f(L) / N.size.xy - 0.5;
+  let f = fract(p);
+  var b: array<vec4f, 4>;
+  var s: array<vec4f, 4>;
+  var w: array<f32, 4>;
+  var best = 0;
+  for (var k = 0; k < 4; k++) {
+    let o = vec2i(k & 1, k >> 1);
+    let q = clamp(vec2i(floor(p)) + o, vec2i(0), vec2i(L) - 1);
+    b[k] = textureLoad(near, q, 0);
+    s[k] = textureLoad(small, q, 0);
+    let share = select(1.0 - f.x, f.x, o.x == 1) * select(1.0 - f.y, f.y, o.y == 1);
+    w[k] = (share + 1.0e-3) * (alike(a.w, s[k].w) + 1.0e-4);
+    if (w[k] > w[best]) { best = k; }
+  }
+  var sum = vec4f(0.0);
+  var scene = vec3f(0.0);
+  var all = 0.0;
+  for (var k = 0; k < 4; k++) {
+    let v = w[k] * (alike(b[best].w, b[k].w) + 1.0e-4);
+    sum += v * b[k];
+    scene += v * s[k].rgb;
+    all += v;
+  }
+  sum /= all;
+  let far = select(sum.w, b[best].w, b[best].w <= 0.0);
+  if (far <= 0.0 || (a.w > 0.0 && far >= a.w * 0.97 - 0.05)) { return vec4f(max(sum.rgb + a.rgb - scene / all, vec3f(0.0)), a.w); }
+  return vec4f(sum.rgb, far);
+}
+
 // Its image over the game's: whole near the eye, the game's own sea past `fade`; the scene's depths follow the water.
 @compute @workgroup_size(8, 8)
 fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
@@ -166,7 +216,7 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
   let a = textureLoad(was, vec2i(g.xy), 0);
   // (the cabin's own light, distance and motion stay)
   if (a.w > 0.0 && a.w < CABIN) { return; }
-  let b = textureLoad(near, vec2i(g.xy), 0);
+  let b = nearAt(g.xy, a);
   let under = N.fade.w > 0.5;
   // (nothing there: the open sky, seen through its spray — the game's own light when none)
   let far = select(smoothstep(N.fade.y, N.fade.z, b.w), 0.0, b.w <= 0.0 || under);
@@ -200,7 +250,9 @@ fn sceneOutMain(@builtin(global_invocation_id) g: vec3u) {
   textureStore(imgOut, g.xy, vec4f(min(mix(a.rgb, seen, k) * N.size.w, vec3f(6.0e4)), 1.0));
   // The water moves: its pixels taken whole, some of a frame before under them where that place was (post.wgsl meshMotion: z a moving
   // surface's, w its share of this frame — craftAlpha), or the histories would draw its foam out into smears.
-  let water = k > 0.02 && (a.w < 0.0 || under || b.w < a.w * 0.998 - 0.02);
+  // (the open sky with none of its spray before it: the game's own, its history kept — the whole sky was told to move as the water does)
+  let bare = b.w <= 0.0 && all(abs(seen - a.rgb) <= 0.02 * a.rgb + 1.0e-4);
+  let water = k > 0.02 && !bare && (a.w < 0.0 || under || b.w < a.w * 0.998 - 0.02);
   if (water) {
     let there = way(vec2f(g.xy) + 0.5 + N.jitter.xy) * select(2.0e4, b.w, b.w > 0.0) + vec3f(N.wasRight.w, N.wasUp.w, N.wasAhead.w);
     let z = max(dot(there, N.wasAhead.xyz), 1.0e-3);

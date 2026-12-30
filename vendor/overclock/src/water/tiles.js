@@ -13,7 +13,7 @@ import {BANDS,COUNTS} from './sight.js'
 // HALF: how many squares wide a ring is from the eye to its rim. A square is as wide as the
 // hundredth part or so of how far away it is: with half as many the waves of some metres on
 // the open sea were flat pictures from 60 m on, and hid nothing behind them.
-const QUADS=8,HALF=128,PER_RING=(2*HALF/QUADS)**2
+const QUADS=8,HALF=96,PER_RING=(2*HALF/QUADS)**2
 // How far from the eye whipped water stands up in lumps, metres. What lies nearer is drawn twice,
 // as high as those reach and as it lies (picture-wgsl.js `far_heaps`). NEAR: how many patches
 // that may be: all of the first three rings.
@@ -165,7 +165,8 @@ fn pick(@builtin(global_invocation_id) id: vec3u) {
   }
   let at = atomicAdd(&args.instances, 1u);
   if (at < U.most) { tiles[at] = vec4f(lo, q, f32(layer)); }
-  let close = length(max(max(least - U.eye.xy, U.eye.xy - most2), vec2f(0.0))) < ${HEAPS_FAR}.0;
+  let eye = U.eye.xzy;
+  let close = length(max(max(near - eye, eye - last), vec3f(0.0))) < ${HEAPS_FAR}.0;
   let n = atomicAdd(&partedArgs[select(6u, 1u, close)], 1u);
   if (n < select(U.most, ${NEAR}u, close)) { parted[n + select(${NEAR}u, 0u, close)] = vec4f(lo, q, f32(layer)); }
 }

@@ -14467,7 +14467,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     };
     this.readKeyLight();
     const pre = preExposure(this.ev(s));
-    const j = this.rasterHaltonNow ? this.haltonNdc(t) : [0, 0];
+    // (under the temporal upsampling the water's point in the pixel is the one post.wgsl taau takes it at — craftOff, the same index, the
+    // same way —: drawn at the pixels' centres and laid half a pixel off, it was blurred, 30 Dec 2026)
+    const j = this.taauWanted(t) ? this.haltonNdc(t).map((x) => -x) : this.rasterHaltonNow ? this.haltonNdc(t) : [0, 0];
     const st = this.seaState,
       goes = (to: number): [number, number] => [Math.sin(to), -Math.cos(to)];
     const wind = goes(H.to).map((x) => x * H.U) as [number, number];

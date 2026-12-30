@@ -164,6 +164,7 @@ export async function createNearSea(device: GPUDevice, options: NearSeaOptions):
     camera,
     sun,
     quality: options.quality,
+    clock: options.clock,
     ground: options.ground,
     bodies: [
       {

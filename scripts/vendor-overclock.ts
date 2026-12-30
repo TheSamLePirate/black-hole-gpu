@@ -39,6 +39,14 @@ const OURS: [file: string, from: string, to: string][] = [
   ],
   // (the waves shown are those of a shore that is no more: the next ones get a third of the frames' time, not 1.2 ms of each)
   ["engine/src/water/water.js", "tideOf(chart)===tideOf(seen)?little:third", "tideOf(chart)===tideOf(seen)&&!seen.old?little:third"],
+  // (what lies near the eye is drawn twice for the foam that stands up on it, under 40 m: near in height too — from a helicopter all of it was)
+  [
+    "engine/src/water/tiles.js",
+    "  let close = length(max(max(least - U.eye.xy, U.eye.xy - most2), vec2f(0.0))) < ${HEAPS_FAR}.0;",
+    "  let eye = U.eye.xzy;\n  let close = length(max(max(near - eye, eye - last), vec3f(0.0))) < ${HEAPS_FAR}.0;",
+  ],
+  // (the squares of the far sea a third wider: 44 % fewer triangles, no difference seen at the edge or from 40 m)
+  ["engine/src/water/tiles.js", "const QUADS=8,HALF=128,", "const QUADS=8,HALF=96,"],
   // (bent on a ground that changed meanwhile: kept, old, until the next one is there — thrown away, nobody knew any more what breaks)
   [
     "engine/src/water/sea-ground.js",
