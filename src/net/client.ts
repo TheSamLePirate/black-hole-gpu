@@ -147,6 +147,10 @@ export class NetClient {
   /** when the next ping is to leave (0: none sent on this link) */
   private pingDue = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** the joins asked for, and the leaves: an answer come after a later one is not taken (a room left while it was being taken back) */
+  private turn = 0;
+  /** a join under way */
+  private joining = false;
   private closed = false;
   private welcomed: Promise<void> | null = null;
   private welcome: { ok: () => void; ko: (e: Error) => void } | null = null;
@@ -245,10 +249,21 @@ export class NetClient {
       this.setStatus("off");
       return;
     }
-    // (the game flies on: a banner, and the link tried again — 0.5 s, 1 s, 2 s… 10 s)
+    // (the game flies on: a banner, and the link tried again — 0.5 s, 1 s, 2 s, then every 3 s)
     this.setStatus("offline");
-    const wait = Math.min(10_000, 500 * 2 ** this.retry++);
-    this.retryTimer = setTimeout(() => this.takeBack(), wait);
+    this.retryLater();
+  }
+
+  /** The room taken back in a moment: one try set at a time, none once it is ours again (setRoom). Until 30 Dec 2026 a try missed set two —
+   *  the link's close, then its own refusal —: a cut of 8 s, and the room was joined five times, the others seeing us leave each time. */
+  private retryLater() {
+    if (this.retryTimer) return;
+    // (3 s at most: what the tries set twice over came to — 10 s, once they are one at a time, and a cut of 8 s ended at 15)
+    const wait = Math.min(3000, 500 * 2 ** this.retry++);
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      this.takeBack();
+    }, wait);
   }
 
   /**
@@ -259,16 +274,21 @@ export class NetClient {
   private takeBack() {
     const r = this.room;
     if (!r || this.closed) return;
+    // (another room being joined: this one's turn if that fails)
+    if (this.joining) return this.retryLater();
     this.connect()
-      .then(() => this.join(r.code, r.role, r.password))
+      .then(() => {
+        // (left, or closed, while the link was opening)
+        if (this.closed || this.room !== r) throw new Error("left");
+        return this.join(r.code, r.role, r.password);
+      })
       .then(() => this.sendHeld())
       .catch((e: Error & { code?: string }) => {
         if (this.closed || this.room !== r) return;
         if (!e.code || e.message === "offline" || e.message === "timeout") {
-          // (not reached: the link tried again, as before)
-          this.setStatus("offline");
-          const wait = Math.min(10_000, 500 * 2 ** this.retry++);
-          this.retryTimer = setTimeout(() => this.takeBack(), wait);
+          // (not reached: the link tried again, as before — already set if the link closed)
+          if (e.message !== "left") this.setStatus("offline");
+          this.retryLater();
           return;
         }
         this.held = [];
@@ -281,8 +301,9 @@ export class NetClient {
   /** Leaves the room and closes the link. */
   close() {
     this.closed = true;
+    this.turn++;
+    this.joining = false;
     this.held = [];
-    if (this.retryTimer) clearTimeout(this.retryTimer);
     if (this.room) this.sendMsg({ type: "leave" });
     this.setRoom(null);
     this.link?.close();
@@ -456,6 +477,9 @@ export class NetClient {
   private earlySignals: { from: number; data: SignalData }[] = [];
 
   private setRoom(r: Room | null) {
+    // (in a room, or in none: nothing to take back)
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
     // (the same room taken back, the same slot — a cut of the server —: the others' tracks and our direct links kept, the
     // links matched to the roster; before 13 Nov 2026 all cleared and rebuilt, the other craft gone meanwhile — NET-11)
     const was = this.room;
@@ -495,7 +519,19 @@ export class NetClient {
   }
 
   async join(code: string, role: Role = "pilot", password?: string): Promise<Room> {
+    const turn = ++this.turn;
+    this.joining = true;
+    try {
+      return await this.joinNow(turn, code, role, password);
+    } finally {
+      if (this.turn === turn) this.joining = false;
+    }
+  }
+
+  private async joinNow(turn: number, code: string, role: Role, password?: string): Promise<Room> {
     await this.connect();
+    if (this.turn !== turn) throw new Error("left");
+    const link = this.link;
     const j = await this.request<Extract<ServerMsg, { type: "joined" }>>({ type: "join", id: ++this.reqId, code, role, password });
     // (the ICE servers — STUN, the server's TURN with fresh credentials — before the direct links open)
     if (!this.o.ice)
@@ -505,6 +541,9 @@ export class NetClient {
       } catch {
         /* an older server: STUN alone */
       }
+    // (meanwhile the room left, another asked for, or the link lost: not in it)
+    if (this.turn !== turn) throw new Error("left");
+    if (this.link !== link) throw new Error("offline");
     // (the room's pace said right after joining — while the ICE servers were asked for —: taken)
     const C = this.lastClock;
     this.lastClock = null;
@@ -525,6 +564,8 @@ export class NetClient {
 
   leave() {
     if (!this.room) return;
+    this.turn++;
+    this.joining = false;
     this.sendMsg({ type: "leave" });
     this.setRoom(null);
   }

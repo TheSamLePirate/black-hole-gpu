@@ -401,6 +401,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-30 18:35 UTC — Le serveur injoignable un moment : la salle est reprise une seule fois, jamais malgré soi
+
+- Contribution à la destination : des parties à plusieurs qui survivent à une coupure (§19, expérience complète).
+- Réalisé (accord de Sam, 30 déc.) : un seul essai de reconnexion à la fois, aucun une fois la salle reprise ou quittée ; quitter la salle pendant qu'elle est reprise n'y ramène plus ([client.ts](src/net/client.ts)). L'attente entre deux essais plafonne à 3 s au lieu de 10, pour revenir aussi vite qu'avant.
+- Mesuré sur kerr-mini, vrai serveur de salles, sans navigateur : une seule arrivée après 1, 2, 8 et 60 s de coupure, contre deux à cinq avant.
+- Preuves : [net-takeback.test.ts](tests/net-takeback.test.ts), 18 tests, dont 11 échouent avec l'ancien code ; le test en échec attendu de `net-rooms` passe et n'est plus marqué ; `net-dock` n'écarte plus ce défaut et passe, l'amarré coupé compris ; explorateurs `room-dock-explore` et `room-explore` à 0 cause.
+- Limites : une vraie panne du serveur en ligne, avec de vrais joueurs, pas essayée.
+
 ### 2026-12-30 17:45 UTC — Une coupure de réseau ne jette plus le vaisseau amarré, et les deux joueurs disent la même chose au retour
 
 - Contribution à la destination : des états de vol justes en réseau (§19, expérience complète).

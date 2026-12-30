@@ -187,12 +187,14 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Effet** : jusqu'à ce que Ben parte ou s'amarre de nouveau, Ana le voit au mauvais endroit, et ses exercices « amarré » se valident.
 - **Réglé** : au retour de quelqu'un, qui n'est amarré à personne le redit aussi (« undock », marqué `again`, sans message à l'écran). Gardes : l'invariant RDOCK-7 de `room-dock-explore` (le défaut remis est vu), et `net-dock`, qui coupe l'hôte 2, 8,5 et 15 s, puis l'amarré.
 
-### Le serveur injoignable une seconde ou plus : au retour, la salle est rejointe plusieurs fois, et l'amarrage peut se perdre (observé le 30 décembre 2026, kerr-mini, pas corrigé)
+### ~~Le serveur injoignable une seconde ou plus : au retour, la salle est rejointe plusieurs fois, et l'amarrage peut se perdre~~ **Réglé** (30 décembre 2026, accord de Sam, `fix/reconnexions`)
 
 - **Vu** : e2e `net-dock`, une fois sur deux : Ben, l'amarré, coupé 2 s puis revenu, reste amarré sur sa page ; Ana ne le croit plus amarré. Hors navigateur, vrai serveur de salles, une seule coupure de Ben : 0,2 s, la salle est rejointe une fois ; 1 s, deux fois ; 2 s, trois fois ; 4 s, quatre fois ; 8 s, cinq fois, la dernière six secondes après le retour.
 - **Cause** : `src/net/client.ts`. Un essai raté en programme deux autres : `lost()` à la fermeture de la liaison, puis le `catch` de `takeBack()`. Le second remplace `retryTimer` sans annuler le premier. Chaque essai en trop rejoint la salle ; le serveur (`server/rooms.ts`, `join`) l'en fait alors sortir puis y rentrer.
 - **Effet** : à chaque fois, les autres le voient partir puis revenir. S'ils dessinent une image entre les deux, ils défont l'amarrage, et le revenu ne le redit pas : personne n'est nouveau pour lui. À la lecture, le reste de ce qui se perd avec un partant (rôle d'une mission à plusieurs, télémesure, suivi) y passe aussi ; pas essayé.
-- **Piste** : un seul essai programmé à la fois, et aucun quand la salle est déjà reprise. Garde prête, en échec attendu : `tests/net-rooms.test.ts`, « the room taken back once ».
+- **Trouvé en le corrigeant** : quitter la salle pendant qu'elle était en train d'être reprise pouvait y ramener le joueur malgré lui, la réponse du serveur arrivant après son départ ; de même, une autre salle demandée pendant la coupure.
+- **Réglé** : un seul essai programmé à la fois, aucun une fois la salle reprise ou quittée ; une réponse arrivée après un départ n'est plus prise. L'attente entre deux essais plafonne à 3 s au lieu de 10 : les essais en trop faisaient revenir plus tôt, et avec un seul essai une coupure de 8 s aurait fini à 15 s.
+- **Mesuré**, hors navigateur, vrai serveur de salles : une seule arrivée après 1, 2, 8 et 60 s de coupure, revenu à 1,5, 3,5, 9,5 et 60,6 s. Gardes : `tests/net-takeback.test.ts` (coupures de 0,2 à 60 s, salle quittée à quatre moments, autre salle demandée ; 11 des 18 tests échouent avec l'ancien code), `tests/net-rooms.test.ts` (« the room taken back once », même chose), et `net-dock`, qui n'écarte plus ce défaut.
 
 ### ~~Relâché par le silence de son hôte, un vaisseau en orbite est projeté à quelque 25 m/s~~ **Réglé** (30 décembre 2026, accord de Sam, `test/hote-coupe`)
 
