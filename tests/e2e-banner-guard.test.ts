@@ -200,7 +200,7 @@ const WAITING = new Set([
   "net-board.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "net-coop.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "net-crew.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "net-dock.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+
   "net-fleet.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "net-flight.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "net-formation.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line

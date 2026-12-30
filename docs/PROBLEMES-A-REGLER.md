@@ -125,11 +125,18 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : `src/ui/netsession.ts` `frame` ne le remettait à jour que dans une salle, sans regarder la connexion.
 - **Réglé** : il retombe hors de la salle et hors connexion. Garde : RDOCK-6 sur tous les états, le défaut remis vu, cinq tests sur ce que lisent les exercices.
 
-### L'hôte coupé plus de trois secondes : le joueur amarré se relâche, l'hôte l'apprend-il ? (lu dans le code le 30 décembre 2026, pas encore observé)
+### L'hôte coupé plus de huit secondes : à son retour il croit encore l'autre amarré (lu puis observé le 30 décembre 2026, kerr-mini, pas corrigé)
 
-- **Lu** : l'hôte muet, l'invité se relâche au bout de 3 s (`src/controller/docking.ts` `flyNetDocked`) et dit « undock » à la salle. L'hôte coupé ne peut pas l'entendre, et à son retour chacun ne redit que ses amarrages en cours (`tellHardState`), pas leur fin.
-- **Effet possible** : l'hôte garderait l'invité dessiné à son port, et se croirait amarré, jusqu'à ce que l'invité parte.
-- **Piste** : deux vraies sessions dans l'explorateur de salle, l'hôte coupé 4 s ; si c'est vu, l'invité libre le redit aussi.
+- **Vu** : e2e `net-dock`, deux vraies pages, le serveur et la liaison directe coupés ensemble pour Ana, l'hôte. 2 s : rien ne change, Ben reste amarré sur les deux pages. 8,5 s et plus : sur la page de Ben, Ana est un fantôme après 5 s, et il se relâche à 8 s ; de retour, Ana garde le lien, se dit hôte, et dessine Ben collé à son port (14,7 m) alors qu'il est à 250 m. Le serveur seul coupé, les positions d'Ana arrivent parfois encore (sans doute par la liaison directe), et rien ne se défait.
+- **Cause** : l'invité dit « undock » pendant que l'hôte ne peut pas l'entendre ; au retour, `tellHardState` (`src/ui/netsession.ts`) ne redit que les amarrages en cours, jamais leur fin.
+- **Effet** : jusqu'à ce que Ben parte ou s'amarre de nouveau, Ana le voit au mauvais endroit, et ses exercices « amarré » se valident.
+- **Piste** : au retour de quelqu'un, qui n'est amarré à personne le redit aussi (« undock », marqué `again`). Garde prête : le cas de 15 s de `net-dock`, aujourd'hui marqué « échec attendu ».
+
+### Relâché par le silence de son hôte, un vaisseau en orbite est projeté à quelque 25 m/s (observé le 30 décembre 2026, kerr-mini, pas corrigé)
+
+- **Vu** : même essai. Ben, relâché, monte à 27,6 m/s contre 1,2 m/s pour Ana ; il est à 250 m une dizaine de secondes plus tard, son écran d'amarrage disant 26,04 m/s. Sans page ni réseau, le seul silence de l'hôte suffit : 23 m/s au relâchement. Les ressorts d'un désamarrage poussent de 5 cm/s.
+- **Cause** : `src/controller/docking.ts` `flyNetDocked` : sans nouvelles de l'hôte, le vaisseau est porté 3 s en ligne droite, à vitesse constante. L'orbite, elle, tombe de 8,7 m/s chaque seconde à 400 km : 26 m/s d'écart au relâchement.
+- **Piste** : porter ces 3 s sur l'orbite (`coastHome`), pas en ligne droite.
 
 ### Hélicoptères : le rotor traverse parfois le bord d'un sapin sans que le jeu le voie (relevé le 30 décembre 2026, `feat/mutation-heli-drone`)
 
