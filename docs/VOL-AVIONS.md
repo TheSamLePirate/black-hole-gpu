@@ -1278,6 +1278,24 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
 - `airFlight.failure` donne la raison. **En solo : `animate = false` et l'écran de perte** (reprendre, sans dégâts,
   recommencer) ; en salle : nouvel alignement sur la piste après 4 s. `settings.damage = false` rend `crashed()` inerte.
 
+### 5.3 bis Sur l'eau (30 déc. 2026, [plan](PLAN-CE-QUI-FLOTTE.md), `controller/afloat.ts`, `sea/float.ts`, `sea/hulls.ts`)
+
+Jusque-là, la mer portait les roues comme une piste. Elle est maintenant de l'eau pour l'A320, le F-35, la navette, le Ranger et le Lander, là où le jeu **sait** qu'il y en a : eaux du décor, ou fond mesuré à
+plus de 30 cm. Un terrain bas dont rien n'est connu reste du sol, une piste aussi, même au ras de la mer.
+
+| Limite | A320 | F-35 | Navette |
+|---|---|---|---|
+| Descente au contact | 4 m/s | 3 m/s | 3 m/s |
+| Vitesse sur l'eau | 82 m/s | 75 m/s | 95 m/s |
+| Inclinaison | 5,7° | 6,9° | 5,7° |
+| À flot | 25 min | 3 min | 4 min |
+
+- **Dans les limites** : il glisse, ralentit, flotte à sa ligne et suit les vagues dessinées ; il se remplit, puis coule (perdu). Ses moteurs ne repartent pas. **Au-delà** : il se brise, perdu.
+- Les limites de l'A320 entourent l'amerrissage du vol US Airways 1549 (3,8 m/s de descente, 64 m/s ; rapport NTSB AAR-10/03). **Les durées à flot, et tout ce qui touche au F-35 et à la navette, sont des estimations.**
+- « Dégâts » coupés, rien ne se brise ni ne coule.
+- Éprouvé par `tests/craft-afloat.test.ts` (contrôleur réel, mer inventée) et par l'e2e `craft-afloat` (posés sur la mer, à flot). **Pas encore volé** : une approche complète jusqu'à l'eau. La navette n'a aucun
+  essai à elle.
+
 ### 5.4 Approximations connues
 
 Ralenti du F135 inutilisé ; `airCtx` en retard d'une image ; moments aérodynamiques appliqués une fois par image ;

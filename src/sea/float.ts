@@ -62,7 +62,7 @@ const STEP = 1 / 60;
 
 /**
  * A frame of `dt` seconds afloat. `water`: the drawn water's height over the mean sea [m] at a place [rad], null where it is not known;
- * `calm`: how a hull of its size goes there then (the level, no waves by default).
+ * `calm`: how a hull of its size goes there then (the level, no waves by default); `chop`: what the wind's short waves add to the drawn ones.
  */
 export function floatStep(
   A: Afloat,
@@ -72,11 +72,12 @@ export function floatStep(
   dt: number,
   calm: { heave: number; pitch: number; roll: number } = { heave: 0, pitch: 0, roll: 0 },
   speed = 0,
+  chop = calm,
 ): Afloat {
   const w = rideWaves(water, at.lat, at.lon, at.heading, H.len, H.beam);
   // (planing: up on its belly, its bow over its wake)
   const p = planing(speed);
-  const on = w ? { heave: w.level, pitch: w.pitch, roll: w.roll } : calm;
+  const on = w ? { heave: w.level + chop.heave, pitch: w.pitch + chop.pitch, roll: w.roll + chop.roll } : calm;
   const to = { heave: on.heave + 0.8 * p * H.draught, pitch: on.pitch + p * H.trim, roll: on.roll };
   const T = periods(H);
   const N = Math.max(1, Math.ceil(dt / STEP)),

@@ -37,6 +37,8 @@ declare module "../controls" {
     seaStep: typeof seaStep;
     /** the sea's significant wave height about us [m] (M1: the marine forecast's; else the wind's) */
     seaHs?: number;
+    /** of it, the wind's own waves [m] */
+    seaChop?: number;
   }
 }
 

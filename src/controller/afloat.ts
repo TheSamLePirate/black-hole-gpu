@@ -4,15 +4,18 @@
 // a frame: seaFrame for our universe, theirSeaFrame for a world of Gargantua's. One ride for both: `carry`.
 import type { CameraController } from "../controls";
 import { fleet } from "../fleet";
-import { shipMotion } from "../game/shiptypes";
+import { chopMotion, shipMotion } from "../game/shiptypes";
+import { standing } from "../heli/flight";
 import { t, tf } from "../i18n";
 import { GEAR, groundR, type LocalState, type PlanetFrame, weightUp } from "../landing";
 import { cross, dot, lin, scale, sub, unit } from "../math/vec3";
 import type { Vec3 } from "../physics";
 import { ditching, floatHeight, floatStep, freshAfloat, type Afloat, type Hull, skimmed, sunk } from "../sea/float";
 import { BROKEN_S, hullOf } from "../sea/hulls";
+import { seaTide } from "../sea/tide";
 import { surfaceHere, waterHere } from "../sea/water-here";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
+import { geoidN } from "../system/geoid";
 import { altitudeOver, figureUp, fromBodyFixed, groundVelocity, platformUnder, toBodyFixed } from "../system/our-surface";
 import { bodyAxes, solarBody } from "../system/solar";
 import { unitsOf } from "../ui/unitsys";
@@ -26,13 +29,16 @@ export interface Floating {
   A: Afloat;
   way: [number, number];
   broken: boolean;
+  /** where its nose points [rad, clockwise from the north] */
+  heading?: number;
 }
 /** the longest frame its waves are followed in [s]: a time warp's is that of a calm */
 const FRAME = 0.5;
 /** the share of the wind a drifting hull takes */
 const LEEWAY = 0.02;
-/** its height over its belly, to know it gone [m] */
+/** its height over its belly, to know it gone [m]; so deep it is lost [m] */
 const TALL = 6;
+const GONE = 3;
 /** under this height over the ground it is asked whether it is water it comes down on [m] */
 const LOW = 60;
 /** its axes: its left, its top, its nose */
@@ -160,13 +166,16 @@ function carry(c: CameraController, S: Floating, hull: Hull, G: Globe, q: Vec3, 
     return s === null ? null : s - here.level;
   };
   const { heading } = attitudeOf(ax, E);
+  S.heading = heading;
   const holds = c.damageOn ? (S.broken ? BROKEN_S : hull.afloat) : Infinity;
-  const was = S.A.taken;
+  const was = S.A.down;
   const calm = shipMotion(hull.len, hull.beam, o.hs, o.now, 7);
-  S.A = floatStep(S.A, { ...hull, afloat: holds }, { ...at, heading }, over, Math.min(sec, FRAME), calm, Math.hypot(...S.way));
+  const chop = chopMotion(hull.len, hull.beam, c.seaChop ?? 0, o.now, 7);
+  S.A = floatStep(S.A, { ...hull, afloat: holds }, { ...at, heading }, over, Math.min(sec, FRAME), calm, Math.hypot(...S.way), chop);
   // (a time warp's frame: the water it took over the whole of it)
   if (sec > FRAME) S.A.taken = Math.min(1, S.A.taken + (sec - FRAME) / holds);
-  if (was < 1 && S.A.taken >= 1 && !S.broken) {
+  // (said once it is well under: seen going down, then lost)
+  if (was < GONE && S.A.down >= GONE && !S.broken) {
     const why = tf("{0}: filled with water, it went down", VESSELS[fleet.active].name);
     c.onPilotMessage?.(why);
     c.crashed(why);
@@ -340,6 +349,38 @@ export function meetTheirWater(c: CameraController, F: PlanetFrame, L: LocalStat
   L.sea = meet(c, hull, sphere(F.id, F.R * F.mPerM), scale(L.xi, F.mPerM), scale(w, C_MPS), ax);
   L.landed = true;
   L.w = [0, 0, 0];
+}
+/** The flown craft as a hull in the water, for the sea that is drawn (its ripples, its foam, its wake): its place [rad], its lowest point over
+ *  the mean sea [m], the way its nose points [rad, clockwise from the north], its box [m], its speed over the water [m/s]; null: not afloat. */
+export interface HullAfloat {
+  world: string;
+  lat: number;
+  lon: number;
+  h: number;
+  heading: number;
+  size: Vec3;
+  speed: number;
+}
+export function hullAfloat(c: CameraController): HullAfloat | null {
+  const H = c.flownHeli();
+  if (H) {
+    if (!H.wet || !H.onGround || H.lost || H.floats < 0.05) return null;
+    const g = H.geodetic(),
+      s = H.sensed();
+    const h = g.h - geoidN(g.lat, g.lon) - standing(H.K);
+    return { world: "earth", lat: g.lat, lon: g.lon, h, heading: s.heading, size: [4.2, 1.2, 2.6], speed: Math.hypot(s.ahead, s.right) };
+  }
+  const ours = c.ourLanded?.sea ? c.ourLanded : null,
+    theirs = c.local?.L.sea ? c.local : null;
+  const S = ours?.sea ?? theirs?.L.sea;
+  const hull = S ? flownHull() : null;
+  if (!S || !hull || S.A.down > 0) return null;
+  const G = ours ? EARTH : sphere(theirs!.F.id, theirs!.F.R * theirs!.F.mPerM);
+  const p = G.at(ours ? scale(ours.q, M_METRES) : scale(theirs!.L.xi, theirs!.F.mPerM));
+  return {
+    ...{ world: G.id, lat: p.lat, lon: p.lon, h: floatHeight(S.A, hull) + (ours ? seaTide() : 0), heading: S.heading ?? 0 },
+    ...{ size: [hull.len, TALL / 2, hull.beam] as Vec3, speed: Math.hypot(...S.way) },
+  };
 }
 /** The view's axes, carried as the craft's went. */
 export const carriedView = (from: Axes, to: Axes, fwd: Vec3, up: Vec3): [Vec3, Vec3] => [

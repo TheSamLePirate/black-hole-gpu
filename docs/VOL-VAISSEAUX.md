@@ -1285,6 +1285,21 @@ et une accélération propre (moteur selon le nez × `engineNow × thrust`, plus
 
 ---
 
+### 2.7 Se poser sur l'eau et en repartir (30 déc. 2026, [plan](PLAN-CE-QUI-FLOTTE.md), `controller/afloat.ts`)
+
+Sur la mer de la Terre et sur les eaux d'Edmunds, le Ranger et le Lander flottent, coque étanche, aussi longtemps qu'on veut : ils s'enfoncent d'une soixantaine de centimètres, montent, descendent et penchent avec
+les vagues dessinées, dérivent avec le vent. En eau trop peu profonde, ils reposent sur le fond comme sur le sol.
+
+| Limite au contact | Ranger | Lander |
+|---|---|---|
+| Descente | 6 m/s | 6 m/s |
+| Vitesse sur l'eau | 110 m/s | 50 m/s |
+| Inclinaison | 17° | 20° |
+
+- **Repartir** : le Lander monte sur sa poussée. Le Ranger, en mode avion, pousse à plat, déjauge et décolle de lui-même quand ses ailes portent, comme un hydravion ; le pilote automatique « décollage » le fait seul (essai : en moins de 30 s).
+- Plus fort que ces limites, l'appareil se brise (sauf « Dégâts » coupés). Ces limites sont des choix de jeu.
+- Éprouvé par `tests/craft-afloat.test.ts`, sur les deux mondes. Sur Miller, l'appareil suit toujours les vagues géantes sans pencher.
+
 ## 3. Les commandes
 
 ### 3.1 Entrer en vol

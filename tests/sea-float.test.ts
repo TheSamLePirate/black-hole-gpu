@@ -1,5 +1,6 @@
 // What floats (src/sea/float.ts): a long swell carries the hull, a chop is evened out, an unsound one goes down, a hard blow breaks it.
 import { expect, test } from "bun:test";
+import { chopMotion } from "../src/game/shiptypes";
 import { ditching, floatHeight, floatStep, freshAfloat, type Hull, periods, skimmed, sunk } from "../src/sea/float";
 
 const R = 6_371_000;
@@ -56,6 +57,23 @@ test("a still sea: still, at its line; the same whatever the frames", () => {
   for (let i = 0; i < 120; i++) a = floatStep(a, HULL, at, () => 0, 1 / 60);
   for (let i = 0; i < 20; i++) b = floatStep(b, HULL, at, () => 0, 0.1);
   expect(Math.abs(a.heave - b.heave)).toBeLessThan(0.02);
+});
+
+test("the wind's short waves make it tremble on a still swell, less than a ship rolls in them", () => {
+  const go = (hs: number) => {
+    let A = freshAfloat(),
+      most = 0,
+      up = 0;
+    for (let i = 0; i < 1800; i++) {
+      A = floatStep(A, HULL, at, () => 0, 1 / 60, undefined, 0, chopMotion(HULL.len, HULL.beam, hs, i / 60, 7));
+      most = Math.max(most, Math.abs(A.roll));
+      up = Math.max(up, Math.abs(A.heave));
+    }
+    return { most, up };
+  };
+  expect(go(0)).toEqual({ most: 0, up: 0 });
+  expect(go(0.6).most).toBeWithin(0.01, 0.08);
+  expect(go(0.6).up).toBeWithin(0.03, 0.25);
 });
 
 test("a tight hull stays up, one that takes water goes down (the witness)", () => {

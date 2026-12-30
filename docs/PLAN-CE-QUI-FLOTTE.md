@@ -1,6 +1,7 @@
 # Ce qui flotte : les appareils posés sur l'eau, les bateaux au mouillage
 
-Plan daté du 30 décembre 2026, branche `feat/flotte` (partie de `feat/mer-edmunds`). État : **plan écrit, rien de codé**. Mode normal.
+Plan daté du 30 décembre 2026, branche `feat/flotte` (partie de `feat/mer-edmunds`). État le 30 déc. à 08:30 UTC : **F0 à F2 faits, F3 et F5 en partie**
+(ci-dessous, §6) ; F4 et F6 à faire. Mode normal.
 Demande de Sam (29 et 30 déc.) : « en plus des marées et ce qui flotte », Ranger ou Lander posé sur l'eau compris, une fois pour les deux
 mondes, **pas de bouées**. C'est le lot MP11 de [PLAN-MER-PROCHE-AAA](PLAN-MER-PROCHE-AAA.md).
 
@@ -50,6 +51,30 @@ mondes, **pas de bouées**. C'est le lot MP11 de [PLAN-MER-PROCHE-AAA](PLAN-MER-
 **À flot, combien de temps ?** Ranger et Lander : tant qu'on veut (coques étanches, le film les pose sur Miller). A320 : une trentaine de minutes
 en vrai (US Airways 1549 est restée à flot assez longtemps pour évacuer tout le monde, puis a été remorquée) ; F-35 et navette : quelques minutes,
 **estimation** à écrire comme telle dans le code. Une durée raccourcie pour le jeu serait un choix de Sam.
+
+## 6. Fait
+
+**F0, F1, F2** (30 déc. 2026, M1 Max, e2e `craft-afloat`, [les six à flot](progress/flotte/a-flot.jpg)) : chacun posé sur l'eau, 8 s suivies image par image ; « sur la vague » est la hauteur de son point de
+référence sur la vague dessinée sous lui, et l'écart ce qu'elle varie en médiane.
+
+| Appareil | sur la vague | écart | la vague monte et descend de | l'appareil de |
+|---|---|---|---|---|
+| Ranger | −0,63 m | 5 cm | 0,56 m | 0,55 m |
+| Lander | −0,62 m | 5 cm | 0,46 m | 0,46 m |
+| A320 | −0,69 m | 9 cm | 0,86 m | 0,43 m |
+| F-35 | −0,81 m | 6 cm | 0,46 m | 0,42 m |
+| H145 sur ses flotteurs | +0,92 m | < 1 cm | 0,58 m | 0,58 m |
+| Ranger, lagon d'Edmunds | −0,63 m | 9 cm | pas de houle | 0,28 m |
+
+L'A320, long de 34 m, moyenne la houle : il bouge deux fois moins qu'elle. Sur le lagon, seules restent les vagues du vent, que la carte graphique est seule à connaître : leur balancement est calculé, pas relu.
+Le Ranger redécolle en se déjaugeant et le Lander monte sur sa poussée (`tests/craft-afloat.test.ts`, Terre ; le Ranger aussi sur Edmunds).
+
+**F3, en partie** : A320 et F-35 à flot ; l'A320 ralentit, se remplit et coule, ou se brise (tests). **Pas fait** : une approche volée jusqu'à l'eau, la navette essayée.
+
+**F5, en partie** : la coque est dans l'eau dessinée comme celle d'un navire (rides, écume, sillage) ; ombre et reflets vus. **Pas fait** : la gerbe à l'impact, le son.
+
+**À reprendre** : le HUD écrit « LANDED » sur l'eau, et le radioaltimètre −3 m sur Edmunds ; un appareil laissé à flot quand on en change ne suit plus les vagues ; Miller ne fait pas pencher l'appareil ; la
+rediffusion d'un vol ne garde pas l'état « à flot » ; le lien réseau n'a pas été essayé.
 
 ## 5. Risques
 

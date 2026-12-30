@@ -131,6 +131,7 @@ import { type MirageGuess, mirageFromWeather } from "./system/refraction-weather
 import { CLOUD_SHADOW_BINDING, CLOUD_SHADOW_TEXTURE_LIMIT, CSM_HALF_M, CSM_N } from "./system/cloud-shadow";
 import { TERRAIN_RASTER_MAX_PIXELS, terrainFarFrame, terrainRasterFrame } from "./system/terrain-raster-frame";
 import { BodyRaster, reliefMax } from "./system/body-raster";
+import type { HullAfloat } from "./controller/afloat";
 import type { NetWalkerHome } from "./controller/netcraft";
 import { CharacterRenderer, type GrassView } from "./character-renderer";
 import type { PlanetCharacter } from "./controller/character";
@@ -1348,6 +1349,8 @@ export class Renderer {
   private seaAltM = 0;
   /** the sea's significant height about the camera [m] (the ships' motion — controller/seatraffic.ts) */
   seaHs = 1;
+  /** of it, the wind's own waves [m] */
+  seaChop = 0;
   private earthWant: EarthTier | null = null;
   /** the Earth's maps asked light (lightEarthMaps — the night's lights at 1024², the relief map at half its width) */
   private earthLight = false;
@@ -6803,6 +6806,7 @@ export class Renderer {
     const state = this.seaSwell ? { ...base, swell: { hs: this.seaSwell, tp: 11, to: H.to } } : base;
     this.seaState = state;
     this.seaHs = Math.hypot(state.wind.hs, state.swell.hs);
+    this.seaChop = state.wind.hs;
     const r = (x: number, k: number) => Math.round(x * k);
     const deg = (a: number) => r(((a * 180) / Math.PI + 360) % 360, 0.2);
     const key = [
@@ -11729,6 +11733,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   }
   /** the ships under way near the camera, for their wakes (controller/seatraffic.ts seaWakes) */
   seaWakes: { p: Vec3; fwd: Vec3; U: number; len: number; beam: number }[] = [];
+  /** the flown craft when it is on the water (controller/afloat.ts) */
+  hullAfloat: HullAfloat | null = null;
 
   /** the others' craft (docs/PLAN-RESEAU.md R1 — controller/netcraft.ts, ui/netsession.ts): each from the flown
    *  craft's origin on the camera's axes [m], its axes on them, an F-35's pose, its engines */
@@ -14483,6 +14489,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       const at = ahead.local([0, 1, 2].map((k) => c[0]! * ahead.cam.right[k]! + c[1]! * ahead.cam.up[k]! + c[2]! * ahead.cam.fwd[k]!));
       press = { from: at, span: w.beam, share, rotor };
     }
+    // (the flown craft set down on this world's water: a hull in it — controller/afloat.ts)
+    const F = this.hullAfloat;
+    if (F && F.world === this.nearSea?.world.id && !this.debugSkipShip)
+      bodies.push({ lat: F.lat, lon: F.lon, h: F.h, yaw: F.heading - Math.PI / 2, size: F.size, feet: false, speed: F.speed });
     const walker = this.character;
     const edm = this.nearSea?.world.id === "edmunds" ? this.nearSea.world : null;
     // (the spacecraft over Edmunds's sea: what their jets push down — the belly's, the main ones too when it hangs from them —, by the push

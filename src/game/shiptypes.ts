@@ -85,6 +85,13 @@ export function shipMotion(len: number, beam: number, hs: number, t: number, see
   return { roll, pitch, heave };
 }
 
+/** The wind's short waves under a hull that rides the drawn swell (`hs`: theirs alone [m]): the height the sea is read at has none of them — they
+ *  are drawn on the graphics card —, and a hull lying in them trembles, it does not roll as in a sea of that height. */
+export function chopMotion(len: number, beam: number, hs: number, t: number, seed: number) {
+  const m = shipMotion(len, beam, hs, t, seed);
+  return { roll: 0.3 * m.roll, pitch: 0.3 * m.pitch, heave: 0.5 * m.heave };
+}
+
 /**
  * A hull on the water as it stands (`water`: its height over the mean sea [m] at a place [rad]; null: not known there): the plane that
  * lies on it under the waterline — what a long ship spans evens out, a boat goes up and down each wave. Null where the water is not known.
