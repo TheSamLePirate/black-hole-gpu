@@ -97,7 +97,9 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 ### Mer proche : une image isolée de 590 ms en vol vers l'Almanarre
 
-- **Mesuré** une fois (kerr-mini, e2e `sea-arrival`, vol `almanarre-again`, run `20261230-171550-souffle-arr`, à 7,2 s) : 590 ms, 150 au même endroit au vol précédent ; aucune reprise de l'eau comptée. **Cause** : inconnue, à refaire.
+- **Mesuré** une fois (kerr-mini, e2e `sea-arrival`, vol `almanarre-again`, run `20261230-171550-souffle-arr`, à 7,2 s) : 590 ms, pendant que des tuiles arrivaient ; aucune reprise de l'eau comptée. **Pas revenue** : 172 et 139 ms au pire aux deux vols suivants, 150 et 93 aux deux d'avant.
+- **Cause** : inconnue. Au premier passage, pendant les chargements et les compilations, une image longue vers 10 ou 15 s, à chaque vol : 365 à 419 ms en quatre vols avant `feat/souffle`, 372, 578 et 629 en trois vols avec : trop peu pour dire
+  si l'écart est réel.
 
 ### Mer proche : le bord des bancs de sable se découpe en dents de scie quand l'appareil avance vite
 
