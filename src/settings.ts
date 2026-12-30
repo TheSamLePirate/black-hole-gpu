@@ -1821,13 +1821,15 @@ export const presets: Record<string, Preset> = {
     time: T0 + 0.93 * DAY,
     pose: { body: "io", at: [10, 18], look: "jupiter", off: [0, -12] },
   },
+  // (Europa always turns the same face to Jupiter: it stands still in its sky, 19° up from 70° W at 10° N, half lit, the Sun high; at
+  // 136° W, this scene's place until 30 Dec 2026, it is 45° under the ice)
   "Europa: Jupiter over the ice": {
     ...EARTH_VIEW,
     target: "jupiter",
     fov: 70,
     exposure: 1,
     time: T0 + 0.54 * DAY,
-    pose: { body: "europa", at: [10, -136], look: "jupiter", off: [0, -10] },
+    pose: { body: "europa", at: [10, -70], look: "jupiter", off: [0, -10] },
   },
   // Jupiter's auroras (PLAN-AURORES-MAGNETOSPHERES AM3), the e2e aurora-jupiter's first view: 7 149 km (0.1 R_J) over 45° N
   // at its midnight, in its shadow — the eye adapted to the dark —, looking north across the main oval (JRM33 + CON2020), the

@@ -6,7 +6,8 @@ import { cameraFrame, setHomePose } from "../src/camera";
 import type { Mount } from "../src/mounts";
 import { defaultSettings, presets } from "../src/settings";
 import { bodyLook, type Body } from "../src/targeting";
-import { bodyView, type BodyView } from "../src/system/our-side";
+import { bodyView, type BodyView, ourState } from "../src/system/our-side";
+import { figureUp, fromBodyFixed } from "../src/system/our-surface";
 import { resetFlights } from "./helpers/flight";
 
 // A scene's look through the wait of its shaders (src/controller/piloting.ts waitMount, load/wait-view.ts): the cockpit taken while the
@@ -115,6 +116,29 @@ test("a scene, a view or a craft chosen during the wait keeps its own view: noth
   b.c.setLook(1, 2);
   expect(played(b.c, b.s)).toEqual(["cockpit", "dorsal"]);
   expect([b.s.shipLookYaw, b.s.shipLookPitch]).toEqual([1, 2]);
+});
+
+/** how high the body a scene looks at stands over the ground it is set on [°] */
+function heightOf(name: string, at?: [number, number]): number {
+  const p = presets[name]!;
+  const pose = { ...(p.pose as BodyView), ...(at ? { at } : {}) };
+  const v = bodyView(p.time!, pose);
+  const L = ourState(pose.look!, p.time!).pos;
+  const X = fromBodyFixed(v.landed!.body, v.landed!.q, p.time!);
+  const d = [L[0] - X[0], L[1] - X[1], L[2] - X[2]];
+  return Math.asin(dot(d, figureUp(v.landed!.body, X, p.time!)) / Math.hypot(...d)) * D;
+}
+
+test("a scene set on the ground looks at a body over its horizon", () => {
+  const set = Object.entries(presets).filter(([, p]) => {
+    const pose = p.pose as BodyView | undefined;
+    return typeof pose === "object" && pose.look && pose.altKm === undefined && p.time !== undefined;
+  });
+  expect(set.length).toBeGreaterThan(8);
+  expect(set.filter(([k]) => heightOf(k) < 0).map(([k]) => `${k}: ${heightOf(k).toFixed(1)}°`)).toEqual([]);
+  // (the witness: Europa's scene where it was until 30 Dec 2026, on the side that never sees Jupiter)
+  expect(heightOf("Europa: Jupiter over the ice", [10, -136])).toBeCloseTo(-45.2, 0);
+  expect(heightOf("Europa: Jupiter over the ice")).toBeGreaterThan(15);
 });
 
 test("a lock on the target and an outside view's place given back too; the cockpit meanwhile looks ahead, free", () => {

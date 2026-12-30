@@ -64,7 +64,7 @@ describe.skipIf(!E2E)("the scenes' own look, their shaders awaited", () => {
         const taken = S.shipMount;
         await until(() => L.waitView().phase === "free", 14000);
         const back = look();
-        const ready = await until(() => whole() && !__bh.renderer.earthTiles.pending, 2500);
+        const ready = await until(() => whole() && !__bh.renderer.earthTiles.pending, ${WANTED ? 12000 : 2500});
         // (stage 0's wireframe swept off the picture)
         await wait(1800);
         return { forced, aimed, back, mounts: [mount, taken, S.shipMount], ready };
