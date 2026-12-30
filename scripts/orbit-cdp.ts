@@ -17,6 +17,7 @@
  * The displays' copy is the plain one, as on the site when the card was lost. Every line is written as it is read (orbit.jsonl): the page
  * may answer no more. The first loss, or no answer for 5 s, ends it: nothing is started again.
  */
+import { resolve } from "node:path";
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { RemoteChrome, rehearsal, say } from "./lib/remote-chrome";
 
@@ -25,7 +26,13 @@ const arg = (k: string, d: string) => {
   return i > 0 ? (process.argv[i + 1] ?? d) : d;
 };
 const has = (k: string) => process.argv.includes(`--${k}`);
-const here = has("rehearse") ? await rehearsal("orbit-cdp", { software: has("software"), size: arg("size", "1920,1080") }) : null;
+const here = has("rehearse")
+  ? await rehearsal("orbit-cdp", {
+      software: has("software"),
+      size: arg("size", "1920,1080"),
+      log: `${resolve(arg("out", "remote-results/orbit-cdp"))}/chrome.txt`,
+    })
+  : null;
 // (away from the repository, the page's code beside this file)
 const GUARD = [`${import.meta.dir}/lib/loop-guard.js`, `${import.meta.dir}/loop-guard.js`].find((f) => existsSync(f))!;
 /** how long the page or the card may stay without a new image [s]: a software renderer takes seconds for one */

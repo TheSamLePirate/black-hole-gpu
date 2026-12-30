@@ -169,7 +169,7 @@ export class RemoteChrome {
 /** The whole chain tried on this machine before a rented one is switched on: the game's server here, a Chrome of our own. */
 export async function rehearsal(
   label: string,
-  o: { software?: boolean; size?: string } = {},
+  o: { software?: boolean; size?: string; log?: string } = {},
 ): Promise<{ port: string; url: string; stop(): Promise<void> }> {
   const free = await chromeLock(`${label} (rehearsal)`);
   const dir = mkdtempSync(join(tmpdir(), "kerr-rehearse-"));
@@ -192,12 +192,14 @@ export async function rehearsal(
             "--enable-unsafe-swiftshader",
             "--ignore-gpu-blocklist",
             "--disable-gpu-watchdog",
+            "--enable-logging=stderr",
           ]
         : []),
       "--mute-audio",
       "about:blank",
     ],
-    { stdout: "ignore", stderr: "ignore" },
+    // (its own words kept: a graphics process that ends says why there)
+    { stdout: "ignore", stderr: o.log ? Bun.file(o.log) : "ignore" },
   );
   const stop = async () => {
     chrome.kill();
