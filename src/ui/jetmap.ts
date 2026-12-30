@@ -28,6 +28,8 @@ import { CATEGORY_COLOUR, type ChartWeather } from "./chart/weather";
 import { type ChartPlan, clockOf as hms, fieldPoint } from "./chart/plan";
 import type { ChartBase } from "./chart/paint";
 import { BODY_RADIUS, type ChartBody } from "./chart/urls";
+import { crestsNear, isTheirs, nextWall } from "./chart/worlds";
+import { sitesOf } from "../game/sites";
 import { autoRange, ChartView, footRange, footZoom, MAX_ZOOM, MIN_ZOOM, stepWords } from "./chart/view";
 import { FONT, MONO } from "./hudkit";
 import { el as h } from "./kit";
@@ -65,6 +67,10 @@ export interface JetMapData {
   marks?: MissionMark[];
   /** the world under it (the Earth when not given): the Moon and Mars have their chart too */
   body?: ChartBody;
+  /** its radius [m] (Gargantua's worlds) */
+  radiusM?: number;
+  /** Miller: the scene's clock [s], that its walls of water run on */
+  tSec?: number;
   /** a spacecraft: a place is landed at, not flown to */
   space?: boolean;
   /** someone on foot, `hdg` the way they look: a place is walked to (the route's one point: where they go) */
@@ -481,7 +487,10 @@ export class JetMap {
           () => go(fix.id, fix.lat, fix.lon),
         ]);
       if (q.length > 1)
-        if (this.ground.body !== "earth")
+        if (isTheirs(this.ground.body)) {
+          for (const p of sitesOf(this.ground.body))
+            if (t(p.name).toLowerCase().includes(q.toLowerCase())) rows.push([t(p.name), t("place"), () => go(t(p.name), p.lat, p.lon)]);
+        } else if (this.ground.body !== "earth")
           for (const p of searchPlanetaryPlaces(this.ground.body, q, 8))
             rows.push([p.name, `${Math.round(p.diamKm)} km`, () => go(p.name, p.lat, p.lon)]);
         else
@@ -1128,7 +1137,7 @@ export class JetMap {
     const dt = Math.min(0.1, (t0 - this.drawnAt) / 1000);
     this.drawnAt = t0;
     const V = this.view;
-    this.world(d.body ?? "earth");
+    this.world(d.body ?? "earth", d.radiusM);
     const full = !!this.stage.closest(".mapview");
     if (full !== this.full) this.setFull(full);
     const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -1147,7 +1156,7 @@ export class JetMap {
       this.rangeWant = null;
     } else if (this.auto && V.follow) {
       // (the range by the speed, moved only once it is a third off: never breathing)
-      const want = V.zoomForRange(d.foot ? footRange((d.body ?? "earth") === "earth") : autoRange(d.gs, d.agl ?? d.alt), d.lat);
+      const want = V.zoomForRange(d.foot ? footRange(d.body ?? "earth") : autoRange(d.gs, d.agl ?? d.alt), d.lat);
       if (Math.abs(want - V.zoomTo) > 0.45) V.zoomBy(want - V.zoomTo);
     }
     let more = V.step(dt);
@@ -1210,12 +1219,12 @@ export class JetMap {
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(H * dpr);
     }
-    this.world(d.body ?? "earth");
+    this.world(d.body ?? "earth", d.radiusM);
     const V = this.miniView;
     V.k = this.view.k;
     V.w = w;
     V.h = H;
-    V.zoom = V.zoomTo = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, footZoom(zoom, (d.body ?? "earth") === "earth")));
+    V.zoom = V.zoomTo = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, footZoom(zoom, d.body ?? "earth")));
     V.track(d.lat, d.lon, -d.hdg);
     V.rot = V.rotTo = -d.hdg;
     V.step(0);
@@ -1262,28 +1271,32 @@ export class JetMap {
   }
 
   /** Another world under the craft: its ground, its names, its size; the Earth's own — the plan, the weather — with it. */
-  private world(b: ChartBody) {
-    if (b === this.ground.body) return;
+  private world(b: ChartBody, radius = BODY_RADIUS[b]) {
+    if (b === this.ground.body && Math.abs(radius - this.ground.radius) < 1) return;
     this.ground.body = b;
-    EARTH_R = BODY_RADIUS[b];
-    this.view.k = BODY_RADIUS[b] / BODY_RADIUS.earth;
+    this.ground.radius = EARTH_R = radius;
+    this.view.k = radius / BODY_RADIUS.earth;
     this.stage.dataset.body = b;
     this.ground.places =
       b === "earth"
         ? []
-        : planetaryNames(b).map((p) => ({
-            k: p.kind === "landing" ? "town" : p.diamKm > 700 ? "country" : p.diamKm > 250 ? "state" : "village",
-            text: p.name,
-            x: mercX(p.lon),
-            y: mercY(p.lat),
-            // (the wide ones from afar, the small ones close in; the landing sites from a continent's view)
-            rank: p.kind === "landing" ? 62 : Math.max(0, 110 - 14 * Math.log2(Math.max(p.diamKm, 1) + 1)),
-          }));
+        : isTheirs(b)
+          ? sitesOf(b).map((p) => ({ k: "town", text: t(p.name).split(" (")[0]!, x: mercX(p.lon), y: mercY(p.lat), rank: 40 }))
+          : planetaryNames(b).map((p) => ({
+              k: p.kind === "landing" ? "town" : p.diamKm > 700 ? "country" : p.diamKm > 250 ? "state" : "village",
+              text: p.name,
+              x: mercX(p.lon),
+              y: mercY(p.lat),
+              // (the wide ones from afar, the small ones close in; the landing sites from a continent's view)
+              rank: p.kind === "landing" ? 62 : Math.max(0, 110 - 14 * Math.log2(Math.max(p.diamKm, 1) + 1)),
+            }));
     const box = this.find.querySelector("input")!;
     box.placeholder =
       b === "earth"
         ? tr({ fr: "Aérodrome, lieu, coordonnées", en: "Airfield, place, coordinates" })
-        : tr({ fr: "Cratère, site, coordonnées", en: "Crater, site, coordinates" });
+        : isTheirs(b)
+          ? tr({ fr: "Site, coordonnées", en: "Site, coordinates" })
+          : tr({ fr: "Cratère, site, coordonnées", en: "Crater, site, coordinates" });
     this.closeCard();
     this.syncPop();
   }
@@ -1342,6 +1355,29 @@ export class JetMap {
       c.fillStyle = col;
       c.fillText(s, x, y);
     };
+    // Miller's walls of water: each crest where it stands now, the way it goes
+    if (d.body === "miller" && d.tSec !== undefined) {
+      const reach = Math.min((Math.hypot(w, H) / 2) * mpp * 1.4, 1.2e7);
+      for (const k of crestsNear(V.lat, V.lon, d.tSec, EARTH_R, reach)) {
+        const pts = k.line.map((q) => at(q[0], q[1]));
+        line(pts, "rgba(226, 248, 255, 0.95)", 3, [], "rgba(120, 210, 235, 0.4)");
+        const [x, y] = at(k.at[0], k.at[1]);
+        const a = k.way * D + rot;
+        c.save();
+        c.translate(x, y);
+        c.rotate(a);
+        c.beginPath();
+        for (const e of [-34, 0, 34]) {
+          c.moveTo(e - 6, -7);
+          c.lineTo(e, -14);
+          c.lineTo(e + 6, -7);
+        }
+        c.strokeStyle = "rgba(226, 248, 255, 0.95)";
+        c.lineWidth = 2;
+        c.stroke();
+        c.restore();
+      }
+    }
     // the range rings about the craft, the compass on the outer one
     if (this.on.rings) this.rings(c, cx, cy, R, mpp, U, full, day);
     // the mission's places: the threats' reach, the objectives
@@ -2004,6 +2040,14 @@ export class JetMap {
         `${next.name} · ${deg3(g.bearingDeg)}° · ${d.foot && g.dist < 1000 ? `${Math.round(g.dist)} m` : U.fDist(g.dist, 1)}${d.foot || d.gs > 20 ? ` · ${hms(g.dist / Math.max(d.gs, WALK))}` : ""}`,
         "next",
       ]);
+    if (d.body === "miller" && d.tSec !== undefined) {
+      const k = nextWall(d.lat, d.lon, d.tSec, EARTH_R);
+      cells.push([
+        tr({ fr: "PROCHAINE VAGUE", en: "NEXT WAVE" }),
+        `${hms(k.inS)} · ${U.fAlt(k.height)} · ${deg3(k.from)}° · ${U.fDist(k.dist, 0)}`,
+        k.inS < 900 ? "low" : "",
+      ]);
+    }
     if (p && pg)
       cells.push([
         tr({ fr: "SOUS LE CURSEUR", en: "UNDER THE POINTER" }),

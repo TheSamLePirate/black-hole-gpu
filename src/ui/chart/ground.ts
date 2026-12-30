@@ -6,7 +6,9 @@ import { FONT } from "../hudkit";
 import { mercX, mercY } from "../../crew/draw/tiles";
 import { type ChartDone, type ChartJob, makeTile } from "./load";
 import { type ChartBase, type ChartLabel, HEIGHTS_N } from "./paint";
-import type { ChartBody } from "./urls";
+import { tr } from "../../i18n";
+import { BODY_RADIUS, type ChartBody } from "./urls";
+import { isTheirs } from "./worlds";
 import type { ChartView } from "./view";
 
 interface Tile {
@@ -85,6 +87,8 @@ export class ChartGround {
   lang: "fr" | "en" = "en";
   /** the world shown, and its names when no tile carries them */
   body: ChartBody = "earth";
+  /** its radius [m] */
+  radius = BODY_RADIUS.earth;
   places: ChartLabel[] = [];
   /** the craft's height over the sea and over the ground [m]: the terrain's warning drawn for it (null: none) */
   warn: { alt: number; agl: number } | null = null;
@@ -103,6 +107,7 @@ export class ChartGround {
   private level = 0;
 
   get credit() {
+    if (isTheirs(this.body)) return tr({ fr: "Relief calculé par le jeu", en: "Relief computed by the game" });
     if (this.body !== "earth") return this.body === "moon" ? "NASA Moon Trek · LRO WAC, LOLA" : "NASA Mars Trek · Viking MDIM 2.1, MOLA";
     return this.base === "satellite"
       ? "© OpenStreetMap · OpenFreeMap · NASA GIBS · Sentinel-2 cloudless by EOX"
@@ -128,7 +133,7 @@ export class ChartGround {
     this.tiles.set(k, t);
     this.flying++;
     const tile = t;
-    void ask({ z, x, y, px, base: this.base, lang: this.lang, body: this.body })
+    void ask({ z, x, y, px, base: this.base, lang: this.lang, body: this.body, radius: this.radius })
       .catch((e): ChartDone => ({ id: 0, error: String(e) }))
       .then((r) => {
         this.flying--;

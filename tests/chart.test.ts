@@ -177,10 +177,11 @@ describe("on foot", () => {
   });
 
   test("closer than a craft on the Earth; wide on the Moon and Mars, their pictures coarse", () => {
-    expect(footRange(true)).toBeLessThan(autoRange(0, 0));
-    expect(footRange(false)).toBeGreaterThan(5);
-    expect(footZoom(16, true)).toBe(16);
-    expect(footZoom(16, false)).toBe(11);
+    expect(footRange("earth")).toBeLessThan(autoRange(0, 0));
+    expect(footRange("mars")).toBeGreaterThan(5);
+    expect(footRange("edmunds")).toBe(footRange("earth"));
+    expect(footZoom(16, "earth")).toBe(16);
+    expect(footZoom(16, "moon")).toBe(11);
   });
 
   test("a round distance under a kilometre is in metres; in miles, as before", () => {

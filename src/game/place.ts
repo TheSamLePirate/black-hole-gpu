@@ -511,7 +511,7 @@ export function theirGroundPose(body: string, el: number, az: number, t: number,
     fwd: direction(h),
     up: direction(nUp),
     localLanded: { body, xi },
-    note: tf("{0}: on the ground, Gargantua {1}° up", tf(def.name), el),
+    note: tf("{0}: on the ground, Gargantua {1}° up", tf(def.name), Math.round(el * 10) / 10),
   };
 }
 

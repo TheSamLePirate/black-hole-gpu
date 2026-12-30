@@ -288,7 +288,11 @@ named with its character and range (« Fl(2) W 10s 32M »). A click within 8 px 
 lighthouse's card in the GIS panel, `__bh.lighthouses.card`) and **Look at it from the sea** (`__bh.lighthouses.look`). The map's
 `data-lighthouses` gives the last draw's counts (dots/lights/sectors/named). Tests: `tests/lighthouses-atlas.test.ts`.
 
-**On foot** (the Earth, the Moon, Mars): the same chart, the walker at its middle with the way they look, the streets named from level 15, the
+**Miller, Mann, Edmunds** (`src/ui/chart/worlds.ts`): no file read — the tracer's own ground (`src/terrain.ts`) asked at each pixel, in the chart's
+worker. Edmunds by its biomes, its seas and rivers; Mann by its ice; contours close in. On Miller, the walls of water where they stand at the
+scene's clock, the way they go, and at the foot the **next wave**: when, how high, from where, how far.
+
+**On foot** (the Earth, the Moon, Mars, Miller, Mann, Edmunds): the same chart, the walker at its middle with the way they look, the streets named from level 15, the
 way walked, the craft left. The minimap (`src/ui/foothud.ts`) draws it heading up; **M** opens it whole. A place clicked: **Walk there** — the goal,
 on the compass, the place's card, the minimap and the chart, let go within 5 m of it —, **Stand there** — at once —, **Forget the goal**. The
 Moon's and Mars's pictures are some 100 m a pixel: their walker's range starts at 8 km. TARS: `interface` with `walkTo`, `mapLat`, `mapLon`.

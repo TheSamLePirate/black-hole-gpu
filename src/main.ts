@@ -50,6 +50,8 @@ import { AutoStrip } from "./ui/autostrip";
 import { autoPlans } from "./controller/shuttleauto";
 import { PadCard } from "./ui/padcard";
 import { FootHud, type CompassMark } from "./ui/foothud";
+import { CHARTED, type ChartBody } from "./ui/chart/urls";
+import { isTheirs } from "./ui/chart/worlds";
 import { DroneOsd } from "./ui/drone-osd";
 import { mapDistance, stepRange } from "./ui/drone-map";
 import { flypadApi, flypadLink, flypadUrl, type FlypadStatus } from "./input/flypad";
@@ -4222,10 +4224,12 @@ async function main() {
   };
   const footChart = (): import("./ui/jetmap").JetMapData | null => {
     const p = camera.character.place();
-    if (!p || (p.body !== "earth" && p.body !== "moon" && p.body !== "mars")) return null;
+    if (!p || !CHARTED.has(p.body)) return null;
     const craft = flightHud.ground.localPlace()?.vessel ?? null;
     return {
-      ...{ body: p.body, lat: p.lat, lon: p.lon, alt: p.altM, agl: p.aglM, hdg: (p.viewDeg * Math.PI) / 180, gs: p.speedMs },
+      ...(p.body === "miller" ? { tSec: planetFrame("miller", camera.nowTime(), settings.spin, settings.massSolar).tSec } : {}),
+      ...{ radiusM: isTheirs(p.body) ? p.radiusM : undefined },
+      ...{ body: p.body as ChartBody, lat: p.lat, lon: p.lon, alt: p.altM, agl: p.aglM, hdg: (p.viewDeg * Math.PI) / 180, gs: p.speedMs },
       ...{ foot: true, space: false, editable: false, pred: [], tracks: [], appr: null, team: [], trail: foot.trail },
       route: foot.goal ? [{ ...foot.goal, active: true }] : [],
       points: craft ? [{ ...craft, name: VESSELS[fleet.active].name, col: "#ffc85a" }] : [],
@@ -4258,6 +4262,7 @@ async function main() {
         const o = flightHud.chartOver();
         if (!o || o.body === "earth" || o.alt > 1e7) return null;
         return {
+          ...{ radiusM: o.radiusM, tSec: o.tSec },
           ...{ body: o.body, lat: o.lat, lon: o.lon, alt: o.alt, agl: o.agl, hdg: o.hdg, gs: o.gs, space: true, editable: false },
           ...{ pred: [], tracks: [], route: [], appr: null, team: [] },
           trail: o.past.map((p, t) => ({ ...p, alt: 12_000, t })),

@@ -2,6 +2,7 @@
 // over as a bitmap. The files read are kept a while: a tile past level 14 is its parent cut down, a style changed paints the same files.
 
 import { demOf, paintPlanet, type PlanetFiles } from "./planets";
+import { isTheirs, paintWorld } from "./worlds";
 import { dayUrl, eoxUrl, GIBS_URL_MAX, reliefUrl, vectorUrl } from "./urls";
 import {
   cropHeights,
@@ -82,7 +83,8 @@ export async function makeTile(job: PaintJob): Promise<Omit<ChartDone, "id">> {
   const t0 = performance.now();
   if (job.body && job.body !== "earth") {
     const c = make(job.px, job.px);
-    const r = await paintPlanet(job, c.getContext("2d") as CanvasRenderingContext2D, make, planetFiles);
+    const g = c.getContext("2d") as CanvasRenderingContext2D;
+    const r = isTheirs(job.body) ? paintWorld(job, g, make) : await paintPlanet(job, g, make, planetFiles);
     const bitmap = "transferToImageBitmap" in c ? c.transferToImageBitmap() : await createImageBitmap(c);
     return { bitmap, labels: [], ...r, ms: performance.now() - t0 };
   }

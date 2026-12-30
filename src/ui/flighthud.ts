@@ -1035,7 +1035,10 @@ export class FlightHud {
       b.classList.toggle("off", off);
       b.dataset.why = off
         ? id === "tac"
-          ? tr({ fr: "Au-dessus de la Terre, de la Lune ou de Mars", en: "Over the Earth, the Moon or Mars" })
+          ? tr({
+              fr: "Près de la Terre, de la Lune, de Mars, de Miller, de Mann ou d'Edmunds",
+              en: "Near the Earth, the Moon, Mars, Miller, Mann or Edmunds",
+            })
           : t("Near a planet or a moon: in its sphere of influence")
         : "";
     }

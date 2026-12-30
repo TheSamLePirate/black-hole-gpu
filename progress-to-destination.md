@@ -404,6 +404,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites : coût de la mini-carte non mesuré ; Mars à pied, l'arrivée au but en marchant, la manette à pied, l'iPad et le M1 Max non vérifiés ; sur les autres mondes, l'ancienne image locale reste.
 - Suite : les mondes de Gargantua, puis la console de l'équipage.
 
+### 2026-12-30 05:14 UTC — Miller, Mann et Edmunds sur la carte (§19)
+
+- Contribution à la destination : expérience complète (§19) ; une seule autorité du sol — la carte lit la fonction de relief du rendu (`src/terrain.ts`), sans copie ni fichier.
+- Réalisé (branche `feat/cartes-suite`) : `src/ui/chart/worlds.ts` (biomes et eaux d'Edmunds, glaces de Mann, courbes de niveau de près, murs d'eau de Miller et heure du prochain), en vol, posé et à pied ;
+  message « Gargantua à … ° » arrondi. Aucune passe ni pipeline GPU ajoutés ; le worker de la carte passe de 28,0 à 37 Ko environ (minifié).
+- Preuves : unitaires `chart-worlds` 6/6 (hauteurs égales à celles du rendu ; à l'heure dite, la mer est au sommet du mur ; chaque crête tracée à moins de 30 m d'une vraie) ; e2e `cartes-gargantua` 2/2 sur le Mac mini (M1),
+  sans fenêtre : 71 ms par tuile peinte, dans le worker.
+- Limites : en orbite de ces mondes, non vérifié ; l'heure du prochain mur est celle de l'horloge de la scène ; coût sur le M1 Max et l'iPad non mesuré.
+- Suite : la console de l'équipage.
+
 ### 2026-12-30 05:00 UTC — Une seule carte de vol, la météo, la Lune et Mars, l'ordinateur de bord à la manette (§19)
 
 - Contribution à la destination : expérience complète (§19) ; une responsabilité (la carte du vol) à la place de trois fenêtres ; `missionmap.ts` et `routepanel.ts` retirés.

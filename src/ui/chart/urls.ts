@@ -12,7 +12,9 @@ export const eoxUrl = (z: number, x: number, y: number) =>
   `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/GoogleMapsCompatible/${z}/${y}/${wrapX(z, x)}.jpg`;
 
 // ---- the Moon's and Mars's (NASA's Moon Trek and Mars Trek, public domain; the heights the game's own server's — system/moon-tiles.ts)
-export type ChartBody = "earth" | "moon" | "mars";
+export type ChartBody = "earth" | "moon" | "mars" | "miller" | "mann" | "edmunds";
+/** the worlds that have a chart */
+export const CHARTED: ReadonlySet<string> = new Set<ChartBody>(["earth", "moon", "mars", "miller", "mann", "edmunds"]);
 const TREK = "https://trek.nasa.gov/tiles";
 /** a mosaic in degrees: tiles of 180/2^e °, from 180° W and 90° N; its finest level */
 export const MOSAICS: Record<
@@ -40,4 +42,8 @@ export const MOSAICS: Record<
 /** a tile of measured heights: 2^z °, 256 texels, from 180° W and 90° N */
 export const demUrl = (body: "moon" | "mars", z: number, row: number, col: number) =>
   `https://stream.samlepirate.org/svc/v1/${body === "moon" ? "moon/lola" : "mars/dem"}/${z}/${row}/${col}.bin`;
-export const BODY_RADIUS: Record<ChartBody, number> = { earth: 6_371_008.8, moon: 1_737_400, mars: 3_389_500 };
+/** (Gargantua's worlds: as the system is made — system/bodies.ts earthLike —; the flight gives its own, that goes first) */
+export const BODY_RADIUS: Record<ChartBody, number> = {
+  ...{ earth: 6_371_008.8, moon: 1_737_400, mars: 3_389_500 },
+  ...{ miller: 6.371e6, mann: 6.371e6, edmunds: 6.371e6 },
+};

@@ -404,6 +404,8 @@ export interface PaintJob {
   lang: "fr" | "en";
   /** the world (the Earth when not given) */
   body?: ChartBody;
+  /** its radius [m] (Gargantua's worlds: their ground is a function of it) */
+  radius?: number;
 }
 export interface PaintParts {
   vector: Parsed | null;
