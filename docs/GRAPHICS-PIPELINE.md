@@ -62,6 +62,9 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
 - **Les appareils et les bateaux sur elle** (30 déc.) : `ship: shadow on the sea` (`src/ship.ts encodeSeaShadow`, `ship.wgsl seaShadowVs` : ce qui flotte ou vole bas à moins de 1 500 m, projeté le long du Soleil sur la mer au
   repos, r8unorm à la taille de la vue, sans profondeur ; pipeline compilé en asynchrone au premier besoin), juste avant ces passes ; `sceneOutMain` la lit (liaison 17), et la profondeur d'eau de chaque pixel (`looks`, liaison 18) pour la poser aussi sur le fond. Leur image plate (`mirrorVs`) n'est plus dessinée à moins de
   `sea.near` (700 m) : la mer proche les reflète elle-même. Coût non mesuré.
+- **Le souffle d'un rotor** (30 déc., `src/shaders/rotor-wash.wgsl`, le même texte dans `trace.wgsl`, tenu par `tests/rotor-wash.test.ts`) : rides, couronne et filets d'écume calculés par pixel, sans passe ni cible nouvelle. Mer
+  proche : `picture-wgsl.js look_at` (uniformes `wash`, `washGo`, `washes` ; `near-sea.ts wash`), le blanc passe par sa propre mousse ; les gouttes et la brume par `spray` (`MIST`). Mer du large : `seaCraftWake`, noyau de l'eau.
+  L'ombre d'un appareil (`sceneOutMain`) est lue une fois par pixel, à la profondeur d'où vient la lumière qu'on voit, et non plus à la surface et au fond.
 - **Notre mer dessous** : `P.wake[0].y` = distance couverte ; `shadeWater` et `shadeWaterOpen` y écrivent un pixel fini noir et sortent, la surface maillée
   (`sea surface`) n'est pas dessinée. `near sea` a demandé la distance du marcheur dans `sceneDepth` (`layer-depth`, case 3). À pied près de la mer, l'image est
   en raster (`walkRasterNow`).
@@ -3276,9 +3279,9 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-30T14:56:47Z sur `61472d5a4` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-30T16:14:07Z sur `64611f57f` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
-**185 sites de création de pipeline** (125 rendu, 60 calcul, dont 141 asynchrones) et 73 `createShaderModule` dans 56 fichiers ; **72 programmes WGSL** (35 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **85 libellés de passes** du profileur GPU (+ 22 sites à libellé dynamique).
+**185 sites de création de pipeline** (125 rendu, 60 calcul, dont 141 asynchrones) et 73 `createShaderModule` dans 56 fichiers ; **73 programmes WGSL** (36 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **85 libellés de passes** du profileur GPU (+ 22 sites à libellé dynamique).
 
 #### A.1 Sites de création de pipeline, par fichier
 
@@ -3408,7 +3411,7 @@ _Généré le 2026-12-30T14:56:47Z sur `61472d5a4` (arbre de travail). Ne pas é
 | `src/renderer.ts:17646` | compute async | `precision probe` | `probe` |
 | `src/scanner/pass.ts:261` | compute async | `scanner` | `scan` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
-| `src/sea/near-sea.ts:488` | compute async | — | — |
+| `src/sea/near-sea.ts:557` | compute async | — | — |
 | `src/ship.ts:1174` | render async | — | `deckVs`, `fs` |
 | `src/ship.ts:1215` | render async | `ship: Space Shuttle, television` | `tvVs`, `tvFs` |
 | `src/ship.ts:1224` | render async | `ship: television` | `tvSkyVs`, `tvSkyFs` |
@@ -3537,7 +3540,7 @@ _Généré le 2026-12-30T14:56:47Z sur `61472d5a4` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 20647 | 17 entrées : cloudLightVolume, aerial, lut, main, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/trace.wgsl` | 20788 | 17 entrées : cloudLightVolume, aerial, lut, main, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
 | `src/shaders/ship.wgsl` | 3975 | 48 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, deckVs, mirrorVs, shadowVs, seaShadowVs, seaShadowFs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsHud, tvVs, tvFs, tvSkyVs, tvSkyFs, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1511 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:227` | 1296 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
@@ -3549,7 +3552,7 @@ _Généré le 2026-12-30T14:56:47Z sur `61472d5a4` (arbre de travail). Ne pas é
 | `src/shaders/map.wgsl` | 630 | bodyVs (v), bodyFs (f), skyVs (v), skyFs (f), bodyDepthFs (f), lineVs (v), lineFs (f), planiVs (v), planiFs (f), markVs (v), markFs (f) |
 | `src/system/terrain-raster.ts:193` | 500 | terrainVs (v), terrainSunVs (v), terrainFs (f), thermalVs (v), thermalFs (f), ringFs (f), farVs (v), farFs (f), wirePrep (c), wireVs (v), wireFs (f), screenVs (v), inspectFs (f) |
 | `src/shaders/soho.wgsl` | 492 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
-| `src/shaders/near-sea.wgsl` | 426 | sceneIn (c), sceneSmall (c), sceneOutMain (c), beachIn (c), skyIn (c) |
+| `src/shaders/near-sea.wgsl` | 425 | sceneIn (c), sceneSmall (c), sceneOutMain (c), beachIn (c), skyIn (c) |
 | `src/shaders/forest.wgsl` | 422 |  |
 | `src/shaders/stage0.wgsl` | 409 | stage0 (c), stage0Over (c) |
 | `src/shaders/edmunds-clouds.wgsl` | 408 | marchCs (c), skyCs (c), compVs (v), compFs (f) |
@@ -3569,6 +3572,7 @@ _Généré le 2026-12-30T14:56:47Z sur `61472d5a4` (arbre de travail). Ne pas é
 | `src/system/earth-swell.ts:111` | 164 | swellInit (c), swellFinish (c) |
 | `src/system/bc-encode.ts:13` | 163 | bc7 (c), bc5 (c) |
 | `src/shaders/endurance.wgsl` | 145 | vs (v), fs (f), compVs (v), compFs (f) |
+| `src/shaders/rotor-wash.wgsl` | 145 |  |
 | `src/system/terrain-raster.ts:58` | 131 | seaVs (v), seaFs (f), seaResolve (c) |
 | `src/shaders/lighthouse-beams.wgsl` | 128 | vs (v), fs (f) |
 | `src/noise3d.ts:135` | 123 | sculptGiant (c) |
@@ -3722,7 +3726,7 @@ Libellés dynamiques (calculés à l'exécution) :
 - `src/renderer.ts:16654` — `label`
 - `src/renderer.ts:17796` — `label`
 - `src/renderer.ts:17806` — `label`
-- `src/sea/near-sea.ts:786` — `label`
+- `src/sea/near-sea.ts:855` — `label`
 - `src/ship.ts:1399` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)

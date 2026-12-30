@@ -409,6 +409,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : invariant RDOCK-7 de l'explorateur de salle (15 états, 54 transitions, 0 cause), le défaut remis vu ; trois tests de `tests/netport.test.ts` : les deux en orbite échouent avec l'ancien code, le troisième garde le vol près du sol inchangé. Deux anciens tests de l'explorateur attendent désormais que l'annonce arrive chez Bob : leurs quatre défauts remis sont toujours vus.
 - Limites : un autre défaut trouvé, pas corrigé : serveur injoignable une seconde ou plus, la salle est rejointe plusieurs fois et l'amarrage peut se perdre ([PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md), test en échec attendu). `net-dock` l'écarte pour juger le reste. À l'accéléré, et près de Gargantua, pas essayé dans la page.
 
+### 2026-12-30 16:10 UTC — Le souffle de l'hélicoptère sur les deux mers (`feat/souffle`)
+
+- Contribution à la destination : un seul modèle lu par deux mers (§7) ; l'expérience d'un vol bas sur l'eau (§19).
+- Réalisé : `src/shaders/rotor-wash.wgsl` et `src/sea/rotor-wash.ts`, d'après deux photos de Seahawk en stationnaire (US Navy) : œil sombre, rides, couronne, filets d'écume, brume ; ils suivent la hauteur, la vitesse et le vent, et ce qui
+  est blanc reste sur l'eau derrière l'appareil. Une seule ombre d'appareil sur l'eau au lieu de deux.
+- Preuves : test unitaire `rotor-wash` (les deux mers ont le même texte ; le processeur et la carte les mêmes formules) ; e2e `near-wash`, H145 volé par son autopilote, tenu, à 6 et 16 m/s, en montée et en descente, sur les deux mers.
+  Mesuré, M1 Max chaud, image entière : +3,7 ms à 4 m de l'eau, dont 1,8 pour la brume. Regardé par Sam pendant les vols.
+- Limites / transitions restantes : coût non mesuré sur kerr-mini ni sur la mer du large ; la masse ne compte que par la part de poids portée ; pas de vent dans le souffle de la mer du large.
+- Suite : l'accord de Sam, puis la fusion ; ensuite la lecture au bord de l'image (`fix/bord-image`).
+
 ### 2026-12-30 16:00 UTC — Amarré à personne : l'exercice d'amarrage ne se gagne plus hors de la salle
 
 - Contribution à la destination : des états de vol justes en réseau (§19, expérience complète).

@@ -55,6 +55,23 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   sur Miller et Edmunds, l'écart est léger. L'ombre du Ranger au sol et un arbre diffèrent aussi entre les deux images d'Edmunds : sans doute le chargement, **pas vérifié**.
 - **Reste** : les autres appareils et les cockpits n'ont pas été regardés ; le coût du noyau agrandi n'est pas mesuré.
 
+## Relevés sur le souffle de l'hélicoptère (30 décembre 2026, `feat/souffle`)
+
+### ~~Le souffle d'un hélicoptère sur l'eau n'est pas réaliste~~ (relevé par Sam et réglé le 30 décembre 2026, `feat/souffle`)
+
+- **Vu** : mer proche, un tapis de mousse juste sous le rotor ; mer du large, un anneau flou. **Cause** : des coups ronds et aléatoires dans une eau simulée par cases de 12,5 cm, qui se met à bouillir ; aucune ride fine, aucun embrun.
+- **Réglé** : `rotor-wash.wgsl`, d'après deux photos de Seahawk en stationnaire (US Navy, 2005 et 2006) : œil sombre, rides, couronne, filets, brume ; il suit la hauteur, la vitesse et le vent. Garde : e2e `near-wash`.
+- **Reste** : la masse de l'appareil ne compte que par la part de son poids que porte le rotor ; le vent ne déplace le souffle que sur la mer proche ; pas de brume en volume sur la mer du large, un voile seulement.
+
+### ~~Un appareil bas sur la mer proche a deux ombres côte à côte~~ (relevé par Sam et réglé le 30 décembre 2026, `feat/souffle`)
+
+- **Vu** : H145 à 5 m de l'eau, deux silhouettes décalées de deux mètres. **Cause** : `near-sea.wgsl sceneOutMain` mêlait l'ombre à la surface et celle du fond. **Réglé** : une seule, à la profondeur d'où vient la lumière qu'on voit : le
+  fond en eau claire, la surface en eau profonde et sur l'écume. Vérifié en image, pas de garde automatique.
+
+### Mer proche : le bord des bancs de sable se découpe en dents de scie quand l'appareil avance vite
+
+- **Vu** (M1 Max, H145 à 16 m/s et 15 m de haut, vue de dessus) : de fines dents horizontales sur la limite entre sable et herbiers. **Cause** : pas cherchée ; peut-être l'agrandissement de l'image à 75 % ou son historique.
+
 ## Relevés en fusionnant Edmunds et ce qui flotte (30 décembre 2026, `feat/flotte`)
 
 ### ~~Un vaisseau à flot ne souffle plus l'eau avec ses jets~~ (relevé et réglé le 30 décembre 2026, avant toute mise en ligne)
