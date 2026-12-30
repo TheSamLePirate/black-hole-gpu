@@ -173,6 +173,24 @@ test("a survey's wide sheets over the sea go under it where the bed is measured 
   }
 });
 
+test("a survey's low sheets over a sea without tide go under it though the bed is measured near the surface (Cavalière, 30 Dec 2026)", () => {
+  const depth = new Float32Array(DEPTH_N * DEPTH_N).fill(-0.4);
+  toMeanSea(depth, 0);
+  const run = (sheet: number, tideless: boolean) => {
+    const h = new Float32Array(T * T).fill(0.05);
+    for (let y = 100; y < 130; y++) for (let x = 58; x < 88; x++) h[at(x, y)] = sheet;
+    markFine(h, true);
+    shapeShore(h, waterMask(COAST, MPP, WHOLE, false, true)!, shoreChart(COAST)!, WHOLE, MPP, depth, WHOLE, tideless);
+    return h[at(70, 115)]!;
+  };
+  // (0.3 to 0.6 m over the sea, less than a metre from the bed as measured: taken for the bed itself, dry banks stood in the bay)
+  for (const sheet of [0.35, 0.5, 0.58]) expect(run(sheet, true)).toBeLessThan(-0.2);
+  // the bed itself, where a survey has it: under the water, kept
+  expect(run(-0.9, true)).toBeCloseTo(-0.9, 4);
+  // a sea with a tide: a flat it bares, kept
+  expect(run(0.5, false)).toBeCloseTo(0.5, 4);
+});
+
 test("the measured depths offshore, a slope to them from the shore; where the grid says land, a gentle bed", () => {
   const w = DEPTH_N;
   // (30 m deep west of the tile's quarter, the grid's land from there: it knows no better than its 150 m)
