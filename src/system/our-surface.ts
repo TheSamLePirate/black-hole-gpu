@@ -337,6 +337,12 @@ export const setSeaWave = (f: typeof seaWave) => {
   seaWave = f;
 };
 export const seaWaveAt = (id: string, lat: number, lon: number): number | null => seaWave?.(id, lat, lon) ?? null;
+/** The sea's depth from the measured charts at a place [rad] of the Earth [m]; null: none in there. */
+let seaDepth: ((lat: number, lon: number) => number | null) | null = null;
+export const setSeaDepth = (f: typeof seaDepth) => {
+  seaDepth = f;
+};
+export const seaDepthAt = (lat: number, lon: number): number | null => seaDepth?.(lat, lon) ?? null;
 /** How far under a metre over the water a camera may go there [m]: to a hand's breadth over the bed; 0 where no such water is drawn. */
 export function diveUnder(id: string, lat: number, lon: number): number {
   const bed = seaBed?.(id, lat, lon) ?? null;

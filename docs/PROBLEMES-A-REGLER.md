@@ -15,6 +15,11 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** : couchant d'Edmunds, à 40 m de haut ([première image](progress/mer-edmunds/me4-me5.jpg)) : l'éclat, étroit de près, devient une plaque large entre 450 m et 1 300 m environ. Une marque semblable se devine à l'Almanarre.
 - **Cause supposée** : le passage aux vagues lointaines d'Overclock, plus rugueuses ; pas vérifié. **Piste** : comparer la rugosité des deux nappes à leur raccord, dans le cœur commun.
 
+### Porquerolles : une dalle bleue couvre les hauts-fonds tant que le relief charge (relevé le 30 décembre 2026, ce Mac)
+
+- **Vu** : à 110 m au-dessus de 43,0135° N, 6,2235° E, « Relief · 312 tiles » affiché : une nappe bleue unie, aux bords droits, posée sur les fonds clairs et jusqu'au pied de la plage. Relief chargé, la même vue est juste.
+- **Cause** : pas cherchée. **Piste** : l'eau proche et la mer du jeu se partagent la vue par la profondeur ; sur le relief grossier, l'une couvre l'autre. À rejouer en arrivant vite sur l'île.
+
 ### Edmunds : une marche de sable d'un mètre, en escalier, au bord de quelques rivages (relevé le 30 décembre 2026, ce Mac)
 
 - **Vu** : à 57,77196° S, 189,14932° E, le sable s'arrête 0,9 m au-dessus de l'eau et le fond commence 1,6 m dessous ; vu de 40 m, le bord est en dents d'un mètre.

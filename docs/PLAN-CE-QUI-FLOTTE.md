@@ -1,7 +1,7 @@
 # Ce qui flotte : les appareils posés sur l'eau, les bateaux au mouillage
 
 Plan daté du 30 décembre 2026, branche `feat/flotte` (partie de `feat/mer-edmunds`). État le 30 déc. à 08:30 UTC : **F0 à F2 faits, F3 et F5 en partie**
-(ci-dessous, §6) ; F4 et F6 à faire. Mode normal.
+(ci-dessous, §6), **F4 fait** ; F6 à faire. Mode normal.
 Demande de Sam (29 et 30 déc.) : « en plus des marées et ce qui flotte », Ranger ou Lander posé sur l'eau compris, une fois pour les deux
 mondes, **pas de bouées**. C'est le lot MP11 de [PLAN-MER-PROCHE-AAA](PLAN-MER-PROCHE-AAA.md).
 
@@ -72,6 +72,11 @@ Le Ranger redécolle en se déjaugeant et le Lander monte sur sa poussée (`test
 **F3, en partie** : A320 et F-35 à flot ; l'A320 ralentit, se remplit et coule, ou se brise (tests). **Pas fait** : une approche volée jusqu'à l'eau, la navette essayée.
 
 **F5, en partie** : la coque est dans l'eau dessinée comme celle d'un navire (rides, écume, sillage) ; ombre et reflets vus. **Pas fait** : la gerbe à l'impact, le son.
+
+**F4** (30 déc. 2026, M1 Max, e2e `moorings`, [images](progress/flotte/mouillages.jpg)) : voiliers voiles ferlées et bateaux à moteur à l'ancre, par 3 à 12 m d'eau, à moins de 380 m de la terre et dans un creux de la
+côte, 45 m au moins entre deux d'une même case, l'étrave au vent. Un 10 juillet : 10 autour d'En-Vau, 27 à Cavalière, 40 (le plafond) à Porquerolles ; un 10 janvier : 1 à En-Vau. Aucun au-dessus de 1,6 m de mer, ni au-delà de
+62° de latitude. Les mêmes pour tous. Les dix plus proches sont dessinés, à 2,5 km au plus, en plus des douze navires ; ni étiquette ni écho radar ; un feu blanc la nuit, **pas regardé**. **Coût non mesuré.**
+Edmunds n'en a pas : personne n'y navigue.
 
 **À reprendre** : le HUD écrit « LANDED » sur l'eau, et le radioaltimètre −3 m sur Edmunds ; un appareil laissé à flot quand on en change ne suit plus les vagues ; Miller ne fait pas pencher l'appareil ; la
 rediffusion d'un vol ne garde pas l'état « à flot » ; le lien réseau n'a pas été essayé.

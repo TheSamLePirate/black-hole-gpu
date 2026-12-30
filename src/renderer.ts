@@ -429,6 +429,7 @@ import {
   setGroundHere,
   setGroundRelief,
   setSeaBed,
+  setSeaDepth,
   setSeaWave,
 } from "./system/our-surface";
 import {
@@ -1349,8 +1350,13 @@ export class Renderer {
   private seaAltM = 0;
   /** the sea's significant height about the camera [m] (the ships' motion — controller/seatraffic.ts) */
   seaHs = 1;
-  /** of it, the wind's own waves [m] */
+  /** of it, the wind's own waves [m], where they go [rad, clockwise from the north] */
   seaChop = 0;
+  seaChopTo = 0;
+  /** the Earth's relief as it is in: another number, other heights */
+  get reliefStamp() {
+    return this.earthTiles.stamp;
+  }
   private earthWant: EarthTier | null = null;
   /** the Earth's maps asked light (lightEarthMaps — the night's lights at 1024², the relief map at half its width) */
   private earthLight = false;
@@ -6807,6 +6813,7 @@ export class Renderer {
     this.seaState = state;
     this.seaHs = Math.hypot(state.wind.hs, state.swell.hs);
     this.seaChop = state.wind.hs;
+    this.seaChopTo = state.wind.to;
     const r = (x: number, k: number) => Math.round(x * k);
     const deg = (a: number) => r(((a * 180) / Math.PI + 360) % 360, 0.2);
     const key = [
@@ -14679,6 +14686,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       if (!view || view.h > 400) return;
       this.nearSea = new NearSeaLayer(this.device, view.world);
       setSeaBed((id, lat, lon) => (this.nearSea?.world.id === id ? this.nearSea.bedAt(lat, lon) : null));
+      setSeaDepth((lat, lon) => this.earthTiles.measuredDepth(lat, lon));
       setSeaWave((id, lat, lon) => {
         // (Edmunds's: as far as its window goes — near-sea.ts waveAt)
         if (id !== "earth") return this.nearSea?.world.id === id ? this.nearSea.waveAt(lat, lon) : null;

@@ -298,6 +298,8 @@ export class Simulation {
     r.seaSwell = c.seaSwell ?? null;
     c.seaHs = r.seaHs;
     c.seaChop = r.seaChop;
+    c.seaChopTo = r.seaChopTo;
+    c.reliefStamp = r.reliefStamp;
     // (the F-35's variant as set — its figures, the tanks filled on a change)
     if (applyF35Variant(s.f35Variant)) fleet.fuel.f35 = VESSELS.f35.fuelKg ?? 0;
     if (!s.animate) return changed;
