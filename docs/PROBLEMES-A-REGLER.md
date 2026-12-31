@@ -292,7 +292,14 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 - **Vu** : `moments.y` de la première rangée, en mer : environ 158 pixels sur 1 350 portent la distance de la dernière rangée, d'autres à chaque image.
 - **Cause** : `terrainRasterDepth`, `terrainRasterHint` et leurs sœurs (`src/system/terrain-raster-hint.ts`) lisent `floor(px)` sans borne ; avec `liteJitter`, `px` descend sous 0, et la lecture rend le bord opposé.
-- **Piste** : borner la lecture à 0. Cela touche tout le sol : branche à part, images comparées sur la Terre, Edmunds et en cockpit, accord de Sam avant la fusion ; chercher d'abord les autres lecteurs qui en souffrent.
+- **Réglé sur `fix/bord-image`, à fusionner avec l'accord de Sam** : la lecture bornée à 0 (`rasterTexelAt`), le point décalé gardé dans l'image (`liteJitter`). E2e `raster-edge`, kerr-mini et M1 Max : 147 à 168 pixels de la première rangée et 6 à 44 de la première colonne lisaient le bord
+  opposé, 0 et moins de 1 ensuite.
+- **À l'œil, rien ne change** : même page, monde arrêté, l'ancienne lecture et la nouvelle en alternance, mer, sol, cockpit, Edmunds ; l'écart entre les deux est celui de deux prises de l'ancienne ([sans, avec, leur écart × 8, l'écart de deux prises sans × 8](progress/mer-proche/bord-image-sans-avec.jpg)).
+
+### Image arrêtée, le sol de la Terre sort parfois noir, ses contours seuls dessinés (relevé le 31 décembre 2026, M1 Max)
+
+- **Vu** : e2e `raster-edge`, vue « ground », `animate` coupé puis le relief attendu : une prise sur deux, avec `fix/bord-image` comme sans. Les bords des routes et des toits sont là, tout le reste est noir. Jamais vu sur kerr-mini, où des toits sont une fois sortis sombres.
+- **Cause** : pas cherchée. **À voir d'abord** : si la pause du joueur le donne aussi.
 
 ## L'explorateur du vol bloqué une fois en CI (30 décembre 2026)
 
