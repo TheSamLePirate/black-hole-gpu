@@ -2087,7 +2087,7 @@ R reconstruction/sortie, S ombres/sondes amorties, Z hors budget (diagnostic, ch
 | E11b | `pad: floodlit land` | `pad-flood.wgsl` (`src/launch/flood-renderer.ts`) | de nuit, un pas de tir à moins de 40 km ; **26 déc. 2026** — section « Pas de tir 39A et 39B » | `sceneDepth` → `hdr` | M |
 | E12b | `launch: noise`, `launch: puffs`, `launch: volume`, `launch: smoke's light`, `launch: smoke`, `launch: smoke's history`, `launch: the craft's edges`, `launch: over the scene` | `launch-fx.wgsl` (`src/launch/fx-renderer.ts`) | un lancement en vue (T−20 s à la dernière fumée, moins de 160 km), le nôtre ou, depuis le 28 déc. 2026, celui d'un autre joueur de la salle (`controller/padroom.ts` `roomLaunch` : un seul à la fois, le plus près) ; **25 déc. 2026**, avant le halo — section « Le feu, la fumée et l'eau d'un lancement » | `sceneDepth`, sonde de lumière → `hdr`, `taau.out`, `ship.resolved` | M |
 | E13 | endurance (2 passes, non chronométrées) | `endurance.wgsl` (`endurance.ts:262`) | `s.endurance` | → `hdr` | M |
-| E14 | `bloom down …` | `downShip` puis `down` | bloom, lens flare ou faisceau | chaîne de mips de `hdr` | R |
+| E14 | `bloom down …` | `downShip` puis `down` | bloom, lens flare, faisceau ou profondeur de champ (31 déc. 2026) | chaîne de mips de `hdr` | R |
 | E15 | `beam` ×2 | `beamH`/`beamV` | bande radio, faisceau > 0 | → `beam` | R |
 | E16 | `bloom up …` | `up` | `s.bloom > 0` | → `bloomTex` W/2×H/2 | R |
 | E17 | `depth of field` | `dof`, demi-résolution | `dofOn` | → `dof.tex` | R |
