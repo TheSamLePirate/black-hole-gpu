@@ -160,7 +160,24 @@ const HELD: Record<string, string[]> = {
 const HOLDS: Record<string, string> = Object.fromEntries(
   Object.entries({ ...HELD, every: Object.values(HELD).flat() }).map(([k, l]) => [k, `__hold(${JSON.stringify(l)})`]),
 );
-const HOLD = process.env.BUDGET_HOLD === "1";
+/** BUDGET_HOLD=2: the largest of them, piece by piece */
+const PIECES: Record<string, string[]> = {
+  bed: ["near sea: drawing 1"],
+  reduced: Array.from({ length: 10 }, (_, k) => `near sea: drawing ${k + 2}`),
+  water: ["near sea: drawing 12"],
+  finish: ["near sea: drawing 13"],
+  shading: ["near sea: drawing*"],
+  sorted: ["earth lite: tiles", "earth lite: tiles left"],
+  under: ["earth lite: under the near sea"],
+  ground: ["earth lite (raster)"],
+  light: ["earth lite: light"],
+  finishing: ["earth lite: finishing"],
+  taau: ["taau"],
+  temporal: ["temporal", "resolve"],
+  bloom: ["bloom*"],
+};
+const HOLD = process.env.BUDGET_HOLD === "1" || process.env.BUDGET_HOLD === "2";
+const FINE = process.env.BUDGET_HOLD === "2";
 const BACK =
   "(r.constructor.BODY_SUN_NEAR_M = 32, r.bodySunCache = null, r.liteSkip = 0, r.liteUnderOn = true, r.edmundsSkip = 0, r.nearSea.on = true, r.nearSea.scale = null, r.debugSkipShip = SHIP,  __cut([]))";
 const only = process.env.BUDGET_CUTS?.split(",");
@@ -184,9 +201,13 @@ test.skipIf(!E2E)(
     const all: Record<string, { whole: number; saves: Record<string, number[]> }> = {};
     const measure = async (app: App, name: string, world: "edmunds" | "earth", ship = false) => {
       const back = BACK.replace("SHIP", String(!ship)),
-        cuts = Object.entries(HOLD ? { aa: "0", ...HOLDS } : CUTS[world]).filter(
-          ([k]) => (!only || only.includes(k) || k === "aa") && (ship || k !== "craft"),
-        );
+        cuts = Object.entries(
+          FINE
+            ? { aa: "0", ...Object.fromEntries(Object.entries(PIECES).map(([k, l]) => [k, `__hold(${JSON.stringify(l)})`])) }
+            : HOLD
+              ? { aa: "0", ...HOLDS }
+              : CUTS[world],
+        ).filter(([k]) => (!only || only.includes(k) || k === "aa") && (ship || k !== "craft"));
       // (« Auto » holds a hot Mac at 30 images a second, and every cut « saved » nothing: 33.3 ms with and without)
       await app.js(`(globalThis.__cut || ${CUTTER}, __bh.settings.fpsCap = 120, 1)`);
       await app.js(`(() => { const r = __bh.renderer; ${back}; return 1; })()`);
@@ -194,8 +215,11 @@ test.skipIf(!E2E)(
       if (HOLD) {
         const img = async (f: string) => fromPixels(readPng(new Uint8Array(await Bun.file(f).arrayBuffer())), [0, 60, 1440, 680]);
         const flips: Record<string, number> = {};
-        // (« emptied »: the witness, a pass of the relief wiped as before: the image must not stay)
-        for (const [key, code] of [...cuts, ["emptied", `__cut(["terrain raster*"])`]] as const) {
+        // (the world held for the pictures alone: the water moved between two of them, 0.04 to 0.06 with nothing changed)
+        await app.js("(__bh.settings.animate = false, __bh.refresh(), 1)");
+        await Bun.sleep(3000);
+        // (« emptied »: the witness, passes wiped as before, the water's own drawing: the image must not stay — the relief under the sea was no witness, nobody sees it)
+        for (const [key, code] of [...cuts, ["emptied", `__cut(["near sea: drawing*"])`]] as const) {
           await app.js(`(() => { const r = __bh.renderer; ${back}; return 1; })()`);
           await Bun.sleep(500);
           await app.shot(`${OUT}/${name}-whole.png`);
@@ -205,6 +229,8 @@ test.skipIf(!E2E)(
           flips[key] = +flip(await img(`${OUT}/${name}-whole.png`), await img(`${OUT}/${name}-${key}.png`)).mean.toFixed(4);
         }
         console.log(`  held ${name}, FLIP ${JSON.stringify(flips)}`);
+        await app.js("(__bh.settings.animate = true, __bh.refresh(), 1)");
+        await Bun.sleep(1500);
         // (how often each part's passes are opened, an image: one that runs now and then has its cost spread over the others)
         await app.js(`(() => { const r = __bh.renderer; ${back}; return 1; })()`);
         const ran = await app.js<
