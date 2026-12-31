@@ -77,6 +77,23 @@ suite n'est pas un plafond sûr ; refaire la mesure en remplaçant le travail av
 - **Trouvé en le vérifiant** : sur un Mac très chargé, la houle cassait encore sur le fond grossier du premier instant, cent mètres d'écume au large. Elle est maintenant recalculée avant l'apparition, là seulement où le fond a vraiment changé.
 - **Reste** : une mer refaite alors qu'une autre est affichée (marée, houle changée), ou un avion qui ralentit, rejoue encore son passé d'un coup. La fabrication de l'eau elle-même prend 5 à 10 s.
 
+**Le sol caché sous la mer proche** (31 déc. 2026, branche `perf/rivage`) : fait, mesuré sur kerr-mini. Les tuiles du sol toutes sous l'image de la mer proche passent par un petit noyau qui ne tient que leur sortie (`shadeLiteUnder`) ; toute tuile dont un
+pixel n'est pas entièrement de l'eau revient au noyau du sol nu, comme avant.
+
+- **Au plus** : dans une vue où il n'y a que de l'eau (`es`, 14 m au-dessus, kerr-mini, image de 58 ms), le matériau du sol coupé rend 8,5 à 8,7 ms. Le lot ne peut pas rendre plus, et moins dans une vue mixte.
+- **Mesuré**, kerr-mini, run `under-1`, huit alternances dans la même page : eau seule (`es`), image de 54,8 ms, **4,3 ± 0,3 ms** gagnées (témoin −0,7 ± 1,0) ; plage et terre (`am`), 69,9 ms, **2,4 ± 0,3 ms** (témoin +0,2 ± 0,4). La moitié du plafond. M1 Max,
+  bridé par la chaleur (GPU à 850 MHz sur 1 296) : 27,8 et 36,9 ms ; 2,4 et 2,5 ms gagnées, mais le témoin penche de 1,1 et 0,9 ms du même côté. Retenu : **entre 1,3 et 2,5 ms**.
+- **Même image** (`sea-under`, M1 Max) : le sol et l'eau calculés deux fois dans une même image, avec et sans, comparés bit pour bit. 0 pixel dans cinq vues ; à la plage 0 à 2 pixels lointains, autant que sans rien changer (0 à 4). Défaut injecté : 115 385 pixels, vu.
+- **Rare** : une image a rendu toutes ses tuiles au noyau du sol nu au début de la mesure de kerr-mini (au moins une sur trente) ; elle reste juste, le gain perdu ce coup-là. Compté ensuite image par image sur M1 Max, vue `es` tenue 30 s : 0 sur 659. Cause pas établie.
+
+**P6 relu dans le code** (31 déc. 2026, rien de mesuré) : la passe nommée `far off` n'est pas « le lointain ». Elle pose toute la surface de l'eau dans l'image, le maillage entier déplacé par les vagues, et note la distance de chaque pixel. Deux travaux
+y paraissent inutiles :
+
+1. **La finesse ne regarde que la distance à l'horizontale** (`tiles.js`, `water_place`) : des carrés de 12,5 cm jusqu'à 12 m autour de l'œil, même vus de 100 m de haut, où la règle du maillage (un centième de la distance) en demanderait d'un mètre.
+2. **Les carrés à moins de 40 m sont dessinés deux fois**, soulevés pour l'écume en paquets puis à plat, y compris là où il n'y a pas d'écume.
+
+À mesurer avant de coder : le nombre de carrés par vue, et le temps de l'image avec des carrés deux et quatre fois plus larges.
+
 ## 4. L'ordre proposé à Sam
 
 « Au plus » : ce que rend le poste éteint, sur kerr-mini. Aucun lot ne peut rendre davantage, et la plupart en rendront une part.
