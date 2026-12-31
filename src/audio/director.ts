@@ -210,7 +210,7 @@ export class SoundDirector {
         if (g.pullUp) alarms.raise("pull-up");
         else if (g.terrain) alarms.raise("terrain");
       } else {
-        const inS = this.impact.step(highImpact(info as GpwsFlight, impact), o.live ? dt : 0);
+        const inS = this.impact.step(highImpact(info as GpwsFlight, impact), o.live && !o.held ? dt : 0);
         if (inS !== null) alarms.raise("collision", { text: tf("Impact in {0} s", Math.max(0, Math.round(inS))) });
       }
     }
@@ -383,6 +383,9 @@ export class SoundDirector {
     o: {
       flying: boolean;
       live: boolean;
+      /** the time runs but the flight is held — its shaders compiling, its GPU coming back (game/session.ts `waitHeld`, `gpuHeld`) —: what is
+       *  read of it is not flown yet */
+      held?: boolean;
       info: FlightSnapshot | null;
       status: RangerStatus | null;
       fired: Fired;

@@ -15124,6 +15124,7 @@ async function main() {
             audio.update(sdt, {
               flying: !camera.spectating || (renderer.shipPlace?.dist ?? Infinity) < 2000,
               live,
+              held: !filmSound && (session.waitHeld || session.gpuHeld),
               info,
               status,
               fired: camera.pilot.fired,

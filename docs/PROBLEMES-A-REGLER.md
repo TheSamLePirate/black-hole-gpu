@@ -1137,6 +1137,7 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   ailes (`src/audio/director.ts`, `highImpact`). Les appareils étaient pris par les commandes de l'essai ; pas refait par les menus.
 - **Cause, mesurée** (kerr-mini, image par image) : le combat fini et le H145 pris, « 2 bandits » reste 4,2 s, la carte de collision 1,3 s. L'alarme naît au début du
   combat, F-35 placé à 4 500 m : pendant 0,57 s son air n'est pas encore calculé, le jeu le lit en chute libre ; l'attente de 0,4 s était comptée à l'horloge du mur.
+  Le vol y est retenu, ses shaders pas prêts (`session.waitHeld`) : un premier correctif, qui ne regardait que la pause, laissait l'alarme (e2e rouge, 30 déc., 23:53 UTC).
 - **Réglé** : une phrase dit de quoi elle parle (`about` : le combat, l'appareil), et s'arrête avec lui (`src/audio/leftbehind.ts`) ; les alarmes de l'appareil quitté aussi. La
   salle, la mission, Houston, TARS et la tour restent, et un missile dans un combat qui continue. L'impact s'attend 0,4 s de vol (`ImpactHold`).
 - **Gardes** : `tests/left-behind.test.ts`, `tests/gpws.test.ts` ; e2e `craft-messages`.
