@@ -30,6 +30,33 @@ test("the Golden Gate: each leg and its pier; not Fort Point under the deck, nor
     expect(maskedAt(...at(south, e, n), masks)).toBe(false);
 });
 
+// (Overture's, read on 31 Dec 2026: the towers it has as buildings, where ours stand up to 35 m off them; and true neighbours)
+test("the data's own towers left out, the neighbours kept", () => {
+  for (const [lat, lon] of [
+    [49.436116, 0.273808],
+    [49.428409, 0.274221],
+    [49.428442, 0.274862],
+    [49.436081, 0.273151],
+    [49.47497, 0.462365],
+    [49.47031, 0.467117],
+    [44.070638, 3.024207],
+    [44.073616, 3.023555],
+    [44.076699, 3.022954],
+    [40.707269, -73.998335],
+    [40.704103, -73.994355],
+    [34.609405, 135.01468],
+    [34.624018, 135.027241],
+  ] as const)
+    expect([lat, lon, maskedAt(lat, lon, masks)]).toEqual([lat, lon, true]);
+  for (const [lat, lon] of [
+    [40.703782, -73.994325],
+    [40.703816, -73.994784],
+    [49.6175, 6.130693],
+    [49.605179, 6.133917],
+  ] as const)
+    expect([lat, lon, maskedAt(lat, lon, masks)]).toEqual([lat, lon, false]);
+});
+
 test("the page joins them to the masks it sets", async () => {
   const main = await Bun.file("src/main.ts").text();
   expect(main).toContain("...bridgeTowerRings]");

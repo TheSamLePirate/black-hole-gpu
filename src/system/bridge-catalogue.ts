@@ -85,6 +85,7 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
     legFoot: [12, 8],
     legTop: [7, 5],
     legOffset: 13,
+    towerRoomM: [30, 12],
     stays: "semi-harp",
     // (184 stays — Structurae —: 23 a side in each of two planes, two pylons)
     staysPerSide: 23,
@@ -170,6 +171,7 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
     legFoot: [17, 9],
     legTop: [10, 4],
     legOffset: 5,
+    towerRoomM: [30, 12],
     stays: "semi-fan",
     // (« 11 pairs of stays » a mast, in one central plane — Wikipedia)
     staysPerSide: 11,
@@ -248,6 +250,7 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
     legFoot: [14, 10],
     legTop: [9, 7],
     legOffset: 17,
+    towerRoomM: [30, 12],
     struts: [40, 90, 140, 190],
     cableDiameter: 1.12,
     suspenderSpacing: 14.2,
@@ -461,8 +464,9 @@ export function notableTowerMaskRings(list: readonly NotableBridge[] = NOTABLE_B
           n = (b.lat - a.lat) * 111_320;
         const len = Math.hypot(e, n);
         const u = [e / len, n / len] as const;
-        const along = nb.legFoot[0] / 2 + TOWER_ROOM[0],
-          across = nb.legOffset + nb.legFoot[1] / 2 + TOWER_ROOM[1];
+        const [room, side] = nb.towerRoomM ?? TOWER_ROOM;
+        const along = nb.legFoot[0] / 2 + room,
+          across = nb.legOffset + nb.legFoot[1] / 2 + side;
         return (
           [
             [1, 1],
