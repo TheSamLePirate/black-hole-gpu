@@ -81,7 +81,7 @@ import type { DelightStats } from "./ortho-delight";
 import { STREET_CELL_Z } from "./street-level";
 import { StreetLevelBook, SURVEYS_KEPT } from "./street-level-book";
 import { type DecodeReply, type DecodeRequest, decodeTile, ORTHO_FIT, pixels as decodePixels } from "./tile-decode";
-import { sameEdges, seamed, seamSides, sideBit } from "./tile-seams";
+import { edgesOf, sameEdges, seamed, seamSides, sideBit } from "./tile-seams";
 import { loadTrace } from "../load/trace";
 import { LOAD_STATE, type LoadLevel } from "../scanner/load-map";
 export { EOX_FIT, eoxColour, ORTHO_FIT, orthoColour } from "./tile-decode";
@@ -530,6 +530,8 @@ interface Level {
   pubData: (Float32Array | null)[];
   /** the same page's own heights: pubData, but for a tile joined to its neighbours (tile-seams.ts) */
   pubOwn: (Float32Array | null)[];
+  /** its four sides as its neighbours were last joined to them (tile-seams.ts edgesOf): its heights may be corrected in place since */
+  pubEdges: (Float32Array | null)[];
   pubGen: Uint16Array;
 }
 
@@ -850,6 +852,26 @@ export function lidarSuspect(h: Float32Array, coarse: Float32Array): boolean {
   return false;
 }
 
+/**
+ * What a LiDAR tile is judged by (lidarSuspect): the levels drawn there (`coarse`, 16 × 16 cells, changed in place), and the tile's own heights of the
+ * global data (`own`, TILE²; null: none). Those, once brought to their coast (`coasted`: shore-relief.ts, the map's own line), know the sea whatever is
+ * drawn: at a first arrival the levels in were the coarsest yet, a hill of 16 to 25 m on the Almanarre's water — the ramp over it, 11 to 15 m, passed
+ * for land one time in two, and stayed: a dark spike in the sea (31 Dec 2026). Not brought there yet, a low cell tells nothing.
+ */
+export function judgedBy(coarse: Float32Array, own: Float32Array | null, coasted: boolean): Float32Array {
+  if (!own) return coarse;
+  const n = Math.round(Math.sqrt(coarse.length)),
+    k = TILE / n;
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const c = j * n + i,
+        v = own[(j * k + k / 2) * TILE + i * k + k / 2]!;
+      if (coasted) {
+        if (v <= SEA_LEVEL_M) coarse[c] = v;
+      } else if (coarse[c]! > SEA_LEVEL_M && v < SHORE_TOP_M) coarse[c] = Number.NaN;
+    }
+  return coarse;
+}
 /** the coarser levels cannot judge a LiDAR tile: under a quarter of their cells known (lidarSuspect's) */
 export function coarseUnknown(coarse: Float32Array): boolean {
   let known = 0;
@@ -2078,6 +2100,7 @@ export class EarthTiles {
         pubKey: new Array(n * n).fill(null),
         pubData: new Array(n * n).fill(null),
         pubOwn: new Array(n * n).fill(null),
+        pubEdges: new Array(n * n).fill(null),
         pubGen: new Uint16Array(n * n),
       });
     }
@@ -2172,6 +2195,7 @@ export class EarthTiles {
       L.pubKey = new Array(L.span * L.span).fill(null);
       L.pubData = new Array(L.span * L.span).fill(null);
       L.pubOwn = new Array(L.span * L.span).fill(null);
+      L.pubEdges = new Array(L.span * L.span).fill(null);
       L.pubGen = new Uint16Array(L.span * L.span);
     }
     // (J2-1: the pages waiting and the mips gathered were for the textures just replaced)
@@ -2856,7 +2880,11 @@ export class EarthTiles {
         const s = this.heightAt([Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)], 40);
         out[j * 16 + i] = s.rem > 0.5 ? Number.NaN : s.h;
       }
-    return out;
+    const L = this.levels[z - Z0]!,
+      s = this.slotOf(L, x, y),
+      key = this.keyOf(L, x, y);
+    const own = L.key[s] === key ? L.data[s] : this.cache.get(key)?.h;
+    return own && !surveyed(own) ? judgedBy(out, own, dryOf.has(own)) : out;
   }
 
   private async refine(
@@ -3543,11 +3571,14 @@ export class EarthTiles {
     const was = L.pubKey[s];
     L.pubKey[s] = k;
     L.pubData[s] = h;
-    const old = L.pubOwn[s];
-    if (old !== own) {
-      L.pubOwn[s] = own;
-      // (its overground's pass: the same ground, its neighbours as they are)
-      if (was !== k || !old || !sameEdges(old, own)) this.joinAround(L, x, y);
+    L.pubOwn[s] = own;
+    // (its overground's pass: the same ground, its neighbours as they are. Its sides compared to what was drawn, not to the array it came in: the
+    // sea's depths correct one in place — toCoast —, and a survey beside stayed joined to a hill of 16 m that was no more, a dark spike in the
+    // water at the end of the Almanarre's beach, 31 Dec 2026)
+    const edges = L.pubEdges[s];
+    if (was !== k || !edges || !sameEdges(edges, own)) {
+      L.pubEdges[s] = edgesOf(own);
+      this.joinAround(L, x, y);
     }
     L.pubGen[s] = (L.pubGen[s]! + 1) & 0xfff;
     if (this.pubProbe) this.pubNow.tiles++;

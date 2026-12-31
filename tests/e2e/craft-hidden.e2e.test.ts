@@ -195,7 +195,8 @@ describe.skipIf(!E2E)("a hidden craft leaves nothing on the view after it", () =
         __bh.game.setDate("2026-07-10T20:00:00Z"); __bh.freeze(true); __bh.renderer.debugSkipShip = true;
         __bh.film.eye(37.8268, -122.4584, 3000, 250, -60, 33, 0, "earth"); __bh.refresh(); return 1; })()`);
       await app.waitFor("__bh.renderer.gisDrapeShown && __bh.renderer.gisLinesShown", 20_000);
-      await Bun.sleep(3000);
+      await Bun.sleep(1000);
+      await rest(0.9);
       const kept = await rect();
       const plain: string[] = [],
         told: string[] = [];
