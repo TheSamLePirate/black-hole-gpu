@@ -21,7 +21,7 @@ const c = await RemoteChrome.open(here.port, OUT, "apple");
 let bad = 0;
 try {
   await c.send("Page.addScriptToEvaluateOnNewDocument", { source: await guardPage(arg, (k) => k === "switches") });
-  await c.game(here.url, "Earth: the Himalaya from orbit", "true");
+  await c.game(here.url, "Earth: the Himalaya from orbit · aboard", "true");
   await c.until(
     "the tracer",
     `[...__loops.seen].some(([k, v]) => /^trace main/.test(k) && v.run > 0) && !__bh.renderer.compilesPending`,
