@@ -1182,14 +1182,19 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
   direction. Les six appareils dont on descend (Ranger, Lander, Endurance, F-35, A320, navette) ; on ne descend pas des hélicoptères ni du drone.
 - **Gardes** : `tests/foot-way.test.ts` (les six, à plat et sur une pente de 15 %, des deux côtés, la Lune et Mars ; l'ancien but y échoue) ; e2e `foot-way`.
 
-## Après un changement d'appareil, des messages de l'appareil quitté restent à l'écran (relevé le 29 décembre 2026, e2e `pupitre-modes`, kerr-mini)
+## ~~Après un changement d'appareil, des messages de l'appareil quitté restent à l'écran~~ (relevé le 29 décembre 2026, e2e `pupitre-modes`, kerr-mini) — réglé le 31 décembre 2026 (`fix/messages-ancien-appareil`)
 
 - **Vu, à deux passages au moins** : 1) le combat fini et le H145 pris au sol à Hyères, « DARKSTAR : 2 bandits, le plus proche 356, 22 km » est encore
   affiché. 2) Deux secondes après le début d'un combat en F-35, pris depuis le Ranger à l'ISS, la carte « TRAJECTOIRE DE COLLISION, impact dans 32 s »,
   marquée « Terminée », couvre le haut du viseur et conseille une « poussée prograde », sans objet pour un avion.
 - **Cause supposée** : le sous-titre garde son temps de lecture quand le combat s'arrête ; l'alarme naît pendant le changement, avant que le F-35 vole sur ses
   ailes (`src/audio/director.ts`, `highImpact`). Les appareils étaient pris par les commandes de l'essai ; pas refait par les menus.
-- **Piste** : effacer la radio d'un combat à sa fin (`combatEnd`), et les alarmes d'impact au changement d'appareil.
+- **Cause, mesurée** (kerr-mini, image par image) : le combat fini et le H145 pris, « 2 bandits » reste 4,2 s, la carte de collision 1,3 s. L'alarme naît au début du
+  combat, F-35 placé à 4 500 m : pendant 0,57 s son air n'est pas encore calculé, le jeu le lit en chute libre ; l'attente de 0,4 s était comptée à l'horloge du mur.
+  Le vol y est retenu, ses shaders pas prêts (`session.waitHeld`) : un premier correctif, qui ne regardait que la pause, laissait l'alarme (e2e rouge, 30 déc., 23:53 UTC).
+- **Réglé** : une phrase dit de quoi elle parle (`about` : le combat, l'appareil), et s'arrête avec lui (`src/audio/leftbehind.ts`) ; les alarmes de l'appareil quitté aussi. La
+  salle, la mission, Houston, TARS et la tour restent, et un missile dans un combat qui continue. L'impact s'attend 0,4 s de vol (`ImpactHold`).
+- **Gardes** : `tests/left-behind.test.ts`, `tests/gpws.test.ts` ; e2e `craft-messages`.
 
 ## La vue d'amarrage gardée dans un appareil qui n'en a pas : la caméra dans la coque (supposé en jeu ; relevé le 29 décembre 2026, e2e `pupitre-modes`, kerr-mini)
 

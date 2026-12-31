@@ -431,6 +431,7 @@ import type { Vec3 } from "./physics";
 import { SoundEngine, sound } from "./audio/engine";
 import { filmMixOf, renderCalls } from "./audio/film-sound";
 import { alarms } from "./audio/alarmdesk";
+import { LeftBehind } from "./audio/leftbehind";
 import { makePupitre, pupitreApi } from "./pupitre/page";
 import { prefixOf } from "./a320/sound/alarms";
 import { ecamPress } from "./controller/jsys-acts";
@@ -2268,6 +2269,7 @@ async function main() {
         ? { name: settings.tarsSystemVoice || undefined, rate: settings.tarsVoiceRate, pitch: settings.tarsVoicePitch }
         : roleSystemVoice(l.speaker, l.lang ?? lang, l.voiceKey),
   });
+  const leftBehind = new LeftBehind(voice, alarms);
   // (the sound off, its volume or the voices' at 0: the line being said stops, its subtitle stays its reading time)
   sound.onMuted = () => voice.cut();
   // (the onboard computer's own sound — its Linux's /dev/dsp —: the flight computer's channel, muted with the rest)
@@ -4777,7 +4779,12 @@ async function main() {
     if (role === "launch" || role === "mission") return voice.say({ text, speaker: role, priority: 1, radio: true, ttl: 5000 });
     if (settings.f35RadioRoles === false) return voice.say({ text, speaker: "tower", priority: 2 });
     const r = role ? { role, text } : roleOfLine(text);
-    voice.say({ text: r.text, speaker: r.role, priority: r.role === "lso" ? 1 : 2, radio: r.role !== "tower" });
+    // (a wingman's, Darkstar's in a fight: over with it)
+    const fight = !!camera.combat && (r.role === "wingman" || r.role === "awacs");
+    voice.say({
+      ...{ text: r.text, speaker: r.role, priority: r.role === "lso" ? 1 : 2, radio: r.role !== "tower" },
+      ...(fight ? { about: "fight" as const } : {}),
+    });
     netSession.radio(r.role, r.text);
   };
   camera.onAirEntry = () => events.emit("airEntry", { t: sim.time });
@@ -13929,6 +13936,7 @@ async function main() {
         // (a fight: what it says, what is heard — the gun, the launches, the explosions at their distance, the
         // missile warning)
         const CB = camera.combat;
+        leftBehind.step(fleet.active, !!CB);
         if (CB) {
           if (CB.say) {
             panel.toast(CB.say);
@@ -13958,6 +13966,7 @@ async function main() {
                 priority: c.priority,
                 ttl: c.priority === 1 ? 6000 : 12_000,
                 radio: awacs,
+                about: "fight",
               });
             }
           CB.events = [];
@@ -14911,7 +14920,7 @@ async function main() {
                 ? undefined
                 : { ta: camera.tcas.some((a) => a.level === "TA"), ra: camera.tcas.find((a) => a.sense)?.sense ?? null },
           }))
-            voice.say(l);
+            voice.say({ ...l, about: "craft" });
         }
         // (mission control — PLAN-TARS T3 —: its lines on the flight's moments, each when it arrives; the craft left: its history with it)
         if (!settings.ship || !camera.piloting) capcom.hear(null);
@@ -15128,6 +15137,7 @@ async function main() {
             audio.update(sdt, {
               flying: !camera.spectating || (renderer.shipPlace?.dist ?? Infinity) < 2000,
               live,
+              held: !filmSound && (session.waitHeld || session.gpuHeld),
               info,
               status,
               fired: camera.pilot.fired,
