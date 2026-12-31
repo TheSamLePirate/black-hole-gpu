@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { coarseUnknown, lidarSuspect, lidarYields, overground } from "../src/system/earth-tiles";
+import { coarseUnknown, judgedBy, lidarSuspect, lidarYields, overground } from "../src/system/earth-tiles";
 
 // The LiDAR HD's terrain interpolated over the sea (the Calanques, 5 Nov 2026 — a ramp of 76 to 274 m across a z 16 tile where
 // RGE ALTI has the sea at 0): a tile standing 40 m off the coarser levels is suspect (ignGround then takes RGE ALTI wherever
@@ -45,4 +45,22 @@ test("a low LiDAR ramp across water (the étang des Pesquiers, 11 Nov 2026 — u
   expect(lidarYields(40, 20)).toBeTrue();
   // (a land tile on a land's coarse cells: not suspect)
   expect(lidarSuspect(new Float32Array(T * T).fill(9), new Float32Array(256).fill(8))).toBeFalse();
+});
+
+test("a ramp over the sea while the coarsest relief alone is drawn, a hill of 16 m there (the Almanarre, 31 Dec 2026): judged by the tile's own coast", () => {
+  const sea = (i: number) => i % T < T / 2;
+  // (the tile: the beach at its east, 2 m up; the LiDAR's ramp of 13 m on the water at its west)
+  const lidar = new Float32Array(T * T).map((_, i) => (sea(i) ? 13 : 2));
+  const own = new Float32Array(T * T).map((_, i) => (sea(i) ? -0.9 : 2));
+  const drawn = () => new Float32Array(256).fill(16);
+  // (the witness: by what is drawn alone, land like any other)
+  expect(lidarSuspect(lidar, drawn())).toBeFalse();
+  expect(lidarSuspect(lidar, judgedBy(drawn(), own, true))).toBeTrue();
+  // (its coast not in yet: nothing known there, checked)
+  expect(coarseUnknown(judgedBy(drawn(), own, false))).toBeTrue();
+  // (a land behind, a mountain: no more asked than before)
+  const land = new Float32Array(T * T).fill(14);
+  expect(lidarSuspect(land, judgedBy(drawn(), land, true))).toBeFalse();
+  expect(coarseUnknown(judgedBy(new Float32Array(256).fill(900), new Float32Array(T * T).fill(900), false))).toBeFalse();
+  expect(lidarSuspect(land, judgedBy(drawn(), null, false))).toBeFalse();
 });
