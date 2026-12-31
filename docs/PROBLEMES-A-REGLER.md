@@ -118,8 +118,16 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 - **Mesuré** contre les bâtiments d'Overture (31 déc.) : Millau 3 à 34 m selon la pile, Normandie 21 à 25 m, Akashi 19 et 20 m, Tancarville 3 et 11 m, le Golden Gate 5 et 7 m, Brooklyn 1 et 2 m. Le catalogue les donne à ± 20–50 m, déduites. **Piste** : reprendre
   ces positions, en vérifiant la longueur des travées.
 
+### Tous les littoraux en pente : des triangles de sol pris pour de l'eau
+
+- **Relevé par Sam** (31 déc.) : « pour les litorraux en general, des que ya une pente, ya quelques triangles qui sont pris pour de l'eau alors que c'est clairement du sol, ca se voit par exemple sur la derniere image du pont de sf ». À régler plus tard (Sam).
+- **Où** : au pied de la falaise de Marin, une bande claire découpée en triangles entre la roche et la mer ([agrandissement](progress/golden-gate/rive-pente-2026-12-31.jpg) ; [planche](progress/bridge-towers/avant-apres-2026-12-31.jpg), en bas à gauche).
+- **Cause pas cherchée. Supposition** : la limite entre la terre et la mer jugée par triangle ou par tuile, au lieu du pixel.
+- **Deux cas sans doute de la même famille** : « Au ras de l'eau, le rivage de Marin est en dents de scie » (ci-dessous) et « Bora Bora : […] de l'eau turquoise dessinée sur la pente » (plus bas). Pour Overclock, avec le lot du rivage.
+
 ### Au ras de l'eau, le rivage de Marin est en dents de scie
 
+- Cas particulier de l'entrée ci-dessus.
 - **Vu** depuis la baie, à 20–40 m de haut, le Soleil derrière : la ligne d'eau au pied des collines découpe des triangles clairs. Une route y reste claire sur le versant noir. Cause pas cherchée.
 
 ### La tour Sutro est un bloc plein
