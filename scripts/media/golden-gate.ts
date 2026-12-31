@@ -98,12 +98,13 @@ Object.assign(FRAMINGS, {
     sun: 4.2,
     // (clouds strewn on two floors: small cumulus, a mackerel sky over them)
     sky: sky({ wxVisibility: 42000, wx1Base: 1500, wx1Depth: 700, wx1Cover: 24, wx2Base: 4200, wx2Depth: 500, wx2Cover: 30 }),
-    ev: 0.6,
+    ev: 1,
     shafts: 100,
-    // (north-west of a line where the game's sea changes its waves, fixed on the water from 37.826° N −122.460° E towards the south-west)
+    // (a seam in the game's sea runs from under the camera towards 215°, the wider the lower the eye; higher, a dark band cuts the Sun's
+    // path: 24 to 36 m up, the picture's left edge past 220° and its bottom at 11° down leave both out)
     keys: [
-      { u: 0, at: place(37.8289, -122.4614, 14), look: place(37.8213, -122.4787, 118), fov: 37 },
-      { u: 1, at: place(37.8277, -122.4642, 38), look: place(37.821, -122.4787, 124), fov: 37 },
+      { u: 0, at: place(37.8268, -122.4584, 24), look: place(37.82146, -122.4768, 193), fov: 33 },
+      { u: 1, at: place(37.8255, -122.4608, 36), look: place(37.82146, -122.4768, 199), fov: 33 },
     ],
   },
   e: {
@@ -137,11 +138,11 @@ Object.assign(FRAMINGS, {
     day: "2026-10-10",
     sun: 2.6,
     sky: sky({ wxVisibility: 45000, wx1Base: 1500, wx1Depth: 700, wx1Cover: 20, wx2Base: 4200, wx2Depth: 500, wx2Cover: 26 }),
-    ev: 0.3,
+    ev: 0.8,
     shafts: 100,
     keys: [
-      { u: 0, at: place(37.8272, -122.4225, 45), look: place(37.8197, -122.4787, 150), fov: 14 },
-      { u: 1, at: place(37.8268, -122.4245, 45), look: place(37.8197, -122.4787, 150), fov: 14 },
+      { u: 0, at: place(37.8258, -122.4305, 26), look: place(37.8205, -122.4787, 290), fov: 17 },
+      { u: 1, at: place(37.8256, -122.4325, 30), look: place(37.8205, -122.4787, 285), fov: 17 },
     ],
   },
   h: {
@@ -164,6 +165,12 @@ const SKIES: Record<string, Record<string, unknown>> = {
   voile: { ...sky({ wx1Base: 1500, wx1Depth: 700, wx1Cover: 22, wx2Base: 4200, wx2Depth: 500, wx2Cover: 30 }) },
   carte: { weather: "fair", earthClouds: 0.35, cloudForm: "auto" },
   mer: { nearSea: "high" },
+  moyenne: { nearSea: "medium" },
+  trains: { nearSea: "off", seaFft: false },
+  calme: { nearSea: "off", seaFft: true, seaState: "calm" },
+  agitee: { nearSea: "off", seaState: "moderate" },
+  auto: { nearSea: "off", seaState: "auto", earthRasterShading: "auto" },
+  tide: { nearSea: "off", tide: "off" },
 };
 
 const OUT = arg("out", "remote-results/golden-gate");
@@ -263,7 +270,7 @@ try {
         .filter((x) => x.startsWith(`${n}:`))) {
         const name = t.split(":")[1]!;
         await c.js(`(Object.assign(__bh.settings, ${JSON.stringify(SKIES[name])}), __bh.refresh(), 1)`);
-        await D.play({ kind: "path", keys: still(f.keys, 0.5), hold: 1, label: `${n} ${name}` });
+        await D.play({ kind: "path", keys: still(f.keys, Number(arg("try-u", "0.5"))), hold: 1, label: `${n} ${name}` });
         await D.exposed();
         await roll(12 / FPS);
         jpeg(frame(count), join(OUT, `${n}-ciel-${name}.jpg`));
@@ -280,6 +287,8 @@ try {
     }
     // (a still first, whatever comes after)
     await D.exposed();
+    // (the first frames wait for the kernels and the data: not timed — 3.2 s a frame told on the L4, 1.3 in truth, 8 s filmed for 18)
+    await roll(12 / FPS);
     let t0 = seconds();
     await roll(12 / FPS);
     const perFrame = (seconds() - t0) / 12;

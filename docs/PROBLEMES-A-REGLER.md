@@ -13,6 +13,16 @@ Vus en repérant les cadrages demandés par Sam ([agrandissements](progress/gold
 - **Piste** : les doublons des données sont écartés pour les ponts et les routes (`clipNotables`, `doublesNotable`, dans `scenery-worker.ts`) ; aucun fichier des bâtiments ne lit le catalogue des ponts. Pas vérifié ; les cellules
   de bâtiments chargeaient encore quand l'image a été prise.
 
+### La silhouette d'un appareil caché reste à l'écran, un trait clair d'un pixel (`kerr-cloud`, site `714e9c9`)
+
+- **Vu** dans tout le film ([agrandissement](progress/golden-gate/silhouette-2026-12-31.jpg)) : le contour arrière d'un vaisseau, immobile à l'écran, l'appareil caché (`debugSkipShip`). Jamais vu sur kerr-mini, dont le jeu était plus ancien (`023671c`) :
+  Linux ou version, pas départagé. Effacé au montage. **Piste** : une passe qui lit encore le masque de l'appareil quand il n'est pas dessiné.
+
+### La mer change de calcul le long d'une couture droite sous la caméra
+
+- **Vu** à 14–36 m au-dessus de la baie, mer proche coupée : à gauche d'une ligne qui part de sous la caméra vers 215°, les vagues sont nettes ; à droite, étirées. Elle suit la caméra. Aucun des sept réglages essayés ne l'enlève, sauf la mer proche,
+  qui la recouvre. Plus haut, une bande sombre coupe le reflet du Soleil près de l'horizon. Cause pas cherchée.
+
 ### Au ras de l'eau, le rivage de Marin est en dents de scie
 
 - **Vu** depuis la baie, à 20–40 m de haut, le Soleil derrière : la ligne d'eau au pied des collines découpe des triangles clairs. Une route y reste claire sur le versant noir. Cause pas cherchée.
