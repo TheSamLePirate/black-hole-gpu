@@ -191,6 +191,21 @@ Object.assign(FRAMINGS, {
       { u: 1, at: place(37.82, -122.4672, 55), look: place(37.8146, -122.479, 165), fov: 32 },
     ],
   },
+  // (j's light, the eye kept 30 m up — from 42 m a dark line shows on the horizon —, the picture's bottom at 5.5° down and its left edge past
+  // 222°: the seam of the sea stays out. Its ships off below: eight stood in the sky over the southern road)
+  k: {
+    label: "June's sunrise behind the camera, low over the bay, the south tower and its span going off to the ocean",
+    day: "2026-06-21",
+    rise: true,
+    sun: 5,
+    sky: sky({ wxVisibility: 45000, wx1Base: 1500, wx1Depth: 700, wx1Cover: 22, wx2Base: 4200, wx2Depth: 500, wx2Cover: 24 }),
+    ev: 0.3,
+    shafts: 100,
+    keys: [
+      { u: 0, at: place(37.8212, -122.464, 30), look: place(37.8152, -122.479, 199), fov: 24 },
+      { u: 1, at: place(37.8196, -122.4665, 30), look: place(37.816, -122.479, 163), fov: 24 },
+    ],
+  },
 } satisfies Record<string, Framing>);
 /** other skies over a framing (--try d:beau): what the clouds look like there */
 const SKIES: Record<string, Record<string, unknown>> = {
@@ -244,7 +259,7 @@ async function stage(f: Framing) {
         `${f.day}T03:40:00Z`,
       );
   await c.js(`(() => {
-    Object.assign(__bh.settings, { traffic: false, ship: false, autosave: false, dof: false, tide: "mean", wind: 1, detailReach: "veryFar", earthScenery: "high", earthOrtho: true, earthOverture: true,
+    Object.assign(__bh.settings, { traffic: false, seaLife: false, ship: false, autosave: false, dof: false, tide: "mean", wind: 1, detailReach: "veryFar", earthScenery: "high", earthOrtho: true, earthOverture: true,
       earthPipeline: "raster", weather: "custom", cloudForm: "cumulus", cloudDetail: "ultra", volumetricClouds: true, nearSea: "off", sunShafts: ${f.shafts}, exposure: ${f.ev}, showFps: false }, ${JSON.stringify(f.sky)});
     __bh.renderer.debugSkipShip = true; __bh.renderer.stage0On = false;
     __bh.game.setDate(${JSON.stringify(new Date(ms).toISOString())});
