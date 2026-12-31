@@ -403,13 +403,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
-### 2026-12-31 01:35 UTC — Une scène qui montre quelque chose s'ouvre à la caméra, sans appareil (§19 ; branche `feat/scenes-genre`, pas dans `main`)
+### 2026-12-31 01:35 UTC — Une scène qui montre quelque chose s'ouvre à la caméra, sans appareil (§19 ; branche `feat/scenes-genre`)
 
 - Contribution à la destination : l'expérience complète (§19) ; ce que fait une scène est déclaré une fois et lu par tous.
 - Réalisé : chaque scène dit son genre (`src/settings.ts` `SCENES` : regarder, piloter, visiter) ; 39 vues perdent le Ranger, 19 sont recadrées, redatées ou éclaircies. Le monde où l'on pose un appareil est séparé des scènes (`game:world`). « Prendre un appareil » dans la barre et l'aide des touches ; un avion n'est donné que dans l'air de la Terre. Trois défauts réglés : la caméra gardait le monde de la scène d'avant ; « CRAFT LOST » restait sur la scène suivante ; la Lune cachée par la Terre y dessinait un carré net.
 - Preuves : `tests/scene-kind`, `scene-hold`, `scene-saves`, `disc-behind` (avec leurs témoins) ; e2e `scene-kinds` sur kerr-mini, 4 sur 4 : 94 vues ouvertes depuis un vol, rien du vol n'y reste. Les 39 avant/après regardées à pleine taille : `docs/progress/scenes-sans-appareil/`.
-- Limites : l'accord de Sam sur les images manque ; les vignettes de la galerie et les images de l'écran-titre sont encore les anciennes, celle de l'Endurance qui tourne manque. La mesure du Kerr Bench sur l'Himalaya se fait maintenant avec le Soleil plus haut (effet non mesuré).
-- Suite : les vignettes après son accord, puis l'analyse du départ des e2e.
+- Accord de Sam sur les 39 images (31 déc.) ; vignettes de la galerie et grandes images du titre refaites. Le Kerr Bench garde le Ranger, l'heure et l'exposition d'avant : ses chiffres restent comparables.
+- Suite : l'analyse du départ des e2e ; « Croissant sur les Alpes » et la mer peu profonde de Miller à recadrer, les crevasses de Mann à revoir.
+
 ### 2026-12-31 01:40 UTC — La dernière image d'un appareil ne reste plus à l'écran (§7, §19)
 
 - Contribution à la destination : une seule réponse à « un appareil est-il dessiné dans cette image ? », pour la passe qui le dessine et pour tous ses lecteurs.
@@ -427,6 +428,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Réalisé : un saut vers l'ouest plus large qu'un carré du fond faisait échouer sa lecture à chaque image ; le carré est lu en entier (`src/sea/near/squares.ts`).
 - Preuves : `tests/bed-squares.test.ts`, sept sauts, échoue sans le correctif. Trouvé par l'e2e `sea-under` (branche `perf/rivage`), pas encore rejoué avec le correctif.
 - Limites : le cas d'un avion qui ralentit après un vol plein ouest est déduit du code, pas vu.
+
 ### 2026-12-31 02:01 UTC — L'alarme du train oublié sonne de nouveau pour le Ranger et la navette (`fix/alarme-train`)
 
 - Contribution à la destination : des alarmes qui disent vrai pendant tout le parcours du joueur (§19).

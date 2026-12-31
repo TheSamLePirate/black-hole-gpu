@@ -38,12 +38,15 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 - **Vu** sur kerr-mini (sonde `probes/scene-frames`, la vue des glaciers de Mann) : de fines lignes parallèles suivent les pentes de la glace. Elles y étaient
   déjà avec le Ranger, avant ce lot : ce n'est pas le retrait de l'appareil. [Planches avant et après](progress/scenes-sans-appareil/).
-- **Cause** : pas cherchée. **Ouvert.**
+- **Cause** (lue, pas encore confirmée par une image) : ce sont les crevasses de Mann (`mannCrevasse`, `trace.wgsl` et `terrain.ts`), des fentes de 4 m
+  tracées là où un bruit passe par zéro. Ces lieux sont des boucles fermées à écart constant, comme des courbes de niveau ; de vraies crevasses sont
+  des fentes presque parallèles, ouvertes aux deux bouts, en travers de l'écoulement. **Ouvert.**
 
 ### Miller : la vue de la mer peu profonde est pâle
 
 - **Vu** sur kerr-mini, même sonde : peu de contraste entre l'eau et le ciel ; la vue ne montre pas bien ce qu'elle nomme. Une question de cadrage ou
-  d'exposition, pas un défaut établi du rendu. **Ouvert** : laissée telle quelle en attendant l'avis de Sam sur les images.
+  d'exposition, pas un défaut établi du rendu. **Ouvert** : à recadrer, avec « Croissant sur les Alpes » où la Lune est minuscule.
+
 ## Le Golden Gate filmé au couchant (31 décembre 2026, kerr-mini puis `kerr-cloud`, branche `film/golden-gate`)
 
 Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Images : [façades, dalles, rivage](progress/golden-gate/defauts-2026-12-31.jpg) ; [mer, nuages, suspentes](progress/golden-gate/mer-nuages-suspentes-2026-12-31.jpg).

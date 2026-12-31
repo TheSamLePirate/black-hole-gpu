@@ -10,6 +10,7 @@
 
 import type { Text } from "../i18n";
 import { aboardScene, type Settings } from "../settings";
+import { M_SECONDS } from "../units";
 import type { WeatherPreset } from "../weather";
 import type { EnvId } from "./environment";
 
@@ -67,7 +68,8 @@ export const ENV_PLACES: EnvPlace[] = [
     env: "E-ORB",
     code: "E-ORB",
     label: { fr: "Orbite basse, l'Himalaya", en: "Low orbit, the Himalaya" },
-    scene: aboardScene("Earth: the Himalaya from orbit"),
+    // (the Sun 11° up, as measured since the bench's first day; the view's own is higher)
+    scene: aboardScene("Earth: the Himalaya from orbit", { time: 109.6 - (0.1931 * 86400) / M_SECONDS }),
   },
   {
     id: "high",
@@ -161,7 +163,7 @@ export const ENV_PLACES: EnvPlace[] = [
     env: "E-ASTRE",
     code: "E-ASTRE",
     label: { fr: "Les plaines de la Lune", en: "The Moon's plains" },
-    scene: aboardScene("Moon: an afternoon on the plains"),
+    scene: aboardScene("Moon: an afternoon on the plains", { exposure: 2.3 }),
   },
   {
     id: "jupiter",

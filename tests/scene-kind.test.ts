@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { ENV_PLACES } from "../src/quality/env-places";
 import { MISSIONS } from "../src/game/missions";
 import {
   defaultSettings,
@@ -15,6 +16,7 @@ import { modeOf } from "../src/game/modes";
 import { PRESET_INFO } from "../src/ui/schema";
 import { FREE_TABS, freeScenes } from "../src/ui/title/free";
 import { shipItems } from "../src/ui/title/ship";
+import { M_SECONDS } from "../src/units";
 
 // A scene that shows something opens in the free camera, no craft (Sam, 31 Dec 2026): what each one is for is declared, the rest follows.
 
@@ -81,4 +83,12 @@ test("the game's world a craft is placed in: not a scene, the Ranger in it, what
   expect(world).toEqual(marble);
   const s = gameWorldSettings({ ...defaultSettings(), wormhole: false });
   expect(isGameWorld(s) && s.ship).toBe(true);
+});
+
+test("what Kerr Bench measures is as it was before the views lost their craft: the Ranger, the hour, the exposure", () => {
+  const scene = (id: string) => presets[ENV_PLACES.find((p) => p.id === id)!.scene!]!;
+  for (const id of ["orbit", "moon", "jupiter"]) expect(scene(id)).toMatchObject({ ship: true, vessel: "ranger", shipMount: "dorsal" });
+  // (4 h 38 before the game's start, the Sun 11° up on the Himalaya)
+  expect((109.6 - scene("orbit").time!) * M_SECONDS).toBeCloseTo(0.1931 * 86400, 3);
+  expect(scene("moon").exposure).toBe(2.3);
 });
