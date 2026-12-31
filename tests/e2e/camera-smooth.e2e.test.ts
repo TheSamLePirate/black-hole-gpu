@@ -59,7 +59,7 @@ describe.skipIf(!E2E)("the camera's smoothness", () => {
 
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ width: 1280, height: 720, hash: "scene=Earth: the Blue Marble", tiles: false });
+    app = await App.boot({ width: 1280, height: 720, hash: "scene=game:world", tiles: false });
     await app.waitFor("__bh.renderer.completedFrames > 30", 120_000);
   }, 300_000);
   afterAll(() => {

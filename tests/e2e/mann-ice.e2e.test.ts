@@ -13,7 +13,7 @@ const HOLD = `Object.assign(__bh.settings, { animate: false, damage: false, cras
 const VIEWS: [string, string][] = [
   [
     "horizon",
-    `__bh.presets.mi1 = { ...__bh.presets["Mann: the glaciers"], shipMount: "chase", fov: 70, pose: { body: "mann", altKm: 2.6, nu: 225, off: [0, 86] } }; __bh.game.preset("mi1"); ${HOLD}`,
+    `__bh.presets.mi1 = { ...__bh.presets["Mann: the glaciers"], ship: true, shipMount: "chase", fov: 70, pose: { body: "mann", altKm: 2.6, nu: 225, off: [0, 86] } }; __bh.game.preset("mi1"); ${HOLD}`,
   ],
   [
     "down",

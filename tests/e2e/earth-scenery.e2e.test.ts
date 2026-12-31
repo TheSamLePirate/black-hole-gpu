@@ -9,14 +9,14 @@ test.skipIf(!E2E)(
   "riverbanks and bridge volumes share illuminated terrain and water",
   async () => {
     const app = await App.boot({
-      hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}&nearCells=0`,
+      hash: `scene=${encodeURIComponent("game:world")}&nearCells=0`,
       width: 960,
       height: 540,
       tiles: true,
     });
     try {
       await app.js(`(()=>{__bh.freeze(true);__bh.game.setDate("2021-06-21T15:00:00Z");
-        __bh.presets["River view"]={...__bh.presets["Earth: the Blue Marble"],animate:false,ship:false,time:__bh.sim.time,
+        __bh.presets["River view"]={...__bh.presets["game:world"],animate:false,ship:false,time:__bh.sim.time,
         earthScenery:"balanced",earthSceneryShadows:true,earthSurface:"satellite",earthTerrain:true,earthClouds:0,volumetricClouds:false,
         dynamicResolution:false,realtimeSubsampling:2,pixelRatio:1,temporalReprojection:true,
         pose:{body:"earth",at:[48.8581,2.3377],altKm:.22,look:"earth",off:[0,0]}};
@@ -48,7 +48,7 @@ test.skipIf(!E2E)(
   "worldwide forests and OSM volumes render on real data outside pilot packs",
   async () => {
     const app = await App.boot({
-      hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}&nearCells=0`,
+      hash: `scene=${encodeURIComponent("game:world")}&nearCells=0`,
       width: 960,
       height: 540,
       tiles: true,
@@ -66,7 +66,7 @@ test.skipIf(!E2E)(
       ]) {
         const date = new Date(Date.UTC(2021, 5, 21, 12) - (place.lon / 15) * 3600000).toISOString();
         await app.js(`(()=>{__bh.freeze(true);__bh.game.setDate(${JSON.stringify(date)});
-      __bh.presets["World scenery"]={...__bh.presets["Earth: the Blue Marble"],animate:false,ship:false,time:__bh.sim.time,
+      __bh.presets["World scenery"]={...__bh.presets["game:world"],animate:false,ship:false,time:__bh.sim.time,
         earthScenery:"balanced",earthSurface:"satellite",earthTerrain:true,earthClouds:0,volumetricClouds:false,
         dynamicResolution:false,realtimeSubsampling:2,pixelRatio:1,temporalReprojection:true,
         pose:{body:"earth",at:[${place.lat},${place.lon}],altKm:${place.name === "cevennes" ? 1.2 : 0.4},look:"earth",off:[0,35]}};
@@ -167,7 +167,7 @@ test.skipIf(!E2E)(
   "eight storage buffers keep baseline renderer without world scenery",
   async () => {
     const app = await App.boot({
-      hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}&nearCells=0`,
+      hash: `scene=${encodeURIComponent("game:world")}&nearCells=0`,
       width: 320,
       height: 240,
       initScript:

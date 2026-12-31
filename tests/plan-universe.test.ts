@@ -10,7 +10,7 @@ import { mouth, setSceneTime } from "../src/wormhole";
 /** A ship flown out of the wormhole: on Gargantua's side (the hole's region), or placed at ℓ. */
 function flying() {
   setSceneTime(0);
-  const s = { ...defaultSettings(), ...presets["Earth: the Blue Marble"]!, whOrbit: false };
+  const s = { ...defaultSettings(), ...presets["game:world"]!, whOrbit: false };
   const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
   c.setPilot(true);
   const said: string[] = [];

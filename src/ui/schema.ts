@@ -6343,8 +6343,7 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
   },
   "Moon: an afternoon on the plains": {
     title: "On the Moon",
-    description:
-      "Beside the Ranger on the lunar plains: craters from kilometres down to metres, the regolith's grain, stones, the black sky.",
+    description: "On the lunar plains, a low Sun: craters from kilometres down to metres, the regolith's grain, stones, the black sky.",
     icon: "◔",
     group: "solar",
   },
@@ -6532,7 +6531,7 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
   "Miller: Gargantua over the sea": {
     title: "Gargantua over Miller",
     description:
-      "Landed in Miller's knee-deep sea: Gargantua fills a third of the sky, its disk's near side blazing — the planet moves at half the speed of light.",
+      "Over Miller's knee-deep sea: Gargantua fills a third of the sky, its disk's near side blazing — the planet moves at half the speed of light.",
     icon: "◐",
     group: "gargantua",
   },
@@ -6559,6 +6558,12 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
     title: "Artemis II — around the Moon",
     description: "400 km above the Earth, the Moon targeted: plan a free return with the flight planner (O) and fly it.",
     icon: "☾",
+    group: "game",
+  },
+  "game:moon-takeoff": {
+    title: "Lunar take-off",
+    description: "The Ranger landed on a lunar plain, in the afternoon: take off (U), reach a low orbit, land again if you like.",
+    icon: "↑",
     group: "game",
   },
   "Mission: through the wormhole to the companion star (automatic flight)": {
@@ -6619,12 +6624,19 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
     group: "gargantua",
   },
   "Companion star close-up": {
+    title: "The companion star",
     description: "The orange star: granulation, spots, prominences and corona, Gargantua beyond.",
     icon: "☼",
     group: "gargantua",
   },
-  "The star passing Gargantua": { description: "The star in front of Gargantua, both lensed.", icon: "✹", group: "gargantua" },
+  "The star passing Gargantua": {
+    title: "The star before Gargantua",
+    description: "The star in front of Gargantua, both lensed.",
+    icon: "✹",
+    group: "gargantua",
+  },
   "Gargantua under the distant galaxy": {
+    title: "Under the distant galaxy",
     description: "Gargantua without the wormhole, under the far side's nebulae.",
     icon: "✧",
     group: "gargantua",
@@ -6719,7 +6731,7 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
     icon: "↥",
     group: "hole",
   },
-  "Jet side view": { description: "The jet and counter-jet seen from the side.", icon: "↕", group: "hole" },
+  "Jet side view": { title: "The jet from the side", description: "The jet and counter-jet seen from the side.", icon: "↕", group: "hole" },
   "Orbiting hot spot (flare, light echoes)": {
     title: "Orbiting hot spot",
     description: "A flare orbiting close to the hole: Doppler flashes and lensed echoes.",

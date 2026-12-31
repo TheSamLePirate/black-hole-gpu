@@ -27,7 +27,7 @@ const TREE = `(()=>{
 test.skipIf(!E2E)(
   "pink CPU tree and building colliders are visible on foot and switch off",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 960, height: 540, tiles: true });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 960, height: 540, tiles: true });
     try {
       await app.js(
         `(()=>{__bh.freeze(true);__bh.game.setDate('2021-06-21T15:00:00Z');Object.assign(__bh.settings,{earthScenery:'balanced',earthTerrain:true,earthSurface:'materials',earthGrass:'off',earthClouds:0,volumetricClouds:false,sceneryHitboxes:true,dynamicResolution:false,realtimeSubsampling:2,temporalReprojection:false});__bh.camera.character.start('earth',48.93,2.43);__bh.step(0);__bh.touch();return true;})()`,

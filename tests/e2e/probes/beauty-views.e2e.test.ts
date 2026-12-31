@@ -34,7 +34,7 @@ describe.skipIf(!E2E)("the façades and the shores", () => {
   const figures: Record<string, unknown> = {};
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 1440, height: 810, tiles: true });
+    app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 1440, height: 810, tiles: true });
     app.steps(VIEWS.map((v) => v.key));
     await app.js(`(Object.assign(__bh.settings, { dynamicResolution: false, damage: false, earthPipeline: "raster" }), 1)`);
   }, 200_000);

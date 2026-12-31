@@ -40,7 +40,7 @@ describe.skipIf(!E2E)("the relief's loading on the ground in Luxembourg (a measu
 
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, tiles: true });
+    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("game:world")}`, tiles: true });
     app.cdp.on("Runtime.exceptionThrown", (p, sid) => {
       if (!sid) exceptions.push(JSON.stringify(p).slice(0, 240));
     });
@@ -67,7 +67,7 @@ describe.skipIf(!E2E)("the relief's loading on the ground in Luxembourg (a measu
         await app.js(`(() => {
           __bh.freeze(true);
           __bh.presets["relief ${s.key}"] = {
-            ...__bh.presets["Earth: the Blue Marble"],
+            ...__bh.presets["game:world"],
             animate: false, ship: false, time: __bh.sim.time,
             earthScenery: "high", earthSurface: "satellite", earthTerrain: true, earthClouds: 0,
             dof: false, motionBlur: 0, traffic: false, weather: "fair",

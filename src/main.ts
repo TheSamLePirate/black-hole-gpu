@@ -366,7 +366,7 @@ import { drawChartLabels } from "./ui/skylabels";
 import { SkyPanel } from "./ui/skypanel";
 import {
   defaultSettings,
-  EARTH_WORLD_SCENE,
+  GAME_WORLD,
   SOHO_SCENE,
   isGameWorld,
   presets,
@@ -2561,7 +2561,7 @@ async function main() {
     }
     // (another player followed: the scene is our own flight's)
     toolsHeld?.back();
-    currentScene = presets[name] ? name : null;
+    currentScene = presets[name] && name !== GAME_WORLD ? name : null;
     if (camera.spectating) setSpectator(false);
     renderer.resetTemporal(); // (another scene: no history carried into it)
     const { time, mission: withMission, pose, issDistance, issOffset, issDay, fall, ...preset } = presets[name] ?? {};
@@ -9185,7 +9185,7 @@ async function main() {
       currentScene = null;
     }
     // (the same world the title's Earth flight is compiled ahead in — settings.ts gameWorldSettings, renderer.prewarmEarthFlight)
-    if (!isGameWorld(settings)) applyPreset(EARTH_WORLD_SCENE);
+    if (!isGameWorld(settings)) applyPreset(GAME_WORLD);
   }
   /**
    * The ship placed — the Place panel, the Atlas, TARS: one way. A mission running ended, the game's world loaded,

@@ -65,7 +65,7 @@ export const MISSIONS: Mission[] = [
     minutes: 8,
   },
   {
-    scene: "Moon: an afternoon on the plains",
+    scene: "game:moon-takeoff",
     title: { fr: "Décollage lunaire", en: "Lunar take-off" },
     tagline: { fr: "Des plaines de la Lune à l'orbite", en: "From the Moon's plains to orbit" },
     briefing: {

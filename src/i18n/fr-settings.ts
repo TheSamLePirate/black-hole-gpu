@@ -1440,8 +1440,8 @@ export default {
   "20 July 1969, 110 km over the Moon's eastern limb, the crew's view through the 250 mm lens: the Earth rises over Mare Smythii (photograph AS11-44).":
     "20 juillet 1969, à 110 km au-dessus du limbe est de la Lune, la vue de l'équipage au téléobjectif de 250 mm : la Terre se lève sur la mer de Smyth (photographie AS11-44).",
   "On the Moon": "Sur la Lune",
-  "Beside the Ranger on the lunar plains: craters from kilometres down to metres, the regolith's grain, stones, the black sky.":
-    "À côté du Ranger sur les plaines lunaires : des cratères du kilomètre au mètre, le grain du régolithe, des pierres, le ciel noir.",
+  "On the lunar plains, a low Sun: craters from kilometres down to metres, the regolith's grain, stones, the black sky.":
+    "Sur les plaines lunaires, sous un Soleil bas : des cratères du kilomètre au mètre, le grain du régolithe, des pierres, le ciel noir.",
   "The Moon's terminator": "Le terminateur lunaire",
   "300 km up, looking along the line between day and night: the craters' rims catch the last light.":
     "À 300 km d'altitude, le long de la ligne entre jour et nuit : les rebords des cratères captent la dernière lumière.",
@@ -1520,9 +1520,16 @@ export default {
   "Edmunds, the surf beach": "Edmunds, la plage à rouleaux",
   "Free camera behind the sand of an open sea: the swell rises, breaks and runs up the beach.":
     "Caméra libre derrière le sable d'une vraie mer : la houle se dresse, casse et remonte la plage.",
+  "The companion star": "L'étoile compagne",
+  "The star before Gargantua": "L'étoile devant Gargantua",
+  "Under the distant galaxy": "Sous la galaxie lointaine",
+  "The jet from the side": "Le jet de côté",
+  "Lunar take-off": "Décollage lunaire",
+  "The Ranger landed on a lunar plain, in the afternoon: take off (U), reach a low orbit, land again if you like.":
+    "Le Ranger posé sur une plaine lunaire, l'après-midi : décollez (U), mettez-vous en orbite basse, reposez-vous si le cœur vous en dit.",
   "Gargantua over Miller": "Gargantua au-dessus de Miller",
-  "Landed in Miller's knee-deep sea: Gargantua fills a third of the sky, its disk's near side blazing — the planet moves at half the speed of light.":
-    "Posé dans la mer peu profonde de Miller : Gargantua occupe un tiers du ciel, le côté proche de son disque flamboie — la planète file à la moitié de la vitesse de la lumière.",
+  "Over Miller's knee-deep sea: Gargantua fills a third of the sky, its disk's near side blazing — the planet moves at half the speed of light.":
+    "Au ras de la mer peu profonde de Miller : Gargantua occupe un tiers du ciel, le côté proche de son disque flamboie — la planète file à la moitié de la vitesse de la lumière.",
   "Gargantua over Mann": "Gargantua au-dessus de Mann",
   "On Mann's glacier, Gargantua and its ring of light over the ridges, the ice lit by its disk.":
     "Sur le glacier de Mann, Gargantua et son anneau de lumière au-dessus des crêtes, la glace éclairée par son disque.",

@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
+import { aboard } from "./lib/aboard";
 import { App, E2E, stopServer } from "./lib/app";
 
 // PLAN-PLANETES-AAA P3: Miller's giant wave, felt and seen. The Ranger afloat on Miller's sea ("Miller: Gargantua over the
@@ -19,6 +20,7 @@ test.skipIf(!E2E)(
     mkdirSync(OUT, { recursive: true });
     const app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("Miller: Gargantua over the sea")}` });
     try {
+      await app.js(aboard("Miller: Gargantua over the sea"));
       await app.js(
         `(() => { Object.assign(__bh.settings, { showFps: true, animate: false, dynamicResolution: false${process.env.NO_DAMAGE ? ", damage: false" : ""} }); return 1; })()`,
       );

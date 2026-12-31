@@ -23,7 +23,14 @@ const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]
 function scene(name: string) {
   const p = presets[name]!;
   const pose = p.pose as BodyView;
-  const s = { ...defaultSettings(), ...p, shipLookYaw: 0, shipLookPitch: 0 } as ReturnType<typeof defaultSettings>;
+  // (looked at without a craft since 31 Dec 2026: the Ranger put there, as a player who takes one on the spot has it)
+  const s = {
+    ...defaultSettings(),
+    ...p,
+    ...{ ship: true, vessel: "ranger", shipMount: "dorsal", rotation: "orbit" },
+    shipLookYaw: 0,
+    shipLookPitch: 0,
+  } as ReturnType<typeof defaultSettings>;
   fleet.active = s.vessel;
   const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
   c.craftMounts(s.vessel);

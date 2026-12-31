@@ -30,7 +30,7 @@ function bare(autoWarp: boolean, speed: number, railsCap = Infinity) {
 /** A ship in low Earth orbit, flown frame by frame; its approach autopilot (to the Moon) sets a ceiling. */
 function flight(autoWarp: boolean) {
   setSceneTime(0);
-  const s = { ...defaultSettings(), ...presets["Earth: the Blue Marble"]!, target: "moon" as const };
+  const s = { ...defaultSettings(), ...presets["game:world"]!, target: "moon" as const };
   const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
   c.setPilot(true);
   c.setWarpAuthority(autoWarp);
@@ -148,7 +148,7 @@ test("a manual glide holds real time, and gives the pilot's warp back once climb
 test("out of the throat after a crossing: real time, unless the pilot asked for a warp on the way", () => {
   for (const asked of [false, true]) {
     setSceneTime(0);
-    const s = { ...defaultSettings(), ...presets["Earth: the Blue Marble"]!, whOrbit: false };
+    const s = { ...defaultSettings(), ...presets["game:world"]!, whOrbit: false };
     const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
     c.setPilot(true);
     setRepPose(s, { l: mouth(s, 0).lGlue + 5, n: [1, 0, 0], fwd: [1, 0, 0], up: [0, 0, 1], vel: [0.01, 0, 0] });
@@ -169,7 +169,7 @@ afterEach(() => {
 
 test("WARP: YOU — a CIRC's coast and burn never above the pilot's ×200, given back after", () => {
   setSceneTime(0);
-  const s = { ...defaultSettings(), ...presets["Earth: the Blue Marble"]!, target: "earth" as const };
+  const s = { ...defaultSettings(), ...presets["game:world"]!, target: "earth" as const };
   const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
   const p = ourOrbitPose({ body: "earth", peKm: 250, apKm: 700, inc: 51.6 }, c.nowTime());
   setHomePose(s, p.X, p.fwd, p.up, p.vel);

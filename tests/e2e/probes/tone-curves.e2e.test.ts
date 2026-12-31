@@ -104,7 +104,7 @@ describe.skipIf(!E2E)("the dark in both ranges", () => {
       mkdirSync(OUT, { recursive: true });
       app?.close();
       const pad = !S.at;
-      const scene = pad ? "Kennedy: the Space Shuttle on launch pad 39A" : "Earth: the Blue Marble";
+      const scene = pad ? "Kennedy: the Space Shuttle on launch pad 39A" : "game:world";
       const a = (app = await App.boot({ hash: `scene=${encodeURIComponent(scene)}`, width: 1440, height: 810, tiles: true }));
       a.steps([S.name]);
       await a.step(S.name);

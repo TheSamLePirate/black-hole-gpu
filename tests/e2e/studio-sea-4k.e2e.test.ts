@@ -82,7 +82,7 @@ describe.skipIf(!E2E)("a film's sea past a dispatch's 65 535 workgroups", () => 
   const rows: Record<string, unknown>[] = [];
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 1600, height: 900, tiles: true });
+    app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 1600, height: 900, tiles: true });
   }, 300_000);
   afterAll(async () => {
     await Bun.write(`${OUT}/sea-4k.json`, JSON.stringify(rows, null, 1));
@@ -97,7 +97,7 @@ describe.skipIf(!E2E)("a film's sea past a dispatch's 65 535 workgroups", () => 
     for (const c of CASES) {
       await app.step(c.name);
       await app.js(`(() => { __bh.game.setDate("2026-06-21T14:00:00Z");
-        __bh.presets["SEA4K"] = {...__bh.presets["Earth: the Blue Marble"], animate: false, ship: false, time: __bh.sim.time, earthClouds: 0,
+        __bh.presets["SEA4K"] = {...__bh.presets["game:world"], animate: false, ship: false, time: __bh.sim.time, earthClouds: 0,
           dynamicResolution: false, realtimeSubsampling: 1, pixelRatio: 1, fpsCap: 0, targetSpp: 0, traffic: false, motionBlur: 0, dof: false,
           lensFlare: 0, lookProfile: "neutral", weather: "fair", earthPipeline: "raster", earthSurface: "satellite", earthRasterShading: "every",
           autoExposure: true, exposure: 0, pose: { body: "earth", at: ${JSON.stringify(c.at)}, altKm: ${c.altKm}, look: "earth", off: ${JSON.stringify(c.off)} } };

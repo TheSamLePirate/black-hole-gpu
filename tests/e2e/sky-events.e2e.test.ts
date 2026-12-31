@@ -11,7 +11,7 @@ describe.skipIf(!E2E)("the tripod and the sky's events", () => {
   let app: App;
   const settle = () => app.js("(()=>{for(let i=0;i<20;i++)__bh.step(1/30);__bh.touch();return true;})()");
   beforeAll(async () => {
-    app = await App.boot({ width: 1440, height: 900, hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, tiles: false });
+    app = await App.boot({ width: 1440, height: 900, hash: `scene=${encodeURIComponent("game:world")}`, tiles: false });
     await app.js(`(__bh.freeze(true), __bh.settings.ship = false, __bh.touch(), true)`);
     await settle();
   }, 120_000);
