@@ -13,7 +13,7 @@
 import { copyFileSync, existsSync, mkdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Director, type PathKey, pathAt } from "../../tests/e2e/lib/director";
-import { sunsetMoment } from "../../tests/e2e/lib/promo-earth-effects";
+import { effectSun, sunsetMoment } from "../../tests/e2e/lib/promo-earth-effects";
 import { rehearsal, RemoteChrome, say, seconds } from "../lib/remote-chrome";
 
 const arg = (k: string, d: string) => {
@@ -40,8 +40,9 @@ const sky = (o: Record<string, number>) => ({
 });
 interface Framing {
   label: string;
-  /** the evening, and the Sun's height over the bridge at the shot's start [°] */
+  /** the evening — `rise`: the morning —, and the Sun's height over the bridge at the shot's start [°] */
   day: string;
+  rise?: boolean;
   sun: number;
   sky: Record<string, number>;
   ev: number;
@@ -158,6 +159,24 @@ Object.assign(FRAMINGS, {
     ],
   },
 } satisfies Record<string, Framing>);
+// (31 Dec 2026, Sam's choice: the red bridge in the light, the Sun low behind the camera. At sunrise, then, from the bay: June's Sun rises at 65°,
+// the bridge stands towards 250°, the ocean behind it. The data's doubles on the ocean side — a facade on the north tower, slabs — stay hidden, and
+// no path of the Sun on the water before the camera: neither its dark band nor its patch at the horizon)
+Object.assign(FRAMINGS, {
+  i: {
+    label: "June's sunrise behind the camera, the red bridge whole in its light, the ocean beyond",
+    day: "2026-06-21",
+    rise: true,
+    sun: 6.5,
+    sky: sky({ wxVisibility: 45000, wx1Base: 1500, wx1Depth: 700, wx1Cover: 22, wx2Base: 4200, wx2Depth: 500, wx2Cover: 24 }),
+    ev: 0.3,
+    shafts: 100,
+    keys: [
+      { u: 0, at: place(37.8262, -122.457, 32), look: place(37.8199, -122.4786, 105), fov: 34 },
+      { u: 1, at: place(37.8248, -122.4605, 52), look: place(37.8199, -122.4786, 112), fov: 34 },
+    ],
+  },
+} satisfies Record<string, Framing>);
 /** other skies over a framing (--try d:beau): what the clouds look like there */
 const SKIES: Record<string, Record<string, unknown>> = {
   beau: { ...sky({ wx1Base: 1100, wx1Depth: 500, wx1Cover: 18 }) },
@@ -186,15 +205,29 @@ const left = () => BUDGET_S - seconds();
 /** (written at each phase: a machine stopped before the end leaves what was done, and says it) */
 const told = () => writeFileSync(join(OUT, "report.json"), JSON.stringify({ ...report, seconds: Math.round(seconds()) }, null, 1));
 
-/** the evening's light and sky, the camera alone over the bridge */
+/** the instant of a morning, between two, when the rising Sun stands at `alt` [°] */
+function sunriseMoment(eye: PathKey["at"], alt: number, from: number, to: number) {
+  let [lo, hi] = [from, to];
+  if (effectSun(eye, lo).alt > alt || effectSun(eye, hi).alt < alt)
+    throw new Error(`the Sun does not rise past ${alt}° between these hours`);
+  while (hi - lo > 100) {
+    const mid = (lo + hi) / 2;
+    if (effectSun(eye, mid).alt < alt) lo = mid;
+    else hi = mid;
+  }
+  return Math.round(hi);
+}
+/** the light and sky of its hour, the camera alone over the bridge */
 async function stage(f: Framing) {
   const eye = f.keys[0]!.at;
-  const ms = sunsetMoment(
-    { ...eye, h: 100 },
-    f.sun,
-    `${new Date(Date.parse(`${f.day}T12:00:00Z`)).toISOString().slice(0, 10)}T00:00:00Z`,
-    `${f.day}T03:40:00Z`,
-  );
+  const ms = f.rise
+    ? sunriseMoment({ ...eye, h: 100 }, f.sun, Date.parse(`${f.day}T12:00:00Z`), Date.parse(`${f.day}T18:00:00Z`))
+    : sunsetMoment(
+        { ...eye, h: 100 },
+        f.sun,
+        `${new Date(Date.parse(`${f.day}T12:00:00Z`)).toISOString().slice(0, 10)}T00:00:00Z`,
+        `${f.day}T03:40:00Z`,
+      );
   await c.js(`(() => {
     Object.assign(__bh.settings, { traffic: false, ship: false, autosave: false, dof: false, tide: "mean", wind: 1, detailReach: "veryFar", earthScenery: "high", earthOrtho: true, earthOverture: true,
       earthPipeline: "raster", weather: "custom", cloudForm: "cumulus", cloudDetail: "ultra", volumetricClouds: true, nearSea: "off", sunShafts: ${f.shafts}, exposure: ${f.ev}, showFps: false }, ${JSON.stringify(f.sky)});
