@@ -403,6 +403,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-31 02:15 UTC — Le sol caché sous la mer proche ne coûte plus son noyau entier (branche `perf/rivage`)
+
+- Contribution à la destination : ne calculer que ce que l'image montre (§7, §8) ; palier de 24 images/s de kerr-mini.
+- Réalisé : les tuiles du sol toutes sous l'image de la mer proche passent par un noyau de 1,0 millier de lignes au lieu de 3,7 (`shadeLiteUnder`, `trace.wgsl` `LITE_TILES` 3) ; une tuile dont un pixel n'est pas tout en eau revient au noyau du sol nu (`system/lite-tiles.ts settle`).
+- Preuves : `sea-under` (M1 Max), même image bit pour bit, défaut injecté vu ; kerr-mini, −4,3 ± 0,3 ms sur 54,8 en eau seule, −2,4 ± 0,3 sur 69,9 à la plage (run `under-1`).
+- Limites : M1 Max pas encore mesuré ; le plafond du poste était de 8,6 ms. À lui seul, ce lot n'atteint pas les 24 images/s.
+- Suite : la surface de l'eau trop finement découpée vue de haut, et dessinée deux fois à moins de 40 m (PLAN-MER-OPTIM, P6).
+
 ### 2026-12-31 02:00 UTC — Le fond de la mer proche suit un œil qui saute (branche `fix/fond-saut`)
 
 - Contribution à la destination : le fond appartient au lieu où l'on est, sans erreur après une coupe de caméra (§7).

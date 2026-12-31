@@ -434,11 +434,11 @@
    "tests": 9,
    "failures": 0,
    "skipped": 0,
-   "time": 1.06,
-   "at": "2026-12-30T22:20:34.675Z",
-   "rev": "986c1d49c",
+   "time": 0.16,
+   "at": "2026-12-31T02:05:52.683Z",
+   "rev": "00d78502a+changes",
    "failed": [],
-   "digest": "4a55c2fc115b6bcb",
+   "digest": "55b50a8f9b004ebb",
    "inputs": 15
   },
   "scanner-explore.test.ts": {

@@ -159,7 +159,7 @@ test.skipIf(!E2E)(
         console.log(
           `  tiles ${name} ${JSON.stringify(
             await app.js(`(async () => { const c = []; for (let i = 0; i < 30; i++) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); c.push(await __bh.renderer.liteTileCounts()); }
-            const by = (k) => c.map((x) => x?.[k] ?? 0).sort((a, b) => a - b), m = (k) => [by(k)[0], by(k)[15], by(k)[29]]; return { all: c[0]?.all, under: m("under"), bare: m("bare"), rest: m("rest") }; })()`),
+            const by = (k) => c.map((x) => x?.[k] ?? 0).sort((a, b) => a - b), m = (k) => [by(k)[0], by(k)[15], by(k)[29]]; return { all: c[0]?.all, under: m("under"), bare: m("bare"), rest: m("rest"), givenBack: by("bare") }; })()`),
           )}`,
         );
       const wholes: number[] = [],
