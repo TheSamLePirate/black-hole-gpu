@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { uprightLines } from "./e2e/lib/thin-lines";
+import { shimmer, uprightLines } from "./e2e/lib/thin-lines";
 
 // The reader of the bridges' suspenders (tests/e2e/bridge-cables.e2e.test.ts): what it must see, and must not.
 const image = (paint: (x: number, y: number) => number) => {
@@ -37,6 +37,14 @@ test("the same lines in dots, one pixel in eight: found, mostly holes", () => {
   );
   expect(r.count).toBe(6);
   expect(r.holes).toBeGreaterThan(0.8);
+});
+
+test("shimmer: none between two same images, seen where a pixel blinks", () => {
+  const still = image(() => 0),
+    blink = { ...still, data: still.data.map((v, i) => (i % 9 === 1 ? v + 60 : v)) };
+  const w = { x0: 0, x1: 1, y0: 0, y1: 1 };
+  expect(shimmer([still, still], w)).toBe(0);
+  expect(shimmer([still, blink], w)).toBeCloseTo(10, 0);
 });
 
 test("nothing drawn: no line", () => {

@@ -3,18 +3,26 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
 import { costTold, type NearCost } from "./lib/near-cost";
 import { readPng } from "./lib/png";
-import { type Lines, uprightLines } from "./lib/thin-lines";
+import { type Lines, shimmer, uprightLines } from "./lib/thin-lines";
 
 // contract — A famous bridge's suspenders hold as pale whole lines where they are thinner than a pixel (Sam, 31 Dec 2026: « a certaines
 // distances, il sont difficile a voir »). The Golden Gate from the bay at 300, 700, 1 500 and 3 000 m, the clock running, the camera still
 // then gliding at 30 m/s: the suspenders counted against the sky, how red they are and how much of their length is missing, with the old
 // draw (at random by coverage) and the one of today. BC_COST=pont,ville: what it costs, the bridge in
 // view, then the town instead, by the GPU's cycles, each draw first in turn.
-// BC_AT=700 keeps some; BC_OUT: the shots' folder (remote-results/bridge-cables).
+// BC_STAYS=normandie,normandie-loin,tancarville: dense stays, how much they shimmer, their pictures still and gliding. BC_AT=700 keeps some; BC_OUT: the shots' folder (remote-results/bridge-cables).
 // Duration: ~4 min. Done when: at each distance, still and gliding, today's lines have few holes; the old draw's many (the witness).
 const OUT = process.env.BC_OUT ?? "remote-results/bridge-cables";
 const AT = (process.env.BC_AT ?? "300,700,1500,3000").split(",").filter(Boolean).map(Number);
 const COST = (process.env.BC_COST ?? "").split(",").filter(Boolean);
+type Stay = { id: string; eye: [number, number, number]; at: [number, number, number] };
+const STAYS: Stay[] = (
+  [
+    { id: "normandie", eye: [49.4305, 0.2805, 60], at: [49.42843, 0.27454, 130] },
+    { id: "normandie-loin", eye: [49.434, 0.302, 60], at: [49.43, 0.2744, 110] },
+    { id: "tancarville", eye: [49.4722, 0.4705, 60], at: [49.47035, 0.46712, 85] },
+  ] as Stay[]
+).filter((s) => (process.env.BC_STAYS ?? "").split(",").includes(s.id));
 const SHOTS = 5;
 const W = 1280,
   H = 720,
@@ -34,7 +42,7 @@ test.skipIf(!E2E)(
     const app = await App.boot({ width: W, height: H, lang: "fr", hash: "scene=game:artemis", tiles: true });
     const rows: Record<string, unknown>[] = [];
     try {
-      app.steps([...AT.map((d) => `${d} m`), ...COST.map((v) => `coût ${v}`)]);
+      app.steps([...AT.map((d) => `${d} m`), ...STAYS.map((s) => s.id), ...COST.map((v) => `coût ${v}`)]);
       await app.waitFor("__bh.camera.piloting", 60_000);
       await app.js(`(() => {
         Object.assign(__bh.settings, { autosave: false, sound: false, showFps: false, traffic: false, seaLife: false, earthPipeline: "raster", weather: "clear", earthClouds: 0, dof: false, motionBlur: 0, earthScenery: "high", dynamicResolution: false });
@@ -42,7 +50,8 @@ test.skipIf(!E2E)(
         // the eye, d metres east of the bridge, gliding north at v m/s
         globalThis.__cables = { v: 0, t: 0, d: 300 };
         const go = (now) => { const C = __cables, dt = C.t ? (now - C.t) / 1000 : 0; C.t = now; C.n = (C.n ?? 0) + C.v * dt;
-          if (C.on) { const lat = ${PLACE.lat} + C.n / 111320, lon = ${PLACE.lon} + C.d / ${M_PER_LON};
+          if (C.eye) C.eye(C.n);
+          else if (C.on) { const lat = ${PLACE.lat} + C.n / 111320, lon = ${PLACE.lon} + C.d / ${M_PER_LON};
             __bh.film.eye(lat, lon, ${EYE_M} + __bh.sys.geoid(lat, lon), C.heading ?? 270, C.pitch, ${FOV}, 0, "earth"); __bh.touch(); }
           requestAnimationFrame(go); };
         requestAnimationFrame(go); return 1; })()`);
@@ -95,6 +104,38 @@ test.skipIf(!E2E)(
             .join(" / ")}`,
         );
       }
+      // (dense stays: no moiré, no shimmer — how much each pixel of the fan changes from one image to the next, the camera still; pictures gliding)
+      for (const s of STAYS) {
+        await app.step(s.id);
+        const mLon = 111_320 * Math.cos((s.eye[0] * Math.PI) / 180);
+        const e = (s.at[1] - s.eye[1]) * mLon,
+          n = (s.at[0] - s.eye[0]) * 111_320;
+        const heading = (Math.atan2(e, n) * 180) / Math.PI,
+          pitch = (Math.atan2(s.at[2] - s.eye[2], Math.hypot(e, n)) * 180) / Math.PI;
+        await app.js(`(() => { __bh.game.setDate("2026-06-21T08:30:00Z"); const C = __cables; C.on = 0; C.v = C.n = 0;
+          C.eye = (n) => { const lat = ${s.eye[0]} + n / 111320, lon = ${s.eye[1]}; __bh.film.eye(lat, lon, ${s.eye[2]} + __bh.sys.geoid(lat, lon), ${heading}, ${pitch}, ${FOV}, 0, "earth"); __bh.touch(); };
+          return 1; })()`);
+        await app.dataSettled(s.id, { maxMs: 60_000 }).catch((x) => console.log(`  (${s.id}: ${String(x).slice(0, 160)})`));
+        for (const draw of ["random", "today"] as const)
+          for (const v of [0, 30]) {
+            await app.js(
+              `(__bh.renderer.sceneryRaster.cablesAtRandom = ${draw === "random"}, Object.assign(__cables, { v: ${v}, n: ${v ? -60 : 0} }), 1)`,
+            );
+            await Bun.sleep(1200);
+            const seen = [];
+            for (let k = 0; k < SHOTS; k++) {
+              const file = `${OUT}/${s.id}-${draw}-${v ? "gliding" : "still"}${k ? `-${k}` : ""}.png`;
+              await app.snap(file);
+              seen.push(readPng(new Uint8Array(await Bun.file(file).arrayBuffer())));
+            }
+            if (v) continue;
+            const row = { stays: s.id, draw, shimmer: +shimmer(seen, { x0: 0.2, x1: 0.8, y0: 0.15, y1: 0.45 }).toFixed(2) };
+            rows.push(row);
+            console.log(`  ${JSON.stringify(row)}`);
+          }
+        await app.js("(__cables.eye = null, 1)");
+        await app.stepDone("vu");
+      }
       // (the cost, by the GPU's cycles: today's draw first in each pair, then second — a drift of the machine changes sign, a cost does not)
       for (const view of COST) {
         await app.step(`coût ${view}`);
@@ -121,6 +162,9 @@ test.skipIf(!E2E)(
       writeFileSync(`${OUT}/cables.json`, JSON.stringify(rows, null, 1));
       const bad = rows.filter((r) => r.draw === "today" && ((r.holes as number) > 0.35 || (r.lines as number) < 3));
       expect(bad).toEqual([]);
+      // (stays that shimmer less than they did)
+      const of = (id: string, draw: string) => rows.find((r) => r.stays === id && r.draw === draw)!.shimmer as number;
+      expect(STAYS.filter((s) => of(s.id, "today") > of(s.id, "random")).map((s) => s.id)).toEqual([]);
       // (the witness: the reader sees the old draw's holes, from 700 m on)
       expect(rows.filter((r) => r.draw === "random" && (r.d as number) >= 700 && (r.holes as number) < 0.4)).toEqual([]);
     } finally {

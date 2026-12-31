@@ -52,3 +52,19 @@ export function uprightLines(p: Pixels, w: { x0: number; x1: number; y0: number;
   const k = Math.max(at.length, 1);
   return { count: at.length, contrast: contrast / k, holes: at.length ? holes / k : 1 };
 }
+
+/** How much a still view's pixels change from one image to the next [0–255]: the mean of each pixel's spread (its green) over the images, in a
+ *  window given as shares of the image */
+export function shimmer(images: Pixels[], w: { x0: number; x1: number; y0: number; y1: number }): number {
+  const p = images[0]!;
+  let sum = 0,
+    n = 0;
+  for (let y = Math.round(w.y0 * p.height); y < w.y1 * p.height; y++)
+    for (let x = Math.round(w.x0 * p.width); x < w.x1 * p.width; x++) {
+      const v = images.map((q) => q.data[(y * q.width + x) * q.channels + 1]!);
+      const m = v.reduce((a, b) => a + b, 0) / v.length;
+      sum += Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length);
+      n++;
+    }
+  return sum / Math.max(n, 1);
+}
