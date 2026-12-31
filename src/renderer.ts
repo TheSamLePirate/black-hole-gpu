@@ -17122,6 +17122,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const outTex = this.context.getCurrentTexture();
     this.encodeDisplay(enc, t, this.canvasPipeline, outTex.createView());
     this.lastMPerM = 1476.625 * (s.massSolar || 1);
+    const craft = this.craftImage(t, s);
     // (the GIS drape: over the displayed image, on its ground — PLAN-GIS-VIEWER-AAA G2, PLAN-GIS-LUNE-MARS-AAA LM2)
     if (this.gisDrapeShown && this.gisDrapeP)
       this.gisDrapeP.encode(

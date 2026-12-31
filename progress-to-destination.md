@@ -412,6 +412,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites : les flammes d'un décollage regardé sans appareil après un vol étaient atteintes aussi, lu dans le code et pas vu. Coût non mesuré ; aucune passe ajoutée.
 - Suite : le film de 18 s sur kerr-mini, une fois le cadrage choisi. Huit autres défauts vus au Golden Gate sont au [registre](docs/PROBLEMES-A-REGLER.md).
 
+### 2026-12-31 00:55 UTC — Le bord de l'image lit son propre sol (branche `fix/bord-image`)
+
+- Contribution à la destination : une surface finale juste sur toute l'image (§7), que l'eau, l'air et les reflets relisent.
+- Réalisé : la lecture du sol dessiné bornée à la première rangée et à la première colonne (`terrain-raster-hint.ts rasterTexelAt`), le point décalé gardé dans l'image (`trace.wgsl liteJitter`). 147 à 168 pixels de la première rangée lisaient la distance du bord opposé.
+- Preuves : e2e `raster-edge` sur kerr-mini et M1 Max, avec son témoin ; même page, monde arrêté, les deux lectures en alternance : rien ne change à l'œil ([planche](docs/progress/mer-proche/bord-image-sans-avec.jpg)), accord de Sam. 1153 tests, 19 fichiers d'explorateurs.
+- Coût, kerr-mini, les deux lectures en alternance : −0,59 ± 0,17 ms au sol, 0,00 ± 0,29 en cockpit ; rien de mesurable (carnet).
+- Limites : trouvé en chemin, non réglé : image arrêtée, le sol sort parfois noir dans ce seul test (registre).
+
 ### 2026-12-30 23:45 UTC — Un appareil quitté emporte ses messages (§19)
 
 - Contribution à la destination : ce qui est écrit à l'écran vaut pour l'appareil piloté.
