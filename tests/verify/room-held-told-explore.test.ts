@@ -28,13 +28,18 @@ afterAll(async () => {
   await stop();
 });
 const bad = (w: W, more: Partial<HeldSeen> = {}) => [...new Set(heldViolations({ ...look(w), ...more }).map((x) => x.id))];
-/** `s` seconds of the clock on the wall: the room's messages go by it */
+/** `s` seconds of the clock on the wall — the room's messages go by it — and as long of our flight at least: on a loaded machine a second and a
+ *  half held a few frames only, and our mission's clock had not gone a second on */
 const lasting = async (w: W, s: number, each?: () => void) => {
-  for (const t0 = performance.now(); performance.now() - t0 < s * 1000; await Bun.sleep(15)) {
+  let flown = 0;
+  for (const t0 = performance.now(); performance.now() - t0 < s * 1000 || flown < s * 30; await Bun.sleep(15)) {
     frame(w);
+    flown++;
     each?.();
   }
 };
+/** `f` true, our frames going on meanwhile: what is told is told by them. Ten seconds at most — a loaded machine's; at once elsewhere */
+const told = (w: W, f: () => boolean, each?: () => void) => until(() => (frame(w), each?.(), f()), 10_000);
 const SPEC: MissionSpec = {
   ...{ v: 1, id: "patrol", title: "Patrol", brief: "", units: [] },
   start: { ...AT, alt: 3000, hdg: 90, speed: 200 },
@@ -64,16 +69,16 @@ describe("A7 — what is told of our craft held, and our own screens", () => {
       (w.ns as unknown as { msnSent: { at: number } }).msnSent.at -= 11;
       (w.ns as unknown as { fliesSent: { at: number } }).fliesSent.at -= 11;
       await lasting(w, 1.5, () => expect(bad(w)).toEqual([]));
-      expect(await until(() => !!last("wng") && !!last("pos") && !!last("msn"), 2000)).toBe(true);
+      expect(await told(w, () => !!last("wng") && !!last("pos") && !!last("msn"))).toBe(true);
       expect((last("wng")!.w as { k: number }[]).map((x) => x.k)).toEqual([2, 3]);
       expect([last("pos")!.t, last("pos")!.swap]).toEqual(["f35", false]);
       expect((last("msn")!.spec as MissionSpec).id).toBe("patrol");
       // what ours does in it: told
       mine(w, (h) => h.onMissionState?.({ id: "patrol", state: { near: "done" }, status: "flying" }));
-      expect(await until(() => !!last("mst"), 2000)).toBe(true);
+      expect(await told(w, () => !!last("mst"))).toBe(true);
       // what she does in it: ours too — won by her: its end said in a line, its debrief at our return
       w.ana.net.event({ kind: "mst", st: { id: "patrol", state: { far: "done" }, status: "won" } } as never);
-      expect(await until(() => (frame(w), w.screens.waiting.length > 0), 3000)).toBe(true);
+      expect(await told(w, () => w.screens.waiting.length > 0)).toBe(true);
       expect([w.screens.shown, w.screens.waiting, w.said.at(-1)]).toEqual([[], ["mission"], "ours: mission over"]);
       expect(mine(w, (h) => h.missionLast?.status)).toBe("won");
       expect(bad(w)).toEqual([]);
@@ -120,7 +125,7 @@ describe("A7 — what is told of our craft held, and our own screens", () => {
   });
 
   test("ejected, then another followed: he comes down meanwhile, seen by her; back under his canopy, the wheel's hour come, his wreck where it fell", async () => {
-    const w = await world(url, "f35", 700);
+    const w = await world(url, "f35", 700, { stepClock: true });
     try {
       const c = w.run.c;
       const heard: { w?: { t?: string }[] }[] = [];
@@ -138,10 +143,11 @@ describe("A7 — what is told of our craft held, and our own screens", () => {
       expect(w.said.at(-1)).toContain("You have ejected");
       heard.length = 0;
       await lasting(w, 0.3, () => expect(bad(w)).toEqual([]));
-      expect(await until(() => heard.length > 0, 1000)).toBe(true);
+      expect(await told(w, () => heard.length > 0)).toBe(true);
       expect(heard.at(-1)!.w!.map((x) => x.t)).toEqual(["ejc"]);
       expect(mine(w, (h) => h.ejectInfo()!.agl)).toBeLessThan(high);
       for (let k = 0; k < 400 && !w.screens.waiting.length; k++) frames(w, 30);
+      console.log(`  ejected: down, ${place(w)?.agl.toFixed(1)} m over the ground`);
       expect([w.screens.shown, w.screens.waiting, eye]).toEqual([[], ["ejected"], 1]);
       w.ns.setFollow(null);
       frame(w);
@@ -237,11 +243,11 @@ describe("A7 — what is told of our craft held, and our own screens", () => {
         if (S) got.push(S);
       });
       await crew.join(w.pilot.room!.code, "instruments");
-      expect(await until(() => (frame(w), w.pilot.room!.members.length === 3), 2000)).toBe(true);
+      expect(await told(w, () => w.pilot.room!.members.length === 3)).toBe(true);
       // (in our hands: the page tells it — main.ts, each frame)
       const page = () => w.ns.instruments(c.flightInfo(), null);
       await lasting(w, 0.6, page);
-      expect(await until(() => got.length > 0, 1000)).toBe(true);
+      expect(await told(w, () => got.length > 0, page)).toBe(true);
       expect(got.at(-1)!.held).toBeUndefined();
       expect(c.spaceMissionBegin(SPACE_MISSIONS[0]!)).toBeTruthy();
       const clock = () => mine(w, (h) => h.spaceMission?.t ?? Number.NaN);
@@ -250,7 +256,7 @@ describe("A7 — what is told of our craft held, and our own screens", () => {
       const t0 = clock();
       got.length = 0;
       await lasting(w, 1.5, page);
-      expect(await until(() => got.length > 3, 1000)).toBe(true);
+      expect(await told(w, () => got.length > 3, page)).toBe(true);
       const S = got.at(-1)!;
       const own = w.ns.heldNow()!;
       expect(S.held).toBe(true);
@@ -264,7 +270,7 @@ describe("A7 — what is told of our craft held, and our own screens", () => {
       w.ns.setFollow(null);
       got.length = 0;
       await lasting(w, 0.6, page);
-      expect(await until(() => got.length > 0, 1000)).toBe(true);
+      expect(await told(w, () => got.length > 0, page)).toBe(true);
       expect(got.at(-1)!.held).toBeUndefined();
     } finally {
       crew.close();
@@ -273,7 +279,7 @@ describe("A7 — what is told of our craft held, and our own screens", () => {
   });
 
   test("our H145 held, a crest ahead higher than it flies: climbed over, a hundred metres to spare; its height asked said over the sea", async () => {
-    const w = await world(url, "h145");
+    const w = await world(url, "h145", undefined, { stepClock: true });
     try {
       w.ns.setFollow(w.slot);
       frames(w, 3);
