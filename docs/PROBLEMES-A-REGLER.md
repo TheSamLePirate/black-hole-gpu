@@ -3,6 +3,71 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Le Golden Gate filmé au couchant (31 décembre 2026, kerr-mini puis `kerr-cloud`, branche `film/golden-gate`)
+
+Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Images : [façades, dalles, rivage](progress/golden-gate/defauts-2026-12-31.jpg) ; [mer, nuages, suspentes](progress/golden-gate/mer-nuages-suspentes-2026-12-31.jpg).
+
+### ~~La dernière image d'un appareil reste à l'écran, un trait clair d'un pixel~~ réglé sur `fix/contour-appareil-cache` (31 déc.)
+
+- **Vu** dans tout le film ([agrandissement](progress/golden-gate/silhouette-2026-12-31.jpg)). Sam l'a reconnu : « le trait fin, c'est la vue du ranger (la première image de la scène) qui a brûlé l'image ». C'est bien le Ranger de `game:artemis`, la scène où la
+  page s'ouvrait, comme beaucoup d'e2e.
+- **Cause, mesurée ici** ([planche](progress/craft-hidden/cause-2026-12-31.jpg)) : effacer l'historique (`resetTemporal`) laisse le trait ; vider la texture de l'appareil l'enlève. L'appareil caché (`debugSkipShip`) n'est plus dessiné, donc sa
+  texture garde sa dernière image, et l'affichage la posait encore. Seuls ses bords s'y voient : le reste était déjà entré dans l'image d'avant. Une image d'une autre taille refait la texture : kerr-mini, dont la fenêtre change de taille, ne montrait rien.
+- **Pour le joueur** : `debugSkipShip` ne sert qu'aux tests et aux films. Un seul lecteur l'atteignait (lu, pas vu) : les flammes et la fumée d'un décollage regardé sans appareil, après un vol.
+- **Remède** : un seul endroit dit si l'appareil est dessiné et donne son image (`craftDrawn`, `craftImage`, `renderer.ts`). Preuves : `tests/craft-image.test.ts` ; e2e `craft-hidden`, dix cas sur huit appareils
+  ([la navette : vue, défaut remis, corrigé](progress/craft-hidden/navette-avant-apres-2026-12-31.jpg)).
+
+### Le reflet du Soleil coupé par une bande sombre
+
+- **Vu** (planche, en haut à gauche) : une bande nette, sans reflet, sous l'horizon ; elle s'élargit quand l'œil monte. Mer proche coupée. Cause pas cherchée.
+- **La vue** : 31 déc. 2026, Soleil à 4,2°, œil à 37,8268 N 122,4584 O, 24 m (36 m à la fin, 37,8255 N 122,4608 O), visée 37,82146 N 122,4768 O à 193 m, champ 33°, `nearSea: "off"`. Aussi au téléobjectif : 37,8258 N 122,4305 O, 26 m, champ 17°.
+
+### ~~Une vue toute noire avec la profondeur de champ~~ réglé sur `fix/contour-appareil-cache` (31 déc.)
+
+- **Vu** sur le M1 Max (e2e `craft-hidden`, cas « blur »), l'appareil caché : tout est noir. Ce n'était pas le réglage extrême : `bloom` à 0 et `dof` allumé, deux réglages du joueur.
+- **Cause** (lue) : le flou prend sa couleur dans les réductions de l'image, faites seulement quand le halo ou les reflets d'objectif les demandent. **Remède** : la profondeur de champ les demande aussi (`encodePost`). Le test exige une vue éclairée.
+
+### Après une coupe, l'exposition s'adapte encore plus d'une minute
+
+- **Mesuré** sur le M1 Max (31 déc., `craft-hidden`, cas « blur », de l'orbite à la baie, l'horloge du jeu arrêtée) : la moyenne du vert monte de 160 à 178 sur 255 pendant toute la mesure, l'exposition de 26,96 à 27,11 EV. Cause pas cherchée : l'œil qui s'habitue,
+  ou les données qui arrivent. Le contour n'y est donc pas compté ; les autres cas, au ciel, sont immobiles.
+
+### Près de la Terre, la profondeur de champ floute tout pareil, sauf l'appareil
+
+- **Lu, pas mesuré** : `post.wgsl` `cocOf` borne la distance à 0,001 M, soit environ 150 000 km. Plus près, le flou ne dépend plus de la distance ni de la mise au point ; celle-ci se règle d'ailleurs par pas de 0,1 M. À vérifier à l'écran avant d'y toucher.
+
+### La mer change de calcul le long d'une couture droite sous la caméra
+
+- **Vu** dans la même vue, en bas à gauche (planche, en haut à droite) : d'un côté d'une ligne qui part de sous la caméra vers 215°, les vagues sont nettes ; de l'autre, étirées. Elle suit la caméra. Aucun des réglages de mer essayés ne l'enlève,
+  sauf la mer proche, qui la recouvre. Cause pas cherchée.
+
+### Des nuages réduits à leur bord, en anneau
+
+- **Vu** (planche, en bas à gauche) : au couchant, de petits cumulus lointains ont un bord clair et un milieu de la couleur du ciel. Ciel réglé à la main (deux couches, 1 500 m et 4 200 m, 20 à 30 % de couverture), `cloudDetail: "ultra"`. Cause pas cherchée.
+
+### Les suspentes du pont absentes de loin
+
+- **Vu** (planche, en bas à droite) à 1,7 km : le câble et le tablier, rien entre eux. Sur le M1 Max, la même vue les montre à peine en 1800 pixels de large, et en pointillés quand le sol est dessiné à 0,75. Elles font moins d'un pixel. **Piste** : une épaisseur
+  d'au moins un pixel, atténuée d'autant.
+
+### Des façades de bâtiment sur la tour nord, des dalles sous le tablier
+
+- **Vu** depuis le Pacifique et les collines de Marin, à 1 km : des pans bruns à fenêtres sur toute la hauteur d'une jambe de la tour nord ; deux dalles claires de 50 à 100 m qui flottent sous le tablier, au sud.
+- **Piste** : les doublons des données sont écartés pour les ponts et les routes (`clipNotables`, `doublesNotable`, dans `scenery-worker.ts`) ; aucun fichier des bâtiments ne lit le catalogue des ponts. Pas vérifié ; les cellules
+  de bâtiments chargeaient encore quand l'image a été prise.
+
+### Au ras de l'eau, le rivage de Marin est en dents de scie
+
+- **Vu** depuis la baie, à 20–40 m de haut, le Soleil derrière : la ligne d'eau au pied des collines découpe des triangles clairs. Une route y reste claire sur le versant noir. Cause pas cherchée.
+
+### La tour Sutro est un bloc plein
+
+- **Vu** depuis Marin : la tour de télévision, ajourée, est dessinée comme un immeuble de 300 m, seul au-dessus de la ville.
+
+### Au contre-jour, le chemin du Soleil a une tache rectangulaire à l'horizon
+
+- **Vu** depuis la baie, la mer proche en qualité haute : au-delà de la nappe proche, le reflet reprend d'un coup, large et uni, au ras de l'horizon. De la même famille que « le chemin de lumière d'un astre bas s'élargit d'un coup ».
+
 ## Écrans du cockpit (30 décembre 2026, `kerr-cloud`, branche `perf/ecrans-cockpit`)
 
 ### ~~Sous Linux, la copie des écrans du cockpit vers le GPU arrête la page~~ réglé sur `perf/ecrans-cockpit` (30 déc.)
@@ -531,11 +596,19 @@ mesuré y est à plus de 1,5 m (à plus de 120 m du bord), ou en Méditerranée,
 - **Où** : `LIFE_VIEWS=storm,rain bun run e2e near-life` ([planche](progress/mer-proche/meteo-nuit.jpg)). **Cause** (supposée) : l'air du jeu entre l'œil et le relief est éclairé par le Soleil
   d'un ciel sans nuages, et la mer lointaine du jeu de même. **Preuve** : une vue de chaque ; présent hors de la mer proche, non vérifié mer proche éteinte.
 
-### `room-held-explore` : le contre-essai de l'A320 passe ou échoue selon la charge du Mac
+### ~~`room-held-explore` : le contre-essai de l'A320 passe ou échoue selon la charge du Mac~~ réglé sur `fix/contour-appareil-cache` (31 déc.)
 
 - **Vu** (29 déc. 2026, `check:impact`, quatre e2e lancés à côté) : « our a320 held 450 m… without its guard, lost » : sans protection, l'A320 passe 62 m au-dessus du relief au lieu de le
   toucher ; seul, deux fois de suite, il le touche (−1 et −2 m). L'avion protégé passe toujours. **Cause** (supposée) : le pas de la salle suit l'horloge du Mac (« the room's pace stretches
   these seconds »). **Piste** : une horloge pilotée par le test.
+- **Le F-35 aussi, en ligne** (31 déc., « Deploy » de `b3701990f`) : sans sa garde, 12 m au-dessus du relief au moins et pas perdu ; ici, perdu trois fois sur trois (5 m, puis rupture entre 16,8 et 33,1 g).
+- **Cause** (mesurée) : la salle règle notre pas de vol sur son heure, lue sur l'horloge du Mac ; et le temps mis à la rejoindre décalait le départ de quelques millisecondes : 194 ou 195 m/s retenus, donc un autre vol. **Remède** : dans ces essais, notre vol ne suit que
+  ses propres pas (`room-held-world.ts`, `stepClock`). Crête de l'A320 à 1 200 m au lieu de 900 : sans garde, il se brise au lieu de frôler. Le seuil n'a pas changé.
+
+### Appareil laissé à son autopilote : il évite un mur, pas forcément le second
+
+- **Vu** une fois, reproduit deux fois (31 déc.) : l'essai du F-35 posait un mur de 6 000 m en anneau. La garde l'a fait tourner devant le premier côté ; 148 s plus tard, à 5 300 m et en montée, il a touché l'autre côté, compté comme un atterrissage. Un anneau est irréel, une vallée fermée ne l'est pas.
+  L'essai a maintenant une vraie crête. **À faire** : un cas à deux murs, puis `heldpilot.ts`.
 
 ### ~~Polders : les champs sous le niveau de la mer sont inondés par l'eau du jeu~~ réglé sur `feat/mer-aaa` (30 déc.)
 
