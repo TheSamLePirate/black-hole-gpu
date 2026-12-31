@@ -85,30 +85,31 @@ import t81 from "../../assets/scenes/earth-the-endurance-800-km-up.webp";
 import t82 from "../../assets/scenes/earth-the-lander-500-km-up.webp";
 import t83 from "../../assets/scenes/earth-the-space-shuttle-340-km-up.webp";
 import t84 from "../../assets/scenes/kennedy-the-space-shuttle-on-launch-pad-39a.webp";
-import t85 from "../../assets/scenes/game-artemis.webp";
-import t86 from "../../assets/scenes/game-moon-takeoff.webp";
-import t87 from "../../assets/scenes/gargantua-system-departure-near-saturn.webp";
-import t88 from "../../assets/scenes/mission-through-the-wormhole-to-the-companion-star-automatic.webp";
-import t89 from "../../assets/scenes/wormhole-our-milky-way-from-gargantua-s-side.webp";
-import t90 from "../../assets/scenes/cinematic-the-liquid-wormhole.webp";
-import t91 from "../../assets/scenes/wormhole-long-throat-images-wrapped-around-it.webp";
-import t92 from "../../assets/scenes/wormhole-strong-lensing-w-0-43.webp";
-import t93 from "../../assets/scenes/the-mouth-before-gargantua-banking-flight.webp";
-import t94 from "../../assets/scenes/companion-star-close-up.webp";
-import t95 from "../../assets/scenes/the-star-passing-gargantua.webp";
-import t96 from "../../assets/scenes/gargantua-under-the-distant-galaxy.webp";
-import t97 from "../../assets/scenes/schwarzschild-no-spin-no-bz-jet.webp";
-import t98 from "../../assets/scenes/luminet-1979-bolometric.webp";
-import t99 from "../../assets/scenes/hot-disk-t-50-000-k-uv-bright-agn.webp";
-import t100 from "../../assets/scenes/eht-m87-at-230-ghz-20-as-beam.webp";
-import t101 from "../../assets/scenes/orbiting-hot-spot-flare-light-echoes.webp";
-import t102 from "../../assets/scenes/face-on-m87-like-hot-flow.webp";
-import t103 from "../../assets/scenes/jet-launch-blazar-like-i-20.webp";
-import t104 from "../../assets/scenes/jet-side-view.webp";
-import t105 from "../../assets/scenes/extreme-spin-a-0-998-edge-on.webp";
-import t106 from "../../assets/scenes/orbiting-at-r-8-aberration.webp";
-import t107 from "../../assets/scenes/falling-in-rain-frame.webp";
-import t108 from "../../assets/scenes/lensing-grid-shadow-guide.webp";
+import t85 from "../../assets/scenes/earth-the-endurance-tumbling-300-km-up.webp";
+import t86 from "../../assets/scenes/game-artemis.webp";
+import t87 from "../../assets/scenes/game-moon-takeoff.webp";
+import t88 from "../../assets/scenes/gargantua-system-departure-near-saturn.webp";
+import t89 from "../../assets/scenes/mission-through-the-wormhole-to-the-companion-star-automatic.webp";
+import t90 from "../../assets/scenes/wormhole-our-milky-way-from-gargantua-s-side.webp";
+import t91 from "../../assets/scenes/cinematic-the-liquid-wormhole.webp";
+import t92 from "../../assets/scenes/wormhole-long-throat-images-wrapped-around-it.webp";
+import t93 from "../../assets/scenes/wormhole-strong-lensing-w-0-43.webp";
+import t94 from "../../assets/scenes/the-mouth-before-gargantua-banking-flight.webp";
+import t95 from "../../assets/scenes/companion-star-close-up.webp";
+import t96 from "../../assets/scenes/the-star-passing-gargantua.webp";
+import t97 from "../../assets/scenes/gargantua-under-the-distant-galaxy.webp";
+import t98 from "../../assets/scenes/schwarzschild-no-spin-no-bz-jet.webp";
+import t99 from "../../assets/scenes/luminet-1979-bolometric.webp";
+import t100 from "../../assets/scenes/hot-disk-t-50-000-k-uv-bright-agn.webp";
+import t101 from "../../assets/scenes/eht-m87-at-230-ghz-20-as-beam.webp";
+import t102 from "../../assets/scenes/orbiting-hot-spot-flare-light-echoes.webp";
+import t103 from "../../assets/scenes/face-on-m87-like-hot-flow.webp";
+import t104 from "../../assets/scenes/jet-launch-blazar-like-i-20.webp";
+import t105 from "../../assets/scenes/jet-side-view.webp";
+import t106 from "../../assets/scenes/extreme-spin-a-0-998-edge-on.webp";
+import t107 from "../../assets/scenes/orbiting-at-r-8-aberration.webp";
+import t108 from "../../assets/scenes/falling-in-rain-frame.webp";
+import t109 from "../../assets/scenes/lensing-grid-shadow-guide.webp";
 
 export const SCENE_THUMBS: Record<string, string> = {
   "Kerr a=0.94, near edge-on": t0,
@@ -196,28 +197,29 @@ export const SCENE_THUMBS: Record<string, string> = {
   "Earth: the Lander, 500 km up": t82,
   "Earth: the Space Shuttle, 340 km up": t83,
   "Kennedy: the Space Shuttle on launch pad 39A": t84,
-  "game:artemis": t85,
-  "game:moon-takeoff": t86,
-  "Gargantua system: departure near Saturn": t87,
-  "Mission: through the wormhole to the companion star (automatic flight)": t88,
-  "Wormhole: our Milky Way from Gargantua's side": t89,
-  "Cinematic: the liquid wormhole": t90,
-  "Wormhole: long throat (images wrapped around it)": t91,
-  "Wormhole: strong lensing (W = 0.43 ρ)": t92,
-  "The mouth before Gargantua (banking flight)": t93,
-  "Companion star close-up": t94,
-  "The star passing Gargantua": t95,
-  "Gargantua under the distant galaxy": t96,
-  "Schwarzschild (no spin → no BZ jet)": t97,
-  "Luminet 1979 (bolometric)": t98,
-  "Hot disk (T = 50 000 K, UV-bright AGN)": t99,
-  "EHT: M87* at 230 GHz (20 µas beam)": t100,
-  "Orbiting hot spot (flare, light echoes)": t101,
-  "Face-on (M87*-like hot flow)": t102,
-  "Jet launch (blazar-like, i=20°)": t103,
-  "Jet side view": t104,
-  "Extreme spin a=0.998, edge-on": t105,
-  "Orbiting at r=8 (aberration)": t106,
-  "Falling in (rain frame)": t107,
-  "Lensing grid + shadow guide": t108,
+  "Earth: the Endurance tumbling, 300 km up": t85,
+  "game:artemis": t86,
+  "game:moon-takeoff": t87,
+  "Gargantua system: departure near Saturn": t88,
+  "Mission: through the wormhole to the companion star (automatic flight)": t89,
+  "Wormhole: our Milky Way from Gargantua's side": t90,
+  "Cinematic: the liquid wormhole": t91,
+  "Wormhole: long throat (images wrapped around it)": t92,
+  "Wormhole: strong lensing (W = 0.43 ρ)": t93,
+  "The mouth before Gargantua (banking flight)": t94,
+  "Companion star close-up": t95,
+  "The star passing Gargantua": t96,
+  "Gargantua under the distant galaxy": t97,
+  "Schwarzschild (no spin → no BZ jet)": t98,
+  "Luminet 1979 (bolometric)": t99,
+  "Hot disk (T = 50 000 K, UV-bright AGN)": t100,
+  "EHT: M87* at 230 GHz (20 µas beam)": t101,
+  "Orbiting hot spot (flare, light echoes)": t102,
+  "Face-on (M87*-like hot flow)": t103,
+  "Jet launch (blazar-like, i=20°)": t104,
+  "Jet side view": t105,
+  "Extreme spin a=0.998, edge-on": t106,
+  "Orbiting at r=8 (aberration)": t107,
+  "Falling in (rain frame)": t108,
+  "Lensing grid + shadow guide": t109,
 };

@@ -981,6 +981,20 @@ export function installBh(c: BhContext) {
           applyPreset(name);
           // (a scene with no time of its own at 0 — not wherever the clock stood: the same picture each time)
           if (presets[name]!.time === undefined) sim.setTime(0);
+          // (its shaders in first, half a second clear, a minute and a half at most, then the scene from its start: taken during the
+          // compile, Titan, Venus and four others were the waiting grid, the Endurance the cockpit with its shutters down, 31 Dec 2026)
+          const asked = performance.now();
+          let clear = asked;
+          await wait(300);
+          while (performance.now() - asked < 90_000 && performance.now() - clear < 500) {
+            if (!renderer.tracerSettled || renderer.compilesPending > 0 || waitRail.state.phase !== "idle") clear = performance.now();
+            await wait(50);
+          }
+          Object.assign(settings, defaultSettings(), QUALITY.high, { quality: "high", pixelRatio });
+          applyPreset(name);
+          if (presets[name]!.time === undefined) sim.setTime(0);
+          // (its exposure on its own light, the clock running)
+          await wait(1500);
           // (still scenes are frozen and left to converge; flights and missions get a while)
           const moving = !!presets[name]!.ship || !!presets[name]!.mission;
           if (!moving) settings.animate = false;

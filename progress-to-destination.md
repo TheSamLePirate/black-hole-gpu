@@ -408,7 +408,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Contribution à la destination : l'expérience complète (§19) ; ce que fait une scène est déclaré une fois et lu par tous.
 - Réalisé : chaque scène dit son genre (`src/settings.ts` `SCENES` : regarder, piloter, visiter) ; 39 vues perdent le Ranger, 19 sont recadrées, redatées ou éclaircies. Le monde où l'on pose un appareil est séparé des scènes (`game:world`). « Prendre un appareil » dans la barre et l'aide des touches ; un avion n'est donné que dans l'air de la Terre. Quatre défauts réglés : la caméra gardait le monde de la scène d'avant ; « CRAFT LOST » restait sur la scène suivante ; la Lune cachée par la Terre y dessinait un carré net ; au premier lancement, une vue au sol pouvait rester penchée (`load/wait-rail.ts`). `scripts/gallery.ts` ne prend plus d'images noires derrière l'écran-titre.
 - Preuves : `tests/scene-kind`, `scene-hold`, `scene-saves`, `disc-behind` (avec leurs témoins) ; e2e `scene-kinds` sur kerr-mini, 4 sur 4 : 94 vues ouvertes depuis un vol, rien du vol n'y reste. Les 39 avant/après regardées à pleine taille : `docs/progress/scenes-sans-appareil/`.
-- Accord de Sam sur les 39 images (31 déc.) ; vignettes de la galerie et grandes images du titre refaites. Le Kerr Bench garde le Ranger, l'heure et l'exposition d'avant : ses chiffres restent comparables.
+- Accord de Sam sur les 39 images (31 déc.) ; [40 vignettes de la galerie](docs/progress/scenes-sans-appareil/vignettes.jpg) et 11 grandes images du titre refaites. E2e `wait-rail` 5 sur 5 et `scene-kinds` 4 sur 4 après la fusion. Le Kerr Bench garde le Ranger, l'heure et l'exposition d'avant : ses chiffres restent comparables.
 - Suite : l'analyse du départ des e2e ; « Croissant sur les Alpes » et la mer peu profonde de Miller à recadrer, les crevasses de Mann à revoir.
 
 ### 2026-12-31 01:40 UTC — La dernière image d'un appareil ne reste plus à l'écran (§7, §19)
@@ -434,7 +434,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Contribution à la destination : des alarmes qui disent vrai pendant tout le parcours du joueur (§19).
 - Réalisé : `src/game/gear-warn.ts` a un seuil de vitesse pour les deux appareils qui planent, 200 m/s ; les avions gardent 98 m/s. La hauteur ne change pas (152 m sol).
 - Prouvé par le vol simulé : du 16 novembre au 31 décembre, l'alarme ne sonnait jamais dans un plané vers Edwards, posé sur le ventre compris (175 et 154 m/s à 152 m). Elle laisse maintenant 36 et 25 s ; le train sort en 8 s. `tests/gear-warn.test.ts` échoue sans le correctif.
-- L'e2e `gear` cherchait encore l'ancienne règle ; il est adapté, **pas encore relancé** (GPU occupé).
+- L'e2e `gear` cherchait encore l'ancienne règle ; adapté, 3 sur 3 sur kerr-mini (31 déc., 02:48 UTC). Un passage bas en palier ne déclenche pas l'alarme ; coupée, elle ne resonne qu'à la descente suivante.
 - Limites : un seul plané par appareil, vers Edwards, sans vent.
 
 ### 2026-12-31 01:30 UTC — Un rivage juste quel que soit l'ordre d'arrivée du relief (branche `fix/pointe-almanarre`)

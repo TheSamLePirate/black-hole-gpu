@@ -34,21 +34,25 @@ describe.skipIf(!E2E)("the landing gear, commanded", () => {
       const c = __bh.camera; c.pilot.auto = "none"; c.pilot.hold = "none"; c.pilot.assist = false;
       __bh.step(1 / 30);
       const init = [c.gearDown, c.gearExt];
-      // (low and slow — started there the gear would be down: left up for the alarm)
-      // (140 m up: under the alarm's 500 ft — game/gear-warn.ts since 16 Nov 2026; 250 m until 31 Dec, the old rule's 300)
-      __bh.game.glideTo("Edwards", 6, 0.14, 120);
-      c.pilot.auto = "none"; c.pilot.hold = "none";
-      __bh.step(1 / 30);
-      c.gearDown = false; c.gearExt = 0;
-      __bh.step(1 / 30);
-      // (low and slow, the gear up: the alarm)
-      const warnUp = c.airInfo().gearWarn;
-      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyG", key: "g" }));
-      window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyG", key: "g" }));
+      const G = () => { window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyG", key: "g" }));
+        window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyG", key: "g" })); };
+      G();
       for (let i = 0; i < 30 * 4; i++) __bh.step(1 / 30);
       const half = c.gearExt, drawn = __bh.renderer.shipGear?.ext ?? -1;
       for (let i = 0; i < 30 * 4.5; i++) __bh.step(1 / 30);
-      const full = c.gearExt, warnDown = c.airInfo().gearWarn;
+      const full = c.gearExt;
+      // (low and slow — started there the gear would be down: left up for the alarm)
+      // (140 m up: under the alarm's 500 ft — game/gear-warn.ts since 16 Nov 2026; 250 m until 31 Dec, the old rule's 300 —, put there
+      // level: let sink, the alarm asks for a descent)
+      __bh.game.glideTo("Edwards", 6, 0.14, 120);
+      c.pilot.auto = "none"; c.pilot.hold = "none";
+      __bh.step(1 / 30);
+      for (let i = 0; i < 90 && !((c.geoNow()?.vs ?? 0) < -2); i++) { c.gearDown = false; c.gearExt = 0; __bh.step(1 / 30); }
+      const warnUp = c.airInfo().gearWarn;
+      // (the lever down: silent at once, the gear on its way)
+      G();
+      __bh.step(1 / 30);
+      const warnDown = c.airInfo().gearWarn;
       __bh.freeze(false);
       return { init, half, full, drawn, warnUp, warnDown };
     })()`);
