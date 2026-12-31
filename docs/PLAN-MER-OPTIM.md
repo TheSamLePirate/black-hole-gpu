@@ -117,6 +117,8 @@ Gain en ms ; négatif : plus lent. Aucun ne gagne 1 ms, la limite fixée avant l
 | Tout le relief dessiné | 1,4 | écarté |
 
 - **Les postes ne s'additionnent pas** : dessin de l'eau et formes tenus ensemble, 23,2 ms et non 32. Un lot se juge sur l'image entière.
+- **Ce que sont les 13 passes** (run `passes-3`, mer en 1080×608) : le fond et la scène du jeu recopiée ; dix réductions ; l'eau, le sable mouillé, l'écume et les embruns ; la finition, un triangle plein écran, que Three ouvre en premier.
+- **Les triangles du fond qu'on ne voit pas** : essayé dans la page, abandonné (run `fond-1`, branche locale `perf/fond`). Le fond envoie 524 288 triangles par image. En retirer 90 %, à image identique, rend 0,4 à 0,7 ms en eau seule : sous la limite de 1 ms. Le nombre de triangles ne compte presque pas dans cette mer.
 - **Le relief caché sous la mer** : clos, 1,4 ms au plus.
 - **Le sol caché** : le petit noyau coûte encore environ 4 ms en eau seule (déduit). Idée notée, pas écrite : décider par tuile de l'écran, avant le pixel, qu'elle est toute en eau.
 
