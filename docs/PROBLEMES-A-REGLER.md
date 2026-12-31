@@ -34,6 +34,17 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Réglé** : `discBehind` (`src/targeting.ts`), lu par `skyDiscsNow` (`src/main.ts`). **Garde** : `tests/disc-behind.test.ts`, les deux vues, et cinq
   vues où l'astre se voit, jamais pris pour caché.
 
+### Mann : des lignes sur la glace, comme des courbes de niveau
+
+- **Vu** sur kerr-mini (sonde `probes/scene-frames`, la vue des glaciers de Mann) : de fines lignes parallèles suivent les pentes de la glace. Elles y étaient
+  déjà avec le Ranger, avant ce lot : ce n'est pas le retrait de l'appareil. [Planches avant et après](progress/scenes-sans-appareil/).
+- **Cause** : pas cherchée. **Ouvert.**
+
+### Miller : la vue de la mer peu profonde est pâle
+
+- **Vu** sur kerr-mini, même sonde : peu de contraste entre l'eau et le ciel ; la vue ne montre pas bien ce qu'elle nomme. Une question de cadrage ou
+  d'exposition, pas un défaut établi du rendu. **Ouvert** : laissée telle quelle en attendant l'avis de Sam sur les images.
+
 ## Écrans du cockpit (30 décembre 2026, `kerr-cloud`, branche `perf/ecrans-cockpit`)
 
 ### ~~Sous Linux, la copie des écrans du cockpit vers le GPU arrête la page~~ réglé sur `perf/ecrans-cockpit` (30 déc.)
