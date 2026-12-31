@@ -192,7 +192,8 @@ Object.assign(FRAMINGS, {
     ],
   },
   // (j's light, the eye kept 30 m up — from 42 m a dark line shows on the horizon —, the picture's bottom at 5.5° down and its left edge past
-  // 222°: the seam of the sea stays out. Its ships off below: eight stood in the sky over the southern road)
+  // 222°: the seam of the sea stays out; its right edge short of 266°, where Point Bonita's trees stand in the air. The ships off below:
+  // eight dark things stood in the sky over the southern road, not known to be theirs)
   k: {
     label: "June's sunrise behind the camera, low over the bay, the south tower and its span going off to the ocean",
     day: "2026-06-21",
@@ -203,7 +204,7 @@ Object.assign(FRAMINGS, {
     shafts: 100,
     keys: [
       { u: 0, at: place(37.8212, -122.464, 30), look: place(37.8152, -122.479, 199), fov: 24 },
-      { u: 1, at: place(37.8196, -122.4665, 30), look: place(37.816, -122.479, 163), fov: 24 },
+      { u: 1, at: place(37.8196, -122.4665, 30), look: place(37.8152, -122.479, 146), fov: 22 },
     ],
   },
 } satisfies Record<string, Framing>);
