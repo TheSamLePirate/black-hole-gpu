@@ -7,6 +7,16 @@
 > différents réglages de rendu […] lançable depuis le dashboard e2e (avec toutes les options) » ; « l'outil doit permettre de prendre
 > n'importe quel e2e et d'en faire une vidéo ».
 
+## Les règles qui valent pour tout nouveau film
+
+**La musique (décision de Sam, 31 décembre 2026)** : « A partir de maintenant, pour la musique, les prochaines videos devront avoir des musiques plus elaborées, de meilleurs gout (pas a faire maintenant mais le noter dans le projet) ». Donc, pour chaque nouveau film :
+
+1. la musique se prépare **avant le tournage** ;
+2. Sam écoute **deux ou trois propositions avant le montage**, et choisit ;
+3. les **droits pour YouTube** sont vérifiés avant de la retenir, et notés avec le film.
+
+Les films déjà faits gardent leur musique. Les masters restent : on n'efface rien.
+
 ## 1. Deux façons de filmer
 
 | | Film promo (`promo-*.e2e.test.ts`) | N'importe quel e2e (`E2E_RECORD=1`) |
@@ -743,6 +753,8 @@ n’a pas empêché l’envoi par rsync ni l’exécution du code courant ; aucu
 
 ## 14. « ATLANTIS », le documentaire de la navette (27 décembre 2026)
 
+**Publication** : à venir sur la chaîne YouTube de Sam, après « Le bord de mer » (dit le 31 décembre 2026 ; lien à ajouter ici).
+
 `scripts/media/promo-shuttle.e2e.test.ts` (outil média) filme six chapitres, chacun dans son dossier ; `this-is-earth-montage.ts --film atlantis`
 les monte (31 plans, titres, légendes, musique, radio, cartons, générique) ; `montage-sound.ts` fait la bande-son. Les caméras sont celles du jeu
 (lancement, rendez-vous, sièges, vue de dehors) et ses autopilotes volent en temps réel. Entre deux plans, le vol continue sans être filmé.
@@ -807,6 +819,8 @@ image par image a trouvé cinq défauts que la première version avait déjà, t
 - et mieux posés : `iss-2` montre le bouclier au soleil, `pas-6` garde le lever de soleil 1,5 s de plus, chaque plan perd ses trois premières images (`head`).
 
 ## 15. « SOHO — Trente et un ans face au Soleil », le documentaire de la sonde (29 décembre 2026)
+
+**Publication** : à venir sur la chaîne YouTube de Sam, après « Le bord de mer » (dit le 31 décembre 2026 ; lien à ajouter ici).
 
 Demande de Sam : « le film documentaire parfait sur SOHO, toute l'histoire », tourné sur le Mac mini, dit en français. Un film raconté par une voix, fait d'une
 quinzaine de minutes de plans du jeu et des images prises par SOHO elle-même.
@@ -895,4 +909,11 @@ bun scripts/media/mer-film-cut.ts --out <sortie> --cards-made <reprises> <dossie
 - **Sous l'eau** : le fond dépend du relief arrivé (Porquerolles, à 166 m du bord : 2,35 m, puis 11,7 m) ; Pampelonne tient son sable pendant toute la prise.
 - **Le son est celui du jeu** (vagues, déferlantes, hélicoptère, `film.wav`), chaque plan ramené à son niveau, la note du rotor arrière (3,6 kHz) baissée de 16 dB, sous la musique ; −16 LUFS.
 
-**Avis de Sam (30 décembre 2026)** : « c'est bien ». Rien à refaire ; le film n'est pas publié, Sam n'en a rien dit.
+**Avis de Sam (30 décembre 2026)** : « c'est bien ». Rien à refaire.
+
+**Publié le 31 décembre 2026** sur la chaîne YouTube de Sam : <https://youtu.be/SZioTOzZ12o>.
+
+## 17. Le Golden Gate au lever du Soleil : commencé, arrêté (31 décembre 2026)
+
+Sam, le 31 décembre 2026 : « on ne refait pas le film. on laisse ça pour une autre fois ». Rien n'est effacé. Le script et ses cadrages (`scripts/media/golden-gate.ts`) sont sur la branche locale `film/golden-gate` ; le dernier, `k`, évite la couture de la mer, le trait de l'horizon et les arbres flottants.
+**À essayer la prochaine fois** : depuis les hauteurs de Marin (Battery Spencer), un soir de juin, le Soleil bas derrière la caméra, San Francisco derrière le pont. Pas encore essayé.
