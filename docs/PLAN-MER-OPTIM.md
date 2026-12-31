@@ -81,8 +81,8 @@ suite n'est pas un plafond sûr ; refaire la mesure en remplaçant le travail av
 pixel n'est pas entièrement de l'eau revient au noyau du sol nu, comme avant.
 
 - **Au plus** : dans une vue où il n'y a que de l'eau (`es`, 14 m au-dessus, kerr-mini, image de 58 ms), le matériau du sol coupé rend 8,5 à 8,7 ms. Le lot ne peut pas rendre plus, et moins dans une vue mixte.
-- **Mesuré**, kerr-mini, run `under-1`, huit alternances dans la même page : eau seule (`es`), image de 54,8 ms, **4,3 ± 0,3 ms** gagnées (témoin −0,7 ± 1,0) ; plage et terre (`am`), 69,9 ms, **2,4 ± 0,3 ms** (témoin +0,2 ± 0,4). La moitié du plafond. M1 Max : pas
-  encore mesuré.
+- **Mesuré**, kerr-mini, run `under-1`, huit alternances dans la même page : eau seule (`es`), image de 54,8 ms, **4,3 ± 0,3 ms** gagnées (témoin −0,7 ± 1,0) ; plage et terre (`am`), 69,9 ms, **2,4 ± 0,3 ms** (témoin +0,2 ± 0,4). La moitié du plafond. M1 Max,
+  bridé par la chaleur (GPU à 850 MHz sur 1 296) : 27,8 et 36,9 ms ; 2,4 et 2,5 ms gagnées, mais le témoin penche de 1,1 et 0,9 ms du même côté. Retenu : **entre 1,3 et 2,5 ms**.
 - **Même image** (`sea-under`, M1 Max) : le sol et l'eau calculés deux fois dans une même image, avec et sans, comparés bit pour bit. 0 pixel dans cinq vues ; à la plage 0 à 2 pixels lointains, autant que sans rien changer (0 à 4). Défaut injecté : 115 385 pixels, vu.
 - **Rare** : une image a rendu toutes ses tuiles au noyau du sol nu au début de la mesure de kerr-mini (au moins une sur trente) ; elle reste juste, le gain perdu ce coup-là. Compté ensuite image par image sur M1 Max, vue `es` tenue 30 s : 0 sur 659. Cause pas établie.
 
