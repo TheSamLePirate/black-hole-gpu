@@ -19,6 +19,9 @@ import { NO_ID, NO_MOTION, TERRAIN_RASTER_FORMAT, TERRAIN_RASTER_ID_FORMAT, TERR
 import { TERRAIN_RASTER_UNIFORM_BYTES } from "./terrain-raster-frame";
 import { RASTER_CODE, RASTER_CODE_SCALE } from "./terrain-raster-hint";
 
+/** a bridge's cable keeps this share of its pixels at least, however thin: one in three (meshShade's draw), a pale line that holds */
+const CABLE_LEAST = 0.334;
+
 /** The proxies' detail: trees nearer than `nearM` [m] get the near ones (with their trunk), the rest the far ones — a
  *  round crown's icosahedron of 80 or 20 faces, or an octahedron of 8. Measured (Tarifa, the scenery high and very far,
  *  docs/progress/raster-aaa/ETAPE-1.md): the far octahedra halve the visibility pass (8.4 → 4.6 ms) for 1.2 ms more
@@ -835,7 +838,8 @@ fn meshLeaf(tri: u32) -> f32 {
     let w = f32(tg & 0x7ffu) / 100.0;
     let half = max(0.5 * w, 0.5 * px);
     let side = select(-1.0, 1.0, (id & 1u) == 1u);
-    o.pyl = vec4f(w / (2.0 * half), sc.misc.x, side, w);
+    // (x: its width in pixels — its coverage under one, what meshShade rounds it by over two)
+    o.pyl = vec4f(w / px, sc.misc.x, side, w);
     let c0 = (vi / 3u) * 3u;
     let q0 = meshVertex(c0);
     let q1 = meshVertex(c0 + 1u);
@@ -974,9 +978,21 @@ fn meshShade(v: MV) -> vec4f {
   // (Q8 D1: a pylon's lattice — its legs at its faces' edges, a girt every 4 m, an X in each bay, members ~0.3 m — its gaps open
   // while a member spans a pixel or more; past that its silhouette whole, no shimmer)
   let fw = max(length(dpdx(v.pyl.xyz)), length(dpdy(v.pyl.xyz)));
+  // (a bridge's cable: one pixel in three along it, the next one the next frame, before any other — drawn at random, the faint ones left
+  // holes longer than the history's 3 × 3 range, which dropped them: dots, or nothing, 31 Dec 2026 —; a third of its pixels at least, up to
+  // 4 km, less and less to 8. misc.x + 0.5: the old draw, for the comparisons)
+  let steep = abs(dpdx(v.pyl.z)) > abs(dpdy(v.pyl.z));
+  // (the frame's number interpolated: a hair under it, at times)
+  let atRandom = fract(v.pyl.y + 0.1) > 0.35;
   if (v.bridge > 3.5 && v.bridge < 5.5) {
-    let h = fract(sin(dot(floor(v.clip.xy) + vec2f(v.pyl.y * 7.31, 0.0), vec2f(12.9898, 78.233))) * 43758.547);
-    if (h > v.pyl.x) { discard; }
+    var h = fract(sin(dot(floor(v.clip.xy) + vec2f(v.pyl.y * 7.31, 0.0), vec2f(12.9898, 78.233))) * 43758.547);
+    var keep = v.pyl.x;
+    if (v.bridge > 4.5 && !atRandom) {
+      let along = u32(select(v.clip.x, v.clip.y, steep)) + u32(v.pyl.y + 0.1);
+      h = (f32(along % 3u) + h) / 3.0;
+      keep = max(keep, ${CABLE_LEAST} * (1.0 - smoothstep(4000.0, 8000.0, d)));
+    }
+    if (h > keep) { discard; }
   }
   if (v.bridge > 2.5 && v.bridge < 3.5 && fw < 0.3) {
     let H = v.pyl.w;
@@ -1000,7 +1016,8 @@ fn meshShade(v: MV) -> vec4f {
   // two pixels or more — its coverage whole —, its distance that of a cylinder's front across it (pyl.z the side −1 … 1, pyl.w its
   // diameter): rasterNormal rebuilds a round normal from it, lit and shaded as a round cable; under that, its coverage alone as before)
   var dist = d;
-  if (v.bridge > 4.5 && v.bridge < 5.5 && v.pyl.x > 0.999) {
+  // (31 Dec 2026: from two pixels indeed — from one, as it was, the normal found no surface beside it: black dashes along the main cable)
+  if (v.bridge > 4.5 && v.bridge < 5.5 && v.pyl.x > select(2.0, 0.999, atRandom)) {
     let a = clamp(v.pyl.z, -1.0, 1.0);
     dist = d - 0.5 * v.pyl.w * sqrt(max(1.0 - a * a, 0.0));
   }
@@ -1561,6 +1578,8 @@ export class SceneryRaster {
   clock = 0;
   /** (Q8 D1) the renderer's frame count (the conductors' coverage draw) */
   frame = 0;
+  /** a measuring lever: true, the bridges' cables drawn at random by their coverage, as before 31 Dec 2026 */
+  cablesAtRandom = false;
   /** (Q8 D1) where the surface wind blows from at the scenery [° from north] — the turbines face it */
   windFrom = TURBINE_FACING;
   /** (V2e — F1) the wind the near trees sway in: towards east, north (unit), strength (0 calm … 2) — renderer.ts sets it */
@@ -2575,7 +2594,7 @@ export class SceneryRaster {
     // (north.w — unread here as P.scenery's —: the game's clock for the turbines' blades — Q8 D1)
     this.sceneryOut[7] = this.clock;
     // (misc.x: the frame's number — the conductors' coverage draw, a fresh one each frame — Q8 D1)
-    this.sceneryOut[20] = this.frame % 4096;
+    this.sceneryOut[20] = (this.frame % 4095) + (this.cablesAtRandom ? 0.5 : 0);
     // (V2e — F1: the wind the near trees sway in — towards on the frame's axes, its strength; forest.wgsl forestWind)
     this.sceneryOut[21] = this.sway[0];
     this.sceneryOut[22] = this.sway[1];
