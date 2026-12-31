@@ -34,6 +34,12 @@ const PLACE = { lat: 37.8165, lon: -122.47905 },
   TOP_M = 125;
 const M_PER_LON = 111_320 * Math.cos((PLACE.lat * Math.PI) / 180);
 afterAll(stopServer);
+/** the place's data in, its scenery drawn: asked right after a jump, « settled » is still the place before's, its scenery not made yet */
+const settled = async (app: App, label: string, o: { maxMs: number }) => {
+  await app.waitFor(`!!__bh.renderer.sceneryRaster && __bh.renderer.earthScenery.stats().status === "ready"`, 90_000);
+  await Bun.sleep(1000);
+  await app.dataSettled(label, o);
+};
 
 test.skipIf(!E2E)(
   "the Golden Gate's suspenders, thinner than a pixel: whole lines",
@@ -59,7 +65,7 @@ test.skipIf(!E2E)(
         await app.step(`${d} m`);
         const pitch = (Math.atan2((LOW_M + TOP_M) / 2 - EYE_M, d) * 180) / Math.PI;
         await app.js(`(Object.assign(__cables, { on: 1, v: 0, n: 0, d: ${d}, pitch: ${pitch} }), 1)`);
-        await app.dataSettled(`${d} m`, { maxMs: 60_000 }).catch((x) => console.log(`  (${d} m: ${String(x).slice(0, 160)})`));
+        await settled(app, `${d} m`, { maxMs: 60_000 }).catch((x) => console.log(`  (${d} m: ${String(x).slice(0, 160)})`));
         for (const draw of ["random", "today"] as const)
           for (const v of [0, 30]) {
             await app.js(
@@ -115,7 +121,7 @@ test.skipIf(!E2E)(
         await app.js(`(() => { __bh.game.setDate("2026-06-21T08:30:00Z"); const C = __cables; C.on = 0; C.v = C.n = 0;
           C.eye = (n) => { const lat = ${s.eye[0]} + n / 111320, lon = ${s.eye[1]}; __bh.film.eye(lat, lon, ${s.eye[2]} + __bh.sys.geoid(lat, lon), ${heading}, ${pitch}, ${FOV}, 0, "earth"); __bh.touch(); };
           return 1; })()`);
-        await app.dataSettled(s.id, { maxMs: 60_000 }).catch((x) => console.log(`  (${s.id}: ${String(x).slice(0, 160)})`));
+        await settled(app, s.id, { maxMs: 60_000 }).catch((x) => console.log(`  (${s.id}: ${String(x).slice(0, 160)})`));
         for (const draw of ["random", "today"] as const)
           for (const v of [0, 30]) {
             await app.js(
@@ -143,8 +149,11 @@ test.skipIf(!E2E)(
         await app.js(
           `(Object.assign(__cables, { on: 1, v: 0, n: 0, d: 700, pitch: ${pitch}, heading: ${view === "pont" ? 270 : 120} }), 1)`,
         );
-        await app.dataSettled(`coût ${view}`, { maxMs: 60_000 }).catch(() => {});
+        await settled(app, `coût ${view}`, { maxMs: 60_000 }).catch(() => {});
         await app.snap(`${OUT}/cost-${view}.png`);
+        // (a pair not kept first: a view just reached costs up to 1 ms more, whatever the draw — the code before, against itself, 31 Dec 2026)
+        await app.js("(globalThis.__near = { a: () => 0, b: () => 0, times: 1 }, 1)");
+        await app.js(await Bun.file("tests/e2e/lib/near-cost.js").text());
         for (const first of ["today", "random"]) {
           const set = (random: boolean) => `() => (__bh.renderer.sceneryRaster.cablesAtRandom = ${random})`;
           await app.js(`(globalThis.__near = { a: ${set(first === "random")}, b: ${set(first === "today")}, times: 3 }, 1)`);
