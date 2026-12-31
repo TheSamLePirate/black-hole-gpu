@@ -753,7 +753,7 @@ n’a pas empêché l’envoi par rsync ni l’exécution du code courant ; aucu
 
 ## 14. « ATLANTIS », le documentaire de la navette (27 décembre 2026)
 
-**Publication** : à venir sur la chaîne YouTube de Sam, après « Le bord de mer » (dit le 31 décembre 2026 ; lien à ajouter ici).
+**Publié le 31 décembre 2026** sur la chaîne YouTube de Sam : <https://youtu.be/tmUTJ6R5eKQ> (deuxième version, 4 min 07, HDR10). Déclarations : pas pour enfants, voix faite par une IA.
 
 `scripts/media/promo-shuttle.e2e.test.ts` (outil média) filme six chapitres, chacun dans son dossier ; `this-is-earth-montage.ts --film atlantis`
 les monte (31 plans, titres, légendes, musique, radio, cartons, générique) ; `montage-sound.ts` fait la bande-son. Les caméras sont celles du jeu
@@ -820,7 +820,7 @@ image par image a trouvé cinq défauts que la première version avait déjà, t
 
 ## 15. « SOHO — Trente et un ans face au Soleil », le documentaire de la sonde (29 décembre 2026)
 
-**Publication** : à venir sur la chaîne YouTube de Sam, après « Le bord de mer » (dit le 31 décembre 2026 ; lien à ajouter ici).
+**En ligne le 31 décembre 2026** sur la chaîne YouTube de Sam, version complète : <https://youtu.be/lowC3jo8foA> (HDR ; lien ouvert et vérifié à 05:42, heure de Paris). Déclarations : pas pour enfants, voix faite par une IA.
 
 Demande de Sam : « le film documentaire parfait sur SOHO, toute l'histoire », tourné sur le Mac mini, dit en français. Un film raconté par une voix, fait d'une
 quinzaine de minutes de plans du jeu et des images prises par SOHO elle-même.
