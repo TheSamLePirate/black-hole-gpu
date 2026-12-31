@@ -406,7 +406,7 @@ c.docked;                                   // true ; c.undock() pour repartir (
 - À la main (leçon « Le plané et la piste ») : **⌫** relâche l'autopilote de rentrée (ou **⇧F4** pour le voler
   assisté, en suivant son directeur) ; le Ranger vole **déjà en mode avion** (lâché, il tient sa pente ; **F** passerait
   au mode « ordinateur de vol ») ; le vecteur vitesse sur le point de visée (le losange du HUD Approche), **G** — le train sorti
-  **avant 500 m** —, arrondi à **14 m**, toucher **sous 3 m/s** ; manette à 0 sur les roues = freins.
+  **avant 500 m** (oublié, l'alarme sonne à 152 m, une demi-minute avant le sol) —, arrondi à **14 m**, toucher **sous 3 m/s** ; manette à 0 sur les roues = freins.
 
 ![La rentrée volée : couloir, charge, chaleur](progress/145_entry_flown.jpg)
 
@@ -1057,7 +1057,7 @@ repose sur les quatre blocs plats des coins de sa coque (±6,1 ; −0,15 ; 4,6 e
 manœuvre seul (G est refusé) : en approche, en atterrissage ou en rentrée, sorti sous 600 m ; au **décollage** (`takeoff`, la
 mise en orbite depuis le sol), rentré dès 15 m au-dessus du sol (depuis le 4 déc. 2026 ; avant, la règle de l'atterrissage le
 laissait sorti jusqu'à 600 m — `tests/takeoff-flight.test.ts`). **L'alarme** « GEAR UP · TOO LOW » (`game/gear-warn.ts`) : train rentré,
-sous 152 m sol et 200 m/s, en descente ; il reste alors 36 s au Ranger et 25 s à la navette avant de toucher, en planant vers Edwards
+sous 152 m sol et 200 m/s, en descente (1 m/s au moins : un passage bas en palier ne la déclenche pas ; coupée par **Entrée**, elle ne resonne qu'à la descente suivante) ; il reste alors 36 s au Ranger et 25 s à la navette avant de toucher, en planant vers Edwards
 (du 16 nov. au 31 déc. 2026, le seuil d'un avion de ligne, 98 m/s, la rendait muette pour eux — `tests/gear-warn.test.ts`).
 
 Départ de la flotte (`src/fleet.ts` `fleetStart`) : l'Endurance en orbite circulaire à 800 km, 40° derrière l'ISS dans

@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { GEAR_WARN, GearWarn } from "../src/game/gear-warn";
+import { MasterCaution } from "../src/ui/hud/alerts";
 import { resetFlights } from "./helpers/flight";
 import { glideFrom } from "./helpers/glide";
 
@@ -86,6 +87,39 @@ test("an aeroplane keeps its own speed: a glider's 150 m/s, coming down low, say
   // (a fast low pass, or level: none for a glider either)
   expect(new GearWarn().step({ ...i, glider: true, speed: 230 })).toBe(false);
   expect(new GearWarn().step({ ...i, glider: true, vs: 0.5 })).toBe(false);
+});
+
+test("low and fast, level or climbing: silence, for the gliders as for the aeroplanes — a level pass wavering about zero too", () => {
+  for (const [glider, speeds] of [
+    [true, [120, 160, 199]],
+    [false, [70, 97, 140]],
+  ] as const)
+    for (const speed of speeds)
+      for (const agl of [15, 60, 150])
+        for (const vs of [0, 0.5, 4, 20]) expect(new GearWarn().step({ ...air, glider, speed, agl, vs })).toBe(false);
+  const w = new GearWarn();
+  for (let k = 0; k < 600; k++) expect(w.step({ ...air, glider: true, speed: 180, agl: 60, vs: 0.8 * Math.sin(k / 9) })).toBe(false);
+});
+
+test("a low pass wanted, the alarm silenced: it does not ring again while the pass goes on, but does for the next descent", () => {
+  const w = new GearWarn(),
+    m = new MasterCaution();
+  let rings = 0;
+  const fly = (vs: number, agl = 60) => {
+    const on = w.step({ ...air, glider: true, speed: 180, agl, vs });
+    const { sound } = m.update(on ? [{ id: "gear", level: "warning" }] : []);
+    if (sound) rings++;
+    return sound;
+  };
+  expect(fly(-6)).toBe(true);
+  // (the pilot's Enter)
+  m.acknowledge();
+  rings = 0;
+  for (let k = 0; k < 600; k++) fly(0.9 * Math.sin(k / 9), 60 + 5 * Math.sin(k / 30));
+  expect(rings).toBe(0);
+  // (up and away, then down again: a new one)
+  fly(12, 400);
+  expect(fly(-6)).toBe(true);
 });
 
 test("a placing in the air straight from the ground is no take-off: the alarm armed at once", () => {

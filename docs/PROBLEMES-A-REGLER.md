@@ -3519,7 +3519,7 @@ et convergée. Non lié au cache : les données sont les mêmes, seule l'attente
 
 - **Prouvé** par le vol simulé, plané vers Edwards : à 152 m sol, le Ranger vole à 175 m/s et la navette à 154 ; ils touchent à 133 et 116. Le seuil était de 98 m/s pour tous, celui d'un avion de ligne. Aucune alarme jusqu'au ventre.
 - **Depuis** le 16 novembre (`21618024f`, l'entrée suivante) : avant, 300 m et 150 m/s. La sortie automatique du train est coupée par défaut : tout atterrissage à la main était concerné.
-- **Réglé** : 200 m/s pour ces deux appareils, la même hauteur. Le train sort en 8 s ; il reste 36 s au Ranger, 25 s à la navette. Les avions gardent leur seuil.
+- **Réglé** : 200 m/s pour ces deux appareils, la même hauteur. Le train sort en 8 s ; il reste 36 s au Ranger, 25 s à la navette. Les avions gardent leur seuil. L'alarme demande une descente d'au moins 1 m/s : un passage bas en palier ne sonne pas, et coupée par Entrée elle ne resonne pas à chaque creux.
 - **Gardes** : `tests/gear-warn.test.ts`, les deux planés en entier, train rentré puis sorti. L'e2e `gear` cherchait encore l'ancienne règle, à 250 m : il se place à 140 m.
 
 ## ~~L'alarme « GEAR UP · TOO LOW » en montée après le décollage et en croisière rapide~~ (relevé le 16 novembre 2026, captures des parcours-*, règle 13) — réglé le même jour (`game/gear-warn.ts`)
