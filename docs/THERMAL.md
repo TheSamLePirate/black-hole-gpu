@@ -68,19 +68,22 @@ ssh -t kerr-mini sudo sh ~/.local/share/kerr-thermal/install-root.sh    # Sam, u
 
 Après un changement dans `tools/mac-thermal/`, relancer `install` (sur chaque Mac) ; la moitié root ne change que si
 `powermetrics-feed.sh` change. Pour retirer : `bun scripts/thermal.ts uninstall [--host h]` et
-`sudo sh ~/.local/share/kerr-thermal/install-root.sh --uninstall`. Le PC Windows n'a pas ce service : l'outil lit
-les capteurs d'Apple Silicon. Il a sa propre surveillance, ci-dessous.
+`sudo sh ~/.local/share/kerr-thermal/install-root.sh --uninstall`. Une machine Windows n'a pas ce service : l'outil lit
+les capteurs d'Apple Silicon. Elle a sa propre surveillance, ci-dessous.
 
-## Le PC Windows (louis-pc) : surveillé pendant chaque job, arrêté avant le bridage
+## Un PC Windows : surveillé pendant chaque job, arrêté avant le bridage
+
+**Aucun dans le lab depuis le 25 décembre 2026** (louis-pc retiré, `--host louis-pc` refusé). Le code reste pour une prochaine machine
+Windows ; ce qui suit a été réglé et mesuré sur louis-pc.
 
 Demande de Sam, 23 déc. 2026 : le PC ne doit pas trop chauffer, et surtout ne pas atteindre le bridage du processeur. **Rien n'y est
 installé** : `scripts/lib/win-heat.ts` lit toutes les 5 s les compteurs de Windows (zone thermique, limite passive, puissance RAPL du
 processeur) et `nvidia-smi`.
 
 ```sh
-bun scripts/thermal.ts --host louis-pc                        # un relevé
-bun scripts/thermal.ts watch --host louis-pc --minutes 10     # en direct (sans --minutes : jusqu'à Ctrl-C), --json aussi
-bun scripts/remote.ts --host louis-pc run --max-cpu 90 -- …   # une limite plus basse pour ce job (jamais plus haute)
+bun scripts/thermal.ts --host <nom>                        # un relevé
+bun scripts/thermal.ts watch --host <nom> --minutes 10     # en direct (sans --minutes : jusqu'à Ctrl-C), --json aussi
+bun scripts/remote.ts --host <nom> run --max-cpu 90 -- …   # une limite plus basse pour ce job (jamais plus haute)
 ```
 
 Le lanceur du PC (`scripts/remote-runner.ts`, `watchHeat`) s'en charge lui-même pour chaque job GPU, même en file et sans ce Mac :

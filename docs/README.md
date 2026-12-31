@@ -110,7 +110,7 @@ Anglais et français (`.fr.md`) quand les deux existent. Ils décrivent les touc
 | [E2E-CATALOGUE.md](E2E-CATALOGUE.md) | Chaque fichier e2e : ce qu'il prouve, sa durée |
 | [progress/verification/tri-e2e.md](progress/verification/tri-e2e.md) | Chaque fichier e2e par ce qu'on sait de lui : vert, rouge, jamais relancé (`bun scripts/e2e-verdicts.ts --triage`) |
 | [BH-API.md](BH-API.md) | (voir 2.3) |
-| [REMOTE-TESTS.md](REMOTE-TESTS.md) | kerr-mini et louis-pc : `scripts/remote.ts`, files d'attente, résultats |
+| [REMOTE-TESTS.md](REMOTE-TESTS.md) | kerr-mini : `scripts/remote.ts`, files d'attente, résultats (le PC Windows : retiré le 25 décembre 2026) |
 | [CLOUD-GPU.md](CLOUD-GPU.md) | Le jeu sur un NVIDIA L4 de Google Cloud, joué depuis le Mac par Moonlight/Sunshine (`scripts/cloud-gpu.ts`) : machine vWS, pilote GRID, Xorg sans écran, sécurité, ce qui a été vu (21 déc. 2026) |
 | [FLIGHTLAB.md](FLIGHTLAB.md) | Campagnes d'autopilotes notées (`scripts/flightlab.ts`) |
 | `scripts/patch.ts` (outil, pas un document) | Modifications scriptées tout ou rien, tolérantes au reformatage de Biome : à utiliser plutôt qu'un remplacement Python (CLAUDE.md « Modifications scriptées ») |
@@ -180,6 +180,7 @@ d'implémenté). Abandonné : PLAN-ELECTRON (pas de fichier). Les autres sont te
 | [ANALYSE-MER-LITTORAL-VEGETATION-2026-11-10.md](ANALYSE-MER-LITTORAL-VEGETATION-2026-11-10.md), [progress/mer-vegetation/](progress/mer-vegetation/) | Analyse de web-ocean et BakedVoxelLighting (10 nov.) : ce que nous reprenons pour la mer, le littoral et la végétation, mesures comparées, captures ; plans touchés : PLAN-REFRACTION-HORIZONS §0.4, stratégie §23 |
 | [ETUDE-SOL-SOUS-LA-MER-2026-12-30.md](ETUDE-SOL-SOUS-LA-MER-2026-12-30.md) | Étude datée (30 déc. 2026) : ce que coûterait de laisser aux polders et aux grands bassins leur hauteur sous zéro (la règle `max(H, 0) + N`) — à décider par Sam |
 | [PLAN-CE-QUI-FLOTTE.md](PLAN-CE-QUI-FLOTTE.md) | Plan daté (30 déc. 2026, branche `feat/flotte`) : les appareils posés sur l'eau et les bateaux au mouillage, sur la Terre et sur Edmunds — une seule flottaison, les limites au contact, les lots F0 à F6 |
+| [PLAN-MER-OPTIM.md](PLAN-MER-OPTIM.md) | Plan daté (30 déc. 2026, branche `feat/mer-optim`) : optimiser la mer sur la Terre et sur Edmunds — la part de chaque poste par coupes sur l'image entière, les lots faits, l'ordre proposé avec le plafond de chacun |
 | [PLAN-MER-EDMUNDS-AAA.md](PLAN-MER-EDMUNDS-AAA.md) | Plan daté (30 déc. 2026, branche `feat/mer-edmunds`) : la même mer sur Edmunds — un contrat par monde, la houle, le fond redessiné sans toucher la terre, la parité avec la Terre, les lots |
 | [PLAN-MER-PROCHE-AAA.md](PLAN-MER-PROCHE-AAA.md) | Plan daté (29 déc. 2026, branche `feat/mer-aaa`) : la mer d'Overclock.js près du rivage et sous l'eau, dans le jeu — architecture, lots, coûts, ce qui reste |
 | [ETUDE-MER-EDMUNDS.md](ETUDE-MER-EDMUNDS.md) | Étude datée (30 déc. 2026), en lecture seule : la mer proche sur Edmunds — cinq rivages de référence, l'eau d'aujourd'hui, la parité effet par effet, le raccord à écrire ; rien vérifié à l'image |

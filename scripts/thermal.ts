@@ -8,7 +8,7 @@
 //   bun scripts/thermal.ts doctor [--host kerr-mini | --all]               the agent, the root feed, macmon, the files' age
 //   bun scripts/thermal.ts install [--host kerr-mini]                      the user half (LaunchAgent, no sudo) — then once,
 //                                                                          by hand, the root half's sudo command it prints
-//   bun scripts/thermal.ts [status | watch [--minutes n]] --host louis-pc  the Windows PC's, read over ssh (lib/win-heat.ts), --json too
+//   bun scripts/thermal.ts [status | watch [--minutes n]] --host <name>    a Windows machine's, read over ssh (lib/win-heat.ts), --json too
 //   bun scripts/thermal.ts uninstall [--host kerr-mini]                    the agent removed (the root half: install-root.sh --uninstall)
 //
 // The service: the LaunchAgent org.samlepirate.kerr-thermal (`bun mac-thermal.js service`: one macmon streaming,

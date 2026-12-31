@@ -34,8 +34,9 @@ describe.skipIf(!E2E)("on foot: the way back aboard", () => {
     expect(await app.js<string | null>(`__bh.camera.character.disembark()`)).toBeNull();
     await app.waitFor(`/\\d m · /.test(document.querySelector(".fh-craft b")?.textContent ?? "")`, 15_000);
     // (off, at a run, then along the craft)
-    await app.js(`(__bh.camera.character.move(1, 0, 5, true), 1)`);
-    await app.waitFor(`parseFloat(document.querySelector(".fh-craft b").textContent) > 20`, 30_000);
+    await app.js(`(__bh.camera.character.move(1, 0, 8, true), 1)`);
+    // (4 m a second)
+    await app.waitFor(`parseFloat(document.querySelector(".fh-craft b").textContent) > 24`, 30_000);
     await app.js(`(__bh.camera.character.move(0, 1, 2, true), 1)`);
     await Bun.sleep(2500);
     const off = await said();

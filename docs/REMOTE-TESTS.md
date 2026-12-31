@@ -1,4 +1,4 @@
-# Les tests à distance — le Mac mini et le PC Windows
+# Les tests à distance — le Mac mini
 
 Les suites e2e, les vols scriptés et les mesures prennent des minutes et occupent le GPU. Le **Mac mini**
 du réseau (un M1, alias ssh `kerr-mini`) les fait pendant que ce Mac continue le travail.
@@ -38,29 +38,21 @@ mesuré : 0,6 ms de ping, ~900 Mb/s. Un nouvel adaptateur USB reçoit son propre
 
 ---
 
-## Le PC Windows (louis-pc)
+## Un PC Windows (louis-pc, retiré le 25 décembre 2026)
 
-Depuis le 22 déc. 2026 le lab a une troisième machine : le **portable de Louis** (MSI, RTX 4060 Laptop 8 Go et
-Intel UHD, i5-12450H, 16 Go, Windows 11 Famille, écran 1366×768 à 144 Hz), sur le Wi-Fi de la maison (alias ssh
-`louis-pc` dans `~/.ssh/config` : 192.168.1.24, utilisateur `louis`, clé seule). C'est la machine de Louis :
-rien ne s'y installe sans l'accord de Sam. Mêmes commandes, avec `--host louis-pc` :
+**Le lab n'a plus de machine Windows.** Le portable de Louis (MSI, RTX 4060 Laptop 8 Go et Intel UHD, i5-12450H, 16 Go,
+Windows 11 Famille, écran 1366×768 à 144 Hz) y a servi du 22 au 25 décembre 2026. `--host louis-pc` est refusé, avec cette
+date ; le moniteur et le dashboard ne l'interrogent plus, l'historique du dashboard garde ses anciens runs.
 
-```bash
-bun run e2e --host louis-pc smoke                 # un e2e, plein écran sur le PC, journal ici en direct
-bun scripts/remote.ts --host louis-pc doctor      # sa santé : session ouverte, Chrome, GPU, veille, clone en LF
-bun scripts/remote.ts --host louis-pc status      # ses jobs
-bun scripts/lab-monitor.ts                        # ce Mac, le mini et le PC (--host louis-pc : le PC seul)
-```
+Restent : la classe de joueur `louis-pc` et ses profils (`src/quality/`), pour les joueurs qui ont cette carte ; ses relevés datés ;
+et le code Windows des outils, pour une prochaine machine : l'ajouter à `HOSTS` avec `os: "windows"` rebranche les commandes, pas le dashboard. La suite
+dit ce qu'il a fallu, au passé pour ce qui était réglé sur ce PC.
 
-Le dashboard (`bun run dashboard`) le montre aussi : sa carte, son « Doctor (pc) », et « louis-pc » comme
-destination d'un run.
+**Sa chaleur était surveillée pendant chaque job GPU, et le job arrêté avant le bridage** ([THERMAL](THERMAL.md), « Un PC Windows »).
 
-**Sa chaleur est surveillée pendant chaque job GPU, et le job arrêté avant le bridage** ([THERMAL](THERMAL.md), « Le PC Windows ») ;
-en direct : `bun scripts/thermal.ts watch --host louis-pc`. Un e2e plafonné à 60 images/s le chauffe moins.
+Ce qu'il lui fallait, et ce qui y a été réglé (22 déc. 2026) :
 
-Ce qu'il lui faut, et ce qui y a été réglé (22 déc. 2026) :
-
-- **Le capot ouvert, branché, la session de Louis ouverte.** Sur secteur, l'écran ne s'éteint plus, le PC ne se
+- **Le capot ouvert, branché, la session ouverte.** Sur secteur, l'écran ne s'éteint plus, le PC ne se
   met plus en veille et ne redemande plus le mot de passe (`powercfg`, valeurs d'avant : écran 5 min, veille
   10 min, mot de passe au réveil) ; sur batterie, rien n'a changé : il se verrouille et le jeu se met en pause.
 - **Chrome sur la carte NVIDIA.** Windows donnait la puce Intel à Chrome (le jeu affichait « puce graphique
@@ -73,8 +65,7 @@ Ce qu'il lui faut, et ce qui y a été réglé (22 déc. 2026) :
   dans `docs/perf/kerr-bench/kerr-bench-louis-pc-rtx-4060-laptop-complete-2026-12-21.json`.
 
 L'ancien PC Windows du lab, **kerr-pc** (RTX 5070 Ti, par Tailscale), en est sorti le 16 déc. 2026 (D20) ; ses
-mesures restent dans les docs, marquées comme siennes. L'outillage Windows ci-dessous, retiré avec lui, est
-revenu pour louis-pc.
+mesures restent dans les docs, marquées comme siennes.
 
 Ce qui change sous Windows (les hôtes : [scripts/lib/lab-hosts.ts](../scripts/lib/lab-hosts.ts)) :
 
@@ -94,7 +85,7 @@ Ce qui change sous Windows (les hôtes : [scripts/lib/lab-hosts.ts](../scripts/l
   la sortie et rapatrier réessaient jusqu'à `KERR_LINK_PATIENCE_S` (20 min sous Windows, 2 min pour les Macs),
   en le disant toutes les 30 s ; `start` n'est jamais renvoyé (un lien coupé pendant le lancement se suit pour
   voir si le run tourne). Le run continue là-bas pendant la coupure ; s'il faut abandonner le suivi,
-  `remote.ts --host louis-pc fetch <id>` le rapatrie plus tard.
+  `remote.ts --host <nom> fetch <id>` le rapatrie plus tard.
 - **Les processus.** Ni ps, ni pkill, ni groupes : `Win32_Process` par PowerShell et `taskkill /T`
   ([scripts/lib/procs.ts](../scripts/lib/procs.ts)) — pour les e2e, les bancs, le verrou Chrome, le monitor.
 - **Les fins de ligne.** Git pour Windows convertit en CRLF par défaut (`core.autocrlf true`), et le

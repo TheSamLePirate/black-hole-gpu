@@ -2692,6 +2692,9 @@ var<private> REL_SH: f32 = 1.0;
 var<private> HZ_SKIP: bool = false;
 var<private> EDM_H: f32 = -1e9; // (near Edmunds: the ground's height [m] — its strata & biomes, planetAlbedo)
 var<private> EDM_DEPTH: f32 = 0.0; // (near Edmunds: bathymetric water depth [m] on inland seas & canyon rivers)
+var<private> EDM_OVER: f32 = 0.0; // (its ground's height over the sea there [m], under it less than 0)
+// (Edmunds's relief at the raster's point [m], as read there: its direction, its height)
+var<private> RELIEF_HELD: vec4f = vec4f(0.0, 0.0, 0.0, -1e9);
 var<private> EDM_CANYON: f32 = 0.0; // (near Edmunds: incised canyon intensity 0..1 for AO & oasis floor)
 var<private> EDM_SLOPE: f32 = 0.0; // (near Edmunds: 1 - dot(n, up) so strata appear only on steep cliffs)
 var<private> EDM_ROUGH: f32 = 0.78; // (near Edmunds: per-biome PBR roughness)
@@ -4990,10 +4993,15 @@ fn reliefStep(surf: u32, q: vec3f, foot: f32, mR: f32, tSec: f32) -> f32 {
   if (!hasDem(surf)) { return base; }
   return base + demFine(q, foot, true);
 }
+// Edmunds's ground cut in parts, a measure (PLAN-MER-OPTIM): liteSkip's bits that only the Earth's ground reads, theirs on this world —
+// 64 the relief's normal, 128 the relief read and marched as before 30 Dec 2026, 256 the water's depth its own point's, 32 the clouds' shadow, 262144 the fine ground and its ripples, 131072 the whole of it (a flat colour); its rocks are 512, its
+// shadows 4, as everywhere
+fn edmCut(bit: u32) -> bool { return gargantuaNear() && (liteSkip() & bit) != 0u; }
 // Edmunds' planet-scale climate & tectonic fields (terrain.ts edmundsMacro, identical — cached over ~25 km so nearShadow & reliefNormal evaluate it ONCE):
 // col[0] = (landRaw, humid, tect, volc), col[1] = (polar, erg, oasis, mesaZone)
 fn edmundsMacro(q: vec3f) -> mat2x4f {
   if (dot(q, EDM_MACRO_Q) > 0.99999) { return EDM_MACRO_C; }
+
   var n = array<f32, 6>(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
   let freqs = array<f32, 6>(2.2, 2.2, 2.9, 4.2, 4.4, 6.8);
   let offs = array<f32, 6>(5.7, 19.3, 1.1, 8.1, 5.2, 13.4);
@@ -5049,6 +5057,12 @@ const SEABED_LENGTH = 0.8;
 fn edmundsSeabed(depth: f32, landRaw: f32) -> f32 {
   if (depth <= 0.0) { return 0.0; }
   return depth + SEABED_DROP * smoothstep(0.06, 0.02, landRaw) * (1.0 - exp(-depth / SEABED_LENGTH));
+}
+// The highest ground that climate M can make [m] (terrain.ts edmundsCeil, identical): each layer of edmundsRelief at its most
+fn edmundsCeil(M: mat2x4f) -> f32 {
+  let tect = M[0].z; let volc = M[0].w;
+  return max(M[0].x * 1250.0, 0.0) + 850.0 * M[1].w + 4300.0 * tect * tect + 1850.0 * volc
+    + 130.0 + 230.0 * tect + 150.0 * volc + 95.0 * M[1].w + 44.0 * M[1].y + 32.0 + 280.0 * M[1].x;
 }
 fn edmundsRelief(q: vec3f, foot: f32, mR: f32) -> f32 {
   let M = edmundsMacro(q);
@@ -5143,6 +5157,7 @@ fn edmundsRelief(q: vec3f, foot: f32, mR: f32) -> f32 {
     h = mix(h, 380.0, flat);
   }
   if (!NO_OWN) {
+    EDM_OVER = h;
     EDM_DEPTH = edmundsSeabed(-h, landRaw);
     EDM_CANYON = canyon;
   }
@@ -5395,8 +5410,12 @@ fn reliefNormal(surf: u32, qb: vec3f, t: f32, tSec: f32, minFoot: f32) -> vec3f 
   let t2 = cross(qb, t1);
   // (the three samples in a loop: one copy of the relief — P9; countdown j=2,1,0 leaves EDM_DEPTH/EDM_CANYON/MANN_CREV exact at qb)
   var hs: array<f32, 3>;
+  // (the raster's pixel has read this very point just before — bodyLite —: not read again)
+  let held = RELIEF_HELD.w > -1e8 && all(RELIEF_HELD.xyz == qb) && minFoot == 0.0 && !edmCut(128u);
+  let own = vec2f(EDM_DEPTH, EDM_CANYON);
   for (var jj = 0u; jj < 3u; jj++) {
     let j = 2u - jj;
+    if (held && j == 0u) { hs[0] = RELIEF_HELD.w; EDM_DEPTH = own.x; EDM_CANYON = own.y; continue; }
     let qj = select(qb, normalize(qb + select(t1, t2, j == 2u) * e), j > 0u);
     hs[j] = reliefBase(surf, qj, foot, mR, tSec);
   }
@@ -5554,6 +5573,8 @@ fn nearHorizon(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32) -> f32 {
   }
   return hz;
 }
+// Edmunds' second and third shadow steps [m]: the third a hair under the near reach where the map takes over (renderer.ts BODY_SUN_NEAR_M)
+const EDM_STEPS_M = vec2f(20.0, 31.99);
 fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f32 {
   // (the horizon map first — H3: the Sun under it, nothing else read —; earthNear's caller reads it itself, after its fade)
   var hz = 1.0;
@@ -5571,6 +5592,13 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
   let hmax = select(reliefTop(surf), reliefMax(surf) + demTop(q, select(6.0e4, 2.0e4, airless(surf))), hasDem(surf)) / mR;
   let p0 = q * (1.0 + h / mR);
   if (dot(L, q) < -0.2) { return 0.0; } // (the night side: in the planet's own shadow)
+  // (Edmunds: no higher than its climate here makes — it is the pixel's own for 28 km about, edmundsMacro's cache —, and the penumbra over it: a beach's
+  // ray was marched up to 6 km, through a relief of sixteen octaves a step, for mountains that are not there. The same image)
+  var top = vec2f(hmax, 0.0);
+  if (surf == 2u && !edmCut(128u)) {
+    let ceil = max(edmundsCeil(edmundsMacro(q)), 420.0);
+    if (ceil - h < 2.5e4 * dot(L, q)) { top = vec2f(min(hmax, (ceil + 1.0) / mR), 0.0087); }
+  }
   // (the steps' cheap ground against the point's own: their difference there taken off — no self-shadow)
   var b0 = 0.0;
   if (hasDem(surf)) { b0 = demFine(q, foot, true) - demFine(q, foot, false); }
@@ -5598,12 +5626,13 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
   var s = 1.0;
   // (Mars's — earthNear's, NEAR_KIND 2 —: from 8 m, steps a 0.4 longer — its relief has no occluder under a few metres, and a
   // low Sun's ray took its 56 steps through every lit pixel: a third of the frame at sunset)
+  var over1 = 1e9;
   var d = max(select(0.5, 8.0, marsLike() || surf == 2u), foot) / mR * exp2(0.3 * RND);
   for (var i = 0u; i < 56u; i++) {
     cost(2u);
     let pp = p0 + L * d;
     let r = length(pp);
-    if (r - 1.0 > hmax) { break; }
+    if (r - 1.0 > top.x + top.y * d) { break; }
     // (past the near reach: on where the ray leaves the map's patch — the map's shadow taken below)
     if (!resumed && d * mR > reach) {
       resumed = true;
@@ -5629,6 +5658,22 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
     let cl = (r - 1.0 - hh) * mR + 0.5 + select(0.01, 0.0025, surf == 2u) * d * mR;
     s = min(s, smoothstep(-1.0, 1.0, cl / (d * mR * 0.0087)));
     if (s <= 0.0) { break; }
+    // (Edmunds: from its first step to 20 m, then to 32 — its finest layer's waves are 70 m long, the ground there nearly a plane: three reads of sixteen
+    // octaves, half as far from a march in steps of 3 % as the six they replace, tests/edmunds-shadow-steps.test.ts. A centimetre's margin: in f32 a
+    // step could read as short of itself, and never leave)
+    if (surf == 2u && !edmCut(16384u)) {
+      if (d * mR < EDM_STEPS_M.y - 0.01) {
+        over1 = EDM_OVER;
+        d = select(EDM_STEPS_M.y, EDM_STEPS_M.x, d * mR < EDM_STEPS_M.x - 0.01) / mR;
+        continue;
+      }
+      // (the shore is drawn by the depth this march leaves behind it, 26 to 32 m towards the star by the frame's draw — a defect of before 30 Dec 2026,
+      // docs/PROBLEMES-A-REGLER.md: the point's own is behind liteSkip 256, for Sam to see —: left as it was, between the last two reads)
+      if (over1 < 1e9) {
+        EDM_DEPTH = edmundsSeabed(-mix(over1, EDM_OVER, 0.5 + 0.5 * RND), EDM_MACRO_C[0].x);
+        over1 = 1e9;
+      }
+    }
     // (the light probe's texels wide: its shadows coarser; Edmunds: tight 1.24 near < 800 m, fast 1.40 past the 2048² relief map)
     d *= select(select(select(select(select(1.23, select(1.24, 1.4, d * mR > 800.0), surf == 2u), 1.3, airless(surf)), 1.6, far), 1.4, marsLike()), 1.6, probeBeam > 0.0);
   }
@@ -5842,7 +5887,8 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
   let qb = hit.qb;
   let surf = u32(bodies[BV * k + 2u].z);
   let tSec = P.time.x * P.near5.w;
-  let n0 = select(normalize(fromBody(qb)), reliefNormal(surf, qb, t, tSec, 0.0), reliefMax(surf) > 0.0 && bodyKind(k) != 0u);
+  var n0 = normalize(fromBody(qb));
+  if (reliefMax(surf) > 0.0 && bodyKind(k) != 0u && !(surf == 2u && edmCut(64u))) { n0 = reliefNormal(surf, qb, t, tSec, 0.0); }
   // (a star and Gargantua's worlds — Edmunds, the light probe's below —: in their kernels alone, gargantuaNear)
   if (gargantuaNear() && bodyKind(k) == 0u) {
     // a star: limb darkening in the camera frame, its granulation fixed on it
@@ -5866,7 +5912,11 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
       if (airless(surf) && P.fine0.w > 0.5 && P.fine0.w < 1.5 && foot < 1.0) { hs = max(hit.h, fineHeight(toBody(look * t) * P.near4.w + P.fine1.xyz)); }
       if (!NEAR_SHADOW_OFF) {
         SUN_N = toBody(n0);
+        // (Edmunds's water's depth and canyon, read below, are those of the march's last near step, up to 30 m towards the star. This point's own — liteSkip
+        // 256 — take the drawn shore some ten metres up the beach, on an edge in steps: PROBLEMES-A-REGLER, for Sam to see first, 30 Dec 2026)
+        let own = vec2f(EDM_DEPTH, EDM_CANYON);
         sh = nearShadow(surf, qb, hs, toBody(P.near4.xyz), foot, tSec);
+        if (edmCut(256u)) { EDM_DEPTH = own.x; EDM_CANYON = own.y; }
         SUN_N = vec3f(0.0);
       }
       // (and the Ranger's, the ground within reach of it)
@@ -5934,6 +5984,7 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
           shEdm *= rl.w;
         }
         // Fine 16 m -> 25 cm rock grain & stones (damped on smooth sand ergs; anti-aliased step avoids on-foot shimmer)
+        if (!edmCut(262144u)) {
         let e = max(foot * 2.0, 0.08);
         let h0 = fineGround(x, foot);
         let g = ((fineGround(x + a1 * e, foot) - h0) * a1 + (fineGround(x + a2 * e, foot) - h0) * a2) / e;
@@ -5946,6 +5997,7 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
           let rp = dot(x, a1 * 0.78 + a2 * 0.62) * 16.0 + 1.8 * gnoiseI(vec3i(P.fine0.xyz) >> vec3u(2u), x * 0.25);
           let rip = cos(rp) * 0.18 * sandW;
           nw = normalize(nw - fromBody((a1 * 0.78 + a2 * 0.62) * rip));
+        }
         }
       }
       EDM_H = hit.h;
@@ -5976,7 +6028,7 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
       var clOrb = 0.0;
       let nCl = select(1u, 2u, orbMix > 0.01);
       for (var ci = 0u; ci < nCl; ci++) {
-        if (ci == 0u && !sunUp) { continue; }
+        if (edmCut(32u) || (ci == 0u && !sunUp)) { continue; }
         let shH = mix(7500.0, 26000.0, orbMix);
         let qCl = select(qb, normalize(qb + Lb * (shH / (P.near4.w * max(dot(qb, Lb), 0.16)))), ci == 0u);
         let cv = edmundsCloud(qCl, tSec, ci == 1u);
@@ -17884,7 +17936,14 @@ fn bodyLite(gid: vec2u, k: u32) {
   var hit: NearHit;
   hit.t = tR;
   hit.qb = normalize(nearCam() + toBody(look) * tR);
+  if (surf == 2u && edmCut(131072u)) {
+    accum[idx] = vec4f(nearLight(k).e * 0.1, 1.0);
+    moments[idx] = vec2f(RASTER_MARK, tR * bodyRadius(k));
+    stamps[idx] = P.frame.x;
+    return;
+  }
   hit.h = relief(surf, hit.qb, reliefFoot(tR), mR, tSec);
+  if (surf == 2u && gargantuaNear()) { RELIEF_HELD = vec4f(hit.qb, hit.h); }
   // (Edmunds's water under the near sea's image: not shaded, as the Earth's — shadeWater —, a colour near its own in its place for the pixels
   // rebuilt from it beside the shore; ME6, 30 Dec 2026)
   if (surf == 2u && gargantuaNear() && tM < P.wake[0].y && hit.h <= 0.0 && EDM_DEPTH > 0.05 && (liteSkip() & 1024u) == 0u) {

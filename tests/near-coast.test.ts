@@ -149,3 +149,30 @@ test("a window that has moved tells what it holds that the old one did not; one 
   expect(told(4000, 0)).toBe(false);
   expect(told(600, 0)).toBe(false);
 });
+
+test("a cove the coarse measure has for land is no deeper than what is measured off it; a cape's foot stays deep", () => {
+  // (a steep shore, land south of z = 0; the measure begins 150 m out: `off` metres deep there)
+  const about = (off: number) => {
+    const c = new Coast(A, {
+      land: (lat, lon) => {
+        const [, zz] = toLocal(A, lat, lon);
+        return zz > 0 ? 0.7 + 0.8 * zz : 0;
+      },
+      depth: (lat, lon) => {
+        const [, zz] = toLocal(A, lat, lon);
+        return zz < -150 ? { depth: off, sure: 1 } : { depth: 0, sure: 0 };
+      },
+    });
+    settle(c);
+    return (z: number) => c.height(0, z);
+  };
+  // (without any measure, the guess such a shore makes: what the cove had)
+  expect(about(0)(-80)).toBeLessThan(-6);
+  const cove = about(1.5);
+  expect(cove(-80)).toBeWithin(-2.4, -0.8);
+  expect(about(20)(-80)).toBeLessThan(-6);
+  // (no step where the measure begins)
+  let step = 0;
+  for (let z = -60; z > -260; z -= 4) step = Math.max(step, Math.abs(cove(z) - cove(z - 4)));
+  expect(step).toBeLessThan(0.4);
+});

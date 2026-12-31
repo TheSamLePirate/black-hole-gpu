@@ -52,6 +52,34 @@ export function missing(n: number, di: number, dj: number, dirty: readonly Cells
   return out.filter((c) => c[2] > c[0] && c[3] > c[1]);
 }
 
+/**
+ * Whether the waves of a square were bent on another ground than it has now: a hundredth of its places under the water by a metre and a half
+ * and more off. `depth`: metres under `level`, a cell each. (The relief came in finer while the water was being made, on a Mac under load:
+ * the swell broke, a hundred metres of white water, on a bank that was gone — 30 Dec 2026.)
+ */
+export function bentElsewhere(
+  chart: {
+    level: number;
+    maps: readonly { origin: readonly number[]; cell: number; width: number; height: number; depth: ArrayLike<number> }[];
+  },
+  height: (x: number, z: number) => number,
+): boolean {
+  // (the fine square: the wide one's cells are sixteen metres, their mean no ground's)
+  const m = chart.maps.find((map) => map.cell <= 4);
+  if (!m) return false;
+  const step = Math.max(m.width >> 5, 1);
+  let off = 0,
+    all = 0;
+  for (let j = step >> 1; j < m.height; j += step)
+    for (let i = step >> 1; i < m.width; i += step) {
+      const had = chart.level - m.depth[j * m.width + i]!,
+        has = height(m.origin[0]! + (i + 0.5) * m.cell, m.origin[1]! + (j + 0.5) * m.cell);
+      all++;
+      if (Math.min(had, has) < chart.level + 0.5 && Math.abs(had - has) > 1.5) off++;
+    }
+  return off > 0.01 * all;
+}
+
 export class BedSquares {
   /** level after level, row after row: a height [m], how much of it is rock; as shown */
   readonly heights: Float32Array<ArrayBuffer>;
@@ -140,8 +168,9 @@ export class BedSquares {
     return null;
   }
 
-  /** the eye is there now: the frame's share of the reading */
-  follow(x: number, z: number) {
+  /** the eye is there now: the frame's share of the reading [ms] */
+  follow(x: number, z: number, ms = FRAME_MS) {
+    this.budget = ms;
     const now = this.clock();
     if (this.last && now > this.last.at) {
       const v = Math.hypot(x - this.last.x, z - this.last.z) / ((now - this.last.at) / 1000);
