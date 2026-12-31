@@ -90,6 +90,7 @@ import { BuildingJoins } from "./gis/building-join";
 import { BuildingKeep } from "./gis/building-keep";
 import { BUILDING_SELECTED, BuildingPaint, BuildingSelection } from "./gis/buildings";
 import { bdtopoUrl } from "./system/bdtopo";
+import { notableTowerMaskRings } from "./system/bridge-catalogue";
 import { setBuildingMasks } from "./system/building-masks";
 import { lighthouseMarks, lighthouseMaskRings } from "./controller/lighthouses";
 import { launchSound } from "./controller/launchcine";
@@ -9530,9 +9531,11 @@ async function main() {
   // (the game's buildings under the objects standing on the ground left out — system/building-masks.ts —, their cells put again
   // when the outlines change; none while no object is drawn)
   // (PLAN-PHARES-AAA PH6: the lighthouses' towers drawn mask the buildings under their foot too — controller/lighthouses.ts)
+  const bridgeTowerRings = notableTowerMaskRings();
   const gisMask = (rings: [number, number][][], overlap: boolean[] = []) => {
     // (and the launch pads theirs: today's buildings on their mounds and ramps — controller/launchpad.ts)
-    const lh = [...lighthouseMaskRings(), ...padMaskRings(camera.viewController()), ...sohoMaskRings()];
+    // (and the famous bridges' towers: the data have them as buildings — system/bridge-catalogue.ts)
+    const lh = [...lighthouseMaskRings(), ...padMaskRings(camera.viewController()), ...sohoMaskRings(), ...bridgeTowerRings];
     const touched = lh.length
       ? setBuildingMasks([...rings, ...lh], [...overlap, ...rings.slice(overlap.length).map(() => false), ...lh.map(() => false)])
       : setBuildingMasks(rings, overlap);

@@ -438,6 +438,43 @@ export function onNotableBridge(lat: number, lon: number): boolean {
   return notableBridgeAt(lat, lon) !== null;
 }
 
+/** the room round a tower's legs its outline takes [m], along the deck and across it: its pier and fender with it */
+const TOWER_ROOM: [number, number] = [12, 8];
+
+/**
+ * (31 Dec 2026 — PROBLEMES « Des façades de bâtiment sur la tour nord ») The outlines ([lon, lat] [°]) round the towers of the suspension and
+ * cable-stayed bridges drawn: the data have those towers as buildings too — stacked boxes, windows and all, over the orange steel. A
+ * building whose centre falls inside is left out (building-masks.ts, with the lighthouses' towers: main.ts gisMask). Only the towers: under
+ * the deck stand true buildings (Fort Point). Always the same outlines — a mask that changed would have the cells put again.
+ */
+export function notableTowerMaskRings(list: readonly NotableBridge[] = NOTABLE_BRIDGES): [number, number][][] {
+  const D = Math.PI / 180;
+  return list
+    .filter((nb) => nb.family !== "viaduct")
+    .flatMap((nb) => {
+      const line = [nb.ends[0], ...nb.towers, nb.ends[1]];
+      return nb.towers.map((c, i): [number, number][] => {
+        const k = 111_320 * Math.cos(c.lat * D);
+        const a = line[i]!,
+          b = line[i + 2]!;
+        const e = (b.lon - a.lon) * k,
+          n = (b.lat - a.lat) * 111_320;
+        const len = Math.hypot(e, n);
+        const u = [e / len, n / len] as const;
+        const along = nb.legFoot[0] / 2 + TOWER_ROOM[0],
+          across = nb.legOffset + nb.legFoot[1] / 2 + TOWER_ROOM[1];
+        return (
+          [
+            [1, 1],
+            [1, -1],
+            [-1, -1],
+            [-1, 1],
+          ] as const
+        ).map(([s, d]) => [c.lon + (s * along * u[0] - d * across * u[1]) / k, c.lat + (s * along * u[1] + d * across * u[0]) / 111_320]);
+      });
+    });
+}
+
 /**
  * (3 Dec 2026 — PROBLEMES « Golden Gate : flotteurs noirs, second tablier ») Whether a data bridge's line [°] doubles a famous bridge
  * built in the scene (`built`): half its length or more along that bridge's axis, between its ends, within its deck's width and `sideM`
