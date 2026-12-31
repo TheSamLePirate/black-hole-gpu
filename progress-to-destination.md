@@ -403,6 +403,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-31 05:05 UTC — Les câbles des ponts se voient de loin (§8, §19 ; branche `fix/cables-fins`)
+
+- Contribution à la destination : un détail plus fin que le pixel reste lisible et stable, sans passe de plus.
+- Réalisé : le tirage des pixels d'un câble passe du hasard à un sur trois, chacun à son tour (`src/system/scenery-raster.ts`) ; deux câbles par point au Golden Gate. Fusionné avec les mesures de la surface de la mer (`docs/surface-mesuree`). La règle de Sam sur la musique des films est en tête de VIDEOS-PROMO.
+- Preuves : e2e `bridge-cables` sur kerr-mini, quatre distances, fixe et en mouvement, l'ancien tirage vu en défaut ; `tests/thin-lines`, `tests/bridge-cable-raster`. Accord de Sam sur l'image.
+- Mesuré (kerr-mini) : +0,20 et +0,26 ms avec un pont en vue. Sans pont, l'ancien et le nouveau tirage du même code ne diffèrent pas (−0,03 et +0,08 ms).
+- **Pas en ligne. Un seul contrôle manque** : le coût sans pont contre l'ancien code, à tenir sous 0,1 ms. Quatre passages alternés (`E2E=1 BC_AT= BC_COST=ville`, `src/system/scenery-raster.ts` d'`origin/main` pour l'ancien) étaient dans la file de kerr-mini ; annulés, pause demandée par Sam le 31 décembre à 06:03 (Paris).
+- Limites : léger quadrillage aux haubans de Normandie, scintillement en mouvement non mesuré ; Millau non revu ; les lignes électriques inchangées dans le code, sans prise d'image.
+- Suite : la recherche du blocage en orbite sous Linux, sans allumage avant l'accord de Sam.
+
 ### 2026-12-31 02:50 UTC — Les ponts célèbres n'ont plus d'immeubles sur leurs tours (§7, §19)
 
 - Contribution à la destination : un seul objet pour une chose du monde ; la structure du pont fait foi, pas sa copie dans les bâtiments.

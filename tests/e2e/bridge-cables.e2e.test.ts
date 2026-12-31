@@ -164,7 +164,7 @@ test.skipIf(!E2E)(
           await app.js(`(globalThis.__near = { a: ${set(first === "random")}, b: ${set(first === "today")}, times: 3 }, 1)`);
           const cost = JSON.parse(await app.js<string>(await Bun.file("tests/e2e/lib/near-cost.js").text())) as NearCost;
           // (the clock's last snapshot is written five seconds late)
-          await Bun.sleep(6000);
+          for (let k = 0; k < 6; k++) await Bun.sleep(1000);
           const { on, off } = costTold(cost);
           const pick = (o: typeof on) => ({ ms: o.ms, cycles: o.cycles, spread: o.spread });
           const row = { view, first, today: pick(first === "today" ? on : off), random: pick(first === "today" ? off : on) };

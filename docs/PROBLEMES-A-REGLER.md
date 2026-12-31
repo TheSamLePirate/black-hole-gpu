@@ -99,11 +99,14 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 
 - **Vu** (planche, en bas à gauche) : au couchant, de petits cumulus lointains ont un bord clair et un milieu de la couleur du ciel. Ciel réglé à la main (deux couches, 1 500 m et 4 200 m, 20 à 30 % de couverture), `cloudDetail: "ultra"`. Cause pas cherchée.
 
-### Les suspentes et les haubans absents ou en pointillés de loin
+### ~~Les suspentes et les haubans absents ou en pointillés de loin~~ réglé sur `fix/cables-fins` (31 déc.), pas encore en ligne, un quadrillage reste
 
 - **Vu** (planche, en bas à droite) à 1,7 km : le câble et le tablier, rien entre eux. Sur le M1 Max, la même vue les montre à peine en 1800 pixels de large, et en pointillés quand le sol est dessiné à 0,75. Elles font moins d'un pixel.
 - **Aussi** en pointillés à Tancarville et à Normandie, à quelques centaines de mètres (e2e `bridge-towers`, 31 déc.), avant comme après le correctif des tours. Déjà vu le 2 décembre : « Millau et le pont de Normandie », plus bas.
-- **Ce que fait le code** (`scenery-raster.ts`, `STRUCT_CABLE`) : le câble est déjà élargi à un pixel, et sa part couverte gardée. **Cause supposée, non vérifiée** : cette part est rendue en points tramés, que le lissage dans le temps ne finit pas d'étaler. **À faire** : la même vue avec une part pleine, puis avec le lissage établi.
+- **Cause la plus probable** (`scenery-raster.ts`, `STRUCT_CABLE`) : les pixels d'un câble plus fin qu'un pixel étaient gardés au hasard ; les trous, plus longs que les 3 × 3 pixels où le lissage prend ses bornes, lui faisaient effacer le trait. **Remède** : un pixel sur trois, chacun à son tour, et un tiers au moins jusqu'à 4 km (de moins en moins jusqu'à 8), pour les câbles des ponts seuls. Au Golden Gate, une suspente a la largeur de deux câbles (deux par point : calculé, pas lu).
+- **Mesuré** sur kerr-mini (e2e `bridge-cables`, [suspentes](progress/bridge-cables/avant-apres-2026-12-31.jpg), [haubans](progress/bridge-cables/haubans-avant-apres-2026-12-31.jpg)) : à 1,5 km, la part manquante d'une suspente passe de 68 à 32 %. Accord de Sam sur l'aspect : « ok pour les ponts ».
+- **Reste, un quadrillage** au pont de Normandie : léger là où les deux nappes de haubans se croisent, près du pylône, et devant la colline sombre à 2 km. À cette distance, caméra fixe, un pixel de l'éventail varie de 2,7 niveaux sur 255 d'une image à l'autre, contre 2,3 avant ; de près, 1,4 contre 2,7. **Scintillement en mouvement non mesuré.**
+- **Reste, des tirets sombres** le long du câble principal du Golden Gate, à 1,5 km : ombrer « rond » à partir de deux pixels au lieu d'un n'a pas suffi. Supposition : la normale lue sur l'autre câble principal, 27 m derrière.
 
 ### ~~Des façades de bâtiment sur les tours des ponts célèbres~~ réglé sur `fix/tours-ponts` (31 déc.)
 
@@ -2497,6 +2500,8 @@ tout du long. Elle cache presque le jet tant qu'il est loin. Rien de tel aux run
   l'anticrénelage temporel les étale dans la direction du déplacement de l'avion.
 
 ## Millau et le pont de Normandie : les haubans en pointillés, un nuage de points au lieu de câbles (relevé le 2 décembre 2026, e2e `promo-bridges` run 3, ce Mac)
+
+**31 décembre 2026** : réglé en jeu à Normandie (« Les suspentes et les haubans absents ou en pointillés de loin », plus haut). Millau et le film image par image n'ont pas été revus.
 
 ![Haubans en pointillés](progress/videos-promo/pv4-haubans-pointilles.jpg)
 
