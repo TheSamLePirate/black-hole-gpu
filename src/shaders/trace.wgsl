@@ -5238,11 +5238,25 @@ fn millerWave(q: vec3f, foot: f32, mR: f32, tSec: f32) -> vec3f {
 const MANN_CREVASSE_DEPTH = 14.0;
 var<private> MANN_CREV: f32 = 0.0;
 fn mannCrevasse(q: vec3f, base: f32, foot: f32, mR: f32) -> f32 {
+  // (TRIAL, never committed: fields of parallel cracks, each a lens 60 to 220 m long, 5 m wide at its middle, bent a little)
   let fc = clamp(log2(mR / (50000.0 * 4.0 * max(foot, 0.05))), 0.0, 1.0);
   let glacier = smoothstep(0.5, 0.38, base);
   if (fc <= 0.0 || glacier <= 0.0) { return 0.0; }
-  let n = gnoise(q * 50000.0 + vec3f(11.0));
-  return (1.0 - smoothstep(0.0, 0.03, abs(n))) * glacier * fc;
+  let field = smoothstep(0.02, 0.22, gnoise(q * 2600.0 + vec3f(3.0)));
+  if (field <= 0.0) { return 0.0; }
+  let bend = 2.2 * gnoise(q * 9000.0 + vec3f(5.0));
+  let a = dot(q, vec3f(0.5, -0.5, 0.7071)) * (mR / 70.0) + bend;
+  let row = floor(a);
+  let rnd = fract(sin(row * 12.9898) * 43758.5453);
+  let v = dot(q, vec3f(0.5, -0.5, -0.7071)) * (mR / 240.0) + 7.0 * rnd;
+  let seg = floor(v);
+  let r2 = fract(sin(seg * 78.233 + row * 3.17) * 43758.5453);
+  let len = 0.25 + 0.65 * r2;
+  let s = (2.0 * fract(v) - 1.0) / len;
+  if (r2 < 0.3 || abs(s) >= 1.0) { return 0.0; }
+  let half = (1.2 + 2.4 * rnd) * (1.0 - s * s);
+  let x = abs(fract(a) - 0.5 - 0.3 * (rnd - 0.5)) * 70.0;
+  return (1.0 - smoothstep(0.4 * half, half, x)) * glacier * fc * field;
 }
 // Mann's frozen clouds (terrain.ts mannCloud, the same — the film's): slabs of ice ~1.8–2.2 km up, in patches tens of km
 // across, ~150–500 m thick at their middle, thinning to their edge. x: their bottom, y: their top [m over the sphere], z: how much
