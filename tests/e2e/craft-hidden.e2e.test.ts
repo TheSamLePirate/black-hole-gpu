@@ -82,6 +82,12 @@ describe.skipIf(!E2E)("a hidden craft leaves nothing on the view after it", () =
     }
     console.log("  (the view not come to rest)");
   };
+  /** a picture's mean green, of 255 */
+  const mean = (shot: string) =>
+    app.js<number>(`(async () => { const im = await createImageBitmap(new Blob([Uint8Array.from(atob("${shot}"), (c) => c.charCodeAt(0))], { type: "image/png" }));
+      const g = new OffscreenCanvas(im.width, im.height).getContext("2d"); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, im.width, im.height).data; let n = 0;
+      for (let i = 1; i < d.length; i += 4) n += d[i];
+      return n / (d.length / 4); })()`);
   /** the share of a picture over 8 of 255 */
   const lit = (shot: string) =>
     app.js<number>(`(async () => { const im = await createImageBitmap(new Blob([Uint8Array.from(atob("${shot}"), (c) => c.charCodeAt(0))], { type: "image/png" }));
@@ -119,7 +125,6 @@ describe.skipIf(!E2E)("a hidden craft leaves nothing on the view after it", () =
         await app.js(`(() => { __bh.renderer.debugSkipShip = true; ${eye} __bh.refresh(); return 1; })()`);
         await Bun.sleep(first || blur ? 4000 : 1000);
         first = false;
-        await rest(0.98);
         const kept = await rect();
         // (the display's own box of the craft's image: written with each craft drawn, left as it was once none is)
         const box = [kept[0]! + 1, kept[1]! + 1, kept[2]! - 2, kept[3]! - 2];
@@ -129,17 +134,29 @@ describe.skipIf(!E2E)("a hidden craft leaves nothing on the view after it", () =
           );
           return still();
         };
-        const plain: string[] = [],
+        let plain: string[] = [],
           emptied: string[] = [],
-          told: string[] = [];
-        for (let k = 0; k < 2; k++) {
-          plain.push(await as(box, false));
-          emptied.push(await as([0, 0, 0, 0], false));
-          told.push(await as(box, true));
+          told: string[] = [],
+          quiet = 0;
+        // (the shots alike enough to tell — a 0 read on a moving picture says nothing —: taken again when the view moved meanwhile, three times at most)
+        for (let go = 0; go < 3 && quiet <= 0.95; go++) {
+          await rest(0.98);
+          [plain, emptied, told] = [[], [], []];
+          for (let k = 0; k < 2; k++) {
+            plain.push(await as(box, false));
+            emptied.push(await as([0, 0, 0, 0], false));
+            told.push(await as(box, true));
+          }
+          quiet = Math.min(await same(plain[0]!, plain[1]!), await same(emptied[0]!, emptied[1]!), await same(told[0]!, told[1]!));
+          if (quiet <= 0.95) {
+            const means = [];
+            for (const x of [plain[0]!, emptied[0]!, told[0]!, plain[1]!, emptied[1]!, told[1]!]) means.push((await mean(x)).toFixed(1));
+            console.log(
+              `  (the view moved while it was read: means ${means.join(" ")}, EV ${await app.js<number>("__bh.renderer.ev(__bh.settings)")})`,
+            );
+          }
         }
         await app.js("(window.__told = false, 1)");
-        // (the shots alike enough to tell: a 0 read on a moving picture says nothing)
-        const quiet = Math.min(await same(plain[0]!, plain[1]!), await same(emptied[0]!, emptied[1]!), await same(told[0]!, told[1]!));
         const left = await drawnBy([plain[0]!, emptied[0]!, plain[1]!, emptied[1]!]);
         const witness = await drawnBy([told[0]!, emptied[0]!, told[1]!, emptied[1]!]);
         await Bun.write(`${OUT}/${vessel}-${mount}-hidden.png`, Buffer.from(plain[1]!, "base64"));
