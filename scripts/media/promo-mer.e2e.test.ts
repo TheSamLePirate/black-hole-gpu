@@ -232,12 +232,11 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
     await app.js(`(__bh.freeze(true), __bh.settings.nearSeaRes = ${SIZES[0]}, 1)`);
     return got;
   };
-  /** the water's clock and the scene's, put at `at` when given (the same second of the same swell for each size) */
-  const clocks = async (at: [number, number] | null) => {
-    if (at) await app.js(`(__bh.sim.setTime(${at[0]}), __bh.film.converge(3), 1)`);
-    await Bun.sleep(600);
+  /** the scene's clock and the water's, this one put at `at` when given: the same second of the same swell for each size. (The scene's is its date's,
+   *  the same each time; put elsewhere, the water stood still and was lost: 31 Dec 2026) */
+  const clocks = async (at: number | null) => {
     return app.js<[number, number]>(
-      `(() => { const s = __bh.renderer.nearSea.sea; ${at ? `s.clock = ${at[1]};` : ""} return [__bh.sim.time, s.clock]; })()`,
+      `(() => { const s = __bh.renderer.nearSea.sea; if (!s) return [0, -1]; ${at ? `s.clock = ${at};` : ""} return [__bh.sim.time, s.clock]; })()`,
     );
   };
 
@@ -258,7 +257,7 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
         heli: unknown;
         clocks?: number[][];
       }[] = [];
-      let first: { name: string; at: [number, number] } | null = null;
+
       let fps: Record<string, number[]> | null = null;
       const wrong: string[] = [];
       let n = 0,
@@ -282,6 +281,8 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
           console.log(`  the near sea before the measure: ${await water(t)}`);
           fps = await rates();
           console.log(`  images a second, by size: ${JSON.stringify(fps)}`);
+          // (the scene set anew: its date, its water made afresh, as each shot after it finds them)
+          await stage(t);
         }
         if (!begun) {
           // (the real one, HDR10: each frame waits for what its way uncovers; a scouting waits for a shot's opening only)
@@ -305,9 +306,7 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
         await Bun.sleep(400);
         const told: number[][] = [];
         if (t.size) {
-          const of = t.name.split("-")[0]!;
-          if (first?.name !== of) first = { name: of, at: await clocks(null) };
-          told.push(await clocks(first.at));
+          told.push(await clocks(101));
         }
         await D.program([{ ...shot, preroll: t.before ?? 3 }]);
         const then = (t.heli?.then ?? []).map(([s, o]) => ({
@@ -321,7 +320,12 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
           while (then.length && x - base >= then[0]!.s * SPAN) await app.js(`(${then.shift()!.js}, 1)`);
         });
         n += Math.round(shot.hold * D.fps);
-        if (t.size) told.push(await clocks(null));
+        if (t.size) {
+          told.push(await clocks(null));
+          const went = told[1]![1]! - told[0]![1]!,
+            asked = (t.before ?? 3) + shot.hold;
+          if (Math.abs(went - asked) > 0.2) wrong.push(`${t.name}: the water went on ${went.toFixed(2)} s, not ${asked.toFixed(2)}`);
+        }
         const heli = t.heli
           ? await app.js<{ lost: string | null } | null>(
               `(() => { const s = __bh.heli.state(); return s && { lost: s.lost, agl: Math.round(s.agl), ahead: Math.round(s.ahead), bank: Math.round(s.bank), h: Math.round(s.h) }; })()`,

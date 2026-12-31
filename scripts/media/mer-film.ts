@@ -317,8 +317,8 @@ export const SIZE_TAKES: (Take & { crest: [number, number] })[] = [
     ...{ hold: 12, place: HOSSEGOR, day: JUILLET, sun: 32, sky: "beau", swell: [2.6, 12], before: 9, crest: [0.5, 0.6] },
     shot: (s) =>
       path(s, 12, "grosse", [
-        { u: 0, at: [4, -30, 5], look: [70, 40, 0.5], fov: 46 },
-        { u: 1, at: [16, 0, 6], look: [80, 80, 0.5], fov: 46 },
+        { u: 0, at: [4, -30, 5.5], look: [40, 8, 0], fov: 46 },
+        { u: 1, at: [16, 0, 6.5], look: [48, 44, 0], fov: 46 },
       ]),
   },
   {
