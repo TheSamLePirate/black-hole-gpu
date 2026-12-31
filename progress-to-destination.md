@@ -403,6 +403,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-31 05:10 UTC — La mer proche à 60 et 75 %, filmée côte à côte (branche `film/mer-resolution`, pas envoyée)
+
+- Contribution à la destination : un choix de qualité jugé sur des images en mouvement (§8, palier de 24 images/s de kerr-mini).
+- Réalisé : `PROMO_MER_SIZES` dans `promo-mer`, `scripts/media/mer-resolution.ts` ; rien dans `src/`.
+- Preuves : deux films sur trois (grosse mer, survol), les deux eaux à la même seconde au début et à la fin ; images/s des trois cas ([plan](docs/PLAN-MER-OPTIM.md)). Le contrôle a vu un vrai défaut de l'outil au premier essai : l'eau arrêtée dans la seconde prise.
+- Non vérifié : `check:tests` sur cette branche ; le film de la mer calme, annulé (pause demandée par Sam).
+- Suite : tourner la mer calme, montrer les trois à Sam, qui choisit le défaut des petites machines.
+
 ### 2026-12-31 02:15 UTC — Le sol caché sous la mer proche ne coûte plus son noyau entier (branche `perf/rivage`)
 
 - Contribution à la destination : ne calculer que ce que l'image montre (§7, §8) ; palier de 24 images/s de kerr-mini.

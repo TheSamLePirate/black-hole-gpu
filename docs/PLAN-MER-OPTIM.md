@@ -123,6 +123,11 @@ Gain en ms ; négatif : plus lent. Aucun ne gagne 1 ms, la limite fixée avant l
   des motifs du fond calculés une fois, et de P4.
 - **La résolution de la mer** (même run) : le temps d'image suit la surface de l'image de la mer. À 50, 60, 75 et 100 % : 41,6, 46,5, 54,2 et 70,2 ms en eau seule ; 55,7, 59,9, 66,9 et 82,7 à la plage. Mer calme, monde arrêté :
   [les quatre images](progress/mer-proche/resolution-mer-50-60-75-100.jpg), à peine moins nettes. Pas regardé en mouvement ni par grosse mer. Changer le défaut (75 %) revient à Sam.
+- **Le film de comparaison 60 / 75 %** (branche `film/mer-resolution`, 31 déc., kerr-mini, 1440 × 810, mer « moyenne », jeu en marche, œil fixe au début du plan, quatre relevés par taille) :
+  grosse mer à Hossegor 17,1 images/s à 60 % contre 14,9 à 75 % ; survol de Pampelonne 15,5 contre 13,8 ; mer calme au soleil bas 19,2 contre 17,7. Les nuages et les rayons du film sont dans ces temps :
+  à comparer entre eux, pas aux 54,2 ms plus haut. Aucun n'atteint 24. Films faits : [grosse mer](progress/mer-proche/film-60-75-grosse-mer.jpg) et [survol](progress/mer-proche/film-60-75-survol.jpg)
+  (images tirées des films ; runs `mer-tailles-grosse`, `mer-tailles-survol`). **Reste à tourner : la mer calme**, annulée à la pause demandée par Sam :
+  `E2E=1 PROMO_MER=calme PROMO_MER_SIZES=0.6,0.75 PROMO_SUBSAMPLING=1 PROMO_FPS=24 bun test --preload ./tests/e2e/lib/preload.ts scripts/media/promo-mer.e2e.test.ts`. Puis Sam choisit.
 - **Le relief caché sous la mer** : clos, 1,4 ms au plus.
 - **Le sol caché** : le petit noyau coûte encore environ 4 ms en eau seule (déduit). Idée notée, pas écrite : décider par tuile de l'écran, avant le pixel, qu'elle est toute en eau.
 
