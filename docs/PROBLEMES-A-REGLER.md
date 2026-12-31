@@ -73,7 +73,7 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 
 ### Le reflet du Soleil coupé par une bande sombre
 
-- **Vu** (planche, en haut à gauche) : une bande nette, sans reflet, sous l'horizon ; elle s'élargit quand l'œil monte. Mer proche coupée. Cause pas cherchée.
+- **Vu** (planche, en haut à gauche) : une bande nette, sans reflet, sous l'horizon ; elle s'élargit quand l'œil monte. Mer proche coupée. Cause pas cherchée. Vue aussi le Soleil dans le dos (31 déc.) : un trait de quelques pixels à 42 et 55 m de haut, rien à 30 m.
 - **La vue** : 31 déc. 2026, Soleil à 4,2°, œil à 37,8268 N 122,4584 O, 24 m (36 m à la fin, 37,8255 N 122,4608 O), visée 37,82146 N 122,4768 O à 193 m, champ 33°, `nearSea: "off"`. Aussi au téléobjectif : 37,8258 N 122,4305 O, 26 m, champ 17°.
 
 ### ~~Une vue toute noire avec la profondeur de champ~~ réglé sur `fix/contour-appareil-cache` (31 déc.)
@@ -118,9 +118,24 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 - **Mesuré** contre les bâtiments d'Overture (31 déc.) : Millau 3 à 34 m selon la pile, Normandie 21 à 25 m, Akashi 19 et 20 m, Tancarville 3 et 11 m, le Golden Gate 5 et 7 m, Brooklyn 1 et 2 m. Le catalogue les donne à ± 20–50 m, déduites. **Piste** : reprendre
   ces positions, en vérifiant la longueur des travées.
 
+### Tous les littoraux en pente : des triangles de sol pris pour de l'eau
+
+- **Relevé par Sam** (31 déc.) : « pour les litorraux en general, des que ya une pente, ya quelques triangles qui sont pris pour de l'eau alors que c'est clairement du sol, ca se voit par exemple sur la derniere image du pont de sf ». À régler plus tard (Sam).
+- **Où** : au pied de la falaise de Marin, une bande claire découpée en triangles entre la roche et la mer ([agrandissement](progress/golden-gate/rive-pente-2026-12-31.jpg) ; [planche](progress/bridge-towers/avant-apres-2026-12-31.jpg), en bas à gauche).
+- **Sam précise** : « oui c'est bien cette bande, elle est visible à plein d'endroit. ca touche les 2 mers ». Compris ainsi : la mer proche et la mer du jeu.
+- **Cause pas cherchée. Suppositions** : la limite entre la terre et la mer jugée par triangle ou par tuile, au lieu du pixel ; et, si les deux mers sont touchées, un défaut de ce qu'elles partagent (la marque du sol en mer, le relief au rivage).
+- **Premier essai** : la même vue avec la mer proche éteinte, puis allumée.
+- **Deux cas sans doute de la même famille** : « Au ras de l'eau, le rivage de Marin est en dents de scie » (ci-dessous) et « Bora Bora : […] de l'eau turquoise dessinée sur la pente » (plus bas). Pour Overclock, avec le lot du rivage.
+
 ### Au ras de l'eau, le rivage de Marin est en dents de scie
 
+- Cas particulier de l'entrée ci-dessus.
 - **Vu** depuis la baie, à 20–40 m de haut, le Soleil derrière : la ligne d'eau au pied des collines découpe des triangles clairs. Une route y reste claire sur le versant noir. Cause pas cherchée.
+
+### Huit petits objets sombres en l'air au-dessus de l'accès sud du Golden Gate
+
+- **Vu** (kerr-mini, 31 déc., [agrandissement](progress/golden-gate/objets-en-l-air-2026-12-31.jpg)) : une rangée d'objets en forme de L, posés dans le ciel. Œil à 37,8212° N, 122,4640° O, 30 m, lever du Soleil du 21 juin ; ils sont vers 217–222°, à 2° environ au-dessus de l'horizon. Trafic coupé, vie marine allumée. Absents des deux images suivantes, prises 300 à 500 m plus loin.
+- **Cause pas cherchée. Suppositions** : leur rangée suit la route, donc des morceaux de pont ou des voitures du lointain (`street-far.ts`) posés avant que leur sol soit arrivé ; ou des navires posés trop haut. **Premier essai** : la même vue avec `seaLife` éteint, puis sans le lointain des rues.
 
 ### La tour Sutro est un bloc plein
 
