@@ -403,6 +403,13 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-31 02:00 UTC — Le fond de la mer proche suit un œil qui saute (branche `fix/fond-saut`)
+
+- Contribution à la destination : le fond appartient au lieu où l'on est, sans erreur après une coupe de caméra (§7).
+- Réalisé : un saut vers l'ouest plus large qu'un carré du fond faisait échouer sa lecture à chaque image ; le carré est lu en entier (`src/sea/near/squares.ts`).
+- Preuves : `tests/bed-squares.test.ts`, sept sauts, échoue sans le correctif. Trouvé par l'e2e `sea-under` (branche `perf/rivage`), pas encore rejoué avec le correctif.
+- Limites : le cas d'un avion qui ralentit après un vol plein ouest est déduit du code, pas vu.
+
 ### 2026-12-31 01:30 UTC — Un rivage juste quel que soit l'ordre d'arrivée du relief (branche `fix/pointe-almanarre`)
 
 - Contribution à la destination : le sol appartient au monde, pas à l'ordre des téléchargements (§7) ; données préparées avant l'image.

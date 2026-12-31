@@ -236,7 +236,8 @@ export class BedSquares {
         dirty = this.dirty[level]!;
       // (what changes from here on is for the next reading)
       this.dirty[level] = [];
-      const known = s.read && dirty !== null;
+      // (nothing in common with where it was: read whole)
+      const known = s.read && dirty !== null && Math.abs(di) < n && Math.abs(dj) < n;
       const boxes = (dirty ?? []).map(
         (b): Cells => [
           Math.floor((b[0] - x0) / cell),

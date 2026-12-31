@@ -276,6 +276,13 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Réglé** : `near/squares.ts` ne lit que les bandes nouvelles et ce qui a changé, 2,5 ms par image ; un sol qui change paraît dans tous les carrés à la même image ; un carré que l'œil traverse en moins d'une seconde
   attend. Mêmes hauteurs qu'une lecture entière, au bit près (`tests/bed-squares.test.ts`). Chiffres : [temps-image](progress/reglages-machines/temps-image.md).
 
+### ~~« Une erreur inattendue a été notée » près de la mer après un saut vers l'ouest~~ (relevé et réglé le 31 décembre 2026, `fix/fond-saut`)
+
+- **Vu** sur M1 Max, dans l'e2e `sea-under`, à l'Almanarre : `RangeError: offset is out of bounds` à chaque image, l'avertissement du jeu à l'écran. En ligne depuis le 30 décembre.
+- **Cause** : `near/squares.ts read`. L'œil sauté vers l'ouest de la largeur d'un carré du fond ou plus (128 m pour le fin), et peu déplacé du nord au sud : la recopie de ce que le carré tenait déjà écrivait après sa fin. La lecture s'arrêtait et
+  recommençait à l'image suivante, sans fin : ce carré restait à l'ancienne place. Lu dans le code, pas vu en vol : un avion qui a volé plein ouest puis ralentit y tombe aussi.
+- **Réglé** : rien en commun avec l'ancienne place, le carré est lu en entier. `tests/bed-squares.test.ts`, sept sauts ; sans le correctif il échoue.
+
 ### ~~En vol au large de Bormes, un blocage d'environ 0,9 s, une fois par seconde~~ (relevé et réglé le 30 décembre 2026, `fix/mer-en-vol`, kerr-mini)
 
 - **Vu** : e2e `sea-arrival`, vols `bormes-first` et `bormes-again`, run `20261230-131928-arr-fix2` : 20 et 29 images de 0,6 à 1 s en 30 s, même quand plus rien n'est attendu. Déjà là avant la correction ci-dessus (819 à 862 ms).
