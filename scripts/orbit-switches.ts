@@ -31,11 +31,14 @@ try {
     120_000,
   );
   await c.js(
-    `(__bh.camera.viewReset(), __bh.freeze(true), document.body.classList.add("hide-ui"), setInterval(() => __bh.refresh(), 100), 1)`,
+    `(__bh.camera.viewReset(), __bh.freeze(true), document.body.classList.add("hide-ui"), setInterval(() => __bh.touch(), 16), 1)`,
   );
   console.log("refused:", JSON.stringify(await c.js("__loops.failed")));
   const look = async (cut: string[], name = ""): Promise<Pixels> => {
-    await c.js(`__loops.setCut(${JSON.stringify(cut)})`);
+    // (a still view gathers its images: the last cut's thrown away, or the grey stays)
+    await c.js(`(__loops.setCut(${JSON.stringify(cut)}), __bh.renderer.resetTemporal(), __bh.touch(), 1)`);
+    await Bun.sleep(150);
+    await c.js("(__bh.renderer.resetTemporal(), __bh.touch(), 1)");
     await Bun.sleep(Number(arg("wait-ms", "700")));
     const r = (await c.send("Page.captureScreenshot", { format: "png" }, 15_000)) as { data: string };
     const bytes = new Uint8Array(Buffer.from(r.data, "base64"));
