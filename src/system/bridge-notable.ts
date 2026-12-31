@@ -104,6 +104,9 @@ export interface NotableBridge {
   reachM?: number;
   /** (LU-V V2) the margin beside its deck within which a data deck along it is its double [m] (default 30) */
   clipSideM?: number;
+  /** the room [m] round its towers' legs — along the deck, across it — where the data's buildings are its towers doubled (bridge-catalogue.ts
+   *  notableTowerMaskRings; default TOWER_ROOM): more where our towers stand 20–35 m off the data's, nothing else being there */
+  towerRoomM?: [number, number];
 }
 
 export interface NotableParts {

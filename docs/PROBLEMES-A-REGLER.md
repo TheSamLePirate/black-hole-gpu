@@ -50,11 +50,17 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 - **Vu** (planche, en bas à droite) à 1,7 km : le câble et le tablier, rien entre eux. Sur le M1 Max, la même vue les montre à peine en 1800 pixels de large, et en pointillés quand le sol est dessiné à 0,75. Elles font moins d'un pixel. **Piste** : une épaisseur
   d'au moins un pixel, atténuée d'autant.
 
-### Des façades de bâtiment sur la tour nord, des dalles sous le tablier
+### ~~Des façades de bâtiment sur les tours des ponts célèbres~~ réglé sur `fix/tours-ponts` (31 déc.)
 
-- **Vu** depuis le Pacifique et les collines de Marin, à 1 km : des pans bruns à fenêtres sur toute la hauteur d'une jambe de la tour nord ; deux dalles claires de 50 à 100 m qui flottent sous le tablier, au sud.
-- **Piste** : les doublons des données sont écartés pour les ponts et les routes (`clipNotables`, `doublesNotable`, dans `scenery-worker.ts`) ; aucun fichier des bâtiments ne lit le catalogue des ponts. Pas vérifié ; les cellules
-  de bâtiments chargeaient encore quand l'image a été prise.
+- **Vu** au Golden Gate, des deux côtés, sur les deux tours : des pans bruns à fenêtres sur toute la hauteur ; des plaques claires au tablier et à la pile.
+- **Cause** (lue dans les données d'Overture) : elles décrivent les tours comme des bâtiments, en 22 pièces chacune au Golden Gate, dessinées sur celles du pont. **Remède** : le pied des tours des ponts suspendus et à haubans du catalogue rejoint les masques des bâtiments, comme les
+  phares (`bridge-catalogue.ts` `notableTowerMaskRings`, `main.ts` `gisMask`). Rien d'autre qu'une tour n'est écarté, liste relue sur les six ponts ; Fort Point et les voisins de Brooklyn restent. Preuves : `tests/bridge-tower-masks.test.ts`, e2e `bridge-towers`.
+- **Reste** : quelques secondes au chargement, deux blocs clairs peuvent encore se voir sur une tour lointaine (vu une fois, à 1,9 km). Les dalles sous le tablier, elles, n'apparaissent que pendant le chargement ; pas corrigées.
+
+### Des tours de ponts célèbres placées 20 à 35 m à côté des vraies
+
+- **Mesuré** contre les bâtiments d'Overture (31 déc.) : Millau 3 à 34 m selon la pile, Normandie 21 à 25 m, Akashi 19 et 20 m, Tancarville 3 et 11 m, le Golden Gate 5 et 7 m, Brooklyn 1 et 2 m. Le catalogue les donne à ± 20–50 m, déduites. **Piste** : reprendre
+  ces positions, en vérifiant la longueur des travées.
 
 ### Au ras de l'eau, le rivage de Marin est en dents de scie
 
@@ -545,6 +551,8 @@ nuages du globe n'y changent rien. Cause dans le shader non cherchée. Contourn�
 EC130 à 52 m, à 335 m de la plage, vers le fond de la calanque, 10 juillet 2026 à 07:51 UTC, raster, mer proche « high ». Une dizaine d'arbres se tiennent dans le ciel au-dessus du bord de la falaise ;
 des triangles sombres hachés percent l'eau à l'entrée. Causes non cherchées ; à regarder d'abord : la hauteur des arbres sur un à-pic (deux reliefs de finesse différente), et le relevé de l'IGN sur l'eau
 (`shore-relief.ts`). Contourné dans le film : vu de plus haut, passé l'entrée.
+
+**Les arbres flottants, vus aussi** le 31 décembre au Golden Gate : sur la crête de Marin à 2–3 km, la forêt se tient bien au-dessus du sol dessiné ; de 500 m, elle y est posée. Donc le relief lointain plus grossier que celui des arbres (déduit, pas mesuré).
 
 ### Vus de près, le ferry et le voilier du trafic sont des boîtes (relevé le 30 décembre 2026, film du bord de mer)
 
