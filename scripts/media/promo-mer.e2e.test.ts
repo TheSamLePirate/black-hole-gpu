@@ -4,21 +4,31 @@ import { join } from "node:path";
 import { App, E2E, stopServer } from "../../tests/e2e/lib/app";
 import { Director } from "../../tests/e2e/lib/director";
 import { promoDir, promoKernels, promoLabel, promoRender, promoTimeout } from "../../tests/e2e/lib/promo-settings";
-import { type At, holdOf, type Shore, SKIES, TAKES, type Take } from "./mer-film";
+import { type At, holdOf, type Shore, SIZE_TAKES, SKIES, TAKES, type Take } from "./mer-film";
+import { sideBySide } from "./mer-resolution";
 
 // « KERR — Le bord de mer » (docs/VIDEOS-PROMO.md §16 — Sam, 29 Dec 2026) — class: tool-media. The shots of mer-film.ts filmed frame by frame: the
 // shore found where the game reads it, the Sun put at the height asked, the sky, the swell, the ships, the helicopter on its autopilot (its own flight,
 // nothing on rails), then the film's own camera. Duration: ~5 min a shot on kerr-mini, its loading included.
 //   PROMO_MER=aube,raz    some shots (all by default)
 //   PROMO_MER_SPAN=0.1    each shot's camera played over that share of its time: its framing seen fast (a scouting, not a film)
+//   PROMO_MER_SIZES=0.6,0.75   each of the SIZE_TAKES (PROMO_MER: one of them) filmed once a size of the near sea's own image, from the same second of
+//                         the same swell, at the game's own settings and 1440 × 810; the images a second first, the game running; then the sizes side
+//                         by side (mer-resolution.ts), each one's share written in the picture
 // Output: remote-results/promo-mer (film, film.wav, cuts.json, shots.json, stills/: the first, middle and last frame of each shot).
 // Done when: every shot filmed whole, the near sea drawn where it is asked, no helicopter lost, no setting drifted, no kernel failed, no page error.
 const R = promoRender();
 const SPAN = Number(process.env.PROMO_MER_SPAN ?? 1);
-const asked = process.env.PROMO_MER?.split(",") ?? TAKES.map((t) => t.name);
+const SIZES = process.env.PROMO_MER_SIZES?.split(",").map(Number) ?? [];
+if (SIZES.some((x) => ![0.6, 0.75, 1].includes(x))) throw new Error("PROMO_MER_SIZES: 0.6, 0.75, 1");
+const OF: Take[] = SIZES.length ? SIZE_TAKES : TAKES;
+if (SIZES.length) Object.assign(R, { width: 1440, height: 810, scale: 1 });
+const asked = process.env.PROMO_MER?.split(",") ?? OF.map((t) => t.name);
 for (const n of asked)
-  if (!TAKES.some((t) => t.name === n)) throw new Error(`PROMO_MER: no shot « ${n} » (${TAKES.map((t) => t.name).join(", ")})`);
-const LIST = asked.map((n) => TAKES.find((t) => t.name === n)!);
+  if (!OF.some((t) => t.name === n)) throw new Error(`PROMO_MER: no shot « ${n} » (${OF.map((t) => t.name).join(", ")})`);
+const LIST: (Take & { size?: number })[] = asked
+  .map((n) => OF.find((t) => t.name === n)!)
+  .flatMap((t) => (SIZES.length ? SIZES.map((size) => ({ ...t, name: `${t.name}-${size * 100}`, size })) : [t]));
 const D2R = Math.PI / 180;
 
 /** the Sun's bearing and height [°] there and then (low precision: some hundredths of a degree) */
@@ -114,7 +124,7 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
     await app.js(`(() => { __bh.freeze(false); __bh.camera.spectator = null; __bh.camera.carrierClear();
       Object.assign(__bh.settings, { damage: true, sound: true, dof: false, traffic: true, trafficDelay: 0, seaLife: false, autosave: false, tide: "mean", weather: "custom", cloudForm: "cumulus", cloudDetail: "ultra",
         volumetricClouds: true, earthPipeline: "raster", detailReach: "veryFar", earthScenery: "high", earthOrtho: true, earthOverture: true, wind: 1, nearSea: "high", heliAssist: "gtc", heliProtect: true,
-        sunShafts: ${t.shafts ?? 100}, exposure: ${t.ev ?? 0}, cabinLight: 0.6 }, ${JSON.stringify(SKIES[t.sky])});
+        sunShafts: ${t.shafts ?? 100}, exposure: ${t.ev ?? 0}, cabinLight: 0.6 }, ${JSON.stringify(SKIES[t.sky])}${SIZES.length ? `, { nearSea: "medium", nearSeaRes: ${(t as { size?: number }).size}, cloudDetail: "balanced", dynamicResolution: false }` : ""});
       __bh.game.warp(1); __bh.game.setDate(${JSON.stringify(new Date(ms).toISOString())}); __bh.renderer.stage0On = false;
       __bh.camera.traffic = { planes: new Map(), ships: new Map(), status: "live", credit: {}, attribution: [], focus: null, asks: { air: 0, sea: 0, trace: 0 } };
       return 1; })()`);
@@ -205,6 +215,32 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
     );
   };
 
+  /** the images a second at each size, the game running, the eye held at the shot's opening: turn about, four times each */
+  const rates = async () => {
+    const got: Record<string, number[]> = {};
+    await app.js(`(__bh.freeze(false), Object.assign(__bh.settings, { animate: true, fpsCap: 120 }), 1)`);
+    for (let k = 0; k < 4; k++)
+      for (const size of k % 2 ? [...SIZES].reverse() : SIZES) {
+        const fps =
+          await app.js<number>(`(async () => { const r = __bh.renderer, f = () => new Promise((q) => requestAnimationFrame(q)); __bh.settings.nearSeaRes = ${size};
+          for (const t = performance.now(); performance.now() - t < 1500; ) { __bh.touch(); await f(); }
+          const n0 = r.completedFrames, t0 = r.lastDoneAt; let n = n0, t1 = t0;
+          for (const t = performance.now(); performance.now() - t < 3000; ) { __bh.touch(); await f(); if (r.completedFrames !== n) { n = r.completedFrames; t1 = r.lastDoneAt; } }
+          return (1000 * (n - n0)) / (t1 - t0); })()`);
+        got[size] = [...(got[size] ?? []), +fps.toFixed(2)];
+      }
+    await app.js(`(__bh.freeze(true), __bh.settings.nearSeaRes = ${SIZES[0]}, 1)`);
+    return got;
+  };
+  /** the water's clock and the scene's, put at `at` when given (the same second of the same swell for each size) */
+  const clocks = async (at: [number, number] | null) => {
+    if (at) await app.js(`(__bh.sim.setTime(${at[0]}), __bh.film.converge(3), 1)`);
+    await Bun.sleep(600);
+    return app.js<[number, number]>(
+      `(() => { const s = __bh.renderer.nearSea.sea; ${at ? `s.clock = ${at[1]};` : ""} return [__bh.sim.time, s.clock]; })()`,
+    );
+  };
+
   test(
     `${LIST.length} shots`,
     async () => {
@@ -220,7 +256,10 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
         sun: number[];
         water: string;
         heli: unknown;
+        clocks?: number[][];
       }[] = [];
+      let first: { name: string; at: [number, number] } | null = null;
+      let fps: Record<string, number[]> | null = null;
       const wrong: string[] = [];
       let n = 0,
         begun = false;
@@ -236,6 +275,14 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
           continue;
         }
         const { shore, edge, ms } = set;
+        if (!begun && SIZES.length) {
+          await D.program([{ ...t.shot(shore), preroll: 0 }]);
+          await D.tick();
+          await app.dataSettled(t.name, { maxMs: 60_000 }).catch((e) => console.log(`  (${t.name}: ${String(e).slice(0, 160)})`));
+          console.log(`  the near sea before the measure: ${await water(t)}`);
+          fps = await rates();
+          console.log(`  images a second, by size: ${JSON.stringify(fps)}`);
+        }
         if (!begun) {
           // (the real one, HDR10: each frame waits for what its way uncovers; a scouting waits for a shot's opening only)
           await D.recordPromo({ ...R, audio: true, fastPng: true, shutter: 0.35, shotDataS: 15, dataS: R.hdr ? 8 : 0, gaveUpS: 0 });
@@ -246,7 +293,7 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
         }
         begun = true;
         await app.js(`__shipsAt(${t.before ?? 3})`);
-        const shot = { ...t.shot(shore), hold: Math.round(holdOf(t.name) * SPAN * 24) / 24 };
+        const shot = { ...t.shot(shore), hold: Math.round((t.size ? t.hold : holdOf(t.name)) * SPAN * 24) / 24 };
         // (its opening view held while its data and its water come)
         await D.program([{ ...shot, preroll: 0 }]);
         await D.tick();
@@ -256,6 +303,12 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
         const sea = await water(t);
         await pump(false);
         await Bun.sleep(400);
+        const told: number[][] = [];
+        if (t.size) {
+          const of = t.name.split("-")[0]!;
+          if (first?.name !== of) first = { name: of, at: await clocks(null) };
+          told.push(await clocks(first.at));
+        }
         await D.program([{ ...shot, preroll: t.before ?? 3 }]);
         const then = (t.heli?.then ?? []).map(([s, o]) => ({
           s,
@@ -268,6 +321,7 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
           while (then.length && x - base >= then[0]!.s * SPAN) await app.js(`(${then.shift()!.js}, 1)`);
         });
         n += Math.round(shot.hold * D.fps);
+        if (t.size) told.push(await clocks(null));
         const heli = t.heli
           ? await app.js<{ lost: string | null } | null>(
               `(() => { const s = __bh.heli.state(); return s && { lost: s.lost, agl: Math.round(s.agl), ahead: Math.round(s.ahead), bank: Math.round(s.bank), h: Math.round(s.h) }; })()`,
@@ -281,7 +335,9 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
           sun: [shore.sun, shore.sunEl].map((x) => +x.toFixed(1)),
           water: sea,
           heli,
+          ...(told.length ? { clocks: told } : {}),
         });
+        if (told.length) console.log(`  ${t.name}: the scene's clock and the water's, before and after: ${JSON.stringify(told)}`);
         for (const [k, f] of marks.at(-1)!.frames.entries()) {
           const p = join(DIR, "frames", `${String(f).padStart(5, "0")}.png`);
           if (existsSync(p)) copyFileSync(p, join(DIR, "stills", `${t.name}-${k}.png`));
@@ -308,7 +364,18 @@ describe.skipIf(!E2E)("Le bord de mer", () => {
         }
         await app.stepDone(t.label);
       }
+      const labels: Record<number, string> = {};
+      for (const size of SIZES)
+        labels[size] =
+          await app.js<string>(`(() => { const c = document.createElement("canvas"); c.width = 230; c.height = 84; const g = c.getContext("2d");
+          g.fillStyle = "rgba(0,0,0,.62)"; g.beginPath(); g.roundRect(0, 0, 230, 84, 14); g.fill(); g.fillStyle = "#fff"; g.font = "600 52px -apple-system, Helvetica, Arial"; g.textAlign = "center"; g.textBaseline = "middle";
+          g.fillText("${size * 100} %", 115, 45); return c.toDataURL("image/png").split(",")[1]; })()`);
       const out = await D.stop();
+      if (SIZES.length) {
+        writeFileSync(join(DIR, "sizes.json"), `${JSON.stringify({ sizes: SIZES, fps, shots: marks }, null, 1)}\n`);
+        for (const n of asked)
+          await sideBySide({ dir: DIR, name: n, crest: SIZE_TAKES.find((x) => x.name === n)!.crest, labels, fps: 24, marks, wrong });
+      }
       const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
       const kernels = promoKernels(cuts);
       console.log(kernels.line, promoLabel(R));

@@ -295,6 +295,44 @@ export const TAKES: Take[] = [
   },
 ];
 
+/** The near sea's own image at two sizes, side by side (Sam's choice for small machines, 31 Dec 2026 — docs/PLAN-MER-OPTIM.md): the same shot filmed once
+ *  a size, no craft in it. `crest`: where a crest lies in the picture, its middle [0–1], shown larger. Not in the film. */
+export const SIZE_TAKES: (Take & { crest: [number, number] })[] = [
+  {
+    name: "calme",
+    label: "a calm sea, the Sun low",
+    ...{ hold: 12, place: PAMPELONNE, day: JUILLET, sun: 7, rise: true, sky: "beau", swell: [0.6, 7], before: 8, crest: [0.5, 0.7] },
+    shot: (s) => {
+      const a = ((s.sun - s.sea) * Math.PI) / 180;
+      const on = (d: number, h: number): At => [70 + d * Math.cos(a), d * Math.sin(a), h];
+      return path(s, 12, "calme", [
+        { u: 0, at: [70, 0, 2.6], look: on(60, 0), fov: 46 },
+        { u: 1, at: on(24, 4), look: on(100, 0), fov: 46 },
+      ]);
+    },
+  },
+  {
+    name: "grosse",
+    label: "a heavy sea, its foam",
+    ...{ hold: 12, place: HOSSEGOR, day: JUILLET, sun: 32, sky: "beau", swell: [2.6, 12], before: 9, crest: [0.5, 0.6] },
+    shot: (s) =>
+      path(s, 12, "grosse", [
+        { u: 0, at: [4, -30, 5], look: [70, 40, 0.5], fov: 46 },
+        { u: 1, at: [16, 0, 6], look: [80, 80, 0.5], fov: 46 },
+      ]),
+  },
+  {
+    name: "survol",
+    label: "flying on along the beach",
+    ...{ hold: 12, place: PAMPELONNE, day: JUILLET, sun: 38, rise: true, sky: "beau", swell: [0.8, 7], before: 8, crest: [0.6, 0.6] },
+    shot: (s) =>
+      path(s, 12, "survol", [
+        { u: 0, at: [48, -110, 14], look: [26, -50, 0], fov: 52 },
+        { u: 1, at: [48, 90, 14], look: [26, 150, 0], fov: 52 },
+      ]),
+  },
+];
+
 /** the two themes of the game's score it is cut on: their bar [s] (« New Worlds », 76 a minute; « Final Approach », 88) */
 export const BAR = { jour: (4 * 60) / 76, soir: (4 * 60) / 88 } as const;
 /** The film: its shots in order, how many bars each; the passage to the next (none: a cut on the bar). A theme's change goes through black.
