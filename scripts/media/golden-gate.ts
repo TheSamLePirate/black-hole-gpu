@@ -176,6 +176,21 @@ Object.assign(FRAMINGS, {
       { u: 1, at: place(37.8248, -122.4605, 52), look: place(37.8199, -122.4786, 249), fov: 30 },
     ],
   },
+  // (nearer, the south tower large and the span going off to the ocean: the ridge of Marin, where the far forest stands over the ground drawn, is
+  // out of the picture)
+  j: {
+    label: "June's sunrise behind the camera, the south tower large, its span going off to the ocean",
+    day: "2026-06-21",
+    rise: true,
+    sun: 5,
+    sky: sky({ wxVisibility: 45000, wx1Base: 1500, wx1Depth: 700, wx1Cover: 22, wx2Base: 4200, wx2Depth: 500, wx2Cover: 24 }),
+    ev: 0.3,
+    shafts: 100,
+    keys: [
+      { u: 0, at: place(37.8212, -122.464, 30), look: place(37.81434, -122.479, 172), fov: 32 },
+      { u: 1, at: place(37.82, -122.4672, 55), look: place(37.8146, -122.479, 165), fov: 32 },
+    ],
+  },
 } satisfies Record<string, Framing>);
 /** other skies over a framing (--try d:beau): what the clouds look like there */
 const SKIES: Record<string, Record<string, unknown>> = {
