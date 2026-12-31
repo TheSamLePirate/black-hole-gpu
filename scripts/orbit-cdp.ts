@@ -93,6 +93,14 @@ try {
       `${e.message} — ${await c!.js("JSON.stringify([__loops.failed, document.querySelector('#error .sf-cause pre')?.textContent?.slice(0, 600)])", 9000).catch(String)}`,
     );
   });
+  // (the scene as it was when the cards were lost, whatever the site's has become — 09:00 and no craft on feat/scenes-genre, 31 Dec 2026 —: its
+  // moment, and the Ranger on its orbit. The view stands on it: none flown, one is placed 400 km over the same ground)
+  const placed =
+    await c.js(`(() => { const S = __bh.settings, had = !!S.ship && S.vessel === "ranger"; __bh.game.setDate("2067-01-01T10:21:39.5Z");
+    if (!had) { Object.assign(S, { ship: true, vessel: "ranger", shipMount: "around" }); __bh.game.orbitOver("earth", 24.5, 86.9, { altKm: 400, inc: 24.5 }); }
+    __bh.refresh(); return { had, ship: S.ship, vessel: S.vessel }; })()`);
+  note({ what: "the scene pinned", placed });
+  if (!(placed as { ship: boolean }).ship) throw new Error("the Ranger is not on its orbit: the scene is not the one that lost the cards");
   // (bounded, as the bench: the card's rest between two images kept; the picture's size held)
   await c.js(
     `(Object.assign(__bh.settings, { fpsCap: 60 }), __bh.renderer.ship.screenCopy = "direct", ${has("own-view") ? "" : "__bh.camera.viewReset(), "}__bh.refresh(), 1)`,
