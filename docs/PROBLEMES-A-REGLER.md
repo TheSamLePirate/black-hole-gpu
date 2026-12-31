@@ -165,6 +165,10 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 
 ## Carte graphique perdue sous Linux (30 décembre 2026, `kerr-cloud`)
 
+**État au 31 décembre 2026.** Rien n'est réparé ; la recherche par moitiés est prête, elle attend l'accord de Sam pour un allumage.
+- **Une vérification fausse, corrigée** : dans la nuit, les interrupteurs de la recherche avaient été dits bons sur des images vides. Chacun a maintenant son témoin (`scripts/orbit-switches.ts`, monde arrêté, le sol gris là où une pièce coupée est atteinte) : 19 changent 96 % de l'image et la rendent telle quelle une fois remis. Les 5 autres (pente fine, matière, mer, ville, déformation) ne sont jamais atteints dans cette vue : la recherche les laisse de côté (`orbit-search.ts` `NOT_MET`).
+- **La scène** : celle du site a changé d'heure et perdu son appareil (`38214683e`) ; l'outil ouvre « Earth: the Himalaya from orbit · aboard », la même vue que le 30 décembre, comparée en image.
+
 ### La scène « Orbite basse, l'Himalaya » du Kerr Bench bloque la carte NVIDIA
 
 - **Vu** par la session des serveurs, pas revérifié ici : NVIDIA L4, pilote 580.196.11, Chrome 159, Vulkan, 1920×1080, jeu `68f6507`. Carte perdue deux fois dans le banc de Sam, puis à chaque essai de la scène seule (un essai) :
