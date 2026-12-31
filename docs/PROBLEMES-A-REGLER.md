@@ -601,6 +601,7 @@ mesuré y est à plus de 1,5 m (à plus de 120 m du bord), ou en Méditerranée,
 - **Vu** (29 déc. 2026, `check:impact`, quatre e2e lancés à côté) : « our a320 held 450 m… without its guard, lost » : sans protection, l'A320 passe 62 m au-dessus du relief au lieu de le
   toucher ; seul, deux fois de suite, il le touche (−1 et −2 m). L'avion protégé passe toujours. **Cause** (supposée) : le pas de la salle suit l'horloge du Mac (« the room's pace stretches
   these seconds »). **Piste** : une horloge pilotée par le test.
+- **Le F-35 aussi, en ligne** (31 déc., « Deploy » de `b3701990f`) : sans sa garde, 12 m au-dessus du relief au moins et pas perdu ; ici, perdu trois fois sur trois (5 m, puis rupture entre 16,8 et 33,1 g).
 
 ### ~~Polders : les champs sous le niveau de la mer sont inondés par l'eau du jeu~~ réglé sur `feat/mer-aaa` (30 déc.)
 
