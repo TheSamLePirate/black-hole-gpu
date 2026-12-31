@@ -403,6 +403,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-31 01:30 UTC — Un rivage juste quel que soit l'ordre d'arrivée du relief (branche `fix/pointe-almanarre`)
+
+- Contribution à la destination : le sol appartient au monde, pas à l'ordre des téléchargements (§7) ; données préparées avant l'image.
+- Réalisé : le LiDAR de l'IGN, interpolé en rampes au-dessus de l'eau, est jugé aussi par les hauteurs de la tuile elle-même ramenées au trait de côte (`earth-tiles.ts judgedBy`), plus seulement par ce qui est déjà dessiné. Une tuile raccordée à sa voisine est redessinée quand cette voisine est corrigée sur place
+  (`tile-seams.ts edgesOf`).
+- Preuves : dans la page où la pointe de l'Almanarre se voit, la tuile fautive jugée avec 0 case à la mer sur 256, 206 une fois tout chargé ; la redemander seule efface la pointe ([avant, après](docs/progress/mer-proche/pointe-almanarre-avant-apres.jpg)). E2e `relief-arrival`, qui échoue sans le correctif.
+  Tests `ign-lidar-sea` et `tile-seams`. Sept rivages bas comparés dans les deux relevés : quais, digues et brise-lames gardent leur hauteur ([planche](docs/progress/mer-proche/lidar-quais-eau-seule.jpg), en rouge ce qui est retiré : Saint-Malo, Honfleur, Hyères).
+- Limites : une tuile de rivage peut demander un second relevé à l'IGN à la première arrivée. Le tablier des ponts n'est pas dans ce relevé.
+
 ### 2026-12-30 21:30 UTC — La mer proche n'arrête plus l'image quand elle apparaît (branche `feat/mer-optim`, premier lot)
 
 - Contribution à la destination : régularité de l'image en mouvement (§8), données préparées avant l'image (§7).

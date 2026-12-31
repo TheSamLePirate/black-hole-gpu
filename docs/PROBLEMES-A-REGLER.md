@@ -197,13 +197,18 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   redessine. Sur `main`, mêmes vols : jamais (le quart le plus sombre du ciel à 111–116, contre 7).
 - **Réglé** : le voile redessiné à la première image visible (`host.ts arrive`) ; ciel de 9,7 à 124,7 sur l'image figée. Garde : e2e `sky-lit`, quatre mers dans une page, chacune retenue dix images comme sur une machine lente, avec son témoin.
 
-### Une pointe sombre au bout de la plage de l'Almanarre pendant que le relief arrive
+### ~~Une pointe sombre au bout de la plage de l'Almanarre~~ (relevé le 30 décembre 2026, réglé le 31 sur `fix/pointe-almanarre`)
 
-- **Vu** (kerr-mini et M1 Max, 30 déc. 2026, e2e `near-delay`, [avant puis après l'apparition de la mer proche](progress/mer-proche/pointe-eau-almanarre.jpg)), sur `main` comme sur `feat/mer-optim` : une bosse sombre d'une dizaine de mètres, à la première venue, une fois sur deux
-  environ, de 3 à plus de 12 s.
-- **Cause** : le sol du jeu, pas la mer proche : la bosse est là avant qu'elle ne paraisse. À cet endroit (43,07° N, 6,12° E) le relief grossier porte une colline de 16 m sur l'eau, jusqu'à ce que le relief précis arrive. Une colline posée exprès dans le seul sol que
-  lit la mer proche ne donne rien à l'image.
-- **À chercher** : pourquoi `shore-relief.ts shapeShore` ne l'abaisse pas (ce n'est pas un relevé, et le trait de côte la met en mer), ou quelle tuile est dessinée avant lui.
+- **Vu** (kerr-mini et M1 Max, [avant, après](progress/mer-proche/pointe-almanarre-avant-apres.jpg)), en ligne aussi : à la première venue, une bosse sombre dans l'eau à 300 m, jusqu'à 15 m de haut. Selon la série de pages neuves, une sur deux à quatre sur cinq. Elle reste, relief entièrement chargé.
+- **Cause** : le LiDAR HD de l'IGN est interpolé au-dessus de l'eau, en rampes. Le jeu le soupçonne quand le relief déjà dessiné y met la mer, et le vérifie alors avec RGE ALTI. À la première arrivée, ce relief est encore le plus grossier : une colline à cet endroit. Mesuré dans la page : la tuile
+  z 17/67767/48125 jugée à 2,8 s contre 4,1 m, aucune de ses 256 cases à la mer ; jugée une fois tout chargé, 206. La redemander seule fait disparaître la bosse.
+- **Réglé** : le LiDAR est jugé aussi par les hauteurs mondiales de la tuile elle-même, déjà ramenées au trait de côte (`earth-tiles.ts judgedBy`). Gardes : `tests/ign-lidar-sea.test.ts`, e2e `relief-arrival`, qui échoue sans le correctif.
+- **Écarté en route** : une tuile d'eau de 2 km, un reste de chargement, puis un raccord entre tuiles. Ce dernier est un vrai défaut, ci-dessous, mais ne dessinait pas la bosse.
+
+### ~~Une tuile de relief reste raccordée à ce que sa voisine n'est plus~~ (trouvé et réglé le 31 décembre 2026, `fix/pointe-almanarre`)
+
+- **Trouvé** en lisant le code, jamais vu à l'image. Un relevé est plié vers une voisine encore grossière (`tile-seams.ts`). Quand les fonds mesurés arrivent, cette voisine est corrigée sur place, dans le même tableau ; comparée à elle-même, elle passait pour inchangée, et le pli restait : 16 m dans le test.
+- **Réglé** : les quatre bords gardés tels que dessinés, et comparés (`edgesOf`). Garde : `tests/tile-seams.test.ts`, qui échoue sans le correctif.
 
 ### ~~La mer proche apparaît avec cent mètres d'écume au large, sur un banc qui n'existe pas~~ (relevé et réglé le 30 décembre 2026, `feat/mer-optim`)
 
