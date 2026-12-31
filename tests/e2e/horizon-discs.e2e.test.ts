@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
+import { FORMER } from "./lib/former-views";
 import { type Pixels, readPng, writePng } from "./lib/png";
 
 // H1b + H2 — the Moon at the telescope from the Earth (docs/PLAN-REFRACTION-HORIZONS.md): the world looked at gets its
@@ -22,7 +23,7 @@ const OUT = process.env.AB_OUT ?? "remote-results/horizon-discs";
 afterAll(stopServer);
 
 const SCENE = "Earth: first quarter over the Andes";
-const VIEW = `__bh.presets["H2: the Moon at the telescope"] = { ...__bh.presets[${JSON.stringify(SCENE)}], fov: 0.8, earthClouds: 0 };
+const VIEW = `__bh.presets["H2: the Moon at the telescope"] = { ...__bh.presets[${JSON.stringify(SCENE)}], ...${JSON.stringify(FORMER.firstQuarter)}, fov: 0.8, earthClouds: 0 };
   __bh.game.preset("H2: the Moon at the telescope"); Object.assign(__bh.settings, { animate: false }); __bh.touch();`;
 
 test.skipIf(!E2E)(

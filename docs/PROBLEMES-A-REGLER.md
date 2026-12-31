@@ -19,6 +19,19 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Réglé** : `craftHere` (`src/game/modes.ts`) : un avion, un hélicoptère ou un drone seulement dans l'air de la Terre (sous 20 km), le Ranger ailleurs.
 - **Gardes** : `tests/scene-saves.test.ts`.
 
+### ~~« CRAFT LOST » reste par-dessus la scène choisie ensuite~~ réglé sur `feat/scenes-genre`
+
+- **Vu** : le Ranger perdu au-dessus de Mann, puis Miller, Mann et Edmunds sans appareil : la fenêtre de la perte au milieu de l'image.
+- **Cause** : seul un placement la fermait (`tools.onPlacing`) ; choisir une scène, non.
+- **Réglé** : `applyPreset` la ferme (`ownLoss.placed`). **Garde** : e2e `scene-kinds`, « a craft lost, then a view ».
+
+### Un petit carré net sur la Terre vue de loin
+
+- **Vu** (kerr-mini, 00:47 et 01:04 UTC) : 14 à 16 pixels de côté, droit à l'écran, un contenu plus fin que l'image autour ; « La bille bleue » avec et
+  sans le Ranger, vers les Caraïbes, puis l'Himalaya à 09:00 UTC. Pas à toutes les prises : absent de deux autres des mêmes vues.
+- **Écarté** : les vaisseaux, la navette et la station (leurs places calculées à ces dates : à plus de 4 000 km de la caméra, hors de ces points). **Cause** : inconnue.
+- **Piste** : une tuile de l'image tracée à une autre échelle, ou une image d'objet lointain ; reprendre la vue dix fois et lire les passes de cet endroit.
+
 ## Écrans du cockpit (30 décembre 2026, `kerr-cloud`, branche `perf/ecrans-cockpit`)
 
 ### ~~Sous Linux, la copie des écrans du cockpit vers le GPU arrête la page~~ réglé sur `perf/ecrans-cockpit` (30 déc.)
