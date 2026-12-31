@@ -170,6 +170,24 @@ describe.skipIf(!E2E)("the rail of a long wait: a slow look over what is there, 
     expect(Math.abs(dyaw(end.look[0], before.look[0]))).toBeGreaterThan(5);
   }, 60_000);
 
+  test("the Moon's plains, a tripod: the horizon given back as level as it was", async () => {
+    await app.js(`(__bh.preset("Moon: an afternoon on the plains"), 1)`);
+    if ((await app.waitOptional(KERNELS_IN, 60_000)) === null) console.log("  kernels not all in at 60 s");
+    await Bun.sleep(2000);
+    const roll = () => app.js<number>(`__bh.camera.viewSettings().roll`);
+    const r0 = await roll();
+    await app.shot(`${OUT}/moon-0-before.png`);
+    const s = await wait("moon", 7000, 13_000);
+    await Bun.sleep(1500);
+    const r1 = await roll();
+    await app.shot(`${OUT}/moon-1-after.png`);
+    console.log(
+      `  the Moon's roll: ${r0.toFixed(2)}° → ${r1.toFixed(2)}°; ${s.filter((x) => x.phase === "rolling").length} samples rolling`,
+    );
+    expect(s.filter((x) => x.phase === "rolling" && x.channel === "free").length).toBeGreaterThan(20);
+    expect(Math.abs(dyaw(r1, r0))).toBeLessThan(0.3);
+  }, 120_000);
+
   test("the free camera over the Earth from orbit: the view turned in place, eased back", async () => {
     // (the preset flies a craft — its rail the cockpit's —: the free camera taken, the mode « free »)
     await app.js(`(__bh.preset("Earth: the Himalaya from orbit"), 1)`);

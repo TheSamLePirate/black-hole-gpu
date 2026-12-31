@@ -34,6 +34,16 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Réglé** : `discBehind` (`src/targeting.ts`), lu par `skyDiscsNow` (`src/main.ts`). **Garde** : `tests/disc-behind.test.ts`, les deux vues, et cinq
   vues où l'astre se voit, jamais pris pour caché.
 
+### ~~Au premier lancement, une vue au sol restait penchée~~ réglé dans l'envoi des scènes
+
+- **Vu** sur kerr-mini : « Un après-midi sur les plaines de la Lune » ouverte pendant que ses shaders compilent, l'horizon penché ensuite, pour de bon. Reproduit en rendant les
+  shaders inconnus du cache ; le roulis passe de 3,8° à −3,5°. Avec les shaders déjà prêts, rien.
+- **Cause** : la vue tourne doucement pendant une longue attente (`load/wait-rail.ts`, 16 déc.), puis revient. Elle rendait le lacet et le tangage, pas le roulis, que le trépied
+  recalcule en route. Déjà possible avant ce lot, mais ces vues avaient le Ranger, dont la caméra n'est pas concernée.
+- **Réglé** : le roulis est gardé et rendu avec le reste. **Gardes** : `tests/wait-rail.test.ts`, avec son témoin ; e2e `wait-rail`, « the Moon's plains ».
+- **Reste** : pendant l'attente, sur la Lune ou une planète, le lacet tourne autour de l'axe de l'écliptique et non de la verticale du lieu : l'image se penche au lieu de
+  balayer l'horizon. **Ouvert.**
+
 ### Mann : des lignes sur la glace, comme des courbes de niveau
 
 - **Vu** sur kerr-mini (sonde `probes/scene-frames`, la vue des glaciers de Mann) : de fines lignes parallèles suivent les pentes de la glace. Elles y étaient

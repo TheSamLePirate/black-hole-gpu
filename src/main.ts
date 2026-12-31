@@ -14559,15 +14559,21 @@ async function main() {
           etaS: ww.etaS,
           channel: railChannel,
           look: railChannel === "cockpit" ? [settings.shipLookYaw, settings.shipLookPitch] : [railView.yaw, railView.pitch],
+          roll: railChannel === "free" ? railView.roll : undefined,
           // (the player's last input — a drag, a key, a stick: the camera's activity, on the frame's clock)
           inputAt: camera.activity ?? null,
         });
         if (railLook && railChannel === "cockpit") camera.setLook(railLook[0], railLook[1]);
-        else if (railLook && railChannel === "free" && (railLook[0] !== railView.yaw || railLook[1] !== railView.pitch)) {
+        else if (
+          railLook &&
+          railChannel === "free" &&
+          (railLook[0] !== railView.yaw || railLook[1] !== railView.pitch || (waitRail.roll ?? railView.roll) !== railView.roll)
+        ) {
           // (written where the view is drawn from: in the page's settings while the spectator is out, the rail turned the craft's
           // own view instead, and the spectator's view came back to its own as the flight ran again — wait-rail e2e, 16 Dec 2026)
           railView.yaw = railLook[0];
           railView.pitch = railLook[1];
+          railView.roll = waitRail.roll ?? railView.roll;
           touch();
         }
         // (D1 — the environment: the class of scene whose costs look alike, the unit of a machine's profile — read, applied later)
