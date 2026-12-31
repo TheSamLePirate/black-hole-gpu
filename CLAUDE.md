@@ -217,7 +217,7 @@ correctif », vérifier d'un `grep` que le correctif est bien dans le fichier.
 **zsh ne découpe pas une variable en mots comme bash** : `R="bun scripts/remote.ts run"; $R -- …` lance un programme nommé
 `bun scripts/remote.ts run` (« no such file or directory »), et `$OPTS` passe toutes les options en un seul argument. Ne
 jamais mettre une commande ou une liste d'options dans une variable pour la déplier ensuite. À la place : une fonction
-(`r() { bun scripts/remote.ts --host louis-pc run --detach "$@"; }`), un tableau (`opts=(--a --b); cmd "${opts[@]}"`), ou la
+(`r() { bun scripts/remote.ts --host kerr-mini run --detach "$@"; }`), un tableau (`opts=(--a --b); cmd "${opts[@]}"`), ou la
 commande écrite en entier. Une variable ne porte qu'**une** valeur (un chemin, un nom), toujours citée : `"$P"`.
 
 ### E2E : avant d'en lancer ou d'en écrire un

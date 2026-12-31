@@ -103,13 +103,22 @@ describe("callouts with the ground's warnings", () => {
   });
 });
 
-test("an impact foreseen: told once held four tenths of a second, forgotten at once — a flight placed elsewhere rings nothing", () => {
+test("an impact foreseen: told once four tenths of a second are flown to it, forgotten at once — a flight placed elsewhere rings nothing", () => {
   const H = new ImpactHold();
   // (a placing: two frames read on the last flight's path)
-  expect([H.step(0, 1000), H.step(0, 1033), H.step(null, 1066), H.step(0, 1100)]).toEqual([null, null, null, null]);
-  expect(H.step(12, 1400)).toBeNull();
-  expect(H.step(11.5, 1501)).toBe(11.5);
-  expect(H.step(11, 2000)).toBe(11);
-  expect(H.step(null, 2033)).toBeNull();
-  expect(H.step(11, 2066)).toBeNull();
+  expect([H.step(0, 0.033), H.step(0, 0.033), H.step(null, 0.033), H.step(0, 0.033)]).toEqual([null, null, null, null]);
+  for (let i = 0; i < 11; i++) expect(H.step(12, 0.033)).toBeNull();
+  expect(H.step(11.5, 0.033)).toBe(11.5);
+  // (the time held: still written)
+  expect(H.step(11.5, 0)).toBe(11.5);
+  expect(H.step(null, 0.033)).toBeNull();
+  expect(H.step(11, 0.033)).toBeNull();
+});
+
+test("a fighter put in the air, its air not flown yet: neither one long image nor a flight held while its scene loads is an impact", () => {
+  const H = new ImpactHold();
+  // (kerr-mini, 31 Dec 2026: 0.43 s for the first image — by the wall's clock, « Impact in 32 s »)
+  expect([H.step(32, 0.016), H.step(32, 0.43), H.step(32, 0.14)]).toEqual([null, null, null]);
+  const held = new ImpactHold();
+  for (let i = 0; i < 100; i++) expect(held.step(32, 0)).toBeNull();
 });
