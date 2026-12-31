@@ -92,6 +92,28 @@ test("a square that moved holds what a square read whole there would, whichever 
   }
 });
 
+// (31 Dec 2026: a jump west by a square's width and more, its rows kept, wrote past the square's end: the reading threw, and again at each frame —
+// the bed stood where it was for good. A camera that cuts, an aircraft that flew west and slows down)
+test("an eye that jumps farther than a square is wide, any way, finds the bed read there", async () => {
+  for (const [dx, dz] of [
+    [-40, 0],
+    [40, 0],
+    [0, -40],
+    [0, 40],
+    [-40, 3],
+    [-700, 5],
+    [900, -900],
+  ] as const) {
+    const w = world();
+    for (let k = 0; k < 60; k++) await w.frame(3, -8);
+    // (its speed forgotten first, half a second's mean: a square outrun is not read)
+    for (let k = 0; k < 300; k++) await w.frame(3 + dx, -8 + dz);
+    expect([0, 1, 2].map(w.right), `${dx}, ${dz}`).toEqual(["right", "right", "right"]);
+    expect(Math.abs(w.bed.squares[0]!.x + ((N - 1) / 2) * 0.5 - (3 + dx)), `${dx}, ${dz}`).toBeLessThan(24 * 0.5);
+    expect(Math.abs(w.bed.squares[0]!.z + ((N - 1) / 2) * 0.5 - (-8 + dz)), `${dx}, ${dz}`).toBeLessThan(24 * 0.5);
+  }
+});
+
 test("following an eye costs its new strips, not whole squares, and never more than a slice a frame", async () => {
   const w = world();
   for (let k = 0; k < 60; k++) await w.frame(0, 0);
