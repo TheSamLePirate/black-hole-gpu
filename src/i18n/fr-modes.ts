@@ -5,6 +5,8 @@ export default {
   "On foot": "À pied",
   "Free camera": "Caméra libre",
   Photo: "Photo",
+  "Take a craft": "Prendre un appareil",
+  "Take a craft here, where the camera is, and fly it (F1)": "Prendre un appareil ici, là où est la caméra, et le piloter (F1)",
   "Ship: fly the craft — its HUD, its autopilots, its views (F1)":
     "Vaisseau : pilotez l'appareil — son HUD, ses autopilotes, ses vues (F1)",
   "On foot: out of the landed craft, or set down on the world under the camera (F2)":

@@ -312,7 +312,7 @@ import { PhotoMode } from "./ui/photo";
 import { TB_ICONS, TopBar, modeName } from "./ui/topbar";
 import { fmtLatLon, greatCircle } from "./game/geo";
 import { hudKindName, nextHudKind } from "./game/hudkind";
-import { GAME_MODES, baseMode, modeOf, planMode, type GameMode, type ModeState, type ModeStep } from "./game/modes";
+import { GAME_MODES, baseMode, craftHere, modeOf, planMode, type GameMode, type ModeState, type ModeStep } from "./game/modes";
 import { POSE_KEYS } from "./controller/util";
 import { fallingW, nameOf, poseOf } from "./controller/wingmen";
 import { readPrefs, writePrefs } from "./game/prefs";
@@ -2797,8 +2797,17 @@ async function main() {
     },
     "btn-jet": () => toggle("jet"),
     "btn-ship": () => {
+      // (taken on the spot: one that flies there — game/modes.ts craftHere)
+      if (!settings.ship) {
+        settings.vessel = fleet.active = craftHere(settings.vessel, camera.geoNow()?.alt ?? null);
+        camera.craftMounts(settings.vessel);
+      }
       toggle("ship");
-      panel.toast(settings.ship ? tf("Ranger: {0}", MOUNTS[settings.shipMount as Mount]?.label ?? "") : t("Ranger off"));
+      panel.toast(
+        settings.ship
+          ? `${VESSELS[settings.vessel].name} · ${MOUNTS[settings.shipMount as Mount]?.label ?? ""}`
+          : t("No craft: the free camera"),
+      );
     },
     "btn-cinema": () => {
       toggle("cinematic");
@@ -6495,6 +6504,8 @@ async function main() {
       );
     } else if (m === "photo") topBar.setContext(t("Photo"), tf("Esc: back to {0}", modeName(baseMode(modeState()))));
     else topBar.setContext("");
+    // (a view without a craft: the tab that takes one says so)
+    topBar.setTake(m === "free" && !settings.ship);
     topBar.setIcon("btn-sound", settings.sound ? TB_ICONS.sound : TB_ICONS.mute, !settings.sound);
     // (the tabs a change would refuse now: dimmed, the reason in their tips)
     const st = modeState(true);

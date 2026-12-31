@@ -2086,7 +2086,7 @@ body .sp-tooltip, #tip {
 .tb-tab:hover { background: rgba(120, 200, 255, 0.1); color: #fff; }
 .tb-tab-name { display: none; font: 700 12px var(--hud-font); letter-spacing: 0.16em; text-transform: uppercase; }
 .tb-tab.on { color: var(--hud-amber); background: linear-gradient(180deg, rgba(255, 179, 92, 0.2), rgba(255, 179, 92, 0.05)); }
-.tb-tab.on .tb-tab-name { display: inline; }
+.tb-tab.on .tb-tab-name, .tb-tab.tb-take .tb-tab-name { display: inline; }
 .tb-tab.on::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -6px; height: 2px; background: var(--hud-amber); box-shadow: 0 0 8px rgba(255, 179, 92, 0.8); }
 .tb-tab.tb-na:not(.on) { opacity: 0.4; }
 @media (min-width: 1800px) { .tb-tab .tb-tab-name { display: inline; } }
