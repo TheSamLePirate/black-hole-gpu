@@ -576,6 +576,7 @@ const VARIANT_ENTRY = {
   shadeMark: "shadeMark",
   shadeLite: "shadeLite",
   shadeLiteBare: "shadeLiteBare",
+  shadeLiteUnder: "shadeLiteUnder",
   shadeLiteFinish: "shadeLiteFinish",
   shadeLiteLight: "shadeLiteLight",
   shadeLiteLightBare: "shadeLiteLightBare",
@@ -7119,6 +7120,8 @@ export class Renderer {
       shadeLite: GPUComputePipeline | null;
       /** shadeLite for the bare ground's tiles (trace.wgsl LITE_TILES 2; system/lite-tiles.ts) */
       shadeLiteBare: GPUComputePipeline | null;
+      /** … for those under the near sea's image (LITE_TILES 3): compiled where that sea is drawn */
+      shadeLiteUnder: GPUComputePipeline | null;
       /** shadeLite's finishing pass — the air and the clouds before its surfaces (trace.wgsl shadeLiteFinish; withLiteSplit) */
       shadeLiteFinish: GPUComputePipeline | null;
       /** shadeLite deferred's light kernel (trace.wgsl shadeLiteLight; tracer-source.ts withLiteDeferred) */
@@ -7188,6 +7191,7 @@ export class Renderer {
       | "shadeMark"
       | "shadeLite"
       | "shadeLiteBare"
+      | "shadeLiteUnder"
       | "shadeLiteFinish"
       | "shadeLiteLight"
       | "shadeLiteLightBare"
@@ -7211,6 +7215,7 @@ export class Renderer {
       shadeMark: null,
       shadeLite: null,
       shadeLiteBare: null,
+      shadeLiteUnder: null,
       shadeLiteFinish: null,
       shadeLiteLight: null,
       shadeLiteLightBare: null,
@@ -7247,6 +7252,7 @@ export class Renderer {
         shadeMark: null,
         shadeLite: null,
         shadeLiteBare: null,
+        shadeLiteUnder: null,
         shadeLiteFinish: null,
         shadeLiteLight: null,
         shadeLiteLightBare: null,
@@ -7282,6 +7288,7 @@ export class Renderer {
           (!v.shadeMark ||
             !v.shadeLite ||
             (liteByTiles(key) && (!v.shadeLiteBare || (this.liteDeferred && !v.shadeLiteLightBare))) ||
+            (this.liteUnderWanted(key) && !v.shadeLiteUnder) ||
             (this.earthRasterKey(key) && (!v.shadeWater || (this.seaWaterOpenOn && !v.shadeWaterOpen) || (this.cloudPass && !v.clouds))))))
     )
       this.realtimeCascade(key, v);
@@ -7707,7 +7714,7 @@ export class Renderer {
     compile: (entry: "shadeLite" | "shadeLiteFinish" | "shadeLiteLight") => Promise<GPUComputePipeline | null>,
   ): Promise<GPUComputePipeline | null> {
     // (its tiles' two small pipelines asked now, in long before it)
-    if (liteByTiles(key)) this.liteTiles ??= new LiteTiles(this.device, this.paramBuf, PARAMS.runways);
+    if (liteByTiles(key)) this.liteTiles ??= new LiteTiles(this.device, this.paramBuf, PARAMS.runways, PARAMS.wake);
     const fin = slot.shadeLiteFinish ?? (await compile("shadeLiteFinish"));
     slot.shadeLiteFinish = fin;
     if (!fin) return null;
@@ -7720,7 +7727,10 @@ export class Renderer {
     }
     const lite = await compile("shadeLite");
     // (the pipeline may be another key's already — pipelineMemo —, its bare ground's kernel in: kept)
-    if (lite) this.liteFinishOf.set(lite, { finish: fin, light, tiles: liteByTiles(key), bare: this.liteFinishOf.get(lite)?.bare ?? null });
+    if (lite) {
+      const had = this.liteFinishOf.get(lite);
+      this.liteFinishOf.set(lite, { finish: fin, light, tiles: liteByTiles(key), bare: had?.bare ?? null, under: had?.under ?? null });
+    }
     return lite;
   }
   /** a material's kernel's companions: its finishing pass, its light's; whether it is launched over the screen's tiles (trace.wgsl
@@ -7732,24 +7742,34 @@ export class Renderer {
       light: GPUComputePipeline | null;
       tiles: boolean;
       bare: { material: GPUComputePipeline; light: GPUComputePipeline | null } | null;
+      /** the kernel of the tiles under the near sea's image, once compiled; the bare ground's shades them until then */
+      under: GPUComputePipeline | null;
     }
   >();
   /** the ground's tiles sorted: the bare ones to their lighter kernel (system/lite-tiles.ts) */
   private liteTiles: LiteTiles | null = null;
   /** a measuring lever: false, every tile to the whole kernel */
   liteBareOn = true;
+  /** a measuring lever: false, the tiles under the near sea's image left to the bare ground's kernel, as before 31 Dec 2026 */
+  liteUnderOn = true;
+  /** whether a key's ground wants the kernel of the tiles under the near sea's image: that image there, hiding something */
+  private liteUnderWanted(key: number) {
+    return this.liteUnderOn && liteByTiles(key) && (this.nearSea?.covers ?? 0) > 0;
+  }
   /** the last frame's tiles by kernel, read back (a diagnostic: probes/earth-views-ab) */
-  async liteTileCounts(): Promise<{ bare: number; rest: number; all: number } | null> {
+  async liteTileCounts(): Promise<{ bare: number; rest: number; under: number; all: number } | null> {
     const l = this.live?.liteTiles;
     if (!l) return null;
-    const stage = this.device.createBuffer({ size: 8, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const stage = this.device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
     const enc = this.device.createCommandEncoder();
     enc.copyBufferToBuffer(l.out, 32, stage, 0, 8);
+    enc.copyBufferToBuffer(l.low, 32, stage, 8, 8);
     this.device.queue.submit([enc.finish()]);
     await stage.mapAsync(GPUMapMode.READ);
-    const [bare, rest] = new Uint32Array(stage.getMappedRange().slice(0));
+    const [bare, rest, under] = new Uint32Array(stage.getMappedRange().slice(0));
     stage.destroy();
-    return { bare: bare!, rest: rest!, all: l.n };
+    // (under: those tried there first, the ones it left counted among the bare too)
+    return { bare: bare!, rest: rest!, under: under!, all: l.n };
   }
   /** a water kernel with its finishing pass (the staged water's E2 — tracer-source.ts withWaterReflDeferred): where the sea's
    *  reflections are deferred, shadeWaterFinish compiled first and kept with it — the water's pixels would be left without their
@@ -7978,6 +7998,7 @@ export class Renderer {
       | "shadeMark"
       | "shadeLite"
       | "shadeLiteBare"
+      | "shadeLiteUnder"
       | "shadeLiteFinish"
       | "shadeLiteLight"
       | "shadeLiteLightBare"
@@ -8038,6 +8059,12 @@ export class Renderer {
         const pair = slot.shadeLite && this.liteFinishOf.get(slot.shadeLite);
         if (pair && slot.shadeLiteBare && (!this.liteDeferred || slot.shadeLiteLightBare))
           pair.bare = { material: slot.shadeLiteBare, light: slot.shadeLiteLightBare };
+      }
+      // (the ground hidden under the near sea: where that sea is drawn alone, one kernel less elsewhere)
+      if (this.liteUnderWanted(key) && !slot.shadeLiteUnder) {
+        slot.shadeLiteUnder = await compile("shadeLiteUnder");
+        const pair = slot.shadeLite && this.liteFinishOf.get(slot.shadeLite);
+        if (pair && slot.shadeLiteUnder) pair.under = slot.shadeLiteUnder;
       }
       if (!slot.discs && this.discsOwn(key)) slot.discs = await compile("discs");
       // (the open sea's water — PLAN-MER-WEBGPU S3 —: shadeWater shades every pixel meanwhile)
@@ -8188,6 +8215,7 @@ export class Renderer {
       | "shadeMark"
       | "shadeLite"
       | "shadeLiteBare"
+      | "shadeLiteUnder"
       | "shadeLiteFinish"
       | "shadeLiteLight"
       | "shadeLiteLightBare"
@@ -8264,6 +8292,7 @@ export class Renderer {
       | "shadeMark"
       | "shadeLite"
       | "shadeLiteBare"
+      | "shadeLiteUnder"
       | "shadeLiteFinish"
       | "shadeLiteLight"
       | "shadeLiteLightBare"
@@ -8333,6 +8362,7 @@ export class Renderer {
       | "shadeMark"
       | "shadeLite"
       | "shadeLiteBare"
+      | "shadeLiteUnder"
       | "shadeLiteFinish"
       | "shadeLiteLight"
       | "shadeLiteLightBare"
@@ -8385,7 +8415,7 @@ export class Renderer {
               ? this.liteDeferred
                 ? this.liteMatLayout
                 : this.liteLayout
-              : entryPoint === "shadeLiteBare"
+              : entryPoint === "shadeLiteBare" || entryPoint === "shadeLiteUnder"
                 ? this.liteDeferred
                   ? this.liteMatLayout
                   : this.liteLayout
@@ -9491,9 +9521,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       // (its tiles sorted first — system/lite-tiles.ts —: the bare ground's to their lighter kernel, the sky's to none)
       const view = this.terrainRaster?.view;
       if (pair?.tiles) {
-        this.liteTiles ??= new LiteTiles(this.device, this.paramBuf, PARAMS.runways);
+        this.liteTiles ??= new LiteTiles(this.device, this.paramBuf, PARAMS.runways, PARAMS.wake);
         // (its own small pipelines, asked at its making: a few ms)
         if (!this.liteTiles.ready || !view) return;
+        // (the near sea's reach as this frame's parameters have it: 0, nothing hidden)
+        const under = this.liteUnderOn && this.paramsF[PARAMS.wake + 1]! > 0 ? pair.under : null;
         const lists = this.liteTiles.encode(enc, this.prof.pass("earth lite: tiles"), t.liteTiles, {
           width: t.width,
           height: t.height,
@@ -9502,6 +9534,18 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           seen: hint,
           view,
           stamps: t.stamps,
+          frame: this.paramsU[PARAMS.frame]!,
+          low: under
+            ? (launch) => {
+                const up = enc.beginComputePass(this.prof.pass("earth lite: under the near sea"));
+                up.setPipeline(under);
+                up.setBindGroup(0, this.hintBindFor(t, hint));
+                up.setBindGroup(1, this.liteDeferred ? lb.mat! : lb.lite);
+                up.dispatchWorkgroupsIndirect(launch, 0);
+                up.end();
+              }
+            : null,
+          again: () => this.prof.pass("earth lite: tiles left"),
         });
         if (!lists) return;
         t.liteTiles = lists;
@@ -14881,6 +14925,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       shadeMark: t("the ground's rays"),
       shadeLite: t("the ground's material"),
       shadeLiteBare: t("the ground's material"),
+      shadeLiteUnder: t("the ground's material"),
       shadeLiteFinish: t("the ground's material"),
       shadeLiteLight: t("the ground's material"),
       shadeLiteLightBare: t("the ground's material"),

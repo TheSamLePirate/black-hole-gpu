@@ -77,6 +77,20 @@ suite n'est pas un plafond sûr ; refaire la mesure en remplaçant le travail av
 - **Trouvé en le vérifiant** : sur un Mac très chargé, la houle cassait encore sur le fond grossier du premier instant, cent mètres d'écume au large. Elle est maintenant recalculée avant l'apparition, là seulement où le fond a vraiment changé.
 - **Reste** : une mer refaite alors qu'une autre est affichée (marée, houle changée), ou un avion qui ralentit, rejoue encore son passé d'un coup. La fabrication de l'eau elle-même prend 5 à 10 s.
 
+**Le sol caché sous la mer proche** (31 déc. 2026, branche `perf/rivage`) : écrit, **pas encore mesuré**. Les tuiles du sol toutes sous l'image de la mer proche passent par un petit noyau qui ne tient que leur sortie (`shadeLiteUnder`) ; toute tuile dont un
+pixel n'est pas entièrement de l'eau revient au noyau du sol nu, comme avant.
+
+- **Au plus** : dans une vue où il n'y a que de l'eau (`es`, 14 m au-dessus, kerr-mini, image de 58 ms), le matériau du sol coupé rend 8,5 à 8,7 ms. Le lot ne peut pas rendre plus, et moins dans une vue mixte.
+- **Preuves prévues** : `sea-under` (le même sol calculé deux fois dans une même image, comparé bit pour bit, six vues) ; `sea-budget`, coupe `under`, vues `es` et `al`, sur les deux Mac.
+
+**P6 relu dans le code** (31 déc. 2026, rien de mesuré) : la passe nommée `far off` n'est pas « le lointain ». Elle pose toute la surface de l'eau dans l'image, le maillage entier déplacé par les vagues, et note la distance de chaque pixel. Deux travaux
+y paraissent inutiles :
+
+1. **La finesse ne regarde que la distance à l'horizontale** (`tiles.js`, `water_place`) : des carrés de 12,5 cm jusqu'à 12 m autour de l'œil, même vus de 100 m de haut, où la règle du maillage (un centième de la distance) en demanderait d'un mètre.
+2. **Les carrés à moins de 40 m sont dessinés deux fois**, soulevés pour l'écume en paquets puis à plat, y compris là où il n'y a pas d'écume.
+
+À mesurer avant de coder : le nombre de carrés par vue, et le temps de l'image avec des carrés deux et quatre fois plus larges.
+
 ## 4. L'ordre proposé à Sam
 
 « Au plus » : ce que rend le poste éteint, sur kerr-mini. Aucun lot ne peut rendre davantage, et la plupart en rendront une part.

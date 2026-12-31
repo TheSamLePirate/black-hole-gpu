@@ -25,6 +25,8 @@ const EDMUNDS: Record<string, readonly [number, number, number, number, number, 
 const EARTH: Record<string, readonly [number, number, number, number, number]> = {
   al: [43.0669, 6.1291, 3.2, 292, -9],
   ah: [43.0667, 6.1294, 41, 285, -26],
+  // (the near sea alone, no land in sight: whatever the ground still costs there, nobody sees it)
+  es: [43.0667, 6.1262, 14, 240, -34],
   po: [43.0135, 6.2235, 110, 160, -14],
 };
 /** the approach low over the sea, held still: the player's own view */
@@ -99,6 +101,8 @@ const CUTS: Record<"edmunds" | "earth", Record<string, string>> = {
   earth: {
     ...SHARED,
     all: "r.liteSkip = 1024",
+    // (the ground hidden under the near sea left to the bare ground's kernel, as before 31 Dec 2026: its « saving » is minus what the change gave)
+    under: "r.liteUnderOn = false",
     contact: "r.liteSkip = 16384",
     shadow: "r.liteSkip = 4 | 2",
     surfaces: "r.liteSkip = 8",
@@ -119,8 +123,9 @@ const CUTS: Record<"edmunds" | "earth", Record<string, string>> = {
   },
 };
 const BACK =
-  "(r.constructor.BODY_SUN_NEAR_M = 32, r.bodySunCache = null, r.liteSkip = 0, r.edmundsSkip = 0, r.nearSea.on = true, r.nearSea.scale = null, r.debugSkipShip = SHIP,  __cut([]))";
+  "(r.constructor.BODY_SUN_NEAR_M = 32, r.bodySunCache = null, r.liteSkip = 0, r.liteUnderOn = true, r.edmundsSkip = 0, r.nearSea.on = true, r.nearSea.scale = null, r.debugSkipShip = SHIP,  __cut([]))";
 const only = process.env.BUDGET_CUTS?.split(",");
+const ROUNDS = Number(process.env.BUDGET_ROUNDS ?? 2);
 
 interface Took {
   ms: number;
@@ -137,7 +142,7 @@ test.skipIf(!E2E)(
   "where the image's time goes at the sea's edge",
   async () => {
     mkdirSync(OUT, { recursive: true });
-    const all: Record<string, { whole: number; saves: Record<string, [number, number]> }> = {};
+    const all: Record<string, { whole: number; saves: Record<string, number[]> }> = {};
     const measure = async (app: App, name: string, world: "edmunds" | "earth", ship = false) => {
       const back = BACK.replace("SHIP", String(!ship)),
         cuts = Object.entries(CUTS[world]).filter(([k]) => (!only || only.includes(k) || k === "aa") && (ship || k !== "craft"));
@@ -155,7 +160,7 @@ test.skipIf(!E2E)(
         wholes.push(t.ms);
         return t.ms;
       };
-      for (let round = 0; round < 2; round++) {
+      for (let round = 0; round < ROUNDS; round++) {
         let before = await whole();
         // (two cuts between two whole images)
         for (let i = 0; i < cuts.length; i += 2) {
@@ -170,12 +175,13 @@ test.skipIf(!E2E)(
         }
       }
       wholes.sort((a, b) => a - b);
-      const saves = Object.fromEntries(Object.entries(got).map(([k, v]) => [k, v.map((x) => +x.toFixed(1)) as [number, number]]));
+      const saves = Object.fromEntries(Object.entries(got).map(([k, v]) => [k, v.map((x) => +x.toFixed(1))]));
       all[name] = { whole: wholes[wholes.length >> 1]!, saves };
       console.log(`${name}: ${all[name]!.whole} ms (${wholes[0]}–${wholes.at(-1)}) ${JSON.stringify(saves)}`);
       writeFileSync(`${OUT}/budget.json`, JSON.stringify(all, null, 1));
     };
-    const ready = `(__bh.touch(), __bh.renderer.kernelsSettled && !__bh.renderer.compilesPending && __bh.renderer.nearSea?.state === "drawn" && __bh.renderer.nearSea.settled)`;
+    // (its tiles laid again in the background a minute long once the relief is in: not awaited)
+    const ready = `(__bh.touch(), __bh.renderer.kernelsSettled && !__bh.renderer.compilesPending && __bh.renderer.nearSea?.state === "drawn" && __bh.renderer.nearSea.share >= 1)`;
 
     const theirs = wanted.filter((k) => EDMUNDS[k]);
     if (theirs.length) {
@@ -237,9 +243,10 @@ test.skipIf(!E2E)(
     }
     for (const [name, { whole, saves }] of Object.entries(all)) {
       // (the witnesses: nothing cut, nothing saved; the ground's pass gone, something is)
-      const none = (saves.aa![0] + saves.aa![1]) / 2;
+      const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length,
+        none = mean(saves.aa!);
       expect(Math.abs(none), `${name}: the witness`).toBeLessThan(0.08 * whole);
-      if (saves.all) expect((saves.all[0] + saves.all[1]) / 2, `${name}: the ground cut`).toBeGreaterThan(Math.abs(none));
+      if (saves.all) expect(mean(saves.all), `${name}: the ground cut`).toBeGreaterThan(Math.abs(none));
     }
   },
   1_200_000,

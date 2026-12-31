@@ -226,6 +226,7 @@ describe("the Earth-raster profile (P3)", () => {
       tracerConstants(key, entry, { rasterHint: true }).LITE_TILES;
     expect(tiles(earth, "shadeLite")).toBe(1);
     expect(tiles(earth, "shadeLiteBare")).toBe(2);
+    expect(tiles(earth, "shadeLiteUnder")).toBe(3);
     expect(liteByTiles(earth)).toBe(true);
     // (its light's by the same tiles, in two kernels too; its finishing's: every pixel)
     expect(tiles(earth, "shadeLiteLight")).toBe(1);

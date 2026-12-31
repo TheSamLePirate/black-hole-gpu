@@ -529,6 +529,7 @@ const ENTRIES: TracerEntry[] = [
   "shadeLite",
   "shadeLiteFinish",
   "shadeLiteBare",
+  "shadeLiteUnder",
   "shadeLiteLight",
   "shadeLiteLightBare",
   "shadeWater",
