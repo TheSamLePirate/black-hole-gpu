@@ -747,6 +747,17 @@ export function bodyDisc(s: Settings, cam: CameraFrame, body: Body, time: number
 }
 
 /**
+ * Whether a disc of the sky is wholly behind a nearer world — the Moon behind the Earth, seen from an orbit —: nothing of it to draw.
+ * The world a little smaller than its mean sphere (its poles, its relief: the Earth's pole 0.2 % under it, Saturn's 10 % under its
+ * equator), so a disc that shows by a hair is never taken as hidden. Until 31 Dec 2026 the hidden Moon's rectangle was traced at its
+ * four rays a pixel all the same: a sharp square of 16 px on the clouds.
+ */
+export function discBehind(disc: { look: Vec3; radius: number }, world: { look: Vec3; radius: number }, gas = false): boolean {
+  const r = Math.asin(Math.sin(Math.min(world.radius, Math.PI / 2)) * (gas ? 0.89 : 0.99));
+  return Math.acos(Math.max(-1, Math.min(1, dot(disc.look, world.look)))) + disc.radius < r;
+}
+
+/**
  * Where a body appears (camera components): its centre's image for the star and the mouth, the
  * direction of the hole's centre (aberrated) for the hole. `guess`: the previous answer (warm start).
  */

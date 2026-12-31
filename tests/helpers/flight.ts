@@ -42,7 +42,7 @@ export function flight(pose: Pose, hover: boolean, vessel: VesselId = "ranger"):
   setMountVessel("ranger");
   const s = {
     ...defaultSettings(),
-    ...presets["Earth: the Blue Marble"]!,
+    ...presets["game:world"]!,
     timeSpeed: 1 / M_SECONDS,
     vessel,
     flightMode: vessel === "ranger" || vessel === "shuttle" ? ("plane" as const) : ("rocket" as const),

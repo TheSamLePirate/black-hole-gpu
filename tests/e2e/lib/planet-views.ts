@@ -2,6 +2,8 @@
 // low flight (3 km up, looking at its horizon), on foot (the walker), its showcase scene —, set up the same way for each, the
 // clock held and the craft unbreakable. tests/e2e/planets-baseline.e2e.test.ts measures them all, planets-ab two builds.
 
+import { WITH_RANGER } from "./aboard";
+
 export type View = "orbit" | "low" | "foot" | "cine" | "inside";
 /** set: the view's setup, or several — the brightest image kept (a world's sunlit side) */
 export type Spot = { body: string; view: View; set: string | string[]; foot?: [number, number] };
@@ -11,7 +13,7 @@ export type Spot = { body: string; view: View; set: string | string[]; foot?: [n
 // are drawn black — their light probe in or not: P0 findings; Gargantua's low views from its cockpit, the look level — its
 // hull filled them from outside, ahead of a level craft)
 const scene = (name: string, base: string, patch: string) =>
-  `__bh.presets[${JSON.stringify(name)}] = { ...__bh.presets[${JSON.stringify(base)}], ${patch} }; __bh.game.preset(${JSON.stringify(name)}); ${HOLD}`;
+  `__bh.presets[${JSON.stringify(name)}] = { ...__bh.presets[${JSON.stringify(base)}], ${WITH_RANGER}, ${patch} }; __bh.game.preset(${JSON.stringify(name)}); ${HOLD}`;
 const NUS = [0, 90, 180, 270];
 // (the clock held at once, the craft unbreakable: the Ranger 3 km over Mann fell and crashed while a view was chosen, its
 // "craft lost" card then over every view after)

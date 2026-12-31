@@ -17833,14 +17833,15 @@ fn waterTilePixel(wid: vec3u, lid: vec3u) -> vec3u {
 // The ground's material by the screen's tiles (system/lite-tiles.ts, renderer encodeLite), shadeLite compiled twice: 1 the whole kernel,
 // over the tiles where the scenery or a runway stands; 2 the bare ground's, over the others — the trees', bridges', buildings' and
 // runways' code out of it: on an Apple GPU a kernel pays for the code it holds, 2.7 ms of the 6.4–10.6 over the Alps (M1 Max, 23 Dec
-// 2026) —; 0 launched over the whole screen (another world's ground). The sky's tiles launch nothing.
+// 2026) —; 0 launched over the whole screen (another world's ground). The sky's tiles launch nothing. 3: the bare tiles that may lie
+// under the near sea's image, its way out alone (shadeLite: it leaves a pixel it does not finish unstamped, its tile then given to 2).
 override LITE_TILES: u32 = 0u;
 // (a thread's place on the pattern's grid — a thread a pixel shaded —: its tile from the list, the bare ones from its start, the others
 // from its end; a spare thread past the count: NO_TILE. The list and its two counts take the water's
 // place at the stamps' tail until the water's own is made)
 fn liteTilePixel(wid: vec3u, lid: vec3u) -> vec3u {
   let base = screenTileBase();
-  let bare = LITE_TILES == 2u;
+  let bare = LITE_TILES >= 2u;
   let i = wid.y * TILE_ROW + wid.x;
   if (i >= stamps[base - select(1u, 2u, bare)]) { return vec3u(NO_TILE, 0u, 0u); }
   let rate = rasterRate();
@@ -18489,7 +18490,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   A = mix(A, surface.c * P.earth2.z, surface.w);
   A = mix(A, img.c.rgb * P.earth2.z, img.o);
   if (surface.w > 0.0) { A *= mix(vec3f(1.0), surfaceMaterial(gq, surface.cover, max(length(fx), length(fy)) * EARTH_RM), surface.w * (1.0 - img.o)); }
-  if (P.wake[0].w > 1.0 && hG + P.wake[0].z < 8.0 && !isTree && (LITE_TILES == 2u || !atMesh(at))) { A = baredGround(A, hG, gq, fp * EARTH_RM); }
+  if (P.wake[0].w > 1.0 && hG + P.wake[0].z < 8.0 && !isTree && (LITE_TILES >= 2u || !atMesh(at))) { A = baredGround(A, hG, gq, fp * EARTH_RM); }
   // (the normal: the ground's smooth one — its level's slopes at its nodes, interpolated: T5, no facets —, else the mesh's (a
   // building's, a runway's graded ground), else the ellipsoid's; a tree's its own, its colour its look. The mesh's kept for the
   // scenery's shadows — ng: the point lifted off its own triangles —, the smooth one lights)
@@ -18507,7 +18508,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   let mu0 = dot(gq, Li);
   let mu0g = dot(gq, Lp);
   let dirW = toBody(look);
-  let mesh = LITE_TILES != 2u && atMesh(at);
+  let mesh = LITE_TILES < 2u && atMesh(at);
   // (near, over a survey's relief — the IGN's —: its own slopes, read in its grid at the point's anchored place; the mesh's
   // triangles are flat, their facets a metre each from a person's height, in bands)
   let fpM = fp * EARTH_RM;
@@ -18529,7 +18530,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   SC_APRON = false;
   // (review A6: a deck's road walked only where its paint shows — a pixel under 2 m, within 2.5 km —, its own segments alone; farther
   // the deck's plain carriageway)
-  let onBridgeDeck = LITE_TILES != 2u && atBridgeMesh(at) && dot(n, gq) > 0.55;
+  let onBridgeDeck = LITE_TILES < 2u && atBridgeMesh(at) && dot(n, gq) > 0.55;
   let deckWalk = onBridgeDeck && fpM < 2.0 && tM < 2500.0;
   SC_ON_BRIDGE = onBridgeDeck;
   if (HAS_SCENERY && (!mesh || deckWalk) && !isTree && (liteSkip() & 134217728u) == 0u) {
@@ -18614,7 +18615,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   var rwyPaved = 0.0;
   var rwyAt = vec2f(0.0);
   var town = 1.0;
-  if (LITE_TILES != 2u && !mesh && !isTree && rwyCount() > 0u) {
+  if (LITE_TILES < 2u && !mesh && !isTree && rwyCount() > 0u) {
     let rp = runwayPave(dirW * tM, gq, q, rd, Ls, fx, fy, A, n);
     A = rp.A;
     n = rp.n;
@@ -18627,11 +18628,11 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   // its face found there — buildingFaceAt —, the traced pipeline's look on it — buildingLook, roofLook: its walls' material,
   // storeys and bays, shops, balconies; its roof's tiles, slates, zinc, dormers; its windows lit at night —, its face's exact
   // normal; liteSkip 262144 the old material)
-  let leaf = select(atLeaf(at), 0u, LITE_TILES == 2u);
+  let leaf = select(atLeaf(at), 0u, LITE_TILES >= 2u);
   var bldS = 0.0;
   var bldE = vec3f(0.0);
   var bldAO = 1.0;
-  if (LITE_TILES != 2u && leaf > 0u && P.scenery[0].w > 0.5) {
+  if (LITE_TILES < 2u && leaf > 0u && P.scenery[0].w > 0.5) {
     let rb = rasterBuilding(leaf, dirW, tM, A);
     A = rb.albedo;
     n = rb.normal;
@@ -18691,7 +18692,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
     }
   }
   // (Q8 D1: a wind turbine — its tower, nacelle and blades: a white matte paint, no windows)
-  if (LITE_TILES != 2u && atTurbine(at)) {
+  if (LITE_TILES < 2u && atTurbine(at)) {
     A = vec3f(0.7, 0.71, 0.72) * P.earth2.z;
     glass = 0.0;
     // (a tagged part — a turbine, a car, a notable bridge's tower or girder, a wall, a fence, a pool — has no window: the lit windows
@@ -18753,14 +18754,14 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
     }
   }
   // (a pylon: galvanised steel, weathered)
-  if (LITE_TILES != 2u && atPylon(at)) {
+  if (LITE_TILES < 2u && atPylon(at)) {
     A = vec3f(0.33, 0.34, 0.35) * P.earth2.z;
     glass = 0.0;
     bldE = vec3f(0.0);
   }
   // (Q7 L9: the season's snow on what stands — the roofs facing up, the tops of the trees' crowns — as on the ground about
   // them: the same line, the same season (seasonSnow, taken flat — the roof's own tilt the cover's); a crown holds less)
-  if (LITE_TILES != 2u && (mesh || leaf > 0u || isTree) && (TUNE_SC_SKIP & 1024u) == 0u) {
+  if (LITE_TILES < 2u && (mesh || leaf > 0u || isTree) && (TUNE_SC_SKIP & 1024u) == 0u) {
     let up = dot(n, gq);
     let sn = seasonSnow(gq, gq, max(airHeight(ph) - geoidN(gq), 0.0), Ls, vec3f(0.5), 0u);
     let kU = select(smoothstep(0.5, 0.9, up), 0.6 * smoothstep(0.2, 0.8, up), isTree);
@@ -18772,7 +18773,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   var wetS = 0.0;
   var ripple = 0.0;
   // (PLAN-J8 J8-RP RP10, PLAN-PONT-ROUTES-AAA PR4: road's carriageway on ground and on bridge deck)
-  let isBridgeRoad = LITE_TILES != 2u && atBridgeMesh(at) && dot(n, gq) > 0.55;
+  let isBridgeRoad = LITE_TILES < 2u && atBridgeMesh(at) && dot(n, gq) > 0.55;
   let roadPaved = select(0.0, select(sv.cover, 1.0, isBridgeRoad), (sv.kind == 1.0 && !mesh && !isTree) || isBridgeRoad) * (1.0 - min(rwyPaved, 1.0));
   let paved = max(rwyPaved, roadPaved);
   let pavedAt = select(rwyAt, SC_AT, rwyPaved <= 0.0);
@@ -18883,8 +18884,8 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   let mu0g = dot(gq, Lp);
   let dirW = toBody(look);
   // (LITE_TILES 2: the bare ground, nothing standing on it — the trees', the walls', the lamps' light out of its kernel)
-  let mesh = LITE_TILES != 2u && atMesh(at);
-  let leaf = select(atLeaf(at), 0u, LITE_TILES == 2u);
+  let mesh = LITE_TILES < 2u && atMesh(at);
+  let leaf = select(atLeaf(at), 0u, LITE_TILES >= 2u);
   // (liteSkip 4096: the Sun's and the sky's light plain — their transmittances and shadows not read: a measure)
   let plainLight = (liteSkip() & 4096u) != 0u;
   // (EsunAir: through the air; Esun: and the eclipse's share — the direct light's and the bounce's)
@@ -18930,13 +18931,13 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   // (a tree: lit as windsockShade lights it — the Sun on its face, six tenths of the sky, not the ground's open sky and
   // bounce: they lit the crowns yellow —, its crown's underside in its own shade (the carving's occlusion, left out here),
   // the light through its thin edge against the Sun)
-  if (LITE_TILES != 2u && isTree) {
+  if (LITE_TILES < 2u && isTree) {
     let ao = 0.5 + 0.5 * clamp(0.5 + 0.5 * dot(n, gq), 0.0, 1.0);
     let rim = 1.0 - abs(dot(n, dirW));
     G = A / PI * (Eg * max(dot(n, Li), 0.0) * sqrt(ao) + sky * 0.6 * ao)
       + WS_T / PI * Eg * max(-dot(n, Li), 0.0) * rim * (0.3 + 0.7 * pow(max(dot(dirW, Li), 0.0), 4.0));
   }
-  if (LITE_TILES != 2u && glass > 0.0) {
+  if (LITE_TILES < 2u && glass > 0.0) {
     let F = 0.04 + 0.96 * pow(1.0 - clamp(abs(dot(n, dirW)), 0.0, 1.0), 5.0);
     G += glass * F * sky * 1.5 / PI;
   }
@@ -18958,7 +18959,7 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   }
   // (a building's glass, its zinc: the sky mirrored at a grazing look and the Sun's glint — windsockShade's —; its windows lit
   // at night)
-  if (LITE_TILES != 2u && bldS > 0.0) {
+  if (LITE_TILES < 2u && bldS > 0.0) {
     let c = clamp(-dot(dirW, n), 0.0, 1.0);
     let F = bldS + (1.0 - bldS) * pow(1.0 - c, 5.0);
     let r = reflect(dirW, n);
@@ -19030,7 +19031,7 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   }
   // (Q8 L10: the streets' lamps on the buildings' walls by them — their pools' light where the wall stands, three tenths of the ground's (half lit the walls brighter than the street, +65 % to the night's mean):
   // a wall faces the lamp across the street, not under it; a lit town, at night, near)
-  if (LITE_TILES != 2u && mesh && nearL && dark > 0.0 && lamp > 0.02) {
+  if (LITE_TILES < 2u && mesh && nearL && dark > 0.0 && lamp > 0.02) {
     let pl = sceneryLampLight(xyL);
     // (a pool lights the wall's foot: the lamp's head ~8 m up, its light on the wall falling with the height over it — a tower
     // lit whole by the pools at its foot stood white up to its top over Manhattan at night, brighter than its windows — Sam,
@@ -19044,7 +19045,7 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   }
   G += rwyLamps * (luminance(E) / PI) * mix(mix(0.6, 8.0, P.runways[17].y), RWY_LAMPS_NIGHT, dark);
   // (Q8 D1: a car's lamps at night — its headlights warm white, its tail lights red)
-  if (LITE_TILES != 2u) {
+  if (LITE_TILES < 2u) {
     let cg = atTag(at);
     // (PLAN-J8 J8-L: a far one's light its share of the pixel — the tag's fraction over 0.45 —; a near one's whole)
     if (cg > 4.99 && cg < 6.5) {
@@ -19067,7 +19068,7 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
     }
   }
   // (Q8 D1: a wind turbine's obstruction light — red at night, white by day, 40 flashes a minute, every farm in step)
-  if (LITE_TILES != 2u && atLamp(at)) {
+  if (LITE_TILES < 2u && atLamp(at)) {
     let on = select(0.0, 1.0, fract(P.runways[17].x / 1.5) < 0.35);
     // (a 2 kcd-class light, its block widened to a pixel and a half: its glow ~1 % of a runway lamp's per pixel: red, not burnt white)
     G += vec3f(1.0, 0.06, 0.03) * (luminance(E) / PI) * RWY_LAMPS_NIGHT * 0.012 * dark * on;
@@ -19507,9 +19508,9 @@ fn shadeLiteLight(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_
   let fy = earthFootOn(q, rd, squashed(toBody(P.camUp.xyz), ab), fp, nFoot);
   let at = rasterAttrAt(centre, k);
   let flags = u32(p1.z);
-  let isTree = LITE_TILES != 2u && (flags & 1u) != 0u;
-  let mesh = LITE_TILES != 2u && atMesh(at);
-  let bo = LITE_TILES != 2u && !isTree && (mesh || atLeaf(at) > 0u);
+  let isTree = LITE_TILES < 2u && (flags & 1u) != 0u;
+  let mesh = LITE_TILES < 2u && atMesh(at);
+  let bo = LITE_TILES < 2u && !isTree && (mesh || atLeaf(at) > 0u);
   var m: LiteMat;
   m.A = p0.xyz;
   m.n = octDecode(p1.xy);
@@ -19591,11 +19592,11 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
   if (tM <= 0.0) { tM = terrainRasterHint(centre); }
   let ray = rasterRay(pos, k);
   // (a bridge's box here: its deck met before the ground — the exact test, the scenery's BVH —, the rays' kernel's pixel)
-  if (LITE_TILES != 2u && HAS_SCENERY && terrainRasterBridge(centre) && sceneryDeckBefore(normalize(toBody(ray.look)), max(tM - 0.3, 0.0))) { return; }
+  if (LITE_TILES < 2u && HAS_SCENERY && terrainRasterBridge(centre) && sceneryDeckBefore(normalize(toBody(ray.look)), max(tM - 0.3, 0.0))) { return; }
   // (a tree the raster drew here — U2 —: met along the ray before the ground, its point the surface; missed, the ground's)
   var isTree = false;
   let treeId = terrainRasterId(centre);
-  if (LITE_TILES != 2u && treeId != 0u && (liteSkip() & 64u) == 0u) {
+  if (LITE_TILES < 2u && treeId != 0u && (liteSkip() & 64u) == 0u) {
     // (four per-pixel draws, the frame's — the blue noise's channels, independent —: the impostors' fade, their view's pick, their cover)
     let surface=terrainRasterTreeSurface(centre);
     var tt=-1.0;
@@ -19628,7 +19629,7 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
   if (anchored) { TILE_AT = tileAnchor(P.nearCam1.xyz + ray.rd * tH); }
   let hG = max(airHeight(ph) - geoidN(gq), 0.0);
   // (seen from under the near sea's water, all of the Earth's own ground gives way to its bed: a finished pixel, as shadeWater leaves it)
-  if (P.wake[0].y >= 1e6 && !isTree && (LITE_TILES == 2u || !terrainRasterMesh(centre))) {
+  if (P.wake[0].y >= 1e6 && !isTree && (LITE_TILES >= 2u || !terrainRasterMesh(centre))) {
     accum[idx] = vec4f(0.0, 0.0, 0.0, 1.0);
     moments[idx] = vec2f(rasterMark(0.0, 1.0), tM / EARTH_RM * bodyRadius(k));
     stamps[idx] = P.frame.x;
@@ -19654,7 +19655,7 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
   let fy = earthFootOn(q, rd, squashed(toBody(P.camUp.xyz), ab), fp, nFoot);
   // (the water first — liteWater —: a pixel of open deep sea left to shadeWater at once, its ground's material never read; the
   // sea's weight whole — under 15 km: over it shadeWater mixes the ground's colour in)
-  let meshW = LITE_TILES != 2u && terrainRasterMesh(centre);
+  let meshW = LITE_TILES < 2u && terrainRasterMesh(centre);
   var wat = vec4f(0.0);
   if (!meshW && !isTree && (liteSkip() & 1u) == 0u) {
     let dirW0 = toBody(ray.look);
@@ -19671,6 +19672,8 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
       stamps[idx] = P.frame.x;
       return;
     }
+    // (the near sea's own kernel: nothing past its way out — in a branch, system/wgsl-specialise.ts empties it; after a return it stayed)
+    if (LITE_TILES != 3u) {
     // (liteSkip 1073741824 — an A/B —: the open sea's ground read anyway, as before PLAN-MER-WEBGPU S2)
     let early = P.sea[1].w >= 0.999 && rasterWaterOn() && (liteSkip() & 1536u) == 0u && (liteSkip() & 1073741824u) == 0u;
     if (wat.w > 0.5 && early) {
@@ -19697,12 +19700,15 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
       stamps[idx] = P.frame.x;
       return;
     }
+    }
   }
+  if (LITE_TILES != 3u) {
   // BEGIN_LITE_SURFACE
   let at = rasterAttrAt(centre, k);
   let G = liteSurface(gq, q, ph, rd, ray.look, tM, fp, fx, fy, tn, hG, Ls, Lp, Li, E, isTree, anchored, at);
   liteEpilogue(gid.xy, idx, centre, pos, G, rd, tH, tM, Ls, E, k, meshW, isTree, wat, gq, hG, at);
   // END_LITE_SURFACE
+  }
 }
 
 // The image while the scene's tracer compiles (renderer.skyFillOn — its main: two minutes on a Windows PC, the driver's

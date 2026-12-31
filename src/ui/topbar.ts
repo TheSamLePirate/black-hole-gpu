@@ -447,12 +447,21 @@ export class TopBar {
     this.context.classList.toggle("empty", !title);
   }
 
+  /** No craft in the scene: the Ship tab says what it does there, its name in full — « Take a craft ». */
+  setTake(on: boolean) {
+    const b = this.tabs.get("ship")!;
+    if (b.classList.contains("tb-take") === on) return;
+    b.classList.toggle("tb-take", on);
+    b.querySelector(".tb-tab-name")!.textContent = on ? t("Take a craft") : MODE_NAMES.ship();
+  }
+
   /** A tab's state: refused now (dimmed, the reason in its tip). */
   setAvailable(m: GameMode, why: string | null) {
     const b = this.tabs.get(m);
     if (!b) return;
     b.classList.toggle("tb-na", !!why);
-    const tip = why ? `${MODE_TIPS[m]()} — ${why}` : MODE_TIPS[m]();
+    const own = b.classList.contains("tb-take") ? t("Take a craft here, where the camera is, and fly it (F1)") : MODE_TIPS[m]();
+    const tip = why ? `${own} — ${why}` : own;
     if (b.dataset.tip !== tip) b.dataset.tip = tip;
   }
 

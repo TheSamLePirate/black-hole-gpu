@@ -36,7 +36,7 @@ describe.skipIf(!E2E)("the Sun's cost a frame", () => {
       const url = process.env[`AB_${s}_URL`];
       if (url) process.env.E2E_URL = url;
       apps[s] = await App.boot({
-        hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`,
+        hash: `scene=${encodeURIComponent("game:world")}`,
         width: 1920,
         height: 1080,
         tiles: true,
@@ -74,7 +74,7 @@ describe.skipIf(!E2E)("the Sun's cost a frame", () => {
       for (const s of ["A", "B"] as const) {
         await go(s);
         await apps[s].js(`(() => { document.body.classList.add("hide-ui");
-          __bh.presets["SC"] = { ...__bh.presets["Earth: the Blue Marble"], animate: false, ship: false, target: "sun", fov: 50, earthClouds: 0, weather: "clear",
+          __bh.presets["SC"] = { ...__bh.presets["game:world"], animate: false, ship: false, target: "sun", fov: 50, earthClouds: 0, weather: "clear",
             traffic: false, dynamicResolution: false, pixelRatio: 1, fpsCap: 0, targetSpp: 0, motionBlur: 0, dof: false, lookProfile: "neutral",
             pose: ${JSON.stringify({ ...v.pose, off: [0, 0] })} };
           __bh.preset("SC"); __bh.resize(); __bh.forceScale?.(1); return 1; })()`);

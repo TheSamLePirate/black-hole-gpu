@@ -99,7 +99,7 @@ describe.skipIf(!E2E)("the materials, one build's views", () => {
     "%s",
     async (v) => {
       const street = v === "street" || v === "rooms";
-      const a = await boot(street ? `scene=${encodeURIComponent("Earth: the Blue Marble")}` : "scene=game:artemis");
+      const a = await boot(street ? `scene=${encodeURIComponent("game:world")}` : "scene=game:artemis");
       a.steps([v]);
       await a.step(v);
       if (!street) {
@@ -134,7 +134,7 @@ describe.skipIf(!E2E)("the materials, one build's views", () => {
           console.log(`  ${id} [ms]: ${cost.join(" | ")}`);
         }
       } else if (street) {
-        await a.js(`(() => { __bh.game.setDate("2026-06-21T${v === "rooms" ? "23" : "11"}:00:00Z"); __bh.presets["MT"] = { ...__bh.presets["Earth: the Blue Marble"], animate: false, ship: false,
+        await a.js(`(() => { __bh.game.setDate("2026-06-21T${v === "rooms" ? "23" : "11"}:00:00Z"); __bh.presets["MT"] = { ...__bh.presets["game:world"], animate: false, ship: false,
           time: __bh.sim.time, earthClouds: 0, weather: "clear", dynamicResolution: false, realtimeSubsampling: 1, targetSpp: 0, traffic: false, earthPipeline: "raster",
           earthSurface: "satellite", pose: { body: "earth", at: [48.8656, 2.3352], altKm: 0.16, look: "earth", off: [320, 55] } }; __bh.preset("MT"); return 1; })()`);
         await a.dataSettled("Paris", { maxMs: 90_000 }).catch((e) => console.log(`  ⚠ ${String(e).slice(0, 120)}`));

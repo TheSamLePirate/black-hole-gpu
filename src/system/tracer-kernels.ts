@@ -40,7 +40,8 @@ export const FEATURE_RASTER_PRIMARY = 1 << 29;
 
 /** the pipelines the renderer makes from trace.wgsl ("discs": main compiled with DISC_ONLY; "shadeWaterOpen": shadeWater compiled
  *  with WATER_OPEN — the open sea's pixels, the coasts' and the inland water's code out; "shadeLiteBare": shadeLite compiled for the
- *  bare ground's tiles — LITE_TILES 2, the trees', buildings', bridges' and runways' code out —, "shadeLiteLightBare" its light's) */
+ *  bare ground's tiles — LITE_TILES 2, the trees', buildings', bridges' and runways' code out —, "shadeLiteLightBare" its light's;
+ *  "shadeLiteUnder": for those under the near sea's image — LITE_TILES 3, its way out alone) */
 export type TracerEntry =
   | "main"
   | "env"
@@ -49,6 +50,7 @@ export type TracerEntry =
   | "shadeMark"
   | "shadeLite"
   | "shadeLiteBare"
+  | "shadeLiteUnder"
   | "shadeLiteFinish"
   | "shadeLiteLight"
   | "shadeLiteLightBare"
@@ -63,6 +65,7 @@ export type TracerEntry =
 /** the WGSL entry point a pipeline runs */
 export function tracerEntryPoint(entry: TracerEntry): string {
   if (entry === "shadeLiteLightBare") return "shadeLiteLight";
+  if (entry === "shadeLiteUnder") return "shadeLite";
   return entry === "discs" ? "main" : entry === "shadeWaterOpen" ? "shadeWater" : entry === "shadeLiteBare" ? "shadeLite" : entry;
 }
 
@@ -78,6 +81,7 @@ const REALTIME_GROUND: ReadonlySet<TracerEntry> = new Set([
   "shadeMark",
   "shadeLite",
   "shadeLiteBare",
+  "shadeLiteUnder",
   "shadeLiteFinish",
   "shadeLiteLight",
   "shadeLiteLightBare",
@@ -93,6 +97,7 @@ const RASTER_RUNWAYS: ReadonlySet<TracerEntry> = new Set([
   "shadeMark",
   "shadeLite",
   "shadeLiteBare",
+  "shadeLiteUnder",
   "shadeLiteLight",
   "shadeLiteLightBare",
   "shadeWater",
@@ -103,6 +108,7 @@ const MATERIAL: ReadonlySet<TracerEntry> = new Set([
   "shadeMark",
   "shadeLite",
   "shadeLiteBare",
+  "shadeLiteUnder",
   "shadeLiteFinish",
   "shadeLiteLight",
   "shadeLiteLightBare",
@@ -188,11 +194,13 @@ export function tracerConstants(key: number, entry: TracerEntry, o: TracerConsta
     LITE_TILES:
       quality || !liteByTiles(key)
         ? 0
-        : entry === "shadeLiteBare" || entry === "shadeLiteLightBare"
-          ? 2
-          : entry === "shadeLite" || entry === "shadeLiteLight"
-            ? 1
-            : 0,
+        : entry === "shadeLiteUnder"
+          ? 3
+          : entry === "shadeLiteBare" || entry === "shadeLiteLightBare"
+            ? 2
+            : entry === "shadeLite" || entry === "shadeLiteLight"
+              ? 1
+              : 0,
     WATER_REFL_DEFER: (entry === "shadeWater" || entry === "shadeWaterOpen") && o.waterReflDefer ? 1 : 0,
     HAS_RADIO: has(1),
     HAS_POL: has(2),
@@ -234,6 +242,7 @@ export function tracerConstants(key: number, entry: TracerEntry, o: TracerConsta
       entry === "discs" ||
       entry === "shadeLite" ||
       entry === "shadeLiteBare" ||
+      entry === "shadeLiteUnder" ||
       entry === "shadeLiteFinish" ||
       entry === "shadeLiteLight" ||
       entry === "shadeLiteLightBare"

@@ -25,7 +25,7 @@ const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 for (const warp of [20, 5000])
   test(`the Ranger and the Endurance coasting an orbit side by side at ×${warp}: their separation the flight's own`, () => {
     setSceneTime(0);
-    const s = { ...defaultSettings(), ...presets["Earth: the Blue Marble"]!, vessel: "ranger" as const };
+    const s = { ...defaultSettings(), ...presets["game:world"]!, vessel: "ranger" as const };
     const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
     s.motion = "geodesic";
     c.setPilot(true);

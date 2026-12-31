@@ -44,7 +44,7 @@ describe.skipIf(!E2E)("the day's exposure", () => {
       mkdirSync(OUT, { recursive: true });
       app?.close();
       const a = (app = await App.boot({
-        hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`,
+        hash: `scene=${encodeURIComponent("game:world")}`,
         width: 1440,
         height: 810,
         tiles: true,

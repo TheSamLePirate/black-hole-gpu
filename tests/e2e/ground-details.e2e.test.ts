@@ -8,7 +8,7 @@ const OVERLAP_MIN = 200;
 test.skipIf(!E2E)(
   "landed explorer, vessel depth and shadow, local map at zoom 18",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 960, height: 540, tiles: true });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 960, height: 540, tiles: true });
     try {
       await app.js(
         `(()=>{__bh.freeze(true);__bh.game.setDate('2021-06-21T15:00:00Z');Object.assign(__bh.settings,{earthScenery:'balanced',earthTerrain:true,earthSurface:'materials',earthGrass:'off',earthClouds:0,volumetricClouds:false,dynamicResolution:false,realtimeSubsampling:2,pixelRatio:1,temporalReprojection:false});__bh.game.land('earth',44.2,4.15);__bh.step(0);__bh.touch();return true;})()`,

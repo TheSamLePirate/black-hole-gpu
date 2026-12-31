@@ -39,8 +39,7 @@ export default {
   "2067 · Kennedy Space Center. U: take off to orbit · then Saturn — the wormhole waits 0.7 AU behind it (map M, a click: target · 0: approach)":
     "2067 · Kennedy Space Center. U : décollage vers l'orbite · puis Saturne — le trou de ver attend 0,7 UA derrière elle (carte M, un clic : cible · 0 : approche)",
   "⇧H: the interface back": "⇧H : réafficher l'interface",
-  "Ranger: {0}": "Ranger : {0}",
-  "Ranger off": "Ranger retiré",
+  "No craft: the free camera": "Sans appareil : la caméra libre",
   "Cinematic mode: the liquid surface is on the wormhole's throat — turn the wormhole on, or pick “Cinematic: the liquid wormhole”":
     "Mode cinématique : la surface liquide est sur la gorge du trou de ver — activez le trou de ver, ou choisissez « Cinématique : le trou de ver liquide »",
   "Cinematic mode: liquid wormhole": "Mode cinématique : trou de ver liquide",

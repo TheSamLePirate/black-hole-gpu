@@ -22,7 +22,7 @@ afterEach(() => {
 
 function flight() {
   setSceneTime(0);
-  const s = { ...defaultSettings(), ...presets["Earth: the Blue Marble"]!, whOrbit: false };
+  const s = { ...defaultSettings(), ...presets["game:world"]!, whOrbit: false };
   const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
   c.setPilot(true);
   c.newFlight();

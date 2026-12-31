@@ -6,7 +6,7 @@ afterAll(stopServer);
 test.skipIf(!E2E)(
   "the live browser flight crosses both Dneg/Kerr gluing events with a populated map",
   async () => {
-    const app = await App.boot({ hash: "scene=Earth: the Blue Marble" });
+    const app = await App.boot({ hash: "scene=game:world" });
     try {
       await app.js(`__bh.freeze(true)`);
       await app.press("KeyM");
@@ -34,7 +34,7 @@ test.skipIf(!E2E)(
   "a narrow screen keeps the tunnel map populated when its GPU pipelines fail",
   async () => {
     const app = await App.boot({
-      hash: "scene=Earth: the Blue Marble",
+      hash: "scene=game:world",
       width: 390,
       height: 844,
       initScript: `const create = GPUDevice.prototype.createRenderPipeline;
@@ -64,7 +64,7 @@ test.skipIf(!E2E)(
 test.skipIf(!E2E)(
   "the map stays populated through the physical tunnel, resets previews and menus, and matches flight",
   async () => {
-    const app = await App.boot({ hash: "scene=Earth: the Blue Marble", width: 1280, height: 900 });
+    const app = await App.boot({ hash: "scene=game:world", width: 1280, height: 900 });
     try {
       await app.js(`__bh.freeze(true)`);
       await app.press("KeyM");

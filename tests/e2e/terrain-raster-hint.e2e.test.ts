@@ -51,7 +51,7 @@ test.skipIf(!E2E)(
   "the raster hint: the same image, the ground found from the patch",
   async () => {
     const app = await App.boot({
-      hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`,
+      hash: `scene=${encodeURIComponent("game:world")}`,
       width: 960,
       height: 540,
       tiles: PLACE.tiles,
@@ -63,7 +63,7 @@ test.skipIf(!E2E)(
       const rows: unknown[] = [];
       for (const pose of POSES) {
         await app.js(`(() => { __bh.game.setDate("2021-06-21T16:00:00Z");
-          __bh.presets["Hint"] = {...__bh.presets["Earth: the Blue Marble"], animate:false, ship:false, time:__bh.sim.time, earthClouds:0, volumetricClouds:false,
+          __bh.presets["Hint"] = {...__bh.presets["game:world"], animate:false, ship:false, time:__bh.sim.time, earthClouds:0, volumetricClouds:false,
             earthSurface:"off", earthScenery:"off", dynamicResolution:false, realtimeSubsampling:1, pixelRatio:1, temporalReprojection:false, fpsCap:0,
             earthTerrainCache:false, earthTerrainRasterLevel:${LEVEL}, earthTerrainRasterView:"off", earthTerrainRasterUse:false,
             pose:{body:"earth", at:[${PLACE.at[0]},${PLACE.at[1]}], altKm:${pose.altKm}, look:"earth", off:${JSON.stringify(pose.off)}}};

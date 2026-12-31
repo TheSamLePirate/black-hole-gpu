@@ -84,7 +84,7 @@ describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
   test("each pose: the image and the passes", async () => {
     mkdirSync(OUT, { recursive: true });
     app = await App.boot({
-      hash: FLY ? "scene=game:artemis" : `scene=${encodeURIComponent("Earth: the Blue Marble")}`,
+      hash: FLY ? "scene=game:artemis" : `scene=${encodeURIComponent("game:world")}`,
       width: FLY ? 1600 : 1440,
       height: FLY ? 1000 : 900,
       tiles: true,
@@ -101,7 +101,7 @@ describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
     );
     for (const pose of only ? only.map((n) => POSES.find((p) => p.name === n)!) : POSES) {
       await app.js(`(() => { __bh.game.setDate(${JSON.stringify(pose.date)});
-        __bh.presets["EV"] = {...__bh.presets["Earth: the Blue Marble"], animate:false, ship:false, time:__bh.sim.time, earthClouds:0.25,
+        __bh.presets["EV"] = {...__bh.presets["game:world"], animate:false, ship:false, time:__bh.sim.time, earthClouds:0.25,
           dynamicResolution:false, realtimeSubsampling:4, pixelRatio:${RATIO}, fpsCap:${FPS}, targetSpp:0, traffic:false, earthPipeline:"raster", earthSurface:"satellite",
           pose:{body:"earth", at:${JSON.stringify(pose.at)}, altKm:${pose.altKm}, look:"earth", off:${JSON.stringify(pose.off)}}};
         if (!${FLY}) { __bh.preset("EV"); __bh.resize(); return true; }

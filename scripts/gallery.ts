@@ -209,7 +209,8 @@ try {
   };
   await cdp("Runtime.enable");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1600, height: 900, deviceScaleFactor: 2, mobile: false });
-  await cdp("Page.navigate", { url: URL_ });
+  // (in the game, not on the title: its page covers the view, which then draws nothing — the pictures black, 31 Dec 2026)
+  await cdp("Page.navigate", { url: `${URL_}#scene=game:artemis` });
   for (let i = 0; i < 120; i++) {
     if (await js(`return typeof __bh !== "undefined" && !!__bh.renderer`).catch(() => false)) break;
     await sleep(500);

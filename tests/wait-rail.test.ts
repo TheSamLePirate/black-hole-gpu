@@ -119,6 +119,35 @@ test("back: the base held until a lagging camera is on it — not left short (th
   expect(Math.hypot(cam2[0], cam2[1])).toBeGreaterThan(SETTLED_DEG);
 });
 
+test("the view's roll given back too, whatever the rig makes of it meanwhile — the Moon's horizon left 7° aslant, 31 Dec 2026", () => {
+  const back = (keep: boolean) => {
+    let s: RailState = IDLE;
+    let look: [number, number] = [167.91, -79.84];
+    let roll = 3.82;
+    for (let now = 0; now <= 9_000; now += 1000 / 60) {
+      const waiting = now < 7_000;
+      const r = waitRailStep({ ...WAIT, channel: "free", worldMissing: waiting, waitSince: waiting ? 0 : null, now, look, roll }, s);
+      s = r.state;
+      if (r.setLook) look = r.setLook;
+      if (keep && r.setLook) roll = r.setRoll!;
+      // (the flight running again, the rig turns the view to what is set: its roll worked out on the way)
+      if (!waiting && s.phase === "returning") roll -= 0.17;
+    }
+    expect(s.phase).toBe("idle");
+    expect(look).toEqual([167.91, -79.84]);
+    return roll;
+  };
+  expect(back(true)).toBeCloseTo(3.82, 6);
+  // (the witness: the look alone given back, as before)
+  expect(back(false)).toBeLessThan(-2);
+});
+
+test("a head has no roll: none set", () => {
+  const r = waitRailStep({ ...WAIT, now: 5_000, look: [0, 0] }, IDLE);
+  expect(r.setLook).toEqual([0, 0]);
+  expect(r.setRoll).toBeUndefined();
+});
+
 test("the player's look wins until the wait ends; a look normalised past ±180° is not the player's", () => {
   // (positive: an input of the player's at 4 s — a slow drag of 0.3° — yielded, the rail sets nothing more, the view theirs)
   let s = run(IDLE, [0, 0], 0, 4_000, WAIT).s;

@@ -45,7 +45,7 @@ describe.skipIf(!E2E)("the raster's lean companion kernels draw the same image",
     stopServer();
   });
   test("each pose: lean against whole, and the noise", async () => {
-    app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 1280, height: 800, tiles: true });
+    app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 1280, height: 800, tiles: true });
     await app.js(
       `(() => { window.__t = true; const tick = () => { if (!window.__t) return; __bh.touch(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); return true; })()`,
     );
@@ -57,7 +57,7 @@ describe.skipIf(!E2E)("the raster's lean companion kernels draw the same image",
         ["whole2", false],
       ] as const) {
         await app.js(`(() => { ${FLAGS.map((f) => `__bh.renderer.${f} = ${lean};`).join(" ")} __bh.renderer.variants.clear(); __bh.game.setDate("2021-06-21T15:00:00Z");
-          __bh.presets["RC"] = {...__bh.presets["Earth: the Blue Marble"], animate:false, ship:false, time:__bh.sim.time, earthClouds:0,
+          __bh.presets["RC"] = {...__bh.presets["game:world"], animate:false, ship:false, time:__bh.sim.time, earthClouds:0,
             volumetricClouds:false, dynamicResolution:false, realtimeSubsampling:4, pixelRatio:1, fpsCap:0, earthPipeline:"raster",
             pose:{body:"earth", at:${JSON.stringify(pose.at)}, altKm:${pose.altKm}, look:"earth", off:${JSON.stringify(pose.off)}}};
           __bh.preset("RC"); __bh.resize(); return true; })()`);

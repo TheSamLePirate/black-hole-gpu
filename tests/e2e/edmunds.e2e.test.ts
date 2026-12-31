@@ -14,7 +14,7 @@ const VIEWS: [string, string][] = [
   ["orbit", `__bh.game.preset("Edmunds: the desert world"); ${HOLD}`],
   [
     "horizon",
-    `__bh.presets.ed1 = { ...__bh.presets["Edmunds: the plains"], shipMount: "chase", fov: 70, pose: { body: "edmunds", altKm: 2.6, nu: 240, off: [0, 86] } }; __bh.game.preset("ed1"); ${HOLD}`,
+    `__bh.presets.ed1 = { ...__bh.presets["Edmunds: the plains"], ship: true, shipMount: "chase", fov: 70, pose: { body: "edmunds", altKm: 2.6, nu: 240, off: [0, 86] } }; __bh.game.preset("ed1"); ${HOLD}`,
   ],
   [
     "down",

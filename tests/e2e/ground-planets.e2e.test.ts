@@ -9,7 +9,7 @@ afterAll(stopServer);
 test.skipIf(!E2E)(
   "on-foot planisphere follows Moon and Mars, loads their atlases and resets zoom on changing worlds",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 960, height: 540, tiles: false });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 960, height: 540, tiles: false });
     try {
       await app.js(
         `(()=>{__bh.freeze(true);Object.assign(__bh.settings,{earthScenery:'off',earthGrass:'off',dynamicResolution:false,realtimeSubsampling:2,temporalReprojection:false});return true;})()`,

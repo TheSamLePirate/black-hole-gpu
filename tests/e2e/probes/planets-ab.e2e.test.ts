@@ -35,7 +35,7 @@ test.skipIf(!E2E || SIDES.length < 2)(
     for (const [n, s] of order.entries()) {
       const round = n >> 2;
       (app as unknown as { url: string }).url = SIDES.find(([x]) => x === s)![1];
-      await app.load(`scene=${encodeURIComponent("Earth: the Blue Marble")}`);
+      await app.load(`scene=${encodeURIComponent("game:world")}`);
       for (const v of LIST) {
         const set = Array.isArray(v.set) ? v.set[0]! : v.set;
         const ms = await app.js<number>(`(async () => {

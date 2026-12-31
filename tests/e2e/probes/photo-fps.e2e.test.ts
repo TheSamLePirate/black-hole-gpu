@@ -8,7 +8,7 @@ import { App, E2E, stopServer } from "../lib/app";
 describe.skipIf(!E2E)("photo mode, frame rate", () => {
   let app: App;
   beforeAll(async () => {
-    app = await App.boot({ width: 1280, height: 800, hash: "scene=Earth: the Blue Marble" });
+    app = await App.boot({ width: 1280, height: 800, hash: "scene=game:world" });
   }, 120_000);
   afterAll(() => {
     app?.close();

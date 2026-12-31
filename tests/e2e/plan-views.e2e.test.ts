@@ -158,7 +158,7 @@ test.skipIf(!E2E)(
       }
 
       for (const v of worlds) {
-        await app.load(`scene=${encodeURIComponent("Earth: the Blue Marble")}&vram`);
+        await app.load(`scene=${encodeURIComponent("game:world")}&vram`);
         const set = Array.isArray(v.set) ? v.set[0]! : v.set;
         await app.js(`(async () => { const r = __bh.renderer, frame = () => new Promise((q) => requestAnimationFrame(() => q(null)));
           ${set}
@@ -181,7 +181,7 @@ test.skipIf(!E2E)(
       }
 
       for (const v of scenes) {
-        await app.load(`scene=${encodeURIComponent("Earth: the Blue Marble")}&vram`);
+        await app.load(`scene=${encodeURIComponent("game:world")}&vram`);
         await app.js(`(() => { ${v.set} return 1; })()`);
         const ready = await app
           .waitFor(

@@ -95,7 +95,7 @@ const reach = async (app: App, id: string) => {
 
 async function main() {
   mkdirSync(OUT, { recursive: true });
-  const app = await App.boot({ width: W, height: H, hash: "scene=Earth: the Blue Marble", tiles: true, telemetry: false });
+  const app = await App.boot({ width: W, height: H, hash: "scene=game:world", tiles: true, telemetry: false });
   try {
     await app.waitFor("__bh.renderer.completedFrames > 30", 120_000);
     // (the tracer's shaders compiled before any film: none pending for 5 s)

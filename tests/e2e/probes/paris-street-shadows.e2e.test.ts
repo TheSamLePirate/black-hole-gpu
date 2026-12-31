@@ -19,7 +19,7 @@ describe.skipIf(!E2E)("probe: a Paris street's shadows and pavements", () => {
   let app: App;
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, tiles: true });
+    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("game:world")}`, tiles: true });
   }, 180_000);
   afterAll(() => {
     app?.close();

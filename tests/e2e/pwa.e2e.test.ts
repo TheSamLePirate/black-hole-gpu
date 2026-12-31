@@ -11,7 +11,7 @@ import { App, E2E, stopServer } from "./lib/app";
 describe.skipIf(!E2E)("the PWA: the app from its cache, offline", () => {
   let app: App;
   beforeAll(async () => {
-    app = await App.boot({ hash: "scene=Earth: the Blue Marble", sw: true, tiles: true });
+    app = await App.boot({ hash: "scene=game:world", sw: true, tiles: true });
     await app.waitFor("__bh.camera.piloting", 30_000);
   }, 300_000);
   afterAll(() => {
@@ -64,7 +64,7 @@ describe.skipIf(!E2E)("the PWA: the app from its cache, offline", () => {
     });
     await app.offline(true);
     try {
-      await app.load("scene=Earth: the Blue Marble");
+      await app.load("scene=game:world");
       await app.offline(true);
       await app.waitFor("__bh.camera.piloting", 90_000);
       expect(await app.js<boolean>("!!navigator.serviceWorker.controller")).toBe(true);

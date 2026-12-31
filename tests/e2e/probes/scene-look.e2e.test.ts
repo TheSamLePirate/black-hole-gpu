@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { aboard } from "../lib/aboard";
 import { App, E2E, stopServer } from "../lib/app";
 
 // contract — a scene's own look through the wait of its shaders, in the real page (src/controller/piloting.ts waitMount,
@@ -33,7 +34,10 @@ describe.skipIf(!E2E)("the scenes' own look, their shaders awaited", () => {
     names = Object.entries(presets)
       .filter(
         ([k, p]) =>
-          typeof p.pose === "object" && (p.pose.look || p.pose.off) && p.ship !== false && WANTED.split(",").some((w) => k.includes(w)),
+          typeof p.pose === "object" &&
+          (p.pose.look || p.pose.off) &&
+          p.pose.heading === undefined &&
+          WANTED.split(",").some((w) => k.includes(w)),
       )
       .map(([k]) => k);
   }, 150_000);
@@ -50,13 +54,13 @@ describe.skipIf(!E2E)("the scenes' own look, their shaders awaited", () => {
         const S = __bh.settings, L = __bh.loads, wait = (ms) => new Promise((q) => setTimeout(q, ms));
         const until = async (ok, ms) => { for (const t = performance.now(); performance.now() - t < ms; await wait(50)) if (ok()) return true; return false; };
         const whole = () => { const c = __bh.renderer.frameCompleteness(); return c.complete && !c.standIns.length && !__bh.renderer.skyWaiting; };
-        __bh.preset(${JSON.stringify(name)});
+        ${aboard(name)};
         await wait(500);
         // (its real first compile over: a planet's kernel took kerr-mini past 12 s)
         await until(() => L.waitView().phase === "free" && whole(), 60000);
         const look = () => [S.shipLookYaw, S.shipLookPitch], mount = S.shipMount;
         // (aimed again: the first wait's own doing left aside)
-        __bh.preset(${JSON.stringify(name)});
+        ${aboard(name)};
         await wait(300);
         const aimed = look();
         L.missKernels(${name.includes("Himalaya") ? 9000 : 700});

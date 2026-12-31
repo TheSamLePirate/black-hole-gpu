@@ -3,6 +3,60 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Relevés en retirant les appareils des scènes à regarder (31 décembre 2026, `feat/scenes-genre`, kerr-mini)
+
+### ~~Une vue ouverte après celle d'un autre monde part avec ce monde~~ réglé sur `feat/scenes-genre`
+
+- **Vu** : « Sur la Lune » ouverte juste après l'Himalaya, la caméra à 116 km sous le sol lunaire en 20 s ; « Europe : Jupiter au-dessus de la glace » sans son sol.
+- **Cause** : le trépied gardait le monde de la scène d'avant (`rig.ref`) : la caméra tournait avec la Terre, à 28 km/s à la distance de la Lune.
+  Le défaut existait déjà entre deux scènes au sol ; il n'apparaissait pas quand elles avaient le Ranger.
+- **Réglé** : `sceneCut` (`src/controller/rig.ts`), appelé par toute scène et par le chargement d'une sauvegarde.
+- **Gardes** : `tests/scene-hold.test.ts`, toutes les vues au trépied de notre système à la suite ; sans la correction, la Lune part de plus d'un kilomètre en 3 s.
+
+### ~~F1 autour de Saturne donnait le F-35 du vol d'avant~~ réglé sur `feat/scenes-genre`
+
+- **Cause** (lue dans le code) : l'appareil est gardé d'une scène à l'autre ; pris sur place, c'était le dernier piloté, où que l'on soit.
+- **Réglé** : `craftHere` (`src/game/modes.ts`) : un avion, un hélicoptère ou un drone seulement dans l'air de la Terre (sous 20 km), le Ranger ailleurs.
+- **Gardes** : `tests/scene-saves.test.ts`.
+
+### ~~« CRAFT LOST » reste par-dessus la scène choisie ensuite~~ réglé sur `feat/scenes-genre`
+
+- **Vu** : le Ranger perdu au-dessus de Mann, puis Miller, Mann et Edmunds sans appareil : la fenêtre de la perte au milieu de l'image.
+- **Cause** : seul un placement la fermait (`tools.onPlacing`) ; choisir une scène, non.
+- **Réglé** : `applyPreset` la ferme (`ownLoss.placed`). **Garde** : e2e `scene-kinds`, « a craft lost, then a view ».
+
+### ~~Un petit carré net sur la Terre vue de loin~~ réglé sur `feat/scenes-genre`
+
+- **Vu** (kerr-mini, 00:47 et 01:04 UTC) : 14 à 16 pixels de côté, droit à l'écran, un contenu plus fin que l'image autour ; « La bille bleue » avec et
+  sans le Ranger, vers les Caraïbes, puis l'Himalaya à 09:00 UTC. Pas à toutes les prises : absent de deux autres des mêmes vues.
+- **Cause** : la Lune, cachée par la Terre, exactement à ces deux points (calculé). Son disque et celui du Soleil ont leur propre petit rectangle, tracé à
+  quatre rayons par pixel ; il l'était même derrière la Terre : un carré net de nuages ou de neige.
+- **Réglé** : `discBehind` (`src/targeting.ts`), lu par `skyDiscsNow` (`src/main.ts`). **Garde** : `tests/disc-behind.test.ts`, les deux vues, et cinq
+  vues où l'astre se voit, jamais pris pour caché.
+
+### ~~Au premier lancement, une vue au sol restait penchée~~ réglé dans l'envoi des scènes
+
+- **Vu** sur kerr-mini : « Un après-midi sur les plaines de la Lune » ouverte pendant que ses shaders compilent, l'horizon penché ensuite, pour de bon. Reproduit en rendant les
+  shaders inconnus du cache ; le roulis passe de 3,8° à −3,5°. Avec les shaders déjà prêts, rien.
+- **Cause** : la vue tourne doucement pendant une longue attente (`load/wait-rail.ts`, 16 déc.), puis revient. Elle rendait le lacet et le tangage, pas le roulis, que le trépied
+  recalcule en route. Déjà possible avant ce lot, mais ces vues avaient le Ranger, dont la caméra n'est pas concernée.
+- **Réglé** : le roulis est gardé et rendu avec le reste. **Gardes** : `tests/wait-rail.test.ts`, avec son témoin ; e2e `wait-rail`, « the Moon's plains ».
+- **Reste** : pendant l'attente, sur la Lune ou une planète, le lacet tourne autour de l'axe de l'écliptique et non de la verticale du lieu : l'image se penche au lieu de
+  balayer l'horizon. **Ouvert.**
+
+### Mann : des lignes sur la glace, comme des courbes de niveau
+
+- **Vu** sur kerr-mini (sonde `probes/scene-frames`, la vue des glaciers de Mann) : de fines lignes parallèles suivent les pentes de la glace. Elles y étaient
+  déjà avec le Ranger, avant ce lot : ce n'est pas le retrait de l'appareil. [Planches avant et après](progress/scenes-sans-appareil/).
+- **Cause** (lue, pas encore confirmée par une image) : ce sont les crevasses de Mann (`mannCrevasse`, `trace.wgsl` et `terrain.ts`), des fentes de 4 m
+  tracées là où un bruit passe par zéro. Ces lieux sont des boucles fermées à écart constant, comme des courbes de niveau ; de vraies crevasses sont
+  des fentes presque parallèles, ouvertes aux deux bouts, en travers de l'écoulement. **Ouvert.**
+
+### Miller : la vue de la mer peu profonde est pâle
+
+- **Vu** sur kerr-mini, même sonde : peu de contraste entre l'eau et le ciel ; la vue ne montre pas bien ce qu'elle nomme. Une question de cadrage ou
+  d'exposition, pas un défaut établi du rendu. **Ouvert** : à recadrer, avec « Croissant sur les Alpes » où la Lune est minuscule.
+
 ## Le Golden Gate filmé au couchant (31 décembre 2026, kerr-mini puis `kerr-cloud`, branche `film/golden-gate`)
 
 Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Images : [façades, dalles, rivage](progress/golden-gate/defauts-2026-12-31.jpg) ; [mer, nuages, suspentes](progress/golden-gate/mer-nuages-suspentes-2026-12-31.jpg).
@@ -3604,6 +3658,13 @@ et convergée. Non lié au cache : les données sont les mêmes, seule l'attente
   et les e2e où Sam a vu l'écart — à nommer (avec le bandeau, désormais citable) pour reproduire ce cas-là.
 - **Piste** : (1) que Sam cite l'e2e et le scénario ; (2) une mesure en virage (le contour projeté contre les coins dessinés, image par image) ;
   (3) dessiner/niveler les autres pistes des sites du jeu comme celles du monde (ou ne pas les tracer au HUD).
+
+## ~~Train oublié, l'alarme « GEAR UP · TOO LOW » ne sonnait jamais pour le Ranger ni la navette~~ (relevé le 31 décembre 2026, e2e `gear`) — réglé sur `fix/alarme-train`
+
+- **Prouvé** par le vol simulé, plané vers Edwards : à 152 m sol, le Ranger vole à 175 m/s et la navette à 154 ; ils touchent à 133 et 116. Le seuil était de 98 m/s pour tous, celui d'un avion de ligne. Aucune alarme jusqu'au ventre.
+- **Depuis** le 16 novembre (`21618024f`, l'entrée suivante) : avant, 300 m et 150 m/s. La sortie automatique du train est coupée par défaut : tout atterrissage à la main était concerné.
+- **Réglé** : 200 m/s pour ces deux appareils, la même hauteur. Le train sort en 8 s ; il reste 36 s au Ranger, 25 s à la navette. Les avions gardent leur seuil. L'alarme demande une descente d'au moins 1 m/s : un passage bas en palier ne sonne pas, et coupée par Entrée elle ne resonne pas à chaque creux.
+- **Gardes** : `tests/gear-warn.test.ts`, les deux planés en entier, train rentré puis sorti. L'e2e `gear` cherchait encore l'ancienne règle, à 250 m : il se place à 140 m.
 
 ## ~~L'alarme « GEAR UP · TOO LOW » en montée après le décollage et en croisière rapide~~ (relevé le 16 novembre 2026, captures des parcours-*, règle 13) — réglé le même jour (`game/gear-warn.ts`)
 

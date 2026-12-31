@@ -249,7 +249,7 @@ describe.skipIf(!E2E)("ui-graph-census: exhaustive live DOM, menus, modes & side
       await app.click('[data-testid^="title-free-"]:not([data-testid^="title-free-tab-"])');
       await app.waitFor(`!document.body.classList.contains("title-open")`, 30_000);
     }
-    await app.js(`(() => { __bh.preset("Earth: the Blue Marble"); __bh.settings.ship = false; __bh.mode.set("free"); })()`);
+    await app.js(`(() => { __bh.preset("game:world"); __bh.settings.ship = false; __bh.mode.set("free"); })()`);
     await app.waitFor(`!!document.querySelector("#topbar") && document.body.dataset.mode === "free"`, 15_000);
     // (from here the game's surfaces: proved in play — stage 1 measures the title on purpose, the others must not — E2E.md;
     //  the entry's veil lifted first: until 8 Dec this stage measured under it)
