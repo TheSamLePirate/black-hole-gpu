@@ -403,6 +403,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-31 05:10 UTC — La loi du ravitaillement jugée à chaque pas ; départ des e2e mesuré ; cadrages en pause (§15, §19)
+
+- Contribution à la destination : une preuve de plus sur le vrai code (mains du pilote, ⌫, attentes, plein, affichages du ravitaillement) ; une fausse piste d'accélération des e2e écartée par la mesure.
+- Réalisé (`feat/cadrages`, non poussé) : `tests/verify/aar-steps-explore.test.ts` et son juge `aar-judge.ts` (AARL-5…14), inscrits au registre et en tête du domaine de mutation `aar-law`. Aucun code du jeu changé.
+- Preuves : 8 tests verts en 50 s environ ; 12 défauts injectés, tous vus par le bon invariant. Le banc de mutation sur ce seul fichier est **partiel** : 20 défauts jugés sur 153, 9 vus, 11 non vus (les bornes et les corrections fines du calcul de vol, lignes 454 à 484 d'`aar.ts`), 133 à repasser ; [la liste](docs/progress/verification/aar-steps-partiel.json).
+- Départ des e2e (kerr-mini, ABBA, deux lancements par départ, [mesures](docs/progress/cadrages/depart-e2e.json)) : partir dans l'espace gagne environ 2 s à chaud, rien de net à froid ; partir en F-35 est plus lent dans les trois cas mesurés. Le départ commun reste.
+- Limites : `gear` et `surface-id` non mesurés à froid. Alpes, Miller et Mann : rien de changé dans le jeu, Sam choisit sur image ; second essai prêt, pas dessiné.
+- Prochaine étape : à la reprise, finir le compte d'`aar-law`, dessiner le second essai, planches pour Sam. Travail en pause (décision de Sam, 31 déc., 06:03 Paris).
+
 ### 2026-12-31 02:50 UTC — Les ponts célèbres n'ont plus d'immeubles sur leurs tours (§7, §19)
 
 - Contribution à la destination : un seul objet pour une chose du monde ; la structure du pont fait foi, pas sa copie dans les bâtiments.

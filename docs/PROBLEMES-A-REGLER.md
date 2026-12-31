@@ -48,14 +48,19 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 - **Vu** sur kerr-mini (sonde `probes/scene-frames`, la vue des glaciers de Mann) : de fines lignes parallèles suivent les pentes de la glace. Elles y étaient
   déjà avec le Ranger, avant ce lot : ce n'est pas le retrait de l'appareil. [Planches avant et après](progress/scenes-sans-appareil/).
-- **Cause** (lue, pas encore confirmée par une image) : ce sont les crevasses de Mann (`mannCrevasse`, `trace.wgsl` et `terrain.ts`), des fentes de 4 m
+- **Cause** (confirmée par l'image le 31 déc. 2026 : sans les crevasses, toutes les lignes disparaissent, [avec et sans](progress/cadrages/mann-avec-sans-crevasses.jpg)) :
+  ce sont les crevasses de Mann (`mannCrevasse`, `trace.wgsl` et `terrain.ts`), des fentes de 9 m de large en moyenne par le calcul (le code dit 4),
   tracées là où un bruit passe par zéro. Ces lieux sont des boucles fermées à écart constant, comme des courbes de niveau ; de vraies crevasses sont
-  des fentes presque parallèles, ouvertes aux deux bouts, en travers de l'écoulement. **Ouvert.**
+  des fentes presque parallèles, ouvertes aux deux bouts, en travers de l'écoulement. **Ouvert** : Sam choisira sur image ; un essai de fentes parallèles
+  et courtes, jamais affiché, est sur la branche locale `essai/cadrages`.
 
 ### Miller : la vue de la mer peu profonde est pâle
 
 - **Vu** sur kerr-mini, même sonde : peu de contraste entre l'eau et le ciel ; la vue ne montre pas bien ce qu'elle nomme. Une question de cadrage ou
   d'exposition, pas un défaut établi du rendu. **Ouvert** : à recadrer, avec « Croissant sur les Alpes » où la Lune est minuscule.
+- **Premier essai** (31 déc. 2026, [planche](progress/cadrages/essai-1.jpg)) : pas retenu. Une vague géante à 7 km se lit comme une bande plate ; le Cervin est
+  reconnaissable, mais la Lune se perd dans un ciel trop clair. Second essai prêt, pas dessiné (`essai/cadrages`, scènes « ZZ b … ») : Soleil plus
+  bas, vague à 3 ou 4,5 km vue de biais. À voir aussi : la vague avance d'environ 24 m/s et finit par passer sur la caméra.
 
 ## Le Golden Gate filmé au couchant (31 décembre 2026, kerr-mini puis `kerr-cloud`, branche `film/golden-gate`)
 
