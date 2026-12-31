@@ -10807,9 +10807,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     }
     const r0 = t.gather.size > 16 ? 1 : 0; // index of the resolve pass (live view: after the gather pass)
     // (the bloom's levels only when something reads them: the glow, the lens flare's ghosts, an
-    // instrument's beam; its upsampling only for the glow — the display weighs it by the glow's 0)
+    // instrument's beam, the depth of field's taps — without them, the glow at 0, its blur was black: 31 Dec 2026 —; its upsampling only for
+    // the glow — the display weighs it by the glow's 0)
     const glow = !s || s.bloom > 0;
-    const downs = glow || !s || s.lensFlare > 0 || !!this.beamSetup(s, t);
+    const downs = glow || !s || s.lensFlare > 0 || !!this.beamSetup(s, t) || this.dofOn(s, t);
     t.postPasses.forEach((p, i) => {
       const label = p.label ?? "post";
       const skip = (label.startsWith("bloom down") && !downs) || (label.startsWith("bloom up") && !glow);

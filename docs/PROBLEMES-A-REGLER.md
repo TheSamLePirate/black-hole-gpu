@@ -22,9 +22,14 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 - **Vu** (planche, en haut à gauche) : une bande nette, sans reflet, sous l'horizon ; elle s'élargit quand l'œil monte. Mer proche coupée. Cause pas cherchée.
 - **La vue** : 31 déc. 2026, Soleil à 4,2°, œil à 37,8268 N 122,4584 O, 24 m (36 m à la fin, 37,8255 N 122,4608 O), visée 37,82146 N 122,4768 O à 193 m, champ 33°, `nearSea: "off"`. Aussi au téléobjectif : 37,8258 N 122,4305 O, 26 m, champ 17°.
 
-### Une vue toute noire avec un flou de profondeur très ouvert
+### ~~Une vue toute noire avec la profondeur de champ~~ réglé sur `fix/contour-appareil-cache` (31 déc.)
 
-- **Vu** une fois sur le M1 Max (31 déc., e2e `craft-hidden`, cas « blur ») : la baie de San Francisco, `__bh.film.focus(4, 1)`, l'appareil caché : tout est noir. Observée dans le test, réglage extrême, cause inconnue. **À essayer** : la même vue avec un flou qu’un joueur peut choisir.
+- **Vu** sur le M1 Max (e2e `craft-hidden`, cas « blur »), l'appareil caché : tout est noir. Ce n'était pas le réglage extrême : `bloom` à 0 et `dof` allumé, deux réglages du joueur.
+- **Cause** (lue) : le flou prend sa couleur dans les réductions de l'image, faites seulement quand le halo ou les reflets d'objectif les demandent. **Remède** : la profondeur de champ les demande aussi (`encodePost`). Le test exige une vue éclairée.
+
+### Près de la Terre, la profondeur de champ floute tout pareil, sauf l'appareil
+
+- **Lu, pas mesuré** : `post.wgsl` `cocOf` borne la distance à 0,001 M, soit environ 150 000 km. Plus près, le flou ne dépend plus de la distance ni de la mise au point ; celle-ci se règle d'ailleurs par pas de 0,1 M. À vérifier à l'écran avant d'y toucher.
 
 ### La mer change de calcul le long d'une couture droite sous la caméra
 

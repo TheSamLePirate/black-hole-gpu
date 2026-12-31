@@ -409,6 +409,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Réalisé (`fix/contour-appareil-cache`) : `craftDrawn` et `craftImage` (`src/renderer.ts`) ; l'affichage, le ciel profond, les cartes, les calques SIG et les effets de décollage passent par eux. Avant, l'affichage posait encore la dernière image d'un appareil
   caché : le contour du Ranger de `game:artemis`, reconnu par Sam sur le film du Golden Gate.
 - Preuves : cause mesurée sur le M1 Max (l'historique effacé, le trait reste ; la texture vidée, il part) ; e2e `craft-hidden`, dix cas sur dix à 0 pixel, le défaut remis exprès vu à chaque fois (378 à 13 865 pixels), l'ancien code en échec sur les neuf vues et sur la coupe du film (première version du test) ; `tests/craft-image.test.ts`, deux témoins positifs.
+- Aussi : la profondeur de champ avec le halo à 0 ne rend plus une vue noire (`encodePost`) ; un cas de `craft-hidden` montre un calque SIG et une trace, l'appareil caché ; `gis-flight` vert sur kerr-mini.
 - Limites : les flammes d'un décollage regardé sans appareil après un vol étaient atteintes aussi, lu dans le code et pas vu. Coût non mesuré ; aucune passe ajoutée.
 - Suite : le film de 18 s sur kerr-mini, une fois le cadrage choisi. Huit autres défauts vus au Golden Gate sont au [registre](docs/PROBLEMES-A-REGLER.md).
 
