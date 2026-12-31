@@ -202,7 +202,7 @@ const FINE = process.env.BUDGET_HOLD === "2";
 /** page code, before all: which texture a view is of */
 const VIEWS_OF = `(() => { const P = globalThis.GPUTexture?.prototype, own = P?.createView; globalThis.__of = new WeakMap(); if (own) P.createView = function (d) { const v = own.call(this, d); __of.set(v, { label: this.label, w: this.width >> (d?.baseMipLevel ?? 0), h: this.height >> (d?.baseMipLevel ?? 0), format: this.format, mip: d?.baseMipLevel ?? 0 }); return v; }; })()`;
 /** page code: one image's drawing passes of the near sea: what each draws into, from what, how many corners (BUDGET_WHAT=1) */
-const WHAT = `(async () => { const E = GPUCommandEncoder.prototype, own = E.beginRenderPass, P = __bh.renderer.prof, guest = P.guest; let inside = false, list = null;
+const WHAT = `(async () => { const E = GPUCommandEncoder.prototype, own = E.beginRenderPass, P = __bh.renderer.prof, guest = P.guest.bind(P); let inside = false, list = null;
   P.guest = (f) => guest(() => { inside = true; try { return f(); } finally { inside = false; } });
   E.beginRenderPass = function (d) { const p = own.call(this, d); if (!inside || !list) return p; const of = (v) => { const t = __of.get(v); return t ? (t.label || "?") + " " + t.w + "x" + t.h + " " + t.format + (t.mip ? " mip " + t.mip : "") : "?"; };
     const o = { label: d.label ?? "", into: [...(d.colorAttachments ?? [])].filter(Boolean).map((a) => of(a.view) + " " + a.loadOp), depth: d.depthStencilAttachment ? of(d.depthStencilAttachment.view) + " " + d.depthStencilAttachment.depthLoadOp : "", draws: 0, corners: 0, by: [] }; list.push(o);
@@ -236,6 +236,7 @@ test.skipIf(!E2E)(
     const measure = async (app: App, name: string, world: "edmunds" | "earth", ship = false) => {
       if (process.env.BUDGET_WHAT === "1") {
         const got = await app.js<{ label: string; into: string[]; depth: string; draws: number; corners: number; by: string[] }[]>(WHAT);
+        if (!got.length) throw new Error(`${name}: no drawing pass of the near sea was seen`);
         for (const [k, o] of got.entries())
           console.log(
             `  ${name} pass ${k + 1}: ${o.label || "(no name)"} → ${o.into.join(" + ")}${o.depth ? `, depth ${o.depth}` : ""}; ${o.draws} draws, ${o.corners} corners; ${[...new Set(o.by)].join(", ").slice(0, 300)}`,
