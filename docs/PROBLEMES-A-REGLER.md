@@ -3,6 +3,22 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Relevés en retirant les appareils des scènes à regarder (31 décembre 2026, `feat/scenes-genre`, kerr-mini)
+
+### ~~Une vue ouverte après celle d'un autre monde part avec ce monde~~ réglé sur `feat/scenes-genre`
+
+- **Vu** : « Sur la Lune » ouverte juste après l'Himalaya, la caméra à 116 km sous le sol lunaire en 20 s ; « Europe : Jupiter au-dessus de la glace » sans son sol.
+- **Cause** : le trépied gardait le monde de la scène d'avant (`rig.ref`) : la caméra tournait avec la Terre, à 28 km/s à la distance de la Lune.
+  Le défaut existait déjà entre deux scènes au sol ; il n'apparaissait pas quand elles avaient le Ranger.
+- **Réglé** : `sceneCut` (`src/controller/rig.ts`), appelé par toute scène et par le chargement d'une sauvegarde.
+- **Gardes** : `tests/scene-hold.test.ts`, toutes les vues au trépied de notre système à la suite ; sans la correction, la Lune part de plus d'un kilomètre en 3 s.
+
+### ~~F1 autour de Saturne donnait le F-35 du vol d'avant~~ réglé sur `feat/scenes-genre`
+
+- **Cause** (lue dans le code) : l'appareil est gardé d'une scène à l'autre ; pris sur place, c'était le dernier piloté, où que l'on soit.
+- **Réglé** : `craftHere` (`src/game/modes.ts`) : un avion, un hélicoptère ou un drone seulement dans l'air de la Terre (sous 20 km), le Ranger ailleurs.
+- **Gardes** : `tests/scene-saves.test.ts`.
+
 ## Écrans du cockpit (30 décembre 2026, `kerr-cloud`, branche `perf/ecrans-cockpit`)
 
 ### ~~Sous Linux, la copie des écrans du cockpit vers le GPU arrête la page~~ réglé sur `perf/ecrans-cockpit` (30 déc.)
