@@ -2568,12 +2568,14 @@ async function main() {
     const kept = exposedForOurSide ? KEEP_ON_PRESET.filter((k) => k !== "exposure" && k !== "bgIntensity") : KEEP_ON_PRESET;
     const keep = Object.fromEntries(kept.map((k) => [k, settings[k]]));
     exposedForOurSide = pose !== undefined;
-    // (a scene is a cut: its view placed as it is, not turned to from the one before)
-    camera.rig.cut = true;
+    // (a scene is a cut: its view placed as it is, not turned to from the one before, by its own world)
+    camera.sceneCut();
     mission.stop();
     // (a scene without the ship: the view is placed, not falling)
     if (!(preset.ship ?? settings.ship) && (camera.piloting || camera.gravity)) camera.setPilot(false);
     Object.assign(settings, defaultSettings(), keep, preset);
+    // (a scene looked at says how its camera is held: held so, the last one's turn and fall ended)
+    if (!settings.ship && settings.rotation !== "orbit") camera.setRotation(settings.rotation);
     // (the craft the scene flies: its attach points — fleetStart below places the others)
     fleet.active = settings.vessel;
     camera.craftMounts(settings.vessel);

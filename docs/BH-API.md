@@ -63,7 +63,7 @@ These paths drive the simulation's clock, load a scene, read and write the setti
 
 ```js
 __bh.freeze(true);                       // the loop stops stepping the simulation
-__bh.game.preset("Earth: the Blue Marble");
+__bh.game.preset("game:world");
 for (let i = 0; i < 150; i++) __bh.step(1 / 30); // each call advances camera, ship, mission, clock by dt s
 __bh.freeze(false);
 ```
@@ -322,9 +322,11 @@ The loop clamps its `dt` to 0.1 s: under 10 fps the flight runs slower than the 
 
 **Loading a scene.** Two routes:
 - By URL: `App.boot({ hash: "scene=game:artemis" })` (tests/e2e/lib/app.ts) navigates to `…?e2e=…#scene=game:artemis`. At start, `main.ts` reads `scene` from the hash and calls `applyPreset(scene)` when `presets[scene]` exists, skipping the title screen. A `#save=…` link wins over it.
-- In the page: `__bh.preset("Earth: the Blue Marble")`. It replaces the scene's settings with the defaults, then the preset's; the player's `pref` settings and the image's `carried` settings are kept (`SETTING_KIND` in `settings.ts`). An unknown name is not an error: it silently resets to the defaults.
+- In the page: `__bh.preset("game:world")`. It replaces the scene's settings with the defaults, then the preset's; the player's `pref` settings and the image's `carried` settings are kept (`SETTING_KIND` in `settings.ts`). An unknown name is not an error: it silently resets to the defaults.
 
 Scene names that exist: `__bh.scenes()` (96 keys on 6 Nov 2026 of `__bh.presets`, e.g. `"Interstellar (no shifts)"`, `"Earth: docking to the ISS"`, `"Miller: the water world"`, `"game:artemis"`, `"game:interstellar"`). The `game:` ones are flight scenes.
+
+**A scene says what it is for** (31 Dec 2026, `src/settings.ts` `SCENES`, `sceneOf`): `look` — a view, the free camera, **no craft**, held (`rotation: "tripod"` on the ground or over the place it looks at, `"free"` round a world) —, `craft` — its craft flown —, `visit` (SOHO's). `presets` has them as applied, without the kind. Two kinds of names are in no list but apply by name: **`game:world`**, the Ranger 15 000 km over the Atlantic in the game's world — what a test that flies boots on, and what a craft placed from the title, the Atlas or TARS is put in —, and `"<scene> · aboard"`, a view's place with the Ranger, that Kerr Bench measures (`aboardScene`). A test that needs the Ranger in a view: `aboard(name)`, [tests/e2e/lib/aboard.ts](../tests/e2e/lib/aboard.ts).
 
 ### `__bh.viewPose()` → `ViewPose` | null
 
@@ -417,7 +419,7 @@ Marks the scene changed so the next frame is drawn again. Direct assignments to 
 Loads a scene by its key in `__bh.presets` (the same as `#scene=…` at start, see above). Every setting goes back to `defaultSettings()` except the kept ones (the `pref` and `carried` kinds, `KEEP_ON_PRESET` in `main.ts`), then the scene's fields apply. Through `applyPreset` it also stops the mission, the voices, the callouts, the score and the music, resets the camera (`newFlight`), leaves the spectator, sets the scene's `time` when it has one, and refreshes the GUI. Unknown names are not reported: `presets[name] ?? {}` gives the defaults.
 
 ```js
-(__bh.setDate(Date.UTC(2026, 9, 1, 12)), __bh.preset("Earth: the Blue Marble"), __bh.touch(), 1)
+(__bh.setDate(Date.UTC(2026, 9, 1, 12)), __bh.preset("game:world"), __bh.touch(), 1)
 ```
 `applyPreset` is synchronous: settings, pose, time, pilot and fleet are set on return (a look aimed at a body ends a frame later). The Earth's maps and tiles and the scene's kernels load afterwards: wait on the readiness predicates (see *Readiness predicates* below), not a fixed delay.
 
@@ -428,7 +430,7 @@ Loads a scene by its key in `__bh.presets` (the same as `#scene=…` at start, s
 The built-in scenes. Each value is a partial `Settings` plus `time?`, `mission?`, `pose?` (a body view such as `"iss"`, `"earth"`, `"fleet"`, or `{ body, at:[lat,lon], altKm, look, retrograde?, … }`), `issDistance?`, and `fall?` (no ship: the camera falls freely from the pose on its velocity, the camera panel's « fall » view — Apollo 11's Earthrise). Tests add or override a scene by writing a key and then loading it with `preset`.
 
 ```js
-__bh.presets["WGS84 polar audit"] = { ...__bh.presets["Earth: the Blue Marble"], animate: false, pose: { body: "earth", at: [90, 0], altKm: 400, look: "earth" }, earthClouds: 0 };
+__bh.presets["WGS84 polar audit"] = { ...__bh.presets["game:world"], animate: false, pose: { body: "earth", at: [90, 0], altKm: 400, look: "earth" }, earthClouds: 0 };
 __bh.preset("WGS84 polar audit"); __bh.touch();
 ```
 *Used in:* `tests/e2e/planet-detail.e2e.test.ts`, `tests/e2e/ellipsoid.e2e.test.ts`, `tests/e2e/rates.e2e.test.ts` (it reads `presets[name].time`).
@@ -1536,7 +1538,7 @@ The other members tests read:
 | `otherUniverseOut` | boolean | the realtime kernels of the wormhole's world with the Earth near the camera without the other universe's hole (`HAS_KERR`, `HAS_THICK` off — Gargantua seen only through the mouth by Saturn; default true, P11); false: kept, as before |
 
 | `skyFillOn` | boolean | while the Earth-raster scene's `main` compiles, the raster's ground and a waiting sky (`skyFill`: the clear air, the far Earth of the day map) draw the image, their kernels compiled first (default true); false: no image before `main`, as before. `skyWaiting` (read): this frame drawn so |
-| `prewarmEarthFlight(settings)` / `prewarmStop()` | function | the Earth's low flight compiled ahead (main.ts: the title open; never on e2e pages — call it yourself), and its queued compiles dropped. Since 16 Dec 2026 (B1) with the flight's settings — `settings.ts` `gameWorldSettings`: these when the world is the game's, else `EARTH_WORLD_SCENE`'s as `atlasReady` applies it —, not the title's (from the first launch's defaults it compiled the jet, no wormhole) |
+| `prewarmEarthFlight(settings)` / `prewarmStop()` | function | the Earth's low flight compiled ahead (main.ts: the title open; never on e2e pages — call it yourself), and its queued compiles dropped. Since 16 Dec 2026 (B1) with the flight's settings — `settings.ts` `gameWorldSettings`: these when the world is the game's, else `GAME_WORLD`'s as `atlasReady` applies it —, not the title's (from the first launch's defaults it compiled the jet, no wormhole) |
 | `firstKeys()` | function | (16 Dec 2026, B4) the first launch's keys: B1's reachable keys (`load/reachable-keys.ts`) the most likely on this device (its raster's hint or not), one per kernel, those not compiled yet, 8 at most — what `Calibrator.start` asks when no key is kept |
 | `terrainRasterStats.ringBuilds` / `terrainRaster.ringReuse` | object / boolean | the raster's far rings' rebuilds since the start: `kept` (a window's step, the same cut), `rebuilt` (a cut changed — every step in flight), `vertexWrites` (its level changed: the grid is the level's), `ms` (their CPU time). `ringReuse` (true; a measuring lever): false rebuilds and rewrites the vertices at every step, as before 14 Nov 2026. J0 flight (kerr-mini): 283 rebuilds, vertices written 6 times for 99, 326 ms for 393–425 |
 | `ship.gisCast` | boolean | (a measuring lever, true) the GIS viewer's 3D objects (`gis:…` meshes, PLAN-GIS-VIEWER-AAA G4-3D) casters in the craft shadow map's second half like the traffic (`ship-casters.ts` `shadowGroup`, the one the view looks at within 4 km and those about it): shadowed by their own parts and casting on the ground under them (`trace.wgsl` `shipShadow`); false: none. *Used in:* `gis-eiffel` (its shadows against it off). |

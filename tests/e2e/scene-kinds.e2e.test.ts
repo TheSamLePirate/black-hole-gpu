@@ -18,7 +18,8 @@ interface Seen {
   /** of the flight's screen, what is still shown */
   flight: string[];
 }
-const FLIGHT_SCREEN = [".fl-root", ".fl-hud", "#alarm-strip", "#topbar .tb-ship"];
+// (.fl-root holds every mode's screen — the free camera's keys, the toasts —: its parts of a flight, not itself)
+const FLIGHT_SCREEN = [".fl-hud", ".fl-tel", ".fl-orbit", ".fl-right", ".fl-bezel", ".fl-airdata", "#alarm-strip", "#topbar .tb-ship"];
 
 describe.skipIf(!E2E)("what each scene opens on", () => {
   let app: App;

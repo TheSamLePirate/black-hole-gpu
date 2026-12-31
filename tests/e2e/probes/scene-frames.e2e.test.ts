@@ -15,7 +15,9 @@ const SIDES = (process.env.SIDES ?? "before,after").split(",");
 /** those that had the Ranger until then: a place, no word of their own on the craft */
 const WERE = Object.keys(SCENES).filter((n) => {
   const s = SCENES[n]!;
-  return s.kind === "look" && typeof s.pose === "object" && !/^Edmunds: (Brand|Wolf|the (canyon|obsidian|turquoise|surf))/.test(n) && !NEVER(n);
+  return (
+    s.kind === "look" && typeof s.pose === "object" && !/^Edmunds: (Brand|Wolf|the (canyon|obsidian|turquoise|surf))/.test(n) && !NEVER(n)
+  );
 });
 function NEVER(n: string) {
   return /Burgos|Moon's shadow|Yosemite|Everest|Valériscle|Apollo 11|auroras from/.test(n) || PHOTO(n);
@@ -41,7 +43,11 @@ describe.skipIf(!E2E)("the scenes to look at, before and after", () => {
   test("each one shot", async () => {
     const said: Record<string, unknown> = {};
     for (const name of names) {
-      const id = name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const id = name
+        .normalize("NFKD")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
       for (const side of SIDES) {
         const t0 = Date.now();
         const mount = name === "Earth: sunset from orbit" ? `, shipMount: "chase"` : "";

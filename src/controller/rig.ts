@@ -60,6 +60,7 @@ declare module "../controls" {
     rigNearest: typeof rigNearest;
     rigPlace: typeof rigPlace;
     rigStep: typeof rigStep;
+    sceneCut: typeof sceneCut;
     reliefUnder: typeof reliefUnder;
     rigFix: typeof rigFix;
     rigUnfix: typeof rigUnfix;
@@ -173,6 +174,15 @@ function parkedNear(q: Vec3, t: number, mR: number): Vec3[] {
     if (Math.hypot(c[0] - q[0], c[1] - q[1], c[2] - q[2]) * mR < 100) out.push([c[0] * mR, c[1] * mR, c[2] * mR]);
   }
   return out;
+}
+
+/** Another scene: its view placed as it is, not turned to from the one before, on the body it is by — a tripod kept the last
+ *  scene's: from a view on the Earth to one on the Moon, the camera was carried by the Earth's turn, 28 km/s at the Moon's
+ *  distance, under its ground (31 Dec 2026). */
+function sceneCut(this: CameraController) {
+  this.rig.cut = true;
+  this.rig.ref = null;
+  this.rig.key = "";
 }
 
 /** One frame of the rig; false: not its to move (the classic camera then does). */
@@ -692,6 +702,7 @@ export function installRig(C: { prototype: CameraController }) {
     rigNearest,
     rigPlace,
     rigStep,
+    sceneCut,
     reliefUnder,
     rigFix,
     rigUnfix,

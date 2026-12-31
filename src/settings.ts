@@ -2584,6 +2584,20 @@ const GAME_WORLD_SET: Preset = sceneOf({
 });
 Object.defineProperty(presets, GAME_WORLD, { value: GAME_WORLD_SET, enumerable: false });
 
+/**
+ * A view's place with the Ranger in it, on its hull's view: what Kerr Bench measures there (quality/env-places.ts) — a flight's cost, not a
+ * view's, and the figures of before 31 Dec 2026, when these scenes had the craft, still comparable. In no list, as GAME_WORLD.
+ */
+export function aboardScene(name: string): string {
+  const own = `${name} · aboard`;
+  if (!(own in presets)) {
+    const { rotation: _r, lookAt: _l, ...p } = presets[name]!;
+    const value: Preset = { ...p, ship: true, vessel: "ranger", shipMount: "dorsal" };
+    Object.defineProperty(presets, own, { value, enumerable: false });
+  }
+  return own;
+}
+
 /** The settings a scene sets: what only its placing reads left out. */
 export function settingsOf(p: Preset): Partial<Settings> {
   const { time: _t, mission: _m, pose: _p, issDistance: _d, issOffset: _o, issDay: _n, fall: _f, ...s } = p;

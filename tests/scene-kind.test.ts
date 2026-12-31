@@ -1,6 +1,16 @@
 import { expect, test } from "bun:test";
 import { MISSIONS } from "../src/game/missions";
-import { defaultSettings, GAME_WORLD, gameWorldSettings, isCraftScene, isGameWorld, presets, SCENES, sceneOf, settingsOf } from "../src/settings";
+import {
+  defaultSettings,
+  GAME_WORLD,
+  gameWorldSettings,
+  isCraftScene,
+  isGameWorld,
+  presets,
+  SCENES,
+  sceneOf,
+  settingsOf,
+} from "../src/settings";
 import { modeOf } from "../src/game/modes";
 import { PRESET_INFO } from "../src/ui/schema";
 import { FREE_TABS, freeScenes } from "../src/ui/title/free";

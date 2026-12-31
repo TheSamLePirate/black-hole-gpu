@@ -9,7 +9,7 @@
 // Pure data: no DOM, no GPU.
 
 import type { Text } from "../i18n";
-import type { Settings } from "../settings";
+import { aboardScene, type Settings } from "../settings";
 import type { WeatherPreset } from "../weather";
 import type { EnvId } from "./environment";
 
@@ -67,7 +67,7 @@ export const ENV_PLACES: EnvPlace[] = [
     env: "E-ORB",
     code: "E-ORB",
     label: { fr: "Orbite basse, l'Himalaya", en: "Low orbit, the Himalaya" },
-    scene: "Earth: the Himalaya from orbit",
+    scene: aboardScene("Earth: the Himalaya from orbit"),
   },
   {
     id: "high",
@@ -161,14 +161,14 @@ export const ENV_PLACES: EnvPlace[] = [
     env: "E-ASTRE",
     code: "E-ASTRE",
     label: { fr: "Les plaines de la Lune", en: "The Moon's plains" },
-    scene: "Moon: an afternoon on the plains",
+    scene: aboardScene("Moon: an afternoon on the plains"),
   },
   {
     id: "jupiter",
     env: "E-ASTRE",
     code: "E-ASTRE",
     label: { fr: "Jupiter depuis l'orbite", en: "Jupiter from orbit" },
-    scene: "Jupiter: from orbit",
+    scene: aboardScene("Jupiter: from orbit"),
   },
   {
     id: "gargantua",
