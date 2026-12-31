@@ -29,7 +29,7 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 - **Vu** (kerr-mini, 00:47 et 01:04 UTC) : 14 à 16 pixels de côté, droit à l'écran, un contenu plus fin que l'image autour ; « La bille bleue » avec et
   sans le Ranger, vers les Caraïbes, puis l'Himalaya à 09:00 UTC. Pas à toutes les prises : absent de deux autres des mêmes vues.
-- **Écarté** : les vaisseaux, la navette et la station (leurs places calculées à ces dates : à plus de 4 000 km de la caméra, hors de ces points). **Cause** : inconnue.
+- **Écarté** : les vaisseaux, la navette et la station (leurs places calculées à ces dates : aucun au carré de l'Himalaya ; sur « La bille bleue », le plus proche est le Lander, à 90 pixels). **Cause** : inconnue.
 - **Piste** : une tuile de l'image tracée à une autre échelle, ou une image d'objet lointain ; reprendre la vue dix fois et lire les passes de cet endroit.
 
 ## Écrans du cockpit (30 décembre 2026, `kerr-cloud`, branche `perf/ecrans-cockpit`)
