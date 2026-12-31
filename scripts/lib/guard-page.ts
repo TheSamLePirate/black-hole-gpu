@@ -13,6 +13,7 @@ export async function guardPage(value: (k: string, d: string) => string, has: (k
     .replace("const NO_BARRIER = __NO_BARRIER__", `const NO_BARRIER = ${has("no-barriers")}`)
     .replace("__LIMIT__", value("limit", "2000000"))
     .replace("__SWITCHES__", String(has("switches")))
+    .replace("__SHOW_CUTS__", String(has("show-cuts")))
     .replace("__CUT__", list("cut"))
     .replace("__GUARD_IN__", value("guard-in", "null"))
     .replace("__FIX__", String(has("fix")))

@@ -11,6 +11,7 @@
   const MARK = -777;
   const ONLY = __ONLY__;
   const SWITCHES = __SWITCHES__;
+  const SHOW_CUTS = __SHOW_CUTS__;
   let CUT = __CUT__;
 
   const GUARD_IN = __GUARD_IN__;
@@ -74,8 +75,19 @@
           continue;
         }
         const open = s.indexOf("{", close(s, m.index + m[0].length - 1, "(", ")"));
-        code = `${code.slice(0, open + 1)} if ((gdCuts() & ${2 ** bit}u) != 0u) { return ${back}; } ${code.slice(open + 1)}`;
+        // (SHOW_CUTS, the switches' own witness — orbit-switches.ts —: a cut met on the way to a ground's colour turns that ground grey)
+        const mark = SHOW_CUTS && name !== "earthGround" ? "gdHit = 1u; " : "";
+        code = `${code.slice(0, open + 1)} if ((gdCuts() & ${2 ** bit}u) != 0u) { ${mark}return ${back}; } ${code.slice(open + 1)}`;
       }
+    if (SHOW_CUTS) {
+      const m = /\bfn\s+earthGround\s*\(/.exec(bare(code));
+      const end = close(bare(code), m.index + m[0].length - 1, "(", ")");
+      const params = code.slice(m.index + m[0].length, end);
+      const names = [...bare(params).matchAll(/(\w+)\s*:/g)].map((x) => x[1]);
+      code = `${code.slice(0, m.index)}fn earthGroundCut(${code.slice(m.index + m[0].length)}
+var<private> gdHit: u32 = 0u;
+fn earthGround(${params}) -> vec3f { let c = earthGroundCut(${names.join(", ")}); return select(c, vec3f(0.02), gdHit != 0u); }`;
+    }
     return `${code}\nfn gdCuts() -> u32 { return bitcast<u32>(P.jet2.w); }\n`;
   };
   /** the word of a set of pieces */

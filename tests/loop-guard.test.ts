@@ -6,6 +6,7 @@ const code = (await Bun.file(`${import.meta.dir}/../scripts/lib/loop-guard.js`).
   .replace("__LIMIT__", "1000")
   .replace("__GUARD__", "true")
   .replace("__SWITCHES__", "false")
+  .replace("__SHOW_CUTS__", "true")
   .replace("__CUT__", "[]")
   .replace("__GUARD_IN__", "null")
   .replace("__FIX__", "true")
@@ -64,4 +65,17 @@ test("a function that gives back nothing of its own type; a name not found told;
   expect(out).toContain("fn a(n: u32) -> u32 { return u32(); ");
   expect(out).not.toContain("workgroupBarrier");
   expect(G.failed).toEqual(["stub: no function nowhere"]);
+});
+
+// (31 Dec 2026: 23 switches were taken for proven on an empty canvas; their witness turns the ground grey where a cut piece was met)
+test("the switches' witness: a cut piece marks the ground's colour, the whole ground's cut does not need to", () => {
+  const G = page.__loops!;
+  const out = (G as unknown as { switched: (s: string) => string }).switched(
+    "fn earthRelief(q: vec3f) -> vec4f { return vec4f(q, 1.0); }\nfn earthGround(q: vec3f, hG: f32) -> vec3f { return earthRelief(q).xyz * hG; }",
+  );
+  expect(out).toContain("fn earthRelief(q: vec3f) -> vec4f { if ((gdCuts() & 1u) != 0u) { gdHit = 1u; return vec4f(0.5, 0.5, 0.0, 0.0); }");
+  expect(out).toContain("fn earthGroundCut(q: vec3f, hG: f32) -> vec3f { if ((gdCuts() & 134217728u) != 0u) { return vec3f(0.02); }");
+  expect(out).toContain(
+    "fn earthGround(q: vec3f, hG: f32) -> vec3f { let c = earthGroundCut(q, hG); return select(c, vec3f(0.02), gdHit != 0u); }",
+  );
 });

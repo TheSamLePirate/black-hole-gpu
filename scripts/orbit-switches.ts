@@ -1,11 +1,14 @@
 #!/usr/bin/env bun
 /**
- * The switches of scripts/orbit-hunt.ts looked at, in one page of a Chrome of this machine: the ground with nothing cut, each piece cut in
- * turn, all of them, the whole ground — a picture each, and how far it is from the intact one (nothing: the switch is dead, or the piece
- * is not seen from there; a black ground: the piece's word for nothing is wrong).
- *   bun scripts/orbit-switches.ts [--out remote-results/orbit-switches] [--wait-ms 900]
+ * The witness of the switches of scripts/orbit-hunt.ts: each of them does cut something in the view the cards were lost on. The world held
+ * still, the ground is drawn grey wherever a cut piece was met on the way to its colour (loop-guard.js, SHOW_CUTS): one piece cut at a time,
+ * how much of the picture changed; and between two, nothing cut, the picture back as it was. A piece that changes nothing is dead there: the
+ * search would take it for innocent.
+ * (31 Dec 2026: the first version read an empty canvas, then compared pictures 250 km apart — 23 switches taken for proven that were not.)
+ *   bun scripts/orbit-switches.ts [--out remote-results/orbit-switches] [--wait-ms 700]
  */
 import { mkdirSync } from "node:fs";
+import { type Pixels, readPng } from "../tests/e2e/lib/png";
 import { guardPage } from "./lib/guard-page";
 import { GROUND, PIECES } from "./lib/orbit-search";
 import { rehearsal, RemoteChrome } from "./lib/remote-chrome";
@@ -20,34 +23,49 @@ const here = await rehearsal("orbit-switches");
 const c = await RemoteChrome.open(here.port, OUT, "apple");
 let bad = 0;
 try {
-  await c.send("Page.addScriptToEvaluateOnNewDocument", { source: await guardPage(arg, (k) => k === "switches") });
+  await c.send("Page.addScriptToEvaluateOnNewDocument", { source: await guardPage(arg, (k) => k === "switches" || k === "show-cuts") });
   await c.game(here.url, "Earth: the Himalaya from orbit · aboard", "true");
   await c.until(
     "the tracer",
     `[...__loops.seen].some(([k, v]) => /^trace main/.test(k) && v.run > 0) && !__bh.renderer.compilesPending`,
     120_000,
   );
-  // (the clock held: what changes is the cut's; the interface off the picture)
-  await c.js(`(__bh.settings.paused = true, setInterval(() => (__bh.camera.viewReset(), __bh.refresh()), 100), 1)`);
+  await c.js(
+    `(__bh.camera.viewReset(), __bh.freeze(true), document.body.classList.add("hide-ui"), setInterval(() => __bh.refresh(), 100), 1)`,
+  );
   console.log("refused:", JSON.stringify(await c.js("__loops.failed")));
-  // the canvas in small, its colours: read in the page
-  const LOOK = `(async () => { const v = document.querySelector("canvas"), s = new OffscreenCanvas(96, 54), x = s.getContext("2d"); await new Promise((r) => requestAnimationFrame(r)); x.drawImage(v, 0, 0, 96, 54); return [...x.getImageData(0, 0, 96, 54).data]; })()`;
-  const look = async (cut: string[], name: string) => {
+  const look = async (cut: string[], name = ""): Promise<Pixels> => {
     await c.js(`__loops.setCut(${JSON.stringify(cut)})`);
-    await Bun.sleep(Number(arg("wait-ms", "900")));
-    await c.shot(name);
-    return c.js<number[]>(LOOK);
+    await Bun.sleep(Number(arg("wait-ms", "700")));
+    const r = (await c.send("Page.captureScreenshot", { format: "png" }, 15_000)) as { data: string };
+    const bytes = new Uint8Array(Buffer.from(r.data, "base64"));
+    if (name) await Bun.write(`${OUT}/${name}.png`, bytes);
+    return readPng(bytes);
+  };
+  /** the share of the picture's points that differ by over 24 levels */
+  const changed = (a: Pixels, b: Pixels) => {
+    let n = 0,
+      of = 0;
+    for (let i = 0; i < a.data.length; i += a.channels * 7) {
+      of++;
+      if (Math.abs(a.data[i]! - b.data[i]!) + Math.abs(a.data[i + 2]! - b.data[i + 2]!) > 48) n++;
+    }
+    return n / of;
   };
   await Bun.sleep(3000);
   const intact = await look([], "00-intact");
-  const again = await look([], "00-intact-again");
-  const far = (a: number[], b: number[]) => Math.sqrt(a.reduce((n, v, i) => n + (v - b[i]!) ** 2, 0) / a.length);
-  const light = (a: number[]) => a.reduce((n, v, i) => n + (i % 4 === 3 ? 0 : v), 0) / (0.75 * a.length);
-  console.log(`intact: light ${light(intact).toFixed(1)}; again: off by ${far(intact, again).toFixed(2)}`);
-  for (const [i, p] of [...PIECES, "every-piece", GROUND].entries()) {
-    const a = await look(p === "every-piece" ? [...PIECES] : [p], `${String(i + 1).padStart(2, "0")}-${p}`);
-    console.log(`${p.padEnd(18)} off by ${far(intact, a).toFixed(2).padStart(6)}  light ${light(a).toFixed(1)}`);
+  const dead: string[] = [];
+  for (const [i, p] of [...PIECES, GROUND].entries()) {
+    const cut = changed(intact, await look([p], `${String(i + 1).padStart(2, "0")}-${p}`));
+    const back = changed(intact, await look([]));
+    const alive = cut > 0.05 && cut > 5 * back;
+    if (!alive) dead.push(p);
+    console.log(
+      `${p.padEnd(18)} cut ${(100 * cut).toFixed(1).padStart(5)} %  back ${(100 * back).toFixed(1).padStart(5)} %  ${alive ? "alive" : "DEAD"}`,
+    );
   }
+  console.log(dead.length ? `DEAD: ${dead.join(", ")}` : "all alive");
+  bad = dead.length ? 1 : 0;
 } catch (e) {
   bad = 1;
   console.log((e as Error).message);
