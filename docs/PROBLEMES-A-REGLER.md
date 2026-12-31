@@ -122,7 +122,9 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 
 - **Relevé par Sam** (31 déc.) : « pour les litorraux en general, des que ya une pente, ya quelques triangles qui sont pris pour de l'eau alors que c'est clairement du sol, ca se voit par exemple sur la derniere image du pont de sf ». À régler plus tard (Sam).
 - **Où** : au pied de la falaise de Marin, une bande claire découpée en triangles entre la roche et la mer ([agrandissement](progress/golden-gate/rive-pente-2026-12-31.jpg) ; [planche](progress/bridge-towers/avant-apres-2026-12-31.jpg), en bas à gauche).
-- **Cause pas cherchée. Supposition** : la limite entre la terre et la mer jugée par triangle ou par tuile, au lieu du pixel.
+- **Sam précise** : « oui c'est bien cette bande, elle est visible à plein d'endroit. ca touche les 2 mers ». Compris ainsi : la mer proche et la mer du jeu.
+- **Cause pas cherchée. Suppositions** : la limite entre la terre et la mer jugée par triangle ou par tuile, au lieu du pixel ; et, si les deux mers sont touchées, un défaut de ce qu'elles partagent (la marque du sol en mer, le relief au rivage).
+- **Premier essai** : la même vue avec la mer proche éteinte, puis allumée.
 - **Deux cas sans doute de la même famille** : « Au ras de l'eau, le rivage de Marin est en dents de scie » (ci-dessous) et « Bora Bora : […] de l'eau turquoise dessinée sur la pente » (plus bas). Pour Overclock, avec le lot du rivage.
 
 ### Au ras de l'eau, le rivage de Marin est en dents de scie
