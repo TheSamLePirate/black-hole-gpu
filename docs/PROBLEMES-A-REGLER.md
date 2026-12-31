@@ -25,12 +25,14 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : seul un placement la fermait (`tools.onPlacing`) ; choisir une scène, non.
 - **Réglé** : `applyPreset` la ferme (`ownLoss.placed`). **Garde** : e2e `scene-kinds`, « a craft lost, then a view ».
 
-### Un petit carré net sur la Terre vue de loin
+### ~~Un petit carré net sur la Terre vue de loin~~ réglé sur `feat/scenes-genre`
 
 - **Vu** (kerr-mini, 00:47 et 01:04 UTC) : 14 à 16 pixels de côté, droit à l'écran, un contenu plus fin que l'image autour ; « La bille bleue » avec et
   sans le Ranger, vers les Caraïbes, puis l'Himalaya à 09:00 UTC. Pas à toutes les prises : absent de deux autres des mêmes vues.
-- **Écarté** : les vaisseaux, la navette et la station (leurs places calculées à ces dates : aucun au carré de l'Himalaya ; sur « La bille bleue », le plus proche est le Lander, à 90 pixels). **Cause** : inconnue.
-- **Piste** : une tuile de l'image tracée à une autre échelle, ou une image d'objet lointain ; reprendre la vue dix fois et lire les passes de cet endroit.
+- **Cause** : la Lune, cachée par la Terre, exactement à ces deux points (calculé). Son disque et celui du Soleil ont leur propre petit rectangle, tracé à
+  quatre rayons par pixel ; il l'était même derrière la Terre : un carré net de nuages ou de neige.
+- **Réglé** : `discBehind` (`src/targeting.ts`), lu par `skyDiscsNow` (`src/main.ts`). **Garde** : `tests/disc-behind.test.ts`, les deux vues, et cinq
+  vues où l'astre se voit, jamais pris pour caché.
 
 ## Écrans du cockpit (30 décembre 2026, `kerr-cloud`, branche `perf/ecrans-cockpit`)
 

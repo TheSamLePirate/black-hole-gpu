@@ -322,6 +322,7 @@ import {
   BODY_NAMES,
   bodyCentre,
   bodyDisc,
+  discBehind,
   bodyLook,
   craftRadius,
   craftSubjects,
@@ -2453,6 +2454,9 @@ async function main() {
    * the light's time and the refraction (targeting.ts bodyDisc), in front of the camera; none off our side (from an orbit, another
    * world: drawn so while the sky's rays are a block apart — renderer.dispatchTrace).
    */
+  // (the worlds near enough to hide a disc — two degrees across and more —, looked for 4 times a second: 27 of them, 0.35 ms)
+  let hiders: { id: Body; gas: boolean }[] = [];
+  let hidersAt = 0;
   function skyDiscsNow(): { x: number; y: number; r: number; moon: boolean }[] {
     const view = camera.viewSettings();
     const cam = cameraFrame(view);
@@ -2465,11 +2469,24 @@ async function main() {
     // (the Moon near the Sun's disc — an eclipse, from its first contact's approach —: the Sun's rectangle out to 4 of its
     // radii, its corona there at one ray a pixel; beyond, faint, the sky's)
     const eclipse = !!moon && !!sun && Math.acos(Math.min(1, dot(moon.look, sun.look))) < 1.5 * (moon.radius + sun.radius);
+    const now = performance.now();
+    if (now - hidersAt > 250) {
+      hidersAt = now;
+      hiders = SOLAR_BODIES.filter((b) => b.id !== "sun" && (bodyDisc(view, cam, b.id as Body, sim.time)?.radius ?? 0) > 0.017).map(
+        (b) => ({
+          id: b.id as Body,
+          gas: b.surface === "gas",
+        }),
+      );
+    }
+    const worlds = hiders.map((w) => ({ ...w, disc: bodyDisc(view, cam, w.id, sim.time) }));
     for (const [id, d] of [
       ["moon", moon],
       ["sun", sun],
     ] as const) {
       if (!d) continue;
+      // (behind the world by the camera: nothing of it to draw)
+      if (worlds.some((w) => w.id !== id && w.disc && discBehind(d, w.disc, w.gas))) continue;
       const f = dot(d.look, cam.fwd);
       if (f <= 0.05) continue;
       out.push({
