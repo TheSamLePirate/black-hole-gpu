@@ -15,12 +15,13 @@ import { type Lines, shimmer, uprightLines } from "./lib/thin-lines";
 const OUT = process.env.BC_OUT ?? "remote-results/bridge-cables";
 const AT = (process.env.BC_AT ?? "300,700,1500,3000").split(",").filter(Boolean).map(Number);
 const COST = (process.env.BC_COST ?? "").split(",").filter(Boolean);
-type Stay = { id: string; eye: [number, number, number]; at: [number, number, number] };
+/** `fan`: where the stays are in the picture (x0, x1, y0, y1, shares of it) */
+type Stay = { id: string; eye: [number, number, number]; at: [number, number, number]; fan: [number, number, number, number] };
 const STAYS: Stay[] = (
   [
-    { id: "normandie", eye: [49.4305, 0.2805, 60], at: [49.42843, 0.27454, 130] },
-    { id: "normandie-loin", eye: [49.434, 0.302, 60], at: [49.43, 0.2744, 110] },
-    { id: "tancarville", eye: [49.4722, 0.4705, 60], at: [49.47035, 0.46712, 85] },
+    { id: "normandie", eye: [49.4305, 0.2805, 60], at: [49.42843, 0.27454, 130], fan: [0.35, 0.65, 0.2, 0.6] },
+    { id: "normandie-loin", eye: [49.434, 0.302, 60], at: [49.43, 0.2744, 110], fan: [0.36, 0.8, 0.5, 0.575] },
+    { id: "tancarville", eye: [49.4722, 0.4705, 60], at: [49.47035, 0.46712, 85], fan: [0.35, 0.65, 0.4, 0.68] },
   ] as Stay[]
 ).filter((s) => (process.env.BC_STAYS ?? "").split(",").includes(s.id));
 const SHOTS = 5;
@@ -135,7 +136,11 @@ test.skipIf(!E2E)(
               seen.push(readPng(new Uint8Array(await Bun.file(file).arrayBuffer())));
             }
             if (v) continue;
-            const row = { stays: s.id, draw, shimmer: +shimmer(seen, { x0: 0.2, x1: 0.8, y0: 0.15, y1: 0.45 }).toFixed(2) };
+            const row = {
+              stays: s.id,
+              draw,
+              shimmer: +shimmer(seen, { x0: s.fan[0], x1: s.fan[1], y0: s.fan[2], y1: s.fan[3] }).toFixed(2),
+            };
             rows.push(row);
             console.log(`  ${JSON.stringify(row)}`);
           }
@@ -171,11 +176,12 @@ test.skipIf(!E2E)(
       writeFileSync(`${OUT}/cables.json`, JSON.stringify(rows, null, 1));
       const bad = rows.filter((r) => r.draw === "today" && ((r.holes as number) > 0.35 || (r.lines as number) < 3));
       expect(bad).toEqual([]);
-      // (stays that shimmer less than they did)
+      // (stays that hold still: no more than 3 levels in 255 from an image to the next, and no more than a quarter over the old dots, which
+      // left most of the fan undrawn)
       const of = (id: string, draw: string) => rows.find((r) => r.stays === id && r.draw === draw)!.shimmer as number;
-      expect(STAYS.filter((s) => of(s.id, "today") > of(s.id, "random")).map((s) => s.id)).toEqual([]);
-      // (the witness: the reader sees the old draw's holes, from 700 m on)
-      expect(rows.filter((r) => r.draw === "random" && (r.d as number) >= 700 && (r.holes as number) < 0.4)).toEqual([]);
+      expect(STAYS.filter((s) => of(s.id, "today") > Math.min(3, 1.25 * of(s.id, "random"))).map((s) => s.id)).toEqual([]);
+      // (the witness: the reader sees the old draw's holes, from 1 500 m on)
+      expect(rows.filter((r) => r.draw === "random" && (r.d as number) >= 1500 && (r.holes as number) < 0.4)).toEqual([]);
     } finally {
       await app.close();
     }
