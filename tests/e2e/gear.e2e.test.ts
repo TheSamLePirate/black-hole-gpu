@@ -35,7 +35,8 @@ describe.skipIf(!E2E)("the landing gear, commanded", () => {
       __bh.step(1 / 30);
       const init = [c.gearDown, c.gearExt];
       // (low and slow — started there the gear would be down: left up for the alarm)
-      __bh.game.glideTo("Edwards", 6, 0.25, 120);
+      // (140 m up: under the alarm's 500 ft — game/gear-warn.ts since 16 Nov 2026; 250 m until 31 Dec, the old rule's 300)
+      __bh.game.glideTo("Edwards", 6, 0.14, 120);
       c.pilot.auto = "none"; c.pilot.hold = "none";
       __bh.step(1 / 30);
       c.gearDown = false; c.gearExt = 0;

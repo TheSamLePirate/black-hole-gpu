@@ -427,6 +427,13 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Réalisé : un saut vers l'ouest plus large qu'un carré du fond faisait échouer sa lecture à chaque image ; le carré est lu en entier (`src/sea/near/squares.ts`).
 - Preuves : `tests/bed-squares.test.ts`, sept sauts, échoue sans le correctif. Trouvé par l'e2e `sea-under` (branche `perf/rivage`), pas encore rejoué avec le correctif.
 - Limites : le cas d'un avion qui ralentit après un vol plein ouest est déduit du code, pas vu.
+### 2026-12-31 02:01 UTC — L'alarme du train oublié sonne de nouveau pour le Ranger et la navette (`fix/alarme-train`)
+
+- Contribution à la destination : des alarmes qui disent vrai pendant tout le parcours du joueur (§19).
+- Réalisé : `src/game/gear-warn.ts` a un seuil de vitesse pour les deux appareils qui planent, 200 m/s ; les avions gardent 98 m/s. La hauteur ne change pas (152 m sol).
+- Prouvé par le vol simulé : du 16 novembre au 31 décembre, l'alarme ne sonnait jamais dans un plané vers Edwards, posé sur le ventre compris (175 et 154 m/s à 152 m). Elle laisse maintenant 36 et 25 s ; le train sort en 8 s. `tests/gear-warn.test.ts` échoue sans le correctif.
+- L'e2e `gear` cherchait encore l'ancienne règle ; il est adapté, **pas encore relancé** (GPU occupé).
+- Limites : un seul plané par appareil, vers Edwards, sans vent.
 
 ### 2026-12-31 01:30 UTC — Un rivage juste quel que soit l'ordre d'arrivée du relief (branche `fix/pointe-almanarre`)
 
