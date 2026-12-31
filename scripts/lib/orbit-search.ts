@@ -17,10 +17,8 @@ export const PIECES = [
   "imagery",
   "surface-image",
   "normal",
-  "slope-fine",
   "cover",
   "snow",
-  "material",
   "cloud-shadow",
   "eclipse",
   "sun-through-air",
@@ -30,13 +28,19 @@ export const PIECES = [
   "sky",
   "sky-on-face",
   "moonlight",
-  "sea",
-  "city",
   "tile-heights",
   "relief-detail",
-  "warp",
   "geoid",
 ] as const;
+/**
+ * The switches the page has and the search leaves alone: never met on the way to the ground's colour in the view that lost the cards
+ * (scripts/orbit-switches.ts on kerr-mini, 31 Dec 2026: cut, not a pixel changes, where each of the others turns 96 % of them), and the hang is
+ * inside that ground — the whole of it cut kept the card. Tried, each would be « lost again » and teach nothing.
+ *   slope-fine, warp   detail for an eye near the ground, nothing at 400 km
+ *   material           the regional surface's own texture, not reached there
+ *   sea, city          no sea and no town's tint under that eye
+ */
+export const NOT_MET = ["slope-fine", "material", "sea", "city", "warp"] as const;
 /** the functions with loops, by families; every other function's loops: "rest" */
 export const LOOPS: Record<string, string[]> = {
   "terrain-shadow": ["earthTerrainShadow"],
