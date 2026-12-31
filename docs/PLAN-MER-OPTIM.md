@@ -119,6 +119,10 @@ Gain en ms ; négatif : plus lent. Aucun ne gagne 1 ms, la limite fixée avant l
 - **Les postes ne s'additionnent pas** : dessin de l'eau et formes tenus ensemble, 23,2 ms et non 32. Un lot se juge sur l'image entière.
 - **Ce que sont les 13 passes** (run `passes-3`, mer en 1080×608) : le fond et la scène du jeu recopiée ; dix réductions ; l'eau, le sable mouillé, l'écume et les embruns ; la finition, un triangle plein écran, que Three ouvre en premier.
 - **Les triangles du fond qu'on ne voit pas** : essayé dans la page, abandonné (run `fond-1`, branche locale `perf/fond`). Le fond envoie 524 288 triangles par image. En retirer 90 %, à image identique, rend 0,4 à 0,7 ms en eau seule : sous la limite de 1 ms. Le nombre de triangles ne compte presque pas dans cette mer.
+- **Le travail des pixels** (run `pixels-1`, branche locale `perf/fond`, quatre alternances, eau seule 54,2 ms et plage 66,9) : une couleur unie à la place de celle du fond rend 1,6 ± 0,4 et 1,4 ± 0,3 ms ; à la place de celle de l'eau, 6,4 ± 0,2 et 5,1 ± 0,2 ; les deux, 8,4 et 6,8. Ce sont les plafonds
+  des motifs du fond calculés une fois, et de P4.
+- **La résolution de la mer** (même run) : le temps d'image suit la surface de l'image de la mer. À 50, 60, 75 et 100 % : 41,6, 46,5, 54,2 et 70,2 ms en eau seule ; 55,7, 59,9, 66,9 et 82,7 à la plage. Mer calme, monde arrêté :
+  [les quatre images](progress/mer-proche/resolution-mer-50-60-75-100.jpg), à peine moins nettes. Pas regardé en mouvement ni par grosse mer. Changer le défaut (75 %) revient à Sam.
 - **Le relief caché sous la mer** : clos, 1,4 ms au plus.
 - **Le sol caché** : le petit noyau coûte encore environ 4 ms en eau seule (déduit). Idée notée, pas écrite : décider par tuile de l'écran, avant le pixel, qu'elle est toute en eau.
 
