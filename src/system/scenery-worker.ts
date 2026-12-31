@@ -1332,6 +1332,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     turbinesMasked = 0,
     treesMasked = 0;
   const objectMasks = q.masks?.length ? masksOf(q.masks) : [];
+  const allMasks = q.buildingMasks?.length ? [...objectMasks, ...masksOf(q.buildingMasks)] : objectMasks;
   // (PLAN-DRONE-AAA D4, 12 Dec 2026: a drone scan holds its own trees — the game's grown in its footprint stood in it, before the
   //  eye at its foot; an imported model's footprint likewise. Counted once a tree candidate, both paths of the forest)
   const treeMasked = (lat: number, lon: number) => {
@@ -1341,7 +1342,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   };
   // (the scene's own buildings — before the near cells hold them, or without them —: out under the masks like the cells'. PLAN-NAVETTE N5,
   //  25 Dec 2026: while the cells loaded, today's towers stood over the launch pads)
-  const buildingMasked = (lat: number, lon: number) => objectMasks.length > 0 && maskedAt(lat, lon, objectMasks);
+  const buildingMasked = (lat: number, lon: number) => allMasks.length > 0 && maskedAt(lat, lon, allMasks);
   const trim = () => {
     choices.sort((a, b) => a.d - b.d);
     if (choices.length <= limit) return;

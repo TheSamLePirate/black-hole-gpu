@@ -9535,10 +9535,12 @@ async function main() {
   const gisMask = (rings: [number, number][][], overlap: boolean[] = []) => {
     // (and the launch pads theirs: today's buildings on their mounds and ramps — controller/launchpad.ts)
     // (and the famous bridges' towers: the data have them as buildings — system/bridge-catalogue.ts)
-    const lh = [...lighthouseMaskRings(), ...padMaskRings(camera.viewController()), ...sohoMaskRings(), ...bridgeTowerRings];
-    const touched = lh.length
-      ? setBuildingMasks([...rings, ...lh], [...overlap, ...rings.slice(overlap.length).map(() => false), ...lh.map(() => false)])
-      : setBuildingMasks(rings, overlap);
+    // — these leave out the buildings alone: the trees at a tower's foot and the deck's lamps stay)
+    const own = [...rings, ...lighthouseMaskRings(), ...padMaskRings(camera.viewController()), ...sohoMaskRings()];
+    const touched = setBuildingMasks([...own, ...bridgeTowerRings], overlap, [
+      ...own.map(() => false),
+      ...bridgeTowerRings.map(() => true),
+    ]);
     if (touched) renderer.remaskBuildings(touched);
   };
   // (PLAN-PHARES-AAA PH2: the lighthouses' verbs — __bh.lighthouses, TARS's `lighthouses`, the card —, one object)

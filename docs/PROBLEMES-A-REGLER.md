@@ -45,16 +45,18 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 
 - **Vu** (planche, en bas à gauche) : au couchant, de petits cumulus lointains ont un bord clair et un milieu de la couleur du ciel. Ciel réglé à la main (deux couches, 1 500 m et 4 200 m, 20 à 30 % de couverture), `cloudDetail: "ultra"`. Cause pas cherchée.
 
-### Les suspentes du pont absentes de loin
+### Les suspentes et les haubans absents ou en pointillés de loin
 
-- **Vu** (planche, en bas à droite) à 1,7 km : le câble et le tablier, rien entre eux. Sur le M1 Max, la même vue les montre à peine en 1800 pixels de large, et en pointillés quand le sol est dessiné à 0,75. Elles font moins d'un pixel. **Piste** : une épaisseur
-  d'au moins un pixel, atténuée d'autant.
+- **Vu** (planche, en bas à droite) à 1,7 km : le câble et le tablier, rien entre eux. Sur le M1 Max, la même vue les montre à peine en 1800 pixels de large, et en pointillés quand le sol est dessiné à 0,75. Elles font moins d'un pixel.
+- **Aussi** en pointillés à Tancarville et à Normandie, à quelques centaines de mètres (e2e `bridge-towers`, 31 déc.), avant comme après le correctif des tours. Déjà vu le 2 décembre : « Millau et le pont de Normandie », plus bas.
+- **Ce que fait le code** (`scenery-raster.ts`, `STRUCT_CABLE`) : le câble est déjà élargi à un pixel, et sa part couverte gardée. **Cause supposée, non vérifiée** : cette part est rendue en points tramés, que le lissage dans le temps ne finit pas d'étaler. **À faire** : la même vue avec une part pleine, puis avec le lissage établi.
 
 ### ~~Des façades de bâtiment sur les tours des ponts célèbres~~ réglé sur `fix/tours-ponts` (31 déc.)
 
 - **Vu** au Golden Gate, des deux côtés, sur les deux tours : des pans bruns à fenêtres sur toute la hauteur ; des plaques claires au tablier et à la pile.
 - **Cause** (lue dans les données d'Overture) : elles décrivent les tours comme des bâtiments, en 22 pièces chacune au Golden Gate, dessinées sur celles du pont. **Remède** : le pied des tours des ponts suspendus et à haubans du catalogue rejoint les masques des bâtiments, comme les
   phares (`bridge-catalogue.ts` `notableTowerMaskRings`, `main.ts` `gisMask`). Rien d'autre qu'une tour n'est écarté, liste relue sur les six ponts ; Fort Point et les voisins de Brooklyn restent. Preuves : `tests/bridge-tower-masks.test.ts`, e2e `bridge-towers`.
+- **Les arbres et les lampes restent** : une première version des emprises écartait aussi 38 arbres au pied de la tour de Tancarville (compté sur kerr-mini, 31 déc.). Ces emprises-là ne valent plus que pour les bâtiments (`building-masks.ts` `buildingsOnly`).
 - **Reste** : quelques secondes au chargement, deux blocs clairs peuvent encore se voir sur une tour lointaine (vu une fois, à 1,9 km). Les dalles sous le tablier, elles, n'apparaissent que pendant le chargement ; pas corrigées.
 
 ### Des tours de ponts célèbres placées 20 à 35 m à côté des vraies

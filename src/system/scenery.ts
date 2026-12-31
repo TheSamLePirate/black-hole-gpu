@@ -1,4 +1,4 @@
-import { buildingMasks } from "./building-masks";
+import { buildingMasks, maskRequest } from "./building-masks";
 import { detailOrigin } from "./detail-scans";
 import type { Vec3 } from "../physics";
 import { forestKindTable, forestSeason } from "./forest";
@@ -555,9 +555,7 @@ export class EarthScenery {
         corridor: this.corridor,
         ...(this.meshCells ? { meshCells: true } : {}),
         ...(this.fetchCacheMiB > 0 ? { fetchCacheMiB: this.fetchCacheMiB } : {}),
-        ...(buildingMasks().masks.length
-          ? { masks: buildingMasks().masks.map((m) => m.ring.map((p) => [p[0], p[1]] as [number, number])) }
-          : {}),
+        ...maskRequest(buildingMasks().masks),
         ...(this.forestPrepared ? { forestPrepared: true } : {}),
         ...(this.parkedCars ? { parkedCars: true } : {}),
         ...(this.furniture ? { furniture: true } : {}),

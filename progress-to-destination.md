@@ -406,7 +406,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 ### 2026-12-31 02:50 UTC — Les ponts célèbres n'ont plus d'immeubles sur leurs tours (§7, §19)
 
 - Contribution à la destination : un seul objet pour une chose du monde ; la structure du pont fait foi, pas sa copie dans les bâtiments.
-- Réalisé (`fix/tours-ponts`) : le pied des tours des ponts suspendus et à haubans du catalogue rejoint les masques des bâtiments ; marge plus large pour Normandie, Millau et Akashi. `room-held-told-explore` ne dépend plus de la vitesse de la machine.
+- Réalisé (`fix/tours-ponts`) : le pied des tours des ponts suspendus et à haubans du catalogue rejoint les masques des bâtiments, et d'eux seuls : les arbres et les lampes restent ; marge plus large pour Normandie, Millau et Akashi. `room-held-told-explore` ne dépend plus de la vitesse de la machine.
 - Preuves : `tests/bridge-tower-masks.test.ts` (tours écartées et voisins gardés, aux positions d'Overture) ; e2e `bridge-towers` au Golden Gate, à Tancarville et à Normandie, avant et après.
 - Limites : nos tours restent à 20–35 m des vraies sur trois ponts (registre). Coût non mesuré ; dix-sept contours de plus dans un tri existant.
 - Suite : le film du Golden Gate.
