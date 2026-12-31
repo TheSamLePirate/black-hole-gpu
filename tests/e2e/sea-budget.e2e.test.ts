@@ -205,13 +205,15 @@ const VIEWS_OF = `(() => { const P = globalThis.GPUTexture?.prototype, own = P?.
 const WHAT = `(async () => { const E = GPUCommandEncoder.prototype, own = E.beginRenderPass, P = __bh.renderer.prof, guest = P.guest.bind(P); let inside = false, list = null;
   P.guest = (f) => guest(() => { inside = true; try { return f(); } finally { inside = false; } });
   E.beginRenderPass = function (d) { const p = own.call(this, d); if (!inside || !list) return p; const of = (v) => { const t = __of.get(v); return t ? (t.label || "?") + " " + t.w + "x" + t.h + " " + t.format + (t.mip ? " mip " + t.mip : "") : "?"; };
-    const o = { label: d.label ?? "", into: [...(d.colorAttachments ?? [])].filter(Boolean).map((a) => of(a.view) + " " + a.loadOp), depth: d.depthStencilAttachment ? of(d.depthStencilAttachment.view) + " " + d.depthStencilAttachment.depthLoadOp : "", draws: 0, corners: 0, by: [] }; list.push(o);
+    const o = { frame: __bh.renderer.frameStamp, label: d.label ?? "", into: [...(d.colorAttachments ?? [])].filter(Boolean).map((a) => of(a.view) + " " + a.loadOp), depth: d.depthStencilAttachment ? of(d.depthStencilAttachment.view) + " " + d.depthStencilAttachment.depthLoadOp : "", draws: 0, corners: 0, by: [] }; list.push(o);
     const pipe = p.setPipeline.bind(p); p.setPipeline = (x) => { o.by.push(x.label || "?"); return pipe(x); };
     for (const m of ["draw", "drawIndexed"]) { const run = p[m].bind(p); p[m] = (n, k = 1, ...x) => { o.draws++; o.corners += n * k; return run(n, k, ...x); }; }
     for (const m of ["drawIndirect", "drawIndexedIndirect", "executeBundles"]) { const run = p[m].bind(p); p[m] = (...x) => { o.draws++; o.by.push(m); return run(...x); }; }
     return p; };
-  for (let i = 0; i < 6; i++) { list = i === 5 ? [] : null; __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); }
-  const got = list; list = null; E.beginRenderPass = own; P.guest = guest; return got; })()`;
+  // (an image takes several of the screen's: listened to until one has gone by whole, then the images after it are told apart by their frame)
+  list = []; const r = __bh.renderer, t0 = performance.now(); let first = null;
+  while (performance.now() - t0 < 5000) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); if (list.length && first === null) first = r.frameStamp; if (first !== null && r.frameStamp > first) break; }
+  const got = list.filter((o) => o.frame === list[0].frame); list = null; E.beginRenderPass = own; P.guest = guest; return got; })()`;
 const BACK =
   "(r.constructor.BODY_SUN_NEAR_M = 32, r.bodySunCache = null, r.liteSkip = 0, r.liteUnderOn = true, r.edmundsSkip = 0, r.nearSea.on = true, r.nearSea.scale = null, r.debugSkipShip = SHIP,  __cut([]))";
 const only = process.env.BUDGET_CUTS?.split(",");
