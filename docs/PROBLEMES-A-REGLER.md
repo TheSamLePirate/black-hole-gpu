@@ -27,6 +27,11 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 - **Vu** sur le M1 Max (e2e `craft-hidden`, cas « blur »), l'appareil caché : tout est noir. Ce n'était pas le réglage extrême : `bloom` à 0 et `dof` allumé, deux réglages du joueur.
 - **Cause** (lue) : le flou prend sa couleur dans les réductions de l'image, faites seulement quand le halo ou les reflets d'objectif les demandent. **Remède** : la profondeur de champ les demande aussi (`encodePost`). Le test exige une vue éclairée.
 
+### Après une coupe, l'exposition s'adapte encore plus d'une minute
+
+- **Mesuré** sur le M1 Max (31 déc., `craft-hidden`, cas « blur », de l'orbite à la baie, l'horloge du jeu arrêtée) : la moyenne du vert monte de 160 à 178 sur 255 pendant toute la mesure, l'exposition de 26,96 à 27,11 EV. Cause pas cherchée : l'œil qui s'habitue,
+  ou les données qui arrivent. Le contour n'y est donc pas compté ; les autres cas, au ciel, sont immobiles.
+
 ### Près de la Terre, la profondeur de champ floute tout pareil, sauf l'appareil
 
 - **Lu, pas mesuré** : `post.wgsl` `cocOf` borne la distance à 0,001 M, soit environ 150 000 km. Plus près, le flou ne dépend plus de la distance ni de la mise au point ; celle-ci se règle d'ailleurs par pas de 0,1 M. À vérifier à l'écran avant d'y toucher.
