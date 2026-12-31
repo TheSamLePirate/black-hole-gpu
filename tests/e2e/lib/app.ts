@@ -240,6 +240,11 @@ function noteWait(site: string | undefined, timeout: number, took: number, met: 
   } catch {}
 }
 
+const DEPART_NUDGE = `(() => { const P = GPUDevice.prototype, make = P.createShaderModule; window.__nudged = 0;
+  P.createShaderModule = function (o) { let c = o.code; if (c.length > 20000 && /\\bP\\.res\\b/.test(c)) { window.__nudged++;
+    c = c.replace(/@compute[^{}]*?fn\\s+\\w+\\s*\\([^{]*\\{/g, (m) => m + " if (P.res.x == " + (-1 - Math.random()).toFixed(7) + ") { return; } "); }
+    return make.call(this, { ...o, code: c }); }; })()`;
+
 export class App {
   private constructor(
     readonly cdp: Cdp,
@@ -286,9 +291,14 @@ export class App {
       process.env.E2E_FILE ??
       new Error().stack?.match(/(?:tests[\\/]e2e|probes|scripts[\\/]media)[\\/]([\w.-]+\.e2e\.test\.ts)/)?.[1] ??
       "unknown.e2e.test.ts";
+    // (THROWAWAY: the departures' measure — DEPART=<name in saves.json> in place of game:artemis, COLD=1 every tracer entry nudged)
+    if (process.env.DEPART && o.hash === "scene=game:artemis")
+      o = { ...o, hash: JSON.parse(readFileSync(`${process.env.DEPART_DIR}/saves.json`, "utf8"))[process.env.DEPART] };
+    if (process.env.COLD === "1") o = { ...o, initScript: `${DEPART_NUDGE};${o.initScript ?? ""}` };
     const s = await serve();
     const cdp = await launch(o);
     const app = new App(cdp, s.url);
+    app.departT0 = Date.now();
     app.entry = o.entry;
     // (offline from the world: the station's latest elements (CelesTrak) and the relief's tiles (S3)
     // change from day to day — the app falls back on its bundled ones, the same every run)
@@ -355,8 +365,34 @@ export class App {
       cdp.close();
       throw e;
     }
+    if (process.env.DEPART_DIR) {
+      const bootS = (Date.now() - app.departT0) / 1000;
+      const read = async () => {
+        const r = await app
+          .js<object>(
+            `(() => { const r = __bh.renderer, c = r.compileReport().compiles; return { lastS: (performance.timeOrigin + Math.max(0, ...c.map((x) => x.startedAt + x.seconds * 1000)) - ${app.departT0}) / 1000,
+              pending: r.compilesPending, sumS: c.reduce((a, x) => a + x.seconds, 0), nudged: window.__nudged ?? null, vessel: __bh.settings.vessel, piloting: __bh.camera.piloting,
+              list: c.map((x) => x.pipeline + ":" + x.key + ":" + x.seconds.toFixed(1)) }; })()`,
+          )
+          .catch(() => null);
+        if (r) app.departLast = { ...r, at: (Date.now() - app.departT0) / 1000 };
+      };
+      await read();
+      const first = app.departLast;
+      const timer = setInterval(() => void read(), 1000);
+      app.departEnd = () => {
+        clearInterval(timer);
+        appendFileSync(
+          `${process.env.DEPART_DIR}/runs.jsonl`,
+          `${JSON.stringify({ t: new Date().toISOString(), file, start: process.env.DEPART || "artemis", cold: process.env.COLD === "1", tag: process.env.DEPART_TAG ?? "", bootS, loadS: app.lastLoadMs / 1000, totalS: (Date.now() - app.departT0) / 1000, first, last: app.departLast })}\n`,
+        );
+      };
+    }
     return app;
   }
+  departT0 = 0;
+  departLast: object | null = null;
+  departEnd: (() => void) | null = null;
 
   /** the Service Worker wanted (`sw=1`: the page registers it despite the e2e flag) */
   sw = false;
@@ -451,6 +487,7 @@ export class App {
   }
 
   close() {
+    this.departEnd?.();
     recorder.detach(this);
     // (a film: its capture ended, Chrome closed, then encoded — before 3 Dec 2026 the page stayed open on its last screen through the
     // encoding, 3 min for Jupiter's 8 940 frames in 1080p: « il ne s'arrête pas », Sam)
