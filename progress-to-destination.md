@@ -412,6 +412,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites : le plafond du poste était de 8,6 ms. À lui seul, ce lot n'atteint pas les 24 images/s.
 - Suite : la surface de l'eau trop finement découpée vue de haut, et dessinée deux fois à moins de 40 m (PLAN-MER-OPTIM, P6).
 
+### 2026-12-31 02:40 UTC — Un programme hors du jeu passe par la file des deux Macs (§8 : des mesures non faussées)
+
+- Contribution : Kerr (Rust) dessinait sur les deux Macs sans que les e2e le sachent ; deux rendus sur un GPU faussent les mesures des deux.
+- Réalisé : `scripts/lab-run.ts` (installé en `~/.kerr-lab/bin/file-labo`) attend son tour, tient `chrome.lock` sous son nom, rend la place quelle
+  que soit la fin, avec `--max`, `--calm` et `--host kerr-mini` (un travail du runner). Mode d'emploi : docs/E2E.md §2.
+- Preuve : `tests/lab-run.test.ts` (5 tests : attente derrière un Chrome de test, code de sortie, imbrication, dépassement et arrêt, calme) ; essai
+  réel sur les deux Macs, avec attente derrière un e2e en cours.
+- Limites : la file n'écarte pas les compilations. Un `lab-run` tué par SIGKILL laisse son programme en vie, verrou rendu.
+
 ### 2026-12-31 01:40 UTC — La dernière image d'un appareil ne reste plus à l'écran (§7, §19)
 
 - Contribution à la destination : une seule réponse à « un appareil est-il dessiné dans cette image ? », pour la passe qui le dessine et pour tous ses lecteurs.

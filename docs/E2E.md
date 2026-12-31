@@ -66,6 +66,26 @@ Mac's GPU for a quarter of an hour, the machine under heavy thermal pressure, it
 - Under `bun test`, run from the repository's root on a file under `tests/`, `Bun.spawnSync` gives its children's output back
   empty (their exit code still right): `procs.ts processes()` reads `ps` through a file — the sweeps were blind before.
 
+**Another program's GPU test takes the same queue** (Sam, 31 Dec 2026): Kerr in Rust, a native window, a render off screen —
+whatever draws on a lab Mac and is not an e2e of this repository goes through [scripts/lab-run.ts](../scripts/lab-run.ts):
+
+```sh
+bun scripts/lab-run.ts --label "kerr-rust: référence" --max 10 -- sh outils/reference.sh ./kerr mes      # this Mac
+bun scripts/lab-run.ts --host kerr-mini --label "kerr-rust: référence" --max 10 -- \
+  'D=$PWD; cd ~/kerr-rust && sh reference.sh ./kerr "$D/mes"'                                             # the mini
+```
+
+- It waits its turn (arrival order), holds `chrome.lock` under its label, passes the output and exit code through, and lets go however
+  it ends. After `--max` minutes (30) all it started is ended: exit 124.
+- On the mini it is a job of the remote runner: the GPU queue, then the same lock. `remote.ts status | logs <id> -f | cancel <id>` read it, and
+  `remote.ts fetch <id>` brings back what it wrote in the folder it started in (`$PWD`).
+- `lab-monitor` and the dashboard show its label as the holder; each run leaves its line in the journal of verdicts.
+- Another repository calls the installed copy, `~/.kerr-lab/bin/file-labo` (same options); it is remade after a change here:
+  `bun build scripts/lab-run.ts --target bun --outfile ~/.kerr-lab/bin/lab-run.js`.
+- One `lab-run` around a whole script, not one per picture; a `lab-run` inside another does not wait for its parent.
+- The lock keeps other windows away, not compilers. A **measure** of speed adds `--calm`: its turn come, it waits for the load to go under 4
+  (5 min at most), else it does not run (exit 75). Announce it to whoever coordinates, who keeps the compilers still.
+
 So you **never** start two browser runs on the same Mac expecting them to run side by side. Use both
 Macs: one batch here, one there.
 
