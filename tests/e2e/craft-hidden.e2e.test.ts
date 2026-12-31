@@ -11,7 +11,7 @@ import { App, E2E, stopServer } from "./lib/app";
 // taken as the game draws it and with the display's box of that image emptied, twice in turn: a pixel counts when it changes both times
 // and stays the same between like shots (the grain, the waves: left out). Positive witness, in every case: the display told that a craft
 // is drawn, as it was before the fix — its image comes back, the pixels counted.
-// CH_ONLY=ranger,f35 keeps some. Shots in remote-results/craft-hidden/ (<craft>-seen, -hidden, -witness).
+// A last case, a GIS layer and a track shown with the craft hidden (CH_ONLY=layer). CH_ONLY=ranger,f35 keeps some. Shots in remote-results/craft-hidden/ (<craft>-seen, -hidden, -witness).
 // Duration: ~4 min on this Mac. Done when: every craft leaves nothing, its image having been there to leave something.
 const OUT = process.env.CH_OUT ?? "remote-results/craft-hidden";
 const ONLY = process.env.CH_ONLY?.split(",");
@@ -33,7 +33,7 @@ describe.skipIf(!E2E)("a hidden craft leaves nothing on the view after it", () =
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
     app = await App.boot({ width: 1280, height: 720, lang: "fr", hash: "scene=game:artemis", tiles: true });
-    app.steps(CASES.map(([v, m]) => `${v} (${m})`));
+    app.steps([...CASES.map(([v, m]) => `${v} (${m})`), "ranger (calque SIG)"]);
     await app.waitFor("__bh.camera.piloting", 60_000);
     // (one image size from end to end: a new size makes new textures, empty — the defect hidden)
     await app.js(`(() => {
@@ -126,4 +126,71 @@ describe.skipIf(!E2E)("a hidden craft leaves nothing on the view after it", () =
       },
       150_000,
     );
+
+  // The GIS layers read the craft's image too, to keep off it: with the craft hidden, a layer covers the ground whole. (31 Dec 2026: their
+  // passes read a name nobody declared — the frame thrown at the first layer shown, and no case above shows one.) Witness: the last
+  // craft's image handed to them as if it were drawn cuts its shape out of the layer.
+  test.skipIf(!!ONLY && !ONLY.includes("layer"))(
+    "ranger (a GIS layer and a track)",
+    async () => {
+      await app.step("ranger (calque SIG)");
+      await app.js(`(() => { __bh.renderer.debugSkipShip = false; __bh.freeze(false); if (__bh.camera.spectating) __bh.spectate(false);
+        Object.assign(__bh.settings, { dof: false, vessel: "ranger", shipMount: "around", gisFlight: true }); __bh.refresh(); __bh.camera.viewReset(); return 1; })()`);
+      await app.waitFor(`__bh.fleet.active === "ranger" && __bh.renderer.ship.ready`, 30_000);
+      await Bun.sleep(2000);
+      const area = {
+        type: "Feature",
+        properties: { name: "zone" },
+        geometry: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [-124, 37],
+              [-121, 37],
+              [-121, 39],
+              [-124, 39],
+              [-124, 37],
+            ],
+          ],
+        },
+      };
+      const at = (k: number) => `<when>2026-07-10T20:00:0${k}Z</when><gx:coord>${-122.47 + k / 100} 37.83 300</gx:coord>`;
+      const track = `<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><Placemark><name>trace</name><gx:Track><altitudeMode>absolute</altitudeMode>${[0, 1, 2, 3].map(at).join("")}</gx:Track></Placemark></kml>`;
+      await app.js(`(async () => { for (const s of __bh.gis.state().sources) __bh.gis.remove(s.id);
+        await __bh.gis.addText(${JSON.stringify(JSON.stringify(area))}, { kind: "geojson", title: "zone" });
+        const id = __bh.gis.flight().layers[0].id;
+        __bh.gis.style(id, { fill: "#ff00ff", fillOpacity: 1, filled: true, line: "#ff00ff", lineWidth: 4 });
+        await __bh.gis.addText(${JSON.stringify(track)}, { kind: "kml", title: "trace" });
+        __bh.game.setDate("2026-07-10T20:00:00Z"); __bh.freeze(true); __bh.renderer.debugSkipShip = true;
+        __bh.film.eye(37.8268, -122.4584, 3000, 250, -60, 33, 0, "earth"); __bh.refresh(); return 1; })()`);
+      await app.waitFor("__bh.renderer.gisDrapeShown && __bh.renderer.gisLinesShown", 20_000);
+      await Bun.sleep(3000);
+      const kept = await rect();
+      const plain: string[] = [],
+        told: string[] = [];
+      for (let k = 0; k < 2; k++) {
+        plain.push(await still());
+        await app.js(
+          `(() => { const r = __bh.renderer; r.craftImage = (t) => { const c = r.ship.target(t.hdr); return { image: c.resolved, scene: c.scene, rect: r.ship.rectFor(t.hdr), dist: null }; }; return 1; })()`,
+        );
+        told.push(await still());
+        await app.js("(delete __bh.renderer.craftImage, 1)");
+      }
+      await Bun.write(`${OUT}/ranger-layer-hidden.png`, Buffer.from(plain[1]!, "base64"));
+      await Bun.write(`${OUT}/ranger-layer-witness.png`, Buffer.from(told[1]!, "base64"));
+      const cover = await app.js<number>(`(async () => {
+        const im = await createImageBitmap(new Blob([Uint8Array.from(atob("${plain[1]}"), (c) => c.charCodeAt(0))], { type: "image/png" }));
+        const g = new OffscreenCanvas(im.width, im.height).getContext("2d"); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, im.width, im.height).data; let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] - d[i + 1] > 60 && d[i + 2] - d[i + 1] > 50) n++;
+        return n / (d.length / 4); })()`);
+      const witness = await drawnBy([told[0]!, plain[0]!, told[1]!, plain[1]!]);
+      console.log(
+        `  ranger (a GIS layer): ${(cover * 100).toFixed(1)} % of the picture covered, ${witness} px cut out with the last craft's image, its box ${kept.map(Math.round)}`,
+      );
+      expect(cover).toBeGreaterThan(0.95);
+      expect(witness).toBeGreaterThan(50);
+      await app.stepDone(`${(cover * 100).toFixed(1)} % couverts, témoin ${witness}`);
+    },
+    90_000,
+  );
 });
