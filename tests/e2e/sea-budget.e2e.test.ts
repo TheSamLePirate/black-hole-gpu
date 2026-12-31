@@ -30,6 +30,9 @@ const EARTH: Record<string, readonly [number, number, number, number, number]> =
   // (the beach and its land behind the near sea: some of the image each)
   am: [43.0669, 6.1287, 14, 80, -24],
   po: [43.0135, 6.2235, 110, 160, -14],
+  // (from a helicopter, then higher: over the same water as `es`)
+  he: [43.0667, 6.1262, 45, 240, -34],
+  hi: [43.0667, 6.1262, 110, 240, -34],
 };
 /** the approach low over the sea, held still: the player's own view */
 const APPROACH = "ap";
