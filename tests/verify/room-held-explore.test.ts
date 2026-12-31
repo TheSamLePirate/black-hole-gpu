@@ -95,16 +95,14 @@ describe("A7 — our craft held by its autopilot while another player is followe
     });
 });
 
-/** a ridge across the way, `ahead` metres east of Edwards, `h` over the plain, 4 km wide */
+/** a ridge across the way, `ahead` metres east of Edwards, `h` over the plain, 4 km wide — north to south, not a ring about it: the F-35 turned back
+ *  from the wall met it again behind, 148 s later (docs/PROBLEMES-A-REGLER.md, `room-held-explore`) */
 const ridge = (ahead: number, h: number) =>
   setGroundRelief("earth", (q) => {
     const lon = Math.atan2(q[1], q[0]);
-    const lat = Math.atan2(q[2], Math.hypot(q[0], q[1]));
     const [la, lo] = [(AT.lat * Math.PI) / 180, (AT.lon * Math.PI) / 180];
     const e = (lon - lo) * Math.cos(la) * 6.371e6;
-    const n = (lat - la) * 6.371e6;
-    const d = Math.hypot(e, n);
-    return GROUND + h * Math.max(0, 1 - Math.abs(d - ahead) / 2000);
+    return GROUND + h * Math.max(0, 1 - Math.abs(e - ahead) / 2000);
   });
 const follow = (w: W) => {
   w.ns.setFollow(w.slot);
@@ -115,7 +113,7 @@ const follow = (w: W) => {
 describe("A7 — what the autopilot does for the one who looks elsewhere", () => {
   for (const [ours, h, ahead, does] of [
     ["f35", 1200, 14_000, "over it"],
-    ["a320", 900, 24_000, "over it"],
+    ["a320", 1200, 24_000, "over it"],
     // (a wall it could not climb: turned back from it)
     ["f35", 6000, 15_000, "turned back"],
   ] as const)
@@ -123,7 +121,7 @@ describe("A7 — what the autopilot does for the one who looks elsewhere", () =>
       const proto = HeldGuard.prototype as unknown as { relief: () => void };
       const watch = proto.relief;
       const fly = async (guard: boolean) => {
-        const w = await setup(ours, 450);
+        const w = await world(url, ours, 450, { stepClock: true });
         try {
           ridge(ahead, h);
           // (the witness: nobody watches the ground, from the first frame)

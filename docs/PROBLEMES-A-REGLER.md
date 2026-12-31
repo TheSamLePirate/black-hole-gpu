@@ -596,12 +596,19 @@ mesuré y est à plus de 1,5 m (à plus de 120 m du bord), ou en Méditerranée,
 - **Où** : `LIFE_VIEWS=storm,rain bun run e2e near-life` ([planche](progress/mer-proche/meteo-nuit.jpg)). **Cause** (supposée) : l'air du jeu entre l'œil et le relief est éclairé par le Soleil
   d'un ciel sans nuages, et la mer lointaine du jeu de même. **Preuve** : une vue de chaque ; présent hors de la mer proche, non vérifié mer proche éteinte.
 
-### `room-held-explore` : le contre-essai de l'A320 passe ou échoue selon la charge du Mac
+### ~~`room-held-explore` : le contre-essai de l'A320 passe ou échoue selon la charge du Mac~~ réglé sur `fix/contour-appareil-cache` (31 déc.)
 
 - **Vu** (29 déc. 2026, `check:impact`, quatre e2e lancés à côté) : « our a320 held 450 m… without its guard, lost » : sans protection, l'A320 passe 62 m au-dessus du relief au lieu de le
   toucher ; seul, deux fois de suite, il le touche (−1 et −2 m). L'avion protégé passe toujours. **Cause** (supposée) : le pas de la salle suit l'horloge du Mac (« the room's pace stretches
   these seconds »). **Piste** : une horloge pilotée par le test.
 - **Le F-35 aussi, en ligne** (31 déc., « Deploy » de `b3701990f`) : sans sa garde, 12 m au-dessus du relief au moins et pas perdu ; ici, perdu trois fois sur trois (5 m, puis rupture entre 16,8 et 33,1 g).
+- **Cause** (mesurée) : la salle règle notre pas de vol sur son heure, lue sur l'horloge du Mac ; et le temps mis à la rejoindre décalait le départ de quelques millisecondes : 194 ou 195 m/s retenus, donc un autre vol. **Remède** : dans ces essais, notre vol ne suit que
+  ses propres pas (`room-held-world.ts`, `stepClock`). Crête de l'A320 à 1 200 m au lieu de 900 : sans garde, il se brise au lieu de frôler. Le seuil n'a pas changé.
+
+### Appareil laissé à son autopilote : il évite un mur, pas forcément le second
+
+- **Vu** une fois, reproduit deux fois (31 déc.) : l'essai du F-35 posait un mur de 6 000 m en anneau. La garde l'a fait tourner devant le premier côté ; 148 s plus tard, à 5 300 m et en montée, il a touché l'autre côté, compté comme un atterrissage. Un anneau est irréel, une vallée fermée ne l'est pas.
+  L'essai a maintenant une vraie crête. **À faire** : un cas à deux murs, puis `heldpilot.ts`.
 
 ### ~~Polders : les champs sous le niveau de la mer sont inondés par l'eau du jeu~~ réglé sur `feat/mer-aaa` (30 déc.)
 
