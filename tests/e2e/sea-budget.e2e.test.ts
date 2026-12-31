@@ -27,6 +27,8 @@ const EARTH: Record<string, readonly [number, number, number, number, number]> =
   ah: [43.0667, 6.1294, 41, 285, -26],
   // (the near sea alone, no land in sight: whatever the ground still costs there, nobody sees it)
   es: [43.0667, 6.1262, 14, 240, -34],
+  // (the beach and its land behind the near sea: some of the image each)
+  am: [43.0669, 6.1287, 14, 80, -24],
   po: [43.0135, 6.2235, 110, 160, -14],
 };
 /** the approach low over the sea, held still: the player's own view */
@@ -152,6 +154,14 @@ test.skipIf(!E2E)(
       await app.shot(`${OUT}/${name}.png`);
       // (BUDGET_PASSES=1: the names of what is drawn there; their times overlap and do not add up)
       if (process.env.BUDGET_PASSES === "1") console.log(`  passes ${name} ${JSON.stringify(await app.js(passesJs(40)))}`);
+      // (the ground's tiles by kernel over thirty images: those tried under the near sea, and how many it gave back in the worst)
+      if (world === "earth")
+        console.log(
+          `  tiles ${name} ${JSON.stringify(
+            await app.js(`(async () => { const c = []; for (let i = 0; i < 30; i++) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); c.push(await __bh.renderer.liteTileCounts()); }
+            const by = (k) => c.map((x) => x?.[k] ?? 0).sort((a, b) => a - b), m = (k) => [by(k)[0], by(k)[15], by(k)[29]]; return { all: c[0]?.all, under: m("under"), bare: m("bare"), rest: m("rest") }; })()`),
+          )}`,
+        );
       const wholes: number[] = [],
         got: Record<string, number[]> = {};
       const whole = async () => {
