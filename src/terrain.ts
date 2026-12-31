@@ -158,6 +158,16 @@ export function edmundsMacro(q: V3): EdmundsMacro {
   return edmMacroC;
 }
 
+/** The highest ground that a climate can make [m] (trace.wgsl edmundsCeil, identical): each layer of `edmundsSample` at its most. The camp's terrace (380 m) apart. */
+export const edmundsCeil = (m: EdmundsMacro) =>
+  Math.max(m.landRaw * 1250, 0) +
+  (850 + 95) * m.mesaZone +
+  (4300 * m.tect + 230) * m.tect +
+  (1850 + 150) * m.volc +
+  44 * m.erg +
+  280 * m.polar +
+  162;
+
 /** Brand's Camp (-4° S, 123° E) natural leveled terrace: unit direction & elevation [m] (identical in trace.wgsl edmundsRelief). */
 const BRANDS_CAMP_Q: V3 = [
   Math.cos((-4 * Math.PI) / 180) * Math.cos((123 * Math.PI) / 180),

@@ -2,13 +2,13 @@
 // uncommitted changes and untracked files with it, what .gitignore leaves out left out — copied there,
 // the command run in that copy, its log streamed here and what it wrote brought back.
 //
-//   bun scripts/remote.ts [--host louis-pc] run [--headless] [--cpu] [--hold <s>] [--name <n>] [--detach] [--keep-copy] -- <command…>
-//   bun scripts/remote.ts [--host louis-pc] status | logs <id> [-f] | fetch <id> | cancel <id> | clean [--keep 10] | sync | doctor
+//   bun scripts/remote.ts [--host <name>] run [--headless] [--cpu] [--hold <s>] [--name <n>] [--detach] [--keep-copy] -- <command…>
+//   bun scripts/remote.ts [--host <name>] status | logs <id> [-f] | fetch <id> | cancel <id> | clean [--keep 10] | sync | doctor
 //   bun scripts/remote.ts [--host …] earth-sync   the e2e's Earth data (PLAN-J8 J8-T, tests/e2e/lib/earth-cache.ts) both ways over the
 //              local network — rsync --ignore-existing: the files never change once written, no conflict possible
 //
-//   --host     which machine of the lab (scripts/lib/lab-hosts.ts): kerr-mini (the default, KERR_REMOTE) or
-//              louis-pc, Louis's Windows laptop (RTX 4060 Laptop) — the same commands, its tree sent another way (below)
+//   --host     which machine of the lab (scripts/lib/lab-hosts.ts): kerr-mini (the default, KERR_REMOTE), the only one since
+//              louis-pc, a Windows laptop, left on 25 Dec 2026; a Windows machine takes the same commands, its tree sent another way (below)
 //
 //   doctor     the other Mac's health before a campaign: reached (by name, else its last address), internet,
 //              a screen session, Chrome, bun's version, disk, sleep, the GPU queue
@@ -17,7 +17,7 @@
 //              sees it is in use, and can watch; one job at a time there, the others queued (the GPU lock)
 //   --headless no window (bench.ts, trace-ab.ts and the other scripts are headless whatever this says)
 //   --cpu      no browser in it (bun test, typecheck): runs beside the GPU jobs, without the lock
-//   --max-cpu <°C> (louis-pc) the job ended from this processor's temperature: lower than the guard's own 96, never higher
+//   --max-cpu <°C> (a Windows machine) the job ended from this processor's temperature: lower than the guard's own 96, never higher
 //              (scripts/lib/win-heat.ts, docs/THERMAL.md)
 //   --keep-copy the run's copy of the tree stays there at its end, to be looked into (else it goes, its results kept: lib/run-slim.ts)
 //   --hold <s> each e2e Chrome left open <s> seconds at its close (E2E_HOLD), to see where it ended
@@ -32,7 +32,7 @@
 // The disk there under 40 GB free, a launch first removes the oldest finished runs already fetched (scripts/lib/run-prune.ts).
 // The machine: ssh's alias, --host or KERR_REMOTE (kerr-mini), the folder there KERR_REMOTE_DIR (kerr-runner, in
 // its home) — the hosts' folders in scripts/lib/lab-hosts.ts.
-// To Windows (louis-pc) no rsync: its base is a git worktree of its clone, put at the pushed commit this tree
+// To Windows no rsync: its base is a git worktree of its clone, put at the pushed commit this tree
 // comes from (HEAD if pushed, else its merge-base with origin/main) with what differs from it here — changed,
 // added, untracked files: a tar over ssh — laid over it, the deleted ones deleted; results come back by tar.
 // Its own clone of the repository (KERR_REMOTE_CLONE, Documents/DEV/black-hole-gpu in its home; empty: none)
@@ -44,7 +44,7 @@ import { hostname, tmpdir } from "node:os";
 import { LAB_DIR, labConfig } from "./lib/chrome-lock";
 import { labHost, RUNNER_FILES, remoteCommand, takeHost } from "./lib/lab-hosts";
 import { whileHeld } from "./lib/held-lock";
-import { leaveFrom, manifestOf, sendTree, takeFrom } from "./lib/manifest";
+import { leaveFrom, manifestOf, notSent, sendTree, takeFrom } from "./lib/manifest";
 import { shellJoin } from "./lib/shell";
 import { earthDataDir } from "../tests/e2e/lib/earth-cache";
 
@@ -564,6 +564,11 @@ async function earthSync() {
 }
 
 const sub = argv[0];
+if (sub === "run" && argv.includes("--")) {
+  const kept = notSent(argv.slice(argv.indexOf("--") + 1).flatMap((a) => a.split(/\s+/)));
+  if (kept.length)
+    die(`${kept.join(", ")}: ignored by git, never sent there — play it here, or give it a name git keeps (docs/E2E.md, zz-*)`);
+}
 if (sub === "doctor") await doctor();
 else if (!(await (WIN ? patiently(`${HOST} reached`, () => reach(true)) : reach()))) process.exit(2);
 if (sub === "run") {
@@ -593,6 +598,7 @@ if (sub === "run") {
   // (its name: --name, or the test file's, or the command's first word)
   // (a test file first — not bun test's --preload one, named before it)
   const words = cmd.split(/\s+/);
+
   const guess =
     (words.find((w) => /\.test\.ts$/.test(w)) ?? words.find((w) => /\.(ts|js)$/.test(w)))
       ?.replace(/^.*\//, "")

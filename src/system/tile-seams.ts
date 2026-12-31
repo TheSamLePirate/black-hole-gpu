@@ -69,11 +69,21 @@ interface Joins {
   corners: [number, number, number][];
   sides: number;
 }
-/** two tiles' heights alike along their four sides: nothing to change for their neighbours */
-export function sameEdges(a: Float32Array, b: Float32Array): boolean {
+/** a tile's four sides, copied: what its neighbours were joined to, whatever becomes of its heights */
+export function edgesOf(h: Float32Array): Float32Array {
+  const e = new Float32Array(4 * N);
+  for (let k = 0; k < N; k++) {
+    e[k] = h[k]!;
+    e[N + k] = h[(N - 1) * N + k]!;
+    e[2 * N + k] = h[k * N]!;
+    e[3 * N + k] = h[k * N + N - 1]!;
+  }
+  return e;
+}
+/** a tile's sides as they were (edgesOf): nothing to change for its neighbours */
+export function sameEdges(e: Float32Array, h: Float32Array): boolean {
   for (let k = 0; k < N; k++)
-    if (a[k] !== b[k] || a[k * N] !== b[k * N] || a[k * N + N - 1] !== b[k * N + N - 1] || a[(N - 1) * N + k] !== b[(N - 1) * N + k])
-      return false;
+    if (e[k] !== h[k] || e[N + k] !== h[(N - 1) * N + k] || e[2 * N + k] !== h[k * N] || e[3 * N + k] !== h[k * N + N - 1]) return false;
   return true;
 }
 /** what a survey's tile is to be joined to: the steps along its sides and at its corners — its edges alone read */

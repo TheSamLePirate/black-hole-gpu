@@ -17,6 +17,8 @@ export class AlarmDesk {
   now = 0;
   /** when the player last silenced them [ms] */
   silencedAt = Number.NEGATIVE_INFINITY;
+  /** when the craft last changed [ms]: an alarm of the one left is not written any more */
+  leftAt = Number.NEGATIVE_INFINITY;
   /** what else is silenced with the alarms (the A320's own buttons) */
   onSilence: ((ids: AlarmId[]) => void) | null = null;
 
@@ -55,6 +57,12 @@ export class AlarmDesk {
     this.silencedAt = this.now;
     this.onSilence?.(on);
     return on;
+  }
+
+  /** Another craft taken (`fight`: the fight goes on in it — a missile in the air is still one). */
+  craftLeft(fight: boolean) {
+    this.board.left(fight ? ["launch", "missile"] : []);
+    this.leftAt = this.now;
   }
 
   step(now: number, live: boolean): AlarmFrame {

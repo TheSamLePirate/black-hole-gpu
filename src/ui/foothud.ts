@@ -68,8 +68,8 @@ export interface FootHudDeps {
     viewDeg: number;
     speedMs: number;
   } | null;
-  /** the landed craft on the same world, or null */
-  craft(): { lat: number; lon: number } | null;
+  /** the way back aboard the craft on the same world (controller/character.ts access): how far [m], where [°]; null: none here */
+  craft(): { m: number; deg: number } | null;
   /** the sky's marks (the Sun, the Moon, the target) */
   marks(): CompassMark[];
   /** the minimap's ground (the local map's place, with its planisphere) */
@@ -210,10 +210,9 @@ export class FootHud {
     this.at = now;
     const p = this.d.place();
     if (!p) return;
-    const craft = this.d.craft();
-    const g = craft ? greatCircle(p.lat, p.lon, craft.lat, craft.lon, p.radiusM) : null;
+    const g = this.d.craft();
     const marks = this.d.marks();
-    if (g) marks.unshift({ id: "craft", label: t("CRAFT"), az: g.bearingDeg, col: "#ffc85a", note: groundDist(g.dist) });
+    if (g) marks.unshift({ id: "craft", label: t("CRAFT"), az: g.deg, col: "#ffc85a", note: groundDist(g.m) });
     const goal = this.d.goal();
     const w = goal ? greatCircle(p.lat, p.lon, goal.lat, goal.lon, p.radiusM) : null;
     if (w) marks.unshift({ id: "goal", label: tr({ fr: "BUT", en: "GOAL" }), az: w.bearingDeg, col: "#ff8dea", note: groundDist(w.dist) });
@@ -227,10 +226,7 @@ export class FootHud {
     set("speed", `${p.speedMs.toFixed(1)} m/s · ${(p.speedMs * 3.6).toFixed(1)} km/h`);
     const pts = POINTS.map((x) => t(x));
     set("hdg", `${String(Math.round(p.viewDeg) % 360).padStart(3, "0")}° ${compassPoint(p.viewDeg, pts)}`);
-    set(
-      "craft",
-      g ? `${groundDist(g.dist)} · ${String(Math.round(g.bearingDeg) % 360).padStart(3, "0")}° ${compassPoint(g.bearingDeg, pts)}` : "—",
-    );
+    set("craft", g ? `${groundDist(g.m)} · ${String(Math.round(g.deg) % 360).padStart(3, "0")}° ${compassPoint(g.deg, pts)}` : "—");
     R.craft!.parentElement!.hidden = !g;
     set(
       "goal",
