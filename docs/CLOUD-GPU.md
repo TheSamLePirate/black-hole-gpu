@@ -11,6 +11,7 @@ machine. L'outil est [`scripts/cloud-gpu.ts`](../scripts/cloud-gpu.ts). Il insta
 bun scripts/cloud-gpu.ts up       # crée la machine, ou la redémarre ; ouvre les ports de Moonlight à l'IP de ce Mac seule
 bun scripts/cloud-gpu.ts setup    # pilote GRID, Xorg, Chrome, Sunshine (≈ 8 min la première fois, puis quelques secondes)
 bun scripts/cloud-gpu.ts pair     # appaire Moonlight (une fois par Mac) ; `pair 1234` avec le PIN de la fenêtre de Moonlight
+bun scripts/cloud-gpu.ts tailscale # l'iPad : lien de connexion au réseau Tailscale (une fois par machine), puis l'adresse à saisir
 bun scripts/cloud-gpu.ts play     # Moonlight sur l'app « Kerr », en 1080p à 60 images/s, surcouche de performance affichée
 bun scripts/cloud-gpu.ts status   # état, GPU, encodeur, services
 bun scripts/cloud-gpu.ts web      # tunnel SSH vers l'interface web de Sunshine (https://localhost:47990)
@@ -23,7 +24,7 @@ bun scripts/cloud-gpu.ts destroy  # supprime la machine, son disque et la règle
 
 Variables : `KERR_GCP_PROJECT` (par défaut le projet de `gcloud config get-value project`), `KERR_GCP_ZONE` (`europe-west1-b`), `KERR_GCP_VM`
 (`kerr-cloud`), `KERR_GCP_SPOT=0` pour une machine à la demande, `KERR_GCP_HOURS` (3 : la machine s'arrête d'elle-même
-après ce délai), `KERR_URL` (l'adresse du jeu, par défaut samlepirate.org).
+après ce délai), `KERR_GCP_IMAGE` (une image Ubuntu exacte), `KERR_CHROME=current` (`setup` prend le dernier Chrome), `KERR_URL` (l'adresse du jeu, par défaut samlepirate.org).
 
 ## 2. La machine
 
@@ -69,11 +70,52 @@ après ce délai), `KERR_URL` (l'adresse du jeu, par défaut samlepirate.org).
 | Moonlight → Sunshine : connexion, HEVC NVENC | observé (journal de Sunshine) | flux à 15 Mb/s, d'abord en 1024×768 (MetaModes corrigé ensuite) |
 | GPU pendant la compilation, flux en cours | mesuré (`nvidia-smi`) | 97 % du GPU, 5 % de l'encodeur, 1,6 Go |
 
-**Pas encore mesuré** : la latence de bout en bout ressentie, la cadence reçue par Moonlight en 1080p, le coût réel par
-heure (à lire dans la facturation), une vraie scène de jeu (vol, Terre) après la fin des compilations.
+**Mesuré depuis (30 et 31 déc. 2026)** : flux vers l'iPad à 60 images/s, 26 ms d'aller-retour ; Kerr Bench sans l'orbite, 742 (Gargantua, Lune et Jupiter à
+60 images/s ; 13 à 38 près de la Terre : le processeur limite, pas la carte) ; coût ≈ 0,70 €/h hors taxes en spot, plus la vidéo sortante (≈ 0,11 € par Gio).
+**Pas mesuré** : le délai ressenti entre la commande et l'image.
 
 ## 5. Colab ne convient pas
 
 Le L4 de Colab (unités de calcul de l'offre Google AI Pro) n'a pas de Vulkan : son conteneur n'expose le GPU qu'au
 calcul (pas de `/dev/dri`, `vkCreateInstance` refusé, même avec les bibliothèques NVIDIA de la même version). WebGPU y
 tombe sur le processeur et le jeu perd son GPU.
+
+## 6. Refaire la machine de zéro
+
+*Écrit le 31 décembre 2026, avant de supprimer le disque de la machine du 21 décembre. Tout ce qui suit a servi sur elle, mais **la suite complète, dans
+cette version des scripts, n'a jamais tourné sur une machine neuve** : relire la fin de `setup` (`SETUP_OK`, quatre services `active`) la première fois.*
+
+```bash
+bun scripts/cloud-gpu.ts up          # machine neuve, règle de pare-feu à l'adresse de ce Mac (facture dès cet instant)
+bun scripts/cloud-gpu.ts setup       # ≈ 8 min : pilote, écran, Chrome, Sunshine, Tailscale
+bun scripts/cloud-gpu.ts pair        # Moonlight sur ce Mac
+bun scripts/cloud-gpu.ts tailscale   # l'iPad : ouvrir le lien, puis relancer la commande pour lire l'adresse
+bun scripts/cloud-gpu.ts pair 1234 ipad   # le code à quatre chiffres affiché par l'iPad
+bun scripts/cloud-gpu.ts stop        # à la fin de chaque séance
+```
+
+**Compter ≈ 15 min** en tout (estimé), dont 8 d'installation, plus 2 min de compilation de shaders au premier lancement du jeu.
+
+| Pièce | Version de la machine d'origine | D'où elle vient, vérifié le 31 déc. 2026 |
+|---|---|---|
+| Machine | `g2-standard-8`, `nvidia-l4-vws` × 1, spot, `europe-west1-b`, arrêt seul après 3 h | `cloud-gpu.ts up` |
+| Disque | 60 Go, `pd-balanced`, supprimé avec la machine | `cloud-gpu.ts up` |
+| Image | `ubuntu-2204-jammy-v20261217`, noyau `6.8.0-1077-gcp` | encore servie, notée « dépréciée » ; par défaut, la dernière de la famille `ubuntu-2204-lts` |
+| Pilote | GRID 580.196.11, compilé avec `gcc-12` | dépôt public de Google (`GRID/vGPU19.8`), md5 contrôlé |
+| Chrome | 159.0.8154.112 | archive de Google, sha256 contrôlé ; s'il n'est plus servi : `KERR_CHROME=current` |
+| Sunshine | 2026.914.233613 | GitHub, LizardByte, sha256 contrôlé |
+| Tailscale | 1.106.6 | dépôt officiel, `jammy` ; à défaut, la dernière |
+| Xorg, openbox, PulseAudio, Vulkan, outils | ceux d'Ubuntu 22.04 | dépôts d'Ubuntu, versions non figées |
+
+**L'iPad.** Moonlight pour iPadOS n'ajoute une machine que par une adresse locale ou Tailscale (règle d'Apple). Tailscale doit être actif sur l'iPad, un seul VPN à la fois.
+`kerr-tailnet-guard.service` interdit à la VM toute connexion nouvelle vers le réseau Tailscale : elle répond, elle n'appelle pas. L'adresse change avec la machine ;
+l'ancienne « kerr-cloud » se retire à la main dans la console de Tailscale. Débit conseillé dans Moonlight : 10 à 15 Mb/s.
+
+**Ce qu'une machine neuve ne retrouve pas** : les appairages de Moonlight (Mac, iPad), l'identité Tailscale, le profil de Chrome (partie sauvegardée, réglages du jeu) et ses caches.
+Les identifiants de Sunshine restent sur le Mac (§3) et sont remis par `setup`.
+
+**Pas vérifié** : la suite complète sur une machine neuve ; `cloud-gpu.ts tailscale` sous cette forme (les mêmes commandes ont servi à la main le 30 décembre) ; le pilote sur une image
+Ubuntu plus récente. En cas de doute, l'image exacte : `KERR_GCP_IMAGE=ubuntu-2204-jammy-v20261217`.
+
+**Le blocage de la carte en orbite** (Himalaya, `Xid 109`) : vu sur chacun des L4 où la scène a été jouée, au moins cinq, avec l'image, le pilote et le Chrome ci-dessus, et sur une
+adresse de page neuve. Une machine neuve aux mêmes versions devrait donc le reproduire ; c'est pour cela qu'elles sont figées. Déduit, pas essayé.

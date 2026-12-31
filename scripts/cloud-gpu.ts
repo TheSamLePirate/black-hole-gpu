@@ -5,7 +5,9 @@
  *   bun scripts/cloud-gpu.ts up        create the VM (G2 + L4 vWS, spot, Belgium) or start it if stopped; open the
  *                                      Moonlight ports to this Mac's public IP only
  *   bun scripts/cloud-gpu.ts setup     install the GRID driver, Xorg, Chrome, Sunshine on it (idempotent, ~8 min)
- *   bun scripts/cloud-gpu.ts pair      pair this Mac's Moonlight with the VM's Sunshine (PIN sent over SSH)
+ *   bun scripts/cloud-gpu.ts pair      pair this Mac's Moonlight with the VM's Sunshine (PIN sent over SSH);
+ *                                      `pair 1234 ipad`: the PIN another device shows, and the name kept for it
+ *   bun scripts/cloud-gpu.ts tailscale join the VM to the tailnet (a sign-in link), for the iPad; then its address
  *   bun scripts/cloud-gpu.ts play      open Moonlight on the « Kerr » app
  *   bun scripts/cloud-gpu.ts status    VM state, GPU, services, public IP
  *   bun scripts/cloud-gpu.ts web       SSH tunnel to Sunshine's web UI (https://localhost:47990)
@@ -13,6 +15,7 @@
  *   bun scripts/cloud-gpu.ts destroy   delete the VM and its disk
  *
  * Env: KERR_GCP_PROJECT (else gcloud's default project), KERR_GCP_ZONE (europe-west1-b), KERR_GCP_VM (kerr-cloud),
+ * KERR_GCP_IMAGE (an exact Ubuntu image instead of the family's latest), KERR_CHROME=current (setup: Chrome's latest),
  * KERR_GCP_SPOT=0 for an on-demand VM, KERR_GCP_HOURS (3: the VM stops itself after that), KERR_URL (the game's URL).
  * Sunshine's web credentials live in ~/.config/kerr-cloud-gpu/ (never in the repo, never printed).
  */
@@ -31,6 +34,8 @@ const ZONE = process.env.KERR_GCP_ZONE ?? "europe-west1-b";
 const VM = process.env.KERR_GCP_VM ?? "kerr-cloud";
 const SPOT = process.env.KERR_GCP_SPOT !== "0";
 const HOURS = Number(process.env.KERR_GCP_HOURS ?? 3);
+// (the family's latest, or an exact image: KERR_GCP_IMAGE=ubuntu-2204-jammy-v20261217 is the VM of 21 Dec 2026's)
+const IMAGE = process.env.KERR_GCP_IMAGE ? `--image=${process.env.KERR_GCP_IMAGE}` : "--image-family=ubuntu-2204-lts";
 const TAG = "kerr-moonlight";
 const FW = "kerr-moonlight-from-mac";
 const CONF = join(homedir(), ".config", "kerr-cloud-gpu");
@@ -79,7 +84,7 @@ async function up() {
   } else {
     log(`creating ${VM}: g2-standard-8 + L4 vWS, ${SPOT ? "spot" : "on-demand"}, stops itself after ${HOURS} h`);
     const spot = SPOT ? ["--provisioning-model=SPOT"] : [];
-    await $`gcloud compute instances create ${VM} ${G} --machine-type=g2-standard-8 --accelerator=type=nvidia-l4-vws,count=1 --maintenance-policy=TERMINATE ${spot} --instance-termination-action=STOP --max-run-duration=${HOURS}h --image-family=ubuntu-2204-lts --image-project=ubuntu-os-cloud --boot-disk-size=60GB --boot-disk-type=pd-balanced --tags=${TAG}`;
+    await $`gcloud compute instances create ${VM} ${G} --machine-type=g2-standard-8 --accelerator=type=nvidia-l4-vws,count=1 --maintenance-policy=TERMINATE ${spot} --instance-termination-action=STOP --max-run-duration=${HOURS}h ${IMAGE} --image-project=ubuntu-os-cloud --boot-disk-size=60GB --boot-disk-type=pd-balanced --tags=${TAG}`;
   }
   await firewall();
   for (let i = 0; i < 12; i++) {
@@ -97,7 +102,8 @@ async function setup() {
   await $`gcloud compute scp ${join(here, "cloud-gpu", "remote-setup.sh")} ${passFile} ${VM}:/tmp/ ${G}`.quiet();
   await $`rm -f ${passFile}`;
   const url = process.env.KERR_URL ?? "https://samlepirate.org/";
-  await ssh(`sudo KERR_URL='${url}' bash /tmp/remote-setup.sh ${c.user} /tmp/pass.tmp`);
+  const chrome = process.env.KERR_CHROME === "current" ? "current" : "";
+  await ssh(`sudo KERR_URL='${url}' KERR_CHROME='${chrome}' bash /tmp/remote-setup.sh ${c.user} /tmp/pass.tmp`);
 }
 
 async function pair() {
@@ -107,6 +113,7 @@ async function pair() {
   // A PIN given on the command line is the one Moonlight's window shows (pairing started by hand); without one,
   // Moonlight's CLI pairs with a PIN of ours.
   const given = process.argv[3];
+  const name = (process.argv[4] ?? "mac").replace(/[^\w-]/g, "") || "mac";
   const pin = given ?? String(randomInt(0, 10000)).padStart(4, "0");
   log(`pairing Moonlight with ${ip}${given ? " (PIN from Moonlight's window)" : ""}`);
   const ml = given ? null : Bun.spawn([MOONLIGHT, "pair", ip, "--pin", pin], { stdout: "inherit", stderr: "inherit" });
@@ -114,12 +121,21 @@ async function pair() {
   // The PIN reaches Sunshine over SSH, on the VM's localhost (its web UI is never opened to the Internet);
   // the credentials go on stdin, never on a command line.
   const r =
-    await $`echo ${`${c.user}:${c.pass}`} | gcloud compute ssh ${VM} ${G} --command=${`python3 /tmp/sunshine-pin.py ${pin} mac`}`.nothrow();
+    await $`echo ${`${c.user}:${c.pass}`} | gcloud compute ssh ${VM} ${G} --command=${`python3 /tmp/sunshine-pin.py ${pin} ${name}`}`.nothrow();
   log(r.exitCode === 0 ? "pairing request answered by Sunshine" : "no pairing answered");
   if (ml) {
     await ml.exited;
     log(`Moonlight pair exited with ${ml.exitCode}`);
   }
+}
+
+/** The VM on the tailnet: the sign-in link said (opened by the user, once per VM), then its address for Moonlight. */
+async function tailscale() {
+  await ssh(
+    "tailscale ip -4 2>/dev/null || { sudo systemd-run --quiet --collect --unit=ts-login tailscale up --hostname=kerr-cloud --accept-dns=false --accept-routes=false; " +
+      `for i in $(seq 20); do u=$(tailscale status --json | grep -oE 'https://login.tailscale.com/[^"]+' | head -1); [ -n "$u" ] && break; sleep 1; done; echo "open: \${u:-no link, try again}"; }`,
+  );
+  log("once signed in, run `tailscale` again: it says the address to type in Moonlight on the iPad");
 }
 
 async function play() {
@@ -149,6 +165,7 @@ const table: Record<string, () => Promise<unknown>> = {
   up,
   setup,
   pair,
+  tailscale,
   play,
   status,
   web: async () => {
@@ -166,7 +183,7 @@ const table: Record<string, () => Promise<unknown>> = {
   },
 };
 if (!cmd || !table[cmd]) {
-  console.log("usage: bun scripts/cloud-gpu.ts up|setup|pair|play|status|web|stop|destroy");
+  console.log("usage: bun scripts/cloud-gpu.ts up|setup|pair|tailscale|play|status|web|stop|destroy");
   process.exit(cmd ? 1 : 0);
 }
 await table[cmd]();
