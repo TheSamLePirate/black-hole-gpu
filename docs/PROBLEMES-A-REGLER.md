@@ -137,6 +137,10 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 - **Vu** (kerr-mini, 31 déc., [agrandissement](progress/golden-gate/objets-en-l-air-2026-12-31.jpg)) : une rangée d'objets en forme de L, posés dans le ciel. Œil à 37,8212° N, 122,4640° O, 30 m, lever du Soleil du 21 juin ; ils sont vers 217–222°, à 2° environ au-dessus de l'horizon. Trafic coupé, vie marine allumée. Absents des deux images suivantes, prises 300 à 500 m plus loin.
 - **Cause pas cherchée. Suppositions** : leur rangée suit la route, donc des morceaux de pont ou des voitures du lointain (`street-far.ts`) posés avant que leur sol soit arrivé ; ou des navires posés trop haut. **Premier essai** : la même vue avec `seaLife` éteint, puis sans le lointain des rues.
 
+### Le phare de Mile Rocks est une boîte beige posée sur l'eau
+
+- **Vu** à 5 km depuis la baie (images du film, 31 déc.) : une petite caisse à l'horizon, à gauche de la tour sud. C'est le vrai phare (37,7928° N, 122,5103° O, 1906), reconnu par son cap depuis deux places. Le jeu dessine sa tour en boîte, sans les rochers qui la portent.
+
 ### La tour Sutro est un bloc plein
 
 - **Vu** depuis Marin : la tour de télévision, ajourée, est dessinée comme un immeuble de 300 m, seul au-dessus de la ville.

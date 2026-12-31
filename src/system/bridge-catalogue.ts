@@ -46,13 +46,16 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
     struts: [32, 68, 104, 142],
     cableDiameter: 0.92,
     suspenderSpacing: 15.24,
-    suspenderDiameter: 0.07,
+    // (two ropes of 2 11/16 in — 68 mm — a point, drawn as one of their width. Two: worked out, not read — goldengate.org gives 250 pairs,
+    // 500 lines, one point every 50 ft; two cables over 1 966 m have 258 points)
+    suspenderDiameter: 0.136,
     towerPaint: BridgePaint.InternationalOrange,
     cablePaint: BridgePaint.InternationalOrange,
     girderPaint: BridgePaint.InternationalOrange,
     sources: [
       "https://en.wikipedia.org/wiki/Golden_Gate_Bridge (main span 1 280 m, towers 227 m above the water, clearance 67.1 m, width 27.4 m, International Orange)",
       "https://www.openstreetmap.org/way/537838948 (deck axis — the towers derived)",
+      "https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/ (250 pairs of suspender ropes, 2-11/16 in, 50 ft apart)",
     ],
   },
   {
