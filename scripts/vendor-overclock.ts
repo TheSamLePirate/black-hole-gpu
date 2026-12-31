@@ -32,7 +32,7 @@ const OURS: [file: string, from: string, to: string][] = [
   [
     "engine/src/water/pager.js",
     "      work.grant(page)\n",
-    "      // (thrice as much while some lie on a ground that is no more)\n      work.grant([...have.values()].some(t=>t.off>.02)?3*page:page)\n",
+    "      // (thrice as much while some lie on a ground that is no more, eight times while nobody sees it: unseen)\n      work.grant([...have.values()].some(t=>t.off>.02)?(unseen?8:3)*page:page)\n",
   ],
   // (the relief comes in finer under the water that is there: its tiles laid on the old one, dry where there are ten metres of water, stood for
   // forty seconds, made anew by their distance alone — a band of sand off Porquerolles, 30 Dec 2026)
@@ -177,6 +177,50 @@ const OURS: [file: string, from: string, to: string][] = [
     "engine/src/water/spray-wgsl.js",
     "  let v = (d.v.xyz + (k * air - vec3f(0.0, 9.81, 0.0)) * dt) / (1.0 + k * dt);\n",
     "  let hangs = kind == MIST;\n  let v = select((d.v.xyz + (k * air - vec3f(0.0, 9.81, 0.0)) * dt) / (1.0 + k * dt), (d.v.xyz + vec3f(0.0, 0.25, 0.0) * dt) / (1.0 + 0.55 * dt), hangs);\n",
+  ],
+  // (its last seconds worked out at once held one image for 0.6 to 1 s, 30 Dec 2026: a water not shown yet may take them a few at a time. parts: true, a
+  // run ahead is only begun by the update that asks for it, which draws nothing; runOn(n) goes on by n steps, true once it is there)
+  [
+    "engine/src/water/water.js",
+    "  function runAhead({eye,time,datum,seconds,step}){\n    const start=performance.now()\n",
+    "  let catching=null,arrived=false\n  function runAhead({eye,time,datum,seconds,step}){\n    const start=performance.now()\n",
+  ],
+  [
+    "engine/src/water/water.js",
+    "    for(let t=time-seconds;t<time-1e-6;t+=step){\n      const encoder=device.createCommandEncoder({label:'water, ahead'})\n",
+    "    catching={eye,time,datum,seconds,step,start,t:time-seconds}\n    if(!water.parts)runOn(Infinity)\n  }\n  function runOn(most){\n    if(!catching)return true\n    const {eye,time,datum,seconds,step,start}=catching\n    for(let n=0;n<most&&catching.t<time-1e-6;n++,catching.t+=step){\n      const t=catching.t,encoder=device.createCommandEncoder({label:'water, ahead'})\n",
+  ],
+  [
+    "engine/src/water/water.js",
+    "    fields.tick(time);loose?.update(time,eye)\n    performance.measure('water: running ahead'",
+    "    if(catching.t<time-1e-6)return false\n    catching=null;arrived=true\n    fields.tick(time);loose?.update(time,eye)\n    performance.measure('water: running ahead'",
+  ],
+  ["engine/src/water/water.js", "      if(hurried){turns.hold();runAhead({", "      if(hurried&&!arrived){turns.hold();runAhead({"],
+  [
+    "engine/src/water/water.js",
+    "step:primed?1/20:1/30})}\n",
+    "step:primed||water.parts?1/20:1/30})}\n      if(catching)return\n      const came=arrived\n      arrived=false\n",
+  ],
+  [
+    "engine/src/water/water.js",
+    "    push(p){impulses.push(p)},\n",
+    "    push(p){impulses.push(p)},\n    parts:false,runOn,bend:at=>swell&&bendWaves(at),\n    // (Its ground is another one: whatever was worked out on the old one counts for nothing.)\n    again(){catching=null;arrived=false;anew=true},\n",
+  ],
+  [
+    "engine/src/water/water.js",
+    "        if(hurried)bare=lost;else if(bare&&!lost)",
+    "        if(hurried||came)bare=lost;else if(bare&&!lost)",
+  ],
+  [
+    "engine/src/water/pager.js",
+    "    update(at){\n      eye=at;compare();reach()\n",
+    "    update(at,unseen=false){\n      eye=at;compare();reach()\n",
+  ],
+  // (five of its eight seconds then: what is not shown yet is awaited)
+  [
+    "engine/src/water/water.js",
+    "seconds:primed&&!swell?Math.min(ahead,2.5):ahead,",
+    "seconds:primed&&!swell?Math.min(ahead,2.5):water.parts?Math.min(ahead,5):ahead,",
   ],
 ];
 /** where a file of theirs goes in our copy */

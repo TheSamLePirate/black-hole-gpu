@@ -20,7 +20,7 @@ afterEach(() => {
 
 test("a node's burn gives its Δv, the engine's run-down included", () => {
   setSceneTime(0);
-  const s = { ...defaultSettings(), ...presets["Earth: the Blue Marble"]!, target: "earth" as const };
+  const s = { ...defaultSettings(), ...presets["game:world"]!, target: "earth" as const };
   const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
   const p = ourOrbitPose({ body: "earth", altKm: 400, inc: 51.6 }, c.nowTime());
   setHomePose(s, p.X, p.fwd, p.up, p.vel);

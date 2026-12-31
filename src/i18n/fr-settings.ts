@@ -1332,14 +1332,14 @@ export default {
   "The whole day side from 15 000 km: the Americas and the Atlantic under their clouds, the blue of the air along the limb.":
     "Toute la face éclairée depuis 15 000 km : les Amériques et l'Atlantique sous leurs nuages, le bleu de l'air le long du limbe.",
   "Sunset from orbit": "Coucher de soleil depuis l'orbite",
-  "2 500 km over the Indian Ocean, the Sun just above the limb: the air's arc, the ocean's glint, the terminator's red.":
-    "2 500 km au-dessus de l'océan Indien, le Soleil juste au-dessus du limbe : l'arc de l'atmosphère, le reflet de l'océan, le rouge du terminateur.",
+  "400 km over the Indian Ocean, the Sun on the Earth's edge: the thin arc of the air, blue over red, the night below.":
+    "400 km au-dessus de l'océan Indien, le Soleil au bord de la Terre : l'arc mince de l'atmosphère, bleu sur rouge, la nuit dessous.",
   "Low orbit over the Amazon": "Orbite basse au-dessus de l'Amazonie",
   "400 km up: the river's sediment, the cumulus in puffs, the haze thickening towards the horizon.":
     "À 400 km d'altitude : les sédiments du fleuve, les cumulus en flocons, la brume qui s'épaissit vers l'horizon.",
   "The night side": "La face nocturne",
-  "800 km over Japan at midnight: the cities' lights, the dark ocean, the stars over the limb.":
-    "800 km au-dessus du Japon à minuit : les lumières des villes, l'océan sombre, les étoiles au-dessus du limbe.",
+  "600 km up south of Japan at midnight: the cities' lights, the dark ocean, the Milky Way over the Earth's edge.":
+    "À 600 km d'altitude au sud du Japon, à minuit : les lumières des villes, l'océan sombre, la Voie lactée au-dessus du bord de la Terre.",
   "The Himalaya from orbit": "L'Himalaya depuis l'orbite",
   "400 km over the Ganges plain, looking north: the range in relief under the afternoon Sun, its snow and shadows.":
     "400 km au-dessus de la plaine du Gange, regard vers le nord : la chaîne en relief sous le Soleil de l'après-midi, ses neiges et ses ombres.",
@@ -1365,23 +1365,23 @@ export default {
   "Above Mendoza, the Sun going down behind the Cordón del Plata: the ridges in layers in the haze, the glow, the snowy peaks.":
     "Au-dessus de Mendoza, le Soleil se couche derrière le Cordón del Plata : les crêtes étagées dans la brume, la lueur, les sommets enneigés.",
   "Full Moon over the Andes": "Pleine Lune sur les Andes",
-  "An hour after sunset, the full Moon just clear of the Andes' snowy crest, reddened in the evening's haze (a telephoto).":
-    "Une heure après le coucher du soleil, la pleine Lune juste au-dessus de la crête enneigée des Andes, rougie par la brume du soir (au téléobjectif).",
+  "Santiago at dusk: the full Moon just over the Andes' crest, the city's lights at their foot (a telephoto).":
+    "Santiago au crépuscule : la pleine Lune juste au-dessus de la crête des Andes, les lumières de la ville à leur pied (au téléobjectif).",
   "Crescent over the Alps": "Croissant sur les Alpes",
-  "Mont Blanc at dusk: a two-day-old Moon, 4 % lit, low over the afterglow (a telephoto).":
-    "Le mont Blanc au crépuscule : une Lune de deux jours, éclairée à 4 %, basse sur les lueurs du couchant (au téléobjectif).",
+  "From above the Grand Col Ferret at dusk: the young Moon's thin crescent over the Mont Blanc massif, the afterglow behind its ridges.":
+    "Au-dessus du Grand col Ferret, au crépuscule : le fin croissant de la jeune Lune sur le massif du Mont-Blanc, les lueurs du couchant derrière ses crêtes.",
   "First quarter": "Premier quartier",
-  "Aconcagua at dusk: the half Moon 34° up, its seas, the deep blue of the evening (a telephoto).":
-    "L'Aconcagua au crépuscule : la demi-Lune à 34° de hauteur, ses mers, le bleu profond du soir (au téléobjectif).",
+  "Aconcagua at dusk from the Horcones valley: the half Moon high over its snow, the first stars, the deep blue of the evening.":
+    "L'Aconcagua au crépuscule depuis la vallée de Horcones : la demi-Lune haute au-dessus de ses neiges, les premières étoiles, le bleu profond du soir.",
   "Moonlit night at Uluru": "Nuit de lune à Uluru",
   "Midnight in the desert under the full Moon: silvered clouds, the red ground, the stars through the blue.":
     "Minuit dans le désert sous la pleine Lune : nuages argentés, sol rouge, étoiles à travers le bleu.",
   "The Milky Way over the Atacama": "La Voie lactée sur l'Atacama",
-  "Paranal past midnight, near the new Moon: the Milky Way rising in the east over the desert.":
-    "Paranal après minuit, près de la nouvelle Lune : la Voie lactée se lève à l'est sur le désert.",
+  "Paranal at midnight in April, near the new Moon: the Milky Way's heart rising in the south-east over the desert.":
+    "Paranal à minuit en avril, près de la nouvelle Lune : le cœur de la Voie lactée se lève au sud-est sur le désert.",
   "A winter afternoon": "Un après-midi d'hiver",
-  "Brittany at 15:00 in January, the low Sun behind: the clouds lit pink, the green hills, the haze.":
-    "La Bretagne à 15:00 en janvier, Soleil bas dans le dos : nuages teintés de rose, collines vertes, brume.",
+  "The Pointe du Raz, Brittany, in January: the low Sun on the sea, the cliffs lit from the side, the ships far off.":
+    "La pointe du Raz, en Bretagne, en janvier : le Soleil bas sur la mer, les falaises éclairées de côté, les navires au loin.",
   "Yosemite Valley": "La vallée de Yosemite",
   "Tunnel View at 17:30 in August: El Capitan, the valley's floor, Half Dome's ridge far off — the real ground (USGS's 10 m survey), streamed in.":
     "Tunnel View à 17:30 en août : El Capitan, le fond de la vallée, la crête du Half Dome au loin — le vrai relief (relevé USGS à 10 m), chargé en continu.",
@@ -1440,8 +1440,8 @@ export default {
   "20 July 1969, 110 km over the Moon's eastern limb, the crew's view through the 250 mm lens: the Earth rises over Mare Smythii (photograph AS11-44).":
     "20 juillet 1969, à 110 km au-dessus du limbe est de la Lune, la vue de l'équipage au téléobjectif de 250 mm : la Terre se lève sur la mer de Smyth (photographie AS11-44).",
   "On the Moon": "Sur la Lune",
-  "Beside the Ranger on the lunar plains: craters from kilometres down to metres, the regolith's grain, stones, the black sky.":
-    "À côté du Ranger sur les plaines lunaires : des cratères du kilomètre au mètre, le grain du régolithe, des pierres, le ciel noir.",
+  "On the lunar plains, a low Sun: craters from kilometres down to metres, the regolith's grain, stones, the black sky.":
+    "Sur les plaines lunaires, sous un Soleil bas : des cratères du kilomètre au mètre, le grain du régolithe, des pierres, le ciel noir.",
   "The Moon's terminator": "Le terminateur lunaire",
   "300 km up, looking along the line between day and night: the craters' rims catch the last light.":
     "À 300 km d'altitude, le long de la ligne entre jour et nuit : les rebords des cratères captent la dernière lumière.",
@@ -1520,15 +1520,22 @@ export default {
   "Edmunds, the surf beach": "Edmunds, la plage à rouleaux",
   "Free camera behind the sand of an open sea: the swell rises, breaks and runs up the beach.":
     "Caméra libre derrière le sable d'une vraie mer : la houle se dresse, casse et remonte la plage.",
+  "The companion star": "L'étoile compagne",
+  "The star before Gargantua": "L'étoile devant Gargantua",
+  "Under the distant galaxy": "Sous la galaxie lointaine",
+  "The jet from the side": "Le jet de côté",
+  "Lunar take-off": "Décollage lunaire",
+  "The Ranger landed on a lunar plain, in the afternoon: take off (U), reach a low orbit, land again if you like.":
+    "Le Ranger posé sur une plaine lunaire, l'après-midi : décollez (U), mettez-vous en orbite basse, reposez-vous si le cœur vous en dit.",
   "Gargantua over Miller": "Gargantua au-dessus de Miller",
-  "Landed in Miller's knee-deep sea: Gargantua fills a third of the sky, its disk's near side blazing — the planet moves at half the speed of light.":
-    "Posé dans la mer peu profonde de Miller : Gargantua occupe un tiers du ciel, le côté proche de son disque flamboie — la planète file à la moitié de la vitesse de la lumière.",
+  "Over Miller's knee-deep sea: Gargantua fills a third of the sky, its disk's near side blazing — the planet moves at half the speed of light.":
+    "Au ras de la mer peu profonde de Miller : Gargantua occupe un tiers du ciel, le côté proche de son disque flamboie — la planète file à la moitié de la vitesse de la lumière.",
   "Gargantua over Mann": "Gargantua au-dessus de Mann",
   "On Mann's glacier, Gargantua and its ring of light over the ridges, the ice lit by its disk.":
     "Sur le glacier de Mann, Gargantua et son anneau de lumière au-dessus des crêtes, la glace éclairée par son disque.",
   "Gargantua from Edmunds": "Gargantua depuis Edmunds",
-  "At dusk on Edmunds' desert, 2 000 M out: Gargantua a small lensed ring just above the horizon (telephoto).":
-    "Au crépuscule sur le désert d'Edmunds, à 2 000 M : Gargantua, petit anneau lentillé juste au-dessus de l'horizon (téléobjectif).",
+  "At dusk on Edmunds' desert, 2 000 M out: Gargantua a small bright ring over the dust, among the nebulae.":
+    "Au crépuscule sur le désert d'Edmunds, à 2 000 M : Gargantua, petit anneau brillant au-dessus de la poussière, parmi les nébuleuses.",
   "Interstellar — the journey": "Interstellar — le voyage",
   "2067, on the pad at the Kennedy Space Center. Take off, reach Saturn and the wormhole behind it, then Gargantua. Real time, real distances.":
     "2067, sur le pas de tir du Kennedy Space Center. Décollez, rejoignez Saturne et le trou de ver derrière elle, puis Gargantua. Temps réel, distances réelles.",

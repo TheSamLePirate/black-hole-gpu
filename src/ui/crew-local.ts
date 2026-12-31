@@ -72,15 +72,17 @@ export function footSnapshot(c: CameraController, t: number, full: InstrumentSna
   const e = [n[1]! * up[2] - n[2]! * up[1], n[2]! * up[0] - n[0]! * up[2], n[0]! * up[1] - n[1]! * up[0]];
   const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
   const heading = Math.atan2(dot(W.fwd, e), dot(W.fwd, n));
-  const dist = ch.accessDistance();
-  const G = c.geoNow();
-  const way = earth && G ? wgs84Inverse(lat, lon, G.lat, G.lon) : null;
+  // (the way aboard, as the compass says it; without one, his craft's own place)
+  const A = ch.access();
+  const G = A ? null : c.geoNow();
+  const far = earth && G ? wgs84Inverse(lat, lon, G.lat, G.lon) : null;
+  const way = A ? { d: A.m, az: A.deg / D } : far;
   const foot: InstrumentFoot = {
     ...{ up: r(ch.height()), vz: r(ch.vertical), air: !ch.grounded },
     craft: VESSELS[fleet.active].name.slice(0, 32),
-    dist: some(Number.isFinite(dist) ? dist : way?.d),
+    dist: some(way?.d),
     rel: way && way.d > 2 ? r((((((way.az - heading) * D) % 360) + 540) % 360) - 180, 0) : null,
-    no: dist <= 3 ? { fr: "", en: "" } : bothWords("Come closer to the vessel's hatch (3 m)."),
+    no: A && A.m <= 3 ? { fr: "", en: "" } : bothWords("Come closer to the vessel's hatch (3 m)."),
   };
   return {
     v: 1,

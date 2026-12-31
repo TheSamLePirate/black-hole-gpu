@@ -41,7 +41,11 @@ export interface VoiceLine {
   lang?: "fr" | "en";
   /** whose voice it is (an airliner's id on the airport's frequency): every line of one key said by the same voice */
   voiceKey?: string;
+  /** what it is about, over with it (the fight ended, the craft left): not said any more. None: it holds whatever is flown — a room's
+   *  pilot, a mission, TARS, the tower */
+  about?: LineAbout;
 }
+export type LineAbout = "fight" | "craft";
 
 interface Queued extends VoiceLine {
   at: number;
@@ -84,6 +88,13 @@ export class VoiceQueue {
       return l;
     }
     return null;
+  }
+
+  /** The lines waiting about something over are let go; whether the one being said is one. */
+  forget(over: readonly LineAbout[]): boolean {
+    const gone = (x: VoiceLine) => !!x.about && over.includes(x.about);
+    this.q = this.q.filter((x) => !gone(x));
+    return !!this.current && gone(this.current);
   }
 
   /** The line being said is over (said, or cut). */
@@ -219,6 +230,13 @@ export class Speech {
     this.host.stopRobot?.();
     this.queue.done();
     this.host.onEnd(cur);
+  }
+
+  /** Something is over — the fight, the craft left —: what was still to say of it is not, the rest goes on. */
+  forget(over: readonly LineAbout[]) {
+    if (!this.queue.forget(over)) return;
+    this.cut();
+    this.pump();
   }
 
   /** Everything stopped and forgotten. */

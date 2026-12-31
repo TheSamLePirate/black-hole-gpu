@@ -11,11 +11,14 @@
 
 import { cellOf, CELL_Z, fromCell } from "./building-cells";
 
-/** a mask: its outline (lon, lat [°], not closed), its box; `overlap`: a building partly inside goes too (a drone scan's) */
+/** a mask: its outline (lon, lat [°], not closed), its box; `overlap`: a building partly inside goes too (a drone scan's);
+ *  `buildingsOnly`: the trees, the lamps, the turbines and the barriers inside stay (a famous bridge's tower: its foot is land, its
+ *  deck carries lamps) */
 export interface BuildingMask {
   ring: [number, number][];
   box: { w: number; s: number; e: number; n: number };
   overlap?: boolean;
+  buildingsOnly?: boolean;
 }
 
 /** the share of a building's footprint inside an overlap mask that takes it out (of 5 × 5 points over its box) */
@@ -31,13 +34,22 @@ export function buildingMasks(): { masks: readonly BuildingMask[]; revision: num
   return { masks, revision };
 }
 
-/** Sets the masks (outlines [lon, lat][]; `overlap[i]`: ring i masks by overlap — a scan's): the revision moved and the cells
- *  touched (the old masks' and the new ones') returned — `${z}/${x}/${y}` keys at CELL_Z — when they changed, null when the same. */
-export function setBuildingMasks(rings: readonly (readonly [number, number][])[], overlap: readonly boolean[] = []): Set<string> | null {
-  const k = rings.map((r, i) => `${overlap[i] ? "o" : ""}${r.map((p) => `${p[0].toFixed(7)},${p[1].toFixed(7)}`).join(";")}`).join("|");
+/** Sets the masks (outlines [lon, lat][]; `overlap[i]`: ring i masks by overlap — a scan's; `buildingsOnly[i]`: the buildings alone):
+ *  the revision moved and the cells touched (the old masks' and the new ones') returned — `${z}/${x}/${y}` keys at CELL_Z — when they
+ *  changed, null when the same. */
+export function setBuildingMasks(
+  rings: readonly (readonly [number, number][])[],
+  overlap: readonly boolean[] = [],
+  buildingsOnly: readonly boolean[] = [],
+): Set<string> | null {
+  const k = rings
+    .map(
+      (r, i) => `${overlap[i] ? "o" : ""}${buildingsOnly[i] ? "b" : ""}${r.map((p) => `${p[0].toFixed(7)},${p[1].toFixed(7)}`).join(";")}`,
+    )
+    .join("|");
   if (k === key) return null;
   key = k;
-  const next = masksOf(rings, overlap);
+  const next = masksOf(rings, overlap, buildingsOnly);
   const touched = new Set<string>();
   for (const m of [...masks, ...next]) for (const c of cellsUnder(m)) touched.add(c);
   masks = next;
@@ -46,11 +58,15 @@ export function setBuildingMasks(rings: readonly (readonly [number, number][])[]
 }
 
 /** Masks of outlines ([lon, lat][], at least three points) — their boxes made (the scenery's worker's, from its request) */
-export function masksOf(rings: readonly (readonly (readonly [number, number])[])[], overlap: readonly boolean[] = []): BuildingMask[] {
+export function masksOf(
+  rings: readonly (readonly (readonly [number, number])[])[],
+  overlap: readonly boolean[] = [],
+  buildingsOnly: readonly boolean[] = [],
+): BuildingMask[] {
   return rings
-    .map((r, i) => ({ r, o: !!overlap[i] }))
+    .map((r, i) => ({ r, o: !!overlap[i], b: !!buildingsOnly[i] }))
     .filter(({ r }) => r.length >= 3)
-    .map(({ r, o }) => {
+    .map(({ r, o, b }) => {
       let w = Infinity,
         s = Infinity,
         e = -Infinity,
@@ -61,8 +77,24 @@ export function masksOf(rings: readonly (readonly (readonly [number, number])[])
         s = Math.min(s, lat);
         n = Math.max(n, lat);
       }
-      return { ring: r.map((p) => [p[0], p[1]] as [number, number]), box: { w, s, e, n }, ...(o ? { overlap: true } : {}) };
+      return {
+        ring: r.map((p) => [p[0], p[1]] as [number, number]),
+        box: { w, s, e, n },
+        ...(o ? { overlap: true } : {}),
+        ...(b ? { buildingsOnly: true } : {}),
+      };
     });
+}
+
+/** The masks of what stands beside the buildings — trees, lamps, turbines, barriers —: all but the buildings' own */
+export const objectMasksOf = (list: readonly BuildingMask[]): BuildingMask[] => list.filter((m) => !m.buildingsOnly);
+
+/** The scenery's worker's request (scenery-data.ts): the two kinds apart, their outlines copied; empty lists left out */
+export function maskRequest(list: readonly BuildingMask[]): { masks?: [number, number][][]; buildingMasks?: [number, number][][] } {
+  const rings = (l: readonly BuildingMask[]) => l.map((m) => m.ring.map((p) => [p[0], p[1]] as [number, number]));
+  const objects = rings(objectMasksOf(list)),
+    alone = rings(list.filter((m) => m.buildingsOnly));
+  return { ...(objects.length ? { masks: objects } : {}), ...(alone.length ? { buildingMasks: alone } : {}) };
 }
 
 /** the cells (CELL_Z) a mask's box touches */

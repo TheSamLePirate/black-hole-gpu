@@ -11,7 +11,7 @@ import { CameraController } from "../src/controls";
 import { lensesOf } from "../src/lenses";
 import type { Vec3 } from "../src/physics";
 
-const scene = () => ({ ...defaultSettings(), ...presets["Earth: the Blue Marble"], motion: "geodesic" as const });
+const scene = () => ({ ...defaultSettings(), ...presets["game:world"], motion: "geodesic" as const });
 
 test("the physical tunnel scales with its length, not the lensing envelope", () => {
   for (const length of [0.001, 0.01, 1, 10, 20]) {

@@ -2692,6 +2692,9 @@ var<private> REL_SH: f32 = 1.0;
 var<private> HZ_SKIP: bool = false;
 var<private> EDM_H: f32 = -1e9; // (near Edmunds: the ground's height [m] — its strata & biomes, planetAlbedo)
 var<private> EDM_DEPTH: f32 = 0.0; // (near Edmunds: bathymetric water depth [m] on inland seas & canyon rivers)
+var<private> EDM_OVER: f32 = 0.0; // (its ground's height over the sea there [m], under it less than 0)
+// (Edmunds's relief at the raster's point [m], as read there: its direction, its height)
+var<private> RELIEF_HELD: vec4f = vec4f(0.0, 0.0, 0.0, -1e9);
 var<private> EDM_CANYON: f32 = 0.0; // (near Edmunds: incised canyon intensity 0..1 for AO & oasis floor)
 var<private> EDM_SLOPE: f32 = 0.0; // (near Edmunds: 1 - dot(n, up) so strata appear only on steep cliffs)
 var<private> EDM_ROUGH: f32 = 0.78; // (near Edmunds: per-biome PBR roughness)
@@ -4990,10 +4993,15 @@ fn reliefStep(surf: u32, q: vec3f, foot: f32, mR: f32, tSec: f32) -> f32 {
   if (!hasDem(surf)) { return base; }
   return base + demFine(q, foot, true);
 }
+// Edmunds's ground cut in parts, a measure (PLAN-MER-OPTIM): liteSkip's bits that only the Earth's ground reads, theirs on this world —
+// 64 the relief's normal, 128 the relief read and marched as before 30 Dec 2026, 256 the water's depth its own point's, 32 the clouds' shadow, 262144 the fine ground and its ripples, 131072 the whole of it (a flat colour); its rocks are 512, its
+// shadows 4, as everywhere
+fn edmCut(bit: u32) -> bool { return gargantuaNear() && (liteSkip() & bit) != 0u; }
 // Edmunds' planet-scale climate & tectonic fields (terrain.ts edmundsMacro, identical — cached over ~25 km so nearShadow & reliefNormal evaluate it ONCE):
 // col[0] = (landRaw, humid, tect, volc), col[1] = (polar, erg, oasis, mesaZone)
 fn edmundsMacro(q: vec3f) -> mat2x4f {
   if (dot(q, EDM_MACRO_Q) > 0.99999) { return EDM_MACRO_C; }
+
   var n = array<f32, 6>(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
   let freqs = array<f32, 6>(2.2, 2.2, 2.9, 4.2, 4.4, 6.8);
   let offs = array<f32, 6>(5.7, 19.3, 1.1, 8.1, 5.2, 13.4);
@@ -5049,6 +5057,12 @@ const SEABED_LENGTH = 0.8;
 fn edmundsSeabed(depth: f32, landRaw: f32) -> f32 {
   if (depth <= 0.0) { return 0.0; }
   return depth + SEABED_DROP * smoothstep(0.06, 0.02, landRaw) * (1.0 - exp(-depth / SEABED_LENGTH));
+}
+// The highest ground that climate M can make [m] (terrain.ts edmundsCeil, identical): each layer of edmundsRelief at its most
+fn edmundsCeil(M: mat2x4f) -> f32 {
+  let tect = M[0].z; let volc = M[0].w;
+  return max(M[0].x * 1250.0, 0.0) + 850.0 * M[1].w + 4300.0 * tect * tect + 1850.0 * volc
+    + 130.0 + 230.0 * tect + 150.0 * volc + 95.0 * M[1].w + 44.0 * M[1].y + 32.0 + 280.0 * M[1].x;
 }
 fn edmundsRelief(q: vec3f, foot: f32, mR: f32) -> f32 {
   let M = edmundsMacro(q);
@@ -5143,6 +5157,7 @@ fn edmundsRelief(q: vec3f, foot: f32, mR: f32) -> f32 {
     h = mix(h, 380.0, flat);
   }
   if (!NO_OWN) {
+    EDM_OVER = h;
     EDM_DEPTH = edmundsSeabed(-h, landRaw);
     EDM_CANYON = canyon;
   }
@@ -5395,8 +5410,12 @@ fn reliefNormal(surf: u32, qb: vec3f, t: f32, tSec: f32, minFoot: f32) -> vec3f 
   let t2 = cross(qb, t1);
   // (the three samples in a loop: one copy of the relief — P9; countdown j=2,1,0 leaves EDM_DEPTH/EDM_CANYON/MANN_CREV exact at qb)
   var hs: array<f32, 3>;
+  // (the raster's pixel has read this very point just before — bodyLite —: not read again)
+  let held = RELIEF_HELD.w > -1e8 && all(RELIEF_HELD.xyz == qb) && minFoot == 0.0 && !edmCut(128u);
+  let own = vec2f(EDM_DEPTH, EDM_CANYON);
   for (var jj = 0u; jj < 3u; jj++) {
     let j = 2u - jj;
+    if (held && j == 0u) { hs[0] = RELIEF_HELD.w; EDM_DEPTH = own.x; EDM_CANYON = own.y; continue; }
     let qj = select(qb, normalize(qb + select(t1, t2, j == 2u) * e), j > 0u);
     hs[j] = reliefBase(surf, qj, foot, mR, tSec);
   }
@@ -5554,6 +5573,8 @@ fn nearHorizon(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32) -> f32 {
   }
   return hz;
 }
+// Edmunds' second and third shadow steps [m]: the third a hair under the near reach where the map takes over (renderer.ts BODY_SUN_NEAR_M)
+const EDM_STEPS_M = vec2f(20.0, 31.99);
 fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f32 {
   // (the horizon map first — H3: the Sun under it, nothing else read —; earthNear's caller reads it itself, after its fade)
   var hz = 1.0;
@@ -5571,6 +5592,13 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
   let hmax = select(reliefTop(surf), reliefMax(surf) + demTop(q, select(6.0e4, 2.0e4, airless(surf))), hasDem(surf)) / mR;
   let p0 = q * (1.0 + h / mR);
   if (dot(L, q) < -0.2) { return 0.0; } // (the night side: in the planet's own shadow)
+  // (Edmunds: no higher than its climate here makes — it is the pixel's own for 28 km about, edmundsMacro's cache —, and the penumbra over it: a beach's
+  // ray was marched up to 6 km, through a relief of sixteen octaves a step, for mountains that are not there. The same image)
+  var top = vec2f(hmax, 0.0);
+  if (surf == 2u && !edmCut(128u)) {
+    let ceil = max(edmundsCeil(edmundsMacro(q)), 420.0);
+    if (ceil - h < 2.5e4 * dot(L, q)) { top = vec2f(min(hmax, (ceil + 1.0) / mR), 0.0087); }
+  }
   // (the steps' cheap ground against the point's own: their difference there taken off — no self-shadow)
   var b0 = 0.0;
   if (hasDem(surf)) { b0 = demFine(q, foot, true) - demFine(q, foot, false); }
@@ -5598,12 +5626,13 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
   var s = 1.0;
   // (Mars's — earthNear's, NEAR_KIND 2 —: from 8 m, steps a 0.4 longer — its relief has no occluder under a few metres, and a
   // low Sun's ray took its 56 steps through every lit pixel: a third of the frame at sunset)
+  var over1 = 1e9;
   var d = max(select(0.5, 8.0, marsLike() || surf == 2u), foot) / mR * exp2(0.3 * RND);
   for (var i = 0u; i < 56u; i++) {
     cost(2u);
     let pp = p0 + L * d;
     let r = length(pp);
-    if (r - 1.0 > hmax) { break; }
+    if (r - 1.0 > top.x + top.y * d) { break; }
     // (past the near reach: on where the ray leaves the map's patch — the map's shadow taken below)
     if (!resumed && d * mR > reach) {
       resumed = true;
@@ -5629,6 +5658,22 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
     let cl = (r - 1.0 - hh) * mR + 0.5 + select(0.01, 0.0025, surf == 2u) * d * mR;
     s = min(s, smoothstep(-1.0, 1.0, cl / (d * mR * 0.0087)));
     if (s <= 0.0) { break; }
+    // (Edmunds: from its first step to 20 m, then to 32 — its finest layer's waves are 70 m long, the ground there nearly a plane: three reads of sixteen
+    // octaves, half as far from a march in steps of 3 % as the six they replace, tests/edmunds-shadow-steps.test.ts. A centimetre's margin: in f32 a
+    // step could read as short of itself, and never leave)
+    if (surf == 2u && !edmCut(16384u)) {
+      if (d * mR < EDM_STEPS_M.y - 0.01) {
+        over1 = EDM_OVER;
+        d = select(EDM_STEPS_M.y, EDM_STEPS_M.x, d * mR < EDM_STEPS_M.x - 0.01) / mR;
+        continue;
+      }
+      // (the shore is drawn by the depth this march leaves behind it, 26 to 32 m towards the star by the frame's draw — a defect of before 30 Dec 2026,
+      // docs/PROBLEMES-A-REGLER.md: the point's own is behind liteSkip 256, for Sam to see —: left as it was, between the last two reads)
+      if (over1 < 1e9) {
+        EDM_DEPTH = edmundsSeabed(-mix(over1, EDM_OVER, 0.5 + 0.5 * RND), EDM_MACRO_C[0].x);
+        over1 = 1e9;
+      }
+    }
     // (the light probe's texels wide: its shadows coarser; Edmunds: tight 1.24 near < 800 m, fast 1.40 past the 2048² relief map)
     d *= select(select(select(select(select(1.23, select(1.24, 1.4, d * mR > 800.0), surf == 2u), 1.3, airless(surf)), 1.6, far), 1.4, marsLike()), 1.6, probeBeam > 0.0);
   }
@@ -5842,7 +5887,8 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
   let qb = hit.qb;
   let surf = u32(bodies[BV * k + 2u].z);
   let tSec = P.time.x * P.near5.w;
-  let n0 = select(normalize(fromBody(qb)), reliefNormal(surf, qb, t, tSec, 0.0), reliefMax(surf) > 0.0 && bodyKind(k) != 0u);
+  var n0 = normalize(fromBody(qb));
+  if (reliefMax(surf) > 0.0 && bodyKind(k) != 0u && !(surf == 2u && edmCut(64u))) { n0 = reliefNormal(surf, qb, t, tSec, 0.0); }
   // (a star and Gargantua's worlds — Edmunds, the light probe's below —: in their kernels alone, gargantuaNear)
   if (gargantuaNear() && bodyKind(k) == 0u) {
     // a star: limb darkening in the camera frame, its granulation fixed on it
@@ -5866,7 +5912,11 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
       if (airless(surf) && P.fine0.w > 0.5 && P.fine0.w < 1.5 && foot < 1.0) { hs = max(hit.h, fineHeight(toBody(look * t) * P.near4.w + P.fine1.xyz)); }
       if (!NEAR_SHADOW_OFF) {
         SUN_N = toBody(n0);
+        // (Edmunds's water's depth and canyon, read below, are those of the march's last near step, up to 30 m towards the star. This point's own — liteSkip
+        // 256 — take the drawn shore some ten metres up the beach, on an edge in steps: PROBLEMES-A-REGLER, for Sam to see first, 30 Dec 2026)
+        let own = vec2f(EDM_DEPTH, EDM_CANYON);
         sh = nearShadow(surf, qb, hs, toBody(P.near4.xyz), foot, tSec);
+        if (edmCut(256u)) { EDM_DEPTH = own.x; EDM_CANYON = own.y; }
         SUN_N = vec3f(0.0);
       }
       // (and the Ranger's, the ground within reach of it)
@@ -5934,6 +5984,7 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
           shEdm *= rl.w;
         }
         // Fine 16 m -> 25 cm rock grain & stones (damped on smooth sand ergs; anti-aliased step avoids on-foot shimmer)
+        if (!edmCut(262144u)) {
         let e = max(foot * 2.0, 0.08);
         let h0 = fineGround(x, foot);
         let g = ((fineGround(x + a1 * e, foot) - h0) * a1 + (fineGround(x + a2 * e, foot) - h0) * a2) / e;
@@ -5946,6 +5997,7 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
           let rp = dot(x, a1 * 0.78 + a2 * 0.62) * 16.0 + 1.8 * gnoiseI(vec3i(P.fine0.xyz) >> vec3u(2u), x * 0.25);
           let rip = cos(rp) * 0.18 * sandW;
           nw = normalize(nw - fromBody((a1 * 0.78 + a2 * 0.62) * rip));
+        }
         }
       }
       EDM_H = hit.h;
@@ -5976,7 +6028,7 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
       var clOrb = 0.0;
       let nCl = select(1u, 2u, orbMix > 0.01);
       for (var ci = 0u; ci < nCl; ci++) {
-        if (ci == 0u && !sunUp) { continue; }
+        if (edmCut(32u) || (ci == 0u && !sunUp)) { continue; }
         let shH = mix(7500.0, 26000.0, orbMix);
         let qCl = select(qb, normalize(qb + Lb * (shH / (P.near4.w * max(dot(qb, Lb), 0.16)))), ci == 0u);
         let cv = edmundsCloud(qCl, tSec, ci == 1u);
@@ -17781,14 +17833,15 @@ fn waterTilePixel(wid: vec3u, lid: vec3u) -> vec3u {
 // The ground's material by the screen's tiles (system/lite-tiles.ts, renderer encodeLite), shadeLite compiled twice: 1 the whole kernel,
 // over the tiles where the scenery or a runway stands; 2 the bare ground's, over the others — the trees', bridges', buildings' and
 // runways' code out of it: on an Apple GPU a kernel pays for the code it holds, 2.7 ms of the 6.4–10.6 over the Alps (M1 Max, 23 Dec
-// 2026) —; 0 launched over the whole screen (another world's ground). The sky's tiles launch nothing.
+// 2026) —; 0 launched over the whole screen (another world's ground). The sky's tiles launch nothing. 3: the bare tiles that may lie
+// under the near sea's image, its way out alone (shadeLite: it leaves a pixel it does not finish unstamped, its tile then given to 2).
 override LITE_TILES: u32 = 0u;
 // (a thread's place on the pattern's grid — a thread a pixel shaded —: its tile from the list, the bare ones from its start, the others
 // from its end; a spare thread past the count: NO_TILE. The list and its two counts take the water's
 // place at the stamps' tail until the water's own is made)
 fn liteTilePixel(wid: vec3u, lid: vec3u) -> vec3u {
   let base = screenTileBase();
-  let bare = LITE_TILES == 2u;
+  let bare = LITE_TILES >= 2u;
   let i = wid.y * TILE_ROW + wid.x;
   if (i >= stamps[base - select(1u, 2u, bare)]) { return vec3u(NO_TILE, 0u, 0u); }
   let rate = rasterRate();
@@ -17799,10 +17852,13 @@ fn liteTilePixel(wid: vec3u, lid: vec3u) -> vec3u {
   let t = stamps[base + select(n - 1u - i, i, bare)];
   return vec3u((t % across) * 8u + lid.x, (t / across) * 8u + lid.y, 0u);
 }
-// a raster pixel's frame jitter (shadeLite, shadeWater alike)
+// a raster pixel's frame jitter (shadeLite, shadeWater alike): the point stays in the image — out of it the ground's distance was read on the
+// opposite edge (a read at −1 gives the last row), and the first row's sea, 190 m off, said it was 29 m away (30 Dec 2026)
 fn liteJitter(gid: vec2u) -> vec2f {
   if ((P.frame.z & FLAG_TEMPORAL) == 0u) { return vec2f(0.0); }
-  return select(gaussJitter(hash4(vec3u(gid, P.frame.x)).xy), rasterJitter(P.frame.x), rasterHalton());
+  let j = select(gaussJitter(hash4(vec3u(gid, P.frame.x)).xy), rasterJitter(P.frame.x), rasterHalton());
+  let c = vec2f(gid) + 0.5;
+  return clamp(j, -c, P.res.xy - 0.01 - c);
 }
 
 // (bodyLite's relief shadows left out — liteSkip 4: a measure)
@@ -17884,7 +17940,14 @@ fn bodyLite(gid: vec2u, k: u32) {
   var hit: NearHit;
   hit.t = tR;
   hit.qb = normalize(nearCam() + toBody(look) * tR);
+  if (surf == 2u && edmCut(131072u)) {
+    accum[idx] = vec4f(nearLight(k).e * 0.1, 1.0);
+    moments[idx] = vec2f(RASTER_MARK, tR * bodyRadius(k));
+    stamps[idx] = P.frame.x;
+    return;
+  }
   hit.h = relief(surf, hit.qb, reliefFoot(tR), mR, tSec);
+  if (surf == 2u && gargantuaNear()) { RELIEF_HELD = vec4f(hit.qb, hit.h); }
   // (Edmunds's water under the near sea's image: not shaded, as the Earth's — shadeWater —, a colour near its own in its place for the pixels
   // rebuilt from it beside the shore; ME6, 30 Dec 2026)
   if (surf == 2u && gargantuaNear() && tM < P.wake[0].y && hit.h <= 0.0 && EDM_DEPTH > 0.05 && (liteSkip() & 1024u) == 0u) {
@@ -18427,7 +18490,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   A = mix(A, surface.c * P.earth2.z, surface.w);
   A = mix(A, img.c.rgb * P.earth2.z, img.o);
   if (surface.w > 0.0) { A *= mix(vec3f(1.0), surfaceMaterial(gq, surface.cover, max(length(fx), length(fy)) * EARTH_RM), surface.w * (1.0 - img.o)); }
-  if (P.wake[0].w > 1.0 && hG + P.wake[0].z < 8.0 && !isTree && (LITE_TILES == 2u || !atMesh(at))) { A = baredGround(A, hG, gq, fp * EARTH_RM); }
+  if (P.wake[0].w > 1.0 && hG + P.wake[0].z < 8.0 && !isTree && (LITE_TILES >= 2u || !atMesh(at))) { A = baredGround(A, hG, gq, fp * EARTH_RM); }
   // (the normal: the ground's smooth one — its level's slopes at its nodes, interpolated: T5, no facets —, else the mesh's (a
   // building's, a runway's graded ground), else the ellipsoid's; a tree's its own, its colour its look. The mesh's kept for the
   // scenery's shadows — ng: the point lifted off its own triangles —, the smooth one lights)
@@ -18445,7 +18508,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   let mu0 = dot(gq, Li);
   let mu0g = dot(gq, Lp);
   let dirW = toBody(look);
-  let mesh = LITE_TILES != 2u && atMesh(at);
+  let mesh = LITE_TILES < 2u && atMesh(at);
   // (near, over a survey's relief — the IGN's —: its own slopes, read in its grid at the point's anchored place; the mesh's
   // triangles are flat, their facets a metre each from a person's height, in bands)
   let fpM = fp * EARTH_RM;
@@ -18467,7 +18530,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   SC_APRON = false;
   // (review A6: a deck's road walked only where its paint shows — a pixel under 2 m, within 2.5 km —, its own segments alone; farther
   // the deck's plain carriageway)
-  let onBridgeDeck = LITE_TILES != 2u && atBridgeMesh(at) && dot(n, gq) > 0.55;
+  let onBridgeDeck = LITE_TILES < 2u && atBridgeMesh(at) && dot(n, gq) > 0.55;
   let deckWalk = onBridgeDeck && fpM < 2.0 && tM < 2500.0;
   SC_ON_BRIDGE = onBridgeDeck;
   if (HAS_SCENERY && (!mesh || deckWalk) && !isTree && (liteSkip() & 134217728u) == 0u) {
@@ -18552,7 +18615,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   var rwyPaved = 0.0;
   var rwyAt = vec2f(0.0);
   var town = 1.0;
-  if (LITE_TILES != 2u && !mesh && !isTree && rwyCount() > 0u) {
+  if (LITE_TILES < 2u && !mesh && !isTree && rwyCount() > 0u) {
     let rp = runwayPave(dirW * tM, gq, q, rd, Ls, fx, fy, A, n);
     A = rp.A;
     n = rp.n;
@@ -18565,11 +18628,11 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   // its face found there — buildingFaceAt —, the traced pipeline's look on it — buildingLook, roofLook: its walls' material,
   // storeys and bays, shops, balconies; its roof's tiles, slates, zinc, dormers; its windows lit at night —, its face's exact
   // normal; liteSkip 262144 the old material)
-  let leaf = select(atLeaf(at), 0u, LITE_TILES == 2u);
+  let leaf = select(atLeaf(at), 0u, LITE_TILES >= 2u);
   var bldS = 0.0;
   var bldE = vec3f(0.0);
   var bldAO = 1.0;
-  if (LITE_TILES != 2u && leaf > 0u && P.scenery[0].w > 0.5) {
+  if (LITE_TILES < 2u && leaf > 0u && P.scenery[0].w > 0.5) {
     let rb = rasterBuilding(leaf, dirW, tM, A);
     A = rb.albedo;
     n = rb.normal;
@@ -18629,7 +18692,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
     }
   }
   // (Q8 D1: a wind turbine — its tower, nacelle and blades: a white matte paint, no windows)
-  if (LITE_TILES != 2u && atTurbine(at)) {
+  if (LITE_TILES < 2u && atTurbine(at)) {
     A = vec3f(0.7, 0.71, 0.72) * P.earth2.z;
     glass = 0.0;
     // (a tagged part — a turbine, a car, a notable bridge's tower or girder, a wall, a fence, a pool — has no window: the lit windows
@@ -18691,14 +18754,14 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
     }
   }
   // (a pylon: galvanised steel, weathered)
-  if (LITE_TILES != 2u && atPylon(at)) {
+  if (LITE_TILES < 2u && atPylon(at)) {
     A = vec3f(0.33, 0.34, 0.35) * P.earth2.z;
     glass = 0.0;
     bldE = vec3f(0.0);
   }
   // (Q7 L9: the season's snow on what stands — the roofs facing up, the tops of the trees' crowns — as on the ground about
   // them: the same line, the same season (seasonSnow, taken flat — the roof's own tilt the cover's); a crown holds less)
-  if (LITE_TILES != 2u && (mesh || leaf > 0u || isTree) && (TUNE_SC_SKIP & 1024u) == 0u) {
+  if (LITE_TILES < 2u && (mesh || leaf > 0u || isTree) && (TUNE_SC_SKIP & 1024u) == 0u) {
     let up = dot(n, gq);
     let sn = seasonSnow(gq, gq, max(airHeight(ph) - geoidN(gq), 0.0), Ls, vec3f(0.5), 0u);
     let kU = select(smoothstep(0.5, 0.9, up), 0.6 * smoothstep(0.2, 0.8, up), isTree);
@@ -18710,7 +18773,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   var wetS = 0.0;
   var ripple = 0.0;
   // (PLAN-J8 J8-RP RP10, PLAN-PONT-ROUTES-AAA PR4: road's carriageway on ground and on bridge deck)
-  let isBridgeRoad = LITE_TILES != 2u && atBridgeMesh(at) && dot(n, gq) > 0.55;
+  let isBridgeRoad = LITE_TILES < 2u && atBridgeMesh(at) && dot(n, gq) > 0.55;
   let roadPaved = select(0.0, select(sv.cover, 1.0, isBridgeRoad), (sv.kind == 1.0 && !mesh && !isTree) || isBridgeRoad) * (1.0 - min(rwyPaved, 1.0));
   let paved = max(rwyPaved, roadPaved);
   let pavedAt = select(rwyAt, SC_AT, rwyPaved <= 0.0);
@@ -18821,8 +18884,8 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   let mu0g = dot(gq, Lp);
   let dirW = toBody(look);
   // (LITE_TILES 2: the bare ground, nothing standing on it — the trees', the walls', the lamps' light out of its kernel)
-  let mesh = LITE_TILES != 2u && atMesh(at);
-  let leaf = select(atLeaf(at), 0u, LITE_TILES == 2u);
+  let mesh = LITE_TILES < 2u && atMesh(at);
+  let leaf = select(atLeaf(at), 0u, LITE_TILES >= 2u);
   // (liteSkip 4096: the Sun's and the sky's light plain — their transmittances and shadows not read: a measure)
   let plainLight = (liteSkip() & 4096u) != 0u;
   // (EsunAir: through the air; Esun: and the eclipse's share — the direct light's and the bounce's)
@@ -18868,13 +18931,13 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   // (a tree: lit as windsockShade lights it — the Sun on its face, six tenths of the sky, not the ground's open sky and
   // bounce: they lit the crowns yellow —, its crown's underside in its own shade (the carving's occlusion, left out here),
   // the light through its thin edge against the Sun)
-  if (LITE_TILES != 2u && isTree) {
+  if (LITE_TILES < 2u && isTree) {
     let ao = 0.5 + 0.5 * clamp(0.5 + 0.5 * dot(n, gq), 0.0, 1.0);
     let rim = 1.0 - abs(dot(n, dirW));
     G = A / PI * (Eg * max(dot(n, Li), 0.0) * sqrt(ao) + sky * 0.6 * ao)
       + WS_T / PI * Eg * max(-dot(n, Li), 0.0) * rim * (0.3 + 0.7 * pow(max(dot(dirW, Li), 0.0), 4.0));
   }
-  if (LITE_TILES != 2u && glass > 0.0) {
+  if (LITE_TILES < 2u && glass > 0.0) {
     let F = 0.04 + 0.96 * pow(1.0 - clamp(abs(dot(n, dirW)), 0.0, 1.0), 5.0);
     G += glass * F * sky * 1.5 / PI;
   }
@@ -18896,7 +18959,7 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   }
   // (a building's glass, its zinc: the sky mirrored at a grazing look and the Sun's glint — windsockShade's —; its windows lit
   // at night)
-  if (LITE_TILES != 2u && bldS > 0.0) {
+  if (LITE_TILES < 2u && bldS > 0.0) {
     let c = clamp(-dot(dirW, n), 0.0, 1.0);
     let F = bldS + (1.0 - bldS) * pow(1.0 - c, 5.0);
     let r = reflect(dirW, n);
@@ -18968,7 +19031,7 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   }
   // (Q8 L10: the streets' lamps on the buildings' walls by them — their pools' light where the wall stands, three tenths of the ground's (half lit the walls brighter than the street, +65 % to the night's mean):
   // a wall faces the lamp across the street, not under it; a lit town, at night, near)
-  if (LITE_TILES != 2u && mesh && nearL && dark > 0.0 && lamp > 0.02) {
+  if (LITE_TILES < 2u && mesh && nearL && dark > 0.0 && lamp > 0.02) {
     let pl = sceneryLampLight(xyL);
     // (a pool lights the wall's foot: the lamp's head ~8 m up, its light on the wall falling with the height over it — a tower
     // lit whole by the pools at its foot stood white up to its top over Manhattan at night, brighter than its windows — Sam,
@@ -18982,7 +19045,7 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   }
   G += rwyLamps * (luminance(E) / PI) * mix(mix(0.6, 8.0, P.runways[17].y), RWY_LAMPS_NIGHT, dark);
   // (Q8 D1: a car's lamps at night — its headlights warm white, its tail lights red)
-  if (LITE_TILES != 2u) {
+  if (LITE_TILES < 2u) {
     let cg = atTag(at);
     // (PLAN-J8 J8-L: a far one's light its share of the pixel — the tag's fraction over 0.45 —; a near one's whole)
     if (cg > 4.99 && cg < 6.5) {
@@ -19005,7 +19068,7 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
     }
   }
   // (Q8 D1: a wind turbine's obstruction light — red at night, white by day, 40 flashes a minute, every farm in step)
-  if (LITE_TILES != 2u && atLamp(at)) {
+  if (LITE_TILES < 2u && atLamp(at)) {
     let on = select(0.0, 1.0, fract(P.runways[17].x / 1.5) < 0.35);
     // (a 2 kcd-class light, its block widened to a pixel and a half: its glow ~1 % of a runway lamp's per pixel: red, not burnt white)
     G += vec3f(1.0, 0.06, 0.03) * (luminance(E) / PI) * RWY_LAMPS_NIGHT * 0.012 * dark * on;
@@ -19445,9 +19508,9 @@ fn shadeLiteLight(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_
   let fy = earthFootOn(q, rd, squashed(toBody(P.camUp.xyz), ab), fp, nFoot);
   let at = rasterAttrAt(centre, k);
   let flags = u32(p1.z);
-  let isTree = LITE_TILES != 2u && (flags & 1u) != 0u;
-  let mesh = LITE_TILES != 2u && atMesh(at);
-  let bo = LITE_TILES != 2u && !isTree && (mesh || atLeaf(at) > 0u);
+  let isTree = LITE_TILES < 2u && (flags & 1u) != 0u;
+  let mesh = LITE_TILES < 2u && atMesh(at);
+  let bo = LITE_TILES < 2u && !isTree && (mesh || atLeaf(at) > 0u);
   var m: LiteMat;
   m.A = p0.xyz;
   m.n = octDecode(p1.xy);
@@ -19529,11 +19592,11 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
   if (tM <= 0.0) { tM = terrainRasterHint(centre); }
   let ray = rasterRay(pos, k);
   // (a bridge's box here: its deck met before the ground — the exact test, the scenery's BVH —, the rays' kernel's pixel)
-  if (LITE_TILES != 2u && HAS_SCENERY && terrainRasterBridge(centre) && sceneryDeckBefore(normalize(toBody(ray.look)), max(tM - 0.3, 0.0))) { return; }
+  if (LITE_TILES < 2u && HAS_SCENERY && terrainRasterBridge(centre) && sceneryDeckBefore(normalize(toBody(ray.look)), max(tM - 0.3, 0.0))) { return; }
   // (a tree the raster drew here — U2 —: met along the ray before the ground, its point the surface; missed, the ground's)
   var isTree = false;
   let treeId = terrainRasterId(centre);
-  if (LITE_TILES != 2u && treeId != 0u && (liteSkip() & 64u) == 0u) {
+  if (LITE_TILES < 2u && treeId != 0u && (liteSkip() & 64u) == 0u) {
     // (four per-pixel draws, the frame's — the blue noise's channels, independent —: the impostors' fade, their view's pick, their cover)
     let surface=terrainRasterTreeSurface(centre);
     var tt=-1.0;
@@ -19566,7 +19629,7 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
   if (anchored) { TILE_AT = tileAnchor(P.nearCam1.xyz + ray.rd * tH); }
   let hG = max(airHeight(ph) - geoidN(gq), 0.0);
   // (seen from under the near sea's water, all of the Earth's own ground gives way to its bed: a finished pixel, as shadeWater leaves it)
-  if (P.wake[0].y >= 1e6 && !isTree && (LITE_TILES == 2u || !terrainRasterMesh(centre))) {
+  if (P.wake[0].y >= 1e6 && !isTree && (LITE_TILES >= 2u || !terrainRasterMesh(centre))) {
     accum[idx] = vec4f(0.0, 0.0, 0.0, 1.0);
     moments[idx] = vec2f(rasterMark(0.0, 1.0), tM / EARTH_RM * bodyRadius(k));
     stamps[idx] = P.frame.x;
@@ -19592,7 +19655,7 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
   let fy = earthFootOn(q, rd, squashed(toBody(P.camUp.xyz), ab), fp, nFoot);
   // (the water first — liteWater —: a pixel of open deep sea left to shadeWater at once, its ground's material never read; the
   // sea's weight whole — under 15 km: over it shadeWater mixes the ground's colour in)
-  let meshW = LITE_TILES != 2u && terrainRasterMesh(centre);
+  let meshW = LITE_TILES < 2u && terrainRasterMesh(centre);
   var wat = vec4f(0.0);
   if (!meshW && !isTree && (liteSkip() & 1u) == 0u) {
     let dirW0 = toBody(ray.look);
@@ -19609,6 +19672,8 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
       stamps[idx] = P.frame.x;
       return;
     }
+    // (the near sea's own kernel: nothing past its way out — in a branch, system/wgsl-specialise.ts empties it; after a return it stayed)
+    if (LITE_TILES != 3u) {
     // (liteSkip 1073741824 — an A/B —: the open sea's ground read anyway, as before PLAN-MER-WEBGPU S2)
     let early = P.sea[1].w >= 0.999 && rasterWaterOn() && (liteSkip() & 1536u) == 0u && (liteSkip() & 1073741824u) == 0u;
     if (wat.w > 0.5 && early) {
@@ -19635,12 +19700,15 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
       stamps[idx] = P.frame.x;
       return;
     }
+    }
   }
+  if (LITE_TILES != 3u) {
   // BEGIN_LITE_SURFACE
   let at = rasterAttrAt(centre, k);
   let G = liteSurface(gq, q, ph, rd, ray.look, tM, fp, fx, fy, tn, hG, Ls, Lp, Li, E, isTree, anchored, at);
   liteEpilogue(gid.xy, idx, centre, pos, G, rd, tH, tM, Ls, E, k, meshW, isTree, wat, gq, hG, at);
   // END_LITE_SURFACE
+  }
 }
 
 // The image while the scene's tracer compiles (renderer.skyFillOn — its main: two minutes on a Windows PC, the driver's

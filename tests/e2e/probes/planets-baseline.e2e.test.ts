@@ -56,7 +56,7 @@ describe.skipIf(!E2E)("P0: every world's cost and look in the same four views", 
       width: 1600,
       height: 1000,
       lang: "fr",
-      hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`,
+      hash: `scene=${encodeURIComponent("game:world")}`,
       tiles: true,
     });
     await app.js(`(() => { Object.assign(__bh.settings, { showFps: true, autosave: false }); return 1; })()`);

@@ -89,7 +89,7 @@ describe.skipIf(!E2E)("the Sun's disc", () => {
   const figures: Record<string, unknown> = {};
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 1280, height: 720, tiles: true });
+    app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 1280, height: 720, tiles: true });
     app.steps(VIEWS.map((v) => v.name));
   }, 900_000);
   afterAll(() => {
@@ -120,10 +120,10 @@ describe.skipIf(!E2E)("the Sun's disc", () => {
       await app.step(name);
       // (back by the Earth's own scene, the time held: from one of these views to the next, the camera was once left at 0.9999 c — an image
       // all black, no fault of the Sun's)
-      await app.js(`(__bh.preset("Earth: the Blue Marble"), __bh.settings.animate = false, __bh.touch(), 1)`);
+      await app.js(`(__bh.preset("game:world"), __bh.settings.animate = false, __bh.touch(), 1)`);
       await Bun.sleep(500);
       await app.js(`(() => { document.body.classList.add("hide-ui");
-        __bh.presets["SD"] = { ...__bh.presets["Earth: the Blue Marble"], animate: true, ship: false, target: "sun", fov: 50, traffic: false,
+        __bh.presets["SD"] = { ...__bh.presets["game:world"], animate: true, ship: false, target: "sun", fov: 50, traffic: false,
           dynamicResolution: false, dof: false, lookProfile: "neutral", ...${JSON.stringify(v.set)}, pose: ${JSON.stringify({ ...v.pose, off: [0, 0] })} };
         __bh.preset("SD"); return 1; })()`);
       await app.settled(60_000);

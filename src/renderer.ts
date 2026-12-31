@@ -576,6 +576,7 @@ const VARIANT_ENTRY = {
   shadeMark: "shadeMark",
   shadeLite: "shadeLite",
   shadeLiteBare: "shadeLiteBare",
+  shadeLiteUnder: "shadeLiteUnder",
   shadeLiteFinish: "shadeLiteFinish",
   shadeLiteLight: "shadeLiteLight",
   shadeLiteLightBare: "shadeLiteLightBare",
@@ -1216,6 +1217,17 @@ export class Renderer {
   /** the camera's last place on the Earth [its radii] and when [ms]: its velocity measured from frame to frame */
   private eyeTrack: { c: Vec3; at: number } | null = null;
   streamingState = { leadM: 0, lookAheadSeconds: 6, gazeM: 0 };
+  /** Whether a craft is drawn in this image, ours or another's: the one answer for the pass that draws it and for all that read its image after. */
+  private craftDrawn(s: Settings) {
+    return (s.ship || this.craftsShown) && this.ship.ready && !this.debugSkipShip;
+  }
+  /** The craft's image in this target, for what is laid over it, under it or round it; null: none drawn now — the image is still the last one's, whose
+   *  outline showed round nothing (31 Dec 2026, the Golden Gate filmed on a rented card; tests/craft-image.test.ts, e2e craft-hidden). */
+  private craftImage(t: Target, s: Settings) {
+    if (!this.craftDrawn(s)) return null;
+    const c = this.ship.target(t.hdr);
+    return { image: c.resolved, scene: c.scene, rect: this.ship.rectFor(t.hdr), dist: c.box?.mot ?? null };
+  }
   /** the spectator's view holds the flown ship (near enough to draw) */
   private get shipInView() {
     return !!this.shipPlace && this.shipPlace.dist < 2e4;
@@ -3373,14 +3385,8 @@ export class Renderer {
   ) {
     if (!s.telescope || !this.deepSky.active) return;
     const cam = this.lastCam ?? cameraFrame(s);
-    const ship =
-      (s.ship || this.craftsShown) && this.ship.ready
-        ? {
-            view: this.ship.target(t.hdr).resolved.createView(),
-            scene: this.ship.target(t.hdr).scene.createView(),
-            rect: this.ship.rectFor(t.hdr),
-          }
-        : null;
+    const craft = this.craftImage(t, s);
+    const ship = craft && { view: craft.image.createView(), scene: craft.scene.createView(), rect: craft.rect };
     this.deepSky.encode(
       enc,
       s,
@@ -3419,14 +3425,8 @@ export class Renderer {
     const cv = this.context.canvas as HTMLCanvasElement;
     const css = Math.max(cv.clientWidth || cv.width, 1);
     const shown = toCanvas ? css : this.offline ? this.displayView(t, cv.width, cv.height, true)[0] * css : css;
-    const ship =
-      (s.ship || this.craftsShown) && this.ship.ready
-        ? {
-            view: this.ship.target(t.hdr).resolved.createView(),
-            scene: this.ship.target(t.hdr).scene.createView(),
-            rect: this.ship.rectFor(t.hdr),
-          }
-        : null;
+    const craft = this.craftImage(t, s);
+    const ship = craft && { view: craft.image.createView(), scene: craft.scene.createView(), rect: craft.rect };
     this.chart.encode(
       enc,
       view,
@@ -5482,7 +5482,7 @@ export class Renderer {
       s.hotFlow || s.jet ? Math.max(0.05, s.polFraction) : 0.117,
       s.band === "230GHz" ? 1 : 0,
       this.beamSetup(s, target)?.level ?? 0,
-      (s.ship || this.craftsShown) && this.ship.ready ? 1 : 0,
+      this.craftDrawn(s) ? 1 : 0,
       this.dofOn(s, target) ? 1 : 0,
       // (the sharpening, RCAS — the live view and its refining; the instrument's beam left soft)
       s.sharpen,
@@ -7119,6 +7119,8 @@ export class Renderer {
       shadeLite: GPUComputePipeline | null;
       /** shadeLite for the bare ground's tiles (trace.wgsl LITE_TILES 2; system/lite-tiles.ts) */
       shadeLiteBare: GPUComputePipeline | null;
+      /** … for those under the near sea's image (LITE_TILES 3): compiled where that sea is drawn */
+      shadeLiteUnder: GPUComputePipeline | null;
       /** shadeLite's finishing pass — the air and the clouds before its surfaces (trace.wgsl shadeLiteFinish; withLiteSplit) */
       shadeLiteFinish: GPUComputePipeline | null;
       /** shadeLite deferred's light kernel (trace.wgsl shadeLiteLight; tracer-source.ts withLiteDeferred) */
@@ -7188,6 +7190,7 @@ export class Renderer {
       | "shadeMark"
       | "shadeLite"
       | "shadeLiteBare"
+      | "shadeLiteUnder"
       | "shadeLiteFinish"
       | "shadeLiteLight"
       | "shadeLiteLightBare"
@@ -7211,6 +7214,7 @@ export class Renderer {
       shadeMark: null,
       shadeLite: null,
       shadeLiteBare: null,
+      shadeLiteUnder: null,
       shadeLiteFinish: null,
       shadeLiteLight: null,
       shadeLiteLightBare: null,
@@ -7247,6 +7251,7 @@ export class Renderer {
         shadeMark: null,
         shadeLite: null,
         shadeLiteBare: null,
+        shadeLiteUnder: null,
         shadeLiteFinish: null,
         shadeLiteLight: null,
         shadeLiteLightBare: null,
@@ -7282,6 +7287,7 @@ export class Renderer {
           (!v.shadeMark ||
             !v.shadeLite ||
             (liteByTiles(key) && (!v.shadeLiteBare || (this.liteDeferred && !v.shadeLiteLightBare))) ||
+            (this.liteUnderWanted(key) && !v.shadeLiteUnder) ||
             (this.earthRasterKey(key) && (!v.shadeWater || (this.seaWaterOpenOn && !v.shadeWaterOpen) || (this.cloudPass && !v.clouds))))))
     )
       this.realtimeCascade(key, v);
@@ -7707,7 +7713,7 @@ export class Renderer {
     compile: (entry: "shadeLite" | "shadeLiteFinish" | "shadeLiteLight") => Promise<GPUComputePipeline | null>,
   ): Promise<GPUComputePipeline | null> {
     // (its tiles' two small pipelines asked now, in long before it)
-    if (liteByTiles(key)) this.liteTiles ??= new LiteTiles(this.device, this.paramBuf, PARAMS.runways);
+    if (liteByTiles(key)) this.liteTiles ??= new LiteTiles(this.device, this.paramBuf, PARAMS.runways, PARAMS.wake);
     const fin = slot.shadeLiteFinish ?? (await compile("shadeLiteFinish"));
     slot.shadeLiteFinish = fin;
     if (!fin) return null;
@@ -7720,7 +7726,10 @@ export class Renderer {
     }
     const lite = await compile("shadeLite");
     // (the pipeline may be another key's already — pipelineMemo —, its bare ground's kernel in: kept)
-    if (lite) this.liteFinishOf.set(lite, { finish: fin, light, tiles: liteByTiles(key), bare: this.liteFinishOf.get(lite)?.bare ?? null });
+    if (lite) {
+      const had = this.liteFinishOf.get(lite);
+      this.liteFinishOf.set(lite, { finish: fin, light, tiles: liteByTiles(key), bare: had?.bare ?? null, under: had?.under ?? null });
+    }
     return lite;
   }
   /** a material's kernel's companions: its finishing pass, its light's; whether it is launched over the screen's tiles (trace.wgsl
@@ -7732,24 +7741,34 @@ export class Renderer {
       light: GPUComputePipeline | null;
       tiles: boolean;
       bare: { material: GPUComputePipeline; light: GPUComputePipeline | null } | null;
+      /** the kernel of the tiles under the near sea's image, once compiled; the bare ground's shades them until then */
+      under: GPUComputePipeline | null;
     }
   >();
   /** the ground's tiles sorted: the bare ones to their lighter kernel (system/lite-tiles.ts) */
   private liteTiles: LiteTiles | null = null;
   /** a measuring lever: false, every tile to the whole kernel */
   liteBareOn = true;
+  /** a measuring lever: false, the tiles under the near sea's image left to the bare ground's kernel, as before 31 Dec 2026 */
+  liteUnderOn = true;
+  /** whether a key's ground wants the kernel of the tiles under the near sea's image: that image there, hiding something */
+  private liteUnderWanted(key: number) {
+    return this.liteUnderOn && liteByTiles(key) && (this.nearSea?.covers ?? 0) > 0;
+  }
   /** the last frame's tiles by kernel, read back (a diagnostic: probes/earth-views-ab) */
-  async liteTileCounts(): Promise<{ bare: number; rest: number; all: number } | null> {
+  async liteTileCounts(): Promise<{ bare: number; rest: number; under: number; all: number } | null> {
     const l = this.live?.liteTiles;
     if (!l) return null;
-    const stage = this.device.createBuffer({ size: 8, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const stage = this.device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
     const enc = this.device.createCommandEncoder();
     enc.copyBufferToBuffer(l.out, 32, stage, 0, 8);
+    enc.copyBufferToBuffer(l.low, 32, stage, 8, 8);
     this.device.queue.submit([enc.finish()]);
     await stage.mapAsync(GPUMapMode.READ);
-    const [bare, rest] = new Uint32Array(stage.getMappedRange().slice(0));
+    const [bare, rest, under] = new Uint32Array(stage.getMappedRange().slice(0));
     stage.destroy();
-    return { bare: bare!, rest: rest!, all: l.n };
+    // (under: those tried there first, the ones it left counted among the bare too)
+    return { bare: bare!, rest: rest!, under: under!, all: l.n };
   }
   /** a water kernel with its finishing pass (the staged water's E2 — tracer-source.ts withWaterReflDeferred): where the sea's
    *  reflections are deferred, shadeWaterFinish compiled first and kept with it — the water's pixels would be left without their
@@ -7978,6 +7997,7 @@ export class Renderer {
       | "shadeMark"
       | "shadeLite"
       | "shadeLiteBare"
+      | "shadeLiteUnder"
       | "shadeLiteFinish"
       | "shadeLiteLight"
       | "shadeLiteLightBare"
@@ -8038,6 +8058,12 @@ export class Renderer {
         const pair = slot.shadeLite && this.liteFinishOf.get(slot.shadeLite);
         if (pair && slot.shadeLiteBare && (!this.liteDeferred || slot.shadeLiteLightBare))
           pair.bare = { material: slot.shadeLiteBare, light: slot.shadeLiteLightBare };
+      }
+      // (the ground hidden under the near sea: where that sea is drawn alone, one kernel less elsewhere)
+      if (this.liteUnderWanted(key) && !slot.shadeLiteUnder) {
+        slot.shadeLiteUnder = await compile("shadeLiteUnder");
+        const pair = slot.shadeLite && this.liteFinishOf.get(slot.shadeLite);
+        if (pair && slot.shadeLiteUnder) pair.under = slot.shadeLiteUnder;
       }
       if (!slot.discs && this.discsOwn(key)) slot.discs = await compile("discs");
       // (the open sea's water — PLAN-MER-WEBGPU S3 —: shadeWater shades every pixel meanwhile)
@@ -8188,6 +8214,7 @@ export class Renderer {
       | "shadeMark"
       | "shadeLite"
       | "shadeLiteBare"
+      | "shadeLiteUnder"
       | "shadeLiteFinish"
       | "shadeLiteLight"
       | "shadeLiteLightBare"
@@ -8264,6 +8291,7 @@ export class Renderer {
       | "shadeMark"
       | "shadeLite"
       | "shadeLiteBare"
+      | "shadeLiteUnder"
       | "shadeLiteFinish"
       | "shadeLiteLight"
       | "shadeLiteLightBare"
@@ -8333,6 +8361,7 @@ export class Renderer {
       | "shadeMark"
       | "shadeLite"
       | "shadeLiteBare"
+      | "shadeLiteUnder"
       | "shadeLiteFinish"
       | "shadeLiteLight"
       | "shadeLiteLightBare"
@@ -8385,7 +8414,7 @@ export class Renderer {
               ? this.liteDeferred
                 ? this.liteMatLayout
                 : this.liteLayout
-              : entryPoint === "shadeLiteBare"
+              : entryPoint === "shadeLiteBare" || entryPoint === "shadeLiteUnder"
                 ? this.liteDeferred
                   ? this.liteMatLayout
                   : this.liteLayout
@@ -9491,9 +9520,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       // (its tiles sorted first — system/lite-tiles.ts —: the bare ground's to their lighter kernel, the sky's to none)
       const view = this.terrainRaster?.view;
       if (pair?.tiles) {
-        this.liteTiles ??= new LiteTiles(this.device, this.paramBuf, PARAMS.runways);
+        this.liteTiles ??= new LiteTiles(this.device, this.paramBuf, PARAMS.runways, PARAMS.wake);
         // (its own small pipelines, asked at its making: a few ms)
         if (!this.liteTiles.ready || !view) return;
+        // (the near sea's reach as this frame's parameters have it: 0, nothing hidden)
+        const under = this.liteUnderOn && this.paramsF[PARAMS.wake + 1]! > 0 ? pair.under : null;
         const lists = this.liteTiles.encode(enc, this.prof.pass("earth lite: tiles"), t.liteTiles, {
           width: t.width,
           height: t.height,
@@ -9502,6 +9533,18 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           seen: hint,
           view,
           stamps: t.stamps,
+          frame: this.paramsU[PARAMS.frame]!,
+          low: under
+            ? (launch) => {
+                const up = enc.beginComputePass(this.prof.pass("earth lite: under the near sea"));
+                up.setPipeline(under);
+                up.setBindGroup(0, this.hintBindFor(t, hint));
+                up.setBindGroup(1, this.liteDeferred ? lb.mat! : lb.lite);
+                up.dispatchWorkgroupsIndirect(launch, 0);
+                up.end();
+              }
+            : null,
+          again: () => this.prof.pass("earth lite: tiles left"),
         });
         if (!lists) return;
         t.liteTiles = lists;
@@ -10808,9 +10851,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     }
     const r0 = t.gather.size > 16 ? 1 : 0; // index of the resolve pass (live view: after the gather pass)
     // (the bloom's levels only when something reads them: the glow, the lens flare's ghosts, an
-    // instrument's beam; its upsampling only for the glow — the display weighs it by the glow's 0)
+    // instrument's beam, the depth of field's taps — without them, the glow at 0, its blur was black: 31 Dec 2026 —; its upsampling only for
+    // the glow — the display weighs it by the glow's 0)
     const glow = !s || s.bloom > 0;
-    const downs = glow || !s || s.lensFlare > 0 || !!this.beamSetup(s, t);
+    const downs = glow || !s || s.lensFlare > 0 || !!this.beamSetup(s, t) || this.dofOn(s, t);
     t.postPasses.forEach((p, i) => {
       const label = p.label ?? "post";
       const skip = (label.startsWith("bloom down") && !downs) || (label.startsWith("bloom up") && !glow);
@@ -10826,7 +10870,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       const trace = s && i === r0 && t === this.live ? this.colTraceFrame(enc, t) : null;
       // (the craft drawn: PLAN-J1 J1-5 — on the live image, into the scene before the history — with the occlusion depth it is
       // tested and written against, made first —; elsewhere composited after it, as before)
-      const shipOn = !!s && i === r0 && (s.ship || this.craftsShown) && this.ship.ready && !this.debugSkipShip;
+      const shipOn = !!s && i === r0 && this.craftDrawn(s);
       const inScene = shipOn && t === this.live && this.shipInScene && this.ship.composeReady;
       if (s && i === r0 && t === this.live) this.craftMotionOn = false;
       // the occlusion depth the raster passes below test against (Z-P1: fresh, not the stale pixels' own)
@@ -11731,7 +11775,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         sh: this.ship.shBuf,
         // (as shown: no more than a picture exposed for them has)
         flood: Math.min(this.padFlood?.lux ?? 0, 1 / (2 ** this.ev(s) * this.luxUnit)),
-        craft: this.ship.ready ? { image: this.ship.target(t.hdr).resolved, rect: this.ship.rectFor(t.hdr) } : null,
+        craft: this.craftImage(t, s),
         depth: this.launchDepth ?? t.sceneDepth,
         depthSize: [t.width, t.height],
         clouds: this.cloudPassDrawn && t.cloudA && t.cloudB ? [t.cloudA, t.cloudB] : null,
@@ -14881,6 +14925,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       shadeMark: t("the ground's rays"),
       shadeLite: t("the ground's material"),
       shadeLiteBare: t("the ground's material"),
+      shadeLiteUnder: t("the ground's material"),
       shadeLiteFinish: t("the ground's material"),
       shadeLiteLight: t("the ground's material"),
       shadeLiteLightBare: t("the ground's material"),
@@ -17123,6 +17168,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const outTex = this.context.getCurrentTexture();
     this.encodeDisplay(enc, t, this.canvasPipeline, outTex.createView());
     this.lastMPerM = 1476.625 * (s.massSolar || 1);
+    const craft = this.craftImage(t, s);
     // (the GIS drape: over the displayed image, on its ground — PLAN-GIS-VIEWER-AAA G2, PLAN-GIS-LUNE-MARS-AAA LM2)
     if (this.gisDrapeShown && this.gisDrapeP)
       this.gisDrapeP.encode(
@@ -17142,9 +17188,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         // (the profiler's row asked only when the pass is encoded: an unwritten one would read as a time)
         () => this.prof.pass("gis drape").timestampWrites,
         // (V1, the GIS in flight: the craft drawn after the history kept over the drape)
-        (s.ship || this.craftsShown) && this.ship.ready && !this.debugSkipShip
-          ? { tex: this.ship.target(t.hdr).resolved, mask: this.ship.target(t.hdr).scene, rect: this.ship.rectFor(t.hdr) }
-          : null,
+        craft && { tex: craft.image, mask: craft.scene, rect: craft.rect },
       );
     // (the GIS lines at their height — the timed tracks, PLAN-DRONE-AAA D1 —: over the drape, hidden by the scene's depth, off the craft)
     if (this.gisLinesShown && this.gisLinesP)
@@ -17160,15 +17204,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         this.lastMPerM,
         this.hdrActive,
         () => this.prof.pass("gis lines").timestampWrites,
-        (s.ship || this.craftsShown) && this.ship.ready && !this.debugSkipShip
-          ? {
-              tex: this.ship.target(t.hdr).resolved,
-              mask: this.ship.target(t.hdr).scene,
-              rect: this.ship.rectFor(t.hdr),
-              // (its distances where it is only partly drawn: a line before the tower's lattice seen — D3, 10 Dec 2026)
-              dist: this.ship.target(t.hdr).box?.mot ?? null,
-            }
-          : null,
+        // (its distances where it is only partly drawn: a line before the tower's lattice seen — D3, 10 Dec 2026)
+        craft && { tex: craft.image, mask: craft.scene, rect: craft.rect, dist: craft.dist },
       );
     this.encodeTerrainRasterInspector(enc, t, outTex, s);
     this.encodeEotsInset(enc, outTex);

@@ -1,5 +1,5 @@
 // What runs on each machine of the lab, at a glance — this Mac and the others over ssh (scripts/lib/lab-hosts.ts:
-// kerr-mini, the Mac mini; louis-pc, the Windows PC):
+// kerr-mini, the Mac mini):
 //   - its Chrome (scripts/lib/chrome-lock.ts: one at a time): who holds it, since when, who waits;
 //   - the Chrome processes really alive (a leftover shows here);
 //   - the flight lab's campaigns (scripts/flightlab.ts registers each in ~/.kerr-lab/runs/): the scenario
@@ -10,7 +10,7 @@
 //   - its heat (docs/THERMAL.md): the latest snapshot and the last 15 minutes as a series.
 //
 //   bun scripts/lab-monitor.ts                 every machine, once
-//   bun scripts/lab-monitor.ts --host louis-pc  this Mac and that one only
+//   bun scripts/lab-monitor.ts --host kerr-mini this Mac and that one only
 //   bun scripts/lab-monitor.ts --watch [s]     refreshed every s seconds (5)
 //   bun scripts/lab-monitor.ts --local         this Mac only
 //   bun scripts/lab-monitor.ts --json          the state as JSON (what the other machines answer over ssh)
@@ -26,6 +26,7 @@ import { type ThermalBrief, type ThermalSeries, thermalLine, thermalNow, thermal
 
 const argv = process.argv.slice(2);
 const only = takeHost(argv);
+if (only) labHost(only); // (one gone from the lab: said, not an empty list)
 // (run from a runner's base — over ssh, --json —: that runner's folder; else this machine's default one)
 const HERE = resolve(import.meta.dir, "..");
 const RUNNER_DIR = basename(HERE) === "base" ? resolve(HERE, "..") : join(homedir(), process.env.KERR_REMOTE_DIR ?? "kerr-runner");

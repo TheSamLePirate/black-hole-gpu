@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FROM, leaveFrom, manifestOf, misfits, readManifest, sendTree, takeFrom } from "../scripts/lib/manifest";
+import { FROM, leaveFrom, manifestOf, misfits, notSent, readManifest, sendTree, takeFrom } from "../scripts/lib/manifest";
 
 // The tree sent to kerr-mini (scripts/remote.ts): one session at a time, and the run's copy is that session's tree (28 Dec 2026: two
 // sessions sent at once, a run was played on another branch's code, another showed a blank page).
@@ -82,6 +82,18 @@ test("whose tree the base holds: said once, and no more after a send that does n
   for (const f of readdirSync(join(d, "base"))) if (!tree.has(f)) rmSync(join(d, "base", f));
   expect(existsSync(join(d, "base", FROM))).toBe(false);
   expect(sh(takeFrom(d))).toBe("");
+  rmSync(d, { recursive: true, force: true });
+});
+
+test("a script git ignores named in a command: said before anything is sent; the others, a folder for results, a word that is no file: not", () => {
+  const d = dir();
+  Bun.spawnSync(["git", "init", "-q", d]);
+  mkdirSync(join(d, "e2e/out"), { recursive: true });
+  for (const f of ["e2e/zz-look.test.ts", "e2e/new.test.ts"]) writeFileSync(join(d, f), "");
+  writeFileSync(join(d, ".gitignore"), "e2e/zz-*\nout\n");
+  const words = ["E2E=1", "bun", "test", "./e2e/new.test.ts", "'e2e/zz-look.test.ts'", "e2e/gone.test.ts", "--out", "e2e/out"];
+  expect(notSent(words, d)).toEqual(["e2e/zz-look.test.ts"]);
+  expect(notSent(words.slice(0, 4), d)).toEqual([]);
   rmSync(d, { recursive: true, force: true });
 });
 

@@ -593,7 +593,11 @@ export default {
       name: "miller",
       nu: true,
       do: async (t) => {
-        await scene(t, "Miller: Gargantua over the sea");
+        // (a scene to look at since 31 Dec 2026: the Ranger put on its sea)
+        await t.js(
+          `(__bh.presets["miller aboard"] = { ...__bh.presets["Miller: Gargantua over the sea"], ship: true, vessel: "ranger", shipMount: "dorsal" }, 1)`,
+        );
+        await scene(t, "miller aboard");
         await t.set({ damage: false });
         await t.freeze();
         await t.ready(120_000);

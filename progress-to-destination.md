@@ -403,6 +403,112 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-31 02:50 UTC — Les ponts célèbres n'ont plus d'immeubles sur leurs tours (§7, §19)
+
+- Contribution à la destination : un seul objet pour une chose du monde ; la structure du pont fait foi, pas sa copie dans les bâtiments.
+- Réalisé (`fix/tours-ponts`) : le pied des tours des ponts suspendus et à haubans du catalogue rejoint les masques des bâtiments, et d'eux seuls : les arbres et les lampes restent ; marge plus large pour Normandie, Millau et Akashi. `room-held-told-explore` ne dépend plus de la vitesse de la machine.
+- Preuves : `tests/bridge-tower-masks.test.ts` (tours écartées et voisins gardés, aux positions d'Overture) ; e2e `bridge-towers` au Golden Gate, à Tancarville et à Normandie, avant et après.
+- Limites : nos tours restent à 20–35 m des vraies sur trois ponts (registre). Coût non mesuré ; dix-sept contours de plus dans un tri existant.
+- Suite : le film du Golden Gate.
+
+### 2026-12-31 01:35 UTC — Une scène qui montre quelque chose s'ouvre à la caméra, sans appareil (§19 ; branche `feat/scenes-genre`)
+
+- Contribution à la destination : l'expérience complète (§19) ; ce que fait une scène est déclaré une fois et lu par tous.
+- Réalisé : chaque scène dit son genre (`src/settings.ts` `SCENES` : regarder, piloter, visiter) ; 39 vues perdent le Ranger, 19 sont recadrées, redatées ou éclaircies. Le monde où l'on pose un appareil est séparé des scènes (`game:world`). « Prendre un appareil » dans la barre et l'aide des touches ; un avion n'est donné que dans l'air de la Terre. Quatre défauts réglés : la caméra gardait le monde de la scène d'avant ; « CRAFT LOST » restait sur la scène suivante ; la Lune cachée par la Terre y dessinait un carré net ; au premier lancement, une vue au sol pouvait rester penchée (`load/wait-rail.ts`). `scripts/gallery.ts` ne prend plus d'images noires derrière l'écran-titre.
+- Preuves : `tests/scene-kind`, `scene-hold`, `scene-saves`, `disc-behind` (avec leurs témoins) ; e2e `scene-kinds` sur kerr-mini, 4 sur 4 : 94 vues ouvertes depuis un vol, rien du vol n'y reste. Les 39 avant/après regardées à pleine taille : `docs/progress/scenes-sans-appareil/`.
+- Accord de Sam sur les 39 images (31 déc.) ; [40 vignettes de la galerie](docs/progress/scenes-sans-appareil/vignettes.jpg) et 11 grandes images du titre refaites. E2e `wait-rail` 5 sur 5 et `scene-kinds` 4 sur 4 après la fusion. Le Kerr Bench garde le Ranger, l'heure et l'exposition d'avant : ses chiffres restent comparables.
+- Suite : l'analyse du départ des e2e ; « Croissant sur les Alpes » et la mer peu profonde de Miller à recadrer, les crevasses de Mann à revoir.
+
+### 2026-12-31 02:15 UTC — Le sol caché sous la mer proche ne coûte plus son noyau entier (branche `perf/rivage`)
+
+- Contribution à la destination : ne calculer que ce que l'image montre (§7, §8) ; palier de 24 images/s de kerr-mini.
+- Réalisé : les tuiles du sol toutes sous l'image de la mer proche passent par un noyau de 1,0 millier de lignes au lieu de 3,7 (`shadeLiteUnder`, `trace.wgsl` `LITE_TILES` 3) ; une tuile dont un pixel n'est pas tout en eau revient au noyau du sol nu (`system/lite-tiles.ts settle`).
+- Preuves : `sea-under` (M1 Max), même image bit pour bit, défaut injecté vu ; kerr-mini, −4,3 ± 0,3 ms sur 54,8 en eau seule, −2,4 ± 0,3 sur 69,9 à la plage (run `under-1`).
+- M1 Max, mesuré bridé par la chaleur, témoin pas neutre : gain entre 1,3 et 2,5 ms sur 27,8 (eau seule) et 36,9 ms (plage).
+- Limites : le plafond du poste était de 8,6 ms. À lui seul, ce lot n'atteint pas les 24 images/s.
+- Suite : la surface de l'eau trop finement découpée vue de haut, et dessinée deux fois à moins de 40 m (PLAN-MER-OPTIM, P6).
+
+### 2026-12-31 02:40 UTC — Un programme hors du jeu passe par la file des deux Macs (§8 : des mesures non faussées)
+
+- Contribution : Kerr (Rust) dessinait sur les deux Macs sans que les e2e le sachent ; deux rendus sur un GPU faussent les mesures des deux.
+- Réalisé : `scripts/lab-run.ts` (installé en `~/.kerr-lab/bin/file-labo`) attend son tour, tient `chrome.lock` sous son nom, rend la place quelle
+  que soit la fin, avec `--max`, `--calm` et `--host kerr-mini` (un travail du runner). Mode d'emploi : docs/E2E.md §2.
+- Preuve : `tests/lab-run.test.ts` (5 tests : attente derrière un Chrome de test, code de sortie, imbrication, dépassement et arrêt, calme) ; essai
+  réel sur les deux Macs, avec attente derrière un e2e en cours.
+- Limites : la file n'écarte pas les compilations. Un `lab-run` tué par SIGKILL laisse son programme en vie, verrou rendu.
+
+### 2026-12-31 01:40 UTC — La dernière image d'un appareil ne reste plus à l'écran (§7, §19)
+
+- Contribution à la destination : une seule réponse à « un appareil est-il dessiné dans cette image ? », pour la passe qui le dessine et pour tous ses lecteurs.
+- Réalisé (`fix/contour-appareil-cache`) : `craftDrawn` et `craftImage` (`src/renderer.ts`) ; l'affichage, le ciel profond, les cartes, les calques SIG et les effets de décollage passent par eux. Avant, l'affichage posait encore la dernière image d'un appareil
+  caché : le contour du Ranger de `game:artemis`, reconnu par Sam sur le film du Golden Gate.
+- Preuves : cause mesurée sur le M1 Max (l'historique effacé, le trait reste ; la texture vidée, il part) ; e2e `craft-hidden`, dix cas sur dix à 0 pixel, le défaut remis exprès vu à chaque fois (378 à 13 865 pixels), l'ancien code en échec sur les neuf vues et sur la coupe du film (première version du test) ; `tests/craft-image.test.ts`, deux témoins positifs.
+- Aussi : la profondeur de champ avec le halo à 0 ne rend plus une vue noire (`encodePost`) ; un cas de `craft-hidden` montre un calque SIG et une trace, l'appareil caché ; `gis-flight` vert sur kerr-mini.
+- Aussi : `room-held-explore` ne dépend plus de la vitesse de la machine (dix passages, dont un en `--parallel` : mêmes chiffres) ; il avait bloqué une mise en ligne.
+- Limites : les flammes d'un décollage regardé sans appareil après un vol étaient atteintes aussi, lu dans le code et pas vu. Coût non mesuré ; aucune passe ajoutée.
+- Suite : le film de 18 s sur kerr-mini, une fois le cadrage choisi. Huit autres défauts vus au Golden Gate sont au [registre](docs/PROBLEMES-A-REGLER.md).
+
+### 2026-12-31 02:00 UTC — Le fond de la mer proche suit un œil qui saute (branche `fix/fond-saut`)
+
+- Contribution à la destination : le fond appartient au lieu où l'on est, sans erreur après une coupe de caméra (§7).
+- Réalisé : un saut vers l'ouest plus large qu'un carré du fond faisait échouer sa lecture à chaque image ; le carré est lu en entier (`src/sea/near/squares.ts`).
+- Preuves : `tests/bed-squares.test.ts`, sept sauts, échoue sans le correctif. Trouvé par l'e2e `sea-under` (branche `perf/rivage`), pas encore rejoué avec le correctif.
+- Limites : le cas d'un avion qui ralentit après un vol plein ouest est déduit du code, pas vu.
+
+### 2026-12-31 02:01 UTC — L'alarme du train oublié sonne de nouveau pour le Ranger et la navette (`fix/alarme-train`)
+
+- Contribution à la destination : des alarmes qui disent vrai pendant tout le parcours du joueur (§19).
+- Réalisé : `src/game/gear-warn.ts` a un seuil de vitesse pour les deux appareils qui planent, 200 m/s ; les avions gardent 98 m/s. La hauteur ne change pas (152 m sol).
+- Prouvé par le vol simulé : du 16 novembre au 31 décembre, l'alarme ne sonnait jamais dans un plané vers Edwards, posé sur le ventre compris (175 et 154 m/s à 152 m). Elle laisse maintenant 36 et 25 s ; le train sort en 8 s. `tests/gear-warn.test.ts` échoue sans le correctif.
+- L'e2e `gear` cherchait encore l'ancienne règle ; adapté, 3 sur 3 sur kerr-mini (31 déc., 02:48 UTC). Un passage bas en palier ne déclenche pas l'alarme ; coupée, elle ne resonne qu'à la descente suivante.
+- Limites : un seul plané par appareil, vers Edwards, sans vent.
+
+### 2026-12-31 01:30 UTC — Un rivage juste quel que soit l'ordre d'arrivée du relief (branche `fix/pointe-almanarre`)
+
+- Contribution à la destination : le sol appartient au monde, pas à l'ordre des téléchargements (§7) ; données préparées avant l'image.
+- Réalisé : le LiDAR de l'IGN, interpolé en rampes au-dessus de l'eau, est jugé aussi par les hauteurs de la tuile elle-même ramenées au trait de côte (`earth-tiles.ts judgedBy`), plus seulement par ce qui est déjà dessiné. Une tuile raccordée à sa voisine est redessinée quand cette voisine est corrigée sur place
+  (`tile-seams.ts edgesOf`).
+- Preuves : dans la page où la pointe de l'Almanarre se voit, la tuile fautive jugée avec 0 case à la mer sur 256, 206 une fois tout chargé ; la redemander seule efface la pointe ([avant, après](docs/progress/mer-proche/pointe-almanarre-avant-apres.jpg)). E2e `relief-arrival`, qui échoue sans le correctif.
+  Tests `ign-lidar-sea` et `tile-seams`. Sept rivages bas comparés dans les deux relevés : quais, digues et brise-lames gardent leur hauteur ([planche](docs/progress/mer-proche/lidar-quais-eau-seule.jpg), en rouge ce qui est retiré : Saint-Malo, Honfleur, Hyères).
+- Relu au dernier moment (31 déc., 01:44 UTC, M1 Max), sans puis avec le correctif. L'Almanarre : 2 passages dont 1 avec la pointe (10,4 et 14,7 m au-dessus de la mer), puis aucune en 4 passages. Porquerolles et Bora Bora : aucune pointe, sans comme avec. Relevés demandés à l'IGN par arrivée : 564 et 566 sans, 557 avec
+  à l'Almanarre ; 552 dans les deux cas à Porquerolles ; aucun à Bora Bora. 1017 tests proches verts, aucun explorateur touché.
+- Limites : le défaut ne vient pas à chaque arrivée. Une tuile de rivage peut demander un second relevé à l'IGN ; le compte par arrivée n'en montre pas davantage. Le tablier des ponts n'est pas dans ce relevé.
+
+### 2026-12-31 00:55 UTC — Le bord de l'image lit son propre sol (branche `fix/bord-image`)
+
+- Contribution à la destination : une surface finale juste sur toute l'image (§7), que l'eau, l'air et les reflets relisent.
+- Réalisé : la lecture du sol dessiné bornée à la première rangée et à la première colonne (`terrain-raster-hint.ts rasterTexelAt`), le point décalé gardé dans l'image (`trace.wgsl liteJitter`). 147 à 168 pixels de la première rangée lisaient la distance du bord opposé.
+- Preuves : e2e `raster-edge` sur kerr-mini et M1 Max, avec son témoin ; même page, monde arrêté, les deux lectures en alternance : rien ne change à l'œil ([planche](docs/progress/mer-proche/bord-image-sans-avec.jpg)), accord de Sam. 1153 tests, 19 fichiers d'explorateurs.
+- Coût, kerr-mini, les deux lectures en alternance : −0,59 ± 0,17 ms au sol, 0,00 ± 0,29 en cockpit ; rien de mesurable (carnet).
+- Limites : trouvé en chemin, non réglé : image arrêtée, le sol sort parfois noir dans ce seul test (registre).
+
+### 2026-12-30 23:45 UTC — Un appareil quitté emporte ses messages (§19)
+
+- Contribution à la destination : ce qui est écrit à l'écran vaut pour l'appareil piloté.
+- Réalisé (`fix/messages-ancien-appareil`) : la radio d'un combat et les annonces d'un appareil s'arrêtent avec eux, ses alarmes aussi (`src/audio/leftbehind.ts`) ; la salle, la mission, Houston, TARS et la tour restent. Plus de « Impact dans 32 s » quand un F-35 est placé en combat.
+- Preuves : le défaut reproduit image par image sur kerr-mini (ancien code) ; tests unitaires avec témoins ; e2e `craft-messages` vert sur kerr-mini (31 déc., 00:10 UTC), rouge la veille : le vol retenu pendant la compilation comptait comme du vol.
+- Limites : essayé du Ranger au F-35 puis au H145 ; les autres passages sont tenus par les tests unitaires.
+
+### 2026-12-30 23:15 UTC — À pied, la boussole mène à la porte de l'appareil (§19)
+
+- Contribution à la destination : une seule mesure pour tous ses lecteurs ; le joueur suit la boussole et monte à bord.
+- Réalisé (`fix/boussole-ecoutille`) : la boussole, la carte d'informations, la mini-carte, la carte, TARS et la console de l'équipage lisent le même accès (`controller/character.ts` `access`) ; avant, le milieu de l'appareil, à 8 m (F-35) ou 75 m (Endurance) de là. Un script ignoré par git est refusé avant l'envoi à kerr-mini.
+- Preuves : `tests/foot-way.test.ts`, les six appareils dont on descend, à plat et sur 15 % de pente, des deux côtés, la Lune et Mars ; l'ancien but y échoue. e2e `foot-way` sur kerr-mini, 3 sur 3 : parti à 26 m, le marcheur qui suit la carte d'informations s'arrête à 2,1 à 2,4 m de l'accès et monte à bord (Ranger sur la Lune, F-35 et A320 à Edwards).
+- Limites : l'accès est une distance fixe de chaque côté de l'appareil, pas une porte dessinée ; tout droit, une aile ou un train peut être sur le chemin.
+
+### 2026-12-30 21:30 UTC — La mer proche n'arrête plus l'image quand elle apparaît (branche `feat/mer-optim`, premier lot)
+
+- Contribution à la destination : régularité de l'image en mouvement (§8), données préparées avant l'image (§7).
+- Réalisé : ses programmes de dessin préparés un objet à la fois avant qu'elle paraisse (`src/sea/near/host.ts`) ; ses dernières secondes rejouées en 15 images au lieu d'une, cinq secondes au lieu de huit (`vendor/overclock`, par `scripts/vendor-overclock.ts`) ; par mer d'huile, elle se
+  fabrique enfin (`near-sea.ts leastSwell`) ; son fond et sa houle relus avant qu'elle se montre quand le relief a changé entre-temps (`squares.ts bentElsewhere`). Un ciel noir né de ce lot, vu par Sam à l'écran : le voile d'embruns du dessin à vide, redessiné
+  maintenant à la première image visible (`host.ts arrive`).
+- Preuves : mesuré, kerr-mini, `main` puis la branche. Œil arrêté, plus longue image juste après l'apparition : 1,31–1,33 s puis 0,13–0,18. Délai jusqu'à la mer entière : dans la même fourchette sur les deux codes. E2e `sea-arrival` vert (vols vers Bormes, plus longue image 105 et 136 ms).
+  Tests unitaires `near-sea`, `near-charts`, `bed-squares`. Sondes `near-hitch` et `near-delay`. E2e `sky-lit`, quatre mers dans une page, son témoin à 7 sur 255.
+  Version finale, image courante, deux passages par code : inchangée sur la Terre (bord de l'eau 69–72 ms, large 39–40), 3 à 4 ms de moins sur Edmunds.
+- Limites / transitions restantes : l'eau se prépare en 6 s au lieu de 4 ; cinq secondes de passé, donc une écume un peu moins fournie au premier instant, pas encore vue par Sam ; par mer d'huile, 43,6 → 56,7 ms, le prix de la mer proche là où elle manquait ; une mer refaite alors qu'une autre est affichée rejoue encore
+  son passé d'un coup.
+- Suite : l'accord de Sam sur les images ; ensuite le sol caché sous la mer proche.
+
 ### 2026-12-30 21:20 UTC — Les tests à distance : résultats gardés, disque de kerr-mini tenu, une fausse alerte de `topbar-map` (§15)
 
 - Contribution à la destination : les mesures et les e2e passent par kerr-mini ; son disque plein les arrêtait, et un test qui se trompe cache un vrai défaut.
@@ -530,6 +636,25 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   M1 Max, caméra immobile : 21 images sur 100 avec une dalle, 0 sur 300 après. Après un saut de la caméra ou un changement d'appareil au bord de l'eau, mêmes images qu'avant. `near-sea` et `near-sound` passent.
 - Limites / transitions restantes : le sol du jeu lit toujours de l'autre côté de l'image sur sa première rangée et sa première colonne ; au registre, à réparer à part. Cadence du vol non mesurée sur M1 Max avec ce correctif.
 - Suite : cette lecture au bord, sur une branche propre ; puis le sol caché sous la mer (`feat/mer-optim`).
+
+### 2026-12-30 11:05 UTC — Optimiser la mer : l'ombre proche d'Edmunds, moitié moins de lectures (branche `feat/mer-optim`)
+
+- Contribution à la destination : performance (§8), à image identique.
+- Réalisé : l'ombre du relief d'Edmunds lit le sol à 8, 20 et 32 m au lieu de six fois (`trace.wgsl` `nearShadow`, `EDM_STEPS_M`). La sonde `sea-budget` coupe aussi les pas proches (`near`), les remet à six (`six`) et sépare les
+  trois noyaux de la forme de l'eau.
+- Preuves : mesuré sur kerr-mini, 3,5 ms rendues en moyenne sur douze paires ; même image à cinq endroits, avec témoins ; erreur moitié moindre sur 70 000 points, tenue par un test unitaire. Détail dans
+  [PLAN-MER-OPTIM](docs/PLAN-MER-OPTIM.md) §3.
+- Limites / transitions restantes : gain non mesuré sur M1 Max ; explorateurs non relancés sur cette branche ; le bord de l'eau sans la mer proche garde son défaut, à montrer à Sam.
+- Suite : P3, la forme de l'eau par pixel, en commençant par la part de chacun de ses trois noyaux.
+
+### 2026-12-30 10:44 UTC — Optimiser la mer : où va le temps, et un premier lot (branche `feat/mer-optim`)
+
+- Contribution à la destination : performance (§8), un gain lu sur l'image entière, plafonné avant d'être codé.
+- Réalisé : la sonde `sea-budget`, qui éteint un réglage ou n'importe quelle passe par son nom ; la part de chaque poste sur trois vues d'Edmunds, trois de la Terre et une approche au ras de l'eau ; l'ombre du relief
+  d'Edmunds arrêtée au plus haut sol possible (`trace.wgsl` et `terrain.ts` `edmundsCeil`). Hors performance : le fond des petites criques suit la mesure voisine (`near-coast.ts` `hint`), plus de tache anguleuse à Porquerolles.
+- Preuves : mesuré sur kerr-mini, 3,4 ms rendues en moyenne sur dix paires à Edmunds, même image à cinq endroits ; plafond éprouvé sur 120 000 points ; chiffres et runs dans [PLAN-MER-OPTIM](docs/PLAN-MER-OPTIM.md).
+- Limites / transitions restantes : aucune cible de cadence atteinte (56 à 75 ms sur kerr-mini) ; gain non mesuré sur M1 Max, où le bruit le dépasse ; explorateurs non relancés sur cette branche ; un essai sans gain retiré.
+- Suite : l'ordre des lots P2 à P8, proposé à Sam ; P2, l'ombre proche d'Edmunds, en premier.
 - Rectificatif (15:10 UTC) : sur les vols de kerr-mini, la fenêtre « CRAFT LOST » couvrait l'écran, l'avion s'étant écrasé pendant une attente ; les images n'avaient pas été regardées. Refaits sans elle, les vols donnent la même
   conclusion ; les chiffres à retenir sont ceux de l'entrée de 15:10. Et ce premier correctif ne suffisait pas : une image de près d'une seconde relançait la boucle.
 
@@ -559,7 +684,6 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   l'eau non ombrée rend 13 à 36 ms sur kerr-mini, mesuré ; le sol d'Edmunds éclairé par la lueur du couchant.
 - Limites / transitions restantes : le son pas écouté ; Gargantua au ras de l'eau pas regardé ; une image prend 47 à 77 ms sur kerr-mini, aucune cible de cadence atteinte sur Edmunds.
 - Suite : ce qui flotte, sur les deux mondes, puis l'optimisation, le sol d'Edmunds d'abord.
-
 
 ### 2026-12-30 12:45 UTC — Voler près d'une côte sans que l'image se fige (`fix/mer-en-vol`)
 
@@ -930,7 +1054,6 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   lancés dans ce lot. Le gain sur la durée de la CI se lira sur ses prochains runs.
 - Suite : lots 3 à 8 du plan ; cinq décisions attendent Sam (§5 du plan).
 
-
 ### 2026-12-28 15:40 UTC — « Beauté à budget constant » intégrée à `main` (§8, §19)
 
 - Contribution : les quatre séries du [plan](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md) rejoignent les tons, les matériaux et le Soleil rond d'`agx-materiaux`.
@@ -1127,7 +1250,6 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 - Documenté sur la base de `66c4c6487` dans le [plan](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md) et la carte des docs. Dix pistes, scènes de contrôle et critères de livraison.
 - Aucun changement du rendu, aucun test, E2E ou benchmark. Qualité et coût restent à établir. Suite proposée, vérifier les lecteurs des attributs des arbres avant le prototype B1.
-
 
 ### 2026-12-27 21:22 UTC — AgX raccordé dans le jeu ; piste qui renvoie les phares, reflets, creux et métaux (§8, §19)
 
@@ -1973,7 +2095,6 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites / transitions restantes : aérodynamique et poussée provisoires, pas de poste, pas d'écran-titre, livrée « Atlantis » de la source ;
   la compatibilité GPL v2 / v3 est à trancher avant la fusion.
 - Suite : l'écran-titre et le coût, puis N2, le plané.
-
 
 ### 2026-12-24 22:34 UTC — L'A320 et le F-35 vus de dehors : leurs seuls matériaux, 1 à 3 ms de moins, à image égale (§8)
 
@@ -12580,7 +12701,6 @@ mission dans le monde de l'explorateur, V7).
 - **Limites / transitions restantes :** documentaire uniquement ; aucun nouveau préréglage implémenté. Poses métriques, attitude réelle, champs et réponses caméra restent à établir sur un corpus horodaté ; les vidéos n'ont pas été analysées image par image. Les URL de live peuvent changer et les paramètres inconnus ne sont pas remplacés par des valeurs arbitraires.
 - **Suite :** ISS0 (corpus et séquences de contrôle), puis attaches et calibration géométrique ISS1–ISS2 ; préserver le socle temporel de Q6 et affiner avec Q5/R.
 
-
 ### 2026-11-04 09:40 UTC — Q6j, Q6k : le mode GoPro ; l'étalonnage Caméra ajusté sur deux références
 
 - **Contribution à la destination :** Q6 I8 et I6 A1 (décisions 32, 38) ; l'expérience complète (replay, vues extérieures).
@@ -19954,7 +20074,6 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
 - La garde `tests/e2e-waits.test.ts` empêche ces comptes de remonter, et le journal `remote-results/e2e-waits.jsonl` de chaque e2e continue
   de mesurer. Pas de cible zéro.
 
-
 ### 2026-11-15 10:19 UTC — La reconstruction des pixels laissés élucidée : le miroir de la mer lisait l'eau laissée
 
 - Contribution à la destination : J5-6 (le matériau du sol à demi-rythme, plafond ~2,3 ms sur J0) débloqué — la reconstruction du `resolve`
@@ -20026,7 +20145,6 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   écarté, géométrie construite, une approche à chaque extrémité de 7 terrains). Aucune source libre plus récente que 2013 trouvée.
 - **Suite** : AP1 (l'état « approche choisie » et le choix automatique), AP2 (le planificateur et le F-35), puis AP0b (le CIFP).
 
-
 ### 2026-11-15 14:42 UTC — Les plafonds de J0 relus ; la FFT de la mer en deux passes (−0,9 ms, l'image la même)
 
 - Contribution à la destination : §8 (la cible de 40 ms du mini) par une voie sans compromis d'image, après la fermeture de J5-6.
@@ -20074,7 +20192,6 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   - L'A320 a pris l'ILS 27 du Bourget (1 854 m) et cassé son train en roulant ; d'où les 2 000 m et la pénalité de piste juste.
 - **Limites** : la rejointe n'est pas encore planifiée — toujours `toIaf` (AP2) ; les approches CIFP (AP0b) ; rien d'affiché encore sur la
   carte ou le radar (AP4–AP5).
-
 
 ### 2026-11-15 15:52 UTC — PLAN-APPROCHES AP2 : la jonction planifiée — jamais au-dessus du terrain, au-dessus du relief
 
@@ -20255,7 +20372,6 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   - Garde e2e-catalogue : `parcours-meteo.e2e.test.ts` (session du rendu) sans sa ligne — pas de ce lot.
 - **Suite** : AP3c (l'approche au ND), puis AP4 (carte tactique).
 
-
 ### 2026-11-15 18:03 UTC — J6-2 fait : l'approche sous météo dégradée ; la météo réelle fondue à son arrivée
 
 - Contribution : §19.13 (le parcours « approcher sous météo dégradée ») ; « une source qui arrive sans rupture arbitraire » tenu.
@@ -20345,7 +20461,6 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   - l'A/B de coût n'est pas une mesure GPU (dessin 2D sur le fil principal).
 - **Suite** : AP6 — le crew (actions `app.*`, fiche partagée, terrains au radar crew, vue Approche, callouts).
 
-
 ### 2026-11-15 18:45 UTC — J6-3 ouvert : se poser puis débarquer — l'atterrissage tient, le débarquement bloqué
 
 - Contribution : §19.13 (le parcours « se poser puis débarquer ») ; un défaut de physique au sol relevé.
@@ -20407,7 +20522,6 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   fenêtre de 32 km ; les appels sont déduits côté console (pas la voix du pilote).
 - **Suite** : AP7 — HUD « toutes les pistes » et directeur de vol ; poser Q2 à Sam (touche, défaut).
 
-
 ### 2026-11-15 19:13 UTC — J6-3 fait : se poser puis débarquer ; le repos au sol jugé dans le plan du sol
 
 - Contribution : §19.13 (le parcours « se poser puis débarquer » passe) ; un défaut de physique au sol corrigé.
@@ -20448,7 +20562,6 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   symbologie + ILS 12/12 ; réglages et i18n verts. Coût de dessin non mesuré (quelques contours de plus au HUD 2D).
 - **Limites** : la roue n'a pas encore son secteur « Approche » (AP8) ; le directeur de vol reste (AP7b).
 - **Suite** : AP7b — le directeur de vol (repère de guidage F-35, barres FD A320 et crew).
-
 
 ### 2026-11-15 19:25 UTC — J6-5 fait : caméra libre et mode photo en vol
 
@@ -23508,8 +23621,6 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   (19 pass, 0 fail, 235 assertions), Biome check et TypeScript propres, compilation WGSL 84/84.
 - **Suite :** PR4 — Chaussée et raster communs (matériau partagé avec la route, marquages, pluie, retrait du veto bridgeCount de liteAll).
 
-
-
 ### 2026-11-26 21:48 UTC — Sujet aéroport visible, effets et feux attachés aux modèles
 
 - Contribution : continuité du sujet filmé et cohérence géométrie/effets, stratégie §7.7 et §19.6.
@@ -23807,7 +23918,6 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
 - Preuves : [trois cas KLAX rejoués](docs/progress/airport-contact-fixes/README.md), données et premières disponibilités capturées à 1 Hz, intégration à 10 Hz, satellite/relief réels. AAL1021 : 1 toucher, 0 retour air, 0° après 10 s ; SKW5744 : aucune phase d'arrivée ; AAL1459 : aucun takeoff. E2E 1/1, 9 assertions, 218,1 Mio du cache, zéro échec/CDP ; 42 tests ciblés, 1 257 assertions, TypeScript/Biome sans erreur et inventaire pipeline. Premier seuil abrupt a échoué (16,21 m), remplacé par raccord continu (0,01 m au témoin) ; premier cadrage de fin de départ a échoué, harnais corrigé.
 - Limites : aucun nouvel audit vivant de dix minutes ni gain de roulage/cadence mesuré ; profils visuels estimés, pas de VR certifiées ; rebonds/touch-and-go et sources dégradées à élargir. Les vues de replay illustrent les résultats mais ne sont pas des photos avant/après au même instant. Aucune nouvelle silhouette, CI ou suite globale. Références VOL-AVIONS, plan, catalogue et carte tenues.
 
-
 ### 2026-12-02 19:36 UTC — ELLX (Luxembourg – Findel) AAA : Airport View, BD-L-Bati3D + MNS 2024, réseau sol OSM et F10 atterrissage A320
 
 - **Contribution à la destination** : [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) (F10 + finition ELLX) & [PLAN-AEROPORT-AAA](docs/PLAN-AEROPORT-AAA.md) — expérience aéroportuaire complète sur ELLX (strictement Luxembourg uniquement).
@@ -23824,7 +23934,6 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
     - **F10 A320 ILS 06** : approché & posé sur la piste 06 LiDAR 2024 — **note A (19,3 / 20)**, taux de chute **0,8 m/s**, écart d'axe **0,4 m**, 652 m après le seuil, 1,2 g, guidage sol Tour vers le stand **G20 via Tw D2, Tw D1, Tw B2, L7** (`ellx-a320-final.png`, `ellx-a320-touchdown.png`).
   - Non effectué : mesure GPU sur kerr-mini (réservée à une autre session).
 - **Limites / suite** : branche `luxembourg-aaa` prête pour revue / fusion par Sam.
-
 
 ### 2026-12-03 13:15 UTC — Luxembourg AAA : contre-revue n° 4 (anti-empoisonnement cache cellules, F11 exhaustif, A/B GPU KBM1 sur les bonnes passes, A/B COG worker chauffé)
 
@@ -23843,7 +23952,6 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   - E2E `luxembourg-ellx.e2e.test.ts` (headless M1 Max) : **1/2** — Test #2 F10 A320 ILS 06 vert (`595,5 m` après seuil, `0,74 m` axe, `0,58 m/s`, arrêt `2 111 m`, 0 tuile en échec) ; **Test #1 échoue sur Point #8 (reproduit par intermittence)** : `ellx-av-apron.png` détecte **481 px magenta** (cœur blanc + halo bloom magenta sur un bâtiment en arrière-plan pendant `sceneryStatus: "refreshing"` / `Relief · 180 tiles`), alors que `establishing`, `tower`, `threshold` = 0 px. Audit des 38 `.kbm` : `0` NaN, `0` OOB, mais `15 280` triangles dégénérés d'aire nulle (sommet de fermeture dupliqué des anneaux WKB).
   - Non effectué : GPU sur `kerr-mini`, `check-wgsl` (aucun shader bâtiment/terrain/bloom modifié), génération du pack national complet (en attente de validation).
 - **Limites / suite** : Point #8 reste ouvert (reproduit de façon intermittente sur `ellx-av-apron.png`, cause racine à trancher ; nettoyage des sommets dupliqués des anneaux WKB recommandé avant génération du pack national) ; branche `luxembourg-aaa` prête pour contre-revue n° 5 (pas mergée dans `main`).
-
 
 ### 2026-12-06 01:48 UTC — Télescope AAA Ciel profond (worktree `feat/telescope-aaa-deep-sky`)
 
@@ -23960,7 +24068,6 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
 - **Preuves** : `bun run check:proofs` **8/8 PASS**, `32/32` tests unitaires de preuves (témoins positifs & négatifs règle 3), `pre-push` complet (`biome`, `tsc`, 96/96 WGSL, `check-proofs`).
 - **Suite** : toute la suite de 8 piliers est désormais exécutée automatiquement à chaque `bun run check` et `git push`, et lisible dans le Dashboard (`#proofs`).
 
-
 ### 2026-12-07 00:05 UTC — Vérification formelle AAA 16 piliers, Pilier 0 AST (Code ⊆ Graphe · META-1..13) & exclusions mutuelles de vol
 
 - Contribution à la destination : §19 (expérience complète, réversibilité, absence de régression silencieuse) et processus permanent [docs/VERIFICATION-FORMELLE.md](docs/VERIFICATION-FORMELLE.md).
@@ -24057,7 +24164,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites / transitions restantes** : lancer `bun run check:impact` avant un `git push` ; vérifier le cadrage final du crash de Wolf en vue libre ; mesures sur kerr-mini si besoin.
 - **Suite** : exploration libre par Sam dans le navigateur (`Edmunds: the canyon oasis`, `Brand's camp`, `the obsidian caldera`, `the turquoise coast`, `Wolf's landing site`).
 
-
 ### 2026-12-14 06:00 UTC — Edmunds AAA : caméra libre exacte 1,5 m, disque K2 0,65°, forêts jusqu'à 18 km, ombres d'arbres & Atlas Edmunds
 
 - **Contribution à la destination** : immersion AAA complète sur Edmunds (§19 expérience complète) — navigation caméra libre au ras du sol sans traversée de relief, ciel physiquement fidèle (étoile K2 0,65°), forêts continues jusqu'à l'horizon, ombres portées au sol et carte planétaire Atlas interactive.
@@ -24072,7 +24178,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites / transitions restantes** : lancer `bun run check:impact` avant `git push` ; ombres portées au sol de Brand's Camp et des props géologiques (`edmunds-props`) à ajouter si souhaité dans un lot ultérieur ; `setGoldenHour` dans `edmunds.e2e.test.ts` reste à brancher sur l'angle réel de K2 (`sun 0°` loggué).
 - **Suite** : revue visuelle par Sam dans l'app (`feat/edmunds-aaa`).
 
-
 ### 2026-12-14 06:35 UTC — Edmunds AAA : vraies ombres de relief, shadow map unifiée 2048² (arbres 3D, camp, props) & shading volumétrique
 
 - **Contribution à la destination** : éclairage et ombrage AAA physiquement cohérents sur Edmunds (§19 expérience complète) — ombres portées réelles des collines/montagnes, des forêts 3D, de Brand's Camp, des arches/basaltes/Lander de Wolf et de la faune sur le terrain et entre objets, avec contraste solaire cinématographique.
@@ -24086,7 +24191,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - E2E WebGPU sur **kerr-mini** (`bun run e2e --remote edmunds`, `20261214-072856-edmunds`) : **13/13 PASS, 0 erreur GPU** (39 assertions, 93 s) — `sunDrawn: true` sur toutes les vues surface, `forestShadows` actif sur chaque frame, vérifié visuellement sur `golden-foot.png` (12°, ombres alpines et conifères), `brands-camp.png` (ombres du dôme, panneaux solaires, tour radio et grande ombre de colline), `wolf-site.png`, `canyon-free.png`, `coast-free.png` (ombres des Sky-Mantas sur l'eau) et `foot-oasis.png`.
 - **Limites / transitions restantes** : les captures de `golden-mesa`/`golden-forest` ont des angles caméra E2E perfectibles ; aucune mesure de cadence M1 Max dédiée effectuée sur ce lot (tests exécutés exclusivement sur `kerr-mini` comme demandé).
 - **Suite** : exploration visuelle par Sam sur `feat/edmunds-aaa`.
-
 
 ### 2026-12-14 06:38 UTC — Mesures de cadence Edmunds AAA sur M1 Max vs `kerr-mini` (`7366635d2`)
 
@@ -24104,7 +24208,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - `canyon-free` (4 532 arbres 3D + 22 000 billboards) : M1 Max **20 fps (50,4 ms)** (vs 37 fps / 26,8 ms avant ombres AAA) · `kerr-mini` **7 fps (133,4 ms)**
 - **Limites & prochain levier d'optimisation** : l'activation simultanée de la shadow map relief + shadow map objets 2048² recalculée chaque frame + `nearShadow` resserré coûte +13 à +23 ms sur M1 Max (cadence non bornée, machine chaude 96–101 °C). Principal levier direct : ne rebaker `edmunds forest shadow map` que lorsque la caméra bouge (> 15 m) ou le soleil tourne (les arbres/camp/props étant quasi statiques sur Edmunds verrouillée par marée), et passer la shadow map objets à 1024² ou demi-cadence sur `kerr-mini`.
 
-
 ### 2026-12-14 06:51 UTC — Optimisation ombres & forêts AAA sur Edmunds : -14 à -22 ms (M1 Max) et -22 à -50 ms (`kerr-mini`)
 
 - **Contribution à la destination** : convergence 60 fps M1 Max / 25 fps `kerr-mini` (§8 performance) en conservant 100 % de la qualité visuelle des ombres AAA et des forêts 18 km.
@@ -24117,7 +24220,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - **M1 Max** (`1600×1000`, `dynamicResolution: false`, `20261214-064458-MacBook-Pro-de-olivier`) : `brands-camp` **25 → 45 fps** (39,7 → 22,1 ms), `caldera-geysers` **24 → 45 fps** (42,4 → 22,1 ms), `coast-free` **22 → 41 fps** (45,5 → 24,2 ms), `canyon-free` **20 → 35 fps** (50,4 → 28,9 ms), `wolf-site` **23 → 34 fps** (43,7 → 29,4 ms). Fin de suite (`canyon-storm`/`foot-oasis`/`golden-foot`) ralentie par bridage thermique soutenu (11–12 fps) : mesure non bornée.
   - **`kerr-mini`** (plein écran, `Nominal`, `20261214-074504-edmunds`) : `coast-free` **11 → 16 fps** (94,4 → 62,5 ms), `caldera-geysers` **11 → 16 fps** (88,8 → 62,5 ms), `canyon-free` **7 → 12 fps** (133,4 → 83,4 ms, **-50 ms**), `brands-camp` **9 → 12 fps** (110,0 → 86,1 ms), `wolf-site` **8 → 10 fps** (129,1 → 100,0 ms), `golden-foot` **8 → 10 fps** (125,3 → 103,3 ms).
 - **Limites** : mesures non bornées (M1 Max chaud en fin de suite) ; `kerr-mini` est à 10–16 fps plein écran (sous sa cible de 25 fps, principalement borné par le shading plein écran `bodyLite` + nuages volumétriques).
-
 
 ### 2026-12-14 16:15 UTC — Dossier `docs/lore/` : Bible narrative, analyse des chargements/cohérences et méta-plan « Lore parfait »
 
@@ -24144,7 +24246,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - E2E WebGPU M1 Max (`bun run e2e edmunds`, `1600×1000`, `dynamicResolution: false`, `20261214-144201-MacBook-Pro-de-olivier`) : **13/13 PASS, 0 erreur GPU** ; `brands-camp` **44 fps (22,7 ms)**, `coast-free` **39 fps (25,8 ms)**, `foot-oasis` **38 fps (26,3 ms)**, `canyon-free` (4 532 arbres 3D + 22 000 billboards) **35 fps (28,2 ms)** — **aucune régression de cadence** vs les 12 anciens arbres synthétiques (35–45 fps).
 - **Limites & suite** : mesures réalisées sur M1 Max uniquement (`kerr-mini` non mesuré sur ce lot) ; si validé visuellement par Sam, même architecture transposable à la Terre (`trees-v1.bin` + impostors hémi-octaédriques).
 
-
 ### 2026-12-14 14:52 UTC — Edmunds Flora AAA : profondeur logarithmique unifiée & 24×4-vues sprites impostors ProcThreeTree (`feat/edmunds-flora-aaa`)
 
 - **Contribution à la destination** : élimination du bug de profondeur des billboards lointains par-dessus les troncs 3D proches (causé par `u.view.w` différent entre `vs` 667 m et `vsFar` 22 500 m dans le même tampon `depth24plus`) et remplacement intégral des billboards procéduraux lointains par des **sprites impostors botaniques réels des 24 espèces ProcThreeTree**.
@@ -24154,7 +24255,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves mesurées** :
   - `tsc --noEmit` 0 erreur, `check-wgsl` **101/101**, `edmunds-flora.test.ts` + `edmunds-biomes.test.ts` **13/13 PASS**, `pipeline-inventory --check` PASS.
   - E2E WebGPU M1 Max (`bun run e2e edmunds`, `20261214-144937-MacBook-Pro-de-olivier`) : **13/13 PASS, 0 erreur GPU** ; `brands-camp` **41 fps (24,2 ms)**, `foot-coast` **44 fps (22,7 ms)**, `foot-oasis` **35 fps (28,2 ms)** (zéro artefact de profondeur), `canyon-free` **31 fps (31,8 ms)** (transition 430 m totalement fondue entre 3D proche et sprites botaniques lointains).
-
 
 ### 2026-12-14 15:00 UTC — Edmunds Flora AAA : sous-bois dense, 6 rochers PBR ProcThreeTree, micro-grain d'écorce, AO racinaire & vue 35° impostors (`feat/edmunds-flora-aaa`)
 
@@ -24166,7 +24266,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves mesurées** :
   - `tsc --noEmit` 0 erreur, `check-wgsl` **101/101**, `edmunds-flora.test.ts` + `edmunds-biomes.test.ts` **13/13 PASS (43 050 assertions)**, `pipeline-inventory --check` PASS.
   - E2E WebGPU M1 Max (`bun run e2e edmunds`, `20261214-145733-MacBook-Pro-de-olivier`) : **13/13 PASS, 0 erreur GPU** ; `foot-oasis` **42 fps (23,8 ms)**, `foot-coast` **40 fps (25,0 ms)**, `canyon-free` (5 049 instances 3D + 22 000 impostors) **30 fps (33,9 ms)**, `caldera-geysers` (240 rochers volcaniques) **27 fps (36,8 ms)**.
-
 
 ### 2026-12-14 15:11 UTC — Edmunds AAA Hyper-Réalisme : troncs couchés, micro-relief, Mie K2, particules atmosphériques & 342 oiseaux (nuées, aigles, mouettes, vols en V) (`feat/edmunds-flora-aaa`)
 
@@ -24181,7 +24280,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - `tsc --noEmit` 0 erreur, `check-wgsl` **101/101**, `edmunds-flora.test.ts` + `edmunds-biomes.test.ts` **13/13 PASS (43 086 assertions)**, `pipeline-inventory --check` PASS, `check-proofs` PASS.
   - E2E WebGPU M1 Max (`bun run e2e edmunds`, `20261214-150803-MacBook-Pro-de-olivier`) : **13/13 PASS, 0 erreur GPU** ; `brands-camp` **39 fps (25,4 ms)**, `foot-oasis` **38 fps (26,6 ms)**, `canyon-free` **31 fps (31,8 ms)**, `coast-free` **28 fps (36,3 ms)**, `caldera-geysers` **27 fps (36,8 ms)**.
 
-
 ### 2026-12-14 15:52 UTC — Edmunds : stabilité sol 2 026 M, vol/atterrissage Ranger corrigé (repère K2 → ZAMO) & rejet temporel TAAU sur oiseaux/particules (`feat/edmunds-flora-aaa`)
 
 - **Contribution à la destination** : stabilité visuelle à 0 vibration sur Edmunds, pilotage/collision/atterrissage Ranger exacts en atmosphère K2, et netteté des objets dynamiques (oiseaux & particules) sans sacrifier la reprojection temporelle/TAAU du reste de la scène.
@@ -24195,7 +24293,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - E2E WebGPU M1 Max (`bun run e2e edmunds-ranger`, `20261214-154944-MacBook-Pro-de-olivier`) : **3/3 PASS, 0 erreur GPU** ; Camp de Brand posé sur le H-pad (`pitch 0,0016°`, `roll 0,0002°`, `alt 0,000 m`, écart `lastNear.centre` **3,8 µm** sur 30 frames animées, **42 fps**), Canyon Oasis posé en pente (`alt -0,0019 m`, stable), décollage vertical VTOL (`drift 0,0 m/s`, `roll 0,000001°`, oiseaux noirs nets dans le ciel) + atterrissage auto à **1,5 m/s** sur le H-pad (**38 fps**).
 - **Suite** : vérification `check-wgsl`, `typecheck`, `check-proofs`, `proof-map`, `pipeline-inventory` et test en direct par Sam sur le serveur local.
 
-
 ### 2026-12-14 16:15 UTC — Edmunds Ranger : cabrage roulage, maille fine 0,5 m sur Alpine Cordillera & alignement 3 roues sur la pente (`feat/edmunds-flora-aaa`)
 
 - **Contribution à la destination** : contact sol visuel et physique cohérent sur 100 % des reliefs d'Edmunds (jusqu'à 5 478 m) et roulage au décollage sans inversion au cabrage.
@@ -24205,7 +24302,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - [src/landing.ts](src/landing.ts), [src/game/place.ts](src/game/place.ts), [src/controller/motion.ts](src/controller/motion.ts), [src/controller/piloting.ts](src/controller/piloting.ts) : ajout de `groundNormal(F, xi)` (normale terrain ±4 m) pour aligner les 3 roues (principales + roue avant) sur la pente à la pose, au toucher de roues et au roulage.
 - **Preuves mesurées** :
   - E2E WebGPU M1 Max (`bun run e2e edmunds-ranger`, `20261214-161307-MacBook-Pro-de-olivier`) : **4/4 PASS, 0 erreur GPU** ; Alpine Cordillera (`-66, 160`, 5 478 m, pente 18,8°) : `brAbove = 7,2 m` (maille 0,5 m), 3 roues collées au sol enneigé ; roulage cabré plein manche : `maxPitch = 15,000001°`, `hdgDiff = 0,000003°`, `vHor = 6,64 m/s`.
-
 
 ### 2026-12-14 16:49 UTC — Edmunds : fluidité montée 0 → 20 km & croisière rapide en caméra libre + nuages par défaut en météo « Réelle » (`feat/edmunds-flora-aaa`)
 
@@ -24221,7 +24317,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - Montée 288 m → 20 999 m : **12,2 ms moy (~82 fps)**, max **91,8 ms** (`0–1 km` 13,0 ms, `1–5 km` 9,9 ms, `5–12 km` 14,6 ms, `12–20 km` 11,7 ms), `cloudDrawsDelta = 44`, 0 erreur GPU.
   - Croisière rapide à 2 km (4 851 m parcourus) : **12,1 ms moy (~82 fps)**, max **85,8 ms** (contre **252,5 ms** avant), `shDelta = 0`, 0 erreur GPU.
 
-
 ### 2026-12-14 17:00 UTC — Edmunds : réglages distance/LOD/densité des forêts & transitions 3D ↔ impostors fondues sans pop (`feat/edmunds-flora-aaa`)
 
 - **Contribution à la destination** : contrôle joueur & TARS sur la distance/LOD/densité des forêts d'Edmunds et élimination des transitions brutales (pas d'arbres → peu d'arbres → beaucoup d'arbres).
@@ -24232,7 +24327,6 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
     - Pré-filtrage rapide `edmundsMacro` avant `edmundsSample` sur les impostors lointains + couronnes élargies (`20–30 m`) et plafond 3D porté à `12 000` instances.
 - **Preuves mesurées** (M1 Max WebGPU, `edmunds-perf-clouds.e2e.test.ts`, `20261214-165904-MacBook-Pro-de-olivier`) :
   - `check-wgsl` **101/101**, E2E **2/2 PASS (17 assertions, 0 erreur GPU)** : montée surface → 21,1 km à **13,4 ms moy (~75 fps)** / max **92,3 ms**, croisière 2 km (4 849 m) à **12,0 ms moy (~83 fps)** / max **82,7 ms**, sliders en direct `1 427 → 12 000` arbres 3D + `12 000` impostors.
-
 
 ### 2026-12-28 16:58 UTC — Crew, tous les appareils, L1 : chaque appareil a sa console (`feat/crew-tous-appareils`, §19)
 

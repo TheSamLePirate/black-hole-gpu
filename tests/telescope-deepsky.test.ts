@@ -548,7 +548,7 @@ describe("Motorized telescope mount tracking, scroll zoom & Earth-rotation compe
   const mkCam = (tUtc: number, onTripod = true, altM = 100) => {
     const t = simTime(tUtc);
     setSceneTime(t);
-    const s = { ...defaultSettings(), ...presets["Earth: the Blue Marble"]!, animate: false, ship: false };
+    const s = { ...defaultSettings(), ...presets["game:world"]!, animate: false, ship: false };
     const canvas = { clientWidth: 1280, clientHeight: 720 } as HTMLCanvasElement;
     const cam = new CameraController(canvas, s, () => {}, true);
     cam.time = t;
@@ -803,7 +803,7 @@ describe("Unified N-layer Observatory stack (TelescopeController + GPU stack syn
     try {
       const t = (Date.UTC(2026, 0, 15, 21, 30, 0) - EPOCH_DATE) / (1000 * M_SECONDS);
       setSceneTime(t);
-      const s = { ...defaultSettings(), ...presets["Earth: the Blue Marble"]!, animate: false };
+      const s = { ...defaultSettings(), ...presets["game:world"]!, animate: false };
       const cam = new CameraController({ clientWidth: 1280, clientHeight: 720 } as HTMLCanvasElement, s, () => {}, true);
       cam.time = t;
       const pose = ourGroundPose("earth", 48.8566, 2.3522, t);

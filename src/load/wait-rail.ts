@@ -23,6 +23,9 @@ export interface RailInputs {
   channel: RailChannel;
   /** the look now on that channel [deg]: [yaw, pitch] */
   look: readonly [number, number];
+  /** the view's roll now [deg] (the free camera's; none: a head has none). Kept through the rail: a tripod's rig, turning to the look set as
+   *  the flight runs again, works its own out — the Moon's horizon was left 7° aslant after a first launch's compile, 31 Dec 2026 */
+  roll?: number;
   /** the player's last input [ms, the same clock as `now`] — the camera's activity: a drag, a key, a stick (null: none known) */
   inputAt: number | null;
 }
@@ -34,6 +37,8 @@ export interface RailState {
   channel: RailChannel;
   /** the look when the rail began, given back at the end [deg] */
   base: [number, number] | null;
+  /** its roll then [deg] (null: none) */
+  roll: number | null;
   /** the look the rail set last [deg] (the player's own told from it) */
   last: [number, number] | null;
   /** when it began / its return began [ms] */
@@ -49,6 +54,8 @@ export interface RailStep {
   state: RailState;
   /** the look to set this frame [deg] (null: none) */
   setLook: [number, number] | null;
+  /** the roll to set with it [deg] (null: none) */
+  setRoll?: number;
 }
 
 /** a wait at least this long before the rail moves anything [s] — unless announced longer than LONG_S */
@@ -80,6 +87,7 @@ export const IDLE: RailState = {
   phase: "idle",
   channel: "none",
   base: null,
+  roll: null,
   last: null,
   startedAt: null,
   returnAt: null,
@@ -110,6 +118,13 @@ const off = (a: readonly [number, number], b: readonly [number, number]) =>
   Math.hypot(((((a[0] - b[0] + 180) % 360) + 360) % 360) - 180, a[1] - b[1]);
 
 export function waitRailStep(i: RailInputs, s: RailState = IDLE): RailStep {
+  const r = railStep(i, s);
+  // (the roll the rail began with, with each look it sets — its last one too, the state idle again)
+  const roll = s.phase === "idle" ? r.state.roll : s.roll;
+  return r.setLook && roll !== null ? { ...r, setRoll: roll } : r;
+}
+
+function railStep(i: RailInputs, s: RailState): RailStep {
   const waitedS = i.waitSince === null ? 0 : (i.now - i.waitSince) / 1000;
   const long = i.worldMissing && i.channel !== "none" && (waitedS >= START_S || (waitedS >= ENTER_S && (i.etaS ?? 0) >= LONG_S));
   // (the channel changed under it — the craft left, the camera taken another way —: nothing to give back)
@@ -118,7 +133,16 @@ export function waitRailStep(i: RailInputs, s: RailState = IDLE): RailStep {
     if (!long) return { state: IDLE, setLook: null };
     const base: [number, number] = [i.look[0], i.look[1]];
     return {
-      state: { ...IDLE, phase: "rolling", channel: i.channel, base, last: base, startedAt: i.now, periodS: railPeriod(i.etaS) },
+      state: {
+        ...IDLE,
+        phase: "rolling",
+        channel: i.channel,
+        base,
+        roll: i.roll ?? null,
+        last: base,
+        startedAt: i.now,
+        periodS: railPeriod(i.etaS),
+      },
       setLook: base,
     };
   }
@@ -158,9 +182,12 @@ export function waitRailStep(i: RailInputs, s: RailState = IDLE): RailStep {
 /** The page's rail, kept frame to frame (main.ts) */
 export class WaitRail {
   state: RailState = IDLE;
+  /** the roll that goes with the look last set [deg] (null: none) */
+  roll: number | null = null;
   step(i: RailInputs): [number, number] | null {
     const r = waitRailStep(i, this.state);
     this.state = r.state;
+    this.roll = r.setRoll ?? null;
     return r.setLook;
   }
 }

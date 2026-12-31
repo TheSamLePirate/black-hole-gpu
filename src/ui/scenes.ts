@@ -2,8 +2,9 @@
 // otherwise), by group, with a filter and a search — a vertical grid, so a mouse wheel scrolls it
 // everywhere (a horizontal strip does not scroll with a wheel on Windows).
 
-import { t } from "../i18n";
+import { t, tr } from "../i18n";
 import { PRESET_INFO, SCENE_GROUPS, type SceneGroup } from "./schema";
+import { isCraftScene } from "../settings";
 import { SCENE_THUMBS } from "./scene-thumbs";
 import { onEscape } from "./keys";
 
@@ -180,6 +181,8 @@ export class SceneGallery {
       img.decoding = "async";
       thumb.append(img);
     } else thumb.append(h("span", "sg-glyph", info?.icon ?? "•"));
+    // (a scene with a craft: one flies there — the others are looked at)
+    if (isCraftScene(name)) thumb.append(h("span", "sg-badge sg-flight", tr({ fr: "En vol", en: "In flight" })));
     if (current) thumb.append(h("span", "sg-badge", t("Current")));
     const card = h(
       "button",

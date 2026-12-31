@@ -27,7 +27,7 @@ describe.skipIf(!E2E)("the far ground stepped", () => {
   });
   test("the steps' differences about the horizon", async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 1440, height: 900, tiles: true });
+    app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 1440, height: 900, tiles: true });
     await app.js(
       `(() => { window.__t = true; const tick = () => { if (!window.__t) return; __bh.touch(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); return true; })()`,
     );
@@ -35,7 +35,7 @@ describe.skipIf(!E2E)("the far ground stepped", () => {
     const shots: Record<string, string[]> = { grid: [], rays: [] };
     for (let i = 0; i < N; i++) {
       await app.js(`(() => { __bh.game.setDate("2026-06-21T11:00:00Z");
-          __bh.presets["FS"] = {...__bh.presets["Earth: the Blue Marble"], animate:false, ship:false, time:__bh.sim.time, earthClouds:0,
+          __bh.presets["FS"] = {...__bh.presets["game:world"], animate:false, ship:false, time:__bh.sim.time, earthClouds:0,
             dynamicResolution:false, realtimeSubsampling:4, pixelRatio:1, fpsCap:0, targetSpp:0, traffic:false, earthPipeline:"raster", earthSurface:"satellite",
             pose:{body:"earth", at:[${45.9 + (i * STEP) / 111_200}, 6.95], altKm:${KM}, look:"earth", off:[0, 84]}};
           __bh.preset("FS"); __bh.resize(); document.body.classList.add("hide-ui"); return true; })()`);

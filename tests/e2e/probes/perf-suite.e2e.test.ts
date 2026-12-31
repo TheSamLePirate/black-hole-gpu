@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, test } from "bun:test";
 import { App, E2E, stopServer } from "../lib/app";
+import { FORMER } from "../lib/former-views";
 
 // (a measure — no assertion: its figures and pictures are read, not judged — audit QA-08, tests/e2e-honesty.test.ts)
 // The render's costs on held scenes (scripts/trace-ab.ts's way, in one build, on kerr-mini): each scene set, its
@@ -288,7 +289,14 @@ describe.skipIf(!E2E)("the render's costs on held scenes", () => {
   // (the viewer's scenes first, the flights last: a game's craft and cockpit stay once flown)
   for (const sc of [...SCENES.filter((x) => !FLIGHT[x]), ...SCENES.filter((x) => FLIGHT[x])])
     test(`${sc}`, async () => {
-      const set = FLIGHT[sc] ?? `__bh.game.preset(${JSON.stringify(sc)});`;
+      // (Brittany and the Himalaya where they were measured until 31 Dec 2026: their figures compared from run to run)
+      const as =
+        sc === "Earth: a winter afternoon in Brittany" ? FORMER.brittany : sc === "Earth: the Himalaya from orbit" ? FORMER.himalaya : null;
+      const set =
+        FLIGHT[sc] ??
+        (as
+          ? `__bh.presets.former = { ...__bh.presets[${JSON.stringify(sc)}], ...${JSON.stringify(as)} }; __bh.game.preset("former");`
+          : `__bh.game.preset(${JSON.stringify(sc)});`);
       if (FLIGHT[sc]) {
         // (the F-35 flown first: the preset's fleet would keep the Ranger)
         await app.js(`(async () => { __bh.game.preset("game:artemis"); __bh.settings.vessel = "f35"; return 1; })()`);

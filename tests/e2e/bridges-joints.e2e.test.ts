@@ -345,7 +345,7 @@ describe.skipIf(!E2E)("the bridges' joints: each deck joined to the roads that c
 
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, tiles: true });
+    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("game:world")}`, tiles: true });
     app.steps(ENDS.map((e) => e.label));
     app.estimate(30 + ENDS.length * 90);
   }, 180_000);

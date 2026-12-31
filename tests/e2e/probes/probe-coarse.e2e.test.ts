@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { aboard } from "../lib/aboard";
 import { App, E2E, stopServer } from "../lib/app";
 
 // The light probe coarse (docs/PLAN-LEAN-TRACER-KERNELS.md P5: the near ground's sub-pixel detail out of env — NEAR_DETAIL
@@ -17,7 +18,7 @@ const SCENES: { name: string; boot: string; set: string }[] = [
       __bh.game.setDate("2026-07-10T10:00:00Z"); __bh.game.set("weather", "fair"); __bh.game.set("earthClouds", 0.1);
       __bh.settings.shipMount = "chase"; __bh.game.flyAt(36.08, -5.6, 700, 20, 240); __bh.settings.earthPipeline = "raster";`,
   },
-  { name: "ranger-orbit", boot: `scene=${encodeURIComponent("Earth: low orbit over the Amazon")}`, set: "" },
+  { name: "ranger-orbit", boot: "scene=game:world", set: `${aboard("Earth: low orbit over the Amazon")};` },
   { name: "ranger-gargantua", boot: `scene=${encodeURIComponent("Ranger: approaching Gargantua")}`, set: "" },
 ];
 

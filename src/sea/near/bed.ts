@@ -111,7 +111,7 @@ export function seaBed(ground: NearGround, scene: Loose, meadow = 0) {
       if (sand) tint.value.set(...(sand.map((c, i) => c / SAND[i]!) as Vec3));
       if (rock) stoneTint.value.set(...(rock.map((c, i) => c / STONE[i]!) as Vec3));
     },
-    follow: (x: number, z: number) => kept.follow(x, z),
+    follow: (x: number, z: number, ms?: number) => kept.follow(x, z, ms),
     /** all of it read about a place, while nothing is drawn yet */
     first: (x: number, z: number) => kept.first(x, z),
     changed: (box?: BedBox | null) => kept.changed(box),

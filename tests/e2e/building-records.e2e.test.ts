@@ -78,7 +78,7 @@ describe.skipIf(!E2E)("the near buildings' records", () => {
   let app: App;
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 1280, height: 720, tiles: true });
+    app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 1280, height: 720, tiles: true });
     await app.js(`(Object.assign(__bh.settings, { dynamicResolution: false, damage: false, earthPipeline: "raster" }), 1)`);
   }, 200_000);
   afterAll(() => {

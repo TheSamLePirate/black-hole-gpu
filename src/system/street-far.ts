@@ -16,7 +16,7 @@ import { nearRoadCells, BridgeFlag, readBridges, readLamp, readSegment, readStre
 import { onNotableBridge } from "./bridge-catalogue";
 import { geoidDeg } from "./geoid";
 import { LAMP_REACH_M } from "./streetlamps";
-import { buildingMasks, maskedAt } from "./building-masks";
+import { buildingMasks, maskedAt, objectMasksOf } from "./building-masks";
 import { ROAD_TRAFFIC, TRAFFIC_REACH_M, trafficRunwayMask } from "./traffic";
 
 /** the far lamps' reach round the eye [m] (agreed with the approaches session: 12 km — past it night-roads' baked points) */
@@ -373,7 +373,9 @@ export class StreetFar {
     const data = new Float32Array(h.lampCount * 4);
     // (G4-3D, 5 Dec 2026: a lamp under an imported object standing on the ground — Sam: « ya 2 lampadaires au milieu de la tour » —
     // buried 10 km under its cell's plane: drawn nowhere, its slot kept; the masks touching the cell's box asked alone)
-    const masks = buildingMasks().masks.filter((m) => m.box.e >= b.west && m.box.w <= b.east && m.box.n >= b.south && m.box.s <= b.north);
+    const masks = objectMasksOf(buildingMasks().masks).filter(
+      (m) => m.box.e >= b.west && m.box.w <= b.east && m.box.n >= b.south && m.box.s <= b.north,
+    );
     let masked = 0;
     for (let i = 0; i < h.lampCount; i++) {
       const l = readLamp(c.buf, i);

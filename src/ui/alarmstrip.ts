@@ -29,7 +29,7 @@ export function stripOf(shown: readonly AlarmShown[]): { main: AlarmShown | null
 export class LastAlarm {
   private seen: { a: AlarmShown; at: number } | null = null;
 
-  /** Each frame: the alarms on, the time, when the player last silenced them. The one still to be read, null: none. */
+  /** Each frame: the alarms on, the time, when the player last silenced them or left the craft. The one still to be read, null: none. */
   step(shown: readonly AlarmShown[], now: number, silencedAt: number): AlarmShown | null {
     const { main } = stripOf(shown);
     if (main) {
@@ -61,7 +61,7 @@ export class AlarmStrip {
   update(desk: AlarmDesk, now: number, o: { bare: boolean; film: boolean; audible: boolean }) {
     const F = desk.frame;
     const live = !o.film && now - desk.now < STALE_MS && (!o.bare || F.heard !== null || !F.shown.length);
-    const over = live ? this.last.step(F.shown, now, desk.silencedAt) : null;
+    const over = live ? this.last.step(F.shown, now, Math.max(desk.silencedAt, desk.leftAt)) : null;
     const shown = over ? [over] : F.shown;
     const show = live && shown.length > 0;
     const sig = show

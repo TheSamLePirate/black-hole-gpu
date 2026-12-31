@@ -6,7 +6,7 @@ afterAll(stopServer);
 test.skipIf(!E2E || process.env.SCENERY_BENCH !== "1")(
   "steady-state scenery cost with calibrated kernels and per-frame medians",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 960, height: 540, tiles: true });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 960, height: 540, tiles: true });
     const report: unknown[] = [];
     try {
       await app.js(
@@ -18,7 +18,7 @@ test.skipIf(!E2E || process.env.SCENERY_BENCH !== "1")(
       ]) {
         const date = new Date(Date.UTC(2021, 5, 21, 12) - (place.lon / 15) * 3600000).toISOString();
         await app.js(`(()=>{__bh.freeze(true);__bh.game.setDate(${JSON.stringify(date)});
-        __bh.presets["Scenery bench"]={...__bh.presets["Earth: the Blue Marble"],animate:false,ship:false,time:__bh.sim.time,
+        __bh.presets["Scenery bench"]={...__bh.presets["game:world"],animate:false,ship:false,time:__bh.sim.time,
         earthScenery:"balanced",earthSurface:"satellite",earthTerrain:true,earthClouds:0,volumetricClouds:false,
         dynamicResolution:false,realtimeSubsampling:2,pixelRatio:1,temporalReprojection:true,
         pose:{body:"earth",at:[${place.lat},${place.lon}],altKm:${place.alt},look:"earth",off:[0,35]}};

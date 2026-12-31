@@ -685,6 +685,8 @@ export interface SceneryRequest {
   /** (PLAN-GIS-VIEWER-AAA G4-3D) the outlines ([lon, lat]) of the GIS objects standing on the ground (building-masks.ts): the street
    *  lamps, wind turbines and trees under them left out (counted `lampsMasked`, `turbinesMasked`, `treesMasked`) */
   masks?: [number, number][][];
+  /** the outlines that leave out the buildings alone (the famous bridges' towers: BuildingMask.buildingsOnly) */
+  buildingMasks?: [number, number][][];
   /** PLAN-J8 J8-8b lot (2): the forest assembled from its prepared cells where they are (kerr-forest-v1 — forest-assembly.ts) */
   forestPrepared?: boolean;
   /** PLAN-J8 VB4: the parked cars — the street cells' places (kerr-street-v3, read from their cache) within PARKED_REACH_M */

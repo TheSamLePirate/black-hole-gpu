@@ -149,3 +149,40 @@ test("the surveys that come together are held for one another and drawn once eac
   // (two sources that agree: never held)
   expect(T.holdForGroup(L, w[0]![1], w[0]![2], `${z}/${w[0]![1]}/${w[0]![2]}`, survey, null, T.gen)).toBe(false);
 });
+
+test("a neighbour's heights corrected in place — the sea's depths come in —: the tile joined to what they were is drawn again; its middle alone corrected: nothing", () => {
+  const t = published(new EarthTiles(withGpuStubs(device()), true));
+  t.update(geodeticToCart(1, WGS84_F, (43.07 * Math.PI) / 180, (6.128 * Math.PI) / 180, 9 / WGS84_A), 1e-3);
+  const z = 15;
+  const T = t as unknown as {
+    levels: { pubKey: (string | null)[]; pubData: (Float32Array | null)[] }[];
+    again(L: unknown, x: number, y: number, key: string, h: Float32Array): void;
+  };
+  const L = T.levels[z - Z0]!;
+  const w = t.wanted().filter((q) => q[0] === z),
+    has = (x: number, y: number) => w.some((q) => q[1] === x && q[2] === y);
+  const [, x, y] = w.find((q) => has(q[1] - 1, q[2]) && has(q[1] + 1, q[2]) && has(q[1], q[2] - 1) && has(q[1], q[2] + 1))!;
+  const drawn = () => L.pubData[L.pubKey.indexOf(`${z}/${x}/${y}`)]!;
+  // the bay: the bed 2 m down everywhere, but for a hill of 16 m the global data has on the water, in the tile to the west; the survey's beside it
+  const bed = () => tile(false, () => -2);
+  const hill = tile(false, () => 16);
+  for (const q of w) t.put(z, q[1], q[2], q[1] === x - 1 && q[2] === y ? hill : bed());
+  t.publish(Number.POSITIVE_INFINITY);
+  const survey = tile(true, () => -2);
+  t.put(z, x, y, survey);
+  t.publish(Number.POSITIVE_INFINITY);
+  expect(drawn()[128 * N]!, "joined to the hill").toBeGreaterThan(10);
+  // (the hill's middle: no side of it changed)
+  hill.fill(-2, 100 * N, 101 * N - 1);
+  hill[100 * N] = 16;
+  T.again(L, x - 1, y, `${z}/${x - 1}/${y}`, hill);
+  const before = t.seamStats.again;
+  t.publish(Number.POSITIVE_INFINITY);
+  expect(t.seamStats.again, "drawn again for its middle").toBe(before);
+  // (earth-tiles.ts toCoast: the same array, brought to its coast)
+  hill.set(bed());
+  T.again(L, x - 1, y, `${z}/${x - 1}/${y}`, hill);
+  t.publish(Number.POSITIVE_INFINITY);
+  expect(drawn()[128 * N]!, "the survey, as it is").toBeCloseTo(-2, 3);
+  expect(drawn() === survey).toBe(true);
+});

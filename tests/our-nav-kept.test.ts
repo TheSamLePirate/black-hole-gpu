@@ -15,7 +15,7 @@ const flat = (o: Nav) => JSON.stringify([o.X, o.V, o.ref, o.refPos, o.refVel, o.
 
 function atEarth() {
   setSceneTime(0);
-  const s = { ...defaultSettings(), ...presets["Earth: the Blue Marble"]!, ship: false, animate: false };
+  const s = { ...defaultSettings(), ...presets["game:world"]!, ship: false, animate: false };
   const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
   const g = ourGroundPose("earth", 43.66, 7.21, 0);
   setHomePose(s, g.X, g.fwd, g.up, g.vel);

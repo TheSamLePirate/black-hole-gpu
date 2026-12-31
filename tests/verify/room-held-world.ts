@@ -2,7 +2,7 @@ import { gameTools } from "../../src/ai/game-tools";
 import { kindOf } from "../../src/controller/netcraft";
 import { droneApi } from "../../src/drone/api";
 import { fleet } from "../../src/fleet";
-import { advanceFrameClock } from "../../src/frameclock";
+import { advanceFrameClock, setFrameClock } from "../../src/frameclock";
 import { handsOff } from "../../src/game/heldpilot";
 import { OwnLoss } from "../../src/game/ownloss";
 import { ourGroundPose } from "../../src/game/place";
@@ -130,12 +130,13 @@ export const raise = (w: W, id: string) => {
 /** … closed by the player */
 export const shut = (w: W, id: string) => void (w.owed.delete(id), w.drawn.delete(id));
 
-/** `his`: what Ana flies instead of her A320 on its circle; `before`: what ours finds as the room is joined */
+/** `his`: what Ana flies instead of her A320 on its circle; `before`: what ours finds as the room is joined; `stepClock`: from our first
+ *  frame on, our flight goes by its frames alone */
 export async function setup(
   url: string,
   ours: Ours,
   h?: number,
-  o: { his?: Partial<BotOptions>; before?: (run: Run) => void } = {},
+  o: { his?: Partial<BotOptions>; before?: (run: Run) => void; stepClock?: boolean } = {},
 ): Promise<W> {
   const run = ourCraft(ours, h);
   const c = run.c;
@@ -154,7 +155,16 @@ export async function setup(
   });
   const slot = ana.net.room!.slot;
   if (!(await until(() => pilot.clock.synced && !!pilot.remotes.track(slot), 5000))) throw new Error("Ana not heard");
+  // (the machine's clock out of our flight: the room eases our pace to its hour, read on that clock, and frames stepped faster than it flew slower the
+  // faster the machine; the milliseconds the room took to join moved the hour of the start — 194 or 195 m/s held, another way over the ridge.
+  // Our hour is the room's here, always: the same flight anywhere. Hers is left to her: she flies on)
+  const roomNow = pilot.roomNow;
+  if (o.stepClock) {
+    setFrameClock(1e6);
+    pilot.roomAt = pilot.roomNow = () => c.nowTime() * M_SECONDS;
+  }
   const ns = pilotSession(run, pilot);
+  pilot.roomNow = roomNow;
   // (a craft chosen is set down on a runway by the page: a placing, which gives ours back — game/tools.ts placeAt)
   c.onJetStart = () => ns.setFollow(null);
   const w = { ours, kind: fleet.active, run, ns, pilot, ana, slot, here: true, said: [], left: Object.keys(fleet.free) } as unknown as W;

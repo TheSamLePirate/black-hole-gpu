@@ -8,7 +8,7 @@ import { App, E2E, stopServer } from "./lib/app";
 describe.skipIf(!E2E)("the music panel", () => {
   let app: App;
   beforeAll(async () => {
-    app = await App.boot({ width: 1400, height: 900, hash: "scene=Earth: the Blue Marble" });
+    app = await App.boot({ width: 1400, height: 900, hash: "scene=game:world" });
     await app.press("KeyH", "h");
     await app.waitFor("__sound.ctx?.state === 'running'", 10_000);
   }, 120_000);

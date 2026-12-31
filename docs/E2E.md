@@ -11,7 +11,7 @@ tests fail three times as often as rendering ones). The flight models: [VOL-AVIO
 The game is a WebGPU app. Its e2e tests drive it in a **real Chrome over the DevTools protocol** (no
 Playwright, no dependency): a production server of the tree, real key/mouse/touch events, and page code
 evaluated through `__bh`. They run on **two Macs**: this one (**in a visible window** since 4 Nov 2026 — Sam watches them)
-and **kerr-mini** (full screen); a third machine, louis-pc, on demand.
+and **kerr-mini** (full screen).
 
 ---
 
@@ -21,8 +21,7 @@ and **kerr-mini** (full screen); a third machine, louis-pc, on demand.
 bun run e2e smoke                       # one e2e file, here, in a window (name, path or part of a name)
 bun run e2e --remote landing gear       # two files on kerr-mini, full screen there; log streamed back
 bun run e2e --remote --detach golden    # queued on the mini, back at once with a job id (its own copy of the tree, made as it is sent)
-                                        # not a probe tests/e2e/zz-*: git ignores them, they are never sent — played here
-bun run e2e --host louis-pc smoke        # on the Windows PC (RTX 4060 Laptop), full screen there (docs/REMOTE-TESTS.md)
+                                        # not a probe tests/e2e/zz-*: git ignores them, they are never sent (refused at once) — played here
 bun scripts/remote.ts logs <id> -f      # follow it; exits with the job's code; results in remote-results/<id>/
 bun scripts/lab-monitor.ts              # what runs on both Macs: the lock, its queue, each e2e's test, jobs, campaigns, heat
 bun run dashboard                       # the e2e dashboard, http://localhost:4700 — all of the above in a page (§8);
@@ -47,9 +46,8 @@ sets `E2E=1`.
 | set by | `~/.kerr-lab/config.json` `{"chrome": "window"}` (`"headless"` is the code's default when there is no config) | `~/.kerr-lab/config.json` `{"chrome": "kiosk"}` |
 | use it for | quick checks, debugging a test, perf figures meant for this machine | suites, long flights, queues of jobs — while this Mac keeps working |
 
-A third machine, **louis-pc** (Windows 11, RTX 4060 Laptop, on the house's Wi-Fi), takes the same commands with
-`--host louis-pc` — full screen there too, in the logged-in user's session; how it differs (Git Bash, a git
-worktree instead of rsync, scheduled tasks, taskkill): [REMOTE-TESTS.md](REMOTE-TESTS.md#le-pc-windows-louis-pc).
+A third machine, **louis-pc** (a Windows laptop, RTX 4060 Laptop), left the lab on 25 December 2026: `--host louis-pc` is refused.
+What a Windows machine would need: [REMOTE-TESTS.md](REMOTE-TESTS.md#un-pc-windows-louis-pc-retiré-le-25-décembre-2026).
 
 **One test Chrome at a time per Mac.** Every Chrome the repository starts (e2e tests, flight lab, benches,
 galleries, the WGSL check) first takes that Mac's lock, `~/.kerr-lab/chrome.lock`
@@ -67,6 +65,26 @@ Mac's GPU for a quarter of an hour, the machine under heavy thermal pressure, it
 - A Chrome hung on the GPU ignores SIGTERM: `endChrome` waits 1.5 s, then SIGKILL.
 - Under `bun test`, run from the repository's root on a file under `tests/`, `Bun.spawnSync` gives its children's output back
   empty (their exit code still right): `procs.ts processes()` reads `ps` through a file — the sweeps were blind before.
+
+**Another program's GPU test takes the same queue** (Sam, 31 Dec 2026): Kerr in Rust, a native window, a render off screen —
+whatever draws on a lab Mac and is not an e2e of this repository goes through [scripts/lab-run.ts](../scripts/lab-run.ts):
+
+```sh
+bun scripts/lab-run.ts --label "kerr-rust: référence" --max 10 -- sh outils/reference.sh ./kerr mes      # this Mac
+bun scripts/lab-run.ts --host kerr-mini --label "kerr-rust: référence" --max 10 -- \
+  'D=$PWD; cd ~/kerr-rust && sh reference.sh ./kerr "$D/mes"'                                             # the mini
+```
+
+- It waits its turn (arrival order), holds `chrome.lock` under its label, passes the output and exit code through, and lets go however
+  it ends. After `--max` minutes (30) all it started is ended: exit 124.
+- On the mini it is a job of the remote runner: the GPU queue, then the same lock. `remote.ts status | logs <id> -f | cancel <id>` read it, and
+  `remote.ts fetch <id>` brings back what it wrote in the folder it started in (`$PWD`).
+- `lab-monitor` and the dashboard show its label as the holder; each run leaves its line in the journal of verdicts.
+- Another repository calls the installed copy, `~/.kerr-lab/bin/file-labo` (same options); it is remade after a change here:
+  `bun build scripts/lab-run.ts --target bun --outfile ~/.kerr-lab/bin/lab-run.js`.
+- One `lab-run` around a whole script, not one per picture; a `lab-run` inside another does not wait for its parent.
+- The lock keeps other windows away, not compilers. A **measure** of speed adds `--calm`: its turn come, it waits for the load to go under 4
+  (5 min at most), else it does not run (exit 75). Announce it to whoever coordinates, who keeps the compilers still.
 
 So you **never** start two browser runs on the same Mac expecting them to run side by side. Use both
 Macs: one batch here, one there.
@@ -326,6 +344,7 @@ so order matters within a file. Keep a file under ~2 min. Split a longer one.
 | `app.cdp.send(method, params, timeoutS?)` | any DevTools call (`Emulation.*`, `Network.*`, `Input.*` …) |
 | `app.cdp.errors` | the page's exceptions and console errors so far (assert it is `[]`, or filter what is expected) |
 | `app.earth` | the Earth data on disk for this boot (`lib/earth-cache.ts`; null when the network is kept): `mode`, `dir`, `counts` (`hits`, `misses`, bytes, `failed`, `missing`, `bySource`, `log` of `{src, url, hit}`), `attribute()` (each request's source — `page`, a worker by its own session's request id, `service-worker` —, the sessions it was paused on), `attached()` — said at the close, in `summary.json` (`earthData`) and on the banner |
+| `aboard(scene)`, `WITH_RANGER` (`lib/aboard.ts`) | a scene to look at has no craft (31 Dec 2026): the same place with the Ranger, for a test that flies there or measures it as before. A test that only needs the game's world with a craft boots on `game:world` — the former « Earth: the Blue Marble » |
 | `app.offline(on)`, `app.throttle(mbps, ms)` | the network cut or slowed (`lib/cdp.ts`); the Earth data's disk let go meanwhile, so the test measures the network |
 | `app.close()` | Chrome ended, its profile removed, the lock released |
 

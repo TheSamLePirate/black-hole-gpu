@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { aboard } from "./lib/aboard";
 import { App, E2E, stopServer } from "./lib/app";
 
 // Gargantua's worlds' scenes, the Ranger flown: none breaks it at load. Their low views were orbits 2–3 km
@@ -29,7 +30,7 @@ describe.skipIf(!E2E)("Gargantua's worlds: their scenes flown, the Ranger whole"
   for (const name of SCENES)
     test(name, async () => {
       const r = await app.js<{ fail: string | null; gMax: number; label: string; log: string[] }>(`(() => {
-        __bh.freeze(true); __bh.game.preset(${JSON.stringify(name)});
+        __bh.freeze(true); ${aboard(name)};
         const c = __bh.camera; let gMax = 0;
         for (let i = 0; i < 150; i++) { __bh.step(1 / 30); gMax = Math.max(gMax, c.airFlight.g || 0); if (c.airFlight.failure) break; }
         __bh.freeze(false);

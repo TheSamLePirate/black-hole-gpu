@@ -1141,6 +1141,8 @@ export class GameTools {
     Object.assign(s, defaultSettings(), save.settings, own);
     this.ctx.setTime(save.time);
     c.setCinematic(null);
+    // (another place, a scene's cut: a tripod saved on the Moon stood on the world looked at before)
+    c.sceneCut();
     c.newFlight();
     // (the fleet as saved, the craft flown the save's — not switched to from the one flown before: the
     // switch puts the camera where the fleet had that craft, not where the save has it)

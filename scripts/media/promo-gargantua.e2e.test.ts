@@ -122,7 +122,8 @@ const SCENES: Scene[] = [
     label: "Gargantua over Miller's sea",
     hold: 7,
     set: { animate: true, exposure: -1.5 },
-    // (the Endurance low and fast over the sea: the frames' blending smeared all but its hull — Sam, 3 Dec —; each frame its own, its
+    // (until 31 Dec 2026 a craft flew here, low and fast — the scene has none since, the eye still over the sea. The frames' blending
+    // smeared all but its hull — Sam, 3 Dec —; each frame its own, its
     // grain averaged by the final's pixel ratio 2 — VIDEOS-PROMO §8.1, docs/progress/promo/pv5-gargantua-taa.jpg)
     shutter: 0,
     taa: false,

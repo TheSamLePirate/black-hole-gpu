@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { aboard } from "./lib/aboard";
 import { App, E2E, stopServer } from "./lib/app";
 
 // PLAN-TARS T4: the score in the game — on Miller its piece and its tick (the film's 1.25 s), heard on the
@@ -12,6 +13,7 @@ describe.skipIf(!E2E)("the score at the great moments", () => {
   let app: App;
   beforeAll(async () => {
     app = await App.boot({ width: 1280, height: 800, hash: "scene=Miller: Gargantua over the sea" });
+    await app.js(aboard("Miller: Gargantua over the sea"));
     await app.waitFor("__bh.camera.piloting", 60_000);
     // (off by default since 23 Dec 2026: switched on, as the player does)
     expect(await app.js<boolean>("__bh.settings.music")).toBe(false);

@@ -85,6 +85,7 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
     legFoot: [12, 8],
     legTop: [7, 5],
     legOffset: 13,
+    towerRoomM: [30, 12],
     stays: "semi-harp",
     // (184 stays — Structurae —: 23 a side in each of two planes, two pylons)
     staysPerSide: 23,
@@ -170,6 +171,7 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
     legFoot: [17, 9],
     legTop: [10, 4],
     legOffset: 5,
+    towerRoomM: [30, 12],
     stays: "semi-fan",
     // (« 11 pairs of stays » a mast, in one central plane — Wikipedia)
     staysPerSide: 11,
@@ -248,6 +250,7 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
     legFoot: [14, 10],
     legTop: [9, 7],
     legOffset: 17,
+    towerRoomM: [30, 12],
     struts: [40, 90, 140, 190],
     cableDiameter: 1.12,
     suspenderSpacing: 14.2,
@@ -436,6 +439,44 @@ export function notableBridgeAt(lat: number, lon: number, pastM = 100, sideM = 6
  *  and 100 m past them) */
 export function onNotableBridge(lat: number, lon: number): boolean {
   return notableBridgeAt(lat, lon) !== null;
+}
+
+/** the room round a tower's legs its outline takes [m], along the deck and across it: its pier and fender with it */
+const TOWER_ROOM: [number, number] = [12, 8];
+
+/**
+ * (31 Dec 2026 — PROBLEMES « Des façades de bâtiment sur la tour nord ») The outlines ([lon, lat] [°]) round the towers of the suspension and
+ * cable-stayed bridges drawn: the data have those towers as buildings too — stacked boxes, windows and all, over the orange steel. A
+ * building whose centre falls inside is left out (building-masks.ts, with the lighthouses' towers: main.ts gisMask). Only the towers: under
+ * the deck stand true buildings (Fort Point). Always the same outlines — a mask that changed would have the cells put again.
+ */
+export function notableTowerMaskRings(list: readonly NotableBridge[] = NOTABLE_BRIDGES): [number, number][][] {
+  const D = Math.PI / 180;
+  return list
+    .filter((nb) => nb.family !== "viaduct")
+    .flatMap((nb) => {
+      const line = [nb.ends[0], ...nb.towers, nb.ends[1]];
+      return nb.towers.map((c, i): [number, number][] => {
+        const k = 111_320 * Math.cos(c.lat * D);
+        const a = line[i]!,
+          b = line[i + 2]!;
+        const e = (b.lon - a.lon) * k,
+          n = (b.lat - a.lat) * 111_320;
+        const len = Math.hypot(e, n);
+        const u = [e / len, n / len] as const;
+        const [room, side] = nb.towerRoomM ?? TOWER_ROOM;
+        const along = nb.legFoot[0] / 2 + room,
+          across = nb.legOffset + nb.legFoot[1] / 2 + side;
+        return (
+          [
+            [1, 1],
+            [1, -1],
+            [-1, -1],
+            [-1, 1],
+          ] as const
+        ).map(([s, d]) => [c.lon + (s * along * u[0] - d * across * u[1]) / k, c.lat + (s * along * u[1] + d * across * u[0]) / 111_320]);
+      });
+    });
 }
 
 /**
