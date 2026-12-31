@@ -6545,7 +6545,7 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
   },
   "Edmunds: Gargantua at dusk": {
     title: "Gargantua from Edmunds",
-    description: "At dusk on Edmunds' desert, 2 000 M out: Gargantua a small lensed ring just above the horizon (telephoto).",
+    description: "At dusk on Edmunds' desert, 2 000 M out: Gargantua a small bright ring over the dust, among the nebulae.",
     icon: "◌",
     group: "gargantua",
   },

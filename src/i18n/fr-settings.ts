@@ -1534,8 +1534,8 @@ export default {
   "On Mann's glacier, Gargantua and its ring of light over the ridges, the ice lit by its disk.":
     "Sur le glacier de Mann, Gargantua et son anneau de lumière au-dessus des crêtes, la glace éclairée par son disque.",
   "Gargantua from Edmunds": "Gargantua depuis Edmunds",
-  "At dusk on Edmunds' desert, 2 000 M out: Gargantua a small lensed ring just above the horizon (telephoto).":
-    "Au crépuscule sur le désert d'Edmunds, à 2 000 M : Gargantua, petit anneau lentillé juste au-dessus de l'horizon (téléobjectif).",
+  "At dusk on Edmunds' desert, 2 000 M out: Gargantua a small bright ring over the dust, among the nebulae.":
+    "Au crépuscule sur le désert d'Edmunds, à 2 000 M : Gargantua, petit anneau brillant au-dessus de la poussière, parmi les nébuleuses.",
   "Interstellar — the journey": "Interstellar — le voyage",
   "2067, on the pad at the Kennedy Space Center. Take off, reach Saturn and the wormhole behind it, then Gargantua. Real time, real distances.":
     "2067, sur le pas de tir du Kennedy Space Center. Décollez, rejoignez Saturne et le trou de ver derrière elle, puis Gargantua. Temps réel, distances réelles.",

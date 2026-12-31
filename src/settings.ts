@@ -2088,7 +2088,8 @@ export const SCENES: Record<string, SceneDef> = {
     ...GARGANTUA_WORLD,
     target: "hole",
     fov: 38,
-    pose: { body: "edmunds", holeEl: 6, holeAz: 0, off: [0, -2] },
+    // (16° up: at 6°, until 31 Dec 2026, the dust near the horizon hid it)
+    pose: { body: "edmunds", holeEl: 16, holeAz: 0, off: [0, -8] },
   },
   // the game: the film's journey from the Earth (on the pad at the Kennedy Space Center, 2067-01-01
   // 10:00 local), in real time, the Ranger on the Crew engine at 2 g (a lift-off needs more than 1 g);
