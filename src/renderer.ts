@@ -1216,6 +1216,17 @@ export class Renderer {
   /** the camera's last place on the Earth [its radii] and when [ms]: its velocity measured from frame to frame */
   private eyeTrack: { c: Vec3; at: number } | null = null;
   streamingState = { leadM: 0, lookAheadSeconds: 6, gazeM: 0 };
+  /** Whether a craft is drawn in this image, ours or another's: the one answer for the pass that draws it and for all that read its image after. */
+  private craftDrawn(s: Settings) {
+    return (s.ship || this.craftsShown) && this.ship.ready && !this.debugSkipShip;
+  }
+  /** The craft's image in this target, for what is laid over it, under it or round it; null: none drawn now — the image is still the last one's, whose
+   *  outline showed round nothing (31 Dec 2026, the Golden Gate filmed on a rented card; tests/craft-image.test.ts, e2e craft-hidden). */
+  private craftImage(t: Target, s: Settings) {
+    if (!this.craftDrawn(s)) return null;
+    const c = this.ship.target(t.hdr);
+    return { image: c.resolved, scene: c.scene, rect: this.ship.rectFor(t.hdr), dist: c.box?.mot ?? null };
+  }
   /** the spectator's view holds the flown ship (near enough to draw) */
   private get shipInView() {
     return !!this.shipPlace && this.shipPlace.dist < 2e4;
@@ -3373,14 +3384,8 @@ export class Renderer {
   ) {
     if (!s.telescope || !this.deepSky.active) return;
     const cam = this.lastCam ?? cameraFrame(s);
-    const ship =
-      (s.ship || this.craftsShown) && this.ship.ready
-        ? {
-            view: this.ship.target(t.hdr).resolved.createView(),
-            scene: this.ship.target(t.hdr).scene.createView(),
-            rect: this.ship.rectFor(t.hdr),
-          }
-        : null;
+    const craft = this.craftImage(t, s);
+    const ship = craft && { view: craft.image.createView(), scene: craft.scene.createView(), rect: craft.rect };
     this.deepSky.encode(
       enc,
       s,
@@ -3419,14 +3424,8 @@ export class Renderer {
     const cv = this.context.canvas as HTMLCanvasElement;
     const css = Math.max(cv.clientWidth || cv.width, 1);
     const shown = toCanvas ? css : this.offline ? this.displayView(t, cv.width, cv.height, true)[0] * css : css;
-    const ship =
-      (s.ship || this.craftsShown) && this.ship.ready
-        ? {
-            view: this.ship.target(t.hdr).resolved.createView(),
-            scene: this.ship.target(t.hdr).scene.createView(),
-            rect: this.ship.rectFor(t.hdr),
-          }
-        : null;
+    const craft = this.craftImage(t, s);
+    const ship = craft && { view: craft.image.createView(), scene: craft.scene.createView(), rect: craft.rect };
     this.chart.encode(
       enc,
       view,
@@ -5482,7 +5481,7 @@ export class Renderer {
       s.hotFlow || s.jet ? Math.max(0.05, s.polFraction) : 0.117,
       s.band === "230GHz" ? 1 : 0,
       this.beamSetup(s, target)?.level ?? 0,
-      (s.ship || this.craftsShown) && this.ship.ready ? 1 : 0,
+      this.craftDrawn(s) ? 1 : 0,
       this.dofOn(s, target) ? 1 : 0,
       // (the sharpening, RCAS — the live view and its refining; the instrument's beam left soft)
       s.sharpen,
@@ -10826,7 +10825,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       const trace = s && i === r0 && t === this.live ? this.colTraceFrame(enc, t) : null;
       // (the craft drawn: PLAN-J1 J1-5 — on the live image, into the scene before the history — with the occlusion depth it is
       // tested and written against, made first —; elsewhere composited after it, as before)
-      const shipOn = !!s && i === r0 && (s.ship || this.craftsShown) && this.ship.ready && !this.debugSkipShip;
+      const shipOn = !!s && i === r0 && this.craftDrawn(s);
       const inScene = shipOn && t === this.live && this.shipInScene && this.ship.composeReady;
       if (s && i === r0 && t === this.live) this.craftMotionOn = false;
       // the occlusion depth the raster passes below test against (Z-P1: fresh, not the stale pixels' own)
@@ -11731,7 +11730,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         sh: this.ship.shBuf,
         // (as shown: no more than a picture exposed for them has)
         flood: Math.min(this.padFlood?.lux ?? 0, 1 / (2 ** this.ev(s) * this.luxUnit)),
-        craft: this.ship.ready ? { image: this.ship.target(t.hdr).resolved, rect: this.ship.rectFor(t.hdr) } : null,
+        craft: this.craftImage(t, s),
         depth: this.launchDepth ?? t.sceneDepth,
         depthSize: [t.width, t.height],
         clouds: this.cloudPassDrawn && t.cloudA && t.cloudB ? [t.cloudA, t.cloudB] : null,
@@ -17142,9 +17141,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         // (the profiler's row asked only when the pass is encoded: an unwritten one would read as a time)
         () => this.prof.pass("gis drape").timestampWrites,
         // (V1, the GIS in flight: the craft drawn after the history kept over the drape)
-        (s.ship || this.craftsShown) && this.ship.ready && !this.debugSkipShip
-          ? { tex: this.ship.target(t.hdr).resolved, mask: this.ship.target(t.hdr).scene, rect: this.ship.rectFor(t.hdr) }
-          : null,
+        craft && { tex: craft.image, mask: craft.scene, rect: craft.rect },
       );
     // (the GIS lines at their height — the timed tracks, PLAN-DRONE-AAA D1 —: over the drape, hidden by the scene's depth, off the craft)
     if (this.gisLinesShown && this.gisLinesP)
@@ -17160,15 +17157,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         this.lastMPerM,
         this.hdrActive,
         () => this.prof.pass("gis lines").timestampWrites,
-        (s.ship || this.craftsShown) && this.ship.ready && !this.debugSkipShip
-          ? {
-              tex: this.ship.target(t.hdr).resolved,
-              mask: this.ship.target(t.hdr).scene,
-              rect: this.ship.rectFor(t.hdr),
-              // (its distances where it is only partly drawn: a line before the tower's lattice seen — D3, 10 Dec 2026)
-              dist: this.ship.target(t.hdr).box?.mot ?? null,
-            }
-          : null,
+        // (its distances where it is only partly drawn: a line before the tower's lattice seen — D3, 10 Dec 2026)
+        craft && { tex: craft.image, mask: craft.scene, rect: craft.rect, dist: craft.dist },
       );
     this.encodeTerrainRasterInspector(enc, t, outTex, s);
     this.encodeEotsInset(enc, outTex);

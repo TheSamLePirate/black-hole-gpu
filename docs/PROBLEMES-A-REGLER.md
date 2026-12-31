@@ -3,6 +3,61 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Le Golden Gate filmé au couchant (31 décembre 2026, kerr-mini puis `kerr-cloud`, branche `film/golden-gate`)
+
+Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Images : [façades, dalles, rivage](progress/golden-gate/defauts-2026-12-31.jpg) ; [mer, nuages, suspentes](progress/golden-gate/mer-nuages-suspentes-2026-12-31.jpg).
+
+### ~~La dernière image d'un appareil reste à l'écran, un trait clair d'un pixel~~ réglé sur `fix/contour-appareil-cache` (31 déc.)
+
+- **Vu** dans tout le film ([agrandissement](progress/golden-gate/silhouette-2026-12-31.jpg)). Sam l'a reconnu : « le trait fin, c'est la vue du ranger (la première image de la scène) qui a brûlé l'image ». C'est bien le Ranger de `game:artemis`, la scène où la
+  page s'ouvrait, comme beaucoup d'e2e.
+- **Cause, mesurée ici** ([planche](progress/craft-hidden/cause-2026-12-31.jpg)) : effacer l'historique (`resetTemporal`) laisse le trait ; vider la texture de l'appareil l'enlève. L'appareil caché (`debugSkipShip`) n'est plus dessiné, donc sa
+  texture garde sa dernière image, et l'affichage la posait encore. Seuls ses bords s'y voient : le reste était déjà entré dans l'image d'avant. Une image d'une autre taille refait la texture : kerr-mini, dont la fenêtre change de taille, ne montrait rien.
+- **Pour le joueur** : `debugSkipShip` ne sert qu'aux tests et aux films. Un seul lecteur l'atteignait (lu, pas vu) : les flammes et la fumée d'un décollage regardé sans appareil, après un vol.
+- **Remède** : un seul endroit dit si l'appareil est dessiné et donne son image (`craftDrawn`, `craftImage`, `renderer.ts`). Preuves : `tests/craft-image.test.ts` ; e2e `craft-hidden`, dix cas sur huit appareils
+  ([la navette : vue, défaut remis, corrigé](progress/craft-hidden/navette-avant-apres-2026-12-31.jpg)).
+
+### Le reflet du Soleil coupé par une bande sombre
+
+- **Vu** (planche, en haut à gauche) : une bande nette, sans reflet, sous l'horizon ; elle s'élargit quand l'œil monte. Mer proche coupée. Cause pas cherchée.
+- **La vue** : 31 déc. 2026, Soleil à 4,2°, œil à 37,8268 N 122,4584 O, 24 m (36 m à la fin, 37,8255 N 122,4608 O), visée 37,82146 N 122,4768 O à 193 m, champ 33°, `nearSea: "off"`. Aussi au téléobjectif : 37,8258 N 122,4305 O, 26 m, champ 17°.
+
+### Une vue toute noire avec un flou de profondeur très ouvert
+
+- **Vu** une fois sur le M1 Max (31 déc., e2e `craft-hidden`, cas « blur ») : la baie de San Francisco, `__bh.film.focus(4, 1)`, l'appareil caché : tout est noir. Pas encore vérifié : le réglage extrême du test, ou un défaut du flou.
+
+### La mer change de calcul le long d'une couture droite sous la caméra
+
+- **Vu** dans la même vue, en bas à gauche (planche, en haut à droite) : d'un côté d'une ligne qui part de sous la caméra vers 215°, les vagues sont nettes ; de l'autre, étirées. Elle suit la caméra. Aucun des réglages de mer essayés ne l'enlève,
+  sauf la mer proche, qui la recouvre. Cause pas cherchée.
+
+### Des nuages réduits à leur bord, en anneau
+
+- **Vu** (planche, en bas à gauche) : au couchant, de petits cumulus lointains ont un bord clair et un milieu de la couleur du ciel. Ciel réglé à la main (deux couches, 1 500 m et 4 200 m, 20 à 30 % de couverture), `cloudDetail: "ultra"`. Cause pas cherchée.
+
+### Les suspentes du pont absentes de loin
+
+- **Vu** (planche, en bas à droite) à 1,7 km : le câble et le tablier, rien entre eux. Sur le M1 Max, la même vue les montre à peine en 1800 pixels de large, et en pointillés quand le sol est dessiné à 0,75. Elles font moins d'un pixel. **Piste** : une épaisseur
+  d'au moins un pixel, atténuée d'autant.
+
+### Des façades de bâtiment sur la tour nord, des dalles sous le tablier
+
+- **Vu** depuis le Pacifique et les collines de Marin, à 1 km : des pans bruns à fenêtres sur toute la hauteur d'une jambe de la tour nord ; deux dalles claires de 50 à 100 m qui flottent sous le tablier, au sud.
+- **Piste** : les doublons des données sont écartés pour les ponts et les routes (`clipNotables`, `doublesNotable`, dans `scenery-worker.ts`) ; aucun fichier des bâtiments ne lit le catalogue des ponts. Pas vérifié ; les cellules
+  de bâtiments chargeaient encore quand l'image a été prise.
+
+### Au ras de l'eau, le rivage de Marin est en dents de scie
+
+- **Vu** depuis la baie, à 20–40 m de haut, le Soleil derrière : la ligne d'eau au pied des collines découpe des triangles clairs. Une route y reste claire sur le versant noir. Cause pas cherchée.
+
+### La tour Sutro est un bloc plein
+
+- **Vu** depuis Marin : la tour de télévision, ajourée, est dessinée comme un immeuble de 300 m, seul au-dessus de la ville.
+
+### Au contre-jour, le chemin du Soleil a une tache rectangulaire à l'horizon
+
+- **Vu** depuis la baie, la mer proche en qualité haute : au-delà de la nappe proche, le reflet reprend d'un coup, large et uni, au ras de l'horizon. De la même famille que « le chemin de lumière d'un astre bas s'élargit d'un coup ».
+
 ## Écrans du cockpit (30 décembre 2026, `kerr-cloud`, branche `perf/ecrans-cockpit`)
 
 ### ~~Sous Linux, la copie des écrans du cockpit vers le GPU arrête la page~~ réglé sur `perf/ecrans-cockpit` (30 déc.)

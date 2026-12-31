@@ -403,6 +403,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-31 01:40 UTC — La dernière image d'un appareil ne reste plus à l'écran (§7, §19)
+
+- Contribution à la destination : une seule réponse à « un appareil est-il dessiné dans cette image ? », pour la passe qui le dessine et pour tous ses lecteurs.
+- Réalisé (`fix/contour-appareil-cache`) : `craftDrawn` et `craftImage` (`src/renderer.ts`) ; l'affichage, le ciel profond, les cartes, les calques SIG et les effets de décollage passent par eux. Avant, l'affichage posait encore la dernière image d'un appareil
+  caché : le contour du Ranger de `game:artemis`, reconnu par Sam sur le film du Golden Gate.
+- Preuves : cause mesurée sur le M1 Max (l'historique effacé, le trait reste ; la texture vidée, il part) ; e2e `craft-hidden`, dix cas sur dix à 0 pixel, le défaut remis exprès vu à chaque fois (378 à 13 865 pixels), l'ancien code en échec sur les neuf vues et sur la coupe du film (première version du test) ; `tests/craft-image.test.ts`, deux témoins positifs.
+- Limites : les flammes d'un décollage regardé sans appareil après un vol étaient atteintes aussi, lu dans le code et pas vu. Coût non mesuré ; aucune passe ajoutée.
+- Suite : le film de 18 s sur kerr-mini, une fois le cadrage choisi. Huit autres défauts vus au Golden Gate sont au [registre](docs/PROBLEMES-A-REGLER.md).
+
 ### 2026-12-30 23:45 UTC — Un appareil quitté emporte ses messages (§19)
 
 - Contribution à la destination : ce qui est écrit à l'écran vaut pour l'appareil piloté.
