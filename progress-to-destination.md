@@ -403,6 +403,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-31 01:35 UTC — Une scène qui montre quelque chose s'ouvre à la caméra, sans appareil (§19 ; branche `feat/scenes-genre`, pas dans `main`)
+
+- Contribution à la destination : l'expérience complète (§19) ; ce que fait une scène est déclaré une fois et lu par tous.
+- Réalisé : chaque scène dit son genre (`src/settings.ts` `SCENES` : regarder, piloter, visiter) ; 39 vues perdent le Ranger, 19 sont recadrées, redatées ou éclaircies. Le monde où l'on pose un appareil est séparé des scènes (`game:world`). « Prendre un appareil » dans la barre et l'aide des touches ; un avion n'est donné que dans l'air de la Terre. Trois défauts réglés : la caméra gardait le monde de la scène d'avant ; « CRAFT LOST » restait sur la scène suivante ; la Lune cachée par la Terre y dessinait un carré net.
+- Preuves : `tests/scene-kind`, `scene-hold`, `scene-saves`, `disc-behind` (avec leurs témoins) ; e2e `scene-kinds` sur kerr-mini, 4 sur 4 : 94 vues ouvertes depuis un vol, rien du vol n'y reste. Les 39 avant/après regardées à pleine taille : `docs/progress/scenes-sans-appareil/`.
+- Limites : l'accord de Sam sur les images manque ; les vignettes de la galerie et les images de l'écran-titre sont encore les anciennes, celle de l'Endurance qui tourne manque. La mesure du Kerr Bench sur l'Himalaya se fait maintenant avec le Soleil plus haut (effet non mesuré).
+- Suite : les vignettes après son accord, puis l'analyse du départ des e2e.
+
 ### 2026-12-30 23:45 UTC — Un appareil quitté emporte ses messages (§19)
 
 - Contribution à la destination : ce qui est écrit à l'écran vaut pour l'appareil piloté.
