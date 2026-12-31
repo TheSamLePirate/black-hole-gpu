@@ -56,11 +56,12 @@ const CUTTER = `(() => { const P = __bh.renderer.prof, E = GPUCommandEncoder.pro
   const g = P.guest.bind(P); P.guest = (f) => g(() => { guest = true; k = 0; try { return f(); } finally { guest = false; } });
   for (const m of ["beginComputePass", "beginRenderPass"]) { const own = E[m]; E[m] = function (d) {
     const n = (d && named.get(d)) ?? (guest ? "near sea: " + (d?.label?.replace(/^(near sea: |water )/, "") || "drawing " + ++k) : "");
+    if (n) globalThis.__ran[n] = (globalThis.__ran[n] ?? 0) + 1;
     const p = own.call(this, kept && m === "beginRenderPass" && n && out.length && hit(n) ? load(d) : d);
     if (n && out.length && hit(n)) for (const x of ["dispatchWorkgroups", "dispatchWorkgroupsIndirect", "draw", "drawIndexed", "drawIndirect", "drawIndexedIndirect", "executeBundles"]) if (p[x]) p[x] = no;
     if (n === "near sea: look" && out.length) { const run = p.dispatchWorkgroupsIndirect.bind(p); p.dispatchWorkgroupsIndirect = (b, at) => (hit("look " + (at - 32) / 16) ? 0 : run(b, at)); }
     return p; }; }
-  globalThis.__cut = (l) => ((out = l), (kept = false), 1); globalThis.__hold = (l) => ((out = l), (kept = true), 1); return 1; })()`;
+  globalThis.__ran = {}; globalThis.__cut = (l) => ((out = l), (kept = false), 1); globalThis.__hold = (l) => ((out = l), (kept = true), 1); return 1; })()`;
 /** the passes that are neither the ground's nor the near sea's, by what they serve */
 const PASSES: Record<string, string> = {
   // (every named pass empty: what an image takes with nothing drawn in it)
@@ -204,6 +205,29 @@ test.skipIf(!E2E)(
           flips[key] = +flip(await img(`${OUT}/${name}-whole.png`), await img(`${OUT}/${name}-${key}.png`)).mean.toFixed(4);
         }
         console.log(`  held ${name}, FLIP ${JSON.stringify(flips)}`);
+        // (how often each part's passes are opened, an image: one that runs now and then has its cost spread over the others)
+        await app.js(`(() => { const r = __bh.renderer; ${back}; return 1; })()`);
+        const ran = await app.js<
+          Record<string, number>
+        >(`(async () => { __ran = {}; const n = __bh.renderer.completedFrames; for (let i = 0; i < 120; i++) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); }
+          const m = Math.max(__bh.renderer.completedFrames - n, 1); return Object.fromEntries(Object.entries(__ran).map(([k, v]) => [k, +(v / m).toFixed(2)])); })()`);
+        const of = (l: string[]) =>
+          Object.entries(ran).filter(([n]) => l.some((o) => (o.endsWith("*") ? n.startsWith(o.slice(0, -1)) : n === o)));
+        for (const [k, l] of Object.entries(HELD))
+          console.log(
+            `  ${name} ${k}, an image: ${
+              of(l)
+                .map(([n, v]) => `${n} ${v}`)
+                .join(", ") || "none"
+            }`,
+          );
+        const listed = new Set(Object.values(HELD).flatMap((l) => of(l).map(([n]) => n)));
+        console.log(
+          `  ${name}, in no part: ${Object.entries(ran)
+            .filter(([n]) => !listed.has(n))
+            .map(([n, v]) => `${n} ${v}`)
+            .join(", ")}`,
+        );
       }
       // (BUDGET_PASSES=1: the names of what is drawn there; their times overlap and do not add up)
       if (process.env.BUDGET_PASSES === "1") console.log(`  passes ${name} ${JSON.stringify(await app.js(passesJs(40)))}`);
