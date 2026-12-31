@@ -1332,14 +1332,14 @@ export default {
   "The whole day side from 15 000 km: the Americas and the Atlantic under their clouds, the blue of the air along the limb.":
     "Toute la face éclairée depuis 15 000 km : les Amériques et l'Atlantique sous leurs nuages, le bleu de l'air le long du limbe.",
   "Sunset from orbit": "Coucher de soleil depuis l'orbite",
-  "2 500 km over the Indian Ocean, the Sun just above the limb: the air's arc, the ocean's glint, the terminator's red.":
-    "2 500 km au-dessus de l'océan Indien, le Soleil juste au-dessus du limbe : l'arc de l'atmosphère, le reflet de l'océan, le rouge du terminateur.",
+  "400 km over the Indian Ocean, the Sun on the Earth's edge: the thin arc of the air, blue over red, the night below.":
+    "400 km au-dessus de l'océan Indien, le Soleil au bord de la Terre : l'arc mince de l'atmosphère, bleu sur rouge, la nuit dessous.",
   "Low orbit over the Amazon": "Orbite basse au-dessus de l'Amazonie",
   "400 km up: the river's sediment, the cumulus in puffs, the haze thickening towards the horizon.":
     "À 400 km d'altitude : les sédiments du fleuve, les cumulus en flocons, la brume qui s'épaissit vers l'horizon.",
   "The night side": "La face nocturne",
-  "800 km over Japan at midnight: the cities' lights, the dark ocean, the stars over the limb.":
-    "800 km au-dessus du Japon à minuit : les lumières des villes, l'océan sombre, les étoiles au-dessus du limbe.",
+  "600 km up south of Japan at midnight: the cities' lights, the dark ocean, the Milky Way over the Earth's edge.":
+    "À 600 km d'altitude au sud du Japon, à minuit : les lumières des villes, l'océan sombre, la Voie lactée au-dessus du bord de la Terre.",
   "The Himalaya from orbit": "L'Himalaya depuis l'orbite",
   "400 km over the Ganges plain, looking north: the range in relief under the afternoon Sun, its snow and shadows.":
     "400 km au-dessus de la plaine du Gange, regard vers le nord : la chaîne en relief sous le Soleil de l'après-midi, ses neiges et ses ombres.",
@@ -1365,23 +1365,23 @@ export default {
   "Above Mendoza, the Sun going down behind the Cordón del Plata: the ridges in layers in the haze, the glow, the snowy peaks.":
     "Au-dessus de Mendoza, le Soleil se couche derrière le Cordón del Plata : les crêtes étagées dans la brume, la lueur, les sommets enneigés.",
   "Full Moon over the Andes": "Pleine Lune sur les Andes",
-  "An hour after sunset, the full Moon just clear of the Andes' snowy crest, reddened in the evening's haze (a telephoto).":
-    "Une heure après le coucher du soleil, la pleine Lune juste au-dessus de la crête enneigée des Andes, rougie par la brume du soir (au téléobjectif).",
+  "Santiago at dusk: the full Moon just over the Andes' crest, the city's lights at their foot (a telephoto).":
+    "Santiago au crépuscule : la pleine Lune juste au-dessus de la crête des Andes, les lumières de la ville à leur pied (au téléobjectif).",
   "Crescent over the Alps": "Croissant sur les Alpes",
-  "Mont Blanc at dusk: a two-day-old Moon, 4 % lit, low over the afterglow (a telephoto).":
-    "Le mont Blanc au crépuscule : une Lune de deux jours, éclairée à 4 %, basse sur les lueurs du couchant (au téléobjectif).",
+  "From above the Grand Col Ferret at dusk: the young Moon's thin crescent over the Mont Blanc massif, the afterglow behind its ridges.":
+    "Au-dessus du Grand col Ferret, au crépuscule : le fin croissant de la jeune Lune sur le massif du Mont-Blanc, les lueurs du couchant derrière ses crêtes.",
   "First quarter": "Premier quartier",
-  "Aconcagua at dusk: the half Moon 34° up, its seas, the deep blue of the evening (a telephoto).":
-    "L'Aconcagua au crépuscule : la demi-Lune à 34° de hauteur, ses mers, le bleu profond du soir (au téléobjectif).",
+  "Aconcagua at dusk from the Horcones valley: the half Moon high over its snow, the first stars, the deep blue of the evening.":
+    "L'Aconcagua au crépuscule depuis la vallée de Horcones : la demi-Lune haute au-dessus de ses neiges, les premières étoiles, le bleu profond du soir.",
   "Moonlit night at Uluru": "Nuit de lune à Uluru",
   "Midnight in the desert under the full Moon: silvered clouds, the red ground, the stars through the blue.":
     "Minuit dans le désert sous la pleine Lune : nuages argentés, sol rouge, étoiles à travers le bleu.",
   "The Milky Way over the Atacama": "La Voie lactée sur l'Atacama",
-  "Paranal past midnight, near the new Moon: the Milky Way rising in the east over the desert.":
-    "Paranal après minuit, près de la nouvelle Lune : la Voie lactée se lève à l'est sur le désert.",
+  "Paranal at midnight in April, near the new Moon: the Milky Way's heart rising in the south-east over the desert.":
+    "Paranal à minuit en avril, près de la nouvelle Lune : le cœur de la Voie lactée se lève au sud-est sur le désert.",
   "A winter afternoon": "Un après-midi d'hiver",
-  "Brittany at 15:00 in January, the low Sun behind: the clouds lit pink, the green hills, the haze.":
-    "La Bretagne à 15:00 en janvier, Soleil bas dans le dos : nuages teintés de rose, collines vertes, brume.",
+  "The Pointe du Raz, Brittany, in January: the low Sun on the sea, the cliffs lit from the side, the ships far off.":
+    "La pointe du Raz, en Bretagne, en janvier : le Soleil bas sur la mer, les falaises éclairées de côté, les navires au loin.",
   "Yosemite Valley": "La vallée de Yosemite",
   "Tunnel View at 17:30 in August: El Capitan, the valley's floor, Half Dome's ridge far off — the real ground (USGS's 10 m survey), streamed in.":
     "Tunnel View à 17:30 en août : El Capitan, le fond de la vallée, la crête du Half Dome au loin — le vrai relief (relevé USGS à 10 m), chargé en continu.",

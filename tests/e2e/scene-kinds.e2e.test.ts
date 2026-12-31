@@ -19,7 +19,17 @@ interface Seen {
   flight: string[];
 }
 // (.fl-root holds every mode's screen — the free camera's keys, the toasts —: its parts of a flight, not itself)
-const FLIGHT_SCREEN = [".fl-hud", ".fl-tel", ".fl-orbit", ".fl-right", ".fl-bezel", ".fl-airdata", "#alarm-strip", "#topbar .tb-ship"];
+const FLIGHT_SCREEN = [
+  ".fl-hud",
+  ".fl-tel",
+  ".fl-orbit",
+  ".fl-right",
+  ".fl-bezel",
+  ".fl-airdata",
+  ".craft-lost",
+  "#alarm-strip",
+  "#topbar .tb-ship",
+];
 
 describe.skipIf(!E2E)("what each scene opens on", () => {
   let app: App;
@@ -28,7 +38,7 @@ describe.skipIf(!E2E)("what each scene opens on", () => {
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
     app = await App.boot({ width: 1280, height: 720, hash: "scene=game:artemis", tiles: false });
-    app.steps(["les scènes à regarder", "un appareil pris sur place", "les scènes d'appareil"]);
+    app.steps(["les scènes à regarder", "un appareil perdu, puis une vue", "un appareil pris sur place", "les scènes d'appareil"]);
     await app.waitFor("__bh.camera.piloting", 120_000);
   }, 300_000);
   afterAll(() => {
@@ -61,6 +71,17 @@ describe.skipIf(!E2E)("what each scene opens on", () => {
     console.log(`  ${look.length} scenes to look at, ${Object.keys(bad).length} with something of a flight`);
     expect(bad).toEqual({});
   }, 600_000);
+
+  test("a craft lost, then a view: its screen gone, the time running", async () => {
+    await app.step("un appareil perdu, puis une vue");
+    await open("game:artemis");
+    await app.js(`(__bh.camera.onCraftLost("a loss of the test"), 1)`);
+    await Bun.sleep(400);
+    // (positive witness: the loss's screen is there)
+    expect((await see()).flight).toContain(".craft-lost");
+    const s = await open("Saturn: the rings from above");
+    expect([s.mode, s.flight, await app.js("__bh.settings.animate")]).toEqual(["free", [], true]);
+  }, 60_000);
 
   test("F1 on the spot: the craft taken there; the scene again: looked at", async () => {
     await app.step("un appareil pris sur place");

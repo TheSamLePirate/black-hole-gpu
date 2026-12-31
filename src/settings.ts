@@ -1345,7 +1345,6 @@ const T0 = 109.6,
   DAY = 86400 / M_SECONDS;
 /** Saturn's views: 4 October 2026, its opposition [M] */
 const SATURN_2026 = (Date.UTC(2026, 9, 4, 12) - Date.UTC(2067, 0, 1)) / 1000 / M_SECONDS;
-const SANTIAGO: [number, number] = [-33.45, -70.66];
 
 /** Every scene, as it declares itself. */
 export const SCENES: Record<string, SceneDef> = {
@@ -1570,7 +1569,7 @@ export const SCENES: Record<string, SceneDef> = {
     kind: "look",
     ...EARTH_VIEW,
     target: "earth",
-    fov: 55,
+    fov: 42,
     time: T0,
     pose: { at: [-10, -40], altKm: 15000, look: "earth" },
   },
@@ -1597,8 +1596,9 @@ export const SCENES: Record<string, SceneDef> = {
     kind: "look",
     ...EARTH_VIEW,
     target: "sun",
+    fov: 45,
     time: T0,
-    pose: { at: [0, 65], altKm: 2500, look: "sun", off: [22, -6] },
+    pose: { at: [0, 66], altKm: 400, look: "sun", off: [14, 3] },
   },
   // 400 km over the Amazon's mouth: its sediment, the cumulus, the haze towards the horizon
   "Earth: low orbit over the Amazon": {
@@ -1608,16 +1608,17 @@ export const SCENES: Record<string, SceneDef> = {
     time: T0,
     pose: { at: [-1, -52], altKm: 400, look: "earth", off: [0, 62] },
   },
-  // 800 km over Japan at midnight near the new Moon (15 January): the cities' lights, the night's air on the limb
+  // 600 km over the sea south of Japan at midnight near the new Moon (15 January): the cities' lights, the Milky Way over the limb
   "Earth: the night side, Japan's lights": {
     kind: "look",
     ...EARTH_VIEW,
     target: "earth",
+    exposure: 1.5,
     time: T0 + 14 * DAY,
-    pose: { at: [35, 137], altKm: 800, look: "earth", off: [0, 40] },
+    pose: { at: [33.5, 136], altKm: 600, look: "earth", off: [0, 48] },
   },
-  // the Himalaya from 400 km over the Ganges plain, looking north at the range, the afternoon Sun 11° up
-  // there: the ridges in relief, their snow, their shadows
+  // the Himalaya from 400 km over the Ganges plain, looking north at the range, the afternoon Sun 25° up
+  // there: the ridges in relief, their snow, their shadows (11° up until 31 Dec 2026: the image dark)
   // (no clouds: the map's, on its fixed deck 6 km up, covered the plateau now at its true ~4 800 m)
   "Earth: the Himalaya from orbit": {
     kind: "look",
@@ -1625,7 +1626,7 @@ export const SCENES: Record<string, SceneDef> = {
     target: "earth",
     fov: 50,
     earthClouds: 0,
-    time: T0 - 0.1931 * DAY,
+    time: T0 - 0.25 * DAY,
     pose: { at: [24.5, 86.9], altKm: 400, look: "earth", off: [0, 45] },
   },
   // the total eclipse of 12 August 2026 from Burgos, half a minute before the Moon's shadow arrives —
@@ -1668,33 +1669,38 @@ export const SCENES: Record<string, SceneDef> = {
     time: T0 + 0.358 * DAY - (42 / 1440) * DAY,
     pose: { at: [-32.96, -69.2], look: "sun", off: [0, 5] },
   },
-  // Santiago, an hour after sunset: the full Moon just clear of the Andes (their crest 5° up from the city —
-  // a quarter of an hour after sunset it was still behind them) (a telephoto)
+  // Santiago from the Cerro San Cristóbal, the dusk of 31 December: the full Moon 7° up, two degrees over the Andes' crest (a
+  // telephoto, 40 m over the hill's trees; from the city's streets until 31 Dec 2026, dark façades)
   "Earth: full Moon rising over the Andes": {
     kind: "look",
     ...EARTH_VIEW,
     target: "moon",
-    fov: 10,
-    time: T0 + 0.3945 * DAY + (45 / 1440) * DAY,
-    pose: { at: SANTIAGO, look: "moon", off: [0, -2] },
+    fov: 12,
+    exposure: 0.7,
+    earthClouds: 0,
+    time: T0 - 0.5925 * DAY,
+    pose: { at: [-33.4253, -70.633], standM: 40, look: "moon", off: [0, -2.5] },
   },
-  // Mont Blanc at dusk, 18 January: a two-day-old Moon, 4 % lit, 12° up (a telephoto)
+  // the Grand Col Ferret at dusk, 17 January: the young Moon 17° up over the Mont Blanc massif's east end, the Sun 10° down
+  // (500 m over the col: its own slope hid them; alone in a day's sky until 31 Dec 2026)
   "Earth: crescent Moon at dusk over the Alps": {
     kind: "look",
     ...EARTH_VIEW,
     target: "moon",
-    fov: 7,
-    time: T0 + 17.071 * DAY,
-    pose: { at: [45.83, 6.86], look: "moon" },
+    fov: 20,
+    earthClouds: 0,
+    time: T0 + 16.095 * DAY,
+    pose: { at: [45.89, 7.078], standM: 500, look: "moon", off: [0, -6.5] },
   },
-  // Aconcagua at dusk, 23 January: the first quarter, 34° up (a telephoto)
+  // Aconcagua at dusk from the Horcones valley, 23 January: the first quarter 34° up over its south face (400 m over the valley)
   "Earth: first quarter over the Andes": {
     kind: "look",
     ...EARTH_VIEW,
     target: "moon",
-    fov: 7,
-    time: T0 + 22.382 * DAY,
-    pose: { at: [-32.65, -70.01], look: "moon" },
+    fov: 44,
+    earthClouds: 0,
+    time: T0 + 22.396 * DAY,
+    pose: { at: [-32.8, -69.95], standM: 400, look: "moon", off: [0, -15] },
   },
   // Uluru at midnight under the full Moon: moonlit clouds, the stars through the deep blue
   "Earth: moonlit night at Uluru": {
@@ -1704,25 +1710,26 @@ export const SCENES: Record<string, SceneDef> = {
     time: T0,
     pose: { at: [-25.34, 131.03], look: "moon", off: [0, -20] },
   },
-  // the Atacama at Paranal, past midnight near the new Moon (16 January): the Milky Way rising in the east
-  // over the desert
+  // the Atacama at Paranal, midnight near the new Moon (14 April): the Milky Way's centre rising in the south-east over the
+  // desert (in January, the date until 31 Dec 2026, it is under the horizon at that hour)
   "Earth: the Milky Way over the Atacama": {
     kind: "look",
     ...EARTH_VIEW,
     target: "moon",
-    fov: 80,
-    time: T0 + 14.4875 * DAY,
-    pose: { at: [-24.6, -70.4], off: [0, 28] },
+    fov: 75,
+    exposure: 2,
+    earthClouds: 0,
+    time: T0 + 102.55 * DAY,
+    pose: { at: [-24.6, -70.4], heading: 125, off: [0, 27] },
   },
-  // Brittany on a winter afternoon (15:00, the Sun low in the south-west behind): the clouds lit pink, the
-  // green hills
+  // Brittany on a winter afternoon (15:25 UTC), the Pointe du Raz: the low Sun on the Raz de Sein, the cliffs lit from the side
   "Earth: a winter afternoon in Brittany": {
     kind: "look",
     ...EARTH_VIEW,
     target: "sun",
-    fov: 70,
-    time: T0,
-    pose: { at: [48.4, -4.5], off: [0, 12] },
+    fov: 50,
+    time: T0 + (25 / 1440) * DAY,
+    pose: { at: [48.0395, -4.736], heading: 250, off: [0, -3] },
   },
   // ---- the real ground (the terrain tiles: SRTM, EU-DEM, USGS 3DEP) — the camera on its tripod there
   // Yosemite Valley from Tunnel View, 17:30 on 12 August: El Capitan on the left, the valley's floor, Half
@@ -1812,7 +1819,7 @@ export const SCENES: Record<string, SceneDef> = {
     ...EARTH_VIEW,
     target: "sun",
     fov: 70,
-    exposure: 2.3,
+    exposure: 4,
     time: T0,
     pose: { body: "moon", at: [20, 0], sunEl: 18, off: [90, -10] },
   },
@@ -1821,7 +1828,7 @@ export const SCENES: Record<string, SceneDef> = {
     ...WORLD_VIEW,
     target: "moon",
     fov: 60,
-    exposure: 1,
+    exposure: 2.5,
     time: T0,
     pose: { body: "moon", altKm: 300, phase: 80, look: "moon", off: [0, 50] },
   },
@@ -1829,8 +1836,8 @@ export const SCENES: Record<string, SceneDef> = {
     kind: "look",
     ...WORLD_VIEW,
     target: "moon",
-    fov: 50,
-    exposure: 1,
+    fov: 42,
+    exposure: 2.5,
     time: T0,
     pose: { tilt: 60, body: "moon", altKm: 4000, phase: 80, look: "moon" },
   },
@@ -1839,7 +1846,7 @@ export const SCENES: Record<string, SceneDef> = {
     ...WORLD_VIEW,
     target: "mercury",
     fov: 50,
-    exposure: 0.7,
+    exposure: 2,
     time: T0,
     pose: { tilt: 60, body: "mercury", altKm: 5000, phase: 55, look: "mercury" },
   },
@@ -1865,6 +1872,7 @@ export const SCENES: Record<string, SceneDef> = {
     ...WORLD_VIEW,
     target: "mars",
     fov: 50,
+    exposure: 1,
     time: T0,
     pose: { tilt: 60, body: "mars", altKm: 6000, phase: 35, look: "mars" },
   },
@@ -1891,7 +1899,7 @@ export const SCENES: Record<string, SceneDef> = {
     fov: 70,
     exposure: 1,
     time: T0 + 0.93 * DAY,
-    pose: { body: "io", at: [10, 18], look: "jupiter", off: [0, -12] },
+    pose: { body: "io", at: [10, 70], look: "jupiter", off: [0, -10] },
   },
   // (Europa always turns the same face to Jupiter: it stands still in its sky, 19° up from 70° W at 10° N, half lit, the Sun high; at
   // 136° W, this scene's place until 30 Dec 2026, it is 45° under the ice)
@@ -1926,6 +1934,7 @@ export const SCENES: Record<string, SceneDef> = {
     ...WORLD_VIEW,
     target: "saturn",
     fov: 32,
+    exposure: 0.8,
     time: SATURN_2026,
     pose: { tilt: 60, body: "saturn", altKm: 420000, phase: 40, at: [-30, 0], look: "saturn" },
   },
@@ -1936,6 +1945,7 @@ export const SCENES: Record<string, SceneDef> = {
     ...WORLD_VIEW,
     target: "saturn",
     fov: 34,
+    exposure: 2.5,
     time: SATURN_2026,
     pose: { tilt: 60, body: "saturn", altKm: 420000, phase: 168, at: [-35, 0], look: "saturn" },
   },
@@ -1970,8 +1980,8 @@ export const SCENES: Record<string, SceneDef> = {
     target: "pluto",
     fov: 50,
     exposure: -0.8,
-    time: T0,
-    pose: { tilt: 60, body: "pluto", altKm: 3000, phase: 25, look: "pluto" },
+    time: T0 + 2.8 * DAY,
+    pose: { body: "pluto", at: [15, 178], altKm: 3000, look: "pluto" },
   },
   // ---- Gargantua's worlds (group "gargantua"): on an orbit about each, looking down, then towards its horizon
   "Miller: the water world": {

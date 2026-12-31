@@ -2565,6 +2565,8 @@ async function main() {
     toolsHeld?.back();
     currentScene = presets[name] && name !== GAME_WORLD ? name : null;
     if (camera.spectating) setSpectator(false);
+    // (a craft lost before it: over with, its screen too — it stayed over the view, « CRAFT LOST » on a planet looked at)
+    if (ownLoss.placed()) camera.airFlight.failure = null;
     renderer.resetTemporal(); // (another scene: no history carried into it)
     const { time, mission: withMission, pose, issDistance, issOffset, issDay, fall, ...preset } = presets[name] ?? {};
     const kept = exposedForOurSide ? KEEP_ON_PRESET.filter((k) => k !== "exposure" && k !== "bgIntensity") : KEEP_ON_PRESET;

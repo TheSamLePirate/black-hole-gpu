@@ -74,9 +74,10 @@ test("the game's world a craft is placed in: not a scene, the Ranger in it, what
   expect(names).not.toContain(GAME_WORLD);
   expect(Object.keys(presets)).toEqual(names);
   expect(presets[GAME_WORLD]).toMatchObject({ ship: true, vessel: "ranger", target: "earth" });
-  // (as the Blue Marble had it: the same place, date and lens)
-  const { ship: _s, vessel: _v, shipMount: _m, ...world } = presets[GAME_WORLD]!;
-  const { ship: _s2, rotation: _r, lookAt: _l, ...marble } = presets["Earth: the Blue Marble"]!;
+  // (as the Blue Marble had it: the same place and date; the view's lens its own since)
+  const { ship: _s, vessel: _v, shipMount: _m, fov, ...world } = presets[GAME_WORLD]!;
+  const { ship: _s2, rotation: _r, lookAt: _l, fov: _f, ...marble } = presets["Earth: the Blue Marble"]!;
+  expect(fov).toBe(55);
   expect(world).toEqual(marble);
   const s = gameWorldSettings({ ...defaultSettings(), wormhole: false });
   expect(isGameWorld(s) && s.ship).toBe(true);
