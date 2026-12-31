@@ -175,6 +175,27 @@ const PIECES: Record<string, string[]> = {
   taau: ["taau"],
   temporal: ["temporal", "resolve"],
   bloom: ["bloom*"],
+  // (do the parts add up? two of the largest at once, the image still well over the screen's own 16.7 ms: with every part held it was
+  // the screen that was measured — 16.5 ms left, 31 Dec 2026)
+  two: ["near sea: drawing*", "near sea: look"],
+  // (what was in no part)
+  others: [
+    "earth raster: left pixels",
+    "occlusion depth",
+    ...[
+      "the scene in",
+      "the scene smaller",
+      "in sight",
+      "mirror memory",
+      "waves carry",
+      "breakers",
+      "caustics*",
+      "falls",
+      "spray",
+      "tiles",
+    ].map((n) => `near sea: ${n}`),
+    ...["clumps", "over the scene"].map((n) => `near sea: ${n}`),
+  ],
 };
 const HOLD = process.env.BUDGET_HOLD === "1" || process.env.BUDGET_HOLD === "2";
 const FINE = process.env.BUDGET_HOLD === "2";
@@ -229,6 +250,9 @@ test.skipIf(!E2E)(
           flips[key] = +flip(await img(`${OUT}/${name}-whole.png`), await img(`${OUT}/${name}-${key}.png`)).mean.toFixed(4);
         }
         console.log(`  held ${name}, FLIP ${JSON.stringify(flips)}`);
+        // (no figure is read where the check itself sees nothing)
+        if (!(flips.emptied! > 0.05 && flips.emptied! > 5 * flips.aa!))
+          throw new Error(`${name}: the water emptied is not seen by the image check`);
         await app.js("(__bh.settings.animate = true, __bh.refresh(), 1)");
         await Bun.sleep(1500);
         // (how often each part's passes are opened, an image: one that runs now and then has its cost spread over the others)
