@@ -110,7 +110,7 @@ Anglais et français (`.fr.md`) quand les deux existent. Ils décrivent les touc
 | [E2E-CATALOGUE.md](E2E-CATALOGUE.md) | Chaque fichier e2e : ce qu'il prouve, sa durée |
 | [progress/verification/tri-e2e.md](progress/verification/tri-e2e.md) | Chaque fichier e2e par ce qu'on sait de lui : vert, rouge, jamais relancé (`bun scripts/e2e-verdicts.ts --triage`) |
 | [BH-API.md](BH-API.md) | (voir 2.3) |
-| [REMOTE-TESTS.md](REMOTE-TESTS.md) | kerr-mini et louis-pc : `scripts/remote.ts`, files d'attente, résultats |
+| [REMOTE-TESTS.md](REMOTE-TESTS.md) | kerr-mini : `scripts/remote.ts`, files d'attente, résultats (le PC Windows : retiré le 25 décembre 2026) |
 | [CLOUD-GPU.md](CLOUD-GPU.md) | Le jeu sur un NVIDIA L4 de Google Cloud, joué depuis le Mac par Moonlight/Sunshine (`scripts/cloud-gpu.ts`) : machine vWS, pilote GRID, Xorg sans écran, sécurité, ce qui a été vu (21 déc. 2026) |
 | [FLIGHTLAB.md](FLIGHTLAB.md) | Campagnes d'autopilotes notées (`scripts/flightlab.ts`) |
 | `scripts/patch.ts` (outil, pas un document) | Modifications scriptées tout ou rien, tolérantes au reformatage de Biome : à utiliser plutôt qu'un remplacement Python (CLAUDE.md « Modifications scriptées ») |

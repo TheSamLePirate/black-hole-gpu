@@ -2,10 +2,11 @@
 // show (docs/REMOTE-TESTS.md). Each is an ssh alias of ~/.ssh/config; paths are relative to its home.
 //
 //   kerr-mini  the Mac mini M1 on the LAN: its copy of the tree sent by rsync, jobs in APFS clones of it
-//   louis-pc   Louis's Windows laptop (MSI, RTX 4060 Laptop, i5-12450H) on the house's Wi-Fi (22 Dec 2026): OpenSSH's shell is cmd, so every
-//              command goes through Git Bash; its tree is a git worktree of its own clone, put at the pushed
-//              commit this tree comes from with this tree's changes laid over it (no rsync there); jobs run
-//              in its desktop session (a scheduled task: the full-screen Chrome shows on its screen)
+//
+// Gone from the lab: kerr-pc (16 Dec 2026), louis-pc, Louis's Windows laptop (22–25 Dec 2026) — asked for by name, refused with the reason.
+// What the tools know of Windows stays for the next one: OpenSSH's shell there is cmd, so every command goes through Git Bash; its tree is a
+// git worktree of its own clone, put at the pushed commit this tree comes from with this tree's changes laid over it (no rsync); jobs run in
+// its desktop session (a scheduled task: the full-screen Chrome shows on its screen).
 //
 // KERR_REMOTE chooses the host when no --host is given (kerr-mini); KERR_REMOTE_DIR / KERR_REMOTE_CLONE still
 // override the default host's folders.
@@ -45,18 +46,23 @@ export const HOSTS: LabHost[] = [
     clone: "Documents/DEV/black-hole-gpu",
     bun: "~/.bun/bin/bun",
   },
-  {
-    name: "louis-pc",
-    os: "windows",
-    label: "PC Windows RTX 4060 Laptop",
-    dir: "kerr-lab/kerr-runner",
-    clone: "kerr-lab/black-hole-gpu",
-    bun: "bun",
-  },
 ];
 
-/** A host by its name (KERR_REMOTE, else kerr-mini); an unknown name: a Mac at the default folders. */
+/** The machines gone from the lab, and since when: never taken for a Mac at the default folders. */
+const RETIRED: Record<string, string> = { "louis-pc": "25 December 2026", "kerr-pc": "16 December 2026" };
+/** Why a machine is not to be asked anything (null: it may be). */
+export const retired = (name: string | undefined): string | null =>
+  name && Object.hasOwn(RETIRED, name)
+    ? `${name} left the lab on ${RETIRED[name]}: the machines are ${HOSTS.map((h) => h.name).join(", ")} (scripts/lib/lab-hosts.ts)`
+    : null;
+
+/** A host by its name (KERR_REMOTE, else kerr-mini); an unknown name: a Mac at the default folders; one gone from the lab: refused. */
 export function labHost(name = process.env.KERR_REMOTE ?? "kerr-mini"): LabHost {
+  const gone = retired(name);
+  if (gone) {
+    console.error(gone);
+    process.exit(2);
+  }
   const known = HOSTS.find((h) => h.name === name);
   const h = known ?? { ...HOSTS[0]!, name, label: name };
   return name === (process.env.KERR_REMOTE ?? "kerr-mini")
