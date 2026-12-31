@@ -5,7 +5,7 @@ import { fleet } from "../src/fleet";
 import type { GameSave } from "../src/game/save";
 import { GameTools } from "../src/game/tools";
 import { craftHere, modeOf } from "../src/game/modes";
-import { defaultSettings, pickSettings, presets } from "../src/settings";
+import { defaultSettings, GAME_WORLD, isGameWorld, pickSettings, presets, SCENES, type Settings } from "../src/settings";
 import { type BodyView, bodyView } from "../src/system/our-side";
 import { altitudeOver } from "../src/system/our-surface";
 import { setSceneTime } from "../src/wormhole";
@@ -103,6 +103,24 @@ test("saved in the view as it is now: no craft", () => {
   expect([g.s.ship, g.c.piloting, g.s.rotation]).toEqual([false, false, "tripod"]);
   const none = { spectating: false, onFoot: false, photo: false, photoOver: null, landedStill: false, groundBelow: null, rendering: false };
   expect(modeOf({ ...none, ship: g.s.ship, piloting: g.c.piloting })).toBe("free");
+});
+
+test("a craft placed from a view without one — the title, the Atlas, TARS: one way, game/tools.ts —: there, flown, on every world", () => {
+  // (each view whose world is the game's: placed as it is; the others get the game's world first — main.ts atlasReady, gameWorldSettings)
+  const views = Object.keys(SCENES).filter((n) => SCENES[n]!.kind === "look");
+  const away = views.filter((n) => !isGameWorld({ ...defaultSettings(), ...presets[n] } as Settings));
+  expect(away.length).toBeGreaterThan(5);
+  expect(views.length - away.length).toBeGreaterThan(30);
+  const g = game();
+  for (const n of views) {
+    const s0 = { ...defaultSettings(), ...presets[n], ship: false } as Settings;
+    Object.assign(g.s, isGameWorld(s0) ? s0 : { ...defaultSettings(), ...presets[GAME_WORLD] });
+    g.c.setPilot(false);
+    g.tools.orbitOver("mars", 10, 20, { altKm: 300 });
+    expect(`${n}: ${g.s.ship} ${g.c.piloting} ${Math.round(altitudeOver("mars", homePosition(g.s)!, g.time()) / 1e4)}`).toBe(
+      `${n}: true true 30`,
+    );
+  }
 });
 
 test("the craft taken on the spot: the last one flown where it can fly, the Ranger elsewhere", () => {
