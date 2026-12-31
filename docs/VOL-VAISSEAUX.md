@@ -1056,7 +1056,9 @@ repose sur les quatre blocs plats des coins de sa coque (±6,1 ; −0,15 ; 4,6 e
 `tests/craft-on-ground.test.ts` vérifie que chaque appareil posé touche le sol). Sortie ou rentrée : **8 s**. Sous un autopilote, le train se
 manœuvre seul (G est refusé) : en approche, en atterrissage ou en rentrée, sorti sous 600 m ; au **décollage** (`takeoff`, la
 mise en orbite depuis le sol), rentré dès 15 m au-dessus du sol (depuis le 4 déc. 2026 ; avant, la règle de l'atterrissage le
-laissait sorti jusqu'à 600 m — `tests/takeoff-flight.test.ts`).
+laissait sorti jusqu'à 600 m — `tests/takeoff-flight.test.ts`). **L'alarme** « GEAR UP · TOO LOW » (`game/gear-warn.ts`) : train rentré,
+sous 152 m sol et 200 m/s, en descente ; il reste alors 36 s au Ranger et 25 s à la navette avant de toucher, en planant vers Edwards
+(du 16 nov. au 31 déc. 2026, le seuil d'un avion de ligne, 98 m/s, la rendait muette pour eux — `tests/gear-warn.test.ts`).
 
 Départ de la flotte (`src/fleet.ts` `fleetStart`) : l'Endurance en orbite circulaire à 800 km, 40° derrière l'ISS dans
 son plan ; le Lander à 500 km, 25° devant ; le Ranger amarré au port avant de l'Endurance. L'ISS a deux ports

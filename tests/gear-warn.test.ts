@@ -1,5 +1,9 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { GEAR_WARN, GearWarn } from "../src/game/gear-warn";
+import { resetFlights } from "./helpers/flight";
+import { glideFrom } from "./helpers/glide";
+
+afterEach(resetFlights);
 
 // The gear's alarm (« GEAR UP · TOO LOW », « Too low, gear! » — src/game/gear-warn.ts): the GPWS's mode 4A, as the A320's own
 // voice has it — the gear up, under 500 ft and 190 kt, coming down, not in the take-off's climb. Before 16 Nov 2026 every aeroplane
@@ -41,6 +45,47 @@ test("cruising level or fast over the hills: no alarm; low, slow and coming down
   expect(w.step({ ...air, agl: 130, speed: 80, vs: -4 })).toBe(true);
   // (the gear lowered: silent)
   expect(w.step({ ...air, agl: 130, speed: 80, vs: -4, gearDown: true })).toBe(false);
+});
+
+// (31 Dec 2026: from 16 Nov on, the airliner's 98 m/s for all — the Ranger touches at 133 m/s, the Shuttle at 116: silent to the belly)
+for (const [craft, from] of [
+  ["ranger", { alongKm: -40, acrossKm: 0, hKm: 14, speed: 400, vs: -60, psiDeg: 0 }],
+  ["shuttle", { alongKm: -25, acrossKm: 0, hKm: 9, speed: 260, vs: -60, psiDeg: 0 }],
+] as const)
+  test(`the ${craft} gliding to Edwards, its gear forgotten: warned at 500 ft, time enough to lower it; lowered, none`, () => {
+    /** the final flown, the gear held up or lowered at 600 m: the first alarm's height [m], and the seconds from it to the ground */
+    const land = (lowered: boolean) => {
+      const { c, s, fly } = glideFrom(from, craft);
+      s.autoGear = false;
+      s.wind = 0;
+      let n = 0;
+      const first: { h: number; n: number }[] = [];
+      fly(600, () => {
+        n++;
+        const h = c.airFlight.cfg.agl ?? Infinity;
+        const down = lowered && h < 600;
+        c.gearDown = down;
+        c.gearExt = down ? 1 : 0;
+        if (c.airInfo().gearWarn && !first.length) first.push({ h, n });
+        return !!c.ourLanded || !!c.airFlight.failure || !!c.rolling;
+      });
+      return first.map((a) => ({ h: a.h, left: (n - a.n) / 30 }));
+    };
+    const [up] = land(false);
+    expect(up).toBeDefined();
+    expect(up!.h).toBeWithin(140, 160);
+    // (its legs out in 8 s)
+    expect(up!.left).toBeGreaterThan(16);
+    expect(land(true)).toEqual([]);
+  }, 60_000);
+
+test("an aeroplane keeps its own speed: a glider's 150 m/s, coming down low, says nothing for the F-35", () => {
+  const i = { ...air, agl: 130, speed: 150 };
+  expect(new GearWarn().step(i)).toBe(false);
+  expect(new GearWarn().step({ ...i, glider: true })).toBe(true);
+  // (a fast low pass, or level: none for a glider either)
+  expect(new GearWarn().step({ ...i, glider: true, speed: 230 })).toBe(false);
+  expect(new GearWarn().step({ ...i, glider: true, vs: 0.5 })).toBe(false);
 });
 
 test("a placing in the air straight from the ground is no take-off: the alarm armed at once", () => {

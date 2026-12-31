@@ -403,6 +403,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-31 02:01 UTC — L'alarme du train oublié sonne de nouveau pour le Ranger et la navette (`fix/alarme-train`)
+
+- Contribution à la destination : des alarmes qui disent vrai pendant tout le parcours du joueur (§19).
+- Réalisé : `src/game/gear-warn.ts` a un seuil de vitesse pour les deux appareils qui planent, 200 m/s ; les avions gardent 98 m/s. La hauteur ne change pas (152 m sol).
+- Prouvé par le vol simulé : du 16 novembre au 31 décembre, l'alarme ne sonnait jamais dans un plané vers Edwards, posé sur le ventre compris (175 et 154 m/s à 152 m). Elle laisse maintenant 36 et 25 s ; le train sort en 8 s. `tests/gear-warn.test.ts` échoue sans le correctif.
+- L'e2e `gear` cherchait encore l'ancienne règle ; il est adapté, **pas encore relancé** (GPU occupé).
+- Limites : un seul plané par appareil, vers Edwards, sans vent.
+
 ### 2026-12-31 01:30 UTC — Un rivage juste quel que soit l'ordre d'arrivée du relief (branche `fix/pointe-almanarre`)
 
 - Contribution à la destination : le sol appartient au monde, pas à l'ordre des téléchargements (§7) ; données préparées avant l'image.
