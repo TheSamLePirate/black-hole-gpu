@@ -23,7 +23,7 @@ for (const [body, km] of [
 ] as const)
   test(`ORBIT engaged ${km} km over the ${body}: held there two hours, a few m/s`, () => {
     setSceneTime(0);
-    const s = { ...defaultSettings(), ...presets["Earth: the Blue Marble"]!, target: body };
+    const s = { ...defaultSettings(), ...presets["game:world"]!, target: body };
     const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
     const p = ourOrbitPose({ body, altKm: km, inc: 30 }, c.nowTime());
     setHomePose(s, p.X, p.fwd, p.up, p.vel);

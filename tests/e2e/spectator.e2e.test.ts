@@ -8,7 +8,7 @@ import { App, E2E, stopServer } from "./lib/app";
 describe.skipIf(!E2E)("the spectator", () => {
   let app: App;
   beforeAll(async () => {
-    app = await App.boot({ hash: "scene=Earth: the Blue Marble" });
+    app = await App.boot({ hash: "scene=game:world" });
     await app.waitFor("__bh.camera.piloting", 30_000);
   }, 300_000);
   afterAll(() => {

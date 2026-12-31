@@ -1254,7 +1254,38 @@ export type Preset = Partial<Settings> & {
   fall?: boolean;
 };
 
-const GARGANTUA: Preset = {
+/**
+ * What a scene is for (Sam, 31 Dec 2026), declared by each one — the mode, the craft, the HUD and the camera's hold follow from it (sceneOf):
+ * - "look": it shows something — the camera alone: no craft, the free camera's screen, the view held where it is composed;
+ * - "craft": its title, its text or its use names a craft — flown, on board or from outside;
+ * - "visit": a mode of its own that takes the page (SOHO's visit).
+ */
+export type SceneKind = "look" | "craft" | "visit";
+/** what only a craft's scene says */
+type CraftSays = "ship" | "vessel" | "shipMount" | "mission";
+type NoCraft = { [K in CraftSays]?: never };
+export type SceneDef =
+  | (Omit<Preset, CraftSays> & NoCraft & { kind: "look" | "visit" })
+  | (Omit<Preset, "ship"> & { kind: "craft"; ship?: never; vessel: Settings["vessel"]; shipMount: string });
+
+/**
+ * A scene as it is applied, from what it declares. A view to look at: no craft — said, not left out: the craft is « carried », a scene that
+ * says nothing keeps the one flown before it —, and its camera held: on the ground, or over the place it looks at, fixed there (the
+ * tripod); elsewhere round a body, carried by it, not turning (free). A black hole's view keeps the placement the player had. What the
+ * scene itself says of its hold wins.
+ */
+export function sceneOf({ kind, ...p }: SceneDef): Preset {
+  if (kind === "craft") return { ...p, ship: true };
+  const v = typeof p.pose === "object" ? p.pose : null;
+  const body = v?.body ?? "earth";
+  const over = !!v?.at && v.phase === undefined && (v.look === body || !!v.aim || v.heading !== undefined);
+  const hold: Preset = v && kind === "look" ? { rotation: v.altKm === undefined || over ? "tripod" : "free", lookAt: false } : {};
+  return { ...hold, ...p, ship: false };
+}
+
+type World = Omit<Preset, CraftSays>;
+const GAME_QUALITY: World = QUALITY.game;
+const GARGANTUA: World = {
   wormhole: true,
   spin: 0.9,
   diskTemp: 5200,
@@ -1271,10 +1302,10 @@ const GARGANTUA: Preset = {
   sunPhase: 0,
 };
 
-// The Earth's scenes: our side in the game's world (the wormhole near Saturn), the Ranger on the ground or
+// The Earth's scenes: our side in the game's world (the wormhole near Saturn), the view on the ground or
 // in orbit (an EarthView: placed, the look turned towards the Moon, the Sun or the Earth), in real time,
-// auto exposure; dates from the game's start (2067-01-01 15:00 UTC: a full Moon)
-const EARTH_VIEW: Preset = {
+// auto exposure; dates from the game's start (2067-01-01 15:00 UTC: a full Moon). The engine: the craft's one takes there
+const EARTH_VIEW: World = {
   system: "gargantua",
   massSolar: 1e8,
   spin: 0.998,
@@ -1298,35 +1329,28 @@ const EARTH_VIEW: Preset = {
   exposure: 0,
   bgIntensity: 1,
   autoExposure: true,
-  ship: true,
-  shipMount: "dorsal",
   engine: "crew",
   crewG: 2,
   animate: true,
   timeSpeed: 1 / M_SECONDS,
   lensFlare: 0,
 };
-// (the solar system's worlds, Gargantua's: the same system, the Ranger on its orbit, the camera behind its
-// cockpit — it moves with them: Miller runs round Gargantua at half the speed of light)
-const WORLD_VIEW: Preset = { ...EARTH_VIEW };
+// (the solar system's worlds, Gargantua's: the same system)
+const WORLD_VIEW: World = { ...EARTH_VIEW };
 /** SOHO's visit (soho/api.ts): the scene the visit is played in — no ship, our side, the eye its own. Chosen, it begins the visit. */
 export const SOHO_SCENE = "SOHO: thirty years before the Sun";
-const GARGANTUA_WORLD: Preset = { ...EARTH_VIEW, anchor: "hole", fov: 40, time: 109.6 };
+const GARGANTUA_WORLD: World = { ...EARTH_VIEW, anchor: "hole", fov: 40, time: 109.6 };
 /** the game's start [M], a day [M] */
 const T0 = 109.6,
   DAY = 86400 / M_SECONDS;
 /** Saturn's views: 4 October 2026, its opposition [M] */
 const SATURN_2026 = (Date.UTC(2026, 9, 4, 12) - Date.UTC(2067, 0, 1)) / 1000 / M_SECONDS;
-const SANTIAGO: [number, number] = [-33.45, -70.66];
 
-export const presets: Record<string, Preset> = {
-  "Kerr a=0.94, near edge-on": {
-    spin: 0.94,
-    distance: 36,
-    inclination: 82,
-    fov: 45,
-  },
+/** Every scene, as it declares itself. */
+export const SCENES: Record<string, SceneDef> = {
+  "Kerr a=0.94, near edge-on": { kind: "look", spin: 0.94, distance: 36, inclination: 82, fov: 45 },
   "Cinematic: volumetric disk + jet": {
+    kind: "look",
     spin: 0.94,
     distance: 34,
     inclination: 83,
@@ -1339,6 +1363,7 @@ export const presets: Record<string, Preset> = {
     jetIntensity: 0.2,
   },
   "Interstellar (no shifts)": {
+    kind: "look",
     spin: 0.6,
     distance: 34,
     inclination: 84,
@@ -1357,6 +1382,7 @@ export const presets: Record<string, Preset> = {
   // the film's close pass along the disk (the reference view for its look): the lensed far side rising
   // as a wall of strands beside the shadow, the near side below — in the film's grade
   "Interstellar: along the disk (the film's close pass)": {
+    kind: "look",
     spin: 0.6,
     distance: 17.353,
     inclination: 84.456,
@@ -1389,6 +1415,7 @@ export const presets: Record<string, Preset> = {
   // the film's wide shot: the Endurance on its orbit just above Gargantua's disk (tilted 9°: ~2.8 M over
   // it at its highest, clear of the haze), coming towards the camera (its ring face-on; cinematic scale: 2.4 M)
   "Interstellar: the Endurance before Gargantua": {
+    kind: "look",
     spin: 0.6,
     distance: 40.904,
     inclination: 86.995,
@@ -1426,6 +1453,7 @@ export const presets: Record<string, Preset> = {
   },
   // (PLAN-VAISSEAUX X2c: the Endurance a mothership by Gargantua — the Ranger 150 m off its fore port, at its speed)
   "Gargantua: the Ranger by the Endurance": {
+    kind: "craft",
     ...GARGANTUA_WORLD,
     fov: 70,
     shipMount: "chase",
@@ -1441,6 +1469,7 @@ export const presets: Record<string, Preset> = {
   },
   // (the film's docking: the Endurance tumbling by Mann's world — 3 rpm, the Ranger 150 m off its hub: match its turn)
   "Mann: the tumbling Endurance": {
+    kind: "craft",
     ...GARGANTUA_WORLD,
     fov: 70,
     shipMount: "chase",
@@ -1458,6 +1487,8 @@ export const presets: Record<string, Preset> = {
     pose: "enduranceHole",
   },
   "Ranger: approaching Gargantua": {
+    kind: "craft",
+    vessel: "ranger",
     spin: 0.6,
     distance: 34,
     inclination: 84,
@@ -1473,10 +1504,10 @@ export const presets: Record<string, Preset> = {
     diskThickness: 0,
     diskTau: 100,
     jet: false,
-    ship: true,
     shipMount: "quarter",
   },
   "Interstellar: wormhole to Gargantua": {
+    kind: "look",
     wormhole: true,
     anchor: "wormhole",
     target: "wormhole",
@@ -1505,6 +1536,7 @@ export const presets: Record<string, Preset> = {
     sunPhase: 0,
   },
   "Gargantua system (10⁸ M☉, a* = 0.998)": {
+    kind: "look",
     system: "gargantua",
     massSolar: 1e8,
     spin: 0.998,
@@ -1533,11 +1565,18 @@ export const presets: Record<string, Preset> = {
   },
   // ---- the Earth (group "earth"): its air, clouds, relief and night; the Sun, the Moon and the stars from it
   // the whole day side from 15 000 km: the Americas and the Atlantic, the clouds, the limb's blue
-  "Earth: the Blue Marble": { ...EARTH_VIEW, target: "earth", fov: 55, time: T0, pose: { at: [-10, -40], altKm: 15000, look: "earth" } },
+  "Earth: the Blue Marble": {
+    kind: "look",
+    ...EARTH_VIEW,
+    target: "earth",
+    fov: 42,
+    time: T0,
+    pose: { at: [-10, -40], altKm: 15000, look: "earth" },
+  },
   // (its launch by a clear night, as the photographs and NASA's film show it: no cloud of today's)
   [SOHO_SCENE]: {
+    kind: "visit",
     ...EARTH_VIEW,
-    ship: false,
     target: "soho",
     fov: 45,
     time: T0,
@@ -1554,35 +1593,40 @@ export const presets: Record<string, Preset> = {
   },
   // 2 500 km over the Indian Ocean, the Sun just over the limb: the air's arc, the glint, the terminator
   "Earth: sunset from orbit": {
+    kind: "look",
     ...EARTH_VIEW,
     target: "sun",
-    shipMount: "chase",
+    fov: 45,
     time: T0,
-    pose: { at: [0, 65], altKm: 2500, look: "sun", off: [22, -6] },
+    pose: { at: [0, 66], altKm: 400, look: "sun", off: [14, 3] },
   },
   // 400 km over the Amazon's mouth: its sediment, the cumulus, the haze towards the horizon
   "Earth: low orbit over the Amazon": {
+    kind: "look",
     ...EARTH_VIEW,
     target: "earth",
     time: T0,
     pose: { at: [-1, -52], altKm: 400, look: "earth", off: [0, 62] },
   },
-  // 800 km over Japan at midnight near the new Moon (15 January): the cities' lights, the night's air on the limb
+  // 600 km over the sea south of Japan at midnight near the new Moon (15 January): the cities' lights, the Milky Way over the limb
   "Earth: the night side, Japan's lights": {
+    kind: "look",
     ...EARTH_VIEW,
     target: "earth",
+    exposure: 1.5,
     time: T0 + 14 * DAY,
-    pose: { at: [35, 137], altKm: 800, look: "earth", off: [0, 40] },
+    pose: { at: [33.5, 136], altKm: 600, look: "earth", off: [0, 48] },
   },
-  // the Himalaya from 400 km over the Ganges plain, looking north at the range, the afternoon Sun 11° up
-  // there: the ridges in relief, their snow, their shadows
+  // the Himalaya from 400 km over the Ganges plain, looking north at the range, the afternoon Sun 25° up
+  // there: the ridges in relief, their snow, their shadows (11° up until 31 Dec 2026: the image dark)
   // (no clouds: the map's, on its fixed deck 6 km up, covered the plateau now at its true ~4 800 m)
   "Earth: the Himalaya from orbit": {
+    kind: "look",
     ...EARTH_VIEW,
     target: "earth",
     fov: 50,
     earthClouds: 0,
-    time: T0 - 0.1931 * DAY,
+    time: T0 - 0.25 * DAY,
     pose: { at: [24.5, 86.9], altKm: 400, look: "earth", off: [0, 45] },
   },
   // the total eclipse of 12 August 2026 from Burgos, half a minute before the Moon's shadow arrives —
@@ -1591,8 +1635,8 @@ export const presets: Record<string, Preset> = {
   // (the view 4° under the Sun: the Meseta's real horizon, flat, in the frame — the drawn hills that filled
   // its foot are gone)
   "Earth: total eclipse over Burgos, 12 Aug 2026": {
+    kind: "look",
     ...EARTH_VIEW,
-    ship: false,
     target: "sun",
     lookAt: false,
     fov: 12,
@@ -1604,8 +1648,8 @@ export const presets: Record<string, Preset> = {
   // clouds west of Iceland at greatest eclipse (17:45:56 UTC, γ 0.8977), the penumbra dimming the Arctic
   // around it (DE440)
   "Earth: the Moon's shadow from orbit, 12 Aug 2026": {
+    kind: "look",
     ...EARTH_VIEW,
-    ship: false,
     target: "earth",
     rotation: "free",
     lookAt: false,
@@ -1617,6 +1661,7 @@ export const presets: Record<string, Preset> = {
   // its crest 8° up 20 km away and its snowy 6 000 m peaks behind: the ridges in layers in the haze, the
   // glow (from Santiago the coast range west of the city, real, is next to flat on the horizon)
   "Earth: sunset over the Andes": {
+    kind: "look",
     ...EARTH_VIEW,
     target: "sun",
     fov: 50,
@@ -1624,51 +1669,74 @@ export const presets: Record<string, Preset> = {
     time: T0 + 0.358 * DAY - (42 / 1440) * DAY,
     pose: { at: [-32.96, -69.2], look: "sun", off: [0, 5] },
   },
-  // Santiago, an hour after sunset: the full Moon just clear of the Andes (their crest 5° up from the city —
-  // a quarter of an hour after sunset it was still behind them) (a telephoto)
+  // Santiago from the Cerro San Cristóbal, the dusk of 31 December: the full Moon 7° up, two degrees over the Andes' crest (a
+  // telephoto, 40 m over the hill's trees; from the city's streets until 31 Dec 2026, dark façades)
   "Earth: full Moon rising over the Andes": {
+    kind: "look",
     ...EARTH_VIEW,
     target: "moon",
-    fov: 10,
-    time: T0 + 0.3945 * DAY + (45 / 1440) * DAY,
-    pose: { at: SANTIAGO, look: "moon", off: [0, -2] },
+    fov: 12,
+    exposure: 0.7,
+    earthClouds: 0,
+    time: T0 - 0.5925 * DAY,
+    pose: { at: [-33.4253, -70.633], standM: 40, look: "moon", off: [0, -2.5] },
   },
-  // Mont Blanc at dusk, 18 January: a two-day-old Moon, 4 % lit, 12° up (a telephoto)
+  // the Grand Col Ferret at dusk, 17 January: the young Moon 17° up over the Mont Blanc massif's east end, the Sun 10° down
+  // (500 m over the col: its own slope hid them; alone in a day's sky until 31 Dec 2026)
   "Earth: crescent Moon at dusk over the Alps": {
+    kind: "look",
     ...EARTH_VIEW,
     target: "moon",
-    fov: 7,
-    time: T0 + 17.071 * DAY,
-    pose: { at: [45.83, 6.86], look: "moon" },
+    fov: 20,
+    earthClouds: 0,
+    time: T0 + 16.095 * DAY,
+    pose: { at: [45.89, 7.078], standM: 500, look: "moon", off: [0, -6.5] },
   },
-  // Aconcagua at dusk, 23 January: the first quarter, 34° up (a telephoto)
+  // Aconcagua at dusk from the Horcones valley, 23 January: the first quarter 34° up over its south face (400 m over the valley)
   "Earth: first quarter over the Andes": {
+    kind: "look",
     ...EARTH_VIEW,
     target: "moon",
-    fov: 7,
-    time: T0 + 22.382 * DAY,
-    pose: { at: [-32.65, -70.01], look: "moon" },
+    fov: 44,
+    earthClouds: 0,
+    time: T0 + 22.396 * DAY,
+    pose: { at: [-32.8, -69.95], standM: 400, look: "moon", off: [0, -15] },
   },
   // Uluru at midnight under the full Moon: moonlit clouds, the stars through the deep blue
-  "Earth: moonlit night at Uluru": { ...EARTH_VIEW, target: "moon", time: T0, pose: { at: [-25.34, 131.03], look: "moon", off: [0, -20] } },
-  // the Atacama at Paranal, past midnight near the new Moon (16 January): the Milky Way rising in the east
-  // over the desert
-  "Earth: the Milky Way over the Atacama": {
+  "Earth: moonlit night at Uluru": {
+    kind: "look",
     ...EARTH_VIEW,
     target: "moon",
-    fov: 80,
-    time: T0 + 14.4875 * DAY,
-    pose: { at: [-24.6, -70.4], off: [0, 28] },
+    time: T0,
+    pose: { at: [-25.34, 131.03], look: "moon", off: [0, -20] },
   },
-  // Brittany on a winter afternoon (15:00, the Sun low in the south-west behind): the clouds lit pink, the
-  // green hills
-  "Earth: a winter afternoon in Brittany": { ...EARTH_VIEW, target: "sun", fov: 70, time: T0, pose: { at: [48.4, -4.5], off: [0, 12] } },
+  // the Atacama at Paranal, midnight near the new Moon (14 April): the Milky Way's centre rising in the south-east over the
+  // desert (in January, the date until 31 Dec 2026, it is under the horizon at that hour)
+  "Earth: the Milky Way over the Atacama": {
+    kind: "look",
+    ...EARTH_VIEW,
+    target: "moon",
+    fov: 75,
+    exposure: 2,
+    earthClouds: 0,
+    time: T0 + 102.55 * DAY,
+    pose: { at: [-24.6, -70.4], heading: 125, off: [0, 27] },
+  },
+  // Brittany on a winter afternoon (15:25 UTC), the Pointe du Raz: the low Sun on the Raz de Sein, the cliffs lit from the side
+  "Earth: a winter afternoon in Brittany": {
+    kind: "look",
+    ...EARTH_VIEW,
+    target: "sun",
+    fov: 50,
+    time: T0 + (25 / 1440) * DAY,
+    pose: { at: [48.0395, -4.736], heading: 250, off: [0, -3] },
+  },
   // ---- the real ground (the terrain tiles: SRTM, EU-DEM, USGS 3DEP) — the camera on its tripod there
   // Yosemite Valley from Tunnel View, 17:30 on 12 August: El Capitan on the left, the valley's floor, Half
   // Dome's ridge far off, the light low from behind
   "Earth: Yosemite Valley from Tunnel View": {
+    kind: "look",
     ...EARTH_VIEW,
-    ship: false,
     target: "earth",
     fov: 50,
     earthClouds: 0,
@@ -1678,8 +1746,8 @@ export const presets: Record<string, Preset> = {
   // Everest from Kala Patthar (5 645 m) at sunset, 15 October: the last light on the summits — Everest,
   // Nuptse, Changtse — the Khumbu glacier below in the shade
   "Earth: Everest at sunset from Kala Patthar": {
+    kind: "look",
     ...EARTH_VIEW,
-    ship: false,
     target: "earth",
     fov: 40,
     earthClouds: 0,
@@ -1689,8 +1757,8 @@ export const presets: Record<string, Preset> = {
   // Saint-Jean-de-Valériscle (Gard, 229 m) on a summer morning, 12 August: the Cévennes' foothills towards
   // Mont Lozère, 39 km to the north-west
   "Earth: Saint-Jean-de-Valériscle, the Cévennes": {
+    kind: "look",
     ...EARTH_VIEW,
-    ship: false,
     target: "earth",
     fov: 60,
     earthClouds: 0,
@@ -1701,11 +1769,11 @@ export const presets: Record<string, Preset> = {
   // ---- the exceptional landscapes (system/landscapes.ts): real photographs rebuilt — the camera where the
   // photographer stood, the way they looked, at their moment, through their lens
   ...Object.fromEntries(
-    LANDSCAPES.map((l): [string, Preset] => [
+    LANDSCAPES.map((l): [string, SceneDef] => [
       l.scene,
       {
+        kind: "look",
         ...EARTH_VIEW,
-        ship: false,
         target: "earth",
         fov: landscapeFov(l),
         earthClouds: l.clouds ?? 0,
@@ -1719,6 +1787,7 @@ export const presets: Record<string, Preset> = {
   // ---- the solar system's worlds (group "solar"): each from its orbit (placed by its phase: the angle from
   // the point under the Sun) or from its ground; their surfaces from a few tens of km (their maps' detail)
   "Moon: Earthrise": {
+    kind: "look",
     ...EARTH_VIEW,
     target: "earth",
     fov: 35,
@@ -1733,8 +1802,8 @@ export const presets: Record<string, Preset> = {
   // risen —, the frame the photograph's at 17:45:00 (the camera 1.52° further east then: 0.0505°/s at 110 km); the photograph is
   // published turned a quarter (its limb upright, the Moon on the right): here the horizon level, the Earth rising over it
   "Moon: Apollo 11's Earthrise, 20 July 1969": {
+    kind: "look",
     ...EARTH_VIEW,
-    ship: false,
     target: "earth",
     rotation: "free",
     lookAt: false,
@@ -1746,38 +1815,43 @@ export const presets: Record<string, Preset> = {
     fall: true,
   },
   "Moon: an afternoon on the plains": {
+    kind: "look",
     ...EARTH_VIEW,
     target: "sun",
     fov: 70,
-    exposure: 2.3,
+    exposure: 4,
     time: T0,
     pose: { body: "moon", at: [20, 0], sunEl: 18, off: [90, -10] },
   },
   "Moon: the terminator from orbit": {
+    kind: "look",
     ...WORLD_VIEW,
     target: "moon",
     fov: 60,
-    exposure: 1,
+    exposure: 2.5,
     time: T0,
     pose: { body: "moon", altKm: 300, phase: 80, look: "moon", off: [0, 50] },
   },
   "Moon: the half Moon from orbit": {
+    kind: "look",
     ...WORLD_VIEW,
     target: "moon",
-    fov: 50,
-    exposure: 1,
+    fov: 42,
+    exposure: 2.5,
     time: T0,
     pose: { tilt: 60, body: "moon", altKm: 4000, phase: 80, look: "moon" },
   },
   "Mercury: from orbit": {
+    kind: "look",
     ...WORLD_VIEW,
     target: "mercury",
     fov: 50,
-    exposure: 0.7,
+    exposure: 2,
     time: T0,
     pose: { tilt: 60, body: "mercury", altKm: 5000, phase: 55, look: "mercury" },
   },
   "Mercury: the cratered plains": {
+    kind: "look",
     ...EARTH_VIEW,
     target: "sun",
     fov: 70,
@@ -1786,6 +1860,7 @@ export const presets: Record<string, Preset> = {
     pose: { body: "mercury", at: [10, 0], sunEl: 15, off: [90, -8] },
   },
   "Venus: above the clouds": {
+    kind: "look",
     ...WORLD_VIEW,
     target: "venus",
     fov: 50,
@@ -1793,13 +1868,16 @@ export const presets: Record<string, Preset> = {
     pose: { tilt: 60, body: "venus", altKm: 15000, phase: 60, look: "venus" },
   },
   "Mars: from orbit": {
+    kind: "look",
     ...WORLD_VIEW,
     target: "mars",
     fov: 50,
+    exposure: 1,
     time: T0,
     pose: { tilt: 60, body: "mars", altKm: 6000, phase: 35, look: "mars" },
   },
   "Mars: the blue sunset": {
+    kind: "look",
     ...EARTH_VIEW,
     target: "sun",
     fov: 50,
@@ -1807,6 +1885,7 @@ export const presets: Record<string, Preset> = {
     pose: { body: "mars", at: [-4.6, 0], sunEl: 2, look: "sun", off: [0, 4] },
   },
   "Jupiter: from orbit": {
+    kind: "look",
     ...WORLD_VIEW,
     target: "jupiter",
     fov: 50,
@@ -1814,16 +1893,18 @@ export const presets: Record<string, Preset> = {
     pose: { tilt: 60, body: "jupiter", altKm: 200000, phase: 30, look: "jupiter" },
   },
   "Io: Jupiter in the sky": {
+    kind: "look",
     ...EARTH_VIEW,
     target: "jupiter",
     fov: 70,
     exposure: 1,
     time: T0 + 0.93 * DAY,
-    pose: { body: "io", at: [10, 18], look: "jupiter", off: [0, -12] },
+    pose: { body: "io", at: [10, 70], look: "jupiter", off: [0, -10] },
   },
   // (Europa always turns the same face to Jupiter: it stands still in its sky, 19° up from 70° W at 10° N, half lit, the Sun high; at
   // 136° W, this scene's place until 30 Dec 2026, it is 45° under the ice)
   "Europa: Jupiter over the ice": {
+    kind: "look",
     ...EARTH_VIEW,
     target: "jupiter",
     fov: 70,
@@ -1836,8 +1917,8 @@ export const presets: Record<string, Preset> = {
   // polar glow inside it, Io's footprint on the left; activity 5. The date the test's: Jupiter turned until the oval's low side
   // (−165° E, down to 54° N) faces midnight — the subsolar point at 15° E then (10:01:52 UTC)
   "Jupiter: the auroras from its shadow": {
+    kind: "look",
     ...WORLD_VIEW,
-    ship: false,
     target: "jupiter",
     rotation: "free",
     lookAt: false,
@@ -1849,22 +1930,27 @@ export const presets: Record<string, Preset> = {
   // (Saturn's views in 2026 — a time of the game too —: its equinox in May 2025 past, the Sun ~7° under the rings' plane, their
   // south face lit; the camera on that side. In 2067, the game's start, the Sun grazes them — near the next equinox —, dark)
   "Saturn: the rings from above": {
+    kind: "look",
     ...WORLD_VIEW,
     target: "saturn",
     fov: 32,
+    exposure: 0.8,
     time: SATURN_2026,
     pose: { tilt: 60, body: "saturn", altKm: 420000, phase: 40, at: [-30, 0], look: "saturn" },
   },
   // (in Saturn's shadow, well over its rings' plane: the rings lit from behind — their dust bright, the C ring and the Cassini
   // division glowing, the B ring dark —, as Cassini saw them in 2006; at 12°, they were seen edge-on — P9)
   "Saturn: backlit": {
+    kind: "look",
     ...WORLD_VIEW,
     target: "saturn",
     fov: 34,
+    exposure: 2.5,
     time: SATURN_2026,
     pose: { tilt: 60, body: "saturn", altKm: 420000, phase: 168, at: [-35, 0], look: "saturn" },
   },
   "Titan: the orange haze": {
+    kind: "look",
     ...WORLD_VIEW,
     target: "titan",
     fov: 50,
@@ -1873,6 +1959,7 @@ export const presets: Record<string, Preset> = {
     pose: { tilt: 60, body: "titan", altKm: 6000, phase: 45, look: "titan" },
   },
   "Uranus: from orbit": {
+    kind: "look",
     ...WORLD_VIEW,
     target: "uranus",
     fov: 50,
@@ -1880,6 +1967,7 @@ export const presets: Record<string, Preset> = {
     pose: { tilt: 60, body: "uranus", altKm: 70000, phase: 30, look: "uranus" },
   },
   "Neptune: from orbit": {
+    kind: "look",
     ...WORLD_VIEW,
     target: "neptune",
     fov: 50,
@@ -1887,65 +1975,94 @@ export const presets: Record<string, Preset> = {
     pose: { tilt: 60, body: "neptune", altKm: 70000, phase: 30, look: "neptune" },
   },
   "Pluto: the heart": {
+    kind: "look",
     ...WORLD_VIEW,
     target: "pluto",
     fov: 50,
     exposure: -0.8,
-    time: T0,
-    pose: { tilt: 60, body: "pluto", altKm: 3000, phase: 25, look: "pluto" },
+    time: T0 + 2.8 * DAY,
+    pose: { body: "pluto", at: [15, 178], altKm: 3000, look: "pluto" },
   },
   // ---- Gargantua's worlds (group "gargantua"): on an orbit about each, looking down, then towards its horizon
-  "Miller: the water world": { ...GARGANTUA_WORLD, target: "miller", pose: { tilt: 60, body: "miller", altKm: 25000, nu: 120 } },
-  "Miller: the shallow sea": { ...GARGANTUA_WORLD, target: "miller", fov: 60, pose: { body: "miller", altKm: 3, nu: 120, off: [0, 78] } },
-  "Mann: the ice world": { ...GARGANTUA_WORLD, target: "mann", pose: { tilt: 60, body: "mann", altKm: 25000, nu: 210 } },
-  "Mann: the glaciers": { ...GARGANTUA_WORLD, target: "mann", fov: 60, pose: { body: "mann", altKm: 3, nu: 225, off: [0, 80] } },
-  "Edmunds: the desert world": { ...GARGANTUA_WORLD, target: "edmunds", pose: { tilt: 60, body: "edmunds", altKm: 25000, nu: 225 } },
-  "Edmunds: the plains": { ...GARGANTUA_WORLD, target: "edmunds", fov: 60, pose: { body: "edmunds", altKm: 2, nu: 240, off: [0, 80] } },
-  "Edmunds: Brand's camp": {
+  "Miller: the water world": {
+    kind: "look",
+    ...GARGANTUA_WORLD,
+    target: "miller",
+    pose: { tilt: 60, body: "miller", altKm: 25000, nu: 120 },
+  },
+  "Miller: the shallow sea": {
+    kind: "look",
+    ...GARGANTUA_WORLD,
+    target: "miller",
+    fov: 60,
+    pose: { body: "miller", altKm: 3, nu: 120, off: [0, 78] },
+  },
+  "Mann: the ice world": { kind: "look", ...GARGANTUA_WORLD, target: "mann", pose: { tilt: 60, body: "mann", altKm: 25000, nu: 210 } },
+  "Mann: the glaciers": {
+    kind: "look",
+    ...GARGANTUA_WORLD,
+    target: "mann",
+    fov: 60,
+    pose: { body: "mann", altKm: 3, nu: 225, off: [0, 80] },
+  },
+  "Edmunds: the desert world": {
+    kind: "look",
     ...GARGANTUA_WORLD,
     target: "edmunds",
-    ship: false,
+    pose: { tilt: 60, body: "edmunds", altKm: 25000, nu: 225 },
+  },
+  "Edmunds: the plains": {
+    kind: "look",
+    ...GARGANTUA_WORLD,
+    target: "edmunds",
+    fov: 60,
+    pose: { body: "edmunds", altKm: 2, nu: 240, off: [0, 80] },
+  },
+  "Edmunds: Brand's camp": {
+    kind: "look",
+    ...GARGANTUA_WORLD,
+    target: "edmunds",
     weather: "fair",
     fov: 58,
     pose: { body: "edmunds", at: [-4.00085, 122.99925], altKm: 0.028, heading: 46, off: [0, -20] },
   },
   "Edmunds: Wolf's landing site": {
+    kind: "look",
     ...GARGANTUA_WORLD,
     target: "edmunds",
-    ship: false,
     weather: "cloudy",
     fov: 58,
     pose: { body: "edmunds", at: [-4.11678, 123.09172], altKm: 0.014, heading: 130, off: [0, -18] },
   },
   "Edmunds: the canyon oasis": {
+    kind: "look",
     ...GARGANTUA_WORLD,
     target: "edmunds",
-    ship: false,
     weather: "cloudy",
     fov: 65,
     pose: { body: "edmunds", at: [-54, 174], altKm: 0.055, heading: 305, off: [0, -8] },
   },
   "Edmunds: the obsidian caldera": {
+    kind: "look",
     ...GARGANTUA_WORLD,
     target: "edmunds",
-    ship: false,
     weather: "overcast",
     fov: 64,
     pose: { body: "edmunds", at: [-34.00075, 215.99945], altKm: 0.036, heading: 38, off: [0, -11] },
   },
   "Edmunds: the turquoise coast": {
+    kind: "look",
     ...GARGANTUA_WORLD,
     target: "edmunds",
-    ship: false,
     weather: "fair",
     fov: 65,
     pose: { body: "edmunds", at: [0, 195.7023], altKm: 0.036, heading: 90, off: [0, -13] },
   },
   // (a true sea's beach, where the swell comes in: 25 m behind the water's edge, along the breakers — PLAN-MER-EDMUNDS-AAA.md)
   "Edmunds: the surf beach": {
+    kind: "look",
     ...GARGANTUA_WORLD,
     target: "edmunds",
-    ship: false,
     weather: "fair",
     fov: 60,
     pose: { body: "edmunds", at: [35.342704, 158.991656], altKm: 0.02, heading: 345, off: [0, -14] },
@@ -1953,22 +2070,33 @@ export const presets: Record<string, Preset> = {
   // …and on their grounds, Gargantua in their sky: over Miller's sea (10 M from it: its shadow 60° across,
   // the disk's near side beamed by the planet's half light speed), over Mann's ice, low over Edmunds' desert
   "Miller: Gargantua over the sea": {
+    kind: "look",
     ...GARGANTUA_WORLD,
     target: "hole",
     fov: 90,
     pose: { body: "miller", holeEl: 25, holeAz: 0, off: [0, -18] },
   },
-  "Mann: Gargantua over the ice": { ...GARGANTUA_WORLD, target: "hole", fov: 60, pose: { body: "mann", holeEl: 15, holeAz: 0 } },
+  "Mann: Gargantua over the ice": {
+    kind: "look",
+    ...GARGANTUA_WORLD,
+    target: "hole",
+    fov: 60,
+    pose: { body: "mann", holeEl: 15, holeAz: 0 },
+  },
   "Edmunds: Gargantua at dusk": {
+    kind: "look",
     ...GARGANTUA_WORLD,
     target: "hole",
     fov: 38,
-    pose: { body: "edmunds", holeEl: 6, holeAz: 0, off: [0, -2] },
+    // (16° up: at 6°, until 31 Dec 2026, the dust near the horizon hid it)
+    pose: { body: "edmunds", holeEl: 16, holeAz: 0, off: [0, -8] },
   },
   // the game: the film's journey from the Earth (on the pad at the Kennedy Space Center, 2067-01-01
   // 10:00 local), in real time, the Ranger on the Crew engine at 2 g (a lift-off needs more than 1 g);
   // first objective: orbit, then Saturn and the wormhole behind it
   "game:interstellar": {
+    kind: "craft",
+    vessel: "ranger",
     system: "gargantua",
     massSolar: 1e8,
     spin: 0.998,
@@ -1992,13 +2120,12 @@ export const presets: Record<string, Preset> = {
     exposure: 0,
     bgIntensity: 1,
     autoExposure: true,
-    ship: true,
     shipMount: "chase",
     engine: "crew",
     crewG: 2,
     animate: true,
     timeSpeed: 1 / M_SECONDS,
-    ...QUALITY.game,
+    ...GAME_QUALITY,
     quality: "game",
     time: 109.6,
     pose: "earthGround",
@@ -2009,10 +2136,19 @@ export const presets: Record<string, Preset> = {
   // 60 m off Harmony's forward port (IDA-2), its rear hatch to it, at rest against it — back in to dock,
   // seen from the docking camera in the hatch; its arrays turned to the Sun (at night: in the Earth's
   // shadow, as it is)
-  "Earth: docking to the ISS": { ...EARTH_VIEW, target: "earth", shipMount: "dock", pose: "iss", issDistance: 60 },
+  "Earth: docking to the ISS": {
+    kind: "craft",
+    vessel: "ranger",
+    ...EARTH_VIEW,
+    target: "earth",
+    shipMount: "dock",
+    pose: "iss",
+    issDistance: 60,
+  },
   // the Shuttle's (shuttle/rendezvous.ts): 420 m under the station and a little behind, its bay to it — turned over once under it, round to
   // ahead of it, then down the port's axis, by itself (B) or by hand
   "Earth: the Space Shuttle docking to the ISS": {
+    kind: "craft",
     ...EARTH_VIEW,
     target: "iss",
     vessel: "shuttle",
@@ -2023,15 +2159,37 @@ export const presets: Record<string, Preset> = {
     issDay: true,
   },
   // the last servicing mission (STS-125, May 2009): Atlantis under Hubble, twenty metres to go, the arm out of its cradles
-  "Earth: the Space Shuttle and Hubble": { ...EARTH_VIEW, target: "earth", vessel: "shuttle", shipMount: "around", pose: "hubble" },
+  "Earth: the Space Shuttle and Hubble": {
+    kind: "craft",
+    ...EARTH_VIEW,
+    target: "earth",
+    vessel: "shuttle",
+    shipMount: "around",
+    pose: "hubble",
+  },
   // the fleet (fleet.ts) at the real time now, in the station's plane: the Endurance 800 km up, the
   // Ranger on its fore port; the Lander 500 km up — each flown from its own orbit ([ ]: the other craft)
-  "Earth: the Endurance, 800 km up": { ...EARTH_VIEW, target: "earth", vessel: "endurance", shipMount: "quarter", pose: "fleet" },
-  "Earth: the Lander, 500 km up": { ...EARTH_VIEW, target: "earth", vessel: "lander", shipMount: "quarter", pose: "fleet" },
-  "Earth: the Space Shuttle, 340 km up": { ...EARTH_VIEW, target: "earth", vessel: "shuttle", shipMount: "quarter", pose: "fleet" },
+  "Earth: the Endurance, 800 km up": {
+    kind: "craft",
+    ...EARTH_VIEW,
+    target: "earth",
+    vessel: "endurance",
+    shipMount: "quarter",
+    pose: "fleet",
+  },
+  "Earth: the Lander, 500 km up": { kind: "craft", ...EARTH_VIEW, target: "earth", vessel: "lander", shipMount: "quarter", pose: "fleet" },
+  "Earth: the Space Shuttle, 340 km up": {
+    kind: "craft",
+    ...EARTH_VIEW,
+    target: "earth",
+    vessel: "shuttle",
+    shipMount: "quarter",
+    pose: "fleet",
+  },
   // the Shuttle on launch pad 39A (controller/launchpad.ts), its last launch's morning: Atlantis, STS-135, 8 July 2011, lifted off at
   // 15:29:04 UTC — nine minutes and a half before
   "Kennedy: the Space Shuttle on launch pad 39A": {
+    kind: "craft",
     ...EARTH_VIEW,
     target: "earth",
     vessel: "shuttle",
@@ -2046,6 +2204,7 @@ export const presets: Record<string, Preset> = {
   // the Lander on its aft port; the Ranger 150 m out on the fore port's axis — dock while it turns (the turn
   // matched), stop the assembly's turn, then fly the Endurance up to a 400 km orbit
   "Earth: the Endurance tumbling, 300 km up": {
+    kind: "craft",
     ...EARTH_VIEW,
     target: "endurance",
     vessel: "ranger",
@@ -2053,6 +2212,8 @@ export const presets: Record<string, Preset> = {
     pose: "fleetSpin",
   },
   "game:artemis": {
+    kind: "craft",
+    vessel: "ranger",
     system: "gargantua",
     massSolar: 1e8,
     spin: 0.998,
@@ -2076,19 +2237,31 @@ export const presets: Record<string, Preset> = {
     exposure: 0,
     bgIntensity: 1,
     autoExposure: true,
-    ship: true,
     shipMount: "chase",
     engine: "crew",
     crewG: 2,
     animate: true,
     timeSpeed: 1 / M_SECONDS,
-    ...QUALITY.game,
+    ...GAME_QUALITY,
     quality: "game",
     time: 109.6,
     pose: "earthMoon",
   },
+  // the mission « Lunar take-off » (game/missions.ts): the Ranger standing where « On the Moon » looks
+  "game:moon-takeoff": {
+    kind: "craft",
+    vessel: "ranger",
+    shipMount: "dorsal",
+    ...EARTH_VIEW,
+    target: "sun",
+    fov: 70,
+    exposure: 2.3,
+    time: T0,
+    pose: { body: "moon", at: [20, 0], sunEl: 18, off: [90, -10] },
+  },
   // our side: sunlit at 9.5 AU, ~10⁻⁷ of the disk's radiance — auto exposure
   "Gargantua system: departure near Saturn": {
+    kind: "look",
     system: "gargantua",
     massSolar: 1e8,
     spin: 0.998,
@@ -2116,6 +2289,8 @@ export const presets: Record<string, Preset> = {
     timeSpeed: 1 / M_SECONDS,
   },
   "Mission: through the wormhole to the companion star (automatic flight)": {
+    kind: "craft",
+    vessel: "ranger",
     wormhole: true,
     anchor: "wormhole",
     target: "wormhole",
@@ -2142,11 +2317,11 @@ export const presets: Record<string, Preset> = {
     sunTemp: 4300,
     sunBrightness: 6,
     sunPhase: 0,
-    ship: true,
     shipMount: "quarter",
     mission: true,
   },
   "Wormhole: our Milky Way from Gargantua's side": {
+    kind: "look",
     ...GARGANTUA,
     anchor: "wormhole",
     target: "wormhole",
@@ -2162,6 +2337,7 @@ export const presets: Record<string, Preset> = {
     skyRoll: 35,
   },
   "Cinematic: the liquid wormhole": {
+    kind: "look",
     ...GARGANTUA,
     anchor: "wormhole",
     target: "wormhole",
@@ -2178,6 +2354,7 @@ export const presets: Record<string, Preset> = {
     cinematic: true,
   },
   "Wormhole: long throat (images wrapped around it)": {
+    kind: "look",
     ...GARGANTUA,
     anchor: "wormhole",
     target: "wormhole",
@@ -2195,6 +2372,7 @@ export const presets: Record<string, Preset> = {
     skyRoll: 35,
   },
   "Wormhole: strong lensing (W = 0.43 ρ)": {
+    kind: "look",
     ...GARGANTUA,
     anchor: "wormhole",
     target: "wormhole",
@@ -2212,6 +2390,7 @@ export const presets: Record<string, Preset> = {
     skyRoll: 35,
   },
   "The mouth before Gargantua (banking flight)": {
+    kind: "look",
     ...GARGANTUA,
     anchor: "hole",
     target: "wormhole",
@@ -2226,6 +2405,7 @@ export const presets: Record<string, Preset> = {
     animate: false,
   },
   "Companion star close-up": {
+    kind: "look",
     ...GARGANTUA,
     anchor: "hole",
     target: "star",
@@ -2240,6 +2420,7 @@ export const presets: Record<string, Preset> = {
     animate: false,
   },
   "The star passing Gargantua": {
+    kind: "look",
     ...GARGANTUA,
     anchor: "hole",
     distance: 90,
@@ -2253,6 +2434,7 @@ export const presets: Record<string, Preset> = {
     animate: false,
   },
   "Gargantua under the distant galaxy": {
+    kind: "look",
     ...GARGANTUA,
     wormhole: false,
     background: "alien",
@@ -2262,8 +2444,9 @@ export const presets: Record<string, Preset> = {
     fov: 50,
     sun: false,
   },
-  "Schwarzschild (no spin → no BZ jet)": { spin: 0, distance: 36, inclination: 80, jet: false },
+  "Schwarzschild (no spin → no BZ jet)": { kind: "look", spin: 0, distance: 36, inclination: 80, jet: false },
   "Luminet 1979 (bolometric)": {
+    kind: "look",
     spin: 0,
     distance: 60,
     inclination: 80,
@@ -2277,8 +2460,9 @@ export const presets: Record<string, Preset> = {
     diskTau: 100,
     jet: false,
   },
-  "Hot disk (T = 50 000 K, UV-bright AGN)": { diskTemp: 50000, exposure: -2.5 },
+  "Hot disk (T = 50 000 K, UV-bright AGN)": { kind: "look", diskTemp: 50000, exposure: -2.5 },
   "EHT: M87* at 230 GHz (20 µas beam)": {
+    kind: "look",
     spin: 0.94,
     distance: 200,
     inclination: 163,
@@ -2296,6 +2480,7 @@ export const presets: Record<string, Preset> = {
     polTickSize: 40,
   },
   "Orbiting hot spot (flare, light echoes)": {
+    kind: "look",
     spin: 0.9,
     distance: 30,
     inclination: 78,
@@ -2309,6 +2494,7 @@ export const presets: Record<string, Preset> = {
     timeSpeed: 15,
   },
   "Face-on (M87*-like hot flow)": {
+    kind: "look",
     spin: 0.94,
     distance: 60,
     inclination: 17,
@@ -2320,6 +2506,7 @@ export const presets: Record<string, Preset> = {
     jet: false,
   },
   "Jet launch (blazar-like, i=20°)": {
+    kind: "look",
     spin: 0.95,
     distance: 90,
     inclination: 20,
@@ -2328,6 +2515,7 @@ export const presets: Record<string, Preset> = {
     jetIntensity: 0.03,
   },
   "Jet side view": {
+    kind: "look",
     spin: 0.95,
     distance: 110,
     inclination: 75,
@@ -2338,6 +2526,7 @@ export const presets: Record<string, Preset> = {
     jetIntensity: 0.6,
   },
   "Extreme spin a=0.998, edge-on": {
+    kind: "look",
     spin: 0.998,
     distance: 25,
     inclination: 89,
@@ -2350,6 +2539,7 @@ export const presets: Record<string, Preset> = {
     motion: "static",
   },
   "Orbiting at r=8 (aberration)": {
+    kind: "look",
     spin: 0.7,
     distance: 8,
     inclination: 80,
@@ -2359,6 +2549,7 @@ export const presets: Record<string, Preset> = {
     exposure: -1.5,
   },
   "Falling in (rain frame)": {
+    kind: "look",
     spin: 0.7,
     distance: 6,
     inclination: 70,
@@ -2368,6 +2559,7 @@ export const presets: Record<string, Preset> = {
     exposure: -1.5,
   },
   "Lensing grid + shadow guide": {
+    kind: "look",
     spin: 0.9,
     distance: 25,
     inclination: 75,
@@ -2378,6 +2570,51 @@ export const presets: Record<string, Preset> = {
     shadowGuide: true,
   },
 };
+
+/** The scenes as they are applied (main.ts applyPreset), by their name — with those made on the way: an eclipse's, the Atlas's. */
+export const presets: Record<string, Preset> = Object.fromEntries(Object.entries(SCENES).map(([n, d]) => [n, sceneOf(d)]));
+
+/** a scene in which a craft is flown: marked in the gallery, launched from By ship and the missions, not from the title's free camera */
+export const isCraftScene = (name: string) => SCENES[name]?.kind === "craft";
+
+/**
+ * The game's world with a craft in it, 15 000 km over the Atlantic: what a craft placed from the title, the Atlas or TARS is put in when the
+ * world is not yet the game's (main.ts atlasReady). Not a scene: in no list, nobody picks it — until 31 Dec 2026 it was « the Blue Marble »,
+ * now looked at. Applied by its name, by the game and the tests (`#scene=game:world`).
+ */
+export const GAME_WORLD = "game:world";
+const GAME_WORLD_SET: Preset = sceneOf({
+  kind: "craft",
+  ...EARTH_VIEW,
+  vessel: "ranger",
+  shipMount: "dorsal",
+  target: "earth",
+  fov: 55,
+  time: T0,
+  pose: { at: [-10, -40], altKm: 15000, look: "earth" },
+});
+Object.defineProperty(presets, GAME_WORLD, { value: GAME_WORLD_SET, enumerable: false });
+
+/**
+ * A view's place with the Ranger in it, on its hull's view: what Kerr Bench measures there (quality/env-places.ts) — a flight's cost, not a
+ * view's, and the figures of before 31 Dec 2026, when these scenes had the craft, still comparable — `former`: what the view has changed
+ * since, as it was (its hour, its exposure). In no list, as GAME_WORLD.
+ */
+export function aboardScene(name: string, former: Partial<Preset> = {}): string {
+  const own = `${name} · aboard`;
+  if (!(own in presets)) {
+    const { rotation: _r, lookAt: _l, ...p } = presets[name]!;
+    const value: Preset = { ...p, ship: true, vessel: "ranger", shipMount: "dorsal", ...former };
+    Object.defineProperty(presets, own, { value, enumerable: false });
+  }
+  return own;
+}
+
+/** The settings a scene sets: what only its placing reads left out. */
+export function settingsOf(p: Preset): Partial<Settings> {
+  const { time: _t, mission: _m, pose: _p, issDistance: _d, issOffset: _o, issDay: _n, fall: _f, ...s } = p;
+  return s;
+}
 
 /**
  * What each setting is — the one table that says what a scene, a saved game and the player each
@@ -2885,18 +3122,15 @@ export const settingKeys = (...kinds: SettingKind[]) =>
 export const pickSettings = (s: Settings, ...kinds: SettingKind[]): Partial<Settings> =>
   Object.fromEntries(settingKeys(...kinds).map((k) => [k, s[k]]));
 
-/** The scene a craft placed from the title or the Atlas flies in when the world is not yet the game's (main.ts atlasReady). */
-export const EARTH_WORLD_SCENE = "Earth: the Blue Marble";
 /** The world is the game's: the wormhole's, Gargantua's system with ours (main.ts atlasReady keeps the scene then). */
 export const isGameWorld = (s: Pick<Settings, "wormhole" | "system">) => s.wormhole && s.system === "gargantua";
 /**
  * The settings a craft placed from the title flies with (main.ts placeShip → atlasReady): these, when the world is already the game's;
- * else EARTH_WORLD_SCENE's, as applyPreset sets them (the defaults, the « pref » and « carried » settings kept, the preset). What the
+ * else GAME_WORLD's, as applyPreset sets them (the defaults, the « pref » and « carried » settings kept, the preset). What the
  * title's Earth flight is compiled ahead with (renderer.prewarmEarthFlight) — from the first launch's defaults too (PLAN-REGLAGES-MACHINES
  * B1, 16 Dec 2026: it compiled the defaults' jet, no wormhole, for a flight that has neither).
  */
 export function gameWorldSettings(s: Settings): Settings {
   if (isGameWorld(s)) return s;
-  const { time: _t, mission: _m, pose: _p, issDistance: _d, issOffset: _o, issDay: _n, fall: _f, ...preset } = presets[EARTH_WORLD_SCENE]!;
-  return { ...defaultSettings(), ...pickSettings(s, "pref", "carried"), ...preset };
+  return { ...defaultSettings(), ...pickSettings(s, "pref", "carried"), ...settingsOf(GAME_WORLD_SET) };
 }

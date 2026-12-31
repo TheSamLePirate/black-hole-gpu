@@ -78,7 +78,7 @@ describe.skipIf(!E2E)("Paris bridges and streets: the GPU's cost pass by pass", 
 
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, tiles: true });
+    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("game:world")}`, tiles: true });
     app.steps(VIEWS.map((v) => v.label));
     app.estimate(VIEWS.length * (60 + ABLATE.length * 40 + (AB_ON ? 150 : 0)));
   }, 180_000);

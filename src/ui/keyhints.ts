@@ -24,7 +24,8 @@ export const HINTS = {
     ["Tab", { fr: "cible suivante", en: "next target" }],
     ["⇧T · ⇧F8", { fr: "trépied au sol · le ciel d'ici", en: "tripod on the ground · the sky from here" }],
     ["F8", { fr: "Atlas : y aller", en: "Atlas: go there" }],
-    ["F1 · F2 · F4", { fr: "vaisseau · à pied · photo", en: "ship · on foot · photo" }],
+    ["F1", { fr: "prendre un appareil ici", en: "take a craft here" }],
+    ["F2 · F4", { fr: "à pied · photo", en: "on foot · photo" }],
   ],
   cinematic: (): Hint[] => [
     ["⌫", { fr: "arrêter la cinématique", en: "stop the cinematic" }],

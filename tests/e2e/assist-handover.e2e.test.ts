@@ -25,7 +25,7 @@ const CASES: { name: string; setup: string; key: [string, string, boolean?]; aut
 describe.skipIf(!E2E)("auto ⇄ assisted for every autopilot", () => {
   let app: App;
   beforeAll(async () => {
-    app = await App.boot({ hash: "scene=Earth: the Blue Marble" });
+    app = await App.boot({ hash: "scene=game:world" });
     await app.waitFor("__bh.camera.piloting", 30_000);
   }, 300_000);
   afterAll(() => {

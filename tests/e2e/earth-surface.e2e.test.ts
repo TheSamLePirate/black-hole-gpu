@@ -12,7 +12,7 @@ const scene = async (app: App, lat = 48.95, lon = 2.45, altKm = 2) =>
   app.js(`(() => {
   __bh.freeze(true);
   __bh.game.setDate("2021-06-21T12:00:00Z");
-  __bh.presets["Surface pilot"] = {...__bh.presets["Earth: the Blue Marble"], animate:false, ship:false,
+  __bh.presets["Surface pilot"] = {...__bh.presets["game:world"], animate:false, ship:false,
     time:__bh.sim.time,
     earthClouds:0, volumetricClouds:false, earthSurface:"satellite", earthScenery:"off", dynamicResolution:false,
     realtimeSubsampling:1, pixelRatio:1, temporalReprojection:true, fpsCap:0,
@@ -32,7 +32,7 @@ test.skipIf(!E2E)(
   "real regional packs render, switch and release; comparable GPU timings",
   async () => {
     const app = await App.boot({
-      hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`,
+      hash: `scene=${encodeURIComponent("game:world")}`,
       width: 960,
       height: 540,
       tiles: liveTerrain,
@@ -122,7 +122,7 @@ test.skipIf(!E2E)(
   "RGBA transcoding fallback preserves sRGB colour and complete pages",
   async () => {
     const app = await App.boot({
-      hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`,
+      hash: `scene=${encodeURIComponent("game:world")}`,
       width: 320,
       height: 240,
       initScript: `(() => { const original = GPUAdapter.prototype.requestDevice;
@@ -150,7 +150,7 @@ test.skipIf(!E2E)(
   "16-texture adapters keep the existing renderer without optional resources",
   async () => {
     const app = await App.boot({
-      hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`,
+      hash: `scene=${encodeURIComponent("game:world")}`,
       width: 320,
       height: 240,
       initScript: `Object.defineProperty(GPUSupportedLimits.prototype,"maxSampledTexturesPerShaderStage",{get(){return 16;},configurable:true});`,
@@ -172,7 +172,7 @@ test.skipIf(!E2E)(
   "an unavailable classification worker settles on the existing landscape",
   async () => {
     const app = await App.boot({
-      hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`,
+      hash: `scene=${encodeURIComponent("game:world")}`,
       width: 320,
       height: 240,
       initScript: `(() => { const Original=Worker; window.Worker=class extends Original {

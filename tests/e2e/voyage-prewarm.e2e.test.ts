@@ -18,7 +18,7 @@ test.skipIf(!E2E)(
   async () => {
     mkdirSync(OUT, { recursive: true });
     const off = !!process.env.VP_OFF;
-    const app = await App.boot({ width: 1280, height: 720, hash: "scene=Earth: the Blue Marble", tiles: false });
+    const app = await App.boot({ width: 1280, height: 720, hash: "scene=game:world", tiles: false });
     try {
       await app.waitFor("__bh.renderer.completedFrames > 30", 120_000);
       await app.js(

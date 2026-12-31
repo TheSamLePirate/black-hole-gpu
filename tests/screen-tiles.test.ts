@@ -55,7 +55,7 @@ const wgslRows = (code: string) => {
 
 describe("the shaders' side", () => {
   test("tileRows in WGSL gives tileRows' figures, in both lists' kernels", () => {
-    for (const code of [TILE_ROWS_WGSL, WATER_TILES_WGSL, liteTilesShader(256, 64)])
+    for (const code of [TILE_ROWS_WGSL, WATER_TILES_WGSL, liteTilesShader(256, 64, 8)])
       for (const n of [...UNDER, ...PAST]) expect(wgslRows(code)(n, Math.min)).toEqual(tileRows(n));
   });
   test("witness: a row's rounding left out is seen", () => {

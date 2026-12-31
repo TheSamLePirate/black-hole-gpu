@@ -23,7 +23,7 @@ const POSES = [
 const scene = (app: App, pose: (typeof POSES)[number], level: number, view = "off") =>
   app.js(`(() => {
   __bh.game.setDate("2021-06-21T16:00:00Z");
-  __bh.presets["Raster pilot"] = {...__bh.presets["Earth: the Blue Marble"], animate:false, ship:false,
+  __bh.presets["Raster pilot"] = {...__bh.presets["game:world"], animate:false, ship:false,
     time:__bh.sim.time, earthClouds:0, volumetricClouds:false, earthSurface:"off", earthScenery:"off",
     dynamicResolution:false, realtimeSubsampling:1, pixelRatio:1, temporalReprojection:true, fpsCap:0,
     earthTerrainCache:true, earthTerrainRasterLevel:${level}, earthTerrainRasterView:${JSON.stringify(view)},
@@ -76,7 +76,7 @@ function differenceStats(path: string) {
 test.skipIf(!E2E)(
   "the raster terrain pilot compiles, draws, conforms, resizes, releases; its error and cost are measured",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 960, height: 540 });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 960, height: 540 });
     try {
       const report: Record<string, unknown> = { adapter: await app.js<{ vendor: string; architecture: string }>("__bh.renderer.adapter") };
       await app.js(

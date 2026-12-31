@@ -57,8 +57,11 @@ test("the data's own towers left out, the neighbours kept", () => {
     expect([lat, lon, maskedAt(lat, lon, masks)]).toEqual([lat, lon, false]);
 });
 
-test("the page joins them to the masks it sets", async () => {
+test("the page joins them to the masks it sets, for the buildings alone", async () => {
   const main = await Bun.file("src/main.ts").text();
-  expect(main).toContain("...bridgeTowerRings]");
   expect(main).toContain("const bridgeTowerRings = notableTowerMaskRings();");
+  // (a flag, not toContain: a failure would print the whole of main.ts)
+  const call =
+    /setBuildingMasks\(\s*\[\.\.\.own, \.\.\.bridgeTowerRings\],\s*overlap,\s*\[\s*\.\.\.own\.map\(\(\) => false\),\s*\.\.\.bridgeTowerRings\.map\(\(\) => true\),?\s*\],?\s*\)/;
+  expect(call.test(main)).toBe(true);
 });

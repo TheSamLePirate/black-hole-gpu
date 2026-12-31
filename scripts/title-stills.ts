@@ -2,7 +2,7 @@
 // converged, the interface hidden → remote-results/stills/<slug>.webp; then `python3 scripts/build-title-stills.py` makes
 // assets/far/far-stage-<slug>.webp and src/ui/title/stage-art.ts. (The gallery's small pictures, 640 × 360: scripts/scene-thumbs.ts.)
 //
-//   bun scripts/title-stills.ts [part/of | name,name…]     e.g. 1/2 — the first half; "Moon: Earthrise,Saturn: backlit"
+//   bun scripts/title-stills.ts [part/of | "name|name…"]   e.g. 1/2 — the first half; "Moon: Earthrise|Saturn: backlit"
 //   bun scripts/remote.ts run --headless --detach -- bun scripts/title-stills.ts
 // FRESH=1: those already there made again; MAX=5: that many, then let the machine go (run again for the rest).
 import { existsSync, mkdirSync } from "node:fs";
@@ -49,7 +49,7 @@ const LARGE = [
 ];
 const all = LARGE;
 const part = /^(\d+)\/(\d+)$/.exec(arg);
-const names = (part ? all.filter((_, i) => i % Number(part[2]) === Number(part[1]) - 1) : arg ? arg.split(",").map((x) => x.trim()) : all)
+const names = (part ? all.filter((_, i) => i % Number(part[2]) === Number(part[1]) - 1) : arg ? arg.split("|").map((x) => x.trim()) : all)
   .filter((n) => {
     if (!presets[n]) console.log(`  no such scene: ${n}`);
     return presets[n] && (process.env.FRESH || !existsSync(`${OUT}/${sceneSlug(n)}.webp`));

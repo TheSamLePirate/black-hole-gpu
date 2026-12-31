@@ -32,7 +32,7 @@ test("beside a body: two radii above it by default (within its sphere of influen
 });
 
 test("before the wormhole: four throat radii from either mouth, at rest, nose on it", () => {
-  const s = { ...defaultSettings(), ...presets["Earth: the Blue Marble"] };
+  const s = { ...defaultSettings(), ...presets["game:world"] };
   const rho = mouth(s, t).w.rho;
   const o = ourMouthPose(s, t);
   expect(o.frame).toBe("ours");

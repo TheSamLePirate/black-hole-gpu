@@ -95,15 +95,47 @@ const DOTS = (n: number) => "●".repeat(n) + "○".repeat(3 - n);
 
 /** each craft's missions and scenes: the game's missions are the Ranger's (their scenes fly it) */
 const SCENES: Record<VesselChoice, ShipItem[]> = {
-  ranger: MISSIONS.map((m) => ({
-    id: `mission:${m.scene}`,
-    title: m.title,
-    text: m.tagline,
-    brief: m.briefing,
-    art: m.scene,
-    scene: m.scene,
-    mark: { fr: `${DOTS(m.difficulty)} · ~${m.minutes} min`, en: `${DOTS(m.difficulty)} · ~${m.minutes} min` },
-  })),
+  ranger: [
+    ...MISSIONS.map((m) => ({
+      id: `mission:${m.scene}`,
+      title: m.title,
+      text: m.tagline,
+      brief: m.briefing,
+      art: m.scene,
+      scene: m.scene,
+      mark: { fr: `${DOTS(m.difficulty)} · ~${m.minutes} min`, en: `${DOTS(m.difficulty)} · ~${m.minutes} min` },
+    })),
+    {
+      id: "scene:ranger-endurance-spin",
+      title: { fr: "Amarrage à l'Endurance en rotation", en: "Docking to the tumbling Endurance" },
+      text: {
+        fr: "À 300 km de la Terre, trois tours par minute : prendre sa rotation, puis s'amarrer",
+        en: "300 km above the Earth, three turns a minute: match its turn, then dock",
+      },
+      art: "Earth: the Endurance tumbling, 300 km up",
+      scene: "Earth: the Endurance tumbling, 300 km up",
+    },
+    {
+      id: "scene:ranger-mann",
+      title: { fr: "L'amarrage du film, à Mann", en: "The film's docking at Mann" },
+      text: {
+        fr: "L'Endurance en rotation sur l'orbite de Mann, le Ranger à 150 m de son moyeu",
+        en: "The Endurance tumbling on Mann's orbit, the Ranger 150 m off its hub",
+      },
+      art: "Mann: the tumbling Endurance",
+      scene: "Mann: the tumbling Endurance",
+    },
+    {
+      id: "scene:ranger-gargantua",
+      title: { fr: "Le Ranger près de l'Endurance, à Gargantua", en: "The Ranger by the Endurance, at Gargantua" },
+      text: {
+        fr: "Le vaisseau-mère sur son orbite autour du trou noir : s'y amarrer, le piloter",
+        en: "The mothership on its orbit about the black hole: dock to it, fly it",
+      },
+      art: "Gargantua: the Ranger by the Endurance",
+      scene: "Gargantua: the Ranger by the Endurance",
+    },
+  ],
   lander: [
     {
       id: "scene:lander-500",
@@ -120,16 +152,6 @@ const SCENES: Record<VesselChoice, ShipItem[]> = {
       text: { fr: "L'anneau en orbite au-dessus de la Terre", en: "The ring in orbit above the Earth" },
       art: "Earth: the Endurance, 800 km up",
       scene: "Earth: the Endurance, 800 km up",
-    },
-    {
-      id: "scene:endurance-gargantua",
-      title: { fr: "L'Endurance devant Gargantua", en: "The Endurance before Gargantua" },
-      text: {
-        fr: "Le plan large du film : l'anneau sur son orbite, au ras du disque",
-        en: "The film's wide shot: the ring on its orbit, just above the disk",
-      },
-      art: "Interstellar: the Endurance before Gargantua",
-      scene: "Interstellar: the Endurance before Gargantua",
     },
   ],
   shuttle: [

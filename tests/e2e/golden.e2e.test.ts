@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { App, E2E, stopServer } from "./lib/app";
-import { FLIGHTS } from "./lib/flights";
+import { FLIGHTS, flightScene } from "./lib/flights";
 
 // Golden flights: scenes flown at fixed steps (__bh.freeze + step, 1/30 s), their end state against the
 // one recorded — the flight's code (controls.ts, its integrators, the autopilots) moved or split must
@@ -45,7 +45,7 @@ describe.skipIf(!E2E)("golden flights at fixed steps", () => {
           __bh.freeze(true);
           // (the scenes of "now" — the station — on a fixed date)
           __bh.setDate(Date.UTC(2026, 9, 1, 12));
-          __bh.preset(${JSON.stringify(f.scene)});
+          ${flightScene(f)};
           // (a scene with no time of its own — none set, none from a place of the real time — at 0, not
           // wherever the page's clock stood)
           if (__bh.presets[${JSON.stringify(f.scene)}].time === undefined && __bh.presets[${JSON.stringify(f.scene)}].pose === undefined) __bh.setTime(0);

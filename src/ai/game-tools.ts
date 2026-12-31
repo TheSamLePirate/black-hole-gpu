@@ -41,7 +41,7 @@ import { PCD_PAGES } from "../f35/pcd";
 import type { GameMode } from "../game/modes";
 import type { Auto, Hold } from "../pilot";
 import type { CameraController } from "../controls";
-import type { Settings, Target } from "../settings";
+import { isCraftScene, type Settings, type Target } from "../settings";
 import type { GameTools } from "../game/tools";
 import type { ZoneProfileId } from "../system/zones";
 import { type QualId, QUALS, utcHourAt } from "../game/quals";
@@ -1316,8 +1316,14 @@ function allTools(h: GameHost): Tool[] {
     },
     {
       name: "list_saves_and_scenes",
-      description: "The saved games, the missions (scene + title) and every scene name (for start_scene).",
-      run: () => ({ saves: tools.saves(), missions: MISSIONS.map((m) => ({ scene: m.scene, title: m.title.en })), scenes: h.scenes() }),
+      description:
+        "The saved games, the missions (scene + title) and every scene name (for start_scene): `scenes` are looked at, the camera alone; `flown` have their craft.",
+      run: () => ({
+        saves: tools.saves(),
+        missions: MISSIONS.map((m) => ({ scene: m.scene, title: m.title.en })),
+        scenes: h.scenes().filter((n) => !isCraftScene(n)),
+        flown: h.scenes().filter(isCraftScene),
+      }),
     },
     {
       name: "get_log",
@@ -4259,7 +4265,7 @@ function allTools(h: GameHost): Tool[] {
     {
       name: "start_scene",
       description:
-        "Start a scene or a mission by its name (list_saves_and_scenes): the world, the ship, the time it sets. Saved first as 'Before TARS'.",
+        "Start a scene or a mission by its name (list_saves_and_scenes): the world, the time, the ship if it has one — a scene to look at has none: the free camera; set_mode ship takes one there. Saved first as 'Before TARS'.",
       params: { name: { type: "string" } },
       required: ["name"],
       run: act((a, signal) => {
@@ -4272,7 +4278,7 @@ function allTools(h: GameHost): Tool[] {
         if (!hit) throw new Error(`no scene named "${a.name}"`);
         net(signal);
         h.applyScene(hit);
-        return `scene: ${hit}`;
+        return `scene: ${hit}${isCraftScene(hit) ? "" : " — looked at, no craft (set_mode ship: one taken there)"}`;
       }),
     },
     // ------------------------------------------------------------------ settings, keys

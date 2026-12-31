@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { presets } from "../src/settings";
+import { isCraftScene, presets } from "../src/settings";
 import { WORLD_MAPS } from "../src/ui/title/art";
 import { footLine, HOUR_OF, lastFoot, mapPoint, placeCoords, placesOf, WORLDS } from "../src/ui/title/foot";
 import { FREE_TABS, freeScenes, sceneSlug } from "../src/ui/title/free";
@@ -52,7 +52,7 @@ test("each world's places, by kind; a search, the best first", () => {
   expect(placesOf("earth", "eiffel")[0]!.group).toBeUndefined();
 });
 
-test("the free camera: a tab per kind, every scene but the game's flights, each once, each its picture", () => {
+test("the free camera: a tab per kind, every scene to look at — none with a craft —, each once, each its picture", () => {
   expect(FREE_TABS.map((x) => x.id)).toEqual(["hole", "gargantua", "wormhole", "solar", "earth", "landscapes"]);
   const all = FREE_TABS.flatMap((x) => freeScenes(x.id));
   for (const x of all) {
@@ -61,7 +61,7 @@ test("the free camera: a tab per kind, every scene but the game's flights, each 
   }
   expect(all.filter((x) => x.art).length).toBeGreaterThanOrEqual(all.length - 2);
   expect(all.some((x) => x.name === "game:artemis")).toBe(false);
-  expect(all.length).toBe(Object.keys(presets).length - 4);
+  expect(all.length).toBe(Object.keys(presets).filter((n) => !isCraftScene(n)).length);
   const slugs = all.map((x) => sceneSlug(x.name));
   expect(new Set(slugs).size).toBe(slugs.length);
   expect(sceneSlug("Gargantua system (10⁸ M☉, a* = 0.998)")).toMatch(/^gargantua-system-10/);

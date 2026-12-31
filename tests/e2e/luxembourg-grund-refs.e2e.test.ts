@@ -60,7 +60,7 @@ describe.skipIf(!E2E)("the Grund of Luxembourg against geotagged photographs", (
 
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ width: 1600, height: 1200, hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, tiles: true });
+    app = await App.boot({ width: 1600, height: 1200, hash: `scene=${encodeURIComponent("game:world")}`, tiles: true });
     app.cdp.on("Runtime.exceptionThrown", (p, sid) => {
       if (!sid) exceptions.push(JSON.stringify(p).slice(0, 240));
     });

@@ -48,7 +48,7 @@ describe.skipIf(!E2E)("the water's cost a frame at 1080p", () => {
       const url = process.env[`AB_${s}_URL`];
       if (url) process.env.E2E_URL = url;
       const app = await App.boot({
-        hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`,
+        hash: `scene=${encodeURIComponent("game:world")}`,
         width: 1920,
         height: 1080,
         tiles: true,
@@ -98,7 +98,7 @@ describe.skipIf(!E2E)("the water's cost a frame at 1080p", () => {
         await go(s);
         await app.step(v.name);
         await app.js(`(() => { __bh.game.setDate(${JSON.stringify(v.date)});
-          __bh.presets["WC"] = {...__bh.presets["Earth: the Blue Marble"], animate: false, ship: false, time: __bh.sim.time, earthClouds: 0,
+          __bh.presets["WC"] = {...__bh.presets["game:world"], animate: false, ship: false, time: __bh.sim.time, earthClouds: 0,
             dynamicResolution: false, realtimeSubsampling: 4, pixelRatio: 1, fpsCap: 0, targetSpp: 0, traffic: false, motionBlur: 0, dof: false,
             weather: "fair", earthPipeline: "raster", earthSurface: "satellite", earthRasterShading: "every",
             pose: { body: "earth", at: ${JSON.stringify(v.at)}, altKm: ${v.altKm}, look: "earth", off: ${JSON.stringify(v.off)} } };

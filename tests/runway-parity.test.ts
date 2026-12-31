@@ -279,5 +279,5 @@ test("no town's light in a runway's strip: dark beside it and at its ends, whole
   // (both the traced ground's and the raster's town light take it)
   expect(wgsl.match(/town \* tileNightLights\(/g)?.length).toBe(2);
   // (a tile the bare ground's kernel shades knows no runway: sorted out of it as far as the strip's dark reaches)
-  expect(liteTilesShader(0, 0)).toContain("rc <= max(along.w + 60.0, 180.0) + margin && rc >= -210.0 - margin");
+  expect(liteTilesShader(0, 0, 0)).toContain("rc <= max(along.w + 60.0, 180.0) + margin && rc >= -210.0 - margin");
 });

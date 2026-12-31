@@ -224,6 +224,16 @@ describe("the bare ground's material: none of what stands on it (LITE_TILES 2, s
     });
 });
 
+describe("the ground under the near sea: its way out alone (LITE_TILES 3, system/lite-tiles.ts)", () => {
+  for (const fn of ["liteMaterial", "groundDetail", "roadPavement", "sceneryTreeLite", "runwayPave"]) {
+    test(`no ${fn}`, () => expect(copiesWith(src, fn, "earth-raster", "shadeLiteUnder")).toBe(0));
+    test(`the whole kernel keeps ${fn} (the guard sees something)`, () =>
+      expect(copiesWith(src, fn, "earth-raster", "shadeLite")).toBeGreaterThan(0));
+  }
+  test("the water that decides it is there", () =>
+    expect(copiesWith(src, "liteWater", "earth-raster", "shadeLiteUnder")).toBeGreaterThan(0));
+});
+
 describe("Gargantua's worlds' colours out of the Earth's kernels (planetAlbedo, NEAR_KIND 1)", () => {
   for (const id of EARTH)
     for (const entry of ["main", "env"])

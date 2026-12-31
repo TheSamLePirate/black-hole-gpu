@@ -7,7 +7,7 @@ afterAll(stopServer);
 test.skipIf(!E2E)(
   "the hub warp button works in auto and assisted entry, retaining user warp below changing guidance limits",
   async () => {
-    const app = await App.boot({ hash: "scene=Earth: the Blue Marble", width: 1280, height: 900 });
+    const app = await App.boot({ hash: "scene=game:world", width: 1280, height: 900 });
     try {
       await app.waitFor("__bh.camera.piloting", 30_000);
       await app.js(`__bh.game.orbit("earth", {peKm:400,apKm:400,inc:35})`);

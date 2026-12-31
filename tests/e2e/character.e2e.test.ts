@@ -6,7 +6,7 @@ afterAll(stopServer);
 test.skipIf(!E2E)(
   "planetary explorer renders and returns to a landed vessel",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 960, height: 540, tiles: false });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 960, height: 540, tiles: false });
     try {
       await app.js(
         `(()=>{__bh.freeze(true);__bh.settings.earthScenery='off';__bh.settings.dynamicResolution=false;__bh.settings.realtimeSubsampling=2;__bh.settings.temporalReprojection=false;__bh.game.setDate('2021-06-21T12:00:00Z');return true;})()`,
@@ -63,7 +63,7 @@ test.skipIf(!E2E)(
 test.skipIf(!E2E)(
   "real WorldCover grass runs only on foot, casts character shadows and stays bounded",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 960, height: 540, tiles: true });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 960, height: 540, tiles: true });
     try {
       await app.js(
         `(()=>{__bh.freeze(true);__bh.game.setDate('2021-06-21T12:00:00Z');Object.assign(__bh.settings,{earthScenery:'balanced',earthTerrain:true,earthSurface:'materials',earthGrass:'balanced',earthClouds:0,volumetricClouds:false,dynamicResolution:false,realtimeSubsampling:2,pixelRatio:1,temporalReprojection:false});const error=__bh.camera.character.start('earth',44.2,4.15);__bh.step(0);__bh.touch();return error;})()`,

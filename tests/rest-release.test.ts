@@ -24,7 +24,7 @@ const CANYON = { lat: 36.06, lon: -112.14 };
 /** A scene's tripod on the ground, no craft: the view set down there (applyPreset's bodyView pose, its rest). */
 function tripodScene() {
   setSceneTime(0);
-  const s = { ...defaultSettings(), ...presets["Earth: the Blue Marble"]!, ship: false, animate: false };
+  const s = { ...defaultSettings(), ...presets["game:world"]!, ship: false, animate: false };
   const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
   const g = ourGroundPose("earth", CANYON.lat, CANYON.lon, 0);
   setHomePose(s, g.X, g.fwd, g.up, g.vel);

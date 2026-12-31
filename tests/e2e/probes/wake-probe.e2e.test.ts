@@ -10,7 +10,7 @@ afterAll(stopServer);
 test.skipIf(!E2E || process.env.E2E_PROBE !== "1")(
   "the craft's wake on the sea",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 960, height: 600, tiles: true });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 960, height: 600, tiles: true });
     try {
       await app.js(`(() => { window.__t = true; const tick = () => { if (!window.__t) return; __bh.touch(); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
         __bh.game.setDate("2026-07-10T10:00:00Z"); __bh.game.set("weather", "fair"); __bh.game.flyAt(35.99, -5.52, 15, 190, 15); return 1; })()`);

@@ -1115,7 +1115,7 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
   ou un autopilote d'entrée, d'atterrissage, de décollage : sorti sous **600 m AGL et 250 m/s**. `setGear` refuse sur le
   ventre, refuse de rentrer au sol, refuse en automatique. **Aucune vitesse limite train** (le 250 kt de
   `aviation/en/f35.md` n'est pas appliqué). Alarme train (`game/gear-warn.ts`, le mode 4A du GPWS, comme la voix EGPWS de l'A320) : rentré, sous 152 m sol et
-  98 m/s, en descente, hors montée initiale (du décollage à 457 m sol). **Manette 0 sur toutes les roues
+  98 m/s (le Ranger et la navette, qui planent plus vite : 200 m/s), en descente, hors montée initiale (du décollage à 457 m sol). **Manette 0 sur toutes les roues
   = freinage automatique.** Roue avant : min(60°, 5,2/v). Spoilers sol au toucher manette 0.
 - **Volets** 0 / 0,5 / 1, **aérofrein** 0 / 1 : aucune vitesse limite.
 - **Maintiens du jet** (`game/jet.ts`, `controller/jet.ts`) — disponibles en mode avion, en l'air, sans roulage, sans

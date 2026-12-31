@@ -23,7 +23,7 @@ describe.skipIf(!E2E)("the pad's Y on the ground", () => {
     await Bun.sleep(120);
   };
   beforeAll(async () => {
-    app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 960, height: 540, tiles: false });
+    app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 960, height: 540, tiles: false });
     await app.js(FAKE_PAD);
   }, 300_000);
   afterAll(() => {
@@ -34,7 +34,7 @@ describe.skipIf(!E2E)("the pad's Y on the ground", () => {
   test("a landscape's tripod, no craft: Y turns the view, nobody gets out", async () => {
     await app.js(`(() => {
       const P = __bh.presets;
-      P["e2e pad tripod"] = { ...P["Earth: the Blue Marble"], ship: false, animate: false, pose: { body: "earth", at: [36.06, -112.14], look: "sun" } };
+      P["e2e pad tripod"] = { ...P["game:world"], ship: false, animate: false, pose: { body: "earth", at: [36.06, -112.14], look: "sun" } };
       __bh.preset("e2e pad tripod");
       __bh.touch();
       return 1;
@@ -51,7 +51,7 @@ describe.skipIf(!E2E)("the pad's Y on the ground", () => {
 
   test("a craft flown and set down (seen from outside): Y takes the pilot out, on foot", async () => {
     await app.js(`(() => {
-      __bh.preset("Earth: the Blue Marble");
+      __bh.preset("game:world");
       __bh.settings.ship = true;
       __bh.refresh();
       __bh.game.land("moon", 0.674, 23.473);

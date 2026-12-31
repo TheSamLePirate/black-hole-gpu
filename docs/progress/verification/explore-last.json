@@ -434,11 +434,11 @@
    "tests": 9,
    "failures": 0,
    "skipped": 0,
-   "time": 1.06,
-   "at": "2026-12-30T22:20:34.675Z",
-   "rev": "986c1d49c",
+   "time": 0.6,
+   "at": "2026-12-31T02:36:18.907Z",
+   "rev": "9b00b8d79",
    "failed": [],
-   "digest": "4a55c2fc115b6bcb",
+   "digest": "a9fc8f7c3ea1b2aa",
    "inputs": 15
   },
   "scanner-explore.test.ts": {
@@ -554,11 +554,11 @@
    "tests": 15,
    "failures": 0,
    "skipped": 0,
-   "time": 451.67,
-   "at": "2026-12-30T22:20:34.675Z",
-   "rev": "986c1d49c",
+   "time": 263.6,
+   "at": "2026-12-31T02:36:18.907Z",
+   "rev": "9b00b8d79",
    "failed": [],
-   "digest": "7cb3891dd6587240",
+   "digest": "7c7b8b53cef845e4",
    "inputs": 61
   },
   "room-held-told-explore.test.ts": {
@@ -566,11 +566,11 @@
    "tests": 10,
    "failures": 0,
    "skipped": 0,
-   "time": 99.93,
-   "at": "2026-12-30T22:24:04.430Z",
-   "rev": "986c1d49c+changes",
+   "time": 75.15,
+   "at": "2026-12-31T02:37:41.524Z",
+   "rev": "9b00b8d79+changes",
    "failed": [],
-   "digest": "7d04af6b94b0a91f",
+   "digest": "0ddf7fbe3bef210c",
    "inputs": 58
   },
   "pupitre-explore.test.ts": {

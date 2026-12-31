@@ -18,7 +18,7 @@ const PLACES = [
 test.skipIf(!E2E)(
   "real forests: dense, by climate, carved near, dappled shade, their cost measured",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 1280, height: 720, tiles: true });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 1280, height: 720, tiles: true });
     const report: Record<string, unknown> = {};
     try {
       await app.js(
@@ -33,7 +33,7 @@ test.skipIf(!E2E)(
               ? `{body:"earth",at:[${place.lat},${place.lon}],heading:120,off:[0,8]}`
               : `{body:"earth",at:[${place.lat},${place.lon}],altKm:.3,look:"earth",off:[0,62]}`;
           await app.js(`(()=>{__bh.freeze(true);__bh.game.setDate(${JSON.stringify(date)});
-            __bh.presets["Forest"]={...__bh.presets["Earth: the Blue Marble"],animate:false,ship:false,time:__bh.sim.time,
+            __bh.presets["Forest"]={...__bh.presets["game:world"],animate:false,ship:false,time:__bh.sim.time,
               earthScenery:"high",earthSceneryShadows:true,earthSurface:"satellite",earthTerrain:true,earthClouds:0,volumetricClouds:false,
               dynamicResolution:false,realtimeSubsampling:2,pixelRatio:1,temporalReprojection:true,pose:${pose}};
             __bh.preset("Forest");__bh.resize();return true;})()`);
