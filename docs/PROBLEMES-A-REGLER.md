@@ -73,7 +73,7 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 
 ### Le reflet du Soleil coupé par une bande sombre
 
-- **Vu** (planche, en haut à gauche) : une bande nette, sans reflet, sous l'horizon ; elle s'élargit quand l'œil monte. Mer proche coupée. Cause pas cherchée.
+- **Vu** (planche, en haut à gauche) : une bande nette, sans reflet, sous l'horizon ; elle s'élargit quand l'œil monte. Mer proche coupée. Cause pas cherchée. Vue aussi le Soleil dans le dos (31 déc.) : un trait de quelques pixels à 42 et 55 m de haut, rien à 30 m.
 - **La vue** : 31 déc. 2026, Soleil à 4,2°, œil à 37,8268 N 122,4584 O, 24 m (36 m à la fin, 37,8255 N 122,4608 O), visée 37,82146 N 122,4768 O à 193 m, champ 33°, `nearSea: "off"`. Aussi au téléobjectif : 37,8258 N 122,4305 O, 26 m, champ 17°.
 
 ### ~~Une vue toute noire avec la profondeur de champ~~ réglé sur `fix/contour-appareil-cache` (31 déc.)
@@ -131,6 +131,11 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 
 - Cas particulier de l'entrée ci-dessus.
 - **Vu** depuis la baie, à 20–40 m de haut, le Soleil derrière : la ligne d'eau au pied des collines découpe des triangles clairs. Une route y reste claire sur le versant noir. Cause pas cherchée.
+
+### Huit petits objets sombres en l'air au-dessus de l'accès sud du Golden Gate
+
+- **Vu** (kerr-mini, 31 déc., [agrandissement](progress/golden-gate/objets-en-l-air-2026-12-31.jpg)) : une rangée d'objets en forme de L, posés dans le ciel. Œil à 37,8212° N, 122,4640° O, 30 m, lever du Soleil du 21 juin ; ils sont vers 217–222°, à 2° environ au-dessus de l'horizon. Trafic coupé, vie marine allumée. Absents des deux images suivantes, prises 300 à 500 m plus loin.
+- **Cause pas cherchée. Supposition** : des navires posés trop haut, ou une rangée que le chargement n'avait pas encore placée. **Premier essai** : la même vue avec `seaLife` éteint.
 
 ### La tour Sutro est un bloc plein
 
