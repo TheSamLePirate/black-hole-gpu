@@ -187,7 +187,7 @@ export class SoundDirector {
   private readonly impact = new ImpactHold();
   /** The alarms this frame (audio/alarms.ts): those of the ground and of the path raised, the A320's own named; the board judges,
    *  the one heard sounds. The A320's voices let through. */
-  private alarmFrame(o: Parameters<SoundDirector["update"]>[1], inside: boolean): CraftVoice[] | null {
+  private alarmFrame(dt: number, o: Parameters<SoundDirector["update"]>[1], inside: boolean): CraftVoice[] | null {
     const { info, status } = o;
     const s = this.s;
     const craft = o.flying && o.craft?.length ? o.craft : null;
@@ -210,7 +210,7 @@ export class SoundDirector {
         if (g.pullUp) alarms.raise("pull-up");
         else if (g.terrain) alarms.raise("terrain");
       } else {
-        const inS = this.impact.step(highImpact(info as GpwsFlight, impact), performance.now());
+        const inS = this.impact.step(highImpact(info as GpwsFlight, impact), o.live && !o.held ? dt : 0);
         if (inS !== null) alarms.raise("collision", { text: tf("Impact in {0} s", Math.max(0, Math.round(inS))) });
       }
     }
@@ -383,6 +383,9 @@ export class SoundDirector {
     o: {
       flying: boolean;
       live: boolean;
+      /** the time runs but the flight is held — its shaders compiling, its GPU coming back (game/session.ts `waitHeld`, `gpuHeld`) —: what is
+       *  read of it is not flown yet */
+      held?: boolean;
       info: FlightSnapshot | null;
       status: RangerStatus | null;
       fired: Fired;
@@ -423,7 +426,7 @@ export class SoundDirector {
     const { info, status, flying } = o;
     this.applyMix();
     const inCabin = hearing(s.shipMount, !!o.spectator) === "cabin";
-    const craft = this.alarmFrame(o, inCabin);
+    const craft = this.alarmFrame(dt, o, inCabin);
     // (the approach's ident keyed once an approach — its localizer received: the pilot identifies the aid —; the markers while
     // over them; each as the player's settings ask)
     const ap = flying && s.sound ? (o.approach ?? null) : null;

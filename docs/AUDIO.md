@@ -34,7 +34,7 @@ Tous les sons du jeu passent par **un canal du mixeur, puis par le master** : un
 - **Une seule sonne à la fois**, la plus grave. Les autres sont écrites par leur nom.
 - **Ce qui sonne est ce qui est écrit** : le même pas donne la tonalité (jouée par `engine.ts alarmTone`) et la liste (écrite par le bandeau `src/ui/alarmstrip.ts`).
 - **Une alarme ponctuelle** (`event` : un départ de missile, le carillon simple de l'A320) sonne une fois et reste écrite 6 s.
-- **Une alarme trop brève pour être lue** reste écrite 3 s, avec la mention « Terminée ». L'A320 posé sur sa piste donne ainsi 0,4 s de carillon.
+- **Une alarme trop brève pour être lue** reste écrite 3 s, avec la mention « Terminée », sauf si l'on change d'appareil : ses alarmes partent avec lui, comme ce que disait la radio d'un combat fini. L'A320 posé sur sa piste donne ainsi 0,4 s de carillon.
 - **« Faire taire »** (le bandeau, Entrée, le panneau, TARS) : ce qui sonne se tait tant que sa condition dure, et ne resonne que si elle revient après 2,5 s d'absence. Une nouvelle alerte rouge sonne tout de suite. Sur l'A320, le même geste éteint MASTER WARN et MASTER CAUT.
 - **En pause**, rien ne sonne ; ce qui était en cours reste écrit.
 - **En suivant un autre joueur**, aucune alarme de notre appareil n'est levée (`info.followed`) : son vol a les siennes, chez lui.

@@ -11,7 +11,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import type { ServerWebSocket } from "bun";
 import index from "./ui/index.html";
-import { doctor, flightCtl, heat, lab, peek, pollHere, pollMini, pollPc } from "./lab";
+import { doctor, flightCtl, heat, lab, peek, pollHere, pollMini } from "./lab";
 import { promoOffer, promoOutputs } from "./promo";
 import { getProofsSnapshot } from "./proofs";
 import { profilesSnapshot } from "./profiles";
@@ -331,7 +331,7 @@ const server = Bun.serve<{ frames: boolean }>({
     },
     "/api/lab/refresh": {
       POST: async () => {
-        await Promise.all([pollHere(), pollMini(), pollPc()]);
+        await Promise.all([pollHere(), pollMini()]);
         emit({ t: "lab", lab });
         return json(lab);
       },
@@ -366,8 +366,7 @@ const server = Bun.serve<{ frames: boolean }>({
         return json(v);
       }),
     "/api/lab/doctor": {
-      POST: (req: Req) =>
-        guard(async () => json(await doctor((await body<{ where?: "mini" | "pc" }>(req)).where === "pc" ? "pc" : "mini"))),
+      POST: () => guard(async () => json(await doctor("mini"))),
     },
     "/api/probe/start": {
       POST: (req: Req) =>
@@ -434,7 +433,6 @@ setTimeout(nights, 4000);
 setInterval(nights, 3600_000);
 void loop(pollMini, 10_000);
 // (the PC over the internet, and its monitor a PowerShell call: less often)
-void loop(pollPc, 15_000);
 
 // (anything new on disk — a run, a remote job fetched, an --each summary, a picture, made here or from the
 // command line —: the pages told to refresh their history, files and pictures)

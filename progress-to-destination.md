@@ -411,6 +411,27 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : dans la page où la pointe de l'Almanarre se voit, la tuile fautive jugée avec 0 case à la mer sur 256, 206 une fois tout chargé ; la redemander seule efface la pointe ([avant, après](docs/progress/mer-proche/pointe-almanarre-avant-apres.jpg)). E2e `relief-arrival`, qui échoue sans le correctif.
   Tests `ign-lidar-sea` et `tile-seams`. Sept rivages bas comparés dans les deux relevés : quais, digues et brise-lames gardent leur hauteur ([planche](docs/progress/mer-proche/lidar-quais-eau-seule.jpg), en rouge ce qui est retiré : Saint-Malo, Honfleur, Hyères).
 - Limites : une tuile de rivage peut demander un second relevé à l'IGN à la première arrivée. Le tablier des ponts n'est pas dans ce relevé.
+### 2026-12-31 00:55 UTC — Le bord de l'image lit son propre sol (branche `fix/bord-image`)
+
+- Contribution à la destination : une surface finale juste sur toute l'image (§7), que l'eau, l'air et les reflets relisent.
+- Réalisé : la lecture du sol dessiné bornée à la première rangée et à la première colonne (`terrain-raster-hint.ts rasterTexelAt`), le point décalé gardé dans l'image (`trace.wgsl liteJitter`). 147 à 168 pixels de la première rangée lisaient la distance du bord opposé.
+- Preuves : e2e `raster-edge` sur kerr-mini et M1 Max, avec son témoin ; même page, monde arrêté, les deux lectures en alternance : rien ne change à l'œil ([planche](docs/progress/mer-proche/bord-image-sans-avec.jpg)), accord de Sam. 1153 tests, 19 fichiers d'explorateurs.
+- Coût, kerr-mini, les deux lectures en alternance : −0,59 ± 0,17 ms au sol, 0,00 ± 0,29 en cockpit ; rien de mesurable (carnet).
+- Limites : trouvé en chemin, non réglé : image arrêtée, le sol sort parfois noir dans ce seul test (registre).
+
+### 2026-12-30 23:45 UTC — Un appareil quitté emporte ses messages (§19)
+
+- Contribution à la destination : ce qui est écrit à l'écran vaut pour l'appareil piloté.
+- Réalisé (`fix/messages-ancien-appareil`) : la radio d'un combat et les annonces d'un appareil s'arrêtent avec eux, ses alarmes aussi (`src/audio/leftbehind.ts`) ; la salle, la mission, Houston, TARS et la tour restent. Plus de « Impact dans 32 s » quand un F-35 est placé en combat.
+- Preuves : le défaut reproduit image par image sur kerr-mini (ancien code) ; tests unitaires avec témoins ; e2e `craft-messages` vert sur kerr-mini (31 déc., 00:10 UTC), rouge la veille : le vol retenu pendant la compilation comptait comme du vol.
+- Limites : essayé du Ranger au F-35 puis au H145 ; les autres passages sont tenus par les tests unitaires.
+
+### 2026-12-30 23:15 UTC — À pied, la boussole mène à la porte de l'appareil (§19)
+
+- Contribution à la destination : une seule mesure pour tous ses lecteurs ; le joueur suit la boussole et monte à bord.
+- Réalisé (`fix/boussole-ecoutille`) : la boussole, la carte d'informations, la mini-carte, la carte, TARS et la console de l'équipage lisent le même accès (`controller/character.ts` `access`) ; avant, le milieu de l'appareil, à 8 m (F-35) ou 75 m (Endurance) de là. Un script ignoré par git est refusé avant l'envoi à kerr-mini.
+- Preuves : `tests/foot-way.test.ts`, les six appareils dont on descend, à plat et sur 15 % de pente, des deux côtés, la Lune et Mars ; l'ancien but y échoue. e2e `foot-way` sur kerr-mini, 3 sur 3 : parti à 26 m, le marcheur qui suit la carte d'informations s'arrête à 2,1 à 2,4 m de l'accès et monte à bord (Ranger sur la Lune, F-35 et A320 à Edwards).
+- Limites : l'accès est une distance fixe de chaque côté de l'appareil, pas une porte dessinée ; tout droit, une aile ou un train peut être sur le chemin.
 
 ### 2026-12-30 21:30 UTC — La mer proche n'arrête plus l'image quand elle apparaît (branche `feat/mer-optim`, premier lot)
 

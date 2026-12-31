@@ -15,7 +15,7 @@
 // the job wrote in the tree, at its path). GPU jobs take <dir>/gpu.lock one at a time: two renderers
 // on one GPU halve both, and the measures with them.
 //
-// On Windows (louis-pc, scripts/lib/lab-hosts.ts) the same, but: base is a git worktree of the host's clone,
+// On Windows (none in the lab now, scripts/lib/lab-hosts.ts) the same, but: base is a git worktree of the host's clone,
 // set by `overlay <clone> <commit>` (stdin: a tar of this tree's changes over that pushed commit, and the
 // files it deleted) instead of a pruned rsync copy; a run's copy is robocopy's (no clones on NTFS), its
 // node_modules a junction; the worker starts as a scheduled task in the user's desktop session (/IT: what
@@ -432,7 +432,7 @@ async function worker(id: string) {
   m.pgid = child.pid;
   writeMeta(m);
   // (the screen and the machine kept awake while it runs: a sleeping display stops a headed page's frames —
-  // on Windows the power plan's: `remote.ts doctor --host louis-pc` says it)
+  // on Windows the power plan's: `remote.ts doctor --host <name>` says it)
   if (m.gpu && !WINDOWS) spawn("caffeinate", ["-dimsu", "-w", String(child.pid)], { stdio: "ignore" }).unref();
   heat?.arm((why) => {
     if (m.error) return;

@@ -109,16 +109,19 @@ export function highImpact(f: GpwsFlight, freeFall: number): number | null {
   return down < 10 ? down : null;
 }
 
-/** An impact foreseen, told once it has been for four tenths of a second: a flight just placed elsewhere is still read on its last one's
- *  path for a frame or two — « Impact in 0 s ». */
+/** An impact foreseen, told once it has been for four tenths of a second of flight: one just placed elsewhere is still read on its last one's
+ *  path for a frame or two — « Impact in 0 s » —, its air not flown yet: an F-35 put in a fight read as falling, « Impact in 32 s » (31 Dec
+ *  2026: by the wall's clock, a first image 0.4 s long, or a flight held while its scene loads, was enough). */
 export class ImpactHold {
-  private since: number | null = null;
-  /** `inS`: this frame's (null: none), `now` [ms] → what to say */
-  step(inS: number | null, now: number): number | null {
-    this.since = inS === null ? null : (this.since ?? now);
-    return this.since !== null && now - this.since > 400 ? inS : null;
+  private flown: number | null = null;
+  /** `inS`: this frame's (null: none), `dt`: what the flight flew in it [s] (0: held) → what to say */
+  step(inS: number | null, dt: number): number | null {
+    this.flown = inS === null ? null : (this.flown ?? 0) + Math.min(Math.max(dt, 0), LONG_FRAME_S);
+    return this.flown !== null && this.flown > 0.4 ? inS : null;
   }
 }
+/** a frame longer than this counts for this much [s]: it is one reading */
+const LONG_FRAME_S = 0.1;
 
 /** A frame's flight → its warnings ("low": within GPWS_CEILING of the ground, in the air — else none). */
 export function gpwsOf(f: GpwsFlight, level: GroundAlerts): GpwsOutput & { low: boolean } {
