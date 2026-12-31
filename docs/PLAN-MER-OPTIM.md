@@ -103,6 +103,23 @@ y paraissent inutiles :
 Gain en ms ; négatif : plus lent. Aucun ne gagne 1 ms, la limite fixée avant la mesure. Il n'y a qu'environ 510 carrés à 14 m et 377 à 110 m : poser le maillage ne coûte presque rien. Les « 14 ms au plus » venaient d'une coupe qui vidait aussi l'eau pour tout ce qui la lit.
 **Même leçon que pour les images réduites** (§3) : une passe vidée n'est pas un plafond. Avant d'écrire un lot, remplacer le travail par un autre qui donne le même résultat, et mesurer cela.
 
+**La fiche refaite, postes tenus** (31 déc. 2026, kerr-mini, runs `tenus-1` et `tenus-2`, e2e `sea-budget`, `BUDGET_HOLD`). Un poste tenu garde son dernier résultat ; ce qui le lit travaille ; un poste dont l'image change est écarté. Plafonds en ms, eau seule (52,6 à 52,9 ms) et plage (65,7 à
+66,8) :
+
+| Poste | Eau seule | Plage |
+|---|---|---|
+| Dessin de l'eau, 13 passes de Three | 21,7 | 19,9 |
+| Formes de l'eau (`look`) | 10,3 | 10,5 |
+| Finition : TAAU, temporel, bloom | 6,4 | 6,5 |
+| Mouvement de l'eau | 5,9 | 5,7 |
+| Sol (`earth lite`) | 5,3 | 16,3 |
+| Reflets, nuages | 1,5 chacun | 1,5 et 1,8 |
+| Tout le relief dessiné | 1,4 | écarté |
+
+- **Les postes ne s'additionnent pas** : dessin de l'eau et formes tenus ensemble, 23,2 ms et non 32. Un lot se juge sur l'image entière.
+- **Le relief caché sous la mer** : clos, 1,4 ms au plus.
+- **Le sol caché** : le petit noyau coûte encore environ 4 ms en eau seule (déduit). Idée notée, pas écrite : décider par tuile de l'écran, avant le pixel, qu'elle est toute en eau.
+
 ## 4. L'ordre proposé à Sam
 
 « Au plus » : ce que rend le poste éteint, sur kerr-mini. Aucun lot ne peut rendre davantage, et la plupart en rendront une part.
