@@ -410,7 +410,10 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   (`tile-seams.ts edgesOf`).
 - Preuves : dans la page où la pointe de l'Almanarre se voit, la tuile fautive jugée avec 0 case à la mer sur 256, 206 une fois tout chargé ; la redemander seule efface la pointe ([avant, après](docs/progress/mer-proche/pointe-almanarre-avant-apres.jpg)). E2e `relief-arrival`, qui échoue sans le correctif.
   Tests `ign-lidar-sea` et `tile-seams`. Sept rivages bas comparés dans les deux relevés : quais, digues et brise-lames gardent leur hauteur ([planche](docs/progress/mer-proche/lidar-quais-eau-seule.jpg), en rouge ce qui est retiré : Saint-Malo, Honfleur, Hyères).
-- Limites : une tuile de rivage peut demander un second relevé à l'IGN à la première arrivée. Le tablier des ponts n'est pas dans ce relevé.
+- Relu au dernier moment (31 déc., 01:44 UTC, M1 Max), sans puis avec le correctif. L'Almanarre : 2 passages dont 1 avec la pointe (10,4 et 14,7 m au-dessus de la mer), puis aucune en 4 passages. Porquerolles et Bora Bora : aucune pointe, sans comme avec. Relevés demandés à l'IGN par arrivée : 564 et 566 sans, 557 avec
+  à l'Almanarre ; 552 dans les deux cas à Porquerolles ; aucun à Bora Bora. 1017 tests proches verts, aucun explorateur touché.
+- Limites : le défaut ne vient pas à chaque arrivée. Une tuile de rivage peut demander un second relevé à l'IGN ; le compte par arrivée n'en montre pas davantage. Le tablier des ponts n'est pas dans ce relevé.
+
 ### 2026-12-31 00:55 UTC — Le bord de l'image lit son propre sol (branche `fix/bord-image`)
 
 - Contribution à la destination : une surface finale juste sur toute l'image (§7), que l'eau, l'air et les reflets relisent.
