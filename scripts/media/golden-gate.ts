@@ -167,13 +167,13 @@ Object.assign(FRAMINGS, {
     label: "June's sunrise behind the camera, the red bridge whole in its light, the ocean beyond",
     day: "2026-06-21",
     rise: true,
-    sun: 6.5,
+    sun: 5,
     sky: sky({ wxVisibility: 45000, wx1Base: 1500, wx1Depth: 700, wx1Cover: 22, wx2Base: 4200, wx2Depth: 500, wx2Cover: 24 }),
     ev: 0.3,
     shafts: 100,
     keys: [
-      { u: 0, at: place(37.8262, -122.457, 32), look: place(37.8199, -122.4786, 105), fov: 34 },
-      { u: 1, at: place(37.8248, -122.4605, 52), look: place(37.8199, -122.4786, 112), fov: 34 },
+      { u: 0, at: place(37.8262, -122.457, 32), look: place(37.8199, -122.4786, 266), fov: 30 },
+      { u: 1, at: place(37.8248, -122.4605, 52), look: place(37.8199, -122.4786, 249), fov: 30 },
     ],
   },
 } satisfies Record<string, Framing>);
