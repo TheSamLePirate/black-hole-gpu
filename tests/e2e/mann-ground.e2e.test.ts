@@ -3,7 +3,7 @@ import { withGpuPage } from "../../scripts/lib/headless-gpu";
 import { planetFrame } from "../../src/landing";
 import traceWGSL from "../../src/shaders/trace.wgsl" with { type: "text" };
 import { wgslClosure } from "../../src/system/wgsl-library";
-import { mannCrevasse, relief, SURF, type V3 } from "../../src/terrain";
+import { MANN_CREVASSE_DEPTH, mannBase, mannCrevasse, relief, SURF, type V3 } from "../../src/terrain";
 
 // contract — Mann's ground as it is drawn and as it is touched (Sam, 1 Jan 2027): the tracer's own function (trace.wgsl reliefBase), run on
 // the GPU at some thousands of places, against the processor's (terrain.ts relief) at the same ones: the heights, and every crevasse in
@@ -93,8 +93,11 @@ test.skipIf(!E2E)(
     );
     expect(got.error).toBeUndefined();
     const out = got.out!;
-    // Each place: the GPU's figure among the processor's within a metre of it (a float32 direction is half a metre wide there), to `slack`.
-    const faults = (height: (q: V3) => number, within: number, slack: number) => {
+    // Each place: the GPU's figure among the processor's within so much of it on the ground [m], to `slack` of height. The place is the same
+    // float32 for both: what is left is the GPU's own rounding, a few centimetres at most (the noise that bends the rows, read to 0.6 m of
+    // its 1 300: 8 cm of a row's place).
+    // (`of`: the GPU's height whole, or the depth of its crevasses alone)
+    const faults = (height: (q: V3) => number, within: number, slack: number, of = (i: number) => out[2 * i]!) => {
       let bad = 0,
         worst = 0;
       for (const [i, q] of places.entries()) {
@@ -109,23 +112,32 @@ test.skipIf(!E2E)(
           lo = Math.min(lo, h);
           hi = Math.max(hi, h);
         }
-        const off = Math.max(lo - out[2 * i]!, out[2 * i]! - hi, 0);
+        const off = Math.max(lo - of(i), of(i) - hi, 0);
         worst = Math.max(worst, off);
         if (off > slack) bad++;
       }
       return { bad, worst };
     };
-    const same = faults((q) => relief(SURF.ice, q, mR), 1, 0.5);
+    const depth = (q: V3) => MANN_CREVASSE_DEPTH * mannCrevasse(q, mannBase(q, mR), 0.05, mR);
+    const crack = (i: number) => MANN_CREVASSE_DEPTH * out[2 * i + 1]!;
+    for (const w of [0, 0.02, 0.05, 0.1, 0.2, 0.5]) {
+      const [c, f] = [faults(depth, w, 0.2, crack), faults((q) => relief(SURF.ice, q, mR), w, 0.2)];
+      console.log(
+        `  within ${w} m: the crevasses ${c.bad} apart by over 0.2 m, the worst ${c.worst.toFixed(2)} m; the whole ground ${f.bad}, the worst ${f.worst.toFixed(2)} m`,
+      );
+    }
+    const same = faults(depth, 0.1, 0.2, crack);
     const cracked = places.filter((_, i) => out[2 * i + 1]! > 0.3).length;
     console.log(
       `  ${places.length} places, ${cracked} in a crevasse on the GPU; apart: ${same.bad}, the worst by ${same.worst.toFixed(2)} m`,
     );
     expect(cracked).toBeGreaterThan(300);
-    expect(same.bad).toBeLessThan(places.length * 0.002);
-    // (the witness: the processor's ground read 20 m beside)
-    const beside = faults((q) => relief(SURF.ice, unit([q[0] + 20 / mR, q[1], q[2]]), mR), 1, 0.5);
-    console.log(`  read 20 m beside: ${beside.bad} apart, the worst by ${beside.worst.toFixed(1)} m`);
-    expect(beside.bad).toBeGreaterThan(places.length * 0.1);
+    // (not one: where a wheel may stand)
+    expect(same.bad).toBe(0);
+    // (the witness: the processor's ground read half a metre beside — the rounding this formula had before)
+    const beside = faults((q) => depth(unit([q[0] + 0.5 / mR, q[1], q[2]])), 0.1, 0.2, crack);
+    console.log(`  read half a metre beside: ${beside.bad} apart, the worst by ${beside.worst.toFixed(1)} m`);
+    expect(beside.bad).toBeGreaterThan(50);
   },
   120_000,
 );

@@ -19,7 +19,8 @@ test("the crevasses' and clouds' constants are the tracer's (trace.wgsl)", () =>
     "q * 5200.0 + vec3f(8.0)",
     "q * 5000.0 + vec3f(5.0)",
     "const MC_GAP = 70.0;",
-    "const MC_LONG = 240.0;",
+    "mannAt(q, vec3i(711, -711, 1006))",
+    "mannAt(q, vec3i(207, -207, -293))",
     "q * 120.0 + vec3f(31.0)",
     "q * 900.0 + vec3f(7.0)",
     "q * 3000.0 + vec3f(5.0)",
@@ -40,12 +41,12 @@ function cracks(many: number): V3[] {
   const out: V3[] = [];
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 400_000 && out.length < many; i++) {
+  for (let i = 0; i < 2_000_000 && out.length < many; i++) {
     const z = 2 * rnd() - 1,
       l = 2 * Math.PI * rnd(),
       c = Math.sqrt(1 - z * z);
     const q: V3 = [c * Math.cos(l), c * Math.sin(l), z];
-    if (Math.abs(0.5 * (q[0] - q[1]) + Math.SQRT1_2 * q[2]) < 0.8 && mannCrevasse(q, 0.3, 0.05, mR) > 0.95) out.push(q);
+    if (Math.abs(0.5 * (q[0] - q[1]) + Math.SQRT1_2 * q[2]) < 0.8 && mannCrevasse(q, 0.3, 0.05, mR) > 0.85) out.push(q);
   }
   return out;
 }
@@ -184,4 +185,17 @@ test("Mann's camp stands clear of the cracks: a craft placed there has its whole
   for (let x = -200; x <= 200; x += 2)
     for (let y = -200; y <= 200; y += 2) if (mannCrevasse(at(at(q, along, x), across, y), 0.3, 0.05, mR) > 0.5) near++;
   expect(near).toBeGreaterThan(0);
+});
+
+test("their walls are never steeper than 9 m a metre: a rounding of some centimetres is no more than a hand of height", () => {
+  let worst = 0;
+  for (const q of cracks(60)) {
+    const { across } = ways(q);
+    for (let m = -12; m < 12; m += 0.05) {
+      const d = mannCrevasse(at(q, across, m + 0.05), 0.3, 0.05, mR) - mannCrevasse(at(q, across, m), 0.3, 0.05, mR);
+      worst = Math.max(worst, (Math.abs(d) * MANN_CREVASSE_DEPTH) / 0.05);
+    }
+  }
+  expect(worst).toBeGreaterThan(5);
+  expect(worst).toBeLessThan(9.5);
 });
