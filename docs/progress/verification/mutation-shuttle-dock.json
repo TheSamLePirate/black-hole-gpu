@@ -1,10 +1,10 @@
 {
  "domain": "shuttle-dock",
  "text": "the Shuttle's docking: shuttle/rendezvous.ts (rdvStart, rdvStep, rdvAttitude, roundRadius, pulsing), shuttle/rdv-cameras.ts rdvCut, shuttle/baylights.ts bayLamps, docking-guidance.ts (nominalDockClosing, dockContactIn), controller/docking.ts shuttleRendezvous; controller/shuttleprop.ts (shuttleFwd, fwdNo)",
- "date": "2026-12-28T11:49:10.754Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T11:25:04.946Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "runnervmee2he",
+ "host": "ip-10-0-137-137",
  "mutants": 60,
  "killed": 60,
  "score": 1,

@@ -1,10 +1,10 @@
 {
  "domain": "crew-craft",
  "text": "every craft at the crew's: ui/crew-exec-shuttle.ts dapLit (a « ✓ » judged by the autopilot's lamps), crew/panel.ts panelOf, crew/press.ts stepWhileHeld",
- "date": "2026-12-28T19:39:58.324Z",
- "commit": "9a9d047a0",
+ "date": "2026-12-31T11:32:21.545Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "MacBook-Pro-de-olivier",
+ "host": "runnervmee2he",
  "mutants": 24,
  "killed": 23,
  "score": 0.9583,

@@ -1,12 +1,12 @@
 {
  "domain": "heli",
  "text": "the flown helicopter: controller/heliflight.ts (heliStart, heliSet, heliAir, heliTake, heliLeave, heliMode, heliSystem, heliAp, heliApOff, heliGo, heliGoOff, goOn), heli/api.ts, heli/flight.ts (its contact, its ground followed, its loss), heli/afcs.ts (its laws, the hands on its autopilot), heli/nav.ts goStep (where it flies itself), heli/systems.ts (its current, its fuel, its lamps), heli/deck.ts and heli/deck130.ts (their cockpits' controls), heli/du/pages.ts (its displays' keys), heli/line.ts (what hangs), heli/world.ts (what it stands on and strikes), heli/tasks.ts TaskRun and controller/helitask.ts (its lessons, its rescues)",
- "date": "2026-12-30T08:38:27.480Z",
- "commit": "c9256a37f",
+ "date": "2026-12-31T14:01:45.623Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "mini-de-olivier.home",
- "mutants": 845,
- "killed": 841,
+ "host": "runnervmee2he",
+ "mutants": 847,
+ "killed": 843,
  "score": 0.9953,
  "threshold": 0.9,
  "verify": [
@@ -17,15 +17,15 @@
  ],
  "equivalent": [
   {
-   "id": "comparison-flipped:controller/heliflight.ts:412:heliTake:g.h - ground < 3",
+   "id": "comparison-flipped:controller/heliflight.ts:410:heliTake:g.h - ground < 3",
    "file": "src/controller/heliflight.ts",
-   "line": 412,
+   "line": 410,
    "why": "a strictness flip against a continuous height (3 m over the ground): only an exact tie differs"
   },
   {
-   "id": "comparison-flipped:controller/heliflight.ts:891:heliSystem:R.asked[2]! > 0.5",
+   "id": "comparison-flipped:controller/heliflight.ts:889:heliSystem:R.asked[2]! > 0.5",
    "file": "src/controller/heliflight.ts",
-   "line": 891,
+   "line": 889,
    "why": "a door is asked open or shut, 1 or 0: never the half it is compared with"
   },
   {
@@ -35,53 +35,53 @@
    "why": "nothing stands there: −∞ carried on, the highest of the way and of −∞ is the way, no rise over it to slow down for"
   },
   {
-   "id": "guard-disabled:heli/flight.ts:387:HeliFlight.meet:!boxHit(c.box, p[0]!, p[1]!, p[2]!, 8)",
+   "id": "guard-disabled:heli/flight.ts:403:HeliFlight.meet:!boxHit(c.box, p[0]!, p[1]!, p[2]!, 8)",
    "file": "src/heli/flight.ts",
-   "line": 387,
+   "line": 403,
    "why": "a shortcut: no point of either craft that may strike is 8 m from its middle (its disc's edge 7.16 m, its tail 7.11 m: 30 Dec 2026), so a box 8 m off touches none of them, each of whose own tests begins with the same box"
   },
   {
-   "id": "guard-disabled:heli/flight.ts:633:HeliFlight.contact:!G.known",
+   "id": "guard-disabled:heli/flight.ts:650:HeliFlight.contact:!G.known",
    "file": "src/heli/flight.ts",
-   "line": 633,
-   "why": "the ground not known, the depth of each of its hull's points in it is −1: never over what they bear"
+   "line": 650,
+   "why": "the ground not known, the depth of each of its hull's points in it is −1, and the game says no water there (water-here.ts: no relief read, no water), so no wave to add: never over what they bear"
   },
   {
-   "id": "guard-disabled:controller/heliflight.ts:598:goOn:h === null || !wet",
+   "id": "guard-disabled:controller/heliflight.ts:596:goOn:h === null || !wet",
    "file": "src/controller/heliflight.ts",
-   "line": 598,
+   "line": 596,
    "why": "the game's world always says whether it is wet (worldOf); no floor known, the two ways give null"
   }
  ],
  "survivors": [
   {
-   "id": "statement-removed:controller/heliflight.ts:612:goOn:d = Math.hypot(east, north);",
+   "id": "statement-removed:controller/heliflight.ts:610:goOn:d = Math.hypot(east, north);",
    "file": "src/controller/heliflight.ts",
-   "line": 612,
+   "line": 610,
    "op": "statement-removed",
    "before": "d = Math.hypot(east, north);",
    "after": ";"
   },
   {
-   "id": "guard-disabled:heli/world.ts:77:discDepth:c.kind !== \"prism\"",
+   "id": "guard-disabled:heli/world.ts:79:discDepth:c.kind !== \"prism\"",
    "file": "src/heli/world.ts",
-   "line": 77,
+   "line": 79,
    "op": "guard-disabled",
    "before": "c.kind !== \"prism\"",
    "after": "false"
   },
   {
-   "id": "guard-disabled:heli/flight.ts:562:HeliFlight.contact:!G.known && !this.under",
+   "id": "guard-disabled:heli/flight.ts:578:HeliFlight.contact:!G.known && !this.under",
    "file": "src/heli/flight.ts",
-   "line": 562,
+   "line": 578,
    "op": "guard-disabled",
    "before": "!G.known && !this.under",
    "after": "false"
   },
   {
-   "id": "statement-removed:heli/flight.ts:320:HeliFlight.look:this.stick.fill(null);",
+   "id": "statement-removed:heli/flight.ts:326:HeliFlight.look:this.stick.fill(null);",
    "file": "src/heli/flight.ts",
-   "line": 320,
+   "line": 326,
    "op": "statement-removed",
    "before": "this.stick.fill(null);",
    "after": ";"

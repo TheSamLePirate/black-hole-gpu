@@ -1,10 +1,10 @@
 {
  "domain": "shuttle-auto",
  "text": "the Shuttle by itself: controller/shuttleauto.ts (climbs, armDoes, takes, leaves, stageOf, autoPlans, shuttleAutoSet, shuttleAutoStep, shuttleAutoNow)",
- "date": "2026-12-28T11:28:31.501Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T10:54:48.530Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "ip-10-0-137-136",
+ "host": "ip-10-0-142-33",
  "mutants": 95,
  "killed": 94,
  "score": 0.9895,

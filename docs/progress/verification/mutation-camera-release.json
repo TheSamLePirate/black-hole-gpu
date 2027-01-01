@@ -1,8 +1,8 @@
 {
  "domain": "camera-release",
  "text": "the camera's automations let go: controller/release.ts releaseCamera, controller/spectator.ts startSpectator, stopSpectator",
- "date": "2026-12-28T11:36:47.384Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T12:08:12.977Z",
+ "commit": "9d63554",
  "dirty": false,
  "host": "runnervmee2he",
  "mutants": 36,

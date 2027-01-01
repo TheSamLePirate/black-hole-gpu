@@ -1,10 +1,10 @@
 {
  "domain": "activities",
  "text": "the activities' one authority: controller/activity.ts (takeActivity, activitiesLeft, leaveActivities, the compositions), course.ts lessonFlying",
- "date": "2026-12-30T19:21:18.303Z",
- "commit": "e5d25447f",
+ "date": "2026-12-31T11:31:08.139Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "mini-de-olivier.home",
+ "host": "ip-10-0-133-38",
  "mutants": 19,
  "killed": 19,
  "score": 1,

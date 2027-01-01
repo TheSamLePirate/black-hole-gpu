@@ -1,10 +1,10 @@
 {
  "domain": "mounts",
  "text": "the views aboard: controller/piloting.ts cycleMount, craftMounts (the view kept only if the craft has it)",
- "date": "2026-12-28T11:24:00.201Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T11:37:19.231Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "runnervmee2he",
+ "host": "runnervmtxfie",
  "mutants": 7,
  "killed": 7,
  "score": 1,

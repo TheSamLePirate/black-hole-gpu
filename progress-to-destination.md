@@ -403,6 +403,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-01 12:52 UTC — Les scores de mutation de la nuit du 31 décembre ramenés, planchers relevés (§15)
+
+- Contribution à la destination : les preuves tiennent leur niveau ; un domaine ne redescend plus sous ces scores.
+- Réalisé : `bun scripts/mutate.ts --fetch` sur la nuit GitHub [52950577400](https://github.com/TheSamLePirate/black-hole-gpu/actions/runs/52950577400) (`9d63554b8`), 45 domaines sur 45, aucun sous son plancher.
+- Preuves (mesuré par la CI) : attendu puis obtenu, `obc` 100 et 100 %, `orbiter` 100 et 100 %, `sound` 99,0 et 99,0 %, `ascent` 98,1 et 98,1 % ; `drone` 100 % (764 sur 764), `heli` 99,5 %. Planchers nouveaux : `obc`, `crew-craft`, `padroom`, `pupitre`, `roomheld`, `roomheli`.
+- Limites : trois domaines sous les 90 %, tenus à leur plancher : `aar-law` 36,6 % (mesuré avant la preuve pas à pas), `combat` 47,8 %, `craft-guards` 86,7 %.
+- Prochaine étape : le score d'`aar-law` avec sa nouvelle preuve.
+
 ### 2026-12-31 05:10 UTC — La loi du ravitaillement jugée à chaque pas ; départ des e2e mesuré ; cadrages en pause (§15, §19)
 
 - Contribution à la destination : une preuve de plus sur le vrai code (mains du pilote, ⌫, attentes, plein, affichages du ravitaillement) ; une fausse piste d'accélération des e2e écartée par la mesure.

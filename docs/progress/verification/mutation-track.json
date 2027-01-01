@@ -1,8 +1,8 @@
 {
  "domain": "track",
  "text": "a drone's flight played (PLAN-DRONE-AAA D6): gis/drone-session.ts — the stops, the camera put on the drone and given back, « heure du vol » —, gis/track-playback.ts — ▶, ⏸, ⌫, the time dragged, the settings, the frame, the pose published, the layers pruned (the director's cuts are track-play's, unit-tested: out)",
- "date": "2026-12-28T12:22:51.802Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T12:55:04.556Z",
+ "commit": "9d63554",
  "dirty": false,
  "host": "runnervmee2he",
  "mutants": 77,
@@ -38,6 +38,12 @@
    "why": "an older preparation's outcome reaching an idle player changes nothing (ready, refuse act on « preparing »); a new ▶ that prepares bumps the generation itself"
   },
   {
+   "id": "guard-disabled:gis/track-playback.ts:239:TrackPlayback.frame:p.state !== was",
+   "file": "src/gis/track-playback.ts",
+   "line": 239,
+   "why": "it guards `told()` alone (its twin with `sinceKept` is out, a save's cadence)"
+  },
+  {
    "id": "guard-disabled:gis/track-playback.ts:194:TrackPlayback.release:this.active === null",
    "file": "src/gis/track-playback.ts",
    "line": 194,
@@ -48,12 +54,6 @@
    "file": "src/gis/track-playback.ts",
    "line": 229,
    "why": "a track gone is stopped at once by the GIS's change (prune — TRK-5 checks it at the removal); this guard is for a track's object changed under it, which the GIS's cache never does"
-  },
-  {
-   "id": "guard-disabled:gis/track-playback.ts:239:TrackPlayback.frame:p.state !== was",
-   "file": "src/gis/track-playback.ts",
-   "line": 239,
-   "why": "it guards `told()` alone (its twin with `sinceKept` is out, a save's cadence)"
   },
   {
    "id": "guard-disabled:gis/track-playback.ts:284:TrackPlayback.prune:!exists(id)",

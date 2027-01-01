@@ -1,10 +1,10 @@
 {
  "domain": "pupitre",
  "text": "the Circuit Playground panel (src/pupitre): link.ts (hear, fingers, letGo, disarm, take, listen, show, bye), pupitre.ts (gesture, adjust, repeat, do, answer), flash-guard.ts pass, host.ts (drop, tick, rest), modes.ts modeOf",
- "date": "2026-12-30T19:19:38.634Z",
- "commit": "e5d25447f",
+ "date": "2026-12-31T10:48:44.749Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "mini-de-olivier.home",
+ "host": "runnervmee2he",
  "mutants": 197,
  "killed": 197,
  "score": 1,

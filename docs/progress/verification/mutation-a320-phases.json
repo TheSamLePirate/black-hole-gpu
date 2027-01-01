@@ -1,8 +1,8 @@
 {
  "domain": "a320-phases",
  "text": "the A320's flight phases: a320/fmgc/fmgc.ts step's rules on this.phase and the go-around, TOGA's latch, goAround",
- "date": "2026-12-28T11:26:55.798Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T11:36:59.944Z",
+ "commit": "9d63554",
  "dirty": false,
  "host": "runnervmee2he",
  "mutants": 50,

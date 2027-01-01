@@ -1,10 +1,10 @@
 {
  "domain": "dronenet",
  "text": "the drone in the room (PLAN-DRONE-SIM-AAA DS11): its block on the wire (net/visuals.ts — its airframe, rotors, props, wash), read between samples (its mix), what the flown drone sends (controller/droneflight.ts droneNetOf), another's drone's model and voice (controller/netcraft.ts), a room's drone race (game/match.ts — its course, lanes, results confirmed; the lane at the start), the crew's drone block (net/instruments.ts, ui/crew-feed.ts, crew/draw/drone.ts); with drone-explore's DSIM-7",
- "date": "2026-12-28T21:31:34.639Z",
- "commit": "e1bff9d7d",
+ "date": "2026-12-31T13:00:44.603Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "MacBook-Pro-de-olivier",
+ "host": "runnervmee2he",
  "mutants": 70,
  "killed": 68,
  "score": 0.9714,

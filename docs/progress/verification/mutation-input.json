@@ -1,10 +1,10 @@
 {
  "domain": "input",
  "text": "the player's keys: input/bindings.ts rebind, heldRow, asKindOf, physicalOf (one key one action, every binding reached)",
- "date": "2026-12-28T11:26:19.583Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T12:02:58.283Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "runnervmee2he",
+ "host": "runnervmtxfie",
  "mutants": 16,
  "killed": 16,
  "score": 1,

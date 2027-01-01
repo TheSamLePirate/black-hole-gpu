@@ -1,10 +1,10 @@
 {
  "domain": "launchpad",
  "text": "the launch pads: launch/sequence.ts (movePad, startCount, stepCount), controller/launchpad.ts (padStep, padSend, padCount, padSave, padRestore, checkPad, windowStep, padWindow), launch/window.ts",
- "date": "2026-12-30T19:47:46.372Z",
- "commit": "e5d25447f",
+ "date": "2026-12-31T11:21:30.476Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "mini-de-olivier.home",
+ "host": "runnervmtxfie",
  "mutants": 114,
  "killed": 114,
  "score": 1,

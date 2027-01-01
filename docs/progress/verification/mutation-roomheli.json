@@ -1,18 +1,35 @@
 {
  "domain": "roomheli",
- "text": "the helicopters in a room: controller/heliform.ts (heliSlot, wingAt, wingSet, wingGuide), controller/helinet.ts (readTaskTold, RoomTasks.hear)",
- "date": "2026-12-28T20:36:44.998Z",
- "commit": "108fd298e",
+ "text": "the helicopters in a room: controller/heliform.ts (heliSlot, wingAt, wingSet, wingGuide), controller/helinet.ts (readTaskTold, RoomTasks.hear); our own loss kept off another's view: game/ownloss.ts (OwnLoss)",
+ "date": "2026-12-31T12:01:28.507Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "MacBook-Pro-de-olivier",
- "mutants": 16,
- "killed": 16,
- "score": 1,
+ "host": "runnervmee2he",
+ "mutants": 74,
+ "killed": 72,
+ "score": 0.973,
  "threshold": 0.9,
  "verify": [
-  "bun test tests/helinet.test.ts tests/heli-form.test.ts",
-  "bun test tests/verify/room-heli-explore.test.ts -t on her wing in real time|witnesses"
+  "bun test tests/helinet.test.ts tests/heli-form.test.ts tests/ownloss.test.ts",
+  "bun test tests/verify/room-heli-explore.test.ts -t on her wing in real time|witnesses|lost, then another|told while another"
  ],
  "equivalent": [],
- "survivors": []
+ "survivors": [
+  {
+   "id": "statement-removed:game/ownloss.ts:117:OwnLoss.begin:S.on = null;",
+   "file": "src/game/ownloss.ts",
+   "line": 117,
+   "op": "statement-removed",
+   "before": "S.on = null;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:game/ownloss.ts:179:OwnLoss.giveBack:delete fleet.free[K.kind];",
+   "file": "src/game/ownloss.ts",
+   "line": 179,
+   "op": "statement-removed",
+   "before": "delete fleet.free[K.kind];",
+   "after": ";"
+  }
+ ]
 }
