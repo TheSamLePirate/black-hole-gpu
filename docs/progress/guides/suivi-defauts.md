@@ -6,6 +6,7 @@ Reste à reprendre, une fois le défaut corrigé :
 
 
 - endurance.html, image `carte-lune` ; ranger.html, image `carte` : distances écrites « AU », « UA » dans le jeu depuis `efe9df28b`
+- ec130.html et h145.html, captures de la fiche « Préparer un vol » : elles montrent 100 % allumé ; le jeu ouvre maintenant sur 50 % (à refaire avec le prochain lot de guides)
 
 Déjà repris le 29 décembre 2026 : tout ce que les lots de l'espace, de l'interface, des hélicoptères, de la navette, de l'A320, des drones et des missions entières ont réglé.
 
