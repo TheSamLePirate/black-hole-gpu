@@ -17,7 +17,7 @@ test("the crevasses' and clouds' constants are the tracer's (trace.wgsl)", () =>
   // (their noises' scales and offsets, the same)
   for (const k of [
     "q * 5200.0 + vec3f(8.0)",
-    "5120.0 * (q - vec3f(h) / 4096.0)",
+    "5120.0 * ((q - vec3f(h) * 0.000244140625) + MANN_REST)",
     "const MC_GAP = 70.0;",
     "mannAt(q, vec3i(711, -711, 1006))",
     "mannAt(q, vec3i(207, -207, -293))",

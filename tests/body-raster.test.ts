@@ -52,7 +52,9 @@ test("the frame: the camera's ground point on the tangent plane, the levels to t
   const f = bodyRasterFrame(view, null)!;
   expect(f).not.toBeNull();
   // (the finest cell 32 m — 3 000 / 100 to a power of two —, the levels reaching ~100 km and more)
-  expect(f.uniform[35]).toBe(32);
+  expect(f.uniform[39]).toBe(32);
+  // (the reference, whole: its float32 and what that left out, to a tenth of a millimetre — Mann's crevasses are read from it)
+  for (let k = 0; k < 3; k++) expect(Math.abs(f.uniform[4 + k]! + f.uniform[32 + k]! - f.anchor.r0[k]!) * 6.4e6).toBeLessThan(1e-4);
   expect(f.levels).toBeGreaterThan(5);
   expect(f.levels).toBeLessThanOrEqual(BODY_LEVELS_MAX);
   // (the reference point is the camera's ground point: the origin R r0 − eye straight down, 3 km)
@@ -69,5 +71,5 @@ test("the frame: the camera's ground point on the tangent plane, the levels to t
   const walker = bodyRasterFrame({ ...view, near: deep, ground: -4000 }, null)!;
   expect(walker).not.toBeNull();
   // (an airless world's finest cell a sixteenth of a metre on foot: its cobbles in the geometry — trace.wgsl airlessRocks)
-  expect(walker.uniform[35]).toBe(0.0625);
+  expect(walker.uniform[39]).toBe(0.0625);
 });

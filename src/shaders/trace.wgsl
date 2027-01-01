@@ -5255,17 +5255,20 @@ var<private> MANN_GRAD: vec3f = vec3f(0.0);
 fn mannDraw(v: u32) -> f32 { return f32(pcg(v) >> 8u) / 16777216.0; }
 // A place's number along a way 64 m of the planet's axes: whole, and the rest. Whole turns of 91 018: in one float they are good to half a
 // metre only, and the crack stood that far from where the processor has it. The place's first 12 bits by integers, exact; the rest small.
+// What a direction's rounding left out of it (0: not known): the mesh's nodes know theirs (body-raster.ts). A float32 direction is good to
+// 0.3 m on the ground: a crevasse's wall drawn that far from the one that is touched stood 3 m over it.
+var<private> MANN_REST: vec3f = vec3f(0.0);
 // (the bend of the rows, a noise of cells 1 244 m wide, read the same way: where they lie aslant, its rounding moved them by decimetres)
 fn mannBend(q: vec3f) -> f32 {
   let h = vec3i(floor(q * 4096.0 + 0.5));
   let c = h * 5;
-  return 1.2 * gnoiseI((c >> vec3u(2u)) + vec3i(5), vec3f(c & vec3i(3)) * 0.25 + 5120.0 * (q - vec3f(h) / 4096.0));
+  return 1.2 * gnoiseI((c >> vec3u(2u)) + vec3i(5), vec3f(c & vec3i(3)) * 0.25 + 5120.0 * ((q - vec3f(h) * 0.000244140625) + MANN_REST));
 }
 struct MannAt { whole: i32, rest: f32 };
 fn mannAt(q: vec3f, m: vec3i) -> MannAt {
   let h = vec3i(floor(q * 4096.0 + 0.5));
   let s = h.x * m.x + h.y * m.y + h.z * m.z;
-  return MannAt(s >> 6u, f32(s & 63) / 64.0 + 64.0 * dot(q - vec3f(h) / 4096.0, vec3f(m)));
+  return MannAt(s >> 6u, f32(s & 63) / 64.0 + 64.0 * dot((q - vec3f(h) * 0.000244140625) + MANN_REST, vec3f(m)));
 }
 fn mannCrevasse(q: vec3f, base: f32, foot: f32, mR: f32) -> f32 {
   MANN_GRAD = vec3f(0.0);

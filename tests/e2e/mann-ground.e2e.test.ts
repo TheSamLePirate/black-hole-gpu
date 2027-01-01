@@ -43,8 +43,9 @@ function program() {
     `@group(0) @binding(0) var<storage, read> places: array<vec4f>;
      @group(0) @binding(1) var<storage, read_write> out: array<vec2f>;
      @compute @workgroup_size(64) fn probe(@builtin(global_invocation_id) g: vec3u) {
-       if (g.x >= arrayLength(&places)) { return; }
-       let h = reliefBase(1u, places[g.x].xyz, 0.05, ${mR.toFixed(1)}, 0.0);
+       if (g.x >= arrayLength(&out)) { return; }
+       MANN_REST = places[2u * g.x + 1u].xyz;
+       let h = reliefBase(1u, places[2u * g.x].xyz, 0.05, ${mR.toFixed(1)}, 0.0);
        out[g.x] = vec2f(h, MANN_CREV);
      }`,
   ].join("\n");
@@ -53,7 +54,7 @@ function program() {
 test.skipIf(!E2E)(
   "Mann's ground: what is drawn is what is touched",
   async () => {
-    // (the places: all over, and as many inside crevasses — of a float32, as the GPU has them)
+    // (the places: all over, and as many inside crevasses — exact, as the processor has them)
     const places: V3[] = [];
     let seed = 11;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -61,12 +62,19 @@ test.skipIf(!E2E)(
       const z = 2 * rnd() - 1,
         l = 2 * Math.PI * rnd(),
         c = Math.sqrt(1 - z * z);
-      const q = [c * Math.cos(l), c * Math.sin(l), z].map(Math.fround) as V3;
+      const q = [c * Math.cos(l), c * Math.sin(l), z] as V3;
       const inside = mannCrevasse(q, 0.3, 0.05, mR) > 0.3;
       if (inside ? cracked < 2000 : places.length - cracked < 2000) places.push(q), (cracked += inside ? 1 : 0);
     }
-    const flat = new Float32Array(places.length * 4);
-    for (const [i, q] of places.entries()) flat.set(q, 4 * i);
+    // (for the GPU, as the mesh's nodes: the direction in float32, and what that left out — body-raster.ts bodyHeights)
+    const flat = new Float32Array(places.length * 8);
+    for (const [i, q] of places.entries()) {
+      flat.set(q, 8 * i);
+      flat.set(
+        q.map((x) => x - Math.fround(x)),
+        8 * i + 4,
+      );
+    }
     const got = await withGpuPage((evaluate) =>
       evaluate<{ error?: string; out?: number[] }>(`(async () => {
         const device = await (await navigator.gpu.requestAdapter()).requestDevice();
@@ -74,7 +82,7 @@ test.skipIf(!E2E)(
         const bad = (await module.getCompilationInfo()).messages.filter((m) => m.type === "error");
         if (bad.length) return { error: bad.map((m) => m.lineNum + ": " + m.message).join("; ").slice(0, 600) };
         const data = new Float32Array(${JSON.stringify([...flat])});
-        const U = GPUBufferUsage, n = data.length / 4;
+        const U = GPUBufferUsage, n = data.length / 8;
         const a = device.createBuffer({ size: data.byteLength, usage: U.STORAGE | U.COPY_DST });
         device.queue.writeBuffer(a, 0, data);
         const b = device.createBuffer({ size: 8 * n, usage: U.STORAGE | U.COPY_SRC });
@@ -93,9 +101,8 @@ test.skipIf(!E2E)(
     );
     expect(got.error).toBeUndefined();
     const out = got.out!;
-    // Each place: the GPU's figure among the processor's within so much of it on the ground [m], to `slack` of height. The place is the same
-    // float32 for both: what is left is the GPU's own rounding, a few centimetres at most (the noise that bends the rows, read to 0.6 m of
-    // its 1 300: 8 cm of a row's place).
+    // Each place: the GPU's figure among the processor's within so much of it on the ground [m], to `slack` of height. The place is the
+    // same for both, to the millimetre: what is left is the GPU's own rounding, a few centimetres at most.
     // (`of`: the GPU's height whole, or the depth of its crevasses alone)
     const faults = (height: (q: V3) => number, within: number, slack: number, of = (i: number) => out[2 * i]!) => {
       let bad = 0,
@@ -134,7 +141,7 @@ test.skipIf(!E2E)(
     expect(cracked).toBeGreaterThan(300);
     // (not one: where a wheel may stand)
     expect(same.bad).toBe(0);
-    // (the witness: the processor's ground read half a metre beside — the rounding this formula had before)
+    // (the witness: the processor's ground read half a metre beside — about the rounding the mesh had before)
     const beside = faults((q) => depth(unit([q[0] + 0.5 / mR, q[1], q[2]])), 0.1, 0.2, crack);
     console.log(`  read half a metre beside: ${beside.bad} apart, the worst by ${beside.worst.toFixed(1)} m`);
     expect(beside.bad).toBeGreaterThan(50);
