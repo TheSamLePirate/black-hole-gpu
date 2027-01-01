@@ -71,9 +71,38 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** (confirmée par l'image le 31 déc. 2026 : sans les crevasses, toutes les lignes disparaissent, [avec et sans](progress/cadrages/mann-avec-sans-crevasses.jpg)) :
   ce sont les crevasses de Mann (`mannCrevasse`, `trace.wgsl` et `terrain.ts`), des fentes de 9 m de large en moyenne par le calcul (le code dit 4),
   tracées là où un bruit passe par zéro. Ces lieux sont des boucles fermées à écart constant, comme des courbes de niveau ; de vraies crevasses sont
-  des fentes presque parallèles, ouvertes aux deux bouts, en travers de l'écoulement. **Ouvert** : Sam choisit sur [quatre images](progress/cadrages/essai-2-mann.jpg)
-  (1er janv. 2027, MacBook) : aujourd'hui, sans crevasses, fentes parallèles nombreuses ou rares. Conseillé : rares. Défauts de l'essai, à régler s'il est retenu : des traits
-  en pointillé au loin et quelques points noirs ; coût non mesuré ; la version du processeur (`terrain.ts`, le sol senti) à écrire pareille. Branche locale `essai/cadrages`.
+  des fentes presque parallèles, ouvertes aux deux bouts, en travers de l'écoulement. **Réparé** le 1er janv. 2027 sur
+  `feat/mann-crevasses`, pas encore envoyé : Sam a choisi les fentes parallèles et rares (version 4, [quatre images](progress/cadrages/essai-2-mann.jpg)).
+- **Trouvé en chemin, réparé dans le même lot** : la glace bleue du fond des crevasses n'était jamais dessinée (la fente était relue après une pente prise à
+  150 m, où elle n'est plus). La fente dessinée était à 30 à 50 cm de la fente touchée (arrondi de la direction sur le GPU), soit jusqu'à 7,6 m de hauteur sur
+  une paroi : 2 cm au plus maintenant (4 000 lieux, `mann-ground.e2e.test.ts`).
+- **Reste ouvert, ancien** : les montagnes de Mann elles-mêmes sont lues avec cet arrondi sur le GPU : 0,39 m d'écart au pire entre le sol dessiné et le sol touché,
+  sur les mêmes 4 000 lieux. Piste : le même reste d'arrondi passé à tous les bruits du relief, sur tous les mondes sans cartes.
+
+### Mann : un léger décrochement des crevasses là où le maillage change de finesse
+
+- **Vu** (1er janvier 2027, M1 Max, `feat/mann-crevasses`) : vue de 35 m ou de 180 m de haut, une fente qui passe d'un niveau du maillage au suivant y a un petit
+  cran ([planche](progress/mann-crevasses/mann-final.jpg), deuxième et troisième rangées).
+- **Cause probable** : les nœuds des deux niveaux ne tombent pas aux mêmes endroits de la paroi. Le plus gros (une fente moins profonde d'un coup) est réparé :
+  largeur et profondeur sont continues d'un niveau au suivant (`body-raster.ts bodyHeights`).
+- **Piste** : fondre les hauteurs des deux niveaux sur les dernières mailles, pour tous les mondes.
+
+### Mann : le dessous des nuages gelés est granuleux
+
+- **Vu** (1er janvier 2027, M1 Max, sur `main` comme sur `feat/mann-crevasses`) : sous une dalle de glace, le ciel est sombre et semé de points clairs, fixes ou
+  en mouvement ([planche](progress/mann-crevasses/mann-final.jpg), avant et après).
+- **Cause** : non cherchée. Ce sont bien les nuages : sans eux (`bodyRaster.cloudPipe` retiré), le ciel est bleu et lisse. Leur ombrage est `bodyCloudLite`
+  (`trace.wgsl`), sa lumière celle de `nearE`.
+
+### Un programme de dessin qui ne se compile pas ne fait rougir aucun e2e
+
+- **Vu** (1er janvier 2027, M1 Max, `feat/mann-crevasses` avant `5446a2ab8`) : le maillage du sol des autres mondes (`src/system/body-raster.ts`) ne se
+  compilait plus, une structure lui manquait. Le jeu reprenait l'ancien calcul sans le dire au joueur : Mann perdait ses nuages gelés, et des images
+  ont été montrées ainsi. L'erreur était dans la console et au compteur `gpuErrors`, que les e2e ne lisent pas d'eux-mêmes.
+- **Réglé pour ce programme** : son module est lu en entier par `tests/body-raster.test.ts` (témoin : la structure retirée est nommée) et compilé par
+  `scripts/check-wgsl.ts`.
+- **Reste à faire** : que tout e2e rougisse à la fermeture de la page quand `gpuErrors` n'est pas à zéro, sauf celui qui déclare l'erreur attendue
+  (`tests/e2e/lib/app.ts`). Environ 200 fichiers sont concernés : d'abord compter ceux qui en ont déjà.
 
 ### À longue focale, un relief lointain est fait de grands segments droits
 

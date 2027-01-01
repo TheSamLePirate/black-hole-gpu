@@ -15,6 +15,7 @@ import {
   localAccel,
   localToZamo,
   planetFrame,
+  seatAtRest,
   toGlobal,
   toLocal,
   weightUp,
@@ -70,6 +71,8 @@ function localFlight(this: CameraController, cam: ReturnType<typeof cameraFrame>
     if (d > 0.5 * bodyHill(s, b, t)) continue;
     const F = planetFrame(b, t, s.spin, s.massSolar);
     const L = toLocal(F, X, betaToCoord(X, cam.beta, s.spin));
+    if (this.seatLoaded && this.pilot.throttle === 0 && this.pilot.auto === "none") seatAtRest(F, L);
+    this.seatLoaded = false;
     this.local = { F, L };
     return this.local;
   }

@@ -3302,7 +3302,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2027-01-01T17:45:40Z sur `f65766f71` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2027-01-01T17:58:27Z sur `92a666ad5` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **186 sites de création de pipeline** (126 rendu, 60 calcul, dont 142 asynchrones) et 74 `createShaderModule` dans 57 fichiers ; **74 programmes WGSL** (37 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **87 libellés de passes** du profileur GPU (+ 23 sites à libellé dynamique).
 
@@ -3483,10 +3483,10 @@ _Généré le 2027-01-01T17:45:40Z sur `f65766f71` (arbre de travail). Ne pas é
 | `src/studio/accumulate.ts:82` | compute | `studio accumulate` | `add` |
 | `src/studio/accumulate.ts:83` | compute | `studio accumulate: resolve` | `resolve` |
 | `src/system/bc-encode.ts:188` | compute async | — | `f` |
-| `src/system/body-raster.ts:368` | render async | — | `bodyVs`, `bodyFs` |
-| `src/system/body-raster.ts:381` | compute async | — | `bodyHeights` |
-| `src/system/body-raster.ts:384` | render async | — | `bodyCloudVs`, `bodyCloudFs` |
-| `src/system/body-raster.ts:398` | render async | — | `bodySunVs` |
+| `src/system/body-raster.ts:385` | render async | — | `bodyVs`, `bodyFs` |
+| `src/system/body-raster.ts:398` | compute async | — | `bodyHeights` |
+| `src/system/body-raster.ts:401` | render async | — | `bodyCloudVs`, `bodyCloudFs` |
+| `src/system/body-raster.ts:415` | render async | — | `bodySunVs` |
 | `src/system/day-clouds.ts:153` | render async | — | `vs`, `entry` |
 | `src/system/earth-horizons.ts:405` | compute async | `earth horizons staging` | `bake` |
 | `src/system/earth-maps.ts:307` | render async | `the Earth` | `vs`, `entry` |
@@ -3565,7 +3565,7 @@ _Généré le 2027-01-01T17:45:40Z sur `f65766f71` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 20904 | 17 entrées : cloudLightVolume, aerial, lut, main, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/trace.wgsl` | 20971 | 17 entrées : cloudLightVolume, aerial, lut, main, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
 | `src/shaders/ship.wgsl` | 3975 | 48 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, deckVs, mirrorVs, shadowVs, seaShadowVs, seaShadowFs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsHud, tvVs, tvFs, tvSkyVs, tvSkyFs, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1511 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:230` | 1310 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
@@ -3605,8 +3605,8 @@ _Généré le 2027-01-01T17:45:40Z sur `f65766f71` (arbre de travail). Ne pas é
 | `src/system/lite-tiles.ts:30` | 117 | sort (c), lowLaunch (c), settle (c), launches (c) |
 | `src/shaders/lighthouse-glints.wgsl` | 113 | vs (v), fs (f) |
 | `src/crew/sys3d/gpu.ts:9` | 101 | vl (v), fl (f), vd (v), fd (f) |
+| `src/system/body-raster.ts:106` | 100 | bodyHeights (c), bodyVs (v), bodySunVs (v), bodyCloudVs (v), bodyCloudFs (f), bodyFs (f) |
 | `src/noise3d.ts:27` | 91 | sculpt (c) |
-| `src/system/body-raster.ts:103` | 90 | bodyHeights (c), bodyVs (v), bodySunVs (v), bodyCloudVs (v), bodyCloudFs (f), bodyFs (f) |
 | `src/system/earth-horizons.ts:83` | 76 | bake (c) |
 | `src/shaders/pad-flood.wgsl` | 75 | vs (v), fs (f) |
 | `src/system/day-clouds.ts:58` | 74 | vs (v), cover (f), down (f) |
@@ -3841,15 +3841,15 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | `game-space` | main 29.5 · env 39.7 · aerial 0.7 | 70k |
 | `moon` | main 37.4 · env 39.7 · aerial 0.7 · shadeLite 16.1 | 94k |
 | `moon-ground` | main 32.3 · env 46.6 · aerial 0.7 · shadeLite 18.3 | 98k |
-| `gargantua-worlds` | main 53.4 · env 39.7 · aerial 0.7 · shadeLite 29.8 | 123k |
+| `gargantua-worlds` | main 53.8 · env 39.7 · aerial 0.7 · shadeLite 30.1 | 124k |
 | `moons` | main 38.0 · env 39.7 · aerial 0.7 · shadeLite 16.2 | 95k |
-| `mars` | main 41.6 · env 39.7 · aerial 0.7 · shadeLite 17.6 | 99k |
+| `mars` | main 41.6 · env 39.7 · aerial 0.7 · shadeLite 17.6 | 100k |
 | `titan` | main 43.2 · env 39.7 · aerial 0.7 · shadeLite 21.3 | 105k |
-| `venus` | main 43.3 · env 39.7 · aerial 0.7 · shadeLite 21.9 | 105k |
-| `earth-only` | main 31.9 · env 44.9 · aerial 0.7 | 78k |
+| `venus` | main 43.3 · env 39.7 · aerial 0.7 · shadeLite 21.9 | 106k |
+| `earth-only` | main 31.9 · env 45.0 · aerial 0.7 | 78k |
 | `kerr-jet` | main 28.4 · env 27.1 · lut 24.5 | 80k |
 | `eclipse` | main 29.7 · env 38.4 · aerial 0.7 | 69k |
-| `general` | main 113.5 · env 56.8 · lut 109.0 | 279k |
+| `general` | main 114.0 · env 56.8 · lut 109.4 | 280k |
 
 <!-- pipeline-inventory:end -->
 

@@ -5174,8 +5174,11 @@ fn reliefBase(surf: u32, q: vec3f, foot: f32, mR: f32, tSec: f32) -> f32 {
     // Mann: ice sheets, ridges, hills, rubble, its glaciers' crevasses
     // (noise cells: continents 1 000 km, ridges 270 km, mountains 21 km, crags 2 km, rocks 210 m, rubble 21 m)
     let base = 0.5 + 0.5 * tfbm(q * 6.0, max(layerOct(6.0, foot, mR, 5), 1));
-    MANN_CREV = mannCrevasse(q, base, foot, mR);
-    var h = base * 1400.0 - MANN_CREVASSE_DEPTH * MANN_CREV;
+    var h = base * 1400.0;
+    if (MANN_CUT >= 0.0) {
+      MANN_CREV = mannCrevasse(q, base, foot, mR);
+      h -= MANN_CREVASSE_DEPTH * MANN_CREV * MANN_CUT;
+    }
     h += ridged(q * 24.0 + vec3f(5.0), layerOct(24.0, foot, mR, 4)) * 900.0;
     let oh = layerOctF(300.0, foot, mR, 5.0);
     if (oh > 0.0) { h += ridgedMF(q * 300.0 + vec3f(2.0), oh) * 1800.0; }
@@ -5232,17 +5235,72 @@ fn millerWave(q: vec3f, foot: f32, mR: f32, tSec: f32) -> vec3f {
   return vec3f(h, crest, front);
 }
 
-// Mann's crevasses (PLAN-PLANETES-AAA P4; terrain.ts mannCrevasse, the same — felt): in its glaciers — the continents' lows —,
-// a network of cracks ~4 m wide, ~160 m apart (where a noise crosses zero), resolved from a footprint of ~40 m down; their
-// depth's share (0 … 1). The last relief's: MANN_CREV (the ice's blue inside them)
+// Mann's crevasses (terrain.ts mannCrevasse, the same — felt): in its glaciers — the continents' lows —, fields of short parallel
+// cracks, open at both ends (Sam, 1 Jan 2027: few of them; before, closed loops where a noise crossed zero, like contour lines).
+// In rows MC_GAP m apart, bent a little, a row cut in lengths of MC_LONG m: under half of them hold a crack, a lens of 60 to 210 m, 3
+// to 8.4 m wide at its middle, the narrow ones shallower: their walls never steeper than 10 m a metre. Wider and fainter with the
+// footprint, gone at 9 m: thinner than a pixel, they came out dotted; seen end on from far off, as grey spots.
+// Drawn by integers (pcg): a sine's fraction is not the same on two machines. Their depth's share (0 … 1); the last relief's:
+// MANN_CREV (the ice's blue inside them)
 const MANN_CREVASSE_DEPTH = 14.0;
+const MC_GAP = 70.0;
 var<private> MANN_CREV: f32 = 0.0;
+// the least footprint their walls are shaded at [m] (bodyLite): a float32 direction is 0.4 m wide there, a wall 14 m high over 2 m turned
+// it into a hatching of its light. 0: as they are — the mesh, the march, the ground touched
+var<private> MANN_SOFT: f32 = 0.0;
+// how much wider a crevasse is made for a footprint [m a metre]: a pixel's, or — more — the mesh's (body-raster.ts): a wall between two nodes
+// came out as a row of teeth
+var<private> MANN_WIDE: f32 = 0.8;
+// the share of them in the relief's height: none as the normal reads it, ten metres at a time, twice as wide as they are; their own slope
+// is known instead (MANN_GRAD, of their depth's share, on the planet's axes [1/m])
+var<private> MANN_CUT: f32 = 1.0;
+var<private> MANN_GRAD: vec3f = vec3f(0.0);
+fn mannDraw(v: u32) -> f32 { return f32(pcg(v) >> 8u) / 16777216.0; }
+// A place's number along a way 64 m of the planet's axes: whole, and the rest. Whole turns of 91 018: in one float they are good to half a
+// metre only, and the crack stood that far from where the processor has it. The place's first 12 bits by integers, exact; the rest small.
+// What a direction's rounding left out of it (0: not known): the mesh's nodes know theirs (body-raster.ts). A float32 direction is good to
+// 0.3 m on the ground: a crevasse's wall drawn that far from the one that is touched stood 3 m over it.
+var<private> MANN_REST: vec3f = vec3f(0.0);
+// (the bend of the rows, a noise of cells 1 244 m wide, read the same way: where they lie aslant, its rounding moved them by decimetres)
+fn mannBend(q: vec3f) -> f32 {
+  let h = vec3i(floor(q * 4096.0 + 0.5));
+  let c = h * 5;
+  return 1.2 * gnoiseI((c >> vec3u(2u)) + vec3i(5), vec3f(c & vec3i(3)) * 0.25 + 5120.0 * ((q - vec3f(h) * 0.000244140625) + MANN_REST));
+}
+struct MannAt { whole: i32, rest: f32 };
+fn mannAt(q: vec3f, m: vec3i) -> MannAt {
+  let h = vec3i(floor(q * 4096.0 + 0.5));
+  let s = h.x * m.x + h.y * m.y + h.z * m.z;
+  return MannAt(s >> 6u, f32(s & 63) / 64.0 + 64.0 * dot((q - vec3f(h) * 0.000244140625) + MANN_REST, vec3f(m)));
+}
 fn mannCrevasse(q: vec3f, base: f32, foot: f32, mR: f32) -> f32 {
-  let fc = clamp(log2(mR / (50000.0 * 4.0 * max(foot, 0.05))), 0.0, 1.0);
-  let glacier = smoothstep(0.5, 0.38, base);
-  if (fc <= 0.0 || glacier <= 0.0) { return 0.0; }
-  let n = gnoise(q * 50000.0 + vec3f(11.0));
-  return (1.0 - smoothstep(0.0, 0.03, abs(n))) * glacier * fc;
+  MANN_GRAD = vec3f(0.0);
+  let glacier = smoothstep(0.5, 0.38, base) * (1.0 - smoothstep(2.5, 9.0, max(foot, MANN_SOFT)));
+  if (glacier <= 0.0) { return 0.0; }
+  let field = smoothstep(-0.05, 0.15, gnoise(q * 5200.0 + vec3f(8.0)));
+  if (field <= 0.0) { return 0.0; }
+  let d1 = dot(q, vec3f(0.5, -0.5, 0.70710678));
+  let at = mannAt(q, vec3i(711, -711, 1006));
+  let a = at.rest + mannBend(q);
+  let row = bitcast<u32>(at.whole + i32(floor(a)));
+  let r1 = mannDraw(row);
+  let d2 = dot(q, vec3f(0.5, -0.5, -0.70710678));
+  let along = mannAt(q, vec3i(207, -207, -293));
+  let v = along.rest + 7.0 * r1;
+  let r2 = mannDraw(bitcast<u32>(along.whole + i32(floor(v))) ^ pcg(row));
+  // (its length in metres on the ground, as its width below: along a row's circle v goes by √(1 − d1² − d2²) / √(1 − d1²) of that)
+  // (none in the belt where that is nothing: they would run on for hundreds of metres; none about the rows' pole: they would turn round it)
+  let run = sqrt(max(1.0 - d1 * d1 - d2 * d2, 0.0) / max(1.0 - d1 * d1, 1e-6));
+  let s = (2.0 * fract(v) - 1.0) / ((0.25 + 0.65 * r2) * max(run, 0.05));
+  if (r2 < 0.45 || abs(s) >= 1.0) { return 0.0; }
+  let half = max((1.5 + 2.7 * r1) * (1.0 - s * s), 0.02);
+  let wide = half + MANN_WIDE * max(max(foot, MANN_SOFT) - 0.5, 0.0);
+  let aside = (fract(a) - 0.5 - 0.3 * (r1 - 0.5)) * MC_GAP / sqrt(max(1.0 - d1 * d1, 0.04));
+  let x = abs(aside);
+  let most = min(half / 2.4, 1.0) * (half / wide) * glacier * field * smoothstep(0.05, 0.12, run) * smoothstep(0.05, 0.12, 1.0 - d1 * d1);
+  let u = min(x / wide, 1.0);
+  MANN_GRAD = normalize(vec3f(0.5, -0.5, 0.70710678) - d1 * q) * (-sign(aside) * most * 6.0 * u * (1.0 - u) / wide);
+  return most * (1.0 - smoothstep(0.0, wide, x));
 }
 // Mann's frozen clouds (terrain.ts mannCloud, the same — the film's): slabs of ice ~1.8–2.2 km up, in patches tens of km
 // across, ~150–500 m thick at their middle, thinning to their edge. x: their bottom, y: their top [m over the sphere], z: how much
@@ -5415,11 +5473,17 @@ fn reliefNormal(surf: u32, qb: vec3f, t: f32, tSec: f32, minFoot: f32) -> vec3f 
   let own = vec2f(EDM_DEPTH, EDM_CANYON);
   for (var jj = 0u; jj < 3u; jj++) {
     let j = 2u - jj;
+    // (Mann's crevasses: read at the place itself alone, for their own slope — under 0, not read)
+    if (gargantuaNear()) { MANN_CUT = select(-1.0, 0.0, j == 0u); }
     if (held && j == 0u) { hs[0] = RELIEF_HELD.w; EDM_DEPTH = own.x; EDM_CANYON = own.y; continue; }
     let qj = select(qb, normalize(qb + select(t1, t2, j == 2u) * e), j > 0u);
     hs[j] = reliefBase(surf, qj, foot, mR, tSec);
   }
-  let g = ((hs[1] - hs[0]) * t1 + (hs[2] - hs[0]) * t2) / (e * mR);
+  var g = ((hs[1] - hs[0]) * t1 + (hs[2] - hs[0]) * t2) / (e * mR);
+  if (gargantuaNear() && surf == 1u) {
+    MANN_CUT = 1.0;
+    g -= MANN_CREVASSE_DEPTH * MANN_GRAD;
+  }
   return normalize(fromBody(normalize(qb - g)));
 }
 
@@ -6170,14 +6234,16 @@ fn shadeNearProbe(look: vec3f, hit: NearHit, n0: vec3f) -> vec3f {
   let up = normalize(fromBody(qb));
   // (the ground's colour follows the mountains' faces, not the rocks: a normal without the detail
   // finer than 150 m)
+  // (the crevasse the last relief read here, before that wide normal reads none: the blue ice in them was never drawn — 1 Jan 2027)
+  let crev = MANN_CREV;
   let nm = select(n0, reliefNormal(surf, qb, t, tSec, 150.0), surf != 0u);
   let slope = 1.0 - clamp(dot(nm, up), 0.0, 1.0);
   if (surf == 1u) {
     // ice: blue ice on the steep faces, snow on the heights
     A = vec4f(mix(A.rgb, vec3f(0.45, 0.62, 0.78), smoothstep(0.06, 0.25, slope)) * (0.9 + 0.1 * smoothstep(2400.0, 3600.0, hit.h)), A.w);
-    // (inside a crevasse — the last relief's MANN_CREV, PLAN-PLANETES-AAA P4 —: the glacier's deep blue ice, darker down it)
-    let crev = MANN_CREV;
-    A = vec4f(mix(A.rgb, vec3f(0.12, 0.38, 0.68), crev * 0.85) * (1.0 - 0.55 * crev), A.w);
+    // (inside a crevasse — PLAN-PLANETES-AAA P4 —: the glacier's deep blue ice, darker down it)
+    // (from a third of the way down the walls: the lit one is most of what is seen of it)
+    A = vec4f(mix(A.rgb, vec3f(0.12, 0.38, 0.68), smoothstep(0.0, 0.6, crev) * 0.85) * (1.0 - 0.45 * crev), A.w);
   }
   var n = n0;
   // (the slopes finer than the pixel resolves: their variance roughens the glint)
@@ -17946,6 +18012,7 @@ fn bodyLite(gid: vec2u, k: u32) {
     stamps[idx] = P.frame.x;
     return;
   }
+  if (surf == 1u && gargantuaNear()) { MANN_SOFT = 1.5; }
   hit.h = relief(surf, hit.qb, reliefFoot(tR), mR, tSec);
   if (surf == 2u && gargantuaNear()) { RELIEF_HELD = vec4f(hit.qb, hit.h); }
   // (Edmunds's water under the near sea's image: not shaded, as the Earth's — shadeWater —, a colour near its own in its place for the pixels

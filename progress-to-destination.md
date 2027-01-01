@@ -406,6 +406,22 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-01 17:30 UTC — Mann : de vraies crevasses, et le même sol dessiné que touché (§7, §19 ; `feat/mann-crevasses`)
+
+- Contribution à la destination : un sol dessiné, tracé et touché par une même formule, à 2 cm près ; un contenu choisi par Sam (version 4).
+- Réalisé : fentes parallèles, rares, ouvertes aux deux bouts, à la place des boucles (`mannCrevasse`, `trace.wgsl` et `terrain.ts`), la glace bleue de leurs
+  parois enfin dessinée ; une profondeur continue d'un niveau du maillage au suivant (`body-raster.ts`) ; un appareil chargé d'une partie est reposé sur le sol
+  (`landing.ts seatAtRest`) ; [planche avant/après](docs/progress/mann-crevasses/mann-final.jpg).
+- Défaut trouvé et réparé dans le lot : une structure manquait au programme du maillage, il ne se compilait plus, pour tous les mondes, et le jeu reprenait le
+  calcul au rayon sans nuages gelés. Deux gardes : `tests/body-raster.test.ts` (témoin : la structure retirée est nommée) et `check-wgsl`.
+- Preuves (M1 Max) : GPU contre processeur, 4 000 lieux dont 441 dans une fente, 2 cm au pire, témoin à 50 cm refusé (751 fautes) ; 125 shaders sur 125 ; Lune,
+  Mercure, Europe, Miller et Edmunds dans le bruit de deux prises identiques (Miller à luminosité égale).
+- Coût (M1 Max parti « Nominal », deux lancements de chaque, 900×506 interne) : 120 images/s partout ; éclairage du sol, nouveau et ancien, 3,2 et 3,2 ms dans la
+  scène, 3,8 et 3,7 ms à 35 m du sol, dans la dispersion de l'ancien (3,3 à 4,0). Avant de lire la fente une fois au lieu de trois pour sa pente : 0,2 à 0,4 ms de plus.
+- Limites : kerr-mini non mesuré ; un léger décrochement d'une fente là où le maillage change de finesse ; les montagnes de Mann gardent leur ancien écart de
+  0,39 m au pire.
+- Prochaine étape : la traversée de la vague de Miller, puis le relief fin au zoom.
+
 ### 2027-01-01 16:45 UTC — Littoral en pente et butte de Porto : corrigés et prouvés à l'image, coût à moitié mesuré (`fix/butte-lidar`, envoyé avec l'accord de Sam)
 
 - Contribution à la destination : une seule réponse « terre ou mer » par pixel, et un relief sans hauteur inventée sur la mer (§7, §19).

@@ -24,7 +24,7 @@ export const BODY_GRID_N = 129;
 /** the most levels drawn (the coarsest's cells 2^(n-1) times the finest's) */
 export const BODY_LEVELS_MAX = 16;
 /** the uniform: 8 vec4 + one per level */
-export const BODY_RASTER_UNIFORM_BYTES = (8 + BODY_LEVELS_MAX) * 16;
+export const BODY_RASTER_UNIFORM_BYTES = (9 + BODY_LEVELS_MAX) * 16;
 /** a coarser level's hole: its cells inside ±HOLE of its centre are the finer level's (it spans ±32 of them, its centre
  *  within one of the coarser one's — two cells' band drawn by both) */
 const HOLE = 30;
@@ -76,6 +76,9 @@ export function bodyReliefLibrary(trace: string): string {
   const declarations = new Map<string, string>();
   for (const [line, name] of trace.matchAll(/^(?:const|override)\s+(\w+)\b[^;]*;/gm)) declarations.set(name!, line!);
   for (const [line, name] of trace.matchAll(/^var<private>\s+(\w+)\b[^;]*;/gm)) declarations.set(name!, line!);
+  // (and the structures they name, the tracer's Params apart: one left out — Mann's crevasses', 1 Jan 2027 — and the module does not
+  // compile; every world's ground then falls back to the march, without Mann's frozen clouds)
+  for (const [line, name] of trace.matchAll(/^struct\s+(\w+)\s*\{[^}]*\};?/gm)) if (name !== "Params") declarations.set(name!, line!);
   let source = [...selected.values()].join("\n");
   const kept = new Map<string, string>();
   for (let grew = true; grew; ) {
@@ -106,6 +109,8 @@ const GRID_MID = ${(BODY_GRID_N - 1) / 2}.0;
 struct U {
   origin: vec4f, ref0: vec4f, east: vec4f, north: vec4f,
   right: vec4f, up: vec4f, forward: vec4f, image: vec4f,
+  // what the reference's rounding to these floats left out of it
+  rest0: vec4f,
   level: array<vec4f, ${BODY_LEVELS_MAX}>,
 };
 @group(0) @binding(0) var<uniform> u: U;
@@ -133,6 +138,14 @@ fn node(ij: vec2f, level: u32) -> Node {
   if (g.x >= GRID_N || g.y >= GRID_N || level >= u32(u.ref0.w) || ((dirty.x >> level) & 1u) == 0u) { return; }
   let n = node(vec2f(g.xy), level);
   let surf = u32(u.east.w);
+  // (Mann's crevasses: where the node is, past its direction's rounding)
+  // (and as wide and deep as the next level has them where it takes over, 32 of its cells out: a crevasse across the two had a step in it)
+  if (surf == 1u) {
+    let out = abs(vec2f(g.xy) - vec2f(GRID_MID));
+    MANN_WIDE = 3.0;
+    MANN_SOFT = u.level[level].w * clamp(max(out.x, out.y) / 32.0, 1.0, 2.0);
+    MANN_REST = ((u.ref0.xyz - n.q) + n.d) + u.rest0.xyz;
+  }
   var h = relief(surf, n.q, u.level[level].w, u.origin.w, P.time.x * P.near5.w);
   // (an airless world's boulders and cobbles — trace.wgsl airlessRocks —: the node on the sphere from the fine ground's anchor,
   // exact — the camera from the anchor, the reference from the camera, the node from the reference)
@@ -298,10 +311,14 @@ export function bodyRasterFrame(
   f.set([...body(camera.up), tanV], 20);
   f.set([...body(camera.fwd), 0.25], 24);
   f.set([v.image.width, v.image.height, v.jitter[0], v.jitter[1]], 28);
+  f.set(
+    a.r0.map((x) => x - Math.fround(x)),
+    32,
+  );
   for (let l = 0; l < levels; l++) {
     const s = s0 * 2 ** l;
     const snap = (x: number) => Math.round(x / (2 * s)) * 2 * s;
-    f.set([snap(ct[0]), snap(ct[1]), s, cell0 * 2 ** l], 32 + 4 * l);
+    f.set([snap(ct[0]), snap(ct[1]), s, cell0 * 2 ** l], 36 + 4 * l);
   }
   return { uniform: f, anchor: a, levels, reach: reach * R, above };
 }
@@ -479,7 +496,7 @@ export class BodyRaster {
     const waves = v.surf === 0;
     this.frames++;
     for (let l = 0; l < fr.levels; l++) {
-      const key = `${v.surf}:${f[32 + 4 * l]}:${f[33 + 4 * l]}:${f[34 + 4 * l]}`;
+      const key = `${v.surf}:${f[36 + 4 * l]}:${f[37 + 4 * l]}:${f[38 + 4 * l]}`;
       const turn = waves && (l < 3 || this.frames % Math.max(1, fr.levels - 3) === l - 3);
       if (key !== this.levelKeys[l] || turn) {
         dirty |= 1 << l;
