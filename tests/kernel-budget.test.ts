@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { PROFILES, profileConstants, tracerSource } from "../scripts/lib/kernel-profiles";
 import { InlineModel } from "../scripts/lib/wgsl-inline";
 import { tracerEntryPoint } from "../src/system/tracer-kernels";
+import { withLiteDeferred } from "../src/system/tracer-source";
 
 // The tracer's kernels once every call is inlined (what D3D12 compiles: its compile time follows this size, about
 // linearly — docs/progress/kernels/BASELINE.md), per reference scene, under a budget: a change that copies a large
@@ -232,6 +233,23 @@ describe("the ground under the near sea: its way out alone (LITE_TILES 3, system
   }
   test("the water that decides it is there", () =>
     expect(copiesWith(src, "liteWater", "earth-raster", "shadeLiteUnder")).toBeGreaterThan(0));
+});
+
+describe("the land behind a shore's triangle (shoreBehind, 1 Jan 2027)", () => {
+  test("in the ground's kernels, not in the near sea's", () => {
+    for (const entry of ["shadeLite", "shadeLiteBare"] as const) expect(copiesWith(src, "shoreBehind", "earth-raster", entry)).toBe(1);
+    expect(copiesWith(src, "shoreBehind", "earth-raster", "shadeLiteUnder")).toBe(0);
+  });
+  // (the material in a kernel of its own — withLiteDeferred, every Mac's — writes its own call: it read the sea's place under the rock's
+  // pixel while every other guard passed)
+  const raw = readFileSync(new URL("../src/shaders/trace.wgsl", import.meta.url).pathname, "utf8");
+  const reads = (s: string) => /liteMaterial\(gqS,[^;]*\bhS\b/.test(s);
+  test("its place is the one the material reads, whole or in its own kernel", () => {
+    expect(raw).toMatch(/liteSurface\(gqS,[^;]*\bhS\b/);
+    expect(reads(withLiteDeferred(raw, true))).toBe(true);
+  });
+  test("witness: the triangle's own place is seen", () =>
+    expect(reads(withLiteDeferred(raw, true).replace("liteMaterial(gqS,", "liteMaterial(gq,"))).toBe(false));
 });
 
 describe("Gargantua's worlds' colours out of the Earth's kernels (planetAlbedo, NEAR_KIND 1)", () => {
