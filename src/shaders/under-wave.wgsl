@@ -73,7 +73,9 @@ fn path(rate: vec3f, reach: f32) -> vec3f {
 }
 const HIGH = 0.3;
 // how much of the net's contrast the shafts keep
-const SHAFTS = 2.5;
+const SHAFTS = 5.0;
+// how fine the waves that draw them are: the blur of their light [m]
+const SHAFT_BLUR = 0.35;
 struct Water { sun: vec3f, beam: vec3f, sky: vec3f, scatter: vec3f, loss: vec3f, fade: vec3f }
 fn water() -> Water {
   let h = u.sun.xz / IOR;
@@ -243,11 +245,13 @@ fn drawn(a: u32, b: u32) -> vec4f {
     let to = scale * (exp(1.7 * f32(i) / 8.0) - 1.0);
     let s = 0.5 * (from_ + to);
     let q = dir * s;
-    open += (to - from_) * (gathered(w, q, max(depth - q.y, 0.0), max(0.35, 0.3 * (to - from_))) - 1.0);
+    open += (to - from_) * (gathered(w, q, max(depth - q.y, 0.0), max(SHAFT_BLUR, 0.3 * (to - from_))) - 1.0);
     from_ = to;
   }
   // (the mean of them evens them: their contrast given back)
-  let lit = clamp(1.0 + SHAFTS * open / max(near, 1.0), 0.3, 3.0);
+  // (beams in the water, not pillars of shade: what they lack is shown by less than what they gather)
+  let more = SHAFTS * open / max(near, 1.0);
+  let lit = clamp(1.0 + select(more, 0.4 * more, more < 0.0), 0.5, 3.0);
   let h = haze(w, dir, depth, reach, lit);
   // (the light scattered again and again keeps a part of them: seen level, it is most of what the water sends)
   var c = h.light * mix(1.0, lit, 0.35) + h.keep * behind;
