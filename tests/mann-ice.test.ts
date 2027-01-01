@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import traceWGSL from "../src/shaders/trace.wgsl" with { type: "text" };
+import { SITES, siteDir } from "../src/game/sites";
 import { GEAR, groundR, planetFrame, seatAtRest, stepLocal, type LocalState } from "../src/landing";
 import { MANN_CREVASSE_DEPTH, mannCloud, mannCrevasse, relief, SURF } from "../src/terrain";
 
@@ -170,4 +171,17 @@ test("Edmunds' relief: its biomes and canyons match the tracer, within its bound
     expect(h).toBeGreaterThanOrEqual(0);
     expect(h).toBeLessThan(6000);
   }
+});
+
+test("Mann's camp stands clear of the cracks: a craft placed there has its whole span on whole ice", () => {
+  const camp = SITES.find((s) => s.body === "mann")!;
+  const q = siteDir(camp) as V3;
+  const { along, across } = ways(q);
+  let near = 0;
+  for (let x = -12; x <= 12; x++)
+    for (let y = -12; y <= 12; y++) expect(mannCrevasse(at(at(q, along, x), across, y), 0.3, 0.05, mR)).toBe(0);
+  // (and the test sees cracks: there are some within 200 m)
+  for (let x = -200; x <= 200; x += 2)
+    for (let y = -200; y <= 200; y += 2) if (mannCrevasse(at(at(q, along, x), across, y), 0.3, 0.05, mR) > 0.5) near++;
+  expect(near).toBeGreaterThan(0);
 });
