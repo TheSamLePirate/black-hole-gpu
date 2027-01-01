@@ -1,10 +1,10 @@
 {
  "domain": "soho",
  "text": "SOHO's visit: soho/visit.ts SohoVisit (start, stop, next, prev, toChapter, toggle, hold, pick, goDate, setExplode, setFill, turn, tick), soho/api.ts's verbs, the Earth's shadow",
- "date": "2026-12-28T11:26:04.381Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T10:53:35.522Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "runnervmee2he",
+ "host": "ip-10-0-136-5",
  "mutants": 157,
  "killed": 144,
  "score": 0.9172,

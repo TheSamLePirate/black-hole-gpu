@@ -1,10 +1,10 @@
 {
  "domain": "heli-aids",
  "text": "the helicopters' aids: controller/heliaids.ts (heliRecover, heliHome, heliField, heliTour, tourOn, stripOn, shieldOn, heliHelp, helpOn, heliGuard), heli/nav.ts (keepClear, tourStep, glidesTo, stripCost, clearStrip), heli/afcs.ts fallen (its autorotation flown by itself)",
- "date": "2026-12-28T11:29:39.199Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T11:07:03.398Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "runnervmee2he",
+ "host": "runnervmtxfie",
  "mutants": 77,
  "killed": 75,
  "score": 0.974,

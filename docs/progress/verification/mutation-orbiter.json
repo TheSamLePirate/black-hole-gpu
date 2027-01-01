@@ -1,84 +1,33 @@
 {
  "domain": "orbiter",
- "text": "the Shuttle's systems: shuttle/systems.ts (power, stepOrbiter, doorsStep, lights, safe, safed, discharge, configure), controller/orbiter.ts (phaseOf, orbiterStep, engineer)",
- "date": "2026-12-26T07:42:37.769Z",
- "commit": "c09462230",
- "dirty": true,
- "host": "MacBook-Pro-de-olivier",
- "mutants": 182,
- "killed": 174,
- "score": 0.956,
+ "text": "the Shuttle's systems: shuttle/systems.ts (power, stepOrbiter, doorsStep, lights, safe, safed, discharge, configure), controller/orbiter.ts (phaseOf, orbiterStep, engineer); its navigation (stepNav, navLoads) and its radios (sBand, stepKu)",
+ "date": "2026-12-31T12:11:55.632Z",
+ "commit": "9d63554",
+ "dirty": false,
+ "host": "runnervmee2he",
+ "mutants": 262,
+ "killed": 262,
+ "score": 1,
  "threshold": 0.9,
  "verify": [
-  "bun test tests/shuttle-systems.test.ts",
+  "bun test --bail tests/orbiter-rules.test.ts",
+  "bun test tests/shuttle-systems.test.ts tests/shuttle-radios.test.ts tests/shuttle-navigation.test.ts",
   "bun test tests/shuttle-systems-flight.test.ts",
   "env ORBITER_DEPTH=2 bun test tests/verify/orbiter-explore.test.ts"
  ],
- "equivalent": [],
- "survivors": [
+ "equivalent": [
   {
-   "id": "guard-disabled:shuttle/systems.ts:415:power:!src.length",
+   "id": "guard-disabled:shuttle/systems.ts:574:power:!src.length",
    "file": "src/shuttle/systems.ts",
-   "line": 415,
-   "op": "guard-disabled",
-   "before": "!src.length",
-   "after": "false"
+   "line": 574,
+   "why": "a bus with no source: without the guard its share is infinite, given to no cell (the loop on the sources is empty), and its volts are max(−∞ − the line, 0) = 0, as with it"
   },
   {
-   "id": "statement-removed:shuttle/systems.ts:785:stepOrbiter:y.oil = near(y.oil, burns ? 190 : S.warm",
-   "file": "src/shuttle/systems.ts",
-   "line": 785,
-   "op": "statement-removed",
-   "before": "y.oil = near(y.oil, burns ? 190 : S.warm.elevon[0]!, burns ? 500 : 7200, dt);",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:shuttle/systems.ts:822:stepOrbiter:C.inO2 = (flowO2 / dt) * 3600 * 2.205;",
-   "file": "src/shuttle/systems.ts",
-   "line": 822,
-   "op": "statement-removed",
-   "before": "C.inO2 = (flowO2 / dt) * 3600 * 2.205;",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:shuttle/systems.ts:545:lights:add(\n    \"apu-overspeed\",\n    S.apus.som",
-   "file": "src/shuttle/systems.ts",
-   "line": 545,
-   "op": "statement-removed",
-   "before": "add(\n    \"apu-overspeed\",\n    S.apus.some((a) => a.over),\n  );",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:controller/orbiter.ts:132:orbiterStep:this.ascent",
-   "file": "src/controller/orbiter.ts",
-   "line": 132,
-   "op": "guard-disabled",
-   "before": "this.ascent",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:controller/orbiter.ts:132:orbiterStep:O.rtls = this.ascent.abort?.mode === \"rt",
-   "file": "src/controller/orbiter.ts",
-   "line": 132,
-   "op": "statement-removed",
-   "before": "O.rtls = this.ascent.abort?.mode === \"rtls\";",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:controller/orbiter.ts:133:orbiterStep:phase !== \"entry\"",
-   "file": "src/controller/orbiter.ts",
-   "line": 133,
-   "op": "guard-disabled",
-   "before": "phase !== \"entry\"",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:controller/orbiter.ts:133:orbiterStep:O.rtls = false;",
-   "file": "src/controller/orbiter.ts",
-   "line": 133,
-   "op": "statement-removed",
-   "before": "O.rtls = false;",
-   "after": ";"
+   "id": "guard-disabled:shuttle/radios.ts:119:stepKu:K.gone",
+   "file": "src/shuttle/radios.ts",
+   "line": 119,
+   "why": "the dish cut away: its track and its search were put to rest as it went; without the guard, `dish()` — which reads K.gone first — puts them to rest again, and nothing else moves"
   }
- ]
+ ],
+ "survivors": []
 }

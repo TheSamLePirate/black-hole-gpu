@@ -20,6 +20,8 @@ import { VESSELS } from "../../src/vessels";
 //   AARL-12 TURNS   the tanker held straight behind its hose; its turn told once, the way it goes, and its end
 //   AARL-13 JOINED  the hose's stage begun clean: its clock, its aim, its integrals, the intercept let go, said
 //   AARL-14 ENDS    the tanker lost or another craft taken: over at once; over for no other reason
+//   AARL-15 COMMAND (aar-steps-explore.test.ts, one step asked from a frozen state) the last metres' climb, bank and throttle: past a
+//                   bound, a reading twice as far asks no more; within it, the right way; a number, whatever the speeds read
 const D = Math.PI / 180;
 const clamp = (x: number, a: number, b: number) => Math.min(Math.max(x, a), b);
 type Law = CameraController["aarJet"];
@@ -109,6 +111,7 @@ export function judgeLaw(c: CameraController, said: string[], bad: (id: string, 
     // AARL-10, the speed read: over the time it was moved by, eased over 0.3 s
     if (A.lastDt !== dt) bad("AARL-10:BOUNDS", "the step's time not kept");
     const P = c.combatPlayer();
+    if (P && !A.lastP?.every((x, k) => near(x, P.p[k]!))) bad("AARL-10:BOUNDS", "the place read not kept: no speed of its own");
     if (P && was.vel && was.lastP && was.lastDt)
       for (let k = 0; k < 3; k++) {
         const raw = (P.p[k]! - was.lastP[k]!) / was.lastDt;

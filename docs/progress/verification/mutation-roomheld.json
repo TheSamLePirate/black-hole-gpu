@@ -1,10 +1,10 @@
 {
  "domain": "roomheld",
  "text": "our craft held by its autopilot while another player is followed: game/heldcraft.ts (begin, step, end), game/heldpilot.ts (fighting, cannotHold, holdNow, reliefAhead, the guard)",
- "date": "2026-12-30T20:20:08.429Z",
- "commit": "18383be31",
+ "date": "2026-12-31T12:00:32.926Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "mini-de-olivier.home",
+ "host": "ip-10-0-136-209",
  "mutants": 121,
  "killed": 121,
  "score": 1,

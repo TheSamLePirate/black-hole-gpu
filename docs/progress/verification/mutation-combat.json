@@ -1,8 +1,8 @@
 {
  "domain": "combat",
  "text": "the fight: controller/combat.ts combatStart, combatEnd, combatTrigger (the triggers, the weapons' rule, the end)",
- "date": "2026-12-28T11:38:49.397Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T11:51:03.730Z",
+ "commit": "9d63554",
  "dirty": false,
  "host": "runnervmee2he",
  "mutants": 46,

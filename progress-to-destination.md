@@ -54,6 +54,9 @@ non publiés ([VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §16).
 
 **Calculs du processeur (29 déc., mini M1)** — la forêt d’Edmunds se place hors de l’image : pire image de 140–197 à 85–87 ms, mêmes arbres ; à l’arrivée à Nice, l’eau des tuiles se calcule presque quatre fois plus vite (2,7 → 0,7 s), à résultat identique. En vol, la cadence ne change pas. Un blocage du calcul des tuiles, vu trois fois sous le profileur, n’est pas revenu en huit arrivées depuis sa correction ; cause probable, pas prouvée.
 
+**La file du labo (1er janv.)** — Un essai déjà rouge ne se rejoue plus à l'identique, l'attente dans la file ne mange plus le délai d'un test, et une mesure de vitesse n'a plus de
+tests pour voisins ; l'outil refuse une machine que Sam a réservée. Rien encore de mesuré en usage réel. La suite : [PLAN-ORCHESTRATEUR-E2E](docs/PLAN-ORCHESTRATEUR-E2E.md).
+
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
 le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. Le banc de mutation nomme tous ses domaines en échec ; les onze qui étaient tombés sont réparés, sept à 100 % (30 déc.). La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
 
@@ -402,6 +405,80 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2027-01-01 17:10 UTC — La file graphique sert à tout projet du labo, sans le dépôt du jeu (outillage, §15)
+
+- Contribution à la destination : les mesures du jeu ne sont plus faussées par un programme d'un autre projet, ni l'inverse. Aucun effet sur le jeu. Demande de Sam.
+- Réalisé (`scripts/lab-run.ts`, [FILE-LABO.md](docs/FILE-LABO.md)) :
+  - `--after-measure` : une compilation ou des tests attendent la fin d'une mesure, et rien d'autre ;
+  - `--now "<qui>"` : une partie devant quelqu'un part tout de suite, personne ne démarre avant sa fin, une mesure en cours finit marquée gâchée (code 78) ;
+  - `--install`, ici ou sur l'autre Mac : l'outil, sa page et les réservations posés ensemble, file vide seulement ;
+  - le refus d'un même échec voit aussi le programme compilé que git ignore ; une machine réservée ne refuse pas ce qui s'y lance sur place.
+- Preuves : `tests/lab-projects.test.ts`, neuf cas avec la copie installée seule, dans un faux projet (un autre git, un programme factice), chacun avec le voisin qui ne doit pas être retenu.
+- Mesuré (M1 Max, médiane de 7, file vide, programme vide) : 0,25 s ajoutées à un essai, 0,04 s à une compilation, 0,14 s à une partie.
+- Non vérifié : aucun vrai programme graphique. Installé et vérifié sur kerr-mini avec une commande vide ; une bibliothèque ignorée par git et non nommée dans la commande n'est pas vue.
+- Suite : installation sur le MacBook avec la coordination.
+
+### 2027-01-01 17:05 UTC — La file du labo refuse de refaire, d'attendre pour rien et de gêner une mesure (lot OR0 ; outillage, §8 et §15)
+
+- Contribution à la destination : des mesures et des e2e qu'on peut croire, et moins d'heures perdues avant chaque preuve. Aucun effet sur l'image ni sur le jeu.
+- Réalisé ([PLAN-ORCHESTRATEUR-E2E](docs/PLAN-ORCHESTRATEUR-E2E.md), lot OR0, d'après l'[analyse du 1ᵉʳ janvier](docs/ANALYSE-PROCESS-DEV-2027-01-01.md)) :
+  - un outil du dépôt lancé dans un `lab-run` ne s'attend plus lui-même (`scripts/lib/chrome-lock.ts`, repris de la session Cartes, `562eba058`) ;
+    un arbre plus ancien qui s'y bloquerait encore est arrêté en quelques secondes, code 76 ;
+  - la même demande sur le même contenu, déjà rouge, est refusée, code 77 ; `--again "<raison>"` la rejoue (`scripts/lib/tree.ts`, `e2e-journal.ts`) ;
+  - le délai d'un test court ne s'écoule plus pendant l'attente dans la file (`tests/e2e/lib/live-preload.ts`) ;
+  - les tests, explorateurs et mutations attendent la fin d'une mesure de vitesse tenue par la file (`scripts/lib/calm.ts`) ;
+  - une machine réservée par Sam est refusée par l'outil (`~/.kerr-lab/politique.json`, `lab-policy.ts`) ;
+  - `lab-run --install` et `--version` : la copie commune est remplacée d'un coup, l'ancienne gardée.
+- Preuves : tests unitaires, chaque défaut injecté et son contraire (`tests/lab-run.test.ts`, `lab-tree`, `lab-calm`, `chrome-lock`, `e2e-journal`). Un e2e avec un vrai Chrome (`pause`, M1 Max) : environ 9 min d'attente dans la file, puis 5 tests verts.
+- Non vérifié : le chemin à distance (kerr-mini est réservé à un autre projet de Sam), le temps gagné en usage réel. Le serveur d'un e2e se construit maintenant en tenant la file :
+  quelques secondes de plus par lancement, non mesurées. La durée écrite au journal des verdicts compte encore l'attente (562 s pour `pause`).
+- Limites : rien n'empêche encore les lancements de nuit, le cloud ni deux charges IGN à la fois ; ces refus viennent avec le lot OR4.
+- Suite : installation de la copie commune, puis lot CI1 (répartition des tests en CI).
+
+### 2027-01-01 14:35 UTC — Étude : un relief fin au zoom (§7, §8)
+
+- Contribution à la destination : une finesse choisie par ce que l'on voit à l'écran, pas par la distance seule, sans toucher au sol de contact.
+- Réalisé : [ETUDE-ZOOM-2027-01-01](docs/ETUDE-ZOOM-2027-01-01.md), une page, lue dans le code ; planches du [Cervin de près ou de loin](docs/progress/cadrages/cervin-pres-ou-loin.jpg) et du [passage actuel de la vague de Miller](docs/progress/cadrages/miller-passage-actuel.jpg).
+- Preuves : documenté seulement. Les coûts sont estimés, aucun n'est mesuré.
+- Limites : aucune ligne de rendu écrite ; à confirmer en premier, que le noyau qui éclaire le sol n'a pas à être recompilé.
+- Prochaine étape : Sam décide du lot Z1 (le Cervin, vue A).
+
+### 2027-01-01 13:45 UTC — Second essai de cadrage : la Lune sur le Cervin, la vague géante de Miller (§19)
+
+- Contribution à la destination : deux vues de la galerie qui montrent ce qu'elles nomment.
+- Réalisé : images du second essai, dessinées sur le MacBook par la file ([Cervin](docs/progress/cadrages/essai-2-cervin.jpg), [Miller](docs/progress/cadrages/essai-2-miller.jpg)) ; scènes d'essai sur `essai/cadrages`, à ne pas fusionner.
+- Preuves : observé sur ces images ; aucun coût mesuré.
+- Limites : rien de changé dans le jeu, Sam choisit. La vague de Miller avance d'environ 24 m/s : partie de 3 km, elle atteindrait la caméra en deux minutes environ (calculé, pas vu). Mann : premier essai de fentes presque invisible au premier plan, un autre est en file.
+- Prochaine étape : réponse de Sam, puis les scènes, leurs vignettes et leurs images du titre.
+
+### 2027-01-01 13:15 UTC — Ravitaillement : ce que la loi peut demander dans les derniers mètres est borné et jugé (§15)
+
+- Contribution à la destination : une preuve de plus sur le vrai code, assez courte (1,5 s) pour passer en premier au banc de mutation.
+- Réalisé (`feat/cadrages`) : AARL-15 dans `tests/verify/aar-steps-explore.test.ts`. Depuis un état figé, la loi répond à des lectures changées : au-delà d'une borne, un écart double ne demande pas plus ; en deçà, la correction va du bon côté ; la pente demandée reste un nombre, dans les limites du jet. Le juge vérifie aussi que la position lue est gardée. Aucun code du jeu changé, aucun défaut du jeu trouvé.
+- Preuves (MacBook) : 9 tests verts en 52 s. Les 11 défauts que la preuve pas à pas laissait passer (`aar.ts`, lignes 454 à 484) sont vus. Deux défauts injectés vus dans le test.
+- Limites : 89 défauts d'`aar-law` sur 153 ne sont pas rejugés avec l'explorateur entier ; le score de 36,6 % reste le dernier mesuré.
+- File du labo, réparée dans le même lot : un outil du dépôt lancé dans un `lab-run` attendait le verrou que son propre paquet tenait (6 min perdues ce jour-là). Il passe maintenant, si ce `lab-run` est vivant, tient le verrou et compte parmi ses parents ; sinon il attend comme avant (`chrome-lock.ts insideLabRun`, [E2E](docs/E2E.md) §2, `tests/lab-run.test.ts`). La copie installée dans `~/.kerr-lab/bin` n'est pas refaite : l'outil qui attend est celui de chaque arbre.
+- Prochaine étape : le score de la nuit GitHub, puis ses survivants.
+
+### 2027-01-01 12:52 UTC — Les scores de mutation de la nuit du 31 décembre ramenés, planchers relevés (§15)
+
+- Contribution à la destination : les preuves tiennent leur niveau ; un domaine ne redescend plus sous ces scores.
+- Réalisé : `bun scripts/mutate.ts --fetch` sur la nuit GitHub [52950577400](https://github.com/TheSamLePirate/black-hole-gpu/actions/runs/52950577400) (`9d63554b8`), 45 domaines sur 45, aucun sous son plancher.
+- Preuves (mesuré par la CI) : attendu puis obtenu, `obc` 100 et 100 %, `orbiter` 100 et 100 %, `sound` 99,0 et 99,0 %, `ascent` 98,1 et 98,1 % ; `drone` 100 % (764 sur 764), `heli` 99,5 et 99,5 % (843 sur 847). Planchers nouveaux : `obc`, `crew-craft`, `padroom`, `pupitre`, `roomheld`, `roomheli` ; relevés : `ascent`, `drone`, `dronenet`, `heli`, `launchpad`, `orbiter`, `rooms`, `sound`, `vessels`.
+- Limites : trois domaines sous les 90 %, tenus à leur plancher : `aar-law` 36,6 % (mesuré avant la preuve pas à pas), `combat` 47,8 %, `craft-guards` 86,7 %.
+- Prochaine étape : le score d'`aar-law` avec sa nouvelle preuve.
+
+### 2026-12-31 05:05 UTC — Les câbles des ponts se voient de loin (§8, §19 ; branche `fix/cables-fins`)
+
+- Contribution à la destination : un détail plus fin que le pixel reste lisible et stable, sans passe de plus.
+- Réalisé : le tirage des pixels d'un câble passe du hasard à un sur trois, chacun à son tour (`src/system/scenery-raster.ts`) ; deux câbles par point au Golden Gate. Fusionné avec les mesures de la surface de la mer (`docs/surface-mesuree`). La règle de Sam sur la musique des films est en tête de VIDEOS-PROMO.
+- Preuves : e2e `bridge-cables` sur kerr-mini, quatre distances, fixe et en mouvement, l'ancien tirage vu en défaut ; `tests/thin-lines`, `tests/bridge-cable-raster`. Accord de Sam sur l'image.
+- Mesuré (kerr-mini) : +0,20 et +0,26 ms avec un pont en vue. Sans pont, l'ancien et le nouveau tirage du même code ne diffèrent pas (−0,03 et +0,08 ms).
+- Mesuré (M1 Max, 1er janvier 2027, quatre passages partis « Nominal ») : sans pont, neuf 22,9 et 21,7 ms, ancien 23,0 et 23,1 ms. **Aucun surcoût vu** ; la scène varie de plus de 1 ms d'un lancement à l'autre, l'écart sous 0,1 ms n'est donc pas prouvé. kerr-mini non mesuré sans pont contre l'ancien code.
+- **« 68 → 32 % » à 1,5 km est périmé** (1er janvier 2027) : l'essai lisait un rectangle qui dépassait le câble principal et comptait le ciel comme des trous. Chaque suspente est lue sous son câble (`tests/e2e/lib/bridge-window.ts`, témoins dans `tests/thin-lines`). Mesuré de nouveau sur M1 Max, `33e86c2a6`, quatre distances, fixe et en mouvement : 0 à 2 % de manque, contre 21 à 52 % avec l'ancien tirage dès 700 m ; [planche](docs/progress/bridge-cables/golden-gate-avant-apres-2027-01-01.jpg), tableau dans PROBLEMES-A-REGLER.
+- Limites : léger quadrillage aux haubans de Normandie, scintillement en mouvement non mesuré ; Millau à 2 km varie un peu plus qu'avant, caméra fixe (1,3 → 2,4 niveaux sur 255), son éventail enfin dessiné en entier ; les lignes électriques inchangées dans le code, sans prise d'image.
+- Suite : la recherche du blocage en orbite sous Linux, sans allumage avant l'accord de Sam.
 
 ### 2026-12-31 05:10 UTC — La loi du ravitaillement jugée à chaque pas ; départ des e2e mesuré ; cadrages en pause (§15, §19)
 

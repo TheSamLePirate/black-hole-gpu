@@ -1,10 +1,10 @@
 {
  "domain": "missions",
  "text": "the missions' engine (game/mission.ts missionStep: every objective kind and trigger — mission-explore and mission-kinds-explore —; no strictness flip on a distance, a height over the ground or the Sun's share hidden) and the refuelling's hose (game/aar.ts aarStep: no strictness flips — its comparisons are against continuous measures, a flip changes only an exact tie)",
- "date": "2026-12-28T11:30:19.279Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T11:19:54.717Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "runnervmee2he",
+ "host": "runnervmtxfie",
  "mutants": 156,
  "killed": 155,
  "score": 0.9936,

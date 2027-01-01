@@ -1,8 +1,8 @@
 {
  "domain": "guidance",
  "text": "the aircraft's automations: controller/guidance.ts (arbiter, table), every guidanceRefusal and takeGuidance call, controller/release.ts",
- "date": "2026-12-28T12:41:35.879Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T12:39:31.661Z",
+ "commit": "9d63554",
  "dirty": false,
  "host": "runnervmee2he",
  "mutants": 118,

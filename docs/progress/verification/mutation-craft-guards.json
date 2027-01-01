@@ -1,8 +1,8 @@
 {
  "domain": "craft-guards",
  "text": "the orders' craft guards and their spacecraft's side: controller/ring.ts ringSet, pilotcmd.ts pilotAutoCmd (its spacecraft half: the aircraft's landing and take-off orders are the guidance's and the crew's), refuel.ts refuelFromDocked (its transfer: tests/propellant.test.ts, a docked assembly)",
- "date": "2026-12-28T11:26:11.222Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T12:02:35.123Z",
+ "commit": "9d63554",
  "dirty": false,
  "host": "runnervmee2he",
  "mutants": 15,

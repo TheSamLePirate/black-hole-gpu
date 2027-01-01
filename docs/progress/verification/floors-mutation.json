@@ -15,9 +15,8 @@
    "from": "run 52284179675, e9c926fe6"
   },
   "ascent": {
-   "score": 0.7037,
-   "from": "run 52284179675",
-   "why": "premier plancher, 28 déc. 2026"
+   "score": 0.9811,
+   "from": "run 52950577400, 9d63554b8"
   },
   "bailout": {
    "score": 0.9655,
@@ -41,13 +40,17 @@
    "score": 1,
    "from": "run 52284179675, e9c926fe6"
   },
+  "crew-craft": {
+   "score": 0.9583,
+   "from": "run 52950577400, 9d63554b8"
+  },
   "drone": {
-   "score": 0.9725,
-   "from": "run 52284179675, e9c926fe6"
+   "score": 1,
+   "from": "run 52950577400, 9d63554b8"
   },
   "dronenet": {
-   "score": 0.9697,
-   "from": "run 52284179675, e9c926fe6"
+   "score": 0.9714,
+   "from": "run 52950577400, 9d63554b8"
   },
   "escape": {
    "score": 1,
@@ -70,8 +73,8 @@
    "from": "run 52284179675, e9c926fe6"
   },
   "heli": {
-   "score": 0.9306,
-   "from": "run 52284179675, e9c926fe6"
+   "score": 0.9953,
+   "from": "run 52950577400, 9d63554b8"
   },
   "heli-aids": {
    "score": 0.974,
@@ -86,8 +89,8 @@
    "from": "run 52284179675, e9c926fe6"
   },
   "launchpad": {
-   "score": 0.9292,
-   "from": "run 52284179675, e9c926fe6"
+   "score": 1,
+   "from": "run 52950577400, 9d63554b8"
   },
   "lesson": {
    "score": 1,
@@ -105,10 +108,17 @@
    "score": 1,
    "from": "run 52284179675, e9c926fe6"
   },
+  "obc": {
+   "score": 1,
+   "from": "run 52950577400, 9d63554b8"
+  },
   "orbiter": {
-   "score": 0.8365,
-   "from": "run 52093039979",
-   "why": "premier plancher : le dernier score jugé, la nuit du 27 déc. 2026"
+   "score": 1,
+   "from": "run 52950577400, 9d63554b8"
+  },
+  "padroom": {
+   "score": 1,
+   "from": "run 52950577400, 9d63554b8"
   },
   "pcd": {
    "score": 1,
@@ -118,14 +128,25 @@
    "score": 1,
    "from": "run 52284179675, e9c926fe6"
   },
+  "pupitre": {
+   "score": 1,
+   "from": "run 52950577400, 9d63554b8"
+  },
   "race": {
    "score": 1,
    "from": "run 52284179675, e9c926fe6"
   },
+  "roomheld": {
+   "score": 1,
+   "from": "run 52950577400, 9d63554b8"
+  },
+  "roomheli": {
+   "score": 0.973,
+   "from": "run 52950577400, 9d63554b8"
+  },
   "rooms": {
-   "score": 0.8718,
-   "from": "run 52284179675",
-   "why": "premier plancher, 28 déc. 2026"
+   "score": 1,
+   "from": "run 52950577400, 9d63554b8"
   },
   "scanner": {
    "score": 1,
@@ -152,17 +173,16 @@
    "from": "run 52284179675, e9c926fe6"
   },
   "sound": {
-   "score": 0.9801,
-   "from": "run 52284179675, e9c926fe6"
+   "score": 0.9901,
+   "from": "run 52950577400, 9d63554b8"
   },
   "track": {
    "score": 1,
    "from": "run 52284179675, e9c926fe6"
   },
   "vessels": {
-   "score": 0.2222,
-   "from": "run 52284179675",
-   "why": "premier plancher, 28 déc. 2026 : 24 tués, le code ajouté depuis n'a pas son test"
+   "score": 1,
+   "from": "run 52950577400, 9d63554b8"
   }
  }
 }

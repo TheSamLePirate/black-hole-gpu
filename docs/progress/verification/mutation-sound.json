@@ -1,13 +1,13 @@
 {
  "domain": "sound",
  "text": "the sound: audio/mixer.ts (mixOf, gainsOf), audio/console.ts SoundConsole, audio/alarms.ts AlarmBoard, audio/alarmdesk.ts AlarmDesk, audio/voicegroup.ts VoiceGroup, a320/sound/alarms.ts CraftAlarms, audio/director.ts alarmFrame, audio/engine.ts's mute, holds, busses, alarm tone and end of frame (no strictness flip on the audio clock)",
- "date": "2026-12-28T11:23:00.384Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T10:49:05.637Z",
+ "commit": "9d63554",
  "dirty": false,
  "host": "runnervmee2he",
- "mutants": 201,
- "killed": 197,
- "score": 0.9801,
+ "mutants": 203,
+ "killed": 201,
+ "score": 0.9901,
  "threshold": 0.9,
  "verify": [
   "bun test tests/sound-console.test.ts tests/sound-alarms.test.ts",
@@ -17,35 +17,19 @@
  "equivalent": [],
  "survivors": [
   {
-   "id": "guard-disabled:audio/engine.ts:522:SoundEngine.sleepSoon:this.offline || this.sleepTimer",
+   "id": "guard-disabled:audio/engine.ts:537:SoundEngine.hold:on === this.holders.has(who)",
    "file": "src/audio/engine.ts",
-   "line": 522,
-   "op": "guard-disabled",
-   "before": "this.offline || this.sleepTimer",
-   "after": "false"
-  },
-  {
-   "id": "guard-disabled:audio/engine.ts:532:SoundEngine.hold:on === this.holders.has(who)",
-   "file": "src/audio/engine.ts",
-   "line": 532,
+   "line": 537,
    "op": "guard-disabled",
    "before": "on === this.holders.has(who)",
    "after": "false"
   },
   {
-   "id": "guard-disabled:audio/engine.ts:626:SoundEngine.duck:on === this.ducks.has(by)",
+   "id": "guard-disabled:audio/engine.ts:631:SoundEngine.duck:on === this.ducks.has(by)",
    "file": "src/audio/engine.ts",
-   "line": 626,
+   "line": 631,
    "op": "guard-disabled",
    "before": "on === this.ducks.has(by)",
-   "after": "false"
-  },
-  {
-   "id": "guard-disabled:audio/engine.ts:2356:SoundEngine.settle:!ctx || !this.running",
-   "file": "src/audio/engine.ts",
-   "line": 2356,
-   "op": "guard-disabled",
-   "before": "!ctx || !this.running",
    "after": "false"
   }
  ]

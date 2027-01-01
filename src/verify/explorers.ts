@@ -109,7 +109,8 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
   },
   {
     file: "aar-steps-explore.test.ts",
-    title: "La loi du ravitaillement jugée à chaque pas : mains du pilote, ⌫, attentes, plein, visée, affichages, fins (AARL-5…14)",
+    title:
+      "La loi du ravitaillement jugée à chaque pas : mains du pilote, ⌫, attentes, plein, visée, affichages, fins, bornes du calcul (AARL-5…15)",
     lot: "V7",
     guards: ["src/controller/aar.ts", "src/game/aar.ts", "src/controller/release.ts"],
   },

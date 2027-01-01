@@ -80,11 +80,37 @@ bun scripts/lab-run.ts --host kerr-mini --label "kerr-rust: référence" --max 1
 - On the mini it is a job of the remote runner: the GPU queue, then the same lock. `remote.ts status | logs <id> -f | cancel <id>` read it, and
   `remote.ts fetch <id>` brings back what it wrote in the folder it started in (`$PWD`).
 - `lab-monitor` and the dashboard show its label as the holder; each run leaves its line in the journal of verdicts.
-- Another repository calls the installed copy, `~/.kerr-lab/bin/file-labo` (same options); it is remade after a change here:
-  `bun build scripts/lab-run.ts --target bun --outfile ~/.kerr-lab/bin/lab-run.js`.
-- One `lab-run` around a whole script, not one per picture; a `lab-run` inside another does not wait for its parent.
+- **Another repository calls the installed copy**, `~/.kerr-lab/bin/file-labo` (same options), and reads its page, [FILE-LABO.md](FILE-LABO.md),
+  installed beside it: nothing of this repository is needed there. Remade after a change here, the queue empty (else 75):
+  `bun scripts/lab-run.ts --install`, and `--install --host kerr-mini` for the other Mac (the one before kept as `lab-run.previous.js`;
+  `file-labo --version` says its commit). A machine reserved refuses what another Mac sends, not what is started on it.
+- **In front of someone who plays or watches: `--now "<who>"`.** It starts at once, nobody else starts until it ends (`--max` 240 by default), and a
+  measure under way is marked spoiled: it ends with 78 and is not counted as its own failure.
+- **Heavy work of the processor: `--after-measure -- <command>`** waits for the end of a measure only, and holds nothing (0.04 s otherwise).
+- One `lab-run` around a whole script, not one per picture. What is started inside goes through without waiting — another `lab-run`, and since
+  1 Jan 2027 this repository's own tools (`check-wgsl.ts`, `title-stills.ts`, any e2e) —, as long as that `lab-run` lives, holds the lock and is
+  one of its parents (`chrome-lock.ts inside`): its name in the environment is not enough. Run them one after the other: nothing keeps
+  two Chromes of one packet apart. **A tree older than this fix** waits there for the lock its own packet holds: `lab-run` sees it
+  and ends the packet in seconds, exit 76 (1 Jan 2027: 41 min of the Mac in four packets, each until its `--max`). Merge main there, or put
+  `export KERR_CHROME_LOCK=0` at the head of the packet's script.
 - The lock keeps other windows away, not compilers. A **measure** of speed adds `--calm`: its turn come, it waits for the load to go under 4
-  (5 min at most), else it does not run (exit 75). Announce it to whoever coordinates, who keeps the compilers still.
+  (5 min at most), else it does not run (exit 75). While it holds the Mac, this repository's heavy tools — `check:tests`, the pre-push, the
+  explorers, the mutation bench — wait for its end by themselves ([calm.ts](../scripts/lib/calm.ts); `KERR_NOT_CALM=1` starts all the same and
+  says the measure is spoiled). `tsc`, a build and the other repositories do not know it: announce the measure to whoever coordinates.
+
+**The rules of the queue since 1 January 2027** ([PLAN-ORCHESTRATEUR-E2E](PLAN-ORCHESTRATEUR-E2E.md), OR0):
+
+- **A test's time limit starts once the Mac is its.** The turn is taken before any test begins, by bun's own preload
+  ([live-preload.ts](../tests/e2e/lib/live-preload.ts)): `bun run e2e`, a bare `E2E=1 bun test …`, a job on the mini. Before, the wait was inside
+  the first test: 7 min of queue, nothing drawn, a red. The process keeps its turn to its end; `bun run e2e` of more than five files plays
+  them one process each, the turn given back between two: a measure waiting in the queue may pass in the middle. A limit put around the whole command (`timeout 420 bun run e2e …`) still counts the wait.
+- **The same red is not played twice.** Nothing changed in the tree, the command or its variables since it failed on this machine: refused
+  before the queue, exit 77, with the reason of the first red. Change what failed, or say what the try is for: `--again "<why>"`. What may pass
+  by itself (Chrome did not start, the network, a run stopped) has one more try; a `lab-run`'s command, two tries — it may read what git ignores.
+- **A verdict says what was played**: `tree`, the content of the files, those not committed too (Markdown left out); `ask`, what was asked. A
+  changed copy sent to kerr-mini is now written `dirty`.
+- **A machine Sam reserves is closed**: `~/.kerr-lab/politique.json`, `{"reserved": {"kerr-mini": {"for": "…", "said": "…"}}}` — `remote.ts run`
+  and `lab-run --host` refuse it. Only Sam lifts it. `lab-run --install` writes the file where there is none, kerr-mini reserved.
 
 So you **never** start two browser runs on the same Mac expecting them to run side by side. Use both
 Macs: one batch here, one there.
@@ -171,7 +197,7 @@ How it shows, and how to override it:
   (`remote.ts run --hold 20` / `bun run e2e --remote --hold 20 …`).
 - Measurement scripts (`bench.ts`, `trace-ab.ts`, `gallery.ts`, `quality.ts`, `check-wgsl.ts`) are always
   headless: a window's frame rate follows the display. They still take the lock.
-- `KERR_CHROME_LOCK=0` skips the lock — only on a machine with nothing else rendering (a CI runner).
+- `KERR_CHROME_LOCK=0` skips the lock — only on a machine with nothing else rendering (a CI runner), or inside a `lab-run` of a tree from before 1 Jan 2027.
 
 Checking the lab before a campaign:
 
@@ -376,7 +402,7 @@ page** — a unit test, faster, for autopilot logic.
 | `E2E_WMS_SPACING=keep` | a zone's download in the player's pace. By default since 17 Nov 2026 (PLAN-J8 J8-9, the render session's terms), a Service Worker's boot with the disk serving (`on`, `offline`; never `refresh`) gets « the WMS-R's spacing lifted: the data come from the e2e's disk » — `App.boot` sets the page global `__e2eWmsSpacingLifted` before any page (`app.wmsSpacingLifted`), the zones pass it with each batch (`pwa-zones.ts` `wmsSpacingLifted`), the worker skips its 125 ms WMS-R spacing (`sw.ts` `gentle`) and nothing else (`ZONE_PARALLEL`, the batches as they are); a grid missing from the disk still reaches the IGN 125 ms apart (`lib/earth-cache.ts`). A player never has it. `keep` (or `App.boot({ wmsSpacing: "keep" })`) keeps the spacing. Witness `j8-wms-spacing.e2e.test.ts`: the same 200 WMS-R chains, the same 7 337 889 bytes, 25.7 s spaced against 1.1 s lifted (this Mac, 17 Nov 2026) |
 | `KERR_EARTH_DATA=<dir>` | the folder (else `~/.kerr-lab/config.json` `earthData`, else `~/Documents/DEV/earth-data`; on kerr-mini `~/kerr-lab/earth-data`) |
 | `CHROME=<path>` | another Chrome binary |
-| `KERR_CHROME_LOCK=0` | no lock (dedicated machine only) |
+| `KERR_CHROME_LOCK=0` | no lock (a dedicated machine; inside a `lab-run`, no longer needed) |
 | `UPDATE=1` | `golden.e2e.test.ts` re-records `tests/e2e/golden/flights.json` (compare with the previous one before keeping it) |
 | `RATCHET=update` | `s5.e2e.test.ts` rewrites its test-id ratchet |
 | `SHOT=<file>`, `HUD_BOXES=1` | some tests' screenshots / HUD box dump |

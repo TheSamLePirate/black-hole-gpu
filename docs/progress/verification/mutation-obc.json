@@ -1,0 +1,18 @@
+{
+ "domain": "obc",
+ "text": "the on-board computer's commands: obc/authority.ts (take, give, refusal), obc/craft.ts (orderCall, modeCall), obc/sim-adapter.ts (activityOf, apFlies, executeCommand, pilotTakes), obc/bh-rpc.ts guestRefusal, obc/ai-credit.ts (open, spentOut), obc/host-commands.ts askWithin",
+ "date": "2026-12-31T10:57:24.245Z",
+ "commit": "9d63554",
+ "dirty": false,
+ "host": "ip-10-0-137-250",
+ "mutants": 59,
+ "killed": 59,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test --bail tests/obc-craft.test.ts tests/obc-rpc.test.ts tests/obc-guest-calls.test.ts tests/obc-guard.test.ts tests/obc-credit.test.ts",
+  "env OBC_DEPTH=2 bun test --bail tests/verify/obc-explore.test.ts"
+ ],
+ "equivalent": [],
+ "survivors": []
+}
