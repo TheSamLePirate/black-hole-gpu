@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { LAB_DIR } from "./lib/chrome-lock";
 import { dropGitEnv } from "./lib/git-env";
+import { afterMeasure } from "./lib/calm";
 
 const ZERO = /^0+$/;
 /** the checkout this script lives in: its node_modules are lent to the revision's worktree */
@@ -286,6 +287,7 @@ async function main() {
       ? [{ sha: (await $`git rev-parse ${process.argv[i + 1]!}`.quiet().text()).trim(), base: originMain }]
       : revisionsToCheck(parsePushLines(await Bun.stdin.text()), originMain);
   if (!revs.length) return 0;
+  await afterMeasure("pre-push");
   let ok = true;
   for (const r of revs) ok = (await checkRevision(r.sha, r.base)) && ok;
   try {

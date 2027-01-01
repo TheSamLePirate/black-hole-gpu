@@ -10,6 +10,9 @@
 //   bun run e2e --host <name> smoke          on another machine of the lab (scripts/lib/lab-hosts.ts)
 //   bun run e2e --each [names…]              a bun test per file: a table of pass / fail / skip / seconds at the end,
 //                                            and remote-results/e2e-summary-<time>.json (with --remote: made there)
+//                                            (more than five files are played so without asking: a process keeps the Mac's turn to its
+//                                            end, and gives it back between two files)
+//   bun run e2e --again "<why>" landing      the same red, nothing changed since, played again: refused otherwise (exit 77)
 //   bun run e2e --list                       the e2e files
 //
 // Every test is recorded (tests/e2e/lib/telemetry.ts): remote-results/e2e-reports/<time>-<host>/<file>/<NN>/
@@ -23,8 +26,10 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { reportRoot } from "../tests/e2e/lib/telemetry";
-import { budgetOf, note, shortName, verdictsOf, whereNow } from "./lib/e2e-journal";
+import { budgetOf, note, readLines, refused, sameRed, shortName, verdictsOf, whereNow } from "./lib/e2e-journal";
+import { holder } from "./lib/chrome-lock";
 import { shellJoin } from "./lib/shell";
+import { askOf } from "./lib/tree";
 
 /** the variables a remote run carries to the machine's command (the dashboard's ENV_ALLOWED, the promo films' PROMO_*) — not this
  *  Mac's paths (E2E_SHOTS and its like) */
@@ -61,6 +66,7 @@ const REMOTE_VALUED = new Set(["--hold", "--name"]);
 let remote = false;
 let host: string | undefined;
 let each = false;
+let again = "";
 const remoteArgs: string[] = [];
 const names: string[] = [];
 const testArgs: string[] = [];
@@ -71,7 +77,13 @@ for (let i = 0; i < argv.length; i++) {
     remote = true;
     host = argv[++i];
   } else if (a === "--each") each = true;
-  else if (REMOTE_FLAGS.has(a)) remoteArgs.push(a);
+  else if (a === "--again") {
+    again = (argv[++i] ?? "").trim();
+    if (!again || again.startsWith("--")) {
+      console.error('e2e: --again is a reason: --again "the tiles had not come"');
+      process.exit(2);
+    }
+  } else if (REMOTE_FLAGS.has(a)) remoteArgs.push(a);
   else if (REMOTE_VALUED.has(a)) remoteArgs.push(a, argv[++i] ?? "");
   else if (a.startsWith("-")) {
     // (bun test's: the rest of the line, its values with it)
@@ -98,6 +110,7 @@ for (const n of names) {
 
 // ("all" runs only the regression tests in tests/e2e, never media tools or perf probes unless explicitly named)
 const targets = chosen.length ? chosen : fileEntries.filter((e) => e.dir === DIR && !isProbe(e.file)).map((e) => e.path);
+if (targets.length > 5) each = true;
 console.error(
   `e2e: ${chosen.length || "all"} file${chosen.length === 1 ? "" : "s"}${each ? ", one process each" : ""}${remote ? ` on ${host ?? process.env.KERR_REMOTE ?? "kerr-mini"}` : ""}: ${chosen.map((c) => c.split("/").pop()).join(" ") || DIR}`,
 );
@@ -105,7 +118,7 @@ console.error(
 if (remote) {
   // (on the mini, this same script: --each's summary is written there and brought back with the artifacts, and the verdicts go to the
   // journal there)
-  const there = ["bun", "scripts/e2e.ts", ...(each ? ["--each"] : []), ...chosen, ...testArgs];
+  const there = ["bun", "scripts/e2e.ts", ...(each ? ["--each"] : []), ...(again ? ["--again", again] : []), ...chosen, ...testArgs];
   // (the test's own variables carried there, quoted — the dashboard's UPDATE, a promo film's PROMO_*: before 3 Dec 2026 none reached
   // the mini, the dashboard's « UPDATE » there a no-op)
   const carried = Object.entries(process.env)
@@ -125,6 +138,12 @@ const here = whereNow();
 
 /** One `bun test` on these files: its output streamed and kept, its verdicts written to the journal. */
 async function runTests(files: string[], env: Record<string, string> = {}): Promise<{ code: number; out: string }> {
+  const ask = askOf([...files, ...testArgs]);
+  const red = again ? null : sameRed(readLines(), { ...here, ask });
+  if (red) {
+    console.error(`e2e: ${refused(red)}`);
+    return { code: 77, out: "" };
+  }
   const run = `${new Date().toISOString().slice(0, 19)}-${process.pid}`;
   const at = Date.now();
   const dir = mkdtempSync(join(tmpdir(), "e2e-junit-"));
@@ -161,6 +180,8 @@ async function runTests(files: string[], env: Record<string, string> = {}): Prom
   const ended = Date.now();
   // (a Chrome left behind holds the pipes open: its end is not waited for)
   await Promise.race([said, Bun.sleep(3000)]);
+  // (bun test ends without a word to its own exit handlers: the lock of a process that is gone, cleared by who looks at it)
+  holder();
   const verdicts = verdictsOf(existsSync(xml) ? readFileSync(xml, "utf8") : "", files, out);
   // (bun's list of the failures names the files a second time: the first one counts)
   const first = started.filter((x, i) => started.findIndex((y) => y.file === x.file) === i);
@@ -168,7 +189,7 @@ async function runTests(files: string[], env: Record<string, string> = {}): Prom
     const c = verdicts[x.file];
     if (c) c.s = Math.round(((first[i + 1]?.at ?? ended) - x.at) / 1000);
   }
-  note(Object.entries(verdicts).map(([file, c]) => ({ run, file, at, ...here, ...c })));
+  note(Object.entries(verdicts).map(([file, c]) => ({ run, file, at, ...here, ask, ...c })));
   rmSync(dir, { recursive: true, force: true });
   for (const f of files) {
     const s = verdicts[shortName(f)]?.s ?? 0;

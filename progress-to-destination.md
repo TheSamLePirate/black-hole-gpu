@@ -54,6 +54,9 @@ non publiés ([VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §16).
 
 **Calculs du processeur (29 déc., mini M1)** — la forêt d’Edmunds se place hors de l’image : pire image de 140–197 à 85–87 ms, mêmes arbres ; à l’arrivée à Nice, l’eau des tuiles se calcule presque quatre fois plus vite (2,7 → 0,7 s), à résultat identique. En vol, la cadence ne change pas. Un blocage du calcul des tuiles, vu trois fois sous le profileur, n’est pas revenu en huit arrivées depuis sa correction ; cause probable, pas prouvée.
 
+**La file du labo (1er janv.)** — Un essai déjà rouge ne se rejoue plus à l'identique, l'attente dans la file ne mange plus le délai d'un test, et une mesure de vitesse n'a plus de
+tests pour voisins ; l'outil refuse une machine que Sam a réservée. Rien encore de mesuré en usage réel. La suite : [PLAN-ORCHESTRATEUR-E2E](docs/PLAN-ORCHESTRATEUR-E2E.md).
+
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
 le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. Chaque e2e laisse son verdict dans un journal. Le banc de mutation nomme tous ses domaines en échec ; les onze qui étaient tombés sont réparés, sept à 100 % (30 déc.). La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
 
@@ -416,6 +419,36 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites : coût non mesuré à cette heure, kerr-mini non mesuré ; un léger décrochement d'une fente là où le maillage change de finesse ; les montagnes de Mann
   gardent leur ancien écart de 0,39 m au pire.
 - Prochaine étape : le coût sur un Mac froid, puis l'envoi.
+
+### 2027-01-01 17:10 UTC — La file graphique sert à tout projet du labo, sans le dépôt du jeu (outillage, §15)
+
+- Contribution à la destination : les mesures du jeu ne sont plus faussées par un programme d'un autre projet, ni l'inverse. Aucun effet sur le jeu. Demande de Sam.
+- Réalisé (`scripts/lab-run.ts`, [FILE-LABO.md](docs/FILE-LABO.md)) :
+  - `--after-measure` : une compilation ou des tests attendent la fin d'une mesure, et rien d'autre ;
+  - `--now "<qui>"` : une partie devant quelqu'un part tout de suite, personne ne démarre avant sa fin, une mesure en cours finit marquée gâchée (code 78) ;
+  - `--install`, ici ou sur l'autre Mac : l'outil, sa page et les réservations posés ensemble, file vide seulement ;
+  - le refus d'un même échec voit aussi le programme compilé que git ignore ; une machine réservée ne refuse pas ce qui s'y lance sur place.
+- Preuves : `tests/lab-projects.test.ts`, neuf cas avec la copie installée seule, dans un faux projet (un autre git, un programme factice), chacun avec le voisin qui ne doit pas être retenu.
+- Mesuré (M1 Max, médiane de 7, file vide, programme vide) : 0,25 s ajoutées à un essai, 0,04 s à une compilation, 0,14 s à une partie.
+- Non vérifié : aucun vrai programme graphique. Installé et vérifié sur kerr-mini avec une commande vide ; une bibliothèque ignorée par git et non nommée dans la commande n'est pas vue.
+- Suite : installation sur le MacBook avec la coordination.
+
+### 2027-01-01 17:05 UTC — La file du labo refuse de refaire, d'attendre pour rien et de gêner une mesure (lot OR0 ; outillage, §8 et §15)
+
+- Contribution à la destination : des mesures et des e2e qu'on peut croire, et moins d'heures perdues avant chaque preuve. Aucun effet sur l'image ni sur le jeu.
+- Réalisé ([PLAN-ORCHESTRATEUR-E2E](docs/PLAN-ORCHESTRATEUR-E2E.md), lot OR0, d'après l'[analyse du 1ᵉʳ janvier](docs/ANALYSE-PROCESS-DEV-2027-01-01.md)) :
+  - un outil du dépôt lancé dans un `lab-run` ne s'attend plus lui-même (`scripts/lib/chrome-lock.ts`, repris de la session Cartes, `562eba058`) ;
+    un arbre plus ancien qui s'y bloquerait encore est arrêté en quelques secondes, code 76 ;
+  - la même demande sur le même contenu, déjà rouge, est refusée, code 77 ; `--again "<raison>"` la rejoue (`scripts/lib/tree.ts`, `e2e-journal.ts`) ;
+  - le délai d'un test court ne s'écoule plus pendant l'attente dans la file (`tests/e2e/lib/live-preload.ts`) ;
+  - les tests, explorateurs et mutations attendent la fin d'une mesure de vitesse tenue par la file (`scripts/lib/calm.ts`) ;
+  - une machine réservée par Sam est refusée par l'outil (`~/.kerr-lab/politique.json`, `lab-policy.ts`) ;
+  - `lab-run --install` et `--version` : la copie commune est remplacée d'un coup, l'ancienne gardée.
+- Preuves : tests unitaires, chaque défaut injecté et son contraire (`tests/lab-run.test.ts`, `lab-tree`, `lab-calm`, `chrome-lock`, `e2e-journal`). Un e2e avec un vrai Chrome (`pause`, M1 Max) : environ 9 min d'attente dans la file, puis 5 tests verts.
+- Non vérifié : le chemin à distance (kerr-mini est réservé à un autre projet de Sam), le temps gagné en usage réel. Le serveur d'un e2e se construit maintenant en tenant la file :
+  quelques secondes de plus par lancement, non mesurées. La durée écrite au journal des verdicts compte encore l'attente (562 s pour `pause`).
+- Limites : rien n'empêche encore les lancements de nuit, le cloud ni deux charges IGN à la fois ; ces refus viennent avec le lot OR4.
+- Suite : installation de la copie commune, puis lot CI1 (répartition des tests en CI).
 
 ### 2027-01-01 14:35 UTC — Étude : un relief fin au zoom (§7, §8)
 

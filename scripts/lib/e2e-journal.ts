@@ -6,6 +6,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { treeOf } from "./tree";
 
 /** begun: no verdict yet; none: the file ran no test (its import broke, it was filtered or stopped) */
 export type Verdict = "begun" | "pass" | "fail" | "skip" | "none";
@@ -21,6 +22,10 @@ export interface Line {
   commit: string;
   /** the checkout had changes of its own */
   dirty: boolean;
+  /** what was played, by its content (lib/tree.ts); none: unknown — before 1 Jan 2027, or a copy whose sender did not say it */
+  tree?: string;
+  /** what was asked: the files, the flags, the variables (lib/tree.ts askOf) */
+  ask?: string;
   v: Verdict;
   /** [s] */
   s?: number;
@@ -40,14 +45,53 @@ const git = (...args: string[]) => {
   const p = Bun.spawnSync(["git", ...args], { stdout: "pipe", stderr: "ignore" });
   return p.exitCode === 0 ? p.stdout.toString().trim() : "";
 };
-/** Who runs, and on which code (kerr-mini's jobs have no git: the runner says the commit). */
-export function whereNow(): Pick<Line, "host" | "commit" | "dirty"> {
+/**
+ * Who runs, and on which code. A job's copy on kerr-mini has no git: its sender said the commit — « + », changed since — and the tree
+ * (until 1 Jan 2027 the « + » was cut with the ninth character and git asked of a folder without one: 62 changed copies of 181 written clean).
+ */
+export function whereNow(env: Record<string, string | undefined> = process.env): Pick<Line, "host" | "commit" | "dirty" | "tree"> {
+  const sent = env.KERR_COMMIT;
+  const tree = sent ? env.KERR_TREE : treeOf();
   return {
     host: hostname().split(".")[0]!,
-    commit: (process.env.KERR_COMMIT || git("rev-parse", "HEAD")).slice(0, 9),
-    dirty: git("status", "--porcelain", "--untracked-files=no") !== "",
+    commit: (sent || git("rev-parse", "HEAD")).replace(/\+$/, "").slice(0, 9),
+    dirty: sent ? sent.endsWith("+") : git("status", "--porcelain", "--untracked-files=no") !== "",
+    ...(tree ? { tree } : {}),
   };
 }
+
+/** A red that another try may turn without a change: the browser, the network, the machine — not what the page was found to be. */
+const PASSING =
+  /Chrome did not start|Chrome exited|DevTools connection closed|app's server has died|ECONNRE|fetch failed|net::ERR_|\b(429|502|503|504)\b|^exit (75|1(2[89]|[3-9]\d)|2\d\d)$/;
+
+/** How the reason of a measure begins when somebody drew or computed beside it: nothing was learnt of what it measured, it is no red. */
+export const SPOILED = "spoiled by ";
+
+/**
+ * Why the same run is not played again: nothing changed — one tree, one demand, one machine — and its last verdict is red. Twice at most for
+ * what may pass by itself (`PASSING`), or as many reds as `bear` allows. Null: play it. (1 Jan 2027: one command failed four times in an hour
+ * and a half, each time holding the Mac, its loop silent.)
+ */
+export function sameRed(lines: Line[], now: Pick<Line, "host" | "tree" | "ask">, bear = 1): Line | null {
+  if (!now.tree || !now.ask) return null;
+  const same = settled(lines).filter(
+    (l) => l.host === now.host && l.tree === now.tree && l.ask === now.ask && l.v !== "begun" && !l.why?.startsWith(SPOILED),
+  );
+  // (a run of several files: one line each, red if one is)
+  const runs = [...Map.groupBy(same, (l) => l.run).values()].map((r) => r.find((l) => l.v === "fail") ?? r[0]!);
+  const reds: Line[] = [];
+  for (const l of runs.reverse()) {
+    if (l.v !== "fail") break;
+    reds.push(l);
+  }
+  if (!reds.length) return null;
+  return reds.length >= (reds.every((l) => PASSING.test(l.why ?? "")) ? Math.max(2, bear) : bear) ? reds[0]! : null;
+}
+
+/** What to say then. */
+export const refused = (l: Line) =>
+  `not run again: nothing changed since it failed, ${new Date(l.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} — ${l.file}: ${l.why ?? "no reason said"}\n` +
+  `  change what failed, or say what this try is for: --again "<why>"`;
 
 export function note(lines: Line[], path = JOURNAL): void {
   if (!lines.length) return;
