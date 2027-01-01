@@ -138,26 +138,27 @@ fn skyAt(d: vec3f) -> vec3f {
   return max(c, vec3f(0.0)) + u.beam.rgb * 0.35 / (2.0 * PI * wide) * exp(-(1.0 - near) / wide);
 }
 // The surface from below, along `dir` (up), a place `p` on it.
-fn underside(w: Water, dir: vec3f, p: vec2f, foot: f32, far: f32, seed: vec2f) -> vec3f {
+fn underside(w: Water, dir: vec3f, p: vec2f, foot: f32) -> vec3f {
   let r = ripples(p, foot);
   let n = normalize(vec3f(-r.x, 1.0, -r.y));
-  // (facets finer than a pixel, and the chop these trains have not: the window's edge spread by them, six of them read, drawn apart from one
-  // pixel to the next — two alone drew it twice)
+  // (facets finer than a pixel, and the chop these trains have not: the window's edge spread by them, twelve of them read, the middle ones
+  // weighing most — two alone drew it twice, six drawn apart from one pixel to the next made dots of it in an image half as fine)
   let spread = sqrt(r.w) + 0.03;
-  let draw = fract(52.9829189 * fract(dot(floor(seed), vec2f(0.06711056, 0.00583715))));
   // (the water it mirrors, even all round: read once, by the middle one)
   let level = dir - 2.0 * max(dot(dir, n), 0.002) * n;
   let mirrored = haze(w, normalize(vec3f(level.x, -abs(level.y) - 0.01, level.z)), 0.0, 400.0, 1.0).light;
   let along = spread * normalize(vec3f(dir.x, 0.0, dir.z) + vec3f(1e-4, 0.0, 0.0));
   var c = vec3f(0.0);
-  for (var k = 0; k < 6; k++) {
-    let m = normalize(n + ((f32(k) + draw) / 3.0 - 1.0) * along);
+  for (var k = 0; k < 12; k++) {
+    let off = (f32(k) + 0.5) / 6.0 - 1.0;
+    let m = normalize(n + 1.25 * off * along);
     let cosine = max(dot(dir, m), 0.002);
     let mirror = fresnelUp(cosine);
     let bent = sqrt(max(1.0 - IOR * IOR * (1.0 - cosine * cosine), 0.0));
     let t = IOR * dir + (bent - IOR * cosine) * m;
     // (the light of the sky squeezed into a smaller cone)
-    c += (1.0 / 6.0) * (IOR * IOR * (1.0 - mirror) * skyAt(normalize(vec3f(t.x, abs(t.y) + 0.02, t.z)))
+    // (the weights, 1 − off², add up to 8.0278)
+    c += ((1.0 - off * off) / 8.0278) * (IOR * IOR * (1.0 - mirror) * skyAt(normalize(vec3f(t.x, abs(t.y) + 0.02, t.z)))
       + mirror * mirrored);
   }
   return c;
@@ -249,7 +250,7 @@ fn overLens(ray: vec3f, high: f32) -> f32 {
   if (dir.y > 1e-3) {
     reach = min(depth / dir.y, 400.0);
     if (reach < 400.0) {
-      behind = underside(w, dir, u.place.xy + dir.xz * reach, reach * u.sky.w / max(dir.y, 0.05), reach, v.at.xy);
+      behind = underside(w, dir, u.place.xy + dir.xz * reach, reach * u.sky.w / max(dir.y, 0.05));
     }
   }
   // (the shafts: eight steps of the first metres, closer together near the eye, each as blurred as it is long: no step shows)
