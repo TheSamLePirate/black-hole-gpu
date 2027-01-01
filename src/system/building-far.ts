@@ -4,10 +4,12 @@
 // the GPU's record pool by blocks (building-layer.ts RecordPool) under its declared budget — the farthest of the least wanted let go
 // when a nearer one does not fit —, its frame in the scene's written (moved with the scene); drawn by SceneryRaster (culled by the
 // GPU, boxes and quads, the shadow map). The near scene keeps its own buildings: those within its reach are left out (maskR).
-import { CELL_Z, cellKey, cellOf, cellOrigin, fromCell, RECORD_WORDS, readHeader, recordWords } from "./building-cells";
+import { CELL_Z, cellKey, cellOf, RECORD_WORDS, readHeader, recordWords } from "./building-cells";
 import { maskedBuildings } from "./building-masks";
 import { cellFrameInScene, cellPriority, type EyeState, POOL_RECORD_BYTES, RecordPool } from "./building-layer";
 import type { CellPool, CellPrepared, CellWant } from "./cell-pool";
+import type { DrawnGrid, NodeHeight } from "./drawn-ground";
+import { FarFeet, type ReliefChange } from "./far-feet";
 import { type Region, regionOf } from "./roofs";
 import { sceneryFrame } from "./scenery-data";
 import type { SceneryRaster } from "./scenery-raster";
@@ -35,8 +37,6 @@ interface Resident {
   records: number;
   /** when it was put [ms]: its fade-in over FAR_FADE_MS (its frame's origin.w, farFs's scatter) */
   at: number;
-  /** its drawn ground's plane (groundPlane), sampled once */
-  plane?: [number, number, number];
   /** its buildings left out under imported objects (building-masks.ts) */
   masked?: number;
   /** (G5, 2nd lot) its J8 cell's generation and source: a record named back to its building, a tint of another generation not drawn */
@@ -74,7 +74,7 @@ export class BuildingFar {
   /** (PLAN-J8 §0 criterion 1, the drawn side) the cells drawn here: resident, put, not left to the near meshes */
   drawnCells(): { x: number; y: number }[] {
     const out: { x: number; y: number }[] = [];
-    for (const [k, r] of this.residents) if (r.slot >= 0 && !this.hidden.has(k)) out.push({ x: r.x, y: r.y });
+    for (const [k, r] of this.residents) if (r.slot >= 0 && !this.hidden.has(k) && !this.feet.waits(k)) out.push({ x: r.x, y: r.y });
     return out;
   }
   private freeSlots: number[];
@@ -112,11 +112,12 @@ export class BuildingFar {
   /** `evictedWanted`: of the evicted, those still wanted — let go for a nearer one, kept as refused (RV8) */
   readonly counts = { handed: 0, put: 0, evicted: 0, refused: 0, empty: 0, evictedWanted: 0 };
 
-  /**
-   * The ground as drawn at a place [°] → its height over the ellipsoid [m] (the renderer's: groundBare): the cells whose records give
-   * none (Overture's, OSM's — building-cells.ts, GroundKnown absent) set on a plane through it; null: none (their ground 0)
-   */
-  groundAt: ((lat: number, lon: number) => number) | null = null;
+  /** the buildings whose records give no ground (Overture's, OSM's — building-cells.ts, GroundKnown absent): each set on the ground as it is
+   *  drawn at its distance (far-feet.ts) */
+  readonly feet = new FarFeet();
+  /** what draws the ground now — the renderer's, each frame: its grids (the finest first), a node's height, the relief's changes, a pixel's
+   *  angle [rad], whether everything must be placed at once (a film). Null: no ground yet — those buildings wait */
+  ground: { grids: readonly DrawnGrid[]; node: NodeHeight; changes: readonly ReliefChange[]; pixel: number; whole: boolean } | null = null;
 
   /** the cells asked round the eye [m]: FAR_REACH_M, FAR_REACH_LIGHT_M with lightScenery (renderer.ts) — taken at the next want */
   reachM = FAR_REACH_M;
@@ -163,6 +164,10 @@ export class BuildingFar {
     this.raster.farOn = !!this.frame;
     this.raster.farParams(maskR, leaf, this.quadPx, this.materials ? 0.5 : 0, corridor, this.region);
     if (!eye) return;
+    const G = this.ground;
+    // (a cell the near meshes draw: after the others — right when it is this layer's again)
+    if (G)
+      this.feet.step(G.grids, G.changes, G.node, (k) => (this.wanted.get(k)?.d ?? 1e6) + (this.hidden.has(k) ? 1e5 : 0), G.pixel, G.whole);
     this.region = Math.max(0, FAR_REGIONS.indexOf(regionOf(eye.lat, eye.lon)));
     // (the cells wanted asked again when the eye moved 300 m, turned 10°, or 2 s on)
     const w = this.wantedAt;
@@ -299,38 +304,34 @@ export class BuildingFar {
         if (rank < h.count && (t.generation === undefined || t.generation === h.generation))
           words[rank * RECORD_WORDS + 11] = farTintWord(t);
     }
-    this.raster.farUpload(blocks, words, slot);
     this.residents.set(key, r);
     this.counts.put++;
+    if (!FarFeet.needed(words)) {
+      this.raster.farUpload(blocks, words, slot);
+      return;
+    }
+    // (shown once its buildings stand on the ground drawn: its fade-in from then)
+    this.feet.add({
+      key,
+      origin: { lat: h.originLat, lon: h.originLon },
+      words: words.slice(),
+      write: (w, first) => {
+        this.raster.farUpload(blocks, w, slot);
+        if (!first) return;
+        r.at = performance.now();
+        this.writeFrame(r, r.at);
+      },
+    });
   }
 
-  /** a resident cell's frame in the scene's, its fade-in's share in its origin's w, its drawn ground's plane in its axes' w */
+  /** a resident cell's frame in the scene's, its fade-in's share in its origin's w (its axes' w, a plane's height and slopes for a record without
+   *  its own ground — farEnv —: 0, every record drawn has one) */
   private writeFrame(r: Resident, now: number) {
     if (!this.frame) return;
     const f = cellFrameInScene(r.x, r.y, this.frame);
     // (its fade-in share; −1: drawn as the near meshes' — hidden, none of it culled in)
     f[3] = this.hidden.has(cellKey(r.x, r.y)) ? -1 : Math.min(Math.max((now - r.at) / FAR_FADE_MS, 0), 1);
-    r.plane ??= this.groundPlane(r.x, r.y);
-    f[7] = r.plane[0];
-    f[11] = r.plane[1];
-    f[15] = r.plane[2];
     this.raster.farFrame(r.slot, f);
-  }
-  /** the drawn ground under a cell as a plane: its height at the origin [m over the ellipsoid], its slopes east and north [m/m] — five
-   *  samples (the origin, 300 m each way) */
-  private groundPlane(x: number, y: number): [number, number, number] {
-    const g = this.groundAt;
-    if (!g) return [0, 0, 0];
-    const o = cellOrigin(x, y);
-    const D = 300;
-    const at = (e: number, n: number) => {
-      const p = fromCell(o, e, n);
-      return g(p.lat, p.lon);
-    };
-    const h0 = at(0, 0);
-    const se = (at(D, 0) - at(-D, 0)) / (2 * D),
-      sn = (at(0, D) - at(0, -D)) / (2 * D);
-    return [h0, se, sn];
   }
 
   /** (G5, 2nd lot) the tints by cell key, then rank — the renderer's own map, shared with the near meshes (near-meshes.ts setTint) */
@@ -344,6 +345,7 @@ export class BuildingFar {
     const ok = !!t && (t.generation === undefined || t.generation === r.generation);
     const k = r.blocks[Math.floor(rank / 256)]! * 256 + (rank % 256);
     this.raster.farWord(k, 11, ok ? farTintWord(t) : 0);
+    this.feet.word(key, rank * RECORD_WORDS + 11, ok ? farTintWord(t) : 0);
     return ok && r.slot >= 0 && !this.hidden.has(key);
   }
   /** (G5) the tints drawn here now (their cell resident and not left to the near meshes, of their generation) */
@@ -395,6 +397,7 @@ export class BuildingFar {
     }
     if (r.slot >= 0) this.freeSlots.push(r.slot);
     this.residents.delete(key);
+    this.feet.drop(key);
     this.cells().forget(r.x, r.y);
     this.counts.evicted++;
   }
@@ -413,7 +416,9 @@ export class BuildingFar {
       wanted: this.wanted.size,
       /** the cells wanted not resident yet (the empty ones count as resident; those refused for the budget stay missing: a city past the
        *  pool is not « all in ») — __bh.sys.flightReady (J8-A) */
-      missing: [...this.wanted.keys()].filter((k) => !this.residents.has(k)).length,
+      missing: [...this.wanted.keys()].filter((k) => !this.residents.has(k) || this.feet.waits(k)).length,
+      /** the buildings without an altitude of their own: the cells waiting for their first place, moving, and the page's time spent */
+      feet: this.feet.stats(),
       /** of those, refused for the budget (the pool full of nearer ones — the farthest go first) */
       missingRefused: [...this.wanted.keys()].filter((k) => !this.residents.has(k) && this.refused.has(k)).length,
       /** the nearest cell wanted and not resident [m] (null: none missing) — whether a missing one can be seen (J8-A, Paris: 20 km past
@@ -431,6 +436,7 @@ export class BuildingFar {
     this.unlisten?.();
     this.unlisten = null;
     this.residents.clear();
+    this.feet.clear();
     this.raster.farRelease();
   }
 }

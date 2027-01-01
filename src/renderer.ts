@@ -32,7 +32,8 @@ import { OCEAN_MASK_URL } from "./system/earth-maps";
 import { issCamera, type IssCameraId } from "./system/iss-cameras";
 import { worldRunwaysNow, worldRunwaysUpdate } from "./world/runways3d";
 import { aheadFocus, buildLead, gazeLead, groundSpeed, streamingLead } from "./system/streaming-focus";
-import { TerrainCache } from "./system/terrain-cache";
+import { SURVEY_RES, TerrainCache } from "./system/terrain-cache";
+import type { DrawnGrid, NodeHeight } from "./system/drawn-ground";
 import { EarthHorizons } from "./system/earth-horizons";
 import { EarthShore, type SwellInput } from "./system/earth-shore";
 import { IMPOSTOR_BINDING, IMPOSTOR_TEXTURE_LIMIT, TreeImpostors } from "./vegetation/tree-impostors";
@@ -15014,6 +15015,38 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** PLAN-J8 J8-4: the far buildings' layer (building-far.ts) — made with the scenery's raster; `farBuildingsOn` false: not drawn.
    *  On by default since Sam's decision of 16 Nov 2026 (~16:10 UTC, on the second lot's captures: quads under 8 px) */
   private buildingFar: BuildingFar | null = null;
+  /** a node of the drawn ground as its bake has it (terrain-cache.ts terrainCacheShader: the height over HALF the grid's step —
+   *  terrainWindowParams — and, over a survey, the finest held there): latitude, longitude [rad], step [m] → over the ellipsoid [m] */
+  private readonly drawnNode: NodeHeight = (lat, lon, step) => {
+    const c = Math.cos(lat);
+    const q: Vec3 = [c * Math.cos(lon), c * Math.sin(lon), Math.sin(lat)];
+    const foot = step / 2;
+    const h = this.earthGroundOf!(q, foot);
+    const fine = this.earthTiles.heightAt(q, 1, true);
+    if (!(fine.rem < 1e-4 && fine.res < SURVEY_RES)) return h;
+    // (never under the sea's level, as the bake's seaClamp: a polder is drawn at it)
+    return Math.max(h + fine.h - Math.max(this.earthTiles.heightAt(q, foot).h, 0), Math.min(h, geoidN(lat, lon) + seaTide()));
+  };
+  /** the grids that draw the ground now, the finest first — the zoom's among them —, for what stands on it far off (BuildingFar.ground) */
+  private farGroundNow(fovDeg: number): BuildingFar["ground"] {
+    const C = this.terrainSurfaceCache,
+      first = this.terrainRasterLevel;
+    if (!C || !this.earthGroundOf || first < 0) return null;
+    const grids: DrawnGrid[] = [];
+    const zoom = this.terrainZoom?.place;
+    for (let level = first; level <= TERRAIN_CACHE_RING_LAST; level++) {
+      const window = C.levelWindow(level);
+      if (window) grids.push({ level, window });
+      if (level === ZOOM_LEVEL && zoom?.window && zoom.gone === 0) grids.push({ level, window: zoom.window, rim: ZOOM_RIM });
+    }
+    return {
+      grids,
+      node: this.drawnNode,
+      changes: this.earthTiles.changes,
+      pixel: (2 * Math.tan((fovDeg * Math.PI) / 360)) / Math.max(1, (this.context.canvas as HTMLCanvasElement).height),
+      whole: !!this.film || !!this.offline,
+    };
+  }
   farBuildingsOn = true;
   private farEye: EyeState | null = null;
   /** the live view's place on the Earth [° WGS84] (the far layer's eye), null off it — a recording's route (PLAN-RENDU-VIDEO-AAA RV8) */
@@ -16709,9 +16742,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           this.buildingFar.tints = this.buildingTints;
           this.buildingFar.quadPx = this.farQuadPxWant;
           this.buildingFar.materials = this.farMaterialsWant;
-          // (the ground as drawn — the records without their own: Overture's, OSM's)
-          this.buildingFar.groundAt = (lat, lon) => groundBare("earth", bodyFixedOf("earth", lat, lon, 0));
         }
+        // (the ground as drawn — the records without their own: Overture's, OSM's)
+        this.buildingFar.ground = this.farGroundNow(s.fov);
         this.buildingFar.reachM = this.lightScenery ? FAR_REACH_LIGHT_M : FAR_REACH_M;
         const box = this.earthScenery.drawnBox();
         const st = this.earthScenery.stats();

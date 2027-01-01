@@ -406,6 +406,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-01 21:12 UTC — Les bâtiments lointains posés sur le sol dessiné (§7, §8, §19 ; `fix/batiments-poses`)
+
+- Contribution à la destination : ce qui est posé au loin l'est sur la surface que l'image montre. La question est de Sam.
+- Réalisé : `src/system/drawn-ground.ts` (le sol dessiné relu côté page), `far-feet.ts` (le pied de chaque bâtiment, étalé, sans saut), `building-far.ts`, `renderer.ts`. Retiré : le plan par carré de 900 m.
+- Mesuré (M1 Max, sol relu sur la carte graphique) : en l'air de plus de 5 m, Zermatt 32,1 → 0,0 %, Naples 25,7 → 0,0 %, Fuji 13,6 → 0,0 % ; sous le sol, 61,5 → 3,1 %, 16,4 → 0,9 %, 33,3 → 0,2 %
+  ([planche](docs/progress/cadrages/batiments-poses-avant-apres.jpg)). Image : aucun coût visible. Processeur : 0,7 ms par image tant qu'il reste à poser, rien sinon.
+- Gardes : `tests/far-feet.test.ts` (pente, raccord des grilles, budget, rien quand rien ne bouge, aucun saut ; l'ancien plan et deux défauts injectés sont vus).
+- Limites : 48 octets de mémoire de la page par bâtiment (40 Mo à Amsterdam) ; kerr-mini et iPad non mesurés ; l'IGN après 4,9 km et les arbres restent au registre.
+- Suite : les images du sol au zoom (Z4, première moitié).
+
 ### 2027-01-01 20:09 UTC — Hélicoptères : 100 % est un réservoir plein, départ à 50 % (§19 ; `feat/helico-plein`)
 
 - Contribution à la destination : un chiffre affiché dit ce qu'il y a dans l'appareil. Décision de Sam.

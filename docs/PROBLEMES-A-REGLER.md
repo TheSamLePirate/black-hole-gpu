@@ -120,26 +120,35 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   ([Cervin avant et après](progress/zoom-relief/cervin-avant-apres.jpg), [Teton et Yosemite](progress/zoom-relief/autres-reliefs.jpg)). Coût sous le bruit (M1 Max ; **rien de mesuré sur kerr-mini**), rien de
   créé sans zoom ; gardé par `tests/terrain-zoom.test.ts` et l'e2e `terrain-zoom`. Le traceur ne la lit pas : une image tracée garde les grands segments.
 
-### Des bâtiments lointains flottent ou sont sous le sol : causes trouvées, pas corrigé (1er janvier 2027)
+### Des bâtiments lointains flottaient ou étaient sous le sol : corrigé hors IGN ; reste l'IGN après 4,9 km (1er janvier 2027)
 
 Question de Sam : « ça peut aussi toucher les buildings qui flottent si ils ont été placés avant le raffinage du relief ? Je crois avoir déjà vu ça ». **Oui.**
-[Planche](progress/cadrages/batiments-flottants.jpg) (M1 Max, tuiles du disque) : le pied calculé tombe sur les maisons dessinées, ce qui prouve le comptage.
+Chaque carré de 900 m posait ses bâtiments sur un seul plan, calculé une fois. Chacun a maintenant son pied au plus bas de ses quatre coins et de son centre, sur les triangles du sol dessinés à sa
+distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiments proches. Rien ne change dans le programme graphique ni dans la mémoire de la carte.
+[Planche avant / après](progress/cadrages/batiments-poses-avant-apres.jpg) ; [l'ancien état](progress/cadrages/batiments-flottants.jpg).
 
-| Bâtiments | Posés sur | Compté (pied contre sol dessiné à cette distance) |
-|---|---|---|
-| Lointains, hors IGN (Overture), toute distance au-delà d'environ 2 km | un plan par carré de 900 m, calculé une fois (`building-far.ts groundPlane`, `r.plane ??=`) | Zermatt, 10 342 : 37 % en l'air de plus de 5 m, 52 % à plus de 5 m **sous le sol, donc invisibles** |
-| Lointains, IGN | l'altitude donnée par la source | Chamonix, plus de 2 m en l'air : 0,6 % avant 3 km, 1,4 % avant 4,9, 7,8 % avant 10, 17,7 % au-delà |
-| Proches (jusqu'à 2 km) | le relevé fin, au plus bas de cinq points (`near-meshes.ts`) ; reposés si le relief s'affine, à moins de 500 m de l'œil seulement | trop peu dans ces deux vues (20 à 28) pour conclure |
+| Lieu (M1 Max, sol relu sur la carte graphique) | Bâtiments | En l'air de plus de 5 m | Sous le sol de plus de 5 m |
+|---|---|---|---|
+| Zermatt | 10 342 | 32,1 → 0,0 % | 61,5 → 3,1 % |
+| Naples, côte en pente, dense | 264 221 | 25,7 → 0,0 % | 16,4 → 0,9 % |
+| Fuji | 130 896 | 13,6 → 0,0 % | 33,3 → 0,2 % |
+| Amsterdam, plate | 218 561 puis 809 954 : pas le même nombre chargé | 0,5 → 0,0 % (plus de 1 m : 16,4 → 0,3 %) | 0,1 → 0,0 % |
 
-- **Deux causes, séparées** : le plan figé à l'arrivée (refait avec le relief arrivé depuis : 22 % en l'air au lieu de 37 %, mais 64 % sous le sol), et surtout le plan lui-même, faux dès
-  qu'un versant n'est pas plat sur 900 m. Pour l'IGN, c'est le sol dessiné qui devient grossier : un point tous les 153 m après 4,9 km.
-- **La grille de zoom n'abîme rien** : sous elle, 2 471 bâtiments de l'IGN passent de 12,1 à 3,2 % en l'air de plus de 2 m, et de 12,9 à 1,8 % enterrés de plus de 5 m. Ceux posés sur un plan ne
-  changent pas.
-- **Autres objets, lus dans le code, pas comptés** : lampadaires lointains, sol pris tous les 110 m environ dans le même carré (`street-far.ts liftOver`), jusqu'à 12 km, même risque en moins
-  fort ; clôtures et haies, à moins de 1,3 km, peu exposées ; pylônes, pas regardés. Les petits refuges du Fuji (`FUJI-REFUGES-FLOTTANTS`) sont sans doute ce défaut.
-- **Piste, peu coûteuse** : à l'arrivée d'un carré sans altitude, lire le sol sous chaque bâtiment (processeur, étalé comme le font déjà les maillages proches) et l'écrire dans la place que les
-  bâtiments de l'IGN occupent déjà ; le refaire quand le relief s'affine. Aucun changement au programme graphique ni à la mémoire. Coût processeur à mesurer. Les bâtiments de l'IGN après
-  4,9 km demandent, eux, l'écart au sol dessiné, comme les arbres ci-dessous.
+- **« Sous le sol » se lit au centre du bâtiment** : ceux qui restent sont sur des versants raides, le côté aval visible. Un long refuge n'y montre qu'un coin. C'est le choix déjà fait de près.
+- **Quand** : un carré se montre une fois posé, avec son fondu d'arrivée ; il est reposé si la grille du sol ou le relief changent. Un pied glisse alors en 0,8 s. En vol vers Naples (37 s, 200 m/s),
+  le plus grand pas à l'écran est de 1,8 pixel, 99 % sous 1,05.
+- **Coût** : image −0,17 ms à Zermatt (ancien/ancien −0,34) et +0,02 ms à Naples (+0,04), donc rien de visible. Processeur : rien quand rien ne bouge ; 0,7 ms par image au plus près de la limite tant
+  qu'il reste à faire, et en vol sur une ville dense c'est en permanence ; une image sur 2 193 au-delà de 1 ms (1,5). Mémoire : 48 octets par bâtiment sans altitude, 12,7 Mo à Naples, 40 à Amsterdam.
+- **Reste, avec les arbres ci-dessous, pour plus tard** : les bâtiments de l'IGN après 4,9 km gardent l'altitude de la source sur un sol dessiné tous les 153 m (Chamonix, plus de 2 m en l'air : 0,6 % avant
+  3 km, 1,4 % avant 4,9, 7,8 % avant 10, 17,7 % au-delà).
+- **Pas comptés** : lampadaires lointains (`street-far.ts liftOver`, sol pris tous les 110 m environ), clôtures, pylônes. **Pas mesuré** : kerr-mini, iPad.
+
+### Nos essais n'ont pas de bâtiments dans un lieu étranger nouveau (1er janvier 2027)
+
+- **Vu** : Amsterdam et Naples sans un seul bâtiment lointain dans la vraie page d'essai, aucun échec affiché. Le jeu n'est pas en cause : hors du cache, les mêmes carrés arrivent (1 694 et 681 bâtiments).
+- **Cause probable** : le cache des essais garde sans limite la liste des versions d'Overture (`earth-cache.ts ttlOf` regarde le chemin, or la liste est à `/?list-type=…`), et le serveur ne garde que
+  les deux dernières. Avec une liste fraîche, tout arrive.
+- **Pas corrigé** : rafraîchir la liste ferait retélécharger les bâtiments étrangers de tous les essais, sur les deux Macs. Contournement : `KERR_EARTH_DATA` vers un dossier relié au cache, sauf Overture.
 
 ### Des arbres lointains flottent au bord des falaises et des crêtes : cause trouvée, pas corrigé (1er janvier 2027)
 
@@ -2252,6 +2261,8 @@ ce qui se trouvait derrière. Le volume est maintenant coupé au houppier. Vu à
 posés sur l'herbe d'un aérodrome, reste ouverte.
 
 ## Des refuges flottent au-dessus de la plaine, vus près du cratère du Fuji (relevé le 3 décembre 2026, e2e `promo-world` run 1, kerr-mini)
+
+**Corrigé le 1er janvier 2027** avec tous les bâtiments lointains hors IGN (plus haut) : autour du Fuji, 13,6 → 0,0 % en l'air de plus de 5 m ; la vue exacte du film n'a pas été refaite.
 
 **Référence : `FUJI-REFUGES-FLOTTANTS`.** Le jet à 3 950 m au-dessus de la mer, passant à 1,3 km du sommet du Fuji, la caméra
 derrière lui (job 20261203-224825-promo-world-1, 8,5 s) : de petits bâtiments clairs, de la taille des refuges du sommet, flottent
