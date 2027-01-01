@@ -403,11 +403,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-01 13:15 UTC — Ravitaillement : ce que la loi peut demander dans les derniers mètres est borné et jugé (§15)
+
+- Contribution à la destination : une preuve de plus sur le vrai code, assez courte (1,5 s) pour passer en premier au banc de mutation.
+- Réalisé (`feat/cadrages`) : AARL-15 dans `tests/verify/aar-steps-explore.test.ts`. Depuis un état figé, la loi répond à des lectures changées : au-delà d'une borne, un écart double ne demande pas plus ; en deçà, la correction va du bon côté ; la pente demandée reste un nombre, dans les limites du jet. Le juge vérifie aussi que la position lue est gardée. Aucun code du jeu changé, aucun défaut du jeu trouvé.
+- Preuves (MacBook) : 9 tests verts en 52 s. Les 11 défauts que la preuve pas à pas laissait passer (`aar.ts`, lignes 454 à 484) sont vus. Deux défauts injectés vus dans le test.
+- Limites : 89 défauts d'`aar-law` sur 153 ne sont pas rejugés avec l'explorateur entier ; le score de 36,6 % reste le dernier mesuré.
+- Leçon écrite ([E2E](docs/E2E.md) §2) : un outil du dépôt lancé dans un `lab-run` a besoin de `KERR_CHROME_LOCK=0`, sinon le paquet attend son propre verrou.
+- Prochaine étape : le score de la nuit GitHub, puis ses survivants.
+
 ### 2027-01-01 12:52 UTC — Les scores de mutation de la nuit du 31 décembre ramenés, planchers relevés (§15)
 
 - Contribution à la destination : les preuves tiennent leur niveau ; un domaine ne redescend plus sous ces scores.
 - Réalisé : `bun scripts/mutate.ts --fetch` sur la nuit GitHub [52950577400](https://github.com/TheSamLePirate/black-hole-gpu/actions/runs/52950577400) (`9d63554b8`), 45 domaines sur 45, aucun sous son plancher.
-- Preuves (mesuré par la CI) : attendu puis obtenu, `obc` 100 et 100 %, `orbiter` 100 et 100 %, `sound` 99,0 et 99,0 %, `ascent` 98,1 et 98,1 % ; `drone` 100 % (764 sur 764), `heli` 99,5 %. Planchers nouveaux : `obc`, `crew-craft`, `padroom`, `pupitre`, `roomheld`, `roomheli`.
+- Preuves (mesuré par la CI) : attendu puis obtenu, `obc` 100 et 100 %, `orbiter` 100 et 100 %, `sound` 99,0 et 99,0 %, `ascent` 98,1 et 98,1 % ; `drone` 100 % (764 sur 764), `heli` 99,5 et 99,5 % (843 sur 847). Planchers nouveaux : `obc`, `crew-craft`, `padroom`, `pupitre`, `roomheld`, `roomheli` ; relevés : `ascent`, `drone`, `dronenet`, `heli`, `launchpad`, `orbiter`, `rooms`, `sound`, `vessels`.
 - Limites : trois domaines sous les 90 %, tenus à leur plancher : `aar-law` 36,6 % (mesuré avant la preuve pas à pas), `combat` 47,8 %, `craft-guards` 86,7 %.
 - Prochaine étape : le score d'`aar-law` avec sa nouvelle preuve.
 
