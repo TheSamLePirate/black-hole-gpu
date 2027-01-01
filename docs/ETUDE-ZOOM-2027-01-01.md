@@ -1,6 +1,7 @@
 # Étude : un relief fin au zoom (1er janvier 2027)
 
-**Statut : étude lue dans le code, rien d'écrit dans le rendu, rien de mesuré.** Demande de Sam : « corriger la cause, en plus, ça nous
+**Statut : la première étape (Z1) est faite et mesurée le 1er janvier 2027 (`feat/zoom-relief`, GRAPHICS-PIPELINE, ligne C6b-2). Le texte qui suit est
+l'étude d'avant.** Demande de Sam : « corriger la cause, en plus, ça nous
 permettra de vraiment utiliser le zoom ». Le défaut : [le Cervin à 9 km, champ de 9°](progress/cadrages/essai-2-cervin.jpg), silhouette en
 segments droits de 60 à 80 pixels ([registre](PROBLEMES-A-REGLER.md)).
 

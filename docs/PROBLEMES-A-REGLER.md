@@ -98,6 +98,15 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   cache jusqu'au niveau 16. **Ouvert.** Piste : un anneau de plus, la grille à 38 m posée là où l'on regarde quand le champ est étroit (sous 15° environ), rien sinon.
   Coût estimé, pas mesuré : 66 049 points à cuire quand le regard change de lieu (264 Ko), 131 072 triangles de plus à dessiner avant le tri par l'image. Travail moyen : la
   fenêtre, le raccord avec l'anneau d'à côté, et le traceur qui lit les mêmes tables.
+- **Réglé** le 1er janv. 2027 (`feat/zoom-relief`, lot Z1) : la grille à 38 m se pose là où l'on regarde quand le champ passe sous 15°
+  ([Cervin avant et après](progress/zoom-relief/cervin-avant-apres.jpg), [Teton et Yosemite](progress/zoom-relief/autres-reliefs.jpg)). Coût sous le bruit (M1 Max), rien de
+  créé sans zoom ; gardé par `tests/terrain-zoom.test.ts` et l'e2e `terrain-zoom`. Le traceur ne la lit pas : une image tracée garde les grands segments.
+
+### Yosemite au zoom : des arbres semblent flotter devant les parois sombres
+
+- **Vu** le 1er janv. 2027 (MacBook, champ de 8°, parois à 3 km, [planche](progress/zoom-relief/autres-reliefs.jpg)) : quelques arbres isolés, éclairés, se détachent sur une
+  paroi à l'ombre. Les mêmes, aux mêmes endroits, sans la grille de zoom : elle n'en est pas la cause. **Ouvert**, cause non cherchée (arbres posés sur une pente raide, ou
+  arbres au soleil devant un sol à l'ombre).
 
 ### Le rectangle « France » de l'IGN couvre Zermatt
 
@@ -110,6 +119,8 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 - **Vu** sur kerr-mini, même sonde : peu de contraste entre l'eau et le ciel ; la vue ne montre pas bien ce qu'elle nomme. Une question de cadrage ou
   d'exposition, pas un défaut établi du rendu. **Ouvert** : à recadrer, avec « Croissant sur les Alpes » où la Lune est minuscule.
+- **« Croissant sur les Alpes » réglé** (1er janv. 2027, `feat/zoom-relief`, accepté par Sam) : la scène s'appelle « Croissant sur le Cervin », vue du Riffelsee le 25 juillet
+  2039, champ de 9° ([image](progress/zoom-relief/cervin-riffelsee.jpg)).
 - **Premier essai** (31 déc. 2026, [planche](progress/cadrages/essai-1.jpg)) : pas retenu. Une vague géante à 7 km se lit comme une bande plate ; le Cervin est
   reconnaissable, mais la Lune se perd dans un ciel trop clair. Second essai prêt, pas dessiné (`essai/cadrages`, scènes « ZZ b … ») : Soleil plus
   bas, vague à 3 ou 4,5 km vue de biais. À voir aussi : la vague avance d'environ 24 m/s et finit par passer sur la caméra.

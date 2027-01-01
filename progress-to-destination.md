@@ -406,6 +406,18 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-01 18:25 UTC — Un relief fin là où l'on zoome, et le croissant sur le Cervin (§7, §8, §19 ; `feat/zoom-relief`)
+
+- Contribution à la destination : une focale longue montre le relief que la donnée contient, sans toucher au contact ni au coût de la vue normale.
+- Réalisé : la grille du sol à 38 m posée là où l'image montre le plus de sol grossier quand le champ vertical passe sous 15° (`src/system/terrain-zoom.ts`,
+  `terrain-zoom-sight.ts`, `terrain-cache.ts bakeApart`, `terrain-raster.ts`) ; la scène « Croissant sur le Cervin » (Riffelsee, 25 juillet 2039, champ de 9°, Saturne à côté).
+- Preuves : 28 tests proches ; e2e `terrain-zoom` vert dans la vraie page (contact identique à 3,5e-9 m, mêmes tuiles voulues) ; planches
+  [du Cervin](docs/progress/zoom-relief/cervin-avant-apres.jpg) et [du Teton et de Yosemite](docs/progress/zoom-relief/autres-reliefs.jpg), mêmes données avec et sans.
+- Mesuré (M1 Max, Nominal, vue figée, neuf allers-retours dans un même lancement) : passes de terrain −0,20 ms au Cervin, +0,14 ms au Teton ; image entière +0,3 ms, dans le
+  bruit ; 2,9 Mo une fois au zoom. Sans zoom, rien n'est créé (test).
+- Limites : kerr-mini non mesuré ; le traceur ne lit pas cette grille ; les arbres qui semblent flotter à Yosemite y sont déjà sans elle (registre, ouvert).
+- Suite : aucune étape ouverte sur le zoom ; les étapes suivantes de [l'étude](docs/ETUDE-ZOOM-2027-01-01.md) attendent Sam.
+
 ### 2027-01-01 17:30 UTC — Mann : de vraies crevasses, et le même sol dessiné que touché (§7, §19 ; `feat/mann-crevasses`)
 
 - Contribution à la destination : un sol dessiné, tracé et touché par une même formule, à 2 cm près ; un contenu choisi par Sam (version 4).
