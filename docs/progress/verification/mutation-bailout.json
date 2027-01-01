@@ -1,8 +1,8 @@
 {
  "domain": "bailout",
  "text": "the Shuttle's crew bailing out: shuttle/bailout.ts (glideStep, onShip, startJump), controller/bailout.ts (bailRefused, bailOut, bailFrame, bailWatch), game/eject.ts (ejectStep); two engines lost: controller/aborts.ts (gliding, openSea, loftStep)",
- "date": "2026-12-28T11:48:14.803Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T11:06:52.438Z",
+ "commit": "9d63554",
  "dirty": false,
  "host": "runnervmee2he",
  "mutants": 116,
@@ -16,22 +16,16 @@
  ],
  "equivalent": [
   {
-   "id": "guard-disabled:controller/bailout.ts:35:bailRefused:!own",
-   "file": "src/controller/bailout.ts",
-   "line": 35,
-   "why": "no craft near the Earth: bailOut and bailWatch read the same place — the next line would throw where this one refuses"
+   "id": "statement-removed:game/eject.ts:169:ejectStep:enter(\"canopy\");",
+   "file": "src/game/eject.ts",
+   "line": 169,
+   "why": "a pull begins in this phase (startEject): entering it again says nothing"
   },
   {
    "id": "statement-removed:game/eject.ts:161:ejectStep:enter(\"fall\");",
    "file": "src/game/eject.ts",
    "line": 161,
    "why": "one of a crew begins in this phase (startJump): entering it again says nothing"
-  },
-  {
-   "id": "statement-removed:game/eject.ts:169:ejectStep:enter(\"canopy\");",
-   "file": "src/game/eject.ts",
-   "line": 169,
-   "why": "a pull begins in this phase (startEject): entering it again says nothing"
   },
   {
    "id": "guard-disabled:game/eject.ts:171:ejectStep:E.t < EJECT.drogue",
@@ -44,6 +38,12 @@
    "file": "src/game/eject.ts",
    "line": 171,
    "why": "the same: never entered with these figures"
+  },
+  {
+   "id": "guard-disabled:controller/bailout.ts:35:bailRefused:!own",
+   "file": "src/controller/bailout.ts",
+   "line": 35,
+   "why": "no craft near the Earth: bailOut and bailWatch read the same place — the next line would throw where this one refuses"
   }
  ],
  "survivors": [

@@ -1,10 +1,10 @@
 {
  "domain": "session",
  "text": "who holds the flight: game/session.ts (paused in a room, the refcounted holders, holder)",
- "date": "2026-12-28T11:27:05.453Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T11:38:36.814Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "runnervmee2he",
+ "host": "ip-10-0-130-161",
  "mutants": 11,
  "killed": 11,
  "score": 1,

@@ -1,8 +1,8 @@
 {
  "domain": "shuttle-arm",
  "text": "the Shuttle's robot arm: shuttle/armdrive.ts (taskRefused, beginTask, tryJoints, armStep, snareStep, taskStep), shuttle/payload.ts (pinOff, upright), controller/arm.ts (armFly, armLetGo, armGuide, armOrder, armRelease, bayHeld)",
- "date": "2026-12-28T12:26:00.209Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T11:53:51.102Z",
+ "commit": "9d63554",
  "dirty": false,
  "host": "runnervmee2he",
  "mutants": 169,
@@ -17,65 +17,65 @@
  "equivalent": [],
  "survivors": [
   {
-   "id": "guard-disabled:controller/arm.ts:255:armFly:sec <= 0",
+   "id": "guard-disabled:controller/arm.ts:256:armFly:sec <= 0",
    "file": "src/controller/arm.ts",
-   "line": 255,
+   "line": 256,
    "op": "guard-disabled",
    "before": "sec <= 0",
    "after": "false"
   },
   {
-   "id": "guard-disabled:controller/arm.ts:262:armFly:A.state.load !== \"free\"",
+   "id": "guard-disabled:controller/arm.ts:263:armFly:A.state.load !== \"free\"",
    "file": "src/controller/arm.ts",
-   "line": 262,
+   "line": 263,
    "op": "guard-disabled",
    "before": "A.state.load !== \"free\"",
    "after": "false"
   },
   {
-   "id": "statement-removed:controller/arm.ts:262:armFly:A.free = null;",
+   "id": "statement-removed:controller/arm.ts:263:armFly:A.free = null;",
    "file": "src/controller/arm.ts",
-   "line": 262,
+   "line": 263,
    "op": "statement-removed",
    "before": "A.free = null;",
    "after": ";"
   },
   {
-   "id": "guard-disabled:controller/arm.ts:272:armLetGo:!P || !nav",
+   "id": "guard-disabled:controller/arm.ts:273:armLetGo:!P || !nav",
    "file": "src/controller/arm.ts",
-   "line": 272,
+   "line": 273,
    "op": "guard-disabled",
    "before": "!P || !nav",
    "after": "false"
   },
   {
-   "id": "guard-disabled:controller/arm.ts:322:armGuide:A.leaving && p.at[1] > AWAY[1] - 6",
+   "id": "guard-disabled:controller/arm.ts:323:armGuide:A.leaving && p.at[1] > AWAY[1] - 6",
    "file": "src/controller/arm.ts",
-   "line": 322,
+   "line": 323,
    "op": "guard-disabled",
    "before": "A.leaving && p.at[1] > AWAY[1] - 6",
    "after": "false"
   },
   {
-   "id": "statement-removed:controller/arm.ts:324:armGuide:A.kept = true;",
+   "id": "statement-removed:controller/arm.ts:325:armGuide:A.kept = true;",
    "file": "src/controller/arm.ts",
-   "line": 324,
+   "line": 325,
    "op": "statement-removed",
    "before": "A.kept = true;",
    "after": ";"
   },
   {
-   "id": "guard-disabled:controller/arm.ts:327:armGuide:sec <= 0",
+   "id": "guard-disabled:controller/arm.ts:328:armGuide:sec <= 0",
    "file": "src/controller/arm.ts",
-   "line": 327,
+   "line": 328,
    "op": "guard-disabled",
    "before": "sec <= 0",
    "after": "false"
   },
   {
-   "id": "statement-removed:controller/arm.ts:427:armRelease:A.hand = { ...IDLE };",
+   "id": "statement-removed:controller/arm.ts:428:armRelease:A.hand = { ...IDLE };",
    "file": "src/controller/arm.ts",
-   "line": 427,
+   "line": 428,
    "op": "statement-removed",
    "before": "A.hand = { ...IDLE };",
    "after": ";"

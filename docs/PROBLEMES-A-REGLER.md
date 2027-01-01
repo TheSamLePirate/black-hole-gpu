@@ -57,8 +57,25 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** (confirmée par l'image le 31 déc. 2026 : sans les crevasses, toutes les lignes disparaissent, [avec et sans](progress/cadrages/mann-avec-sans-crevasses.jpg)) :
   ce sont les crevasses de Mann (`mannCrevasse`, `trace.wgsl` et `terrain.ts`), des fentes de 9 m de large en moyenne par le calcul (le code dit 4),
   tracées là où un bruit passe par zéro. Ces lieux sont des boucles fermées à écart constant, comme des courbes de niveau ; de vraies crevasses sont
-  des fentes presque parallèles, ouvertes aux deux bouts, en travers de l'écoulement. **Ouvert** : Sam choisira sur image ; un essai de fentes parallèles
-  et courtes, jamais affiché, est sur la branche locale `essai/cadrages`.
+  des fentes presque parallèles, ouvertes aux deux bouts, en travers de l'écoulement. **Ouvert** : Sam choisit sur [quatre images](progress/cadrages/essai-2-mann.jpg)
+  (1er janv. 2027, MacBook) : aujourd'hui, sans crevasses, fentes parallèles nombreuses ou rares. Conseillé : rares. Défauts de l'essai, à régler s'il est retenu : des traits
+  en pointillé au loin et quelques points noirs ; coût non mesuré ; la version du processeur (`terrain.ts`, le sol senti) à écrire pareille. Branche locale `essai/cadrages`.
+
+### À longue focale, un relief lointain est fait de grands segments droits
+
+- **Vu** le 1er janv. 2027 (MacBook, [Cervin à 9 km, champ de 9°](progress/cadrages/essai-2-cervin.jpg)) : la silhouette est en segments de 60 à 80 pixels, très visibles en contre-jour.
+- **Cause** (lue dans le code et calculée) : le sol est dessiné sur des grilles fixes autour de la caméra (`terrain-cache-layout.ts` : 9,6, 38, 153, 611 m entre deux points),
+  choisies par la distance seule. Au-delà de 3 à 5 km, un point tous les 153 m, quelle que soit la focale. La donnée n'est pas en cause : au sommet, le relevé suisse était en
+  cache jusqu'au niveau 16. **Ouvert.** Piste : un anneau de plus, la grille à 38 m posée là où l'on regarde quand le champ est étroit (sous 15° environ), rien sinon.
+  Coût estimé, pas mesuré : 66 049 points à cuire quand le regard change de lieu (264 Ko), 131 072 triangles de plus à dessiner avant le tri par l'image. Travail moyen : la
+  fenêtre, le raccord avec l'anneau d'à côté, et le traceur qui lit les mêmes tables.
+
+### Le rectangle « France » de l'IGN couvre Zermatt
+
+- **Vu** le 1er janv. 2027 (MacBook) : deux images du Cervin, en Suisse, ont demandé environ 315 fichiers à l'IGN, dont 306 réponses vides (404) ; aucun refus 429.
+- **Cause** : toutes les réponses vides sont des tuiles de bâtiments et de routes (BD TOPO, niveau 15), pas le relief ; lu dans les fichiers gardés. Supposé : elles sont demandées
+  d'après un rectangle, sans regarder la frontière. **Ouvert.** Piste : la frontière déjà connue du jeu pour chaque source, demandée aussi pour ces tuiles ; ou, à une première
+  réponse vide d'un niveau plus large, ne plus demander ses enfants. Coût estimé : petit travail, aucun coût par image. Pour une image : `earthRefuse: ["data.geopf.fr"]`.
 
 ### Miller : la vue de la mer peu profonde est pâle
 
@@ -67,6 +84,9 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Premier essai** (31 déc. 2026, [planche](progress/cadrages/essai-1.jpg)) : pas retenu. Une vague géante à 7 km se lit comme une bande plate ; le Cervin est
   reconnaissable, mais la Lune se perd dans un ciel trop clair. Second essai prêt, pas dessiné (`essai/cadrages`, scènes « ZZ b … ») : Soleil plus
   bas, vague à 3 ou 4,5 km vue de biais. À voir aussi : la vague avance d'environ 24 m/s et finit par passer sur la caméra.
+- **Second essai dessiné** (1er janv. 2027, MacBook : [Cervin](progress/cadrages/essai-2-cervin.jpg), [Miller](progress/cadrages/essai-2-miller.jpg)) : les deux
+  se lisent. Conseillés : le Cervin en cadre serré, la Lune nette au-dessus du sommet ; la vague à 3 km vue de biais. Rien n'a changé dans le jeu :
+  Sam choisit sur image. Mont Blanc et Grandes Jorasses pas dessinés (charge IGN à demander).
 
 ## Le Golden Gate filmé au couchant (31 décembre 2026, kerr-mini puis `kerr-cloud`, branche `film/golden-gate`)
 

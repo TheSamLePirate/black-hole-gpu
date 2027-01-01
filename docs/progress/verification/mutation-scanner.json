@@ -1,10 +1,10 @@
 {
  "domain": "scanner",
  "text": "the scanner (PLAN-SCANNER-AAA): scanner/state.ts Scanner (pulse, hold, cycle, stop, heldLevel, view), ScanGesture (tick, up, cancel), applyGesture",
- "date": "2026-12-28T11:21:50.502Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T10:49:51.960Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "ip-10-0-142-146",
+ "host": "ip-10-0-141-156",
  "mutants": 48,
  "killed": 48,
  "score": 1,

@@ -8,11 +8,12 @@
 // turn in arrival order; a holder or a waiter whose process is gone is cleared. scripts/lab-monitor.ts shows
 // all of it, here and on the other Mac.
 //
+// A program started inside a lab-run (scripts/lab-run.ts) that still holds the lock passes: the Mac is already its packet's.
 // KERR_CHROME_LOCK=0 skips it (a deliberate exception, e.g. a GPU-free Linux CI runner of its own).
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { join } from "node:path";
-import { alive, killTree, orphaned, processes } from "./procs";
+import { alive, killTree, orphaned, type Proc, processes } from "./procs";
 
 export const LAB_DIR = join(homedir(), ".kerr-lab");
 export const LOCK = join(LAB_DIR, "chrome.lock");
@@ -56,13 +57,13 @@ const read = (f: string): Holder | null => {
  * lock is taken; scripts/lab-monitor.ts shows them. (The profile: other projects' tools on this Mac start detached
  * Chromes of their own — 25 Dec 2026, an e2e ended the one another session was working with.)
  */
-const OURS = /(^|[/\\])(kerr-[^/\\]*|\.kerr-lab|black-hole-gpu[^/\\]*|[^/\\]*-black-hole-gpu[^/\\]*)([/\\]|$)/;
-export function orphanChromes(kill = false): { pid: number; elapsed: string; profile: string }[] {
+export const OURS = /(^|[/\\])(kerr-[^/\\]*|\.kerr-lab|black-hole-gpu[^/\\]*|[^/\\]*-black-hole-gpu[^/\\]*)([/\\]|$)/;
+export function orphanChromes(kill = false, ours = OURS): { pid: number; elapsed: string; profile: string }[] {
   const out: { pid: number; elapsed: string; profile: string }[] = [];
   for (const p of processes(/--remote-debugging-port=/)) {
     if (!orphaned(p) || !/Chrome|chromium|chrome/.test(p.command) || p.command.includes("--type=")) continue;
     const o = { pid: p.pid, elapsed: p.elapsed, profile: p.command.match(/--user-data-dir=("[^"]+"|\S+)/)?.[1]?.replace(/"/g, "") ?? "" };
-    if (!OURS.test(o.profile)) continue;
+    if (!ours.test(o.profile)) continue;
     out.push(o);
     if (kill) killTree(o.pid);
   }
@@ -88,6 +89,28 @@ export function holder(): Holder | null {
     return null;
   }
   return h;
+}
+
+/** What a lab-run tells all it starts: its own pid. */
+export const LAB_RUN = "KERR_LAB_RUN";
+
+/** Whether `pid` was started by `of`, directly or not, every process between them still there. */
+export function startedBy(pid: number, of: number, all: Pick<Proc, "pid" | "ppid">[]): boolean {
+  const up = new Map(all.map((p) => [p.pid, p.ppid]));
+  // (counted: pids are used again, a list read while they change may loop)
+  for (let at = up.get(pid), n = 0; at !== undefined && at > 1 && n < 64; at = up.get(at), n++) if (at === of) return true;
+  return false;
+}
+
+/**
+ * Whether this process runs inside a lab-run that holds the Mac now: the one named to it is the lock's living holder, and one of its
+ * parents. The name alone proves nothing: it outlives its lab-run in whatever that one left behind, and is copied with an environment.
+ * (1 Jan 2027: before this, only a lab-run knew it was inside another; check-wgsl.ts in a packet waited for the packet's own lock, the Mac
+ * still for 6 min.)
+ */
+export function insideLabRun(): boolean {
+  const run = Number(process.env[LAB_RUN]);
+  return run > 0 && run !== process.pid && holder()?.pid === run && startedBy(process.pid, run, processes());
 }
 
 /** The waiters, oldest first (the dead ones cleared). */
@@ -145,6 +168,7 @@ function hook() {
 export async function chromeLock(label = defaultLabel()): Promise<() => void> {
   if (process.env.KERR_CHROME_LOCK === "0") return () => {};
   if (holds > 0 && read(join(LOCK, "owner.json"))?.pid === process.pid) holds++;
+  else if (insideLabRun()) return () => {};
   else {
     await take(label);
     holds = 1;

@@ -1,8 +1,8 @@
 {
  "domain": "kernel-keys",
  "text": "the tracer's kernel keys the player reaches (PLAN-REGLAGES-MACHINES B1, B4): system/kernel-key.ts composeKernelKey (the key from its inputs), system/scene-bodies.ts nearKindOf (the near body's kind), load/reachable.ts firstLaunchKeys and load/calibration.ts calibrationPlan (the first launch's choice)",
- "date": "2026-12-28T11:39:54.395Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T12:02:46.363Z",
+ "commit": "9d63554",
  "dirty": false,
  "host": "runnervmee2he",
  "mutants": 35,

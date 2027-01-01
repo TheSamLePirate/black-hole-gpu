@@ -1,10 +1,10 @@
 {
  "domain": "rooms",
  "text": "the network room's rules: net/crewcmd.ts CrewGate.pass and CrewInbox.pass (each id once, the pace), ui/netsession.ts frame's and letGoOfLeavers' pruning (the links, the follow, a craft held), controller/formation.ts formOff",
- "date": "2026-12-30T19:37:23.416Z",
- "commit": "e5d25447f",
+ "date": "2026-12-31T12:00:50.048Z",
+ "commit": "9d63554",
  "dirty": false,
- "host": "mini-de-olivier.home",
+ "host": "runnervmee2he",
  "mutants": 39,
  "killed": 39,
  "score": 1,

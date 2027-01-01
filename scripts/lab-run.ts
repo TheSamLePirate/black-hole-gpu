@@ -14,10 +14,10 @@
 // runner (GPU queue first, then the same lock), its log and state read by `bun scripts/remote.ts logs <id> -f | status | cancel <id>`; what
 // the command writes in the folder it starts in ($PWD) is kept with it (`remote.ts fetch <id>`).
 // The command: its words as given, or a single quoted line for the shell. Its output and exit code pass through (124: over --max; 75: --calm, never quiet).
-// A lab-run started by a lab-run is already in: it does not wait for its parent. One line per run in the e2e's journal of verdicts.
+// What is started inside is already in — another lab-run, this repository's own tools —: it does not wait for its parent. One line per run in the e2e's journal of verdicts.
 import { spawnSync } from "node:child_process";
 import { loadavg } from "node:os";
-import { chromeLock, holder } from "./lib/chrome-lock";
+import { chromeLock, insideLabRun, LAB_RUN } from "./lib/chrome-lock";
 import { note, whereNow } from "./lib/e2e-journal";
 import { labHost, remoteCommand, takeHost } from "./lib/lab-hosts";
 import { processes } from "./lib/procs";
@@ -63,7 +63,6 @@ export async function quiet(load: () => number, sleep: (ms: number) => Promise<u
   return false;
 }
 
-const PARENT = "KERR_LAB_RUN";
 const quoted = (v: string) => `'${v.replace(/'/g, `'\\''`)}'`;
 
 /** The command and all it started, ended now: a shell ended alone leaves its window drawing on. */
@@ -83,7 +82,7 @@ async function here(a: Asked): Promise<number> {
   let child: ReturnType<typeof Bun.spawn> | undefined;
   // (before the lock's own handlers, which let go and exit: what draws is ended first)
   for (const s of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(s, () => child && endAll(child.pid));
-  const inside = !!process.env[PARENT] && holder()?.pid === Number(process.env[PARENT]);
+  const inside = insideLabRun();
   const release = inside ? () => {} : await chromeLock(a.label);
   if (a.calm && !(await quiet(() => loadavg()[0]!, Bun.sleep))) {
     release();
@@ -94,7 +93,7 @@ async function here(a: Asked): Promise<number> {
   if (!inside) console.error(`lab-run: ${a.label} — its turn`);
   child = Bun.spawn(["/bin/sh", "-c", a.cmd], {
     stdio: ["inherit", "inherit", "inherit"],
-    env: { ...process.env, ...(inside ? {} : { [PARENT]: String(process.pid) }) },
+    env: { ...process.env, ...(inside ? {} : { [LAB_RUN]: String(process.pid) }) },
   });
   if (process.platform === "darwin")
     Bun.spawn(["caffeinate", "-dimsu", "-w", String(child.pid)], { stdio: ["ignore", "ignore", "ignore"] }).unref();

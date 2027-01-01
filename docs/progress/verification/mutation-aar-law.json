@@ -1,8 +1,8 @@
 {
  "domain": "aar-law",
  "text": "the refuelling's law in a closed loop: controller/aar.ts aarJet (a law: bounds taken away, terms turned; no strictness flip)",
- "date": "2026-12-28T15:25:32.300Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T14:01:45.633Z",
+ "commit": "9d63554",
  "dirty": false,
  "host": "runnervmee2he",
  "mutants": 153,

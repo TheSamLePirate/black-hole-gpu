@@ -409,7 +409,9 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Réalisé : `shoreBehind` a des pas plus serrés près du triangle et ne laisse plus de trou noir sous la mer proche ; `earth-tiles.ts clearLidarEdge` retire les hauteurs que le LiDAR de l'IGN interpole au bord de sa couverture.
 - Preuves : e2e `shore-slope` (Marin, Étretat, Porto, la butte, de haut), `sea-under`, `coast-loading` ; 32 vrais endroits, la butte seule touchée ; images acceptées par Sam ([planches](docs/progress/rive-pente/marin.jpg)).
 - Mesuré (M1 Max) : rivage, mer proche éteinte, −0,04 ± 0,05 ms, A/A 0,03 ± 0,04. Trois autres vues dans le même passage : trop de bruit, la machine a chauffé ; aucun chiffre retenu. kerr-mini non mesuré.
-- Suite : le coût avec la mer proche et loin du rivage, puis l'envoi.
+- Second passage (16:38 UTC) : aucune mesure prise. La sonde laissait le jeu dessiner l'image figée pendant ses pauses, la machine n'a pas refroidi. Corrigé et vérifié (GPU 55 → 6 %, −6 °C en 40 s) ; le témoin n'a pas été vu sur une machine partagée (0,96 ± 1,57 ms).
+- Limites : coût **non mesuré** en montagne, au large et au rivage avec la mer proche, sur les deux machines. Retour à l'ancienne règle pour comparer : `renderer.shoreSwellAblate = 32`.
+- Suite : ces trois vues, quand une seule session tournera sur le Mac (`probes/shore-slope-cost`, d'abord `COST_REST=1`).
 
 ### 2027-01-01 12:46 UTC — Le pied des falaises dit « eau » : cause trouvée, correction écrite (branche `fix/rive-pente`, pas envoyée)
 
@@ -417,6 +419,39 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Réalisé : `shoreBehind` (`trace.wgsl`), lu par les deux chemins du sol ; garde dans `tests/kernel-budget.test.ts` ; e2e `shore-slope`.
 - Preuves : calcul sur quatre vraies côtes (registre) ; `check:tests`, types, tailles des noyaux. Rien de dessiné : ni l'image, ni le coût, ni `check-wgsl` ne sont vérifiés (le Mac servait à un autre travail).
 - Suite : `shore-slope`, `sea-under`, `coast-loading`, puis les images avant/après pour Sam.
+
+### 2027-01-01 14:35 UTC — Étude : un relief fin au zoom (§7, §8)
+
+- Contribution à la destination : une finesse choisie par ce que l'on voit à l'écran, pas par la distance seule, sans toucher au sol de contact.
+- Réalisé : [ETUDE-ZOOM-2027-01-01](docs/ETUDE-ZOOM-2027-01-01.md), une page, lue dans le code ; planches du [Cervin de près ou de loin](docs/progress/cadrages/cervin-pres-ou-loin.jpg) et du [passage actuel de la vague de Miller](docs/progress/cadrages/miller-passage-actuel.jpg).
+- Preuves : documenté seulement. Les coûts sont estimés, aucun n'est mesuré.
+- Limites : aucune ligne de rendu écrite ; à confirmer en premier, que le noyau qui éclaire le sol n'a pas à être recompilé.
+- Prochaine étape : Sam décide du lot Z1 (le Cervin, vue A).
+
+### 2027-01-01 13:45 UTC — Second essai de cadrage : la Lune sur le Cervin, la vague géante de Miller (§19)
+
+- Contribution à la destination : deux vues de la galerie qui montrent ce qu'elles nomment.
+- Réalisé : images du second essai, dessinées sur le MacBook par la file ([Cervin](docs/progress/cadrages/essai-2-cervin.jpg), [Miller](docs/progress/cadrages/essai-2-miller.jpg)) ; scènes d'essai sur `essai/cadrages`, à ne pas fusionner.
+- Preuves : observé sur ces images ; aucun coût mesuré.
+- Limites : rien de changé dans le jeu, Sam choisit. La vague de Miller avance d'environ 24 m/s : partie de 3 km, elle atteindrait la caméra en deux minutes environ (calculé, pas vu). Mann : premier essai de fentes presque invisible au premier plan, un autre est en file.
+- Prochaine étape : réponse de Sam, puis les scènes, leurs vignettes et leurs images du titre.
+
+### 2027-01-01 13:15 UTC — Ravitaillement : ce que la loi peut demander dans les derniers mètres est borné et jugé (§15)
+
+- Contribution à la destination : une preuve de plus sur le vrai code, assez courte (1,5 s) pour passer en premier au banc de mutation.
+- Réalisé (`feat/cadrages`) : AARL-15 dans `tests/verify/aar-steps-explore.test.ts`. Depuis un état figé, la loi répond à des lectures changées : au-delà d'une borne, un écart double ne demande pas plus ; en deçà, la correction va du bon côté ; la pente demandée reste un nombre, dans les limites du jet. Le juge vérifie aussi que la position lue est gardée. Aucun code du jeu changé, aucun défaut du jeu trouvé.
+- Preuves (MacBook) : 9 tests verts en 52 s. Les 11 défauts que la preuve pas à pas laissait passer (`aar.ts`, lignes 454 à 484) sont vus. Deux défauts injectés vus dans le test.
+- Limites : 89 défauts d'`aar-law` sur 153 ne sont pas rejugés avec l'explorateur entier ; le score de 36,6 % reste le dernier mesuré.
+- File du labo, réparée dans le même lot : un outil du dépôt lancé dans un `lab-run` attendait le verrou que son propre paquet tenait (6 min perdues ce jour-là). Il passe maintenant, si ce `lab-run` est vivant, tient le verrou et compte parmi ses parents ; sinon il attend comme avant (`chrome-lock.ts insideLabRun`, [E2E](docs/E2E.md) §2, `tests/lab-run.test.ts`). La copie installée dans `~/.kerr-lab/bin` n'est pas refaite : l'outil qui attend est celui de chaque arbre.
+- Prochaine étape : le score de la nuit GitHub, puis ses survivants.
+
+### 2027-01-01 12:52 UTC — Les scores de mutation de la nuit du 31 décembre ramenés, planchers relevés (§15)
+
+- Contribution à la destination : les preuves tiennent leur niveau ; un domaine ne redescend plus sous ces scores.
+- Réalisé : `bun scripts/mutate.ts --fetch` sur la nuit GitHub [52950577400](https://github.com/TheSamLePirate/black-hole-gpu/actions/runs/52950577400) (`9d63554b8`), 45 domaines sur 45, aucun sous son plancher.
+- Preuves (mesuré par la CI) : attendu puis obtenu, `obc` 100 et 100 %, `orbiter` 100 et 100 %, `sound` 99,0 et 99,0 %, `ascent` 98,1 et 98,1 % ; `drone` 100 % (764 sur 764), `heli` 99,5 et 99,5 % (843 sur 847). Planchers nouveaux : `obc`, `crew-craft`, `padroom`, `pupitre`, `roomheld`, `roomheli` ; relevés : `ascent`, `drone`, `dronenet`, `heli`, `launchpad`, `orbiter`, `rooms`, `sound`, `vessels`.
+- Limites : trois domaines sous les 90 %, tenus à leur plancher : `aar-law` 36,6 % (mesuré avant la preuve pas à pas), `combat` 47,8 %, `craft-guards` 86,7 %.
+- Prochaine étape : le score d'`aar-law` avec sa nouvelle preuve.
 
 ### 2026-12-31 05:05 UTC — Les câbles des ponts se voient de loin (§8, §19 ; branche `fix/cables-fins`)
 

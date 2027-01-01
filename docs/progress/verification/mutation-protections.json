@@ -1,8 +1,8 @@
 {
  "domain": "protections",
  "text": "the protections' arming: controller/gcas.ts gcasArmed, controller/spaceguard.ts spaceGuardStep's « armed » and its gates",
- "date": "2026-12-28T11:22:08.312Z",
- "commit": "e9c926f",
+ "date": "2026-12-31T11:34:06.515Z",
+ "commit": "9d63554",
  "dirty": false,
  "host": "runnervmee2he",
  "mutants": 6,
