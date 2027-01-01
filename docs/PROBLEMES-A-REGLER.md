@@ -128,7 +128,11 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   (37,7150 N, 119,6420 O), là où un arbre tient (pente sous 35°), le sol réel dépasse le sol dessiné à 38 m de plus de 5 m dans 5,5 % des endroits et de plus de 15 m dans 1,4 %
   (190 m au pire) ; avec la grille à 9,6 m, de plus de 5 m dans 0,03 %. Calculé avec des triangles remplacés par une interpolation simple, pas lu sur la carte graphique.
 - **Pas corrigé** : il faut poser chaque arbre lointain sur le sol dessiné à sa distance, soit une lecture de hauteur de plus par arbre dans le programme qui les dessine, avec un
-  coût à mesurer. Ôter les arbres du bord serait gratuit mais viderait aussi les arêtes vues de près. **Piste** : la lecture seulement au-delà de 1,2 km, là où le sol passe à 38 m.
+  coût à mesurer. Ôter les arbres du bord serait gratuit mais viderait aussi les arêtes vues de près.
+- **Piste préférée, à faire peut-être avec Z3** (idée de la coordination) : les points du sol dessiné sont fixes dans le monde (`terrain-cache-layout.ts`), donc l'écart sous un arbre
+  se calcule une fois, à la préparation du décor ; l'arbre descend de cet écart quand le sol passe au pas large, en suivant le même fondu. **Estimé, pas mesuré** : le mot d'un arbre
+  est plein (32 bits), il en faut un de plus, soit environ 3 Mo pour les 695 000 arbres de Chamonix, plus les cases vides de la grille ; une lecture et un mélange par arbre, sans
+  texture, sans doute sous le bruit. À vérifier : deux écarts (pas de 38 et de 153 m), et l'ombre des arbres, qui doit descendre avec eux.
 
 ### ~~Yosemite au zoom : des arbres semblent flotter devant les parois sombres~~ : les arbres isolés sont sur la pente
 
