@@ -276,10 +276,10 @@ async function take(label: string, calm: boolean) {
         const ahead = queue.findIndex((w) => w.file === file);
         console.error(
           shown && !h
-            ? `chrome-lock: waiting — ${shown.label} runs in front of someone (pid ${shown.pid})`
+            ? `file-labo: waiting — ${shown.label} runs in front of someone (pid ${shown.pid})`
             : h
-              ? `chrome-lock: waiting — Chrome held by pid ${h.pid} (${h.label}, ${Math.round((Date.now() - h.since) / 1000)} s)${ahead > 0 ? `, ${ahead} ahead` : ""}`
-              : `chrome-lock: waiting — ${ahead} ahead in turn (next: pid ${queue[0]?.pid}, ${queue[0]?.label})`,
+              ? `file-labo: waiting — this Mac is held by pid ${h.pid} (${h.label}, ${Math.round((Date.now() - h.since) / 1000)} s)${ahead > 0 ? `, ${ahead} ahead` : ""}`
+              : `file-labo: waiting — ${ahead} ahead in turn (next: pid ${queue[0]?.pid}, ${queue[0]?.label})`,
         );
       }
       await Bun.sleep(500);

@@ -153,6 +153,7 @@ import seafftWGSL from "./shaders/seafft.wgsl" with { type: "text" };
 import { FOAM_SIZES, type FoamFrame, SEA_TEXTURE_LIMIT, SeaFft } from "./sea/fft-gpu";
 import type { NearSeaQuality } from "./sea/near/frame";
 import { LAND_M } from "./sea/near-coast";
+import { UnderWave, underWaveAt, underWaveUniform, waveComing } from "./sea/under-wave";
 import { edmundsWorld, type SeaWorld } from "./sea/world";
 import { coastWater, inMediterranean, NearSeaLayer, type NearSeaView } from "./sea/near-sea";
 import { SEA_GRID, SEA_LEAF, SEA_MAX_NODES, SEA_RANGE, seaNodes } from "./sea/surface-nodes";
@@ -10916,6 +10917,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         this.encodeStation(enc, t, s);
         this.encodeJwst(enc, t, s);
         this.encodeSoho(enc, t, s);
+        if (t === this.live) this.encodeUnderWave(enc, t, s);
       }
       if (s && shipOn && !inScene) this.encodeShipNow(enc, t, s, false);
       else if (i === r0 && !shipOn) {
@@ -11573,6 +11575,46 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** (a measure's lever) not drawn */
   xenonOff = false;
 
+  /** the view from under Miller's giant wave (sea/under-wave.ts); null: no wave has come near the camera */
+  underWave: UnderWave | null = null;
+  /** (a measure's lever) not drawn */
+  underWaveOff = false;
+  private encodeUnderWave(enc: GPUCommandEncoder, t: Target, s: Settings) {
+    const near = this.lastNear,
+      cam = this.lastCam;
+    // (the free camera's alone: a craft's view and a walker's stay as they were — the one behind a walker goes under the wave's slope)
+    if (!near || !cam || s.ship || this.character?.active || this.lastBodies[near.index]?.id !== "miller") return;
+    const probe = this.planetProbes.get("miller");
+    const tSec = this.lastTime * 4.925490947e-6 * s.massSolar;
+    const mR = near.radius * 1476.625 * s.massSolar;
+    if (!this.underWave && waveComing(near, mR, tSec)) {
+      this.underWave = new UnderWave(this.device);
+      this.underWave.prepare();
+    }
+    const w = this.underWave && probe && underWaveAt(near, mR, tSec);
+    if (!w || !this.underWave || this.underWaveOff) return;
+    this.underWave.encode(
+      enc,
+      t.taau?.on ? [t.hdr, t.taau.out] : [t.hdr],
+      (into) =>
+        underWaveUniform(
+          w,
+          {
+            near,
+            camera: cam,
+            fovDegrees: s.fov,
+            width: t.width,
+            height: t.height,
+            time: tSec,
+            probe,
+            exposure: preExposure(this.ev(s)),
+            shown: 2 ** this.ev(s) / preExposure(this.ev(s)),
+          },
+          into,
+        ),
+      (name) => this.prof.pass(name).timestampWrites,
+    );
+  }
   private encodeXenon(enc: GPUCommandEncoder, t: Target, s: Settings) {
     const F = this.runwayFlood;
     const eye = F && F.level > 0 && !this.xenonOff ? this.othersEye(s) : null;

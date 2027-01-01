@@ -1,8 +1,26 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deal, APART, knownTimes, limitOf, longTests, pieces, runAll, runsOf, testFiles, testTimes } from "../scripts/test-parts";
+import { EXPLORERS } from "../src/verify/explorers";
+import {
+  ALONE,
+  APART,
+  astray,
+  deal,
+  knownTimes,
+  learned,
+  limitOf,
+  longTests,
+  pieces,
+  reportsOf,
+  runAll,
+  runsOf,
+  tableOf,
+  testFiles,
+  testTimes,
+  weighed,
+} from "../scripts/test-parts";
 
 // The CI's unit suite, one part a machine (scripts/test-parts.ts): a file in no part would be a test nobody runs any more.
 
@@ -17,8 +35,9 @@ test("every test file of the repository is in one part, and one only; the workfl
     .split("\n")
     .filter((f) => /[._](test|spec)\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$/.test(f) && existsSync(join(import.meta.dir, "..", f)));
   expect(tracked.filter((f) => !files.includes(f))).toEqual([]);
-  const parts = deal(files, knownTimes(), matrix.length);
-  expect(parts.flat().sort()).toEqual(files);
+  // (whatever the table: the committed one, none, one that is all wrong)
+  const wrong = Object.fromEntries(files.map((f, i) => [f, (i * 7919) % 1000]));
+  for (const times of [knownTimes(), {}, wrong]) expect(deal(files, weighed(files, times), matrix.length).flat().sort()).toEqual(files);
   expect(matrix).toEqual(Array.from({ length: matrix.length }, (_, i) => i + 1));
   expect(yml).toContain(`bun scripts/test-parts.ts \${{ matrix.part }}/${matrix.length} --parallel`);
 });
@@ -124,6 +143,114 @@ test("a run's limit: three times what it takes, never under 15 min; the job's ow
   expect(limitOf({ files: ["long.test.ts"], s: 461 })).toBe(1383);
   const longest = Math.max(...runsOf(testFiles(), knownTimes(), longTests()).map((r) => limitOf(r)));
   expect(longest / 60).toBeLessThan(Number(/timeout-minutes: (\d+)/.exec(yml)![1]));
+});
+
+// (1 Jan 2027: 20 explorers out of 52 were not in the table, half a second each for the deal, up to 212 s in truth)
+test("an explorer nobody has timed counts for what explorers take, and runs alone; an ordinary new file stays small", () => {
+  const [a, b, c, fresh] = EXPLORERS.map((e) => `tests/verify/${e.file}`) as [string, string, string, string];
+  const files = [a, b, c, fresh, "tests/new.test.ts"];
+  const times = weighed(files, { [a]: 300, [b]: 100, [c]: 30 });
+  expect(times[fresh]).toBe(100);
+  expect(times["tests/new.test.ts"]).toBeUndefined();
+  expect(runsOf(files, times).find((r) => r.files.includes(fresh))!.files).toEqual([fresh]);
+  expect(weighed([fresh], {})[fresh]).toBe(ALONE);
+  const known = { [fresh]: 3 };
+  expect(weighed([fresh], known)).toBe(known);
+});
+
+test("a run's reports teach the next deal: what its processes took, imports included; what it did not run is kept, what is gone is not", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "learn-"));
+  try {
+    const wait = (name: string, ms: number) => `import { test } from "bun:test";\ntest("${name}", () => Bun.sleep(${ms}));`;
+    // (1,2 s before its test: its report says nothing of it)
+    writeFileSync(join(dir, "slow.test.ts"), `await Bun.sleep(1200);\n${wait("slow", 1000)}`);
+    writeFileSync(join(dir, "red.test.ts"), `import { expect, test } from "bun:test";\ntest("red", () => expect(1).toBe(2));`);
+    const flags = ["--parallel", "--reporter=junit", "--reporter-outfile=junit-1.xml"];
+    await runAll([{ files: ["slow.test.ts"] }, { files: ["red.test.ts"] }], flags, 2, dir);
+    const reports = reportsOf(dir);
+    expect(reports.runs.map((r) => r.files)).toEqual([["slow.test.ts"]]);
+    const before = tableOf(
+      JSON.stringify({ seconds: { "slow.test.ts": 90, "kept.test.ts": 40, "gone.test.ts": 50 }, longest: { "kept.test.ts": 30 } }),
+    );
+    const { table: t, read } = learned(before, [reports], new Set(["slow.test.ts", "red.test.ts", "kept.test.ts"]));
+    expect(read).toBe(1);
+    expect(Object.keys(t.seconds).sort()).toEqual(["kept.test.ts", "slow.test.ts"]);
+    expect(t.seconds["kept.test.ts"]).toBe(40);
+    expect(t.seconds["slow.test.ts"]).toBeGreaterThanOrEqual(2);
+    expect(t.seconds["slow.test.ts"]).toBeLessThan(60);
+    expect(t.longest).toEqual({ "kept.test.ts": 30, "slow.test.ts": 1 });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 60_000);
+
+test("a file cut in pieces: each long test learns what its own process took", () => {
+  const file = "tests/shuttle-auto.test.ts";
+  const only = pieces(file, { long: 30 }, 50)[0]!.only!;
+  const runs = [
+    { files: [file], only, s: 42, by: { [file]: 30 } },
+    { files: [file], only: "^(?!x)", s: 15, by: { [file]: 5 } },
+  ];
+  const { table: t } = learned(tableOf(""), [{ tests: { [file]: { long: 30, short: 5 } }, runs }], new Set([file]));
+  expect(t).toEqual({ seconds: { [file]: 57 }, longest: { [file]: 30 }, tests: { [file]: { long: 42 } } });
+});
+
+test("a table that is not one: nothing known, never an error", () => {
+  const none = { seconds: {}, longest: {}, tests: {} };
+  for (const bad of ["", "null", "[]", "{", '"x"', '{"seconds":[],"tests":3}', '{"seconds":{"a":"9","b":-1,"c":null}}'])
+    expect(tableOf(bad)).toEqual(none);
+});
+
+test("every machine deals by the same table: two tables would lose a file and run another twice; the workflows read the cache once", () => {
+  // (the danger, shown: machine 1 with one table, machine 2 with another)
+  const files = ["a", "b", "c", "d"];
+  const mixed = [deal(files, { a: 9, b: 5, c: 4, d: 3 }, 2)[0]!, deal(files, { a: 1, b: 2, c: 30, d: 40 }, 2)[1]!].flat();
+  expect(files.every((f) => mixed.filter((x) => x === f).length === 1)).toBe(false);
+  interface Step {
+    uses?: string;
+    with?: { path?: string };
+    run?: string;
+    env?: Record<string, string>;
+  }
+  for (const [name, job, from] of [
+    ["pages", "tests", "gate"],
+    ["proofs", "explorers", "times"],
+  ] as const) {
+    const w = Bun.YAML.parse(readFileSync(join(import.meta.dir, `../.github/workflows/${name}.yml`), "utf8")) as {
+      jobs: Record<string, { needs?: string | string[]; outputs?: Record<string, string>; steps: Step[] }>;
+    };
+    const j = w.jobs[job]!;
+    expect([j.needs].flat()).toContain(from);
+    expect(w.jobs[from]!.outputs!.times).toBe("${{ steps.times.outputs.times }}");
+    expect(j.steps.find((s) => s.run?.includes("test-parts.ts"))!.env!.TEST_TIMES_JSON).toBe(`\${{ needs.${from}.outputs.times }}`);
+    // (a machine that read the cache itself might read another table than its neighbour)
+    expect(j.steps.filter((s) => s.with?.path === ".test-times.json")).toEqual([]);
+    const learn = w.jobs.learn!;
+    expect([learn.needs].flat()).toContain(job);
+    expect(learn.steps.some((s) => s.run?.includes("--seen"))).toBe(true);
+  }
+  // (the site does not wait for the learning)
+  expect(yml.slice(yml.indexOf("\n  site:\n")).slice(0, 700)).not.toContain("learn");
+});
+
+test("the machines' reports: a file none ran is named, one that two ran too", () => {
+  const dir = mkdtempSync(join(tmpdir(), "seen-"));
+  try {
+    const report = (machine: string, name: string, file: string) => {
+      mkdirSync(join(dir, machine), { recursive: true });
+      writeFileSync(join(dir, machine, name), `<testsuites><testcase name="t" time="1" file="${file}" /></testsuites>`);
+    };
+    report("junit-1", "junit-1-1.xml", "a");
+    // (a file cut in pieces: two reports, one machine)
+    report("junit-1", "junit-1-2.xml", "a");
+    report("junit-2", "junit-2-1.xml", "b");
+    expect(astray(dir, ["a", "b"])).toEqual({ lost: [], twice: [] });
+    expect(astray(dir, ["a", "b", "c"]).lost).toEqual(["c"]);
+    report("junit-2", "junit-2-2.xml", "a");
+    expect(astray(dir, ["a", "b"]).twice).toEqual(["a"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("the site is not published before the tests have passed", () => {

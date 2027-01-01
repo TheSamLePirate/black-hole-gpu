@@ -185,6 +185,10 @@ test("in front of someone on a free Mac: the others wait, what it starts itself 
   const next = labo(home, p, ["--label", "n", "--", "echo next >> order"]);
   expect([await shown.exited, await next.exited]).toEqual([0, 0]);
   expect(lines(join(p, "order"))).toEqual(["inner", "shown", "next"]);
+  // (what waits is told who holds the Mac, in words that fit a program without a browser)
+  const said = await new Response(next.stderr).text();
+  expect(said).toMatch(/file-labo: waiting — .*\bs \(Sam joue\)/);
+  expect(said).not.toContain("Chrome");
   expect([readdirSync(join(home, ".kerr-lab/shown")), existsSync(join(home, ".kerr-lab/chrome.lock"))]).toEqual([[], false]);
 }, 60_000);
 

@@ -89,13 +89,48 @@ jobs:
       # (no list — a pull request, no earlier deployment, the job « gate » failed —: every explorer is run here)
       - env:
           TESTS_LATER: ${{ needs.gate.outputs.later }}
+          TEST_TIMES_JSON: ${{ needs.gate.outputs.times }}
         run: bun scripts/test-parts.ts ${{ matrix.part }}/8 --parallel --timeout 120000 --reporter=junit --reporter-outfile=junit-${{ matrix.part }}.xml
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: junit-${{ matrix.part }}
-          path: junit-*.xml
+          path: junit-*
           if-no-files-found: ignore
+
+  # what each file took, kept in the CI's cache for the next run's deal; and every file dealt is in a report: one that no machine ran
+  # makes this job red (the site does not wait for it)
+  learn:
+    needs: [snapshot, gate, tests]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.tests.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.snapshot.outputs.main }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: junit-?
+          path: .junit
+      - uses: actions/cache/restore@v4
+        with:
+          path: .test-times.json
+          key: test-times-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: test-times-
+      - run: bun scripts/test-parts.ts --learn --into .test-times.json .junit
+      - uses: actions/cache/save@v4
+        with:
+          path: .test-times.json
+          key: test-times-${{ github.run_id }}-${{ github.run_attempt }}
+      - env:
+          TESTS_LATER: ${{ needs.gate.outputs.later }}
+        run: bun scripts/test-parts.ts --seen .junit
 
   # a pull request: types, lint, shaders and the production build (its unit tests: « tests »)
   verify:
@@ -200,6 +235,7 @@ jobs:
       actions: read
     outputs:
       later: ${{ steps.gate.outputs.later }}
+      times: ${{ steps.times.outputs.times }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -208,6 +244,18 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.14
+      # (the times the last green run left — the job « learn » —, read here ONCE and handed as one text to every machine: two
+      # machines dealing by two tables would leave a file to each other. None, or too long to hand: the committed table, for all)
+      - uses: actions/cache/restore@v4
+        with:
+          path: .test-times.json
+          key: test-times-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: test-times-
+      - id: times
+        run: |
+          times=$(jq -c '{seconds, longest, tests}' .test-times.json 2>/dev/null || true)
+          if [ "${#times}" -gt 100000 ]; then times=; fi
+          echo "times=$times" >> "$GITHUB_OUTPUT"
       - id: gate
         env:
           GH_TOKEN: ${{ github.token }}

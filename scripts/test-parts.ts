@@ -8,10 +8,17 @@
 //   bun scripts/test-parts.ts 1/4 --explorers  the explorers alone (.github/workflows/proofs.yml)
 //   TESTS_LATER='["x-explore.test.ts"]' …      those explorers left out: the change does not touch them (scripts/gate.ts)
 //   bun scripts/test-parts.ts --learn          the times read again from main's last green runs (gh); or from their folders, named
+//                     … --learn --into <file> <folder>   on the CI, after each green run: written there, kept in its cache for the next one
+//   bun scripts/test-parts.ts --seen <folder>  every file dealt is in the reports of one machine (a folder each); else named (exit 1)
 //   bun scripts/test-parts.ts --pieces <file>  its long tests run apart, to see whether they stand alone (APART)
 //
 // The files are Bun's (every *.test.ts of the tree), each in exactly one part (tests/test-parts.test.ts); a file with no known
-// time counts for `UNKNOWN`, so a new test needs nothing written here.
+// time counts for `UNKNOWN`, a new explorer for what explorers take, so a new test needs nothing written here.
+//
+// The times (1 Jan 2027, docs/PLAN-ORCHESTRATEUR-E2E.md CI1): the table committed was four days old, 20 of the 52 explorers not in it, each
+// counted half a second and put in a batch of small files — 212 s for one of them. Each green run now leaves its own times in the CI's cache,
+// and the next one deals with them. TEST_TIMES_JSON carries the table: one job reads the cache and hands the SAME text to every machine —
+// two machines with two tables would both leave a file to the other. Empty: the committed table, for all of them.
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -23,6 +30,19 @@ const TIMES = "docs/progress/verification/test-times.json";
 export const UNKNOWN = 0.5;
 /** seconds: under it, a file's time is not worth a line */
 const KEPT = 2;
+const EXPLORER_FILES = new Set(EXPLORERS.map((e) => `tests/verify/${e.file}`));
+
+/** The times to deal with: an explorer nobody has timed yet counts for the middle one of those known — run alone, never in a batch. */
+export function weighed(
+  files: readonly string[],
+  times: Record<string, number>,
+  explorers: ReadonlySet<string> = EXPLORER_FILES,
+): Record<string, number> {
+  const known = [...explorers].flatMap((f) => (times[f] ? [times[f]] : [])).sort((a, b) => a - b);
+  const middle = Math.max(ALONE, known[known.length >> 1] ?? 0);
+  const fresh = files.filter((f) => explorers.has(f) && !times[f]);
+  return fresh.length ? { ...times, ...Object.fromEntries(fresh.map((f) => [f, middle])) } : times;
+}
 
 /** The files `bun test` finds from the root. */
 export const testFiles = (root = ROOT) =>
@@ -85,6 +105,9 @@ export interface Run {
 
 const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
+/** The filter that runs one test by its name. */
+const onlyOf = (name: string) => `(?:^| )${literal(name)}$`;
+
 /**
  * A file's long tests each in its run, then all the others — those not known yet among them: the last run takes whatever the first do not
  * name, so a test added or renamed is never lost. Two tests of one name go together.
@@ -96,7 +119,7 @@ export function pieces(file: string, tests: Record<string, number>, whole: numbe
   if (!long.length) return [{ files: [file], s: whole }];
   const rest = Math.max(1, whole - long.reduce((s, [, t]) => s + t, 0));
   return [
-    ...long.map(([name, s]) => ({ files: [file], only: `(?:^| )${literal(name)}$`, s })),
+    ...long.map(([name, s]) => ({ files: [file], only: onlyOf(name), s })),
     { files: [file], only: `^(?!(?:.* )?(?:${long.map(([name]) => literal(name)).join("|")})$)`, s: rest },
   ];
 }
@@ -139,6 +162,13 @@ type Asked = Pick<Run, "files" | "only"> & Partial<Pick<Run, "s">>;
 export const LEAST_LIMIT = 900;
 export const limitOf = (run: Asked): number => Math.max(LEAST_LIMIT, 3 * (run.s ?? 0));
 
+/** A run that passed: what it ran, and its process's time from start to end [s]. */
+export interface Took {
+  files: string[];
+  only?: string;
+  s: number;
+}
+
 /** The runs done by `workers` at a time, in their order; the output of each said whole at its end, or once it is ended for being hung.
  *  Those that failed. */
 export async function runAll(
@@ -149,6 +179,7 @@ export async function runAll(
   limit: (r: Asked) => number = limitOf,
 ): Promise<Asked[]> {
   const failed: Asked[] = [];
+  const took: Took[] = [];
   let next = 0;
   let done = 0;
   const worker = async () => {
@@ -169,6 +200,8 @@ export async function runAll(
         cwd,
         stdio: ["ignore", "pipe", "pipe"],
         detached: true,
+        // (the table handed to this machine deals its files; the tests judge the committed one, here as everywhere)
+        env: { ...process.env, TEST_TIMES_JSON: undefined },
       });
       const end = () => {
         try {
@@ -201,6 +234,7 @@ export async function runAll(
       const gone = !!only && /matched 0 tests/.test(out + err) && !/^\(fail\)|^# Unhandled/m.test(out + err);
       const code = gone ? 0 : exit;
       if (code) failed.push(runs[i]!);
+      else took[i] = { files, ...(only ? { only } : {}), s: Math.round((performance.now() - t0) / 100) / 10 };
       console.log(
         `\n──── ${++done}/${runs.length} ${code ? "✗" : "✓"} ${what}, ${((performance.now() - t0) / 1000).toFixed(0)} s\n${out}${err}`,
       );
@@ -209,12 +243,13 @@ export async function runAll(
   };
   const said: string[] = [];
   await Promise.all(Array.from({ length: Math.min(workers, runs.length) }, worker));
+  // (beside its junit reports, what each process took from start to end: they leave out a file's imports and preparation)
+  const report = flags.find((a) => a.startsWith("--reporter-outfile="))?.slice("--reporter-outfile=".length);
+  if (report) writeFileSync(resolve(cwd, report.replace(/(\.xml)?$/, "-runs.json")), JSON.stringify(took));
   if (failed.length)
     console.log(`\n${failed.length} of ${runs.length} runs failed:\n${said.join("\n") || failed.flatMap((r) => r.files).join("\n")}`);
   return failed;
 }
-
-const EXPLORER_FILES = new Set(EXPLORERS.map((e) => `tests/verify/${e.file}`));
 
 /** The files to deal: all of them but the explorers left for later, or the explorers alone. Only an explorer can be left for later. */
 export function chosen(files: string[], o: { explorers?: boolean; later?: string } = {}): string[] {
@@ -223,16 +258,42 @@ export function chosen(files: string[], o: { explorers?: boolean; later?: string
   return files.filter((f) => !(EXPLORER_FILES.has(f) && later.has(f)));
 }
 
-export const knownTimes = (): Record<string, number> =>
-  existsSync(join(ROOT, TIMES)) ? (JSON.parse(readFileSync(join(ROOT, TIMES), "utf8")).seconds as Record<string, number>) : {};
+export interface Table {
+  seconds: Record<string, number>;
+  longest: Record<string, number>;
+  tests: Record<string, Record<string, number>>;
+}
+
+/** A table read: what is not a time is left out — a table may be wrong, never a reason not to run. */
+export function tableOf(text: string): Table {
+  const times = (r: unknown) =>
+    Object.fromEntries(
+      Object.entries(r && typeof r === "object" ? r : {}).filter(([, s]) => Number.isFinite(s) && (s as number) > 0),
+    ) as Record<string, number>;
+  let t: Partial<Record<keyof Table, unknown>> = {};
+  try {
+    t = JSON.parse(text) ?? {};
+  } catch {
+    // (none then)
+  }
+  return {
+    seconds: times(t.seconds),
+    longest: times(t.longest),
+    tests: Object.fromEntries(Object.entries(t.tests && typeof t.tests === "object" ? t.tests : {}).map(([f, r]) => [f, times(r)])),
+  };
+}
+
+/** The times to go by: those handed to this machine (TEST_TIMES_JSON), else the committed table. */
+export const table = (): Table =>
+  tableOf(process.env.TEST_TIMES_JSON || (existsSync(join(ROOT, TIMES)) ? readFileSync(join(ROOT, TIMES), "utf8") : "{}"));
+
+export const knownTimes = (): Record<string, number> => table().seconds;
 
 /** The long tests of the files run apart (APART), by name [s], the last time the CI's reports were read. */
-export const longTests = (): Record<string, Record<string, number>> =>
-  existsSync(join(ROOT, TIMES)) ? (JSON.parse(readFileSync(join(ROOT, TIMES), "utf8")).tests ?? {}) : {};
+export const longTests = (): Record<string, Record<string, number>> => table().tests;
 
 /** The seconds of the longest test of each file, the last time the CI's reports were read. */
-export const longestTests = (): Record<string, number> =>
-  existsSync(join(ROOT, TIMES)) ? ((JSON.parse(readFileSync(join(ROOT, TIMES), "utf8")).longest ?? {}) as Record<string, number>) : {};
+export const longestTests = (): Record<string, number> => table().longest;
 
 const plain = (s: string) =>
   s.replace(/&(lt|gt|quot|apos|amp);/g, (_, e: string) => ({ lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" })[e]!);
@@ -246,6 +307,69 @@ export function testTimes(xml: string, into: Record<string, Record<string, numbe
     by[a("name")] = (by[a("name")] ?? 0) + Number(a("time") || 0);
   }
   return into;
+}
+
+export interface Reports {
+  tests: Record<string, Record<string, number>>;
+  /** each process that passed, with the sum of its tests' times by file */
+  runs: (Took & { by: Record<string, number> })[];
+}
+
+/** One run's reports put together (a file's tests may be in several), and its processes' times where it left them (`-runs.json`). */
+export function reportsOf(dir: string): Reports {
+  const out: Reports = { tests: {}, runs: [] };
+  for (const f of new Bun.Glob("**/*.xml").scanSync({ cwd: dir })) testTimes(readFileSync(join(dir, f), "utf8"), out.tests);
+  for (const f of new Bun.Glob("**/*-runs.json").scanSync({ cwd: dir }))
+    for (const [i, r] of (JSON.parse(readFileSync(join(dir, f), "utf8")) as (Took | null)[]).entries()) {
+      const xml = join(dir, f.replace(/-runs\.json$/, `-${i + 1}.xml`));
+      if (!r || !existsSync(xml)) continue;
+      const by = Object.fromEntries(Object.entries(testTimes(readFileSync(xml, "utf8"))).map(([k, t]) => [k, total(t)]));
+      out.runs.push({ ...r, by });
+    }
+  return out;
+}
+
+/** The machines' reports, a folder each, against the files that were to run: those in no report, those in two machines'. */
+export function astray(dir: string, files: string[]): { lost: string[]; twice: string[] } {
+  const by = new Map<string, Set<string>>();
+  for (const f of new Bun.Glob("*/**/*.xml").scanSync({ cwd: dir }))
+    for (const file of Object.keys(testTimes(readFileSync(join(dir, f), "utf8"))))
+      by.set(file, (by.get(file) ?? new Set()).add(f.split("/")[0]!));
+  return { lost: files.filter((f) => !by.has(f)), twice: [...by].filter(([, m]) => m.size > 1).map(([f]) => f) };
+}
+
+const total = (r: Record<string, number>) => Object.values(r).reduce((x, y) => x + y, 0);
+
+/** The table with what these runs took, the last one's times winning; `read`: the files seen. A file they did not run keeps its own, for as
+ *  long as it exists. */
+export function learned(before: Table, all: Reports[], here: ReadonlySet<string>): { table: Table; read: number } {
+  // (a run no longer proves every explorer — scripts/gate.ts —: the times it does not have are kept, for the files that still exist)
+  const still = <T>(r: Record<string, T>) => Object.fromEntries(Object.entries(r).filter(([f]) => here.has(f)));
+  const t: Table = { seconds: still(before.seconds), longest: still(before.longest), tests: still(before.tests) };
+  let read = 0;
+  for (const { tests, runs } of all) {
+    // (what a process took over its tests' own times — its start, its imports —: shared by its files)
+    const over: Record<string, number> = {};
+    const piece: Record<string, Record<string, number>> = {};
+    for (const r of runs) {
+      const more = Math.max(0, r.s - total(r.by)) / r.files.length;
+      for (const f of r.files) over[f] = (over[f] ?? 0) + more;
+      if (r.only) for (const f of r.files) (piece[f] ??= {})[r.only] = r.s;
+    }
+    for (const [file, by] of Object.entries(tests)) {
+      if (!here.has(file)) continue;
+      for (const r of [t.seconds, t.longest, t.tests]) delete r[file];
+      const s = total(by) + (over[file] ?? 0);
+      if (s < KEPT) continue;
+      t.seconds[file] = Math.round(s);
+      t.longest[file] = Math.round(Math.max(...Object.values(by)));
+      const long = Object.entries(by).filter(([, x]) => x >= ALONE);
+      if (APART.has(file) && long.length)
+        t.tests[file] = Object.fromEntries(long.map(([name, x]) => [name, Math.round(piece[file]?.[onlyOf(name)] ?? x)]));
+      read++;
+    }
+  }
+  return { table: t, read };
 }
 
 /** The reports of main's last green runs, brought by gh: the proofs first (every explorer), then the site's (its times win). */
@@ -284,39 +408,28 @@ if (import.meta.main) {
   const explorers = given.includes("--explorers");
   const rest = given.filter((a) => a !== "--explorers");
   if (first === "--learn") {
+    const at = rest.indexOf("--into");
+    const into = at < 0 ? join(ROOT, TIMES) : resolve(rest.splice(at, 2)[1]!);
     const dirs = rest.length ? rest.map((d) => resolve(d)) : lastRuns();
-    // (a run no longer proves every explorer — scripts/gate.ts —: the times it does not have are kept, for the files that still exist)
-    const here = new Set(testFiles());
-    const still = <T>(r: Record<string, T>) => Object.fromEntries(Object.entries(r).filter(([f]) => here.has(f)));
-    const seconds = still(knownTimes());
-    const longest = still(longestTests());
-    const tests = still(longTests());
-    let read = 0;
-    for (const dir of dirs) {
-      // (one run's reports put together first: a file's tests may be in several)
-      const run: Record<string, Record<string, number>> = {};
-      for (const f of new Bun.Glob("**/*.xml").scanSync({ cwd: dir })) testTimes(readFileSync(join(dir, f), "utf8"), run);
-      for (const [file, by] of Object.entries(run)) {
-        if (!here.has(file)) continue;
-        for (const r of [seconds, longest, tests]) delete r[file];
-        const s = Object.values(by).reduce((x, y) => x + y, 0);
-        if (s < KEPT) continue;
-        seconds[file] = Math.round(s);
-        longest[file] = Math.round(Math.max(...Object.values(by)));
-        const long = Object.entries(by).filter(([, t]) => t >= ALONE);
-        if (APART.has(file) && long.length) tests[file] = Object.fromEntries(long.map(([name, t]) => [name, Math.round(t)]));
-        read++;
-      }
-    }
+    // (on the CI: what its cache had, else the committed table)
+    const before = tableOf(readFileSync(existsSync(into) ? into : join(ROOT, TIMES), "utf8"));
+    const { table: t, read } = learned(before, dirs.map(reportsOf), new Set(testFiles()));
     if (!read) throw new Error(`no junit file with a time in ${dirs.join(", ")}`);
     const byTime = (r: Record<string, number>) => Object.fromEntries(Object.entries(r).sort((a, b) => b[1] - a[1]));
-    const sorted = byTime(seconds);
     writeFileSync(
-      join(ROOT, TIMES),
-      `${JSON.stringify({ note: "scripts/test-parts.ts --learn", date: new Date().toISOString(), seconds: sorted, longest: byTime(longest), tests }, null, 1)}\n`,
+      into,
+      `${JSON.stringify({ note: "scripts/test-parts.ts --learn", date: new Date().toISOString(), seconds: byTime(t.seconds), longest: byTime(t.longest), tests: t.tests }, null, 1)}\n`,
     );
-    console.log(`${Object.keys(sorted).length} files of ${KEPT} s and more → ${TIMES}`);
+    console.log(`${Object.keys(t.seconds).length} files of ${KEPT} s and more → ${into}`);
     process.exit(0);
+  }
+  if (first === "--seen") {
+    const files = chosen(testFiles(), { explorers, later: process.env.TESTS_LATER });
+    const { lost, twice } = astray(resolve(rest[0]!), files);
+    if (lost.length) console.log(`in no report, run by no machine:\n${lost.join("\n")}`);
+    if (twice.length) console.log(`run by two machines:\n${twice.join("\n")}`);
+    if (!lost.length && !twice.length) console.log(`${files.length} files, each in one machine's report`);
+    process.exit(lost.length || twice.length ? 1 : 0);
   }
   if (first === "--pieces") {
     // (a file tried apart, before it enters APART: --pieces <file> <its long tests' shortest time, 20 s by default>)
@@ -338,8 +451,9 @@ if (import.meta.main) {
   }
   const [k, n] = (first ?? "").split("/").map(Number) as [number, number];
   if (!(k >= 1 && k <= n)) throw new Error("bun scripts/test-parts.ts <k>/<n> [bun test's flags]");
-  const times = knownTimes();
-  const files = deal(chosen(testFiles(), { explorers, later: process.env.TESTS_LATER }), times, n)[k - 1]!;
+  const every = chosen(testFiles(), { explorers, later: process.env.TESTS_LATER });
+  const times = weighed(every, knownTimes());
+  const files = deal(every, times, n)[k - 1]!;
   const s = files.reduce((a, f) => a + (times[f] ?? UNKNOWN), 0);
   console.log(
     `part ${k}/${n}: ${files.length} files, ${(s / 60).toFixed(1)} min of tests, the longest ${files[0]} (${times[files[0]!] ?? "?"} s)`,

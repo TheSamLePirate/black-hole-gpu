@@ -9,6 +9,20 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **En attendant** : lancer l'e2e dans `lab-run`, avec `KERR_CHROME_LOCK=0` pour lui seul ; le délai ne court alors qu'une fois la place obtenue. **Piste** : prendre le verrou avant le test, ou ne pas compter l'attente. **Corrigé par le lot OR0** : le verrou est pris avant le premier test (`tests/e2e/lib/live-preload.ts`), le cas et son contraire dans `tests/lab-run.test.ts` ; vu sur un vrai e2e (`pause`, 9 min d'attente, vert). **Reste** : la durée écrite au journal des verdicts compte l'attente ; à séparer avec les reçus (lot OR1).
 - **Voisin, corrigé par la session Cartes** (`562eba058`, `feat/cadrages`, en ligne avec son prochain envoi) : un e2e lancé dans `lab-run` attendait le verrou tenu par son propre parent.
 
+## Étretat : des falaises vertes, à revoir avec l'IGN permis (1er janvier 2027, M1 Max)
+
+- **Vu** sur `f56397db3` : depuis la mer (49,7125 N, 0,1905 E, 60 m), les falaises sont vertes au lieu de blanches. La vue refusait `data.geopf.fr` : la photo
+  aérienne manquait peut-être, et elle ne prouve donc rien. **À faire** : la même vue avec l'IGN permis.
+
+## Des mesures de coût lues sur la somme des passes (1er janvier 2027, M1 Max)
+
+- **Vu** : `passesJs` (`tests/e2e/lib/bridge-views.ts`) rend la somme brute des chronos des passes, que plusieurs essais et sondes lisent comme un temps
+  d'image. Sur Apple ces chronos se recouvrent ([le piège](GRAPHICS-PIPELINE.md), §8.2) : la passe sous la vague de Miller y paraissait à 14,6 ms. Le
+  profileur donne depuis le 29 décembre 2026 le temps sans double compte (`busyMs`, `own`), que cet outil ne lit pas.
+- **Portée** : des coûts absolus de passes de **dessin** mesurés ainsi sur les Mac peuvent être trop hauts ; un écart entre deux états du même lancement est
+  moins touché. Aucune ancienne mesure n'a été revue.
+- **Piste** : faire rendre `busyMs` et `own` à `passesJs`, à côté des anciens chiffres, puis reprendre les seuils des essais qui les jugent.
+
 ## Relevés en retirant les appareils des scènes à regarder (31 décembre 2026, `feat/scenes-genre`, kerr-mini)
 
 ### ~~Une vue ouverte après celle d'un autre monde part avec ce monde~~ réglé sur `feat/scenes-genre`
@@ -115,8 +129,16 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   d'après un rectangle, sans regarder la frontière. **Ouvert.** Piste : la frontière déjà connue du jeu pour chaque source, demandée aussi pour ces tuiles ; ou, à une première
   réponse vide d'un niveau plus large, ne plus demander ses enfants. Coût estimé : petit travail, aucun coût par image. Pour une image : `earthRefuse: ["data.geopf.fr"]`.
 
-### Miller : la vue de la mer peu profonde est pâle
+### Miller : un coin gris au bord de l'eau toute proche, et du grain sur la mer vue de dehors
 
+- **Vu** (1er janvier 2027, M1 Max, `feat/miller-sous-la-vague`) : en sortant de la vague géante, un petit coin gris en bas à droite, là où l'eau touche
+  l'objectif ; et, hors de l'eau, un grain sur toute la mer, en image fixe ([le passage](progress/cadrages/miller-passage-complet.jpg), images 1, 7 et 8).
+- **Cause** : non cherchée. Le coin est sans doute la mer coupée par le plan le plus proche de la caméra. Le grain n'est pas de ce lot, qui ne dessine que
+  sous l'eau.
+
+### ~~Miller : la vue de la mer peu profonde est pâle~~ réglé sur `feat/miller-sous-la-vague` (1er janv. 2027)
+
+- **Réglé** : Sam a choisi la vague à trois kilomètres, vue de biais ; elle passe ensuite sur la caméra ([planche](progress/cadrages/miller-sous-la-vague-final.jpg)).
 - **Vu** sur kerr-mini, même sonde : peu de contraste entre l'eau et le ciel ; la vue ne montre pas bien ce qu'elle nomme. Une question de cadrage ou
   d'exposition, pas un défaut établi du rendu. **Ouvert** : à recadrer, avec « Croissant sur les Alpes » où la Lune est minuscule.
 - **« Croissant sur les Alpes » réglé** (1er janv. 2027, `feat/zoom-relief`, accepté par Sam) : la scène s'appelle « Croissant sur le Cervin », vue du Riffelsee le 25 juillet

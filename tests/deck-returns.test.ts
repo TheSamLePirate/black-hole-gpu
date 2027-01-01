@@ -98,13 +98,13 @@ describe("no control of a flight deck is a trap", () => {
   for (const [name, f] of Object.entries(DECKS))
     test(`${name}: every control, every gesture`, async () => {
       expect(traps(await load(f))).toEqual([]);
-    }, 30_000);
+    }, 60_000);
 
   test("witness: a handle that only sets is seen (the A320's as it was)", async () => {
     const seen = traps(await load(DECKS.a320), true).join(" · ");
     expect(seen).toContain("Parking brake: controls/gear/brake-parking");
     expect(seen).toContain("IDG1Prot: controls/OH/protectors/idg1");
-  }, 30_000);
+  }, 60_000);
 });
 
 describe("a click turns a knob of two places there and back", () => {

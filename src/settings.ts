@@ -1996,7 +1996,8 @@ export const SCENES: Record<string, SceneDef> = {
     ...GARGANTUA_WORLD,
     target: "miller",
     fov: 60,
-    pose: { body: "miller", altKm: 3, nu: 120, off: [0, 78] },
+    // (a giant wave three kilometres off, seen along its face — Sam, 1 Jan 2027 —: within a minute it is over the camera, sea/under-wave.ts)
+    pose: { body: "miller", at: [-17.9898, 124.4764], altKm: 0.15, heading: 115, off: [0, 6] },
   },
   "Mann: the ice world": { kind: "look", ...GARGANTUA_WORLD, target: "mann", pose: { tilt: 60, body: "mann", altKm: 25000, nu: 210 } },
   "Mann: the glaciers": {

@@ -52,7 +52,7 @@ What a Windows machine would need: [REMOTE-TESTS.md](REMOTE-TESTS.md#un-pc-windo
 **One test Chrome at a time per Mac.** Every Chrome the repository starts (e2e tests, flight lab, benches,
 galleries, the WGSL check) first takes that Mac's lock, `~/.kerr-lab/chrome.lock`
 ([scripts/lib/chrome-lock.ts](../scripts/lib/chrome-lock.ts)). Others wait their turn in arrival order
-(`chrome-lock: waiting — Chrome held by pid …` every 30 s). Two renderers on one GPU slow each other down
+(`file-labo: waiting — this Mac is held by pid …` every 30 s). Two renderers on one GPU slow each other down
 and skew every measurement. A lock whose process died is cleared. A test Chrome left orphaned (its parent
 killed) is ended the next time anyone takes the lock or lets it go (`lab-monitor --sweep` ends it now) — by its profile
 (`kerr-*`, `.kerr-lab`, `black-hole-gpu*`): another project's detached Chrome is left alone (25 Dec 2026: an e2e had ended one in use). On the mini,
@@ -766,7 +766,7 @@ Flight-lab campaigns follow the same pattern: `bun scripts/flightlab.ts run --sh
 
 | symptom | cause, fix |
 |---|---|
-| `chrome-lock: waiting — Chrome held by pid N (label)` | another run holds this Mac's Chrome: wait, or see it with `lab-monitor`. A dead holder is cleared by itself |
+| `file-labo: waiting — this Mac is held by pid N (label)` (before 1 Jan 2027: `chrome-lock: … Chrome held by …`) | another run, of any project, holds this Mac: wait, or see it with `lab-monitor`. A dead holder is cleared by itself |
 | `Chrome did not start` / a test stuck at boot on the mini | the mini lost the internet (Chrome hangs at start without it). Tell the user |
 | `… is not clickable: div.x > …` | `app.hit` found another element on top: an overlay or a panel. The test caught a real bug, or it must close that panel first |
 | `waitFor(…): 10000 ms, last …` | the state never came. Read `last`. On the mini, the M1 may simply be slower |
@@ -883,10 +883,16 @@ already going (they end on their own; their logs stay in `remote-results/dash/`)
   least, then ends it with all it started, keeps what it had said and fails with « hung » and the file's name. Each run is also said as it
   starts (`▶`), so a job cancelled halfway tells what was running. A new file that takes over 15 min needs its time read (`--learn`).
 - **The CI runs the unit suite on eight machines** (27 Dec 2026, the job « tests » of `pages.yml`): `bun scripts/test-parts.ts k/8`
-  deals the files by their time (`docs/progress/verification/test-times.json`; a file not in it counts half a second, so a new
-  test needs nothing). On one machine, 173 min of tests took 56 min before each deployment; on eight, 14 min for the slowest
+  deals the files by their time (`docs/progress/verification/test-times.json`; a file not in it counts half a second, a new explorer
+  the median of the explorers and runs alone, so a new test needs nothing). On one machine, 173 min of tests took 56 min before each deployment; on eight, 14 min for the slowest
   (run 52148266666, 17 min from the push to the site). When the parts drift apart, read the times again: `bun scripts/test-parts.ts
   --learn` fetches main's last green runs by itself (the push's hook asks for it past ten days).
+- **The CI deals by the times of its own last green run** (1 Jan 2027): the job `learn` of `pages.yml` and of `proofs.yml` keeps what each
+  file's process took, imports included, in the actions' cache (`test-times-…`). One job reads that cache and hands the same text to
+  every machine (`TEST_TIMES_JSON`) — two machines with two tables would lose a file and run another twice. No cache, or one that cannot
+  be read: the committed table, for all. `learn` also reads the machines' reports against the files dealt (`--seen`): a file that no machine
+  ran, or that two ran, makes it red, the site not held for it. To go back to the committed table alone: delete the caches `test-times-…`
+  and remove `TEST_TIMES_JSON` from the two workflows.
 - **On each machine the longest files start first** (28 Dec 2026), as many at a time as it has cores, each in its own process; the short
   ones go by batches. Bun's own `--parallel` starts them by name: `verify/shuttle-…` began last and ended alone. The files of `APART`
   are cut by test: each long test in its run, then all those no other run names — a test added or renamed is never lost. Before a file

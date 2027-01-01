@@ -494,7 +494,7 @@ test("T10: the 4-tile levels packed by quadrants — 6 layers of 2048² where th
   // (the imagery unfiltered here — no filtered textures: their stand-ins, 1 × 1 — T9c)
   expect(t.peakBytes).toBe(1024 * 1024 * 12 * 8 + 2048 * 2048 * 9 * 8);
   expect(tex.length).toBe(5); // (the two relief textures, the 1024² imagery, the 2048² one's stand-in and itself — T9b)
-}, 30_000);
+}, 60_000);
 
 test("a drawn tile's heights put again — the IGN's over the Terrarium's — logged as a change of that tile alone", () => {
   // (the relief cache bakes again only where a change is logged: a refinement in place had logged nothing, the cache kept

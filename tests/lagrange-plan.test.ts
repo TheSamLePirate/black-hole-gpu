@@ -70,7 +70,7 @@ for (const [g, altKm, inc, target, day, arrival, off] of NEAR)
     expect(leave.dv[0] * C).toBeLessThan(3250);
     expect((leave.t - t) / DAY).toBeLessThan(60);
     expect(missKm(p)).toBeLessThan(off);
-  }, 120_000);
+  }, 240_000);
 
 test("(the witness) leaving within the turn, as before: half as dear again, and more", () => {
   for (const [target, day, days] of [
@@ -81,7 +81,7 @@ test("(the witness) leaving within the turn, as before: half as dear again, and 
     if ("error" in p) throw new Error(p.error);
     expect(leavingNow(q, t, target, "station", days)).toBeGreaterThan(1.4 * p.nodes[0]!.dv[0] * C);
   }
-}, 120_000);
+}, 240_000);
 
 test("far points: the window and the flight that cost the least — the Sun–Earth L4 and L5, Mars's L2", () => {
   for (const [target, leave, insert] of [

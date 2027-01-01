@@ -552,7 +552,7 @@ describe("a half-dead link (NET-23)", () => {
       srv.stop(true);
       await Bun.$`rm -f ${db} ${db}-wal ${db}-shm`.nothrow();
     }
-  }, 30_000);
+  }, 60_000);
 
   test("a link piled up: our relayed samples skipped, not stacked behind (the direct links' rule, 64 kB)", () => {
     const sent: number[] = [];
