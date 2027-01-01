@@ -5175,7 +5175,7 @@ fn reliefBase(surf: u32, q: vec3f, foot: f32, mR: f32, tSec: f32) -> f32 {
     // (noise cells: continents 1 000 km, ridges 270 km, mountains 21 km, crags 2 km, rocks 210 m, rubble 21 m)
     let base = 0.5 + 0.5 * tfbm(q * 6.0, max(layerOct(6.0, foot, mR, 5), 1));
     MANN_CREV = mannCrevasse(q, base, foot, mR);
-    var h = base * 1400.0 - MANN_CREVASSE_DEPTH * MANN_CREV;
+    var h = base * 1400.0 - MANN_CREVASSE_DEPTH * MANN_CREV * MANN_CUT;
     h += ridged(q * 24.0 + vec3f(5.0), layerOct(24.0, foot, mR, 4)) * 900.0;
     let oh = layerOctF(300.0, foot, mR, 5.0);
     if (oh > 0.0) { h += ridgedMF(q * 300.0 + vec3f(2.0), oh) * 1800.0; }
@@ -5245,6 +5245,13 @@ var<private> MANN_CREV: f32 = 0.0;
 // the least footprint their walls are shaded at [m] (bodyLite): a float32 direction is 0.4 m wide there, a wall 14 m high over 2 m turned
 // it into a hatching of its light. 0: as they are — the mesh, the march, the ground touched
 var<private> MANN_SOFT: f32 = 0.0;
+// how much wider a crevasse is made for a footprint [m a metre]: a pixel's, or — more — the mesh's (body-raster.ts): a wall between two nodes
+// came out as a row of teeth
+var<private> MANN_WIDE: f32 = 0.8;
+// the share of them in the relief's height: none as the normal reads it, ten metres at a time, twice as wide as they are; their own slope
+// is known instead (MANN_GRAD, of their depth's share, on the planet's axes [1/m])
+var<private> MANN_CUT: f32 = 1.0;
+var<private> MANN_GRAD: vec3f = vec3f(0.0);
 fn mannDraw(v: u32) -> f32 { return f32(pcg(v) >> 8u) / 16777216.0; }
 // A place's number along a way 64 m of the planet's axes: whole, and the rest. Whole turns of 91 018: in one float they are good to half a
 // metre only, and the crack stood that far from where the processor has it. The place's first 12 bits by integers, exact; the rest small.
@@ -5261,6 +5268,7 @@ fn mannAt(q: vec3f, m: vec3i) -> MannAt {
   return MannAt(s >> 6u, f32(s & 63) / 64.0 + 64.0 * dot(q - vec3f(h) / 4096.0, vec3f(m)));
 }
 fn mannCrevasse(q: vec3f, base: f32, foot: f32, mR: f32) -> f32 {
+  MANN_GRAD = vec3f(0.0);
   let glacier = smoothstep(0.5, 0.38, base) * (1.0 - smoothstep(6.0, 14.0, foot));
   if (glacier <= 0.0) { return 0.0; }
   let field = smoothstep(-0.05, 0.15, gnoise(q * 5200.0 + vec3f(8.0)));
@@ -5280,10 +5288,13 @@ fn mannCrevasse(q: vec3f, base: f32, foot: f32, mR: f32) -> f32 {
   let s = (2.0 * fract(v) - 1.0) / ((0.25 + 0.65 * r2) * max(run, 0.05));
   if (r2 < 0.45 || abs(s) >= 1.0) { return 0.0; }
   let half = max((1.5 + 2.7 * r1) * (1.0 - s * s), 0.02);
-  let wide = half + 0.8 * max(max(foot, MANN_SOFT) - 0.5, 0.0);
-  let x = abs(fract(a) - 0.5 - 0.3 * (r1 - 0.5)) * MC_GAP / sqrt(max(1.0 - d1 * d1, 0.04));
-  return min(half / 2.4, 1.0) * (half / wide) * (1.0 - smoothstep(0.0, wide, x)) * glacier * field * smoothstep(0.05, 0.12, run)
-    * smoothstep(0.05, 0.12, 1.0 - d1 * d1);
+  let wide = half + MANN_WIDE * max(max(foot, MANN_SOFT) - 0.5, 0.0);
+  let aside = (fract(a) - 0.5 - 0.3 * (r1 - 0.5)) * MC_GAP / sqrt(max(1.0 - d1 * d1, 0.04));
+  let x = abs(aside);
+  let most = min(half / 2.4, 1.0) * (half / wide) * glacier * field * smoothstep(0.05, 0.12, run) * smoothstep(0.05, 0.12, 1.0 - d1 * d1);
+  let u = min(x / wide, 1.0);
+  MANN_GRAD = normalize(vec3f(0.5, -0.5, 0.70710678) - d1 * q) * (-sign(aside) * most * 6.0 * u * (1.0 - u) / wide);
+  return most * (1.0 - smoothstep(0.0, wide, x));
 }
 // Mann's frozen clouds (terrain.ts mannCloud, the same — the film's): slabs of ice ~1.8–2.2 km up, in patches tens of km
 // across, ~150–500 m thick at their middle, thinning to their edge. x: their bottom, y: their top [m over the sphere], z: how much
@@ -5454,13 +5465,18 @@ fn reliefNormal(surf: u32, qb: vec3f, t: f32, tSec: f32, minFoot: f32) -> vec3f 
   // (the raster's pixel has read this very point just before — bodyLite —: not read again)
   let held = RELIEF_HELD.w > -1e8 && all(RELIEF_HELD.xyz == qb) && minFoot == 0.0 && !edmCut(128u);
   let own = vec2f(EDM_DEPTH, EDM_CANYON);
+  if (gargantuaNear()) { MANN_CUT = 0.0; }
   for (var jj = 0u; jj < 3u; jj++) {
     let j = 2u - jj;
     if (held && j == 0u) { hs[0] = RELIEF_HELD.w; EDM_DEPTH = own.x; EDM_CANYON = own.y; continue; }
     let qj = select(qb, normalize(qb + select(t1, t2, j == 2u) * e), j > 0u);
     hs[j] = reliefBase(surf, qj, foot, mR, tSec);
   }
-  let g = ((hs[1] - hs[0]) * t1 + (hs[2] - hs[0]) * t2) / (e * mR);
+  var g = ((hs[1] - hs[0]) * t1 + (hs[2] - hs[0]) * t2) / (e * mR);
+  if (gargantuaNear() && surf == 1u) {
+    MANN_CUT = 1.0;
+    g -= MANN_CREVASSE_DEPTH * MANN_GRAD;
+  }
   return normalize(fromBody(normalize(qb - g)));
 }
 
@@ -6211,13 +6227,14 @@ fn shadeNearProbe(look: vec3f, hit: NearHit, n0: vec3f) -> vec3f {
   let up = normalize(fromBody(qb));
   // (the ground's colour follows the mountains' faces, not the rocks: a normal without the detail
   // finer than 150 m)
+  // (the crevasse the last relief read here, before that wide normal reads none: the blue ice in them was never drawn — 1 Jan 2027)
+  let crev = MANN_CREV;
   let nm = select(n0, reliefNormal(surf, qb, t, tSec, 150.0), surf != 0u);
   let slope = 1.0 - clamp(dot(nm, up), 0.0, 1.0);
   if (surf == 1u) {
     // ice: blue ice on the steep faces, snow on the heights
     A = vec4f(mix(A.rgb, vec3f(0.45, 0.62, 0.78), smoothstep(0.06, 0.25, slope)) * (0.9 + 0.1 * smoothstep(2400.0, 3600.0, hit.h)), A.w);
-    // (inside a crevasse — the last relief's MANN_CREV, PLAN-PLANETES-AAA P4 —: the glacier's deep blue ice, darker down it)
-    let crev = MANN_CREV;
+    // (inside a crevasse — PLAN-PLANETES-AAA P4 —: the glacier's deep blue ice, darker down it)
     A = vec4f(mix(A.rgb, vec3f(0.12, 0.38, 0.68), crev * 0.85) * (1.0 - 0.55 * crev), A.w);
   }
   var n = n0;
@@ -17987,7 +18004,7 @@ fn bodyLite(gid: vec2u, k: u32) {
     stamps[idx] = P.frame.x;
     return;
   }
-  if (surf == 1u && gargantuaNear()) { MANN_SOFT = 3.0; }
+  if (surf == 1u && gargantuaNear()) { MANN_SOFT = 1.5; }
   hit.h = relief(surf, hit.qb, reliefFoot(tR), mR, tSec);
   if (surf == 2u && gargantuaNear()) { RELIEF_HELD = vec4f(hit.qb, hit.h); }
   // (Edmunds's water under the near sea's image: not shaded, as the Earth's — shadeWater —, a colour near its own in its place for the pixels

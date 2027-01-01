@@ -133,6 +133,7 @@ fn node(ij: vec2f, level: u32) -> Node {
   if (g.x >= GRID_N || g.y >= GRID_N || level >= u32(u.ref0.w) || ((dirty.x >> level) & 1u) == 0u) { return; }
   let n = node(vec2f(g.xy), level);
   let surf = u32(u.east.w);
+  if (surf == 1u) { MANN_WIDE = 3.0; }
   var h = relief(surf, n.q, u.level[level].w, u.origin.w, P.time.x * P.near5.w);
   // (an airless world's boulders and cobbles — trace.wgsl airlessRocks —: the node on the sphere from the fine ground's anchor,
   // exact — the camera from the anchor, the reference from the camera, the node from the reference)
