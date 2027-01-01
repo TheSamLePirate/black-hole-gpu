@@ -37,26 +37,30 @@ test.skipIf(!E2E)(
         for (const t0 = Date.now(); Date.now() - t0 < ms; await Bun.sleep(200)) if (await ok()) return;
         throw new Error(`not within ${ms / 1000} s: ${what}; ${JSON.stringify(await zoom())}`);
       };
-      // (the tiles in: nothing asked for five seconds, forty-five at most)
-      const calm = async () => {
-        for (let was = -1, same = 0, k = 0; k < 180 && same < 20; k++) {
+      // (the tiles in, by the loader's own account, and nothing asked for four seconds; never so within the time: said, and red — a page
+      // still loading was read as the grid asking files, 1 Jan 2027)
+      const calm = async (ms: number) => {
+        const t0 = Date.now();
+        for (let was = -1, same = 0; same < 16; await Bun.sleep(250)) {
           const n = asked();
-          same = n === was ? same + 1 : 0;
+          same = n === was && !(await app.js<number>(`__bh.renderer.earthTiles.pending`)) ? same + 1 : 0;
           was = n;
-          await Bun.sleep(250);
+          if (Date.now() - t0 > ms)
+            throw new Error(`still loading after ${ms / 1000} s: ${await app.js(`__bh.renderer.earthTiles.pendingWhy(6).join("; ")`)}`);
         }
+        console.log(`  the tiles in after ${((Date.now() - t0) / 1000).toFixed(0)} s, ${asked()} files`);
       };
       const look = (fov: number) => app.js(`(__bh.settings.fov = ${fov}, document.body.classList.add("hide-ui"), __bh.touch(), 1)`);
 
       // the game's fields: none of it
       await look(40);
-      await calm();
+      await Bun.sleep(1500);
       expect(await zoom()).toBeNull();
 
       // the narrow one, the grid held off: the witness
       await app.js(`(__bh.renderer.terrainZoomOn = false, 1)`);
       await look(10);
-      await calm();
+      await calm(90_000);
       const [ground, before] = [await contact(), asked()];
       // (a relief, read in metres: not one figure sixty times)
       expect(new Set(ground.map((g) => JSON.stringify(g))).size).toBeGreaterThan(50);
@@ -104,7 +108,7 @@ test.skipIf(!E2E)(
 
       // the view turned elsewhere, the zoom kept: the ground there is the same; then the zoom left: it goes
       await app.hold("ArrowRight", 600);
-      await calm();
+      await Bun.sleep(3000);
       expect(await moved()).toBeLessThan(1e-6);
       await look(40);
       await until("the grid gone", async () => !(await zoom())?.drawn);
