@@ -831,7 +831,12 @@ const AAR_LAW_DOMAIN: Domain = {
   threshold: 0.9,
   // (26 Dec 2026, on GitHub's runner: 142 of its 153 mutants in 350 min)
   shards: 3,
-  verify: [["bun", "test", "tests/verify/aar-law-explore.test.ts", "-t", "every case of the grid"]],
+  verify: [
+    // (31 Dec 2026: each step judged — the pilot's hands, the waits, the fuel, what is shown —, under a minute, before the grid's five:
+    // the grid alone, how the flight ends, let 97 mutants of 153 through)
+    ["bun", "test", "--bail", "tests/verify/aar-steps-explore.test.ts"],
+    ["bun", "test", "tests/verify/aar-law-explore.test.ts", "-t", "every case of the grid"],
+  ],
   mutants: (read) => stepMutants(read, "src/controller/aar.ts", "aarJet", { flips: false, law: true }),
 };
 

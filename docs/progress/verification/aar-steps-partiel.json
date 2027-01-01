@@ -1,0 +1,1102 @@
+{
+ "note": "tests/verify/aar-steps-explore.test.ts seul, sur les défauts du domaine aar-law ; un dépassement de temps (900 s) compte comme non vu ; arrêté le 31 déc. 2026 à la demande de Sam",
+ "machine": "kerr-mini, basse priorité",
+ "total": 153,
+ "vus": [
+  {
+   "k": 0,
+   "ligne": 494,
+   "sorte": "statement-removed",
+   "avant": "m.spd = spd;",
+   "passait_avant": true,
+   "s": 11
+  },
+  {
+   "k": 2,
+   "ligne": 492,
+   "sorte": "statement-removed",
+   "avant": "m.alt = Math.round(f.h);",
+   "passait_avant": true,
+   "s": 12
+  },
+  {
+   "k": 1,
+   "ligne": 493,
+   "sorte": "statement-removed",
+   "avant": "m.hdg = Number.isFinite(f.hdg) ? f.hdg : null;",
+   "passait_avant": true,
+   "s": 12
+  },
+  {
+   "k": 5,
+   "ligne": 488,
+   "sorte": "statement-removed",
+   "avant": "spd = f.V;",
+   "passait_avant": true,
+   "s": 14
+  },
+  {
+   "k": 4,
+   "ligne": 490,
+   "sorte": "statement-removed",
+   "avant": "A.thrI = undefined;",
+   "passait_avant": true,
+   "s": 20
+  },
+  {
+   "k": 6,
+   "ligne": 487,
+   "sorte": "statement-removed",
+   "avant": "acc = 0;",
+   "passait_avant": true,
+   "s": 13
+  },
+  {
+   "k": 7,
+   "ligne": 485,
+   "sorte": "bound-removed",
+   "avant": "clamp((A.thrI ?? this.pilot.throttle) + K.kTi * ev * dt, 0.05, 0.98)",
+   "passait_avant": true,
+   "s": 13
+  },
+  {
+   "k": 26,
+   "ligne": 417,
+   "sorte": "bound-removed",
+   "avant": "Math.min(1, dt / 4)",
+   "passait_avant": true,
+   "s": 11
+  },
+  {
+   "k": 3,
+   "ligne": 491,
+   "sorte": "statement-removed",
+   "avant": "this.airBrake = brake;",
+   "passait_avant": true,
+   "s": 349
+  }
+ ],
+ "non_vus": [
+  {
+   "k": 8,
+   "ligne": 484,
+   "sorte": "bound-removed",
+   "avant": "clamp(K.kA * F.along, -vMax, vMax)",
+   "passait_avant": true,
+   "s": 467
+  },
+  {
+   "k": 9,
+   "ligne": 481,
+   "sorte": "bound-removed",
+   "avant": "Math.max(f.V, 30)",
+   "passait_avant": true,
+   "s": 470
+  },
+  {
+   "k": 10,
+   "ligne": 481,
+   "sorte": "bound-removed",
+   "avant": "clamp(vs / Math.max(f.V, 30), -1, 1)",
+   "passait_avant": true,
+   "s": 423
+  },
+  {
+   "k": 11,
+   "ligne": 481,
+   "sorte": "bound-removed",
+   "avant": "clamp(Math.asin(clamp(vs / Math.max(f.V, 30), -1, 1)), -JET.gammaMax, JET.gammaMax)",
+   "passait_avant": true,
+   "s": 394
+  },
+  {
+   "k": 12,
+   "ligne": 480,
+   "sorte": "bound-removed",
+   "avant": "clamp(K.wU * (F.up - K.kDz * (vzRel - vTgtU)) + vTgtU, -K.vU, K.vU)",
+   "passait_avant": true,
+   "s": 393
+  },
+  {
+   "k": 13,
+   "ligne": 478,
+   "sorte": "bound-removed",
+   "avant": "clamp(lead[1]!, -2, 2)",
+   "passait_avant": true,
+   "s": 434
+  },
+  {
+   "k": 14,
+   "ligne": 463,
+   "sorte": "bound-removed",
+   "avant": "clamp(lead[0]!, -2, 2)",
+   "passait_avant": true,
+   "s": 429
+  },
+  {
+   "k": 15,
+   "ligne": 463,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": true,
+   "s": 430
+  },
+  {
+   "k": 16,
+   "ligne": 456,
+   "sorte": "statement-removed",
+   "avant": "A.lastSlot = pod;",
+   "passait_avant": true,
+   "s": 423
+  },
+  {
+   "k": 17,
+   "ligne": 454,
+   "sorte": "bound-removed",
+   "avant": "Math.min(1, dt / 0.5)",
+   "passait_avant": true,
+   "s": 414
+  },
+  {
+   "k": 18,
+   "ligne": 454,
+   "sorte": "statement-removed",
+   "avant": "A.slotRate = A.slotRate ? A.slotRate.map((x, k) => x + (r[k]! - x) * Math.min(1, dt / 0.5)",
+   "passait_avant": true,
+   "s": 411
+  }
+ ],
+ "a_repasser": [
+  {
+   "k": 19,
+   "ligne": 452,
+   "sorte": "guard-disabled",
+   "avant": "A.lastSlot && dt > 0",
+   "passait_avant": true
+  },
+  {
+   "k": 20,
+   "ligne": 441,
+   "sorte": "statement-removed",
+   "avant": "L.aLat = bankAccel(formationBank(L.p, T.u, T.r));",
+   "passait_avant": true
+  },
+  {
+   "k": 21,
+   "ligne": 434,
+   "sorte": "bound-removed",
+   "avant": "clamp(A.trim[1] + K.kT * off[2]! * dt, -0.8, 0.8)",
+   "passait_avant": true
+  },
+  {
+   "k": 22,
+   "ligne": 434,
+   "sorte": "statement-removed",
+   "avant": "A.trim[1] = clamp(A.trim[1] + K.kT * off[2]! * dt, -0.8, 0.8);",
+   "passait_avant": true
+  },
+  {
+   "k": 23,
+   "ligne": 433,
+   "sorte": "bound-removed",
+   "avant": "clamp(A.trim[0] + K.kT * off[0]! * dt, -0.8, 0.8)",
+   "passait_avant": true
+  },
+  {
+   "k": 24,
+   "ligne": 432,
+   "sorte": "guard-disabled",
+   "avant": "Math.abs(A.d) < 12 && S.phase === \"astern\" && Math.abs(onLine) < 3 && Math.abs(vzRel) < 1",
+   "passait_avant": true
+  },
+  {
+   "k": 25,
+   "ligne": 418,
+   "sorte": "bound-removed",
+   "avant": "Math.min(1, dt / 4)",
+   "passait_avant": true
+  },
+  {
+   "k": 27,
+   "ligne": 416,
+   "sorte": "bound-removed",
+   "avant": "Math.max(dot(pf, T.f), 0.3)",
+   "passait_avant": true
+  },
+  {
+   "k": 28,
+   "ligne": 415,
+   "sorte": "bound-removed",
+   "avant": "Math.max(dot(pf, T.f), 0.3)",
+   "passait_avant": true
+  },
+  {
+   "k": 29,
+   "ligne": 405,
+   "sorte": "bound-removed",
+   "avant": "Math.min(0.4 * dt, 1)",
+   "passait_avant": true
+  },
+  {
+   "k": 30,
+   "ligne": 405,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": true
+  },
+  {
+   "k": 31,
+   "ligne": 405,
+   "sorte": "bound-removed",
+   "avant": "clamp(A.nudge[1] + inp.pitch * 0.6 * dt, -2, 2)",
+   "passait_avant": true
+  },
+  {
+   "k": 32,
+   "ligne": 405,
+   "sorte": "statement-removed",
+   "avant": "A.nudge[1] = clamp(A.nudge[1] + inp.pitch * 0.6 * dt, -2, 2) * (inp.pitch === 0 ? 1 - Math",
+   "passait_avant": true
+  },
+  {
+   "k": 33,
+   "ligne": 404,
+   "sorte": "bound-removed",
+   "avant": "Math.min(0.4 * dt, 1)",
+   "passait_avant": true
+  },
+  {
+   "k": 34,
+   "ligne": 404,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": true
+  },
+  {
+   "k": 35,
+   "ligne": 404,
+   "sorte": "bound-removed",
+   "avant": "clamp(A.nudge[0] + inp.roll * 0.8 * dt, -2, 2)",
+   "passait_avant": true
+  },
+  {
+   "k": 36,
+   "ligne": 404,
+   "sorte": "statement-removed",
+   "avant": "A.nudge[0] = clamp(A.nudge[0] + inp.roll * 0.8 * dt, -2, 2) * (inp.roll === 0 ? 1 - Math.m",
+   "passait_avant": true
+  },
+  {
+   "k": 37,
+   "ligne": 402,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": true
+  },
+  {
+   "k": 38,
+   "ligne": 402,
+   "sorte": "bound-removed",
+   "avant": "Math.max(A.d, AAR.backOff + 3)",
+   "passait_avant": true
+  },
+  {
+   "k": 39,
+   "ligne": 402,
+   "sorte": "statement-removed",
+   "avant": "A.d = Math.max(A.d, AAR.backOff + 3);",
+   "passait_avant": true
+  },
+  {
+   "k": 40,
+   "ligne": 402,
+   "sorte": "guard-disabled",
+   "avant": "S.phase === \"breakaway\"",
+   "passait_avant": true
+  },
+  {
+   "k": 41,
+   "ligne": 396,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": true
+  },
+  {
+   "k": 42,
+   "ligne": 394,
+   "sorte": "bound-removed",
+   "avant": "Math.max(AAR.astern, A.d - 3 * dt)",
+   "passait_avant": true
+  },
+  {
+   "k": 43,
+   "ligne": 394,
+   "sorte": "statement-removed",
+   "avant": "A.d = Math.max(AAR.astern, A.d - 3 * dt);",
+   "passait_avant": true
+  },
+  {
+   "k": 44,
+   "ligne": 394,
+   "sorte": "guard-disabled",
+   "avant": "!A.arrived",
+   "passait_avant": true
+  },
+  {
+   "k": 45,
+   "ligne": 393,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": true
+  },
+  {
+   "k": 46,
+   "ligne": 384,
+   "sorte": "bound-removed",
+   "avant": "clamp(want - A.d, -rate * dt, rate * dt)",
+   "passait_avant": true
+  },
+  {
+   "k": 47,
+   "ligne": 383,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": true
+  },
+  {
+   "k": 48,
+   "ligne": 378,
+   "sorte": "statement-removed",
+   "avant": "this.onPilotMessage?.(t(\"Refuelling: assisted — the throttle is yours\"));",
+   "passait_avant": true
+  },
+  {
+   "k": 49,
+   "ligne": 376,
+   "sorte": "guard-disabled",
+   "avant": "inp.throttle !== 0",
+   "passait_avant": true
+  },
+  {
+   "k": 50,
+   "ligne": 373,
+   "sorte": "statement-removed",
+   "avant": "this.onPilotMessage?.(t(\"Refuelling: manual — the stick\"));",
+   "passait_avant": true
+  },
+  {
+   "k": 51,
+   "ligne": 371,
+   "sorte": "guard-disabled",
+   "avant": "Math.abs(inp.pitch) > 0.5 || Math.abs(inp.roll) > 0.5",
+   "passait_avant": true
+  },
+  {
+   "k": 52,
+   "ligne": 364,
+   "sorte": "statement-removed",
+   "avant": "this.airBrake = 0;",
+   "passait_avant": true
+  },
+  {
+   "k": 53,
+   "ligne": 364,
+   "sorte": "guard-disabled",
+   "avant": "this.airBrake > 0 && A.stage === \"hose\" && S.phase !== \"breakaway\"",
+   "passait_avant": true
+  },
+  {
+   "k": 54,
+   "ligne": 362,
+   "sorte": "bound-removed",
+   "avant": "Math.max(0, gapOf(tip, S.basket).along)",
+   "passait_avant": true
+  },
+  {
+   "k": 55,
+   "ligne": 362,
+   "sorte": "statement-removed",
+   "avant": "m.formDist = Math.max(0, gapOf(tip, S.basket).along);",
+   "passait_avant": true
+  },
+  {
+   "k": 56,
+   "ligne": 361,
+   "sorte": "statement-removed",
+   "avant": "m.icpt = `AAR ${annunciator(S, A)}`;",
+   "passait_avant": true
+  },
+  {
+   "k": 57,
+   "ligne": 357,
+   "sorte": "statement-removed",
+   "avant": "this.aarOff(msg);",
+   "passait_avant": true
+  },
+  {
+   "k": 58,
+   "ligne": 353,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": true
+  },
+  {
+   "k": 59,
+   "ligne": 353,
+   "sorte": "guard-disabled",
+   "avant": "A.leftAt !== null && A.t - A.leftAt > AAR.probeTime + 4",
+   "passait_avant": true
+  },
+  {
+   "k": 60,
+   "ligne": 350,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": true
+  },
+  {
+   "k": 61,
+   "ligne": 350,
+   "sorte": "bound-removed",
+   "avant": "Math.min(full, (fleet.fuel.f35 ?? full) + (S.given - was))",
+   "passait_avant": true
+  },
+  {
+   "k": 62,
+   "ligne": 350,
+   "sorte": "statement-removed",
+   "avant": "fleet.fuel.f35 = Math.min(full, (fleet.fuel.f35 ?? full) + (S.given - was));",
+   "passait_avant": true
+  },
+  {
+   "k": 63,
+   "ligne": 348,
+   "sorte": "guard-disabled",
+   "avant": "S.given > was && !A.practice",
+   "passait_avant": true
+  },
+  {
+   "k": 64,
+   "ligne": 345,
+   "sorte": "statement-removed",
+   "avant": "call(this, A, t(\"rolling out\"));",
+   "passait_avant": true
+  },
+  {
+   "k": 65,
+   "ligne": 344,
+   "sorte": "statement-removed",
+   "avant": "A.turning = false;",
+   "passait_avant": true
+  },
+  {
+   "k": 66,
+   "ligne": 343,
+   "sorte": "guard-disabled",
+   "avant": "Math.abs(tb) < 1 * (Math.PI / 180) && A.turning",
+   "passait_avant": true
+  },
+  {
+   "k": 67,
+   "ligne": 342,
+   "sorte": "statement-removed",
+   "avant": "call(this, A, tb < 0 ? t(\"turning left\") : t(\"turning right\"));",
+   "passait_avant": true
+  },
+  {
+   "k": 68,
+   "ligne": 341,
+   "sorte": "statement-removed",
+   "avant": "A.turning = true;",
+   "passait_avant": true
+  },
+  {
+   "k": 69,
+   "ligne": 340,
+   "sorte": "guard-disabled",
+   "avant": "Math.abs(tb) > 2 * (Math.PI / 180) && !A.turning",
+   "passait_avant": true
+  },
+  {
+   "k": 70,
+   "ligne": 333,
+   "sorte": "statement-removed",
+   "avant": "A.basketRate = [0, 0, 0];",
+   "passait_avant": true
+  },
+  {
+   "k": 71,
+   "ligne": 333,
+   "sorte": "guard-disabled",
+   "avant": "S.phase === \"contact\"",
+   "passait_avant": true
+  },
+  {
+   "k": 72,
+   "ligne": 328,
+   "sorte": "statement-removed",
+   "avant": "A.offLine = curGap.off;",
+   "passait_avant": true
+  },
+  {
+   "k": 73,
+   "ligne": 325,
+   "sorte": "statement-removed",
+   "avant": "A.leftAt = A.t;",
+   "passait_avant": true
+  },
+  {
+   "k": 74,
+   "ligne": 325,
+   "sorte": "guard-disabled",
+   "avant": "e === \"depart\"",
+   "passait_avant": true
+  },
+  {
+   "k": 75,
+   "ligne": 324,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": true
+  },
+  {
+   "k": 76,
+   "ligne": 324,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": true
+  },
+  {
+   "k": 77,
+   "ligne": 324,
+   "sorte": "statement-removed",
+   "avant": "A.retryAt = A.t + AAR.backTime + 2;",
+   "passait_avant": true
+  },
+  {
+   "k": 78,
+   "ligne": 324,
+   "sorte": "guard-disabled",
+   "avant": "e === \"breakaway\"",
+   "passait_avant": true
+  },
+  {
+   "k": 79,
+   "ligne": 323,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": true
+  },
+  {
+   "k": 80,
+   "ligne": 323,
+   "sorte": "statement-removed",
+   "avant": "A.retryAt = A.t + 4;",
+   "passait_avant": true
+  },
+  {
+   "k": 81,
+   "ligne": 323,
+   "sorte": "guard-disabled",
+   "avant": "e === \"toofast\" || e === \"rim\" || e === \"missed\"",
+   "passait_avant": true
+  },
+  {
+   "k": 82,
+   "ligne": 314,
+   "sorte": "statement-removed",
+   "avant": "this.onPilotMessage?.( tf(\"Refuelling: behind {0}'s {1} — {2}\", A.name, A.side === \"left\" ",
+   "passait_avant": true
+  },
+  {
+   "k": 83,
+   "ligne": 313,
+   "sorte": "statement-removed",
+   "avant": "this.icptOff();",
+   "passait_avant": true
+  },
+  {
+   "k": 84,
+   "ligne": 313,
+   "sorte": "guard-disabled",
+   "avant": "this.icpt",
+   "passait_avant": true
+  },
+  {
+   "k": 85,
+   "ligne": 312,
+   "sorte": "statement-removed",
+   "avant": "A.mem = { iA: 0, iU: 0 };",
+   "passait_avant": true
+  },
+  {
+   "k": 86,
+   "ligne": 311,
+   "sorte": "bound-removed",
+   "avant": "Math.max(g.along, AAR.astern)",
+   "passait_avant": true
+  },
+  {
+   "k": 87,
+   "ligne": 311,
+   "sorte": "statement-removed",
+   "avant": "A.d = Math.max(g.along, AAR.astern);",
+   "passait_avant": true
+  },
+  {
+   "k": 88,
+   "ligne": 310,
+   "sorte": "statement-removed",
+   "avant": "A.t = 0;",
+   "passait_avant": true
+  },
+  {
+   "k": 89,
+   "ligne": 302,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": true
+  },
+  {
+   "k": 90,
+   "ligne": 302,
+   "sorte": "bound-removed",
+   "avant": "clamp(A.probe + ((A.leftAt === null ? 1 : -1) * dt) / AAR.probeTime, 0, 1)",
+   "passait_avant": true
+  },
+  {
+   "k": 91,
+   "ligne": 302,
+   "sorte": "statement-removed",
+   "avant": "A.probe = clamp(A.probe + ((A.leftAt === null ? 1 : -1) * dt) / AAR.probeTime, 0, 1);",
+   "passait_avant": true
+  },
+  {
+   "k": 92,
+   "ligne": 299,
+   "sorte": "statement-removed",
+   "avant": "A.lastDt = dt;",
+   "passait_avant": true
+  },
+  {
+   "k": 93,
+   "ligne": 296,
+   "sorte": "bound-removed",
+   "avant": "Math.min(1, moved / 0.3)",
+   "passait_avant": true
+  },
+  {
+   "k": 94,
+   "ligne": 285,
+   "sorte": "guard-disabled",
+   "avant": "!P",
+   "passait_avant": true
+  },
+  {
+   "k": 95,
+   "ligne": 283,
+   "sorte": "guard-disabled",
+   "avant": "fleet.active !== \"f35\"",
+   "passait_avant": true
+  },
+  {
+   "k": 96,
+   "ligne": 282,
+   "sorte": "guard-disabled",
+   "avant": "!T",
+   "passait_avant": true
+  },
+  {
+   "k": 97,
+   "ligne": 280,
+   "sorte": "guard-disabled",
+   "avant": "!A || !(dt >= 0)",
+   "passait_avant": false
+  },
+  {
+   "k": 98,
+   "ligne": 286,
+   "sorte": "statement-removed",
+   "avant": "A.t += dt;",
+   "passait_avant": false
+  },
+  {
+   "k": 99,
+   "ligne": 294,
+   "sorte": "guard-disabled",
+   "avant": "A.lastP && moved > 0",
+   "passait_avant": false
+  },
+  {
+   "k": 100,
+   "ligne": 296,
+   "sorte": "statement-removed",
+   "avant": "A.vel = A.vel ? add(A.vel, mul(sub(raw, A.vel), Math.min(1, moved / 0.3))) : raw;",
+   "passait_avant": false
+  },
+  {
+   "k": 101,
+   "ligne": 298,
+   "sorte": "statement-removed",
+   "avant": "A.lastP = [...P.p];",
+   "passait_avant": false
+  },
+  {
+   "k": 102,
+   "ligne": 305,
+   "sorte": "guard-disabled",
+   "avant": "A.stage === \"join\"",
+   "passait_avant": false
+  },
+  {
+   "k": 103,
+   "ligne": 308,
+   "sorte": "guard-disabled",
+   "avant": "g.along > 0 && g.along < 70 && g.off < 25",
+   "passait_avant": false
+  },
+  {
+   "k": 104,
+   "ligne": 309,
+   "sorte": "statement-removed",
+   "avant": "A.stage = \"hose\";",
+   "passait_avant": false
+  },
+  {
+   "k": 105,
+   "ligne": 322,
+   "sorte": "statement-removed",
+   "avant": "said(this, A, e);",
+   "passait_avant": false
+  },
+  {
+   "k": 106,
+   "ligne": 329,
+   "sorte": "statement-removed",
+   "avant": "A.along = curGap.along;",
+   "passait_avant": false
+  },
+  {
+   "k": 107,
+   "ligne": 330,
+   "sorte": "guard-disabled",
+   "avant": "A.lastBasket && dt > 0 && S.phase !== \"contact\"",
+   "passait_avant": false
+  },
+  {
+   "k": 108,
+   "ligne": 332,
+   "sorte": "statement-removed",
+   "avant": "A.basketRate = A.basketRate ? A.basketRate.map((x, k) => x + (br[k]! - x) * Math.min(1, dt",
+   "passait_avant": false
+  },
+  {
+   "k": 109,
+   "ligne": 332,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": false
+  },
+  {
+   "k": 110,
+   "ligne": 332,
+   "sorte": "bound-removed",
+   "avant": "Math.min(1, dt / 0.35)",
+   "passait_avant": false
+  },
+  {
+   "k": 111,
+   "ligne": 334,
+   "sorte": "statement-removed",
+   "avant": "A.lastBasket = [...S.basket];",
+   "passait_avant": false
+  },
+  {
+   "k": 112,
+   "ligne": 337,
+   "sorte": "guard-disabled",
+   "avant": "T.q.ai",
+   "passait_avant": false
+  },
+  {
+   "k": 113,
+   "ligne": 337,
+   "sorte": "statement-removed",
+   "avant": "T.q.ai.straight = A.stage === \"hose\";",
+   "passait_avant": false
+  },
+  {
+   "k": 114,
+   "ligne": 363,
+   "sorte": "guard-disabled",
+   "avant": "A.mode === \"manual\"",
+   "passait_avant": false
+  },
+  {
+   "k": 115,
+   "ligne": 369,
+   "sorte": "guard-disabled",
+   "avant": "A.mode === \"auto\"",
+   "passait_avant": false
+  },
+  {
+   "k": 116,
+   "ligne": 372,
+   "sorte": "statement-removed",
+   "avant": "A.mode = \"manual\";",
+   "passait_avant": false
+  },
+  {
+   "k": 117,
+   "ligne": 377,
+   "sorte": "statement-removed",
+   "avant": "A.mode = \"assisted\";",
+   "passait_avant": false
+  },
+  {
+   "k": 118,
+   "ligne": 383,
+   "sorte": "bound-removed",
+   "avant": "Math.min(Math.abs(A.d) < 8 ? 1.1 : 3, Math.sqrt(2 * AIM_STOP * Math.abs(want - A.d)) + 0.3",
+   "passait_avant": false
+  },
+  {
+   "k": 119,
+   "ligne": 384,
+   "sorte": "statement-removed",
+   "avant": "A.d += clamp(want - A.d, -rate * dt, rate * dt);",
+   "passait_avant": false
+  },
+  {
+   "k": 120,
+   "ligne": 389,
+   "sorte": "guard-disabled",
+   "avant": "S.phase !== \"contact\"",
+   "passait_avant": false
+  },
+  {
+   "k": 121,
+   "ligne": 389,
+   "sorte": "statement-removed",
+   "avant": "A.d = Math.max(A.d, curGap.along - 3);",
+   "passait_avant": false
+  },
+  {
+   "k": 122,
+   "ligne": 389,
+   "sorte": "bound-removed",
+   "avant": "Math.max(A.d, curGap.along - 3)",
+   "passait_avant": false
+  },
+  {
+   "k": 123,
+   "ligne": 390,
+   "sorte": "guard-disabled",
+   "avant": "A.mode === \"assisted\"",
+   "passait_avant": false
+  },
+  {
+   "k": 124,
+   "ligne": 393,
+   "sorte": "guard-disabled",
+   "avant": "inp.throttle !== 0 || A.d <= AAR.astern + 0.05",
+   "passait_avant": false
+  },
+  {
+   "k": 125,
+   "ligne": 393,
+   "sorte": "statement-removed",
+   "avant": "A.arrived = true;",
+   "passait_avant": false
+  },
+  {
+   "k": 126,
+   "ligne": 400,
+   "sorte": "statement-removed",
+   "avant": "A.d = clamp(A.d - inp.throttle * 1.4 * dt, Math.max(dMin, now - ahead), Math.min(60, now +",
+   "passait_avant": false
+  },
+  {
+   "k": 127,
+   "ligne": 400,
+   "sorte": "bound-removed",
+   "avant": "clamp(A.d - inp.throttle * 1.4 * dt, Math.max(dMin, now - ahead), Math.min(60, now + 1.5))",
+   "passait_avant": false
+  },
+  {
+   "k": 128,
+   "ligne": 400,
+   "sorte": "bound-removed",
+   "avant": "Math.max(dMin, now - ahead)",
+   "passait_avant": false
+  },
+  {
+   "k": 129,
+   "ligne": 400,
+   "sorte": "bound-removed",
+   "avant": "Math.min(60, now + 1.5)",
+   "passait_avant": false
+  },
+  {
+   "k": 130,
+   "ligne": 400,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": false
+  },
+  {
+   "k": 131,
+   "ligne": 407,
+   "sorte": "statement-removed",
+   "avant": "inp.pitch = inp.roll = inp.yaw = inp.throttle = 0;",
+   "passait_avant": false
+  },
+  {
+   "k": 132,
+   "ligne": 417,
+   "sorte": "statement-removed",
+   "avant": "A.pitch = A.pitch === undefined ? th : A.pitch + (th - A.pitch) * Math.min(1, dt / 4);",
+   "passait_avant": false
+  },
+  {
+   "k": 133,
+   "ligne": 417,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": false
+  },
+  {
+   "k": 134,
+   "ligne": 418,
+   "sorte": "statement-removed",
+   "avant": "A.yaw = A.yaw === undefined ? ps : A.yaw + (ps - A.yaw) * Math.min(1, dt / 4);",
+   "passait_avant": false
+  },
+  {
+   "k": 135,
+   "ligne": 418,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": false
+  },
+  {
+   "k": 136,
+   "ligne": 433,
+   "sorte": "statement-removed",
+   "avant": "A.trim[0] = clamp(A.trim[0] + K.kT * off[0]! * dt, -0.8, 0.8);",
+   "passait_avant": false
+  },
+  {
+   "k": 137,
+   "ligne": 433,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": false
+  },
+  {
+   "k": 138,
+   "ligne": 434,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": false
+  },
+  {
+   "k": 139,
+   "ligne": 439,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": false
+  },
+  {
+   "k": 140,
+   "ligne": 454,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": false
+  },
+  {
+   "k": 141,
+   "ligne": 476,
+   "sorte": "guard-disabled",
+   "avant": "close",
+   "passait_avant": false
+  },
+  {
+   "k": 142,
+   "ligne": 477,
+   "sorte": "bound-removed",
+   "avant": "clamp(A.basketRate?.[2] ?? 0, -0.8, 0.8)",
+   "passait_avant": false
+  },
+  {
+   "k": 143,
+   "ligne": 479,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": false
+  },
+  {
+   "k": 144,
+   "ligne": 480,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": false
+  },
+  {
+   "k": 145,
+   "ligne": 480,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": false
+  },
+  {
+   "k": 146,
+   "ligne": 481,
+   "sorte": "statement-removed",
+   "avant": "gamma = clamp(Math.asin(clamp(vs / Math.max(f.V, 30), -1, 1)), -JET.gammaMax, JET.gammaMax",
+   "passait_avant": false
+  },
+  {
+   "k": 147,
+   "ligne": 485,
+   "sorte": "statement-removed",
+   "avant": "A.thrI = clamp((A.thrI ?? this.pilot.throttle) + K.kTi * ev * dt, 0.05, 0.98);",
+   "passait_avant": false
+  },
+  {
+   "k": 148,
+   "ligne": 485,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": false
+  },
+  {
+   "k": 149,
+   "ligne": 486,
+   "sorte": "statement-removed",
+   "avant": "thr = clamp(A.thrI + K.kTp * ev, 0, 1);",
+   "passait_avant": false
+  },
+  {
+   "k": 150,
+   "ligne": 486,
+   "sorte": "bound-removed",
+   "avant": "clamp(A.thrI + K.kTp * ev, 0, 1)",
+   "passait_avant": false
+  },
+  {
+   "k": 151,
+   "ligne": 486,
+   "sorte": "sign-flipped",
+   "avant": "+",
+   "passait_avant": false
+  },
+  {
+   "k": 152,
+   "ligne": 489,
+   "sorte": "statement-removed",
+   "avant": "brake = 0;",
+   "passait_avant": false
+  }
+ ]
+}

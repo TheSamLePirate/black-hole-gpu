@@ -418,6 +418,27 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : calcul sur quatre vraies côtes (registre) ; `check:tests`, types, tailles des noyaux. Rien de dessiné : ni l'image, ni le coût, ni `check-wgsl` ne sont vérifiés (le Mac servait à un autre travail).
 - Suite : `shore-slope`, `sea-under`, `coast-loading`, puis les images avant/après pour Sam.
 
+### 2026-12-31 05:05 UTC — Les câbles des ponts se voient de loin (§8, §19 ; branche `fix/cables-fins`)
+
+- Contribution à la destination : un détail plus fin que le pixel reste lisible et stable, sans passe de plus.
+- Réalisé : le tirage des pixels d'un câble passe du hasard à un sur trois, chacun à son tour (`src/system/scenery-raster.ts`) ; deux câbles par point au Golden Gate. Fusionné avec les mesures de la surface de la mer (`docs/surface-mesuree`). La règle de Sam sur la musique des films est en tête de VIDEOS-PROMO.
+- Preuves : e2e `bridge-cables` sur kerr-mini, quatre distances, fixe et en mouvement, l'ancien tirage vu en défaut ; `tests/thin-lines`, `tests/bridge-cable-raster`. Accord de Sam sur l'image.
+- Mesuré (kerr-mini) : +0,20 et +0,26 ms avec un pont en vue. Sans pont, l'ancien et le nouveau tirage du même code ne diffèrent pas (−0,03 et +0,08 ms).
+- Mesuré (M1 Max, 1er janvier 2027, quatre passages partis « Nominal ») : sans pont, neuf 22,9 et 21,7 ms, ancien 23,0 et 23,1 ms. **Aucun surcoût vu** ; la scène varie de plus de 1 ms d'un lancement à l'autre, l'écart sous 0,1 ms n'est donc pas prouvé. kerr-mini non mesuré sans pont contre l'ancien code.
+- **« 68 → 32 % » à 1,5 km est périmé** (1er janvier 2027) : l'essai lisait un rectangle qui dépassait le câble principal et comptait le ciel comme des trous. Chaque suspente est lue sous son câble (`tests/e2e/lib/bridge-window.ts`, témoins dans `tests/thin-lines`). Mesuré de nouveau sur M1 Max, `33e86c2a6`, quatre distances, fixe et en mouvement : 0 à 2 % de manque, contre 21 à 52 % avec l'ancien tirage dès 700 m ; [planche](docs/progress/bridge-cables/golden-gate-avant-apres-2027-01-01.jpg), tableau dans PROBLEMES-A-REGLER.
+- Limites : léger quadrillage aux haubans de Normandie, scintillement en mouvement non mesuré ; Millau à 2 km varie un peu plus qu'avant, caméra fixe (1,3 → 2,4 niveaux sur 255), son éventail enfin dessiné en entier ; les lignes électriques inchangées dans le code, sans prise d'image.
+- Suite : la recherche du blocage en orbite sous Linux, sans allumage avant l'accord de Sam.
+
+### 2026-12-31 05:10 UTC — La loi du ravitaillement jugée à chaque pas ; départ des e2e mesuré ; cadrages en pause (§15, §19)
+
+- Contribution à la destination : une preuve de plus sur le vrai code (mains du pilote, ⌫, attentes, plein, affichages du ravitaillement) ; une fausse piste d'accélération des e2e écartée par la mesure.
+- Réalisé (`feat/cadrages`, non poussé) : `tests/verify/aar-steps-explore.test.ts` et son juge `aar-judge.ts` (AARL-5…14), inscrits au registre et en tête du domaine de mutation `aar-law`. Aucun code du jeu changé.
+- Preuves : 8 tests verts en 50 s environ ; 12 défauts injectés, tous vus par le bon invariant. Le banc de mutation sur ce seul fichier est **partiel** : 20 défauts jugés sur 153, 9 vus, 11 non vus (les bornes et les corrections fines du calcul de vol, lignes 454 à 484 d'`aar.ts`), 133 à repasser ; [la liste](docs/progress/verification/aar-steps-partiel.json).
+- Départ des e2e (kerr-mini, ABBA, deux lancements par départ, [mesures](docs/progress/cadrages/depart-e2e.json)) : partir dans l'espace gagne environ 2 s à chaud, rien de net à froid ; partir en F-35 est plus lent dans les trois cas mesurés. Le départ commun reste.
+- Limites : `gear` et `surface-id` non mesurés à froid. Alpes, Miller et Mann : rien de changé dans le jeu, Sam choisit sur image ; second essai prêt, pas dessiné.
+- Prochaine étape : à la reprise, finir le compte d'`aar-law`, dessiner le second essai, planches pour Sam. Travail en pause (décision de Sam, 31 déc., 06:03 Paris).
+- Repris le 1er janvier 2027 sur le MacBook (kerr-mini réservé à Blood) : `check:tests`, `tsc`, Biome et `check:proofs` verts sur ce lot, l'explorateur `aar-steps` relancé ici (8 tests) ; envoi sur `main`. Le banc de mutation n'a pas avancé.
+
 ### 2026-12-31 02:50 UTC — Les ponts célèbres n'ont plus d'immeubles sur leurs tours (§7, §19)
 
 - Contribution à la destination : un seul objet pour une chose du monde ; la structure du pont fait foi, pas sa copie dans les bâtiments.

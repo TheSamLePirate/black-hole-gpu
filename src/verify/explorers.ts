@@ -108,6 +108,12 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     guards: ["src/controller/aar.ts", "src/game/aar.ts", "src/game/formation.ts"],
   },
   {
+    file: "aar-steps-explore.test.ts",
+    title: "La loi du ravitaillement jugée à chaque pas : mains du pilote, ⌫, attentes, plein, visée, affichages, fins (AARL-5…14)",
+    lot: "V7",
+    guards: ["src/controller/aar.ts", "src/game/aar.ts", "src/controller/release.ts"],
+  },
+  {
     file: "formation-explore.test.ts",
     title: "La loi de formation sur 2 448 vols : bornée, hors du leader, place atteinte, côté tenu (FORM-1…4)",
     lot: "V7",

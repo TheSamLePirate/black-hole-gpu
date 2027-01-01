@@ -546,7 +546,8 @@ façons sur 6 pas (2 267 états). Les règles de ce paragraphe y tiennent : capt
 15 m et 6 s avant la nouvelle autorisation, départ plein. Ce sont les règles du tuyau, pas le pilotage du jet. Le panier se
 verrouille aussi sans le « cleared contact », comme un vrai : l'autorisation est l'appel du ravitailleur. **Le pilotage du
 jet** (modes automatique, assisté, manuel) est exploré en boucle fermée depuis le 8 déc. au soir
-(`tests/verify/aar-law-explore.test.ts`, 42 vols). En automatique, la manette fait passer en assisté et le manche à fond en
+(`tests/verify/aar-law-explore.test.ts`, 42 vols), et depuis le 31 déc. jugé à chaque pas
+(`tests/verify/aar-steps-explore.test.ts` : les mains du pilote, ⌫, les attentes, le plein, les affichages). En automatique, la manette fait passer en assisté et le manche à fond en
 manuel. En manuel, les tenues d'altitude, de cap et de vitesse posées par la loi restent engagées : manche lâché, le jet
 garde sa vitesse et peut dériver vers le ravitailleur. **Corrigé le 9 déc. 2026** : par vent, la nouvelle approche après
 une rupture ou une déconnexion faisait passer la sonde 4 à 6 m au-delà du panier. La visée en automatique ralentit
