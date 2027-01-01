@@ -37,9 +37,9 @@ test.skipIf(!E2E)(
         for (const t0 = Date.now(); Date.now() - t0 < ms; await Bun.sleep(200)) if (await ok()) return;
         throw new Error(`not within ${ms / 1000} s: ${what}; ${JSON.stringify(await zoom())}`);
       };
-      // (the tiles in: what is asked has stopped growing)
+      // (the tiles in: nothing asked for five seconds, forty-five at most)
       const calm = async () => {
-        for (let was = -1, same = 0, k = 0; k < 120 && same < 6; k++) {
+        for (let was = -1, same = 0, k = 0; k < 180 && same < 20; k++) {
           const n = asked();
           same = n === was ? same + 1 : 0;
           was = n;
@@ -80,6 +80,11 @@ test.skipIf(!E2E)(
       console.log(`  the grid: aim ${Math.round(z.aim!.far)} m off, ${z.bakes} bakes, ${(z.bytes / 1e6).toFixed(1)} MB`);
       expect(z.aim!.far).toBeGreaterThan(4000);
       expect(await moved()).toBeLessThan(1e-6);
+      // (what came meanwhile, by its source: none of it the relief's, whose tiles are all the grid reads — the scene's own cells may still)
+      const came = (app.earth?.counts.log ?? [])
+        .slice(-Math.max(asked() - before, 0) || undefined)
+        .map((l) => `${l.src} ${l.url.split("?")[0]}`);
+      if (asked() > before) console.log(`  ${asked() - before} files asked meanwhile:\n    ${came.slice(0, 12).join("\n    ")}`);
       expect(asked()).toBe(before);
 
       // (drawn elsewhere than it was: the images differ where the relief is, as two without it do not)
