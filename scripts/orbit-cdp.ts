@@ -100,7 +100,8 @@ try {
     `(() => { const S = __bh.settings; return { ship: S.ship, vessel: S.vessel, mount: S.shipMount, date: __bh.game.date?.() ?? null }; })()`,
   );
   note({ what: "the scene", placed });
-  if (!placed.ship || placed.vessel !== "ranger" || placed.mount !== "dorsal") throw new Error("not the scene that lost the cards");
+  // (its view is read once the tracer draws, below: on cold shaders the game shows the cockpit meanwhile — load/wait-view.ts)
+  if (!placed.ship || placed.vessel !== "ranger") throw new NotTried("not the scene that lost the cards");
   // (bounded, as the bench: the card's rest between two images kept; the picture's size held)
   await c.js(
     `(Object.assign(__bh.settings, { fpsCap: 60 }), __bh.renderer.ship.screenCopy = "direct", ${has("own-view") ? "" : "__bh.camera.viewReset(), "}__bh.refresh(), 1)`,
@@ -134,6 +135,11 @@ try {
   if (has("fix") && !(await c.js<string[]>("__loops.fixed", 5000)).length)
     throw new NotTried("no loop to fix found: the site has it already, or its words changed");
   if (!ready) throw new NotTried("the tracer was still compiling: nothing tried, nothing learnt");
+  // (the shaders' wait over, its cockpit gives the scene's own view back: refused here until 1 Jan 2027, before it could — found by the
+  // rehearsal on this Mac, its shaders cold; kerr-mini's were warm)
+  const hull = await c.until("the scene's own view given back", `__bh.settings.shipMount === "dorsal"`, 15_000);
+  note({ what: "the view", mount: await c.js("__bh.settings.shipMount", 5000).catch(String) });
+  if (!hull) throw new NotTried("not the view that lost the cards: still the cockpit, 15 s after the shaders");
   // (straight down all along: the end of the shaders' wait gives the scene's own view back — since 30 Dec 2026)
   if (!has("own-view")) await c.js(`(setInterval(() => __bh.camera.viewReset(), 200), __bh.camera.viewReset(), __bh.refresh(), 1)`, 5000);
   await Bun.sleep(1000);
