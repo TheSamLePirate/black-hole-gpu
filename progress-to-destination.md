@@ -421,7 +421,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites : kerr-mini non mesuré ; le traceur ne lit pas cette grille ; les arbres qui semblent flotter à Yosemite y sont déjà sans elle (registre, ouvert).
 - Suite : aucune étape ouverte sur le zoom ; les étapes suivantes de [l'étude](docs/ETUDE-ZOOM-2027-01-01.md) attendent Sam.
 
-### 2027-01-01 17:20 UTC — La CI partage ses tests d'après les durées de son dernier passage vert (lot CI1 ; outillage, §15)
+### 2027-01-01 17:06 UTC — La CI partage ses tests d'après les durées de son dernier passage vert (lot CI1 ; outillage, §15)
 
 - Contribution à la destination : la preuve et la mise en ligne arrivent plus tôt. Aucun effet sur le jeu.
 - Réalisé (`scripts/test-parts.ts`, `pages.yml`, `proofs.yml`) :
@@ -470,7 +470,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : calcul sur quatre vraies côtes (registre) ; `check:tests`, types, tailles des noyaux. Rien de dessiné : ni l'image, ni le coût, ni `check-wgsl` ne sont vérifiés (le Mac servait à un autre travail).
 - Suite : `shore-slope`, `sea-under`, `coast-loading`, puis les images avant/après pour Sam.
 
-### 2027-01-01 17:10 UTC — La file graphique sert à tout projet du labo, sans le dépôt du jeu (outillage, §15)
+### 2027-01-01 17:05 UTC — La file graphique sert à tout projet du labo, sans le dépôt du jeu (outillage, §15)
 
 - Contribution à la destination : les mesures du jeu ne sont plus faussées par un programme d'un autre projet, ni l'inverse. Aucun effet sur le jeu. Demande de Sam.
 - Réalisé (`scripts/lab-run.ts`, [FILE-LABO.md](docs/FILE-LABO.md)) :
@@ -483,7 +483,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Non vérifié : aucun vrai programme graphique. Installé et vérifié sur kerr-mini avec une commande vide ; une bibliothèque ignorée par git et non nommée dans la commande n'est pas vue.
 - Suite : installation sur le MacBook avec la coordination.
 
-### 2027-01-01 17:05 UTC — La file du labo refuse de refaire, d'attendre pour rien et de gêner une mesure (lot OR0 ; outillage, §8 et §15)
+### 2027-01-01 16:52 UTC — La file du labo refuse de refaire, d'attendre pour rien et de gêner une mesure (lot OR0 ; outillage, §8 et §15)
 
 - Contribution à la destination : des mesures et des e2e qu'on peut croire, et moins d'heures perdues avant chaque preuve. Aucun effet sur l'image ni sur le jeu.
 - Réalisé ([PLAN-ORCHESTRATEUR-E2E](docs/PLAN-ORCHESTRATEUR-E2E.md), lot OR0, d'après l'[analyse du 1ᵉʳ janvier](docs/ANALYSE-PROCESS-DEV-2027-01-01.md)) :
