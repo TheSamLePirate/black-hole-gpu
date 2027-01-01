@@ -201,6 +201,21 @@ export interface EarthCounts {
   peers: PeerStats | null;
   /** the requests answered 404 by `refuse` (a lever: a host « with nothing published there ») */
   refused: number;
+  /** the pieces of Overture's buildings answered « gone »: how many, by release (overtureGone) — no far building at those places */
+  overtureGone: Record<string, number>;
+}
+
+/** the release of Overture's buildings an answer says is no longer there, else null. The bucket keeps its last two or three; the list of them
+ *  kept on the disk (never renewed) ends up naming only old ones: a place abroad not on the disk then had no building, and no test said so */
+export function overtureGone(url: string, status: number): string | null {
+  return status === 404 || status === 403 ? (/overturemaps.*\/tiles\/([\d.-]+)\/buildings\.pmtiles/.exec(url)?.[1] ?? null) : null;
+}
+/** what a run says of them; "": none */
+export function overtureGoneLine(gone: Record<string, number>): string {
+  const all = Object.entries(gone);
+  if (!all.length) return "";
+  const n = all.reduce((a, [, k]) => a + k, 0);
+  return `AUCUN BÂTIMENT à certains endroits : liste Overture périmée sur le disque (version ${all.map(([r]) => r).join(", ")} retirée du serveur ; ${n} morceau${n > 1 ? "x" : ""} sans réponse)`;
 }
 
 /** the hosts' patterns paused (Fetch.enable); without tiles (`App.boot({ tiles: false })`), the relief's and GIBS's left to the block */
@@ -257,6 +272,7 @@ export async function earthCache(
     peerBytes: 0,
     peers: peers?.any ? peers.stats : null,
     refused: 0,
+    overtureGone: {},
   };
   // (off with URLs to refuse: those alone paused, every other request left to Chrome's network — U0's lever)
   if (mode === "off" && !o.refuse?.length)
@@ -364,6 +380,12 @@ export async function earthCache(
           counts.missBytes += got.body.byteLength;
           if (counts.log.length < 20_000) counts.log.push({ src, url, hit: false, nid: p.networkId, at: t0, ms: Date.now() - t0 });
           counts.timing.push({ host: hostKind(url), hit: false, at: t0, ms: Date.now() - t0 });
+        }
+        const release = overtureGone(url, got.meta.status);
+        if (release) {
+          const first = !Object.keys(counts.overtureGone).length;
+          counts.overtureGone[release] = (counts.overtureGone[release] ?? 0) + 1;
+          if (first) console.error(`  ⚠ ${overtureGoneLine(counts.overtureGone)}`);
         }
         const h = [
           { name: "content-type", value: got.meta.type },

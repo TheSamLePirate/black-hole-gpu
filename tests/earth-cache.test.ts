@@ -2,7 +2,18 @@ import { afterAll, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fetchKeep, hostKind, hostStats, keptUrl, keyFiles, readKept, ttlOf, wantsNetwork } from "./e2e/lib/earth-cache";
+import {
+  fetchKeep,
+  hostKind,
+  hostStats,
+  keptUrl,
+  keyFiles,
+  overtureGone,
+  overtureGoneLine,
+  readKept,
+  ttlOf,
+  wantsNetwork,
+} from "./e2e/lib/earth-cache";
 
 // PLAN-J8 J8-T — the e2e's Earth data on disk (tests/e2e/lib/earth-cache.ts), its pure parts: what is kept (the PWA's tiles — the BD TOPO's
 // buildings, OpenFreeMap's, Overture's ranges, WorldCover's COGs —, never the live data nor OpenStreetMap's map tiles), how long, under
@@ -34,6 +45,16 @@ test("how long: OpenFreeMap's latest and Overture's releases 30 days, a versione
   expect(ttlOf("https://tiles.openfreemap.org/planet")).toBe(30 * 864e5);
   expect(ttlOf("https://tiles.openfreemap.org/planet/20251015_001001_pt/14/8500/5900.pbf")).toBe(Number.POSITIVE_INFINITY);
   expect(ttlOf("https://data.geopf.fr/tms/1.0.0/BDTOPO/15/1/2.pbf")).toBe(Number.POSITIVE_INFINITY);
+});
+
+test("a retired Overture release is said: no building there — the relief's 404s, a release that answers are not", () => {
+  const u = (r: string) => `https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/${r}/buildings.pmtiles`;
+  expect(overtureGone(u("2026-10-21.0"), 404)).toBe("2026-10-21.0");
+  expect(overtureGone(u("2026-10-21.0"), 206)).toBeNull();
+  expect(overtureGone("https://tiles.mapterhorn.com/12/1/2.webp", 404)).toBeNull();
+  expect(overtureGoneLine({})).toBe("");
+  expect(overtureGoneLine({ "2026-10-21.0": 12 })).toContain("AUCUN BÂTIMENT");
+  expect(overtureGoneLine({ "2026-10-21.0": 12 })).toContain("12 morceaux");
 });
 
 test("the key: per host, a byte range its own answer", () => {

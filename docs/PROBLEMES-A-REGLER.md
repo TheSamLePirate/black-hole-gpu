@@ -146,9 +146,11 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 ### Nos essais n'ont pas de bâtiments dans un lieu étranger nouveau (1er janvier 2027)
 
 - **Vu** : Amsterdam et Naples sans un seul bâtiment lointain dans la vraie page d'essai, aucun échec affiché. Le jeu n'est pas en cause : hors du cache, les mêmes carrés arrivent (1 694 et 681 bâtiments).
-- **Cause probable** : le cache des essais garde sans limite la liste des versions d'Overture (`earth-cache.ts ttlOf` regarde le chemin, or la liste est à `/?list-type=…`), et le serveur ne garde que
-  les deux dernières. Avec une liste fraîche, tout arrive.
-- **Pas corrigé** : rafraîchir la liste ferait retélécharger les bâtiments étrangers de tous les essais, sur les deux Macs. Contournement : `KERR_EARTH_DATA` vers un dossier relié au cache, sauf Overture.
+- **Cause, vérifiée** : le cache des essais garde sans limite la liste des versions d'Overture (`earth-cache.ts ttlOf` regarde le chemin, or la liste est à `/?list-type=…`). Celle du disque date du
+  16 novembre ; sa version la plus récente, `2026-10-21.0`, répond 404 : 7 511 réponses « rien ici » gardées sur le MacBook. Avec une liste fraîche, tout arrive.
+- **Fait** : l'essai le dit, au premier morceau absent et à la fin (« AUCUN BÂTIMENT à certains endroits : liste Overture périmée »).
+- **Pas fait, à décider** : rafraîchir la liste. Les morceaux de l'ancienne version ne serviraient plus : 54 681, soit 3,2 Go sur le MacBook, retéléchargés seulement là où un essai repasse. Contournement :
+  `KERR_EARTH_DATA` vers un dossier relié au cache, sauf Overture.
 
 ### Des arbres lointains flottent au bord des falaises et des crêtes : cause trouvée, pas corrigé (1er janvier 2027)
 
