@@ -37,6 +37,7 @@ import {
   solidBody,
   toBodyFixed,
 } from "../system/our-surface";
+import { waveDive } from "../sea/under-wave";
 import { M_METRES, seenFrom, solarBody } from "../system/solar";
 import { giantTop } from "../system/giant-clouds";
 import { cross, dot as dot3, lin, sub as sub3 } from "../math/vec3";
@@ -292,7 +293,9 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
     : gargSolid && R.fixed
       ? (() => {
           const Fn = planetFrame(ref.id as "miller" | "mann" | "edmunds", tNow, s.spin, s.massSolar);
-          return Math.hypot(...R.fixed) - groundR(Fn, R.fixed);
+          const over = Math.hypot(...R.fixed) - groundR(Fn, R.fixed);
+          // (under Miller's wave, by the water over it: its keys else stopped at the surface)
+          return ref.id === "miller" ? Math.abs(over) : over;
         })()
       : Math.hypot(...(R.fixed ?? (mode === "follow" || mode === "free" ? R.off : rel))) -
         ref.R -
@@ -311,11 +314,14 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
   if (!move.some((x) => x !== 0) && Math.hypot(...R.vel) < 1e-3 * h) R.vel = [0, 0, 0]; // (glided to a stop: a thousandth of the height per second)
   const step = lin(R.vel, dt, w.fwd, R.dolly * h);
   R.dolly = 0;
-  // (a metre and a half over their ground; into Edmunds's near sea, down to its bed — PLAN-MER-EDMUNDS-AAA ME4)
+  // (a metre and a half over their ground; into Edmunds's near sea, down to its bed — PLAN-MER-EDMUNDS-AAA ME4; under Miller's giant
+  // waves, a few metres down and up with them — sea/under-wave.ts)
   const gargFloor = (F: ReturnType<typeof planetFrame>, q: Vec3) => {
     const d = Math.hypot(...q) || F.R,
       dive = ref!.id === "edmunds" ? diveUnder("edmunds", Math.asin(q[2] / d), Math.atan2(q[1], q[0])) : 0;
-    return groundR(F, q) + (dive > 0 ? 1 - dive : 1.5) / F.mPerM;
+    const g = groundR(F, q);
+    if (ref!.id === "miller") return g + (1.5 - waveDive((g - F.R) * F.mPerM)) / F.mPerM;
+    return g + (dive > 0 ? 1 - dive : 1.5) / F.mPerM;
   };
   const clampGargFixed = (q: Vec3, time: number): Vec3 => {
     const F = planetFrame(ref!.id as "miller" | "mann" | "edmunds", time, s.spin, s.massSolar);

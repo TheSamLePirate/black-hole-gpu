@@ -1,0 +1,228 @@
+// The view from under Miller's giant wave (Sam, 1 Jan 2027: « essayer la vague sous caméra, on doit voir le meme effet que la mer detaillée sous
+// l'eau »): a small pass over the finished image, drawn and compiled only while water stands over the free camera there. Its optics are the
+// near sea's (shaders/under-wave.wgsl); the near sea itself cannot come here: it lies level, on a coast (src/sea/near-sea.ts).
+
+import type { CameraFrame } from "../camera";
+import { dot, type Vec3 } from "../math/vec3";
+import shader from "../shaders/under-wave.wgsl" with { type: "text" };
+import type { LocalPatch } from "../system/local-patch";
+import type { PlanetProbe } from "../system/planet-probe";
+import { millerWaves } from "../terrain";
+
+/** the height over the water from which the pass runs [m]: the lens is cut before the eye is under, the ripples' crests first */
+export const WAVE_NEAR_M = 0.6;
+/** under a giant wave the free camera goes this far down at most [m] (rig.ts): deeper it is soon night, and the wave is a kilometre high */
+export const WAVE_DIVE_M = 6;
+/** Miller's sea between its waves is half a metre deep: no dive in it */
+const SHALLOW_M = 3;
+/** How far under a metre and a half over Miller's water the free camera may go where the sea stands `h` metres over its level [m]. */
+export const waveDive = (h: number) => Math.min(Math.max(h - SHALLOW_M, 0), WAVE_DIVE_M + 1.5);
+
+/** the near sea's own water (vendor/overclock/src/water/looks.js, "sea"): absorbed, sent back [1/m, rgb], scattered onward */
+const WATER = { absorb: [0.38, 0.088, 0.098], back: [0.014, 0.022, 0.023], onward: 6 } as const;
+/** the near plane the surface cuts [m] */
+const LENS_M = 0.12;
+/** the ripples repeat over this [m] (under-wave.wgsl TRAINS) */
+const WRAP_M = 1024;
+/** the uniform's floats: ten vec4 and the sky's nine harmonics */
+export const UNDER_WAVE_FLOATS = 4 * 19;
+
+const unit = (v: Vec3): Vec3 => {
+  const l = Math.hypot(...v) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+export interface UnderWaveAt {
+  /** metres of water over the eye along the vertical; under 0: the eye over it */
+  depth: number;
+  /** the surface's way out there, and the vertical, on the body's axes */
+  out: Vec3;
+  up: Vec3;
+  /** the eye's place on the body's axes [m] */
+  eye: Vec3;
+}
+
+/** The water over the camera on Miller, null: none near it. `near` in units of its radius, `mR` metres each; `tSec` the waves' clock. */
+export function underWaveAt(near: Pick<LocalPatch, "centre" | "axes">, mR: number, tSec: number): UnderWaveAt | null {
+  const eye = near.axes.map((a) => -dot(near.centre, a) * mR) as Vec3;
+  const r = Math.hypot(...eye);
+  const up: Vec3 = [eye[0] / r, eye[1] / r, eye[2] / r];
+  // (no wave stands higher: nothing read)
+  if (!(r - mR < 1400)) return null;
+  const sea = (q: Vec3) => millerWaves(q, tSec, mR);
+  const h = sea(up);
+  const depth = h - (r - mR);
+  // (the knee-deep sea between them: nobody is under it)
+  if (depth < -WAVE_NEAR_M || h < SHALLOW_M) return null;
+  const e1 = unit(cross(Math.abs(up[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], up));
+  const e2 = cross(up, e1);
+  const step = 20;
+  const at = (e: Vec3, m: number) => sea(unit([up[0] + (e[0] * m) / mR, up[1] + (e[1] * m) / mR, up[2] + (e[2] * m) / mR]));
+  const [s1, s2] = [(at(e1, step) - at(e1, -step)) / (2 * step), (at(e2, step) - at(e2, -step)) / (2 * step)];
+  const out = unit([up[0] - s1 * e1[0] - s2 * e2[0], up[1] - s1 * e1[1] - s2 * e2[1], up[2] - s1 * e1[2] - s2 * e2[2]]);
+  return { depth, out, up, eye };
+}
+
+/** The shader's uniform (under-wave.wgsl U): the view and the light from the camera's rest frame to the surface's own axes. */
+export function underWaveUniform(
+  w: UnderWaveAt,
+  v: {
+    near: Pick<LocalPatch, "axes">;
+    camera: Pick<CameraFrame, "right" | "up" | "fwd">;
+    fovDegrees: number;
+    width: number;
+    height: number;
+    time: number;
+    probe: Pick<PlanetProbe, "sh" | "dir">;
+    /** what a light of 1 is in the image */
+    exposure: number;
+  },
+  f: Float32Array<ArrayBuffer> = new Float32Array(UNDER_WAVE_FLOATS),
+): Float32Array<ArrayBuffer> {
+  // the surface's axes on the body's, its x along a direction fixed to the body: the ripples stay where they are as the eye turns
+  const x = unit(cross(Math.abs(w.out[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], w.out));
+  const z = cross(x, w.out);
+  const A = [x, w.out, z];
+  /** from the camera's rest frame (the ZAMO's axes) to them */
+  const on = (d: Vec3): Vec3 => {
+    const b: Vec3 = v.near.axes.reduce<Vec3>((s, a, k) => ((s[k] = dot(a, d)), s), [0, 0, 0]);
+    return [dot(b, A[0]!), dot(b, A[1]!), dot(b, A[2]!)];
+  };
+  const body = (d: Vec3): Vec3 => [dot(d, A[0]!), dot(d, A[1]!), dot(d, A[2]!)];
+  const tan = Math.tan((v.fovDegrees * Math.PI) / 360);
+  const times = (d: Vec3, k: number): Vec3 => [d[0] * k, d[1] * k, d[2] * k];
+  const sun = on(v.probe.dir);
+  const E = (d: Vec3) => irradiance(v.probe.sh, d).map((e) => Math.max(e, 0) * v.exposure) as Vec3;
+  const level = E(
+    unit([0, 1, 2].map((k) => v.near.axes[0]![k]! * w.out[0] + v.near.axes[1]![k]! * w.out[1] + v.near.axes[2]![k]! * w.out[2]) as Vec3),
+  );
+  const straight = E(v.probe.dir);
+  const wrap = (m: number) => m - Math.floor(m / WRAP_M) * WRAP_M;
+  // (the depth along the surface's own way out: a slope's water is nearer to its side than over the head)
+  const along = w.depth * dot(w.up, w.out);
+  f.set([...times(on(v.camera.right), (tan * v.width) / v.height), along], 0);
+  f.set([...times(on(v.camera.up), tan), 0], 4);
+  f.set([...on(v.camera.fwd), v.time % 3600], 8);
+  f.set([...body(w.up), w.depth], 12);
+  // (the light low over the surface, or behind the wave: what reaches the water then is the sky's)
+  f.set([...sun, 0.985], 16);
+  // (the harmonics hold both: the greater part of what comes from the brightest side taken as its beam, half of the level plane's as the sky's)
+  f.set([...times(straight, 0.6), 0], 20);
+  f.set([...times(level, 0.5), 0], 24);
+  f.set([...WATER.absorb, 0], 28);
+  f.set([...WATER.back, WATER.onward], 32);
+  f.set([wrap(dot(w.eye, A[0]!)), wrap(dot(w.eye, A[2]!)), (2 * tan) / v.height, LENS_M], 36);
+  const turned = turnHarmonics(v.probe.sh, (d) => backFrom(A, v.near.axes, d));
+  turned.forEach((c, k) => f.set([...times(c, v.exposure), 0], 40 + 4 * k));
+  return f;
+}
+
+/** a direction of the surface's axes in the camera's rest frame */
+function backFrom(A: readonly Vec3[], axes: readonly Vec3[], d: Vec3): Vec3 {
+  const b = [0, 1, 2].map((k) => A[0]![k]! * d[0] + A[1]![k]! * d[1] + A[2]![k]! * d[2]);
+  return [0, 1, 2].map((k) => axes[0]![k]! * b[0]! + axes[1]![k]! * b[1]! + axes[2]![k]! * b[2]!) as Vec3;
+}
+const basis = (d: Vec3) => [
+  0.282095,
+  0.488603 * d[1],
+  0.488603 * d[2],
+  0.488603 * d[0],
+  1.092548 * d[0] * d[1],
+  1.092548 * d[1] * d[2],
+  0.315392 * (3 * d[2] * d[2] - 1),
+  1.092548 * d[0] * d[2],
+  0.546274 * (d[0] * d[0] - d[1] * d[1]),
+];
+const BANDS = [Math.PI, 2.094395, 2.094395, 2.094395, 0.785398, 0.785398, 0.785398, 0.785398, 0.785398];
+/** the irradiance of a sky of harmonics on a plane turned towards `d` (trace.wgsl shIrradiance) */
+function irradiance(sh: readonly Vec3[], d: Vec3): Vec3 {
+  const b = basis(d);
+  return [0, 1, 2].map((c) => sh.reduce((s, h, k) => s + BANDS[k]! * b[k]! * h[c]!, 0)) as Vec3;
+}
+// (a hundred and sixty ways, even over the sphere: nine harmonics are found again from them to a thousandth)
+const WAYS: Vec3[] = Array.from({ length: 160 }, (_, i) => {
+  const y = 1 - (2 * i + 1) / 160,
+    r = Math.sqrt(1 - y * y),
+    a = i * 2.399963229728653;
+  return [r * Math.cos(a), y, r * Math.sin(a)];
+});
+/** the same sky on other axes: `to` gives a direction of theirs on the harmonics' own */
+export function turnHarmonics(sh: readonly Vec3[], to: (d: Vec3) => Vec3): Vec3[] {
+  const out: Vec3[] = sh.map(() => [0, 0, 0]);
+  for (const d of WAYS) {
+    const own = basis(to(d)),
+      b = basis(d);
+    const L = [0, 1, 2].map((c) => sh.reduce((s, h, k) => s + own[k]! * h[c]!, 0));
+    for (let k = 0; k < 9; k++) for (let c = 0; c < 3; c++) out[k]![c]! += (L[c]! * b[k]! * 4 * Math.PI) / WAYS.length;
+  }
+  return out;
+}
+
+const LABEL = "miller: under the wave";
+export class UnderWave {
+  private pipe: GPURenderPipeline | null = null;
+  private asked = false;
+  private uni: GPUBuffer | null = null;
+  private data = new Float32Array(UNDER_WAVE_FLOATS);
+  /** frames it was drawn in (the tests, the census) */
+  drawn = 0;
+  constructor(private device: GPUDevice) {}
+  get ready() {
+    return !!this.pipe;
+  }
+  /** Compiled when a wave comes near the camera, before it is over it. */
+  prepare() {
+    if (this.asked) return;
+    this.asked = true;
+    this.uni = this.device.createBuffer({
+      size: this.data.byteLength,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      label: LABEL,
+    });
+    const module = this.device.createShaderModule({ code: shader, label: LABEL });
+    this.device
+      .createRenderPipelineAsync({
+        label: LABEL,
+        layout: "auto",
+        vertex: { module, entryPoint: "vs" },
+        fragment: {
+          module,
+          entryPoint: "fs",
+          targets: [
+            {
+              format: "rgba16float",
+              blend: {
+                color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
+                alpha: { srcFactor: "zero", dstFactor: "one" },
+              },
+            },
+          ],
+        },
+        primitive: { topology: "triangle-list" },
+      })
+      .then(
+        (p) => void (this.pipe = p),
+        (e) => console.error("under the wave:", e),
+      );
+  }
+  /** Over the finished image `T`, after its history: the water is its own, and still from frame to frame. */
+  encode(enc: GPUCommandEncoder, T: GPUTexture, fill: (into: Float32Array<ArrayBuffer>) => void, stamp: (name: string) => unknown) {
+    if (!this.pipe || !this.uni) return;
+    fill(this.data);
+    this.device.queue.writeBuffer(this.uni, 0, this.data);
+    const rp = enc.beginRenderPass({
+      label: LABEL,
+      colorAttachments: [{ view: T.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "load", storeOp: "store" }],
+      timestampWrites: stamp(LABEL) as GPURenderPassTimestampWrites | undefined,
+    });
+    rp.setPipeline(this.pipe);
+    rp.setBindGroup(
+      0,
+      this.device.createBindGroup({ layout: this.pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: this.uni } }] }),
+    );
+    rp.draw(3);
+    rp.end();
+    this.drawn++;
+  }
+}

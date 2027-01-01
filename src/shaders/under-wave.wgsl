@@ -1,0 +1,183 @@
+// Under Miller's giant wave (src/sea/under-wave.ts): the water between the eye and what it sees, the surface from below, the line where it
+// cuts the lens. Drawn over the finished image, only while water stands over the free camera there.
+//
+// The optics are the near sea's (vendor/overclock/src/water/below-wgsl.js, themselves after Swash by Zicore, MIT, Copyright (c) 2026 Zicore:
+// the licence's text in vendor/overclock), so that the two seas are one: the same medium, loss, haze and window. What differs: the surface
+// here is a plane as steep as the wave is there — theirs is level —, its ripples a few trains of sines, its sky the planet's light probe.
+// The water's axes: x and z along the surface, y out of it; lengths in metres from the eye.
+struct U {
+  // the camera's axes on the water's, right and up over the half-view's tangents; w: metres of water over the eye, along y (under 0: over it)
+  right: vec4f,
+  up: vec4f,
+  // w: the clock [s]
+  ahead: vec4f,
+  // the vertical on the water's axes; w: metres of water over the eye along it
+  zenith: vec4f,
+  // towards the light in the air, on the water's axes; w: how wide its glow is [cosine]
+  sun: vec4f,
+  // the light across its rays, that of the sky on a level plane [the image's units]
+  beam: vec4f,
+  sky: vec4f,
+  // the water: what it absorbs, what it sends back [1/m]; w: how many times as much it scatters onward
+  absorb: vec4f,
+  back: vec4f,
+  // the eye's place along x and z, within a whole number of the ripples' lengths [m]; z a pixel's angle; w the near plane that is cut [m]
+  place: vec4f,
+  // the sky's harmonics on the water's axes (planet-probe.ts sh), 9 × rgb
+  sh: array<vec4f, 9>,
+}
+@group(0) @binding(0) var<uniform> u: U;
+struct V { @builtin(position) at: vec4f, @location(0) ndc: vec2f }
+@vertex fn vs(@builtin(vertex_index) i: u32) -> V {
+  let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) * 2.0 - 1.0;
+  return V(vec4f(p, 0.0, 1.0), p);
+}
+const PI = 3.14159265359;
+const IOR = 1.333;
+fn fresnelDown(cosine: f32) -> f32 {
+  let c = clamp(cosine, 0.0, 1.0);
+  let g = sqrt(IOR * IOR - 1.0 + c * c);
+  let a = (g - c) / (g + c);
+  let b = (c * (g + c) - 1.0) / (c * (g - c) + 1.0);
+  return 0.5 * a * a * (1.0 + b * b);
+}
+fn fresnelUp(cosine: f32) -> f32 {
+  let c = clamp(cosine, 0.0, 1.0);
+  let out = 1.0 - IOR * IOR * (1.0 - c * c);
+  if (out <= 0.0) { return 1.0; }
+  let t = sqrt(out);
+  let s = (IOR * c - t) / (IOR * c + t);
+  let p = (c - IOR * t) / (c + IOR * t);
+  return 0.5 * (s * s + p * p);
+}
+fn mixed(c: vec3f) -> vec3f { return mix(c, vec3f(dot(c, vec3f(0.3, 0.5, 0.2))), 0.08); }
+fn henyey(cosine: f32, g: f32) -> f32 {
+  let d = max(1.0 + g * g - 2.0 * g * cosine, 1e-4);
+  return (1.0 - g * g) / (4.0 * PI * d * sqrt(d));
+}
+fn glow(scatter: vec3f, cosine: f32) -> vec3f {
+  let grey = (scatter.r + scatter.g + scatter.b) / 3.0;
+  return scatter * (0.66 * henyey(cosine, 0.22)) + grey * (0.26 * henyey(cosine, 0.74) + 0.14 * henyey(cosine, 0.93));
+}
+fn skyPhase(up: f32) -> f32 {
+  let s = 0.5 + 0.5 * up;
+  return (0.35 + 1.95 * s * s) / (4.0 * PI);
+}
+// The integral of exp(−rate t) over 0 … reach.
+fn path(rate: vec3f, reach: f32) -> vec3f {
+  let x = rate * reach;
+  let series = reach * (1.0 - 0.5 * x * (1.0 - x / 3.0));
+  return select((1.0 - exp(-x)) / rate, series, abs(x) < vec3f(0.02));
+}
+struct Water { sun: vec3f, beam: vec3f, sky: vec3f, scatter: vec3f, loss: vec3f, fade: vec3f }
+fn water() -> Water {
+  let h = u.sun.xz / IOR;
+  let sun = vec3f(h.x, sqrt(max(1.0 - dot(h, h), 0.05)), h.y);
+  let scatter = u.back.rgb * u.back.w;
+  let into = max(u.sun.y, 0.0) * (1.0 - fresnelDown(u.sun.y)) / sun.y;
+  return Water(sun, u.beam.rgb * into, u.sky.rgb * 0.934, scatter, u.absorb.rgb + 0.75 * scatter, u.absorb.rgb + u.back.rgb);
+}
+struct Haze { light: vec3f, keep: vec3f }
+// The even water between the eye, `depth` metres down, and what it sees along `dir`.
+fn haze(w: Water, dir: vec3f, depth: f32, reach: f32, open: f32) -> Haze {
+  let sunRate = w.fade / w.sun.y;
+  let skyRate = w.fade * 1.25;
+  let sunward = exp(-sunRate * depth) * path(w.loss - sunRate * dir.y, reach);
+  let diffuse = exp(-skyRate * depth) * path(w.loss - skyRate * dir.y, reach);
+  let again = 0.5 / (1.0 - 0.75 * w.scatter / (u.absorb.rgb + w.scatter)) - 0.5;
+  let light = w.beam * glow(w.scatter, dot(dir, w.sun)) * sunward * open
+    + w.scatter * (w.sky * skyPhase(dir.y) + again * (w.beam * w.sun.y + w.sky) / (4.0 * PI)) * diffuse;
+  return Haze(mixed(light), mixed(exp(-w.loss * reach)));
+}
+// The ripples: trains whose lengths divide 1024 m, so that the eye's place may be wrapped there. x y the surface's slope, z its height [m],
+// w the variance of the slopes a pixel `foot` metres wide does not show.
+const TRAINS = array<vec4f, 9>(
+  // waves over 1024 m along x and z, height [m], pulsation [rad/s]
+  vec4f(61.0, 34.0, 0.11, 2.1), vec4f(97.0, -52.0, 0.075, 2.7), vec4f(38.0, 143.0, 0.055, 3.2),
+  vec4f(211.0, 88.0, 0.034, 4.0), vec4f(-163.0, 274.0, 0.026, 4.8), vec4f(402.0, -231.0, 0.016, 6.0),
+  vec4f(349.0, 571.0, 0.011, 7.2), vec4f(-887.0, 412.0, 0.0075, 8.7), vec4f(1103.0, 941.0, 0.005, 10.6));
+fn ripples(p: vec2f, foot: f32) -> vec4f {
+  var o = vec4f(0.0);
+  for (var i = 0; i < 9; i++) {
+    let t = TRAINS[i];
+    let k = t.xy * (2.0 * PI / 1024.0);
+    let seen = exp(-0.5 * pow(length(k) * foot, 2.0));
+    let ph = dot(k, p) - t.w * u.ahead.w;
+    o = vec4f(o.xy + k * (t.z * cos(ph) * seen), o.z + t.z * sin(ph) * seen, o.w + 0.5 * dot(k, k) * t.z * t.z * (1.0 - seen * seen));
+  }
+  return o;
+}
+fn skyAt(d: vec3f) -> vec3f {
+  let b = array<f32, 9>(0.282095, 0.488603 * d.y, 0.488603 * d.z, 0.488603 * d.x, 1.092548 * d.x * d.y, 1.092548 * d.y * d.z,
+    0.315392 * (3.0 * d.z * d.z - 1.0), 1.092548 * d.x * d.z, 0.546274 * (d.x * d.x - d.y * d.y));
+  var c = vec3f(0.0);
+  for (var k = 0; k < 9; k++) { c += b[k] * u.sh[k].rgb; }
+  // (the brightest of it — Gargantua's disc —, which nine harmonics spread over half the sky, drawn back together)
+  let near = max(dot(d, u.sun.xyz), 0.0);
+  let wide = 1.0 - u.sun.w;
+  return max(c, vec3f(0.0)) + u.beam.rgb * 0.35 / (2.0 * PI * wide) * exp(-(1.0 - near) / wide);
+}
+// The surface from below, along `dir` (up), a place `p` on it.
+fn underside(w: Water, dir: vec3f, p: vec2f, foot: f32, far: f32) -> vec3f {
+  let r = ripples(p, foot);
+  let n = normalize(vec3f(-r.x, 1.0, -r.y));
+  // (facets finer than a pixel: the window's edge spread by them, two of them read)
+  let spread = sqrt(r.w) + 0.012;
+  var c = vec3f(0.0);
+  for (var k = 0; k < 2; k++) {
+    let m = normalize(n + select(-1.0, 1.0, k == 1) * spread * normalize(vec3f(dir.x, 0.0, dir.z) + vec3f(1e-4, 0.0, 0.0)));
+    let cosine = max(dot(dir, m), 0.002);
+    let mirror = fresnelUp(cosine);
+    let bent = sqrt(max(1.0 - IOR * IOR * (1.0 - cosine * cosine), 0.0));
+    let t = IOR * dir + (bent - IOR * cosine) * m;
+    let back = dir - 2.0 * cosine * m;
+    // (the light of the sky squeezed into a smaller cone)
+    c += 0.5 * (IOR * IOR * (1.0 - mirror) * skyAt(normalize(vec3f(t.x, abs(t.y) + 0.02, t.z)))
+      + mirror * haze(w, normalize(vec3f(back.x, -abs(back.y) - 0.01, back.z)), 0.0, 400.0, 1.0).light);
+  }
+  return c;
+}
+// Shafts of light: how much of it the ripples gather over a place under the surface (1: as much as falls), less of it deeper and farther.
+fn gathered(w: Water, q: vec3f, depth: f32, foot: f32) -> f32 {
+  let p = u.place.xy + q.xz + w.sun.xz * (depth / w.sun.y);
+  let h = 0.35;
+  let a = ripples(p + vec2f(h, 0.0), foot + 0.3);
+  let b = ripples(p - vec2f(h, 0.0), foot + 0.3);
+  let c = ripples(p + vec2f(0.0, h), foot + 0.3);
+  let d = ripples(p - vec2f(0.0, h), foot + 0.3);
+  let curve = (a.x - b.x + c.y - d.y) / (2.0 * h);
+  return clamp(1.0 / max(1.0 + 0.25 * min(depth, 7.0) * curve, 0.3), 0.35, 2.6);
+}
+@fragment fn fs(v: V) -> @location(0) vec4f {
+  let ray = u.ahead.xyz + u.right.xyz * v.ndc.x + u.up.xyz * v.ndc.y;
+  let dir = normalize(ray);
+  // The line on the lens: the water's height where this pixel's way crosses the near plane, the ripples' with it.
+  let lens = ray * u.place.w;
+  let over = u.right.w + ripples(u.place.xy + lens.xz, 0.0).z - lens.y;
+  // (a film of water a few millimetres thick along it)
+  let edge = smoothstep(-0.004, 0.004, over);
+  if (edge <= 0.0) { discard; }
+  let w = water();
+  let depth = max(over, 0.0);
+  var reach = 400.0;
+  var behind = vec3f(0.0);
+  if (dir.y > 1e-3) {
+    reach = min(depth / dir.y, 400.0);
+    if (reach < 400.0) {
+      behind = underside(w, dir, u.place.xy + dir.xz * reach, reach * u.place.z / max(dir.y, 0.05), reach);
+    }
+  }
+  // (the shafts: read at six places of the first metres, where they show)
+  var open = 0.0;
+  let near = min(reach, 14.0);
+  for (var i = 0; i < 6; i++) {
+    let s = near * (f32(i) + 0.5) / 6.0;
+    let q = dir * s;
+    open += gathered(w, q, max(depth - q.y, 0.0), 0.05 * s);
+  }
+  let h = haze(w, dir, depth, reach, mix(1.0, open / 6.0, exp(-0.05 * depth)));
+  var c = h.light + h.keep * behind;
+  // (the meniscus: the water drawn up the glass bends the light out of the eye)
+  c *= 1.0 - 0.55 * exp(-pow(over / 0.008, 2.0));
+  return vec4f(c, edge);
+}
