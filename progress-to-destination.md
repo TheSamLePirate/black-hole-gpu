@@ -409,7 +409,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Réalisé (`feat/cadrages`) : AARL-15 dans `tests/verify/aar-steps-explore.test.ts`. Depuis un état figé, la loi répond à des lectures changées : au-delà d'une borne, un écart double ne demande pas plus ; en deçà, la correction va du bon côté ; la pente demandée reste un nombre, dans les limites du jet. Le juge vérifie aussi que la position lue est gardée. Aucun code du jeu changé, aucun défaut du jeu trouvé.
 - Preuves (MacBook) : 9 tests verts en 52 s. Les 11 défauts que la preuve pas à pas laissait passer (`aar.ts`, lignes 454 à 484) sont vus. Deux défauts injectés vus dans le test.
 - Limites : 89 défauts d'`aar-law` sur 153 ne sont pas rejugés avec l'explorateur entier ; le score de 36,6 % reste le dernier mesuré.
-- Leçon écrite ([E2E](docs/E2E.md) §2) : un outil du dépôt lancé dans un `lab-run` a besoin de `KERR_CHROME_LOCK=0`, sinon le paquet attend son propre verrou.
+- File du labo, réparée dans le même lot : un outil du dépôt lancé dans un `lab-run` attendait le verrou que son propre paquet tenait (6 min perdues ce jour-là). Il passe maintenant, si ce `lab-run` est vivant, tient le verrou et compte parmi ses parents ; sinon il attend comme avant (`chrome-lock.ts insideLabRun`, [E2E](docs/E2E.md) §2, `tests/lab-run.test.ts`). La copie installée dans `~/.kerr-lab/bin` n'est pas refaite : l'outil qui attend est celui de chaque arbre.
 - Prochaine étape : le score de la nuit GitHub, puis ses survivants.
 
 ### 2027-01-01 12:52 UTC — Les scores de mutation de la nuit du 31 décembre ramenés, planchers relevés (§15)

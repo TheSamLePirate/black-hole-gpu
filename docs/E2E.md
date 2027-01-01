@@ -82,11 +82,12 @@ bun scripts/lab-run.ts --host kerr-mini --label "kerr-rust: référence" --max 1
 - `lab-monitor` and the dashboard show its label as the holder; each run leaves its line in the journal of verdicts.
 - Another repository calls the installed copy, `~/.kerr-lab/bin/file-labo` (same options); it is remade after a change here:
   `bun build scripts/lab-run.ts --target bun --outfile ~/.kerr-lab/bin/lab-run.js`.
-- One `lab-run` around a whole script, not one per picture; a `lab-run` inside another does not wait for its parent.
-- **A tool of this repository that opens a Chrome, run inside a `lab-run`** (`check-wgsl.ts`, `title-stills.ts`, any e2e), does: only
-  `lab-run` itself knows it is inside. The packet then waits for the lock it holds, the Mac still, until `--max`. Put
-  `export KERR_CHROME_LOCK=0` at the head of the packet's script, and run its tools one after the other. (1 Jan 2027: a packet of pictures
-  blocked this way for 6 min, a measure waiting behind it. The sign, in its log: « waiting — Chrome held by pid … » with its own label.)
+- One `lab-run` around a whole script, not one per picture. What is started inside goes through without waiting — another `lab-run`, and since
+  1 Jan 2027 this repository's own tools (`check-wgsl.ts`, `title-stills.ts`, any e2e) —, as long as that `lab-run` lives, holds the lock and is
+  one of its parents (`chrome-lock.ts insideLabRun`): its name in the environment is not enough. Run them one after the other: nothing keeps
+  two Chromes of one packet apart. **A tree older than this fix** waits there for the lock its own packet holds, the Mac still, until `--max`
+  (1 Jan 2027: 6 min, a measure waiting behind; the sign, in its log: « waiting — Chrome held by pid … » with its own label): put
+  `export KERR_CHROME_LOCK=0` at the head of the packet's script.
 - The lock keeps other windows away, not compilers. A **measure** of speed adds `--calm`: its turn come, it waits for the load to go under 4
   (5 min at most), else it does not run (exit 75). Announce it to whoever coordinates, who keeps the compilers still.
 
@@ -175,7 +176,7 @@ How it shows, and how to override it:
   (`remote.ts run --hold 20` / `bun run e2e --remote --hold 20 …`).
 - Measurement scripts (`bench.ts`, `trace-ab.ts`, `gallery.ts`, `quality.ts`, `check-wgsl.ts`) are always
   headless: a window's frame rate follows the display. They still take the lock.
-- `KERR_CHROME_LOCK=0` skips the lock — only on a machine with nothing else rendering (a CI runner), or inside a `lab-run`, which holds it.
+- `KERR_CHROME_LOCK=0` skips the lock — only on a machine with nothing else rendering (a CI runner), or inside a `lab-run` of a tree from before 1 Jan 2027.
 
 Checking the lab before a campaign:
 
@@ -380,7 +381,7 @@ page** — a unit test, faster, for autopilot logic.
 | `E2E_WMS_SPACING=keep` | a zone's download in the player's pace. By default since 17 Nov 2026 (PLAN-J8 J8-9, the render session's terms), a Service Worker's boot with the disk serving (`on`, `offline`; never `refresh`) gets « the WMS-R's spacing lifted: the data come from the e2e's disk » — `App.boot` sets the page global `__e2eWmsSpacingLifted` before any page (`app.wmsSpacingLifted`), the zones pass it with each batch (`pwa-zones.ts` `wmsSpacingLifted`), the worker skips its 125 ms WMS-R spacing (`sw.ts` `gentle`) and nothing else (`ZONE_PARALLEL`, the batches as they are); a grid missing from the disk still reaches the IGN 125 ms apart (`lib/earth-cache.ts`). A player never has it. `keep` (or `App.boot({ wmsSpacing: "keep" })`) keeps the spacing. Witness `j8-wms-spacing.e2e.test.ts`: the same 200 WMS-R chains, the same 7 337 889 bytes, 25.7 s spaced against 1.1 s lifted (this Mac, 17 Nov 2026) |
 | `KERR_EARTH_DATA=<dir>` | the folder (else `~/.kerr-lab/config.json` `earthData`, else `~/Documents/DEV/earth-data`; on kerr-mini `~/kerr-lab/earth-data`) |
 | `CHROME=<path>` | another Chrome binary |
-| `KERR_CHROME_LOCK=0` | no lock (a dedicated machine, or inside a `lab-run`, which holds it) |
+| `KERR_CHROME_LOCK=0` | no lock (a dedicated machine; inside a `lab-run`, no longer needed) |
 | `UPDATE=1` | `golden.e2e.test.ts` re-records `tests/e2e/golden/flights.json` (compare with the previous one before keeping it) |
 | `RATCHET=update` | `s5.e2e.test.ts` rewrites its test-id ratchet |
 | `SHOT=<file>`, `HUD_BOXES=1` | some tests' screenshots / HUD box dump |
