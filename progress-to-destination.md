@@ -411,6 +411,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Départ des e2e (kerr-mini, ABBA, deux lancements par départ, [mesures](docs/progress/cadrages/depart-e2e.json)) : partir dans l'espace gagne environ 2 s à chaud, rien de net à froid ; partir en F-35 est plus lent dans les trois cas mesurés. Le départ commun reste.
 - Limites : `gear` et `surface-id` non mesurés à froid. Alpes, Miller et Mann : rien de changé dans le jeu, Sam choisit sur image ; second essai prêt, pas dessiné.
 - Prochaine étape : à la reprise, finir le compte d'`aar-law`, dessiner le second essai, planches pour Sam. Travail en pause (décision de Sam, 31 déc., 06:03 Paris).
+- Repris le 1er janvier 2027 sur le MacBook (kerr-mini réservé à Blood) : `check:tests`, `tsc`, Biome et `check:proofs` verts sur ce lot, l'explorateur `aar-steps` relancé ici (8 tests) ; envoi sur `main`. Le banc de mutation n'a pas avancé.
 
 ### 2026-12-31 02:50 UTC — Les ponts célèbres n'ont plus d'immeubles sur leurs tours (§7, §19)
 
