@@ -61,6 +61,9 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Premier essai** (31 déc. 2026, [planche](progress/cadrages/essai-1.jpg)) : pas retenu. Une vague géante à 7 km se lit comme une bande plate ; le Cervin est
   reconnaissable, mais la Lune se perd dans un ciel trop clair. Second essai prêt, pas dessiné (`essai/cadrages`, scènes « ZZ b … ») : Soleil plus
   bas, vague à 3 ou 4,5 km vue de biais. À voir aussi : la vague avance d'environ 24 m/s et finit par passer sur la caméra.
+- **Second essai dessiné** (1er janv. 2027, MacBook : [Cervin](progress/cadrages/essai-2-cervin.jpg), [Miller](progress/cadrages/essai-2-miller.jpg)) : les deux
+  se lisent. Conseillés : le Cervin en cadre serré, la Lune nette au-dessus du sommet ; la vague à 3 km vue de biais. Rien n'a changé dans le jeu :
+  Sam choisit sur image. Mont Blanc et Grandes Jorasses pas dessinés (charge IGN à demander).
 
 ## Le Golden Gate filmé au couchant (31 décembre 2026, kerr-mini puis `kerr-cloud`, branche `film/golden-gate`)
 

@@ -403,6 +403,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-01 13:45 UTC — Second essai de cadrage : la Lune sur le Cervin, la vague géante de Miller (§19)
+
+- Contribution à la destination : deux vues de la galerie qui montrent ce qu'elles nomment.
+- Réalisé : images du second essai, dessinées sur le MacBook par la file ([Cervin](docs/progress/cadrages/essai-2-cervin.jpg), [Miller](docs/progress/cadrages/essai-2-miller.jpg)) ; scènes d'essai sur `essai/cadrages`, à ne pas fusionner.
+- Preuves : observé sur ces images ; aucun coût mesuré.
+- Limites : rien de changé dans le jeu, Sam choisit. La vague de Miller avance d'environ 24 m/s : partie de 3 km, elle atteindrait la caméra en deux minutes environ (calculé, pas vu). Mann : premier essai de fentes presque invisible au premier plan, un autre est en file.
+- Prochaine étape : réponse de Sam, puis les scènes, leurs vignettes et leurs images du titre.
+
 ### 2027-01-01 13:15 UTC — Ravitaillement : ce que la loi peut demander dans les derniers mètres est borné et jugé (§15)
 
 - Contribution à la destination : une preuve de plus sur le vrai code, assez courte (1,5 s) pour passer en premier au banc de mutation.
