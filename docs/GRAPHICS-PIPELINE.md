@@ -30,8 +30,10 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
 - **`trace.wgsl liteWater`** : où la tuile fait 40 m par texel ou moins, une terre de plus de 0,65 m n'est plus de l'eau (elle l'était à demi jusqu'à 2 m) ;
   un texel bas et « sec » (`tileDry`) n'est pas la mer ; ses lacs et ses canaux sont dessinés (effacés avant le 30 déc.). `liteMaterial` : pas de sable mouillé ni de film des
   vagues sur un sol sec de moins de 0,8 m. Lecture de plus : une tuile par pixel bas, coût non mesuré à part.
-- **`trace.wgsl shoreBehind`** (1er janv. 2027, `fix/rive-pente`, ni dessiné ni mesuré) : un pixel dit mer alors que son triangle est à plus de 0,65 m suit son rayon plus loin, six lectures du relief au plus ; la terre qu'il y rencontre donne la matière
+- **`trace.wgsl shoreBehind`** (1er janv. 2027, `fix/rive-pente`) : un pixel dit mer alors que son triangle est à plus de 0,65 m suit son rayon plus loin, six lectures du relief au plus ; la terre qu'il y rencontre donne la matière
   (`gqS`, `hS`, dans `shadeLite` comme dans le noyau de matière séparé). Le petit noyau sous la mer proche rend la tuile. Levier : `shoreSwellAblate` 32.
+  Coût (M1 Max, 1440×810, 1er janv. 2027 16:24 UTC, `db90b562c`, `probes/shore-slope-cost`, deux noyaux échangés dans une page, ± une erreur type) : rivage de Marin, mer proche éteinte, −0,04 ± 0,05 ms sur 22,8 (A/A 0,03 ± 0,04).
+  Mer proche allumée : 0,07 ± 0,24 ms (A/A −0,35 ± 0,33), trop de bruit pour conclure. Au large et en montagne : non mesuré (machine en « Heavy », passage refusé). kerr-mini : non mesuré.
 - **`shadeLite` sort tôt** sous la mer proche (eau entière), et pour tout le sol de la Terre vu de sous l'eau. L'eau calme derrière le rivage reste ombrée.
 - **Limites** : z < 12 tel quel ; zones hors ligne sans fonds (lit en pente douce) ; le bâti étalé par le radar reste derrière les plages.
 

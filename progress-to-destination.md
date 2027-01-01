@@ -403,6 +403,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-01 16:45 UTC — Littoral en pente et butte de Porto : corrigés et prouvés à l'image, coût à moitié mesuré (branche `fix/butte-lidar`, pas envoyée)
+
+- Contribution à la destination : une seule réponse « terre ou mer » par pixel, et un relief sans hauteur inventée sur la mer (§7, §19).
+- Réalisé : `shoreBehind` a des pas plus serrés près du triangle et ne laisse plus de trou noir sous la mer proche ; `earth-tiles.ts clearLidarEdge` retire les hauteurs que le LiDAR de l'IGN interpole au bord de sa couverture.
+- Preuves : e2e `shore-slope` (Marin, Étretat, Porto, la butte, de haut), `sea-under`, `coast-loading` ; 32 vrais endroits, la butte seule touchée ; images acceptées par Sam ([planches](docs/progress/rive-pente/marin.jpg)).
+- Mesuré (M1 Max) : rivage, mer proche éteinte, −0,04 ± 0,05 ms, A/A 0,03 ± 0,04. Trois autres vues dans le même passage : trop de bruit, la machine a chauffé ; aucun chiffre retenu. kerr-mini non mesuré.
+- Suite : le coût avec la mer proche et loin du rivage, puis l'envoi.
+
 ### 2027-01-01 12:46 UTC — Le pied des falaises dit « eau » : cause trouvée, correction écrite (branche `fix/rive-pente`, pas envoyée)
 
 - Contribution à la destination : une seule réponse « terre ou mer » par pixel, celle de la surface vue (§7, §19).

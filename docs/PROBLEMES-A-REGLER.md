@@ -126,9 +126,10 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 - **Cause** (1er janv. 2027, branche `fix/rive-pente`, vue à l'image) : le pixel est sur un triangle du maillage, mais `liteWater` (`trace.wgsl`) tranche terre ou mer avec la hauteur de la donnée à cet endroit.
   Le maillage a un point tous les 9,5 m puis 38 m (au-delà de 1,2 km environ) : son dernier triangle va de la falaise à la mer, et passe pour de l'eau jusqu'à plusieurs mètres de haut. Les deux mers lisent cette même marque.
   Calculé sur le relief mondial, points à 38 m : Marin, 2,3 m de haut en médiane et 8,1 m pour un endroit sur dix ; cap Canaille 2,0 et 4,5 ; Porto 1,5 et 3,8 ; Étretat 0,8 et 1,9. À 9,5 m : 0,7 à 0,9 m en médiane ; à 2,4 m, rien.
-- **Correction, pas envoyée, l'accord de Sam sur les images attendu** : sur ces seuls pixels, le rayon continue derrière le triangle, en six lectures du relief ; ce qu'il rencontre d'abord, la terre ou la mer, est ce que le pixel montre (`shoreBehind`).
+- **Correction, pas envoyée, images acceptées par Sam le 1er janvier** : sur ces seuls pixels, le rayon continue derrière le triangle, en six lectures du relief ; ce qu'il rencontre d'abord, la terre ou la mer, est ce que le pixel montre (`shoreBehind`).
   Avant et après : [Marin](progress/rive-pente/marin.jpg), [Étretat](progress/rive-pente/etretat.jpg), où l'ancienne règle laissait des trous noirs avec la mer proche, [cap Canaille](progress/rive-pente/canaille.jpg), [de haut](progress/rive-pente/dessus.jpg), [en vol](progress/rive-pente/marin-vol.jpg).
   E2e `shore-slope` ; `sea-under` et `coast-loading` passent. Bora Bora ne change pas : autre défaut. Reste : mer proche éteinte, quelques pixels d'eau au pied de l'aiguille d'Étretat.
+  Coût sur le M1 Max : aucun surcoût vu au rivage, mer proche éteinte (−0,04 ± 0,05 ms) ; pas encore établi avec la mer proche ni loin du rivage ; kerr-mini non mesuré ([GRAPHICS-PIPELINE](GRAPHICS-PIPELINE.md), `shoreBehind`).
 - **Premier essai** : la même vue avec la mer proche éteinte, puis allumée.
 - **Deux cas sans doute de la même famille** : « Au ras de l'eau, le rivage de Marin est en dents de scie » (ci-dessous) et « Bora Bora : […] de l'eau turquoise dessinée sur la pente » (plus bas). Pour Overclock, avec le lot du rivage.
 
