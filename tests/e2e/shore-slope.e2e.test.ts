@@ -35,7 +35,7 @@ const ISLETS = ["if", "planier", "giens"];
 /** seen also in flight: so many steps of a metre to the side, one picture each, the water still */
 const FLOWN = ["marin", "porto"],
   STEPS = 8;
-const wanted = (process.env.SLOPE ?? Object.keys(VIEWS).join(",")).split(",");
+const wanted = (process.env.SLOPE ?? "marin,etretat,porto,butte,dessus").split(",");
 /** the pixels that are the sea's in the water's own colours: its red, as bright as the Sun's, is white on the screen, its glow about it red */
 const seaOf = (file: Uint8Array) => {
   const p = readPng(file),

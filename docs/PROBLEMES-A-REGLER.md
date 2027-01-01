@@ -128,16 +128,24 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
   Calculé sur le relief mondial, points à 38 m : Marin, 2,3 m de haut en médiane et 8,1 m pour un endroit sur dix ; cap Canaille 2,0 et 4,5 ; Porto 1,5 et 3,8 ; Étretat 0,8 et 1,9. À 9,5 m : 0,7 à 0,9 m en médiane ; à 2,4 m, rien.
 - **Correction, pas envoyée, l'accord de Sam sur les images attendu** : sur ces seuls pixels, le rayon continue derrière le triangle, en six lectures du relief ; ce qu'il rencontre d'abord, la terre ou la mer, est ce que le pixel montre (`shoreBehind`).
   Avant et après : [Marin](progress/rive-pente/marin.jpg), [Étretat](progress/rive-pente/etretat.jpg), où l'ancienne règle laissait des trous noirs avec la mer proche, [cap Canaille](progress/rive-pente/canaille.jpg), [de haut](progress/rive-pente/dessus.jpg), [en vol](progress/rive-pente/marin-vol.jpg).
-  E2e `shore-slope` ; `sea-under` et `coast-loading` passent. Coût non mesuré. Bora Bora ne change pas : autre défaut.
+  E2e `shore-slope` ; `sea-under` et `coast-loading` passent. Bora Bora ne change pas : autre défaut. Reste : mer proche éteinte, quelques pixels d'eau au pied de l'aiguille d'Étretat.
 - **Premier essai** : la même vue avec la mer proche éteinte, puis allumée.
 - **Deux cas sans doute de la même famille** : « Au ras de l'eau, le rivage de Marin est en dents de scie » (ci-dessous) et « Bora Bora : […] de l'eau turquoise dessinée sur la pente » (plus bas). Pour Overclock, avec le lot du rivage.
 
-### Porto (Corse) : une butte sombre sort de la mer, dans le golfe (relevé le 1er janvier 2027)
+### Planier : trois arbres flottent à quelques dizaines de mètres au-dessus de l'îlot (relevé le 1er janvier 2027)
+
+- **Vu** (M1 Max, e2e `shore-slope`, vue `planier`) : trois boules d'arbre en l'air, et une plus bas, là où la photo a le phare. **Supposition** : la hauteur de végétation de l'IGN prend la tour pour des arbres (`ign-canopy.ts`). Pas cherché.
+
+### ~~Porto (Corse) : une butte sombre sort de la mer, dans le golfe~~ (relevé et réglé le 1er janvier 2027, `fix/butte-lidar`)
 
 - **Vu** (M1 Max, e2e `shore-slope`, vue `butte`, œil à 42,2655° N, 8,664° E) : une masse sombre de plusieurs dizaines de mètres, au bord en escalier, à gauche de la vue. Sans la mer proche, `liteWater` en peignait le bas en eau ; avec elle, il restait un trou noir. Depuis `fix/rive-pente`, elle se voit entière, avec les deux mers.
 - **Mesuré à la source** : la carte y met la mer, l'IGN (RGE ALTI) n'a aucune hauteur, Terrarium a 0 m aux niveaux 11 à 14, mais 59 à 65 m à moins de 300 m aux niveaux 9 et 10.
 - **Cause** : le LiDAR HD de l'IGN interpole au-dessus de la mer (tuile 16/34345/24262 : 3 226 hauteurs « connues », jusqu'à 49,6 m) ; RGE ALTI n'y a rien. `earth-tiles.ts ignGround` ne retire le LiDAR que là où RGE ALTI le contredit (`lidarYields` rend faux quand RGE n'a pas de hauteur) : la fausse pente reste.
-  Même famille que le bloc noir à l'ouest de Giens (10 nov.). **Piste** : là où RGE ALTI, bien répondu, n'a pas de hauteur et où la carte met la mer, ne pas garder le LiDAR.
+  Même famille que le bloc noir à l'ouest de Giens (10 nov.).
+- **Correction** : `earth-tiles.ts clearLidarEdge`. Une hauteur de plus de 3 m que RGE ALTI ne connaît pas s'en va si son relief touche le bord de la couverture du LiDAR ; coupée par le bord de la tuile, elle est jugée sur les neuf tuiles autour (deux demandes de plus, rares). Un îlot a la mer relevée tout autour : il reste.
+  Essayé aussi et abandonné, avant d'être envoyé : ôter tout ce que RGE ALTI ne connaît pas effaçait Planier, Cordouan, Tévennec, Ar-Men, des rochers d'If et des Lavezzi.
+- **Preuves** : [Porto, If et Planier](progress/rive-pente/porto-butte.jpg) ; vraies tuiles de 32 endroits (niveau 16, trois sur trois), la butte seule touchée : If, Planier, Maïre, Riou, Cordouan, Tévennec, La Vieille, Ar-Men, Fort Boyard et Roches-Douvres (sans LiDAR), Sanguinaires, Lavezzi, Chausey, phare du Four, Tatihou, Groix,
+  digue du large, môle de Sète, Giens, salins d'Hyères et d'Aigues-Mortes, polder de Bouin, estuaire de la Loire, pont de Ré, Léman, Mont-Saint-Michel, Étretat, Biarritz, En-Vau, Piana, Gris-Nez. `tests/ign-lidar-sea.test.ts`. Le décor (`ign-canopy.ts`) garde l'ancienne règle pour son propre sol.
 
 ### Au ras de l'eau, le rivage de Marin est en dents de scie
 
