@@ -93,8 +93,9 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** : non cherchée. Le coin est sans doute la mer coupée par le plan le plus proche de la caméra. Le grain n'est pas de ce lot, qui ne dessine que
   sous l'eau.
 
-### Miller : la vue de la mer peu profonde est pâle
+### ~~Miller : la vue de la mer peu profonde est pâle~~ réglé sur `feat/miller-sous-la-vague` (1er janv. 2027)
 
+- **Réglé** : Sam a choisi la vague à trois kilomètres, vue de biais ; elle passe ensuite sur la caméra ([planche](progress/cadrages/miller-sous-la-vague-final.jpg)).
 - **Vu** sur kerr-mini, même sonde : peu de contraste entre l'eau et le ciel ; la vue ne montre pas bien ce qu'elle nomme. Une question de cadrage ou
   d'exposition, pas un défaut établi du rendu. **Ouvert** : à recadrer, avec « Croissant sur les Alpes » où la Lune est minuscule.
 - **Premier essai** (31 déc. 2026, [planche](progress/cadrages/essai-1.jpg)) : pas retenu. Une vague géante à 7 km se lit comme une bande plate ; le Cervin est
