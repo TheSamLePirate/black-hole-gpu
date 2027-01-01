@@ -53,7 +53,11 @@ test.skipIf(process.platform !== "darwin")(
     for (const p of ["/tmp/other-project-test/profile", "/Users/x/Library/Google/Chrome"]) expect([p, OURS.test(p)]).toEqual([p, false]);
     // (…and the sweep on a name of this test's alone: any taking of the lock on this Mac sweeps ours — the test's false Chrome with
     // them, ended before it was looked for, 1 Jan 2027, lab-run.test.ts run beside)
+    // (the two witnesses' names this run's alone too: another session's run of this test, ending, took them with its own — a push
+    // refused, 1 Jan 2027)
     const mine = `/tmp/lock-test-${process.pid}`;
+    const user = `kerr-user-test-${process.pid}`;
+    const project = `other-project-test-${process.pid}`;
     const ours = new RegExp(`^${mine}$`);
     // (an orphan: a process named like a test Chrome — a DevTools port — whose parent exited, adopted by launchd;
     // its output let go — holding spawnSync's pipe, it kept the test waiting its whole minute of sleep —, in a session of its
@@ -67,24 +71,24 @@ test.skipIf(process.platform !== "darwin")(
     Bun.spawnSync([
       "bash",
       "-c",
-      `(exec -a "Google Chrome" perl -MPOSIX -e 'POSIX::setsid(); sleep 60' -- --user-data-dir=/tmp/kerr-user-test >/dev/null 2>&1 &)`,
+      `(exec -a "Google Chrome" perl -MPOSIX -e 'POSIX::setsid(); sleep 60' -- --user-data-dir=/tmp/${user} >/dev/null 2>&1 &)`,
     ]);
     // (another project's, detached by its own tools, a DevTools port: not ours to end)
     Bun.spawnSync([
       "bash",
       "-c",
-      `(exec -a "Google Chrome" perl -MPOSIX -e 'POSIX::setsid(); sleep 60' -- --remote-debugging-port=9998 --user-data-dir=/tmp/other-project-test/profile >/dev/null 2>&1 &)`,
+      `(exec -a "Google Chrome" perl -MPOSIX -e 'POSIX::setsid(); sleep 60' -- --remote-debugging-port=9998 --user-data-dir=/tmp/${project}/profile >/dev/null 2>&1 &)`,
     ]);
-    const other = () => Bun.spawnSync(["pgrep", "-f", "other-project-test"]).exitCode === 0;
+    const other = () => Bun.spawnSync(["pgrep", "-f", project]).exitCode === 0;
     await Bun.sleep(300);
     expect(other()).toBe(true);
     expect(orphanChromes(false, ours).map((o) => o.profile)).toEqual([mine]);
-    expect(orphanChromes(false, /./).some((o) => o.profile === "/tmp/kerr-user-test")).toBe(false);
+    expect(orphanChromes(false, /./).some((o) => o.profile === `/tmp/${user}`)).toBe(false);
     orphanChromes(true, ours);
     await Bun.sleep(300);
     expect(orphanChromes(false, ours)).toEqual([]);
     expect(other()).toBe(true);
-    Bun.spawnSync(["pkill", "-f", "kerr-user-test"]);
-    Bun.spawnSync(["pkill", "-f", "other-project-test"]);
+    Bun.spawnSync(["pkill", "-f", user]);
+    Bun.spawnSync(["pkill", "-f", project]);
   },
 );
