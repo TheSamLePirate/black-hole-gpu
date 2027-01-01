@@ -99,7 +99,7 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   Coût estimé, pas mesuré : 66 049 points à cuire quand le regard change de lieu (264 Ko), 131 072 triangles de plus à dessiner avant le tri par l'image. Travail moyen : la
   fenêtre, le raccord avec l'anneau d'à côté, et le traceur qui lit les mêmes tables.
 - **Réglé** le 1er janv. 2027 (`feat/zoom-relief`, lot Z1) : la grille à 38 m se pose là où l'on regarde quand le champ passe sous 15°
-  ([Cervin avant et après](progress/zoom-relief/cervin-avant-apres.jpg), [Teton et Yosemite](progress/zoom-relief/autres-reliefs.jpg)). Coût sous le bruit (M1 Max), rien de
+  ([Cervin avant et après](progress/zoom-relief/cervin-avant-apres.jpg), [Teton et Yosemite](progress/zoom-relief/autres-reliefs.jpg)). Coût sous le bruit (M1 Max ; **rien de mesuré sur kerr-mini**), rien de
   créé sans zoom ; gardé par `tests/terrain-zoom.test.ts` et l'e2e `terrain-zoom`. Le traceur ne la lit pas : une image tracée garde les grands segments.
 
 ### Yosemite au zoom : des arbres semblent flotter devant les parois sombres
