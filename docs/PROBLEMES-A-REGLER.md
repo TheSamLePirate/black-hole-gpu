@@ -115,7 +115,17 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 - **Vu** (planche, en bas à droite) à 1,7 km : le câble et le tablier, rien entre eux. Sur le M1 Max, la même vue les montre à peine en 1800 pixels de large, et en pointillés quand le sol est dessiné à 0,75. Elles font moins d'un pixel.
 - **Aussi** en pointillés à Tancarville et à Normandie, à quelques centaines de mètres (e2e `bridge-towers`, 31 déc.), avant comme après le correctif des tours. Déjà vu le 2 décembre : « Millau et le pont de Normandie », plus bas.
 - **Cause la plus probable** (`scenery-raster.ts`, `STRUCT_CABLE`) : les pixels d'un câble plus fin qu'un pixel étaient gardés au hasard ; les trous, plus longs que les 3 × 3 pixels où le lissage prend ses bornes, lui faisaient effacer le trait. **Remède** : un pixel sur trois, chacun à son tour, et un tiers au moins jusqu'à 4 km (de moins en moins jusqu'à 8), pour les câbles des ponts seuls. Au Golden Gate, une suspente a la largeur de deux câbles (deux par point : calculé, pas lu).
-- **Mesuré** sur kerr-mini (e2e `bridge-cables`, [suspentes](progress/bridge-cables/avant-apres-2026-12-31.jpg), [haubans](progress/bridge-cables/haubans-avant-apres-2026-12-31.jpg)) : à 1,5 km, la part manquante d'une suspente passe de 68 à 32 %. Accord de Sam sur l'aspect : « ok pour les ponts ».
+- **Mesuré** sur kerr-mini (e2e `bridge-cables`, [suspentes](progress/bridge-cables/avant-apres-2026-12-31.jpg), [haubans](progress/bridge-cables/haubans-avant-apres-2026-12-31.jpg)) : à 1,5 km, la part manquante d'une suspente passe de 68 à 32 % — **chiffre périmé le 1er janvier 2027** : la zone lue, un rectangle de 90 à 125 m de haut, dépassait le câble principal et comptait le ciel au-dessus comme des trous (10 % de la zone à 700 m, 28 % à 1,5 km, 39 % à 3 km, caméra fixe ; plus encore quand la caméra glissait). Accord de Sam sur l'aspect : « ok pour les ponts ».
+- **Mesuré de nouveau** le 1er janvier 2027 sur M1 Max (`33e86c2a6`, [planche](progress/bridge-cables/golden-gate-avant-apres-2027-01-01.jpg)), chaque suspente lue sous son câble, la caméra ramenée au même départ avant chaque prise en mouvement. Part manquante, avant → après :
+
+  | Distance | Caméra fixe | En mouvement (30 m/s) |
+  |---|---|---|
+  | 300 m | 1 → 0 % | 1 → 0 % |
+  | 700 m | 21 → 0 % | 30 → 1 % |
+  | 1,5 km | 31 → 0 % | 51 → 0 % |
+  | 3 km | 51 → 2 % | 52 → 0 % |
+
+  Les limites de l'e2e ont changé avant ce passage, avec l'accord de la coordination : 10 % de manque au plus (35 avant) ; témoin, l'ancien tirage vu à 25 % au moins dès 1,5 km (40 avant, atteint avec le ciel). L'essai dit lui-même quand la zone sort du sujet.
 - **Coût** : aucun surcoût vu sur M1 Max (sans pont, quatre passages alternés contre l'ancien code) ; variation d'un lancement à l'autre de plus de 1 ms ; kerr-mini non mesuré sans pont. Avec un pont en vue, +0,20 et +0,26 ms sur kerr-mini.
 - **Reste, un quadrillage** au pont de Normandie : léger là où les deux nappes de haubans se croisent, près du pylône, et devant la colline sombre à 2 km. À cette distance, caméra fixe, un pixel de l'éventail varie de 2,7 niveaux sur 255 d'une image à l'autre, contre 2,3 avant ; de près, 1,4 contre 2,7. **Scintillement en mouvement : non mesuré.**
 - **Millau revu** le 1er janvier 2027 sur M1 Max ([planche](progress/bridge-cables/millau-avant-apres-2027-01-01.jpg)) : à 2 km, les haubans passent de points épars à un éventail complet, fixe et en mouvement ; un pixel y varie de 2,4 niveaux sur 255, caméra fixe, contre 1,3 avant. Les autres vues varient moins qu'avant sur ce Mac : Normandie 3,8 → 2,1 de près et 3,1 → 2,0 à 2 km, Tancarville 1,4 → 1,3, Millau de près 1,4 → 1,3.
