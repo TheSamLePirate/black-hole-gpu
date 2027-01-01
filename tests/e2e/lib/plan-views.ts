@@ -2,6 +2,7 @@
 // suite): the Earth in the raster pipeline, in the F-35's cockpit, at fixed places and dates, plus the rocky worlds' views
 // of PLAN-PLANETES-AAA (tests/e2e/lib/planet-views.ts). tests/e2e/plan-views.e2e.test.ts measures them.
 
+import { FORMER } from "./former-views";
 import { SPOTS } from "./planet-views";
 
 /** an Earth view: the craft placed (flyAt: latitude, longitude [°], height over the ground [m], heading [°], speed [m/s])
@@ -143,7 +144,11 @@ export const SCENE_VIEWS: SceneView[] = [
   {
     name: "moon-telescope-first-quarter",
     what: "the first-quarter Moon through a telescope from the Andes (1°)",
-    set: made("M0b: the first quarter, telescope", "Earth: first quarter over the Andes", `fov: 1`),
+    set: made(
+      "M0b: the first quarter, telescope",
+      "Earth: first quarter over the Andes",
+      `...${JSON.stringify(FORMER.firstQuarter)}, fov: 1`,
+    ),
   },
   // (the refraction's track — R —: the Sun at the horizon, the limb from orbit, an eclipsed Moon, a coast's far islands)
   {

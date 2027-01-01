@@ -3,30 +3,43 @@
 # the GRID graphics driver (Vulkan → WebGPU), a headless Xorg on the L4 (:0, 1920×1080), PulseAudio,
 # Chrome, and Sunshine (NVENC) serving a « Kerr » app to Moonlight. Run as root by scripts/cloud-gpu.ts.
 # Idempotent: each step checks whether it is already done. Usage: remote-setup.sh <sunshine-user> <sunshine-pass-file>
+# The versions are the ones the VM of 21–31 Dec 2026 ran, each package checked against its published sum (docs/CLOUD-GPU.md §6).
+# KERR_CHROME=current takes Chrome's latest instead of the pinned one (Google may stop serving an old one).
 set -euo pipefail
 WEB_USER="$1"; PASS_FILE="$2"
 GRID_URL="https://storage.googleapis.com/nvidia-drivers-us-public/GRID/vGPU19.8/NVIDIA-Linux-x86_64-580.196.11-grid.run"
 SUNSHINE_DEB="https://github.com/LizardByte/Sunshine/releases/download/v2026.914.233613/sunshine_2026.914.233613-1+ubuntu22.04_amd64.deb"
+SUNSHINE_SHA256=c7645396027b0601a09d49de89674b80b3c9ac7a3dffe0d52703738dab072f1c
+GRID_MD5=bb4a79982ddc56e09252113a46c22ebf
+CHROME_VERSION=159.0.8154.112-1
+CHROME_SHA256=41145cd1d7b45a1e6138cb5dd57af3ceadd500693c011638c9befc8be8cede84
+TAILSCALE_VERSION=1.106.6
 PLAYER=player
 URL="${KERR_URL:-https://samlepirate.org/}"
 export DEBIAN_FRONTEND=noninteractive
 log() { echo "[setup] $*"; }
+# a file fetched and its sum compared with the published one, else the setup stops: fetch <url> <file> <md5sum|sha256sum> <sum>
+fetch() {
+  curl -fsSL --retry 3 -o "$2" "$1"
+  echo "$4  $2" | "$3" -c --quiet - || { echo "[setup] $2 is not the expected file ($1)"; exit 1; }
+}
 
-log "1/7 packages"
+log "1/8 packages"
 apt-get update -qq >/dev/null
 apt-get install -y -qq build-essential gcc-12 "linux-headers-$(uname -r)" pkg-config libglvnd-dev \
   xserver-xorg-core xserver-xorg-input-libinput x11-xserver-utils xinit openbox \
-  pulseaudio libvulkan1 vulkan-tools curl ca-certificates >/dev/null
+  pulseaudio libvulkan1 vulkan-tools curl ca-certificates unzip imagemagick scrot >/dev/null
+# (unzip, imagemagick, scrot: the tests' — Bun unpacked, the screen :0 looked at; the game does not need them)
 
-log "2/7 GRID driver"
+log "2/8 GRID driver"
 if ! nvidia-smi -L 2>/dev/null | grep -q L4; then
   echo "options nvidia NVreg_EnableGpuFirmware=0" > /etc/modprobe.d/nvidia.conf
-  curl -sSL -o /tmp/grid.run "$GRID_URL"
+  fetch "$GRID_URL" /tmp/grid.run md5sum "$GRID_MD5"
   CC=gcc-12 sh /tmp/grid.run --silent || { grep -E "ERROR" /var/log/nvidia-installer.log | head -5; exit 1; }
 fi
 nvidia-smi --query-gpu=name,driver_version --format=csv,noheader
 
-log "3/7 Xorg on the L4 (virtual 1920x1080, no monitor)"
+log "3/8 Xorg on the L4 (virtual 1920x1080, no monitor)"
 BUSID=$(nvidia-xconfig --query-gpu-info | awk '/PCI BusID/{print $4; exit}')
 rm -f /etc/X11/xorg.conf # nvidia-xconfig merges into an existing file: start from a clean one
 nvidia-xconfig -o /etc/X11/xorg.conf --busid="$BUSID" --allow-empty-initial-configuration \
@@ -44,21 +57,26 @@ Restart=always
 WantedBy=multi-user.target
 EOF
 
-log "4/7 player user, uinput, Chrome"
+log "4/8 player user, uinput, Chrome"
 id "$PLAYER" >/dev/null 2>&1 || useradd -m -s /bin/bash -G input,video,audio "$PLAYER"
 modprobe uinput; echo uinput > /etc/modules-load.d/uinput.conf
 echo 'KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"' \
   > /etc/udev/rules.d/60-sunshine-uinput.rules
 udevadm control --reload-rules && udevadm trigger
 if ! command -v google-chrome >/dev/null; then
-  curl -sSL -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+  if [ "${KERR_CHROME:-}" = current ]; then
+    curl -fsSL -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+  else
+    fetch "https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_${CHROME_VERSION}_amd64.deb" \
+      /tmp/chrome.deb sha256sum "$CHROME_SHA256"
+  fi
   apt-get install -y -qq /tmp/chrome.deb >/dev/null
 fi
 google-chrome --version
 
-log "5/7 Sunshine"
+log "5/8 Sunshine"
 if ! command -v sunshine >/dev/null; then
-  curl -sSL -o /tmp/sunshine.deb "$SUNSHINE_DEB"
+  fetch "$SUNSHINE_DEB" /tmp/sunshine.deb sha256sum "$SUNSHINE_SHA256"
   apt-get install -y -qq /tmp/sunshine.deb >/dev/null
 fi
 H=/home/$PLAYER; CFG=$H/.config/sunshine; mkdir -p "$CFG"
@@ -89,7 +107,7 @@ chown -R "$PLAYER:$PLAYER" "$H"
 sudo -u "$PLAYER" sunshine --creds "$WEB_USER" "$(cat "$PASS_FILE")" >/dev/null 2>&1 || true
 rm -f "$PASS_FILE"
 
-log "6/7 session services (openbox + pulseaudio + sunshine on :0)"
+log "6/8 session services (openbox + pulseaudio + sunshine on :0)"
 cat > /etc/systemd/system/kerr-session.service <<EOF
 [Unit]
 Description=Player session on :0 (openbox, pulseaudio, sunshine)
@@ -114,8 +132,37 @@ systemctl restart kerr-xorg.service || { grep -E "\(EE\)" /var/log/Xorg.0.log | 
 systemctl restart kerr-session.service
 sleep 8
 
-log "7/7 checks"
+log "7/8 Tailscale (the iPad's way in; nothing opened on the Internet)"
+# Moonlight on iPadOS only adds a host by a local or a Tailscale address (Apple's rule). Installed here, joined to the tailnet by
+# `cloud-gpu.ts tailscale` (a sign-in link, once per VM).
+if ! command -v tailscale >/dev/null; then
+  curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/jammy.noarmor.gpg -o /usr/share/keyrings/tailscale-archive-keyring.gpg
+  curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/jammy.tailscale-keyring.list -o /etc/apt/sources.list.d/tailscale.list
+  apt-get update -qq >/dev/null
+  apt-get install -y -qq "tailscale=$TAILSCALE_VERSION" >/dev/null || apt-get install -y -qq tailscale >/dev/null
+fi
+tailscale version | head -1
+# The VM answers the tailnet, never opens a connection to it: broken into, it would not reach the other machines.
+cat > /etc/systemd/system/kerr-tailnet-guard.service <<'EOF'
+[Unit]
+Description=No new outbound connection from this VM to the tailnet
+Before=tailscaled.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/iptables -I OUTPUT -o tailscale0 -m conntrack --ctstate NEW -j REJECT
+ExecStart=/usr/sbin/ip6tables -I OUTPUT -o tailscale0 -m conntrack --ctstate NEW -j REJECT
+ExecStop=-/usr/sbin/iptables -D OUTPUT -o tailscale0 -m conntrack --ctstate NEW -j REJECT
+ExecStop=-/usr/sbin/ip6tables -D OUTPUT -o tailscale0 -m conntrack --ctstate NEW -j REJECT
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable --now kerr-tailnet-guard.service >/dev/null 2>&1
+systemctl enable --now tailscaled >/dev/null 2>&1
+
+log "8/8 checks"
 DISPLAY=:0 sudo -u "$PLAYER" vulkaninfo --summary 2>&1 | grep -m2 -E "deviceName" || true
-systemctl is-active kerr-xorg.service kerr-session.service
+systemctl is-active kerr-xorg.service kerr-session.service tailscaled.service kerr-tailnet-guard.service || true
 ss -ltnp | grep -E ':(47984|47989|47990|48010)\b' | awk '{print "listening", $4}' || true
 log "SETUP_OK"

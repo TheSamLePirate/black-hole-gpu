@@ -115,7 +115,7 @@ describe.skipIf(!E2E)("waterfront runways: the water past and beside them stays 
   const results: Record<string, unknown>[] = [];
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, tiles: true });
+    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("game:world")}`, tiles: true });
     app.steps(FIELDS.map((f) => f.name));
     app.estimate(150 * FIELDS.length);
   }, 180_000);

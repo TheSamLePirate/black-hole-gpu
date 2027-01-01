@@ -40,7 +40,7 @@ test("the hangar: four craft, their sheets from their definitions", () => {
 
 test("each craft's missions and scenes: their scenes and pictures exist; the missions are the Ranger's", () => {
   expect(shipItems("ranger").missions.length).toBeGreaterThanOrEqual(5);
-  expect(shipItems("ranger").missions.every((x) => x.mark?.fr.includes("min"))).toBe(true);
+  expect(shipItems("ranger").missions.every((x) => x.id.startsWith("scene:") || x.mark?.fr.includes("min"))).toBe(true);
   for (const v of ["ranger", "lander", "endurance", "shuttle"] as const) {
     const { missions, destinations } = shipItems(v);
     expect(missions.length).toBeGreaterThanOrEqual(1);
@@ -79,7 +79,7 @@ test("a launch: the craft chosen, then there; a mission's scene as it is", () =>
   launchShip(g, d("endurance", "dest:mars-orbit"), "endurance");
   launchShip(g, d("ranger", "dest:saturn"), "ranger");
   launchShip(g, d("ranger", "dest:gargantua"), "ranger");
-  launchShip(g, shipItems("endurance").missions[1]!, "endurance");
+  launchShip(g, shipItems("endurance").missions[0]!, "endurance");
   expect(calls).toEqual([
     'vessel("lander")',
     'land("moon",0.674,23.473)',
@@ -89,6 +89,6 @@ test("a launch: the craft chosen, then there; a mission's scene as it is", () =>
     'near("saturn",150000)',
     'vessel("ranger")',
     'wormhole("gargantua")',
-    'scene("Interstellar: the Endurance before Gargantua")',
+    'scene("Earth: the Endurance, 800 km up")',
   ]);
 });

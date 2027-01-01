@@ -49,7 +49,7 @@ async function shotAt(app: App, heightM: number, half = 6) {
 test.skipIf(!E2E)(
   "in front of the landed vessel: drawn over its hull, stopped by it, lit by its probe, its shadow read",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 960, height: 540, tiles: false });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 960, height: 540, tiles: false });
     try {
       await app.js(`(()=>{${SETUP}__bh.game.land('moon',0,0);__bh.step(0);return true;})()`);
       await app.waitFor("__bh.renderer.ship.ready", 120_000);
@@ -168,7 +168,7 @@ test.skipIf(!E2E)(
 test.skipIf(!E2E)(
   "the light on foot is the world's: black shadows on the Moon, softer under the Earth's and Mars's skies, none at night",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 960, height: 540, tiles: true });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 960, height: 540, tiles: true });
     try {
       await app.js(`(()=>{${SETUP}return true;})()`);
       const light: Record<string, { key: number; sky: number; cosine: number; shadowDepth: number }> = {};
@@ -233,7 +233,7 @@ test.skipIf(!E2E)(
 test.skipIf(!E2E)(
   "the jump with real keys: asked just before landing it is made on landing, the legs give, the stride held in the air",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 960, height: 540, tiles: false });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 960, height: 540, tiles: false });
     try {
       await app.js(
         `(()=>{${SETUP}const c=__bh.camera.character;const e=c.start('moon',0,0);globalThis.__jumps=0;const o=c.onEvent;c.onEvent=(k,d)=>{if(k==='jump')globalThis.__jumps++;o(k,d);};return e;})()`,
@@ -267,7 +267,7 @@ test.skipIf(!E2E)(
 test.skipIf(!E2E)(
   "after a teleport the settled frame waits for the new place's scenery: never settled on an empty place",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 960, height: 540, tiles: true });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 960, height: 540, tiles: true });
     try {
       await app.js(
         `(()=>{${SETUP}__bh.settings.earthScenery='balanced';__bh.settings.earthTerrain=true;return __bh.camera.character.start('earth',48.86,2.35);})()`,

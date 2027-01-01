@@ -3,6 +3,60 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Relevés en retirant les appareils des scènes à regarder (31 décembre 2026, `feat/scenes-genre`, kerr-mini)
+
+### ~~Une vue ouverte après celle d'un autre monde part avec ce monde~~ réglé sur `feat/scenes-genre`
+
+- **Vu** : « Sur la Lune » ouverte juste après l'Himalaya, la caméra à 116 km sous le sol lunaire en 20 s ; « Europe : Jupiter au-dessus de la glace » sans son sol.
+- **Cause** : le trépied gardait le monde de la scène d'avant (`rig.ref`) : la caméra tournait avec la Terre, à 28 km/s à la distance de la Lune.
+  Le défaut existait déjà entre deux scènes au sol ; il n'apparaissait pas quand elles avaient le Ranger.
+- **Réglé** : `sceneCut` (`src/controller/rig.ts`), appelé par toute scène et par le chargement d'une sauvegarde.
+- **Gardes** : `tests/scene-hold.test.ts`, toutes les vues au trépied de notre système à la suite ; sans la correction, la Lune part de plus d'un kilomètre en 3 s.
+
+### ~~F1 autour de Saturne donnait le F-35 du vol d'avant~~ réglé sur `feat/scenes-genre`
+
+- **Cause** (lue dans le code) : l'appareil est gardé d'une scène à l'autre ; pris sur place, c'était le dernier piloté, où que l'on soit.
+- **Réglé** : `craftHere` (`src/game/modes.ts`) : un avion, un hélicoptère ou un drone seulement dans l'air de la Terre (sous 20 km), le Ranger ailleurs.
+- **Gardes** : `tests/scene-saves.test.ts`.
+
+### ~~« CRAFT LOST » reste par-dessus la scène choisie ensuite~~ réglé sur `feat/scenes-genre`
+
+- **Vu** : le Ranger perdu au-dessus de Mann, puis Miller, Mann et Edmunds sans appareil : la fenêtre de la perte au milieu de l'image.
+- **Cause** : seul un placement la fermait (`tools.onPlacing`) ; choisir une scène, non.
+- **Réglé** : `applyPreset` la ferme (`ownLoss.placed`). **Garde** : e2e `scene-kinds`, « a craft lost, then a view ».
+
+### ~~Un petit carré net sur la Terre vue de loin~~ réglé sur `feat/scenes-genre`
+
+- **Vu** (kerr-mini, 00:47 et 01:04 UTC) : 14 à 16 pixels de côté, droit à l'écran, un contenu plus fin que l'image autour ; « La bille bleue » avec et
+  sans le Ranger, vers les Caraïbes, puis l'Himalaya à 09:00 UTC. Pas à toutes les prises : absent de deux autres des mêmes vues.
+- **Cause** : la Lune, cachée par la Terre, exactement à ces deux points (calculé). Son disque et celui du Soleil ont leur propre petit rectangle, tracé à
+  quatre rayons par pixel ; il l'était même derrière la Terre : un carré net de nuages ou de neige.
+- **Réglé** : `discBehind` (`src/targeting.ts`), lu par `skyDiscsNow` (`src/main.ts`). **Garde** : `tests/disc-behind.test.ts`, les deux vues, et cinq
+  vues où l'astre se voit, jamais pris pour caché.
+
+### ~~Au premier lancement, une vue au sol restait penchée~~ réglé dans l'envoi des scènes
+
+- **Vu** sur kerr-mini : « Un après-midi sur les plaines de la Lune » ouverte pendant que ses shaders compilent, l'horizon penché ensuite, pour de bon. Reproduit en rendant les
+  shaders inconnus du cache ; le roulis passe de 3,8° à −3,5°. Avec les shaders déjà prêts, rien.
+- **Cause** : la vue tourne doucement pendant une longue attente (`load/wait-rail.ts`, 16 déc.), puis revient. Elle rendait le lacet et le tangage, pas le roulis, que le trépied
+  recalcule en route. Déjà possible avant ce lot, mais ces vues avaient le Ranger, dont la caméra n'est pas concernée.
+- **Réglé** : le roulis est gardé et rendu avec le reste. **Gardes** : `tests/wait-rail.test.ts`, avec son témoin ; e2e `wait-rail`, « the Moon's plains ».
+- **Reste** : pendant l'attente, sur la Lune ou une planète, le lacet tourne autour de l'axe de l'écliptique et non de la verticale du lieu : l'image se penche au lieu de
+  balayer l'horizon. **Ouvert.**
+
+### Mann : des lignes sur la glace, comme des courbes de niveau
+
+- **Vu** sur kerr-mini (sonde `probes/scene-frames`, la vue des glaciers de Mann) : de fines lignes parallèles suivent les pentes de la glace. Elles y étaient
+  déjà avec le Ranger, avant ce lot : ce n'est pas le retrait de l'appareil. [Planches avant et après](progress/scenes-sans-appareil/).
+- **Cause** (lue, pas encore confirmée par une image) : ce sont les crevasses de Mann (`mannCrevasse`, `trace.wgsl` et `terrain.ts`), des fentes de 4 m
+  tracées là où un bruit passe par zéro. Ces lieux sont des boucles fermées à écart constant, comme des courbes de niveau ; de vraies crevasses sont
+  des fentes presque parallèles, ouvertes aux deux bouts, en travers de l'écoulement. **Ouvert.**
+
+### Miller : la vue de la mer peu profonde est pâle
+
+- **Vu** sur kerr-mini, même sonde : peu de contraste entre l'eau et le ciel ; la vue ne montre pas bien ce qu'elle nomme. Une question de cadrage ou
+  d'exposition, pas un défaut établi du rendu. **Ouvert** : à recadrer, avec « Croissant sur les Alpes » où la Lune est minuscule.
+
 ## Le Golden Gate filmé au couchant (31 décembre 2026, kerr-mini puis `kerr-cloud`, branche `film/golden-gate`)
 
 Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Images : [façades, dalles, rivage](progress/golden-gate/defauts-2026-12-31.jpg) ; [mer, nuages, suspentes](progress/golden-gate/mer-nuages-suspentes-2026-12-31.jpg).
@@ -19,7 +73,7 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 
 ### Le reflet du Soleil coupé par une bande sombre
 
-- **Vu** (planche, en haut à gauche) : une bande nette, sans reflet, sous l'horizon ; elle s'élargit quand l'œil monte. Mer proche coupée. Cause pas cherchée.
+- **Vu** (planche, en haut à gauche) : une bande nette, sans reflet, sous l'horizon ; elle s'élargit quand l'œil monte. Mer proche coupée. Cause pas cherchée. Vue aussi le Soleil dans le dos (31 déc.) : un trait de quelques pixels à 42 et 55 m de haut, rien à 30 m.
 - **La vue** : 31 déc. 2026, Soleil à 4,2°, œil à 37,8268 N 122,4584 O, 24 m (36 m à la fin, 37,8255 N 122,4608 O), visée 37,82146 N 122,4768 O à 193 m, champ 33°, `nearSea: "off"`. Aussi au téléobjectif : 37,8258 N 122,4305 O, 26 m, champ 17°.
 
 ### ~~Une vue toute noire avec la profondeur de champ~~ réglé sur `fix/contour-appareil-cache` (31 déc.)
@@ -45,20 +99,43 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 
 - **Vu** (planche, en bas à gauche) : au couchant, de petits cumulus lointains ont un bord clair et un milieu de la couleur du ciel. Ciel réglé à la main (deux couches, 1 500 m et 4 200 m, 20 à 30 % de couverture), `cloudDetail: "ultra"`. Cause pas cherchée.
 
-### Les suspentes du pont absentes de loin
+### Les suspentes et les haubans absents ou en pointillés de loin
 
-- **Vu** (planche, en bas à droite) à 1,7 km : le câble et le tablier, rien entre eux. Sur le M1 Max, la même vue les montre à peine en 1800 pixels de large, et en pointillés quand le sol est dessiné à 0,75. Elles font moins d'un pixel. **Piste** : une épaisseur
-  d'au moins un pixel, atténuée d'autant.
+- **Vu** (planche, en bas à droite) à 1,7 km : le câble et le tablier, rien entre eux. Sur le M1 Max, la même vue les montre à peine en 1800 pixels de large, et en pointillés quand le sol est dessiné à 0,75. Elles font moins d'un pixel.
+- **Aussi** en pointillés à Tancarville et à Normandie, à quelques centaines de mètres (e2e `bridge-towers`, 31 déc.), avant comme après le correctif des tours. Déjà vu le 2 décembre : « Millau et le pont de Normandie », plus bas.
+- **Ce que fait le code** (`scenery-raster.ts`, `STRUCT_CABLE`) : le câble est déjà élargi à un pixel, et sa part couverte gardée. **Cause supposée, non vérifiée** : cette part est rendue en points tramés, que le lissage dans le temps ne finit pas d'étaler. **À faire** : la même vue avec une part pleine, puis avec le lissage établi.
 
-### Des façades de bâtiment sur la tour nord, des dalles sous le tablier
+### ~~Des façades de bâtiment sur les tours des ponts célèbres~~ réglé sur `fix/tours-ponts` (31 déc.)
 
-- **Vu** depuis le Pacifique et les collines de Marin, à 1 km : des pans bruns à fenêtres sur toute la hauteur d'une jambe de la tour nord ; deux dalles claires de 50 à 100 m qui flottent sous le tablier, au sud.
-- **Piste** : les doublons des données sont écartés pour les ponts et les routes (`clipNotables`, `doublesNotable`, dans `scenery-worker.ts`) ; aucun fichier des bâtiments ne lit le catalogue des ponts. Pas vérifié ; les cellules
-  de bâtiments chargeaient encore quand l'image a été prise.
+- **Vu** au Golden Gate, des deux côtés, sur les deux tours : des pans bruns à fenêtres sur toute la hauteur ; des plaques claires au tablier et à la pile.
+- **Cause** (lue dans les données d'Overture) : elles décrivent les tours comme des bâtiments, en 22 pièces chacune au Golden Gate, dessinées sur celles du pont. **Remède** : le pied des tours des ponts suspendus et à haubans du catalogue rejoint les masques des bâtiments, comme les
+  phares (`bridge-catalogue.ts` `notableTowerMaskRings`, `main.ts` `gisMask`). Rien d'autre qu'une tour n'est écarté, liste relue sur les six ponts ; Fort Point et les voisins de Brooklyn restent. Preuves : `tests/bridge-tower-masks.test.ts`, e2e `bridge-towers`.
+- **Les arbres et les lampes restent** : une première version des emprises écartait aussi 38 arbres au pied de la tour de Tancarville (compté sur kerr-mini, 31 déc.). Ces emprises-là ne valent plus que pour les bâtiments (`building-masks.ts` `buildingsOnly`).
+- **Reste** : quelques secondes au chargement, deux blocs clairs peuvent encore se voir sur une tour lointaine (vu une fois, à 1,9 km). Les dalles sous le tablier, elles, n'apparaissent que pendant le chargement ; pas corrigées.
+
+### Des tours de ponts célèbres placées 20 à 35 m à côté des vraies
+
+- **Mesuré** contre les bâtiments d'Overture (31 déc.) : Millau 3 à 34 m selon la pile, Normandie 21 à 25 m, Akashi 19 et 20 m, Tancarville 3 et 11 m, le Golden Gate 5 et 7 m, Brooklyn 1 et 2 m. Le catalogue les donne à ± 20–50 m, déduites. **Piste** : reprendre
+  ces positions, en vérifiant la longueur des travées.
+
+### Tous les littoraux en pente : des triangles de sol pris pour de l'eau
+
+- **Relevé par Sam** (31 déc.) : « pour les litorraux en general, des que ya une pente, ya quelques triangles qui sont pris pour de l'eau alors que c'est clairement du sol, ca se voit par exemple sur la derniere image du pont de sf ». À régler plus tard (Sam).
+- **Où** : au pied de la falaise de Marin, une bande claire découpée en triangles entre la roche et la mer ([agrandissement](progress/golden-gate/rive-pente-2026-12-31.jpg) ; [planche](progress/bridge-towers/avant-apres-2026-12-31.jpg), en bas à gauche).
+- **Sam précise** : « oui c'est bien cette bande, elle est visible à plein d'endroit. ca touche les 2 mers ». Compris ainsi : la mer proche et la mer du jeu.
+- **Cause pas cherchée. Suppositions** : la limite entre la terre et la mer jugée par triangle ou par tuile, au lieu du pixel ; et, si les deux mers sont touchées, un défaut de ce qu'elles partagent (la marque du sol en mer, le relief au rivage).
+- **Premier essai** : la même vue avec la mer proche éteinte, puis allumée.
+- **Deux cas sans doute de la même famille** : « Au ras de l'eau, le rivage de Marin est en dents de scie » (ci-dessous) et « Bora Bora : […] de l'eau turquoise dessinée sur la pente » (plus bas). Pour Overclock, avec le lot du rivage.
 
 ### Au ras de l'eau, le rivage de Marin est en dents de scie
 
+- Cas particulier de l'entrée ci-dessus.
 - **Vu** depuis la baie, à 20–40 m de haut, le Soleil derrière : la ligne d'eau au pied des collines découpe des triangles clairs. Une route y reste claire sur le versant noir. Cause pas cherchée.
+
+### Huit petits objets sombres en l'air au-dessus de l'accès sud du Golden Gate
+
+- **Vu** (kerr-mini, 31 déc., [agrandissement](progress/golden-gate/objets-en-l-air-2026-12-31.jpg)) : une rangée d'objets en forme de L, posés dans le ciel. Œil à 37,8212° N, 122,4640° O, 30 m, lever du Soleil du 21 juin ; ils sont vers 217–222°, à 2° environ au-dessus de l'horizon. Trafic coupé, vie marine allumée. Absents des deux images suivantes, prises 300 à 500 m plus loin.
+- **Cause pas cherchée. Suppositions** : leur rangée suit la route, donc des morceaux de pont ou des voitures du lointain (`street-far.ts`) posés avant que leur sol soit arrivé ; ou des navires posés trop haut. **Premier essai** : la même vue avec `seaLife` éteint, puis sans le lointain des rues.
 
 ### La tour Sutro est un bloc plein
 
@@ -545,6 +622,8 @@ nuages du globe n'y changent rien. Cause dans le shader non cherchée. Contourn�
 EC130 à 52 m, à 335 m de la plage, vers le fond de la calanque, 10 juillet 2026 à 07:51 UTC, raster, mer proche « high ». Une dizaine d'arbres se tiennent dans le ciel au-dessus du bord de la falaise ;
 des triangles sombres hachés percent l'eau à l'entrée. Causes non cherchées ; à regarder d'abord : la hauteur des arbres sur un à-pic (deux reliefs de finesse différente), et le relevé de l'IGN sur l'eau
 (`shore-relief.ts`). Contourné dans le film : vu de plus haut, passé l'entrée.
+
+**Les arbres flottants, vus aussi** le 31 décembre au Golden Gate : sur la crête de Marin à 2–3 km, la forêt se tient bien au-dessus du sol dessiné ; de 500 m, elle y est posée. Donc le relief lointain plus grossier que celui des arbres (déduit, pas mesuré).
 
 ### Vus de près, le ferry et le voilier du trafic sont des boîtes (relevé le 30 décembre 2026, film du bord de mer)
 
@@ -3594,6 +3673,13 @@ et convergée. Non lié au cache : les données sont les mêmes, seule l'attente
   et les e2e où Sam a vu l'écart — à nommer (avec le bandeau, désormais citable) pour reproduire ce cas-là.
 - **Piste** : (1) que Sam cite l'e2e et le scénario ; (2) une mesure en virage (le contour projeté contre les coins dessinés, image par image) ;
   (3) dessiner/niveler les autres pistes des sites du jeu comme celles du monde (ou ne pas les tracer au HUD).
+
+## ~~Train oublié, l'alarme « GEAR UP · TOO LOW » ne sonnait jamais pour le Ranger ni la navette~~ (relevé le 31 décembre 2026, e2e `gear`) — réglé sur `fix/alarme-train`
+
+- **Prouvé** par le vol simulé, plané vers Edwards : à 152 m sol, le Ranger vole à 175 m/s et la navette à 154 ; ils touchent à 133 et 116. Le seuil était de 98 m/s pour tous, celui d'un avion de ligne. Aucune alarme jusqu'au ventre.
+- **Depuis** le 16 novembre (`21618024f`, l'entrée suivante) : avant, 300 m et 150 m/s. La sortie automatique du train est coupée par défaut : tout atterrissage à la main était concerné.
+- **Réglé** : 200 m/s pour ces deux appareils, la même hauteur. Le train sort en 8 s ; il reste 36 s au Ranger, 25 s à la navette. Les avions gardent leur seuil. L'alarme demande une descente d'au moins 1 m/s : un passage bas en palier ne sonne pas, et coupée par Entrée elle ne resonne pas à chaque creux.
+- **Gardes** : `tests/gear-warn.test.ts`, les deux planés en entier, train rentré puis sorti. L'e2e `gear` cherchait encore l'ancienne règle, à 250 m : il se place à 140 m.
 
 ## ~~L'alarme « GEAR UP · TOO LOW » en montée après le décollage et en croisière rapide~~ (relevé le 16 novembre 2026, captures des parcours-*, règle 13) — réglé le même jour (`game/gear-warn.ts`)
 

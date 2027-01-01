@@ -11,7 +11,7 @@ import { mouth, setSceneTime } from "../src/wormhole";
 // the code the live flight and the map's prediction share: found at any step size, in a bounded number
 // of runs of the step, and a Kerr step out of the mouth's reach left to Kerr alone.
 
-const scene = () => ({ ...defaultSettings(), ...presets["Earth: the Blue Marble"]!, motion: "geodesic" as const, whOrbit: false });
+const scene = () => ({ ...defaultSettings(), ...presets["game:world"]!, motion: "geodesic" as const, whOrbit: false });
 
 /** A Kerr state passing the mouth at `b` from its centre (closest at t ≈ 2, at half the speed of light). */
 function passing(b: number) {

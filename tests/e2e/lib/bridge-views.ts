@@ -87,7 +87,7 @@ export async function showView(app: App, v: BridgeView): Promise<ViewState> {
     __bh.freeze(true);
     __bh.game.setDate(${JSON.stringify(noon)});
     __bh.presets["bridges ${v.key}"] = {
-      ...__bh.presets["Earth: the Blue Marble"],
+      ...__bh.presets["game:world"],
       animate: false, ship: false, time: __bh.sim.time,
       earthScenery: "high", earthSurface: "satellite", earthTerrain: true, earthClouds: 0,
       dof: false, motionBlur: 0, traffic: false, weather: ${JSON.stringify(v.weather ?? "fair")},

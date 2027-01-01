@@ -262,7 +262,7 @@ describe.skipIf(!E2E)("notable bridges, a motorway viaduct, the decks' contact, 
 
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, tiles: true });
+    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("game:world")}`, tiles: true });
     app.steps([
       "Golden Gate from ~30 km, 6° lens: two frames 0.5 s apart",
       "Pont de Cheviré (Nantes): a motorway viaduct, its parapets",

@@ -344,6 +344,7 @@ so order matters within a file. Keep a file under ~2 min. Split a longer one.
 | `app.cdp.send(method, params, timeoutS?)` | any DevTools call (`Emulation.*`, `Network.*`, `Input.*` …) |
 | `app.cdp.errors` | the page's exceptions and console errors so far (assert it is `[]`, or filter what is expected) |
 | `app.earth` | the Earth data on disk for this boot (`lib/earth-cache.ts`; null when the network is kept): `mode`, `dir`, `counts` (`hits`, `misses`, bytes, `failed`, `missing`, `bySource`, `log` of `{src, url, hit}`), `attribute()` (each request's source — `page`, a worker by its own session's request id, `service-worker` —, the sessions it was paused on), `attached()` — said at the close, in `summary.json` (`earthData`) and on the banner |
+| `aboard(scene)`, `WITH_RANGER` (`lib/aboard.ts`) | a scene to look at has no craft (31 Dec 2026): the same place with the Ranger, for a test that flies there or measures it as before. A test that only needs the game's world with a craft boots on `game:world` — the former « Earth: the Blue Marble » |
 | `app.offline(on)`, `app.throttle(mbps, ms)` | the network cut or slowed (`lib/cdp.ts`); the Earth data's disk let go meanwhile, so the test measures the network |
 | `app.close()` | Chrome ended, its profile removed, the lock released |
 

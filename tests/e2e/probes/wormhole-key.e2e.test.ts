@@ -14,7 +14,7 @@ afterAll(stopServer);
 test.skipIf(!E2E)(
   "the key on our side, in the throat, on Gargantua's side",
   async () => {
-    const app = await App.boot({ hash: "scene=Earth: the Blue Marble" });
+    const app = await App.boot({ hash: "scene=game:world" });
     try {
       await app.js(`__bh.freeze(true)`);
       const read = async (leg: string) => {

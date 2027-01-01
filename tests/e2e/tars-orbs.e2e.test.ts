@@ -15,7 +15,7 @@ describe.skipIf(!E2E)("TARS's orbs", () => {
   beforeAll(async () => {
     mkdirSync(DIR, { recursive: true });
     // (a Retina screen's pixels: the orbs as most players see them)
-    const o = { width: 1440, height: 900, dpr: 2, hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, tiles: false };
+    const o = { width: 1440, height: 900, dpr: 2, hash: `scene=${encodeURIComponent("game:world")}`, tiles: false };
     app = await App.boot(o);
     await app.js(`(__bh.freeze(true), __bh.settings.ship = false, __bh.touch(), true)`);
   }, 200_000);

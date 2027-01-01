@@ -305,7 +305,7 @@ export const VERTICAL: Scenario[] = [
   takeoff("moon-takeoff-plains-30", "Moon — take-off from the plains (the scene) to 50 km, inclined 30°", {
     body: "moon",
     place: () => async (lab) => {
-      await scene(lab, "Moon: an afternoon on the plains");
+      await scene(lab, "game:moon-takeoff");
     },
     altKm: 50,
     incDeg: 30,

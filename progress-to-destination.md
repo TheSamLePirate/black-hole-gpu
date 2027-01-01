@@ -411,6 +411,22 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Non vérifié : `check:tests` sur cette branche ; le film de la mer calme, annulé (pause demandée par Sam).
 - Suite : tourner la mer calme, montrer les trois à Sam, qui choisit le défaut des petites machines.
 
+### 2026-12-31 02:50 UTC — Les ponts célèbres n'ont plus d'immeubles sur leurs tours (§7, §19)
+
+- Contribution à la destination : un seul objet pour une chose du monde ; la structure du pont fait foi, pas sa copie dans les bâtiments.
+- Réalisé (`fix/tours-ponts`) : le pied des tours des ponts suspendus et à haubans du catalogue rejoint les masques des bâtiments, et d'eux seuls : les arbres et les lampes restent ; marge plus large pour Normandie, Millau et Akashi. `room-held-told-explore` ne dépend plus de la vitesse de la machine.
+- Preuves : `tests/bridge-tower-masks.test.ts` (tours écartées et voisins gardés, aux positions d'Overture) ; e2e `bridge-towers` au Golden Gate, à Tancarville et à Normandie, avant et après.
+- Limites : nos tours restent à 20–35 m des vraies sur trois ponts (registre). Coût non mesuré ; dix-sept contours de plus dans un tri existant.
+- Suite : le film du Golden Gate.
+
+### 2026-12-31 01:35 UTC — Une scène qui montre quelque chose s'ouvre à la caméra, sans appareil (§19 ; branche `feat/scenes-genre`)
+
+- Contribution à la destination : l'expérience complète (§19) ; ce que fait une scène est déclaré une fois et lu par tous.
+- Réalisé : chaque scène dit son genre (`src/settings.ts` `SCENES` : regarder, piloter, visiter) ; 39 vues perdent le Ranger, 19 sont recadrées, redatées ou éclaircies. Le monde où l'on pose un appareil est séparé des scènes (`game:world`). « Prendre un appareil » dans la barre et l'aide des touches ; un avion n'est donné que dans l'air de la Terre. Quatre défauts réglés : la caméra gardait le monde de la scène d'avant ; « CRAFT LOST » restait sur la scène suivante ; la Lune cachée par la Terre y dessinait un carré net ; au premier lancement, une vue au sol pouvait rester penchée (`load/wait-rail.ts`). `scripts/gallery.ts` ne prend plus d'images noires derrière l'écran-titre.
+- Preuves : `tests/scene-kind`, `scene-hold`, `scene-saves`, `disc-behind` (avec leurs témoins) ; e2e `scene-kinds` sur kerr-mini, 4 sur 4 : 94 vues ouvertes depuis un vol, rien du vol n'y reste. Les 39 avant/après regardées à pleine taille : `docs/progress/scenes-sans-appareil/`.
+- Accord de Sam sur les 39 images (31 déc.) ; [40 vignettes de la galerie](docs/progress/scenes-sans-appareil/vignettes.jpg) et 11 grandes images du titre refaites. E2e `wait-rail` 5 sur 5 et `scene-kinds` 4 sur 4 après la fusion. Le Kerr Bench garde le Ranger, l'heure et l'exposition d'avant : ses chiffres restent comparables.
+- Suite : l'analyse du départ des e2e ; « Croissant sur les Alpes » et la mer peu profonde de Miller à recadrer, les crevasses de Mann à revoir.
+
 ### 2026-12-31 02:15 UTC — Le sol caché sous la mer proche ne coûte plus son noyau entier (branche `perf/rivage`)
 
 - Contribution à la destination : ne calculer que ce que l'image montre (§7, §8) ; palier de 24 images/s de kerr-mini.
@@ -446,6 +462,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Réalisé : un saut vers l'ouest plus large qu'un carré du fond faisait échouer sa lecture à chaque image ; le carré est lu en entier (`src/sea/near/squares.ts`).
 - Preuves : `tests/bed-squares.test.ts`, sept sauts, échoue sans le correctif. Trouvé par l'e2e `sea-under` (branche `perf/rivage`), pas encore rejoué avec le correctif.
 - Limites : le cas d'un avion qui ralentit après un vol plein ouest est déduit du code, pas vu.
+
+### 2026-12-31 02:01 UTC — L'alarme du train oublié sonne de nouveau pour le Ranger et la navette (`fix/alarme-train`)
+
+- Contribution à la destination : des alarmes qui disent vrai pendant tout le parcours du joueur (§19).
+- Réalisé : `src/game/gear-warn.ts` a un seuil de vitesse pour les deux appareils qui planent, 200 m/s ; les avions gardent 98 m/s. La hauteur ne change pas (152 m sol).
+- Prouvé par le vol simulé : du 16 novembre au 31 décembre, l'alarme ne sonnait jamais dans un plané vers Edwards, posé sur le ventre compris (175 et 154 m/s à 152 m). Elle laisse maintenant 36 et 25 s ; le train sort en 8 s. `tests/gear-warn.test.ts` échoue sans le correctif.
+- L'e2e `gear` cherchait encore l'ancienne règle ; adapté, 3 sur 3 sur kerr-mini (31 déc., 02:48 UTC). Un passage bas en palier ne déclenche pas l'alarme ; coupée, elle ne resonne qu'à la descente suivante.
+- Limites : un seul plané par appareil, vers Edwards, sans vent.
 
 ### 2026-12-31 01:30 UTC — Un rivage juste quel que soit l'ordre d'arrivée du relief (branche `fix/pointe-almanarre`)
 

@@ -6163,7 +6163,7 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
   },
   "Earth: sunset from orbit": {
     title: "Sunset from orbit",
-    description: "2 500 km over the Indian Ocean, the Sun just above the limb: the air's arc, the ocean's glint, the terminator's red.",
+    description: "400 km over the Indian Ocean, the Sun on the Earth's edge: the thin arc of the air, blue over red, the night below.",
     icon: "◐",
     group: "earth",
   },
@@ -6175,7 +6175,7 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
   },
   "Earth: the night side, Japan's lights": {
     title: "The night side",
-    description: "800 km over Japan at midnight: the cities' lights, the dark ocean, the stars over the limb.",
+    description: "600 km up south of Japan at midnight: the cities' lights, the dark ocean, the Milky Way over the Earth's edge.",
     icon: "✦",
     group: "earth",
   },
@@ -6263,19 +6263,21 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
   },
   "Earth: full Moon rising over the Andes": {
     title: "Full Moon over the Andes",
-    description: "An hour after sunset, the full Moon just clear of the Andes' snowy crest, reddened in the evening's haze (a telephoto).",
+    description: "Santiago at dusk: the full Moon just over the Andes' crest, the city's lights at their foot (a telephoto).",
     icon: "●",
     group: "earth",
   },
   "Earth: crescent Moon at dusk over the Alps": {
     title: "Crescent over the Alps",
-    description: "Mont Blanc at dusk: a two-day-old Moon, 4 % lit, low over the afterglow (a telephoto).",
+    description:
+      "From above the Grand Col Ferret at dusk: the young Moon's thin crescent over the Mont Blanc massif, the afterglow behind its ridges.",
     icon: "☽",
     group: "earth",
   },
   "Earth: first quarter over the Andes": {
     title: "First quarter",
-    description: "Aconcagua at dusk: the half Moon 34° up, its seas, the deep blue of the evening (a telephoto).",
+    description:
+      "Aconcagua at dusk from the Horcones valley: the half Moon high over its snow, the first stars, the deep blue of the evening.",
     icon: "◑",
     group: "earth",
   },
@@ -6287,13 +6289,13 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
   },
   "Earth: the Milky Way over the Atacama": {
     title: "The Milky Way over the Atacama",
-    description: "Paranal past midnight, near the new Moon: the Milky Way rising in the east over the desert.",
+    description: "Paranal at midnight in April, near the new Moon: the Milky Way's heart rising in the south-east over the desert.",
     icon: "✧",
     group: "earth",
   },
   "Earth: a winter afternoon in Brittany": {
     title: "A winter afternoon",
-    description: "Brittany at 15:00 in January, the low Sun behind: the clouds lit pink, the green hills, the haze.",
+    description: "The Pointe du Raz, Brittany, in January: the low Sun on the sea, the cliffs lit from the side, the ships far off.",
     icon: "☁",
     group: "earth",
   },
@@ -6343,8 +6345,7 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
   },
   "Moon: an afternoon on the plains": {
     title: "On the Moon",
-    description:
-      "Beside the Ranger on the lunar plains: craters from kilometres down to metres, the regolith's grain, stones, the black sky.",
+    description: "On the lunar plains, a low Sun: craters from kilometres down to metres, the regolith's grain, stones, the black sky.",
     icon: "◔",
     group: "solar",
   },
@@ -6532,7 +6533,7 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
   "Miller: Gargantua over the sea": {
     title: "Gargantua over Miller",
     description:
-      "Landed in Miller's knee-deep sea: Gargantua fills a third of the sky, its disk's near side blazing — the planet moves at half the speed of light.",
+      "Over Miller's knee-deep sea: Gargantua fills a third of the sky, its disk's near side blazing — the planet moves at half the speed of light.",
     icon: "◐",
     group: "gargantua",
   },
@@ -6544,7 +6545,7 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
   },
   "Edmunds: Gargantua at dusk": {
     title: "Gargantua from Edmunds",
-    description: "At dusk on Edmunds' desert, 2 000 M out: Gargantua a small lensed ring just above the horizon (telephoto).",
+    description: "At dusk on Edmunds' desert, 2 000 M out: Gargantua a small bright ring over the dust, among the nebulae.",
     icon: "◌",
     group: "gargantua",
   },
@@ -6559,6 +6560,12 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
     title: "Artemis II — around the Moon",
     description: "400 km above the Earth, the Moon targeted: plan a free return with the flight planner (O) and fly it.",
     icon: "☾",
+    group: "game",
+  },
+  "game:moon-takeoff": {
+    title: "Lunar take-off",
+    description: "The Ranger landed on a lunar plain, in the afternoon: take off (U), reach a low orbit, land again if you like.",
+    icon: "↑",
     group: "game",
   },
   "Mission: through the wormhole to the companion star (automatic flight)": {
@@ -6619,12 +6626,19 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
     group: "gargantua",
   },
   "Companion star close-up": {
+    title: "The companion star",
     description: "The orange star: granulation, spots, prominences and corona, Gargantua beyond.",
     icon: "☼",
     group: "gargantua",
   },
-  "The star passing Gargantua": { description: "The star in front of Gargantua, both lensed.", icon: "✹", group: "gargantua" },
+  "The star passing Gargantua": {
+    title: "The star before Gargantua",
+    description: "The star in front of Gargantua, both lensed.",
+    icon: "✹",
+    group: "gargantua",
+  },
   "Gargantua under the distant galaxy": {
+    title: "Under the distant galaxy",
     description: "Gargantua without the wormhole, under the far side's nebulae.",
     icon: "✧",
     group: "gargantua",
@@ -6719,7 +6733,7 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
     icon: "↥",
     group: "hole",
   },
-  "Jet side view": { description: "The jet and counter-jet seen from the side.", icon: "↕", group: "hole" },
+  "Jet side view": { title: "The jet from the side", description: "The jet and counter-jet seen from the side.", icon: "↕", group: "hole" },
   "Orbiting hot spot (flare, light echoes)": {
     title: "Orbiting hot spot",
     description: "A flare orbiting close to the hole: Doppler flashes and lensed echoes.",

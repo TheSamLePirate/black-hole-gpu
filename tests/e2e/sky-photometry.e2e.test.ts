@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { M_SECONDS } from "../../src/system/solar";
 import { App, E2E, stopServer } from "./lib/app";
+import { FORMER } from "./lib/former-views";
 import { readPng } from "./lib/png";
 
 // probe-perf — The sky's photometry and the auto exposure (15 Dec 2026, Sam: « rendre la luminosité du ciel réaliste et
@@ -58,7 +59,7 @@ const VIEWS: View[] = [
     regions: { earth: [0.42, 0.2, 0.58, 0.5, true], moon: [0.1, 0.72, 0.9, 0.98, false], sky: [0.05, 0.03, 0.3, 0.2, false] },
   },
   // on the Moon's plains in the afternoon: the sunlit ground and the black sky over it (Apollo's surface photographs: no stars)
-  { name: "moon-plains", base: "Moon: an afternoon on the plains" },
+  { name: "moon-plains", base: "Moon: an afternoon on the plains", over: FORMER.moonPlains },
   // in lunar orbit, the Sun high behind, looking into empty space (the eye's to adapt: the stars when nothing sunlit is seen)
   {
     name: "lunar-orbit-space",
@@ -69,13 +70,13 @@ const VIEWS: View[] = [
   // low Earth orbit over the Amazon, the day side, the limb and space above it (the ISS's photographs: no stars)
   { name: "leo-day", base: "Earth: low orbit over the Amazon" },
   // over Japan at midnight, in the Earth's shadow: the cities and the stars
-  { name: "leo-night", base: "Earth: the night side, Japan's lights" },
+  { name: "leo-night", base: "Earth: the night side, Japan's lights", over: FORMER.nightSide },
   // Paranal past midnight near the new Moon: the Milky Way
-  { name: "atacama-night", base: "Earth: the Milky Way over the Atacama" },
+  { name: "atacama-night", base: "Earth: the Milky Way over the Atacama", over: FORMER.atacama },
   // Uluru under the full Moon
   { name: "uluru-moon", base: "Earth: moonlit night at Uluru" },
   // a winter afternoon: the blue sky (no stars)
-  { name: "brittany-day", base: "Earth: a winter afternoon in Brittany" },
+  { name: "brittany-day", base: "Earth: a winter afternoon in Brittany", over: FORMER.brittany },
   // the Moon, Jupiter and Mars within 4° in the dusk over the Île-de-France, 15 Apr 2027 19:30 UTC (the Sun 8° down)
   {
     name: "conjunction-2027",

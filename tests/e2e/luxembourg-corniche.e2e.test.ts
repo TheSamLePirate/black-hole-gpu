@@ -29,7 +29,7 @@ describe.skipIf(!E2E)("Luxembourg from the ground: the Corniche over the Grund",
 
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, tiles: true });
+    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("game:world")}`, tiles: true });
     app.cdp.on("Runtime.exceptionThrown", (p, sid) => {
       if (!sid) exceptions.push(JSON.stringify(p).slice(0, 240));
     });

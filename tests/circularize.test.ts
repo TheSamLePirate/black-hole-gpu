@@ -19,7 +19,7 @@ import { setSceneTime } from "../src/wormhole";
 
 function flight(o: { peKm: number; apKm: number; inc: number; nu?: number }) {
   setSceneTime(0);
-  const s = { ...defaultSettings(), ...presets["Earth: the Blue Marble"]!, target: "earth" as const };
+  const s = { ...defaultSettings(), ...presets["game:world"]!, target: "earth" as const };
   const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
   const p = ourOrbitPose({ body: "earth", ...o }, c.nowTime());
   setHomePose(s, p.X, p.fwd, p.up, p.vel);

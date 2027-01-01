@@ -4,7 +4,7 @@
 // screen is ui/title/title.ts's, the launch the game's (TitleGame.freeScene: the scene, then the free camera).
 
 import { t, type Text } from "../../i18n";
-import { presets } from "../../settings";
+import { isCraftScene, SCENES } from "../../settings";
 import { SCENE_THUMBS } from "../scene-thumbs";
 import { PRESET_INFO, type SceneGroup } from "../schema";
 
@@ -54,10 +54,10 @@ export interface FreeScene {
   art?: string;
 }
 
-/** A tab's scenes, in the gallery's order. */
+/** A tab's scenes, in the gallery's order: those to look at — one with a craft is launched from By ship or the missions (Sam, 31 Dec 2026). */
 export function freeScenes(tab: FreeTab): FreeScene[] {
-  return Object.keys(presets)
-    .filter((n) => (PRESET_INFO[n]?.group ?? "hole") === tab)
+  return Object.keys(SCENES)
+    .filter((n) => (PRESET_INFO[n]?.group ?? "hole") === tab && !isCraftScene(n))
     .map((n) => ({ name: n, title: t(PRESET_INFO[n]?.title ?? n), text: t(PRESET_INFO[n]?.description ?? ""), art: SCENE_THUMBS[n] }));
 }
 

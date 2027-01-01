@@ -21,7 +21,7 @@ describe.skipIf(!E2E)("a big ship's wake: Kelvin's V, broken crests, the turbule
   let app: App;
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, tiles: true });
+    app = await App.boot({ width: 1600, height: 1000, hash: `scene=${encodeURIComponent("game:world")}`, tiles: true });
     app.steps(["the Ford at sea, the craft on its deck", "astern, high", "abeam, low", "a slow boat's pattern"]);
     // (the F-35B, never damaged — a craft lost pauses the world: E2E-VOLS)
     await app.js(

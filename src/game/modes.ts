@@ -4,6 +4,8 @@
 // settings (ship), the controller (piloting, the spectator, the walker) and the photo mode. Pure: the host
 // (main.ts) carries the steps out.
 
+import { isSpacecraft, type VesselId } from "../vessels";
+
 export type GameMode = "ship" | "foot" | "free" | "photo";
 export const GAME_MODES: GameMode[] = ["ship", "foot", "free", "photo"];
 
@@ -43,6 +45,14 @@ export function modeOf(s: ModeState): GameMode {
 export function baseMode(s: ModeState): Exclude<GameMode, "photo"> {
   const m = modeOf({ ...s, photo: false });
   return s.photo && s.photoOver ? s.photoOver : (m as Exclude<GameMode, "photo">);
+}
+
+/** An aircraft's ceiling, taken on the spot [m over the sea]. */
+const AIR_TAKE_M = 20e3;
+/** The craft taken on the spot (F1 from a view without one): the one last flown where it can fly — an aircraft in the Earth's
+ *  air only —, the Ranger elsewhere: round Saturn after a flight in the F-35, not the F-35. `altM`: over the Earth's sea; null: not by it. */
+export function craftHere(last: VesselId, altM: number | null): VesselId {
+  return isSpacecraft(last) || (altM !== null && altM < AIR_TAKE_M) ? last : "ranger";
 }
 
 /** One step of a change of mode (main.ts carries it out). */

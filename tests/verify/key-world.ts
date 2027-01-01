@@ -26,7 +26,7 @@
 import surfaceManifest from "../../assets/earth-surface/manifest.json";
 import type { ReachableKey } from "../../src/load/reachable";
 import { Renderer } from "../../src/renderer";
-import { defaultSettings, EARTH_WORLD_SCENE, isGameWorld, type Preset, presets, type Settings, settingKeys } from "../../src/settings";
+import { defaultSettings, GAME_WORLD, isGameWorld, type Preset, presets, type Settings, settingKeys, settingsOf } from "../../src/settings";
 import { reliefMax } from "../../src/system/body-raster";
 import { GARGANTUA_SYSTEM } from "../../src/system/bodies";
 import { composeKernelKey, type KeyInputs } from "../../src/system/kernel-key";
@@ -180,7 +180,8 @@ const presetMemo = new Map<string, { settings: Settings; time: number }>();
 export function presetSettings(name: string): { settings: Settings; time: number } {
   let m = presetMemo.get(name);
   if (!m) {
-    const { time, mission: _m, pose: _p, issDistance: _d, issOffset: _o, fall: _f, ...preset } = presets[name]! as Preset;
+    const { time } = presets[name]!,
+      preset = settingsOf(presets[name]!);
     const keep = Object.fromEntries([...KEEP].map((k) => [k, DEFAULTS[k as keyof Settings]]));
     m = { settings: Object.freeze({ ...DEFAULTS, ...keep, ...preset }) as Settings, time: time ?? T0 };
     presetMemo.set(name, m);
@@ -200,7 +201,7 @@ export function withBh(c: SceneClass, patch: Partial<BhSettings>): SceneClass {
 /** the first launch: the defaults (no autosave, no link) — the title over the black hole alone */
 export const firstLaunchClass = () => classOf("", DEFAULTS, T0);
 
-/** the game's world, as atlasReady places a craft (main.ts: EARTH_WORLD_SCENE unless the world is already the game's) */
+/** the game's world, as atlasReady places a craft (main.ts: GAME_WORLD unless the world is already the game's) */
 const gameWorld = (c: SceneClass) => c.gameWorld;
 
 /** a body a shadow can fall on or from, in view (shadowParams: our bodies' pairs) — a moon, or a world with moons */
@@ -402,7 +403,7 @@ function sceneRank(name: string): number {
 /** the title's launches and the scenes: the starts (setting the scene's settings and its place) */
 export function startActions(): ExploreAction<KeyWorld>[] {
   const toWorld = (w: KeyWorld) => {
-    if (!gameWorld(w.c)) w.c = sceneClass(EARTH_WORLD_SCENE);
+    if (!gameWorld(w.c)) w.c = sceneClass(GAME_WORLD);
   };
   const title: ExploreAction<KeyWorld>[] = [
     // (By ship to Gargantua's side — out of the wormhole, Gargantua ahead, off every body: the title's own view and A3's reference

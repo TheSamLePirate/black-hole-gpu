@@ -86,7 +86,7 @@ test.skipIf(!E2E)(
   "the raster's primary visibility: the ground one sample a pixel, its cost against the traced ×6, ×4, ×1",
   async () => {
     const app = await App.boot({
-      hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`,
+      hash: `scene=${encodeURIComponent("game:world")}`,
       width: W,
       height: H,
       tiles: PLACE.tiles,
@@ -101,7 +101,7 @@ test.skipIf(!E2E)(
           ? `earthClouds:0.4, volumetricClouds:true, earthSurface:"satellite", earthScenery:"balanced"`
           : `earthClouds:0, volumetricClouds:false, earthSurface:"off", earthScenery:"off"`;
         await app.js(`(() => { __bh.game.setDate("2021-06-21T16:00:00Z");
-          __bh.presets["RP"] = {...__bh.presets["Earth: the Blue Marble"], animate:false, ship:false, time:__bh.sim.time, ${extras},
+          __bh.presets["RP"] = {...__bh.presets["game:world"], animate:false, ship:false, time:__bh.sim.time, ${extras},
             dynamicResolution:false, realtimeSubsampling:4, pixelRatio:1, temporalReprojection:false, fpsCap:0,
             earthTerrainCache:false, earthTerrainRasterLevel:2, earthTerrainRasterView:"off", earthTerrainRasterUse:false, earthPipeline:"trace",
             pose:{body:"earth", at:[${PLACE.at[0]},${PLACE.at[1]}], altKm:${pose.altKm}, look:"earth", off:${JSON.stringify(pose.off)}}};

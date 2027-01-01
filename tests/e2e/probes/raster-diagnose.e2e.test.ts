@@ -12,14 +12,14 @@ afterAll(stopServer);
 test.skipIf(!E2E || process.env.E2E_PROBE !== "1")(
   "the raster pipeline's passes: what ran, what failed",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 960, height: 600, tiles: false });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 960, height: 600, tiles: false });
     try {
       await app.js(`(() => { window.__w = []; const ow = console.warn, oe = console.error;
         console.warn = (...a) => { window.__w.push(String(a.map(String).join(" ")).slice(0, 600)); ow(...a); };
         console.error = (...a) => { window.__w.push("E " + String(a.map(String).join(" ")).slice(0, 600)); oe(...a); };
         window.__t = true; const tick = () => { if (!window.__t) return; __bh.touch(); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
         __bh.game.setDate("2021-06-21T16:00:00Z");
-        __bh.presets["RD"] = {...__bh.presets["Earth: the Blue Marble"], animate:false, ship:false, time:__bh.sim.time, earthClouds:1,
+        __bh.presets["RD"] = {...__bh.presets["game:world"], animate:false, ship:false, time:__bh.sim.time, earthClouds:1,
           earthSurface:"off", earthScenery:"off", dynamicResolution:false, realtimeSubsampling:4, pixelRatio:1, fpsCap:0,
           earthPipeline:"raster", pose:{body:"earth", at:[28.6155,-80.6945], altKm:0.9, look:"earth", off:[0,70]}};
         __bh.preset("RD"); __bh.game.set("weather", ${JSON.stringify(process.env.RD_WEATHER ?? "cloudy")}); __bh.resize();

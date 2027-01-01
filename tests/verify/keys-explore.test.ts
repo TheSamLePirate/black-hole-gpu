@@ -182,7 +182,7 @@ describe("the reachable kernel keys (B1), explored from the first launch", () =>
         .flatMap((g) => g.names)
         .sort(),
     ).toEqual([...WEATHER_PRESETS].sort());
-    expect(sceneClass("Earth: the Blue Marble").bodies.has("earth")).toBe(true);
+    expect(sceneClass("game:world").bodies.has("earth")).toBe(true);
   });
 
   test("the keys the real game reached in the walk of 15 Dec 2026 (load-walk, migrated to today's layout) are all reachable", () => {

@@ -51,7 +51,7 @@ import { GEAR, groundR, toGlobal } from "../landing";
 import { planPath, type ManeuverNode } from "../maneuver";
 import { fleet } from "../fleet";
 import { airTopKm } from "../game/place";
-import { isPlane, VESSELS, type VesselId } from "../vessels";
+import { isPlane, isSpacecraft, VESSELS, type VesselId } from "../vessels";
 import { mouth } from "../wormhole";
 import { ourState } from "../system/our-side";
 import type { OurPath } from "../system/our-predict";
@@ -1510,7 +1510,8 @@ function airInfo(this: CameraController) {
     brake: A.cfg.brake ?? 0,
     gear: !!A.cfg.gear,
     // (the gear: commanded down, how far out; its alarm — the GPWS's mode 4A, game/gear-warn.ts: the gear up (its lever: lowered,
-    // the alarm stops — it is coming), under 500 ft and 190 kt, coming down, not in the take-off's climb; before 16 Nov 2026 every
+    // the alarm stops — it is coming), under 500 ft and 190 kt (the Ranger and the Shuttle, gliders: 200 m/s), coming down, not in
+    // the take-off's climb; before 16 Nov 2026 every
     // aeroplane under 300 m and 150 m/s, the F-35 warned climbing out after its take-off and cruising level over hills)
     gearDown: this.gearDown,
     gearExt: this.gearExt,
@@ -1522,6 +1523,7 @@ function airInfo(this: CameraController) {
         agl: (A.cfg.agl ?? Infinity) - GEAR,
         speed: L?.speed ?? Infinity,
         vs: this.geoNow()?.vs ?? 0,
+        glider: isSpacecraft(fleet.active),
       }),
     // (the wind there: its speed [m/s], where it blows from [°])
     wind: this.windNow,

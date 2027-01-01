@@ -7,6 +7,8 @@ import {
   convexHull,
   maskedAt,
   maskedBuildings,
+  maskRequest,
+  objectMasksOf,
   overgroundCut,
   resetBuildingMasks,
   setBuildingMasks,
@@ -166,4 +168,29 @@ test("the scene's worker leaves the masked buildings out, whatever their source"
   const loops = src.split("\n").filter((l) => /if \(index\(lat, lon\) < 0 \|\| excluded\(lat, lon\)/.test(l));
   expect(loops.length).toBe(3);
   for (const l of loops) expect(l).toContain("buildingMasked(lat, lon)");
+});
+
+// (31 Dec 2026: the famous bridges' towers masked their buildings, and with them the trees at their foot and the deck's lamps)
+test("a mask for the buildings alone: the building goes, the trees and the lamps inside stay", () => {
+  const [lon, lat] = at(0, 0);
+  setBuildingMasks([tower], [], [true]);
+  const origin = fromCell({ lat, lon }, 0, 0);
+  expect(maskedBuildings(origin, [0, 0])?.[0]).toBe(1);
+  expect(objectMasksOf(buildingMasks().masks)).toEqual([]);
+  expect(maskedAt(lat, lon, objectMasksOf(buildingMasks().masks))).toBe(false);
+  expect(maskRequest(buildingMasks().masks)).toEqual({ buildingMasks: [tower] });
+  // the same outline for an object standing there: all of it goes, and the change is seen
+  expect(setBuildingMasks([tower])).not.toBeNull();
+  expect(maskedAt(lat, lon, objectMasksOf(buildingMasks().masks))).toBe(true);
+  expect(maskRequest(buildingMasks().masks)).toEqual({ masks: [tower] });
+});
+
+test("the readers of what is not a building ask the objects' masks alone", async () => {
+  const src = (f: string) => Bun.file(`src/system/${f}`).text();
+  expect(await src("street-far.ts")).toContain("objectMasksOf(buildingMasks().masks)");
+  expect(await src("scenery.ts")).toContain("...maskRequest(buildingMasks().masks)");
+  const worker = await src("scenery-worker.ts");
+  expect(worker).toContain("maskedAt(lat, lon, allMasks)");
+  // (the buildings' reader alone takes both kinds)
+  expect(worker.split("allMasks)").length - 1).toBe(1);
 });

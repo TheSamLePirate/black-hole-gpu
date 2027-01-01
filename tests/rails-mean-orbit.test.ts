@@ -35,7 +35,7 @@ test("equinoctial elements: a state and back, to the rounding", () => {
 
 test("on rails at ×100 000 a low orbit keeps to the integrator's: tens of metres in 20 turns, not 49 km a turn", () => {
   setSceneTime(0);
-  const s = { ...defaultSettings(), ...presets["Earth: the Blue Marble"]!, vessel: "ranger" as const };
+  const s = { ...defaultSettings(), ...presets["game:world"]!, vessel: "ranger" as const };
   const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
   s.motion = "geodesic";
   c.setPilot(true);

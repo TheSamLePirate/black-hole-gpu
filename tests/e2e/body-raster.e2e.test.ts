@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
+import { WITH_RANGER } from "./lib/aboard";
 import { App, E2E, stopServer } from "./lib/app";
 
 // PLAN-PLANETES-AAA P1: another world's ground drawn by the raster (system/body-raster.ts, trace.wgsl bodyLite) — Miller,
@@ -11,7 +12,7 @@ import { App, E2E, stopServer } from "./lib/app";
 const OUT = process.env.OUT ?? "remote-results/body-raster";
 const HOLD = `Object.assign(__bh.settings, { animate: false, damage: false, crashSpeed: 1e9, dynamicResolution: false, fpsCap: 0 });`;
 const scene = (name: string, base: string, patch: string) =>
-  `__bh.presets[${JSON.stringify(name)}] = { ...__bh.presets[${JSON.stringify(base)}], ${patch} }; __bh.game.preset(${JSON.stringify(name)}); ${HOLD}`;
+  `__bh.presets[${JSON.stringify(name)}] = { ...__bh.presets[${JSON.stringify(base)}], ${WITH_RANGER}, ${patch} }; __bh.game.preset(${JSON.stringify(name)}); ${HOLD}`;
 const WORLDS: [string, string][] = [
   [
     "miller",

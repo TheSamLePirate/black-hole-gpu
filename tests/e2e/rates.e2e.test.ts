@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { App, E2E, stopServer } from "./lib/app";
-import { FLIGHTS } from "./lib/flights";
+import { FLIGHTS, flightScene } from "./lib/flights";
 
 // The flight does not depend on the frame rate, nor on the flight before it: the reference flights
 // flown at 30 and at 120 steps a second end within metres (the integrators' first-order error), and
@@ -22,7 +22,7 @@ const fly = (app: App, name: string, hz: number) => {
   return app.js<End>(`(async () => {
     __bh.freeze(true);
     __bh.setDate(Date.UTC(2026, 9, 1, 12));
-    __bh.preset(${JSON.stringify(f.scene)});
+    ${flightScene(f)};
           // (a scene with no time of its own — none set, none from a place of the real time — at 0, not
           // wherever the page's clock stood)
           if (__bh.presets[${JSON.stringify(f.scene)}].time === undefined && __bh.presets[${JSON.stringify(f.scene)}].pose === undefined) __bh.setTime(0);
@@ -41,7 +41,7 @@ const fly = (app: App, name: string, hz: number) => {
 // is near — a flight flown while it loads would stand on another ground than the next (13 m after 30 s)
 const settle = async (app: App, name: string) => {
   const f = FLIGHTS[name]!;
-  await app.js(`(async () => { __bh.setDate(Date.UTC(2026, 9, 1, 12)); __bh.preset(${JSON.stringify(f.scene)}); ${f.setup}; return 0 })()`);
+  await app.js(`(async () => { __bh.setDate(Date.UTC(2026, 9, 1, 12)); ${flightScene(f)}; ${f.setup}; return 0 })()`);
   await app.waitFor("__bh.renderer.earthSettled", 120_000);
 };
 

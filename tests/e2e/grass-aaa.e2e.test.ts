@@ -49,7 +49,7 @@ async function settle(app: App) {
 test.skipIf(!E2E)(
   "a meadow full of life: dense, bounded per level, cheap on the GPU, without error",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 1280, height: 720, tiles: true });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 1280, height: 720, tiles: true });
     try {
       await app.js(`(()=>{${SETUP}const e=__bh.camera.character.start('earth',44.2,4.15);__bh.step(0);__bh.touch();return e;})()`);
       // (the scene round where he stands: the one asked for the camera there, not a scene drawn before)
@@ -117,7 +117,7 @@ test.skipIf(!E2E)(
 test.skipIf(!E2E)(
   "every kind where it grows: crops in rows, wetland reeds, scrub, forest floor (those found within 2 km)",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 1280, height: 720, tiles: true });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 1280, height: 720, tiles: true });
     try {
       // (the Bourget's plain: fields; the Cévennes: scrub, forest — each kind looked for round both)
       const found: Record<string, unknown> = {};
@@ -165,7 +165,7 @@ test.skipIf(!E2E)(
 test.skipIf(!E2E)(
   "footprints: a real walk presses the grass down behind the astronaut, and it rises again",
   async () => {
-    const app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 1280, height: 720, tiles: true });
+    const app = await App.boot({ hash: `scene=${encodeURIComponent("game:world")}`, width: 1280, height: 720, tiles: true });
     try {
       await app.js(`(()=>{${SETUP}const e=__bh.camera.character.start('earth',44.2,4.15);__bh.step(0);__bh.touch();return e;})()`);
       await app.waitFor("__bh.renderer.earthScenery.contact && !__bh.renderer.earthScenery.pending", 180_000);

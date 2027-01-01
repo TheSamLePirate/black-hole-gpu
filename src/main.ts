@@ -90,6 +90,7 @@ import { BuildingJoins } from "./gis/building-join";
 import { BuildingKeep } from "./gis/building-keep";
 import { BUILDING_SELECTED, BuildingPaint, BuildingSelection } from "./gis/buildings";
 import { bdtopoUrl } from "./system/bdtopo";
+import { notableTowerMaskRings } from "./system/bridge-catalogue";
 import { setBuildingMasks } from "./system/building-masks";
 import { lighthouseMarks, lighthouseMaskRings } from "./controller/lighthouses";
 import { launchSound } from "./controller/launchcine";
@@ -312,7 +313,7 @@ import { PhotoMode } from "./ui/photo";
 import { TB_ICONS, TopBar, modeName } from "./ui/topbar";
 import { fmtLatLon, greatCircle } from "./game/geo";
 import { hudKindName, nextHudKind } from "./game/hudkind";
-import { GAME_MODES, baseMode, modeOf, planMode, type GameMode, type ModeState, type ModeStep } from "./game/modes";
+import { GAME_MODES, baseMode, craftHere, modeOf, planMode, type GameMode, type ModeState, type ModeStep } from "./game/modes";
 import { POSE_KEYS } from "./controller/util";
 import { fallingW, nameOf, poseOf } from "./controller/wingmen";
 import { readPrefs, writePrefs } from "./game/prefs";
@@ -322,6 +323,7 @@ import {
   BODY_NAMES,
   bodyCentre,
   bodyDisc,
+  discBehind,
   bodyLook,
   craftRadius,
   craftSubjects,
@@ -366,7 +368,7 @@ import { drawChartLabels } from "./ui/skylabels";
 import { SkyPanel } from "./ui/skypanel";
 import {
   defaultSettings,
-  EARTH_WORLD_SCENE,
+  GAME_WORLD,
   SOHO_SCENE,
   isGameWorld,
   presets,
@@ -2453,6 +2455,9 @@ async function main() {
    * the light's time and the refraction (targeting.ts bodyDisc), in front of the camera; none off our side (from an orbit, another
    * world: drawn so while the sky's rays are a block apart — renderer.dispatchTrace).
    */
+  // (the worlds near enough to hide a disc — two degrees across and more —, looked for 4 times a second: 27 of them, 0.35 ms)
+  let hiders: { id: Body; gas: boolean }[] = [];
+  let hidersAt = 0;
   function skyDiscsNow(): { x: number; y: number; r: number; moon: boolean }[] {
     const view = camera.viewSettings();
     const cam = cameraFrame(view);
@@ -2465,11 +2470,24 @@ async function main() {
     // (the Moon near the Sun's disc — an eclipse, from its first contact's approach —: the Sun's rectangle out to 4 of its
     // radii, its corona there at one ray a pixel; beyond, faint, the sky's)
     const eclipse = !!moon && !!sun && Math.acos(Math.min(1, dot(moon.look, sun.look))) < 1.5 * (moon.radius + sun.radius);
+    const now = performance.now();
+    if (now - hidersAt > 250) {
+      hidersAt = now;
+      hiders = SOLAR_BODIES.filter((b) => b.id !== "sun" && (bodyDisc(view, cam, b.id as Body, sim.time)?.radius ?? 0) > 0.017).map(
+        (b) => ({
+          id: b.id as Body,
+          gas: b.surface === "gas",
+        }),
+      );
+    }
+    const worlds = hiders.map((w) => ({ ...w, disc: bodyDisc(view, cam, w.id, sim.time) }));
     for (const [id, d] of [
       ["moon", moon],
       ["sun", sun],
     ] as const) {
       if (!d) continue;
+      // (behind the world by the camera: nothing of it to draw)
+      if (worlds.some((w) => w.id !== id && w.disc && discBehind(d, w.disc, w.gas))) continue;
       const f = dot(d.look, cam.fwd);
       if (f <= 0.05) continue;
       out.push({
@@ -2563,19 +2581,23 @@ async function main() {
     }
     // (another player followed: the scene is our own flight's)
     toolsHeld?.back();
-    currentScene = presets[name] ? name : null;
+    currentScene = presets[name] && name !== GAME_WORLD ? name : null;
     if (camera.spectating) setSpectator(false);
+    // (a craft lost before it: over with, its screen too — it stayed over the view, « CRAFT LOST » on a planet looked at)
+    if (ownLoss.placed()) camera.airFlight.failure = null;
     renderer.resetTemporal(); // (another scene: no history carried into it)
     const { time, mission: withMission, pose, issDistance, issOffset, issDay, fall, ...preset } = presets[name] ?? {};
     const kept = exposedForOurSide ? KEEP_ON_PRESET.filter((k) => k !== "exposure" && k !== "bgIntensity") : KEEP_ON_PRESET;
     const keep = Object.fromEntries(kept.map((k) => [k, settings[k]]));
     exposedForOurSide = pose !== undefined;
-    // (a scene is a cut: its view placed as it is, not turned to from the one before)
-    camera.rig.cut = true;
+    // (a scene is a cut: its view placed as it is, not turned to from the one before, by its own world)
+    camera.sceneCut();
     mission.stop();
     // (a scene without the ship: the view is placed, not falling)
     if (!(preset.ship ?? settings.ship) && (camera.piloting || camera.gravity)) camera.setPilot(false);
     Object.assign(settings, defaultSettings(), keep, preset);
+    // (a scene looked at says how its camera is held: held so, the last one's turn and fall ended)
+    if (!settings.ship && settings.rotation !== "orbit") camera.setRotation(settings.rotation);
     // (the craft the scene flies: its attach points — fleetStart below places the others)
     fleet.active = settings.vessel;
     camera.craftMounts(settings.vessel);
@@ -2797,8 +2819,17 @@ async function main() {
     },
     "btn-jet": () => toggle("jet"),
     "btn-ship": () => {
+      // (taken on the spot: one that flies there — game/modes.ts craftHere)
+      if (!settings.ship) {
+        settings.vessel = fleet.active = craftHere(settings.vessel, camera.geoNow()?.alt ?? null);
+        camera.craftMounts(settings.vessel);
+      }
       toggle("ship");
-      panel.toast(settings.ship ? tf("Ranger: {0}", MOUNTS[settings.shipMount as Mount]?.label ?? "") : t("Ranger off"));
+      panel.toast(
+        settings.ship
+          ? `${VESSELS[settings.vessel].name} · ${MOUNTS[settings.shipMount as Mount]?.label ?? ""}`
+          : t("No craft: the free camera"),
+      );
     },
     "btn-cinema": () => {
       toggle("cinematic");
@@ -6500,6 +6531,8 @@ async function main() {
       );
     } else if (m === "photo") topBar.setContext(t("Photo"), tf("Esc: back to {0}", modeName(baseMode(modeState()))));
     else topBar.setContext("");
+    // (a view without a craft: the tab that takes one says so)
+    topBar.setTake(m === "free" && !settings.ship);
     topBar.setIcon("btn-sound", settings.sound ? TB_ICONS.sound : TB_ICONS.mute, !settings.sound);
     // (the tabs a change would refuse now: dimmed, the reason in their tips)
     const st = modeState(true);
@@ -9192,7 +9225,7 @@ async function main() {
       currentScene = null;
     }
     // (the same world the title's Earth flight is compiled ahead in — settings.ts gameWorldSettings, renderer.prewarmEarthFlight)
-    if (!isGameWorld(settings)) applyPreset(EARTH_WORLD_SCENE);
+    if (!isGameWorld(settings)) applyPreset(GAME_WORLD);
   }
   /**
    * The ship placed — the Place panel, the Atlas, TARS: one way. A mission running ended, the game's world loaded,
@@ -9530,12 +9563,16 @@ async function main() {
   // (the game's buildings under the objects standing on the ground left out — system/building-masks.ts —, their cells put again
   // when the outlines change; none while no object is drawn)
   // (PLAN-PHARES-AAA PH6: the lighthouses' towers drawn mask the buildings under their foot too — controller/lighthouses.ts)
+  const bridgeTowerRings = notableTowerMaskRings();
   const gisMask = (rings: [number, number][][], overlap: boolean[] = []) => {
     // (and the launch pads theirs: today's buildings on their mounds and ramps — controller/launchpad.ts)
-    const lh = [...lighthouseMaskRings(), ...padMaskRings(camera.viewController()), ...sohoMaskRings()];
-    const touched = lh.length
-      ? setBuildingMasks([...rings, ...lh], [...overlap, ...rings.slice(overlap.length).map(() => false), ...lh.map(() => false)])
-      : setBuildingMasks(rings, overlap);
+    // (and the famous bridges' towers: the data have them as buildings — system/bridge-catalogue.ts)
+    // — these leave out the buildings alone: the trees at a tower's foot and the deck's lamps stay)
+    const own = [...rings, ...lighthouseMaskRings(), ...padMaskRings(camera.viewController()), ...sohoMaskRings()];
+    const touched = setBuildingMasks([...own, ...bridgeTowerRings], overlap, [
+      ...own.map(() => false),
+      ...bridgeTowerRings.map(() => true),
+    ]);
     if (touched) renderer.remaskBuildings(touched);
   };
   // (PLAN-PHARES-AAA PH2: the lighthouses' verbs — __bh.lighthouses, TARS's `lighthouses`, the card —, one object)
@@ -14527,15 +14564,21 @@ async function main() {
           etaS: ww.etaS,
           channel: railChannel,
           look: railChannel === "cockpit" ? [settings.shipLookYaw, settings.shipLookPitch] : [railView.yaw, railView.pitch],
+          roll: railChannel === "free" ? railView.roll : undefined,
           // (the player's last input — a drag, a key, a stick: the camera's activity, on the frame's clock)
           inputAt: camera.activity ?? null,
         });
         if (railLook && railChannel === "cockpit") camera.setLook(railLook[0], railLook[1]);
-        else if (railLook && railChannel === "free" && (railLook[0] !== railView.yaw || railLook[1] !== railView.pitch)) {
+        else if (
+          railLook &&
+          railChannel === "free" &&
+          (railLook[0] !== railView.yaw || railLook[1] !== railView.pitch || (waitRail.roll ?? railView.roll) !== railView.roll)
+        ) {
           // (written where the view is drawn from: in the page's settings while the spectator is out, the rail turned the craft's
           // own view instead, and the spectator's view came back to its own as the flight ran again — wait-rail e2e, 16 Dec 2026)
           railView.yaw = railLook[0];
           railView.pitch = railLook[1];
+          railView.roll = waitRail.roll ?? railView.roll;
           touch();
         }
         // (D1 — the environment: the class of scene whose costs look alike, the unit of a machine's profile — read, applied later)
