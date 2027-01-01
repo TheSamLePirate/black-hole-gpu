@@ -165,12 +165,28 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 
 ## Carte graphique perdue sous Linux (30 décembre 2026, `kerr-cloud`)
 
-**État au 31 décembre 2026, travail en pause (Sam, 06:03, Paris).** Rien n'est réparé. **`kerr-cloud` n'existe plus** : machine, disque et règle de pare-feu supprimés le 31 décembre à 04:29 (Paris). La durée et le coût de la recherche sont donc **à recalculer** : la recréer et la réinstaller compte dedans. Aucune création sans l'accord de Sam pour cette séance.
+**État au 31 décembre 2026, travail en pause (Sam, 06:03, Paris).** Rien n'est réparé. **`kerr-cloud` n'existe plus** : machine, disque et règle de pare-feu supprimés le 31 décembre à 04:29 (Paris). La recréer et la réinstaller compte dans la durée, recalculée plus bas. Aucune création sans l'accord de Sam pour cette séance.
 - **À faire, dans l'ordre** : (1) la répétition complète avec un faux coupable sur kerr-mini (`orbit-hunt.ts --rehearse --step-s 5 --pretend normal`, rejoué jusqu'à « DONE »), jamais jouée depuis les corrections ; (2) le plan chiffré pour Sam, avec arrêt à heure fixe et suppression de la machine et du disque ; (3) son accord.
 - **Durée de la recherche seule** (calculée, 45 s par essai supposées) : 9 à 12 min pour un coupable, 21 en général et 30 au pire pour deux. S'y ajoutent l'installation, la compilation et l'essai du remède.
 - **Ce que la session du cloud a relevé dans ses journaux** (21 au 31 déc.) : création au premier SSH 47 s, installation 3 min 20, sans redémarrage (mesurés ; les « 8 min » de CLOUD-GPU sont faux) ; noyau modifié à recompiler, 29 à 114 s ; premier lancement à froid, durée réelle pas mesurée, 9 à 11 min annoncées par le jeu. Pilote, serveur X et Chrome suffisent, jamais `--headless` ; garder tout de même l'installation entière, l'orbite n'a été essayée qu'ainsi.
 - **Piège** : le port 3078 est un miroir du site du jour, qui a changé. Pour refaire tomber la version intacte, mettre ses fichiers dans `remplace/` et prendre 3077.
-- **Tarif** : environ 0,70 € de l'heure hors taxes en spot selon notre doc ; aucun prix officiel propre à la Belgique trouvé. `cloud-gpu.ts destroy` dit « deleted » même si Google refuse : vérifier par les listes de `gcloud`. Une machine reprise par Google est arrêtée, pas supprimée.
+- **Tarifs** lus le 1er janvier 2027 sur les pages de Google, Belgique (`europe-west1`), hors taxes : machine `g2-standard-8` en spot, carte L4 comprise, 0,561 $ de l'heure ([spot](https://cloud.google.com/spot-vms/pricing)) ; disque équilibré, 0,10 $ par Gio et par mois, soit 0,01 $ de l'heure pour 60 Go
+  ([disques](https://cloud.google.com/compute/disks-image-pricing)) ; adresse, 0,0025 $ de l'heure. La carte en version « poste de travail » est affichée à 0,617 $ de l'heure hors spot ; **la page ne dit pas ce qu'elle ajoute à une machine en spot** : de 0,57 $ de l'heure au moins à 1,19 $ au plus.
+- **Séance proposée à Sam** (rien de créé sans son accord), horloge lancée à la création, **machine et disque supprimés à 75 min, fini ou non** : coût de 0,7 à 1,5 $ hors taxes.
+
+  | Étape | Durée | D'où vient le chiffre |
+  |---|---|---|
+  | création, premier SSH | 1 min | mesuré, 47 s (21 déc.) |
+  | pilote, serveur X, Chrome, le reste | 4 min | mesuré, 3 min 20 (21 déc.), Tailscale en plus |
+  | dépôt des scripts, tunnel | 1 min | supposé |
+  | premier lancement du jeu, à froid | 12 min réservées | **jamais mesuré** ; le jeu annonçait 9 à 11 min |
+  | recherche : un coupable / deux | 9 à 12 / 21 en général, 30 au pire | calculé, 45 s par essai supposées |
+  | essai du remède, trois fois | 7 min | calculé, 145 s par essai |
+  | copie des résultats, suppression, listes vérifiées | 3 min | suppression mesurée, 5 s ; le reste supposé |
+  | **total** | **40 min au mieux, 58 au pire** | 17 min de marge avant l'arrêt |
+
+  Si le noyau avec ses interrupteurs ne perd pas la carte, la recherche passe aux compteurs (145 s par essai, 26 min au pire) et peut ne pas finir. Premier contrôle de la séance : la version du site bloque-t-elle encore la carte ? Sinon, tout s'arrête là.
+- `cloud-gpu.ts destroy` dit « deleted » même si Google refuse : vérifier par les listes de `gcloud`. Une machine reprise par Google est arrêtée, pas supprimée.
 - **Une vérification fausse, corrigée** : dans la nuit, les interrupteurs de la recherche avaient été dits bons sur des images vides. Chacun a maintenant son témoin (`scripts/orbit-switches.ts`, monde arrêté, le sol gris là où une pièce coupée est atteinte) : 19 changent 96 % de l'image et la rendent telle quelle une fois remis. Les 5 autres (pente fine, matière, mer, ville, déformation) ne sont jamais atteints dans cette vue : la recherche les laisse de côté (`orbit-search.ts` `NOT_MET`).
 - **La scène** : celle du site a changé d'heure et perdu son appareil (`38214683e`) ; l'outil ouvre « Earth: the Himalaya from orbit · aboard », la même vue que le 30 décembre, comparée en image.
 

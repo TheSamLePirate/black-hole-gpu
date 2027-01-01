@@ -88,7 +88,8 @@ try {
   await c.send("Page.addScriptToEvaluateOnNewDocument", { source: await guardPage(arg, has) });
   const url = here?.url ?? arg("url", "https://samlepirate.org/");
   note({ what: "opening", url });
-  await c.game(url, "Earth: the Himalaya from orbit · aboard", "true").catch(async (e: Error) => {
+  // (--scene "Earth: the Himalaya from orbit": a site of before 31 Dec 2026, where the plain scene had the Ranger)
+  await c.game(url, arg("scene", "Earth: the Himalaya from orbit · aboard"), "true").catch(async (e: Error) => {
     throw new Error(
       `${e.message} — ${await c!.js("JSON.stringify([__loops.failed, document.querySelector('#error .sf-cause pre')?.textContent?.slice(0, 600)])", 9000).catch(String)}`,
     );

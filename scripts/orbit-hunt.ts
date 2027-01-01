@@ -65,7 +65,7 @@ const how =
         "--guard-in",
         JSON.stringify({ in: t.in.flatMap((f) => LOOPS[f]!), rest: t.in.includes("rest"), known }),
       ];
-const pass = ["port", "url", "gpu", "step-s"].flatMap((k) => (arg(k, "") ? [`--${k}`, arg(k, "")] : []));
+const pass = ["port", "url", "gpu", "step-s", "compile-s", "scene"].flatMap((k) => (arg(k, "") ? [`--${k}`, arg(k, "")] : []));
 const cdp = [`${import.meta.dir}/orbit-cdp.ts`, `${import.meta.dir}/orbit-cdp.js`].find((f) => existsSync(f))!;
 const xids = () =>
   existsSync(arg("kernel-log", "/nowhere")) ? (readFileSync(arg("kernel-log", ""), "utf8").match(/Xid/g)?.length ?? 0) : 0;
