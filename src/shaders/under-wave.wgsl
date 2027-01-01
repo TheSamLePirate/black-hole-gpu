@@ -124,21 +124,23 @@ fn skyAt(d: vec3f) -> vec3f {
   return max(c, vec3f(0.0)) + u.beam.rgb * 0.35 / (2.0 * PI * wide) * exp(-(1.0 - near) / wide);
 }
 // The surface from below, along `dir` (up), a place `p` on it.
-fn underside(w: Water, dir: vec3f, p: vec2f, foot: f32, far: f32) -> vec3f {
+fn underside(w: Water, dir: vec3f, p: vec2f, foot: f32, far: f32, seed: vec2f) -> vec3f {
   let r = ripples(p, foot);
   let n = normalize(vec3f(-r.x, 1.0, -r.y));
-  // (facets finer than a pixel: the window's edge spread by them, two of them read)
-  let spread = sqrt(r.w) + 0.012;
+  // (facets finer than a pixel, and the chop these trains have not: the window's edge spread by them, six of them read, drawn apart from one
+  // pixel to the next — two alone drew it twice)
+  let spread = sqrt(r.w) + 0.03;
+  let draw = fract(52.9829189 * fract(dot(floor(seed), vec2f(0.06711056, 0.00583715))));
   var c = vec3f(0.0);
-  for (var k = 0; k < 2; k++) {
-    let m = normalize(n + select(-1.0, 1.0, k == 1) * spread * normalize(vec3f(dir.x, 0.0, dir.z) + vec3f(1e-4, 0.0, 0.0)));
+  for (var k = 0; k < 6; k++) {
+    let m = normalize(n + ((f32(k) + draw) / 3.0 - 1.0) * spread * normalize(vec3f(dir.x, 0.0, dir.z) + vec3f(1e-4, 0.0, 0.0)));
     let cosine = max(dot(dir, m), 0.002);
     let mirror = fresnelUp(cosine);
     let bent = sqrt(max(1.0 - IOR * IOR * (1.0 - cosine * cosine), 0.0));
     let t = IOR * dir + (bent - IOR * cosine) * m;
     let back = dir - 2.0 * cosine * m;
     // (the light of the sky squeezed into a smaller cone)
-    c += 0.5 * (IOR * IOR * (1.0 - mirror) * skyAt(normalize(vec3f(t.x, abs(t.y) + 0.02, t.z)))
+    c += (1.0 / 6.0) * (IOR * IOR * (1.0 - mirror) * skyAt(normalize(vec3f(t.x, abs(t.y) + 0.02, t.z)))
       + mirror * haze(w, normalize(vec3f(back.x, -abs(back.y) - 0.01, back.z)), 0.0, 400.0, 1.0).light);
   }
   return c;
@@ -164,13 +166,14 @@ fn grains(dir: vec3f) -> f32 {
 // Shafts of light: how much of it the ripples gather over a place under the surface (1: as much as falls), less of it deeper and farther.
 fn gathered(w: Water, q: vec3f, depth: f32, foot: f32) -> f32 {
   let p = u.place.xy + q.xz + w.sun.xz * (depth / w.sun.y);
-  let h = 0.35;
-  let a = ripples(p + vec2f(h, 0.0), foot + 0.3);
-  let b = ripples(p - vec2f(h, 0.0), foot + 0.3);
-  let c = ripples(p + vec2f(0.0, h), foot + 0.3);
-  let d = ripples(p - vec2f(0.0, h), foot + 0.3);
+  // (the waves of some metres alone: the shorter ones' net is gone a metre down, and would blur the shafts of the others)
+  let h = 0.5;
+  let a = ripples(p + vec2f(h, 0.0), foot + 0.8);
+  let b = ripples(p - vec2f(h, 0.0), foot + 0.8);
+  let c = ripples(p + vec2f(0.0, h), foot + 0.8);
+  let d = ripples(p - vec2f(0.0, h), foot + 0.8);
   let curve = (a.x - b.x + c.y - d.y) / (2.0 * h);
-  return clamp(1.0 / max(1.0 + 0.25 * min(depth, 7.0) * curve, 0.3), 0.35, 2.6);
+  return clamp(1.0 / max(1.0 + 0.5 * min(depth, 7.0) * curve, 0.3), 0.35, 2.6);
 }
 @fragment fn fs(v: V) -> @location(0) vec4f {
   let ray = u.ahead.xyz + u.right.xyz * v.ndc.x + u.up.xyz * v.ndc.y;
@@ -188,7 +191,7 @@ fn gathered(w: Water, q: vec3f, depth: f32, foot: f32) -> f32 {
   if (dir.y > 1e-3) {
     reach = min(depth / dir.y, 400.0);
     if (reach < 400.0) {
-      behind = underside(w, dir, u.place.xy + dir.xz * reach, reach * u.place.z / max(dir.y, 0.05), reach);
+      behind = underside(w, dir, u.place.xy + dir.xz * reach, reach * u.place.z / max(dir.y, 0.05), reach, v.at.xy);
     }
   }
   // (the shafts: read at six places of the first metres, where they show)
@@ -201,8 +204,10 @@ fn gathered(w: Water, q: vec3f, depth: f32, foot: f32) -> f32 {
   }
   // (the mean of six places evens them: their contrast given back)
   let shaft = max(1.0 + 2.2 * (open / 6.0 - 1.0), 0.15);
-  let h = haze(w, dir, depth, reach, mix(1.0, shaft, exp(-0.05 * depth)));
-  var c = h.light + h.keep * behind;
+  let lit = mix(1.0, shaft, exp(-0.05 * depth));
+  let h = haze(w, dir, depth, reach, lit);
+  // (the light scattered again and again keeps a part of them: seen level, it is most of what the water sends)
+  var c = h.light * mix(1.0, lit, 0.35) + h.keep * behind;
   c += (w.beam * 0.35 + w.sky) * exp(-w.fade * depth) * (0.10 * grains(dir));
   // (used to the water's colour; nothing redder by that than it is, or what is white a metre away would be pink — below-wgsl.js under_used)
   let to = c * u.used.rgb;
