@@ -44,7 +44,9 @@ test.skipIf(!E2E)(
       expect(await drawn()).toBeNull();
 
       await scene();
-      await app.js(`(__bh.settings.ship = true, __bh.touch(), 1)`);
+      // (no damage: the sea breaks it up, and the loss stops the clock)
+      await app.js(`(Object.assign(__bh.settings, { damage: false, ship: true }), __bh.touch(), 1)`);
+      await Bun.sleep(600);
       expect(await goesBy()).toBe(0);
 
       await scene();

@@ -3302,7 +3302,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2027-01-01T17:41:46Z sur `748fbc3cf` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2027-01-01T17:45:40Z sur `f65766f71` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **186 sites de création de pipeline** (126 rendu, 60 calcul, dont 142 asynchrones) et 74 `createShaderModule` dans 57 fichiers ; **74 programmes WGSL** (37 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **87 libellés de passes** du profileur GPU (+ 23 sites à libellé dynamique).
 
@@ -3429,10 +3429,10 @@ _Généré le 2027-01-01T17:41:46Z sur `748fbc3cf` (arbre de travail). Ne pas é
 | `src/renderer.ts:2283` | compute async | — | — |
 | `src/renderer.ts:8408` | compute async | — | `ep` |
 | `src/renderer.ts:9438` | compute async | `earth water: tiles` | — |
-| `src/renderer.ts:14264` | compute async | `cloudShadow` | `cloudShadow` |
-| `src/renderer.ts:14347` | compute async | `cloudLightVolume` | `cloudLightVolume` |
-| `src/renderer.ts:14430` | compute async | `skyAmbient` | `skyAmbient` |
-| `src/renderer.ts:17730` | compute async | `precision probe` | `probe` |
+| `src/renderer.ts:14265` | compute async | `cloudShadow` | `cloudShadow` |
+| `src/renderer.ts:14348` | compute async | `cloudLightVolume` | `cloudLightVolume` |
+| `src/renderer.ts:14431` | compute async | `skyAmbient` | `skyAmbient` |
+| `src/renderer.ts:17731` | compute async | `precision probe` | `probe` |
 | `src/scanner/pass.ts:261` | compute async | `scanner` | `scan` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
 | `src/sea/near-sea.ts:573` | compute async | — | — |
@@ -3699,18 +3699,18 @@ _Généré le 2027-01-01T17:41:46Z sur `748fbc3cf` (arbre de travail). Ne pas é
 | `depth of field` | `src/renderer.ts:11085` | 1 |
 | `lens flare meter` | `src/renderer.ts:11095` | 1 |
 | `light meter` | `src/renderer.ts:11121` | 1 |
-| `display` | `src/renderer.ts:13695` | 2 |
-| `clouds' shadow map` | `src/renderer.ts:14297` | 1 |
-| `clouds' light volume` | `src/renderer.ts:14379` | 1 |
-| `sky ambient` | `src/renderer.ts:14462` | 1 |
-| `clouds' history` | `src/renderer.ts:15594` | 1 |
-| `body raster heights` | `src/renderer.ts:16344` | 1 |
-| `scenery raster cull` | `src/renderer.ts:16659` | 1 |
-| `ground occlusion` | `src/renderer.ts:16715` | 1 |
-| `trees' shadow map` | `src/renderer.ts:16720` | 1 |
-| `horizon bake` | `src/renderer.ts:17027` | 1 |
-| `gis drape` | `src/renderer.ts:17230` | 1 |
-| `gis lines` | `src/renderer.ts:17247` | 1 |
+| `display` | `src/renderer.ts:13696` | 2 |
+| `clouds' shadow map` | `src/renderer.ts:14298` | 1 |
+| `clouds' light volume` | `src/renderer.ts:14380` | 1 |
+| `sky ambient` | `src/renderer.ts:14463` | 1 |
+| `clouds' history` | `src/renderer.ts:15595` | 1 |
+| `body raster heights` | `src/renderer.ts:16345` | 1 |
+| `scenery raster cull` | `src/renderer.ts:16660` | 1 |
+| `ground occlusion` | `src/renderer.ts:16716` | 1 |
+| `trees' shadow map` | `src/renderer.ts:16721` | 1 |
+| `horizon bake` | `src/renderer.ts:17028` | 1 |
+| `gis drape` | `src/renderer.ts:17231` | 1 |
+| `gis lines` | `src/renderer.ts:17248` | 1 |
 | `ship: shadow on the sea` | `src/ship.ts:3349` | 1 |
 | `ship probe: mips` | `src/ship.ts:3368` | 1 |
 | `ship probe: GGX` | `src/ship.ts:3380` | 1 |
@@ -3742,19 +3742,19 @@ Libellés dynamiques (calculés à l'exécution) :
 - `src/renderer.ts:9356` — `label`
 - `src/renderer.ts:9357` — `label`
 - `src/renderer.ts:10863` — `label`
-- `src/renderer.ts:11603` — `name`
-- `src/renderer.ts:11631` — `name`
-- `src/renderer.ts:11671` — `name`
-- `src/renderer.ts:11745` — `name`
-- `src/renderer.ts:11827` — `name`
-- `src/renderer.ts:14820` — `label`
-- `src/renderer.ts:15506` — `label`
-- `src/renderer.ts:16350` — `label`
-- `src/renderer.ts:16395` — `label`
-- `src/renderer.ts:16688` — `label`
-- `src/renderer.ts:16746` — `label`
-- `src/renderer.ts:17880` — `label`
-- `src/renderer.ts:17890` — `label`
+- `src/renderer.ts:11604` — `name`
+- `src/renderer.ts:11632` — `name`
+- `src/renderer.ts:11672` — `name`
+- `src/renderer.ts:11746` — `name`
+- `src/renderer.ts:11828` — `name`
+- `src/renderer.ts:14821` — `label`
+- `src/renderer.ts:15507` — `label`
+- `src/renderer.ts:16351` — `label`
+- `src/renderer.ts:16396` — `label`
+- `src/renderer.ts:16689` — `label`
+- `src/renderer.ts:16747` — `label`
+- `src/renderer.ts:17881` — `label`
+- `src/renderer.ts:17891` — `label`
 - `src/sea/near-sea.ts:883` — `label`
 - `src/ship.ts:1400` — `label`
 
@@ -3795,7 +3795,7 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | giant cloud formations | `src/noise3d.ts:405` |
 | render pass | `src/renderer.ts:6568` |
 | compute pass | `src/renderer.ts:10553` |
-| compute pass | `src/renderer.ts:17750` |
+| compute pass | `src/renderer.ts:17751` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | compute pass | `src/sea/fft-gpu.ts:283` |
 | render pass | `src/ship.ts:5219` |

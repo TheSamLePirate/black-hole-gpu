@@ -463,6 +463,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   passe, tout en pleine définition dans deux images, prenait 1,3 à 2,8 ms, elle en prend 0,3 à 0,6 (M1 Max, seule, hors du jeu).
 - Preuves (M1 Max) : traversée à vitesse réelle sans capture, 120 images/s, 17 ms au pire, 9,4 ms autour de l'entrée et de la sortie ; coût dans le jeu sans chrono
   GPU 0,5 ms, bruit 1,3 ms, à quatre fois les pixels du jeu ; 10 tests, dont le saut des rides remis qui rougit. Ces deux mesures sont d'avant les douze facettes.
+- À la caméra libre seule : rien sur les autres mondes, ni pour un appareil, ni pour un marcheur, dont la caméra passait sous la pente de la vague
+  (`tests/e2e/under-wave.e2e.test.ts`, avec la caméra libre comme témoin).
 - Limites : kerr-mini non mesuré ; un coin gris au bord de l'eau toute proche et le grain de la mer vue de dehors, au registre.
 - Prochaine étape : le relief fin au zoom.
 

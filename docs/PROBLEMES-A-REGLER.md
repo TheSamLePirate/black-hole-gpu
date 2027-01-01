@@ -9,6 +9,11 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **En attendant** : lancer l'e2e dans `lab-run`, avec `KERR_CHROME_LOCK=0` pour lui seul ; le délai ne court alors qu'une fois la place obtenue. **Piste** : prendre le verrou avant le test, ou ne pas compter l'attente. **Corrigé par le lot OR0** : le verrou est pris avant le premier test (`tests/e2e/lib/live-preload.ts`), le cas et son contraire dans `tests/lab-run.test.ts` ; vu sur un vrai e2e (`pause`, 9 min d'attente, vert). **Reste** : la durée écrite au journal des verdicts compte l'attente ; à séparer avec les reçus (lot OR1).
 - **Voisin, corrigé par la session Cartes** (`562eba058`, `feat/cadrages`, en ligne avec son prochain envoi) : un e2e lancé dans `lab-run` attendait le verrou tenu par son propre parent.
 
+## Étretat : des falaises vertes, à revoir avec l'IGN permis (1er janvier 2027, M1 Max)
+
+- **Vu** sur `f56397db3` : depuis la mer (49,7125 N, 0,1905 E, 60 m), les falaises sont vertes au lieu de blanches. La vue refusait `data.geopf.fr` : la photo
+  aérienne manquait peut-être, et elle ne prouve donc rien. **À faire** : la même vue avec l'IGN permis.
+
 ## Des mesures de coût lues sur la somme des passes (1er janvier 2027, M1 Max)
 
 - **Vu** : `passesJs` (`tests/e2e/lib/bridge-views.ts`) rend la somme brute des chronos des passes, que plusieurs essais et sondes lisent comme un temps
