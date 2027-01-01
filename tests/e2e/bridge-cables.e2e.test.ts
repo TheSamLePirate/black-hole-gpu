@@ -1,14 +1,15 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
+import { EYE_M, FOV, M_PER_LON, outOfWindow, PLACE, pitchAt, suspenderWindow } from "./lib/bridge-window";
 import { costTold, type NearCost } from "./lib/near-cost";
 import { readPng } from "./lib/png";
 import { type Lines, SHIMMER_MOST, shimmer, uprightLines } from "./lib/thin-lines";
 
 // contract — A famous bridge's suspenders hold as pale whole lines where they are thinner than a pixel (Sam, 31 Dec 2026: « a certaines
 // distances, il sont difficile a voir »). The Golden Gate from the bay at 300, 700, 1 500 and 3 000 m, the clock running, the camera still
-// then gliding at 30 m/s: the suspenders counted against the sky, how red they are and how much of their length is missing, with the old
-// draw (at random by coverage) and the one of today. BC_COST=pont,ville: what it costs, the bridge in
+// then gliding at 30 m/s: the suspenders counted against the sky, each read under its main cable, how red they are and how much of their
+// length is missing, with the old draw (at random by coverage) and the one of today. BC_COST=pont,ville: what it costs, the bridge in
 // view, then the town instead, by the GPU's cycles, each draw first in turn.
 // BC_STAYS=normandie,normandie-loin,tancarville,millau,millau-loin: dense stays, how much they shimmer, their pictures still and gliding. BC_AT=700 keeps some; BC_OUT: the shots' folder (remote-results/bridge-cables).
 // Duration: ~4 min. Done when: at each distance, still and gliding, today's lines have few holes; the old draw's many (the witness).
@@ -28,14 +29,11 @@ const STAYS: Stay[] = (
 ).filter((s) => (process.env.BC_STAYS ?? "").split(",").includes(s.id));
 const SHOTS = 5;
 const W = 1280,
-  H = 720,
-  FOV = 50;
-/** the middle of the window looked at: 240 m north of the south tower, between the deck and the main cable, on the bridge's line */
-const PLACE = { lat: 37.8165, lon: -122.47905 },
-  EYE_M = 75,
-  LOW_M = 90,
-  TOP_M = 125;
-const M_PER_LON = 111_320 * Math.cos((PLACE.lat * Math.PI) / 180);
+  H = 720;
+/** the most of a suspender's length today's draw may miss; the least the old one must be seen to miss from 1 500 m on (the witness). Set
+ *  on 1 Jan 2027 from the pictures of that day read again under the cable (today's 0–3 %, the old 30–50 %), before the run that tries them */
+const HOLES_MOST = 0.1,
+  WITNESS_LEAST = 0.25;
 afterAll(stopServer);
 /** the place's data in, its scenery drawn: asked right after a jump, « settled » is still the place before's, its scenery not made yet */
 const settled = async (app: App, label: string, o: { maxMs: number }) => {
@@ -49,7 +47,9 @@ test.skipIf(!E2E)(
   async () => {
     mkdirSync(OUT, { recursive: true });
     const app = await App.boot({ width: W, height: H, lang: "fr", hash: "scene=game:artemis", tiles: true });
-    const rows: Record<string, unknown>[] = [];
+    const rows: Record<string, unknown>[] = [],
+      astray: string[] = [],
+      ways: Record<string, unknown>[] = [];
     try {
       app.steps([...AT.map((d) => `${d} m`), ...STAYS.map((s) => s.id), ...COST.map((v) => `coût ${v}`)]);
       await app.waitFor("__bh.camera.piloting", 60_000);
@@ -66,31 +66,31 @@ test.skipIf(!E2E)(
         requestAnimationFrame(go); return 1; })()`);
       for (const d of AT) {
         await app.step(`${d} m`);
-        const pitch = (Math.atan2((LOW_M + TOP_M) / 2 - EYE_M, d) * 180) / Math.PI;
+        const pitch = pitchAt(d);
         await app.js(`(Object.assign(__cables, { on: 1, v: 0, n: 0, d: ${d}, pitch: ${pitch} }), 1)`);
         await settled(app, `${d} m`, { maxMs: 60_000 }).catch((x) => console.log(`  (${d} m: ${String(x).slice(0, 160)})`));
         for (const draw of ["random", "today"] as const)
           for (const v of [0, 30]) {
-            await app.js(
-              `(__bh.renderer.sceneryRaster.cablesAtRandom = ${draw === "random"}, Object.assign(__cables, { v: ${v}, n: ${v ? -60 : 0} }), 1)`,
-            );
-            await Bun.sleep(1200);
             const read: Lines[] = [];
             for (let k = 0; k < SHOTS; k++) {
+              // (gliding, each shot from the same start after the same way: five in a row went up to 200 m north on the M1 Max)
+              if (v || !k) {
+                await app.js(
+                  `(__bh.renderer.sceneryRaster.cablesAtRandom = ${draw === "random"}, Object.assign(__cables, { v: ${v}, n: ${v ? -60 : 0} }), 1)`,
+                );
+                await Bun.sleep(1200);
+              }
               const file = `${OUT}/${d}-${draw}-${v ? "gliding" : "still"}${k ? `-${k}` : ""}.png`;
+              const from = await app.js<number>("__cables.n");
               await app.snap(file);
+              const to = await app.js<number>("__cables.n");
               const p = readPng(new Uint8Array(await Bun.file(file).arrayBuffer()));
-              // (the window: 8° each side, the heights between the deck and the main cable; the capture may be at another scale than the page)
-              const f = p.height / 2 / Math.tan((FOV * Math.PI) / 360);
-              const y = (h: number) => p.height / 2 - f * Math.tan(Math.atan2(h - EYE_M, d) - (pitch * Math.PI) / 180);
-              const half = f * Math.tan((8 * Math.PI) / 180);
-              read.push(
-                uprightLines(
-                  p,
-                  { x0: p.width / 2 - half, x1: p.width / 2 + half, y0: y(TOP_M), y1: y(LOW_M) },
-                  Math.max(3, (0.3 * 15.24 * f) / d),
-                ),
-              );
+              // (the capture may be at another scale than the page)
+              const w = suspenderWindow(d, from, to, p.width, p.height);
+              const out = outOfWindow(d, from, to, w.read);
+              if (out) astray.push(`${file.split("/").pop()} : ${out}`);
+              read.push(uprightLines(p, w, w.apart));
+              ways.push({ file: file.split("/").pop(), from: +from.toFixed(1), to: +to.toFixed(1), read: +w.read.toFixed(2) });
             }
             const mean = (g: (r: (typeof read)[number]) => number) => read.reduce((a, r) => a + g(r), 0) / read.length;
             const row = {
@@ -152,7 +152,7 @@ test.skipIf(!E2E)(
       // (the cost, by the GPU's cycles: today's draw first in each pair, then second — a drift of the machine changes sign, a cost does not)
       for (const view of COST) {
         await app.step(`coût ${view}`);
-        const pitch = view === "pont" ? (Math.atan2((LOW_M + TOP_M) / 2 - EYE_M, 700) * 180) / Math.PI : -2;
+        const pitch = view === "pont" ? pitchAt(700) : -2;
         await app.js(
           `(Object.assign(__cables, { on: 1, v: 0, n: 0, d: 700, pitch: ${pitch}, heading: ${view === "pont" ? 270 : 120} }), 1)`,
         );
@@ -176,14 +176,16 @@ test.skipIf(!E2E)(
         await app.stepDone("lu");
       }
       writeFileSync(`${OUT}/cables.json`, JSON.stringify(rows, null, 1));
-      const bad = rows.filter((r) => r.draw === "today" && ((r.holes as number) > 0.35 || (r.lines as number) < 3));
+      writeFileSync(`${OUT}/ways.json`, JSON.stringify(ways, null, 1));
+      expect(astray).toEqual([]);
+      const bad = rows.filter((r) => r.draw === "today" && ((r.holes as number) > HOLES_MOST || (r.lines as number) < 3));
       expect(bad).toEqual([]);
       // (stays that hold still: no more than 3 levels in 255 from an image to the next. Until 1 Jan 2027 also no more than a quarter over the
       // old draw's: Millau at 2 km broke it, 1.3 → 2.4, where its stays went from scattered dots to a whole fan — next to nothing drawn hardly
       // changes, and the rule rewarded it. Left out with the coordinator's agreement; the witness: tests/thin-lines.test.ts. Gliding: not measured)
       expect(rows.filter((r) => r.stays && r.draw === "today" && !((r.shimmer as number) <= SHIMMER_MOST)).map((r) => r.stays)).toEqual([]);
       // (the witness: the reader sees the old draw's holes, from 1 500 m on)
-      expect(rows.filter((r) => r.draw === "random" && (r.d as number) >= 1500 && (r.holes as number) < 0.4)).toEqual([]);
+      expect(rows.filter((r) => r.draw === "random" && (r.d as number) >= 1500 && (r.holes as number) < WITNESS_LEAST)).toEqual([]);
     } finally {
       await app.close();
     }

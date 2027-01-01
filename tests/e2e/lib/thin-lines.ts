@@ -12,8 +12,14 @@ export interface Lines {
 
 const mid = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1] ?? 0;
 
-/** `x0, x1, y0, y1`: the window [px]; `apart`: how far two lines stand at least [px] */
-export function uprightLines(p: Pixels, w: { x0: number; x1: number; y0: number; y1: number }, apart: number, least = 1.5): Lines {
+/** `x0, x1, y0, y1`: the window [px], `top(x)` the first row of a column where a line can be (its cable: nothing is read above, and no
+ *  column left with under a quarter of the window); `apart`: how far two lines stand at least [px] */
+export function uprightLines(
+  p: Pixels,
+  w: { x0: number; x1: number; y0: number; y1: number; top?: (x: number) => number },
+  apart: number,
+  least = 1.5,
+): Lines {
   const x0 = Math.max(0, Math.round(w.x0)),
     x1 = Math.min(p.width, Math.round(w.x1)),
     y0 = Math.max(0, Math.round(w.y0)),
@@ -30,10 +36,12 @@ export function uprightLines(p: Pixels, w: { x0: number; x1: number; y0: number;
     }
     for (let x = 0; x < n; x++) red[y * n + x] = r[x]! - mid(r.slice(Math.max(0, x - 12), x + 13));
   }
-  const col = Array.from({ length: n }, (_, x) => {
+  const first = Array.from({ length: n }, (_, x) => (w.top ? Math.max(0, Math.ceil(w.top(x + x0) - y0)) : 0));
+  const col = first.map((from, x) => {
+    if (w.top && rows - from < Math.max(6, rows / 4)) return -Infinity;
     let s = 0;
-    for (let y = 0; y < rows; y++) s += red[y * n + x]!;
-    return s / Math.max(rows, 1);
+    for (let y = from; y < rows; y++) s += red[y * n + x]!;
+    return s / Math.max(rows - from, 1);
   });
   const at: number[] = [];
   for (const x of col.map((_, i) => i).sort((a, b) => col[b]! - col[a]!)) {
@@ -44,10 +52,12 @@ export function uprightLines(p: Pixels, w: { x0: number; x1: number; y0: number;
     holes = 0;
   for (const x of at) {
     // (a line a pixel wide over two columns, or leaning by one: the reddest of three)
-    const v = Array.from({ length: rows }, (_, y) => Math.max(...[-1, 0, 1].map((d) => red[y * n + Math.min(n - 1, Math.max(0, x + d))]!)));
-    const m = v.reduce((a, b) => a + b, 0) / Math.max(rows, 1);
+    const v = Array.from({ length: rows - first[x]! }, (_, y) =>
+      Math.max(...[-1, 0, 1].map((d) => red[(y + first[x]!) * n + Math.min(n - 1, Math.max(0, x + d))]!)),
+    );
+    const m = v.reduce((a, b) => a + b, 0) / Math.max(v.length, 1);
     contrast += m;
-    holes += v.filter((q) => q < m / 3).length / Math.max(rows, 1);
+    holes += v.filter((q) => q < m / 3).length / Math.max(v.length, 1);
   }
   const k = Math.max(at.length, 1);
   return { count: at.length, contrast: contrast / k, holes: at.length ? holes / k : 1 };
