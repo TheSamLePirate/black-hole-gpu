@@ -102,7 +102,7 @@ test.skipIf(!E2E)(
     expect(got.error).toBeUndefined();
     const out = got.out!;
     // Each place: the GPU's figure among the processor's within so much of it on the ground [m], to `slack` of height. The place is the
-    // same for both, to the millimetre: what is left is the GPU's own rounding, a few centimetres at most.
+    // same for both, to the millimetre: what is left is the GPU's own rounding (2 cm of height at most, measured 1 Jan 2027).
     // (`of`: the GPU's height whole, or the depth of its crevasses alone)
     const faults = (height: (q: V3) => number, within: number, slack: number, of = (i: number) => out[2 * i]!) => {
       let bad = 0,
@@ -127,13 +127,11 @@ test.skipIf(!E2E)(
     };
     const depth = (q: V3) => MANN_CREVASSE_DEPTH * mannCrevasse(q, mannBase(q, mR), 0.05, mR);
     const crack = (i: number) => MANN_CREVASSE_DEPTH * out[2 * i + 1]!;
-    for (const w of [0, 0.02, 0.05, 0.1, 0.2, 0.5]) {
-      const [c, f] = [faults(depth, w, 0.2, crack), faults((q) => relief(SURF.ice, q, mR), w, 0.2)];
-      console.log(
-        `  within ${w} m: the crevasses ${c.bad} apart by over 0.2 m, the worst ${c.worst.toFixed(2)} m; the whole ground ${f.bad}, the worst ${f.worst.toFixed(2)} m`,
-      );
-    }
-    const same = faults(depth, 0.1, 0.2, crack);
+    const whole = faults((q) => relief(SURF.ice, q, mR), 0, 0.5);
+    console.log(
+      `  the whole ground, its older mountains read in float32: the worst ${whole.worst.toFixed(2)} m, ${whole.bad} over half a metre`,
+    );
+    const same = faults(depth, 0, 0.05, crack);
     const cracked = places.filter((_, i) => out[2 * i + 1]! > 0.3).length;
     console.log(
       `  ${places.length} places, ${cracked} in a crevasse on the GPU; apart: ${same.bad}, the worst by ${same.worst.toFixed(2)} m`,
@@ -142,7 +140,7 @@ test.skipIf(!E2E)(
     // (not one: where a wheel may stand)
     expect(same.bad).toBe(0);
     // (the witness: the processor's ground read half a metre beside — about the rounding the mesh had before)
-    const beside = faults((q) => depth(unit([q[0] + 0.5 / mR, q[1], q[2]])), 0.1, 0.2, crack);
+    const beside = faults((q) => depth(unit([q[0] + 0.5 / mR, q[1], q[2]])), 0, 0.05, crack);
     console.log(`  read half a metre beside: ${beside.bad} apart, the worst by ${beside.worst.toFixed(1)} m`);
     expect(beside.bad).toBeGreaterThan(50);
   },
