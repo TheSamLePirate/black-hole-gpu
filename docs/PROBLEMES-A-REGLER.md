@@ -183,7 +183,7 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
   | recherche : un coupable / deux | 9 à 12 / 21 en général, 30 au pire | calculé, 45 s par essai supposées |
   | essai du remède, trois fois | 7 min | calculé, 145 s par essai |
   | copie des résultats, suppression, listes vérifiées | 3 min | suppression mesurée, 5 s ; le reste supposé |
-  | **total** | **40 min au mieux, 58 au pire** | 17 min de marge avant l'arrêt |
+  | **total** | **37 min au mieux, 58 au pire** | 17 min de marge avant l'arrêt |
 
   Si le noyau avec ses interrupteurs ne perd pas la carte, la recherche passe aux compteurs (145 s par essai, 26 min au pire) et peut ne pas finir. Premier contrôle de la séance : la version du site bloque-t-elle encore la carte ? Sinon, tout s'arrête là.
 - `cloud-gpu.ts destroy` dit « deleted » même si Google refuse : vérifier par les listes de `gcloud`. Une machine reprise par Google est arrêtée, pas supprimée.
