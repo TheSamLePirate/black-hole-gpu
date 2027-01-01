@@ -9,7 +9,7 @@ machine. L'outil est [`scripts/cloud-gpu.ts`](../scripts/cloud-gpu.ts). Il insta
 
 ```bash
 bun scripts/cloud-gpu.ts up       # crée la machine, ou la redémarre ; ouvre les ports de Moonlight à l'IP de ce Mac seule
-bun scripts/cloud-gpu.ts setup    # pilote GRID, Xorg, Chrome, Sunshine (≈ 8 min la première fois, puis quelques secondes)
+bun scripts/cloud-gpu.ts setup    # pilote GRID, Xorg, Chrome, Sunshine (3 min 20 la première fois, mesuré le 21 déc. 2026, sans Tailscale ; puis quelques secondes)
 bun scripts/cloud-gpu.ts pair     # appaire Moonlight (une fois par Mac) ; `pair 1234` avec le PIN de la fenêtre de Moonlight
 bun scripts/cloud-gpu.ts tailscale # l'iPad : lien de connexion au réseau Tailscale (une fois par machine), puis l'adresse à saisir
 bun scripts/cloud-gpu.ts play     # Moonlight sur l'app « Kerr », en 1080p à 60 images/s, surcouche de performance affichée
@@ -87,14 +87,15 @@ cette version des scripts, n'a jamais tourné sur une machine neuve** : relire l
 
 ```bash
 bun scripts/cloud-gpu.ts up          # machine neuve, règle de pare-feu à l'adresse de ce Mac (facture dès cet instant)
-bun scripts/cloud-gpu.ts setup       # ≈ 8 min : pilote, écran, Chrome, Sunshine, Tailscale
+bun scripts/cloud-gpu.ts setup       # 3 min 20 mesurées le 21 déc. 2026, sans Tailscale : pilote, écran, Chrome, Sunshine, Tailscale
 bun scripts/cloud-gpu.ts pair        # Moonlight sur ce Mac
 bun scripts/cloud-gpu.ts tailscale   # l'iPad : ouvrir le lien, puis relancer la commande pour lire l'adresse
 bun scripts/cloud-gpu.ts pair 1234 ipad   # le code à quatre chiffres affiché par l'iPad
 bun scripts/cloud-gpu.ts stop        # à la fin de chaque séance
 ```
 
-**Compter ≈ 15 min** en tout (estimé), dont 8 d'installation, plus 2 min de compilation de shaders au premier lancement du jeu.
+**Mesuré le 21 décembre 2026** : 47 s de la création au premier SSH, puis 3 min 20 d'installation, sans redémarrage. La version actuelle du script, avec Tailscale, n'a pas été chronométrée sur une machine neuve. **Jamais mesuré** : le premier
+lancement du jeu à froid ; il annonçait 9 à 11 min de shaders, personne n'a attendu la fin. Les appairages de Moonlight viennent en plus.
 
 | Pièce | Version de la machine d'origine | D'où elle vient, vérifié le 31 déc. 2026 |
 |---|---|---|

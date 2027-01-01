@@ -4,7 +4,7 @@
  *
  *   bun scripts/cloud-gpu.ts up        create the VM (G2 + L4 vWS, spot, Belgium) or start it if stopped; open the
  *                                      Moonlight ports to this Mac's public IP only
- *   bun scripts/cloud-gpu.ts setup     install the GRID driver, Xorg, Chrome, Sunshine on it (idempotent, ~8 min)
+ *   bun scripts/cloud-gpu.ts setup     install the GRID driver, Xorg, Chrome, Sunshine on it (idempotent, 3 min 20 on 21 Dec 2026)
  *   bun scripts/cloud-gpu.ts pair      pair this Mac's Moonlight with the VM's Sunshine (PIN sent over SSH);
  *                                      `pair 1234 ipad`: the PIN another device shows, and the name kept for it
  *   bun scripts/cloud-gpu.ts tailscale join the VM to the tailnet (a sign-in link), for the iPad; then its address

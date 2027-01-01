@@ -105,7 +105,8 @@ export function startRun(req: RunRequest, emit: Emit): Run {
     if (req.hold) args.push("--hold", String(req.hold));
   }
   if (req.each) args.push("--each");
-  args.push(...req.files);
+  // (a person asks, in front of the result: the same red may be played again)
+  args.push("--again", "asked from the dashboard", ...req.files);
   if (req.testName) args.push("-t", req.testName);
   // (the safe names; a promo film's settings, each value checked — one not offered refuses the run, said: PV6)
   const extra = {

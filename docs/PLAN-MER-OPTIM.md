@@ -92,7 +92,39 @@ y paraissent inutiles :
 1. **La finesse ne regarde que la distance à l'horizontale** (`tiles.js`, `water_place`) : des carrés de 12,5 cm jusqu'à 12 m autour de l'œil, même vus de 100 m de haut, où la règle du maillage (un centième de la distance) en demanderait d'un mètre.
 2. **Les carrés à moins de 40 m sont dessinés deux fois**, soulevés pour l'écume en paquets puis à plat, y compris là où il n'y a pas d'écume.
 
-À mesurer avant de coder : le nombre de carrés par vue, et le temps de l'image avec des carrés deux et quatre fois plus larges.
+**Essayé, abandonné** (31 déc. 2026, branche locale `perf/surface`, `cdbed70e8`, jamais envoyée). Les deux ont été écrits avec un levier chacun, puis mesurés sur kerr-mini (run `surface-1`, même page, cinq alternances) :
+
+| Vue | Image | Témoin | 1. finesse selon la hauteur | 2. une seule passe sans écume | les deux |
+|---|---|---|---|---|---|
+| 14 m | 61,4 ms | 0,1 ± 0,2 | −0,4 ± 0,4 | 0,6 ± 0,6 | 1,0 ± 0,5 |
+| 45 m | 61,3 ms | −0,1 ± 0,7 | −1,2 ± 0,3 | 0,2 ± 0,1 | −1,1 ± 0,2 |
+| 110 m | 69,2 ms | −0,3 ± 0,4 | −0,4 ± 0,4 | −0,9 ± 0,8 | 0,0 ± 0,3 |
+
+Gain en ms ; négatif : plus lent. Aucun ne gagne 1 ms, la limite fixée avant la mesure. Il n'y a qu'environ 510 carrés à 14 m et 377 à 110 m : poser le maillage ne coûte presque rien. Les « 14 ms au plus » venaient d'une coupe qui vidait aussi l'eau pour tout ce qui la lit.
+**Même leçon que pour les images réduites** (§3) : une passe vidée n'est pas un plafond. Avant d'écrire un lot, remplacer le travail par un autre qui donne le même résultat, et mesurer cela.
+
+**La fiche refaite, postes tenus** (31 déc. 2026, kerr-mini, runs `tenus-1` et `tenus-2`, e2e `sea-budget`, `BUDGET_HOLD`). Un poste tenu garde son dernier résultat ; ce qui le lit travaille ; un poste dont l'image change est écarté. Plafonds en ms, eau seule (52,6 à 52,9 ms) et plage (65,7 à
+66,8) :
+
+| Poste | Eau seule | Plage |
+|---|---|---|
+| Dessin de l'eau, 13 passes de Three | 21,7 | 19,9 |
+| Formes de l'eau (`look`) | 10,3 | 10,5 |
+| Finition : TAAU, temporel, bloom | 6,4 | 6,5 |
+| Mouvement de l'eau | 5,9 | 5,7 |
+| Sol (`earth lite`) | 5,3 | 16,3 |
+| Reflets, nuages | 1,5 chacun | 1,5 et 1,8 |
+| Tout le relief dessiné | 1,4 | écarté |
+
+- **Les postes ne s'additionnent pas** : dessin de l'eau et formes tenus ensemble, 23,2 ms et non 32. Un lot se juge sur l'image entière.
+- **Ce que sont les 13 passes** (run `passes-3`, mer en 1080×608) : le fond et la scène du jeu recopiée ; dix réductions ; l'eau, le sable mouillé, l'écume et les embruns ; la finition, un triangle plein écran, que Three ouvre en premier.
+- **Les triangles du fond qu'on ne voit pas** : essayé dans la page, abandonné (run `fond-1`, branche locale `perf/fond`). Le fond envoie 524 288 triangles par image. En retirer 90 %, à image identique, rend 0,4 à 0,7 ms en eau seule : sous la limite de 1 ms. Le nombre de triangles ne compte presque pas dans cette mer.
+- **Le travail des pixels** (run `pixels-1`, branche locale `perf/fond`, quatre alternances, eau seule 54,2 ms et plage 66,9) : une couleur unie à la place de celle du fond rend 1,6 ± 0,4 et 1,4 ± 0,3 ms ; à la place de celle de l'eau, 6,4 ± 0,2 et 5,1 ± 0,2 ; les deux, 8,4 et 6,8. Ce sont les plafonds
+  des motifs du fond calculés une fois, et de P4.
+- **La résolution de la mer** (même run) : le temps d'image suit la surface de l'image de la mer. À 50, 60, 75 et 100 % : 41,6, 46,5, 54,2 et 70,2 ms en eau seule ; 55,7, 59,9, 66,9 et 82,7 à la plage. Mer calme, monde arrêté :
+  [les quatre images](progress/mer-proche/resolution-mer-50-60-75-100.jpg), à peine moins nettes. Pas regardé en mouvement ni par grosse mer. Changer le défaut (75 %) revient à Sam.
+- **Le relief caché sous la mer** : clos, 1,4 ms au plus.
+- **Le sol caché** : le petit noyau coûte encore environ 4 ms en eau seule (déduit). Idée notée, pas écrite : décider par tuile de l'écran, avant le pixel, qu'elle est toute en eau.
 
 ## 4. L'ordre proposé à Sam
 
@@ -104,7 +136,7 @@ y paraissent inutiles :
 | P3 | Les formes de l'eau par pixel (`look`) : un noyau par sorte d'eau, calme, écume, rouleau | les deux | 8 à 18 ms | rien, si chaque noyau garde sa formule |
 | P4 | Le dessin de l'eau (la passe de Three) réécrit en WGSL, morceau par morceau | les deux | 3 à 10 ms | rien visé ; long, et c'est la sortie de Three déjà prévue |
 | P5 | L'eau en mouvement, un pas sur deux, l'image entre deux pas interpolée | les deux | 5 à 6 ms sur la Terre | rouleaux moins nerveux ; à montrer en film |
-| P6 | Le lointain : les carrés trop larges pour porter une ride ne la calculent plus | les deux | une part de `far off`, à isoler | rien visé |
+| P6 | ~~Le lointain : les carrés trop larges pour porter une ride ne la calculent plus~~ : **abandonné**, mesuré sous 1 ms (§3) | les deux | — | — |
 | P7 | La finition : TAAU, historique et bloom, communs à tout le jeu | les deux | 5 à 7 ms | tout le jeu : hors de la mer, avec le plan de rendu |
 | P8 | Le sol de la Terre vu de haut, 33 ms à Porquerolles | Terre | 33 ms, géométrie comprise | rien visé ; le plan de rendu a déjà ses lots |
 

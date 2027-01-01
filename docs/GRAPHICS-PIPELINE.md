@@ -1642,6 +1642,9 @@ veut encore et n'a pas ratées, `CellPool.coming` — à KLAX, 15 cellules jamai
 - **`meshVs` / `meshFs` (`scenery-raster.ts`, pipelines inchangés)** : 0xfff3 → code `turbine`, feuille `10 + peinture/16` ;
   0xfff2 → paire ouverte à un pixel au moins (verticale : en travers de la vue ; sinon le long du haut du repère), part de
   couverture gardée par le tirage existant des conducteurs (`v.bridge` 5 → `discard` par couverture, code `turbine`).
+  **31 déc. 2026** : pour ces câbles seuls, un pixel sur trois le long du trait, chacun à son tour (`misc.x`, le numéro de l'image, modulo 4 095),
+  et un tiers des pixels au moins jusqu'à 4 km (`CABLE_LEAST`), nul à 8. Les conducteurs (4) et les poteaux gardent le tirage au hasard. Levier de
+  mesure : `SceneryRaster.cablesAtRandom`.
 - **`shadeLite` (`liteMaterial`)** : palette de 8 peintures lue à la feuille 10…11 dans la branche des pièces peintes
   (International Orange linéaire 0,527/0,037/0,025, béton, blanc, acier sombre, granit, gris-vert, argent, ocre) : `shadeLite` earth-raster 8 793 lignes inlinées au total (8 528 avant la revue).
   +5 lignes inlinées.
