@@ -406,7 +406,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
-### 2027-01-01 21:25 UTC — Trois restes du registre : Zermatt, Étretat, les arbres qui flottent (§7, §8 ; `fix/petits-restes-cartes`)
+### 2027-01-01 20:09 UTC — Hélicoptères : 100 % est un réservoir plein, départ à 50 % (§19 ; `feat/helico-plein`)
+
+- Contribution à la destination : un chiffre affiché dit ce qu'il y a dans l'appareil. Décision de Sam.
+- Réalisé : `vessels.ts` (`tankKg`, `fuelFull`, `startFuel`), la fiche « Préparer un vol », l'accueil, la part que TARS annonce ; guides H145 et EC130, VOL-HELICOPTERES.
+- Preuves : `tests/heli-fuel.test.ts` (réservoirs égaux à ceux des machines, plein en stationnaire sans les mains, masse et autonomie) ; masses 2 712 → 3 073 kg et 2 003 → 2 215 kg.
+- Limites : le départ et les sauvegardes ne changent pas ; les captures des guides montrent encore l'ancienne fiche à 100 %.
+
+### 2027-01-01 20:01 UTC — Trois restes du registre : Zermatt, Étretat, les arbres qui flottent (§7, §8 ; `fix/petits-restes-cartes`)
 
 - Contribution à la destination : moins de demandes inutiles au réseau près des frontières, et deux défauts jugés sur des faits au lieu de suppositions.
 - Réalisé : `bdtopo.ts bdtopoNone`, lu par les préparations des cellules, du décor et des zones hors ligne : les tuiles de bâtiments de l'IGN ne sont plus demandées là où la France

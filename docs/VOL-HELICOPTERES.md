@@ -57,6 +57,9 @@ Pendant que vous pilotez, avec le stationnaire tenu, **ses protections veillent*
    plus, et tient sa place à quelques centimètres.
 3. **Q / D** (clavier AZERTY) : il tourne sur place. **Z / S, A / E** : il se déplace, à la vitesse demandée par la durée de l'appui.
 
+**Le carburant.** Il part réservoir à moitié (360 kg sur 723 au H145, 215 sur 425 à l'EC130) ; « Préparer un vol » propose 30, 50, 75 ou 100 % du réservoir. Plein, il vole près de
+deux fois plus longtemps, mais porte moins : au H145, le seau d'eau plein devient trop lourd.
+
 ## Leçon 2 — Avancer, virer, revenir
 
 1. **Z** tenu : il baisse le nez et prend de la vitesse, 110 km/h en 12 s environ. Lâcher : il la garde, à la même hauteur.

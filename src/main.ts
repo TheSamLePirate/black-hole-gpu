@@ -344,7 +344,18 @@ import { fleet, fleetSpinStart, fleetStart } from "./fleet";
 import { recorder } from "./game/recorder";
 import { shownSpeed } from "./ui/hud/model";
 import { CockpitScreens, tabAt } from "./ui/cockpitscreens";
-import { isAircraft, isHeli, isLocalFlyer, isPlane, isSpacecraft, type SpacecraftId, type VesselId, VESSEL_IDS, VESSELS } from "./vessels";
+import {
+  fuelFull,
+  isAircraft,
+  isHeli,
+  isLocalFlyer,
+  isPlane,
+  isSpacecraft,
+  type SpacecraftId,
+  type VesselId,
+  VESSEL_IDS,
+  VESSELS,
+} from "./vessels";
 import type { HeliAction } from "./controller/heliflight";
 import { FlightHud, flightAlerts } from "./ui/flighthud";
 import { AUTO_NAMES, type Auto, type Hold } from "./pilot";
@@ -15040,7 +15051,8 @@ async function main() {
             landed: !!(camera.ourLanded || camera.local?.L.landed),
             docked: !!info.links.length,
             speed: Number.isFinite(status.speed) ? status.speed : null,
-            fuel: fuel ? fuel.fraction : null,
+            // (a helicopter's: of its tank — the rocket's share said « 100 percent » whatever it held)
+            fuel: isHeli(fleet.active) ? (fleet.fuel[fleet.active] ?? 0) / fuelFull(fleet.active) : fuel ? fuel.fraction : null,
             dv: fuel ? fuel.dvLeft * C_MPS : null,
             ...(() => {
               const kg = isSpacecraft(fleet.active) ? null : (fleet.fuel[fleet.active] ?? null);

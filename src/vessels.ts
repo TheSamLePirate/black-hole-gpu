@@ -192,6 +192,8 @@ export interface VesselDef {
    *  from the air it breathes; its fuel [kg] (in `mass`, burnt by the engine's consumption: no rocket tank) */
   turbofan?: TurbofanDef;
   fuelKg?: number;
+  /** what its tank holds [kg], where it is not what it takes off with (`fuelKg`): a helicopter leaves with half of it */
+  tankKg?: number;
   /** its flight control system (pilot.ts's plane law): the rates the stick asks (pitch, yaw, roll) [rad/s],
    *  the load factor's limits [g] and the angle of attack's [rad] */
   fbw?: { rates: V3; gMax: number; gMin: number; alphaMax: number };
@@ -796,6 +798,7 @@ export const VESSELS: Record<VesselId, VesselDef> = {
     callsign: "Kerr Rescue",
     mass: 3050,
     fuelKg: 360,
+    tankKg: 723,
     accel: 1,
     slThrust: 1,
     spool: 0.4,
@@ -852,6 +855,7 @@ export const VESSELS: Record<VesselId, VesselDef> = {
     callsign: "Kerr Tour",
     mass: 2005,
     fuelKg: 215,
+    tankKg: 425,
     accel: 1,
     slThrust: 1,
     spool: 0.4,
@@ -938,3 +942,8 @@ export function dockedFrame(guest: Port, host: Port, up: V3): { c: V3; ax: [V3, 
   const g = R(guest.centre);
   return { c: [host.centre[0] - g[0], host.centre[1] - g[1], host.centre[2] - g[2]], ax };
 }
+
+/** An aircraft's full tank [kg] (0: none counted so). */
+export const fuelFull = (id: VesselId) => VESSELS[id].tankKg ?? VESSELS[id].fuelKg ?? 0;
+/** The share of its tank an aircraft leaves with, nothing asked: a helicopter half — light enough to hover with people aboard —, a plane all. */
+export const startFuel = (id: VesselId) => (isHeli(id) ? 0.5 : 1);

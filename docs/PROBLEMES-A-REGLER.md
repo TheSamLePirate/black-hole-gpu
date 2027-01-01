@@ -1319,7 +1319,11 @@ décrivent ce que le jeu fait aujourd'hui : régler une entrée demande de relir
 - **Vu** : pilote automatique engagé (points verts sur HDG et TAS, ALT affiche « ON »), A.TRIM et AP1 affichent « OFF » en jaune.
 - **Preuve** : vu sur une capture du jeu (`console`) et lu dans le code. **Piste** : inverser l'état de ces touches, AP2 compris (caché sur l'image). Guide à relire : `h145`.
 
-### EC130 : « 100 % » de carburant donne 215 kg dans un réservoir de 425 kg (relevé le 29 décembre 2026, guides)
+### ~~EC130 : « 100 % » de carburant donne 215 kg dans un réservoir de 425 kg~~ (relevé le 29 décembre 2026, guides) — réglé le 1er janvier 2027 (`feat/helico-plein`, décision de Sam)
+
+- **Réglé** : 100 % est un réservoir plein (425 kg à l'EC130, 723 kg au H145), et l'appareil part à 50 %, comme avant à 3 kg près (`vessels.ts fuelFull`, `startFuel`), à la fiche
+  « Préparer un vol », à l'accueil et dans ce que TARS répond. Plein, le stationnaire tient sans les mains et dure 140 et 144 min au lieu de 78 et 79 (calculé, `tests/heli-fuel.test.ts`).
+  Les sauvegardes gardent des kilos : rien n'y change.
 
 - **Où** : `src/vessels.ts`, `src/ui/flighthub.ts`.
 - **Preuve** : lu dans le code. **Piste** : un plein de 425 kg, ou « moitié » dans la fiche. Guide à relire : `ec130`.

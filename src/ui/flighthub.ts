@@ -13,7 +13,7 @@ import { newPlan } from "../game/flightplan";
 import { SITES } from "../game/sites";
 import { t, tf, tr } from "../i18n";
 import type { Settings } from "../settings";
-import { isAircraft, isHeli, VESSELS } from "../vessels";
+import { fuelFull, isAircraft, isHeli, startFuel, VESSELS } from "../vessels";
 import type { WeatherPreset } from "../weather";
 import { button, el as h, modal } from "./kit";
 
@@ -52,7 +52,8 @@ export class FlightHub {
   private start: Start = "runway";
   private hour: Hour = "now";
   private wx: WeatherPreset | null = null;
-  private fuel = 1;
+  /** the fuel's share chosen (none: the aircraft's own, startFuel) */
+  private fuel: number | null = null;
   private dest: string | null = null;
   /** the A320's stand (its ref; empty: the nearest the airfield's middle) — the start at the gate */
   private standRef = "";
@@ -205,7 +206,7 @@ export class FlightHub {
           ["0.75", "75 %"],
           ["1", "100 %"],
         ],
-        () => String(this.fuel),
+        () => String(this.fuel ?? startFuel(fleet.active)),
         (v) => (this.fuel = Number(v)),
         "fhb-fuel",
       ),
@@ -239,7 +240,7 @@ export class FlightHub {
         start: this.start,
         hour: this.hour,
         weather: this.wx,
-        fuel: this.fuel,
+        fuel: this.fuel ?? undefined,
         dest: this.dest,
       });
       this.close?.();
@@ -256,7 +257,7 @@ export class FlightHub {
 }
 
 /** What a flight is set up with: the airfield (its ICAO or a part of its name), the start, the hour of its day, the
- *  weather (none: as it is), the fuel's share, an arrival field for the plan (none: no plan). */
+ *  weather (none: as it is), the share of a full tank (none: startFuel), an arrival field for the plan (none: no plan). */
 export interface FlightSetup {
   field: string;
   start?: Start;
@@ -316,8 +317,7 @@ export function prepareFlight(H: HubHost, o: FlightSetup): string {
   else if (start === "final") T.glideTo(name, 15, 0.9, ac === "a320" ? 92 : 110);
   else T.glideTo(name, 40, 6, 230);
   // (the fuel after the placing: it fills the tanks)
-  const full = VESSELS[ac].fuelKg ?? 0;
-  fleet.fuel[ac] = full * Math.min(Math.max(o.fuel ?? 1, 0.05), 1);
+  fleet.fuel[ac] = fuelFull(ac) * Math.min(Math.max(o.fuel ?? startFuel(ac), 0.05), 1);
   const C = H.camera;
   // (a helicopter's tank is its flight's own)
   const flown = heli ? C.flownHeli() : null;

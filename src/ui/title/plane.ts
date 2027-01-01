@@ -13,6 +13,7 @@ import { SCENARIOS } from "../../game/scenarios";
 import { SITES } from "../../game/sites";
 import { lang, t, type Text, tr } from "../../i18n";
 import { store } from "../../util/storage";
+import { startFuel } from "../../vessels";
 import type { WeatherPreset } from "../../weather";
 
 export type Start = "runway" | "final" | "cruise";
@@ -127,6 +128,12 @@ export function lastFlight(): FlightChoice {
   return s;
 }
 export const keepFlight = (c: FlightChoice) => store.setJSON(KEY, c);
+
+/** Another aircraft chosen: it leaves with its own fuel (a helicopter's half a tank), a share the player has set kept. */
+export function chooseAircraft(c: FlightChoice, a: Aircraft) {
+  if (c.fuel === startFuel(c.aircraft)) c.fuel = startFuel(a);
+  c.aircraft = a;
+}
 
 /** The next or previous of a list (a selector's ◂ ▸), round. */
 export function cycle<T>(list: readonly T[], now: T, step: number): T {

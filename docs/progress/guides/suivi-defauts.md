@@ -5,7 +5,8 @@ Relevé le 29 décembre 2026. Les numéros sont des lignes de `docs/guides/_src/
 Reste à reprendre, une fois le défaut corrigé :
 
 
-- ec130.html 263 : « 100 % » donne 215 kg, la moitié du réservoir (h145.html 94 : 360 kg)
 - endurance.html, image `carte-lune` ; ranger.html, image `carte` : distances écrites « AU », « UA » dans le jeu depuis `efe9df28b`
 
 Déjà repris le 29 décembre 2026 : tout ce que les lots de l'espace, de l'interface, des hélicoptères, de la navette, de l'A320, des drones et des missions entières ont réglé.
+
+Repris le 1er janvier 2027 : ec130.html 240 et 263, h145.html 94 (100 % est un réservoir plein, départ à 50 %, `feat/helico-plein`).
