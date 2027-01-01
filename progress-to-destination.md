@@ -416,9 +416,11 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   calcul au rayon sans nuages gelés. Deux gardes : `tests/body-raster.test.ts` (témoin : la structure retirée est nommée) et `check-wgsl`.
 - Preuves (M1 Max) : GPU contre processeur, 4 000 lieux dont 441 dans une fente, 2 cm au pire, témoin à 50 cm refusé (751 fautes) ; 125 shaders sur 125 ; Lune,
   Mercure, Europe, Miller et Edmunds dans le bruit de deux prises identiques (Miller à luminosité égale).
-- Limites : coût non mesuré à cette heure, kerr-mini non mesuré ; un léger décrochement d'une fente là où le maillage change de finesse ; les montagnes de Mann
-  gardent leur ancien écart de 0,39 m au pire.
-- Prochaine étape : le coût sur un Mac froid, puis l'envoi.
+- Coût (M1 Max parti « Nominal », deux lancements de chaque, 900×506 interne) : 120 images/s partout ; éclairage du sol, nouveau et ancien, 3,2 et 3,2 ms dans la
+  scène, 3,8 et 3,7 ms à 35 m du sol, dans la dispersion de l'ancien (3,3 à 4,0). Avant de lire la fente une fois au lieu de trois pour sa pente : 0,2 à 0,4 ms de plus.
+- Limites : kerr-mini non mesuré ; un léger décrochement d'une fente là où le maillage change de finesse ; les montagnes de Mann gardent leur ancien écart de
+  0,39 m au pire.
+- Prochaine étape : la traversée de la vague de Miller, puis le relief fin au zoom.
 
 ### 2027-01-01 17:10 UTC — La file graphique sert à tout projet du labo, sans le dépôt du jeu (outillage, §15)
 

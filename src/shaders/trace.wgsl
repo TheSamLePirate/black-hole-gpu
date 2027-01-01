@@ -5174,8 +5174,11 @@ fn reliefBase(surf: u32, q: vec3f, foot: f32, mR: f32, tSec: f32) -> f32 {
     // Mann: ice sheets, ridges, hills, rubble, its glaciers' crevasses
     // (noise cells: continents 1 000 km, ridges 270 km, mountains 21 km, crags 2 km, rocks 210 m, rubble 21 m)
     let base = 0.5 + 0.5 * tfbm(q * 6.0, max(layerOct(6.0, foot, mR, 5), 1));
-    MANN_CREV = mannCrevasse(q, base, foot, mR);
-    var h = base * 1400.0 - MANN_CREVASSE_DEPTH * MANN_CREV * MANN_CUT;
+    var h = base * 1400.0;
+    if (MANN_CUT >= 0.0) {
+      MANN_CREV = mannCrevasse(q, base, foot, mR);
+      h -= MANN_CREVASSE_DEPTH * MANN_CREV * MANN_CUT;
+    }
     h += ridged(q * 24.0 + vec3f(5.0), layerOct(24.0, foot, mR, 4)) * 900.0;
     let oh = layerOctF(300.0, foot, mR, 5.0);
     if (oh > 0.0) { h += ridgedMF(q * 300.0 + vec3f(2.0), oh) * 1800.0; }
@@ -5468,9 +5471,10 @@ fn reliefNormal(surf: u32, qb: vec3f, t: f32, tSec: f32, minFoot: f32) -> vec3f 
   // (the raster's pixel has read this very point just before — bodyLite —: not read again)
   let held = RELIEF_HELD.w > -1e8 && all(RELIEF_HELD.xyz == qb) && minFoot == 0.0 && !edmCut(128u);
   let own = vec2f(EDM_DEPTH, EDM_CANYON);
-  if (gargantuaNear()) { MANN_CUT = 0.0; }
   for (var jj = 0u; jj < 3u; jj++) {
     let j = 2u - jj;
+    // (Mann's crevasses: read at the place itself alone, for their own slope — under 0, not read)
+    if (gargantuaNear()) { MANN_CUT = select(-1.0, 0.0, j == 0u); }
     if (held && j == 0u) { hs[0] = RELIEF_HELD.w; EDM_DEPTH = own.x; EDM_CANYON = own.y; continue; }
     let qj = select(qb, normalize(qb + select(t1, t2, j == 2u) * e), j > 0u);
     hs[j] = reliefBase(surf, qj, foot, mR, tSec);
