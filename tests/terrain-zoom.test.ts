@@ -9,7 +9,6 @@ import { ringCut, terrainRasterShader } from "../src/system/terrain-raster";
 import { terrainRasterMesh } from "../src/system/terrain-raster-mesh";
 import { RASTER_GROUND_LAST, rasterGroundCode } from "../src/system/terrain-raster-hint";
 import {
-  rayGround,
   TerrainZoom,
   windowHas,
   ZOOM_CODE,
@@ -21,12 +20,13 @@ import {
   ZOOM_OVER,
   ZOOM_RIM,
   ZoomPlace,
-  zoomAim,
   zoomField,
   zoomHole,
   zoomRasterShader,
   zoomUniform,
 } from "../src/system/terrain-zoom";
+
+import { gridFor, type SeenGround, seenAt } from "../src/system/terrain-zoom-sight";
 
 const D = Math.PI / 180;
 const LAST = TERRAIN_CACHE_N - 1;
@@ -258,30 +258,67 @@ test("its module is the ground's with the heights read elsewhere; the ground's o
   expect(zoom.replace(/\n\/\/ \(near, far[\s\S]*?fn levelHeight[\s\S]*?\n}/, "").length).toBeLessThan(ground.length);
 });
 
-test("the ground looked at: the slope in the middle of the view, past the near one that is fine already", () => {
-  const eye = geodeticToCart(WGS84_A, WGS84_F, 46 * D, 7 * D, 2000) as Vec3;
-  const up = [Math.cos(46 * D) * Math.cos(7 * D), Math.cos(46 * D) * Math.sin(7 * D), Math.sin(46 * D)] as Vec3;
-  const north = [-Math.sin(46 * D) * Math.cos(7 * D), -Math.sin(46 * D) * Math.sin(7 * D), Math.cos(46 * D)] as Vec3;
-  // (flat at 1 000 m, a wall of 3 000 m from 9 km north on)
-  const per = WGS84_A;
-  const ground = (lat: number) => ((lat - 46 * D) * per > 9000 ? 3000 : 1000);
-  const hit = rayGround(eye, north, ground)!;
-  expect(hit.far).toBeGreaterThan(8900);
-  expect(hit.far).toBeLessThan(9100);
-  // (the sky over it: none; the view's lower rows find the wall then)
-  const high = north.map((v, k) => v + 0.2 * up[k]!) as Vec3;
-  const l = Math.hypot(...high);
-  expect(rayGround(eye, high.map((v) => v / l) as Vec3, ground)).toBeNull();
-  const tilt = north.map((v, k) => v + 0.12 * up[k]!) as Vec3;
-  const aim = zoomAim(eye, tilt, up, 9, ground, (at) => at.far < 5000);
-  expect(aim!.far).toBeGreaterThan(8900);
-  // (only near ground in the view: nothing to refine)
-  const down = north.map((v, k) => v - 0.9 * up[k]!) as Vec3;
-  expect(zoomAim(eye, down, up, 9, ground, (at) => at.far < 5000)).toBeNull();
-  // (its cost: under a millisecond and a half, ten times a second at most)
-  const t0 = performance.now();
-  for (let k = 0; k < 50; k++) zoomAim(eye, tilt, up, 9, ground, () => false);
-  expect((performance.now() - t0) / 50).toBeLessThan(1.5);
+/** the coarse ground of a view, as places round some centres [nodes of the grid's lattice], `n` of them each */
+const ground = (...at: [number, number, number][]): SeenGround[] => {
+  const per = round(ZOOM_LEVEL) / (2 * Math.PI);
+  return at.flatMap(([x, y, n]) =>
+    Array.from({ length: n }, (_, k) => ({
+      lon: AIM.lon + (x + 20 * Math.cos(2.4 * k)) / per,
+      lat: AIM.lat + (y + 20 * Math.sin(2.4 * k)) / per,
+      far: 9000 + x,
+    })),
+  );
+};
+const HALF = LAST / 2 - ZOOM_RIM[1];
+const grid = (seen: SeenGround[], now: TerrainWindow | null = null) => gridFor(seen, 216, now, ZOOM_LEVEL, HALF);
+
+test("the grid goes where the coarse ground fills the most of the image, wherever that is", () => {
+  const nodes = (q: SeenGround) => ((q.lon - AIM.lon) * round(ZOOM_LEVEL)) / (2 * Math.PI);
+  // (a sliver of a summit behind a wide ridge: the ridge; the ridge alone fine already, the sliver)
+  expect(Math.abs(nodes(grid(ground([0, 0, 60], [600, 0, 15]))!))).toBeLessThan(25);
+  expect(nodes(grid(ground([600, 0, 15]))!)).toBeGreaterThan(575);
+  // (two slopes that one grid holds: both in it)
+  const both = nodes(grid(ground([0, 0, 30], [110, 0, 20]))!);
+  expect(both).toBeGreaterThan(30);
+  expect(both).toBeLessThan(80);
+  // (next to nothing, or only sky: none)
+  expect(grid(ground([0, 0, 3]))).toBeNull();
+  expect(grid([])).toBeNull();
+});
+
+test("the grid stays while it does nearly as well: a view that trembles does not move it, nor blink it", () => {
+  const p = new ZoomPlace();
+  const first = grid(ground([0, 0, 40]))!;
+  p.step(0, first, false);
+  const at = { ...p.window! };
+  for (let k = 1; k < 60; k++) {
+    // (its ground a little more, a little less, another slope nearly as large coming and going)
+    const q = grid(ground([0, 0, 40 - (k % 5)], [500, 0, k % 2 ? 44 : 0]), p.window);
+    expect(q).not.toBeNull();
+    expect(p.step(1000 * k, q, false)).toBe(false);
+  }
+  expect(p.window).toEqual(at);
+  // (kept down to its lower threshold, under the one that would have brought it; then gone)
+  expect(grid(ground([0, 0, 2]), p.window)).not.toBeNull();
+  expect(grid(ground([0, 0, 2]))).toBeNull();
+  expect(grid(ground([0, 0, 1]), p.window)).toBeNull();
+  // (the view turned to a slope twice as large: it goes there)
+  expect(p.step(61_000, grid(ground([0, 0, 10], [500, 0, 40]), p.window), false)).toBe(true);
+});
+
+test("a place read off the image is the ground's own", () => {
+  // (from 2 000 m over 46° N, looking north: a place 9 km on along the view's axis, then in a corner)
+  const [la, lo] = [46 * D, 7 * D];
+  const eye = geodeticToCart(WGS84_A, WGS84_F, la, lo, 2000) as Vec3;
+  const up: Vec3 = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
+  const fwd: Vec3 = [-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)];
+  const right: Vec3 = [-Math.sin(lo), Math.cos(lo), 0];
+  const view = { eye, right, up, fwd, tanX: 0.14, tanY: 0.08 };
+  const mid = seenAt(view, 0, 0, 9000);
+  expect((mid.lat - la) * 6_367_500).toBeCloseTo(9000, -2);
+  expect(mid.lon).toBeCloseTo(lo, 9);
+  const side = seenAt(view, 1, 0, 9000);
+  expect(Math.abs((side.lon - lo) * 6_390_000 * Math.cos(la) - (9000 * 0.14) / Math.hypot(1, 0.14))).toBeLessThan(15);
 });
 
 test("a window holds a place by its rim", () => {
@@ -294,11 +331,12 @@ test("a window holds a place by its rim", () => {
 test("the ground touched never reads it: only the ground's drawing knows the grid", () => {
   const readers: string[] = [];
   for (const f of readdirSync("src", { recursive: true }) as string[]) {
-    if (!/\.(ts|tsx|wgsl)$/.test(f) || f.endsWith("system/terrain-zoom.ts")) continue;
+    if (!/\.(ts|tsx|wgsl)$/.test(f) || /system\/terrain-zoom(-sight)?\.ts$/.test(f)) continue;
     if (/terrain-zoom|terrainZoom|zoomRasterShader/.test(readFileSync(`src/${f}`, "utf8"))) readers.push(f);
   }
   expect(readers.sort()).toEqual(["renderer.ts", "system/terrain-cache.ts", "system/terrain-raster.ts"]);
   // (and none of its heights comes back to the processor: no buffer of it can be copied from or mapped)
+  // (terrain-zoom-sight.ts reads the image's distances, to place the grid: no height of it)
   const own = readFileSync("src/system/terrain-zoom.ts", "utf8");
   expect(own).not.toMatch(/COPY_SRC|MAP_READ|mapAsync/);
 });

@@ -97,6 +97,7 @@ import {
   TERRAIN_CACHE_RING_LAST,
   TERRAIN_CACHE_ROUNDS,
   TERRAIN_CACHE_HEADER,
+  TERRAIN_CACHE_N,
   TERRAIN_CACHE_NODE_VEC4S,
   TERRAIN_CACHE_VEC4S,
   type TerrainWindow,
@@ -110,7 +111,8 @@ import {
   terrainRasterShader,
   type TerrainRing,
 } from "./system/terrain-raster";
-import { TerrainZoom, windowHas, ZOOM_LEVEL, ZOOM_OVER, zoomAim, type ZoomDraw, zoomField, zoomRasterShader } from "./system/terrain-zoom";
+import { TerrainZoom, windowHas, ZOOM_LEVEL, ZOOM_OVER, ZOOM_RIM, type ZoomDraw, zoomField, zoomRasterShader } from "./system/terrain-zoom";
+import { gridFor, type SightView } from "./system/terrain-zoom-sight";
 import {
   SCENERY_RASTER_LOD,
   SceneryRaster,
@@ -15348,6 +15350,20 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         }
       : null;
   }
+  private sightView(target: Target, s: Settings): SightView {
+    const near = this.lastNear!,
+      cam = this.lastCam!;
+    const body = (v: readonly number[]) => near.axes.map((a) => a[0]! * v[0]! + a[1]! * v[1]! + a[2]! * v[2]!) as Vec3;
+    const tanY = Math.tan((s.fov * Math.PI) / 360);
+    return {
+      eye: terrainRasterEye(near),
+      right: body(cam.right),
+      up: body(cam.up),
+      fwd: body(cam.fwd),
+      tanX: (tanY * target.width) / target.height,
+      tanY,
+    };
+  }
   /**
    * The zoom grid of this frame (terrain-zoom.ts): under a narrow field, 38 m nodes where the view looks past the 38 m level's own ground.
    * Null — no zoom, near ground alone in sight, its pipelines compiling —: the ground as it always was, not a buffer made for it.
@@ -15379,27 +15395,12 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const can = this.zoomCalled && level <= ZOOM_LEVEL && !!o4 && !!o5;
     if (!can) Z.aim = null;
     else {
-      // (the ground looked for when the view has turned by a twentieth of its field or moved 20 m, ten times a second at most; each
-      // second besides: the heights that came in meanwhile)
-      const eye = terrainRasterEye(near);
-      const body = (v: readonly number[]) => near.axes.map((a) => a[0]! * v[0]! + a[1]! * v[1]! + a[2]! * v[2]!) as Vec3;
-      const fwd = body(cam.fwd);
-      const grain = (s.fov * Math.PI) / 180 / 20;
-      const key = `${fwd.map((x) => Math.round(x / grain)).join()}|${eye.map((x) => Math.round(x / 20)).join()}|${s.fov.toFixed(1)}`;
-      if (now - Z.aimAt > 1000 || now < Z.aimAt || (key !== Z.aimKey && now - Z.aimAt > 100)) {
-        Z.aimAt = now;
-        Z.aimKey = key;
-        const deg = 180 / Math.PI;
-        Z.aim = zoomAim(
-          eye,
-          fwd,
-          body(cam.up),
-          s.fov,
-          (lat, lon) => groundBare("earth", bodyFixedOf("earth", lat * deg, lon * deg, 0)),
-          // (drawn that fine already — or past what the two coarser levels hold all round it)
-          (q) => (within && windowHas(within, ZOOM_LEVEL, q.lon, q.lat, 16)) || !windowHas(o5, ZOOM_OVER[1], q.lon, q.lat, 27),
-        );
-      }
+      // (the ground the last reading saw, but what is drawn as finely already, and what the two coarser levels do not hold all round)
+      const S = Z.sight;
+      const seen = S.seen.filter(
+        (q) => !(within && windowHas(within, ZOOM_LEVEL, q.lon, q.lat, 16)) && windowHas(o5, ZOOM_OVER[1], q.lon, q.lat, 27),
+      );
+      if (S.reads) Z.aim = gridFor(seen, S.all, Z.place.window, ZOOM_LEVEL, (TERRAIN_CACHE_N - 1) / 2 - ZOOM_RIM[1]);
     }
     const ref =
       this.paramsF[69 * 4 + 3]! > 0.5 ? ([this.paramsF[69 * 4]!, this.paramsF[69 * 4 + 1]!, this.paramsF[69 * 4 + 2]!] as const) : null;
@@ -16792,6 +16793,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // (Q4 L2a: the ground's occlusion from this frame's distances, before the shading reads it — off: 1 written, nothing stale)
     // (off: one pass writing 1 as it is turned off — nothing stale read —, none after)
     const distTex = drawn ? this.terrainRaster.distanceTexture() : null;
+    // (under a narrow field, what the image shows of the ground: where the zoom grid goes next)
+    if (distTex && this.zoomCalled && this.terrainZoom)
+      this.terrainZoom.sight.copy(enc, distTex, this.sightView(target, s), this.frameMs());
     if (distTex && target.ao && this.gtao && (this.gtaoOn || this.gtaoWasOn)) {
       this.gtao.strength = this.gtaoOn ? this.gtaoStrength : 0;
       if (this.gtao.encode(enc, distTex, target.ao, Math.tan((s.fov * Math.PI) / 360), this.prof.pass("ground occlusion")))

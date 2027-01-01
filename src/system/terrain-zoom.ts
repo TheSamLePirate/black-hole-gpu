@@ -4,9 +4,7 @@
 // 38 m level's own lattice, laid where the view looks, only under a narrow field. Nothing of it exists before the first zoom: no buffer, no
 // pipeline, no pass. Drawn only: no height is read back from it, the ground touched never depends on it.
 
-import type { Vec3 } from "../math/vec3";
 import type { TileChange } from "./earth-tiles";
-import { cartToGeodetic, WGS84_A, WGS84_F } from "./ellipsoid";
 import type { TerrainCache, TerrainCacheSources } from "./terrain-cache";
 import {
   TERRAIN_CACHE_MAX_LAT,
@@ -17,6 +15,7 @@ import {
 } from "./terrain-cache-layout";
 import { TERRAIN_RASTER_UNIFORM_BYTES } from "./terrain-raster-frame";
 import { rasterGroundCode } from "./terrain-raster-hint";
+import { type SeenGround, ZoomSight } from "./terrain-zoom-sight";
 import { wgslFunction } from "./warp-grid";
 
 /** the cache's level whose lattice the grid is on (38 m), and the two coarser ones it may lie over (153 and 611 m) */
@@ -32,8 +31,6 @@ export const ZOOM_HOLD = 32;
 /** along its edge, its nodes on the coarser ground: whole over the first ones — the coarse cells kept under it reach 4 + 16 of them in —,
  *  none past the second */
 export const ZOOM_RIM = [20, 36] as const;
-/** how far the ground is looked for [m] */
-export const ZOOM_REACH_M = 34_000;
 const LAST = TERRAIN_CACHE_N - 1;
 
 /** whether the field calls for the grid, given whether it did the last time: two thresholds, it does not blink between them */
@@ -52,66 +49,6 @@ export function windowHas(w: TerrainWindow, level: number, lon: number, lat: num
   const x = zoomOffset(w.i, lon * per, round),
     y = lat * per - w.j;
   return x >= rim && y >= rim && x <= LAST - rim && y <= LAST - rim;
-}
-
-export interface ZoomAim {
-  lon: number;
-  lat: number;
-  /** from the eye [m] */
-  far: number;
-}
-/**
- * Where a ray first meets the ground: `eye` [m] and `dir` on the Earth's axes, `ground` the ground's height over the ellipsoid [m] at a
- * geodetic place [rad]. Null: the sky, or farther than the reach.
- */
-export function rayGround(eye: Vec3, dir: Vec3, ground: (lat: number, lon: number) => number): ZoomAim | null {
-  const over = (t: number) => {
-    const g = cartToGeodetic(WGS84_A, WGS84_F, [eye[0] + dir[0] * t, eye[1] + dir[1] * t, eye[2] + dir[2] * t]);
-    return { lon: g.lon, lat: g.lat, h: g.h, over: g.h - ground(g.lat, g.lon) };
-  };
-  let a = 0,
-    was = Number.POSITIVE_INFINITY;
-  for (let t = 30; t < ZOOM_REACH_M; ) {
-    const g = over(t);
-    if (g.over <= 0) {
-      let b = t;
-      for (let k = 0; k < 6; k++) {
-        const m = 0.5 * (a + b);
-        if (over(m).over <= 0) b = m;
-        else a = m;
-      }
-      const at = over(b);
-      return { lon: at.lon, lat: at.lat, far: b };
-    }
-    // (over every summit and still going up: the sky)
-    if (g.h > 9300 && g.h > was) return null;
-    was = g.h;
-    a = t;
-    t += Math.max(40, Math.min(0.06 * t, 2 * g.over + 40));
-  }
-  return null;
-}
-
-/** the image's rows looked along for the ground, the middle first [half-heights, up] */
-export const ZOOM_ROWS = [0, -0.35, 0.35, -0.7, 0.7] as const;
-/** The ground the grid is for: of the rays down the image's middle, the nearest to its centre that meets a ground coarser than the grid.
- *  `fine`: whether the ground there is drawn as finely already. */
-export function zoomAim(
-  eye: Vec3,
-  fwd: Vec3,
-  up: Vec3,
-  fovDeg: number,
-  ground: (lat: number, lon: number) => number,
-  fine: (at: ZoomAim) => boolean,
-): ZoomAim | null {
-  const tan = Math.tan((fovDeg * Math.PI) / 360);
-  for (const y of ZOOM_ROWS) {
-    const d = fwd.map((v, k) => v + y * tan * up[k]!) as Vec3;
-    const l = Math.hypot(...d);
-    const hit = rayGround(eye, [d[0] / l, d[1] / l, d[2] / l], ground);
-    if (hit && !fine(hit)) return hit;
-  }
-  return null;
 }
 
 /** The grid's place in time: where it stands, what it stood on before, how much of either shows. */
@@ -263,10 +200,9 @@ export interface ZoomDraw {
 /** The grid on the GPU: made at the first zoom, given back a minute after the last. */
 export class TerrainZoom {
   readonly place = new ZoomPlace();
-  /** the ground looked at, when it was looked for, and the view it was looked for with */
-  aim: ZoomAim | null = null;
-  aimAt = Number.NEGATIVE_INFINITY;
-  aimKey = "";
+  /** the ground it is for, as the image shows it */
+  aim: SeenGround | null = null;
+  readonly sight: ZoomSight;
   /** its triangles drawn last frame, frames drawn, heights baked (stats, tests) */
   indexCount = 0;
   frames = 0;
@@ -306,7 +242,9 @@ export class TerrainZoom {
     private device: GPUDevice,
     private code: () => string,
     private targets: Iterable<GPUColorTargetState | null>,
-  ) {}
+  ) {
+    this.sight = new ZoomSight(device);
+  }
 
   get ready() {
     return !!this.pipe && !!this.sunPipe;
@@ -380,7 +318,7 @@ export class TerrainZoom {
   update(
     enc: GPUCommandEncoder,
     now: number,
-    aim: ZoomAim | null,
+    aim: SeenGround | null,
     over: readonly TerrainWindow[],
     cache: TerrainCache,
     tilesRef: readonly [number, number, number] | null,
@@ -522,6 +460,7 @@ export class TerrainZoom {
   }
 
   free() {
+    this.sight.free();
     const m = this.made;
     if (!m) return;
     for (const b of [...m.heights, ...m.bake, m.zoom, m.frame, m.ring, m.vertex, m.index]) b.destroy();
