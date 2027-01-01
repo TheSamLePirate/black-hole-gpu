@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { gcasForget } from "../../src/controller/gcas";
+import { CameraController } from "../../src/controls";
 import { AAR, gapOf, hoseDir, probeTipAt, trailPoint } from "../../src/game/aar";
+import { JET } from "../../src/game/jet";
 import { fleet } from "../../src/fleet";
 import { VESSELS } from "../../src/vessels";
 import { cruise } from "../helpers/envelope";
 import { resetFlights } from "../helpers/flight";
 import { type Defect, judgeLaw } from "./aar-judge";
 
-// The refuelling's law judged at each step (tests/verify/aar-judge.ts, AARL-5…14), on the real controller: the pilot's gestures at
+// The refuelling's law judged at each step (tests/verify/aar-judge.ts, AARL-5…15), on the real controller: the pilot's gestures at
 // each phase — the stick hard over, the throttle, ⌫, let go —, what the hose does to him — a miss, a breakaway, the tanks brimmed —,
 // what ends it. Then each invariant's witness: its defect injected behind the law, seen. (aar-law-explore.test.ts flies the grid.)
 
@@ -97,6 +99,115 @@ function nudgeTanker(r: Run, to: { along?: number; off?: number; bank?: number }
   c.aarJet = law;
 }
 
+type Out = NonNullable<ReturnType<CameraController["aarJet"]>>;
+interface Reading {
+  /** the tanker moved: to its right, up, ahead [m]; climbing at [m/s] */
+  right?: number;
+  up?: number;
+  ahead?: number;
+  climb?: number;
+  /** …rolled [°]: its pod, 11 m out, rises or sinks */
+  bank?: number;
+  /** our airspeed read [m/s]; the step [s] */
+  V?: number;
+  dt?: number;
+  /** the pod's rate already read, the basket's [m/s] */
+  pod?: [number, number];
+  basket?: number;
+}
+
+/** One step of the law asked from this very state, the readings changed, all put back after: what it asks of the jet for each. */
+function asker(r: Run) {
+  const { c } = r;
+  const q = c.combat!.world.targets.find((x) => x.id === c.aar!.tanker)!;
+  const held = { aar: structuredClone(c.aar!), p: q.p, v: q.v, up: q.up, airBrake: c.airBrake, fuel: fleet.fuel.f35 };
+  const fw = q.fwd as number[];
+  const n = Math.hypot(fw[0]!, fw[1]!);
+  const [rx, ry] = [fw[1]! / n, -fw[0]! / n];
+  return (o: Reading = {}, steps = 1) => {
+    c.aar = structuredClone(held.aar);
+    const A = c.aar!;
+    // (the pod's place forgotten: the rate given stands, not one read from our own move of the tanker)
+    A.lastSlot = undefined;
+    A.slotRate = o.pod ?? [0, 0];
+    A.basketRate = [0, 0, o.basket ?? 0];
+    // (the basket's place forgotten too, for the same reason; our speed as read before)
+    A.lastBasket = undefined;
+    A.lastP = undefined;
+    // (the throttle's integral at its middle: near its least, 0.05, a bound lost would not show)
+    A.thrI = 0.5;
+    let out: Out | null = null;
+    const pods: number[][] = [];
+    const dt = o.dt ?? DT;
+    for (let k = 1; k <= steps; k++) {
+      // (several steps: the move is reached at the last, a rate the law reads by itself)
+      const s = steps === 1 ? 1 : (k - 1) / (steps - 1);
+      const [a, b, h] = [(o.right ?? 0) * s, (o.ahead ?? 0) * s, (o.up ?? 0) * s];
+      q.p = [held.p[0]! + rx * a + (fw[0]! / n) * b, held.p[1]! + ry * a + (fw[1]! / n) * b, held.p[2]! + h] as typeof q.p;
+      q.v = [held.v[0]!, held.v[1]!, held.v[2]! + (o.climb ?? 0)] as typeof q.v;
+      const roll = ((o.bank ?? 0) * s * Math.PI) / 180;
+      q.up = [rx * Math.sin(roll), ry * Math.sin(roll), 0].map((x, k) => x + held.up[k]! * Math.cos(roll)) as typeof q.up;
+      const f = { ...c.jetFigures()! };
+      if (o.V !== undefined) f.V = o.V;
+      out = CameraController.prototype.aarJet.call(c, { pitch: 0, roll: 0, yaw: 0, throttle: 0 } as never, f, dt) as Out | null;
+      const at = c.aar!.lastSlot;
+      pods.push(at ? [at.right, at.up] : []);
+    }
+    const got = { ...out!, thrI: c.aar!.thrI!, podRate: [...c.aar!.slotRate!], pods };
+    [q.p, q.v, q.up, c.airBrake, fleet.fuel.f35] = [held.p, held.v, held.up, held.airBrake, held.fuel];
+    c.aar = structuredClone(held.aar);
+    return got;
+  };
+}
+
+/** AARL-15 COMMAND: what the last metres' law may ask, whatever it reads. Past its bound, a reading twice as far asks no more; within
+ *  it, it pulls the right way; slow, or the tanker climbing hard, the climb asked stays a number within the jet's. Told, not thrown. */
+function commandFaults(ask: ReturnType<typeof asker>): string[] {
+  const bad: string[] = [];
+  const same = (what: string, a: number, b: number) => void (Math.abs(a - b) > 1e-6 && bad.push(`${what}: ${a} then ${b}`));
+  const more = (what: string, a: number, b: number) => void (a - b > 1e-4 || bad.push(`${what}: ${a}, not over ${b}`));
+  const still = ask();
+  // up: its closing rate bounded, both ways
+  for (const s of [1, -1]) same("10 then 20 m off in height, another climb", ask({ up: 10 * s }).gamma, ask({ up: 20 * s }).gamma);
+  more("the tanker 2 m up, no more climb", ask({ up: 2 }).gamma, still.gamma);
+  // along: on the throttle, its closing rate bounded (the probe past its aim, the phase still free)
+  const [far, farther] = [ask({ ahead: -20 }), ask({ ahead: -40 })];
+  same("20 then 40 m past, another throttle", far.thr!, farther.thr!);
+  same("20 then 40 m past, another integral", far.thrI, farther.thrI);
+  more("past its aim, the throttle not eased", still.thr!, far.thr!);
+  more("past its aim, the integral not eased", still.thrI, far.thrI);
+  // what it is led by: a wild rate no more than 2 m/s (the pod), 0.8 m/s (the basket) — read off the line, where nothing else bounds it
+  for (const s of [1, -1]) {
+    same("the pod at 2 then 8 m/s across", ask({ pod: [2 * s, 0], right: -5 * s }).bank, ask({ pod: [8 * s, 0], right: -5 * s }).bank);
+    same("the pod at 2 then 8 m/s up", ask({ pod: [0, 2 * s], up: -5 * s }).gamma, ask({ pod: [0, 8 * s], up: -5 * s }).gamma);
+    same("the basket at 0.8 then 5 m/s up", ask({ basket: 0.8 * s, up: -2 * s }).gamma, ask({ basket: 5 * s, up: -2 * s }).gamma);
+  }
+  // …and its way: the pod going right banks as a pod already at the right does; rising, climbs
+  const right = Math.sign(ask({ right: 1 }).bank - still.bank);
+  more("the pod going right, not followed", ask({ pod: [1, 0] }).bank * right, still.bank * right);
+  more("the pod rising, not followed", ask({ pod: [0, 0.5] }).gamma, still.gamma);
+  more("the basket rising, not followed", ask({ basket: 0.5 }).gamma, still.gamma);
+  // the rate it reads by itself as the tanker rolls: the pod's own, eased over half a second, never past it — a long step neither
+  for (const [dt, bank] of [
+    [DT, 0.2],
+    [1, 1.5],
+    [1, -1.5],
+  ] as const) {
+    const { pods, podRate } = ask({ bank, dt }, 2);
+    const raw = (pods[1]![1]! - pods[0]![1]!) / dt;
+    const share = podRate[1]! / raw / Math.min(1, dt / 0.5);
+    if (!(Math.abs(raw) > 0.1)) bad.push(`the tanker rolled ${bank}°, its pod still: ${raw}`);
+    else if (!(share > 0.5 && share <= 1 + 1e-9)) bad.push(`the pod at ${raw} m/s, read at ${podRate[1]}`);
+  }
+  // the climb asked: a number, the jet's own at most, the same at 5 m/s as at 30
+  same("at 5 then 30 m/s, another climb", ask({ V: 5, up: 5 }).gamma, ask({ V: 30, up: 5 }).gamma);
+  for (const climb of [20, 45, -45]) {
+    const g = ask({ climb, V: 30 }).gamma;
+    if (!Number.isFinite(g) || Math.abs(g) > JET.gammaMax + 1e-9) bad.push(`the tanker at ${climb} m/s up: gamma ${g}`);
+  }
+  return bad;
+}
+
 afterEach(() => {
   resetFlights();
   gcasForget();
@@ -104,7 +215,7 @@ afterEach(() => {
 
 const PHASES: Phase[] = ["join", "astern", "contact", "depart"];
 
-describe("the refuelling's law, each step judged (AARL-5…14)", () => {
+describe("the refuelling's law, each step judged (AARL-5…15)", () => {
   test("a whole refuelling, a practice's, the tanks brimmed: every step as it must be, to its end", () => {
     for (const o of [{}, { practice: true }, { room: 260 }]) {
       const r = start("auto", o);
@@ -363,6 +474,22 @@ describe("the refuelling's law, each step judged (AARL-5…14)", () => {
       expect([w.what, r.v[0]?.split(":")[0]]).toEqual([w.what, w.id]);
     }
   }, 300_000);
+
+  test("the last metres' command: bounded and the right way, whatever it reads (AARL-15)", () => {
+    const r = start("auto");
+    expect(r.reach("astern")).toBe(true);
+    // (held steady at pre-contact: the throttle neither cut nor full, so that a bound lost shows)
+    expect(r.until(() => Math.abs(r.c.aar!.d) < 8 && r.c.aar!.s.phase === "astern" && r.c.aar!.s.steady > 0.5)).toBe(true);
+    const ask = asker(r);
+    expect(commandFaults(ask)).toEqual([]);
+    // (its witness: the climb asked a little more for each metre off, the bound lost — and a law that leads the wrong way)
+    expect(commandFaults((o = {}, n) => ((g) => ({ ...g, gamma: g.gamma + 1e-4 * (o.up ?? 0) }))(ask(o, n))).join()).toMatch(
+      /another climb/,
+    );
+    expect(commandFaults((o = {}, n) => ask(o.pod ? { ...o, pod: [-o.pod[0], o.pod[1]] } : o, n)).join()).toMatch(
+      /going right, not followed/,
+    );
+  }, 120_000);
 
   test("the tanker lost, another craft taken: over at once", () => {
     for (const end of ["lost", "craft"] as const) {
