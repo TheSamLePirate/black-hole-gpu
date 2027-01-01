@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { privateAddress, serve } from "../scripts/earth-peer";
 import { fromPeers, keyFiles, peerKey, readKept } from "./e2e/lib/earth-cache";
-import { earthPeers, metaHeader, type PeerMeta } from "./e2e/lib/earth-peers";
+import { earthPeers, metaHeader, type PeerMeta, peersConfig } from "./e2e/lib/earth-peers";
 
 // The lab's Earth data shared between its Macs (tests/e2e/lib/earth-peers.ts, scripts/earth-peer.ts — Sam, 4 Dec 2026): a tile one Mac
 // lacks taken from the other's server and written here as it came; a tile fetched pushed to the other; a key that is not its meta's
@@ -50,6 +50,24 @@ test("only the private networks: the cable, the house, Tailscale, this machine",
   ])
     expect(privateAddress(ip)).toBe(true);
   for (const ip of ["90.51.123.27", "8.8.8.8", "172.32.0.1", "100.128.0.1", "2a01:cb00::1"]) expect(privateAddress(ip)).toBe(false);
+});
+
+test("a Mac Sam has reserved is no peer, without a word from the run; lifted, or never reserved, it is", () => {
+  const was = process.env.KERR_EARTH_PEERS,
+    policy = join(a, "politique.json");
+  process.env.KERR_EARTH_PEERS = JSON.stringify({ "kerr-mini": ["http://10.77.0.2:4790"], other: ["http://10.77.0.3:4790"] });
+  try {
+    writeFileSync(policy, JSON.stringify({ reserved: { "kerr-mini": { for: "another project" } } }));
+    expect(Object.keys(peersConfig(policy))).toEqual(["other"]);
+    writeFileSync(policy, JSON.stringify({ reserved: {} }));
+    expect(Object.keys(peersConfig(policy))).toEqual(["kerr-mini", "other"]);
+    // (rules that cannot be read: nobody)
+    writeFileSync(policy, "{");
+    expect(peersConfig(policy)).toEqual({});
+  } finally {
+    if (was === undefined) delete process.env.KERR_EARTH_PEERS;
+    else process.env.KERR_EARTH_PEERS = was;
+  }
 });
 
 test("a tile missing here comes from the peer, written here as it came", async () => {

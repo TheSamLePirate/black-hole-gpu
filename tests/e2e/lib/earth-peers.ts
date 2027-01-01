@@ -7,10 +7,12 @@
 //     the Internet (4G or fibre) slower than the link between the Macs, the copies keep up: a tile is downloaded once for the house
 //     (and the IGN, whose limit the Macs share by their one public address, asked once).
 // The peers: KERR_EARTH_PEERS (JSON), else ~/.kerr-lab/config.json `earthPeers` — {"kerr-mini": ["http://10.77.0.2:4790",
-// "http://192.168.1.25:4790"]}, each peer's addresses in the order tried. E2E_EARTH_PEERS=off: none. Nothing configured: no peer.
+// "http://192.168.1.25:4790"]}, each peer's addresses in the order tried. E2E_EARTH_PEERS=off: none. Nothing configured: no peer. A Mac
+// Sam has reserved (politique.json) is none either.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { closed } from "../../../scripts/lib/lab-policy";
 
 /** the port `scripts/earth-peer.ts` listens on */
 export const PEER_PORT = 4790;
@@ -34,7 +36,13 @@ export const KEY_RE = /^([a-z0-9.-]{1,120})\/([0-9a-f]{40})$/;
 
 export type Peers = Record<string, string[]>;
 
-export function peersConfig(): Peers {
+/** The peers set up, but those Sam has reserved (~/.kerr-lab/politique.json, scripts/lib/lab-policy.ts): nothing is asked of them nor sent to
+ *  them, whoever starts the run (1 Jan 2027: tiles had gone to a reserved Mac because a run had not said « off ») */
+export function peersConfig(policy?: string): Peers {
+  const all = peersSet();
+  return Object.fromEntries(Object.entries(all).filter(([name]) => !closed(name, policy)));
+}
+function peersSet(): Peers {
   if ((process.env.E2E_EARTH_PEERS ?? "").toLowerCase() === "off") return {};
   try {
     if (process.env.KERR_EARTH_PEERS) return JSON.parse(process.env.KERR_EARTH_PEERS) as Peers;
