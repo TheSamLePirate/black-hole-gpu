@@ -19,17 +19,31 @@ test("a cable opened across its line and the view (its line from its triangle's 
   expect(cableBranch).toContain("let ac = cross(line, toEye);");
   expect(cableBranch).toContain("v = view(wp + normalize(ac) * (side * half));");
   // (its side −1 … 1 and its diameter handed to the fragment)
-  expect(cableBranch).toContain("o.pyl = vec4f(w / (2.0 * half), sc.misc.x, side, w);");
+  expect(cableBranch).toContain("o.pyl = vec4f(w / px, sc.misc.x, side, w);");
 });
 
 test("its distance a cylinder's front where it covers its pixels whole; its coverage alone under that", () => {
   // (PLAN-CLOTURES-PISCINES-AAA CP2: the cables alone — 5 —, a see-through fence — 6 — its own pattern)
-  expect(shade).toContain("if (v.bridge > 4.5 && v.bridge < 5.5 && v.pyl.x > 0.999) {");
+  // (from two pixels wide: from one, the normal rebuilt had no surface beside it — black dashes along the main cable, 31 Dec 2026)
+  expect(shade).toContain("if (v.bridge > 4.5 && v.bridge < 5.5 && v.pyl.x > select(2.0, 0.999, atRandom)) {");
   expect(shade).toContain("if (v.bridge > 3.5 && v.bridge < 5.5) {");
   expect(shade).toContain("dist = d - 0.5 * v.pyl.w * sqrt(max(1.0 - a * a, 0.0));");
   expect(shade).toContain("return vec4f(dist, v.leaf, dist, code");
   // (the coverage's discard, the conductors' — no shimmer at a distance — kept for it)
-  expect(shade).toContain("if (h > v.pyl.x) { discard; }");
+  expect(shade).toContain("var keep = v.pyl.x;");
+  expect(shade).toContain("if (h > keep) { discard; }");
+});
+
+// (31 Dec 2026, Sam: hard to see at some distances) a cable alone — not a power line, 4 — keeps one pixel in three along it, each in its turn
+test("a bridge's cable under a pixel: one in three kept in turn, so that three in a row always hold one", () => {
+  expect(shade).toContain("if (v.bridge > 4.5 && !atRandom) {");
+  expect(shade).toContain("h = (f32(along % 3u) + h) / 3.0;");
+  const least = Number(/keep = max\(keep, ([0-9.]+) \*/.exec(shade)![1]);
+  for (let frame = 0; frame < 6; frame++)
+    for (let y = 0; y < 30; y++) {
+      const kept = [0, 1, 2].filter((k) => (((y + k + frame) % 3) + 0.999) / 3 <= least);
+      expect(kept.length).toBe(1);
+    }
 });
 
 test("the profile it writes is a cylinder's: the normal rebuilt from two neighbours' distances turns from the eye to the side", () => {
