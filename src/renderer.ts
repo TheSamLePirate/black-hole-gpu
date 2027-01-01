@@ -246,6 +246,7 @@ import {
   TABLE_TLUT,
   TABLE_WXGRID,
   TABLE_ORTHO,
+  TABLE_PHOTO_ZOOM,
   TABLE_LUT,
   TABLE_PATH,
   TABLE_SKY,
@@ -1419,6 +1420,10 @@ export class Renderer {
   waterIn = false;
   /** the orthophotos' levels last written to the tracer's table (gpu-tables.ts TABLE_ORTHO) */
   private orthoSent: Float32Array | null = null;
+  /** the zoom's two windows last written there (TABLE_PHOTO_ZOOM) */
+  private photoSent: Float32Array | null = null;
+  /** the 2048² photographs' texture in the trace's bind groups: another once a zoom's layers come or go (earth-tiles.ts zoomTexture) */
+  private imageryBound: GPUTexture | null = null;
   /** when its disk was last over 12 pixels [ms] */
   private earthSeenAt = 0;
   /** the finer maps of the body near the camera (one at a time), and the one being loaded */
@@ -3799,6 +3804,7 @@ export class Renderer {
   private bindTarget(t: Target) {
     this.eventFrames = 3; // (new resources: the next frames' times are not the scene's)
     const d = this.device;
+    this.imageryBound = this.earthTiles?.imagery2k ?? null;
     t.hintBind = undefined;
     t.cloudBind = undefined;
     this.csmBind0 = undefined;
@@ -4958,6 +4964,8 @@ export class Renderer {
             })),
         );
       }
+      // (the field widened, or the ground no longer the raster's: no zoom for the photographs either — zoomGrid, not called then)
+      if (!this.farGround || !zoomField(true, s.fov)) this.earthTiles.photoAim = null;
       this.earthTiles.update(focus, pixelAngle, lead, onEarth ? gazeT : [0, 0, 0], eye ? eyeH : undefined);
       // the Moon's and Mars's relief tiles (P6, P7): round the camera while that world is the near body and its global map in
       const nearId = near ? bodies[near.index]?.id : undefined;
@@ -5086,6 +5094,16 @@ export class Renderer {
     if (!this.orthoSent || ortho.some((v, i) => v !== this.orthoSent![i])) {
       this.device.queue.writeBuffer(this.bodyBuf, TABLE_ORTHO * 16, ortho);
       this.orthoSent = ortho;
+    }
+    if (this.imageryBound && this.imageryBound !== this.earthTiles.imagery2k) {
+      if (this.live) this.bindTarget(this.live);
+      if (this.offline) this.bindTarget(this.offline.target);
+    }
+    // (a zoom's two windows more: theirs — photo-aim.ts —, nothing written without one)
+    const zoomed = this.earthTiles.zoomParams();
+    if (zoomed.finest && (!this.photoSent || zoomed.f.some((v, i) => v !== this.photoSent![i]))) {
+      this.device.queue.writeBuffer(this.bodyBuf, TABLE_PHOTO_ZOOM * 16, zoomed.f);
+      this.photoSent = zoomed.f;
     }
     f.set(this.earthSurface.params(), PARAMS.surface);
     // (the lightening lightCraftMaps — PLAN-REGLAGES-MACHINES M2 —: the aircraft's textures halved on a small machine; only a change
@@ -15405,6 +15423,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   private terrainZoom: TerrainZoom | null = null;
   /** (a measure's lever) the grid allowed: off, the ground under a narrow field as before it */
   terrainZoomOn = true;
+  /** (a measure's lever) the fine photographs where a zoom looks: off, round the camera alone */
+  photoZoomOn = true;
   private zoomCalled = false;
   private zoomDrawn: ZoomDraw | null = null;
   get terrainZoomStats() {
@@ -15456,6 +15476,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       cam = this.lastCam,
       cache = this.terrainSurfaceCache;
     this.zoomCalled = this.terrainZoomOn && this.farGround && zoomField(this.zoomCalled, s.fov);
+    // (and the fine photographs there, by the same readings — photo-aim.ts —: a new one at each)
+    const sight = this.terrainZoom?.sight;
+    if (!this.zoomCalled || !this.photoZoomOn || !sight?.reads) this.earthTiles.photoAim = null;
+    else if (this.earthTiles.photoAim?.seen !== sight.seen) this.earthTiles.photoAim = { seen: sight.seen, all: sight.all };
     if (!near || !cam || !cache || (!this.zoomCalled && !this.terrainZoom)) return null;
     const at = (lv: number) => (lv === level ? window : (rings.find((r) => r.level === lv)?.window ?? null));
     const within = at(ZOOM_LEVEL);

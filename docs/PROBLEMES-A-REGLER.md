@@ -132,7 +132,7 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 | Zermatt | 10 342 | 32,1 → 0,0 % | 61,5 → 3,1 % |
 | Naples, côte en pente, dense | 264 221 | 25,7 → 0,0 % | 16,4 → 0,9 % |
 | Fuji | 130 896 | 13,6 → 0,0 % | 33,3 → 0,2 % |
-| Amsterdam, plate | 218 561 puis 809 954 : pas le même nombre chargé | 0,5 → 0,0 % (plus de 1 m : 16,4 → 0,3 %) | 0,1 → 0,0 % |
+| Amsterdam, plate | 809 954 | 0,3 → 0,0 % (plus de 1 m : 7,3 → 0,0 %) | 0,3 → 0,0 % |
 
 - **« Sous le sol » se lit au centre du bâtiment** : ceux qui restent sont sur des versants raides, le côté aval visible. Un long refuge n'y montre qu'un coin. C'est le choix déjà fait de près.
 - **Quand** : un carré se montre une fois posé, avec son fondu d'arrivée ; il est reposé si la grille du sol ou le relief changent. Un pied glisse alors en 0,8 s. En vol vers Naples (37 s, 200 m/s),
@@ -149,8 +149,8 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 - **Cause, vérifiée** : le cache des essais garde sans limite la liste des versions d'Overture (`earth-cache.ts ttlOf` regarde le chemin, or la liste est à `/?list-type=…`). Celle du disque date du
   16 novembre ; sa version la plus récente, `2026-10-21.0`, répond 404 : 7 511 réponses « rien ici » gardées sur le MacBook. Avec une liste fraîche, tout arrive.
 - **Fait** : l'essai le dit, au premier morceau absent et à la fin (« AUCUN BÂTIMENT à certains endroits : liste Overture périmée »).
-- **Pas fait, à décider** : rafraîchir la liste. Les morceaux de l'ancienne version ne serviraient plus : 54 681, soit 3,2 Go sur le MacBook, retéléchargés seulement là où un essai repasse. Contournement :
-  `KERR_EARTH_DATA` vers un dossier relié au cache, sauf Overture.
+- **MacBook** : liste rafraîchie le 1er janvier (accord de Sam), l'ancienne et ses 3,2 Go de fichiers gardés ; les bâtiments étrangers se retéléchargent là où un essai repasse (132 Mo pour Amsterdam et
+  Naples). **kerr-mini** : pas touché, il dira « AUCUN BÂTIMENT ».
 
 ### Des arbres lointains flottent au bord des falaises et des crêtes : cause trouvée, pas corrigé (1er janvier 2027)
 

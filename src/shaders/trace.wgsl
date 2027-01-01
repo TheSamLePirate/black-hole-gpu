@@ -8730,6 +8730,9 @@ fn earthImagery(q: vec3f, foot: f32) -> TileImage {
 // (the orthophotos' levels: z 15 … 18 — src/system/earth-tiles.ts ORTHO_Z0, ORTHO_Z1)
 const ORTHO_ZB = 15;
 const ORTHO_ZT = 18;
+// (a narrow field's two windows more, where the image looks — gpu-tables.ts TABLE_PHOTO_ZOOM, system/photo-aim.ts —: three vec4s each, as an
+// orthophotos' level's; the first one's level in the orthophotos' last vec4's y, 0: no zoom; the second the level under it)
+const PHOTO_ZOOM_OFF = 2821339u;
 fn earthImageryAniso(gq: vec3f, fx: vec3f, fy: vec3f) -> TileImage {
   var o: TileImage;
   o.c = vec4f(0.0);
@@ -8799,6 +8802,36 @@ fn earthImageryAniso(gq: vec3f, fx: vec3f, fy: vec3f) -> TileImage {
     if (lon > box.x && lon < box.z && lat > box.y && lat < box.w) { o.o = o.w; }
   }
   return o;
+}
+// The ground's own read again under a narrow field (`o`: earthImageryAniso's for the same pixel): the zoom's two windows laid over it — the
+// finest first, each by its level's and its edge's weight —, but where the camera's window of that level paints already (`left`: what it leaves). Apart, and
+// called once, where the ground takes its colour: in the walk above it was copied into every reader of it, and paid for without a zoom.
+fn earthImageryZoom(gq: vec3f, fx: vec3f, fy: vec3f, img: TileImage) -> TileImage {
+  let zoomZ = bodies[ORTHO_OFF + 3u * ORTHO_LEVELS + 1u].y;
+  if (zoomZ <= 0.0) { return img; }
+  let la = length(fx);
+  let lb = length(fy);
+  let foot = max(max(la, lb) / f32(max(TUNE_ANISO, 1u)), min(la, lb)) * EARTH_RM;
+  let cos2 = max(1.0 - gq.z * gq.z, 1e-12);
+  let zf = log2(EARTH_RM * TAU * sqrt(cos2) / (256.0 * max(foot, 0.1)));
+  let uv0 = imageryUv(gq);
+  let mx = vec2f(gq.x * fx.y - gq.y * fx.x, -fx.z) / cos2;
+  let my = vec2f(gq.x * fy.y - gq.y * fy.x, -fy.z) / cos2;
+  var c = vec4f(0.0);
+  var left = 1.0;
+  for (var j = 0u; j < 3u; j++) {
+    let at = select(PHOTO_ZOOM_OFF + 3u * j - 3u, ORTHO_OFF + 3u * u32(zoomZ - f32(ORTHO_ZB)), j == 0u);
+    let a = bodies[at];
+    let b = bodies[at + 1u];
+    let l = bodies[at + 2u];
+    let p = a.xy + uv0 * b.z;
+    let gx = mx * b.z;
+    let gy = my * b.z;
+    let w = b.w * clamp(zf - l.w + 1.0, 0.0, 1.0) * edgeWeight(min(min(p.x, p.y), min(b.x - p.x, b.y - p.y)), edgeReachGrad(gx, gy));
+    if (j == 0u) { left = 1.0 - w; } else if (w > 0.0) { c += (left - c.a) * w * imageryGrad(64u + u32(l.x), l.y, (a.zw + p) / l.y, vec2f(0.0), gx / l.y, gy / l.y); }
+  }
+  let w = mix(img.w, 1.0, c.a);
+  return TileImage(vec4f((c.rgb + (1.0 - c.a) * img.w * img.c.rgb) / max(w, 1e-6), img.c.a), w, mix(img.o, 1.0, c.a));
 }
 // a direction's place on the tiles' Mercator: its longitude from their anchor's, its Mercator ordinate's from the anchor's,
 // negated (earthImagery's dlon, −dM)
@@ -18558,6 +18591,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   if ((liteSkip() & 128u) == 0u) {
     TILE_AT_ON = anchored && !stepFace;
     img = earthImageryAniso(gq, fxI, fyI);
+    img = earthImageryZoom(gq, fxI, fyI, img);
     TILE_AT_ON = false;
     // (a cliff's samples down its face, on their own — in one loop with the read above, every pixel's paid for them: 0.4 to 0.9 ms —,
     // read through a small round footprint — a metre: one tap a level —, not the pixel's stretched one: a wall filling the view at 4

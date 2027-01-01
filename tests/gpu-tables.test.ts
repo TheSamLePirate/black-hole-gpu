@@ -40,6 +40,8 @@ import {
   TABLE_SHORE,
   SHORE_VEC4S,
   TABLE_SWELL,
+  TABLE_PHOTO_ZOOM,
+  PHOTO_ZOOM_VEC4S,
   SWELL_VEC4S,
   TABLE_REFR,
   TABLE_TLUT,
@@ -98,7 +100,9 @@ test("the tables' offsets: the renderer's and the shader's the same", () => {
   expect(TABLE_PREFR).toBe(TABLE_LIFT + LIFT_VEC4S);
   expect(constU("PREFR_OFF")).toBe(TABLE_PREFR);
   expect(TABLE_SWELL).toBe(TABLE_PREFR + PREFR_VEC4S);
-  expect(TABLE_VEC4S).toBe(TABLE_SWELL + SWELL_VEC4S);
+  expect(constU("PHOTO_ZOOM_OFF")).toBe(TABLE_PHOTO_ZOOM);
+  expect(TABLE_PHOTO_ZOOM).toBe(TABLE_SWELL + SWELL_VEC4S);
+  expect(TABLE_VEC4S).toBe(TABLE_PHOTO_ZOOM + PHOTO_ZOOM_VEC4S);
   expect(constU("SH_BASE")).toBe(TABLE_SH);
   expect(constU("LUT_OFF")).toBe(TABLE_LUT);
   expect(constU("PATH_OFF")).toBe(TABLE_PATH);
@@ -137,7 +141,8 @@ test("the tables' offsets: the renderer's and the shader's the same", () => {
       MIRAGE_VEC4S +
       LIFT_VEC4S +
       PREFR_VEC4S +
-      SWELL_VEC4S,
+      SWELL_VEC4S +
+      PHOTO_ZOOM_VEC4S,
   );
   expect(constU("GEOID_OFF")).toBe(TABLE_GEOID);
   expect(constU("ORTHO_OFF")).toBe(TABLE_ORTHO);

@@ -80,6 +80,7 @@ import { type BuildingMask, buildingMasks, overgroundCut, tileBox } from "./buil
 import type { DelightStats } from "./ortho-delight";
 import { STREET_CELL_Z } from "./street-level";
 import { StreetLevelBook, SURVEYS_KEPT } from "./street-level-book";
+import { AIM_SPAN, type PhotoAim, type PhotoPlace, photoPlace, samePlace, tilesSeen } from "./photo-aim";
 import { type DecodeReply, type DecodeRequest, decodeTile, ORTHO_FIT, pixels as decodePixels } from "./tile-decode";
 import { edgesOf, sameEdges, seamed, seamSides, sideBit } from "./tile-seams";
 import { loadTrace } from "../load/trace";
@@ -334,6 +335,11 @@ export const IMG_1K_LAYERS = IMG_ROADS0 + (IMG_Z1 - ROAD_Z0 + 1);
 /** the 2048² texture's layers: z FINE_Z … 14, then the orthophotos' z 15 and z 16 at a far reach (T8e: from ORTHO_2K_LAYER0) */
 export const ORTHO_2K_LAYER0 = IMG_Z1 - FINE_Z + 1;
 export const IMG_2K_LAYERS = ORTHO_2K_LAYER0 + ORTHO_BIG_LEVELS;
+/** the zoom's two windows (photo-aim.ts): two layers more of the 2048² texture while there is a zoom, and a minute after */
+export const ZOOM_LAYERS = 2;
+const ZOOM_KEPT_MS = 60_000;
+/** the tracer's table for them (gpu-tables.ts TABLE_PHOTO_ZOOM): three vec4s a window, the finest first, as an orthophotos' level's */
+export const ZOOM_PARAM_VEC4S = 3 * ZOOM_LAYERS;
 const mipBytes = (side: number, layers: number) =>
   Array.from({ length: ORTHO_MIPS }, (_, m) => (side >> m) ** 2 * layers * 4).reduce((a, b) => a + b, 0);
 /** their bytes, their mips in: the 1024² (89 MB) and the 2048² (89 MB; 134 MB with the orthophotos' z 15–16 — T8e, ORTHO_BIG_LEVELS 2 —; at the farther reaches only) */
@@ -442,11 +448,11 @@ fn tileWaterAt(uv: vec2f, fpM: f32, cosLat: f32) -> f32 {
   }
   return -1.0;
 }
-// (any imagery level's, z 6 … 18, by the pixel's gradients — its window's uv, its side w; p: the stub's —: one read of each texture for them all)
+// (any imagery level's, z 6 … 18, by the pixel's gradients — its window's uv, its side w; p: the stub's —: one read of each texture for them all; z 64
+// on: a layer of the 2048² one, the zoom's — zoomParams)
 fn imageryGrad(z: u32, w: f32, uv: vec2f, p: vec2f, gx: vec2f, gy: vec2f) -> vec4f {
-  let fine = z >= ${ORTHO_Z0}u;
-  if (w > ${ORTHO_CLIP}.5) { return textureSampleGrad(imgTex2k, orthoSamp, uv, select(z - ${FINE_Z}u, z - ${ORTHO_Z0 - ORTHO_2K_LAYER0}u, fine), gx, gy); }
-  return textureSampleGrad(orthoTex, orthoSamp, uv, select(z + ${IMG_LAYER0}u - ${Z0}u, z - ${ORTHO_Z0}u, fine), gx, gy);
+  if (w > ${ORTHO_CLIP}.5) { return textureSampleGrad(imgTex2k, orthoSamp, uv, z - select(${FINE_Z}u, 64u, z >= 64u), gx, gy); }
+  return textureSampleGrad(orthoTex, orthoSamp, uv, select(z + ${IMG_LAYER0}u - ${Z0}u, z - ${ORTHO_Z0}u, z >= ${ORTHO_Z0}u), gx, gy);
 }
 fn tileImgGrad(l: u32, p: vec2f, gx: vec2f, gy: vec2f) -> vec4f {
   let u = tileImgUv(l, p);
@@ -537,6 +543,9 @@ interface Level {
 
 /** An orthophotos' level: its window (4 × 4 tiles), the tile in each slot (none: not in yet) — imagery alone. */
 interface OrthoLevel {
+  /** its place among them: 0 … 3 the camera's, ORTHO_LEVELS on the zoom's two (`seen`: the tiles of its window the image shows) */
+  at: number;
+  seen: Set<string> | null;
   z: number;
   n: number;
   /** its window's tiles a side: ORTHO_SPAN, or ORTHO_SPAN_BIG (z 15–16 at a far reach — T8e) */
@@ -1314,7 +1323,7 @@ export function tileOverlapsLux(z: number, x: number, y: number): boolean {
 }
 
 function parseTileKey(key: string): { z: number; x: number; y: number } | null {
-  const s = key[0] === "o" ? key.slice(1) : key;
+  const s = key[0] === "o" || key[0] === "O" ? key.slice(1) : key;
   const a = s.indexOf("/");
   if (a < 0) return null;
   const b = s.indexOf("/", a + 1);
@@ -2044,6 +2053,8 @@ export class EarthTiles {
     const offlineHeld = !!this.held && (typeof navigator === "undefined" || !navigator.onLine);
     const changed = setLuxWinter(!offlineHeld && isLuxWinterDate(new Date(utcMs)));
     if (!changed) return;
+    // (the zoom's windows: taken again whole)
+    this.dropZoomed();
     // 1. Ortho levels (z 15–18): invalidate only slots & in-flight requests overlapping LUX_BOX
     for (const [key, ctl] of this.orthoInflight) {
       if (!keyOverlapsLux(key)) continue;
@@ -2169,17 +2180,14 @@ export class EarthTiles {
     });
     if (filtered) this.liveBytes += ORTHO_BYTES;
     this.peakBytes = Math.max(this.peakBytes, this.liveBytes);
-    for (let k = 0; k < ORTHO_LEVELS; k++)
-      this.ortho.push({
-        z: ORTHO_Z0 + k,
-        n: 2 ** (ORTHO_Z0 + k),
-        span: ORTHO_SPAN,
-        want: null,
-        valid: null,
-        key: new Array(ORTHO_SPAN ** 2).fill(null),
-        pubKey: new Array(ORTHO_SPAN ** 2).fill(null),
-        pubGen: new Uint16Array(ORTHO_SPAN ** 2),
-      });
+    const photos = (at: number, z: number, span: number): OrthoLevel => ({
+      ...{ at, seen: null, z, n: 2 ** z, span, want: null, valid: null },
+      key: new Array(span ** 2).fill(null),
+      pubKey: new Array(span ** 2).fill(null),
+      pubGen: new Uint16Array(span ** 2),
+    });
+    for (let k = 0; k < ORTHO_LEVELS; k++) this.ortho.push(photos(k, ORTHO_Z0 + k, ORTHO_SPAN));
+    for (let k = 0; k < ZOOM_LAYERS; k++) this.zoomed.push(photos(ORTHO_LEVELS + k, ORTHO_Z1 - k, AIM_SPAN));
     for (let l = 0; l < LEVELS; l++) {
       const z = Z0 + l;
       const n = this.levelSpan(z);
@@ -2204,15 +2212,178 @@ export class EarthTiles {
   }
 
   /** the 2048² imagery texture (its layers z FINE_Z … 14), or a 1 × 1 stand-in (side 1: the normal reach's) */
-  private makeImagery2k(side: number) {
+  private makeImagery2k(side: number, layers = IMG_2K_LAYERS) {
     return this.device.createTexture({
-      size: [side, side, IMG_2K_LAYERS],
+      size: [side, side, layers],
       format: "rgba8unorm",
       viewFormats: ["rgba8unorm-srgb"],
       mipLevelCount: side > 1 ? ORTHO_MIPS : 1,
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+      // (COPY_SRC: its layers carried over as the zoom's two come and go — zoomTexture)
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
       label: "imagery 2048",
     });
+  }
+
+  /** the zoom's two windows (photo-aim.ts), the finest first; empty without a zoom */
+  private zoomed: OrthoLevel[] = [];
+  /** the ground a narrow field shows (the renderer's, a new one at each reading), null: no zoom */
+  photoAim: PhotoAim | null = null;
+  private aimRead: PhotoAim | null = null;
+  /** where the two windows stand, and where the last reading would have them */
+  private place: PhotoPlace | null = null;
+  private would: PhotoPlace | null = null;
+  /** the 2048² texture's layers that are not the zoom's (0 at the normal reach); −1: the zoom has none yet */
+  private zoomLayer0 = -1;
+  private zoomMaking = false;
+  /** (the device refused them once: not asked again) */
+  private zoomRefused = false;
+  private zoomTimer: ReturnType<typeof setTimeout> | null = null;
+  /** (stats, the tests) the textures made for the zoom, its bytes now, its tiles loaded, the longest making [ms of the page] */
+  readonly zoomStats = { made: 0, freed: 0, loaded: 0, moves: 0, makeMs: 0 };
+  get zoomBytes() {
+    return this.zoomLayer0 < 0 ? 0 : mipBytes(2 * ORTHO_CLIP, ZOOM_LAYERS);
+  }
+
+  /** The 2048² texture with the zoom's two layers, or without them any more: made beside the one in use, which is drawn from until the new one
+   *  has all it had. */
+  private zoomTexture(on: boolean) {
+    if (this.zoomMaking || on === this.zoomLayer0 >= 0 || (on && this.zoomRefused) || !this.filtered || this.disposed) return;
+    this.zoomMaking = true;
+    const kept = this.span > SPAN ? IMG_2K_LAYERS : 0,
+      bytes = mipBytes(2 * ORTHO_CLIP, kept + (on ? ZOOM_LAYERS : 0));
+    const t0 = performance.now();
+    this.device.pushErrorScope?.("out-of-memory");
+    const made = on || kept ? this.makeImagery2k(2 * ORTHO_CLIP, kept + (on ? ZOOM_LAYERS : 0)) : this.makeImagery2k(1);
+    const spent = performance.now() - t0;
+    const old = this.imagery2k;
+    void (this.device.popErrorScope?.() ?? Promise.resolve(null)).then((e) => {
+      const swap = () => {
+        this.zoomMaking = false;
+        // (refused; or the reach changed meanwhile, the texture another: this one dropped, asked again at the next image if it is still wanted)
+        if (e || this.disposed || this.imagery2k !== old) {
+          made.destroy();
+          if (e && on) {
+            this.zoomRefused = true;
+            console.warn(
+              `Ground photographs under a zoom: no room for their ${2 * ORTHO_CLIP}² layers (${e.message}) — drawn as without them`,
+            );
+          }
+          return;
+        }
+        // (the pages written since have their mips made first: gathered for the old texture)
+        if (!this.mips.empty) this.flushMips();
+        if (!this.mips.empty) return void setTimeout(swap, 50);
+        const t1 = performance.now();
+        if (kept) {
+          const enc = this.device.createCommandEncoder({ label: "imagery 2048 copy" });
+          for (let m = 0; m < ORTHO_MIPS; m++)
+            enc.copyTextureToTexture({ texture: old, mipLevel: m }, { texture: made, mipLevel: m }, [
+              (2 * ORTHO_CLIP) >> m,
+              (2 * ORTHO_CLIP) >> m,
+              kept,
+            ]);
+          this.device.queue.submit([enc.finish()]);
+        }
+        this.imagery2k = made;
+        this.zoomLayer0 = on ? kept : -1;
+        if (on) this.zoomStats.made++;
+        else this.zoomStats.freed++;
+        this.dropZoomed();
+        const was = old.width > 1 ? mipBytes(old.width, old.depthOrArrayLayers) : 0;
+        this.liveBytes += made.width > 1 ? bytes : 0;
+        this.peakBytes = Math.max(this.peakBytes, this.liveBytes);
+        void this.device.queue.onSubmittedWorkDone().then(() => {
+          old.destroy();
+          this.liveBytes -= was;
+        });
+        this.zoomStats.makeMs = Math.max(this.zoomStats.makeMs, spent, performance.now() - t1);
+      };
+      swap();
+    });
+  }
+  /** the two windows emptied: their loads given up, nothing of them drawn */
+  private dropZoomed() {
+    for (const O of this.zoomed) {
+      for (const [key, at] of this.orthoAt)
+        if (at[0] === O) {
+          this.orthoInflight.get(key)?.abort();
+          this.orthoInflight.delete(key);
+          this.orthoAt.delete(key);
+        }
+      O.want = O.valid = O.seen = null;
+      O.key.fill(null);
+      O.pubKey.fill(null);
+    }
+    this.pages.drop((j) => this.zoomed.some((O) => j.slot.startsWith(`o${O.at}/`)));
+    this.place = this.would = null;
+    this.aimRead = null;
+  }
+
+  /** The zoom's two windows each frame: where the last reading puts them, kept (their photographs too) a minute after the zoom. */
+  private aimPhotos(pixAngle: number, zMax: number) {
+    const aim = this.orthoOn && this.filtered ? this.photoAim : null;
+    if (!aim) {
+      // (the zoom over: nothing of them drawn, nothing asked; zoomed again at once, they are there)
+      if (this.aimRead) for (const O of this.zoomed) O.seen = null;
+      this.aimRead = null;
+      this.would = null;
+      if (this.zoomLayer0 >= 0) this.zoomTimer ??= setTimeout(() => this.zoomOver(), ZOOM_KEPT_MS);
+      return;
+    }
+    if (this.zoomTimer !== null) clearTimeout(this.zoomTimer);
+    this.zoomTimer = null;
+    if (aim === this.aimRead) return;
+    this.aimRead = aim;
+    const near = (z: number) => this.ortho[z - ORTHO_Z0]?.want ?? null;
+    const deg = 180 / Math.PI;
+    const top = (lat: number, lon: number) => {
+      const s = sourceAt(NATIONAL, lat * deg, lon * deg);
+      return s?.orthoUrl ? Math.min(s.orthoZ1 ?? ORTHO_Z1, ORTHO_Z1) : 0;
+    };
+    const to = photoPlace(aim, pixAngle, this.place, near, top, zMax);
+    const settled = samePlace(to, this.would);
+    this.would = to;
+    if (to && this.zoomLayer0 < 0) this.zoomTexture(true);
+    if (this.zoomLayer0 < 0) return;
+    if (to !== this.place && settled) {
+      if (to) this.zoomStats.moves++;
+      this.place = to;
+      this.zoomed.forEach((O, k) => this.aimWindow(O, to ? to.z - k : O.z, to && (k ? to.wide : to.fine)));
+    }
+    for (const O of this.zoomed) O.seen = this.place && O.want ? tilesSeen(aim, O.z, O.want) : null;
+  }
+  private zoomOver() {
+    this.zoomTimer = null;
+    if (!this.photoAim) this.zoomTexture(false);
+  }
+  /** one of the two sent to a level and a window: what it held there stays; its other places are blanked, then drawn as their tiles come */
+  private aimWindow(O: OrthoLevel, z: number, want: Rect | null) {
+    if (z !== O.z || !want) {
+      this.pages.drop((j) => j.slot.startsWith(`o${O.at}/`));
+      O.key.fill(null);
+      O.pubKey.fill(null);
+      O.valid = null;
+      O.z = z;
+      O.n = 2 ** z;
+    }
+    O.want = want;
+    if (!want) return;
+    O.valid = intersect(O.valid, want);
+    for (let y = want.y0; y < want.y1; y++)
+      for (let x = want.x0; x < want.x1; x++) {
+        // (its own tile there, or come and waiting to be written: left)
+        const s = orthoSlot(O.span, x, y),
+          key = this.orthoKey(O, x, y);
+        if (O.pubKey[s] !== key && O.key[s] !== key) this.queuePhoto(O, x, y, null);
+      }
+    this.orthoComplete(O);
+  }
+  /** The zoom's windows' place for the tracer (gpu-tables.ts TABLE_PHOTO_ZOOM), as orthoParams' levels; `finest`: the first one's level, 0: none */
+  zoomParams(): { f: Float32Array<ArrayBuffer>; finest: number } {
+    const f = new Float32Array(ZOOM_PARAM_VEC4S * 4);
+    if (!this.photoAim || !this.place || this.zoomLayer0 < 0) return { f, finest: 0 };
+    this.zoomed.forEach((O, k) => this.photoParams(f, 12 * k, O, this.zoomLayer0 + k));
+    return { f, finest: this.zoomed[0]!.z };
   }
 
   private makeTexture() {
@@ -2249,6 +2420,8 @@ export class EarthTiles {
     const span = Math.min(r.span, this.spanMax);
     if (span === this.span) return;
     this.clear();
+    this.dropZoomed();
+    this.zoomLayer0 = -1;
     this.span = span;
     const old = this.texture;
     const old2k = this.imagery2k;
@@ -2268,7 +2441,7 @@ export class EarthTiles {
       this.spanMax = SPAN;
       this.setReach({ span: SPAN, cache: this.cacheTiles, ring: this.ring });
     });
-    const old2kBytes = old2k.width > 1 ? IMG_2K_BYTES : 0;
+    const old2kBytes = old2k.width > 1 ? mipBytes(old2k.width, old2k.depthOrArrayLayers) : 0;
     void this.device.queue.onSubmittedWorkDone().then(() => {
       old.destroy();
       old2k.destroy();
@@ -2542,6 +2715,8 @@ export class EarthTiles {
     this.streetBook.clear();
     if (this.reqTimer !== null) clearTimeout(this.reqTimer);
     this.reqTimer = null;
+    if (this.zoomTimer !== null) clearTimeout(this.zoomTimer);
+    this.zoomTimer = null;
     this.clear();
     for (const c of this.inflight.values()) c.abort();
     this.inflight.clear();
@@ -2575,6 +2750,8 @@ export class EarthTiles {
       O.want = null;
       O.valid = null;
     }
+    this.photoAim = null;
+    this.dropZoomed();
   }
 
   /**
@@ -3962,10 +4139,12 @@ export class EarthTiles {
         this.orthoComplete(O);
       }
     }
+    this.aimPhotos(pixAngle, zMax);
   }
 
+  /** (the zoom's apart from the camera's: « O » — the same tile may be in both) */
   private orthoKey(O: OrthoLevel, x: number, y: number) {
-    return `o${O.z}/${((x % O.n) + O.n) % O.n}/${y}`;
+    return `${O.at < ORTHO_LEVELS ? "o" : "O"}${O.z}/${((x % O.n) + O.n) % O.n}/${y}`;
   }
 
   /** The orthophotos' loads: the coarse levels first, each from the camera outwards, after the relief's. */
@@ -3973,13 +4152,16 @@ export class EarthTiles {
     const now = performance.now();
     let due = false;
     for (const r of this.orthoRetry.values()) if (r.at <= now) due = true;
-    for (const O of this.ortho) {
-      if (!O.want || (same(O.valid, O.want) && !due)) continue;
-      const cx = lonT * O.n,
-        cy = mercY(sinLat, O.n);
+    // (the camera's, then the zoom's: the wide one first, each from its middle outwards, only the tiles the image shows)
+    for (const O of [...this.ortho, ...(this.photoAim ? [...this.zoomed].reverse() : [])]) {
+      const zoom = O.at >= ORTHO_LEVELS;
+      if (!O.want || (zoom ? !O.seen : same(O.valid, O.want) && !due)) continue;
+      const cx = zoom ? (O.want.x0 + O.want.x1) / 2 : lonT * O.n,
+        cy = zoom ? (O.want.y0 + O.want.y1) / 2 : mercY(sinLat, O.n);
       const todo: [number, number, number][] = [];
       for (let y = O.want.y0; y < O.want.y1; y++)
         for (let x = O.want.x0; x < O.want.x1; x++) {
+          if (zoom && !O.seen!.has(`${x}/${y}`)) continue;
           const key = this.orthoKey(O, x, y);
           if (this.orthoInflight.has(key)) continue;
           // (in — or put empty after a failure, asked again when its retry is due)
@@ -3990,7 +4172,7 @@ export class EarthTiles {
           // (one its source has not, or no national source's: none there at once — the coarser levels' imagery)
           const ts = tileSource(NATIONAL, O.n, x, y);
           if (this.orthoNone.has(key) || !ts || O.z > (ts.orthoZ1 ?? 99)) {
-            this.putOrtho(O.z, x, y, null);
+            this.putOrtho(O, x, y, null);
             continue;
           }
           todo.push([x, y, (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2]);
@@ -4050,6 +4232,7 @@ export class EarthTiles {
     this.orthoAt.delete(key);
     this.orthoInflight.delete(key);
     if (col) this.orthoLoaded++;
+    if (col && O.at >= ORTHO_LEVELS) this.zoomStats.loaded++;
     if (failed && !none) {
       const r = this.orthoRetry.get(key) ?? { n: 0, at: 0 };
       r.n++;
@@ -4061,7 +4244,7 @@ export class EarthTiles {
     // (the IGN has none there: not asked again)
     if (none) this.orthoNone.add(key);
     if (this.orthoNone.size > 4096) this.orthoNone.clear();
-    this.putOrtho(O.z, x, y, col);
+    this.putOrtho(O, x, y, col);
     // (L7b's prototype: shown as it came, then relit once the canopy under it is in — the same tile replaced)
     if (col && blob && this.delightOn && O.z >= DELIGHT_Z && src?.id === "ign") this.delightLater(O, x, y, blob, src.fit);
     this.requestSoon();
@@ -4107,7 +4290,7 @@ export class EarthTiles {
         if (!st?.done || !r.words) return void left(st?.why ?? "none");
         if (!O.key.includes(key) || !this.delightOn) return;
         this.delightStats.done++;
-        this.putOrtho(O.z, x, y, r.words);
+        this.putOrtho(O, x, y, r.words);
       } catch {
         left("decode");
       }
@@ -4129,34 +4312,21 @@ export class EarthTiles {
 
   /** An orthophoto's tile into its window's slot (its imagery; null: none there — the coarser levels'): its level's layer of
    *  the orthophotos' texture, its mips made from it alone (T9a) */
-  private putOrtho(z: number, x: number, y: number, col: Uint32Array | null) {
-    if (this.probe) return;
+  private putOrtho(O: OrthoLevel, x: number, y: number, col: Uint32Array | null) {
+    if (this.probe || !inside(O.want, x, y)) return;
     const p0 = this.pubProbe ? performance.now() : 0;
-    try {
-      this.putOrthoNow(z, x, y, col);
-    } finally {
-      if (this.pubProbe) this.pubNow.putMs += performance.now() - p0;
-    }
+    const key = this.orthoKey(O, x, y);
+    O.key[orthoSlot(O.span, x, y)] = key;
+    if (col) this.arrivals.mark(key, "put");
+    this.queuePhoto(O, x, y, col);
+    if (this.pubProbe) this.pubNow.putMs += performance.now() - p0;
   }
-  private putOrthoNow(z: number, x: number, y: number, col: Uint32Array | null) {
-    const k = z - ORTHO_Z0;
-    const O = this.ortho[k];
-    if (!O || !inside(O.want, x, y)) return;
+  /** (J2-1: the page queued, written and published at an image's start — publish) */
+  private queuePhoto(O: OrthoLevel, x: number, y: number, col: Uint32Array | null) {
     const s = orthoSlot(O.span, x, y);
-    const ok = this.orthoKey(O, x, y);
-    O.key[s] = ok;
-    if (col) this.arrivals.mark(ok, "put");
-    // (J2-1: the page queued, written and published at an image's start — publish)
-    this.pages.queue(
-      `o${k}/${s}`,
-      z,
-      x,
-      y,
-      "ortho",
-      TILE * TILE * 4,
-      () => this.timed(() => this.writeOrtho(O, k, s, ok, col)),
-      performance.now(),
-    );
+    const key = this.orthoKey(O, x, y);
+    const write = () => this.timed(() => this.writeOrtho(O, O.at, s, key, col));
+    this.pages.queue(`o${O.at}/${s}`, O.z, x, y, "ortho", TILE * TILE * 4, write, performance.now());
   }
   /** J2-1: an orthophoto's page written to the GPU (publish) — its texels and its mips —, the slot's page now that tile's */
   private writeOrtho(O: OrthoLevel, k: number, s: number, ok: string, col: Uint32Array | null) {
@@ -4165,7 +4335,8 @@ export class EarthTiles {
     // (an 8-tile window — T8e —: the 2048² texture's layer, after the relief levels')
     const big = O.span > ORTHO_SPAN;
     const tex = big ? this.imagery2k : this.orthoTexture;
-    const layer = big ? ORTHO_2K_LAYER0 + k : k;
+    const layer = k >= ORTHO_LEVELS ? this.zoomLayer0 + k - ORTHO_LEVELS : big ? ORTHO_2K_LAYER0 + k : k;
+    if (k >= ORTHO_LEVELS && this.zoomLayer0 < 0) return;
     if (this.filtered && tex.width > 1) {
       this.device.queue.writeTexture(
         { texture: tex, origin: [ox, oy, layer] },
@@ -4230,7 +4401,8 @@ export class EarthTiles {
         orthos = new Set<OrthoLevel>();
       for (const j of done) {
         if (j.slot[0] === "o") {
-          const O = this.ortho[j.z - ORTHO_Z0];
+          const k = Number(j.slot.slice(1, j.slot.indexOf("/")));
+          const O = this.ortho[k] ?? this.zoomed[k - ORTHO_LEVELS];
           if (O) orthos.add(O);
         } else {
           const L = this.levels[j.z - Z0];
@@ -4409,25 +4581,28 @@ export class EarthTiles {
     const f = new Float32Array(ORTHO_PARAM_VEC4S * 4);
     for (let k = 0; k < ORTHO_LEVELS; k++) {
       const O = this.ortho[k]!;
-      const v = O.valid;
-      // (its window's side [texels] — 1024 or, T8e, 2048: the tracer's texture and its coordinates' scale)
-      const side = O.span * TILE;
-      f.set([k, side, 0, O.z], 12 * k + 8);
-      if (!v) continue;
-      const S = O.n * TILE;
-      let ax = (this.lon / TAU + 0.5) * S - v.x0 * TILE;
-      if (ax > S / 2) ax -= S;
-      else if (ax < -S / 2) ax += S;
-      const ay = mercY(this.sinLat, O.n) * TILE - v.y0 * TILE;
-      f.set([ax, ay, (((v.x0 * TILE) % side) + side) % side, (v.y0 * TILE) % side], 12 * k);
-      f.set([(v.x1 - v.x0) * TILE, (v.y1 - v.y0) * TILE, S / TAU, 1], 12 * k + 4);
+      this.photoParams(f, 12 * k, O, O.span > ORTHO_SPAN ? ORTHO_2K_LAYER0 + k : k);
     }
     // (the box the relief's levels take the IGN's imagery in — z 9 … 14: theirs a photograph there too —, and whether)
     const B = this.photoBox ?? NO_BOX,
       rad = Math.PI / 180;
     f.set([B.west * rad, B.south * rad, B.east * rad, B.north * rad], 12 * ORTHO_LEVELS);
-    f.set([this.orthoOn ? 1 : 0, 0, 0, 0], 12 * ORTHO_LEVELS + 4);
+    f.set([this.orthoOn ? 1 : 0, this.zoomParams().finest, 0, 0], 12 * ORTHO_LEVELS + 4);
     return f;
+  }
+  /** a window's three vec4s (orthoParams), its layer in its texture */
+  private photoParams(f: Float32Array, o: number, O: OrthoLevel, layer: number) {
+    const v = O.valid;
+    // (its window's side [texels] — 1024, or 2048: the tracer's texture and its coordinates' scale)
+    const side = O.span * TILE;
+    f.set([layer, side, 0, O.z], o + 8);
+    if (!v) return;
+    const S = O.n * TILE;
+    let ax = (this.lon / TAU + 0.5) * S - v.x0 * TILE;
+    ax -= Math.round(ax / S) * S;
+    const ay = mercY(this.sinLat, O.n) * TILE - v.y0 * TILE;
+    f.set([ax, ay, (((v.x0 * TILE) % side) + side) % side, (v.y0 * TILE) % side], o);
+    f.set([(v.x1 - v.x0) * TILE, (v.y1 - v.y0) * TILE, S / TAU, 1], o + 4);
   }
 
   /**

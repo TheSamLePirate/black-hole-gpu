@@ -1,6 +1,6 @@
 # Fiche : des images du sol nettes au zoom (Z4, première moitié ; 1er janvier 2027)
 
-**Statut : écrite avant de coder ; rien n'est fait.** Accord de Sam : « Oui pour la qualité du zoom ». Suite de [l'étude du relief au zoom](ETUDE-ZOOM-2027-01-01.md).
+**Statut : fait le 1er janvier 2027 ([images](progress/cadrages/photos-zoom-avant-apres.jpg), résultats au §7) ; le texte du §1 au §6 est celui d'avant le code.** Accord de Sam : « Oui pour la qualité du zoom ». Suite de [l'étude du relief au zoom](ETUDE-ZOOM-2027-01-01.md).
 
 **En bref.** À plusieurs kilomètres, le sol est peint avec une photo d'un point tous les 7 m environ, parce que les photos fines restent autour de la caméra. Deux
 fenêtres de photos fines, posées là où l'on vise et seulement au zoom, donnent une photo quatre à huit fois plus fine.
@@ -63,3 +63,22 @@ Au premier zoom, l'image qui porte ces photos est agrandie par copie : environ 9
 5. Images avant et après aux trois lieux du tableau, montrées avant l'envoi. kerr-mini : « non mesuré ».
 
 **Arrêt** : plus de 0,5 ms au zoom, plus de 0,1 ms sans zoom, ou une couture visible : les chiffres et les images d'abord, avant d'aller plus loin.
+
+## 7. Résultat (1er janvier 2027, M1 Max, 1 500 pixels de large)
+
+| | Mesuré |
+|---|---|
+| Détail de l'image, médiane par carrés (témoin éteint / éteint) | Cervin 9° ×1,37 (1,01) ; Teton 10° ×1,15 (1,02) ; rochers au-dessus de Zermatt 5° ×1,49 (0,99) |
+| Carrés qui perdent plus de 10 % | Cervin 3 % (témoin 12 % : l'arête qui se stabilise) ; les autres vues 0 % |
+| Un point de photo, au sol visé | Teton 0,75 pixel (niveau 16, le plus fin de la source) ; Cervin 0,45 (niveau 17) |
+| Coût au zoom, éclairage du sol | +0,12 ms au Cervin (témoin 0,01), +0,36 et +0,41 au Teton (témoins −0,02 et 0,05 ; à 30 images/s : à 60, la scène sature la carte et le témoin monte à 0,5) |
+| Coût sans zoom, programme avec et sans la lecture | +0,02 ms (témoin 0,01) au Cervin, −0,14 et −0,09 (témoins −0,09 et −0,10) au Teton : rien de visible |
+| Compilation à froid du plus grand programme du sol | 3,05 s contre 2,99 |
+| Sol net après le premier zoom | 0,4 à 0,9 s depuis le disque, 1,0 s par le réseau (117 tuiles) ; aussitôt si l'on rezoome dans la minute |
+| La plus longue image au premier zoom | 9 ms d'intervalle, comme sans ; 25 à 33 ms pendant un balayage de 180° en 4 s |
+| Teinte moyenne | 1 à 3,5 niveaux sur 255 ; une photo teintée exprès de 4 % en fait 7 à 8 |
+
+- **Une autre voie a été essayée et écartée** : déplacer les quatre fenêtres de la caméra vers la visée, sans mémoire de plus. Le sol proche perdait 8 à 9 % de détail dans un coin du Cervin, et il fallait environ 0,5 s
+  pour le retrouver au dézoom.
+- **La lecture est à part, appelée une fois** (`earthImageryZoom`) : dans la boucle des niveaux, elle coûtait 0,11 à 0,20 ms sans zoom, au-dessus de la limite de 0,1.
+- **Pas fait** : Mont Blanc (l'IGN n'a pas été chargé), kerr-mini et iPad « non mesuré », vol bas à 200 m/s. Les reflets et la caméra secondaire gardent les photos d'avant.

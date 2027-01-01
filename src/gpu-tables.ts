@@ -8,7 +8,7 @@ import { BODY_VEC4, MAX_BODIES } from "./system/scene-bodies";
 import { WARP_LEVELS, WARP_N } from "./system/warp-grid";
 import { EARTH_HORIZON_VEC4S, TERRAIN_CACHE_LEVELS, TERRAIN_CACHE_NODE_VEC4S, TERRAIN_CACHE_VEC4S } from "./system/terrain-cache-layout";
 import { GEOID_H, GEOID_W } from "./system/geoid-grid";
-import { ORTHO_PARAM_VEC4S } from "./system/earth-tiles";
+import { ORTHO_PARAM_VEC4S, ZOOM_PARAM_VEC4S } from "./system/earth-tiles";
 import { WATER_VEC4S } from "./system/water-kd-grid";
 import { SHORE_VEC4S, SWELL_VEC4S } from "./system/earth-shore-layout";
 import { REFR_VEC4S } from "./system/refraction-gpu";
@@ -121,4 +121,8 @@ export { PREFR_VEC4S };
  *  seaSwellAt) — last in the table, no offset moved */
 export const TABLE_SWELL = TABLE_PREFR + PREFR_VEC4S;
 export { SWELL_VEC4S };
-export const TABLE_VEC4S = TABLE_SWELL + SWELL_VEC4S;
+/** the zoom's two windows of photographs (system/photo-aim.ts; earth-tiles.ts zoomParams; trace.wgsl earthImageryAniso): three vec4s each,
+ *  the finest first, as an orthophotos' level's — last in the table, no offset moved */
+export const TABLE_PHOTO_ZOOM = TABLE_SWELL + SWELL_VEC4S;
+export const PHOTO_ZOOM_VEC4S = ZOOM_PARAM_VEC4S;
+export const TABLE_VEC4S = TABLE_PHOTO_ZOOM + PHOTO_ZOOM_VEC4S;

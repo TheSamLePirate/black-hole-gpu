@@ -406,6 +406,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-01 22:48 UTC — Des photos du sol nettes là où l'on zoome (§7, §8, §19 ; `feat/z4-images`)
+
+- Contribution à la destination : une focale longue montre les photos que la donnée contient, sans rien ajouter à la vue normale. Accord de Sam.
+- Réalisé : `src/system/photo-aim.ts` (où vont les deux fenêtres), `earth-tiles.ts` (leurs tuiles, leurs couches créées au zoom et rendues après), `trace.wgsl earthImageryZoom`, `gpu-tables.ts`, `renderer.ts`.
+- Mesuré (M1 Max) : détail ×1,37 au Cervin, ×1,15 au Teton, ×1,49 au-dessus de Zermatt ([planche](docs/progress/cadrages/photos-zoom-avant-apres.jpg)) ; +0,12 à +0,41 ms au zoom, rien de visible sans ; net en 1 s.
+- Gardes : `tests/photo-aim.test.ts` (rien sans zoom, une seule texture malgré dix zooms, visée qui balaie, chargements abandonnés, carte sans place ; trois défauts injectés vus).
+- Les essais : ils disent quand un lieu n'a aucun bâtiment (liste d'Overture périmée), et un Mac réservé ne reçoit plus rien, sans avoir à le demander.
+- Limites : Mont Blanc (IGN), kerr-mini, iPad et le vol bas non mesurés ; les reflets et la caméra secondaire gardent les photos d'avant.
+- Suite : Z2, Z4b et Z3 attendent un mot de Sam.
+
 ### 2027-01-01 21:12 UTC — Les bâtiments lointains posés sur le sol dessiné (§7, §8, §19 ; `fix/batiments-poses`)
 
 - Contribution à la destination : ce qui est posé au loin l'est sur la surface que l'image montre. La question est de Sam.
