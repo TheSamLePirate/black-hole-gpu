@@ -5235,7 +5235,7 @@ fn millerWave(q: vec3f, foot: f32, mR: f32, tSec: f32) -> vec3f {
 // Mann's crevasses (terrain.ts mannCrevasse, the same — felt): in its glaciers — the continents' lows —, fields of short parallel
 // cracks, open at both ends (Sam, 1 Jan 2027: few of them; before, closed loops where a noise crossed zero, like contour lines).
 // In rows MC_GAP m apart, bent a little, a row cut in lengths of MC_LONG m: under half of them hold a crack, a lens of 60 to 210 m, 3
-// to 8.4 m wide at its middle, the narrow ones shallower: their walls never steeper than 9 m a metre. Wider and fainter with the
+// to 8.4 m wide at its middle, the narrow ones shallower: their walls never steeper than 10 m a metre. Wider and fainter with the
 // footprint, gone at 14 m: thinner than a pixel, they came out dotted.
 // Drawn by integers (pcg): a sine's fraction is not the same on two machines. Their depth's share (0 … 1); the last relief's:
 // MANN_CREV (the ice's blue inside them)
@@ -5248,6 +5248,12 @@ var<private> MANN_SOFT: f32 = 0.0;
 fn mannDraw(v: u32) -> f32 { return f32(pcg(v) >> 8u) / 16777216.0; }
 // A place's number along a way 64 m of the planet's axes: whole, and the rest. Whole turns of 91 018: in one float they are good to half a
 // metre only, and the crack stood that far from where the processor has it. The place's first 12 bits by integers, exact; the rest small.
+// (the bend of the rows, a noise of cells 1 244 m wide, read the same way: where they lie aslant, its rounding moved them by decimetres)
+fn mannBend(q: vec3f) -> f32 {
+  let h = vec3i(floor(q * 4096.0 + 0.5));
+  let c = h * 5;
+  return 1.2 * gnoiseI((c >> vec3u(2u)) + vec3i(5), vec3f(c & vec3i(3)) * 0.25 + 5120.0 * (q - vec3f(h) / 4096.0));
+}
 struct MannAt { whole: i32, rest: f32 };
 fn mannAt(q: vec3f, m: vec3i) -> MannAt {
   let h = vec3i(floor(q * 4096.0 + 0.5));
@@ -5261,7 +5267,7 @@ fn mannCrevasse(q: vec3f, base: f32, foot: f32, mR: f32) -> f32 {
   if (field <= 0.0) { return 0.0; }
   let d1 = dot(q, vec3f(0.5, -0.5, 0.70710678));
   let at = mannAt(q, vec3i(711, -711, 1006));
-  let a = at.rest + 1.2 * gnoise(q * 5000.0 + vec3f(5.0));
+  let a = at.rest + mannBend(q);
   let row = bitcast<u32>(at.whole + i32(floor(a)));
   let r1 = mannDraw(row);
   let d2 = dot(q, vec3f(0.5, -0.5, -0.70710678));
@@ -5269,14 +5275,15 @@ fn mannCrevasse(q: vec3f, base: f32, foot: f32, mR: f32) -> f32 {
   let v = along.rest + 7.0 * r1;
   let r2 = mannDraw(bitcast<u32>(along.whole + i32(floor(v))) ^ pcg(row));
   // (its length in metres on the ground, as its width below: along a row's circle v goes by √(1 − d1² − d2²) / √(1 − d1²) of that)
-  // (none in the belt where that is nothing: they would run on for hundreds of metres)
+  // (none in the belt where that is nothing: they would run on for hundreds of metres; none about the rows' pole: they would turn round it)
   let run = sqrt(max(1.0 - d1 * d1 - d2 * d2, 0.0) / max(1.0 - d1 * d1, 1e-6));
   let s = (2.0 * fract(v) - 1.0) / ((0.25 + 0.65 * r2) * max(run, 0.05));
   if (r2 < 0.45 || abs(s) >= 1.0) { return 0.0; }
   let half = max((1.5 + 2.7 * r1) * (1.0 - s * s), 0.02);
   let wide = half + 0.8 * max(max(foot, MANN_SOFT) - 0.5, 0.0);
   let x = abs(fract(a) - 0.5 - 0.3 * (r1 - 0.5)) * MC_GAP / sqrt(max(1.0 - d1 * d1, 0.04));
-  return min(half / 2.4, 1.0) * (half / wide) * (1.0 - smoothstep(0.0, wide, x)) * glacier * field * smoothstep(0.05, 0.12, run);
+  return min(half / 2.4, 1.0) * (half / wide) * (1.0 - smoothstep(0.0, wide, x)) * glacier * field * smoothstep(0.05, 0.12, run)
+    * smoothstep(0.05, 0.12, 1.0 - d1 * d1);
 }
 // Mann's frozen clouds (terrain.ts mannCloud, the same — the film's): slabs of ice ~1.8–2.2 km up, in patches tens of km
 // across, ~150–500 m thick at their middle, thinning to their edge. x: their bottom, y: their top [m over the sphere], z: how much

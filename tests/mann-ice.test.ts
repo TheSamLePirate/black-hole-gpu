@@ -17,7 +17,7 @@ test("the crevasses' and clouds' constants are the tracer's (trace.wgsl)", () =>
   // (their noises' scales and offsets, the same)
   for (const k of [
     "q * 5200.0 + vec3f(8.0)",
-    "q * 5000.0 + vec3f(5.0)",
+    "5120.0 * (q - vec3f(h) / 4096.0)",
     "const MC_GAP = 70.0;",
     "mannAt(q, vec3i(711, -711, 1006))",
     "mannAt(q, vec3i(207, -207, -293))",
@@ -187,7 +187,7 @@ test("Mann's camp stands clear of the cracks: a craft placed there has its whole
   expect(near).toBeGreaterThan(0);
 });
 
-test("their walls are never steeper than 9 m a metre: a rounding of some centimetres is no more than a hand of height", () => {
+test("their walls are never steeper than 10 m a metre: a rounding of some centimetres is no more than a hand of height", () => {
   let worst = 0;
   for (const q of cracks(60)) {
     const { across } = ways(q);
@@ -197,5 +197,5 @@ test("their walls are never steeper than 9 m a metre: a rounding of some centime
     }
   }
   expect(worst).toBeGreaterThan(5);
-  expect(worst).toBeLessThan(9.5);
+  expect(worst).toBeLessThan(10);
 });

@@ -671,7 +671,7 @@ export function millerWaves(q: V3, tSec: number, mR: number, foot = 0.05): numbe
 
 /** Mann's crevasses (trace.wgsl mannCrevasse, the same — felt: a walker falls in): in its glaciers — the continents' lows —, fields of
  *  short parallel cracks open at both ends, few of them (Sam, 1 Jan 2027): rows MC_GAP m apart cut in lengths of MC_LONG m, under half
- *  of them holding a crack 60 to 210 m long, 3 to 8.4 m wide at its middle, the narrow ones shallower: their walls never steeper than 9 m
+ *  of them holding a crack 60 to 210 m long, 3 to 8.4 m wide at its middle, the narrow ones shallower: their walls never steeper than 10 m
  *  a metre; wider and fainter with the footprint, gone at 14 m.
  *  Their depth's share (0 … 1) at q; `base` the continents' noise there (relief's). */
 export const MANN_CREVASSE_DEPTH = 14;
@@ -685,7 +685,7 @@ export function mannCrevasse(q: V3, base: number, foot: number, mR: number): num
   const field = smooth(-0.05, 0.15, gnoise(sc(q, 5200, 8)));
   if (field <= 0) return 0;
   const d1 = 0.5 * (q[0] - q[1]) + 0.70710678 * q[2];
-  const a = mannAt(q, [711, -711, 1006]) + 1.2 * gnoise(sc(q, 5000, 5));
+  const a = mannAt(q, [711, -711, 1006]) + 1.2 * gnoise(sc(q, 5120, 5));
   const row = Math.floor(a);
   const r1 = mannDraw(row);
   const d2 = 0.5 * (q[0] - q[1]) - 0.70710678 * q[2];
@@ -699,8 +699,16 @@ export function mannCrevasse(q: V3, base: number, foot: number, mR: number): num
   const half = Math.max((1.5 + 2.7 * r1) * (1 - s * s), 0.02);
   const wide = half + 0.8 * Math.max(foot - 0.5, 0);
   const x = (Math.abs(a - row - 0.5 - 0.3 * (r1 - 0.5)) * MC_GAP) / Math.sqrt(Math.max(1 - d1 * d1, 0.04));
-  // (none in the belt where that is nothing: they would run on for hundreds of metres)
-  return Math.min(half / 2.4, 1) * (half / wide) * (1 - smooth(0, wide, x)) * glacier * field * smooth(0.05, 0.12, run);
+  // (none in the belt where that is nothing: they would run on for hundreds of metres; none about the rows' pole: they would turn round it)
+  return (
+    Math.min(half / 2.4, 1) *
+    (half / wide) *
+    (1 - smooth(0, wide, x)) *
+    glacier *
+    field *
+    smooth(0.05, 0.12, run) *
+    smooth(0.05, 0.12, 1 - d1 * d1)
+  );
 }
 
 /** Mann's frozen clouds (PLAN-PLANETES-AAA P4; trace.wgsl mannCloud, the same — the film's): slabs of ice ~1.8–2.2 km up, in
