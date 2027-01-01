@@ -406,7 +406,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
-### 2027-01-01 16:45 UTC — Littoral en pente et butte de Porto : corrigés et prouvés à l'image, coût à moitié mesuré (branche `fix/butte-lidar`, pas envoyée)
+### 2027-01-01 16:45 UTC — Littoral en pente et butte de Porto : corrigés et prouvés à l'image, coût à moitié mesuré (`fix/butte-lidar`, envoyé avec l'accord de Sam)
 
 - Contribution à la destination : une seule réponse « terre ou mer » par pixel, et un relief sans hauteur inventée sur la mer (§7, §19).
 - Réalisé : `shoreBehind` a des pas plus serrés près du triangle et ne laisse plus de trou noir sous la mer proche ; `earth-tiles.ts clearLidarEdge` retire les hauteurs que le LiDAR de l'IGN interpole au bord de sa couverture.
