@@ -19,14 +19,19 @@ const VIEWS: Record<string, readonly [number, number, number, number, number, nu
   // (the same from near enough for the near sea to reach its foot)
   pied: [37.8262, -122.4775, 12, 295, -2, 50],
   porto: [42.2665, 8.672, 20, 150, -1, 40],
-  // (a false hill in the relief itself, off Porto: the map has the sea there, IGN no height — PROBLEMES-A-REGLER; seen, nothing asked of it)
+  // (where the LiDAR makes up a hill of 50 m over the sea — earth-tiles.ts clearLidarEdge —: open water now, hardly a slope to give back)
   butte: [42.2655, 8.664, 20, 110, -1, 40],
+  // (islets RGE ALTI does not know, the LiDAR alone: they stand)
+  if: [43.2785, 5.3215, 15, 62, 0, 40],
+  planier: [43.1975, 5.2265, 12, 62, 0, 40],
+  giens: [43.0385, 6.0905, 20, 80, -1, 40],
   canaille: [43.188, 5.535, 20, 60, -1, 40],
   etretat: [49.712, 0.188, 15, 125, -1, 40],
   // (a lagoon's shore, its relief a radar's: seen, nothing asked of it — whether its turquoise slopes are of the same family is not known)
   bora: [-16.5465, -151.7425, 45, 15, -10, 50],
   dessus: [37.8266, -122.4806, 700, 0, -80, 50],
 };
+const ISLETS = ["if", "planier", "giens"];
 /** seen also in flight: so many steps of a metre to the side, one picture each, the water still */
 const FLOWN = ["marin", "porto"],
   STEPS = 8;
@@ -119,11 +124,12 @@ test.skipIf(!E2E)(
           come = count((i) => same(i) && !sea[0]![i] && !!sea[1]![i]),
           moved = count((i) => !same(i));
         console.log(`  ${name}: water ${before} px; given to the ground ${gone}, new water ${come}; the old rule twice, ${moved} differ`);
-        if (name === "bora" || name === "butte") continue;
+        if (name === "bora" || ISLETS.includes(name)) continue;
         if (!(before > 50_000)) wrong.push(`${name}: no water told (${before} px)`);
         if (moved > 0.005 * before) wrong.push(`${name}: the world still coming in (${moved} px)`);
         // (straight above, nothing is behind a slope: the line must hardly move)
-        if (name === "dessus" ? gone > 0.005 * before : gone < 50) wrong.push(`${name}: ${gone} px given to the ground`);
+        if (name === "dessus" || name === "butte" ? gone > 0.005 * before : gone < 50)
+          wrong.push(`${name}: ${gone} px given to the ground`);
         if (come > 200) wrong.push(`${name}: ${come} px of new water`);
         if (gone > 0.05 * before) wrong.push(`${name}: holes in the sea (${gone} of ${before} px)`);
       }
