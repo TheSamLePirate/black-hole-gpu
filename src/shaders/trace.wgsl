@@ -6238,7 +6238,8 @@ fn shadeNearProbe(look: vec3f, hit: NearHit, n0: vec3f) -> vec3f {
     // ice: blue ice on the steep faces, snow on the heights
     A = vec4f(mix(A.rgb, vec3f(0.45, 0.62, 0.78), smoothstep(0.06, 0.25, slope)) * (0.9 + 0.1 * smoothstep(2400.0, 3600.0, hit.h)), A.w);
     // (inside a crevasse — PLAN-PLANETES-AAA P4 —: the glacier's deep blue ice, darker down it)
-    A = vec4f(mix(A.rgb, vec3f(0.12, 0.38, 0.68), crev * 0.85) * (1.0 - 0.55 * crev), A.w);
+    // (from a third of the way down the walls: the lit one is most of what is seen of it)
+    A = vec4f(mix(A.rgb, vec3f(0.12, 0.38, 0.68), smoothstep(0.0, 0.6, crev) * 0.85) * (1.0 - 0.45 * crev), A.w);
   }
   var n = n0;
   // (the slopes finer than the pixel resolves: their variance roughens the glint)
