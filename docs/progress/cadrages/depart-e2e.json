@@ -1,0 +1,223 @@
+{
+ "machine": "kerr-mini (M1)",
+ "main": "9d63554b8 + instrumentation (essai/depart-e2e)",
+ "ordre": "ABBA, 2 par départ ; amorces non comptées",
+ "runs": [
+  {
+   "test": "stuck-keys.e2e.test.ts",
+   "depart": "artemis",
+   "caches": "chaud",
+   "pret_s": 8.581,
+   "total_s": 10.756,
+   "shaders_s": 1.3668000001907348,
+   "t": "2026-12-31T03:53:22.799Z"
+  },
+  {
+   "test": "stuck-keys.e2e.test.ts",
+   "depart": "space",
+   "caches": "chaud",
+   "pret_s": 6.901,
+   "total_s": 9.061,
+   "shaders_s": 1.3482000002861023,
+   "t": "2026-12-31T03:53:33.224Z"
+  },
+  {
+   "test": "stuck-keys.e2e.test.ts",
+   "depart": "space",
+   "caches": "chaud",
+   "pret_s": 7.067,
+   "total_s": 9.262,
+   "shaders_s": 1.3009000000953674,
+   "t": "2026-12-31T03:53:43.918Z"
+  },
+  {
+   "test": "stuck-keys.e2e.test.ts",
+   "depart": "artemis",
+   "caches": "chaud",
+   "pret_s": 8.486,
+   "total_s": 10.626,
+   "shaders_s": 1.3588000001907348,
+   "t": "2026-12-31T03:53:55.904Z"
+  },
+  {
+   "test": "gear.e2e.test.ts",
+   "depart": "artemis",
+   "caches": "chaud",
+   "pret_s": 9.179,
+   "total_s": 25.384,
+   "shaders_s": 16.622599999666214,
+   "t": "2026-12-31T03:55:15.431Z"
+  },
+  {
+   "test": "gear.e2e.test.ts",
+   "depart": "space",
+   "caches": "chaud",
+   "pret_s": 7.028,
+   "total_s": 23.211,
+   "shaders_s": 16.362299999952317,
+   "t": "2026-12-31T03:55:40.513Z"
+  },
+  {
+   "test": "gear.e2e.test.ts",
+   "depart": "space",
+   "caches": "chaud",
+   "pret_s": 6.958,
+   "total_s": 22.957,
+   "shaders_s": 9.581100000143051,
+   "t": "2026-12-31T03:56:05.243Z"
+  },
+  {
+   "test": "gear.e2e.test.ts",
+   "depart": "artemis",
+   "caches": "chaud",
+   "pret_s": 8.994,
+   "total_s": 25.265,
+   "shaders_s": 16.584900000095367,
+   "t": "2026-12-31T03:56:32.075Z"
+  },
+  {
+   "test": "f35-radar.e2e.test.ts",
+   "depart": "artemis",
+   "caches": "chaud",
+   "pret_s": 8.585,
+   "total_s": 14.128,
+   "shaders_s": 4.22630000090599,
+   "t": "2026-12-31T03:57:21.046Z"
+  },
+  {
+   "test": "f35-radar.e2e.test.ts",
+   "depart": "f35",
+   "caches": "chaud",
+   "pret_s": 10.147,
+   "total_s": 15.369,
+   "shaders_s": 2.2469000000953674,
+   "t": "2026-12-31T03:57:38.002Z"
+  },
+  {
+   "test": "f35-radar.e2e.test.ts",
+   "depart": "f35",
+   "caches": "chaud",
+   "pret_s": 10.575,
+   "total_s": 15.571,
+   "shaders_s": 2.382799999713898,
+   "t": "2026-12-31T03:57:55.180Z"
+  },
+  {
+   "test": "f35-radar.e2e.test.ts",
+   "depart": "artemis",
+   "caches": "chaud",
+   "pret_s": 9.006,
+   "total_s": 14.492,
+   "shaders_s": 4.050099999427797,
+   "t": "2026-12-31T03:58:11.255Z"
+  },
+  {
+   "test": "surface-id.e2e.test.ts",
+   "depart": "artemis",
+   "caches": "chaud",
+   "pret_s": 8.555,
+   "total_s": 35.176,
+   "shaders_s": 3.8200000009536743,
+   "t": "2026-12-31T04:00:09.281Z"
+  },
+  {
+   "test": "surface-id.e2e.test.ts",
+   "depart": "f35",
+   "caches": "chaud",
+   "pret_s": 10.328,
+   "total_s": 41.987,
+   "shaders_s": 2.375000000238418,
+   "t": "2026-12-31T04:00:53.162Z"
+  },
+  {
+   "test": "surface-id.e2e.test.ts",
+   "depart": "f35",
+   "caches": "chaud",
+   "pret_s": 10.579,
+   "total_s": 42.332,
+   "shaders_s": 2.361500000715256,
+   "t": "2026-12-31T04:01:37.380Z"
+  },
+  {
+   "test": "surface-id.e2e.test.ts",
+   "depart": "artemis",
+   "caches": "chaud",
+   "pret_s": 8.504,
+   "total_s": 34.827,
+   "shaders_s": 3.9219000003337854,
+   "t": "2026-12-31T04:02:14.161Z"
+  },
+  {
+   "test": "stuck-keys.e2e.test.ts",
+   "depart": "artemis",
+   "caches": "froid",
+   "pret_s": 26.022,
+   "total_s": 28.175,
+   "shaders_s": 21.95189999985695,
+   "t": "2026-12-31T04:17:37.605Z"
+  },
+  {
+   "test": "stuck-keys.e2e.test.ts",
+   "depart": "space",
+   "caches": "froid",
+   "pret_s": 26.049,
+   "total_s": 28.23,
+   "shaders_s": 21.523400000095368,
+   "t": "2026-12-31T04:18:07.371Z"
+  },
+  {
+   "test": "stuck-keys.e2e.test.ts",
+   "depart": "space",
+   "caches": "froid",
+   "pret_s": 25.672,
+   "total_s": 27.823,
+   "shaders_s": 21.36699999976158,
+   "t": "2026-12-31T04:18:36.689Z"
+  },
+  {
+   "test": "stuck-keys.e2e.test.ts",
+   "depart": "artemis",
+   "caches": "froid",
+   "pret_s": 26.702,
+   "total_s": 28.871,
+   "shaders_s": 22.126799999952315,
+   "t": "2026-12-31T04:19:07.054Z"
+  },
+  {
+   "test": "f35-radar.e2e.test.ts",
+   "depart": "artemis",
+   "caches": "froid",
+   "pret_s": 26.565,
+   "total_s": 39.752,
+   "shaders_s": 33.35660000038147,
+   "t": "2026-12-31T04:19:48.334Z"
+  },
+  {
+   "test": "f35-radar.e2e.test.ts",
+   "depart": "f35",
+   "caches": "froid",
+   "pret_s": 42.668,
+   "total_s": 47.455,
+   "shaders_s": 34.470000000000006,
+   "t": "2026-12-31T04:20:37.536Z"
+  },
+  {
+   "test": "f35-radar.e2e.test.ts",
+   "depart": "f35",
+   "caches": "froid",
+   "pret_s": 41.583,
+   "total_s": 46.481,
+   "shaders_s": 33.34060000038147,
+   "t": "2026-12-31T04:21:25.944Z"
+  },
+  {
+   "test": "f35-radar.e2e.test.ts",
+   "depart": "artemis",
+   "caches": "froid",
+   "pret_s": 26.701,
+   "total_s": 39.992,
+   "shaders_s": 34.377699999570844,
+   "t": "2026-12-31T04:22:07.685Z"
+  }
+ ]
+}
