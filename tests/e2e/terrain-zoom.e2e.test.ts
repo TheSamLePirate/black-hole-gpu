@@ -18,7 +18,6 @@ test.skipIf(!E2E)(
     const app = await App.boot({
       width: 1280,
       height: 720,
-      dpr: 1,
       hash: `scene=${encodeURIComponent(SCENE)}`,
       tiles: true,
       telemetry: false,
@@ -79,13 +78,13 @@ test.skipIf(!E2E)(
       expect(asked()).toBe(before);
 
       // (drawn elsewhere than it was: the images differ where the relief is, as two without it do not)
-      const [off, again, on] = await Promise.all(
+      const [off, again, on] = (await Promise.all(
         ["off", "off-again", "on"].map((n) => Bun.file(`remote-results/terrain-zoom-${n}.png`).bytes().then(readPng)),
-      );
+      )) as [Pixels, Pixels, Pixels];
       const apart = (a: Pixels, b: Pixels) => {
         let n = 0;
         for (let i = 0; i < a.data.length; i += a.channels)
-          if (Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) > 24) n++;
+          if (Math.abs(a.data[i]! - b.data[i]!) + Math.abs(a.data[i + 1]! - b.data[i + 1]!) > 24) n++;
         return n / (a.width * a.height);
       };
       console.log(
