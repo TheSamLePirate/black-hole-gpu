@@ -84,8 +84,9 @@ test.skipIf(!E2E)(
       );
       const apart = (a: Pixels, b: Pixels) => {
         let n = 0;
-        for (let i = 0; i < a.data.length; i += 4) if (Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) > 24) n++;
-        return n / (a.data.length / 4);
+        for (let i = 0; i < a.data.length; i += a.channels)
+          if (Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) > 24) n++;
+        return n / (a.width * a.height);
       };
       console.log(
         `  pixels apart: with the grid ${(100 * apart(off, on)).toFixed(2)} %, without it twice ${(100 * apart(off, again)).toFixed(2)} %`,
