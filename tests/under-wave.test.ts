@@ -1,7 +1,17 @@
 import { expect, test } from "bun:test";
 import { groundR, planetFrame } from "../src/landing";
 import type { Vec3 } from "../src/math/vec3";
-import { turnHarmonics, UNDER_WAVE_FLOATS, UnderWave, underWaveAt, underWaveUniform, WAVE_DIVE_M, WAVE_NEAR_M, waveDive } from "../src/sea/under-wave";
+import {
+  turnHarmonics,
+  UNDER_WAVE_FLOATS,
+  UnderWave,
+  underWaveAt,
+  underWaveUniform,
+  WAVE_DIVE_M,
+  WAVE_NEAR_M,
+  usedTo,
+  waveDive,
+} from "../src/sea/under-wave";
 import shader from "../src/shaders/under-wave.wgsl" with { type: "text" };
 import { millerWaves } from "../src/terrain";
 
@@ -77,7 +87,16 @@ test("its uniform: the shader's, finite, the view's axes square, the ripples' pl
   // (ten vec4 and nine: as the shader lays them out)
   expect([...shader.matchAll(/^ {2}(\w+): vec4f,/gm)].length * 4 + 36).toBe(UNDER_WAVE_FLOATS);
   const w = underWaveAt(eyeAt(150), mR, T0 + 70)!;
-  const f = underWaveUniform(w, { near: { axes: AXES }, camera, fovDegrees: 60, width: 1280, height: 720, time: 99, probe: { sh: SH, dir: [0, 0.6, 0.8] }, exposure: 2 });
+  const f = underWaveUniform(w, {
+    near: { axes: AXES },
+    camera,
+    fovDegrees: 60,
+    width: 1280,
+    height: 720,
+    time: 99,
+    probe: { sh: SH, dir: [0, 0.6, 0.8] },
+    exposure: 2,
+  });
   expect(f.length).toBe(UNDER_WAVE_FLOATS);
   expect(f.every(Number.isFinite)).toBe(true);
   const v = (k: number) => [f[k]!, f[k + 1]!, f[k + 2]!];
@@ -99,14 +118,45 @@ test("the sky turned to the surface's axes is the same sky", () => {
 
 test("nothing is made on the device until a wave is near", () => {
   const asked: string[] = [];
-  const device = new Proxy({}, { get: (_, name) => (...a: unknown[]) => (asked.push(String(name)), name === "createRenderPipelineAsync" ? new Promise(() => {}) : { a }) });
+  const device = new Proxy(
+    {},
+    {
+      get:
+        (_, name) =>
+        (...a: unknown[]) => (asked.push(String(name)), name === "createRenderPipelineAsync" ? new Promise(() => {}) : { a }),
+    },
+  );
   const u = new UnderWave(device as never);
   expect(asked).toEqual([]);
   // (and drawn before its pipeline is there: nothing)
-  u.encode({} as never, {} as never, () => {}, () => undefined);
+  u.encode(
+    {} as never,
+    {} as never,
+    () => {},
+    () => undefined,
+  );
   expect([asked.length, u.drawn, u.ready]).toEqual([0, 0, false]);
   (globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { UNIFORM: 64, COPY_DST: 8 };
   u.prepare();
   u.prepare();
   expect(asked.filter((x) => x === "createRenderPipelineAsync").length).toBe(1);
+});
+
+test("the eye gets used to the water: as bright as it wants it where there is light, no more than its bound, nothing in the dark", () => {
+  const sky: Vec3 = [0.2, 0.2, 0.2];
+  const near = usedTo([0.3, 0.3, 0.3], sky, 0.6, 1);
+  const deep = usedTo([0.3, 0.3, 0.3], sky, 0.6, 2.5);
+  // (deeper, more; the light behind the wave — under the surface's plane —, more again)
+  expect(deep[1]).toBeGreaterThan(near[1]);
+  expect(usedTo([0.3, 0.3, 0.3], sky, -0.3, 2.5)[1]).toBeGreaterThan(deep[1]);
+  expect(near[1]).toBeGreaterThan(1);
+  // (a little of its colour taken off: red, which the water takes, raised more than green)
+  expect(deep[0]).toBeGreaterThan(deep[1]);
+  // (an orange light brought back to white: the blue it lacks raised as much as it lacks it)
+  const orange = usedTo([0, 0, 0], [0.4, 0.2, 0.1], 0.6, 2.5),
+    white = usedTo([0, 0, 0], [0.24, 0.24, 0.24], 0.6, 2.5);
+  for (const [c, l] of [0.4, 0.2, 0.1].entries()) expect((orange[c]! * l) / (white[c]! * 0.24)).toBeCloseTo(1, 6);
+  // (bounded, and steady: a night stays a night, no light is no gain)
+  for (const c of usedTo([0, 0, 0], [1e-4, 1e-4, 1e-4], 0.6, 2.5)) expect(c).toBeLessThanOrEqual(16 * 2.2);
+  expect(usedTo([0, 0, 0], [0, 0, 0], 0.6, 2.5)).toEqual([1, 1, 1]);
 });

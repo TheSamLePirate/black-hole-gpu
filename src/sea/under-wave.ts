@@ -11,8 +11,9 @@ import { millerWaves } from "../terrain";
 
 /** the height over the water from which the pass runs [m]: the lens is cut before the eye is under, the ripples' crests first */
 export const WAVE_NEAR_M = 0.6;
-/** under a giant wave the free camera goes this far down at most [m] (rig.ts): deeper it is soon night, and the wave is a kilometre high */
-export const WAVE_DIVE_M = 6;
+/** under a giant wave the free camera goes this far down at most [m] (rig.ts): the surface stays in sight over it, its light falls around —
+ *  deeper it is soon night, and the wave is a kilometre high */
+export const WAVE_DIVE_M = 2.5;
 /** Miller's sea between its waves is half a metre deep: no dive in it */
 const SHALLOW_M = 3;
 /** How far under a metre and a half over Miller's water the free camera may go where the sea stands `h` metres over its level [m]. */
@@ -20,12 +21,41 @@ export const waveDive = (h: number) => Math.min(Math.max(h - SHALLOW_M, 0), WAVE
 
 /** the near sea's own water (vendor/overclock/src/water/looks.js, "sea"): absorbed, sent back [1/m, rgb], scattered onward */
 const WATER = { absorb: [0.38, 0.088, 0.098], back: [0.014, 0.022, 0.023], onward: 6 } as const;
+/** how bright the eye wants the water it looks level into, once used to it [the image's units], and how far it gets used to the dark */
+const USED = { to: 0.16, most: 16 } as const;
+/**
+ * How far the eye gets used to the water (after the near sea's own, vendor/overclock/src/water/below.js adapt: its colour a little, its
+ * darkness): what every colour is multiplied by. The image's exposure is the air's, where the light falling on Miller is ten times what its
+ * water sends back. `beam` and `sky`: the light across the light's rays, and the sky's on a level plane; `high`: how high over the surface
+ * the light stands [sine]; `depth` [m].
+ */
+export function usedTo(beam: Vec3, sky: Vec3, high: number, depth: number): Vec3 {
+  const d = Math.max(depth, 0);
+  const luma = (v: readonly number[]) => 0.3 * v[0]! + 0.5 * v[1]! + 0.2 * v[2]!;
+  const falls = [0, 1, 2].map((c) => Math.max(high, 0) * beam[c]! + sky[c]!);
+  const white = luma(falls);
+  if (!(white > 1e-9)) return [1, 1, 1];
+  // (the shader's own haze, looking level, under a white light: what each colour sends to the eye. Gargantua's is orange: left in, the
+  // water was bottle green, where the near sea's is turquoise)
+  const level = [0, 1, 2].map((c) => {
+    const scatter = WATER.back[c]! * WATER.onward;
+    const loss = WATER.absorb[c]! + 0.75 * scatter;
+    const fade = WATER.absorb[c]! + WATER.back[c]!;
+    const again = 0.5 / (1 - (0.75 * scatter) / (WATER.absorb[c]! + scatter)) - 0.5;
+    return ((scatter / loss) * white * (1 + again) * Math.exp(-1.25 * fade * d)) / (4 * Math.PI);
+  });
+  const bright = luma(level);
+  const gain = Math.min(Math.max(USED.to / bright, 1), USED.most);
+  return level.map(
+    (v, c) => gain * Math.min(white / Math.max(falls[c]!, 0.1 * white), 4) * Math.min((bright / Math.max(v, 1e-9)) ** 0.18, 2.2),
+  ) as Vec3;
+}
 /** the near plane the surface cuts [m] */
 const LENS_M = 0.12;
 /** the ripples repeat over this [m] (under-wave.wgsl TRAINS) */
 const WRAP_M = 1024;
-/** the uniform's floats: ten vec4 and the sky's nine harmonics */
-export const UNDER_WAVE_FLOATS = 4 * 19;
+/** the uniform's floats: eleven vec4 and the sky's nine harmonics */
+export const UNDER_WAVE_FLOATS = 4 * 20;
 
 const unit = (v: Vec3): Vec3 => {
   const l = Math.hypot(...v) || 1;
@@ -108,8 +138,11 @@ export function underWaveUniform(
   // (the light low over the surface, or behind the wave: what reaches the water then is the sky's)
   f.set([...sun, 0.985], 16);
   // (the harmonics hold both: the greater part of what comes from the brightest side taken as its beam, half of the level plane's as the sky's)
-  f.set([...times(straight, 0.6), 0], 20);
-  f.set([...times(level, 0.5), 0], 24);
+  const beam = times(straight, 0.6),
+    sky = times(level, 0.5);
+  f.set([...beam, 0], 20);
+  f.set([...sky, 0], 24);
+  f.set([...usedTo(beam as Vec3, sky as Vec3, sun[1]!, along), 0], 76);
   f.set([...WATER.absorb, 0], 28);
   f.set([...WATER.back, WATER.onward], 32);
   f.set([wrap(dot(w.eye, A[0]!)), wrap(dot(w.eye, A[2]!)), (2 * tan) / v.height, LENS_M], 36);

@@ -25,6 +25,8 @@ struct U {
   place: vec4f,
   // the sky's harmonics on the water's axes (planet-probe.ts sh), 9 × rgb
   sh: array<vec4f, 9>,
+  // how far the eye has got used to the water (under-wave.ts usedTo)
+  used: vec4f,
 }
 @group(0) @binding(0) var<uniform> u: U;
 struct V { @builtin(position) at: vec4f, @location(0) ndc: vec2f }
@@ -177,6 +179,9 @@ fn gathered(w: Water, q: vec3f, depth: f32, foot: f32) -> f32 {
   }
   let h = haze(w, dir, depth, reach, mix(1.0, open / 6.0, exp(-0.05 * depth)));
   var c = h.light + h.keep * behind;
+  // (used to the water's colour; nothing redder by that than it is, or what is white a metre away would be pink — below-wgsl.js under_used)
+  let to = c * u.used.rgb;
+  c = vec3f(min(to.r, max(c.r * u.used.g, 0.86 * to.g)), to.g, to.b);
   // (the meniscus: the water drawn up the glass bends the light out of the eye)
   c *= 1.0 - 0.55 * exp(-pow(over / 0.008, 2.0));
   return vec4f(c, edge);
