@@ -107,6 +107,36 @@ test("its uniform: the shader's, finite, the view's axes square, the ripples' pl
   for (const k of [36, 37]) expect(f[k]! >= 0 && f[k]! < 1024).toBe(true);
 });
 
+test("the ripples stay in the water: a still eye's place in them does not move as the wave leans, a swimmer's by as far as he goes", () => {
+  const wrapped = (d: number) => ((((d + 512) % 1024) + 1024) % 1024) - 512;
+  const at = (q: Vec3, h: number, s: number) => {
+    const near = { centre: q.map((x) => -x * (1 + h / mR)) as Vec3, axes: AXES };
+    const w = underWaveAt(near, mR, T0 + s)!;
+    const probe = { sh: SH, dir: [0, 0.6, 0.8] as Vec3 };
+    return underWaveUniform(w, { near, camera, fovDegrees: 60, width: 1280, height: 720, time: s, probe, exposure: 1 });
+  };
+  const gap = (a: Float32Array, b: Float32Array) => Math.hypot(wrapped(b[36]! - a[36]!), wrapped(b[37]! - a[37]!));
+  // (an image apart, the wave leaning: until 1 Jan 2027 they went by 20 to 280 m)
+  for (const [s, h] of [
+    [56, 150],
+    [60, 190],
+    [100, 760],
+    [140, 1028],
+  ] as const)
+    expect(gap(at(Q, h, s), at(Q, h, s + 1 / 60))).toBeLessThan(1e-3);
+  // (two metres swum north)
+  const north = Q.map((x, k) => x + ((k === 2 ? 1 : 0) * 2) / mR / Math.cos(17.9898 * D));
+  const l = Math.hypot(...north);
+  const there = north.map((x) => x / l) as Vec3;
+  expect(gap(at(Q, 150, 56), at(there, 150, 56))).toBeCloseTo(2, 1);
+});
+
+test("what drifts in it repeats with the ripples, so that the eye's place may be wrapped", () => {
+  const spans = /const SPANS = vec3f\(([^)]+)\)/.exec(shader)![1]!.split(",").map(Number);
+  expect(spans.length).toBe(3);
+  for (const s of spans) expect(Math.abs(1024 / s - Math.round(1024 / s))).toBeLessThan(1e-9);
+});
+
 test("the sky turned to the surface's axes is the same sky", () => {
   const same = turnHarmonics(SH, (d) => d);
   for (const [k, c] of same.entries()) for (const i of [0, 1, 2]) expect(c[i]!).toBeCloseTo(SH[k]![i]!, 2);
@@ -140,7 +170,8 @@ test("nothing is made on the device until a wave is near", () => {
   (globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { UNIFORM: 64, COPY_DST: 8 };
   u.prepare();
   u.prepare();
-  expect(asked.filter((x) => x === "createRenderPipelineAsync").length).toBe(1);
+  // (the water's, and what drifts in it: once each)
+  expect(asked.filter((x) => x === "createRenderPipelineAsync").length).toBe(2);
 });
 
 test("the eye gets used to the water: as bright as it wants it where there is light, no more than its bound, nothing in the dark", () => {

@@ -58,6 +58,20 @@ export function usedTo(beam: Vec3, sky: Vec3, high: number, depth: number, shown
 const LENS_M = 0.12;
 /** the ripples repeat over this [m] (under-wave.wgsl TRAINS) */
 const WRAP_M = 1024;
+/** the specks drifting before the eye, a quarter in each of the two far boxes, half in the near one (under-wave.wgsl SPANS) */
+export const SPECKS = 2048;
+/** the places the ripples are counted from are this far apart [rad]: 64 km on Miller, a jump of theirs at the border between two */
+const PLACES = 0.01;
+/**
+ * Where the eye is along the water [m], counted from a place fixed to the planet: a still eye stays where it is as the wave leans. Counted
+ * from the planet's middle on the leaning surface's own axes, as until 1 Jan 2027, it went by tens of metres an image, and the ripples boiled.
+ */
+export function alongWater(up: Vec3, mR: number): [number, number] {
+  const from = unit(up.map((x) => Math.round(x / PLACES) * PLACES) as Vec3);
+  const d = [0, 1, 2].map((k) => mR * (up[k]! - from[k]!)) as Vec3;
+  const x = unit(cross(Math.abs(from[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], from));
+  return [dot(d, x), dot(d, cross(x, from))];
+}
 /** the uniform's floats: eleven vec4 and the sky's nine harmonics */
 export const UNDER_WAVE_FLOATS = 4 * 20;
 
@@ -73,8 +87,8 @@ export interface UnderWaveAt {
   /** the surface's way out there, and the vertical, on the body's axes */
   out: Vec3;
   up: Vec3;
-  /** the eye's place on the body's axes [m] */
-  eye: Vec3;
+  /** the planet's radius [m] */
+  radius: number;
 }
 
 /** how far under the camera the rising water is when the pass is made ready [m]: ten seconds ahead, it rises by 11 m each at most */
@@ -106,7 +120,7 @@ export function underWaveAt(near: Pick<LocalPatch, "centre" | "axes">, mR: numbe
   const at = (e: Vec3, m: number) => sea(unit([up[0] + (e[0] * m) / mR, up[1] + (e[1] * m) / mR, up[2] + (e[2] * m) / mR]));
   const [s1, s2] = [(at(e1, step) - at(e1, -step)) / (2 * step), (at(e2, step) - at(e2, -step)) / (2 * step)];
   const out = unit([up[0] - s1 * e1[0] - s2 * e2[0], up[1] - s1 * e1[1] - s2 * e2[1], up[2] - s1 * e1[2] - s2 * e2[2]]);
-  return { depth, out, up, eye };
+  return { depth, out, up, radius: mR };
 }
 
 /** The shader's uniform (under-wave.wgsl U): the view and the light from the camera's rest frame to the surface's own axes. */
@@ -161,7 +175,8 @@ export function underWaveUniform(
   f.set([...usedTo(beam as Vec3, sky as Vec3, sun[1]!, along, v.shown), 0], 76);
   f.set([...WATER.absorb, 0], 28);
   f.set([...WATER.back, WATER.onward], 32);
-  f.set([wrap(dot(w.eye, A[0]!)), wrap(dot(w.eye, A[2]!)), (2 * tan) / v.height, LENS_M], 36);
+  const [px, pz] = alongWater(w.up, w.radius);
+  f.set([wrap(px), wrap(pz), (2 * tan) / v.height, LENS_M], 36);
   const turned = turnHarmonics(v.probe.sh, (d) => backFrom(A, v.near.axes, d));
   turned.forEach((c, k) => f.set([...times(c, v.exposure), 0], 40 + 4 * k));
   return f;
@@ -211,6 +226,9 @@ export function turnHarmonics(sh: readonly Vec3[], to: (d: Vec3) => Vec3): Vec3[
 const LABEL = "miller: under the wave";
 export class UnderWave {
   private pipe: GPURenderPipeline | null = null;
+  private specks: GPURenderPipeline | null = null;
+  /** (a measure's lever) the water without what drifts in it */
+  specksOff = false;
   private asked = false;
   private uni: GPUBuffer | null = null;
   private data = new Float32Array(UNDER_WAVE_FLOATS);
@@ -254,6 +272,28 @@ export class UnderWave {
         (p) => void (this.pipe = p),
         (e) => console.error("under the wave:", e),
       );
+    this.device
+      .createRenderPipelineAsync({
+        label: LABEL,
+        layout: "auto",
+        vertex: { module, entryPoint: "speckVs" },
+        fragment: {
+          module,
+          entryPoint: "speckFs",
+          // (light added to the water's; the image's alpha as it was)
+          targets: [
+            {
+              format: "rgba16float",
+              blend: { color: { srcFactor: "one", dstFactor: "one" }, alpha: { srcFactor: "zero", dstFactor: "one" } },
+            },
+          ],
+        },
+        primitive: { topology: "triangle-strip" },
+      })
+      .then(
+        (p) => void (this.specks = p),
+        (e) => console.error("under the wave, its specks:", e),
+      );
   }
   /** Over the finished image, after its history: the water is its own, and still from frame to frame. `images`: the render's, and the one
    *  shown when it is another (the temporal upsampling's), each whole. */
@@ -266,10 +306,12 @@ export class UnderWave {
     if (!this.pipe || !this.uni) return;
     fill(this.data);
     this.device.queue.writeBuffer(this.uni, 0, this.data);
-    const group = this.device.createBindGroup({
-      layout: this.pipe.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: { buffer: this.uni } }],
-    });
+    const uniform = { buffer: this.uni };
+    const bound = (p: GPURenderPipeline) =>
+      this.device.createBindGroup({ layout: p.getBindGroupLayout(0), entries: [{ binding: 0, resource: uniform }] });
+    const group = bound(this.pipe);
+    const adrift = this.specksOff ? null : this.specks;
+    const specks = adrift && bound(adrift);
     for (const image of images) {
       const rp = enc.beginRenderPass({
         label: LABEL,
@@ -279,6 +321,11 @@ export class UnderWave {
       rp.setPipeline(this.pipe);
       rp.setBindGroup(0, group);
       rp.draw(3);
+      if (adrift && specks) {
+        rp.setPipeline(adrift);
+        rp.setBindGroup(0, specks);
+        rp.draw(4, SPECKS);
+      }
       rp.end();
     }
     this.drawn++;

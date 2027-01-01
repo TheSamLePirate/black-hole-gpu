@@ -72,6 +72,8 @@ fn path(rate: vec3f, reach: f32) -> vec3f {
   return select((1.0 - exp(-x)) / rate, series, abs(x) < vec3f(0.02));
 }
 const HIGH = 0.3;
+// how much of the net's contrast the shafts keep
+const SHAFTS = 2.5;
 struct Water { sun: vec3f, beam: vec3f, sky: vec3f, scatter: vec3f, loss: vec3f, fade: vec3f }
 fn water() -> Water {
   let h = u.sun.xz / IOR;
@@ -145,35 +147,73 @@ fn underside(w: Water, dir: vec3f, p: vec2f, foot: f32, far: f32, seed: vec2f) -
   }
   return c;
 }
-// What hangs in the water near the eye: small grains, the light on them, on three shells about it, drifting past with the swell.
-fn grains(dir: vec3f) -> f32 {
-  var o = 0.0;
-  for (var i = 0; i < 3; i++) {
-    let r = 0.7 * exp2(f32(i));
-    let wide = 0.22 * r;
-    let p = (dir * r + vec3f(u.place.x, 0.0, u.place.y) + 0.06 * vec3f(sin(0.31 * u.ahead.w), 0.7 * sin(0.47 * u.ahead.w), 0.0)) / wide;
-    let cell = floor(p);
-    let b = bitcast<vec3u>(vec3i(cell)) * vec3u(1597334677u, 3812015801u, 2798796415u);
-    var h = (b.x ^ b.y ^ b.z ^ u32(i * 977)) * 1597334677u;
-    h ^= h >> 15u;
-    if ((h & 7u) != 0u) { continue; }
-    let at = 0.25 + 0.5 * vec3f(f32((h >> 4u) & 255u), f32((h >> 12u) & 255u), f32((h >> 20u) & 255u)) / 255.0;
-    let size = 0.012 + 0.016 * f32((h >> 3u) & 1u);
-    o += (1.0 - smoothstep(0.35 * size, size, length(p - cell - at))) * exp2(-0.5 * f32(i));
-  }
-  return o;
-}
-// Shafts of light: how much of it the ripples gather over a place under the surface (1: as much as falls), less of it deeper and farther.
+// The net of light: how much of it the ripples gather at a place under the surface (1: as much as falls), followed back along the sunlight
+// to where it came in. Seen along that light the net stands still: that is what draws shafts (the near sea's own, below-wgsl.js sweep; its
+// table needs its simulated surface, here the trains are known: their curvature is written down, one reading a place).
 fn gathered(w: Water, q: vec3f, depth: f32, foot: f32) -> f32 {
   let p = u.place.xy + q.xz + w.sun.xz * (depth / w.sun.y);
-  // (the waves of some metres alone: the shorter ones' net is gone a metre down, and would blur the shafts of the others)
-  let h = 0.5;
-  let a = ripples(p + vec2f(h, 0.0), foot + 0.8);
-  let b = ripples(p - vec2f(h, 0.0), foot + 0.8);
-  let c = ripples(p + vec2f(0.0, h), foot + 0.8);
-  let d = ripples(p - vec2f(0.0, h), foot + 0.8);
-  let curve = (a.x - b.x + c.y - d.y) / (2.0 * h);
-  return clamp(1.0 / max(1.0 + 0.5 * min(depth, 7.0) * curve, 0.3), 0.35, 2.6);
+  var h = vec3f(0.0);
+  for (var i = 0; i < 8; i++) {
+    let t = TRAINS[i];
+    let k = t.xy * (2.0 * PI / 1024.0);
+    let seen = exp(-0.5 * dot(k, k) * foot * foot);
+    h -= vec3f(k * k, k.x * k.y) * (1.6 * t.z * seen * sin(dot(k, p) - t.w * u.ahead.w));
+  }
+  // (a facet turns the light by a quarter of its slope: 1 − 1/n; the net forms on the way down, and blurs past some metres: no point, the disc)
+  let f = 0.25 * min(depth, 5.0);
+  let squeezed = (1.0 - f * h.x) * (1.0 - f * h.y) - f * f * h.z * h.z;
+  return 1.0 / max(abs(squeezed), 0.3);
+}
+// What drifts in the water before the eye (the near sea's, vendor/overclock/src/water/specks.js, after Swash by Zicore, MIT, Copyright (c)
+// 2026 Zicore): a speck is a function of its number and the clock, in boxes around the eye that repeat and stay with the water. None is
+// drawn finer than a pixel: it is widened to it, and fainter by as much.
+const SPANS = vec3f(1.28, 3.2, 8.0);
+struct Speck { @builtin(position) at: vec4f, @location(0) q: vec2f, @location(1) @interpolate(flat) light: vec3f, @location(2) @interpolate(flat) soft: f32 }
+fn drawn(a: u32, b: u32) -> vec4f {
+  var v = vec4u(a, b, a ^ 0x9e3779b9u, b + 0x7f4a7c15u) * 1664525u + 1013904223u;
+  v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+  v ^= v >> vec4u(16u);
+  v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+  return vec4f(v >> vec4u(8u)) * 5.9604645e-8;
+}
+@vertex fn speckVs(@builtin(vertex_index) i: u32, @builtin(instance_index) n: u32) -> Speck {
+  let none = Speck(vec4f(2.0, 2.0, 2.0, 1.0), vec2f(0.0), vec3f(0.0), 0.0);
+  let r = drawn(n, 77u);
+  let s = drawn(n, 991u);
+  let box = max(i32(n & 3u) - 1, 0);
+  let span = SPANS[box];
+  // many fine specks, few flakes
+  let radius = mix(0.00006, 0.00055, pow(r.w, 5.0)) * vec3f(0.9, 1.5, 2.6)[box];
+  let t = u.ahead.w;
+  let a = s * 6.2831853;
+  // (its place in the water: the eye's own taken off; down from the surface, so that it goes up and down with it)
+  let eye = vec3f(u.place.x, -u.right.w, u.place.y);
+  var to = (fract(r.xyz - eye / span) - 0.5) * span;
+  to += 0.045 * vec3f(sin(0.31 * t + a.x) + cos(0.23 * t + a.y), 0.6 * (sin(0.27 * t + a.z) + cos(0.19 * t + a.x)), sin(0.29 * t + a.w) + cos(0.21 * t + a.z));
+  let z = dot(to, u.ahead.xyz);
+  let depth = u.right.w - to.y;
+  if (z < 0.06 || depth < 0.03) { return none; }
+  let sharp = radius / z / u.place.z;
+  let blur = 0.0006 * abs(1.0 / z - 1.0 / 1.5) / u.place.z;
+  let px = sqrt(sharp * sharp + blur * blur + 0.5);
+  let edge = max(max(abs(to.x), abs(to.y)), abs(to.z)) / span;
+  let cover = 0.85 * min(sharp * sharp / (px * px), 1.0) * smoothstep(0.5, 0.4, edge) * smoothstep(0.06, 0.12, z) * smoothstep(0.03, 0.15, depth);
+  if (cover < 0.0015) { return none; }
+  let w = water();
+  let far = length(to);
+  // (they scatter mostly forwards: they glitter against the light, and as they cross a shaft)
+  let phase = 0.30 + 2.6 * henyey(dot(to / far, w.sun), 0.45) * PI;
+  let net = gathered(w, to, depth, 0.35);
+  let light = (w.beam * exp(-w.fade * depth / w.sun.y) * (net * phase) + w.sky * exp(-1.25 * w.fade * depth) * 0.8) * exp(-w.loss * max(far - 1.0, 0.0));
+  let corner = vec2f(f32(i & 1u), f32(i >> 1u)) * 2.0 - 1.0;
+  let wide = (px * 1.6 + 0.7) * u.place.z * z;
+  let at = vec2f(dot(to, u.right.xyz) / dot(u.right.xyz, u.right.xyz), dot(to, u.up.xyz) / dot(u.up.xyz, u.up.xyz)) / z
+    + corner * wide / z / vec2f(length(u.right.xyz), length(u.up.xyz));
+  return Speck(vec4f(at, 0.5, 1.0), corner, light * u.used.rgb * (1.5 * mix(0.8, 0.95, s.z) / PI * cover), clamp(px / 14.0, 0.0, 1.0));
+}
+@fragment fn speckFs(v: Speck) -> @location(0) vec4f {
+  let r = length(v.q) * 1.6;
+  return vec4f(v.light * mix(1.3 * exp(-1.3 * r * r), 1.0 - smoothstep(0.72, 1.12, r), v.soft), 0.0);
 }
 @fragment fn fs(v: V) -> @location(0) vec4f {
   let ray = u.ahead.xyz + u.right.xyz * v.ndc.x + u.up.xyz * v.ndc.y;
@@ -194,21 +234,23 @@ fn gathered(w: Water, q: vec3f, depth: f32, foot: f32) -> f32 {
       behind = underside(w, dir, u.place.xy + dir.xz * reach, reach * u.place.z / max(dir.y, 0.05), reach, v.at.xy);
     }
   }
-  // (the shafts: read at six places of the first metres, where they show)
+  // (the shafts: eight steps of the first metres, closer together near the eye, each as blurred as it is long: no step shows)
   var open = 0.0;
   let near = min(reach, 14.0);
-  for (var i = 0; i < 6; i++) {
-    let s = near * (f32(i) + 0.5) / 6.0;
+  let scale = near / (exp(1.7) - 1.0);
+  var from_ = 0.0;
+  for (var i = 1; i <= 8; i++) {
+    let to = scale * (exp(1.7 * f32(i) / 8.0) - 1.0);
+    let s = 0.5 * (from_ + to);
     let q = dir * s;
-    open += gathered(w, q, max(depth - q.y, 0.0), 0.05 * s);
+    open += (to - from_) * (gathered(w, q, max(depth - q.y, 0.0), max(0.35, 0.3 * (to - from_))) - 1.0);
+    from_ = to;
   }
-  // (the mean of six places evens them: their contrast given back)
-  let shaft = max(1.0 + 2.2 * (open / 6.0 - 1.0), 0.15);
-  let lit = mix(1.0, shaft, exp(-0.05 * depth));
+  // (the mean of them evens them: their contrast given back)
+  let lit = clamp(1.0 + SHAFTS * open / max(near, 1.0), 0.3, 3.0);
   let h = haze(w, dir, depth, reach, lit);
   // (the light scattered again and again keeps a part of them: seen level, it is most of what the water sends)
   var c = h.light * mix(1.0, lit, 0.35) + h.keep * behind;
-  c += (w.beam * 0.35 + w.sky) * exp(-w.fade * depth) * (0.10 * grains(dir));
   // (used to the water's colour; nothing redder by that than it is, or what is white a metre away would be pink — below-wgsl.js under_used)
   let to = c * u.used.rgb;
   c = vec3f(min(to.r, max(c.r * u.used.g, 0.86 * to.g)), to.g, to.b);
