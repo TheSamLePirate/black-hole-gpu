@@ -32,6 +32,21 @@ export function inBdtopoBox(x: number, y: number, z = BDTOPO_Z): boolean {
   const lat = Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / n))) / (Math.PI / 180);
   return lon > BDTOPO_BOX.west && lon < BDTOPO_BOX.east && lat > BDTOPO_BOX.south && lat < BDTOPO_BOX.north && !inLuxembourg(lat, lon);
 }
+/** Parts of the box where France is never nearer than ~15 km [°]: the Alps and the Po plain east of 7.4° (the Savoie ends at 7.18°, the
+ *  Mercantour's north at 7.0°), and everything east of 8.5° north of the Ligurian sea (Lauterbourg, the easternmost town, 8.23°; Corsica
+ *  stays below 43.1° N). Counted on the 157 352 tiles the lab had kept on 1 Jan 2027: 7 333 « none there » in them, not one tile. */
+const BDTOPO_NONE = [
+  { west: 7.4, south: 44.35, east: 9.8, north: 47 },
+  { west: 8.5, south: 43.5, east: 9.8, north: 51.2 },
+] as const;
+/** whether a z 15 cell of the box is known to be empty of the BD TOPO: not asked, taken as its 404 (the cell stays in `inBdtopoBox`:
+ *  who draws its buildings does not change) */
+export function bdtopoNone(x: number, y: number): boolean {
+  const n = 2 ** BDTOPO_Z;
+  const lon = ((x + 0.5) / n) * 360 - 180;
+  const lat = Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / n))) / (Math.PI / 180);
+  return BDTOPO_NONE.some((b) => lon > b.west && lon < b.east && lat > b.south && lat < b.north);
+}
 export const bdtopoUrl = (x: number, y: number) => `https://data.geopf.fr/tms/1.0.0/BDTOPO/${BDTOPO_Z}/${x}/${y}.pbf`;
 /** a storey [m] (a building whose height is missing: its storeys' count, else OSM's default) */
 const STOREY = 3;

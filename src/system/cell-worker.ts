@@ -7,7 +7,7 @@
 // "street"} — the cell « rue » (street-prep.ts): OpenMapTiles' z 14 tile, the four building cells under it (from the prepared cache, or
 // prepared now), its four street cells put in their cache (kerr-street-v<format>), the asked one handed. PLAN-J8 J8-8: {…, kind: "mesh"} —
 // the near buildings' mesh cell (mesh-prep.ts), kept in kerr-mesh-v<format>.
-import { bdtopoDecksUrl, bdtopoUrl, type DeckLine, parseBdtopoDecks } from "./bdtopo";
+import { bdtopoDecksUrl, bdtopoNone, bdtopoUrl, type DeckLine, parseBdtopoDecks } from "./bdtopo";
 import { inBdtopoBox, overtureCell, overtureTile } from "./cell-overture";
 import { prepareOvertureCells } from "./cell-prep-overture";
 import { CellSource, readHeader, readRecord } from "./building-cells";
@@ -97,6 +97,7 @@ async function bdBytes(x: number, y: number, signal: AbortSignal, tiles?: JobTil
   const key = `${x}/${y}`;
   const prior = tiles?.get(key);
   if (prior) return prior;
+  if (bdtopoNone(x, y)) return new ArrayBuffer(0);
   const r = await fetch(bdtopoUrl(x, y), { signal });
   // (no tile there — the sea, a border —: an empty cell, cached as such)
   const bytes = r.status === 404 || r.status === 204 ? new ArrayBuffer(0) : r.ok ? await r.arrayBuffer() : null;

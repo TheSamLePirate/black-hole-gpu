@@ -35,7 +35,7 @@ import { WGS84_A } from "./ellipsoid";
 import { gisZoneChains, type ZoneGisLayer } from "../gis/zone-chains";
 import { LUX_BOX } from "./national-borders";
 import surfaceManifest from "../../assets/earth-surface/manifest.json";
-import { BDTOPO_Z, hydroUrl, bdtopoDecksUrl, bdtopoUrl, inBdtopoBox } from "./bdtopo";
+import { BDTOPO_Z, hydroUrl, bdtopoDecksUrl, bdtopoNone, bdtopoUrl, inBdtopoBox } from "./bdtopo";
 import { blockChains, blockSides, CANOPY_NEAR, CANOPY_Z, tilesWithin } from "./ign-canopy";
 import { LUX_GROUND_G, luxTerrainUrl, SWISS_GROUND_G, swissTerrainUrl, tileSource } from "./national";
 import { luxZoneCellUrls } from "./lux-manifest";
@@ -512,7 +512,7 @@ export function sceneryZoneChains(
       if (b.d <= rc + CANOPY_NEAR + slack) out.push(...blockChains(b.x, b.y, blockSides(0)));
     }
     // (the BD TOPO's buildings within the scenes' radius)
-    for (const t of tilesWithin(BDTOPO_Z, lat, lon, rc + box.radius + slack)) out.push([bdtopoUrl(t.x, t.y)]);
+    for (const t of tilesWithin(BDTOPO_Z, lat, lon, rc + box.radius + slack)) if (!bdtopoNone(t.x, t.y)) out.push([bdtopoUrl(t.x, t.y)]);
   }
   if (under.swisstopo) {
     const s0 = 180 / 2 ** SWISS_GROUND_G,
@@ -586,8 +586,9 @@ export function farCellZoneChains(lat: number, lon: number, radius: number): Zon
   const out: ZoneChain[] = [];
   const o14 = new Set<string>();
   for (const t of tilesWithin(BDTOPO_Z, lat, lon, radius + ZONE_FAR_REACH_M)) {
-    if (inBdtopoBox(t.x, t.y)) out.push([bdtopoUrl(t.x, t.y)]);
-    else {
+    if (inBdtopoBox(t.x, t.y)) {
+      if (!bdtopoNone(t.x, t.y)) out.push([bdtopoUrl(t.x, t.y)]);
+    } else {
       const k = `${t.x >> 1}/${t.y >> 1}`;
       if (o14.has(k)) continue;
       o14.add(k);

@@ -9,7 +9,17 @@ import { earthDetail, toHalf } from "../terrain";
 import { gradeAt, levelOver } from "../game/runway-grade";
 import { geodeticToCart as cartOf, WGS84_A as RA, WGS84_F as RF } from "./ellipsoid";
 import { forestFrame, forestVec4s, growForest } from "./forest";
-import { hydroForTile, type HydroWidth, BDTOPO_Z, bdtopoHeight, bdtopoStands, bdtopoUrl, clipRing, inBdtopoBox } from "./bdtopo";
+import {
+  hydroForTile,
+  type HydroWidth,
+  BDTOPO_Z,
+  bdtopoHeight,
+  bdtopoNone,
+  bdtopoStands,
+  bdtopoUrl,
+  clipRing,
+  inBdtopoBox,
+} from "./bdtopo";
 import { cutPassages, type GeoTunnel, omtTunnels, type PassageItem, tunnelsIn } from "./building-passages";
 import { roadsUrl } from "./earth-tiles";
 import { CANOPY_NEAR, IgnLand, isSurveyLand, tilesWithin } from "./ign-canopy";
@@ -1424,6 +1434,8 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       return bdtopoAtSea(hs);
     };
     const one = async (x: number, y: number) => {
+      // (none there, known: as its 404, without the three attempts)
+      if (bdtopoNone(x, y)) return;
       if (await atSea(x, y)) {
         bdtopoSea++;
         return;

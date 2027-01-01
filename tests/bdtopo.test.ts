@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { BDTOPO_Z, bdtopoHeight, bdtopoStands, bdtopoUrl, clipRing, type Point } from "../src/system/bdtopo";
+import { BDTOPO_Z, bdtopoHeight, bdtopoNone, bdtopoStands, bdtopoUrl, clipRing, inBdtopoBox, type Point } from "../src/system/bdtopo";
+import { bdtopoTiles, sceneryBox, sceneryChains } from "../src/system/scenery-sources";
+import { farCellZoneChains } from "../src/system/zones";
 import { tilesWithin } from "../src/system/ign-canopy";
 
 const area = (r: Point[]) => {
@@ -126,4 +128,65 @@ test("IGN water: same WFS square at all zooms, shared in-flight, no unrelated ar
       throw new Error("offline");
     }),
   ).toBeUndefined();
+});
+
+const cellAt = (lat: number, lon: number): [number, number] => {
+  const n = 2 ** BDTOPO_Z;
+  return [Math.floor(((lon + 180) / 360) * n), Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n)];
+};
+
+test("the BD TOPO is not asked where France is far, and is everywhere it holds something", () => {
+  for (const [name, lat, lon] of [
+    ["Zermatt", 46.0207, 7.7491],
+    ["Riffelsee", 45.9836, 7.7606],
+    ["Matterhorn, its Swiss side", 45.985, 7.66],
+    ["Cervinia", 45.9336, 7.6293],
+    ["Turin", 45.0703, 7.6869],
+    ["Bern", 46.948, 7.4474],
+    ["Genoa", 44.4056, 8.9463],
+    ["Zürich", 47.3769, 8.5417],
+  ] as const) {
+    expect([name, bdtopoNone(...cellAt(lat, lon))]).toEqual([name, true]);
+    // (still the box's: who draws its buildings does not change)
+    expect([name, inBdtopoBox(...cellAt(lat, lon))]).toEqual([name, true]);
+  }
+  for (const [name, lat, lon] of [
+    ["Chamonix", 45.9237, 6.8694],
+    ["the Mont Blanc", 45.8326, 6.8652],
+    ["the Aiguille du Tour, on the border", 45.9947, 7.0106],
+    ["Annemasse", 46.1934, 6.2342],
+    ["Geneva", 46.2044, 6.1432],
+    ["Évian", 46.4013, 6.5896],
+    ["Pontarlier", 46.9037, 6.3553],
+    ["Saint-Louis", 47.5883, 7.5596],
+    ["a Swiss cell with a French road, 11 km in", 46.0313, 7.1246],
+    ["Bonifacio", 41.3874, 9.1594],
+    ["Bastia", 42.6973, 9.4508],
+    ["the Levanna, the Savoie's easternmost", 45.4, 7.18],
+    ["Tende", 44.0886, 7.5936],
+    ["Menton", 43.7745, 7.4975],
+    ["Strasbourg", 48.5734, 7.7521],
+    ["Lauterbourg", 48.9747, 8.1786],
+    ["the Cap Corse", 43.0, 9.4],
+  ] as const)
+    expect([name, bdtopoNone(...cellAt(lat, lon))]).toEqual([name, false]);
+});
+
+test("the lists of what a scene or a zone asks leave those tiles out, and only those", () => {
+  const bd = (chains: string[][]) => chains.flat().filter((u) => u.includes("/BDTOPO/")).length;
+  // (round Zermatt, over two thousand tiles asked for nothing)
+  const before = tilesWithin(BDTOPO_Z, 46.0207, 7.7491, 25_000).filter((t) => inBdtopoBox(t.x, t.y)).length;
+  expect(before).toBeGreaterThan(2000);
+  expect(bd(farCellZoneChains(46.0207, 7.7491, 5000))).toBe(0);
+  // (over Corsica and Chamonix, every one)
+  for (const [lat, lon] of [
+    [42.6973, 9.4508],
+    [45.9237, 6.8694],
+  ] as const)
+    expect(bd(farCellZoneChains(lat, lon, 5000))).toBe(tilesWithin(BDTOPO_Z, lat, lon, 25_000).filter((t) => inBdtopoBox(t.x, t.y)).length);
+  // (in Chamonix, its scene's tiles, all of them)
+  const scene = sceneryChains({ lat: 45.9237, lon: 6.8694, mode: "high", reach: 1, ign: true, satellite: false }).flat();
+  const wanted = bdtopoTiles(45.9237, 6.8694, sceneryBox(45.9237, 6.8694, "high", 1).radius, 1);
+  expect(wanted.length).toBeGreaterThan(9);
+  expect(scene.filter((u) => u.includes("/BDTOPO/"))).toEqual(wanted.map((t) => bdtopoUrl(t.x, t.y)));
 });
