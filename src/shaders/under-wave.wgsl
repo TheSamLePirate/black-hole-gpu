@@ -1,5 +1,7 @@
 // Under Miller's giant wave (src/sea/under-wave.ts): the water between the eye and what it sees, the surface from below, the line where it
-// cuts the lens. Drawn over the finished image, only while water stands over the free camera there.
+// cuts the lens. Drawn over the finished image, only while water stands over the free camera there. In two steps: the water itself once, in an
+// image half as wide and half as high (waterFs — it has nothing finer than the surface's ripples), then laid over the picture with the line on
+// the lens, whole (fs). Measured on 1 Jan 2027, drawn whole in both images with its trains in an array: 14.6 ms.
 //
 // The optics are the near sea's (vendor/overclock/src/water/below-wgsl.js, themselves after Swash by Zicore, MIT, Copyright (c) 2026 Zicore:
 // the licence's text in vendor/overclock), so that the two seas are one: the same medium, loss, haze and window. What differs: the surface
@@ -17,6 +19,7 @@ struct U {
   sun: vec4f,
   // the light across its rays, that of the sky on a level plane [the image's units]
   beam: vec4f,
+  // (w: the angle of a pixel of the water's own image)
   sky: vec4f,
   // the water: what it absorbs, what it sends back [1/m]; w: how many times as much it scatters onward
   absorb: vec4f,
@@ -29,10 +32,11 @@ struct U {
   used: vec4f,
 }
 @group(0) @binding(0) var<uniform> u: U;
-struct V { @builtin(position) at: vec4f, @location(0) ndc: vec2f }
+// high: how high the ripples stand over the eye [m], once an image: the lens is a hand wide, they are metres long
+struct V { @builtin(position) at: vec4f, @location(0) ndc: vec2f, @location(1) @interpolate(flat) high: f32 }
 @vertex fn vs(@builtin(vertex_index) i: u32) -> V {
   let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) * 2.0 - 1.0;
-  return V(vec4f(p, 0.0, 1.0), p);
+  return V(vec4f(p, 0.0, 1.0), p, ripples(u.place.xy, 0.0).z);
 }
 const PI = 3.14159265359;
 const IOR = 1.333;
@@ -100,28 +104,34 @@ fn haze(w: Water, dir: vec3f, depth: f32, reach: f32, open: f32) -> Haze {
 }
 // The ripples: trains whose lengths divide 1024 m, so that the eye's place may be wrapped there. x y the surface's slope, z its height [m],
 // w the variance of the slopes a pixel `foot` metres wide does not show.
-const TRAINS = array<vec4f, 9>(
-  // waves over 1024 m along x and z, height [m], pulsation [rad/s]
-  vec4f(61.0, 34.0, 0.11, 2.1), vec4f(97.0, -52.0, 0.075, 2.7), vec4f(38.0, 143.0, 0.055, 3.2),
-  vec4f(211.0, 88.0, 0.034, 4.0), vec4f(-163.0, 274.0, 0.026, 4.8), vec4f(402.0, -231.0, 0.016, 6.0),
-  vec4f(349.0, 571.0, 0.011, 7.2), vec4f(-887.0, 412.0, 0.0075, 8.7), vec4f(1103.0, 941.0, 0.005, 10.6));
+// (written out: an array read by a loop's number costs several times as much)
+fn train(t: vec4f, p: vec2f, foot2: f32) -> vec4f {
+  let k = t.xy * (2.0 * PI / 1024.0);
+  let amp = 1.6 * t.z;
+  let k2 = dot(k, k);
+  let seen = exp(-0.5 * k2 * foot2);
+  let ph = dot(k, p) - t.w * u.ahead.w;
+  return vec4f(k * (amp * cos(ph) * seen), amp * sin(ph) * seen, 0.5 * k2 * amp * amp * (1.0 - seen * seen));
+}
+// waves over 1024 m along x and z, height [m], pulsation [rad/s]
+const T0 = vec4f(61.0, 34.0, 0.11, 2.1);
+const T1 = vec4f(97.0, -52.0, 0.075, 2.7);
+const T2 = vec4f(38.0, 143.0, 0.055, 3.2);
+const T3 = vec4f(211.0, 88.0, 0.034, 4.0);
+const T4 = vec4f(-163.0, 274.0, 0.026, 4.8);
+const T5 = vec4f(402.0, -231.0, 0.016, 6.0);
+const T6 = vec4f(349.0, 571.0, 0.011, 7.2);
+const T7 = vec4f(-887.0, 412.0, 0.0075, 8.7);
+const T8 = vec4f(1103.0, 941.0, 0.005, 10.6);
 fn ripples(p: vec2f, foot: f32) -> vec4f {
-  var o = vec4f(0.0);
-  for (var i = 0; i < 9; i++) {
-    let t = TRAINS[i];
-    let k = t.xy * (2.0 * PI / 1024.0);
-    let amp = 1.6 * t.z;
-    let seen = exp(-0.5 * pow(length(k) * foot, 2.0));
-    let ph = dot(k, p) - t.w * u.ahead.w;
-    o = vec4f(o.xy + k * (amp * cos(ph) * seen), o.z + amp * sin(ph) * seen, o.w + 0.5 * dot(k, k) * amp * amp * (1.0 - seen * seen));
-  }
-  return o;
+  let f = foot * foot;
+  return train(T0, p, f) + train(T1, p, f) + train(T2, p, f) + train(T3, p, f) + train(T4, p, f) + train(T5, p, f) + train(T6, p, f)
+    + train(T7, p, f) + train(T8, p, f);
 }
 fn skyAt(d: vec3f) -> vec3f {
-  let b = array<f32, 9>(0.282095, 0.488603 * d.y, 0.488603 * d.z, 0.488603 * d.x, 1.092548 * d.x * d.y, 1.092548 * d.y * d.z,
-    0.315392 * (3.0 * d.z * d.z - 1.0), 1.092548 * d.x * d.z, 0.546274 * (d.x * d.x - d.y * d.y));
-  var c = vec3f(0.0);
-  for (var k = 0; k < 9; k++) { c += b[k] * u.sh[k].rgb; }
+  let c = 0.282095 * u.sh[0].rgb + 0.488603 * (d.y * u.sh[1].rgb + d.z * u.sh[2].rgb + d.x * u.sh[3].rgb)
+    + 1.092548 * (d.x * d.y * u.sh[4].rgb + d.y * d.z * u.sh[5].rgb + d.x * d.z * u.sh[7].rgb)
+    + 0.315392 * (3.0 * d.z * d.z - 1.0) * u.sh[6].rgb + 0.546274 * (d.x * d.x - d.y * d.y) * u.sh[8].rgb;
   // (the brightest of it — Gargantua's disc —, which nine harmonics spread over half the sky, drawn back together)
   let near = max(dot(d, u.sun.xyz), 0.0);
   let wide = 1.0 - u.sun.w;
@@ -135,32 +145,34 @@ fn underside(w: Water, dir: vec3f, p: vec2f, foot: f32, far: f32, seed: vec2f) -
   // pixel to the next — two alone drew it twice)
   let spread = sqrt(r.w) + 0.03;
   let draw = fract(52.9829189 * fract(dot(floor(seed), vec2f(0.06711056, 0.00583715))));
+  // (the water it mirrors, even all round: read once, by the middle one)
+  let level = dir - 2.0 * max(dot(dir, n), 0.002) * n;
+  let mirrored = haze(w, normalize(vec3f(level.x, -abs(level.y) - 0.01, level.z)), 0.0, 400.0, 1.0).light;
+  let along = spread * normalize(vec3f(dir.x, 0.0, dir.z) + vec3f(1e-4, 0.0, 0.0));
   var c = vec3f(0.0);
   for (var k = 0; k < 6; k++) {
-    let m = normalize(n + ((f32(k) + draw) / 3.0 - 1.0) * spread * normalize(vec3f(dir.x, 0.0, dir.z) + vec3f(1e-4, 0.0, 0.0)));
+    let m = normalize(n + ((f32(k) + draw) / 3.0 - 1.0) * along);
     let cosine = max(dot(dir, m), 0.002);
     let mirror = fresnelUp(cosine);
     let bent = sqrt(max(1.0 - IOR * IOR * (1.0 - cosine * cosine), 0.0));
     let t = IOR * dir + (bent - IOR * cosine) * m;
-    let back = dir - 2.0 * cosine * m;
     // (the light of the sky squeezed into a smaller cone)
     c += (1.0 / 6.0) * (IOR * IOR * (1.0 - mirror) * skyAt(normalize(vec3f(t.x, abs(t.y) + 0.02, t.z)))
-      + mirror * haze(w, normalize(vec3f(back.x, -abs(back.y) - 0.01, back.z)), 0.0, 400.0, 1.0).light);
+      + mirror * mirrored);
   }
   return c;
 }
 // The net of light: how much of it the ripples gather at a place under the surface (1: as much as falls), followed back along the sunlight
 // to where it came in. Seen along that light the net stands still: that is what draws shafts (the near sea's own, below-wgsl.js sweep; its
 // table needs its simulated surface, here the trains are known: their curvature is written down, one reading a place).
+fn bend(t: vec4f, p: vec2f, foot2: f32) -> vec3f {
+  let k = t.xy * (2.0 * PI / 1024.0);
+  return vec3f(k * k, k.x * k.y) * (-1.6 * t.z * exp(-0.5 * dot(k, k) * foot2) * sin(dot(k, p) - t.w * u.ahead.w));
+}
 fn gathered(w: Water, q: vec3f, depth: f32, foot: f32) -> f32 {
   let p = u.place.xy + q.xz + w.sun.xz * (depth / w.sun.y);
-  var h = vec3f(0.0);
-  for (var i = 0; i < 8; i++) {
-    let t = TRAINS[i];
-    let k = t.xy * (2.0 * PI / 1024.0);
-    let seen = exp(-0.5 * dot(k, k) * foot * foot);
-    h -= vec3f(k * k, k.x * k.y) * (1.6 * t.z * seen * sin(dot(k, p) - t.w * u.ahead.w));
-  }
+  let f2 = foot * foot;
+  let h = bend(T0, p, f2) + bend(T1, p, f2) + bend(T2, p, f2) + bend(T3, p, f2) + bend(T4, p, f2) + bend(T5, p, f2) + bend(T6, p, f2);
   // (a facet turns the light by a quarter of its slope: 1 − 1/n; the net forms on the way down, and blurs past some metres: no point, the disc)
   let f = 0.25 * min(depth, 5.0);
   let squeezed = (1.0 - f * h.x) * (1.0 - f * h.y) - f * f * h.z * h.z;
@@ -217,15 +229,19 @@ fn drawn(a: u32, b: u32) -> vec4f {
   let r = length(v.q) * 1.6;
   return vec4f(v.light * mix(1.3 * exp(-1.3 * r * r), 1.0 - smoothstep(0.72, 1.12, r), v.soft), 0.0);
 }
-@fragment fn fs(v: V) -> @location(0) vec4f {
+// How far under the water this way through the lens is [m]: the water's height where it crosses the near plane, the ripples' with it.
+fn overLens(ray: vec3f, high: f32) -> f32 {
+  let lens = ray * u.place.w;
+  // (deep enough, the line is nowhere on it)
+  if (u.right.w + high > 0.4) { return u.right.w + high - lens.y; }
+  return u.right.w + ripples(u.place.xy + lens.xz, 0.0).z - lens.y;
+}
+@fragment fn waterFs(v: V) -> @location(0) vec4f {
   let ray = u.ahead.xyz + u.right.xyz * v.ndc.x + u.up.xyz * v.ndc.y;
   let dir = normalize(ray);
-  // The line on the lens: the water's height where this pixel's way crosses the near plane, the ripples' with it.
-  let lens = ray * u.place.w;
-  let over = u.right.w + ripples(u.place.xy + lens.xz, 0.0).z - lens.y;
-  // (a film of water a few millimetres thick along it)
-  let edge = smoothstep(-0.004, 0.004, over);
-  if (edge <= 0.0) { discard; }
+  let over = overLens(ray, v.high);
+  // (well out of it: nothing of this is laid)
+  if (over < -0.05) { return vec4f(0.0); }
   let w = water();
   let depth = max(over, 0.0);
   var reach = 400.0;
@@ -233,7 +249,7 @@ fn drawn(a: u32, b: u32) -> vec4f {
   if (dir.y > 1e-3) {
     reach = min(depth / dir.y, 400.0);
     if (reach < 400.0) {
-      behind = underside(w, dir, u.place.xy + dir.xz * reach, reach * u.place.z / max(dir.y, 0.05), reach, v.at.xy);
+      behind = underside(w, dir, u.place.xy + dir.xz * reach, reach * u.sky.w / max(dir.y, 0.05), reach, v.at.xy);
     }
   }
   // (the shafts: eight steps of the first metres, closer together near the eye, each as blurred as it is long: no step shows)
@@ -258,7 +274,16 @@ fn drawn(a: u32, b: u32) -> vec4f {
   // (used to the water's colour; nothing redder by that than it is, or what is white a metre away would be pink — below-wgsl.js under_used)
   let to = c * u.used.rgb;
   c = vec3f(min(to.r, max(c.r * u.used.g, 0.86 * to.g)), to.g, to.b);
+  return vec4f(c, 1.0);
+}
+@group(0) @binding(1) var waterImage: texture_2d<f32>;
+@group(0) @binding(2) var waterSmp: sampler;
+@fragment fn fs(v: V) -> @location(0) vec4f {
+  let over = overLens(u.ahead.xyz + u.right.xyz * v.ndc.x + u.up.xyz * v.ndc.y, v.high);
+  // (a film of water a few millimetres thick along the line)
+  let edge = smoothstep(-0.004, 0.004, over);
+  if (edge <= 0.0) { discard; }
+  let c = textureSampleLevel(waterImage, waterSmp, vec2f(0.5 + 0.5 * v.ndc.x, 0.5 - 0.5 * v.ndc.y), 0.0).rgb;
   // (the meniscus: the water drawn up the glass bends the light out of the eye)
-  c *= 1.0 - 0.55 * exp(-pow(over / 0.008, 2.0));
-  return vec4f(c, edge);
+  return vec4f(c * (1.0 - 0.55 * exp(-pow(over / 0.008, 2.0))), edge);
 }

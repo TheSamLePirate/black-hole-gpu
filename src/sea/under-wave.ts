@@ -224,19 +224,26 @@ export function turnHarmonics(sh: readonly Vec3[], to: (d: Vec3) => Vec3): Vec3[
 }
 
 const LABEL = "miller: under the wave";
+const FORMAT = "rgba16float";
+/** the water's own image: this many times narrower and lower than the largest it is laid on */
+const WATER_DIV = 2;
 export class UnderWave {
+  /** the water into its own image, that image laid over the picture, what drifts in it */
+  private water: GPURenderPipeline | null = null;
   private pipe: GPURenderPipeline | null = null;
   private specks: GPURenderPipeline | null = null;
   /** (a measure's lever) the water without what drifts in it */
   specksOff = false;
   private asked = false;
   private uni: GPUBuffer | null = null;
+  private image: GPUTexture | null = null;
+  private smp: GPUSampler | null = null;
   private data = new Float32Array(UNDER_WAVE_FLOATS);
   /** frames it was drawn in (the tests, the census) */
   drawn = 0;
   constructor(private device: GPUDevice) {}
   get ready() {
-    return !!this.pipe;
+    return !!this.pipe && !!this.water;
   }
   /** Compiled when a wave comes near the camera, before it is over it. */
   prepare() {
@@ -247,53 +254,35 @@ export class UnderWave {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       label: LABEL,
     });
+    this.smp = this.device.createSampler({ magFilter: "linear", minFilter: "linear" });
     const module = this.device.createShaderModule({ code: shader, label: LABEL });
-    this.device
-      .createRenderPipelineAsync({
-        label: LABEL,
-        layout: "auto",
-        vertex: { module, entryPoint: "vs" },
-        fragment: {
-          module,
-          entryPoint: "fs",
-          targets: [
-            {
-              format: "rgba16float",
-              blend: {
-                color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
-                alpha: { srcFactor: "zero", dstFactor: "one" },
-              },
-            },
-          ],
-        },
-        primitive: { topology: "triangle-list" },
-      })
-      .then(
-        (p) => void (this.pipe = p),
-        (e) => console.error("under the wave:", e),
-      );
-    this.device
-      .createRenderPipelineAsync({
-        label: LABEL,
-        layout: "auto",
-        vertex: { module, entryPoint: "speckVs" },
-        fragment: {
-          module,
-          entryPoint: "speckFs",
-          // (light added to the water's; the image's alpha as it was)
-          targets: [
-            {
-              format: "rgba16float",
-              blend: { color: { srcFactor: "one", dstFactor: "one" }, alpha: { srcFactor: "zero", dstFactor: "one" } },
-            },
-          ],
-        },
-        primitive: { topology: "triangle-strip" },
-      })
-      .then(
-        (p) => void (this.specks = p),
-        (e) => console.error("under the wave, its specks:", e),
-      );
+    const make = (
+      vs: string,
+      fs: string,
+      colour: GPUBlendComponent | null,
+      topology: GPUPrimitiveTopology,
+      into: (p: GPURenderPipeline) => void,
+    ) =>
+      void this.device
+        .createRenderPipelineAsync({
+          label: LABEL,
+          layout: "auto",
+          vertex: { module, entryPoint: vs },
+          // (the image's alpha as it was)
+          fragment: {
+            module,
+            entryPoint: fs,
+            targets: [
+              colour ? { format: FORMAT, blend: { color: colour, alpha: { srcFactor: "zero", dstFactor: "one" } } } : { format: FORMAT },
+            ],
+          },
+          primitive: { topology },
+        })
+        .then(into, (e) => console.error(`under the wave, ${fs}:`, e));
+    make("vs", "waterFs", null, "triangle-list", (p) => (this.water = p));
+    make("vs", "fs", { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" }, "triangle-list", (p) => (this.pipe = p));
+    // (light added to the water's)
+    make("speckVs", "speckFs", { srcFactor: "one", dstFactor: "one" }, "triangle-strip", (p) => (this.specks = p));
   }
   /** Over the finished image, after its history: the water is its own, and still from frame to frame. `images`: the render's, and the one
    *  shown when it is another (the temporal upsampling's), each whole. */
@@ -303,23 +292,49 @@ export class UnderWave {
     fill: (into: Float32Array<ArrayBuffer>) => void,
     stamp: (name: string) => unknown,
   ) {
-    if (!this.pipe || !this.uni) return;
+    if (!this.pipe || !this.water || !this.uni || !this.smp || !images.length) return;
+    const size = [0, 1].map((k) => Math.max(1, Math.ceil(Math.max(...images.map((i) => (k ? i.height : i.width))) / WATER_DIV))) as [
+      number,
+      number,
+    ];
+    if (this.image?.width !== size[0] || this.image.height !== size[1]) {
+      this.image?.destroy();
+      this.image = this.device.createTexture({
+        label: LABEL,
+        size,
+        format: FORMAT,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      });
+    }
     fill(this.data);
+    // (the angle of a pixel of that image: its half-view's tangent over half its rows)
+    this.data[27] = (2 * Math.hypot(this.data[4]!, this.data[5]!, this.data[6]!)) / size[1];
     this.device.queue.writeBuffer(this.uni, 0, this.data);
-    const uniform = { buffer: this.uni };
-    const bound = (p: GPURenderPipeline) =>
-      this.device.createBindGroup({ layout: p.getBindGroupLayout(0), entries: [{ binding: 0, resource: uniform }] });
-    const group = bound(this.pipe);
+    const uniform = { binding: 0, resource: { buffer: this.uni } };
+    const bound = (p: GPURenderPipeline, more: GPUBindGroupEntry[] = []) =>
+      this.device.createBindGroup({ layout: p.getBindGroupLayout(0), entries: [uniform, ...more] });
+    const view = this.image.createView();
+    const pass = (to: GPUTextureView, loadOp: GPULoadOp) =>
+      enc.beginRenderPass({
+        label: LABEL,
+        colorAttachments: [{ view: to, loadOp, storeOp: "store", clearValue: [0, 0, 0, 0] }],
+        timestampWrites: stamp(LABEL) as GPURenderPassTimestampWrites | undefined,
+      });
+    const water = pass(view, "clear");
+    water.setPipeline(this.water);
+    water.setBindGroup(0, bound(this.water));
+    water.draw(3);
+    water.end();
+    const laid = bound(this.pipe, [
+      { binding: 1, resource: view },
+      { binding: 2, resource: this.smp },
+    ]);
     const adrift = this.specksOff ? null : this.specks;
     const specks = adrift && bound(adrift);
     for (const image of images) {
-      const rp = enc.beginRenderPass({
-        label: LABEL,
-        colorAttachments: [{ view: image.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "load", storeOp: "store" }],
-        timestampWrites: stamp(LABEL) as GPURenderPassTimestampWrites | undefined,
-      });
+      const rp = pass(image.createView({ baseMipLevel: 0, mipLevelCount: 1 }), "load");
       rp.setPipeline(this.pipe);
-      rp.setBindGroup(0, group);
+      rp.setBindGroup(0, laid);
       rp.draw(3);
       if (adrift && specks) {
         rp.setPipeline(adrift);

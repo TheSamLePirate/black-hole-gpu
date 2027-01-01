@@ -170,8 +170,8 @@ test("nothing is made on the device until a wave is near", () => {
   (globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { UNIFORM: 64, COPY_DST: 8 };
   u.prepare();
   u.prepare();
-  // (the water's, and what drifts in it: once each)
-  expect(asked.filter((x) => x === "createRenderPipelineAsync").length).toBe(2);
+  // (the water's, the one that lays it, and what drifts in it: once each)
+  expect(asked.filter((x) => x === "createRenderPipelineAsync").length).toBe(3);
 });
 
 test("the eye gets used to the water: as bright as it wants it where there is light, no more than its bound, nothing in the dark", () => {
