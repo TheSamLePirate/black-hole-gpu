@@ -150,6 +150,11 @@ test("the eye gets used to the water: as bright as it wants it where there is li
   expect(deep[1]).toBeGreaterThan(near[1]);
   expect(usedTo([0.3, 0.3, 0.3], sky, -0.3, 2.5)[1]).toBeGreaterThan(deep[1]);
   expect(near[1]).toBeGreaterThan(1);
+  // (a light four times less, shown four times as bright: raised alike, the same on the screen)
+  const one = usedTo([1, 1, 1], [0.5, 0.5, 0.5], 0.6, 2.5),
+    four = usedTo([0.25, 0.25, 0.25], [0.125, 0.125, 0.125], 0.6, 2.5, 4);
+  expect(one[1]).toBeGreaterThan(1.2);
+  for (const c of [0, 1, 2]) expect(four[c]!).toBeCloseTo(one[c]!, 9);
   // (a little of its colour taken off: red, which the water takes, raised more than green)
   expect(deep[0]).toBeGreaterThan(deep[1]);
   // (an orange light brought back to white: the blue it lacks raised as much as it lacks it)

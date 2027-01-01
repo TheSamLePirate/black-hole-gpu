@@ -11582,7 +11582,17 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       (into) =>
         underWaveUniform(
           w,
-          { near, camera: cam, fovDegrees: s.fov, width: t.width, height: t.height, time: tSec, probe, exposure: preExposure(this.ev(s)) },
+          {
+            near,
+            camera: cam,
+            fovDegrees: s.fov,
+            width: t.width,
+            height: t.height,
+            time: tSec,
+            probe,
+            exposure: preExposure(this.ev(s)),
+            shown: 2 ** this.ev(s) / preExposure(this.ev(s)),
+          },
           into,
         ),
       (name) => this.prof.pass(name).timestampWrites,

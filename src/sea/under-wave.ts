@@ -21,15 +21,15 @@ export const waveDive = (h: number) => Math.min(Math.max(h - SHALLOW_M, 0), WAVE
 
 /** the near sea's own water (vendor/overclock/src/water/looks.js, "sea"): absorbed, sent back [1/m, rgb], scattered onward */
 const WATER = { absorb: [0.38, 0.088, 0.098], back: [0.014, 0.022, 0.023], onward: 6 } as const;
-/** how bright the eye wants the water it looks level into, once used to it [the image's units], and how far it gets used to the dark */
+/** how bright the eye wants the water it looks level into, once used to it [1: the display's white], and how far it gets used to the dark */
 const USED = { to: 0.16, most: 16 } as const;
 /**
  * How far the eye gets used to the water (after the near sea's own, vendor/overclock/src/water/below.js adapt: its colour a little, its
  * darkness): what every colour is multiplied by. The image's exposure is the air's, where the light falling on Miller is ten times what its
  * water sends back. `beam` and `sky`: the light across the light's rays, and the sky's on a level plane; `high`: how high over the surface
- * the light stands [sine]; `depth` [m].
+ * the light stands [sine]; `depth` [m]; `shown`: how many times the image's units are shown.
  */
-export function usedTo(beam: Vec3, sky: Vec3, high: number, depth: number): Vec3 {
+export function usedTo(beam: Vec3, sky: Vec3, high: number, depth: number, shown = 1): Vec3 {
   const d = Math.max(depth, 0);
   const luma = (v: readonly number[]) => 0.3 * v[0]! + 0.5 * v[1]! + 0.2 * v[2]!;
   const falls = [0, 1, 2].map((c) => Math.max(high, 0) * beam[c]! + sky[c]!);
@@ -45,7 +45,7 @@ export function usedTo(beam: Vec3, sky: Vec3, high: number, depth: number): Vec3
     return ((scatter / loss) * white * (1 + again) * Math.exp(-1.25 * fade * d)) / (4 * Math.PI);
   });
   const bright = luma(level);
-  const gain = Math.min(Math.max(USED.to / bright, 1), USED.most);
+  const gain = Math.min(Math.max(USED.to / (bright * shown), 1), USED.most);
   return level.map(
     (v, c) => gain * Math.min(white / Math.max(falls[c]!, 0.1 * white), 4) * Math.min((bright / Math.max(v, 1e-9)) ** 0.18, 2.2),
   ) as Vec3;
@@ -105,8 +105,9 @@ export function underWaveUniform(
     height: number;
     time: number;
     probe: Pick<PlanetProbe, "sh" | "dir">;
-    /** what a light of 1 is in the image */
+    /** what a light of 1 is in the image, and how many times that is shown */
     exposure: number;
+    shown?: number;
   },
   f: Float32Array<ArrayBuffer> = new Float32Array(UNDER_WAVE_FLOATS),
 ): Float32Array<ArrayBuffer> {
@@ -142,7 +143,7 @@ export function underWaveUniform(
     sky = times(level, 0.5);
   f.set([...beam, 0], 20);
   f.set([...sky, 0], 24);
-  f.set([...usedTo(beam as Vec3, sky as Vec3, sun[1]!, along), 0], 76);
+  f.set([...usedTo(beam as Vec3, sky as Vec3, sun[1]!, along, v.shown), 0], 76);
   f.set([...WATER.absorb, 0], 28);
   f.set([...WATER.back, WATER.onward], 32);
   f.set([wrap(dot(w.eye, A[0]!)), wrap(dot(w.eye, A[2]!)), (2 * tan) / v.height, LENS_M], 36);
