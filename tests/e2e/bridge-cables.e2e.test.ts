@@ -10,7 +10,7 @@ import { type Lines, shimmer, uprightLines } from "./lib/thin-lines";
 // then gliding at 30 m/s: the suspenders counted against the sky, how red they are and how much of their length is missing, with the old
 // draw (at random by coverage) and the one of today. BC_COST=pont,ville: what it costs, the bridge in
 // view, then the town instead, by the GPU's cycles, each draw first in turn.
-// BC_STAYS=normandie,normandie-loin,tancarville: dense stays, how much they shimmer, their pictures still and gliding. BC_AT=700 keeps some; BC_OUT: the shots' folder (remote-results/bridge-cables).
+// BC_STAYS=normandie,normandie-loin,tancarville,millau,millau-loin: dense stays, how much they shimmer, their pictures still and gliding. BC_AT=700 keeps some; BC_OUT: the shots' folder (remote-results/bridge-cables).
 // Duration: ~4 min. Done when: at each distance, still and gliding, today's lines have few holes; the old draw's many (the witness).
 const OUT = process.env.BC_OUT ?? "remote-results/bridge-cables";
 const AT = (process.env.BC_AT ?? "300,700,1500,3000").split(",").filter(Boolean).map(Number);
@@ -22,6 +22,8 @@ const STAYS: Stay[] = (
     { id: "normandie", eye: [49.4305, 0.2805, 60], at: [49.42843, 0.27454, 130], fan: [0.35, 0.65, 0.2, 0.6] },
     { id: "normandie-loin", eye: [49.434, 0.302, 60], at: [49.43, 0.2744, 110], fan: [0.36, 0.8, 0.5, 0.575] },
     { id: "tancarville", eye: [49.4722, 0.4705, 60], at: [49.47035, 0.46712, 85], fan: [0.35, 0.65, 0.4, 0.68] },
+    { id: "millau", eye: [44.0745, 3.0165, 690], at: [44.0739, 3.0237, 690], fan: [0.35, 0.65, 0.4, 0.58] },
+    { id: "millau-loin", eye: [44.0755, 3.0005, 720], at: [44.0755, 3.0233, 690], fan: [0.35, 0.65, 0.45, 0.53] },
   ] as Stay[]
 ).filter((s) => (process.env.BC_STAYS ?? "").split(",").includes(s.id));
 const SHOTS = 5;
