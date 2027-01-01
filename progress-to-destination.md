@@ -403,6 +403,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-01 17:30 UTC — Mann : de vraies crevasses, et le même sol dessiné que touché (§7, §19 ; `feat/mann-crevasses`)
+
+- Contribution à la destination : un sol dessiné, tracé et touché par une même formule, à 2 cm près ; un contenu choisi par Sam (version 4).
+- Réalisé : fentes parallèles, rares, ouvertes aux deux bouts, à la place des boucles (`mannCrevasse`, `trace.wgsl` et `terrain.ts`), la glace bleue de leurs
+  parois enfin dessinée ; une profondeur continue d'un niveau du maillage au suivant (`body-raster.ts`) ; un appareil chargé d'une partie est reposé sur le sol
+  (`landing.ts seatAtRest`) ; [planche avant/après](docs/progress/mann-crevasses/mann-final.jpg).
+- Défaut trouvé et réparé dans le lot : une structure manquait au programme du maillage, il ne se compilait plus, pour tous les mondes, et le jeu reprenait le
+  calcul au rayon sans nuages gelés. Deux gardes : `tests/body-raster.test.ts` (témoin : la structure retirée est nommée) et `check-wgsl`.
+- Preuves (M1 Max) : GPU contre processeur, 4 000 lieux dont 441 dans une fente, 2 cm au pire, témoin à 50 cm refusé (751 fautes) ; 125 shaders sur 125 ; Lune,
+  Mercure, Europe, Miller et Edmunds dans le bruit de deux prises identiques (Miller à luminosité égale).
+- Limites : coût non mesuré à cette heure, kerr-mini non mesuré ; un léger décrochement d'une fente là où le maillage change de finesse ; les montagnes de Mann
+  gardent leur ancien écart de 0,39 m au pire.
+- Prochaine étape : le coût sur un Mac froid, puis l'envoi.
+
 ### 2027-01-01 14:35 UTC — Étude : un relief fin au zoom (§7, §8)
 
 - Contribution à la destination : une finesse choisie par ce que l'on voit à l'écran, pas par la distance seule, sans toucher au sol de contact.
