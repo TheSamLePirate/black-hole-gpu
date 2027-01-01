@@ -18134,13 +18134,16 @@ fn liteWater(gq: vec3f, fx: vec3f, fy: vec3f, hG: f32, fpM: f32, nW: vec3f, dirW
 // and 8 m one place in ten with nodes of 38 m (Marin). There the ray goes on, past the triangle, over the data's own heights: what it meets
 // first, the land or the sea, is what the pixel shows. x how far on [m], y the land's height there [m over the sea]; x 0: the sea.
 const SHORE_BEHIND_STEPS = 6u;
+const SHORE_NEAR_TOP_M = 3.0;
 fn shoreBehind(gq: vec3f, dirW: vec3f, hG: f32, tM: f32, fpM: f32) -> vec2f {
   let drop = -dot(dirW, gq);
   let along = dirW + gq * drop;
   // (down to the sea; about three of the mesh's cells at most, each some 3 % of the way from the eye)
   let most = min(hG / max(drop, 1e-4), 0.1 * tM);
   for (var i = 1u; i <= SHORE_BEHIND_STEPS; i++) {
-    let s = most * f32(i) / f32(SHORE_BEHIND_STEPS);
+    // (closer together first: the needle of Étretat, some metres thick, stood between two even steps)
+    let u = f32(i) / f32(SHORE_BEHIND_STEPS);
+    let s = most * u * u;
     let h = earthH(normalize(gq + along * (s / EARTH_RM)), max(fpM, 1.0), true);
     if (h.y >= SHORE_RES_M) { break; }
     if (h.x > max(hG - drop * s, 0.65)) { return vec2f(s, h.x); }
@@ -19700,6 +19703,9 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
           gqS = geoQ(normalize(rasterPoint(ray, tM * on)));
           hS = land.y;
           if (anchored) { TILE_AT = tileAnchor(P.nearCam1.xyz + ray.rd * (tH * on)); }
+        } else if (hG > SHORE_NEAR_TOP_M && tM < P.wake[0].y) {
+          // (nothing behind, and higher than the near sea takes for its own — near-sea.wgsl sceneIn —: left to it, a black hole in the cliff)
+          wat = vec4f(0.0);
         }
       }
     }

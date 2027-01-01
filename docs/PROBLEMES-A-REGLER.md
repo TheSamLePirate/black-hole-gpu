@@ -123,12 +123,21 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 - **Relevé par Sam** (31 déc.) : « pour les litorraux en general, des que ya une pente, ya quelques triangles qui sont pris pour de l'eau alors que c'est clairement du sol, ca se voit par exemple sur la derniere image du pont de sf ». À régler plus tard (Sam).
 - **Où** : au pied de la falaise de Marin, une bande claire découpée en triangles entre la roche et la mer ([agrandissement](progress/golden-gate/rive-pente-2026-12-31.jpg) ; [planche](progress/bridge-towers/avant-apres-2026-12-31.jpg), en bas à gauche).
 - **Sam précise** : « oui c'est bien cette bande, elle est visible à plein d'endroit. ca touche les 2 mers ». Compris ainsi : la mer proche et la mer du jeu.
-- **Cause, lue dans le code et calculée, pas encore vue à l'image** (1er janv. 2027, branche `fix/rive-pente`) : le pixel est sur un triangle du maillage, mais `liteWater` (`trace.wgsl`) tranche terre ou mer avec la hauteur de la donnée à cet endroit.
+- **Cause** (1er janv. 2027, branche `fix/rive-pente`, vue à l'image) : le pixel est sur un triangle du maillage, mais `liteWater` (`trace.wgsl`) tranche terre ou mer avec la hauteur de la donnée à cet endroit.
   Le maillage a un point tous les 9,5 m puis 38 m (au-delà de 1,2 km environ) : son dernier triangle va de la falaise à la mer, et passe pour de l'eau jusqu'à plusieurs mètres de haut. Les deux mers lisent cette même marque.
   Calculé sur le relief mondial, points à 38 m : Marin, 2,3 m de haut en médiane et 8,1 m pour un endroit sur dix ; cap Canaille 2,0 et 4,5 ; Porto 1,5 et 3,8 ; Étretat 0,8 et 1,9. À 9,5 m : 0,7 à 0,9 m en médiane ; à 2,4 m, rien.
-- **Correction écrite, pas dessinée** : sur ces seuls pixels, le rayon continue derrière le triangle, en six lectures du relief ; ce qu'il rencontre d'abord, la terre ou la mer, est ce que le pixel montre (`shoreBehind`). Essai : e2e `shore-slope`. Coût et image à mesurer.
+- **Correction, pas envoyée, l'accord de Sam sur les images attendu** : sur ces seuls pixels, le rayon continue derrière le triangle, en six lectures du relief ; ce qu'il rencontre d'abord, la terre ou la mer, est ce que le pixel montre (`shoreBehind`).
+  Avant et après : [Marin](progress/rive-pente/marin.jpg), [Étretat](progress/rive-pente/etretat.jpg), où l'ancienne règle laissait des trous noirs avec la mer proche, [cap Canaille](progress/rive-pente/canaille.jpg), [de haut](progress/rive-pente/dessus.jpg), [en vol](progress/rive-pente/marin-vol.jpg).
+  E2e `shore-slope` ; `sea-under` et `coast-loading` passent. Coût non mesuré. Bora Bora ne change pas : autre défaut.
 - **Premier essai** : la même vue avec la mer proche éteinte, puis allumée.
 - **Deux cas sans doute de la même famille** : « Au ras de l'eau, le rivage de Marin est en dents de scie » (ci-dessous) et « Bora Bora : […] de l'eau turquoise dessinée sur la pente » (plus bas). Pour Overclock, avec le lot du rivage.
+
+### Porto (Corse) : une butte sombre sort de la mer, dans le golfe (relevé le 1er janvier 2027)
+
+- **Vu** (M1 Max, e2e `shore-slope`, vue `butte`, œil à 42,2655° N, 8,664° E) : une masse sombre de plusieurs dizaines de mètres, au bord en escalier, à gauche de la vue. Sans la mer proche, `liteWater` en peignait le bas en eau ; avec elle, il restait un trou noir. Depuis `fix/rive-pente`, elle se voit entière, avec les deux mers.
+- **Mesuré à la source** : la carte y met la mer, l'IGN (RGE ALTI) n'a aucune hauteur, Terrarium a 0 m aux niveaux 11 à 14, mais 59 à 65 m à moins de 300 m aux niveaux 9 et 10.
+- **Cause** : le LiDAR HD de l'IGN interpole au-dessus de la mer (tuile 16/34345/24262 : 3 226 hauteurs « connues », jusqu'à 49,6 m) ; RGE ALTI n'y a rien. `earth-tiles.ts ignGround` ne retire le LiDAR que là où RGE ALTI le contredit (`lidarYields` rend faux quand RGE n'a pas de hauteur) : la fausse pente reste.
+  Même famille que le bloc noir à l'ouest de Giens (10 nov.). **Piste** : là où RGE ALTI, bien répondu, n'a pas de hauteur et où la carte met la mer, ne pas garder le LiDAR.
 
 ### Au ras de l'eau, le rivage de Marin est en dents de scie
 
