@@ -58,7 +58,17 @@ const names = (part ? all.filter((_, i) => i % Number(part[2]) === Number(part[1
 
 // (as the gallery's small pictures are made — __bh.captureScenes: from a first visit's settings, the scene's own view, converged —, one
 // scene a call; the page a fresh one after a scene that takes the screen over)
-const boot = () => App.boot({ width: 1280, height: 720, dpr: 1, lang: "fr", hash: "scene=game:artemis", tiles: true, telemetry: false });
+const boot = () =>
+  App.boot({
+    width: 1280,
+    height: 720,
+    dpr: 1,
+    lang: "fr",
+    hash: "scene=game:artemis",
+    tiles: true,
+    telemetry: false,
+    ...(process.env.REFUSE ? { earthRefuse: process.env.REFUSE.split(",") } : {}),
+  });
 let app = await boot();
 let k = 0;
 for (const name of names) {

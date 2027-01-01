@@ -2065,6 +2065,25 @@ export const SCENES: Record<string, SceneDef> = {
     time: T0 + 16.0885 * DAY,
     pose: { at: [46.0244, 7.7526], standM: 10, look: "moon", off: [0, -2.4] },
   },
+  // (3,4 km du sommet : dans la grille du sol à 38 m — à 9 km, 153 m, des segments de 77 pixels)
+  "ZZ c cervin pres": {
+    kind: "look",
+    ...EARTH_VIEW,
+    target: "moon",
+    fov: 13,
+    earthClouds: 0,
+    time: T0 + 17.074 * DAY,
+    pose: { at: [46.0002, 7.6851], standM: 10, look: "moon", off: [0, -3.4] },
+  },
+  "ZZ c cervin pres large": {
+    kind: "look",
+    ...EARTH_VIEW,
+    target: "moon",
+    fov: 20,
+    earthClouds: 0,
+    time: T0 + 17.074 * DAY,
+    pose: { at: [46.0002, 7.6851], standM: 10, look: "moon", off: [0, -5.5] },
+  },
   "ZZ b mont blanc": {
     kind: "look",
     ...EARTH_VIEW,

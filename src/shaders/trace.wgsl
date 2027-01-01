@@ -5242,7 +5242,7 @@ fn mannCrevasse(q: vec3f, base: f32, foot: f32, mR: f32) -> f32 {
   let fc = clamp(log2(mR / (50000.0 * 4.0 * max(foot, 0.05))), 0.0, 1.0);
   let glacier = smoothstep(0.5, 0.38, base);
   if (fc <= 0.0 || glacier <= 0.0) { return 0.0; }
-  let field = smoothstep(0.02, 0.22, gnoise(q * 2600.0 + vec3f(3.0)));
+  let field = smoothstep(-0.05, 0.15, gnoise(q * 5200.0 + vec3f(8.0)));
   if (field <= 0.0) { return 0.0; }
   let bend = 2.2 * gnoise(q * 9000.0 + vec3f(5.0));
   let a = dot(q, vec3f(0.5, -0.5, 0.7071)) * (mR / 70.0) + bend;
@@ -5253,7 +5253,7 @@ fn mannCrevasse(q: vec3f, base: f32, foot: f32, mR: f32) -> f32 {
   let r2 = fract(sin(seg * 78.233 + row * 3.17) * 43758.5453);
   let len = 0.25 + 0.65 * r2;
   let s = (2.0 * fract(v) - 1.0) / len;
-  if (r2 < 0.3 || abs(s) >= 1.0) { return 0.0; }
+  if (r2 < 0.45 || abs(s) >= 1.0) { return 0.0; }
   let half = (1.2 + 2.4 * rnd) * (1.0 - s * s);
   let x = abs(fract(a) - 0.5 - 0.3 * (rnd - 0.5)) * 70.0;
   return (1.0 - smoothstep(0.4 * half, half, x)) * glacier * fc * field;
