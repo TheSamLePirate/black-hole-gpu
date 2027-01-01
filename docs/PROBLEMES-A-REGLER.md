@@ -65,6 +65,16 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Reste ouvert, ancien** : les montagnes de Mann elles-mêmes sont lues avec cet arrondi sur le GPU : 0,39 m d'écart au pire entre le sol dessiné et le sol touché,
   sur les mêmes 4 000 lieux. Piste : le même reste d'arrondi passé à tous les bruits du relief, sur tous les mondes sans cartes.
 
+### Un programme de dessin qui ne se compile pas ne fait rougir aucun e2e
+
+- **Vu** (1er janvier 2027, M1 Max, `feat/mann-crevasses` avant `5446a2ab8`) : le maillage du sol des autres mondes (`src/system/body-raster.ts`) ne se
+  compilait plus, une structure lui manquait. Le jeu reprenait l'ancien calcul sans le dire au joueur : Mann perdait ses nuages gelés, et des images
+  ont été montrées ainsi. L'erreur était dans la console et au compteur `gpuErrors`, que les e2e ne lisent pas d'eux-mêmes.
+- **Réglé pour ce programme** : son module est lu en entier par `tests/body-raster.test.ts` (témoin : la structure retirée est nommée) et compilé par
+  `scripts/check-wgsl.ts`.
+- **Reste à faire** : que tout e2e rougisse à la fermeture de la page quand `gpuErrors` n'est pas à zéro, sauf celui qui déclare l'erreur attendue
+  (`tests/e2e/lib/app.ts`). Environ 200 fichiers sont concernés : d'abord compter ceux qui en ont déjà.
+
 ### À longue focale, un relief lointain est fait de grands segments droits
 
 - **Vu** le 1er janv. 2027 (MacBook, [Cervin à 9 km, champ de 9°](progress/cadrages/essai-2-cervin.jpg)) : la silhouette est en segments de 60 à 80 pixels, très visibles en contre-jour.
