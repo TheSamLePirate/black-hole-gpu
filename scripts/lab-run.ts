@@ -7,21 +7,35 @@
 //   --label    who holds the Mac, as the others read it (lab-monitor, the dashboard, « chrome-lock: waiting — held by … »)
 //   --max <m>  ended after so many minutes once its turn has come (30): a hung window never blocks the lab
 //   --calm     a measure of speed: its turn come, waits for the machine to be quiet (load under 4 over the last minute, 5 min at most);
-//              never quiet, nothing runs (75): the lock keeps other windows away, not compilers
+//              never quiet, nothing runs (75): the lock keeps other windows away, not compilers — but this repository's own heavy tools
+//              (check:tests, the pre-push, the explorers, the mutation bench) wait for its end (lib/calm.ts)
 //   --detach   (--host) back at once with the job's id
+//   --again "<why>"   the same command on the same files, failed twice already, played once more: refused otherwise
+//
+//   bun scripts/lab-run.ts --install     ~/.kerr-lab/bin/file-labo's copy made again from this tree, the one it replaces kept beside it
+//   file-labo --version                  the commit a copy was made from
 //
 // Here: ~/.kerr-lab/chrome.lock, the lock of every test Chrome (lib/chrome-lock.ts), taken in arrival order. There: a job of the remote
 // runner (GPU queue first, then the same lock), its log and state read by `bun scripts/remote.ts logs <id> -f | status | cancel <id>`; what
 // the command writes in the folder it starts in ($PWD) is kept with it (`remote.ts fetch <id>`).
-// The command: its words as given, or a single quoted line for the shell. Its output and exit code pass through (124: over --max; 75: --calm, never quiet).
+// The command: its words as given, or a single quoted line for the shell. Its output and exit code pass through (124: over --max; 75: --calm, never quiet;
+// 76: a tool inside waits for the lock of its own packet — an older tree —, ended at once; 77: refused, the same red twice, or a machine reserved).
 // What is started inside is already in — another lab-run, this repository's own tools —: it does not wait for its parent. One line per run in the e2e's journal of verdicts.
 import { spawnSync } from "node:child_process";
 import { loadavg } from "node:os";
-import { chromeLock, insideLabRun, LAB_RUN } from "./lib/chrome-lock";
-import { note, whereNow } from "./lib/e2e-journal";
+import { copyFileSync, existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { chromeLock, inside as alreadyIn, LAB_DIR, LAB_RUN, selfWaiter } from "./lib/chrome-lock";
+import { type Line, note, readLines, refused, sameRed, whereNow } from "./lib/e2e-journal";
 import { labHost, remoteCommand, takeHost } from "./lib/lab-hosts";
+import { closed, firstRules, POLICY } from "./lib/lab-policy";
 import { processes } from "./lib/procs";
 import { shellJoin } from "./lib/shell";
+import { askOf } from "./lib/tree";
+
+/** The commit this copy was made from (--install); run from the tree, none. */
+declare const LAB_RUN_VERSION: string;
+const version = typeof LAB_RUN_VERSION === "string" ? LAB_RUN_VERSION : "";
 
 export interface Asked {
   host?: string;
@@ -29,6 +43,8 @@ export interface Asked {
   maxMin: number;
   detach: boolean;
   calm: boolean;
+  /** why the same red is played again */
+  again?: string;
   /** the command line for the shell */
   cmd: string;
 }
@@ -45,11 +61,13 @@ export function asked(args: string[]): Asked | string {
     else if (o === "--max") out.maxMin = Number(opts.shift());
     else if (o === "--detach") out.detach = true;
     else if (o === "--calm") out.calm = true;
+    else if (o === "--again") out.again = (opts.shift() ?? "").trim();
     else return `unknown option ${o}`;
   }
   if (!out.label || out.label.startsWith("--")) return '--label is needed: who holds the Mac, e.g. "kerr-rust: référence"';
   if (!(out.maxMin > 0)) return "--max: minutes, more than 0";
   if (out.detach && !out.host) return "--detach goes with --host";
+  if (out.again !== undefined && (!out.again || out.again.startsWith("--"))) return '--again is a reason: --again "the tiles had not come"';
   return out;
 }
 
@@ -82,15 +100,25 @@ async function here(a: Asked): Promise<number> {
   let child: ReturnType<typeof Bun.spawn> | undefined;
   // (before the lock's own handlers, which let go and exit: what draws is ended first)
   for (const s of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(s, () => child && endAll(child.pid));
-  const inside = insideLabRun();
-  const release = inside ? () => {} : await chromeLock(a.label);
+  const inside = alreadyIn();
+  // (before the queue: what cannot tell anything new does not wait for the Mac either. Twice, not once: this command is not known — a program
+  // built elsewhere, a file git ignores may have changed under the same words)
+  const what: Pick<Line, "host" | "commit" | "dirty" | "tree" | "ask"> | null = inside
+    ? null
+    : { ...whereNow(), ask: askOf([a.cmd, String(a.maxMin)]) };
+  const red = what && !a.again ? sameRed(readLines(), what, 2) : null;
+  if (red) {
+    console.error(`lab-run: ${a.label} — ${refused(red)}`);
+    return 77;
+  }
+  const release = inside ? () => {} : await chromeLock(a.label, a.calm);
   if (a.calm && !(await quiet(() => loadavg()[0]!, Bun.sleep))) {
     release();
     console.error(`lab-run: ${a.label} — not run: load ${loadavg()[0]!.toFixed(1)}, the machine never went quiet`);
     return 75;
   }
   const t0 = Date.now();
-  if (!inside) console.error(`lab-run: ${a.label} — its turn`);
+  if (!inside) console.error(`lab-run: ${a.label} — its turn${version ? ` (file-labo ${version})` : ""}`);
   child = Bun.spawn(["/bin/sh", "-c", a.cmd], {
     stdio: ["inherit", "inherit", "inherit"],
     env: { ...process.env, ...(inside ? {} : { [LAB_RUN]: String(process.pid) }) },
@@ -103,21 +131,36 @@ async function here(a: Asked): Promise<number> {
     console.error(`lab-run: ${a.label} — over ${a.maxMin} min, ended (--max)`);
     endAll(child.pid);
   }, a.maxMin * 60_000);
+  // (an older tree's tool inside waits for the lock held here, for ever: said and ended in seconds, not at --max — 46 min of the Mac on 1 Jan 2027)
+  let stuck = "";
+  const judged = new Set<string>();
+  const watch = inside
+    ? undefined
+    : setInterval(() => {
+        const w = stuck || over ? null : selfWaiter(process.pid, judged);
+        if (!w) return;
+        stuck = `pid ${w.pid} (${w.label}) waits for the lock this packet holds`;
+        console.error(
+          `lab-run: ${a.label} — ended: ${stuck}. Its tree is older than 1 Jan 2027: merge main there, or put « export KERR_CHROME_LOCK=0 » at the head of the packet's script`,
+        );
+        endAll(child.pid);
+      }, 3000);
   const exit = await child.exited;
   clearTimeout(timer);
+  clearInterval(watch);
   release();
-  const code = over ? 124 : exit;
+  const code = stuck ? 76 : over ? 124 : exit;
   const s = Math.round((Date.now() - t0) / 1000);
-  if (!inside) {
+  if (what) {
     note([
       {
-        ...whereNow(),
+        ...what,
         run: `lab-run-${t0}-${process.pid}`,
         file: a.label,
         at: t0,
         v: code === 0 ? "pass" : "fail",
         s,
-        ...(code === 0 ? {} : { why: over ? `over ${a.maxMin} min` : `exit ${code}` }),
+        ...(code === 0 ? {} : { why: stuck || (over ? `over ${a.maxMin} min` : `exit ${code}`) }),
       },
     ]);
     console.error(`lab-run: ${a.label} — done in ${s} s, exit ${code}; the Mac is free`);
@@ -129,6 +172,11 @@ async function here(a: Asked): Promise<number> {
 async function there(a: Asked & { host: string }): Promise<number> {
   const h = labHost(a.host);
   if (h.os !== "mac") return fail(`${h.name}: Macs only`);
+  const no = closed(h.name);
+  if (no) {
+    fail(no);
+    return 77;
+  }
   const built = await Bun.build({ entrypoints: [import.meta.path], target: "bun" });
   if (!built.success) return fail(`this script does not build: ${built.logs.join(" ")}`);
   const id = `${new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-")}-${
@@ -139,7 +187,7 @@ async function there(a: Asked & { host: string }): Promise<number> {
       .slice(0, 40) || "lab-run"
   }-${process.pid}`;
   const js = `~/.kerr-lab/bin/lab-run-${id}.js`;
-  const cmd = `${h.bun} ${js} --label ${quoted(a.label)} --max ${a.maxMin}${a.calm ? " --calm" : ""} -- ${quoted(a.cmd)}; c=$?; rm -f ${js}; exit $c`;
+  const cmd = `${h.bun} ${js} --label ${quoted(a.label)} --max ${a.maxMin}${a.calm ? " --calm" : ""}${a.again ? ` --again ${quoted(a.again)}` : ""} -- ${quoted(a.cmd)}; c=$?; rm -f ${js}; exit $c`;
   const job = Buffer.from(JSON.stringify({ cmd, gpu: true, headed: true, hold: 0, host: h.name })).toString("base64");
   const runner = `${h.bun} ${h.dir}/base/scripts/remote-runner.ts`;
   const ssh = [
@@ -175,7 +223,34 @@ function fail(why: string): number {
   return 2;
 }
 
+/** The copy other repositories call, made from this tree: written whole beside, then put in its place in one go; the one before kept. */
+async function install(): Promise<number> {
+  const bin = join(LAB_DIR, "bin");
+  const to = join(bin, "lab-run.js");
+  const { commit, dirty } = whereNow();
+  const built = await Bun.build({
+    entrypoints: [import.meta.path],
+    target: "bun",
+    define: { LAB_RUN_VERSION: JSON.stringify(`${commit}${dirty ? "+" : ""}`) },
+  });
+  if (!built.success) return fail(`this script does not build: ${built.logs.join(" ")}`);
+  mkdirSync(bin, { recursive: true });
+  if (existsSync(to)) copyFileSync(to, join(bin, "lab-run.previous.js"));
+  writeFileSync(`${to}.new`, await built.outputs[0]!.text());
+  renameSync(`${to}.new`, to);
+  if (firstRules()) console.error(`lab-run: ${POLICY} written, it was missing: kerr-mini reserved`);
+  console.error(`lab-run: ${to} made from ${commit}${dirty ? "+" : ""}; to go back: cp ${join(bin, "lab-run.previous.js")} ${to}`);
+  return 0;
+}
+
 if (import.meta.main) {
+  const [only, ...more] = process.argv.slice(2);
+  if (only === "--version" && !more.length) {
+    console.log(version || `the tree's own, ${whereNow().commit}`);
+    process.exit(0);
+  }
+  if (only === "--install" && !more.length)
+    process.exit(version ? fail("--install is run from the tree, not from a copy") : await install());
   const a = asked(process.argv.slice(2));
   process.exit(typeof a === "string" ? fail(a) : a.host ? await there({ ...a, host: a.host }) : await here(a));
 }

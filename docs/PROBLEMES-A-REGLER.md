@@ -6,7 +6,7 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 ## La file du MacBook : le délai d'un test court pendant qu'il attend son tour (1er janvier 2027, M1 Max)
 
 - **Vu** : `bridge-cables`, lancé hors de `lab-run` avec quatre travaux devant lui, a atteint son `--timeout` de 420 s dans la file et échoué sans avoir ouvert Chrome. Le délai de `bun test` part au début du test, l'attente du verrou (`scripts/lib/chrome-lock.ts`) est dedans.
-- **En attendant** : lancer l'e2e dans `lab-run`, avec `KERR_CHROME_LOCK=0` pour lui seul ; le délai ne court alors qu'une fois la place obtenue. **Piste** : prendre le verrou avant le test, ou ne pas compter l'attente. **Ouvert**, à ne pas corriger maintenant.
+- **En attendant** : lancer l'e2e dans `lab-run`, avec `KERR_CHROME_LOCK=0` pour lui seul ; le délai ne court alors qu'une fois la place obtenue. **Piste** : prendre le verrou avant le test, ou ne pas compter l'attente. **Corrigé par le lot OR0** : le verrou est pris avant le premier test (`tests/e2e/lib/live-preload.ts`), le cas et son contraire dans `tests/lab-run.test.ts` ; vu sur un vrai e2e (`pause`, 9 min d'attente, vert). **Reste** : la durée écrite au journal des verdicts compte l'attente ; à séparer avec les reçus (lot OR1).
 - **Voisin, corrigé par la session Cartes** (`562eba058`, `feat/cadrages`, en ligne avec son prochain envoi) : un e2e lancé dans `lab-run` attendait le verrou tenu par son propre parent.
 
 ## Relevés en retirant les appareils des scènes à regarder (31 décembre 2026, `feat/scenes-genre`, kerr-mini)

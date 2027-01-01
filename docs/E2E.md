@@ -81,15 +81,31 @@ bun scripts/lab-run.ts --host kerr-mini --label "kerr-rust: référence" --max 1
   `remote.ts fetch <id>` brings back what it wrote in the folder it started in (`$PWD`).
 - `lab-monitor` and the dashboard show its label as the holder; each run leaves its line in the journal of verdicts.
 - Another repository calls the installed copy, `~/.kerr-lab/bin/file-labo` (same options); it is remade after a change here:
-  `bun build scripts/lab-run.ts --target bun --outfile ~/.kerr-lab/bin/lab-run.js`.
+  `bun scripts/lab-run.ts --install` (the one before kept as `lab-run.previous.js`; `file-labo --version` says its commit).
 - One `lab-run` around a whole script, not one per picture. What is started inside goes through without waiting — another `lab-run`, and since
   1 Jan 2027 this repository's own tools (`check-wgsl.ts`, `title-stills.ts`, any e2e) —, as long as that `lab-run` lives, holds the lock and is
-  one of its parents (`chrome-lock.ts insideLabRun`): its name in the environment is not enough. Run them one after the other: nothing keeps
-  two Chromes of one packet apart. **A tree older than this fix** waits there for the lock its own packet holds, the Mac still, until `--max`
-  (1 Jan 2027: 6 min, a measure waiting behind; the sign, in its log: « waiting — Chrome held by pid … » with its own label): put
+  one of its parents (`chrome-lock.ts inside`): its name in the environment is not enough. Run them one after the other: nothing keeps
+  two Chromes of one packet apart. **A tree older than this fix** waits there for the lock its own packet holds: `lab-run` sees it
+  and ends the packet in seconds, exit 76 (1 Jan 2027: 41 min of the Mac in four packets, each until its `--max`). Merge main there, or put
   `export KERR_CHROME_LOCK=0` at the head of the packet's script.
 - The lock keeps other windows away, not compilers. A **measure** of speed adds `--calm`: its turn come, it waits for the load to go under 4
-  (5 min at most), else it does not run (exit 75). Announce it to whoever coordinates, who keeps the compilers still.
+  (5 min at most), else it does not run (exit 75). While it holds the Mac, this repository's heavy tools — `check:tests`, the pre-push, the
+  explorers, the mutation bench — wait for its end by themselves ([calm.ts](../scripts/lib/calm.ts); `KERR_NOT_CALM=1` starts all the same and
+  says the measure is spoiled). `tsc`, a build and the other repositories do not know it: announce the measure to whoever coordinates.
+
+**The rules of the queue since 1 January 2027** ([PLAN-ORCHESTRATEUR-E2E](PLAN-ORCHESTRATEUR-E2E.md), OR0):
+
+- **A test's time limit starts once the Mac is its.** The turn is taken before any test begins, by bun's own preload
+  ([live-preload.ts](../tests/e2e/lib/live-preload.ts)): `bun run e2e`, a bare `E2E=1 bun test …`, a job on the mini. Before, the wait was inside
+  the first test: 7 min of queue, nothing drawn, a red. The process keeps its turn to its end; `bun run e2e` of more than five files plays
+  them one process each, the turn given back between two: a measure waiting in the queue may pass in the middle. A limit put around the whole command (`timeout 420 bun run e2e …`) still counts the wait.
+- **The same red is not played twice.** Nothing changed in the tree, the command or its variables since it failed on this machine: refused
+  before the queue, exit 77, with the reason of the first red. Change what failed, or say what the try is for: `--again "<why>"`. What may pass
+  by itself (Chrome did not start, the network, a run stopped) has one more try; a `lab-run`'s command, two tries — it may read what git ignores.
+- **A verdict says what was played**: `tree`, the content of the files, those not committed too (Markdown left out); `ask`, what was asked. A
+  changed copy sent to kerr-mini is now written `dirty`.
+- **A machine Sam reserves is closed**: `~/.kerr-lab/politique.json`, `{"reserved": {"kerr-mini": {"for": "…", "said": "…"}}}` — `remote.ts run`
+  and `lab-run --host` refuse it. Only Sam lifts it. `lab-run --install` writes the file where there is none, kerr-mini reserved.
 
 So you **never** start two browser runs on the same Mac expecting them to run side by side. Use both
 Macs: one batch here, one there.

@@ -46,6 +46,8 @@ import { labHost, RUNNER_FILES, remoteCommand, takeHost } from "./lib/lab-hosts"
 import { whileHeld } from "./lib/held-lock";
 import { leaveFrom, manifestOf, notSent, sendTree, takeFrom } from "./lib/manifest";
 import { shellJoin } from "./lib/shell";
+import { closed } from "./lib/lab-policy";
+import { treeOf } from "./lib/tree";
 import { earthDataDir } from "../tests/e2e/lib/earth-cache";
 
 const argv = process.argv.slice(2);
@@ -581,6 +583,8 @@ if (sub === "run") {
     const i = opts.indexOf(`--${k}`);
     return i >= 0 ? opts[i + 1] : undefined;
   };
+  const no = closed(HOST);
+  if (no) die(no);
   const cpu = flag("cpu");
   // (the commit the tree comes from, "+" if changed since: the job's KERR_COMMIT — its copy has no .git)
   const dirty = !!(await Bun.$`git status --porcelain --untracked-files=no`.quiet().nothrow().text()).trim();
@@ -593,6 +597,8 @@ if (sub === "run") {
     maxCpu: Number(val("max-cpu") ?? 0),
     host: HOST,
     commit,
+    // (and what it is, its untracked files with it: the copy there has no git to ask — lib/tree.ts)
+    tree: treeOf(),
     keepCopy: flag("keep-copy"),
   };
   // (its name: --name, or the test file's, or the command's first word)

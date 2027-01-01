@@ -15,6 +15,7 @@ import { cpus } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { dropGitEnv } from "./lib/git-env";
 import { knownTimes, testFiles, UNKNOWN } from "./test-parts";
+import { afterMeasure } from "./lib/calm";
 
 const ROOT = resolve(import.meta.dir, "..");
 const BUDGET = 120;
@@ -209,6 +210,7 @@ if (import.meta.main) {
     for (const f of p.left) console.log(`  (left to the CI) ${f}`);
     process.exit(0);
   }
+  await afterMeasure("push-tests");
   // (half the cores: other sessions work on this machine)
   const workers = process.env.CI ? cpus().length : Math.max(2, cpus().length >> 1);
   let r = await runFiles([...p.guards, ...p.kept], workers);

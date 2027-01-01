@@ -35,6 +35,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeF
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import ts from "typescript";
+import { afterMeasure } from "./lib/calm";
 
 const ROOT = resolve(import.meta.dir, "..");
 const arg = (k: string) => {
@@ -2543,6 +2544,7 @@ if (import.meta.main) {
   const lines = since ? changedLines(await Bun.$`git -C ${ROOT} diff -U0 ${since} -- src server`.text()) : null;
   let judged = 0;
   for (const d of domains) {
+    if (!mergeDir) await afterMeasure(`mutate ${d.id}`);
     const every = d.mutants(read);
     const { of: eq, lost } = equivalentsOf(d, every);
     for (const k of lost) console.log(`  ! ${d.id}: « ${k} » names no mutant any more`);

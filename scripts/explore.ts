@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EXPLORERS, type ExplorerEntry, guardMatches } from "../src/verify/explorers";
+import { afterMeasure } from "./lib/calm";
 
 const ROOT = resolve(import.meta.dir, "..");
 export const LAST = "docs/progress/verification/explore-last.json";
@@ -257,6 +258,7 @@ if (import.meta.main) {
   const workers = flag("--serial") ? 1 : Math.min(Number(process.env.EXPLORE_WORKERS ?? 8), order.length);
   const junit = join(tmpdir(), `kerr-explore-${process.pid}.xml`);
   const covDir = join(tmpdir(), `kerr-explore-cov-${process.pid}`);
+  await afterMeasure("explore");
   const t0 = Date.now();
   const proc = Bun.spawn(
     [
