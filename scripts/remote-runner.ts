@@ -83,6 +83,8 @@ interface Job {
   host?: string;
   /** the commit the tree was sent from ("+": changed since) — KERR_COMMIT in the job */
   commit?: string;
+  /** the content of the tree sent (scripts/lib/tree.ts) — KERR_TREE in the job */
+  tree?: string;
   /** its copy of the tree kept at its end, to be looked into (`run --keep-copy`) */
   keepCopy?: boolean;
 }
@@ -423,6 +425,7 @@ async function worker(id: string) {
     PATH,
     KERR_REMOTE_JOB: id,
     KERR_COMMIT: m.commit ?? "",
+    KERR_TREE: m.tree ?? "",
     E2E_HEADED: m.headed ? "1" : "0",
     E2E_HOLD: m.hold ? String(m.hold) : "",
   };

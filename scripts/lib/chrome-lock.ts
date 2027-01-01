@@ -18,6 +18,9 @@ import { alive, killTree, orphaned, type Proc, processes } from "./procs";
 export const LAB_DIR = join(homedir(), ".kerr-lab");
 export const LOCK = join(LAB_DIR, "chrome.lock");
 export const WAIT = join(LAB_DIR, "wait");
+/** runs in front of someone who plays or watches (lab-run --now): they wait for nobody, nobody starts beside them (not `live`: the e2e's own) */
+const SHOWN = join(LAB_DIR, "shown");
+const SPOILED = join(LOCK, "spoiled.json");
 
 /**
  * This machine's own choices for the lab — ~/.kerr-lab/config.json, e.g. {"chrome": "window"}: how its
@@ -39,6 +42,8 @@ export interface Holder {
   cwd: string;
   host: string;
   since: number;
+  /** a measure of speed: the repository's heavy tools wait for its end too (lib/calm.ts) */
+  calm?: boolean;
 }
 
 const read = (f: string): Holder | null => {
@@ -103,26 +108,86 @@ export function startedBy(pid: number, of: number, all: Pick<Proc, "pid" | "ppid
 }
 
 /**
- * Whether this process runs inside a lab-run that holds the Mac now: the one named to it is the lock's living holder, and one of its
- * parents. The name alone proves nothing: it outlives its lab-run in whatever that one left behind, and is copied with an environment.
+ * Whether the Mac is already this process's: the lock's living holder is itself — another copy of this module —, or one of its parents, a
+ * lab-run, an e2e that starts a tool. A name in the environment proves nothing: it outlives its lab-run in whatever that one left behind.
  * (1 Jan 2027: before this, only a lab-run knew it was inside another; check-wgsl.ts in a packet waited for the packet's own lock, the Mac
  * still for 6 min.)
  */
-export function insideLabRun(): boolean {
-  const run = Number(process.env[LAB_RUN]);
-  return run > 0 && run !== process.pid && holder()?.pid === run && startedBy(process.pid, run, processes());
+export function inside(): boolean {
+  const mine = [holder(), ...shownNow()].flatMap((h) => (h?.pid ? [h.pid] : []));
+  if (!mine.length) return false;
+  const all = processes();
+  return mine.some((pid) => pid === process.pid || startedBy(process.pid, pid, all));
 }
 
-/** The waiters, oldest first (the dead ones cleared). */
-export function waiters(): (Holder & { file: string })[] {
-  if (!existsSync(WAIT)) return [];
+/** Who waits for the lock `pid` holds and was started by it: an older tree's tool, which does not know it is inside. Neither would ever end. */
+export function selfWaiter(pid = process.pid, judged = new Set<string>()): Holder | null {
+  // (each waiter judged once — who started it does not change —: the list of processes is not read again while others queue behind a measure)
+  const w = waiters().filter((x) => !judged.has(x.file));
+  if (!w.length || holder()?.pid !== pid) return null;
+  for (const x of w) judged.add(x.file);
+  const all = processes();
+  return w.find((x) => x.pid !== pid && startedBy(x.pid, pid, all)) ?? null;
+}
+
+/** The processes registered in a folder, oldest first (the dead ones cleared). */
+function registered(folder: string): (Holder & { file: string })[] {
+  if (!existsSync(folder)) return [];
   const out: (Holder & { file: string })[] = [];
-  for (const f of readdirSync(WAIT)) {
-    const w = read(join(WAIT, f));
-    if (!w || !alive(w.pid)) rmSync(join(WAIT, f), { force: true });
+  for (const f of readdirSync(folder)) {
+    const w = read(join(folder, f));
+    if (!w || !alive(w.pid)) rmSync(join(folder, f), { force: true });
     else out.push({ ...w, file: f });
   }
   return out.sort((a, b) => a.since - b.since || a.file.localeCompare(b.file));
+}
+export const waiters = () => registered(WAIT);
+export const shownNow = () => registered(SHOWN);
+
+/**
+ * A run in front of someone starts at once: nobody else starts until it ends (the Mac's lock is taken too when it is free, for older trees);
+ * what holds the Mac already goes on beside it, and if that is a measure, it is marked spoiled. The end of it given back.
+ */
+export function showNow(label: string): { beside: Holder | null; end: () => void } {
+  const me: Holder = { pid: process.pid, label, cwd: process.cwd(), host: hostname(), since: Date.now() };
+  mkdirSync(SHOWN, { recursive: true });
+  const file = join(SHOWN, `${process.pid}.json`);
+  writeFileSync(file, JSON.stringify(me));
+  const beside = holder();
+  if (beside) spoil(label);
+  else
+    try {
+      mkdirSync(LOCK);
+      writeFileSync(join(LOCK, "owner.json"), JSON.stringify(me));
+      holds = 1;
+      hook();
+    } catch {
+      /* (taken in between: beside it) */
+    }
+  return {
+    beside,
+    end: () => {
+      rmSync(file, { force: true });
+      if (holds) letGo();
+    },
+  };
+}
+
+/** A measure under way will have no value, and by whom: read by the lab-run that holds the Mac, at its end. */
+export function spoil(by: string): void {
+  if (!holder()?.calm) return;
+  try {
+    writeFileSync(SPOILED, JSON.stringify({ by, at: Date.now() }));
+  } catch {
+    /* (it has just ended) */
+  }
+}
+export function spoiledBy(): string | null {
+  try {
+    return (JSON.parse(readFileSync(SPOILED, "utf8")) as { by: string }).by;
+  } catch {
+    return null;
+  }
 }
 
 const defaultLabel = () =>
@@ -165,12 +230,12 @@ function hook() {
  * ends). `label`: what is shown to the others (lab-monitor; their waiting messages). Re-entrant within a
  * process: the lock is let go with its last release.
  */
-export async function chromeLock(label = defaultLabel()): Promise<() => void> {
+export async function chromeLock(label = defaultLabel(), calm = false): Promise<() => void> {
   if (process.env.KERR_CHROME_LOCK === "0") return () => {};
   if (holds > 0 && read(join(LOCK, "owner.json"))?.pid === process.pid) holds++;
-  else if (insideLabRun()) return () => {};
+  else if (inside()) return () => {};
   else {
-    await take(label);
+    await take(label, calm);
     holds = 1;
     hook();
   }
@@ -182,9 +247,9 @@ export async function chromeLock(label = defaultLabel()): Promise<() => void> {
   };
 }
 
-async function take(label: string) {
+async function take(label: string, calm: boolean) {
   mkdirSync(WAIT, { recursive: true });
-  const me: Holder = { pid: process.pid, label, cwd: process.cwd(), host: hostname(), since: Date.now() };
+  const me: Holder = { pid: process.pid, label, cwd: process.cwd(), host: hostname(), since: Date.now(), ...(calm ? { calm } : {}) };
   const file = `${me.since}-${process.pid}-${Math.random().toString(36).slice(2, 8)}.json`;
   writeFileSync(join(WAIT, file), JSON.stringify(me));
   // (a Chrome some dead process left running: ended before anyone counts on having the GPU alone)
@@ -195,7 +260,8 @@ async function take(label: string) {
       const h = holder();
       // (in turn: the oldest waiter takes it)
       const first = waiters()[0];
-      if (!h && first?.file === file) {
+      const [shown] = shownNow();
+      if (!h && !shown && first?.file === file) {
         try {
           mkdirSync(LOCK);
           writeFileSync(join(LOCK, "owner.json"), JSON.stringify({ ...me, since: Date.now() }));
@@ -209,9 +275,11 @@ async function take(label: string) {
         const queue = waiters();
         const ahead = queue.findIndex((w) => w.file === file);
         console.error(
-          h
-            ? `chrome-lock: waiting — Chrome held by pid ${h.pid} (${h.label}, ${Math.round((Date.now() - h.since) / 1000)} s)${ahead > 0 ? `, ${ahead} ahead` : ""}`
-            : `chrome-lock: waiting — ${ahead} ahead in turn (next: pid ${queue[0]?.pid}, ${queue[0]?.label})`,
+          shown && !h
+            ? `chrome-lock: waiting — ${shown.label} runs in front of someone (pid ${shown.pid})`
+            : h
+              ? `chrome-lock: waiting — Chrome held by pid ${h.pid} (${h.label}, ${Math.round((Date.now() - h.since) / 1000)} s)${ahead > 0 ? `, ${ahead} ahead` : ""}`
+              : `chrome-lock: waiting — ${ahead} ahead in turn (next: pid ${queue[0]?.pid}, ${queue[0]?.label})`,
         );
       }
       await Bun.sleep(500);
