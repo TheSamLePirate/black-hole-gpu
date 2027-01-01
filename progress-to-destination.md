@@ -403,6 +403,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-01 14:35 UTC — Étude : un relief fin au zoom (§7, §8)
+
+- Contribution à la destination : une finesse choisie par ce que l'on voit à l'écran, pas par la distance seule, sans toucher au sol de contact.
+- Réalisé : [ETUDE-ZOOM-2027-01-01](docs/ETUDE-ZOOM-2027-01-01.md), une page, lue dans le code ; planches du [Cervin de près ou de loin](docs/progress/cadrages/cervin-pres-ou-loin.jpg) et du [passage actuel de la vague de Miller](docs/progress/cadrages/miller-passage-actuel.jpg).
+- Preuves : documenté seulement. Les coûts sont estimés, aucun n'est mesuré.
+- Limites : aucune ligne de rendu écrite ; à confirmer en premier, que le noyau qui éclaire le sol n'a pas à être recompilé.
+- Prochaine étape : Sam décide du lot Z1 (le Cervin, vue A).
+
 ### 2027-01-01 13:45 UTC — Second essai de cadrage : la Lune sur le Cervin, la vague géante de Miller (§19)
 
 - Contribution à la destination : deux vues de la galerie qui montrent ce qu'elles nomment.
