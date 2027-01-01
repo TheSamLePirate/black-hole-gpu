@@ -246,6 +246,22 @@ export function groundR(F: PlanetFrame, xi: Vec3): number {
   return F.R + relief(F.surf, [xi[0] / d, xi[1] / d, xi[2] / d], F.R * F.mPerM, 0.05, F.tSec) / F.mPerM;
 }
 
+/** how far from the ground a craft at rest is taken to have stood on it [m]: the depth of Mann's crevasses, and a metre */
+const SEAT_REACH = 15;
+/**
+ * A craft at rest by the ground, put on it: one loaded from a save, where the ground has changed since (Mann's crevasses, 1 Jan 2027: 14 m
+ * deep at most) — else it hung over it and fell, or stood in it. False, and nothing moved: it was moving, or farther off, or afloat.
+ */
+export function seatAtRest(F: PlanetFrame, L: LocalState): boolean {
+  if (F.surf === SURF.ocean || L.landed || len(L.w) * C_MPS > 0.5) return false;
+  const d = len(L.xi);
+  const r = groundR(F, L.xi) + GEAR / F.mPerM;
+  if (!(Math.abs(d - r) * F.mPerM < SEAT_REACH)) return false;
+  L.xi = [(L.xi[0] / d) * r, (L.xi[1] / d) * r, (L.xi[2] / d) * r];
+  L.w = [0, 0, 0];
+  return (L.landed = true);
+}
+
 /**
  * Outward terrain surface normal at `xi` in the planet's local frame (4-tap central difference at ±4 m
  * matching the Ranger's wheel track/base so all 3 wheels sit flush on slopes).

@@ -57,9 +57,38 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** (confirmée par l'image le 31 déc. 2026 : sans les crevasses, toutes les lignes disparaissent, [avec et sans](progress/cadrages/mann-avec-sans-crevasses.jpg)) :
   ce sont les crevasses de Mann (`mannCrevasse`, `trace.wgsl` et `terrain.ts`), des fentes de 9 m de large en moyenne par le calcul (le code dit 4),
   tracées là où un bruit passe par zéro. Ces lieux sont des boucles fermées à écart constant, comme des courbes de niveau ; de vraies crevasses sont
-  des fentes presque parallèles, ouvertes aux deux bouts, en travers de l'écoulement. **Ouvert** : Sam choisit sur [quatre images](progress/cadrages/essai-2-mann.jpg)
-  (1er janv. 2027, MacBook) : aujourd'hui, sans crevasses, fentes parallèles nombreuses ou rares. Conseillé : rares. Défauts de l'essai, à régler s'il est retenu : des traits
-  en pointillé au loin et quelques points noirs ; coût non mesuré ; la version du processeur (`terrain.ts`, le sol senti) à écrire pareille. Branche locale `essai/cadrages`.
+  des fentes presque parallèles, ouvertes aux deux bouts, en travers de l'écoulement. **Réparé** le 1er janv. 2027 sur
+  `feat/mann-crevasses`, pas encore envoyé : Sam a choisi les fentes parallèles et rares (version 4, [quatre images](progress/cadrages/essai-2-mann.jpg)).
+- **Trouvé en chemin, réparé dans le même lot** : la glace bleue du fond des crevasses n'était jamais dessinée (la fente était relue après une pente prise à
+  150 m, où elle n'est plus). La fente dessinée était à 30 à 50 cm de la fente touchée (arrondi de la direction sur le GPU), soit jusqu'à 7,6 m de hauteur sur
+  une paroi : 2 cm au plus maintenant (4 000 lieux, `mann-ground.e2e.test.ts`).
+- **Reste ouvert, ancien** : les montagnes de Mann elles-mêmes sont lues avec cet arrondi sur le GPU : 0,39 m d'écart au pire entre le sol dessiné et le sol touché,
+  sur les mêmes 4 000 lieux. Piste : le même reste d'arrondi passé à tous les bruits du relief, sur tous les mondes sans cartes.
+
+### Mann : un léger décrochement des crevasses là où le maillage change de finesse
+
+- **Vu** (1er janvier 2027, M1 Max, `feat/mann-crevasses`) : vue de 35 m ou de 180 m de haut, une fente qui passe d'un niveau du maillage au suivant y a un petit
+  cran ([planche](progress/mann-crevasses/mann-final.jpg), deuxième et troisième rangées).
+- **Cause probable** : les nœuds des deux niveaux ne tombent pas aux mêmes endroits de la paroi. Le plus gros (une fente moins profonde d'un coup) est réparé :
+  largeur et profondeur sont continues d'un niveau au suivant (`body-raster.ts bodyHeights`).
+- **Piste** : fondre les hauteurs des deux niveaux sur les dernières mailles, pour tous les mondes.
+
+### Mann : le dessous des nuages gelés est granuleux
+
+- **Vu** (1er janvier 2027, M1 Max, sur `main` comme sur `feat/mann-crevasses`) : sous une dalle de glace, le ciel est sombre et semé de points clairs, fixes ou
+  en mouvement ([planche](progress/mann-crevasses/mann-final.jpg), avant et après).
+- **Cause** : non cherchée. Ce sont bien les nuages : sans eux (`bodyRaster.cloudPipe` retiré), le ciel est bleu et lisse. Leur ombrage est `bodyCloudLite`
+  (`trace.wgsl`), sa lumière celle de `nearE`.
+
+### Un programme de dessin qui ne se compile pas ne fait rougir aucun e2e
+
+- **Vu** (1er janvier 2027, M1 Max, `feat/mann-crevasses` avant `5446a2ab8`) : le maillage du sol des autres mondes (`src/system/body-raster.ts`) ne se
+  compilait plus, une structure lui manquait. Le jeu reprenait l'ancien calcul sans le dire au joueur : Mann perdait ses nuages gelés, et des images
+  ont été montrées ainsi. L'erreur était dans la console et au compteur `gpuErrors`, que les e2e ne lisent pas d'eux-mêmes.
+- **Réglé pour ce programme** : son module est lu en entier par `tests/body-raster.test.ts` (témoin : la structure retirée est nommée) et compilé par
+  `scripts/check-wgsl.ts`.
+- **Reste à faire** : que tout e2e rougisse à la fermeture de la page quand `gpuErrors` n'est pas à zéro, sauf celui qui déclare l'erreur attendue
+  (`tests/e2e/lib/app.ts`). Environ 200 fichiers sont concernés : d'abord compter ceux qui en ont déjà.
 
 ### À longue focale, un relief lointain est fait de grands segments droits
 
@@ -130,7 +159,7 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 
 - **Vu** (planche, en bas à gauche) : au couchant, de petits cumulus lointains ont un bord clair et un milieu de la couleur du ciel. Ciel réglé à la main (deux couches, 1 500 m et 4 200 m, 20 à 30 % de couverture), `cloudDetail: "ultra"`. Cause pas cherchée.
 
-### ~~Les suspentes et les haubans absents ou en pointillés de loin~~ réglé sur `fix/cables-fins` (31 déc.), pas encore en ligne, un quadrillage reste
+### ~~Les suspentes et les haubans absents ou en pointillés de loin~~ réglé (31 déc.), en ligne le 1er janvier 2027 (`ca6f3a0a0`), un quadrillage reste
 
 - **Vu** (planche, en bas à droite) à 1,7 km : le câble et le tablier, rien entre eux. Sur le M1 Max, la même vue les montre à peine en 1800 pixels de large, et en pointillés quand le sol est dessiné à 0,75. Elles font moins d'un pixel.
 - **Aussi** en pointillés à Tancarville et à Normandie, à quelques centaines de mètres (e2e `bridge-towers`, 31 déc.), avant comme après le correctif des tours. Déjà vu le 2 décembre : « Millau et le pont de Normandie », plus bas.
@@ -170,9 +199,30 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 - **Relevé par Sam** (31 déc.) : « pour les litorraux en general, des que ya une pente, ya quelques triangles qui sont pris pour de l'eau alors que c'est clairement du sol, ca se voit par exemple sur la derniere image du pont de sf ». À régler plus tard (Sam).
 - **Où** : au pied de la falaise de Marin, une bande claire découpée en triangles entre la roche et la mer ([agrandissement](progress/golden-gate/rive-pente-2026-12-31.jpg) ; [planche](progress/bridge-towers/avant-apres-2026-12-31.jpg), en bas à gauche).
 - **Sam précise** : « oui c'est bien cette bande, elle est visible à plein d'endroit. ca touche les 2 mers ». Compris ainsi : la mer proche et la mer du jeu.
-- **Cause pas cherchée. Suppositions** : la limite entre la terre et la mer jugée par triangle ou par tuile, au lieu du pixel ; et, si les deux mers sont touchées, un défaut de ce qu'elles partagent (la marque du sol en mer, le relief au rivage).
+- **Cause** (1er janv. 2027, branche `fix/rive-pente`, vue à l'image) : le pixel est sur un triangle du maillage, mais `liteWater` (`trace.wgsl`) tranche terre ou mer avec la hauteur de la donnée à cet endroit.
+  Le maillage a un point tous les 9,5 m puis 38 m (au-delà de 1,2 km environ) : son dernier triangle va de la falaise à la mer, et passe pour de l'eau jusqu'à plusieurs mètres de haut. Les deux mers lisent cette même marque.
+  Calculé sur le relief mondial, points à 38 m : Marin, 2,3 m de haut en médiane et 8,1 m pour un endroit sur dix ; cap Canaille 2,0 et 4,5 ; Porto 1,5 et 3,8 ; Étretat 0,8 et 1,9. À 9,5 m : 0,7 à 0,9 m en médiane ; à 2,4 m, rien.
+- **Correction, sur `main` depuis le 1er janvier 2027, images acceptées par Sam** : sur ces seuls pixels, le rayon continue derrière le triangle, en six lectures du relief ; ce qu'il rencontre d'abord, la terre ou la mer, est ce que le pixel montre (`shoreBehind`).
+  Avant et après : [Marin](progress/rive-pente/marin.jpg), [Étretat](progress/rive-pente/etretat.jpg), où l'ancienne règle laissait des trous noirs avec la mer proche, [cap Canaille](progress/rive-pente/canaille.jpg), [de haut](progress/rive-pente/dessus.jpg), [en vol](progress/rive-pente/marin-vol.jpg).
+  E2e `shore-slope` ; `sea-under` et `coast-loading` passent. Bora Bora ne change pas : autre défaut. Reste : mer proche éteinte, quelques pixels d'eau au pied de l'aiguille d'Étretat.
+  Coût sur le M1 Max : aucun surcoût vu au rivage, mer proche éteinte (−0,04 ± 0,05 ms) ; **non mesuré** avec la mer proche, en montagne, au large, ni sur kerr-mini : Sam accepte l'envoi ainsi, la mesure vient après ([GRAPHICS-PIPELINE](GRAPHICS-PIPELINE.md), `shoreBehind`).
 - **Premier essai** : la même vue avec la mer proche éteinte, puis allumée.
 - **Deux cas sans doute de la même famille** : « Au ras de l'eau, le rivage de Marin est en dents de scie » (ci-dessous) et « Bora Bora : […] de l'eau turquoise dessinée sur la pente » (plus bas). Pour Overclock, avec le lot du rivage.
+
+### Planier : trois arbres flottent à quelques dizaines de mètres au-dessus de l'îlot (relevé le 1er janvier 2027)
+
+- **Vu** (M1 Max, e2e `shore-slope`, vue `planier`) : trois boules d'arbre en l'air, et une plus bas, là où la photo a le phare. **Supposition** : la hauteur de végétation de l'IGN prend la tour pour des arbres (`ign-canopy.ts`). Pas cherché.
+
+### ~~Porto (Corse) : une butte sombre sort de la mer, dans le golfe~~ (relevé et réglé le 1er janvier 2027, `fix/butte-lidar`)
+
+- **Vu** (M1 Max, e2e `shore-slope`, vue `butte`, œil à 42,2655° N, 8,664° E) : une masse sombre de plusieurs dizaines de mètres, au bord en escalier, à gauche de la vue. Sans la mer proche, `liteWater` en peignait le bas en eau ; avec elle, il restait un trou noir. Depuis `fix/rive-pente`, elle se voit entière, avec les deux mers.
+- **Mesuré à la source** : la carte y met la mer, l'IGN (RGE ALTI) n'a aucune hauteur, Terrarium a 0 m aux niveaux 11 à 14, mais 59 à 65 m à moins de 300 m aux niveaux 9 et 10.
+- **Cause** : le LiDAR HD de l'IGN interpole au-dessus de la mer (tuile 16/34345/24262 : 3 226 hauteurs « connues », jusqu'à 49,6 m) ; RGE ALTI n'y a rien. `earth-tiles.ts ignGround` ne retire le LiDAR que là où RGE ALTI le contredit (`lidarYields` rend faux quand RGE n'a pas de hauteur) : la fausse pente reste.
+  Même famille que le bloc noir à l'ouest de Giens (10 nov.).
+- **Correction** : `earth-tiles.ts clearLidarEdge`. Une hauteur de plus de 3 m que RGE ALTI ne connaît pas s'en va si son relief touche le bord de la couverture du LiDAR ; coupée par le bord de la tuile, elle est jugée sur les neuf tuiles autour (deux demandes de plus, rares). Un îlot a la mer relevée tout autour : il reste.
+  Essayé aussi et abandonné, avant d'être envoyé : ôter tout ce que RGE ALTI ne connaît pas effaçait Planier, Cordouan, Tévennec, Ar-Men, des rochers d'If et des Lavezzi.
+- **Preuves** : [Porto, If et Planier](progress/rive-pente/porto-butte.jpg) ; vraies tuiles de 32 endroits (niveau 16, trois sur trois), la butte seule touchée : If, Planier, Maïre, Riou, Cordouan, Tévennec, La Vieille, Ar-Men, Fort Boyard et Roches-Douvres (sans LiDAR), Sanguinaires, Lavezzi, Chausey, phare du Four, Tatihou, Groix,
+  digue du large, môle de Sète, Giens, salins d'Hyères et d'Aigues-Mortes, polder de Bouin, estuaire de la Loire, pont de Ré, Léman, Mont-Saint-Michel, Étretat, Biarritz, En-Vau, Piana, Gris-Nez. `tests/ign-lidar-sea.test.ts`. Le décor (`ign-canopy.ts`) garde l'ancienne règle pour son propre sol.
 
 ### Au ras de l'eau, le rivage de Marin est en dents de scie
 

@@ -323,6 +323,7 @@ export const CONTROLS_CLASS_INTERNAL: Record<string, PillarOwner> = {
   nodeWarpSet: "sim-graph",
   nodeWarp: "sim-graph",
   local: "sim-graph",
+  seatLoaded: "sim-graph",
   rig: "sim-graph",
   transfer: "sim-graph",
   ourFree: "sim-graph",

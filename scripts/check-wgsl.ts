@@ -30,6 +30,7 @@ import { liteTilesShader } from "../src/system/lite-tiles";
 import { WATER_TILES_WGSL } from "../src/system/screen-tiles";
 import { terrainRasterShader } from "../src/system/terrain-raster";
 import { zoomRasterShader } from "../src/system/terrain-zoom";
+import { bodyRasterShader } from "../src/system/body-raster";
 import { COMPOSITE_WGSL, HOT_WGSL, INSET_WGSL, MESH_WGSL } from "../src/system/thermal-view";
 import { forestModuleOf, sceneryRasterShader } from "../src/system/scenery-raster";
 import { withSunShadow, withTerrainRaster } from "../src/system/terrain-raster-hint";
@@ -129,6 +130,8 @@ shaders["the craft's beams, the runway's paint the tracer's (craft-beams.ts)"] =
 shaders["the ground's tiles (system/lite-tiles.ts)"] = liteTilesShader(256, 64, 8);
 shaders["the water's tiles (system/screen-tiles.ts)"] = WATER_TILES_WGSL;
 shaders["the warp grid's pass (system/warp-grid.ts)"] = warpShader(shaders["trace.wgsl"]!);
+// (the other worlds' ground: a function or a structure left out of it was seen by nobody, the march drawn in its place — 1 Jan 2027)
+shaders["the worlds' ground, its mesh (system/body-raster.ts)"] = bodyRasterShader(traced);
 // (each reference scene's pipelines as the renderer makes their modules: specialised as source, their dead branches and the
 // functions only those reached removed — src/system/wgsl-specialise.ts, docs/PLAN-LEAN-TRACER-KERNELS.md P1b)
 {
