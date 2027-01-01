@@ -406,6 +406,19 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-01 17:10 UTC — La file graphique sert à tout projet du labo, sans le dépôt du jeu (outillage, §15)
+
+- Contribution à la destination : les mesures du jeu ne sont plus faussées par un programme d'un autre projet, ni l'inverse. Aucun effet sur le jeu. Demande de Sam.
+- Réalisé (`scripts/lab-run.ts`, [FILE-LABO.md](docs/FILE-LABO.md)) :
+  - `--after-measure` : une compilation ou des tests attendent la fin d'une mesure, et rien d'autre ;
+  - `--now "<qui>"` : une partie devant quelqu'un part tout de suite, personne ne démarre avant sa fin, une mesure en cours finit marquée gâchée (code 78) ;
+  - `--install`, ici ou sur l'autre Mac : l'outil, sa page et les réservations posés ensemble, file vide seulement ;
+  - le refus d'un même échec voit aussi le programme compilé que git ignore ; une machine réservée ne refuse pas ce qui s'y lance sur place.
+- Preuves : `tests/lab-projects.test.ts`, neuf cas avec la copie installée seule, dans un faux projet (un autre git, un programme factice), chacun avec le voisin qui ne doit pas être retenu.
+- Mesuré (M1 Max, médiane de 7, file vide, programme vide) : 0,25 s ajoutées à un essai, 0,04 s à une compilation, 0,14 s à une partie.
+- Non vérifié : aucun vrai programme graphique. Installé et vérifié sur kerr-mini avec une commande vide ; une bibliothèque ignorée par git et non nommée dans la commande n'est pas vue.
+- Suite : installation sur le MacBook avec la coordination.
+
 ### 2027-01-01 17:05 UTC — La file du labo refuse de refaire, d'attendre pour rien et de gêner une mesure (lot OR0 ; outillage, §8 et §15)
 
 - Contribution à la destination : des mesures et des e2e qu'on peut croire, et moins d'heures perdues avant chaque preuve. Aucun effet sur l'image ni sur le jeu.

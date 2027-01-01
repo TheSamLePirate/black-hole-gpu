@@ -80,8 +80,13 @@ bun scripts/lab-run.ts --host kerr-mini --label "kerr-rust: référence" --max 1
 - On the mini it is a job of the remote runner: the GPU queue, then the same lock. `remote.ts status | logs <id> -f | cancel <id>` read it, and
   `remote.ts fetch <id>` brings back what it wrote in the folder it started in (`$PWD`).
 - `lab-monitor` and the dashboard show its label as the holder; each run leaves its line in the journal of verdicts.
-- Another repository calls the installed copy, `~/.kerr-lab/bin/file-labo` (same options); it is remade after a change here:
-  `bun scripts/lab-run.ts --install` (the one before kept as `lab-run.previous.js`; `file-labo --version` says its commit).
+- **Another repository calls the installed copy**, `~/.kerr-lab/bin/file-labo` (same options), and reads its page, [FILE-LABO.md](FILE-LABO.md),
+  installed beside it: nothing of this repository is needed there. Remade after a change here, the queue empty (else 75):
+  `bun scripts/lab-run.ts --install`, and `--install --host kerr-mini` for the other Mac (the one before kept as `lab-run.previous.js`;
+  `file-labo --version` says its commit). A machine reserved refuses what another Mac sends, not what is started on it.
+- **In front of someone who plays or watches: `--now "<who>"`.** It starts at once, nobody else starts until it ends (`--max` 240 by default), and a
+  measure under way is marked spoiled: it ends with 78 and is not counted as its own failure.
+- **Heavy work of the processor: `--after-measure -- <command>`** waits for the end of a measure only, and holds nothing (0.04 s otherwise).
 - One `lab-run` around a whole script, not one per picture. What is started inside goes through without waiting — another `lab-run`, and since
   1 Jan 2027 this repository's own tools (`check-wgsl.ts`, `title-stills.ts`, any e2e) —, as long as that `lab-run` lives, holds the lock and is
   one of its parents (`chrome-lock.ts inside`): its name in the environment is not enough. Run them one after the other: nothing keeps

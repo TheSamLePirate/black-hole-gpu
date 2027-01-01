@@ -64,6 +64,9 @@ export function whereNow(env: Record<string, string | undefined> = process.env):
 const PASSING =
   /Chrome did not start|Chrome exited|DevTools connection closed|app's server has died|ECONNRE|fetch failed|net::ERR_|\b(429|502|503|504)\b|^exit (75|1(2[89]|[3-9]\d)|2\d\d)$/;
 
+/** How the reason of a measure begins when somebody drew or computed beside it: nothing was learnt of what it measured, it is no red. */
+export const SPOILED = "spoiled by ";
+
 /**
  * Why the same run is not played again: nothing changed — one tree, one demand, one machine — and its last verdict is red. Twice at most for
  * what may pass by itself (`PASSING`), or as many reds as `bear` allows. Null: play it. (1 Jan 2027: one command failed four times in an hour
@@ -71,7 +74,9 @@ const PASSING =
  */
 export function sameRed(lines: Line[], now: Pick<Line, "host" | "tree" | "ask">, bear = 1): Line | null {
   if (!now.tree || !now.ask) return null;
-  const same = settled(lines).filter((l) => l.host === now.host && l.tree === now.tree && l.ask === now.ask && l.v !== "begun");
+  const same = settled(lines).filter(
+    (l) => l.host === now.host && l.tree === now.tree && l.ask === now.ask && l.v !== "begun" && !l.why?.startsWith(SPOILED),
+  );
   // (a run of several files: one line each, red if one is)
   const runs = [...Map.groupBy(same, (l) => l.run).values()].map((r) => r.find((l) => l.v === "fail") ?? r[0]!);
   const reds: Line[] = [];

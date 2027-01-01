@@ -215,7 +215,7 @@ test("the copy other repositories call: made in one go, the one before kept, its
   const home = dir();
   const bin = join(home, ".kerr-lab/bin");
   for (let i = 0; i < 2; i++) expect(await run(home, "--install").exited).toBe(0);
-  expect(readdirSync(bin).sort()).toEqual(["lab-run.js", "lab-run.previous.js"]);
+  expect(readdirSync(bin).sort()).toEqual(["FILE-LABO.md", "file-labo", "lab-run.js", "lab-run.previous.js"]);
   // (no rules there before: the mini is held from the first install on)
   expect(await run(home, "--host", "kerr-mini", "--label", "a", "--", "true").exited).toBe(77);
   const p = Bun.spawn(["bun", join(bin, "lab-run.js"), "--version"], { env: env(home), cwd: home, stdout: "pipe", stderr: "ignore" });
