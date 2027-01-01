@@ -86,6 +86,13 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   d'après un rectangle, sans regarder la frontière. **Ouvert.** Piste : la frontière déjà connue du jeu pour chaque source, demandée aussi pour ces tuiles ; ou, à une première
   réponse vide d'un niveau plus large, ne plus demander ses enfants. Coût estimé : petit travail, aucun coût par image. Pour une image : `earthRefuse: ["data.geopf.fr"]`.
 
+### Miller : un coin gris au bord de l'eau toute proche, et du grain sur la mer vue de dehors
+
+- **Vu** (1er janvier 2027, M1 Max, `feat/miller-sous-la-vague`) : en sortant de la vague géante, un petit coin gris en bas à droite, là où l'eau touche
+  l'objectif ; et, hors de l'eau, un grain sur toute la mer, en image fixe ([le passage](progress/cadrages/miller-passage-complet.jpg), images 1, 7 et 8).
+- **Cause** : non cherchée. Le coin est sans doute la mer coupée par le plan le plus proche de la caméra. Le grain n'est pas de ce lot, qui ne dessine que
+  sous l'eau.
+
 ### Miller : la vue de la mer peu profonde est pâle
 
 - **Vu** sur kerr-mini, même sonde : peu de contraste entre l'eau et le ciel ; la vue ne montre pas bien ce qu'elle nomme. Une question de cadrage ou

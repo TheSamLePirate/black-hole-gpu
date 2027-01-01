@@ -436,6 +436,19 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites : rien n'empêche encore les lancements de nuit, le cloud ni deux charges IGN à la fois ; ces refus viennent avec le lot OR4.
 - Suite : installation de la copie commune, puis lot CI1 (répartition des tests en CI).
 
+### 2027-01-01 18:35 UTC — Sous la vague géante de Miller (§8, §19 ; `feat/miller-sous-la-vague`)
+
+- Contribution à la destination : une scène qui montre ce qu'elle nomme, et une seule optique de l'eau pour deux mers.
+- Réalisé : la scène de la mer peu profonde s'ouvre sur la vague, trois kilomètres devant ; elle passe sur la caméra libre, qui reste près de la surface et
+  remonte avec elle (`src/controller/rig.ts`). Dessous, l'eau de la mer proche (`src/shaders/under-wave.wgsl`, `src/sea/under-wave.ts`) : la surface vue de dessous,
+  la ligne d'eau sur l'objectif, des rayons tirés des caustiques des rides, des poussières ; [planche](docs/progress/cadrages/miller-sous-la-vague-final.jpg).
+- Défauts trouvés et réparés dans le lot : les rides sautaient de 20 à 280 m à chaque image, comptées depuis le centre de la planète sur des axes qui penchent ; la
+  passe, tout en pleine définition dans deux images, prenait 1,3 à 2,8 ms, elle en prend 0,3 à 0,6 (M1 Max, seule, hors du jeu).
+- Preuves (M1 Max) : traversée à vitesse réelle sans capture, 120 images/s, 17 ms au pire, 9,4 ms autour de l'entrée et de la sortie ; coût dans le jeu sans chrono
+  GPU 0,5 ms, bruit 1,3 ms, à quatre fois les pixels du jeu ; 10 tests, dont le saut des rides remis qui rougit. Ces deux mesures sont d'avant les douze facettes.
+- Limites : kerr-mini non mesuré ; un coin gris au bord de l'eau toute proche et le grain de la mer vue de dehors, au registre.
+- Prochaine étape : le relief fin au zoom.
+
 ### 2027-01-01 14:35 UTC — Étude : un relief fin au zoom (§7, §8)
 
 - Contribution à la destination : une finesse choisie par ce que l'on voit à l'écran, pas par la distance seule, sans toucher au sol de contact.
