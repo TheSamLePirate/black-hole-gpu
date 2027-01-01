@@ -10,6 +10,8 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
 import { passesJs } from "./lib/bridge-views";
+import { flip, fromPixels } from "./lib/image-quality";
+import { readPng } from "./lib/png";
 
 afterAll(stopServer);
 const OUT = process.env.BUDGET_OUT ?? "remote-results/sea-budget";
@@ -30,6 +32,9 @@ const EARTH: Record<string, readonly [number, number, number, number, number]> =
   // (the beach and its land behind the near sea: some of the image each)
   am: [43.0669, 6.1287, 14, 80, -24],
   po: [43.0135, 6.2235, 110, 160, -14],
+  // (from a helicopter, then higher: over the same water as `es`)
+  he: [43.0667, 6.1262, 45, 240, -34],
+  hi: [43.0667, 6.1262, 110, 240, -34],
 };
 /** the approach low over the sea, held still: the player's own view */
 const APPROACH = "ap";
@@ -42,16 +47,21 @@ const SHARED: Record<string, string> = {
   sea60: "r.nearSea.scale = 0.6",
 };
 /** page code: `__cut(names)`: the passes of those names (a profiler's label, or its beginning before a « * ») opened and left empty; [] none */
-const CUTTER = `(() => { const P = __bh.renderer.prof, E = GPUCommandEncoder.prototype, named = new WeakMap(); let out = [], guest = false, k = 0;
+const CUTTER = `(() => { const P = __bh.renderer.prof, E = GPUCommandEncoder.prototype, named = new WeakMap(); let out = [], kept = false, guest = false, k = 0;
+  // (held — __hold —: a picture's pass keeps what it drew last instead of being wiped; a dispatch left out keeps what it wrote by itself)
+  const load = (d) => ({ ...d, colorAttachments: [...(d.colorAttachments ?? [])].map((a) => a && { ...a, loadOp: "load" }),
+    ...(d.depthStencilAttachment ? { depthStencilAttachment: { ...d.depthStencilAttachment, ...(d.depthStencilAttachment.depthLoadOp ? { depthLoadOp: "load" } : {}), ...(d.depthStencilAttachment.stencilLoadOp ? { stencilLoadOp: "load" } : {}) } } : {}) });
   const no = () => {}, hit = (n) => out.some((o) => (o.endsWith("*") ? n.startsWith(o.slice(0, -1)) : n === o));
   for (const m of ["pass", "timed"]) { const own = P[m].bind(P); P[m] = m === "pass" ? (n, d) => { const r = { ...own(n, d) }; named.set(r, n); return r; } : (n, f, d) => { const r = { ...own(n, f, d) }; named.set(r, n); return r; }; }
   const g = P.guest.bind(P); P.guest = (f) => g(() => { guest = true; k = 0; try { return f(); } finally { guest = false; } });
-  for (const m of ["beginComputePass", "beginRenderPass"]) { const own = E[m]; E[m] = function (d) { const p = own.call(this, d);
+  for (const m of ["beginComputePass", "beginRenderPass"]) { const own = E[m]; E[m] = function (d) {
     const n = (d && named.get(d)) ?? (guest ? "near sea: " + (d?.label?.replace(/^(near sea: |water )/, "") || "drawing " + ++k) : "");
+    if (n) globalThis.__ran[n] = (globalThis.__ran[n] ?? 0) + 1;
+    const p = own.call(this, kept && m === "beginRenderPass" && n && out.length && hit(n) ? load(d) : d);
     if (n && out.length && hit(n)) for (const x of ["dispatchWorkgroups", "dispatchWorkgroupsIndirect", "draw", "drawIndexed", "drawIndirect", "drawIndexedIndirect", "executeBundles"]) if (p[x]) p[x] = no;
     if (n === "near sea: look" && out.length) { const run = p.dispatchWorkgroupsIndirect.bind(p); p.dispatchWorkgroupsIndirect = (b, at) => (hit("look " + (at - 32) / 16) ? 0 : run(b, at)); }
     return p; }; }
-  globalThis.__cut = (l) => ((out = l), 1); return 1; })()`;
+  globalThis.__ran = {}; globalThis.__cut = (l) => ((out = l), (kept = false), 1); globalThis.__hold = (l) => ((out = l), (kept = true), 1); return 1; })()`;
 /** the passes that are neither the ground's nor the near sea's, by what they serve */
 const PASSES: Record<string, string> = {
   // (every named pass empty: what an image takes with nothing drawn in it)
@@ -124,6 +134,86 @@ const CUTS: Record<"edmunds" | "earth", Record<string, string>> = {
     ...PASSES,
   },
 };
+// The same passes held, not emptied (BUDGET_HOLD=1, these alone): the camera still, a pass keeps its last result, and everything that reads it works
+// as it does. That is what no work at all on it would give — an emptied pass also spares those that read it: 14 ms told of the water's surface,
+// nothing once it was laid with less (31 Dec 2026). The image must stay as it was: said beside each (FLIP against the whole one).
+const HELD: Record<string, string[]> = {
+  relief: ["terrain raster*"],
+  scenery: ["scenery raster*"],
+  sunmap: ["terrain from the Sun", "trees' shadow map", "ground occlusion"],
+  lite: ["earth lite*"],
+  gamewater: ["earth water*", "sea surface", "sea fft"],
+  clouds: ["clouds*"],
+  air: ["aerial perspective"],
+  trace: ["trace", "gather", "stars", "sky fill"],
+  probe: ["ship probe*", "sky ambient"],
+  surface: ["near sea: far off"],
+  look: ["near sea: look"],
+  foam: ["near sea: foam"],
+  mirror: ["near sea: mirror"],
+  moving: ["near sea: water", "near sea: at rest", "near sea: ripples", "near sea: wind waves"],
+  // (Three's own passes: the bed and what stands in it, the reduced images behind the water, the water's shading, the finish)
+  shading: ["near sea: drawing*"],
+  post: ["taau", "temporal", "resolve", "bloom*"],
+};
+// (all of them at once: their sum is held against it, and what is left is the image's own floor)
+const HOLDS: Record<string, string> = Object.fromEntries(
+  Object.entries({ ...HELD, every: Object.values(HELD).flat() }).map(([k, l]) => [k, `__hold(${JSON.stringify(l)})`]),
+);
+/** BUDGET_HOLD=2: the largest of them, piece by piece */
+const PIECES: Record<string, string[]> = {
+  bed: ["near sea: drawing 1"],
+  reduced: Array.from({ length: 10 }, (_, k) => `near sea: drawing ${k + 2}`),
+  water: ["near sea: drawing 12"],
+  finish: ["near sea: drawing 13"],
+  shading: ["near sea: drawing*"],
+  sorted: ["earth lite: tiles", "earth lite: tiles left"],
+  under: ["earth lite: under the near sea"],
+  ground: ["earth lite (raster)"],
+  light: ["earth lite: light"],
+  finishing: ["earth lite: finishing"],
+  taau: ["taau"],
+  temporal: ["temporal", "resolve"],
+  bloom: ["bloom*"],
+  // (do the parts add up? two of the largest at once, the image still well over the screen's own 16.7 ms: with every part held it was
+  // the screen that was measured — 16.5 ms left, 31 Dec 2026)
+  two: ["near sea: drawing*", "near sea: look"],
+  // (what was in no part)
+  others: [
+    "earth raster: left pixels",
+    "occlusion depth",
+    ...[
+      "the scene in",
+      "the scene smaller",
+      "in sight",
+      "mirror memory",
+      "waves carry",
+      "breakers",
+      "caustics*",
+      "falls",
+      "spray",
+      "tiles",
+    ].map((n) => `near sea: ${n}`),
+    ...["clumps", "over the scene"].map((n) => `near sea: ${n}`),
+  ],
+};
+const HOLD = process.env.BUDGET_HOLD === "1" || process.env.BUDGET_HOLD === "2";
+const FINE = process.env.BUDGET_HOLD === "2";
+/** page code, before all: which texture a view is of */
+const VIEWS_OF = `(() => { const P = globalThis.GPUTexture?.prototype, own = P?.createView; globalThis.__of = new WeakMap(); if (own) P.createView = function (d) { const v = own.call(this, d); __of.set(v, { label: this.label, w: this.width >> (d?.baseMipLevel ?? 0), h: this.height >> (d?.baseMipLevel ?? 0), format: this.format, mip: d?.baseMipLevel ?? 0 }); return v; }; })()`;
+/** page code: one image's drawing passes of the near sea: what each draws into, from what, how many corners (BUDGET_WHAT=1) */
+const WHAT = `(async () => { const E = GPUCommandEncoder.prototype, own = E.beginRenderPass, P = __bh.renderer.prof, guest = P.guest.bind(P); let inside = false, list = null;
+  P.guest = (f) => guest(() => { inside = true; try { return f(); } finally { inside = false; } });
+  E.beginRenderPass = function (d) { const p = own.call(this, d); if (!inside || !list) return p; const of = (v) => { const t = __of.get(v); return t ? (t.label || "?") + " " + t.w + "x" + t.h + " " + t.format + (t.mip ? " mip " + t.mip : "") : "?"; };
+    const o = { frame: __bh.renderer.frameStamp, label: d.label ?? "", into: [...(d.colorAttachments ?? [])].filter(Boolean).map((a) => of(a.view) + " " + a.loadOp), depth: d.depthStencilAttachment ? of(d.depthStencilAttachment.view) + " " + d.depthStencilAttachment.depthLoadOp : "", draws: 0, corners: 0, by: [] }; list.push(o);
+    const pipe = p.setPipeline.bind(p); p.setPipeline = (x) => { o.by.push(x.label || "?"); return pipe(x); };
+    for (const m of ["draw", "drawIndexed"]) { const run = p[m].bind(p); p[m] = (n, k = 1, ...x) => { o.draws++; o.corners += n * k; return run(n, k, ...x); }; }
+    for (const m of ["drawIndirect", "drawIndexedIndirect", "executeBundles"]) { const run = p[m].bind(p); p[m] = (...x) => { o.draws++; o.by.push(m); return run(...x); }; }
+    return p; };
+  // (an image takes several of the screen's: listened to until one has gone by whole, then the images after it are told apart by their frame)
+  list = []; const r = __bh.renderer, t0 = performance.now(); let first = null;
+  while (performance.now() - t0 < 5000) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); if (list.length && first === null) first = r.frameStamp; if (first !== null && r.frameStamp > first) break; }
+  const got = list.filter((o) => o.frame === list[0].frame); list = null; E.beginRenderPass = own; P.guest = guest; return got; })()`;
 const BACK =
   "(r.constructor.BODY_SUN_NEAR_M = 32, r.bodySunCache = null, r.liteSkip = 0, r.liteUnderOn = true, r.edmundsSkip = 0, r.nearSea.on = true, r.nearSea.scale = null, r.debugSkipShip = SHIP,  __cut([]))";
 const only = process.env.BUDGET_CUTS?.split(",");
@@ -146,12 +236,74 @@ test.skipIf(!E2E)(
     mkdirSync(OUT, { recursive: true });
     const all: Record<string, { whole: number; saves: Record<string, number[]> }> = {};
     const measure = async (app: App, name: string, world: "edmunds" | "earth", ship = false) => {
+      if (process.env.BUDGET_WHAT === "1") {
+        const got = await app.js<{ label: string; into: string[]; depth: string; draws: number; corners: number; by: string[] }[]>(WHAT);
+        if (!got.length) throw new Error(`${name}: no drawing pass of the near sea was seen`);
+        for (const [k, o] of got.entries())
+          console.log(
+            `  ${name} pass ${k + 1}: ${o.label || "(no name)"} → ${o.into.join(" + ")}${o.depth ? `, depth ${o.depth}` : ""}; ${o.draws} draws, ${o.corners} corners; ${[...new Set(o.by)].join(", ").slice(0, 300)}`,
+          );
+        await app.shot(`${OUT}/${name}.png`);
+        return;
+      }
       const back = BACK.replace("SHIP", String(!ship)),
-        cuts = Object.entries(CUTS[world]).filter(([k]) => (!only || only.includes(k) || k === "aa") && (ship || k !== "craft"));
+        cuts = Object.entries(
+          FINE
+            ? { aa: "0", ...Object.fromEntries(Object.entries(PIECES).map(([k, l]) => [k, `__hold(${JSON.stringify(l)})`])) }
+            : HOLD
+              ? { aa: "0", ...HOLDS }
+              : CUTS[world],
+        ).filter(([k]) => (!only || only.includes(k) || k === "aa") && (ship || k !== "craft"));
       // (« Auto » holds a hot Mac at 30 images a second, and every cut « saved » nothing: 33.3 ms with and without)
       await app.js(`(globalThis.__cut || ${CUTTER}, __bh.settings.fpsCap = 120, 1)`);
       await app.js(`(() => { const r = __bh.renderer; ${back}; return 1; })()`);
       await app.shot(`${OUT}/${name}.png`);
+      if (HOLD) {
+        const img = async (f: string) => fromPixels(readPng(new Uint8Array(await Bun.file(f).arrayBuffer())), [0, 60, 1440, 680]);
+        const flips: Record<string, number> = {};
+        // (the world held for the pictures alone: the water moved between two of them, 0.04 to 0.06 with nothing changed)
+        await app.js("(__bh.settings.animate = false, __bh.refresh(), 1)");
+        await Bun.sleep(3000);
+        // (« emptied »: the witness, passes wiped as before, the water's own drawing: the image must not stay — the relief under the sea was no witness, nobody sees it)
+        for (const [key, code] of [...cuts, ["emptied", `__cut(["near sea: drawing*"])`]] as const) {
+          await app.js(`(() => { const r = __bh.renderer; ${back}; return 1; })()`);
+          await Bun.sleep(500);
+          await app.shot(`${OUT}/${name}-whole.png`);
+          await app.js(`(() => { const r = __bh.renderer; ${code}; return 1; })()`);
+          await Bun.sleep(500);
+          await app.shot(`${OUT}/${name}-${key}.png`);
+          flips[key] = +flip(await img(`${OUT}/${name}-whole.png`), await img(`${OUT}/${name}-${key}.png`)).mean.toFixed(4);
+        }
+        console.log(`  held ${name}, FLIP ${JSON.stringify(flips)}`);
+        // (no figure is read where the check itself sees nothing)
+        if (!(flips.emptied! > 0.05 && flips.emptied! > 5 * flips.aa!))
+          throw new Error(`${name}: the water emptied is not seen by the image check`);
+        await app.js("(__bh.settings.animate = true, __bh.refresh(), 1)");
+        await Bun.sleep(1500);
+        // (how often each part's passes are opened, an image: one that runs now and then has its cost spread over the others)
+        await app.js(`(() => { const r = __bh.renderer; ${back}; return 1; })()`);
+        const ran = await app.js<
+          Record<string, number>
+        >(`(async () => { __ran = {}; const n = __bh.renderer.completedFrames; for (let i = 0; i < 120; i++) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); }
+          const m = Math.max(__bh.renderer.completedFrames - n, 1); return Object.fromEntries(Object.entries(__ran).map(([k, v]) => [k, +(v / m).toFixed(2)])); })()`);
+        const of = (l: string[]) =>
+          Object.entries(ran).filter(([n]) => l.some((o) => (o.endsWith("*") ? n.startsWith(o.slice(0, -1)) : n === o)));
+        for (const [k, l] of Object.entries(HELD))
+          console.log(
+            `  ${name} ${k}, an image: ${
+              of(l)
+                .map(([n, v]) => `${n} ${v}`)
+                .join(", ") || "none"
+            }`,
+          );
+        const listed = new Set(Object.values(HELD).flatMap((l) => of(l).map(([n]) => n)));
+        console.log(
+          `  ${name}, in no part: ${Object.entries(ran)
+            .filter(([n]) => !listed.has(n))
+            .map(([n, v]) => `${n} ${v}`)
+            .join(", ")}`,
+        );
+      }
       // (BUDGET_PASSES=1: the names of what is drawn there; their times overlap and do not add up)
       if (process.env.BUDGET_PASSES === "1") console.log(`  passes ${name} ${JSON.stringify(await app.js(passesJs(40)))}`);
       // (the ground's tiles by kernel over thirty images: those tried under the near sea, and how many it gave back in the worst)
@@ -187,6 +339,13 @@ test.skipIf(!E2E)(
       wholes.sort((a, b) => a - b);
       const saves = Object.fromEntries(Object.entries(got).map(([k, v]) => [k, v.map((x) => +x.toFixed(1))]));
       all[name] = { whole: wholes[wholes.length >> 1]!, saves };
+      if (HOLD && saves.every) {
+        const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length,
+          sum = Object.entries(saves).reduce((a, [k, v]) => a + (HELD[k] ? mean(v) : 0), 0);
+        console.log(
+          `  ${name}: the parts add up to ${sum.toFixed(1)} ms, all at once ${mean(saves.every).toFixed(1)}, the image ${all[name]!.whole}`,
+        );
+      }
       console.log(`${name}: ${all[name]!.whole} ms (${wholes[0]}–${wholes.at(-1)}) ${JSON.stringify(saves)}`);
       writeFileSync(`${OUT}/budget.json`, JSON.stringify(all, null, 1));
     };
@@ -219,7 +378,7 @@ test.skipIf(!E2E)(
     }
     const ours = wanted.filter((k) => EARTH[k] || k === APPROACH);
     if (ours.length) {
-      const app = await App.boot({ width: 1440, height: 810, hash: "scene=game:artemis", tiles: true });
+      const app = await App.boot({ width: 1440, height: 810, hash: "scene=game:artemis", tiles: true, initScript: VIEWS_OF });
       try {
         await app.js(`(() => { Object.assign(__bh.settings, { traffic: false, autosave: false, sound: false, weather: "fair", wind: 0, tide: "mean", dynamicResolution: false, animate: true });
           __bh.game.setDate("2026-07-10T15:30:00Z"); document.body.classList.add("hide-ui"); __bh.renderer.debugSkipShip = true;

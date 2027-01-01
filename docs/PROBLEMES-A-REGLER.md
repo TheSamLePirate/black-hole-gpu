@@ -3,6 +3,12 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## La file du MacBook : le délai d'un test court pendant qu'il attend son tour (1er janvier 2027, M1 Max)
+
+- **Vu** : `bridge-cables`, lancé hors de `lab-run` avec quatre travaux devant lui, a atteint son `--timeout` de 420 s dans la file et échoué sans avoir ouvert Chrome. Le délai de `bun test` part au début du test, l'attente du verrou (`scripts/lib/chrome-lock.ts`) est dedans.
+- **En attendant** : lancer l'e2e dans `lab-run`, avec `KERR_CHROME_LOCK=0` pour lui seul ; le délai ne court alors qu'une fois la place obtenue. **Piste** : prendre le verrou avant le test, ou ne pas compter l'attente. **Ouvert**, à ne pas corriger maintenant.
+- **Voisin, corrigé par la session Cartes** (`562eba058`, `feat/cadrages`, en ligne avec son prochain envoi) : un e2e lancé dans `lab-run` attendait le verrou tenu par son propre parent.
+
 ## Relevés en retirant les appareils des scènes à regarder (31 décembre 2026, `feat/scenes-genre`, kerr-mini)
 
 ### ~~Une vue ouverte après celle d'un autre monde part avec ce monde~~ réglé sur `feat/scenes-genre`
@@ -124,11 +130,27 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 
 - **Vu** (planche, en bas à gauche) : au couchant, de petits cumulus lointains ont un bord clair et un milieu de la couleur du ciel. Ciel réglé à la main (deux couches, 1 500 m et 4 200 m, 20 à 30 % de couverture), `cloudDetail: "ultra"`. Cause pas cherchée.
 
-### Les suspentes et les haubans absents ou en pointillés de loin
+### ~~Les suspentes et les haubans absents ou en pointillés de loin~~ réglé sur `fix/cables-fins` (31 déc.), pas encore en ligne, un quadrillage reste
 
 - **Vu** (planche, en bas à droite) à 1,7 km : le câble et le tablier, rien entre eux. Sur le M1 Max, la même vue les montre à peine en 1800 pixels de large, et en pointillés quand le sol est dessiné à 0,75. Elles font moins d'un pixel.
 - **Aussi** en pointillés à Tancarville et à Normandie, à quelques centaines de mètres (e2e `bridge-towers`, 31 déc.), avant comme après le correctif des tours. Déjà vu le 2 décembre : « Millau et le pont de Normandie », plus bas.
-- **Ce que fait le code** (`scenery-raster.ts`, `STRUCT_CABLE`) : le câble est déjà élargi à un pixel, et sa part couverte gardée. **Cause supposée, non vérifiée** : cette part est rendue en points tramés, que le lissage dans le temps ne finit pas d'étaler. **À faire** : la même vue avec une part pleine, puis avec le lissage établi.
+- **Cause la plus probable** (`scenery-raster.ts`, `STRUCT_CABLE`) : les pixels d'un câble plus fin qu'un pixel étaient gardés au hasard ; les trous, plus longs que les 3 × 3 pixels où le lissage prend ses bornes, lui faisaient effacer le trait. **Remède** : un pixel sur trois, chacun à son tour, et un tiers au moins jusqu'à 4 km (de moins en moins jusqu'à 8), pour les câbles des ponts seuls. Au Golden Gate, une suspente a la largeur de deux câbles (deux par point : calculé, pas lu).
+- **Mesuré** sur kerr-mini (e2e `bridge-cables`, [suspentes](progress/bridge-cables/avant-apres-2026-12-31.jpg), [haubans](progress/bridge-cables/haubans-avant-apres-2026-12-31.jpg)) : à 1,5 km, la part manquante d'une suspente passe de 68 à 32 % — **chiffre périmé le 1er janvier 2027** : la zone lue, un rectangle de 90 à 125 m de haut, dépassait le câble principal et comptait le ciel au-dessus comme des trous (10 % de la zone à 700 m, 28 % à 1,5 km, 39 % à 3 km, caméra fixe ; plus encore quand la caméra glissait). Accord de Sam sur l'aspect : « ok pour les ponts ».
+- **Mesuré de nouveau** le 1er janvier 2027 sur M1 Max (`33e86c2a6`, [planche](progress/bridge-cables/golden-gate-avant-apres-2027-01-01.jpg)), chaque suspente lue sous son câble, la caméra ramenée au même départ avant chaque prise en mouvement. Part manquante, avant → après :
+
+  | Distance | Caméra fixe | En mouvement (30 m/s) |
+  |---|---|---|
+  | 300 m | 1 → 0 % | 1 → 0 % |
+  | 700 m | 21 → 0 % | 30 → 1 % |
+  | 1,5 km | 31 → 0 % | 51 → 0 % |
+  | 3 km | 51 → 2 % | 52 → 0 % |
+
+  Les limites de l'e2e ont changé avant ce passage, avec l'accord de la coordination : 10 % de manque au plus (35 avant) ; témoin, l'ancien tirage vu à 25 % au moins dès 1,5 km (40 avant, atteint avec le ciel). L'essai dit lui-même quand la zone sort du sujet.
+- **Coût** : aucun surcoût vu sur M1 Max (sans pont, quatre passages alternés contre l'ancien code) ; variation d'un lancement à l'autre de plus de 1 ms ; kerr-mini non mesuré sans pont. Avec un pont en vue, +0,20 et +0,26 ms sur kerr-mini.
+- **Reste, un quadrillage** au pont de Normandie : léger là où les deux nappes de haubans se croisent, près du pylône, et devant la colline sombre à 2 km. À cette distance, caméra fixe, un pixel de l'éventail varie de 2,7 niveaux sur 255 d'une image à l'autre, contre 2,3 avant ; de près, 1,4 contre 2,7. **Scintillement en mouvement : non mesuré.**
+- **Millau revu** le 1er janvier 2027 sur M1 Max ([planche](progress/bridge-cables/millau-avant-apres-2027-01-01.jpg)) : à 2 km, les haubans passent de points épars à un éventail complet, fixe et en mouvement ; un pixel y varie de 2,4 niveaux sur 255, caméra fixe, contre 1,3 avant. Les autres vues varient moins qu'avant sur ce Mac : Normandie 3,8 → 2,1 de près et 3,1 → 2,0 à 2 km, Tancarville 1,4 → 1,3, Millau de près 1,4 → 1,3.
+  **La règle de l'e2e a changé ce jour-là**, avec l'accord de la coordination : 3 niveaux au plus, sans plus comparer à l'ancien tirage, qui varie peu parce qu'il ne dessine presque rien. Scintillement en mouvement : non mesuré.
+- **Reste, des tirets sombres** le long du câble principal du Golden Gate, à 1,5 km : ombrer « rond » à partir de deux pixels au lieu d'un n'a pas suffi. Supposition : la normale lue sur l'autre câble principal, 27 m derrière.
 
 ### ~~Des façades de bâtiment sur les tours des ponts célèbres~~ réglé sur `fix/tours-ponts` (31 déc.)
 
@@ -161,6 +183,10 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 
 - **Vu** (kerr-mini, 31 déc., [agrandissement](progress/golden-gate/objets-en-l-air-2026-12-31.jpg)) : une rangée d'objets en forme de L, posés dans le ciel. Œil à 37,8212° N, 122,4640° O, 30 m, lever du Soleil du 21 juin ; ils sont vers 217–222°, à 2° environ au-dessus de l'horizon. Trafic coupé, vie marine allumée. Absents des deux images suivantes, prises 300 à 500 m plus loin.
 - **Cause pas cherchée. Suppositions** : leur rangée suit la route, donc des morceaux de pont ou des voitures du lointain (`street-far.ts`) posés avant que leur sol soit arrivé ; ou des navires posés trop haut. **Premier essai** : la même vue avec `seaLife` éteint, puis sans le lointain des rues.
+
+### Le phare de Mile Rocks est une boîte beige posée sur l'eau
+
+- **Vu** à 5 km depuis la baie (images du film, 31 déc.) : une petite caisse à l'horizon, à gauche de la tour sud. C'est le vrai phare (37,7928° N, 122,5103° O, 1906), reconnu par son cap depuis deux places. Le jeu dessine sa tour en boîte, sans les rochers qui la portent.
 
 ### La tour Sutro est un bloc plein
 
@@ -2518,6 +2544,8 @@ tout du long. Elle cache presque le jet tant qu'il est loin. Rien de tel aux run
   l'anticrénelage temporel les étale dans la direction du déplacement de l'avion.
 
 ## Millau et le pont de Normandie : les haubans en pointillés, un nuage de points au lieu de câbles (relevé le 2 décembre 2026, e2e `promo-bridges` run 3, ce Mac)
+
+**31 décembre 2026** : réglé en jeu à Normandie et à Millau (« Les suspentes et les haubans absents ou en pointillés de loin », plus haut). Le film image par image n'a pas été revu.
 
 ![Haubans en pointillés](progress/videos-promo/pv4-haubans-pointilles.jpg)
 
