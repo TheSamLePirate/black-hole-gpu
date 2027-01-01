@@ -2923,6 +2923,13 @@ nouvelle version** (`sw.ts:190`) : à mesurer (selon les en-têtes HTTP de l'hé
 
 ### 8.2 Comment mesurer quoi
 
+**Le piège du chrono sur Apple.** Le chrono d'une passe de dessin part dès ses sommets, pendant que les calculs d'avant tournent encore : il compte
+leur temps en plus du sien. La **somme** des passes (`prof.frameMs`) n'est donc pas un temps d'image, et une passe de dessin isolée paraît bien trop chère
+(1ᵉʳ janv. 2027, M1 Max : « 14,6 ms » lus pour la passe sous la vague de Miller, qui en prend 1,3 à 2,8 seule ; « 7 ms » pour `display`, à 120 images/s).
+Lire `prof.busyMs` (le temps occupé, sans double compte) et la part `own` de chaque passe (`gpuprof.ts shares`, depuis le 29 déc. 2026). Un écart
+allumé/éteint se juge dans un même lancement, en alternance, avec un A/A ; sans chrono du tout : monter la définition jusqu'à passer sous la cadence de
+l'écran, puis comparer les intervalles entre images.
+
 | Question | Outil (coût) |
 |---|---|
 | L'inventaire est-il à jour ? | `bun scripts/pipeline-inventory.ts --check` (statique, < 1 s) |

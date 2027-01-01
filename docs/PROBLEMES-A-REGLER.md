@@ -9,6 +9,15 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **En attendant** : lancer l'e2e dans `lab-run`, avec `KERR_CHROME_LOCK=0` pour lui seul ; le délai ne court alors qu'une fois la place obtenue. **Piste** : prendre le verrou avant le test, ou ne pas compter l'attente. **Corrigé par le lot OR0** : le verrou est pris avant le premier test (`tests/e2e/lib/live-preload.ts`), le cas et son contraire dans `tests/lab-run.test.ts` ; vu sur un vrai e2e (`pause`, 9 min d'attente, vert). **Reste** : la durée écrite au journal des verdicts compte l'attente ; à séparer avec les reçus (lot OR1).
 - **Voisin, corrigé par la session Cartes** (`562eba058`, `feat/cadrages`, en ligne avec son prochain envoi) : un e2e lancé dans `lab-run` attendait le verrou tenu par son propre parent.
 
+## Des mesures de coût lues sur la somme des passes (1er janvier 2027, M1 Max)
+
+- **Vu** : `passesJs` (`tests/e2e/lib/bridge-views.ts`) rend la somme brute des chronos des passes, que plusieurs essais et sondes lisent comme un temps
+  d'image. Sur Apple ces chronos se recouvrent ([le piège](GRAPHICS-PIPELINE.md), §8.2) : la passe sous la vague de Miller y paraissait à 14,6 ms. Le
+  profileur donne depuis le 29 décembre 2026 le temps sans double compte (`busyMs`, `own`), que cet outil ne lit pas.
+- **Portée** : des coûts absolus de passes de **dessin** mesurés ainsi sur les Mac peuvent être trop hauts ; un écart entre deux états du même lancement est
+  moins touché. Aucune ancienne mesure n'a été revue.
+- **Piste** : faire rendre `busyMs` et `own` à `passesJs`, à côté des anciens chiffres, puis reprendre les seuils des essais qui les jugent.
+
 ## Relevés en retirant les appareils des scènes à regarder (31 décembre 2026, `feat/scenes-genre`, kerr-mini)
 
 ### ~~Une vue ouverte après celle d'un autre monde part avec ce monde~~ réglé sur `feat/scenes-genre`
