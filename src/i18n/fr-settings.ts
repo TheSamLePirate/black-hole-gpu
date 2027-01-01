@@ -1368,8 +1368,8 @@ export default {
   "Santiago at dusk: the full Moon just over the Andes' crest, the city's lights at their foot (a telephoto).":
     "Santiago au crépuscule : la pleine Lune juste au-dessus de la crête des Andes, les lumières de la ville à leur pied (au téléobjectif).",
   "Crescent over the Matterhorn": "Croissant sur le Cervin",
-  "From the Riffelsee above Zermatt, 27 February 2028 at dusk: the young Moon's thin crescent just over the Matterhorn's summit (a telephoto).":
-    "Depuis le Riffelsee, au-dessus de Zermatt, le 27 février 2028 au crépuscule : le fin croissant de la jeune Lune juste au-dessus du sommet du Cervin (au téléobjectif).",
+  "From the Riffelsee above Zermatt, 25 July 2039 at dusk: the Moon's crescent just over the Matterhorn's summit (a telephoto).":
+    "Depuis le Riffelsee, au-dessus de Zermatt, le 25 juillet 2039 au crépuscule : le croissant de Lune juste au-dessus du sommet du Cervin (au téléobjectif).",
   "First quarter": "Premier quartier",
   "Aconcagua at dusk from the Horcones valley: the half Moon high over its snow, the first stars, the deep blue of the evening.":
     "L'Aconcagua au crépuscule depuis la vallée de Horcones : la demi-Lune haute au-dessus de ses neiges, les premières étoiles, le bleu profond du soir.",

@@ -1681,17 +1681,17 @@ export const SCENES: Record<string, SceneDef> = {
     time: T0 - 0.5925 * DAY,
     pose: { at: [-33.4253, -70.633], standM: 40, look: "moon", off: [0, -2.5] },
   },
-  // the Riffelsee (Zermatt, 2 757 m) at dusk, 27 February 2028 at 19:06 there: the young Moon, 5 % lit, 1.8° over the Matterhorn's
-  // summit (12.1° up, 7.9 km away) and 1.3° to its left, the Sun 10.2° down behind it — the evening that fits best between 2026 and
-  // 2032 by the game's own ephemeris (the Grand Col Ferret until 1 Jan 2027: no summit under the Moon)
+  // the Riffelsee (Zermatt, 2 757 m) at dusk, 25 July 2039 at 22:09 there: the crescent, 20 % lit, 1.9° over the Matterhorn's summit
+  // (12.1° up, 7.9 km away), the Sun 9.6° down. By the game's own ephemeris, 2026 to 2080, one of the few evenings with the Moon there in a
+  // sky this dark; a thinner one (5 %, 27 February 2028) hardly showed (the Grand Col Ferret until 1 Jan 2027: no summit under the Moon)
   "Earth: crescent Moon at dusk over the Alps": {
     kind: "look",
     ...EARTH_VIEW,
     target: "moon",
     fov: 9,
     earthClouds: 0,
-    time: (Date.UTC(2028, 1, 27, 18, 6) - Date.UTC(2067, 0, 1)) / 1000 / M_SECONDS,
-    pose: { at: [45.9836, 7.7606], standM: 10, look: "moon", off: [0.5, -2.9] },
+    time: (Date.UTC(2039, 6, 25, 20, 9) - Date.UTC(2067, 0, 1)) / 1000 / M_SECONDS,
+    pose: { at: [45.9836, 7.7606], standM: 10, look: "moon", off: [-0.2, -3] },
   },
   // Aconcagua at dusk from the Horcones valley, 23 January: the first quarter 34° up over its south face (400 m over the valley)
   "Earth: first quarter over the Andes": {
