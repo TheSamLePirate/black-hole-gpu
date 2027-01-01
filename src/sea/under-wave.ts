@@ -22,7 +22,11 @@ export const waveDive = (h: number) => Math.min(Math.max(h - SHALLOW_M, 0), WAVE
 /** the near sea's own water (vendor/overclock/src/water/looks.js, "sea"): absorbed, sent back [1/m, rgb], scattered onward */
 const WATER = { absorb: [0.38, 0.088, 0.098], back: [0.014, 0.022, 0.023], onward: 6 } as const;
 /** how bright the eye wants the water it looks level into, once used to it [1: the display's white], and how far it gets used to the dark */
-const USED = { to: 0.16, most: 16 } as const;
+const USED = { to: 0.24, most: 16 } as const;
+/** a clear day's light, the near sea's: what Gargantua's orange is brought to (its mean 1) */
+const DAY = [0.86, 1, 1.21] as const;
+/** how high the disc's light stands at least (under-wave.wgsl HIGH) */
+const HIGH = 0.3;
 /**
  * How far the eye gets used to the water (after the near sea's own, vendor/overclock/src/water/below.js adapt: its colour a little, its
  * darkness): what every colour is multiplied by. The image's exposure is the air's, where the light falling on Miller is ten times what its
@@ -32,7 +36,7 @@ const USED = { to: 0.16, most: 16 } as const;
 export function usedTo(beam: Vec3, sky: Vec3, high: number, depth: number, shown = 1): Vec3 {
   const d = Math.max(depth, 0);
   const luma = (v: readonly number[]) => 0.3 * v[0]! + 0.5 * v[1]! + 0.2 * v[2]!;
-  const falls = [0, 1, 2].map((c) => Math.max(high, 0) * beam[c]! + sky[c]!);
+  const falls = [0, 1, 2].map((c) => Math.max(high, HIGH) * beam[c]! + sky[c]!);
   const white = luma(falls);
   if (!(white > 1e-9)) return [1, 1, 1];
   // (the shader's own haze, looking level, under a white light: what each colour sends to the eye. Gargantua's is orange: left in, the
@@ -47,7 +51,7 @@ export function usedTo(beam: Vec3, sky: Vec3, high: number, depth: number, shown
   const bright = luma(level);
   const gain = Math.min(Math.max(USED.to / (bright * shown), 1), USED.most);
   return level.map(
-    (v, c) => gain * Math.min(white / Math.max(falls[c]!, 0.1 * white), 4) * Math.min((bright / Math.max(v, 1e-9)) ** 0.18, 2.2),
+    (v, c) => gain * DAY[c]! * Math.min(white / Math.max(falls[c]!, 0.1 * white), 4) * Math.min((bright / Math.max(v, 1e-9)) ** 0.18, 2.2),
   ) as Vec3;
 }
 /** the near plane the surface cuts [m] */

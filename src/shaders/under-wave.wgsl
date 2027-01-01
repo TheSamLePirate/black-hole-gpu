@@ -71,12 +71,15 @@ fn path(rate: vec3f, reach: f32) -> vec3f {
   let series = reach * (1.0 - 0.5 * x * (1.0 - x / 3.0));
   return select((1.0 - exp(-x)) / rate, series, abs(x) < vec3f(0.02));
 }
+const HIGH = 0.3;
 struct Water { sun: vec3f, beam: vec3f, sky: vec3f, scatter: vec3f, loss: vec3f, fade: vec3f }
 fn water() -> Water {
   let h = u.sun.xz / IOR;
   let sun = vec3f(h.x, sqrt(max(1.0 - dot(h, h), 0.05)), h.y);
   let scatter = u.back.rgb * u.back.w;
-  let into = max(u.sun.y, 0.0) * (1.0 - fresnelDown(u.sun.y)) / sun.y;
+  // (Gargantua's disc is no point: it stands from the horizon to high over its middle — its light comes in where that middle would not)
+  let high = max(u.sun.y, HIGH);
+  let into = high * (1.0 - fresnelDown(high)) / sun.y;
   return Water(sun, u.beam.rgb * into, u.sky.rgb * 0.934, scatter, u.absorb.rgb + 0.75 * scatter, u.absorb.rgb + u.back.rgb);
 }
 struct Haze { light: vec3f, keep: vec3f }
@@ -103,9 +106,10 @@ fn ripples(p: vec2f, foot: f32) -> vec4f {
   for (var i = 0; i < 9; i++) {
     let t = TRAINS[i];
     let k = t.xy * (2.0 * PI / 1024.0);
+    let amp = 1.6 * t.z;
     let seen = exp(-0.5 * pow(length(k) * foot, 2.0));
     let ph = dot(k, p) - t.w * u.ahead.w;
-    o = vec4f(o.xy + k * (t.z * cos(ph) * seen), o.z + t.z * sin(ph) * seen, o.w + 0.5 * dot(k, k) * t.z * t.z * (1.0 - seen * seen));
+    o = vec4f(o.xy + k * (amp * cos(ph) * seen), o.z + amp * sin(ph) * seen, o.w + 0.5 * dot(k, k) * amp * amp * (1.0 - seen * seen));
   }
   return o;
 }
@@ -138,6 +142,24 @@ fn underside(w: Water, dir: vec3f, p: vec2f, foot: f32, far: f32) -> vec3f {
       + mirror * haze(w, normalize(vec3f(back.x, -abs(back.y) - 0.01, back.z)), 0.0, 400.0, 1.0).light);
   }
   return c;
+}
+// What hangs in the water near the eye: small grains, the light on them, on three shells about it, drifting past with the swell.
+fn grains(dir: vec3f) -> f32 {
+  var o = 0.0;
+  for (var i = 0; i < 3; i++) {
+    let r = 0.7 * exp2(f32(i));
+    let wide = 0.22 * r;
+    let p = (dir * r + vec3f(u.place.x, 0.0, u.place.y) + 0.06 * vec3f(sin(0.31 * u.ahead.w), 0.7 * sin(0.47 * u.ahead.w), 0.0)) / wide;
+    let cell = floor(p);
+    let b = bitcast<vec3u>(vec3i(cell)) * vec3u(1597334677u, 3812015801u, 2798796415u);
+    var h = (b.x ^ b.y ^ b.z ^ u32(i * 977)) * 1597334677u;
+    h ^= h >> 15u;
+    if ((h & 7u) != 0u) { continue; }
+    let at = 0.25 + 0.5 * vec3f(f32((h >> 4u) & 255u), f32((h >> 12u) & 255u), f32((h >> 20u) & 255u)) / 255.0;
+    let size = 0.012 + 0.016 * f32((h >> 3u) & 1u);
+    o += (1.0 - smoothstep(0.35 * size, size, length(p - cell - at))) * exp2(-0.5 * f32(i));
+  }
+  return o;
 }
 // Shafts of light: how much of it the ripples gather over a place under the surface (1: as much as falls), less of it deeper and farther.
 fn gathered(w: Water, q: vec3f, depth: f32, foot: f32) -> f32 {
@@ -177,8 +199,11 @@ fn gathered(w: Water, q: vec3f, depth: f32, foot: f32) -> f32 {
     let q = dir * s;
     open += gathered(w, q, max(depth - q.y, 0.0), 0.05 * s);
   }
-  let h = haze(w, dir, depth, reach, mix(1.0, open / 6.0, exp(-0.05 * depth)));
+  // (the mean of six places evens them: their contrast given back)
+  let shaft = max(1.0 + 2.2 * (open / 6.0 - 1.0), 0.15);
+  let h = haze(w, dir, depth, reach, mix(1.0, shaft, exp(-0.05 * depth)));
   var c = h.light + h.keep * behind;
+  c += (w.beam * 0.35 + w.sky) * exp(-w.fade * depth) * (0.10 * grains(dir));
   // (used to the water's colour; nothing redder by that than it is, or what is white a metre away would be pink — below-wgsl.js under_used)
   let to = c * u.used.rgb;
   c = vec3f(min(to.r, max(c.r * u.used.g, 0.86 * to.g)), to.g, to.b);
