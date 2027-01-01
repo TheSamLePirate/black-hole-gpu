@@ -18128,6 +18128,29 @@ fn liteWater(gq: vec3f, fx: vec3f, fy: vec3f, hG: f32, fpM: f32, nW: vec3f, dirW
   return vec4f(water, calm, kind, deep);
 }
 
+// The shore at the foot of a slope (1 Jan 2027, Sam: « dès qu'il y a une pente, quelques triangles sont pris pour de l'eau »): the mesh's
+// nodes lie 1 to 40 m apart up to some 5 km of the eye, and its last triangle goes from a node on the cliff to one in the sea, metres over a
+// water the data have at its level — drawn as that water, tilted: a pale band in triangles along every steep coast, 2.3 m high in the middle
+// and 8 m one place in ten with nodes of 38 m (Marin). There the ray goes on, past the triangle, over the data's own heights: what it meets
+// first, the land or the sea, is what the pixel shows. x how far on [m], y the land's height there [m over the sea]; x 0: the sea.
+const SHORE_BEHIND_STEPS = 6u;
+const SHORE_NEAR_TOP_M = 3.0;
+fn shoreBehind(gq: vec3f, dirW: vec3f, hG: f32, tM: f32, fpM: f32) -> vec2f {
+  let drop = -dot(dirW, gq);
+  let along = dirW + gq * drop;
+  // (down to the sea; about three of the mesh's cells at most, each some 3 % of the way from the eye)
+  let most = min(hG / max(drop, 1e-4), 0.1 * tM);
+  for (var i = 1u; i <= SHORE_BEHIND_STEPS; i++) {
+    // (closer together first: the needle of Étretat, some metres thick, stood between two even steps)
+    let u = f32(i) / f32(SHORE_BEHIND_STEPS);
+    let s = most * u * u;
+    let h = earthH(normalize(gq + along * (s / EARTH_RM)), max(fpM, 1.0), true);
+    if (h.y >= SHORE_RES_M) { break; }
+    if (h.x > max(hG - drop * s, 0.65)) { return vec2f(s, h.x); }
+  }
+  return vec2f(0.0);
+}
+
 // (PLAN-J1 J1-4: what of the visibility a raster ground pixel's surface reads — its mesh, building's leaf, tag, the turbines', pylons'
 // and bridges' parts, the lamps, the smoothed geometric normal, the ambient occlusion —: shadeLite's from its pixel's visibility
 // (rasterAttrAt), the forward fragment's from its own vertices)
@@ -19657,6 +19680,9 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
   // sea's weight whole — under 15 km: over it shadeWater mixes the ground's colour in)
   let meshW = LITE_TILES < 2u && terrainRasterMesh(centre);
   var wat = vec4f(0.0);
+  // (where its surface is read: its own place, or the land behind a shore's triangle — shoreBehind)
+  var gqS = gq;
+  var hS = hG;
   if (!meshW && !isTree && (liteSkip() & 1u) == 0u) {
     let dirW0 = toBody(ray.look);
     // (25 Nov 2026: off a real airfield's strip, levelled only where the data have land — runwayLevelOver: the ground drawn, hG, lifted
@@ -19665,6 +19691,24 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
     if (rwyCount() > 0u) { lvl0 = runwayLevelOver(runwayGrade(gq).y, hG); }
     let nW = select(gq, tn, dot(tn, tn) > 0.5);
     wat = liteWater(gq, fx, fy, hG, fp * EARTH_RM, nW, dirW0, tM, lvl0);
+    // (renderer.shoreSwellAblate 32: a measure, the water on the slopes as before)
+    if (wat.x > 0.0 && wat.y <= 0.0 && hG - 0.5 * fp * EARTH_RM > 0.65 && (u32(bodies[SWELL_OFF].x + 0.5) & 64u) == 0u) {
+      // (the near sea's own kernel: not its to say, its tile goes to the bare ground's)
+      if (LITE_TILES == 3u) { return; }
+      if (LITE_TILES != 3u) {
+        let land = shoreBehind(gq, dirW0, hG, tM, fp * EARTH_RM);
+        if (land.x > 0.0) {
+          wat = vec4f(0.0);
+          let on = 1.0 + land.x / tM;
+          gqS = geoQ(normalize(rasterPoint(ray, tM * on)));
+          hS = land.y;
+          if (anchored) { TILE_AT = tileAnchor(P.nearCam1.xyz + ray.rd * (tH * on)); }
+        } else if (hG > SHORE_NEAR_TOP_M && tM < P.wake[0].y) {
+          // (nothing behind, and higher than the near sea takes for its own — near-sea.wgsl sceneIn —: left to it, a black hole in the cliff)
+          wat = vec4f(0.0);
+        }
+      }
+    }
     // (under the near sea's image, all of it water: it draws its own bed there, nothing of this ground is read — 29 Dec 2026)
     if (tM > 0.0 && tM < P.wake[0].y && wat.x >= 0.999 && wat.y <= 0.0) {
       accum[idx] = vec4f(0.0, 0.0, 0.0, 1.0);
@@ -19705,8 +19749,8 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
   if (LITE_TILES != 3u) {
   // BEGIN_LITE_SURFACE
   let at = rasterAttrAt(centre, k);
-  let G = liteSurface(gq, q, ph, rd, ray.look, tM, fp, fx, fy, tn, hG, Ls, Lp, Li, E, isTree, anchored, at);
-  liteEpilogue(gid.xy, idx, centre, pos, G, rd, tH, tM, Ls, E, k, meshW, isTree, wat, gq, hG, at);
+  let G = liteSurface(gqS, q, ph, rd, ray.look, tM, fp, fx, fy, tn, hS, Ls, Lp, Li, E, isTree, anchored, at);
+  liteEpilogue(gid.xy, idx, centre, pos, G, rd, tH, tM, Ls, E, k, meshW, isTree, wat, gqS, hS, at);
   // END_LITE_SURFACE
   }
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { coarseUnknown, judgedBy, lidarSuspect, lidarYields, overground } from "../src/system/earth-tiles";
+import { clearLidarEdge, coarseUnknown, judgedBy, lidarSuspect, lidarYields, overground } from "../src/system/earth-tiles";
 
 // The LiDAR HD's terrain interpolated over the sea (the Calanques, 5 Nov 2026 — a ramp of 76 to 274 m across a z 16 tile where
 // RGE ALTI has the sea at 0): a tile standing 40 m off the coarser levels is suspect (ignGround then takes RGE ALTI wherever
@@ -63,4 +63,41 @@ test("a ramp over the sea while the coarsest relief alone is drawn, a hill of 16
   expect(lidarSuspect(land, judgedBy(drawn(), land, true))).toBeFalse();
   expect(coarseUnknown(judgedBy(new Float32Array(256).fill(900), new Float32Array(T * T).fill(900), false))).toBeFalse();
   expect(lidarSuspect(land, judgedBy(drawn(), null, false))).toBeFalse();
+});
+
+// The hills the LiDAR makes up at the edge of what was flown, over the sea, where RGE ALTI has no height to say no (the gulf of Porto, 50 m, 1 Jan
+// 2027). A pass teaches that such a hill goes with its foot, and that a rock in a sea that was flown stays, and a cliff RGE ALTI knows, and what only
+// reaches the tile's side.
+test("a LiDAR hill against the edge of its own data goes, an islet stays", () => {
+  const N = 256;
+  /** the sea flown east of column 100 alone; cones [x, y, height, half width] on it */
+  const tile = (...cones: [number, number, number, number][]) =>
+    Float32Array.from({ length: N * N }, (_, i) => {
+      const x = i % N,
+        y = Math.floor(i / N);
+      if (x < 100) return Number.NaN;
+      return Math.max(0.1, ...cones.map(([cx, cy, h, w]) => h * (1 - Math.hypot(x - cx, y - cy) / w)));
+    });
+  const at = (h: Float32Array, x: number, y: number) => h[y * N + x]!;
+  const h = tile([101, 60, 50, 30], [180, 150, 12, 14]);
+  // (the witness: the rule there was before keeps the false one)
+  expect(lidarYields(at(h, 102, 60), Number.NaN)).toBeFalse();
+  expect(clearLidarEdge(h, null).gone).toBeGreaterThan(1000);
+  for (const x of [100, 102, 115, 129]) expect(Number.isNaN(at(h, x, 60)), `the hill at ${x}`).toBeTrue();
+  expect(at(h, 180, 150)).toBe(12);
+  expect(at(h, 140, 60)).toBeCloseTo(0.1);
+  // (a cliff at the LiDAR's edge, RGE ALTI's ground under a part of it)
+  const cliff = tile([101, 60, 50, 30]),
+    rge = new Float32Array(N * N).fill(Number.NaN);
+  for (let x = 110; x < 115; x++) rge[60 * N + x] = 40;
+  expect(clearLidarEdge(cliff, rge)).toEqual({ gone: 0, open: false });
+  // (against the tile's side, not the LiDAR's edge: kept and told; then judged by what the nine tiles say, each point three texels wide)
+  const beside = tile([255, 128, 40, 30]);
+  expect(clearLidarEdge(beside, null)).toEqual({ gone: 0, open: true });
+  const elsewhere = new Uint8Array(N * N);
+  elsewhere[40 * N + 40] = 1;
+  expect(clearLidarEdge(beside, null, elsewhere).gone).toBe(0);
+  const there = new Uint8Array(N * N);
+  there[Math.floor((256 + 128) / 3) * N + Math.floor((256 + 250) / 3)] = 1;
+  expect(clearLidarEdge(beside, null, there).gone).toBeGreaterThan(1000);
 });

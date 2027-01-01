@@ -731,11 +731,22 @@ export function enlarge(h: Float32Array, k: number, x: number, y: number): Float
 
 /** One of the IGN's height grids for a tile (null: refused, or none there at all); its no-data — out at sea, abroad,
  *  a gap in a survey — NaN. */
-async function ignGrid(layer: string, z: number, x: number, y: number, signal: AbortSignal, size = TILE): Promise<Float32Array | null> {
+// (`silent`: told when the survey answered and has no height anywhere in the tile — not a refusal —; `wide`: the tile and the eight about it, on as
+// many points)
+async function ignGrid(
+  layer: string,
+  z: number,
+  x: number,
+  y: number,
+  signal: AbortSignal,
+  size = TILE,
+  { silent, wide = false }: { silent?: () => void; wide?: boolean } = {},
+): Promise<Float32Array | null> {
+  const url = wide ? ignBoxUrl(layer, z, x - 1, y - 1, x + 2, y + 2, size, size) : ignHeightUrl(layer, z, x, y, size);
   // (within the relief's share of the rate, asked again on a refusal — over the rate, or a 502 now and then —, a second, two,
   // four after: a tile left to Terrarium for it would show a seam)
   await ignGate.take();
-  let res = await fetch(ignHeightUrl(layer, z, x, y, size), { signal });
+  let res = await fetch(url, { signal });
   // (a 400 that says the layer has no coverage there — `LayerNotDefined`, the LiDAR HD's gaps —: none, at once; not asked four times)
   const outOfLayer = async (r: Response) => r.status === 400 && (await r.clone().text()).includes("LayerNotDefined");
   if (await outOfLayer(res)) return null;
@@ -743,7 +754,7 @@ async function ignGrid(layer: string, z: number, x: number, y: number, signal: A
   for (let attempt = 1; refused(res) && attempt < 4; attempt++) {
     await new Promise((done) => setTimeout(done, 1000 * 2 ** (attempt - 1)));
     await ignGate.take();
-    res = await fetch(ignHeightUrl(layer, z, x, y, size), { signal });
+    res = await fetch(url, { signal });
   }
   if (!res.ok) return null;
   const buf = await res.arrayBuffer();
@@ -757,6 +768,7 @@ async function ignGrid(layer: string, z: number, x: number, y: number, signal: A
     if (!Number.isFinite(h) || h < -100 || h > 9000) v[i] = Number.NaN;
     else any = true;
   }
+  if (!any) silent?.();
   return any ? v : null;
 }
 
@@ -835,6 +847,71 @@ export function lidarYields(v: number, w: number): boolean {
   if (Number.isNaN(w)) return false;
   return Math.abs(v - w) > LIDAR_TRUST_M || (w <= SEA_LEVEL_M && v - w > LIDAR_SEA_TRUST_M);
 }
+/** the heights of a LiDAR tile beside its no-data are read through it: so many texels from it are its edge */
+const LIDAR_EDGE = 2;
+/**
+ * The LiDAR's tile `h` (TILE², changed in place) rid of the hills it makes up over the sea. Its terrain is a net of triangles, and at the edge of what
+ * was flown the last ones go up to points that are not there: in the gulf of Porto, one of 50 m (1 Jan 2027), where RGE ALTI — `r`, null: answered,
+ * nothing in the tile — has no height to say no (lidarYields). What tells one from a rock: it stands against the edge of the LiDAR, and nowhere on
+ * ground RGE ALTI has; round an islet the sea was flown too (Planier, Cordouan, Tévennec, If, the Lavezzi — all kept). A hill that reaches the
+ * tile's own side is not wholly in sight: kept and told (`open`), or judged by `madeUp`, what this took of the tile and the eight about it (1, on TILE²
+ * points). Returns the texels taken.
+ */
+export function clearLidarEdge(h: Float32Array, r: Float32Array | null, madeUp?: Uint8Array): { gone: number; open: boolean } {
+  const alone = (c: number) => !r || Number.isNaN(r[c]!),
+    edge = (c: number) => {
+      const x = c % TILE,
+        y = (c - x) / TILE;
+      for (let j = Math.max(y - LIDAR_EDGE, 0); j <= Math.min(y + LIDAR_EDGE, TILE - 1); j++)
+        for (let i = Math.max(x - LIDAR_EDGE, 0); i <= Math.min(x + LIDAR_EDGE, TILE - 1); i++)
+          if (Number.isNaN(h[j * TILE + i]!)) return true;
+      return false;
+    };
+  const next = (c: number, to: (e: number) => void) => {
+    const x = c % TILE;
+    if (x > 0) to(c - 1);
+    if (x < TILE - 1) to(c + 1);
+    if (c >= TILE) to(c - TILE);
+    if (c < TILE * (TILE - 1)) to(c + TILE);
+  };
+  const side = (c: number) => c < TILE || c >= TILE * (TILE - 1) || c % TILE === 0 || c % TILE === TILE - 1,
+    /** the same place on the nine tiles' points */
+    nine = (c: number) => Math.floor((TILE + Math.floor(c / TILE) + 0.5) / 3) * TILE + Math.floor((TILE + (c % TILE) + 0.5) / 3);
+  const seen = new Uint8Array(TILE * TILE),
+    gone: number[] = [];
+  let open = false;
+  for (let s = 0; s < TILE * TILE; s++) {
+    if (seen[s] || !(h[s]! > LIDAR_SEA_TRUST_M)) continue;
+    const hill = [s];
+    seen[s] = 1;
+    let held = false,
+      cut = false,
+      out = false;
+    for (let k = 0; k < hill.length; k++) {
+      const c = hill[k]!;
+      if (!alone(c)) held = true;
+      else if (!cut) cut = edge(c) || !!madeUp?.[nine(c)];
+      out ||= side(c);
+      next(c, (e) => {
+        if (seen[e] || !(h[e]! > LIDAR_SEA_TRUST_M)) return;
+        seen[e] = 1;
+        hill.push(e);
+      });
+    }
+    if (!held && !cut && out) open = true;
+    if (held || !cut) continue;
+    // (and its foot, as far as it goes on down)
+    for (let k = 0; k < hill.length; k++)
+      next(hill[k]!, (e) => {
+        if (seen[e] || !alone(e) || !(h[e]! > SEA_LEVEL_M && h[e]! <= h[hill[k]!]!)) return;
+        seen[e] = 1;
+        hill.push(e);
+      });
+    for (const c of hill) gone.push(c);
+  }
+  for (const c of gone) h[c] = Number.NaN;
+  return { gone: gone.length, open };
+}
 /** A LiDAR tile (TILE²) that stands more than 40 m off the coarser levels at one of the 16 × 16 cells' centres (`coarse`, NaN
  *  unknown; the sea at 0): its interpolated stretches likely — RGE ALTI asked to check it (ignGround). */
 export function lidarSuspect(h: Float32Array, coarse: Float32Array): boolean {
@@ -907,14 +984,34 @@ async function ignGround(
     // over the water by the Almanarre's beach, the sea's crests probe, 10 Nov 2026)
     const suspect = !!h && (!coarse || coarseUnknown(coarse) || lidarSuspect(h, coarse));
     if (!h || suspect || h.some((e) => Number.isNaN(e))) {
-      const r = await ignGrid(IGN_RGEALTI, z, x, y, signal);
+      let silent = false;
+      const r = await ignGrid(IGN_RGEALTI, z, x, y, signal, TILE, { silent: () => (silent = true) });
       if (!h) h = r;
-      else if (r)
-        for (let i = 0; i < h.length; i++) {
-          const v = h[i]!,
-            w = r[i]!;
-          if (lidarYields(v, w)) h[i] = w;
+      else {
+        // (a hill whose foot lies in the next tile: the two surveys over the nine, a second time — rare; refused, it stays)
+        if ((r || silent) && clearLidarEdge(h, r).open) {
+          let none = false;
+          const [l9, r9] = await Promise.all([
+            ignGrid(IGN_LIDAR, z, x, y, signal, TILE, { wide: true }).catch(() => null),
+            ignGrid(IGN_RGEALTI, z, x, y, signal, TILE, { wide: true, silent: () => (none = true) }).catch(() => null),
+          ]);
+          if (l9 && (r9 || none)) {
+            const was = l9.slice();
+            if (clearLidarEdge(l9, r9).gone)
+              clearLidarEdge(
+                h,
+                r,
+                Uint8Array.from(was, (v, i) => (!Number.isNaN(v) && Number.isNaN(l9[i]!) ? 1 : 0)),
+              );
+          }
         }
+        if (r)
+          for (let i = 0; i < h.length; i++) {
+            const v = h[i]!,
+              w = r[i]!;
+            if (lidarYields(v, w)) h[i] = w;
+          }
+      }
     }
     return h;
   };
