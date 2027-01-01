@@ -206,23 +206,32 @@ export class UnderWave {
         (e) => console.error("under the wave:", e),
       );
   }
-  /** Over the finished image `T`, after its history: the water is its own, and still from frame to frame. */
-  encode(enc: GPUCommandEncoder, T: GPUTexture, fill: (into: Float32Array<ArrayBuffer>) => void, stamp: (name: string) => unknown) {
+  /** Over the finished image, after its history: the water is its own, and still from frame to frame. `images`: the render's, and the one
+   *  shown when it is another (the temporal upsampling's), each whole. */
+  encode(
+    enc: GPUCommandEncoder,
+    images: readonly GPUTexture[],
+    fill: (into: Float32Array<ArrayBuffer>) => void,
+    stamp: (name: string) => unknown,
+  ) {
     if (!this.pipe || !this.uni) return;
     fill(this.data);
     this.device.queue.writeBuffer(this.uni, 0, this.data);
-    const rp = enc.beginRenderPass({
-      label: LABEL,
-      colorAttachments: [{ view: T.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "load", storeOp: "store" }],
-      timestampWrites: stamp(LABEL) as GPURenderPassTimestampWrites | undefined,
+    const group = this.device.createBindGroup({
+      layout: this.pipe.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: this.uni } }],
     });
-    rp.setPipeline(this.pipe);
-    rp.setBindGroup(
-      0,
-      this.device.createBindGroup({ layout: this.pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: this.uni } }] }),
-    );
-    rp.draw(3);
-    rp.end();
+    for (const image of images) {
+      const rp = enc.beginRenderPass({
+        label: LABEL,
+        colorAttachments: [{ view: image.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "load", storeOp: "store" }],
+        timestampWrites: stamp(LABEL) as GPURenderPassTimestampWrites | undefined,
+      });
+      rp.setPipeline(this.pipe);
+      rp.setBindGroup(0, group);
+      rp.draw(3);
+      rp.end();
+    }
     this.drawn++;
   }
 }

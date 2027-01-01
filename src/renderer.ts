@@ -11578,7 +11578,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.underWave.prepare();
     this.underWave.encode(
       enc,
-      t.hdr,
+      t.taau?.on ? [t.hdr, t.taau.out] : [t.hdr],
       (into) =>
         underWaveUniform(
           w,
