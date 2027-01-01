@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
 import { cellOrigin, fromCell, RECORD_WORDS, RecordFlag } from "../src/system/building-cells";
 import { DRAWN_RIM, type DrawnGrid, drawnGrid, drawnHeight, NODE_STEP_M, type NodeHeight, rad } from "../src/system/drawn-ground";
 import { FarFeet, FEET_GLIDE_MS, FEET_MS, FEET_QUIET_MS } from "../src/system/far-feet";
@@ -101,6 +102,19 @@ test("the drawn ground: its nodes' own heights, flat triangles between them, the
   const east = (nodes: number, level = 3) => rad(O.lon) + (nodes * 2 * Math.PI) / TERRAIN_CACHE_ROUNDS[level]!;
   expect([0, half - DRAWN_RIM[0] - 2, half, half + 9].map((k) => drawnGrid(two, rad(O.lat), east(k)))).toEqual([0, 0, 1, 1]);
   expect(drawnGrid(two, rad(O.lat), east(half + 9, 4))).toBe(-1);
+});
+
+test("the drawn ground serves what is drawn on it alone: no contact, no flight, no walker reads it", () => {
+  const readers = (module: string) =>
+    (readdirSync("src", { recursive: true }) as string[])
+      .filter((f) => /\.tsx?$/.test(f) && new RegExp(`from "[^"]*/${module}"`).test(readFileSync(`src/${f}`, "utf8")))
+      .sort();
+  expect(readers("drawn-ground")).toEqual(["renderer.ts", "system/building-far.ts", "system/far-feet.ts"]);
+  expect(readers("far-feet")).toEqual(["system/building-far.ts"]);
+  // (the renderer hands it to the far buildings, nothing else)
+  const own = readFileSync("src/renderer.ts", "utf8");
+  expect(own.match(/this\.drawnNode\b/g)).toHaveLength(1);
+  expect(own.match(/this\.farGroundNow\(/g)).toHaveLength(1);
 });
 
 test("along a grid's edge it slides onto the next coarser one: no step where one takes over from the other", () => {

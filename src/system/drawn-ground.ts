@@ -2,14 +2,15 @@
 // du relief ? » — docs/PROBLEMES-A-REGLER.md). Far off, the ground is a grid of nodes 38 m, 153 m, 611 m apart, flat triangles between them
 // (terrain-cache-layout.ts, terrain-raster.ts): what stands on it there stands on those triangles, not on the survey they were cut from. The
 // grids' nodes are fixed in the world: the same place, the same height, whatever the window — but along a window's edge, where a grid slides
-// onto the next coarser one's triangles (terrain-raster.ts levelHeight; the zoom's: terrain-zoom.ts).
+// onto the next coarser one's triangles (terrain-raster.ts levelHeight). For what is drawn standing on it, never for what touches the ground:
+// the gear's and the walker's ground is the survey's (heightOverGround).
 
 import { TERRAIN_CACHE_N, TERRAIN_CACHE_ROUNDS, type TerrainWindow } from "./terrain-cache-layout";
 
 const DEG = Math.PI / 180;
 const LAST = TERRAIN_CACHE_N - 1;
 /** along a grid's edge, its nodes on the coarser one's triangles: wholly over the first ones, none past the second (terrain-raster.ts
- *  MORPH_FULL, MORPH_BAND; the zoom grid's own: terrain-zoom.ts ZOOM_RIM) */
+ *  MORPH_FULL, MORPH_BAND; a grid with another rim says it: DrawnGrid.rim) */
 export const DRAWN_RIM: readonly [number, number] = [8, 16];
 
 /** a grid drawn now: its level, its window, its rim if another than the rings' */
