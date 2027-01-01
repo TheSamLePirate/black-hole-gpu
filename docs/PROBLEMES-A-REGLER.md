@@ -130,7 +130,7 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 
 - **Vu** (planche, en bas à gauche) : au couchant, de petits cumulus lointains ont un bord clair et un milieu de la couleur du ciel. Ciel réglé à la main (deux couches, 1 500 m et 4 200 m, 20 à 30 % de couverture), `cloudDetail: "ultra"`. Cause pas cherchée.
 
-### ~~Les suspentes et les haubans absents ou en pointillés de loin~~ réglé sur `fix/cables-fins` (31 déc.), pas encore en ligne, un quadrillage reste
+### ~~Les suspentes et les haubans absents ou en pointillés de loin~~ réglé (31 déc.), en ligne le 1er janvier 2027 (`ca6f3a0a0`), un quadrillage reste
 
 - **Vu** (planche, en bas à droite) à 1,7 km : le câble et le tablier, rien entre eux. Sur le M1 Max, la même vue les montre à peine en 1800 pixels de large, et en pointillés quand le sol est dessiné à 0,75. Elles font moins d'un pixel.
 - **Aussi** en pointillés à Tancarville et à Normandie, à quelques centaines de mètres (e2e `bridge-towers`, 31 déc.), avant comme après le correctif des tours. Déjà vu le 2 décembre : « Millau et le pont de Normandie », plus bas.
