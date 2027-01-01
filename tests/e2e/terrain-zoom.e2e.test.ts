@@ -37,14 +37,15 @@ test.skipIf(!E2E)(
         for (const t0 = Date.now(); Date.now() - t0 < ms; await Bun.sleep(200)) if (await ok()) return;
         throw new Error(`not within ${ms / 1000} s: ${what}; ${JSON.stringify(await zoom())}`);
       };
-      // (the tiles in, by the loader's own account, and nothing asked for four seconds; never so within the time: said, and red — a page
-      // still loading was read as the grid asking files, 1 Jan 2027)
+      // (what the loader wants: a window of tiles a level, from the camera and where it looks. Every file it asks is one of theirs or of the
+      // rings it loads ahead about them, quietly, for minutes: files counted in a still view were those, not the grid's — a probe of
+      // 1 Jan 2027, the grid off: 58 in 12 s, none asked twice)
+      const wanted = () => app.js<string>(`JSON.stringify(__bh.renderer.earthTiles.levels.map((l) => [l.z, l.want]))`);
+      // (the windows full, by the loader's own account, for two seconds; never so within the time: said, and red)
       const calm = async (ms: number) => {
         const t0 = Date.now();
-        for (let was = -1, same = 0; same < 16; await Bun.sleep(250)) {
-          const n = asked();
-          same = n === was && !(await app.js<number>(`__bh.renderer.earthTiles.pending`)) ? same + 1 : 0;
-          was = n;
+        for (let same = 0; same < 8; await Bun.sleep(250)) {
+          same = (await app.js<number>(`__bh.renderer.earthTiles.pending`)) ? 0 : same + 1;
           if (Date.now() - t0 > ms)
             throw new Error(`still loading after ${ms / 1000} s: ${await app.js(`__bh.renderer.earthTiles.pendingWhy(6).join("; ")`)}`);
         }
@@ -61,7 +62,8 @@ test.skipIf(!E2E)(
       await app.js(`(__bh.renderer.terrainZoomOn = false, 1)`);
       await look(10);
       await calm(90_000);
-      const [ground, before] = [await contact(), asked()];
+      const [ground, before, windows] = [await contact(), asked(), await wanted()];
+      expect(windows.length).toBeGreaterThan(100);
       // (a relief, read in metres: not one figure sixty times)
       expect(new Set(ground.map((g) => JSON.stringify(g))).size).toBeGreaterThan(50);
       // (how far the ground is from that reading [m]: read again without the grid, the same to a few billionths — the place's own arithmetic)
@@ -84,12 +86,9 @@ test.skipIf(!E2E)(
       console.log(`  the grid: aim ${Math.round(z.aim!.far)} m off, ${z.bakes} bakes, ${(z.bytes / 1e6).toFixed(1)} MB`);
       expect(z.aim!.far).toBeGreaterThan(4000);
       expect(await moved()).toBeLessThan(1e-6);
-      // (what came meanwhile, by its source: none of it the relief's, whose tiles are all the grid reads — the scene's own cells may still)
-      const came = (app.earth?.counts.log ?? [])
-        .slice(-Math.max(asked() - before, 0) || undefined)
-        .map((l) => `${l.src} ${l.url.split("?")[0]}`);
-      if (asked() > before) console.log(`  ${asked() - before} files asked meanwhile:\n    ${came.slice(0, 12).join("\n    ")}`);
-      expect(asked()).toBe(before);
+      // (not a tile more wanted for it)
+      expect(await wanted()).toBe(windows);
+      console.log(`  the loader wants the same tiles; ${asked() - before} files loaded ahead meanwhile`);
 
       // (drawn elsewhere than it was: the images differ where the relief is, as two without it do not)
       const [off, again, on] = (await Promise.all(
@@ -109,6 +108,8 @@ test.skipIf(!E2E)(
       // the view turned elsewhere, the zoom kept: the ground there is the same; then the zoom left: it goes
       await app.hold("ArrowRight", 600);
       await Bun.sleep(3000);
+      // (the witness: the windows do follow where the view looks)
+      expect(await wanted()).not.toBe(windows);
       expect(await moved()).toBeLessThan(1e-6);
       await look(40);
       await until("the grid gone", async () => !(await zoom())?.drawn);
