@@ -411,7 +411,10 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Contribution à la destination : une focale longue montre le relief que la donnée contient, sans toucher au contact ni au coût de la vue normale.
 - Réalisé : la grille du sol à 38 m posée là où l'image montre le plus de sol grossier quand le champ vertical passe sous 15° (`src/system/terrain-zoom.ts`,
   `terrain-zoom-sight.ts`, `terrain-cache.ts bakeApart`, `terrain-raster.ts`) ; la scène « Croissant sur le Cervin » (Riffelsee, 25 juillet 2039, champ de 9°, Saturne à côté).
-- Preuves : 28 tests proches ; e2e `terrain-zoom` vert dans la vraie page (contact identique à 3,5e-9 m, mêmes tuiles voulues) ; planches
+- Essai corrigé avant l'envoi : sa comparaison d'images était instable (vert deux fois sur six, avant comme après la fusion de `main`), parce que les buissons proches bougent au
+  vent. Vent et temps figés, image sans la grille prise avant et après, carrés de 8 pixels : 1,8 % des carrés changent avec la grille, 0,03 % sans elle ; grille coupée au
+  moment de l'image, l'essai rougit.
+- Preuves : 28 tests proches ; e2e `terrain-zoom` vert dans la vraie page (contact identique à 3,7e-9 m, mêmes tuiles voulues) ; planches
   [du Cervin](docs/progress/zoom-relief/cervin-avant-apres.jpg) et [du Teton et de Yosemite](docs/progress/zoom-relief/autres-reliefs.jpg), mêmes données avec et sans.
 - Mesuré (M1 Max, Nominal, vue figée, neuf allers-retours dans un même lancement) : passes de terrain −0,20 ms au Cervin, +0,14 ms au Teton ; image entière +0,3 ms, dans le
   bruit ; 2,9 Mo une fois au zoom. Sans zoom, rien n'est créé (test).

@@ -72,16 +72,29 @@ test.skipIf(!E2E)(
       console.log(`  the ground read twice without the grid: ${same.toExponential(1)} m apart at most`);
       expect(same).toBeLessThan(1e-6);
       expect(await zoom()).toBeNull();
+      // (nothing else moves from one picture to the next: the near bushes sway in the wind, their shadows with them — up to 2 % of the squares
+      // below, as much as the grid's own; the clock held too. And the scenery in: the trees and their shadows come after the tiles)
+      await app.js(`(__bh.renderer.treeWindOn = false, __bh.settings.animate = false, 1)`);
+      await until("the scenery in", async () => (await app.js<string>(`__bh.renderer.earthScenery.stats().status`)) === "ready", 40_000);
+      await Bun.sleep(4000);
       await app.snap("remote-results/terrain-zoom-off.png");
-      await app.snap("remote-results/terrain-zoom-off-again.png");
 
-      await app.js(`(__bh.renderer.terrainZoomOn = true, 1)`);
-      await until("the grid drawn, settled", async () => {
-        const z = await zoom();
-        return !!z?.drawn && z.share === 0;
-      });
-      await Bun.sleep(1500);
+      const grid = async () => {
+        await app.js(`(__bh.renderer.terrainZoomOn = true, 1)`);
+        await until("the grid drawn, settled", async () => {
+          const z = await zoom();
+          return !!z?.drawn && z.share === 0;
+        });
+        await Bun.sleep(1500);
+      };
+      await grid();
       await app.snap("remote-results/terrain-zoom-on.png");
+      // (without it again, after: whatever else drifted meanwhile is in the witness)
+      await app.js(`(__bh.renderer.terrainZoomOn = false, 1)`);
+      await until("the grid put away", async () => !(await zoom())?.drawn);
+      await Bun.sleep(1500);
+      await app.snap("remote-results/terrain-zoom-off-again.png");
+      await grid();
       const z = (await zoom())!;
       console.log(`  the grid: aim ${Math.round(z.aim!.far)} m off, ${z.bakes} bakes, ${(z.bytes / 1e6).toFixed(1)} MB`);
       expect(z.aim!.far).toBeGreaterThan(4000);
@@ -94,16 +107,30 @@ test.skipIf(!E2E)(
       const [off, again, on] = (await Promise.all(
         ["off", "off-again", "on"].map((n) => Bun.file(`remote-results/terrain-zoom-${n}.png`).bytes().then(readPng)),
       )) as [Pixels, Pixels, Pixels];
+      // (squares of 8 pixels, each one's mean: pixel by pixel, the near leaves' edges shimmer as much from one image to the next as a quarter
+      // of what the grid changes — six runs of 1 Jan 2027, the same code: red four times. A ridge moved fills its squares, a shimmer does not)
+      const B = 8;
+      const means = (p: Pixels) => {
+        const [w, h] = [Math.floor(p.width / B), Math.floor(p.height / B)];
+        const out = new Float64Array(w * h * 2);
+        for (let y = 0; y < h * B; y++)
+          for (let x = 0; x < w * B; x++) {
+            const [i, k] = [(y * p.width + x) * p.channels, (Math.floor(y / B) * w + Math.floor(x / B)) * 2];
+            out[k]! += p.data[i]! / (B * B);
+            out[k + 1]! += p.data[i + 1]! / (B * B);
+          }
+        return out;
+      };
       const apart = (a: Pixels, b: Pixels) => {
+        const [p, q] = [means(a), means(b)];
         let n = 0;
-        for (let i = 0; i < a.data.length; i += a.channels)
-          if (Math.abs(a.data[i]! - b.data[i]!) + Math.abs(a.data[i + 1]! - b.data[i + 1]!) > 24) n++;
-        return n / (a.width * a.height);
+        for (let k = 0; k < p.length; k += 2) if (Math.abs(p[k]! - q[k]!) + Math.abs(p[k + 1]! - q[k + 1]!) > 24) n++;
+        return n / (p.length / 2);
       };
       console.log(
-        `  pixels apart: with the grid ${(100 * apart(off, on)).toFixed(2)} %, without it twice ${(100 * apart(off, again)).toFixed(2)} %`,
+        `  squares of ${B} pixels apart: with the grid ${(100 * apart(off, on)).toFixed(2)} %, without it twice ${(100 * apart(off, again)).toFixed(2)} %`,
       );
-      expect(apart(off, on)).toBeGreaterThan(4 * apart(off, again) + 0.002);
+      expect(Math.min(apart(off, on), apart(again, on))).toBeGreaterThan(4 * apart(off, again) + 0.002);
 
       // the view turned elsewhere, the zoom kept: the ground there is the same; then the zoom left: it goes
       await app.hold("ArrowRight", 600);

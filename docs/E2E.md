@@ -605,6 +605,10 @@ is written there, and is not brought back by `remote.ts`. Test: `tests/e2e-emit.
     and how long it lasted ([PLAN-VERIFICATION-REELLE](PLAN-VERIFICATION-REELLE.md) V3). A new journey does the same. The
     monitor itself is proved by `verify-monitor.e2e.test.ts`.
 
+- **Two pictures compared on the Earth** (1 Jan 2027, `terrain-zoom`, red four times out of six on the same code): the near trees sway in
+  the wind and their shadows with them, up to 2 % of the picture. Hold both (`__bh.renderer.treeWindOn = false`, `settings.animate = false`),
+  take the witness before **and after** the change, compare means of squares, and check the injected fault is red by far, not by a hair.
+
 17. **An e2e of the interface proves the state it measures in (since 8 Dec 2026).** The pièges below, each met once, each
     now kept out by a guard (`tests/e2e-ui-guard.test.ts`, with its witnesses) or a helper (`tests/e2e/lib/ui.ts`):
 
