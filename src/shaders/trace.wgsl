@@ -5236,7 +5236,7 @@ fn millerWave(q: vec3f, foot: f32, mR: f32, tSec: f32) -> vec3f {
 // cracks, open at both ends (Sam, 1 Jan 2027: few of them; before, closed loops where a noise crossed zero, like contour lines).
 // In rows MC_GAP m apart, bent a little, a row cut in lengths of MC_LONG m: under half of them hold a crack, a lens of 60 to 210 m, 3
 // to 8.4 m wide at its middle, the narrow ones shallower: their walls never steeper than 10 m a metre. Wider and fainter with the
-// footprint, gone at 14 m: thinner than a pixel, they came out dotted.
+// footprint, gone at 9 m: thinner than a pixel, they came out dotted; seen end on from far off, as grey spots.
 // Drawn by integers (pcg): a sine's fraction is not the same on two machines. Their depth's share (0 … 1); the last relief's:
 // MANN_CREV (the ice's blue inside them)
 const MANN_CREVASSE_DEPTH = 14.0;
@@ -5272,7 +5272,7 @@ fn mannAt(q: vec3f, m: vec3i) -> MannAt {
 }
 fn mannCrevasse(q: vec3f, base: f32, foot: f32, mR: f32) -> f32 {
   MANN_GRAD = vec3f(0.0);
-  let glacier = smoothstep(0.5, 0.38, base) * (1.0 - smoothstep(6.0, 14.0, foot));
+  let glacier = smoothstep(0.5, 0.38, base) * (1.0 - smoothstep(2.5, 9.0, foot));
   if (glacier <= 0.0) { return 0.0; }
   let field = smoothstep(-0.05, 0.15, gnoise(q * 5200.0 + vec3f(8.0)));
   if (field <= 0.0) { return 0.0; }

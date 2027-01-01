@@ -672,7 +672,7 @@ export function millerWaves(q: V3, tSec: number, mR: number, foot = 0.05): numbe
 /** Mann's crevasses (trace.wgsl mannCrevasse, the same — felt: a walker falls in): in its glaciers — the continents' lows —, fields of
  *  short parallel cracks open at both ends, few of them (Sam, 1 Jan 2027): rows MC_GAP m apart cut in lengths of MC_LONG m, under half
  *  of them holding a crack 60 to 210 m long, 3 to 8.4 m wide at its middle, the narrow ones shallower: their walls never steeper than 10 m
- *  a metre; wider and fainter with the footprint, gone at 14 m.
+ *  a metre; wider and fainter with the footprint, gone at 9 m.
  *  Their depth's share (0 … 1) at q; `base` the continents' noise there (relief's). */
 export const MANN_CREVASSE_DEPTH = 14;
 const MC_GAP = 70;
@@ -680,7 +680,7 @@ const MC_GAP = 70;
 const mannAt = (q: V3, m: V3) => 64 * (q[0] * m[0] + q[1] * m[1] + q[2] * m[2]);
 const mannDraw = (v: number) => (pcgBits(v) >>> 8) / 16777216;
 export function mannCrevasse(q: V3, base: number, foot: number, mR: number): number {
-  const glacier = smooth(0.5, 0.38, base) * (1 - smooth(6, 14, foot));
+  const glacier = smooth(0.5, 0.38, base) * (1 - smooth(2.5, 9, foot));
   if (glacier <= 0) return 0;
   const field = smooth(-0.05, 0.15, gnoise(sc(q, 5200, 8)));
   if (field <= 0) return 0;
