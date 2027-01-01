@@ -272,7 +272,7 @@ export class TerrainZoom {
         depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater" },
       }),
       d.createRenderPipelineAsync({
-        label: "terrain zoom grid from the Sun",
+        label: "terrain zoom shadow",
         layout: "auto",
         vertex: { module, entryPoint: "terrainSunVs", buffers },
         primitive,

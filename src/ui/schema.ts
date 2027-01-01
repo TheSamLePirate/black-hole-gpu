@@ -6268,9 +6268,9 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
     group: "earth",
   },
   "Earth: crescent Moon at dusk over the Alps": {
-    title: "Crescent over the Alps",
+    title: "Crescent over the Matterhorn",
     description:
-      "From above the Grand Col Ferret at dusk: the young Moon's thin crescent over the Mont Blanc massif, the afterglow behind its ridges.",
+      "From the Riffelsee above Zermatt, 27 February 2028 at dusk: the young Moon's thin crescent just over the Matterhorn's summit (a telephoto).",
     icon: "☽",
     group: "earth",
   },
