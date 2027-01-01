@@ -65,6 +65,21 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Reste ouvert, ancien** : les montagnes de Mann elles-mêmes sont lues avec cet arrondi sur le GPU : 0,39 m d'écart au pire entre le sol dessiné et le sol touché,
   sur les mêmes 4 000 lieux. Piste : le même reste d'arrondi passé à tous les bruits du relief, sur tous les mondes sans cartes.
 
+### Mann : un léger décrochement des crevasses là où le maillage change de finesse
+
+- **Vu** (1er janvier 2027, M1 Max, `feat/mann-crevasses`) : vue de 35 m ou de 180 m de haut, une fente qui passe d'un niveau du maillage au suivant y a un petit
+  cran ([planche](progress/mann-crevasses/mann-final.jpg), deuxième et troisième rangées).
+- **Cause probable** : les nœuds des deux niveaux ne tombent pas aux mêmes endroits de la paroi. Le plus gros (une fente moins profonde d'un coup) est réparé :
+  largeur et profondeur sont continues d'un niveau au suivant (`body-raster.ts bodyHeights`).
+- **Piste** : fondre les hauteurs des deux niveaux sur les dernières mailles, pour tous les mondes.
+
+### Mann : le dessous des nuages gelés est granuleux
+
+- **Vu** (1er janvier 2027, M1 Max, sur `main` comme sur `feat/mann-crevasses`) : sous une dalle de glace, le ciel est sombre et semé de points clairs, fixes ou
+  en mouvement ([planche](progress/mann-crevasses/mann-final.jpg), avant et après).
+- **Cause** : non cherchée. Ce sont bien les nuages : sans eux (`bodyRaster.cloudPipe` retiré), le ciel est bleu et lisse. Leur ombrage est `bodyCloudLite`
+  (`trace.wgsl`), sa lumière celle de `nearE`.
+
 ### Un programme de dessin qui ne se compile pas ne fait rougir aucun e2e
 
 - **Vu** (1er janvier 2027, M1 Max, `feat/mann-crevasses` avant `5446a2ab8`) : le maillage du sol des autres mondes (`src/system/body-raster.ts`) ne se
