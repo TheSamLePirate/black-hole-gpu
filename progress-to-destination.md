@@ -403,6 +403,13 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-01 12:46 UTC — Le pied des falaises dit « eau » : cause trouvée, correction écrite (branche `fix/rive-pente`, pas envoyée)
+
+- Contribution à la destination : une seule réponse « terre ou mer » par pixel, celle de la surface vue (§7, §19).
+- Réalisé : `shoreBehind` (`trace.wgsl`), lu par les deux chemins du sol ; garde dans `tests/kernel-budget.test.ts` ; e2e `shore-slope`.
+- Preuves : calcul sur quatre vraies côtes (registre) ; `check:tests`, types, tailles des noyaux. Rien de dessiné : ni l'image, ni le coût, ni `check-wgsl` ne sont vérifiés (le Mac servait à un autre travail).
+- Suite : `shore-slope`, `sea-under`, `coast-loading`, puis les images avant/après pour Sam.
+
 ### 2026-12-31 02:50 UTC — Les ponts célèbres n'ont plus d'immeubles sur leurs tours (§7, §19)
 
 - Contribution à la destination : un seul objet pour une chose du monde ; la structure du pont fait foi, pas sa copie dans les bâtiments.
