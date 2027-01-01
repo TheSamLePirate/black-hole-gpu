@@ -152,6 +152,24 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 - **MacBook** : liste rafraîchie le 1er janvier (accord de Sam), l'ancienne et ses 3,2 Go de fichiers gardés ; les bâtiments étrangers se retéléchargent là où un essai repasse (132 Mo pour Amsterdam et
   Naples). **kerr-mini** : pas touché, il dira « AUCUN BÂTIMENT ».
 
+### Nos essais ne comptent pas un refus de l'IGN comme un échec (1er janvier 2027)
+
+- **Lu dans le code** : `tests/e2e/lib/earth-cache.ts` n'ajoute à `failed` que les demandes qui lèvent une erreur. Une réponse 429 est transmise à la page et comptée comme reçue : un essai qui s'arrête « au premier
+  échec » ne la voit pas.
+- **Portée** : Étretat, le 1er janvier, s'appuyait sur ce compteur ; vérifié après coup, ses 62 demandes ont toutes leur réponse gardée sur le disque, donc aucun refus. Le Mont Blanc surveillait les réponses.
+- **Piste** : compter à part les 403, 429 et 503 par fournisseur, et les dire à la fin de l'essai.
+
+### Cinq essais unitaires dépassent 5 s quand toute la suite tourne (1er janvier 2027, M1 Max)
+
+- **Vu** : `bun test --parallel` sur `563d94afa`, 28 min, charge 25 à 69 : 7 633 réussis, 5 échecs, entre 5,9 et 7,5 s pour une limite de 5 (`iss-plan`, `shuttle-docking`, `shuttle-prop-flight`, `shuttle-systems-flight`).
+  Relancés seuls, tous passent.
+- **Piste** : leur donner leur propre délai, sans toucher à ce qu'ils vérifient.
+
+### Une minuterie survit à la perte de la carte graphique (2 janvier 2027)
+
+- **Vu** : carte perdue dans la minute qui suit un zoom : l'ancien `EarthTiles` n'est jamais fermé (`renderer.ts` n'appelle pas `dispose`), et sa minuterie sonne une fois sur la carte morte. Aucune erreur, aucun effet.
+- **Piste** : le fermer avec les autres, dans `lost.then`.
+
 ### Des arbres lointains flottent au bord des falaises et des crêtes : cause trouvée, pas corrigé (1er janvier 2027)
 
 - **Vu** : Étretat à 1,5 km, trois arbres en plein ciel ; Yosemite, crêtes du fond ([planche](progress/cadrages/arbres-flottants.jpg)). Même famille, plus bas dans ce registre :

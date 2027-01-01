@@ -406,6 +406,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-01 23:50 UTC — Photos du sol au zoom : Mont Blanc, vol bas, carte perdue (§7, §8, §19 ; `feat/z4-images`)
+
+- Contribution à la destination : les preuves qui manquaient au lot du dessous ; aucun code du jeu changé.
+- Mesuré (M1 Max) : Mont Blanc ×1,50 de détail, +0,20 ms (A/A −0,06) ; vol à 190 m/s et 150 m, zoom et retour sans à-coup de plus qu'avant ; mémoire 223 Mo au plus fort pendant la copie.
+- Observé : carte graphique perdue au zoom, pendant la création de la texture et après le zoom : reprise à chaque fois, aucune erreur.
+- Corrigé : les « 9 ms » du premier zoom étaient l'intervalle de la page ; les images dessinées mettent 26 ms au pire, comme sans les photos (27).
+- Suite complète : 7 633 réussis, 5 échecs, tous au-delà de la limite de 5 s sur une machine chargée ; relancés seuls, les cinq passent.
+- Limites : kerr-mini et iPad non mesurés. Suite : rien avant un mot de Sam.
+
 ### 2027-01-01 22:48 UTC — Des photos du sol nettes là où l'on zoome (§7, §8, §19 ; `feat/z4-images`)
 
 - Contribution à la destination : une focale longue montre les photos que la donnée contient, sans rien ajouter à la vue normale. Accord de Sam.

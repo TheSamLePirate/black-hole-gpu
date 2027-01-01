@@ -64,21 +64,29 @@ Au premier zoom, l'image qui porte ces photos est agrandie par copie : environ 9
 
 **Arrêt** : plus de 0,5 ms au zoom, plus de 0,1 ms sans zoom, ou une couture visible : les chiffres et les images d'abord, avant d'aller plus loin.
 
-## 7. Résultat (1er janvier 2027, M1 Max, 1 500 pixels de large)
+## 7. Résultat (1er et 2 janvier 2027, M1 Max, 1 500 pixels de large)
 
 | | Mesuré |
 |---|---|
-| Détail de l'image, médiane par carrés (témoin éteint / éteint) | Cervin 9° ×1,37 (1,01) ; Teton 10° ×1,15 (1,02) ; rochers au-dessus de Zermatt 5° ×1,49 (0,99) |
+| Détail de l'image, médiane par carrés (témoin éteint / éteint) | Mont Blanc 9° (IGN) ×1,50 (1,00) ; Cervin 9° ×1,37 (1,01) ; Teton 10° ×1,15 (1,02) ; rochers au-dessus de Zermatt 5° ×1,49 (0,99) |
 | Carrés qui perdent plus de 10 % | Cervin 3 % (témoin 12 % : l'arête qui se stabilise) ; les autres vues 0 % |
-| Un point de photo, au sol visé | Teton 0,75 pixel (niveau 16, le plus fin de la source) ; Cervin 0,45 (niveau 17) |
-| Coût au zoom, éclairage du sol | +0,12 ms au Cervin (témoin 0,01), +0,36 et +0,41 au Teton (témoins −0,02 et 0,05 ; à 30 images/s : à 60, la scène sature la carte et le témoin monte à 0,5) |
+| Un point de photo, au sol visé | Mont Blanc 0,65 pixel (niveau 17) ; Teton 0,75 pixel (niveau 16, le plus fin de la source) ; Cervin 0,45 (niveau 17) |
+| Coût au zoom, éclairage du sol | +0,20 ms au Mont Blanc (témoin −0,06, 30 images/s), +0,12 ms au Cervin (témoin 0,01), +0,36 et +0,41 au Teton (témoins −0,02 et 0,05 ; à 30 images/s : à 60, la scène sature la carte et le témoin monte à 0,5) |
 | Coût sans zoom, programme avec et sans la lecture | +0,02 ms (témoin 0,01) au Cervin, −0,14 et −0,09 (témoins −0,09 et −0,10) au Teton : rien de visible |
 | Compilation à froid du plus grand programme du sol | 3,05 s contre 2,99 |
-| Sol net après le premier zoom | 0,4 à 0,9 s depuis le disque, 1,0 s par le réseau (117 tuiles) ; aussitôt si l'on rezoome dans la minute |
-| La plus longue image au premier zoom | 9 ms d'intervalle, comme sans ; 25 à 33 ms pendant un balayage de 180° en 4 s |
+| Sol net après le premier zoom | 0,4 à 0,9 s depuis le disque (1,6 à 2,0 s si l'on zoome alors que la scène se charge encore ; 7,1 s une fois, juste après la suite complète des essais, cause non trouvée, non revu au passage suivant), 1,0 s par le réseau (117 tuiles) ; aussitôt si l'on rezoome dans la minute |
+| La plus longue image dessinée au premier zoom | 25, 26 et 25 ms, contre 27, 27 et 26 sans les photos |
+| La même, visée qui balaie 180° en 4 s | 30 et 37 ms, contre 65 et 35 sans |
+| Vol à 190 m/s et 150 m du sol (F-35, Jackson Hole, 30 images/s), zoom 60° → 9° puis retour | zoom 45 et 43 ms au plus, contre 59 et 45 sans ; retour 39 et 39, contre 39 et 39 ; le sol proche garde ses photos, comme sans (0 à 7 tuiles en attente un instant, dans les deux cas) |
+| Mémoire pendant la copie de la texture | 89 Mo avant, **223 Mo au plus fort** (l'ancienne et la nouvelle, 30 à 55 ms), 134 Mo ensuite |
+| Carte graphique perdue, trois cas | zoom établi, texture en cours de création, zoom fini : reprise en 1,5 à 2,0 s, sol net 6 à 7 s après, aucune erreur |
 | Teinte moyenne | 1 à 3,5 niveaux sur 255 ; une photo teintée exprès de 4 % en fait 7 à 8 |
 
 - **Une autre voie a été essayée et écartée** : déplacer les quatre fenêtres de la caméra vers la visée, sans mémoire de plus. Le sol proche perdait 8 à 9 % de détail dans un coin du Cervin, et il fallait environ 0,5 s
   pour le retrouver au dézoom.
 - **La lecture est à part, appelée une fois** (`earthImageryZoom`) : dans la boucle des niveaux, elle coûtait 0,11 à 0,20 ms sans zoom, au-dessus de la limite de 0,1.
-- **Pas fait** : Mont Blanc (l'IGN n'a pas été chargé), kerr-mini et iPad « non mesuré », vol bas à 200 m/s. Les reflets et la caméra secondaire gardent les photos d'avant.
+- **Chiffre corrigé le 2 janvier** : les « 9 ms » annoncés d'abord au premier zoom étaient l'intervalle de la page, pas celui des images dessinées. La ligne ci-dessus lit la fin de
+  chaque image (`renderer.lastDoneAt`), avec et sans les photos, dans une même page.
+- **Mont Blanc** : une seule charge de l'IGN, 165 demandes, 165 réponses, aucun refus.
+- **Après une perte de carte**, l'ancienne minuterie (rendre la texture 60 s après le zoom) sonne encore une fois sur la carte morte : sans effet ni erreur.
+- **Pas fait** : kerr-mini et iPad « non mesuré ». Les reflets et la caméra secondaire gardent les photos d'avant.

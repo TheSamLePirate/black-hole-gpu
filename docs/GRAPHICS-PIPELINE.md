@@ -273,7 +273,8 @@ de zoom) : le niveau qu'un pixel vaut, et celui juste au-dessus. Deux couches de
 rendues 60 s après le dernier (`earth-tiles.ts zoomTexture`) ; refusées par la carte, rien ne change. Table `TABLE_PHOTO_ZOOM` (6 vec4, en
 fin de table), lue par `trace.wgsl earthImageryZoom`, appelée une fois par pixel du sol sous une seule condition. 128 tuiles au plus par visée, celles que
 l'image montre. Levier : `renderer.photoZoomOn`. Mesuré (M1 Max, 1 500 px, 60 images/s, même page, en alternance) : éclairage du sol +0,12 ms au
-Cervin (A/A 0,01), +0,36 et +0,41 au Teton (30 images/s, A/A −0,02, 0,05) ; sans zoom, rien au-dessus du témoin ; `shadeLite` à froid 3,05 s contre 2,99.
+Cervin (A/A 0,01), +0,20 au Mont Blanc (30 images/s, A/A −0,06), +0,36 et +0,41 au Teton (30 images/s, A/A −0,02, 0,05) ; sans zoom, rien au-dessus du témoin ;
+`shadeLite` à froid 3,05 s contre 2,99. Pendant la copie, l'ancienne et la nouvelle texture vivent ensemble 30 à 55 ms : 223 Mo au plus fort, pour 89 avant et 134 après (2 janv.).
 **Le pied des bâtiments lointains (1er janv. 2027)** : ceux dont la source ne donne pas d'altitude (Overture, OSM) sont posés un par un
 sur les triangles du sol dessinés à leur distance (`far-feet.ts`, `drawn-ground.ts` : les nœuds de la cuisson, leur empreinte d'un
 demi-pas, le fondu d'une grille à l'autre). Le pied est écrit dans l'enregistrement, à la place de l'altitude de l'IGN : ni passe, ni
