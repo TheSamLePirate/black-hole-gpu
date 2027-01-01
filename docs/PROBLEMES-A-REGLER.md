@@ -51,9 +51,13 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** (confirmée par l'image le 31 déc. 2026 : sans les crevasses, toutes les lignes disparaissent, [avec et sans](progress/cadrages/mann-avec-sans-crevasses.jpg)) :
   ce sont les crevasses de Mann (`mannCrevasse`, `trace.wgsl` et `terrain.ts`), des fentes de 9 m de large en moyenne par le calcul (le code dit 4),
   tracées là où un bruit passe par zéro. Ces lieux sont des boucles fermées à écart constant, comme des courbes de niveau ; de vraies crevasses sont
-  des fentes presque parallèles, ouvertes aux deux bouts, en travers de l'écoulement. **Ouvert** : Sam choisit sur [quatre images](progress/cadrages/essai-2-mann.jpg)
-  (1er janv. 2027, MacBook) : aujourd'hui, sans crevasses, fentes parallèles nombreuses ou rares. Conseillé : rares. Défauts de l'essai, à régler s'il est retenu : des traits
-  en pointillé au loin et quelques points noirs ; coût non mesuré ; la version du processeur (`terrain.ts`, le sol senti) à écrire pareille. Branche locale `essai/cadrages`.
+  des fentes presque parallèles, ouvertes aux deux bouts, en travers de l'écoulement. **Réparé** le 1er janv. 2027 sur
+  `feat/mann-crevasses`, pas encore envoyé : Sam a choisi les fentes parallèles et rares (version 4, [quatre images](progress/cadrages/essai-2-mann.jpg)).
+- **Trouvé en chemin, réparé dans le même lot** : la glace bleue du fond des crevasses n'était jamais dessinée (la fente était relue après une pente prise à
+  150 m, où elle n'est plus). La fente dessinée était à 30 à 50 cm de la fente touchée (arrondi de la direction sur le GPU), soit jusqu'à 7,6 m de hauteur sur
+  une paroi : 2 cm au plus maintenant (4 000 lieux, `mann-ground.e2e.test.ts`).
+- **Reste ouvert, ancien** : les montagnes de Mann elles-mêmes sont lues avec cet arrondi sur le GPU : 0,39 m d'écart au pire entre le sol dessiné et le sol touché,
+  sur les mêmes 4 000 lieux. Piste : le même reste d'arrondi passé à tous les bruits du relief, sur tous les mondes sans cartes.
 
 ### À longue focale, un relief lointain est fait de grands segments droits
 
