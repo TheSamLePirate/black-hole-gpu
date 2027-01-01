@@ -73,9 +73,9 @@ fn path(rate: vec3f, reach: f32) -> vec3f {
 }
 const HIGH = 0.3;
 // how much of the net's contrast the shafts keep
-const SHAFTS = 5.0;
+const SHAFTS = 9.0;
 // how fine the waves that draw them are: the blur of their light [m]
-const SHAFT_BLUR = 0.35;
+const SHAFT_BLUR = 0.2;
 struct Water { sun: vec3f, beam: vec3f, sky: vec3f, scatter: vec3f, loss: vec3f, fade: vec3f }
 fn water() -> Water {
   let h = u.sun.xz / IOR;
