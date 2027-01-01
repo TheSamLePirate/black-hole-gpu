@@ -52,7 +52,7 @@ What a Windows machine would need: [REMOTE-TESTS.md](REMOTE-TESTS.md#un-pc-windo
 **One test Chrome at a time per Mac.** Every Chrome the repository starts (e2e tests, flight lab, benches,
 galleries, the WGSL check) first takes that Mac's lock, `~/.kerr-lab/chrome.lock`
 ([scripts/lib/chrome-lock.ts](../scripts/lib/chrome-lock.ts)). Others wait their turn in arrival order
-(`chrome-lock: waiting — Chrome held by pid …` every 30 s). Two renderers on one GPU slow each other down
+(`file-labo: waiting — this Mac is held by pid …` every 30 s). Two renderers on one GPU slow each other down
 and skew every measurement. A lock whose process died is cleared. A test Chrome left orphaned (its parent
 killed) is ended the next time anyone takes the lock or lets it go (`lab-monitor --sweep` ends it now) — by its profile
 (`kerr-*`, `.kerr-lab`, `black-hole-gpu*`): another project's detached Chrome is left alone (25 Dec 2026: an e2e had ended one in use). On the mini,
@@ -766,7 +766,7 @@ Flight-lab campaigns follow the same pattern: `bun scripts/flightlab.ts run --sh
 
 | symptom | cause, fix |
 |---|---|
-| `chrome-lock: waiting — Chrome held by pid N (label)` | another run holds this Mac's Chrome: wait, or see it with `lab-monitor`. A dead holder is cleared by itself |
+| `file-labo: waiting — this Mac is held by pid N (label)` (before 1 Jan 2027: `chrome-lock: … Chrome held by …`) | another run, of any project, holds this Mac: wait, or see it with `lab-monitor`. A dead holder is cleared by itself |
 | `Chrome did not start` / a test stuck at boot on the mini | the mini lost the internet (Chrome hangs at start without it). Tell the user |
 | `… is not clickable: div.x > …` | `app.hit` found another element on top: an overlay or a panel. The test caught a real bug, or it must close that panel first |
 | `waitFor(…): 10000 ms, last …` | the state never came. Read `last`. On the mini, the M1 may simply be slower |

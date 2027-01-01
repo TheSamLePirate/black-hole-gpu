@@ -1400,7 +1400,7 @@ function logLineEl(line: string, q = "") {
     ? "p"
     : /^\(fail\)|error:|✗/.test(line)
       ? "f"
-      : /^\(skip\)|chrome-lock: waiting|WARNING/.test(line)
+      : /^\(skip\)|(file-labo|chrome-lock): waiting|WARNING/.test(line)
         ? "s"
         : /^tests\/.*:$|^bun test/.test(line)
           ? "h"

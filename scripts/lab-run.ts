@@ -4,7 +4,7 @@
 //   bun scripts/lab-run.ts --label "kerr-rust: référence" [--max 30] -- <command…>              on this Mac
 //   bun scripts/lab-run.ts --host kerr-mini --label "…" [--max 30] [--detach] -- '<command>'     on the Mac mini
 //
-//   --label    who holds the Mac, as the others read it (lab-monitor, the dashboard, « chrome-lock: waiting — held by … »)
+//   --label    who holds the Mac, as the others read it (lab-monitor, the dashboard, « file-labo: waiting — this Mac is held by … »)
 //   --max <m>  ended after so many minutes once its turn has come (30): a hung window never blocks the lab
 //   --calm     a measure of speed: its turn come, waits for the machine to be quiet (load under 4 over the last minute, 5 min at most);
 //              never quiet, nothing runs (75): the lock keeps other windows away, not compilers — but this repository's own heavy tools
