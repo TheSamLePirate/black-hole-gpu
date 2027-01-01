@@ -409,7 +409,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Réalisé : le tirage des pixels d'un câble passe du hasard à un sur trois, chacun à son tour (`src/system/scenery-raster.ts`) ; deux câbles par point au Golden Gate. Fusionné avec les mesures de la surface de la mer (`docs/surface-mesuree`). La règle de Sam sur la musique des films est en tête de VIDEOS-PROMO.
 - Preuves : e2e `bridge-cables` sur kerr-mini, quatre distances, fixe et en mouvement, l'ancien tirage vu en défaut ; `tests/thin-lines`, `tests/bridge-cable-raster`. Accord de Sam sur l'image.
 - Mesuré (kerr-mini) : +0,20 et +0,26 ms avec un pont en vue. Sans pont, l'ancien et le nouveau tirage du même code ne diffèrent pas (−0,03 et +0,08 ms).
-- **Pas en ligne. Un seul contrôle manque** : le coût sans pont contre l'ancien code, à tenir sous 0,1 ms. Quatre passages alternés (`E2E=1 BC_AT= BC_COST=ville`, `src/system/scenery-raster.ts` d'`origin/main` pour l'ancien) étaient dans la file de kerr-mini ; annulés, pause demandée par Sam le 31 décembre à 06:03 (Paris).
+- Mesuré (M1 Max, 1er janvier 2027, quatre passages partis « Nominal ») : sans pont, neuf 22,9 et 21,7 ms, ancien 23,0 et 23,1 ms. **Aucun surcoût vu** ; la scène varie de plus de 1 ms d'un lancement à l'autre, l'écart sous 0,1 ms n'est donc pas prouvé. kerr-mini non mesuré sans pont contre l'ancien code.
 - Limites : léger quadrillage aux haubans de Normandie, scintillement en mouvement non mesuré ; Millau non revu ; les lignes électriques inchangées dans le code, sans prise d'image.
 - Suite : la recherche du blocage en orbite sous Linux, sans allumage avant l'accord de Sam.
 
