@@ -10,6 +10,7 @@ import {
   WAVE_DIVE_M,
   WAVE_NEAR_M,
   usedTo,
+  waveComing,
   waveDive,
 } from "../src/sea/under-wave";
 import shader from "../src/shaders/under-wave.wgsl" with { type: "text" };
